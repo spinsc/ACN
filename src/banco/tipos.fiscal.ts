@@ -16,765 +16,6 @@ export type Database = {
   }
   public: {
     Tables: {
-      fiscal_entradas_tipos: {
-        Row: {
-          cfop_planilha: string | null
-          chave: string
-          confirmado_em: string
-          confirmado_por_id: string | null
-          detalhe: string | null
-          itens: Json
-          origem: string
-          tipo: string
-        }
-        Insert: {
-          cfop_planilha?: string | null
-          chave: string
-          confirmado_em?: string
-          confirmado_por_id?: string | null
-          detalhe?: string | null
-          itens?: Json
-          origem: string
-          tipo: string
-        }
-        Update: {
-          cfop_planilha?: string | null
-          chave?: string
-          confirmado_em?: string
-          confirmado_por_id?: string | null
-          detalhe?: string | null
-          itens?: Json
-          origem?: string
-          tipo?: string
-        }
-        Relationships: []
-      }
-      fiscal_produtos_fornecedor: {
-        Row: {
-          codigo: string
-          descricao: string | null
-          emitente_cnpj: string
-          fator: number | null
-          historico: Json
-          id: string
-          item_id: string | null
-          ligado_em: string
-          ligado_por_id: string | null
-          situacao: string
-          unidade: string
-        }
-        Insert: {
-          codigo: string
-          descricao?: string | null
-          emitente_cnpj: string
-          fator?: number | null
-          historico?: Json
-          id?: string
-          item_id?: string | null
-          ligado_em?: string
-          ligado_por_id?: string | null
-          situacao: string
-          unidade?: string
-        }
-        Update: {
-          codigo?: string
-          descricao?: string | null
-          emitente_cnpj?: string
-          fator?: number | null
-          historico?: Json
-          id?: string
-          item_id?: string | null
-          ligado_em?: string
-          ligado_por_id?: string | null
-          situacao?: string
-          unidade?: string
-        }
-        Relationships: []
-      }
-      fiscal_entradas_veiculos: {
-        Row: {
-          chassi: string
-          chave: string
-        }
-        Insert: {
-          chassi: string
-          chave: string
-        }
-        Update: {
-          chassi?: string
-          chave?: string
-        }
-        Relationships: []
-      }
-      fiscal_servicos: {
-        Row: {
-          arquivo: string | null
-          cancelada: boolean
-          cancelada_em: string | null
-          chave: string
-          codigo_servico: string | null
-          competencia: string | null
-          emissao_dia: string | null
-          empresa: string
-          guardada_em: string
-          guardada_por_id: string | null
-          iss_retido: boolean | null
-          local_prestacao: string | null
-          numero: number
-          prestador_doc: string
-          prestador_municipio: string | null
-          prestador_nome: string
-          regras: string[]
-          simples: string | null
-          so_pdf: boolean
-        }
-        Insert: {
-          arquivo?: string | null
-          cancelada?: boolean
-          cancelada_em?: string | null
-          chave: string
-          codigo_servico?: string | null
-          competencia?: string | null
-          emissao_dia?: string | null
-          empresa: string
-          guardada_em?: string
-          guardada_por_id?: string | null
-          iss_retido?: boolean | null
-          local_prestacao?: string | null
-          numero: number
-          prestador_doc: string
-          prestador_municipio?: string | null
-          prestador_nome: string
-          regras?: string[]
-          simples?: string | null
-          so_pdf?: boolean
-        }
-        Update: {
-          arquivo?: string | null
-          cancelada?: boolean
-          cancelada_em?: string | null
-          chave?: string
-          codigo_servico?: string | null
-          competencia?: string | null
-          emissao_dia?: string | null
-          empresa?: string
-          guardada_em?: string
-          guardada_por_id?: string | null
-          iss_retido?: boolean | null
-          local_prestacao?: string | null
-          numero?: number
-          prestador_doc?: string
-          prestador_municipio?: string | null
-          prestador_nome?: string
-          regras?: string[]
-          simples?: string | null
-          so_pdf?: boolean
-        }
-        Relationships: []
-      }
-      fiscal_servicos_valores: {
-        Row: {
-          chave: string
-          desconto: number | null
-          descricao: string | null
-          informacoes: string | null
-          ret_inss: number | null
-          ret_irrf: number | null
-          ret_iss: number | null
-          ret_sociais: number | null
-          total_retencoes: number | null
-          valor_liquido: number | null
-          valor_servico: number | null
-        }
-        Insert: {
-          chave: string
-          desconto?: number | null
-          descricao?: string | null
-          informacoes?: string | null
-          ret_inss?: number | null
-          ret_irrf?: number | null
-          ret_iss?: number | null
-          ret_sociais?: number | null
-          total_retencoes?: number | null
-          valor_liquido?: number | null
-          valor_servico?: number | null
-        }
-        Update: {
-          chave?: string
-          desconto?: number | null
-          descricao?: string | null
-          informacoes?: string | null
-          ret_inss?: number | null
-          ret_irrf?: number | null
-          ret_iss?: number | null
-          ret_sociais?: number | null
-          total_retencoes?: number | null
-          valor_liquido?: number | null
-          valor_servico?: number | null
-        }
-        Relationships: []
-      }
-      fiscal_servicos_arquivos: {
-        Row: {
-          anexado_em: string
-          anexado_por_id: string | null
-          arquivo: string | null
-          chave: string
-          hash: string
-          id: string
-          nome: string | null
-          tamanho: number | null
-          tipo: string
-          xml: string | null
-        }
-        Insert: {
-          anexado_em?: string
-          anexado_por_id?: string | null
-          arquivo?: string | null
-          chave: string
-          hash: string
-          id?: string
-          nome?: string | null
-          tamanho?: number | null
-          tipo: string
-          xml?: string | null
-        }
-        Update: {
-          anexado_em?: string
-          anexado_por_id?: string | null
-          arquivo?: string | null
-          chave?: string
-          hash?: string
-          id?: string
-          nome?: string | null
-          tamanho?: number | null
-          tipo?: string
-          xml?: string | null
-        }
-        Relationships: []
-      }
-      fiscal_ctes: {
-        Row: {
-          alertas: number
-          arquivo: string | null
-          autorizada: boolean | null
-          bloqueios: number
-          cfop: string | null
-          chave: string
-          cstat: string | null
-          destinatario_doc: string | null
-          destinatario_nome: string | null
-          destino: string | null
-          emissao_dia: string | null
-          emitente_cnpj: string
-          emitente_nome: string | null
-          emitente_uf: string | null
-          empresa: string
-          id: string
-          importado_em: string
-          importado_por_id: string | null
-          modelo: string | null
-          natureza: string | null
-          nfe_chaves: string[]
-          numero: number
-          observacao: string | null
-          origem: string | null
-          pago_por_nos: boolean
-          regras: string[]
-          remetente_doc: string | null
-          remetente_nome: string | null
-          serie: number | null
-          so_pdf: boolean
-
-          tomador_doc: string | null
-          tomador_nome: string | null
-          tomador_papel: string | null
-          tp_cte: string | null
-        }
-        Insert: {
-          alertas?: number
-          arquivo?: string | null
-          autorizada?: boolean | null
-          bloqueios?: number
-          cfop?: string | null
-          chave: string
-          cstat?: string | null
-          destinatario_doc?: string | null
-          destinatario_nome?: string | null
-          destino?: string | null
-          emissao_dia?: string | null
-          emitente_cnpj: string
-          emitente_nome?: string | null
-          emitente_uf?: string | null
-          empresa: string
-          id?: string
-          importado_em?: string
-          importado_por_id?: string | null
-          modelo?: string | null
-          natureza?: string | null
-          nfe_chaves?: string[]
-          numero: number
-          observacao?: string | null
-          origem?: string | null
-          pago_por_nos?: boolean
-          regras?: string[]
-          remetente_doc?: string | null
-          remetente_nome?: string | null
-          serie?: number | null
-          so_pdf?: boolean
-
-          tomador_doc?: string | null
-          tomador_nome?: string | null
-          tomador_papel?: string | null
-          tp_cte?: string | null
-        }
-        Update: {
-          alertas?: number
-          arquivo?: string | null
-          autorizada?: boolean | null
-          bloqueios?: number
-          cfop?: string | null
-          chave?: string
-          cstat?: string | null
-          destinatario_doc?: string | null
-          destinatario_nome?: string | null
-          destino?: string | null
-          emissao_dia?: string | null
-          emitente_cnpj?: string
-          emitente_nome?: string | null
-          emitente_uf?: string | null
-          empresa?: string
-          id?: string
-          importado_em?: string
-          importado_por_id?: string | null
-          modelo?: string | null
-          natureza?: string | null
-          nfe_chaves?: string[]
-          numero?: number
-          observacao?: string | null
-          origem?: string | null
-          pago_por_nos?: boolean
-          regras?: string[]
-          remetente_doc?: string | null
-          remetente_nome?: string | null
-          serie?: number | null
-          so_pdf?: boolean
-
-          tomador_doc?: string | null
-          tomador_nome?: string | null
-          tomador_papel?: string | null
-          tp_cte?: string | null
-        }
-        Relationships: []
-      }
-      fiscal_entradas_pdfs: {
-        Row: {
-          anexado_em: string
-          anexado_por_id: string | null
-          arquivo: string
-          chave: string
-          empresa: string
-          hash: string
-          id: string
-          nome: string
-          tamanho: number | null
-          tipo: string
-        }
-        Insert: {
-          anexado_em?: string
-          anexado_por_id?: string | null
-          arquivo: string
-          chave: string
-          empresa: string
-          hash: string
-          id?: string
-          nome: string
-          tamanho?: number | null
-          tipo: string
-        }
-        Update: {
-          anexado_em?: string
-          anexado_por_id?: string | null
-          arquivo?: string
-          chave?: string
-          empresa?: string
-          hash?: string
-          id?: string
-          nome?: string
-          tamanho?: number | null
-          tipo?: string
-        }
-        Relationships: []
-      }
-      fiscal_ctes_valores: {
-        Row: {
-          chave: string
-          valor_carga: number | null
-          valor_icms: number | null
-          valor_prestacao: number | null
-          valor_receber: number | null
-        }
-        Insert: {
-          chave: string
-          valor_carga?: number | null
-          valor_icms?: number | null
-          valor_prestacao?: number | null
-          valor_receber?: number | null
-        }
-        Update: {
-          chave?: string
-          valor_carga?: number | null
-          valor_icms?: number | null
-          valor_prestacao?: number | null
-          valor_receber?: number | null
-        }
-        Relationships: []
-      }
-      fiscal_ctes_eventos: {
-        Row: {
-          arquivo: string | null
-          chave: string
-          cstat: string | null
-          data_dia: string | null
-          id: string
-          importado_em: string
-          importado_por_id: string | null
-          sequencia: number
-          texto: string | null
-          tp_evento: string
-        }
-        Insert: {
-          arquivo?: string | null
-          chave: string
-          cstat?: string | null
-          data_dia?: string | null
-          id?: string
-          importado_em?: string
-          importado_por_id?: string | null
-          sequencia?: number
-          texto?: string | null
-          tp_evento: string
-        }
-        Update: {
-          arquivo?: string | null
-          chave?: string
-          cstat?: string | null
-          data_dia?: string | null
-          id?: string
-          importado_em?: string
-          importado_por_id?: string | null
-          sequencia?: number
-          texto?: string | null
-          tp_evento?: string
-        }
-        Relationships: []
-      }
-      fiscal_entradas: {
-        Row: {
-          alertas: number
-          arquivo: string | null
-          autorizada: boolean | null
-          bloqueios: number
-          chave: string
-          cstat: string | null
-          destinatario_doc: string
-          destinatario_nome: string | null
-          emissao_dia: string | null
-          emitente_cnpj: string
-          emitente_ie: string | null
-          emitente_nome: string | null
-          emitente_uf: string | null
-          empresa: string
-          fin_nfe: string | null
-          fornecedor_id: string | null
-          fornecedor_ligado_em: string | null
-          fornecedor_ligado_por_id: string | null
-          id: string
-          importada_em: string
-          importada_por_id: string | null
-          inf_adicional: string | null
-          modelo: string | null
-          natureza: string | null
-          numero: number
-          qtd_itens: number
-          qtd_parcelas: number
-          regras: string[]
-          so_pdf: boolean
-
-          serie: number | null
-        }
-        Insert: {
-          alertas?: number
-          arquivo?: string | null
-          autorizada?: boolean | null
-          bloqueios?: number
-          chave: string
-          cstat?: string | null
-          destinatario_doc: string
-          destinatario_nome?: string | null
-          emissao_dia?: string | null
-          emitente_cnpj: string
-          emitente_ie?: string | null
-          emitente_nome?: string | null
-          emitente_uf?: string | null
-          empresa: string
-          fin_nfe?: string | null
-          fornecedor_id?: string | null
-          fornecedor_ligado_em?: string | null
-          fornecedor_ligado_por_id?: string | null
-          id?: string
-          importada_em?: string
-          importada_por_id?: string | null
-          inf_adicional?: string | null
-          modelo?: string | null
-          natureza?: string | null
-          numero: number
-          qtd_itens?: number
-          qtd_parcelas?: number
-          regras?: string[]
-          so_pdf?: boolean
-
-          serie?: number | null
-        }
-        Update: {
-          alertas?: number
-          arquivo?: string | null
-          autorizada?: boolean | null
-          bloqueios?: number
-          chave?: string
-          cstat?: string | null
-          destinatario_doc?: string
-          destinatario_nome?: string | null
-          emissao_dia?: string | null
-          emitente_cnpj?: string
-          emitente_ie?: string | null
-          emitente_nome?: string | null
-          emitente_uf?: string | null
-          empresa?: string
-          fin_nfe?: string | null
-          fornecedor_id?: string | null
-          fornecedor_ligado_em?: string | null
-          fornecedor_ligado_por_id?: string | null
-          id?: string
-          importada_em?: string
-          importada_por_id?: string | null
-          inf_adicional?: string | null
-          modelo?: string | null
-          natureza?: string | null
-          numero?: number
-          qtd_itens?: number
-          qtd_parcelas?: number
-          regras?: string[]
-          so_pdf?: boolean
-
-          serie?: number | null
-        }
-        Relationships: []
-      }
-      fiscal_entradas_valores: {
-        Row: {
-          chave: string
-          valor_desconto: number | null
-          valor_frete: number | null
-          valor_ipi: number | null
-          valor_nf: number | null
-          valor_outras: number | null
-          valor_produtos: number | null
-          valor_st: number | null
-        }
-        Insert: {
-          chave: string
-          valor_desconto?: number | null
-          valor_frete?: number | null
-          valor_ipi?: number | null
-          valor_nf?: number | null
-          valor_outras?: number | null
-          valor_produtos?: number | null
-          valor_st?: number | null
-        }
-        Update: {
-          chave?: string
-          valor_desconto?: number | null
-          valor_frete?: number | null
-          valor_ipi?: number | null
-          valor_nf?: number | null
-          valor_outras?: number | null
-          valor_produtos?: number | null
-          valor_st?: number | null
-        }
-        Relationships: []
-      }
-      fiscal_entradas_itens: {
-        Row: {
-          cest: string | null
-          cfop: string | null
-          chave: string
-          codigo: string | null
-          cst: string | null
-          descricao: string | null
-          ean: string | null
-          n: number
-          ncm: string | null
-          origem: string | null
-          quantidade: number | null
-          unidade: string | null
-          x_ped: string | null
-        }
-        Insert: {
-          cest?: string | null
-          cfop?: string | null
-          chave: string
-          codigo?: string | null
-          cst?: string | null
-          descricao?: string | null
-          ean?: string | null
-          n: number
-          ncm?: string | null
-          origem?: string | null
-          quantidade?: number | null
-          unidade?: string | null
-          x_ped?: string | null
-        }
-        Update: {
-          cest?: string | null
-          cfop?: string | null
-          chave?: string
-          codigo?: string | null
-          cst?: string | null
-          descricao?: string | null
-          ean?: string | null
-          n?: number
-          ncm?: string | null
-          origem?: string | null
-          quantidade?: number | null
-          unidade?: string | null
-          x_ped?: string | null
-        }
-        Relationships: []
-      }
-      fiscal_entradas_itens_valores: {
-        Row: {
-          chave: string
-          n: number
-          valor_desconto: number | null
-          valor_frete: number | null
-          valor_ipi: number | null
-          valor_outras: number | null
-          valor_st: number | null
-          valor_total: number | null
-          valor_unitario: number | null
-        }
-        Insert: {
-          chave: string
-          n: number
-          valor_desconto?: number | null
-          valor_frete?: number | null
-          valor_ipi?: number | null
-          valor_outras?: number | null
-          valor_st?: number | null
-          valor_total?: number | null
-          valor_unitario?: number | null
-        }
-        Update: {
-          chave?: string
-          n?: number
-          valor_desconto?: number | null
-          valor_frete?: number | null
-          valor_ipi?: number | null
-          valor_outras?: number | null
-          valor_st?: number | null
-          valor_total?: number | null
-          valor_unitario?: number | null
-        }
-        Relationships: []
-      }
-      fiscal_entradas_parcelas: {
-        Row: {
-          chave: string
-          n: number
-          numero: string | null
-          valor: number | null
-          vencimento: string | null
-        }
-        Insert: {
-          chave: string
-          n: number
-          numero?: string | null
-          valor?: number | null
-          vencimento?: string | null
-        }
-        Update: {
-          chave?: string
-          n?: number
-          numero?: string | null
-          valor?: number | null
-          vencimento?: string | null
-        }
-        Relationships: []
-      }
-      fiscal_entradas_arquivos: {
-        Row: {
-          guardado_em: string
-          ref: string
-          tamanho: number
-          tipo: string
-          xml: string
-        }
-        Insert: {
-          guardado_em?: string
-          ref: string
-          tamanho: number
-          tipo: string
-          xml: string
-        }
-        Update: {
-          guardado_em?: string
-          ref?: string
-          tamanho?: number
-          tipo?: string
-          xml?: string
-        }
-        Relationships: []
-      }
-      fiscal_entradas_eventos: {
-        Row: {
-          arquivo: string | null
-          chave: string
-          cstat: string | null
-          data_dia: string | null
-          id: string
-          importado_em: string
-          importado_por_id: string | null
-          sequencia: number
-          texto: string | null
-          tp_evento: string
-        }
-        Insert: {
-          arquivo?: string | null
-          chave: string
-          cstat?: string | null
-          data_dia?: string | null
-          id?: string
-          importado_em?: string
-          importado_por_id?: string | null
-          sequencia?: number
-          texto?: string | null
-          tp_evento: string
-        }
-        Update: {
-          arquivo?: string | null
-          chave?: string
-          cstat?: string | null
-          data_dia?: string | null
-          id?: string
-          importado_em?: string
-          importado_por_id?: string | null
-          sequencia?: number
-          texto?: string | null
-          tp_evento?: string
-        }
-        Relationships: []
-      }
       fiscal_itens: {
         Row: {
           atualizado_em: string
@@ -786,6 +27,7 @@ export type Database = {
           monofasico: boolean | null
           origem_fiscal: number | null
         }
+        ComputedFields: never
         Insert: {
           atualizado_em?: string
           atualizado_por_id?: string | null
@@ -836,6 +78,7 @@ export type Database = {
           opl_id: string
           tipo: string
         }
+        ComputedFields: never
         Insert: {
           anexado_em?: string
           anexado_por_nome?: string | null
@@ -860,7 +103,22 @@ export type Database = {
           opl_id?: string
           tipo?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_nota_pdfs_empresa_fkey"
+            columns: ["empresa"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "fiscal_nota_pdfs_opl_id_fkey"
+            columns: ["opl_id"]
+            isOneToOne: false
+            referencedRelation: "oples"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       fiscal_transportadoras: {
         Row: {
@@ -885,6 +143,7 @@ export type Database = {
           telefone: string | null
           uf: string | null
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           atualizado_em?: string
@@ -958,6 +217,7 @@ export type Database = {
           tipo_orgao: string | null
           versao_id: string
         }
+        ComputedFields: never
         Insert: {
           aliquota_icms_pct?: number | null
           atualizada_em?: string
@@ -1041,6 +301,7 @@ export type Database = {
           retem_ir: boolean | null
           tipo_orgao: string | null
         }
+        ComputedFields: never
         Insert: {
           atualizado_em?: string
           atualizado_por_id?: string | null
@@ -1102,6 +363,7 @@ export type Database = {
           regras: string[]
           serie: number | null
         }
+        ComputedFields: never
         Insert: {
           alertas?: number
           arquivo?: string | null
@@ -1165,6 +427,7 @@ export type Database = {
           texto: string | null
           tp_evento: string
         }
+        ComputedFields: never
         Insert: {
           arquivo?: string | null
           chave: string
@@ -1223,6 +486,7 @@ export type Database = {
           telefone: string | null
           uf: string | null
         }
+        ComputedFields: never
         Insert: {
           apelidos?: string[]
           ativo?: boolean
@@ -1305,6 +569,7 @@ export type Database = {
           titulo: string
           ultimo_editor_id: string | null
         }
+        ComputedFields: never
         Insert: {
           aprovada_em?: string | null
           aprovada_pelo_proprio_editor?: boolean | null
@@ -1361,6 +626,7 @@ export type Database = {
           chave: string
           valor_nf: number | null
         }
+        ComputedFields: never
         Insert: {
           chave: string
           valor_nf?: number | null
@@ -1393,6 +659,7 @@ export type Database = {
           modelo: string
           serie: number
         }
+        ComputedFields: never
         Insert: {
           ano?: string | null
           arquivo?: string | null
@@ -1429,6 +696,7 @@ export type Database = {
           tipo: string
           xml: string
         }
+        ComputedFields: never
         Insert: {
           guardado_em?: string
           ref: string
@@ -1445,21 +713,917 @@ export type Database = {
         }
         Relationships: []
       }
+      fiscal_servicos: {
+        Row: {
+          arquivo: string | null
+          cancelada: boolean
+          cancelada_em: string | null
+          chave: string
+          codigo_servico: string | null
+          competencia: string | null
+          emissao_dia: string | null
+          empresa: string
+          guardada_em: string
+          guardada_por_id: string | null
+          iss_retido: boolean | null
+          local_prestacao: string | null
+          numero: number
+          prestador_doc: string
+          prestador_municipio: string | null
+          prestador_nome: string
+          regras: string[]
+          simples: string | null
+          so_pdf: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          arquivo?: string | null
+          cancelada?: boolean
+          cancelada_em?: string | null
+          chave: string
+          codigo_servico?: string | null
+          competencia?: string | null
+          emissao_dia?: string | null
+          empresa: string
+          guardada_em?: string
+          guardada_por_id?: string | null
+          iss_retido?: boolean | null
+          local_prestacao?: string | null
+          numero: number
+          prestador_doc: string
+          prestador_municipio?: string | null
+          prestador_nome: string
+          regras?: string[]
+          simples?: string | null
+          so_pdf?: boolean
+        }
+        Update: {
+          arquivo?: string | null
+          cancelada?: boolean
+          cancelada_em?: string | null
+          chave?: string
+          codigo_servico?: string | null
+          competencia?: string | null
+          emissao_dia?: string | null
+          empresa?: string
+          guardada_em?: string
+          guardada_por_id?: string | null
+          iss_retido?: boolean | null
+          local_prestacao?: string | null
+          numero?: number
+          prestador_doc?: string
+          prestador_municipio?: string | null
+          prestador_nome?: string
+          regras?: string[]
+          simples?: string | null
+          so_pdf?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_servicos_empresa_fkey"
+            columns: ["empresa"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
+          },
+        ]
+      }
+      fiscal_servicos_valores: {
+        Row: {
+          chave: string
+          desconto: number | null
+          descricao: string | null
+          informacoes: string | null
+          ret_inss: number | null
+          ret_irrf: number | null
+          ret_iss: number | null
+          ret_sociais: number | null
+          total_retencoes: number | null
+          valor_liquido: number | null
+          valor_servico: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          chave: string
+          desconto?: number | null
+          descricao?: string | null
+          informacoes?: string | null
+          ret_inss?: number | null
+          ret_irrf?: number | null
+          ret_iss?: number | null
+          ret_sociais?: number | null
+          total_retencoes?: number | null
+          valor_liquido?: number | null
+          valor_servico?: number | null
+        }
+        Update: {
+          chave?: string
+          desconto?: number | null
+          descricao?: string | null
+          informacoes?: string | null
+          ret_inss?: number | null
+          ret_irrf?: number | null
+          ret_iss?: number | null
+          ret_sociais?: number | null
+          total_retencoes?: number | null
+          valor_liquido?: number | null
+          valor_servico?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_servicos_valores_chave_fkey"
+            columns: ["chave"]
+            isOneToOne: true
+            referencedRelation: "fiscal_servicos"
+            referencedColumns: ["chave"]
+          },
+        ]
+      }
+      fiscal_servicos_arquivos: {
+        Row: {
+          anexado_em: string
+          anexado_por_id: string | null
+          arquivo: string | null
+          chave: string
+          hash: string
+          id: string
+          nome: string | null
+          tamanho: number | null
+          tipo: string
+          xml: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          anexado_em?: string
+          anexado_por_id?: string | null
+          arquivo?: string | null
+          chave: string
+          hash: string
+          id?: string
+          nome?: string | null
+          tamanho?: number | null
+          tipo: string
+          xml?: string | null
+        }
+        Update: {
+          anexado_em?: string
+          anexado_por_id?: string | null
+          arquivo?: string | null
+          chave?: string
+          hash?: string
+          id?: string
+          nome?: string | null
+          tamanho?: number | null
+          tipo?: string
+          xml?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_servicos_arquivos_chave_fkey"
+            columns: ["chave"]
+            isOneToOne: false
+            referencedRelation: "fiscal_servicos"
+            referencedColumns: ["chave"]
+          },
+        ]
+      }
+      fiscal_ctes: {
+        Row: {
+          alertas: number
+          arquivo: string | null
+          autorizada: boolean | null
+          bloqueios: number
+          cfop: string | null
+          chave: string
+          cstat: string | null
+          destinatario_doc: string | null
+          destinatario_nome: string | null
+          destino: string | null
+          emissao_dia: string | null
+          emitente_cnpj: string
+          emitente_nome: string | null
+          emitente_uf: string | null
+          empresa: string
+          id: string
+          importado_em: string
+          importado_por_id: string | null
+          modelo: string | null
+          natureza: string | null
+          nfe_chaves: string[]
+          numero: number
+          observacao: string | null
+          origem: string | null
+          pago_por_nos: boolean
+          regras: string[]
+          remetente_doc: string | null
+          remetente_nome: string | null
+          serie: number | null
+          so_pdf: boolean
+          tomador_doc: string | null
+          tomador_nome: string | null
+          tomador_papel: string | null
+          tp_cte: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          alertas?: number
+          arquivo?: string | null
+          autorizada?: boolean | null
+          bloqueios?: number
+          cfop?: string | null
+          chave: string
+          cstat?: string | null
+          destinatario_doc?: string | null
+          destinatario_nome?: string | null
+          destino?: string | null
+          emissao_dia?: string | null
+          emitente_cnpj: string
+          emitente_nome?: string | null
+          emitente_uf?: string | null
+          empresa: string
+          id?: string
+          importado_em?: string
+          importado_por_id?: string | null
+          modelo?: string | null
+          natureza?: string | null
+          nfe_chaves?: string[]
+          numero: number
+          observacao?: string | null
+          origem?: string | null
+          pago_por_nos?: boolean
+          regras?: string[]
+          remetente_doc?: string | null
+          remetente_nome?: string | null
+          serie?: number | null
+          so_pdf?: boolean
+          tomador_doc?: string | null
+          tomador_nome?: string | null
+          tomador_papel?: string | null
+          tp_cte?: string | null
+        }
+        Update: {
+          alertas?: number
+          arquivo?: string | null
+          autorizada?: boolean | null
+          bloqueios?: number
+          cfop?: string | null
+          chave?: string
+          cstat?: string | null
+          destinatario_doc?: string | null
+          destinatario_nome?: string | null
+          destino?: string | null
+          emissao_dia?: string | null
+          emitente_cnpj?: string
+          emitente_nome?: string | null
+          emitente_uf?: string | null
+          empresa?: string
+          id?: string
+          importado_em?: string
+          importado_por_id?: string | null
+          modelo?: string | null
+          natureza?: string | null
+          nfe_chaves?: string[]
+          numero?: number
+          observacao?: string | null
+          origem?: string | null
+          pago_por_nos?: boolean
+          regras?: string[]
+          remetente_doc?: string | null
+          remetente_nome?: string | null
+          serie?: number | null
+          so_pdf?: boolean
+          tomador_doc?: string | null
+          tomador_nome?: string | null
+          tomador_papel?: string | null
+          tp_cte?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_ctes_empresa_fkey"
+            columns: ["empresa"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
+          },
+        ]
+      }
+      fiscal_ctes_valores: {
+        Row: {
+          chave: string
+          valor_carga: number | null
+          valor_icms: number | null
+          valor_prestacao: number | null
+          valor_receber: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          chave: string
+          valor_carga?: number | null
+          valor_icms?: number | null
+          valor_prestacao?: number | null
+          valor_receber?: number | null
+        }
+        Update: {
+          chave?: string
+          valor_carga?: number | null
+          valor_icms?: number | null
+          valor_prestacao?: number | null
+          valor_receber?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_ctes_valores_chave_fkey"
+            columns: ["chave"]
+            isOneToOne: true
+            referencedRelation: "fiscal_ctes"
+            referencedColumns: ["chave"]
+          },
+        ]
+      }
+      fiscal_ctes_eventos: {
+        Row: {
+          arquivo: string | null
+          chave: string
+          cstat: string | null
+          data_dia: string | null
+          id: string
+          importado_em: string
+          importado_por_id: string | null
+          sequencia: number
+          texto: string | null
+          tp_evento: string
+        }
+        ComputedFields: never
+        Insert: {
+          arquivo?: string | null
+          chave: string
+          cstat?: string | null
+          data_dia?: string | null
+          id?: string
+          importado_em?: string
+          importado_por_id?: string | null
+          sequencia?: number
+          texto?: string | null
+          tp_evento: string
+        }
+        Update: {
+          arquivo?: string | null
+          chave?: string
+          cstat?: string | null
+          data_dia?: string | null
+          id?: string
+          importado_em?: string
+          importado_por_id?: string | null
+          sequencia?: number
+          texto?: string | null
+          tp_evento?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_ctes_eventos_chave_fkey"
+            columns: ["chave"]
+            isOneToOne: false
+            referencedRelation: "fiscal_ctes"
+            referencedColumns: ["chave"]
+          },
+        ]
+      }
+      fiscal_entradas_pdfs: {
+        Row: {
+          anexado_em: string
+          anexado_por_id: string | null
+          arquivo: string
+          chave: string
+          empresa: string
+          hash: string
+          id: string
+          nome: string
+          tamanho: number | null
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          anexado_em?: string
+          anexado_por_id?: string | null
+          arquivo: string
+          chave: string
+          empresa: string
+          hash: string
+          id?: string
+          nome: string
+          tamanho?: number | null
+          tipo: string
+        }
+        Update: {
+          anexado_em?: string
+          anexado_por_id?: string | null
+          arquivo?: string
+          chave?: string
+          empresa?: string
+          hash?: string
+          id?: string
+          nome?: string
+          tamanho?: number | null
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_entradas_pdfs_empresa_fkey"
+            columns: ["empresa"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
+          },
+        ]
+      }
+      fiscal_entradas: {
+        Row: {
+          alertas: number
+          arquivo: string | null
+          autorizada: boolean | null
+          bloqueios: number
+          chave: string
+          cstat: string | null
+          destinatario_doc: string
+          destinatario_nome: string | null
+          emissao_dia: string | null
+          emitente_cnpj: string
+          emitente_ie: string | null
+          emitente_nome: string | null
+          emitente_uf: string | null
+          empresa: string
+          fin_nfe: string | null
+          fornecedor_id: string | null
+          fornecedor_ligado_em: string | null
+          fornecedor_ligado_por_id: string | null
+          id: string
+          importada_em: string
+          importada_por_id: string | null
+          inf_adicional: string | null
+          modelo: string | null
+          natureza: string | null
+          numero: number
+          qtd_itens: number
+          qtd_parcelas: number
+          regras: string[]
+          serie: number | null
+          so_pdf: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          alertas?: number
+          arquivo?: string | null
+          autorizada?: boolean | null
+          bloqueios?: number
+          chave: string
+          cstat?: string | null
+          destinatario_doc: string
+          destinatario_nome?: string | null
+          emissao_dia?: string | null
+          emitente_cnpj: string
+          emitente_ie?: string | null
+          emitente_nome?: string | null
+          emitente_uf?: string | null
+          empresa: string
+          fin_nfe?: string | null
+          fornecedor_id?: string | null
+          fornecedor_ligado_em?: string | null
+          fornecedor_ligado_por_id?: string | null
+          id?: string
+          importada_em?: string
+          importada_por_id?: string | null
+          inf_adicional?: string | null
+          modelo?: string | null
+          natureza?: string | null
+          numero: number
+          qtd_itens?: number
+          qtd_parcelas?: number
+          regras?: string[]
+          serie?: number | null
+          so_pdf?: boolean
+        }
+        Update: {
+          alertas?: number
+          arquivo?: string | null
+          autorizada?: boolean | null
+          bloqueios?: number
+          chave?: string
+          cstat?: string | null
+          destinatario_doc?: string
+          destinatario_nome?: string | null
+          emissao_dia?: string | null
+          emitente_cnpj?: string
+          emitente_ie?: string | null
+          emitente_nome?: string | null
+          emitente_uf?: string | null
+          empresa?: string
+          fin_nfe?: string | null
+          fornecedor_id?: string | null
+          fornecedor_ligado_em?: string | null
+          fornecedor_ligado_por_id?: string | null
+          id?: string
+          importada_em?: string
+          importada_por_id?: string | null
+          inf_adicional?: string | null
+          modelo?: string | null
+          natureza?: string | null
+          numero?: number
+          qtd_itens?: number
+          qtd_parcelas?: number
+          regras?: string[]
+          serie?: number | null
+          so_pdf?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_entradas_fornecedor_id_fkey"
+            columns: ["fornecedor_id"]
+            isOneToOne: false
+            referencedRelation: "compras_fornecedores"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      fiscal_entradas_valores: {
+        Row: {
+          chave: string
+          valor_desconto: number | null
+          valor_frete: number | null
+          valor_ipi: number | null
+          valor_nf: number | null
+          valor_outras: number | null
+          valor_produtos: number | null
+          valor_st: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          chave: string
+          valor_desconto?: number | null
+          valor_frete?: number | null
+          valor_ipi?: number | null
+          valor_nf?: number | null
+          valor_outras?: number | null
+          valor_produtos?: number | null
+          valor_st?: number | null
+        }
+        Update: {
+          chave?: string
+          valor_desconto?: number | null
+          valor_frete?: number | null
+          valor_ipi?: number | null
+          valor_nf?: number | null
+          valor_outras?: number | null
+          valor_produtos?: number | null
+          valor_st?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_entradas_valores_chave_fkey"
+            columns: ["chave"]
+            isOneToOne: true
+            referencedRelation: "fiscal_entradas"
+            referencedColumns: ["chave"]
+          },
+        ]
+      }
+      fiscal_entradas_itens: {
+        Row: {
+          cest: string | null
+          cfop: string | null
+          chave: string
+          codigo: string | null
+          cst: string | null
+          descricao: string | null
+          ean: string | null
+          n: number
+          ncm: string | null
+          origem: string | null
+          quantidade: number | null
+          unidade: string | null
+          x_ped: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          cest?: string | null
+          cfop?: string | null
+          chave: string
+          codigo?: string | null
+          cst?: string | null
+          descricao?: string | null
+          ean?: string | null
+          n: number
+          ncm?: string | null
+          origem?: string | null
+          quantidade?: number | null
+          unidade?: string | null
+          x_ped?: string | null
+        }
+        Update: {
+          cest?: string | null
+          cfop?: string | null
+          chave?: string
+          codigo?: string | null
+          cst?: string | null
+          descricao?: string | null
+          ean?: string | null
+          n?: number
+          ncm?: string | null
+          origem?: string | null
+          quantidade?: number | null
+          unidade?: string | null
+          x_ped?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_entradas_itens_chave_fkey"
+            columns: ["chave"]
+            isOneToOne: false
+            referencedRelation: "fiscal_entradas"
+            referencedColumns: ["chave"]
+          },
+        ]
+      }
+      fiscal_entradas_itens_valores: {
+        Row: {
+          chave: string
+          n: number
+          valor_desconto: number | null
+          valor_frete: number | null
+          valor_ipi: number | null
+          valor_outras: number | null
+          valor_st: number | null
+          valor_total: number | null
+          valor_unitario: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          chave: string
+          n: number
+          valor_desconto?: number | null
+          valor_frete?: number | null
+          valor_ipi?: number | null
+          valor_outras?: number | null
+          valor_st?: number | null
+          valor_total?: number | null
+          valor_unitario?: number | null
+        }
+        Update: {
+          chave?: string
+          n?: number
+          valor_desconto?: number | null
+          valor_frete?: number | null
+          valor_ipi?: number | null
+          valor_outras?: number | null
+          valor_st?: number | null
+          valor_total?: number | null
+          valor_unitario?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_entradas_itens_valores_chave_n_fkey"
+            columns: ["chave", "n"]
+            isOneToOne: true
+            referencedRelation: "fiscal_entradas_itens"
+            referencedColumns: ["chave", "n"]
+          },
+        ]
+      }
+      fiscal_entradas_parcelas: {
+        Row: {
+          chave: string
+          n: number
+          numero: string | null
+          valor: number | null
+          vencimento: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          chave: string
+          n: number
+          numero?: string | null
+          valor?: number | null
+          vencimento?: string | null
+        }
+        Update: {
+          chave?: string
+          n?: number
+          numero?: string | null
+          valor?: number | null
+          vencimento?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_entradas_parcelas_chave_fkey"
+            columns: ["chave"]
+            isOneToOne: false
+            referencedRelation: "fiscal_entradas"
+            referencedColumns: ["chave"]
+          },
+        ]
+      }
+      fiscal_entradas_arquivos: {
+        Row: {
+          guardado_em: string
+          ref: string
+          tamanho: number
+          tipo: string
+          xml: string
+        }
+        ComputedFields: never
+        Insert: {
+          guardado_em?: string
+          ref: string
+          tamanho: number
+          tipo: string
+          xml: string
+        }
+        Update: {
+          guardado_em?: string
+          ref?: string
+          tamanho?: number
+          tipo?: string
+          xml?: string
+        }
+        Relationships: []
+      }
+      fiscal_entradas_eventos: {
+        Row: {
+          arquivo: string | null
+          chave: string
+          cstat: string | null
+          data_dia: string | null
+          id: string
+          importado_em: string
+          importado_por_id: string | null
+          sequencia: number
+          texto: string | null
+          tp_evento: string
+        }
+        ComputedFields: never
+        Insert: {
+          arquivo?: string | null
+          chave: string
+          cstat?: string | null
+          data_dia?: string | null
+          id?: string
+          importado_em?: string
+          importado_por_id?: string | null
+          sequencia?: number
+          texto?: string | null
+          tp_evento: string
+        }
+        Update: {
+          arquivo?: string | null
+          chave?: string
+          cstat?: string | null
+          data_dia?: string | null
+          id?: string
+          importado_em?: string
+          importado_por_id?: string | null
+          sequencia?: number
+          texto?: string | null
+          tp_evento?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_entradas_eventos_chave_fkey"
+            columns: ["chave"]
+            isOneToOne: false
+            referencedRelation: "fiscal_entradas"
+            referencedColumns: ["chave"]
+          },
+        ]
+      }
+      fiscal_entradas_veiculos: {
+        Row: {
+          chassi: string
+          chave: string
+        }
+        ComputedFields: never
+        Insert: {
+          chassi: string
+          chave: string
+        }
+        Update: {
+          chassi?: string
+          chave?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_entradas_veiculos_chave_fkey"
+            columns: ["chave"]
+            isOneToOne: false
+            referencedRelation: "fiscal_entradas"
+            referencedColumns: ["chave"]
+          },
+        ]
+      }
+      fiscal_entradas_tipos: {
+        Row: {
+          cfop_planilha: string | null
+          chave: string
+          confirmado_em: string
+          confirmado_por_id: string | null
+          detalhe: string | null
+          itens: any
+          origem: string
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          cfop_planilha?: string | null
+          chave: string
+          confirmado_em?: string
+          confirmado_por_id?: string | null
+          detalhe?: string | null
+          itens?: any
+          origem: string
+          tipo: string
+        }
+        Update: {
+          cfop_planilha?: string | null
+          chave?: string
+          confirmado_em?: string
+          confirmado_por_id?: string | null
+          detalhe?: string | null
+          itens?: any
+          origem?: string
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_entradas_tipos_chave_fkey"
+            columns: ["chave"]
+            isOneToOne: true
+            referencedRelation: "fiscal_entradas"
+            referencedColumns: ["chave"]
+          },
+        ]
+      }
+      fiscal_produtos_fornecedor: {
+        Row: {
+          codigo: string
+          descricao: string | null
+          emitente_cnpj: string
+          fator: number | null
+          historico: any
+          id: string
+          item_id: string | null
+          ligado_em: string
+          ligado_por_id: string | null
+          situacao: string
+          unidade: string
+        }
+        ComputedFields: never
+        Insert: {
+          codigo: string
+          descricao?: string | null
+          emitente_cnpj: string
+          fator?: number | null
+          historico?: any
+          id?: string
+          item_id?: string | null
+          ligado_em?: string
+          ligado_por_id?: string | null
+          situacao: string
+          unidade?: string
+        }
+        Update: {
+          codigo?: string
+          descricao?: string | null
+          emitente_cnpj?: string
+          fator?: number | null
+          historico?: any
+          id?: string
+          item_id?: string | null
+          ligado_em?: string
+          ligado_por_id?: string | null
+          situacao?: string
+          unidade?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_produtos_fornecedor_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "cadastro_itens"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "fiscal_produtos_fornecedor_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_disponivel"
+            referencedColumns: ["item_id"]
+          },
+        ]
+      }
       oples: {
         Row: {
-          almox_horas_na_fila: number | null
-          almox_motivo_obs: string | null
-          almox_motivo_espera: string | null
-          saida_conjunta_pronta_em: string | null
-          saida_conjunta_id: string | null
-          garantia_id: string | null
-          somar_frete: boolean | null
-          pausa_comercial_por_pessoa_id: string | null
-          pausa_comercial_por: string | null
-          pausa_comercial_motivo: string | null
-          pausa_comercial_em: string | null
-          faturamento_empresa_servico: string | null
           almox_falta_material: string | null
+          almox_horas_na_fila: number | null
+          almox_motivo_espera: string | null
+          almox_motivo_obs: string | null
           almox_observacoes: string | null
           almox_tem_pendencia: boolean | null
           assinatura_cq_url: string | null
@@ -1539,7 +1703,6 @@ export type Database = {
           edital: string | null
           envio_obs: string | null
           envio_partes: any
-          partes_adaptacao: any
           equipe_id: string | null
           equipe_nome: string | null
           especificacoes: string | null
@@ -1555,11 +1718,13 @@ export type Database = {
           fat_antecipado_por: string | null
           fat_antecipado_por_pessoa_id: string | null
           faturamento_empresa: string | null
+          faturamento_empresa_servico: string | null
           fiscal_nome: string | null
           fluxo_entrega: string | null
           fotos_veiculo: any
           frete_responsavel: string | null
           frete_responsavel_pessoa_id: string | null
+          garantia_id: string | null
           id: string
           is_demanda_direta_engenharia: boolean | null
           item_envio: boolean | null
@@ -1605,6 +1770,11 @@ export type Database = {
           opl: string
           opl_norm: string | null
           origem_venda: string | null
+          partes_adaptacao: any
+          pausa_comercial_em: string | null
+          pausa_comercial_motivo: string | null
+          pausa_comercial_por: string | null
+          pausa_comercial_por_pessoa_id: string | null
           pausado: boolean | null
           pendencia_almoxarifado: boolean | null
           pendencias_abertas: any
@@ -1639,11 +1809,14 @@ export type Database = {
           resumo_servicos: string | null
           retornado_da_producao: boolean | null
           retrabalho: boolean | null
+          saida_conjunta_id: string | null
+          saida_conjunta_pronta_em: string | null
           seriais_equipamentos: string | null
           seriais_itens: any
           serralheria_status: string | null
           servico_terceiro: boolean | null
           setores_com_pendencia: string[] | null
+          somar_frete: boolean | null
           status_almox: string | null
           status_almoxarifado: string | null
           status_bom: string | null
@@ -1719,21 +1892,25 @@ export type Database = {
           veio_com_bypass: boolean | null
           vendedor: string | null
           vendedor_pessoa_id: string | null
+          op_motivo_nao_pausa: string | null
+          op_saida_conjunta_destino: string | null
+          op_saida_conjunta_estado: string | null
+          op_saida_conjunta_fluxo: string | null
+          op_saida_conjunta_motivo: string | null
+          op_valor_congelado: boolean | null
         }
+        ComputedFields:
+          | "op_motivo_nao_pausa"
+          | "op_saida_conjunta_destino"
+          | "op_saida_conjunta_estado"
+          | "op_saida_conjunta_fluxo"
+          | "op_saida_conjunta_motivo"
+          | "op_valor_congelado"
         Insert: {
-          almox_horas_na_fila?: number | null
-          almox_motivo_obs?: string | null
-          almox_motivo_espera?: string | null
-          saida_conjunta_pronta_em?: string | null
-          saida_conjunta_id?: string | null
-          garantia_id?: string | null
-          somar_frete?: boolean | null
-          pausa_comercial_por_pessoa_id?: string | null
-          pausa_comercial_por?: string | null
-          pausa_comercial_motivo?: string | null
-          pausa_comercial_em?: string | null
-          faturamento_empresa_servico?: string | null
           almox_falta_material?: string | null
+          almox_horas_na_fila?: number | null
+          almox_motivo_espera?: string | null
+          almox_motivo_obs?: string | null
           almox_observacoes?: string | null
           almox_tem_pendencia?: boolean | null
           assinatura_cq_url?: string | null
@@ -1813,7 +1990,6 @@ export type Database = {
           edital?: string | null
           envio_obs?: string | null
           envio_partes?: any
-          partes_adaptacao?: any
           equipe_id?: string | null
           equipe_nome?: string | null
           especificacoes?: string | null
@@ -1829,11 +2005,13 @@ export type Database = {
           fat_antecipado_por?: string | null
           fat_antecipado_por_pessoa_id?: string | null
           faturamento_empresa?: string | null
+          faturamento_empresa_servico?: string | null
           fiscal_nome?: string | null
           fluxo_entrega?: string | null
           fotos_veiculo?: any
           frete_responsavel?: string | null
           frete_responsavel_pessoa_id?: string | null
+          garantia_id?: string | null
           id?: string
           is_demanda_direta_engenharia?: boolean | null
           item_envio?: boolean | null
@@ -1879,6 +2057,11 @@ export type Database = {
           opl: string
           opl_norm?: string | null
           origem_venda?: string | null
+          partes_adaptacao?: any
+          pausa_comercial_em?: string | null
+          pausa_comercial_motivo?: string | null
+          pausa_comercial_por?: string | null
+          pausa_comercial_por_pessoa_id?: string | null
           pausado?: boolean | null
           pendencia_almoxarifado?: boolean | null
           pendencias_abertas?: any
@@ -1913,11 +2096,14 @@ export type Database = {
           resumo_servicos?: string | null
           retornado_da_producao?: boolean | null
           retrabalho?: boolean | null
+          saida_conjunta_id?: string | null
+          saida_conjunta_pronta_em?: string | null
           seriais_equipamentos?: string | null
           seriais_itens?: any
           serralheria_status?: string | null
           servico_terceiro?: boolean | null
           setores_com_pendencia?: string[] | null
+          somar_frete?: boolean | null
           status_almox?: string | null
           status_almoxarifado?: string | null
           status_bom?: string | null
@@ -1995,19 +2181,10 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
-          almox_horas_na_fila?: number | null
-          almox_motivo_obs?: string | null
-          almox_motivo_espera?: string | null
-          saida_conjunta_pronta_em?: string | null
-          saida_conjunta_id?: string | null
-          garantia_id?: string | null
-          somar_frete?: boolean | null
-          pausa_comercial_por_pessoa_id?: string | null
-          pausa_comercial_por?: string | null
-          pausa_comercial_motivo?: string | null
-          pausa_comercial_em?: string | null
-          faturamento_empresa_servico?: string | null
           almox_falta_material?: string | null
+          almox_horas_na_fila?: number | null
+          almox_motivo_espera?: string | null
+          almox_motivo_obs?: string | null
           almox_observacoes?: string | null
           almox_tem_pendencia?: boolean | null
           assinatura_cq_url?: string | null
@@ -2087,7 +2264,6 @@ export type Database = {
           edital?: string | null
           envio_obs?: string | null
           envio_partes?: any
-          partes_adaptacao?: any
           equipe_id?: string | null
           equipe_nome?: string | null
           especificacoes?: string | null
@@ -2103,11 +2279,13 @@ export type Database = {
           fat_antecipado_por?: string | null
           fat_antecipado_por_pessoa_id?: string | null
           faturamento_empresa?: string | null
+          faturamento_empresa_servico?: string | null
           fiscal_nome?: string | null
           fluxo_entrega?: string | null
           fotos_veiculo?: any
           frete_responsavel?: string | null
           frete_responsavel_pessoa_id?: string | null
+          garantia_id?: string | null
           id?: string
           is_demanda_direta_engenharia?: boolean | null
           item_envio?: boolean | null
@@ -2153,6 +2331,11 @@ export type Database = {
           opl?: string
           opl_norm?: string | null
           origem_venda?: string | null
+          partes_adaptacao?: any
+          pausa_comercial_em?: string | null
+          pausa_comercial_motivo?: string | null
+          pausa_comercial_por?: string | null
+          pausa_comercial_por_pessoa_id?: string | null
           pausado?: boolean | null
           pendencia_almoxarifado?: boolean | null
           pendencias_abertas?: any
@@ -2187,11 +2370,14 @@ export type Database = {
           resumo_servicos?: string | null
           retornado_da_producao?: boolean | null
           retrabalho?: boolean | null
+          saida_conjunta_id?: string | null
+          saida_conjunta_pronta_em?: string | null
           seriais_equipamentos?: string | null
           seriais_itens?: any
           serralheria_status?: string | null
           servico_terceiro?: boolean | null
           setores_com_pendencia?: string[] | null
+          somar_frete?: boolean | null
           status_almox?: string | null
           status_almoxarifado?: string | null
           status_bom?: string | null
@@ -2277,6 +2463,20 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "oples_faturamento_empresa_servico_fkey"
+            columns: ["faturamento_empresa_servico"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "oples_garantia_id_fkey"
+            columns: ["garantia_id"]
+            isOneToOne: false
+            referencedRelation: "garantia_atendimentos"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "oples_kit_produto_id_fkey"
             columns: ["kit_produto_id"]
             isOneToOne: false
@@ -2295,6 +2495,13 @@ export type Database = {
             columns: ["licitacao_id"]
             isOneToOne: false
             referencedRelation: "licitacoes_basico"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oples_saida_conjunta_id_fkey"
+            columns: ["saida_conjunta_id"]
+            isOneToOne: false
+            referencedRelation: "op_saidas_conjuntas"
             referencedColumns: ["id"]
           },
           {
@@ -2361,6 +2568,7 @@ export type Database = {
           unidades: number
           volumes: number | null
         }
+        ComputedFields: never
         Insert: {
           cancelada?: boolean
           cancelada_em?: string | null
@@ -2472,6 +2680,7 @@ export type Database = {
           telefones: any
           tipo: string | null
         }
+        ComputedFields: never
         Insert: {
           atualizado_em?: string | null
           bairro?: string | null
@@ -2538,7 +2747,6 @@ export type Database = {
       }
       cadastro_itens: {
         Row: {
-          local_estoque: string | null
           ativo: boolean
           atualizado_em: string
           categoria: string | null
@@ -2567,6 +2775,7 @@ export type Database = {
           inacabado_minimo: number | null
           inclui_item_id: string | null
           ipi_pct: number
+          local_estoque: string | null
           marca: string | null
           marca_norm: string | null
           markup_pct: number
@@ -2585,8 +2794,8 @@ export type Database = {
           tipo_calculo: string | null
           unidade: string
         }
+        ComputedFields: never
         Insert: {
-          local_estoque?: string | null
           ativo?: boolean
           atualizado_em?: string
           categoria?: string | null
@@ -2615,6 +2824,7 @@ export type Database = {
           inacabado_minimo?: number | null
           inclui_item_id?: string | null
           ipi_pct?: number
+          local_estoque?: string | null
           marca?: string | null
           marca_norm?: string | null
           markup_pct?: number
@@ -2634,7 +2844,6 @@ export type Database = {
           unidade?: string
         }
         Update: {
-          local_estoque?: string | null
           ativo?: boolean
           atualizado_em?: string
           categoria?: string | null
@@ -2663,6 +2872,7 @@ export type Database = {
           inacabado_minimo?: number | null
           inclui_item_id?: string | null
           ipi_pct?: number
+          local_estoque?: string | null
           marca?: string | null
           marca_norm?: string | null
           markup_pct?: number
@@ -2716,7 +2926,6 @@ export type Database = {
           assinatura_aprovacao_url: string | null
           assinatura_saida_url: string | null
           atendimento_externo: any
-
           atendimento_setor: string | null
           atualizado_em: string | null
           cancelada_em: string | null
@@ -2836,6 +3045,7 @@ export type Database = {
           veiculo_modelo_norm: string | null
           viagem_id: string | null
         }
+        ComputedFields: never
         Insert: {
           acessorios?: any
           acompanhamento_engenharia?: boolean | null
@@ -2846,7 +3056,6 @@ export type Database = {
           assinatura_aprovacao_url?: string | null
           assinatura_saida_url?: string | null
           atendimento_externo?: any
-
           atendimento_setor?: string | null
           atualizado_em?: string | null
           cancelada_em?: string | null
@@ -2976,7 +3185,6 @@ export type Database = {
           assinatura_aprovacao_url?: string | null
           assinatura_saida_url?: string | null
           atendimento_externo?: any
-
           atendimento_setor?: string | null
           atualizado_em?: string | null
           cancelada_em?: string | null
@@ -3181,6 +3389,7 @@ export type Database = {
           usuario_nome_pessoa_id: string | null
           usuario_setor: string | null
         }
+        ComputedFields: never
         Insert: {
           criado_em?: string | null
           data_hora?: string | null
@@ -3247,9 +3456,8 @@ export type Database = {
           nome: string
           perfil: string | null
           permissoes_crm: string[] | null
-
-          permissoes_terceiros: string[] | null
           permissoes_rh: string[] | null
+          permissoes_terceiros: string[] | null
           pode_alterar_numero_op: boolean
           pode_aprovar_compra: boolean
           pode_autorizar_rh: boolean | null
@@ -3268,6 +3476,7 @@ export type Database = {
           ver_valores: boolean | null
           whatsapp: string | null
         }
+        ComputedFields: never
         Insert: {
           abas_permitidas?: any
           ativo?: boolean | null
@@ -3280,9 +3489,8 @@ export type Database = {
           nome: string
           perfil?: string | null
           permissoes_crm?: string[] | null
-
-          permissoes_terceiros?: string[] | null
           permissoes_rh?: string[] | null
+          permissoes_terceiros?: string[] | null
           pode_alterar_numero_op?: boolean
           pode_aprovar_compra?: boolean
           pode_autorizar_rh?: boolean | null
@@ -3313,9 +3521,8 @@ export type Database = {
           nome?: string
           perfil?: string | null
           permissoes_crm?: string[] | null
-
-          permissoes_terceiros?: string[] | null
           permissoes_rh?: string[] | null
+          permissoes_terceiros?: string[] | null
           pode_alterar_numero_op?: boolean
           pode_aprovar_compra?: boolean
           pode_autorizar_rh?: boolean | null
@@ -3352,6 +3559,7 @@ export type Database = {
           nome: string
           tem_despesas: boolean | null
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean | null
           criado_em?: string | null
@@ -3373,84 +3581,34 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      fiscal_entrada_pdf_anexar: {
-        Args: { p: Json }
-        Returns: any
-      }
-      fiscal_entrada_so_pdf: {
-        Args: { p: Json }
-        Returns: any
-      }
-      fiscal_servico_guardar: {
-        Args: { p_eventos?: Json; p_notas?: Json }
-        Returns: any
-      }
-      fiscal_servico_pdf_anexar: {
-        Args: { p: Json }
-        Returns: any
-      }
-      fiscal_entrada_classificar: {
-        Args: { p_linhas: Json }
-        Returns: any
-      }
-      fiscal_produto_ligar: {
-        Args: { p: Json }
-        Returns: any
-      }
-      fiscal_produtos_das_notas: {
-        Args: Record<PropertyKey, never>
-        Returns: any
-      }
-      fiscal_custo_das_entradas: {
-        Args: { p_item_ids: string[]; p_por_item?: number }
-        Returns: any
-      }
-      fiscal_custo_aplicar: {
-        Args: { p: Json }
-        Returns: any
-      }
-      fiscal_custo_aplicacoes_do_item: {
-        Args: { p_item_id: string; p_limite?: number }
-        Returns: any
-      }
-      fiscal_item_em_ops_com_nota: {
-        Args: { p_item_id: string }
-        Returns: number
-      }
-      fiscal_entradas_cfops: {
-        Args: Record<PropertyKey, never>
-        Returns: any
-      }
-      fiscal_cte_guardar: {
-        Args: { p_ctes?: Json; p_eventos?: Json }
+      fiscal_guardar: {
+        Args: { p_eventos?: Json; p_inutilizacoes?: Json; p_notas?: Json }
         Returns: any
       }
       fiscal_entrada_guardar: {
         Args: { p_eventos?: Json; p_notas?: Json }
         Returns: any
       }
-      empresa_codigo: {
-        Args: { p_texto: string }
-        Returns: string
-      }
-      empresa_do_cnpj: {
-        Args: { p_cnpj: string }
-        Returns: string
-      }
-      empresas_do_texto: {
-        Args: { p_texto: string }
-        Returns: string[]
-      }
-      fiscal_entrada_fornecedor_desligar: {
-        Args: { p_cnpj: string }
+      fiscal_servico_guardar: {
+        Args: { p_eventos?: Json; p_notas?: Json }
         Returns: any
       }
+      fiscal_servico_pdf_anexar: { Args: { p: Json }; Returns: any }
+      fiscal_cte_guardar: {
+        Args: { p_ctes?: Json; p_eventos?: Json }
+        Returns: any
+      }
+      fiscal_entrada_pdf_anexar: { Args: { p: Json }; Returns: any }
+      fiscal_entrada_so_pdf: { Args: { p: Json }; Returns: any }
+      empresa_codigo: { Args: { p_texto: string }; Returns: string }
+      empresa_do_cnpj: { Args: { p_cnpj: string }; Returns: string }
+      empresas_do_texto: { Args: { p_texto: string }; Returns: string[] }
       fiscal_entrada_fornecedor_ligar: {
         Args: { p_cnpj: string; p_fornecedor_id?: string; p_novo?: Json }
         Returns: any
       }
-      fiscal_guardar: {
-        Args: { p_eventos?: Json; p_inutilizacoes?: Json; p_notas?: Json }
+      fiscal_entrada_fornecedor_desligar: {
+        Args: { p_cnpj: string }
         Returns: any
       }
       fiscal_regras_aprovar: {
@@ -3464,6 +3622,26 @@ export type Database = {
       fiscal_regras_nova_versao: {
         Args: { p_base?: string; p_titulo?: string }
         Returns: string
+      }
+      fiscal_entrada_classificar: { Args: { p_linhas: Json }; Returns: any }
+      fiscal_entradas_cfops: { Args: Record<PropertyKey, never>; Returns: any }
+      fiscal_produtos_das_notas: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      fiscal_produto_ligar: { Args: { p: Json }; Returns: Json }
+      fiscal_custo_das_entradas: {
+        Args: { p_item_ids: string[]; p_por_item?: number }
+        Returns: any
+      }
+      fiscal_custo_aplicar: { Args: { p: Json }; Returns: any }
+      fiscal_custo_aplicacoes_do_item: {
+        Args: { p_item_id: string; p_limite?: number }
+        Returns: any
+      }
+      fiscal_item_em_ops_com_nota: {
+        Args: { p_item_id: string }
+        Returns: number
       }
     }
     Enums: {

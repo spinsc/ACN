@@ -37,6 +37,7 @@ export type Database = {
           sala_id: string | null
           texto: string
         }
+        ComputedFields: never
         Insert: {
           anexo_apagado_em?: string | null
           anexo_nome?: string | null
@@ -99,6 +100,7 @@ export type Database = {
           nome: string | null
           tipo: string
         }
+        ComputedFields: never
         Insert: {
           criado_em?: string | null
           criado_por?: string | null
@@ -136,9 +138,8 @@ export type Database = {
           nome: string
           perfil: string | null
           permissoes_crm: string[] | null
-
-          permissoes_terceiros: string[] | null
           permissoes_rh: string[] | null
+          permissoes_terceiros: string[] | null
           pode_alterar_numero_op: boolean
           pode_aprovar_compra: boolean
           pode_autorizar_rh: boolean | null
@@ -157,6 +158,7 @@ export type Database = {
           ver_valores: boolean | null
           whatsapp: string | null
         }
+        ComputedFields: never
         Insert: {
           abas_permitidas?: any
           ativo?: boolean | null
@@ -169,9 +171,8 @@ export type Database = {
           nome: string
           perfil?: string | null
           permissoes_crm?: string[] | null
-
-          permissoes_terceiros?: string[] | null
           permissoes_rh?: string[] | null
+          permissoes_terceiros?: string[] | null
           pode_alterar_numero_op?: boolean
           pode_aprovar_compra?: boolean
           pode_autorizar_rh?: boolean | null
@@ -202,9 +203,8 @@ export type Database = {
           nome?: string
           perfil?: string | null
           permissoes_crm?: string[] | null
-
-          permissoes_terceiros?: string[] | null
           permissoes_rh?: string[] | null
+          permissoes_terceiros?: string[] | null
           pode_alterar_numero_op?: boolean
           pode_aprovar_compra?: boolean
           pode_autorizar_rh?: boolean | null
@@ -253,6 +253,7 @@ export type Database = {
           tipo_colaborador: string | null
           usuario_id: string | null
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean | null
           cargo?: string | null

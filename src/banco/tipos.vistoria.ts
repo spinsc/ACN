@@ -60,6 +60,7 @@ export type Database = {
           veiculo_modelo: string | null
           veiculo_placa: string | null
         }
+        ComputedFields: never
         Insert: {
           assinatura_envio_url?: string | null
           assinatura_recebimento_url?: string | null

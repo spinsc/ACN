@@ -29,9 +29,8 @@ export type Database = {
           nome: string
           perfil: string | null
           permissoes_crm: string[] | null
-
-          permissoes_terceiros: string[] | null
           permissoes_rh: string[] | null
+          permissoes_terceiros: string[] | null
           pode_alterar_numero_op: boolean
           pode_aprovar_compra: boolean
           pode_autorizar_rh: boolean | null
@@ -50,6 +49,7 @@ export type Database = {
           ver_valores: boolean | null
           whatsapp: string | null
         }
+        ComputedFields: never
         Insert: {
           abas_permitidas?: any
           ativo?: boolean | null
@@ -62,9 +62,8 @@ export type Database = {
           nome: string
           perfil?: string | null
           permissoes_crm?: string[] | null
-
-          permissoes_terceiros?: string[] | null
           permissoes_rh?: string[] | null
+          permissoes_terceiros?: string[] | null
           pode_alterar_numero_op?: boolean
           pode_aprovar_compra?: boolean
           pode_autorizar_rh?: boolean | null
@@ -95,9 +94,8 @@ export type Database = {
           nome?: string
           perfil?: string | null
           permissoes_crm?: string[] | null
-
-          permissoes_terceiros?: string[] | null
           permissoes_rh?: string[] | null
+          permissoes_terceiros?: string[] | null
           pode_alterar_numero_op?: boolean
           pode_aprovar_compra?: boolean
           pode_autorizar_rh?: boolean | null
@@ -134,6 +132,7 @@ export type Database = {
           nome: string
           ordem: number
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           criado_em?: string
@@ -152,8 +151,6 @@ export type Database = {
       }
       centro_custo_despesas: {
         Row: {
-          titulo_id: string | null
-          empresa: string | null
           categoria_id: string | null
           centro_custo_id: string
           competencia: string | null
@@ -165,6 +162,7 @@ export type Database = {
           data: string
           descricao: string
           despesa_pai_id: string | null
+          empresa: string | null
           fornecedor: string | null
           id: string
           num_parcelas: number | null
@@ -173,12 +171,12 @@ export type Database = {
           rateio_grupo_id: string | null
           rateio_percentual: number | null
           recorrencia_id: string | null
+          titulo_id: string | null
           valor: number
           valor_total_negociado: number | null
         }
+        ComputedFields: never
         Insert: {
-          titulo_id?: string | null
-          empresa?: string | null
           categoria_id?: string | null
           centro_custo_id: string
           competencia?: string | null
@@ -190,6 +188,7 @@ export type Database = {
           data?: string
           descricao: string
           despesa_pai_id?: string | null
+          empresa?: string | null
           fornecedor?: string | null
           id?: string
           num_parcelas?: number | null
@@ -198,12 +197,11 @@ export type Database = {
           rateio_grupo_id?: string | null
           rateio_percentual?: number | null
           recorrencia_id?: string | null
+          titulo_id?: string | null
           valor: number
           valor_total_negociado?: number | null
         }
         Update: {
-          titulo_id?: string | null
-          empresa?: string | null
           categoria_id?: string | null
           centro_custo_id?: string
           competencia?: string | null
@@ -215,6 +213,7 @@ export type Database = {
           data?: string
           descricao?: string
           despesa_pai_id?: string | null
+          empresa?: string | null
           fornecedor?: string | null
           id?: string
           num_parcelas?: number | null
@@ -223,6 +222,7 @@ export type Database = {
           rateio_grupo_id?: string | null
           rateio_percentual?: number | null
           recorrencia_id?: string | null
+          titulo_id?: string | null
           valor?: number
           valor_total_negociado?: number | null
         }
@@ -249,10 +249,24 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "centro_custo_despesas_empresa_fkey"
+            columns: ["empresa"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
+          },
+          {
             foreignKeyName: "centro_custo_despesas_recorrencia_id_fkey"
             columns: ["recorrencia_id"]
             isOneToOne: false
             referencedRelation: "centro_custo_recorrencias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "centro_custo_despesas_titulo_id_fkey"
+            columns: ["titulo_id"]
+            isOneToOne: false
+            referencedRelation: "financeiro_titulos"
             referencedColumns: ["id"]
           },
         ]
@@ -272,6 +286,7 @@ export type Database = {
           reaberto_por_nome: string | null
           reaberto_por_nome_pessoa_id: string | null
         }
+        ComputedFields: never
         Insert: {
           ano: number
           fechado_em?: string
@@ -304,7 +319,6 @@ export type Database = {
       }
       centro_custo_recorrencias: {
         Row: {
-          empresa: string | null
           ativo: boolean
           categoria_id: string | null
           centro_custo_id: string | null
@@ -315,6 +329,7 @@ export type Database = {
           criado_por_pessoa_id: string | null
           descricao: string
           dia_do_mes: number
+          empresa: string | null
           fim: string | null
           fornecedor: string | null
           id: string
@@ -322,8 +337,8 @@ export type Database = {
           rateio: any
           valor: number
         }
+        ComputedFields: never
         Insert: {
-          empresa?: string | null
           ativo?: boolean
           categoria_id?: string | null
           centro_custo_id?: string | null
@@ -334,6 +349,7 @@ export type Database = {
           criado_por_pessoa_id?: string | null
           descricao: string
           dia_do_mes: number
+          empresa?: string | null
           fim?: string | null
           fornecedor?: string | null
           id?: string
@@ -342,7 +358,6 @@ export type Database = {
           valor: number
         }
         Update: {
-          empresa?: string | null
           ativo?: boolean
           categoria_id?: string | null
           centro_custo_id?: string | null
@@ -353,6 +368,7 @@ export type Database = {
           criado_por_pessoa_id?: string | null
           descricao?: string
           dia_do_mes?: number
+          empresa?: string | null
           fim?: string | null
           fornecedor?: string | null
           id?: string
@@ -374,6 +390,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "centros_custo"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "centro_custo_recorrencias_empresa_fkey"
+            columns: ["empresa"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
           },
         ]
       }
@@ -397,6 +420,7 @@ export type Database = {
           vigencia_fim: string | null
           vigencia_inicio: string | null
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean | null
           codigo: string
@@ -462,6 +486,7 @@ export type Database = {
           mes: number
           percentual: number | null
         }
+        ComputedFields: never
         Insert: {
           ano: number
           centro_id: string
@@ -501,6 +526,7 @@ export type Database = {
           mes: number
           valor: number
         }
+        ComputedFields: never
         Insert: {
           ano: number
           atualizado_em?: string
@@ -539,6 +565,7 @@ export type Database = {
           nome: string
           ordem: number
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           criado_em?: string
@@ -557,9 +584,9 @@ export type Database = {
       }
       conciliacao_extratos: {
         Row: {
-          conta_id: string | null
           arquivo_nome: string | null
           conta: string
+          conta_id: string | null
           formato: string | null
           id: string
           importado_em: string
@@ -570,10 +597,11 @@ export type Database = {
           qtd_lancamentos: number
           saldo_final: number | null
         }
+        ComputedFields: never
         Insert: {
-          conta_id?: string | null
           arquivo_nome?: string | null
           conta: string
+          conta_id?: string | null
           formato?: string | null
           id?: string
           importado_em?: string
@@ -585,9 +613,9 @@ export type Database = {
           saldo_final?: number | null
         }
         Update: {
-          conta_id?: string | null
           arquivo_nome?: string | null
           conta?: string
+          conta_id?: string | null
           formato?: string | null
           id?: string
           importado_em?: string
@@ -598,17 +626,25 @@ export type Database = {
           qtd_lancamentos?: number
           saldo_final?: number | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "conciliacao_extratos_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "contas_bancarias"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       conciliacao_lancamentos: {
         Row: {
-          conta_id: string | null
           centro_custo_id: string | null
           chave: string
           conciliado_em: string | null
           conciliado_por: string | null
           conciliado_por_pessoa_id: string | null
           conta: string
+          conta_id: string | null
           criado_em: string
           data: string
           descricao: string | null
@@ -622,14 +658,15 @@ export type Database = {
           vinculo_id: string | null
           vinculo_tipo: string | null
         }
+        ComputedFields: never
         Insert: {
-          conta_id?: string | null
           centro_custo_id?: string | null
           chave: string
           conciliado_em?: string | null
           conciliado_por?: string | null
           conciliado_por_pessoa_id?: string | null
           conta: string
+          conta_id?: string | null
           criado_em?: string
           data: string
           descricao?: string | null
@@ -644,13 +681,13 @@ export type Database = {
           vinculo_tipo?: string | null
         }
         Update: {
-          conta_id?: string | null
           centro_custo_id?: string | null
           chave?: string
           conciliado_em?: string | null
           conciliado_por?: string | null
           conciliado_por_pessoa_id?: string | null
           conta?: string
+          conta_id?: string | null
           criado_em?: string
           data?: string
           descricao?: string | null
@@ -673,6 +710,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "conciliacao_lancamentos_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "contas_bancarias"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "conciliacao_lancamentos_extrato_id_fkey"
             columns: ["extrato_id"]
             isOneToOne: false
@@ -691,6 +735,7 @@ export type Database = {
           descricao: string | null
           valor: string
         }
+        ComputedFields: never
         Insert: {
           agendas_setores?: any
           atualizado_em?: string
@@ -729,6 +774,7 @@ export type Database = {
           observacao: string | null
           tipo: string
         }
+        ComputedFields: never
         Insert: {
           agencia?: string | null
           apelido: string
@@ -763,192 +809,309 @@ export type Database = {
           observacao?: string | null
           tipo?: string
         }
-        Relationships: []
-      }
-      financeiro_alcadas_pagamento: {
-        Row: {
-          definida_em: string
-          definida_por_id: string | null
-          id: number
-          motivo: string
-          perfis: string[]
-          valor_limite: number
-        }
-        Insert: {
-          definida_em?: string
-          definida_por_id?: string | null
-          motivo: string
-          perfis: string[]
-          valor_limite: number
-        }
-        Update: {
-          definida_em?: string
-          definida_por_id?: string | null
-          motivo?: string
-          perfis?: string[]
-          valor_limite?: number
-        }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "contas_bancarias_empresa_fkey"
+            columns: ["empresa"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
+          },
+        ]
       }
       financeiro_titulos: {
         Row: {
-          baixa_por_id: string | null
-          baixa_em: string | null
-          comprovante_nome: string | null
-          comprovante: string | null
-          desconto: number | null
-          multa: number | null
-          juros: number | null
-          valor_pago: number | null
-          pago_conta_id: string | null
-          pago_em: string | null
-          trava_liberada_assinatura: string | null
-          trava_liberada_motivo: string | null
-          trava_liberada_por_id: string | null
-          trava_liberada_em: string | null
-          aprovado_limite: number | null
-          aprovado_por_id: string | null
-          aprovado_em: string | null
-          programado_por_id: string | null
-          programado_em: string | null
-          programado_conta_id: string | null
-          programado_para: string | null
           ajustado_em: string | null
           ajustado_por_id: string | null
+          anexo: string | null
+          anexo_nome: string | null
           antes_do_inicio: boolean | null
+          aprovado_em: string | null
+          aprovado_limite: number | null
+          aprovado_por_id: string | null
           atualizado_em: string
+          baixa_em: string | null
+          baixa_por_id: string | null
           cancelado_em: string | null
           cancelado_motivo: string | null
           cancelado_origem: string | null
           cancelado_por_id: string | null
+          categoria_id: string | null
           chave: string
+          competencia: string | null
+          comprovante: string | null
+          comprovante_nome: string | null
+          conta_fixa_id: string | null
           credor_doc: string | null
           credor_nome: string
           criado_em: string
+          criado_por_id: string | null
+          desconto: number | null
+          descricao: string | null
           emissao_dia: string | null
           empresa: string
           entre_empresas: boolean
           fornecedor_id: string | null
-          historico: Json
+          historico: any
           id: string
+          juros: number | null
+          multa: number | null
           nota_numero: number | null
           nota_serie: number | null
           numero: string
           origem: string
+          pago_conta_id: string | null
+          pago_em: string | null
+          pago_fora_motivo: string | null
           parcela_n: number
           parcela_numero: string | null
           parcelas_total: number | null
+          programado_conta_id: string | null
+          programado_em: string | null
+          programado_para: string | null
+          programado_por_id: string | null
+          rateio: any
+          referente_descricao: string | null
+          referente_id: string | null
+          referente_tipo: string | null
           situacao: string
+          trava_liberada_assinatura: string | null
+          trava_liberada_em: string | null
+          trava_liberada_motivo: string | null
+          trava_liberada_por_id: string | null
           valor: number
+          valor_a_confirmar: boolean
+          valor_pago: number | null
           vencimento: string
           vencimento_a_confirmar: boolean
           vencimento_original: string | null
         }
+        ComputedFields: never
         Insert: {
-          baixa_por_id?: string | null
-          baixa_em?: string | null
-          comprovante_nome?: string | null
-          comprovante?: string | null
-          desconto?: number | null
-          multa?: number | null
-          juros?: number | null
-          valor_pago?: number | null
-          pago_conta_id?: string | null
-          pago_em?: string | null
-          trava_liberada_assinatura?: string | null
-          trava_liberada_motivo?: string | null
-          trava_liberada_por_id?: string | null
-          trava_liberada_em?: string | null
-          aprovado_limite?: number | null
-          aprovado_por_id?: string | null
-          aprovado_em?: string | null
-          programado_por_id?: string | null
-          programado_em?: string | null
-          programado_conta_id?: string | null
-          programado_para?: string | null
           ajustado_em?: string | null
           ajustado_por_id?: string | null
+          anexo?: string | null
+          anexo_nome?: string | null
+          antes_do_inicio?: never
+          aprovado_em?: string | null
+          aprovado_limite?: number | null
+          aprovado_por_id?: string | null
           atualizado_em?: string
+          baixa_em?: string | null
+          baixa_por_id?: string | null
           cancelado_em?: string | null
           cancelado_motivo?: string | null
           cancelado_origem?: string | null
           cancelado_por_id?: string | null
+          categoria_id?: string | null
           chave: string
+          competencia?: string | null
+          comprovante?: string | null
+          comprovante_nome?: string | null
+          conta_fixa_id?: string | null
           credor_doc?: string | null
           credor_nome: string
           criado_em?: string
+          criado_por_id?: string | null
+          desconto?: number | null
+          descricao?: string | null
           emissao_dia?: string | null
           empresa: string
           entre_empresas?: boolean
           fornecedor_id?: string | null
-          historico?: Json
+          historico?: any
           id?: string
+          juros?: number | null
+          multa?: number | null
           nota_numero?: number | null
           nota_serie?: number | null
           numero?: string
           origem: string
+          pago_conta_id?: string | null
+          pago_em?: string | null
+          pago_fora_motivo?: string | null
           parcela_n?: number
           parcela_numero?: string | null
           parcelas_total?: number | null
+          programado_conta_id?: string | null
+          programado_em?: string | null
+          programado_para?: string | null
+          programado_por_id?: string | null
+          rateio?: any
+          referente_descricao?: string | null
+          referente_id?: string | null
+          referente_tipo?: string | null
           situacao?: string
+          trava_liberada_assinatura?: string | null
+          trava_liberada_em?: string | null
+          trava_liberada_motivo?: string | null
+          trava_liberada_por_id?: string | null
           valor: number
+          valor_a_confirmar?: boolean
+          valor_pago?: number | null
           vencimento: string
           vencimento_a_confirmar?: boolean
           vencimento_original?: string | null
         }
         Update: {
-          baixa_por_id?: string | null
-          baixa_em?: string | null
-          comprovante_nome?: string | null
-          comprovante?: string | null
-          desconto?: number | null
-          multa?: number | null
-          juros?: number | null
-          valor_pago?: number | null
-          pago_conta_id?: string | null
-          pago_em?: string | null
-          trava_liberada_assinatura?: string | null
-          trava_liberada_motivo?: string | null
-          trava_liberada_por_id?: string | null
-          trava_liberada_em?: string | null
-          aprovado_limite?: number | null
-          aprovado_por_id?: string | null
-          aprovado_em?: string | null
-          programado_por_id?: string | null
-          programado_em?: string | null
-          programado_conta_id?: string | null
-          programado_para?: string | null
           ajustado_em?: string | null
           ajustado_por_id?: string | null
+          anexo?: string | null
+          anexo_nome?: string | null
+          antes_do_inicio?: never
+          aprovado_em?: string | null
+          aprovado_limite?: number | null
+          aprovado_por_id?: string | null
           atualizado_em?: string
+          baixa_em?: string | null
+          baixa_por_id?: string | null
           cancelado_em?: string | null
           cancelado_motivo?: string | null
           cancelado_origem?: string | null
           cancelado_por_id?: string | null
+          categoria_id?: string | null
           chave?: string
+          competencia?: string | null
+          comprovante?: string | null
+          comprovante_nome?: string | null
+          conta_fixa_id?: string | null
           credor_doc?: string | null
           credor_nome?: string
           criado_em?: string
+          criado_por_id?: string | null
+          desconto?: number | null
+          descricao?: string | null
           emissao_dia?: string | null
           empresa?: string
           entre_empresas?: boolean
           fornecedor_id?: string | null
-          historico?: Json
+          historico?: any
           id?: string
+          juros?: number | null
+          multa?: number | null
           nota_numero?: number | null
           nota_serie?: number | null
           numero?: string
           origem?: string
+          pago_conta_id?: string | null
+          pago_em?: string | null
+          pago_fora_motivo?: string | null
           parcela_n?: number
           parcela_numero?: string | null
           parcelas_total?: number | null
+          programado_conta_id?: string | null
+          programado_em?: string | null
+          programado_para?: string | null
+          programado_por_id?: string | null
+          rateio?: any
+          referente_descricao?: string | null
+          referente_id?: string | null
+          referente_tipo?: string | null
           situacao?: string
+          trava_liberada_assinatura?: string | null
+          trava_liberada_em?: string | null
+          trava_liberada_motivo?: string | null
+          trava_liberada_por_id?: string | null
           valor?: number
+          valor_a_confirmar?: boolean
+          valor_pago?: number | null
           vencimento?: string
           vencimento_a_confirmar?: boolean
           vencimento_original?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "financeiro_titulos_ajustado_por_id_fkey"
+            columns: ["ajustado_por_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_titulos_aprovado_por_id_fkey"
+            columns: ["aprovado_por_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_titulos_baixa_por_id_fkey"
+            columns: ["baixa_por_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_titulos_cancelado_por_id_fkey"
+            columns: ["cancelado_por_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_titulos_categoria_id_fkey"
+            columns: ["categoria_id"]
+            isOneToOne: false
+            referencedRelation: "centro_custo_categorias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_titulos_conta_fixa_id_fkey"
+            columns: ["conta_fixa_id"]
+            isOneToOne: false
+            referencedRelation: "financeiro_contas_fixas"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_titulos_criado_por_id_fkey"
+            columns: ["criado_por_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_titulos_empresa_fkey"
+            columns: ["empresa"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "financeiro_titulos_fornecedor_id_fkey"
+            columns: ["fornecedor_id"]
+            isOneToOne: false
+            referencedRelation: "compras_fornecedores"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_titulos_pago_conta_id_fkey"
+            columns: ["pago_conta_id"]
+            isOneToOne: false
+            referencedRelation: "contas_bancarias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_titulos_programado_conta_id_fkey"
+            columns: ["programado_conta_id"]
+            isOneToOne: false
+            referencedRelation: "contas_bancarias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_titulos_programado_por_id_fkey"
+            columns: ["programado_por_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_titulos_trava_liberada_por_id_fkey"
+            columns: ["trava_liberada_por_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       financeiro_tarefa_anexos: {
         Row: {
@@ -963,6 +1126,7 @@ export type Database = {
           tarefa_id: string
           url: string
         }
+        ComputedFields: never
         Insert: {
           criado_em?: string
           criado_por?: string | null
@@ -1023,6 +1187,7 @@ export type Database = {
           tipo_id: string | null
           titulo: string
         }
+        ComputedFields: never
         Insert: {
           atraso_motivo?: string | null
           atraso_registrado_em?: string | null
@@ -1100,6 +1265,7 @@ export type Database = {
           id: string
           nome: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           cor?: string | null
@@ -1142,6 +1308,7 @@ export type Database = {
           resolvida_por_pessoa_id: string | null
           texto_trecho: string | null
         }
+        ComputedFields: never
         Insert: {
           aba_destino?: string | null
           campo?: string | null
@@ -1188,19 +1355,10 @@ export type Database = {
       }
       oples: {
         Row: {
-          almox_horas_na_fila: number | null
-          almox_motivo_obs: string | null
-          almox_motivo_espera: string | null
-          saida_conjunta_pronta_em: string | null
-          saida_conjunta_id: string | null
-          garantia_id: string | null
-          somar_frete: boolean | null
-          pausa_comercial_por_pessoa_id: string | null
-          pausa_comercial_por: string | null
-          pausa_comercial_motivo: string | null
-          pausa_comercial_em: string | null
-          faturamento_empresa_servico: string | null
           almox_falta_material: string | null
+          almox_horas_na_fila: number | null
+          almox_motivo_espera: string | null
+          almox_motivo_obs: string | null
           almox_observacoes: string | null
           almox_tem_pendencia: boolean | null
           assinatura_cq_url: string | null
@@ -1280,7 +1438,6 @@ export type Database = {
           edital: string | null
           envio_obs: string | null
           envio_partes: any
-          partes_adaptacao: any
           equipe_id: string | null
           equipe_nome: string | null
           especificacoes: string | null
@@ -1296,11 +1453,13 @@ export type Database = {
           fat_antecipado_por: string | null
           fat_antecipado_por_pessoa_id: string | null
           faturamento_empresa: string | null
+          faturamento_empresa_servico: string | null
           fiscal_nome: string | null
           fluxo_entrega: string | null
           fotos_veiculo: any
           frete_responsavel: string | null
           frete_responsavel_pessoa_id: string | null
+          garantia_id: string | null
           id: string
           is_demanda_direta_engenharia: boolean | null
           item_envio: boolean | null
@@ -1346,6 +1505,11 @@ export type Database = {
           opl: string
           opl_norm: string | null
           origem_venda: string | null
+          partes_adaptacao: any
+          pausa_comercial_em: string | null
+          pausa_comercial_motivo: string | null
+          pausa_comercial_por: string | null
+          pausa_comercial_por_pessoa_id: string | null
           pausado: boolean | null
           pendencia_almoxarifado: boolean | null
           pendencias_abertas: any
@@ -1380,11 +1544,14 @@ export type Database = {
           resumo_servicos: string | null
           retornado_da_producao: boolean | null
           retrabalho: boolean | null
+          saida_conjunta_id: string | null
+          saida_conjunta_pronta_em: string | null
           seriais_equipamentos: string | null
           seriais_itens: any
           serralheria_status: string | null
           servico_terceiro: boolean | null
           setores_com_pendencia: string[] | null
+          somar_frete: boolean | null
           status_almox: string | null
           status_almoxarifado: string | null
           status_bom: string | null
@@ -1460,21 +1627,25 @@ export type Database = {
           veio_com_bypass: boolean | null
           vendedor: string | null
           vendedor_pessoa_id: string | null
+          op_motivo_nao_pausa: string | null
+          op_saida_conjunta_destino: string | null
+          op_saida_conjunta_estado: string | null
+          op_saida_conjunta_fluxo: string | null
+          op_saida_conjunta_motivo: string | null
+          op_valor_congelado: boolean | null
         }
+        ComputedFields:
+          | "op_motivo_nao_pausa"
+          | "op_saida_conjunta_destino"
+          | "op_saida_conjunta_estado"
+          | "op_saida_conjunta_fluxo"
+          | "op_saida_conjunta_motivo"
+          | "op_valor_congelado"
         Insert: {
-          almox_horas_na_fila?: number | null
-          almox_motivo_obs?: string | null
-          almox_motivo_espera?: string | null
-          saida_conjunta_pronta_em?: string | null
-          saida_conjunta_id?: string | null
-          garantia_id?: string | null
-          somar_frete?: boolean | null
-          pausa_comercial_por_pessoa_id?: string | null
-          pausa_comercial_por?: string | null
-          pausa_comercial_motivo?: string | null
-          pausa_comercial_em?: string | null
-          faturamento_empresa_servico?: string | null
           almox_falta_material?: string | null
+          almox_horas_na_fila?: number | null
+          almox_motivo_espera?: string | null
+          almox_motivo_obs?: string | null
           almox_observacoes?: string | null
           almox_tem_pendencia?: boolean | null
           assinatura_cq_url?: string | null
@@ -1554,7 +1725,6 @@ export type Database = {
           edital?: string | null
           envio_obs?: string | null
           envio_partes?: any
-          partes_adaptacao?: any
           equipe_id?: string | null
           equipe_nome?: string | null
           especificacoes?: string | null
@@ -1570,11 +1740,13 @@ export type Database = {
           fat_antecipado_por?: string | null
           fat_antecipado_por_pessoa_id?: string | null
           faturamento_empresa?: string | null
+          faturamento_empresa_servico?: string | null
           fiscal_nome?: string | null
           fluxo_entrega?: string | null
           fotos_veiculo?: any
           frete_responsavel?: string | null
           frete_responsavel_pessoa_id?: string | null
+          garantia_id?: string | null
           id?: string
           is_demanda_direta_engenharia?: boolean | null
           item_envio?: boolean | null
@@ -1620,6 +1792,11 @@ export type Database = {
           opl: string
           opl_norm?: string | null
           origem_venda?: string | null
+          partes_adaptacao?: any
+          pausa_comercial_em?: string | null
+          pausa_comercial_motivo?: string | null
+          pausa_comercial_por?: string | null
+          pausa_comercial_por_pessoa_id?: string | null
           pausado?: boolean | null
           pendencia_almoxarifado?: boolean | null
           pendencias_abertas?: any
@@ -1654,11 +1831,14 @@ export type Database = {
           resumo_servicos?: string | null
           retornado_da_producao?: boolean | null
           retrabalho?: boolean | null
+          saida_conjunta_id?: string | null
+          saida_conjunta_pronta_em?: string | null
           seriais_equipamentos?: string | null
           seriais_itens?: any
           serralheria_status?: string | null
           servico_terceiro?: boolean | null
           setores_com_pendencia?: string[] | null
+          somar_frete?: boolean | null
           status_almox?: string | null
           status_almoxarifado?: string | null
           status_bom?: string | null
@@ -1736,19 +1916,10 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
-          almox_horas_na_fila?: number | null
-          almox_motivo_obs?: string | null
-          almox_motivo_espera?: string | null
-          saida_conjunta_pronta_em?: string | null
-          saida_conjunta_id?: string | null
-          garantia_id?: string | null
-          somar_frete?: boolean | null
-          pausa_comercial_por_pessoa_id?: string | null
-          pausa_comercial_por?: string | null
-          pausa_comercial_motivo?: string | null
-          pausa_comercial_em?: string | null
-          faturamento_empresa_servico?: string | null
           almox_falta_material?: string | null
+          almox_horas_na_fila?: number | null
+          almox_motivo_espera?: string | null
+          almox_motivo_obs?: string | null
           almox_observacoes?: string | null
           almox_tem_pendencia?: boolean | null
           assinatura_cq_url?: string | null
@@ -1828,7 +1999,6 @@ export type Database = {
           edital?: string | null
           envio_obs?: string | null
           envio_partes?: any
-          partes_adaptacao?: any
           equipe_id?: string | null
           equipe_nome?: string | null
           especificacoes?: string | null
@@ -1844,11 +2014,13 @@ export type Database = {
           fat_antecipado_por?: string | null
           fat_antecipado_por_pessoa_id?: string | null
           faturamento_empresa?: string | null
+          faturamento_empresa_servico?: string | null
           fiscal_nome?: string | null
           fluxo_entrega?: string | null
           fotos_veiculo?: any
           frete_responsavel?: string | null
           frete_responsavel_pessoa_id?: string | null
+          garantia_id?: string | null
           id?: string
           is_demanda_direta_engenharia?: boolean | null
           item_envio?: boolean | null
@@ -1894,6 +2066,11 @@ export type Database = {
           opl?: string
           opl_norm?: string | null
           origem_venda?: string | null
+          partes_adaptacao?: any
+          pausa_comercial_em?: string | null
+          pausa_comercial_motivo?: string | null
+          pausa_comercial_por?: string | null
+          pausa_comercial_por_pessoa_id?: string | null
           pausado?: boolean | null
           pendencia_almoxarifado?: boolean | null
           pendencias_abertas?: any
@@ -1928,11 +2105,14 @@ export type Database = {
           resumo_servicos?: string | null
           retornado_da_producao?: boolean | null
           retrabalho?: boolean | null
+          saida_conjunta_id?: string | null
+          saida_conjunta_pronta_em?: string | null
           seriais_equipamentos?: string | null
           seriais_itens?: any
           serralheria_status?: string | null
           servico_terceiro?: boolean | null
           setores_com_pendencia?: string[] | null
+          somar_frete?: boolean | null
           status_almox?: string | null
           status_almoxarifado?: string | null
           status_bom?: string | null
@@ -2018,6 +2198,20 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "oples_faturamento_empresa_servico_fkey"
+            columns: ["faturamento_empresa_servico"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "oples_garantia_id_fkey"
+            columns: ["garantia_id"]
+            isOneToOne: false
+            referencedRelation: "garantia_atendimentos"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "oples_kit_produto_id_fkey"
             columns: ["kit_produto_id"]
             isOneToOne: false
@@ -2036,6 +2230,13 @@ export type Database = {
             columns: ["licitacao_id"]
             isOneToOne: false
             referencedRelation: "licitacoes_basico"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oples_saida_conjunta_id_fkey"
+            columns: ["saida_conjunta_id"]
+            isOneToOne: false
+            referencedRelation: "op_saidas_conjuntas"
             referencedColumns: ["id"]
           },
           {
@@ -2070,16 +2271,7 @@ export type Database = {
       }
       pcp_pedidos_compra: {
         Row: {
-          empresa: string | null
           alerta_entrega_mencionado_em: string | null
-
-          motivo_devolucao: string | null
-
-          status_antes_devolucao: string | null
-
-          devolvida_em: string | null
-
-          corrigida_em: string | null
           centro_custo: string | null
           centro_custo_id: string | null
           codigo_antigo: string | null
@@ -2089,6 +2281,7 @@ export type Database = {
           comprador_email: string | null
           comprador_nome: string | null
           comprador_nome_pessoa_id: string | null
+          corrigida_em: string | null
           criado_por: string | null
           criado_por_nome: string | null
           criado_por_nome_pessoa_id: string | null
@@ -2106,6 +2299,8 @@ export type Database = {
           descartado_por_nome: string | null
           descartado_por_nome_pessoa_id: string | null
           descricao_material: string | null
+          devolvida_em: string | null
+          empresa: string | null
           forma_recebimento: string | null
           fornecedor: string | null
           id: string
@@ -2113,6 +2308,7 @@ export type Database = {
           justificativa_vencedora: string | null
           link_url: string | null
           motivo_descarte: string | null
+          motivo_devolucao: string | null
           numero_nf: string | null
           numero_oc: string | null
           numero_pedido: string | null
@@ -2128,6 +2324,7 @@ export type Database = {
           quantidade_recebida: number | null
           reprocessos: number
           status_antes_descarte: string | null
+          status_antes_devolucao: string | null
           status_compra: string | null
           status_execucao: string | null
           tem_divergencia: boolean | null
@@ -2140,17 +2337,9 @@ export type Database = {
           vinculo_id: string | null
           vinculo_tipo: string | null
         }
+        ComputedFields: never
         Insert: {
-          empresa?: string | null
           alerta_entrega_mencionado_em?: string | null
-
-          motivo_devolucao?: string | null
-
-          status_antes_devolucao?: string | null
-
-          devolvida_em?: string | null
-
-          corrigida_em?: string | null
           centro_custo?: string | null
           centro_custo_id?: string | null
           codigo_antigo?: string | null
@@ -2160,6 +2349,7 @@ export type Database = {
           comprador_email?: string | null
           comprador_nome?: string | null
           comprador_nome_pessoa_id?: string | null
+          corrigida_em?: string | null
           criado_por?: string | null
           criado_por_nome?: string | null
           criado_por_nome_pessoa_id?: string | null
@@ -2177,6 +2367,8 @@ export type Database = {
           descartado_por_nome?: string | null
           descartado_por_nome_pessoa_id?: string | null
           descricao_material?: string | null
+          devolvida_em?: string | null
+          empresa?: string | null
           forma_recebimento?: string | null
           fornecedor?: string | null
           id?: string
@@ -2184,6 +2376,7 @@ export type Database = {
           justificativa_vencedora?: string | null
           link_url?: string | null
           motivo_descarte?: string | null
+          motivo_devolucao?: string | null
           numero_nf?: string | null
           numero_oc?: string | null
           numero_pedido?: string | null
@@ -2199,6 +2392,7 @@ export type Database = {
           quantidade_recebida?: number | null
           reprocessos?: number
           status_antes_descarte?: string | null
+          status_antes_devolucao?: string | null
           status_compra?: string | null
           status_execucao?: string | null
           tem_divergencia?: boolean | null
@@ -2212,16 +2406,7 @@ export type Database = {
           vinculo_tipo?: string | null
         }
         Update: {
-          empresa?: string | null
           alerta_entrega_mencionado_em?: string | null
-
-          motivo_devolucao?: string | null
-
-          status_antes_devolucao?: string | null
-
-          devolvida_em?: string | null
-
-          corrigida_em?: string | null
           centro_custo?: string | null
           centro_custo_id?: string | null
           codigo_antigo?: string | null
@@ -2231,6 +2416,7 @@ export type Database = {
           comprador_email?: string | null
           comprador_nome?: string | null
           comprador_nome_pessoa_id?: string | null
+          corrigida_em?: string | null
           criado_por?: string | null
           criado_por_nome?: string | null
           criado_por_nome_pessoa_id?: string | null
@@ -2248,6 +2434,8 @@ export type Database = {
           descartado_por_nome?: string | null
           descartado_por_nome_pessoa_id?: string | null
           descricao_material?: string | null
+          devolvida_em?: string | null
+          empresa?: string | null
           forma_recebimento?: string | null
           fornecedor?: string | null
           id?: string
@@ -2255,6 +2443,7 @@ export type Database = {
           justificativa_vencedora?: string | null
           link_url?: string | null
           motivo_descarte?: string | null
+          motivo_devolucao?: string | null
           numero_nf?: string | null
           numero_oc?: string | null
           numero_pedido?: string | null
@@ -2270,6 +2459,7 @@ export type Database = {
           quantidade_recebida?: number | null
           reprocessos?: number
           status_antes_descarte?: string | null
+          status_antes_devolucao?: string | null
           status_compra?: string | null
           status_execucao?: string | null
           tem_divergencia?: boolean | null
@@ -2298,6 +2488,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "pcp_pedidos_compra_empresa_fkey"
+            columns: ["empresa"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
+          },
+          {
             foreignKeyName: "pcp_pedidos_compra_vencedora_fk"
             columns: ["vencedora_id"]
             isOneToOne: false
@@ -2308,7 +2505,6 @@ export type Database = {
       }
       pcp_pedidos_faturamento: {
         Row: {
-          pago_por_titulos_em: string | null
           centro_custo: string | null
           criado_em: string
           data_pagamento: string | null
@@ -2319,14 +2515,15 @@ export type Database = {
           numero_oc: string | null
           numero_pedido: string | null
           observacoes: string | null
+          pago_por_titulos_em: string | null
           pedido_id: string
           recebimento_confirmado: boolean
           recebimento_confirmado_em: string | null
           status_faturamento: string
           valor: number | null
         }
+        ComputedFields: never
         Insert: {
-          pago_por_titulos_em?: string | null
           centro_custo?: string | null
           criado_em?: string
           data_pagamento?: string | null
@@ -2337,6 +2534,7 @@ export type Database = {
           numero_oc?: string | null
           numero_pedido?: string | null
           observacoes?: string | null
+          pago_por_titulos_em?: string | null
           pedido_id: string
           recebimento_confirmado?: boolean
           recebimento_confirmado_em?: string | null
@@ -2344,7 +2542,6 @@ export type Database = {
           valor?: number | null
         }
         Update: {
-          pago_por_titulos_em?: string | null
           centro_custo?: string | null
           criado_em?: string
           data_pagamento?: string | null
@@ -2355,6 +2552,7 @@ export type Database = {
           numero_oc?: string | null
           numero_pedido?: string | null
           observacoes?: string | null
+          pago_por_titulos_em?: string | null
           pedido_id?: string
           recebimento_confirmado?: boolean
           recebimento_confirmado_em?: string | null
@@ -2373,11 +2571,10 @@ export type Database = {
       }
       viagens: {
         Row: {
-          verba_empresa: string | null
+          atendimento_setor: string | null
           atualizado_em: string
           atualizado_por_nome: string | null
           atualizado_por_nome_pessoa_id: string | null
-          atendimento_setor: string | null
           aviso_saida_em: string | null
           chave_origem: string | null
           comprovantes: any
@@ -2415,6 +2612,7 @@ export type Database = {
           total_orcamento: number | null
           veiculo_nome: string | null
           veiculo_placa: string | null
+          verba_empresa: string | null
           verba_liberada_em: string | null
           verba_liberada_por: string | null
           verba_liberada_por_pessoa_id: string | null
@@ -2423,12 +2621,12 @@ export type Database = {
           vinculo: string | null
           vinculos: any
         }
+        ComputedFields: never
         Insert: {
-          verba_empresa?: string | null
+          atendimento_setor?: string | null
           atualizado_em?: string
           atualizado_por_nome?: string | null
           atualizado_por_nome_pessoa_id?: string | null
-          atendimento_setor?: string | null
           aviso_saida_em?: string | null
           chave_origem?: string | null
           comprovantes?: any
@@ -2466,6 +2664,7 @@ export type Database = {
           total_orcamento?: number | null
           veiculo_nome?: string | null
           veiculo_placa?: string | null
+          verba_empresa?: string | null
           verba_liberada_em?: string | null
           verba_liberada_por?: string | null
           verba_liberada_por_pessoa_id?: string | null
@@ -2475,11 +2674,10 @@ export type Database = {
           vinculos?: any
         }
         Update: {
-          verba_empresa?: string | null
+          atendimento_setor?: string | null
           atualizado_em?: string
           atualizado_por_nome?: string | null
           atualizado_por_nome_pessoa_id?: string | null
-          atendimento_setor?: string | null
           aviso_saida_em?: string | null
           chave_origem?: string | null
           comprovantes?: any
@@ -2517,6 +2715,7 @@ export type Database = {
           total_orcamento?: number | null
           veiculo_nome?: string | null
           veiculo_placa?: string | null
+          verba_empresa?: string | null
           verba_liberada_em?: string | null
           verba_liberada_por?: string | null
           verba_liberada_por_pessoa_id?: string | null
@@ -2533,6 +2732,49 @@ export type Database = {
             referencedRelation: "frota_veiculos"
             referencedColumns: ["id"]
           },
+          {
+            foreignKeyName: "viagens_verba_empresa_fkey"
+            columns: ["verba_empresa"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
+          },
+        ]
+      }
+      financeiro_alcadas_pagamento: {
+        Row: {
+          definida_em: string
+          definida_por_id: string | null
+          id: number
+          motivo: string
+          perfis: string[]
+          valor_limite: number
+        }
+        ComputedFields: never
+        Insert: {
+          definida_em?: string
+          definida_por_id?: string | null
+          id?: never
+          motivo: string
+          perfis: string[]
+          valor_limite: number
+        }
+        Update: {
+          definida_em?: string
+          definida_por_id?: string | null
+          id?: never
+          motivo?: string
+          perfis?: string[]
+          valor_limite?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financeiro_alcadas_pagamento_definida_por_id_fkey"
+            columns: ["definida_por_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
         ]
       }
     }
@@ -2540,66 +2782,6 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      financeiro_titulo_gravar: {
-        Args: { p: Json }
-        Returns: any
-      }
-      financeiro_titulos_ler: {
-        Args: { p_ids?: string[] }
-        Returns: any
-      }
-      financeiro_titulos_refazer: {
-        Args: Record<PropertyKey, never>
-        Returns: any
-      }
-      financeiro_titulos_aprovar: {
-        Args: { p: Json }
-        Returns: any
-      }
-      financeiro_titulos_registrar_pagos: {
-        Args: { p: Json }
-        Returns: any
-      }
-      financeiro_titulos_travas: {
-        Args: { p_chaves: string[] }
-        Returns: any
-      }
-      financeiro_meu_poder: {
-        Args: Record<PropertyKey, never>
-        Returns: any
-      }
-      financeiro_alcada_ler: {
-        Args: Record<PropertyKey, never>
-        Returns: any
-      }
-      financeiro_alcada_gravar: {
-        Args: { p: Json }
-        Returns: any
-      }
-      financeiro_previsoes_ler: {
-        Args: Record<PropertyKey, never>
-        Returns: any
-      }
-      financeiro_previsao_dispensar: {
-        Args: { p: Json }
-        Returns: any
-      }
-      financeiro_titulo_avulso_gravar: {
-        Args: { p: Json }
-        Returns: any
-      }
-      financeiro_conta_fixa_gravar: {
-        Args: { p: Json }
-        Returns: any
-      }
-      financeiro_contas_fixas_ler: {
-        Args: Record<PropertyKey, never>
-        Returns: any
-      }
-      centro_custo_contas_a_pagar: {
-        Args: Record<PropertyKey, never>
-        Returns: any
-      }
       aplicar_centro_em_compras: {
         Args: {
           p_itens: Json
@@ -2612,9 +2794,36 @@ export type Database = {
         Args: { p_ano?: number; p_centro: string; p_mes?: number }
         Returns: any
       }
+      financeiro_titulo_gravar: { Args: { p: Json }; Returns: any }
+      financeiro_titulos_ler: { Args: { p_ids?: string[] }; Returns: any }
+      financeiro_titulos_refazer: {
+        Args: Record<PropertyKey, never>
+        Returns: any
+      }
       renomear_codigo_centro_custo: {
         Args: { p_id: string; p_novo: string }
         Returns: { compras?: number; faturamentos?: number; demandas_setores?: number; demandas_avulsas?: number; ops?: number } | null
+      }
+      financeiro_titulos_aprovar: { Args: { p: Json }; Returns: any }
+      financeiro_titulos_travas: { Args: { p_chaves: string[] }; Returns: any }
+      financeiro_titulos_registrar_pagos: { Args: { p: Json }; Returns: any }
+      financeiro_meu_poder: { Args: Record<PropertyKey, never>; Returns: any }
+      financeiro_alcada_ler: { Args: Record<PropertyKey, never>; Returns: any }
+      financeiro_alcada_gravar: { Args: { p: Json }; Returns: any }
+      financeiro_previsoes_ler: {
+        Args: Record<PropertyKey, never>
+        Returns: any
+      }
+      financeiro_previsao_dispensar: { Args: { p: Json }; Returns: any }
+      financeiro_titulo_avulso_gravar: { Args: { p: Json }; Returns: any }
+      financeiro_conta_fixa_gravar: { Args: { p: Json }; Returns: any }
+      financeiro_contas_fixas_ler: {
+        Args: Record<PropertyKey, never>
+        Returns: any
+      }
+      centro_custo_contas_a_pagar: {
+        Args: Record<PropertyKey, never>
+        Returns: any
       }
     }
     Enums: {

@@ -24,6 +24,7 @@ export type Database = {
           rh_id: string
           valores: any
         }
+        ComputedFields: never
         Insert: {
           ate_dia: string
           atualizado_em?: string
@@ -69,6 +70,7 @@ export type Database = {
           rh_id: string
           valores: any
         }
+        ComputedFields: never
         Insert: {
           atualizado_em?: string
           dia: string
@@ -119,6 +121,7 @@ export type Database = {
           restante_na_hora: number | null
           terminada_em: string | null
         }
+        ComputedFields: never
         Insert: {
           consultas_calculo?: number
           detalhes?: any
@@ -160,9 +163,8 @@ export type Database = {
           nome: string
           perfil: string | null
           permissoes_crm: string[] | null
-
-          permissoes_terceiros: string[] | null
           permissoes_rh: string[] | null
+          permissoes_terceiros: string[] | null
           pode_alterar_numero_op: boolean
           pode_aprovar_compra: boolean
           pode_autorizar_rh: boolean | null
@@ -181,6 +183,7 @@ export type Database = {
           ver_valores: boolean | null
           whatsapp: string | null
         }
+        ComputedFields: never
         Insert: {
           abas_permitidas?: any
           ativo?: boolean | null
@@ -193,9 +196,8 @@ export type Database = {
           nome: string
           perfil?: string | null
           permissoes_crm?: string[] | null
-
-          permissoes_terceiros?: string[] | null
           permissoes_rh?: string[] | null
+          permissoes_terceiros?: string[] | null
           pode_alterar_numero_op?: boolean
           pode_aprovar_compra?: boolean
           pode_autorizar_rh?: boolean | null
@@ -226,9 +228,8 @@ export type Database = {
           nome?: string
           perfil?: string | null
           permissoes_crm?: string[] | null
-
-          permissoes_terceiros?: string[] | null
           permissoes_rh?: string[] | null
+          permissoes_terceiros?: string[] | null
           pode_alterar_numero_op?: boolean
           pode_aprovar_compra?: boolean
           pode_autorizar_rh?: boolean | null
@@ -310,6 +311,7 @@ export type Database = {
           usuario_id: string | null
           valor_servicos: number | null
         }
+        ComputedFields: never
         Insert: {
           adicional_cargo_confianca?: number | null
           ajuda_custo?: number | null
@@ -427,6 +429,7 @@ export type Database = {
           id: string
           nome: string
         }
+        ComputedFields: never
         Insert: {
           abrangencia?: string
           criado_em?: string
@@ -473,6 +476,7 @@ export type Database = {
           tarefa_id: string | null
           usuario_id: string | null
         }
+        ComputedFields: never
         Insert: {
           aprovador_id?: string | null
           aprovador_nome?: string | null
@@ -551,6 +555,7 @@ export type Database = {
           resolvida_por_pessoa_id: string | null
           texto_trecho: string | null
         }
+        ComputedFields: never
         Insert: {
           aba_destino?: string | null
           campo?: string | null
@@ -615,6 +620,7 @@ export type Database = {
           tipo_colaborador: string | null
           usuario_id: string | null
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean | null
           cargo?: string | null
@@ -653,11 +659,14 @@ export type Database = {
       }
     }
     Functions: {
-      ponto_pode_ver_todos: { Args: never; Returns: boolean }
-      pode_ver_rh: { Args: never; Returns: boolean }
-      ponto_meu_rh_id: { Args: never; Returns: string }
+      ponto_pode_ver_todos: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      pode_ver_rh: { Args: Record<PropertyKey, never>; Returns: boolean }
+      ponto_meu_rh_id: { Args: Record<PropertyKey, never>; Returns: string }
       ponto_ligacoes: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           rh_id: string
           usuario_id: string

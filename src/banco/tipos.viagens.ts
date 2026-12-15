@@ -18,11 +18,10 @@ export type Database = {
     Tables: {
       viagens: {
         Row: {
-          verba_empresa: string | null
+          atendimento_setor: string | null
           atualizado_em: string
           atualizado_por_nome: string | null
           atualizado_por_nome_pessoa_id: string | null
-          atendimento_setor: string | null
           aviso_saida_em: string | null
           chave_origem: string | null
           comprovantes: any
@@ -60,6 +59,7 @@ export type Database = {
           total_orcamento: number | null
           veiculo_nome: string | null
           veiculo_placa: string | null
+          verba_empresa: string | null
           verba_liberada_em: string | null
           verba_liberada_por: string | null
           verba_liberada_por_pessoa_id: string | null
@@ -68,12 +68,12 @@ export type Database = {
           vinculo: string | null
           vinculos: any
         }
+        ComputedFields: never
         Insert: {
-          verba_empresa?: string | null
+          atendimento_setor?: string | null
           atualizado_em?: string
           atualizado_por_nome?: string | null
           atualizado_por_nome_pessoa_id?: string | null
-          atendimento_setor?: string | null
           aviso_saida_em?: string | null
           chave_origem?: string | null
           comprovantes?: any
@@ -111,6 +111,7 @@ export type Database = {
           total_orcamento?: number | null
           veiculo_nome?: string | null
           veiculo_placa?: string | null
+          verba_empresa?: string | null
           verba_liberada_em?: string | null
           verba_liberada_por?: string | null
           verba_liberada_por_pessoa_id?: string | null
@@ -120,11 +121,10 @@ export type Database = {
           vinculos?: any
         }
         Update: {
-          verba_empresa?: string | null
+          atendimento_setor?: string | null
           atualizado_em?: string
           atualizado_por_nome?: string | null
           atualizado_por_nome_pessoa_id?: string | null
-          atendimento_setor?: string | null
           aviso_saida_em?: string | null
           chave_origem?: string | null
           comprovantes?: any
@@ -162,6 +162,7 @@ export type Database = {
           total_orcamento?: number | null
           veiculo_nome?: string | null
           veiculo_placa?: string | null
+          verba_empresa?: string | null
           verba_liberada_em?: string | null
           verba_liberada_por?: string | null
           verba_liberada_por_pessoa_id?: string | null
@@ -177,6 +178,13 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "frota_veiculos"
             referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "viagens_verba_empresa_fkey"
+            columns: ["verba_empresa"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
           },
         ]
       }
@@ -195,6 +203,7 @@ export type Database = {
           modelo: string | null
           placa: string
         }
+        ComputedFields: never
         Insert: {
           apelido: string
           ativo?: boolean
@@ -240,6 +249,7 @@ export type Database = {
           proxima_km: number | null
           tipo: string
         }
+        ComputedFields: never
         Insert: {
           criado_em?: string
           criado_por_nome?: string | null
@@ -283,10 +293,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      viagem_titulos_da_verba: {
-        Args: { p_viagem: string }
-        Returns: any
-      }
+      viagem_titulos_da_verba: { Args: { p_viagem: string }; Returns: Json }
     }
     Enums: {
       [_ in never]: never
