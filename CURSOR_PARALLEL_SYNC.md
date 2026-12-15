@@ -36,9 +36,11 @@ plano ou comentário de código com data). Conversa não é registro.
 | 1 | `CLAUDE.md` | **Contrato de trabalho**: regras que não se quebram, ambiente, banco, como escrever código, tabela de utilitários, testes e regras de negócio já decididas. É o arquivo mais atualizado. | **Máxima.** Manda sobre os demais. |
 | 2 | `PLANO_*.md` **na raiz** | Os planos **não concluídos**. Hoje: `PLANO_UX_FLUXO_TRABALHO.md`. É a fonte da verdade do que está em andamento e do que falta. | Alta, mas **meça de novo** antes de codar (o plano é uma foto de uma data; o código anda). |
 | 3 | `CONTEXTO_PROJETO.md` | Briefing da arquitetura (stack, telas, tabelas). | **Média.** Última alteração em 02/10/2026. Pode estar defasado. |
-| 4 | `ESTADO_ATUAL_PROJETO.md` | Handoff antigo ("gerado em 2026-08-10"). | **Baixa. É histórico.** Não use como "estado atual": o estado atual são o `CLAUDE.md` e os planos. |
+| 4 | `ESTADO_ATUAL_PROJETO.md` | **Passagem de turno da última sessão**, em 4 seções (concluído com hash, pendências, próximo passo exato, alertas de banco e deploy), reescrita ao fim de cada sessão pela skill `encerrar-sessao`. O texto antigo (até 26/11/2026) está em `PLANOS CONCLUIDOS/ESTADO_ATUAL_PROJETO_ate_20261126.md`, só histórico. | **Média.** É uma foto da data que está no topo dele: confira com o `git log` e com o `CLAUDE.md` (que manda). |
 | 5 | `PLANOS CONCLUIDOS/PLANO_*.md` | Planos terminados (Garantia, SAC, Telecom, Estoque automático etc.). Só para consulta e ajuste. | Alta para o que decidiram; nada ali está "pendente". |
 | 6 | `.claude/skills/<nome>/SKILL.md` | Procedimento de cada comando customizado (seção 2.2). | Alta para o procedimento. |
+| 7 | `MAPA_SISTEMA.md` | Onde está cada assunto: domínio, arquivos de `src/` (o `src` é plano: vale o prefixo), tabelas e RPCs. Máximo 100 linhas. | Alta (conferido contra o banco em 15/12/2026). |
+| 8 | `ARMADILHAS_E_SOLUCOES.md` | Erros que já custaram tempo e a regra que os impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** | Alta. |
 
 **Regra de precedência:** `CLAUDE.md` > plano ativo > `CONTEXTO_PROJETO.md` > `ESTADO_ATUAL_PROJETO.md`. Se dois arquivos se contradizem, **vale o mais recente e o de
 maior precedência**, e você **corrige o defasado no mesmo commit** (ou avisa o dono se não tiver certeza). Quando um fato do `CONTEXTO`/`ESTADO` não bater com o código,

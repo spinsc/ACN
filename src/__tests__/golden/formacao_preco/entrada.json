@@ -1,0 +1,35 @@
+{
+  "_nota": "DADOS INVENTADOS, no formato dos campos da Formação de Preços. Nenhum valor aqui é de cliente, fornecedor ou produto reais.",
+  "itens": [
+    {
+      "nome": "Item A (inventado): só IPI, sem DIFAL",
+      "_nota": "custo 100 × 1,10 (IPI) = 110; preço = 110 × 1,50 ÷ 1 = 165",
+      "custo_unit": 100, "ipi_pct": 10, "st_pct": 0, "fx": 1, "markup_pct": 50, "difal_pct": 0
+    },
+    {
+      "nome": "Item B (inventado): IPI, ST, markup e DIFAL",
+      "_nota": "200 × 1,05 × 1,10 = 231; preço = 231 × 1,30 ÷ 0,90 = 333,6667",
+      "custo_unit": 200, "ipi_pct": 5, "st_pct": 10, "fx": 1, "markup_pct": 30, "difal_pct": 10
+    },
+    {
+      "nome": "Item C (inventado): custo em dólar",
+      "_nota": "10 × câmbio 5,20 = 52; preço = 52 × 2,00 ÷ 1 = 104",
+      "custo_unit": 10, "ipi_pct": 0, "st_pct": 0, "fx": 5.2, "markup_pct": 100, "difal_pct": 0
+    },
+    {
+      "nome": "Item D (inventado): modo tabela, 20% de desconto e DIFAL 20%",
+      "_nota": "preço de tabela 1000 × 0,80 (desconto) = 800; 800 ÷ 0,80 = 1000",
+      "custo_unit": 1000, "ipi_pct": 0, "st_pct": 0, "fx": 1, "markup_pct": 20, "difal_pct": 20, "modoTabela": true
+    },
+    {
+      "nome": "Item E (inventado): DIFAL de 100% não tem preço",
+      "_nota": "divisor zero: o sistema devolve preço 0 em vez de infinito",
+      "custo_unit": 100, "ipi_pct": 0, "st_pct": 0, "fx": 1, "markup_pct": 50, "difal_pct": 100
+    },
+    {
+      "nome": "Item F (inventado): câmbio vazio vale 1",
+      "_nota": "fx 0 vale 1: custo 80 × 1,25 = 100 (câmbio zero não zera o custo)",
+      "custo_unit": 80, "ipi_pct": 0, "st_pct": 0, "fx": 0, "markup_pct": 25, "difal_pct": 0
+    }
+  ]
+}

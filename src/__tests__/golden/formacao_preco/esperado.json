@@ -1,0 +1,10 @@
+{
+  "itens": [
+    { "nome": "Item A (inventado): só IPI, sem DIFAL", "custoComImpostos": 110, "precoUnitario": 165 },
+    { "nome": "Item B (inventado): IPI, ST, markup e DIFAL", "custoComImpostos": 231, "precoUnitario": 333.6667 },
+    { "nome": "Item C (inventado): custo em dólar", "custoComImpostos": 52, "precoUnitario": 104 },
+    { "nome": "Item D (inventado): modo tabela, 20% de desconto e DIFAL 20%", "custoComImpostos": 1000, "precoUnitario": 1000 },
+    { "nome": "Item E (inventado): DIFAL de 100% não tem preço", "custoComImpostos": 100, "precoUnitario": 0 },
+    { "nome": "Item F (inventado): câmbio vazio vale 1", "custoComImpostos": 80, "precoUnitario": 100 }
+  ]
+}
