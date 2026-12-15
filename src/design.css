@@ -33,6 +33,9 @@
   --acn-bad: #b9302a;     --acn-bad-soft: #fbe9e7;
   --acn-info: #245fb8;    --acn-info-soft: #e7effa;
   --acn-neutral: #56636f; --acn-neutral-soft: #eef1f4;
+  /* 13b (15/12/2026): o roxo do setor nas pendências e a letra que fica em cima da cor cheia da família (evento do Calendário) ganham token, com o valor do escuro ao lado */
+  --acn-violet: #7c3aed;
+  --acn-on-f: #ffffff;
   /* letras */
   --acn-font: 'ACN Icones', 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
   --acn-mono: 'ACN Icones', 'IBM Plex Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
@@ -500,11 +503,13 @@ body.dark {
   --acn-ink: #f1f5f9; --acn-text: #cbd5e1; --acn-muted: #94a3b8;
   --acn-line: #334155; --acn-line-soft: #263244;
   --acn-brand-soft: rgba(20, 134, 124, .22); --acn-brand-ink: #7fd8cc;
-  --acn-ok: #3fb56a;      --acn-ok-soft: rgba(27, 127, 67, .24);
+  --acn-ok: #4cc276;      --acn-ok-soft: rgba(27, 127, 67, .24);
   --acn-warn: #e0a13a;    --acn-warn-soft: rgba(154, 87, 8, .26);
-  --acn-bad: #f06a5f;     --acn-bad-soft: rgba(185, 48, 42, .24);
-  --acn-info: #6b9be6;    --acn-info-soft: rgba(36, 95, 184, .26);
+  --acn-bad: #f47a70;     --acn-bad-soft: rgba(185, 48, 42, .24);
+  --acn-info: #79a6ec;    --acn-info-soft: rgba(36, 95, 184, .26);
   --acn-neutral: #94a3b8; --acn-neutral-soft: #263244;
+  --acn-violet: #a78bfa;
+  --acn-on-f: #0f172a;
 }
 body.dark .acn-b-primario { color: #fff !important; }
 body.dark .acn-b-perigo { background-color: #b9302a !important; }
@@ -986,7 +991,7 @@ html body select.acn-conc-sel { width: auto; min-width: 220px; padding: 4px 8px 
 .acn-cal-dia.fora { background: var(--acn-surface-2); opacity: .5; }
 .acn-cal-num { margin-bottom: 3px; font-size: 12px; font-weight: 500; color: var(--acn-text); }
 .acn-cal-dia.hoje .acn-cal-num { font-weight: 700; color: var(--acn-brand-ink); }
-.acn-cal-ev { margin-bottom: 2px; padding: 1px 5px; overflow: hidden; border-radius: 3px; background: var(--acn-f); color: #fff; font-size: 11px; line-height: 1.45; white-space: nowrap; text-overflow: ellipsis; }
+.acn-cal-ev { margin-bottom: 2px; padding: 1px 5px; overflow: hidden; border-radius: 3px; background: var(--acn-f); color: var(--acn-on-f); font-size: 11px; line-height: 1.45; white-space: nowrap; text-overflow: ellipsis; }
 .acn-cal-ev.feito, .acn-cal-evsem.feito { text-decoration: line-through; opacity: .6; }
 .acn-cal-mais { font-size: 11px; font-weight: 600; color: var(--acn-muted); }
 /* grade da semana: a altura de uma hora (32 px) é a mesma do ROW_H em CalendarioTab.tsx */
@@ -1005,7 +1010,7 @@ html body select.acn-conc-sel { width: auto; min-width: 220px; padding: 4px 8px 
 .acn-cal-col { position: relative; border-left: 1px solid var(--acn-line); }
 .acn-cal-slot { height: 32px; cursor: pointer; border-top: 1px solid var(--acn-line-soft); }
 .acn-cal-slot:hover { background: var(--acn-neutral-soft); }
-.acn-cal-evsem { position: absolute; left: 2px; right: 2px; padding: 1px 4px; overflow: hidden; cursor: pointer; border-radius: 3px; background: var(--acn-f); color: #fff; font-size: 11px; white-space: nowrap; text-overflow: ellipsis; box-shadow: var(--acn-shadow-1); }
+.acn-cal-evsem { position: absolute; left: 2px; right: 2px; padding: 1px 4px; overflow: hidden; cursor: pointer; border-radius: 3px; background: var(--acn-f); color: var(--acn-on-f); font-size: 11px; white-space: nowrap; text-overflow: ellipsis; box-shadow: var(--acn-shadow-1); }
 /* janela do dia: cada evento com a faixa na cor do setor, e a linha do formulário (setor e hora) */
 .acn-cal-item { display: flex; justify-content: space-between; gap: 8px; padding: 7px 10px; background: var(--acn-surface-2); border: 1px solid var(--acn-line); border-left: 4px solid var(--acn-f); border-radius: 6px; }
 .acn-cal-item-corpo { flex: 1; min-width: 0; display: grid; gap: 2px; }
@@ -3748,8 +3753,7 @@ html body .acn-b.acn-dex-link { height: auto; min-height: 0; padding: 0 4px; fon
 .acn-pnd-linha { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 3px 0; border-top: 1px solid var(--acn-line-soft); }
 .acn-pnd-linha.fechada { opacity: .65; }
 .acn-pnd-nome { flex: 1 1 160px; min-width: 120px; font-size: 12px; font-weight: 600; color: var(--acn-ink); }
-.acn-pnd-setor { font-weight: 800; color: #7c3aed; }
-body.dark .acn-pnd-setor { color: #a78bfa; }
+.acn-pnd-setor { font-weight: 800; color: var(--acn-violet); }
 .acn-pnd-passo { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--acn-muted); white-space: nowrap; }
 .acn-pnd-passo.ok { color: var(--acn-ok); }
 .acn-pnd-espera { font-size: 11px; color: var(--acn-warn); }
@@ -5072,7 +5076,7 @@ html body .acn-b.acn-ats-b.acn-ats-mbt.grande { flex: 1; }
 html body .acn-b.acn-ats-b.acn-ats-mbt.larga { width: 100%; }
 html body .acn-b.acn-ats-b.acn-ats-mv-aba { flex: 1; padding: 6px; border: 1px solid #9fd0c8; color: #0a544e; background-color: #e3f2ef; font-size: 12px; font-weight: 700; transition-property: background-color, border-color, color; transition-duration: 0.12s, 0.12s, 0.12s; }
 html body .acn-b.acn-ats-b.acn-ats-mv-aba.ativa { border-width: 0 0 2px; border-style: none none solid; border-color: rgba(0, 0, 0, 0); color: #ffffff; background-color: #0e7068; }
-.acn-ats-link { color: #2563eb; font-weight: 700; text-decoration: underline dotted; text-underline-offset: 2px; cursor: pointer; }
+.acn-ats-link { color: var(--acn-info); font-weight: 700; text-decoration: underline dotted; text-underline-offset: 2px; cursor: pointer; }
 .acn-ats-link.discreto { font-weight: 400; }
 .acn-ats-link.curto { white-space: nowrap; }
 .acn-ats-link.carregando { opacity: 0.6; }
