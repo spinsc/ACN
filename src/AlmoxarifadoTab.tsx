@@ -46,7 +46,7 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { criarTrava, rodarUmaVez, FRASE_OP_MUDOU, deveConferirEtapa, comMarcaDaBaixa, baixaFalhou, avisoDaBaixa, baixaPendenteDaOp, semMarcaDaBaixa, textoDaBaixaPendente,
   retratoDaConferencia, restoDoLote, frasePararDoLote, textoDoFretePorAbrir, fretesQueSobram, type FretePorAbrir } from './AlmoxarifadoSeguro';
 import { diaBR, hojeISO, Faixa, Botao, Chips, Selo, Abas, MenuAcoes, type Familia, type ItemMenu } from './Interface';
-import { FILTROS_DA_FILA, ORDENS_DA_FILA, ehFiltroDaFila, ehOrdemDaFila, ordenarFila, passaNoFiltro, situacaoDoPrazo, textoNaFila, seriaisRepetidos, estaRepetido, MOTIVOS_DE_ESPERA, textoDoMotivo, erroDoMotivo, mediana, resumoDaFila, type SinaisDaOp } from './AlmoxFila';   // Onda 1, 14/12/2026
+import { FILTROS_DA_FILA, ORDENS_DA_FILA, ehFiltroDaFila, ehOrdemDaFila, ordenarFila, passaNoFiltro, situacaoDoPrazo, textoNaFila, seriaisRepetidos, estaRepetido, MOTIVOS_DE_ESPERA, textoDoMotivo, erroDoMotivo, medianaDosKits, desdeDoIndicadorDoAlmox, resumoDaFila, type SinaisDaOp } from './AlmoxFila';   // Onda 1, 14/12/2026
 import { aoEnterNoCampo } from './LeitorDeSerial';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import './almoxfila.css';
@@ -262,11 +262,9 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
 
   // item 3.4: metade dos kits dos últimos 30 dias fechou em até tantas horas úteis (o banco anota o tempo de cada um). Leitura que falha deixa o painel com "—"
   const lerTempoDoKit = async () => {
-    const desde = new Date(Date.now() - 30 * 86400000).toISOString();
-    const { data, error } = await supabase.from('oples').select('tempo_almoxarifado_horas').gte('data_recebimento_almox', desde).not('tempo_almoxarifado_horas', 'is', null).limit(1000);
+    const { data, error } = await supabase.from('oples').select('tempo_almoxarifado_horas').gte('data_recebimento_almox', desdeDoIndicadorDoAlmox()).not('tempo_almoxarifado_horas', 'is', null).limit(1000);
     if (error) { setKitEmHoras(null); return; }
-    const horas = (data || []).map(o => Number(o.tempo_almoxarifado_horas)).filter(Number.isFinite);
-    setKitEmHoras({ mediana: mediana(horas), n: horas.length });
+    setKitEmHoras(medianaDosKits(data || []));
   };
 
   const fetchAll = async (silent=false, segurarNovas=false) => {

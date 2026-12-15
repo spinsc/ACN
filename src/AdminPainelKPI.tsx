@@ -2,7 +2,8 @@
 // Painel "Metas KPI" do Admin — as metas de lead time de cada setor e o que foi realizado (12e86, 26/11/2026). Saiu do AdminTab.tsx já no padrão do design system (`Botao`,
 // `Faixa`, `Selo`, a tabela do guia, sem `style` solto) e com a mesma aparência da tabela "KPIs por setor" do Dashboard.
 //
-// Achados da 7.x que esta versão corrige (a conta do realizado é a mesma do Dashboard: média das horas das OPs e das demandas concluídas de cada setor):
+// Achados da 7.x que esta versão corrige (a conta do realizado é a mesma do Dashboard: média das horas das OPs e das demandas concluídas de cada setor; o Almoxarifado, desde
+// 14/12/2026, é a mediana do tempo do kit dos últimos 30 dias, `medianaDosKits` de AlmoxFila.ts):
 //  • o botão "Editar" só mudava o número na tela: a meta não era gravada em lugar nenhum, sumia ao atualizar a página e o Dashboard usa outra cópia fixa das metas (não há
 //    tabela de metas no banco). Decidido com o usuário em 26/11/2026: o "Editar" que enganava saiu e o painel diz que as metas são fixas no sistema (mudar = pedir à TI);
 //  • leitura recusada virava "Sem dados" (e "—" na quantidade), como se o setor não tivesse nenhuma medição: agora faixa vermelha com "Tentar de novo" e o setor que depende
@@ -16,14 +17,14 @@ import { bancoCompras as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { lerPaginado } from './LerPaginado';
 import { Botao, Faixa, Selo, type Familia } from './Interface';
-import type { Livre } from './LivreTipos';
+import { medianaDosKits, desdeDoIndicadorDoAlmox } from './AlmoxFila';
 
 // As mesmas metas do Dashboard (METRICAS_CONFIG, DashboardTab.tsx): mudar uma exige mudar as duas.
 const METRICAS = [
   { nome: 'ENGENHARIA',   desc: 'Lead time liberação BOM',           meta: 8,  tol: 16,  campo: 'tempo_engenharia_horas' },
   { nome: 'PCP',          desc: 'BOM × liberação produção',          meta: 24, tol: 48,  campo: 'tempo_pcp_horas' },
   { nome: 'COMPRAS',      desc: 'Solicitação × efetivação do pedido', meta: 24, tol: 72,  campo: 'tempo_compras_horas' },
-  { nome: 'ALMOXARIFADO', desc: 'Kiting solicitado × concluído',     meta: 8,  tol: 24,  campo: 'tempo_almoxarifado_horas' },
+  { nome: 'ALMOXARIFADO', desc: 'Tempo do kit: mediana de 30 dias',  meta: 8,  tol: 24,  campo: 'tempo_almoxarifado_horas' },
   { nome: 'CHICOTES',     desc: 'Pedido × entrega',                  meta: 48, tol: 96,  campo: 'tempo_chicotes_horas' },
   { nome: 'LABORATORIO',  desc: 'Solicitação × devolução',           meta: 24, tol: 72,  campo: 'tempo_laboratorio_horas' },
   { nome: 'PRODUCAO',     desc: 'Lead time execução',                meta: 16, tol: 48,  campo: 'tempo_producao_horas' },
@@ -33,7 +34,7 @@ const METRICAS = [
   { nome: 'FISCAL',       desc: 'Liberação comercial × emissão NF',  meta: 2,  tol: 6,   campo: 'tempo_fiscal_horas' },
 ];
 const OPL_CAMPOS = ['ENGENHARIA', 'PCP', 'PRODUCAO', 'CQ', 'LOGISTICA', 'FISCAL'];            // o realizado vem das OPs
-const SETOR_MAP = { CHICOTES: 'Chicotes', SERRALHERIA: 'Serralheria', LABORATORIO: 'Laboratorio', COMPRAS: 'Compras', ALMOXARIFADO: 'Almoxarifado' };   // vem das demandas do setor
+const SETOR_MAP = { CHICOTES: 'Chicotes', SERRALHERIA: 'Serralheria', LABORATORIO: 'Laboratorio', COMPRAS: 'Compras' };   // vem das demandas do setor (o Almoxarifado vem do tempo do kit, à parte)
 
 const h = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' h';
 const media = (vals: number[]) => vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
@@ -47,22 +48,24 @@ const situacao = (real: number | null, meta: number, tol: number): { rotulo: str
 export function PainelKPI() {
   const [medias, setMedias] = useState<Record<string, number | null>>({});
   const [contagens, setContagens] = useState<Record<string, number>>({});
-  const [falhas, setFalhas] = useState({ ops: '', demandas: '' });   // o motivo de cada leitura recusada ('' = leu)
+  const [falhas, setFalhas] = useState({ ops: '', demandas: '', kits: '' });   // o motivo de cada leitura recusada ('' = leu)
   const [lido, setLido] = useState(false);
   const pedido = useRef(0);
 
   const ler = useCallback(async () => {
     const meu = ++pedido.current;
     const camposOpl = METRICAS.filter(m => OPL_CAMPOS.includes(m.nome)).map(m => m.campo).join(', ');
-    const [ops, dem] = await Promise.allSettled([
-      lerPaginado<Livre>(() => supabase.from('oples').select(camposOpl).order('id')),
-      lerPaginado<Livre>(() => supabase.from('demandas_setoriais').select('setor_destino, tempo_execucao_horas').eq('status', 'Concluido').gt('tempo_execucao_horas', 0).order('id')),
+    const desde = desdeDoIndicadorDoAlmox();
+    const [ops, dem, kits] = await Promise.allSettled([
+      lerPaginado<Record<string, number | null>>(() => supabase.from('oples').select(camposOpl).order('id')),
+      lerPaginado<{ setor_destino: string | null; tempo_execucao_horas: number | null }>(() => supabase.from('demandas_setoriais').select('setor_destino, tempo_execucao_horas').eq('status', 'Concluido').gt('tempo_execucao_horas', 0).order('id')),
+      lerPaginado<{ tempo_almoxarifado_horas: number | null }>(() => supabase.from('oples').select('tempo_almoxarifado_horas').gte('data_recebimento_almox', desde).not('tempo_almoxarifado_horas', 'is', null).order('id')),
     ]);
     if (meu !== pedido.current) return;   // chegou depois de uma leitura mais nova: não vale
     const m: Record<string, number | null> = {}, c: Record<string, number> = {};
     if (ops.status === 'fulfilled') {
       METRICAS.filter(mt => OPL_CAMPOS.includes(mt.nome)).forEach(mt => {
-        const vals = ops.value.map(r => r[mt.campo]).filter(v => v != null && v > 0);
+        const vals = ops.value.map(r => r[mt.campo]).filter((v): v is number => v != null && v > 0);
         m[mt.nome] = media(vals); c[mt.nome] = vals.length;
       });
     }
@@ -72,14 +75,18 @@ export function PainelKPI() {
         m[nome] = media(vals); c[nome] = vals.length;
       });
     }
+    if (kits.status === 'fulfilled') {
+      const k = medianaDosKits(kits.value);
+      m.ALMOXARIFADO = k.mediana; c.ALMOXARIFADO = k.n;
+    }
     setMedias(m); setContagens(c);
-    setFalhas({ ops: ops.status === 'rejected' ? explicarErroDoBanco(ops.reason) : '', demandas: dem.status === 'rejected' ? explicarErroDoBanco(dem.reason) : '' });
+    setFalhas({ ops: ops.status === 'rejected' ? explicarErroDoBanco(ops.reason) : '', demandas: dem.status === 'rejected' ? explicarErroDoBanco(dem.reason) : '', kits: kits.status === 'rejected' ? explicarErroDoBanco(kits.reason) : '' });
     setLido(true);
   }, []);
   useEffect(() => { ler(); }, [ler]);
 
-  const motivo = [falhas.ops && `as OPs: ${falhas.ops}`, falhas.demandas && `as demandas dos setores: ${falhas.demandas}`].filter(Boolean).join(' · ');
-  const naoLido = (nome: string) => OPL_CAMPOS.includes(nome) ? !!falhas.ops : !!falhas.demandas;
+  const motivo = [falhas.ops && `as OPs: ${falhas.ops}`, falhas.demandas && `as demandas dos setores: ${falhas.demandas}`, falhas.kits && `o tempo dos kits: ${falhas.kits}`].filter(Boolean).join(' · ');
+  const naoLido = (nome: string) => nome === 'ALMOXARIFADO' ? !!falhas.kits : OPL_CAMPOS.includes(nome) ? !!falhas.ops : !!falhas.demandas;
 
   return (
     <div className="sec-card acn-kpi-metas">
@@ -89,7 +96,7 @@ export function PainelKPI() {
       </div>
       <div className="sec-body">
         <Faixa tom="info">
-          As metas e as tolerâncias são fixas no sistema, as mesmas do Dashboard: não dá para mudá-las por esta tela (para mudar, é preciso pedir à TI). O realizado é a média das horas das OPs e das demandas já concluídas de cada setor.
+          As metas e as tolerâncias são fixas no sistema, as mesmas do Dashboard: não dá para mudá-las por esta tela (para mudar, é preciso pedir à TI). O realizado é a média das horas das OPs e das demandas já concluídas de cada setor; no Almoxarifado é a mediana (metade dos kits fecha em até) das horas úteis dos últimos 30 dias.
         </Faixa>
         {motivo && (
           <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>

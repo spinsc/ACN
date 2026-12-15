@@ -100,4 +100,10 @@ confere('relógio do PCP: para enquanto o kit está no Almoxarifado', () => {
   assert.equal(R.tempoDoPcp({ data_liberacao_bom: t('10T10:00') }, agora), 9.75);
   assert.equal(R.tempoDoPcp({}, agora), null);
 });
+confere('indicador do Almoxarifado: mediana dos kits, com o 0 h contando e o vazio de fora', () => {
+  assert.deepEqual(F.medianaDosKits([{ tempo_almoxarifado_horas: 30 }, { tempo_almoxarifado_horas: 2 }, { tempo_almoxarifado_horas: '18' }, { tempo_almoxarifado_horas: 0 }, { tempo_almoxarifado_horas: null }, {}]), { mediana: 10, n: 4 });
+  assert.deepEqual(F.medianaDosKits([]), { mediana: null, n: 0 });
+  assert.equal(F.DIAS_DO_INDICADOR_DO_ALMOX, 30);
+  assert.equal(F.desdeDoIndicadorDoAlmox(new Date('2026-12-14T12:00:00Z')), '2026-11-14T12:00:00.000Z');
+});
 console.log(`\n${certas} conferências certas, 0 falha(s)`);

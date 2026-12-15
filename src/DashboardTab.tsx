@@ -1,5 +1,6 @@
 import { bancoMencoes as supabase } from './banco';
 import { intervaloVisivel } from './IntervaloVisivel';
+import { medianaDosKits, desdeDoIndicadorDoAlmox } from './AlmoxFila';
 import { encerrarVerComo } from './VerComo';
 import React, { useState, useEffect, useRef } from 'react';
 import { tratarFalhaDeArquivoNovo } from './VersaoNova';
@@ -101,7 +102,7 @@ const METRICAS_CONFIG = [
   { key: 'engenharia',   nome: 'Engenharia',   desc: 'Lead time liberação BOM',               meta: 8,  tol: 16,  campo: 'tempo_engenharia_horas',   diretriz: 'Parâmetros normais mantidos.' },
   { key: 'pcp',          nome: 'PCP',           desc: 'BOM lançado × liberação produção',      meta: 24, tol: 48,  campo: 'tempo_pcp_horas',          diretriz: 'Triagem e distribuição em fluxo.' },
   { key: 'compras',      nome: 'Compras',       desc: 'Solicitação × efetivação do pedido',    meta: 24, tol: 72,  campo: 'tempo_compras_horas',       diretriz: 'Velocidade de compras.' },
-  { key: 'almoxarifado', nome: 'Almoxarifado',  desc: 'Kiting solicitado × concluído',         meta: 8,  tol: 24,  campo: 'tempo_almoxarifado_horas',  diretriz: 'Separação operacional.' },
+  { key: 'almoxarifado', nome: 'Almoxarifado',  desc: 'Tempo do kit: mediana dos últimos 30 dias (horas úteis)', meta: 8,  tol: 24,  campo: 'tempo_almoxarifado_horas',  diretriz: 'Separação operacional.' },
   { key: 'chicotes',     nome: 'Chicotes',      desc: 'Tempo fabricação (pedido × entrega)',   meta: 48, tol: 96,  campo: 'tempo_chicotes_horas',      diretriz: 'Linha de chicotes.' },
   { key: 'laboratorio',  nome: 'Laboratório',   desc: 'Solicitação × devolução',               meta: 24, tol: 72,  campo: 'tempo_laboratorio_horas',   diretriz: 'Bancada de ensaios.' },
   { key: 'producao',     nome: 'Produção',      desc: 'Lead time execução (início × fim)',     meta: 16, tol: 48,  campo: 'tempo_producao_horas',      diretriz: 'Execução de linha.' },
@@ -1054,23 +1055,25 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
         serralheria:  'Serralheria',
         laboratorio:  'Laboratorio',
         compras:      'Compras',
-        almoxarifado: 'Almoxarifado',
       };
 
-      const [oplsRes, demandasRes] = await Promise.all([
+      // o Almoxarifado não vem das demandas: é o tempo do kit, mediana dos últimos 30 dias (AlmoxFila.ts), o mesmo número do painel da tela dele
+      const [oplsRes, demandasRes, kitsRes] = await Promise.all([
         supabase.from('oples').select(camposOpl),
         supabase.from('demandas_setoriais')
           .select('setor_destino, tempo_execucao_horas')
           .eq('status', 'Concluido')
           .gt('tempo_execucao_horas', 0),
+        supabase.from('oples').select('tempo_almoxarifado_horas').gte('data_recebimento_almox', desdeDoIndicadorDoAlmox()).not('tempo_almoxarifado_horas', 'is', null).limit(1000),
       ]);
 
       const medias: Record<string, number | null> = {};
+      medias.almoxarifado = medianaDosKits(kitsRes.data || []).mediana;
 
       // Calcula médias OPL
       if (oplsRes.data && oplsRes.data.length > 0) {
         METRICAS_CONFIG.filter(m => METRICAS_OPL.includes(m.key)).forEach(m => {
-          const vals = (oplsRes.data as Livre[]).map(r => r[m.campo]).filter(v => v != null && v > 0);
+          const vals = (oplsRes.data as unknown as Record<string, number | null>[]).map(r => r[m.campo]).filter((v): v is number => v != null && v > 0);
           medias[m.key] = vals.length > 0 ? vals.reduce((a: number, b: number) => a + b, 0) / vals.length : null;
         });
       }
@@ -1670,7 +1673,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
               <div>
                 <CabecalhoTela
                   titulo="Dashboard"
-                  subtitulo="Lead time médio por setor · período atual"
+                  subtitulo="Lead time por setor · período atual"
                   acoes={<Botao variante="secundario" icone={mdiRefresh} onClick={() => { buscarRealizados(); buscarTelecom(); }}>Atualizar</Botao>}
                 />
                 {/* Resumo de status dos setores — mesma regra de getStatus() usada na tabela abaixo */}

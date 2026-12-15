@@ -134,6 +134,15 @@ export function mediana(valores: readonly number[]): number | null {
   return v.length % 2 ? v[meio] : (v[meio - 1] + v[meio]) / 2;
 }
 
+// ── Indicador do Almoxarifado (escolhas do Matheus em 14/12/2026): a MEDIANA das horas úteis dos kits fechados nos últimos 30 dias. O mesmo número no painel da tela, no
+// Dashboard e nas Metas KPI do Admin; o tempo é anotado pelo banco (gatilho oples_medir_almoxarifado). Kit com 0 h (fechado fora do expediente) conta.
+export const DIAS_DO_INDICADOR_DO_ALMOX = 30;
+export const desdeDoIndicadorDoAlmox = (agora: Date = new Date()): string => new Date(agora.getTime() - DIAS_DO_INDICADOR_DO_ALMOX * 86400000).toISOString();
+export function medianaDosKits(linhas: readonly { tempo_almoxarifado_horas?: number | string | null }[]): { mediana: number | null; n: number } {
+  const horas = linhas.flatMap((l) => (l.tempo_almoxarifado_horas === null || l.tempo_almoxarifado_horas === undefined || l.tempo_almoxarifado_horas === '' ? [] : [Number(l.tempo_almoxarifado_horas)])).filter(Number.isFinite);
+  return { mediana: mediana(horas), n: horas.length };
+}
+
 export type ResumoDaFila = { total: number; atrasadas: number; esperaMediana: number | null; maisAntiga: { opl: string; dias: number } | null };
 /** O painel "Almoxarifado hoje" (item 3.4): o que está na fila agora. */
 export function resumoDaFila(ops: readonly (OpNaFila & { opl?: string | null })[], hoje: string): ResumoDaFila {
