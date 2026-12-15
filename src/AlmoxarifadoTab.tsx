@@ -27,7 +27,7 @@ import { CampoTelefone } from './CampoTelefone';
 import { pendenciasSanadas, lerVistos, chaveDoUsuario, resumoDaFalta } from './PendenciasSanadas';
 import AvisoPendenciaSanada from './AvisoPendenciaSanada';
 import { modeloDeSeriais, modelosDasOps, linhasDeSerial, jaSerializadoPorProduto, type ModeloSerial } from './SerialDosItens';
-import { vaiDiretoAoTelecom, terminaNoComercialSemFrete, statusDepoisDoKit } from './RadioSemVeiculo';   // 01/12/2026
+import { vaiDiretoAoTelecom, nasceuDiretoNoTelecom, terminaNoComercialSemFrete, statusDepoisDoKit } from './RadioSemVeiculo';   // 01/12/2026
 import { ehOpDeGarantia } from './FluxoEntrega';   // 11/12/2026: OP de garantia (material sem cobrança, sem serial obrigatório)
 // 11/12/2026: saída conjunta (OPs de envio que saem no mesmo dia): a OP do grupo embala inteira e, com frete do cliente, fica embalada esperando o grupo
 import { erroDaEmbalagemNaSaida } from './SaidaConjunta';
@@ -2512,7 +2512,8 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
         <ModalDevolverOp opl={modalDevolver} setorOrigem={setor} currentUser={currentUser}
           // refazer o kit só faz sentido se já houve kit; senão, só o PCP (18e, 13/10/2026: a BOM agora é dele, a Engenharia não recebe mais OP).
           // Telecom (22/10/2026): não há "kit" a refazer (sem estoque nem conferência), então a devolução é sempre para o PCP rever.
-          destinos={!doTelecom && (modalDevolver.status_almox === 'Kit OK' || modalDevolver.status_geral === STATUS_EMBALAGEM || modalDevolver.status_almox) ? ['almox', 'pcp'] : ['pcp']}
+          // Onda 2 (15/12/2026, D5): a OP que nasceu direto no Telecom nunca passou pelo PCP, então ele a devolve ao COMERCIAL (venda errada), e ela volta ao Telecom quando reenviada.
+          destinos={doTelecom && nasceuDiretoNoTelecom(modalDevolver) ? ['comercial'] : !doTelecom && (modalDevolver.status_almox === 'Kit OK' || modalDevolver.status_geral === STATUS_EMBALAGEM || modalDevolver.status_almox) ? ['almox', 'pcp'] : ['pcp']}
           onClose={() => setModalDevolver(null)} onFeito={() => { setModalDevolver(null); fetchAll(); }} />
       )}
 

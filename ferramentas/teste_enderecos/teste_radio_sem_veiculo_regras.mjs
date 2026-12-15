@@ -225,7 +225,8 @@ t('a troca de fluxo da unidade não exige veículo no Rádio', () => assert.ok(f
 t('a tela do Telecom e do Almoxarifado sabe que a OP direta não tem BOM', () => assert.ok(fonte('AlmoxarifadoTab.tsx').includes('vaiDiretoAoTelecom(o)')));
 t('o Telecom fecha a separação pela etapa da regra (Comercial na adaptação, PCP no resto), no kit unitário e no em lote', () => {
   const f = fonte('AlmoxarifadoTab.tsx');
-  assert.ok(f.includes("setAlmox(modalSeriais!, 'Kit OK', statusDepoisDoKit(modalSeriais)"), 'o kit unitário não usa statusDepoisDoKit');
+  // 14/12/2026 (Almoxarifado 5.6): a OP que já saiu da fila fecha o kit sem mudar de etapa, então a etapa da regra passa por etapaAoFecharOKit; a regra (statusDepoisDoKit) segue sendo a base
+  assert.ok(f.includes("setAlmox(modalSeriais!, 'Kit OK', etapaAoFecharOKit(modalSeriais!, statusDepoisDoKit(modalSeriais))"), 'o kit unitário não usa statusDepoisDoKit');
   assert.ok(f.includes("setAlmox(irmaos[i], 'Kit OK', statusDepoisDoKit(irmaos[i])"), 'o kit em lote não usa statusDepoisDoKit');
   assert.ok(!/setAlmox\([^)]*'Kit OK - Aguardando PCP'/.test(f), 'o Almoxarifado voltou a mandar toda OP ao PCP depois do kit');
 });

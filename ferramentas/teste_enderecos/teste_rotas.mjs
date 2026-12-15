@@ -385,8 +385,8 @@ for (const [tela, abas] of Object.entries(VISOES)) {
     const l = abaNoEndereco(h, tela, 0); assert.equal(l.tipo === 'aba' ? (l.aba ?? abas[0]) : null, a, h);
   }));
 }
-t('relatorios: as 15 visões, a padrão é "opls" e todas fazem ida e volta', () => {
-  const q = ABAS_DAS_TELAS.relatorios; assert.equal(q.abas.length, 15); assert.equal(q.padrao, 'opls');
+t('relatorios: as 16 visões, a padrão é "opls" e todas fazem ida e volta', () => {
+  const q = ABAS_DAS_TELAS.relatorios; assert.equal(q.abas.length, 16); assert.equal(q.padrao, 'opls');
   q.abas.forEach(a => { const l = abaNoEndereco(montarEnderecoDaAba('relatorios', [a]), 'relatorios', 0); assert.equal(l.tipo === 'aba' ? (l.aba ?? q.padrao) : null, a); });
 });
 t('relatorios: o nome "recebenv" e o "centrocusto" (com junção) se leem de volta', () => { assert.equal(montarEnderecoDaAba('relatorios', ['recebenv']), '#/relatorios/recebenv'); assert.equal(abaNoEndereco('#/relatorios/centrocusto', 'relatorios', 0).aba, 'centrocusto'); });

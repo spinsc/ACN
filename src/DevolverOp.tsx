@@ -8,21 +8,26 @@
 //   • Comercial — faltam dados (só o PCP, OP ainda em "Em Espera PCP"): "Devolvida Comercial", motivo em obs_devolucao.
 //   • PCP — rever a BOM (só o Almoxarifado): volta para "Em Espera PCP" sem a BOM, e a reserva de material é solta.
 //
-// Usado pelo PCP e pelo Almoxarifado. O motivo é obrigatório e fica no
-// histórico da OP (logs_movimentacao_opl) e em obs_devolucao_pcp.
+// Usado pelo PCP, pelo Almoxarifado e pelo Telecom. O motivo é obrigatório e fica no histórico da OP (logs_movimentacao_opl) e em obs_devolucao_pcp.
+// Onda 2 do Almoxarifado (15/12/2026, decisão D5 do Matheus): a devolução ao PCP (e a do Telecom ao Comercial) leva CATEGORIA, vira linha de op_devolucoes (o PCP vê o motivo e o
+// "Devolvida N×"), avisa quem recebe, NÃO recomeça a data de chegada ao PCP e, na OP mista, avisa antes o que será descartado. Regras em Devolucao.ts.
 // ─────────────────────────────────────────────────────────────────────────────
 import { barradaPorPausa } from './PausaDaOp';
 import React, { useState } from 'react';
-import { bancoFiscal as supabase } from './banco';
+import { bancoOp as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { liberarReservaDaOp } from './Estoque';
-import { Botao } from './Interface';
+import { Botao, Faixa } from './Interface';
+import { CATEGORIAS_DE_DEVOLUCAO, pedeCategoria, registraDevolucao, erroDaDevolucao, textoDaDevolucao, partesQueSeraoDescartadas } from './Devolucao';
+import { avisarDaDevolucao } from './DevolucaoAviso';
+import { partesDaAdaptacao } from './SeparacaoEnvio';
+import { FRASE_OP_MUDOU } from './AlmoxarifadoSeguro';
+import { mostrarAviso } from './Feedback';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Database } from './banco/tipos.fiscal';
+import type { Database } from './banco/tipos.op';
 import type { Opl } from './OpTipo';
-import type { Livre } from './LivreTipos';
 
-export const DESTINOS_DEVOLUCAO: Record<string, Livre> = {
+export const DESTINOS_DEVOLUCAO: Record<string, { rotulo: string; ajuda: string; status: string }> = {
   almox: {
     rotulo: 'Almoxarifado — refazer o kiting',
     ajuda: 'Kit errado, serial trocado ou item faltando. A OP volta para o Almoxarifado com o kit zerado.',
@@ -40,60 +45,86 @@ export const DESTINOS_DEVOLUCAO: Record<string, Livre> = {
   },
   pcp: {
     rotulo: 'PCP — rever a BOM',
-    ajuda: 'Problema na BOM ou na estrutura. A OP volta para a triagem do PCP, sem a BOM, para ser configurada de novo; a reserva de material é solta.',
+    ajuda: 'Problema na BOM ou na estrutura. A OP volta para a triagem do PCP, sem a BOM, para ser configurada de novo; a reserva de material é solta. O PCP é avisado e vê o motivo; a data em que a OP chegou ao PCP não recomeça.',
     status: 'Em Espera PCP',
   },
 };
 
 type MudancaDaOp = Database['public']['Tables']['oples']['Update'];
 
-export async function devolverOp({ opl, destino, motivo, setorOrigem, currentUser }: { opl: Opl; destino: string; motivo?: string; setorOrigem: string; currentUser: UsuarioLogado }) {
+/** O que a tela mostra: `erro` (nada foi devolvido) ou `avisos` (devolveu, mas algo à parte não gravou: o registro da categoria, o histórico ou o aviso a quem recebe). */
+export type ResultadoDaDevolucao = { erro: string | null; avisos: string[] };
+
+export async function devolverOp({ opl, destino, motivo, categoria = null, setorOrigem, currentUser }: { opl: Opl; destino: string; motivo?: string; categoria?: string | null; setorOrigem: string; currentUser: UsuarioLogado }): Promise<ResultadoDaDevolucao> {
   const d = DESTINOS_DEVOLUCAO[destino];
   const agora = new Date().toISOString();
-  const texto = `${setorOrigem}: ${motivo}`;
-  const upd: MudancaDaOp = { status_geral: d.status, obs_devolucao_pcp: texto };
+  const erroDaTela = erroDaDevolucao({ setorOrigem, destino, categoria, motivo });
+  if (erroDaTela) return { erro: erroDaTela, avisos: [] };
+  const texto = textoDaDevolucao(categoria, motivo);
+  const avisos: string[] = [];
+  const upd: MudancaDaOp = { status_geral: d.status, obs_devolucao_pcp: `${setorOrigem}: ${texto}` };
   // OP mista (adaptação + rádio, 03/12/2026): a OP devolvida refaz a separação e a instalação, então as partes já concluídas não valem mais
   if (opl.partes_adaptacao) upd.partes_adaptacao = null;
-  if (destino === 'almox') Object.assign(upd, { status_almox: null, obs_almox: `Devolvida para refazer o kit — ${motivo}` });
-  if (destino === 'comercial') { delete upd.obs_devolucao_pcp; upd.obs_devolucao = motivo; }   // a tela do CRM lê obs_devolucao, como na devolução que a Engenharia fazia
-  if (destino === 'pcp') Object.assign(upd, { status_bom: null, data_chegada_pcp: agora });
-  const { error } = await supabase.from('oples').update(upd).eq('id', opl.id);
-  if (error) return error;
+  if (destino === 'almox') Object.assign(upd, { status_almox: null, obs_almox: `Devolvida para refazer o kit — ${texto}` });
+  if (destino === 'comercial') { delete upd.obs_devolucao_pcp; upd.obs_devolucao = texto; }   // a tela do CRM lê obs_devolucao, como na devolução que a Engenharia fazia
+  // D5: a data de chegada ao PCP NÃO recomeça (a OP devolvida não parece nova); a OP que nunca teve essa data (anterior à regra) a ganha agora
+  if (destino === 'pcp') Object.assign(upd, { status_bom: null, ...(opl.data_chegada_pcp ? {} : { data_chegada_pcp: agora }) });
+  // 0.2 (Onda 0): só vale se a OP ainda está na etapa que a janela mostrava
+  let consulta = supabase.from('oples').update(upd).eq('id', opl.id);
+  if (opl.status_geral) consulta = consulta.eq('status_geral', String(opl.status_geral));
+  const { data: gravadas, error } = await consulta.select('id');
+  if (error) return { erro: error.message, avisos };
+  if (!gravadas?.length) return { erro: FRASE_OP_MUDOU(String(opl.opl)), avisos };
   logChange({ module: setorOrigem === 'PCP' ? 'pcp' : setorOrigem === 'Telecom' ? 'telecom' : 'almoxarifado', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
     oldRow: { status_geral: opl.status_geral, status_almox: opl.status_almox }, newRow: upd, user: currentUser });
-  await supabase.from('logs_movimentacao_opl').insert([{
+  const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
     opl_id: opl.id, numero_opl: opl.opl, setor: setorOrigem,
     evento: destino === 'almox'
-      ? `Devolvida ao Almoxarifado para refazer o kiting. Motivo: ${motivo}`
-      : destino === 'comercial' ? `OP devolvida para Comercial. Motivo: ${motivo}`
-      : destino === 'pcp' ? `Devolvida ao PCP para rever a BOM. Motivo: ${motivo}`
-      : `Devolvida para Engenharia. Motivo: ${motivo}`,
+      ? `Devolvida ao Almoxarifado para refazer o kiting. Motivo: ${texto}`
+      : destino === 'comercial' ? `OP devolvida para Comercial. Motivo: ${texto}`
+      : destino === 'pcp' ? `Devolvida ao PCP para rever a BOM. Motivo: ${texto}`
+      : `Devolvida para Engenharia. Motivo: ${texto}`,
     status_anterior: opl.status_geral, status_novo: d.status,
     usuario_nome: currentUser?.nome, data_hora: agora,
   }]);
+  if (erroLog) avisos.push(`O histórico da OP não recebeu a linha da devolução (${erroLog.message}).`);
+  if (registraDevolucao(setorOrigem, destino) && (destino === 'pcp' || destino === 'comercial')) {
+    const { error: erroReg } = await supabase.from('op_devolucoes').insert([{
+      opl_id: opl.id, opl: String(opl.opl), origem: setorOrigem, destino, categoria: categoria || null, motivo: String(motivo || '').trim(),
+      veiculo_id: opl.veiculo_id || null, veiculo: String(opl.modelo || opl.veiculo || '').trim() || null, criado_por_nome: currentUser?.nome || null,
+    }]);
+    if (erroReg) avisos.push(`A categoria não foi registrada (${erroReg.message}): o PCP pode não ver o "Devolvida N×" desta vez.`);
+    const aviso = await avisarDaDevolucao({ op: opl, destino, setorOrigem, categoria, motivo: String(motivo || '').trim(), usuario: currentUser });
+    if (aviso.erro) avisos.push(`A OP foi devolvida, mas o aviso a quem recebe não saiu: ${aviso.erro}`);
+    else if (aviso.semHistorico) avisos.push(`O aviso saiu, mas o andamento da OP não foi gravado (${aviso.semHistorico}).`);
+  }
   if (destino === 'engenharia' || destino === 'pcp') {
     // A BOM vai ser revista: a lista de material daquela OP deixou de valer, e
     // segurar estoque com base nela travaria peça para as outras OPs sem razão.
     // Devolução ao Almoxarifado NÃO solta: ali a OP continua de pé, só o kit é
     // que vai ser refeito (regra definida com o usuário em 25/09/2026).
-    const liberou = await liberarReservaDaOp({ oplId: opl.id, motivo: `BOM devolvida para ${destino === 'pcp' ? 'o PCP' : 'a Engenharia'}: ${motivo}`, currentUser });
+    const liberou = await liberarReservaDaOp({ oplId: opl.id, motivo: `BOM devolvida para ${destino === 'pcp' ? 'o PCP' : 'a Engenharia'}: ${texto}`, currentUser });
     // 7.x do Estoque (15/10/2026): o erro era ignorado — a OP voltava e o material continuava reservado para ela, segurando peça das outras OPs sem ninguém saber
-    if (liberou?.erro) alert('A OP foi devolvida, mas o material que ela tinha reservado NÃO foi liberado: ' + liberou.erro + '. Peça ao Almoxarifado para conferir as reservas.');
+    if (liberou?.erro) avisos.push('A OP foi devolvida, mas o material que ela tinha reservado NÃO foi liberado: ' + liberou.erro + '. Peça ao Almoxarifado para conferir as reservas.');
   }
-  return null;
+  return { erro: null, avisos };
 }
 
-export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], currentUser, onClose, onFeito }: { opl: Opl; setorOrigem: string; destinos?: Livre; currentUser: UsuarioLogado; onClose: () => void; onFeito: () => void }) {
+export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], currentUser, onClose, onFeito }: { opl: Opl; setorOrigem: string; destinos?: string[]; currentUser: UsuarioLogado; onClose: () => void; onFeito: () => void }) {
   const [destino, setDestino] = useState(destinos[0]);
   const [motivo, setMotivo] = useState('');
+  const [categoria, setCategoria] = useState('');
   const [salvando, setSalvando] = useState(false);
+  const descartadas = destino === 'almox' ? [] : partesQueSeraoDescartadas(partesDaAdaptacao(opl));   // OP mista: o que se perde
   const confirmar = async () => {
-    if (!motivo.trim()) { alert('Descreva o motivo da devolução.'); return; }
+    const erroDaTela = erroDaDevolucao({ setorOrigem, destino, categoria, motivo });
+    if (erroDaTela) { alert(erroDaTela); return; }
     if (await barradaPorPausa([opl])) return;
     setSalvando(true);
-    const erro = await devolverOp({ opl, destino, motivo: motivo.trim(), setorOrigem, currentUser });
+    const r = await devolverOp({ opl, destino, motivo: motivo.trim(), categoria: categoria || null, setorOrigem, currentUser });
     setSalvando(false);
-    if (erro) { alert('Não foi possível devolver: ' + erro.message); return; }
+    if (r.erro) { alert(/^Não foi possível/.test(r.erro) ? r.erro : 'Não foi possível devolver: ' + r.erro); return; }
+    if (r.avisos.length) mostrarAviso(r.avisos.join('\n'), 'erro');   // devolveu, mas algo à parte não gravou: fica na tela, vermelho
     onFeito();
   };
   // 12e51 (09/10/2026): só aparência — a janela passou para o molde do guia; destino, motivo obrigatório e o que é gravado não mudaram
@@ -114,15 +145,27 @@ export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], curren
                   <input type="radio" name="destino-devolucao" checked={sel} onChange={() => setDestino(k)} />
                   <span>
                     <strong>{d.rotulo}</strong>
-                    <div className="acn-ajuda">{d.ajuda}</div>
+                    <div className="acn-ajuda">{k === 'comercial' && setorOrigem === 'Telecom' ? 'OP de rádio que nasceu direto no Telecom e está com dado errado (itens vendidos, cliente, prazo). Volta ao Comercial corrigir; ao reenviar, volta direto para o Telecom, sem passar pelo PCP.' : d.ajuda}</div>
                   </span>
                 </label>
               );
             })}
           </div>
+          {pedeCategoria(setorOrigem, destino) && (
+            <>
+              <label className="acn-label" htmlFor="dvo-categoria">Categoria *</label>
+              <select id="dvo-categoria" className="acn-input" value={categoria} onChange={e => setCategoria(e.target.value)}>
+                <option value="">Escolha…</option>
+                {CATEGORIAS_DE_DEVOLUCAO.map(c => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
+              </select>
+            </>
+          )}
           <label className="acn-label">Motivo / problema identificado *</label>
           <textarea className="acn-input acn-dvo-motivo" rows={3} autoFocus value={motivo} onChange={e => setMotivo(e.target.value)} aria-label="Motivo da devolução"
             placeholder="Ex.: serial errado na unidade /02" />
+          {descartadas.length > 0 && (
+            <Faixa tom="erro">Esta OP é mista: ao devolver, o que já foi feito se perde e será refeito — {descartadas.join('; ')}.</Faixa>
+          )}
         </div>
         <div className="acn-modal-rodape">
           <Botao variante="perigo" className="acn-dvo-confirma" disabled={salvando} onClick={confirmar}>

@@ -431,8 +431,54 @@ export type Database = {
           },
         ]
       }
+      op_devolucoes: {
+        Row: {
+          categoria: string | null
+          criado_em: string
+          criado_por_nome: string | null
+          criado_por_nome_pessoa_id: string | null
+          destino: string
+          id: string
+          motivo: string
+          opl: string
+          opl_id: string
+          origem: string
+          veiculo: string | null
+          veiculo_id: string | null
+        }
+        Insert: {
+          categoria?: string | null
+          criado_em?: string
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          destino: string
+          id?: string
+          motivo: string
+          opl: string
+          opl_id: string
+          origem: string
+          veiculo?: string | null
+          veiculo_id?: string | null
+        }
+        Update: {
+          categoria?: string | null
+          criado_em?: string
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          destino?: string
+          id?: string
+          motivo?: string
+          opl?: string
+          opl_id?: string
+          origem?: string
+          veiculo?: string | null
+          veiculo_id?: string | null
+        }
+        Relationships: []
+      }
       oples: {
         Row: {
+          almox_horas_na_fila: number | null
           almox_motivo_obs: string | null
           almox_motivo_espera: string | null
           saida_conjunta_pronta_em: string | null
@@ -706,6 +752,7 @@ export type Database = {
           vendedor_pessoa_id: string | null
         }
         Insert: {
+          almox_horas_na_fila?: number | null
           almox_motivo_obs?: string | null
           almox_motivo_espera?: string | null
           saida_conjunta_pronta_em?: string | null
@@ -979,6 +1026,7 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
+          almox_horas_na_fila?: number | null
           almox_motivo_obs?: string | null
           almox_motivo_espera?: string | null
           saida_conjunta_pronta_em?: string | null

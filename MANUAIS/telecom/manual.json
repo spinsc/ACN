@@ -4,8 +4,9 @@
   "titulo": "Manual do Telecom",
   "descricao": "Como o Telecom trabalha no sistema, com fotos: a Visão geral do que está com o setor, a Separação e envio, a Instalação dos projetos de Rádio (iniciar, pausar, concluir, enviar ao controle de qualidade), a OP mista em que o Telecom e a Adaptação dividem a venda, o Campo (atendimentos e instalações fora da fábrica ligados às Viagens) e a marca \"o atendimento é do Telecom\" na OS do SAC.",
   "ordem": 6,
-  "atualizadoEm": "2026-12-14",
+  "atualizadoEm": "2026-12-15",
   "mudancas": [
+    { "data": "2026-12-15", "texto": "Devolver pede a categoria da devolução (quantidade errada, item faltando, chicote, regra do veículo, venda e outras) além do motivo; o PCP é avisado e vê o motivo e o Devolvida N× na triagem. A OP de rádio que nasceu direto no Telecom é devolvida ao Comercial e, reenviada, volta ao Telecom sem passar pelo PCP. A OP mista avisa antes quais partes se perdem. Sem foto nova." },
     { "data": "2026-12-14", "texto": "No menu de três pontos da linha (e do lote) há o Motivo da espera: por que o kit está parado, escolhido numa lista. Aparece na linha e fica no histórico da OP. Sem foto nova." },
     { "data": "2026-12-14", "texto": "A fila de Separação e envio passou a vir por prazo de entrega, com filtros, há quantos dias a OP espera e o cliente na linha. Cada linha tem um botão principal; Falta material, Liberar com pendência, Devolver e Ver detalhes ficam no menu de três pontos. OP nova é avisada sem mexer na lista, e o leitor de código de barras passa sozinho para a série seguinte." },
     { "data": "2026-12-14", "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova." },

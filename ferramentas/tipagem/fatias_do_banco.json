@@ -427,6 +427,7 @@
       "cadastro_itens",
       "logs_movimentacao_opl",
       "ofis",
+      "op_devolucoes",
       "oples",
       "pcp_pedidos_compra",
       "veiculos"
@@ -694,6 +695,7 @@
   },
   "op": {
     "tabelas": [
+      "op_devolucoes",
       "opl_anexos",
       "demandas_setoriais",
       "logs_movimentacao_opl",

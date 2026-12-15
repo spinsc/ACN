@@ -24,6 +24,7 @@ import { logChange } from './AuditSystem';
 import Icone from './Icone';
 import { mdiTrayArrowUp, mdiTagOutline, mdiWrenchOutline, mdiCogOutline } from '@mdi/js';
 import type { Livre } from './LivreTipos';
+import { frasePcpVe, seloDaDevolucao, type ResumoDaDevolucao } from './Devolucao';   // Onda 2 do Almoxarifado, 15/12/2026
 
 const chaveLinha = (l: Livre) => `${l?.pai_item_id || ''}|${l?.item_id || `txt:${l?.nome}`}`;   // com o pai (BOM em árvore, 29/10/2026)
 const temConteudo = (l: Livre) => l?.item_id || String(l?.nome || '').trim();
@@ -62,8 +63,10 @@ const isEnvioDireto = (o: Livre) => o.item_envio === true || TIPOS_ENVIO_DIRETO.
  * `ops`: as OPs que a janela atende — uma só, ou as unidades de um lote desmembrado ainda em "Em Espera PCP".
  * `onSalvo(salvas, completo)`: quem chama atualiza a lista; fecha a janela só quando `completo` (todas gravaram).
  * `onPedido`: o PCP enviou um pedido de desenvolvimento por aqui (Etapa 18c); quem chama atualiza a lista, e esta janela continua aberta.
+ * `devolucoes` (Onda 2, D5): por OP, quantas vezes voltou ao PCP e o motivo da última; a janela o põe no topo para quem vai refazer a BOM ver o que foi apontado.
  */
-export default function ModalConfigurarOp({ ops, base = null, currentUser, onClose, onSalvo, onPedido }: Livre) {
+export default function ModalConfigurarOp({ ops, base = null, currentUser, onClose, onSalvo, onPedido, devolucoes }: Livre) {
+  const devolvidas = (ops as { id: unknown; opl: unknown }[]).map((o) => ({ opl: String(o.opl), r: (devolucoes as Map<string, ResumoDaDevolucao> | undefined)?.get(String(o.id)) })).filter((x) => x.r) as { opl: string; r: ResumoDaDevolucao }[];
   const lote = ops.length > 1;
   const [marcadas, setMarcadas] = useState<Livre>(() => Object.fromEntries(ops.map((o: Livre) => [o.id, true])));
   const [linhas, setLinhas] = useState<Livre[]>([]);
@@ -169,6 +172,12 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
           </span>
         </div>
         <div className="acn-modal-corpo acn-form-cheio">
+          {devolvidas.length > 0 && (
+            <div data-teste="faixa-devolvida"><Faixa tom="erro">
+              {devolvidas.slice(0, 5).map(({ opl, r }) => <div key={opl}><strong>{opl} — {seloDaDevolucao(r)}:</strong> {frasePcpVe(r)}</div>)}
+              {devolvidas.length > 5 && <div>…e mais {devolvidas.length - 5} unidade(s) devolvida(s).</div>}
+            </Faixa></div>
+          )}
           <div className="acn-ajuda">
             O PCP confere a estrutura do veículo, responde o que faltar das perguntas do carro e fecha a BOM (a lista de material).
             Salvar não muda a etapa da OP: depois é só liberar o kiting.

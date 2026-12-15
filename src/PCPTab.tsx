@@ -12,6 +12,7 @@ import { vaiDiretoAoTelecom } from './RadioSemVeiculo';
 import { indicePendencias, ChecklistPendencias, travaConclusaoProducao, liberaveisPeloPcp, frasePendenciasNaoLidas } from './OpPendencias';
 import { PinturaCampos } from './PinturaSerralheria';
 import { tempoDoPcp } from './RelogioDoPcp';
+import { resumoPorOp, seloDaDevolucao, frasePcpVe, type LinhaDeDevolucao, type ResumoDaDevolucao } from './Devolucao';   // Onda 2 do Almoxarifado, 15/12/2026
 import { logChange, useUnreadMap } from './AuditSystem';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
 import { FabricacaoInternaEditor, gerarDemandasFabricacao, fabricacaoVazia, temFabricacao, sugerirFabricacao, itemVazio, SETORES_FABRICACAO } from './DemandaItens';
@@ -76,9 +77,22 @@ function PilulaAcao({ acao, textoAcao, textoAcomp }: Livre) {
   );
 }
 
+/** "Devolvida N×" e o motivo mais recente, na coluna de pendência da triagem. O motivo só aparece com a OP de volta ao PCP; depois que ela segue, fica só o selo com a contagem. */
+function DevolucaoDaOp({ resumo, mostrarMotivo }: { resumo?: ResumoDaDevolucao; mostrarMotivo: boolean }) {
+  if (!resumo) return null;
+  return (
+    <div className="acn-pcp-devolucao" data-teste="devolucao-da-op">
+      <Selo familia="erro" ponto={false} title={frasePcpVe(resumo)}>{seloDaDevolucao(resumo)}</Selo>
+      {mostrarMotivo && <div className="acn-txt-erro acn-pcp-devolucao-motivo">{frasePcpVe(resumo)}</div>}
+    </div>
+  );
+}
+
 export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [opls, setOpls] = useState<Opl[]>([]);
   const [oplsFalta, setOplsFalta] = useState<Opl[]>([]);
+  // Onda 2 (D5): quantas vezes cada OP voltou ao PCP e por quê (tabela op_devolucoes); a OP devolvida deixa de parecer nova
+  const [devolucoes, setDevolucoes] = useState<Map<string, ResumoDaDevolucao>>(new Map());
   const [loading, setLoading] = useState(false);
   // Linhas com alteração não vista por este usuário ganham borda amarela —
   // mesmo padrão usado nas outras telas de OP (ver AuditSystem.tsx).
@@ -149,7 +163,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   const fetchAll = async (silent=false) => {
     if (!silent) setLoading(true);
-    const [oplsRes, faltaRes, serralheriaRes, solicRes] = await Promise.all([
+    const [oplsRes, faltaRes, serralheriaRes, solicRes, devolRes] = await Promise.all([
       supabase.from('oples').select('*')
         .in('status_geral', ['Em Espera PCP','Aguardando Almox','Kit OK - Aguardando PCP','Devolvida PCP','Retrabalho'])
         .order('data_entrada', { ascending: false }),
@@ -159,14 +173,16 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
         .in('serralheria_status', ['Pendente','Concluido']).order('data_entrada', { ascending: false }),
       supabase.from('almoxarifado_solicitacoes_reposicao').select('*')
         .eq('status', 'Aguardando Liberação PCP').order('criado_em', { ascending: false }),
+      supabase.from('op_devolucoes').select('opl_id,opl,origem,destino,categoria,motivo,criado_em,criado_por_nome').eq('destino', 'pcp').order('criado_em', { ascending: false }).limit(2000),
     ]);
-    const falhas = [oplsRes, faltaRes, serralheriaRes, solicRes].map(r => r.error).filter(Boolean);
+    const falhas = [oplsRes, faltaRes, serralheriaRes, solicRes, devolRes].map(r => r.error).filter(Boolean);
     setErroLeitura(falhas.length ? falhas[0]!.message : '');
     if (!oplsRes.error) { setOpls(oplsRes.data || []); lerCatalogoDasOps(oplsRes.data || []); }
     if (!faltaRes.error) setOplsFalta(faltaRes.data || []);
     carregarPendenciasAbertas();
     if (!serralheriaRes.error) setOplsSerralheria(serralheriaRes.data || []);
     if (!solicRes.error) setSolicitacoesAlmox(solicRes.data || []);
+    if (!devolRes.error) setDevolucoes(resumoPorOp((devolRes.data || []) as LinhaDeDevolucao[]));
     if (!silent) setLoading(false);
   };
 
@@ -754,7 +770,10 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                         )}
                       </td>
                       <td><SeloKit o={o} /></td>
-                      <td className="acn-texto-medio"><span className={o.obs_almox ? 'acn-txt-erro' : undefined}>{o.obs_almox || '—'}</span></td>
+                      <td className="acn-texto-medio">
+                        <span className={o.obs_almox ? 'acn-txt-erro' : undefined}>{o.obs_almox || '—'}</span>
+                        <DevolucaoDaOp resumo={devolucoes.get(String(o.id))} mostrarMotivo={o.status_geral === 'Em Espera PCP' || o.status_geral === 'Devolvida PCP'} />
+                      </td>
                       <td><Selo familia={FAMILIA_STATUS_PCP[o.status_geral] || 'neutro'} ponto={false}>{statusComQuemSepara(o.status_geral, o)}</Selo></td>
                       <td>{fmtDt(o.data_prevista_entrega)}</td>
                       <td className="acn-eng-celula-acoes">
@@ -816,6 +835,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                     const qtdProntoProducao = irmaos.filter(o => podeLiberar(o)).length;
                     const qtdProntoEmbalagem = irmaos.filter(o => prontoParaEmbalagem(o)).length;
                     const qtdOutros = irmaos.length - qtdEspera - qtdAguardAlmox - qtdProntoProducao - qtdProntoEmbalagem;
+                    const qtdDevolvidas = irmaos.filter(o => devolucoes.has(String(o.id))).length;
                     return (
                       <React.Fragment key={base}>
                         <tr className="acn-linha-marca">
@@ -843,6 +863,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                               {qtdProntoProducao > 0 && <Selo familia="ok" ponto={false}>{qtdProntoProducao} prontas p/ Produção</Selo>}
                               {qtdProntoEmbalagem > 0 && <Selo familia="ok" ponto={false}>{qtdProntoEmbalagem} prontas p/ Embalagem</Selo>}
                               {qtdOutros > 0 && <Selo familia="erro" ponto={false}>{qtdOutros} devolvida/retrabalho</Selo>}
+                              {qtdDevolvidas > 0 && <Selo familia="erro" ponto={false} title="Unidades que já voltaram ao PCP alguma vez: abra o lote para ver o motivo de cada uma">{qtdDevolvidas} já devolvida(s)</Selo>}
                             </div>
                             {/* 16/11/2026 (pedido do usuário): "Ver N unidades" sai da coluna das Ações, que fica só com os botões de decisão, e fica sob os selos, que tinham espaço de sobra */}
                             <div className="acn-pcp-lote-ver">
@@ -1198,7 +1219,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
       {/* CONFIGURAR A OP — estrutura, perguntas do carro e BOM (Etapa 18b); salvar não muda a etapa da OP */}
       {modalConfig && (
-        <ModalConfigurarOp ops={modalConfig.ops} base={modalConfig.base} currentUser={currentUser}
+        <ModalConfigurarOp ops={modalConfig.ops} base={modalConfig.base} currentUser={currentUser} devolucoes={devolucoes}
           onClose={() => setModalConfig(null)}
           onPedido={() => fetchAll()}
           onSalvo={(salvas: unknown, completo: unknown) => { fetchAll(); if (completo) setModalConfig(null); }} />

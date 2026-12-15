@@ -99,6 +99,13 @@ confere('relógio do PCP: para enquanto o kit está no Almoxarifado', () => {
   assert.equal(R.tempoDoPcp({ ...chegada, status_geral: 'Em Producao', data_liberacao_almox: t('10T11:00') }, agora), 9.75);
   assert.equal(R.tempoDoPcp({ data_liberacao_bom: t('10T10:00') }, agora), 9.75);
   assert.equal(R.tempoDoPcp({}, agora), null);
+  // Onda 2: devolvida ao PCP sem recomeçar a chegada — as passagens que já acabaram vêm somadas do banco, a em curso se soma aqui
+  assert.equal(R.tempoDoPcp({ ...chegada, almox_horas_na_fila: 3 }, agora), 6.75);
+  assert.equal(R.tempoDoPcp({ ...chegada, almox_horas_na_fila: '3.00' }, agora), 6.75);
+  assert.equal(R.tempoDoPcp({ ...chegada, almox_horas_na_fila: 3, status_geral: 'Aguardando Almox', data_liberacao_almox: t('10T11:00') }, agora), 0);
+  assert.equal(R.tempoDoPcp({ ...chegada, almox_horas_na_fila: 0 }, agora), 9.75);
+  assert.equal(R.tempoDoPcp({ ...chegada, almox_horas_na_fila: 99 }, agora), 0);
+  assert.equal(R.tempoDoPcp({ ...chegada, almox_horas_na_fila: null, data_liberacao_almox: t('10T11:00'), data_recebimento_almox: t('10T15:00') }, agora), 5.75);
 });
 confere('indicador do Almoxarifado: mediana dos kits, com o 0 h contando e o vazio de fora', () => {
   assert.deepEqual(F.medianaDosKits([{ tempo_almoxarifado_horas: 30 }, { tempo_almoxarifado_horas: 2 }, { tempo_almoxarifado_horas: '18' }, { tempo_almoxarifado_horas: 0 }, { tempo_almoxarifado_horas: null }, {}]), { mediana: 10, n: 4 });

@@ -22,7 +22,7 @@
 
 **O que acontece:** o kit fecha e a OP segue para o PCP liberar a produção. **O Telecom não tem estoque por enquanto:** nada é conferido nem dá baixa na prateleira.
 
-**Quando falta material:** no menu **⋯** da linha, use **Falta material** ou **Liberar com pendência**, como no Almoxarifado; nas duas a **descrição é obrigatória**. **Devolver** (no mesmo menu) manda a OP de volta ao PCP, e **Ver detalhes** abre a OP.
+**Quando falta material:** no menu **⋯** da linha, use **Falta material** ou **Liberar com pendência**, como no Almoxarifado; nas duas a **descrição é obrigatória**. **Devolver** (no mesmo menu) manda a OP de volta ao PCP e pede a **categoria** (quantidade errada, item faltando, chicote, regra do veículo, venda, e outras) e o motivo; o PCP é avisado e vê o motivo na triagem. A OP de rádio que **nasceu direto no Telecom** (sem veículo, sem passar pelo PCP) é devolvida ao **Comercial**, e quando ele a reenvia ela **volta ao Telecom**, sem passar pelo PCP. **Ver detalhes** abre a OP.
 
 **Motivo da espera:** quando o kit está parado, escolha no menu **⋯** (da linha ou do lote) **Motivo da espera**: falta de material, aguardando o PCP, o Comercial ou o cliente, o lote, o veículo, ou **Outro** (escrevendo). O motivo aparece na linha, fica no histórico da OP e some quando a OP volta a entrar na fila.
 
@@ -96,4 +96,4 @@ O que é **da OP inteira**: o **BOX** do carro e o **status** (a OP passa a "Em 
 
 > **Atenção:** se o **CQ reprovar**, o retrabalho é **da OP inteira** e aparece nos **dois** setores.
 
-> **Dica:** **Devolver ao PCP** apaga as partes já feitas: a OP volta ao começo.
+> **Dica:** **Devolver ao PCP** apaga as partes já feitas: a OP volta ao começo. A janela de devolver avisa quais partes se perdem antes de você confirmar.

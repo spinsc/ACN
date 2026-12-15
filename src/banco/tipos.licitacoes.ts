@@ -1044,6 +1044,7 @@ export type Database = {
       }
       oples: {
         Row: {
+          almox_horas_na_fila: number | null
           almox_motivo_obs: string | null
           almox_motivo_espera: string | null
           saida_conjunta_pronta_em: string | null
@@ -1317,6 +1318,7 @@ export type Database = {
           vendedor_pessoa_id: string | null
         }
         Insert: {
+          almox_horas_na_fila?: number | null
           almox_motivo_obs?: string | null
           almox_motivo_espera?: string | null
           saida_conjunta_pronta_em?: string | null
@@ -1590,6 +1592,7 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
+          almox_horas_na_fila?: number | null
           almox_motivo_obs?: string | null
           almox_motivo_espera?: string | null
           saida_conjunta_pronta_em?: string | null

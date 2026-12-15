@@ -56,6 +56,8 @@ import { mdiUpdate, mdiFolderOpenOutline, mdiClipboardTextOutline, mdiWrenchOutl
 import { normalizarBusca, combinaBusca } from './SearchUtils';
 import { ehEu } from './QuemFez';   // 24/11/2026 (plano pessoa por ID, U4): "é meu" olha o ID da pessoa, não o nome
 import { fluxoLabel, soEnvio, soTerceiros, STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, aguardaLiberacaoComercial } from './FluxoEntrega';
+import { nasceuDiretoNoTelecom } from './RadioSemVeiculo';   // Onda 2 do Almoxarifado, 15/12/2026
+import { destinoDoReenvio } from './Devolucao';
 import { podeAlterarNumeroOplPv, perfilComPoderes, podeEditarAtualizacao } from './utils/permissoes';
 import { EdicaoDeAtualizacao, MarcaAtualizacaoEditada } from './AtualizacaoEditavel';
 import { ParticipantesPicker, participantesDe, novosParticipantes, notificarParticipantes } from './Participantes';
@@ -3493,28 +3495,24 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         // OplEdicao), vai para a Engenharia, como o botão antigo.
         // Etapa 18e (13/10/2026): a Engenharia deixou de receber OP — quem não é o Fiscal (inclusive o que foi devolvido pela Engenharia, no histórico)
         // volta para o PCP, que agora configura a OP.
+        // Onda 2 do Almoxarifado (15/12/2026, D5): a OP de Rádio que nasceu direto no Telecom e foi devolvida por ele ao Comercial VOLTA ao Telecom ("Aguardando Almox"), sem passar pelo
+        // PCP; se o Comercial, ao corrigir, escolheu um veículo do catálogo, ela já não é direta e segue ao PCP como qualquer outra.
         const destinoDaDevolucao = (o: Opl) => {
           const dev = devolucoesOpl[o.id];
-          const fiscal = dev?.setor === 'Fiscal';
-          return {
-            setor: fiscal ? 'Fiscal' : 'PCP',
-            para: fiscal ? 'o Fiscal' : 'o PCP',
-            status: fiscal ? 'Aguarda Emissao NF' : 'Em Espera PCP',
-            registrado: !!dev,
-          };
+          return { ...destinoDoReenvio(dev?.setor, nasceuDiretoNoTelecom(o)), registrado: !!dev };
         };
         const reenviarDevolvida = async (o: Opl) => {
           const d = destinoDaDevolucao(o);
           const motivo = String(o.obs_devolucao || '').trim() || '—';
           // R1 (13/10/2026): para o PCP a OP só segue com os campos obrigatórios preenchidos. Lê a OP do banco agora (a lista não traz esses campos, e o Comercial pode ter
           // acabado de completá-los em "Editar"). O Fiscal não passa por esta conferência: a OP dele já passou pelo PCP há tempos.
-          if (d.setor === 'PCP') {
+          if (d.setor === 'PCP' || d.setor === 'Telecom') {
             const { data: fresca, error: errFresca } = await supabase.from('oples')
               .select('id,status_geral,fluxo_entrega,tipo_projeto,origem_venda,itens_vendidos,frete_responsavel,somar_frete,veiculo_id,destino_cep,destino_cidade,destino_uf,destino_logradouro,destino_numero,destino_bairro,destino_complemento,destino_destinatario,destino_telefone').eq('id', o.id).maybeSingle();
             if (errFresca || !fresca) { mostrarAviso(`Não deu para conferir os dados da OP ${o.opl} antes de reenviar\n${errFresca?.message || 'OP não encontrada'}`, 'erro'); return; }
             const faltam = await camposQueFaltam(fresca);
             if (faltam.length) {
-              mostrarAviso(`A OP ${o.opl} ainda não pode seguir ao PCP\nFaltam: ${listaEmTexto(faltam)}. Complete em "Editar" (os itens vendidos ficam no detalhe da OP) e reenvie.`, 'atencao');
+              mostrarAviso(`A OP ${o.opl} ainda não pode seguir para ${d.para}\nFaltam: ${listaEmTexto(faltam)}. Complete em "Editar" (os itens vendidos ficam no detalhe da OP) e reenvie.`, 'atencao');
               return;
             }
           }
@@ -3818,7 +3816,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                       return (
                                         <Botao pequeno icone={mdiUndoVariant} onClick={() => reenviarDevolvida(o)}
                                           title={`Corrija o que foi apontado e reenvie para ${d.para}`}>
-                                          REENVIAR P/ {d.setor === 'Fiscal' ? 'FISCAL' : 'PCP'}
+                                          REENVIAR P/ {d.setor === 'Fiscal' ? 'FISCAL' : d.setor === 'Telecom' ? 'TELECOM' : 'PCP'}
                                         </Botao>
                                       );
                                     })()}

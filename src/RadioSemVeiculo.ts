@@ -59,6 +59,10 @@ export function rotaDoRadioSemVeiculo(op: OpParaRadio | null | undefined): RotaD
 /** A OP vai direto para o Telecom, sem passar pelo PCP (Rádio sem veículo, em envio de material ou em adaptação). */
 export const vaiDiretoAoTelecom = (op: OpParaRadio | null | undefined): boolean => rotaDoRadioSemVeiculo(op) !== null;
 
+/** A OP que NASCEU direto no Telecom e nunca passou pelo PCP (`data_chegada_pcp` vazio). É a única que o Telecom devolve ao Comercial (e que volta ao Telecom ao ser reenviada): a que já passou pelo
+ *  PCP devolve ao PCP, como o Almoxarifado. Onda 2 do Almoxarifado (15/12/2026, decisão D5 do Matheus). */
+export const nasceuDiretoNoTelecom = (op: OpParaRadio | null | undefined): boolean => vaiDiretoAoTelecom(op) && !op?.data_chegada_pcp;
+
 /** Depois da separação no Telecom a OP vai para a liberação do Comercial, sem embalagem nem frete (Rádio sem veículo em adaptação). */
 export const terminaNoComercialSemFrete = (op: OpParaRadio | null | undefined): boolean => rotaDoRadioSemVeiculo(op) === 'adaptacao';
 
