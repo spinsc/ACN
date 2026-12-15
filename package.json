@@ -8,7 +8,8 @@
     "build": "vite build",
     "icones": "node scripts/icones/extrair.mjs && python scripts/icones/gerar-fonte.py",
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
-    "conferir": "node ferramentas/tipagem/conferir_nocheck.cjs && node ferramentas/tipagem/orcamento_erros.cjs && node ferramentas/tipagem/orcamento_any.cjs && node ferramentas/tipagem/orcamento_livre.cjs",
+    "conferir": "node ferramentas/tipagem/conferir_nocheck.cjs && node ferramentas/tipagem/orcamento_erros.cjs && node ferramentas/tipagem/orcamento_any.cjs && node ferramentas/tipagem/orcamento_livre.cjs && npm run test:regras",
+    "test:regras": "vitest run",
     "lint": "oxlint",
     "preview": "vite preview",
     "prepare": "git config core.hooksPath .githooks",
@@ -37,6 +38,7 @@
     "oxlint": "^1.69.0",
     "terser": "^5.43.1",
     "typescript": "~6.0.2",
-    "vite": "^8.1.0"
+    "vite": "^8.1.0",
+    "vitest": "^5.1.2"
   }
 }
