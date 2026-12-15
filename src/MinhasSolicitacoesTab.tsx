@@ -39,6 +39,7 @@ import { TIPOS_DE_CUSTO, FORMAS_DE_PAGAMENTO } from './PagamentoDeTerceiro';
 import { lerReservasDaDemanda } from './ViagemReservas';
 import { imprimirOrdemDoSolicitante, temOrdemParaImprimir, tituloDaOrdem } from './OrdemDoSolicitante';
 import { combinaBusca } from './SearchUtils';
+import { prioridadeDoPedido, observacoesSemPrioridade } from './PedidoDaFaltaDaOp';
 import { mdiClipboardListOutline, mdiCartOutline, mdiClipboardTextOutline, mdiMagnify, mdiRefresh, mdiOpenInNew, mdiPrinterOutline } from '@mdi/js';
 
 const LIMITE = 300;
@@ -402,8 +403,8 @@ function ListaDeArquivos({ arquivos }: { arquivos: Livre[] }) {
 function dadosDaCompra(b: Livre) {
   const itens = (Array.isArray(b.itens) ? b.itens : []).filter((i: Livre) => String(i?.nome || '').trim());
   const obs = String(b.observacoes_compra || '');
-  const prioridade = (/(?:^|\n)Prioridade:\s*(Alta|Média|Baixa)/.exec(obs) || [])[1] || '';
-  const observacoes = obs.split('\n').filter(l => !/^Prioridade:/.test(l)).join('\n').trim();
+  const prioridade = prioridadeDoPedido(obs);   // 15/12/2026: inclui "OP parada" (o pedido da falta de uma OP)
+  const observacoes = observacoesSemPrioridade(obs);
   const geradas = new Set(itens.map((i: Livre) => `${i.quantidade || 1}× ${i.nome}${i.descricao ? ` (${i.descricao})` : ''}`));
   const texto = String(b.descricao_material || '').split('\n').filter(l => !geradas.has(l)).join('\n').trim();
   // depois da cotação escolhida o fornecedor da compra passa a ser o vencedor; antes disso é o que a pessoa sugeriu

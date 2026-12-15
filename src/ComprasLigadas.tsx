@@ -9,6 +9,7 @@
 import React, { useState, useEffect } from 'react';
 import { bancoCompras as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
+import { ehPedidoDeFaltaDeOp, PRIORIDADE_OP_PARADA } from './PedidoDaFaltaDaOp';
 import { Botao, Selo, Faixa } from './Interface';
 import { ModalSolicitarCompra } from './SolicitacaoCompra';
 import { ehAdminOuGerente } from './utils/permissoes';
@@ -16,7 +17,7 @@ import Icone from './Icone';
 import { mdiCartOutline, mdiClose } from '@mdi/js';
 import type { Livre } from './LivreTipos';
 
-const COLUNAS = 'id,numero_pedido,descricao_material,status_compra,fornecedor,prazo_entrega,comprador_nome,valor_compra,data_criacao,criado_por_nome,vinculo_tipo,vinculo_id';
+const COLUNAS = 'id,numero_pedido,descricao_material,status_compra,fornecedor,prazo_entrega,data_prevista_recebimento,comprador_nome,valor_compra,data_criacao,criado_por_nome,vinculo_tipo,vinculo_id,opl';
 const diaBR = (d: string) => !d ? '' : /^\d{4}-\d{2}-\d{2}/.test(String(d)) ? String(d).slice(0, 10).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
 const reais = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v))) ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 export const usuarioAtual = () => { try { return JSON.parse(localStorage.getItem('user') || '{}') || {}; } catch { return {}; } };
@@ -34,7 +35,7 @@ const familiaDoStatus = (s: unknown) => {
  * OP: além do vínculo pelo id, entram as compras que só têm o número da OP em texto (como o Dossiê da OP já faz em OpVinculos.ts).
  */
 // V3b (24/11/2026): o valor da compra mora em `pcp_pedidos_compra_valores`; leitura dele recusada deixa as compras na lista sem valor (nunca esconde a compra)
-export async function lerComprasLigadas({ vinculoTipo, vinculoId, opl = null }: Livre) {
+export async function lerComprasLigadas({ vinculoTipo, vinculoId, opl = null }: { vinculoTipo: string; vinculoId?: unknown; opl?: string | null }) {
   if (!vinculoId) return { lista: [], erro: '' };
   const { data, error } = await supabase.from('pcp_pedidos_compra').select(COLUNAS)
     .eq('vinculo_tipo', vinculoTipo).eq('vinculo_id', String(vinculoId)).order('data_criacao', { ascending: false });
@@ -44,6 +45,10 @@ export async function lerComprasLigadas({ vinculoTipo, vinculoId, opl = null }: 
     const { data: texto, error: erroTexto } = await supabase.from('pcp_pedidos_compra').select(COLUNAS).is('vinculo_id', null).eq('opl', opl);
     if (erroTexto) return { lista: [], erro: erroTexto.message };
     lista = [...lista, ...(texto || [])];
+    // 15/12/2026 (Almoxarifado, 2.3): o pedido que o controle de estoque abre pela FALTA desta OP está ligado ao item, não à OP, mas leva o número dela (`opl`): entra na lista para a OP mostrar o que está esperando
+    const { data: daFalta, error: erroFalta } = await supabase.from('pcp_pedidos_compra').select(COLUNAS).eq('vinculo_tipo', 'estoque').eq('opl', opl);
+    if (erroFalta) return { lista: [], erro: erroFalta.message };
+    lista = [...lista, ...(daFalta || [])].sort((a, b) => String(b.data_criacao || '').localeCompare(String(a.data_criacao || '')));
   }
   return { lista: (await anexarValoresDosPedidos(lista)).pedidos, erro: '' };
 }
@@ -87,9 +92,9 @@ export function QuadroComprasLigadas({ vinculoTipo, vinculoId, descricao, titulo
             <thead><tr><th>Pedido</th><th>O que foi pedido</th><th>Andamento</th><th>Prazo</th><th className="acn-dir">Valor</th></tr></thead>
             <tbody>{estado.lista.map((c: Livre) => (
               <tr key={c.id}>
-                <td className="acn-forte">{c.numero_pedido || '—'}<div className="acn-fraco">{diaBR(c.data_criacao)}{c.criado_por_nome ? ' · ' + c.criado_por_nome : ''}</div></td>
+                <td className="acn-forte">{c.numero_pedido || '—'}{ehPedidoDeFaltaDeOp(c) && <div><Selo familia="erro" ponto={false} title="Pedido aberto pelo controle de estoque porque faltava material para esta OP">{PRIORIDADE_OP_PARADA}</Selo></div>}<div className="acn-fraco">{diaBR(c.data_criacao)}{c.criado_por_nome ? ' · ' + c.criado_por_nome : ''}</div></td>
                 <td className="acn-texto-longo">{String(c.descricao_material || '').split('\n')[0] || '—'}</td>
-                <td><Selo familia={familiaDoStatus(c.status_compra)} ponto={false}>{c.status_compra || 'Pendente'}</Selo>{c.fornecedor && <div className="acn-fraco">{c.fornecedor}</div>}</td>
+                <td><Selo familia={familiaDoStatus(c.status_compra)} ponto={false}>{c.status_compra || 'Pendente'}</Selo>{c.fornecedor && <div className="acn-fraco">{c.fornecedor}</div>}{c.status_compra === 'Comprado' && c.data_prevista_recebimento && <div className="acn-fraco">chega {diaBR(c.data_prevista_recebimento)}</div>}</td>
                 <td>{diaBR(c.prazo_entrega) || '—'}</td>
                 <td className="acn-dir acn-num">{reais(c.valor_compra) || '—'}</td>
               </tr>

@@ -31,6 +31,7 @@ import { ehAdminOuGerente } from './utils/permissoes';
 import { combinaBusca, buscarPorPalavras } from './SearchUtils';
 import { lerValorDigitado } from './LerValor';
 import { quantidadeDoPedidoDaOp } from './PedidoDaOp';
+import { COMPRA_ENCERRADA, dadosDaRequisicaoDaFalta } from './PedidoDaFaltaDaOp';
 import { confirmar } from './Feedback';
 import { criarRequisicaoCompra } from './ComprasFluxo';
 import { SelectBusca, MenuAcoes, Botao } from './Interface';
@@ -47,12 +48,11 @@ import type { Livre, Qtd, CategoriaEstoque, MovimentoEstoque, ReservaEstoque, Ma
 /** o que `reposicaoEmAberto` devolve quando já há pedido do mesmo tipo (ou o erro de leitura) */
 export type ReposicaoEmAberto = { caminho?: string; referencia?: string | null; status?: string | null; erro?: string };
 
-/** Requisição de reposição aberta = ainda não virou material na prateleira.
+/** Requisição de reposição aberta = ainda não virou material na prateleira (a lista `COMPRA_ENCERRADA` mora em PedidoDaFaltaDaOp.ts, junto das regras do pedido da falta da OP).
  *  'Concluído' era o nome antigo de 'Recebido' e foi unificado em 24/09/2026
  *  (código e os 5 registros que restavam). Continua na lista de propósito: se
  *  algum caminho esquecido voltar a gravar o nome velho, o pior que acontece é
  *  o item não pedir reposição nunca mais — e isso falharia em silêncio. */
-const COMPRA_ENCERRADA = ['Recebido', 'Concluído', 'Descartada'];
 
 /** Quem conta é quem tem o material na mão: o Almoxarifado, mais a gerência. */
 export const podeGerirEstoque = (u: UsuarioParcial | null | undefined) =>
@@ -316,11 +316,15 @@ export async function garantirRequisicaoReposicao({ item, quantidade, saldo, res
     return await abrirFabricacaoReposicao({ item, quantidade: qtd, saldo, reservado, disponivel, op, jaPedido, currentUser });
   }
 
+  // Onda 2, item 2.3 (15/12/2026): o pedido da falta de uma OP leva o número da OP, o prazo da OP e a prioridade "OP parada" (antes saía sem nenhum dos três, e as duas travas que olham o número
+  // da OP — `reposicaoEmAberto` e `quantidadeJaPedidaParaOps` — nunca o enxergavam). Continua ligado ao ITEM (`vinculo_tipo = 'estoque'`): é por esse elo que as travas o acham. Reposição da prateleira não muda.
+  const daOp = op?.opl ? dadosDaRequisicaoDaFalta({ op, item }) : null;
   const r = await criarRequisicaoCompra({
-    titulo: `Reposição de estoque — ${item.nome}`,
+    titulo: daOp ? daOp.titulo : `Reposição de estoque — ${item.nome}`,
     descricao: motivoDaReposicao({ item, saldo, reservado, disponivel, op, jaPedido }),
     itens: [{ nome: item.nome, quantidade: qtd, descricao: item.codigo || '' }],
-    observacoes: 'Requisição aberta automaticamente pelo controle de estoque — ninguém digitou.',
+    observacoes: daOp ? daOp.observacoes : 'Requisição aberta automaticamente pelo controle de estoque — ninguém digitou.',
+    ...(daOp ? { opl: daOp.opl, prazo: daOp.prazo, prioridade: daOp.prioridade } : {}),
     vinculo: { tipo: 'estoque', id: item.id, descricao: `${item.codigo ? item.codigo + ' · ' : ''}${item.nome}` },
     origemSetor: 'Estoque (automático)',
     currentUser,

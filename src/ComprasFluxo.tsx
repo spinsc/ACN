@@ -49,6 +49,7 @@ import type { PedidoCompra } from './PedidoCompraTipo';
 import { codigoDaEmpresa, empresaSugerida, erroDaEmpresaObrigatoria } from './Empresas';
 import type { CodigoDeEmpresa } from './Empresas';
 import { EscolhaDeEmpresa, SeloDaEmpresa } from './EscolhaDeEmpresa';
+import { prioridadeDoPedido, observacoesSemPrioridade, ehPedidoDeFaltaDeOp } from './PedidoDaFaltaDaOp';
 import { DEVOLVIDA, ETAPAS_ANTES_DA_COMPRA, itensDoPedido, solicitanteAindaCancela, devolverAoSolicitante, corrigirEDevolverAoCompras, cancelarItemDoPedido, frasePosCancelamentoDeItem } from './ComprasDevolucao';
 
 // A última etapa se chama RECEBIDO (era "Concluído" até 22/09/2026): o que
@@ -216,8 +217,9 @@ const diaDoPedido = (d: unknown) => (d ? new Date(String(d).length <= 10 ? d + '
 export function QuadroDaSolicitacao({ p, canVerValor = false, currentUser, mostrarSolicitante = true, podeEditarAnexos = false }: { p: PedidoCompra; canVerValor?: boolean; currentUser: UsuarioLogado; mostrarSolicitante?: boolean; podeEditarAnexos?: boolean }) {
   const itens = Array.isArray(p?.itens) ? p.itens.filter((i: Livre) => String(i?.nome || '').trim()) : [];
   const obsCompra = String(p?.observacoes_compra || '');
-  const prioridade = (/(?:^|\n)Prioridade:\s*(Alta|Média|Baixa)/.exec(obsCompra) || [])[1] || '';
-  const observacoes = obsCompra.split('\n').filter(l => !/^Prioridade:/.test(l)).join('\n').trim();
+  // 15/12/2026 (Almoxarifado, 2.3): a prioridade "OP parada" é a quarta (o pedido da falta de uma OP); as regras moram em PedidoDaFaltaDaOp.ts, que a tela do solicitante também usa
+  const prioridade = prioridadeDoPedido(obsCompra);
+  const observacoes = observacoesSemPrioridade(obsCompra);
   // a descrição guarda o título, o motivo e as linhas dos itens; as linhas dos itens já aparecem na lista abaixo
   const geradas = new Set(itens.map((i: Livre) => `${i.quantidade || 1}× ${i.nome}${i.descricao ? ` (${i.descricao})` : ''}`));
   const texto = String(p?.descricao_material || '').split('\n').filter(l => !geradas.has(l)).join('\n').trim();
@@ -1205,23 +1207,27 @@ export function JanelaParadasObrigatoria({ alertas, currentUser, onRespondido }:
 // O que diferencia uma da outra é só o vínculo: requisição com OP vinculada é
 // "Demanda de OP"; sem vínculo é "Demanda geral" (ver origemDaRequisicao).
 // ─────────────────────────────────────────────────────────────────────────────
-export function origemDaRequisicao(p: Livre | null | undefined) {
+/** O que `origemDaRequisicao` lê do pedido (15/12/2026: tipado no lugar de `Livre`, junto da mudança do selo "Falta para a OP"). */
+export type PedidoParaOrigem = { vinculo_tipo?: string | null; vinculo_descricao?: string | null; opl?: string | null };
+export function origemDaRequisicao(p: PedidoParaOrigem | null | undefined) {
   // Reposição nasce sozinha quando o saldo de um item controlado bate no
   // mínimo (ver Estoque.tsx). Ganha selo próprio porque o Compras precisa
   // saber que ninguém digitou aquilo — foi o estoque que pediu (24/09/2026).
   if (p?.vinculo_tipo === 'estoque') {
+    // 15/12/2026 (Almoxarifado, 2.3): o pedido que nasce da FALTA de uma OP leva o número dela e é vermelho (é a OP que está esperando); a reposição da prateleira segue verde
+    if (ehPedidoDeFaltaDeOp(p)) return { tipo: 'estoque' as const, label: 'Falta para a OP', cor: '#b91c1c', detalhe: [String(p?.opl || '').trim(), p?.vinculo_descricao].filter(Boolean).join(' · '), opParada: true };
     return { tipo: 'estoque' as const, label: 'Reposição de estoque', cor: '#0f766e',
-      detalhe: p?.vinculo_descricao || '' };
+      detalhe: p?.vinculo_descricao || '', opParada: false };
   }
   // 26/10/2026: compra pedida pelo SAC a partir de uma OS (vínculo 'os' = OS do SAC) ganha selo próprio, para o Compras saber que o pedido nasceu de um atendimento
   if (p?.vinculo_tipo === 'os') {
-    return { tipo: 'os' as const, label: 'Demanda de OS (SAC)', cor: '#b45309', detalhe: p?.vinculo_descricao || '' };
+    return { tipo: 'os' as const, label: 'Demanda de OS (SAC)', cor: '#b45309', detalhe: p?.vinculo_descricao || '', opParada: false };
   }
   const temOp = p?.vinculo_tipo === 'op' || p?.vinculo_tipo === 'opl' || !!String(p?.opl || '').trim();
   return temOp
     ? { tipo: 'op' as const, label: 'Demanda de OP', cor: '#7c3aed',
-        detalhe: p?.vinculo_descricao || p?.opl || '' }
-    : { tipo: 'geral' as const, label: 'Demanda geral', cor: '#64748b', detalhe: '' };
+        detalhe: p?.vinculo_descricao || p?.opl || '', opParada: false }
+    : { tipo: 'geral' as const, label: 'Demanda geral', cor: '#64748b', detalhe: '', opParada: false };
 }
 
 /** Cria a requisição de compra. Devolve { id, numero_pedido } ou { erro }. */
