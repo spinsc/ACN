@@ -28,6 +28,9 @@ import { pendenciasSanadas, lerVistos, chaveDoUsuario, resumoDaFalta } from './P
 import AvisoPendenciaSanada from './AvisoPendenciaSanada';
 import { modeloDeSeriais, modelosDasOps, linhasDeSerial, jaSerializadoPorProduto, type ModeloSerial } from './SerialDosItens';
 import { JanelaDeFalta, type DadosDaFalta } from './FaltaDeMaterialTela';
+import { KitsFechados } from './ReabrirKitTela';
+import { lerSinaisDeEstoque } from './SinalDeEstoqueDados';
+import { resumoDoSinalDeEstoque, type FaltaNoEstoque } from './SinalDeEstoque';
 import { avisarDaFalta } from './FaltaDeMaterialAviso';
 import { textoDaFalta, type TipoDaFalta } from './FaltaDeMaterial';   // Onda 2 (2.1 e 2.2), 15/12/2026
 import { vaiDiretoAoTelecom, nasceuDiretoNoTelecom, terminaNoComercialSemFrete, statusDepoisDoKit } from './RadioSemVeiculo';   // 01/12/2026
@@ -101,6 +104,9 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // 0.6 (decisão D1): OPs cujo kit fechou com a baixa do estoque falhando (a marca mora em kit_conferencia.baixa_pendente); ficam em vermelho no topo até alguém "refazer a baixa"
   const [baixasAFazer, setBaixasAFazer] = useState<Opl[]>([]);
   const [erroBaixas, setErroBaixas] = useState('');
+  // Onda 2, 2.4 (15/12/2026): OP → o que o estoque não cobre da lista de material (lido junto da atualização da fila, uma vez por ciclo)
+  const [sinaisEstoque, setSinaisEstoque] = useState<Map<string, FaltaNoEstoque[]>>(new Map());
+  const [erroSinalEstoque, setErroSinalEstoque] = useState('');
   // 0.4: pedido de frete que NÃO abriu depois de a OP andar para a cotação (faixa vermelha fixa com "Tentar de novo", e não um aviso que some)
   const [fretesPorAbrir, setFretesPorAbrir] = useState<FretePorAbrir[]>([]);
   // 0.3: retratos do que a janela mostrava ao abrir; se mudaram, fechar a janela pergunta antes de perder o digitado
@@ -289,6 +295,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     idsNaTela.current = new Set(mostrar.map(o => String(o.id)));
     setOpls(mostrar);
     setOpsNovas(segura ? novas : []);
+    // sinal de estoque: leitura recusada deixa o que já estava na tela e avisa que não conferiu (nunca vale como "o estoque cobre")
+    if (!doTelecom) { const sinal = await lerSinaisDeEstoque(mostrar, doTelecom); if (sinal.erro) setErroSinalEstoque(explicarErroDoBanco({ message: sinal.erro })); else { setErroSinalEstoque(''); setSinaisEstoque(sinal.mapa); } }
     setAguardandoOutro((data || []).filter(o => aguardaOutroSetor(o, setor)));
     // remessas ativas das Vendas para Envio da fila; leitura que falha deixa a que já estava na tela (a lista de OPs não depende disto)
     const rem = await lerRemessasAtivasDe(daFila.filter(o => o.tipo_projeto === TIPO_VENDA_ENVIO).map(o => o.id));
@@ -1495,6 +1503,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     envio: o.status_geral === STATUS_EMBALAGEM || ehEnvio(o),
     semBom: o.status_bom !== 'BOM Liberado' && !vaiDiretoAoTelecom(o),
     feita: !!o.saida_conjunta_pronta_em || (o.status_almox === 'Kit OK' && o.status_geral !== STATUS_EMBALAGEM),
+    semEstoque: sinaisEstoque.has(String(o.id)),
   });
   const hoje = hojeISO();
   const celulaDoPrazo = (prazo: string | null | undefined) => {
@@ -1576,6 +1585,11 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       {!doTelecom && erroBaixas && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAll()}>Tentar de novo</Botao>}>
           Não foi possível conferir se há baixa de estoque a refazer ({erroBaixas}). Isso não quer dizer que não haja.
+        </Faixa>
+      )}
+      {!doTelecom && erroSinalEstoque && (
+        <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAll()}>Tentar de novo</Botao>}>
+          Não foi possível conferir se o estoque cobre as listas de material ({erroSinalEstoque}). A falta que aparecer na separação continua valendo.
         </Faixa>
       )}
       {!doTelecom && baixasAFazer.map(o => {
@@ -1745,6 +1759,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                         {o.status_almox && FAMILIA_STATUS_KIT[o.status_almox] && <div className="acn-alm-embalar"><Selo familia={FAMILIA_STATUS_KIT[o.status_almox]} ponto={false}>{ROTULO_STATUS_KIT[o.status_almox]}</Selo></div>}
                         {(foiAvisado(o) || o.obs_almox) && <div className="acn-alm-obs acn-texto-medio">{foiAvisado(o) && <><Selo familia="erro" ponto={false}>PCP: feche o kit</Selo>{' '}</>}{o.obs_almox}</div>}
                         {o.responsavel_almox && <div className="acn-ajuda">Responsável: {o.responsavel_almox}</div>}
+                        {sinaisEstoque.get(String(o.id)) && (() => { const r = resumoDoSinalDeEstoque(sinaisEstoque.get(String(o.id))!); return <div className="acn-alm-embalar" data-teste="sinal-estoque"><Selo familia="erro" ponto={false} title={r.title}><Icone path={mdiAlertOutline} size={13} /> {r.texto}</Selo></div>; })()}
                         {textoDoMotivo(o.almox_motivo_espera, o.almox_motivo_obs) && <div className="acn-alm-embalar"><Selo familia="atencao" ponto={false}>Espera: {textoDoMotivo(o.almox_motivo_espera, o.almox_motivo_obs)}</Selo></div>}
                         {/* Sem isto a linha fica idêntica a uma de kiting — e
                             o "Status Kit" dela já é Kit 100% da primeira
@@ -1960,6 +1975,8 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
           </div>
         </div>
       )}
+      {/* Onda 2, item 2.6 (15/12/2026): o kit que o setor fechou e que o PCP e a Produção ainda não pegaram se reabre aqui, com o motivo */}
+      <KitsFechados setor={setor} currentUser={currentUser} onMudou={() => fetchAll()} />
       </div>
 
       {/* Telecom (22/10/2026): só a fila de separar e embalar. Estoque, reposição, fabricação pronta e as demandas do setor não existem para o Telecom por enquanto

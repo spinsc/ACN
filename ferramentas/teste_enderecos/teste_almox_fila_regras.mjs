@@ -58,6 +58,8 @@ confere('posso fechar agora: fora pausada, esperando material, sem BOM, já feit
   for (const k of ['pausada', 'esperandoMaterial', 'semBom', 'feita']) assert.equal(F.passaNoFiltro('posso', { ...s, [k]: true }), false, k);
   assert.equal(F.passaNoFiltro('posso', { ...s, statusAlmox: 'Falta de Material' }), false);
   assert.equal(F.passaNoFiltro('posso', { ...s, statusAlmox: 'Liberado com Pendencia' }), true);
+  assert.equal(F.passaNoFiltro('posso', { ...s, semEstoque: true }), false, 'o estoque não cobre a lista: a trava do kit não deixa fechar');
+  assert.equal(F.passaNoFiltro('posso', { ...s, semEstoque: false }), true);
 });
 confere('os outros filtros', () => {
   assert.equal(F.passaNoFiltro('todas', { ...s, pausada: true }), true);

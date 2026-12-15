@@ -80,11 +80,12 @@ export function ordenarFila<T>(itens: readonly T[], unidadesDe: (item: T) => rea
 }
 
 /** O que a tela já sabe de cada OP, para os filtros. */
-export type SinaisDaOp = { pausada: boolean; esperandoMaterial: boolean; statusAlmox: string | null | undefined; envio: boolean; semBom: boolean; feita: boolean };
+export type SinaisDaOp = { pausada: boolean; esperandoMaterial: boolean; statusAlmox: string | null | undefined; envio: boolean; semBom: boolean; feita: boolean; semEstoque?: boolean };
 
 export function passaNoFiltro(filtro: string, s: SinaisDaOp): boolean {
   const comFalta = s.statusAlmox === 'Falta de Material' || s.statusAlmox === 'Liberado com Pendencia';
-  if (filtro === 'posso') return !s.pausada && !s.esperandoMaterial && !s.semBom && !s.feita && s.statusAlmox !== 'Falta de Material';
+  // semEstoque (Onda 2, 2.4, 15/12/2026): o estoque não cobre a lista de material, então a trava do Kit 100% não deixaria fechar
+  if (filtro === 'posso') return !s.pausada && !s.esperandoMaterial && !s.semBom && !s.feita && !s.semEstoque && s.statusAlmox !== 'Falta de Material';
   if (filtro === 'esperando') return s.esperandoMaterial;
   if (filtro === 'falta') return comFalta;
   if (filtro === 'envio') return s.envio;

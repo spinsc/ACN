@@ -300,6 +300,10 @@
     "mudancas": [
       {
         "data": "2026-12-15",
+        "texto": "Reabrir meu kit: quem fechou o kit e viu um erro reabre a OP, com o motivo, enquanto o PCP e a instalação ainda não pegaram a OP; ela volta para a fila com a separação como estava e o PCP é avisado. Fica no fim da aba Separação e envio (Reabrir um kit que já fechei). Sem foto nova."
+      },
+      {
+        "data": "2026-12-15",
         "texto": "Falta material e Liberar com pendência passaram a trazer a lista de itens da OP: você marca o que falta (ou fica pendente), a quantidade de cada um e escreve o motivo; o PCP e o Compras são avisados na caixa de Menções com essa lista. Sem foto nova."
       },
       {

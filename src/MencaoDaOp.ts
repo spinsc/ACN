@@ -2,6 +2,7 @@
 // (FaltaDeMaterialAviso.ts) faziam igual: as menções vão para a caixa de cada pessoa (contexto `op`, campo `acompanhamento`, abre a OP) e o andamento da OP guarda o mesmo texto.
 // Falha nunca é silenciosa: quem chama mostra o erro; e o andamento que não gravou não desfaz as menções que já saíram.
 import { bancoLogistica as supabase } from './banco';
+import { quemRecebeNoPcp } from './Devolucao';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 
@@ -31,4 +32,24 @@ export async function mencionarNaOp({ op, alvos, texto, usuario, setorOrigem }: 
   // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) { r.semHistorico = String(e?.message || e); }
   return r;
+}
+
+// ── quem recebe no PCP ──
+/** Os responsáveis do perfil PCP e quem tem a aba PCP (a regra de `quemRecebeNoPcp`, Devolucao.ts), lidos do banco. Leitura recusada devolve `erro`, nunca "ninguém para avisar". */
+export async function alvosDoPcp(usuario: UsuarioLogado): Promise<{ alvos: AlvoDaMencao[]; erro?: string }> {
+  try {
+    const { data: usuarios, error } = await supabase.from('auth_usuarios').select('id,nome,ativo,perfil,abas_permitidas').eq('ativo', true);
+    if (error) return { alvos: [], erro: `Não consegui ler quem recebe o aviso (${error.message}).` };
+    const { data: responsaveis, error: erroResp } = await supabase.from('notificacoes_responsaveis').select('perfil, usuario_id').eq('perfil', 'PCP');
+    if (erroResp) return { alvos: [], erro: `Não consegui ler os responsáveis do PCP (${erroResp.message}).` };
+    const alvos = quemRecebeNoPcp({
+      usuarios: (usuarios || []).map(u => ({ id: String(u.id), nome: String(u.nome), ativo: u.ativo, perfil: u.perfil, abas_permitidas: u.abas_permitidas })),
+      responsaveis: (responsaveis || []).map(r => ({ perfil: String(r.perfil), usuario_id: String(r.usuario_id) })),
+      autorId: usuario?.id ? String(usuario.id) : null,
+    });
+    return alvos.length ? { alvos: alvos.map(a => ({ id: a.id, nome: a.nome, aba: 'pcp' })) } : { alvos: [], erro: 'Não achei quem avisar no PCP (nenhum responsável cadastrado nem usuário com a aba PCP).' };
+  // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
+  } catch (e: any) {
+    return { alvos: [], erro: `Não consegui ler quem recebe o aviso (${String(e?.message || e)}).` };
+  }
 }
