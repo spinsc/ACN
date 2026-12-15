@@ -1,0 +1,4 @@
+-- Desfaz xre_sahara_adv_chicote_moto_sem_conn_a1806: apaga só a regra marcada (Conjunto Elétrico + respostas -> chicote 81) do veículo XRE 300 SAHARA ADV.
+delete from veiculo_regra_condicoes where regra_id in (select id from veiculo_regras where veiculo_id = '260db959-21d8-481e-a3f7-f740885c2414' and criado_por_nome = 'Matheus Spinelli — lote A1806 (XRE 300 SAHARA ADV), chicote da moto s/ conn, 04/12/2026');
+delete from veiculo_regra_materiais where regra_id in (select id from veiculo_regras where veiculo_id = '260db959-21d8-481e-a3f7-f740885c2414' and criado_por_nome = 'Matheus Spinelli — lote A1806 (XRE 300 SAHARA ADV), chicote da moto s/ conn, 04/12/2026');
+delete from veiculo_regras where veiculo_id = '260db959-21d8-481e-a3f7-f740885c2414' and criado_por_nome = 'Matheus Spinelli — lote A1806 (XRE 300 SAHARA ADV), chicote da moto s/ conn, 04/12/2026';

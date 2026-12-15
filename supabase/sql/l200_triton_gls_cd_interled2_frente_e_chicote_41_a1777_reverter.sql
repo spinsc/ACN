@@ -1,0 +1,5 @@
+-- Desfaz l200_triton_gls_cd_interled2_frente_e_chicote_41_a1777: apaga só as 16 linhas de Interled2 da frente e a regra do chicote 41.
+delete from veiculo_item_materiais where veiculo_id = 'fc6b7964-06e7-4636-8384-a7796a22082d' and criado_por_nome = 'Matheus Spinelli — OP A1777 (L200 Triton Sport GLS CD), Interled2 da frente e chicote 41, 04/12/2026';
+delete from veiculo_regra_condicoes where regra_id in (select id from veiculo_regras where veiculo_id = 'fc6b7964-06e7-4636-8384-a7796a22082d' and criado_por_nome = 'Matheus Spinelli — OP A1777 (L200 Triton Sport GLS CD), Interled2 da frente e chicote 41, 04/12/2026');
+delete from veiculo_regra_materiais where regra_id in (select id from veiculo_regras where veiculo_id = 'fc6b7964-06e7-4636-8384-a7796a22082d' and criado_por_nome = 'Matheus Spinelli — OP A1777 (L200 Triton Sport GLS CD), Interled2 da frente e chicote 41, 04/12/2026');
+delete from veiculo_regras where veiculo_id = 'fc6b7964-06e7-4636-8384-a7796a22082d' and criado_por_nome = 'Matheus Spinelli — OP A1777 (L200 Triton Sport GLS CD), Interled2 da frente e chicote 41, 04/12/2026';

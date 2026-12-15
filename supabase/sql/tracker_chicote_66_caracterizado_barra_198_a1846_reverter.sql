@@ -1,0 +1,4 @@
+-- Desfaz tracker_chicote_66_caracterizado_barra_198_a1846: apaga só a regra marcada do chicote 66 na Tracker.
+delete from veiculo_regra_condicoes where regra_id in (select id from veiculo_regras where veiculo_id = 'af10a188-735c-4084-93da-9a957e194b6a' and criado_por_nome = 'Matheus Spinelli — OP A1846 (Tracker), chicote principal caracterizado, 08/12/2026');
+delete from veiculo_regra_materiais where regra_id in (select id from veiculo_regras where veiculo_id = 'af10a188-735c-4084-93da-9a957e194b6a' and criado_por_nome = 'Matheus Spinelli — OP A1846 (Tracker), chicote principal caracterizado, 08/12/2026');
+delete from veiculo_regras where veiculo_id = 'af10a188-735c-4084-93da-9a957e194b6a' and criado_por_nome = 'Matheus Spinelli — OP A1846 (Tracker), chicote principal caracterizado, 08/12/2026';
