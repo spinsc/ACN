@@ -17,7 +17,7 @@ with tabelas as (
   where n.nspname = 'public' and c.relkind in ('r', 'p')
 ),
 so_servidor(tabela) as (
-  values ('configuracoes_email_smtp'), ('nfc_pin_tentativas'), ('pessoa_colunas_lista'), ('ponto_rotina_segredo'), ('ver_como_sessoes')
+  values ('configuracoes_email_smtp'), ('nfc_pin_tentativas'), ('pessoa_colunas_lista'), ('ponto_rotina_segredo'), ('sac_os_sequence'), ('ver_como_sessoes')
 )
 select '1-PROBLEMA' as severidade, t.tabela, 'RLS DESLIGADO (políticas: ' || t.politicas || ')' as situacao
 from tabelas t where not t.rls

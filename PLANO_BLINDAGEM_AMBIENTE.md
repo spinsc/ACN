@@ -1,6 +1,6 @@
 # Plano — Blindar o fluxo de desenvolvimento (trava no push, tipos do banco num comando só, RLS auditado)
 
-> Pedido do usuário em 15/12/2026, a partir da auditoria dos arquivos de configuração feita no mesmo dia. **Etapas 1, 2 e 3 executadas em 15/12/2026**; o push que as publica é o primeiro a passar pelo hook novo. **Pendências do usuário no fim (seção 7):** decidir o destino de 8 tabelas antigas sem política e o prazo das 42 cópias de segurança.
+> Pedido do usuário em 15/12/2026, a partir da auditoria dos arquivos de configuração feita no mesmo dia. **Etapas 1, 2 e 3 executadas em 15/12/2026**; o push que as publica é o primeiro a passar pelo hook novo. **Pendências no fim (seção 7):** o prazo das 42 cópias de segurança e rodar, fora do horário, o script da `kiting_checklist` (as outras 7 das 8 tabelas antigas foram tratadas em 15/12/2026).
 > Regra que atravessa o plano: a trava física **complementa** o CI, não o substitui. O CI (`deploy.yml` e `verificacao.yml`) continua como está.
 
 ## 1. Onde estávamos (auditoria de 15/12/2026)
@@ -58,8 +58,40 @@
 5. **Os tipos antigos escondiam um defeito:** `compras_notas_candidatas(p_pedido_id, p_cotacao_id)` **não tem valor padrão** em `p_cotacao_id` no banco (ela trata `NULL` como "pedido sem cotação"), mas os tipos antigos diziam `p_cotacao_id?: string`. O código, sem cotação, mandava só `p_pedido_id`, e o PostgREST responde "função não encontrada" a uma chamada sem o outro parâmetro: a janela das notas candidatas de um pedido sem cotação voltava com erro. Corrigido em commit à parte (a chave agora vai sempre, com `null`). **Não foi exercitado no navegador contra o banco real; vale uma olhada do usuário numa conferência de pedido sem cotação.**
 6. **A CLI escreve as colunas em outra ordem e o gerador do MCP escrevia de outro jeito:** por isso as 28 fatias mudaram em bloco. O conteúdo (colunas, tabelas, funções) está certo; o que mudou de forma é só ordem e o `NonNullable<Json>`.
 
-## 7. Pendências do usuário
+## 7. Pendências e resultado das 8 tabelas e das 42 cópias (15/12/2026)
 
-1. **As 8 tabelas antigas sem política** (item 3.2): apagar (com cópia antes, regra 5 do CLAUDE.md), ou dar política se algum setor ainda as usa. Hoje estão inertes e protegidas.
-2. **As 42 cópias de segurança:** são dado real parado (valores de OP, nomes, telefones, preços de frete). Estão protegidas (RLS sem política), mas convém decidir um prazo para apagá-las.
-3. **Conferência de pedido sem cotação** no Compras/Logística (item 6.5), depois da publicação.
+### 7.1 As 8 tabelas antigas sem política (contagem ao vivo)
+
+| Tabela | Linhas | O que se fez |
+|---|---:|---|
+| `chicotes_fabricacao`, `expedicao_envios`, `kpis_setores`, `pcp_pedidos_chicotes`, `serralheria_demandas`, `serralheria_trabalhos` | 0 cada | **Apagadas em 15/12/2026** (`tabelas_antigas_vazias_20261215.sql`, com a reversão `_reverter.sql` ao lado, que recria a estrutura exata) |
+| `kiting_checklist` | 0 | **Script pronto, NÃO aplicado:** tem chave estrangeira para `oples` e apagá-la pede um bloqueio exclusivo curto na tabela mais usada; rodar `tabela_kiting_checklist_vazia_20261215.sql` **fora do horário** (reversão ao lado) |
+| `sac_os_sequence` | **1** | **Não é lixo, ficou:** é o contador de numeração das OS do SAC (ano 2026, último número 76), usado pela função `proximo_numero_os()`. Passou para a lista das "esperadas, só o servidor" |
+
+**Não era só apagar:** a `renomear_opl` percorre uma lista fixa de tabelas com um `execute` em cada uma (tabela que não existe derrubaria o renomear de TODA OP), a `op_excluir_conferir` consultava a `pcp_pedidos_chicotes` com SQL fixo (a conferência de exclusão de QUALQUER OP daria erro), havia 11 linhas no registro `pessoa_colunas` (que faz o renome de usuário acompanhar as colunas de pessoa), 5 funções de gatilho `pessoa_trg_*` e o Painel de dados do Admin (`AdminPainelDados.tsx`) listava a `pcp_pedidos_chicotes`. Tudo foi tratado na mesma migração. **Ensaio antes (tudo desfeito):** 11 linhas de registro, `op_excluir_conferir` com resposta idêntica antes e depois, nenhuma referência órfã na `renomear_opl` (26 restantes). **Conferido depois, ao vivo:** 306 tabelas no `public` (eram 312), todas com RLS, 0 problemas, nenhuma linha órfã no registro, `op_excluir_conferir` funcionando. `npm run tipos-banco` e `npm run conferir` passaram (as fatias de `src/banco` não mudaram: nenhuma dessas tabelas estava em fatia). **O Painel de dados do Admin só deixa de listar "Chicotes — Pedidos" depois da próxima publicação:** até lá, abrir essa entrada dá erro (só no Admin).
+
+### 7.2 As 42 cópias de segurança (inventário; nenhuma foi apagada)
+
+| Assunto (pelo nome) | Tabelas | Linhas | Tamanho | Idade (dias) |
+|---|---:|---:|---:|---:|
+| Unificação de nomes de usuário (11/11, 24/11 e 08/12) | 8 | 32.968 | 27,7 MB | 7 a 34 |
+| "Ver valores no banco" (V2 a V4d, 24 a 26/11): OPs, pedidos de compra, fretes, faturamento e custos dos itens | 13 | 6.653 | 0,9 MB | 19 a 21 |
+| Estruturas XRE (05, 06 e 23/11) | 8 | 113 | 0,2 MB | 22 a 40 |
+| Correções de 30/10 a 04/11 (OPs e logs apagados, chicotes, reservas de estoque, telefones) | 5 | 123 | 0,1 MB | 41 a 46 |
+| Calendário e regras (12/11) | 2 | 23 | 0,03 MB | 33 |
+| Demandas dos setores (24/11) | 2 | 50 | 0,03 MB | 21 |
+| PV do card do CRM (08/12) | 1 | 59 | 0,03 MB | 7 |
+| OP só serviço de terceiro (25/11) | 1 | 35 | 0,03 MB | 20 |
+| Medição do Almoxarifado (14/12) | 1 | 334 | 0,09 MB | 1 |
+| Financeiro P4 (11/12) | 1 | 5 | 0,08 MB | 4 |
+| **Total** | **42** | **40.363** | **29,2 MB** | |
+
+**Com mais de 30 dias (candidatas à limpeza em lote, 14 tabelas, 5.613 linhas, 17,6 MB):** `unificacao_nomes_20261111_antes` (5.315 linhas, 17,4 MB) e `unificacao_nomes_20261111_contagem`; `oples_xre_antes_20261105`, `oples_xre_antes_20261106`, `op_configuracao_respostas_xre_antes_20261105`, `veiculo_item_materiais_xre_antes_20261106` e `veiculo_regra_materiais_xre_antes_20261106`; `logs_movimentacao_opl_apagados_20261030`, `oples_apagadas_20261030`, `chicotes_demandas_backup_20261103`, `estoque_reservas_backup_20261103` e `telefones_antes_formatacao_20261104`; `abas_antes_calendario_20261112` e `regras_114_antes_20261112`. **Conferido: nenhuma dessas 14 é citada por função, visão, rotina agendada, código do sistema nem script de reversão.** A data é a do nome da tabela (ou, nas 3 sem data, a do primeiro script no git: `almox_medicao_passado_antes` 14/12, `financeiro_p4_funcoes_antes` 11/12, `oples_valores_antes_v2d` 24/11).
+
+**Não apagar ainda, mesmo passando de 30 dias:** as 6 cópias que um script de reversão usa (`crm_pv_preenchido_20261208`, `financeiro_p4_funcoes_antes`, `oples_antes_so_terceiro_20261125`, `unificacao_nomes_20261208_antes`, `unificacao_nomes_20261208_rh_antes` e `unificacao_nomes_20261208_rh_pares`): são recentes e a reversão da mudança correspondente depende delas. **Duas cópias estão vazias** (`pcp_aprovacoes_fretes_antes_v4_20261125` e `pcp_aprovacoes_fretes_antes_v4d_20261126`, cópias de uma tabela que já estava vazia): podem sair a qualquer hora, mas ficam para o OK do usuário.
+
+### 7.3 Pendências do usuário
+1. **O prazo (ou o OK) para apagar em lote as 14 cópias com mais de 30 dias** (regra 5 do CLAUDE.md: só com autorização).
+2. **Rodar o script da `kiting_checklist` fora do horário** (ou dizer para eu rodar).
+3. **A conferência de um pedido sem cotação** no Compras ou na Logística, depois da publicação (item 6.5).
+4. **Publicar** (`git push`) a mudança do Painel de dados do Admin e os arquivos desta seção; **tudo está sem commit**.
