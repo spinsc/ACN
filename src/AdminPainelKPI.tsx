@@ -36,6 +36,7 @@ const METRICAS = [
 const OPL_CAMPOS = ['ENGENHARIA', 'PCP', 'PRODUCAO', 'CQ', 'LOGISTICA', 'FISCAL'];            // o realizado vem das OPs
 const SETOR_MAP = { CHICOTES: 'Chicotes', SERRALHERIA: 'Serralheria', LABORATORIO: 'Laboratorio', COMPRAS: 'Compras' };   // vem das demandas do setor (o Almoxarifado vem do tempo do kit, à parte)
 
+type HorasDaOp = Record<string, number | null>;
 const h = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' h';
 const media = (vals: number[]) => vals.length > 0 ? vals.reduce((a, b) => a + b, 0) / vals.length : null;
 const situacao = (real: number | null, meta: number, tol: number): { rotulo: string; familia: Familia; critico: boolean } => {
@@ -57,7 +58,8 @@ export function PainelKPI() {
     const camposOpl = METRICAS.filter(m => OPL_CAMPOS.includes(m.nome)).map(m => m.campo).join(', ');
     const desde = desdeDoIndicadorDoAlmox();
     const [ops, dem, kits] = await Promise.allSettled([
-      lerPaginado<Record<string, number | null>>(() => supabase.from('oples').select(camposOpl).order('id')),
+      // as colunas são montadas em texto, então o banco não dá o tipo delas: diz-se aqui o que volta
+      lerPaginado<HorasDaOp>(() => supabase.from('oples').select(camposOpl).order('id') as unknown as { range: (de: number, ate: number) => PromiseLike<{ data: HorasDaOp[] | null; error: unknown }> }),
       lerPaginado<{ setor_destino: string | null; tempo_execucao_horas: number | null }>(() => supabase.from('demandas_setoriais').select('setor_destino, tempo_execucao_horas').eq('status', 'Concluido').gt('tempo_execucao_horas', 0).order('id')),
       lerPaginado<{ tempo_almoxarifado_horas: number | null }>(() => supabase.from('oples').select('tempo_almoxarifado_horas').gte('data_recebimento_almox', desde).not('tempo_almoxarifado_horas', 'is', null).order('id')),
     ]);

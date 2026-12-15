@@ -26,9 +26,15 @@ const pegar = (nome) => { const i = args.indexOf(nome); return i >= 0 ? args[i +
 function saidaDoTsc() {
   const guardada = pegar('--saida');
   if (guardada) return fs.readFileSync(guardada, 'utf8');
-  const r = spawnSync(process.execPath, [path.join(raiz, 'node_modules', 'typescript', 'bin', 'tsc'), '--noEmit', '-p', 'tsconfig.estrito.json', '--pretty', 'false'], { cwd: raiz, encoding: 'utf8', maxBuffer: 1 << 28 });
+  // o TypeScript é procurado a partir da raiz PARA CIMA: numa cópia de trabalho (.claude/worktrees) ele está na pasta principal (14/12/2026: com o caminho fixo o tsc não rodava
+  // ali e a conferência respondia "0 erros"; o erro só apareceu no servidor, depois do push)
+  const tsc = path.join(path.dirname(require.resolve('typescript/package.json', { paths: [raiz] })), 'bin', 'tsc');
+  const r = spawnSync(process.execPath, [tsc, '--noEmit', '-p', 'tsconfig.estrito.json', '--pretty', 'false'], { cwd: raiz, encoding: 'utf8', maxBuffer: 1 << 28 });
   if (r.error) { console.error('Não consegui rodar o tsc:', r.error.message); process.exit(2); }
-  return (r.stdout || '') + (r.stderr || '');
+  const saida = (r.stdout || '') + (r.stderr || '');
+  // o tsc que falha sem apontar linha de arquivo não pode valer como "sem erro"
+  if (r.status !== 0 && !/\): error TS\d+:/.test(saida)) { console.error('FALHA: o tsc não terminou a conferência:\n' + saida.slice(0, 2000)); process.exit(2); }
+  return saida;
 }
 
 // "src/Arquivo.tsx(12,5): error TS7006: ..." — as linhas seguintes de uma mensagem começam com espaço e não contam
