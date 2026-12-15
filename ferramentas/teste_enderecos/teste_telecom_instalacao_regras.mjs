@@ -248,7 +248,8 @@ t('a produção conclui a parte do setor na OP mista (função do banco) e só a
 t('o Almoxarifado e o Telecom fecham o kit por parte na OP mista (função do banco), também em lote', () => {
   const f = fonte('AlmoxarifadoTab.tsx');
   assert.ok(f.includes("rpc('oples_gravar_parte_adaptacao'") && f.includes("p_fase: 'kit'"), 'o kit não grava a parte pela função do banco');
-  assert.ok(f.includes('if (kitDividido) { await concluirParteDoKit('), 'o kit da OP mista não passa pela conclusão por parte');
+  assert.ok(f.includes('if (kitDividido && !foraDaFilaDoKit(modalSeriais)) { await concluirParteDoKit('), 'o kit da OP mista não passa pela conclusão por parte');
+  assert.ok(f.includes('seriaisDasPartes(modalSeriais!, setor, textoSeriais)'), 'o fechamento fora da fila apagaria o serial do outro setor');
 });
 t('o SQL da OP mista só mexe na coluna nova e na função nova, e a função não vai para a chave pública', () => {
   const sql = fs.readFileSync(fileURLToPath(new URL('../../supabase/sql/telecom_op_mista_partes.sql', import.meta.url)), 'utf8');
@@ -468,6 +469,15 @@ t('o SQL da marca na viagem só acrescenta uma coluna opcional com check, sem po
   const sql = fs.readFileSync(fileURLToPath(new URL('../../supabase/sql/telecom_viagem_atendimento_setor.sql', import.meta.url)), 'utf8').replace(/--[^\n]*/g, '');
   assert.ok(/add column if not exists atendimento_setor text/i.test(sql) && /check \(atendimento_setor is null or atendimento_setor in \('Telecom'\)\)/i.test(sql), 'a coluna ou o check mudaram');
   assert.ok(!/create (policy|trigger|index|function)|drop column|drop table|update |delete /i.test(sql), 'o SQL não pode mexer em mais nada');
+});
+
+t('OP mista: gravar os seriais de um setor não apaga os do outro', () => {
+  const op = { partes_adaptacao: { kit: { Telecom: { seriais: 'RADIO: T1' }, Almoxarifado: { seriais: 'SIRENE: A1' } } } };
+  assert.equal(S.seriaisDasPartes(op, 'Almoxarifado', ''), 'SIRENE: A1\nRADIO: T1');
+  assert.equal(S.seriaisDasPartes(op, 'Almoxarifado', 'SIRENE: A2'), 'SIRENE: A2\nRADIO: T1');
+  assert.equal(S.seriaisDasPartes({ partes_adaptacao: { kit: { Telecom: { seriais: 'RADIO: T1' } } } }, 'Almoxarifado', ''), 'RADIO: T1');
+  assert.equal(S.seriaisDasPartes({}, 'Telecom', 'X: 1'), 'X: 1');
+  assert.equal(S.seriaisDasPartes({}, 'Almoxarifado', ''), '');
 });
 
 console.log(`teste_telecom_instalacao_regras: ${ok} conferências passaram${process.exitCode ? ' (HÁ FALHAS)' : ''}.`);

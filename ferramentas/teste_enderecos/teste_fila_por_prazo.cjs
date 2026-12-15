@@ -59,7 +59,7 @@ async function computador() {
     await page.screenshot({ path: path.join(FOTOS, 'fila_computador.png') });
     await page.evaluate(() => [...document.querySelectorAll('tbody tr')].find(x => x.innerText.includes('A9773')).querySelector('button[aria-label^="Mais ações"]').click()); await espera(300);
     const itensMenu = await page.evaluate(() => [...document.querySelectorAll('.acn-menu-item')].map(x => x.innerText.trim()));
-    confere('o menu tem falta, pendência, devolver e detalhes', itensMenu.join('|') === 'Falta material|Liberar com pendência|Devolver|Ver detalhes', itensMenu);
+    confere('o menu tem falta, pendência, motivo da espera, devolver e detalhes', itensMenu.join('|') === 'Falta material|Liberar com pendência|Motivo da espera|Devolver|Ver detalhes', itensMenu);
     await page.keyboard.press('Escape'); await espera(300);
 
     const c = await chips(page);
@@ -112,7 +112,7 @@ async function esperandoOGrupo() {
     confere('não oferece kit nem embalar de novo', !!l && /Embalada, espera o grupo/.test(l.texto) && !l.botoes.some(b => /KITING|EMBALAR/i.test(b)), l);
     await page.evaluate(() => document.querySelector('tbody button[aria-label^="Mais ações"]').click()); await espera(300);
     const itens = await page.evaluate(() => [...document.querySelectorAll('.acn-menu-item')].map(x => x.innerText.trim()));
-    confere('o menu só tem devolver e detalhes', itens.join('|') === 'Devolver|Ver detalhes', itens);
+    confere('o menu só tem motivo da espera, devolver e detalhes', itens.join('|') === 'Motivo da espera|Devolver|Ver detalhes', itens);
   } finally { await browser.close(); }
 }
 

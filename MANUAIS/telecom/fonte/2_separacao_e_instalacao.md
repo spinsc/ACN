@@ -24,6 +24,8 @@
 
 **Quando falta material:** no menu **⋯** da linha, use **Falta material** ou **Liberar com pendência**, como no Almoxarifado; nas duas a **descrição é obrigatória**. **Devolver** (no mesmo menu) manda a OP de volta ao PCP, e **Ver detalhes** abre a OP.
 
+**Motivo da espera:** quando o kit está parado, escolha no menu **⋯** (da linha ou do lote) **Motivo da espera**: falta de material, aguardando o PCP, o Comercial ou o cliente, o lote, o veículo, ou **Outro** (escrevendo). O motivo aparece na linha, fica no histórico da OP e some quando a OP volta a entrar na fila.
+
 **Quando a pendência chega:** o PCP clica em **Pendência sanada** e isso só avisa o setor: a OP ganha o selo vermelho **PCP: feche o kit**, e o kit só fecha quando o setor conferir. Se a OP já saiu da fila (está na instalação ou adiante), ela aparece no alto da tela, no quadro **Pendência sanada pelo PCP: fechar o kit**; ao conferir, a OP continua na etapa em que está.
 
 > **Atenção:** se a OP mudar de etapa enquanto a janela estiver aberta (cancelada, pausada ou com o fluxo trocado), o sistema não grava nada e avisa em vermelho: feche a janela, confira a OP e só então repita. O clique duplo nos botões de confirmar grava uma vez só.

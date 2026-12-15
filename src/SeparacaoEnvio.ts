@@ -167,6 +167,12 @@ export function partesDaAdaptacao(o: OpOuNada): { kit: Record<string, ParteDoSet
   return { kit: objeto(bruto.kit) as Record<string, ParteDoSetor>, instalacao: objeto(bruto.instalacao) as Record<string, ParteDoSetor> };
 }
 
+/** OP mista: os seriais dos dois setores juntos, para o campo da OP (quem grava depois não apaga o do outro). O texto novo vale para o setor que está gravando; vazio mantém o que ele já tinha. */
+export function seriaisDasPartes(o: OpOuNada, setor: string, textoNovo: string): string {
+  const kit = partesDaAdaptacao(o).kit;
+  return SETORES_DE_SEPARACAO.map(s => String((s === setor && textoNovo ? textoNovo : kit[s]?.seriais) || '')).filter(Boolean).join('\n');
+}
+
 /** A parte deste setor já foi concluída na separação? Só conta na venda composta (se a venda deixou de ser composta, a marca antiga não segura a OP). No envio é a parte embalada
  *  (`envio_partes`); na adaptação é a parte do kit (`partes_adaptacao.kit`, 03/12/2026). */
 export const parteConcluida = (o: OpOuNada, setor: string): boolean =>

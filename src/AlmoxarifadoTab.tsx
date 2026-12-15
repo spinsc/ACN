@@ -9,7 +9,7 @@ import { OplMovimentadas, DemandaFooter, DemandasSetorWidget, OplDetalheModal, L
 import { LinkLote } from './OpLote';
 import { exigeEnderecoCompleto, enderecoQueFalta, enderecoEmLinha, CAMPOS_ENDERECO } from './EnderecoEntrega';
 import { soEnvio, fluxoLabel, fluxoEfetivo, UFS, STATUS_EMBALAGEM, TIPO_VENDA_ENVIO, STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, statusDeLiberacaoComercial } from './FluxoEntrega';
-import { ehFluxoDeAdaptacao, partesDaAdaptacao, estaNaFilaDe, aguardaOutroSetor, ehVendaComposta, linhasDoSetor, outroSetor, parteConcluida, partesEmbaladas, SETORES_DE_SEPARACAO, SETOR_ALMOXARIFADO, SETOR_TELECOM, STATUS_DE_SEPARACAO, setoresDaSeparacao } from './SeparacaoEnvio';
+import { ehFluxoDeAdaptacao, partesDaAdaptacao, estaNaFilaDe, aguardaOutroSetor, ehVendaComposta, linhasDoSetor, outroSetor, parteConcluida, partesEmbaladas, SETORES_DE_SEPARACAO, SETOR_ALMOXARIFADO, SETOR_TELECOM, STATUS_DE_SEPARACAO, setoresDaSeparacao, seriaisDasPartes } from './SeparacaoEnvio';
 import { foiAvisado, foraDaFilaDoKit, etapaAoFecharOKit, MARCA_DO_PCP, PENDENCIAS_DO_KIT, ETAPAS_SEM_KIT } from './PendenciaSanadaPeloPcp';   // 14/12/2026
 import { notificarEnvolvidosOp } from './NotificarEnvolvidos';
 import { logChange, useUnreadMap } from './AuditSystem';
@@ -46,7 +46,7 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { criarTrava, rodarUmaVez, FRASE_OP_MUDOU, deveConferirEtapa, comMarcaDaBaixa, baixaFalhou, avisoDaBaixa, baixaPendenteDaOp, semMarcaDaBaixa, textoDaBaixaPendente,
   retratoDaConferencia, restoDoLote, frasePararDoLote, textoDoFretePorAbrir, fretesQueSobram, type FretePorAbrir } from './AlmoxarifadoSeguro';
 import { diaBR, hojeISO, Faixa, Botao, Chips, Selo, Abas, MenuAcoes, type Familia, type ItemMenu } from './Interface';
-import { FILTROS_DA_FILA, ORDENS_DA_FILA, ehFiltroDaFila, ehOrdemDaFila, ordenarFila, passaNoFiltro, situacaoDoPrazo, textoNaFila, seriaisRepetidos, estaRepetido, type SinaisDaOp } from './AlmoxFila';   // Onda 1, 14/12/2026
+import { FILTROS_DA_FILA, ORDENS_DA_FILA, ehFiltroDaFila, ehOrdemDaFila, ordenarFila, passaNoFiltro, situacaoDoPrazo, textoNaFila, seriaisRepetidos, estaRepetido, MOTIVOS_DE_ESPERA, textoDoMotivo, erroDoMotivo, mediana, resumoDaFila, type SinaisDaOp } from './AlmoxFila';   // Onda 1, 14/12/2026
 import { aoEnterNoCampo } from './LeitorDeSerial';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import './almoxfila.css';
@@ -116,6 +116,11 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [modalFalta, setModalFalta] = useState<Opl | null>(null);
   const [modalVer, setModalVer] = useState<Opl | null>(null);
   const [obsFalta, setObsFalta] = useState('');
+  // Onda 3 (14/12/2026): por que o kit está parado (uma OP ou as unidades de um lote) e o tempo do kit para o painel do dia
+  const [modalMotivo, setModalMotivo] = useState<{ ops: Opl[]; titulo: string } | null>(null);
+  const [motivoCod, setMotivoCod] = useState('');
+  const [motivoObs, setMotivoObs] = useState('');
+  const [kitEmHoras, setKitEmHoras] = useState<{ mediana: number | null; n: number } | null>(null);
   const [busca, setBusca] = useState('');
   // Onda 1 (14/12/2026): filtro e ordem da fila no endereço (no Telecom a tela não tem endereço próprio e eles valem só na tela)
   const [filtroFila, setFiltroFila] = useFiltroNoEndereco({ tela: doTelecom ? '' : 'almoxarifado', aba: 'fila', chave: 'fila', padrao: 'todas', validar: ehFiltroDaFila });
@@ -255,8 +260,18 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     return { linhas: montarFila(filaGuardada.current, STATUS_DE_SEPARACAO), erro: '' };
   };
 
+  // item 3.4: metade dos kits dos últimos 30 dias fechou em até tantas horas úteis (o banco anota o tempo de cada um). Leitura que falha deixa o painel com "—"
+  const lerTempoDoKit = async () => {
+    const desde = new Date(Date.now() - 30 * 86400000).toISOString();
+    const { data, error } = await supabase.from('oples').select('tempo_almoxarifado_horas').gte('data_recebimento_almox', desde).not('tempo_almoxarifado_horas', 'is', null).limit(1000);
+    if (error) { setKitEmHoras(null); return; }
+    const horas = (data || []).map(o => Number(o.tempo_almoxarifado_horas)).filter(Number.isFinite);
+    setKitEmHoras({ mediana: mediana(horas), n: horas.length });
+  };
+
   const fetchAll = async (silent=false, segurarNovas=false) => {
     if (!silent) filaGuardada.current = new Map();   // "Tentar de novo" e a primeira leitura trazem tudo
+    if (!silent && !doTelecom) void lerTempoDoKit();
     if (!silent) setLoading(true);
     const mapa = await indicePendencias();
     setPendPorOp(mapa);
@@ -1223,7 +1238,9 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
 
     // 0.2 (11/12/2026): a OP pode ter mudado de etapa enquanto o kit estava aberto; confere ANTES de baixar o estoque
     if (!await etapaConfere(modalSeriais!)) return;
-    const extraBase: ItemE = { seriais_equipamentos: textoSeriais };
+    // OP mista: o kit também fecha fora da fila (pendência sanada) e sai com diferença, sem passar pela junção das partes: o serial que o outro setor gravou não pode ser apagado
+    const seriaisDaOp = kitDividido ? seriaisDasPartes(modalSeriais!, setor, textoSeriais) : textoSeriais;
+    const extraBase: ItemE = seriaisDaOp ? { seriais_equipamentos: seriaisDaOp } : {};
     if (conferencia.length) extraBase.kit_conferencia = registroConferencia(conferencia, currentUser, false, seriaisKitForm);
 
     // O material sai da prateleira aqui, tanto no Kit OK quanto no liberado com
@@ -1483,6 +1500,34 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       </td>
     );
   };
+  // item 3.2: o motivo vale para a passagem atual pela fila (o banco limpa quando a OP volta); cada escolha fica no histórico
+  const abrirMotivo = (ops: Opl[], titulo: string) => {
+    const atual = ops.find(o => o.almox_motivo_espera);
+    setMotivoCod(atual?.almox_motivo_espera || ''); setMotivoObs(atual?.almox_motivo_obs || ''); setModalMotivo({ ops, titulo });
+  };
+  const salvarMotivo = umaVez('motivo', async (codigo: string | null) => {
+    const ops = modalMotivo?.ops || [];
+    const obs = motivoObs.trim();
+    if (codigo !== null) { const erro = erroDoMotivo(codigo, obs); if (erro) { alert(erro); return; } }
+    const texto = textoDoMotivo(codigo, obs);
+    for (const o of ops) {
+      const novo = { almox_motivo_espera: codigo, almox_motivo_obs: codigo === null ? null : obs || null };
+      const { data, error } = await supabase.from('oples').update(novo).eq('id', o.id).eq('status_geral', o.status_geral).select('id');
+      if (error) { alert(`Não foi possível gravar o motivo da OP ${o.opl}: ${explicarErroDoBanco(error)}`); return; }
+      if (!data?.length) { mostrarAviso(FRASE_OP_MUDOU(o.opl), 'erro'); setModalMotivo(null); fetchAll(true); return; }
+      logChange({ module: modulo, entityType: 'oples', entityId: o.id, changeType: 'UPDATE',
+        oldRow: { almox_motivo_espera: o.almox_motivo_espera, almox_motivo_obs: o.almox_motivo_obs }, newRow: novo, user: currentUser });
+      const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
+        opl_id: o.id, numero_opl: o.opl, setor,
+        evento: codigo === null ? 'Motivo da espera do kit retirado' : `Motivo da espera do kit: ${texto}`,
+        status_anterior: o.status_geral, status_novo: o.status_geral, usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
+      }]);
+      if (erroLog) mostrarAviso(`O motivo da OP ${o.opl} foi gravado, mas o histórico não: ${explicarErroDoBanco(erroLog)}`, 'atencao');
+    }
+    setModalMotivo(null);
+    fetchAll(true);
+  });
+
   const mostrarOpsNovas = () => {
     opsNovas.forEach(o => idsNaTela.current.add(String(o.id)));
     setOpls(atual => [...atual, ...opsNovas]);
@@ -1607,6 +1652,19 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
 
       {/* ── Aba Fila: os kits ── */}
       <div hidden={aba !== 'fila'}>
+      {!doTelecom && !loading && opls.length > 0 && (() => {
+        const r = resumoDaFila(opls, hojeISO());
+        const num = (n: number | null) => (n === null ? '—' : n.toLocaleString('pt-BR', { maximumFractionDigits: 1 }));
+        return (
+          <div className="acn-kpis acn-alm-hoje" data-painel="hoje">
+            <div className="acn-kpi"><span className="rot">Na fila</span><span className="val acn-num">{r.total}</span><span className="sub">OPs aguardando</span></div>
+            <div className="acn-kpi"><span className="rot">{r.atrasadas > 0 && <i data-acn-familia="erro" />}Atrasadas</span><span className={'val acn-num' + (r.atrasadas > 0 ? ' acn-txt-erro' : '')}>{r.atrasadas}</span><span className="sub">passaram do prazo</span></div>
+            <div className="acn-kpi"><span className="rot">Espera do meio</span><span className="val acn-num">{num(r.esperaMediana)}</span><span className="sub">dias: metade espera até isso</span></div>
+            <div className="acn-kpi"><span className="rot">A mais antiga</span><span className="val acn-num">{r.maisAntiga ? r.maisAntiga.dias : '—'}</span><span className="sub">{r.maisAntiga ? `dias · ${r.maisAntiga.opl}` : ''}</span></div>
+            <div className="acn-kpi"><span className="rot">Kit fecha em</span><span className="val acn-num">{kitEmHoras?.mediana == null ? '—' : `${num(kitEmHoras.mediana)} h`}</span><span className="sub">{kitEmHoras?.n ? `úteis: metade de ${kitEmHoras.n} kits (30 dias)` : 'últimos 30 dias'}</span></div>
+          </div>
+        );
+      })()}
       <div className="sec-card">
         <div className="sec-hdr">
           <span>{doTelecom ? 'Separação e envio — OPs de rádio aguardando o Telecom' : 'Kiting — OPs Aguardando Conferencia'} ({filtrarOpls(opls, busca).filter(o => passaNoFiltro(filtroFila, sinaisDa(o))).length})</span>
@@ -1666,6 +1724,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                       { rotulo: 'Falta material', oculto: semKit, onClick: () => { setModalFalta(o); setObsFalta(''); } },
                       { rotulo: 'Liberar com pendência', oculto: semKit, onClick: () => { setModalPend(o); setObsPend(''); } },
                       { rotulo: 'Sanar pendência', oculto: semKit || o.status_almox !== 'Liberado com Pendencia', onClick: () => sanarPendencia(o) },
+                      { rotulo: 'Motivo da espera', onClick: () => abrirMotivo([o], `OP ${o.opl}`) },
                       { rotulo: 'Devolver', icone: mdiArrowULeftTop, titulo: 'Devolver para refazer o kit ou para o PCP rever a BOM', onClick: () => setModalDevolver(o) },
                       { rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) },
                     ];
@@ -1680,6 +1739,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                         {o.status_almox && FAMILIA_STATUS_KIT[o.status_almox] && <div className="acn-alm-embalar"><Selo familia={FAMILIA_STATUS_KIT[o.status_almox]} ponto={false}>{ROTULO_STATUS_KIT[o.status_almox]}</Selo></div>}
                         {(foiAvisado(o) || o.obs_almox) && <div className="acn-alm-obs acn-texto-medio">{foiAvisado(o) && <><Selo familia="erro" ponto={false}>PCP: feche o kit</Selo>{' '}</>}{o.obs_almox}</div>}
                         {o.responsavel_almox && <div className="acn-ajuda">Responsável: {o.responsavel_almox}</div>}
+                        {textoDoMotivo(o.almox_motivo_espera, o.almox_motivo_obs) && <div className="acn-alm-embalar"><Selo familia="atencao" ponto={false}>Espera: {textoDoMotivo(o.almox_motivo_espera, o.almox_motivo_obs)}</Selo></div>}
                         {/* Sem isto a linha fica idêntica a uma de kiting — e
                             o "Status Kit" dela já é Kit 100% da primeira
                             passagem, o que faria parecer que não há o que fazer. */}
@@ -1852,6 +1912,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                               <MenuAcoes rotulo={`Mais ações do lote ${base}`} itens={[
                                 { rotulo: 'Falta material em lote', icone: mdiCloseCircleOutline, desativado: processandoLote, onClick: () => abrirLoteAcao('falta', itemAlvo) },
                                 { rotulo: 'Com pendência em lote', icone: mdiAlertOutline, desativado: processandoLote, onClick: () => abrirLoteAcao('pendencia', itemAlvo) },
+                                { rotulo: 'Motivo da espera do lote', onClick: () => abrirMotivo(irmaos, `lote ${base}`) },
                               ]} />
                             </div>
                           </td>
@@ -1959,6 +2020,32 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
 
       <AvisoPendenciaSanada avisos={avisosSanados} currentUser={currentUser}
         onEntendi={(vistos: ItemE) => setAvisosSanados(atual => atual.filter(a => !vistos.some((v: ItemE) => v.pendenciaId === a.pendenciaId && v.opId === a.opId)))} />
+
+      {modalMotivo && (
+        <div className="modal-overlay">
+          <div className="modal-box acn-modal-cadastro acn-alm-jan" role="dialog" aria-label="Motivo da espera">
+            <div className="acn-modal-cab"><span className="modal-title">Motivo da espera — {modalMotivo.titulo}</span></div>
+            <div className="acn-modal-corpo acn-form-cheio">
+              <div className="form-group">
+                <label className="acn-label" htmlFor="alm-motivo">Por que o kit está parado? *</label>
+                <select id="alm-motivo" className="acn-input" value={motivoCod} onChange={e => setMotivoCod(e.target.value)}>
+                  <option value="">Escolha…</option>
+                  {MOTIVOS_DE_ESPERA.map(m => <option key={m.id} value={m.id}>{m.rotulo}</option>)}
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="acn-label" htmlFor="alm-motivo-obs">{motivoCod === 'outro' ? 'O que está segurando o kit? *' : 'Detalhe (opcional)'}</label>
+                <input id="alm-motivo-obs" className="acn-input" maxLength={200} value={motivoObs} onChange={e => setMotivoObs(e.target.value)} />
+              </div>
+            </div>
+            <div className="acn-modal-rodape acn-sac-rodape">
+              <Botao variante="primario" disabled={ocupado('motivo')} onClick={() => { void salvarMotivo(motivoCod); }}>{ocupado('motivo') ? 'Gravando...' : 'Salvar motivo'}</Botao>
+              {modalMotivo.ops.some(o => o.almox_motivo_espera) && <Botao disabled={ocupado('motivo')} onClick={() => { void salvarMotivo(null); }}>Tirar o motivo</Botao>}
+              <Botao onClick={() => setModalMotivo(null)}>Cancelar</Botao>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* MODAL FALTA */}
       {modalFalta && (

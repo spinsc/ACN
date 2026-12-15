@@ -300,6 +300,10 @@
     "mudancas": [
       {
         "data": "2026-12-14",
+        "texto": "No menu de três pontos da linha (e do lote) há o Motivo da espera: por que o kit está parado, escolhido numa lista. Aparece na linha e fica no histórico da OP. Sem foto nova."
+      },
+      {
+        "data": "2026-12-14",
         "texto": "A fila de Separação e envio passou a vir por prazo de entrega, com filtros, há quantos dias a OP espera e o cliente na linha. Cada linha tem um botão principal; Falta material, Liberar com pendência, Devolver e Ver detalhes ficam no menu de três pontos. OP nova é avisada sem mexer na lista, e o leitor de código de barras passa sozinho para a série seguinte."
       },
       {

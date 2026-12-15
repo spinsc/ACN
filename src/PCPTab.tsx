@@ -11,7 +11,7 @@ import { nomeDeQuemSepara, statusComQuemSepara } from './SeparacaoEnvio';
 import { vaiDiretoAoTelecom } from './RadioSemVeiculo';
 import { indicePendencias, ChecklistPendencias, travaConclusaoProducao, liberaveisPeloPcp, frasePendenciasNaoLidas } from './OpPendencias';
 import { PinturaCampos } from './PinturaSerralheria';
-import { horasUteis } from './utils/horasUteis';
+import { tempoDoPcp } from './RelogioDoPcp';
 import { logChange, useUnreadMap } from './AuditSystem';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
 import { FabricacaoInternaEditor, gerarDemandasFabricacao, fabricacaoVazia, temFabricacao, sugerirFabricacao, itemVazio, SETORES_FABRICACAO } from './DemandaItens';
@@ -260,8 +260,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const liberarProducao = async (opl: Opl) => {
     if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
-    const inicioPcp = (opl.data_chegada_pcp || opl.data_liberacao_bom) ? new Date(opl.data_chegada_pcp || opl.data_liberacao_bom) : null;   // 18e: conta da chegada ao PCP; OP antiga, da BOM
-    const tempoPcp = inicioPcp ? horasUteis(inicioPcp, new Date()) : null;
+    const tempoPcp = tempoDoPcp(opl);   // sem o tempo em que o kit esteve no Almoxarifado (RelogioDoPcp.ts)
     const { error: erroLib } = await supabase.from('oples').update({
       status_geral: 'Aguardando Inicio Producao',
       data_liberacao_pcp: agora,
@@ -289,12 +288,10 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const liberarEmbalagem = async (opl: Opl) => {
     if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
-    const inicioPcp = (opl.data_chegada_pcp || opl.data_liberacao_bom) ? new Date(opl.data_chegada_pcp || opl.data_liberacao_bom) : null;   // 18e: conta da chegada ao PCP; OP antiga, da BOM
-    const tempoPcp = inicioPcp ? horasUteis(inicioPcp, new Date()) : null;
+    const tempoPcp = tempoDoPcp(opl);   // sem o tempo em que o kit esteve no Almoxarifado (RelogioDoPcp.ts)
     const { error: erroEmb } = await supabase.from('oples').update({
       status_geral: STATUS_EMBALAGEM,
       data_liberacao_pcp: agora,
-      data_liberacao_almox: agora,
       liberado_producao_por: currentUser?.nome,
       ...(tempoPcp != null ? { tempo_pcp_horas: tempoPcp } : {}),
     }).eq('id', opl.id);
@@ -323,7 +320,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       const liberadas = [];
       for (const opl of pendentes) {
         const { error } = await supabase.from('oples').update({
-          status_geral: STATUS_EMBALAGEM, data_liberacao_pcp: agora, data_liberacao_almox: agora, liberado_producao_por: currentUser?.nome,
+          status_geral: STATUS_EMBALAGEM, data_liberacao_pcp: agora, liberado_producao_por: currentUser?.nome,
         }).eq('id', opl.id);
         if (error) { alert(`Não foi possível liberar a embalagem da OP ${opl.opl}: ${error.message}\n\nO lote parou aqui: ${liberadas.length} unidade(s) foram liberadas e as demais continuam como estavam.`); break; }
         liberadas.push(opl);
@@ -355,7 +352,6 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const { error: erroAlm } = await supabase.from('oples').update({
       status_geral: 'Aguardando Almox',
       data_liberacao_pcp: agora,
-      data_liberacao_almox: agora,   // quando entrou na fila do Almoxarifado (Onda 1, item 1.7): a liberação à Produção sobrescreve data_liberacao_pcp
       liberado_producao_por: currentUser?.nome,
     }).eq('id', opl.id);
     // 7.52: a gravação recusada seguia: o material era RESERVADO para uma OP que não saiu do PCP e o Almoxarifado era avisado
@@ -497,7 +493,6 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
         const { error: erroKit } = await supabase.from('oples').update({
           status_geral: 'Aguardando Almox',
           data_liberacao_pcp: agora,
-          data_liberacao_almox: agora,
           liberado_producao_por: currentUser?.nome,
         }).eq('id', opl.id);
         if (erroKit) { alert(`Não foi possível liberar a OP ${opl.opl} para o Kiting: ${erroKit.message}\n\nO lote parou aqui: ${liberadas.length} unidade(s) foram liberadas e as demais continuam como estavam.`); break; }
@@ -548,8 +543,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       // 7.52: para na primeira que não grava; histórico e WhatsApp valem só para as que gravaram
       const liberadas = [];
       for (const opl of pendentes) {
-        const inicioPcp = (opl.data_chegada_pcp || opl.data_liberacao_bom) ? new Date(opl.data_chegada_pcp || opl.data_liberacao_bom) : null;   // 18e: conta da chegada ao PCP; OP antiga, da BOM
-        const tempoPcp = inicioPcp ? horasUteis(inicioPcp, new Date()) : null;
+        const tempoPcp = tempoDoPcp(opl);   // sem o tempo em que o kit esteve no Almoxarifado (RelogioDoPcp.ts)
         const { error } = await supabase.from('oples').update({
           status_geral: 'Aguardando Inicio Producao',
           data_liberacao_pcp: agora,

@@ -103,3 +103,46 @@ export function seriaisRepetidos(seriais: readonly string[]): Set<string> {
   return repetidos;
 }
 export const estaRepetido = (serial: string, repetidos: ReadonlySet<string>): boolean => repetidos.has(String(serial || '').trim().toUpperCase());
+
+// ── Medir a espera (Onda 3, 14/12/2026) ──
+// Por que o kit está parado: lista fixa escolhida pelo Matheus em 14/12/2026 (o que não couber vai em "Outro", escrito).
+export const MOTIVOS_DE_ESPERA = [
+  { id: 'material', rotulo: 'Falta de material' },
+  { id: 'pcp', rotulo: 'Aguardando o PCP (BOM)' },
+  { id: 'comercial', rotulo: 'Aguardando Comercial ou cliente' },
+  { id: 'lote', rotulo: 'Aguardando o lote' },
+  { id: 'veiculo', rotulo: 'Aguardando o veículo' },
+  { id: 'outro', rotulo: 'Outro' },
+] as const;
+
+export function textoDoMotivo(codigo: string | null | undefined, obs: string | null | undefined): string {
+  const m = MOTIVOS_DE_ESPERA.find((x) => x.id === codigo);
+  if (!m) return '';
+  const detalhe = String(obs || '').trim();
+  return m.id === 'outro' ? detalhe || m.rotulo : detalhe ? `${m.rotulo} — ${detalhe}` : m.rotulo;
+}
+export function erroDoMotivo(codigo: string, obs: string): string {
+  if (!MOTIVOS_DE_ESPERA.some((m) => m.id === codigo)) return 'Escolha o motivo da espera.';
+  if (codigo === 'outro' && obs.trim().length < 3) return 'Em "Outro", escreva o que está segurando o kit.';
+  return '';
+}
+
+export function mediana(valores: readonly number[]): number | null {
+  const v = valores.filter((n) => Number.isFinite(n)).sort((a, b) => a - b);
+  if (!v.length) return null;
+  const meio = Math.floor(v.length / 2);
+  return v.length % 2 ? v[meio] : (v[meio - 1] + v[meio]) / 2;
+}
+
+export type ResumoDaFila = { total: number; atrasadas: number; esperaMediana: number | null; maisAntiga: { opl: string; dias: number } | null };
+/** O painel "Almoxarifado hoje" (item 3.4): o que está na fila agora. */
+export function resumoDaFila(ops: readonly (OpNaFila & { opl?: string | null })[], hoje: string): ResumoDaFila {
+  const esperas = ops.flatMap((o) => { const dia = diaDe(entradaNaFila(o)); return dia ? [{ opl: String(o.opl || ''), dias: Math.max(0, diasEntre(dia, hoje)) }] : []; });
+  const maisAntiga = esperas.reduce<{ opl: string; dias: number } | null>((m, e) => (!m || e.dias > m.dias ? e : m), null);
+  return {
+    total: ops.length,
+    atrasadas: ops.filter((o) => { const d = diaDe(o.data_prevista_entrega); return !!d && d < hoje; }).length,
+    esperaMediana: mediana(esperas.map((e) => e.dias)),
+    maisAntiga,
+  };
+}

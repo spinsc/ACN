@@ -9,3 +9,12 @@
 @media (hover: none) and (pointer: coarse) and (max-width: 639.98px) {
   html body table.acn-tab-cartoes > tbody > tr > td.acn-cel-acoes.acn-alm-celula-acoes { justify-content: flex-start; }
 }
+/* painel "Almoxarifado hoje" (Onda 3): cartões menores que os do painel geral */
+.acn-alm-hoje { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+/* no celular o painel fica compacto, para a fila aparecer sem rolar uma tela inteira */
+@media (max-width: 640px) {
+  .acn-alm-hoje { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .acn-alm-hoje .acn-kpi { padding: 8px; align-content: start; }
+  .acn-alm-hoje .acn-kpi .val { font-size: 18px; }
+  .acn-alm-hoje .acn-kpi .rot, .acn-alm-hoje .acn-kpi .sub { font-size: 11px; line-height: 1.3; overflow-wrap: anywhere; }
+}

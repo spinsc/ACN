@@ -7,6 +7,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 register('./resolver_ts.mjs', import.meta.url);
 const RAIZ = fileURLToPath(new URL('../../src', import.meta.url));
 const F = await import(pathToFileURL(RAIZ + '/AlmoxFila.ts').href);
+const R = await import(pathToFileURL(RAIZ + '/RelogioDoPcp.ts').href);
 
 let certas = 0;
 const confere = (nome, fn) => { fn(); certas++; console.log('  ok', nome); };
@@ -71,5 +72,32 @@ confere('serial repetido não olha maiúscula nem espaço, e ignora vazio', () =
   const r = F.seriaisRepetidos(['AB1', ' ab1 ', 'CD2', '', '', 'EF3']);
   assert.deepEqual([...r], ['AB1']);
   assert.equal(F.estaRepetido('ab1', r), true); assert.equal(F.estaRepetido('cd2', r), false); assert.equal(F.estaRepetido('', r), false);
+});
+confere('motivo da espera: texto, detalhe e o que falta', () => {
+  assert.equal(F.textoDoMotivo('material', ''), 'Falta de material');
+  assert.equal(F.textoDoMotivo('comercial', ' ligar '), 'Aguardando Comercial ou cliente — ligar');
+  assert.equal(F.textoDoMotivo('outro', 'ZZ pintura'), 'ZZ pintura');
+  assert.equal(F.textoDoMotivo(null, 'x'), ''); assert.equal(F.textoDoMotivo('xyz', ''), '');
+  assert.equal(F.erroDoMotivo('material', ''), ''); assert.ok(F.erroDoMotivo('', '')); assert.ok(F.erroDoMotivo('outro', ' a ')); assert.equal(F.erroDoMotivo('outro', 'abc'), '');
+});
+confere('mediana: par, ímpar e vazia', () => { assert.equal(F.mediana([5, 1, 3]), 3); assert.equal(F.mediana([1, 2, 3, 10]), 2.5); assert.equal(F.mediana([]), null); });
+confere('resumo da fila: total, atrasadas, espera do meio e a mais antiga', () => {
+  const r = F.resumoDaFila([{ opl: 'A', data_entrada: '2026-12-01', data_prevista_entrega: '2026-12-10' }, { opl: 'B', data_entrada: '2026-12-12', data_prevista_entrega: '2026-12-14' }, { opl: 'C', data_liberacao_almox: '2026-12-13', data_prevista_entrega: null }], HOJE);
+  assert.deepEqual(r, { total: 3, atrasadas: 1, esperaMediana: 2, maisAntiga: { opl: 'A', dias: 13 } });
+  assert.deepEqual(F.resumoDaFila([], HOJE), { total: 0, atrasadas: 0, esperaMediana: null, maisAntiga: null });
+});
+confere('relógio do PCP: para enquanto o kit está no Almoxarifado', () => {
+  const t = (s) => '2026-12-' + s + ':00-03:00';
+  const agora = new Date(t('11T10:00'));
+  const chegada = { data_chegada_pcp: t('10T10:00') };
+  assert.equal(R.tempoDoPcp(chegada, agora), 9.75);
+  assert.equal(R.tempoDoPcp({ ...chegada, data_liberacao_almox: t('10T11:00'), data_recebimento_almox: t('10T15:00') }, agora), 5.75);
+  // passagem de antes da chegada ao PCP (OP devolvida) não é descontada
+  assert.equal(R.tempoDoPcp({ ...chegada, data_liberacao_almox: t('09T11:00'), data_recebimento_almox: t('09T15:00') }, agora), 9.75);
+  // liberada com pendência, ainda na fila: desconta até agora
+  assert.equal(R.tempoDoPcp({ ...chegada, status_geral: 'Aguardando Almox', data_liberacao_almox: t('10T11:00') }, agora), 1);
+  assert.equal(R.tempoDoPcp({ ...chegada, status_geral: 'Em Producao', data_liberacao_almox: t('10T11:00') }, agora), 9.75);
+  assert.equal(R.tempoDoPcp({ data_liberacao_bom: t('10T10:00') }, agora), 9.75);
+  assert.equal(R.tempoDoPcp({}, agora), null);
 });
 console.log(`\n${certas} conferências certas, 0 falha(s)`);
