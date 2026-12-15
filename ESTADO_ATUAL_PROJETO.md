@@ -5,7 +5,7 @@
 
 ## 1. Concluído (com hash do commit)
 
-Tudo publicado em 15/12/2026, exceto o último item da lista (arquitetura, memória e guardrails: só commitado); o último deploy (`6e58dc48`) e a Verificação terminaram com sucesso.
+Tudo publicado em 15/12/2026; o último deploy (`d42ef12f`) e a Verificação terminaram com sucesso (deploy em 37 s).
 
 - **Blindagem do ambiente** (`PLANO_BLINDAGEM_AMBIENTE.md`):
   - `0efedf01` apaga a `kiting_checklist`, a última das 8 tabelas antigas sem política (banco: 291 tabelas, todas com RLS, 0 a revisar).
@@ -21,11 +21,11 @@ Tudo publicado em 15/12/2026, exceto o último item da lista (arquitetura, memó
   - `c6b0eb97` e `b2dda575` item 2.3 (pedido de compra da falta com a OP, o prazo e a prioridade "OP parada"): **a Onda 2 está completa**.
   - `dc6fd143` e `5b502af3` itens 2.6 e 2.4; `1b03b3d0` e `a92ee2de` itens 2.1 e 2.2; `f55109ce` e `43f74148` item 2.5.
 - **UX** `1ddb927d` (13b): as cores fixas do modo escuro viram token.
-- **Arquitetura, memória e guardrails** (`PLANO_ARQUITETURA_MEMORIA_E_GUARDRAILS.md`): **commitada neste commit (o que leva este arquivo; veja `git log -1 -- ESTADO_ATUAL_PROJETO.md`), ainda NÃO publicada.** Hook que barra comando destrutivo, Vitest com golden datasets dentro do `conferir`, `MAPA_SISTEMA.md`, `ARMADILHAS_E_SOLUCOES.md`, este arquivo reescrito, skills `encerrar-sessao` e `revisar-pr`, regra 9 e seção "Fluxo de trabalho" no `CLAUDE.md`.
+- **Arquitetura, memória e guardrails** (`PLANO_ARQUITETURA_MEMORIA_E_GUARDRAILS.md`): `d42ef12f`, **publicada em 15/12/2026** depois de um `pull --rebase` sem conflito sobre os 3 commits do Almoxarifado. Hook que barra comando destrutivo, Vitest com golden datasets dentro do `conferir`, `MAPA_SISTEMA.md`, `ARMADILHAS_E_SOLUCOES.md`, este arquivo reescrito, skills `encerrar-sessao` e `revisar-pr`, regra 9 e seção "Fluxo de trabalho" no `CLAUDE.md`.
 
 ## 2. Em aberto / Pendências
 
-- **Esta frente (`PLANO_ARQUITETURA_MEMORIA_E_GUARDRAILS.md`): as 4 etapas estão feitas e COMMITADAS, mas NÃO PUBLICADAS.** O Matheus já viu o resumo e o `MAPA_SISTEMA.md` e mandou commitar. O `git pull --rebase origin main` já foi feito (15/12/2026, sem conflito: o commit está 1 à frente e 0 atrás do `origin/main`, e `conferir` mais `vite build` passaram sobre o código novo do Almoxarifado). Falta só o push, **só com o OK dele**. Depois de publicada, conferir no GitHub Actions que o deploy e a Verificação passam (o `npm ci` do servidor depende do `package-lock.json`, que foi no mesmo commit).
+- **Arquitetura, memória e guardrails:** nada em aberto no código. Uma observação: o plano (`PLANO_ARQUITETURA_MEMORIA_E_GUARDRAILS.md`) tem as 19 caixas marcadas e fica na raiz; se o Matheus quiser, ele vai para `PLANOS CONCLUIDOS/` (o `CLAUDE.md` o lista em "Em andamento" e a linha também teria de mudar).
 - **Blindagem, o que depende do Matheus:** testar na tela um pedido **sem cotação** no Compras ou na Logística (a correção já está no ar, não foi exercitada no banco real) e decidir quando apagar as 28 cópias de segurança que restam (as de 23/11 passam de 30 dias em 23/12/2026). Resolvido isso, o plano vai para `PLANOS CONCLUIDOS/`.
 - **Licitações / Contratos e Atas:** `PLANO_LICITACOES_CONTRATOS.md` fica **só na raiz, sem versionar, de propósito** (nunca entra num commit). As perguntas 9 a 12 da gerente seguem sem resposta (segundo o `CLAUDE.md`).
 - **Almoxarifado:** seguir o caminho crítico da seção 6 do `PLANO_ALMOXARIFADO.md`. A contagem do estoque no início de 2027 põe todos os itens no controle.
@@ -34,9 +34,9 @@ Tudo publicado em 15/12/2026, exceto o último item da lista (arquitetura, memó
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. `git fetch origin` e `git rev-list --count HEAD..origin/main`: se for maior que 0, alguém publicou depois; refazer `git pull --rebase origin main` (já foi feito uma vez em 15/12/2026, sem conflito) e conferir marcas de conflito (`grep -n '<<<<<<<' CLAUDE.md`).
-2. `git push` **só com o OK explícito do Matheus** (regra 2); a trava `.githooks/pre-push` roda `npm run conferir && npx vite build` de novo (o `conferir` agora inclui os testes do Vitest).
-3. Depois do push, `gh run list --branch main --limit 3` até o deploy e a Verificação fecharem com sucesso.
+1. `git fetch origin` e `git status`: a árvore deve estar sem nada a publicar (só o `PLANO_LICITACOES_CONTRATOS.md`, sem versionar de propósito). Se `HEAD..origin/main` for maior que 0, alguém publicou depois: `git pull --rebase origin main` e conferir marcas de conflito (`grep -n '<<<<<<<' CLAUDE.md`).
+2. Todo push futuro é **só com o OK explícito do Matheus** (regra 2); a trava `.githooks/pre-push` roda `npm run conferir && npx vite build` (o `conferir` inclui os testes do Vitest). Depois, `gh run list --branch main --limit 3` até o deploy e a Verificação fecharem.
+3. **Pelo lado do Matheus (nenhum depende de código):** testar na tela um pedido sem cotação (ver a seção 2), responder às perguntas 9 a 12 da gerente de Licitações e confirmar se as cópias `--fatia=b1` a `b4b` do bucket já rodaram. O trabalho seguinte de código está no `PLANO_ALMOXARIFADO.md` (seção 6) ou, de madrugada, no `/ux-fluxo`.
 
 ## 4. Alertas de banco / deploy
 
@@ -44,5 +44,5 @@ Tudo publicado em 15/12/2026, exceto o último item da lista (arquitetura, memó
 - **Conector do Supabase instável em 15/12/2026** (mais de dez falhas em duas quedas de alguns minutos). Se um `apply_migration` falhar com "The connector's server returned an error", **o estado é desconhecido**: leia o banco (por exemplo, com a conta de teste `ZZTESTE` pelo sistema) antes de repetir. Todo script de migração do projeto é seguro de reaplicar.
 - **Prazo: "Registrar como já pago" (Financeiro) deixa de valer em 31/12/2026** (`financeiro_pagos_fora_ate()`).
 - **Deploy:** o CI roda `npm ci`, então o `package-lock.json` com o Vitest tem de ir **no mesmo commit** do `package.json`, senão o deploy falha.
-- **Hook novo:** depois do commit do `.claude/settings.json`, todo `git push --force`, `git reset --hard`, `rm -rf` na raiz, em `src`, `supabase` ou `.git`, e `DROP TABLE` / `TRUNCATE` num cliente SQL do terminal passam a ser barrados em qualquer sessão do projeto. Ele só vê Bash e PowerShell: as migrações pelo conector do Supabase **não** passam por ele.
+- **Hook novo (em vigor desde o `d42ef12f`):** em toda sessão do projeto que tenha esse commit, todo `git push --force`, `git reset --hard`, `rm -rf` na raiz, em `src`, `supabase` ou `.git`, e `DROP TABLE` / `TRUNCATE` num cliente SQL do terminal passam a ser barrados em qualquer sessão do projeto. Ele só vê Bash e PowerShell: as migrações pelo conector do Supabase **não** passam por ele.
 - **`npm run conferir` falhando com "FAIL" do Vitest** é regra de negócio quebrada (a conta oficial do preço, por exemplo), não problema de tipo.
