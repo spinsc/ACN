@@ -1365,6 +1365,10 @@ html body .sec-hdr.acn-alm-hdr-atencao { background: var(--acn-warn-soft); borde
 .acn-alm-solic-texto { flex: 1; min-width: 0; }
 /* janelas */
 html body .modal-box.acn-modal-cadastro.acn-alm-jan { width: min(480px, 95vw); max-width: 480px; }
+/* Falta material e Liberar com pendência com a lista de itens (Onda 2, 15/12/2026): mais larga que as outras janelas simples e a lista rola por dentro */
+html body .modal-box.acn-modal-cadastro.acn-alm-jan.acn-alm-falta { width: min(720px, 95vw); max-width: 720px; }
+.acn-alm-falta-lista { max-height: 320px; overflow: auto; }
+.acn-alm-falta-lista th.chk, .acn-alm-falta-lista td.chk { width: 32px; }
 html body .modal-box.acn-modal-cadastro.acn-alm-emb { width: min(900px, 96vw); max-width: 900px; max-height: 92vh; }
 html body .modal-box.acn-modal-cadastro.acn-alm-kiting { width: min(1040px, 96vw); max-width: 1040px; max-height: 92vh; }
 html body .modal-box.acn-modal-cadastro.acn-alm-lote-jan { width: min(980px, 95vw); max-width: 980px; max-height: 92vh; }

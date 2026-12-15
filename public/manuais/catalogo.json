@@ -300,6 +300,10 @@
     "mudancas": [
       {
         "data": "2026-12-15",
+        "texto": "Falta material e Liberar com pendência passaram a trazer a lista de itens da OP: você marca o que falta (ou fica pendente), a quantidade de cada um e escreve o motivo; o PCP e o Compras são avisados na caixa de Menções com essa lista. Sem foto nova."
+      },
+      {
+        "data": "2026-12-15",
         "texto": "Devolver pede a categoria da devolução (quantidade errada, item faltando, chicote, regra do veículo, venda e outras) além do motivo; o PCP é avisado e vê o motivo e o Devolvida N× na triagem. A OP de rádio que nasceu direto no Telecom é devolvida ao Comercial e, reenviada, volta ao Telecom sem passar pelo PCP. A OP mista avisa antes quais partes se perdem. Sem foto nova."
       },
       {

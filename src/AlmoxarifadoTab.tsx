@@ -27,6 +27,9 @@ import { CampoTelefone } from './CampoTelefone';
 import { pendenciasSanadas, lerVistos, chaveDoUsuario, resumoDaFalta } from './PendenciasSanadas';
 import AvisoPendenciaSanada from './AvisoPendenciaSanada';
 import { modeloDeSeriais, modelosDasOps, linhasDeSerial, jaSerializadoPorProduto, type ModeloSerial } from './SerialDosItens';
+import { JanelaDeFalta, type DadosDaFalta } from './FaltaDeMaterialTela';
+import { avisarDaFalta } from './FaltaDeMaterialAviso';
+import { textoDaFalta, type TipoDaFalta } from './FaltaDeMaterial';   // Onda 2 (2.1 e 2.2), 15/12/2026
 import { vaiDiretoAoTelecom, nasceuDiretoNoTelecom, terminaNoComercialSemFrete, statusDepoisDoKit } from './RadioSemVeiculo';   // 01/12/2026
 import { ehOpDeGarantia } from './FluxoEntrega';   // 11/12/2026: OP de garantia (material sem cobrança, sem serial obrigatório)
 // 11/12/2026: saída conjunta (OPs de envio que saem no mesmo dia): a OP do grupo embala inteira e, com frete do cliente, fica embalada esperando o grupo
@@ -112,10 +115,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // mesmo padrão usado nas outras telas de OP (ver AuditSystem.tsx).
   const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o) => o.id), currentUser);
   const [modalPend, setModalPend] = useState<Opl | null>(null);
-  const [obsPend, setObsPend] = useState('');
   const [modalFalta, setModalFalta] = useState<Opl | null>(null);
   const [modalVer, setModalVer] = useState<Opl | null>(null);
-  const [obsFalta, setObsFalta] = useState('');
   // Onda 3 (14/12/2026): por que o kit está parado (uma OP ou as unidades de um lote) e o tempo do kit para o painel do dia
   const [modalMotivo, setModalMotivo] = useState<{ ops: Opl[]; titulo: string } | null>(null);
   const [motivoCod, setMotivoCod] = useState('');
@@ -1325,18 +1326,20 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     } finally { setSalvandoSeparacao(false); }
   });
 
-  // 11/12/2026 (Onda 0): uma vez só por clique, e o que a janela pede ("Descreva… *") agora é conferido (antes gravava "Falta de Material" com a observação vazia)
-  const faltaMaterial = umaVez('falta', async () => {
-    if (!obsFalta.trim()) { mostrarAviso('Descreva o(s) material(is) em falta.', 'atencao'); return; }
-    if (!await setAlmox(modalFalta!, 'Falta de Material', 'Aguardando Almox', obsFalta.trim())) return;
-    setModalFalta(null); setObsFalta(''); fetchAll();
-  });
-
-  const liberarPendencia = umaVez('pend', async () => {
-    if (!obsPend.trim()) { mostrarAviso('Descreva a pendência existente.', 'atencao'); return; }
-    if (!await setAlmox(modalPend!, 'Liberado com Pendencia', 'Aguardando Almox', obsPend.trim())) return;
-    setModalPend(null); setObsPend(''); fetchAll();
-  });
+  // 11/12/2026 (Onda 0): uma vez só por clique, e o que a janela pede é conferido antes de gravar.
+  // 15/12/2026 (Onda 2, itens 2.1 e 2.2, decisão D4): a janela traz os ITENS (o que falta e quanto) e, depois de gravar a OP, o PCP e o Compras são avisados na caixa de Menções; o aviso que não sai
+  // fica na tela em vermelho (a OP já foi gravada e isso não se desfaz).
+  const registrarFalta = async (tipo: TipoDaFalta, op: Opl, dados: DadosDaFalta) => {
+    const texto = textoDaFalta({ escolhidos: dados.escolhidos, texto: dados.texto });
+    if (!await setAlmox(op, tipo === 'falta' ? 'Falta de Material' : 'Liberado com Pendencia', 'Aguardando Almox', texto)) return;
+    if (tipo === 'falta') setModalFalta(null); else setModalPend(null);
+    const aviso = await avisarDaFalta({ op, tipo, texto, setorOrigem: setor, usuario: currentUser });
+    if (aviso.erro) mostrarAviso(`A OP ${op.opl} foi gravada, mas o aviso ao PCP e ao Compras NÃO saiu: ${aviso.erro}`, 'erro');
+    else if (aviso.semHistorico) mostrarAviso(`O aviso saiu, mas o andamento da OP ${op.opl} não foi gravado (${aviso.semHistorico}).`, 'erro');
+    fetchAll();
+  };
+  const faltaMaterial = umaVez('falta', async (dados: DadosDaFalta) => registrarFalta('falta', modalFalta!, dados));
+  const liberarPendencia = umaVez('pend', async (dados: DadosDaFalta) => registrarFalta('pendencia', modalPend!, dados));
 
   // Pendencia sanada tambem libera o kit — passa pelo mesmo modal de seriais.
   const sanarPendencia = (opl: Opl) => abrirModalSeriais(opl, true);
@@ -1468,6 +1471,11 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
         aplicadas++;
       }
       if (parouEm) alert(`O lote parou na OP ${parouEm}: ${aplicadas} unidade(s) foram marcadas e as demais continuam como estavam. Confira a lista e repita para as que faltam.`);
+      // Onda 2 (15/12/2026): UM aviso ao PCP e ao Compras para o lote inteiro (texto livre: a lista de itens vale só na janela de uma OP)
+      if (aplicadas > 0) {
+        const aviso = await avisarDaFalta({ op: alvo[0], tipo: tipo === 'falta' ? 'falta' : 'pendencia', texto: `${obsLoteAcao.trim()} (${aplicadas} unidade(s) do lote ${baseOplDe(alvo[0].opl)})`, setorOrigem: setor, usuario: currentUser });
+        if (aviso.erro) mostrarAviso(`As unidades foram gravadas, mas o aviso ao PCP e ao Compras NÃO saiu: ${aviso.erro}`, 'erro');
+      }
     } finally {
       setProcessandoLote(false);
       setModalLoteAcao(null); setObsLoteAcao('');
@@ -1719,8 +1727,8 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                     const embalar = o.status_geral === STATUS_EMBALAGEM;
                     const semKit = embalar || !!o.saida_conjunta_pronta_em;   // só embalar, ou já embalada esperando a saída conjunta: não há falta nem pendência a apontar
                     const menu: ItemMenu[] = [
-                      { rotulo: 'Falta material', oculto: semKit, onClick: () => { setModalFalta(o); setObsFalta(''); } },
-                      { rotulo: 'Liberar com pendência', oculto: semKit, onClick: () => { setModalPend(o); setObsPend(''); } },
+                      { rotulo: 'Falta material', oculto: semKit, onClick: () => setModalFalta(o) },
+                      { rotulo: 'Liberar com pendência', oculto: semKit, onClick: () => setModalPend(o) },
                       { rotulo: 'Sanar pendência', oculto: semKit || o.status_almox !== 'Liberado com Pendencia', onClick: () => sanarPendencia(o) },
                       { rotulo: 'Motivo da espera', onClick: () => abrirMotivo([o], `OP ${o.opl}`) },
                       { rotulo: 'Devolver', icone: mdiArrowULeftTop, titulo: 'Devolver para refazer o kit ou para o PCP rever a BOM', onClick: () => setModalDevolver(o) },
@@ -2046,50 +2054,9 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       )}
 
       {/* MODAL FALTA */}
-      {modalFalta && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-alm-jan" role="dialog" aria-label="Apontar falta de material">
-            <div className="acn-modal-cab">
-              <span className="modal-title">Apontar Falta de Material — OP {modalFalta.opl}</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="form-group">
-                <label className="acn-label" htmlFor="alm-falta">Descreva o(s) material(is) em falta *</label>
-                <textarea id="alm-falta" className="acn-input" rows={3}
-                  placeholder="ex: Cabo de 70mm2 — 5m; Conector X — 2 unidades"
-                  value={obsFalta} onChange={e=>setObsFalta(e.target.value)} />
-              </div>
-            </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="perigo" disabled={ocupado('falta')} onClick={faltaMaterial}>{ocupado('falta') ? 'Gravando...' : 'CONFIRMAR FALTA'}</Botao>
-              <Botao onClick={()=>setModalFalta(null)}>Cancelar</Botao>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* MODAL PENDENCIA */}
-      {modalPend && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-alm-jan" role="dialog" aria-label="Liberar com pendência">
-            <div className="acn-modal-cab">
-              <span className="modal-title">Liberar com Pendencia — OP {modalPend.opl}</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="form-group">
-                <label className="acn-label" htmlFor="alm-pend">Descreva a pendencia existente *</label>
-                <textarea id="alm-pend" className="acn-input" rows={3}
-                  placeholder="ex: Aguardando apenas parafuso M10, demais itens completos"
-                  value={obsPend} onChange={e=>setObsPend(e.target.value)} />
-              </div>
-            </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" disabled={ocupado('pend')} onClick={liberarPendencia}>{ocupado('pend') ? 'Gravando...' : 'LIBERAR COM PENDENCIA'}</Botao>
-              <Botao onClick={()=>setModalPend(null)}>Cancelar</Botao>
-            </div>
-          </div>
-        </div>
-      )}
+      {/* Falta material e Liberar com pendência (Onda 2, 15/12/2026): a janela traz os itens da OP; quem grava e avisa o PCP e o Compras é registrarFalta */}
+      {modalFalta && <JanelaDeFalta tipo="falta" opl={modalFalta} ocupado={ocupado('falta')} onConfirmar={faltaMaterial} onClose={() => setModalFalta(null)} />}
+      {modalPend && <JanelaDeFalta tipo="pendencia" opl={modalPend} ocupado={ocupado('pend')} onConfirmar={liberarPendencia} onClose={() => setModalPend(null)} />}
 
       {/* MODAL SERIAIS — obrigatorio para confirmar Kiting 100% (ou sanar pendencia) */}
       {/* Modal de embalagem — para OP de fluxo "envio" (que nem passa por
