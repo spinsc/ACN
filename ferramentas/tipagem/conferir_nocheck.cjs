@@ -13,6 +13,7 @@
 //   --gravar  reescreve a lista com o estado atual (só para usar depois de TIRAR a diretiva de arquivos; nunca para aceitar um novo).
 const fs = require('fs');
 const path = require('path');
+const { criarEscopo } = require('./escopo_git.cjs');
 
 const raiz = path.resolve(__dirname, '..', '..');
 const arquivoLista = path.join(__dirname, 'nocheck.lista.txt');
@@ -30,10 +31,15 @@ function listarFontes(dir, saida = []) {
   return saida;
 }
 
+// 15/12/2026: só os arquivos que o git enxerga (um rascunho ignorado localmente não derruba a conferência; o CI nunca o vê). Ver escopo_git.cjs.
+const escopo = criarEscopo(raiz);
+
 function comDiretiva() {
-  return listarFontes(path.join(raiz, 'src'))
-    .filter(p => DIRETIVA.test(fs.readFileSync(p, 'utf8')))
-    .map(p => path.relative(raiz, p).replace(/\\/g, '/'))
+  const todos = listarFontes(path.join(raiz, 'src')).map(p => path.relative(raiz, p).replace(/\\/g, '/'));
+  escopo.avisarIgnorados(todos);
+  return todos
+    .filter(rel => escopo.noEscopo(rel))
+    .filter(rel => DIRETIVA.test(fs.readFileSync(path.join(raiz, rel), 'utf8')))
     .sort();
 }
 

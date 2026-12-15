@@ -1,0 +1,48 @@
+#!/bin/sh
+# Trava física do push (PLANO_BLINDAGEM_AMBIENTE.md, etapa 1, 15/12/2026).
+#
+# Por quê: o `vite build` não confere tipos, e o CI só barra a PUBLICAÇÃO depois de o commit já estar na main
+# (o commit 95d4cbc8 foi assim: entrou, falhou no `conferir` e derrubou o deploy). Aqui o erro é pego ANTES de sair da máquina.
+#
+# Como liga: `core.hooksPath` aponta para esta pasta (o script `prepare` do package.json faz isso no `npm install`).
+# O git NÃO deixa tornar isto inescapável (`--no-verify` pula o hook): a regra 1 do CLAUDE.md proíbe usá-lo.
+
+raiz=$(git rev-parse --show-toplevel) || exit 1
+cd "$raiz" || exit 1
+
+# O git entrega uma linha por referência a enviar: "<ref local> <sha local> <ref remota> <sha remoto>".
+# Só apagar uma referência remota (sha local só de zeros) não publica código: não há o que conferir.
+publica=0
+while read -r ref_local sha_local ref_remota sha_remoto; do
+  case "$sha_local" in
+    ''|*[!0]*) publica=1 ;;
+  esac
+done
+if [ "$publica" -eq 0 ]; then
+  exit 0
+fi
+
+echo "pre-push: conferindo tipos e build antes de publicar (npm run conferir && npx vite build)..."
+if npm run conferir && npx vite build; then
+  echo "pre-push: conferência e build verdes, o push segue."
+  exit 0
+fi
+
+cat >&2 <<'MENSAGEM'
+
+========================================================================
+PUSH ABORTADO: a conferência de tipos ou o build FALHOU (veja o erro acima).
+
+O que fazer:
+  1. Corrija os erros de tipo ou de build apontados acima, no código.
+     (Erro de tipo se resolve ANOTANDO o tipo, nunca com // @ts-nocheck
+      nem subindo o orçamento dos arquivos de ferramentas/tipagem.)
+  2. Rode de novo, até os dois passarem:
+        npm run conferir && npx vite build
+  3. Commite a correção e repita o push.
+
+NÃO use `git push --no-verify`: a regra 1 do CLAUDE.md proíbe, e o
+mesmo erro derrubaria o deploy no servidor.
+========================================================================
+MENSAGEM
+exit 1

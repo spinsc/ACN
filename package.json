@@ -10,7 +10,9 @@
     "typecheck": "tsc --noEmit -p tsconfig.app.json",
     "conferir": "node ferramentas/tipagem/conferir_nocheck.cjs && node ferramentas/tipagem/orcamento_erros.cjs && node ferramentas/tipagem/orcamento_any.cjs && node ferramentas/tipagem/orcamento_livre.cjs",
     "lint": "oxlint",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "prepare": "git config core.hooksPath .githooks",
+    "tipos-banco": "node ferramentas/tipagem/baixar_tipos_banco.cjs && node ferramentas/tipagem/gerar_tipos_banco.cjs"
   },
   "dependencies": {
     "@fontsource/ibm-plex-mono": "^5.3.0",

@@ -18,11 +18,13 @@
 const fs = require('fs');
 const path = require('path');
 const ts = require('typescript');
+const { criarEscopo } = require('./escopo_git.cjs');
 
 const raiz = path.resolve(__dirname, '..', '..');
 const src = path.join(raiz, 'src');
 const arquivoOrcamento = path.join(__dirname, 'orcamento_any.json');
 const args = process.argv.slice(2);
+const escopo = criarEscopo(raiz);   // 15/12/2026: só o que o git enxerga (ver escopo_git.cjs)
 
 function listar(d) {
   return fs.readdirSync(d, { withFileTypes: true }).flatMap((e) => e.isDirectory()
@@ -33,6 +35,7 @@ function listar(d) {
 const contagem = new Map();
 for (const f of listar(src)) {
   if (!/\.(ts|tsx)$/.test(f) || /\.d\.ts$/.test(f)) continue;
+  if (!escopo.noEscopo(path.relative(raiz, f))) continue;
   const texto = fs.readFileSync(f, 'utf8');
   const linhas = texto.split(/\r?\n/);
   const sf = ts.createSourceFile(f, texto, ts.ScriptTarget.ES2022, true, f.endsWith('x') ? ts.ScriptKind.TSX : ts.ScriptKind.TS);

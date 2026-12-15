@@ -42,3 +42,6 @@ MODULO_FISCAL/
 # Tipagem (etapa 3, 27/11/2026): o arquivo com TODAS as tabelas do banco (saída do gerador de tipos do Supabase) fica só na máquina;
 # o que vai para o repositório são as fatias por módulo (src/banco/tipos.<fatia>.ts), geradas dele.
 ferramentas/tipagem/banco.completo.ts
+
+# cache local da Supabase CLI (endereco do projeto, versoes): criado por qualquer comando da CLI, nao e codigo
+supabase/.temp/

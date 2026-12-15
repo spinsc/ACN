@@ -17,10 +17,12 @@
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
+const { criarEscopo } = require('./escopo_git.cjs');
 
 const raiz = path.resolve(__dirname, '..', '..');
 const arquivoOrcamento = path.join(__dirname, 'orcamento_erros.json');
 const args = process.argv.slice(2);
+const escopo = criarEscopo(raiz);   // 15/12/2026: erro de arquivo que o git não enxerga (rascunho local ignorado) não conta; ver escopo_git.cjs
 const pegar = (nome) => { const i = args.indexOf(nome); return i >= 0 ? args[i + 1] : null; };
 
 function saidaDoTsc() {
@@ -45,6 +47,7 @@ for (const l of saidaDoTsc().split(/\r?\n/)) {
   const m = LINHA.exec(l);
   if (!m) continue;
   const arq = m[1].replace(/\\/g, '/');
+  if (!escopo.noEscopo(arq)) continue;
   // desde 30/11/2026 (etapa 5) o tsc roda com noImplicitAny E strictNullChecks e TODO erro conta no orçamento do arquivo (nenhum é "de outro tipo"):
   // a dívida de nulos (`useState(null)`, `x.prop` de algo que pode ser nulo) só baixa, e arquivo novo nasce com zero erro de qualquer tipo
   contagem.set(arq, (contagem.get(arq) || 0) + 1);

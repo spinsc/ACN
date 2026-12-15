@@ -1,2 +1,5 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# trava de pre-push: script de shell tem de ficar com LF mesmo com core.autocrlf=true (com CRLF o shell recusa)
+.githooks/* text eol=lf
