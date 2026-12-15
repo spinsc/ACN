@@ -36,20 +36,27 @@ export function totaisDasCaixas(caixas: Caixa[]): { peso_total: string; volumes:
 /** O formulário com os campos de total e de medida já preenchidos a partir das caixas — é o que o resto da gravação lê. */
 export const formComTotais = <T extends Livre>(f: T) => ({ ...f, ...totaisDasCaixas(caixasDoForm(f)) });
 
-/** Mensagem do que falta (vazia se está tudo certo). Cada volume pede o peso e as três medidas: é com elas que a Logística cota o frete. */
-export function validarCaixas(caixas: Caixa[]): string {
+/** Onde está o primeiro volume incompleto (15/12/2026, item 4.1): a janela de embalar leva a pessoa até o campo que falta. `mensagem` é a frase de sempre; `texto` é a forma curta da linha "Falta: …". */
+export type FaltaDeVolume = { indice: number; campo: 'peso' | 'altura' | 'largura' | 'comprimento'; mensagem: string; texto: string };
+
+export function faltaDeVolume(caixas: Caixa[]): FaltaDeVolume | null {
   const lista = caixas || [];
-  if (!lista.length) return 'Informe pelo menos um volume.';
+  if (!lista.length) return { indice: 0, campo: 'peso', mensagem: 'Informe pelo menos um volume.', texto: 'pelo menos um volume' };
   for (let i = 0; i < lista.length; i++) {
     const c = lista[i];
     const rotulo = lista.length > 1 ? `Volume ${i + 1}` : 'A embalagem';
-    if (!positivo(c.peso)) return `${rotulo}: informe o peso (kg).`;
+    const de = lista.length > 1 ? ` do volume ${i + 1}` : '';
+    if (!positivo(c.peso)) return { indice: i, campo: 'peso', mensagem: `${rotulo}: informe o peso (kg).`, texto: `peso${de}` };
     if (!(positivo(c.altura) && positivo(c.largura) && positivo(c.comprimento))) {
-      return `${rotulo}: informe as três medidas (altura, largura e comprimento, em cm): é com elas que a Logística cota o frete.`;
+      const campo = !positivo(c.altura) ? 'altura' : !positivo(c.largura) ? 'largura' : 'comprimento';
+      return { indice: i, campo, mensagem: `${rotulo}: informe as três medidas (altura, largura e comprimento, em cm): é com elas que a Logística cota o frete.`, texto: `medidas${de}` };
     }
   }
-  return '';
+  return null;
 }
+
+/** Mensagem do que falta (vazia se está tudo certo). Cada volume pede o peso e as três medidas: é com elas que a Logística cota o frete. */
+export const validarCaixas = (caixas: Caixa[]): string => faltaDeVolume(caixas)?.mensagem ?? '';
 
 /** "Volume 1: 40 × 30 × 20 cm, 5 kg · Volume 2: …" — vazio quando há um volume só (as colunas do frete já dizem tudo). */
 export function descricaoDasCaixas(caixas: Caixa[]): string {

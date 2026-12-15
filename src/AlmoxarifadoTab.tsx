@@ -48,6 +48,9 @@ import { CampoFotosDoEnvio, enviarFotosDoEnvio } from './FotosDoEnvio';
 import { formatarCep, soDigitosCep, cepComFormatoValido, consultarCep } from './Cep';
 import { faltasDoEndereco, avisarComercialDoEndereco } from './EnderecoDoComercial';
 import { caixaVazia, caixasDoForm, formComTotais, validarCaixas, descricaoDasCaixas } from './VolumesDaEmbalagem';
+// Onda 4, item 4.1 (15/12/2026): a janela de embalar em passos e a linha "Falta: …" (a conta é uma só, a mesma do botão Finalizar)
+import { faltasDaEmbalagem, passosDaEmbalagem, destinoRecolhido, type EntradaDaEmbalagem, type BlocoDaEmbalagem } from './FaltasDaEmbalagem';
+import { PassosDaEmbalagem, CabecaDoPasso, LinhaDeFaltas, rolarAteOCampo } from './FaltasDaEmbalagemTela';
 // Onda 4 (15/12/2026): repetir a embalagem da unidade anterior do lote (4.3) e o atalho "/" da busca (4.2)
 import { lerGuardada, guardarDepoisDeEmbalar, serveParaARepeticao, caixasParaRepetir, embalagemJaMexida, textoDoBotao, type EmbalagemGuardada } from './UltimaEmbalagem';
 import { deveFocarABusca } from './AtalhoDaBusca';
@@ -498,6 +501,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [fotosEnvio, setFotosEnvio] = useState<File[]>([]);
   // 4.4 (15/12/2026): o vermelho nos itens que ficaram em zero só acende DEPOIS de uma tentativa de confirmar o kit (SeparacaoNeutra.ts)
   const [tentouConfirmar, setTentouConfirmar] = useState(false);
+  // 4.1: o destino fica recolhido quando está completo (null = automático; true/false = a pessoa abriu ou recolheu)
+  const [destinoEscolhido, setDestinoEscolhido] = useState<boolean | null>(null);
   // 4.3 (15/12/2026): a última embalagem confirmada de uma unidade do mesmo lote, oferecida na próxima (UltimaEmbalagem.ts)
   const [ultimaEmb, setUltimaEmb] = useState<EmbalagemGuardada | null>(null);
   const subirFotosDoEnvio = async (o: Opl, rotulo?: string) => {
@@ -630,6 +635,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     setAvisoComercial({ enviando: false, feito: '', erro: '' });
     setFotosEnvio([]);
     setTentouConfirmar(false);
+    setDestinoEscolhido(null);
     setUltimaEmb(lerGuardada());
     setModalEmbalagem(opl);
   };
@@ -825,31 +831,30 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     fetchAll();
   }, setEmCurso);
 
-  const confirmarEmbalagem = umaVez('embalar', async () => {
-    if (await barradaPorPausa([modalEmbalagem!])) return;
+  // ── 4.1 (15/12/2026): a janela de embalar em passos (Separar, Embalar, Fotos, Destino e frete) e a linha "Falta: …" ────────────────────────────────────────────────────────
+  // O botão Finalizar e a linha do rodapé leem a MESMA conta (FaltasDaEmbalagem.ts): o que a linha diz que falta é exatamente o que o botão vai recusar. Aqui só se junta o que a janela sabe
+  // (com as funções de sempre, as que leem o banco ficam de fora da regra pura e chegam já calculadas).
+  /** Tudo o que se deduz do que está na janela de embalar (a remessa, os seriais, o que vira remessa e o que fica na fila). */
+  const leituraDaEmbalagem = () => {
+    const op = modalEmbalagem!;
     const f = formComTotais(embForm);   // peso total, volumes e as medidas do maior volume saem das linhas de volume
-    const vendaEnvio = ehVendaEnvioOp(modalEmbalagem!);
+    const vendaEnvio = ehVendaEnvioOp(op);
     const itensSeriais = vendaEnvio
       ? (f.itens || []).map((x: ItemE) => ({ produto: String(x.produto || '').trim(), serial: String(x.serial || '').trim() })).filter((x: ItemE) => x.serial)
       : [];
-    // fatia 5 (14/10/2026): remessa. `unidadesRemessa` = quantas unidades saem agora (o padrão da janela é o saldo inteiro: envio de uma vez só = o caminho de sempre, sem registro de remessa).
-    // Parcial = menos que o saldo: grava a remessa, abre o frete dela e a OP continua na fila. Última remessa (já há remessa anterior): grava a remessa e a OP segue como sempre seguiu.
-    if (vendaEnvio && erroRemessas) { mostrarAviso(`Não consegui ler as remessas desta OP (${erroRemessas}). Sem isso não dá para saber o que já foi enviado — feche a janela e tente de novo.`, 'atencao'); return; }
     // venda composta (Telecom, T3, 22/10/2026): cada setor embala a parte dele, sem remessas; o serial é de quem serializa (o Telecom) e a parte do Almoxarifado pode seguir sem ele
-    const composta = ehVendaComposta(modalEmbalagem);
+    const composta = ehVendaComposta(op);
     // 11/12/2026: a OP de garantia leva material avulso (terminal, borracha, peça de reposição) que não tem número de série: o serial não é exigido
-    const serialObrig = !(composta && !doTelecom) && !ehOpDeGarantia(modalEmbalagem);
-    const saldoOp = vendaEnvio ? (composta ? unidadesDaOp(modalEmbalagem!) : Math.max(1, saldoDeUnidades(modalEmbalagem!, remessasDaOp))) : 0;
+    const serialObrig = !(composta && !doTelecom) && !ehOpDeGarantia(op);
+    const saldoOp = vendaEnvio ? (composta ? unidadesDaOp(op) : Math.max(1, saldoDeUnidades(op, remessasDaOp))) : 0;
+    // fatia 5 (14/10/2026): remessa. `unidadesRemessa` = quantas unidades saem agora (o padrão da janela é o saldo inteiro: envio de uma vez só = o caminho de sempre, sem registro de remessa).
     const unidadesRemessa = vendaEnvio ? (composta ? saldoOp : Math.floor(Number(f.unidades))) : 0;
-    if (vendaEnvio && !(unidadesRemessa >= 1 && unidadesRemessa <= saldoOp)) { alert(`Informe quantas unidades vão nesta remessa: de 1 a ${saldoOp}.`); return; }
     const remessasAtivas = composta ? [] : remessasDaOp.filter(r => !r.cancelada);
     const parcial = vendaEnvio && !composta && unidadesRemessa < saldoOp;
     // E1 do envio parcial (03/11/2026): data real do envio, rastreio e itens faltando. Qualquer um deles faz a venda virar REMESSA (é ela que guarda esses dados), mesmo enviando o saldo inteiro.
     const remessaDaOp = vendaEnvio && !composta;
     const erroData = remessaDaOp ? erroDaDataDeEnvio(f.data_envio, hojeISO()) : '';
-    if (erroData) { mostrarAviso(erroData, 'atencao'); return; }
     const erroFalt = remessaDaOp ? erroDoFaltando(f.faltando) : '';
-    if (erroFalt) { mostrarAviso(erroFalt, 'atencao'); return; }
     const faltandoItens = remessaDaOp ? montarFaltando(f.faltando, unidadesRemessa) : [];
     const dataEnvio = remessaDaOp ? (String(f.data_envio || '').trim() || hojeISO()) : null;
     const rastreio = remessaDaOp ? String(f.rastreio || '').trim() : '';
@@ -860,70 +865,61 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const temPendencia = faltandoItens.length > 0 || pendenteAntes.length > 0;
     const segura = !!parcial || (remessaDaOp && temPendencia);
     const comRemessa = vendaEnvio && !composta && (parcial || remessasAtivas.length > 0 || faltandoItens.length > 0 || jaSaiu || !!rastreio);
-    if (vendaEnvio) {
-      const qtdVendida = unidadesRemessa;
-      if (itensSeriais.some((x: ItemE) => !x.produto)) { alert('Informe o produto de cada serial.'); return; }
-      // lista pronta: cada linha da lista pede o seu serial (só o serial é digitado)
-      const semSerial = f.auto ? (f.itens || []).filter((x: ItemE) => !String(x.serial || '').trim()) : [];
-      if (f.auto && serialObrig && semSerial.length) {
-        alert(`Falta o serial de ${semSerial.length} item(ns) da lista:\n${[...new Set(semSerial.map((x: ItemE) => x.produto))].map(p => '• ' + p + ' (' + semSerial.filter((x: ItemE) => x.produto === p).length + ')').join('\n')}`);
-        return;
-      }
-      if (!f.auto && serialObrig && itensSeriais.length < qtdVendida) {
-        alert(`Informe o serial ACN de cada produto: ${comRemessa ? `são ${qtdVendida} unidade(s) nesta remessa` : `são ${qtdVendida} unidade(s) vendida(s)`} e há ${itensSeriais.length} serial(is).`);
-        return;
-      }
-    } else if (serialObrig && !seriaisDaEmbalagem(f))  { alert(conferencia.length ? 'Informe o número de série de pelo menos um item da lista de separação (coluna Serial) ou em "Outros números de série".' : 'Informe os números de série dos equipamentos.'); return; }
-    // Peso e medidas obrigatórios (pedido do usuário em 15/10/2026): o frete nasce desta janela e a transportadora cota pelas medidas; uma embalagem foi gravada só com o peso
-    // e o frete seguiu para cotação sem as três medidas. Desde 03/11/2026 vale para CADA volume (uma linha por volume).
-    const faltaVolume = validarCaixas(caixasDoForm(embForm));
-    if (faltaVolume) { mostrarAviso(faltaVolume, 'atencao'); return; }
-    const erroConf = validarConferencia(conferencia);
-    // texto montado na hora, sempre uma pendência de preenchimento: tom explícito (29/09/2026)
-    if (erroConf) { setTentouConfirmar(true); mostrarAviso(erroConf, 'atencao'); return; }
-    // Endereço de entrega (26/11/2026): é do Comercial. Falta CEP, cidade ou UF (ou o CEP não vale) = a embalagem trava e o Almoxarifado/Telecom avisa o vendedor pelo botão da janela.
-    const faltasCep = faltasDoEndereco({ destino_cep: f.destino_cep, destino_cidade: f.destino_cidade, destino_uf: f.destino_uf, frete_responsavel: 'FOB' });
-    if (faltasCep.length) {
-      mostrarAviso(`O endereço de entrega é preenchido pelo Comercial e esta OP está com pendência: ${faltasCep.join('; ')}. Use "Avisar o Comercial" na janela e embale depois que corrigirem.`, 'atencao'); return;
+    const naSaidaConjunta = !!op.saida_conjunta_id;
+    return { f, vendaEnvio, itensSeriais, composta, serialObrig, saldoOp, unidadesRemessa, remessasAtivas, parcial, erroData, erroFalt, faltandoItens, dataEnvio, rastreio, jaSaiu, pendenteAntes, segura, comRemessa, naSaidaConjunta };
+  };
+  const entradaDaEmbalagem = (l: ReturnType<typeof leituraDaEmbalagem>): EntradaDaEmbalagem => {
+    const op = modalEmbalagem!; const f = l.f;
+    const exige = exigeEnderecoCompleto(op.tipo_projeto, op.fluxo_entrega, f.frete_responsavel);
+    const faltaEnvio = faltandoPara(op);   // 27/10/2026: a pendência de fabricação/compra BARRA o envio, como o Kit 100%
+    return {
+      vendaEnvio: l.vendaEnvio, composta: l.composta, serialObrigatorio: l.serialObrig, erroRemessas,
+      saldo: l.saldoOp, unidades: l.unidadesRemessa, erroData: l.erroData, erroFaltando: l.erroFalt,
+      auto: !!f.auto, linhasSerial: f.itens || [], comRemessa: l.comRemessa,
+      seriaisTexto: l.vendaEnvio ? '' : seriaisDaEmbalagem(f), temConferencia: conferencia.length > 0,
+      caixas: caixasDoForm(embForm), erroConferencia: validarConferencia(conferencia),
+      // Endereço de entrega (26/11/2026): é do Comercial. Falta CEP, cidade ou UF (ou o CEP não vale) = a embalagem trava e o Almoxarifado/Telecom avisa o vendedor pelo botão da janela.
+      faltasCep: faltasDoEndereco({ destino_cep: f.destino_cep, destino_cidade: f.destino_cidade, destino_uf: f.destino_uf, frete_responsavel: 'FOB' }),
+      // Pedido do usuário em 15/10/2026: Venda para Envio com frete por conta da empresa exige o endereço completo — é o que a Logística vê na cotação.
+      faltasEndereco: exige ? faltasDoEndereco(f, op.tipo_projeto, op.fluxo_entrega) : [], exigeEndereco: exige,
+      freteResponsavel: String(f.frete_responsavel || ''),
+      mensagemPendencia: faltaEnvio.length ? `Não é possível embalar e enviar a OP ${op.opl}: ${faltaEnvio.length} item(ns) de fabricação/compra ainda não foram sanados.\n\n${textoFaltando(faltaEnvio)}` : '',
+      // saída conjunta (11/12/2026): a OP do grupo sai inteira, numa embalagem só, no mesmo dia que as outras (sem remessa parcial, sem item faltando, sem envio de data passada)
+      erroSaidaConjunta: l.naSaidaConjunta ? erroDaEmbalagemNaSaida({ parcial: !!l.parcial, comFaltando: l.faltandoItens.length > 0, jaSaiu: l.jaSaiu, comRastreio: !!l.rastreio }) : '',
+    };
+  };
+  /** Leva a pessoa ao campo (ou ao passo). O destino fica recolhido quando está completo: abre antes de rolar. */
+  const irParaPasso = (bloco: BlocoDaEmbalagem, alvo?: string) => {
+    if (bloco === 'destino' && destinoFechado) setDestinoEscolhido(true);   // só abre se estava recolhido (com falta no destino ele já está aberto: não vira "escolha da pessoa")
+    window.setTimeout(() => rolarAteOCampo(alvo || 'alm-bloco-' + bloco, bloco), 40);   // espera o passo abrir
+  };
+
+  const confirmarEmbalagem = umaVez('embalar', async () => {
+    if (await barradaPorPausa([modalEmbalagem!])) return;
+    const leit = leituraDaEmbalagem();
+    const { f, vendaEnvio, itensSeriais, composta, saldoOp, unidadesRemessa, remessasAtivas, parcial, faltandoItens, dataEnvio, rastreio, jaSaiu, pendenteAntes, segura, comRemessa, naSaidaConjunta } = leit;
+    // 4.1 (15/12/2026): tudo o que dá para conferir só com o que está na janela (remessa, seriais, volumes, separação, endereço, frete, pendência, saída conjunta) é uma conta só, a mesma da linha
+    // "Falta: …" do rodapé (FaltasDaEmbalagem.ts). A recusa mostra a primeira falta na ordem da tela, com a frase de sempre, e leva a janela até o campo. A conferência do CEP (precisa de rede),
+    // a da OP pausada e a da etapa da OP (na hora de gravar) seguem aqui, depois.
+    const faltas = faltasDaEmbalagem(entradaDaEmbalagem(leit));
+    if (faltas.length) {
+      const primeira = faltas[0];
+      setTentouConfirmar(true);   // a linha "Falta: …" e a separação passam ao vermelho
+      if (primeira.via === 'alert') alert(primeira.mensagem); else mostrarAviso(primeira.mensagem, primeira.via);
+      irParaPasso(primeira.bloco, primeira.alvo);
+      return;
     }
     setSalvandoEmb(true);
     const cepConferido = await consultarCep(f.destino_cep);
     setSalvandoEmb(false);
     if (cepConferido.status === 'inexistente') {
-      mostrarAviso('O CEP de entrega não existe. O endereço é preenchido pelo Comercial: use "Avisar o Comercial" na janela e embale depois que corrigirem.', 'atencao'); return;
+      mostrarAviso('O CEP de entrega não existe. O endereço é preenchido pelo Comercial: use "Avisar o Comercial" na janela e embale depois que corrigirem.', 'atencao');
+      irParaPasso('destino', 'alm-bloco-destino');
+      return;
     }
     // serviço de terceiro fora do ar não pode parar a embalagem: segue com o CEP de formato válido e deixa dito
     if (cepConferido.status === 'indisponivel') {
       mostrarAviso('Não consegui conferir o CEP agora; segui com o CEP que o Comercial informou na OP.', 'atencao');
-    }
-    // Sem CIF/FOB não dá para saber se a Logística precisa cotar. Em vez de
-    // seguir como CIF calada (como era até 24/09/2026), a resposta é pedida
-    // aqui, e fica gravada na OP.
-    if (!f.frete_responsavel) {
-      alert('Informe quem paga o frete desta OP: CIF (a empresa) ou FOB (o cliente).\n\nÉ isso que decide se a Logística vai cotar o frete ou se a OP segue direto para a liberação comercial.');
-      return;
-    }
-    // Pedido do usuário em 15/10/2026: Venda para Envio com frete por conta da empresa exige o endereço completo — é o que a Logística vê na cotação.
-    // Quem deveria ter informado é o vendedor (ao gerar a OP); a OP antiga, sem ele, é completada aqui.
-    if (exigeEnderecoCompleto(modalEmbalagem!.tipo_projeto, modalEmbalagem!.fluxo_entrega, f.frete_responsavel)) {
-      const faltaEnd = faltasDoEndereco(f, modalEmbalagem!.tipo_projeto, modalEmbalagem!.fluxo_entrega);
-      if (faltaEnd.length) {
-        mostrarAviso(`Frete por conta da empresa: a Logística cota o frete pelo endereço de entrega, e quem o preenche é o Comercial. Falta: ${faltaEnd.join('; ')}. Use "Avisar o Comercial" na janela.`, 'atencao'); return;
-      }
-    }
-    // Fluxo de envio: aqui a mercadoria sai da empresa. Até 27/10/2026 a pendência de fabricação/compra só avisava e pedia confirmação (para não impedir envio parcial);
-    // por pedido do usuário (OP D0797, com uma compra a chegar e o botão habilitado) agora BARRA, como o Kit 100%: o botão já vem desligado e esta conferência vale para a
-    // janela que ficou aberta enquanto a pendência surgia.
-    const faltaEnvio = faltandoPara(modalEmbalagem!);
-    if (faltaEnvio.length) {
-      mostrarAviso(`Não é possível embalar e enviar a OP ${modalEmbalagem!.opl}: ${faltaEnvio.length} item(ns) de fabricação/compra ainda não foram sanados.\n\n${textoFaltando(faltaEnvio)}`, 'erro');
-      return;
-    }
-    // saída conjunta (11/12/2026): a OP do grupo sai inteira, numa embalagem só, no mesmo dia que as outras (sem remessa parcial, sem item faltando, sem envio de data passada)
-    const naSaidaConjunta = !!modalEmbalagem!.saida_conjunta_id;
-    if (naSaidaConjunta) {
-      const e = erroDaEmbalagemNaSaida({ parcial: !!parcial, comFaltando: faltandoItens.length > 0, jaSaiu, comRastreio: !!rastreio });
-      if (e) { mostrarAviso(e, 'atencao'); return; }
     }
     // 0.2 (11/12/2026): a OP pode ter mudado de etapa enquanto a janela estava aberta; confere antes de baixar o estoque e de gravar a remessa
     if (!await etapaConfere(modalEmbalagem!)) return;
@@ -1593,6 +1589,12 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
   const FAMILIA_STATUS_KIT: Record<string, Familia> = { 'Kit OK': 'ok', 'Falta de Material': 'erro', 'Liberado com Pendencia': 'atencao' };
   const ROTULO_STATUS_KIT: Record<string, string> = { 'Kit OK': 'Kit 100%', 'Falta de Material': 'Falta Mat.', 'Liberado com Pendencia': 'Com Pendencia' };
 
+  // 4.1 (15/12/2026): a janela de embalar lê o que falta a cada desenho; é a mesma conta do botão Finalizar
+  const leitEmb = modalEmbalagem ? leituraDaEmbalagem() : null;
+  const faltasEmb = leitEmb ? faltasDaEmbalagem(entradaDaEmbalagem(leitEmb)) : [];
+  const passosEmb = passosDaEmbalagem(faltasEmb, fotosEnvio.length);
+  const destinoFechado = destinoRecolhido(faltasEmb, destinoEscolhido);
+
   return (
     <div>
       {pedindoTerceiro && (
@@ -2154,300 +2156,323 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                 </Faixa>
               )}
 
-              {/* Quem paga o frete decide para onde esta OP vai daqui. Vinha
-                  respondido do Comercial, mas nem todo fluxo era perguntado —
-                  quando chega em branco, é aqui que se responde (24/09/2026). */}
-              <div className={'acn-quadro' + (embForm.frete_responsavel ? '' : ' tom-erro')}>
-                <div className="acn-quadro-titulo">
-                  <Icone path={mdiTruckOutline} size={14} /> Frete * {!modalEmbalagem.frete_responsavel && (
-                    <span className="acn-txt-erro">— esta OP chegou sem resposta, informe agora</span>
-                  )}
-                </div>
-                <Chips ativo={embForm.frete_responsavel || ''} onChange={v => setEmbForm((f) => ({ ...f, frete_responsavel: v }))}
-                  itens={[
-                    { id: 'CIF', rotulo: 'CIF — a empresa paga' },
-                    { id: 'FOB', rotulo: 'FOB — o cliente paga' },
-                  ]} />
-                <div className="acn-ajuda">
-                  {embForm.frete_responsavel === 'FOB' && modalEmbalagem.saida_conjunta_id
-                    ? 'Ao concluir, esta OP fica embalada esperando as outras OPs da saída conjunta e segue junto com elas para a liberação comercial — a Logística não coteia nada.'
-                    : embForm.frete_responsavel === 'FOB'
-                    ? 'Ao concluir, esta OP vai direto para a liberação comercial — a Logística não coteia nada.'
-                    : embForm.frete_responsavel === 'CIF'
-                    ? 'Ao concluir, nasce o pedido de frete para a Logística cotar.'
-                    : 'Sem essa resposta não dá para saber se a Logística precisa cotar o frete.'}
-                </div>
-              </div>
+              <PassosDaEmbalagem passos={passosEmb} tentou={tentouConfirmar} onIr={id => irParaPasso(id)} />
 
-              {/* Remessa (fatia 5, 14/10/2026): Venda para Envio com mais de uma unidade pode sair em partes. O padrão é o saldo inteiro: enviar tudo de uma vez não muda nada. */}
-              {ehVendaEnvioOp(modalEmbalagem) && !ehVendaComposta(modalEmbalagem) && (unidadesDaOp(modalEmbalagem) > 1 || remessasDaOp.length > 0) && (() => {
-                const saldo = Math.max(1, saldoDeUnidades(modalEmbalagem, remessasDaOp));
-                const n = Math.floor(Number(embForm.unidades));
-                const parcial = n >= 1 && n < saldo;
-                const ativas = remessasDaOp.filter(r => !r.cancelada);
-                return (
-                  <div className={'acn-quadro' + (parcial ? ' tom-atencao' : '')} data-teste="quadro-remessa">
-                    <div className="acn-quadro-titulo"><Icone path={mdiTruckOutline} size={14} /> Remessa {proximoNumeroDeRemessa(remessasDaOp)}</div>
-                    {erroRemessas && <Faixa tom="erro">Não consegui ler as remessas desta OP ({erroRemessas}). Sem isso não dá para saber o que já foi enviado: feche a janela e tente de novo.</Faixa>}
-                    <div className="acn-ajuda">
-                      {ativas.length ? resumoDeRemessas(modalEmbalagem, remessasDaOp) + '.' : `Esta OP tem ${unidadesDaOp(modalEmbalagem)} unidades.`}
-                    </div>
-                    {ativas.map(r => (
-                      <div key={r.id} className="acn-alm-remessa-linha" data-teste="remessa-anterior">
-                        <span><strong>Remessa {r.numero}</strong> — {r.unidades} un. · {diaBR(dataDaRemessa(r))} · {r.frete_responsavel === 'FOB' ? 'frete do cliente (FOB)' : r.frete_id ? 'frete aberto' : 'sem frete ligado'}{r.rastreio ? ` · rastreio ${r.rastreio}` : ''}{faltandoDaRemessa(r).length ? <> · <strong className="acn-alm-faltam" data-teste="remessa-faltam">faltam: {textoDoQueFalta(faltandoDaRemessa(r))}</strong></> : null}</span>
-                        <Botao variante="perigo-sec" pequeno icone={mdiClose} title={`Cancelar a remessa ${r.numero}: as ${r.unidades} unidade(s) voltam ao saldo`} onClick={() => cancelarRemessa(r)}>Cancelar remessa {r.numero}</Botao>
-                      </div>
-                    ))}
-                    <div className="form-group">
-                      <label className="acn-label" htmlFor="alm-unidades">Quantas unidades vão nesta remessa? *</label>
-                      <input id="alm-unidades" className="acn-input" type="number" min={1} max={saldo} value={embForm.unidades || ''} disabled={!!erroRemessas}
-                        onChange={e => setEmbForm((f) => ({ ...f, unidades: e.target.value, ...(f.auto ? { itens: linhasDeSerial(f.modeloSerial, Number(e.target.value), f.totalSerial, f.jaSerial, f.itens) } : {}) }))} />
-                      <div className="acn-ajuda">
-                        {parcial
-                          ? `Remessa parcial: sobram ${saldo - n} unidade(s) e a OP continua aqui no ${setor} para a próxima remessa.`
-                          : `Saldo: ${saldo} unidade(s). Enviando todas, a OP segue para o próximo passo.`}
-                      </div>
-                    </div>
-                    <div className="acn-alm-remessa-datas">
-                      <div className="form-group">
-                        <label className="acn-label" htmlFor="alm-data-envio">Dia em que a remessa saiu</label>
-                        <input id="alm-data-envio" className="acn-input" type="date" max={hojeISO()} value={embForm.data_envio || ''} onChange={e => setEmbForm((fm) => ({ ...fm, data_envio: e.target.value }))} />
-                      </div>
-                      <div className="form-group acn-alm-rastreio">
-                        <label className="acn-label" htmlFor="alm-rastreio">Rastreio (opcional)</label>
-                        <input id="alm-rastreio" className="acn-input" placeholder="Código do correio ou da transportadora" value={embForm.rastreio || ''} onChange={e => setEmbForm((fm) => ({ ...fm, rastreio: e.target.value }))} />
-                      </div>
-                    </div>
-                    {embForm.data_envio && embForm.data_envio < hojeISO() && (
-                      <div className="acn-ajuda" data-teste="aviso-ja-saiu">Data passada: a remessa é registrada como <strong>já enviada</strong> em {diaBR(embForm.data_envio)} e não abre pedido de frete para a Logística.</div>
-                    )}
-                    <div className="form-group" data-teste="quadro-faltando">
-                      <div className="acn-label">Algum item ficou faltando nos kits desta remessa?</div>
-                      <div className="acn-ajuda">Diga quanto falta em <strong>cada kit</strong>; o total é calculado pelas {Math.max(0, n) || 0} unidade(s) desta remessa. Depois o complemento é registrado na própria remessa.</div>
-                      {(embForm.faltando || []).map((l: ItemE, i: number) => {
-                        const por = porKitDigitado(l.por_kit);
-                        return (
-                          <div key={i} className="acn-alm-faltando-linha" data-teste="linha-faltando">
-                            <input className={'acn-input' + (l.livre ? '' : ' acn-alm-produto-fixo')} placeholder="Item que falta" value={l.nome} readOnly={!l.livre} tabIndex={l.livre ? undefined : -1}
-                              aria-label={`Item faltando ${i + 1}`} onChange={e => setEmbForm((fm) => ({ ...fm, faltando: fm.faltando.map((x: ItemE, j: number) => j === i ? { ...x, nome: e.target.value } : x) }))} />
-                            <input className="acn-input" type="number" min={0} step={1} placeholder="Falta em cada kit" value={l.por_kit} aria-label={`Quanto falta em cada kit de ${l.nome || 'item ' + (i + 1)}`}
-                              onChange={e => setEmbForm((fm) => ({ ...fm, faltando: fm.faltando.map((x: ItemE, j: number) => j === i ? { ...x, por_kit: e.target.value } : x) }))} />
-                            <span className="acn-ajuda">{por > 0 ? `= ${por * (Math.max(0, n) || 0)} un.` : ''}</span>
-                            <Botao variante="perigo-sec" pequeno icone={mdiClose} title="Tirar este item" aria-label="Tirar este item"
-                              onClick={() => setEmbForm((fm) => ({ ...fm, faltando: fm.faltando.filter((_: ItemE, j: number) => j !== i) }))} />
-                          </div>
-                        );
-                      })}
-                      {(() => {
-                        const daBom = itensEscolhiveisDaBom(modalEmbalagem).filter(b => !(embForm.faltando || []).some((l: ItemE) => l.chave === b.chave));
-                        return (
-                          <select className="acn-input" data-teste="faltando-escolha" aria-label="Adicionar item que está faltando" value="" disabled={!!erroRemessas}
-                            onChange={e => {
-                              const v = e.target.value; if (!v) return;
-                              const novo = v === '__livre__' ? { chave: 'livre-' + Date.now(), item_id: null, nome: '', codigo: null, por_kit: '1', livre: true } : (() => { const b = daBom.find(x => x.chave === v); return b ? { ...b, por_kit: '1', livre: false } : null; })();
-                              if (novo) setEmbForm((fm) => ({ ...fm, faltando: [...(fm.faltando || []), novo] }));
-                            }}>
-                            <option value="">+ Adicionar item que ficou faltando…</option>
-                            {daBom.map(b => <option key={b.chave} value={b.chave}>{b.nome}{b.codigo ? ` (${b.codigo})` : ''}</option>)}
-                            <option value="__livre__">Outro item (digitar o nome)</option>
-                          </select>
-                        );
-                      })()}
-                      {!itensEscolhiveisDaBom(modalEmbalagem).length && <div className="acn-ajuda">Esta OP ainda não tem BOM liberada pelo PCP: use "Outro item" e digite o nome.</div>}
-                      {(embForm.faltando || []).some((l: ItemE) => porKitDigitado(l.por_kit) > 0) && <Faixa tom="erro">Com item faltando, a OP <strong>continua no {setor}</strong> até o complemento ser registrado, mesmo saindo todas as unidades.</Faixa>}
-                    </div>
-                  </div>
-                );
-              })()}
-
-              {ehVendaEnvioOp(modalEmbalagem) ? (
-                <div className="acn-alm-bloco">
-                  <div className="acn-label">
-                    Seriais ACN por produto{ehVendaComposta(modalEmbalagem) && !doTelecom ? '' : ' *'} <span className="acn-ajuda">
-                      {embForm.auto
-                        ? (ehVendaComposta(modalEmbalagem) && !doTelecom
-                          ? '— opcional nesta parte (quem serializa a venda composta é o Telecom). A lista vem pronta do que foi vendido: digite só o serial.'
-                          : '— a lista vem pronta do que foi vendido (só os itens com número de série): digite o serial de cada linha. Dá para colar do Excel só a coluna do serial.')
-                        : ehVendaComposta(modalEmbalagem) && !doTelecom
-                        ? '— opcional nesta parte (quem serializa a venda composta é o Telecom). Dá para colar do Excel: produto ⇥ serial.'
-                        : `— pelo menos ${Math.max(1, Math.floor(Number(embForm.unidades)) || 1)} (uma por unidade ${(unidadesDaOp(modalEmbalagem) > 1 || remessasDaOp.length > 0) ? 'desta remessa' : 'vendida'}). Dá para colar do Excel: produto ⇥ serial.`}
-                    </span>
-                  </div>
-                  <div className="acn-alm-seriais">
-                    {(embForm.itens || []).map((x: ItemE, i: number) => (
-                      <div key={i} className="acn-alm-serial-linha">
-                        <span className="acn-ajuda">{i + 1}</span>
-                        <input className={'acn-input' + (embForm.auto ? ' acn-alm-produto-fixo' : '')} placeholder="Produto" value={x.produto} readOnly={!!embForm.auto} tabIndex={embForm.auto ? -1 : undefined}
-                          aria-label={`Produto da linha ${i + 1}`}
-                          onPaste={e => colarSeriais(i, e)} onChange={e => setLinhaSerial(i, 'produto', e.target.value)} />
-                        <input className="acn-input" placeholder="Serial ACN" value={x.serial} data-enter="serial" onKeyDown={aoEnterNoCampo} aria-label={`Serial da linha ${i + 1}`}
-                          onPaste={e => colarSeriais(i, e)} onChange={e => setLinhaSerial(i, 'serial', e.target.value)} />
-                        {estaRepetido(x.serial, seriaisRepetidos((embForm.itens || []).map((y: ItemE) => String(y.serial || '')))) && <span className="acn-serial-repetido">serial repetido</span>}
-                        {!embForm.auto && (
-                        <Botao variante="perigo-sec" pequeno icone={mdiClose} title="Remover linha" aria-label="Remover linha"
-                          onClick={async () => { if (!await confirmarRemocao('esta linha do volume', !(x.produto || x.serial))) return; setEmbForm((f) => ({ ...f, itens: f.itens.length > 1 ? f.itens.filter((_: ItemE, j: number) => j !== i) : [{ produto:'', serial:'' }] })); }} />
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                  <div className="acn-kb-linha">
-                    {!embForm.auto && (
-                    <Botao pequeno onClick={() => setEmbForm((f) => ({ ...f, itens: [...(f.itens || []), { produto:'', serial:'' }] }))}>
-                      + Linha
-                    </Botao>
-                    )}
-                    {(() => {
-                      const n = (embForm.itens || []).filter((x: ItemE) => String(x.serial || '').trim()).length;
-                      const q = embForm.auto ? (embForm.itens || []).length : Math.max(1, Math.floor(Number(embForm.unidades)) || 1);
-                      return <span className={n >= q ? 'acn-txt-ok' : 'acn-txt-atencao'}>{n} de {q} serial(is)</span>;
-                    })()}
-                  </div>
-                </div>
-              ) : (<>
-              {!conferencia.length && (
-              <div className="form-group">
-                <label className="acn-label" htmlFor="alm-seriais">Números de série{ehVendaComposta(modalEmbalagem) && !doTelecom ? ' (opcional nesta parte)' : ' *'}</label>
-                <textarea id="alm-seriais" className="acn-input" rows={2}
-                  value={embForm.seriais||''} onChange={e=>setEmbForm((f: ItemE)=>({...f, seriais:e.target.value}))}
-                  placeholder="Um por linha" />
-              </div>
-              )}
-              </>)}
-
-              <div className="acn-quadro-titulo acn-alm-secao">
-                {/* o destino depende do CIF/FOB — o texto fixo "vai para a cotação
-                    de frete" mentia em OP FOB, que não passa pela Logística */}
-                {embForm.frete_responsavel === 'FOB' && modalEmbalagem.saida_conjunta_id
-                  ? 'Embalagem (espera a saída conjunta)'
-                  : embForm.frete_responsavel === 'FOB'
-                  ? 'Embalagem (segue direto para a liberação comercial)'
-                  : embForm.frete_responsavel === 'CIF'
-                  ? 'Embalagem (vai para a cotação de frete)'
-                  : 'Embalagem'}
-              </div>
-              {/* 4.3 (15/12/2026): numa venda com várias unidades iguais (OP /NN), a próxima unidade oferece repetir peso e medidas da que acabou de ser embalada */}
-              {ultimaEmb && serveParaARepeticao(ultimaEmb, modalEmbalagem.opl) && (
-                <div className="acn-alm-repetir">
-                  <Botao pequeno icone={mdiContentCopy} data-teste="repetir-embalagem" disabled={gravandoEmb} onClick={repetirEmbalagem}>{textoDoBotao(ultimaEmb)}</Botao>
-                </div>
-              )}
-              {/* 03/11/2026: uma linha por volume. O total, a contagem e as medidas do maior volume saem daqui (VolumesDaEmbalagem.ts) */}
-              {caixasDoForm(embForm).map((c, i, lista) => {
-                const muda = (k: string, v: unknown) => setEmbForm((f) => ({ ...f, caixas: caixasDoForm(f).map((x, j) => j === i ? { ...x, [k]: v } : x) }));
-                const rot = lista.length > 1 ? ` do volume ${i + 1}` : '';
-                return (
-                  <div key={i} className="acn-alm-grade5">
-                    <div className="form-group">
-                      <label className="acn-label" htmlFor={`alm-peso-${i}`}>{`Peso${rot} (kg) *`}</label>
-                      <input id={`alm-peso-${i}`} className="acn-input" data-enter="volume" inputMode="decimal" onKeyDown={aoEnterNoCampo} value={c.peso || ''} onChange={e => muda('peso', e.target.value)} placeholder="Ex: 12,5" />
-                    </div>
-                    <div className="form-group">
-                      <label className="acn-label" htmlFor={`alm-alt-${i}`}>Altura (cm) *</label>
-                      <input id={`alm-alt-${i}`} className="acn-input" data-enter="volume" inputMode="decimal" onKeyDown={aoEnterNoCampo} value={c.altura || ''} onChange={e => muda('altura', e.target.value)} />
-                    </div>
-                    <div className="form-group">
-                      <label className="acn-label" htmlFor={`alm-larg-${i}`}>Largura (cm) *</label>
-                      <input id={`alm-larg-${i}`} className="acn-input" data-enter="volume" inputMode="decimal" onKeyDown={aoEnterNoCampo} value={c.largura || ''} onChange={e => muda('largura', e.target.value)} />
-                    </div>
-                    <div className="form-group">
-                      <label className="acn-label" htmlFor={`alm-comp-${i}`}>Comprimento (cm) *</label>
-                      <input id={`alm-comp-${i}`} className="acn-input" data-enter="volume" inputMode="decimal" onKeyDown={aoEnterNoCampo} value={c.comprimento || ''} onChange={e => muda('comprimento', e.target.value)} />
-                    </div>
-                    <div className="form-group">
-                      {lista.length > 1 && <Botao variante="discreto" pequeno icone={mdiDeleteOutline} aria-label={`Tirar o volume ${i + 1}`} title={`Tirar o volume ${i + 1}`}
-                        onClick={() => setEmbForm((f) => ({ ...f, caixas: caixasDoForm(f).filter((_, j) => j !== i) }))} />}
-                    </div>
-                  </div>
-                );
-              })}
-              <div className="acn-alm-volumes-rodape">
-                <Botao pequeno icone={mdiPlus} onClick={() => setEmbForm((f) => ({ ...f, caixas: [...caixasDoForm(f), caixaVazia()] }))}>Adicionar volume</Botao>
-                <span className="acn-ajuda">
-                  {(() => { const t = formComTotais(embForm); return `${t.volumes} volume(s)${t.peso_total ? ' · ' + t.peso_total.replace('.', ',') + ' kg no total' : ''}`; })()}
-                </span>
-              </div>
-
-              <CampoFotosDoEnvio fotos={fotosEnvio} onChange={setFotosEnvio} desativado={salvandoEmb} />
-
-              {/* Endereço de entrega SÓ PARA CONSULTA (26/11/2026): quem preenche é o Comercial. Faltando algo, a embalagem trava e o botão avisa o vendedor da OP. */}
-              <div className="acn-quadro-titulo acn-alm-secao">
-                Destino da entrega (preenchido pelo Comercial)
-              </div>
-              {(() => {
-                const exige = exigeEnderecoCompleto(modalEmbalagem?.tipo_projeto, modalEmbalagem?.fluxo_entrega, embForm.frete_responsavel);
-                const faltas = faltasDoEndereco(embForm, modalEmbalagem?.tipo_projeto, modalEmbalagem?.fluxo_entrega);
-                const valorDe = (chave: string) => String(embForm[chave] || '').trim();
-                const dado = (rotulo: string, chave: string, obrigatorio: boolean) => {
-                  const v = valorDe(chave);
+              {/* 1 — Separar: a remessa (venda para envio), os seriais e a separação do kit */}
+              <section className="acn-alm-etapa" id="alm-bloco-separar" aria-label="Separar">
+                <CabecaDoPasso passo={passosEmb[0]} />
+                {/* Remessa (fatia 5, 14/10/2026): Venda para Envio com mais de uma unidade pode sair em partes. O padrão é o saldo inteiro: enviar tudo de uma vez não muda nada. */}
+                {ehVendaEnvioOp(modalEmbalagem) && !ehVendaComposta(modalEmbalagem) && (unidadesDaOp(modalEmbalagem) > 1 || remessasDaOp.length > 0) && (() => {
+                  const saldo = Math.max(1, saldoDeUnidades(modalEmbalagem, remessasDaOp));
+                  const n = Math.floor(Number(embForm.unidades));
+                  const parcial = n >= 1 && n < saldo;
+                  const ativas = remessasDaOp.filter(r => !r.cancelada);
                   return (
-                    <div className="acn-alm-dado">
-                      <span className="acn-label">{rotulo}</span>
-                      <span className={'acn-alm-dado-valor' + (v ? '' : obrigatorio ? ' acn-alm-dado-falta' : ' acn-alm-dado-vazio')}>
-                        {v || (obrigatorio ? 'não informado' : '—')}
-                      </span>
+                    <div id="alm-quadro-remessa" className={'acn-quadro' + (parcial ? ' tom-atencao' : '')} data-teste="quadro-remessa">
+                      <div className="acn-quadro-titulo"><Icone path={mdiTruckOutline} size={14} /> Remessa {proximoNumeroDeRemessa(remessasDaOp)}</div>
+                      {erroRemessas && <Faixa tom="erro">Não consegui ler as remessas desta OP ({erroRemessas}). Sem isso não dá para saber o que já foi enviado: feche a janela e tente de novo.</Faixa>}
+                      <div className="acn-ajuda">
+                        {ativas.length ? resumoDeRemessas(modalEmbalagem, remessasDaOp) + '.' : `Esta OP tem ${unidadesDaOp(modalEmbalagem)} unidades.`}
+                      </div>
+                      {ativas.map(r => (
+                        <div key={r.id} className="acn-alm-remessa-linha" data-teste="remessa-anterior">
+                          <span><strong>Remessa {r.numero}</strong> — {r.unidades} un. · {diaBR(dataDaRemessa(r))} · {r.frete_responsavel === 'FOB' ? 'frete do cliente (FOB)' : r.frete_id ? 'frete aberto' : 'sem frete ligado'}{r.rastreio ? ` · rastreio ${r.rastreio}` : ''}{faltandoDaRemessa(r).length ? <> · <strong className="acn-alm-faltam" data-teste="remessa-faltam">faltam: {textoDoQueFalta(faltandoDaRemessa(r))}</strong></> : null}</span>
+                          <Botao variante="perigo-sec" pequeno icone={mdiClose} title={`Cancelar a remessa ${r.numero}: as ${r.unidades} unidade(s) voltam ao saldo`} onClick={() => cancelarRemessa(r)}>Cancelar remessa {r.numero}</Botao>
+                        </div>
+                      ))}
+                      <div className="form-group">
+                        <label className="acn-label" htmlFor="alm-unidades">Quantas unidades vão nesta remessa? *</label>
+                        <input id="alm-unidades" className="acn-input" type="number" min={1} max={saldo} value={embForm.unidades || ''} disabled={!!erroRemessas}
+                          onChange={e => setEmbForm((f) => ({ ...f, unidades: e.target.value, ...(f.auto ? { itens: linhasDeSerial(f.modeloSerial, Number(e.target.value), f.totalSerial, f.jaSerial, f.itens) } : {}) }))} />
+                        <div className="acn-ajuda">
+                          {parcial
+                            ? `Remessa parcial: sobram ${saldo - n} unidade(s) e a OP continua aqui no ${setor} para a próxima remessa.`
+                            : `Saldo: ${saldo} unidade(s). Enviando todas, a OP segue para o próximo passo.`}
+                        </div>
+                      </div>
+                      <div className="acn-alm-remessa-datas">
+                        <div className="form-group">
+                          <label className="acn-label" htmlFor="alm-data-envio">Dia em que a remessa saiu</label>
+                          <input id="alm-data-envio" className="acn-input" type="date" max={hojeISO()} value={embForm.data_envio || ''} onChange={e => setEmbForm((fm) => ({ ...fm, data_envio: e.target.value }))} />
+                        </div>
+                        <div className="form-group acn-alm-rastreio">
+                          <label className="acn-label" htmlFor="alm-rastreio">Rastreio (opcional)</label>
+                          <input id="alm-rastreio" className="acn-input" placeholder="Código do correio ou da transportadora" value={embForm.rastreio || ''} onChange={e => setEmbForm((fm) => ({ ...fm, rastreio: e.target.value }))} />
+                        </div>
+                      </div>
+                      {embForm.data_envio && embForm.data_envio < hojeISO() && (
+                        <div className="acn-ajuda" data-teste="aviso-ja-saiu">Data passada: a remessa é registrada como <strong>já enviada</strong> em {diaBR(embForm.data_envio)} e não abre pedido de frete para a Logística.</div>
+                      )}
+                      <div id="alm-quadro-faltando" className="form-group" data-teste="quadro-faltando">
+                        <div className="acn-label">Algum item ficou faltando nos kits desta remessa?</div>
+                        <div className="acn-ajuda">Diga quanto falta em <strong>cada kit</strong>; o total é calculado pelas {Math.max(0, n) || 0} unidade(s) desta remessa. Depois o complemento é registrado na própria remessa.</div>
+                        {(embForm.faltando || []).map((l: ItemE, i: number) => {
+                          const por = porKitDigitado(l.por_kit);
+                          return (
+                            <div key={i} className="acn-alm-faltando-linha" data-teste="linha-faltando">
+                              <input className={'acn-input' + (l.livre ? '' : ' acn-alm-produto-fixo')} placeholder="Item que falta" value={l.nome} readOnly={!l.livre} tabIndex={l.livre ? undefined : -1}
+                                aria-label={`Item faltando ${i + 1}`} onChange={e => setEmbForm((fm) => ({ ...fm, faltando: fm.faltando.map((x: ItemE, j: number) => j === i ? { ...x, nome: e.target.value } : x) }))} />
+                              <input className="acn-input" type="number" min={0} step={1} placeholder="Falta em cada kit" value={l.por_kit} aria-label={`Quanto falta em cada kit de ${l.nome || 'item ' + (i + 1)}`}
+                                onChange={e => setEmbForm((fm) => ({ ...fm, faltando: fm.faltando.map((x: ItemE, j: number) => j === i ? { ...x, por_kit: e.target.value } : x) }))} />
+                              <span className="acn-ajuda">{por > 0 ? `= ${por * (Math.max(0, n) || 0)} un.` : ''}</span>
+                              <Botao variante="perigo-sec" pequeno icone={mdiClose} title="Tirar este item" aria-label="Tirar este item"
+                                onClick={() => setEmbForm((fm) => ({ ...fm, faltando: fm.faltando.filter((_: ItemE, j: number) => j !== i) }))} />
+                            </div>
+                          );
+                        })}
+                        {(() => {
+                          const daBom = itensEscolhiveisDaBom(modalEmbalagem).filter(b => !(embForm.faltando || []).some((l: ItemE) => l.chave === b.chave));
+                          return (
+                            <select className="acn-input" data-teste="faltando-escolha" aria-label="Adicionar item que está faltando" value="" disabled={!!erroRemessas}
+                              onChange={e => {
+                                const v = e.target.value; if (!v) return;
+                                const novo = v === '__livre__' ? { chave: 'livre-' + Date.now(), item_id: null, nome: '', codigo: null, por_kit: '1', livre: true } : (() => { const b = daBom.find(x => x.chave === v); return b ? { ...b, por_kit: '1', livre: false } : null; })();
+                                if (novo) setEmbForm((fm) => ({ ...fm, faltando: [...(fm.faltando || []), novo] }));
+                              }}>
+                              <option value="">+ Adicionar item que ficou faltando…</option>
+                              {daBom.map(b => <option key={b.chave} value={b.chave}>{b.nome}{b.codigo ? ` (${b.codigo})` : ''}</option>)}
+                              <option value="__livre__">Outro item (digitar o nome)</option>
+                            </select>
+                          );
+                        })()}
+                        {!itensEscolhiveisDaBom(modalEmbalagem).length && <div className="acn-ajuda">Esta OP ainda não tem BOM liberada pelo PCP: use "Outro item" e digite o nome.</div>}
+                        {(embForm.faltando || []).some((l: ItemE) => porKitDigitado(l.por_kit) > 0) && <Faixa tom="erro">Com item faltando, a OP <strong>continua no {setor}</strong> até o complemento ser registrado, mesmo saindo todas as unidades.</Faixa>}
+                      </div>
                     </div>
                   );
-                };
-                return (
-                  <>
-                    <div className="acn-alm-grade-cep">
-                      {dado('CEP', 'destino_cep', true)}
-                      {dado('Cidade', 'destino_cidade', true)}
-                      {dado('UF', 'destino_uf', true)}
-                    </div>
-                    {embForm.frete_responsavel === 'CIF' && (
-                      <>
-                        <div className="acn-quadro-titulo acn-alm-secao">Endereço de entrega (a Logística cota o frete com ele)</div>
-                        <div className="acn-alm-grade-end">
-                          {dado('Rua', 'destino_logradouro', exige)}
-                          {dado('Número', 'destino_numero', exige)}
-                          {dado('Bairro', 'destino_bairro', exige)}
-                          {dado('Complemento', 'destino_complemento', exige)}
-                          {dado('Quem recebe', 'destino_destinatario', exige)}
-                          {dado('Telefone de quem recebe', 'destino_telefone', exige)}
-                        </div>
-                      </>
-                    )}
-                    {faltas.length > 0 ? (
-                      <div className="acn-alm-aviso-endereco" role="alert">
-                        <div>
-                          <strong>O endereço de entrega está incompleto ou com erro.</strong> Quem corrige é o Comercial (na edição da OP). Falta: {faltas.join('; ')}.
-                          {' '}Depois que corrigirem, feche e abra esta janela de novo para ler o endereço atualizado.
-                        </div>
-                        <div className="acn-alm-aviso-endereco-acao">
-                          <Botao pequeno variante="primario" icone={mdiBellOutline} disabled={avisoComercial.enviando || !!avisoComercial.feito} onClick={() => avisarOComercial(faltas)}>
-                            {avisoComercial.enviando ? 'Avisando…' : avisoComercial.feito ? 'Comercial avisado' : 'Avisar o Comercial'}
-                          </Botao>
-                          {avisoComercial.feito && <span className="acn-txt-ok">{avisoComercial.feito}</span>}
-                          {avisoComercial.erro && <span className="acn-txt-erro">{avisoComercial.erro}</span>}
-                        </div>
-                      </div>
-                    ) : (
-                      <p className="acn-ajuda acn-alm-aviso-leitura">Para corrigir qualquer dado do endereço, peça ao Comercial: ele altera na edição da OP.</p>
-                    )}
-                  </>
-                );
-              })()}
+                })()}
 
-              <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={doTelecom} comSerial={!ehVendaEnvioOp(modalEmbalagem)} opl={modalEmbalagem} setor={setor} mostrarFaltas={tentouConfirmar}
-                onContar={podeContar ? linha => setContandoNoKit({ linha, opl: modalEmbalagem! }) : undefined} />
-              {/* o serial de cada item vai na linha dele (coluna Serial da separação, logo acima); esta caixa é só para serial de algo que NÃO está na lista (e guarda o texto de OPs antigas) */}
-              {conferencia.length > 0 && !ehVendaEnvioOp(modalEmbalagem) && (
+                {ehVendaEnvioOp(modalEmbalagem) ? (
+                  <div className="acn-alm-bloco">
+                    <div className="acn-label">
+                      Seriais ACN por produto{ehVendaComposta(modalEmbalagem) && !doTelecom ? '' : ' *'} <span className="acn-ajuda">
+                        {embForm.auto
+                          ? (ehVendaComposta(modalEmbalagem) && !doTelecom
+                            ? '— opcional nesta parte (quem serializa a venda composta é o Telecom). A lista vem pronta do que foi vendido: digite só o serial.'
+                            : '— a lista vem pronta do que foi vendido (só os itens com número de série): digite o serial de cada linha. Dá para colar do Excel só a coluna do serial.')
+                          : ehVendaComposta(modalEmbalagem) && !doTelecom
+                          ? '— opcional nesta parte (quem serializa a venda composta é o Telecom). Dá para colar do Excel: produto ⇥ serial.'
+                          : `— pelo menos ${Math.max(1, Math.floor(Number(embForm.unidades)) || 1)} (uma por unidade ${(unidadesDaOp(modalEmbalagem) > 1 || remessasDaOp.length > 0) ? 'desta remessa' : 'vendida'}). Dá para colar do Excel: produto ⇥ serial.`}
+                      </span>
+                    </div>
+                    <div className="acn-alm-seriais">
+                      {(embForm.itens || []).map((x: ItemE, i: number) => (
+                        <div key={i} className="acn-alm-serial-linha">
+                          <span className="acn-ajuda">{i + 1}</span>
+                          <input className={'acn-input' + (embForm.auto ? ' acn-alm-produto-fixo' : '')} placeholder="Produto" value={x.produto} readOnly={!!embForm.auto} tabIndex={embForm.auto ? -1 : undefined}
+                            id={`alm-produto-${i}`} aria-label={`Produto da linha ${i + 1}`}
+                            onPaste={e => colarSeriais(i, e)} onChange={e => setLinhaSerial(i, 'produto', e.target.value)} />
+                          <input className="acn-input" placeholder="Serial ACN" value={x.serial} data-enter="serial" onKeyDown={aoEnterNoCampo} id={`alm-serial-${i}`} aria-label={`Serial da linha ${i + 1}`}
+                            onPaste={e => colarSeriais(i, e)} onChange={e => setLinhaSerial(i, 'serial', e.target.value)} />
+                          {estaRepetido(x.serial, seriaisRepetidos((embForm.itens || []).map((y: ItemE) => String(y.serial || '')))) && <span className="acn-serial-repetido">serial repetido</span>}
+                          {!embForm.auto && (
+                          <Botao variante="perigo-sec" pequeno icone={mdiClose} title="Remover linha" aria-label="Remover linha"
+                            onClick={async () => { if (!await confirmarRemocao('esta linha do volume', !(x.produto || x.serial))) return; setEmbForm((f) => ({ ...f, itens: f.itens.length > 1 ? f.itens.filter((_: ItemE, j: number) => j !== i) : [{ produto:'', serial:'' }] })); }} />
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                    <div className="acn-kb-linha">
+                      {!embForm.auto && (
+                      <Botao pequeno onClick={() => setEmbForm((f) => ({ ...f, itens: [...(f.itens || []), { produto:'', serial:'' }] }))}>
+                        + Linha
+                      </Botao>
+                      )}
+                      {(() => {
+                        const n = (embForm.itens || []).filter((x: ItemE) => String(x.serial || '').trim()).length;
+                        const q = embForm.auto ? (embForm.itens || []).length : Math.max(1, Math.floor(Number(embForm.unidades)) || 1);
+                        return <span className={n >= q ? 'acn-txt-ok' : 'acn-txt-atencao'}>{n} de {q} serial(is)</span>;
+                      })()}
+                    </div>
+                  </div>
+                ) : (<>
+                {!conferencia.length && (
                 <div className="form-group">
-                  <label className="acn-label" htmlFor="alm-seriais">Outros números de série (de algo que não está na lista de separação){ehVendaComposta(modalEmbalagem) && !doTelecom ? ' — opcional' : ' — opcional se já informou nos itens'}</label>
+                  <label className="acn-label" htmlFor="alm-seriais">Números de série{ehVendaComposta(modalEmbalagem) && !doTelecom ? ' (opcional nesta parte)' : ' *'}</label>
                   <textarea id="alm-seriais" className="acn-input" rows={2}
                     value={embForm.seriais||''} onChange={e=>setEmbForm((f: ItemE)=>({...f, seriais:e.target.value}))}
                     placeholder="Um por linha" />
                 </div>
-              )}
-              <div className="form-group">
-                <label className="acn-label" htmlFor="alm-obs">Observações</label>
-                <textarea id="alm-obs" className="acn-input" rows={2}
-                  value={embForm.observacoes||''} onChange={e=>setEmbForm((f: ItemE)=>({...f, observacoes:e.target.value}))} />
-              </div>
+                )}
+                </>)}
+
+                {conferencia.length > 0 && (
+                  <div id="alm-bloco-separacao">
+                    <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={doTelecom} comSerial={!ehVendaEnvioOp(modalEmbalagem)} opl={modalEmbalagem} setor={setor} mostrarFaltas={tentouConfirmar}
+                      onContar={podeContar ? linha => setContandoNoKit({ linha, opl: modalEmbalagem! }) : undefined} />
+                  </div>
+                )}
+                {/* o serial de cada item vai na linha dele (coluna Serial da separação, logo acima); esta caixa é só para serial de algo que NÃO está na lista (e guarda o texto de OPs antigas) */}
+                {conferencia.length > 0 && !ehVendaEnvioOp(modalEmbalagem) && (
+                  <div className="form-group">
+                    <label className="acn-label" htmlFor="alm-seriais">Outros números de série (de algo que não está na lista de separação){ehVendaComposta(modalEmbalagem) && !doTelecom ? ' — opcional' : ' — opcional se já informou nos itens'}</label>
+                    <textarea id="alm-seriais" className="acn-input" rows={2}
+                      value={embForm.seriais||''} onChange={e=>setEmbForm((f: ItemE)=>({...f, seriais:e.target.value}))}
+                      placeholder="Um por linha" />
+                  </div>
+                )}
+              </section>
+
+              {/* 2 — Embalar: os volumes (peso e medidas) e as observações */}
+              <section className="acn-alm-etapa" id="alm-bloco-embalar" aria-label="Embalar">
+                <CabecaDoPasso passo={passosEmb[1]} complemento={embForm.frete_responsavel === 'FOB' && modalEmbalagem.saida_conjunta_id ? '(espera a saída conjunta)' : embForm.frete_responsavel === 'FOB' ? '(segue direto para a liberação comercial)' : embForm.frete_responsavel === 'CIF' ? '(vai para a cotação de frete)' : undefined} />
+                {/* 4.3 (15/12/2026): numa venda com várias unidades iguais (OP /NN), a próxima unidade oferece repetir peso e medidas da que acabou de ser embalada */}
+                {ultimaEmb && serveParaARepeticao(ultimaEmb, modalEmbalagem.opl) && (
+                  <div className="acn-alm-repetir">
+                    <Botao pequeno icone={mdiContentCopy} data-teste="repetir-embalagem" disabled={gravandoEmb} onClick={repetirEmbalagem}>{textoDoBotao(ultimaEmb)}</Botao>
+                  </div>
+                )}
+                {/* 03/11/2026: uma linha por volume. O total, a contagem e as medidas do maior volume saem daqui (VolumesDaEmbalagem.ts) */}
+                {caixasDoForm(embForm).map((c, i, lista) => {
+                  const muda = (k: string, v: unknown) => setEmbForm((f) => ({ ...f, caixas: caixasDoForm(f).map((x, j) => j === i ? { ...x, [k]: v } : x) }));
+                  const rot = lista.length > 1 ? ` do volume ${i + 1}` : '';
+                  return (
+                    <div key={i} className="acn-alm-grade5">
+                      <div className="form-group">
+                        <label className="acn-label" htmlFor={`alm-peso-${i}`}>{`Peso${rot} (kg) *`}</label>
+                        <input id={`alm-peso-${i}`} className="acn-input" data-enter="volume" inputMode="decimal" onKeyDown={aoEnterNoCampo} value={c.peso || ''} onChange={e => muda('peso', e.target.value)} placeholder="Ex: 12,5" />
+                      </div>
+                      <div className="form-group">
+                        <label className="acn-label" htmlFor={`alm-alt-${i}`}>Altura (cm) *</label>
+                        <input id={`alm-alt-${i}`} className="acn-input" data-enter="volume" inputMode="decimal" onKeyDown={aoEnterNoCampo} value={c.altura || ''} onChange={e => muda('altura', e.target.value)} />
+                      </div>
+                      <div className="form-group">
+                        <label className="acn-label" htmlFor={`alm-larg-${i}`}>Largura (cm) *</label>
+                        <input id={`alm-larg-${i}`} className="acn-input" data-enter="volume" inputMode="decimal" onKeyDown={aoEnterNoCampo} value={c.largura || ''} onChange={e => muda('largura', e.target.value)} />
+                      </div>
+                      <div className="form-group">
+                        <label className="acn-label" htmlFor={`alm-comp-${i}`}>Comprimento (cm) *</label>
+                        <input id={`alm-comp-${i}`} className="acn-input" data-enter="volume" inputMode="decimal" onKeyDown={aoEnterNoCampo} value={c.comprimento || ''} onChange={e => muda('comprimento', e.target.value)} />
+                      </div>
+                      <div className="form-group">
+                        {lista.length > 1 && <Botao variante="discreto" pequeno icone={mdiDeleteOutline} aria-label={`Tirar o volume ${i + 1}`} title={`Tirar o volume ${i + 1}`}
+                          onClick={() => setEmbForm((f) => ({ ...f, caixas: caixasDoForm(f).filter((_, j) => j !== i) }))} />}
+                      </div>
+                    </div>
+                  );
+                })}
+                <div className="acn-alm-volumes-rodape">
+                  <Botao pequeno icone={mdiPlus} onClick={() => setEmbForm((f) => ({ ...f, caixas: [...caixasDoForm(f), caixaVazia()] }))}>Adicionar volume</Botao>
+                  <span className="acn-ajuda">
+                    {(() => { const t = formComTotais(embForm); return `${t.volumes} volume(s)${t.peso_total ? ' · ' + t.peso_total.replace('.', ',') + ' kg no total' : ''}`; })()}
+                  </span>
+                </div>
+
+                <div className="form-group">
+                  <label className="acn-label" htmlFor="alm-obs">Observações</label>
+                  <textarea id="alm-obs" className="acn-input" rows={2}
+                    value={embForm.observacoes||''} onChange={e=>setEmbForm((f: ItemE)=>({...f, observacoes:e.target.value}))} />
+                </div>
+              </section>
+
+              {/* 3 — Fotos (opcionais) */}
+              <section className="acn-alm-etapa" id="alm-bloco-fotos" aria-label="Fotos">
+                <CabecaDoPasso passo={passosEmb[2]} complemento="(opcional)" />
+                <CampoFotosDoEnvio fotos={fotosEnvio} onChange={setFotosEnvio} desativado={salvandoEmb} semTitulo />
+              </section>
+
+              {/* 4 — Destino e frete: quem paga o frete e o endereço (recolhido quando está completo) */}
+              <section className="acn-alm-etapa" id="alm-bloco-destino" aria-label="Destino e frete">
+                <CabecaDoPasso passo={passosEmb[3]} complemento="(o endereço é do Comercial)" recolhido={destinoFechado} onAlternar={faltasEmb.some(f => f.bloco === 'destino') ? undefined : () => setDestinoEscolhido(destinoFechado)} />
+                {/* Quem paga o frete decide para onde esta OP vai daqui. Vinha
+                    respondido do Comercial, mas nem todo fluxo era perguntado —
+                    quando chega em branco, é aqui que se responde (24/09/2026). */}
+                <div id="alm-frete" className={'acn-quadro' + (embForm.frete_responsavel ? '' : ' tom-erro')}>
+                  <div className="acn-quadro-titulo">
+                    <Icone path={mdiTruckOutline} size={14} /> Frete * {!modalEmbalagem.frete_responsavel && (
+                      <span className="acn-txt-erro">— esta OP chegou sem resposta, informe agora</span>
+                    )}
+                  </div>
+                  <Chips ativo={embForm.frete_responsavel || ''} onChange={v => setEmbForm((f) => ({ ...f, frete_responsavel: v }))}
+                    itens={[
+                      { id: 'CIF', rotulo: 'CIF — a empresa paga' },
+                      { id: 'FOB', rotulo: 'FOB — o cliente paga' },
+                    ]} />
+                  <div className="acn-ajuda">
+                    {embForm.frete_responsavel === 'FOB' && modalEmbalagem.saida_conjunta_id
+                      ? 'Ao concluir, esta OP fica embalada esperando as outras OPs da saída conjunta e segue junto com elas para a liberação comercial — a Logística não coteia nada.'
+                      : embForm.frete_responsavel === 'FOB'
+                      ? 'Ao concluir, esta OP vai direto para a liberação comercial — a Logística não coteia nada.'
+                      : embForm.frete_responsavel === 'CIF'
+                      ? 'Ao concluir, nasce o pedido de frete para a Logística cotar.'
+                      : 'Sem essa resposta não dá para saber se a Logística precisa cotar o frete.'}
+                  </div>
+                </div>
+
+                {/* Endereço de entrega SÓ PARA CONSULTA (26/11/2026): quem preenche é o Comercial. Faltando algo, a embalagem trava e o botão avisa o vendedor da OP. */}
+                <div className="acn-ajuda">O endereço de entrega é preenchido pelo Comercial: aqui só se consulta.</div>
+                {(() => {
+                  const exige = exigeEnderecoCompleto(modalEmbalagem?.tipo_projeto, modalEmbalagem?.fluxo_entrega, embForm.frete_responsavel);
+                  const faltas = faltasDoEndereco(embForm, modalEmbalagem?.tipo_projeto, modalEmbalagem?.fluxo_entrega);
+                  const valorDe = (chave: string) => String(embForm[chave] || '').trim();
+                  const dado = (rotulo: string, chave: string, obrigatorio: boolean) => {
+                    const v = valorDe(chave);
+                    return (
+                      <div className="acn-alm-dado">
+                        <span className="acn-label">{rotulo}</span>
+                        <span className={'acn-alm-dado-valor' + (v ? '' : obrigatorio ? ' acn-alm-dado-falta' : ' acn-alm-dado-vazio')}>
+                          {v || (obrigatorio ? 'não informado' : '—')}
+                        </span>
+                      </div>
+                    );
+                  };
+                  // 4.1: com tudo certo o endereço fica recolhido (uma linha); falta algo = aberto, com o aviso ao Comercial
+                  if (destinoFechado) {
+                    const rua = [valorDe('destino_logradouro'), valorDe('destino_numero')].filter(Boolean).join(', ');
+                    const local = [valorDe('destino_cidade'), valorDe('destino_uf')].filter(Boolean).join(' / ');
+                    return (
+                      <div className="acn-alm-destino-resumo" data-teste="destino-resumo">
+                        <Icone path={mdiCheckCircleOutline} size={15} />
+                        <span><strong>{local || '—'}</strong> · CEP {valorDe('destino_cep') || '—'}{embForm.frete_responsavel === 'CIF' && rua ? ` · ${rua}` : ''}{embForm.frete_responsavel === 'CIF' && valorDe('destino_destinatario') ? ` · recebe: ${valorDe('destino_destinatario')}` : ''}</span>
+                      </div>
+                    );
+                  }
+                  return (
+                    <>
+                      <div className="acn-alm-grade-cep">
+                        {dado('CEP', 'destino_cep', true)}
+                        {dado('Cidade', 'destino_cidade', true)}
+                        {dado('UF', 'destino_uf', true)}
+                      </div>
+                      {embForm.frete_responsavel === 'CIF' && (
+                        <>
+                          <div className="acn-quadro-titulo acn-alm-secao">Endereço de entrega (a Logística cota o frete com ele)</div>
+                          <div className="acn-alm-grade-end">
+                            {dado('Rua', 'destino_logradouro', exige)}
+                            {dado('Número', 'destino_numero', exige)}
+                            {dado('Bairro', 'destino_bairro', exige)}
+                            {dado('Complemento', 'destino_complemento', exige)}
+                            {dado('Quem recebe', 'destino_destinatario', exige)}
+                            {dado('Telefone de quem recebe', 'destino_telefone', exige)}
+                          </div>
+                        </>
+                      )}
+                      {faltas.length > 0 ? (
+                        <div className="acn-alm-aviso-endereco" role="alert">
+                          <div>
+                            <strong>O endereço de entrega está incompleto ou com erro.</strong> Quem corrige é o Comercial (na edição da OP). Falta: {faltas.join('; ')}.
+                            {' '}Depois que corrigirem, feche e abra esta janela de novo para ler o endereço atualizado.
+                          </div>
+                          <div className="acn-alm-aviso-endereco-acao">
+                            <Botao pequeno variante="primario" icone={mdiBellOutline} disabled={avisoComercial.enviando || !!avisoComercial.feito} onClick={() => avisarOComercial(faltas)}>
+                              {avisoComercial.enviando ? 'Avisando…' : avisoComercial.feito ? 'Comercial avisado' : 'Avisar o Comercial'}
+                            </Botao>
+                            {avisoComercial.feito && <span className="acn-txt-ok">{avisoComercial.feito}</span>}
+                            {avisoComercial.erro && <span className="acn-txt-erro">{avisoComercial.erro}</span>}
+                          </div>
+                        </div>
+                      ) : (
+                        <p className="acn-ajuda acn-alm-aviso-leitura">Para corrigir qualquer dado do endereço, peça ao Comercial: ele altera na edição da OP.</p>
+                      )}
+                    </>
+                  );
+                })()}
+
+              </section>
             </div>
 
             <div className="acn-modal-rodape">
+              <LinhaDeFaltas faltas={faltasEmb} tentou={tentouConfirmar} onIr={f => irParaPasso(f.bloco, f.alvo)} />
               <Botao onClick={fecharEmbalagem} disabled={gravandoEmb}>Cancelar</Botao>
               <Botao variante="primario" icone={mdiPackageVariantClosed} disabled={gravandoEmb} onClick={confirmarEmbalagem}>
                 {/* o botão dizia sempre "solicitar frete", inclusive em OP FOB,

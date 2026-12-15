@@ -3150,6 +3150,47 @@ html body .acn-input.acn-opit-desc { width: 160px; flex-shrink: 0; }
 /* 4.3: a faixa do botão "Repetir a embalagem da unidade anterior", acima dos volumes */
 .acn-alm-repetir { display: flex; margin: 0 0 8px; }
 .acn-alm-repetir > .acn-b { max-width: 100%; white-space: normal; text-align: left; }
+/* 4.1 (15/12/2026): a janela de embalar em passos (Separar, Embalar, Fotos, Destino e frete): a faixa de passos que fica à vista ao rolar, o cabeçalho de cada passo, o resumo do destino
+   recolhido e a linha "Falta: …" do rodapé. Neutro até a pessoa tentar finalizar; depois o que falta fica vermelho (alerta é vermelho, mas a janela recém-aberta não grita). */
+.acn-alm-etapa { display: flex; flex-direction: column; gap: 12px; }
+html body .acn-alm-etapa > *, html body .acn-alm-etapa > .form-group { flex: 0 0 auto; }   /* ganha da base de 140 px que o celular dá a todo .form-group (responsivo.css): numa coluna ela virava altura */
+.acn-alm-emb [id^="alm-"] { scroll-margin-top: 76px; scroll-margin-bottom: 28px; }
+.acn-alm-passos { position: sticky; top: -16px; z-index: 3; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; margin: 0 -18px; padding: 10px 18px; background: var(--acn-surface); border-bottom: 1px solid var(--acn-line); }
+html body .acn-alm-passo:not(#acn) { display: flex; align-items: center; gap: 7px; min-width: 0; min-height: 40px; padding: 5px 9px; border: 1px solid var(--acn-line); border-radius: var(--acn-r2); background: var(--acn-surface-2); color: var(--acn-ink); font: 600 12px var(--acn-font); text-align: left; white-space: normal; cursor: pointer; }
+html body .acn-alm-passo:not(#acn):hover { border-color: var(--acn-brand); }
+.acn-alm-passo-num { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--acn-line); color: var(--acn-ink); font-size: 12px; font-weight: 700; }
+.acn-alm-passo-rot { min-width: 0; overflow-wrap: anywhere; line-height: 1.2; }
+.acn-alm-passo-info { margin-left: auto; flex: none; font-size: 11px; font-weight: 600; color: var(--acn-muted); }
+html body .acn-alm-passo[data-estado="pronto"]:not(#acn) { border-color: var(--acn-ok); background: var(--acn-ok-soft); }
+.acn-alm-passo[data-estado="pronto"] .acn-alm-passo-num { background: none; color: var(--acn-ok); }
+.acn-alm-passo[data-estado="pronto"] .acn-alm-passo-info { color: var(--acn-ok); }
+html body .acn-alm-passo[data-estado="opcional"]:not(#acn) { border-style: dashed; }
+html body .acn-alm-passo[data-falta="sim"]:not(#acn) { border-color: var(--acn-bad); background: var(--acn-bad-soft); }
+.acn-alm-passo[data-falta="sim"] .acn-alm-passo-num { background: var(--acn-bad); color: #fff; }
+.acn-alm-passo[data-falta="sim"] .acn-alm-passo-info { color: var(--acn-bad); }
+.acn-alm-passo-cab { display: flex; align-items: center; gap: 8px; }
+.acn-alm-num { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 20px; height: 20px; border-radius: 50%; background: var(--acn-brand); color: #fff; font-size: 11px; font-weight: 700; letter-spacing: 0; }
+.acn-alm-num[data-estado="pronto"] { background: var(--acn-ok); }
+.acn-alm-passo-titulo { min-width: 0; overflow-wrap: anywhere; }
+.acn-alm-passo-compl { text-transform: none; letter-spacing: 0; font-weight: 400; color: var(--acn-muted); }
+html body .acn-alm-passo-alterna:not(#acn) { margin-left: auto; display: inline-flex; align-items: center; gap: 3px; padding: 2px 6px; border: 0; background: none; color: var(--acn-brand-ink); font: 600 12px var(--acn-font); text-transform: none; letter-spacing: 0; white-space: nowrap; cursor: pointer; }
+.acn-alm-destino-resumo { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border: 1px solid var(--acn-line); border-radius: var(--acn-r2); background: var(--acn-surface-2); font-size: 13px; overflow-wrap: anywhere; }
+.acn-alm-destino-resumo > svg { flex: none; margin-top: 1px; color: var(--acn-ok); }
+.acn-alm-emb .acn-modal-rodape { flex-wrap: wrap; align-items: center; }
+.acn-alm-falta-linha { flex: 1 1 260px; margin-right: auto; align-self: center; font-size: 12px; line-height: 1.5; color: var(--acn-muted); overflow-wrap: anywhere; }
+.acn-alm-falta-ok { color: var(--acn-ok); font-weight: 600; }
+html body .acn-alm-falta-linha.acn-txt-erro { color: var(--acn-bad); }   /* depois da tentativa de finalizar: vermelho (ganha da cor neutra da linha) */
+body.dark .acn-alm-falta-linha.acn-txt-erro { color: #fca5a5; }
+html body .acn-alm-falta-item:not(#acn) { padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-decoration: underline; text-underline-offset: 2px; white-space: normal; text-align: left; cursor: pointer; }
+@media (max-width: 640px) {
+  .acn-alm-passos { gap: 4px; padding: 8px 12px; margin: 0 -18px; }
+  /* no celular o número e o nome ficam na mesma linha e o "1 falta" embaixo: a faixa que fica presa no topo ocupa pouco da tela */
+  html body .acn-alm-passo:not(#acn) { display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "num rot" "info info"; align-items: center; column-gap: 5px; row-gap: 1px; padding: 4px 6px; }
+  .acn-alm-passo-num { grid-area: num; width: 18px; height: 18px; font-size: 11px; }
+  .acn-alm-passo-rot { grid-area: rot; font-size: 11px; }
+  .acn-alm-passo-info { grid-area: info; margin-left: 0; }
+  .acn-alm-falta-linha { flex-basis: 100%; order: -1; }
+}
 .acn-opit-peq { margin-left: 4px; font-size: 11px; color: var(--acn-muted); }
 .acn-opit-peq.aviso { color: var(--acn-warn); }
 .acn-opit-peq.bloco { display: block; margin-left: 0; }

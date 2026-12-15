@@ -143,7 +143,7 @@ async function almoxarifado() {
     confere('a OP do grupo que falta embalar tem EMBALAR', abriu);
     await page.waitForSelector('.acn-alm-emb', { timeout: 20000 }); await espera(800);
     const jan = await page.evaluate(() => ({ texto: document.querySelector('.acn-alm-emb').innerText, botoes: [...document.querySelectorAll('.acn-alm-emb .acn-modal-rodape button')].map(b => b.innerText.trim()) }));
-    confere('a janela avisa a saída conjunta e que a FOB espera o grupo', jan.texto.includes('Saída conjunta:') && jan.texto.includes('fica embalada esperando o grupo') && !jan.texto.includes('vai direto para a liberação') && jan.texto.toUpperCase().includes('EMBALAGEM (ESPERA A SAÍDA CONJUNTA)'), jan.texto.slice(0, 600));
+    confere('a janela avisa a saída conjunta e que a FOB espera o grupo', jan.texto.includes('Saída conjunta:') && jan.texto.includes('fica embalada esperando o grupo') && !jan.texto.includes('vai direto para a liberação') && jan.texto.toUpperCase().includes('EMBALAR (ESPERA A SAÍDA CONJUNTA)'), jan.texto.slice(0, 600));
     confere('o botão diz que espera a saída conjunta', jan.botoes.some(b => b.includes('Finalizar (espera a saída conjunta)')), jan.botoes);
     await page.screenshot({ path: path.join(FOTOS, 'saida-conjunta-4-embalar.png') });
     const campos = await page.$$('.acn-alm-emb input:not([type=file]):not([readonly])');

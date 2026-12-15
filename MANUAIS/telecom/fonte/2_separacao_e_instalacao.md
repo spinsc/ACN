@@ -38,10 +38,14 @@
 
 **Passo a passo (OP de envio de material):**
 
-1. Clique em **EMBALAR E ENVIAR**.
-2. Informe volumes, peso e medidas de cada volume, e confira o endereço (o **endereço de entrega é do Comercial**: você só consulta; se faltar algo, use **Avisar o Comercial**).
-3. Se quiser, clique em **Anexar fotos** (**Fotos da mercadoria**, opcional, até 10): elas ficam guardadas na OP.
-4. Confirme: o pedido de frete vai para a Logística.
+1. Clique em **EMBALAR E ENVIAR**. A janela tem **quatro passos**, numa faixa que fica presa no alto enquanto você rola: **1 Separar**, **2 Embalar**, **3 Fotos** e **4 Destino e frete**. Cada passo mostra **ok** quando está completo ou **quantas coisas faltam**; clique num passo para ir até ele.
+2. **Separar:** confira a lista de separação (quando há) e informe o **número de série** de pelo menos um item da lista, ou em **Outros números de série**.
+3. **Embalar:** informe volumes, peso e medidas de cada volume e, se quiser, as observações.
+4. **Fotos** (opcional, até 10): clique em **Anexar fotos**; elas ficam guardadas na OP.
+5. **Destino e frete:** responda **quem paga o frete** (CIF ou FOB) e confira o endereço (o **endereço de entrega é do Comercial**: você só consulta; se faltar algo, use **Avisar o Comercial**). Com o endereço completo ele fica **recolhido** numa linha só (**Ver o destino** abre, **Recolher** fecha); se falta algo ele já vem aberto.
+6. Confirme: o pedido de frete vai para a Logística.
+
+**O que falta:** ao lado do botão de confirmar, a linha **Falta: …** diz o que ainda impede de finalizar (por exemplo, *número de série · peso do volume 1 · quem paga o frete*). **Clique num item da linha** e a janela rola até o campo. Antes da primeira tentativa a linha é cinza; se você clicar em Finalizar com algo faltando, **nada é gravado**: o sistema mostra o aviso, leva você ao campo e a linha fica vermelha.
 
 **Várias unidades iguais (lote):** ao embalar a próxima unidade da **mesma venda**, aparece acima dos volumes o botão **Repetir a embalagem da OP …** (com o resumo: volumes e peso). Ele copia só o **peso e as medidas** dos volumes; a série, as observações e as fotos são de cada unidade. Se você já digitou volumes, o sistema pergunta antes de substituir. A embalagem lembrada vale só nesta sessão do navegador e por 12 horas.
 

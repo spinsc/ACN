@@ -45,7 +45,7 @@ function Miniatura({ arquivo }: { arquivo: File }) {
 }
 
 /** O campo das janelas de embalagem e de complemento: as fotos escolhidas só sobem quando o envio é registrado. */
-export function CampoFotosDoEnvio({ fotos, onChange, desativado }: { fotos: File[]; onChange: (lista: File[]) => void; desativado?: boolean }) {
+export function CampoFotosDoEnvio({ fotos, onChange, desativado, semTitulo }: { fotos: File[]; onChange: (lista: File[]) => void; desativado?: boolean; semTitulo?: boolean }) {
   const campo = useRef<HTMLInputElement>(null);
   const [recusas, setRecusas] = useState<string[]>([]);
   const escolher = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -56,7 +56,8 @@ export function CampoFotosDoEnvio({ fotos, onChange, desativado }: { fotos: File
   };
   return (
     <div className="acn-fenv" data-teste="fotos-do-envio">
-      <div className="acn-quadro-titulo">Fotos da mercadoria (opcional)</div>
+      {/* 4.1 (15/12/2026): na janela de embalar o título é o do passo "Fotos", então o campo vem sem o dele */}
+      {!semTitulo && <div className="acn-quadro-titulo">Fotos da mercadoria (opcional)</div>}
       <input ref={campo} type="file" accept="image/*" multiple hidden onChange={escolher} aria-label="Fotos da mercadoria enviada" />
       <Botao pequeno icone={mdiCameraOutline} disabled={desativado || fotos.length >= MAXIMO_DE_FOTOS} onClick={() => campo.current?.click()}>Anexar fotos</Botao>
       <div className="acn-ajuda">Até {MAXIMO_DE_FOTOS} fotos. Quem fotografa pelo celular também pode incluir depois, abrindo a OP.</div>
