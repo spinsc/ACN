@@ -300,6 +300,10 @@
     "mudancas": [
       {
         "data": "2026-12-15",
+        "texto": "Separação sem alarme falso: o item que ainda está em zero deixou de ficar âmbar e vermelho antes de você agir; âmbar e o pedido de motivo só quando você separa menos ou mais do que a lista pede, e o vermelho dos itens em zero só depois de tentar confirmar o kit. Na embalagem de várias unidades iguais, o botão Repetir a embalagem da OP anterior copia peso e medidas. A tecla / leva o cursor à busca da fila e, no tablet e no celular, as caixinhas e os campos ficaram maiores. Sem foto nova."
+      },
+      {
+        "data": "2026-12-15",
         "texto": "Reabrir meu kit: quem fechou o kit e viu um erro reabre a OP, com o motivo, enquanto o PCP e a instalação ainda não pegaram a OP; ela volta para a fila com a separação como estava e o PCP é avisado. Fica no fim da aba Separação e envio (Reabrir um kit que já fechei). Sem foto nova."
       },
       {

@@ -30,6 +30,7 @@ import { agruparEmArvore, temFilhos } from './BomEmArvore';
 import { conferenciaPorItem, listaPorItem } from './ItensAgrupados';
 import Icone from './Icone';
 import { mdiPackageVariantClosed, mdiArrowDown, mdiClipboardTextOutline, mdiClose, mdiToolboxOutline, mdiAutoFix, mdiPrinterOutline, mdiDeleteSweepOutline } from '@mdi/js';
+import { resumoDaSeparacao, estadoDaSeparacao, pedeExplicacaoJa, dicaDaObservacao, observacaoEmFalta } from './SeparacaoNeutra';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
@@ -578,7 +579,8 @@ export const situacaoDaLinha = (l: Livre, saldos: Livre = {}) => {
 // `semEstoque` (22/10/2026): o Telecom usa o mesmo checklist, mas ainda não tem estoque — o texto de rodapé não pode prometer baixa
 // `comSerial` (23/10/2026): cada linha ganha o seu campo de serial (kiting e embalagem de envio); sem ele a tabela é a de sempre
 // `opl` (27/10/2026): com a OP à mão o cabeçalho ganha o botão "Imprimir lista" (item, código e quantidade a separar — ListaDeSeparacao.ts); `setor` é o nome que sai no papel
-export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = false, comSerial = false, opl = null, setor = 'Almoxarifado', onContar }: { linhas: Livre[]; onChange: (v: Livre[]) => void; saldos?: Livre; semEstoque?: boolean; comSerial?: boolean; opl?: Opl | null; setor?: string; onContar?: (linha: Livre) => void }) {
+// 15/12/2026 (Almoxarifado, 4.4): `mostrarFaltas` liga o vermelho nos itens em zero sem motivo; a tela o liga DEPOIS de uma tentativa de confirmar o kit (SeparacaoNeutra.ts)
+export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = false, comSerial = false, opl = null, setor = 'Almoxarifado', onContar, mostrarFaltas = false }: { linhas: Livre[]; onChange: (v: Livre[]) => void; saldos?: Livre; semEstoque?: boolean; comSerial?: boolean; opl?: Opl | null; setor?: string; onContar?: (linha: Livre) => void; mostrarFaltas?: boolean }) {
   // onde cada item fica na prateleira (só no Almoxarifado: o setor sem estoque não usa). Leitura antes do retorno abaixo: gancho não pode ficar depois dele
   const { locais, erro: erroLocais } = useLocaisDosItens((linhas || []).map(l => l.item_id as string | null | undefined), !semEstoque);
   // Onda 1, item 1.8: o leitor repete fácil a mesma peça (aviso na hora), e o cursor já começa no primeiro serial (os ganchos ficam antes do retorno abaixo)
@@ -588,16 +590,16 @@ export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = fal
   if (!linhas?.length) return null;
   const set = (i: number, patch: Livre) => onChange(linhas.map((l, j) => j === i ? { ...l, ...patch } : l));
   const div = divergencias(linhas).length;
-  const prontas = linhas.filter(l => num(l.separado) >= num(l.planejado) && num(l.planejado) > 0).length;
-  const tudo = prontas === linhas.length;
+  const resumo = resumoDaSeparacao(linhas);   // 4.4: o que está em zero é "ainda não separado" (neutro); âmbar e vermelho só na separação parcial ou a mais
+  const { prontas, tudo } = resumo;
   const marcarTudo = (ligar: boolean) => onChange(linhas.map(l => {
     if (!ligar) return { ...l, separado: 0 };
     return situacaoDaLinha(l, saldos).semSaldo ? l : { ...l, separado: num(l.planejado) };
   }));
   return (
-    <div ref={raizDoKit} className={'acn-quadro acn-opit-quadro ' + (tudo ? 'tom-ok' : 'pendente')}>
+    <div ref={raizDoKit} className={['acn-quadro acn-opit-quadro', resumo.quadro].filter(Boolean).join(' ')}>
       <div className="acn-opit-cab entre">
-        <div className={'acn-opit-tit ' + (tudo ? 'ok' : 'atencao')}>
+        <div className={'acn-opit-tit ' + resumo.titulo}>
           <Icone path={mdiPackageVariantClosed} size={15} />Separação — {prontas} de {linhas.length} {tudo ? 'itens separados' : 'itens separados, faltam ' + (linhas.length - prontas)}
         </div>
         <span className="acn-opit-acoes">
@@ -628,10 +630,11 @@ export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = fal
             );
             const difere = num(l.separado) !== num(l.planejado);
             const marcado = num(l.separado) > 0;
+            const avisoDaLinha = pedeExplicacaoJa(estadoDaSeparacao(l));   // 4.4: só parcial e a mais; o item em zero é neutro
             const st = situacaoDaLinha(l, saldos);
             const travado = st.semSaldo && !marcado;
             return (
-              <tr key={i} className={[travado ? 'travado' : difere ? 'difere' : '', filha ? 'filha' : ''].filter(Boolean).join(' ') || undefined}>
+              <tr key={i} className={[travado ? 'travado' : avisoDaLinha ? 'difere' : '', filha ? 'filha' : ''].filter(Boolean).join(' ') || undefined}>
                 <td className="chk">
                   <input type="checkbox" checked={!difere && marcado} disabled={travado} className="acn-opit-chk"
                     aria-label={`Separar ${l.nome}`}
@@ -650,8 +653,8 @@ export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = fal
                 </td>
                 <td className="dir sem-quebra" title={l.ocorrencias > 1 ? `Soma de ${l.ocorrencias} linhas da BOM${l.instala?.length ? ` — instala: ${l.instala.join(', ')}` : ''}` : undefined}>{fmtQ(l.planejado)} {l.unidade}</td>
                 <td className="dir" data-rot="Separado">
-                  <input type="number" min="0" step="any" value={l.separado} aria-label={`Separado de ${l.nome}`}
-                    className={'acn-input acn-opit-sep' + (difere ? ' difere' : '')}
+                  <input type="number" inputMode="decimal" min="0" step="any" value={l.separado} aria-label={`Separado de ${l.nome}`}
+                    className={'acn-input acn-opit-sep' + (avisoDaLinha ? ' difere' : '')}
                     onChange={e => set(i, { separado: e.target.value })} />
                 </td>
                 {comSerial && (
@@ -677,8 +680,8 @@ export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = fal
                   </td>
                 )}
                 <td data-rot="Observação">
-                  <input value={l.obs || ''} placeholder={difere ? 'Obrigatório: por que mudou?' : ''} aria-label={`Observação de ${l.nome}`}
-                    className={'acn-input acn-opit-obs' + (difere && !String(l.obs || '').trim() ? ' falta' : '')}
+                  <input value={l.obs || ''} placeholder={dicaDaObservacao(l, { tentouConfirmar: mostrarFaltas })} aria-label={`Observação de ${l.nome}`}
+                    className={'acn-input acn-opit-obs' + (observacaoEmFalta(l, { tentouConfirmar: mostrarFaltas }) ? ' falta' : '')}
                     onChange={e => set(i, { obs: e.target.value })} />
                 </td>
               </tr>

@@ -1621,6 +1621,7 @@ export function BuscaOplInput({ busca, setBusca, placeholder = 'Buscar por OP, c
         value={busca}
         onChange={e => setBusca(e.target.value)}
         placeholder={placeholder}
+        data-busca-fila
         className="acn-ats-busca-campo"
       />
       {busca && (

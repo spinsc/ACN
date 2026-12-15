@@ -3097,6 +3097,11 @@ body.dark .acn-crm-ab-min-txt { color: #e2e8f0; }
 .acn-opit-tit.ok { color: var(--acn-ok); }
 .acn-opit-tit.atencao { color: var(--acn-warn); }
 .acn-opit-acoes { display: flex; gap: 6px; margin-left: auto; }
+/* Onda 4 (4.2): no celular o cabeçalho da separação (título + "Imprimir lista" + "marcar tudo") quebra linha em vez de empurrar o botão para fora do quadro */
+@media (max-width: 640px) {
+  .acn-opit-cab.entre { flex-wrap: wrap; }
+  .acn-opit-cab.entre .acn-opit-acoes { flex-wrap: wrap; margin-left: 0; }
+}
 .acn-opit-fim { margin-left: auto; }
 .acn-opit-aviso { font-size: 12px; color: var(--acn-info); }
 /* alerta "isto parece o total do lote" (16/10/2026): é um aviso, não uma informação — âmbar, como os outros avisos de atenção */
@@ -3136,6 +3141,15 @@ html body .acn-input.acn-opit-desc { width: 160px; flex-shrink: 0; }
 .acn-opit-tabela tr.travado { background: var(--acn-bad-soft); }
 .acn-opit-chk { width: 16px; height: 16px; cursor: pointer; }
 .acn-opit-chk:disabled { cursor: not-allowed; }
+/* Onda 4 (4.2, 15/12/2026): no toque (tablet e celular, de dedo) a caixinha de separar é maior e a célula dela vira alvo de toque de ~40 px */
+@media (hover: none) and (pointer: coarse) {
+  html body .acn-opit-tabela input.acn-opit-chk { width: 26px; height: 26px; }   /* ganha da regra de 20 px do responsivo.css para caixinhas */
+  html body .acn-opit-tabela td.chk { min-width: 44px; text-align: center; }
+  html body .acn-input.acn-opit-sep { min-height: 40px; }
+}
+/* 4.3: a faixa do botão "Repetir a embalagem da unidade anterior", acima dos volumes */
+.acn-alm-repetir { display: flex; margin: 0 0 8px; }
+.acn-alm-repetir > .acn-b { max-width: 100%; white-space: normal; text-align: left; }
 .acn-opit-peq { margin-left: 4px; font-size: 11px; color: var(--acn-muted); }
 .acn-opit-peq.aviso { color: var(--acn-warn); }
 .acn-opit-peq.bloco { display: block; margin-left: 0; }

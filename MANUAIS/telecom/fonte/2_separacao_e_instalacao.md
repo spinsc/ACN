@@ -20,6 +20,10 @@
 
 **Leitor de código de barras:** com o cursor num campo de série, cada leitura já passa para o **campo seguinte**. Série repetida aparece em vermelho na hora. Na janela de embalar o mesmo vale para as séries e para o peso e as medidas.
 
+**O que cada cor quer dizer na separação:** o item que ainda está em **zero** não pinta nada (é "ainda não separado"). A linha fica **âmbar** e a observação pede o motivo na hora quando você separa **menos** ou **mais** do que a lista pede. Se você tentar confirmar o kit com itens em zero sem explicar, a observação desses itens fica **vermelha**: escreva por que não foram separados (ou separe). No tablet e no celular a caixinha de separar é maior, para o dedo.
+
+**Atalho da busca:** a tecla **/** leva o cursor à busca da fila (não vale enquanto você digita num campo, com uma janela aberta ou com Ctrl).
+
 **O que acontece:** o kit fecha e a OP segue para o PCP liberar a produção. **O Telecom não tem estoque por enquanto:** nada é conferido nem dá baixa na prateleira.
 
 **Errei o kit, e agora?** Fechou o kit e viu um erro (item trocado, série errada)? Enquanto o PCP e a instalação ainda não pegaram a OP, ela volta para a sua fila **sem pedir nada ao PCP**: no fim da aba **Separação e envio**, clique em **Reabrir um kit que já fechei**, ache a OP e use **Reabrir meu kit**. O sistema pede o **motivo** (obrigatório), a OP volta para a fila com a separação **como estava** (itens, quantidades e séries) e o **PCP é avisado** na caixa de Menções. A lista mostra os kits fechados nos últimos 7 dias; **Mostrar todos** traz os mais antigos. Não reabre a OP que já está em instalação, a pausada pelo Comercial, a que está numa saída conjunta e a OP mista (dividida entre os setores): para essas, use **Devolver** ao PCP.
@@ -38,6 +42,8 @@
 2. Informe volumes, peso e medidas de cada volume, e confira o endereço (o **endereço de entrega é do Comercial**: você só consulta; se faltar algo, use **Avisar o Comercial**).
 3. Se quiser, clique em **Anexar fotos** (**Fotos da mercadoria**, opcional, até 10): elas ficam guardadas na OP.
 4. Confirme: o pedido de frete vai para a Logística.
+
+**Várias unidades iguais (lote):** ao embalar a próxima unidade da **mesma venda**, aparece acima dos volumes o botão **Repetir a embalagem da OP …** (com o resumo: volumes e peso). Ele copia só o **peso e as medidas** dos volumes; a série, as observações e as fotos são de cada unidade. Se você já digitou volumes, o sistema pergunta antes de substituir. A embalagem lembrada vale só nesta sessão do navegador e por 12 horas.
 
 > **Atenção:** ao **clicar fora** da janela de **embalar** ou da do **kit**, ela fecha; se você digitou ou mudou algo (volumes, peso, medidas, seriais, fotos), o sistema pergunta antes. Na janela do kit a pergunta oferece **Salvar e fechar** (salva a separação); o **Cancelar** continua perguntando antes de descartar. Se o pedido de frete **não abrir**, aparece uma **faixa vermelha** no alto da tela, com **Tentar de novo**: a OP já está esperando a cotação, então não deixe passar.
 

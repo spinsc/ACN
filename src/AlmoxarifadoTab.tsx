@@ -48,6 +48,9 @@ import { CampoFotosDoEnvio, enviarFotosDoEnvio } from './FotosDoEnvio';
 import { formatarCep, soDigitosCep, cepComFormatoValido, consultarCep } from './Cep';
 import { faltasDoEndereco, avisarComercialDoEndereco } from './EnderecoDoComercial';
 import { caixaVazia, caixasDoForm, formComTotais, validarCaixas, descricaoDasCaixas } from './VolumesDaEmbalagem';
+// Onda 4 (15/12/2026): repetir a embalagem da unidade anterior do lote (4.3) e o atalho "/" da busca (4.2)
+import { lerGuardada, guardarDepoisDeEmbalar, serveParaARepeticao, caixasParaRepetir, embalagemJaMexida, textoDoBotao, type EmbalagemGuardada } from './UltimaEmbalagem';
+import { deveFocarABusca } from './AtalhoDaBusca';
 import { normalizarBusca } from './SearchUtils';
 import { explicarErroDoBanco } from './ErroDoBanco';
 // Onda 0 do plano do Almoxarifado (11/12/2026): proteger o trabalho e o estoque; as regras puras moram em AlmoxarifadoSeguro.ts
@@ -64,7 +67,7 @@ import {
   mdiToolboxOutline, mdiPackageVariantClosed, mdiArrowULeftTop, mdiEyeOutline, mdiLinkVariant, mdiTrayArrowDown,
   mdiCloseCircleOutline, mdiAlertOutline, mdiChevronUp, mdiChevronDown, mdiTruckOutline, mdiClose, mdiNumeric,
   mdiContentSaveOutline, mdiCheckCircleOutline, mdiSendOutline, mdiPlus, mdiDeleteOutline, mdiAccountWrenchOutline,
-  mdiBellOutline, mdiClipboardCheckOutline, mdiFormatListChecks, mdiWarehouse, mdiInboxArrowDownOutline, mdiHistory,
+  mdiBellOutline, mdiClipboardCheckOutline, mdiFormatListChecks, mdiWarehouse, mdiInboxArrowDownOutline, mdiHistory, mdiContentCopy,
 } from '@mdi/js';
 import type { Opl } from './OpTipo';
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, aberta pelo botão do Almoxarifado (importação preguiçosa que não divide o pacote: ver o comentário do AcnTabShared)
@@ -210,7 +213,19 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
 
   // 6.1 (14/12/2026, escolha do Matheus): a cada 1 minuto (era 30 s; há uma pessoa só no Almoxarifado, e cada ação relê na hora) e só as OPs que mudaram (FilaLeve.ts)
   useEffect(() => { fetchAll(); const t = intervaloVisivel(()=>fetchAll(true, true),60000); return ()=>clearInterval(t); }, []);
-  useEffect(() => { if (!doTelecom) fetchSolicitacoes(); }, []);   // reposição de estoque é do Almoxarifado
+  useEffect(() => { if (!doTelecom) fetchSolicitacoes(); }, []);
+  // 4.2 (15/12/2026): a barra "/" leva o cursor à busca da fila (nunca digitando num campo, com janela aberta ou com Ctrl/Alt/Cmd: ver AtalhoDaBusca.ts)
+  useEffect(() => {
+    const aoTeclar = (e: KeyboardEvent) => {
+      const alvo = e.target as HTMLElement | null;
+      if (!deveFocarABusca({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, defaultPrevented: e.defaultPrevented, alvoTag: alvo?.tagName, alvoEditavel: !!alvo?.isContentEditable, janelaAberta: !!document.querySelector('.modal-overlay, [role="dialog"]') })) return;
+      const campo = document.querySelector<HTMLInputElement>('input[data-busca-fila]');
+      if (!campo || campo.offsetParent === null) return;   // a busca não está à vista (outra aba da tela): a barra segue como sempre
+      e.preventDefault(); campo.focus(); campo.select();
+    };
+    document.addEventListener('keydown', aoTeclar);
+    return () => document.removeEventListener('keydown', aoTeclar);
+  }, []);   // reposição de estoque é do Almoxarifado
 
   // Etapa 7.50: leitura que falha não pode parecer "nenhuma OP aguardando" nem "nenhuma solicitação ainda"
   const [erroLeitura, setErroLeitura] = useState('');
@@ -481,6 +496,10 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const gravandoEmb = salvandoEmb || ocupado('embalar');
   // 07/12/2026: fotos da mercadoria (opcionais). Sobem só depois de o envio estar registrado: foto que falha nunca trava a embalagem.
   const [fotosEnvio, setFotosEnvio] = useState<File[]>([]);
+  // 4.4 (15/12/2026): o vermelho nos itens que ficaram em zero só acende DEPOIS de uma tentativa de confirmar o kit (SeparacaoNeutra.ts)
+  const [tentouConfirmar, setTentouConfirmar] = useState(false);
+  // 4.3 (15/12/2026): a última embalagem confirmada de uma unidade do mesmo lote, oferecida na próxima (UltimaEmbalagem.ts)
+  const [ultimaEmb, setUltimaEmb] = useState<EmbalagemGuardada | null>(null);
   const subirFotosDoEnvio = async (o: Opl, rotulo?: string) => {
     if (!fotosEnvio.length) return;
     const falha = await enviarFotosDoEnvio({ id: o.id, opl: o.opl }, fotosEnvio, { setor, usuario: currentUser, rotulo });
@@ -610,6 +629,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     retratoEmb.current = retratoDaEmbalagem(linhas, formInicial, 0);
     setAvisoComercial({ enviando: false, feito: '', erro: '' });
     setFotosEnvio([]);
+    setTentouConfirmar(false);
+    setUltimaEmb(lerGuardada());
     setModalEmbalagem(opl);
   };
 
@@ -618,6 +639,13 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     if (retratoDaEmbalagem(conferencia, embForm, fotosEnvio.length) !== retratoEmb.current
       && !await confirmar('Fechar sem gravar?\n\nO que foi digitado nesta janela (volumes, peso, medidas, seriais, observações, fotos) será perdido.')) return;
     setModalEmbalagem(null);
+  };
+
+  /** 4.3: põe na janela o peso e as medidas da embalagem anterior do lote. Se a pessoa já digitou algo, pergunta antes (não se sobrescreve o que ela começou). Só os volumes: série, observação e fotos são de cada unidade. */
+  const repetirEmbalagem = async () => {
+    if (!ultimaEmb) return;
+    if (embalagemJaMexida(caixasDoForm(embForm)) && !await confirmar('Já há volumes digitados nesta janela.\n\nSubstituir pelos da embalagem da OP ' + ultimaEmb.opl + '?')) return;
+    setEmbForm((f) => ({ ...f, caixas: caixasParaRepetir(ultimaEmb) }));
   };
 
   /** A OP FOB da saída conjunta acabou de ser embalada (a embalagem já está gravada): avisa o banco, que a deixa esperando o grupo, ou solta o grupo inteiro se era a última.
@@ -705,6 +733,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       setSalvandoEmb(false);
       if (baixaFalhou(baixaEmb)) mostrarAviso(avisoDaBaixa(baixaEmb, opl!.opl), 'erro');
       alert(`Parte do ${setor} registrada. A OP ${opl!.opl} sai da sua fila e espera o ${outro}; o frete único abre quando ele terminar.`);
+      guardarDepoisDeEmbalar(opl!.opl, caixasDoForm(embForm));   // 4.3
       setModalEmbalagem(null); fetchAll();
       return;
     }
@@ -773,6 +802,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     else if (seguraNoGrupo) mostrarAviso(fraseDoGrupo, fraseDoGrupo.startsWith('A embalagem') ? 'erro' : 'ok');
     else if (freteComCliente) alert(`Última parte registrada. Frete por conta do cliente — OP ${opl!.opl} liberada direto para o Comercial.`);
     else alert(`Última parte registrada. Solicitação de frete único aberta para a Logística cotar (OP ${opl!.opl}): ${volumesTotal || 1} volume(s), ${fmtN(pesoTotal)} kg.`);
+    guardarDepoisDeEmbalar(opl!.opl, caixasDoForm(embForm));   // 4.3
     setModalEmbalagem(null); fetchAll();
   };
 
@@ -850,7 +880,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     if (faltaVolume) { mostrarAviso(faltaVolume, 'atencao'); return; }
     const erroConf = validarConferencia(conferencia);
     // texto montado na hora, sempre uma pendência de preenchimento: tom explícito (29/09/2026)
-    if (erroConf) { mostrarAviso(erroConf, 'atencao'); return; }
+    if (erroConf) { setTentouConfirmar(true); mostrarAviso(erroConf, 'atencao'); return; }
     // Endereço de entrega (26/11/2026): é do Comercial. Falta CEP, cidade ou UF (ou o CEP não vale) = a embalagem trava e o Almoxarifado/Telecom avisa o vendedor pelo botão da janela.
     const faltasCep = faltasDoEndereco({ destino_cep: f.destino_cep, destino_cidade: f.destino_cidade, destino_uf: f.destino_uf, frete_responsavel: 'FOB' });
     if (faltasCep.length) {
@@ -1094,6 +1124,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     else if (irDireto) { alert(`Embalagem registrada. Frete por conta do cliente — OP ${opl!.opl} liberada direto para o Comercial.`); }
     else if (semPedidoDeFrete) { alert(`Última remessa registrada, mas ainda há frete de remessa anterior em aberto — a OP ${opl!.opl} espera ele sair para seguir para o Comercial.`); }
     else { alert(`Embalagem registrada. Solicitação de frete aberta para a Logística cotar (OP ${opl!.opl}).`); }
+    guardarDepoisDeEmbalar(opl!.opl, caixasDoForm(embForm));   // 4.3: a próxima unidade da mesma venda oferece repetir esta embalagem
     setModalEmbalagem(null);
     fetchAll();
   });
@@ -1157,6 +1188,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const linhas = ehKitDividido(opl) && doTelecom ? [] : conferenciaInicial(opl);
     setConferencia(linhas);
     setSaldosKit({});
+    setTentouConfirmar(false);
     setSeriaisKitForm(seriaisOutrosDaOp(opl));   // o serial de cada item volta na própria linha da conferência; aqui só os "outros" (e o texto antigo das OPs de uma caixa só)
     retratoKit.current = retratoDaConferencia(linhas, seriaisOutrosDaOp(opl));
     setModalSeriais({ ...opl, _pendenciaSanada: pendenciaSanada });
@@ -1226,7 +1258,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       return;
     }
     const erroConf = validarConferencia(conferencia);
-    if (erroConf) { mostrarAviso(erroConf, 'atencao'); return; }
+    if (erroConf) { setTentouConfirmar(true); mostrarAviso(erroConf, 'atencao'); return; }
 
     // Item sob controle sem saldo não fecha Kit 100% — mesma regra que já vale
     // para peça de fabricação/compra que não chegou. A saída continua sendo
@@ -2293,6 +2325,12 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                   ? 'Embalagem (vai para a cotação de frete)'
                   : 'Embalagem'}
               </div>
+              {/* 4.3 (15/12/2026): numa venda com várias unidades iguais (OP /NN), a próxima unidade oferece repetir peso e medidas da que acabou de ser embalada */}
+              {ultimaEmb && serveParaARepeticao(ultimaEmb, modalEmbalagem.opl) && (
+                <div className="acn-alm-repetir">
+                  <Botao pequeno icone={mdiContentCopy} data-teste="repetir-embalagem" disabled={gravandoEmb} onClick={repetirEmbalagem}>{textoDoBotao(ultimaEmb)}</Botao>
+                </div>
+              )}
               {/* 03/11/2026: uma linha por volume. O total, a contagem e as medidas do maior volume saem daqui (VolumesDaEmbalagem.ts) */}
               {caixasDoForm(embForm).map((c, i, lista) => {
                 const muda = (k: string, v: unknown) => setEmbForm((f) => ({ ...f, caixas: caixasDoForm(f).map((x, j) => j === i ? { ...x, [k]: v } : x) }));
@@ -2301,19 +2339,19 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                   <div key={i} className="acn-alm-grade5">
                     <div className="form-group">
                       <label className="acn-label" htmlFor={`alm-peso-${i}`}>{`Peso${rot} (kg) *`}</label>
-                      <input id={`alm-peso-${i}`} className="acn-input" data-enter="volume" onKeyDown={aoEnterNoCampo} value={c.peso || ''} onChange={e => muda('peso', e.target.value)} placeholder="Ex: 12,5" />
+                      <input id={`alm-peso-${i}`} className="acn-input" data-enter="volume" inputMode="decimal" onKeyDown={aoEnterNoCampo} value={c.peso || ''} onChange={e => muda('peso', e.target.value)} placeholder="Ex: 12,5" />
                     </div>
                     <div className="form-group">
                       <label className="acn-label" htmlFor={`alm-alt-${i}`}>Altura (cm) *</label>
-                      <input id={`alm-alt-${i}`} className="acn-input" data-enter="volume" onKeyDown={aoEnterNoCampo} value={c.altura || ''} onChange={e => muda('altura', e.target.value)} />
+                      <input id={`alm-alt-${i}`} className="acn-input" data-enter="volume" inputMode="decimal" onKeyDown={aoEnterNoCampo} value={c.altura || ''} onChange={e => muda('altura', e.target.value)} />
                     </div>
                     <div className="form-group">
                       <label className="acn-label" htmlFor={`alm-larg-${i}`}>Largura (cm) *</label>
-                      <input id={`alm-larg-${i}`} className="acn-input" data-enter="volume" onKeyDown={aoEnterNoCampo} value={c.largura || ''} onChange={e => muda('largura', e.target.value)} />
+                      <input id={`alm-larg-${i}`} className="acn-input" data-enter="volume" inputMode="decimal" onKeyDown={aoEnterNoCampo} value={c.largura || ''} onChange={e => muda('largura', e.target.value)} />
                     </div>
                     <div className="form-group">
                       <label className="acn-label" htmlFor={`alm-comp-${i}`}>Comprimento (cm) *</label>
-                      <input id={`alm-comp-${i}`} className="acn-input" data-enter="volume" onKeyDown={aoEnterNoCampo} value={c.comprimento || ''} onChange={e => muda('comprimento', e.target.value)} />
+                      <input id={`alm-comp-${i}`} className="acn-input" data-enter="volume" inputMode="decimal" onKeyDown={aoEnterNoCampo} value={c.comprimento || ''} onChange={e => muda('comprimento', e.target.value)} />
                     </div>
                     <div className="form-group">
                       {lista.length > 1 && <Botao variante="discreto" pequeno icone={mdiDeleteOutline} aria-label={`Tirar o volume ${i + 1}`} title={`Tirar o volume ${i + 1}`}
@@ -2391,7 +2429,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                 );
               })()}
 
-              <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={doTelecom} comSerial={!ehVendaEnvioOp(modalEmbalagem)} opl={modalEmbalagem} setor={setor}
+              <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={doTelecom} comSerial={!ehVendaEnvioOp(modalEmbalagem)} opl={modalEmbalagem} setor={setor} mostrarFaltas={tentouConfirmar}
                 onContar={podeContar ? linha => setContandoNoKit({ linha, opl: modalEmbalagem! }) : undefined} />
               {/* o serial de cada item vai na linha dele (coluna Serial da separação, logo acima); esta caixa é só para serial de algo que NÃO está na lista (e guarda o texto de OPs antigas) */}
               {conferencia.length > 0 && !ehVendaEnvioOp(modalEmbalagem) && (
@@ -2457,7 +2495,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                   Informe o número de série de cada equipamento na linha do próprio item (coluna Serial) antes de liberar para o PCP. O produto já sai do Almoxarifado com o serial aplicado.
                 </div>
               )}
-              <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={doTelecom} comSerial opl={modalSeriais} setor={setor}
+              <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={doTelecom} comSerial opl={modalSeriais} setor={setor} mostrarFaltas={tentouConfirmar}
                 onContar={podeContar ? linha => setContandoNoKit({ linha, opl: modalSeriais! }) : undefined} />
               <ChecklistPendencias op={modalSeriais} vinculos={pendenciasDe(modalSeriais).map((p: ItemE) => ({ ...p, grupo: 'demanda' }))}
                 modo="almox" currentUser={currentUser}
