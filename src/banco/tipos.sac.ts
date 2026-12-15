@@ -34,6 +34,7 @@ export type Database = {
           status: string | null
           veiculo_id: string | null
         }
+        ComputedFields: never
         Insert: {
           atendido_por?: string | null
           atendido_por_pessoa_id?: string | null
@@ -124,6 +125,7 @@ export type Database = {
           updated_at: string | null
           valor_compra: number | null
         }
+        ComputedFields: never
         Insert: {
           anexos?: any
           centro_custo?: string | null
@@ -285,6 +287,7 @@ export type Database = {
           veiculo_id: string | null
           veiculo_nome: string
         }
+        ComputedFields: never
         Insert: {
           aberto_por_email: string
           aberto_por_nome: string
@@ -373,6 +376,7 @@ export type Database = {
           nome: string
           tem_despesas: boolean | null
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean | null
           criado_em?: string | null
@@ -397,6 +401,7 @@ export type Database = {
           id: string
           nome: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean | null
           criado_em?: string | null
@@ -424,7 +429,6 @@ export type Database = {
           assinatura_aprovacao_url: string | null
           assinatura_saida_url: string | null
           atendimento_externo: any
-
           atendimento_setor: string | null
           atualizado_em: string | null
           cancelada_em: string | null
@@ -544,6 +548,7 @@ export type Database = {
           veiculo_modelo_norm: string | null
           viagem_id: string | null
         }
+        ComputedFields: never
         Insert: {
           acessorios?: any
           acompanhamento_engenharia?: boolean | null
@@ -554,7 +559,6 @@ export type Database = {
           assinatura_aprovacao_url?: string | null
           assinatura_saida_url?: string | null
           atendimento_externo?: any
-
           atendimento_setor?: string | null
           atualizado_em?: string | null
           cancelada_em?: string | null
@@ -684,7 +688,6 @@ export type Database = {
           assinatura_aprovacao_url?: string | null
           assinatura_saida_url?: string | null
           atendimento_externo?: any
-
           atendimento_setor?: string | null
           atualizado_em?: string | null
           cancelada_em?: string | null
@@ -877,6 +880,7 @@ export type Database = {
           id: string
           nome: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean | null
           criado_em?: string | null
@@ -924,6 +928,7 @@ export type Database = {
           titulo_norm: string | null
           valor_registrado: number | null
         }
+        ComputedFields: never
         Insert: {
           atualizado_em?: string | null
           cliente_final?: string | null
@@ -1038,7 +1043,7 @@ export type Database = {
       }
     }
     Functions: {
-      proximo_numero_os: { Args: never; Returns: string }
+      proximo_numero_os: { Args: Record<PropertyKey, never>; Returns: string }
     }
     Enums: {
       [_ in never]: never

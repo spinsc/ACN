@@ -55,6 +55,7 @@ export type Database = {
           versao: number | null
           versao_raiz_id: string | null
         }
+        ComputedFields: never
         Insert: {
           atualizado_em?: string
           atualizado_por?: string | null
@@ -178,6 +179,7 @@ export type Database = {
           processo_id: string
           tipo: string
         }
+        ComputedFields: never
         Insert: {
           cotacao_excluida?: boolean
           cotacao_id: string
@@ -219,6 +221,7 @@ export type Database = {
           observacao: string | null
           quantidade: number
         }
+        ComputedFields: never
         Insert: {
           criado_em?: string
           criado_por?: string | null
@@ -282,6 +285,7 @@ export type Database = {
           telefones: any
           tipo_contato: string | null
         }
+        ComputedFields: never
         Insert: {
           criado_em?: string | null
           email?: string | null
@@ -314,6 +318,7 @@ export type Database = {
           quantidade_contratada: number
           unidade: string
         }
+        ComputedFields: never
         Insert: {
           criado_em?: string
           descricao: string
@@ -361,6 +366,7 @@ export type Database = {
           ordem: number
           uf: string | null
         }
+        ComputedFields: never
         Insert: {
           cep?: string | null
           cidade?: string | null
@@ -437,6 +443,7 @@ export type Database = {
           vigencia_fim: string
           vigencia_inicio: string | null
         }
+        ComputedFields: never
         Insert: {
           aceita_adesao?: boolean
           atualizado_em?: string
@@ -532,6 +539,7 @@ export type Database = {
           instrumento_id: string
           valor_global: number | null
         }
+        ComputedFields: never
         Insert: {
           atualizado_em?: string
           instrumento_id: string
@@ -571,6 +579,7 @@ export type Database = {
           prazo_entrega: string | null
           quantidade: number
         }
+        ComputedFields: never
         Insert: {
           criado_em?: string
           criado_por?: string | null
@@ -694,6 +703,7 @@ export type Database = {
           tipo_objeto: string | null
           valor_estimado: number | null
         }
+        ComputedFields: never
         Insert: {
           analista_email?: string | null
           analista_nome?: string | null
@@ -800,6 +810,7 @@ export type Database = {
           usuario_id: string
           visualizado_em: string | null
         }
+        ComputedFields: never
         Insert: {
           id?: string
           registro_id: string
@@ -836,6 +847,7 @@ export type Database = {
           nome: string | null
           url: string | null
         }
+        ComputedFields: never
         Insert: {
           anexo_nome?: string | null
           anexo_url?: string | null
@@ -886,6 +898,7 @@ export type Database = {
           nome: string
           vencedor: boolean
         }
+        ComputedFields: never
         Insert: {
           criado_em?: string
           criado_por_nome?: string | null
@@ -927,6 +940,7 @@ export type Database = {
           parceiro_id: string
           versao_raiz_id: string
         }
+        ComputedFields: never
         Insert: {
           licitacao_id: string
           parceiro_id: string
@@ -975,6 +989,7 @@ export type Database = {
           tipo: string
           url: string | null
         }
+        ComputedFields: never
         Insert: {
           conteudo?: string | null
           criado_em?: string | null
@@ -1026,6 +1041,7 @@ export type Database = {
           tabela: string
           usuario_email: string
         }
+        ComputedFields: never
         Insert: {
           id?: string
           lido_em?: string | null
@@ -1044,19 +1060,10 @@ export type Database = {
       }
       oples: {
         Row: {
-          almox_horas_na_fila: number | null
-          almox_motivo_obs: string | null
-          almox_motivo_espera: string | null
-          saida_conjunta_pronta_em: string | null
-          saida_conjunta_id: string | null
-          garantia_id: string | null
-          somar_frete: boolean | null
-          pausa_comercial_por_pessoa_id: string | null
-          pausa_comercial_por: string | null
-          pausa_comercial_motivo: string | null
-          pausa_comercial_em: string | null
-          faturamento_empresa_servico: string | null
           almox_falta_material: string | null
+          almox_horas_na_fila: number | null
+          almox_motivo_espera: string | null
+          almox_motivo_obs: string | null
           almox_observacoes: string | null
           almox_tem_pendencia: boolean | null
           assinatura_cq_url: string | null
@@ -1136,7 +1143,6 @@ export type Database = {
           edital: string | null
           envio_obs: string | null
           envio_partes: any
-          partes_adaptacao: any
           equipe_id: string | null
           equipe_nome: string | null
           especificacoes: string | null
@@ -1152,11 +1158,13 @@ export type Database = {
           fat_antecipado_por: string | null
           fat_antecipado_por_pessoa_id: string | null
           faturamento_empresa: string | null
+          faturamento_empresa_servico: string | null
           fiscal_nome: string | null
           fluxo_entrega: string | null
           fotos_veiculo: any
           frete_responsavel: string | null
           frete_responsavel_pessoa_id: string | null
+          garantia_id: string | null
           id: string
           is_demanda_direta_engenharia: boolean | null
           item_envio: boolean | null
@@ -1202,6 +1210,11 @@ export type Database = {
           opl: string
           opl_norm: string | null
           origem_venda: string | null
+          partes_adaptacao: any
+          pausa_comercial_em: string | null
+          pausa_comercial_motivo: string | null
+          pausa_comercial_por: string | null
+          pausa_comercial_por_pessoa_id: string | null
           pausado: boolean | null
           pendencia_almoxarifado: boolean | null
           pendencias_abertas: any
@@ -1236,11 +1249,14 @@ export type Database = {
           resumo_servicos: string | null
           retornado_da_producao: boolean | null
           retrabalho: boolean | null
+          saida_conjunta_id: string | null
+          saida_conjunta_pronta_em: string | null
           seriais_equipamentos: string | null
           seriais_itens: any
           serralheria_status: string | null
           servico_terceiro: boolean | null
           setores_com_pendencia: string[] | null
+          somar_frete: boolean | null
           status_almox: string | null
           status_almoxarifado: string | null
           status_bom: string | null
@@ -1316,21 +1332,25 @@ export type Database = {
           veio_com_bypass: boolean | null
           vendedor: string | null
           vendedor_pessoa_id: string | null
+          op_motivo_nao_pausa: string | null
+          op_saida_conjunta_destino: string | null
+          op_saida_conjunta_estado: string | null
+          op_saida_conjunta_fluxo: string | null
+          op_saida_conjunta_motivo: string | null
+          op_valor_congelado: boolean | null
         }
+        ComputedFields:
+          | "op_motivo_nao_pausa"
+          | "op_saida_conjunta_destino"
+          | "op_saida_conjunta_estado"
+          | "op_saida_conjunta_fluxo"
+          | "op_saida_conjunta_motivo"
+          | "op_valor_congelado"
         Insert: {
-          almox_horas_na_fila?: number | null
-          almox_motivo_obs?: string | null
-          almox_motivo_espera?: string | null
-          saida_conjunta_pronta_em?: string | null
-          saida_conjunta_id?: string | null
-          garantia_id?: string | null
-          somar_frete?: boolean | null
-          pausa_comercial_por_pessoa_id?: string | null
-          pausa_comercial_por?: string | null
-          pausa_comercial_motivo?: string | null
-          pausa_comercial_em?: string | null
-          faturamento_empresa_servico?: string | null
           almox_falta_material?: string | null
+          almox_horas_na_fila?: number | null
+          almox_motivo_espera?: string | null
+          almox_motivo_obs?: string | null
           almox_observacoes?: string | null
           almox_tem_pendencia?: boolean | null
           assinatura_cq_url?: string | null
@@ -1410,7 +1430,6 @@ export type Database = {
           edital?: string | null
           envio_obs?: string | null
           envio_partes?: any
-          partes_adaptacao?: any
           equipe_id?: string | null
           equipe_nome?: string | null
           especificacoes?: string | null
@@ -1426,11 +1445,13 @@ export type Database = {
           fat_antecipado_por?: string | null
           fat_antecipado_por_pessoa_id?: string | null
           faturamento_empresa?: string | null
+          faturamento_empresa_servico?: string | null
           fiscal_nome?: string | null
           fluxo_entrega?: string | null
           fotos_veiculo?: any
           frete_responsavel?: string | null
           frete_responsavel_pessoa_id?: string | null
+          garantia_id?: string | null
           id?: string
           is_demanda_direta_engenharia?: boolean | null
           item_envio?: boolean | null
@@ -1476,6 +1497,11 @@ export type Database = {
           opl: string
           opl_norm?: string | null
           origem_venda?: string | null
+          partes_adaptacao?: any
+          pausa_comercial_em?: string | null
+          pausa_comercial_motivo?: string | null
+          pausa_comercial_por?: string | null
+          pausa_comercial_por_pessoa_id?: string | null
           pausado?: boolean | null
           pendencia_almoxarifado?: boolean | null
           pendencias_abertas?: any
@@ -1510,11 +1536,14 @@ export type Database = {
           resumo_servicos?: string | null
           retornado_da_producao?: boolean | null
           retrabalho?: boolean | null
+          saida_conjunta_id?: string | null
+          saida_conjunta_pronta_em?: string | null
           seriais_equipamentos?: string | null
           seriais_itens?: any
           serralheria_status?: string | null
           servico_terceiro?: boolean | null
           setores_com_pendencia?: string[] | null
+          somar_frete?: boolean | null
           status_almox?: string | null
           status_almoxarifado?: string | null
           status_bom?: string | null
@@ -1592,19 +1621,10 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
-          almox_horas_na_fila?: number | null
-          almox_motivo_obs?: string | null
-          almox_motivo_espera?: string | null
-          saida_conjunta_pronta_em?: string | null
-          saida_conjunta_id?: string | null
-          garantia_id?: string | null
-          somar_frete?: boolean | null
-          pausa_comercial_por_pessoa_id?: string | null
-          pausa_comercial_por?: string | null
-          pausa_comercial_motivo?: string | null
-          pausa_comercial_em?: string | null
-          faturamento_empresa_servico?: string | null
           almox_falta_material?: string | null
+          almox_horas_na_fila?: number | null
+          almox_motivo_espera?: string | null
+          almox_motivo_obs?: string | null
           almox_observacoes?: string | null
           almox_tem_pendencia?: boolean | null
           assinatura_cq_url?: string | null
@@ -1684,7 +1704,6 @@ export type Database = {
           edital?: string | null
           envio_obs?: string | null
           envio_partes?: any
-          partes_adaptacao?: any
           equipe_id?: string | null
           equipe_nome?: string | null
           especificacoes?: string | null
@@ -1700,11 +1719,13 @@ export type Database = {
           fat_antecipado_por?: string | null
           fat_antecipado_por_pessoa_id?: string | null
           faturamento_empresa?: string | null
+          faturamento_empresa_servico?: string | null
           fiscal_nome?: string | null
           fluxo_entrega?: string | null
           fotos_veiculo?: any
           frete_responsavel?: string | null
           frete_responsavel_pessoa_id?: string | null
+          garantia_id?: string | null
           id?: string
           is_demanda_direta_engenharia?: boolean | null
           item_envio?: boolean | null
@@ -1750,6 +1771,11 @@ export type Database = {
           opl?: string
           opl_norm?: string | null
           origem_venda?: string | null
+          partes_adaptacao?: any
+          pausa_comercial_em?: string | null
+          pausa_comercial_motivo?: string | null
+          pausa_comercial_por?: string | null
+          pausa_comercial_por_pessoa_id?: string | null
           pausado?: boolean | null
           pendencia_almoxarifado?: boolean | null
           pendencias_abertas?: any
@@ -1784,11 +1810,14 @@ export type Database = {
           resumo_servicos?: string | null
           retornado_da_producao?: boolean | null
           retrabalho?: boolean | null
+          saida_conjunta_id?: string | null
+          saida_conjunta_pronta_em?: string | null
           seriais_equipamentos?: string | null
           seriais_itens?: any
           serralheria_status?: string | null
           servico_terceiro?: boolean | null
           setores_com_pendencia?: string[] | null
+          somar_frete?: boolean | null
           status_almox?: string | null
           status_almoxarifado?: string | null
           status_bom?: string | null
@@ -1874,6 +1903,20 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "oples_faturamento_empresa_servico_fkey"
+            columns: ["faturamento_empresa_servico"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "oples_garantia_id_fkey"
+            columns: ["garantia_id"]
+            isOneToOne: false
+            referencedRelation: "garantia_atendimentos"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "oples_kit_produto_id_fkey"
             columns: ["kit_produto_id"]
             isOneToOne: false
@@ -1892,6 +1935,13 @@ export type Database = {
             columns: ["licitacao_id"]
             isOneToOne: false
             referencedRelation: "licitacoes_basico"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "oples_saida_conjunta_id_fkey"
+            columns: ["saida_conjunta_id"]
+            isOneToOne: false
+            referencedRelation: "op_saidas_conjuntas"
             referencedColumns: ["id"]
           },
           {
@@ -1938,6 +1988,7 @@ export type Database = {
           restaurado_por_pessoa_id: string | null
           tabela: string
         }
+        ComputedFields: never
         Insert: {
           dados: any
           deletado_em?: string | null
@@ -1977,7 +2028,6 @@ export type Database = {
           assinatura_aprovacao_url: string | null
           assinatura_saida_url: string | null
           atendimento_externo: any
-
           atendimento_setor: string | null
           atualizado_em: string | null
           cancelada_em: string | null
@@ -2097,6 +2147,7 @@ export type Database = {
           veiculo_modelo_norm: string | null
           viagem_id: string | null
         }
+        ComputedFields: never
         Insert: {
           acessorios?: any
           acompanhamento_engenharia?: boolean | null
@@ -2107,7 +2158,6 @@ export type Database = {
           assinatura_aprovacao_url?: string | null
           assinatura_saida_url?: string | null
           atendimento_externo?: any
-
           atendimento_setor?: string | null
           atualizado_em?: string | null
           cancelada_em?: string | null
@@ -2237,7 +2287,6 @@ export type Database = {
           assinatura_aprovacao_url?: string | null
           assinatura_saida_url?: string | null
           atendimento_externo?: any
-
           atendimento_setor?: string | null
           atualizado_em?: string | null
           cancelada_em?: string | null
@@ -2445,6 +2494,7 @@ export type Database = {
           valor_total: number
           valor_unitario: number | null
         }
+        ComputedFields: never
         Insert: {
           cliente_id?: string | null
           criado_em?: string | null
@@ -2563,7 +2613,10 @@ export type Database = {
         Args: { p_atualizado_em?: string; p_dados: Json }
         Returns: Record<string, any>
       }
-      licitacao_alertas_config_ler: { Args: never; Returns: Record<string, any> }
+      licitacao_alertas_config_ler: {
+        Args: Record<PropertyKey, never>
+        Returns: Record<string, any>
+      }
       licitacao_documento_cancelar: {
         Args: { p_atualizado_em?: string; p_id: string; p_motivo: string }
         Returns: Record<string, any>
@@ -2594,7 +2647,7 @@ export type Database = {
         Returns: Record<string, any>
       }
       licitacao_instrumentos_saldos: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           adesao: number
           empenhada: number

@@ -62,7 +62,7 @@ export async function grupoAbertoDaOp(opId: string | null | undefined): Promise<
 }
 
 export async function criarSaidaConjunta(ops: string[], observacao: string): Promise<ResultadoDaSaida<{ id: string; numero: string }>> {
-  const { data, error } = await supabase.rpc('op_saida_conjunta_criar', { p_ops: ops, p_observacao: observacao.trim() || null });
+  const { data, error } = await supabase.rpc('op_saida_conjunta_criar', { p_ops: ops, p_observacao: (observacao.trim() || null) as string | undefined });
   return resultado(data, error);
 }
 export async function incluirNaSaidaConjunta(grupo: string, ops: string[]): Promise<ResultadoDaSaida<{ id: string; numero: string }>> {

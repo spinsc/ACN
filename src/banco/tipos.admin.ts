@@ -29,9 +29,8 @@ export type Database = {
           nome: string
           perfil: string | null
           permissoes_crm: string[] | null
-
-          permissoes_terceiros: string[] | null
           permissoes_rh: string[] | null
+          permissoes_terceiros: string[] | null
           pode_alterar_numero_op: boolean
           pode_aprovar_compra: boolean
           pode_autorizar_rh: boolean | null
@@ -50,6 +49,7 @@ export type Database = {
           ver_valores: boolean | null
           whatsapp: string | null
         }
+        ComputedFields: never
         Insert: {
           abas_permitidas?: any
           ativo?: boolean | null
@@ -62,9 +62,8 @@ export type Database = {
           nome: string
           perfil?: string | null
           permissoes_crm?: string[] | null
-
-          permissoes_terceiros?: string[] | null
           permissoes_rh?: string[] | null
+          permissoes_terceiros?: string[] | null
           pode_alterar_numero_op?: boolean
           pode_aprovar_compra?: boolean
           pode_autorizar_rh?: boolean | null
@@ -95,9 +94,8 @@ export type Database = {
           nome?: string
           perfil?: string | null
           permissoes_crm?: string[] | null
-
-          permissoes_terceiros?: string[] | null
           permissoes_rh?: string[] | null
+          permissoes_terceiros?: string[] | null
           pode_alterar_numero_op?: boolean
           pode_aprovar_compra?: boolean
           pode_autorizar_rh?: boolean | null
@@ -136,6 +134,7 @@ export type Database = {
           nome: string
           pode_autorizar_rh: boolean | null
         }
+        ComputedFields: never
         Insert: {
           abas_permitidas?: any
           criado_em?: string | null
@@ -166,6 +165,7 @@ export type Database = {
           registros: number
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           em?: string
           feito_por?: string | null
@@ -196,6 +196,7 @@ export type Database = {
           descricao: string | null
           valor: string
         }
+        ComputedFields: never
         Insert: {
           agendas_setores?: any
           atualizado_em?: string
@@ -230,6 +231,7 @@ export type Database = {
           restaurado_por_pessoa_id: string | null
           tabela: string
         }
+        ComputedFields: never
         Insert: {
           dados: any
           deletado_em?: string | null
@@ -283,6 +285,7 @@ export type Database = {
           tipo: string
           valor_no_momento: number | null
         }
+        ComputedFields: never
         Insert: {
           aprovador_id?: string | null
           aprovador_nome?: string | null
@@ -362,6 +365,7 @@ export type Database = {
           status: string
           valor_no_momento: number | null
         }
+        ComputedFields: never
         Insert: {
           criado_em?: string
           frete_id: string
@@ -425,6 +429,7 @@ export type Database = {
           nome: string
           tipo: string
         }
+        ComputedFields: never
         Insert: {
           arquivo_nome?: string | null
           arquivo_url?: string | null
@@ -458,6 +463,7 @@ export type Database = {
           perfil: string
           usuario_id: string
         }
+        ComputedFields: never
         Insert: {
           criado_em?: string
           id?: string

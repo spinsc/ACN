@@ -18,7 +18,7 @@ export type Database = {
     Tables: {
       agenda_compromissos: {
         Row: {
-          anexos: Json | null
+          anexos: any
           concluido: boolean | null
           concluido_em: string | null
           criado_em: string | null
@@ -32,8 +32,9 @@ export type Database = {
           usuario_nome: string | null
           usuario_nome_pessoa_id: string | null
         }
+        ComputedFields: never
         Insert: {
-          anexos?: Json | null
+          anexos?: any
           concluido?: boolean | null
           concluido_em?: string | null
           criado_em?: string | null
@@ -48,7 +49,7 @@ export type Database = {
           usuario_nome_pessoa_id?: string | null
         }
         Update: {
-          anexos?: Json | null
+          anexos?: any
           concluido?: boolean | null
           concluido_em?: string | null
           criado_em?: string | null
@@ -77,9 +78,8 @@ export type Database = {
           nome: string
           perfil: string | null
           permissoes_crm: string[] | null
-
-          permissoes_terceiros: string[] | null
           permissoes_rh: string[] | null
+          permissoes_terceiros: string[] | null
           pode_alterar_numero_op: boolean
           pode_aprovar_compra: boolean
           pode_autorizar_rh: boolean | null
@@ -98,6 +98,7 @@ export type Database = {
           ver_valores: boolean | null
           whatsapp: string | null
         }
+        ComputedFields: never
         Insert: {
           abas_permitidas?: any
           ativo?: boolean | null
@@ -110,9 +111,8 @@ export type Database = {
           nome: string
           perfil?: string | null
           permissoes_crm?: string[] | null
-
-          permissoes_terceiros?: string[] | null
           permissoes_rh?: string[] | null
+          permissoes_terceiros?: string[] | null
           pode_alterar_numero_op?: boolean
           pode_aprovar_compra?: boolean
           pode_autorizar_rh?: boolean | null
@@ -143,9 +143,8 @@ export type Database = {
           nome?: string
           perfil?: string | null
           permissoes_crm?: string[] | null
-
-          permissoes_terceiros?: string[] | null
           permissoes_rh?: string[] | null
+          permissoes_terceiros?: string[] | null
           pode_alterar_numero_op?: boolean
           pode_aprovar_compra?: boolean
           pode_autorizar_rh?: boolean | null

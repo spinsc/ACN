@@ -2,7 +2,7 @@
 
 > Desde a leva 16 (30/11/2026) o `tsconfig.app.json` já liga o `strict` completo, então o `typecheck` e o `tsconfig.estrito.json` fazem a mesma conta; o orçamento de erros segue como trava (vazio).
 
-Tudo aqui é só do navegador/código: **nada toca o banco**. Rode da raiz do projeto.
+Nenhum comando daqui GRAVA no banco (o `npm run tipos-banco` só LÊ o esquema: nomes e tipos de coluna, nenhuma linha de dado). Rode da raiz do projeto.
 
 | Comando | O que faz |
 |---|---|
@@ -14,6 +14,8 @@ Tudo aqui é só do navegador/código: **nada toca o banco**. Rode da raiz do pr
 | `node ferramentas/tipagem/orcamento_livre.cjs` | **Trava do tipo `Livre` (14/12/2026), também dentro do `npm run conferir`.** Conta o `Livre` de chave aberta de cada arquivo (fora de `src/banco/`) contra `orcamento_livre.json`: **só pode baixar; arquivo novo tem zero**. Aberto de propósito leva `// livre-ok: <motivo>`. Código que só mudou de arquivo: `--gravar --mudou-de-lugar` (só se o total não subiu). `--lista` mostra os 40 com mais; `--gravar` regrava depois de baixar. |
 | `node ferramentas/tipagem/contar_any.cjs` | **Etapa 5 (relatório, não é trava).** Conta o `any` explícito pela árvore do TypeScript, por arquivo (`--todos`) ou por nome de variável (`--por-nome`), para escolher o que trocar por tipo de verdade primeiro. |\n| `node ferramentas/tipagem/gerar_tipos_banco.cjs` | **Etapa 3.** Reescreve `src/banco/tipos.<fatia>.ts` (as fatias do esquema do banco, uma por módulo) a partir de `ferramentas/tipagem/banco.completo.ts` (tipos completos do Supabase; **fora do git**) e de `fatias_do_banco.json`. Rode depois de migração que mexa em tabela ou função de uma fatia. O cliente tipado de cada fatia está em `src/banco/index.ts`. |
 | `node ferramentas/tipagem/tirar_diretiva.cjs saida.txt` | Tira a diretiva dos arquivos da lista `saida.txt`, **prova que mais nada mudou em cada arquivo** e os tira de `nocheck.lista.txt`. Não faz commit. |
+| `npm run tipos-banco` | **(15/12/2026)** Baixa o ESQUEMA do banco pela Supabase CLI para `banco.completo.ts` (fora do git; `baixar_tipos_banco.cjs`) e em seguida regera as fatias `src/banco/tipos.<fatia>.ts` (`gerar_tipos_banco.cjs`). **Exige sessão da CLI** (`npx supabase@3.6.0 login`, uma vez por máquina). Rode depois de toda mudança de esquema (regra 8 do CLAUDE.md) e, em seguida, `npm run conferir`. Se a CLI falhar, o `banco.completo.ts` anterior fica como estava. |
+| `escopo_git.cjs` | **(15/12/2026)** Não é comando: é o escopo das quatro travas acima. Elas conferem só os arquivos de `src/` que o **git enxerga** (rastreados + novos não ignorados), para o `npm run conferir` local ser igual ao do CI; um rascunho escondido em `.git/info/exclude` fica de fora (a trava diz quais). Sem git, confere tudo, com aviso. |
 
 **Estado em 27/11/2026: a lista está vazia (etapa 2 concluída); a diretiva é proibida em `src/`.** Regras (decididas no plano): a lista **só encolhe**; arquivo novo nasce **sem** a diretiva; corrigir tipo é só anotar,
 nunca mudar lógica; `any` explícito só com comentário dizendo o porquê.

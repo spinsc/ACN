@@ -1,0 +1,4 @@
+-- Desfaz ranger_2019_chicote_61_sirene_d100r_a1822: apaga só a regra marcada (D100R + barra 210 -> chicote 61).
+delete from veiculo_regra_condicoes where regra_id in (select id from veiculo_regras where veiculo_id = '15bde353-93fb-4fdf-970b-e87e0f451024' and criado_por_nome = 'Matheus Spinelli — OP A1822 (RANGER 2019), chicote 61 com a sirene D100R, 04/12/2026');
+delete from veiculo_regra_materiais where regra_id in (select id from veiculo_regras where veiculo_id = '15bde353-93fb-4fdf-970b-e87e0f451024' and criado_por_nome = 'Matheus Spinelli — OP A1822 (RANGER 2019), chicote 61 com a sirene D100R, 04/12/2026');
+delete from veiculo_regras where veiculo_id = '15bde353-93fb-4fdf-970b-e87e0f451024' and criado_por_nome = 'Matheus Spinelli — OP A1822 (RANGER 2019), chicote 61 com a sirene D100R, 04/12/2026';

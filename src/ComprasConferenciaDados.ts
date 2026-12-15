@@ -23,7 +23,7 @@ export type CandidatasLidas = { candidatas: Candidatas | null; erro: string };
 
 /** As notas guardadas que podem ser a deste fornecedor do pedido (pelo número digitado no recebimento e pelo fornecedor da nota), com o veredito de cada uma se for ligada. */
 export async function lerNotasCandidatas(pedidoId: string, cotacaoId: string | null): Promise<CandidatasLidas> {
-  const { data, error } = await supabase.rpc('compras_notas_candidatas', cotacaoId ? { p_pedido_id: pedidoId, p_cotacao_id: cotacaoId } : { p_pedido_id: pedidoId });
+  const { data, error } = await supabase.rpc('compras_notas_candidatas', { p_pedido_id: pedidoId, p_cotacao_id: cotacaoId as string });   // sempre manda a chave: a função não tem default e aceita NULL (pedido sem cotação)
   if (error) return { candidatas: null, erro: explicarErroDoBanco(error) };
   return lerCandidatas(data);
 }

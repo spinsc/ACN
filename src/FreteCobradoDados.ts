@@ -54,7 +54,7 @@ export async function lerFretesDasOps(ids: string[]): Promise<{ mapa: Map<string
 
 /** Correção do resumo do Liberar Fiscal (só quem vê valores): venda, frete cobrado e a resposta "somar o frete". Devolve o carimbo novo, ou o erro em português. */
 export async function gravarValoresDoFaturamento(op: string, venda: number, freteCobrado: number, somar: boolean, carimbo: string | null): Promise<{ carimbo: string | null; erro: string; reler: boolean }> {
-  const { data, error } = await supabase.rpc('op_valores_faturamento_gravar', { p_op: op, p_venda: venda, p_frete_cobrado: freteCobrado, p_somar_frete: somar, p_carimbo: carimbo });
+  const { data, error } = await supabase.rpc('op_valores_faturamento_gravar', { p_op: op, p_venda: venda, p_frete_cobrado: freteCobrado, p_somar_frete: somar, p_carimbo: carimbo as string });   // a função aceita NULL aqui; o gerador de tipos escreve `timestamptz` sem default como `string`
   if (error) return { carimbo: null, erro: error.message ? `${explicarErroDoBanco(error)}` : 'O banco não respondeu.', reler: error.code === 'LF006' };
   return { carimbo: data ?? null, erro: '', reler: false };
 }
