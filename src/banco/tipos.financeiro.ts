@@ -124,6 +124,48 @@ export type Database = {
           },
         ]
       }
+      cartoes: {
+        Row: {
+          apelido: string
+          ativo: boolean
+          atualizado_em: string
+          banco: string | null
+          criado_em: string
+          criado_por_id: string | null
+          dia_fechamento: number
+          dia_vencimento: number
+          empresa: string
+          final4: string
+          id: string
+        }
+        Insert: {
+          apelido: string
+          ativo?: boolean
+          atualizado_em?: string
+          banco?: string | null
+          criado_em?: string
+          criado_por_id?: string | null
+          dia_fechamento: number
+          dia_vencimento: number
+          empresa: string
+          final4: string
+          id?: string
+        }
+        Update: {
+          apelido?: string
+          ativo?: boolean
+          atualizado_em?: string
+          banco?: string | null
+          criado_em?: string
+          criado_por_id?: string | null
+          dia_fechamento?: number
+          dia_vencimento?: number
+          empresa?: string
+          final4?: string
+          id?: string
+        }
+        Relationships: []
+      }
       centro_custo_categorias: {
         Row: {
           ativo: boolean
@@ -579,6 +621,105 @@ export type Database = {
           id?: string
           nome?: string
           ordem?: number
+        }
+        Relationships: []
+      }
+      compras_pagamentos: {
+        Row: {
+          cancelado_em: string | null
+          cancelado_motivo: string | null
+          cancelado_por_id: string | null
+          cartao_id: string | null
+          cotacao_id: string | null
+          criado_em: string
+          criado_por_id: string | null
+          descricao: string | null
+          dia_compra: string | null
+          empresa: string
+          empresa_compra: string | null
+          forma: string
+          fornecedor: string | null
+          id: string
+          mercado_livre: boolean
+          parcelas: number
+          pedido_id: string | null
+        }
+        Insert: {
+          cancelado_em?: string | null
+          cancelado_motivo?: string | null
+          cancelado_por_id?: string | null
+          cartao_id?: string | null
+          cotacao_id?: string | null
+          criado_em?: string
+          criado_por_id?: string | null
+          descricao?: string | null
+          dia_compra?: string | null
+          empresa: string
+          empresa_compra?: string | null
+          forma: string
+          fornecedor?: string | null
+          id?: string
+          mercado_livre?: boolean
+          parcelas?: number
+          pedido_id?: string | null
+        }
+        Update: {
+          cancelado_em?: string | null
+          cancelado_motivo?: string | null
+          cancelado_por_id?: string | null
+          cartao_id?: string | null
+          cotacao_id?: string | null
+          criado_em?: string
+          criado_por_id?: string | null
+          descricao?: string | null
+          dia_compra?: string | null
+          empresa?: string
+          empresa_compra?: string | null
+          forma?: string
+          fornecedor?: string | null
+          id?: string
+          mercado_livre?: boolean
+          parcelas?: number
+          pedido_id?: string | null
+        }
+        Relationships: []
+      }
+      compras_pagamentos_parcelas: {
+        Row: {
+          fatura_mes: string
+          n: number
+          pagamento_id: string
+          vencimento: string
+        }
+        Insert: {
+          fatura_mes: string
+          n: number
+          pagamento_id: string
+          vencimento: string
+        }
+        Update: {
+          fatura_mes?: string
+          n?: number
+          pagamento_id?: string
+          vencimento?: string
+        }
+        Relationships: []
+      }
+      compras_pagamentos_valores: {
+        Row: {
+          pagamento_id: string
+          parcelas_valores: number[]
+          valor: number
+        }
+        Insert: {
+          pagamento_id: string
+          parcelas_valores?: number[]
+          valor: number
+        }
+        Update: {
+          pagamento_id?: string
+          parcelas_valores?: number[]
+          valor?: number
         }
         Relationships: []
       }
@@ -2791,6 +2932,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      compra_pagamento_cancelar: { Args: { p_id: string; p_motivo: string }; Returns: Json }
+      compra_pagamento_gravar: { Args: { p: Json }; Returns: Json }
       aplicar_centro_em_compras: {
         Args: {
           p_itens: Json

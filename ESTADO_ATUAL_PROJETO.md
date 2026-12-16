@@ -5,6 +5,10 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Commitado em 16/12, NÃO publicado e com o banco ainda sem as tabelas:**
+
+- **Cartões de crédito, fatia C1** (neste commit): aba **Cartões** no Financeiro, "Como será pago" na confirmação da compra e no Resumo do pedido. **Falta, nesta ordem:** ensaiar e aplicar `supabase/sql/cartoes_c1.sql` (teste em `cartoes_c1_teste.sql`), regerar os tipos e só então publicar. Testes de regra e de tela passaram; o SQL ainda não rodou no banco.
+
 **Publicado em 16/12, depois do almoxarifado e do PCP**, com o OK do Matheus (deploy `c21cb7d6` e verificação verdes; banco saudável depois):
 
 - **Veículos: remessa e retorno** (`24d3d0d0`, pedido do setor financeiro): aba **Veículos** no Fiscal e no Financeiro e o quadro da nota de remessa na janela da OP e na Nova OP. 19 testes de regra, 23 conferências de tela com dados inventados e gravações bloqueadas, 21 no banco (tudo desfeito). **Ninguém usou com dado real.**
@@ -44,7 +48,8 @@
 **Do Matheus (testar ou decidir):**
 
 - **Veículos (publicado):** olhar a aba com as remessas de novembro. Para a baixa vir sozinha, guardar no Conferidor de XML os XMLs de retorno e venda (do Focco). Decisões minhas a confirmar: "OPs sem nota" só olha adaptação na matriz; "Saiu sem retorno" = OP faturada ou cancelada; anexar é de qualquer pessoa, retorno digitado e ligação à OP são do Fiscal e do Financeiro.
-- **Financeiro (seção 15 do plano local):** falta o emissor (Focus, contratação dele), os cartões (depende dos arquivos do banco) e, depois, Mercado Livre, estorno e assinaturas; meta 04/01.
+- **Cartões (depois de publicar):** o Financeiro cadastra os 3 cartões (dias de fechamento e vencimento) e confere na primeira fatura a regra do dia do fechamento.
+- **Financeiro (seção 15 do plano local):** falta o emissor (Focus, contratação dele), a fatura virar título (C2), a conferência com o arquivo do banco (C3, depende do exemplo) e, depois, Mercado Livre, estorno e assinaturas; meta 04/01.
 - **PCP, 4.2 publicado:** olhar no site uma devolução de verdade pela Produção (o "carro não chegou" e o motivo na linha do PCP).
 - **PCP, decisões tomadas sem ele nas Ondas 2 a 5, a confirmar:** OP com Conjunto e carro sem material só avisa (não barra); falta apontada pelo Almoxarifado já conta como "kit começou" (não dá para puxar, vira pedido); o pedido vai ao perfil Almoxarifado (ou à aba Telecom) quando não há responsável cadastrado; sem nada a avisar, liberar a produção segue num clique.
 - **PCP, olhar no site:** o sinal da estrutura nas linhas, um "Puxar de volta" numa OP de verdade e a pergunta ao liberar a produção.
@@ -76,6 +81,7 @@
 
 ## 4. Alertas de banco / deploy
 
+- **Cartões (16/12): o código está commitado e o banco AINDA NÃO tem as tabelas.** Não publicar antes de aplicar `supabase/sql/cartoes_c1.sql` (desfazer: `_reverter`, **apaga o que foi lançado**).
 - **Veículos (16/12):** tabelas `fiscal_veiculo_registros` e `fiscal_notas_retornos`, três funções e um gatilho em `fiscal_arquivos` aplicados (desfazer: `supabase/sql/fiscal_veiculos_remessa_reverter.sql`, **apaga o que foi registrado à mão**).
 - **Sobra de OP (16/12):** funções `estoque_sobras_de_op` e `estoque_sobra_decidir` aplicadas (desfazer: `supabase/sql/estoque_sobra_de_op_reverter.sql`, só antes de haver devolução em uso). A entrada usa o motivo `kiting` de propósito: é o que a baixa do kit conta.
 - **Banco (16/12, 4.2):** a trava da categoria de `op_devolucoes` passou a aceitar `carro_nao_chegou` e `peca_nao_instala` (`supabase/sql/pcp_devolucao_da_producao*.sql`).

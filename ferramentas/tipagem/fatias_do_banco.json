@@ -131,7 +131,7 @@
     "jsonComoAny": true
   },
   "financeiro": {
-    "tabelas": [
+    "tabelas": ["cartoes", "compras_pagamentos", "compras_pagamentos_valores", "compras_pagamentos_parcelas", 
       "auth_usuarios",
       "centro_custo_categorias",
       "centro_custo_despesas",
@@ -156,7 +156,7 @@
       "viagens",
       "financeiro_alcadas_pagamento"
     ],
-    "funcoes": [
+    "funcoes": ["compra_pagamento_cancelar", "compra_pagamento_gravar", 
       "aplicar_centro_em_compras",
       "centro_aviso_saldo",
       "financeiro_titulo_gravar",

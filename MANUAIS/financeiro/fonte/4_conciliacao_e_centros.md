@@ -1,4 +1,4 @@
-# Conciliação bancária e centros de custo
+# Conciliação, cartões e centros de custo
 
 ## Conciliação bancária
 
@@ -25,6 +25,27 @@
 **Desfazer** volta o lançamento a pendente. Os filtros do alto separam mês, empresa, conta e situação (Pendentes, Conciliados, Ignorados, Todos). Lançamento sem empresa só aparece em **Todas as empresas**.
 
 > **Atenção:** os títulos das Contas a pagar **não** aparecem na lista de sugestões. O pagamento de conta sem nota aparece como **despesa** do centro depois da baixa; o resto, concilie pelo fornecedor, pedido ou pelo centro de custo.
+
+## Cartões de crédito
+
+**Quando usar:** para saber o que vai cair em cada fatura antes de ela chegar, e de que compra é cada linha.
+
+**Antes de tudo: cadastrar os cartões.** Clique em **Cartões cadastrados** e informe de cada um: a empresa (ACN ou DETECH), um nome, o banco, os **4 últimos dígitos**, o **dia do fechamento** e o **dia do vencimento**. O número inteiro do cartão não entra no sistema.
+
+> **Atenção:** sem cartão cadastrado, quem compra consegue confirmar a compra, mas o cartão **não fica registrado**.
+
+**Como a fatura se enche**
+
+- **Pelas compras:** na hora de confirmar a compra, o comprador diz como cada fornecedor será pago. No cartão de crédito ele informa o cartão, em quantas vezes, o dia da compra, o valor e se foi pelo Mercado Livre. Quem não vê valores não informa o valor: vale o da cotação.
+- **Pelo Financeiro:** **Lançar gasto no cartão**, para o que não passa pelo Compras (seguro, assinatura, cupom) e para compras antigas com parcelas a vencer.
+
+**Em que fatura cai:** a compra feita **no dia do fechamento ou depois** vai para a fatura do mês seguinte. O banco pode contar diferente: confira na primeira fatura.
+
+**Na tela:** escolha o mês da fatura e a empresa. Cada cartão mostra as linhas, o total e o dia do vencimento; **Planilha** baixa o que está à vista. A lista **Acertar entre as duas empresas** junta o que foi pago no cartão de uma e comprado pela outra.
+
+**Corrigir:** o que veio de um pedido se corrige no **Resumo** do pedido (Compras ou Financeiro), com o motivo. O gasto lançado à mão sai pelo botão **Tirar**, também com motivo. Se o pedido voltar para antes de comprado, a linha fica na fatura com um aviso vermelho até alguém tirar ou confirmar a compra de novo. Nada é apagado.
+
+> **Atenção:** por enquanto, a nota de uma compra paga no cartão **ainda vira título nas Contas a pagar**. Não pague por lá o que já está na fatura do cartão. A conferência com o arquivo do banco ainda não existe.
 
 ## Centros de custo
 
