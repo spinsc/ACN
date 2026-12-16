@@ -7,7 +7,7 @@
 
 **Publicado em 16/12**, com o OK do Matheus:
 
-- **PCP, 4.2** (este commit; **SQL aplicado no banco**, **ainda não publicado até o OK do Matheus**): a Produção e a Instalação do Telecom devolvem ao PCP pela janela do Almoxarifado, com categoria e aviso, antes de começar, em produção e no retrabalho; "O carro não chegou" volta com o kit pronto (decisões dele). Manuais da Adaptação (foto 30 refeita) e do Telecom atualizados.
+- **PCP, 4.2** (`cafb0a1f`, publicado com o OK do Matheus; SQL aplicado no banco; **ninguém usou no site com dado real**): a Produção e a Instalação do Telecom devolvem ao PCP pela janela do Almoxarifado, com categoria e aviso, antes de começar, em produção e no retrabalho; "O carro não chegou" volta com o kit pronto (decisões dele). Manuais da Adaptação (foto 30 refeita) e do Telecom atualizados.
 - **PCP, Ondas 2 a 5 (parte)** (`PLANO_PCP.md`; publicado em `587b0a09`; **ninguém usou no site com dado real**):
   - `38a6ae9d` 2.1 e 2.2: "Jogar na BOM" não dobra e a porteira da BOM.
   - `7da730bf` 3.1 e 3.2 (sinal da estrutura na triagem e no Comercial; leitura que falha não vira "sem estrutura"), 4.1 (o PCP puxa a OP de volta do Almoxarifado; **SQL aplicado no banco**, teste 13/13 desfeito) e 5.1 (a conferência ao liberar a produção, só avisa; a Produção mostra a chegada do carro). 135 testes de regra, telas testadas com dados inventados.
@@ -32,7 +32,7 @@
 
 **Do Matheus (testar ou decidir):**
 
-- **PCP, 4.2:** publicar com o OK dele; depois olhar no site uma devolução de verdade pela Produção (o "carro não chegou" e o motivo na linha do PCP).
+- **PCP, 4.2 publicado:** olhar no site uma devolução de verdade pela Produção (o "carro não chegou" e o motivo na linha do PCP).
 - **PCP, decisões tomadas sem ele nas Ondas 2 a 5, a confirmar:** OP com Conjunto e carro sem material só avisa (não barra); falta apontada pelo Almoxarifado já conta como "kit começou" (não dá para puxar, vira pedido); o pedido vai ao perfil Almoxarifado (ou à aba Telecom) quando não há responsável cadastrado; sem nada a avisar, liberar a produção segue num clique.
 - **PCP, olhar no site:** o sinal da estrutura nas linhas, um "Puxar de volta" numa OP de verdade e a pergunta ao liberar a produção.
 - **PCP, Onda 1 publicada:** olhar no site a triagem do PCP e o número no menu, e o aviso às 8h no painel Avisos (vai ao responsável do PCP e a quem tem a aba).
@@ -58,7 +58,7 @@
 
 1. Depois das 8h do próximo dia útil, conferir no painel Avisos do PCP que o aviso "OPs esperando o PCP" chegou (só leitura: `select count(*) from mencoes where contexto = 'calendario' and contexto_id like 'pcp_espera:%'`).
 2. Se o aviso incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
-3. PCP: publicar o 4.2 (com o OK); o 0.6 fora do horário; depois a ordem da seção 6 do plano (5.2 e 4.6 antes da contagem de 2027).
+3. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano (5.2 e 4.6 antes da contagem de 2027).
 4. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
 
 ## 4. Alertas de banco / deploy
