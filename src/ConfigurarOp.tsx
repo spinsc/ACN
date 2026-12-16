@@ -78,7 +78,8 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
   obsRef.current = obs;
   const [bomPronta, setBomPronta] = useState(false);               // a sugestão da BOM chega depois de a janela abrir: ela não é trabalho da pessoa
   const retratoDeQuandoAbriu = useRef<string | null>(null);
-  const bomDasOpsAoAbrir = useRef<Map<string, string>>(new Map(ops.map((o) => [String(o.id), retratoDasLinhas(o.bom_itens)])));
+  const bomDasOpsAoAbrir = useRef<Map<string, string>>(null!);
+  if (!bomDasOpsAoAbrir.current) bomDasOpsAoAbrir.current = new Map(ops.map((o) => [String(o.id), retratoDasLinhas(o.bom_itens)]));
 
   const selecionadas = ops.filter((o) => marcadas[o.id]);
   // a OP de referência da estrutura é a primeira marcada com itens vendidos (no lote, em ordem de número)
@@ -153,7 +154,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
       if (mudadas.length && !await confirmar(fraseBomMudou(mudadas.map((o) => String(o.opl))))) return;
       const agora = new Date().toISOString();
       const salvas: Opl[] = [];
-      let algumaMudou = false;
+      let algumaFalhou = false;
       for (const o of selecionadas) {
         // `data_liberacao_bom` é o ponto de partida do relógio do PCP (tempo_pcp_horas): quem já tinha a data (BOM da Engenharia) a mantém.
         // Só vale se a OP ainda está na etapa que a janela mostrava e a linha devolvida é conferida (0.1).
@@ -161,7 +162,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
           status_bom: 'BOM Liberado', obs_liberacao_bom: obs, bom_itens: bom, data_liberacao_bom: o.data_liberacao_bom || agora,
         });
         if (r.resultado !== 'gravou') {
-          algumaMudou = algumaMudou || r.resultado === 'mudou';
+          algumaFalhou = true;
           mostrarAviso(lote
             ? fraseDoLoteQueParou(String(o.opl), r.resultado, r.erro, salvas.length, 'foram gravadas') + ' A janela continua aberta para tentar de novo.'
             : fraseDaFalhaDeGravacao(r.resultado, String(o.opl), `gravar a BOM da OP ${o.opl}`, r.erro), 'erro');
@@ -184,8 +185,8 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
         })));
         if (motivoDoHistorico) mostrarAviso(`A BOM foi gravada, mas o histórico de movimentação não: ${motivoDoHistorico}`, 'erro');
         onSalvo?.(salvas, salvas.length === selecionadas.length);
-      } else if (algumaMudou) {
-        onSalvo?.([], false);   // a OP já não está onde a lista a mostrava: a tela do PCP atualiza a lista (a janela segue aberta; nada foi gravado)
+      } else if (algumaFalhou) {
+        onSalvo?.([], false);   // nada foi gravado, mas a OP pode já não estar onde a lista a mostrava: a tela do PCP atualiza a lista (a janela segue aberta)
       }
     } finally {
       emAcao.current = false;
@@ -343,12 +344,13 @@ export function ModalLiberacaoParcialSerralheria({ opl, currentUser, onClose, on
       // a demanda já nasceu; se a marca na OP não gravar, o selo "Liberado Parcial" não aparece e a conclusão da Serralheria não sincroniza
       const { error: erroMarca } = await supabase.from('oples').update({ serralheria_status: 'Pendente' }).eq('id', opl.id);
       if (erroMarca) mostrarAviso(`A demanda foi aberta para a Serralheria, mas a OP não foi marcada como "Liberado Parcial": ${explicarErroDoBanco(erroMarca)}\n\nAvise o Admin: não envie de novo (abriria uma segunda demanda).`, 'erro');
-      await supabase.from('logs_movimentacao_opl').insert([{
+      const motivoDoHistorico = await gravarHistoricoDaOp([{
         opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
         evento: `Liberação parcial para Serralheria. Obs: ${obs.trim()}`,
         status_anterior: opl.status_geral, status_novo: opl.status_geral,
         usuario_nome: currentUser?.nome, data_hora: agora,
       }]);
+      if (motivoDoHistorico) mostrarAviso(`A liberação parcial foi aberta, mas o histórico de movimentação da OP não recebeu a linha: ${motivoDoHistorico}. Avise a TI se isso se repetir.`, 'erro');
       // mesma chave de aviso que a Engenharia usava: quem o Admin configurou para receber continua recebendo
       onFeito?.();
     } finally {

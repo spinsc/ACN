@@ -407,7 +407,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // A partir daqui o material daquela OP tem dono: reserva o que estiver sob
     // controle de estoque. Não mexe no saldo — mexe no disponível, para a
     // próxima OP não contar com a mesma peça (regra do usuário em 25/09/2026).
-    const res = await reservarParaOp({ oplId: opl.id, currentUser });
+    // a OP já saiu do PCP: se a reserva LANÇAR uma exceção (e não só devolver `erro`), ela vira o aviso de reserva e a liberação continua valendo
+    const res = await reservarParaOp({ oplId: opl.id, currentUser }).catch((e: unknown) => ({ erro: explicarErroDoBanco(e), pedidos: [], falhasPedidos: [] }));
     if (res?.erro) mostrarAviso('A OP foi liberada, mas a reserva de estoque falhou: ' + res.erro, 'erro');
     else if (res?.pedidos?.length) avisarFixo('atencao', textoPedidosDaReserva(res.pedidos));
     // 7.x do Estoque (15/10/2026): o pedido do que faltava que não pôde ser aberto era omitido, e a OP seguia achando que estava tudo pedido
@@ -560,7 +561,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
         liberadas.push(opl);
         // mesma reserva da liberação individual — o lote não pode ser um
         // caminho por onde o material escapa sem dono
-        const res = await reservarParaOp({ oplId: opl.id, currentUser });
+        const res = await reservarParaOp({ oplId: opl.id, currentUser }).catch((e: unknown) => ({ erro: explicarErroDoBanco(e), pedidos: [], falhasPedidos: [] }));   // exceção na reserva não derruba o lote: a OP já saiu
         if (res?.erro) falhasReserva.push(`${opl.opl}: ${res.erro}`);
         (res?.pedidos || []).forEach(p => pedidosDoLote.push(`${opl.opl} — ${p.nome}: ${p.quantidade}`));
         (res?.falhasPedidos || []).forEach(f => falhasPedidosLote.push(`${opl.opl} — ${f}`));   // 7.x do Estoque: pedido que não abriu
