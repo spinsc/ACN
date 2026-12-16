@@ -28,6 +28,7 @@ No menu lateral, **Financeiro**. No alto da tela há uma fileira de abas:
 | **Pagamentos de terceiros** | Os pedidos de pagamento de serviços de fora, que você aceita ou devolve |
 | **Centros de custo** | Quanto cada centro gastou (é a aba que abre primeiro) |
 | **Conciliação bancária** | O extrato do banco conferido com o que o sistema sabe |
+| **Cartões** | O que cai em cada fatura dos cartões de crédito, o cadastro dos cartões e o que acertar entre as duas empresas |
 | **Tarefas** | O quadro de tarefas do setor |
 | **Custo por OP** | As compras ligadas a cada OP |
 | **Notas de entrada** | As notas fiscais emitidas contra a empresa |

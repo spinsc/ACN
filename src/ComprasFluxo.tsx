@@ -20,6 +20,10 @@
 //     Comprado com prazo de entrega vencido e sem recebimento → Compras e
 //     Almoxarifado dão a posição (e recebem uma menção).
 // ─────────────────────────────────────────────────────────────────────────────
+import { CamposDoPagamento } from './CartoesPecas';   // 16/12/2026: cartões (C1)
+import { formVazio, erroDoPagamento, type FormDoPagamento, type Cartao } from './CartoesRegras';
+import { lerCartoes } from './CartoesDados';
+import type { PagamentoNaCompra } from './CartoesDados';
 import { nomeDoPedido } from './NomeDoPedido';
 import type { Livre, ItemDoPedido, AprovadorDeCompra, AtualizacaoDoPedido } from './ComprasTipos';
 import type { ItemDemanda } from './DemandaItens';
@@ -34,7 +38,7 @@ import { enviarArquivoPrivado } from './ArquivoPrivado';
 import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';
 import { horasUteis } from './utils/horasUteis';
 import { VinculoPicker, TIPO_LABEL } from './VinculoPicker';
-import { Botao, Selo, Faixa } from './Interface';
+import { Botao, Selo, Faixa, hojeISO } from './Interface';
 import { confirmar } from './Feedback';
 import { ItensDemandaEditor, ItensDemandaView, itemVazio, itensPreenchidos, enderecoDoLink } from './DemandaItens';
 import Linkify from './Linkify';
@@ -592,7 +596,7 @@ export function ModalIniciarCotacao({ pedido, currentUser, onClose, onFeito }: {
 //
 // Por item quando o pedido tem a lista estruturada: um total só seria ambíguo
 // numa compra de vários materiais, e a OC lista item a item.
-export function ModalConfirmarCompra({ pedido, onClose, onConfirmar }: { pedido: PedidoCompra; onClose: () => void; onConfirmar: (pedido: PedidoCompra, prazo?: string, qtdComprada?: number, itensComprados?: ItemDoPedido[] | null, forma?: 'envio' | 'coleta', datasPorFornecedor?: DataDeFornecedor[], empresa?: CodigoDeEmpresa) => unknown }) {
+export function ModalConfirmarCompra({ pedido, onClose, onConfirmar, verValores }: { pedido: PedidoCompra; onClose: () => void; verValores: boolean; onConfirmar: (pedido: PedidoCompra, prazo?: string, qtdComprada?: number, itensComprados?: ItemDoPedido[] | null, forma?: 'envio' | 'coleta', datasPorFornecedor?: DataDeFornecedor[], empresa?: CodigoDeEmpresa, pagamentos?: PagamentoNaCompra[]) => unknown }) {
   // 04/12/2026 ("Uma operação, dois CNPJ"): a compra é o ponto em que a pessoa escolhe QUEM COMPRA. Sem padrão calado: o pedido que já diz a empresa vem com ela;
   // o resto vem vazio, com a empresa da OP ligada só como dica, e a compra não fecha sem a escolha.
   const sugerida = empresaSugerida({ opl: pedido.opl });
@@ -606,6 +610,18 @@ export function ModalConfirmarCompra({ pedido, onClose, onConfirmar }: { pedido:
   const [forma, setForma] = useState<'envio' | 'coleta'>(pedido.forma_recebimento === 'coleta' ? 'coleta' : 'envio');
   const [salvando, setSalvando] = useState(false);
   const umaVez = useUmaVez();
+  // 16/12/2026 (cartões, C1): como cada fornecedor será pago. O valor vem da cotação escolhida (quem não vê valores não informa: o banco usa o da cotação).
+  const [pags, setPags] = useState<FormDoPagamento[]>(() => planejadas.map(e => {
+    const v = (Array.isArray(pedido.vencedoras) ? pedido.vencedoras : []).find(x => String(x?.cotacao_id) === e.cotacao_id)?.valor ?? (planejadas.length === 1 ? pedido.valor_compra : null);
+    return formVazio(hojeISO(), v == null ? '' : String(v));
+  }));
+  const [cartoes, setCartoes] = useState<Cartao[]>([]);
+  const [erroCartoes, setErroCartoes] = useState('');
+  const [cartoesLidos, setCartoesLidos] = useState(false);
+  React.useEffect(() => { let vale = true; void lerCartoes().then(r => { if (vale) { setCartoes(r.cartoes); setErroCartoes(r.erro); setCartoesLidos(true); } }); return () => { vale = false; }; }, []);
+  // sem nenhum cartão para escolher (ainda não cadastrado, ou a leitura falhou) a compra NÃO trava: o cartão se informa depois, no Resumo do pedido
+  const semCartaoParaEscolher = cartoesLidos && !cartoes.some(c => c.ativo);
+  const ficaParaDepois = (f: FormDoPagamento) => f.forma === 'credito' && semCartaoParaEscolher;
 
   const itensBase = Array.isArray(pedido?.itens) ? pedido.itens.filter((i: Livre) => String(i?.nome || '').trim()) : [];
   const num = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
@@ -629,12 +645,18 @@ export function ModalConfirmarCompra({ pedido, onClose, onConfirmar }: { pedido:
     if (totalComprado <= 0) { alert('Informe a quantidade comprada.'); return; }
     const faltaEmpresa = erroDaEmpresaObrigatoria(empresa, 'que compra');
     if (faltaEmpresa || !empresa) { alert(faltaEmpresa || 'Escolha a empresa que compra.'); return; }
+    for (let n = 0; n < planejadas.length; n++) {
+      if (ficaParaDepois(pags[n])) continue;
+      const falta = erroDoPagamento(pags[n], hojeISO(), verValores);
+      if (falta) { alert((varias ? planejadas[n].fornecedor + ': ' : '') + falta); return; }
+    }
     setSalvando(true);
     // devolve a lista com o comprado por item, para a OC sair certa
     const itensComprados = itensBase.length
       ? itensBase.map((i: Livre, n: number) => ({ ...i, quantidade_comprada: num(qtds[n]) })) as ItemDoPedido[]
       : null;
-    const ok = await onConfirmar(pedido, prazo, totalComprado, itensComprados, forma, porFornecedor, empresa);
+    const ok = await onConfirmar(pedido, prazo, totalComprado, itensComprados, forma, porFornecedor, empresa,
+      planejadas.map((e, n) => ({ cotacao_id: e.cotacao_id, fornecedor: e.fornecedor, form: pags[n] })).filter(p => !ficaParaDepois(p.form)));
     setSalvando(false);
     if (ok !== false) onClose?.();
   });
@@ -677,6 +699,16 @@ export function ModalConfirmarCompra({ pedido, onClose, onConfirmar }: { pedido:
 
       <EscolhaDeEmpresa rotulo="Empresa que compra *" valor={empresa} onChange={setEmpresa} sugerida={sugerida} desabilitado={salvando}
         ajuda="É o CNPJ que sai na Ordem de Compra e para quem o fornecedor emite a nota." />
+
+      <Rotulo>Como será pago *</Rotulo>
+      {erroCartoes && <Faixa tom="erro">Não foi possível ler os cartões: {erroCartoes}</Faixa>}
+      {pags.some(ficaParaDepois) && <Faixa tom="erro">A compra pode ser confirmada assim, mas o cartão NÃO fica registrado: informe depois, no Resumo do pedido.</Faixa>}
+      {planejadas.map((e, n) => (
+        <div key={e.cotacao_id || n} data-pagamento-fornecedor={e.fornecedor}>
+          {varias && <div className="acn-cart-forn">{e.fornecedor}</div>}
+          <CamposDoPagamento form={pags[n]} onChange={f => setPags(v => v.map((x, j) => (j === n ? f : x)))} cartoes={cartoes} empresaDaCompra={empresa} verValores={verValores} desabilitado={salvando} />
+        </div>
+      ))}
 
       <Rotulo>Como a mercadoria chega *</Rotulo>
       <div className="acn-sco-prio" data-forma>

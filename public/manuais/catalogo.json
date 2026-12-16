@@ -413,10 +413,14 @@
     "id": "financeiro",
     "setor": "Financeiro",
     "titulo": "Manual do Financeiro",
-    "descricao": "Para quem cuida do Financeiro: contas a pagar (conta bancária, programar, aprovar, dar baixa com comprovante, conta sem nota, contas fixas e previsão dos pedidos), pendências, pagamentos de terceiros, conciliação bancária, centros de custo, notas de entrada, demandas e tarefas.",
+    "descricao": "Para quem cuida do Financeiro: contas a pagar (conta bancária, programar, aprovar, dar baixa com comprovante, conta sem nota, contas fixas e previsão dos pedidos), pendências, pagamentos de terceiros, conciliação bancária, cartões de crédito, centros de custo, notas de entrada, demandas e tarefas.",
     "ordem": 7,
     "atualizadoEm": "2026-12-16",
     "mudancas": [
+      {
+        "data": "2026-12-16",
+        "texto": "Aba nova Cartões: cadastro dos cartões, a fatura de cada mês, o gasto lançado à mão e o que acertar entre as duas empresas. A confirmação da compra passa a perguntar como será pago. Sem foto nova."
+      },
       {
         "data": "2026-12-16",
         "texto": "Aba nova Veículos: os carros que chegaram com nota de remessa, o que já teve nota de retorno, o que falta e as OPs sem nota. Sem foto nova."

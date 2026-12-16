@@ -24,6 +24,8 @@
 | Desfazer a aprovação | Admin; o gerente até o limite da alçada |
 | Estornar a baixa | Admin e o gerente da alçada |
 | Mudar a alçada | Só o Admin |
+| Cadastrar cartão e lançar gasto no cartão | Aba Financeiro |
+| Informar ou corrigir como um pedido foi pago | Abas Compras e Financeiro |
 | Fechar o mês dos centros | Admin e gerentes |
 | Reabrir o mês | Só o Admin |
 
@@ -50,5 +52,7 @@
 **A conta de luz apareceu com "valor a confirmar".** Abra o título, clique em **Confirmar o valor** e digite o da fatura. Só então dá para programar.
 
 **Pediram o pagamento ao prestador errado.** No quadro de terceiros, abra o cartão e use **Devolver** com o motivo (se já virou título, ele é cancelado) para pedirem de novo.
+
+**O comprador pagou no cartão antes de ele estar cadastrado.** Cadastre o cartão em **Financeiro › Cartões** e depois use **Informar** no **Resumo** do pedido.
 
 **Vi um valor em reais como "***" ou a aba sumiu.** Falta a permissão **Ver valores**. Peça ao Admin.

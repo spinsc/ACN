@@ -41,6 +41,9 @@ import { mdiClose, mdiPencilOutline, mdiUndoVariant, mdiCloseCircleOutline, mdiR
 import { ModalReceberPedido } from './LogisticaTab';
 import { type Entrega, type DataDeFornecedor, entregasDoPedido, lerEntregas, gravarEntregas, salvarDatasDasEntregas, dataMaisProxima, temEntrega, abertasDoPedido, dataBr as diaBr } from './ComprasEntregas';
 import { PrevisaoDoPedido, QuadroDeEntregas, ModalPrazoDeEntrega } from './ComprasEntregasView';
+import { podeVerValores } from './utils/permissoes';
+import { PagamentoDoResumo } from './CartoesPecas';   // 16/12/2026: cartões (C1)
+import { gravarPagamentosDaCompra, type PagamentoNaCompra } from './CartoesDados';
 import { ConferenciaDaNotaNoPedido } from './ComprasConferenciaTela';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 3 do plano de endereços): o pedido aberto na Mesa de Cotações tem endereço próprio
 import { useAbaNoEndereco } from './AbaNoEndereco';
@@ -949,6 +952,7 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
           {entregasResumo.length > 1 && botaoDoPrazo && <div className="acn-acoes-linha quebra">{botaoDoPrazo}</div>}
           {/* E7 (09/12/2026): a nota de entrada ligada a cada fornecedor e se o valor está dentro da tolerância (só avisa) */}
           <ConferenciaDaNotaNoPedido pedidoId={p.id} status={p.status_compra ?? ''} currentUser={currentUser} verValores={!!canVerValor} />
+          <PagamentoDoResumo key={p.id} pedido={p} currentUser={currentUser} />
           <div>
             <Linha k="Tipo" v={origemDaRequisicao(p).label} />
             <Linha k="Quantidade" v={p.quantidade} />
@@ -2018,7 +2022,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   // (status_compra='Comprado'), gera número de OC (trigger) e cria a demanda de
   // acompanhamento — antes disso, o pedido fica em 'Aprovado' esperando essa
   // confirmação, mesmo que quem aprovou também tenha alçada pra isso.
-  const confirmarCompra = async (pedido: PedidoCompra, prazo?: string, qtdComprada?: number, itensComprados?: ItemDoPedido[] | null, forma: 'envio' | 'coleta' = 'envio', datasPorFornecedor?: DataDeFornecedor[], empresa?: CodigoDeEmpresa) => {
+  const confirmarCompra = async (pedido: PedidoCompra, prazo?: string, qtdComprada?: number, itensComprados?: ItemDoPedido[] | null, forma: 'envio' | 'coleta' = 'envio', datasPorFornecedor?: DataDeFornecedor[], empresa?: CodigoDeEmpresa, pagamentos?: PagamentoNaCompra[]) => {
     // 04/12/2026 ("Uma operação, dois CNPJ"): a compra não fecha sem dizer QUEM COMPRA (o CNPJ da ordem de compra e da nota do fornecedor). A janela já barra; aqui é a trava de quem chama por outro caminho.
     const quemCompra = empresaParaGravar(empresa);
     if (!quemCompra) { alert(erroDaEmpresaObrigatoria(empresa, 'que compra') || 'Escolha a empresa que compra.'); return false; }
@@ -2054,6 +2058,8 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     await registrarHistorico(pedido.id, { tipo: 'avanco', de: 'Aprovado', para: 'Comprado',
       motivo: [`Comprado pela ${rotuloDaEmpresa(quemCompra)}.`, difQtd, textoPrazo].filter(Boolean).join(' ') || null }, currentUser);
     const erroDemanda = await criarDemandaComprasFinalizada(pedido.id);
+    const semPagamento = pagamentos ? await gravarPagamentosDaCompra(pedido.id, pagamentos, currentUser) : [];   // 16/12/2026: cartões (C1)
+    if (semPagamento.length) alert('A compra foi confirmada, mas a forma de pagamento NÃO foi gravada:\n' + semPagamento.join('\n') + '\n\nInforme no Resumo do pedido.');
     if (erroEntregas) alert('A compra foi confirmada, mas a data de cada fornecedor NÃO foi gravada (' + erroEntregas + '). O pedido ficou com a data mais distante para todos; ajuste cada fornecedor em "Alterar prazo de entrega".');
     if (erroDemanda) alert('A compra foi confirmada, mas a demanda de acompanhamento em "Compras — Demandas" NÃO foi criada: ' + erroDemanda + '\n\nAvise o Compras para abrir à mão.');   // 7.57
     await notificarCriadorPedido(pedido, `Compra confirmada — pedido ${pedido.numero_pedido}.`);
@@ -3383,7 +3389,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       {modalFluxo?.tipo === 'cancelar_item' && <ModalCancelarItem pedido={modalFluxo.pedido} currentUser={currentUser} onClose={()=>setModalFluxo(null)} onFeito={(d)=>{ setModalFluxo(null); if (d) alert(frasePosCancelamentoDeItem(d)); load(); }} />}
       {modalFluxo?.tipo === 'reativar' && <ModalReativar pedido={modalFluxo.pedido} currentUser={currentUser} onClose={()=>setModalFluxo(null)} onFeito={()=>{ setModalFluxo(null); load(); }} />}
       {modalFluxo?.tipo === 'iniciar' && <ModalIniciarCotacao pedido={modalFluxo.pedido} currentUser={currentUser} onClose={()=>setModalFluxo(null)} onFeito={()=>{ setModalFluxo(null); setFiltro(''); load(); }} />}
-      {modalFluxo?.tipo === 'confirmar' && <ModalConfirmarCompra pedido={modalFluxo.pedido} onClose={()=>setModalFluxo(null)} onConfirmar={confirmarCompra} />}
+      {modalFluxo?.tipo === 'confirmar' && <ModalConfirmarCompra pedido={modalFluxo.pedido} onClose={()=>setModalFluxo(null)} onConfirmar={confirmarCompra} verValores={podeVerValores(currentUser)} />}
       {modalFluxo?.tipo === 'editar' && <ModalEditarSolicitacao pedido={modalFluxo.pedido} currentUser={currentUser} onClose={()=>setModalFluxo(null)} onFeito={()=>{ setModalFluxo(null); load(); }} />}
       {modalFluxo?.tipo === 'receber' && (
         <ModalReceberPedido pedido={modalFluxo.pedido} currentUser={currentUser} onClose={()=>setModalFluxo(null)}

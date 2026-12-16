@@ -254,6 +254,12 @@ export const podeLigarProdutoDaNota = (usuarioAtual: UsuarioParcial): boolean =>
 export const podeConferirNotasDoPedido = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras', 'logistica']);
 /** E7: mudar a tolerância da conferência (a diferença aceita entre o pedido e a nota): só o Admin e o gerente com a aba Financeiro, sempre com motivo. O banco confere (`compras_tolerancia_gravar`). */
 /** Contas a pagar (P1, 10/12/2026, decisão do Matheus): só o Financeiro com "Ver valores" e o Admin veem e mexem nos títulos (todos têm valor e vencimento). O banco confere a mesma regra (`financeiro_titulos_le`, `financeiro_titulo_gravar`). */
+// Cartões (16/12/2026): quem diz como a compra foi paga (o banco confere de novo): Compras e Financeiro.
+export const podeInformarPagamento = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['compras', 'financeiro']);
+
+/** Cadastrar cartão e lançar gasto avulso no cartão: só o Financeiro. */
+export const podeCuidarDosCartoes = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['financeiro']);
+
 export const podeVerContasAPagar = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['financeiro']) && podeVerValores(usuarioAtual);
 /** Saída conjunta de OPs de envio (11/12/2026, decisão do Matheus): pedir, incluir, tirar uma OP e desfazer = o Comercial, os gerentes e o Admin (a mesma turma que pausa a OP).
  *  O banco confere a mesma regra (`op_saida_conjunta_pode_pedir`). */
