@@ -59,3 +59,9 @@ html body button.acn-cap-link:not(#acn):disabled { color: var(--acn-ink); text-d
 .acn-cap-japago-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 6px 10px; align-items: end; }
 .acn-cap-japago-campos > .acn-fcad-campo { grid-template-columns: minmax(0, 1fr); min-width: 0; }
 .acn-cap-japago-campos .acn-input { width: 100%; min-width: 0; box-sizing: border-box; }
+
+/* 15/12/2026: o comprovante e os arquivos do pagamento de terceiro dentro do título e da baixa */
+.acn-cap-comp-cartao { grid-template-columns: minmax(0, 1fr); min-width: 0; }
+.acn-cap-comp-cartao select.acn-input { width: 100%; min-width: 0; box-sizing: border-box; }
+.acn-cap-arquivos { display: grid; gap: 6px; min-width: 0; }
+.acn-cap-anexos { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; overflow-wrap: anywhere; }

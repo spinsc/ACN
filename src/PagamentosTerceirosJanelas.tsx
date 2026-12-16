@@ -13,7 +13,7 @@ import { anexarAoPagamento, lerAnexosDoPagamento, erroDosArquivos, LIMITE_DE_ARQ
 import type { TipoDeAnexo } from './PagamentosTerceirosDados';
 import {
   FRASE_DA_SITUACAO, dataBR, destinosDe, erroDoPasso, dadosParaOBanco, passoAte, ligacoesDoPedido, resumoDosServicos, selosDoCartao, situacaoDe, temArquivoDaNota,
-  temTitulo, vencimentoDoTitulo, FRASE_ANDA_NAS_CONTAS,
+  temTitulo, vencimentoDoTitulo, FRASE_ANDA_NAS_CONTAS, ROTULO_DO_ANEXO,
 } from './PagamentosTerceiros';
 import { abrirTituloNasContas } from './ContasAPagarEndereco';
 import { podeVerContasAPagar } from './utils/permissoes';
@@ -25,7 +25,6 @@ import { passoPedeEmpresa } from './PagamentosTerceiros';
 
 const ROTULO_DO_TIPO = Object.fromEntries(TIPOS_DE_CUSTO.map(t => [t.id, t.rotulo]));
 const ROTULO_DA_FORMA = Object.fromEntries(FORMAS_DE_PAGAMENTO.map(t => [t.id, t.rotulo]));
-const ROTULO_DO_ANEXO: Record<string, string> = { nota_fiscal: 'Nota fiscal', comprovante: 'Comprovante', outro: 'Arquivo' };
 
 const SELO_DA_SITUACAO: Record<SituacaoDoCartao, 'neutro' | 'info' | 'atencao' | 'ok' | 'erro'> = { solicitado: 'neutro', em_analise: 'info', aceito: 'info', programado: 'atencao', pago: 'ok', devolvido: 'erro', cancelado: 'neutro' };
 
@@ -203,7 +202,7 @@ export function ModalDoPagamento({ pagamento, anexosDaTela, hoje, verValor, curr
               </label>
             ))}
           </div>
-          <span className="acn-ajuda">Até {LIMITE_DE_ARQUIVOS} arquivos de {LIMITE_DO_ARQUIVO_MB} MB.</span>
+          <span className="acn-ajuda">Até {LIMITE_DE_ARQUIVOS} arquivos de {LIMITE_DO_ARQUIVO_MB} MB. O comprovante anexado aqui já vem preenchido na baixa do título, nas Contas a pagar.</span>
 
           <h4 className="acn-pgt-sub">Histórico</h4>
           <ul className="acn-pgt-historico">

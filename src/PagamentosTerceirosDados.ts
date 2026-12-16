@@ -48,6 +48,18 @@ export async function lerAnexosDoPagamento(id: string): Promise<{ anexos: AnexoD
   return { anexos: (data || []) as AnexoDePagamento[], erro: null };
 }
 
+/** Os arquivos de vários pedidos numa leitura só (a baixa em lote das contas a pagar). Leitura recusada devolve `erro`, nunca "sem arquivos". */
+export async function lerAnexosDosPagamentos(ids: string[]): Promise<{ anexos: AnexoDePagamento[]; erro: string | null }> {
+  if (!ids.length) return { anexos: [], erro: null };
+  try {
+    // em blocos: o "já pago" leva até 200 títulos, e o banco corta em 1.000 linhas sem avisar
+    const anexos = (await lerPaginado(() => supabase.from('terceiros_pagamento_anexos').select('*').in('pagamento_id', ids).order('criado_em').order('id'))) as AnexoDePagamento[];
+    return { anexos, erro: null };
+  } catch (e: unknown) {
+    return { anexos: [], erro: explicarErroDoBanco(e as { message?: string; code?: string }) };
+  }
+}
+
 /** Quantos pedidos estão em Solicitado (o número da aba do Financeiro): uma consulta só de contagem. Leitura recusada devolve null e a aba fica sem número, nunca "0". */
 export async function contarSolicitados(): Promise<number | null> {
   const { count, error } = await supabase.from('terceiros_pagamentos').select('id', { count: 'exact', head: true }).eq('status', 'solicitado');
