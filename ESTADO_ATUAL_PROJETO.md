@@ -5,6 +5,11 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Enviado para publicação em 16/12**, com o OK do Matheus (conferir o deploy com `gh run list --branch main --limit 2`); sem mudança no banco:
+
+- **Telecom, Salvar separação sem baixa** (`3740ee08`): o botão dava baixa no estoque no Telecom; agora não dá, e o histórico e as frases dizem Telecom. Nenhuma OP tinha sido afetada (conferido no banco).
+- **Almoxarifado 6.7, duas primeiras partes** (`b8cec2b1` e `e4934505`; nada muda na tela): a diferença entre os setores em `CapacidadesDoSetor.ts` e o histórico da OP em `AlmoxarifadoHistorico.ts`.
+
 **Publicado em 16/12** (deploy `35d2117d` verde; banco aplicado):
 
 - **Cartões de crédito, fatia C1** (`452c5166` e o seguinte): aba **Cartões** no Financeiro, "Como será pago" na confirmação da compra e no Resumo do pedido. Banco aplicado em 16/12 depois de ensaio com 24 conferências sem falha (desfeito); tipos regerados. 9 testes de regra e 23 conferências de tela com dados inventados e gravações bloqueadas. **Ninguém usou com dado real.** Falta publicar.
