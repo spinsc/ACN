@@ -49,6 +49,8 @@ import { MenuAcoes, Botao, Faixa, Selo, Chips, diaBR, hojeISO, type Familia } fr
 import Icone from './Icone';
 import { PreviaDoKitingTela } from './PreviaDoKitingTela';
 import { lerPreviaDoKiting } from './PreviaDoKitingDados';
+import { lerPedidosDeDesenvolvimento } from './PedidoDevDados';
+import { resumoDoDesenvolvimento, type PedidoDaTriagem, type ItemDaTriagem } from './PedidoDevRegras';
 import { lerAguardandoComercial, TabelaAguardandoComercial, type OpNoComercial } from './AguardandoComercial';
 import { demandaAbertaDoItem, vaiSerPedidoSozinho, type Previa } from './PreviaDoKiting';
 import {
@@ -154,15 +156,19 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const { sinais, erro: erroSinais } = useSinaisDaEstrutura(opls.filter(o => o.status_geral === 'Em Espera PCP' || o.status_geral === 'Devolvida PCP'), versaoSinais);
   // PCP 4.6 (16/12/2026): "posso kitar?" na triagem (estoque livre × lista de material) e "Aguardando PC-…" no bloco de falta. Só o que está sob controle de estoque; relê quando a lista muda ou a cada 5 minutos
   const [doEstoque, setDoEstoque] = useState<{ sinais: Map<string, FaltaNoEstoque[]>; aguardando: Map<string, Aguardando[]>; erro: string }>({ sinais: new Map(), aguardando: new Map(), erro: '' });
+  // PCP 3.3: os pedidos de desenvolvimento abertos das OPs da triagem (itens e previsão), lidos junto
+  const [desenv, setDesenv] = useState<{ pedidos: PedidoDaTriagem[]; itens: ItemDaTriagem[]; erro: string }>({ pedidos: [], itens: [], erro: '' });
   const leituraDoEstoque = useRef({ chave: '', em: 0 });
   useEffect(() => {
     const candidatas = opls.filter(o => o.status_geral === 'Em Espera PCP' && setoresDaSeparacao(o).includes(SETOR_ALMOXARIFADO));
-    const chave = candidatas.map(o => `${o.id}:${JSON.stringify(o.bom_itens || []).length}`).join('|') + '#' + oplsFalta.map(o => o.opl).join('|');
+    const chave = candidatas.map(o => `${o.id}:${JSON.stringify(o.bom_itens || []).length}`).join('|') + '#' + oplsFalta.map(o => o.opl).join('|') + '#' + opls.map(o => o.id).join('|');
     if (chave === leituraDoEstoque.current.chave && Date.now() - leituraDoEstoque.current.em < 300000) return;
     leituraDoEstoque.current = { chave, em: Date.now() };
-    Promise.all([lerSinaisDeEstoque(candidatas, false, 'Em Espera PCP'), lerAguardandoDasOps(oplsFalta, hojeISO())])
-      .then(([sinal, aguarda]) => {
+    Promise.all([lerSinaisDeEstoque(candidatas, false, 'Em Espera PCP'), lerAguardandoDasOps(oplsFalta, hojeISO()), lerPedidosDeDesenvolvimento(opls.map(o => String(o.id)))])
+      .then(([sinal, aguarda, dev]) => {
         if (leituraDoEstoque.current.chave !== chave) return;
+        setDesenv(d => dev.erro ? { ...d, erro: explicarErroDoBanco({ message: dev.erro }) } : dev);
+        if (dev.erro) leituraDoEstoque.current = { chave: '', em: 0 };
         const erro = sinal.erro || aguarda.erro;
         if (erro) leituraDoEstoque.current = { chave: '', em: 0 };   // tenta de novo na próxima atualização
         setDoEstoque({ sinais: sinal.mapa, aguardando: aguarda.mapa, erro: erro ? explicarErroDoBanco({ message: erro }) : '' });
@@ -930,6 +936,9 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   return (
     <div>
+      {desenv.erro && (
+        <div><Faixa tom="erro">Não foi possível ler os pedidos de desenvolvimento ({desenv.erro}). Sem a linha de itens e previsão isso não quer dizer que não haja pedido.</Faixa></div>
+      )}
       {doEstoque.erro && (
         <div><Faixa tom="erro">Não foi possível conferir o estoque e as compras das OPs ({doEstoque.erro}). Sem o aviso nas linhas isso não quer dizer que o estoque cubra ou que não haja pedido.</Faixa></div>
       )}
@@ -1043,9 +1052,12 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                             ? <Selo familia="neutro" ponto={false} title="Rádio sem veículo: foi direto ao Telecom, sem BOM e sem passar pelo PCP">Sem BOM (Telecom)</Selo>
                             : <Selo familia="atencao" ponto={false}>Aguard. BOM</Selo>)}
                           {o.status_almox && <SeloKit o={o} />}
-                          {pendenciasDe(o).some((p: Livre) => p.tipo === 'engenharia_desenvolvimento' && p.aberto) && (
-                            <Selo familia="info" ponto={false} title="Pedido de desenvolvimento aberto na Engenharia: a OP segue, o kit sai com pendência">Desenv. pedido</Selo>
-                          )}
+                          {(() => {
+                            const r = resumoDoDesenvolvimento(desenv.pedidos, desenv.itens, String(o.id), hojeISO());
+                            if (r) return <span data-teste="desenv-pcp"><Selo familia={r.atrasado ? 'erro' : 'info'} ponto={false} title={r.title}>{r.texto}</Selo></span>;
+                            return pendenciasDe(o).some((p: Livre) => p.tipo === 'engenharia_desenvolvimento' && p.aberto)
+                              ? <Selo familia="info" ponto={false} title="Pedido de desenvolvimento aberto na Engenharia: a OP segue, o kit sai com pendência">Desenv. pedido</Selo> : null;
+                          })()}
                         </div>
                         {textoDoMotivoDoPcp(o.pcp_motivo_espera, o.pcp_motivo_obs) && (
                           <div className="acn-pcp-motivo" data-teste="motivo"><Selo familia="atencao" ponto={false}>Espera: {textoDoMotivoDoPcp(o.pcp_motivo_espera, o.pcp_motivo_obs)}</Selo></div>

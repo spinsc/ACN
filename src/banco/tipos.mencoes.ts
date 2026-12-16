@@ -858,6 +858,10 @@ export type Database = {
           opl_id: string | null
           opl_ids: string[]
           origem: string
+          preciso_para: string | null
+          previsao_entrega: string | null
+          prioridade: string | null
+          responsavel_pedido_id: string | null
           situacao: string
           solicitado_por_setor: string | null
           solicitante_email: string | null
@@ -894,6 +898,10 @@ export type Database = {
           opl_id?: string | null
           opl_ids?: string[]
           origem?: string
+          preciso_para?: string | null
+          previsao_entrega?: string | null
+          prioridade?: string | null
+          responsavel_pedido_id?: string | null
           situacao?: string
           solicitado_por_setor?: string | null
           solicitante_email?: string | null
@@ -929,6 +937,10 @@ export type Database = {
           opl_id?: string | null
           opl_ids?: string[]
           origem?: string
+          preciso_para?: string | null
+          previsao_entrega?: string | null
+          prioridade?: string | null
+          responsavel_pedido_id?: string | null
           situacao?: string
           solicitado_por_setor?: string | null
           solicitante_email?: string | null
@@ -946,6 +958,13 @@ export type Database = {
             columns: ["opl_id"]
             isOneToOne: false
             referencedRelation: "oples"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "engenharia_desenvolvimento_responsavel_pedido_id_fkey"
+            columns: ["responsavel_pedido_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
             referencedColumns: ["id"]
           },
         ]

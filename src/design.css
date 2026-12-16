@@ -4348,6 +4348,13 @@ html body.dark .acn-agw-aviso, html body.dark .acn-agw-aviso.vazio { color: #cbd
 .acn-sdv-bloco > button { align-self: flex-start; }
 .acn-sdv-linha { display: grid; grid-template-columns: 110px minmax(0, 1fr) 210px auto; gap: 8px; align-items: center; }
 @media (max-width: 640px) { .acn-sdv-linha { grid-template-columns: 1fr auto; } .acn-sdv-desc, .acn-sdv-origem { grid-column: 1 / -1; } }
+/* PCP 3.3 (16/12/2026): "preciso para", responsável e "OP parada" do pedido de desenvolvimento */
+.acn-sdv-quando { display: grid; grid-template-columns: 170px minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+.acn-sdv-quando .form-group { display: grid; grid-template-columns: minmax(0, 1fr); margin: 0; }
+.acn-sdv-quando .acn-input { width: 100%; min-width: 0; box-sizing: border-box; height: 34px; }
+.acn-sdv-parada { display: flex; align-items: center; gap: 6px; min-height: 34px; white-space: nowrap; }
+.acn-pdp-previsao { width: 150px; }
+@media (max-width: 640px) { .acn-sdv-quando { grid-template-columns: minmax(0, 1fr); } }
 
 /* ── Pedido do PCP na aba Desenvolvimento da Engenharia (Etapa 18d, 13/10/2026): cabeçalho, tabela de itens e os blocos de anexos e área livre ── */
 .acn-pdp { display: flex; flex-direction: column; gap: 10px; }
