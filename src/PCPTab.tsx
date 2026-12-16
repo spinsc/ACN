@@ -28,7 +28,7 @@ import { idsQueMudaram, atualizarGuardadas, montarFila, type Guardadas } from '.
 import { situacaoDoPrazo } from './AlmoxFila';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { deveFocarABusca } from './AtalhoDaBusca';
-import { resumoPorOp, seloDaDevolucao, frasePcpVe, type LinhaDeDevolucao, type ResumoDaDevolucao } from './Devolucao';   // Onda 2 do Almoxarifado, 15/12/2026
+import { resumoPorOp, seloDaDevolucao, frasePcpVe, CARRO_NAO_CHEGOU, type LinhaDeDevolucao, type ResumoDaDevolucao } from './Devolucao';   // Onda 2 do Almoxarifado, 15/12/2026
 import { logChange, useUnreadMap } from './AuditSystem';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
 import { FabricacaoInternaEditor, gerarDemandasFabricacao, fabricacaoVazia, temFabricacao, sugerirFabricacao, itemVazio, SETORES_FABRICACAO } from './DemandaItens';
@@ -1009,7 +1009,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                         {textoDaBom(o) && <div className="acn-pcp-bom acn-fraco" data-teste="bom-por">{textoDaBom(o)}</div>}
                         <SeloDaEstrutura sinal={sinais.get(String(o.id))} />
                         {o.obs_almox && <div className="acn-txt-erro acn-pcp-obs">{o.obs_almox}</div>}
-                        <DevolucaoDaOp resumo={devolucoes.get(String(o.id))} mostrarMotivo={o.status_geral === 'Em Espera PCP' || o.status_geral === 'Devolvida PCP'} />
+                        <DevolucaoDaOp resumo={devolucoes.get(String(o.id))} mostrarMotivo={o.status_geral === 'Em Espera PCP' || o.status_geral === 'Devolvida PCP'
+                          || (o.status_geral === 'Kit OK - Aguardando PCP' && devolucoes.get(String(o.id))?.ultima.categoria === CARRO_NAO_CHEGOU)} />
                       </td>
                       <CelulaDoPrazo prazo={o.data_prevista_entrega} />
                       <CelulaNoPcp horas={horasNoPcp(o)} />

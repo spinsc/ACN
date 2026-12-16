@@ -12,14 +12,29 @@ export const CATEGORIAS_DE_DEVOLUCAO = [
   { id: 'radio_telecom', rotulo: 'Rádio é do Telecom' },
   { id: 'outro', rotulo: 'Outro' },
 ] as const;
-export type CategoriaDeDevolucao = (typeof CATEGORIAS_DE_DEVOLUCAO)[number]['id'];
+// 4.2 (16/12/2026, D7): a Produção e a Instalação do Telecom devolvem pela mesma porta, com duas categorias que só fazem sentido ali
+export const CARRO_NAO_CHEGOU = 'carro_nao_chegou';
+export const CATEGORIAS_DA_PRODUCAO = [
+  { id: CARRO_NAO_CHEGOU, rotulo: 'O carro não chegou' },
+  { id: 'peca_nao_instala', rotulo: 'Peça não instala' },
+] as const;
+export const ETAPAS_DA_PRODUCAO = ['Aguardando Inicio Producao', 'Em Producao', 'Retrabalho', 'Em Retrabalho'];
+export const ETAPA_SEM_INICIO = 'Aguardando Inicio Producao';
+export type CategoriaDeDevolucao = (typeof CATEGORIAS_DE_DEVOLUCAO)[number]['id'] | (typeof CATEGORIAS_DA_PRODUCAO)[number]['id'];
+/** As que se escolhem, conforme onde a OP está: na produção entram "Peça não instala" e, só antes de começar e com carro que vem à fábrica, "O carro não chegou". */
+export function categoriasDaDevolucao(status: string | null | undefined, esperaCarro: boolean): readonly { id: string; rotulo: string }[] {
+  if (!ETAPAS_DA_PRODUCAO.includes(String(status))) return CATEGORIAS_DE_DEVOLUCAO;
+  return [...CATEGORIAS_DA_PRODUCAO.filter((c) => c.id !== CARRO_NAO_CHEGOU || (status === ETAPA_SEM_INICIO && esperaCarro)), ...CATEGORIAS_DE_DEVOLUCAO];
+}
+/** "O carro não chegou": nada errado na lista nem no kit; a OP volta ao PCP com o kit pronto (decisão do Matheus, 16/12/2026). */
+export const voltaComKitPronto = (destino: string, categoria: string | null | undefined): boolean => destino === 'pcp' && categoria === CARRO_NAO_CHEGOU;
 
 /** A volta que o próprio PCP faz ao puxar a OP do Almoxarifado (4.1, 16/12/2026): não se escolhe na janela de devolver e não conta no "Devolvida N×". */
 export const CATEGORIA_DO_PCP = { id: 'pcp_corrigiu', rotulo: 'O PCP corrigiu' } as const;
 /** As que podem aparecer num registro: as que se escolhem e a do PCP. */
-export const TODAS_AS_CATEGORIAS: readonly { id: string; rotulo: string }[] = [...CATEGORIAS_DE_DEVOLUCAO, CATEGORIA_DO_PCP];
+export const TODAS_AS_CATEGORIAS: readonly { id: string; rotulo: string }[] = [...CATEGORIAS_DE_DEVOLUCAO, ...CATEGORIAS_DA_PRODUCAO, CATEGORIA_DO_PCP];
 
-export const categoriaValida = (c: unknown): c is CategoriaDeDevolucao => CATEGORIAS_DE_DEVOLUCAO.some((x) => x.id === c);
+export const categoriaValida = (c: unknown): c is CategoriaDeDevolucao => [...CATEGORIAS_DE_DEVOLUCAO, ...CATEGORIAS_DA_PRODUCAO].some((x) => x.id === c);
 export const rotuloDaCategoria = (c: unknown): string => TODAS_AS_CATEGORIAS.find((x) => x.id === c)?.rotulo || 'Sem categoria';
 
 /** A categoria é exigida em toda devolução ao PCP e na do Telecom ao Comercial (OP direta). As outras (PCP devolve ao Almoxarifado ou ao Comercial) seguem só com o motivo. */
@@ -93,7 +108,8 @@ export function quemRecebeNoPcp({ usuarios, responsaveis, autorId = null }: { us
   return saida;
 }
 export const textoDoAvisoDeDevolucao = ({ opl, origem, destino, categoria, motivo }: { opl: string; origem: string; destino: string; categoria?: string | null; motivo: string }): string =>
-  `OP ${opl} devolvida ${destino === 'pcp' ? 'ao PCP' : 'ao Comercial'} pelo ${origem}: ${textoDaDevolucao(categoria, motivo)}`;
+  `OP ${opl} devolvida ${destino === 'pcp' ? 'ao PCP' : 'ao Comercial'} ${origem === 'Produção' ? 'pela' : 'pelo'} ${origem}: ${textoDaDevolucao(categoria, motivo)}`
+  + (voltaComKitPronto(destino, categoria) ? '. O kit continua pronto: libere a produção quando o carro chegar.' : '');
 
 // ── o relatório por veículo ──
 export type GrupoPorVeiculo = { chave: string; veiculo: string; total: number; ops: number; porCategoria: Record<string, number>; ultimas: LinhaDeDevolucao[]; semCategoria: number };
@@ -120,9 +136,9 @@ export function agruparPorVeiculo(linhas: readonly LinhaDeDevolucao[]): GrupoPor
 
 /** Devolução de ANTES da categoria, lida do histórico da OP ("Devolvida ao PCP para rever a BOM. Motivo: …"): vira uma linha sem categoria. Outra frase não é devolução. */
 export function devolucaoDoHistorico(l: { opl_id: string; numero_opl?: string | null; evento?: string | null; data_hora: string; usuario_nome?: string | null; setor?: string | null }): LinhaDeDevolucao | null {
-  const m = /^Devolvida ao PCP para rever a BOM\. Motivo: (.*)$/s.exec(String(l.evento || ''));
+  const m = /^Devolvida (?:ao PCP para rever a BOM|para PCP)\. Motivo: (.*)$/s.exec(String(l.evento || ''));   // "para PCP" é a frase antiga da Produção
   if (!m || !m[1].trim()) return null;
-  return { opl_id: l.opl_id, opl: l.numero_opl || null, destino: 'pcp', origem: l.setor || null, categoria: null, motivo: m[1].trim(), criado_em: l.data_hora, criado_por_nome: l.usuario_nome || null };
+  return { opl_id: l.opl_id, opl: l.numero_opl || null, destino: 'pcp', origem: l.setor === 'Producao' ? 'Produção' : l.setor || null, categoria: null, motivo: m[1].trim(), criado_em: l.data_hora, criado_por_nome: l.usuario_nome || null };
 }
 
 /** Une as devoluções já registradas (com categoria) às de antes da categoria (lidas do histórico). A mesma devolução aparece nos dois lugares (o histórico da OP sempre ganhou a linha):

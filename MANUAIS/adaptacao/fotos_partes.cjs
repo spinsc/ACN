@@ -194,14 +194,15 @@ module.exports = {
     } finally { await browser.close(); }
   },
 
-  // 30: devolver ao PCP (pede o motivo)
+  // 30: devolver ao PCP (categoria e motivo)
   async devolver(H) {
     const { browser, page } = await H.preparar({ altura: 900 });
     try {
       await H.irParaAdaptacao(page);
       await H.abreMenuDaLinha(page, 'D1039.2611');
       await H.itemDoMenu(page, 'Devolver ao PCP');
-      await page.evaluate(() => { const t = document.querySelector('.modal-box textarea'); if (!t) return; const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(t, 'Faltou o suporte da barra no kit. A OP precisa voltar para o PCP rever a lista de material.'); t.dispatchEvent(new Event('input', { bubbles: true })); });
+      await page.select('#dvo-categoria', 'peca_nao_instala');
+      await page.evaluate(() => { const t = document.querySelector('.modal-box textarea'); if (!t) return; const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(t, 'O suporte da barra não encaixa no rack deste carro. A lista de material precisa ser revista.'); t.dispatchEvent(new Event('input', { bubbles: true })); });
       await H.espera(400);
       await H.fotoDaJanela(page, '30-devolver-ao-pcp');
     } finally { await browser.close(); }

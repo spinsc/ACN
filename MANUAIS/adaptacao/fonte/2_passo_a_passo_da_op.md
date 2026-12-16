@@ -196,17 +196,21 @@ Quando o CQ reprova, a OP volta para a fila com a situação **Retrabalho**, fil
 
 ## Devolver ao PCP
 
-**Quando usar:** a OP não pode ser feita agora (faltou material, a lista está errada, o veículo não serve) e precisa voltar ao PCP.
+**Quando usar:** a OP não pode ser feita agora (o carro não chegou, uma peça não instala, faltou material, a lista está errada) e precisa voltar ao PCP.
 
-**Quem faz:** quem tem a aba Adaptação, com a OP **em produção**.
+**Quem faz:** quem tem a aba Adaptação. Vale na OP que ainda **espera o início**, na que está **em produção** e no **retrabalho**.
 
 1. Menu **⋯** > **Devolver ao PCP** (item vermelho).
-2. Escreva o **Motivo / Problema**. Escreva sempre: é o texto que o PCP lê.
-3. Clique em **Devolver ao PCP**.
+2. Escolha a **Categoria**. **O carro não chegou** só aparece na OP que ainda não começou (adaptação na matriz); **Peça não instala** vale sempre.
+3. Escreva o **Motivo / Problema**. É o texto que o PCP lê.
+4. Clique em **CONFIRMAR DEVOLUÇÃO**.
 
-![A janela Devolver para PCP, com o motivo escrito](img/30-devolver-ao-pcp.jpg)
+![A janela de devolver, com a categoria e o motivo](img/30-devolver-ao-pcp.jpg)
 
-**O que acontece:** a OP vira **Devolvida PCP** e sai da fila da Adaptação. O motivo vai para o histórico da OP.
+**O que acontece:** a OP sai da fila da Adaptação e o PCP é avisado na caixa de Menções, com a categoria e o motivo; na triagem dele ela aparece com o selo **Devolvida**.
+
+- **O carro não chegou:** a lista e o kit **continuam como estão**. A OP volta para **Kit OK - Aguardando PCP** e o PCP libera a produção quando o carro chegar.
+- **Os outros motivos:** a OP volta para **Em Espera PCP**, com a lista a rever; a reserva de material é solta e o Almoxarifado refaz o kit.
 
 ## Serralheria: avançar o andamento
 

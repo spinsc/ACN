@@ -19,7 +19,7 @@ async function lerDoPeriodo(dias: number): Promise<{ linhas: LinhaDeDevolucao[];
   const [reg, hist] = await Promise.all([
     supabase.from('op_devolucoes').select('opl_id,opl,origem,destino,categoria,motivo,veiculo_id,veiculo,criado_em,criado_por_nome').eq('destino', 'pcp')
       .gte('criado_em', desde).order('criado_em', { ascending: false }).limit(2000),
-    supabase.from('logs_movimentacao_opl').select('opl_id,numero_opl,evento,data_hora,usuario_nome,setor').like('evento', 'Devolvida ao PCP para rever a BOM%')
+    supabase.from('logs_movimentacao_opl').select('opl_id,numero_opl,evento,data_hora,usuario_nome,setor').like('evento', 'Devolvida %PCP%')
       .gte('data_hora', desde).order('data_hora', { ascending: false }).limit(2000),
   ]);
   if (reg.error) return { linhas: [], erro: reg.error.message, erroDoHistorico: '' };

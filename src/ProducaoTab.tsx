@@ -31,6 +31,7 @@ import { osSemCobranca } from './SacFluxo';
 import { EditorDeViagem } from './ViagensTab';
 import { statusDaViagem, rotuloDoStatus, viagemSeguraAOp } from './ViagemFluxo';
 import { esperaCarroNaFabrica } from './ConferenciaDaProducao';
+import { ModalDevolverOp } from './DevolverOp';
 import { textoDoCarro } from './PcpFila';
 import { CabecalhoTela, Abas, Chips, Botao, MenuAcoes, Faixa, Selo, Tag, rotuloStatus, diasAtraso, hojeISO, type Familia } from './Interface';
 import { CampoMoeda } from './CampoMoeda';
@@ -136,7 +137,7 @@ function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, nao
           rotulo: `Serralheria: ${rotuloStatus(st)}`, icone: mdiHammerWrench, onClick: () => onSerralheria(o, st), titulo: `Marcar serralheria como ${st}`,
         }))
       : []),
-    { rotulo: 'Devolver ao PCP', icone: mdiArrowULeftTop, onClick: () => onAction('devolver', o), perigo: true, oculto: !emProd },
+    { rotulo: 'Devolver ao PCP', icone: mdiArrowULeftTop, onClick: () => onAction('devolver', o), perigo: true, oculto: !(aguardando || emProd || retrabalho || emRetrab) },   // 4.2 (16/12/2026): antes só com a produção iniciada
   ];
 
   return (
@@ -2259,7 +2260,6 @@ export default function ProducaoTab({ currentUser, setor = '' }: { currentUser: 
   const [modalViagem, setModalViagem]     = useState<Opl | null>(null);   // a viagem da OP de Adaptação externa (fatia 2 das Viagens, 04/11/2026)
   const [esperandoViagem, setEsperandoViagem] = useState<Opl[]>([]);   // OPs que o PCP já liberou mas cuja viagem ainda não foi aprovada
   const [modalAcomp,  setModalAcomp]      = useState<Opl | null>(null);
-  const [obsDevolver, setObsDevolver] = useState('');
   const [modalIniciar, setModalIniciar] = useState<Opl | null>(null);
   // 16/11/2026 (pedido do usuário): ao iniciar o trabalho informa-se a equipe E o BOX do carro; o BOX também se troca depois (modalBox)
   const [boxesIniciar, setBoxesIniciar] = useState<string[]>([]);
@@ -2654,25 +2654,6 @@ ${frasePendenciasNaoLidas(falhas)}`);
     fetchAll();
   })();
 
-  const devolverPCP = umaVez('devolver', async () => {
-    const opl = modalDevolver!;
-    const agora = new Date().toISOString();
-    const { error: erroDev } = await supabase.from('oples').update({
-      status_geral: 'Devolvida PCP',
-      obs_devolucao_producao: obsDevolver,
-      // OP mista (03/12/2026): voltou ao PCP, a separação e a instalação recomeçam; as partes já concluídas não valem mais (só se mexe na coluna quando ela tem algo)
-      ...(opl.partes_adaptacao ? { partes_adaptacao: null } : {}),
-    }).eq('id', opl.id);
-    if (erroDev) { alert(`Não foi possível devolver a OP ${opl.opl} ao PCP: ${erroDev.message}`); return; }   // 7.54
-    await supabase.from('logs_movimentacao_opl').insert([{
-      opl_id: opl.id, numero_opl: opl.opl, setor: 'Producao',
-      evento: `Devolvida para PCP. Motivo: ${obsDevolver}`,
-      status_anterior: opl.status_geral, status_novo: 'Devolvida PCP',
-      usuario_nome: currentUser?.nome, data_hora: agora,
-    }]);
-    setModalDevolver(null); setObsDevolver(''); fetchAll();
-  });
-
   const handleAction = (tipo: string, opl: Opl) => {
     if (tipo === 'box')                setModalBox(opl);
     if (tipo === 'iniciar' || tipo === 'iniciar_opcoes') {
@@ -2682,7 +2663,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
     if (tipo === 'checklist')          liberarChecklist(opl);
     if (tipo === 'pausar')             pausarOuRetomar(opl, true);
     if (tipo === 'retomar')            pausarOuRetomar(opl, false);
-    if (tipo === 'devolver')           { setModalDevolver(opl); setObsDevolver(''); }
+    if (tipo === 'devolver')           setModalDevolver(opl);
     if (tipo === 'ver')                setModalVerOpl(opl);
     if (tipo === 'viagem' && opl._viagem) setModalViagem(opl._viagem);
     if (tipo === 'acomp')              setModalAcomp(opl);
@@ -3238,26 +3219,10 @@ ${frasePendenciasNaoLidas(falhas)}`);
         </div>
       )}
 
-      {/* MODAL DEVOLVER PCP */}
+      {/* Devolver ao PCP (4.2, D7): a mesma porta do Almoxarifado, com categoria, registro e aviso. Na OP mista a tela mostra a parte do setor: a gravação confere a etapa REAL da OP */}
       {modalDevolver && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-prod-jan" role="dialog" aria-label="Devolver ao PCP">
-            <div className="acn-modal-cab">
-              <span className="modal-title">Devolver para PCP — OP {modalDevolver.opl}</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="form-group">
-                <label className="acn-label" htmlFor="prod-dev">Motivo / Problema *</label>
-                <textarea id="prod-dev" className="acn-input" rows={3}
-                  value={obsDevolver} onChange={e=>setObsDevolver(e.target.value)} />
-              </div>
-            </div>
-            <div className="acn-modal-rodape">
-              <Botao variante="secundario" onClick={()=>setModalDevolver(null)}>Cancelar</Botao>
-              <Botao variante="perigo" onClick={devolverPCP}>Devolver ao PCP</Botao>
-            </div>
-          </div>
-        </div>
+        <ModalDevolverOp opl={{ ...modalDevolver, status_geral: modalDevolver._statusReal ?? modalDevolver.status_geral }} setorOrigem={doTelecom ? 'Telecom' : 'Produção'} destinos={['pcp']}
+          currentUser={currentUser} onClose={() => setModalDevolver(null)} onFeito={() => { setModalDevolver(null); fetchAll(); }} />
       )}
 
       {/* MODAL ACOMPANHAMENTO DA OP */}

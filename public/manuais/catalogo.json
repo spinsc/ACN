@@ -234,8 +234,12 @@
     "titulo": "Manual da Adaptação",
     "descricao": "Passo a passo completo da tela Adaptação, com fotos: a fila de OPs e o Kanban por prazo, iniciar a produção com a equipe e o BOX do carro, pausar, trocar quem trabalha e a equipe da OP (comissão), os recados do Acompanhamento, a chegada do veículo, a viagem da OP externa, concluir com as pendências, retrabalho, devolver ao PCP, ações em lote e importação de técnicos; e as outras abas: SAC veicular (da data ao orçamento e à conclusão), Agendamentos, Voucher de serviços e Equipes.",
     "ordem": 4,
-    "atualizadoEm": "2026-12-14",
+    "atualizadoEm": "2026-12-16",
     "mudancas": [
+      {
+        "data": "2026-12-16",
+        "texto": "Devolver ao PCP passou a pedir a categoria (O carro não chegou, Peça não instala e as outras) e vale também antes de começar e no retrabalho; o PCP é avisado. Com \"O carro não chegou\" a OP volta com o kit pronto, sem refazer a separação. A linha da OP que espera o início mostra quando o carro chega. Foto 30 refeita."
+      },
       {
         "data": "2026-12-14",
         "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova."
@@ -302,6 +306,10 @@
     "ordem": 6,
     "atualizadoEm": "2026-12-16",
     "mudancas": [
+      {
+        "data": "2026-12-16",
+        "texto": "Na aba Instalação, devolver ao PCP passou a pedir a categoria (O carro não chegou, Peça não instala e as outras), vale também antes de começar e no retrabalho e avisa o PCP. Sem foto nova."
+      },
       {
         "data": "2026-12-16",
         "texto": "Na aba Instalação, a OP de adaptação na matriz que ainda espera o início mostra quando o carro chega ou chegou. Sem foto nova."

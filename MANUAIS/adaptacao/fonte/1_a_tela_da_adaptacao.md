@@ -123,7 +123,7 @@ Com a OP em produção, o menu cresce:
 | **Editar responsável** | em produção ou retrabalho | Trocar quem trabalha. |
 | **Equipe** | em produção ou retrabalho | Responsáveis, apoios e serralheria da OP. |
 | **Serralheria: …** | a OP passa pela serralheria | Mudar o andamento da serralheria. |
-| **Devolver ao PCP** (vermelho) | em produção | Mandar a OP de volta ao PCP com um motivo. |
+| **Devolver ao PCP** (vermelho) | antes de começar, em produção e no retrabalho | Mandar a OP de volta ao PCP, com a categoria e o motivo. |
 
 ## O Kanban
 

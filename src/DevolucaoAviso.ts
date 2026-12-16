@@ -31,5 +31,5 @@ export async function avisarDaDevolucao({ op, destino, setorOrigem, categoria, m
   }
   if (!alvos.length) return { avisados: [], erro: destino === 'pcp' ? 'Não achei quem avisar no PCP (nenhum responsável cadastrado nem usuário com a aba PCP).' : 'Não achei o vendedor da OP entre os usuários ativos.' };
   const texto = textoDoAvisoDeDevolucao({ opl: String(op?.opl || ''), origem: setorOrigem, destino, categoria, motivo });
-  return mencionarNaOp({ op, alvos: alvos.map(a => ({ id: a.id, nome: a.nome, aba: destino === 'pcp' ? 'pcp' : 'crm' })), texto, usuario, setorOrigem });
+  return mencionarNaOp({ op, alvos: alvos.map(a => ({ id: a.id, nome: a.nome, aba: destino === 'pcp' ? 'pcp' : 'crm' })), texto, usuario, setorOrigem: setorOrigem === 'Produção' ? 'Producao' : setorOrigem });
 }
