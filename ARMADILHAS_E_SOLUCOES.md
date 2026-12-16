@@ -2,6 +2,12 @@
 
 Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** Entrada nova só para bug **não trivial** que apareceu e foi corrigido (a skill `encerrar-sessao` pede isso ao fim da sessão). Formato fixo: `### [dia/mês/ano] Título curto`, depois **Sintoma**, **Causa Raiz** e **Regra de Prevenção**. A mais nova fica em cima. Só fato conferido: o que não foi testado diz que não foi.
 
+### [15/12/2026] Teste de SQL que termina em erro: o relatório chega cortado e pode esconder a falha
+
+- **Sintoma:** o ensaio de uma migração (tudo desfeito, relatório na mensagem de erro) voltava com uma lista de "OK" que parava no meio; as últimas conferências não apareciam.
+- **Causa Raiz:** a mensagem de erro comprida é cortada por quem a devolve (`npx supabase db query` e o conector): o que está no fim some sem aviso.
+- **Regra de Prevenção:** relatório de teste põe **o total de OK e de FALHA na frente**, depois só as linhas com falha, e só então o resto (modelo em `supabase/sql/financeiro_titulos_baixa_em_lote_teste.sql`). Lista sem o total no começo não vale como "passou". Para rodar o arquivo sem redigitar: `npx supabase@3.6.0 db query --remote=<projeto> -f arquivo.sql --yes`, com `begin;` no começo e `rollback;` no fim.
+
 ### [15/12/2026] RPC no PostgREST sem valor padrão: parâmetro que aceita `null` tem de ir sempre, com `null`
 
 - **Sintoma:** a janela das notas candidatas de um pedido de compra **sem cotação** voltava com erro de "função não encontrada" (`compras_notas_candidatas`).
