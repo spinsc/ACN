@@ -6,8 +6,10 @@
 // P4 (11/12/2026): entram aqui o pedido de pagamento de terceiro aceito pelo Financeiro, o conhecimento de frete pago por nós e a verba de viagem liberada; a janela do título mostra
 // de onde ele veio (o pedido e os serviços, o frete, a viagem) e o filtro "Origem" separa cada um. O título abre pelo endereço: #/financeiro/contas-a-pagar?titulo=TP-00001.
 // 14/12/2026: "Registrar como já pago": o que foi pago fora do sistema é marcado na lista (ou pela janela do título) e vai direto a Pago, sem programar nem aprovar, até 31/12/2026.
+// 15/12/2026 (pedido do Financeiro): dar baixa em vários títulos de uma vez; o comprovante e a nota do cartão do pagamento de terceiro aparecem no título e o comprovante vem
+// preenchido na baixa; a observação do "já pago" é opcional.
 // Só o Financeiro com "Ver valores" e o Admin veem (o banco confere tudo de novo). Regras em ContasAPagar.ts, leitura e gravação em ContasAPagarDados.ts.
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   mdiMagnify, mdiRefresh, mdiDownload, mdiCalendarCheck, mdiCallSplit, mdiClose, mdiCancel, mdiUndo, mdiFileDocumentCheckOutline,
   mdiCalendarClock, mdiCheckDecagram, mdiLockOpenVariantOutline, mdiCashCheck, mdiCashRefund, mdiCalendarRemove, mdiCloseCircleOutline, mdiScaleBalance,
@@ -34,13 +36,15 @@ import {
   ehContaAvulsa, nomeDoDocumento, podeEditarConta, tipoDoDocumento,
   familiaDaOrigem, FILTROS_DA_ORIGEM, filtroDaOrigemValido, motivoQueNaoCancela, type FiltroDaOrigem, type FamiliaDaOrigem,
   atalhoDoJaPagoValendo, diaSugeridoDoJaPago, erroDoRegistro, podeRegistrarPago, valorDaLinhaJaPaga, type LinhaJaPaga,
+  comprovanteEscolhido, contaDaBaixaEmLote, erroDaBaixaEmLote, observacaoDoPagoFora, LINHA_DA_BAIXA_VAZIA, MAXIMO_POR_BAIXA, type LinhaDaBaixa,
   type AlcadaLida, type BaixaDigitada, type ContaParaPagar, type EtapaDoTitulo, type FiltroDosTitulos, type Mostrar, type ParcelaDigitada, type PoderNasContas,
   type Soma, type Titulo,
 } from './ContasAPagar';
 import {
-  aprovarTitulos, conferirComAsNotas, enviarComprovante, enviarComprovanteDoLote, gravarAlcada, gravarTitulo, lerAlcadaDoBanco, lerContasParaPagar, lerTitulosDoBanco, registrarJaPagos,
-  type LeituraDosTitulos, type PedidoDoTitulo,
+  aprovarTitulos, conferirComAsNotas, gravarAlcada, gravarTitulo, lerAlcadaDoBanco, lerContasParaPagar, lerTitulosDoBanco, pagarEmLote, registrarJaPagos,
+  type ItemDaBaixa, type ItemJaPago, type LeituraDosTitulos, type PedidoDoTitulo,
 } from './ContasAPagarDados';
+import { ArquivosDoPedido, EscolhaDoComprovante, FaixaDosArquivosNaoLidos, comprovanteParaGravar, useArquivosDosPedidos } from './ContasAPagarComprovantes';
 import { PrevisaoDosPedidos } from './PrevisaoDePagamentoTela';
 import { abrirViagemPeloEndereco } from './ViagemNoEndereco';
 import { abrirComoLink } from './EnderecoDoNavegador';
@@ -238,8 +242,13 @@ function JanelaDaBaixa({ t, hoje, contas, currentUser, onClose, onGravou, onRele
 }) {
   const [b, setB] = useState<BaixaDigitada>({ pago_em: hoje, conta_id: t.programado_conta_id || '', juros: '', multa: '', desconto: '' });
   const [arquivo, setArquivo] = useState<File | null>(null);
-  // o comprovante já enviado é reaproveitado se o banco recusar e a pessoa tentar de novo (o arquivo não sobe duas vezes)
-  const [enviado, setEnviado] = useState<{ arquivo: File; valor: string } | null>(null);
+  // o comprovante que já está no cartão do pagamento de terceiro vem escolhido
+  const arquivos = useArquivosDosPedidos([t]);
+  const opcoes = arquivos.comprovantesDe(t);
+  const [escolha, setEscolha] = useState<string | undefined>(undefined);
+  const doCartao = comprovanteEscolhido(opcoes, escolha);
+  // o que já subiu é reaproveitado se o banco recusar e a pessoa tentar de novo (o arquivo não sobe duas vezes)
+  const enviados = useRef(new Map<string, string>());
   const [erro, setErro] = useState('');
   const [reler, setReler] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -247,20 +256,15 @@ function JanelaDaBaixa({ t, hoje, contas, currentUser, onClose, onGravou, onRele
   const pagoC = valorPagoEmCentavos(t, b);
   const temAcerto = pagoC != null && pagoC !== centavos(t.valor);
   const gravar = async () => {
-    if (ocupado) return;
-    const e = erroDaBaixa(t, b, contas?.contas ?? [], arquivo, hoje);
-    if (e || !arquivo || pagoC == null) { setErro(e || 'Confira os campos.'); return; }
+    if (ocupado || arquivos.lendo) return;
+    const e = erroDaBaixa(t, b, contas?.contas ?? [], doCartao ? null : arquivo, hoje, !!doCartao);
+    if (e || pagoC == null) { setErro(e || 'Confira os campos.'); return; }
     setErro(''); setReler(false); setOcupado(true);
-    let comprovante = enviado && enviado.arquivo === arquivo ? enviado.valor : '';
-    if (!comprovante) {
-      const up = await enviarComprovante(t, arquivo);
-      if (!up.valor) { setOcupado(false); setErro(up.erro); return; }
-      comprovante = up.valor;
-      setEnviado({ arquivo, valor: up.valor });
-    }
+    const comp = await comprovanteParaGravar(enviados.current, t, doCartao, doCartao ? null : arquivo);
+    if (!comp.enviado) { setOcupado(false); setErro(comp.erro || 'Anexe o comprovante do pagamento.'); return; }
     const r = await gravarTitulo(t, {
       acao: 'pagar', pago_em: b.pago_em, conta_id: b.conta_id, juros: b.juros, multa: b.multa, desconto: b.desconto,
-      valor_pago: (pagoC / 100).toFixed(2), comprovante, comprovante_nome: arquivo.name,
+      valor_pago: (pagoC / 100).toFixed(2), comprovante: comp.enviado.valor, comprovante_nome: comp.enviado.nome,
     }, currentUser);
     setOcupado(false);
     if (!r.ok) { setErro(r.erro); setReler(r.reler); return; }
@@ -268,23 +272,105 @@ function JanelaDaBaixa({ t, hoje, contas, currentUser, onClose, onGravou, onRele
   };
   return (
     <Janela titulo={`Dar baixa — ${t.numero}`} onClose={onClose}
-      rodape={<><Botao onClick={onClose}>Voltar</Botao><Botao variante="primario" icone={mdiCashCheck} onClick={gravar} disabled={ocupado}>{ocupado ? 'Gravando…' : 'Dar baixa'}</Botao></>}>
+      rodape={<><Botao onClick={onClose}>Voltar</Botao><Botao variante="primario" icone={mdiCashCheck} onClick={gravar} disabled={ocupado || arquivos.lendo}>{ocupado ? 'Gravando…' : arquivos.lendo ? 'Lendo os arquivos…' : 'Dar baixa'}</Botao></>}>
       <div className="acn-ajuda">{t.credor_nome} · {nomeDoDocumento(t)} · {textoDaParcela(t)} · <strong>{dinheiro(t.valor)}</strong> · programado para {dataBR(t.programado_para)}{t.programado_conta ? ` (${t.programado_conta})` : ''}</div>
-      <div className="acn-ajuda">Registre o pagamento já feito no banco. A conta tem de ser da {rotuloDaEmpresa(t.empresa)} e o <strong>comprovante é obrigatório</strong> (PDF ou imagem, até {MAXIMO_DO_COMPROVANTE_MB} MB). Pagamento em parte não existe: o valor pago é o do título, mais juros e multa, menos o desconto.</div>
+      <div className="acn-ajuda">Registre o pagamento já feito no banco. A conta tem de ser da {rotuloDaEmpresa(t.empresa)} e o <strong>comprovante é obrigatório</strong> (PDF ou imagem, até {MAXIMO_DO_COMPROVANTE_MB} MB); o que foi anexado no pagamento de terceiro já vem escolhido. Pagamento em parte não existe: o valor pago é o do título, mais juros e multa, menos o desconto.</div>
       {erro && <Faixa tom="erro" acao={reler ? <Botao pequeno onClick={onReler}>Fechar e ler de novo</Botao> : undefined}>{erro}</Faixa>}
+      <FaixaDosArquivosNaoLidos arquivos={arquivos} />
       <div className="acn-fcad-grade">
         <div className="acn-fcad-campo"><label className="acn-label" htmlFor="cap-pago-em">Pago em</label><input id="cap-pago-em" className="acn-input" type="date" max={hoje} value={b.pago_em} onChange={e => muda({ pago_em: e.target.value })} /></div>
         <CampoConta id="cap-pago-conta" t={t} contas={contas} valor={b.conta_id} onChange={v => muda({ conta_id: v })} />
         <div className="acn-fcad-campo"><label className="acn-label" htmlFor="cap-juros">Juros (opcional)</label><CampoMoeda id="cap-juros" className="acn-input acn-cap-valor" value={b.juros} onChange={(v: string) => muda({ juros: v })} /></div>
         <div className="acn-fcad-campo"><label className="acn-label" htmlFor="cap-multa">Multa (opcional)</label><CampoMoeda id="cap-multa" className="acn-input acn-cap-valor" value={b.multa} onChange={(v: string) => muda({ multa: v })} /></div>
         <div className="acn-fcad-campo"><label className="acn-label" htmlFor="cap-desconto">Desconto (opcional)</label><CampoMoeda id="cap-desconto" className="acn-input acn-cap-valor" value={b.desconto} onChange={(v: string) => muda({ desconto: v })} /></div>
-        <div className="acn-fcad-campo"><label className="acn-label" htmlFor="cap-comp">Comprovante (obrigatório)</label>
-          <input id="cap-comp" className="acn-input" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={e => setArquivo(e.target.files?.[0] ?? null)} /></div>
+        {opcoes.length > 0 && <EscolhaDoComprovante id="cap-comp-cartao" opcoes={opcoes} escolhido={doCartao} onChange={setEscolha} rotuloDoOutro="Outro arquivo (anexar agora)" />}
+        {!doCartao && !arquivos.lendo && <div className="acn-fcad-campo"><label className="acn-label" htmlFor="cap-comp">Comprovante (obrigatório)</label>
+          <input id="cap-comp" className="acn-input" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={e => setArquivo(e.target.files?.[0] ?? null)} /></div>}
       </div>
       <div className="acn-cap-valor-pago" data-valor-pago="1">
         Valor pago: <strong className={pagoC == null || pagoC <= 0 ? 'acn-txt-erro' : undefined}>{pagoC == null ? 'confira juros, multa e desconto' : formatarReais(pagoC)}</strong>
         {temAcerto && <span className="acn-fraco"> (título {dinheiro(t.valor)}{b.juros ? ` + juros ${formatarReais(centavos(Number(b.juros) || 0))}` : ''}{b.multa ? ` + multa ${formatarReais(centavos(Number(b.multa) || 0))}` : ''}{b.desconto ? ` − desconto ${formatarReais(centavos(Number(b.desconto) || 0))}` : ''})</span>}
       </div>
+    </Janela>
+  );
+}
+
+// ═══ Dar baixa em vários títulos de uma vez (15/12/2026) ═══════════════════════════════════
+function JanelaDaBaixaEmLote({ titulos, hoje, contas, currentUser, onClose, onGravou, onReler }: {
+  titulos: Titulo[]; hoje: string; contas: ContasLidas | null; currentUser: UsuarioLogado; onClose: () => void; onGravou: (texto: string) => void; onReler: () => void;
+}) {
+  const [pagoEm, setPagoEm] = useState(hoje);
+  const [linhas, setLinhas] = useState<Record<string, LinhaDaBaixa>>({});
+  const [fora, setFora] = useState<string[]>([]);
+  const [contaPorEmpresa, setContaPorEmpresa] = useState<Record<string, string>>(() => Object.fromEntries(titulos.map(t => [t.empresa, contaDaBaixaEmLote(titulos, t.empresa)])));
+  const [arquivo, setArquivo] = useState<File | null>(null);
+  const arquivos = useArquivosDosPedidos(titulos);
+  const [escolhas, setEscolhas] = useState<Record<string, string>>({});
+  const enviados = useRef(new Map<string, string>());
+  const [erro, setErro] = useState('');
+  const [reler, setReler] = useState(false);
+  const [ocupado, setOcupado] = useState(false);
+  const lista = titulos.filter(t => !fora.includes(t.id));
+  const empresas = [...new Set(lista.map(t => t.empresa))].sort();
+  const linha = (id: string) => linhas[id] ?? LINHA_DA_BAIXA_VAZIA;
+  const muda = (id: string, p: Partial<LinhaDaBaixa>) => setLinhas(x => ({ ...x, [id]: { ...(x[id] ?? LINHA_DA_BAIXA_VAZIA), ...p } }));
+  const doCartao = (t: Titulo) => comprovanteEscolhido(arquivos.comprovantesDe(t), escolhas[t.id]);
+  const pedeArquivo = !arquivos.lendo && lista.some(t => !doCartao(t));
+  const totalC = lista.reduce((s, t) => s + (valorPagoEmCentavos(t, linha(t.id)) ?? 0), 0);
+  const gravar = async () => {
+    if (ocupado || arquivos.lendo) return;
+    const comCartao = Object.fromEntries(lista.map(t => [t.id, !!doCartao(t)]));
+    const e = erroDaBaixaEmLote({ titulos: lista, linhas, pago_em: pagoEm, contaPorEmpresa, comCartao, arquivo }, contas?.contas ?? [], hoje);
+    if (e) { setErro(e); return; }
+    if (!(await confirmar(`Dar baixa em ${lista.length} título(s), ${formatarReais(totalC)}, pagos em ${dataBR(pagoEm)}? O banco paga todos ou nenhum.`))) return;
+    setErro(''); setReler(false); setOcupado(true);
+    const itens: ItemDaBaixa[] = [];
+    for (const t of lista) {
+      const c = doCartao(t);
+      const comp = await comprovanteParaGravar(enviados.current, t, c, c ? null : arquivo);
+      if (!comp.enviado) { setOcupado(false); setErro(`${t.numero}: ${comp.erro || 'Anexe o comprovante do pagamento.'} Nenhum título recebeu baixa.`); return; }
+      itens.push({ titulo: t, conta_id: contaPorEmpresa[t.empresa], pago_em: pagoEm, ...linha(t.id), valor_pago: ((valorPagoEmCentavos(t, linha(t.id)) ?? 0) / 100).toFixed(2), comprovante: comp.enviado });
+    }
+    const r = await pagarEmLote(itens, currentUser);
+    setOcupado(false);
+    if (!r.ok) { setErro(r.erro); setReler(r.reler); return; }
+    onGravou(`${r.pagos} título(s) pago(s) em ${dataBR(pagoEm)} (${formatarReais(totalC)}).${r.comprasPagas.length ? ` O pagamento da compra ${r.comprasPagas.join(', ')} passou a pago.` : ''}`);
+  };
+  return (
+    <Janela titulo="Dar baixa em vários títulos" onClose={onClose} larga
+      rodape={<><Botao onClick={onClose}>Voltar</Botao><Botao variante="primario" icone={mdiCashCheck} onClick={gravar} disabled={ocupado || arquivos.lendo || !lista.length}>{ocupado ? 'Gravando…' : arquivos.lendo ? 'Lendo os arquivos…' : `Dar baixa em ${lista.length} título(s)`}</Botao></>}>
+      <div className="acn-ajuda">Registre o pagamento já feito no banco. Vale o mesmo dia para todos, a conta é a da empresa de cada um e o <strong>comprovante é obrigatório</strong> (PDF ou imagem, até {MAXIMO_DO_COMPROVANTE_MB} MB): um arquivo pode valer para vários, e o que já está no pagamento de terceiro vem escolhido. O banco dá baixa em todos ou em nenhum.</div>
+      {erro && <Faixa tom="erro" acao={reler ? <Botao pequeno onClick={onReler}>Fechar e ler de novo</Botao> : undefined}>{erro}</Faixa>}
+      <FaixaDosArquivosNaoLidos arquivos={arquivos} />
+      <div className="acn-fcad-grade">
+        <div className="acn-fcad-campo"><label className="acn-label" htmlFor="cap-lote-dia">Pago em (vale para todos)</label><input id="cap-lote-dia" className="acn-input" type="date" max={hoje} value={pagoEm} onChange={e => setPagoEm(e.target.value)} /></div>
+        {empresas.map(emp => <CampoConta key={emp} id={`cap-lote-conta-${emp}`} t={{ empresa: emp }} contas={contas} valor={contaPorEmpresa[emp] ?? ''} onChange={v => setContaPorEmpresa(x => ({ ...x, [emp]: v }))} />)}
+      </div>
+      <ul className="acn-cap-japagos" data-lista-da-baixa="1">
+        {lista.map(t => {
+          const l = linha(t.id);
+          const v = valorPagoEmCentavos(t, l);
+          const opcoes = arquivos.comprovantesDe(t);
+          return (
+            <li key={t.id} data-baixa={t.numero}>
+              <div className="acn-cap-japago-cab">
+                <span><strong>{t.numero}</strong> · {t.credor_nome}<span className="acn-fraco"> · vence {dataBR(t.vencimento)} · {dinheiro(t.valor)}</span></span>
+                {titulos.length > 1 && <Botao pequeno variante="discreto" icone={mdiClose} aria-label={`Tirar ${t.numero} da lista`} onClick={() => setFora(f => [...f, t.id])} />}
+              </div>
+              <div className="acn-cap-japago-campos">
+                <div className="acn-fcad-campo"><label className="acn-label" htmlFor={`cap-lote-juros-${t.id}`}>Juros</label><CampoMoeda id={`cap-lote-juros-${t.id}`} className="acn-input acn-cap-valor" value={l.juros} onChange={(x: string) => muda(t.id, { juros: x })} /></div>
+                <div className="acn-fcad-campo"><label className="acn-label" htmlFor={`cap-lote-multa-${t.id}`}>Multa</label><CampoMoeda id={`cap-lote-multa-${t.id}`} className="acn-input acn-cap-valor" value={l.multa} onChange={(x: string) => muda(t.id, { multa: x })} /></div>
+                <div className="acn-fcad-campo"><label className="acn-label" htmlFor={`cap-lote-desc-${t.id}`}>Desconto</label><CampoMoeda id={`cap-lote-desc-${t.id}`} className="acn-input acn-cap-valor" value={l.desconto} onChange={(x: string) => muda(t.id, { desconto: x })} /></div>
+                <div className="acn-fcad-campo"><span className="acn-label">Valor pago</span><strong className={v == null || v <= 0 ? 'acn-txt-erro' : undefined}>{v == null ? 'confira' : formatarReais(v)}</strong></div>
+              </div>
+              {opcoes.length > 0 && <EscolhaDoComprovante id={`cap-lote-comp-${t.id}`} opcoes={opcoes} escolhido={doCartao(t)} onChange={x => setEscolhas(m => ({ ...m, [t.id]: x }))} rotuloDoOutro="O arquivo escolhido abaixo" />}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="acn-cap-valor-pago" data-total-da-baixa="1">{lista.length} título(s) · total pago <strong>{formatarReais(totalC)}</strong></div>
+      {pedeArquivo && <div className="acn-fcad-campo"><label className="acn-label" htmlFor="cap-lote-arquivo">Comprovante (vale para os que não usam o do pagamento de terceiro)</label>
+        <input id="cap-lote-arquivo" className="acn-input" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={e => setArquivo(e.target.files?.[0] ?? null)} /></div>}
     </Janela>
   );
 }
@@ -298,47 +384,54 @@ function JanelaDosJaPagos({ titulos, hoje, eu, contas, currentUser, onClose, onG
   const [contaPorEmpresa, setContaPorEmpresa] = useState<Record<string, string>>({});
   const [motivo, setMotivo] = useState('');
   const [arquivo, setArquivo] = useState<File | null>(null);
-  // o arquivo já enviado é reaproveitado se o banco recusar e a pessoa tentar de novo
-  const [enviado, setEnviado] = useState<{ arquivo: File; valor: string } | null>(null);
+  const arquivos = useArquivosDosPedidos(titulos);
+  const [escolhas, setEscolhas] = useState<Record<string, string>>({});
+  // o que já subiu é reaproveitado se o banco recusar e a pessoa tentar de novo
+  const enviados = useRef(new Map<string, string>());
   const [erro, setErro] = useState('');
   const [reler, setReler] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const lista = titulos.filter(t => !fora.includes(t.id));
   const empresas = [...new Set(lista.map(t => t.empresa))].sort();
   const muda = (id: string, p: Partial<LinhaJaPaga>) => setLinhas(x => ({ ...x, [id]: { ...x[id], ...p } }));
+  const doCartao = (t: Titulo) => comprovanteEscolhido(arquivos.comprovantesDe(t), escolhas[t.id]);
+  const pedeArquivo = !arquivos.lendo && lista.some(t => !doCartao(t));
   const totalC = lista.reduce((s, t) => s + (valorDaLinhaJaPaga(t, linhas[t.id] ?? { juros: '', desconto: '' }) ?? 0), 0);
   const gravar = async () => {
-    if (ocupado) return;
-    const e = erroDoRegistro({ titulos: lista, linhas, contaPorEmpresa, motivo, arquivo }, contas?.contas ?? [], eu, hoje);
+    if (ocupado || arquivos.lendo) return;
+    const doLote = pedeArquivo ? arquivo : null;
+    const e = erroDoRegistro({ titulos: lista, linhas, contaPorEmpresa, motivo, arquivo: doLote }, contas?.contas ?? [], eu, hoje);
     if (e) { setErro(e); return; }
     if (!(await confirmar(`Registrar ${lista.length} título(s) como já pagos (${formatarReais(totalC)})? Eles vão direto para Pago, sem aprovação. Dá para estornar depois, um por um.`))) return;
     setErro(''); setReler(false); setOcupado(true);
-    let comprovante = arquivo && enviado && enviado.arquivo === arquivo ? enviado.valor : '';
-    if (arquivo && !comprovante) {
-      const up = await enviarComprovanteDoLote(arquivo);
-      if (!up.valor) { setOcupado(false); setErro(up.erro); return; }
-      comprovante = up.valor;
-      setEnviado({ arquivo, valor: up.valor });
+    const lote = await comprovanteParaGravar(enviados.current, null, null, doLote);
+    if (lote.erro) { setOcupado(false); setErro(lote.erro); return; }
+    const itens: ItemJaPago[] = [];
+    for (const t of lista) {
+      const proprio = await comprovanteParaGravar(enviados.current, null, doCartao(t), null);
+      if (proprio.erro) { setOcupado(false); setErro(`${t.numero}: ${proprio.erro} Nenhum título foi registrado.`); return; }
+      itens.push({
+        titulo: t, conta_id: contaPorEmpresa[t.empresa], pago_em: linhas[t.id].pago_em, juros: linhas[t.id].juros, desconto: linhas[t.id].desconto,
+        valor_pago: ((valorDaLinhaJaPaga(t, linhas[t.id]) ?? 0) / 100).toFixed(2), comprovante: proprio.enviado,
+      });
     }
-    const itens = lista.map(t => ({
-      titulo: t, conta_id: contaPorEmpresa[t.empresa], pago_em: linhas[t.id].pago_em, juros: linhas[t.id].juros, desconto: linhas[t.id].desconto,
-      valor_pago: ((valorDaLinhaJaPaga(t, linhas[t.id]) ?? 0) / 100).toFixed(2),
-    }));
-    const r = await registrarJaPagos(itens, motivo.trim(), arquivo ? { valor: comprovante, nome: arquivo.name } : null, currentUser);
+    const r = await registrarJaPagos(itens, motivo.trim(), lote.enviado, currentUser);
     setOcupado(false);
     if (!r.ok) { setErro(`Nenhum título foi registrado: ${r.erro}`); setReler(r.reler); return; }
     onGravou(`${r.registrados} título(s) registrado(s) como já pago(s) (${formatarReais(totalC)}).${r.comprasPagas.length ? ` O pagamento da compra ${r.comprasPagas.join(', ')} passou a pago.` : ''}`);
   };
   return (
     <Janela titulo="Registrar como já pago" onClose={onClose} larga
-      rodape={<><Botao onClick={onClose}>Voltar</Botao><Botao variante="primario" icone={mdiCheckAll} onClick={gravar} disabled={ocupado || !lista.length}>{ocupado ? 'Gravando…' : `Registrar ${lista.length} como pago(s)`}</Botao></>}>
+      rodape={<><Botao onClick={onClose}>Voltar</Botao><Botao variante="primario" icone={mdiCheckAll} onClick={gravar} disabled={ocupado || arquivos.lendo || !lista.length}>{ocupado ? 'Gravando…' : arquivos.lendo ? 'Lendo os arquivos…' : `Registrar ${lista.length} como pago(s)`}</Botao></>}>
       <div className="acn-ajuda">Só para o que <strong>já foi pago fora do sistema</strong>. Os títulos vão direto para Pago, sem programar nem aprovar, marcados como <strong>pago fora do sistema</strong>. Vale até {dataBR(eu?.pagos_fora_ate)}. O que ainda vai ser pago segue o caminho normal.</div>
       {erro && <Faixa tom="erro" acao={reler ? <Botao pequeno onClick={onReler}>Fechar e ler de novo</Botao> : undefined}>{erro}</Faixa>}
+      <FaixaDosArquivosNaoLidos arquivos={arquivos} />
       {empresas.map(emp => <CampoConta key={emp} id={`cap-ja-conta-${emp}`} t={{ empresa: emp }} contas={contas} valor={contaPorEmpresa[emp] ?? ''} onChange={v => setContaPorEmpresa(x => ({ ...x, [emp]: v }))} />)}
       <ul className="acn-cap-japagos" data-lista-dos-ja-pagos="1">
         {lista.map(t => {
           const l = linhas[t.id];
           const v = valorDaLinhaJaPaga(t, l);
+          const opcoes = arquivos.comprovantesDe(t);
           return (
             <li key={t.id} data-ja-pago={t.numero}>
               <div className="acn-cap-japago-cab">
@@ -351,15 +444,16 @@ function JanelaDosJaPagos({ titulos, hoje, eu, contas, currentUser, onClose, onG
                 <div className="acn-fcad-campo"><label className="acn-label" htmlFor={`cap-ja-desc-${t.id}`}>Desconto</label><CampoMoeda id={`cap-ja-desc-${t.id}`} className="acn-input acn-cap-valor" value={l.desconto} onChange={(x: string) => muda(t.id, { desconto: x })} /></div>
                 <div className="acn-fcad-campo"><span className="acn-label">Valor pago</span><strong className={v == null || v <= 0 ? 'acn-txt-erro' : undefined}>{v == null ? 'confira' : formatarReais(v)}</strong></div>
               </div>
+              {opcoes.length > 0 && <EscolhaDoComprovante id={`cap-ja-comp-${t.id}`} opcoes={opcoes} escolhido={doCartao(t)} onChange={x => setEscolhas(m => ({ ...m, [t.id]: x }))} rotuloDoOutro="O arquivo escolhido abaixo (ou nenhum)" />}
             </li>
           );
         })}
       </ul>
       <div className="acn-cap-valor-pago" data-total-dos-ja-pagos="1">{lista.length} título(s) · total pago <strong>{formatarReais(totalC)}</strong></div>
-      <div className="acn-fcad-campo"><label className="acn-label" htmlFor="cap-ja-motivo">Motivo (vale para todos)</label>
-        <input id="cap-ja-motivo" className="acn-input" type="text" value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ex.: pago pelo banco antes de o sistema entrar em uso" /></div>
-      <div className="acn-fcad-campo"><label className="acn-label" htmlFor="cap-ja-comp">Comprovante (opcional, um para todos)</label>
-        <input id="cap-ja-comp" className="acn-input" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={e => setArquivo(e.target.files?.[0] ?? null)} /></div>
+      <div className="acn-fcad-campo"><label className="acn-label" htmlFor="cap-ja-motivo">Observação (opcional, vale para todos)</label>
+        <input id="cap-ja-motivo" className="acn-input" type="text" value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Só se houver alguma ressalva" /></div>
+      {pedeArquivo && <div className="acn-fcad-campo"><label className="acn-label" htmlFor="cap-ja-comp">Comprovante (opcional, um para todos)</label>
+        <input id="cap-ja-comp" className="acn-input" type="file" accept="application/pdf,image/png,image/jpeg,image/webp" onChange={e => setArquivo(e.target.files?.[0] ?? null)} /></div>}
     </Janela>
   );
 }
@@ -421,9 +515,11 @@ function JanelaDaAlcada({ currentUser, onClose, onMudou }: { currentUser: Usuari
 
 // ═══ A janela do título ═══════════════════════════════════════════════════════════════════
 type AcaoComMotivo = 'cancelar' | 'reabrir' | 'desprogramar' | 'desaprovar' | 'liberar' | 'estornar';
-function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose, onMudou, onAbrir }: {
+function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose, onMudou, onAbrir, baixarJuntos, registrarJuntos, onVarios }: {
   titulo: Titulo; irmaos: Titulo[]; hoje: string; eu: PoderNasContas | null; contas: ContasLidas | null; currentUser: UsuarioLogado;
   onClose: () => void; onMudou: (texto: string, tom?: Tom) => void; onAbrir: (id: string) => void;
+  /** Os marcados na lista, quando este é um deles (o botão da janela leva todos). */
+  baixarJuntos: string[]; registrarJuntos: string[]; onVarios: (modo: 'pagar' | 'ja_pago', ids: string[]) => void;
 }) {
   const [detalhe, setDetalhe] = useState<LeituraDosTitulos | null>(null);
   const [conferencia, setConferencia] = useState<{ linhas: LinhaDaConferencia[]; erro: string } | null>(null);
@@ -534,6 +630,7 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
                 )}
               </>
             )}
+            <ArquivosDoPedido t={t} numero={pedidoT?.numero || ''} />
             <div className="acn-fcad-barra"><Botao pequeno variante="discreto" onClick={() => abrirComoLink(montarEnderecoDaAba('financeiro', ['pagamentos']))}>Abrir o quadro de pagamentos de terceiros</Botao></div>
             <div className="acn-fraco">O quadro acompanha este título sozinho (Programado, Pago). Cancelar o título devolve o pedido a quem pediu.</div>
           </div>
@@ -570,7 +667,7 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
         {t.situacao !== 'cancelado' && (
           <div className="acn-quadro" data-pagamento-do-titulo="1">
             <div className="acn-quadro-titulo">Pagamento</div>
-            {t.situacao === 'pago' && t.pago_fora && <Faixa tom="atencao">Registrado como <strong>já pago fora do sistema</strong>, sem programação nem aprovação. Motivo: {t.pago_fora}</Faixa>}
+            {t.situacao === 'pago' && t.pago_fora && <Faixa tom="atencao">Registrado como <strong>já pago fora do sistema</strong>, sem programação nem aprovação.{observacaoDoPagoFora(t) ? ` Observação: ${observacaoDoPagoFora(t)}` : ''}</Faixa>}
             {t.travado && <Faixa tom="erro">Pagamento travado: {textoDaTrava(t)}. Só se aprova e paga depois de o Admin ou o gerente liberar, com motivo.</Faixa>}
             {!t.travado && t.trava?.liberada && <Faixa tom="atencao">Trava liberada por {t.trava.liberada_por || '—'} em {quando(t.trava.liberada_em)}: {t.trava.liberada_motivo || '—'} ({textoDaTrava(t)}).</Faixa>}
             <dl className="acn-fcad-dados">
@@ -589,8 +686,11 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
               {podeProgramar(t) && <Botao pequeno variante={etapa === 'a_pagar' ? 'primario' : 'secundario'} icone={mdiCalendarClock} onClick={() => { setErro(''); setPasso('programar'); }}>{t.programado_para ? 'Mudar a programação' : 'Programar o pagamento'}</Botao>}
               {etapa === 'programado' && podeAprovar(t, eu) && <Botao pequeno variante="primario" icone={mdiCheckDecagram} onClick={aprovarEste} disabled={ocupado}>Aprovar o pagamento</Botao>}
               {podeLiberar(t, eu) && <Botao pequeno variante="primario" icone={mdiLockOpenVariantOutline} onClick={() => comMotivo('liberar')} disabled={ocupado}>Liberar a trava</Botao>}
-              {podePagar(t) && <Botao pequeno variante="primario" icone={mdiCashCheck} onClick={() => { setErro(''); setPasso('pagar'); }}>Dar baixa (pago)</Botao>}
-              {podeRegistrarPago(t, eu, hoje) && <Botao pequeno icone={mdiCheckAll} onClick={() => { setErro(''); setPasso('ja_pago'); }}>Registrar como já pago</Botao>}
+              {/* com outros marcados na lista, o botão daqui leva todos (antes só ia este, e a pessoa baixava um por um) */}
+              {podePagar(t) && baixarJuntos.length > 1 && <Botao pequeno variante="primario" icone={mdiCashCheck} onClick={() => onVarios('pagar', baixarJuntos)}>{`Dar baixa nos ${baixarJuntos.length} marcados`}</Botao>}
+              {podePagar(t) && <Botao pequeno variante={baixarJuntos.length > 1 ? 'secundario' : 'primario'} icone={mdiCashCheck} onClick={() => { setErro(''); setPasso('pagar'); }}>{baixarJuntos.length > 1 ? 'Dar baixa só neste' : 'Dar baixa (pago)'}</Botao>}
+              {podeRegistrarPago(t, eu, hoje) && registrarJuntos.length > 1 && <Botao pequeno icone={mdiCheckAll} onClick={() => onVarios('ja_pago', registrarJuntos)}>{`Registrar os ${registrarJuntos.length} marcados como já pagos`}</Botao>}
+              {podeRegistrarPago(t, eu, hoje) && <Botao pequeno icone={mdiCheckAll} onClick={() => { setErro(''); setPasso('ja_pago'); }}>{registrarJuntos.length > 1 ? 'Registrar só este' : 'Registrar como já pago'}</Botao>}
               {podeDesaprovar(t, eu) && <Botao pequeno icone={mdiCloseCircleOutline} onClick={() => comMotivo('desaprovar')} disabled={ocupado}>Desfazer a aprovação</Botao>}
               {podeDesprogramar(t) && <Botao pequeno icone={mdiCalendarRemove} onClick={desprogramar} disabled={ocupado}>Tirar da programação</Botao>}
               {podeEstornar(t, eu) && <Botao pequeno variante="perigo-sec" icone={mdiCashRefund} onClick={() => comMotivo('estornar')} disabled={ocupado}>Estornar a baixa</Botao>}
@@ -688,6 +788,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
   const [lancando, setLancando] = useState(false);
   const [vendoFixas, setVendoFixas] = useState(false);
   const [registrando, setRegistrando] = useState<string[] | null>(null);
+  const [baixando, setBaixando] = useState<string[] | null>(null);
   const mostrar = mostrarTxt as Mostrar;
   const empresa = empresaTxt as FiltroDeEmpresa;
   const origem = origemTxt as FiltroDaOrigem;
@@ -724,12 +825,15 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
   const somaMarcados = somaDosTitulos(marcadosValidos);
   // o que se marca para registrar como já pago é o aberto que não está programado: nunca o mesmo que se aprova
   const paraRegistrar = useMemo(() => todos.filter(t => marcados.includes(t.id) && podeRegistrarPago(t, eu, hoje)), [todos, marcados, eu, hoje]);
-  const somaDaSelecao = somaDosTitulos([...marcadosValidos, ...paraRegistrar]);
+  const paraBaixar = useMemo(() => todos.filter(t => marcados.includes(t.id) && podePagar(t)), [todos, marcados]);
+  const somaDaSelecao = somaDosTitulos([...marcadosValidos, ...paraRegistrar, ...paraBaixar]);
   const atalhoValendo = atalhoDoJaPagoValendo(eu, hoje);
-  const marcavel = (t: Titulo) => podeAprovar(t, eu) || podeRegistrarPago(t, eu, hoje);
+  const marcavel = (t: Titulo) => podeAprovar(t, eu) || podePagar(t) || podeRegistrarPago(t, eu, hoje);
+  // a coluna das caixinhas aparece para quem aprova e, para quem não aprova, quando há o que dar baixa
+  const temCaixas = aprovaAlgo || todos.some(podePagar);
   const marcaveisNaTela = naTela.filter(marcavel);
   const todosNaTelaMarcados = marcaveisNaTela.length > 0 && marcaveisNaTela.every(t => marcados.includes(t.id));
-  const colunas = aprovaAlgo ? 7 : 6;
+  const colunas = temCaixas ? 7 : 6;
   const visao = visaoTxt === 'previsao' ? 'previsao' : 'titulos';
   const resumoPrev = useMemo(() => (previsoes?.lidas ? resumoDaPrevisao(previsoes.lidas.previsoes, previsoes.lidas.hoje || hoje) : null), [previsoes, hoje]);
 
@@ -795,7 +899,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
             onMudou={(texto, tom = 'ok') => { setAviso(texto ? { tom, texto } : null); void carregar(); }} onReler={() => { void carregar(); }} />
         </>
       ) : (<>
-      <div className="acn-ajuda">Os títulos nascem sozinhos das <strong>notas de entrada</strong>: cada parcela escrita no XML vira um título; a nota sem parcela gera um título com o vencimento <strong>a confirmar</strong> (o dia da emissão, até alguém confirmar ou dividir). Remessa de cliente e nota cancelada não geram título. Também nascem sozinhos o título do <strong>pedido de pagamento de terceiro</strong> que o Financeiro aceita no quadro, o do <strong>conhecimento de frete</strong> pago por nós e o da <strong>verba de viagem</strong> liberada. O que vence antes de {dataBR(INICIO_DAS_CONTAS)} fica em <strong>Antes do início</strong>, fora dos totais (quem pagava era o Focco). Para pagar: <strong>programe</strong> o dia e a conta, a <strong>aprovação</strong> (pela alçada) libera e a <strong>baixa</strong> registra o pagamento com o comprovante. A nota que foge do pedido mais que a tolerância <strong>trava</strong> o pagamento até ser liberada. O que ainda vamos pagar pelos pedidos sem nota fica na visão <strong>Previsão dos pedidos</strong>, fora destes números. A conta <strong>sem nota</strong> (aluguel, imposto, tarifa) se lança à mão, com o centro de custo, e o que se repete todo mês vai em <strong>Contas fixas</strong>: paga, ela vira sozinha a despesa do centro.{atalhoValendo && <> O que <strong>já foi pago fora do sistema</strong> se marca na lista e se registra em <strong>Registrar como já pago</strong>, sem programar nem aprovar (vale até {dataBR(eu?.pagos_fora_ate)}).</>}</div>
+      <div className="acn-ajuda">Os títulos nascem sozinhos das <strong>notas de entrada</strong>: cada parcela escrita no XML vira um título; a nota sem parcela gera um título com o vencimento <strong>a confirmar</strong> (o dia da emissão, até alguém confirmar ou dividir). Remessa de cliente e nota cancelada não geram título. Também nascem sozinhos o título do <strong>pedido de pagamento de terceiro</strong> que o Financeiro aceita no quadro, o do <strong>conhecimento de frete</strong> pago por nós e o da <strong>verba de viagem</strong> liberada. O que vence antes de {dataBR(INICIO_DAS_CONTAS)} fica em <strong>Antes do início</strong>, fora dos totais (quem pagava era o Focco). Para pagar: <strong>programe</strong> o dia e a conta, a <strong>aprovação</strong> (pela alçada) libera e a <strong>baixa</strong> registra o pagamento com o comprovante. Para dar baixa em vários de uma vez, marque-os na lista. A nota que foge do pedido mais que a tolerância <strong>trava</strong> o pagamento até ser liberada. O que ainda vamos pagar pelos pedidos sem nota fica na visão <strong>Previsão dos pedidos</strong>, fora destes números. A conta <strong>sem nota</strong> (aluguel, imposto, tarifa) se lança à mão, com o centro de custo, e o que se repete todo mês vai em <strong>Contas fixas</strong>: paga, ela vira sozinha a despesa do centro.{atalhoValendo && <> O que <strong>já foi pago fora do sistema</strong> se marca na lista e se registra em <strong>Registrar como já pago</strong>, sem programar nem aprovar (vale até {dataBR(eu?.pagos_fora_ate)}).</>}</div>
       {lida?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as contas a pagar ({lida.erro}).</Faixa>}
       {aviso && aviso.texto && <Faixa tom={aviso.tom}>{aviso.texto}</Faixa>}
 
@@ -847,11 +951,15 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
         <Chips rotulo="Quem deve" ativo={empresa} onChange={v => setEmpresa(v)} itens={OPCOES_DO_FILTRO_DE_EMPRESA.map(o => ({ id: o.id, rotulo: o.rotulo }))} />
         <Chips rotulo="Origem" ativo={origem} onChange={v => setOrigem(v)} itens={FILTROS_DA_ORIGEM.map(o => ({ id: o.id, rotulo: o.rotulo }))} />
       </div>
-      {aprovaAlgo && somaDaSelecao.qtd > 0 && (
+      {temCaixas && somaDaSelecao.qtd > 0 && (
         <div className="acn-cap-selecao" data-barra-de-aprovacao="1">
           <span><strong>{somaDaSelecao.qtd}</strong> título(s) marcado(s) · <strong>{formatarReais(somaDaSelecao.centavos)}</strong></span>
           {marcadosValidos.length > 0 && <Botao pequeno variante="primario" icone={mdiCheckDecagram} onClick={aprovarMarcados} disabled={aprovando}>{aprovando ? 'Aprovando…' : `Aprovar ${marcadosValidos.length} título(s)`}</Botao>}
-          {paraRegistrar.length > 0 && <Botao pequeno variante={marcadosValidos.length ? 'secundario' : 'primario'} icone={mdiCheckAll} onClick={() => { setAviso(null); setRegistrando(paraRegistrar.map(t => t.id)); }} disabled={aprovando}>{`Registrar ${paraRegistrar.length} como já pago(s)`}</Botao>}
+          {paraBaixar.length > 0 && <Botao pequeno variante={marcadosValidos.length ? 'secundario' : 'primario'} icone={mdiCashCheck} disabled={aprovando} onClick={() => {
+            if (paraBaixar.length > MAXIMO_POR_BAIXA) { setAviso({ tom: 'erro', texto: `Dê baixa em até ${MAXIMO_POR_BAIXA} títulos de uma vez.` }); return; }
+            setAviso(null); setBaixando(paraBaixar.map(t => t.id));
+          }}>{`Dar baixa em ${paraBaixar.length} título(s)`}</Botao>}
+          {paraRegistrar.length > 0 && <Botao pequeno variante={marcadosValidos.length || paraBaixar.length ? 'secundario' : 'primario'} icone={mdiCheckAll} onClick={() => { setAviso(null); setRegistrando(paraRegistrar.map(t => t.id)); }} disabled={aprovando}>{`Registrar ${paraRegistrar.length} como já pago(s)`}</Botao>}
           <Botao pequeno variante="discreto" onClick={() => setMarcados([])} disabled={aprovando}>Desmarcar</Botao>
         </div>
       )}
@@ -860,7 +968,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
       <div className="acn-rolagem">
         <table className="acn-tabela acn-densa acn-cap-tabela">
           <thead><tr>
-            {aprovaAlgo && <th className="acn-cap-marca"><input type="checkbox" aria-label={atalhoValendo ? 'Marcar todos desta lista' : 'Marcar todos os que posso aprovar'} checked={todosNaTelaMarcados} disabled={!marcaveisNaTela.length} onChange={alternarTodos} title={!marcaveisNaTela.length ? 'Nenhum título desta lista espera a sua aprovação' : atalhoValendo ? 'Marca os títulos desta lista que você pode aprovar ou registrar como já pagos' : 'Marca os títulos desta lista que você pode aprovar'} /></th>}
+            {temCaixas && <th className="acn-cap-marca"><input type="checkbox" aria-label="Marcar todos desta lista" checked={todosNaTelaMarcados} disabled={!marcaveisNaTela.length} onChange={alternarTodos} title={!marcaveisNaTela.length ? 'Nada nesta lista para aprovar, dar baixa ou registrar' : atalhoValendo ? 'Marca os títulos desta lista que você pode aprovar, dar baixa ou registrar como já pagos' : 'Marca os títulos desta lista que você pode aprovar ou dar baixa'} /></th>}
             <th>Título</th><th>Credor</th><th>Documento</th><th>Vencimento</th><th className="acn-dir">Valor</th><th>Ações</th>
           </tr></thead>
           <tbody>
@@ -868,7 +976,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
               const aprova = aprovaAlgo && podeAprovar(t, eu);
               return (
                 <tr key={t.id} data-titulo={t.numero} className={t.situacao === 'cancelado' ? 'acn-cap-cancelado' : undefined}>
-                  {aprovaAlgo && <td className="acn-cap-marca">{aprova || podeRegistrarPago(t, eu, hoje) ? <input type="checkbox" aria-label={aprova ? `Marcar ${t.numero} para aprovar` : `Marcar ${t.numero} como já pago`} checked={marcados.includes(t.id)} onChange={() => alternar(t.id)} /> : null}</td>}
+                  {temCaixas && <td className="acn-cap-marca">{marcavel(t) ? <input type="checkbox" aria-label={aprova ? `Marcar ${t.numero} para aprovar` : podePagar(t) ? `Marcar ${t.numero} para dar baixa` : `Marcar ${t.numero} como já pago`} checked={marcados.includes(t.id)} onChange={() => alternar(t.id)} /> : null}</td>}
                   <td className="acn-nowrap"><strong>{t.numero}</strong> <Selo familia="neutro" ponto={false}>{rotuloDaEmpresa(t.empresa)}</Selo>{t.pedidos.length ? <div className="acn-fraco">{t.pedidos.map(p => p.numero || '—').join(', ')}</div> : null}</td>
                   <td className="acn-fpro-desc">{t.credor_nome}<div className="acn-fraco">{formatarDoc(t.credor_doc)}{t.entre_empresas ? ' · entre as empresas do grupo' : ''}</div></td>
                   <td className="acn-fpro-desc">{nomeDoDocumento(t)}{ehContaAvulsa(t) && <> <Selo familia="neutro" ponto={false}>{t.origem === 'conta_fixa' ? 'Conta fixa' : 'Sem nota'}</Selo></>}{SELO_DA_ORIGEM[familiaDaOrigem(t.origem)] && <> <Selo familia="neutro" ponto={false}>{SELO_DA_ORIGEM[familiaDaOrigem(t.origem)]}</Selo></>}<div className="acn-fraco">{textoDaParcela(t)} · {tipoDoDocumento(t)}</div></td>
@@ -888,6 +996,9 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
       {abertoTitulo && <JanelaDoTitulo key={abertoTitulo.id + abertoTitulo.atualizado_em} titulo={abertoTitulo} hoje={hoje} eu={eu} contas={contas} currentUser={currentUser}
         irmaos={ordenarTitulos(todos.filter(o => o.chave === abertoTitulo.chave))}
         onClose={fecharTitulo} onAbrir={id => setAberto(id)}
+        baixarJuntos={paraBaixar.some(x => x.id === abertoTitulo.id) ? paraBaixar.map(x => x.id) : []}
+        registrarJuntos={paraRegistrar.some(x => x.id === abertoTitulo.id) ? paraRegistrar.map(x => x.id) : []}
+        onVarios={(modo, ids) => { fecharTitulo(); setAviso(null); if (modo === 'pagar') setBaixando(ids.slice(0, MAXIMO_POR_BAIXA)); else setRegistrando(ids); }}
         onMudou={(texto, tom = 'ok') => { fecharTitulo(); setAviso(texto ? { tom, texto } : null); void carregar(); }} />}
       {lancando && <JanelaDaConta original={null} hoje={hoje} currentUser={currentUser} onClose={() => setLancando(false)} onReler={() => { setLancando(false); void carregar(); }}
         onGravado={texto => { setLancando(false); setAviso({ tom: 'ok', texto }); void carregar(); }} />}
@@ -895,6 +1006,9 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
       {registrando && <JanelaDosJaPagos titulos={ordenarTitulos(todos.filter(t => registrando.includes(t.id) && podeRegistrarPago(t, eu, hoje)))} hoje={hoje} eu={eu} contas={contas} currentUser={currentUser}
         onClose={() => setRegistrando(null)} onReler={() => { setRegistrando(null); void carregar(); }}
         onGravou={texto => { setRegistrando(null); setMarcados([]); setAviso({ tom: 'ok', texto }); void carregar(); }} />}
+      {baixando && <JanelaDaBaixaEmLote titulos={ordenarTitulos(todos.filter(t => baixando.includes(t.id) && podePagar(t)))} hoje={hoje} contas={contas} currentUser={currentUser}
+        onClose={() => setBaixando(null)} onReler={() => { setBaixando(null); void carregar(); }}
+        onGravou={texto => { setBaixando(null); setMarcados([]); setAviso({ tom: 'ok', texto }); void carregar(); }} />}
       {vendoAlcada && <JanelaDaAlcada currentUser={currentUser} onClose={() => setVendoAlcada(false)} onMudou={texto => { setVendoAlcada(false); setAviso({ tom: 'ok', texto }); void carregar(); }} />}
     </div>
   );

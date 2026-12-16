@@ -1,4 +1,4 @@
-// Teste de NAVEGADOR da aba "Contas a pagar" do Financeiro (P1, P2 e P3a, 10/12/2026; P3b e P4, 11/12/2026). TODA gravação é abortada ou respondida pelo próprio teste (padrão do projeto): só se confere o que SERIA gravado.
+// Teste de NAVEGADOR da aba "Contas a pagar" do Financeiro (P1, P2 e P3a, 10/12/2026; P3b e P4, 11/12/2026; baixa em vários e comprovante do cartão, 15/12/2026). TODA gravação é abortada ou respondida pelo próprio teste (padrão do projeto): só se confere o que SERIA gravado.
 // Os títulos, as notas e os fornecedores são INVENTADOS (a leitura vem de um servidor de mentira). Como rodar: ver LEIA-ME.md ao lado (servidor de desenvolvimento DESTA pasta de pé, BASE,
 // NODE_PATH com puppeteer-core). FOTOS=<pasta> guarda as fotos.
 const path = require('path');
@@ -63,6 +63,23 @@ const P4 = [
     descricao: 'Verba da viagem «Instalação inventada»', tipo_nota: null,
     viagem: { id: 'vg-1', titulo: 'Instalação inventada', data_saida: '2026-12-23', status: 'provisionamento', verba_total: 800, verba_liberada_valor: 800, verba_liberada_por: 'PESSOA INVENTADA' } }),
 ];
+// 15/12/2026: títulos aprovados (dois de terceiro, com arquivos no cartão, e um de nota) e os do "já pago"
+const aprovado = { programado_para: '2026-12-10', programado_conta_id: 'C-ACN1', programado_conta: 'BB ACN', programado_por_id: 'U-FIN', programado_por: 'Pessoa do Financeiro', aprovado_em: '2026-12-10T09:00:00Z', aprovado_por: 'Gerente Inventado' };
+const terceiro = (pg, num) => ({ origem: 'terceiro', chave: 'terceiro:' + pg, credor_nome: 'PLOTAGEM INVENTADA', nota_numero: null, nota_serie: null, tipo_nota: null, vencimento: '2026-12-10', vencimento_original: '2026-12-10',
+  pedido_terceiro: { id: pg, numero: num, status: 'aceito', nota_fiscal: '90', forma: 'pix', tipo: 'servico', dados_pagamento: 'chave inventada', solicitante: 'PESSOA INVENTADA', documento: '12345678000190', servicos: [], observacao: null } });
+const LOTE = [
+  tit({ ...terceiro('pg-6', 'PT-00016'), ...aprovado, id: 'id-60', numero: 'TP-90060', valor: 1200 }),
+  tit({ ...terceiro('pg-7', 'PT-00017'), ...aprovado, id: 'id-61', numero: 'TP-90061', valor: 500 }),
+  tit({ ...aprovado, id: 'id-62', numero: 'TP-90062', chave: 'K62', vencimento: '2026-12-10', vencimento_original: '2026-12-10', valor: 300 }),
+];
+const LOTE_JA = [
+  tit({ ...terceiro('pg-6', 'PT-00016'), id: 'id-63', numero: 'TP-90063', valor: 640 }),
+  tit({ id: 'id-64', numero: 'TP-90064', chave: 'K64', vencimento: '2026-12-09', vencimento_original: '2026-12-09', valor: 90 }),
+];
+const anexo = (id, pagamento_id, tipo, nome) => ({ id, pagamento_id, tipo, nome, url: `privado:terceiros/pagamentos/${pagamento_id}/${nome}`, criado_por: 'Pessoa Inventada', criado_em: '2026-12-09T10:00:00Z' });
+const ANEXOS = [anexo('an-n6', 'pg-6', 'nota_fiscal', 'nota-inventada.pdf'), anexo('an-c6', 'pg-6', 'comprovante', 'Comprovantes A.pdf'), anexo('an-c7', 'pg-7', 'comprovante', 'Comprovantes B.pdf')];
+let modoLote = 'ok';     // 'ok' | 'recusa1' (a primeira baixa em vários é recusada)
+
 const conta = (id, empresa, apelido, ativo = true) => ({ id, empresa, apelido, banco_codigo: '000', banco_nome: 'BANCO INVENTADO', agencia: '1', conta: '1', tipo: 'corrente', chave_pix: null, observacao: null, ativo });
 const CONTAS = [conta('C-ACN1', 'ACN', 'BB ACN'), conta('C-ACN2', 'ACN', 'Sicredi ACN'), conta('C-DET', 'DETECH', 'Sicredi DETECH'), conta('C-OFF', 'ACN', 'Conta antiga', false)];
 let poder = null;       // o "eu" da leitura: nulo nas cenas da P1
@@ -126,6 +143,8 @@ const simular = (url, r) => {
     return certo({ hoje: HOJE, inicio: '2026-12-01', ...eu, titulos: lista });
   }
   if (/\/rest\/v1\/contas_bancarias/.test(url)) return certo(CONTAS);
+  if (/\/rest\/v1\/terceiros_pagamento_anexos/.test(url)) { const q = decodeURIComponent(url); return certo(ANEXOS.filter(a => q.includes(a.pagamento_id))); }
+  if (/\/storage\/v1\/object\/sign\//.test(url)) return { status: 200, tipo: 'application/pdf', bruto: '%PDF-1.4 arquivo inventado do cartao' };
   if (/\/rest\/v1\/centros_custo(\?|$)/.test(url)) return certo(CENTROS);
   if (/\/rest\/v1\/centro_custo_categorias/.test(url)) return certo(CATEGORIAS);
   if (/\/rest\/v1\/compras_fornecedores/.test(url)) return certo(FORNECEDORES);
@@ -159,7 +178,13 @@ const gravar = (url, metodo, corpo) => {
     const p = JSON.parse(corpo).p;
     return { status: 200, body: { ok: true, aprovados: p.itens.length, total: 1200, itens: p.itens } };
   }
+  if (/\/storage\/v1\/object\/sign\//.test(url)) return { status: 200, body: { signedURL: '/object/sign/' + decodeURIComponent(url.split('/storage/v1/object/sign/')[1]) + '?token=zz' } };
   if (/\/storage\/v1\/object\//.test(url)) { uploads.push(url); return { status: 200, body: { Key: 'acn-privado/x', Id: 'arq-1' } }; }
+  if (/rpc\/financeiro_titulos_pagar_lote/.test(url)) {
+    if (modoLote === 'recusa1') { modoLote = 'ok'; return { status: 400, body: { message: 'TP-90061: Este título mudou depois que você o abriu. Nenhum título recebeu baixa.', code: 'CP004' } }; }
+    const p = JSON.parse(corpo).p;
+    return { status: 200, body: { ok: true, pagos: p.itens.length, total: 0, compras_pagas: [] } };
+  }
   if (/rpc\/financeiro_alcada_gravar/.test(url)) return { status: 200, body: { ok: true, id: 2 } };
   if (/rpc\/financeiro_previsao_dispensar/.test(url)) {
     if (modoDispensa === 'ja') return { status: 400, body: { message: 'Esta previsão do pedido PC-00301 já foi dispensada (por outra pessoa, talvez). Leia a lista de novo.', code: 'PV004' } };
@@ -357,7 +382,7 @@ const abrirAba = async (page, consulta = '') => {
     await abrirAba(page);
     confere('S13: "A aprovar" soma os programados sem aprovação (R$ 10.000,00, 4)', /R\$\s*10\.000,00/.test(await kpi(page, 'a_aprovar')) && /4 programado/.test(await kpi(page, 'a_aprovar')), await kpi(page, 'a_aprovar'));
     confere('S13: "Aprovados" R$ 700,00 e "Travados" 1', /R\$\s*700,00/.test(await kpi(page, 'aprovados')) && /Travados\s*1/.test(await kpi(page, 'travados')), (await kpi(page, 'aprovados')) + ' | ' + (await kpi(page, 'travados')));
-    confere('S13: só o que o gerente pode aprovar tem a caixa (nem o que ele programou, nem acima da alçada, nem o travado)', JSON.stringify(await marcaveis()) === JSON.stringify(['TP-90010']), JSON.stringify(await marcaveis()));
+    confere('S13: tem caixa o que o gerente pode aprovar ou dar baixa (nem o que ele programou, nem acima da alçada, nem o travado)', JSON.stringify(await marcaveis()) === JSON.stringify(['TP-90010', 'TP-90013']), JSON.stringify(await marcaveis()));
     const alc = await page.evaluate(() => document.querySelector('[data-alcada]')?.innerText.replace(/\s+/g, ' ') || '');
     confere('S13: a alçada aparece em uma frase', /Até R\$\s*5\.000,00 por título aprova Gerente administrativo; acima, só o Admin/.test(alc), alc);
     confere('S13: o pago não entra em "Em aberto"; o travado e o aprovado dizem a etapa na linha', !(await titulosNaTela(page)).includes('TP-90015') && /Travado: nota × pedido/.test(await linha('TP-90014')) && /Aprovado · pagar em 16\/12\/2026/.test(await linha('TP-90013')) && /A aprovar · programado 18\/12\/2026/.test(await linha('TP-90010')), await linha('TP-90014'));
@@ -378,7 +403,7 @@ const abrirAba = async (page, consulta = '') => {
     await clicarNaBarra('Desmarcar'); await espera(200);
     confere('S14: "Desmarcar" tira a barra', !(await barraAprovar()));
     await page.evaluate(() => document.querySelector('.acn-cap-tabela thead .acn-cap-marca input')?.click()); await espera(200);
-    confere('S14: a caixa do cabeçalho marca todos os que posso aprovar', /1 título\(s\) marcado/.test(await barraAprovar()), await barraAprovar());
+    confere('S14: a caixa do cabeçalho marca o que posso aprovar e o que posso dar baixa, cada um com o seu botão', /2 título\(s\) marcado/.test(await barraAprovar()) && /Aprovar 1 título/.test(await barraAprovar()) && /Dar baixa em 1 título/.test(await barraAprovar()), await barraAprovar());
     await clicarNaBarra('Desmarcar'); await espera(200);
 
     // ═══ S15: por que não aprova, e aprovar um só pela janela ═══
@@ -471,7 +496,7 @@ const abrirAba = async (page, consulta = '') => {
     await fecharJanelas(page);
     poder = ADM;
     await abrirAba(page);
-    confere('S20: o Admin pode marcar o que o gerente programou e o que passa da alçada (o travado não)', JSON.stringify(await marcaveis()) === JSON.stringify(['TP-90010', 'TP-90011', 'TP-90012']), JSON.stringify(await marcaveis()));
+    confere('S20: o Admin pode marcar o que o gerente programou e o que passa da alçada (o travado não)', JSON.stringify(await marcaveis()) === JSON.stringify(['TP-90010', 'TP-90011', 'TP-90012', 'TP-90013']), JSON.stringify(await marcaveis()));
     await page.evaluate(() => document.querySelector('[data-alcada] button')?.click()); await page.waitForSelector('#cap-alc-valor', { timeout: 10000 }); await espera(400);
     await escrever(page, '#cap-alc-valor', '8000'); await page.type('#cap-alc-motivo', 'abc');
     antes = gravacoes.length;
@@ -805,8 +830,7 @@ const abrirAba = async (page, consulta = '') => {
     await botaoNaJanela(page, 'Registrar 2'); await espera(600);
     confere('S38: sem o dia do que não venceu, diz qual título', /TP-90003: informe o dia/.test(await janela(page)) && gravadas(gravacoes, an, 'financeiro_titulos_registrar_pagos').length === 0, (await janela(page)).slice(0, 500));
     await porData(page, `#cap-ja-dia-${t3.id}`, '2026-12-09');
-    await botaoNaJanela(page, 'Registrar 2'); await espera(600);
-    confere('S38: sem o motivo não grava', /motivo de registrar como já pago/.test(await janela(page)) && gravadas(gravacoes, an, 'financeiro_titulos_registrar_pagos').length === 0);
+    confere('S38: a observação é opcional', /Observação \(opcional, vale para todos\)/i.test(await janela(page)), (await janela(page)).slice(-500));
     await escrever(page, '#cap-ja-motivo', 'pago pelo banco inventado');
     await escrever(page, `#cap-ja-juros-${t1.id}`, '10'); await espera(300);
     confere('S38: o total soma os juros (R$ 1.310,00)', /total pago R\$\s*1\.310,00/.test(await janela(page)), (await janela(page)).slice(-500));
@@ -852,7 +876,7 @@ const abrirAba = async (page, consulta = '') => {
     confere('S40: a linha do pago fora diz "Pago fora do sistema"', /Pago fora do sistema/.test(l50) && /Pago em 08\/12\/2026/.test(l50), l50);
     await abrirTitulo(page, 'TP-90050'); await page.waitForSelector('.acn-fcad-box'); await espera(800);
     jr = await janela(page);
-    confere('S40: a janela diz que foi sem aprovação, o motivo, e que não há comprovante; o gerente pode estornar', /Registrado como já pago fora do sistema, sem programação nem aprovação\. Motivo: pago pelo banco inventado/.test(jr) && /Comprovante\s*—/i.test(jr) && await existeBotao(page, 'Estornar a baixa') && !(await existeBotao(page, 'Registrar como já pago')), jr.slice(0, 800));
+    confere('S40: a janela diz que foi sem aprovação, o motivo, e que não há comprovante; o gerente pode estornar', /Registrado como já pago fora do sistema, sem programação nem aprovação\. Observação: pago pelo banco inventado/.test(jr) && /Comprovante\s*—/i.test(jr) && await existeBotao(page, 'Estornar a baixa') && !(await existeBotao(page, 'Registrar como já pago')), jr.slice(0, 800));
     await fecharJanelas(page);
 
     // ═══ S41: sem o atalho (quem não aprova, data passada, acima da alçada) ═══
@@ -879,6 +903,99 @@ const abrirAba = async (page, consulta = '') => {
       const fora = await page.evaluate(() => { const caixas = [...document.querySelectorAll('.acn-fcad-box')]; return caixas.flatMap(cx => { const c = cx.getBoundingClientRect(); return [...cx.querySelectorAll('button, input, select')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > c.right + 1 || r.left < c.left - 1); }).map(e => (e.id || e.getAttribute('aria-label') || e.innerText || '').slice(0, 30)); }); });
       confere(`S42: ${largura} px: nada da janela passa da borda nem a página rola para o lado`, fora.length === 0 && await semRolagemLateral(page), JSON.stringify(fora));
       await foto(page, 's42-ja-pago-' + largura);
+      await fecharJanelas(page);
+    }
+    await page.setViewport({ width: 1500, height: 900 });
+    extras = []; poder = null;
+
+    // ═══ S43: o comprovante do cartão do pagamento de terceiro na baixa de um (15/12/2026) ═══
+    const escolhido = (sel) => page.$eval(sel, e => e.value).catch(() => null);
+    const clicarNaBarraSel = (rotulo) => page.evaluate((r) => { const b = [...document.querySelectorAll('[data-barra-de-aprovacao] button')].find(x => (x.innerText || '').trim().startsWith(r)); if (b) b.click(); return !!b; }, rotulo);
+    const marcarLinha = (numero) => page.evaluate((n) => { const c = document.querySelector(`tr[data-titulo="${n}"] .acn-cap-marca input`); if (c) c.click(); return !!c; }, numero);
+    const pdfDeTeste = path.join(os.tmpdir(), 'zz-comprovante-lote.pdf'); fs.writeFileSync(pdfDeTeste, '%PDF-1.4 inventado');
+    const subidos = (desde) => uploads.slice(desde).map(u => decodeURIComponent(u.split('/storage/v1/object/acn-privado/')[1] || u));
+    poder = GER; extras = LOTE;
+    await abrirAba(page);
+    await abrirTitulo(page, 'TP-90060'); await page.waitForSelector('.acn-fcad-box [data-arquivos-do-pedido] li', { timeout: 10000 }).catch(() => {});
+    let arqs = await page.evaluate(() => document.querySelector('[data-arquivos-do-pedido]')?.innerText.replace(/\s+/g, ' ') || '');
+    confere('S43: o título mostra a nota e o comprovante anexados no pagamento de terceiro', /\(2\)/.test(arqs) && /nota-inventada\.pdf/.test(arqs) && /Comprovantes A\.pdf/.test(arqs) && /Nota fiscal/i.test(arqs) && /Comprovante/i.test(arqs), arqs);
+    await foto(page, 's43-arquivos');
+    await botaoNaJanela(page, 'Dar baixa (pago)'); await page.waitForSelector('#cap-comp-cartao', { timeout: 10000 }).catch(() => {}); await espera(500);
+    confere('S43: a baixa já vem com o comprovante do cartão escolhido, sem pedir arquivo', await escolhido('#cap-comp-cartao') === 'an-c6' && !(await page.$('#cap-comp')), String(await escolhido('#cap-comp-cartao')));
+    await page.select('#cap-comp-cartao', ''); await espera(300);
+    confere('S43: escolher "Outro arquivo" mostra o campo de anexar', !!(await page.$('#cap-comp')));
+    await page.select('#cap-comp-cartao', 'an-c6'); await espera(300);
+    an = gravacoes.length; up = uploads.length;
+    await botaoNaJanela(page, 'Dar baixa'); await espera(1800);
+    let g1 = gravadas(gravacoes, an, 'financeiro_titulo_gravar');
+    confere('S43: copia o arquivo do cartão para a pasta do título e dá baixa com ele', g1.length === 1 && g1[0].p.acao === 'pagar' && g1[0].p.id === 'id-60' && /^privado:contas-a-pagar\/id-60\/\d+-Comprovantes_A\.pdf$/.test(g1[0].p.comprovante) && g1[0].p.comprovante_nome === 'Comprovantes A.pdf' && g1[0].p.valor_pago === '1200.00' && subidos(up).length === 1 && /^contas-a-pagar\/id-60\//.test(subidos(up)[0]), JSON.stringify([g1, subidos(up)]));
+
+    // ═══ S44: dar baixa em vários títulos de uma vez ═══
+    await abrirAba(page);
+    await marcarLinha('TP-90060'); await marcarLinha('TP-90061'); await marcarLinha('TP-90062'); await espera(300);
+    confere('S44: a barra oferece dar baixa nos três', /3 título\(s\) marcado\(s\) · R\$\s*2\.000,00/.test(await barraSel()) && /Dar baixa em 3 título\(s\)/.test(await barraSel()), await barraSel());
+    await clicarNaBarraSel('Dar baixa em 3'); await page.waitForSelector('#cap-lote-comp-id-60', { timeout: 10000 }).catch(() => {}); await espera(600);
+    confere('S44: a conta programada vem escolhida e o dia é hoje', await escolhido('#cap-lote-conta-ACN') === 'C-ACN1' && await escolhido('#cap-lote-dia') === HOJE, JSON.stringify([await escolhido('#cap-lote-conta-ACN'), await escolhido('#cap-lote-dia')]));
+    confere('S44: cada um dos dois de terceiro vem com o comprovante do seu cartão; o da nota usa o arquivo de baixo', await escolhido('#cap-lote-comp-id-60') === 'an-c6' && await escolhido('#cap-lote-comp-id-61') === 'an-c7' && !(await page.$('#cap-lote-comp-id-62')) && !!(await page.$('#cap-lote-arquivo')));
+    await foto(page, 's44-baixa-em-lote');
+    an = gravacoes.length; up = uploads.length;
+    await botaoNaJanela(page, 'Dar baixa em 3'); await espera(700);
+    confere('S44: sem o arquivo do que não tem cartão, diz qual e não grava', /TP-90062: Anexe o comprovante do pagamento/.test(await janela(page)) && gravadas(gravacoes, an, 'financeiro_titulos_pagar_lote').length === 0 && uploads.length === up, (await janela(page)).slice(0, 600));
+    await (await page.$('#cap-lote-arquivo')).uploadFile(pdfDeTeste); await espera(300);
+    await escrever(page, '#cap-lote-juros-id-61', '10'); await espera(300);
+    confere('S44: o total soma os juros (R$ 2.010,00)', /total pago R\$\s*2\.010,00/.test(await janela(page)), (await janela(page)).slice(-400));
+    await botaoNaJanela(page, 'Dar baixa em 3'); await responderNao();
+    confere('S44: responder que não à pergunta não grava nem sobe nada', gravadas(gravacoes, an, 'financeiro_titulos_pagar_lote').length === 0 && uploads.length === up);
+    modoLote = 'recusa1';
+    await botaoNaJanela(page, 'Dar baixa em 3'); await responderPergunta(page); await espera(1800);
+    confere('S44: a recusa do banco aparece em vermelho, diz o título, e a janela fica', /TP-90061: .*Nenhum título recebeu baixa/.test(await janela(page)) && !!(await page.$('#cap-lote-dia')), (await janela(page)).slice(0, 600));
+    confere('S44: subiram três arquivos, um para a pasta de cada título', subidos(up).length === 3 && ['id-60', 'id-61', 'id-62'].every(id => subidos(up).some(u => u.startsWith(`contas-a-pagar/${id}/`))), JSON.stringify(subidos(up)));
+    await botaoNaJanela(page, 'Dar baixa em 3'); await responderPergunta(page); await espera(1500);
+    let gl = gravadas(gravacoes, an, 'financeiro_titulos_pagar_lote');
+    const it = (id) => gl[1]?.p.itens.find(i => i.id === id);
+    confere('S44: grava os três numa chamada só, com o comprovante de cada um, sem subir de novo', gl.length === 2 && uploads.length === up + 3 && gl[1].p.itens.length === 3 && it('id-60').comprovante_nome === 'Comprovantes A.pdf' && it('id-61').comprovante_nome === 'Comprovantes B.pdf' && it('id-62').comprovante_nome === 'zz-comprovante-lote.pdf' && it('id-61').juros === '10' && it('id-61').valor_pago === '510.00' && it('id-62').valor_pago === '300.00' && gl[1].p.itens.every(i => i.pago_em === HOJE && i.conta_id === 'C-ACN1' && i.comprovante.startsWith(`privado:contas-a-pagar/${i.id}/`)), JSON.stringify(gl[1]));
+    let tx = await texto(page);
+    confere('S44: diz quantos pagou, fecha a janela e desmarca', /3 título\(s\) pago\(s\) em 10\/12\/2026 \(R\$\s*2\.010,00\)/.test(tx) && !(await page.$('.acn-fcad-box')) && !(await barraSel()), tx.slice(0, 500));
+
+    // ═══ S45: com dois marcados, o botão de dentro do título leva os dois ═══
+    await abrirAba(page);
+    await marcarLinha('TP-90060'); await marcarLinha('TP-90061'); await espera(300);
+    await abrirTitulo(page, 'TP-90060'); await page.waitForSelector('.acn-fcad-box'); await espera(800);
+    confere('S45: a janela do título oferece os marcados e "só neste"', await existeBotao(page, 'Dar baixa nos 2 marcados') && await existeBotao(page, 'Dar baixa só neste'));
+    await botaoNaJanela(page, 'Dar baixa nos 2 marcados'); await page.waitForSelector('#cap-lote-dia', { timeout: 10000 }).catch(() => {}); await espera(600);
+    confere('S45: abre a baixa em vários com os dois', !!(await page.$('[data-baixa="TP-90060"]')) && !!(await page.$('[data-baixa="TP-90061"]')) && !(await page.$('[data-baixa="TP-90062"]')) && !(await page.$('#cap-lote-arquivo')));
+    await page.click('[aria-label="Tirar TP-90061 da lista"]'); await espera(300);
+    confere('S45: dá para tirar um da lista', !(await page.$('[data-baixa="TP-90061"]')) && await existeBotao(page, 'Dar baixa em 1'));
+    await fecharJanelas(page);
+    await abrirAba(page);
+    await abrirTitulo(page, 'TP-90060'); await page.waitForSelector('.acn-fcad-box'); await espera(800);
+    confere('S45: sem nada marcado, o botão é o de sempre', await existeBotao(page, 'Dar baixa (pago)') && !(await existeBotao(page, 'Dar baixa nos')));
+    await fecharJanelas(page);
+
+    // ═══ S46: "já pago" com o comprovante do cartão e sem observação ═══
+    poder = GER_JA; extras = LOTE_JA;
+    await abrirAba(page);
+    await marcarLinha('TP-90063'); await marcarLinha('TP-90064'); await espera(300);
+    await clicarNaBarraSel('Registrar 2'); await page.waitForSelector('#cap-ja-comp-id-63', { timeout: 10000 }).catch(() => {}); await espera(600);
+    confere('S46: o de terceiro vem com o comprovante do cartão', await escolhido('#cap-ja-comp-id-63') === 'an-c6' && !(await page.$('#cap-ja-comp-id-64')) && !!(await page.$('#cap-ja-comp')), String(await escolhido('#cap-ja-comp-id-63')));
+    await page.select('#cap-ja-conta-ACN', 'C-ACN1');
+    await porData(page, '#cap-ja-dia-id-63', '2026-12-09'); await porData(page, '#cap-ja-dia-id-64', '2026-12-09');
+    an = gravacoes.length; up = uploads.length;
+    await botaoNaJanela(page, 'Registrar 2'); await responderPergunta(page); await espera(1800);
+    const gj = gravadas(gravacoes, an, 'financeiro_titulos_registrar_pagos');
+    const j63 = gj[0]?.p.itens.find(i => i.id === 'id-63'), j64 = gj[0]?.p.itens.find(i => i.id === 'id-64');
+    confere('S46: registra sem observação, com o comprovante do cartão só no título dele', gj.length === 1 && gj[0].p.motivo === '' && gj[0].p.comprovante === '' && /^privado:contas-a-pagar\/pagos-fora\//.test(j63.comprovante || '') && j63.comprovante_nome === 'Comprovantes A.pdf' && !j64.comprovante && subidos(up).length === 1, JSON.stringify(gj[0]));
+
+    // ═══ S47: a baixa em vários em telas estreitas ═══
+    poder = GER; extras = LOTE;
+    for (const [largura, altura] of [[1280, 900], [820, 1100], [390, 800]]) {
+      await page.setViewport({ width: largura, height: altura, isMobile: largura < 500, hasTouch: largura < 900 });
+      await abrirAba(page);
+      await marcarLinha('TP-90060'); await marcarLinha('TP-90062'); await espera(200);
+      await clicarNaBarraSel('Dar baixa em 2'); await page.waitForSelector('#cap-lote-comp-id-60', { timeout: 10000 }).catch(() => {}); await espera(700);
+      const fora = await page.evaluate(() => [...document.querySelectorAll('.acn-fcad-box')].flatMap(cx => { const c = cx.getBoundingClientRect(); return [...cx.querySelectorAll('button, input, select')].filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.right > c.right + 1 || r.left < c.left - 1); }).map(e => (e.id || e.getAttribute('aria-label') || e.innerText || '').slice(0, 30)); }));
+      confere(`S47: ${largura} px: nada da janela passa da borda nem a página rola para o lado`, !!(await page.$('#cap-lote-dia')) && fora.length === 0 && await semRolagemLateral(page), JSON.stringify(fora));
+      await foto(page, 's47-lote-' + largura);
       await fecharJanelas(page);
     }
     await page.setViewport({ width: 1500, height: 900 });
