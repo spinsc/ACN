@@ -5,7 +5,7 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Publicado em 16/12**, com o OK do Matheus (banco aplicado depois do ensaio; conferir o deploy com `gh run list --branch main --limit 2`):
+**Publicado em 16/12**, com o OK do Matheus (banco aplicado depois do ensaio; deploy e Verificação de `eeee215f` verdes; banco saudável depois):
 
 - **Cartões, fatia C2** (neste commit): fechar a fatura vira um título a pagar; diferença para o PDF como linha (estorno também); centro de custo no gasto à mão; a nota de compra paga no cartão sai das Contas a pagar. SQL `supabase/sql/cartoes_c2.sql` (ensaio de 21 conferências sem falha, desfeito). Telas testadas com dados inventados e gravações bloqueadas. **Ninguém usou com dado real; nenhum cartão cadastrado.**
 
