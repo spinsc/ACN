@@ -13,7 +13,7 @@ Publicado em 15/12/2026; o último deploy (`bd72ba1a`) e a Verificação termina
   - `9537081f` e `ba9e5f4c` item 4.6: coleta combinada e carga retirada (visão "Retiradas" nos Fretes, quadro na janela do frete, dois campos na embalagem do FOB). Migração aplicada no banco antes da publicação.
 - **PCP, Onda 0** (`PLANO_PCP.md`, outra sessão): `2d676fc8` (plano), `ae81729c` e `728cca7b` (proteger o trabalho e as OPs). Publicada; não conferida no site por ninguém desta sessão.
 - **Antes, no mesmo dia** (ver `git log`): Almoxarifado ondas 2 e 4a, blindagem do ambiente e a frente de arquitetura, memória e guardrails.
-- **Só no ramo `almox-onda2d`, sem publicar:** `3ee699f0` (o plano marca 4.5 e 4.6 como publicadas) e este commit (passagem de turno).
+- **Documentos:** `3ee699f0` (o plano marca 4.5 e 4.6 como publicadas) e a passagem de turno.
 
 ## 2. Em aberto / Pendências
 
@@ -21,6 +21,7 @@ Publicado em 15/12/2026; o último deploy (`bd72ba1a`) e a Verificação termina
 
 - **Retiradas (4.6):** olhar em Logística › Fretes › Retiradas. O selo vermelho "Retirada sem NF" deve aparecer em quase toda retirada sem faturamento antecipado (a nota sai depois do frete); se for ruído, tirar do contador. OP FOB embalada antes da entrega não tem linha. A venda composta e a foto da retirada **não foram exercitadas na tela**.
 - **4.5:** foi publicada com a data da OP deixando de valer como "entrega prevista" do frete depois que a transportadora é escolhida (muda o selo de prazo, o "entregue no prazo" e o aviso de frete sem entrega). Se quiser a data da OP de volta, pedir.
+- **Férias coletivas:** em Admin › Feriados a linha de 21/12 está sem data final. Preencher o campo "Até", senão só o dia 21 é descontado das horas úteis.
 - **Responsáveis da Logística:** nenhum cadastrado (Admin › Responsáveis por perfil); sem isso o aviso de frete novo vai a quem já cotou.
 - **Blindagem:** testar um pedido **sem cotação** no Compras ou na Logística; decidir quando apagar as 28 cópias de segurança (as de 23/11 passam de 30 dias em 23/12/2026). Depois o plano vai para `PLANOS CONCLUIDOS/`.
 - **Arquitetura, memória e guardrails:** plano com as 19 caixas marcadas, ainda na raiz; mover se quiser.
@@ -29,22 +30,23 @@ Publicado em 15/12/2026; o último deploy (`bd72ba1a`) e a Verificação termina
 
 **De código:**
 
-- **PCP** (sessão própria): falta o item 0.6 (função `op_pendencia_marcar`, mexe no banco, fora do pico) e as respostas D7 a D17. Ela decidiu sozinha, e falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu. O item 6.1 (feriado no relógio) está **commitado e não publicado** (`da5abf65`, ramo `claude/analise-pcp-db51d9`); precisa entrar antes da virada do ano.
+- **PCP** (sessão própria): falta o item 0.6 (função `op_pendencia_marcar`, mexe no banco, fora do pico) e as respostas D7 a D17. Ela decidiu sozinha, e falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu. Item 6.1 (feriado no relógio): **o banco já desconta os feriados** (aplicado em 15/12 à noite, com reversão pronta), mas **a tela está commitada e não publicada** (`da5abf65`, ramo `claude/analise-pcp-db51d9`); **publicar antes de 21/12**.
 - **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; depois 5.8 a 5.12 (5.11 e 5.12 pedem OK de revisão) e 6.3 a 6.7 (condicionais). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
 - **UX** (`PLANO_UX_FLUXO_TRABALHO.md`): continua pelo `/ux-fluxo`, de madrugada.
 - **SEM COMMIT na pasta principal** (não são desta sessão, não foram mexidos): `supabase/sql/financeiro_titulos_baixa_em_lote.sql` e `_reverter.sql`. `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito** (nunca entra num commit).
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. `git fetch origin` e `git log origin/main..almox-onda2d`. Se aparecerem `3ee699f0` e a passagem de turno, falta publicá-los (só documentos): no worktree `.claude/worktrees/almox-onda2d`, `git push origin HEAD:main`, **só com o OK do Matheus** (antes, `git merge origin/main` se a `main` andou).
-2. Na pasta principal, `git pull --rebase origin main`.
-3. PCP: abrir `PLANO_PCP.md`, publicar o 6.1 com OK e aplicar o 0.6 fora do horário de uso.
-4. Depois de publicada a passagem de turno, limpar o worktree: soltar a ligação do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e `git branch -D almox-onda2d`.
+1. PCP, **antes de 21/12**: publicar o 6.1 (`da5abf65`) **só com o OK do Matheus**, depois `/saude-banco`.
+2. Na pasta principal, `git fetch origin` e `git pull --rebase origin main`.
+3. PCP: aplicar o 0.6 (`PLANO_PCP.md`) fora do horário de uso.
+4. Limpar o worktree: soltar a ligação do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e `git branch -D almox-onda2d`.
 
 ## 4. Alertas de banco / deploy
 
 - **Banco:** 292 tabelas em `public`, todas com RLS (conferido em 15/12, à noite). Migração `op_retiradas_coleta_e_carga_retirada` aplicada às ~23h05, com os tipos regerados. `op_pendencia_marcar` (PCP 0.6) ainda não existe no banco.
 - **`apply_migration` pede confirmação e ela vence em 10 minutos:** se voltar "expired", nada foi aplicado. Em qualquer falha, ler o banco antes de repetir.
 - **`npm run tipos-banco` no Windows** marca as 28 fatias como alteradas só pela quebra de linha: olhar `git diff --stat` e desfazer as que não mudaram de conteúdo.
+- **Banco e tela contam horas úteis de jeitos diferentes até o PCP 6.1 ser publicado** (o banco já desconta feriado; a tela ainda não). Publicar antes de 21/12.
 - **Prazo:** "Registrar como já pago" (Financeiro) deixa de valer em 31/12/2026.
 - **Deploy:** nada em andamento.
