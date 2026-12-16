@@ -1020,7 +1020,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
               {/* Conferência da estrutura: mostra o material de instalação já
                   calculado, avisa o que vai faltar e — o mais importante — cobra
                   o cadastro dos itens que nunca foram adaptados neste carro. */}
-              <PainelConferenciaEstrutura opl={modalBom} currentUser={currentUser}
+              <PainelConferenciaEstrutura opl={modalBom} currentUser={currentUser} bomAtual={bomLinhas}
                 onAjustarBom={(dif: DiferencaDeMaterial[], nomeConj: string) => {
                   // etapa 4 (15/10/2026): uma resposta mudou; entra na BOM desta janela só a diferença (o que foi ajustado à mão fica)
                   const r = aplicarDiferencaNaBom(bomLinhas, dif, nomeConj);
@@ -1149,7 +1149,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
                     {/* respostas diferentes entre as marcadas: a mesma BOM iria para todas (29/09/2026) */}
                     <AvisoRespostasDiferentes ops={marcadas} refOpl={ref.opl} versao={versaoRespostas} />
                     <div className="acn-ajuda">Estrutura calculada com base na OP <b>{ref.opl}</b>.</div>
-                    <PainelConferenciaEstrutura opl={ref} currentUser={currentUser} opsParaResponder={marcadas}
+                    <PainelConferenciaEstrutura opl={ref} currentUser={currentUser} bomAtual={bomLote} opsParaResponder={marcadas}
                       onRespondido={() => setVersaoRespostas(v => v + 1)}
                       onAjustarBom={(dif: DiferencaDeMaterial[], nomeConj: string) => {
                         const r = aplicarDiferencaNaBom(bomLote, dif, nomeConj);

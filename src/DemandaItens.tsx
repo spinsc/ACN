@@ -114,7 +114,7 @@ export function BuscaCadastro({ valor, onTexto, onEscolher, placeholder, categor
     if (q.trim().length < 2) { setSugestoes([]); setAberto(false); return; }
     const [p, i] = await Promise.all([
       buscarPorPalavras(supabase.from('cadastro_produtos').select('id,codigo,nome,unidade,categoria').eq('ativo', true), ['nome_norm', 'codigo_norm'], q).limit(8),
-      buscarPorPalavras(supabase.from('cadastro_itens').select('id,codigo,nome,unidade,setor_separacao'), ['nome_norm', 'codigo_norm'], q).limit(6),
+      buscarPorPalavras(supabase.from('cadastro_itens').select('id,codigo,nome,unidade,setor_separacao').neq('ativo', false), ['nome_norm', 'codigo_norm'], q).limit(6),   // 16/12/2026: item desativado não se oferece (como o kit, acima)
     ]);
     // modelos da categoria do setor (ex.: Chicote) aparecem primeiro
     const produtos = [...(p.data || [])].sort((a, b) =>

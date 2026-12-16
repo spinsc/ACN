@@ -26,6 +26,8 @@ import { mdiTrayArrowUp, mdiTagOutline, mdiWrenchOutline, mdiCogOutline } from '
 import type { Livre } from './LivreTipos';
 import type { UsuarioLogado } from './UsuarioLogado';
 import { frasePcpVe, seloDaDevolucao, type ResumoDaDevolucao } from './Devolucao';   // Onda 2 do Almoxarifado, 15/12/2026
+import { bloqueiosDaBom, avisosDaBom, fraseDosBloqueios, fraseDosAvisos, type SituacaoDaEstrutura } from './FaltasDaBom';   // Onda 2 do PCP (16/12/2026): a porteira
+import { lerDesativados, idsDosItensDaLista } from './FaltasDaBomDados';
 import { confirmar, mostrarAviso } from './Feedback';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { gravarSeAindaEstiver, gravarHistoricoDaOp } from './PcpSeguroDados';
@@ -79,6 +81,11 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
   const [bomPronta, setBomPronta] = useState(false);               // a sugestão da BOM chega depois de a janela abrir: ela não é trabalho da pessoa
   const retratoDeQuandoAbriu = useRef<string | null>(null);
   const bomDasOpsAoAbrir = useRef<Map<string, string>>(null!);
+  // 2.2 (porteira, D2): o que o painel da estrutura aponta, os itens desativados da lista e se já se tentou salvar (a linha "Falta: …" fica vermelha)
+  const [situacao, setSituacao] = useState<SituacaoDaEstrutura>({});
+  const [desativados, setDesativados] = useState<Set<string>>(new Set());
+  const [tentouSalvar, setTentouSalvar] = useState(false);
+  const veioPreenchida = useRef(false);
   if (!bomDasOpsAoAbrir.current) bomDasOpsAoAbrir.current = new Map(ops.map((o) => [String(o.id), retratoDasLinhas(o.bom_itens)]));
 
   const selecionadas = ops.filter((o) => marcadas[o.id]);
@@ -119,9 +126,18 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
 
   useEffect(() => {
     const inicial = ops.find((o) => (o.bom_itens || []).length) || ops.find((o) => (o.itens_vendidos || []).length) || ops[0];
+    veioPreenchida.current = !!inicial?.bom_itens?.length && !inicial?.data_liberacao_bom;   // calculada na venda (ou copiada) e ainda não conferida pelo PCP
     prepararBom(inicial, setLinhas).finally(() => setBomPronta(true));
   }, []);
   useEffect(() => { if (bomPronta && retratoDeQuandoAbriu.current === null) retratoDeQuandoAbriu.current = retratoDaBom(linhasRef.current, obsRef.current); }, [bomPronta]);
+  const idsDaLista = idsDosItensDaLista(linhas).join(',');
+  useEffect(() => {
+    let vivo = true;
+    lerDesativados(idsDaLista ? idsDaLista.split(',') : []).then((d) => { if (vivo && !d.erro) setDesativados(d.ids); });   // a linha "Falta:" é o aviso adiantado; quem decide é a conferência do Salvar
+    return () => { vivo = false; };
+  }, [idsDaLista]);
+  const bloqueios = bomPronta ? bloqueiosDaBom(linhas, { idsConjunto, desativados }) : [];
+  const avisos = bomPronta ? avisosDaBom(linhas, situacao) : [];
 
   // 0.2 (Onda 0 do PCP): sair com a BOM mexida e não salva pergunta antes (o "Cancelar" e o clicar fora passam por aqui; "Fechar sem salvar" do clicar fora já é a resposta)
   const cancelar = async () => {
@@ -139,11 +155,22 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
   const salvar = async () => {
     if (emAcao.current) return;
     if (!selecionadas.length) { mostrarAviso('Selecione ao menos uma OP.', 'atencao'); return; }
-    const bom = bomPreenchida(linhas);
-    if (!bom.length) { mostrarAviso('Preencha a BOM com pelo menos 1 item: o material ' + (lote ? 'de cada unidade.' : 'que será usado nesta OP.'), 'atencao'); return; }
     emAcao.current = true;
     setSalvando(true);
     try {
+      // 2.2 (porteira, D2): barra o erro certo (lista vazia, quantidade em branco ou zero, item desativado, Conjunto como linha) e só avisa o resto
+      const des = await lerDesativados(idsDosItensDaLista(linhas));
+      if (des.erro) { mostrarAviso(`Não foi possível conferir os itens da lista no cadastro (${des.erro}). Nada foi gravado: tente de novo.`, 'erro'); return; }
+      const barra = bloqueiosDaBom(linhas, { idsConjunto, desativados: des.ids });
+      if (barra.length) {
+        setTentouSalvar(true);
+        if (barra[0].tipo === 'vazia') mostrarAviso('Preencha a BOM com pelo menos 1 item: o material ' + (lote ? 'de cada unidade.' : 'que será usado nesta OP.'), 'atencao');
+        else mostrarAviso(fraseDosBloqueios('salvar a BOM', barra), 'erro');
+        return;
+      }
+      const pontos = avisosDaBom(linhas, situacao);
+      if (pontos.length && !await confirmar(fraseDosAvisos(pontos))) return;
+      const bom = bomPreenchida(linhas);
       // 0.1 (Onda 0 do PCP): a BOM que está gravada AGORA pode não ser a que a janela viu ao abrir (outra pessoa a mexeu, ou a Engenharia): gravar a SUBSTITUI. Pergunta antes.
       const { data: atuais, error: erroLeitura } = await supabase.from('oples').select('id,opl,status_geral,bom_itens').in('id', selecionadas.map((o) => String(o.id)));
       if (erroLeitura || !atuais) {
@@ -272,11 +299,11 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
           {lote && selecionadas.length > 0 && <AvisoRespostasDiferentes ops={selecionadas} refOpl={ref.opl} versao={versaoRespostas} />}
           {lote && <div className="acn-ajuda">Estrutura calculada com base na OP <b>{ref.opl}</b>.</div>}
           {ref && (
-            <PainelConferenciaEstrutura opl={refComMarcas} currentUser={currentUser}
+            <PainelConferenciaEstrutura opl={refComMarcas} currentUser={currentUser} bomAtual={linhas} onEstado={setSituacao}
               opsParaResponder={lote ? selecionadas : undefined}
               onRespondido={lote ? () => setVersaoRespostas(v => v + 1) : undefined}
               onSolicitarDesenvolvimento={(itens: unknown[]) => setSolicitar({ itens })}
-              onUsar={(novas: LinhaDaBom[], idsConj: string[] = []) => somarNaBom(novas, idsConj)}
+              onUsar={(faltam: LinhaDaBom[], idsConj: string[] = []) => setLinhas(atuais => somarLinhas(atuais, faltam, idsConj))}   // 2.1: só chega o que falta, então somar não dobra
               onAjustarBom={(dif: DiferencaDeMaterial[], nomeConj?: string) => {
                 // etapa 4 (15/10/2026): uma resposta mudou; entra na BOM desta janela só a diferença (o que foi ajustado à mão fica)
                 const r = aplicarDiferencaNaBom(linhas, dif, nomeConj);
@@ -287,6 +314,9 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
           )}
           {!lote && (
             <CopiarBomDeOutraOp oplAtual={ops[0]} onCopiar={(novas: LinhaDaBom[], modo: string) => { if (modo === 'substituir') setLinhas(novas); else somarNaBom(novas); }} />
+          )}
+          {veioPreenchida.current && (
+            <div data-teste="bom-veio-preenchida"><Faixa tom="info">Esta lista já veio preenchida (calculada na venda ou copiada de outra OP): confira antes de salvar.</Faixa></div>
           )}
           <BomEditor linhas={linhas} onChange={setLinhas} vendidos={ref?.itens_vendidos || []} currentUser={currentUser} permiteLimpar />
           {lote && <div className="acn-ajuda">A mesma BOM (por unidade) vai para todas as OPs selecionadas; ajuste uma unidade diferente depois, no detalhe dela.</div>}
@@ -306,6 +336,11 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
             Solicitar desenvolvimento
           </Botao>
           <Botao disabled={salvando} onClick={cancelar}>Cancelar</Botao>
+          {bomPronta && (
+            <span className={'acn-alm-falta-linha' + (bloqueios.length ? (tentouSalvar ? ' acn-txt-erro' : '') : avisos.length ? '' : ' acn-alm-falta-ok')} data-teste="falta-bom" data-bloqueios={bloqueios.length}>
+              {bloqueios.length ? `Falta: ${bloqueios.map((b) => b.texto).join(' · ')}` : avisos.length ? `Em aberto (dá para salvar): ${avisos.join(' · ')}` : 'Tudo certo para salvar.'}
+            </span>
+          )}
         </div>
       </div>
       {solicitar && (

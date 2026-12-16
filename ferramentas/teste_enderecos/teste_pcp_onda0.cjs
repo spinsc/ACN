@@ -15,7 +15,7 @@ let ok = 0, falhas = 0;
 const confere = (nome, cond, extra) => { if (cond) { ok++; console.log('  ok', nome); } else { falhas++; console.log('  FALHA', nome, extra === undefined ? '' : '→ ' + (typeof extra === 'string' ? extra : JSON.stringify(extra))); } };
 
 // ── os dados inventados ──
-const BOM = [{ nome: 'ZZ CABO', codigo: '', unidade: 'UN', quantidade: 2, descricao: '' }];   // sem item do cadastro: a reserva de estoque não acha o que reservar
+const BOM = [{ item_id: 'eeeeeeee-0000-4000-8000-000000000099', nome: 'ZZ CABO', codigo: '', unidade: 'UN', quantidade: 2, descricao: '' }];   // item inventado fora do controle de estoque: a reserva não acha o que reservar (16/12: com item, a porteira da BOM não pergunta)
 const base = { cliente_nome: 'ZZTESTE Cliente', faturamento_empresa: 'ACN', quantidade: 1, tipo_projeto: 'Adaptação', fluxo_entrega: 'adaptacao_matriz', status_geral: 'Em Espera PCP', status_almox: null,
   status_bom: 'BOM Liberado', bom_itens: BOM, frete_responsavel: 'CIF', destino_cep: '88701-402', destino_cidade: 'Tubarão', destino_uf: 'SC', itens_vendidos: [{ nome: 'ITEM DE TESTE', quantidade: 1 }],
   criado_em: '2026-12-01T12:00:00Z', data_entrada: '2026-12-01T12:00:00Z', data_chegada_pcp: '2026-12-01T12:00:00Z', data_prevista_entrega: '2026-12-30', modelo: 'ZZ MODELO', chassi: null, placa: null };

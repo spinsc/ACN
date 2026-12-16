@@ -17,6 +17,7 @@ import {   // Onda 1 do PCP (15/12/2026): a fila por prazo, o tempo no PCP, o ca
   horasNoPcp, textoNoPcp, tomNoPcp, textoDoCarro, carroJaDeviaTerChegado, type SinaisDoPcp,
   MOTIVOS_DE_ESPERA_DO_PCP, textoDoMotivoDoPcp, erroDoMotivoDoPcp, podeMarcarMotivo, textoDaBom, separarNovas,
 } from './PcpFila';
+import { bomGravadaBarra } from './FaltasDaBomDados';   // Onda 2 (2.2): a porteira da BOM também no liberar kiting
 import { idsQueMudaram, atualizarGuardadas, montarFila, type Guardadas } from './FilaLeve';   // 15/12/2026 (Onda 1.4): só baixa as OPs que mudaram
 import { situacaoDoPrazo } from './AlmoxFila';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
@@ -532,6 +533,9 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
         : `Configure as OPs antes de liberar o kiting. Estas ainda não têm BOM:\n\n${semBom.slice(0, 10).map((o: Opl) => '• ' + o.opl).join('\n')}${semBom.length > 10 ? `\n… e mais ${semBom.length - 10}` : ''}\n\nUse CONFIGURAR EM LOTE.`, 'atencao');
       return;
     }
+    // 2.2 (16/12/2026): a mesma porteira do Salvar, relendo a BOM gravada (pode ter vindo de antes da regra ou de outra tela)
+    const barra = await bomGravadaBarra(ops.map((o: Opl) => String(o.id)));
+    if (barra) { mostrarAviso(barra, 'erro'); return; }
     setFabKiting(fabricacaoVazia());
     setSugestaoFab(null);
     setFabPedidos(new Set());
@@ -598,6 +602,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     try {
       let liberadas: Opl[] = [];
       let puladas: Opl[] = [];
+      const barra = await bomGravadaBarra(ops.map((o: Opl) => String(o.id)));   // a BOM pode ter mudado com a janela aberta
+      if (barra) { mostrarAviso(barra, 'erro'); return; }
       if (grupo) ({ liberadas, puladas } = await liberarKitingLote(grupo, true));
       else if (await liberarAlmox(ops[0])) liberadas = [ops[0]];
       desfecho = desfechoDoKiting(ops, liberadas, puladas);

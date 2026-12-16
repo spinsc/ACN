@@ -28,6 +28,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
 import type { DiferencaDeMaterial } from './CalculoDaEstrutura';
+import { conferirBomComEstrutura, type LinhaDaEstrutura, type SituacaoDaEstrutura } from './FaltasDaBom';   // Onda 2 do PCP (16/12/2026)
 import type { ReactNode } from 'react';
 
 const num = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
@@ -56,7 +57,7 @@ export async function previsaoDeFalta(linhas: Livre[]) {
  * `opsParaResponder`: as OPs que o botão "Responder agora" atende de uma vez. Na liberação individual é só a própria
  * OP; na liberação em LOTE são todas as marcadas (a tela de resposta em lote existe justamente para elas).
  */
-export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUser, opsParaResponder = undefined, onRespondido = undefined, onSolicitarDesenvolvimento = undefined, onAjustarBom = undefined }: { opl: Opl; onUsar?: (novas: Livre[], idsConj?: string[]) => void; currentUser: UsuarioLogado; opsParaResponder?: Opl[]; onRespondido?: () => void; onSolicitarDesenvolvimento?: (itens: unknown[]) => void | undefined; onAjustarBom?: (dif: DiferencaDeMaterial[], nomeConj: string) => void }) {
+export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUser, opsParaResponder = undefined, onRespondido = undefined, onSolicitarDesenvolvimento = undefined, onAjustarBom = undefined, bomAtual = undefined, onEstado = undefined }: { opl: Opl; onUsar?: (novas: Livre[], idsConj?: string[]) => void; currentUser: UsuarioLogado; opsParaResponder?: Opl[]; onRespondido?: () => void; onSolicitarDesenvolvimento?: (itens: unknown[]) => void | undefined; onAjustarBom?: (dif: DiferencaDeMaterial[], nomeConj: string) => void; bomAtual?: LinhaDaEstrutura[]; onEstado?: (s: SituacaoDaEstrutura) => void }) {
   const [estado, setEstado] = useState<Livre>({ carregando: true });
   // etapa 4 (15/10/2026): o material da primeira conta desta janela — o que a BOM em edição representa. `onAjustarBom(diferenca, nomeDoConjunto)` aplica na BOM
   // da janela só o que mudou depois que uma resposta foi trocada (quem abre o painel dentro de um editor de BOM passa esse retorno).
@@ -70,6 +71,7 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
       const base = await lerBaseDaEstrutura(opl);
       if (!base.aplicavel) {
         setEstado({ carregando: false, temConjunto: base.temConjunto, semVeiculo: base.semVeiculo, conj: base.conj });
+        onEstado?.({ semVeiculo: !!base.temConjunto && !!base.semVeiculo && opl?.tipo_projeto !== TIPO_VENDA_ENVIO });
         return;
       }
       const { respostas, doRegras, linhas } = calcularDaEstrutura(base, await respostasSalvasDaOp(opl.id));
@@ -85,7 +87,9 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
       const mudou = diferencaDeMaterial(linhasBase.current, linhas);
 
       setEstado({ carregando: false, temConjunto: true, conj: base.conj, linhas, falta, pendentes, semRegra, mudou,
-        semEstrutura: nomesSem, respondidas: Object.keys(respostas).length, totalPerguntas: base.perguntas!.length });
+        semEstrutura: nomesSem, respondidas: Object.keys(respostas).length, totalPerguntas: base.perguntas!.length,
+        vendidosIds: [...(opl?.itens_vendidos || []), ...(base.vendidos || [])].map((v: { item_id?: unknown }) => String(v?.item_id || '')).filter(Boolean) });
+      onEstado?.({ pendentes: pendentes.length, semRegra: semRegra.length, nunca: nomesSem.length });
     })().catch((err) => {
       // 15/10/2026: a leitura das perguntas da OP lança erro de propósito; sem este desvio o painel ficaria em "Conferindo…" para sempre
       setEstado({ carregando: false, falhou: err?.message || 'Não foi possível ler as perguntas.' });
@@ -129,6 +133,11 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
       </Caixa>
     );
   }
+
+  // 2.1 (16/12/2026): o que a BOM desta janela já tem do material calculado. "Jogar na BOM" só acrescenta o que falta: clicar duas vezes não dobra.
+  const idsConj: string[] = (e.conj || []).map((c: { id: unknown }) => String(c.id));
+  const conf = bomAtual && e.linhas?.length ? conferirBomComEstrutura(bomAtual, e.linhas, idsConj, e.vendidosIds || []) : null;
+  const conjNaBom = !!bomAtual?.some((l) => idsConj.includes(String(l.item_id)));
 
   return (
     <div className="acn-aep">
@@ -257,11 +266,19 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
               sai da lista de separação e entra o conteúdo dele, marcado "do CONJUNTO ELETRICO". Quem recebe as linhas
               também recebe os ids do conjunto para tirar a linha dele da BOM (as OPs criadas antes do fluxo automático
               partiam da sugestão antiga, que ainda traz o 1687). */}
-          <Botao pequeno variante="primario" icone={mdiCheck} className="acn-aep-bom" data-acn-altera onClick={() => onUsar?.(
-              e.linhas.map((l: Livre) => ({ ...l, descricao: l.descricao || (l.pai_item_id ? '' : `do ${e.conj?.[0]?.nome || 'CONJUNTO ELETRICO'}`) })),   // com pai, a árvore da BOM já diz de quem é a linha
-              (e.conj || []).map((c: Livre) => String(c.id)))}>
-            Jogar na BOM
-          </Botao>
+          {conf && conf.faltam.length === 0 && (
+            <div className="acn-aep-nota" data-teste="bom-coberta">A BOM já tem este material ({e.linhas.length} linha(s)): não há o que acrescentar.</div>
+          )}
+          {conf && conf.aMais.length > 0 && (
+            <div className="acn-aep-nota acn-txt-erro" data-teste="bom-a-mais">Na BOM há mais do que a estrutura pede: {conf.aMais.map((a) => `${a.nome} (+${fmt(a.excesso)})`).join(', ')}. Confira se não ficou em dobro.</div>
+          )}
+          {(!conf || conf.faltam.length > 0 || conjNaBom) && (
+            <Botao pequeno variante="primario" icone={mdiCheck} className="acn-aep-bom" data-acn-altera data-teste="jogar-na-bom" onClick={() => onUsar?.(
+                ((conf ? conf.faltam : e.linhas) as LinhaDaEstrutura[]).map((l) => ({ ...l, descricao: l.descricao || (l.pai_item_id ? '' : `do ${e.conj?.[0]?.nome || 'CONJUNTO ELETRICO'}`) })),   // com pai, a árvore da BOM já diz de quem é a linha
+                idsConj)}>
+              {!conf || (conf.cobertas === 0 && conf.faltam.length === e.linhas.length) ? 'Jogar na BOM' : conf.faltam.length ? `Completar a BOM (faltam ${conf.faltam.length})` : 'Tirar o Conjunto Elétrico da lista'}
+            </Botao>
+          )}
         </Caixa>
       )}
 
