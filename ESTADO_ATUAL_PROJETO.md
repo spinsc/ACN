@@ -5,9 +5,9 @@
 
 ## 1. Concluído (com hash do commit)
 
-Publicado em 15/12/2026 (menos o primeiro item abaixo); o último deploy (`b37de322`) e a Verificação terminaram com sucesso.
+Tudo publicado em 15/12/2026; o último deploy (`642b0c98`) e a Verificação terminaram com sucesso.
 
-- **Contas a pagar, três pedidos da Bruna** (`c18b0862`, **commitado, NÃO publicado**, SQL ainda não aplicado): comprovante e nota do cartão do pagamento de terceiro no título e na baixa; observação opcional no "já pago"; baixa de vários títulos de uma vez. Testado: 57 testes de regra, 140 defeitos plantados antigos e 11 novos pegos, 232 conferências de tela com gravação bloqueada e 18 no banco (tudo desfeito).
+- **Contas a pagar, três pedidos da Bruna** (`c18b0862`, publicado com `642b0c98`; SQL aplicado): comprovante e nota do cartão do pagamento de terceiro no título e na baixa; observação opcional no "já pago"; baixa de vários títulos de uma vez. Testado: 57 testes de regra, 140 defeitos plantados antigos e 11 novos pegos, 232 conferências de tela com gravação bloqueada e 18 no banco (tudo desfeito). **Ainda ninguém usou no site com dado real.**
 - **Almoxarifado, Onda 4** (`PLANO_ALMOXARIFADO.md`): fechada, menos o que é só a pedido.
   - `4418066c` (publicado em `4e793b57`) item 4.1: a janela de Embalar e enviar em passos.
   - `c1a94726` item 4.5: a Logística é avisada quando o pedido de frete abre, contador do mais antigo, data prevista pelo prazo da cotação, rastreio na saída e volumes no pedido de cotação.
@@ -21,7 +21,7 @@ Publicado em 15/12/2026 (menos o primeiro item abaixo); o último deploy (`b37de
 
 **Do Matheus (testar ou decidir):**
 
-- **Contas a pagar (`c18b0862`):** dar o OK para aplicar o SQL e publicar. Depois, avisar a Bruna (baixar vários: marcar na lista e clicar em "Dar baixa em N título(s)").
+- **Contas a pagar:** avisar a Bruna (baixar vários: marcar na lista e clicar em "Dar baixa em N título(s)") e conferir com ela a primeira baixa em vários, inclusive o comprovante que vem do cartão.
 - **Retiradas (4.6):** olhar em Logística › Fretes › Retiradas. O selo vermelho "Retirada sem NF" deve aparecer em quase toda retirada sem faturamento antecipado (a nota sai depois do frete); se for ruído, tirar do contador. OP FOB embalada antes da entrega não tem linha. A venda composta e a foto da retirada **não foram exercitadas na tela**.
 - **4.5:** foi publicada com a data da OP deixando de valer como "entrega prevista" do frete depois que a transportadora é escolhida (muda o selo de prazo, o "entregue no prazo" e o aviso de frete sem entrega). Se quiser a data da OP de volta, pedir.
 - **Férias coletivas:** em Admin › Feriados a linha de 21/12 está sem data final. Preencher o campo "Até", senão só o dia 21 é descontado das horas úteis.
@@ -40,8 +40,8 @@ Publicado em 15/12/2026 (menos o primeiro item abaixo); o último deploy (`b37de
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. Contas a pagar, só com o OK do Matheus: aplicar `supabase/sql/financeiro_titulos_baixa_em_lote.sql` (`apply_migration`), depois `npm run tipos-banco`, `npm run conferir`, `git push` e acompanhar o deploy.
-2. `/saude-banco` depois do PCP 6.1, se a sessão do PCP não o fez (vale também depois da publicação acima).
+1. Depois que a Bruna fizer a primeira baixa em vários, conferir no banco (só leitura) que os títulos ficaram "pago" com comprovante.
+2. `/saude-banco` feito em 15/12, perto da meia-noite, depois desta publicação (CPU normal, nenhum estouro de tempo, segurança igual à linha de base); repetir se houver lentidão no horário de uso.
 3. PCP: aplicar o 0.6 (`PLANO_PCP.md`) fora do horário de uso.
 4. Limpar o worktree: soltar a ligação do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e `git branch -D almox-onda2d`.
 
@@ -51,7 +51,6 @@ Publicado em 15/12/2026 (menos o primeiro item abaixo); o último deploy (`b37de
 - **`apply_migration` pede confirmação e ela vence em 10 minutos:** se voltar "expired", nada foi aplicado. Em qualquer falha, ler o banco antes de repetir.
 - **`npm run tipos-banco` no Windows** marca as 28 fatias como alteradas só pela quebra de linha: olhar `git diff --stat` e desfazer as que não mudaram de conteúdo.
 - **Horas úteis (PCP 6.1):** banco e tela já descontam os feriados cadastrados; os tempos calculados na tela ficaram um pouco menores nos períodos que têm feriado. Só vale o que está em Admin › Feriados.
-- **Contas a pagar:** **não publicar a tela sem antes aplicar o SQL** `financeiro_titulos_baixa_em_lote.sql` (sem ele a baixa em vários não existe e o "já pago" sem observação é recusado). Há um commit local esperando: qualquer `git push` da pasta principal o leva junto.
 - **Numeração dos títulos:** os ensaios no banco, desfeitos, gastaram números `TP-`: o próximo título salta de TP-00319 para perto de TP-00345.
 - **Prazo:** "Registrar como já pago" (Financeiro) deixa de valer em 31/12/2026.
 - **Deploy:** nada em andamento.
