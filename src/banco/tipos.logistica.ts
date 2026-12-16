@@ -894,7 +894,7 @@ export type Database = {
           criado_por: string | null
           criado_por_pessoa_id: string | null
           frete_id: string | null
-          historico: Json
+          historico: any
           id: string
           observacao: string | null
           opl: string
@@ -920,7 +920,7 @@ export type Database = {
           criado_por?: string | null
           criado_por_pessoa_id?: string | null
           frete_id?: string | null
-          historico?: Json
+          historico?: any
           id?: string
           observacao?: string | null
           opl: string
@@ -945,7 +945,7 @@ export type Database = {
           criado_por?: string | null
           criado_por_pessoa_id?: string | null
           frete_id?: string | null
-          historico?: Json
+          historico?: any
           id?: string
           observacao?: string | null
           opl?: string
