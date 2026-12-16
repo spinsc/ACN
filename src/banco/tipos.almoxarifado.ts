@@ -2484,6 +2484,16 @@ export type Database = {
         }
         Returns: Record<string, any>
       }
+      estoque_sobra_decidir: {
+        Args: {
+          p_devolver: Json
+          p_opl_id: string
+          p_por?: string
+          p_por_nome?: string
+        }
+        Returns: Record<string, any>
+      }
+      estoque_sobras_de_op: { Args: Record<PropertyKey, never>; Returns: Record<string, any> }
       oples_gravar_parte_adaptacao: {
         Args: { p_fase: string; p_id: string; p_parte: Json; p_setor: string }
         Returns: Record<string, any>
