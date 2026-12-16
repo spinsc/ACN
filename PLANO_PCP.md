@@ -216,8 +216,24 @@ O mesmo que a Onda 0 do Almoxarifado fez lá. **Recomendo que seja a primeira**:
 
 ---
 
+### Onda 8 — Retirar o Controle de qualidade do fluxo (pedido do Matheus em 16/12/2026)
+
+**Análise dele:** a aba Controle de qualidade, etapa depois da adaptação, não está sendo utilizada e não faz sentido: antes de o carro sair é feito um **checklist de saída**, que ele vai tratar no sistema depois.
+
+**Medido em 16/12/2026:** em 90 dias, 200 OPs entraram no CQ, 179 saíram e **nenhuma foi reprovada**; Felipe Oliveira aprovou 132 (espera mediana de 18 horas úteis) e o Matheus 36 (na hora). Há 6 OPs no CQ (adaptação na matriz) e nenhuma OS. 6 usuários têm a aba; nenhum tem o perfil CQ; nenhuma função do banco cita o CQ.
+
+- **8.1** A Adaptação e a Instalação do Telecom concluem a OP **direto para a etapa seguinte** (a mesma conta da aprovação do CQ: liberação do Comercial, embalagem ou Fiscal). **A OS veicular do SAC também** (cobrada → Fiscal; sem cobrança → Concluído).
+- **8.2** A aba **sai do menu e do catálogo de permissões**; a barra de etapas, o Telecom, o SAC, os relatórios, o Dashboard e os manuais deixam de citar o CQ. O histórico das auditorias continua no Dossiê.
+- **8.3** **O "Retrabalho" deixa de existir por ora** (a reprovação no CQ era o único caminho até ele).
+- **8.4** As OPs paradas no CQ **passam à etapa seguinte** depois de publicado, sem registrar aprovação, com "CQ retirado do fluxo" no histórico.
+- **Depois (o Matheus vai detalhar):** o checklist de saída no sistema, que decide como o retrabalho volta. Pela regra 9, começa com as perguntas.
+
+---
+
 ## 6. Ordem sugerida — com o caminho crítico
 
+> **Onda 8 (tirar o CQ) vem antes de tudo (decisão do Matheus em 16/12/2026).** Depois:
+>
 > **Ordem escolhida pelo Matheus em 16/12/2026: contagem primeiro** — 5.2 e 4.6; depois 4.3 e 3.3; depois o resto. **Ele dispensou a conversa prévia com o pessoal para 1.8, 2.4, 2.5 e 2.6** (decidiu construir). Cada publicação continua pedindo o OK dele.
 
 Não há uma data externa como a contagem de 2027 do Almoxarifado, mas há **duas coisas que têm prazo natural**: a **virada do ano** (6.1: recesso e férias coletivas contando como dia útil estragam a medida do PCP e do Almoxarifado) e a **contagem de 2027** (com todos os itens sob controle, o LIBERAR KITING passa a reservar e a abrir pedidos de verdade: 5.2, 4.6 e, se a medição pedir, 5.4 têm de estar prontos antes).
