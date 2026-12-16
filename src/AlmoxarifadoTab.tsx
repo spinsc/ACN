@@ -1,5 +1,4 @@
 import { bancoAlmoxarifado as supabase } from './banco';
-import type { Livre } from './LivreTipos';
 import { barradaPorPausa } from './PausaDaOp';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { idsQueMudaram, atualizarGuardadas, montarFila, type Guardadas } from './FilaLeve';   // 14/12/2026
@@ -7,7 +6,7 @@ import { confirmarRemocao } from './Feedback';
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { OplMovimentadas, DemandaFooter, DemandasSetorWidget, OplDetalheModal, LinkOpl, BuscaOplInput, filtrarOpls, VeiculoOuEnvio } from './AcnTabShared';
 import { LinkLote } from './OpLote';
-import { exigeEnderecoCompleto, enderecoQueFalta, enderecoEmLinha, CAMPOS_ENDERECO } from './EnderecoEntrega';
+import { exigeEnderecoCompleto, enderecoQueFalta } from './EnderecoEntrega';
 import { soEnvio, fluxoLabel, fluxoEfetivo, UFS, STATUS_EMBALAGEM, TIPO_VENDA_ENVIO, STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, statusDeLiberacaoComercial } from './FluxoEntrega';
 import { ehFluxoDeAdaptacao, partesDaAdaptacao, estaNaFilaDe, aguardaOutroSetor, ehVendaComposta, linhasDoSetor, outroSetor, parteConcluida, partesEmbaladas, SETORES_DE_SEPARACAO, SETOR_ALMOXARIFADO, STATUS_DE_SEPARACAO, setoresDaSeparacao, seriaisDasPartes } from './SeparacaoEnvio';
 import { capacidadesDoSetor } from './CapacidadesDoSetor';
@@ -47,18 +46,20 @@ import { ehOpDeGarantia } from './FluxoEntrega';   // 11/12/2026: OP de garantia
 // 11/12/2026: saída conjunta (OPs de envio que saem no mesmo dia): a OP do grupo embala inteira e, com frete do cliente, fica embalada esperando o grupo
 import { erroDaEmbalagemNaSaida } from './SaidaConjunta';
 import { marcarEmbaladaNaSaida, type ResultadoDaEmbalada } from './SaidaConjuntaDados';
-import { lerRemessas, lerRemessasAtivasDe, saldoDeUnidades, unidadesDaOp, proximoNumeroDeRemessa, resumoDeRemessas, mesclarSeriais, tirarSeriais, statusDepoisDaUltimaRemessa, contarFretesQueNaoSairam, descricaoDaRemessa,
+import { lerRemessas, lerRemessasAtivasDe, saldoDeUnidades, unidadesDaOp, proximoNumeroDeRemessa, resumoDeRemessas, mesclarSeriais, tirarSeriais, contarFretesQueNaoSairam,
   itensEscolhiveisDaBom, montarFaltando, erroDoFaltando, faltandoDaRemessa, textoDoQueFalta, erroDaDataDeEnvio, dataDaRemessa, porKitDigitado,
   lerComplementos, lerComplementosAtivosDe, pendenteDaOp, textoDoPendente, diasComPendencia, PRAZO_PENDENCIA_ENVIO_DIAS } from './Remessas';
 import ComplementoDeRemessa from './ComplementoDeRemessa';
 import { CampoFotosDoEnvio, enviarFotosDoEnvio } from './FotosDoEnvio';
 import { CamposDaRetiradaDoFob } from './RetiradasTela';   // 4.6 (15/12/2026): coleta combinada e carga retirada do FOB
 import { abrirRetiradaDoFob } from './RetiradasDados';
-import { erroDaCombinacao, fraseDaCombinacao } from './Retiradas';
+import { erroDaCombinacao } from './Retiradas';
 import { formatarCep, soDigitosCep, cepComFormatoValido, consultarCep } from './Cep';
 import { faltasDoEndereco, avisarComercialDoEndereco } from './EnderecoDoComercial';
-import { caixaVazia, caixasDoForm, formComTotais, validarCaixas, descricaoDasCaixas } from './VolumesDaEmbalagem';
+import { caixaVazia, caixasDoForm, formComTotais, validarCaixas } from './VolumesDaEmbalagem';
 // Onda 4, item 4.1 (15/12/2026): a janela de embalar em passos e a linha "Falta: …" (a conta é uma só, a mesma do botão Finalizar)
+// 6.7 (16/12/2026): o que a embalagem grava (etapa, remessa, frete, recado, endereço) é calculado em PlanoDaEmbalagem.ts
+import { destinoNaOp, eventoDoEnderecoAjustado, statusDepoisDaEmbalagem, linhaDaRemessa, pedidoDeFrete, pedidoDeFreteDaVendaComposta, recadoDaEmbalagem, textoDoFrete, parteDaEmbalagem, textoDaPrimeiraParte, juntarPartes, recadoDaUltimaParte, textoDosItensSeriais, emDuasCasas, type ItemSerial } from './PlanoDaEmbalagem';
 import { faltasDaEmbalagem, passosDaEmbalagem, destinoRecolhido, type EntradaDaEmbalagem, type BlocoDaEmbalagem } from './FaltasDaEmbalagem';
 import { PassosDaEmbalagem, CabecaDoPasso, LinhaDeFaltas, rolarAteOCampo } from './FaltasDaEmbalagemTela';
 // Onda 4 (15/12/2026): repetir a embalagem da unidade anterior do lote (4.3) e o atalho "/" da busca (4.2)
@@ -692,7 +693,6 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     );
     if (falha) mostrarAviso(`A embalagem da OP ${o.opl} foi gravada, mas não consegui abrir o registro de retirada pelo cliente. Motivo: ${falha.replace(/\.$/, '')}. Avise a TI: a retirada não vai aparecer em Fretes › Retiradas.`, 'erro');
   };
-  const fraseDaRetiradaDoFob = (f: ItemE): string => fraseDaCombinacao({ combinada_para: String(f.retirada_combinada_para || ''), quem_retira: String(f.retirada_quem_retira || '') });
 
   /** A OP FOB da saída conjunta acabou de ser embalada (a embalagem já está gravada): avisa o banco, que a deixa esperando o grupo, ou solta o grupo inteiro se era a última.
    *  Devolve a frase para quem embalou. Se o banco recusar, a OP fica com o kit fechado e o botão "CONCLUIR NA SAÍDA CONJUNTA" da fila tenta de novo. */
@@ -714,10 +714,9 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // Cada setor embala a parte dele (as linhas vendidas dele). A parte é gravada em oples.envio_partes pela função do banco `oples_gravar_parte_envio` (uma gravação só, com a linha travada:
   // os dois podem embalar ao mesmo tempo sem um apagar a parte do outro); a resposta traz as partes de agora e é ela que diz quem é o ÚLTIMO. Quem não é o último deixa a OP "aguardando o
   // outro setor" (ela some da fila dele); o último abre o frete único — peso e volumes somados, as medidas de cada caixa descritas (decidido com o usuário em 22/10/2026) — e a OP segue como hoje.
-  const concluirParteDaVendaComposta = async (f: ItemE, itensSeriais: ItemE[]) => {
+  const concluirParteDaVendaComposta = async (f: ItemE, itensSeriais: ItemSerial[]) => {
     const opl = modalEmbalagem!; const outro = outroSetor(setor); const agora = new Date().toISOString();
     const vendaEnvio = ehVendaEnvioOp(opl!);
-    const num = (v: unknown) => (v === '' || v == null ? null : Number(String(v).replace(',', '.')));
     const freteComCliente = f.frete_responsavel === 'FOB';
     setSalvandoEmb(true);
     // 1) o material do checklist (só a parte do Almoxarifado tem) dá baixa no estoque; a baixa trabalha por diferença, então repetir não conta duas vezes
@@ -725,15 +724,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const baixaEmb = conferencia.length && cap.temEstoque ? await baixarKitDaOp({ opl, linhas: conferencia, currentUser }) : null;
     const obsEmb = [f.observacoes, difEmb, textoDaBaixa(baixaEmb)].filter(Boolean).join(' · ');
     // 2) grava a parte deste setor
-    const parte = {
-      concluida_em: agora, por: currentUser?.nome || null,
-      seriais: vendaEnvio ? itensSeriais.map((x) => `${x.produto}: ${x.serial}`).join('\n') : seriaisDaEmbalagem(f),
-      ...(vendaEnvio ? { seriais_itens: itensSeriais } : {}),
-      peso_total: num(f.peso_total), volumes: f.volumes === '' ? null : parseInt(f.volumes, 10),
-      altura: num(f.altura), largura: num(f.largura), comprimento: num(f.comprimento),
-      caixas: caixasDoForm(f),   // cada volume com o seu peso e as suas medidas (o total e as medidas do maior seguem nas colunas de cima)
-      observacoes: f.observacoes || null,
-    };
+    const parte = parteDaEmbalagem({ f, usuario: currentUser, agora, vendaEnvio, itens: itensSeriais, seriaisDigitados: seriaisDaEmbalagem(f) });
     const { data: partes, error: erroParte } = await supabase.rpc('oples_gravar_parte_envio', { p_id: opl!.id, p_setor: setor, p_parte: parte });
     if (erroParte || !partes) {
       setSalvandoEmb(false);
@@ -742,18 +733,13 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     }
     const ultima = !!partes[outro]?.concluida_em;
     // 3) dados da OP comuns aos dois casos: destino, quem paga o frete, conferência do kit e os seriais das duas partes juntos
-    const serialTexto = SETORES_DE_SEPARACAO.map(s => partes[s]?.seriais).filter(Boolean).join('\n');
-    const serialItens = SETORES_DE_SEPARACAO.reduce((acc, s) => mesclarSeriais(acc, partes[s]?.seriais_itens || []), [] as Livre[]);
+    const carga = juntarPartes(partes);
     const extraOp = comMarcaDaBaixa({
       ...(conferencia.length ? { kit_conferencia: registroConferencia(conferencia, currentUser, false, vendaEnvio ? '' : f.seriais) } : {}),
-      seriais_equipamentos: serialTexto,
-      ...(vendaEnvio ? { seriais_itens: serialItens } : {}),
-      destino_cidade: f.destino_cidade.trim(), destino_uf: f.destino_uf, destino_cep: formatarCep(f.destino_cep),
-      destino_logradouro: f.destino_logradouro?.trim() || null, destino_numero: f.destino_numero?.trim() || null, destino_bairro: f.destino_bairro?.trim() || null,
-      destino_complemento: f.destino_complemento?.trim() || null, destino_destinatario: f.destino_destinatario?.trim() || null, destino_telefone: f.destino_telefone?.trim() || null,
-      frete_responsavel: f.frete_responsavel,
+      seriais_equipamentos: carga.seriaisTexto,
+      ...(vendaEnvio ? { seriais_itens: carga.seriaisItens } : {}),
+      ...destinoNaOp(f),
     }, baixaEmb, new Date().toISOString(), currentUser?.nome);
-    const destinoTxt = [f.destino_cidade, f.destino_uf].filter(Boolean).join('/');
     const registrarRecado = async (texto: string, assunto: string) => {
       await gravarRecado(opl!, texto);
       await notificarEnvolvidosOp({ ref: opl!.opl, texto, assunto, autorId: currentUser?.id ? String(currentUser.id) : null, autorNome: currentUser?.nome || null });
@@ -768,9 +754,10 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
         return;
       }
       logChange({ module: modulo, entityType: 'oples', entityId: opl!.id, changeType: 'UPDATE', oldRow: { envio_partes: opl!.envio_partes }, newRow: { envio_partes: partes }, user: currentUser });
-      const { error: erroLog } = await registrarMovimentoDaOp({ op: opl!, setor, evento: `Parte do ${setor} embalada (${f.volumes || 1} volume(s), ${f.peso_total} kg) — a OP espera o ${outro}; o frete único abre quando ele terminar`, usuario: currentUser });
+      const textos = textoDaPrimeiraParte(setor, outro, f);
+      const { error: erroLog } = await registrarMovimentoDaOp({ op: opl!, setor, evento: textos.historico, usuario: currentUser });
       if (erroLog) mostrarAviso(`A parte foi registrada, mas o histórico de movimentação da OP ${opl!.opl} não foi gravado: ${explicarErroDoBanco(erroLog)}`, 'atencao');
-      await registrarRecado(`Parte do ${setor} embalada: ${f.volumes || 1} volume(s), ${f.peso_total} kg. A OP espera o ${outro} para abrir o frete único.`, 'Parte da venda embalada');
+      await registrarRecado(textos.recado, 'Parte da venda embalada');
       await subirFotosDoEnvio(opl, `Parte do ${setor}`);
       setSalvandoEmb(false);
       if (baixaFalhou(baixaEmb)) mostrarAviso(avisoDaBaixa(baixaEmb, opl!.opl), 'erro');
@@ -781,59 +768,28 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     }
 
     // 4b) a última parte: as caixas de cada setor viram UM pedido de frete (peso e volumes somados; as medidas de cada caixa descritas; nas três colunas vão as da caixa maior)
-    const caixas = SETORES_DE_SEPARACAO.map(s => ({ s, p: partes[s] })).filter(c => c.p);
-    const soma = (k: string) => caixas.reduce((t, c) => t + (Number(c.p[k]) || 0), 0);
-    const pesoTotal = soma('peso_total'); const volumesTotal = soma('volumes') || null;
-    const volumeCm3 = (p: ItemE) => (Number(p.altura) || 0) * (Number(p.largura) || 0) * (Number(p.comprimento) || 0);
-    const maior = [...caixas].sort((a, b) => volumeCm3(b.p) - volumeCm3(a.p))[0].p;
-    const fmtN = (v: unknown) => Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 2 });
-    const descCaixas = caixas.map(c => (Array.isArray(c.p.caixas) && c.p.caixas.length > 1
-      ? `Caixas ${c.s} (${c.p.caixas.length} volumes): ${descricaoDasCaixas(c.p.caixas)}`   // 03/11/2026: cada volume com as suas medidas
-      : `Caixa ${c.s}: ${fmtN(c.p.altura)} × ${fmtN(c.p.largura)} × ${fmtN(c.p.comprimento)} cm, ${fmtN(c.p.peso_total)} kg, ${c.p.volumes || 1} volume(s)`)).join(' · ');
-    const obsFrete = [descCaixas, ...caixas.map(c => c.p.observacoes && `${c.s}: ${c.p.observacoes}`)].filter(Boolean).join(' · ');
     // saída conjunta (11/12/2026): com frete do cliente, a OP do grupo não segue sozinha: fica embalada esperando o grupo
     const seguraNoGrupo = !!opl!.saida_conjunta_id && freteComCliente;
-    const statusDepois = seguraNoGrupo ? String(opl!.status_geral) : freteComCliente ? statusDeLiberacaoComercial(opl) : 'Aguardando Cotacao Frete';
+    const statusDepois = statusDepoisDaEmbalagem(opl, { seguraNoGrupo, comRemessa: false, segura: false, semPedidoDeFrete: freteComCliente, fretesAbertos: 0 });
     const gravouOp = await setAlmox(opl!, 'Kit OK', statusDepois, obsEmb, extraOp);
     if (!gravouOp) {
       setSalvandoEmb(false); fetchAll();
       alert(`As duas partes estão embaladas, mas a OP ${opl!.opl} não andou. Abra "EMBALAR" de novo no ${setor} para concluir (a parte do ${outro} já está guardada).`);
       return;
     }
-    const payloadFrete = {
-      direcao: 'outbound',
-      descricao: `OP ${opl!.opl} — ${opl!.cliente_nome || ''} (${fluxoLabel(opl!.fluxo_entrega)}) — venda composta: ${SETORES_DE_SEPARACAO.join(' + ')}`.trim(),
-      destino: [f.destino_cidade.trim(), f.destino_uf].filter(Boolean).join(' / '),
-      cep_destino: formatarCep(f.destino_cep),
-      destino_endereco: enderecoEmLinha(f) || null,
-      destino_destinatario: f.destino_destinatario?.trim() || null,
-      destino_telefone: f.destino_telefone?.trim() || null,
-      data_prevista: opl!.data_prevista_entrega || null,
-      quantidade_volumes: volumesTotal, peso_total: pesoTotal,
-      medida_altura: num(maior.altura), medida_largura: num(maior.largura), medida_comprimento: num(maior.comprimento),
-      vinculo_tipo: 'op_os', vinculo_id: opl!.id, vinculo_desc: `OP ${opl!.opl}`,
-      observacoes: obsFrete || null,
-      criado_por: currentUser?.email, criado_por_nome: currentUser?.nome,
-    };
+    const payloadFrete = pedidoDeFreteDaVendaComposta({ op: opl, f, usuario: currentUser, carga });
     const { data: freteCriado, error } = freteComCliente ? { data: null, error: null } : await supabase.from('pcp_fretes').insert([payloadFrete]).select('id');
     // 0.4: a OP já andou para a cotação; se o pedido não abriu, fica a faixa vermelha com "Tentar de novo"
     if (error) setFretesPorAbrir(l => [...l.filter(x => x.opId !== String(opl!.id)), { opId: String(opl!.id), numeroOp: opl!.opl, payload: payloadFrete, remessaId: null, numeroRemessa: null, motivo: explicarErroDoBanco(error) }]);
     else if (freteCriado?.[0]?.id) await avisarLogisticaDoFreteNovo(opl!, payloadFrete, null);
-    if (freteComCliente) await abrirRetiradaDoFobNaEmbalagem(opl!, f, null, volumesTotal);   // 4.6
-    {
-      const CHAVES = ['destino_cep', 'destino_cidade', 'destino_uf', ...CAMPOS_ENDERECO.map(c => c.campo)];
-      const norm = (k: string, v: unknown) => (k === 'destino_cep' ? String(v ?? '').replace(/\D/g, '') : String(v ?? '').trim());
-      const mudou = CHAVES.filter(k => norm(k, opl![k]) !== norm(k, f[k]));
-      if (mudou.length) {
-        const rot = (k: string) => k === 'destino_cep' ? 'CEP' : k === 'destino_cidade' ? 'cidade' : k === 'destino_uf' ? 'UF' : (CAMPOS_ENDERECO.find(c => c.campo === k)?.rotulo.split(' (')[0] || k);
-        const texto = mudou.map(k => `${rot(k)}: ${String(opl![k] ?? '').trim() || '—'} → ${String(f[k] ?? '').trim() || '—'}`).join('; ');
-        const { error: erroEnd } = await registrarMovimentoDaOp({ op: opl!, setor, evento: `Endereço de entrega conferido/ajustado na embalagem por ${currentUser?.nome || '—'} — ${texto}`, usuario: currentUser });
-        if (erroEnd) mostrarAviso(`A embalagem foi gravada, mas o histórico do ajuste de endereço da OP ${opl!.opl} não: ${explicarErroDoBanco(erroEnd)}`, 'atencao');
-      }
+    if (freteComCliente) await abrirRetiradaDoFobNaEmbalagem(opl!, f, null, carga.volumesTotal);   // 4.6
+    const ajuste = eventoDoEnderecoAjustado(opl, f, currentUser?.nome);
+    if (ajuste) {
+      const { error: erroEnd } = await registrarMovimentoDaOp({ op: opl!, setor, evento: ajuste, usuario: currentUser });
+      if (erroEnd) mostrarAviso(`A embalagem foi gravada, mas o histórico do ajuste de endereço da OP ${opl!.opl} não: ${explicarErroDoBanco(erroEnd)}`, 'atencao');
     }
     logChange({ module: modulo, entityType: 'oples', entityId: opl!.id, changeType: 'UPDATE', oldRow: { envio_partes: opl!.envio_partes }, newRow: { envio_partes: partes }, user: currentUser });
-    await registrarRecado(`Última parte embalada (${setor}): ${volumesTotal || 1} volume(s) no total, ${fmtN(pesoTotal)} kg, destino ${destinoTxt}. ${descCaixas}. `
-      + (freteComCliente ? 'Frete por conta do cliente (FOB) — liberado direto para o Comercial.' + (fraseDaRetiradaDoFob(f) ? ' ' + fraseDaRetiradaDoFob(f) : '') : 'Solicitação de frete único aberta para a Logística cotar.'), 'Embalagem e frete único');
+    await registrarRecado(recadoDaUltimaParte({ setor, f, carga, freteComCliente }), 'Embalagem e frete único');
     await subirFotosDoEnvio(opl, `Parte do ${setor}`);
     const fraseDoGrupo = seguraNoGrupo ? await avisarEmbaladaNoGrupo(opl!) : '';
     setSalvandoEmb(false);
@@ -841,7 +797,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     if (error) alert(`As duas partes estão embaladas, mas houve erro ao abrir a solicitação de frete: ${explicarErroDoBanco(error)}`);
     else if (seguraNoGrupo) mostrarAviso(fraseDoGrupo, fraseDoGrupo.startsWith('A embalagem') ? 'erro' : 'ok');
     else if (freteComCliente) alert(`Última parte registrada. Frete por conta do cliente — OP ${opl!.opl} liberada direto para o Comercial.`);
-    else alert(`Última parte registrada. Solicitação de frete único aberta para a Logística cotar (OP ${opl!.opl}): ${volumesTotal || 1} volume(s), ${fmtN(pesoTotal)} kg.`);
+    else alert(`Última parte registrada. Solicitação de frete único aberta para a Logística cotar (OP ${opl!.opl}): ${carga.volumesTotal || 1} volume(s), ${emDuasCasas(carga.pesoTotal)} kg.`);
     guardarDepoisDeEmbalar(opl!.opl, caixasDoForm(embForm));   // 4.3
     setModalEmbalagem(null); fetchAll();
   };
@@ -964,7 +920,6 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     if (jaSaiu && !await confirmar(`Esta remessa já saiu em ${diaBR(dataEnvio)}.\n\nVou registrá-la com essa data e SEM abrir pedido de frete para a Logística (não há o que cotar). Confirma?`)) return;
     setSalvandoEmb(true);
     const opl = modalEmbalagem!;
-    const num = (v: unknown) => (v === '' || v == null ? null : Number(String(v).replace(',', '.')));
     // FOB = o cliente paga o frete: não há o que a Logística cotar, então a OP
     // pula direto pra liberação comercial (regra pedida pelo usuário em
     // 24/09/2026 — ver a pergunta CIF/FOB na criação da OP, NovaOpOsModal.tsx).
@@ -984,9 +939,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     // para onde a OP vai depois desta embalagem: pra cotação de frete (CIF) ou já pra liberação comercial (FOB, sem cotação); a remessa parcial NÃO muda a etapa da OP
     // saída conjunta (11/12/2026): com frete do cliente, a OP do grupo fica embalada esperando o grupo (a etapa não muda; quem a solta é o banco)
     const seguraNoGrupo = naSaidaConjunta && freteComCliente;
-    const statusDepois = seguraNoGrupo ? String(opl!.status_geral) : comRemessa && !segura
-      ? statusDepoisDaUltimaRemessa({ freteComCliente: semPedidoDeFrete, fretesAbertos: fretesAbertosAntes, statusLiberacao: statusDeLiberacaoComercial(opl) })
-      : (semPedidoDeFrete ? statusDeLiberacaoComercial(opl) : 'Aguardando Cotacao Frete');
+    const statusDepois = statusDepoisDaEmbalagem(opl, { seguraNoGrupo, comRemessa, segura, semPedidoDeFrete, fretesAbertos: fretesAbertosAntes });
 
     // 1) a OP sai do caminho da produção
     const difEmb = divergencias(conferencia).length ? 'Diferença com a BOM — ' + resumoDivergencias(conferencia) : '';
@@ -1002,16 +955,9 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const seriaisDaOp = comRemessa ? mesclarSeriais(mesclarSeriais(opl!.seriais_itens, remessasAtivas.flatMap(r => r.itens || [])), itensSeriais) : itensSeriais;
     const extraOp = comMarcaDaBaixa({
       ...(conferencia.length ? { kit_conferencia: registroConferencia(conferencia, currentUser, false, vendaEnvio ? '' : f.seriais) } : {}),
-      seriais_equipamentos: vendaEnvio ? seriaisDaOp.map((x: ItemE) => `${x.produto}: ${x.serial}`).join('\n') : seriaisDaEmbalagem(f),
+      seriais_equipamentos: vendaEnvio ? textoDosItensSeriais(seriaisDaOp) : seriaisDaEmbalagem(f),
       ...(vendaEnvio ? { seriais_itens: seriaisDaOp } : {}),
-      destino_cidade: f.destino_cidade.trim(),
-      destino_uf: f.destino_uf,
-      destino_cep: formatarCep(f.destino_cep),
-      destino_logradouro: f.destino_logradouro?.trim() || null, destino_numero: f.destino_numero?.trim() || null, destino_bairro: f.destino_bairro?.trim() || null,
-      destino_complemento: f.destino_complemento?.trim() || null, destino_destinatario: f.destino_destinatario?.trim() || null, destino_telefone: f.destino_telefone?.trim() || null,
-      // a resposta dada (ou corrigida) aqui fica na OP: da próxima vez que
-      // alguém abrir esta OP, o selo mostra quem paga o frete
-      frete_responsavel: f.frete_responsavel,
+      ...destinoNaOp(f),
     }, baixaEmb, new Date().toISOString(), currentUser?.nome);
 
     // 1a) a remessa é gravada ANTES de a OP andar: é ela que diz quantas unidades já saíram. Se esta gravação falhar, nada mais é mexido
@@ -1019,15 +965,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const numeroRemessa = proximoNumeroDeRemessa(remessasDaOp);
     let remessaId: string | null = null;
     if (comRemessa) {
-      const { data: remNova, error: erroRem } = await supabase.from('op_remessas').insert([{
-        opl_id: opl!.id, numero: numeroRemessa, unidades: unidadesRemessa, itens: itensSeriais,
-        peso_total: num(f.peso_total), volumes: f.volumes === '' ? null : parseInt(f.volumes, 10),
-        medida_altura: num(f.altura), medida_largura: num(f.largura), medida_comprimento: num(f.comprimento),
-        destino_cep: formatarCep(f.destino_cep), destino_cidade: f.destino_cidade.trim(), destino_uf: f.destino_uf,
-        frete_responsavel: f.frete_responsavel, observacoes: [f.observacoes, descricaoDasCaixas(caixasDoForm(f))].filter(Boolean).join(' · ') || null,
-        data_envio: dataEnvio, rastreio: rastreio || null, faltando: faltandoItens,
-        criado_por: currentUser?.email, criado_por_nome: currentUser?.nome,
-      }]).select('id');
+      const { data: remNova, error: erroRem } = await supabase.from('op_remessas').insert([linhaDaRemessa({ op: opl, f, usuario: currentUser, numero: numeroRemessa, unidades: unidadesRemessa, itens: itensSeriais, dataEnvio, rastreio, faltando: faltandoItens })]).select('id');
       if (erroRem || !remNova?.[0]?.id) {
         setSalvandoEmb(false);
         alert(erroRem?.code === '23505'
@@ -1062,32 +1000,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
 
     // 2) nasce a solicitação de frete (status default 'Cotação') pra Logística
     //    — só quando é a empresa quem paga (CIF); com remessa, um pedido de frete por remessa
-    const payloadFrete = {
-      direcao: 'outbound',
-      // 11/12/2026: o frete da OP de garantia já nasce dizendo isso, para a Logística ver no quadro que não é venda
-      descricao: (ehOpDeGarantia(opl) ? 'GARANTIA — ' : '') + `OP ${opl!.opl} — ${opl!.cliente_nome || ''} (${fluxoLabel(opl!.fluxo_entrega)})`.trim() + (comRemessa ? ` — ${descricaoDaRemessa(opl!, numeroRemessa, unidadesRemessa)}` : ''),
-      destino: [f.destino_cidade.trim(), f.destino_uf].filter(Boolean).join(' / '),
-      cep_destino: formatarCep(f.destino_cep),
-      // endereço completo, tirado da OP no momento da embalagem: é o que a Logística lê na cotação
-      destino_endereco: enderecoEmLinha(f) || null,
-      destino_destinatario: f.destino_destinatario?.trim() || null,
-      destino_telefone: f.destino_telefone?.trim() || null,
-      data_prevista: opl!.data_prevista_entrega || null,
-      quantidade_volumes: f.volumes === '' ? null : parseInt(f.volumes, 10),
-      peso_total:         num(f.peso_total),
-      medida_altura:      num(f.altura),
-      medida_largura:     num(f.largura),
-      medida_comprimento: num(f.comprimento),
-      // 'op_os' (não 'opl') é o valor que o resto do sistema espera pra "isto
-      // pertence a uma OP" — é o que o formulário manual de frete usa
-      // (LogisticaTab.tsx) e o único que postarAndamentoVinculo reconhece pra
-      // avisar a OP quando o frete é entregue. Bug achado em 29/09/2026 na
-      // varredura de UX: com 'opl' aqui, a entrega do frete não acontecia
-      // pra ninguém — nem o recado no acompanhamento, nem o avanço de status.
-      vinculo_tipo: 'op_os', vinculo_id: opl!.id, vinculo_desc: `OP ${opl!.opl}` + (comRemessa ? ` · remessa ${numeroRemessa}` : ''),
-      observacoes: [f.observacoes, descricaoDasCaixas(caixasDoForm(f))].filter(Boolean).join(' · ') || null,   // com mais de um volume, cada um vai descrito para a transportadora cotar
-      criado_por: currentUser?.email, criado_por_nome: currentUser?.nome,
-    };
+    const payloadFrete = pedidoDeFrete({ op: opl, f, usuario: currentUser, remessa: comRemessa ? { numero: numeroRemessa, unidades: unidadesRemessa } : null });
     const { data: freteCriado, error } = semPedidoDeFrete ? { data: null, error: null } : await supabase.from('pcp_fretes').insert([payloadFrete]).select('id');
     // 0.4: a OP já andou para a cotação; se o pedido não abriu, fica a faixa vermelha com "Tentar de novo" (e não só um aviso que some)
     if (error) setFretesPorAbrir(l => [...l.filter(x => x.opId !== String(opl!.id)), { opId: String(opl!.id), numeroOp: opl!.opl, payload: payloadFrete, remessaId, numeroRemessa: comRemessa ? numeroRemessa : null, motivo: explicarErroDoBanco(error) }]);
@@ -1098,36 +1011,19 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       if (erroLig) mostrarAviso(`O frete da remessa ${numeroRemessa} foi aberto, mas não consegui ligá-lo à remessa (${explicarErroDoBanco(erroLig)}); o cancelamento da remessa não conseguirá cancelar o frete sozinho.`, 'atencao');
     }
     // o ajuste do endereço de entrega pelo Almoxarifado fica no histórico da OP (quem informou foi o vendedor; aqui só se confere e corrige)
-    {
-      const CHAVES = ['destino_cep', 'destino_cidade', 'destino_uf', ...CAMPOS_ENDERECO.map(c => c.campo)];
-      const norm = (k: string, v: unknown) => (k === 'destino_cep' ? String(v ?? '').replace(/\D/g, '') : String(v ?? '').trim());
-      const mudou = CHAVES.filter(k => norm(k, opl![k]) !== norm(k, f[k]));
-      if (mudou.length) {
-        const rot = (k: string) => k === 'destino_cep' ? 'CEP' : k === 'destino_cidade' ? 'cidade' : k === 'destino_uf' ? 'UF' : (CAMPOS_ENDERECO.find(c => c.campo === k)?.rotulo.split(' (')[0] || k);
-        const texto = mudou.map(k => `${rot(k)}: ${String(opl![k] ?? '').trim() || '—'} → ${String(f[k] ?? '').trim() || '—'}`).join('; ');
-        const { error: erroEnd } = await registrarMovimentoDaOp({ op: opl!, setor, evento: `Endereço de entrega conferido/ajustado na embalagem por ${currentUser?.nome || '—'} — ${texto}`, usuario: currentUser });
-        if (erroEnd) mostrarAviso(`A embalagem foi gravada, mas o histórico do ajuste de endereço da OP ${opl!.opl} não: ${explicarErroDoBanco(erroEnd)}`, 'atencao');
-      }
+    const ajuste = eventoDoEnderecoAjustado(opl, f, currentUser?.nome);
+    if (ajuste) {
+      const { error: erroEnd } = await registrarMovimentoDaOp({ op: opl!, setor, evento: ajuste, usuario: currentUser });
+      if (erroEnd) mostrarAviso(`A embalagem foi gravada, mas o histórico do ajuste de endereço da OP ${opl!.opl} não: ${explicarErroDoBanco(erroEnd)}`, 'atencao');
     }
 
     // 3) quem vendeu precisa poder responder ao cliente sem perguntar a
     //    ninguém: "embalado, foi para cotação de frete" é exatamente o
     //    recado que falta hoje. Registra no acompanhamento e notifica.
-    const destinoTxt = [f.destino_cidade, f.destino_uf].filter(Boolean).join('/');
+    const jaSaiuEm = jaSaiu ? diaBR(dataEnvio) : '';
     const irDireto = !seguraNoGrupo && semPedidoDeFrete && statusDepois !== 'Aguardando Cotacao Frete';
-    const textoDoFrete = jaSaiu ? `Remessa que já saiu em ${diaBR(dataEnvio)}: sem pedido de frete à Logística.` : freteComCliente ? 'Frete por conta do cliente (FOB).' : 'Solicitação de frete aberta para a Logística cotar.';
-    const recado = comRemessa
-      ? `Remessa ${numeroRemessa} embalada (${unidadesRemessa} de ${unidadesDaOp(opl!)} unidade(s)): ${f.volumes || 1} volume(s), ${f.peso_total} kg, destino ${destinoTxt}. `
-        + (parcial ? `Faltam ${saldoOp - unidadesRemessa} unidade(s): a OP continua no ${setor}. ` : segura ? `Todas as unidades saíram, mas faltam itens (${textoDoPendente([...pendenteAntes, ...faltandoItens.map(i => ({ ...i, remessa_id: '', remessa_numero: numeroRemessa }))])}): a OP continua no ${setor} até o complemento. ` : 'Foi a última remessa: a OP segue. ')
-        + textoDoFrete
-        + (rastreio ? ` Rastreio: ${rastreio}.` : '')
-        + (faltandoItens.length ? ` Faltam em cada kit: ${textoDoQueFalta(faltandoItens)}.` : '')
-      : seguraNoGrupo
-      ? `Embalado: ${f.volumes || 1} volume(s), ${f.peso_total} kg, destino ${destinoTxt}. Frete por conta do cliente (FOB). Saída conjunta: a OP espera as outras OPs do grupo e segue junto com elas.`
-      : freteComCliente
-      ? `Embalado: ${f.volumes || 1} volume(s), ${f.peso_total} kg, destino ${destinoTxt}. Frete por conta do cliente (FOB) — liberado direto para o Comercial.`
-      : `Embalado: ${f.volumes || 1} volume(s), ${f.peso_total} kg, destino ${destinoTxt}. Solicitação de frete aberta para a Logística cotar.`;
-    const recadoFinal = recado + (freteComCliente && !jaSaiu && fraseDaRetiradaDoFob(f) ? ' ' + fraseDaRetiradaDoFob(f) : '');   // 4.6: o Comercial lê no andamento que a retirada foi combinada
+    const recadoFinal = recadoDaEmbalagem({ op: opl, f, setor, freteComCliente, jaSaiuEm, seguraNoGrupo,
+      remessa: comRemessa ? { numero: numeroRemessa, unidades: unidadesRemessa, saldo: saldoOp, parcial: !!parcial, segura, rastreio, faltando: faltandoItens, pendenteAntes } : null });
     await gravarRecado(opl!, recadoFinal);
     await notificarEnvolvidosOp({
       ref: opl!.opl, texto: recadoFinal, assunto: segura ? 'Remessa parcial e frete' : 'Embalagem e frete',
@@ -1141,7 +1037,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     if (baixaFalhou(baixaEmb)) mostrarAviso(avisoDaBaixa(baixaEmb, opl!.opl), 'erro');
     if (segura) {
       alert(`Remessa ${numeroRemessa} registrada (${unidadesRemessa} de ${unidadesDaOp(opl!)} unidades). `
-        + (error ? `Houve erro ao abrir a solicitação de frete: ${explicarErroDoBanco(error)}. ` : textoDoFrete + ' ')
+        + (error ? `Houve erro ao abrir a solicitação de frete: ${explicarErroDoBanco(error)}. ` : textoDoFrete({ jaSaiuEm, freteComCliente }) + ' ')
         + (parcial ? `A OP ${opl!.opl} continua no ${setor} com ${saldoOp - unidadesRemessa} unidade(s) por enviar.` : `Todas as unidades saíram, mas ainda falta enviar item: a OP ${opl!.opl} continua no ${setor} até o complemento (botão REGISTRAR COMPLEMENTO).`));
     }
     else if (seguraNoGrupo) { mostrarAviso(fraseDoGrupo, fraseDoGrupo.startsWith('A embalagem') ? 'erro' : 'ok'); }
