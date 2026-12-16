@@ -7,7 +7,11 @@ import { OplMovimentadas, DemandaFooter, OplDetalheModal, LinkOpl, BuscaOplInput
 import { LinkLote } from './OpLote';
 import { SeloFluxosDoLote } from './FluxoMistoTela';
 import { soEnvio, fluxoLabel, fluxoEfetivo, STATUS_EMBALAGEM, SERRALHERIA_SANADO } from './FluxoEntrega';
-import { nomeDeQuemSepara, statusComQuemSepara } from './SeparacaoEnvio';
+import { nomeDeQuemSepara, statusComQuemSepara, setoresDaSeparacao, SETOR_ALMOXARIFADO } from './SeparacaoEnvio';
+import { lerSinaisDeEstoque } from './SinalDeEstoqueDados';
+import { resumoDoSinalDeEstoque, type FaltaNoEstoque } from './SinalDeEstoque';
+import { lerAguardandoDasOps } from './PedidoDaFaltaDaOpDados';
+import { textoDoAguardando, type Aguardando } from './PedidoDaFaltaDaOp';
 import { vaiDiretoAoTelecom } from './RadioSemVeiculo';
 import { indicePendencias, ChecklistPendencias, travaConclusaoProducao, liberaveisPeloPcp, frasePendenciasNaoLidas } from './OpPendencias';
 import { PinturaCampos } from './PinturaSerralheria';
@@ -145,6 +149,23 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // Onda 3 (3.1): o sinal da estrutura do carro nas OPs que ainda esperam a BOM; a versão sobe quando a configuração muda
   const [versaoSinais, setVersaoSinais] = useState(0);
   const { sinais, erro: erroSinais } = useSinaisDaEstrutura(opls.filter(o => o.status_geral === 'Em Espera PCP' || o.status_geral === 'Devolvida PCP'), versaoSinais);
+  // PCP 4.6 (16/12/2026): "posso kitar?" na triagem (estoque livre × lista de material) e "Aguardando PC-…" no bloco de falta. Só o que está sob controle de estoque; relê quando a lista muda ou a cada 5 minutos
+  const [doEstoque, setDoEstoque] = useState<{ sinais: Map<string, FaltaNoEstoque[]>; aguardando: Map<string, Aguardando[]>; erro: string }>({ sinais: new Map(), aguardando: new Map(), erro: '' });
+  const leituraDoEstoque = useRef({ chave: '', em: 0 });
+  useEffect(() => {
+    const candidatas = opls.filter(o => o.status_geral === 'Em Espera PCP' && setoresDaSeparacao(o).includes(SETOR_ALMOXARIFADO));
+    const chave = candidatas.map(o => `${o.id}:${JSON.stringify(o.bom_itens || []).length}`).join('|') + '#' + oplsFalta.map(o => o.opl).join('|');
+    if (chave === leituraDoEstoque.current.chave && Date.now() - leituraDoEstoque.current.em < 300000) return;
+    leituraDoEstoque.current = { chave, em: Date.now() };
+    Promise.all([lerSinaisDeEstoque(candidatas, false, 'Em Espera PCP'), lerAguardandoDasOps(oplsFalta, hojeISO())])
+      .then(([sinal, aguarda]) => {
+        if (leituraDoEstoque.current.chave !== chave) return;
+        const erro = sinal.erro || aguarda.erro;
+        if (erro) leituraDoEstoque.current = { chave: '', em: 0 };   // tenta de novo na próxima atualização
+        setDoEstoque({ sinais: sinal.mapa, aguardando: aguarda.mapa, erro: erro ? explicarErroDoBanco({ message: erro }) : '' });
+      })
+      .catch((e: unknown) => { leituraDoEstoque.current = { chave: '', em: 0 }; setDoEstoque(d => ({ ...d, erro: explicarErroDoBanco(e) })); });
+  }, [opls, oplsFalta]);
   const [modalDesenv, setModalDesenv] = useState<Livre | null>(null);   // pedido de desenvolvimento à Engenharia (Etapa 18c)
   const [resumoLote, setResumoLote] = useState<GrupoDeLote | null>(null);   // { base, irmaos }: cartão de resumo do lote como uma coisa só (08/10/2026)
   const [obsDevolver, setObsDevolver] = useState('');
@@ -902,6 +923,9 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   return (
     <div>
+      {doEstoque.erro && (
+        <div><Faixa tom="erro">Não foi possível conferir o estoque e as compras das OPs ({doEstoque.erro}). Sem o aviso nas linhas isso não quer dizer que o estoque cubra ou que não haja pedido.</Faixa></div>
+      )}
       {erroSinais && (
         <div className="acn-pcp-espaco" data-teste="erro-estrutura">
           <Faixa tom="erro">Não foi possível conferir a estrutura do carro ({erroSinais}). Sem o aviso nas linhas isso não quer dizer que esteja tudo certo: confira ao configurar.</Faixa>
@@ -1019,6 +1043,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                         )}
                         {textoDaBom(o) && <div className="acn-pcp-bom acn-fraco" data-teste="bom-por">{textoDaBom(o)}</div>}
                         <SeloDaEstrutura sinal={sinais.get(String(o.id))} />
+                        {o.status_geral === 'Em Espera PCP' && doEstoque.sinais.get(String(o.id)) && (() => { const r = resumoDoSinalDeEstoque(doEstoque.sinais.get(String(o.id))!, 'Em Espera PCP'); return <div data-teste="sinal-estoque-pcp"><Selo familia="erro" ponto={false} title={r.title}>{r.texto}</Selo></div>; })()}
                         {o.obs_almox && <div className="acn-txt-erro acn-pcp-obs">{o.obs_almox}</div>}
                         <DevolucaoDaOp resumo={devolucoes.get(String(o.id))} mostrarMotivo={o.status_geral === 'Em Espera PCP' || o.status_geral === 'Devolvida PCP'
                           || (o.status_geral === 'Kit OK - Aguardando PCP' && devolucoes.get(String(o.id))?.ultima.categoria === CARRO_NAO_CHEGOU)} />
@@ -1199,7 +1224,9 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                         {o.status_almox}
                       </Selo>
                     </td>
-                    <td className="acn-texto-medio"><span className="acn-txt-erro">{o.obs_almox || '—'}</span></td>
+                    <td className="acn-texto-medio"><span className="acn-txt-erro">{o.obs_almox || '—'}</span>
+                      {(() => { const ag = textoDoAguardando(doEstoque.aguardando.get(String(o.opl)) || []); return ag ? <div data-teste="aguardando-pc-pcp"><Selo familia={ag.atrasado ? 'erro' : 'info'} ponto={false} title={ag.title}>{ag.texto}</Selo></div> : null; })()}
+                    </td>
                     <td>{o.responsavel_almox || '—'}</td>
                     <td>{fmtDtHr(o.data_kiting)}</td>
                     <td>
