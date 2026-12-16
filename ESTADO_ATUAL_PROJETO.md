@@ -7,6 +7,7 @@
 
 **Publicado em 16/12**, com o OK do Matheus:
 
+- **Sem Controle de Qualidade** (este commit; PLANO_PCP Onda 8; **ainda não publicado até o OK do Matheus**): concluir a produção leva direto à etapa seguinte, a OS veicular também; aba, permissão, painel Checklist CQ, barra de etapas, Telecom, relatórios e manuais ajustados. **Depois de publicar, mover as OPs que estiverem em "Aguardando CQ"** (eram 6) à etapa seguinte, com "CQ retirado do fluxo" no histórico.
 - **PCP, 4.2** (`cafb0a1f`, publicado com o OK do Matheus; SQL aplicado no banco; **ninguém usou no site com dado real**): a Produção e a Instalação do Telecom devolvem ao PCP pela janela do Almoxarifado, com categoria e aviso, antes de começar, em produção e no retrabalho; "O carro não chegou" volta com o kit pronto (decisões dele). Manuais da Adaptação (foto 30 refeita) e do Telecom atualizados.
 - **PCP, Ondas 2 a 5 (parte)** (`PLANO_PCP.md`; publicado em `587b0a09`; **ninguém usou no site com dado real**):
   - `38a6ae9d` 2.1 e 2.2: "Jogar na BOM" não dobra e a porteira da BOM.
@@ -56,9 +57,9 @@
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. Depois das 8h do próximo dia útil, conferir no painel Avisos do PCP que o aviso "OPs esperando o PCP" chegou (só leitura: `select count(*) from mencoes where contexto = 'calendario' and contexto_id like 'pcp_espera:%'`).
-2. Se o aviso incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
-3. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano (5.2 e 4.6 antes da contagem de 2027).
+1. PCP/CQ: publicar (com o OK) e mover as OPs do CQ; depois construir o 5.2 e o 4.6 (PLANO_PCP, respostas de 16/12 na seção 7).
+2. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
+3. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano.
 4. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
 
 ## 4. Alertas de banco / deploy

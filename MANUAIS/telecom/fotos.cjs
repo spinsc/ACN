@@ -29,7 +29,7 @@ const OPS = [
   op({ opl: 'A905.2612', cliente_nome: 'Instalações Exemplo Ltda', modelo: 'Hilux', status_geral: 'Kit OK - Aguardando PCP', status_almox: 'Kit OK' }),
   op({ opl: 'A906.2612', cliente_nome: 'Prefeitura de Demonstração/RS', modelo: 'S10', status_geral: 'Aguardando Inicio Producao', status_almox: 'Kit OK' }),
   op({ opl: 'A907.2612', cliente_nome: 'Guarda de Exemplo/PR', modelo: 'Amarok', status_geral: 'Em Producao', status_almox: 'Kit OK', data_inicio_producao: horasAtras(5), responsavel_producao: 'Técnico de Exemplo', pausado: false, tempo_pausado_horas: 0, boxes: ['BOX 03'] }),
-  op({ opl: 'A908.2612', cliente_nome: 'Câmara Municipal de Exemplo', modelo: 'Strada', status_geral: 'Retrabalho', status_almox: 'Kit OK', data_inicio_producao: horasAtras(40) }),
+  op({ opl: 'A908.2612', cliente_nome: 'Câmara Municipal de Exemplo', modelo: 'Strada', status_geral: 'Em Producao', status_almox: 'Kit OK', data_inicio_producao: horasAtras(40) }),
   op({ opl: 'A909.2612', cliente_nome: 'Transportes Demonstração', modelo: 'Master', status_geral: 'Aguardando CQ', status_almox: 'Kit OK', data_inicio_producao: horasAtras(30) }),
 ];
 // a OP mista (adaptação + rádio): a Adaptação já começou a parte dela, o Telecom ainda não

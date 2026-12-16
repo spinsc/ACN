@@ -209,7 +209,7 @@ t('ConfigurarOp: o salvar confere a etapa e a linha, relê a BOM do banco e o Ca
   assert.equal(conta(c, 'alert('), 0);
   assert.ok(c.includes('gravarSeAindaEstiver(o,') && c.includes('bomMudouNoBanco(') && c.includes('fraseBomMudou('));
   assert.ok(c.includes('onClick={cancelar}') && c.includes('bomFoiMexida(retratoDeQuandoAbriu.current'));
-  assert.ok(c.includes('somarNaBom(novas, idsConj)'));
+  assert.ok(c.includes('somarLinhas(atuais, faltam, idsConj)'));   // 2.1: o "Jogar na BOM" acrescenta só o que falta
 });
 t('os botões que mexem na BOM sem digitar contam como "mexeu" para o clicar fora', () => {
   assert.equal(conta(ler('OpItens.tsx'), 'data-acn-altera'), 4, 'copiar (somar e substituir), limpar e sugerir');
@@ -217,7 +217,7 @@ t('os botões que mexem na BOM sem digitar contam como "mexeu" para o clicar for
 });
 t('a devolução ao PCP limpa a marca do kit antigo e NÃO apaga a conferência salva', () => {
   const d = ler('DevolverOp.tsx');
-  assert.match(d, /if \(destino === 'pcp'\) Object\.assign\(upd, \{ status_bom: null, status_almox: null, obs_almox: null,/);
+  assert.match(d, /if \(destino === 'pcp' && !kitPronto\) Object\.assign\(upd, \{ status_bom: null, status_almox: null, obs_almox: null,/);
   assert.equal(conta(d, 'kit_conferencia: null'), 0);
 });
 

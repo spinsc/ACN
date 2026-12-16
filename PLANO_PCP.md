@@ -218,6 +218,8 @@ O mesmo que a Onda 0 do Almoxarifado fez lá. **Recomendo que seja a primeira**:
 
 ### Onda 8 — Retirar o Controle de qualidade do fluxo (pedido do Matheus em 16/12/2026)
 
+> **8.1 a 8.3 feitos em 16/12/2026** (código, manuais e testes; a tela `QualidadeTab` e o painel "Checklist CQ" do Admin foram apagados — o git guarda os dois; a tabela `cq_checklist_itens` fica para o checklist de saída). **8.4 (as OPs paradas no CQ) se faz logo depois de publicar.** Nenhuma mudança no banco.
+
 **Análise dele:** a aba Controle de qualidade, etapa depois da adaptação, não está sendo utilizada e não faz sentido: antes de o carro sair é feito um **checklist de saída**, que ele vai tratar no sistema depois.
 
 **Medido em 16/12/2026:** em 90 dias, 200 OPs entraram no CQ, 179 saíram e **nenhuma foi reprovada**; Felipe Oliveira aprovou 132 (espera mediana de 18 horas úteis) e o Matheus 36 (na hora). Há 6 OPs no CQ (adaptação na matriz) e nenhuma OS. 6 usuários têm a aba; nenhum tem o perfil CQ; nenhuma função do banco cita o CQ.

@@ -45,7 +45,6 @@ export const ETAPAS_OP: EtapaOp[] = [
   { match: ['Manutenção Agendada'], pct: 55, label: 'Aguardando Produção', setor: 'Produção', estado: 'manutenção agendada' },
   { match: ['Em Producao'], pct: 70, label: 'Em Produção', setor: 'Produção', estado: 'em produção' },
   { match: ['Em Retrabalho', 'Retrabalho'], pct: 70, label: 'Em Retrabalho', setor: 'Produção', estado: 'em retrabalho', retrabalho: true },
-  { match: ['Aguardando CQ'], pct: 80, label: 'Controle de Qualidade', setor: 'Qualidade', estado: 'aguardando auditoria' },
   // Fluxos que terminam em envio: produzido -> embalar -> frete.
   { match: ['Aguardando Embalagem'], pct: 80, label: 'Embalagem — Almoxarifado', setor: 'Almoxarifado', estado: 'aguardando embalar' },
   { match: ['Aguardando Cotacao Frete'], pct: 85, label: 'Cotação de Frete — Logística', setor: 'Logística', estado: 'cotando o frete' },

@@ -3,8 +3,8 @@
 //
 // Até aqui a OS de garantia que tinha veículo caía no fluxo da manutenção veicular e começava por COTAÇÃO de preço ao cliente (e queria terminar no Fiscal): o SAC perguntou "por que aparece
 // em cotação se é garantia?". A regra decidida: a OS nasce dizendo se é COBRADA ou SEM COBRANÇA (garantia dentro da cobertura ou cortesia):
-//   • sem cobrança: nunca passa por cotação nem por aprovação do cliente, depois do CQ vai a "Concluído" e à entrega, e NÃO vai ao Fiscal;
-//   • cobrada: o fluxo de sempre (cotação/orçamento → aprovação → execução → CQ → Fiscal → entrega).
+//   • sem cobrança: nunca passa por cotação nem por aprovação do cliente, depois de concluída vai a "Concluído" e à entrega, e NÃO vai ao Fiscal;
+//   • cobrada: o fluxo de sempre (cotação/orçamento → aprovação → execução → Fiscal → entrega). O Controle de Qualidade saiu do fluxo em 16/12/2026.
 // A garantia começa na FICHA da aba Garantia (avaliação da cobertura, fornecedor, custos e autorização já existem): a OS de garantia nasce de uma ficha liberada e guarda `garantia_id`.
 // A marca fica em `sac_ordens_servico.cobranca`; NULA = OS anterior a esta regra e vale pelo tipo de serviço (tipo "Garantia" = sem cobrança) — nenhuma linha antiga é regravada.
 // Módulo sem tela: é a regra pura, para testar sem navegador.
@@ -39,8 +39,8 @@ export function statusInicialDaOS({ ehVeicular, tipoAvaliacao, cobranca }: { ehV
   return cobranca === 'garantia' ? 'Aprovado' : 'Diagnóstico';
 }
 
-/** A etapa depois que a Qualidade aprova a OS veicular: a cobrada vai ao SAC enviar ao Fiscal; a sem cobrança já está concluída e vai à entrega. */
-export const statusAposCQ = (os: OrdemSac): string => (osSemCobranca(os) ? 'Concluído' : 'Aguardando Envio Fiscal');
+/** A etapa depois que a Adaptação conclui a OS veicular (16/12/2026: sem Controle de Qualidade): a cobrada vai ao SAC enviar ao Fiscal; a sem cobrança já está concluída e vai à entrega. */
+export const statusAposExecucao = (os: OrdemSac): string => (osSemCobranca(os) ? 'Concluído' : 'Aguardando Envio Fiscal');
 
 /** OS aberta para atendimento em garantia, antes de existir a marca (OS antiga) ou pela ficha. */
 export const ehOsDeGarantia = (os: OrdemSac): boolean => os?.tipo_servico === TIPO_GARANTIA || !!os?.garantia_id;
@@ -124,7 +124,7 @@ export const rotuloDaFicha = (g: FichaG): string =>
 export const STATUS_AGUARDANDO_NOTA = 'Aguardando Emissão NF';
 export const STATUS_OS_FATURADA = 'Faturada - Aguardando Entrega';
 
-/** O SAC pode enviar esta OS ao Fiscal agora? 'veicular' = depois do CQ (com os seriais dos itens); 'laboratorio' = depois de concluída (com o valor e os dados da nota). null = não. */
+/** O SAC pode enviar esta OS ao Fiscal agora? 'veicular' = depois da Adaptação (com os seriais dos itens); 'laboratorio' = depois de concluída (com o valor e os dados da nota). null = não. */
 export function caminhoParaOFiscal(os: OrdemSac): 'veicular' | 'laboratorio' | null {
   if (!os || osSemCobranca(os)) return null;
   if (os.status === 'Aguardando Envio Fiscal' && os.is_manutencao_veicular) return 'veicular';
@@ -215,8 +215,8 @@ export const STATUS_OS_CANCELADA = 'Cancelada';
 export const STATUS_OS_ENCERRADOS = ['Entregue', STATUS_OS_CANCELADA];
 export const PRAZO_OS_PARADA_DIAS = 7;
 export const OPCOES_OS_PARADA_DIAS = [7, 15, 30];
-export type QuemAge = 'SAC' | 'Laboratório' | 'Produção' | 'Qualidade' | 'Fiscal' | 'Cliente';
-export const QUEM_AGE: QuemAge[] = ['SAC', 'Laboratório', 'Produção', 'Qualidade', 'Fiscal', 'Cliente'];
+export type QuemAge = 'SAC' | 'Laboratório' | 'Produção' | 'Fiscal' | 'Cliente';
+export const QUEM_AGE: QuemAge[] = ['SAC', 'Laboratório', 'Produção', 'Fiscal', 'Cliente'];
 
 /** Desde quando a OS está na etapa em que está: o gatilho do banco (`status_desde`); a OS anterior à regra usa a última atualização (e, sem ela, a abertura) como aproximação. */
 export function desdeQuandoNaEtapa(os: OrdemSac): Date | null {
@@ -262,7 +262,6 @@ export function quemTemQueAgir(os: OrdemSac): { quem: QuemAge; oque: string } | 
     case 'Em Execução':
       if (os.quem_executa === 'sac') return { quem: 'SAC', oque: 'Concluir a OS quando o serviço terminar' };
       return { quem: veicular ? 'Produção' : 'Laboratório', oque: 'Executar o serviço' };
-    case 'Aguardando CQ': return { quem: 'Qualidade', oque: 'Auditar a OS' };
     case 'Concluído': return osSemCobranca(os) ? { quem: 'SAC', oque: 'Entregar ao cliente' } : { quem: 'SAC', oque: 'Enviar ao Fiscal' };
     case 'Aguardando Envio Fiscal': return { quem: 'SAC', oque: 'Informar os seriais e enviar ao Fiscal' };
     case 'Aguardando Emissão NF': return { quem: 'Fiscal', oque: 'Emitir a nota' };
@@ -320,9 +319,9 @@ export function resumoDoQueEstaComQuem(ordens: OrdemSac[], limite: number = PRAZ
 export const CAMINHOS_DA_OS = {
   laboratorio: ['Diagnóstico', 'Orçamento Pronto', 'Orç. Enviado', 'Aprovado', 'Em Execução', 'Concluído', 'Aguardando Emissão NF', 'Faturada - Aguardando Entrega', 'Entregue'],
   laboratorioSemCobranca: ['Aprovado', 'Em Execução', 'Concluído', 'Entregue'],
-  veicularRemota: ['Em Cotação', 'Aguardando Aprovação Cliente', 'Em Provisionamento', 'Aguardando Aceite SAC', 'Provisionada', 'Em Execução', 'Aguardando CQ', 'Aguardando Envio Fiscal', 'Aguardando Emissão NF', 'Faturada - Aguardando Entrega', 'Entregue'],
-  veicularPresencial: ['Em Provisionamento', 'Aguardando Aceite SAC', 'Provisionada', 'Verificação e Orçamento', 'Aguardando Aprovação Cliente', 'Aguardando Início', 'Em Execução', 'Aguardando CQ', 'Aguardando Envio Fiscal', 'Aguardando Emissão NF', 'Faturada - Aguardando Entrega', 'Entregue'],
-  veicularSemCobranca: ['Em Provisionamento', 'Provisionada', 'Em Execução', 'Aguardando CQ', 'Concluído', 'Entregue'],
+  veicularRemota: ['Em Cotação', 'Aguardando Aprovação Cliente', 'Em Provisionamento', 'Aguardando Aceite SAC', 'Provisionada', 'Em Execução', 'Aguardando Envio Fiscal', 'Aguardando Emissão NF', 'Faturada - Aguardando Entrega', 'Entregue'],
+  veicularPresencial: ['Em Provisionamento', 'Aguardando Aceite SAC', 'Provisionada', 'Verificação e Orçamento', 'Aguardando Aprovação Cliente', 'Aguardando Início', 'Em Execução', 'Aguardando Envio Fiscal', 'Aguardando Emissão NF', 'Faturada - Aguardando Entrega', 'Entregue'],
+  veicularSemCobranca: ['Em Provisionamento', 'Provisionada', 'Em Execução', 'Concluído', 'Entregue'],
 } as const;
 
 /** Nomes que valem como outra etapa do caminho ("Aguardando Início" é a Provisionada à espera do início). Só vale quando o caminho NÃO tem a etapa própria: o veículo presencial tem "Aguardando Início" depois da aprovação do orçamento (M11, 03/11/2026; antes a barra desenhava as duas na mesma casa e voltava uma casa quando o cliente aprovava). */
@@ -380,8 +379,8 @@ export function colunaDoQuadro(status: string): ColunaDoQuadro | null {
 
 // ── MOVER A OS ENTRE AS ETAPAS (pedido do usuário em 29/10/2026) ──────────────────────────────────────────────────────────────────────────────────
 // O SAC passa a mover a OS arrastando o cartão no quadro ou pelo menu "Mover para…", com a janela de cada passo. Escopo decidido com o usuário: o SAC AVANÇA onde é ele quem age (enviar o orçamento, aprovar ou
-// reprovar, iniciar e concluir a execução, enviar ao Fiscal, entregar, cancelar) e pode VOLTAR UMA etapa, com motivo. As etapas da Produção (Provisionada, Verificação…), da Qualidade (CQ) e do Fiscal
-// (Aguardando Emissão NF) continuam sendo dos setores: nenhum movimento entra nelas nem sai delas por aqui, para não pular o CQ nem o Fiscal. Esta parte é só a regra (sem tela, para testar em unidade).
+// reprovar, iniciar e concluir a execução, enviar ao Fiscal, entregar, cancelar) e pode VOLTAR UMA etapa, com motivo. As etapas da Produção (Provisionada, Verificação…) e do Fiscal
+// (Aguardando Emissão NF) continuam sendo dos setores: nenhum movimento entra nelas nem sai delas por aqui, para não pular a Adaptação nem o Fiscal. Esta parte é só a regra (sem tela, para testar em unidade).
 export type TipoMovimento = 'avancar' | 'voltar' | 'cancelar';
 // `menu`: o texto do item no menu ⋯ quando "Mover para X" não diz o que o passo faz (o registro de atendimento já realizado)
 export type Movimento = { id: string; processo: string; para: string; rotulo: string; ajuda: string; tipo: TipoMovimento; menu?: string };
@@ -494,7 +493,7 @@ export function movimentosDaOS(os: OrdemSac): Movimento[] {
       m.push(semCobranca ? entrega() : mov('enviar_fiscal_lab', 'Aguardando Emissão NF', 'Enviar ao Fiscal', 'Abre a janela do Fiscal (valor e CPF ou CNPJ da nota)'));
       // a OS concluída pelo registro de atendimento já realizado (30/10/2026) nunca esteve em execução: o "voltar" dela é desfazer o registro (volta à etapa de antes, que o registro guardou) — é a saída de quem registrou por engano
       if (os.atendimento_externo?.etapa_de_antes) m.push(mov('desfazer_registro', os.atendimento_externo.etapa_de_antes, 'Desfazer o registro do atendimento', `A OS volta para "${os.atendimento_externo.etapa_de_antes}" e o registro do atendimento é apagado (pede o motivo)`, 'voltar'));
-      else if (!veicular) volta('Em Execução');   // o veículo concluído vem do CQ, que é da Qualidade
+      else if (!veicular) volta('Em Execução');   // o veículo concluído vem da Adaptação, que é da Produção
       break;
     case 'Em Cotação':
       m.push(semCobranca ? mov('seguir_sem_cotacao', 'Em Provisionamento', 'Seguir sem cotação', 'Garantia: não há cotação a fazer; segue para a Produção marcar a data') : mov('enviar_cotacao', 'Aguardando Aprovação Cliente', 'Enviar a cotação', 'Envia a cotação ao cliente (precisa dos itens da cotação)'));

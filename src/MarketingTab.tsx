@@ -38,23 +38,18 @@ function PipelineStatus({ opl }: { opl: Opl }) {
     {
       label: 'Engenharia',
       ok: !!(opl.status_bom === 'BOM Liberado' || opl.status_bom === 'Envio Direto - Sem Producao' ||
-             s.includes('PCP') || s.includes('Almox') || s.includes('Producao') || s.includes('CQ') || s.includes('Faturado') || aguardaLiberacaoComercial(s)),
+             s.includes('PCP') || s.includes('Almox') || s.includes('Producao') || s.includes('Faturado') || aguardaLiberacaoComercial(s)),
       atual: s.includes('Analise Engenharia') || s.includes('Espera PCP') && !opl.status_bom,
     },
     {
       label: 'PCP/Almox',
-      ok: !!(opl.status_almox === 'Kit OK' || s.includes('Inicio Producao') || s.includes('Em Producao') || s.includes('CQ') || s.includes('Faturado') || aguardaLiberacaoComercial(s)),
+      ok: !!(opl.status_almox === 'Kit OK' || s.includes('Inicio Producao') || s.includes('Em Producao') || s.includes('Faturado') || aguardaLiberacaoComercial(s)),
       atual: (s.includes('Espera PCP') || s.includes('Almox')) && opl.status_almox !== 'Kit OK',
     },
     {
       label: 'Producao',
-      ok: !!(s.includes('Aguardando CQ') || s.includes('Faturado') || s.includes('Retrabalho') || aguardaLiberacaoComercial(s)),
+      ok: !!(s.includes('Aguardando Embalagem') || s.includes('Faturado') || aguardaLiberacaoComercial(s)),
       atual: s.includes('Em Producao') || s.includes('Inicio Producao'),
-    },
-    {
-      label: 'CQ',
-      ok: !!(aguardaLiberacaoComercial(s) || s.includes('Faturado')),
-      atual: s.includes('Aguardando CQ'),
     },
   ];
 
@@ -156,7 +151,7 @@ function OplCard({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervenc
   const familiaDaOp = (s: Livre) => {
     if (!s) return 'neutro';
     if (s.includes('Faturado') || aguardaLiberacaoComercial(s)) return 'ok';
-    if (s.includes('Producao') || s.includes('CQ')) return 'info';
+    if (s.includes('Producao')) return 'info';
     if (s.includes('PCP') || s.includes('Almox')) return 'atencao';
     return 'neutro';
   };
@@ -284,7 +279,7 @@ export default function MarketingTab({ currentUser }: { currentUser: UsuarioLoga
   const fmtDtHr = (d: string) => d ? new Date(d).toLocaleString('pt-BR') : '—';
 
   const oplsFiltradas = filtroStatus === 'Todos' ? opls
-    : filtroStatus === 'Em Producao' ? opls.filter(o => (o.status_geral||'').includes('Producao') || (o.status_geral||'').includes('CQ'))
+    : filtroStatus === 'Em Producao' ? opls.filter(o => (o.status_geral||'').includes('Producao'))
     : filtroStatus === 'Concluidas' ? opls.filter(o => (o.status_geral||'').includes('Faturado') || aguardaLiberacaoComercial(o.status_geral))
     : opls.filter(o => !((o.status_geral||'').includes('Producao') || (o.status_geral||'').includes('Faturado')));
 

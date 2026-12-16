@@ -138,7 +138,7 @@ export default function ProducaoKanban({ opls, onAction, onPrioridade, currentUs
             </>)}
             {emProd && (
               <Botao pequeno variante="secundario" icone={mdiCheck} onClick={() => onAction('checklist', o)}
-                title="Conclui a produção e envia para o Controle de Qualidade">Concluir</Botao>
+                title="Conclui a produção; a OP segue para a etapa seguinte">Concluir</Botao>
             )}
           </span>
         </div>

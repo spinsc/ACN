@@ -9,7 +9,7 @@ Todas as fotos usam **dados de exemplo** (clientes, veículos e nomes inventados
 **Como cada passo a passo está escrito**
 
 - **Quando usar:** a situação em que você precisa daquele passo.
-- **Quem faz:** quem tem o botão (você, o Laboratório, a Produção, a Qualidade, o Fiscal ou o cliente).
+- **Quem faz:** quem tem o botão (você, o Laboratório, a Produção, o Fiscal ou o cliente).
 - **Passo a passo:** os cliques, na ordem.
 - **O que acontece:** o que o sistema grava e quem é avisado.
 - **Vai para:** a etapa seguinte da OS e quem age nela.
@@ -35,12 +35,12 @@ Acima das abas fica a **Agenda do SAC**: compromissos do setor, que você marca 
 
 Toda OS passa por **etapas**. Em cada etapa existe **uma** pessoa ou setor que precisa agir. O sistema mostra isso em cada OS com a linha **"Aguarda: …"**.
 
-FLUXO: SAC abre a OS > Laboratório ou Produção avalia > SAC envia o orçamento ao cliente > Cliente aprova > Laboratório ou Produção executa > Qualidade confere (veículo) > SAC envia ao Fiscal > Fiscal emite a nota > SAC entrega ao cliente
+FLUXO: SAC abre a OS > Laboratório ou Produção avalia > SAC envia o orçamento ao cliente > Cliente aprova > Laboratório ou Produção executa > SAC envia ao Fiscal > Fiscal emite a nota > SAC entrega ao cliente
 
 Duas variações importantes:
 
 - **OS sem cobrança** (garantia dentro da cobertura ou cortesia): **não tem orçamento nem aprovação do cliente e não vai ao Fiscal**. Termina na entrega.
-- **OS de veículo**: a Produção marca a data, o SAC confirma com o cliente (o **aceite**), a Produção executa e a **Qualidade** confere antes de a OS voltar ao SAC.
+- **OS de veículo**: a Produção marca a data, o SAC confirma com o cliente (o **aceite**), a Produção executa e a OS volta ao SAC (o Controle de Qualidade saiu do fluxo em 16/12/2026).
 
 ### Quem é quem nas etapas
 
@@ -49,7 +49,6 @@ Duas variações importantes:
 | **SAC** (você) | Abre a OS, envia orçamento, registra a resposta do cliente, confirma a data do veículo, envia ao Fiscal, entrega, cancela |
 | **Laboratório** | Diagnostica e executa o conserto dos equipamentos |
 | **Produção** | Marca a data, recebe o veículo, verifica, orça e executa a manutenção veicular |
-| **Qualidade (CQ)** | Confere o serviço do veículo antes de voltar ao SAC |
 | **Fiscal** | Emite a nota fiscal das OS cobradas |
 | **Cliente** | Aprova ou recusa o orçamento e retira o equipamento |
 
@@ -59,7 +58,7 @@ Duas variações importantes:
 |---|---|
 | **OS** | Ordem de Serviço. Número no formato **OS-0044/2026** (sequência do ano) |
 | **Etapa** | Em que ponto do caminho a OS está (aparece como selo colorido) |
-| **Aguarda** | Quem precisa agir agora (SAC, Laboratório, Produção, Qualidade, Fiscal ou Cliente) |
+| **Aguarda** | Quem precisa agir agora (SAC, Laboratório, Produção, Fiscal ou Cliente) |
 | **OS parada** | OS que está **7 dias ou mais** na mesma etapa. Aparece em vermelho |
 | **Cobrada / Sem cobrança** | Se o serviço será faturado ao cliente ou não (garantia ou cortesia) |
 | **Lote** | Várias OS abertas juntas (por exemplo, 7 viaturas do mesmo cliente). Aparecem num cartão só no quadro |
@@ -67,7 +66,6 @@ Duas variações importantes:
 | **PV** | Pedido de venda, quando a OS veio de uma venda do CRM |
 | **Provisionamento** | Marcar a data em que o veículo será atendido |
 | **Aceite SAC** | Você confirma com o cliente a data marcada pela Produção |
-| **CQ** | Controle de Qualidade: a Qualidade confere o serviço do veículo |
 | **Cortesia** | Serviço entregue sem cobrar, com motivo registrado |
 | **Atendimento já realizado** | Serviço que foi feito fora da fábrica antes de a OS ser concluída no sistema |
 
@@ -95,7 +93,7 @@ A tela tem sete partes, nesta ordem:
 
 ![Painel que mostra quem tem que agir](img/04-painel-quem-age.jpg)
 
-- Os botões **SAC, Laboratório, Produção, Qualidade, Fiscal, Cliente** mostram quantas OS aguardam cada um e quantas já estão paradas (por exemplo, *SAC (12 · 3 paradas)*). **Clique num deles** para filtrar o quadro e a lista só com as OS daquele setor. **Todos** limpa.
+- Os botões **SAC, Laboratório, Produção, Fiscal, Cliente** mostram quantas OS aguardam cada um e quantas já estão paradas (por exemplo, *SAC (12 · 3 paradas)*). **Clique num deles** para filtrar o quadro e a lista só com as OS daquele setor. **Todos** limpa.
 - A **faixa vermelha** aparece quando há OS esperando o SAC há 7 dias ou mais. Diz qual é a mais parada. O botão **Ver na lista** abre a lista já filtrada por SAC e por "paradas".
 - A **tabela** mostra as **3 OS mais paradas que são do SAC**, com a etapa, **o que fazer** e **há quantos dias** a OS está na etapa. **Clique numa linha** para abrir o **resumo completo** da OS. Para ver todas, use **Ver todas na lista** (ou o botão **SAC** do painel).
 
@@ -126,7 +124,7 @@ O quadro tem **quatro colunas**. Cada OS fica na coluna da etapa em que está:
 | Coluna | Etapas dentro dela |
 |---|---|
 | **PENDENTE** | Aberta, Diagnóstico |
-| **EM ANDAMENTO** | Orçamento Pronto, Orç. Enviado, Aprovado, Em Execução, Em Cotação, Aguardando Aprovação Cliente, Em Provisionamento, Aguardando Aceite SAC, Provisionada, Aguardando Início, Verificação e Orçamento, Aguardando CQ |
+| **EM ANDAMENTO** | Orçamento Pronto, Orç. Enviado, Aprovado, Em Execução, Em Cotação, Aguardando Aprovação Cliente, Em Provisionamento, Aguardando Aceite SAC, Provisionada, Aguardando Início, Verificação e Orçamento |
 | **NO FISCAL / AGUARDANDO ENTREGA** | Aguardando Envio Fiscal, Aguardando Emissão NF, Faturada - Aguardando Entrega |
 | **CONCLUÍDO** | Concluído, Entregue |
 
@@ -171,7 +169,7 @@ Mostra as mesmas OS em linhas. As colunas são: **Nº OS** (com empresa, PV, fic
 
 ![O resumo da OS](img/10b-resumo-topo.jpg)
 
-Quando a etapa é de **outro setor**, no lugar do botão verde aparece um texto cinza: **"Aguardando Qualidade"**, **"Aguardando Fiscal"**, **"Aguardando o Laboratório iniciar"** ou **"Em execução no Laboratório"**. Não há nada a fazer até o setor agir.
+Quando a etapa é de **outro setor**, no lugar do botão verde aparece um texto cinza: **"Aguardando Fiscal"**, **"Aguardando o Laboratório iniciar"** ou **"Em execução no Laboratório"**. Não há nada a fazer até o setor agir.
 
 ## Os caminhos da OS
 
@@ -202,7 +200,7 @@ A OS **já nasce "Aprovado"** (aprovação automática) e o Laboratório recebe 
 
 ### Caminho 3: veículo, avaliação remota, cobrada
 
-FLUXO: Em Cotação > Aguardando Aprovação Cliente > Em Provisionamento > Aguardando Aceite SAC > Aguardando Início > Em Execução > Aguardando CQ > Aguardando Envio Fiscal > Aguardando Emissão NF > Faturada - Aguardando Entrega > Entregue
+FLUXO: Em Cotação > Aguardando Aprovação Cliente > Em Provisionamento > Aguardando Aceite SAC > Aguardando Início > Em Execução > Aguardando Envio Fiscal > Aguardando Emissão NF > Faturada - Aguardando Entrega > Entregue
 
 Na avaliação **remota** o preço sai **antes** de o veículo chegar. Você monta os itens da cotação e envia ao cliente. Só depois de aprovada a Produção marca a data.
 
@@ -214,14 +212,13 @@ Na avaliação **remota** o preço sai **antes** de o veículo chegar. Você mon
 | **Aguardando Aceite SAC** | **SAC** | Confirma a data com o cliente |
 | **Aguardando Início** | Produção | Recebe o veículo e inicia |
 | **Em Execução** | Produção | Manutenção em andamento |
-| **Aguardando CQ** | Qualidade | Confere o serviço |
 | **Aguardando Envio Fiscal** | **SAC** | Informa o número de série de cada item e envia ao Fiscal |
 | **Aguardando Emissão NF** | Fiscal | Emite a nota |
 | **Faturada - Aguardando Entrega** | **SAC** | Entrega o veículo |
 
 ### Caminho 4: veículo, avaliação presencial, cobrada
 
-FLUXO: Em Provisionamento > Aguardando Aceite SAC > Provisionada > Verificação e Orçamento > Aguardando Aprovação Cliente > Aguardando Início > Em Execução > Aguardando CQ > Aguardando Envio Fiscal > Aguardando Emissão NF > Faturada - Aguardando Entrega > Entregue
+FLUXO: Em Provisionamento > Aguardando Aceite SAC > Provisionada > Verificação e Orçamento > Aguardando Aprovação Cliente > Aguardando Início > Em Execução > Aguardando Envio Fiscal > Aguardando Emissão NF > Faturada - Aguardando Entrega > Entregue
 
 Na avaliação **presencial** o veículo vem primeiro e o orçamento sai da **verificação** feita pela Produção.
 
@@ -233,16 +230,16 @@ Na avaliação **presencial** o veículo vem primeiro e o orçamento sai da **ve
 | **Verificação e Orçamento** | Produção | Examina o veículo e **insere os materiais** do orçamento |
 | **Aguardando Aprovação Cliente** | **SAC** | Você vê (ou edita) o orçamento e registra **Aprovado** ou **Recusado** |
 | **Aguardando Início** | Produção | Atribui o técnico e inicia |
-| **Em Execução, Aguardando CQ** | Produção, Qualidade | Executam e conferem |
+| **Em Execução** | Produção | Executa |
 | **Aguardando Envio Fiscal** e depois | **SAC**, Fiscal | Igual ao caminho 3 |
 
 ### Caminho 5: veículo, sem cobrança (garantia ou cortesia)
 
-FLUXO: Em Provisionamento > Aguardando Aceite SAC > Provisionada > Em Execução > Aguardando CQ > Concluído > Entregue
+FLUXO: Em Provisionamento > Aguardando Aceite SAC > Provisionada > Em Execução > Concluído > Entregue
 
-A OS **nasce em "Em Provisionamento"**, sem cotação. A Produção marca a data, o SAC dá o **aceite**, o veículo é atendido e, depois da Qualidade, a OS vai direto a **Concluído**; o SAC faz a **Entrega** do veículo. **Não vai ao Fiscal.**
+A OS **nasce em "Em Provisionamento"**, sem cotação. A Produção marca a data, o SAC dá o **aceite**, o veículo é atendido e, ao concluir, a OS vai direto a **Concluído**; o SAC faz a **Entrega** do veículo. **Não vai ao Fiscal.**
 
-> **Dica:** quando a Produção marca **Chegou**, a OS sem cobrança vai **direto a "Aguardando Início"**: não passa por "Verificação e Orçamento" nem por "Aguardando Aprovação Cliente", então o SAC **não tem Aprovado nem Recusado para clicar**. Ao concluir, a Produção lança os materiais usados como sempre, mas não há orçamento para comparar, e a OS segue para a Qualidade sem pedir revisão de valor. (Regra de 03/11/2026; as OS que já estavam em "Verificação e Orçamento" ou "Aguardando Aprovação Cliente" seguem como estavam.)
+> **Dica:** quando a Produção marca **Chegou**, a OS sem cobrança vai **direto a "Aguardando Início"**: não passa por "Verificação e Orçamento" nem por "Aguardando Aprovação Cliente", então o SAC **não tem Aprovado nem Recusado para clicar**. Ao concluir, a Produção lança os materiais usados como sempre, mas não há orçamento para comparar, e a OS segue adiante sem pedir revisão de valor. (Regra de 03/11/2026; as OS que já estavam em "Verificação e Orçamento" ou "Aguardando Aprovação Cliente" seguem como estavam.)
 
 ### Caminho 6: OS lançada pelo card do CRM
 

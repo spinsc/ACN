@@ -20,7 +20,6 @@ FLUXO: Com o PCP > Separar (Telecom) > Kit pronto, PCP libera > Instalar (Teleco
 | **Separar** | Separa o material, põe o serial e fecha o kit (sem estoque: nada dá baixa) | **Telecom**, aba Separação e envio |
 | **Kit pronto, com o PCP** | O kit fechou; o PCP libera a produção | PCP |
 | **Instalar** | Inicia com equipe e BOX, pausa, conclui | **Telecom**, aba Instalação |
-| **Controle de qualidade** | O CQ confere; se reprovar, volta para a aba Instalação | Qualidade |
 
 Quando a venda é só de envio de material, o Telecom separa, **embala e abre o frete** para a Logística, e a OP não passa pela Instalação.
 
@@ -36,7 +35,7 @@ Uma venda pode ter, na mesma OP, itens de adaptação (do Almoxarifado e da Adap
 
 | Aba | Para que serve |
 |---|---|
-| **Visão geral** | Mostra, num lugar só, **onde está cada OP do Telecom**, do PCP ao CQ, e, logo abaixo da lista, as **análises e demandas** do setor. A lista é só leitura: quem trabalha a OP é a aba da etapa |
+| **Visão geral** | Mostra, num lugar só, **onde está cada OP do Telecom**, do PCP à instalação concluída, e, logo abaixo da lista, as **análises e demandas** do setor. A lista é só leitura: quem trabalha a OP é a aba da etapa |
 | **Vendas** | O comercial do operador de vendas do setor privado (shoppings, condomínios, empresas), nos mesmos cards do CRM |
 | **Separação e envio** | A fila das OPs que o Telecom separa, serializa e embala |
 | **Instalação** | A produção das OPs de Rádio em adaptação: iniciar, pausar, concluir |
@@ -46,6 +45,6 @@ Os números ao lado de **Separação e envio** e de **Instalação** contam as O
 
 ### A Visão geral
 
-Cada cartão colorido é uma etapa e mostra **quantas OPs** estão nela. Clicar num cartão **filtra a lista** pela etapa (clicar de novo tira o filtro). Na lista, o botão **Ir para a separação** ou **Ir para a instalação** leva à aba onde a OP se trabalha; nas etapas que o Telecom só acompanha (com o PCP, kit pronto, no CQ) aparece **Acompanhando**. O número da OP é um link: abre a OP por cima da tela.
+Cada cartão colorido é uma etapa e mostra **quantas OPs** estão nela. Clicar num cartão **filtra a lista** pela etapa (clicar de novo tira o filtro). Na lista, o botão **Ir para a separação** ou **Ir para a instalação** leva à aba onde a OP se trabalha; nas etapas que o Telecom só acompanha (com o PCP, kit pronto) aparece **Acompanhando**. O número da OP é um link: abre a OP por cima da tela.
 
 > **Atenção:** se o sistema não conseguir ler as OPs, aparece uma **faixa vermelha** com o botão **Tentar de novo**. Isso **não quer dizer que não haja OP**: espere e tente de novo antes de concluir que a fila está vazia.

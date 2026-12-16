@@ -108,16 +108,6 @@ module.exports = {
     } finally { await browser.close(); }
   },
 
-  // 16: OP reprovada pelo CQ (a faixa de motivo) e a que já está em retrabalho
-  async retrabalho(H) {
-    const { browser, page } = await H.preparar();
-    try {
-      await H.irParaAdaptacao(page);
-      await page.evaluate(() => { document.querySelectorAll('table tbody tr').forEach(l => { if (l.classList.contains('acn-linha-alerta')) l.setAttribute('data-ret', '1'); }); });
-      await fotoDaRegiao(H, page, '16-retrabalho', ['[data-ret="1"]'], 4);
-    } finally { await browser.close(); }
-  },
-
   // 17 a 20: a janela Iniciar produção (individual, dupla, equipe e o aviso de BOX ocupado)
   async iniciar(H) {
     const { browser, page } = await H.preparar({ altura: 1000 });

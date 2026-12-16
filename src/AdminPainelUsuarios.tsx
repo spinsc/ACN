@@ -52,7 +52,7 @@ const contarAbas = (abas: string[]) => IDS_DAS_ABAS.filter(id => abas.includes(i
 
 // as telas de uma pessoa cuja lista guardada está vazia valem "todas" (regra do banco e do menu); ao abrir a edição ela aparece com todas marcadas
 const TODAS_AS_ABAS = [
-  'dashboard', 'comercial', 'engenharia', 'ajustes', 'pcp', 'serralheria', 'chicotes', 'laboratorio', 'compras', 'almoxarifado', 'producao', 'qualidade', 'logistica', 'vistorias',
+  'dashboard', 'comercial', 'engenharia', 'ajustes', 'pcp', 'serralheria', 'chicotes', 'laboratorio', 'compras', 'almoxarifado', 'producao', 'logistica', 'vistorias',
   'fiscal', 'marketing', 'sac', 'nfc', 'telecom', 'crm', 'licitacoes', 'cotacoes', 'rh', 'comissoes_tecnicos', 'relatorios', 'formacao_precos', 'viagens',
   'cadastro_itens', 'cadastro_produtos', 'clientes', 'calendario', 'financeiro', 'admin',
 ];

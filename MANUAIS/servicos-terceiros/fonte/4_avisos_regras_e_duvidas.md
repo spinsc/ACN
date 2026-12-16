@@ -77,7 +77,7 @@ Em **23/11/2026**, as OPs que estavam no PCP, no Almoxarifado e na Adaptação c
 - Foram criados em nome de **"Migração (caixinha da OP)"**, **sem solicitante**: por isso, nesses serviços, **só a diretoria** e, nos tipos da Adaptação, **a Adaptação** conseguem mexer.
 - A OP marcada **sem tipo** virou **Outro**, com a observação de escolher o tipo certo ou cancelar.
 - Nas vendas 1583.2608 e A1226.2604 a pintura virou **Pintura eletrostática**; nas outras vendas (A1731.2610, A1799.2611 e A1347.2606) entrou como **Pintura** comum.
-- As OPs que **já tinham passado** dessa fase (CQ em diante) ficaram de fora.
+- As OPs que **já tinham passado** dessa fase ficaram de fora.
 
 > **Dica:** o primeiro trabalho de quem cuida dos prestadores é abrir o filtro **Sem prestador** e escolher prestador e dia desses 203 serviços, em grupo (marque os carros e use **Agendar**).
 

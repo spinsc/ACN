@@ -79,7 +79,6 @@ const STATUS_COR: Record<string, string> = {
   'Provisionada':                  '#0ea5e9',   // M5 (03/11/2026): idem; a data está marcada, mas o serviço não começou
   'Aguardando Início':             '#f59e0b',
   'Verificação e Orçamento':       '#8b5cf6',
-  'Aguardando CQ':                 '#8b5cf6',
   'Aguardando Envio Fiscal':       '#f59e0b',
   'Aguardando Emissão NF':         '#0891b2',
   'Faturada - Aguardando Entrega': '#166534',
@@ -92,7 +91,7 @@ const FAMILIA_STATUS_SAC: Record<string, Familia> = {
   'Diagnóstico': 'info', 'Aberta': 'info', 'Orçamento Pronto': 'marca', 'Orç. Enviado': 'atencao', 'Aprovado': 'info', 'Reprovado': 'erro',   // M5 (03/11/2026, escolha do usuário): Aprovado e Provisionada deixam de ser verdes (verde = terminou); viram azul de andamento
   'Em Execução': 'marca', 'Concluído': 'ok', 'Entregue': 'ok',
   'Em Cotação': 'info', 'Aguardando Aprovação Cliente': 'atencao', 'Em Provisionamento': 'marca', 'Aguardando Aceite SAC': 'atencao', 'Provisionada': 'info',
-  'Aguardando Início': 'atencao', 'Verificação e Orçamento': 'marca', 'Aguardando CQ': 'atencao',
+  'Aguardando Início': 'atencao', 'Verificação e Orçamento': 'marca',
   'Aguardando Envio Fiscal': 'atencao', 'Aguardando Emissão NF': 'info', 'Faturada - Aguardando Entrega': 'ok', 'Cancelada': 'neutro',
 };
 
@@ -1102,7 +1101,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
     fetchOrdens();
   };
 
-  // SAC envia OS aprovada no CQ para o Fiscal, registrando o nº de série de
+  // SAC envia a OS concluída para o Fiscal, registrando o nº de série de
   // cada item instalado (mesma lista de materiais_utilizados, agora com o
   // campo numero_serie preenchido) → Fiscal passa a enxergar essa OS.
   const enviarParaFiscal = async () => {
@@ -1382,17 +1381,13 @@ OK = ACN   |   Cancelar = DETECH`;
           </Botao>
         );
       }
-      // S5 (29/10/2026): saiu o atalho de "Manutenção Concluída" (Entrega e Renegociar): nada mais grava esse status (a Produção e a Qualidade gravam "Em Execução" e a OS segue pelo CQ e pelo Fiscal),
+      // S5 (29/10/2026): saiu o atalho de "Manutenção Concluída" (Entrega e Renegociar): nada mais grava esse status (a Produção grava "Em Execução" e a OS segue pelo Fiscal),
       // e o atalho entregaria a OS sem passar por eles. Nenhuma OS estava nesse status.
       // Concluído (OS veicular): SEM cobrança → SAC entrega o veículo, não vai ao Fiscal; COBRADA → SAC envia ao Fiscal (S2)
       if (os.status === 'Concluído') {
         btns.push(osSemCobranca(os)
           ? <Botao key="entrega0" pequeno variante="primario" icone={mdiTruckDeliveryOutline} title="Pede o nome de quem recebeu o veículo, as fotos e a assinatura" onClick={()=>liberarEntregaVeicular(os)}>Entrega — assinatura e fotos</Botao>
           : <Botao key="fiscal0" pequeno variante="primario" icone={mdiSendOutline} title="Pede o valor e o CPF ou CNPJ da nota" onClick={()=>setModalFiscalOS(os)}>Enviar ao Fiscal — valor e CPF/CNPJ</Botao>);
-      }
-      // Aguardando CQ → sem ação do SAC, Qualidade que audita
-      if (os.status === 'Aguardando CQ') {
-        btns.push(<span key="cq" className="acn-fraco acn-sac-espera">Aguardando Qualidade</span>);
       }
       // Aguardando Envio Fiscal → SAC informa nº de série dos itens e envia ao Fiscal
       if (os.status === 'Aguardando Envio Fiscal') {

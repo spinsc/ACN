@@ -34,7 +34,7 @@ export const FLUXOS: { valor: FluxoEntrega; label: string; fila: DestinoFila; aj
   { valor:'adaptacao_externa',            label:'Adaptação externa',                    fila:'adaptacao',
     ajuda:'Nossa equipe se desloca até o local e adapta lá.' },
   { valor:'fabricacao_serralheria_envio', label:'Fabricação serralheria com envio',     fila:'fabricacao',
-    ajuda:'Serralheria fabrica (ex: carretinhas), depois passa pela adaptação e pelo CQ e segue para envio.' },
+    ajuda:'Serralheria fabrica (ex: carretinhas), depois passa pela adaptação e segue para envio.' },
   { valor:'envio_adaptacao_terceiro',     label:'Envio para adaptação de terceiro',     fila:'envio',
     ajuda:'Segue para um parceiro fora da empresa, que faz a adaptação.' },
   { valor:'envio_material',               label:'Envio de material',                    fila:'envio',
@@ -167,10 +167,18 @@ export function filaDaOp(o: Livre): DestinoFila {
   return filaDe(o?.fluxo_entrega);
 }
 
-/** Depois do CQ aprovado: fluxo que termina em envio vai para a embalagem
+/** Depois de a produção concluir (16/12/2026: o Controle de Qualidade saiu do fluxo, pedido do Matheus): fluxo que termina em envio vai para a embalagem
  *  (que abre a cotação de frete) em vez de esperar liberação comercial. */
-export function statusAposCqAprovado(o: Livre | null | undefined): string {
+export function statusAposProducao(o: Livre | null | undefined): string {
   return serralheriaSegueParaAdaptacao(o) ? STATUS_EMBALAGEM : statusDeLiberacaoComercial(o);
+}
+
+/** O que se diz a quem concluiu a produção: para onde a OP foi. */
+export function oQueVemDepoisDaProducao(statusNovo: string): string {
+  if (statusNovo === STATUS_EMBALAGEM) return 'segue para a embalagem e o frete';
+  if (statusNovo === 'Aguarda Emissao NF') return 'segue para o Fiscal';
+  if (statusNovo === 'Faturado e Disponivel para Entrega') return 'com a nota já emitida, segue para a entrega';
+  return 'segue para a liberação do Comercial';
 }
 
 /** Para onde a OP vai quando chega a hora de a liberação comercial acontecer. Normalmente espera o Comercial liberar; com FATURAMENTO ANTECIPADO (08/10/2026, oples.fat_antecipado_em)

@@ -38,7 +38,7 @@ export default function RegistrarAtendimentoModal({ candidatas, marcadasInicio, 
           <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" title="Fechar" disabled={salvando} onClick={onClose} />
         </div>
         <div className="acn-modal-corpo acn-form-cheio">
-          <Faixa tom="info">O serviço já foi feito fora da fábrica. A OS vai direto para <strong>Concluído</strong>, sem passar pela Produção nem pela Qualidade, e o registro fica na OS e no histórico.</Faixa>
+          <Faixa tom="info">O serviço já foi feito fora da fábrica. A OS vai direto para <strong>Concluído</strong>, sem passar pela Produção, e o registro fica na OS e no histórico.</Faixa>
 
           <div className="acn-modal-campo">
             <div className="acn-registro-cab">

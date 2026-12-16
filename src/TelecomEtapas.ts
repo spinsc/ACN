@@ -7,12 +7,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { estaNaFilaDe, instalaNoTelecom, instalacaoConcluida, setoresDaSeparacao, SETOR_TELECOM } from './SeparacaoEnvio';
 
-export type EtapaDoTelecom = 'com_pcp' | 'separar' | 'embalar' | 'aguardando_outro' | 'kit_pronto' | 'instalar' | 'instalando' | 'retrabalho' | 'cq';
+export type EtapaDoTelecom = 'com_pcp' | 'separar' | 'embalar' | 'aguardando_outro' | 'kit_pronto' | 'instalar' | 'instalando' | 'retrabalho';
 
 /** Um registro de OP como as leituras do Telecom o trazem. */
 export type OpDoTelecom = { status_geral?: unknown; tipo_projeto?: unknown; fluxo_entrega?: unknown; itens_vendidos?: unknown; envio_partes?: unknown; partes_adaptacao?: unknown; veiculo_id?: unknown; data_chegada_pcp?: unknown; [coluna: string]: unknown };
 
-/** As etapas na ordem em que aparecem (o mesmo caminho da OP: PCP → separar → kit pronto → instalar → CQ). */
+/** As etapas na ordem em que aparecem (o mesmo caminho da OP: PCP → separar → kit pronto → instalar; sem CQ desde 16/12/2026). */
 export const ETAPAS_DO_TELECOM: { id: EtapaDoTelecom; rotulo: string; ajuda: string; familia: 'neutro' | 'info' | 'atencao' | 'ok' | 'erro' }[] = [
   { id: 'com_pcp',    rotulo: 'Com o PCP',                 familia: 'neutro',  ajuda: 'A OP está na triagem do PCP (BOM e liberação). Ainda não chegou ao Telecom.' },
   { id: 'separar',    rotulo: 'Para separar',              familia: 'atencao', ajuda: 'Na fila da aba Separação: separar, pôr o serial e fechar o kit.' },
@@ -21,8 +21,7 @@ export const ETAPAS_DO_TELECOM: { id: EtapaDoTelecom; rotulo: string; ajuda: str
   { id: 'kit_pronto', rotulo: 'Kit pronto, com o PCP',     familia: 'info',    ajuda: 'O kit fechou; o PCP precisa liberar a produção para a instalação começar.' },
   { id: 'instalar',   rotulo: 'Para instalar',             familia: 'atencao', ajuda: 'Na aba Instalação, esperando iniciar (equipe e BOX).' },
   { id: 'instalando', rotulo: 'Em instalação',             familia: 'info',    ajuda: 'Na aba Instalação, em andamento.' },
-  { id: 'retrabalho', rotulo: 'Retrabalho',                familia: 'erro',    ajuda: 'Reprovada pelo CQ: voltou para a aba Instalação.' },
-  { id: 'cq',         rotulo: 'No controle de qualidade',  familia: 'ok',      ajuda: 'A instalação acabou; o CQ está conferindo.' },
+  { id: 'retrabalho', rotulo: 'Retrabalho',                familia: 'erro',    ajuda: 'Voltou para a aba Instalação para refazer.' },
 ];
 
 /** A OP tem alguma coisa a separar no Telecom (todo o Rádio, e as linhas marcadas Telecom)? */
@@ -48,15 +47,13 @@ export function etapaDoTelecom(o: OpDoTelecom): EtapaDoTelecom | null {
     case 'Retrabalho':
     case 'Em Retrabalho':
       return instalaNoTelecom(o) ? 'retrabalho' : null;
-    case 'Aguardando CQ':
-      return instalaNoTelecom(o) ? 'cq' : null;
     default:
       return null;
   }
 }
 
 /** Os status que a leitura do Telecom precisa buscar (todos os de `etapaDoTelecom`). */
-export const STATUS_DO_TELECOM = ['Em Espera PCP', 'Devolvida PCP', 'Aguardando Almox', 'Aguardando Embalagem', 'Kit OK - Aguardando PCP', 'Aguardando Inicio Producao', 'Em Producao', 'Retrabalho', 'Em Retrabalho', 'Aguardando CQ'];
+export const STATUS_DO_TELECOM = ['Em Espera PCP', 'Devolvida PCP', 'Aguardando Almox', 'Aguardando Embalagem', 'Kit OK - Aguardando PCP', 'Aguardando Inicio Producao', 'Em Producao', 'Retrabalho', 'Em Retrabalho'];
 
 /** Conta as OPs por etapa (todas as etapas aparecem, com zero quando não há) e devolve também a lista de cada uma, na ordem em que chegou. */
 export function agruparPorEtapa<T extends OpDoTelecom>(ops: T[]): { contagem: Record<EtapaDoTelecom, number>; porEtapa: Record<EtapaDoTelecom, T[]>; total: number } {

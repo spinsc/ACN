@@ -65,7 +65,7 @@ O Comercial pode **pausar** uma OP com justificativa (falta resposta do cliente,
 
 ![A aba Instalação do Telecom, com as OPs de Rádio para instalar](img/03-instalacao-do-telecom.jpg)
 
-A aba **Instalação** é a **mesma tela de produção da Adaptação**, só com as OPs do Telecom. Tudo funciona igual: Tabela e Kanban, filtros, retrabalho, devolver ao PCP (com a categoria e o motivo; vale antes de começar, em produção e no retrabalho; "O carro não chegou" devolve com o kit pronto).
+A aba **Instalação** é a **mesma tela de produção da Adaptação**, só com as OPs do Telecom. Tudo funciona igual: Tabela e Kanban, filtros, devolver ao PCP (com a categoria e o motivo; vale antes de começar e em produção; "O carro não chegou" devolve com o kit pronto).
 
 Na OP de adaptação na matriz que ainda espera o início, a linha mostra quando o carro chega ou chegou ("Carro chega em 20/12", "Carro chegou em 15/12"; em vermelho quando a previsão passou).
 
@@ -87,8 +87,7 @@ Na OP de adaptação na matriz que ainda espera o início, a linha mostra quando
 ### Pausar, retomar e concluir
 
 - **Pausar** e **Retomar** (no **⋯**) controlam o cronômetro. Ele pausa sozinho fora do expediente.
-- **Concluir** só aparece com a OP **pausada**: confere as pendências de fabricação e compra e, estando tudo certo, **envia a OP ao CQ**.
-- Se o CQ **reprovar**, a OP volta à aba **Instalação** como **Retrabalho** (linha com filete vermelho): use **Iniciar retrabalho** e, ao terminar, **Concluir → CQ**.
+- **Concluir** só aparece com a OP **pausada**: confere as pendências de fabricação e compra e, estando tudo certo, **a OP segue para a etapa seguinte** (sem Controle de Qualidade desde 16/12/2026).
 
 > **Atenção:** a OP **não conclui** enquanto houver pendência de fabricação ou compra aberta. O sistema diz qual.
 
@@ -106,8 +105,7 @@ O que é de **cada setor** (cada um tem o seu):
 
 O que é **da OP inteira**: o **BOX** do carro e o **status** (a OP passa a "Em produção" quando o **primeiro** setor começa).
 
-**Concluir a parte:** cada setor conclui a sua. Quem conclui **sai da sua fila** e a OP passa a aparecer em **"esperando o outro setor"**. **Quando as duas partes terminam, a OP vai ao CQ**, com o tempo de produção igual à **soma do trabalho das duas partes**.
+**Concluir a parte:** cada setor conclui a sua. Quem conclui **sai da sua fila** e a OP passa a aparecer em **"esperando o outro setor"**. **Quando as duas partes terminam, a OP segue para a etapa seguinte**, com o tempo de produção igual à **soma do trabalho das duas partes**.
 
-> **Atenção:** se o **CQ reprovar**, o retrabalho é **da OP inteira** e aparece nos **dois** setores.
 
 > **Dica:** **Devolver ao PCP** apaga as partes já feitas: a OP volta ao começo. A janela de devolver avisa quais partes se perdem antes de você confirmar.

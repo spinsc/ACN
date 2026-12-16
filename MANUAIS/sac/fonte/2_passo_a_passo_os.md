@@ -268,7 +268,7 @@ Em cada OS, o botão **verde** é o passo que **você** precisa dar naquela etap
 
 ### Enviar ao Fiscal (OS de veículo, cobrada)
 
-**Quando usar:** a Qualidade aprovou o serviço e a OS está em **Aguardando Envio Fiscal**. O Fiscal precisa do **número de série de cada item instalado** para emitir a nota.
+**Quando usar:** a Produção concluiu o serviço e a OS está em **Aguardando Envio Fiscal**. O Fiscal precisa do **número de série de cada item instalado** para emitir a nota.
 
 **Passo a passo:**
 
@@ -383,7 +383,7 @@ O botão **PDF** do menu ⋯ gera a ordem de serviço para imprimir, em **uma fo
 **As regras:**
 
 - O SAC **avança** onde é **ele** quem age e **volta uma etapa**, **sempre com motivo**.
-- As etapas da **Produção, da Qualidade (CQ) e do Fiscal** **não se movem por aqui**: nenhum passo entra nelas nem sai delas. É para não pular o CQ nem o Fiscal.
+- As etapas da **Produção e do Fiscal** **não se movem por aqui**: nenhum passo entra nelas nem sai delas. É para não pular a Produção nem o Fiscal.
 - Se você soltar o cartão **na mesma coluna**, não acontece nada.
 - Se soltar numa coluna onde a OS **não pode ir**, a tela diz **por quê**. Se a coluna tem **mais de um passo possível**, abre uma janela para você escolher.
 
@@ -406,7 +406,7 @@ O botão **PDF** do menu ⋯ gera a ordem de serviço para imprimir, em **uma fo
 | **Aguardando Envio Fiscal** | Enviar ao Fiscal (com os seriais) |
 | **Faturada - Aguardando Entrega** | Entregar ao cliente |
 | **Reprovado** | Reavaliar |
-| **Em Provisionamento, Provisionada, Verificação e Orçamento, Aguardando Início, Aguardando CQ, Aguardando Emissão NF** | **Nenhum** (a OS está com a Produção, a Qualidade ou o Fiscal) |
+| **Em Provisionamento, Provisionada, Verificação e Orçamento, Aguardando Início, Aguardando Emissão NF** | **Nenhum** (a OS está com a Produção ou o Fiscal) |
 
 Em quase toda etapa, antes do Fiscal, também há **Cancelar a OS** e, antes da execução, **Registrar atendimento já realizado**.
 
@@ -428,7 +428,7 @@ Em quase toda etapa, antes do Fiscal, também há **Cancelar a OS** e, antes da 
 
 **Quando NÃO dá para usar** (o sistema diz o motivo):
 
-- a OS já está **Em Execução**, em **Aguardando CQ** ou além: a fábrica já está com ela ou já a executou;
+- a OS já está **Em Execução** ou além: a fábrica já está com ela ou já a executou;
 - a OS é de veículo e **o veículo já chegou à fábrica** (a data de chegada está marcada): o atendimento é da Produção;
 - a OS está **encerrada** (**Entregue** ou **Cancelada**) ou **Reprovada** (primeiro **Reavaliar**, depois registre).
 
@@ -455,7 +455,7 @@ Em quase toda etapa, antes do Fiscal, também há **Cancelar a OS** e, antes da 
 
 **O que acontece:**
 
-- A OS vai **direto para Concluído**, **sem passar pela Produção nem pela Qualidade**.
+- A OS vai **direto para Concluído**, **sem passar pela Produção**.
 - O registro fica na OS (o **resumo** mostra "Feito em", "Quem fez", "O que foi feito", "Registrado por" e "Etapa antes do registro") e no histórico.
 - Se havia **demanda aberta** do Laboratório ou da Engenharia, ela recebe um recado ("o SAC registrou o atendimento como já realizado... Encerre esta demanda") e o setor encerra.
 - **Não** entra na **comissão da Produção** nem no **KPI de execução**: serviço feito por fora não é produção da fábrica.
