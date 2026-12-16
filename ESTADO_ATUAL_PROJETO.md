@@ -9,7 +9,7 @@
 
 - **Cartões de crédito, fatia C1** (`452c5166` e o seguinte): aba **Cartões** no Financeiro, "Como será pago" na confirmação da compra e no Resumo do pedido. Banco aplicado em 16/12 depois de ensaio com 24 conferências sem falha (desfeito); tipos regerados. 9 testes de regra e 23 conferências de tela com dados inventados e gravações bloqueadas. **Ninguém usou com dado real.** Falta publicar.
 
-**Enviado para publicação em 16/12**, com o OK do Matheus (conferir o deploy com `gh run list --branch main --limit 2`):
+**Publicado em 16/12** (`3cc916b7`), com o OK do Matheus; deploy e Verificação verdes, conferido no site e uma liberação real já medida pelo gatilho:
 
 - **PCP, 6.2 e 6.3** (`1aacf707`; **banco já aplicado**, tipos regerados): o banco mede o tempo do PCP em dois trechos (gatilho `oples_medir_pcp`), passado de 90 dias preenchido, Dashboard e Metas KPI com as duas medianas e as metas 8/24 h e 4/8 h. A tela deixou de gravar o `tempo_pcp_horas`.
 
