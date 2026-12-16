@@ -73,7 +73,7 @@ export const textoDaBaixaPendente = (m: BaixaPendente): string => m.erros.join('
 /** Retrato do que a pessoa digitou na conferência do kit (o que ela marcou, os seriais e as observações): comparado com o retrato de quando a janela abriu, diz se há trabalho a perder. */
 export function retratoDaConferencia(linhas: Livre[] | null | undefined, outros: unknown = ''): string {
   return JSON.stringify({
-    l: (linhas || []).map(l => [l?.item_id ?? l?.nome ?? '', Number(l?.separado) || 0, String(l?.seriais ?? '').trim(), String(l?.obs ?? '').trim()]),
+    l: (linhas || []).map(l => [l?.item_id ?? l?.nome ?? '', Number(l?.separado) || 0, String(l?.seriais ?? '').trim(), String(l?.obs ?? '').trim(), l?.sem_serial == null ? null : String(l.sem_serial).trim()]),
     o: String(outros ?? '').trim(),
   });
 }

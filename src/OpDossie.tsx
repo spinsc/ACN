@@ -446,9 +446,9 @@ async function gerarPdfDossie(d: Dossie, setGerando: (v: boolean) => void) {
       if (bom.length) {
         // 06/11/2026: por ITEM, como a separação do Almoxarifado (os itens iguais da BOM somados; a conferência antiga, linha a linha, vem somada por item)
         const itensDaBom = conferenciaInicial(o);
-        const comSerial = conf.some((x: Livre) => String(x?.seriais || '').trim());   // o serial de cada item (separação do Almoxarifado, 23/10/2026) só ganha coluna quando existe
+        const comSerial = conf.some((x: Livre) => String(x?.seriais || '').trim() || String(x?.sem_serial || '').trim());   // o serial de cada item (separação do Almoxarifado, 23/10/2026) só ganha coluna quando existe
         tabela(['BOM (material da OP)', 'Qt', 'Separado', ...(comSerial ? ['Serial(is)'] : []), 'Observação'],
-          itensDaBom.map(b => [b.nome || '—', String(b.planejado ?? '—'), conf.length ? String(b.separado ?? '—') : '—', ...(comSerial ? [b.seriais || ''] : []), conf.length ? (b.obs || '') : '']));
+          itensDaBom.map(b => [b.nome || '—', String(b.planejado ?? '—'), conf.length ? String(b.separado ?? '—') : '—', ...(comSerial ? [[b.seriais || '', b.sem_serial ? `sem número: ${b.sem_serial}` : ''].filter(Boolean).join(' · ')] : []), conf.length ? (b.obs || '') : '']));
       }
     }
 

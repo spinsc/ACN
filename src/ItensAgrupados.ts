@@ -71,12 +71,13 @@ export function conferenciaPorItem(opl: Opl, { completo = false }: Livre = {}): 
   const reg = opl?.kit_conferencia;
   const anteriores = reg?.linhas || [];
   const grupos = agruparItensIguais(bom);
-  const feito = new Map<string, { separado: number; obs: string[]; seriais: string[] }>();
+  const feito = new Map<string, { separado: number; obs: string[]; seriais: string[]; sem: string[] }>();
   const somar = (chave: string, ant: Livre | null | undefined, padrao: number) => {
-    const f = feito.get(chave) || { separado: 0, obs: [], seriais: [] };
+    const f = feito.get(chave) || { separado: 0, obs: [], seriais: [], sem: [] };
     f.separado = arred(f.separado + (ant ? num(ant.separado) : padrao));
     if (ant?.obs) f.obs.push(String(ant.obs));
     if (ant?.seriais) f.seriais.push(...listaDeSeriais(ant.seriais));
+    if (ant?.sem_serial) f.sem.push(String(ant.sem_serial));   // 16/12/2026: o motivo de estar sem número
     feito.set(chave, f);
   };
   if (reg?.agrupado) {
@@ -90,7 +91,7 @@ export function conferenciaPorItem(opl: Opl, { completo = false }: Livre = {}): 
   }
   return grupos.map(g => {
     const f = feito.get(g.chave)!;
-    return { ...g, planejado: g.quantidade, separado: f.separado, obs: unicos(f.obs).join(' / '), seriais: f.seriais.length ? unicos(f.seriais).join(', ') : '' };
+    return { ...g, planejado: g.quantidade, separado: f.separado, obs: unicos(f.obs).join(' / '), seriais: f.seriais.length ? unicos(f.seriais).join(', ') : '', ...(f.sem.length ? { sem_serial: unicos(f.sem).join(' / ') } : {}) };
   });
 }
 

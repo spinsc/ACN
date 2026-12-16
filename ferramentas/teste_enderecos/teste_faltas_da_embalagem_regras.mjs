@@ -207,7 +207,7 @@ function original(e) {
     const itensSeriais = e.linhasSerial.map(x => ({ produto: trim(x.produto), serial: trim(x.serial) })).filter(x => x.serial);
     if (itensSeriais.some(x => !x.produto)) return 'produto';
     const semSerial = e.auto ? e.linhasSerial.filter(x => !trim(x.serial)) : [];
-    if (e.auto && e.serialObrigatorio && semSerial.length) return 'serial';
+    if (e.auto && semSerial.length) return 'serial';   // 16/12/2026: a lista pronta só tem item marcado pelo PCP, então cada linha pede o serial
     if (!e.auto && e.serialObrigatorio && itensSeriais.length < e.unidades) return 'serial';
   } else if (e.serialObrigatorio && !trim(e.seriaisTexto)) return 'serial';
   if (V.validarCaixas(e.caixas)) return 'volume';
@@ -219,6 +219,20 @@ function original(e) {
   if (e.erroSaidaConjunta) return 'saida';
   return null;
 }
+confere('lista pronta (itens marcados pelo PCP): cada linha pede o serial, ou "sem número" com o motivo, mesmo na parte do Almoxarifado', () => {
+  const linhas = (l) => so(ENVIO({ auto: true, composta: true, serialObrigatorio: false, unidades: 2, saldo: 2, linhasSerial: l }));
+  assert.equal(linhas([{ produto: 'A', serial: '1' }, { produto: 'A', serial: '' }]).length, 1);
+  assert.equal(linhas([{ produto: 'A', serial: '1' }, { produto: 'A', serial: '', sem_serial: 'abc' }]).length, 1);
+  assert.deepEqual(linhas([{ produto: 'A', serial: '1' }, { produto: 'A', serial: '', sem_serial: 'etiqueta apagada' }]), []);
+});
+
+confere('item marcado pelo PCP sem o número (fora da venda para envio) aparece em "Separar", com a frase', () => {
+  const f = so(OK({ serialObrigatorio: false, faltaSerialMarcado: 'Não foi possível fechar: falta o número' }));
+  assert.deepEqual(f.map(x => [x.chave, x.bloco, x.alvo]), [['marcados', 'separar', 'alm-bloco-separacao']]);
+  assert.match(f[0].mensagem, /falta o número/);
+  assert.deepEqual(so(OK({ serialObrigatorio: false, faltaSerialMarcado: '' })), []);
+});
+
 confere('a conta nova e a do botão de antes recusam exatamente as mesmas combinações (e a primeira recusa do botão está sempre entre as faltas)', () => {
   let semente = 20261215;
   const sorte = () => { semente = (semente * 1664525 + 1013904223) % 4294967296; return semente / 4294967296; };

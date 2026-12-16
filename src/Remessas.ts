@@ -12,6 +12,7 @@ import { bancoLogistica as supabase } from './banco';
 import { STATUS_COTACAO_FRETE } from './FluxoEntrega';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
+import { chaveDaLinhaDeSerial, type ItemSerial } from './SerialObrigatorio';
 
 /** Quantas unidades a OP vendeu (a "quantidade"; no mínimo 1). */
 export const unidadesDaOp = (opl: Opl): number => Math.max(1, Math.floor(Number(opl?.quantidade) || 1));
@@ -35,21 +36,26 @@ export function resumoDeRemessas(opl: Opl, remessas: Livre[]): string {
 }
 
 /** Junta os seriais já gravados na OP com os de uma remessa SEM repetir serial: gravar de novo a mesma remessa (janela que ficou aberta, tentativa repetida) não duplica linha. */
-export function mesclarSeriais(atuais: Livre[], novos: Livre[]): { produto: string; serial: string }[] {
-  const lista = (atuais || []).map(x => ({ produto: String(x?.produto || ''), serial: String(x?.serial || '') }));
-  const tem = new Set(lista.map(x => x.serial.trim().toLowerCase()).filter(Boolean));
+// 16/12/2026: a linha "sem número" (com o motivo) também é uma unidade que saiu; ela se distingue pela chave própria (SerialObrigatorio.ts)
+const linhaDaLista = (x: { produto?: unknown; serial?: unknown; sem_serial?: unknown; chave?: unknown }): ItemSerial => ({ produto: String(x?.produto || ''), serial: String(x?.serial || ''), ...(x?.sem_serial ? { sem_serial: String(x.sem_serial), chave: String(x.chave || '') } : {}) });
+
+export function mesclarSeriais(atuais: Livre[], novos: Livre[]): ItemSerial[] {
+  const lista = (atuais || []).map(linhaDaLista);
+  const tem = new Set(lista.map(chaveDaLinhaDeSerial).filter(Boolean));
   for (const n of novos || []) {
-    const serial = String(n?.serial || '').trim(); if (!serial) continue;
-    if (tem.has(serial.toLowerCase())) continue;
-    tem.add(serial.toLowerCase()); lista.push({ produto: String(n?.produto || '').trim(), serial });
+    const chave = chaveDaLinhaDeSerial(n); if (!chave) continue;
+    if (tem.has(chave)) continue;
+    tem.add(chave);
+    const linha = linhaDaLista(n);
+    lista.push({ ...linha, produto: linha.produto.trim(), serial: linha.serial.trim() });
   }
   return lista;
 }
 
 /** Tira da lista da OP os seriais de uma remessa cancelada (as unidades voltam ao saldo e podem ser digitadas de novo na próxima). */
-export function tirarSeriais(atuais: Livre[], retirar: Livre[]): { produto: string; serial: string }[] {
-  const sai = new Set((retirar || []).map(x => String(x?.serial || '').trim().toLowerCase()).filter(Boolean));
-  return (atuais || []).filter(x => !sai.has(String(x?.serial || '').trim().toLowerCase())).map(x => ({ produto: String(x?.produto || ''), serial: String(x?.serial || '') }));
+export function tirarSeriais(atuais: Livre[], retirar: Livre[]): ItemSerial[] {
+  const sai = new Set((retirar || []).map(chaveDaLinhaDeSerial).filter(Boolean));
+  return (atuais || []).filter(x => !sai.has(chaveDaLinhaDeSerial(x))).map(linhaDaLista);
 }
 
 /** O que a OP vira quando sai a ÚLTIMA remessa: espera o frete se a empresa paga (CIF) ou se ainda há frete de remessa anterior que não saiu (cotação ou aprovação);

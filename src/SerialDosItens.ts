@@ -13,9 +13,10 @@ import { logChange } from './AuditSystem';
 import { normalizarBusca } from './SearchUtils';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import { chaveDaLinhaDeSerial } from './SerialObrigatorio';
 
-export type ModeloSerial = { produto: string; qtd: number };
-export type LinhaDeSerial = { produto: string; serial: string; fixo?: boolean };
+export type ModeloSerial = { produto: string; qtd: number; item?: string };   // `item`: a linha da separação a que o serial volta (kit em lote)
+export type LinhaDeSerial = { produto: string; serial: string; fixo?: boolean; sem_serial?: string; chave?: string; item?: string };
 
 const chaveDe = (p: unknown) => normalizarBusca(String(p || '')).trim();
 
@@ -60,6 +61,13 @@ export async function lerMarcasDeSerial(ids: string[]): Promise<{ erro: string |
   return { erro: null, marcas: Object.fromEntries((data || []).map((i) => [String(i.id), { tem: !!i.tem_serial && !i.eh_conjunto_instalacao, conjunto: !!i.eh_conjunto_instalacao }])) };
 }
 
+/** Os itens (ids) de uma separação que o PCP marcou: exigem serial (16/12/2026). Leitura recusada devolve o erro — nunca vale como "nenhum exige". */
+export async function lerExigemSerial(linhas: readonly { item_id?: unknown }[] | null | undefined): Promise<{ erro: string | null; ids: Set<string> }> {
+  const r = await lerMarcasDeSerial((linhas || []).map((l) => String(l?.item_id || '')));
+  if (r.erro) return { erro: r.erro, ids: new Set() };
+  return { erro: null, ids: new Set(Object.entries(r.marcas).filter(([, m]) => m.tem).map(([id]) => id)) };
+}
+
 /**
  * Marca (ou desmarca) que o item recebe número de série, direto no Cadastro de itens (pedido do usuário em 27/10/2026: quem monta a BOM sabe se o item leva serial e não deveria ter que ir
  * ao cadastro para dizer isso). O Conjunto Elétrico nunca tem. Devolve a mensagem de erro, ou null quando gravou; a alteração fica no histórico do item.
@@ -85,7 +93,7 @@ export async function modelosDasOps(ops: Livre[]): Promise<{ erro: string | null
 /** Quantos seriais de cada produto já existem (as remessas anteriores), por nome sem acento e sem caixa. */
 export function jaSerializadoPorProduto(seriaisItens: Livre[]): Record<string, number> {
   const mapa: Record<string, number> = {};
-  for (const s of seriaisItens || []) { const k = chaveDe(s?.produto); if (k && String(s?.serial || '').trim()) mapa[k] = (mapa[k] || 0) + 1; }
+  for (const s of seriaisItens || []) { const k = chaveDe(s?.produto); if (k && chaveDaLinhaDeSerial(s)) mapa[k] = (mapa[k] || 0) + 1; }   // a "sem número" (16/12/2026) também já saiu
   return mapa;
 }
 
@@ -97,8 +105,8 @@ export function jaSerializadoPorProduto(seriaisItens: Livre[]): Record<string, n
 export function linhasDeSerial(modelo: ModeloSerial[], unidades: number, totalUnidades: number, ja: Record<string, number> = {}, atuais: LinhaDeSerial[] = []): LinhaDeSerial[] {
   const total = Math.max(1, Math.floor(totalUnidades) || 1);
   const un = Math.min(total, Math.max(1, Math.floor(unidades) || 1));
-  const digitados = new Map<string, string[]>();
-  for (const a of atuais || []) { const k = chaveDe(a.produto); digitados.set(k, [...(digitados.get(k) || []), String(a.serial || '')]); }
+  const digitados = new Map<string, LinhaDeSerial[]>();
+  for (const a of atuais || []) { const k = chaveDe(a.produto); digitados.set(k, [...(digitados.get(k) || []), a]); }
   const restanteJa = { ...ja };
   const vistos = new Map<string, number>();
   const saida: LinhaDeSerial[] = [];
@@ -110,7 +118,8 @@ export function linhasDeSerial(modelo: ModeloSerial[], unidades: number, totalUn
     const linhas = un >= total ? falta : Math.min(falta, Math.ceil((m.qtd * un) / total));
     for (let i = 0; i < linhas; i++) {
       const n = vistos.get(k) || 0; vistos.set(k, n + 1);
-      saida.push({ produto: m.produto, serial: (digitados.get(k) || [])[n] || '', fixo: true });
+      const antes = (digitados.get(k) || [])[n];
+      saida.push({ produto: m.produto, serial: String(antes?.serial || ''), fixo: true, ...(antes?.sem_serial !== undefined ? { sem_serial: antes.sem_serial } : {}), ...(m.item ? { item: m.item } : {}) });
     }
   }
   return saida;

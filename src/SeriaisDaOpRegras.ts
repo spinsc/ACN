@@ -7,6 +7,8 @@
 // pode ter dois-pontos (endereço MAC) e o texto antigo é digitado à mão, então mostrar é copiar, sem inventar.
 // ─────────────────────────────────────────────────────────────────────────────
 
+import { textoDaLinhaDeSerial } from './SerialObrigatorio';
+
 /** As linhas do texto de seriais, sem as vazias e sem espaço sobrando nas pontas. */
 export function linhasDeSeriais(texto: unknown): string[] {
   return String(texto ?? '').split(/\r?\n/).map(l => l.trim()).filter(Boolean);
@@ -16,12 +18,7 @@ export function linhasDeSeriais(texto: unknown): string[] {
 export function textoDosItensDaRemessa(itens: unknown): string {
   if (!Array.isArray(itens)) return '';
   return itens
-    .map((x: { produto?: unknown; serial?: unknown } | null | undefined) => {
-      const serial = String(x?.serial ?? '').trim();
-      if (!serial) return '';
-      const produto = String(x?.produto ?? '').trim();
-      return produto ? `${produto}: ${serial}` : serial;
-    })
+    .map((x: { produto?: unknown; serial?: unknown; sem_serial?: unknown } | null | undefined) => textoDaLinhaDeSerial(x?.produto, x?.serial, x?.sem_serial))
     .filter(Boolean)
     .join('\n');
 }

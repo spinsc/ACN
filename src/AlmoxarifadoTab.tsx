@@ -18,7 +18,7 @@ import DemandaAvulsaPanel from './DemandaAvulsaPanel';
 import { VinculoPicker } from './VinculoPicker';
 import type { VinculoValue } from './VinculoPicker';
 import { ModalDevolverOp } from './DevolverOp';
-import { ModalKitingLoteEnvio } from './KitingLoteEnvio';
+import { ModalKitingLoteEnvio, type SerialDoLote } from './KitingLoteEnvio';
 import { loteTemEnvioEProducao, ehUnidadeDeEnvio } from './FluxoMisto';
 import { SeloFluxosDoLote } from './FluxoMistoTela';
 import { ConferenciaKit, conferenciaInicial, validarConferencia, divergencias, resumoDivergencias, registroConferencia, textoDosSeriais, seriaisOutrosDaOp } from './OpItens';
@@ -30,7 +30,8 @@ import { confirmar, mostrarAviso, pedirTexto } from './Feedback';
 import { CampoTelefone } from './CampoTelefone';
 import { pendenciasSanadas, lerVistos, chaveDoUsuario, resumoDaFalta } from './PendenciasSanadas';
 import AvisoPendenciaSanada from './AvisoPendenciaSanada';
-import { modeloDeSeriais, modelosDasOps, linhasDeSerial, jaSerializadoPorProduto, type ModeloSerial } from './SerialDosItens';
+import { modeloDeSeriais, modelosDasOps, linhasDeSerial, jaSerializadoPorProduto, lerExigemSerial, type ModeloSerial } from './SerialDosItens';
+import { faltasDeSerial, fraseDaFaltaDeSerial, seriaisPrecisos, temSerialOuMotivo, motivoValido, linhaDeSerialGuardada, textoDaLinhaDeSerial } from './SerialObrigatorio';
 import { JanelaDeFalta, type DadosDaFalta } from './FaltaDeMaterialTela';
 import { KitsFechados } from './ReabrirKitTela';
 import { PainelSobrasDeOp } from './SobraDeOpTela';   // 16/12/2026
@@ -182,6 +183,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // dá para repetir o mesmo valor para todas de uma vez).
   const [modalSeriaisLote, setModalSeriaisLote] = useState<ItemE | null>(null); // { base, irmaos }
   const [seriaisLoteTexto, setSeriaisLoteTexto] = useState('');
+  // 16/12/2026: kit em lote de OPs com item marcado pelo PCP: a grade pede o serial de cada peça de cada unidade
+  const [modalKitSerialLote, setModalKitSerialLote] = useState<{ base: string; ops: Opl[]; modelos: Record<string, ModeloSerial[]> } | null>(null);
   const [aplicandoSeriaisLote, setAplicandoSeriaisLote] = useState(false);
   // Venda para Envio: kiting 100% do lote com os seriais de todos os produtos
   const [modalKitEnvioLote, setModalKitEnvioLote] = useState<ItemE | null>(null); // { base, ops }
@@ -530,6 +533,14 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [fotosEnvio, setFotosEnvio] = useState<File[]>([]);
   // 4.4 (15/12/2026): o vermelho nos itens que ficaram em zero só acende DEPOIS de uma tentativa de confirmar o kit (SeparacaoNeutra.ts)
   const [tentouConfirmar, setTentouConfirmar] = useState(false);
+  // 16/12/2026: os itens da separação que o PCP marcou (exigem serial). Leitura recusada nunca vale como "nenhum": a janela avisa e a confirmação não segue
+  const [serialExigido, setSerialExigido] = useState<{ ids: ReadonlySet<string>; erro: string }>({ ids: new Set(), erro: '' });
+  const carregarSerialExigido = async (linhas: ItemE[]) => {
+    const r = await lerExigemSerial(linhas);
+    const lido = { ids: r.ids as ReadonlySet<string>, erro: r.erro || '' };
+    setSerialExigido(lido);
+    return lido;
+  };
   // 4.1: o destino fica recolhido quando está completo (null = automático; true/false = a pessoa abriu ou recolheu)
   const [destinoEscolhido, setDestinoEscolhido] = useState<boolean | null>(null);
   // 4.3 (15/12/2026): a última embalagem confirmada de uma unidade do mesmo lote, oferecida na próxima (UltimaEmbalagem.ts)
@@ -563,10 +574,10 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   };
   const acaoEmbalar = (o: Opl) => soComplemento(o) ? abrirComplemento(o) : abrirModalEmbalagem(o);
   const linhasSeriaisIniciais = (o: Opl) => {
-    if (Array.isArray(o?.seriais_itens) && o.seriais_itens.length) return o.seriais_itens.map((x) => ({ produto: x.produto || '', serial: x.serial || '' }));
+    if (Array.isArray(o?.seriais_itens) && o.seriais_itens.length) return o.seriais_itens.map((x) => ({ produto: x.produto || '', serial: x.serial || '', ...(x.sem_serial ? { sem_serial: x.sem_serial, chave: x.chave } : {}) }));
     return Array.from({ length: Math.max(1, Number(o?.quantidade) || 1) }, () => ({ produto: '', serial: '' }));
   };
-  const setLinhaSerial = (i: number, k: string, v: string) => setEmbForm((f) => ({ ...f, itens: f.itens.map((x: ItemE, j: number) => j === i ? { ...x, [k]: v } : x) }));
+  const setLinhaSerial = (i: number, k: string, v: string | undefined) => setEmbForm((f) => ({ ...f, itens: f.itens.map((x: ItemE, j: number) => j === i ? { ...x, [k]: v } : x) }));
   // Colar do Excel: cada linha "produto<TAB>serial" (ou só o serial) preenche a partir da linha clicada
   const colarSeriais = (i: number, e: React.ClipboardEvent<HTMLInputElement>) => {
     const txt = e.clipboardData?.getData('text') || '';
@@ -609,8 +620,11 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     // venda composta (Telecom, T3, 22/10/2026): a BOM é do material de adaptação, então o checklist de separação é da parte do Almoxarifado; a do Telecom não tem checklist
     const composta = ehVendaComposta(opl);
     // se o kit já foi conferido (kiting em lote), não pede de novo
-    const linhas = (opl.kit_conferencia || (composta && !cap.cuidaDoMaterial)) ? [] : conferenciaInicial(opl);
+    // 16/12/2026: "já conferido" é o kit FECHADO; a separação salva pela metade de uma OP ainda no Almoxarifado volta a aparecer (é nela que se completa o serial obrigatório)
+    const linhas = ((opl.kit_conferencia && (opl.status_almox === 'Kit OK' || composta || opl.status_geral !== 'Aguardando Almox')) || (composta && !cap.cuidaDoMaterial)) ? [] : conferenciaInicial(opl);
     setConferencia(linhas);
+    setSerialExigido({ ids: new Set(), erro: '' });
+    if (linhas.length) void carregarSerialExigido(linhas);
     setSaldosKit({});
     // Telecom (22/10/2026): o checklist de separação é o mesmo, mas sem estoque — não consulta saldo (sem saldo nenhuma linha fica travada) e, ao concluir, nada dá baixa
     if (linhas.length && cap.temEstoque) saldosDoKit({ opl, linhas }).then(setSaldosKit);
@@ -627,17 +641,17 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const jaTemRemessa = remessas.some(r => !r.cancelada);
     // Lista de seriais pronta (pedido do usuário em 27/10/2026): entram sozinhos os itens vendidos com a marca "Tem serial" do Cadastro de itens (o Conjunto Elétrico não),
     // uma linha por unidade, e o Almoxarifado só digita o serial. Sem nenhum item marcado, ou com serial já gravado antes (kiting em lote), segue como sempre foi.
-    let modeloSerial: ModeloSerial[] = [];
+    let modeloSerial: ModeloSerial[] = []; let modeloFalhou = false;
     if (ehVendaEnvioOp(opl)) {
       const m = await modeloDeSeriais(composta ? linhasDoSetor(opl, setor) : opl.itens_vendidos);
-      if (m.erro) mostrarAviso(`Não consegui conferir quais itens têm número de série (${m.erro}). Informe produto e serial à mão.`, 'atencao');
+      if (m.erro) { modeloFalhou = true; mostrarAviso(`Não consegui conferir quais itens têm número de série (${m.erro}). Informe produto e serial à mão.`, 'atencao'); }
       else modeloSerial = m.modelo;
     }
     const jaGuardados = Array.isArray(opl.seriais_itens) && opl.seriais_itens.length > 0;
     const listaPronta = modeloSerial.length > 0 && (jaTemRemessa || !jaGuardados);
     const jaSerial = jaTemRemessa ? jaSerializadoPorProduto(opl.seriais_itens) : {};
     const formInicial: ItemE = {
-      auto: listaPronta, modeloSerial, jaSerial, totalSerial: unidadesDaOp(opl),
+      auto: listaPronta, modeloSerial, modeloFalhou, jaSerial, totalSerial: unidadesDaOp(opl),
       itens: listaPronta ? linhasDeSerial(modeloSerial, saldo, unidadesDaOp(opl), jaSerial, [])
         : ehVendaEnvioOp(opl) && jaTemRemessa ? Array.from({ length: saldo }, () => ({ produto: '', serial: '' })) : linhasSeriaisIniciais(opl),
       unidades: ehVendaEnvioOp(opl) ? String(saldo) : '',   // o padrão é mandar tudo o que falta: quem envia de uma vez só não muda nada
@@ -827,12 +841,14 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const f = formComTotais(embForm);   // peso total, volumes e as medidas do maior volume saem das linhas de volume
     const vendaEnvio = ehVendaEnvioOp(op);
     const itensSeriais = vendaEnvio
-      ? (f.itens || []).map((x: ItemE) => ({ produto: String(x.produto || '').trim(), serial: String(x.serial || '').trim() })).filter((x: ItemE) => x.serial)
+      ? (f.itens || []).filter(temSerialOuMotivo).map((x: ItemE, i: number) => linhaDeSerialGuardada(x, `sem-${Date.now().toString(36)}-${i}`))
       : [];
     // venda composta (Telecom, T3, 22/10/2026): cada setor embala a parte dele, sem remessas; o serial é de quem serializa (o Telecom) e a parte do Almoxarifado pode seguir sem ele
     const composta = ehVendaComposta(op);
-    // 11/12/2026: a OP de garantia leva material avulso (terminal, borracha, peça de reposição) que não tem número de série: o serial não é exigido
-    const serialObrig = !(composta && cap.cuidaDoMaterial) && !ehOpDeGarantia(op);
+    // 16/12/2026: no Almoxarifado quem manda é a marca do PCP (item a item). A regra "pelo menos um, um por unidade" ficou para o Telecom (o rádio não passa pela marca) e, na venda para
+    // envio, para a OP que tem item marcado (ou quando não deu para conferir a marca). A OP de garantia continua sem a regra geral.
+    const regraDoTelecom = cap.telecom && !ehOpDeGarantia(op);
+    const serialObrig = regraDoTelecom || (vendaEnvio && (!!f.modeloFalhou || !!(f.modeloSerial || []).length));
     const saldoOp = vendaEnvio ? (composta ? unidadesDaOp(op) : Math.max(1, saldoDeUnidades(op, remessasDaOp))) : 0;
     // fatia 5 (14/10/2026): remessa. `unidadesRemessa` = quantas unidades saem agora (o padrão da janela é o saldo inteiro: envio de uma vez só = o caminho de sempre, sem registro de remessa).
     const unidadesRemessa = vendaEnvio ? (composta ? saldoOp : Math.floor(Number(f.unidades))) : 0;
@@ -855,12 +871,14 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const naSaidaConjunta = !!op.saida_conjunta_id;
     return { f, vendaEnvio, itensSeriais, composta, serialObrig, saldoOp, unidadesRemessa, remessasAtivas, parcial, erroData, erroFalt, faltandoItens, dataEnvio, rastreio, jaSaiu, pendenteAntes, segura, comRemessa, naSaidaConjunta };
   };
-  const entradaDaEmbalagem = (l: ReturnType<typeof leituraDaEmbalagem>): EntradaDaEmbalagem => {
+  const entradaDaEmbalagem = (l: ReturnType<typeof leituraDaEmbalagem>, exigidos = serialExigido): EntradaDaEmbalagem => {
     const op = modalEmbalagem!; const f = l.f;
     const exige = exigeEnderecoCompleto(op.tipo_projeto, op.fluxo_entrega, f.frete_responsavel);
     const faltaEnvio = faltandoPara(op);   // 27/10/2026: a pendência de fabricação/compra BARRA o envio, como o Kit 100%
     return {
       vendaEnvio: l.vendaEnvio, composta: l.composta, serialObrigatorio: l.serialObrig, erroRemessas,
+      faltaSerialMarcado: l.vendaEnvio || !conferencia.length ? ''
+        : exigidos.erro ? `Não foi possível conferir quais itens exigem número de série (${exigidos.erro}). Tente de novo.` : fraseDaFaltaDeSerial(faltasDeSerial(conferencia, exigidos.ids)),
       saldo: l.saldoOp, unidades: l.unidadesRemessa, erroData: l.erroData, erroFaltando: l.erroFalt,
       auto: !!f.auto, linhasSerial: f.itens || [], comRemessa: l.comRemessa,
       seriaisTexto: l.vendaEnvio ? '' : seriaisDaEmbalagem(f), temConferencia: conferencia.length > 0,
@@ -888,7 +906,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     // 4.1 (15/12/2026): tudo o que dá para conferir só com o que está na janela (remessa, seriais, volumes, separação, endereço, frete, pendência, saída conjunta) é uma conta só, a mesma da linha
     // "Falta: …" do rodapé (FaltasDaEmbalagem.ts). A recusa mostra a primeira falta na ordem da tela, com a frase de sempre, e leva a janela até o campo. A conferência do CEP (precisa de rede),
     // a da OP pausada e a da etapa da OP (na hora de gravar) seguem aqui, depois.
-    const faltas = faltasDaEmbalagem(entradaDaEmbalagem(leit));
+    const exigidos = await carregarSerialExigido(leit.vendaEnvio ? [] : conferencia);   // relida agora: o PCP pode ter marcado com a janela aberta
+    const faltas = faltasDaEmbalagem(entradaDaEmbalagem(leit, exigidos));
     if (faltas.length) {
       const primeira = faltas[0];
       setTentouConfirmar(true);   // a linha "Falta: …" e a separação passam ao vermelho
@@ -1084,7 +1103,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     if (erroRm) { alert('Não foi possível cancelar a remessa: ' + explicarErroDoBanco(erroRm)); return; }
     // os seriais da remessa voltam ao saldo (a OP deixa de listá-los como enviados)
     const sobraram = tirarSeriais(opl.seriais_itens, r.itens);
-    const { error: erroOp } = await supabase.from('oples').update({ seriais_itens: sobraram, seriais_equipamentos: sobraram.map(x => `${x.produto}: ${x.serial}`).join('\n') }).eq('id', opl.id);
+    const { error: erroOp } = await supabase.from('oples').update({ seriais_itens: sobraram, seriais_equipamentos: textoDosItensSeriais(sobraram) }).eq('id', opl.id);
     if (erroOp) mostrarAviso(`A remessa foi cancelada, mas não consegui tirar os seriais dela da OP: ${explicarErroDoBanco(erroOp)}`, 'atencao');
     logChange({ module: modulo, entityType: 'op_remessas', entityId: r.id, changeType: 'UPDATE', oldRow: { cancelada: false }, newRow: { cancelada: true, motivo_cancelamento: String(motivo).trim() }, user: currentUser });
     await registrarMovimentoDaOp({ op: opl, setor, evento: `Remessa ${r.numero} cancelada (${r.unidades} unidade(s) voltam ao saldo) — ${String(motivo).trim()}`, usuario: currentUser });
@@ -1107,6 +1126,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     setConferencia(linhas);
     setSaldosKit({});
     setTentouConfirmar(false);
+    setSerialExigido({ ids: new Set(), erro: '' });
+    if (linhas.length) void carregarSerialExigido(linhas);
     setSeriaisKitForm(seriaisOutrosDaOp(opl));   // o serial de cada item volta na própria linha da conferência; aqui só os "outros" (e o texto antigo das OPs de uma caixa só)
     retratoKit.current = retratoDaConferencia(linhas, seriaisOutrosDaOp(opl));
     setModalSeriais({ ...opl, _pendenciaSanada: pendenciaSanada });
@@ -1163,8 +1184,13 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     if (await barradaPorPausa([modalSeriais!])) return;
     const textoSeriais = textoDosSeriais(conferencia, seriaisKitForm);
     const kitDividido = ehKitDividido(modalSeriais!);
-    // na OP mista o serial é de quem serializa o rádio (o Telecom); a parte do Almoxarifado pode seguir sem ele
-    if (!textoSeriais && !(kitDividido && cap.cuidaDoMaterial)) { alert(conferencia.length ? 'Informe o número de série de pelo menos um item do kit (coluna Serial) ou em "Outros números de série".' : 'Informe os números de série dos equipamentos deste kit.'); return; }
+    // 16/12/2026 (pedido do usuário): o serial é obrigatório nos itens que o PCP marcou, um por unidade separada (ou "sem número" com o motivo). A marca é relida agora.
+    const exigidos = await carregarSerialExigido(conferencia);
+    if (exigidos.erro) { mostrarAviso(`Não foi possível conferir quais itens exigem número de série (${exigidos.erro}). O kit não foi fechado; tente de novo.`, 'erro'); return; }
+    const faltaSerial = fraseDaFaltaDeSerial(faltasDeSerial(conferencia, exigidos.ids));
+    if (faltaSerial) { setTentouConfirmar(true); alert(faltaSerial); return; }
+    // a regra de antes (pelo menos um serial) ficou só para o Telecom: o rádio não passa pela marca do PCP
+    if (!textoSeriais && cap.telecom) { alert(conferencia.length ? 'Informe o número de série de pelo menos um item do kit (coluna Serial) ou em "Outros números de série".' : 'Informe os números de série dos equipamentos deste kit.'); return; }
     // Kit 100% quer dizer "está tudo aqui". Com peça de Serralheria/Chicotes ou
     // compra ainda em aberto (ou já pronta mas não recebida), o caminho é
     // LIBERAR C/ PENDÊNCIA — que continua do lado, funcionando como sempre.
@@ -1202,7 +1228,8 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     if (!await etapaConfere(modalSeriais!)) return;
     // OP mista: o kit também fecha fora da fila (pendência sanada) e sai com diferença, sem passar pela junção das partes: o serial que o outro setor gravou não pode ser apagado
     const seriaisDaOp = kitDividido ? seriaisDasPartes(modalSeriais!, setor, textoSeriais) : textoSeriais;
-    const extraBase: ItemE = seriaisDaOp ? { seriais_equipamentos: seriaisDaOp } : {};
+    // sem a regra do "pelo menos um", o Almoxarifado pode apagar tudo: o serial velho não pode continuar aparecendo nas janelas
+    const extraBase: ItemE = seriaisDaOp ? { seriais_equipamentos: seriaisDaOp } : (conferencia.length && !cap.telecom && !kitDividido && modalSeriais!.seriais_equipamentos ? { seriais_equipamentos: null } : {});
     if (conferencia.length) extraBase.kit_conferencia = registroConferencia(conferencia, currentUser, false, seriaisKitForm);
 
     // O material sai da prateleira aqui, tanto no Kit OK quanto no liberado com
@@ -1316,6 +1343,17 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     // OP mista (03/12/2026): a parte do meu setor já concluída não conta como pendente (a OP espera o outro setor); o kit em lote fecha a parte de cada OP mista pelo mesmo caminho da janela unitária
     const pendentes = grupo.irmaos.filter((o: Opl) => o.status_almox !== 'Kit OK' && !(ehKitDividido(o) && parteConcluida(o, setor)));
     if (pendentes.length === 0) { alert('Todas as unidades deste lote ja estao com kit 100%.'); return; }
+    // 16/12/2026: com item marcado pelo PCP o lote abre a grade (um número por peça); sem nenhum, a colagem de sempre
+    const separacaoDe = (o: Opl) => (ehKitDividido(o) && !cap.cuidaDoMaterial) ? [] : conferenciaInicial({ bom_itens: o.bom_itens }, { completo: true });
+    const exigidos = await lerExigemSerial(pendentes.flatMap(separacaoDe));
+    if (exigidos.erro) { mostrarAviso(`Não foi possível conferir quais itens exigem número de série (${exigidos.erro}). O lote não foi aberto; tente de novo.`, 'erro'); return; }
+    const modelos: Record<string, ModeloSerial[]> = Object.fromEntries(pendentes.map((o: Opl) => [String(o.id), separacaoDe(o).filter(l => seriaisPrecisos(l, exigidos.ids) > 0).map(l => ({ produto: String(l.nome), qtd: seriaisPrecisos(l, exigidos.ids), item: String(l.chave) }))]));
+    if (Object.values(modelos).some(m => m.length)) {
+      // o Telecom mantém a regra de antes: a unidade sem item marcado pede um serial
+      if (cap.telecom) for (const o of pendentes) if (!modelos[String(o.id)].length) modelos[String(o.id)] = [{ produto: 'Equipamento', qtd: 1 }];
+      setModalKitSerialLote({ base: grupo.base, ops: pendentes, modelos });
+      return;
+    }
     setSeriaisLoteTexto('');
     setModalSeriaisLote({ base: grupo.base, irmaos: pendentes });
   };
@@ -1329,7 +1367,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     const { irmaos } = modalSeriaisLote!;
     // OP mista no Almoxarifado (03/12/2026): o serial é do rádio, que é do Telecom; a parte do Almoxarifado fecha sem ele, então o lote só dele pode seguir sem nenhuma linha
     const lotesSoDeMistaDoAlmox = cap.cuidaDoMaterial && irmaos.every((o: Opl) => ehKitDividido(o));
-    if (linhas.length === 0 && !lotesSoDeMistaDoAlmox) return;
+    if (linhas.length === 0 && cap.telecom) return;   // 16/12/2026: no Almoxarifado, lote sem item marcado fecha sem serial
     setAplicandoSeriaisLote(true);
     // Onda 0, item 0.3: o lote que para no meio NÃO esvazia a janela: ficam as OPs que faltam e as linhas coladas que ainda não foram usadas (na mesma ordem)
     let sobra = null as { irmaos: Opl[]; texto: string } | null;
@@ -1338,7 +1376,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       const falhasDaBaixa: string[] = [];
       // 7.50: se uma OP não grava, o lote PARA ali (as seguintes não são tentadas) e o aviso diz até onde foi
       let aplicadas = 0, parouEm: string | null = null;
-      const quantas = lotesSoDeMistaDoAlmox ? irmaos.length : Math.min(linhas.length, irmaos.length);
+      const quantas = lotesSoDeMistaDoAlmox || !linhas.length ? irmaos.length : Math.min(linhas.length, irmaos.length);
       for (let i = 0; i < quantas; i++) {
         if (!await etapaConfere(irmaos[i])) { parouEm = irmaos[i].opl; break; }   // 0.2: antes de baixar o estoque
         const baixa = await baixarNoLote(irmaos[i]);
@@ -1350,7 +1388,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
         const gravou = mista
           ? await concluirParteDoKit(marcar({ ...(!cap.cuidaDoMaterial ? {} : conferenciaLote(irmaos[i])), ...(!cap.cuidaDoMaterial ? { seriais_equipamentos: linhas[i] ?? '' } : {}) }), textoDaBaixa(baixa), !cap.cuidaDoMaterial ? (linhas[i] ?? '') : '', irmaos[i])
           : await setAlmox(irmaos[i], 'Kit OK', statusDepoisDoKit(irmaos[i]), textoDaBaixa(baixa),
-            marcar({ seriais_equipamentos: linhas[i], ...conferenciaLote(irmaos[i]) }));
+            marcar({ ...(linhas[i] ? { seriais_equipamentos: linhas[i] } : {}), ...conferenciaLote(irmaos[i]) }));
         if (!gravou) { parouEm = irmaos[i].opl; break; }
         aplicadas++;
       }
@@ -1367,12 +1405,56 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     }
   });
 
+  // 16/12/2026: o kit em lote das OPs com item marcado: cada serial volta para a linha da separação da sua unidade
+  const aplicarKitSerialLote = umaVez('lote-marcados', async (porOp: Record<string, SerialDoLote[]>) => {
+    const { base, ops } = modalKitSerialLote!;
+    setProcessandoLote(true);
+    let sobraOps = null as Opl[] | null;
+    try {
+      let aplicadas = 0, parouEm: string | null = null;
+      const avisos: string[] = [];
+      const falhasDaBaixa: string[] = [];
+      for (const o of ops) {
+        if (!await etapaConfere(o)) { parouEm = o.opl; break; }   // 0.2: antes de baixar o estoque
+        const baixa = await baixarNoLote(o);
+        if (baixa?.negativos?.length) avisos.push(`${o.opl}: ${baixa.negativos.map(n => n.nome).join(', ')}`);
+        if (baixaFalhou(baixa)) falhasDaBaixa.push(avisoDaBaixa(baixa, o.opl));
+        const mista = ehKitDividido(o);
+        const digitados = porOp[String(o.id)] || [];
+        const separadas = (mista && !cap.cuidaDoMaterial) ? [] : conferenciaInicial({ bom_itens: o.bom_itens }, { completo: true }).map(l => {
+          const dele = digitados.filter(d => d.item && d.item === String(l.chave));
+          if (!dele.length) return l;
+          const motivos = [...new Set(dele.map(d => d.sem_serial).filter(Boolean))].join(' / ');
+          return { ...l, seriais: dele.map(d => d.serial).filter(Boolean).join(', '), ...(motivos ? { sem_serial: motivos } : {}) };
+        });
+        const outros = digitados.filter(d => !d.item).map(d => textoDaLinhaDeSerial(d.produto, d.serial, d.sem_serial)).join('\n');
+        const textoSeriais = textoDosSeriais(separadas, outros);
+        const registro = separadas.length ? { kit_conferencia: registroConferencia(separadas, currentUser, true, outros) } : {};
+        const extraSerial = textoSeriais ? { seriais_equipamentos: textoSeriais } : {};
+        const marcar = (x: ItemE) => comMarcaDaBaixa(x, baixa, new Date().toISOString(), currentUser?.nome);
+        const gravou = mista
+          ? await concluirParteDoKit(marcar({ ...(cap.cuidaDoMaterial ? registro : {}), ...extraSerial }), textoDaBaixa(baixa), textoSeriais, o)
+          : await setAlmox(o, 'Kit OK', statusDepoisDoKit(o), [`Kit 100% em lote (${ops.length} unidades de ${base})`, textoDaBaixa(baixa)].filter(Boolean).join(' · '), marcar({ ...registro, ...extraSerial }));
+        if (!gravou) { parouEm = o.opl; break; }
+        aplicadas++;
+      }
+      if (avisos.length) alert(`Kit fechado em lote, mas o estoque ficou negativo em:\n${avisos.join('\n')}\n\nVale conferir a prateleira e fazer uma contagem.`);
+      if (falhasDaBaixa.length) mostrarAviso(falhasDaBaixa.join('\n\n'), 'erro');
+      if (parouEm) { sobraOps = (ops as Opl[]).slice(aplicadas); mostrarAviso(frasePararDoLote(parouEm, aplicadas, 'fecharam o kit'), 'erro'); }
+    } finally {
+      setProcessandoLote(false);
+      if (sobraOps) setModalKitSerialLote({ ...modalKitSerialLote!, ops: sobraOps });
+      else setModalKitSerialLote(null);
+      fetchAll();
+    }
+  });
+
   // O kiting em lote também traz a lista de seriais pronta (27/10/2026): lê quais itens de cada unidade têm número de série antes de abrir a janela
   const abrirKitEnvioLote = async (base: string, ops: Opl[]) => {
     if (await barradaPorPausa(ops)) return;
     const r = await modelosDasOps(ops);
     if (r.erro) mostrarAviso(`Não consegui conferir quais itens têm número de série (${r.erro}). Informe produto e serial à mão.`, 'atencao');
-    setModalKitEnvioLote({ base, ops, modelos: r.erro ? {} : r.modelos });
+    setModalKitEnvioLote({ base, ops, modelos: r.erro ? {} : r.modelos, semMarca: !!r.erro });
   };
 
   // Kit 100% do lote de Venda para Envio: seriais produto a produto (mesmo formato da
@@ -1393,7 +1475,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
         const gravou = await setAlmox(o, 'Kit OK', STATUS_EMBALAGEM,
           [`Kit 100% em lote (${ops.length} unidades de ${base})`, textoDaBaixa(baixa)].filter(Boolean).join(' · '), comMarcaDaBaixa({
           seriais_itens: itens,
-          seriais_equipamentos: itens.map((x: ItemE) => `${x.produto}: ${x.serial}`).join('\n'),
+          seriais_equipamentos: textoDosItensSeriais(itens),
           ...conferenciaLote(o),
         }, baixa, new Date().toISOString(), currentUser?.nome));
         if (!gravou) { parouEm = o.opl; break; }   // 7.50: para na primeira que não grava
@@ -2180,14 +2262,12 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                 {ehVendaEnvioOp(modalEmbalagem) ? (
                   <div className="acn-alm-bloco">
                     <div className="acn-label">
-                      Seriais ACN por produto{ehVendaComposta(modalEmbalagem) && cap.cuidaDoMaterial ? '' : ' *'} <span className="acn-ajuda">
+                      Seriais ACN por produto{embForm.auto || cap.telecom || (embForm.modeloSerial || []).length ? ' *' : ''} <span className="acn-ajuda">
                         {embForm.auto
-                          ? (ehVendaComposta(modalEmbalagem) && cap.cuidaDoMaterial
-                            ? '— opcional nesta parte (quem serializa a venda composta é o Telecom). A lista vem pronta do que foi vendido: digite só o serial.'
-                            : '— a lista vem pronta do que foi vendido (só os itens com número de série): digite o serial de cada linha. Dá para colar do Excel só a coluna do serial.')
-                          : ehVendaComposta(modalEmbalagem) && cap.cuidaDoMaterial
-                          ? '— opcional nesta parte (quem serializa a venda composta é o Telecom). Dá para colar do Excel: produto ⇥ serial.'
-                          : `— pelo menos ${Math.max(1, Math.floor(Number(embForm.unidades)) || 1)} (uma por unidade ${(unidadesDaOp(modalEmbalagem) > 1 || remessasDaOp.length > 0) ? 'desta remessa' : 'vendida'}). Dá para colar do Excel: produto ⇥ serial.`}
+                          ? '— a lista vem pronta do que foi vendido (só os itens que o PCP marcou com serial): digite o serial de cada linha, ou marque "sem número" e escreva o motivo. Dá para colar do Excel só a coluna do serial.'
+                          : cap.telecom || (embForm.modeloSerial || []).length || embForm.modeloFalhou
+                          ? `— pelo menos ${Math.max(1, Math.floor(Number(embForm.unidades)) || 1)} (uma por unidade ${(unidadesDaOp(modalEmbalagem) > 1 || remessasDaOp.length > 0) ? 'desta remessa' : 'vendida'}). Dá para colar do Excel: produto ⇥ serial.`
+                          : '— nenhum item desta venda está marcado com serial: preencha só se quiser anotar. Dá para colar do Excel: produto ⇥ serial.'}
                       </span>
                     </div>
                     <div className="acn-alm-seriais">
@@ -2204,6 +2284,16 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                           <Botao variante="perigo-sec" pequeno icone={mdiClose} title="Remover linha" aria-label="Remover linha"
                             onClick={async () => { if (!await confirmarRemocao('esta linha do volume', !(x.produto || x.serial))) return; setEmbForm((f) => ({ ...f, itens: f.itens.length > 1 ? f.itens.filter((_: ItemE, j: number) => j !== i) : [{ produto:'', serial:'' }] })); }} />
                           )}
+                          {(embForm.auto || !!(embForm.modeloSerial || []).length || cap.telecom) && !String(x.serial || '').trim() && (
+                            <div className="acn-alm-serial-sem">
+                              <label><input type="checkbox" checked={x.sem_serial !== undefined} aria-label={`Sem número de série na linha ${i + 1}`}
+                                onChange={e => setLinhaSerial(i, 'sem_serial', e.target.checked ? '' : undefined)} /> sem número</label>
+                              {x.sem_serial !== undefined && (
+                                <input className={'acn-input' + (tentouConfirmar && !motivoValido(x.sem_serial) ? ' falta' : '')} placeholder="por que está sem número?" value={x.sem_serial}
+                                  aria-label={`Motivo sem número na linha ${i + 1}`} onChange={e => setLinhaSerial(i, 'sem_serial', e.target.value)} />
+                              )}
+                            </div>
+                          )}
                         </div>
                       ))}
                     </div>
@@ -2214,16 +2304,16 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                       </Botao>
                       )}
                       {(() => {
-                        const n = (embForm.itens || []).filter((x: ItemE) => String(x.serial || '').trim()).length;
+                        const n = (embForm.itens || []).filter(temSerialOuMotivo).length;
                         const q = embForm.auto ? (embForm.itens || []).length : Math.max(1, Math.floor(Number(embForm.unidades)) || 1);
-                        return <span className={n >= q ? 'acn-txt-ok' : 'acn-txt-atencao'}>{n} de {q} serial(is)</span>;
+                        return <span className={n >= q ? 'acn-txt-ok' : 'acn-txt-atencao'}>{n} de {q} linha(s) com serial ou motivo</span>;
                       })()}
                     </div>
                   </div>
                 ) : (<>
                 {!conferencia.length && (
                 <div className="form-group">
-                  <label className="acn-label" htmlFor="alm-seriais">Números de série{ehVendaComposta(modalEmbalagem) && cap.cuidaDoMaterial ? ' (opcional nesta parte)' : ' *'}</label>
+                  <label className="acn-label" htmlFor="alm-seriais">Números de série{cap.telecom ? ' *' : ' (opcional)'}</label>
                   <textarea id="alm-seriais" className="acn-input" rows={2}
                     value={embForm.seriais||''} onChange={e=>setEmbForm((f: ItemE)=>({...f, seriais:e.target.value}))}
                     placeholder="Um por linha" />
@@ -2234,13 +2324,14 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                 {conferencia.length > 0 && (
                   <div id="alm-bloco-separacao">
                     <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={!cap.temEstoque} comSerial={!ehVendaEnvioOp(modalEmbalagem)} opl={modalEmbalagem} setor={setor} mostrarFaltas={tentouConfirmar}
-                      onContar={podeContar ? linha => setContandoNoKit({ linha, opl: modalEmbalagem! }) : undefined} />
+                      onContar={podeContar ? linha => setContandoNoKit({ linha, opl: modalEmbalagem! }) : undefined} exigeSerial={serialExigido.ids} />
+                    {serialExigido.erro && <Faixa tom="erro">Não foi possível conferir quais itens exigem número de série ({serialExigido.erro}). Ao finalizar, o sistema confere de novo.</Faixa>}
                   </div>
                 )}
                 {/* o serial de cada item vai na linha dele (coluna Serial da separação, logo acima); esta caixa é só para serial de algo que NÃO está na lista (e guarda o texto de OPs antigas) */}
                 {conferencia.length > 0 && !ehVendaEnvioOp(modalEmbalagem) && (
                   <div className="form-group">
-                    <label className="acn-label" htmlFor="alm-seriais">Outros números de série (de algo que não está na lista de separação){ehVendaComposta(modalEmbalagem) && cap.cuidaDoMaterial ? ' — opcional' : ' — opcional se já informou nos itens'}</label>
+                    <label className="acn-label" htmlFor="alm-seriais">Outros números de série (de algo que não está na lista de separação) — opcional</label>
                     <textarea id="alm-seriais" className="acn-input" rows={2}
                       value={embForm.seriais||''} onChange={e=>setEmbForm((f: ItemE)=>({...f, seriais:e.target.value}))}
                       placeholder="Um por linha" />
@@ -2458,13 +2549,17 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                 </div>
               ) : (
                 <div className="acn-ajuda">
-                  Informe o número de série de cada equipamento na linha do próprio item (coluna Serial) antes de liberar para o PCP. O produto já sai do Almoxarifado com o serial aplicado.
+                  {cap.telecom
+                    ? 'Informe o número de série de cada equipamento na linha do próprio item (coluna Serial) antes de liberar para o PCP. O produto já sai do Telecom com o serial aplicado.'
+                    : 'Onde o PCP marcou "serial obrigatório", informe o número de série na coluna Serial antes de liberar para o PCP: o produto já sai do Almoxarifado com o serial aplicado.'}
                 </div>
               )}
               <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={!cap.temEstoque} comSerial opl={modalSeriais} setor={setor} mostrarFaltas={tentouConfirmar}
                 onContar={podeContar ? linha => setContandoNoKit({ linha, opl: modalSeriais! }) : undefined}
                 onPedir={!cap.temEstoque ? undefined : (linha) => setPedindoNoKit({ linha, opl: modalSeriais! })}
-                pedidoDaLinha={pedidosDoKit && pedidosDoKit.opId === String(modalSeriais.id) ? (l) => pedidoAbertoDoItem(l, { pedidos: pedidosDoKit.pedidos, demandas: pedidosDoKit.demandas, opId: pedidosDoKit.opId, opl: String(modalSeriais!.opl || '') }) : undefined} />
+                pedidoDaLinha={pedidosDoKit && pedidosDoKit.opId === String(modalSeriais.id) ? (l) => pedidoAbertoDoItem(l, { pedidos: pedidosDoKit.pedidos, demandas: pedidosDoKit.demandas, opId: pedidosDoKit.opId, opl: String(modalSeriais!.opl || '') }) : undefined}
+                exigeSerial={serialExigido.ids} />
+              {serialExigido.erro && <Faixa tom="erro">Não foi possível conferir quais itens exigem número de série ({serialExigido.erro}). Ao confirmar, o sistema confere de novo.</Faixa>}
               {cap.temEstoque && pedidosDoKit?.opId === String(modalSeriais.id) && pedidosDoKit.erro && (
                 <div className="acn-ajuda">Não foi possível conferir o que já foi pedido desta OP ({pedidosDoKit.erro}). Ao pedir, o sistema confere de novo.</div>
               )}
@@ -2473,7 +2568,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                 onMudou={(novo: ItemE) => setModalSeriais((m) => ({ ...m!, pendencias_kit: novo }))} />
               {/* o serial de cada item vai na linha dele (coluna Serial); esta caixa é só para serial de algo que NÃO está na lista (e guarda o texto de OPs antigas) */}
               <div className="form-group">
-                <label className="acn-label" htmlFor="alm-seriais-kit">{conferencia.length ? 'Outros números de série (de algo que não está na lista acima) — opcional' : 'Números de série dos equipamentos instalados *'}</label>
+                <label className="acn-label" htmlFor="alm-seriais-kit">{conferencia.length ? 'Outros números de série (de algo que não está na lista acima) — opcional' : cap.telecom ? 'Números de série dos equipamentos instalados *' : 'Números de série dos equipamentos instalados — opcional'}</label>
                 <textarea id="alm-seriais-kit" autoFocus={!conferencia.length} className="acn-input acn-alm-mono" rows={conferencia.length ? 2 : 3}
                   placeholder="Um por linha ou separados por vírgula. Ex: SN-00123, SN-00124..."
                   value={seriaisKitForm} onChange={e=>setSeriaisKitForm(e.target.value)} />
@@ -2525,8 +2620,12 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
 
       {/* MODAL IMPORTAR SERIAIS EM LOTE — cada linha colada = uma unidade, na ordem /01..NN */}
       {modalKitEnvioLote && (
-        <ModalKitingLoteEnvio base={modalKitEnvioLote.base} ops={modalKitEnvioLote.ops} modelos={modalKitEnvioLote.modelos}
+        <ModalKitingLoteEnvio base={modalKitEnvioLote.base} ops={modalKitEnvioLote.ops} modelos={modalKitEnvioLote.modelos} exigirManuais={cap.telecom || !!modalKitEnvioLote.semMarca}
           onClose={() => setModalKitEnvioLote(null)} onConfirmar={aplicarKitEnvioLote} />
+      )}
+      {modalKitSerialLote && (
+        <ModalKitingLoteEnvio soModelo base={modalKitSerialLote.base} ops={modalKitSerialLote.ops} modelos={modalKitSerialLote.modelos}
+          onClose={() => setModalKitSerialLote(null)} onConfirmar={aplicarKitSerialLote} />
       )}
       {modalDevolver && (
         <ModalDevolverOp opl={modalDevolver} setorOrigem={setor} currentUser={currentUser}
@@ -2548,6 +2647,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                 {modalSeriaisLote.irmaos.length} unidade(s) sem kit ainda. Cole do Excel (Ctrl+C na planilha, Ctrl+V aqui) —
                 cada linha vira o(s) serial(is) de uma unidade, <strong>na ordem abaixo</strong> (não há chassi/placa para
                 casar aqui, então a ordem da lista importa). Uma célula pode ter mais de um serial (separados por vírgula).
+                {cap.cuidaDoMaterial && ' Neste lote o PCP não marcou nenhum item com serial: pode confirmar sem colar nada.'}
               </div>
               <div className="acn-alm-lote-tabela">
                 <table className="acn-tabela acn-densa">
@@ -2576,8 +2676,8 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
             </div>
             <div className="acn-modal-rodape acn-sac-rodape">
               <Botao variante="primario" icone={mdiCheckCircleOutline}
-                onClick={aplicarSeriaisLote} disabled={aplicandoSeriaisLote || (!seriaisLoteTexto.trim() && !(cap.cuidaDoMaterial && modalSeriaisLote.irmaos.every((o: Opl) => ehKitDividido(o))))}>
-                {aplicandoSeriaisLote ? 'Aplicando...' : `Confirmar Kiting 100% (${Math.min(seriaisLoteTexto.split('\n').map(l=>l.trim()).filter(Boolean).length, modalSeriaisLote.irmaos.length)})`}
+                onClick={aplicarSeriaisLote} disabled={aplicandoSeriaisLote || (!seriaisLoteTexto.trim() && cap.telecom)}>
+                {aplicandoSeriaisLote ? 'Aplicando...' : `Confirmar Kiting 100% (${Math.min(seriaisLoteTexto.split('\n').map(l=>l.trim()).filter(Boolean).length || (cap.cuidaDoMaterial ? modalSeriaisLote.irmaos.length : 0), modalSeriaisLote.irmaos.length)})`}
               </Botao>
               <Botao disabled={aplicandoSeriaisLote} onClick={()=>{setModalSeriaisLote(null);setSeriaisLoteTexto('');}}>Cancelar</Botao>
             </div>

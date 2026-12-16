@@ -9,10 +9,11 @@ import { fraseDaCombinacao } from './Retiradas';
 import { SETORES_DE_SEPARACAO } from './SeparacaoEnvio';
 import { caixasDoForm, descricaoDasCaixas, type Caixa } from './VolumesDaEmbalagem';
 import type { Opl } from './OpTipo';
+import { textoDaLinhaDeSerial, type ItemSerial } from './SerialObrigatorio';
 import type { UsuarioLogado } from './UsuarioLogado';
 
-/** Um número de série de um produto vendido (Venda para Envio). */
-export type ItemSerial = { produto: string; serial: string };
+/** Um número de série de um produto vendido (Venda para Envio); a linha sem número leva o motivo (SerialObrigatorio.ts). */
+export type { ItemSerial };
 
 /** O que se lê do formulário da janela, já com os totais das caixas (peso_total, volumes e as medidas do maior volume). */
 export type FormDaEmbalagem = {
@@ -34,7 +35,7 @@ const destinoCurto = (f: FormDaEmbalagem): string => [f.destino_cidade, f.destin
 const observacoesDaCarga = (f: FormDaEmbalagem): string | null => [f.observacoes, descricaoDasCaixas(caixasDoForm(f))].filter(Boolean).join(' · ') || null;   // com mais de um volume, cada um vai descrito para a transportadora cotar
 const fraseDaRetirada = (f: FormDaEmbalagem): string => fraseDaCombinacao({ combinada_para: String(f.retirada_combinada_para || ''), quem_retira: String(f.retirada_quem_retira || '') });
 
-export const textoDosItensSeriais = (itens: ItemSerial[]): string => itens.map(x => `${x.produto}: ${x.serial}`).join('\n');
+export const textoDosItensSeriais = (itens: ItemSerial[]): string => itens.map(x => x.sem_serial && !x.serial ? textoDaLinhaDeSerial(x.produto, '', x.sem_serial) : `${x.produto}: ${x.serial}`).join('\n');
 
 /** As colunas de destino que a embalagem grava na OP (iguais nos dois caminhos: venda simples e venda composta). */
 export function destinoNaOp(f: FormDaEmbalagem) {

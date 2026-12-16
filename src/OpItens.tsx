@@ -15,6 +15,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { confirmar, confirmarRemocao, mostrarAviso } from './Feedback';
 import { lerMarcasDeSerial, gravarMarcaDeSerial } from './SerialDosItens';
+import { ehUnidadeContada, listaDeSeriais, motivoValido, seriaisPrecisos, textoDaLinhaDeSerial } from './SerialObrigatorio';
 import { aoEnterNoCampo, focarPrimeiroSerial } from './LeitorDeSerial';   // Onda 1, 14/12/2026
 import { seriaisRepetidos, estaRepetido } from './AlmoxFila';
 import { imprimirListaDeSeparacao } from './ListaDeSeparacao';
@@ -468,7 +469,7 @@ export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permit
               onChange={e => set(i, { descricao: e.target.value })} />
             {l.item_id && marcas[String(l.item_id)] && (
               <label className={'acn-opit-serial' + (marcas[String(l.item_id)].tem ? ' ligado' : '')}
-                title={marcas[String(l.item_id)].conjunto ? 'O Conjunto Elétrico nunca tem número de série' : 'Este item recebe número de série? Ao marcar, fica gravado no Cadastro de itens (vale para todas as OPs) e o item entra sozinho na lista de seriais do Almoxarifado na Venda para Envio.'}>
+                title={marcas[String(l.item_id)].conjunto ? 'O Conjunto Elétrico nunca tem número de série' : 'Este item recebe número de série? Ao marcar, fica gravado no Cadastro de itens (vale para todas as OPs) e o Almoxarifado passa a ser OBRIGADO a informar o serial de cada peça separada (na Venda para Envio a lista já vem pronta).'}>
                 <input type="checkbox" checked={marcas[String(l.item_id)].tem} disabled={marcas[String(l.item_id)].conjunto || gravandoMarca === String(l.item_id)}
                   aria-label={`Tem número de série: ${l.nome}`} onChange={e => alternarSerial(l, e.target.checked)} /> Serial
               </label>
@@ -521,26 +522,25 @@ export const validarConferencia = (linhas: Livre[]) => {
 // unidade). Fica guardado na própria conferência (kit_conferencia.linhas[].seriais), então "salvar separação" e continuar amanhã não perde nada. O texto de oples.seriais_equipamentos
 // (e-mail ao Fiscal, dossiê e telas antigas leem esse) é montado daqui: uma linha por item ("ITEM: SN1, SN2"). Sobrou uma caixa pequena para os "outros seriais" (de algo que não está na
 // lista); numa OP antiga, o texto de seriais que já existia entra nela inteiro, para nada se perder (kit_conferencia.seriais_outros).
-/** Unidades em que cada peça é uma unidade (e pode ter o seu serial): UN, PC, CJ, KIT, PAR. Metro, quilo e litro não têm um serial por unidade. */
-export const ehUnidadeContada = (u: unknown) => /^(un|und|unid|unidade|pc|pç|pca|peça|peca|cj|conjunto|kit|par)s?\.?$/i.test(String(u ?? '').trim());
-/** "SN1, SN2" ou um por linha → lista sem vazios nem repetidos */
-export const listaDeSeriais = (t: unknown): string[] => [...new Set(String(t ?? '').split(/[\n,;]+/).map(s => s.trim()).filter(Boolean))];
+// 16/12/2026: a regra (e o que conta como unidade) mora em SerialObrigatorio.ts, para o teste não precisar da tela
+export { ehUnidadeContada, listaDeSeriais };
 /** O texto de oples.seriais_equipamentos: uma linha por item com serial, depois os "outros seriais" como foram digitados. */
 export const textoDosSeriais = (linhas: Livre[], outros: unknown = '') => [
-  ...(linhas || []).map(l => { const s = listaDeSeriais(l?.seriais); return s.length ? `${l.nome}: ${s.join(', ')}` : ''; }).filter(Boolean),
+  ...(linhas || []).map(l => textoDaLinhaDeSerial(l?.nome, l?.seriais, l?.sem_serial)).filter(Boolean),
   ...String(outros ?? '').split(/\r?\n/).map(s => s.trim()).filter(Boolean),
 ].join('\n');
 /** Os seriais que não são de um item da lista: os guardados em kit_conferencia.seriais_outros; numa OP em que o texto antigo (uma caixa só) é tudo o que existe, ele inteiro. */
 export const seriaisOutrosDaOp = (opl: Opl) => {
   const reg = opl?.kit_conferencia;
   if (typeof reg?.seriais_outros === 'string') return reg.seriais_outros;
-  const temPorItem = (reg?.linhas || []).some((l: Livre) => String(l?.seriais || '').trim());
+  const temPorItem = (reg?.linhas || []).some((l: Livre) => String(l?.seriais || '').trim() || String(l?.sem_serial || '').trim());
   return temPorItem ? '' : String(opl?.seriais_equipamentos || '');
 };
 export const registroConferencia = (linhas: Livre[], currentUser: UsuarioLogado, emLote = false, outrosSeriais: unknown = '') => ({
   linhas: (linhas || []).map(l => ({
     item_id: l.item_id, codigo: l.codigo, nome: l.nome, unidade: l.unidade, planejado: num(l.planejado), separado: num(l.separado), obs: String(l.obs || '').trim(),
     ...(listaDeSeriais(l.seriais).length ? { seriais: listaDeSeriais(l.seriais).join(', ') } : {}),
+    ...(String(l.sem_serial || '').trim() ? { sem_serial: String(l.sem_serial).trim() } : {}),   // 16/12/2026: o porquê de a peça não ter número
   })),
   // 06/11/2026: `agrupado` diz que o registro tem UMA linha por item (e não uma por linha da BOM, como tinha até então); quem lê o registro antigo soma por item. Só vai a marca
   // quando a lista é mesmo por item, para ela nunca prometer o que não é.
@@ -582,7 +582,7 @@ export const situacaoDaLinha = (l: Livre, saldos: Livre = {}) => {
 // `opl` (27/10/2026): com a OP à mão o cabeçalho ganha o botão "Imprimir lista" (item, código e quantidade a separar — ListaDeSeparacao.ts); `setor` é o nome que sai no papel
 // 15/12/2026 (Almoxarifado, 4.4): `mostrarFaltas` liga o vermelho nos itens em zero sem motivo; a tela o liga DEPOIS de uma tentativa de confirmar o kit (SeparacaoNeutra.ts)
 // 16/12/2026 (Almoxarifado, plano 2.1): `onPedir` põe o botão "Pedir" na linha que ainda falta; `pedidoDaLinha` diz o que já foi pedido dela (o botão some) — PedirItemDoKit.ts
-export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = false, comSerial = false, opl = null, setor = 'Almoxarifado', onContar, mostrarFaltas = false, onPedir, pedidoDaLinha }: { linhas: Livre[]; onChange: (v: Livre[]) => void; saldos?: Livre; semEstoque?: boolean; comSerial?: boolean; opl?: Opl | null; setor?: string; onContar?: (linha: Livre) => void; mostrarFaltas?: boolean; onPedir?: (linha: LinhaDoKit) => void; pedidoDaLinha?: (linha: LinhaDoKit) => string }) {
+export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = false, comSerial = false, opl = null, setor = 'Almoxarifado', onContar, mostrarFaltas = false, onPedir, pedidoDaLinha, exigeSerial }: { linhas: Livre[]; onChange: (v: Livre[]) => void; saldos?: Livre; semEstoque?: boolean; comSerial?: boolean; opl?: Opl | null; setor?: string; onContar?: (linha: Livre) => void; mostrarFaltas?: boolean; onPedir?: (linha: LinhaDoKit) => void; pedidoDaLinha?: (linha: LinhaDoKit) => string; exigeSerial?: ReadonlySet<string> }) {
   // onde cada item fica na prateleira (só no Almoxarifado: o setor sem estoque não usa). Leitura antes do retorno abaixo: gancho não pode ficar depois dele
   const { locais, erro: erroLocais } = useLocaisDosItens((linhas || []).map(l => l.item_id as string | null | undefined), !semEstoque);
   // Onda 1, item 1.8: o leitor repete fácil a mesma peça (aviso na hora), e o cursor já começa no primeiro serial (os ganchos ficam antes do retorno abaixo)
@@ -635,6 +635,12 @@ export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = fal
             const avisoDaLinha = pedeExplicacaoJa(estadoDaSeparacao(l));   // 4.4: só parcial e a mais; o item em zero é neutro
             const st = situacaoDaLinha(l, saldos);
             const travado = st.semSaldo && !marcado;
+            // 16/12/2026: item que o PCP marcou na BOM pede um número por unidade separada (ou "sem número" com o motivo)
+            const marcaSerial = comSerial && !!l.item_id && !!exigeSerial?.has(String(l.item_id));
+            const precisa = marcaSerial ? seriaisPrecisos(l, exigeSerial) : 0;
+            const temSeriais = listaDeSeriais(l.seriais).length;
+            const semNumero = l.sem_serial !== undefined && l.sem_serial !== null;
+            const faltaSerial = mostrarFaltas && precisa > 0 && temSeriais < precisa && !motivoValido(l.sem_serial);
             return (
               <tr key={i} className={[travado ? 'travado' : avisoDaLinha ? 'difere' : '', filha ? 'filha' : ''].filter(Boolean).join(' ') || undefined}>
                 <td className="chk">
@@ -664,8 +670,9 @@ export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = fal
                 </td>
                 {comSerial && (
                   <td className="acn-opit-ser" data-rot="Serial(is)">
-                    <input className="acn-input acn-alm-mono acn-opit-serial" value={l.seriais || ''} aria-label={`Serial de ${l.nome}`}
-                      placeholder={num(l.planejado) > 1 ? 'ex.: SN1, SN2' : 'nº de série, se tiver'}
+                    {marcaSerial && <span className="acn-opit-obrig">serial obrigatório</span>}
+                    <input className={'acn-input acn-alm-mono acn-opit-serial' + (faltaSerial ? ' falta' : '')} value={l.seriais || ''} aria-label={`Serial de ${l.nome}`} aria-required={precisa > 0}
+                      placeholder={num(l.planejado) > 1 ? 'ex.: SN1, SN2' : marcaSerial ? 'nº de série' : 'nº de série, se tiver'}
                       data-enter="serial" onKeyDown={aoEnterNoCampo}
                       onChange={e => set(i, { seriais: e.target.value })}
                       onPaste={e => {
@@ -675,11 +682,22 @@ export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = fal
                         e.preventDefault();
                         set(i, { seriais: [...listaDeSeriais(l.seriais), ...listaDeSeriais(t.replace(/\t/g, ','))].join(', ') });
                       }} />
-                    {listaDeSeriais(l.seriais).length > 1 && (
+                    {precisa > 0 ? (
+                      <span className={'acn-opit-peq' + (temSeriais >= precisa ? '' : faltaSerial ? ' erro' : ' aviso')}>{temSeriais} de {precisa} serial(is)</span>
+                    ) : listaDeSeriais(l.seriais).length > 1 && (
                       // item contado em unidades (UN, PC, CJ…): avisa se o número de seriais não bate com a quantidade; metro, quilo e afins não têm um serial por unidade
                       <span className={'acn-opit-peq' + (ehUnidadeContada(l.unidade) && listaDeSeriais(l.seriais).length !== num(l.planejado) ? ' aviso' : '')}>
                         {listaDeSeriais(l.seriais).length}{ehUnidadeContada(l.unidade) ? ` de ${fmtQ(l.planejado)}` : ''} serial(is)
                       </span>
+                    )}
+                    {marcaSerial && (
+                      <label className="acn-opit-semnum">
+                        <input type="checkbox" checked={semNumero} aria-label={`Sem número de série: ${l.nome}`} onChange={e => set(i, { sem_serial: e.target.checked ? '' : undefined })} /> sem número de série
+                      </label>
+                    )}
+                    {marcaSerial && semNumero && (
+                      <input className={'acn-input acn-opit-semnum-porque' + (mostrarFaltas && !motivoValido(l.sem_serial) ? ' falta' : '')} value={String(l.sem_serial || '')} aria-label={`Por que ${l.nome} está sem número de série`}
+                        placeholder="por que está sem número?" onChange={e => set(i, { sem_serial: e.target.value })} />
                     )}
                     {listaDeSeriais(l.seriais).some(s => estaRepetido(s, repetidos)) && <span className="acn-serial-repetido">serial repetido: {[...new Set(listaDeSeriais(l.seriais).filter(s => estaRepetido(s, repetidos)))].join(', ')}</span>}
                   </td>
@@ -701,7 +719,7 @@ export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = fal
       </div>
       {erroLocais && <div className="acn-ajuda">Não foi possível ler os endereços de prateleira ({erroLocais}). A lista impressa sai sem eles.</div>}
       {linhas.some(l => l.ocorrencias > 1) && <div className="acn-ajuda" data-aviso="itens-juntos">O que aparece mais de uma vez na BOM vem junto, numa linha só, com a quantidade somada (passe o mouse na quantidade para ver de onde veio).</div>}
-      {comSerial && <div className="acn-ajuda">O número de série vai na linha do próprio item (nem todo item tem). Item com mais de uma unidade: um serial por unidade, separados por vírgula; dá para colar uma coluna do Excel.</div>}
+      {comSerial && <div className="acn-ajuda">O número de série vai na linha do próprio item. Onde aparece <strong>serial obrigatório</strong> (o PCP marcou o item), informe um por unidade separada; peça sem número: marque "sem número de série" e escreva o motivo. Item com mais de uma unidade: separados por vírgula; dá para colar uma coluna do Excel.</div>}
     </div>
   );
 }
