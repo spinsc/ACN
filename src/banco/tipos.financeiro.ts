@@ -69,6 +69,8 @@ export type Database = {
       }
       compras_pagamentos: {
         Row: {
+          estorno: boolean
+          rateio: Json | null
           cancelado_em: string | null
           cancelado_motivo: string | null
           cancelado_por_id: string | null
@@ -89,6 +91,8 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          estorno?: boolean
+          rateio?: Json | null
           cancelado_em?: string | null
           cancelado_motivo?: string | null
           cancelado_por_id?: string | null
@@ -108,6 +112,8 @@ export type Database = {
           pedido_id?: string | null
         }
         Update: {
+          estorno?: boolean
+          rateio?: Json | null
           cancelado_em?: string | null
           cancelado_motivo?: string | null
           cancelado_por_id?: string | null
@@ -2982,6 +2988,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      cartao_fatura_fechar: { Args: { p_cartao: string; p_mes: string }; Returns: Json }
       compra_pagamento_cancelar: {
         Args: { p_id: string; p_motivo: string }
         Returns: Json

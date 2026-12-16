@@ -52,7 +52,7 @@ function CamposDoCredor({ apoio, nome, doc, onChange, prefixo }: {
   );
 }
 
-function CamposDoRateio({ apoio, dividir, partes, centavos, onDividir, onPartes, prefixo }: {
+export function CamposDoRateio({ apoio, dividir, partes, centavos, onDividir, onPartes, prefixo }: {
   apoio: ApoioDaConta | null; dividir: boolean; partes: ParteDigitada[]; centavos: number | null; prefixo: string;
   onDividir: (v: boolean) => void; onPartes: (p: ParteDigitada[]) => void;
 }) {

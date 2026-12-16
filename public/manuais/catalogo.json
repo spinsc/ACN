@@ -419,6 +419,10 @@
     "mudancas": [
       {
         "data": "2026-12-16",
+        "texto": "Cartões: fechar a fatura vira um título nas Contas a pagar; a diferença para o PDF entra como linha (inclusive estorno); o gasto à mão pede o centro de custo; a nota paga no cartão sai das Contas a pagar. Sem foto nova."
+      },
+      {
+        "data": "2026-12-16",
         "texto": "Aba nova Cartões: cadastro dos cartões, a fatura de cada mês, o gasto lançado à mão e o que acertar entre as duas empresas. A confirmação da compra passa a perguntar como será pago. Sem foto nova."
       },
       {

@@ -334,10 +334,19 @@ t('P4: as origens novas são aceitas na leitura (uma desconhecida derruba a leit
 });
 t('P4: cada origem tem a sua família (o filtro "Origem")', () => {
   const f = o => C.familiaDaOrigem(o);
-  assert.deepEqual(['nota_parcela', 'nota_sem_parcela', 'nota_dividida', 'avulso', 'conta_fixa', 'terceiro', 'cte_parcela', 'cte_sem_parcela', 'cte_dividida', 'viagem_verba'].map(f),
-    ['nota', 'nota', 'nota', 'conta', 'conta', 'terceiro', 'cte', 'cte', 'cte', 'viagem']);
-  assert.deepEqual(C.FILTROS_DA_ORIGEM.map(o => o.id), ['todas', 'nota', 'conta', 'terceiro', 'cte', 'viagem']);
+  assert.deepEqual(['nota_parcela', 'nota_sem_parcela', 'nota_dividida', 'avulso', 'conta_fixa', 'terceiro', 'cte_parcela', 'cte_sem_parcela', 'cte_dividida', 'viagem_verba', 'cartao_fatura'].map(f),
+    ['nota', 'nota', 'nota', 'conta', 'conta', 'terceiro', 'cte', 'cte', 'cte', 'viagem', 'cartao']);
+  assert.deepEqual(C.FILTROS_DA_ORIGEM.map(o => o.id), ['todas', 'nota', 'conta', 'terceiro', 'cte', 'viagem', 'cartao']);
   assert.equal(C.filtroDaOrigemValido('cte'), true); assert.equal(C.filtroDaOrigemValido('frete'), false);
+});
+t('Cartões C2: a fatura não se reabre, a nota pode ir para o cartão e o cancelamento pelo cartão se explica', () => {
+  const f = tit({ origem: 'cartao_fatura', situacao: 'cancelado', cancelado_origem: 'pessoa', cancelado_em: '2026-12-16T10:00:00Z' });
+  assert.equal(C.podeReabrir(f), false);
+  assert.match(C.textoDoCancelamento(f), /a fatura voltou a ficar aberta/);
+  assert.match(C.textoDoCancelamento(tit({ situacao: 'cancelado', cancelado_origem: 'cartao', cancelado_motivo: 'Paga no cartão (X): vai na fatura.' })), /paga no cartão/);
+  assert.equal(C.podeDizerQueEstaNoCartao(tit({})), true);
+  assert.equal(C.podeDizerQueEstaNoCartao(tit({ programado_para: '2026-12-20' })), false);
+  assert.equal(C.podeDizerQueEstaNoCartao(tit({ origem: 'terceiro' })), false);
 });
 t('P4: o pedido de terceiro, o CT-e e a viagem são lidos; o que não presta vira nulo', () => {
   const x = tit({ origem: 'terceiro', pedido_terceiro: PEDIDO });

@@ -17,13 +17,13 @@ import './cartoes.css';
 
 export const dinheiroBR = (v: number | null | undefined) => (v == null ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 
-export function CamposDoPagamento({ form, onChange, cartoes, empresaDaCompra, verValores, desabilitado = false, soCredito = false }: {
-  form: FormDoPagamento; onChange: (f: FormDoPagamento) => void; cartoes: Cartao[]; empresaDaCompra: string | null; verValores: boolean; desabilitado?: boolean; soCredito?: boolean;
+export function CamposDoPagamento({ form, onChange, cartoes, empresaDaCompra, verValores, desabilitado = false, soCredito = false, semParcelas = false }: {
+  form: FormDoPagamento; onChange: (f: FormDoPagamento) => void; cartoes: Cartao[]; empresaDaCompra: string | null; verValores: boolean; desabilitado?: boolean; soCredito?: boolean; semParcelas?: boolean;
 }) {
   const hoje = hojeISO();
   const set = (parte: Partial<FormDoPagamento>) => onChange({ ...form, ...parte });
   const cartao = cartoes.find(c => c.id === form.cartao_id);
-  const parcelas = Number(form.parcelas);
+  const parcelas = semParcelas ? 1 : Number(form.parcelas);
   const previa = cartao && Number.isInteger(parcelas) && parcelas >= 1 && parcelas <= 48 ? parcelasDaCompra(form.dia_compra, cartao.dia_fechamento, cartao.dia_vencimento, parcelas) : [];
   const valores = verValores ? valoresDasParcelas(Number(form.valor), parcelas) : [];
   return (
@@ -45,9 +45,11 @@ export function CamposDoPagamento({ form, onChange, cartoes, empresaDaCompra, ve
               {cartoes.filter(c => c.ativo).map(c => <option key={c.id} value={c.id}>{nomeDoCartao(c)}</option>)}
             </select>
           </label>
-          <label>Em quantas vezes *
-            <input className="acn-input" type="number" min={1} max={48} step={1} inputMode="numeric" value={form.parcelas} disabled={desabilitado} onChange={e => set({ parcelas: e.target.value })} />
-          </label>
+          {!semParcelas && (
+            <label>Em quantas vezes *
+              <input className="acn-input" type="number" min={1} max={48} step={1} inputMode="numeric" value={form.parcelas} disabled={desabilitado} onChange={e => set({ parcelas: e.target.value })} />
+            </label>
+          )}
           <label>Dia da compra no cartão *
             <input className="acn-input" type="date" max={hoje} value={form.dia_compra} disabled={desabilitado} onChange={e => set({ dia_compra: e.target.value })} />
           </label>

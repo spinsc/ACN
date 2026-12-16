@@ -5,6 +5,10 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Commitado em 16/12, NÃO publicado e com o banco da fatia ainda por aplicar:**
+
+- **Cartões, fatia C2** (neste commit): fechar a fatura vira um título a pagar; diferença para o PDF como linha (estorno também); centro de custo no gasto à mão; a nota de compra paga no cartão sai das Contas a pagar. **Falta, nesta ordem:** aplicar `supabase/sql/cartoes_c2.sql` (ensaio de 21 conferências sem falha, desfeito) e publicar logo em seguida (o site de hoje não manda o centro de custo).
+
 **Publicado em 16/12**, com o OK do Matheus (deploy `35d2117d` e verificação verdes; banco saudável depois):
 
 - **Cartões de crédito, fatia C1** (`452c5166` e `3fbb62ae`): aba **Cartões** no Financeiro, "Como será pago" na confirmação da compra e no Resumo do pedido. Banco aplicado depois de ensaio com 24 conferências sem falha (desfeito). 9 testes de regra e 23 conferências de tela com dados inventados e gravações bloqueadas. **Ninguém usou com dado real; nenhum cartão cadastrado.**
@@ -90,6 +94,7 @@
 
 ## 4. Alertas de banco / deploy
 
+- **Cartões C2 (16/12): código commitado, banco ainda sem a fatia.** Aplicar `supabase/sql/cartoes_c2.sql` e publicar juntos (desfazer: `_reverter`, só antes de haver fatura fechada).
 - **Cartões (16/12):** tabelas `cartoes`, `compras_pagamentos`, `compras_pagamentos_valores` e `compras_pagamentos_parcelas` e três funções aplicadas; no ar (desfazer: `supabase/sql/cartoes_c1_reverter.sql`, **apaga o que foi lançado**).
 - **Veículos (16/12):** tabelas `fiscal_veiculo_registros` e `fiscal_notas_retornos`, três funções e um gatilho em `fiscal_arquivos` aplicados (desfazer: `supabase/sql/fiscal_veiculos_remessa_reverter.sql`, **apaga o que foi registrado à mão**). No ar desde 16/12.
 - **Sobra de OP (16/12):** funções `estoque_sobras_de_op` e `estoque_sobra_decidir` aplicadas (desfazer: `supabase/sql/estoque_sobra_de_op_reverter.sql`, só antes de haver devolução em uso). A entrada usa o motivo `kiting` de propósito: é o que a baixa do kit conta.
