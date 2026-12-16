@@ -72,7 +72,7 @@ export default function CartoesTela({ currentUser }: { currentUser: UsuarioLogad
           {meses.map(m => <option key={m} value={m}>Fatura de {nomeDoMes(m)}</option>)}
         </select>
         <Chips rotulo="Empresa" ativo={empresa} onChange={setEmpresa} itens={[...OPCOES_DO_FILTRO_DE_EMPRESA]} />
-        {cuida && <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => setAvulso(true)}>Lançar gasto no cartão</Botao>}
+        {cuida && ver && <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => setAvulso(true)}>Lançar gasto no cartão</Botao>}
         <Botao pequeno icone={mdiCreditCardOutline} onClick={() => setCadastro(true)}>Cartões cadastrados</Botao>
         <Botao pequeno icone={mdiRefresh} onClick={() => void ler()} disabled={lendo}>{lendo ? 'Lendo…' : 'Atualizar'}</Botao>
         <Botao pequeno icone={mdiDownload} onClick={() => void planilha()} disabled={!faturas.length}>Planilha</Botao>
