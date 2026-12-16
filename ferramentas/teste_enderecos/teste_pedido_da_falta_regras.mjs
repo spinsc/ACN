@@ -43,10 +43,22 @@ confere('o pedido leva a OP, o prazo da OP e a prioridade "OP parada"', () => {
   assert.equal(d.opl, 'A9841.2612'); assert.equal(d.prazo, '2026-12-30'); assert.equal(d.prioridade, 'OP parada');
   assert.equal(d.titulo, 'Falta para a OP A9841.2612 — ZZ CONECTOR');
 });
+confere('"OP parada" só com carro (chegou ou previsto) ou prazo (PCP 5.2, D11)', () => {
+  assert.equal(P.temCarroOuPrazo({ data_prevista_entrega: '2026-12-30' }), true);
+  assert.equal(P.temCarroOuPrazo({ veiculo_chegou_em: '2026-12-10T11:00:00+00:00' }), true);
+  assert.equal(P.temCarroOuPrazo({ data_chegada_veiculo: '2026-12-22' }), true);
+  assert.equal(P.temCarroOuPrazo({ data_prevista_entrega: null, veiculo_chegou_em: '', data_chegada_veiculo: null }), false);
+  assert.equal(P.temCarroOuPrazo({ data_chegada_veiculo: '2026-02-30' }), false); assert.equal(P.temCarroOuPrazo(null), false);
+  for (const op of [{ opl: 'A1.2612', veiculo_chegou_em: '2026-12-10T11:00:00+00:00' }, { opl: 'A1.2612', data_chegada_veiculo: '2026-12-22' }])
+    assert.equal(P.dadosDaRequisicaoDaFalta({ op, item: ITEM }).prioridade, 'OP parada');
+  const semNada = P.dadosDaRequisicaoDaFalta({ op: { opl: 'A1.2612' }, item: ITEM });
+  assert.equal(semNada.prioridade, ''); assert.equal(semNada.opl, 'A1.2612'); assert.equal(semNada.titulo, 'Falta para a OP A1.2612 — ZZ CONECTOR');
+  assert.match(semNada.observacoes, /ainda não tem carro nem prazo, por isso o pedido vai sem a prioridade "OP parada"/);
+});
 confere('a observação diz que foi automático, qual OP e cliente, a prioridade e o prazo', () => {
   const o = P.dadosDaRequisicaoDaFalta({ op: OP, item: ITEM }).observacoes;
   assert.match(o, /aberta automaticamente pelo controle de estoque — ninguém digitou/);
-  assert.match(o, /falta para a OP A9841\.2612 \(ZZCLIENTE\)/); assert.match(o, /"OP parada"/); assert.match(o, /dia da entrega da OP \(30\/12\/2026\)/);
+  assert.match(o, /falta para a OP A9841\.2612 \(ZZCLIENTE\)/); assert.match(o, /a OP tem carro ou prazo, por isso a prioridade é "OP parada"/); assert.match(o, /dia da entrega da OP \(30\/12\/2026\)/);
 });
 confere('OP sem data de entrega: pedido sem prazo, e a observação diz', () => {
   const d = P.dadosDaRequisicaoDaFalta({ op: { opl: 'A1.2612', data_prevista_entrega: null }, item: ITEM });

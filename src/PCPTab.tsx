@@ -43,6 +43,9 @@ import { gravarSeAindaEstiver, gravarHistoricoDaOp, type RespostaDaGravacao, typ
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { MenuAcoes, Botao, Faixa, Selo, Chips, diaBR, hojeISO, type Familia } from './Interface';
 import Icone from './Icone';
+import { PreviaDoKitingTela } from './PreviaDoKitingTela';
+import { lerPreviaDoKiting } from './PreviaDoKitingDados';
+import { demandaAbertaDoItem, vaiSerPedidoSozinho, type Previa } from './PreviaDoKiting';
 import {
   mdiClipboardTextOutline, mdiCogOutline, mdiCancel, mdiPackageVariantClosed, mdiWrenchOutline, mdiToolboxOutline, mdiTrayArrowUp, mdiEyeOutline, mdiPlus, mdiArrowULeftTop, mdiLinkVariant, mdiFactory, mdiChevronUp, mdiChevronDown, mdiCheckCircleOutline, mdiCheckboxMarkedOutline, mdiCheckboxBlankOutline, mdiClockOutline,
 } from '@mdi/js';
@@ -568,6 +571,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [fabPedidos, setFabPedidos] = useState(new Set());
   const [pinturaKiting, setPinturaKiting] = useState({ pintura: false, pintura_tipo: '' });
   const [procurandoFab, setProcurandoFab] = useState(false);   // 0.3 (Onda 0 do PCP): a sugestão do que se fabrica aqui chega depois de a janela abrir
+  const [previaKiting, setPreviaKiting] = useState<Previa | { erro: string } | null>(null);
+  const vezDaPrevia = useRef(0);
   const abrirKiting = async (ops: Opl[], grupo: GrupoDeLote | null = null) => {
     if (!ops.length) { mostrarAviso('Nenhuma unidade deste lote está aguardando a liberação do kiting.', 'atencao'); return; }
     if (await barradaPorPausa(ops)) return;
@@ -588,6 +593,12 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     setPinturaKiting({ pintura: false, pintura_tipo: '' });
     setModalKiting({ ops, grupo });
     setProcurandoFab(true);
+    // 5.2: a prévia do que o sistema vai pedir sozinho; resposta de uma janela já fechada é jogada fora
+    const vez = ++vezDaPrevia.current;
+    setPreviaKiting(null);
+    lerPreviaDoKiting(ops.map((o: Opl) => String(o.id)))
+      .catch((e: unknown) => ({ erro: explicarErroDoBanco(e) }))
+      .then(p => { if (vez === vezDaPrevia.current) setPreviaKiting(p); });
     try {
       const { achados, origem } = await sugerirFabricacao(ops);
       if (achados.length) setSugestaoFab({ achados, origem });
@@ -1251,6 +1262,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
               <div className="acn-ajuda">
                 {modalKiting.ops.length > 1 ? `${modalKiting.ops.length} unidades vão` : 'A OP vai'} para o Almoxarifado separar o kit.
               </div>
+              {previaKiting && <PreviaDoKitingTela previa={previaKiting} />}
               {procurandoFab && !sugestaoFab && <div className="acn-ajuda" data-teste="procurando-fabricacao">Procurando o que desta OP é fabricado aqui dentro…</div>}
               {sugestaoFab && (
                 <div className="acn-quadro">
@@ -1291,6 +1303,12 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                       <span>
                         <span className="acn-pcp-setor">{a.setor}</span> · {a.nome}
                         <span className="acn-ajuda"> — {a.quantidade}{modalKiting.ops.length > 1 ? ' por OP' : ''}</span>
+                        {(() => {
+                          if (!previaKiting || 'erro' in previaKiting) return null;
+                          const aberta = demandaAbertaDoItem(previaKiting, String(a.item_id), modalKiting.ops.map((o: Opl) => String(o.id)));
+                          if (aberta) return <> <Selo familia="erro" ponto={false}>já tem demanda aberta: {aberta}</Selo></>;
+                          return vaiSerPedidoSozinho(previaKiting, String(a.item_id)) ? <> <Selo familia="erro" ponto={false}>o sistema já vai pedir: não precisa marcar</Selo></> : null;
+                        })()}
                       </span>
                     </label>
                   ))}

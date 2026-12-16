@@ -9,7 +9,7 @@
 import React, { useState, useEffect } from 'react';
 import { bancoCompras as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
-import { ehPedidoDeFaltaDeOp, PRIORIDADE_OP_PARADA } from './PedidoDaFaltaDaOp';
+import { ehPedidoDeFaltaDeOp, PRIORIDADE_OP_PARADA, prioridadeDoPedido } from './PedidoDaFaltaDaOp';
 import { Botao, Selo, Faixa } from './Interface';
 import { ModalSolicitarCompra } from './SolicitacaoCompra';
 import { ehAdminOuGerente } from './utils/permissoes';
@@ -17,7 +17,7 @@ import Icone from './Icone';
 import { mdiCartOutline, mdiClose } from '@mdi/js';
 import type { Livre } from './LivreTipos';
 
-const COLUNAS = 'id,numero_pedido,descricao_material,status_compra,fornecedor,prazo_entrega,data_prevista_recebimento,comprador_nome,valor_compra,data_criacao,criado_por_nome,vinculo_tipo,vinculo_id,opl';
+const COLUNAS = 'id,numero_pedido,descricao_material,status_compra,fornecedor,prazo_entrega,data_prevista_recebimento,comprador_nome,valor_compra,data_criacao,criado_por_nome,vinculo_tipo,vinculo_id,opl,observacoes_compra';
 const diaBR = (d: string) => !d ? '' : /^\d{4}-\d{2}-\d{2}/.test(String(d)) ? String(d).slice(0, 10).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
 const reais = (v: unknown) => (v == null || v === '' || Number.isNaN(Number(v))) ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 export const usuarioAtual = () => { try { return JSON.parse(localStorage.getItem('user') || '{}') || {}; } catch { return {}; } };
@@ -92,7 +92,7 @@ export function QuadroComprasLigadas({ vinculoTipo, vinculoId, descricao, titulo
             <thead><tr><th>Pedido</th><th>O que foi pedido</th><th>Andamento</th><th>Prazo</th><th className="acn-dir">Valor</th></tr></thead>
             <tbody>{estado.lista.map((c: Livre) => (
               <tr key={c.id}>
-                <td className="acn-forte">{c.numero_pedido || '—'}{ehPedidoDeFaltaDeOp(c) && <div><Selo familia="erro" ponto={false} title="Pedido aberto pelo controle de estoque porque faltava material para esta OP">{PRIORIDADE_OP_PARADA}</Selo></div>}<div className="acn-fraco">{diaBR(c.data_criacao)}{c.criado_por_nome ? ' · ' + c.criado_por_nome : ''}</div></td>
+                <td className="acn-forte">{c.numero_pedido || '—'}{ehPedidoDeFaltaDeOp(c) && prioridadeDoPedido(c.observacoes_compra) === PRIORIDADE_OP_PARADA && <div><Selo familia="erro" ponto={false} title="Pedido aberto pelo controle de estoque porque faltava material para esta OP">{PRIORIDADE_OP_PARADA}</Selo></div>}<div className="acn-fraco">{diaBR(c.data_criacao)}{c.criado_por_nome ? ' · ' + c.criado_por_nome : ''}</div></td>
                 <td className="acn-texto-longo">{String(c.descricao_material || '').split('\n')[0] || '—'}</td>
                 <td><Selo familia={familiaDoStatus(c.status_compra)} ponto={false}>{c.status_compra || 'Pendente'}</Selo>{c.fornecedor && <div className="acn-fraco">{c.fornecedor}</div>}{c.status_compra === 'Comprado' && c.data_prevista_recebimento && <div className="acn-fraco">chega {diaBR(c.data_prevista_recebimento)}</div>}</td>
                 <td>{diaBR(c.prazo_entrega) || '—'}</td>

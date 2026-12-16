@@ -25,6 +25,7 @@ import { mdiPuzzleOutline, mdiPackageVariantClosed, mdiCurrencyUsd, mdiCheck, md
 import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import { diaDoPrazo, temCarroOuPrazo } from './PedidoDaFaltaDaOp';
 
 // Fabricação interna: cada setor fabricante tem a sua categoria de produto
 // (os modelos ficam em Produtos e mercadorias, com a estrutura de cada um)
@@ -535,6 +536,9 @@ export async function gerarDemandasFabricacao({ valor, ops, origem, currentUser,
   const vinculos = ops.map(o => ({ tipo: 'op', id: String(o.id), descricao: `${o.opl} — ${o.cliente_nome || o.modelo || ''}`.replace(/ — $/, '') }));
   const base = ops.length > 1 ? String(ops[0].opl || '').replace(/\/\d+$/, '') : ops[0]?.opl;
   const quem = origem.startsWith('engenharia') ? 'Engenharia' : 'PCP';
+  // 5.2 (16/12/2026, D11): a fabricação leva o prazo mais próximo das OPs e sobe para "Alta" quando alguma tem carro ou prazo
+  const prazoDaDemanda = ops.map(o => diaDoPrazo(o.data_prevista_entrega)).filter(Boolean).sort()[0] || null;
+  const prioridadeDaDemanda = ops.some(o => temCarroOuPrazo(o)) ? 'Alta' : 'Média';
   const criadas: string[] = [];
   const falhas: string[] = [];
   for (const setor of SETORES_FABRICACAO) {
@@ -546,7 +550,7 @@ export async function gerarDemandasFabricacao({ valor, ops, origem, currentUser,
     if (!itens.length) continue;
     const titulo = `${setor === 'Chicotes' ? 'Chicotes' : 'Serralheria'} — ${base}${ops.length > 1 ? ` (${ops.length} OPs)` : ''}`;
     const { error } = await supabase.from('demandas_avulsas').insert([{
-      setor, titulo, status: 'Pendente', prioridade: 'Média',
+      setor, titulo, status: 'Pendente', prioridade: prioridadeDaDemanda, prazo: prazoDaDemanda,
       descricao: `Aberta pela ${quem} ao ${origem.endsWith('kiting') ? 'liberar o kiting' : 'liberar a BOM'}.${obs ? ' ' + obs : ''}`,
       itens, informacoes: [], etapas: [], origem,
       // pintura é coisa de peça de serralheria; o Chicotes não usa

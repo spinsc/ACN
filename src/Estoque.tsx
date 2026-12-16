@@ -20,7 +20,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
 import { confirmarRemocao } from './Feedback';
-import { bancoAlmoxarifado as supabase } from './banco';
+import { bancoAlmoxarifado as supabase, bancoDemandas } from './banco';
 import { CelulaDoLocal } from './LocalDeEstoqueTela';   // 14/12/2026
 import { ModalCargaDeSaldo } from './CargaDeSaldoTela';   // 14/12/2026
 import { ModalListaDeContagem } from './ListaDeContagemTela';   // 14/12/2026
@@ -31,7 +31,8 @@ import { centroSugerido, faltaNaRetirada, nomeDeQuemRetirou, CODIGO_USO_GERAL, O
 import { ehAdminOuGerente } from './utils/permissoes';
 import { combinaBusca, buscarPorPalavras } from './SearchUtils';
 import { lerValorDigitado } from './LerValor';
-import { quantidadeDoPedidoDaOp } from './PedidoDaOp';
+import { quantidadeDoPedidoDaOp, necessidadeDeReposicao } from './PedidoDaOp';
+export { necessidadeDeReposicao };
 import { COMPRA_ENCERRADA, dadosDaRequisicaoDaFalta } from './PedidoDaFaltaDaOp';
 import { confirmar, mostrarAviso } from './Feedback';
 import { criarRequisicaoCompra } from './ComprasFluxo';
@@ -123,6 +124,17 @@ export async function reposicaoEmAberto(item: ItemCadastro, op?: Opl | null): Pr
       .not('status_compra', 'in', `(${COMPRA_ENCERRADA.map(s => `"${s}"`).join(',')})`);
     if (erroDaOp) return { erro: `não foi possível conferir as compras da OP (${erroDaOp.message})` };
     if (daOp?.length) return { caminho: 'compra', referencia: daOp[0].numero_pedido, status: daOp[0].status_compra };
+  }
+
+  // 5.2 (16/12/2026): a demanda que o PCP abriu à mão para a fabricação desta OP ("Fabricação interna" no kiting ou na BOM) também é material a caminho
+  if (op?.id) {
+    const { data: aMao, error: erroAMao } = await bancoDemandas.from('demandas_avulsas')
+      .select('titulo,status,setor')
+      .contains('vinculos', JSON.stringify([{ tipo: 'op', id: String(op.id) }]))
+      .contains('itens', JSON.stringify([{ item_id: String(item.id) }]))
+      .not('status', 'in', `(${FABRICACAO_ENCERRADA.map(s => `"${s}"`).join(',')})`);
+    if (erroAMao) return { erro: `não foi possível conferir as demandas de fabricação da OP (${erroAMao.message})` };
+    if (aMao?.length) return { caminho: 'fabricacao', referencia: aMao[0].titulo || aMao[0].setor, status: aMao[0].status };
   }
 
   let qf = supabase.from('demandas_setoriais')
@@ -359,35 +371,6 @@ export async function garantirRequisicaoReposicao({ item, quantidade, saldo, res
  *
  * Só abre o que falta: item que já tem compra ou fabricação a caminho é pulado.
  */
-/**
- * Quanto pedir de um item, olhando o DISPONÍVEL — não o que está na prateleira.
- *
- * A diferença é o coração da Etapa 4. Um item com 20 na prateleira e 20 já
- * prometidos a OPs tem disponível zero: está sem material, por mais que o saldo
- * diga 20. Antes disso a conta usava o saldo físico e o item aparecia "ok".
- *
- * A quantidade NÃO é limitada pelo ideal. Um lote de 90 carros precisa dos 90,
- * mesmo que o ideal de prateleira seja 30 — repor até o ideal é o piso, não o
- * teto (regra do usuário em 25/09/2026).
- */
-export function necessidadeDeReposicao({ saldo, reservado, minimo, ideal }: { saldo?: Qtd; reservado?: Qtd; minimo?: Qtd; ideal?: Qtd }) {
-  const disponivel = num(saldo) - num(reservado);
-  const min = num(minimo);
-  const alvo = num(ideal) > 0 ? num(ideal) : min;
-
-  // O que falta AGORA para dar conta do que já foi prometido às OPs. Esta é a
-  // parte urgente: tem carro esperando.
-  const faltaOp = disponivel < 0 ? Math.ceil(-disponivel) : 0;
-
-  // O que falta para a prateleira voltar ao ideal DEPOIS de atendidas as OPs.
-  // Parte de zero quando o disponível está negativo, porque as OPs vão levar
-  // tudo que existe.
-  const sobraria = Math.max(0, disponivel);
-  const reposicao = (min > 0 && sobraria <= min) ? Math.max(0, Math.ceil(alvo - sobraria)) : 0;
-
-  return { disponivel, faltaOp, reposicao, precisa: faltaOp > 0 || reposicao > 0 };
-}
-
 /** Campos do item que o caminho dos dois estados (pronta e bruta) precisa. A varredura e a reserva da OP não os liam: um item guardado nos dois
  *  estados caía no pedido de compra comum — a peça que a fábrica manda fazer era pedida a um fornecedor (regra de 28/09/2026, ver conferirDoisEstados). */
 const CAMPOS_DOIS_ESTADOS = 'estoque_atual,tem_inacabado,estoque_inacabado,inacabado_minimo,inacabado_ideal,servico_acabamento,servico_bruto';
@@ -564,7 +547,8 @@ export async function reservaDaOp(oplId: string) {
 
 /** Linhas da BOM da OP que apontam para item sob controle. */
 async function linhasControladasDaOp(oplId: string) {
-  const { data: op, error: erroOp } = await supabase.from('oples').select('id,opl,bom_itens').eq('id', oplId).maybeSingle();
+  // 5.2 (16/12/2026): o prazo, o carro e o cliente vão junto — sem eles o pedido automático da falta saía sem prazo (defeito achado ao montar a prévia do kiting)
+  const { data: op, error: erroOp } = await supabase.from('oples').select('id,opl,bom_itens,cliente_nome,data_prevista_entrega,data_chegada_veiculo,veiculo_chegou_em').eq('id', oplId).maybeSingle();
   // 7.x: leitura recusada da OP ou do cadastro virava "nada sob controle nesta OP" e a reserva simplesmente não acontecia, sem aviso
   if (erroOp) return { op: null, linhas: [], erro: `não foi possível ler a lista de material da OP (${erroOp.message})` };
   const linhas = Array.isArray(op?.bom_itens) ? op.bom_itens : [];
