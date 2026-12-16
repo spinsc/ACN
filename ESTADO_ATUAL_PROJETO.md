@@ -13,6 +13,7 @@
 
 - **Telecom, Salvar separação sem baixa** (`3740ee08`): o botão dava baixa no estoque no Telecom; agora não dá, e o histórico e as frases dizem Telecom. Nenhuma OP tinha sido afetada (conferido no banco).
 - **Almoxarifado 6.7, duas primeiras partes** (`b8cec2b1` e `e4934505`; nada muda na tela): a diferença entre os setores em `CapacidadesDoSetor.ts` e o histórico da OP em `AlmoxarifadoHistorico.ts`.
+- **Almoxarifado 6.7, terceira parte** (`15a1b5b7`; nada muda na tela): o que o **Embalar e enviar** grava (etapa seguinte, remessa, frete, recados) é calculado em `PlanoDaEmbalagem.ts`. Tela antiga e nova comparadas em cinco casos com gravações bloqueadas. **Ninguém embalou com a tela nova em dado real.**
 
 **Publicado em 16/12**, com o OK do Matheus (deploy `35d2117d` e verificação verdes; banco saudável depois):
 
