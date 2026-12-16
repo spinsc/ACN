@@ -58,7 +58,7 @@
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. PCP/CQ: conferir que não sobrou OP em "Aguardando CQ" (quem estava com a tela antiga aberta ainda pode mandar uma até atualizar); depois construir o 5.2 e o 4.6 (PLANO_PCP, respostas de 16/12 na seção 7).
+1. PCP/CQ: as 6 OPs do CQ foram movidas em 16/12; conferir que não sobrou outra em "Aguardando CQ" (tela antiga aberta ainda manda até atualizar); depois construir o 5.2 e o 4.6 (PLANO_PCP, respostas de 16/12 na seção 7).
 2. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
 3. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano.
 4. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
