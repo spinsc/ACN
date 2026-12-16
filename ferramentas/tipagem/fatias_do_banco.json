@@ -210,6 +210,7 @@
       "op_acompanhamentos",
       "op_remessa_complementos",
       "op_remessas",
+      "op_retiradas",
       "oples",
       "pcp_aprovacoes_fretes",
       "pcp_cotacoes_fretes",
@@ -224,6 +225,9 @@
     ],
     "funcoes": [
       "op_pausar",
+      "op_retirada_cancelar",
+      "op_retirada_combinar",
+      "op_retirada_registrar",
       "op_retomar",
       "op_saidas_conjuntas_ler",
       "op_saida_conjunta_candidatas",

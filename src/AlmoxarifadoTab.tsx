@@ -34,6 +34,7 @@ import { resumoDoSinalDeEstoque, type FaltaNoEstoque } from './SinalDeEstoque';
 import { lerAguardandoDasOps } from './PedidoDaFaltaDaOpDados';
 import { textoDoAguardando, type Aguardando } from './PedidoDaFaltaDaOp';
 import { avisarDaFalta } from './FaltaDeMaterialAviso';
+import { avisarLogisticaDoFrete } from './FreteNovoAvisoDados';   // 4.5 (15/12/2026)
 import { textoDaFalta, type TipoDaFalta } from './FaltaDeMaterial';   // Onda 2 (2.1 e 2.2), 15/12/2026
 import { vaiDiretoAoTelecom, nasceuDiretoNoTelecom, terminaNoComercialSemFrete, statusDepoisDoKit } from './RadioSemVeiculo';   // 01/12/2026
 import { ehOpDeGarantia } from './FluxoEntrega';   // 11/12/2026: OP de garantia (material sem cobrança, sem serial obrigatório)
@@ -45,6 +46,9 @@ import { lerRemessas, lerRemessasAtivasDe, saldoDeUnidades, unidadesDaOp, proxim
   lerComplementos, lerComplementosAtivosDe, pendenteDaOp, textoDoPendente, diasComPendencia, PRAZO_PENDENCIA_ENVIO_DIAS } from './Remessas';
 import ComplementoDeRemessa from './ComplementoDeRemessa';
 import { CampoFotosDoEnvio, enviarFotosDoEnvio } from './FotosDoEnvio';
+import { CamposDaRetiradaDoFob } from './RetiradasTela';   // 4.6 (15/12/2026): coleta combinada e carga retirada do FOB
+import { abrirRetiradaDoFob } from './RetiradasDados';
+import { erroDaCombinacao, fraseDaCombinacao } from './Retiradas';
 import { formatarCep, soDigitosCep, cepComFormatoValido, consultarCep } from './Cep';
 import { faltasDoEndereco, avisarComercialDoEndereco } from './EnderecoDoComercial';
 import { caixaVazia, caixasDoForm, formComTotais, validarCaixas, descricaoDasCaixas } from './VolumesDaEmbalagem';
@@ -436,6 +440,12 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     if (error) mostrarAviso(`O recado ao andamento da OP ${o.opl} não foi gravado (${explicarErroDoBanco(error)}); avise o vendedor por outro meio.`, 'atencao');
   };
 
+  /** 4.5 (15/12/2026): o pedido de frete abriu, então a Logística é avisada na caixa de Menções (quem recebe e o texto: FreteNovoAviso.ts). Falha do aviso nunca desfaz o pedido: vira aviso na tela. */
+  const avisarLogisticaDoFreteNovo = async (op: Opl, payload: Record<string, unknown>, remessa: number | null) => {
+    const r = await avisarLogisticaDoFrete({ op, usuario: currentUser, setorOrigem: setor, carga: { volumes: payload.quantidade_volumes, pesoKg: payload.peso_total, destino: payload.destino, dataPrevista: payload.data_prevista, remessa } });
+    if (r.erro) mostrarAviso(`O pedido de frete da OP ${op.opl} abriu, mas a Logística não foi avisada: ${r.erro}`, 'atencao');
+  };
+
   /** Onda 0, item 0.4: tenta de novo abrir o pedido de frete que não abriu. Antes de inserir, confere se ele não abriu mesmo (resposta perdida): nunca abre dois. */
   const abrirFreteDeNovo = (f: FretePorAbrir) => rodarUmaVez(trava, 'frete-' + f.opId, async () => {
     const { data: jaTem, error: erroConf } = await supabase.from('pcp_fretes').select('id').eq('vinculo_id', f.opId).eq('vinculo_desc', String(f.payload.vinculo_desc ?? '')).neq('status', 'Cancelado').limit(1);
@@ -450,6 +460,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
         return;
       }
       freteId = data[0].id;
+      await avisarLogisticaDoFreteNovo({ id: f.opId, opl: f.numeroOp }, f.payload, f.numeroRemessa);
     }
     if (f.remessaId) {
       const { error: erroLig } = await supabase.from('op_remessas').update({ frete_id: freteId }).eq('id', f.remessaId);
@@ -628,6 +639,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       // Comercial. Quando a OP chega aqui sem resposta, é aqui que ela é dada
       // — antes seguia calada como CIF (regra do usuário em 24/09/2026).
       frete_responsavel: opl.frete_responsavel || '',
+      // 4.6: no FOB, o dia combinado para o cliente retirar e quem retira (os dois opcionais)
+      retirada_combinada_para: '', retirada_quem_retira: '',
       observacoes: '',
     };
     setEmbForm(formInicial);
@@ -653,6 +666,16 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     if (embalagemJaMexida(caixasDoForm(embForm)) && !await confirmar('Já há volumes digitados nesta janela.\n\nSubstituir pelos da embalagem da OP ' + ultimaEmb.opl + '?')) return;
     setEmbForm((f) => ({ ...f, caixas: caixasParaRepetir(ultimaEmb) }));
   };
+
+  /** 4.6 (15/12/2026): a embalagem do FOB acabou de ser gravada: abre a linha "aguardando retirada" (com o dia e quem retira, se digitados). Nunca desfaz a embalagem: a falha vira aviso vermelho. */
+  const abrirRetiradaDoFobNaEmbalagem = async (o: Opl, f: ItemE, remessaId: string | null, volumes: number | null) => {
+    const falha = await abrirRetiradaDoFob(
+      { opl_id: String(o.id), remessa_id: remessaId },
+      { combinada_para: String(f.retirada_combinada_para || ''), quem_retira: String(f.retirada_quem_retira || ''), volumes_embalados: volumes && volumes >= 1 ? String(volumes) : '' },
+    );
+    if (falha) mostrarAviso(`A embalagem da OP ${o.opl} foi gravada, mas não consegui abrir o registro de retirada pelo cliente. Motivo: ${falha.replace(/\.$/, '')}. Avise a TI: a retirada não vai aparecer em Fretes › Retiradas.`, 'erro');
+  };
+  const fraseDaRetiradaDoFob = (f: ItemE): string => fraseDaCombinacao({ combinada_para: String(f.retirada_combinada_para || ''), quem_retira: String(f.retirada_quem_retira || '') });
 
   /** A OP FOB da saída conjunta acabou de ser embalada (a embalagem já está gravada): avisa o banco, que a deixa esperando o grupo, ou solta o grupo inteiro se era a última.
    *  Devolve a frase para quem embalou. Se o banco recusar, a OP fica com o kit fechado e o botão "CONCLUIR NA SAÍDA CONJUNTA" da fila tenta de novo. */
@@ -782,6 +805,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const { data: freteCriado, error } = freteComCliente ? { data: null, error: null } : await supabase.from('pcp_fretes').insert([payloadFrete]).select('id');
     // 0.4: a OP já andou para a cotação; se o pedido não abriu, fica a faixa vermelha com "Tentar de novo"
     if (error) setFretesPorAbrir(l => [...l.filter(x => x.opId !== String(opl!.id)), { opId: String(opl!.id), numeroOp: opl!.opl, payload: payloadFrete, remessaId: null, numeroRemessa: null, motivo: explicarErroDoBanco(error) }]);
+    else if (freteCriado?.[0]?.id) await avisarLogisticaDoFreteNovo(opl!, payloadFrete, null);
+    if (freteComCliente) await abrirRetiradaDoFobNaEmbalagem(opl!, f, null, volumesTotal);   // 4.6
     {
       const CHAVES = ['destino_cep', 'destino_cidade', 'destino_uf', ...CAMPOS_ENDERECO.map(c => c.campo)];
       const norm = (k: string, v: unknown) => (k === 'destino_cep' ? String(v ?? '').replace(/\D/g, '') : String(v ?? '').trim());
@@ -799,7 +824,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     }
     logChange({ module: modulo, entityType: 'oples', entityId: opl!.id, changeType: 'UPDATE', oldRow: { envio_partes: opl!.envio_partes }, newRow: { envio_partes: partes }, user: currentUser });
     await registrarRecado(`Última parte embalada (${setor}): ${volumesTotal || 1} volume(s) no total, ${fmtN(pesoTotal)} kg, destino ${destinoTxt}. ${descCaixas}. `
-      + (freteComCliente ? 'Frete por conta do cliente (FOB) — liberado direto para o Comercial.' : 'Solicitação de frete único aberta para a Logística cotar.'), 'Embalagem e frete único');
+      + (freteComCliente ? 'Frete por conta do cliente (FOB) — liberado direto para o Comercial.' + (fraseDaRetiradaDoFob(f) ? ' ' + fraseDaRetiradaDoFob(f) : '') : 'Solicitação de frete único aberta para a Logística cotar.'), 'Embalagem e frete único');
     await subirFotosDoEnvio(opl, `Parte do ${setor}`);
     const fraseDoGrupo = seguraNoGrupo ? await avisarEmbaladaNoGrupo(opl!) : '';
     setSalvandoEmb(false);
@@ -908,6 +933,11 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       if (primeira.via === 'alert') alert(primeira.mensagem); else mostrarAviso(primeira.mensagem, primeira.via);
       irParaPasso(primeira.bloco, primeira.alvo);
       return;
+    }
+    // 4.6: os dois campos do FOB são opcionais, mas um dia fora do que o banco aceita não pode ser descoberto depois de a embalagem estar gravada
+    if (f.frete_responsavel === 'FOB' && !jaSaiu) {
+      const eRet = erroDaCombinacao({ combinada_para: String(f.retirada_combinada_para || ''), quem_retira: String(f.retirada_quem_retira || '') }, Date.now());
+      if (eRet) { mostrarAviso(eRet, 'atencao'); irParaPasso('destino', 'ret-fob-quando'); return; }
     }
     setSalvandoEmb(true);
     const cepConferido = await consultarCep(f.destino_cep);
@@ -1060,6 +1090,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const { data: freteCriado, error } = semPedidoDeFrete ? { data: null, error: null } : await supabase.from('pcp_fretes').insert([payloadFrete]).select('id');
     // 0.4: a OP já andou para a cotação; se o pedido não abriu, fica a faixa vermelha com "Tentar de novo" (e não só um aviso que some)
     if (error) setFretesPorAbrir(l => [...l.filter(x => x.opId !== String(opl!.id)), { opId: String(opl!.id), numeroOp: opl!.opl, payload: payloadFrete, remessaId, numeroRemessa: comRemessa ? numeroRemessa : null, motivo: explicarErroDoBanco(error) }]);
+    else if (freteCriado?.[0]?.id) await avisarLogisticaDoFreteNovo(opl!, payloadFrete, comRemessa ? numeroRemessa : null);
+    if (freteComCliente && !jaSaiu) await abrirRetiradaDoFobNaEmbalagem(opl!, f, remessaId, f.volumes === '' ? null : parseInt(f.volumes, 10));   // 4.6: a remessa que já saiu não fica "aguardando retirada"
     if (remessaId && freteCriado?.[0]?.id) {
       const { error: erroLig } = await supabase.from('op_remessas').update({ frete_id: freteCriado[0].id }).eq('id', remessaId);
       if (erroLig) mostrarAviso(`O frete da remessa ${numeroRemessa} foi aberto, mas não consegui ligá-lo à remessa (${explicarErroDoBanco(erroLig)}); o cancelamento da remessa não conseguirá cancelar o frete sozinho.`, 'atencao');
@@ -1099,9 +1131,10 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       : freteComCliente
       ? `Embalado: ${f.volumes || 1} volume(s), ${f.peso_total} kg, destino ${destinoTxt}. Frete por conta do cliente (FOB) — liberado direto para o Comercial.`
       : `Embalado: ${f.volumes || 1} volume(s), ${f.peso_total} kg, destino ${destinoTxt}. Solicitação de frete aberta para a Logística cotar.`;
-    await gravarRecado(opl!, recado);
+    const recadoFinal = recado + (freteComCliente && !jaSaiu && fraseDaRetiradaDoFob(f) ? ' ' + fraseDaRetiradaDoFob(f) : '');   // 4.6: o Comercial lê no andamento que a retirada foi combinada
+    await gravarRecado(opl!, recadoFinal);
     await notificarEnvolvidosOp({
-      ref: opl!.opl, texto: recado, assunto: segura ? 'Remessa parcial e frete' : 'Embalagem e frete',
+      ref: opl!.opl, texto: recadoFinal, assunto: segura ? 'Remessa parcial e frete' : 'Embalagem e frete',
       autorId: currentUser?.id ? String(currentUser.id) : null,
       autorNome: currentUser?.nome || null,
     });
@@ -2398,6 +2431,12 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                       : 'Sem essa resposta não dá para saber se a Logística precisa cotar o frete.'}
                   </div>
                 </div>
+
+                {/* 4.6 (15/12/2026): FOB, o cliente retira. Opcional; nunca trava a embalagem. Escondido quando a parte vai ser registrada por outro setor ou quando a remessa já saiu. */}
+                {embForm.frete_responsavel === 'FOB' && leitEmb && !leitEmb.jaSaiu && !(leitEmb.composta && !parteConcluida(modalEmbalagem, outroSetor(setor))) && (
+                  <CamposDaRetiradaDoFob desativado={salvandoEmb} valor={{ combinada_para: String(embForm.retirada_combinada_para || ''), quem_retira: String(embForm.retirada_quem_retira || '') }}
+                    onChange={v => setEmbForm((x) => ({ ...x, retirada_combinada_para: v.combinada_para, retirada_quem_retira: v.quem_retira }))} />
+                )}
 
                 {/* Endereço de entrega SÓ PARA CONSULTA (26/11/2026): quem preenche é o Comercial. Faltando algo, a embalagem trava e o botão avisa o vendedor da OP. */}
                 <div className="acn-ajuda">O endereço de entrega é preenchido pelo Comercial: aqui só se consulta.</div>
