@@ -30,7 +30,7 @@ import { lerFechamentos, fechamentoVigente, nomeDoMes } from './CentroCustoFecha
 import { baixarPlanilha } from './ExportarPlanilha';
 import { mdiFileExcelOutline, mdiLockOutline, mdiTagOutline, mdiBankOutline, mdiFormatListChecks, mdiReceiptTextOutline,
   mdiCashMultiple, mdiRefresh, mdiChartBar, mdiFolderOutline, mdiFileDocumentOutline, mdiCartOutline, mdiPencilOutline,
-  mdiPrinterOutline, mdiAlertOutline, mdiClipboardCheckOutline, mdiCarOutline, mdiClipboardTextOutline, mdiCashClock } from '@mdi/js';
+  mdiPrinterOutline, mdiAlertOutline, mdiClipboardCheckOutline, mdiCreditCardOutline, mdiCarOutline, mdiClipboardTextOutline, mdiCashClock } from '@mdi/js';
 import { podeVerContasAPagar } from './utils/permissoes';
 import { contarVencidos } from './ContasAPagarDados';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
@@ -38,6 +38,7 @@ import { useAbaNoEndereco } from './AbaNoEndereco';
 import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
 // 03/12/2026: a aba de notas de entrada é a mesma peça do Fiscal (`FiscalEntradaTela`); só baixa o arquivo quando a aba abre.
 const FiscalEntradaTela = telaSobDemanda(() => import('./FiscalEntradaTela'));
+const CartoesTela = telaSobDemanda(() => import('./CartoesTela'));   // 16/12/2026: os cartões de crédito
 const FiscalVeiculosTela = telaSobDemanda(() => import('./FiscalVeiculosTela'));   // 16/12/2026: remessa e retorno dos carros (mesma peça do Fiscal)
 // 10/12/2026 (Contas a pagar, P1): os títulos a pagar que nascem das notas de entrada; só para o Financeiro com "Ver valores" e o Admin. Só baixa o arquivo quando a aba abre.
 const ContasAPagarTela = telaSobDemanda(() => import('./ContasAPagarTela'));
@@ -81,6 +82,7 @@ function AbasFinanceiro({ aba, setAba, currentUser }: Livre) {
       { id: 'pagamentos', rotulo: 'Pagamentos de terceiros', icone: mdiCashMultiple, contagem: novosPagamentos || null },   // 02/12/2026: o número é o de pedidos novos (Solicitado)
       { id: 'centros', rotulo: 'Centros de custo', icone: mdiTagOutline },
       { id: 'conciliacao', rotulo: 'Conciliação bancária', icone: mdiBankOutline },
+      { id: 'cartoes', rotulo: 'Cartões', icone: mdiCreditCardOutline },   // 16/12/2026: faturas e cadastro dos cartões
       { id: 'kanban', rotulo: 'Tarefas', icone: mdiFormatListChecks },
       { id: 'custoop', rotulo: 'Custo por OP', icone: mdiReceiptTextOutline },
       { id: 'entrada', rotulo: 'Notas de entrada', icone: mdiReceiptTextOutline },   // 03/12/2026: notas dos fornecedores contra a ACN e a DETECH (mesma peça do Fiscal)
@@ -613,6 +615,15 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
       <div className="acn-fin">
         <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
         <TelaSobDemanda><FiscalEntradaTela currentUser={currentUser} /></TelaSobDemanda>
+      </div>
+    );
+  }
+
+  if (abaFin === 'cartoes') {
+    return (
+      <div className="acn-fin">
+        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
+        <TelaSobDemanda><CartoesTela currentUser={currentUser} /></TelaSobDemanda>
       </div>
     );
   }

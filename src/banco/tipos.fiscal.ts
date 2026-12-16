@@ -1777,8 +1777,14 @@ export type Database = {
           pausa_comercial_por: string | null
           pausa_comercial_por_pessoa_id: string | null
           pausado: boolean | null
+          pcp_entrou_em: string | null
+          pcp_horas_ate_kiting: number | null
+          pcp_horas_ate_producao: number | null
+          pcp_kiting_em: string | null
           pcp_motivo_espera: string | null
           pcp_motivo_obs: string | null
+          pcp_pausa_horas: number | null
+          pcp_producao_em: string | null
           pendencia_almoxarifado: boolean | null
           pendencias_abertas: any
           pendencias_kit: any
@@ -2067,8 +2073,14 @@ export type Database = {
           pausa_comercial_por?: string | null
           pausa_comercial_por_pessoa_id?: string | null
           pausado?: boolean | null
+          pcp_entrou_em?: string | null
+          pcp_horas_ate_kiting?: number | null
+          pcp_horas_ate_producao?: number | null
+          pcp_kiting_em?: string | null
           pcp_motivo_espera?: string | null
           pcp_motivo_obs?: string | null
+          pcp_pausa_horas?: number | null
+          pcp_producao_em?: string | null
           pendencia_almoxarifado?: boolean | null
           pendencias_abertas?: any
           pendencias_kit?: any
@@ -2344,8 +2356,14 @@ export type Database = {
           pausa_comercial_por?: string | null
           pausa_comercial_por_pessoa_id?: string | null
           pausado?: boolean | null
+          pcp_entrou_em?: string | null
+          pcp_horas_ate_kiting?: number | null
+          pcp_horas_ate_producao?: number | null
+          pcp_kiting_em?: string | null
           pcp_motivo_espera?: string | null
           pcp_motivo_obs?: string | null
+          pcp_pausa_horas?: number | null
+          pcp_producao_em?: string | null
           pendencia_almoxarifado?: boolean | null
           pendencias_abertas?: any
           pendencias_kit?: any

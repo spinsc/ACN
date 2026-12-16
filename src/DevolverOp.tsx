@@ -129,7 +129,7 @@ export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], curren
   const [motivo, setMotivo] = useState('');
   const [categoria, setCategoria] = useState('');
   const [salvando, setSalvando] = useState(false);
-  const categorias = categoriasDaDevolucao(opl.status_geral, esperaCarroNaFabrica(opl));
+  const categorias = categoriasDaDevolucao(opl.status_geral, esperaCarroNaFabrica(opl), setorOrigem, destino);
   const kitPronto = voltaComKitPronto(destino, categoria);
   const descartadas = destino === 'almox' || kitPronto ? [] : partesQueSeraoDescartadas(partesDaAdaptacao(opl));   // OP mista: o que se perde
   const confirmar = async () => {
@@ -158,7 +158,7 @@ export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], curren
               const sel = destino === k;
               return (
                 <label key={k} className={'acn-dvo-opcao' + (sel ? ' sel' : '')}>
-                  <input type="radio" name="destino-devolucao" checked={sel} onChange={() => setDestino(k)} />
+                  <input type="radio" name="destino-devolucao" checked={sel} onChange={() => { setDestino(k); setCategoria(''); }} />
                   <span>
                     <strong>{k === 'pcp' && kitPronto ? 'PCP — esperar o carro' : d.rotulo}</strong>
                     <div className="acn-ajuda">{k === 'comercial' && setorOrigem === 'Telecom' ? 'OP de rádio que nasceu direto no Telecom e está com dado errado (itens vendidos, cliente, prazo). Volta ao Comercial corrigir; ao reenviar, volta direto para o Telecom, sem passar pelo PCP.' : k === 'pcp' && kitPronto ? 'A lista e o kit continuam como estão: a OP volta ao PCP com o kit pronto e ele libera a produção quando o carro chegar. O PCP é avisado.' : d.ajuda}</div>

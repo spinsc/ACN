@@ -20,9 +20,17 @@ export const CATEGORIAS_DA_PRODUCAO = [
 ] as const;
 export const ETAPAS_DA_PRODUCAO = ['Aguardando Inicio Producao', 'Em Producao', 'Retrabalho', 'Em Retrabalho'];
 export const ETAPA_SEM_INICIO = 'Aguardando Inicio Producao';
-export type CategoriaDeDevolucao = (typeof CATEGORIAS_DE_DEVOLUCAO)[number]['id'] | (typeof CATEGORIAS_DA_PRODUCAO)[number]['id'];
+// 4.3 (16/12/2026, D8): o PCP devolve ao Comercial com a lista própria do Comercial (o que falta ou está errado na venda)
+export const CATEGORIAS_DO_COMERCIAL = [
+  { id: 'venda_errada', rotulo: 'Dado errado na venda' },
+  { id: 'falta_veiculo', rotulo: 'Falta o veículo' },
+  { id: 'falta_prazo', rotulo: 'Falta prazo ou previsão do carro' },
+  { id: 'outro', rotulo: 'Outro' },
+] as const;
+export type CategoriaDeDevolucao = (typeof CATEGORIAS_DE_DEVOLUCAO)[number]['id'] | (typeof CATEGORIAS_DA_PRODUCAO)[number]['id'] | (typeof CATEGORIAS_DO_COMERCIAL)[number]['id'];
 /** As que se escolhem, conforme onde a OP está: na produção entram "Peça não instala" e, só antes de começar e com carro que vem à fábrica, "O carro não chegou". */
-export function categoriasDaDevolucao(status: string | null | undefined, esperaCarro: boolean): readonly { id: string; rotulo: string }[] {
+export function categoriasDaDevolucao(status: string | null | undefined, esperaCarro: boolean, setorOrigem = '', destino = ''): readonly { id: string; rotulo: string }[] {
+  if (setorOrigem === 'PCP' && destino === 'comercial') return CATEGORIAS_DO_COMERCIAL;
   if (!ETAPAS_DA_PRODUCAO.includes(String(status))) return CATEGORIAS_DE_DEVOLUCAO;
   return [...CATEGORIAS_DA_PRODUCAO.filter((c) => c.id !== CARRO_NAO_CHEGOU || (status === ETAPA_SEM_INICIO && esperaCarro)), ...CATEGORIAS_DE_DEVOLUCAO];
 }
@@ -32,18 +40,19 @@ export const voltaComKitPronto = (destino: string, categoria: string | null | un
 /** A volta que o próprio PCP faz ao puxar a OP do Almoxarifado (4.1, 16/12/2026): não se escolhe na janela de devolver e não conta no "Devolvida N×". */
 export const CATEGORIA_DO_PCP = { id: 'pcp_corrigiu', rotulo: 'O PCP corrigiu' } as const;
 /** As que podem aparecer num registro: as que se escolhem e a do PCP. */
-export const TODAS_AS_CATEGORIAS: readonly { id: string; rotulo: string }[] = [...CATEGORIAS_DE_DEVOLUCAO, ...CATEGORIAS_DA_PRODUCAO, CATEGORIA_DO_PCP];
+export const TODAS_AS_CATEGORIAS: readonly { id: string; rotulo: string }[] = [...CATEGORIAS_DE_DEVOLUCAO, ...CATEGORIAS_DA_PRODUCAO, ...CATEGORIAS_DO_COMERCIAL.filter((c) => c.id !== 'outro'), CATEGORIA_DO_PCP];
 
-export const categoriaValida = (c: unknown): c is CategoriaDeDevolucao => [...CATEGORIAS_DE_DEVOLUCAO, ...CATEGORIAS_DA_PRODUCAO].some((x) => x.id === c);
+export const categoriaValida = (c: unknown): c is CategoriaDeDevolucao => [...CATEGORIAS_DE_DEVOLUCAO, ...CATEGORIAS_DA_PRODUCAO, ...CATEGORIAS_DO_COMERCIAL].some((x) => x.id === c);
 export const rotuloDaCategoria = (c: unknown): string => TODAS_AS_CATEGORIAS.find((x) => x.id === c)?.rotulo || 'Sem categoria';
 
-/** A categoria é exigida em toda devolução ao PCP e na do Telecom ao Comercial (OP direta). As outras (PCP devolve ao Almoxarifado ou ao Comercial) seguem só com o motivo. */
-export const pedeCategoria = (setorOrigem: string, destino: string): boolean => destino === 'pcp' || (destino === 'comercial' && setorOrigem !== 'PCP');
+/** A categoria é exigida em toda devolução ao PCP e ao Comercial (do Telecom, a OP direta; do PCP, desde o 4.3). A volta ao Almoxarifado segue só com o motivo. */
+export const pedeCategoria = (_setorOrigem: string, destino: string): boolean => destino === 'pcp' || destino === 'comercial';
 /** A devolução vira linha de `op_devolucoes` (o histórico que o PCP e o relatório leem) nos mesmos casos. */
 export const registraDevolucao = pedeCategoria;
 
 export function erroDaDevolucao({ setorOrigem, destino, categoria, motivo }: { setorOrigem: string; destino: string; categoria?: string | null; motivo?: string | null }): string {
-  if (pedeCategoria(setorOrigem, destino) && !categoriaValida(categoria)) return 'Escolha a categoria da devolução.';
+  const daLista = setorOrigem === 'PCP' && destino === 'comercial' ? CATEGORIAS_DO_COMERCIAL.some((x) => x.id === categoria) : categoriaValida(categoria);
+  if (pedeCategoria(setorOrigem, destino) && !daLista) return 'Escolha a categoria da devolução.';
   if (!String(motivo || '').trim()) return 'Descreva o motivo da devolução.';
   if (categoria === 'outro' && String(motivo || '').trim().length < 5) return 'Em "Outro", explique o que aconteceu (5 letras ou mais).';
   return '';

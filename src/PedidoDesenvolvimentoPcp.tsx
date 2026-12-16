@@ -29,6 +29,10 @@ import { abrirTrecho, fecharTrecho, situacaoDoRelogio, type ItemComRelogio } fro
 import { useAgora, confirmarAbertura, descricaoDoRelogio, tempoEmTexto, tempoDasEtapas } from './PausaDaDemanda';
 import type { Livre } from './LivreTipos';
 import type { Opl } from './OpTipo';
+import type { Database } from './banco/tipos.desenvolvimento';
+import type { Trecho } from './HorarioDemanda';
+import { hojeISO } from './Interface';
+import { avisarPcpDaEntrega, lerPessoasDaEngenharia } from './PedidoDevAvisos';
 
 const SITUACAO: Record<string, { rotulo: string; familia: Familia }> = {
   pendente: { rotulo: 'Pendente', familia: 'atencao' },
@@ -36,16 +40,41 @@ const SITUACAO: Record<string, { rotulo: string; familia: Familia }> = {
   entregue: { rotulo: 'Entregue', familia: 'ok' },
   cancelado: { rotulo: 'Cancelado', familia: 'neutro' },
 };
-const fechado = (i: Livre) => i.situacao === 'entregue' || i.situacao === 'cancelado';
+type TabelaDosItens = Database['public']['Tables']['engenharia_desenvolvimento_itens'];
+// a linha do item: `trechos` é a lista de trechos do relógio (coluna jsonb)
+type ItemDoPedido = Omit<TabelaDosItens['Row'], 'trechos'> & { trechos?: Trecho[] | null };
+type MudancaDoItem = Omit<TabelaDosItens['Update'], 'trechos'> & { trechos?: Trecho[] };
+const fechado = (i: ItemDoPedido) => i.situacao === 'entregue' || i.situacao === 'cancelado';
 
 export default function PedidoDoPcp({ demanda, onAtualizado, currentUser }: Livre) {
-  const [itens, setItens] = useState<Livre[] | null>(null);       // null = ainda lendo
+  const [itens, setItens] = useState<ItemDoPedido[] | null>(null);       // null = ainda lendo
   const [erro, setErro] = useState('');
   const [estrutura, setEstrutura] = useState<Map<string, boolean> | null>(null);   // item vendido → a estrutura no veículo existe? (null = não dá para saber)
   const [emAcao, setEmAcao] = useState<string | null>(null);   // id do item em gravação (desliga os botões dele)
   const trava = useRef(false);                                 // clique duplo em "Entregar"/"Cancelar" gravava duas vezes (cuidado da 7.51/7.52)
   const [opAberta, setOpAberta] = useState<Opl | null>(null);
   const agora = useAgora();
+  // 3.3 (D10, 16/12/2026): quem foi escolhido para cuidar e a previsão de entrega que o PCP lê na triagem
+  const [responsavel, setResponsavel] = useState('');
+  const [previsao, setPrevisao] = useState(String(demanda.previsao_entrega || '').slice(0, 10));
+  const [salvandoPrevisao, setSalvandoPrevisao] = useState(false);
+  const [gravada, setGravada] = useState(String(demanda.previsao_entrega || '').slice(0, 10));
+  useEffect(() => { const d = String(demanda.previsao_entrega || '').slice(0, 10); setGravada(d); setPrevisao(d); }, [demanda.previsao_entrega]);
+  useEffect(() => {
+    if (!demanda.responsavel_pedido_id) { setResponsavel(''); return; }
+    lerPessoasDaEngenharia().then(r => setResponsavel(r.pessoas.find(p => p.id === String(demanda.responsavel_pedido_id))?.nome || 'pessoa escolhida pelo PCP'));
+  }, [demanda.responsavel_pedido_id]);
+  const salvarPrevisao = async () => {
+    setSalvandoPrevisao(true);
+    const { data, error } = await supabase.from('engenharia_desenvolvimento').update({ previsao_entrega: previsao || null, atualizado_em: new Date().toISOString() }).eq('id', demanda.id).select('id');
+    setSalvandoPrevisao(false);
+    if (error || !data?.length) { alert('Não foi possível salvar a previsão' + (error ? ': ' + error.message : ' (nada foi gravado).')); return; }
+    logChange({ module: 'engenharia', entityType: 'engenharia_desenvolvimento', entityId: demanda.id, changeType: 'UPDATE', oldRow: { previsao_entrega: gravada || null }, newRow: { previsao_entrega: previsao || null }, user: currentUser });
+    setGravada(previsao);
+    onAtualizado?.();
+  };
+  const precisoPara = String(demanda.preciso_para || '').slice(0, 10);
+  const atrasou = !!precisoPara && !demanda.concluida && precisoPara < hojeISO();
 
   const carregar = async () => {
     const { data, error } = await supabase.from('engenharia_desenvolvimento_itens').select('*')
@@ -53,7 +82,7 @@ export default function PedidoDoPcp({ demanda, onAtualizado, currentUser }: Livr
     // leitura que falha não pode parecer "este pedido não tem itens"
     if (error) { setErro(error.message); return null; }
     setErro('');
-    setItens(data || []);
+    setItens((data || []) as ItemDoPedido[]);
     const ids = [...new Set((data || []).map((i) => i.item_vendido_id).filter(Boolean).map(String))];
     if (demanda.veiculo_id && ids.length) {
       const { data: com, error: erroEst } = await supabase.from('veiculo_item_materiais').select('item_id')
@@ -61,7 +90,7 @@ export default function PedidoDoPcp({ demanda, onAtualizado, currentUser }: Livr
       if (erroEst) setEstrutura(null);   // sem a resposta do banco, não afirma nada
       else { const tem = new Set((com || []).map((c) => String(c.item_id))); setEstrutura(new Map(ids.map(id => [id, tem.has(id)]))); }
     } else setEstrutura(null);
-    return data || [];
+    return (data || []) as ItemDoPedido[];
   };
   useEffect(() => { carregar(); }, [demanda.id]);
 
@@ -72,7 +101,7 @@ export default function PedidoDoPcp({ demanda, onAtualizado, currentUser }: Livr
   };
 
   // todos os itens entregues ou cancelados = pedido concluído (fecha a pendência do setor); qualquer item aberto o reabre
-  const sincronizarPedido = async (frescos: Livre[]) => {
+  const sincronizarPedido = async (frescos: ItemDoPedido[]) => {
     const todosFechados = frescos.length > 0 && frescos.every(fechado);
     if (todosFechados === !!demanda.concluida) { onAtualizado?.(); return; }
     const agora = new Date().toISOString();
@@ -99,21 +128,22 @@ export default function PedidoDoPcp({ demanda, onAtualizado, currentUser }: Livr
     onAtualizado?.();
   };
 
-  const atualizarItem = async (item: Livre, patch: Livre) => {
-    if (trava.current) return;
+  const atualizarItem = async (item: ItemDoPedido, patch: MudancaDoItem): Promise<ItemDoPedido[] | null> => {
+    if (trava.current) return null;
     trava.current = true;
     setEmAcao(item.id);
     try {
       // 16/11/2026: o relógio é lista de trechos; duas pessoas mexendo no mesmo item ao mesmo tempo perderiam trechos. Só grava se o item ainda é o que a tela leu.
       const { data: gravadas, error } = await supabase.from('engenharia_desenvolvimento_itens').update({ ...patch, atualizado_em: new Date().toISOString() }).eq('id', item.id).eq('atualizado_em', item.atualizado_em).select('id');
-      if (error) { alert(`Não foi possível atualizar o item: ${error.message}`); return; }
-      if (!(gravadas || []).length) { alert('Não foi possível atualizar o item: outra pessoa mexeu nele ao mesmo tempo. A tela foi atualizada; confira e tente de novo.'); await carregar(); return; }
+      if (error) { alert(`Não foi possível atualizar o item: ${error.message}`); return null; }
+      if (!(gravadas || []).length) { alert('Não foi possível atualizar o item: outra pessoa mexeu nele ao mesmo tempo. A tela foi atualizada; confira e tente de novo.'); await carregar(); return null; }
       logChange({ module: 'engenharia', entityType: 'engenharia_desenvolvimento_itens', entityId: item.id, changeType: 'UPDATE',
         oldRow: { situacao: item.situacao }, newRow: patch, user: currentUser });
       // o pedido fecha pela lista ATUAL do banco (outra pessoa pode ter mexido em outro item ao mesmo tempo), não pela que está na tela
       const frescos = await carregar();
-      if (!frescos) { alert('O item foi atualizado, mas a lista não recarregou. Atualize a tela antes de seguir.'); return; }
+      if (!frescos) { alert('O item foi atualizado, mas a lista não recarregou. Atualize a tela antes de seguir.'); return null; }
       await sincronizarPedido(frescos);
+      return frescos;
     } finally {
       trava.current = false;
       setEmAcao(null);
@@ -122,36 +152,45 @@ export default function PedidoDoPcp({ demanda, onAtualizado, currentUser }: Livr
 
   const instante = () => new Date();
   // iniciar: abre o relógio do item (a pergunta avisa se é fora do expediente, e depois das 22:00 não deixa)
-  const iniciar = async (i: Livre) => {
+  const iniciar = async (i: ItemDoPedido) => {
     const t = instante();
     if (!await confirmarAbertura(`Iniciar o desenvolvimento de "${i.descricao}"? O tempo deste item passa a contar.`, 'iniciar o item', t)) return;
     atualizarItem(i, { situacao: 'em_andamento', data_inicio: i.data_inicio || t.toISOString(), data_fim: null, trechos: abrirTrecho(i, t, currentUser?.nome) });
   };
-  const pausar = (i: Livre) => atualizarItem(i, { trechos: fecharTrecho(i, instante()) });
-  const retomar = async (i: Livre) => {
+  const pausar = (i: ItemDoPedido) => atualizarItem(i, { trechos: fecharTrecho(i, instante()) });
+  const retomar = async (i: ItemDoPedido) => {
     const t = instante();
     if (!await confirmarAbertura(`Retomar "${i.descricao}"? O tempo deste item volta a contar.`, 'retomar o item', t)) return;
     atualizarItem(i, { data_inicio: i.data_inicio || t.toISOString(), data_fim: null, trechos: abrirTrecho(i, t, currentUser?.nome) });
   };
-  const entregar = async (i: Livre) => {
+  const entregar = async (i: ItemDoPedido) => {
     if (i.item_vendido_id && estrutura && estrutura.get(String(i.item_vendido_id)) === false) {
       if (!await confirmar(`A estrutura de "${i.item_vendido_nome}" no ${demanda.veiculo_nome || 'veículo'} ainda não foi cadastrada.\n\nSem ela, a próxima OP igual vai precisar de desenvolvimento de novo. Entregar mesmo assim?`)) return;
     }
     const t = instante();
-    atualizarItem(i, { situacao: 'entregue', entregue_em: t.toISOString(), entregue_por_nome: currentUser?.nome || null, data_fim: t.toISOString(), ...(i.data_inicio ? { trechos: fecharTrecho(i, t) } : {}) });
+    const frescos = await atualizarItem(i, { situacao: 'entregue', entregue_em: t.toISOString(), entregue_por_nome: currentUser?.nome || null, data_fim: t.toISOString(), ...(i.data_inicio ? { trechos: fecharTrecho(i, t) } : {}) });
+    if (frescos) await avisarEntrega(i, frescos);
   };
-  const cancelar = async (i: Livre) => {
+  // 3.3: a cada item entregue o PCP é avisado (abre a OP)
+  const avisarEntrega = async (i: ItemDoPedido, frescos: ItemDoPedido[]) => {
+    const validos = frescos.filter(x => x.situacao !== 'cancelado');
+    const { data: op, error } = await supabase.from('oples').select('id,opl,cliente_nome').eq('id', demanda.opl_id).maybeSingle();
+    if (error || !op) { alert('O item foi entregue, mas o aviso ao PCP não saiu: não consegui ler a OP' + (error ? ` (${error.message})` : '') + '.'); return; }
+    const falhou = await avisarPcpDaEntrega({ op: op as Opl, item: String(i.descricao || ''), entregues: validos.filter(x => x.situacao === 'entregue').length, total: validos.length, usuario: currentUser });
+    if (falhou) alert('O item foi entregue, mas o aviso ao PCP não saiu: ' + falhou);
+  };
+  const cancelar = async (i: ItemDoPedido) => {
     const motivo = await pedirTexto('Motivo do cancelamento deste item (fica registrado):');
     if (!motivo || !String(motivo).trim()) return;
     const t = instante();
     atualizarItem(i, { situacao: 'cancelado', observacoes: String(motivo).trim(), data_fim: t.toISOString(), ...(i.data_inicio ? { trechos: fecharTrecho(i, t) } : {}) });
   };
-  const reabrir = async (i: Livre) => {
+  const reabrir = async (i: ItemDoPedido) => {
     if (!await confirmar(`Reabrir o item "${i.descricao}"? O pedido volta a segurar a OP até ser entregue de novo.`)) return;
     // o tempo de antes fica; o item volta pausado e quem for trabalhar nele retoma
     atualizarItem(i, { situacao: 'em_andamento', entregue_em: null, entregue_por_nome: null, data_fim: null });
   };
-  const abrirEstrutura = (i: Livre) => window.dispatchEvent(new CustomEvent('engenharia:abrir-estruturas', { detail: { item_id: i.item_vendido_id, veiculo_id: demanda.veiculo_id } }));
+  const abrirEstrutura = (i: ItemDoPedido) => window.dispatchEvent(new CustomEvent('engenharia:abrir-estruturas', { detail: { item_id: i.item_vendido_id, veiculo_id: demanda.veiculo_id } }));
 
   const total = (itens || []).length;
   const entregues = (itens || []).filter(i => i.situacao === 'entregue').length;
@@ -165,6 +204,14 @@ export default function PedidoDoPcp({ demanda, onAtualizado, currentUser }: Livr
         {demanda.veiculo_nome && <span className="acn-ajuda">Veículo: {demanda.veiculo_nome}</span>}
         {(demanda.opl_ids || []).length > 1 && <span className="acn-ajuda">Vale para {demanda.opl_ids.length} OPs do lote</span>}
         {demanda.opl_id && <Botao pequeno icone={mdiEyeOutline} onClick={abrirOp}>Ver OP</Botao>}
+      </div>
+      <div className="acn-pdp-cab" data-teste="pedido-prazo">
+        {precisoPara && <Selo familia={atrasou ? 'erro' : 'atencao'} ponto={false}>Preciso para {precisoPara.split('-').reverse().join('/')}{atrasou ? ' — vencido' : ''}</Selo>}
+        {demanda.prioridade && <Selo familia="erro" ponto={false}>{demanda.prioridade}</Selo>}
+        {responsavel && <span className="acn-ajuda">Responsável: {responsavel}</span>}
+        <label className="acn-ajuda" htmlFor={`pdp-prev-${demanda.id}`}>Previsão de entrega</label>
+        <input id={`pdp-prev-${demanda.id}`} type="date" className="acn-input acn-pdp-previsao" value={previsao} onChange={e => setPrevisao(e.target.value)} />
+        {previsao !== gravada && <Botao pequeno variante="primario" disabled={salvandoPrevisao} onClick={salvarPrevisao}>Salvar previsão</Botao>}
       </div>
       {erro && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>

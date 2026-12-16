@@ -15,7 +15,6 @@ import { textoDoAguardando, type Aguardando } from './PedidoDaFaltaDaOp';
 import { vaiDiretoAoTelecom } from './RadioSemVeiculo';
 import { indicePendencias, ChecklistPendencias, travaConclusaoProducao, liberaveisPeloPcp, frasePendenciasNaoLidas } from './OpPendencias';
 import { PinturaCampos } from './PinturaSerralheria';
-import { tempoDoPcp } from './RelogioDoPcp';
 import {   // Onda 1 do PCP (15/12/2026): a fila por prazo, o tempo no PCP, o carro na linha e os filtros
   FILTROS_DO_PCP, ORDENS_DO_PCP, ehFiltroDoPcp, ehOrdemDoPcp, passaNoFiltroDoPcp, ordenarTriagem, prazoMaisApertado, maiorTempoNoPcp,
   horasNoPcp, textoNoPcp, tomNoPcp, textoDoCarro, carroJaDeviaTerChegado, type SinaisDoPcp,
@@ -49,6 +48,9 @@ import { MenuAcoes, Botao, Faixa, Selo, Chips, diaBR, hojeISO, type Familia } fr
 import Icone from './Icone';
 import { PreviaDoKitingTela } from './PreviaDoKitingTela';
 import { lerPreviaDoKiting } from './PreviaDoKitingDados';
+import { lerPedidosDeDesenvolvimento } from './PedidoDevDados';
+import { resumoDoDesenvolvimento, type PedidoDaTriagem, type ItemDaTriagem } from './PedidoDevRegras';
+import { lerAguardandoComercial, TabelaAguardandoComercial, type OpNoComercial } from './AguardandoComercial';
 import { demandaAbertaDoItem, vaiSerPedidoSozinho, type Previa } from './PreviaDoKiting';
 import {
   mdiClipboardTextOutline, mdiCogOutline, mdiCancel, mdiPackageVariantClosed, mdiWrenchOutline, mdiToolboxOutline, mdiTrayArrowUp, mdiEyeOutline, mdiPlus, mdiArrowULeftTop, mdiLinkVariant, mdiFactory, mdiChevronUp, mdiChevronDown, mdiCheckCircleOutline, mdiCheckboxMarkedOutline, mdiCheckboxBlankOutline, mdiClockOutline,
@@ -121,6 +123,8 @@ type ModalDoKiting = { ops: Opl[]; grupo: GrupoDeLote | null };
 export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [opls, setOpls] = useState<Opl[]>([]);
   const [oplsFalta, setOplsFalta] = useState<Opl[]>([]);
+  // 4.3: o que o PCP devolveu ao Comercial e ainda não voltou (lista à parte, só de leitura)
+  const [noComercial, setNoComercial] = useState<{ linhas: OpNoComercial[]; erro: string }>({ linhas: [], erro: '' });
   // Onda 2 (D5): quantas vezes cada OP voltou ao PCP e por quê (tabela op_devolucoes); a OP devolvida deixa de parecer nova
   const [devolucoes, setDevolucoes] = useState<Map<string, ResumoDaDevolucao>>(new Map());
   // 1.4: começa carregando (antes a tela mostrava "Nenhuma OP" no instante antes da primeira leitura)
@@ -151,15 +155,19 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const { sinais, erro: erroSinais } = useSinaisDaEstrutura(opls.filter(o => o.status_geral === 'Em Espera PCP' || o.status_geral === 'Devolvida PCP'), versaoSinais);
   // PCP 4.6 (16/12/2026): "posso kitar?" na triagem (estoque livre × lista de material) e "Aguardando PC-…" no bloco de falta. Só o que está sob controle de estoque; relê quando a lista muda ou a cada 5 minutos
   const [doEstoque, setDoEstoque] = useState<{ sinais: Map<string, FaltaNoEstoque[]>; aguardando: Map<string, Aguardando[]>; erro: string }>({ sinais: new Map(), aguardando: new Map(), erro: '' });
+  // PCP 3.3: os pedidos de desenvolvimento abertos das OPs da triagem (itens e previsão), lidos junto
+  const [desenv, setDesenv] = useState<{ pedidos: PedidoDaTriagem[]; itens: ItemDaTriagem[]; erro: string }>({ pedidos: [], itens: [], erro: '' });
   const leituraDoEstoque = useRef({ chave: '', em: 0 });
   useEffect(() => {
     const candidatas = opls.filter(o => o.status_geral === 'Em Espera PCP' && setoresDaSeparacao(o).includes(SETOR_ALMOXARIFADO));
-    const chave = candidatas.map(o => `${o.id}:${JSON.stringify(o.bom_itens || []).length}`).join('|') + '#' + oplsFalta.map(o => o.opl).join('|');
+    const chave = candidatas.map(o => `${o.id}:${JSON.stringify(o.bom_itens || []).length}`).join('|') + '#' + oplsFalta.map(o => o.opl).join('|') + '#' + opls.map(o => o.id).join('|');
     if (chave === leituraDoEstoque.current.chave && Date.now() - leituraDoEstoque.current.em < 300000) return;
     leituraDoEstoque.current = { chave, em: Date.now() };
-    Promise.all([lerSinaisDeEstoque(candidatas, false, 'Em Espera PCP'), lerAguardandoDasOps(oplsFalta, hojeISO())])
-      .then(([sinal, aguarda]) => {
+    Promise.all([lerSinaisDeEstoque(candidatas, false, 'Em Espera PCP'), lerAguardandoDasOps(oplsFalta, hojeISO()), lerPedidosDeDesenvolvimento(opls.map(o => String(o.id)))])
+      .then(([sinal, aguarda, dev]) => {
         if (leituraDoEstoque.current.chave !== chave) return;
+        setDesenv(d => dev.erro ? { ...d, erro: explicarErroDoBanco({ message: dev.erro }) } : dev);
+        if (dev.erro) leituraDoEstoque.current = { chave: '', em: 0 };
         const erro = sinal.erro || aguarda.erro;
         if (erro) leituraDoEstoque.current = { chave: '', em: 0 };   // tenta de novo na próxima atualização
         setDoEstoque({ sinais: sinal.mapa, aguardando: aguarda.mapa, erro: erro ? explicarErroDoBanco({ message: erro }) : '' });
@@ -276,7 +284,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const fetchAll = async (silent=false, segurarNovas=false) => {
     const minha = ++leituraAtual.current;
     if (!silent) setLoading(true);
-    const [triagem, faltaRes, serralheriaRes, solicRes] = await Promise.all([
+    const [triagem, faltaRes, serralheriaRes, solicRes, comercialRes] = await Promise.all([
       lerTriagem(),
       supabase.from('oples').select('id,opl,chassi,modelo,placa,tipo_projeto,status_geral,status_almox,obs_almox,responsavel_almox,data_kiting,fluxo_entrega,quantidade')
         .in('status_almox', ['Falta de Material','Liberado com Pendencia']).not('status_geral', 'in', OP_ENCERRADA),
@@ -284,6 +292,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
         .in('serralheria_status', ['Pendente','Concluido']).not('status_geral', 'in', OP_ENCERRADA).order('data_entrada', { ascending: false }),
       supabase.from('almoxarifado_solicitacoes_reposicao').select('*')
         .eq('status', 'Aguardando Liberação PCP').order('criado_em', { ascending: false }),
+      lerAguardandoComercial(),
     ]);
     // as devoluções só das OPs que estão na triagem (antes vinham todas, para sempre)
     const idsDaTriagem = triagem.linhas.map(o => String(o.id));
@@ -298,6 +307,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       idsNaTela.current = new Set(mostrar.map(o => String(o.id)));
       setOpls(mostrar); setOpsNovas(novas); lerCatalogoDasOps(mostrar);
     }
+    setNoComercial(d => comercialRes.erro ? { linhas: d.linhas, erro: explicarErroDoBanco({ message: comercialRes.erro }) } : comercialRes);
     if (!faltaRes.error) setOplsFalta(faltaRes.data || []);
     carregarPendenciasAbertas();
     if (!serralheriaRes.error) setOplsSerralheria(serralheriaRes.data || []);
@@ -437,12 +447,10 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const aviso = await conferirLiberacao([opl]);
     if (aviso && !await confirmar(`${aviso}\n\nLiberar a produção da OP ${opl.opl} mesmo assim?`)) return;
     const agora = new Date().toISOString();
-    const tempoPcp = tempoDoPcp(opl);   // sem o tempo em que o kit esteve no Almoxarifado (RelogioDoPcp.ts)
     const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
       status_geral: 'Aguardando Inicio Producao',
       data_liberacao_pcp: agora,
       liberado_producao_por: currentUser?.nome,
-      ...(tempoPcp != null ? { tempo_pcp_horas: tempoPcp } : {}),
     });
     // 7.52: a gravação recusada seguia como se a OP tivesse ido para a Produção (linha sumindo só na tela)
     if (r.resultado !== 'gravou') { avisarFalhaDaGravacao(r, opl, `liberar a OP ${opl.opl} para a Produção`); return; }
@@ -489,12 +497,10 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const liberarEmbalagem = async (opl: Opl) => {
     if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
-    const tempoPcp = tempoDoPcp(opl);   // sem o tempo em que o kit esteve no Almoxarifado (RelogioDoPcp.ts)
     const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
       status_geral: STATUS_EMBALAGEM,
       data_liberacao_pcp: agora,
       liberado_producao_por: currentUser?.nome,
-      ...(tempoPcp != null ? { tempo_pcp_horas: tempoPcp } : {}),
     });
     if (r.resultado !== 'gravou') { avisarFalhaDaGravacao(r, opl, `liberar a embalagem da OP ${opl.opl}`); return; }   // 7.52
     logChange({ module: 'pcp', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
@@ -776,12 +782,10 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       // 7.52: para na primeira que não grava; histórico vale só para as que gravaram
       const liberadas: Opl[] = [];
       for (const opl of pendentes) {
-        const tempoPcp = tempoDoPcp(opl);   // sem o tempo em que o kit esteve no Almoxarifado (RelogioDoPcp.ts)
         const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
           status_geral: 'Aguardando Inicio Producao',
           data_liberacao_pcp: agora,
           liberado_producao_por: currentUser?.nome,
-          ...(tempoPcp != null ? { tempo_pcp_horas: tempoPcp } : {}),
         });
         if (r.resultado !== 'gravou') { mostrarAviso(fraseDoLoteQueParou(String(opl.opl), r.resultado, r.erro, liberadas.length, 'foram liberadas para a Produção'), 'erro'); break; }
         liberadas.push(opl);
@@ -876,7 +880,9 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const baseTriagem = filtrarOpls(opls, busca, { catalogo: catalogoDasOps });
   const passaFiltroTriagem = (o: Opl) => passaNoFiltroDoPcp(filtroTriagem, sinaisDaOp(o));
   const listaTriagem = baseTriagem.filter(passaFiltroTriagem);
-  const nTriagem = (id: string) => baseTriagem.filter(o => passaNoFiltroDoPcp(id, sinaisDaOp(o))).length;
+  const comercialNaBusca = filtrarOpls(noComercial.linhas, busca, { catalogo: catalogoDasOps });
+  const vendoComercial = filtroTriagem === 'comercial';
+  const nTriagem = (id: string) => id === 'comercial' ? comercialNaBusca.length : baseTriagem.filter(o => passaNoFiltroDoPcp(id, sinaisDaOp(o))).length;
   const hoje = hojeISO();
 
   /** A célula do prazo: a data e, se aperta, o aviso (vermelho vencida ou hoje; âmbar até 3 dias). */
@@ -923,6 +929,9 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   return (
     <div>
+      {desenv.erro && (
+        <div><Faixa tom="erro">Não foi possível ler os pedidos de desenvolvimento ({desenv.erro}). Sem a linha de itens e previsão isso não quer dizer que não haja pedido.</Faixa></div>
+      )}
       {doEstoque.erro && (
         <div><Faixa tom="erro">Não foi possível conferir o estoque e as compras das OPs ({doEstoque.erro}). Sem o aviso nas linhas isso não quer dizer que o estoque cubra ou que não haja pedido.</Faixa></div>
       )}
@@ -971,10 +980,10 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
           problema — em dia cheio de pendência era preciso rolar a tela para
           chegar no que se faz o dia inteiro. Os alertas seguem logo abaixo. */}
       <div className="sec-card" id="pcp-bloco-triagem">
-        <div className="sec-hdr"><span>Triagem de OPs — PCP ({listaTriagem.length})
+        <div className="sec-hdr"><span>Triagem de OPs — PCP ({vendoComercial ? comercialNaBusca.length : listaTriagem.length})
           {!loading && opls.length > 0 && <PilulaAcao acao={nTriagemAgir} textoAcao="pedem ação" textoAcomp="nada a liberar agora" />}</span></div>
         <BuscaOplInput busca={busca} setBusca={setBusca} placeholder="Buscar por OP, chassi, cliente, projeto ou carro (nome ou modelo)..." />
-        {!loading && opls.length > 0 && (
+        {!loading && (opls.length > 0 || noComercial.linhas.length > 0 || !!noComercial.erro || vendoComercial) && (
           <div className="acn-filtros" data-filtros-triagem>
             <Chips rotulo="Filtrar a triagem" ativo={filtroTriagem} onChange={setFiltroTriagem}
               itens={FILTROS_DO_PCP.map(f => ({ id: f.id, rotulo: f.rotulo, titulo: f.titulo || undefined, contagem: f.id === 'todas' ? baseTriagem.length : nTriagem(f.id) }))} />
@@ -989,7 +998,9 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
           </div>
         )}
         <div className="sec-body acn-rolagem">
-          {loading ? <div className="acn-empty">Carregando...</div> : opls.length === 0 ? (
+          {loading ? <div className="acn-empty">Carregando...</div> : vendoComercial ? (
+            <TabelaAguardandoComercial linhas={comercialNaBusca} erro={noComercial.erro} currentUser={currentUser} />
+          ) : opls.length === 0 ? (
             <div className="acn-empty">Nenhuma OP em triagem PCP.</div>
           ) : (
             <table className="acn-tabela acn-densa">
@@ -1034,9 +1045,12 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                             ? <Selo familia="neutro" ponto={false} title="Rádio sem veículo: foi direto ao Telecom, sem BOM e sem passar pelo PCP">Sem BOM (Telecom)</Selo>
                             : <Selo familia="atencao" ponto={false}>Aguard. BOM</Selo>)}
                           {o.status_almox && <SeloKit o={o} />}
-                          {pendenciasDe(o).some((p: Livre) => p.tipo === 'engenharia_desenvolvimento' && p.aberto) && (
-                            <Selo familia="info" ponto={false} title="Pedido de desenvolvimento aberto na Engenharia: a OP segue, o kit sai com pendência">Desenv. pedido</Selo>
-                          )}
+                          {(() => {
+                            const r = resumoDoDesenvolvimento(desenv.pedidos, desenv.itens, String(o.id), hojeISO());
+                            if (r) return <span data-teste="desenv-pcp"><Selo familia={r.atrasado ? 'erro' : 'info'} ponto={false} title={r.title}>{r.texto}</Selo></span>;
+                            return pendenciasDe(o).some((p: Livre) => p.tipo === 'engenharia_desenvolvimento' && p.aberto)
+                              ? <Selo familia="info" ponto={false} title="Pedido de desenvolvimento aberto na Engenharia: a OP segue, o kit sai com pendência">Desenv. pedido</Selo> : null;
+                          })()}
                         </div>
                         {textoDoMotivoDoPcp(o.pcp_motivo_espera, o.pcp_motivo_obs) && (
                           <div className="acn-pcp-motivo" data-teste="motivo"><Selo familia="atencao" ponto={false}>Espera: {textoDoMotivoDoPcp(o.pcp_motivo_espera, o.pcp_motivo_obs)}</Selo></div>

@@ -5,6 +5,19 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Publicado em 16/12** (deploy `35d2117d` verde; banco aplicado):
+
+- **Cartões de crédito, fatia C1** (`452c5166` e o seguinte): aba **Cartões** no Financeiro, "Como será pago" na confirmação da compra e no Resumo do pedido. Banco aplicado em 16/12 depois de ensaio com 24 conferências sem falha (desfeito); tipos regerados. 9 testes de regra e 23 conferências de tela com dados inventados e gravações bloqueadas. **Ninguém usou com dado real.** Falta publicar.
+
+**Enviado para publicação em 16/12**, com o OK do Matheus (conferir o deploy com `gh run list --branch main --limit 2`):
+
+- **PCP, 6.2 e 6.3** (`1aacf707`; **banco já aplicado**, tipos regerados): o banco mede o tempo do PCP em dois trechos (gatilho `oples_medir_pcp`), passado de 90 dias preenchido, Dashboard e Metas KPI com as duas medianas e as metas 8/24 h e 4/8 h. A tela deixou de gravar o `tempo_pcp_horas`.
+
+**Publicado em 16/12 (`a1e3ff88`), com o OK do Matheus; deploy e Verificação verdes, conferido no site:**
+
+- **PCP, 4.3** (`a46f8f07`; SQL aplicado): devolução ao Comercial com categoria própria, chip "Aguardando o Comercial" e aviso ao PCP no reenvio.
+- **PCP, 3.3** (`58da0206`; SQL aplicado, tipos regerados): pedido de desenvolvimento com "preciso para", "OP parada", responsável e função tudo ou nada; previsão e avisos na Engenharia; linha "Desenv." na triagem (só atualiza quando a lista muda ou a cada 5 minutos). Falta o uso real.
+
 **Publicado em 16/12**, com o OK do Matheus (o SQL não muda):
 
 - **Almoxarifado, OP esperando frete sem pedido** (`109534cc`, sobra do item 0.4; só telas): a OP em "Aguardando Cotacao Frete" sem nenhum pedido vivo aparece em vermelho no Almoxarifado e no Telecom, com o botão **Abrir o pedido de frete**. 22 conferências de tela com dados inventados; em 16/12 nenhuma OP real estava nessa situação. Junto foi a anotação de que a contagem de 2027 começa pelos itens de uso real (`5a36d03c`).
@@ -48,7 +61,8 @@
 **Do Matheus (testar ou decidir):**
 
 - **Veículos:** já está no ar (publicação das 10:54 de 16/12); olhar a aba com as remessas de novembro. Para a baixa vir sozinha, guardar no Conferidor de XML os XMLs de retorno e venda (do Focco). Decisões minhas a confirmar: "OPs sem nota" só olha adaptação na matriz; "Saiu sem retorno" = OP faturada ou cancelada; anexar é de qualquer pessoa, retorno digitado e ligação à OP são do Fiscal e do Financeiro.
-- **Financeiro (seção 15 do plano local):** falta o emissor (Focus, contratação dele), os cartões (depende dos arquivos do banco) e, depois, Mercado Livre, estorno e assinaturas; meta 04/01.
+- **Cartões (depois de publicar):** o Financeiro cadastra os 3 cartões (dias de fechamento e vencimento) e confere na primeira fatura a regra do dia do fechamento.
+- **Financeiro (seção 15 do plano local):** falta o emissor (Focus, contratação dele), a fatura virar título (C2), a conferência com o arquivo do banco (C3, depende do exemplo) e, depois, Mercado Livre, estorno e assinaturas; meta 04/01.
 - **PCP, 4.2 publicado:** olhar no site uma devolução de verdade pela Produção (o "carro não chegou" e o motivo na linha do PCP).
 - **PCP, decisões tomadas sem ele nas Ondas 2 a 5, a confirmar:** OP com Conjunto e carro sem material só avisa (não barra); falta apontada pelo Almoxarifado já conta como "kit começou" (não dá para puxar, vira pedido); o pedido vai ao perfil Almoxarifado (ou à aba Telecom) quando não há responsável cadastrado; sem nada a avisar, liberar a produção segue num clique.
 - **PCP, olhar no site:** o sinal da estrutura nas linhas, um "Puxar de volta" numa OP de verdade e a pergunta ao liberar a produção.
@@ -66,20 +80,21 @@
 
 **De código:**
 
-- **PCP:** item 0.6 (`op_pendencia_marcar`, banco, fora do pico); 1.8 e as abas (D14) esperam a conversa com o pessoal; D8 a D17 sem resposta. Faltam 2.3 a 2.6, 3.3 a 3.5, 4.3 a 4.6, 5.2 a 5.5, 6.2 a 6.4 e a Onda 7. Da Onda 0, falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu.
+- **PCP:** item 0.6 (`op_pendencia_marcar`, banco, fora do pico); D1 a D17 respondidas (o Matheus dispensou a conversa prévia para 1.8, 2.4, 2.5 e 2.6). Faltam 1.8 com as abas, 2.3 a 2.6, 3.4, 3.5, 4.4, 4.5, 5.4, 5.5, 6.2 a 6.4 e a Onda 7. Da Onda 0, falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu.
 - **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 publicado em 16/12 (lista junta e etiqueta da caixa; falta imprimir uma folha de etiquetas de teste); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.12 (pede OK de revisão; o 5.11 foi feito em 16/12) e 6.3 e 6.5 a 6.7 (condicionais; o 6.4 foi feito em 16/12). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
 - **UX** (`PLANO_UX_FLUXO_TRABALHO.md`): continua pelo `/ux-fluxo`, de madrugada.
 - `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito** (nunca entra num commit).
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. PCP: o 4.3 (devolução do PCP ao Comercial) e o 3.3 (ordem de 16/12, PLANO_PCP seção 7). Conferir de vez em quando se sobrou OP em "Aguardando CQ" (as 6 foram movidas em 16/12).
+1. PCP, o resto pela ordem do `PLANO_PCP.md` (1.8 com as abas, 2.3 a 2.6, 3.4, 3.5, 4.4, 4.5 …). Cada publicação pede o OK do Matheus. (Os cartões já foram publicados: deploy do `35d2117d` com sucesso.)
 2. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
 3. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano.
 4. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
 
 ## 4. Alertas de banco / deploy
 
+- **Cartões (16/12):** tabelas `cartoes`, `compras_pagamentos`, `compras_pagamentos_valores` e `compras_pagamentos_parcelas` e três funções aplicadas (desfazer: `supabase/sql/cartoes_c1_reverter.sql`, **apaga o que foi lançado**). O site ainda não tem as telas: falta publicar.
 - **Veículos (16/12):** tabelas `fiscal_veiculo_registros` e `fiscal_notas_retornos`, três funções e um gatilho em `fiscal_arquivos` aplicados (desfazer: `supabase/sql/fiscal_veiculos_remessa_reverter.sql`, **apaga o que foi registrado à mão**). No ar desde 16/12.
 - **Sobra de OP (16/12):** funções `estoque_sobras_de_op` e `estoque_sobra_decidir` aplicadas (desfazer: `supabase/sql/estoque_sobra_de_op_reverter.sql`, só antes de haver devolução em uso). A entrada usa o motivo `kiting` de propósito: é o que a baixa do kit conta.
 - **Banco (16/12, 4.2):** a trava da categoria de `op_devolucoes` passou a aceitar `carro_nao_chegou` e `peca_nao_instala` (`supabase/sql/pcp_devolucao_da_producao*.sql`).
@@ -90,4 +105,7 @@
 - **Numeração dos títulos:** ensaios desfeitos gastaram números `TP-`; o próximo salta de TP-00319 para perto de TP-00345.
 - **Estoque protegido (16/12):** gravar o saldo ou o extrato por fora da função é recusado, inclusive pelo "Painel de dados" do Admin; correção de saldo se faz por Contar. Desfazer: `supabase/sql/estoque_protege_extrato_reverter.sql`.
 - **Prazo:** "Registrar como já pago" (Financeiro) deixa de valer em 31/12/2026.
-- **Deploy:** `587b0a09` (PCP) publicado em 16/12; conferir com `gh run list --branch main --limit 2`.
+- **Banco (16/12, PCP 6.2 e 6.3):** seis colunas `oples.pcp_*`, gatilho `oples_medir_pcp` e o passado preenchido (desfazer: `supabase/sql/pcp_medicao_reverter.sql`). **Enquanto não publicar, a tela no ar ainda grava o tempo antigo, mas o gatilho escreve o dele por cima.**
+- **Banco (16/12, PCP 4.3 e 3.3):** categorias novas em `op_devolucoes`, quatro colunas em `engenharia_desenvolvimento` e a função `pcp_pedir_desenvolvimento` (desfazer: `supabase/sql/pcp_devolucao_ao_comercial_reverter.sql` e `pcp_pedido_de_desenvolvimento_reverter.sql`; apagar as colunas perde o que foi anotado).
+- **Testes de tela em horário de uso:** em 16/12, por volta das 11h, o banco mostrou picos de pedidos de navegador de teste; teste e medição nessa faixa usam `SEM_BANCO=1`.
+- **Deploy:** `a1e3ff88` publicado em 16/12; conferir com `gh run list --branch main --limit 2`.

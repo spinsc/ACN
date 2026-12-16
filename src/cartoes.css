@@ -1,0 +1,14 @@
+/* Cartões: forma de pagamento na compra e a aba Cartões do Financeiro (16/12/2026) */
+.acn-cart-pag { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 8px 12px; margin: 4px 0 8px; align-items: end; }
+.acn-cart-pag > label { display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px; font-size: 12px; font-weight: 600; color: var(--acn-muted); }
+.acn-cart-pag > label > .acn-input, .acn-cart-pag > label > select, .acn-cart-pag > label input:not([type=checkbox]) { width: 100%; min-width: 0; box-sizing: border-box; }
+.acn-cart-pag > .acn-cart-largo { grid-column: 1 / -1; }
+html body .acn-cart-pag > label.acn-cart-marca { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+.acn-cart-forn { font-weight: 700; margin-top: 10px; }
+.acn-cart-previa { font-size: 12px; color: var(--acn-muted); }
+.acn-cart-linha { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; padding: 6px 0; border-bottom: 1px solid var(--acn-line); }
+.acn-cart-linha > span { min-width: 0; overflow-wrap: anywhere; }
+.acn-cart-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 10px; }
+.acn-cart-barra > select { width: auto; max-width: 100%; }
+.acn-cart-fatura { margin-bottom: 16px; }
+.acn-cart-fatura h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 6px; font-size: 14px; }

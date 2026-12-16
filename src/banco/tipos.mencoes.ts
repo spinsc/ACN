@@ -858,6 +858,10 @@ export type Database = {
           opl_id: string | null
           opl_ids: string[]
           origem: string
+          preciso_para: string | null
+          previsao_entrega: string | null
+          prioridade: string | null
+          responsavel_pedido_id: string | null
           situacao: string
           solicitado_por_setor: string | null
           solicitante_email: string | null
@@ -894,6 +898,10 @@ export type Database = {
           opl_id?: string | null
           opl_ids?: string[]
           origem?: string
+          preciso_para?: string | null
+          previsao_entrega?: string | null
+          prioridade?: string | null
+          responsavel_pedido_id?: string | null
           situacao?: string
           solicitado_por_setor?: string | null
           solicitante_email?: string | null
@@ -929,6 +937,10 @@ export type Database = {
           opl_id?: string | null
           opl_ids?: string[]
           origem?: string
+          preciso_para?: string | null
+          previsao_entrega?: string | null
+          prioridade?: string | null
+          responsavel_pedido_id?: string | null
           situacao?: string
           solicitado_por_setor?: string | null
           solicitante_email?: string | null
@@ -946,6 +958,13 @@ export type Database = {
             columns: ["opl_id"]
             isOneToOne: false
             referencedRelation: "oples"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "engenharia_desenvolvimento_responsavel_pedido_id_fkey"
+            columns: ["responsavel_pedido_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
             referencedColumns: ["id"]
           },
         ]
@@ -1904,8 +1923,14 @@ export type Database = {
           pausa_comercial_por: string | null
           pausa_comercial_por_pessoa_id: string | null
           pausado: boolean | null
+          pcp_entrou_em: string | null
+          pcp_horas_ate_kiting: number | null
+          pcp_horas_ate_producao: number | null
+          pcp_kiting_em: string | null
           pcp_motivo_espera: string | null
           pcp_motivo_obs: string | null
+          pcp_pausa_horas: number | null
+          pcp_producao_em: string | null
           pendencia_almoxarifado: boolean | null
           pendencias_abertas: any
           pendencias_kit: any
@@ -2194,8 +2219,14 @@ export type Database = {
           pausa_comercial_por?: string | null
           pausa_comercial_por_pessoa_id?: string | null
           pausado?: boolean | null
+          pcp_entrou_em?: string | null
+          pcp_horas_ate_kiting?: number | null
+          pcp_horas_ate_producao?: number | null
+          pcp_kiting_em?: string | null
           pcp_motivo_espera?: string | null
           pcp_motivo_obs?: string | null
+          pcp_pausa_horas?: number | null
+          pcp_producao_em?: string | null
           pendencia_almoxarifado?: boolean | null
           pendencias_abertas?: any
           pendencias_kit?: any
@@ -2471,8 +2502,14 @@ export type Database = {
           pausa_comercial_por?: string | null
           pausa_comercial_por_pessoa_id?: string | null
           pausado?: boolean | null
+          pcp_entrou_em?: string | null
+          pcp_horas_ate_kiting?: number | null
+          pcp_horas_ate_producao?: number | null
+          pcp_kiting_em?: string | null
           pcp_motivo_espera?: string | null
           pcp_motivo_obs?: string | null
+          pcp_pausa_horas?: number | null
+          pcp_producao_em?: string | null
           pendencia_almoxarifado?: boolean | null
           pendencias_abertas?: any
           pendencias_kit?: any

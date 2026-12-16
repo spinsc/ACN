@@ -18,11 +18,13 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { lerPaginado } from './LerPaginado';
 import { Botao, Faixa, Selo, type Familia } from './Interface';
 import { medianaDosKits, desdeDoIndicadorDoAlmox } from './AlmoxFila';
+import { TRECHOS_DO_PCP } from './MedicaoDoPcp';
+import { lerIndicadorDoPcp } from './MedicaoDoPcpDados';
 
 // As mesmas metas do Dashboard (METRICAS_CONFIG, DashboardTab.tsx): mudar uma exige mudar as duas.
 const METRICAS = [
   { nome: 'ENGENHARIA',   desc: 'Lead time liberação BOM',           meta: 8,  tol: 16,  campo: 'tempo_engenharia_horas' },
-  { nome: 'PCP',          desc: 'BOM × liberação produção',          meta: 24, tol: 48,  campo: 'tempo_pcp_horas' },
+  ...TRECHOS_DO_PCP.map((t) => ({ nome: t.nome.toUpperCase(), desc: t.desc, meta: t.meta, tol: t.tol, campo: t.campo as string })),
   { nome: 'COMPRAS',      desc: 'Solicitação × efetivação do pedido', meta: 24, tol: 72,  campo: 'tempo_compras_horas' },
   { nome: 'ALMOXARIFADO', desc: 'Tempo do kit: mediana de 30 dias',  meta: 8,  tol: 24,  campo: 'tempo_almoxarifado_horas' },
   { nome: 'CHICOTES',     desc: 'Pedido × entrega',                  meta: 48, tol: 96,  campo: 'tempo_chicotes_horas' },
@@ -32,7 +34,8 @@ const METRICAS = [
   { nome: 'SERRALHERIA',  desc: 'Mobilização + execução',            meta: 24, tol: 72,  campo: 'tempo_serralheria_horas' },
   { nome: 'FISCAL',       desc: 'Liberação comercial × emissão NF',  meta: 2,  tol: 6,   campo: 'tempo_fiscal_horas' },
 ];
-const OPL_CAMPOS = ['ENGENHARIA', 'PCP', 'PRODUCAO', 'LOGISTICA', 'FISCAL'];            // o realizado vem das OPs
+const OPL_CAMPOS = ['ENGENHARIA', 'PRODUCAO', 'LOGISTICA', 'FISCAL'];            // o realizado vem das OPs
+const NOMES_DO_PCP: readonly string[] = TRECHOS_DO_PCP.map((t) => t.nome.toUpperCase());
 const SETOR_MAP = { CHICOTES: 'Chicotes', SERRALHERIA: 'Serralheria', LABORATORIO: 'Laboratorio', COMPRAS: 'Compras' };   // vem das demandas do setor (o Almoxarifado vem do tempo do kit, à parte)
 
 type HorasDaOp = Record<string, number | null>;
@@ -48,7 +51,7 @@ const situacao = (real: number | null, meta: number, tol: number): { rotulo: str
 export function PainelKPI() {
   const [medias, setMedias] = useState<Record<string, number | null>>({});
   const [contagens, setContagens] = useState<Record<string, number>>({});
-  const [falhas, setFalhas] = useState({ ops: '', demandas: '', kits: '' });   // o motivo de cada leitura recusada ('' = leu)
+  const [falhas, setFalhas] = useState({ ops: '', demandas: '', kits: '', pcp: '' });   // o motivo de cada leitura recusada ('' = leu)
   const [lido, setLido] = useState(false);
   const pedido = useRef(0);
 
@@ -56,11 +59,12 @@ export function PainelKPI() {
     const meu = ++pedido.current;
     const camposOpl = METRICAS.filter(m => OPL_CAMPOS.includes(m.nome)).map(m => m.campo).join(', ');
     const desde = desdeDoIndicadorDoAlmox();
-    const [ops, dem, kits] = await Promise.allSettled([
+    const [ops, dem, kits, pcp] = await Promise.allSettled([
       // as colunas são montadas em texto, então o banco não dá o tipo delas: diz-se aqui o que volta
       lerPaginado<HorasDaOp>(() => supabase.from('oples').select(camposOpl).order('id') as unknown as { range: (de: number, ate: number) => PromiseLike<{ data: HorasDaOp[] | null; error: unknown }> }),
       lerPaginado<{ setor_destino: string | null; tempo_execucao_horas: number | null }>(() => supabase.from('demandas_setoriais').select('setor_destino, tempo_execucao_horas').eq('status', 'Concluido').gt('tempo_execucao_horas', 0).order('id')),
       lerPaginado<{ tempo_almoxarifado_horas: number | null }>(() => supabase.from('oples').select('tempo_almoxarifado_horas').gte('data_recebimento_almox', desde).not('tempo_almoxarifado_horas', 'is', null).order('id')),
+      lerIndicadorDoPcp(),
     ]);
     if (meu !== pedido.current) return;   // chegou depois de uma leitura mais nova: não vale
     const m: Record<string, number | null> = {}, c: Record<string, number> = {};
@@ -80,14 +84,15 @@ export function PainelKPI() {
       const k = medianaDosKits(kits.value);
       m.ALMOXARIFADO = k.mediana; c.ALMOXARIFADO = k.n;
     }
+    if (pcp.status === 'fulfilled') for (const trecho of TRECHOS_DO_PCP) { m[trecho.nome.toUpperCase()] = pcp.value[trecho.chave].mediana; c[trecho.nome.toUpperCase()] = pcp.value[trecho.chave].n; }
     setMedias(m); setContagens(c);
-    setFalhas({ ops: ops.status === 'rejected' ? explicarErroDoBanco(ops.reason) : '', demandas: dem.status === 'rejected' ? explicarErroDoBanco(dem.reason) : '', kits: kits.status === 'rejected' ? explicarErroDoBanco(kits.reason) : '' });
+    setFalhas({ ops: ops.status === 'rejected' ? explicarErroDoBanco(ops.reason) : '', demandas: dem.status === 'rejected' ? explicarErroDoBanco(dem.reason) : '', kits: kits.status === 'rejected' ? explicarErroDoBanco(kits.reason) : '', pcp: pcp.status === 'rejected' ? explicarErroDoBanco(pcp.reason) : '' });
     setLido(true);
   }, []);
   useEffect(() => { ler(); }, [ler]);
 
-  const motivo = [falhas.ops && `as OPs: ${falhas.ops}`, falhas.demandas && `as demandas dos setores: ${falhas.demandas}`, falhas.kits && `o tempo dos kits: ${falhas.kits}`].filter(Boolean).join(' · ');
-  const naoLido = (nome: string) => nome === 'ALMOXARIFADO' ? !!falhas.kits : OPL_CAMPOS.includes(nome) ? !!falhas.ops : !!falhas.demandas;
+  const motivo = [falhas.ops && `as OPs: ${falhas.ops}`, falhas.demandas && `as demandas dos setores: ${falhas.demandas}`, falhas.kits && `o tempo dos kits: ${falhas.kits}`, falhas.pcp && `o tempo do PCP: ${falhas.pcp}`].filter(Boolean).join(' · ');
+  const naoLido = (nome: string) => NOMES_DO_PCP.includes(nome) ? !!falhas.pcp : nome === 'ALMOXARIFADO' ? !!falhas.kits : OPL_CAMPOS.includes(nome) ? !!falhas.ops : !!falhas.demandas;
 
   return (
     <div className="sec-card acn-kpi-metas">
@@ -97,7 +102,7 @@ export function PainelKPI() {
       </div>
       <div className="sec-body">
         <Faixa tom="info">
-          As metas e as tolerâncias são fixas no sistema, as mesmas do Dashboard: não dá para mudá-las por esta tela (para mudar, é preciso pedir à TI). O realizado é a média das horas das OPs e das demandas já concluídas de cada setor; no Almoxarifado é a mediana (metade dos kits fecha em até) das horas úteis dos últimos 30 dias.
+          As metas e as tolerâncias são fixas no sistema, as mesmas do Dashboard: não dá para mudá-las por esta tela (para mudar, é preciso pedir à TI). O realizado é a média das horas das OPs e das demandas já concluídas de cada setor; no Almoxarifado e no PCP é a mediana (metade das OPs fica em até) das horas úteis dos últimos 30 dias; o PCP tem dois trechos, sem o tempo no Almoxarifado nem a pausa do Comercial.
         </Faixa>
         {motivo && (
           <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>

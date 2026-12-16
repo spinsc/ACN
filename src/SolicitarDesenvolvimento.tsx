@@ -10,7 +10,7 @@
 // Pedido em aberto vira PENDÊNCIA da OP (OpPendencias.tsx): a OP segue, o kit sai "com pendência" e a Produção só conclui quando a
 // Engenharia entregar — igual ao que já vale para Serralheria, Chicotes e Compras (decisão do usuário em 12/10/2026).
 // ─────────────────────────────────────────────────────────────────────────────
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { bancoDesenvolvimento as supabase } from './banco';
 import { etapasIniciais } from './DesenvolvimentoPecasTab';
 import { TIPOS_DESENVOLVIMENTO, rotuloDoTipo } from './DesenvolvimentoTipos';
@@ -19,6 +19,10 @@ import { Botao, Faixa } from './Interface';
 import Icone from './Icone';
 import { mdiCogOutline, mdiPlus, mdiClose } from '@mdi/js';
 import type { Livre } from './LivreTipos';
+import { diaDoPrazo } from './PedidoDaFaltaDaOp';
+import { avisarEngenhariaDoPedido, lerPessoasDaEngenharia } from './PedidoDevAvisos';
+import { textoDoPedidoDeDesenvolvimento, type Pessoa } from './PedidoDevRegras';
+import { explicarErroDoBanco } from './ErroDoBanco';
 
 const linhaVazia = () => ({ tipo: 'suporte', descricao: '', origem: '' });
 // a lista de "item vendido de origem": item do cadastro vale pelo id; item digitado à mão (sem id) vale pelo nome
@@ -41,6 +45,13 @@ export default function ModalSolicitarDesenvolvimento({ ops, base = null, itensS
       }))
     : [linhaVazia()]);
   const [obs, setObs] = useState('');
+  // 3.3 (D10, 16/12/2026): para quando o PCP precisa (vem o prazo da OP), se a OP está parada e quem da Engenharia cuida
+  const [precisoPara, setPrecisoPara] = useState(() => diaDoPrazo(ref.data_prevista_entrega) || '');
+  const [parada, setParada] = useState(() => !!ref.veiculo_chegou_em);
+  const [responsavel, setResponsavel] = useState('');
+  const [pessoas, setPessoas] = useState<Pessoa[]>([]);
+  const [erroPessoas, setErroPessoas] = useState('');
+  useEffect(() => { lerPessoasDaEngenharia().then(r => { setPessoas(r.pessoas); setErroPessoas(r.erro); }); }, []);
   const [enviando, setEnviando] = useState(false);
   const emAcao = useRef(false);   // clique duplo em "Enviar" abria dois pedidos (cuidado da 7.51/7.52)
   const set = (i: number, patch: Livre) => setLinhas(ls => ls.map((l, j) => (j === i ? { ...l, ...patch } : l)));
@@ -58,39 +69,36 @@ export default function ModalSolicitarDesenvolvimento({ ops, base = null, itensS
         return { id: v?.item_id || null, nome: v?.nome || null };
       };
       const resumo = validas.map(l => `• ${rotuloDoTipo(l.tipo)}: ${String(l.descricao).trim()}${resolver(l).nome ? ` (de ${resolver(l).nome})` : ''}`).join('\n');
-      const { data: criado, error } = await supabase.from('engenharia_desenvolvimento').insert([{
-        opl_id: ref.id, numero_opl: numero, opl_ids: ops.map((o: Livre) => o.id),
-        cliente_nome: ref.cliente_nome || null, veiculo_id: ref.veiculo_id || null, veiculo_nome: ref.modelo || null,
-        titulo: `Desenvolvimento — ${numero}`,
-        descricao: obs.trim() ? `${resumo}\n\n${obs.trim()}` : resumo,
-        etapas: etapasIniciais(), origem: 'pcp', solicitado_por_setor: 'PCP',
-        criado_por: currentUser?.email, criado_por_nome: currentUser?.nome,
-      }]).select('id').single();
-      if (error || !criado?.id) { alert('Não foi possível enviar o pedido à Engenharia: ' + (error?.message || 'sem resposta do banco')); return; }
+      const prioridade = parada ? 'OP parada' : '';
+      // 3.3: uma função só, tudo ou nada (antes, se os itens falhavam, o navegador apagava o pedido recém-criado)
+      const { data: pedidoId, error } = await supabase.rpc('pcp_pedir_desenvolvimento', {
+        p_pedido: {
+          opl_id: ref.id, numero_opl: numero, opl_ids: ops.map((o: Livre) => o.id),
+          cliente_nome: ref.cliente_nome || null, veiculo_id: ref.veiculo_id || null, veiculo_nome: ref.modelo || null,
+          titulo: `Desenvolvimento — ${numero}`,
+          descricao: obs.trim() ? `${resumo}\n\n${obs.trim()}` : resumo,
+          etapas: etapasIniciais(), criado_por: currentUser?.email, criado_por_nome: currentUser?.nome,
+          preciso_para: precisoPara || null, prioridade: prioridade || null, responsavel_pedido_id: responsavel || null,
+        },
+        p_itens: validas.map(l => ({
+          tipo: l.tipo, descricao: String(l.descricao).trim(),
+          item_vendido_id: resolver(l).id, item_vendido_nome: resolver(l).nome,
+        })),
+        p_eventos: ops.map((o: Livre) => ({
+          opl_id: o.id, numero_opl: o.opl,
+          evento: `PCP solicitou desenvolvimento à Engenharia: ${validas.length} item(ns)${precisoPara ? `, preciso para ${precisoPara.split('-').reverse().join('/')}` : ''}.\n${resumo}`,
+          status_anterior: o.status_geral, status_novo: o.status_geral,
+          usuario_nome: currentUser?.nome, data_hora: agora,
+        })),
+      });
+      if (error || !pedidoId) { alert('Não foi possível enviar o pedido à Engenharia: ' + explicarErroDoBanco(error || { message: 'sem resposta do banco' }) + '\n\nNada foi enviado; tente de novo.'); return; }
 
-      const { error: erroItens } = await supabase.from('engenharia_desenvolvimento_itens').insert(validas.map(l => ({
-        desenvolvimento_id: criado.id, tipo: l.tipo, descricao: String(l.descricao).trim(),
-        item_vendido_id: resolver(l).id, item_vendido_nome: resolver(l).nome,
-        criado_por: currentUser?.email, criado_por_nome: currentUser?.nome,
-      })));
-      if (erroItens) {
-        // o pedido sem as linhas não serve a ninguém: desfaz o que ESTA ação acabou de criar (nada que já existia é apagado)
-        const { error: erroDesfazer } = await supabase.from('engenharia_desenvolvimento').delete().eq('id', criado.id);
-        alert('Não foi possível gravar os itens do pedido: ' + erroItens.message
-          + (erroDesfazer ? '\n\nO pedido ficou criado sem itens — avise o Admin para não duplicar (' + erroDesfazer.message + ').' : '\n\nNada foi enviado; tente de novo.'));
-        return;
-      }
-
-      logChange({ module: 'pcp', entityType: 'engenharia_desenvolvimento', entityId: criado.id, changeType: 'INSERT',
-        oldRow: null, newRow: { numero_opl: numero, itens: validas.length, origem: 'pcp' }, user: currentUser });
-      const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert(ops.map((o: Livre) => ({
-        opl_id: o.id, numero_opl: o.opl, setor: 'PCP',
-        evento: `PCP solicitou desenvolvimento à Engenharia: ${validas.length} item(ns).\n${resumo}`,
-        status_anterior: o.status_geral, status_novo: o.status_geral,
-        usuario_nome: currentUser?.nome, data_hora: agora,
-      })));
-      if (erroLog) alert('O pedido foi enviado, mas o histórico da OP não foi gravado: ' + erroLog.message);
-      onEnviado?.(criado.id);
+      logChange({ module: 'pcp', entityType: 'engenharia_desenvolvimento', entityId: String(pedidoId), changeType: 'INSERT',
+        oldRow: null, newRow: { numero_opl: numero, itens: validas.length, origem: 'pcp', preciso_para: precisoPara || null, prioridade: prioridade || null }, user: currentUser });
+      const falhou = await avisarEngenhariaDoPedido({ pedidoId: String(pedidoId), titulo: `Desenvolvimento — ${numero}`, responsavelId: responsavel || null, usuario: currentUser,
+        texto: textoDoPedidoDeDesenvolvimento({ opl: String(numero), itens: validas.length, precisoPara, prioridade, resumo }) });
+      if (falhou) alert('O pedido foi enviado, mas o aviso à Engenharia não saiu: ' + falhou);
+      onEnviado?.(String(pedidoId));
     } finally {
       emAcao.current = false;
       setEnviando(false);
@@ -138,10 +146,25 @@ export default function ModalSolicitarDesenvolvimento({ ops, base = null, itensS
             </div>
             <Botao pequeno icone={mdiPlus} onClick={() => setLinhas(ls => [...ls, linhaVazia()])}>+1 item</Botao>
           </div>
+          <div className="acn-sdv-quando">
+            <div className="form-group">
+              <label className="acn-label" htmlFor="pcp-preciso">Preciso para</label>
+              <input id="pcp-preciso" type="date" className="acn-input" value={precisoPara} onChange={e => setPrecisoPara(e.target.value)} />
+            </div>
+            <div className="form-group">
+              <label className="acn-label" htmlFor="pcp-responsavel">Responsável na Engenharia</label>
+              <select id="pcp-responsavel" className="acn-input" value={responsavel} onChange={e => setResponsavel(e.target.value)}>
+                <option value="">— avisar toda a Engenharia —</option>
+                {pessoas.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+              </select>
+              {erroPessoas && <div className="acn-ajuda acn-txt-erro">Não foi possível ler a Engenharia ({erroPessoas}); o pedido avisa quem conseguir ler.</div>}
+            </div>
+            <label className="acn-sdv-parada"><input type="checkbox" checked={parada} onChange={e => setParada(e.target.checked)} /> OP parada esperando isto</label>
+          </div>
           <div className="form-group">
             <label className="acn-label" htmlFor="pcp-obs-desenv">Contexto para a Engenharia (opcional)</label>
             <textarea id="pcp-obs-desenv" className="acn-input" rows={3}
-              placeholder="Prazo, prioridade, referência de outro carro parecido..."
+              placeholder="Referência de outro carro parecido, o que já foi tentado..."
               value={obs} onChange={e => setObs(e.target.value)} />
           </div>
           {lote && (

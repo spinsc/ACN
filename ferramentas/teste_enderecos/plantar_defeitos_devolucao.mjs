@@ -14,10 +14,13 @@ const fonte = fs.readFileSync(ORIGINAL, 'utf8').replace(/\r\n/g, '\n');
 
 // id, o que o defeito faz, o trecho que precisa aparecer UMA vez e o que entra no lugar
 const DEFEITOS = [
-  ['da', 'a categoria deixa de ser exigida na devolução ao PCP', "export const pedeCategoria = (setorOrigem: string, destino: string): boolean => destino === 'pcp' || ", "export const pedeCategoria = (setorOrigem: string, destino: string): boolean => false || "],
-  ['db', 'a categoria deixa de ser exigida na do Telecom ao Comercial', "(destino === 'comercial' && setorOrigem !== 'PCP')", "false"],
-  ['dc', 'o PCP passa a ter de dar categoria ao devolver ao Comercial', "(destino === 'comercial' && setorOrigem !== 'PCP')", "destino === 'comercial'"],
-  ['dd', 'categoria inventada é aceita', "[...CATEGORIAS_DE_DEVOLUCAO, ...CATEGORIAS_DA_PRODUCAO].some((x) => x.id === c)", "true"],
+  ['da', 'a categoria deixa de ser exigida na devolução ao PCP', "destino === 'pcp' || destino === 'comercial';", "destino === 'comercial';"],
+  ['db', 'a categoria deixa de ser exigida na devolução ao Comercial', "destino === 'pcp' || destino === 'comercial';", "destino === 'pcp';"],
+  ['dc', 'o PCP usa a lista do PCP ao devolver ao Comercial', "if (setorOrigem === 'PCP' && destino === 'comercial') return CATEGORIAS_DO_COMERCIAL;", ""],
+  ['fa', 'a lista do Comercial vale para qualquer devolução ao Comercial', "if (setorOrigem === 'PCP' && destino === 'comercial') return CATEGORIAS_DO_COMERCIAL;", "if (destino === 'comercial') return CATEGORIAS_DO_COMERCIAL;"],
+  ['fb', 'o PCP aceita categoria da lista do PCP ao devolver ao Comercial', "? CATEGORIAS_DO_COMERCIAL.some((x) => x.id === categoria) : categoriaValida(categoria);", "? categoriaValida(categoria) : categoriaValida(categoria);"],
+  ['fc', 'o rótulo da categoria do Comercial some do texto', "...CATEGORIAS_DA_PRODUCAO, ...CATEGORIAS_DO_COMERCIAL.filter((c) => c.id !== 'outro'), CATEGORIA_DO_PCP];", "...CATEGORIAS_DA_PRODUCAO, CATEGORIA_DO_PCP];"],
+  ['dd', 'categoria inventada é aceita', "[...CATEGORIAS_DE_DEVOLUCAO, ...CATEGORIAS_DA_PRODUCAO, ...CATEGORIAS_DO_COMERCIAL].some((x) => x.id === c)", "true"],
   ['de', 'motivo vazio é aceito', "if (!String(motivo || '').trim()) return 'Descreva o motivo da devolução.';", ""],
   ['df', '"Outro" passa sem explicação', "if (categoria === 'outro' && String(motivo || '').trim().length < 5) return 'Em \"Outro\", explique o que aconteceu (5 letras ou mais).';", ""],
   ['dg', 'o texto não leva a categoria', "return categoriaValida(categoria) ? `[${rotuloDaCategoria(categoria)}] ${m}` : m;", "return m;"],

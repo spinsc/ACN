@@ -160,7 +160,8 @@ async function cenaCompras() {
       if (/\/rest\/v1\/fiscal_emitentes\?/.test(url)) return perfisComErro ? { status: 500, body: { message: 'erro simulado', code: 'XX000' } } : { body: PERFIS };
       return null;
     },
-    escritaSimulada: (url, metodo) => (/\/rest\/v1\/pcp_pedidos_compra\?/.test(url) && metodo === 'PATCH' ? { body: [] } : null),
+    escritaSimulada: (url, metodo) => (/\/rest\/v1\/pcp_pedidos_compra\?/.test(url) && metodo === 'PATCH' ? { body: [] }
+      : /rpc\/compra_pagamento_gravar/.test(url) ? { body: { id: uuid(900) } } : null),   // 16/12/2026: a compra também diz como será paga (cartões)
   });
   // o papel impresso: a janela do navegador é trocada por uma que guarda o que seria escrito nela
   await page.evaluateOnNewDocument(() => {
@@ -204,6 +205,7 @@ async function cenaCompras() {
     const c2 = await escolha(page, '[data-area-teste]');
     confere('pedido ligado a uma OP da DETECH: a dica diz a empresa da OP, mas nada vem marcado', !!c2 && c2.valor === '' && /A OP ligada é da DETECH/.test(c2.texto), JSON.stringify(c2));
     await escolherEmpresa(page, '[data-area-teste]', 'ACN');
+    await porValor(page, '[data-area-teste] .acn-cart-pag select', 'pix');
     await page.evaluate(() => { const i = document.querySelector('[data-area-teste] input[type="date"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, '2030-01-15'); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); });
     await clicarTexto(page, '[data-area-teste]', 'Confirmar compra');
     await espera(1500);
