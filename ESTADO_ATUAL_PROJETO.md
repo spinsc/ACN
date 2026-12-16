@@ -5,9 +5,9 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Commitado em 16/12, NÃO publicado e com o banco da fatia ainda por aplicar:**
+**Publicado em 16/12**, com o OK do Matheus (banco aplicado depois do ensaio; conferir o deploy com `gh run list --branch main --limit 2`):
 
-- **Cartões, fatia C2** (neste commit): fechar a fatura vira um título a pagar; diferença para o PDF como linha (estorno também); centro de custo no gasto à mão; a nota de compra paga no cartão sai das Contas a pagar. **Falta, nesta ordem:** aplicar `supabase/sql/cartoes_c2.sql` (ensaio de 21 conferências sem falha, desfeito) e publicar logo em seguida (o site de hoje não manda o centro de custo).
+- **Cartões, fatia C2** (neste commit): fechar a fatura vira um título a pagar; diferença para o PDF como linha (estorno também); centro de custo no gasto à mão; a nota de compra paga no cartão sai das Contas a pagar. SQL `supabase/sql/cartoes_c2.sql` (ensaio de 21 conferências sem falha, desfeito). Telas testadas com dados inventados e gravações bloqueadas. **Ninguém usou com dado real; nenhum cartão cadastrado.**
 
 **Publicado em 16/12**, com o OK do Matheus (deploy `35d2117d` e verificação verdes; banco saudável depois):
 
@@ -91,14 +91,14 @@
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. PCP, o resto pela ordem do `PLANO_PCP.md` (1.8 com as abas, 2.3 a 2.6, 3.4, 3.5, 4.4, 4.5 …). Cada publicação pede o OK do Matheus. Cartões: publicar a fatia C2 (com o banco) e, com o arquivo do banco, a C3.
+1. PCP, o resto pela ordem do `PLANO_PCP.md` (1.8 com as abas, 2.3 a 2.6, 3.4, 3.5, 4.4, 4.5 …). Cada publicação pede o OK do Matheus. Cartões: falta o uso real (cadastrar os cartões) e, com o arquivo do banco, a fatia C3.
 2. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
 3. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano.
 4. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
 
 ## 4. Alertas de banco / deploy
 
-- **Cartões C2 (16/12): código commitado, banco ainda sem a fatia.** Aplicar `supabase/sql/cartoes_c2.sql` e publicar juntos (desfazer: `_reverter`, só antes de haver fatura fechada).
+- **Cartões C2 (16/12): banco aplicado** (migração `cartoes_c2_fatura_vira_titulo`); desfazer: `supabase/sql/cartoes_c2_reverter.sql`, só antes de haver fatura fechada.
 - **Cartões (16/12):** tabelas `cartoes`, `compras_pagamentos`, `compras_pagamentos_valores` e `compras_pagamentos_parcelas` e três funções aplicadas; no ar (desfazer: `supabase/sql/cartoes_c1_reverter.sql`, **apaga o que foi lançado**).
 - **Veículos (16/12):** tabelas `fiscal_veiculo_registros` e `fiscal_notas_retornos`, três funções e um gatilho em `fiscal_arquivos` aplicados (desfazer: `supabase/sql/fiscal_veiculos_remessa_reverter.sql`, **apaga o que foi registrado à mão**). No ar desde 16/12.
 - **Sobra de OP (16/12):** funções `estoque_sobras_de_op` e `estoque_sobra_decidir` aplicadas (desfazer: `supabase/sql/estoque_sobra_de_op_reverter.sql`, só antes de haver devolução em uso). A entrada usa o motivo `kiting` de propósito: é o que a baixa do kit conta.
