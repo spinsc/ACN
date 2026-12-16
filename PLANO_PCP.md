@@ -218,6 +218,8 @@ O mesmo que a Onda 0 do Almoxarifado fez lá. **Recomendo que seja a primeira**:
 
 ## 6. Ordem sugerida — com o caminho crítico
 
+> **Ordem escolhida pelo Matheus em 16/12/2026: contagem primeiro** — 5.2 e 4.6; depois 4.3 e 3.3; depois o resto. **Ele dispensou a conversa prévia com o pessoal para 1.8, 2.4, 2.5 e 2.6** (decidiu construir). Cada publicação continua pedindo o OK dele.
+
 Não há uma data externa como a contagem de 2027 do Almoxarifado, mas há **duas coisas que têm prazo natural**: a **virada do ano** (6.1: recesso e férias coletivas contando como dia útil estragam a medida do PCP e do Almoxarifado) e a **contagem de 2027** (com todos os itens sob controle, o LIBERAR KITING passa a reservar e a abrir pedidos de verdade: 5.2, 4.6 e, se a medição pedir, 5.4 têm de estar prontos antes).
 
 1. **Onda 0** (proteger as OPs e o trabalho). Curta, sem mudar o desenho, e a interação com o "Reabrir meu kit" já está no ar.
@@ -246,7 +248,7 @@ Não há uma data externa como a contagem de 2027 do Almoxarifado, mas há **dua
 
 **Ressalva sobre a D6 (para não construir além do que foi aprovado):** a pergunta feita ao Matheus nomeava **só os feriados e as férias coletivas** ("passam a contar no relógio do PCP e do Almoxarifado"); o resto da linha D6 que estava no plano — **descontar a pausa do Comercial, o indicador em dois degraus pela mediana dos últimos 30 dias e as metas de 24/48 h revistas com os números** (hoje mediana de 77 h úteis, 66% acima de 48 h) — vem na mesma linha que ele aprovou ("aprovo a D6"), mas **reconfirmar antes de construir o 6.2 e o 6.3**, que mudam o número que aparece no Dashboard. O 6.1 (feriado e férias) está liberado. A série histórica não é regravada: as OPs antigas ficam com o valor de antes.
 
-**Para você decidir (cada uma com a minha recomendação):**
+**D7 a D17 — respondidas em 16/12/2026** (a resposta está na tabela "Respostas" logo abaixo; a coluna "Recomendação" é a de antes):
 
 | # | Decisão | Recomendação |
 |---|---|---|
@@ -261,6 +263,27 @@ Não há uma data externa como a contagem de 2027 do Almoxarifado, mas há **dua
 | D15 | **Carga por semana:** só contar por ora; capacidade só se a Produção declarar BOX e equipes | **Só contar** (o sistema não decide o que cabe na semana) |
 | D16 | **"Observações para o Almoxarifado"** (1% das BOMs a usam): ler na fila do Almoxarifado ou tirar o campo | **Perguntar** ao Almoxarifado e ao PCP; sem resposta, tirar |
 | D17 | **Colar lista código;quantidade** na BOM (2.4) | **Só se** o pessoal disser que a lista já está em planilha |
+
+**Respostas do Matheus em 16/12/2026** (perguntas em janela):
+
+| # | Resposta | O que muda |
+|---|---|---|
+| D6 (resto) | **Sim, tudo:** descontar a pausa do Comercial e medir em dois trechos (chegada → kiting; Kit OK → produção), mediana de 30 dias; metas revistas com os números | 6.2 e 6.3 liberados |
+| D7 | Sim | 4.2 publicado |
+| D8 | **Sim, com lista própria do Comercial** (dado errado na venda, falta o veículo, falta prazo ou previsão do carro, outro) | 4.3 |
+| D9 | **Não exigir** prazo nem previsão do carro (medido: 5 de 268 OPs de adaptação em 90 dias sem data de entrega; as 46 na fila do PCP têm) | 5.3 não será feito |
+| D10 | Sim (prazo da OP, prioridade, aviso à Engenharia ao criar e ao PCP a cada entrega) | 3.3 |
+| D11 | **Sim, os dois:** prévia do que o kiting vai pedir e "OP parada" só quando a OP tem carro ou prazo | 5.2 |
+| D12 | **PCP e Engenharia continuam mexendo na estrutura;** quando o PCP mudar, a Engenharia é avisada | item novo, pequeno |
+| D13 | Só medir o intervalo "Recebi" → "PCP liberou" | medição, sem mudar regra |
+| D14 | **Fazer as abas já** (Triagem, Falta e pendências, Reposição e Serralheria, Envio direto, Demandas) | 1.8 |
+| D15 | **Contar e medir o limite**, com o número saindo de **BOX e equipes informados pela Produção** | 6.4 (depende do cadastro da Produção) |
+| D16 | **Mostrar as observações ao Almoxarifado** (fila e kit, "Recado do PCP") | 2.5 |
+| D17 | **Fazer já** o colar lista código;quantidade | 2.4 |
+| 5.5 | Serviço de terceiro sem pedido: **só um selo**, não trava nada | 5.5 |
+| 2.6 | **Fazer as ações em lote** | 2.6 |
+| Confirmadas | Falta apontada já conta como "kit começou"; OP com Conjunto e carro sem material só avisa; liberar a produção sem nada a avisar é um clique | nada a mudar |
+| Férias coletivas | Volta em 04/01/2027: o feriado vai de 21/12 a 01/01 (cadastro completado em 16/12) | relógio de horas úteis |
 
 **Ainda em aberto:** o **tamanho da amostra de "BOM dobrada"** (nenhum rastro); a **causa por categoria das devoluções** (a tabela nova só começa a encher a partir de hoje: depois de 30 dias dá para ler); e o que o PCP **faz fora do sistema** (seção 8).
 
