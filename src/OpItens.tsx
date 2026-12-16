@@ -28,6 +28,7 @@ import { normalizarBusca } from './SearchUtils';
 import { completarItensPeloNome, itensInclusos } from './ConfigEstrutura';
 import { agruparEmArvore, temFilhos } from './BomEmArvore';
 import { conferenciaPorItem, listaPorItem } from './ItensAgrupados';
+import { faltaDaLinha, type LinhaDoKit } from './PedirItemDoKit';
 import Icone from './Icone';
 import { mdiPackageVariantClosed, mdiArrowDown, mdiClipboardTextOutline, mdiClose, mdiToolboxOutline, mdiAutoFix, mdiPrinterOutline, mdiDeleteSweepOutline } from '@mdi/js';
 import { resumoDaSeparacao, estadoDaSeparacao, pedeExplicacaoJa, dicaDaObservacao, observacaoEmFalta } from './SeparacaoNeutra';
@@ -580,7 +581,8 @@ export const situacaoDaLinha = (l: Livre, saldos: Livre = {}) => {
 // `comSerial` (23/10/2026): cada linha ganha o seu campo de serial (kiting e embalagem de envio); sem ele a tabela é a de sempre
 // `opl` (27/10/2026): com a OP à mão o cabeçalho ganha o botão "Imprimir lista" (item, código e quantidade a separar — ListaDeSeparacao.ts); `setor` é o nome que sai no papel
 // 15/12/2026 (Almoxarifado, 4.4): `mostrarFaltas` liga o vermelho nos itens em zero sem motivo; a tela o liga DEPOIS de uma tentativa de confirmar o kit (SeparacaoNeutra.ts)
-export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = false, comSerial = false, opl = null, setor = 'Almoxarifado', onContar, mostrarFaltas = false }: { linhas: Livre[]; onChange: (v: Livre[]) => void; saldos?: Livre; semEstoque?: boolean; comSerial?: boolean; opl?: Opl | null; setor?: string; onContar?: (linha: Livre) => void; mostrarFaltas?: boolean }) {
+// 16/12/2026 (Almoxarifado, plano 2.1): `onPedir` põe o botão "Pedir" na linha que ainda falta; `pedidoDaLinha` diz o que já foi pedido dela (o botão some) — PedirItemDoKit.ts
+export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = false, comSerial = false, opl = null, setor = 'Almoxarifado', onContar, mostrarFaltas = false, onPedir, pedidoDaLinha }: { linhas: Livre[]; onChange: (v: Livre[]) => void; saldos?: Livre; semEstoque?: boolean; comSerial?: boolean; opl?: Opl | null; setor?: string; onContar?: (linha: Livre) => void; mostrarFaltas?: boolean; onPedir?: (linha: LinhaDoKit) => void; pedidoDaLinha?: (linha: LinhaDoKit) => string }) {
   // onde cada item fica na prateleira (só no Almoxarifado: o setor sem estoque não usa). Leitura antes do retorno abaixo: gancho não pode ficar depois dele
   const { locais, erro: erroLocais } = useLocaisDosItens((linhas || []).map(l => l.item_id as string | null | undefined), !semEstoque);
   // Onda 1, item 1.8: o leitor repete fácil a mesma peça (aviso na hora), e o cursor já começa no primeiro serial (os ganchos ficam antes do retorno abaixo)
@@ -646,6 +648,9 @@ export function ConferenciaKit({ linhas, onChange, saldos = {}, semEstoque = fal
                   <SeloDoLocal local={l.item_id ? locais[String(l.item_id)] : null} />
                   {!l.item_id && <span className="acn-opit-peq aviso">não cadastrado</span>}
                   {l.descricao && <span className="acn-opit-peq">{l.descricao}</span>}
+                  {pedidoDaLinha?.(l)
+                    ? <div className="acn-opit-pedido">já pedido: {pedidoDaLinha(l)}</div>
+                    : onPedir && faltaDaLinha(l) > 0 && <div><Botao pequeno data-acn-nao-suja title="Pedir este item (ao Compras ou ao setor que fabrica) para esta OP" aria-label={`Pedir ${l.nome}`} onClick={() => onPedir(l)}>Pedir</Botao></div>}
                   {st.semSaldo && <div className="acn-opit-semsaldo">
                     sem saldo: precisa de {fmtQ(st.aTirar)} e tem {fmtQ(st.saldo)} {st.unidade || l.unidade}
                     {onContar && l.item_id && <>{' '}<Botao pequeno data-acn-nao-suja title="Conte a peça na prateleira e corrija o saldo sem sair do kit" onClick={() => onContar(l)}>Contar agora</Botao></>}

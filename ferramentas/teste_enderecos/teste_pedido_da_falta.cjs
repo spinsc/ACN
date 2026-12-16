@@ -34,10 +34,12 @@ const PEDIDOS = [
   ped({ id: uuid(873), numero_pedido: 'PC-90004', opl: 'A9843.2612', data_prevista_recebimento: dia(-3) }),
 ];
 
-const estado = { recusar: false, leiturasDaFalta: [], jaTem: false, comprasDaOp: [] };
+const estado = { recusar: false, leiturasDaFalta: [], jaTem: false, comprasDaOp: [], pedidosDePessoa: [], leiturasDePessoa: [] };
 const simular = (url, r) => {
   const obj = objeto(r.headers());
   const u = desc(url);
+  // o pedido feito por uma PESSOA para a OP ("Pedir este item"), que as travas passaram a enxergar (16/12/2026)
+  if (/\/rest\/v1\/pcp_pedidos_compra\?/.test(u) && /vinculo_tipo=eq\.op/.test(u) && /itens=cs\./.test(u)) { estado.leiturasDePessoa.push(u); return { body: estado.pedidosDePessoa }; }
   if (/\/rest\/v1\/pcp_pedidos_compra\?/.test(u) && /vinculo_tipo=eq\.estoque/.test(u)) {
     if (/select=id,numero_pedido,status_compra,opl,itens/.test(u)) {                       // A leitura em lote da fila
       estado.leiturasDaFalta.push(u);
@@ -122,6 +124,16 @@ const chamarDaTela = (page, fn, arg) => page.evaluate(async (f, a) => { const m 
     const ja = await chamarDaTela(page, 'quantidadeJaPedidaParaOps', ITEM);
     confere('trava 2: a conta do "já pedido pelas OPs" soma os pedidos de compra das OPs (4 + 3)', ja && ja.total === 7 && !ja.erro, ja);
     estado.comprasDaOp = [];
+
+    // o pedido feito à mão para a OP também é material a caminho
+    t.gravacoes.length = 0; estado.leiturasDePessoa.length = 0;
+    estado.pedidosDePessoa = [{ id: uuid(881), numero_pedido: 'PC-90020', status_compra: 'Pendente', itens: [{ item_id: ITEM.id, nome: 'ZZ CONECTOR', quantidade: 2 }, { item_id: uuid(851), nome: 'ZZ OUTRO', quantidade: 50 }] }];
+    const r4 = await chamarDaTela(page, 'garantirRequisicaoReposicao', { item: ITEM, quantidade: 6, saldo: 3, reservado: 9, disponivel: -6, op: OP1, jaPedido: 0, currentUser: { email: 'zz@teste.local', nome: 'ZZ TESTE' } });
+    confere('trava 3: com pedido de uma pessoa para a mesma OP com este item, o automático não compra de novo', r4 && r4.jaExistia === true && r4.numero_pedido === 'PC-90020' && t.gravacoes.filter(g => g.metodo === 'POST').length === 0, r4);
+    confere('...procurando só na OP e só este item', estado.leiturasDePessoa.length === 1 && estado.leiturasDePessoa[0].includes('vinculo_id=eq.' + OP1.id) && estado.leiturasDePessoa[0].includes(ITEM.id), estado.leiturasDePessoa);
+    const ja2 = await chamarDaTela(page, 'quantidadeJaPedidaParaOps', ITEM);
+    confere('trava 4: a conta do "já pedido" soma o pedido da pessoa, só a linha deste item (2, não 52)', ja2 && ja2.total === 2 && !ja2.erro, ja2);
+    estado.pedidosDePessoa = [];
 
     // ── F. o Compras ──
     const origem = await page.evaluate(async () => {
