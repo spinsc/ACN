@@ -183,7 +183,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
       const salvas: Opl[] = [];
       let algumaFalhou = false;
       for (const o of selecionadas) {
-        // `data_liberacao_bom` é o ponto de partida do relógio do PCP (tempo_pcp_horas): quem já tinha a data (BOM da Engenharia) a mantém.
+        // `data_liberacao_bom` é o ponto de partida do relógio que a triagem mostra quando a OP não tem a chegada ao PCP: quem já tinha a data (BOM da Engenharia) a mantém.
         // Só vale se a OP ainda está na etapa que a janela mostrava e a linha devolvida é conferida (0.1).
         const r = await gravarSeAindaEstiver(o, 'status_geral', o.status_geral, {
           status_bom: 'BOM Liberado', obs_liberacao_bom: obs, bom_itens: bom, data_liberacao_bom: o.data_liberacao_bom || agora,

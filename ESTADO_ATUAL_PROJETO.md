@@ -5,6 +5,10 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Commitado e ainda NÃO publicado (16/12, aguarda o OK do Matheus):**
+
+- **PCP, 6.2 e 6.3** (este commit; **banco já aplicado**, tipos regerados): o banco mede o tempo do PCP em dois trechos (gatilho `oples_medir_pcp`), passado de 90 dias preenchido, Dashboard e Metas KPI com as duas medianas e as metas 8/24 h e 4/8 h. A tela deixou de gravar o `tempo_pcp_horas`.
+
 **Publicado em 16/12 (`a1e3ff88`), com o OK do Matheus; deploy e Verificação verdes, conferido no site:**
 
 - **PCP, 4.3** (`a46f8f07`; SQL aplicado): devolução ao Comercial com categoria própria, chip "Aguardando o Comercial" e aviso ao PCP no reenvio.
@@ -95,6 +99,7 @@
 - **Numeração dos títulos:** ensaios desfeitos gastaram números `TP-`; o próximo salta de TP-00319 para perto de TP-00345.
 - **Estoque protegido (16/12):** gravar o saldo ou o extrato por fora da função é recusado, inclusive pelo "Painel de dados" do Admin; correção de saldo se faz por Contar. Desfazer: `supabase/sql/estoque_protege_extrato_reverter.sql`.
 - **Prazo:** "Registrar como já pago" (Financeiro) deixa de valer em 31/12/2026.
+- **Banco (16/12, PCP 6.2 e 6.3):** seis colunas `oples.pcp_*`, gatilho `oples_medir_pcp` e o passado preenchido (desfazer: `supabase/sql/pcp_medicao_reverter.sql`). **Enquanto não publicar, a tela no ar ainda grava o tempo antigo, mas o gatilho escreve o dele por cima.**
 - **Banco (16/12, PCP 4.3 e 3.3):** categorias novas em `op_devolucoes`, quatro colunas em `engenharia_desenvolvimento` e a função `pcp_pedir_desenvolvimento` (desfazer: `supabase/sql/pcp_devolucao_ao_comercial_reverter.sql` e `pcp_pedido_de_desenvolvimento_reverter.sql`; apagar as colunas perde o que foi anotado).
 - **Testes de tela em horário de uso:** em 16/12, por volta das 11h, o banco mostrou picos de pedidos de navegador de teste; teste e medição nessa faixa usam `SEM_BANCO=1`.
 - **Deploy:** `a1e3ff88` publicado em 16/12; conferir com `gh run list --branch main --limit 2`.

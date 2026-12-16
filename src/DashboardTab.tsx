@@ -3,6 +3,8 @@ import { intervaloVisivel } from './IntervaloVisivel';
 import { carregarFeriadosDoRelogio, useFeriadosDoRelogio } from './FeriadosDoRelogio';
 import { COLUNAS_DA_ESPERA, ETAPAS_DA_ESPERA, esperaDoPcp, textoDaEspera, type EsperaDoPcp, type OpEsperando } from './PcpEspera';
 import { medianaDosKits, desdeDoIndicadorDoAlmox } from './AlmoxFila';
+import { TRECHOS_DO_PCP } from './MedicaoDoPcp';   // 6.2 do PCP (16/12/2026)
+import { lerIndicadorDoPcp } from './MedicaoDoPcpDados';
 import { encerrarVerComo } from './VerComo';
 import React, { useState, useEffect, useRef } from 'react';
 import { tratarFalhaDeArquivoNovo } from './VersaoNova';
@@ -101,7 +103,8 @@ interface Props { currentUser: UsuarioLogado; onLogout: () => void; }
 
 const METRICAS_CONFIG = [
   { key: 'engenharia',   nome: 'Engenharia',   desc: 'Lead time liberação BOM',               meta: 8,  tol: 16,  campo: 'tempo_engenharia_horas',   diretriz: 'Parâmetros normais mantidos.' },
-  { key: 'pcp',          nome: 'PCP',           desc: 'BOM lançado × liberação produção',      meta: 24, tol: 48,  campo: 'tempo_pcp_horas',          diretriz: 'Triagem e distribuição em fluxo.' },
+  // o PCP em dois trechos, medidos pelo banco (MedicaoDoPcp.ts)
+  ...TRECHOS_DO_PCP.map(t => ({ key: t.chave, nome: t.nome, desc: t.desc, meta: t.meta, tol: t.tol, campo: t.campo, diretriz: 'Triagem e distribuição em fluxo.' })),
   { key: 'compras',      nome: 'Compras',       desc: 'Solicitação × efetivação do pedido',    meta: 24, tol: 72,  campo: 'tempo_compras_horas',       diretriz: 'Velocidade de compras.' },
   { key: 'almoxarifado', nome: 'Almoxarifado',  desc: 'Tempo do kit: mediana dos últimos 30 dias (horas úteis)', meta: 8,  tol: 24,  campo: 'tempo_almoxarifado_horas',  diretriz: 'Separação operacional.' },
   { key: 'chicotes',     nome: 'Chicotes',      desc: 'Tempo fabricação (pedido × entrega)',   meta: 48, tol: 96,  campo: 'tempo_chicotes_horas',      diretriz: 'Linha de chicotes.' },
@@ -1063,7 +1066,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
   const buscarRealizados = async () => {
     try {
       // Métricas baseadas em oples (fluxo OPL)
-      const METRICAS_OPL = ['engenharia','pcp','producao','logistica','fiscal'];
+      const METRICAS_OPL = ['engenharia','producao','logistica','fiscal'];
       const camposOpl = METRICAS_CONFIG
         .filter(m => METRICAS_OPL.includes(m.key))
         .map(m => m.campo).join(', ');
@@ -1077,17 +1080,19 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
       };
 
       // o Almoxarifado não vem das demandas: é o tempo do kit, mediana dos últimos 30 dias (AlmoxFila.ts), o mesmo número do painel da tela dele
-      const [oplsRes, demandasRes, kitsRes] = await Promise.all([
+      const [oplsRes, demandasRes, kitsRes, pcp] = await Promise.all([
         supabase.from('oples').select(camposOpl),
         supabase.from('demandas_setoriais')
           .select('setor_destino, tempo_execucao_horas')
           .eq('status', 'Concluido')
           .gt('tempo_execucao_horas', 0),
         supabase.from('oples').select('tempo_almoxarifado_horas').gte('data_recebimento_almox', desdeDoIndicadorDoAlmox()).not('tempo_almoxarifado_horas', 'is', null).limit(1000),
+        lerIndicadorDoPcp().catch(() => null),
       ]);
 
       const medias: Record<string, number | null> = {};
       medias.almoxarifado = medianaDosKits(kitsRes.data || []).mediana;
+      for (const trecho of TRECHOS_DO_PCP) medias[trecho.chave] = pcp ? pcp[trecho.chave].mediana : null;
 
       // Calcula médias OPL
       if (oplsRes.data && oplsRes.data.length > 0) {
@@ -1709,7 +1714,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
                     else contagem.sem++;
                   });
                   const cards = [
-                    { label: 'No prazo',   valor: contagem.ok,   sub: 'setores dentro da meta',   cor: 'var(--acn-ok)' },
+                    { label: 'No prazo',   valor: contagem.ok,   sub: 'indicadores dentro da meta',   cor: 'var(--acn-ok)' },
                     { label: 'Em atenção', valor: contagem.warn, sub: 'acima da meta',            cor: 'var(--acn-warn)' },
                     { label: 'Crítico',    valor: contagem.crit, sub: 'acima da tolerância',      cor: 'var(--acn-bad)' },
                     { label: 'Sem dados',  valor: contagem.sem,  sub: 'sem registro no período',  cor: 'var(--acn-neutral)' },
@@ -1730,7 +1735,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
                 <div className="sec-card">
                   <div className="sec-hdr">
                     <span className="acn-kpi-titulo">
-                      KPIs por setor <Selo familia="neutro" ponto={false}>{METRICAS_CONFIG.length} setores</Selo>
+                      KPIs por setor <Selo familia="neutro" ponto={false}>{METRICAS_CONFIG.length} indicadores</Selo>
                     </span>
                   </div>
                   <div className="sec-body acn-sem-recuo acn-rolagem">

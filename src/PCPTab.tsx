@@ -15,7 +15,6 @@ import { textoDoAguardando, type Aguardando } from './PedidoDaFaltaDaOp';
 import { vaiDiretoAoTelecom } from './RadioSemVeiculo';
 import { indicePendencias, ChecklistPendencias, travaConclusaoProducao, liberaveisPeloPcp, frasePendenciasNaoLidas } from './OpPendencias';
 import { PinturaCampos } from './PinturaSerralheria';
-import { tempoDoPcp } from './RelogioDoPcp';
 import {   // Onda 1 do PCP (15/12/2026): a fila por prazo, o tempo no PCP, o carro na linha e os filtros
   FILTROS_DO_PCP, ORDENS_DO_PCP, ehFiltroDoPcp, ehOrdemDoPcp, passaNoFiltroDoPcp, ordenarTriagem, prazoMaisApertado, maiorTempoNoPcp,
   horasNoPcp, textoNoPcp, tomNoPcp, textoDoCarro, carroJaDeviaTerChegado, type SinaisDoPcp,
@@ -448,12 +447,10 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const aviso = await conferirLiberacao([opl]);
     if (aviso && !await confirmar(`${aviso}\n\nLiberar a produção da OP ${opl.opl} mesmo assim?`)) return;
     const agora = new Date().toISOString();
-    const tempoPcp = tempoDoPcp(opl);   // sem o tempo em que o kit esteve no Almoxarifado (RelogioDoPcp.ts)
     const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
       status_geral: 'Aguardando Inicio Producao',
       data_liberacao_pcp: agora,
       liberado_producao_por: currentUser?.nome,
-      ...(tempoPcp != null ? { tempo_pcp_horas: tempoPcp } : {}),
     });
     // 7.52: a gravação recusada seguia como se a OP tivesse ido para a Produção (linha sumindo só na tela)
     if (r.resultado !== 'gravou') { avisarFalhaDaGravacao(r, opl, `liberar a OP ${opl.opl} para a Produção`); return; }
@@ -500,12 +497,10 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const liberarEmbalagem = async (opl: Opl) => {
     if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
-    const tempoPcp = tempoDoPcp(opl);   // sem o tempo em que o kit esteve no Almoxarifado (RelogioDoPcp.ts)
     const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
       status_geral: STATUS_EMBALAGEM,
       data_liberacao_pcp: agora,
       liberado_producao_por: currentUser?.nome,
-      ...(tempoPcp != null ? { tempo_pcp_horas: tempoPcp } : {}),
     });
     if (r.resultado !== 'gravou') { avisarFalhaDaGravacao(r, opl, `liberar a embalagem da OP ${opl.opl}`); return; }   // 7.52
     logChange({ module: 'pcp', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
@@ -787,12 +782,10 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       // 7.52: para na primeira que não grava; histórico vale só para as que gravaram
       const liberadas: Opl[] = [];
       for (const opl of pendentes) {
-        const tempoPcp = tempoDoPcp(opl);   // sem o tempo em que o kit esteve no Almoxarifado (RelogioDoPcp.ts)
         const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
           status_geral: 'Aguardando Inicio Producao',
           data_liberacao_pcp: agora,
           liberado_producao_por: currentUser?.nome,
-          ...(tempoPcp != null ? { tempo_pcp_horas: tempoPcp } : {}),
         });
         if (r.resultado !== 'gravou') { mostrarAviso(fraseDoLoteQueParou(String(opl.opl), r.resultado, r.erro, liberadas.length, 'foram liberadas para a Produção'), 'erro'); break; }
         liberadas.push(opl);

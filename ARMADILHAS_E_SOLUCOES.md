@@ -2,6 +2,14 @@
 
 Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** Entrada nova só para bug **não trivial** que apareceu e foi corrigido (a skill `encerrar-sessao` pede isso ao fim da sessão). Formato fixo: `### [dia/mês/ano] Título curto`, depois **Sintoma**, **Causa Raiz** e **Regra de Prevenção**. A mais nova fica em cima. Só fato conferido: o que não foi testado diz que não foi.
 
+### [16/12/2026] O tempo do PCP media o Almoxarifado e a espera do carro
+
+**Sintoma:** o indicador do PCP mostrava dezenas de horas úteis (mediana de 157 h no mês), enquanto o histórico mostrava o PCP com a OP por poucas horas.
+
+**Causa Raiz:** o `tempo_pcp_horas` era calculado na tela, num número só (da chegada até a produção), descontando apenas o tempo de fila que o banco passou a anotar em 14/12; antes disso, todo o tempo no Almoxarifado entrava na conta do PCP.
+
+**Regra de Prevenção:** tempo por setor se mede no banco, por trecho, ao entrar e sair da etapa daquele setor (gatilhos `oples_medir_almoxarifado` e `oples_medir_pcp`); nunca "do começo ao fim menos o que os outros anotaram". Antes de confiar num indicador, comparar com o histórico (`logs_movimentacao_opl`).
+
 ### [16/12/2026] Pedido automático do kiting saía sem o prazo da OP
 
 - **Sintoma:** o pedido de compra aberto pelo estoque na liberação do kiting não levaria o prazo nem o cliente da OP (achado ao montar a prévia; nenhum pedido real saiu assim).
