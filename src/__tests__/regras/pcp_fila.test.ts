@@ -2,7 +2,7 @@
 // (2 = segunda). Dia útil = 9,75 h (8h às 17h45).
 import { describe, expect, it } from 'vitest';
 import {
-  MOTIVOS_DE_ESPERA_DO_PCP, carroJaDeviaTerChegado, ehFiltroDoPcp, erroDoMotivoDoPcp, podeMarcarMotivo, textoDaBom, textoDoMotivoDoPcp, ehOrdemDoPcp, horasNoPcp, maiorTempoNoPcp, ordenarTriagem, passaNoFiltroDoPcp, prazoMaisApertado, textoDoCarro, textoNoPcp, tomNoPcp,
+  MOTIVOS_DE_ESPERA_DO_PCP, separarNovas, carroJaDeviaTerChegado, ehFiltroDoPcp, erroDoMotivoDoPcp, podeMarcarMotivo, textoDaBom, textoDoMotivoDoPcp, ehOrdemDoPcp, horasNoPcp, maiorTempoNoPcp, ordenarTriagem, passaNoFiltroDoPcp, prazoMaisApertado, textoDoCarro, textoNoPcp, tomNoPcp,
   type OpDaFilaDoPcp, type SinaisDoPcp,
 } from '../../PcpFila';
 
@@ -161,5 +161,20 @@ describe('BOM por/em', () => {
     expect(textoDaBom(liberada)).toBe('BOM em 01/12');
     expect(textoDaBom({ ...liberada, status_bom: null, usuario_liberacao_bom: 'ZZ' })).toBeNull();
     expect(textoDaBom({ status_bom: 'BOM Liberado' })).toBeNull();
+  });
+});
+
+describe('a lista que se atualiza sozinha', () => {
+  const l = [{ id: 'a' }, { id: 'b' }, { id: 'c' }];
+  const ids = (x: { id: string }[]) => x.map((o) => o.id).join(',');
+  it('a OP que não estava na tela fica de fora até a pessoa pedir; as que estavam continuam, atualizadas', () => {
+    const r = separarNovas(l, new Set(['a', 'c']));
+    expect(ids(r.mostrar)).toBe('a,c');
+    expect(ids(r.novas)).toBe('b');
+  });
+  it('sem novidade, ou com tudo novo (tela vazia), mostra tudo', () => {
+    expect(ids(separarNovas(l, new Set(['a', 'b', 'c'])).mostrar)).toBe('a,b,c');
+    expect(separarNovas(l, new Set()).novas).toEqual([]);
+    expect(ids(separarNovas(l, new Set()).mostrar)).toBe('a,b,c');
   });
 });

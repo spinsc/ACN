@@ -1716,6 +1716,13 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      almox_fila_marcas: {
+        Args: { p_status: string[] }
+        Returns: {
+          id: string
+          marca: string
+        }[]
+      }
     }
     Enums: {
       [_ in never]: never

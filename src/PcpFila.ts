@@ -181,3 +181,14 @@ export function textoDaBom(o: { opl?: string | null; status_bom?: string | null;
   if (!quem && !data) return null;
   return `BOM${quem ? ` por ${quem}` : ''}${data}`;
 }
+
+// ── A lista que se atualiza sozinha (Onda 1.4) ──────────────────────────────
+/**
+ * Na releitura automática, as OPs que ainda não estavam na tela ficam de fora até a pessoa pedir ("N OPs novas"), para a linha não pular embaixo do dedo.
+ * Se TODAS forem novas (tela vazia antes), não há o que proteger: mostra tudo.
+ */
+export function separarNovas<T extends { id?: unknown }>(lista: readonly T[], idsNaTela: ReadonlySet<string>): { mostrar: T[]; novas: T[] } {
+  const novas = lista.filter((o) => !idsNaTela.has(String(o.id)));
+  if (!novas.length || novas.length === lista.length) return { mostrar: [...lista], novas: [] };
+  return { mostrar: lista.filter((o) => idsNaTela.has(String(o.id))), novas };
+}

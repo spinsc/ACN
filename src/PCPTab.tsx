@@ -15,8 +15,9 @@ import { tempoDoPcp } from './RelogioDoPcp';
 import {   // Onda 1 do PCP (15/12/2026): a fila por prazo, o tempo no PCP, o carro na linha e os filtros
   FILTROS_DO_PCP, ORDENS_DO_PCP, ehFiltroDoPcp, ehOrdemDoPcp, passaNoFiltroDoPcp, ordenarTriagem, prazoMaisApertado, maiorTempoNoPcp,
   horasNoPcp, textoNoPcp, tomNoPcp, textoDoCarro, carroJaDeviaTerChegado, type SinaisDoPcp,
-  MOTIVOS_DE_ESPERA_DO_PCP, textoDoMotivoDoPcp, erroDoMotivoDoPcp, podeMarcarMotivo, textoDaBom,
+  MOTIVOS_DE_ESPERA_DO_PCP, textoDoMotivoDoPcp, erroDoMotivoDoPcp, podeMarcarMotivo, textoDaBom, separarNovas,
 } from './PcpFila';
+import { idsQueMudaram, atualizarGuardadas, montarFila, type Guardadas } from './FilaLeve';   // 15/12/2026 (Onda 1.4): só baixa as OPs que mudaram
 import { situacaoDoPrazo } from './AlmoxFila';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { deveFocarABusca } from './AtalhoDaBusca';
@@ -108,7 +109,12 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [oplsFalta, setOplsFalta] = useState<Opl[]>([]);
   // Onda 2 (D5): quantas vezes cada OP voltou ao PCP e por quê (tabela op_devolucoes); a OP devolvida deixa de parecer nova
   const [devolucoes, setDevolucoes] = useState<Map<string, ResumoDaDevolucao>>(new Map());
-  const [loading, setLoading] = useState(false);
+  // 1.4: começa carregando (antes a tela mostrava "Nenhuma OP" no instante antes da primeira leitura)
+  const [loading, setLoading] = useState(true);
+  const filaGuardada = useRef<Guardadas<Opl>>(new Map());   // as OPs da triagem já baixadas, com a impressão digital de cada uma
+  const leituraAtual = useRef(0);                            // resposta que chega depois de uma leitura mais nova é jogada fora
+  const idsNaTela = useRef<Set<string>>(new Set());
+  const [opsNovas, setOpsNovas] = useState<Opl[]>([]);
   // Linhas com alteração não vista por este usuário ganham borda amarela —
   // mesmo padrão usado nas outras telas de OP (ver AuditSystem.tsx).
   const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o) => o.id), currentUser);
@@ -184,7 +190,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [solicitacoesAlmox, setSolicitacoesAlmox] = useState<Livre[]>([]);
   const [liberandoSolic, setLiberandoSolic] = useState(null);
 
-  useEffect(() => { fetchAll(); const t = intervaloVisivel(()=>fetchAll(true),30000); return ()=>clearInterval(t); }, []);
+  // 1.4 (15/12/2026): a cada 1 minuto (era 30 s: uma pessoa só opera o PCP e cada ação relê na hora) e só as OPs que mudaram; OP nova não empurra a lista (aparece o "N OPs novas")
+  useEffect(() => { fetchAll(); const t = intervaloVisivel(()=>fetchAll(true, true),60000); return ()=>clearInterval(t); }, []);
 
   // Etapa 7.52 (06/10/2026): leitura que falha não pode parecer "nenhuma OP em triagem" nem "nada em falta" (e a atualização de
   // 30 s que falha não pode esvaziar a tela): cada bloco só troca o que já tinha quando a leitura dele deu certo.
@@ -210,29 +217,59 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (motivo) mostrarAviso(`${oQueFoiFeito}, mas o histórico de movimentação da OP não recebeu a linha: ${motivo}. Avise a TI se isso se repetir.`, 'erro');
   };
 
-  const fetchAll = async (silent=false) => {
+  // 1.4: as OPs da triagem chegam pela impressão digital (a mesma função da fila do Almoxarifado): só as novas ou mudadas são baixadas inteiras. Sem a função, lê tudo como antes.
+  const lerTriagem = async (): Promise<{ linhas: Opl[]; erro: unknown }> => {
+    const { data: marcas, error: erroMarcas } = await supabase.rpc('almox_fila_marcas', { p_status: [...ETAPAS_DA_TRIAGEM] });
+    if (erroMarcas || !marcas) {
+      filaGuardada.current = new Map();
+      const { data, error } = await supabase.from('oples').select('*').in('status_geral', [...ETAPAS_DA_TRIAGEM]).order('data_entrada', { ascending: false });
+      return { linhas: (data || []) as Opl[], erro: error };
+    }
+    const ids = idsQueMudaram(marcas, filaGuardada.current);
+    let baixadas: Opl[] = [];
+    if (ids.length) {
+      const { data, error } = await supabase.from('oples').select('*').in('id', ids);
+      if (error) return { linhas: [], erro: error };
+      baixadas = (data || []) as Opl[];
+    }
+    filaGuardada.current = atualizarGuardadas(marcas, filaGuardada.current, baixadas);
+    return { linhas: montarFila(filaGuardada.current, ETAPAS_DA_TRIAGEM), erro: null };
+  };
+
+  // 1.4: os blocos de baixo só trazem OP viva (a entregue ou cancelada que ficou com a marca antiga não volta à tela)
+  const OP_ENCERRADA = '("Faturado","Faturado e Disponivel para Entrega","Cancelado")';
+
+  const fetchAll = async (silent=false, segurarNovas=false) => {
+    const minha = ++leituraAtual.current;
     if (!silent) setLoading(true);
-    const [oplsRes, faltaRes, serralheriaRes, solicRes, devolRes] = await Promise.all([
-      supabase.from('oples').select('*')
-        .in('status_geral', [...ETAPAS_DA_TRIAGEM])
-        .order('data_entrada', { ascending: false }),
+    const [triagem, faltaRes, serralheriaRes, solicRes] = await Promise.all([
+      lerTriagem(),
       supabase.from('oples').select('id,opl,chassi,modelo,placa,tipo_projeto,status_geral,status_almox,obs_almox,responsavel_almox,data_kiting,fluxo_entrega,quantidade')
-        .in('status_almox', ['Falta de Material','Liberado com Pendencia']),
+        .in('status_almox', ['Falta de Material','Liberado com Pendencia']).not('status_geral', 'in', OP_ENCERRADA),
       supabase.from('oples').select('id,opl,chassi,modelo,cliente_nome,status_geral,serralheria_status,fluxo_entrega,quantidade,tipo_projeto,itens_vendidos,envio_partes')
-        .in('serralheria_status', ['Pendente','Concluido']).order('data_entrada', { ascending: false }),
+        .in('serralheria_status', ['Pendente','Concluido']).not('status_geral', 'in', OP_ENCERRADA).order('data_entrada', { ascending: false }),
       supabase.from('almoxarifado_solicitacoes_reposicao').select('*')
         .eq('status', 'Aguardando Liberação PCP').order('criado_em', { ascending: false }),
-      supabase.from('op_devolucoes').select('opl_id,opl,origem,destino,categoria,motivo,criado_em,criado_por_nome').eq('destino', 'pcp').order('criado_em', { ascending: false }).limit(2000),
     ]);
-    const falhas = [oplsRes, faltaRes, serralheriaRes, solicRes, devolRes].map(r => r.error).filter(Boolean);
+    // as devoluções só das OPs que estão na triagem (antes vinham todas, para sempre)
+    const idsDaTriagem = triagem.linhas.map(o => String(o.id));
+    const devolRes = idsDaTriagem.length
+      ? await supabase.from('op_devolucoes').select('opl_id,opl,origem,destino,categoria,motivo,criado_em,criado_por_nome').eq('destino', 'pcp').in('opl_id', idsDaTriagem).order('criado_em', { ascending: false }).limit(2000)
+      : { data: [], error: null };
+    if (minha !== leituraAtual.current) return;   // outra leitura começou depois desta: a dela é a que vale
+    const falhas = [{ error: triagem.erro }, faltaRes, serralheriaRes, solicRes, devolRes].map(r => r.error).filter(Boolean);
     setErroLeitura(falhas.length ? explicarErroDoBanco(falhas[0]) : '');
-    if (!oplsRes.error) { setOpls(oplsRes.data || []); lerCatalogoDasOps(oplsRes.data || []); }
+    if (!triagem.erro) {
+      const { mostrar, novas } = segurarNovas ? separarNovas(triagem.linhas, idsNaTela.current) : { mostrar: triagem.linhas, novas: [] as Opl[] };
+      idsNaTela.current = new Set(mostrar.map(o => String(o.id)));
+      setOpls(mostrar); setOpsNovas(novas); lerCatalogoDasOps(mostrar);
+    }
     if (!faltaRes.error) setOplsFalta(faltaRes.data || []);
     carregarPendenciasAbertas();
     if (!serralheriaRes.error) setOplsSerralheria(serralheriaRes.data || []);
     if (!solicRes.error) setSolicitacoesAlmox(solicRes.data || []);
     if (!devolRes.error) setDevolucoes(resumoPorOp((devolRes.data || []) as LinhaDeDevolucao[]));
-    if (!silent) setLoading(false);
+    setLoading(false);   // também na leitura silenciosa: ela pode ter passado na frente da primeira, que então saiu sem mexer na tela
   };
 
   // Libera a solicitação de reposição do Almoxarifado — roteia sozinho pra
@@ -849,6 +886,13 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
             <Chips rotulo="Filtrar a triagem" ativo={filtroTriagem} onChange={setFiltroTriagem}
               itens={FILTROS_DO_PCP.map(f => ({ id: f.id, rotulo: f.rotulo, titulo: f.titulo || undefined, contagem: f.id === 'todas' ? baseTriagem.length : nTriagem(f.id) }))} />
             <Chips rotulo="Ordem da triagem" ativo={ordemTriagem} onChange={setOrdemTriagem} itens={ORDENS_DO_PCP.map(o => ({ id: o.id, rotulo: o.rotulo }))} />
+          </div>
+        )}
+        {opsNovas.length > 0 && (
+          <div className="acn-pcp-espaco" data-teste="ops-novas">
+            <Faixa tom="info" acao={<Botao pequeno onClick={() => fetchAll(true)}>Atualizar a lista</Botao>}>
+              {opsNovas.length === 1 ? '1 OP nova na triagem' : `${opsNovas.length} OPs novas na triagem`} ({opsNovas.map(o => o.opl).slice(0, 4).join(', ')}{opsNovas.length > 4 ? '…' : ''}).
+            </Faixa>
           </div>
         )}
         <div className="sec-body acn-rolagem">

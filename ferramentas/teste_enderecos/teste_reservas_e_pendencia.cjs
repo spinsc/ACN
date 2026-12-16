@@ -52,6 +52,7 @@ const simular = (url, r) => {
 const escritaSimulada = (url, metodo, corpo, headers) => {
   if (/\/rest\/v1\/(oples|estoque_reservas)\?/.test(url) && metodo === 'PATCH') return { body: objeto(headers) ? { id: 'x' } : [{ id: 'x' }] };
   if (/\/rest\/v1\/rpc\/estoque_baixar_kit/.test(url)) return { body: { ok: true, movimentados: [], negativos: [], nao_encontrados: [], ignorados: 1, sem_cadastro: 0, ja_estavam_certos: 0 } };
+  if (/\/rest\/v1\/rpc\/almox_fila_marcas/.test(url)) return null;   // 15/12/2026 (Onda 1.4): sem marcas o PCP lê a fila inteira, como antes
   if (/\/rest\/v1\/rpc\//.test(url)) return { body: [] };
   if (/\/rest\/v1\//.test(url)) return { status: metodo === 'POST' ? 201 : 200, body: [] };
   return null;

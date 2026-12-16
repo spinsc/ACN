@@ -40,6 +40,7 @@ const simular = (url, r) => {
     if (/status_geral=in\./.test(url) && /select=\*/.test(url) && !/pausa_comercial_em=not/.test(url)) return { body: TODAS };
     return { body: obj ? null : [] };
   }
+  if (/\/rest\/v1\/rpc\/almox_fila_marcas/.test(url)) return null;   // 15/12/2026 (Onda 1.4): sem marcas o PCP lê a fila inteira, como antes
   if (/\/rest\/v1\/op_devolucoes\?/.test(url)) return { body: [{ opl_id: OP_DEV.id, opl: OP_DEV.opl, origem: 'Almoxarifado', destino: 'pcp', categoria: 'bom_errada', motivo: 'ZZ falta o conector', criado_em: carimbo(-1), criado_por_nome: 'ZZ' }] };
   if (/\/rest\/v1\//.test(url)) return { body: [] };
   return null;
