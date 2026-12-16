@@ -5,118 +5,66 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Publicado em 16/12**, com o OK do Matheus (banco aplicado depois do ensaio; deploy e Verificação de `eeee215f` verdes; banco saudável depois):
+**Publicado em 16/12 à tarde**, com o OK do Matheus (deploy e Verificação de `bc528a3d` verdes; textos novos conferidos no site; sem mudança no banco). **Ninguém usou com OP real:**
 
-- **Cartões, fatia C2** (neste commit): fechar a fatura vira um título a pagar; diferença para o PDF como linha (estorno também); centro de custo no gasto à mão; a nota de compra paga no cartão sai das Contas a pagar. SQL `supabase/sql/cartoes_c2.sql` (ensaio de 21 conferências sem falha, desfeito). Telas testadas com dados inventados e gravações bloqueadas. **Ninguém usou com dado real; nenhum cartão cadastrado.**
+- **Seriais nas janelas depois do Almoxarifado** (`9852cb98`): janela da OP, Dossiê, Configurar OP, iniciar produção, janela do frete, registrar carga retirada, Liberar ao Fiscal e confirmar entrega. **Nunca nas linhas das listas nem nos cartões** (decisão dele). O texto de cotação para a transportadora não leva serial.
+- **Serial obrigatório nos itens que o PCP marca** (`bc528a3d`): a caixinha **Serial** da lista de material exige um número por peça separada no kit, na embalagem, na venda para envio e nos dois kits em lote; peça sem número fecha com "sem número" e o motivo. Item sem marca não pede no Almoxarifado; o Telecom mantém também a regra antiga. Testes: 223 de regra, 27 de tela do serial, 23 das janelas e os antigos de kit, embalagem, saída conjunta, retiradas e frete, com dados inventados e gravações bloqueadas.
 
-**Enviado para publicação em 16/12**, com o OK do Matheus (conferir o deploy com `gh run list --branch main --limit 2`); sem mudança no banco:
+**Publicado antes, no mesmo dia** (detalhe no `git log` e nos planos; o uso real de quase tudo ainda não aconteceu):
 
-- **Telecom, Salvar separação sem baixa** (`3740ee08`): o botão dava baixa no estoque no Telecom; agora não dá, e o histórico e as frases dizem Telecom. Nenhuma OP tinha sido afetada (conferido no banco).
-- **Almoxarifado 6.7, duas primeiras partes** (`b8cec2b1` e `e4934505`; nada muda na tela): a diferença entre os setores em `CapacidadesDoSetor.ts` e o histórico da OP em `AlmoxarifadoHistorico.ts`.
-- **Almoxarifado 6.7, terceira parte** (`15a1b5b7`; nada muda na tela): o que o **Embalar e enviar** grava (etapa seguinte, remessa, frete, recados) é calculado em `PlanoDaEmbalagem.ts`. Tela antiga e nova comparadas em cinco casos com gravações bloqueadas. **Ninguém embalou com a tela nova em dado real.**
-
-**Publicado em 16/12**, com o OK do Matheus (deploy `35d2117d` e verificação verdes; banco saudável depois):
-
-- **Cartões de crédito, fatia C1** (`452c5166` e `3fbb62ae`): aba **Cartões** no Financeiro, "Como será pago" na confirmação da compra e no Resumo do pedido. Banco aplicado depois de ensaio com 24 conferências sem falha (desfeito). 9 testes de regra e 23 conferências de tela com dados inventados e gravações bloqueadas. **Ninguém usou com dado real; nenhum cartão cadastrado.**
-
-**Publicado em 16/12** (`3cc916b7`), com o OK do Matheus; deploy e Verificação verdes, conferido no site e uma liberação real já medida pelo gatilho:
-
-- **PCP, 6.2 e 6.3** (`1aacf707`; **banco já aplicado**, tipos regerados): o banco mede o tempo do PCP em dois trechos (gatilho `oples_medir_pcp`), passado de 90 dias preenchido, Dashboard e Metas KPI com as duas medianas e as metas 8/24 h e 4/8 h. A tela deixou de gravar o `tempo_pcp_horas`.
-
-**Publicado em 16/12 (`a1e3ff88`), com o OK do Matheus; deploy e Verificação verdes, conferido no site:**
-
-- **PCP, 4.3** (`a46f8f07`; SQL aplicado): devolução ao Comercial com categoria própria, chip "Aguardando o Comercial" e aviso ao PCP no reenvio.
-- **PCP, 3.3** (`58da0206`; SQL aplicado, tipos regerados): pedido de desenvolvimento com "preciso para", "OP parada", responsável e função tudo ou nada; previsão e avisos na Engenharia; linha "Desenv." na triagem (só atualiza quando a lista muda ou a cada 5 minutos). Falta o uso real.
-
-**Publicado em 16/12**, com o OK do Matheus (o SQL não muda):
-
-- **Almoxarifado, OP esperando frete sem pedido** (`109534cc`, sobra do item 0.4; só telas): a OP em "Aguardando Cotacao Frete" sem nenhum pedido vivo aparece em vermelho no Almoxarifado e no Telecom, com o botão **Abrir o pedido de frete**. 22 conferências de tela com dados inventados; em 16/12 nenhuma OP real estava nessa situação. Junto foi a anotação de que a contagem de 2027 começa pelos itens de uso real (`5a36d03c`).
-
-**No ar desde a publicação das 10:54 de 16/12** (a anotação abaixo foi escrita antes; **o SQL já está aplicado no banco**):
-
-- **Veículos: remessa e retorno** (`24d3d0d0`, pedido do setor financeiro): aba **Veículos** no Fiscal e no Financeiro e o quadro da nota de remessa na janela da OP e na Nova OP. 19 testes de regra, 23 conferências de tela com dados inventados e gravações bloqueadas, 21 no banco (tudo desfeito). **Ninguém usou com dado real.**
-
-**Publicado em 16/12 à tarde**, com o OK do Matheus (**ninguém usou no site com dado real**):
-
-- **PCP, 5.2 e 4.6** (`da8046ea` e `bd8c56ee`; nada mudou no banco): a janela "Liberar kiting" mostra o que o sistema vai pedir sozinho, "OP parada" só com carro ou prazo, demanda de fabricação com prazo e prioridade; na triagem, "Estoque não cobre" (estoque livre) e, no bloco de falta, "Aguardando PC-…". Corrigido junto o pedido automático que sairia sem o prazo da OP.
-- **Teste das rotas** (`c175a812`): o menu tem 37 telas; sem ele a Verificação do GitHub fica vermelha (o deploy do CQ passou).
-
-**Publicado em 16/12**, com o OK do Matheus:
-
-- **Sem Controle de Qualidade** (`6d6cca38`, PLANO_PCP Onda 8; publicado com o OK do Matheus em 16/12): concluir a produção leva direto à etapa seguinte, a OS veicular também; aba, permissão, painel Checklist CQ, barra de etapas, Telecom, relatórios e manuais ajustados. **Depois de publicar, mover as OPs que estiverem em "Aguardando CQ"** (eram 6) à etapa seguinte, com "CQ retirado do fluxo" no histórico.
-- **Almoxarifado, item 5.11** (neste commit; SQL aplicado no banco): a sobra de OP cancelada ou devolvida ao PCP ou ao Comercial volta ao estoque pela aba "A conferir" (só Almoxarifado, Admin e gerentes). Ensaio de 15 conferências (desfeito), 28 de tela com dados inventados e gravações bloqueadas. Hoje nenhuma OP entra na lista; **ninguém usou no site com dado real.**
-- **PCP, 4.2** (`cafb0a1f`, publicado com o OK do Matheus; SQL aplicado no banco; **ninguém usou no site com dado real**): a Produção e a Instalação do Telecom devolvem ao PCP pela janela do Almoxarifado, com categoria e aviso, antes de começar, em produção e no retrabalho; "O carro não chegou" volta com o kit pronto (decisões dele). Manuais da Adaptação (foto 30 refeita) e do Telecom atualizados.
-- **PCP, Ondas 2 a 5 (parte)** (`PLANO_PCP.md`; publicado em `587b0a09`; **ninguém usou no site com dado real**):
-  - `38a6ae9d` 2.1 e 2.2: "Jogar na BOM" não dobra e a porteira da BOM.
-  - `7da730bf` 3.1 e 3.2 (sinal da estrutura na triagem e no Comercial; leitura que falha não vira "sem estrutura"), 4.1 (o PCP puxa a OP de volta do Almoxarifado; **SQL aplicado no banco**, teste 13/13 desfeito) e 5.1 (a conferência ao liberar a produção, só avisa; a Produção mostra a chegada do carro). 135 testes de regra, telas testadas com dados inventados.
-- **Almoxarifado, as duas sobras** (`7091eefa`; só telas, sem mudança no banco): **"Pedir este item"** na linha que falta do kit (vai ao Compras ligado à OP, com prazo e prioridade "OP parada", ou ao setor que fabrica; avisa PCP e Compras) e **"Retiradas por setor"** no painel do estoque (somado por centro de custo e item, só quantidade, com planilha). O pedido automático da falta passou a enxergar o que uma pessoa pediu para a OP, para não comprar duas vezes. Testado só com dados inventados; **ninguém usou no site com dado real.**
-- **Almoxarifado, item 6.4** (`ea38a660`; SQL aplicado no banco em 16/12): o extrato e o saldo do estoque só mudam pela função do banco. Quem entrou não altera, apaga nem lança linha no extrato, e não grava o saldo direto no cadastro. 15 conferências no ensaio (desfeito) e conferência curta depois de aplicar.
-- **PCP, Onda 1** (`PLANO_PCP.md`, itens 1.1 a 1.7; merge `1b2c0f20`):
-  - `07a2c312` triagem por prazo (vencidas primeiro, "mais antigas no PCP", filtros e ordem no endereço, 8 colunas, busca com "/").
-  - `683e6007` "Motivo da espera" do PCP e "BOM por/em" (colunas e gatilho aplicados no banco).
-  - `1bf563a0` leitura leve: só baixa as OPs que mudaram, de 30 s para 1 minuto, "N OPs novas" sem empurrar a lista.
-  - `8f8dccfc` o número de OPs esperando o PCP no menu e no Início e o aviso diário no painel Avisos (**ligado no banco em 16/12**, rotina das 8h de dia útil).
-
-- **Contas a pagar, três pedidos da Bruna** (`c18b0862`, publicado com `642b0c98`; SQL aplicado): comprovante e nota do cartão do pagamento de terceiro no título e na baixa; observação opcional no "já pago"; baixa de vários títulos de uma vez. Testado: 57 testes de regra, 140 defeitos plantados antigos e 11 novos pegos, 232 conferências de tela com gravação bloqueada e 18 no banco (tudo desfeito). **Ainda ninguém usou no site com dado real.**
-- **Almoxarifado, Onda 4** (`PLANO_ALMOXARIFADO.md`): fechada, menos o que é só a pedido.
-  - `4418066c` (publicado em `4e793b57`) item 4.1: a janela de Embalar e enviar em passos.
-  - `c1a94726` item 4.5: a Logística é avisada quando o pedido de frete abre, contador do mais antigo, data prevista pelo prazo da cotação, rastreio na saída e volumes no pedido de cotação.
-  - `badad300` item 5.10 (publicado em 16/12): imprimir da fila a lista junta de várias OPs e a etiqueta da caixa do kit.
-  - `9537081f` e `ba9e5f4c` item 4.6: coleta combinada e carga retirada (visão "Retiradas" nos Fretes, quadro na janela do frete, dois campos na embalagem do FOB). Migração aplicada no banco antes da publicação.
-- **Antes, no mesmo dia** (ver `git log`): Almoxarifado ondas 2 e 4a, blindagem do ambiente e a frente de arquitetura, memória e guardrails.
-- **Documentos:** `3ee699f0` (o plano marca 4.5 e 4.6 como publicadas) e a passagem de turno.
+- **Cartões:** C1 (`452c5166`, `3fbb62ae`) e C2, a fatura fechada vira título a pagar (`e8f5a695`).
+- **PCP:** 1.8 tela em abas (`45e7ea15`), 6.2 e 6.3 (`1aacf707`), 4.3 (`a46f8f07`), 3.3 (`58da0206`), 4.2 (`cafb0a1f`), 5.2 e 4.6 (`da8046ea`, `bd8c56ee`), 2.1 e 2.2 (`38a6ae9d`), 3.1, 3.2, 4.1 e 5.1 (`7da730bf`) e a saída do Controle de Qualidade do fluxo (`6d6cca38`).
+- **Almoxarifado:** 6.7 em três partes (`b8cec2b1`, `e4934505`, `15a1b5b7`), 6.4 (`ea38a660`), "Pedir este item" e "Retiradas por setor" (`7091eefa`), OP esperando frete sem pedido (`109534cc`) e o Salvar separação do Telecom sem baixa (`3740ee08`).
+- **Financeiro e Fiscal:** Veículos, remessa e retorno (`24d3d0d0`) e os três pedidos da Bruna nas contas a pagar (`c18b0862`).
 
 ## 2. Em aberto / Pendências
 
 **Do Matheus (testar ou decidir):**
 
-- **Veículos:** já está no ar (publicação das 10:54 de 16/12); olhar a aba com as remessas de novembro. Para a baixa vir sozinha, guardar no Conferidor de XML os XMLs de retorno e venda (do Focco). Decisões minhas a confirmar: "OPs sem nota" só olha adaptação na matriz; "Saiu sem retorno" = OP faturada ou cancelada; anexar é de qualquer pessoa, retorno digitado e ligação à OP são do Fiscal e do Financeiro.
-- **Cartões (publicado):** o Financeiro cadastra os 3 cartões (empresa, 4 últimos dígitos, dias de fechamento e vencimento) e **avisar o Compras** que a confirmação da compra pergunta como será pago. Conferir na primeira fatura a regra "no dia do fechamento ou depois cai na seguinte".
-- **Financeiro (seção 15 do plano local):** falta o emissor (Focus, contratação dele), a fatura virar título (C2), a conferência com o arquivo do banco (C3, depende do exemplo) e, depois, Mercado Livre, estorno e assinaturas; meta 04/01.
-- **PCP, 4.2 publicado:** olhar no site uma devolução de verdade pela Produção (o "carro não chegou" e o motivo na linha do PCP).
-- **PCP, decisões tomadas sem ele nas Ondas 2 a 5, a confirmar:** OP com Conjunto e carro sem material só avisa (não barra); falta apontada pelo Almoxarifado já conta como "kit começou" (não dá para puxar, vira pedido); o pedido vai ao perfil Almoxarifado (ou à aba Telecom) quando não há responsável cadastrado; sem nada a avisar, liberar a produção segue num clique.
-- **PCP, olhar no site:** o sinal da estrutura nas linhas, um "Puxar de volta" numa OP de verdade e a pergunta ao liberar a produção.
-- **PCP, Onda 1 publicada:** olhar no site a triagem do PCP e o número no menu, e o aviso às 8h no painel Avisos (vai ao responsável do PCP e a quem tem a aba).
-- **Decisões do PCP que foram tomadas sem ele, a confirmar:** a lista dos motivos de espera (aguardando o carro, o Comercial, a Engenharia, material, outro); o limite do aviso (48 h úteis, um por dia útil); o filtro de partida "Todas"; "mais antigas" sem contar o tempo na fila do Almoxarifado; chassi e placa só cobrados depois da chegada prevista.
-- **Almoxarifado (feito sem perguntar, a pedido dele; confirmar):** o botão "Pedir" fica só na janela de kit do Almoxarifado (não na de embalar nem no Telecom); o pedido vira pendência da OP; item fabricado aqui vai ao setor; "Retiradas por setor" não mostra dinheiro. Olhar no site: um "Pedir" num kit de verdade e a janela de retiradas.
+- **Serial obrigatório:** fechar um kit de verdade com item marcado. Na hora da publicação, 26 itens estavam marcados e 13 das 16 OPs no Almoxarifado ou na embalagem tinham algum deles. Confirmar as decisões tomadas sem ele: o Telecom segue exigindo também pelo menos um serial; "Liberar com pendência" pelo menu da fila não pede serial (cobra quando o kit fecha); item em metro, quilo ou litro pede um número só; a separação salva pela metade volta a aparecer na janela de embalar; o kit em lote com item marcado abre uma grade em vez da colagem.
+- **Veículos:** olhar a aba com as remessas de novembro. Para a baixa vir sozinha, guardar no Conferidor de XML os XMLs de retorno e venda (do Focco). Decisões a confirmar: "OPs sem nota" só olha adaptação na matriz; "Saiu sem retorno" = OP faturada ou cancelada; anexar é de qualquer pessoa, retorno digitado e ligação à OP são do Fiscal e do Financeiro.
+- **Cartões:** o Financeiro cadastra os 3 cartões (empresa, 4 últimos dígitos, dias de fechamento e vencimento) e **avisar o Compras** que a confirmação da compra pergunta como será pago. Conferir na primeira fatura a regra "no dia do fechamento ou depois cai na seguinte".
+- **Financeiro (seção 15 do plano local):** falta o emissor (Focus, contratação dele), a conferência com o arquivo do banco (cartões C3, depende do exemplo) e, depois, Mercado Livre, estorno e assinaturas; meta 04/01.
+- **PCP, olhar no site:** uma devolução de verdade pela Produção, o sinal da estrutura nas linhas, um "Puxar de volta", a pergunta ao liberar a produção, a triagem em abas, o número no menu e o aviso das 8h.
+- **PCP, decisões tomadas sem ele, a confirmar:** OP com Conjunto e carro sem material só avisa; falta apontada pelo Almoxarifado conta como "kit começou"; o pedido vai ao perfil Almoxarifado (ou à aba Telecom) sem responsável cadastrado; sem nada a avisar, liberar segue num clique; os motivos de espera; o limite do aviso (48 h úteis); o filtro de partida "Todas"; "mais antigas" sem o tempo na fila do Almoxarifado; chassi e placa só cobrados depois da chegada prevista.
+- **Almoxarifado:** o "Pedir" fica só na janela de kit; o pedido vira pendência da OP; item fabricado vai ao setor; "Retiradas por setor" não mostra dinheiro. Olhar no site um "Pedir" de verdade e a janela de retiradas.
 - **Contas a pagar:** avisar a Bruna e conferir com ela a primeira baixa em vários títulos, inclusive o comprovante que vem do cartão.
 - **Retiradas (4.6):** olhar em Logística › Fretes › Retiradas; venda composta e foto da retirada não foram exercitadas na tela.
-- **4.5:** depois que a transportadora é escolhida, a data da OP deixa de valer como "entrega prevista" do frete; se quiser a data da OP de volta, pedir.
+- **4.5:** depois que a transportadora é escolhida, a data da OP deixa de valer como "entrega prevista" do frete.
 - **Férias coletivas:** em Admin › Feriados a linha de 21/12 está sem data final; preencher "Até", senão só o dia 21 é descontado.
 - **Responsáveis da Logística:** nenhum cadastrado (Admin › Responsáveis por perfil).
 - **Blindagem:** testar um pedido **sem cotação** no Compras ou na Logística; decidir quando apagar as 28 cópias de segurança (as de 23/11 passam de 30 dias em 23/12/2026).
 - **Licitações:** as perguntas 9 a 12 da gerente seguem sem resposta.
 - **Bucket privado:** confirmar se as cópias `--fatia=b1` a `b4b` já rodaram.
 
+**SEM COMMIT no disco (de outra sessão; não mexer sem saber de quem é):** `supabase/sql/creta_comfort_barra_210_a1905.sql` e `_reverter`, `creta_comfort_chicotes_a1905.sql` e `_reverter`, `montana_a1906_estrutura.sql` e `_reverter`, `montana_a1906_suporte_rack.sql`.
+
 **De código:**
 
-- **PCP:** item 0.6 (`op_pendencia_marcar`, banco, fora do pico); D1 a D17 respondidas (o Matheus dispensou a conversa prévia para 1.8, 2.4, 2.5 e 2.6). Faltam 1.8 com as abas, 2.3 a 2.6, 3.4, 3.5, 4.4, 4.5, 5.4, 5.5, 6.2 a 6.4 e a Onda 7. Da Onda 0, falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu.
-- **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 publicado em 16/12 (lista junta e etiqueta da caixa; falta imprimir uma folha de etiquetas de teste); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.12 (pede OK de revisão; o 5.11 foi feito em 16/12) e 6.3 e 6.5 a 6.7 (condicionais; o 6.4 foi feito em 16/12). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
+- **PCP** (`PLANO_PCP.md`): item 0.6 (`op_pendencia_marcar`, banco, fora do pico); faltam 2.3 a 2.6, 3.4, 3.5, 4.4, 4.5, 5.4, 5.5, 6.4 e a Onda 7 (conferir o estado de cada um no plano). Da Onda 0, falta o Matheus confirmar o botão de liberar a produção só com a etapa coerente e o kiting em lote pulando a unidade que outra pessoa moveu.
+- **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 falta imprimir uma folha de etiquetas de teste; faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.12 (pede OK de revisão) e 6.3, 6.5 e 6.6 (condicionais). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
 - **UX** (`PLANO_UX_FLUXO_TRABALHO.md`): continua pelo `/ux-fluxo`, de madrugada.
 - `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito** (nunca entra num commit).
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. PCP, o resto pela ordem do `PLANO_PCP.md` (1.8 com as abas, 2.3 a 2.6, 3.4, 3.5, 4.4, 4.5 …). Cada publicação pede o OK do Matheus. Cartões: falta o uso real (cadastrar os cartões) e, com o arquivo do banco, a fatia C3.
-2. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
-3. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano.
-4. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
+1. Acompanhar o primeiro uso do serial obrigatório no Almoxarifado; se algo travar, desmarcar o item na lista de material (caixinha **Serial**) ou voltar o commit `bc528a3d` (publicar pede o OK do Matheus).
+2. PCP, o resto pela ordem do `PLANO_PCP.md`. Cada publicação pede o OK do Matheus.
+3. Cartões: cadastrar os cartões e, com o arquivo do banco, a fatia C3.
+4. O aviso diário ao PCP chega às 8h; se incomodar, ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
+5. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
 
 ## 4. Alertas de banco / deploy
 
-- **Cartões C2 (16/12): banco aplicado** (migração `cartoes_c2_fatura_vira_titulo`); desfazer: `supabase/sql/cartoes_c2_reverter.sql`, só antes de haver fatura fechada.
-- **Cartões (16/12):** tabelas `cartoes`, `compras_pagamentos`, `compras_pagamentos_valores` e `compras_pagamentos_parcelas` e três funções aplicadas; no ar (desfazer: `supabase/sql/cartoes_c1_reverter.sql`, **apaga o que foi lançado**).
-- **Veículos (16/12):** tabelas `fiscal_veiculo_registros` e `fiscal_notas_retornos`, três funções e um gatilho em `fiscal_arquivos` aplicados (desfazer: `supabase/sql/fiscal_veiculos_remessa_reverter.sql`, **apaga o que foi registrado à mão**). No ar desde 16/12.
-- **Sobra de OP (16/12):** funções `estoque_sobras_de_op` e `estoque_sobra_decidir` aplicadas (desfazer: `supabase/sql/estoque_sobra_de_op_reverter.sql`, só antes de haver devolução em uso). A entrada usa o motivo `kiting` de propósito: é o que a baixa do kit conta.
-- **Banco (16/12, 4.2):** a trava da categoria de `op_devolucoes` passou a aceitar `carro_nao_chegou` e `peca_nao_instala` (`supabase/sql/pcp_devolucao_da_producao*.sql`).
-- **Banco (16/12, de madrugada):** funções `op_puxar_para_o_pcp` e `op_kit_comecou` e a categoria `pcp_corrigiu` em `op_devolucoes` aplicadas (`supabase/sql/pcp_puxar_de_volta*.sql`); checagem depois: CPU normal, sem timeout, 0 tabelas sem proteção.
-- **Banco:** colunas do motivo da espera e da "BOM por/em" (15/12) e a função `calendario_eventos_pcp` com o ramo no Calendário (16/12) aplicadas; 46 OPs esperavam o PCP na ligação, 5 há mais de 48 h úteis. `op_pendencia_marcar` (PCP 0.6) não existe.
+- **Serial obrigatório no ar (16/12, `bc528a3d`):** só telas, nada no banco. A exigência sai da marca `cadastro_itens.tem_serial`, que vale para todas as OPs: marcar um item passa a cobrar o serial nas OPs que já estão na fila.
+- **Cartões (16/12):** tabelas `cartoes`, `compras_pagamentos` e irmãs e as funções da C1 e C2 aplicadas (desfazer: `supabase/sql/cartoes_c2_reverter.sql` só antes de haver fatura fechada; `cartoes_c1_reverter.sql` **apaga o que foi lançado**).
+- **Veículos (16/12):** tabelas `fiscal_veiculo_registros` e `fiscal_notas_retornos`, três funções e um gatilho em `fiscal_arquivos` (desfazer: `supabase/sql/fiscal_veiculos_remessa_reverter.sql`, **apaga o que foi registrado à mão**).
+- **Sobra de OP (16/12):** funções `estoque_sobras_de_op` e `estoque_sobra_decidir` (desfazer: `supabase/sql/estoque_sobra_de_op_reverter.sql`, só antes de haver devolução em uso). A entrada usa o motivo `kiting` de propósito.
+- **PCP no banco (16/12):** `oples.pcp_*` e gatilho `oples_medir_pcp`; `op_puxar_para_o_pcp` e `op_kit_comecou`; categorias novas em `op_devolucoes`; `pcp_pedir_desenvolvimento`; `calendario_eventos_pcp`. Reversões em `supabase/sql/pcp_*`. `op_pendencia_marcar` (PCP 0.6) não existe.
 - **`apply_migration` pede confirmação e ela vence em 10 minutos:** se voltar "expired", nada foi aplicado. Em qualquer falha, ler o banco antes de repetir.
 - **`npm run tipos-banco` no Windows** marca as 28 fatias como alteradas só pela quebra de linha: olhar `git diff --stat` e desfazer as que não mudaram de conteúdo.
 - **Numeração dos títulos:** ensaios desfeitos gastaram números `TP-`; o próximo salta de TP-00319 para perto de TP-00345.
 - **Estoque protegido (16/12):** gravar o saldo ou o extrato por fora da função é recusado, inclusive pelo "Painel de dados" do Admin; correção de saldo se faz por Contar. Desfazer: `supabase/sql/estoque_protege_extrato_reverter.sql`.
 - **Prazo:** "Registrar como já pago" (Financeiro) deixa de valer em 31/12/2026.
-- **Banco (16/12, PCP 6.2 e 6.3):** seis colunas `oples.pcp_*`, gatilho `oples_medir_pcp` e o passado preenchido (desfazer: `supabase/sql/pcp_medicao_reverter.sql`). **Enquanto não publicar, a tela no ar ainda grava o tempo antigo, mas o gatilho escreve o dele por cima.**
-- **Banco (16/12, PCP 4.3 e 3.3):** categorias novas em `op_devolucoes`, quatro colunas em `engenharia_desenvolvimento` e a função `pcp_pedir_desenvolvimento` (desfazer: `supabase/sql/pcp_devolucao_ao_comercial_reverter.sql` e `pcp_pedido_de_desenvolvimento_reverter.sql`; apagar as colunas perde o que foi anotado).
-- **Testes de tela em horário de uso:** em 16/12, por volta das 11h, o banco mostrou picos de pedidos de navegador de teste; teste e medição nessa faixa usam `SEM_BANCO=1`.
-- **Deploy:** `a1e3ff88` publicado em 16/12; conferir com `gh run list --branch main --limit 2`.
+- **Testes de tela em horário de uso:** usar `SEM_BANCO=1`.
+- **Deploy:** `bc528a3d` publicado em 16/12; conferir com `gh run list --branch main --limit 2`.

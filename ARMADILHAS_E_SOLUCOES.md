@@ -2,6 +2,12 @@
 
 Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** Entrada nova só para bug **não trivial** que apareceu e foi corrigido (a skill `encerrar-sessao` pede isso ao fim da sessão). Formato fixo: `### [dia/mês/ano] Título curto`, depois **Sintoma**, **Causa Raiz** e **Regra de Prevenção**. A mais nova fica em cima. Só fato conferido: o que não foi testado diz que não foi.
 
+### [16/12/2026] Teste de navegador que só troca o que vem depois do `#` não recarrega a tela
+
+- **Sintoma:** três conferências acusavam serial em listas que não tinham nenhum.
+- **Causa Raiz:** `page.goto` mudando só o `#` é navegação dentro do mesmo documento: a janela aberta na cena anterior continuava por cima e o teste lia o conteúdo dela. Passar por `about:blank` para forçar a recarga troca um erro por outro (a injeção do crachá em `localStorage` falha na página em branco).
+- **Regra de Prevenção:** cada cena muda o que vem **antes** do `#` (`BASE + '?cena=N#/tela'`, como em `teste_seriais.cjs`) ou abre um navegador novo.
+
 ### [16/12/2026] O tempo do PCP media o Almoxarifado e a espera do carro
 
 **Sintoma:** o indicador do PCP mostrava dezenas de horas úteis (mediana de 157 h no mês), enquanto o histórico mostrava o PCP com a OP por poucas horas.
