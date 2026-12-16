@@ -5,13 +5,14 @@
 
 ## 1. Concluído (com hash do commit)
 
-Publicado em 15/12/2026; o último deploy (`bd72ba1a`) e a Verificação terminaram com sucesso.
+Publicado em 15/12/2026; o deploy de `a41f7498` e a Verificação terminaram com sucesso.
 
 - **Almoxarifado, Onda 4** (`PLANO_ALMOXARIFADO.md`): fechada, menos o que é só a pedido.
   - `4418066c` (publicado em `4e793b57`) item 4.1: a janela de Embalar e enviar em passos.
   - `c1a94726` item 4.5: a Logística é avisada quando o pedido de frete abre, contador do mais antigo, data prevista pelo prazo da cotação, rastreio na saída e volumes no pedido de cotação.
   - `9537081f` e `ba9e5f4c` item 4.6: coleta combinada e carga retirada (visão "Retiradas" nos Fretes, quadro na janela do frete, dois campos na embalagem do FOB). Migração aplicada no banco antes da publicação.
 - **PCP, Onda 0** (`PLANO_PCP.md`, outra sessão): `2d676fc8` (plano), `ae81729c` e `728cca7b` (proteger o trabalho e as OPs). Publicada; não conferida no site por ninguém desta sessão.
+- **PCP, item 6.1** (outra sessão): `da5abf65`, publicado em `a41f7498`: feriados e férias coletivas não contam mais nas horas úteis, no banco e na tela.
 - **Antes, no mesmo dia** (ver `git log`): Almoxarifado ondas 2 e 4a, blindagem do ambiente e a frente de arquitetura, memória e guardrails.
 - **Documentos:** `3ee699f0` (o plano marca 4.5 e 4.6 como publicadas) e a passagem de turno.
 
@@ -30,14 +31,14 @@ Publicado em 15/12/2026; o último deploy (`bd72ba1a`) e a Verificação termina
 
 **De código:**
 
-- **PCP** (sessão própria): falta o item 0.6 (função `op_pendencia_marcar`, mexe no banco, fora do pico) e as respostas D7 a D17. Ela decidiu sozinha, e falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu. Item 6.1 (feriado no relógio): **o banco já desconta os feriados** (aplicado em 15/12 à noite, com reversão pronta), mas **a tela está commitada e não publicada** (`da5abf65`, ramo `claude/analise-pcp-db51d9`); **publicar antes de 21/12**.
+- **PCP** (sessão própria): falta o item 0.6 (função `op_pendencia_marcar`, mexe no banco, fora do pico) e as respostas D7 a D17. Ela decidiu sozinha, e falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu. Depois do 6.1, a checagem `/saude-banco` ficou para depois da publicação: conferir se a sessão do PCP a fez.
 - **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; depois 5.8 a 5.12 (5.11 e 5.12 pedem OK de revisão) e 6.3 a 6.7 (condicionais). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
 - **UX** (`PLANO_UX_FLUXO_TRABALHO.md`): continua pelo `/ux-fluxo`, de madrugada.
 - **SEM COMMIT na pasta principal** (não são desta sessão, não foram mexidos): `supabase/sql/financeiro_titulos_baixa_em_lote.sql` e `_reverter.sql`. `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito** (nunca entra num commit).
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. PCP, **antes de 21/12**: publicar o 6.1 (`da5abf65`) **só com o OK do Matheus**, depois `/saude-banco`.
+1. `/saude-banco` depois do PCP 6.1, se a sessão do PCP não o fez.
 2. Na pasta principal, `git fetch origin` e `git pull --rebase origin main`.
 3. PCP: aplicar o 0.6 (`PLANO_PCP.md`) fora do horário de uso.
 4. Limpar o worktree: soltar a ligação do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e `git branch -D almox-onda2d`.
@@ -47,6 +48,6 @@ Publicado em 15/12/2026; o último deploy (`bd72ba1a`) e a Verificação termina
 - **Banco:** 292 tabelas em `public`, todas com RLS (conferido em 15/12, à noite). Migração `op_retiradas_coleta_e_carga_retirada` aplicada às ~23h05, com os tipos regerados. `op_pendencia_marcar` (PCP 0.6) ainda não existe no banco.
 - **`apply_migration` pede confirmação e ela vence em 10 minutos:** se voltar "expired", nada foi aplicado. Em qualquer falha, ler o banco antes de repetir.
 - **`npm run tipos-banco` no Windows** marca as 28 fatias como alteradas só pela quebra de linha: olhar `git diff --stat` e desfazer as que não mudaram de conteúdo.
-- **Banco e tela contam horas úteis de jeitos diferentes até o PCP 6.1 ser publicado** (o banco já desconta feriado; a tela ainda não). Publicar antes de 21/12.
+- **Horas úteis (PCP 6.1):** banco e tela já descontam os feriados cadastrados; os tempos calculados na tela ficaram um pouco menores nos períodos que têm feriado. Só vale o que está em Admin › Feriados.
 - **Prazo:** "Registrar como já pago" (Financeiro) deixa de valer em 31/12/2026.
 - **Deploy:** nada em andamento.
