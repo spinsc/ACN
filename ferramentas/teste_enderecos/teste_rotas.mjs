@@ -17,7 +17,7 @@ const fim = fonte.indexOf('const IDS_DAS_TELAS');
 assert.ok(ini > 0 && fim > ini, 'não achei o menu no DashboardTab');
 const IDS = [...fonte.slice(ini, fim).matchAll(/\{\s*id:\s*'([a-z0-9_]+)'\s*,\s*label:/g)].map(m => m[1]);
 console.log(`telas do menu lidas do código: ${IDS.length}`);
-assert.equal(IDS.length, 38, 'o menu tinha 38 telas quando o teste foi escrito; se mudou de propósito, atualize este número');
+assert.equal(IDS.length, 37, 'o menu tem 37 telas (38 até 16/12/2026, quando o Controle de qualidade saiu); se mudou de propósito, atualize este número');
 assert.equal(new Set(IDS).size, IDS.length, 'ids repetidos no menu');
 
 let ok = 0;
@@ -30,7 +30,7 @@ t('painel_tv vira painel-tv', () => assert.equal(nomeNoEndereco('painel_tv'), 'p
 t('compras fica compras', () => assert.equal(montarEndereco('compras'), '#/compras'));
 t('endereço do Painel TV', () => assert.equal(montarEndereco('painel_tv'), '#/painel-tv'));
 t('todo nome é minúsculo, sem espaço e sem símbolo de endereço', () => IDS.forEach(id => assert.match(nomeNoEndereco(id), /^[a-z0-9-]+$/)));
-t('os 38 nomes são diferentes entre si', () => assert.equal(new Set(IDS.map(nomeNoEndereco)).size, IDS.length));
+t('os 37 nomes são diferentes entre si', () => assert.equal(new Set(IDS.map(nomeNoEndereco)).size, IDS.length));
 t('ida e volta de cada tela', () => IDS.forEach(id => assert.deepEqual(lerEndereco(montarEndereco(id), IDS), { tipo: 'tela', tela: id, resto: [] })));
 t('o quadro detecta nome repetido', () => assert.ok(conferirQuadroDeNomes(['a_b', 'a-b']).length >= 1));
 t('o quadro detecta palavra reservada', () => assert.ok(conferirQuadroDeNomes(['op']).some(p => p.includes('reservado'))));

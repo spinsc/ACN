@@ -5,6 +5,11 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Publicado em 16/12 à tarde**, com o OK do Matheus (**ninguém usou no site com dado real**):
+
+- **PCP, 5.2 e 4.6** (`da8046ea` e `bd8c56ee`; nada mudou no banco): a janela "Liberar kiting" mostra o que o sistema vai pedir sozinho, "OP parada" só com carro ou prazo, demanda de fabricação com prazo e prioridade; na triagem, "Estoque não cobre" (estoque livre) e, no bloco de falta, "Aguardando PC-…". Corrigido junto o pedido automático que sairia sem o prazo da OP.
+- **Teste das rotas** (`c175a812`): o menu tem 37 telas; sem ele a Verificação do GitHub fica vermelha (o deploy do CQ passou).
+
 **Publicado em 16/12**, com o OK do Matheus:
 
 - **Sem Controle de Qualidade** (`6d6cca38`, PLANO_PCP Onda 8; publicado com o OK do Matheus em 16/12): concluir a produção leva direto à etapa seguinte, a OS veicular também; aba, permissão, painel Checklist CQ, barra de etapas, Telecom, relatórios e manuais ajustados. **Depois de publicar, mover as OPs que estiverem em "Aguardando CQ"** (eram 6) à etapa seguinte, com "CQ retirado do fluxo" no histórico.
@@ -52,13 +57,13 @@
 **De código:**
 
 - **PCP:** item 0.6 (`op_pendencia_marcar`, banco, fora do pico); 1.8 e as abas (D14) esperam a conversa com o pessoal; D8 a D17 sem resposta. Faltam 2.3 a 2.6, 3.3 a 3.5, 4.3 a 4.6, 5.2 a 5.5, 6.2 a 6.4 e a Onda 7. Da Onda 0, falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu.
-- **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 publicado em 16/12 (lista junta e etiqueta da caixa; falta imprimir uma folha de etiquetas de teste); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.11 e 5.12 (pedem OK de revisão) e 6.3 e 6.5 a 6.7 (condicionais; o 6.4 foi feito em 16/12). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
+- **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 publicado em 16/12 (lista junta e etiqueta da caixa; falta imprimir uma folha de etiquetas de teste); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.12 (pede OK de revisão; o 5.11 foi feito em 16/12) e 6.3 e 6.5 a 6.7 (condicionais; o 6.4 foi feito em 16/12). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
 - **UX** (`PLANO_UX_FLUXO_TRABALHO.md`): continua pelo `/ux-fluxo`, de madrugada.
 - `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito** (nunca entra num commit).
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. PCP/CQ: conferir que não sobrou OP em "Aguardando CQ" (quem estava com a tela antiga aberta ainda pode mandar uma até atualizar); depois construir o 5.2 e o 4.6 (PLANO_PCP, respostas de 16/12 na seção 7).
+1. PCP: o 4.3 (devolução do PCP ao Comercial) e o 3.3 (ordem de 16/12, PLANO_PCP seção 7). Conferir de vez em quando se sobrou OP em "Aguardando CQ" (as 6 foram movidas em 16/12).
 2. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
 3. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano.
 4. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.

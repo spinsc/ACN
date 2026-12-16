@@ -22,7 +22,7 @@ export const observacoesSemPrioridade = (observacoesCompra: unknown): string =>
   String(observacoesCompra ?? '').split('\n').filter((l) => !/^Prioridade:/.test(l)).join('\n').trim();
 
 type Texto = string | null | undefined;
-export type OpDaFalta = { opl?: Texto; cliente_nome?: Texto; data_prevista_entrega?: Texto };
+export type OpDaFalta = { opl?: Texto; cliente_nome?: Texto; data_prevista_entrega?: Texto; veiculo_chegou_em?: Texto; data_chegada_veiculo?: Texto };
 export type ItemDaFalta = { nome?: Texto; codigo?: Texto };
 
 /** O dia (AAAA-MM-DD) de uma data de coluna `date` ou de texto ISO; qualquer outra coisa (ou um dia que não existe) vira nulo. Nunca `new Date`: o dia do banco não pode andar com o fuso. */
@@ -35,20 +35,27 @@ export function diaDoPrazo(valor: unknown): string | null {
 }
 const dataBR = (iso: string): string => iso.split('-').reverse().join('/');
 
+/** PCP 5.2 (D11 do Matheus, 16/12/2026): a OP só é "parada" à espera do material quando há carro (chegou ou tem previsão) ou prazo de entrega. */
+export const temCarroOuPrazo = (op: OpDaFalta | null | undefined): boolean =>
+  !!(diaDoPrazo(op?.data_prevista_entrega) || String(op?.veiculo_chegou_em ?? '').trim() || diaDoPrazo(op?.data_chegada_veiculo));
+
 /**
  * O que a requisição da falta da OP leva além do item: título que diz a OP, o número da OP (`opl`), o prazo (a data de entrega da OP; vazio se a OP ainda não tem, como a de adaptação que espera o
- * veículo), a prioridade "OP parada" e a observação que o comprador lê. Quem monta o pedido passa tudo isto a `criarRequisicaoCompra`.
+ * veículo), a prioridade "OP parada" (só com carro ou prazo) e a observação que o comprador lê. Quem monta o pedido passa tudo isto a `criarRequisicaoCompra`.
  */
 export function dadosDaRequisicaoDaFalta({ op, item }: { op: OpDaFalta; item: ItemDaFalta }): { titulo: string; opl: string; prazo: string | null; prioridade: string; observacoes: string } {
   const opl = String(op?.opl ?? '').trim();
   const prazo = diaDoPrazo(op?.data_prevista_entrega);
   const cliente = String(op?.cliente_nome ?? '').trim();
+  const parada = temCarroOuPrazo(op);
   const linhas = [
     'Requisição aberta automaticamente pelo controle de estoque — ninguém digitou.',
-    `É o que falta para a OP ${opl}${cliente ? ` (${cliente})` : ''}: tem carro esperando este material, por isso a prioridade é "${PRIORIDADE_OP_PARADA}".`,
+    `É o que falta para a OP ${opl}${cliente ? ` (${cliente})` : ''}: ` + (parada
+      ? `a OP tem carro ou prazo, por isso a prioridade é "${PRIORIDADE_OP_PARADA}".`
+      : `a OP ainda não tem carro nem prazo, por isso o pedido vai sem a prioridade "${PRIORIDADE_OP_PARADA}".`),
     prazo ? `O prazo do pedido é o dia da entrega da OP (${dataBR(prazo)}).` : 'A OP ainda não tem data de entrega: o pedido vai sem prazo.',
   ];
-  return { titulo: `Falta para a OP ${opl} — ${String(item?.nome ?? '').trim()}`, opl, prazo, prioridade: PRIORIDADE_OP_PARADA, observacoes: linhas.join('\n') };
+  return { titulo: `Falta para a OP ${opl} — ${String(item?.nome ?? '').trim()}`, opl, prazo, prioridade: parada ? PRIORIDADE_OP_PARADA : '', observacoes: linhas.join('\n') };
 }
 
 /** O pedido nasceu da falta de uma OP (e não da reposição da prateleira): está ligado a um item de estoque e leva o número de uma OP. */
