@@ -7,7 +7,10 @@
 
 **Publicado em 16/12**, com o OK do Matheus:
 
-- **Almoxarifado, as duas sobras** (este commit; só telas, sem mudança no banco): **"Pedir este item"** na linha que falta do kit (vai ao Compras ligado à OP, com prazo e prioridade "OP parada", ou ao setor que fabrica; avisa PCP e Compras) e **"Retiradas por setor"** no painel do estoque (somado por centro de custo e item, só quantidade, com planilha). O pedido automático da falta passou a enxergar o que uma pessoa pediu para a OP, para não comprar duas vezes. Testado só com dados inventados; **ninguém usou no site com dado real.**
+- **PCP, Ondas 2 a 5 (parte)** (`PLANO_PCP.md`; publicado em `587b0a09`; **ninguém usou no site com dado real**):
+  - `38a6ae9d` 2.1 e 2.2: "Jogar na BOM" não dobra e a porteira da BOM.
+  - `7da730bf` 3.1 e 3.2 (sinal da estrutura na triagem e no Comercial; leitura que falha não vira "sem estrutura"), 4.1 (o PCP puxa a OP de volta do Almoxarifado; **SQL aplicado no banco**, teste 13/13 desfeito) e 5.1 (a conferência ao liberar a produção, só avisa; a Produção mostra a chegada do carro). 135 testes de regra, telas testadas com dados inventados.
+- **Almoxarifado, as duas sobras** (`7091eefa`; só telas, sem mudança no banco): **"Pedir este item"** na linha que falta do kit (vai ao Compras ligado à OP, com prazo e prioridade "OP parada", ou ao setor que fabrica; avisa PCP e Compras) e **"Retiradas por setor"** no painel do estoque (somado por centro de custo e item, só quantidade, com planilha). O pedido automático da falta passou a enxergar o que uma pessoa pediu para a OP, para não comprar duas vezes. Testado só com dados inventados; **ninguém usou no site com dado real.**
 - **Almoxarifado, item 6.4** (`ea38a660`; SQL aplicado no banco em 16/12): o extrato e o saldo do estoque só mudam pela função do banco. Quem entrou não altera, apaga nem lança linha no extrato, e não grava o saldo direto no cadastro. 15 conferências no ensaio (desfeito) e conferência curta depois de aplicar.
 - **PCP, Onda 1** (`PLANO_PCP.md`, itens 1.1 a 1.7; merge `1b2c0f20`):
   - `07a2c312` triagem por prazo (vencidas primeiro, "mais antigas no PCP", filtros e ordem no endereço, 8 colunas, busca com "/").
@@ -28,6 +31,9 @@
 
 **Do Matheus (testar ou decidir):**
 
+- **PCP, D7 (decidir):** a Produção e o retrabalho do CQ passam a devolver ao PCP com categoria, registro e aviso? Sem resposta, o 4.2 não foi feito (recomendação: sim).
+- **PCP, decisões tomadas sem ele nas Ondas 2 a 5, a confirmar:** OP com Conjunto e carro sem material só avisa (não barra); falta apontada pelo Almoxarifado já conta como "kit começou" (não dá para puxar, vira pedido); o pedido vai ao perfil Almoxarifado (ou à aba Telecom) quando não há responsável cadastrado; sem nada a avisar, liberar a produção segue num clique.
+- **PCP, olhar no site:** o sinal da estrutura nas linhas, um "Puxar de volta" numa OP de verdade e a pergunta ao liberar a produção.
 - **PCP, Onda 1 publicada:** olhar no site a triagem do PCP e o número no menu, e o aviso às 8h no painel Avisos (vai ao responsável do PCP e a quem tem a aba).
 - **Decisões do PCP que foram tomadas sem ele, a confirmar:** a lista dos motivos de espera (aguardando o carro, o Comercial, a Engenharia, material, outro); o limite do aviso (48 h úteis, um por dia útil); o filtro de partida "Todas"; "mais antigas" sem contar o tempo na fila do Almoxarifado; chassi e placa só cobrados depois da chegada prevista.
 - **Almoxarifado (feito sem perguntar, a pedido dele; confirmar):** o botão "Pedir" fica só na janela de kit do Almoxarifado (não na de embalar nem no Telecom); o pedido vira pendência da OP; item fabricado aqui vai ao setor; "Retiradas por setor" não mostra dinheiro. Olhar no site: um "Pedir" num kit de verdade e a janela de retiradas.
@@ -42,7 +48,7 @@
 
 **De código:**
 
-- **PCP:** item 0.6 (`op_pendencia_marcar`, banco, fora do pico); 1.8 e as abas (D14) esperam a conversa com o pessoal; D7 a D17 sem resposta; Ondas 2 em diante não começadas. Da Onda 0, falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu.
+- **PCP:** item 0.6 (`op_pendencia_marcar`, banco, fora do pico); 1.8 e as abas (D14) esperam a conversa com o pessoal; D7 a D17 sem resposta. Faltam 2.3 a 2.6, 3.3 a 3.5, 4.2 (D7), 4.3 a 4.6, 5.2 a 5.5, 6.2 a 6.4 e a Onda 7. Da Onda 0, falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu.
 - **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 publicado em 16/12 (lista junta e etiqueta da caixa; falta imprimir uma folha de etiquetas de teste); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.11 e 5.12 (pedem OK de revisão) e 6.3 e 6.5 a 6.7 (condicionais; o 6.4 foi feito em 16/12). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
 - **UX** (`PLANO_UX_FLUXO_TRABALHO.md`): continua pelo `/ux-fluxo`, de madrugada.
 - `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito** (nunca entra num commit).
@@ -51,15 +57,16 @@
 
 1. Depois das 8h do próximo dia útil, conferir no painel Avisos do PCP que o aviso "OPs esperando o PCP" chegou (só leitura: `select count(*) from mencoes where contexto = 'calendario' and contexto_id like 'pcp_espera:%'`).
 2. Se o aviso incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
-3. PCP: aplicar o 0.6 fora do horário; depois a Onda 2 (2.1 e 2.2, porteira da BOM).
+3. PCP: com a resposta da D7, fazer o 4.2; o 0.6 fora do horário; depois a ordem da seção 6 do plano (5.2 e 4.6 antes da contagem de 2027).
 4. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
 
 ## 4. Alertas de banco / deploy
 
+- **Banco (16/12, de madrugada):** funções `op_puxar_para_o_pcp` e `op_kit_comecou` e a categoria `pcp_corrigiu` em `op_devolucoes` aplicadas (`supabase/sql/pcp_puxar_de_volta*.sql`); checagem depois: CPU normal, sem timeout, 0 tabelas sem proteção.
 - **Banco:** colunas do motivo da espera e da "BOM por/em" (15/12) e a função `calendario_eventos_pcp` com o ramo no Calendário (16/12) aplicadas; 46 OPs esperavam o PCP na ligação, 5 há mais de 48 h úteis. `op_pendencia_marcar` (PCP 0.6) não existe.
 - **`apply_migration` pede confirmação e ela vence em 10 minutos:** se voltar "expired", nada foi aplicado. Em qualquer falha, ler o banco antes de repetir.
 - **`npm run tipos-banco` no Windows** marca as 28 fatias como alteradas só pela quebra de linha: olhar `git diff --stat` e desfazer as que não mudaram de conteúdo.
 - **Numeração dos títulos:** ensaios desfeitos gastaram números `TP-`; o próximo salta de TP-00319 para perto de TP-00345.
 - **Estoque protegido (16/12):** gravar o saldo ou o extrato por fora da função é recusado, inclusive pelo "Painel de dados" do Admin; correção de saldo se faz por Contar. Desfazer: `supabase/sql/estoque_protege_extrato_reverter.sql`.
 - **Prazo:** "Registrar como já pago" (Financeiro) deixa de valer em 31/12/2026.
-- **Deploy:** as duas sobras do Almoxarifado saem com este commit; conferir com `gh run list --branch main --limit 2`.
+- **Deploy:** `587b0a09` (PCP) publicado em 16/12; conferir com `gh run list --branch main --limit 2`.
