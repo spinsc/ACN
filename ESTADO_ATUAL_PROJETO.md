@@ -11,6 +11,7 @@ Publicado em 15/12/2026 (menos o primeiro item abaixo); o último deploy (`b37de
 - **Almoxarifado, Onda 4** (`PLANO_ALMOXARIFADO.md`): fechada, menos o que é só a pedido.
   - `4418066c` (publicado em `4e793b57`) item 4.1: a janela de Embalar e enviar em passos.
   - `c1a94726` item 4.5: a Logística é avisada quando o pedido de frete abre, contador do mais antigo, data prevista pelo prazo da cotação, rastreio na saída e volumes no pedido de cotação.
+  - `badad300` item 5.10 (publicado em 16/12): imprimir da fila a lista junta de várias OPs e a etiqueta da caixa do kit.
   - `9537081f` e `ba9e5f4c` item 4.6: coleta combinada e carga retirada (visão "Retiradas" nos Fretes, quadro na janela do frete, dois campos na embalagem do FOB). Migração aplicada no banco antes da publicação.
 - **PCP, Onda 0** (`PLANO_PCP.md`, outra sessão): `2d676fc8` (plano), `ae81729c` e `728cca7b` (proteger o trabalho e as OPs). Publicada; não conferida no site por ninguém desta sessão.
 - **PCP, item 6.1** (outra sessão): `da5abf65`, publicado em `a41f7498`: feriados e férias coletivas não contam mais nas horas úteis, no banco e na tela.
@@ -34,7 +35,7 @@ Publicado em 15/12/2026 (menos o primeiro item abaixo); o último deploy (`b37de
 **De código:**
 
 - **PCP** (sessão própria): falta o item 0.6 (função `op_pendencia_marcar`, mexe no banco, fora do pico) e as respostas D7 a D17. Ela decidiu sozinha, e falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu. Depois do 6.1, a checagem `/saude-banco` ficou para depois da publicação: conferir se a sessão do PCP a fez.
-- **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 feito em 15/12 (lista junta e etiqueta da caixa); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.11 e 5.12 (pedem OK de revisão) e 6.3 a 6.7 (condicionais). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
+- **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 publicado em 16/12 (lista junta e etiqueta da caixa; falta imprimir uma folha de etiquetas de teste); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.11 e 5.12 (pedem OK de revisão) e 6.3 a 6.7 (condicionais). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
 - **UX** (`PLANO_UX_FLUXO_TRABALHO.md`): continua pelo `/ux-fluxo`, de madrugada.
 - `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito** (nunca entra num commit).
 
