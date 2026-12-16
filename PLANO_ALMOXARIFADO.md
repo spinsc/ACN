@@ -248,7 +248,7 @@ O prazo da contagem (início de 2027, daqui a poucas semanas) manda na ordem. **
 - **Há uma pessoa só no Almoxarifado hoje:** a atualização da fila passa a 60 s com o motivo escrito (item 1.6) e a trava "OP em uso por X" fica fora do plano. A conferência da etapa e da linha (0.2) continua, porque a OP muda por outros setores (cancelada, pausada, de fluxo trocado), e o clique duplo (0.1) também.
 
 **Ainda em aberto:**
-- O **escopo do controle de 2027** (todos os ~4.700 itens, só o que sai, ou limpar o cadastro e contar o resto): **os números saíram em 11/12/2026 (item 5.1: 424 de uso real, 214 só de compra ou estrutura, 4.083 sem sinal)**; falta o Matheus escolher, com o PCP e o Almoxarifado olhando a planilha.
+- O **escopo do controle de 2027** (todos os ~4.700 itens, só o que sai, ou limpar o cadastro e contar o resto): **os números saíram em 11/12/2026 (item 5.1: 424 de uso real, 214 só de compra ou estrutura, 4.083 sem sinal)**; falta o Matheus escolher, com o PCP e o Almoxarifado olhando a planilha. **16/12/2026: a contagem começa pelos itens de uso real** (decisão do Matheus); o resto se decide depois. A lista (372 itens, sem serviços, taxas e o Conjunto Elétrico) foi gerada pelo levantamento refeito no dia e fica fora do git, em `ESTOQUE_2027/contagem_16-12/`.
 - **D6** (reposição manual): depende da conversa com o pessoal. (**R1**, devolver a sobra ao estoque, foi aprovada em 16/12/2026.)
 - Packing list e etiqueta por volume (4.7) e a limpeza dos 12 fretes antigos (4.8): só com pedido.
 
