@@ -2,7 +2,7 @@
 // Os mesmos casos de datas estão em supabase/sql/cartoes_c1_teste.sql: a tela e o banco têm de dar o mesmo resultado.
 import { describe, it, expect } from 'vitest';
 import {
-  parcelasDaCompra, valoresDasParcelas, erroDoPagamento, erroDoCartao, faturasDoMes, mesesComFatura, entreEmpresas, formVazio, nomeDoMes, type LancamentoDoCartao,
+  parcelasDaCompra, valoresDasParcelas, erroDoPagamento, erroDoCartao, faturasDoMes, mesesComFatura, entreEmpresas, formVazio, nomeDoMes, diaDoFechamento, motivoQueNaoFecha, tirarAsDoCartao, type LancamentoDoCartao,
 } from '../../CartoesRegras';
 
 describe('a fatura de cada parcela', () => {
@@ -53,9 +53,32 @@ describe('dinheiro e o que se preenche', () => {
   });
 });
 
+describe('previsão sem o que foi no cartão', () => {
+  const linhas = [{ pedido_id: 'p1', cotacao_id: 'a' }, { pedido_id: 'p1', cotacao_id: 'b' }, { pedido_id: 'p2', cotacao_id: 'c' }];
+  it('sai só o fornecedor pago no cartão; com um fornecedor só, qualquer lançamento do pedido vale', () => {
+    expect(tirarAsDoCartao(linhas, [{ pedido_id: 'p1', cotacao_id: 'b' }])).toEqual({ ficam: [linhas[0], linhas[2]], saem: 1 });
+    expect(tirarAsDoCartao(linhas, [{ pedido_id: 'p2', cotacao_id: null }]).saem).toBe(1);
+    expect(tirarAsDoCartao(linhas, [{ pedido_id: 'p1', cotacao_id: null }]).saem).toBe(0);
+  });
+});
+
+describe('fechar a fatura', () => {
+  it('o dia do fechamento é o último do mês quando o mês não tem o dia', () => {
+    expect(diaDoFechamento('2027-02-01', 30)).toBe('2027-02-28');
+    expect(diaDoFechamento('2026-12-01', 10)).toBe('2026-12-10');
+  });
+  it('só fecha depois do dia do fechamento e com um valor a pagar (estorno desconta)', () => {
+    const f = { cartao_id: 'c1', fatura_mes: '2026-12-01', vencimento: '2026-12-17', itens: [], total: 73.34, semValor: 0 };
+    expect(motivoQueNaoFecha(f, 10, '2026-12-16')).toBe('');
+    expect(motivoQueNaoFecha(f, 20, '2026-12-16')).toMatch(/fecha em 20\/12/);
+    expect(motivoQueNaoFecha({ ...f, total: 0 }, 10, '2026-12-16')).toMatch(/valor a pagar/);
+    expect(motivoQueNaoFecha({ ...f, semValor: 1 }, 10, '2026-12-16')).toMatch(/sem valor/);
+  });
+});
+
 describe('a fatura do mês', () => {
   const lanc = (x: Partial<LancamentoDoCartao>): LancamentoDoCartao => ({
-    id: 'a', pedido_id: '', numero_pedido: '', pedido_fora: false, descricao: '', fornecedor: '', cartao_id: 'c1', mercado_livre: false, parcelas: 2, dia_compra: '2026-12-01', empresa: 'ACN', empresa_compra: 'ACN',
+    id: 'a', pedido_id: '', numero_pedido: '', pedido_fora: false, estorno: false, descricao: '', fornecedor: '', cartao_id: 'c1', mercado_livre: false, parcelas: 2, dia_compra: '2026-12-01', empresa: 'ACN', empresa_compra: 'ACN',
     valor: 100.01, parcelas_valores: [50.01, 50], faturas: parcelasDaCompra('2026-12-01', 10, 17, 2), ...x,
   });
   it('soma por cartão só as parcelas do mês; o que não tem valor é contado à parte', () => {

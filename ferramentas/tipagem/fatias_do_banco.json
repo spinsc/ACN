@@ -156,7 +156,7 @@
       "viagens",
       "financeiro_alcadas_pagamento"
     ],
-    "funcoes": ["compra_pagamento_cancelar", "compra_pagamento_gravar", 
+    "funcoes": ["cartao_fatura_fechar", "compra_pagamento_cancelar", "compra_pagamento_gravar", 
       "aplicar_centro_em_compras",
       "centro_aviso_saldo",
       "financeiro_titulo_gravar",

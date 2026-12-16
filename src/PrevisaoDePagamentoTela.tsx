@@ -86,6 +86,8 @@ export function PrevisaoDosPedidos({ lida, carregando, empresa, setEmpresa, curr
     <div className="acn-cap" data-previsao-dos-pedidos="1">
       <div className="acn-ajuda">O que <strong>ainda vamos pagar</strong> pelos pedidos de compra que não têm nota no sistema: os comprados e ainda não recebidos e os recebidos desde 01/12/2026. Uma linha por fornecedor do pedido, com as parcelas pela <strong>condição de pagamento da cotação</strong>, contadas do recebimento (o real ou o previsto). <strong>Não é dívida</strong>: quando a nota é ligada ao pedido (botão "Ligar a nota"), os títulos dela nascem e a previsão sai sozinha. O que não vai virar nota (pago no cartão, nota de outro pedido) se dispensa com motivo.</div>
       {lida?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={onReler}>Tentar de novo</Botao>}>Não foi possível ler a previsão dos pedidos ({lida.erro}).</Faixa>}
+      {!!lida?.noCartao && <div className="acn-ajuda">{lida.noCartao} linha(s) paga(s) no cartão não entram aqui: estão na aba <strong>Cartões</strong>.</div>}
+      {lida?.avisoDoCartao && <Faixa tom="erro">Não foi possível conferir o que foi pago no cartão ({lida.avisoDoCartao}): a previsão pode repetir o que já está na fatura.</Faixa>}
       {erro && <Faixa tom="erro" acao={erro.reler ? <Botao pequeno onClick={() => { setErro(null); onReler(); }}>Ler de novo</Botao> : undefined}>{erro.texto}</Faixa>}
 
       <div className="acn-kpis">

@@ -324,6 +324,7 @@ const FASE4 = [
   { id: 'producao', menu: 'Adaptação', rotulos: { producao: 'Produção', veicular: 'SAC veicular', agenda: 'Agendamentos', voucher: 'Voucher', equipes: 'Equipes' } },
   { id: 'rh', menu: 'RH', rotulos: { geral: 'Visão geral', colaboradores: 'Colaboradores', ponto: 'Relógio Ponto', comissoes: 'Comissões', relatorios: 'Relatórios', autorizacoes: 'Autorizações' } },
   { id: 'almoxarifado', menu: 'Almoxarifado', rotulos: { fila: 'Fila', conferir: 'A conferir', estoque: 'Estoque', demandas: 'Demandas', historico: 'Histórico' } },
+  { id: 'pcp', menu: 'PCP', rotulos: { triagem: 'Triagem', pendencias: 'Falta e pendências', reposicao: 'Reposição e Serralheria', envio: 'Envio direto', demandas: 'Demandas' } },   // 1.8 do PCP (16/12/2026)
   { id: 'serralheria', menu: 'Serralheria', rotulos: { demandas: 'Demandas Ativas', relatorios: 'Relatórios' } },
   { id: 'chicotes', menu: 'Chicotes', rotulos: { demandas: 'Demandas Ativas', relatorios: 'Relatórios' } },
   { id: 'laboratorio', menu: 'Laboratório', rotulos: { demandas: 'Demandas Ativas', relatorios: 'Relatórios' } },

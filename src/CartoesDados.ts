@@ -4,7 +4,7 @@ import { bancoFinanceiro as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { logChange } from './AuditSystem';
-import { FRASE_DO_ERRO_DO_CARTAO, type Cartao, type FormDoCartao, type LancamentoDoCartao, type FormDoPagamento } from './CartoesRegras';
+import { FRASE_DO_ERRO_DO_CARTAO, type Cartao, type FormDoCartao, type LancamentoDoCartao, type FormDoPagamento, type TituloDaFatura } from './CartoesRegras';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Json } from './banco/tipos.financeiro';
 
@@ -35,14 +35,14 @@ export async function mudarAtivoDoCartao(id: string, ativo: boolean, usuario: Us
   return { erro: '' };
 }
 
-const CAMPOS = 'id, pedido_id, cotacao_id, descricao, fornecedor, forma, cartao_id, mercado_livre, parcelas, dia_compra, empresa, empresa_compra';
+const CAMPOS = 'id, pedido_id, cotacao_id, descricao, fornecedor, forma, cartao_id, mercado_livre, parcelas, dia_compra, empresa, empresa_compra, estorno';
 export type Pagamento = {
   id: string; pedido_id: string; cotacao_id: string; descricao: string; fornecedor: string; forma: string; cartao_id: string; mercado_livre: boolean; parcelas: number; dia_compra: string;
-  empresa: string; empresa_compra: string; valor: number | null; parcelas_valores: number[];
+  empresa: string; empresa_compra: string; estorno: boolean; valor: number | null; parcelas_valores: number[];
 };
 type LinhaDoBanco = {
   id: string; pedido_id: string | null; cotacao_id: string | null; descricao: string | null; fornecedor: string | null; forma: string; cartao_id: string | null; mercado_livre: boolean;
-  parcelas: number; dia_compra: string | null; empresa: string; empresa_compra: string | null;
+  parcelas: number; dia_compra: string | null; empresa: string; empresa_compra: string | null; estorno: boolean;
 };
 
 /** Os valores só vêm para quem vê valores (o banco decide); sem eles o lançamento segue com `valor` nulo, nunca zero. */
@@ -58,7 +58,7 @@ async function comValores(linhas: LinhaDoBanco[]): Promise<{ pagamentos: Pagamen
     erro: '',
     pagamentos: linhas.map(l => ({
       id: l.id, pedido_id: l.pedido_id || '', cotacao_id: l.cotacao_id || '', descricao: l.descricao || '', fornecedor: l.fornecedor || '', forma: l.forma, cartao_id: l.cartao_id || '',
-      mercado_livre: l.mercado_livre, parcelas: l.parcelas, dia_compra: l.dia_compra || '', empresa: l.empresa, empresa_compra: l.empresa_compra || '',
+      mercado_livre: l.mercado_livre, parcelas: l.parcelas, dia_compra: l.dia_compra || '', empresa: l.empresa, empresa_compra: l.empresa_compra || '', estorno: l.estorno,
       valor: valores.get(l.id)?.valor ?? null, parcelas_valores: valores.get(l.id)?.parcelas_valores || [],
     })),
   };
@@ -116,6 +116,48 @@ export async function gravarPagamentosDaCompra(pedidoId: string, pagamentos: Pag
     if (r.erro) falhas.push(`${velho.fornecedor}: o lançamento antigo continua na fatura (${r.erro})`);
   }
   return falhas;
+}
+
+/** C2: quais (pedido, fornecedor) foram pagos no cartão, entre os pedidos pedidos. */
+export async function lerComprasNoCartao(pedidoIds: string[]): Promise<{ pagos: { pedido_id: string; cotacao_id: string | null }[]; erro: string }> {
+  const ids = [...new Set(pedidoIds)];
+  const pagos: { pedido_id: string; cotacao_id: string | null }[] = [];
+  for (let i = 0; i < ids.length; i += 150) {
+    const { data, error } = await supabase.from('compras_pagamentos').select('pedido_id, cotacao_id').eq('forma', 'credito').is('cancelado_em', null).in('pedido_id', ids.slice(i, i + 150));
+    if (error) return { pagos: [], erro: explicarErroDoBanco(error) };
+    for (const l of data || []) if (l.pedido_id) pagos.push({ pedido_id: l.pedido_id, cotacao_id: l.cotacao_id });
+  }
+  return { pagos, erro: '' };
+}
+
+/** O gasto lançado à mão (C2): centro de custo obrigatório; estorno entra negativo; `fatura_mes` põe a diferença na fatura que está sendo conferida. */
+export async function gravarGastoNoCartao(g: { descricao: string; fornecedor: string; estorno: boolean; fatura_mes: string; rateio: { centro_custo_id: string; percentual: number }[] }, f: FormDoPagamento, usuario: UsuarioLogado): Promise<{ erro: string }> {
+  const p = {
+    pedido_id: null, cotacao_id: null, fornecedor: g.fornecedor || null, descricao: g.descricao, forma: 'credito', cartao_id: f.cartao_id, mercado_livre: f.mercado_livre,
+    parcelas: g.estorno ? 1 : Number(f.parcelas), dia_compra: f.dia_compra, valor: f.valor || null, anterior_id: null, motivo: null, estorno: g.estorno, fatura_mes: g.fatura_mes || null, rateio: g.rateio,
+  };
+  const { data, error } = await supabase.rpc('compra_pagamento_gravar', { p: p as unknown as Json });
+  if (error) return { erro: frase(error) };
+  const id = (data as { id?: string } | null)?.id;
+  if (!id) return { erro: 'O banco não confirmou a gravação.' };
+  logChange({ module: 'financeiro', entityType: 'compras_pagamentos', entityId: id, changeType: 'CREATE', newRow: p, user: usuario });
+  return { erro: '' };
+}
+
+/** Os títulos das faturas fechadas, por chave (cartão + mês). Leitura recusada devolve `erro`: nunca vale como "tudo aberto". */
+export async function lerTitulosDasFaturas(): Promise<{ titulos: Map<string, TituloDaFatura>; erro: string }> {
+  const { data, error } = await supabase.from('financeiro_titulos').select('id, numero, chave, situacao, valor').eq('origem', 'cartao_fatura').neq('situacao', 'cancelado');
+  if (error) return { titulos: new Map(), erro: explicarErroDoBanco(error) };
+  return { erro: '', titulos: new Map((data || []).map(t => [t.chave, { id: t.id, numero: t.numero, situacao: t.situacao, valor: Number(t.valor) }])) };
+}
+
+export async function fecharFatura(cartaoId: string, faturaMes: string, usuario: UsuarioLogado): Promise<{ erro: string; numero: string }> {
+  const { data, error } = await supabase.rpc('cartao_fatura_fechar', { p_cartao: cartaoId, p_mes: faturaMes });
+  if (error) return { erro: frase(error), numero: '' };
+  const r = data as { id?: string; numero?: string } | null;
+  if (!r?.id) return { erro: 'O banco não confirmou o fechamento.', numero: '' };
+  logChange({ module: 'financeiro', entityType: 'financeiro_titulos', entityId: r.id, changeType: 'CREATE', newRow: { cartao_id: cartaoId, fatura_mes: faturaMes }, user: usuario });
+  return { erro: '', numero: r.numero || '' };
 }
 
 /** `anterior_id`: o lançamento que a tela mostrava (o banco recusa se mudou); corrigir pede motivo. */

@@ -1457,9 +1457,8 @@ html body .modal-box.acn-modal-cadastro.acn-eng-bom { width: min(820px, 96vw); m
 .acn-eng-selecao { max-height: 220px; overflow-y: auto; gap: 2px; }
 .acn-eng-selecao-linha { display: flex; align-items: center; gap: 8px; padding: 4px 2px; font-size: 13px; cursor: pointer; }
 
-/* ── PCP · 12e14 (06/10/2026): faixa de prioridades, triagem, alertas e a janela do kiting no molde do guia ─────────────── */
+/* ── PCP · 12e14 (06/10/2026): triagem, alertas e a janela do kiting no molde do guia (a faixa de prioridades virou abas em 16/12/2026) ─────────────── */
 .acn-pcp-espaco { margin-bottom: 12px; }
-.acn-pcp-chips { display: flex; gap: 8px; flex-wrap: wrap; }
 /* "Ver N unidades" do lote da triagem do PCP: fica sob os selos (16/11/2026) */
 .acn-pcp-lote-ver { margin-top: 4px; margin-left: -6px; }
 /* Onda 2 do Almoxarifado (15/12/2026): "Devolvida N×" e o motivo da última devolução na triagem do PCP */
@@ -1476,13 +1475,6 @@ html body .modal-box.acn-modal-cadastro.acn-eng-bom { width: min(820px, 96vw); m
 .acn-pcp-estrutura { margin-top: 4px; font-size: 12px; line-height: 1.35; display: flex; flex-wrap: wrap; gap: 2px 8px; }
 .acn-pcp-estrutura > * { overflow-wrap: anywhere; }
 .acn-pcp-prazo, .acn-pcp-tempo { white-space: nowrap; }
-/* o atalho de cada bloco: âmbar quando há ação do PCP, cinza quando só acompanha (a família vem do data-acn-familia) */
-.acn-pcp-chip { display: flex; align-items: center; gap: 8px; padding: 6px 12px; text-align: left; cursor: pointer; color: var(--acn-text); background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r3); }
-.acn-pcp-chip[data-acn-familia=atencao] { background: var(--acn-warn-soft); border-color: color-mix(in srgb, var(--acn-warn) 45%, transparent); color: var(--acn-warn); }
-.acn-pcp-chip:hover { box-shadow: 0 1px 6px rgba(15, 23, 42, .15); }
-.acn-pcp-chip-nome { display: block; font-size: 12px; font-weight: 800; color: var(--acn-f); }
-.acn-pcp-chip-sub { display: block; font-size: 11px; font-weight: 400; color: var(--acn-muted); }
-.acn-pcp-chip-sub.pede { font-weight: 700; color: var(--acn-f); }
 /* a pílula no cabeçalho do bloco: texto normal, não em maiúsculas */
 .acn-pcp-pilula { margin-left: 8px; text-transform: none; letter-spacing: 0; font-weight: 400; }
 .acn-pcp-pilula .acn-selo { text-transform: none; letter-spacing: 0; }

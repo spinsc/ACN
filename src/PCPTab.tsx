@@ -1,4 +1,4 @@
-import { bancoPcp as supabase } from './banco';
+import { bancoPcp as supabase, bancoDemandas } from './banco';
 import { barradaPorPausa } from './PausaDaOp';
 import { intervaloVisivel } from './IntervaloVisivel';
 import ResumoLoteOpl, { lotePedidoIgual } from './ResumoLoteOpl';
@@ -44,7 +44,11 @@ import { criarTrava, rodarUmaVez } from './AlmoxarifadoSeguro';   // Onda 0 do P
 import { ETAPAS_DA_TRIAGEM, podeLiberarProducao, prontoParaEmbalagem as prontaParaEmbalagemDe, precisaDoPcp, desfechoDoKiting, fraseDaFalhaDeGravacao, fraseDoLoteQueParou } from './PcpSeguro';
 import { gravarSeAindaEstiver, gravarHistoricoDaOp, type RespostaDaGravacao, type LinhaDoHistorico } from './PcpSeguroDados';
 import { explicarErroDoBanco } from './ErroDoBanco';
-import { MenuAcoes, Botao, Faixa, Selo, Chips, diaBR, hojeISO, type Familia } from './Interface';
+import { MenuAcoes, Botao, Faixa, Selo, Chips, Abas, diaBR, hojeISO, type Familia } from './Interface';
+import { useAbaNoEndereco } from './AbaNoEndereco';   // 1.8 (16/12/2026): a tela em abas
+import { naoPassaPeloPcp, soDaLiberacaoParcial, numeroDaAba } from './PcpAbas';
+import { TabelaAcompanhando } from './PcpAcompanhando';
+import { contarLiberadasSemInicio, lerLiberadasSemInicio } from './PcpAcompanhandoDados';
 import Icone from './Icone';
 import { PreviaDoKitingTela } from './PreviaDoKitingTela';
 import { lerPreviaDoKiting } from './PreviaDoKitingDados';
@@ -53,7 +57,7 @@ import { resumoDoDesenvolvimento, type PedidoDaTriagem, type ItemDaTriagem } fro
 import { lerAguardandoComercial, TabelaAguardandoComercial, type OpNoComercial } from './AguardandoComercial';
 import { demandaAbertaDoItem, vaiSerPedidoSozinho, type Previa } from './PreviaDoKiting';
 import {
-  mdiClipboardTextOutline, mdiCogOutline, mdiCancel, mdiPackageVariantClosed, mdiWrenchOutline, mdiToolboxOutline, mdiTrayArrowUp, mdiEyeOutline, mdiPlus, mdiArrowULeftTop, mdiLinkVariant, mdiFactory, mdiChevronUp, mdiChevronDown, mdiCheckCircleOutline, mdiCheckboxMarkedOutline, mdiCheckboxBlankOutline, mdiClockOutline,
+  mdiClipboardTextOutline, mdiAlertCircleOutline, mdiInboxArrowDownOutline, mdiCogOutline, mdiCancel, mdiPackageVariantClosed, mdiWrenchOutline, mdiToolboxOutline, mdiTrayArrowUp, mdiEyeOutline, mdiPlus, mdiArrowULeftTop, mdiLinkVariant, mdiFactory, mdiChevronUp, mdiChevronDown, mdiCheckCircleOutline, mdiCheckboxMarkedOutline, mdiCheckboxBlankOutline, mdiClockOutline,
 } from '@mdi/js';
 import { reservarParaOp, textoPedidosDaReserva, textoFalhasDosPedidos } from './Estoque';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -66,38 +70,12 @@ import type { VinculoValue } from './VinculoPicker';
 const SETORES = ['Chicotes','Serralheria','Laboratorio','Telecom','Compras','Almoxarifado','Engenharia'];
 const semDado = (v: unknown) => !v || !String(v).trim();
 
-// ─── O QUE PEDE O PCP AGORA (Etapa 9 do plano de UX, 30/09/2026) ─────────────
-// A tela empilhava a Triagem e cinco blocos de alerta com o mesmo peso: com o dado real de 30/09 eram
-// ~6.400 px, e os dois blocos mais altos (Serralheria, ~1.400 px, e Pendências de fabricação, ~3.900 px)
-// não tinham NENHUMA linha esperando o PCP — só aguardavam a Serralheria e os setores. Por isso cada
-// bloco agora separa o que pede ação DO PCP do que é só acompanhamento: quem tem ação abre sozinho, quem
-// só acompanha abre recolhido (um clique abre), e a faixa do topo diz onde agir e leva até lá.
-// O abrir/recolher é o global do DashboardTab (a classe `sec-collapsed` no cartão); o estado inicial
-// vem do className, e só muda de novo se o bloco passar a pedir (ou deixar de pedir) ação.
-const irParaBloco = (id: string) => {
-  const card = document.getElementById(id);
-  if (!card) return;
-  card.classList.remove('sec-collapsed');
-  card.scrollIntoView({ behavior: 'smooth', block: 'start' });
-};
-
-function ChipPrioridade({ icone, nome, total, acao, alvo, textoAcao, textoAcomp }: Livre) {
-  const pede = acao > 0;
-  return (
-    <button type="button" onClick={() => irParaBloco(alvo)} data-pcp-chip={alvo} className="acn-pcp-chip" data-acn-familia={pede ? 'atencao' : 'neutro'}>
-      <Icone path={icone} size={18} />
-      <span>
-        <span className="acn-pcp-chip-nome">{nome} · {total}</span>
-        <span className={'acn-pcp-chip-sub' + (pede ? ' pede' : '')}>
-          {pede ? `${acao} ${textoAcao}` : textoAcomp}
-        </span>
-      </span>
-    </button>
-  );
-}
+// ─── A TELA EM ABAS (1.8 do PLANO_PCP, D14, 16/12/2026) ─────────────────────
+// Antes: a triagem e cinco blocos de alerta empilhados na mesma página, com uma faixa no topo que rolava até cada um. Agora cada assunto é uma aba, e o número dela é o que
+// pede ação do PCP. O que só se acompanha saiu da triagem para o filtro "Acompanhando". Dentro da aba nada nasce recolhido (quem abriu a aba quer ver).
 
 // aparece no cabeçalho do bloco, que continua visível quando ele está recolhido
-function PilulaAcao({ acao, textoAcao, textoAcomp }: Livre) {
+function PilulaAcao({ acao, textoAcao, textoAcomp }: { acao: number; textoAcao: string; textoAcomp: string }) {
   const pede = acao > 0;
   return (
     <span className="acn-pcp-pilula">
@@ -178,6 +156,13 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [resumoLote, setResumoLote] = useState<GrupoDeLote | null>(null);   // { base, irmaos }: cartão de resumo do lote como uma coisa só (08/10/2026)
   const [obsDevolver, setObsDevolver] = useState('');
   const [busca, setBusca] = useState('');
+  // 1.8: a aba de dentro da tela, no endereço. Quem chega por um aviso de demanda cai na aba Demandas (o recado é lido antes de o quadro de demandas consumi-lo).
+  const [aba, setAba] = useAbaNoEndereco({ tela: 'pcp', inicial: () => (window.__acnDeepLink?.contexto === 'demanda_avulsa' ? 'demandas' : null) });
+  const [nDemandas, setNDemandas] = useState(0);
+  const [pendenciasLidas, setPendenciasLidas] = useState(false);   // a aba de pendências só diz "nada" depois de ler
+  const [nLiberadas, setNLiberadas] = useState<number | null>(null);   // o número do filtro Acompanhando (contagem leve)
+  const [acompanhadas, setAcompanhadas] = useState<{ linhas: Opl[]; erro: string; lendo: boolean }>({ linhas: [], erro: '', lendo: true });
+  const [ciclo, setCiclo] = useState(0);   // cada leitura da tela; a lista aberta do Acompanhando relê junto
   // Busca pelo carro (05/11/2026, pedido do usuário): além do que a OP tem escrito (modelo, equipamento/veículo), a busca acha o NOME do veículo do catálogo ligado a ela
   // ("Ford Ranger Limited"). Lê só os veículos das OPs que estão na tela; se a leitura falhar, a busca segue pelo que a OP tem escrito.
   const [catalogoDasOps, setCatalogoDasOps] = useState<Map<string, string>>(new Map());
@@ -192,8 +177,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   };
   // Filtro da triagem (pedido do usuário em 21/10/2026): o que falta configurar, o que já foi liberado para o kiting e o que está pronto para ir à produção
   // 15/12/2026 (Onda 1.2): o filtro e a ordem da triagem moram no endereço (#/pcp?fila=…&ordem=…)
-  const [filtroTriagem, setFiltroTriagem] = useFiltroNoEndereco({ tela: 'pcp', chave: 'fila', padrao: 'todas', validar: ehFiltroDoPcp });
-  const [ordemTriagem, setOrdemTriagem] = useFiltroNoEndereco({ tela: 'pcp', chave: 'ordem', padrao: 'prazo', validar: ehOrdemDoPcp });
+  const [filtroTriagem, setFiltroTriagem] = useFiltroNoEndereco({ tela: 'pcp', aba: 'triagem', chave: 'fila', padrao: 'todas', validar: ehFiltroDoPcp });
+  const [ordemTriagem, setOrdemTriagem] = useFiltroNoEndereco({ tela: 'pcp', aba: 'triagem', chave: 'ordem', padrao: 'prazo', validar: ehOrdemDoPcp });
   // 15/12/2026 (Onda 1.6): a barra "/" leva o cursor à busca (a mesma regra da fila do Almoxarifado)
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
@@ -206,6 +191,12 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     document.addEventListener('keydown', aoTeclar);
     return () => document.removeEventListener('keydown', aoTeclar);
   }, []);
+  useEffect(() => {
+    if (aba !== 'triagem' || filtroTriagem !== 'acompanhando') return;
+    let vivo = true;
+    lerLiberadasSemInicio().then((r) => { if (vivo) setAcompanhadas((d) => ({ linhas: r.erro ? d.linhas : r.linhas, erro: r.erro, lendo: false })); });
+    return () => { vivo = false; };
+  }, [aba, filtroTriagem, ciclo]);
   // Vínculo pronto pra abrir a Nova Demanda Avulsa já ligada àquela OP — ver
   // botão "+Demanda" por linha da tabela e o painel montado mais abaixo.
   const [pendingVinculoOP, setPendingVinculoOP] = useState<VinculoValue | null>(null);
@@ -284,7 +275,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const fetchAll = async (silent=false, segurarNovas=false) => {
     const minha = ++leituraAtual.current;
     if (!silent) setLoading(true);
-    const [triagem, faltaRes, serralheriaRes, solicRes, comercialRes] = await Promise.all([
+    const [triagem, faltaRes, serralheriaRes, solicRes, comercialRes, liberadas] = await Promise.all([
       lerTriagem(),
       supabase.from('oples').select('id,opl,chassi,modelo,placa,tipo_projeto,status_geral,status_almox,obs_almox,responsavel_almox,data_kiting,fluxo_entrega,quantidade')
         .in('status_almox', ['Falta de Material','Liberado com Pendencia']).not('status_geral', 'in', OP_ENCERRADA),
@@ -293,14 +284,20 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       supabase.from('almoxarifado_solicitacoes_reposicao').select('*')
         .eq('status', 'Aguardando Liberação PCP').order('criado_em', { ascending: false }),
       lerAguardandoComercial(),
+      contarLiberadasSemInicio(),
     ]);
+    // 1.8: a marca da Serralheria serve a duas trilhas; aqui só a da liberação parcial (a que tem demanda), senão o "Sanar" do PCP mexeria na trilha da Produção
+    const comSerralheria = (serralheriaRes.data || []).map(o => String(o.opl));
+    const parcialRes = comSerralheria.length
+      ? await bancoDemandas.from('demandas_setoriais').select('numero_opl').eq('tipo_solicitacao', 'liberacao_parcial_bom').in('numero_opl', comSerralheria)
+      : { data: [], error: null };
     // as devoluções só das OPs que estão na triagem (antes vinham todas, para sempre)
     const idsDaTriagem = triagem.linhas.map(o => String(o.id));
     const devolRes = idsDaTriagem.length
       ? await supabase.from('op_devolucoes').select('opl_id,opl,origem,destino,categoria,motivo,criado_em,criado_por_nome').eq('destino', 'pcp').in('opl_id', idsDaTriagem).order('criado_em', { ascending: false }).limit(2000)
       : { data: [], error: null };
     if (minha !== leituraAtual.current) return;   // outra leitura começou depois desta: a dela é a que vale
-    const falhas = [{ error: triagem.erro }, faltaRes, serralheriaRes, solicRes, devolRes].map(r => r.error).filter(Boolean);
+    const falhas = [{ error: triagem.erro }, faltaRes, serralheriaRes, solicRes, devolRes, parcialRes].map(r => r.error).filter(Boolean);
     setErroLeitura(falhas.length ? explicarErroDoBanco(falhas[0]) : '');
     if (!triagem.erro) {
       const { mostrar, novas } = segurarNovas ? separarNovas(triagem.linhas, idsNaTela.current) : { mostrar: triagem.linhas, novas: [] as Opl[] };
@@ -310,7 +307,9 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     setNoComercial(d => comercialRes.erro ? { linhas: d.linhas, erro: explicarErroDoBanco({ message: comercialRes.erro }) } : comercialRes);
     if (!faltaRes.error) setOplsFalta(faltaRes.data || []);
     carregarPendenciasAbertas();
-    if (!serralheriaRes.error) setOplsSerralheria(serralheriaRes.data || []);
+    if (!serralheriaRes.error && !parcialRes.error) setOplsSerralheria(soDaLiberacaoParcial(serralheriaRes.data || [], parcialRes.data || []));
+    if (liberadas !== null) setNLiberadas(liberadas);
+    setCiclo(c => c + 1);
     if (!solicRes.error) setSolicitacoesAlmox(solicRes.data || []);
     if (!devolRes.error) setDevolucoes(resumoPorOp((devolRes.data || []) as LinhaDeDevolucao[]));
     setLoading(false);   // também na leitura silenciosa: ela pode ter passado na frente da primeira, que então saiu sem mexer na tela
@@ -399,7 +398,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (mapa.falhas?.length) { setErroLeitura(frasePendenciasNaoLidas(mapa.falhas)); return; }
     setPendPorOp(mapa);
     const ids = [...mapa.keys()];
-    if (!ids.length) { setOplsPendencia([]); return; }
+    if (!ids.length) { setOplsPendencia([]); setPendenciasLidas(true); return; }
     const { data, error } = await supabase.from('oples')
       .select('id,opl,cliente_nome,modelo,chassi,placa,status_geral,status_almox,pendencias_kit,quantidade,fluxo_entrega,tipo_projeto,itens_vendidos,envio_partes')
       .in('id', ids)
@@ -407,6 +406,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (error) { setErroLeitura(explicarErroDoBanco(error)); return; }   // 7.52: fica o bloco que já estava na tela
     // só as que realmente têm etapa faltando
     setOplsPendencia((data || []).filter(o => travaConclusaoProducao(mapa.get(String(o.id)) || [], o).length));
+    setPendenciasLidas(true);
   };
 
   // Onda 0 do PCP (15/12/2026), item 0.1: toda liberação só vale se a OP AINDA está na etapa que a tela mostrava e a linha devolvida é conferida (PcpSeguroDados.ts). Antes a tela dizia
@@ -857,10 +857,12 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const enviosDiretos = opls.filter(isEnvioDireto);
   const nEnvioEmbalar = enviosDiretos.filter(prontoParaEmbalagem).length;
   // 15/12/2026 (Onda 1.2): a OP pausada pelo Comercial sai de "pedem ação" (não há o que fazer nela) e conta no filtro "Pausadas"
-  const nTriagemAgir = opls.filter(o => !o.pausa_comercial_em && precisaDoPcp(o, ehEnvio(o))).length;
-  const temBlocoDeAlerta = oplsFalta.length + solicitacoesAlmox.length + oplsSerralheria.length + oplsPendencia.length + enviosDiretos.length > 0;
-  // bloco que só acompanha abre recolhido; se passar a pedir ação, o className muda e ele abre sozinho
-  const classeBloco = (temAcao: boolean) => 'sec-card' + (temAcao ? '' : ' sec-collapsed');
+  const nTriagemAgir = opls.filter(o => !o.pausa_comercial_em && !naoPassaPeloPcp(o) && precisaDoPcp(o, ehEnvio(o))).length;
+  const nFaltaAvisar = oplsFalta.filter(o => !foiAvisado(o)).length;
+  // 1.8: o que não passou pelo PCP (Rádio e garantia direto ao setor) sai da triagem e aparece em "Acompanhando"
+  const naTriagem = opls.filter(o => !naoPassaPeloPcp(o));
+  const diretas = opls.filter(naoPassaPeloPcp);
+  const semNada = (lido: boolean, frase: string) => <div className="acn-empty">{erroLeitura ? 'Não foi possível ler tudo: veja o aviso no alto.' : !lido ? 'Carregando...' : frase}</div>;
 
   // Os quatro recortes da triagem. "Faltam configurar" = BOM ainda não liberada (o botão CONFIGURAR é o próximo passo); "Liberados no kiting" = o PCP já liberou e o Almoxarifado está separando o material
   // ('Aguardando Almox'); "Prontos para a produção" = o Almoxarifado concluiu (kit 100% ou com pendência aceita) e o botão "Liberar produção" já está aberto para o PCP (podeLiberar; envio não vai à produção).
@@ -877,11 +879,15 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     devolvida: devolucoes.has(String(o.id)),
     envioDireto: isEnvioDireto(o),
   });
-  const baseTriagem = filtrarOpls(opls, busca, { catalogo: catalogoDasOps });
+  const baseTriagem = filtrarOpls(naTriagem, busca, { catalogo: catalogoDasOps });
   const passaFiltroTriagem = (o: Opl) => passaNoFiltroDoPcp(filtroTriagem, sinaisDaOp(o));
   const listaTriagem = baseTriagem.filter(passaFiltroTriagem);
   const comercialNaBusca = filtrarOpls(noComercial.linhas, busca, { catalogo: catalogoDasOps });
   const vendoComercial = filtroTriagem === 'comercial';
+  const vendoAcompanhando = filtroTriagem === 'acompanhando';
+  const liberadasNaBusca = filtrarOpls(acompanhadas.linhas, busca, { catalogo: catalogoDasOps });
+  const diretasNaBusca = filtrarOpls(diretas, busca, { catalogo: catalogoDasOps });
+  const nAcompanhando = vendoAcompanhando && !acompanhadas.lendo && !acompanhadas.erro ? liberadasNaBusca.length + diretasNaBusca.length : nLiberadas === null ? null : nLiberadas + diretas.length;
   const nTriagem = (id: string) => id === 'comercial' ? comercialNaBusca.length : baseTriagem.filter(o => passaNoFiltroDoPcp(id, sinaisDaOp(o))).length;
   const hoje = hojeISO();
 
@@ -954,40 +960,33 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
           </Faixa>
         </div>
       ))}
-      {temBlocoDeAlerta && (
-        <div data-pcp-faixa className="acn-pcp-espaco">
-          <div className="acn-quadro-titulo">O que pede o PCP agora</div>
-          <div className="acn-pcp-chips">
-            <ChipPrioridade icone={mdiClipboardTextOutline} nome="Triagem de OPs" total={opls.length} acao={nTriagemAgir} alvo="pcp-bloco-triagem"
-              textoAcao="pedem ação" textoAcomp="nada a liberar agora" />
-            {oplsFalta.length > 0 && <ChipPrioridade icone={mdiCancel} nome="Material em falta / com pendência" total={oplsFalta.length} acao={oplsFalta.filter(o => !foiAvisado(o)).length}
-              alvo="pcp-bloco-falta" textoAcao="para avisar" textoAcomp="com o Almoxarifado" />}
-            {solicitacoesAlmox.length > 0 && <ChipPrioridade icone={mdiPackageVariantClosed} nome="Reposição de estoque" total={solicitacoesAlmox.length} acao={solicitacoesAlmox.length}
-              alvo="pcp-bloco-reposicao" textoAcao="para liberar" textoAcomp="" />}
-            {oplsSerralheria.length > 0 && <ChipPrioridade icone={mdiWrenchOutline} nome="Serralheria (liberação parcial)" total={oplsSerralheria.length} acao={nSerralheriaSanar}
-              alvo="pcp-bloco-serralheria" textoAcao="para sanar" textoAcomp="aguardando a Serralheria" />}
-            {oplsPendencia.length > 0 && <ChipPrioridade icone={mdiToolboxOutline} nome="Pendências de fabricação/compra" total={oplsPendencia.length} acao={nPendenciasLiberar}
-              alvo="pcp-bloco-pendencias" textoAcao="OP(s) para liberar" textoAcomp="aguardando os setores" />}
-            {enviosDiretos.length > 0 && <ChipPrioridade icone={mdiTrayArrowUp} nome="Envio direto" total={enviosDiretos.length} acao={nEnvioEmbalar}
-              alvo="pcp-bloco-envio" textoAcao="pronta(s) para embalar" textoAcomp="o Almoxarifado separa e embala" />}
-          </div>
-        </div>
-      )}
+      <Abas className="acn-set-abas" ativa={aba} onChange={setAba} itens={[
+        { id: 'triagem', rotulo: 'Triagem', icone: mdiClipboardTextOutline, classe: 'acn-aba-alerta', contagem: loading ? null : numeroDaAba(nTriagemAgir, !!erroLeitura),
+          titulo: `${naTriagem.length} OP(s) na triagem; ${nTriagemAgir} pedem ação sua` },
+        { id: 'pendencias', rotulo: 'Falta e pendências', icone: mdiAlertCircleOutline, classe: 'acn-aba-alerta', contagem: loading ? null : numeroDaAba(nFaltaAvisar + nPendenciasLiberar, !!erroLeitura),
+          titulo: `${nFaltaAvisar} OP(s) para avisar o Almoxarifado e ${nPendenciasLiberar} para você liberar (${oplsFalta.length} com falta ou pendência de kit; ${oplsPendencia.length} com fabricação ou compra)` },
+        { id: 'reposicao', rotulo: 'Reposição e Serralheria', icone: mdiWrenchOutline, classe: 'acn-aba-alerta', contagem: loading ? null : numeroDaAba(solicitacoesAlmox.length + nSerralheriaSanar, !!erroLeitura),
+          titulo: `${solicitacoesAlmox.length} reposição(ões) para liberar e ${nSerralheriaSanar} Serralheria(s) para sanar (${oplsSerralheria.length} em liberação parcial)` },
+        { id: 'envio', rotulo: 'Envio direto', icone: mdiTrayArrowUp, classe: 'acn-aba-alerta', contagem: loading ? null : numeroDaAba(nEnvioEmbalar, !!erroLeitura),
+          titulo: `${nEnvioEmbalar} OP(s) de envio prontas para embalar (${enviosDiretos.length} no total)` },
+        { id: 'demandas', rotulo: 'Demandas', icone: mdiInboxArrowDownOutline, contagem: nDemandas || null },
+      ]} />
 
+      <div hidden={aba !== 'triagem'}>
       {/* TRIAGEM OPLs — PRIMEIRA COISA DA TELA (28/09/2026)
           É o trabalho do PCP: a fila de OPs esperando decisão. Ficava em sexto
           lugar, depois de quatro blocos de alerta que só aparecem quando há
           problema — em dia cheio de pendência era preciso rolar a tela para
           chegar no que se faz o dia inteiro. Os alertas seguem logo abaixo. */}
       <div className="sec-card" id="pcp-bloco-triagem">
-        <div className="sec-hdr"><span>Triagem de OPs — PCP ({vendoComercial ? comercialNaBusca.length : listaTriagem.length})
-          {!loading && opls.length > 0 && <PilulaAcao acao={nTriagemAgir} textoAcao="pedem ação" textoAcomp="nada a liberar agora" />}</span></div>
+        <div className="sec-hdr"><span>Triagem de OPs — PCP ({vendoComercial ? comercialNaBusca.length : vendoAcompanhando ? (nAcompanhando ?? '…') : listaTriagem.length})
+          {!loading && naTriagem.length > 0 && <PilulaAcao acao={nTriagemAgir} textoAcao="pedem ação" textoAcomp="nada a liberar agora" />}</span></div>
         <BuscaOplInput busca={busca} setBusca={setBusca} placeholder="Buscar por OP, chassi, cliente, projeto ou carro (nome ou modelo)..." />
-        {!loading && (opls.length > 0 || noComercial.linhas.length > 0 || !!noComercial.erro || vendoComercial) && (
+        {!loading && (opls.length > 0 || noComercial.linhas.length > 0 || !!noComercial.erro || vendoComercial || vendoAcompanhando || !!nLiberadas) && (
           <div className="acn-filtros" data-filtros-triagem>
             <Chips rotulo="Filtrar a triagem" ativo={filtroTriagem} onChange={setFiltroTriagem}
-              itens={FILTROS_DO_PCP.map(f => ({ id: f.id, rotulo: f.rotulo, titulo: f.titulo || undefined, contagem: f.id === 'todas' ? baseTriagem.length : nTriagem(f.id) }))} />
-            <Chips rotulo="Ordem da triagem" ativo={ordemTriagem} onChange={setOrdemTriagem} itens={ORDENS_DO_PCP.map(o => ({ id: o.id, rotulo: o.rotulo }))} />
+              itens={FILTROS_DO_PCP.map(f => ({ id: f.id, rotulo: f.rotulo, titulo: f.titulo || undefined, contagem: f.id === 'todas' ? baseTriagem.length : f.id === 'acompanhando' ? nAcompanhando : nTriagem(f.id) }))} />
+            {!vendoComercial && !vendoAcompanhando && <Chips rotulo="Ordem da triagem" ativo={ordemTriagem} onChange={setOrdemTriagem} itens={ORDENS_DO_PCP.map(o => ({ id: o.id, rotulo: o.rotulo }))} />}
           </div>
         )}
         {opsNovas.length > 0 && (
@@ -998,9 +997,11 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
           </div>
         )}
         <div className="sec-body acn-rolagem">
-          {loading ? <div className="acn-empty">Carregando...</div> : vendoComercial ? (
+          {loading ? <div className="acn-empty">Carregando...</div> : vendoAcompanhando ? (
+            <TabelaAcompanhando liberadas={liberadasNaBusca} erro={acompanhadas.erro} lendo={acompanhadas.lendo} diretas={diretasNaBusca} hoje={hoje} currentUser={currentUser} />
+          ) : vendoComercial ? (
             <TabelaAguardandoComercial linhas={comercialNaBusca} erro={noComercial.erro} currentUser={currentUser} />
-          ) : opls.length === 0 ? (
+          ) : naTriagem.length === 0 ? (
             <div className="acn-empty">Nenhuma OP em triagem PCP.</div>
           ) : (
             <table className="acn-tabela acn-densa">
@@ -1016,7 +1017,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   const itens = [];
                   for (const o of listaFiltrada) {
                     const base = baseOplDe(o.opl);
-                    const irmaos = opls.filter(x => baseOplDe(x.opl) === base);
+                    const irmaos = naTriagem.filter(x => baseOplDe(x.opl) === base);
                     if (irmaos.length > 1) {
                       if (basesJaRenderizadas.has(base)) continue;
                       basesJaRenderizadas.add(base);
@@ -1102,7 +1103,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                             { rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) },
                             { rotulo: 'Motivo da espera', icone: mdiClockOutline, titulo: 'Por que a OP está parada no PCP (aparece na fila e no histórico)',
                               onClick: () => abrirMotivo([o], `OP ${o.opl}`), oculto: !podeMarcarMotivo(o) },
-                            { rotulo: 'Nova demanda para esta OP', icone: mdiPlus, onClick: () => setPendingVinculoOP({ tipo:'op', id:String(o.id), descricao:`${o.opl} — ${o.cliente_nome||o.modelo||''}`.replace(/ — $/, '') }) },
+                            { rotulo: 'Nova demanda para esta OP', icone: mdiPlus, onClick: () => { setPendingVinculoOP({ tipo:'op', id:String(o.id), descricao:`${o.opl} — ${o.cliente_nome||o.modelo||''}`.replace(/ — $/, '') }); setAba('demandas'); } },
                             { rotulo: 'Solicitar desenvolvimento à Engenharia', icone: mdiCogOutline, titulo: 'Item que nunca foi adaptado e precisa de projeto: pede à Engenharia, com esta OP anexada',
                               onClick: () => setModalDesenv({ ops: [o] }) },
                             { rotulo: 'Liberação parcial p/ Serralheria', icone: mdiWrenchOutline, titulo: 'Antecipar a parte metálica/estrutural sem esperar o resto',
@@ -1212,6 +1213,12 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
           )}
         </div>
       </div>
+
+      <OplMovimentadas setor="PCP" />
+      </div>
+
+      <div hidden={aba !== 'pendencias'}>
+      {!oplsFalta.length && !oplsPendencia.length && semNada(!loading && pendenciasLidas, 'Nenhum material em falta e nenhuma pendência de fabricação ou compra.')}
       {/* ALERTA: MATERIAIS EM FALTA / COM PENDENCIA */}
       {oplsFalta.length > 0 && (
         <div className="sec-card" id="pcp-bloco-falta">
@@ -1262,6 +1269,43 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
         </div>
       )}
 
+      {/* PENDÊNCIAS DE FABRICAÇÃO/COMPRA — checklist até 100%
+          o ▾/▸ e o mostra/esconde do corpo são só do collapse global (clique em
+          qualquer .sec-hdr, ver DashboardTab.tsx) — um estado próprio aqui
+          brigava com ele e o painel nunca aparecia, mesmo com dado carregado
+          (achado em 23/09/2026: o botão "Liberar" nunca esteve acessível). */}
+      {oplsPendencia.length > 0 && (
+        <div className="sec-card" id="pcp-bloco-pendencias">
+          <div className="sec-hdr acn-alm-hdr-atencao">
+            <span className="acn-alm-titulo"><Icone path={mdiToolboxOutline} size={16} /> Pendências de fabricação/compra ({oplsPendencia.length})
+              <PilulaAcao acao={nPendenciasLiberar} textoAcao="OP(s) para você liberar" textoAcomp="só aguardando os setores" /></span>
+          </div>
+          <div className="sec-body">
+            <div className="acn-ajuda acn-alm-espaco">
+              Cada pendência fecha em três etapas: o setor conclui, o Almoxarifado confirma o recebimento
+              e o PCP libera para a produção. O pedido de desenvolvimento fecha em duas: a Engenharia entrega e o PCP libera.
+              A produção não conclui a OP enquanto faltar alguma.
+            </div>
+            {/* as OPs em que o PCP pode liberar algo agora vêm primeiro */}
+            {[...oplsPendencia].sort((a, b) => Number(pcpLibera(b)) - Number(pcpLibera(a))).map(o => (
+              <div key={o.id} className="acn-alm-pend">
+                <div className="acn-alm-pend-titulo">
+                  <LinkOpl opl={o} currentUser={currentUser} />
+                  <span className="acn-ajuda">{o.cliente_nome || '—'} · {statusComQuemSepara(o.status_geral, o)}</span>
+                </div>
+                <ChecklistPendencias op={o} vinculos={(pendPorOp.get(String(o.id)) || []).map((p: Livre) => ({ ...p, grupo: 'demanda' }))}
+                  modo="pcp" currentUser={currentUser} compacto
+                  onMudou={() => carregarPendenciasAbertas()} />
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      </div>
+
+      <div hidden={aba !== 'reposicao'}>
+      {!solicitacoesAlmox.length && !oplsSerralheria.length && semNada(!loading, 'Nenhuma reposição esperando a sua liberação e nenhuma liberação parcial de Serralheria em andamento.')}
       {/* LIBERAÇÃO DE REPOSIÇÃO DO ALMOXARIFADO — vira OFI (fabricação interna)
           ou pedido de Compras, conforme o item, assim que liberado aqui.
           Subiu para logo abaixo do "material em falta" na Etapa 9 (30/09/2026): os dois são sempre
@@ -1290,6 +1334,122 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
           </div>
         </div>
       )}
+
+      {/* CONTROLE DE LIBERAÇÃO PARCIAL — SERRALHERIA (Engenharia antecipa a
+          parte metálica/estrutural sem esperar o resto do BOM; aparece aqui
+          mesmo antes de "Em Espera PCP", trilha independente do status_geral) */}
+      {oplsSerralheria.length > 0 && (
+        <div className="sec-card" id="pcp-bloco-serralheria">
+          <div className="sec-hdr acn-pcp-hdr-marca">
+            <span className="acn-alm-titulo"><Icone path={mdiWrenchOutline} size={16} /> Controle de Serralheria — Liberação Parcial ({oplsSerralheria.length})
+              <PilulaAcao acao={nSerralheriaSanar} textoAcao="para sanar" textoAcomp="só aguardando a Serralheria terminar" /></span>
+          </div>
+          <div className="sec-body acn-rolagem">
+              <table className="acn-tabela acn-densa">
+                <thead><tr>
+                  <th>OP</th><th>Veículo</th><th>Cliente</th><th>Status Geral</th><th>Serralheria</th><th>Ação</th>
+                </tr></thead>
+                <tbody>
+                  {/* as que pedem "sanar" primeiro (a ordem de chegada se mantém dentro de cada grupo) */}
+                  {[...oplsSerralheria].sort((a, b) => Number(serralheriaPedeSanar(b)) - Number(serralheriaPedeSanar(a))).map(o => (
+                    <tr key={o.id} className={o.serralheria_status==='Concluido' ? undefined : 'acn-linha-marca'}>
+                      <td><strong className="acn-alm-lote">{o.opl}</strong></td>
+                      <td className="acn-eng-veic">
+                        <VeiculoOuEnvio o={o} semPlaca />
+                      </td>
+                      <td>{o.cliente_nome || '—'}</td>
+                      <td><span className="acn-ajuda">{statusComQuemSepara(o.status_geral, o)}</span></td>
+                      <td>
+                        <Selo familia={o.serralheria_status==='Concluido' ? 'ok' : 'marca'} ponto={false}>
+                          {o.serralheria_status==='Concluido'
+                            ? <><Icone path={mdiCheckCircleOutline} size={13} /> Concluída</>
+                            : <><Icone path={mdiWrenchOutline} size={13} /> Em Serralheria</>}
+                        </Selo>
+                      </td>
+                      <td>
+                        <div className="acn-acoes-linha">
+                          {o.serralheria_status==='Concluido' ? (
+                            <Botao variante="primario" pequeno icone={sanandoSerralheria===o.id ? undefined : mdiCheckCircleOutline} disabled={sanandoSerralheria===o.id}
+                              onClick={()=>umaVez('serralheria-' + o.id, sanarPendenciaSerralheria)(o)}>
+                              {sanandoSerralheria===o.id ? '...' : 'SANAR PENDÊNCIA'}
+                            </Botao>
+                          ) : (
+                            <span className="acn-ajuda">Aguardando Serralheria terminar</span>
+                          )}
+                          <MenuAcoes rotulo="Mais ações da OP" itens={[{ rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) }]} />
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+          </div>
+        </div>
+      )}
+
+      </div>
+
+      <div hidden={aba !== 'envio'}>
+      {!enviosDiretos.length && semNada(!loading, 'Nenhuma OP de envio direto na triagem.')}
+      {/* ENVIO DIRETO ALERT */}
+      {opls.filter(isEnvioDireto).length > 0 && (
+        <div className="sec-card" id="pcp-bloco-envio">
+          <div className="sec-hdr acn-alm-hdr-atencao">
+            <span className="acn-alm-titulo"><Icone path={mdiTrayArrowUp} size={16} /> Itens de Envio Direto — Sem Linha de Producao ({opls.filter(isEnvioDireto).length})
+              <PilulaAcao acao={nEnvioEmbalar} textoAcao="pronta(s) para embalar" textoAcomp="só aguardando o Almoxarifado" /></span>
+            <Selo familia="atencao" ponto={false}>
+              Apenas separacao Almox + Chicotes / Serralheria / Lab se necessario
+            </Selo>
+          </div>
+          <div className="sec-body acn-rolagem">
+            <table className="acn-tabela acn-densa">
+              <thead><tr>
+                <th>Data</th><th>OP</th><th>Cliente</th><th>Tipo</th><th>Kit Almox</th><th>Pendencia</th><th>Prev. Entrega</th><th>Acoes</th>
+              </tr></thead>
+              <tbody>
+                {opls.filter(isEnvioDireto).map(o => (
+                  <tr key={o.id} className="acn-linha-envio">
+                    <td>{fmtDt(o.data_entrada)}</td>
+                    <td>
+                      <strong>{o.opl}</strong>
+                      <div><Selo familia="atencao" ponto={false}>ENVIO DIRETO</Selo></div>
+                    </td>
+                    <td>{o.cliente_nome || '—'}</td>
+                    <td className="acn-eng-tipo">{o.tipo_projeto}</td>
+                    <td><SeloKit o={o} /></td>
+                    <td className="acn-texto-medio"><span className={o.obs_almox ? 'acn-txt-erro' : undefined}>{o.obs_almox || '—'}</span></td>
+                    <td>{fmtDt(o.data_prevista_entrega)}</td>
+                    <td>
+                      <div className="acn-acoes-linha quebra">
+                        {prontoParaEmbalagem(o) && (
+                          <Botao variante="primario" pequeno icone={mdiPackageVariantClosed}
+                            title="Kit conferido: segue para o Almoxarifado pesar, medir, embalar e abrir a cotação de frete"
+                            onClick={()=>liberarEmbalagemUmaVez(o)}>
+                            LIBERAR EMBALAGEM
+                          </Botao>
+                        )}
+                        {o.status_geral === 'Aguardando Almox' && (
+                          <span className="acn-ajuda">{nomeDeQuemSepara(o)} {nomeDeQuemSepara(o).includes(' e ') ? 'separam' : 'separa'} e embala{nomeDeQuemSepara(o).includes(' e ') ? 'm' : ''}</span>
+                        )}
+                        <MenuAcoes rotulo="Mais ações da OP" itens={[{ rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) }, { rotulo: 'Nova demanda para esta OP', icone: mdiPlus, onClick: () => { setPendingVinculoOP({ tipo:'op', id:String(o.id), descricao:`${o.opl} — ${o.cliente_nome||o.modelo||''}`.replace(/ — $/, '') }); setAba('demandas'); } }]} />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      </div>
+
+      <div hidden={aba !== 'demandas'}>
+      <DemandaAvulsaPanel currentUser={currentUser} setor="PCP" setoresDestino={['PCP', ...SETORES]}
+        abrirComVinculo={pendingVinculoOP} onAbrirComVinculoConsumido={() => setPendingVinculoOP(null)}
+        onContagem={setNDemandas} aoAbrirPorRecado={() => setAba('demandas')} />
+      <DemandaFooter setor="PCP" />
+      </div>
 
       {modalKiting && (
         <div className="modal-overlay">
@@ -1370,149 +1530,6 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
           </div>
         </div>
       )}
-
-      {/* CONTROLE DE LIBERAÇÃO PARCIAL — SERRALHERIA (Engenharia antecipa a
-          parte metálica/estrutural sem esperar o resto do BOM; aparece aqui
-          mesmo antes de "Em Espera PCP", trilha independente do status_geral) */}
-      {oplsSerralheria.length > 0 && (
-        <div className={classeBloco(nSerralheriaSanar > 0)} id="pcp-bloco-serralheria">
-          <div className="sec-hdr acn-pcp-hdr-marca">
-            <span className="acn-alm-titulo"><Icone path={mdiWrenchOutline} size={16} /> Controle de Serralheria — Liberação Parcial ({oplsSerralheria.length})
-              <PilulaAcao acao={nSerralheriaSanar} textoAcao="para sanar" textoAcomp="só aguardando a Serralheria terminar" /></span>
-          </div>
-          <div className="sec-body acn-rolagem">
-              <table className="acn-tabela acn-densa">
-                <thead><tr>
-                  <th>OP</th><th>Veículo</th><th>Cliente</th><th>Status Geral</th><th>Serralheria</th><th>Ação</th>
-                </tr></thead>
-                <tbody>
-                  {/* as que pedem "sanar" primeiro (a ordem de chegada se mantém dentro de cada grupo) */}
-                  {[...oplsSerralheria].sort((a, b) => Number(serralheriaPedeSanar(b)) - Number(serralheriaPedeSanar(a))).map(o => (
-                    <tr key={o.id} className={o.serralheria_status==='Concluido' ? undefined : 'acn-linha-marca'}>
-                      <td><strong className="acn-alm-lote">{o.opl}</strong></td>
-                      <td className="acn-eng-veic">
-                        <VeiculoOuEnvio o={o} semPlaca />
-                      </td>
-                      <td>{o.cliente_nome || '—'}</td>
-                      <td><span className="acn-ajuda">{statusComQuemSepara(o.status_geral, o)}</span></td>
-                      <td>
-                        <Selo familia={o.serralheria_status==='Concluido' ? 'ok' : 'marca'} ponto={false}>
-                          {o.serralheria_status==='Concluido'
-                            ? <><Icone path={mdiCheckCircleOutline} size={13} /> Concluída</>
-                            : <><Icone path={mdiWrenchOutline} size={13} /> Em Serralheria</>}
-                        </Selo>
-                      </td>
-                      <td>
-                        <div className="acn-acoes-linha">
-                          {o.serralheria_status==='Concluido' ? (
-                            <Botao variante="primario" pequeno icone={sanandoSerralheria===o.id ? undefined : mdiCheckCircleOutline} disabled={sanandoSerralheria===o.id}
-                              onClick={()=>umaVez('serralheria-' + o.id, sanarPendenciaSerralheria)(o)}>
-                              {sanandoSerralheria===o.id ? '...' : 'SANAR PENDÊNCIA'}
-                            </Botao>
-                          ) : (
-                            <span className="acn-ajuda">Aguardando Serralheria terminar</span>
-                          )}
-                          <MenuAcoes rotulo="Mais ações da OP" itens={[{ rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) }]} />
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-          </div>
-        </div>
-      )}
-
-
-      {/* PENDÊNCIAS DE FABRICAÇÃO/COMPRA — checklist até 100%
-          o ▾/▸ e o mostra/esconde do corpo são só do collapse global (clique em
-          qualquer .sec-hdr, ver DashboardTab.tsx) — um estado próprio aqui
-          brigava com ele e o painel nunca aparecia, mesmo com dado carregado
-          (achado em 23/09/2026: o botão "Liberar" nunca esteve acessível). */}
-      {oplsPendencia.length > 0 && (
-        <div className={classeBloco(nPendenciasLiberar > 0)} id="pcp-bloco-pendencias">
-          <div className="sec-hdr acn-alm-hdr-atencao">
-            <span className="acn-alm-titulo"><Icone path={mdiToolboxOutline} size={16} /> Pendências de fabricação/compra ({oplsPendencia.length})
-              <PilulaAcao acao={nPendenciasLiberar} textoAcao="OP(s) para você liberar" textoAcomp="só aguardando os setores" /></span>
-          </div>
-          <div className="sec-body">
-            <div className="acn-ajuda acn-alm-espaco">
-              Cada pendência fecha em três etapas: o setor conclui, o Almoxarifado confirma o recebimento
-              e o PCP libera para a produção. O pedido de desenvolvimento fecha em duas: a Engenharia entrega e o PCP libera.
-              A produção não conclui a OP enquanto faltar alguma.
-            </div>
-            {/* as OPs em que o PCP pode liberar algo agora vêm primeiro */}
-            {[...oplsPendencia].sort((a, b) => Number(pcpLibera(b)) - Number(pcpLibera(a))).map(o => (
-              <div key={o.id} className="acn-alm-pend">
-                <div className="acn-alm-pend-titulo">
-                  <LinkOpl opl={o} currentUser={currentUser} />
-                  <span className="acn-ajuda">{o.cliente_nome || '—'} · {statusComQuemSepara(o.status_geral, o)}</span>
-                </div>
-                <ChecklistPendencias op={o} vinculos={(pendPorOp.get(String(o.id)) || []).map((p: Livre) => ({ ...p, grupo: 'demanda' }))}
-                  modo="pcp" currentUser={currentUser} compacto
-                  onMudou={() => carregarPendenciasAbertas()} />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* ENVIO DIRETO ALERT */}
-      {opls.filter(isEnvioDireto).length > 0 && (
-        <div className={classeBloco(nEnvioEmbalar > 0)} id="pcp-bloco-envio">
-          <div className="sec-hdr acn-alm-hdr-atencao">
-            <span className="acn-alm-titulo"><Icone path={mdiTrayArrowUp} size={16} /> Itens de Envio Direto — Sem Linha de Producao ({opls.filter(isEnvioDireto).length})
-              <PilulaAcao acao={nEnvioEmbalar} textoAcao="pronta(s) para embalar" textoAcomp="só aguardando o Almoxarifado" /></span>
-            <Selo familia="atencao" ponto={false}>
-              Apenas separacao Almox + Chicotes / Serralheria / Lab se necessario
-            </Selo>
-          </div>
-          <div className="sec-body acn-rolagem">
-            <table className="acn-tabela acn-densa">
-              <thead><tr>
-                <th>Data</th><th>OP</th><th>Cliente</th><th>Tipo</th><th>Kit Almox</th><th>Pendencia</th><th>Prev. Entrega</th><th>Acoes</th>
-              </tr></thead>
-              <tbody>
-                {opls.filter(isEnvioDireto).map(o => (
-                  <tr key={o.id} className="acn-linha-envio">
-                    <td>{fmtDt(o.data_entrada)}</td>
-                    <td>
-                      <strong>{o.opl}</strong>
-                      <div><Selo familia="atencao" ponto={false}>ENVIO DIRETO</Selo></div>
-                    </td>
-                    <td>{o.cliente_nome || '—'}</td>
-                    <td className="acn-eng-tipo">{o.tipo_projeto}</td>
-                    <td><SeloKit o={o} /></td>
-                    <td className="acn-texto-medio"><span className={o.obs_almox ? 'acn-txt-erro' : undefined}>{o.obs_almox || '—'}</span></td>
-                    <td>{fmtDt(o.data_prevista_entrega)}</td>
-                    <td>
-                      <div className="acn-acoes-linha quebra">
-                        {prontoParaEmbalagem(o) && (
-                          <Botao variante="primario" pequeno icone={mdiPackageVariantClosed}
-                            title="Kit conferido: segue para o Almoxarifado pesar, medir, embalar e abrir a cotação de frete"
-                            onClick={()=>liberarEmbalagemUmaVez(o)}>
-                            LIBERAR EMBALAGEM
-                          </Botao>
-                        )}
-                        {o.status_geral === 'Aguardando Almox' && (
-                          <span className="acn-ajuda">{nomeDeQuemSepara(o)} {nomeDeQuemSepara(o).includes(' e ') ? 'separam' : 'separa'} e embala{nomeDeQuemSepara(o).includes(' e ') ? 'm' : ''}</span>
-                        )}
-                        <MenuAcoes rotulo="Mais ações da OP" itens={[{ rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) }, { rotulo: 'Nova demanda para esta OP', icone: mdiPlus, onClick: () => setPendingVinculoOP({ tipo:'op', id:String(o.id), descricao:`${o.opl} — ${o.cliente_nome||o.modelo||''}`.replace(/ — $/, '') }) }]} />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-
-      <OplMovimentadas setor="PCP" />
-      <DemandaAvulsaPanel currentUser={currentUser} setor="PCP" setoresDestino={['PCP', ...SETORES]}
-        abrirComVinculo={pendingVinculoOP} onAbrirComVinculoConsumido={() => setPendingVinculoOP(null)} />
-      <DemandaFooter setor="PCP" />
 
       {modalVer && <OplDetalheModal opl={modalVer} onClose={()=>setModalVer(null)} currentUser={currentUser} />}
       {modalMotivo && (

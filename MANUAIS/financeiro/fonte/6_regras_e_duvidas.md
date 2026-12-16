@@ -12,6 +12,7 @@
 | **Cancelar** | Título programado (tire antes); verba de viagem (mude na viagem) |
 | **Aceitar pedido de terceiro** | Sem Ver valores; sem escolher a empresa |
 | **Liberar a verba** | Viagem fora do Provisionamento; verba não salva; sem a empresa que paga |
+| **Fechar a fatura do cartão** | Antes do dia do fechamento; fatura já fechada; soma que não dá valor a pagar |
 
 ## Quem pode o quê
 
@@ -24,7 +25,8 @@
 | Desfazer a aprovação | Admin; o gerente até o limite da alçada |
 | Estornar a baixa | Admin e o gerente da alçada |
 | Mudar a alçada | Só o Admin |
-| Cadastrar cartão e lançar gasto no cartão | Aba Financeiro |
+| Cadastrar cartão | Aba Financeiro |
+| Lançar gasto no cartão, fechar a fatura | Aba Financeiro e Ver valores |
 | Informar ou corrigir como um pedido foi pago | Abas Compras e Financeiro |
 | Fechar o mês dos centros | Admin e gerentes |
 | Reabrir o mês | Só o Admin |
@@ -54,5 +56,7 @@
 **Pediram o pagamento ao prestador errado.** No quadro de terceiros, abra o cartão e use **Devolver** com o motivo (se já virou título, ele é cancelado) para pedirem de novo.
 
 **O comprador pagou no cartão antes de ele estar cadastrado.** Cadastre o cartão em **Financeiro › Cartões** e depois use **Informar** no **Resumo** do pedido.
+
+**A nota foi paga no cartão e o título ainda está lá.** Ela não está ligada ao pedido: abra o título e use **Está no cartão** (ou ligue a nota ao pedido em Notas de entrada).
 
 **Vi um valor em reais como "***" ou a aba sumiu.** Falta a permissão **Ver valores**. Peça ao Admin.

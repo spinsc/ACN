@@ -112,6 +112,7 @@ export const FILTROS_DO_PCP = [
   { id: 'comercial', rotulo: 'Aguardando o Comercial', titulo: 'O PCP devolveu ao Comercial e a OP ainda não voltou' },
   { id: 'pausadas', rotulo: 'Pausadas', titulo: 'O Comercial pausou: não dá para mexer até retomar' },
   { id: 'envio', rotulo: 'Envio direto', titulo: 'OPs de envio: o Almoxarifado separa e embala, não passam pela produção' },
+  { id: 'acompanhando', rotulo: 'Acompanhando', titulo: 'Sem ação do PCP: liberadas e ainda não iniciadas, e as que foram direto ao Telecom ou ao Almoxarifado sem passar pelo PCP' },
 ] as const;
 export type FiltroDoPcp = typeof FILTROS_DO_PCP[number]['id'];
 export const ehFiltroDoPcp = (v: string): boolean => FILTROS_DO_PCP.some((f) => f.id === v);
@@ -140,6 +141,7 @@ export function passaNoFiltroDoPcp(filtro: string, s: SinaisDoPcp): boolean {
     case 'producao': return s.podeProducao;
     case 'devolvidas': return s.devolvida && (s.statusGeral === 'Em Espera PCP' || s.statusGeral === 'Devolvida PCP');
     case 'comercial': return false;   // lista à parte: estão com o Comercial, fora da fila do PCP
+    case 'acompanhando': return false;   // lista à parte (1.8): liberadas sem início e as que não passaram pelo PCP
     case 'pausadas': return s.pausada;
     case 'envio': return s.envioDireto;
     default: return false;

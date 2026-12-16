@@ -16,6 +16,8 @@ import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { lerContasBancarias } from './ContasBancariasDados';
 import { lerPrevisoes, traduzirErroDaPrevisao, type Previsao, type PrevisoesLidas } from './PrevisaoDePagamento';
 import type { UsuarioLogado } from './UsuarioLogado';
+import { lerComprasNoCartao } from './CartoesDados';
+import { tirarAsDoCartao } from './CartoesRegras';
 
 export type LeituraDosTitulos = { lidos: TitulosLidos | null; erro: string };
 
@@ -198,14 +200,19 @@ export async function gravarAlcada(p: { valor_limite: string; perfis: string[]; 
 }
 
 // ═══ P3a: a previsão pelos pedidos de compra sem nota ═══════════════════════════════════════
-export type LeituraDasPrevisoes = { lidas: PrevisoesLidas | null; erro: string };
+export type LeituraDasPrevisoes = { lidas: PrevisoesLidas | null; erro: string; noCartao?: number; avisoDoCartao?: string };
 
 /** As previsões (uma por fornecedor de cada pedido sem nota ligada). Leitura recusada devolve `erro`, nunca "nenhuma previsão". */
 export async function lerPrevisoesDoBanco(): Promise<LeituraDasPrevisoes> {
   const { data, error } = await supabase.rpc('financeiro_previsoes_ler', {});
   if (error) return { lidas: null, erro: explicarErroDoBanco(error) };
   const lidas = lerPrevisoes(data);
-  return lidas ? { lidas, erro: '' } : { lidas: null, erro: 'O banco não respondeu o que era esperado.' };
+  if (!lidas) return { lidas: null, erro: 'O banco não respondeu o que era esperado.' };
+  // cartões (16/12/2026): o pedido pago no cartão está na fatura, não se prevê de novo; leitura que falha avisa e não tira nada
+  const c = await lerComprasNoCartao(lidas.previsoes.map(p => p.pedido_id));
+  if (c.erro) return { lidas, erro: '', avisoDoCartao: c.erro };
+  const r = tirarAsDoCartao(lidas.previsoes, c.pagos);
+  return { lidas: { ...lidas, previsoes: r.ficam }, erro: '', noCartao: r.saem };
 }
 
 export type ResultadoDaDispensa = { ok: true } | { ok: false; erro: string; reler: boolean };

@@ -45,6 +45,7 @@ import {
   type ItemDaBaixa, type ItemJaPago, type LeituraDosTitulos, type PedidoDoTitulo,
 } from './ContasAPagarDados';
 import { ArquivosDoPedido, EscolhaDoComprovante, FaixaDosArquivosNaoLidos, comprovanteParaGravar, useArquivosDosPedidos } from './ContasAPagarComprovantes';
+import { QuadroDaFaturaNoTitulo, EstaNoCartao } from './CartoesNoTitulo';   // cartões (C2)
 import { PrevisaoDosPedidos } from './PrevisaoDePagamentoTela';
 import { abrirViagemPeloEndereco } from './ViagemNoEndereco';
 import { abrirComoLink } from './EnderecoDoNavegador';
@@ -593,7 +594,7 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
   const historico = detalhe?.lidos?.titulos[0]?.historico ?? null;
   const nota = detalhe?.lidos?.titulos[0]?.nota ?? null;
   const pedidoT = detalhe?.lidos?.titulos[0]?.pedido_terceiro ?? t.pedido_terceiro;
-  const ROTULO_DO_CREDOR: Record<FamiliaDaOrigem, string> = { nota: 'Fornecedor', conta: 'Fornecedor', terceiro: 'Favorecido', cte: 'Transportadora', viagem: 'Equipe' };
+  const ROTULO_DO_CREDOR: Record<FamiliaDaOrigem, string> = { nota: 'Fornecedor', conta: 'Fornecedor', terceiro: 'Favorecido', cte: 'Transportadora', viagem: 'Equipe', cartao: 'Cartão' };
   const motivoAprovar = etapa === 'programado' ? motivoQueNaoAprova(t, eu) : '';
   const motivoProgramar = t.situacao === 'aberto' && !t.aprovado_em ? motivoQueNaoPrograma(t) : '';
   return (
@@ -611,6 +612,8 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
           {familia === 'cte' && <div><dt>Conhecimento de frete</dt><dd>{nomeDoDocumento(t)} · emitido em {dataBR(t.emissao_dia)}{t.cte?.valor_prestacao != null ? ` · frete ${dinheiro(t.cte.valor_prestacao)}` : ''}{t.cte?.so_pdf ? ' · registrado só pelo PDF' : ''}<div className="acn-fraco">{textoDaParcela(t)}</div></dd></div>}
         </dl>
         {avulsa && <QuadroDaConta t={t} />}
+        {familia === 'cartao' && <QuadroDaFaturaNoTitulo chave={t.chave} />}
+        {daNota && <EstaNoCartao titulo={t} irmaos={irmaos.length ? irmaos : [t]} currentUser={currentUser} onFeito={texto => onMudou(texto)} />}
         {familia === 'terceiro' && (
           <div className="acn-quadro" data-origem-do-titulo="terceiro">
             <div className="acn-quadro-titulo">Pedido de pagamento de terceiro {pedidoT?.numero || ''}</div>
@@ -759,7 +762,7 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
 
 // ═══ A aba ═════════════════════════════════════════════════════════════════════════════════
 /** P4: o selo da origem na lista (a nota e a conta sem nota já se mostram pelo documento). */
-const SELO_DA_ORIGEM: Partial<Record<FamiliaDaOrigem, string>> = { terceiro: 'Terceiro', cte: 'Frete', viagem: 'Viagem' };
+const SELO_DA_ORIGEM: Partial<Record<FamiliaDaOrigem, string>> = { terceiro: 'Terceiro', cte: 'Frete', viagem: 'Viagem', cartao: 'Cartão' };
 const ROTULO_DO_MOSTRAR: Record<Mostrar, string> = {
   abertos: 'Em aberto', vencidos: 'Vencidos', hoje: 'Vencem hoje', semana: 'Próximos 7 dias', mes: 'Próximos 30 dias', confirmar: 'A confirmar',
   a_aprovar: 'A aprovar', aprovados: 'Aprovados', travados: 'Travados', pagos: 'Pagos', antes: 'Antes do início', cancelados: 'Cancelados', todos: 'Todos',
