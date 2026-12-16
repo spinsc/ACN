@@ -7,6 +7,7 @@
 
 **Publicado em 16/12**, com o OK do Matheus:
 
+- **Almoxarifado, item 6.4** (`ea38a660`; SQL aplicado no banco em 16/12): o extrato e o saldo do estoque só mudam pela função do banco. Quem entrou não altera, apaga nem lança linha no extrato, e não grava o saldo direto no cadastro. 15 conferências no ensaio (desfeito) e conferência curta depois de aplicar.
 - **PCP, Onda 1** (`PLANO_PCP.md`, itens 1.1 a 1.7; merge `1b2c0f20`):
   - `07a2c312` triagem por prazo (vencidas primeiro, "mais antigas no PCP", filtros e ordem no endereço, 8 colunas, busca com "/").
   - `683e6007` "Motivo da espera" do PCP e "BOM por/em" (colunas e gatilho aplicados no banco).
@@ -40,7 +41,7 @@
 **De código:**
 
 - **PCP:** item 0.6 (`op_pendencia_marcar`, banco, fora do pico); 1.8 e as abas (D14) esperam a conversa com o pessoal; D7 a D17 sem resposta; Ondas 2 em diante não começadas. Da Onda 0, falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu.
-- **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 publicado em 16/12 (lista junta e etiqueta da caixa; falta imprimir uma folha de etiquetas de teste); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.11 e 5.12 (pedem OK de revisão) e 6.3 a 6.7 (condicionais). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
+- **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 publicado em 16/12 (lista junta e etiqueta da caixa; falta imprimir uma folha de etiquetas de teste); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.11 e 5.12 (pedem OK de revisão) e 6.3 e 6.5 a 6.7 (condicionais; o 6.4 foi feito em 16/12). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
 - **UX** (`PLANO_UX_FLUXO_TRABALHO.md`): continua pelo `/ux-fluxo`, de madrugada.
 - `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito** (nunca entra num commit).
 
@@ -57,5 +58,6 @@
 - **`apply_migration` pede confirmação e ela vence em 10 minutos:** se voltar "expired", nada foi aplicado. Em qualquer falha, ler o banco antes de repetir.
 - **`npm run tipos-banco` no Windows** marca as 28 fatias como alteradas só pela quebra de linha: olhar `git diff --stat` e desfazer as que não mudaram de conteúdo.
 - **Numeração dos títulos:** ensaios desfeitos gastaram números `TP-`; o próximo salta de TP-00319 para perto de TP-00345.
+- **Estoque protegido (16/12):** gravar o saldo ou o extrato por fora da função é recusado, inclusive pelo "Painel de dados" do Admin; correção de saldo se faz por Contar. Desfazer: `supabase/sql/estoque_protege_extrato_reverter.sql`.
 - **Prazo:** "Registrar como já pago" (Financeiro) deixa de valer em 31/12/2026.
 - **Deploy:** o da Onda 1 do PCP sai com este commit; conferir com `gh run list --branch main --limit 2`.
