@@ -43,8 +43,11 @@ import { FLUXO_MISTO, ROTULO_FLUXO_MISTO, validarFluxosDosGrupos, ajustarOpPeloF
 import { CampoMoeda } from './CampoMoeda';
 import { fluxoPedeDocumentoDoCliente, formatarDocumento, documentoParaGravar, erroDoDocumentoDoCliente } from './ClienteDocumentoOp';   // 27/11/2026
 import type { UsuarioLogado } from './UsuarioLogado';
+import { TelaSobDemanda, telaSobDemanda } from './CarregarTela';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
+
+const QuadroRemessaDaOp = telaSobDemanda(() => import('./FiscalVeiculosOp'));
 
 // ─── Upload inline de anexos (pós-criação da OP) ─────────────────────────────
 function UploadAnexosInline({ oplId, oplNumero, currentUser }: { oplId: string; oplNumero: string; currentUser: UsuarioLogado }) {
@@ -892,6 +895,8 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
               ✅ OP <strong>{savedOp.opl}</strong> criada! Agora você pode anexar documentos (proposta, orçamento, fotos) que acompanharão esta OP em todos os setores.
             </div>
             <UploadAnexosInline oplId={savedOp.id} oplNumero={savedOp.opl} currentUser={currentUser} />
+            {/* 16/12/2026: quando a nota de remessa da concessionária já chegou, o Comercial a anexa aqui */}
+            <TelaSobDemanda chave={savedOp.id}><QuadroRemessaDaOp key={savedOp.id} opl={savedOp as Opl} currentUser={currentUser} /></TelaSobDemanda>
           </div>
           <div className="acn-nop-rodape">
             <Botao variante="secundario" className="acn-nop-b-rod" onClick={onClose}>

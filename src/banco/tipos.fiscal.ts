@@ -3590,6 +3590,12 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      fiscal_veiculo_cancelar: {
+        Args: { p_id: string; p_motivo: string }
+        Returns: Json
+      }
+      fiscal_veiculo_registrar: { Args: { p: Json }; Returns: Json }
+      fiscal_veiculos_ler: { Args: { p_op_id?: string }; Returns: Json }
       fiscal_guardar: {
         Args: { p_eventos?: Json; p_inutilizacoes?: Json; p_notas?: Json }
         Returns: any

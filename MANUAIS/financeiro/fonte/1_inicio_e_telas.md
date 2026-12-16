@@ -31,6 +31,7 @@ No menu lateral, **Financeiro**. No alto da tela há uma fileira de abas:
 | **Tarefas** | O quadro de tarefas do setor |
 | **Custo por OP** | As compras ligadas a cada OP |
 | **Notas de entrada** | As notas fiscais emitidas contra a empresa |
+| **Veículos** | Os carros que chegaram com nota de remessa: o que já teve nota de retorno e o que falta |
 | **Demandas** | As demandas que outros setores abrem para o Financeiro |
 
 ![A tela do Financeiro, com as abas no alto](img/01-abas.jpg)

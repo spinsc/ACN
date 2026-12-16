@@ -47,6 +47,7 @@ import FiscalCadastrosTela from './FiscalCadastrosTela';
 import FiscalConferidorTela from './FiscalConferidorTela';
 import FiscalArquivoTela from './FiscalArquivoTela';
 import FiscalEntradaTela from './FiscalEntradaTela';
+import FiscalVeiculosTela from './FiscalVeiculosTela';
 import { Janela } from './FiscalCadastrosTela';
 import { useProntidaoDasOps, SeloDaProntidao, DetalheDaProntidao, SeloDoTipoDeNota } from './FiscalProntidaoTela';
 import { resumoDasProntidoes } from './FiscalProntidao';
@@ -1094,6 +1095,7 @@ export default function FiscalTab({ currentUser }: { currentUser: UsuarioLogado 
         { id: 'faturamento', rotulo: 'Faturamento', titulo: 'As OPs e OS que esperam a nota, a emissão e a entrega' },
         { id: 'arquivo', rotulo: 'Notas emitidas', titulo: 'As notas guardadas: busca, situação, ligação com a OP e vigia da numeração' },
         { id: 'entrada', rotulo: 'Notas de entrada', titulo: 'As notas que os fornecedores emitiram contra a ACN e a DETECH: solte os XMLs, confira e guarde' },
+        { id: 'veiculos', rotulo: 'Veículos', titulo: 'Os carros que chegaram com nota de remessa: o que já teve nota de retorno e o que falta' },
         { id: 'cadastros', rotulo: 'Cadastros fiscais', titulo: 'Empresas emitentes, transportadoras e o que falta nos clientes e nos itens para a nota sair' },
         { id: 'conferidor', rotulo: 'Conferidor de XML', titulo: 'Solte XMLs de notas emitidas e veja o que está errado (só leitura)' },
       ]} />
@@ -1101,6 +1103,7 @@ export default function FiscalTab({ currentUser }: { currentUser: UsuarioLogado 
       {aba === 'cadastros' && <FiscalCadastrosTela currentUser={currentUser} />}
       {aba === 'arquivo' && <FiscalArquivoTela currentUser={currentUser} aoIrAoConferidor={() => setAba('conferidor')} />}
       {aba === 'entrada' && <FiscalEntradaTela currentUser={currentUser} />}
+      {aba === 'veiculos' && <FiscalVeiculosTela currentUser={currentUser} tela="fiscal" />}
       {aba === 'conferidor' && <FiscalConferidorTela currentUser={currentUser} />}
     </div>
   );
