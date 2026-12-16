@@ -8252,3 +8252,9 @@ html body .acn-arq-foto > .acn-b.acn-arq-baixar { position: absolute; right: 2px
   .acn-vg-sim-cols { grid-template-columns: minmax(0, 1fr); }
   .acn-vg-sim-saida { position: static; }
 }
+
+/* 5.10 (15/12/2026): a caixinha de cada linha da fila do Almoxarifado e a barra das OPs marcadas (presa no rodapé, com os botões à esquerda para não ficar sob o 📌 e o 💬) */
+.acn-alm-col-marcar { width: 30px; text-align: center; }
+.acn-alm-marcar { width: 16px; height: 16px; margin: 0; cursor: pointer; accent-color: var(--acn-brand); }
+.acn-alm-barra-marcadas { position: sticky; bottom: 12px; z-index: 5; display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 8px 16px; margin: 10px 0; padding: 10px 14px; background: var(--acn-surface); border: 1px solid var(--acn-brand); border-radius: var(--acn-r2); box-shadow: 0 4px 14px rgba(0, 0, 0, .18); }
+.acn-alm-barra-marcadas-botoes { display: flex; flex-wrap: wrap; gap: 8px; }
