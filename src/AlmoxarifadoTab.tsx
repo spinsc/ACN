@@ -9,7 +9,8 @@ import { OplMovimentadas, DemandaFooter, DemandasSetorWidget, OplDetalheModal, L
 import { LinkLote } from './OpLote';
 import { exigeEnderecoCompleto, enderecoQueFalta, enderecoEmLinha, CAMPOS_ENDERECO } from './EnderecoEntrega';
 import { soEnvio, fluxoLabel, fluxoEfetivo, UFS, STATUS_EMBALAGEM, TIPO_VENDA_ENVIO, STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, statusDeLiberacaoComercial } from './FluxoEntrega';
-import { ehFluxoDeAdaptacao, partesDaAdaptacao, estaNaFilaDe, aguardaOutroSetor, ehVendaComposta, linhasDoSetor, outroSetor, parteConcluida, partesEmbaladas, SETORES_DE_SEPARACAO, SETOR_ALMOXARIFADO, SETOR_TELECOM, STATUS_DE_SEPARACAO, setoresDaSeparacao, seriaisDasPartes } from './SeparacaoEnvio';
+import { ehFluxoDeAdaptacao, partesDaAdaptacao, estaNaFilaDe, aguardaOutroSetor, ehVendaComposta, linhasDoSetor, outroSetor, parteConcluida, partesEmbaladas, SETORES_DE_SEPARACAO, SETOR_ALMOXARIFADO, STATUS_DE_SEPARACAO, setoresDaSeparacao, seriaisDasPartes } from './SeparacaoEnvio';
+import { capacidadesDoSetor } from './CapacidadesDoSetor';
 import { foiAvisado, foraDaFilaDoKit, etapaAoFecharOKit, MARCA_DO_PCP, PENDENCIAS_DO_KIT, ETAPAS_SEM_KIT } from './PendenciaSanadaPeloPcp';   // 14/12/2026
 import { notificarEnvolvidosOp } from './NotificarEnvolvidos';
 import { logChange, useUnreadMap } from './AuditSystem';
@@ -99,15 +100,15 @@ const semDado = (v: unknown) => !v || !String(v).trim();
 // Almoxarifado, só que SEM ESTOQUE por enquanto (nada dá baixa, nada é reservado, sem painel de estoque nem reposição). Quem decide de quem é cada OP é `estaNaFilaDe` (as linhas vendidas e a venda composta, T2 e T3)
 // (SeparacaoEnvio.ts); cada fila mostra só as suas. O padrão é o Almoxarifado: sem a propriedade, a tela se comporta exatamente como sempre.
 export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFADO }: { currentUser: UsuarioLogado; setor?: string }) {
-  const doTelecom = setor === SETOR_TELECOM;
-  const modulo = doTelecom ? 'telecom' : 'almoxarifado';   // módulo do histórico de alterações (AuditSystem)
+  const cap = capacidadesDoSetor(setor);   // o que a tela faz neste setor (CapacidadesDoSetor.ts)
+  const modulo = cap.modulo;   // módulo do histórico de alterações (AuditSystem)
   // Abas (14/12/2026, pedido do Matheus: nove assuntos empilhados obrigavam a rolar muito). Só o Almoxarifado: o Telecom usa esta tela só com a fila, dentro da aba dele.
   // Quem chega por um aviso de demanda cai direto na aba Demandas (o recado é lido aqui ANTES de os quadros o consumirem).
   const [abaDoEndereco, setAba] = useAbaNoEndereco({
-    tela: doTelecom ? '' : 'almoxarifado',
+    tela: cap.telaNoEndereco,
     inicial: () => (window.__acnDeepLink?.contexto === 'demanda' || window.__acnDeepLink?.contexto === 'demanda_avulsa' ? 'demandas' : null),
   });
-  const aba = doTelecom ? 'fila' : (abaDoEndereco || 'fila');
+  const aba = !cap.temAbas ? 'fila' : (abaDoEndereco || 'fila');
   const irParaDemandas = () => setAba('demandas');
   const [nDemandasSetor, setNDemandasSetor] = useState(0);
   const [nDemandasGerais, setNDemandasGerais] = useState(0);
@@ -156,8 +157,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [kitEmHoras, setKitEmHoras] = useState<{ mediana: number | null; n: number } | null>(null);
   const [busca, setBusca] = useState('');
   // Onda 1 (14/12/2026): filtro e ordem da fila no endereço (no Telecom a tela não tem endereço próprio e eles valem só na tela)
-  const [filtroFila, setFiltroFila] = useFiltroNoEndereco({ tela: doTelecom ? '' : 'almoxarifado', aba: 'fila', chave: 'fila', padrao: 'todas', validar: ehFiltroDaFila });
-  const [ordemFila, setOrdemFila] = useFiltroNoEndereco({ tela: doTelecom ? '' : 'almoxarifado', aba: 'fila', chave: 'ordem', padrao: 'prazo', validar: ehOrdemDaFila });
+  const [filtroFila, setFiltroFila] = useFiltroNoEndereco({ tela: cap.telaNoEndereco, aba: 'fila', chave: 'fila', padrao: 'todas', validar: ehFiltroDaFila });
+  const [ordemFila, setOrdemFila] = useFiltroNoEndereco({ tela: cap.telaNoEndereco, aba: 'fila', chave: 'ordem', padrao: 'prazo', validar: ehOrdemDaFila });
   // item 1.6: a atualização de 1 minuto não mexe na lista debaixo do mouse; a OP que chegou é avisada e entra quando a pessoa clica
   const idsNaTela = useRef<Set<string>>(new Set());
   const [opsNovas, setOpsNovas] = useState<Opl[]>([]);
@@ -212,7 +213,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
    * não conta o material duas vezes.
    */
   const baixarNoLote = async (o: Opl) => {
-    if (doTelecom) return null;                             // Telecom: ainda não há estoque (22/10/2026)
+    if (!cap.temEstoque) return null;                             // Telecom: ainda não há estoque (22/10/2026)
     if (o?.status_almox) return null;                       // já passou pelo almox: ignora
     const linhas = conferenciaInicial({ bom_itens: o?.bom_itens || [] }, { completo: true });
     if (!linhas.length) return null;
@@ -222,7 +223,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [saldosKit, setSaldosKit] = useState({});
   // 5.5 (14/12/2026): "Contar agora" na linha sem saldo do kit (mantém a trava do Kit 100% sem parar o chão); o Telecom não tem estoque
   const [contandoNoKit, setContandoNoKit] = useState<{ linha: ItemE; opl: Opl } | null>(null);
-  const podeContar = !doTelecom && podeGerirEstoque(currentUser);
+  const podeContar = cap.temEstoque && podeGerirEstoque(currentUser);
   // 16/12/2026 (plano 2.1): "Pedir este item" na separação. O que já foi pedido desta OP é lido ao abrir o kit (o botão vira "já pedido"); a gravação confere de novo
   const [pedindoNoKit, setPedindoNoKit] = useState<{ linha: LinhaDoKit; opl: Opl } | null>(null);
   const [pedidosDoKit, setPedidosDoKit] = useState<(PedidosDoKit & { opId: string }) | null>(null);
@@ -236,7 +237,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
 
   // 6.1 (14/12/2026, escolha do Matheus): a cada 1 minuto (era 30 s; há uma pessoa só no Almoxarifado, e cada ação relê na hora) e só as OPs que mudaram (FilaLeve.ts)
   useEffect(() => { fetchAll(); const t = intervaloVisivel(()=>fetchAll(true, true),60000); return ()=>clearInterval(t); }, []);
-  useEffect(() => { if (!doTelecom) fetchSolicitacoes(); }, []);
+  useEffect(() => { if (cap.temEstoque) fetchSolicitacoes(); }, []);
   // 4.2 (15/12/2026): a barra "/" leva o cursor à busca da fila (nunca digitando num campo, com janela aberta ou com Ctrl/Alt/Cmd: ver AtalhoDaBusca.ts)
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
@@ -319,7 +320,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
 
   const fetchAll = async (silent=false, segurarNovas=false) => {
     if (!silent) filaGuardada.current = new Map();   // "Tentar de novo" e a primeira leitura trazem tudo
-    if (!silent && !doTelecom) void lerTempoDoKit();
+    if (!silent && cap.temPainelDoDia) void lerTempoDoKit();
     if (!silent) setLoading(true);
     const mapa = await indicePendencias();
     setPendPorOp(mapa);
@@ -340,9 +341,9 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     setOpls(mostrar);
     setOpsNovas(segura ? novas : []);
     // sinal de estoque: leitura recusada deixa o que já estava na tela e avisa que não conferiu (nunca vale como "o estoque cobre")
-    if (!doTelecom) { const sinal = await lerSinaisDeEstoque(mostrar, doTelecom); if (sinal.erro) setErroSinalEstoque(explicarErroDoBanco({ message: sinal.erro })); else { setErroSinalEstoque(''); setSinaisEstoque(sinal.mapa); } }
+    if (cap.temEstoque) { const sinal = await lerSinaisDeEstoque(mostrar, !cap.temEstoque); if (sinal.erro) setErroSinalEstoque(explicarErroDoBanco({ message: sinal.erro })); else { setErroSinalEstoque(''); setSinaisEstoque(sinal.mapa); } }
     // 2.3: o pedido de compra que já saiu pela falta de cada OP (uma leitura para a tela toda); leitura recusada deixa o que estava e a faixa diz que não conferiu
-    if (!doTelecom) { const ag = await lerAguardandoDasOps(mostrar, hojeISO()); if (ag.erro) setErroAguardando(explicarErroDoBanco({ message: ag.erro })); else { setErroAguardando(''); setAguardandoPorOp(ag.mapa); } }
+    if (cap.temEstoque) { const ag = await lerAguardandoDasOps(mostrar, hojeISO()); if (ag.erro) setErroAguardando(explicarErroDoBanco({ message: ag.erro })); else { setErroAguardando(''); setAguardandoPorOp(ag.mapa); } }
     setAguardandoOutro((data || []).filter(o => aguardaOutroSetor(o, setor)));
     // remessas ativas das Vendas para Envio da fila; leitura que falha deixa a que já estava na tela (a lista de OPs não depende disto)
     const rem = await lerRemessasAtivasDe(daFila.filter(o => o.tipo_projeto === TIPO_VENDA_ENVIO).map(o => o.id));
@@ -373,7 +374,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     else { setErroSanadas(''); setOplsSanadas((sanadas || []).filter(o => foiAvisado(o) && (setoresDaSeparacao(o) as string[]).includes(setor))); }
 
     let pendAlmox: Opl[] = [];
-    const ids = doTelecom ? [] : [...mapa.keys()];   // o painel de recebimento de pendência (fabricação/compra) é do Almoxarifado
+    const ids = !cap.cuidaDoMaterial ? [] : [...mapa.keys()];   // o painel de recebimento de pendência (fabricação/compra) é do Almoxarifado
     if (ids.length) {
       const { data: pend, error: erroPend } = await supabase.from('oples')
         .select('id,opl,cliente_nome,modelo,status_geral,pendencias_kit')
@@ -387,7 +388,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     }
     // Onda 0, item 0.6 (11/12/2026): OPs cujo kit fechou com a baixa do estoque falhando (a marca fica em kit_conferencia.baixa_pendente): vermelho no topo até alguém refazer a baixa.
     // Leitura recusada NÃO vale como "nenhuma": a faixa diz que não conseguiu conferir. O Telecom não tem estoque. (A tabela é pequena; a consulta roda junto da atualização da fila.)
-    if (!doTelecom) {
+    if (cap.temEstoque) {
       const { data: comBaixa, error: erroBx } = await supabase.from('oples').select('id,opl,cliente_nome,status_geral,kit_conferencia')
         .not('kit_conferencia->baixa_pendente', 'is', null)
         .not('status_geral', 'in', '("Faturado","Faturado e Disponivel para Entrega","Cancelado")');
@@ -397,7 +398,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     // o aviso vale para as OPs que estão com este setor (a fila, as que esperam o outro setor e as que já saíram mas ainda pedem o "Recebi"); leitura que falha não mostra nada
     // (melhor calar que repetir o mesmo aviso a cada abertura), e a pessoa continua vendo a pendência na própria linha da OP
     try {
-      const doSetor = [...daFila, ...(data || []).filter(o => aguardaOutroSetor(o, setor)), ...(doTelecom ? [] : pendAlmox)];
+      const doSetor = [...daFila, ...(data || []).filter(o => aguardaOutroSetor(o, setor)), ...(!cap.cuidaDoMaterial ? [] : pendAlmox)];
       const unicas = [...new Map(doSetor.map(o => [String(o.id), o])).values()];
       const vistos = await lerVistos(chaveDoUsuario(currentUser));
       if (vistos.erro) console.error('Avisos de pendência sanada (leitura dos já vistos):', vistos.erro);
@@ -431,7 +432,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       newRow: { status_almox: statusAlmox, status_geral: statusGeral, obs_almox: obs }, user: currentUser });
     const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
       opl_id: opl.id, numero_opl: opl.opl, setor,
-      evento: `${doTelecom ? 'Separação' : 'Kiting'}: ${statusAlmox}${obs ? ' — '+obs : ''}`,
+      evento: `${cap.nomeDaSeparacao}: ${statusAlmox}${obs ? ' — '+obs : ''}`,
       status_anterior: opl.status_geral, status_novo: statusGeral,
       usuario_nome: currentUser?.nome, data_hora: agora,
     }]);
@@ -619,11 +620,11 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     // venda composta (Telecom, T3, 22/10/2026): a BOM é do material de adaptação, então o checklist de separação é da parte do Almoxarifado; a do Telecom não tem checklist
     const composta = ehVendaComposta(opl);
     // se o kit já foi conferido (kiting em lote), não pede de novo
-    const linhas = (opl.kit_conferencia || (composta && doTelecom)) ? [] : conferenciaInicial(opl);
+    const linhas = (opl.kit_conferencia || (composta && !cap.cuidaDoMaterial)) ? [] : conferenciaInicial(opl);
     setConferencia(linhas);
     setSaldosKit({});
     // Telecom (22/10/2026): o checklist de separação é o mesmo, mas sem estoque — não consulta saldo (sem saldo nenhuma linha fica travada) e, ao concluir, nada dá baixa
-    if (linhas.length && !doTelecom) saldosDoKit({ opl, linhas }).then(setSaldosKit);
+    if (linhas.length && cap.temEstoque) saldosDoKit({ opl, linhas }).then(setSaldosKit);
     // fatia 5 (14/10/2026): Venda para Envio pode sair em remessas. Lê as da OP; com remessas anteriores, a janela começa pelo SALDO (os seriais já enviados não voltam para a tela)
     // Venda composta não sai em remessas: cada setor embala a parte dele e o frete é um só (T3)
     let remessas: ItemE[] = []; let erroRem = '';
@@ -733,7 +734,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     setSalvandoEmb(true);
     // 1) o material do checklist (só a parte do Almoxarifado tem) dá baixa no estoque; a baixa trabalha por diferença, então repetir não conta duas vezes
     const difEmb = divergencias(conferencia).length ? 'Diferença com a BOM — ' + resumoDivergencias(conferencia) : '';
-    const baixaEmb = conferencia.length && !doTelecom ? await baixarKitDaOp({ opl, linhas: conferencia, currentUser }) : null;
+    const baixaEmb = conferencia.length && cap.temEstoque ? await baixarKitDaOp({ opl, linhas: conferencia, currentUser }) : null;
     const obsEmb = [f.observacoes, difEmb, textoDaBaixa(baixaEmb)].filter(Boolean).join(' · ');
     // 2) grava a parte deste setor
     const parte = {
@@ -898,7 +899,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     // venda composta (Telecom, T3, 22/10/2026): cada setor embala a parte dele, sem remessas; o serial é de quem serializa (o Telecom) e a parte do Almoxarifado pode seguir sem ele
     const composta = ehVendaComposta(op);
     // 11/12/2026: a OP de garantia leva material avulso (terminal, borracha, peça de reposição) que não tem número de série: o serial não é exigido
-    const serialObrig = !(composta && !doTelecom) && !ehOpDeGarantia(op);
+    const serialObrig = !(composta && cap.cuidaDoMaterial) && !ehOpDeGarantia(op);
     const saldoOp = vendaEnvio ? (composta ? unidadesDaOp(op) : Math.max(1, saldoDeUnidades(op, remessasDaOp))) : 0;
     // fatia 5 (14/10/2026): remessa. `unidadesRemessa` = quantas unidades saem agora (o padrão da janela é o saldo inteiro: envio de uma vez só = o caminho de sempre, sem registro de remessa).
     const unidadesRemessa = vendaEnvio ? (composta ? saldoOp : Math.floor(Number(f.unidades))) : 0;
@@ -1016,7 +1017,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     // aqui, então é aqui que o material dá baixa. Quem já foi conferido no
     // kiting chega com `conferencia` vazia e não movimenta nada de novo.
     // (Com remessas, a conferência e a baixa são do kit INTEIRO e acontecem uma vez só, na primeira remessa: depois dela `kit_conferencia` já está gravado.)
-    const baixaEmb = conferencia.length && !doTelecom   // Telecom: ainda não há estoque, nada dá baixa (22/10/2026)
+    const baixaEmb = conferencia.length && cap.temEstoque   // Telecom: ainda não há estoque, nada dá baixa (22/10/2026)
       ? await baixarKitDaOp({ opl, linhas: conferencia, currentUser })
       : null;
     const obsEmb = [f.observacoes, difEmb, textoDaBaixa(baixaEmb)].filter(Boolean).join(' · ');
@@ -1242,7 +1243,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const abrirModalSeriais = async (opl: Opl, pendenciaSanada=false) => {
     if (await barradaPorPausa([opl])) return;
     // OP mista em adaptação (03/12/2026): a BOM é do material de adaptação, então o checklist é da parte do Almoxarifado; a do Telecom (rádio) tem só os seriais
-    const linhas = ehKitDividido(opl) && doTelecom ? [] : conferenciaInicial(opl);
+    const linhas = ehKitDividido(opl) && !cap.cuidaDoMaterial ? [] : conferenciaInicial(opl);
     setConferencia(linhas);
     setSaldosKit({});
     setTentouConfirmar(false);
@@ -1250,7 +1251,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     retratoKit.current = retratoDaConferencia(linhas, seriaisOutrosDaOp(opl));
     setModalSeriais({ ...opl, _pendenciaSanada: pendenciaSanada });
     setPedidosDoKit(null);
-    if (!doTelecom && linhas.length) void carregarPedidosDoKit(opl);
+    if (cap.temEstoque && linhas.length) void carregarPedidosDoKit(opl);
     if (linhas.length) setSaldosKit(await saldosDoKit({ opl, linhas }));
   };
 
@@ -1307,11 +1308,11 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     const textoSeriais = textoDosSeriais(conferencia, seriaisKitForm);
     const kitDividido = ehKitDividido(modalSeriais!);
     // na OP mista o serial é de quem serializa o rádio (o Telecom); a parte do Almoxarifado pode seguir sem ele
-    if (!textoSeriais && !(kitDividido && !doTelecom)) { alert(conferencia.length ? 'Informe o número de série de pelo menos um item do kit (coluna Serial) ou em "Outros números de série".' : 'Informe os números de série dos equipamentos deste kit.'); return; }
+    if (!textoSeriais && !(kitDividido && cap.cuidaDoMaterial)) { alert(conferencia.length ? 'Informe o número de série de pelo menos um item do kit (coluna Serial) ou em "Outros números de série".' : 'Informe os números de série dos equipamentos deste kit.'); return; }
     // Kit 100% quer dizer "está tudo aqui". Com peça de Serralheria/Chicotes ou
     // compra ainda em aberto (ou já pronta mas não recebida), o caminho é
     // LIBERAR C/ PENDÊNCIA — que continua do lado, funcionando como sempre.
-    const falta = kitDividido && doTelecom ? [] : faltandoPara(modalSeriais!);   // fabricação/compra pendente é do material de adaptação (Almoxarifado), não da parte do Telecom
+    const falta = kitDividido && !cap.cuidaDoMaterial ? [] : faltandoPara(modalSeriais!);   // fabricação/compra pendente é do material de adaptação (Almoxarifado), não da parte do Telecom
     if (falta.length) {
       alert(`Não dá para fechar o Kit 100%: ${falta.length} item(ns) de fabricação/compra ainda não chegaram.\n\n${textoFaltando(falta)}\n\nUse LIBERAR C/ PENDÊNCIA e confirme o recebimento no checklist quando o material chegar.`);
       return;
@@ -1324,7 +1325,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     // LIBERAR C/ PENDÊNCIA, que a fábrica já conhece (decidido em 24/09/2026).
     // Item sem controle não entra nesta conta.
     // Telecom: ainda não há estoque (22/10/2026), então nada se confere nem se baixa aqui (a separação do Rádio sem veículo em adaptação, 01/12/2026, também passa por este caminho)
-    const semSaldo = doTelecom ? [] : await faltaDeEstoqueNoKit({ opl: modalSeriais!, linhas: conferencia });
+    const semSaldo = !cap.temEstoque ? [] : await faltaDeEstoqueNoKit({ opl: modalSeriais!, linhas: conferencia });
     if (semSaldo.length) {
       alert(`Não dá para fechar o Kit 100%: ${semSaldo.length} item(ns) sob controle sem saldo no estoque.\n\n${textoFaltaEstoque(semSaldo)}\n\nConfira a prateleira ${podeContar ? 'e, se o material estiver lá, use "Contar agora" na linha do item' : '— se o material estiver lá, faça uma contagem no painel de estoque'}. Se não estiver, use LIBERAR C/ PENDÊNCIA.`);
       return;
@@ -1333,7 +1334,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     // Tem saldo para esta OP, mas levar o material deixa outra OP já liberada a
     // descoberto. Não trava — quem chega primeiro leva —, só conta a verdade
     // para o Almoxarifado decidir com a informação na mão.
-    const roubandoDeOutra = doTelecom ? [] : await reservaDeOutrasNoKit({ opl: modalSeriais!, linhas: conferencia });
+    const roubandoDeOutra = !cap.temEstoque ? [] : await reservaDeOutrasNoKit({ opl: modalSeriais!, linhas: conferencia });
     if (roubandoDeOutra.length) {
       const segue = await confirmar(
         `Atenção: este kit usa material que outra OP já tinha reservado.\n\n${textoReservaDeOutras(roubandoDeOutra)}\n\n`
@@ -1353,7 +1354,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     // controle de estoque movimenta; o resto passa batido (ver Estoque.tsx).
     // A baixa é da diferença, então conferir de novo (pendência sanada) não
     // conta o material duas vezes.
-    const baixa = doTelecom ? null : await baixarKitDaOp({ opl: modalSeriais!, linhas: conferencia, currentUser });
+    const baixa = !cap.temEstoque ? null : await baixarKitDaOp({ opl: modalSeriais!, linhas: conferencia, currentUser });
     const recado = textoDaBaixa(baixa);
     // 0.6 (decisão D1, 11/12/2026): se a baixa falhou o kit FECHA mesmo assim (não se trava o chão de fábrica), mas a OP leva a marca e fica em vermelho no topo até alguém "refazer a baixa"
     const extra: ItemE = comMarcaDaBaixa(extraBase, baixa, new Date().toISOString(), currentUser?.nome);
@@ -1456,7 +1457,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
 
   const kitOkLote = async (grupo: ItemE) => {
     if (await barradaPorPausa(grupo.irmaos)) return;
-    const comFalta = grupo.irmaos.filter((o: Opl) => !(ehKitDividido(o) && doTelecom) && faltandoPara(o).length);   // fabricação/compra pendente é do material de adaptação, não da parte do Telecom (03/12/2026)
+    const comFalta = grupo.irmaos.filter((o: Opl) => !(ehKitDividido(o) && !cap.cuidaDoMaterial) && faltandoPara(o).length);   // fabricação/compra pendente é do material de adaptação, não da parte do Telecom (03/12/2026)
     if (comFalta.length) {
       alert(`Não dá para fechar o Kit 100% em lote: ${comFalta.length} unidade(s) ainda esperam material de fabricação/compra (${comFalta.map((o: Opl) => o.opl).join(', ')}).\n\nUse C/ PENDÊNCIA EM LOTE.`);
       return;
@@ -1476,7 +1477,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     const linhas = seriaisLoteTexto.split('\n').map(l => l.trim()).filter(Boolean);
     const { irmaos } = modalSeriaisLote!;
     // OP mista no Almoxarifado (03/12/2026): o serial é do rádio, que é do Telecom; a parte do Almoxarifado fecha sem ele, então o lote só dele pode seguir sem nenhuma linha
-    const lotesSoDeMistaDoAlmox = !doTelecom && irmaos.every((o: Opl) => ehKitDividido(o));
+    const lotesSoDeMistaDoAlmox = cap.cuidaDoMaterial && irmaos.every((o: Opl) => ehKitDividido(o));
     if (linhas.length === 0 && !lotesSoDeMistaDoAlmox) return;
     setAplicandoSeriaisLote(true);
     // Onda 0, item 0.3: o lote que para no meio NÃO esvazia a janela: ficam as OPs que faltam e as linhas coladas que ainda não foram usadas (na mesma ordem)
@@ -1496,7 +1497,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
         const marcar = (x: ItemE) => comMarcaDaBaixa(x, baixa, new Date().toISOString(), currentUser?.nome);
         // OP mista: o serial é de quem serializa o rádio (o Telecom), e o Telecom não confere a BOM (o Almoxarifado, sim); cada setor fecha só a sua parte
         const gravou = mista
-          ? await concluirParteDoKit(marcar({ ...(doTelecom ? {} : conferenciaLote(irmaos[i])), ...(doTelecom ? { seriais_equipamentos: linhas[i] ?? '' } : {}) }), textoDaBaixa(baixa), doTelecom ? (linhas[i] ?? '') : '', irmaos[i])
+          ? await concluirParteDoKit(marcar({ ...(!cap.cuidaDoMaterial ? {} : conferenciaLote(irmaos[i])), ...(!cap.cuidaDoMaterial ? { seriais_equipamentos: linhas[i] ?? '' } : {}) }), textoDaBaixa(baixa), !cap.cuidaDoMaterial ? (linhas[i] ?? '') : '', irmaos[i])
           : await setAlmox(irmaos[i], 'Kit OK', statusDepoisDoKit(irmaos[i]), textoDaBaixa(baixa),
             marcar({ seriais_equipamentos: linhas[i], ...conferenciaLote(irmaos[i]) }));
         if (!gravou) { parouEm = irmaos[i].opl; break; }
@@ -1593,7 +1594,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
   const fmtDt = (d: string | null | undefined) => diaBR(d);
   // ── Onda 1: a fila por prazo ──
   /** O que ainda falta chegar para ESTA linha (no Telecom a OP mista não trava o kit pela pendência da outra parte, como sempre foi). */
-  const faltandoNaLinha = (o: Opl) => (ehKitDividido(o) && doTelecom ? [] : soComplemento(o) ? [] : faltandoPara(o));
+  const faltandoNaLinha = (o: Opl) => (ehKitDividido(o) && !cap.cuidaDoMaterial ? [] : soComplemento(o) ? [] : faltandoPara(o));
   const sinaisDa = (o: Opl): SinaisDaOp => ({
     pausada: !!o.pausa_comercial_em,
     esperandoMaterial: faltandoNaLinha(o).length > 0,
@@ -1679,7 +1680,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       )}
       {erroLeitura && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAll()}>Tentar de novo</Botao>}>
-          Não foi possível ler as OPs {doTelecom ? 'do Telecom' : 'do Almoxarifado'} ({erroLeitura}). Isso não quer dizer que não haja OP aguardando{opls.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.
+          Não foi possível ler as OPs {cap.doSetor} ({erroLeitura}). Isso não quer dizer que não haja OP aguardando{opls.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.
         </Faixa>
       )}
       {/* Onda 0 (11/12/2026): o que NÃO pode passar calado fica fixo e vermelho, com a ação ao lado */}
@@ -1694,22 +1695,22 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
           Não foi possível conferir se o PCP avisou pendência sanada em OPs que já saíram da fila ({erroSanadas}). Isso não quer dizer que não haja.
         </Faixa>
       )}
-      {!doTelecom && erroBaixas && (
+      {cap.temEstoque && erroBaixas && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAll()}>Tentar de novo</Botao>}>
           Não foi possível conferir se há baixa de estoque a refazer ({erroBaixas}). Isso não quer dizer que não haja.
         </Faixa>
       )}
-      {!doTelecom && erroAguardando && (
+      {cap.temEstoque && erroAguardando && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAll()}>Tentar de novo</Botao>}>
           Não foi possível conferir se já há pedido de compra para a falta das OPs ({erroAguardando}). Isto NÃO quer dizer que não haja: confira no Compras antes de pedir de novo.
         </Faixa>
       )}
-      {!doTelecom && erroSinalEstoque && (
+      {cap.temEstoque && erroSinalEstoque && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAll()}>Tentar de novo</Botao>}>
           Não foi possível conferir se o estoque cobre as listas de material ({erroSinalEstoque}). A falta que aparecer na separação continua valendo.
         </Faixa>
       )}
-      {!doTelecom && baixasAFazer.map(o => {
+      {cap.temEstoque && baixasAFazer.map(o => {
         const m = baixaPendenteDaOp(o)!;
         return (
           <Faixa key={o.id} tom="erro" acao={<Botao pequeno disabled={ocupado('baixa-' + o.id)} onClick={() => { void refazerABaixa(o); }}>{ocupado('baixa-' + o.id) ? 'Refazendo...' : 'Refazer a baixa'}</Botao>}>
@@ -1717,7 +1718,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
           </Faixa>
         );
       })}
-      {!doTelecom && (
+      {cap.temPainelDoDia && (
         <Abas className="acn-set-abas" ativa={aba} onChange={setAba} itens={[
           { id: 'fila', rotulo: 'Fila', icone: mdiFormatListChecks, contagem: loading || (erroLeitura && !opls.length) ? null : opls.length },
           { id: 'conferir', rotulo: 'A conferir', icone: mdiClipboardCheckOutline,   // "!" = não deu para ler a fabricação pronta (a aba mostra o erro)
@@ -1729,7 +1730,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       )}
 
       {/* ── Aba A conferir (14/12/2026): o que chegou e espera a conferência do Almoxarifado. No Telecom, que não tem abas, a pendência segue no alto da fila, como sempre ── */}
-      <div hidden={!doTelecom && aba !== 'conferir'}>
+      <div hidden={cap.temAbas && aba !== 'conferir'}>
       {oplsSanadas.length > 0 && (
         <div className="sec-card">
           <div className="sec-hdr acn-eng-hdr-erro">
@@ -1783,15 +1784,15 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       )}
 
       {/* FABRICAÇÃO PRONTA — peça feita aqui dentro esperando a conferência que faz o saldo subir. É fila de balcão, tem gente esperando do outro lado. */}
-      {!doTelecom && <PainelFabricacaoRecebimento currentUser={currentUser} onCreditou={() => fetchAll(true)} onContagem={setNFabricacao} />}
+      {cap.cuidaDoMaterial && <PainelFabricacaoRecebimento currentUser={currentUser} onCreditou={() => fetchAll(true)} onContagem={setNFabricacao} />}
       {/* 5.11 (16/12/2026): o material baixado de OP cancelada ou devolvida */}
-      {!doTelecom && <PainelSobrasDeOp currentUser={currentUser} onMudou={() => fetchAll(true)} onContagem={setNSobras} />}
-      {!doTelecom && !loading && !oplsPendenciaAlmox.length && !oplsSanadas.length && nFabricacao === 0 && nSobras === 0 && <div className="acn-empty">Nada esperando conferência agora.</div>}
+      {cap.temEstoque && <PainelSobrasDeOp currentUser={currentUser} onMudou={() => fetchAll(true)} onContagem={setNSobras} />}
+      {cap.cuidaDoMaterial && !loading && !oplsPendenciaAlmox.length && !oplsSanadas.length && nFabricacao === 0 && nSobras === 0 && <div className="acn-empty">Nada esperando conferência agora.</div>}
       </div>
 
       {/* ── Aba Fila: os kits ── */}
       <div hidden={aba !== 'fila'}>
-      {!doTelecom && !loading && opls.length > 0 && (() => {
+      {cap.temPainelDoDia && !loading && opls.length > 0 && (() => {
         const r = resumoDaFila(opls, hojeISO());
         const num = (n: number | null) => (n === null ? '—' : n.toLocaleString('pt-BR', { maximumFractionDigits: 1 }));
         return (
@@ -1806,9 +1807,9 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       })()}
       <div className="sec-card">
         <div className="sec-hdr">
-          <span>{doTelecom ? 'Separação e envio — OPs de rádio aguardando o Telecom' : 'Kiting — OPs Aguardando Conferencia'} ({filtrarOpls(opls, busca).filter(o => passaNoFiltro(filtroFila, sinaisDa(o))).length})</span>
+          <span>{cap.tituloDaFila} ({filtrarOpls(opls, busca).filter(o => passaNoFiltro(filtroFila, sinaisDa(o))).length})</span>
           {/* qualquer pessoa pede (decidido em 22/11/2026): película, pintura, lavagem… feitos por quem é de fora; o quadro está em Serviços de terceiros */}
-          {!doTelecom && <Botao pequeno variante="secundario" icone={mdiAccountWrenchOutline} onClick={() => setPedindoTerceiro(true)}>Solicitar serviço de terceiro</Botao>}
+          {cap.pedeServicoDeTerceiro && <Botao pequeno variante="secundario" icone={mdiAccountWrenchOutline} onClick={() => setPedindoTerceiro(true)}>Solicitar serviço de terceiro</Botao>}
         </div>
         <BuscaOplInput busca={busca} setBusca={setBusca} />
         <div className="acn-alm-filtros">
@@ -1823,11 +1824,11 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
         )}
         <div className="sec-body acn-rolagem">
           {loading ? <div className="acn-empty">Carregando...</div> : opls.length === 0 ? (
-            <div className="acn-empty">Nenhuma OP aguardando {doTelecom ? 'o Telecom' : 'Almoxarifado'}.</div>
+            <div className="acn-empty">Nenhuma OP aguardando {cap.aFila}.</div>
           ) : (
             <table className="acn-tabela acn-densa">
               <thead><tr>
-                {!doTelecom && (() => {
+                {cap.imprimeDaFila && (() => {
                   const ids = filtrarOpls(opls, busca).filter(o => passaNoFiltro(filtroFila, sinaisDa(o))).map(o => String(o.id));
                   return <th className="acn-alm-col-marcar"><CaixaDaFila estado={estadoDoGrupo(ids, marcadas)} rotulo="Marcar todas as OPs desta lista" aoMudar={m => setMarcadas(s => alternarGrupo(s, ids, m))} /></th>;
                 })()}
@@ -1851,7 +1852,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                   }
 
                   if (!itens.length) return (
-                    <tr><td colSpan={doTelecom ? 8 : 9}>
+                    <tr><td colSpan={cap.imprimeDaFila ? 9 : 8}>
                       <div className="acn-empty">Nenhuma OP neste filtro{busca.trim() ? ' e nesta busca' : ''}.</div>
                       {filtroFila !== 'todas' && <Botao pequeno onClick={() => setFiltroFila('todas')}>Mostrar todas</Botao>}
                     </td></tr>
@@ -1869,13 +1870,13 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                       { rotulo: 'Sanar pendência', oculto: semKit || o.status_almox !== 'Liberado com Pendencia', onClick: () => sanarPendencia(o) },
                       { rotulo: 'Motivo da espera', onClick: () => abrirMotivo([o], `OP ${o.opl}`) },
                       { rotulo: 'Devolver', icone: mdiArrowULeftTop, titulo: 'Devolver para refazer o kit ou para o PCP rever a BOM', onClick: () => setModalDevolver(o) },
-                      { rotulo: 'Imprimir lista', icone: mdiPrinterOutline, oculto: doTelecom || !o.bom_itens?.length, titulo: 'A lista de separação desta OP, sem abrir o kiting', onClick: () => { void imprimirListaDaOp(o, setor).then(avisarImpressao); } },
-                      { rotulo: 'Imprimir etiqueta da caixa', icone: mdiTagOutline, oculto: doTelecom, onClick: () => { void imprimirEtiquetasDeCaixa([o]).then(avisarImpressao); } },
+                      { rotulo: 'Imprimir lista', icone: mdiPrinterOutline, oculto: !cap.imprimeDaFila || !o.bom_itens?.length, titulo: 'A lista de separação desta OP, sem abrir o kiting', onClick: () => { void imprimirListaDaOp(o, setor).then(avisarImpressao); } },
+                      { rotulo: 'Imprimir etiqueta da caixa', icone: mdiTagOutline, oculto: !cap.imprimeDaFila, onClick: () => { void imprimirEtiquetasDeCaixa([o]).then(avisarImpressao); } },
                       { rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) },
                     ];
                     return (
                     <tr key={o.id} className={oplsNaoLidas.has(String(o.id)) ? 'acn-linha-nova' : undefined}>
-                      {!doTelecom && <td className="acn-alm-col-marcar"><CaixaDaFila estado={marcadas.has(String(o.id)) ? 'todas' : 'nenhuma'} rotulo={`Marcar a OP ${o.opl}`} aoMudar={m => setMarcadas(s => alternarGrupo(s, [String(o.id)], m))} /></td>}
+                      {cap.imprimeDaFila && <td className="acn-alm-col-marcar"><CaixaDaFila estado={marcadas.has(String(o.id)) ? 'todas' : 'nenhuma'} rotulo={`Marcar a OP ${o.opl}`} aoMudar={m => setMarcadas(s => alternarGrupo(s, [String(o.id)], m))} /></td>}
                       {celulaDoPrazo(o.data_prevista_entrega)}
                       <td className="acn-alm-prazo">{textoNaFila(o, hoje)}</td>
                       <td>
@@ -1965,7 +1966,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                               </Botao>
                             ) : (
                               (() => {
-                                const falta = ehKitDividido(o) && doTelecom ? [] : faltandoPara(o);
+                                const falta = ehKitDividido(o) && !cap.cuidaDoMaterial ? [] : faltandoPara(o);
                                 return (
                                   <Botao variante="primario" pequeno
                                     disabled={!!falta.length}
@@ -2007,7 +2008,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                     return (
                       <React.Fragment key={base}>
                         <tr className="acn-linha-marca">
-                          {!doTelecom && <td className="acn-alm-col-marcar"><CaixaDaFila estado={estadoDoGrupo(irmaos.map(o => String(o.id)), marcadas)} rotulo={`Marcar as ${irmaos.length} unidades do lote ${base}`} aoMudar={m => setMarcadas(s => alternarGrupo(s, irmaos.map(o => String(o.id)), m))} /></td>}
+                          {cap.imprimeDaFila && <td className="acn-alm-col-marcar"><CaixaDaFila estado={estadoDoGrupo(irmaos.map(o => String(o.id)), marcadas)} rotulo={`Marcar as ${irmaos.length} unidades do lote ${base}`} aoMudar={m => setMarcadas(s => alternarGrupo(s, irmaos.map(o => String(o.id)), m))} /></td>}
                           {celulaDoPrazo(irmaos.map(o => o.data_prevista_entrega).filter(Boolean).sort()[0])}
                           <td className="acn-alm-prazo">{textoNaFila(ordenarFila(irmaos, o => [o], 'antigas')[0], hoje)}</td>
                           <td>
@@ -2078,7 +2079,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       </div>
 
       {/* 5.10: fora do cartão para poder ficar presa no rodapé enquanto se rola a fila (o cartão corta o que passa dele) */}
-      {!doTelecom && <BarraDasMarcadas quantas={marcadasNaFila.length}
+      {cap.imprimeDaFila && <BarraDasMarcadas quantas={marcadasNaFila.length}
         aoImprimirLista={() => { void imprimirListaDaOnda(marcadasNaFila).then(avisarImpressao); }}
         aoImprimirEtiquetas={() => { void imprimirEtiquetasDeCaixa(marcadasNaFila).then(avisarImpressao); }}
         aoLimpar={() => setMarcadas(new Set())} />}
@@ -2115,7 +2116,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
 
       {/* Telecom (22/10/2026): só a fila de separar e embalar. Estoque, reposição, fabricação pronta e as demandas do setor não existem para o Telecom por enquanto
           (as demandas e as análises dele vivem na outra aba da tela do Telecom). */}
-      {!doTelecom && (<>
+      {cap.temAbas && (<>
       {/* ── Aba Estoque: a lista dos itens que já têm saldo contado (Estoque.tsx) e a reposição ── */}
       {viuEstoque && (
       <div hidden={aba !== 'estoque'}>
@@ -2332,12 +2333,12 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                 {ehVendaEnvioOp(modalEmbalagem) ? (
                   <div className="acn-alm-bloco">
                     <div className="acn-label">
-                      Seriais ACN por produto{ehVendaComposta(modalEmbalagem) && !doTelecom ? '' : ' *'} <span className="acn-ajuda">
+                      Seriais ACN por produto{ehVendaComposta(modalEmbalagem) && cap.cuidaDoMaterial ? '' : ' *'} <span className="acn-ajuda">
                         {embForm.auto
-                          ? (ehVendaComposta(modalEmbalagem) && !doTelecom
+                          ? (ehVendaComposta(modalEmbalagem) && cap.cuidaDoMaterial
                             ? '— opcional nesta parte (quem serializa a venda composta é o Telecom). A lista vem pronta do que foi vendido: digite só o serial.'
                             : '— a lista vem pronta do que foi vendido (só os itens com número de série): digite o serial de cada linha. Dá para colar do Excel só a coluna do serial.')
-                          : ehVendaComposta(modalEmbalagem) && !doTelecom
+                          : ehVendaComposta(modalEmbalagem) && cap.cuidaDoMaterial
                           ? '— opcional nesta parte (quem serializa a venda composta é o Telecom). Dá para colar do Excel: produto ⇥ serial.'
                           : `— pelo menos ${Math.max(1, Math.floor(Number(embForm.unidades)) || 1)} (uma por unidade ${(unidadesDaOp(modalEmbalagem) > 1 || remessasDaOp.length > 0) ? 'desta remessa' : 'vendida'}). Dá para colar do Excel: produto ⇥ serial.`}
                       </span>
@@ -2375,7 +2376,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                 ) : (<>
                 {!conferencia.length && (
                 <div className="form-group">
-                  <label className="acn-label" htmlFor="alm-seriais">Números de série{ehVendaComposta(modalEmbalagem) && !doTelecom ? ' (opcional nesta parte)' : ' *'}</label>
+                  <label className="acn-label" htmlFor="alm-seriais">Números de série{ehVendaComposta(modalEmbalagem) && cap.cuidaDoMaterial ? ' (opcional nesta parte)' : ' *'}</label>
                   <textarea id="alm-seriais" className="acn-input" rows={2}
                     value={embForm.seriais||''} onChange={e=>setEmbForm((f: ItemE)=>({...f, seriais:e.target.value}))}
                     placeholder="Um por linha" />
@@ -2385,14 +2386,14 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
 
                 {conferencia.length > 0 && (
                   <div id="alm-bloco-separacao">
-                    <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={doTelecom} comSerial={!ehVendaEnvioOp(modalEmbalagem)} opl={modalEmbalagem} setor={setor} mostrarFaltas={tentouConfirmar}
+                    <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={!cap.temEstoque} comSerial={!ehVendaEnvioOp(modalEmbalagem)} opl={modalEmbalagem} setor={setor} mostrarFaltas={tentouConfirmar}
                       onContar={podeContar ? linha => setContandoNoKit({ linha, opl: modalEmbalagem! }) : undefined} />
                   </div>
                 )}
                 {/* o serial de cada item vai na linha dele (coluna Serial da separação, logo acima); esta caixa é só para serial de algo que NÃO está na lista (e guarda o texto de OPs antigas) */}
                 {conferencia.length > 0 && !ehVendaEnvioOp(modalEmbalagem) && (
                   <div className="form-group">
-                    <label className="acn-label" htmlFor="alm-seriais">Outros números de série (de algo que não está na lista de separação){ehVendaComposta(modalEmbalagem) && !doTelecom ? ' — opcional' : ' — opcional se já informou nos itens'}</label>
+                    <label className="acn-label" htmlFor="alm-seriais">Outros números de série (de algo que não está na lista de separação){ehVendaComposta(modalEmbalagem) && cap.cuidaDoMaterial ? ' — opcional' : ' — opcional se já informou nos itens'}</label>
                     <textarea id="alm-seriais" className="acn-input" rows={2}
                       value={embForm.seriais||''} onChange={e=>setEmbForm((f: ItemE)=>({...f, seriais:e.target.value}))}
                       placeholder="Um por linha" />
@@ -2600,7 +2601,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
         <div className="modal-overlay">
           <div className="modal-box acn-modal-cadastro acn-alm-kiting" role="dialog" aria-label="Kiting">
             <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiNumeric} size={16} /> {doTelecom ? 'Separação' : 'Kiting'} — OP {modalSeriais.opl}</span>
+              <span className="modal-title"><Icone path={mdiNumeric} size={16} /> {cap.nomeDaSeparacao} — OP {modalSeriais.opl}</span>
             </div>
             <div className="acn-modal-corpo acn-form-cheio">
               {terminaNoComercialSemFrete(modalSeriais) ? (
@@ -2613,11 +2614,11 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                   Informe o número de série de cada equipamento na linha do próprio item (coluna Serial) antes de liberar para o PCP. O produto já sai do Almoxarifado com o serial aplicado.
                 </div>
               )}
-              <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={doTelecom} comSerial opl={modalSeriais} setor={setor} mostrarFaltas={tentouConfirmar}
+              <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={!cap.temEstoque} comSerial opl={modalSeriais} setor={setor} mostrarFaltas={tentouConfirmar}
                 onContar={podeContar ? linha => setContandoNoKit({ linha, opl: modalSeriais! }) : undefined}
-                onPedir={doTelecom ? undefined : (linha) => setPedindoNoKit({ linha, opl: modalSeriais! })}
+                onPedir={!cap.temEstoque ? undefined : (linha) => setPedindoNoKit({ linha, opl: modalSeriais! })}
                 pedidoDaLinha={pedidosDoKit && pedidosDoKit.opId === String(modalSeriais.id) ? (l) => pedidoAbertoDoItem(l, { pedidos: pedidosDoKit.pedidos, demandas: pedidosDoKit.demandas, opId: pedidosDoKit.opId, opl: String(modalSeriais!.opl || '') }) : undefined} />
-              {!doTelecom && pedidosDoKit?.opId === String(modalSeriais.id) && pedidosDoKit.erro && (
+              {cap.temEstoque && pedidosDoKit?.opId === String(modalSeriais.id) && pedidosDoKit.erro && (
                 <div className="acn-ajuda">Não foi possível conferir o que já foi pedido desta OP ({pedidosDoKit.erro}). Ao pedir, o sistema confere de novo.</div>
               )}
               <ChecklistPendencias op={modalSeriais} vinculos={pendenciasDe(modalSeriais).map((p: ItemE) => ({ ...p, grupo: 'demanda' }))}
@@ -2685,7 +2686,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
           // refazer o kit só faz sentido se já houve kit; senão, só o PCP (18e, 13/10/2026: a BOM agora é dele, a Engenharia não recebe mais OP).
           // Telecom (22/10/2026): não há "kit" a refazer (sem estoque nem conferência), então a devolução é sempre para o PCP rever.
           // Onda 2 (15/12/2026, D5): a OP que nasceu direto no Telecom nunca passou pelo PCP, então ele a devolve ao COMERCIAL (venda errada), e ela volta ao Telecom quando reenviada.
-          destinos={doTelecom && nasceuDiretoNoTelecom(modalDevolver) ? ['comercial'] : !doTelecom && (modalDevolver.status_almox === 'Kit OK' || modalDevolver.status_geral === STATUS_EMBALAGEM || modalDevolver.status_almox) ? ['almox', 'pcp'] : ['pcp']}
+          destinos={cap.telecom && nasceuDiretoNoTelecom(modalDevolver) ? ['comercial'] : cap.cuidaDoMaterial && (modalDevolver.status_almox === 'Kit OK' || modalDevolver.status_geral === STATUS_EMBALAGEM || modalDevolver.status_almox) ? ['almox', 'pcp'] : ['pcp']}
           onClose={() => setModalDevolver(null)} onFeito={() => { setModalDevolver(null); fetchAll(); }} />
       )}
 
@@ -2728,7 +2729,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
             </div>
             <div className="acn-modal-rodape acn-sac-rodape">
               <Botao variante="primario" icone={mdiCheckCircleOutline}
-                onClick={aplicarSeriaisLote} disabled={aplicandoSeriaisLote || (!seriaisLoteTexto.trim() && !(!doTelecom && modalSeriaisLote.irmaos.every((o: Opl) => ehKitDividido(o))))}>
+                onClick={aplicarSeriaisLote} disabled={aplicandoSeriaisLote || (!seriaisLoteTexto.trim() && !(cap.cuidaDoMaterial && modalSeriaisLote.irmaos.every((o: Opl) => ehKitDividido(o))))}>
                 {aplicandoSeriaisLote ? 'Aplicando...' : `Confirmar Kiting 100% (${Math.min(seriaisLoteTexto.split('\n').map(l=>l.trim()).filter(Boolean).length, modalSeriaisLote.irmaos.length)})`}
               </Botao>
               <Botao disabled={aplicandoSeriaisLote} onClick={()=>{setModalSeriaisLote(null);setSeriaisLoteTexto('');}}>Cancelar</Botao>
