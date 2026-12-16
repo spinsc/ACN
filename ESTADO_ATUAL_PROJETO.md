@@ -13,10 +13,14 @@
 
 - **Cartões de crédito, fatia C1** (`452c5166` e `3fbb62ae`): aba **Cartões** no Financeiro, "Como será pago" na confirmação da compra e no Resumo do pedido. Banco aplicado depois de ensaio com 24 conferências sem falha (desfeito). 9 testes de regra e 23 conferências de tela com dados inventados e gravações bloqueadas. **Ninguém usou com dado real; nenhum cartão cadastrado.**
 
-**Publicado em 16/12** (deploy `a1e3ff88` e verificação verdes):
+**Enviado para publicação em 16/12**, com o OK do Matheus (conferir o deploy com `gh run list --branch main --limit 2`):
+
+- **PCP, 6.2 e 6.3** (`1aacf707`; **banco já aplicado**, tipos regerados): o banco mede o tempo do PCP em dois trechos (gatilho `oples_medir_pcp`), passado de 90 dias preenchido, Dashboard e Metas KPI com as duas medianas e as metas 8/24 h e 4/8 h. A tela deixou de gravar o `tempo_pcp_horas`.
+
+**Publicado em 16/12 (`a1e3ff88`), com o OK do Matheus; deploy e Verificação verdes, conferido no site:**
 
 - **PCP, 4.3** (`a46f8f07`; SQL aplicado): devolução ao Comercial com categoria própria, chip "Aguardando o Comercial" e aviso ao PCP no reenvio.
-- **PCP, 3.3** (`58da0206`; SQL aplicado, tipos regerados): pedido de desenvolvimento com "preciso para", "OP parada", responsável e função tudo ou nada; previsão e avisos na Engenharia; linha "Desenv." na triagem.
+- **PCP, 3.3** (`58da0206`; SQL aplicado, tipos regerados): pedido de desenvolvimento com "preciso para", "OP parada", responsável e função tudo ou nada; previsão e avisos na Engenharia; linha "Desenv." na triagem (só atualiza quando a lista muda ou a cada 5 minutos). Falta o uso real.
 
 **Publicado em 16/12**, com o OK do Matheus (o SQL não muda):
 
@@ -80,14 +84,14 @@
 
 **De código:**
 
-- **PCP:** item 0.6 (`op_pendencia_marcar`, banco, fora do pico); 1.8 e as abas (D14) esperam a conversa com o pessoal; D8 a D17 sem resposta. Faltam 2.3 a 2.6, 3.3 a 3.5, 4.3 a 4.6, 5.2 a 5.5, 6.2 a 6.4 e a Onda 7. Da Onda 0, falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu.
+- **PCP:** item 0.6 (`op_pendencia_marcar`, banco, fora do pico); D1 a D17 respondidas (o Matheus dispensou a conversa prévia para 1.8, 2.4, 2.5 e 2.6). Faltam 1.8 com as abas, 2.3 a 2.6, 3.4, 3.5, 4.4, 4.5, 5.4, 5.5, 6.2 a 6.4 e a Onda 7. Da Onda 0, falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu.
 - **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 publicado em 16/12 (lista junta e etiqueta da caixa; falta imprimir uma folha de etiquetas de teste); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.12 (pede OK de revisão; o 5.11 foi feito em 16/12) e 6.3 e 6.5 a 6.7 (condicionais; o 6.4 foi feito em 16/12). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
 - **UX** (`PLANO_UX_FLUXO_TRABALHO.md`): continua pelo `/ux-fluxo`, de madrugada.
 - `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito** (nunca entra num commit).
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. PCP: o resto da ordem (PLANO_PCP seção 7: 1.8, 2.3 a 2.6, 3.4, 3.5, 4.4, 4.5 …). Cartões: a fatia C2 (fatura vira título e a nota do cartão para de gerar título) e, com o arquivo do banco, a C3.
+1. PCP, o resto pela ordem do `PLANO_PCP.md` (1.8 com as abas, 2.3 a 2.6, 3.4, 3.5, 4.4, 4.5 …). Cada publicação pede o OK do Matheus. Cartões: publicar a fatia C2 (com o banco) e, com o arquivo do banco, a C3.
 2. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
 3. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano.
 4. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
@@ -106,4 +110,7 @@
 - **Numeração dos títulos:** ensaios desfeitos gastaram números `TP-`; o próximo salta de TP-00319 para perto de TP-00345.
 - **Estoque protegido (16/12):** gravar o saldo ou o extrato por fora da função é recusado, inclusive pelo "Painel de dados" do Admin; correção de saldo se faz por Contar. Desfazer: `supabase/sql/estoque_protege_extrato_reverter.sql`.
 - **Prazo:** "Registrar como já pago" (Financeiro) deixa de valer em 31/12/2026.
-- **Deploy:** `587b0a09` (PCP) publicado em 16/12; conferir com `gh run list --branch main --limit 2`.
+- **Banco (16/12, PCP 6.2 e 6.3):** seis colunas `oples.pcp_*`, gatilho `oples_medir_pcp` e o passado preenchido (desfazer: `supabase/sql/pcp_medicao_reverter.sql`). **Enquanto não publicar, a tela no ar ainda grava o tempo antigo, mas o gatilho escreve o dele por cima.**
+- **Banco (16/12, PCP 4.3 e 3.3):** categorias novas em `op_devolucoes`, quatro colunas em `engenharia_desenvolvimento` e a função `pcp_pedir_desenvolvimento` (desfazer: `supabase/sql/pcp_devolucao_ao_comercial_reverter.sql` e `pcp_pedido_de_desenvolvimento_reverter.sql`; apagar as colunas perde o que foi anotado).
+- **Testes de tela em horário de uso:** em 16/12, por volta das 11h, o banco mostrou picos de pedidos de navegador de teste; teste e medição nessa faixa usam `SEM_BANCO=1`.
+- **Deploy:** `a1e3ff88` publicado em 16/12; conferir com `gh run list --branch main --limit 2`.
