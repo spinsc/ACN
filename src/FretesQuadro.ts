@@ -141,6 +141,8 @@ export type ContextoDoFrete = {
   semEntrega: (f: FreteLog) => SemEntrega;
   /** O frete é de uma OP que está numa saída conjunta aberta (11/12/2026): o selo pronto, ou null. A tela passa a conta (SaidaConjunta.ts). */
   saidaConjunta?: (f: FreteLog) => SeloDoFrete | null;
+  /** Os selos da retirada da carga (4.6, 15/12/2026): coleta combinada, carga retirada e retirada sem NF. A tela passa a conta (Retiradas.ts); sem ela o frete não mostra nada disso. */
+  retirada?: (f: FreteLog) => SeloDoFrete[];
 };
 
 const temNumero = (v: unknown): boolean => v != null && v !== '' && Number(v) > 0;
@@ -200,6 +202,7 @@ export function selosDoFrete(f: FreteLog, ctx: ContextoDoFrete): SeloDoFrete[] {
   }
   const sc = s !== 'entregue' && s !== 'cancelado' && s !== 'transito' ? ctx.saidaConjunta?.(f) ?? null : null;
   if (sc) selos.push(sc);
+  if (s === 'transito' || s === 'pronto') selos.push(...(ctx.retirada?.(f) ?? []));
   if (f.grupo_envio_id) selos.push({ chave: 'carga', texto: 'Carga agrupada', familia: 'info', dica: String(f.grupo_envio_obs || 'Agrupado com outros envios: cote uma vez só para a carga inteira.') });
   return selos;
 }

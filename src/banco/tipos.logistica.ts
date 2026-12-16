@@ -880,6 +880,85 @@ export type Database = {
           },
         ]
       }
+      op_retiradas: {
+        Row: {
+          atualizado_em: string
+          atualizado_por: string | null
+          atualizado_por_pessoa_id: string | null
+          cancelada_em: string | null
+          cancelada_motivo: string | null
+          cancelada_por: string | null
+          cancelada_por_pessoa_id: string | null
+          combinada_para: string | null
+          criado_em: string
+          criado_por: string | null
+          criado_por_pessoa_id: string | null
+          frete_id: string | null
+          historico: Json
+          id: string
+          observacao: string | null
+          opl: string
+          opl_id: string
+          quem_retira: string | null
+          remessa_id: string | null
+          retirada_em: string | null
+          retirou_nome: string | null
+          volumes_conferidos: number | null
+          volumes_embalados: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          atualizado_por_pessoa_id?: string | null
+          cancelada_em?: string | null
+          cancelada_motivo?: string | null
+          cancelada_por?: string | null
+          cancelada_por_pessoa_id?: string | null
+          combinada_para?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_pessoa_id?: string | null
+          frete_id?: string | null
+          historico?: Json
+          id?: string
+          observacao?: string | null
+          opl: string
+          opl_id: string
+          quem_retira?: string | null
+          remessa_id?: string | null
+          retirada_em?: string | null
+          retirou_nome?: string | null
+          volumes_conferidos?: number | null
+          volumes_embalados?: number | null
+        }
+        Update: {
+          atualizado_em?: string
+          atualizado_por?: string | null
+          atualizado_por_pessoa_id?: string | null
+          cancelada_em?: string | null
+          cancelada_motivo?: string | null
+          cancelada_por?: string | null
+          cancelada_por_pessoa_id?: string | null
+          combinada_para?: string | null
+          criado_em?: string
+          criado_por?: string | null
+          criado_por_pessoa_id?: string | null
+          frete_id?: string | null
+          historico?: Json
+          id?: string
+          observacao?: string | null
+          opl?: string
+          opl_id?: string
+          quem_retira?: string | null
+          remessa_id?: string | null
+          retirada_em?: string | null
+          retirou_nome?: string | null
+          volumes_conferidos?: number | null
+          volumes_embalados?: number | null
+        }
+        Relationships: []
+      }
       oples: {
         Row: {
           almox_falta_material: string | null
@@ -2581,6 +2660,12 @@ export type Database = {
         Args: { p_ids: string[]; p_motivo: string }
         Returns: number
       }
+      op_retirada_cancelar: {
+        Args: { p_id: string; p_motivo: string }
+        Returns: Json
+      }
+      op_retirada_combinar: { Args: { p: Json }; Returns: Json }
+      op_retirada_registrar: { Args: { p: Json }; Returns: Json }
       op_retomar: { Args: { p_ids: string[]; p_obs?: string }; Returns: number }
       op_saidas_conjuntas_ler: {
         Args: { p_ids?: string[]; p_op?: string }

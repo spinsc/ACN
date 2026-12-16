@@ -1,0 +1,26 @@
+/* Coleta combinada e carga retirada (Onda 4 do Almoxarifado, item 4.6, 15/12/2026): a visão "Retiradas" da aba Fretes, o quadro da janela do frete e os campos do FOB na embalagem.
+   Reaproveita as classes do quadro de fretes (`acn-fre-*`) e do módulo de serviços de terceiros (`acn-terc-*`). */
+html body .modal-box.acn-modal-cadastro.acn-ret-jan { width: min(560px, 96vw); max-width: 560px; max-height: 92vh; }
+.acn-ret-jan .acn-modal-corpo > * { flex-shrink: 0; }
+
+/* os dois campos da janela de embalar (FOB) */
+.acn-ret-fob { margin-top: 10px; }
+.acn-ret-fob .acn-terc-grade { margin-bottom: 6px; }
+
+/* o quadro da janela do frete: os dados em duas colunas (rótulo e valor), que viram uma só no celular */
+.acn-ret-frete .acn-selos { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+.acn-ret-dados { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 4px 12px; margin: 0 0 8px; font-size: 13px; }
+.acn-ret-dados dt { color: var(--acn-muted); }
+.acn-ret-dados dd { margin: 0; color: var(--acn-ink); overflow-wrap: anywhere; }
+
+/* a lista */
+.acn-ret .acn-fre-filtros { margin-bottom: 8px; }
+.acn-ret-lista .acn-selos { display: flex; flex-wrap: wrap; gap: 4px; }
+.acn-ret-lista td { vertical-align: top; }
+/* o selo é de uma linha só no resto do sistema; aqui os textos são longos ("Coleta combinada para 14/12 09:00 já passou") e precisam quebrar, no celular em especial */
+.acn-ret-lista .acn-selo, .acn-ret-frete .acn-selo { white-space: normal; line-height: 1.25; padding-top: 3px; padding-bottom: 3px; max-width: 100%; border-radius: 12px; }
+
+@media (max-width: 639px) {
+  .acn-ret-dados { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .acn-ret-dados dd { margin-bottom: 6px; }
+}

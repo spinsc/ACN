@@ -6,7 +6,7 @@
 // (duas pessoas olhando o mesmo quadro não passam o mesmo frete duas vezes, e "ok, 0 linhas" deixou de parecer que gravou).
 // As regras do quadro (coluna, selos, filtros, ordem, números) estão em FretesQuadro.ts; as peças de tela, em FretesQuadroTela.tsx; a janela "Novo frete", em FretesNovo.tsx.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { mdiAlertOutline, mdiCalendarOutline, mdiCheck, mdiClockOutline, mdiClose, mdiContentCopy, mdiContentSaveOutline, mdiLightbulbOnOutline, mdiLinkVariant, mdiMapMarkerOutline, mdiOpenInNew, mdiPaperclip, mdiPencilOutline, mdiPlus, mdiRefresh, mdiTrashCanOutline, mdiTrayArrowDown, mdiTrayArrowUp, mdiTruckFastOutline, mdiViewColumnOutline, mdiFormatListBulleted } from '@mdi/js';
+import { mdiAlertOutline, mdiCalendarOutline, mdiCheck, mdiClockOutline, mdiClose, mdiContentCopy, mdiContentSaveOutline, mdiLightbulbOnOutline, mdiLinkVariant, mdiMapMarkerOutline, mdiOpenInNew, mdiPaperclip, mdiPencilOutline, mdiPlus, mdiRefresh, mdiTrashCanOutline, mdiTrayArrowDown, mdiTrayArrowUp, mdiTruckFastOutline, mdiViewColumnOutline, mdiFormatListBulleted, mdiTruckCheckOutline } from '@mdi/js';
 import { bancoLogistica as supabase } from './banco';
 import type { Database } from './banco/tipos.logistica';
 import type { FreteLog, CotacaoFrete, AlcadaFrete, AprovacaoFrete, Livre } from './LogisticaTipos';
@@ -33,10 +33,15 @@ import { intervaloVisivel } from './IntervaloVisivel';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { copiarTexto } from './CopiarTexto';
 import { lerPaginado } from './LerPaginado';
-import { colunasDoQuadro, COLUNA_DOS_CANCELADOS, DIRECOES, DIRECOES_VALIDAS, FILTROS_DO_QUADRO, FILTROS_VALIDOS, dataBR, diaDe, estaEmAberto, estaNaJanelaDoQuadro, freteCombinaComABusca, idDaCotacaoMaisBarata, passaNaDirecao, passaNoFiltro, passoAte, resumoDoQuadro, selosDoFrete, situacaoDoFrete, textoParaPedirCotacao } from './FretesQuadro';
+import { colunasDoQuadro, COLUNA_DOS_CANCELADOS, DIRECOES, DIRECOES_VALIDAS, FILTROS_DO_QUADRO, FILTROS_VALIDOS, dataBR, diaDe, estaEmAberto, estaNaJanelaDoQuadro, freteCombinaComABusca, idDaCotacaoMaisBarata, passaNaDirecao, passaNoFiltro, passoAte, resumoDoQuadro, selosDoFrete, situacaoDoFrete, textoParaPedirCotacao, ehDeSaida } from './FretesQuadro';
 import type { ContextoDoFrete, FiltroDoQuadro, NivelPendente, SituacaoDoFrete } from './FretesQuadro';
 import { EtapasDoFrete, ListaDeFretes, QuadroDeFretes, ResumoDosFretes, TagDoSentido } from './FretesQuadroTela';
 import { NovoFreteModal } from './FretesNovo';
+import { lerRetiradasEOps } from './RetiradasDados';   // 4.6 (15/12/2026): coleta combinada e carga retirada
+import type { RetiradasLidas } from './RetiradasDados';
+import { montarLinhas, resumoDasRetiradas, selosDaRetirada } from './Retiradas';
+import type { RetiradaLida } from './Retiradas';
+import { paraFreteDaRetirada, RetiradaDoFrete, RetiradasDaLogistica } from './RetiradasTela';
 import { previsaoPelaCotacao, rastreioParaGravar } from './FretePrazoDaCotacao';   // 4.5 (15/12/2026)
 // 11/12/2026: saída conjunta (OPs de envio que saem no mesmo dia): o frete da OP do grupo fica "Pronto para sair" e sai com o grupo
 import { membrosDoGrupo, prontidaoDaSaida, seloDoFreteNaSaida, statusAoLiberarOFrete, STATUS_PRONTO_PARA_SAIR, type SaidaConjunta } from './SaidaConjunta';
@@ -50,7 +55,7 @@ import './fretes.css';
 
 type FreteAtualizacao = Database['public']['Tables']['pcp_fretes']['Update'];
 const VAZIO_COTACAO_FRETE = { transportadora_nome: '', valor: '', condicao_pagamento: '', prazo_entrega: '' };
-const VISOES_VALIDAS = ['quadro', 'lista'];
+const VISOES_VALIDAS = ['quadro', 'lista', 'retiradas'];
 
 async function uploadArquivoFrete(file: File, pasta: string): Promise<{ url: string; nome: string; error?: string }> {
   const nomeLimpo = file.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9.\-_]/g, '_');
@@ -72,6 +77,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
   const [cotacoesPorFrete, setCotacoesPorFrete] = useState<Map<string, number> | null>(new Map());   // null = leitura recusada
   const [aprovacoesPendentes, setAprovacoesPendentes] = useState<Map<string, NivelPendente> | null>(new Map());   // null = leitura recusada
   const [saidas, setSaidas] = useState<{ lista: SaidaConjunta[]; erro: string }>({ lista: [], erro: '' });   // saídas conjuntas abertas (11/12/2026)
+  const [retiradasLidas, setRetiradasLidas] = useState<RetiradasLidas>({ retiradas: [], ops: new Map(), erro: '', erroOps: '' });   // coleta combinada e carga retirada (4.6, 15/12/2026)
   const [registrandoSaida, setRegistrandoSaida] = useState(false);
   const [novoAberto, setNovoAberto] = useState<false | 'inbound' | 'outbound'>(false);
   const [busca, setBusca] = useState('');
@@ -199,8 +205,11 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
           pendentes.set(id, { nivel: Number(r.nivel), nome: String(r.nivel_nome || `Nível ${r.nivel}`), perfis });
         }
       }
+      // 4.6: as retiradas vivas e as OPs delas (cliente e número da nota); leitura recusada vira faixa na visão e no quadro da janela do frete, nunca "nenhuma retirada"
+      const retiradas = await lerRetiradasEOps(freteList.map(paraFreteDaRetirada));
       if (!montada.current) return;
       setFretes(freteList);
+      setRetiradasLidas(retiradas);
       setCotacoesPorFrete(contagem);
       setAprovacoesPendentes(pendentes);
       setPedidosCompra(pData || []);
@@ -864,8 +873,11 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
   const perfil = currentUser?.perfil;
   // qual saída conjunta aberta cada OP tem (o selo do cartão do frete)
   const saidaDaOp = useMemo(() => { const m = new Map<string, SaidaConjunta>(); for (const sc of saidas.lista) for (const mb of membrosDoGrupo(sc)) m.set(mb.id, sc); return m; }, [saidas.lista]);
+  // 4.6: a retirada ativa de cada frete (a do FOB não tem frete e só aparece na visão "Retiradas")
+  const retiradaPorFrete = useMemo(() => { const mp = new Map<string, RetiradaLida>(); for (const r of retiradasLidas.retiradas) if (r.frete_id) mp.set(r.frete_id, r); return mp; }, [retiradasLidas.retiradas]);
   const ctx = useMemo<ContextoDoFrete>(() => ({
     hoje,
+    retirada: (f) => selosDaRetirada(retiradaPorFrete.get(String(f.id)) ?? null, retiradasLidas.ops.get(String(f.vinculo_id ?? '')) ?? null, Date.now()),
     cotacoes: cotacoesPorFrete,
     aprovacoes: aprovacoesPendentes,
     euAprovo: (f) => { const p = aprovacoesPendentes?.get(String(f.id)); return !!p && (p.perfis.includes(String(perfil)) || perfil === 'Admin'); },
@@ -876,7 +888,10 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
       const x = seloDoFreteNaSaida(sc);
       return { chave: 'saida', texto: x.texto, familia: x.familia, dica: x.dica };
     },
-  }), [hoje, cotacoesPorFrete, aprovacoesPendentes, perfil, saidaDaOp, saidas.erro]);
+  }), [hoje, cotacoesPorFrete, aprovacoesPendentes, perfil, saidaDaOp, saidas.erro, retiradaPorFrete, retiradasLidas.ops]);
+  const emRetiradas = visao === 'retiradas';
+  // o número do chip "Retiradas": as cargas que aguardam retirada (a conta da própria visão)
+  const aguardandoRetirada = useMemo(() => resumoDasRetiradas(montarLinhas({ retiradas: retiradasLidas.retiradas, ops: retiradasLidas.ops, fretes: fretes.map(paraFreteDaRetirada), agoraMs: Date.now() })).aguardando, [retiradasLidas, fretes]);
 
   const doSentido = useMemo(() => fretes.filter(f => passaNaDirecao(f, direcao)), [fretes, direcao]);
   const resumo = useMemo(() => resumoDoQuadro(doSentido, ctx), [doSentido, ctx]);
@@ -948,19 +963,24 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
         <Botao variante="secundario" icone={mdiRefresh} disabled={loading} onClick={() => { void fetchAll(); }}>{loading ? 'Atualizando…' : 'Atualizar'}</Botao>
       </div>
 
-      <ResumoDosFretes resumo={resumo} carregando={!lido} filtro={filtro} aoFiltrar={(x: FiltroDoQuadro) => setFiltro(x)} />
+      {!emRetiradas && <ResumoDosFretes resumo={resumo} carregando={!lido} filtro={filtro} aoFiltrar={(x: FiltroDoQuadro) => setFiltro(x)} />}
 
       <div className="acn-fre-filtros">
-        <Chips rotulo="Sentido do frete" ativo={direcao} onChange={id => setDirecao(id || 'todas')}
-          itens={DIRECOES.map(d => ({ id: d.id, rotulo: d.rotulo, titulo: d.dica, contagem: contagemDaDirecao[d.id], icone: d.id === 'inbound' ? mdiTrayArrowDown : d.id === 'outbound' ? mdiTrayArrowUp : undefined }))} />
+        {!emRetiradas && <Chips rotulo="Sentido do frete" ativo={direcao} onChange={id => setDirecao(id || 'todas')}
+          itens={DIRECOES.map(d => ({ id: d.id, rotulo: d.rotulo, titulo: d.dica, contagem: contagemDaDirecao[d.id], icone: d.id === 'inbound' ? mdiTrayArrowDown : d.id === 'outbound' ? mdiTrayArrowUp : undefined }))} />}
         <Chips rotulo="Visão" ativo={visao} onChange={id => setVisao(id || 'quadro')}
-          itens={[{ id: 'quadro', rotulo: 'Quadro', icone: mdiViewColumnOutline }, { id: 'lista', rotulo: 'Lista', icone: mdiFormatListBulleted }]} />
+          itens={[
+            { id: 'quadro', rotulo: 'Quadro', icone: mdiViewColumnOutline }, { id: 'lista', rotulo: 'Lista', icone: mdiFormatListBulleted },
+            { id: 'retiradas', rotulo: 'Retiradas', icone: mdiTruckCheckOutline, titulo: 'Coleta combinada e carga retirada: o FOB esperando o cliente e a coleta dos fretes. "Em trânsito" quer dizer só que a transportadora foi escolhida.', contagem: retiradasLidas.erro ? undefined : aguardandoRetirada },
+          ]} />
       </div>
-      <div className="acn-fre-filtros">
-        <Chips rotulo="Filtrar fretes" ativo={filtro} onChange={id => setFiltro(id || 'todos')}
-          itens={FILTROS_DO_QUADRO.map(x => ({ id: x.id, rotulo: x.rotulo, titulo: x.dica, contagem: x.id === 'todos' ? undefined : contagemDoFiltro[x.id] }))} />
-        <label className="acn-fre-tudo"><input type="checkbox" checked={mostrarAntigos} onChange={e => setMostrarAntigos(e.target.checked)} /> Mostrar entregues há mais de 30 dias</label>
-      </div>
+      {!emRetiradas && (
+        <div className="acn-fre-filtros">
+          <Chips rotulo="Filtrar fretes" ativo={filtro} onChange={id => setFiltro(id || 'todos')}
+            itens={FILTROS_DO_QUADRO.map(x => ({ id: x.id, rotulo: x.rotulo, titulo: x.dica, contagem: x.id === 'todos' ? undefined : contagemDoFiltro[x.id] }))} />
+          <label className="acn-fre-tudo"><input type="checkbox" checked={mostrarAntigos} onChange={e => setMostrarAntigos(e.target.checked)} /> Mostrar entregues há mais de 30 dias</label>
+        </div>
+      )}
 
       {erroDeLeitura && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={() => { void fetchAll(); }}>Tentar de novo</Botao>}>
@@ -969,7 +989,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
       )}
 
       {/* Frete que saiu e cuja entrega ninguém confirmou (pedido do usuário em 29/10/2026): 5 dias desde a coleta ou a data prevista já passada. A mesma conta avisa o vendedor da OP nas Menções (função do banco). */}
-      {lido && semEntregaLista.length > 0 && filtro !== 'sem-entrega' && (() => {
+      {lido && !emRetiradas && semEntregaLista.length > 0 && filtro !== 'sem-entrega' && (() => {
         const maisAntigo = semEntregaLista.reduce((x, y) => ((y.a!.dias ?? 0) > (x.a!.dias ?? 0) ? y : x), semEntregaLista[0]);
         return (
           <Faixa tom="erro" icone={mdiAlertOutline} acao={<Botao pequeno onClick={() => setFiltro('sem-entrega')}>Ver quais</Botao>}>
@@ -981,13 +1001,13 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
       })()}
 
       {/* Saídas conjuntas abertas (11/12/2026): OPs de envio que saem no mesmo dia; a Logística registra a saída do grupo quando todas estão prontas */}
-      {lido && <SaidasConjuntasNaLogistica saidas={saidas.lista} erro={saidas.erro} currentUser={currentUser} aoMudar={() => { void fetchAll(true); }} />}
+      {lido && !emRetiradas && <SaidasConjuntasNaLogistica saidas={saidas.lista} erro={saidas.erro} currentUser={currentUser} aoMudar={() => { void fetchAll(true); }} />}
 
       {/* ── APROVEITAMENTO DE FRETE ──
           Aparece só quando existe oportunidade real. Envio sem data prevista fica
           de fora de propósito: sem data não dá pra afirmar que é o mesmo período,
           e sugerir junção errada sai mais caro que não sugerir. */}
-      {aproveitamentos.length > 0 && (
+      {!emRetiradas && aproveitamentos.length > 0 && (
         <div className="sec-card acn-aprov">
           <div className="sec-hdr">
             <span className="acn-aprov-titulo-cab">
@@ -1034,11 +1054,15 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
       )}
 
       {!lido && !erroDeLeitura && <div className="acn-empty">Lendo os fretes…</div>}
-      {lido && fretes.length === 0 && !erroDeLeitura && (
+      {lido && !emRetiradas && fretes.length === 0 && !erroDeLeitura && (
         <div className="acn-empty">
           Nenhum frete registrado ainda.
           <div><Botao variante="primario" icone={mdiPlus} onClick={() => setNovoAberto('outbound')}>Registrar o primeiro frete</Botao></div>
         </div>
+      )}
+      {lido && emRetiradas && (
+        <RetiradasDaLogistica fretes={fretes} lidas={retiradasLidas} carregando={false} busca={busca} usuario={currentUser}
+          aoRecarregar={() => { void fetchAll(true); }} aoAbrirFrete={f => { void abrirModalFrete(f); }} />
       )}
       {lido && fretes.length > 0 && visao === 'quadro' && (
         <QuadroDeFretes colunas={colunas} fretes={visiveis} ctx={ctx} verValor={verValor} naoLidos={fretesNaoLidos as Set<string>}
@@ -1072,6 +1096,10 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
                 {selosModal.map(x => <Selo key={x.chave} familia={x.familia} ponto={false} title={x.dica}>{x.texto}</Selo>)}
               </div>
               <EtapasDoFrete situacao={sitModal} passouPelaAprovacao={passouPelaAprovacao} />
+              {ehDeSaida(m) && (
+                <RetiradaDoFrete frete={m} retirada={retiradaPorFrete.get(String(m.id)) ?? null} op={retiradasLidas.ops.get(String(m.vinculo_id ?? '')) ?? null} lidas={retiradasLidas} usuario={currentUser}
+                  aoMudar={() => { void fetchAll(true); }} />
+              )}
               <div className="acn-fre-rota-jan"><Icone path={mdiMapMarkerOutline} size={15} /> {m.origem || '—'} → {m.destino || '—'}</div>
 
               {dicaDoPasso && estaEmAberto(m) && <Faixa tom="info" icone={mdiLightbulbOnOutline}>{dicaDoPasso}</Faixa>}

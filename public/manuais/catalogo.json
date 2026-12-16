@@ -365,6 +365,10 @@
       {
         "data": "2026-12-15",
         "texto": "Ao confirmar a embalagem de uma OP de envio, a Logística passa a ser avisada na caixa de Menções de que o pedido de frete abriu (quem recebe: os responsáveis da Logística ou, sem nenhum cadastrado, quem cotou frete nos últimos 90 dias). Sem foto nova."
+      },
+      {
+        "data": "2026-12-15",
+        "texto": "Na embalagem de uma OP em frete FOB (o cliente retira) apareceu o quadro Retirada pelo cliente, com dois campos opcionais: Retirada combinada para e Quem retira. A OP continua indo para a liberação comercial; a Logística acompanha a carga em Fretes › Retiradas. Sem foto nova."
       }
     ],
     "caminho": "manuais/telecom/index.html"
