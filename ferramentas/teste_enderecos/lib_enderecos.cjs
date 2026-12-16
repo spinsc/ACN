@@ -64,6 +64,8 @@ async function abrir({ largura = 1500, altura = 900, toque = false, usuario = US
     };
     // Fila leve do Almoxarifado (6.1, 14/12/2026): sem simulação responde vazio (nulo), e a tela lê a fila inteira como antes (os testes que inventam as OPs seguem valendo)
     if (externo && metodo === 'POST' && /\/rest\/v1\/rpc\/almox_fila_marcas/.test(url)) return responder(simular(url, r) || { body: null });
+    // Sobra de OP (5.11, 16/12/2026): só lê; sem simulação responde "nenhuma" (um [] genérico viraria faixa de erro na aba A conferir de todo teste). `estoque_sobra_decidir` NÃO está aqui: é gravação.
+    if (externo && metodo === 'POST' && /\/rest\/v1\/rpc\/estoque_sobras_de_op/.test(url)) return responder(simular(url, r) || { body: { ok: true, ops: [] } });
     // Fase 5, parte 4 (26/11/2026): as datas do Calendário podem ser simuladas (a leitura é POST e nunca passava pela simulação)
     // L3a (30/11/2026): o mesmo vale para as duas leituras da ata ou do contrato (itens e empenhos de uma ata; o resumo de saldo da lista): são POST, só leem, e os testes as simulam
     // (as tabelas são novas e estão vazias no banco). Sem simulação elas seguem para o banco, como as outras leituras por função, e nunca contam como gravação.

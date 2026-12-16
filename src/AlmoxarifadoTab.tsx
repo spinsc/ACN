@@ -32,6 +32,7 @@ import AvisoPendenciaSanada from './AvisoPendenciaSanada';
 import { modeloDeSeriais, modelosDasOps, linhasDeSerial, jaSerializadoPorProduto, type ModeloSerial } from './SerialDosItens';
 import { JanelaDeFalta, type DadosDaFalta } from './FaltaDeMaterialTela';
 import { KitsFechados } from './ReabrirKitTela';
+import { PainelSobrasDeOp } from './SobraDeOpTela';   // 16/12/2026
 import { lerSinaisDeEstoque } from './SinalDeEstoqueDados';
 import { resumoDoSinalDeEstoque, type FaltaNoEstoque } from './SinalDeEstoque';
 import { lerAguardandoDasOps } from './PedidoDaFaltaDaOpDados';
@@ -109,6 +110,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [nDemandasSetor, setNDemandasSetor] = useState(0);
   const [nDemandasGerais, setNDemandasGerais] = useState(0);
   const [nFabricacao, setNFabricacao] = useState<number | 'erro' | null>(null);   // peças prontas esperando a conferência; nulo = ainda não lido
+  const [nSobras, setNSobras] = useState<number | 'erro' | null>(null);   // OPs canceladas ou devolvidas com material baixado (5.11)
   // O painel de estoque só é montado na primeira visita à aba (menos leituras ao abrir a tela) e depois fica, para não perder a busca e o filtro
   const [viuEstoque, setViuEstoque] = useState(false);
   if (aba === 'estoque' && !viuEstoque) setViuEstoque(true);
@@ -1703,7 +1705,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
         <Abas className="acn-set-abas" ativa={aba} onChange={setAba} itens={[
           { id: 'fila', rotulo: 'Fila', icone: mdiFormatListChecks, contagem: loading || (erroLeitura && !opls.length) ? null : opls.length },
           { id: 'conferir', rotulo: 'A conferir', icone: mdiClipboardCheckOutline,   // "!" = não deu para ler a fabricação pronta (a aba mostra o erro)
-            contagem: nFabricacao === 'erro' ? '!' : oplsPendenciaAlmox.length + oplsSanadas.length + (nFabricacao || 0) || null },
+            contagem: nFabricacao === 'erro' || nSobras === 'erro' ? '!' : oplsPendenciaAlmox.length + oplsSanadas.length + (nFabricacao || 0) + (nSobras || 0) || null },
           { id: 'estoque', rotulo: 'Estoque', icone: mdiWarehouse },
           { id: 'demandas', rotulo: 'Demandas', icone: mdiInboxArrowDownOutline, contagem: nDemandasSetor + nDemandasGerais || null },
           { id: 'historico', rotulo: 'Histórico', icone: mdiHistory },
@@ -1766,7 +1768,9 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
 
       {/* FABRICAÇÃO PRONTA — peça feita aqui dentro esperando a conferência que faz o saldo subir. É fila de balcão, tem gente esperando do outro lado. */}
       {!doTelecom && <PainelFabricacaoRecebimento currentUser={currentUser} onCreditou={() => fetchAll(true)} onContagem={setNFabricacao} />}
-      {!doTelecom && !loading && !oplsPendenciaAlmox.length && !oplsSanadas.length && nFabricacao === 0 && <div className="acn-empty">Nada esperando conferência agora.</div>}
+      {/* 5.11 (16/12/2026): o material baixado de OP cancelada ou devolvida */}
+      {!doTelecom && <PainelSobrasDeOp currentUser={currentUser} onMudou={() => fetchAll(true)} onContagem={setNSobras} />}
+      {!doTelecom && !loading && !oplsPendenciaAlmox.length && !oplsSanadas.length && nFabricacao === 0 && nSobras === 0 && <div className="acn-empty">Nada esperando conferência agora.</div>}
       </div>
 
       {/* ── Aba Fila: os kits ── */}

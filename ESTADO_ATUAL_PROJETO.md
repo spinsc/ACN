@@ -8,6 +8,7 @@
 **Publicado em 16/12**, com o OK do Matheus:
 
 - **Sem Controle de Qualidade** (este commit; PLANO_PCP Onda 8; **ainda não publicado até o OK do Matheus**): concluir a produção leva direto à etapa seguinte, a OS veicular também; aba, permissão, painel Checklist CQ, barra de etapas, Telecom, relatórios e manuais ajustados. **Depois de publicar, mover as OPs que estiverem em "Aguardando CQ"** (eram 6) à etapa seguinte, com "CQ retirado do fluxo" no histórico.
+- **Almoxarifado, item 5.11** (neste commit; SQL aplicado no banco): a sobra de OP cancelada ou devolvida ao PCP ou ao Comercial volta ao estoque pela aba "A conferir" (só Almoxarifado, Admin e gerentes). Ensaio de 15 conferências (desfeito), 28 de tela com dados inventados e gravações bloqueadas. Hoje nenhuma OP entra na lista; **ninguém usou no site com dado real.**
 - **PCP, 4.2** (`cafb0a1f`, publicado com o OK do Matheus; SQL aplicado no banco; **ninguém usou no site com dado real**): a Produção e a Instalação do Telecom devolvem ao PCP pela janela do Almoxarifado, com categoria e aviso, antes de começar, em produção e no retrabalho; "O carro não chegou" volta com o kit pronto (decisões dele). Manuais da Adaptação (foto 30 refeita) e do Telecom atualizados.
 - **PCP, Ondas 2 a 5 (parte)** (`PLANO_PCP.md`; publicado em `587b0a09`; **ninguém usou no site com dado real**):
   - `38a6ae9d` 2.1 e 2.2: "Jogar na BOM" não dobra e a porteira da BOM.
@@ -64,6 +65,7 @@
 
 ## 4. Alertas de banco / deploy
 
+- **Sobra de OP (16/12):** funções `estoque_sobras_de_op` e `estoque_sobra_decidir` aplicadas (desfazer: `supabase/sql/estoque_sobra_de_op_reverter.sql`, só antes de haver devolução em uso). A entrada usa o motivo `kiting` de propósito: é o que a baixa do kit conta.
 - **Banco (16/12, 4.2):** a trava da categoria de `op_devolucoes` passou a aceitar `carro_nao_chegou` e `peca_nao_instala` (`supabase/sql/pcp_devolucao_da_producao*.sql`).
 - **Banco (16/12, de madrugada):** funções `op_puxar_para_o_pcp` e `op_kit_comecou` e a categoria `pcp_corrigiu` em `op_devolucoes` aplicadas (`supabase/sql/pcp_puxar_de_volta*.sql`); checagem depois: CPU normal, sem timeout, 0 tabelas sem proteção.
 - **Banco:** colunas do motivo da espera e da "BOM por/em" (15/12) e a função `calendario_eventos_pcp` com o ramo no Calendário (16/12) aplicadas; 46 OPs esperavam o PCP na ligação, 5 há mais de 48 h úteis. `op_pendencia_marcar` (PCP 0.6) não existe.

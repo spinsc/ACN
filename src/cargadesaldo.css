@@ -30,3 +30,7 @@ html body .acn-ret-cab:not(#acn) { display: flex; flex-wrap: wrap; align-items: 
 .acn-ret-conta { font-weight: 400; font-size: 12px; color: var(--acn-muted); }
 .acn-ret-destino .acn-rolagem, .acn-ret-pessoas { margin: 0 12px 10px; }
 .acn-ret-pessoas { font-size: 12px; color: var(--acn-muted); }
+
+/* Sobra de OP cancelada ou devolvida (16/12/2026) */
+html body .modal-box.acn-modal-cadastro.acn-carga-jan.acn-sobra-jan { width: min(720px, 96vw); max-width: 720px; }
+html body .acn-sobra-jan input.acn-sobra-qtd { width: 110px; max-width: 100%; }

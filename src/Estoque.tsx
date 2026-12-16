@@ -2589,7 +2589,7 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
                               diz para qual OP ou setor o material foi */}
                           {m.motivo === MOTIVO.RETIRADA && m.retirado_por_nome
                             ? `retirada — ${m.retirado_por_nome}${m.vinculo_descricao ? ` → ${m.vinculo_descricao}` : ''}`
-                            : m.motivo === MOTIVO.KITING ? `kiting — ${m.vinculo_descricao || ''}`
+                            : m.motivo === MOTIVO.KITING ? `${m.tipo === 'entrada' ? 'voltou do kit' : 'kiting'} — ${m.vinculo_descricao || ''}`
                             : m.motivo === MOTIVO.CONTAGEM ? `contagem — ${m.criado_por_nome || ''}`
                             : m.motivo || ''}
                         </td>
