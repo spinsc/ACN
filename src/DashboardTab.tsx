@@ -1,5 +1,6 @@
 import { bancoMencoes as supabase } from './banco';
 import { intervaloVisivel } from './IntervaloVisivel';
+import { useFeriadosDoRelogio } from './FeriadosDoRelogio';
 import { medianaDosKits, desdeDoIndicadorDoAlmox } from './AlmoxFila';
 import { encerrarVerComo } from './VerComo';
 import React, { useState, useEffect, useRef } from 'react';
@@ -692,6 +693,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
   // 24/11/2026 (plano pessoa por ID, U4): a leitura abaixo roda na abertura E toda vez que a aba volta a ser vista (no máximo uma por 2 minutos): quem renomeia um
   // usuário no Admin leva o nome novo ao banco todo pelo ID, e a sessão que já estava aberta passa a usar o nome novo sem sair e entrar (o ID nunca muda).
   const ultimaLeituraDaSessao = useRef(0);
+  useFeriadosDoRelogio(!!currentUserProp?.id);   // 15/12/2026 (PCP 6.1): feriados e férias coletivas não contam no relógio de horas úteis
   useEffect(() => {
     if (!currentUserProp?.id) return;
     const reler = () => {

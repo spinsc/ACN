@@ -8,10 +8,11 @@
 import { useEffect, useState } from 'react';
 import { bancoGeral as supabase } from './banco';
 import { confirmar } from './Feedback';
+import { definirFeriadosDoRelogio } from './utils/horasUteis';
 import { Botao, Chips, Tag } from './Interface';
 import type { UsuarioLogado } from './UsuarioLogado';
 import {
-  ABRANGENCIAS, anosDosFeriados, diasDoFeriado, erroDoFeriado, feriadoParaGravar, feriadosDentroDoPeriodo, fimDoFeriado, textoDoPeriodo, tocaOAno,
+  ABRANGENCIAS, anosDosFeriados, conjuntoDeDias, diasDoFeriado, erroDoFeriado, feriadoParaGravar, feriadosDentroDoPeriodo, fimDoFeriado, textoDoPeriodo, tocaOAno,
   type FeriadoLinha, type FormFeriado,
 } from './FeriadosPeriodo';
 
@@ -33,6 +34,8 @@ export default function PainelFeriados({ currentUser }: { currentUser?: UsuarioL
     setCarregando(true);
     const { data, error } = await supabase.from('feriados').select('*').order('data');
     if (error) alert('Não foi possível carregar os feriados: ' + error.message);
+    // 15/12/2026 (PCP 6.1): o relógio de horas úteis desta sessão passa a conhecer o que acabou de ser cadastrado, sem esperar a leitura de 30 minutos (leitura recusada não mexe nele)
+    else definirFeriadosDoRelogio(conjuntoDeDias(data || []));
     setFeriados(data || []);
     setCarregando(false);
   };
