@@ -19,8 +19,12 @@ import { FabricacaoInternaEditor, gerarDemandasFabricacao, fabricacaoVazia, temF
 import { ModalDevolverOp } from './DevolverOp';
 import ModalConfigurarOp, { ModalLiberacaoParcialSerralheria } from './ConfigurarOp';
 import ModalSolicitarDesenvolvimento from './SolicitarDesenvolvimento';
-import { confirmar } from './Feedback';
+import { confirmar, mostrarAviso } from './Feedback';
 import { foiAvisado, obsAoAvisar, PENDENCIAS_DO_KIT } from './PendenciaSanadaPeloPcp';   // 14/12/2026
+import { criarTrava, rodarUmaVez } from './AlmoxarifadoSeguro';   // Onda 0 do PCP (15/12/2026): a mesma trava de "uma ação por vez" do Almoxarifado
+import { ETAPAS_DA_TRIAGEM, podeLiberarProducao, prontoParaEmbalagem as prontaParaEmbalagemDe, precisaDoPcp, desfechoDoKiting, fraseDaFalhaDeGravacao, fraseDoLoteQueParou } from './PcpSeguro';
+import { gravarSeAindaEstiver, gravarHistoricoDaOp, type RespostaDaGravacao, type LinhaDoHistorico } from './PcpSeguroDados';
+import { explicarErroDoBanco } from './ErroDoBanco';
 import { MenuAcoes, Botao, Faixa, Selo, Chips, diaBR, type Familia } from './Interface';
 import Icone from './Icone';
 import {
@@ -88,6 +92,9 @@ function DevolucaoDaOp({ resumo, mostrarMotivo }: { resumo?: ResumoDaDevolucao; 
   );
 }
 
+/** A janela de liberar o kiting: as unidades que ela atende (uma, ou as do lote que ainda estão na triagem) e o lote de onde vieram. */
+type ModalDoKiting = { ops: Opl[]; grupo: GrupoDeLote | null };
+
 export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [opls, setOpls] = useState<Opl[]>([]);
   const [oplsFalta, setOplsFalta] = useState<Opl[]>([]);
@@ -129,7 +136,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [lotesExpandidos, setLotesExpandidos] = useState<Record<string, boolean>>({});
   const [processandoLote, setProcessandoLote] = useState(false);
   // Liberar kiting abre esta janela: dá para pedir chicotes/serralheria junto
-  const [modalKiting, setModalKiting] = useState<Livre | null>(null);   // { ops, grupo? }
+  const [modalKiting, setModalKiting] = useState<ModalDoKiting | null>(null);
   const [fabKiting, setFabKiting] = useState<Livre>(fabricacaoVazia());
   const [liberandoKiting, setLiberandoKiting] = useState(false);
   // Controle de liberação parcial p/ Serralheria — Engenharia pode antecipar
@@ -152,20 +159,32 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // Etapa 7.52 (06/10/2026): leitura que falha não pode parecer "nenhuma OP em triagem" nem "nada em falta" (e a atualização de
   // 30 s que falha não pode esvaziar a tela): cada bloco só troca o que já tinha quando a leitura dele deu certo.
   const [erroLeitura, setErroLeitura] = useState('');
-  // 7.52: um clique duplo em "Liberar …" gravava duas vezes (duas linhas de histórico, dois avisos, duas reservas de estoque).
-  // Uma ação por vez, por OP e tipo.
-  const emAcao = useRef(new Set());
-  const umaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => async (...args: A) => {
-    if (emAcao.current.has(chave)) return;
-    emAcao.current.add(chave);
-    try { return await fn(...args); } finally { emAcao.current.delete(chave); }
+  // 7.52: um clique duplo em "Liberar …" gravava duas vezes (duas linhas de histórico, dois avisos, duas reservas de estoque). Uma ação por vez, por OP e tipo.
+  // Onda 0 do PCP (15/12/2026): é a mesma trava do Almoxarifado (AlmoxarifadoSeguro.ts), agora também nos três lotes e na reposição.
+  const trava = useRef(criarTrava());
+  const umaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => (...args: A) => rodarUmaVez(trava.current, chave, () => fn(...args));
+
+  // 0.4 (Onda 0 do PCP): o que a pessoa PRECISA ver não some sozinho em poucos segundos nem some atrás de outra janela. O erro vai como aviso vermelho; o que é longo ou pede conferência
+  // (o resumo de "faltou material e N pedidos foram abertos", a reserva que falhou) fica numa faixa fixa até o "Entendi".
+  const [avisosFixos, setAvisosFixos] = useState<{ id: number; tom: 'erro' | 'atencao'; texto: string }[]>([]);
+  const proximoAvisoFixo = useRef(0);
+  const avisarFixo = (tom: 'erro' | 'atencao', texto: string) => setAvisosFixos(l => [...l, { id: ++proximoAvisoFixo.current, tom, texto }]);
+  // gravação que não valeu: o banco recusou, ou a OP já não estava na etapa que a tela mostrava (então a lista estava velha)
+  const avisarFalhaDaGravacao = (r: RespostaDaGravacao, opl: { opl?: unknown }, descricao: string) => {
+    mostrarAviso(fraseDaFalhaDeGravacao(r.resultado, String(opl.opl), descricao, r.erro), 'erro');
+    if (r.resultado === 'mudou') fetchAll();
+  };
+  // o histórico não falha calado: a OP já mudou, então a falha não desfaz nada, mas a pessoa precisa saber
+  const avisarHistorico = async (linhas: LinhaDoHistorico[], oQueFoiFeito: string) => {
+    const motivo = await gravarHistoricoDaOp(linhas);
+    if (motivo) mostrarAviso(`${oQueFoiFeito}, mas o histórico de movimentação da OP não recebeu a linha: ${motivo}. Avise a TI se isso se repetir.`, 'erro');
   };
 
   const fetchAll = async (silent=false) => {
     if (!silent) setLoading(true);
     const [oplsRes, faltaRes, serralheriaRes, solicRes, devolRes] = await Promise.all([
       supabase.from('oples').select('*')
-        .in('status_geral', ['Em Espera PCP','Aguardando Almox','Kit OK - Aguardando PCP','Devolvida PCP','Retrabalho'])
+        .in('status_geral', [...ETAPAS_DA_TRIAGEM])
         .order('data_entrada', { ascending: false }),
       supabase.from('oples').select('id,opl,chassi,modelo,placa,tipo_projeto,status_geral,status_almox,obs_almox,responsavel_almox,data_kiting,fluxo_entrega,quantidade')
         .in('status_almox', ['Falta de Material','Liberado com Pendencia']),
@@ -176,7 +195,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       supabase.from('op_devolucoes').select('opl_id,opl,origem,destino,categoria,motivo,criado_em,criado_por_nome').eq('destino', 'pcp').order('criado_em', { ascending: false }).limit(2000),
     ]);
     const falhas = [oplsRes, faltaRes, serralheriaRes, solicRes, devolRes].map(r => r.error).filter(Boolean);
-    setErroLeitura(falhas.length ? falhas[0]!.message : '');
+    setErroLeitura(falhas.length ? explicarErroDoBanco(falhas[0]) : '');
     if (!oplsRes.error) { setOpls(oplsRes.data || []); lerCatalogoDasOps(oplsRes.data || []); }
     if (!faltaRes.error) setOplsFalta(faltaRes.data || []);
     carregarPendenciasAbertas();
@@ -197,7 +216,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const { data: itemRow, error: erroItem } = await supabase.from('cadastro_itens')
       .select('origem_producao,setor_fabricante').eq('id', sol.item_id).maybeSingle();
     // 7.52: sem ler o cadastro do item a solicitação ia sempre para Compras, mesmo quando o item é fabricado aqui dentro (OFI)
-    if (erroItem) { alert('Não foi possível ler o cadastro do item (' + erroItem.message + '). A solicitação não foi liberada.'); setLiberandoSolic(null); return; }
+    if (erroItem) { mostrarAviso('Não foi possível ler o cadastro do item (' + explicarErroDoBanco(erroItem) + '). A solicitação não foi liberada.', 'erro'); setLiberandoSolic(null); return; }
 
     if (itemRow?.origem_producao === 'interna' && itemRow?.setor_fabricante) {
       const { data: ofi, error } = await supabase.from('ofis').insert([{
@@ -209,12 +228,12 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
         vinculo_tipo: sol.vinculo_tipo, vinculo_id: sol.vinculo_id, vinculo_descricao: sol.vinculo_descricao,
         criado_por: sol.criado_por, criado_por_nome: sol.criado_por_nome,
       }]).select('id').single();
-      if (error) { alert('Erro ao criar OFI: ' + error.message); setLiberandoSolic(null); return; }
+      if (error) { mostrarAviso('Não foi possível criar a OFI: ' + explicarErroDoBanco(error), 'erro'); setLiberandoSolic(null); return; }
       const { error: erroSol } = await supabase.from('almoxarifado_solicitacoes_reposicao').update({
         status: 'Roteado OFI', ofi_id: ofi.id, liberado_por_nome: nome, liberado_em: agora,
       }).eq('id', sol.id);
       // 7.52: a OFI já nasceu; se a solicitação não for marcada, ela continua na fila e liberar de novo abriria uma segunda OFI
-      if (erroSol) alert('A OFI foi aberta, mas a solicitação não foi marcada como liberada (' + erroSol.message + '). NÃO libere de novo: abriria uma segunda OFI.');
+      if (erroSol) avisarFixo('erro', 'A OFI foi aberta, mas a solicitação não foi marcada como liberada (' + explicarErroDoBanco(erroSol) + '). NÃO libere de novo: abriria uma segunda OFI.');
     } else {
       const { data: pedido, error } = await supabase.from('pcp_pedidos_compra').insert([{
         numero_pedido: `PC-ALX-${Date.now()}`,
@@ -225,12 +244,12 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
         criado_por: sol.criado_por, criado_por_nome: sol.criado_por_nome, criado_por_setor: 'Almoxarifado',
         data_criacao: agora,
       }]).select('id').single();
-      if (error) { alert('Erro ao criar pedido de compra: ' + error.message); setLiberandoSolic(null); return; }
+      if (error) { mostrarAviso('Não foi possível criar o pedido de compra: ' + explicarErroDoBanco(error), 'erro'); setLiberandoSolic(null); return; }
       const { error: erroSol } = await supabase.from('almoxarifado_solicitacoes_reposicao').update({
         status: 'Roteado Compras', pedido_compra_id: pedido.id, liberado_por_nome: nome, liberado_em: agora,
       }).eq('id', sol.id);
       // 7.52: o pedido de compra já nasceu; liberar de novo abriria um segundo pedido
-      if (erroSol) alert('O pedido de compra foi aberto, mas a solicitação não foi marcada como liberada (' + erroSol.message + '). NÃO libere de novo: abriria um segundo pedido.');
+      if (erroSol) avisarFixo('erro', 'O pedido de compra foi aberto, mas a solicitação não foi marcada como liberada (' + explicarErroDoBanco(erroSol) + '). NÃO libere de novo: abriria um segundo pedido.');
     }
     setLiberandoSolic(null);
     fetchAll();
@@ -238,18 +257,22 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   const sanarPendenciaSerralheria = async (opl: Opl) => {
     setSanandoSerralheria(opl.id);
-    const agora = new Date().toISOString();
-    // 'Sanado' é o passo final da liberação parcial de BOM (ver SERRALHERIA_SANADO em FluxoEntrega.ts)
-    const { error: erroSan } = await supabase.from('oples').update({ serralheria_status: SERRALHERIA_SANADO }).eq('id', opl.id);
-    if (erroSan) { alert(`Não foi possível sanar a pendência de Serralheria da OP ${opl.opl}: ${erroSan.message}`); setSanandoSerralheria(null); return; }   // 7.52
-    await supabase.from('logs_movimentacao_opl').insert([{
-      opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
-      evento: `PCP sanou a pendência de Serralheria (serviço concluído e conferido).`,
-      status_anterior: opl.status_geral, status_novo: opl.status_geral,
-      usuario_nome: currentUser?.nome, data_hora: agora,
-    }]);
-    setSanandoSerralheria(null);
-    fetchAll();
+    try {
+      const agora = new Date().toISOString();
+      // 'Sanado' é o passo final da liberação parcial de BOM (ver SERRALHERIA_SANADO em FluxoEntrega.ts).
+      // 0.1 (Onda 0 do PCP): só vale se a Serralheria ainda está como a tela mostrava ("Concluido"); duas pessoas não sanam a mesma pendência
+      const r = await gravarSeAindaEstiver(opl, 'serralheria_status', opl.serralheria_status, { serralheria_status: SERRALHERIA_SANADO });
+      if (r.resultado !== 'gravou') { avisarFalhaDaGravacao(r, opl, `sanar a pendência de Serralheria da OP ${opl.opl}`); return; }   // 7.52
+      await avisarHistorico([{
+        opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
+        evento: `PCP sanou a pendência de Serralheria (serviço concluído e conferido).`,
+        status_anterior: opl.status_geral, status_novo: opl.status_geral,
+        usuario_nome: currentUser?.nome, data_hora: agora,
+      }], `A pendência de Serralheria da OP ${opl.opl} foi sanada`);
+      fetchAll();
+    } finally {
+      setSanandoSerralheria(null);
+    }
   };
 
   // ── Pendências de fabricação/compra que o PCP precisa liberar ─────────────
@@ -268,31 +291,33 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       .select('id,opl,cliente_nome,modelo,chassi,placa,status_geral,status_almox,pendencias_kit,quantidade,fluxo_entrega,tipo_projeto,itens_vendidos,envio_partes')
       .in('id', ids)
       .not('status_geral', 'in', '("Faturado","Faturado e Disponivel para Entrega","Cancelado")');
-    if (error) { setErroLeitura(error.message); return; }   // 7.52: fica o bloco que já estava na tela
+    if (error) { setErroLeitura(explicarErroDoBanco(error)); return; }   // 7.52: fica o bloco que já estava na tela
     // só as que realmente têm etapa faltando
     setOplsPendencia((data || []).filter(o => travaConclusaoProducao(mapa.get(String(o.id)) || [], o).length));
   };
 
+  // Onda 0 do PCP (15/12/2026), item 0.1: toda liberação só vale se a OP AINDA está na etapa que a tela mostrava e a linha devolvida é conferida (PcpSeguroDados.ts). Antes a tela dizia
+  // "liberada", reservava estoque e abria pedido mesmo quando outra pessoa já tinha movido, cancelado ou excluído a OP (o banco responde "ok, 0 linhas").
   const liberarProducao = async (opl: Opl) => {
     if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
     const tempoPcp = tempoDoPcp(opl);   // sem o tempo em que o kit esteve no Almoxarifado (RelogioDoPcp.ts)
-    const { error: erroLib } = await supabase.from('oples').update({
+    const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
       status_geral: 'Aguardando Inicio Producao',
       data_liberacao_pcp: agora,
       liberado_producao_por: currentUser?.nome,
       ...(tempoPcp != null ? { tempo_pcp_horas: tempoPcp } : {}),
-    }).eq('id', opl.id);
-    // 7.52: a gravação recusada seguia como se a OP tivesse ido para a Produção (WhatsApp enviado, linha sumindo só na tela)
-    if (erroLib) { alert(`Não foi possível liberar a OP ${opl.opl} para a Produção: ${erroLib.message}`); return; }
+    });
+    // 7.52: a gravação recusada seguia como se a OP tivesse ido para a Produção (linha sumindo só na tela)
+    if (r.resultado !== 'gravou') { avisarFalhaDaGravacao(r, opl, `liberar a OP ${opl.opl} para a Produção`); return; }
     logChange({ module: 'pcp', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
       oldRow: { status_geral: opl.status_geral }, newRow: { status_geral: 'Aguardando Inicio Producao' }, user: currentUser });
-    await supabase.from('logs_movimentacao_opl').insert([{
+    await avisarHistorico([{
       opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
       evento: `OP liberada para Producao por ${currentUser?.nome}`,
       status_anterior: opl.status_geral, status_novo: 'Aguardando Inicio Producao',
       usuario_nome: currentUser?.nome, data_hora: agora,
-    }]);
+    }], `A OP ${opl.opl} foi liberada para a Produção`);
     fetchAll();
   };
   const liberarProducaoUmaVez = (opl: Opl) => umaVez('producao-' + opl.id, liberarProducao)(opl);
@@ -305,50 +330,48 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
     const tempoPcp = tempoDoPcp(opl);   // sem o tempo em que o kit esteve no Almoxarifado (RelogioDoPcp.ts)
-    const { error: erroEmb } = await supabase.from('oples').update({
+    const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
       status_geral: STATUS_EMBALAGEM,
       data_liberacao_pcp: agora,
       liberado_producao_por: currentUser?.nome,
       ...(tempoPcp != null ? { tempo_pcp_horas: tempoPcp } : {}),
-    }).eq('id', opl.id);
-    if (erroEmb) { alert(`Não foi possível liberar a embalagem da OP ${opl.opl}: ${erroEmb.message}`); return; }   // 7.52
+    });
+    if (r.resultado !== 'gravou') { avisarFalhaDaGravacao(r, opl, `liberar a embalagem da OP ${opl.opl}`); return; }   // 7.52
     logChange({ module: 'pcp', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
       oldRow: { status_geral: opl.status_geral }, newRow: { status_geral: STATUS_EMBALAGEM }, user: currentUser });
-    await supabase.from('logs_movimentacao_opl').insert([{
+    await avisarHistorico([{
       opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
       evento: `OP de envio liberada para embalagem no Almoxarifado por ${currentUser?.nome}`,
       status_anterior: opl.status_geral, status_novo: STATUS_EMBALAGEM,
       usuario_nome: currentUser?.nome, data_hora: agora,
-    }]);
+    }], `A embalagem da OP ${opl.opl} foi liberada`);
     fetchAll();
   };
   const liberarEmbalagemUmaVez = (opl: Opl) => umaVez('embalagem-' + opl.id, liberarEmbalagem)(opl);
 
   const liberarEmbalagemLote = async (grupo: GrupoDeLote) => {
     const pendentes = grupo.irmaos.filter((o: Opl) => prontoParaEmbalagem(o));
-    if (pendentes.length === 0) { alert('Nenhuma unidade de envio deste lote está pronta para embalagem.'); return; }
+    if (pendentes.length === 0) { mostrarAviso('Nenhuma unidade de envio deste lote está pronta para embalagem.', 'atencao'); return; }
     if (await barradaPorPausa(pendentes)) return;
     if (!await confirmar(`Liberar embalagem de ${pendentes.length} unidade(s) de ${grupo.base}?`)) return;
     setProcessandoLote(true);
     const agora = new Date().toISOString();
     try {
-      // 7.52: para na primeira que não grava; histórico e WhatsApp valem só para as que gravaram
-      const liberadas = [];
+      // 7.52: para na primeira que não grava; histórico vale só para as que gravaram
+      const liberadas: Opl[] = [];
       for (const opl of pendentes) {
-        const { error } = await supabase.from('oples').update({
+        const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
           status_geral: STATUS_EMBALAGEM, data_liberacao_pcp: agora, liberado_producao_por: currentUser?.nome,
-        }).eq('id', opl.id);
-        if (error) { alert(`Não foi possível liberar a embalagem da OP ${opl.opl}: ${error.message}\n\nO lote parou aqui: ${liberadas.length} unidade(s) foram liberadas e as demais continuam como estavam.`); break; }
+        });
+        if (r.resultado !== 'gravou') { mostrarAviso(fraseDoLoteQueParou(String(opl.opl), r.resultado, r.erro, liberadas.length, 'foram liberadas para a embalagem'), 'erro'); break; }
         liberadas.push(opl);
       }
-      if (liberadas.length) {
-      await supabase.from('logs_movimentacao_opl').insert(liberadas.map(opl => ({
+      await avisarHistorico(liberadas.map(opl => ({
         opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
         evento: `OP de envio liberada para embalagem em lote (${liberadas.length} OPs do grupo ${grupo.base}) por ${currentUser?.nome}.`,
         status_anterior: opl.status_geral, status_novo: STATUS_EMBALAGEM,
         usuario_nome: currentUser?.nome, data_hora: agora,
-      })));
-      }
+      })), 'As unidades foram liberadas para a embalagem');
     } finally {
       setProcessandoLote(false);
       fetchAll();
@@ -362,32 +385,34 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const fmtDt = (d: unknown) => diaBR(d);
   const fmtDtHr = (d: unknown) => d ? new Date(d as string).toLocaleString('pt-BR') : '—';
 
-  const liberarAlmox = async (opl: Opl) => {
-    if (await barradaPorPausa([opl])) return;
+  const liberarAlmox = async (opl: Opl): Promise<boolean> => {
+    if (await barradaPorPausa([opl])) return false;
     const agora = new Date().toISOString();
-    const { error: erroAlm } = await supabase.from('oples').update({
+    const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
       status_geral: 'Aguardando Almox',
       data_liberacao_pcp: agora,
       liberado_producao_por: currentUser?.nome,
-    }).eq('id', opl.id);
-    // 7.52: a gravação recusada seguia: o material era RESERVADO para uma OP que não saiu do PCP e o Almoxarifado era avisado
-    if (erroAlm) { alert(`Não foi possível liberar a OP ${opl.opl} para o Kiting: ${erroAlm.message}`); return false; }
+    });
+    // 7.52: a gravação recusada seguia: o material era RESERVADO para uma OP que não saiu do PCP e o Almoxarifado era avisado.
+    // 0.1 (Onda 0 do PCP): vale também para a OP que já não está na etapa da tela (outra pessoa a moveu): nada é reservado nem pedido
+    if (r.resultado !== 'gravou') { avisarFalhaDaGravacao(r, opl, `liberar a OP ${opl.opl} para o Kiting`); return false; }
     logChange({ module: 'pcp', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
       oldRow: { status_geral: opl.status_geral }, newRow: { status_geral: 'Aguardando Almox' }, user: currentUser });
-    await supabase.from('logs_movimentacao_opl').insert([{
+    await avisarHistorico([{
       opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
       evento: `Liberado para Kiting — Almoxarifado. PCP: ${currentUser?.nome}`,
       status_anterior: opl.status_geral, status_novo: 'Aguardando Almox',
       usuario_nome: currentUser?.nome, data_hora: agora,
-    }]);
+    }], `A OP ${opl.opl} foi liberada para o Kiting`);
     // A partir daqui o material daquela OP tem dono: reserva o que estiver sob
     // controle de estoque. Não mexe no saldo — mexe no disponível, para a
     // próxima OP não contar com a mesma peça (regra do usuário em 25/09/2026).
-    const res = await reservarParaOp({ oplId: opl.id, currentUser });
-    if (res?.erro) alert('A OP foi liberada, mas a reserva de estoque falhou: ' + res.erro);
-    else if (res?.pedidos?.length) alert(textoPedidosDaReserva(res.pedidos));
+    // a OP já saiu do PCP: se a reserva LANÇAR uma exceção (e não só devolver `erro`), ela vira o aviso de reserva e a liberação continua valendo
+    const res = await reservarParaOp({ oplId: opl.id, currentUser }).catch((e: unknown) => ({ erro: explicarErroDoBanco(e), pedidos: [], falhasPedidos: [] }));
+    if (res?.erro) mostrarAviso('A OP foi liberada, mas a reserva de estoque falhou: ' + res.erro, 'erro');
+    else if (res?.pedidos?.length) avisarFixo('atencao', textoPedidosDaReserva(res.pedidos));
     // 7.x do Estoque (15/10/2026): o pedido do que faltava que não pôde ser aberto era omitido, e a OP seguia achando que estava tudo pedido
-    if (res?.falhasPedidos?.length) alert(textoFalhasDosPedidos(res.falhasPedidos));
+    if (res?.falhasPedidos?.length) avisarFixo('erro', textoFalhasDosPedidos(res.falhasPedidos));
     fetchAll();
     return true;
   };
@@ -406,15 +431,16 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [sugestaoFab, setSugestaoFab] = useState<Livre | null>(null);
   const [fabPedidos, setFabPedidos] = useState(new Set());
   const [pinturaKiting, setPinturaKiting] = useState({ pintura: false, pintura_tipo: '' });
-  const abrirKiting = async (ops: Opl[], grupo: unknown = null) => {
-    if (!ops.length) { alert('Nenhuma unidade deste lote esta aguardando liberacao de kiting.'); return; }
+  const [procurandoFab, setProcurandoFab] = useState(false);   // 0.3 (Onda 0 do PCP): a sugestão do que se fabrica aqui chega depois de a janela abrir
+  const abrirKiting = async (ops: Opl[], grupo: GrupoDeLote | null = null) => {
+    if (!ops.length) { mostrarAviso('Nenhuma unidade deste lote está aguardando a liberação do kiting.', 'atencao'); return; }
     if (await barradaPorPausa(ops)) return;
     // Etapa 18e (13/10/2026): a BOM agora é do PCP (a Engenharia não entrega mais a OP pronta): sem ela o kiting não tem o que reservar nem o que separar
     const semBom = ops.filter((o: Opl) => o.status_bom !== 'BOM Liberado');
     if (semBom.length) {
-      alert(ops.length === 1
+      mostrarAviso(ops.length === 1
         ? 'Configure a OP antes de liberar o kiting: feche a BOM (estrutura, perguntas do carro e lista de material) no botão CONFIGURAR.'
-        : `Configure as OPs antes de liberar o kiting. Estas ainda não têm BOM:\n\n${semBom.slice(0, 10).map((o: Opl) => '• ' + o.opl).join('\n')}${semBom.length > 10 ? `\n… e mais ${semBom.length - 10}` : ''}\n\nUse CONFIGURAR EM LOTE.`);
+        : `Configure as OPs antes de liberar o kiting. Estas ainda não têm BOM:\n\n${semBom.slice(0, 10).map((o: Opl) => '• ' + o.opl).join('\n')}${semBom.length > 10 ? `\n… e mais ${semBom.length - 10}` : ''}\n\nUse CONFIGURAR EM LOTE.`, 'atencao');
       return;
     }
     setFabKiting(fabricacaoVazia());
@@ -422,8 +448,13 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     setFabPedidos(new Set());
     setPinturaKiting({ pintura: false, pintura_tipo: '' });
     setModalKiting({ ops, grupo });
-    const { achados, origem } = await sugerirFabricacao(ops);
-    if (achados.length) setSugestaoFab({ achados, origem });
+    setProcurandoFab(true);
+    try {
+      const { achados, origem } = await sugerirFabricacao(ops);
+      if (achados.length) setSugestaoFab({ achados, origem });
+    } finally {
+      setProcurandoFab(false);
+    }
   };
 
   // Marcar/desmarcar sugestões: entram ou saem da lista de fabricação, sem mexer no que a pessoa
@@ -472,111 +503,121 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const { ops, grupo } = modalKiting!;
     if (liberandoKiting) return;   // 7.52: clique duplo
     setLiberandoKiting(true);
+    // 0.3 (Onda 0 do PCP): a janela só fecha quando TODAS as unidades saíram; se a liberação falhou (ou o lote parou no meio) ela fica aberta com o que falta e o que foi marcado, para repetir.
+    // A demanda de fabricação só nasce para as unidades que SAÍRAM (antes nascia para todas, e a janela fechava mesmo com a liberação recusada).
+    let desfecho = { fechar: false, restantes: [] as Opl[] };
     try {
-      const liberou = grupo ? await liberarKitingLote(grupo, true) : await liberarAlmox(ops[0]);
-      // 7.52: se a liberação não gravou, não abre demanda de fabricação e a janela fica aberta para tentar de novo
-      if (!liberou) { setLiberandoKiting(false); return; }
+      let liberadas: Opl[] = [];
+      let puladas: Opl[] = [];
+      if (grupo) ({ liberadas, puladas } = await liberarKitingLote(grupo, true));
+      else if (await liberarAlmox(ops[0])) liberadas = [ops[0]];
+      desfecho = desfechoDoKiting(ops, liberadas, puladas);
+      if (!liberadas.length) return;   // 7.52: se a liberação não gravou, não abre demanda de fabricação e a janela fica aberta para tentar de novo
       if (temFabricacao(fabKiting)) {
-        const { criadas, falhas } = await gerarDemandasFabricacao({ valor: fabKiting, ops, origem: 'pcp_kiting', currentUser, pintura: pinturaKiting });
-        if (criadas.length) await supabase.from('logs_movimentacao_opl').insert(ops.map((opl: Opl) => ({
+        const { criadas, falhas } = await gerarDemandasFabricacao({ valor: fabKiting, ops: liberadas, origem: 'pcp_kiting', currentUser, pintura: pinturaKiting });
+        if (criadas.length) await avisarHistorico(liberadas.map((opl: Opl) => ({
           opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
           evento: `Demanda de fabricação aberta na liberação do kiting: ${criadas.join(', ')}.`,
           status_anterior: 'Aguardando Almox', status_novo: 'Aguardando Almox',
           usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
-        })));
-        if (falhas.length) alert('Kiting liberado, mas não foi possível abrir a demanda de fabricação:\n' + falhas.join('\n'));
+        })), 'A demanda de fabricação foi aberta');
+        if (falhas.length) avisarFixo('erro', 'Kiting liberado, mas não foi possível abrir a demanda de fabricação:\n' + falhas.join('\n'));
       }
+    } catch (e) {
+      mostrarAviso('Não foi possível concluir a liberação do kiting: ' + explicarErroDoBanco(e) + '\n\nConfira a lista: parte das unidades pode ter sido liberada.', 'erro');
     } finally {
       setLiberandoKiting(false);
-      setModalKiting(null);
+      if (desfecho.fechar) setModalKiting(null);
+      else if (desfecho.restantes.length && desfecho.restantes.length < ops.length) {
+        // o lote parou no meio: a janela segue com as unidades que faltam (as que saíram não entram de novo nem recebem outra demanda)
+        setModalKiting(m => m && { ...m, ops: desfecho.restantes, grupo: m.grupo ? { ...m.grupo, irmaos: desfecho.restantes } : m.grupo });
+      }
       fetchAll();
     }
   });
 
-  const liberarKitingLote = async (grupo: GrupoDeLote, jaConfirmado = false) => {
+  /** Libera o kiting das unidades do lote que ainda estão na triagem. Devolve as que SAÍRAM (a janela do kiting e a demanda de fabricação dependem disto) e as PULADAS (outra pessoa já as moveu). */
+  const liberarKitingLote = async (grupo: GrupoDeLote, jaConfirmado = false): Promise<{ liberadas: Opl[]; puladas: Opl[] }> => {
     const pendentes = grupo.irmaos.filter((o: Opl) => o.status_geral === 'Em Espera PCP');
-    if (pendentes.length === 0) { alert('Nenhuma unidade deste lote esta aguardando liberacao de kiting.'); return; }
-    if (await barradaPorPausa(pendentes)) return;
-    if (!jaConfirmado && !await confirmar(`Liberar kiting (Almoxarifado) para ${pendentes.length} unidade(s) de ${grupo.base}?`)) return;
+    if (pendentes.length === 0) { mostrarAviso('Nenhuma unidade deste lote está aguardando a liberação do kiting.', 'atencao'); return { liberadas: [], puladas: [] }; }
+    if (await barradaPorPausa(pendentes)) return { liberadas: [], puladas: [] };
+    if (!jaConfirmado && !await confirmar(`Liberar kiting (Almoxarifado) para ${pendentes.length} unidade(s) de ${grupo.base}?`)) return { liberadas: [], puladas: [] };
     setProcessandoLote(true);
     const agora = new Date().toISOString();
-    let liberouAlguma = false;
+    const liberadas: Opl[] = [];
+    const puladas: Opl[] = [];
     try {
       const falhasReserva: string[] = [], pedidosDoLote: string[] = [], falhasPedidosLote: string[] = [];
-      // 7.52: para na primeira que não grava; reserva, histórico e WhatsApp valem só para as que gravaram
-      const liberadas = [];
+      // 7.52: para na primeira que o banco recusa; reserva e histórico valem só para as que gravaram.
+      // A unidade que outra pessoa já moveu (a lista estava velha) é PULADA e as demais seguem: a janela do kiting guarda as unidades que ela abriu e pararia sempre na mesma.
       for (const opl of pendentes) {
-        const { error: erroKit } = await supabase.from('oples').update({
+        const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
           status_geral: 'Aguardando Almox',
           data_liberacao_pcp: agora,
           liberado_producao_por: currentUser?.nome,
-        }).eq('id', opl.id);
-        if (erroKit) { alert(`Não foi possível liberar a OP ${opl.opl} para o Kiting: ${erroKit.message}\n\nO lote parou aqui: ${liberadas.length} unidade(s) foram liberadas e as demais continuam como estavam.`); break; }
+        });
+        if (r.resultado === 'mudou') { puladas.push(opl); continue; }
+        if (r.resultado === 'erro') { mostrarAviso(fraseDoLoteQueParou(String(opl.opl), r.resultado, r.erro, liberadas.length, 'foram liberadas para o Kiting'), 'erro'); break; }
         liberadas.push(opl);
         // mesma reserva da liberação individual — o lote não pode ser um
         // caminho por onde o material escapa sem dono
-        const res = await reservarParaOp({ oplId: opl.id, currentUser });
+        const res = await reservarParaOp({ oplId: opl.id, currentUser }).catch((e: unknown) => ({ erro: explicarErroDoBanco(e), pedidos: [], falhasPedidos: [] }));   // exceção na reserva não derruba o lote: a OP já saiu
         if (res?.erro) falhasReserva.push(`${opl.opl}: ${res.erro}`);
         (res?.pedidos || []).forEach(p => pedidosDoLote.push(`${opl.opl} — ${p.nome}: ${p.quantidade}`));
         (res?.falhasPedidos || []).forEach(f => falhasPedidosLote.push(`${opl.opl} — ${f}`));   // 7.x do Estoque: pedido que não abriu
       }
-      // num lote de 90 carros isso pode ser muita linha: resume em vez de
-      // despejar um alerta por OP
+      if (puladas.length) mostrarAviso(`Não foi possível liberar ${puladas.length} unidade(s): mudaram de etapa desde que a lista foi atualizada, ou foram canceladas, pausadas ou excluídas (${puladas.slice(0, 8).map(o => o.opl).join(', ')}${puladas.length > 8 ? ', …' : ''}). Nada foi gravado nelas; as demais seguiram.`, 'erro');
+      // num lote de 90 carros isso pode ser muita linha: resume em vez de despejar um aviso por OP; fica na faixa fixa até o "Entendi" (0.4)
       if (pedidosDoLote.length) {
-        alert(`Faltou material e ${pedidosDoLote.length} pedido(s) foram abertos sozinhos:\n\n`
+        avisarFixo('atencao', `Faltou material e ${pedidosDoLote.length} pedido(s) foram abertos sozinhos:\n\n`
           + pedidosDoLote.slice(0, 15).join('\n')
           + (pedidosDoLote.length > 15 ? `\n… e mais ${pedidosDoLote.length - 15}.` : '')
           + `\n\nAcompanhe pelo Compras ou pelo setor que fabrica.`);
       }
       if (falhasReserva.length) {
-        alert(`As OPs foram liberadas, mas a reserva de estoque falhou em:\n${falhasReserva.join('\n')}`);
+        avisarFixo('erro', `As OPs foram liberadas, mas a reserva de estoque falhou em:\n${falhasReserva.join('\n')}`);
       }
-      if (falhasPedidosLote.length) alert(textoFalhasDosPedidos(falhasPedidosLote.slice(0, 15)) + (falhasPedidosLote.length > 15 ? `\n… e mais ${falhasPedidosLote.length - 15}.` : ''));
-      if (liberadas.length) {
-        await supabase.from('logs_movimentacao_opl').insert(liberadas.map(opl => ({
-          opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
-          evento: `Liberado para Kiting em lote (${liberadas.length} OPs do grupo ${grupo.base}). PCP: ${currentUser?.nome}.`,
-          status_anterior: opl.status_geral, status_novo: 'Aguardando Almox',
-          usuario_nome: currentUser?.nome, data_hora: agora,
-        })));
-      }
-      liberouAlguma = liberadas.length > 0;
+      if (falhasPedidosLote.length) avisarFixo('erro', textoFalhasDosPedidos(falhasPedidosLote.slice(0, 15)) + (falhasPedidosLote.length > 15 ? `\n… e mais ${falhasPedidosLote.length - 15}.` : ''));
+      await avisarHistorico(liberadas.map(opl => ({
+        opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
+        evento: `Liberado para Kiting em lote (${liberadas.length} OPs do grupo ${grupo.base}). PCP: ${currentUser?.nome}.`,
+        status_anterior: opl.status_geral, status_novo: 'Aguardando Almox',
+        usuario_nome: currentUser?.nome, data_hora: agora,
+      })), 'As unidades foram liberadas para o Kiting');
     } finally {
       setProcessandoLote(false);
       fetchAll();
     }
-    return liberouAlguma;
+    return { liberadas, puladas };
   };
 
   const liberarProducaoLote = async (grupo: GrupoDeLote) => {
     const pendentes = grupo.irmaos.filter((o: Opl) => podeLiberar(o));
-    if (pendentes.length === 0) { alert('Nenhuma unidade deste lote esta pronta para liberar producao (falta kit).'); return; }
+    if (pendentes.length === 0) { mostrarAviso('Nenhuma unidade deste lote está pronta para liberar a produção (falta o kit).', 'atencao'); return; }
     if (await barradaPorPausa(pendentes)) return;
-    if (!await confirmar(`Liberar producao para ${pendentes.length} unidade(s) de ${grupo.base}?`)) return;
+    if (!await confirmar(`Liberar produção para ${pendentes.length} unidade(s) de ${grupo.base}?`)) return;
     setProcessandoLote(true);
     const agora = new Date().toISOString();
     try {
-      // 7.52: para na primeira que não grava; histórico e WhatsApp valem só para as que gravaram
-      const liberadas = [];
+      // 7.52: para na primeira que não grava; histórico vale só para as que gravaram
+      const liberadas: Opl[] = [];
       for (const opl of pendentes) {
         const tempoPcp = tempoDoPcp(opl);   // sem o tempo em que o kit esteve no Almoxarifado (RelogioDoPcp.ts)
-        const { error } = await supabase.from('oples').update({
+        const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
           status_geral: 'Aguardando Inicio Producao',
           data_liberacao_pcp: agora,
           liberado_producao_por: currentUser?.nome,
           ...(tempoPcp != null ? { tempo_pcp_horas: tempoPcp } : {}),
-        }).eq('id', opl.id);
-        if (error) { alert(`Não foi possível liberar a OP ${opl.opl} para a Produção: ${error.message}\n\nO lote parou aqui: ${liberadas.length} unidade(s) foram liberadas e as demais continuam como estavam.`); break; }
+        });
+        if (r.resultado !== 'gravou') { mostrarAviso(fraseDoLoteQueParou(String(opl.opl), r.resultado, r.erro, liberadas.length, 'foram liberadas para a Produção'), 'erro'); break; }
         liberadas.push(opl);
       }
-      if (liberadas.length) {
-      await supabase.from('logs_movimentacao_opl').insert(liberadas.map(opl => ({
+      await avisarHistorico(liberadas.map(opl => ({
         opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
         evento: `OP liberada para Producao em lote (${liberadas.length} OPs do grupo ${grupo.base}) por ${currentUser?.nome}.`,
         status_anterior: opl.status_geral, status_novo: 'Aguardando Inicio Producao',
         usuario_nome: currentUser?.nome, data_hora: agora,
-      })));
-      }
+      })), 'As unidades foram liberadas para a Produção');
     } finally {
       setProcessandoLote(false);
       fetchAll();
@@ -590,14 +631,14 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const agora = new Date();
     const { data: gravadas, error: erroSanar } = await supabase.from('oples').update({ obs_almox: obsAoAvisar(opl.obs_almox, currentUser?.nome, agora) })
       .eq('id', opl.id).in('status_almox', PENDENCIAS_DO_KIT).select('id');
-    if (erroSanar) { alert(`Não foi possível avisar o Almoxarifado sobre a OP ${opl.opl}: ${erroSanar.message}`); return; }   // 7.52
-    if (!gravadas?.length) { alert(`A OP ${opl.opl} mudou enquanto a tela estava aberta: nada foi gravado. A lista foi atualizada.`); fetchAll(); return; }
-    await supabase.from('logs_movimentacao_opl').insert([{
+    if (erroSanar) { mostrarAviso(`Não foi possível avisar o Almoxarifado sobre a OP ${opl.opl}: ${explicarErroDoBanco(erroSanar)}`, 'erro'); return; }   // 7.52
+    if (!gravadas?.length) { mostrarAviso(`A OP ${opl.opl} mudou enquanto a tela estava aberta: nada foi gravado. A lista foi atualizada.`, 'erro'); fetchAll(); return; }
+    await avisarHistorico([{
       opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
       evento: `Pendencia/falta de material sanada: Almoxarifado avisado para fechar o kit. PCP: ${currentUser?.nome}`,
       status_anterior: opl.status_geral, status_novo: opl.status_geral,
       usuario_nome: currentUser?.nome, data_hora: agora.toISOString(),
-    }]);
+    }], `O Almoxarifado foi avisado sobre a OP ${opl.opl}`);
     fetchAll();
   };
   const sanarPendenciaPCPUmaVez = (opl: Opl) => umaVez('sanar-' + opl.id, sanarPendenciaPCP)(opl);
@@ -613,13 +654,11 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // campo Fluxo de Entrega tiver ficado em branco. Sem isso, unidades do mesmo lote
   // se dividiam entre produção e envio conforme o campo estivesse preenchido ou não.
   const ehEnvio = (o: Opl) => soEnvio(fluxoEfetivo(o.tipo_projeto, o.fluxo_entrega));
-  const podeLiberar = (o: Opl) =>
-    !ehEnvio(o) && (
-      o.status_geral === 'Kit OK - Aguardando PCP' ||         // Almox liberou 100%
-      o.status_almox === 'Liberado com Pendencia'             // Almox liberou c/ pendência
-    );
+  // Onda 0 do PCP (0.5): a regra mora em PcpSeguro.ts. Kit 100% = "Kit OK - Aguardando PCP"; com pendência = a OP segue na fila do Almoxarifado. A marca "Liberado com Pendencia" que sobrou
+  // numa OP devolvida ao PCP (ou em retrabalho) não dá mais o botão de liberar a produção.
+  const podeLiberar = (o: Opl) => podeLiberarProducao(o, ehEnvio(o));
   // OP de envio que o Almoxarifado devolveu como "Kit OK": segue para a embalagem
-  const prontoParaEmbalagem = (o: Opl) => ehEnvio(o) && o.status_geral === 'Kit OK - Aguardando PCP';
+  const prontoParaEmbalagem = (o: Opl) => prontaParaEmbalagemDe(o, ehEnvio(o));
 
   // Criterio unico de "nao tem linha de producao": vale o fluxo_entrega quando
   // estiver preenchido. O casamento por texto do tipo_projeto (criterio antigo,
@@ -639,7 +678,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const nPendenciasLiberar = oplsPendencia.filter(pcpLibera).length;
   const enviosDiretos = opls.filter(isEnvioDireto);
   const nEnvioEmbalar = enviosDiretos.filter(prontoParaEmbalagem).length;
-  const nTriagemAgir = opls.filter(o => o.status_geral === 'Em Espera PCP' || podeLiberar(o) || prontoParaEmbalagem(o)).length;
+  const nTriagemAgir = opls.filter(o => precisaDoPcp(o, ehEnvio(o))).length;
   const temBlocoDeAlerta = oplsFalta.length + solicitacoesAlmox.length + oplsSerralheria.length + oplsPendencia.length + enviosDiretos.length > 0;
   // bloco que só acompanha abre recolhido; se passar a pedir ação, o className muda e ele abre sozinho
   const classeBloco = (temAcao: boolean) => 'sec-card' + (temAcao ? '' : ' sec-collapsed');
@@ -681,6 +720,13 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
           </Faixa>
         </div>
       )}
+      {avisosFixos.map(a => (
+        <div key={a.id} className="acn-pcp-espaco" data-teste="aviso-fixo">
+          <Faixa tom={a.tom} acao={<Botao pequeno onClick={() => setAvisosFixos(l => l.filter(x => x.id !== a.id))}>Entendi</Botao>}>
+            {a.texto.split('\n').map((linha, i) => <div key={i}>{linha || '\u00A0'}</div>)}
+          </Faixa>
+        </div>
+      ))}
       {temBlocoDeAlerta && (
         <div data-pcp-faixa className="acn-pcp-espaco">
           <div className="acn-quadro-titulo">O que pede o PCP agora</div>
@@ -884,17 +930,17 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                 </Botao>
                               )}
                               {qtdEspera > 0 && (
-                                <Botao variante="primario" pequeno icone={mdiPackageVariantClosed} disabled={processandoLote} title="Libera o kiting de todas as unidades que ainda estão na triagem" onClick={()=>abrirKiting(irmaos.filter(x => x.status_geral === 'Em Espera PCP'), item)}>
+                                <Botao variante="primario" pequeno icone={mdiPackageVariantClosed} disabled={processandoLote} title="Libera o kiting de todas as unidades que ainda estão na triagem" onClick={()=>abrirKiting(irmaos.filter(x => x.status_geral === 'Em Espera PCP'), item as GrupoDeLote)}>
                                   KITING ({qtdEspera})
                                 </Botao>
                               )}
                               {qtdProntoProducao > 0 && (
-                                <Botao variante="primario" pequeno icone={mdiFactory} disabled={processandoLote} title="Libera a produção de todas as unidades do lote que estão prontas" onClick={()=>liberarProducaoLote(item as GrupoDeLote)}>
+                                <Botao variante="primario" pequeno icone={mdiFactory} disabled={processandoLote} title="Libera a produção de todas as unidades do lote que estão prontas" onClick={()=>umaVez('lote-producao-' + (item as GrupoDeLote).base, liberarProducaoLote)(item as GrupoDeLote)}>
                                   PRODUÇÃO ({qtdProntoProducao})
                                 </Botao>
                               )}
                               {qtdProntoEmbalagem > 0 && (
-                                <Botao variante="primario" pequeno icone={mdiPackageVariantClosed} disabled={processandoLote} title="Libera a embalagem de todas as unidades do lote que estão prontas" onClick={()=>liberarEmbalagemLote(item as GrupoDeLote)}>
+                                <Botao variante="primario" pequeno icone={mdiPackageVariantClosed} disabled={processandoLote} title="Libera a embalagem de todas as unidades do lote que estão prontas" onClick={()=>umaVez('lote-embalagem-' + (item as GrupoDeLote).base, liberarEmbalagemLote)(item as GrupoDeLote)}>
                                   EMBALAGEM ({qtdProntoEmbalagem})
                                 </Botao>
                               )}
@@ -982,7 +1028,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   <div className="acn-ajuda">Solicitado por {sol.criado_por_nome || '—'}</div>
                 </div>
                 <Botao variante="primario" pequeno icone={liberandoSolic === sol.id ? undefined : mdiCheckCircleOutline}
-                  onClick={() => liberarSolicitacaoAlmox(sol)} disabled={liberandoSolic === sol.id}>
+                  onClick={() => umaVez('solicitacao-' + sol.id, liberarSolicitacaoAlmox)(sol)} disabled={liberandoSolic === sol.id}>
                   {liberandoSolic === sol.id ? '...' : 'Liberar'}
                 </Botao>
               </div>
@@ -1003,6 +1049,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
               <div className="acn-ajuda">
                 {modalKiting.ops.length > 1 ? `${modalKiting.ops.length} unidades vão` : 'A OP vai'} para o Almoxarifado separar o kit.
               </div>
+              {procurandoFab && !sugestaoFab && <div className="acn-ajuda" data-teste="procurando-fabricacao">Procurando o que desta OP é fabricado aqui dentro…</div>}
               {sugestaoFab && (
                 <div className="acn-quadro">
                   <div className="acn-quadro-titulo">
@@ -1098,7 +1145,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                         <div className="acn-acoes-linha">
                           {o.serralheria_status==='Concluido' ? (
                             <Botao variante="primario" pequeno icone={sanandoSerralheria===o.id ? undefined : mdiCheckCircleOutline} disabled={sanandoSerralheria===o.id}
-                              onClick={()=>sanarPendenciaSerralheria(o)}>
+                              onClick={()=>umaVez('serralheria-' + o.id, sanarPendenciaSerralheria)(o)}>
                               {sanandoSerralheria===o.id ? '...' : 'SANAR PENDÊNCIA'}
                             </Botao>
                           ) : (

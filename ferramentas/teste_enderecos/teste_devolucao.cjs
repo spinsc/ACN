@@ -104,6 +104,8 @@ const tudoDe = (t, re) => gravadas(t, re).map(corpo).flatMap(c => (Array.isArray
     const urlPatch = patch ? desc(patch.url) : '';
     confere('volta a OP ao PCP sem a BOM e com o motivo e a categoria', pc.status_geral === 'Em Espera PCP' && pc.status_bom === null && /^Almoxarifado: \[Item faltando na lista\] ZZ falta o parafuso 305/.test(pc.obs_devolucao_pcp || ''), pc);
     confere('NÃO recomeça a data de chegada ao PCP (a original fica)', !('data_chegada_pcp' in pc), pc);
+    // Onda 0 do PCP (15/12/2026, 0.5): a marca do kit antigo sai (senão a OP volta à triagem ainda "Liberado com Pendencia"); a conferência salva do kit NÃO se apaga
+    confere('limpa a marca do kit antigo (status_almox e o texto do Almoxarifado) e não apaga a conferência salva', pc.status_almox === null && pc.obs_almox === null && !('kit_conferencia' in pc), pc);
     confere('só vale se a OP ainda está na etapa que a tela mostrava', /status_geral=eq\.Aguardando Almox/.test(urlPatch) && /id=eq\./.test(urlPatch), urlPatch);
     const reg = tudoDe(t, /\/rest\/v1\/op_devolucoes/)[0] || {};
     confere('registra a devolução com categoria, origem e veículo', reg.categoria === 'item_faltando' && reg.destino === 'pcp' && reg.origem === 'Almoxarifado' && reg.opl === 'A9791.2612' && reg.veiculo === 'ZZ RANGER' && /parafuso/.test(reg.motivo), reg);

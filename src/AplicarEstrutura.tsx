@@ -257,7 +257,7 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
               sai da lista de separação e entra o conteúdo dele, marcado "do CONJUNTO ELETRICO". Quem recebe as linhas
               também recebe os ids do conjunto para tirar a linha dele da BOM (as OPs criadas antes do fluxo automático
               partiam da sugestão antiga, que ainda traz o 1687). */}
-          <Botao pequeno variante="primario" icone={mdiCheck} className="acn-aep-bom" onClick={() => onUsar?.(
+          <Botao pequeno variante="primario" icone={mdiCheck} className="acn-aep-bom" data-acn-altera onClick={() => onUsar?.(
               e.linhas.map((l: Livre) => ({ ...l, descricao: l.descricao || (l.pai_item_id ? '' : `do ${e.conj?.[0]?.nome || 'CONJUNTO ELETRICO'}`) })),   // com pai, a árvore da BOM já diz de quem é a linha
               (e.conj || []).map((c: Livre) => String(c.id)))}>
             Jogar na BOM

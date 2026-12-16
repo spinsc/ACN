@@ -68,7 +68,10 @@ export async function devolverOp({ opl, destino, motivo, categoria = null, setor
   if (destino === 'almox') Object.assign(upd, { status_almox: null, obs_almox: `Devolvida para refazer o kit — ${texto}` });
   if (destino === 'comercial') { delete upd.obs_devolucao_pcp; upd.obs_devolucao = texto; }   // a tela do CRM lê obs_devolucao, como na devolução que a Engenharia fazia
   // D5: a data de chegada ao PCP NÃO recomeça (a OP devolvida não parece nova); a OP que nunca teve essa data (anterior à regra) a ganha agora
-  if (destino === 'pcp') Object.assign(upd, { status_bom: null, ...(opl.data_chegada_pcp ? {} : { data_chegada_pcp: agora }) });
+  // 0.5 (Onda 0 do PCP, 15/12/2026): a devolução ao PCP também limpa a marca do kit antigo (`status_almox` e o texto do Almoxarifado): sem isso a OP voltava à triagem ainda marcada
+  // "Liberado com Pendencia" ou "Falta de Material" (e entrava nos blocos de falta do PCP); o motivo da devolução está em obs_devolucao_pcp e em op_devolucoes. A conferência salva do kit
+  // (kit_conferencia, com a marca de baixa pendente) NÃO se apaga. A BOM fica "a rever": `status_bom` nulo, com a lista antiga como ponto de partida.
+  if (destino === 'pcp') Object.assign(upd, { status_bom: null, status_almox: null, obs_almox: null, ...(opl.data_chegada_pcp ? {} : { data_chegada_pcp: agora }) });
   // 0.2 (Onda 0): só vale se a OP ainda está na etapa que a janela mostrava
   let consulta = supabase.from('oples').update(upd).eq('id', opl.id);
   if (opl.status_geral) consulta = consulta.eq('status_geral', String(opl.status_geral));
