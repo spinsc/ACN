@@ -31,7 +31,6 @@ Os avisos chegam na caixa de **Menções** (o ícone @ no alto do sistema). Clic
 |---|---|
 | **Iniciar a produção** | A OP **não está pausada pelo Comercial**; há pelo menos um **BOX** escolhido; no modo **Dupla**, os dois técnicos; no modo **Equipe**, uma equipe |
 | **Concluir a produção** | Todas as **pendências** (fabricação e compra) estão **concluídas no setor, recebidas pelo Almoxarifado e liberadas pelo PCP**; e a leitura das pendências deu certo |
-| **Concluir o retrabalho** | Você confirma a pergunta (o tempo do retrabalho fica gravado) |
 | **Definir data** (SAC veicular) | Você escolheu a data |
 | **Enviar o orçamento** (SAC veicular) | Há pelo menos um item |
 | **Iniciar a manutenção** (SAC veicular) | Há técnico (individual), os dois técnicos (dupla) ou uma equipe |
@@ -44,7 +43,7 @@ Os avisos chegam na caixa de **Menções** (o ícone @ no alto do sistema). Clic
 
 - O cronômetro da OP conta **horas úteis**: segunda a sexta, das **8h às 17h45**. Fora desse horário ele **não anda** e aparece o selo **Fora do expediente**.
 - **Pausar** para o cronômetro; **Retomar** continua e soma o tempo parado ao total que será descontado.
-- Ao **concluir**, o sistema grava o tempo de produção (horas úteis menos as pausas); no retrabalho, grava o tempo do retrabalho à parte.
+- Ao **concluir**, o sistema grava o tempo de produção (horas úteis menos as pausas).
 - Na OS veicular, o cronômetro (**KPI de manutenção**) começa em **Iniciar Manutenção** e termina em **Concluir**.
 
 ## Dúvidas frequentes
@@ -53,7 +52,7 @@ Os avisos chegam na caixa de **Menções** (o ícone @ no alto do sistema). Clic
 Desde 03/12/2026 todo projeto de **Rádio** é separado e instalado pelo **Telecom**: ele não aparece mais nesta tela (nem a OP do Rádio com veículo). A OP está na aba **Instalação** do Telecom. Veja o **Manual do Telecom**.
 
 **Uma OP minha mostra "OP mista".**
-É a venda que junta adaptação e rádio. A OP é uma só, mas **depois do PCP cada setor faz a sua parte**: você inicia, pausa, escolhe a equipe e conclui **a sua parte**, com o seu cronômetro; o Telecom faz a dele. Ao concluir a sua, a OP sai da sua fila (fica em "esperando o outro setor") e, **quando as duas partes terminam, vai ao CQ**. O BOX é da OP inteira. Se o CQ reprovar, o retrabalho aparece nos dois setores. Quem decide de qual setor é cada item da venda é a marca **"Quem separa"** de cada linha.
+É a venda que junta adaptação e rádio. A OP é uma só, mas **depois do PCP cada setor faz a sua parte**: você inicia, pausa, escolhe a equipe e conclui **a sua parte**, com o seu cronômetro; o Telecom faz a dele. Ao concluir a sua, a OP sai da sua fila (fica em "esperando o outro setor") e, **quando as duas partes terminam, segue para a etapa seguinte**. O BOX é da OP inteira. Quem decide de qual setor é cada item da venda é a marca **"Quem separa"** de cada linha.
 
 **A OP está com o selo vermelho PAUSADA.**
 O Comercial parou a OP; abra-a para ler a justificativa. Ela não anda até o Comercial clicar em **Retomar OP**.
@@ -84,9 +83,6 @@ O RH ainda não cadastrou o percentual de comissão dessa pessoa. Avise o RH: se
 
 **Devolvi uma OP ao PCP por engano.**
 Não há botão para desfazer na Adaptação. Peça ao PCP que devolva a OP para a Adaptação.
-
-**O CQ reprovou e não sei o que fazer.**
-Leia o motivo no quadro vermelho abaixo da linha. Clique em **Iniciar retrabalho**, conserte e use **Concluir → CQ**.
 
 **O agendamento está errado.**
 Clique na etiqueta da OP no calendário, confirme o cancelamento (a OP volta a aguardar agendamento) e agende de novo. Para OS do SAC, use **Remarcar** (só aparece se o carro atrasou).

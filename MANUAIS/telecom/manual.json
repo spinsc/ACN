@@ -6,6 +6,7 @@
   "ordem": 6,
   "atualizadoEm": "2026-12-16",
   "mudancas": [
+    { "data": "2026-12-16", "texto": "O Controle de Qualidade saiu do fluxo: concluir a instalação leva a OP direto à etapa seguinte e a Visão geral não tem mais a etapa do CQ. Foto da Visão geral refeita." },
     { "data": "2026-12-16", "texto": "Na aba Instalação, devolver ao PCP passou a pedir a categoria (O carro não chegou, Peça não instala e as outras), vale também antes de começar e no retrabalho e avisa o PCP. Sem foto nova." },
     { "data": "2026-12-16", "texto": "Na aba Instalação, a OP de adaptação na matriz que ainda espera o início mostra quando o carro chega ou chegou. Sem foto nova." },
     { "data": "2026-12-15", "texto": "A janela de Embalar e enviar ganhou quatro passos (Separar, Embalar, Fotos e Destino e frete) numa faixa que fica presa no alto, com o que falta em cada um, e uma linha Falta: ao lado do botão de finalizar: clicando num item, a janela rola até o campo. O endereço de entrega completo fica recolhido numa linha (Ver o destino abre). Quem paga o frete passou para o passo Destino e frete. Sem foto nova." },

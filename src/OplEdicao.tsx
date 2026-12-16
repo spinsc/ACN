@@ -47,7 +47,7 @@ export const STATUS_OPL = [
   'Em Espera Engenharia', 'Em Analise Engenharia', 'Devolvida para Engenharia', 'Devolvida Comercial',
   'Em Espera PCP', 'Devolvida PCP', STATUS_AGUARDANDO_TERCEIRO, 'Aguardando Almox', 'Kit OK - Aguardando PCP',
   'Aguardando Inicio Producao', 'Aguardando Agendamento Manutenção', 'Manutenção Agendada', 'Em Producao',
-  'Retrabalho', 'Aguardando CQ', 'Aguardando Embalagem', 'Aguardando Cotacao Frete',
+  'Aguardando Embalagem', 'Aguardando Cotacao Frete',
   STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, 'Aguarda Emissao NF', 'Faturado',
   'Faturado e Disponivel para Entrega', 'Cancelado',
 ];

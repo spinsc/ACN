@@ -6,7 +6,7 @@
 
 **Quem faz:** quem tem a aba Adaptação.
 
-FLUXO: Em Provisionamento > Aguardando Aceite SAC > Provisionada > Verificação e Orçamento > Aguardando Aprovação Cliente > Aguardando Início > Em Execução > Aguardando CQ
+FLUXO: Em Provisionamento > Aguardando Aceite SAC > Provisionada > Verificação e Orçamento > Aguardando Aprovação Cliente > Aguardando Início > Em Execução > Aguardando Envio Fiscal
 
 > **Dica:** se a OS é **sem cobrança** (garantia ou cortesia), ela **não tem orçamento nem aprovação do cliente**: ao confirmar a chegada do carro, vai direto a **Aguardando Início**. Na avaliação **remota**, o SAC já leva a OS a "Aguardando Início" depois do aceite.
 
@@ -107,7 +107,7 @@ Uma OS **Em Execução** tem quatro botões:
 
 **O que acontece, e depende do total:**
 
-- **O total dos itens bate com o orçamento aprovado** (ou a OS é sem cobrança): a OS vai para **Aguardando CQ** e o tempo da execução fica gravado.
+- **O total dos itens bate com o orçamento aprovado** (ou a OS é sem cobrança): a OS cobrada vai para **Aguardando Envio Fiscal** (o SAC envia ao Fiscal) e a sem cobrança vai para **Concluído**; o tempo da execução fica gravado.
 - **O total não bate:** a OS **não avança**. Ela fica **pendente de revisão** (a linha mostra "Revisão pendente — aguardando SAC") e o SAC é avisado para negociar o novo valor com o cliente. **Depois que o SAC resolver, conclua de novo.**
 
 ![A linha de uma OS com revisão pendente](img/42-linha-revisao-pendente.jpg)

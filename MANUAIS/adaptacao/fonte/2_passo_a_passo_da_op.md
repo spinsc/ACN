@@ -1,10 +1,10 @@
-# Passo a passo: da fila ao CQ
+# Passo a passo: da fila à conclusão
 
 O caminho normal de uma OP na Adaptação:
 
-FLUXO: Aguardando início > Em produção > Aguardando CQ
+FLUXO: Aguardando início > Em produção > Liberação do Comercial
 
-Se o CQ reprovar, a OP volta: **Retrabalho > Em retrabalho > Aguardando CQ**. Se a Adaptação não puder tocar a OP, ela é **devolvida ao PCP**.
+Desde 16/12/2026 não há mais Controle de Qualidade: ao concluir, a OP segue direto para a etapa seguinte. Se a Adaptação não puder tocar a OP, ela é **devolvida ao PCP**.
 
 ## Iniciar a produção
 
@@ -48,7 +48,7 @@ Se o CQ reprovar, a OP volta: **Retrabalho > Em retrabalho > Aguardando CQ**. Se
 
 ![A janela BOX do carro, com o histórico de por onde o carro já passou](img/22-box-do-carro.jpg)
 
-**O que acontece:** o BOX novo aparece na linha. A janela guarda **por onde o carro já passou** (de que dia e hora até que dia e hora, e quem informou). O BOX só vale enquanto a OP está em produção ou retrabalho: quando ela vai para o CQ, o BOX fica livre sozinho.
+**O que acontece:** o BOX novo aparece na linha. A janela guarda **por onde o carro já passou** (de que dia e hora até que dia e hora, e quem informou). O BOX só vale enquanto a OP está em produção: quando ela é concluída, o BOX fica livre sozinho.
 
 ## Pausar e retomar
 
@@ -58,7 +58,7 @@ Se o CQ reprovar, a OP volta: **Retrabalho > Em retrabalho > Aguardando CQ**. Se
 2. A linha passa a mostrar **Pausado** com o tempo acumulado.
 3. Para continuar, clique em **Retomar** (o botão no lugar de Concluir).
 
-**O que acontece:** o cronômetro conta só o **horário de expediente** (segunda a sexta, das 8h às 17h45); fora dele aparece o selo **Fora do expediente** ao lado do tempo. O tempo parado entra na conta e é **descontado** do tempo de produção que vai para o CQ.
+**O que acontece:** o cronômetro conta só o **horário de expediente** (segunda a sexta, das 8h às 17h45); fora dele aparece o selo **Fora do expediente** ao lado do tempo. O tempo parado entra na conta e é **descontado** do tempo de produção.
 
 > **Dica:** deixe um recado no **Acompanhamento** dizendo por que pausou (por exemplo, "Aguardando peça/material para continuar"). É o que o vendedor lê para falar com o cliente.
 
@@ -122,7 +122,7 @@ Use quando **entra ou sai alguém no meio do trabalho**, sem mudar o modo. É es
 
 **O que acontece:** o recado fica gravado com o seu nome, a data e o setor, e **aparece para quem acompanha a OP** na caixa de Menções. Cada registro tem **Editar** e **Apagar**.
 
-> **Dica:** você não precisa escrever quando inicia, conclui ou mexe na serralheria: nesses casos o sistema registra o recado sozinho ("Produção iniciada…", "Produção concluída. OP liberada para o Controle de Qualidade."). Escreva só o que o sistema não sabe.
+> **Dica:** você não precisa escrever quando inicia, conclui ou mexe na serralheria: nesses casos o sistema registra o recado sozinho ("Produção iniciada…", "Produção concluída. A OP segue para a liberação do Comercial."). Escreva só o que o sistema não sabe.
 
 ## Anexos
 
@@ -164,7 +164,7 @@ Na fila, a OP tem o botão **Viagem · \<etapa\>** (por exemplo, "Viagem · Prov
 
 ## Concluir a produção
 
-**Quando usar:** o trabalho de adaptação terminou e a OP vai para o CQ.
+**Quando usar:** o trabalho de adaptação terminou.
 
 **Quem faz:** quem tem a aba Adaptação.
 
@@ -173,7 +173,9 @@ Na fila, a OP tem o botão **Viagem · \<etapa\>** (por exemplo, "Viagem · Prov
 1. Clique em **Concluir** na linha (ou no cartão). Se a OP está pausada, use **Concluir** no menu ⋯.
 2. O sistema confere as **pendências** da OP antes de deixar passar.
 
-**Se está tudo certo:** a OP vai para **Aguardando CQ**, o tempo de produção fica gravado (horas úteis, sem as pausas), o sistema avisa os envolvidos e o Acompanhamento registra "Produção concluída. OP liberada para o Controle de Qualidade."
+**Se está tudo certo:** a OP vai **direto para a etapa seguinte** e o tempo de produção fica gravado (horas úteis, sem as pausas): **Aguardando Liberação Comercial** (o caso comum), **Aguardando Embalagem** (fabricação serralheria com envio) ou o **Fiscal** (faturamento antecipado e garantia). O Acompanhamento registra "Produção concluída. A OP segue para…".
+
+> **Atenção:** **Concluir** é um clique e não volta pela Adaptação. Confira o carro antes.
 
 **Se há pendência aberta:** o sistema **não deixa concluir** e mostra o que falta:
 
@@ -183,22 +185,11 @@ Na fila, a OP tem o botão **Viagem · \<etapa\>** (por exemplo, "Viagem · Prov
 
 > **Dica:** a **Serralheria não trava o kit**, mas continua sendo uma pendência para concluir a produção. Marque a serralheria como concluída (menu ⋯ > **Serralheria: Concluído**) antes de concluir a OP.
 
-## Retrabalho: quando o CQ reprova
-
-Quando o CQ reprova, a OP volta para a fila com a situação **Retrabalho**, filete vermelho e o **motivo** logo abaixo da linha, com o nome do auditor (veja a foto da linha na [tabela](#cada-situação-tem-uma-linha-diferente)).
-
-1. Leia o **motivo da reprovação**. Se houver retrabalho anterior, o tempo dele aparece ao lado.
-2. Clique em **Iniciar retrabalho**. A OP passa a **Em retrabalho** e um novo cronômetro começa. O motivo do CQ vai para o histórico e para o Acompanhamento.
-3. Conserte. Se precisar parar, use **Pausar** do mesmo jeito.
-4. Clique em **Concluir → CQ** e confirme a pergunta "Concluir o retrabalho da OP …? Ela volta para o CQ."
-
-**O que acontece:** o tempo de retrabalho fica gravado, o motivo antigo é limpo e a OP volta para **Aguardando CQ**.
-
 ## Devolver ao PCP
 
 **Quando usar:** a OP não pode ser feita agora (o carro não chegou, uma peça não instala, faltou material, a lista está errada) e precisa voltar ao PCP.
 
-**Quem faz:** quem tem a aba Adaptação. Vale na OP que ainda **espera o início**, na que está **em produção** e no **retrabalho**.
+**Quem faz:** quem tem a aba Adaptação. Vale na OP que ainda **espera o início**, e na que está **em produção**.
 
 1. Menu **⋯** > **Devolver ao PCP** (item vermelho).
 2. Escolha a **Categoria**. **O carro não chegou** só aparece na OP que ainda não começou (adaptação na matriz); **Peça não instala** vale sempre.
@@ -228,7 +219,7 @@ Marque as caixinhas das OPs (de qualquer lote, não precisam ser do mesmo). Apar
 | Botão | O que faz |
 |---|---|
 | **Atribuir técnicos/equipes** | Abre a janela para colar, de uma planilha, quem trabalha em cada OP. |
-| **Liberar checklist (CQ) em lote** | Manda para o CQ todas as marcadas que estão **em produção**. Para na primeira que não puder (por exemplo, com pendência) e diz até onde foi. |
+| **Concluir em lote** | Conclui todas as marcadas que estão **em produção**. Para na primeira que não puder (por exemplo, com pendência) e diz até onde foi. |
 | **Iniciar produção em lote** | Inicia todas as marcadas que estão aguardando início, **sem responsável e sem BOX**. |
 | **Limpar seleção** | Desmarca tudo. |
 

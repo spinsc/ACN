@@ -108,7 +108,7 @@ export function FiscalAntecipadas({ currentUser }: Livre) {
       logChange({ module: 'fiscal', entityType: 'oples', entityId: o.id, changeType: 'UPDATE', oldRow: o, newRow: { ...o, ...novoRow }, user: currentUser });
       await supabase.from('logs_movimentacao_opl').insert([{
         opl_id: o.id, numero_opl: o.opl, setor: 'Fiscal',
-        evento: `Faturamento antecipado: ${notas} registrada(s) com a adaptação em andamento (etapa: ${o.status_geral}). A OP segue na produção; ao aprovar o CQ vai direto para entrega.${textoDaDataNoHistorico(dataDaNota)}`,
+        evento: `Faturamento antecipado: ${notas} registrada(s) com a adaptação em andamento (etapa: ${o.status_geral}). A OP segue na produção; ao concluir vai direto para entrega.${textoDaDataNoHistorico(dataDaNota)}`,
         status_anterior: o.status_geral, status_novo: o.status_geral, usuario_nome: currentUser?.nome, data_hora: agora,
       }]);
     }
@@ -126,7 +126,7 @@ export function FiscalAntecipadas({ currentUser }: Livre) {
       </div>
       <div className="sec-body">
         <Faixa tom="info">
-          O Comercial liberou estas OPs para faturar <strong>antes de terminar a adaptação</strong>. Registre a nota aqui: a OP continua na produção e, ao aprovar o CQ, segue direto para a entrega.
+          O Comercial liberou estas OPs para faturar <strong>antes de terminar a adaptação</strong>. Registre a nota aqui: a OP continua na produção e, ao concluir, segue direto para a entrega.
         </Faixa>
         <div className="acn-rolagem">
           <table className="acn-tabela acn-compacta">

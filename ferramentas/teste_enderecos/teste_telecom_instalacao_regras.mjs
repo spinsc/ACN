@@ -82,7 +82,7 @@ t('cada status do caminho do Rádio em adaptação tem a sua etapa no Telecom', 
   assert.equal(E.etapaDoTelecom(em('Em Producao')), 'instalando');
   assert.equal(E.etapaDoTelecom(em('Retrabalho')), 'retrabalho');
   assert.equal(E.etapaDoTelecom(em('Em Retrabalho')), 'retrabalho');
-  assert.equal(E.etapaDoTelecom(em('Aguardando CQ')), 'cq');
+  assert.equal(E.etapaDoTelecom(em('Aguardando CQ')), null, 'o CQ saiu do fluxo em 16/12/2026');
 });
 t('a embalagem do Rádio em envio é a etapa "embalar"', () => assert.equal(E.etapaDoTelecom(em('Aguardando Embalagem', radio({ fluxo_entrega: 'envio_material' }))), 'embalar'));
 t('etapas que o Telecom não acompanha (frete, Comercial, Fiscal, faturado…) e status desconhecido dão nulo', () => {
@@ -93,11 +93,11 @@ t('OP que não é do Telecom nunca tem etapa nele (viatura, Venda para Envio sem
   assert.equal(E.etapaDoTelecom({ tipo_projeto: 'Venda para Envio', fluxo_entrega: 'envio_material', status_geral: 'Aguardando Almox', itens_vendidos: [{ nome: 'x' }] }), null);
 });
 t('Rádio em envio não tem a etapa "instalar": a produção só vale para quem instala', () => {
-  for (const s of ['Aguardando Inicio Producao', 'Em Producao', 'Aguardando CQ']) assert.equal(E.etapaDoTelecom(em(s, radio({ fluxo_entrega: 'envio_material' }))), null, s);
+  for (const s of ['Aguardando Inicio Producao', 'Em Producao']) assert.equal(E.etapaDoTelecom(em(s, radio({ fluxo_entrega: 'envio_material' }))), null, s);
 });
-t('o Rádio sem veículo que nasceu direto não tem etapa de instalação nem de CQ no Telecom', () => {
+t('o Rádio sem veículo que nasceu direto não tem etapa de instalação no Telecom', () => {
   const direto = radio({ veiculo_id: null, data_chegada_pcp: null });
-  for (const s of ['Aguardando Inicio Producao', 'Em Producao', 'Aguardando CQ']) assert.equal(E.etapaDoTelecom(em(s, direto)), null, s);
+  for (const s of ['Aguardando Inicio Producao', 'Em Producao']) assert.equal(E.etapaDoTelecom(em(s, direto)), null, s);
   assert.equal(E.etapaDoTelecom(em('Aguardando Almox', direto)), 'separar');
 });
 t('a linha vendida marcada Telecom numa venda de envio põe a OP na etapa do Telecom', () => {
@@ -115,14 +115,14 @@ t('agruparPorEtapa conta cada OP uma vez, lista na ordem e traz zero nas etapas 
   const ops = [em('Aguardando Almox'), em('Aguardando Inicio Producao'), em('Aguardando Inicio Producao'), em('Faturado'), em('Em Producao', viatura())];
   const g = E.agruparPorEtapa(ops);
   assert.equal(g.total, 3);
-  assert.equal(g.contagem.separar, 1); assert.equal(g.contagem.instalar, 2); assert.equal(g.contagem.cq, 0);
+  assert.equal(g.contagem.separar, 1); assert.equal(g.contagem.instalar, 2); assert.equal(g.contagem.retrabalho, 0);
   assert.equal(g.porEtapa.instalar.length, 2);
   assert.deepEqual(E.agruparPorEtapa([]).total, 0);
 });
 t('a aba de cada etapa: separar e embalar na Separação; instalar, instalando e retrabalho na Instalação; o resto só se acompanha', () => {
   assert.equal(E.abaDaEtapa('separar'), 'separacao'); assert.equal(E.abaDaEtapa('embalar'), 'separacao');
   for (const x of ['instalar', 'instalando', 'retrabalho']) assert.equal(E.abaDaEtapa(x), 'instalacao');
-  for (const x of ['com_pcp', 'kit_pronto', 'cq']) assert.equal(E.abaDaEtapa(x), '');
+  for (const x of ['com_pcp', 'kit_pronto']) assert.equal(E.abaDaEtapa(x), '');
 });
 
 // ── a OP mista: adaptação e rádio na mesma venda, uma OP e duas partes ──
@@ -238,11 +238,11 @@ t('a tela de produção tem o `setor`: a Instalação do Telecom só vê quem in
   assert.ok(f.includes("tela: doTelecom ? '' : 'producao'"), 'dentro do Telecom a aba da produção não pode escrever no endereço');
   assert.ok(/!doTelecom && <Chips rotulo="Fila"/.test(f), 'as filas Adaptação/Fabricação/Envio não devem aparecer na Instalação do Telecom');
 });
-t('a produção conclui a parte do setor na OP mista (função do banco) e só a última leva a OP ao CQ; devolver ao PCP apaga as partes', () => {
+t('a produção conclui a parte do setor na OP mista (função do banco) e só a última leva a OP adiante; devolver ao PCP apaga as partes', () => {
   const f = fonte('ProducaoTab.tsx');
   assert.ok(f.includes("rpc('oples_gravar_parte_adaptacao'") && f.includes("p_fase: 'instalacao'"), 'a produção não grava a parte pela função do banco');
   assert.ok(f.includes('ehInstalacaoDividida(opl) && opl.status_geral ===') , 'a conclusão por parte não confere se a OP é mista');
-  assert.ok(f.includes('...(opl.partes_adaptacao ? { partes_adaptacao: null } : {})'), 'devolver ao PCP não apaga as partes');
+  assert.ok(f.includes('<ModalDevolverOp'), 'a produção não devolve pela janela única (que apaga as partes)');
   assert.ok(fonte('DevolverOp.tsx').includes('upd.partes_adaptacao = null'), 'devolver a OP não apaga as partes');
 });
 t('o Almoxarifado e o Telecom fecham o kit por parte na OP mista (função do banco), também em lote', () => {

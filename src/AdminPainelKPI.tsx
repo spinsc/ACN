@@ -28,12 +28,11 @@ const METRICAS = [
   { nome: 'CHICOTES',     desc: 'Pedido × entrega',                  meta: 48, tol: 96,  campo: 'tempo_chicotes_horas' },
   { nome: 'LABORATORIO',  desc: 'Solicitação × devolução',           meta: 24, tol: 72,  campo: 'tempo_laboratorio_horas' },
   { nome: 'PRODUCAO',     desc: 'Lead time execução',                meta: 16, tol: 48,  campo: 'tempo_producao_horas' },
-  { nome: 'CQ',           desc: 'Fila checklist × liberação',        meta: 1,  tol: 3,   campo: 'tempo_qualidade_horas' },
   { nome: 'LOGISTICA',    desc: 'Despacho × retorno',                meta: 48, tol: 120, campo: 'tempo_logistica_horas' },
   { nome: 'SERRALHERIA',  desc: 'Mobilização + execução',            meta: 24, tol: 72,  campo: 'tempo_serralheria_horas' },
   { nome: 'FISCAL',       desc: 'Liberação comercial × emissão NF',  meta: 2,  tol: 6,   campo: 'tempo_fiscal_horas' },
 ];
-const OPL_CAMPOS = ['ENGENHARIA', 'PCP', 'PRODUCAO', 'CQ', 'LOGISTICA', 'FISCAL'];            // o realizado vem das OPs
+const OPL_CAMPOS = ['ENGENHARIA', 'PCP', 'PRODUCAO', 'LOGISTICA', 'FISCAL'];            // o realizado vem das OPs
 const SETOR_MAP = { CHICOTES: 'Chicotes', SERRALHERIA: 'Serralheria', LABORATORIO: 'Laboratorio', COMPRAS: 'Compras' };   // vem das demandas do setor (o Almoxarifado vem do tempo do kit, à parte)
 
 type HorasDaOp = Record<string, number | null>;

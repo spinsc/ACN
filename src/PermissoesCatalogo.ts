@@ -37,7 +37,6 @@ export const GRUPOS_DE_ABAS: GrupoDeAbas[] = [
     { id: 'serralheria', rotulo: 'Serralheria' },
     { id: 'chicotes', rotulo: 'Chicotes' },
     { id: 'laboratorio', rotulo: 'Laboratório' },
-    { id: 'qualidade', rotulo: 'Controle de qualidade' },
     { id: 'telecom', rotulo: 'Telecom' },
   ] },
   { titulo: 'Logística', abas: [

@@ -18,7 +18,7 @@ import Icone from './Icone';
 import {
   mdiViewDashboardOutline, mdiCalendarMonthOutline, mdiHandshakeOutline, mdiGavel, mdiFileDocumentOutline,
   mdiAccountGroupOutline, mdiBullhornOutline, mdiRulerSquareCompass, mdiClipboardCheckOutline, mdiWarehouse,
-  mdiCarWrench, mdiTelevision, mdiHammerWrench, mdiCableData, mdiFlaskOutline, mdiShieldCheckOutline,
+  mdiCarWrench, mdiTelevision, mdiHammerWrench, mdiCableData, mdiFlaskOutline,
   mdiRadioTower, mdiTruckOutline, mdiCarSearchOutline, mdiClipboardTextOutline, mdiClipboardListOutline, mdiCartOutline, mdiCashMultiple,
   mdiPackageVariantClosed, mdiTagMultipleOutline, mdiAccountTieOutline, mdiCurrencyUsd, mdiReceiptTextOutline,
   mdiChartBoxOutline, mdiCalculatorVariantOutline, mdiHeadset, mdiNfcVariant, mdiShieldAccountOutline,
@@ -45,7 +45,6 @@ const PCPTab = telaSobDemanda(() => import('./PCPTab'));
 const AlmoxarifadoTab = telaSobDemanda(() => import('./AlmoxarifadoTab'));
 const ProducaoTab = telaSobDemanda(() => import('./ProducaoTab'));
 const PainelProducaoTV = telaSobDemanda(() => import('./PainelProducaoTV'));
-const QualidadeTab = telaSobDemanda(() => import('./QualidadeTab'));
 const FiscalTab = telaSobDemanda(() => import('./FiscalTab'));
 const LogisticaTab = telaSobDemanda(() => import('./LogisticaTab'));
 const VistoriasPatio = telaSobDemanda(() => import('./VistoriasPatio'));
@@ -78,7 +77,7 @@ const ICONE_ABA: Record<string, string> = {
   crm: mdiHandshakeOutline, licitacoes: mdiGavel, cotacoes: mdiFileDocumentOutline, clientes: mdiAccountGroupOutline, marketing: mdiBullhornOutline,
   engenharia: mdiRulerSquareCompass, pcp: mdiClipboardCheckOutline, almoxarifado: mdiWarehouse,
   producao: mdiCarWrench, painel_tv: mdiTelevision, serralheria: mdiHammerWrench, chicotes: mdiCableData,
-  laboratorio: mdiFlaskOutline, qualidade: mdiShieldCheckOutline, telecom: mdiRadioTower,
+  laboratorio: mdiFlaskOutline, telecom: mdiRadioTower,
   logistica: mdiTruckOutline, vistorias: mdiCarSearchOutline, ajustes: mdiClipboardTextOutline, minhas_solicitacoes: mdiClipboardListOutline, manuais: mdiBookOpenPageVariantOutline, compras: mdiCartOutline,
   financeiro: mdiCashMultiple, cadastro_itens: mdiPackageVariantClosed, cadastro_produtos: mdiTagMultipleOutline,
   rh: mdiAccountTieOutline, comissoes_tecnicos: mdiCurrencyUsd, fiscal: mdiReceiptTextOutline, relatorios: mdiChartBoxOutline,
@@ -108,7 +107,6 @@ const METRICAS_CONFIG = [
   { key: 'chicotes',     nome: 'Chicotes',      desc: 'Tempo fabricação (pedido × entrega)',   meta: 48, tol: 96,  campo: 'tempo_chicotes_horas',      diretriz: 'Linha de chicotes.' },
   { key: 'laboratorio',  nome: 'Laboratório',   desc: 'Solicitação × devolução',               meta: 24, tol: 72,  campo: 'tempo_laboratorio_horas',   diretriz: 'Bancada de ensaios.' },
   { key: 'producao',     nome: 'Produção',      desc: 'Lead time execução (início × fim)',     meta: 16, tol: 48,  campo: 'tempo_producao_horas',      diretriz: 'Execução de linha.' },
-  { key: 'qualidade',    nome: 'Controle de qualidade', desc: 'Fila checklist × liberação',            meta: 1,  tol: 3,   campo: 'tempo_qualidade_horas',     diretriz: 'Auditoria de pátio fluindo.' },
   { key: 'logistica',    nome: 'Logística',     desc: 'Despacho × retorno',                    meta: 48, tol: 120, campo: 'tempo_logistica_horas',     diretriz: 'Manifestos em movimento.' },
   { key: 'serralheria',  nome: 'Serralheria',   desc: 'Mobilização + execução (total)',        meta: 24, tol: 72,  campo: 'tempo_serralheria_horas',   diretriz: 'Mobilização e execução.' },
   { key: 'fiscal',       nome: 'Fiscal',        desc: 'Liberação comercial × emissão NF',      meta: 2,  tol: 6,   campo: 'tempo_fiscal_horas',        diretriz: 'Faturamento síncrono.' },
@@ -166,7 +164,6 @@ const SIDEBAR_GROUPS = [
       { id: 'serralheria', label: 'Serralheria' },
       { id: 'chicotes',    label: 'Chicotes' },
       { id: 'laboratorio', label: 'Laboratório' },
-      { id: 'qualidade',   label: 'Controle de qualidade' },
       { id: 'telecom',     label: 'Telecom' },
     ],
   },
@@ -1066,7 +1063,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
   const buscarRealizados = async () => {
     try {
       // Métricas baseadas em oples (fluxo OPL)
-      const METRICAS_OPL = ['engenharia','pcp','producao','qualidade','logistica','fiscal'];
+      const METRICAS_OPL = ['engenharia','pcp','producao','logistica','fiscal'];
       const camposOpl = METRICAS_CONFIG
         .filter(m => METRICAS_OPL.includes(m.key))
         .map(m => m.campo).join(', ');
@@ -1225,7 +1222,6 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
       case 'almoxarifado': return <AlmoxarifadoTab currentUser={currentUser} />;
       case 'producao':     return <ProducaoTab currentUser={currentUser} />;
       case 'painel_tv':    return <PainelProducaoTV />;
-      case 'qualidade':    return <QualidadeTab currentUser={currentUser} />;
       case 'logistica':    return <LogisticaTab currentUser={currentUser} />;
       case 'vistorias':    return <VistoriasPatio currentUser={currentUser} />;
       case 'marketing':    return <MarketingTab currentUser={currentUser} />;

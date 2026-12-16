@@ -1,7 +1,7 @@
 // Fotos das telas da Adaptação para o manual (26/11/2026). Dados INVENTADOS, toda gravação bloqueada (nada chega ao banco).
 // Como rodar (a partir da raiz do projeto, com o servidor de desenvolvimento ligado em http://localhost:5173/ACN/):
 //   NODE_PATH=<node_modules com puppeteer-core> BASE=http://localhost:5173/ACN/ node MANUAIS/adaptacao/fotos.cjs [parte]
-// Partes: tela, filtros, linha, menus, kanban, lote, retrabalho, iniciar, andamento, box, equipe, recado, concluir, devolver, lote_acoes, importar,
+// Partes: tela, filtros, linha, menus, kanban, lote, iniciar, andamento, box, equipe, recado, concluir, devolver, lote_acoes, importar,
 //         detalhes, veicular, agenda, voucher, equipes. Sem argumento: todas. Saída: public/manuais/adaptacao/img (o manual cita "img/NN-nome.jpg").
 // Toda leitura que não é simulada aqui volta VAZIA (nunca o banco de verdade), para nenhuma foto sair com dado real; o usuário que aparece é inventado.
 const fs = require('fs');
@@ -30,10 +30,10 @@ const OPS = [
   op({ id: 'op-06', opl: 'A1832.2611', status_geral: 'Em Producao', cliente_nome: 'Polícia Militar de Demonstração/SC', modelo: 'Toyota Hilux SRX', chassi: '9BR1234EXEMPLO0031', placa: 'JKL0M12', data_prevista_entrega: emDias(1), modo_execucao: 'dupla',
     responsavel_producao: 'Pedro Alves', tecnico_producao_2_nome: 'João Matos', boxes: ['BOX 01', 'BOX 02'], data_inicio_producao: emHoras(-80), pausado: true, data_pausa: emHoras(-3), prioridade_dia: 2 }),
   op({ id: 'op-07', opl: 'D1039.2611', origem_venda: 'venda_direta', status_geral: 'Em Producao', cliente_nome: 'Prefeitura de Modelo/PR', modelo: 'Fiat Strada Endurance', chassi: '9BD1234EXEMPLO0041', placa: 'NOP3Q45', data_prevista_entrega: emDias(-3), modo_execucao: 'individual', responsavel_producao: 'Roberto Dias', data_inicio_producao: emHoras(-120) }),
-  op({ id: 'op-08', opl: 'A1801.2610', status_geral: 'Retrabalho', cliente_nome: 'Guarda Civil de Exemplo/SP', modelo: 'Ford Ranger XLS', chassi: '9BF1234EXEMPLO0051', placa: 'RST6U78', data_prevista_entrega: emDias(-2), modo_execucao: 'individual', responsavel_producao: 'Roberto Dias',
-    obs_reprovacao_cq: 'Chicote da sirene sem identificação nos dois lados. Refazer a etiqueta e conferir o aperto dos terminais.', cq_auditor: 'Marina Costa', tempo_retrabalho_horas: null }),
-  op({ id: 'op-09', opl: 'D1048.2611', status_geral: 'Em Retrabalho', cliente_nome: 'Prefeitura de Exemplo/SC', modelo: 'Fiat Strada Endurance', chassi: '9BD1234EXEMPLO0061', placa: 'VWX9Y01', data_prevista_entrega: emDias(2), modo_execucao: 'individual', responsavel_producao: 'João Matos',
-    boxes: ['BOX 05'], data_inicio_producao: emHoras(-200), data_inicio_retrabalho: emHoras(-6), obs_reprovacao_cq: 'Barra sinalizadora com folga no suporte direito.', cq_auditor: 'Marina Costa' }),
+  op({ id: 'op-08', opl: 'A1801.2610', status_geral: 'Aguardando Inicio Producao', cliente_nome: 'Guarda Civil de Exemplo/SP', modelo: 'Ford Ranger XLS', chassi: '9BF1234EXEMPLO0051', placa: 'RST6U78', data_prevista_entrega: emDias(-2), modo_execucao: 'individual', responsavel_producao: 'Roberto Dias',
+    }),
+  op({ id: 'op-09', opl: 'D1048.2611', status_geral: 'Em Producao', cliente_nome: 'Prefeitura de Exemplo/SC', modelo: 'Fiat Strada Endurance', chassi: '9BD1234EXEMPLO0061', placa: 'VWX9Y01', data_prevista_entrega: emDias(2), modo_execucao: 'individual', responsavel_producao: 'João Matos',
+    boxes: ['BOX 05'], data_inicio_producao: emHoras(-200), }),
   op({ id: 'op-10', opl: 'A1850.2611', status_geral: 'Aguardando Inicio Producao', cliente_nome: 'Defesa Civil de Exemplo/MG', modelo: 'Mitsubishi L200 Triton', chassi: '93X1234EXEMPLO0071', placa: 'ZAB2C34', data_prevista_entrega: emDias(15), fluxo_entrega: 'adaptacao_externa' }),
   op({ id: 'op-11', opl: 'A1855.2611', status_geral: 'Aguardando Inicio Producao', cliente_nome: 'Guarda Municipal de Demonstração/SC', modelo: 'Fiat Toro Endurance', chassi: '9BD1234EXEMPLO0081', data_prevista_entrega: emDias(20), fluxo_entrega: 'adaptacao_externa' }),
   op({ id: 'op-12', opl: 'A1700.2611', status_geral: 'Aguardando Inicio Producao', tipo_projeto: 'Reboque', cliente_nome: 'Prefeitura de Exemplo/RS', modelo: 'Carretinha de resgate', data_prevista_entrega: emDias(7), fluxo_entrega: 'fabricacao_serralheria_envio', tem_mo_serralheria: true, serralheria_status: 'Pendente' }),

@@ -473,7 +473,7 @@ Há **três listas**, nas abas internas: **Equipamentos**, **Categorias (Tipo Pr
 | **O cliente aprovou, mas a assinatura não subiu** | A aprovação **não foi registrada**. A janela fica aberta com o que você digitou: tente de novo (confira a conexão) |
 | **A OS "sumiu" da lista** | Confira os **filtros** (botão **Limpar**) e a faixa acima do quadro: OS **Reprovada** e **Cancelada** ficam fora do quadro e só aparecem na lista, pelo filtro de status |
 | **A OS está parada em outra etapa** | O cartão diz **"Aguarda: ..."** e **"parada há N dias"**. Use **Acompanhamento** para registrar a cobrança e **@Nome** para avisar o setor |
-| **A OS está num setor e eu preciso adiantar** | Se é do **Laboratório**, o menu ⋯ tem **Mover para ...**. Se está com **Produção, Qualidade ou Fiscal**, o SAC **não move**: peça ao setor |
+| **A OS está num setor e eu preciso adiantar** | Se é do **Laboratório**, o menu ⋯ tem **Mover para ...**. Se está com **Produção ou Fiscal**, o SAC **não move**: peça ao setor |
 | **Abri a OS por engano ou o cliente desistiu** | Menu ⋯ > **Cancelar OS** (com motivo). Se já está no Fiscal, o cancelamento passa pelo Fiscal |
 | **O cliente quer a OS sem cobrança, e ela já está concluída** | Menu ⋯ > **Entregar sem nota (cortesia)** (com motivo) |
 | **Chegaram vários equipamentos iguais** | Na **Nova OS**, aumente a **Qtd** e marque a caixa do lote. Para repetir uma OS existente: **Copiar OS** |
@@ -498,7 +498,6 @@ Há **três listas**, nas abas internas: **Equipamentos**, **Categorias (Tipo Pr
 | **Provisionada / Aguardando Início** | Produção | Receber o veículo e iniciar |
 | **Verificação e Orçamento** | Produção | Verificar o veículo e orçar |
 | **Em Execução** | Laboratório ou Produção (ou o SAC, na OS lançada pelo card com "O SAC conclui") | Executar o serviço |
-| **Aguardando CQ** | Qualidade | Auditar a OS |
 | **Concluído** | **SAC** | Enviar ao Fiscal (cobrada) ou Entregar (sem cobrança) |
 | **Aguardando Envio Fiscal** | **SAC** | Informar os seriais e enviar ao Fiscal |
 | **Aguardando Emissão NF** | Fiscal | Emitir a nota |

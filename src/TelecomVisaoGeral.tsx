@@ -37,7 +37,8 @@ export default function TelecomVisaoGeral({ ops, erro, carregando, aoIrParaAba, 
         </Faixa>
       )}
       <div className="acn-tel-kpis" role="group" aria-label="OPs do Telecom por etapa">
-        {ETAPAS_DO_TELECOM.map(e => {
+        {/* sem CQ (16/12/2026) não há mais retrabalho novo: o cartão só aparece se sobrar alguma OP nele */}
+        {ETAPAS_DO_TELECOM.filter(e => e.id !== 'retrabalho' || grupos.contagem.retrabalho > 0).map(e => {
           const ligado = filtro === e.id;
           return (
             <button key={e.id} type="button" className={'acn-tel-kpi' + (ligado ? ' on' : '')} aria-pressed={ligado} data-etapa={e.id} title={e.ajuda}

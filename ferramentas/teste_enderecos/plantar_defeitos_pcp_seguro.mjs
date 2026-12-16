@@ -78,7 +78,7 @@ const DEFEITOS_DE_TELA = [
   ['tj', 'a janela do kiting ignora as unidades puladas', 'PCPTab.tsx', "desfechoDoKiting(ops, liberadas, puladas)", "desfechoDoKiting(ops, liberadas)"],
   ['tk', 'o Cancelar da Configurar OP não pergunta', 'ConfigurarOp.tsx', "onClick={cancelar}", "onClick={onClose}"],
   ['tl', 'o salvar da BOM grava sem conferir a etapa e a linha', 'ConfigurarOp.tsx', "gravarSeAindaEstiver(o,", "gravarSemConferir(o,"],
-  ['tm', 'o "Jogar na BOM" soma sem avisar que dobra', 'ConfigurarOp.tsx', "somarNaBom(novas, idsConj)", "setLinhas(atuais => somarLinhas(atuais, novas, idsConj))"],
+  ['tm', 'o "Jogar na BOM" esquece o Conjunto Elétrico', 'ConfigurarOp.tsx', "somarLinhas(atuais, faltam, idsConj)", "somarLinhas(atuais, faltam)"],
   ['tn', 'o salvar da BOM não confere o que mudou no banco', 'ConfigurarOp.tsx', "bomMudouNoBanco(bomDasOpsAoAbrir", "bomMudouNoBancoX(bomDasOpsAoAbrir"],
   ['to', 'volta um alert() na Configurar OP', 'ConfigurarOp.tsx', "mostrarAviso('Selecione ao menos uma OP.', 'atencao')", "alert('Selecione ao menos uma OP.')"],
   ['tp', 'a devolução ao PCP deixa a marca do kit antigo', 'DevolverOp.tsx', "status_bom: null, status_almox: null, obs_almox: null,", "status_bom: null,"],

@@ -1,4 +1,4 @@
-import { mdiAccountMultipleOutline, mdiBellOutline, mdiBullhornOutline, mdiCalendarOutline, mdiCarOutline, mdiCellphoneNfc, mdiChartLine, mdiCheckCircleOutline, mdiClipboardCheckOutline, mdiClipboardTextOutline, mdiDatabaseOutline, mdiDeleteRestore, mdiDomain, mdiEmailOutline, mdiFileDocumentOutline, mdiPuzzleOutline, mdiShieldKeyOutline, mdiStorefrontOutline, mdiTagOutline, mdiTextBoxSearchOutline, mdiTrafficLight, mdiTrendingUp, mdiTruckOutline } from '@mdi/js';
+import { mdiAccountMultipleOutline, mdiBellOutline, mdiBullhornOutline, mdiCalendarOutline, mdiCarOutline, mdiCellphoneNfc, mdiChartLine, mdiCheckCircleOutline, mdiClipboardTextOutline, mdiDatabaseOutline, mdiDeleteRestore, mdiDomain, mdiEmailOutline, mdiFileDocumentOutline, mdiPuzzleOutline, mdiShieldKeyOutline, mdiStorefrontOutline, mdiTagOutline, mdiTextBoxSearchOutline, mdiTrafficLight, mdiTrendingUp, mdiTruckOutline } from '@mdi/js';
 import { Abas } from './Interface';
 import type { UsuarioLogado } from './UsuarioLogado';
 import { CentrosCustoManager } from './CentroCustoFicha';
@@ -11,8 +11,6 @@ import FluxoConfigTela from './FluxoConfigTela';
 import { PainelEmailCfg, PainelCotacoesCfg, PainelMarkupCfg, PainelNfcCfg, PainelFreteCobradoCfg } from './AdminPaineisConfig';
 // 12e84 (26/11/2026): o painel Logs do Sistema (log de movimentações das OPs) mora em AdminPainelLogs.tsx, já no padrão do design system
 import { PainelLogs } from './AdminPainelLogs';
-// 12e85 (26/11/2026): o painel Checklist CQ (itens que a Qualidade confere em cada veículo) mora em AdminPainelChecklist.tsx, já no padrão do design system
-import { PainelChecklist } from './AdminPainelChecklist';
 // 12e86 (26/11/2026): o painel Metas KPI (as metas de lead time por setor e o realizado) mora em AdminPainelKPI.tsx, no padrão do design system, com a 7.x de achados no cabeçalho dele.
 import { PainelKPI } from './AdminPainelKPI';
 // 12e87 (26/11/2026): o painel Lixeira (24h) mora em AdminPainelLixeira.tsx, no padrão do design system, com a 7.x de achados no cabeçalho dele.
@@ -48,8 +46,8 @@ const PERFIS = [
 
 // ---- PERMISSÕES PADRÃO POR PERFIL ----
 const PERFIS_PADRAO_ABAS: Record<string, string[]> = {
-  'Admin':             ['dashboard','comercial','engenharia','ajustes','pcp','serralheria','chicotes','laboratorio','compras','almoxarifado','producao','qualidade','logistica','vistorias','fiscal','marketing','sac','telecom','crm','licitacoes','rh','relatorios','admin','viagens'],
-  'Gerente':           ['dashboard','comercial','engenharia','ajustes','pcp','serralheria','chicotes','laboratorio','compras','almoxarifado','producao','qualidade','logistica','vistorias','fiscal','marketing','sac','telecom','crm','licitacoes','rh','relatorios','admin','viagens'],
+  'Admin':             ['dashboard','comercial','engenharia','ajustes','pcp','serralheria','chicotes','laboratorio','compras','almoxarifado','producao','logistica','vistorias','fiscal','marketing','sac','telecom','crm','licitacoes','rh','relatorios','admin','viagens'],
+  'Gerente':           ['dashboard','comercial','engenharia','ajustes','pcp','serralheria','chicotes','laboratorio','compras','almoxarifado','producao','logistica','vistorias','fiscal','marketing','sac','telecom','crm','licitacoes','rh','relatorios','admin','viagens'],
   'Gerente Comercial': ['dashboard','comercial','crm','licitacoes','relatorios','rh','cotacoes','formacao_precos','cadastro_itens','cadastro_produtos','viagens'],
   'Comercial':         ['dashboard','comercial','crm','licitacoes','cotacoes','formacao_precos','cadastro_itens','cadastro_produtos','logistica','sac','ajustes','viagens'],
   'Engenharia':        ['dashboard','engenharia','ajustes','compras','almoxarifado'],
@@ -60,7 +58,7 @@ const PERFIS_PADRAO_ABAS: Record<string, string[]> = {
   'Laboratório':       ['dashboard','laboratorio'],
   'Compras':           ['dashboard','compras','almoxarifado'],
   'Almoxarifado':      ['dashboard','almoxarifado','compras'],
-  'CQ':                ['dashboard','qualidade'],
+  'CQ':                ['dashboard'],
   'Logística':         ['dashboard','logistica','vistorias'],
   'Vistorias':         ['dashboard','vistorias'],
   'Fiscal':            ['dashboard','fiscal','comercial'],
@@ -97,7 +95,6 @@ const ABAS_ADMIN = [
   { id: 'veiculos', rotulo: 'Veículos', icone: mdiCarOutline },
   { id: 'estruturas', rotulo: 'Estruturas', icone: mdiPuzzleOutline },
   { id: 'fluxo_cfg', rotulo: 'Venda × Veículo', icone: mdiTrafficLight },
-  { id: 'checklist', rotulo: 'Checklist CQ', icone: mdiClipboardCheckOutline },
   { id: 'kpis', rotulo: 'Metas KPI', icone: mdiChartLine },
   { id: 'avisos', rotulo: 'Avisos', icone: mdiBullhornOutline },
   { id: 'logs', rotulo: 'Logs do Sistema', icone: mdiTextBoxSearchOutline },
@@ -145,7 +142,6 @@ export default function AdminTab() {
       )}
       {abaAtiva === 'estruturas'   && <ConfigEstruturaTela currentUser={currentUser} />}
       {abaAtiva === 'fluxo_cfg'    && <FluxoConfigTela currentUser={currentUser} />}
-      {abaAtiva === 'checklist'    && <PainelChecklist />}
       {abaAtiva === 'kpis'         && <PainelKPI />}
       {abaAtiva === 'avisos'       && <PainelAvisos />}
       {abaAtiva === 'logs'         && <PainelLogs />}

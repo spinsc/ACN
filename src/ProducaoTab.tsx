@@ -14,7 +14,7 @@ import { horasUteis } from './utils/horasUteis';
 import { visaoDaParte, gravacaoDaParte, parteComPausa, parteSemPausa, tempoDaParte, tempoDaInstalacao } from './InstalacaoPorParte';
 import { combinaBusca } from './SearchUtils';
 import { FLUXOS, filaDe, fluxoLabel, temSerralheria, motivoSerralheria, SERRALHERIA_STATUS,
-         serralheriaSegueParaAdaptacao, filaDaOp } from './FluxoEntrega';
+         serralheriaSegueParaAdaptacao, filaDaOp, statusAposProducao, oQueVemDepoisDaProducao } from './FluxoEntrega';
 import { estaNaInstalacaoDe, aguardaOutraInstalacao, ehInstalacaoDividida, instalacaoConcluida, outraInstalacao, setoresDaInstalacao, SETOR_ADAPTACAO, SETOR_TELECOM } from './SeparacaoEnvio';
 import { notificarEnvolvidosOp } from './NotificarEnvolvidos';
 import ProducaoKanban from './ProducaoKanban';
@@ -27,7 +27,7 @@ import { ParticipantesPicker, novosParticipantes, notificarParticipantes, type P
 import Icone from './Icone';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { carregarPendencias, frasePendenciasNaoLidas } from './OpPendencias';
-import { osSemCobranca } from './SacFluxo';
+import { osSemCobranca, statusAposExecucao } from './SacFluxo';
 import { EditorDeViagem } from './ViagensTab';
 import { statusDaViagem, rotuloDoStatus, viagemSeguraAOp } from './ViagemFluxo';
 import { esperaCarroNaFabrica } from './ConferenciaDaProducao';
@@ -117,7 +117,7 @@ function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, nao
     : retrabalho ? <Botao pequeno variante="primario" icone={mdiPlay} onClick={()=>onAction('iniciar_retrabalho',o)}>Iniciar retrabalho</Botao>
     : (emProd || emRetrab) && o.pausado ? <Botao pequeno variante="secundario" icone={mdiPlay} onClick={()=>onAction('retomar',o)}>Retomar</Botao>
     : emProd ? <Botao pequeno variante="secundario" icone={mdiCheck} onClick={()=>onAction('checklist',o)}>Concluir</Botao>
-    : emRetrab ? <Botao pequeno variante="secundario" icone={mdiCheck} onClick={()=>onAction('concluir_retrabalho',o)}>Concluir → CQ</Botao>
+    : emRetrab ? <Botao pequeno variante="secundario" icone={mdiCheck} onClick={()=>onAction('concluir_retrabalho',o)}>Concluir</Botao>
     : null;
 
   const serralheriaAtual = o.serralheria_status || 'Pendente';
@@ -129,7 +129,7 @@ function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, nao
     { rotulo: 'BOX do carro', icone: mdiMapMarkerOutline, onClick: () => onAction('box', o), oculto: !(emProd || emRetrab), titulo: 'Informar ou trocar o BOX em que o carro está; os BOX anteriores ficam guardados' },
     { rotulo: 'Pausar', icone: mdiPause, onClick: () => onAction('pausar', o), oculto: !((emProd || emRetrab) && !o.pausado) },
     { rotulo: 'Concluir', icone: mdiCheck, onClick: () => onAction('checklist', o), oculto: !(emProd && o.pausado) },
-    { rotulo: 'Concluir → CQ', icone: mdiCheck, onClick: () => onAction('concluir_retrabalho', o), oculto: !(emRetrab && o.pausado) },
+    { rotulo: 'Concluir', icone: mdiCheck, onClick: () => onAction('concluir_retrabalho', o), oculto: !(emRetrab && o.pausado) },
     { rotulo: 'Editar responsável', icone: mdiPencilOutline, onClick: () => onAction('editar_resp', o), oculto: !(emProd || emRetrab) },
     { rotulo: 'Equipe', icone: mdiAccountMultipleOutline, onClick: () => onAction('gerenciar_equipe', o), oculto: !(emProd || emRetrab) },
     ...(temSerralheria(o) && onSerralheria
@@ -159,7 +159,7 @@ function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, nao
             {/* Andamento da serralheria — visível em qualquer fila, porque numa
                 adaptação ela é etapa e quem acompanha precisa ver ali mesmo. */}
             {temSerralheria(o) && <span className="acn-eng-selo-linha"><Tag title={motivoSerralheria(o)}>Serralheria · {rotuloStatus(serralheriaAtual)}</Tag></span>}
-            {o._instalacaoDividida && <span className="acn-eng-selo-linha"><Tag title="Venda que junta adaptação e rádio: cada setor instala a sua parte e a OP só vai para o CQ quando as duas terminam.">{`OP mista · sua parte: ${o._instalacaoDividida.minha} · ${o._instalacaoDividida.outra} ${o._instalacaoDividida.outraConcluiu ? 'já concluiu' : 'ainda instala'}`}</Tag></span>}
+            {o._instalacaoDividida && <span className="acn-eng-selo-linha"><Tag title="Venda que junta adaptação e rádio: cada setor instala a sua parte e a OP só segue quando as duas terminam.">{`OP mista · sua parte: ${o._instalacaoDividida.minha} · ${o._instalacaoDividida.outra} ${o._instalacaoDividida.outraConcluiu ? 'já concluiu' : 'ainda instala'}`}</Tag></span>}
             {o._viagem && <span className="acn-eng-selo-linha"><Botao pequeno variante="secundario" title="Abrir a viagem desta OP (equipe, veículo e km)" onClick={() => onAction('viagem', o)}>Viagem · {rotuloDoStatus(statusDaViagem(o._viagem))}</Botao></span>}
           </div>
         </td>
@@ -727,7 +727,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
 
   // Avisa o SAC (via menção, mesmo padrão do ComprasTab) que uma OS concluiu
   // com itens diferentes do orçamento aprovado e precisa negociar o novo
-  // valor com o cliente — a OS fica parada (não avança pro CQ) até isso ser
+  // valor com o cliente — a OS fica parada (não avança) até isso ser
   // resolvido em SacTab.tsx (botão "🔁 Resolver Revisão").
   // 7.55: devolve se o aviso saiu — antes o alerta dizia "o SAC foi avisado" mesmo sem aviso (OS sem e-mail do criador, criador não achado, menção recusada).
   const notificarRevisaoOrcamento = async (os: OrdemServico, novoTotal: number): Promise<boolean> => {
@@ -751,7 +751,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
   };
 
   // Produção conclui manutenção → compara o total apurado com o orçamento
-  // aprovado (os.valor_orcamento). Se bater, segue pro CQ (Aguardando CQ);
+  // aprovado (os.valor_orcamento). Se bater, segue para o SAC enviar ao Fiscal (ou "Concluído", sem cobrança; o CQ saiu do fluxo em 16/12/2026);
   // se não bater, a OS permanece onde está (não avança) e o SAC é avisado
   // pra negociar o novo valor com o cliente.
   const salvarConclusao = umaVez('concluir-manu', async () => {
@@ -782,7 +782,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
     }
 
     const { error: erroConc } = await supabase.from('sac_ordens_servico').update({
-      status: 'Aguardando CQ',
+      status: statusAposExecucao(os),
       data_conclusao_manutencao: agora,
       materiais_utilizados: concluirManuForm.itens_usados,
       observacoes_manutencao: concluirManuForm.observacoes || null,
@@ -792,7 +792,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
       itens_revisados: null,
       atualizado_em: agora,
     }).eq('id', os.id);
-    if (erroConc) { alert(`Não foi possível concluir a manutenção da OS ${os.numero_os}: ${erroConc.message}`); return; }   // 7.55: fechava a janela e a OS ficava sem ir para o CQ
+    if (erroConc) { alert(`Não foi possível concluir a manutenção da OS ${os.numero_os}: ${erroConc.message}`); return; }   // 7.55: fechava a janela e a OS ficava parada
     setModalConcluirManu(null); setConcluirManuForm({ observacoes:'', itens_usados:[] }); load();
   });
 
@@ -2327,7 +2327,7 @@ export default function ProducaoTab({ currentUser, setor = '' }: { currentUser: 
     if (error) { setErroLeitura(error.message); if (!silent) setLoading(false); return; }
     setErroLeitura('');
     // quem instala (03/12/2026): o Rádio em adaptação é do Telecom, o resto da Adaptação, e a OP mista (adaptação + rádio) é dos dois, cada um com a sua parte. A OP em retrabalho aparece
-    // para os dois lados da mista (o CQ reprovou a OP inteira); fora dele, a OP some da fila do setor que já concluiu a parte dele e entra no aviso "esperando o outro setor".
+    // para os dois lados da mista (a reprovação era da OP inteira); fora dele, a OP some da fila do setor que já concluiu a parte dele e entra no aviso "esperando o outro setor".
     const EM_RETRABALHO = ['Retrabalho', 'Em Retrabalho'];
     let lista: Opl[] = (data || []).filter((o) => (EM_RETRABALHO.includes(String(o.status_geral)) ? setoresDaInstalacao(o).includes(setorDaTela) : estaNaInstalacaoDe(o, setorDaTela)))
       .map((o) => (ehInstalacaoDividida(o) ? { ...o, _instalacaoDividida: { minha: setorDaTela, outra: outraInstalacao(setorDaTela), outraConcluiu: instalacaoConcluida(o, outraInstalacao(setorDaTela)) } } : o))
@@ -2491,17 +2491,17 @@ export default function ProducaoTab({ currentUser, setor = '' }: { currentUser: 
     fetchAll();
   };
 
-  // Libera para CQ todas as selecionadas que estão "Em Producao" de uma vez
-  // — mesmo cálculo de tempo de produção do botão individual "LIB. CQ".
+  // Conclui todas as selecionadas que estão "Em Producao" de uma vez
+  // — mesmo cálculo de tempo de produção do botão individual.
   const liberarChecklistEmLote = async () => {
     const alvos = opls.filter((o) => selecionados.has(o.id) && o.status_geral === 'Em Producao');
     if (alvos.length === 0) { alert('Nenhuma das OPs selecionadas está "Em Produção".'); return; }
-    if (!await confirmar(`Liberar ${alvos.length} OP(s) selecionada(s) para o CQ?`)) return;
+    if (!await confirmar(`Concluir a produção de ${alvos.length} OP(s) selecionada(s)?`)) return;
     setAplicandoIniciarLote(true);
     let liberadas = 0;
     for (const opl of alvos) {
       // 7.54: para na primeira que não libera (o aviso do motivo já foi dado por liberarChecklist)
-      if (!await liberarChecklist(opl)) { if (liberadas < alvos.length) alert(`O lote parou na OP ${opl.opl}: ${liberadas} OP(s) foram liberadas para o CQ e as demais continuam como estavam.`); break; }
+      if (!await liberarChecklist(opl)) { if (liberadas < alvos.length) alert(`O lote parou na OP ${opl.opl}: ${liberadas} OP(s) foram concluídas e as demais continuam como estavam.`); break; }
       liberadas++;
     }
     setAplicandoIniciarLote(false);
@@ -2569,7 +2569,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
       return false;
     }
     const agora = new Date().toISOString();
-    // OP mista (adaptação + rádio, 03/12/2026): cada setor conclui a SUA parte; só a última leva a OP ao CQ. A parte é gravada pela função do banco (a linha é travada: os dois podem concluir ao
+    // OP mista (adaptação + rádio, 03/12/2026): cada setor conclui a SUA parte; só a última leva a OP adiante. A parte é gravada pela função do banco (a linha é travada: os dois podem concluir ao
     // mesmo tempo sem um apagar a parte do outro) e é a resposta dela que diz quem é o último.
     let tempoDasPartes: number | null = null;   // a OP mista fecha com a soma do tempo das duas partes
     if (ehInstalacaoDividida(opl) && opl.status_geral === 'Em Producao') {
@@ -2581,34 +2581,39 @@ ${frasePendenciasNaoLidas(falhas)}`);
       if (!instalacao[outro]?.concluida_em) {
         await supabase.from('logs_movimentacao_opl').insert([{
           opl_id: opl.id, numero_opl: opl.opl, setor: 'Producao',
-          evento: `Parte do ${setorDaTela} concluída (OP mista). A OP espera a parte do ${outro} para seguir ao CQ.`,
+          evento: `Parte do ${setorDaTela} concluída (OP mista). A OP espera a parte do ${outro} para seguir.`,
           status_anterior: opl.status_geral, status_novo: opl.status_geral,
           usuario_nome: currentUser?.nome, data_hora: agora,
         }]);
-        await registrarAndamento(opl, `Parte do ${setorDaTela} concluída. A OP espera a parte do ${outro} para seguir ao Controle de Qualidade.`);
-        alert(`Parte do ${setorDaTela} registrada. A OP ${opl.opl} sai da sua fila e espera a parte do ${outro}; ela segue ao CQ quando as duas terminarem.`);
+        await registrarAndamento(opl, `Parte do ${setorDaTela} concluída. A OP espera a parte do ${outro} para seguir.`);
+        alert(`Parte do ${setorDaTela} registrada. A OP ${opl.opl} sai da sua fila e espera a parte do ${outro}; ela segue quando as duas terminarem.`);
         fetchAll();
         return true;
       }
     }
     const inicio = opl.data_inicio_producao ? new Date(opl.data_inicio_producao) : null;
     const tempo = tempoDasPartes ?? (inicio ? Math.max(0, horasUteis(inicio, new Date()) - (Number(opl.tempo_pausado_horas) || 0)) : null);
-    const { error: erroChk } = await supabase.from('oples').update({
-      status_geral: 'Aguardando CQ',
+    // 16/12/2026 (pedido do Matheus): sem Controle de Qualidade; concluir leva a OP direto à etapa seguinte (o checklist de saída vem depois)
+    const statusNovo = statusAposProducao(opl);
+    // sem o CQ não há mais quem pegue um engano depois: só conclui se a OP ainda está na etapa que a tela mostrava (na mista, a etapa real da OP)
+    const { data: gravada, error: erroChk } = await supabase.from('oples').update({
+      status_geral: statusNovo,
       data_conclusao_producao: agora,
-      data_entrada_cq: agora,
       tempo_producao_horas: tempo,
       pausado: false, data_pausa: null, tempo_pausado_horas: 0,
-    }).eq('id', opl.id);
-    // 7.54: gravação recusada seguia como "Produção concluída": avisava o CQ e o vendedor com a OP ainda em produção
-    if (erroChk) { alert(`Não foi possível liberar a OP ${opl.opl} para o CQ: ${erroChk.message}`); return false; }
+      // faturamento antecipado: a liberação do Comercial já foi dada antes; a hora dela é o ponto de partida do tempo do Fiscal
+      ...(opl.fat_antecipado_em ? { data_liberacao_comercial: opl.data_liberacao_comercial || opl.fat_antecipado_em } : {}),
+    }).eq('id', opl.id).eq('status_geral', String(opl._statusReal ?? opl.status_geral)).select('id');
+    // 7.54: gravação recusada seguia como "Produção concluída": avisava o vendedor com a OP ainda em produção
+    if (erroChk) { alert(`Não foi possível concluir a OP ${opl.opl}: ${erroChk.message}`); return false; }
+    if (!gravada?.length) { alert(`Não foi possível concluir a OP ${opl.opl}: ela mudou de etapa desde que a lista foi lida. Nada foi gravado.`); fetchAll(); return false; }
     await supabase.from('logs_movimentacao_opl').insert([{
       opl_id: opl.id, numero_opl: opl.opl, setor: 'Producao',
-      evento: `Producao concluida. Liberado para CQ. Tempo: ${tempo ? tempo.toFixed(1) + 'h' : '—'}`,
-      status_anterior: opl.status_geral, status_novo: 'Aguardando CQ',
+      evento: `Producao concluida; ${oQueVemDepoisDaProducao(statusNovo)}. Tempo: ${tempo ? tempo.toFixed(1) + 'h' : '—'}`,
+      status_anterior: opl.status_geral, status_novo: statusNovo,
       usuario_nome: currentUser?.nome, data_hora: agora,
     }]);
-    await registrarAndamento(opl, 'Produção concluída. OP liberada para o Controle de Qualidade.');
+    await registrarAndamento(opl, `Produção concluída. A OP ${oQueVemDepoisDaProducao(statusNovo)}.`);
     fetchAll();
     return true;
   };
@@ -2633,24 +2638,25 @@ ${frasePendenciasNaoLidas(falhas)}`);
   })();
 
   const concluirRetrabalho = (opl: Opl) => umaVez('retr-fim-' + opl.id, async () => {
-    if (!await confirmar(`Concluir o retrabalho da OP ${opl?.opl || ''}? Ela volta para o CQ.`)) return;
+    const statusNovo = statusAposProducao(opl);
+    if (!await confirmar(`Concluir o retrabalho da OP ${opl?.opl || ''}? Ela ${oQueVemDepoisDaProducao(statusNovo)}.`)) return;
     const agora = new Date().toISOString();
     const inicio = opl.data_inicio_retrabalho ? new Date(opl.data_inicio_retrabalho) : null;
     const tempo = inicio ? Math.max(0, horasUteis(inicio, new Date()) - (Number(opl.tempo_pausado_horas) || 0)) : null;
     const { error: erroRet } = await supabase.from('oples').update({
-      status_geral: 'Aguardando CQ',
+      status_geral: statusNovo,
       tempo_retrabalho_horas: tempo,
       obs_reprovacao_cq: null,
       pausado: false, data_pausa: null, tempo_pausado_horas: 0,
     }).eq('id', opl.id);
-    if (erroRet) { alert(`Não foi possível concluir o retrabalho da OP ${opl.opl}: ${erroRet.message}`); return; }   // 7.54: apagava o motivo do CQ só na tela
+    if (erroRet) { alert(`Não foi possível concluir o retrabalho da OP ${opl.opl}: ${erroRet.message}`); return; }   // 7.54: apagava o motivo da reprovação só na tela
     await supabase.from('logs_movimentacao_opl').insert([{
       opl_id: opl.id, numero_opl: opl.opl, setor: 'Producao',
-      evento: `Retrabalho concluido. Liberado novamente para CQ. Tempo retrabalho: ${tempo ? tempo.toFixed(1) + 'h' : '—'}`,
-      status_anterior: 'Em Retrabalho', status_novo: 'Aguardando CQ',
+      evento: `Retrabalho concluido; ${oQueVemDepoisDaProducao(statusNovo)}. Tempo retrabalho: ${tempo ? tempo.toFixed(1) + 'h' : '—'}`,
+      status_anterior: 'Em Retrabalho', status_novo: statusNovo,
       usuario_nome: currentUser?.nome, data_hora: agora,
     }]);
-    await registrarAndamento(opl, 'Retrabalho concluído. OP voltou para o Controle de Qualidade.');
+    await registrarAndamento(opl, `Retrabalho concluído. A OP ${oQueVemDepoisDaProducao(statusNovo)}.`);
     fetchAll();
   })();
 
@@ -2735,7 +2741,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
   // serralheria_status, que ja existia e estava praticamente sem uso (1 linha).
   const setSerralheria = (opl: Opl, novoStatus: string) => umaVez('serr-' + opl.id, async () => {
     const agora = new Date().toISOString();
-    // "Fabricação serralheria com envio": serralheria → ADAPTAÇÃO → CQ →
+    // "Fabricação serralheria com envio": serralheria → ADAPTAÇÃO →
     // embalagem → frete (decidido com o usuário em 13/09). Concluída a
     // serralheria, a OP passa da fila de Fabricação para a de Adaptação,
     // aguardando INICIAR — e sem responsável, porque quem adapta não é quem
@@ -2745,7 +2751,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
     if (vaiAdaptar && !await confirmar(
       `Concluir a serralheria da OP ${opl.opl}?\n\n` +
       `Como esta venda é "fabricação serralheria com envio", a OP passa para a fila da ADAPTAÇÃO ` +
-      `(aguardando iniciar). Depois da adaptação vai para o CQ e, aprovada, para embalagem e frete.`)) return;
+      `(aguardando iniciar). Depois da adaptação vai para embalagem e frete.`)) return;
 
     const upd: OplUpdate = { serralheria_status: novoStatus };
     if (vaiAdaptar) {
@@ -2780,7 +2786,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
 
     if (vaiAdaptar) {
       await registrarAndamento(opl,
-        'Serralheria concluída. A OP seguiu para a adaptação; depois passa pelo Controle de Qualidade e vai para embalagem e envio.');
+        'Serralheria concluída. A OP seguiu para a adaptação; depois vai para embalagem e envio.');
     }
     fetchAll(true);
   })();
@@ -2816,7 +2822,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
       <CabecalhoTela
         titulo={doTelecom ? 'Instalação — Telecom' : 'Adaptação'}
         subtitulo={abaProducao === 'producao'
-          ? <><span className="acn-num">{opls.length}</span> OPs na fila · {emRetrabalho.length} em retrabalho · {qtdMkt} com autorização de marketing</>
+          ? <><span className="acn-num">{opls.length}</span> OPs na fila{emRetrabalho.length > 0 ? ` · ${emRetrabalho.length} em retrabalho` : ''} · {qtdMkt} com autorização de marketing</>
           : undefined}
         acoes={abaProducao === 'producao' && (
           /* Tabela x Kanban — as duas visões olham a MESMA lista já filtrada,
@@ -2877,8 +2883,6 @@ ${frasePendenciasNaoLidas(falhas)}`);
             <option value="Todos">Status: Todos</option>
             <option value="Aguardando Inicio Producao">Aguardando Início Produção</option>
             <option value="Em Producao">Em Produção</option>
-            <option value="Retrabalho">Retrabalho</option>
-            <option value="Em Retrabalho">Em Retrabalho</option>
           </select>
           <select className="acn-input acn-prod-f-tecnico" value={filtroTecnico} onChange={e=>setFiltroTecnico(e.target.value)} aria-label="Técnico / Equipe">
             <option value="Todos">Técnico: Todos</option>
@@ -2893,7 +2897,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
           {!doTelecom && <Chips rotulo="Fila" className="acn-filtros-dir" ativo={filaAtiva} onChange={setFilaAtiva}
             itens={([
               ['adaptacao',  'Adaptação',  'Veículos adaptados aqui ou pela nossa equipe no local'],
-              ['fabricacao', 'Fabricação', 'Serralheria fabricando o item inteiro; ao concluir, passa para a Adaptação, depois CQ, embalagem e frete'],
+              ['fabricacao', 'Fabricação', 'Serralheria fabricando o item inteiro; ao concluir, passa para a Adaptação, depois embalagem e frete'],
               ['envio',      'Envio',      'Não passa por produção — só separar, embalar e enviar'],
               ['serralheria','Serralheria','Tudo que passa pela serralheria: carretinhas inteiras e etapa dentro de adaptações'],
               ['todas',      'Todas',      'Mostra as três filas juntas'],
@@ -3210,7 +3214,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
             Atribuir técnicos/equipes
           </Botao>
           <Botao pequeno variante="secundario" icone={mdiCheckAll} disabled={aplicandoIniciarLote} onClick={liberarChecklistEmLote}>
-            {aplicandoIniciarLote ? 'Aplicando...' : 'Liberar checklist (CQ) em lote'}
+            {aplicandoIniciarLote ? 'Aplicando...' : 'Concluir em lote'}
           </Botao>
           <Botao pequeno variante="primario" icone={mdiPlay} disabled={aplicandoIniciarLote} onClick={iniciarProducaoEmLote}>
             {aplicandoIniciarLote ? 'Aplicando...' : 'Iniciar produção em lote'}

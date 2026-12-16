@@ -2,13 +2,13 @@
 
 ## Para que serve
 
-A tela **Adaptação** é onde a equipe de produção vê **o que está na fila para adaptar**, avisa **quem pegou cada carro e em que BOX ele está**, acompanha o trabalho até o fim e entrega para o **CQ** (Controle de Qualidade). É também por ela que a Adaptação cuida da manutenção veicular do SAC, dos agendamentos de manutenção, dos vouchers de serviços e das equipes.
+A tela **Adaptação** é onde a equipe de produção vê **o que está na fila para adaptar**, avisa **quem pegou cada carro e em que BOX ele está**, acompanha o trabalho até o fim: ao concluir, a OP segue para o Comercial (ou para a embalagem, na serralheria com envio). É também por ela que a Adaptação cuida da manutenção veicular do SAC, dos agendamentos de manutenção, dos vouchers de serviços e das equipes.
 
 A tela tem **cinco abas**, logo abaixo do título:
 
 | Aba | Para que serve |
 |---|---|
-| **Produção** | A fila das OPs: iniciar, trocar BOX, pausar, concluir, retrabalho. É a aba que abre primeiro. |
+| **Produção** | A fila das OPs: iniciar, trocar BOX, pausar, concluir. É a aba que abre primeiro. |
 | **SAC veicular** | As OS de manutenção veicular que o SAC manda para a Produção (definir data, receber o carro, orçar, executar, concluir). |
 | **Agendamentos** | Calendário das manutenções: OPs de manutenção esperando data e as OS do SAC já marcadas. |
 | **Voucher** | Emitir e imprimir vouchers de serviços feitos por terceiros (lavagem, película etc.). |
@@ -24,7 +24,7 @@ A tela tem **cinco abas**, logo abaixo do título:
 
 De cima para baixo:
 
-1. **Título e contadores.** "12 OPs na fila · 2 em retrabalho · 1 com autorização de marketing". Os números contam tudo o que a tela lê, sem olhar o filtro.
+1. **Título e contadores.** "12 OPs na fila · 1 com autorização de marketing". Os números contam tudo o que a tela lê, sem olhar o filtro.
 2. **Tabela / Kanban** (à direita): duas formas de ver a mesma lista. Veja [o Kanban](#o-kanban).
 3. **As cinco abas.**
 4. **Faixas de aviso**, que só aparecem quando há o que avisar:
@@ -32,7 +32,6 @@ De cima para baixo:
 | Faixa | O que significa | O que fazer |
 |---|---|---|
 | **Azul** — "OP de Adaptação externa espera a aprovação da viagem para chegar aqui" | A OP é de adaptação fora da fábrica e a viagem ainda não foi aprovada. A OP **não aparece na fila** até a aprovação. | Nada a fazer aqui. Quando a direção aprovar a viagem, a OP entra na fila sozinha. |
-| **Vermelha** — "OP(s) reprovada(s) pelo CQ" | O CQ reprovou e mandou a OP de volta. O motivo está nas linhas com filete vermelho. | Clique em **Ver OP** ou procure a linha. Veja [Retrabalho](#retrabalho-quando-o-cq-reprova). |
 | **Verde** — "OP(s) em produção com autorização do Marketing" | O Marketing autorizou foto e vídeo desse carro. | Avise o Marketing para agendar o registro enquanto o carro está na oficina. |
 
 ## Filtros e filas
@@ -42,7 +41,7 @@ De cima para baixo:
 | Filtro | Como usar |
 |---|---|
 | **OP, chassi ou cliente** | Digite parte do número da OP, do chassi ou do nome do cliente. Não precisa de acento. |
-| **Status** | Aguardando Início Produção, Em Produção, Retrabalho ou Em Retrabalho. |
+| **Status** | Aguardando Início Produção ou Em Produção. |
 | **Técnico** | Mostra só o que está com um técnico ou equipe. A lista traz só quem aparece na fila de agora. |
 | **Mais filtros** | Abre **Cliente** e **Entrega prevista de … até …**. |
 | **Limpar filtros** | Aparece quando algum filtro está ligado. Também aparece "11 de 12": quantas linhas passam do total. |
@@ -97,10 +96,6 @@ A tabela tem uma linha por OP, com estas colunas:
 
 ![Linha de uma OP de adaptação externa com o botão da viagem](img/09-linha-adaptacao-externa.jpg)
 
-**Retrabalho** — filete vermelho e, logo abaixo, o motivo da reprovação do CQ. Veja [Retrabalho](#retrabalho-quando-o-cq-reprova).
-
-![Linha de uma OP em retrabalho com o motivo do CQ](img/16-retrabalho.jpg)
-
 ### O menu ⋯
 
 O menu muda conforme a situação da OP. Antes de iniciar, ele só tem três itens:
@@ -117,13 +112,13 @@ Com a OP em produção, o menu cresce:
 | **Acompanhamento** | sempre | Escrever um recado sobre a OP. |
 | **Viagem desta OP** | a OP tem viagem | Abre a viagem. |
 | **Anexos** | sempre | Ver e anexar arquivos. O número aparece quando já há anexos. |
-| **BOX do carro** | em produção ou retrabalho | Informar ou trocar o BOX. |
-| **Pausar** | em produção ou retrabalho, andando | Para o cronômetro. |
-| **Concluir** / **Concluir → CQ** | pausada | Concluir mesmo pausada. |
-| **Editar responsável** | em produção ou retrabalho | Trocar quem trabalha. |
-| **Equipe** | em produção ou retrabalho | Responsáveis, apoios e serralheria da OP. |
+| **BOX do carro** | em produção | Informar ou trocar o BOX. |
+| **Pausar** | em produção, andando | Para o cronômetro. |
+| **Concluir** | pausada | Concluir mesmo pausada. |
+| **Editar responsável** | em produção | Trocar quem trabalha. |
+| **Equipe** | em produção | Responsáveis, apoios e serralheria da OP. |
 | **Serralheria: …** | a OP passa pela serralheria | Mudar o andamento da serralheria. |
-| **Devolver ao PCP** (vermelho) | antes de começar, em produção e no retrabalho | Mandar a OP de volta ao PCP, com a categoria e o motivo. |
+| **Devolver ao PCP** (vermelho) | antes de começar e em produção | Mandar a OP de volta ao PCP, com a categoria e o motivo. |
 
 ## O Kanban
 
@@ -174,9 +169,7 @@ O menu **⋯** do lote tem **Importar técnicos/equipes**, para atribuir quem tr
 | **Aguardando início** | A OP chegou à Adaptação, mas ninguém iniciou o trabalho. |
 | **Em produção** | Alguém iniciou; o cronômetro está contando. |
 | **Pausado** | O cronômetro parou; a OP segue na oficina. |
-| **Retrabalho / Em retrabalho** | O CQ reprovou. "Retrabalho" espera alguém iniciar o conserto; "Em retrabalho" já está sendo refeito. |
 | **Head line** | O técnico líder de uma equipe. |
 | **BOX** | A vaga da oficina em que o carro está (BOX 01 a 09 e BOX EXTRA). |
 | **Apoio** | Quem ajuda na OP e recebe 0,1% fixo da mão de obra, além do que os responsáveis recebem. |
-| **CQ** | Controle de Qualidade, a etapa depois da Adaptação. |
 | **Pendência** | Peça que depende de outro setor (compra, fabricação, chicote…) e ainda não chegou. |
