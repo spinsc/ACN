@@ -1,6 +1,7 @@
-import { bancoMencoes as supabase } from './banco';
+import { bancoMencoes as supabase, bancoPcp } from './banco';
 import { intervaloVisivel } from './IntervaloVisivel';
-import { useFeriadosDoRelogio } from './FeriadosDoRelogio';
+import { carregarFeriadosDoRelogio, useFeriadosDoRelogio } from './FeriadosDoRelogio';
+import { COLUNAS_DA_ESPERA, ETAPAS_DA_ESPERA, esperaDoPcp, textoDaEspera, type EsperaDoPcp, type OpEsperando } from './PcpEspera';
 import { medianaDosKits, desdeDoIndicadorDoAlmox } from './AlmoxFila';
 import { encerrarVerComo } from './VerComo';
 import React, { useState, useEffect, useRef } from 'react';
@@ -297,6 +298,7 @@ html body .modal-box.acn-modal-cadastro.acn-senha-jan { width:min(400px, 95vw); 
 .sidebar-item.active .sidebar-icone { color:#0e7068; }
 .sidebar-rotulo { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .sidebar-contador { margin-left:auto; min-width:18px; height:18px; padding:0 6px; border-radius:999px; background:#fcf1df; color:#9a5708; font-size:11px; font-weight:700; line-height:18px; text-align:center; }
+.sidebar-contador.alerta { background:var(--acn-bad-soft); color:var(--acn-bad); }
 .acn-parceiro { padding:10px 16px 12px; border-top:1px solid #edf1f4; flex-shrink:0; }
 .acn-parceiro img { height:30px; max-width:100%; object-fit:contain; opacity:.9; display:block; }
 
@@ -792,6 +794,24 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
     // 26/11/2026 (alívio de CPU do Supabase, F0.4 do plano de migração): saiu a assinatura de tempo real desta tabela, que não está na publicação do banco (o aviso nunca chegava; só ocupava o tempo real). O contador segue pela batida de 3 min.
     return () => { clearInterval(iv); };
   }, [aprovaCompra]);
+  // 15/12/2026 (PCP 1.5): quantas OPs esperam o PCP, para o número no menu e a linha do Início de quem tem o PCP. Leitura leve (poucas colunas, só as etapas em que uma OP
+  // espera o PCP) a cada 5 minutos; os feriados são lidos antes da primeira conta, senão o tempo sairia inflado. Falha na leitura não mostra número nenhum (nunca zero).
+  const [esperaPcp, setEsperaPcp] = useState<EsperaDoPcp | null>(null);
+  const feriadosDoContador = useRef(false);
+  const veOPcp = isVisible('pcp');
+  useEffect(() => {
+    if (!veOPcp) { setEsperaPcp(null); return; }
+    let vivo = true;
+    const atualizar = async () => {
+      if (!feriadosDoContador.current) feriadosDoContador.current = (await carregarFeriadosDoRelogio()).ok;
+      const { data, error } = await bancoPcp.from('oples').select(COLUNAS_DA_ESPERA).in('status_geral', [...ETAPAS_DA_ESPERA]);
+      if (vivo) setEsperaPcp(error ? null : esperaDoPcp((data || []) as unknown as OpEsperando[], new Date()));
+    };
+    const tentar = () => { atualizar().catch(() => { if (vivo) setEsperaPcp(null); }); };
+    tentar();
+    const iv = intervaloVisivel(tentar, 300000);
+    return () => { vivo = false; clearInterval(iv); };
+  }, [veOPcp]);
   const [analiseAlertCount, setAnaliseAlertCount] = useState(0);
   const [showAnalisePanel, setShowAnalisePanel] = useState(false);
   const [mencoesCount, setMencoesCount]         = useState(0);
@@ -1179,7 +1199,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
         // os números do cartão "Para você hoje" são os mesmos dos botões do cabeçalho (menções, avisos, análises); "avisos" repete a conta do botão Avisos
         const qtdAvisos = (currentUser?.perfil === 'Compras' ? alertasCompras.length : avisosOpCount + (usaAlertasCompras ? alertasCompras.length : 0)) + avisosCalCount;
         return <InicioTab currentUser={currentUser} podeAbrir={isVisible} irPara={(id: string) => { irParaTela(id); }}
-          contagens={{ mencoes: mencoesCount, analises: analiseAlertCount, avisos: qtdAvisos, comprasEsperando: aprovaCompra ? comprasEsperando : null }}
+          contagens={{ mencoes: mencoesCount, analises: analiseAlertCount, avisos: qtdAvisos, comprasEsperando: aprovaCompra ? comprasEsperando : null, pcp: esperaPcp ? esperaPcp.esperando : null, pcpTexto: esperaPcp ? textoDaEspera(esperaPcp) : '' }}
           abrir={{ mencoes: () => setShowMencoesPanel(true), analises: () => setShowAnalisePanel(true), avisos: () => (usaAlertasCompras ? setShowAlertasCompras(true) : setShowAvisosOp(true)) }}
           abasParaLink={SIDEBAR_GROUPS.flatMap(g => g.items).filter(i => i.id !== 'inicio' && isVisible(i.id))} />;
       }
@@ -1446,6 +1466,10 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
                           <span className="sidebar-contador" title={`${n} análise(s) técnica(s) aguardando este setor`}>{n}</span>
                         ) : null;
                       })()}
+                      {item.id === 'pcp' && !!esperaPcp?.esperando && (
+                        <span className={'sidebar-contador' + (esperaPcp.paradas > 0 ? ' alerta' : '')}
+                          title={`${esperaPcp.esperando} ${esperaPcp.esperando === 1 ? 'OP esperando' : 'OPs esperando'} o PCP${textoDaEspera(esperaPcp) ? ', ' + textoDaEspera(esperaPcp) : ''}`}>{esperaPcp.esperando}</span>
+                      )}
                       {item.id === 'compras' && comprasEsperando > 0 && (
                         <span className="sidebar-contador" title={`${comprasEsperando} compra${comprasEsperando === 1 ? '' : 's'} esperando a sua aprovação`}>{comprasEsperando}</span>
                       )}

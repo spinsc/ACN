@@ -42,6 +42,7 @@ const simular = (url, r) => {
     if (/status_geral=in\./.test(url) && /select=\*/.test(url)) return { body: estado.fila };
     return { body: obj ? null : [] };
   }
+  if (/\/rest\/v1\/rpc\/almox_fila_marcas/.test(url)) return null;   // 15/12/2026 (Onda 1.4): sem marcas o PCP lê a fila inteira, como antes
   if (/\/rest\/v1\/rpc\//.test(url)) return { body: [] };
   if (/\/rest\/v1\//.test(url)) return { body: [] };
   return null;

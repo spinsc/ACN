@@ -2,6 +2,12 @@
 
 Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** Entrada nova só para bug **não trivial** que apareceu e foi corrigido (a skill `encerrar-sessao` pede isso ao fim da sessão). Formato fixo: `### [dia/mês/ano] Título curto`, depois **Sintoma**, **Causa Raiz** e **Regra de Prevenção**. A mais nova fica em cima. Só fato conferido: o que não foi testado diz que não foi.
 
+### [16/12/2026] "Guarda de resposta velha" pode deixar a tela presa em "Carregando"
+
+- **Sintoma (achado na revisão, antes de publicar):** numa tela que relê sozinha e descarta a resposta atrasada, se a releitura silenciosa passa na frente da primeira leitura, o "Carregando..." nunca sai.
+- **Causa Raiz:** a primeira (que liga o `loading`) sai cedo pelo `if (minha !== leituraAtual.current) return`, e a silenciosa, que é a que vale, tinha `if (!silent) setLoading(false)`: ninguém desliga.
+- **Regra de Prevenção:** com guarda de resposta velha, **a leitura que vale sempre desliga o `loading`**, silenciosa ou não. E teste de navegador que responde `[]` a TODA função do banco deixa a fila leve (`almox_fila_marcas`) vazia: devolver `null` na simulação para essa função (a tela cai na leitura inteira).
+
 ### [15/12/2026] Teste de SQL que termina em erro: o relatório chega cortado e pode esconder a falha
 
 - **Sintoma:** o ensaio de uma migração (tudo desfeito, relatório na mensagem de erro) voltava com uma lista de "OK" que parava no meio; as últimas conferências não apareciam.

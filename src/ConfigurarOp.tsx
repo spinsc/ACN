@@ -160,6 +160,8 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
         // Só vale se a OP ainda está na etapa que a janela mostrava e a linha devolvida é conferida (0.1).
         const r = await gravarSeAindaEstiver(o, 'status_geral', o.status_geral, {
           status_bom: 'BOM Liberado', obs_liberacao_bom: obs, bom_itens: bom, data_liberacao_bom: o.data_liberacao_bom || agora,
+          // 15/12/2026 (Onda 1.7): quem e quando liberou por último (a fila do PCP mostra "BOM por/em"); a data de cima é a primeira, que o relógio usa
+          usuario_liberacao_bom: currentUser?.nome || null, bom_liberada_em: agora,
         });
         if (r.resultado !== 'gravou') {
           algumaFalhou = true;

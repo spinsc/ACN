@@ -438,7 +438,9 @@
       "pcp_pedidos_compra",
       "veiculos"
     ],
-    "funcoes": [],
+    "funcoes": [
+      "almox_fila_marcas"
+    ],
     "jsonComoAny": true
   },
   "engenharia": {

@@ -203,6 +203,8 @@ export function payloadDaOpDeGarantia(g: FichaG, f: FormDoMaterial, u: UsuarioPa
     bom_itens: bom,
     status_bom: 'BOM Liberado',
     data_liberacao_bom: agora,
+    usuario_liberacao_bom: u?.nome || null,
+    bom_liberada_em: agora,
     obs_liberacao_bom: `Material da garantia ${txt(g?.numero)}: lista feita na ficha pelo SAC.`,
     servico_terceiro: false,
     garantia_id: g.id,

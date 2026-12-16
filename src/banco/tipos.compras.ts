@@ -791,6 +791,7 @@ export type Database = {
           bom: string | null
           bom_especificacao: string | null
           bom_itens: any
+          bom_liberada_em: string | null
           bom_liberado: boolean | null
           boxes: string[] | null
           boxes_historico: any
@@ -936,6 +937,8 @@ export type Database = {
           pausa_comercial_por: string | null
           pausa_comercial_por_pessoa_id: string | null
           pausado: boolean | null
+          pcp_motivo_espera: string | null
+          pcp_motivo_obs: string | null
           pendencia_almoxarifado: boolean | null
           pendencias_abertas: any
           pendencias_kit: any
@@ -1078,6 +1081,7 @@ export type Database = {
           bom?: string | null
           bom_especificacao?: string | null
           bom_itens?: any
+          bom_liberada_em?: string | null
           bom_liberado?: boolean | null
           boxes?: string[] | null
           boxes_historico?: any
@@ -1223,6 +1227,8 @@ export type Database = {
           pausa_comercial_por?: string | null
           pausa_comercial_por_pessoa_id?: string | null
           pausado?: boolean | null
+          pcp_motivo_espera?: string | null
+          pcp_motivo_obs?: string | null
           pendencia_almoxarifado?: boolean | null
           pendencias_abertas?: any
           pendencias_kit?: any
@@ -1352,6 +1358,7 @@ export type Database = {
           bom?: string | null
           bom_especificacao?: string | null
           bom_itens?: any
+          bom_liberada_em?: string | null
           bom_liberado?: boolean | null
           boxes?: string[] | null
           boxes_historico?: any
@@ -1497,6 +1504,8 @@ export type Database = {
           pausa_comercial_por?: string | null
           pausa_comercial_por_pessoa_id?: string | null
           pausado?: boolean | null
+          pcp_motivo_espera?: string | null
+          pcp_motivo_obs?: string | null
           pendencia_almoxarifado?: boolean | null
           pendencias_abertas?: any
           pendencias_kit?: any
