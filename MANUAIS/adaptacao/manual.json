@@ -6,6 +6,7 @@
   "ordem": 4,
   "atualizadoEm": "2026-12-16",
   "mudancas": [
+    { "data": "2026-12-16", "texto": "Os seriais informados pelo Almoxarifado passaram a aparecer na janela da OP e na janela Iniciar produção (não nas linhas da tabela nem nos cartões). Sem foto nova." },
     { "data": "2026-12-16", "texto": "O Controle de Qualidade saiu do fluxo: Concluir leva a OP direto à etapa seguinte (Comercial, embalagem ou Fiscal), sem volta pela Adaptação; o retrabalho deixou de existir. O botão em lote virou Concluir em lote. Fotos refeitas." },
     { "data": "2026-12-16", "texto": "Devolver ao PCP passou a pedir a categoria (O carro não chegou, Peça não instala e as outras) e vale também antes de começar e no retrabalho; o PCP é avisado. Com \"O carro não chegou\" a OP volta com o kit pronto, sem refazer a separação. A linha da OP que espera o início mostra quando o carro chega. Foto 30 refeita." },
     { "data": "2026-12-14", "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova." },

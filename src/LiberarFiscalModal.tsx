@@ -8,6 +8,7 @@ import './liberarfiscal.css';
 import { mdiSendOutline, mdiChevronDown, mdiChevronUp } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Faixa, Selo } from './Interface';
+import { SeriaisDaOp } from './SeriaisDaOp';
 import { mostrarAviso, confirmar } from './Feedback';
 import { CampoMoeda } from './CampoMoeda';
 import { CampoCep } from './CampoCep';
@@ -209,6 +210,7 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
 
                 {aberta && (
                   <div className="acn-lfi-corpo acn-form-cheio">
+                    <SeriaisDaOp texto={o.seriais_equipamentos} />
                     {(x.faltas.length > 0 || x.erroValor || x.errosDoc.length > 0) && (
                       <Faixa tom="erro">Para liberar falta: {[...x.faltas, x.erroValor, ...x.errosDoc].filter(Boolean).join('; ')}.</Faixa>
                     )}

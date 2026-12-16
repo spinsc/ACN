@@ -23,6 +23,8 @@ import { RespostasDaOp } from './RespostasDaOp';
 import { fluxoLabel, fluxoEfetivo, soTerceiros } from './FluxoEntrega';
 import { OplProgressBar } from './AcnTabShared';
 import { diaBR, Botao, Faixa, Selo } from './Interface';
+import { SeriaisDaOp } from './SeriaisDaOp';
+import { linhasDeSeriais } from './SeriaisDaOpRegras';
 import { mostrarAviso } from './Feedback';
 import { textosDasOps } from './TextosDaOp';
 import { OndeEstaAgora } from './OndeEstaAgora';
@@ -263,6 +265,13 @@ export function DossieOp({ op, dossieCarregado = null }: { op?: Opl; dossieCarre
           </Secao>
         )}
 
+        {/* ── Seriais (16/12/2026): à vista no dossiê, não só na coluna da BOM ── */}
+        {linhasDeSeriais(o.seriais_equipamentos).length > 0 && (
+          <Secao titulo="Seriais dos equipamentos" tom="info">
+            <SeriaisDaOp texto={o.seriais_equipamentos} rotulo="Informados na separação" />
+          </Secao>
+        )}
+
         {/* ── Descrição e observações (22/10/2026: não apareciam no dossiê) ── */}
         {textosDasOps([o]).length > 0 && (
           <Secao titulo="Descrição e observações" tom="atencao">
@@ -425,6 +434,9 @@ async function gerarPdfDossie(d: Dossie, setGerando: (v: boolean) => void) {
       ['Formação de preços', origem.formacoes.length
         ? origem.formacoes.map((f) => `${f.nome || 'sem nome'} v${f.versao || 1}${f.vencedora ? ' (oficial)' : ''}`).join('; ') : '—'],
     ]);
+
+    const seriaisDoPdf = linhasDeSeriais(o.seriais_equipamentos);
+    if (seriaisDoPdf.length) { titulo('SERIAIS DOS EQUIPAMENTOS'); tabela(['Seriais'], seriaisDoPdf.map(l => [l])); }
 
     const vendidos = o.itens_vendidos || [], bom = o.bom_itens || [], conf = o.kit_conferencia?.linhas || [];
     if (vendidos.length || bom.length) {

@@ -8,6 +8,7 @@ import Linkify from './Linkify';
 import { horasUteis } from './utils/horasUteis';
 import { logChange, useUnreadMap } from './AuditSystem';
 import { Botao, Selo, Tag, MenuAcoes, Faixa } from './Interface';
+import { SeriaisDaOp } from './SeriaisDaOp';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { mdiReceiptTextCheckOutline, mdiTruckCheckOutline, mdiEyeOutline, mdiUndoVariant, mdiClose, mdiAccountMultipleOutline, mdiCalendarEditOutline, mdiChevronDown, mdiChevronRight, mdiPaperclip } from '@mdi/js';
 import { EquipeDaOpModal, lerSituacaoDaEquipe, faltaApontar } from './EquipeDaOp';
@@ -1071,6 +1072,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
               {modalEntregue.numero_nf && modalEntregue.numero_nf_servico && ' · '}
               {modalEntregue.numero_nf_servico && <>NFS-e: <strong className="acn-forte">#{modalEntregue.numero_nf_servico}</strong></>}
             </div>
+            <SeriaisDaOp texto={modalEntregue.seriais_equipamentos} />
             <label className="acn-label">Nome completo de quem recebeu o equipamento</label>
             <input className="acn-input acn-fis-modal-nome"
               autoFocus placeholder="Nome do receptor" value={nomeRecebeu} onChange={e=>setNomeRecebeu(e.target.value)} onKeyDown={e=>e.key==='Enter'&&confirmarEntrega()} />

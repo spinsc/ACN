@@ -20,6 +20,8 @@
 
 **Separou só uma parte e vai continuar depois?** Clique em **SALVAR SEPARAÇÃO**: o que foi marcado e os seriais ficam guardados e a OP continua no Telecom. O Telecom não tem controle de estoque, então salvar não dá baixa em nada.
 
+**Os seriais seguem com a OP:** depois de preenchidos, eles aparecem quando se abre a informação nas etapas seguintes: a janela da OP (no alto), o Dossiê, Configurar OP (PCP), a janela de iniciar a instalação, a janela do frete e a de registrar a carga retirada (Logística), Liberar ao Fiscal e Confirmar entrega (Fiscal). As linhas das listas e os cartões dos quadros não mostram serial. O botão **copiar** leva todos para a área de transferência.
+
 **Leitor de código de barras:** com o cursor num campo de série, cada leitura já passa para o **campo seguinte**. Série repetida aparece em vermelho na hora. Na janela de embalar o mesmo vale para as séries e para o peso e as medidas.
 
 **O que cada cor quer dizer na separação:** o item que ainda está em **zero** não pinta nada (é "ainda não separado"). A linha fica **âmbar** e a observação pede o motivo na hora quando você separa **menos** ou **mais** do que a lista pede. Se você tentar confirmar o kit com itens em zero sem explicar, a observação desses itens fica **vermelha**: escreva por que não foram separados (ou separe). No tablet e no celular a caixinha de separar é maior, para o dedo.

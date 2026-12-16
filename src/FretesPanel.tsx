@@ -8,6 +8,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mdiAlertOutline, mdiCalendarOutline, mdiCheck, mdiClockOutline, mdiClose, mdiContentCopy, mdiContentSaveOutline, mdiLightbulbOnOutline, mdiLinkVariant, mdiMapMarkerOutline, mdiOpenInNew, mdiPaperclip, mdiPencilOutline, mdiPlus, mdiRefresh, mdiTrashCanOutline, mdiTrayArrowDown, mdiTrayArrowUp, mdiTruckFastOutline, mdiViewColumnOutline, mdiFormatListBulleted, mdiTruckCheckOutline } from '@mdi/js';
 import { bancoLogistica as supabase } from './banco';
+import { SeriaisDaCarga } from './SeriaisDaCarga';
 import type { Database } from './banco/tipos.logistica';
 import type { FreteLog, CotacaoFrete, AlcadaFrete, AprovacaoFrete, Livre } from './LogisticaTipos';
 import { anexarValoresDosFretes, anexarValoresDoFrete, anexarValoresDasCotacoesDeFrete, anexarValoresDasAprovacoesDeFrete, valorDaCotacaoOuNulo, AVISO_SEM_VALOR_DO_FRETE } from './FreteValores';
@@ -1109,6 +1110,9 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
                   Vinculado a {m.vinculo_tipo === 'licitacao' ? 'Licitação' : 'OP/OS'}: {m.vinculo_desc}
                 </Faixa>
               )}
+
+              {/* 16/12/2026: os seriais da OP (ou desta remessa) à vista enquanto a Logística cota o frete; só lidos com a janela aberta */}
+              {(m.vinculo_tipo === 'op_os' || m.vinculo_tipo === 'opl') && m.vinculo_id && <SeriaisDaCarga opl_id={String(m.vinculo_id)} frete_id={String(m.id)} />}
 
               {/* OP FOB (o cliente paga o frete) não passa pela cotação: se um frete foi ligado a ela por outro caminho, a Logística precisa saber antes de cotar (15/10/2026) */}
               {opDoFrete?.frete_responsavel === 'FOB' && (

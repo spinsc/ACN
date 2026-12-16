@@ -25,6 +25,7 @@ import { boxesDaOp, textoDosBoxes, erroDosBoxes, ocupacaoDosBoxes, planejarTroca
 import { confirmar, pedirTexto } from './Feedback';
 import { ParticipantesPicker, novosParticipantes, notificarParticipantes, type Participante } from './Participantes';
 import Icone from './Icone';
+import { SeriaisDaOp } from './SeriaisDaOp';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { carregarPendencias, frasePendenciasNaoLidas } from './OpPendencias';
 import { osSemCobranca, statusAposExecucao } from './SacFluxo';
@@ -3026,6 +3027,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
               <div className="acn-ajuda">
                 Tipo: {modalIniciar.tipo_projeto} | Chassi: {modalIniciar.chassi || '—'}
               </div>
+              <SeriaisDaOp texto={modalIniciar.seriais_equipamentos} />
               {modalIniciar.liberado_divulgacao && (
                 <Faixa tom="marca" icone={mdiCameraOutline}>
                   <strong>OP liberada para divulgacao pelo Marketing.</strong> Avise o MKT.
