@@ -5,9 +5,9 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Commitado e ainda NÃO publicado (16/12, aguarda o OK do Matheus):**
+**Publicado em 16/12 à tarde**, com o OK do Matheus (**ninguém usou no site com dado real**):
 
-- **PCP, 5.2 e 4.6** (`da8046ea` e este commit; nada mudou no banco): a janela "Liberar kiting" mostra o que o sistema vai pedir sozinho, "OP parada" só com carro ou prazo, demanda de fabricação com prazo e prioridade; na triagem, "Estoque não cobre" (estoque livre) e, no bloco de falta, "Aguardando PC-…". Corrigido junto o pedido automático que sairia sem o prazo da OP.
+- **PCP, 5.2 e 4.6** (`da8046ea` e `bd8c56ee`; nada mudou no banco): a janela "Liberar kiting" mostra o que o sistema vai pedir sozinho, "OP parada" só com carro ou prazo, demanda de fabricação com prazo e prioridade; na triagem, "Estoque não cobre" (estoque livre) e, no bloco de falta, "Aguardando PC-…". Corrigido junto o pedido automático que sairia sem o prazo da OP.
 - **Teste das rotas** (`c175a812`): o menu tem 37 telas; sem ele a Verificação do GitHub fica vermelha (o deploy do CQ passou).
 
 **Publicado em 16/12**, com o OK do Matheus:
@@ -63,7 +63,7 @@
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. Publicar (com o OK) o 5.2, o 4.6 e o acerto do teste (`git push origin HEAD:main`), acompanhar `gh run watch` e a Verificação, e conferir que não sobrou OP em "Aguardando CQ" (as 6 foram movidas em 16/12); depois o 4.3 e o 3.3 (ordem de 16/12, PLANO_PCP seção 7).
+1. PCP: o 4.3 (devolução do PCP ao Comercial) e o 3.3 (ordem de 16/12, PLANO_PCP seção 7). Conferir de vez em quando se sobrou OP em "Aguardando CQ" (as 6 foram movidas em 16/12).
 2. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
 3. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano.
 4. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
