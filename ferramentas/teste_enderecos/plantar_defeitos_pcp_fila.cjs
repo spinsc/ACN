@@ -1,12 +1,9 @@
-// Planta defeitos em src/PcpFila.ts, um de cada vez, roda o teste de regra (Vitest) e confere que cada um é pego. O arquivo volta ao normal no fim, aconteça o que acontecer.
+// Planta defeitos em src/PcpFila.ts e src/PcpEspera.ts, um de cada vez, roda o teste de regra (Vitest) e confere que cada um é pego. Os arquivos voltam ao normal no fim, aconteça o que acontecer.
 // Da raiz do projeto: node ferramentas/teste_enderecos/plantar_defeitos_pcp_fila.cjs
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
 const raiz = path.resolve(__dirname, '..', '..');
-const arq = path.join(raiz, 'src', 'PcpFila.ts');
-const original = fs.readFileSync(arq);
-const texto = original.toString('utf8').replace(/\r\n/g, '\n');
 
 const defeitos = [
   ['meta e tolerância trocadas', 'export const META_DO_PCP_HORAS = 24;', 'export const META_DO_PCP_HORAS = 48;'],
@@ -36,20 +33,37 @@ const defeitos = [
   ['BOM por/em com BOM não liberada', "if (o.status_bom !== 'BOM Liberado') return null;", ""],
   ['a data mostrada é a primeira e não a última', "diaDe(o.bom_liberada_em || o.data_liberacao_bom)", "diaDe(o.data_liberacao_bom)"],
   ['ordem qualquer aceita no endereço', 'ORDENS_DO_PCP.some((o) => o.id === v)', 'v.length > 0'],
+  ['releitura mostra a OP nova na hora', 'if (!novas.length || novas.length === lista.length)', 'if (true)'],
+  ['tela vazia esconde tudo', 'if (!novas.length || novas.length === lista.length)', 'if (!novas.length)'],
 ];
 
-let pegos = 0, semAlvo = 0;
-try {
-  for (const [nome, de, para] of defeitos) {
-    const partes = texto.split(de);
-    if (partes.length !== 2) { semAlvo++; console.log('NÃO APLICÁVEL (' + (partes.length - 1) + '): ' + nome); continue; }
-    fs.writeFileSync(arq, partes.join(para));
-    const r = spawnSync(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', 'src/__tests__/regras/pcp_fila.test.ts'], { cwd: raiz, encoding: 'utf8', timeout: 180000 });
-    const falhou = r.status !== 0;
-    if (falhou) pegos++; else console.log('ESCAPOU — ' + nome);
+// PCP 1.5: quantas esperam o PCP
+const daEspera = [
+  ['pausada conta como esperando', '!o.pausa_comercial_em && precisaDoPcp', 'precisaDoPcp'],
+  ['envio decidido pelo tipo só', 'soEnvio(fluxoEfetivo(o.tipo_projeto, o.fluxo_entrega))', 'o.tipo_projeto === \'Venda para Envio\''],
+  ['parada já no limite', 'h > TOLERANCIA_DO_PCP_HORAS', 'h >= 4'],
+  ['maior espera vira a menor', 'Math.max(...horas)', 'Math.min(...horas)'],
+  ['sem data conta como zero hora', '.filter((h): h is number => h !== null)', '.map((h) => h ?? 0)'],
+  ['texto sem tempo conhecido', 'e.maiorHoras === null ? \'\' :', 'false ? \'\' :'],
+];
+
+let pegos = 0, semAlvo = 0, total = 0;
+for (const [arquivo, teste, lista] of [['PcpFila.ts', 'pcp_fila', defeitos], ['PcpEspera.ts', 'pcp_espera', daEspera]]) {
+  const alvo = path.join(raiz, 'src', arquivo);
+  const guardado = fs.readFileSync(alvo);
+  const limpo = guardado.toString('utf8').replace(/\r\n/g, '\n');
+  total += lista.length;
+  try {
+    for (const [nome, de, para] of lista) {
+      const partes = limpo.split(de);
+      if (partes.length !== 2) { semAlvo++; console.log('NÃO APLICÁVEL (' + (partes.length - 1) + '): ' + nome); continue; }
+      fs.writeFileSync(alvo, partes.join(para));
+      const r = spawnSync(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', `src/__tests__/regras/${teste}.test.ts`], { cwd: raiz, encoding: 'utf8', timeout: 180000 });
+      if (r.status !== 0) pegos++; else console.log('ESCAPOU — ' + nome);
+    }
+  } finally {
+    fs.writeFileSync(alvo, guardado);
   }
-} finally {
-  fs.writeFileSync(arq, original);
 }
-console.log(`\n${pegos} de ${defeitos.length} defeitos pegos${semAlvo ? ` (${semAlvo} sem alvo)` : ''}`);
-process.exit(pegos === defeitos.length ? 0 : 1);
+console.log(`\n${pegos} de ${total} defeitos pegos${semAlvo ? ` (${semAlvo} sem alvo)` : ''}`);
+process.exit(pegos === total ? 0 : 1);

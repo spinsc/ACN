@@ -40,6 +40,7 @@ const FAMILIA_POR_FONTE: Record<string, string> = {
   crm_retorno: 'atencao', telecom_retorno: 'atencao', crm_limite: 'atencao', tarefa_financeiro: 'neutro', tarefa_engenharia: 'ok', desenvolvimento_etapa: 'info', agendamento: 'atencao',
   licitacao: 'marca', demanda_avulsa: 'info', demanda_etapa: 'info', frete_previsto: 'neutro', viagem_saida: 'neutro', frota_reserva: 'neutro', sac_prazo: 'info', sac_chegada_veiculo: 'atencao', op_chegada_veiculo: 'atencao', op_entrega: 'neutro', vistoria_retorno: 'atencao', compra_entrega: 'atencao',
   terceiro_servico: 'info', terceiro_desejado: 'neutro',   // serviço de terceiro (T3, 23/11/2026): o agendado em azul, o pedido que só tem data desejada em neutro
+  pcp_espera: 'atencao',   // OPs paradas no PCP (PCP 1.5, 15/12/2026): o aviso é um por dia, para o PCP
   ponto_dia: 'atencao',   // ponto a ajustar na Secullum (P3, 25/11/2026): um evento por dia que passou, para o RH
   contrato_vigencia: 'marca',   // fim da vigência de uma ata ou contrato das licitações (L2, 30/11/2026)
   contrato_entrega: 'atencao',   // data limite de entrega de um empenho da ata ou do contrato (L3b, 30/11/2026); o aviso de prazo mora no painel Avisos
@@ -57,13 +58,13 @@ const SETOR_POR_FONTE: Record<string, string> = {
 const ABA_POR_FONTE: Record<string, string> = {
   crm_retorno: 'crm', telecom_retorno: 'telecom', crm_limite: 'crm', op_entrega: 'crm', licitacao: 'licitacoes', demanda_avulsa: 'ajustes', demanda_etapa: 'ajustes', frete_previsto: 'logistica', viagem_saida: 'viagens', frota_reserva: 'viagens', sac_prazo: 'sac', sac_chegada_veiculo: 'sac',
   op_chegada_veiculo: 'almoxarifado', vistoria_retorno: 'vistorias', compra_entrega: 'compras', tarefa_financeiro: 'financeiro', tarefa_engenharia: 'engenharia', desenvolvimento_etapa: 'engenharia', agendamento: 'producao',
-  terceiro_servico: 'terceiros', terceiro_desejado: 'terceiros', ponto_dia: 'rh', contrato_vigencia: 'licitacoes', contrato_entrega: 'licitacoes',
+  terceiro_servico: 'terceiros', terceiro_desejado: 'terceiros', ponto_dia: 'rh', pcp_espera: 'pcp', contrato_vigencia: 'licitacoes', contrato_entrega: 'licitacoes',
 };
 const ROTULO_FONTE: Record<string, string> = {
   crm_retorno: 'Contato com cliente', telecom_retorno: 'Contato com cliente (Telecom)', crm_limite: 'Prazo do CRM', licitacao: 'Licitação', demanda_avulsa: 'Prazo de demanda', demanda_etapa: 'Prazo de etapa de demanda', frete_previsto: 'Entrega prevista do frete', viagem_saida: 'Saída de viagem', frota_reserva: 'Veículo reservado', sac_prazo: 'Prazo da OS', sac_chegada_veiculo: 'Chegada do veículo (OS)',
   op_chegada_veiculo: 'Chegada do veículo', op_entrega: 'Entrega ao cliente', vistoria_retorno: 'Retorno da vistoria', compra_entrega: 'Recebimento de material',
   tarefa_financeiro: 'Tarefa do Financeiro', tarefa_engenharia: 'Tarefa da Engenharia', desenvolvimento_etapa: 'Etapa do Desenvolvimento', agendamento: 'Manutenção agendada', compromisso: 'Compromisso',
-  terceiro_servico: 'Serviço de terceiro', terceiro_desejado: 'Data desejada (serviço de terceiro)', ponto_dia: 'Ponto a ajustar (Secullum)', contrato_vigencia: 'Vigência de ata ou contrato', contrato_entrega: 'Entrega de empenho (ata ou contrato)',
+  terceiro_servico: 'Serviço de terceiro', terceiro_desejado: 'Data desejada (serviço de terceiro)', ponto_dia: 'Ponto a ajustar (Secullum)', pcp_espera: 'OPs esperando o PCP', contrato_vigencia: 'Vigência de ata ou contrato', contrato_entrega: 'Entrega de empenho (ata ou contrato)',
 };
 
 // Vence hoje / atrasado (só para o que é prazo e ainda não foi resolvido): o mesmo critério da rotina de alertas

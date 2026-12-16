@@ -18,7 +18,7 @@ import { lerClima } from './InicioClima';
 import InicioGerenciar from './InicioGerenciar';
 import './inicio.css';
 import {
-  mdiChevronLeft, mdiChevronRight, mdiPause, mdiPlay, mdiFullscreen, mdiFullscreenExit, mdiPencilOutline, mdiAt, mdiClipboardSearchOutline, mdiBellOutline, mdiCartCheck, mdiRefresh,
+  mdiChevronLeft, mdiChevronRight, mdiPause, mdiPlay, mdiFullscreen, mdiFullscreenExit, mdiPencilOutline, mdiAt, mdiClipboardSearchOutline, mdiBellOutline, mdiCartCheck, mdiClipboardTextOutline, mdiRefresh,
   mdiWeatherSunny, mdiWeatherPartlyCloudy, mdiWeatherCloudy, mdiWeatherRainy, mdiWeatherLightningRainy, mdiWeatherFog, mdiWeatherSnowy, mdiViewDashboardOutline,
   mdiFileDocumentPlusOutline, mdiFormatListChecks, mdiCalendarOutline, mdiBookOpenPageVariantOutline, mdiMagnify, mdiImageOutline, mdiWeatherWindy,
 } from '@mdi/js';
@@ -189,6 +189,7 @@ export default function InicioTab({ currentUser, podeAbrir, irPara, contagens = 
     { chave: 'mencoes', rotulo: 'Menções', texto: 'pendentes para você', n: contagens.mencoes, vai: abrir.mencoes, icone: mdiAt },
     { chave: 'analises', rotulo: 'Análises', texto: 'entre setores, do seu setor', n: contagens.analises, vai: abrir.analises, icone: mdiClipboardSearchOutline },
     { chave: 'avisos', rotulo: 'Avisos', texto: 'das OPs e das compras', n: contagens.avisos, vai: abrir.avisos, icone: mdiBellOutline },
+    ...(contagens.pcp != null ? [{ chave: 'pcp', rotulo: 'PCP', texto: `OPs esperando o PCP${contagens.pcpTexto ? ', ' + contagens.pcpTexto : ''}`, n: contagens.pcp, vai: () => irPara('pcp'), icone: mdiClipboardTextOutline }] : []),
     ...(contagens.comprasEsperando != null ? [{ chave: 'compras', rotulo: 'Compras', texto: 'esperando a sua aprovação', n: contagens.comprasEsperando, vai: () => irPara('compras'), icone: mdiCartCheck }] : []),
   ];
 

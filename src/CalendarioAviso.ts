@@ -67,6 +67,7 @@ const ROTULO_DA_FONTE: Record<string, string> = {
   terceiro_servico: 'Serviço de terceiro',
   terceiro_desejado: 'Data desejada do serviço de terceiro',
   ponto_dia: 'Ponto a ajustar na Secullum',
+  pcp_espera: 'OPs esperando o PCP',
   contrato_vigencia: 'Vigência de ata ou contrato',
   contrato_entrega: 'Entrega de empenho (ata ou contrato)',
   contrato_sem_empenho: 'Ata ou contrato sem empenho',
@@ -104,6 +105,7 @@ export function diasAteODia(hoje: string, dia: string): number | null {
 export function situacaoDoAvisoDoCalendario(chave: string | null | undefined, hoje: string): SituacaoDoAviso {
   const fonte = String(chave || '').split(':')[0];
   if (fonte === 'contrato_pagamento') return { texto: 'Pagamento atrasado', tom: 'erro' };
+  if (fonte === 'pcp_espera') return { texto: 'OPs paradas', tom: 'erro' };   // PCP 1.5: só sai quando há OP parada acima da tolerância
   const dias = diasAteODia(hoje, diaDoAvisoDoCalendario(chave));
   if (dias === null) return { texto: 'Vence hoje', tom: 'atencao' };
   if (dias < 0) return { texto: fonte === 'contrato_vigencia' || fonte === 'contrato_sem_empenho' ? 'Vigência vencida' : fonte === 'contrato_entrega' ? 'Entrega atrasada' : 'Data vencida', tom: 'erro' };
