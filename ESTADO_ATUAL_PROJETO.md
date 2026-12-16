@@ -5,9 +5,9 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Commitado em 16/12 e ainda NÃO publicado (banco já aplicado):**
+**Publicado em 16/12**, com o OK do Matheus (deploy `35d2117d` e verificação verdes; banco saudável depois):
 
-- **Cartões de crédito, fatia C1** (`452c5166` e o seguinte): aba **Cartões** no Financeiro, "Como será pago" na confirmação da compra e no Resumo do pedido. Banco aplicado em 16/12 depois de ensaio com 24 conferências sem falha (desfeito); tipos regerados. 9 testes de regra e 23 conferências de tela com dados inventados e gravações bloqueadas. **Ninguém usou com dado real.** Falta publicar.
+- **Cartões de crédito, fatia C1** (`452c5166` e `3fbb62ae`): aba **Cartões** no Financeiro, "Como será pago" na confirmação da compra e no Resumo do pedido. Banco aplicado depois de ensaio com 24 conferências sem falha (desfeito). 9 testes de regra e 23 conferências de tela com dados inventados e gravações bloqueadas. **Ninguém usou com dado real; nenhum cartão cadastrado.**
 
 **Publicado em 16/12** (deploy `a1e3ff88` e verificação verdes):
 
@@ -57,7 +57,7 @@
 **Do Matheus (testar ou decidir):**
 
 - **Veículos:** já está no ar (publicação das 10:54 de 16/12); olhar a aba com as remessas de novembro. Para a baixa vir sozinha, guardar no Conferidor de XML os XMLs de retorno e venda (do Focco). Decisões minhas a confirmar: "OPs sem nota" só olha adaptação na matriz; "Saiu sem retorno" = OP faturada ou cancelada; anexar é de qualquer pessoa, retorno digitado e ligação à OP são do Fiscal e do Financeiro.
-- **Cartões (depois de publicar):** o Financeiro cadastra os 3 cartões (dias de fechamento e vencimento) e confere na primeira fatura a regra do dia do fechamento.
+- **Cartões (publicado):** o Financeiro cadastra os 3 cartões (empresa, 4 últimos dígitos, dias de fechamento e vencimento) e **avisar o Compras** que a confirmação da compra pergunta como será pago. Conferir na primeira fatura a regra "no dia do fechamento ou depois cai na seguinte".
 - **Financeiro (seção 15 do plano local):** falta o emissor (Focus, contratação dele), a fatura virar título (C2), a conferência com o arquivo do banco (C3, depende do exemplo) e, depois, Mercado Livre, estorno e assinaturas; meta 04/01.
 - **PCP, 4.2 publicado:** olhar no site uma devolução de verdade pela Produção (o "carro não chegou" e o motivo na linha do PCP).
 - **PCP, decisões tomadas sem ele nas Ondas 2 a 5, a confirmar:** OP com Conjunto e carro sem material só avisa (não barra); falta apontada pelo Almoxarifado já conta como "kit começou" (não dá para puxar, vira pedido); o pedido vai ao perfil Almoxarifado (ou à aba Telecom) quando não há responsável cadastrado; sem nada a avisar, liberar a produção segue num clique.
@@ -83,14 +83,14 @@
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. Publicar os cartões (com o OK do Matheus): `git push origin main` e acompanhar o deploy e a Verificação. Depois, o resto do PCP (PLANO_PCP seção 7: 1.8, 2.3 a 2.6, 3.4, 3.5, 4.4, 4.5 …).
+1. PCP: o resto da ordem (PLANO_PCP seção 7: 1.8, 2.3 a 2.6, 3.4, 3.5, 4.4, 4.5 …). Cartões: a fatia C2 (fatura vira título e a nota do cartão para de gerar título) e, com o arquivo do banco, a C3.
 2. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
 3. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano.
 4. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
 
 ## 4. Alertas de banco / deploy
 
-- **Cartões (16/12):** tabelas `cartoes`, `compras_pagamentos`, `compras_pagamentos_valores` e `compras_pagamentos_parcelas` e três funções aplicadas (desfazer: `supabase/sql/cartoes_c1_reverter.sql`, **apaga o que foi lançado**). O site ainda não tem as telas: falta publicar.
+- **Cartões (16/12):** tabelas `cartoes`, `compras_pagamentos`, `compras_pagamentos_valores` e `compras_pagamentos_parcelas` e três funções aplicadas; no ar (desfazer: `supabase/sql/cartoes_c1_reverter.sql`, **apaga o que foi lançado**).
 - **Veículos (16/12):** tabelas `fiscal_veiculo_registros` e `fiscal_notas_retornos`, três funções e um gatilho em `fiscal_arquivos` aplicados (desfazer: `supabase/sql/fiscal_veiculos_remessa_reverter.sql`, **apaga o que foi registrado à mão**). No ar desde 16/12.
 - **Sobra de OP (16/12):** funções `estoque_sobras_de_op` e `estoque_sobra_decidir` aplicadas (desfazer: `supabase/sql/estoque_sobra_de_op_reverter.sql`, só antes de haver devolução em uso). A entrada usa o motivo `kiting` de propósito: é o que a baixa do kit conta.
 - **Banco (16/12, 4.2):** a trava da categoria de `op_devolucoes` passou a aceitar `carro_nao_chegou` e `peca_nao_instala` (`supabase/sql/pcp_devolucao_da_producao*.sql`).
