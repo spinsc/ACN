@@ -10,6 +10,14 @@
 - **PCP, 4.3** (`a46f8f07`; SQL aplicado): devolução ao Comercial com categoria própria, chip "Aguardando o Comercial" e aviso ao PCP no reenvio.
 - **PCP, 3.3** (este commit; SQL aplicado, tipos regerados): pedido de desenvolvimento com "preciso para", "OP parada", responsável e função tudo ou nada; previsão e avisos na Engenharia; linha "Desenv." na triagem.
 
+**Publicado em 16/12**, com o OK do Matheus (o SQL não muda):
+
+- **Almoxarifado, OP esperando frete sem pedido** (`109534cc`, sobra do item 0.4; só telas): a OP em "Aguardando Cotacao Frete" sem nenhum pedido vivo aparece em vermelho no Almoxarifado e no Telecom, com o botão **Abrir o pedido de frete**. 22 conferências de tela com dados inventados; em 16/12 nenhuma OP real estava nessa situação. Junto foi a anotação de que a contagem de 2027 começa pelos itens de uso real (`5a36d03c`).
+
+**No ar desde a publicação das 10:54 de 16/12** (a anotação abaixo foi escrita antes; **o SQL já está aplicado no banco**):
+
+- **Veículos: remessa e retorno** (`24d3d0d0`, pedido do setor financeiro): aba **Veículos** no Fiscal e no Financeiro e o quadro da nota de remessa na janela da OP e na Nova OP. 19 testes de regra, 23 conferências de tela com dados inventados e gravações bloqueadas, 21 no banco (tudo desfeito). **Ninguém usou com dado real.**
+
 **Publicado em 16/12 à tarde**, com o OK do Matheus (**ninguém usou no site com dado real**):
 
 - **PCP, 5.2 e 4.6** (`da8046ea` e `bd8c56ee`; nada mudou no banco): a janela "Liberar kiting" mostra o que o sistema vai pedir sozinho, "OP parada" só com carro ou prazo, demanda de fabricação com prazo e prioridade; na triagem, "Estoque não cobre" (estoque livre) e, no bloco de falta, "Aguardando PC-…". Corrigido junto o pedido automático que sairia sem o prazo da OP.
@@ -44,6 +52,8 @@
 
 **Do Matheus (testar ou decidir):**
 
+- **Veículos:** já está no ar (publicação das 10:54 de 16/12); olhar a aba com as remessas de novembro. Para a baixa vir sozinha, guardar no Conferidor de XML os XMLs de retorno e venda (do Focco). Decisões minhas a confirmar: "OPs sem nota" só olha adaptação na matriz; "Saiu sem retorno" = OP faturada ou cancelada; anexar é de qualquer pessoa, retorno digitado e ligação à OP são do Fiscal e do Financeiro.
+- **Financeiro (seção 15 do plano local):** falta o emissor (Focus, contratação dele), os cartões (depende dos arquivos do banco) e, depois, Mercado Livre, estorno e assinaturas; meta 04/01.
 - **PCP, 4.2 publicado:** olhar no site uma devolução de verdade pela Produção (o "carro não chegou" e o motivo na linha do PCP).
 - **PCP, decisões tomadas sem ele nas Ondas 2 a 5, a confirmar:** OP com Conjunto e carro sem material só avisa (não barra); falta apontada pelo Almoxarifado já conta como "kit começou" (não dá para puxar, vira pedido); o pedido vai ao perfil Almoxarifado (ou à aba Telecom) quando não há responsável cadastrado; sem nada a avisar, liberar a produção segue num clique.
 - **PCP, olhar no site:** o sinal da estrutura nas linhas, um "Puxar de volta" numa OP de verdade e a pergunta ao liberar a produção.
@@ -75,6 +85,7 @@
 
 ## 4. Alertas de banco / deploy
 
+- **Veículos (16/12):** tabelas `fiscal_veiculo_registros` e `fiscal_notas_retornos`, três funções e um gatilho em `fiscal_arquivos` aplicados (desfazer: `supabase/sql/fiscal_veiculos_remessa_reverter.sql`, **apaga o que foi registrado à mão**). No ar desde 16/12.
 - **Sobra de OP (16/12):** funções `estoque_sobras_de_op` e `estoque_sobra_decidir` aplicadas (desfazer: `supabase/sql/estoque_sobra_de_op_reverter.sql`, só antes de haver devolução em uso). A entrada usa o motivo `kiting` de propósito: é o que a baixa do kit conta.
 - **Banco (16/12, 4.2):** a trava da categoria de `op_devolucoes` passou a aceitar `carro_nao_chegou` e `peca_nao_instala` (`supabase/sql/pcp_devolucao_da_producao*.sql`).
 - **Banco (16/12, de madrugada):** funções `op_puxar_para_o_pcp` e `op_kit_comecou` e a categoria `pcp_corrigiu` em `op_devolucoes` aplicadas (`supabase/sql/pcp_puxar_de_volta*.sql`); checagem depois: CPU normal, sem timeout, 0 tabelas sem proteção.

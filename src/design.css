@@ -300,6 +300,12 @@ html body .acn-aba.alerta em:not(#acn), html body .acn-aba.ativa.alerta em:not(#
 .acn-faixa > svg { flex-shrink: 0; }
 .acn-faixa-texto { flex: 1; min-width: 0; }
 .acn-faixa-texto b { font-weight: 600; }
+/* 16/12/2026: faixa "OP sem pedido de frete": no celular o botão desce, para não espremer a frase numa coluna estreita */
+@media (max-width: 639px) {
+  .acn-fsp > .acn-faixa { flex-wrap: wrap; }
+  .acn-fsp > .acn-faixa > .acn-faixa-texto { flex-basis: calc(100% - 28px); }
+  .acn-fsp > .acn-faixa > button { margin-left: 28px; }
+}
 .acn-faixa.tom-erro { background: var(--acn-bad-soft); border-color: #efc4c0; color: #7d211d; }
 .acn-faixa.tom-erro > svg { color: var(--acn-bad); }
 .acn-faixa.tom-atencao { background: var(--acn-warn-soft); border-color: #f0d7ad; color: #6e3f06; }

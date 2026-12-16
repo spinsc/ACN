@@ -33,6 +33,7 @@ const ModalLote = lazy(() => import('./OpLote').then(m => ({ default: m.ModalLot
 const ModalSolicitarCompra = lazy(() => import('./SolicitacaoCompra').then(m => ({ default: m.ModalSolicitarCompra })));
 const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').then(m => ({ default: m.SolicitarServicoDeTerceiro })));
 const LiberarFiscalModal = lazy(() => import('./LiberarFiscalModal'));
+const QuadroRemessaDaOp = lazy(() => import('./FiscalVeiculosOp'));   // 16/12/2026: a nota de remessa do carro (sob demanda: traz o leitor de XML)
 import { ColaboradorSelect } from './ColaboradorSelect';
 import { departamentosDoSetor } from './RhDepartamentos';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
@@ -69,6 +70,7 @@ import { itensPreenchidos } from './DemandaItens';
 import { EquipeDaOpResumo } from './EquipeDaOp';
 import { lerValorDigitado } from './LerValor';
 import { ChegadaDoVeiculo } from './ChegadaDoVeiculoBotao';
+import { TelaSobDemanda } from './CarregarTela';
 import { diaEmBrasilia } from './ChegadaDoVeiculo';
 import type { UsuarioLogado } from './UsuarioLogado';
 
@@ -1475,6 +1477,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
               <div className="acn-opl-card-corpo">
                 {/* 24/11/2026: o SAC (ou o PCP, a Adaptação e o Comercial) registra aqui que o carro entrou no pátio; ver ChegadaDoVeiculo.ts */}
                 <ChegadaDoVeiculo opl={opl} usuario={usuario} aoRegistrar={() => { recarregarOpl(); recarregarLogs(); recarregarAcomps(); }} />
+                <TelaSobDemanda chave={opl.id}><QuadroRemessaDaOp key={opl.id} opl={opl} currentUser={usuario} /></TelaSobDemanda>
                 {/* quem paga o frete só aparece em OP que sai daqui embalada */}
                 {(terminaEmEnvio(opl.fluxo_entrega) || opl.tipo_projeto === TIPO_VENDA_ENVIO) && (
                   <div className="acn-opl-bloco"><SeloFrete o={opl} /></div>

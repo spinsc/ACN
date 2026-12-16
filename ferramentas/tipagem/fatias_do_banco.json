@@ -41,7 +41,7 @@
       "sac_categorias"
     ],
     "funcoes": [
-      "fiscal_guardar",
+      "fiscal_veiculo_cancelar", "fiscal_veiculo_registrar", "fiscal_veiculos_ler", "fiscal_guardar",
       "fiscal_entrada_guardar",
       "fiscal_servico_guardar",
       "fiscal_servico_pdf_anexar",

@@ -134,3 +134,14 @@ html body .acn-fcus-selos .acn-selo:not(#acn), html body .acn-fcus-avisos .acn-s
 .acn-fcnf-linha { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 12px; padding: 6px 0; }
 .acn-fcnf-linha + .acn-fcnf-linha { border-top: 1px solid var(--acn-line); }
 .acn-fcnf-texto { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+
+/* Veículos: remessa e retorno (16/12/2026) */
+html body .acn-fveic-kpi { text-align: left; font: inherit; white-space: normal; height: auto; }
+html body .acn-fveic-kpi.acn-fveic-alerta:not(#acn) { border-color: var(--acn-bad); background: var(--acn-bad-soft); }
+html body .acn-fveic-alerta .val { color: var(--acn-bad); }
+.acn-fveic-busca { flex: 1 1 220px; min-width: 0; }
+.acn-fveic-sel { width: auto; max-width: 100%; }
+html body button.acn-fveic-op:not(#acn) { background: none; border: 0; padding: 0; min-height: 0; color: var(--acn-brand); font-weight: 600; cursor: pointer; text-decoration: underline; }
+.acn-fveic-ops { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; max-height: 320px; overflow: auto; }
+.acn-fveic-ops li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border: 1px solid var(--acn-line); border-radius: var(--acn-r2); }
+.acn-fveic-ops li > span { min-width: 0; overflow-wrap: anywhere; }

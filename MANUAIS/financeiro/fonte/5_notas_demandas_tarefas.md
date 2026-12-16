@@ -22,6 +22,25 @@ As visões no alto: **Notas**, **Fretes (CT-e)**, **Serviços (NFS-e)** (só Fis
 
 Em **Pedidos**, a nota se liga ao pedido de compra: é o que confere o valor e é o que pode **travar** um título. Classificar o **tipo** da nota é do Fiscal e do Financeiro.
 
+## Veículos: remessa e retorno
+
+Cada carro que a concessionária manda para adaptar chega com uma **nota de remessa**, e tem de sair com a **nota de retorno**. A aba **Veículos** (no Financeiro e no Fiscal) mostra o que falta.
+
+**De onde vem cada coisa**
+
+- **Remessa:** das notas de entrada guardadas (o chassi sai do XML) ou da nota que o Comercial anexa na OP.
+- **OP:** o sistema liga sozinho pelo chassi. Se não achar, use **Ligar a uma OP** no menu da linha.
+- **Retorno:** vem sozinho quando o XML do retorno é guardado no **Conferidor de XML** do Fiscal. Antes disso, use **Informar o retorno** e digite o número, o dia e a empresa.
+
+**O que olhar primeiro**
+
+- **Saiu sem retorno** (em vermelho): a OP já foi faturada, ou cancelada, e não há nota de retorno.
+- **Falta o retorno:** o carro está conosco.
+- **Remessa sem OP:** ligue à OP.
+- **OPs sem nota:** OPs de adaptação na matriz com chassi e nenhuma nota. É só aviso. Se a concessionária não enviou, clique em **Não veio nota** e escreva o motivo.
+
+> **Atenção:** o retorno digitado pode ser tirado (com motivo). O que vem do XML não se digita nem se apaga.
+
 ## Demandas
 
 São as demandas que outros setores abrem para o Financeiro. Cada uma passa por **Pendente**, **Em Andamento** e **Concluída**, com os botões **Iniciar Execução**, **Pausar** e **Concluir**. O relógio conta de segunda a sexta, das 8:00 às 17:48.
