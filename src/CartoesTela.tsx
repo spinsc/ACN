@@ -1,5 +1,5 @@
-// A aba "Cartões" do Financeiro (16/12/2026, fatia C1): o que cai em cada fatura, o cadastro dos cartões, o gasto lançado direto no cartão e o que acertar entre as duas empresas.
-// A conferência com o arquivo do banco e a fatura virando um título a pagar são as fatias seguintes.
+// A aba "Cartões" do Financeiro (16/12/2026): o que cai em cada fatura, o cadastro dos cartões, o gasto lançado direto no cartão (com o centro de custo), o fechamento da
+// fatura, que vira um título a pagar (fatia C2), e o que acertar entre as duas empresas. A conferência com o arquivo do banco é a fatia seguinte.
 import React, { useCallback, useEffect, useState } from 'react';
 import { mdiRefresh, mdiDownload, mdiPlus, mdiCreditCardOutline } from '@mdi/js';
 import { Botao, Faixa, Selo, Chips, hojeISO, diaBR } from './Interface';
@@ -9,10 +9,16 @@ import { OPCOES_DE_EMPRESA, OPCOES_DO_FILTRO_DE_EMPRESA, filtroDeEmpresaValido, 
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { podeCuidarDosCartoes, podeVerValores } from './utils/permissoes';
 import {
-  faturasDoMes, mesesComFatura, nomeDoMes, nomeDoCartao, entreEmpresas, erroDoCartao, erroDoPagamento, formVazio, type Cartao, type FormDoCartao, type FormDoPagamento, type LancamentoDoCartao,
+  faturasDoMes, mesesComFatura, nomeDoMes, nomeDoCartao, entreEmpresas, erroDoCartao, erroDoPagamento, formVazio, chaveDaFatura, motivoQueNaoFecha,
+  type Cartao, type FormDoCartao, type FormDoPagamento, type LancamentoDoCartao, type TituloDaFatura, type Fatura,
 } from './CartoesRegras';
-import { lerCartoes, lerLancamentosDoCartao, salvarCartao, mudarAtivoDoCartao, gravarPagamento, cancelarPagamento } from './CartoesDados';
+import { lerCartoes, lerLancamentosDoCartao, salvarCartao, mudarAtivoDoCartao, gravarGastoNoCartao, cancelarPagamento, lerTitulosDasFaturas, fecharFatura } from './CartoesDados';
 import { CamposDoPagamento, JanelaDoCartao, dinheiroBR } from './CartoesPecas';
+import { CamposDoRateio } from './ContasAPagarAvulsoTela';
+import { lerApoioDaConta, type ApoioDaConta } from './ContasAPagarAvulsoDados';
+import { rateioParaGravar, erroDoRateio, type ParteDigitada } from './ContasAPagarAvulso';
+import { abrirTituloNasContas } from './ContasAPagarEndereco';
+import './contasapagar.css';
 import type { UsuarioLogado } from './UsuarioLogado';
 import './cartoes.css';
 import './fiscal.css';
@@ -24,7 +30,10 @@ export default function CartoesTela({ currentUser }: { currentUser: UsuarioLogad
   const [erro, setErro] = useState('');
   const [lendo, setLendo] = useState(true);
   const [cadastro, setCadastro] = useState(false);
-  const [avulso, setAvulso] = useState(false);
+  const [avulso, setAvulso] = useState<{ cartao_id: string; fatura_mes: string } | null>(null);
+  const [titulos, setTitulos] = useState<Map<string, TituloDaFatura>>(new Map());
+  const [erroTitulos, setErroTitulos] = useState('');
+  const [fechando, setFechando] = useState('');
   const [mes, setMes] = useFiltroNoEndereco({ tela: 'financeiro', aba: 'cartoes', chave: 'fatura', padrao: hoje.slice(0, 7) + '-01', validar: v => /^\d{4}-\d{2}-01$/.test(v) });
   const [empresa, setEmpresa] = useFiltroNoEndereco({ tela: 'financeiro', aba: 'cartoes', chave: 'empresa', padrao: 'todas', validar: filtroDeEmpresaValido });
   const cuida = podeCuidarDosCartoes(currentUser);
@@ -32,9 +41,11 @@ export default function CartoesTela({ currentUser }: { currentUser: UsuarioLogad
 
   const ler = useCallback(async () => {
     setLendo(true);
-    const [c, l] = await Promise.all([lerCartoes(), lerLancamentosDoCartao()]);
+    const [c, l, t] = await Promise.all([lerCartoes(), lerLancamentosDoCartao(), lerTitulosDasFaturas()]);
     setLendo(false);
     setErro(c.erro || l.erro);
+    setErroTitulos(t.erro);
+    if (!t.erro) setTitulos(t.titulos);
     if (!c.erro) setCartoes(c.cartoes);
     if (!l.erro) setLancamentos(l.lancamentos);
   }, []);
@@ -56,6 +67,18 @@ export default function CartoesTela({ currentUser }: { currentUser: UsuarioLogad
     await ler();
   };
 
+  const fechar = async (f: Fatura) => {
+    const c = cartaoDe(f.cartao_id);
+    if (!c || fechando) return;
+    if (!await confirmar(`Fechar a fatura de ${nomeDoMes(f.fatura_mes)} do cartão ${nomeDoCartao(c)}?\n\nNasce um título de ${dinheiroBR(f.total)} nas Contas a pagar, com vencimento em ${diaBR(f.vencimento)}. Confira antes com o PDF do banco: depois as linhas não mudam.`)) return;
+    setFechando(f.cartao_id);
+    const r = await fecharFatura(f.cartao_id, f.fatura_mes, currentUser);
+    setFechando('');
+    if (r.erro) { mostrarAviso(r.erro, 'erro'); await ler(); return; }
+    mostrarAviso(`Fatura fechada: título ${r.numero} nas Contas a pagar.`, 'ok');
+    await ler();
+  };
+
   const planilha = async () => {
     await baixarPlanilha(`Fatura_dos_cartoes_${mes.slice(0, 7)}`, [{
       nome: 'Fatura', colunas: ['Cartão', 'Empresa', 'Dia da compra', 'Pedido', 'Fornecedor ou gasto', 'Parcela', 'Valor', 'Vence em', 'Mercado Livre', 'Comprou'].map(rotulo => ({ rotulo, formato: rotulo === 'Valor' ? 'moeda' as const : undefined })),
@@ -65,14 +88,15 @@ export default function CartoesTela({ currentUser }: { currentUser: UsuarioLogad
 
   return (
     <div className="acn-cart">
-      <Faixa tom="erro">Por enquanto, a nota de uma compra paga no cartão ainda vira título nas Contas a pagar. Não pague por lá o que já está na fatura do cartão.</Faixa>
+      <p className="acn-cart-previa">A nota de compra paga no cartão tem o título tirado das Contas a pagar sozinho, quando está ligada ao pedido. Nota sem pedido: abra o título e use <strong>Está no cartão</strong>.</p>
+      {erroTitulos && <Faixa tom="erro">Não foi possível saber quais faturas estão fechadas: {erroTitulos}</Faixa>}
       {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={() => void ler()}>Tentar de novo</Botao>}>Não foi possível ler os cartões: {erro}</Faixa>}
       <div className="acn-cart-barra">
         <select className="acn-input" aria-label="Fatura do mês" value={mes} onChange={e => setMes(e.target.value)}>
           {meses.map(m => <option key={m} value={m}>Fatura de {nomeDoMes(m)}</option>)}
         </select>
         <Chips rotulo="Empresa" ativo={empresa} onChange={setEmpresa} itens={[...OPCOES_DO_FILTRO_DE_EMPRESA]} />
-        {cuida && ver && <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => setAvulso(true)}>Lançar gasto no cartão</Botao>}
+        {cuida && ver && <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => setAvulso({ cartao_id: '', fatura_mes: '' })}>Lançar gasto no cartão</Botao>}
         <Botao pequeno icone={mdiCreditCardOutline} onClick={() => setCadastro(true)}>Cartões cadastrados</Botao>
         <Botao pequeno icone={mdiRefresh} onClick={() => void ler()} disabled={lendo}>{lendo ? 'Lendo…' : 'Atualizar'}</Botao>
         <Botao pequeno icone={mdiDownload} onClick={() => void planilha()} disabled={!faturas.length}>Planilha</Botao>
@@ -81,9 +105,18 @@ export default function CartoesTela({ currentUser }: { currentUser: UsuarioLogad
       {lancamentos && !faturas.length && !erro && <p className="acn-fcad-dica">Nada lançado na fatura de {nomeDoMes(mes)}.</p>}
       {faturas.map(f => {
         const c = cartaoDe(f.cartao_id);
+        const titulo = titulos.get(chaveDaFatura(f.cartao_id, f.fatura_mes));
+        const porque = c ? motivoQueNaoFecha(f, c.dia_fechamento, hoje) : 'Cartão não lido.';
+        const podeAgir = cuida && ver && !erroTitulos && !titulo;
         return (
-          <div className="acn-cart-fatura" key={f.cartao_id}>
+          <div className="acn-cart-fatura" key={f.cartao_id} data-fatura={f.cartao_id}>
             <h3>{c ? nomeDoCartao(c) : 'Cartão'}<span className="acn-cart-previa">vence em {diaBR(f.vencimento)}</span>{ver && <span>{dinheiroBR(f.total)}{f.semValor > 0 && ` (+ ${f.semValor} sem valor)`}</span>}</h3>
+            <div className="acn-cart-barra">
+              {titulo && <><Selo familia="ok">{titulo.situacao === 'pago' ? 'Paga' : 'Fechada'} · {titulo.numero}</Selo><Botao pequeno onClick={() => abrirTituloNasContas(titulo.numero)}>Abrir o título</Botao></>}
+              {podeAgir && <Botao pequeno onClick={() => setAvulso({ cartao_id: f.cartao_id, fatura_mes: f.fatura_mes })}>Lançar diferença</Botao>}
+              {podeAgir && <Botao pequeno variante="primario" disabled={!!porque || fechando === f.cartao_id} onClick={() => void fechar(f)}>{fechando === f.cartao_id ? 'Fechando…' : 'Fechar fatura'}</Botao>}
+              {podeAgir && porque && <span className="acn-cart-previa">{porque}</span>}
+            </div>
             <div className="acn-rolagem">
               <table className="acn-tabela acn-densa">
                 <thead><tr><th>Dia da compra</th><th>Pedido</th><th>Fornecedor ou gasto</th><th>Parcela</th>{ver && <th>Valor</th>}<th>Marcas</th><th>Ações</th></tr></thead>
@@ -96,11 +129,12 @@ export default function CartoesTela({ currentUser }: { currentUser: UsuarioLogad
                       <td className="acn-fcad-num">{i.parcela.n}/{i.lancamento.parcelas}</td>
                       {ver && <td className="acn-fcad-num">{dinheiroBR(i.valor)}</td>}
                       <td>
+                        {i.lancamento.estorno && <Selo familia="ok" ponto={false}>Estorno</Selo>}{' '}
                         {i.lancamento.pedido_fora && <Selo familia="erro" ponto={false}>o pedido não está mais como comprado</Selo>}{' '}
                         {i.lancamento.mercado_livre && <Selo familia="info" ponto={false}>Mercado Livre</Selo>}{' '}
                         {entreEmpresas(i.lancamento.empresa, i.lancamento.empresa_compra) && <Selo familia="erro" ponto={false}>comprou a {i.lancamento.empresa_compra}</Selo>}
                       </td>
-                      <td>{(!i.lancamento.pedido_id || i.lancamento.pedido_fora) && cuida ? <Botao pequeno onClick={() => void tirar(i.lancamento)}>Tirar</Botao> : <span className="acn-fraco">pelo pedido</span>}</td>
+                      <td>{(!i.lancamento.pedido_id || i.lancamento.pedido_fora) && cuida && !titulo ? <Botao pequeno onClick={() => void tirar(i.lancamento)}>Tirar</Botao> : <span className="acn-fraco">{titulo ? 'fatura fechada' : 'pelo pedido'}</span>}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -121,7 +155,7 @@ export default function CartoesTela({ currentUser }: { currentUser: UsuarioLogad
         </div>
       )}
       {cadastro && <CadastroDosCartoes cartoes={cartoes} cuida={cuida} currentUser={currentUser} onClose={() => setCadastro(false)} aoMudar={ler} />}
-      {avulso && <GastoAvulso cartoes={cartoes} currentUser={currentUser} onClose={() => setAvulso(false)} aoSalvar={async () => { setAvulso(false); await ler(); }} />}
+      {avulso && <GastoAvulso cartoes={cartoes} currentUser={currentUser} preset={avulso} onClose={() => setAvulso(null)} aoSalvar={async () => { setAvulso(null); await ler(); }} />}
     </div>
   );
 }
@@ -189,32 +223,52 @@ function CadastroDosCartoes({ cartoes, cuida, currentUser, onClose, aoMudar }: {
   );
 }
 
-function GastoAvulso({ cartoes, currentUser, onClose, aoSalvar }: { cartoes: Cartao[]; currentUser: UsuarioLogado; onClose: () => void; aoSalvar: () => Promise<void> }) {
+export function GastoAvulso({ cartoes, currentUser, preset, inicial, onClose, aoSalvar }: {
+  cartoes: Cartao[]; currentUser: UsuarioLogado; preset: { cartao_id: string; fatura_mes: string }; inicial?: { descricao: string; fornecedor: string; valor: string };
+  onClose: () => void; aoSalvar: () => Promise<void> | void;
+}) {
   const hoje = hojeISO();
-  const [descricao, setDescricao] = useState('');
-  const [fornecedor, setFornecedor] = useState('');
-  const [form, setForm] = useState<FormDoPagamento>(() => ({ ...formVazio(hoje), forma: 'credito' }));
+  const [descricao, setDescricao] = useState(inicial?.descricao || '');
+  const [fornecedor, setFornecedor] = useState(inicial?.fornecedor || '');
+  const [form, setForm] = useState<FormDoPagamento>(() => ({ ...formVazio(hoje, inicial?.valor || ''), forma: 'credito', cartao_id: preset.cartao_id }));
+  const [estorno, setEstorno] = useState(false);
+  const [dividir, setDividir] = useState(false);
+  const [partes, setPartes] = useState<ParteDigitada[]>([{ centro_custo_id: '', pct: '100' }]);
+  const [apoio, setApoio] = useState<ApoioDaConta | null>(null);
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
+  useEffect(() => { let vale = true; void lerApoioDaConta().then(a => { if (vale) setApoio(a); }); return () => { vale = false; }; }, []);
+  const centavos = Number(form.valor) > 0 ? Math.round(Number(form.valor) * 100) : null;
   const salvar = async () => {
     if (ocupado) return;
-    const recusa = !descricao.trim() ? 'Escreva o que é o gasto.' : erroDoPagamento(form, hoje, true);
+    const rateio = rateioParaGravar(partes, dividir);
+    const recusa = !descricao.trim() ? 'Escreva o que é o gasto.' : erroDoPagamento(estorno ? { ...form, parcelas: '1' } : form, hoje, true) || erroDoRateio(rateio);
     setErro(recusa);
     if (recusa) return;
     setOcupado(true);
-    const r = await gravarPagamento({ pedido_id: null, cotacao_id: null, fornecedor: fornecedor.trim(), descricao: descricao.trim() }, form, currentUser);
+    const r = await gravarGastoNoCartao({ descricao: descricao.trim(), fornecedor: fornecedor.trim(), estorno, fatura_mes: preset.fatura_mes, rateio }, form, currentUser);
     setOcupado(false);
     if (r.erro) { setErro(r.erro); return; }
     await aoSalvar();
   };
   return (
-    <JanelaDoCartao titulo="Lançar gasto no cartão" onClose={onClose}
+    <JanelaDoCartao titulo={preset.fatura_mes ? `Lançar diferença na fatura de ${nomeDoMes(preset.fatura_mes)}` : 'Lançar gasto no cartão'} onClose={onClose}
       rodape={<><Botao onClick={onClose}>Cancelar</Botao><Botao variante="primario" onClick={() => void salvar()} disabled={ocupado}>{ocupado ? 'Salvando…' : 'Salvar'}</Botao></>}>
-      <p className="acn-fcad-dica">Para o que não passa pelo Compras: seguro, assinatura, cupom. Compra antiga com parcelas a vencer também: informe o dia em que ela foi feita.</p>
+      <p className="acn-fcad-dica">{preset.fatura_mes ? 'Para o que o PDF do banco tem e o sistema não: anuidade, juros, IOF, compra que ninguém lançou, ou um estorno. Entra nesta fatura, qualquer que seja o dia.' : 'Para o que não passa pelo Compras: seguro, assinatura, cupom. Compra antiga com parcelas a vencer também: informe o dia em que ela foi feita.'}</p>
       {erro && <Faixa tom="erro">{erro}</Faixa>}
+      {apoio?.erro && <Faixa tom="erro">{apoio.erro}</Faixa>}
+      <div className="acn-cart-pag">
+        <label>Tipo *
+          <select className="acn-input" value={estorno ? 'estorno' : 'cobranca'} onChange={e => setEstorno(e.target.value === 'estorno')} disabled={ocupado}>
+            <option value="cobranca">Cobrança</option>
+            <option value="estorno">Estorno ou crédito</option>
+          </select>
+        </label>
+      </div>
       <label className="acn-fcad-campo"><span>O que é *</span><input className="acn-input" value={descricao} onChange={e => setDescricao(e.target.value)} /></label>
       <label className="acn-fcad-campo"><span>Fornecedor</span><input className="acn-input" value={fornecedor} onChange={e => setFornecedor(e.target.value)} /></label>
-      <CamposDoPagamento form={form} onChange={setForm} cartoes={cartoes} empresaDaCompra={null} verValores soCredito desabilitado={ocupado} />
+      <CamposDoPagamento form={form} onChange={setForm} cartoes={cartoes} empresaDaCompra={null} verValores soCredito desabilitado={ocupado} semParcelas={estorno} />
+      <CamposDoRateio apoio={apoio} dividir={dividir} partes={partes} centavos={centavos} prefixo="cart" onDividir={setDividir} onPartes={setPartes} />
     </JanelaDoCartao>
   );
 }

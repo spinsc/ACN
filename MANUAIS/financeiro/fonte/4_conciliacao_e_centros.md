@@ -43,9 +43,18 @@
 
 **Na tela:** escolha o mês da fatura e a empresa. Cada cartão mostra as linhas, o total e o dia do vencimento; **Planilha** baixa o que está à vista. A lista **Acertar entre as duas empresas** junta o que foi pago no cartão de uma e comprado pela outra.
 
+**Fechar a fatura:** depois do dia do fechamento, confira com o PDF do banco e clique em **Fechar fatura**. Nasce **um título por cartão e mês** nas Contas a pagar, que segue o caminho de sempre (programar, aprovar, dar baixa). Fatura fechada não recebe nem perde linha.
+
+- **O PDF não bate?** Use **Lançar diferença** na própria fatura (anuidade, juros, IOF, compra que ninguém lançou) ou, no tipo **Estorno ou crédito**, o que o banco devolveu. O título é sempre a soma das linhas.
+- **Errou depois de fechar?** Cancele o título nas Contas a pagar (só antes de programar): a fatura volta a ficar aberta e se fecha de novo.
+
+**Centro de custo:** todo gasto lançado à mão pede o centro (um, ou vários em porcentagem). Ele vira despesa do centro quando a fatura é paga; não lance de novo no centro.
+
+**A nota da compra no cartão:** quando a nota está ligada ao pedido pago no cartão, o título dela sai das Contas a pagar sozinho (e volta se a forma de pagamento for corrigida). Nota sem pedido: abra o título e use **Está no cartão**.
+
 **Corrigir:** o que veio de um pedido se corrige no **Resumo** do pedido (Compras ou Financeiro), com o motivo. O gasto lançado à mão sai pelo botão **Tirar**, também com motivo. Se o pedido voltar para antes de comprado, a linha fica na fatura com um aviso vermelho até alguém tirar ou confirmar a compra de novo. Nada é apagado.
 
-> **Atenção:** por enquanto, a nota de uma compra paga no cartão **ainda vira título nas Contas a pagar**. Não pague por lá o que já está na fatura do cartão. A conferência com o arquivo do banco ainda não existe.
+> **Atenção:** a conferência automática com o arquivo do banco ainda não existe: compare a fatura com o PDF antes de fechar.
 
 ## Centros de custo
 

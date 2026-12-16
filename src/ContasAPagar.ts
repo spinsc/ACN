@@ -13,11 +13,13 @@
 //  • P4 (11/12/2026, decisões do Matheus): entram nesta lista o PEDIDO DE PAGAMENTO DE TERCEIRO aceito pelo Financeiro (origem 'terceiro'), o CONHECIMENTO DE FRETE pago por nós
 //    (origens 'cte_parcela', 'cte_sem_parcela' e 'cte_dividida', como a nota) e a VERBA DE VIAGEM liberada (origem 'viagem_verba'). O de terceiro cancelado por uma pessoa devolve
 //    o pedido e não se reabre; o da verba acompanha a viagem e não se cancela à mão. O banco em supabase/sql/financeiro_titulos_p4.sql.
+//  • Cartões C2 (16/12/2026): a FATURA FECHADA vira título (origem 'cartao_fatura'); cancelar reabre a fatura e o título não volta. A nota de compra paga no cartão tem o
+//    título cancelado pelo sistema (cancelado_origem 'cartao'). O banco em supabase/sql/cartoes_c2.sql.
 
-export type OrigemDoTitulo = 'nota_parcela' | 'nota_sem_parcela' | 'nota_dividida' | 'avulso' | 'conta_fixa' | 'terceiro' | 'cte_parcela' | 'cte_sem_parcela' | 'cte_dividida' | 'viagem_verba';
-export type CanceladoPor = 'pessoa' | 'nota' | 'troca' | 'cte' | 'viagem';
+export type OrigemDoTitulo = 'nota_parcela' | 'nota_sem_parcela' | 'nota_dividida' | 'avulso' | 'conta_fixa' | 'terceiro' | 'cte_parcela' | 'cte_sem_parcela' | 'cte_dividida' | 'viagem_verba' | 'cartao_fatura';
+export type CanceladoPor = 'pessoa' | 'nota' | 'troca' | 'cte' | 'viagem' | 'cartao';
 /** P4: a família da origem, para os textos, os filtros e o quadro de origem da janela do título. */
-export type FamiliaDaOrigem = 'nota' | 'conta' | 'terceiro' | 'cte' | 'viagem';
+export type FamiliaDaOrigem = 'nota' | 'conta' | 'terceiro' | 'cte' | 'viagem' | 'cartao';
 export type SituacaoDoTitulo = 'aberto' | 'cancelado' | 'pago';
 export type EntradaDoHistorico = { em: string; por: string; acao: string; texto: string; comprovante: string | null; comprovante_nome: string | null };
 export type NotaDoTitulo = { emitente_nome: string | null; natureza: string | null; emissao_dia: string | null; so_pdf: boolean; valor_nf: number | null };
@@ -76,8 +78,8 @@ const ehObjeto = (v: unknown): v is Bruto => !!v && typeof v === 'object' && !Ar
 const texto = (v: unknown): string | null => (v == null || v === '' ? null : String(v));
 const numero = (v: unknown): number | null => { if (v == null || v === '') return null; const n = Number(v); return Number.isFinite(n) ? n : null; };
 const dia = (v: unknown): string | null => { const m = /^(\d{4}-\d{2}-\d{2})/.exec(String(v ?? '')); return m ? m[1] : null; };
-const ORIGENS: OrigemDoTitulo[] = ['nota_parcela', 'nota_sem_parcela', 'nota_dividida', 'avulso', 'conta_fixa', 'terceiro', 'cte_parcela', 'cte_sem_parcela', 'cte_dividida', 'viagem_verba'];
-const CANCELADO_POR: CanceladoPor[] = ['pessoa', 'nota', 'troca', 'cte', 'viagem'];
+const ORIGENS: OrigemDoTitulo[] = ['nota_parcela', 'nota_sem_parcela', 'nota_dividida', 'avulso', 'conta_fixa', 'terceiro', 'cte_parcela', 'cte_sem_parcela', 'cte_dividida', 'viagem_verba', 'cartao_fatura'];
+const CANCELADO_POR: CanceladoPor[] = ['pessoa', 'nota', 'troca', 'cte', 'viagem', 'cartao'];
 /** A conta lançada à mão ou gerada pela conta fixa (não vem de nota). */
 export const ehContaAvulsa = (t: Pick<Titulo, 'origem'>): boolean => t.origem === 'avulso' || t.origem === 'conta_fixa';
 /** P4: de que família é a origem do título. */
@@ -86,6 +88,7 @@ export function familiaDaOrigem(o: OrigemDoTitulo): FamiliaDaOrigem {
   if (o === 'terceiro') return 'terceiro';
   if (o === 'cte_parcela' || o === 'cte_sem_parcela' || o === 'cte_dividida') return 'cte';
   if (o === 'viagem_verba') return 'viagem';
+  if (o === 'cartao_fatura') return 'cartao';
   return 'nota';
 }
 const lerPedidoDeTerceiro = (v: unknown): PedidoDeTerceiro | null => {
@@ -261,7 +264,7 @@ export const MOSTRAR: Mostrar[] = ['abertos', 'vencidos', 'hoje', 'semana', 'mes
 export type FiltroDaOrigem = 'todas' | FamiliaDaOrigem;
 export const FILTROS_DA_ORIGEM: { id: FiltroDaOrigem; rotulo: string }[] = [
   { id: 'todas', rotulo: 'Todas' }, { id: 'nota', rotulo: 'Notas de entrada' }, { id: 'conta', rotulo: 'Contas sem nota' },
-  { id: 'terceiro', rotulo: 'Serviços de terceiros' }, { id: 'cte', rotulo: 'Fretes (CT-e)' }, { id: 'viagem', rotulo: 'Verbas de viagem' },
+  { id: 'terceiro', rotulo: 'Serviços de terceiros' }, { id: 'cte', rotulo: 'Fretes (CT-e)' }, { id: 'viagem', rotulo: 'Verbas de viagem' }, { id: 'cartao', rotulo: 'Faturas de cartão' },
 ];
 export const filtroDaOrigemValido = (v: string): boolean => FILTROS_DA_ORIGEM.some(o => o.id === v);
 export type FiltroDosTitulos = { mostrar: Mostrar; busca: string; de: string; ate: string; origem?: FiltroDaOrigem };
@@ -329,6 +332,7 @@ export function nomeDoDocumento(t: Pick<Titulo, 'origem' | 'nota_numero' | 'nota
   if (fam === 'terceiro') return t.descricao || 'pagamento de terceiro';
   if (fam === 'cte') return `CT-e ${t.nota_numero ?? '—'}${t.nota_serie != null ? `/${t.nota_serie}` : ''}`;
   if (fam === 'viagem') return t.descricao || 'verba de viagem';
+  if (fam === 'cartao') return t.descricao || 'fatura do cartão';
   return nomeDaNota(t);
 }
 /** P3b: a segunda linha do documento: o tipo da nota, ou a categoria da conta. P4: o que é o pagamento de terceiro, o frete e a verba. */
@@ -338,6 +342,7 @@ export function tipoDoDocumento(t: Pick<Titulo, 'origem' | 'tipo_nota' | 'catego
   if (fam === 'terceiro') return 'serviço de terceiro';
   if (fam === 'cte') return 'frete (conhecimento de frete)';
   if (fam === 'viagem') return 'verba de viagem';
+  if (fam === 'cartao') return 'cartão de crédito';
   return rotuloDoTipoDaNota(t.tipo_nota);
 }
 export function textoDaParcela(t: Pick<Titulo, 'origem' | 'parcela_n' | 'parcelas_total' | 'parcela_numero'> & Partial<Pick<Titulo, 'conta_fixa_numero' | 'competencia' | 'pedido_terceiro'>>): string {
@@ -345,6 +350,7 @@ export function textoDaParcela(t: Pick<Titulo, 'origem' | 'parcela_n' | 'parcela
   if (t.origem === 'cte_sem_parcela') return 'CT-e sem parcela no XML';
   if (t.origem === 'terceiro') return `pedido de pagamento ${t.pedido_terceiro?.numero || 'de terceiro'}`;
   if (t.origem === 'viagem_verba') return 'verba liberada';
+  if (t.origem === 'cartao_fatura') return 'fatura fechada';
   if (t.origem === 'conta_fixa') return `conta fixa ${t.conta_fixa_numero || ''}${t.competencia ? ` · ${t.competencia.slice(5, 7)}/${t.competencia.slice(0, 4)}` : ''}`.replace('  ', ' ');
   if (t.origem === 'avulso') return t.parcelas_total ? `conta lançada à mão · parcela ${t.parcela_n} de ${t.parcelas_total}` : 'conta lançada à mão';
   const de = t.parcelas_total ? ` de ${t.parcelas_total}` : '';
@@ -358,8 +364,9 @@ export const rotuloDoTipoDaNota = (tipo: string | null): string => (tipo ? ROTUL
 export function textoDoCancelamento(t: Pick<Titulo, 'cancelado_origem' | 'cancelado_motivo'> & Partial<Pick<Titulo, 'origem'>>): string {
   const fam = t.origem ? familiaDaOrigem(t.origem) : 'nota';
   const doDocumento = t.cancelado_origem === 'viagem' || fam === 'viagem' ? 'da viagem' : t.cancelado_origem === 'cte' || fam === 'cte' ? 'do conhecimento de frete' : 'da nota';
+  if (t.cancelado_origem === 'cartao') return `Cancelado pelo sistema: a compra foi paga no cartão${t.cancelado_motivo ? ` (${t.cancelado_motivo})` : ''}`;
   const quem = t.cancelado_origem === 'pessoa'
-    ? (fam === 'terceiro' ? 'Cancelado por uma pessoa (o pedido foi devolvido a quem pediu)' : 'Cancelado por uma pessoa')
+    ? (fam === 'terceiro' ? 'Cancelado por uma pessoa (o pedido foi devolvido a quem pediu)' : fam === 'cartao' ? 'Cancelado por uma pessoa (a fatura voltou a ficar aberta)' : 'Cancelado por uma pessoa')
     : `Cancelado pelo sistema, por causa ${doDocumento}`;
   return `${quem}${t.cancelado_motivo ? `: ${t.cancelado_motivo}` : '.'}`;
 }
@@ -371,7 +378,9 @@ export const podeMexerNoVencimento = (t: Titulo): boolean => t.situacao === 'abe
 export const podeDividir = (t: Titulo): boolean => t.situacao === 'aberto' && (t.origem === 'nota_sem_parcela' || t.origem === 'cte_sem_parcela') && !t.programado_para;
 // P4: o título da verba de viagem acompanha a viagem (o banco recusa, CP033); o do terceiro cancelado devolveu o pedido e não se reabre (CP045)
 export const podeCancelar = (t: Titulo): boolean => t.situacao === 'aberto' && !t.programado_para && t.origem !== 'viagem_verba';
-export const podeReabrir = (t: Titulo): boolean => t.situacao === 'cancelado' && t.cancelado_origem === 'pessoa' && t.origem !== 'terceiro';
+export const podeReabrir = (t: Titulo): boolean => t.situacao === 'cancelado' && t.cancelado_origem === 'pessoa' && t.origem !== 'terceiro' && t.origem !== 'cartao_fatura';
+/** Cartões C2: título de nota que se pode dizer "está no cartão" (compra sem pedido, que o sistema não tira sozinho). */
+export const podeDizerQueEstaNoCartao = (t: Titulo): boolean => familiaDaOrigem(t.origem) === 'nota' && t.situacao === 'aberto' && !t.programado_para;
 /** P4: por que o título não se cancela à mão (vazio = pode, se estiver aberto e fora da programação). */
 export const motivoQueNaoCancela = (t: Titulo): string =>
   (t.origem === 'viagem_verba' ? 'O título da verba de viagem acompanha a viagem: ele se cancela sozinho quando a verba muda ou a viagem sai do provisionamento.' : '');

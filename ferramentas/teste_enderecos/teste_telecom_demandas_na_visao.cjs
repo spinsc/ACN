@@ -22,7 +22,8 @@ const confere = (nome, cond, extra) => { if (cond) { ok++; console.log('  ok', n
       }));
       confere('a aba "Análises e demandas" não existe mais', !tela.abas.includes('Análises e demandas'), tela.abas.join(' | '));
       confere('as abas são as cinco', ['Visão geral', 'Vendas', 'Separação e envio', 'Instalação', 'Campo'].every(a => tela.abas.includes(a)) && tela.abas.length === 5, tela.abas.join(' | '));
-      confere('a Visão geral mostra os cartões das etapas', tela.kpis === 9, String(tela.kpis));
+      // sete desde 16/12/2026: sem Controle de Qualidade sai o cartão do CQ, e o de Retrabalho só aparece se houver OP nele
+      confere('a Visão geral mostra os cartões das etapas', tela.kpis === 7, String(tela.kpis));
       confere('o título "Análises e demandas" aparece abaixo da lista', tela.titulo);
       confere('o painel de demandas do setor foi desenhado', /Demanda|Análise|análise/i.test(tela.texto.split('Análises e demandas').slice(1).join(' ')), tela.texto.slice(-300));
       const ordem = await page.evaluate(() => { const l = document.querySelector('.acn-tel-kpis'); const t = document.querySelector('.acn-tel-titulo-demandas'); return l && t ? (l.compareDocumentPosition(t) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0 : false; });
