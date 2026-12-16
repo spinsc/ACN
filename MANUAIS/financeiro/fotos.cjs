@@ -58,6 +58,7 @@ const TITULOS = [
   tit({ origem: 'viagem_verba', chave: 'viagem:1', credor_nome: 'EQUIPE DE INSTALAÇÃO (EXEMPLO)', credor_doc: null, nota_numero: null, nota_serie: null, vencimento: '2026-12-23', vencimento_original: '2026-12-23', valor: 800,
     descricao: 'Verba da viagem «Instalação de exemplo»', tipo_nota: null,
     viagem: { id: 'vg-1', titulo: 'Instalação de exemplo', data_saida: '2026-12-23', status: 'provisionamento', verba_total: 800, verba_liberada_valor: 800, verba_liberada_por: 'Marina Exemplo' } }),
+  tit(progr({ credor_nome: 'FERRAGENS EXEMPLO LTDA', vencimento: '2026-12-15', vencimento_original: '2026-12-15', valor: 420, programado_para: '2026-12-15', aprovado_em: '2026-12-11T09:00:00Z', aprovado_por: 'Marina Exemplo' })),
 ];
 const HISTORICO = [{ em: '2026-12-01T10:00:00Z', por: 'Sistema', acao: 'criado', texto: 'Nasceu da parcela 001 da nota guardada em Notas de entrada.' }];
 const PODER = { admin: true, gerente: false, limite: 5000, perfis: ['Gerente administrativo'], eu_id: 'U-ADM', pagos_fora_ate: '2026-12-31' };
@@ -294,6 +295,14 @@ const abrirTitulo = async (page, nome) => { const ok = await page.evaluate((n) =
       const arquivo = await page.$('.acn-fcad-box input[type=file], .acn-fcad-box-p input[type=file]');
       if (arquivo) await arquivo.uploadFile(pdf);
       await espera(600); await salvarJanela(page, '08-baixa'); await fecharJanelas(page);
+
+      // dar baixa em vários de uma vez (só abre a janela: nada é gravado)
+      await ir(page, '#/financeiro/contas-a-pagar');
+      await page.waitForSelector('.acn-cap-tabela', { timeout: 30000 }); await espera(600);
+      await page.evaluate(() => { ['CABOS EXEMPLO', 'FERRAGENS EXEMPLO'].forEach(n => { const tr = [...document.querySelectorAll('.acn-cap-tabela tbody tr[data-titulo]')].find(x => x.innerText.includes(n)); const c = tr && tr.querySelector('input[type=checkbox]'); if (c) c.click(); }); });
+      await espera(500); await clicarTexto(page, '.acn-main button', 'Dar baixa em 2'); await espera(1000);
+      await page.evaluate(() => { const s = document.querySelector('#cap-lote-conta-ACN'); if (s && !s.value && s.options.length > 1) { s.value = s.options[1].value; s.dispatchEvent(new Event('change', { bubbles: true })); } });
+      await espera(600); await salvarJanela(page, '22-baixa-varios'); await fecharJanelas(page);
 
       // registrar o que já foi pago fora do sistema (só abre a janela: nada é gravado)
       await ir(page, '#/financeiro/contas-a-pagar');

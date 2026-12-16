@@ -160,7 +160,7 @@ Se a nota que gerou o título está ligada a um pedido de compra e o **valor** f
 1. Abra o título e clique em **Dar baixa (pago)**.
 2. Informe **Pago em** (hoje ou um dia que já passou) e a **conta** de onde saiu.
 3. Se houve **juros**, **multa** ou **desconto**, preencha. O **valor pago** é o título + juros + multa − desconto.
-4. Anexe o **comprovante** (PDF ou foto, até 20 MB). **É obrigatório.**
+4. O **comprovante** (PDF ou foto, até 20 MB) **é obrigatório**. Se o título veio de um **pagamento de terceiro** e o comprovante já foi anexado no cartão, ele **vem escolhido sozinho**; para usar outro arquivo, escolha **Outro arquivo (anexar agora)**.
 5. Confirme.
 
 ![A janela Dar baixa, com o comprovante](img/08-baixa.jpg)
@@ -168,6 +168,23 @@ Se a nota que gerou o título está ligada a um pedido de compra e o **valor** f
 **O que acontece:** o título vai para **Pago**. Se for conta sem nota, ela vira sozinha a **despesa do centro de custo**. Se for de uma compra, o pagamento do pedido passa a "pago" quando **todos** os títulos dele estiverem pagos.
 
 > **Dica:** não existe pagamento pela metade. Se vai pagar só uma parte, **divida** o título em parcelas antes.
+
+## Dar baixa em vários de uma vez
+
+**Quando usar:** quando você pagou no banco vários títulos aprovados, por exemplo dois do mesmo fornecedor no mesmo dia.
+
+**Passo a passo**
+
+1. Na lista, marque a caixa de cada título **aprovado** que foi pago (até 50).
+2. Clique em **Dar baixa em N título(s)**. Se você já abriu um deles, o botão de dentro é **Dar baixa nos N marcados**.
+3. Informe **Pago em** e a **conta** de onde saiu, uma para cada empresa.
+4. Se houve **juros**, **multa** ou **desconto**, preencha na linha do título.
+5. Anexe **um comprovante**: ele vale para os títulos que não têm o comprovante do cartão.
+6. Confirme.
+
+![A janela Dar baixa em vários títulos](img/22-baixa-varios.jpg)
+
+**O que acontece:** o sistema paga **todos ou nenhum**. Se um título for recusado, nada é baixado e a tela diz qual foi e por quê.
 
 ## Registrar o que já foi pago fora do sistema
 
@@ -184,7 +201,7 @@ Se a nota que gerou o título está ligada a um pedido de compra e o **valor** f
 3. Escolha a **conta bancária** de onde saiu, uma para cada empresa.
 4. Em cada título, confira **Pago em**. O dia já vem com o vencimento; para o que ainda não venceu, você digita.
 5. Se houve **juros e multa** ou **desconto**, preencha. O **valor pago** se calcula sozinho.
-6. Escreva o **motivo** (vale para todos). O **comprovante** é opcional: um arquivo, como o extrato do banco, vale para o lote.
+6. Se houver alguma ressalva, escreva a **observação** (é opcional e vale para todos). O **comprovante** também é opcional: o do cartão do pagamento de terceiro já vem escolhido na linha, e um arquivo, como o extrato do banco, vale para os demais.
 7. Confirme.
 
 ![A janela Registrar como já pago](img/21-ja-pago.jpg)
