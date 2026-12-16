@@ -510,11 +510,12 @@ export function SeloFreteCliente({ o }: { o: Livre }) {
   );
 }
 
-export function VeiculoOuEnvio(props: { o: Livre; semPlaca?: boolean }) {
+// `semAlertaDeIdentificacao` (15/12/2026, PCP 1.3): antes de o carro dever ter chegado, chassi e placa em branco não são falta de ninguém: a linha não os mostra nem acusa
+export function VeiculoOuEnvio(props: { o: Livre; semPlaca?: boolean; semAlertaDeIdentificacao?: boolean }) {
   return (<><VeiculoOuEnvioBase {...props} /><SeloFreteCliente o={props.o} /></>);
 }
 
-function VeiculoOuEnvioBase({ o, semPlaca = false }: { o: Livre; semPlaca?: boolean }) {
+function VeiculoOuEnvioBase({ o, semPlaca = false, semAlertaDeIdentificacao = false }: { o: Livre; semPlaca?: boolean; semAlertaDeIdentificacao?: boolean }) {
   const vazio = (v: unknown) => !v || !String(v).trim();
   const alerta = (t: string) => <span className="acn-ats-alerta">⚠️ {t}</span>;
   if (o?.tipo_projeto === TIPO_VENDA_ENVIO) {
@@ -541,8 +542,8 @@ function VeiculoOuEnvioBase({ o, semPlaca = false }: { o: Livre; semPlaca?: bool
   return (
     <>
       <div>{vazio(o?.modelo) ? alerta('sem modelo') : o.modelo}</div>
-      <div className="acn-ats-apoio">{vazio(o?.chassi) ? alerta('sem chassi') : `🔧 ${o.chassi}`}</div>
-      {!semPlaca && <div className="acn-ats-apoio">{vazio(o?.placa) ? alerta('sem placa') : `🚘 ${o.placa}`}</div>}
+      {!(semAlertaDeIdentificacao && vazio(o?.chassi)) && <div className="acn-ats-apoio">{vazio(o?.chassi) ? alerta('sem chassi') : `🔧 ${o.chassi}`}</div>}
+      {!semPlaca && !(semAlertaDeIdentificacao && vazio(o?.placa)) && <div className="acn-ats-apoio">{vazio(o?.placa) ? alerta('sem placa') : `🚘 ${o.placa}`}</div>}
     </>
   );
 }
@@ -1565,7 +1566,7 @@ export function LinkOpl({ opl, currentUser, color, discreto = false }: { opl: Op
   const numero = typeof opl === 'string' ? opl : opl?.opl;
   const obj    = fetched || (typeof opl === 'object' ? opl : null);
 
-  const handleClick = async (e: React.MouseEvent) => {
+  const handleClick = async (e: React.SyntheticEvent) => {
     e.stopPropagation();
     if (obj) { setOpen(true); return; }
     // string-only: busca o objeto no banco
@@ -1584,6 +1585,9 @@ export function LinkOpl({ opl, currentUser, color, discreto = false }: { opl: Op
     <>
       <span
         onClick={handleClick}
+        role="button"
+        tabIndex={0}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); handleClick(e); } }}
         className={'acn-ats-link' + (discreto ? ' discreto' : '') + (loading ? ' carregando' : '') + (String(numero || '').length <= 22 ? ' curto' : '')}
         style={color ? { color } : undefined}
         title="Abrir detalhes da OP"

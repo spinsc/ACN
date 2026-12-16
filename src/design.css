@@ -1459,6 +1459,12 @@ html body .modal-box.acn-modal-cadastro.acn-eng-bom { width: min(820px, 96vw); m
 /* Onda 2 do Almoxarifado (15/12/2026): "Devolvida N×" e o motivo da última devolução na triagem do PCP */
 .acn-pcp-devolucao { margin-top: 4px; }
 .acn-pcp-devolucao-motivo { margin-top: 4px; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+/* Onda 1 do PCP (15/12/2026): o cliente sob a OP, a data em que o carro chega, o texto do Almoxarifado e as colunas de prazo e de tempo */
+.acn-pcp-cliente { margin-top: 2px; font-size: 12px; color: var(--acn-muted); overflow-wrap: anywhere; max-width: 210px; }
+.acn-pcp-carro { margin-top: 2px; font-size: 12px; }
+.acn-pcp-obs { margin-top: 4px; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+.acn-pcp-situacao { min-width: 160px; }
+.acn-pcp-prazo, .acn-pcp-tempo { white-space: nowrap; }
 /* o atalho de cada bloco: âmbar quando há ação do PCP, cinza quando só acompanha (a família vem do data-acn-familia) */
 .acn-pcp-chip { display: flex; align-items: center; gap: 8px; padding: 6px 12px; text-align: left; cursor: pointer; color: var(--acn-text); background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r3); }
 .acn-pcp-chip[data-acn-familia=atencao] { background: var(--acn-warn-soft); border-color: color-mix(in srgb, var(--acn-warn) 45%, transparent); color: var(--acn-warn); }
@@ -5139,6 +5145,7 @@ html body .acn-b.acn-ats-b.acn-ats-mv-aba.ativa { border-width: 0 0 2px; border-
 .acn-ats-link.discreto { font-weight: 400; }
 .acn-ats-link.curto { white-space: nowrap; }
 .acn-ats-link.carregando { opacity: 0.6; }
+.acn-ats-link:focus-visible { outline: 2px solid var(--acn-info); outline-offset: 2px; border-radius: 3px; }
 .acn-ats-mv-tab, .acn-ats-pend-tab, .acn-ats-rl-tab { width: 100%; border-collapse: collapse; }
 html body table.acn-ats-mv-tab th.acn-ats-mv-th, html body table.acn-ats-pend-tab th.acn-ats-pend-th, html body table.acn-ats-rl-tab th.acn-ats-rl-th { text-align: left; }
 html body .acn-b.acn-ats-b.acn-ats-mv-aba:not(#acn), html body .acn-b.acn-ats-b.acn-ats-busca-x:not(#acn) { white-space: normal; }

@@ -1,0 +1,49 @@
+// Planta defeitos em src/PcpFila.ts, um de cada vez, roda o teste de regra (Vitest) e confere que cada um é pego. O arquivo volta ao normal no fim, aconteça o que acontecer.
+// Da raiz do projeto: node ferramentas/teste_enderecos/plantar_defeitos_pcp_fila.cjs
+const fs = require('fs');
+const path = require('path');
+const { spawnSync } = require('child_process');
+const raiz = path.resolve(__dirname, '..', '..');
+const arq = path.join(raiz, 'src', 'PcpFila.ts');
+const original = fs.readFileSync(arq);
+const texto = original.toString('utf8').replace(/\r\n/g, '\n');
+
+const defeitos = [
+  ['meta e tolerância trocadas', 'export const META_DO_PCP_HORAS = 24;', 'export const META_DO_PCP_HORAS = 48;'],
+  ['vermelho já no limite da tolerância', 'horas > TOLERANCIA_DO_PCP_HORAS ?', 'horas >= TOLERANCIA_DO_PCP_HORAS ?'],
+  ['dia útil de 9 h', 'HORAS_DO_DIA_UTIL = 9.75', 'HORAS_DO_DIA_UTIL = 9'],
+  ['dias arredondados para cima', 'Math.floor(horas / HORAS_DO_DIA_UTIL)', 'Math.ceil(horas / HORAS_DO_DIA_UTIL)'],
+  ['prazo do lote pela unidade mais folgada', 'd && (!m || d < m) ? d : m', 'd && (!m || d > m) ? d : m'],
+  ['unidade pausada conta no prazo do lote', "const ativas = unidades.filter((o) => !o.pausa_comercial_em);\n  return (ativas.length ? ativas : unidades).reduce<string | null>", "const ativas = unidades;\n  return (ativas.length ? ativas : unidades).reduce<string | null>"],
+  ['tempo do lote pelo menor', 'h !== null && (m === null || h > m) ? h : m', 'h !== null && (m === null || h < m) ? h : m'],
+  ['sem prazo na frente', 'a === null ? 1 : b === null ? -1 : a < b ? -1 : 1);\nconst porTempo', 'a === null ? -1 : b === null ? 1 : a < b ? -1 : 1);\nconst porTempo'],
+  ['antigas em ordem contrária', 'a === null ? 1 : b === null ? -1 : b - a', 'a === null ? 1 : b === null ? -1 : a - b'],
+  ['pausada na frente', 'if (x.pausada !== y.pausada) return x.pausada - y.pausada;', 'if (x.pausada !== y.pausada) return y.pausada - x.pausada;'],
+  ['ordem por prazo ignorada', ": porData(x.prazo, y.prazo) || porTempo(x.tempo, y.tempo);", ': 0;'],
+  ['ordem antigas igual à por prazo', "return ordem === 'antigas' ?", "return ordem === 'nunca' ?"],
+  ['desempate por tempo invertido', 'porData(x.prazo, y.prazo) || porTempo(x.tempo, y.tempo);', 'porData(x.prazo, y.prazo) || porTempo(y.tempo, x.tempo);'],
+  ['carro previsto hoje conta como atrasado', 'return previsto < hoje\n    ?', 'return previsto <= hoje\n    ?'],
+  ['data real do carro ignorada', "const chegou = diaDe(o.veiculo_chegou_em);\n  if (chegou) return", 'const chegou = null as string | null;\n  if (chegou) return'],
+  ['chassi cobrado sem previsão', 'return !!previsto && previsto < hoje;', 'return !previsto || previsto < hoje;'],
+  ['pausada volta a pedir ação', "case 'acao': return s.precisaDoPcp && !s.pausada;", "case 'acao': return s.precisaDoPcp;"],
+  ['configuradas sem olhar a BOM', "return s.statusGeral === 'Em Espera PCP' && s.bomLiberada;", "return s.statusGeral === 'Em Espera PCP';"],
+  ['devolvida que já seguiu conta', "return s.devolvida && (s.statusGeral === 'Em Espera PCP' || s.statusGeral === 'Devolvida PCP');", 'return s.devolvida;'],
+  ['filtro desconhecido passa tudo', "default: return false;", "default: return true;"],
+  ['ordem qualquer aceita no endereço', 'ORDENS_DO_PCP.some((o) => o.id === v)', 'v.length > 0'],
+];
+
+let pegos = 0, semAlvo = 0;
+try {
+  for (const [nome, de, para] of defeitos) {
+    const partes = texto.split(de);
+    if (partes.length !== 2) { semAlvo++; console.log('NÃO APLICÁVEL (' + (partes.length - 1) + '): ' + nome); continue; }
+    fs.writeFileSync(arq, partes.join(para));
+    const r = spawnSync(process.execPath, ['node_modules/vitest/vitest.mjs', 'run', 'src/__tests__/regras/pcp_fila.test.ts'], { cwd: raiz, encoding: 'utf8', timeout: 180000 });
+    const falhou = r.status !== 0;
+    if (falhou) pegos++; else console.log('ESCAPOU — ' + nome);
+  }
+} finally {
+  fs.writeFileSync(arq, original);
+}
+console.log(`\n${pegos} de ${defeitos.length} defeitos pegos${semAlvo ? ` (${semAlvo} sem alvo)` : ''}`);
+process.exit(pegos === defeitos.length ? 0 : 1);

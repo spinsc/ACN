@@ -12,6 +12,13 @@ import { vaiDiretoAoTelecom } from './RadioSemVeiculo';
 import { indicePendencias, ChecklistPendencias, travaConclusaoProducao, liberaveisPeloPcp, frasePendenciasNaoLidas } from './OpPendencias';
 import { PinturaCampos } from './PinturaSerralheria';
 import { tempoDoPcp } from './RelogioDoPcp';
+import {   // Onda 1 do PCP (15/12/2026): a fila por prazo, o tempo no PCP, o carro na linha e os filtros
+  FILTROS_DO_PCP, ORDENS_DO_PCP, ehFiltroDoPcp, ehOrdemDoPcp, passaNoFiltroDoPcp, ordenarTriagem, prazoMaisApertado, maiorTempoNoPcp,
+  horasNoPcp, textoNoPcp, tomNoPcp, textoDoCarro, carroJaDeviaTerChegado, type SinaisDoPcp,
+} from './PcpFila';
+import { situacaoDoPrazo } from './AlmoxFila';
+import { useFiltroNoEndereco } from './FiltroNoEndereco';
+import { deveFocarABusca } from './AtalhoDaBusca';
 import { resumoPorOp, seloDaDevolucao, frasePcpVe, type LinhaDeDevolucao, type ResumoDaDevolucao } from './Devolucao';   // Onda 2 do Almoxarifado, 15/12/2026
 import { logChange, useUnreadMap } from './AuditSystem';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
@@ -25,7 +32,7 @@ import { criarTrava, rodarUmaVez } from './AlmoxarifadoSeguro';   // Onda 0 do P
 import { ETAPAS_DA_TRIAGEM, podeLiberarProducao, prontoParaEmbalagem as prontaParaEmbalagemDe, precisaDoPcp, desfechoDoKiting, fraseDaFalhaDeGravacao, fraseDoLoteQueParou } from './PcpSeguro';
 import { gravarSeAindaEstiver, gravarHistoricoDaOp, type RespostaDaGravacao, type LinhaDoHistorico } from './PcpSeguroDados';
 import { explicarErroDoBanco } from './ErroDoBanco';
-import { MenuAcoes, Botao, Faixa, Selo, Chips, diaBR, type Familia } from './Interface';
+import { MenuAcoes, Botao, Faixa, Selo, Chips, diaBR, hojeISO, type Familia } from './Interface';
 import Icone from './Icone';
 import {
   mdiClipboardTextOutline, mdiCogOutline, mdiCancel, mdiPackageVariantClosed, mdiWrenchOutline, mdiToolboxOutline, mdiTrayArrowUp, mdiEyeOutline, mdiPlus, mdiArrowULeftTop, mdiLinkVariant, mdiFactory, mdiChevronUp, mdiChevronDown, mdiCheckCircleOutline, mdiCheckboxMarkedOutline, mdiCheckboxBlankOutline,
@@ -127,7 +134,21 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     setCatalogoDasOps(m => { const n = new Map(m); data.forEach((v) => n.set(v.id, [v.marca, v.nome_exibicao, v.modelo].filter(Boolean).join(' '))); return n; });
   };
   // Filtro da triagem (pedido do usuário em 21/10/2026): o que falta configurar, o que já foi liberado para o kiting e o que está pronto para ir à produção
-  const [filtroTriagem, setFiltroTriagem] = useState('todas');
+  // 15/12/2026 (Onda 1.2): o filtro e a ordem da triagem moram no endereço (#/pcp?fila=…&ordem=…)
+  const [filtroTriagem, setFiltroTriagem] = useFiltroNoEndereco({ tela: 'pcp', chave: 'fila', padrao: 'todas', validar: ehFiltroDoPcp });
+  const [ordemTriagem, setOrdemTriagem] = useFiltroNoEndereco({ tela: 'pcp', chave: 'ordem', padrao: 'prazo', validar: ehOrdemDoPcp });
+  // 15/12/2026 (Onda 1.6): a barra "/" leva o cursor à busca (a mesma regra da fila do Almoxarifado)
+  useEffect(() => {
+    const aoTeclar = (e: KeyboardEvent) => {
+      const alvo = e.target as HTMLElement | null;
+      if (!deveFocarABusca({ key: e.key, ctrlKey: e.ctrlKey, metaKey: e.metaKey, altKey: e.altKey, defaultPrevented: e.defaultPrevented, alvoTag: alvo?.tagName, alvoEditavel: !!alvo?.isContentEditable, janelaAberta: !!document.querySelector('.modal-overlay, [role="dialog"]') })) return;
+      const campo = document.querySelector<HTMLInputElement>('input[data-busca-fila]');
+      if (!campo || campo.offsetParent === null) return;
+      e.preventDefault(); campo.focus(); campo.select();
+    };
+    document.addEventListener('keydown', aoTeclar);
+    return () => document.removeEventListener('keydown', aoTeclar);
+  }, []);
   // Vínculo pronto pra abrir a Nova Demanda Avulsa já ligada àquela OP — ver
   // botão "+Demanda" por linha da tabela e o painel montado mais abaixo.
   const [pendingVinculoOP, setPendingVinculoOP] = useState<VinculoValue | null>(null);
@@ -678,7 +699,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const nPendenciasLiberar = oplsPendencia.filter(pcpLibera).length;
   const enviosDiretos = opls.filter(isEnvioDireto);
   const nEnvioEmbalar = enviosDiretos.filter(prontoParaEmbalagem).length;
-  const nTriagemAgir = opls.filter(o => precisaDoPcp(o, ehEnvio(o))).length;
+  // 15/12/2026 (Onda 1.2): a OP pausada pelo Comercial sai de "pedem ação" (não há o que fazer nela) e conta no filtro "Pausadas"
+  const nTriagemAgir = opls.filter(o => !o.pausa_comercial_em && precisaDoPcp(o, ehEnvio(o))).length;
   const temBlocoDeAlerta = oplsFalta.length + solicitacoesAlmox.length + oplsSerralheria.length + oplsPendencia.length + enviosDiretos.length > 0;
   // bloco que só acompanha abre recolhido; se passar a pedir ação, o className muda e ele abre sozinho
   const classeBloco = (temAcao: boolean) => 'sec-card' + (temAcao ? '' : ' sec-collapsed');
@@ -686,18 +708,53 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // Os quatro recortes da triagem. "Faltam configurar" = BOM ainda não liberada (o botão CONFIGURAR é o próximo passo); "Liberados no kiting" = o PCP já liberou e o Almoxarifado está separando o material
   // ('Aguardando Almox'); "Prontos para a produção" = o Almoxarifado concluiu (kit 100% ou com pendência aceita) e o botão "Liberar produção" já está aberto para o PCP (podeLiberar; envio não vai à produção).
   const nasceuNoTelecom = (o: Opl) => vaiDiretoAoTelecom(o) && o.data_chegada_pcp == null;
-  const FILTROS_TRIAGEM: Record<string, (o: Opl) => boolean> = {
+  const sinaisDaOp = (o: Opl): SinaisDoPcp => ({
+    pausada: !!o.pausa_comercial_em,
+    precisaDoPcp: precisaDoPcp(o, ehEnvio(o)),
     // 03/12/2026 (pedido do usuário): o Rádio sem veículo nasce direto na fila do Telecom, sem BOM: não há nada a configurar aqui, então ele não conta em "Faltam configurar" (conta só em "Liberadas no kiting")
-    faltam: (o) => o.status_bom !== 'BOM Liberado' && !nasceuNoTelecom(o),
-    // Pedido do usuário em 16/11/2026: o recorte do meio do caminho — a BOM já foi configurada e liberada, mas o kiting ainda não: a linha oferece REVER BOM ou LIBERAR KITING.
-    configuradas: (o) => o.status_geral === 'Em Espera PCP' && o.status_bom === 'BOM Liberado',
-    kiting: (o) => o.status_geral === 'Aguardando Almox',
-    producao: (o) => podeLiberar(o),
-  };
+    semBom: o.status_bom !== 'BOM Liberado' && !nasceuNoTelecom(o),
+    statusGeral: o.status_geral,
+    bomLiberada: o.status_bom === 'BOM Liberado',
+    // Pedido do usuário em 16/11/2026: o recorte do meio do caminho (BOM liberada, kiting não) é "Configuradas"; "Prontas para a produção" é quando o botão de liberar já está aberto
+    podeProducao: podeLiberar(o),
+    devolvida: devolucoes.has(String(o.id)),
+    envioDireto: isEnvioDireto(o),
+  });
   const baseTriagem = filtrarOpls(opls, busca, { catalogo: catalogoDasOps });
-  const passaFiltroTriagem = (o: Opl) => filtroTriagem === 'todas' || !!FILTROS_TRIAGEM[filtroTriagem]?.(o);
+  const passaFiltroTriagem = (o: Opl) => passaNoFiltroDoPcp(filtroTriagem, sinaisDaOp(o));
   const listaTriagem = baseTriagem.filter(passaFiltroTriagem);
-  const nTriagem = (id: string) => baseTriagem.filter(FILTROS_TRIAGEM[id]).length;
+  const nTriagem = (id: string) => baseTriagem.filter(o => passaNoFiltroDoPcp(id, sinaisDaOp(o))).length;
+  const hoje = hojeISO();
+
+  /** A célula do prazo: a data e, se aperta, o aviso (vermelho vencida ou hoje; âmbar até 3 dias). */
+  const CelulaDoPrazo = ({ prazo }: { prazo: string | null | undefined }) => {
+    const s = situacaoDoPrazo(prazo, hoje);
+    return (
+      <td className="acn-pcp-prazo" data-teste="prazo">
+        {s.dia ? <div>{fmtDt(prazo)}</div> : null}
+        {s.tom !== 'neutro' ? <Selo familia={s.tom === 'erro' ? 'erro' : 'atencao'} ponto={false}>{s.aviso}</Selo> : !s.dia ? <span className="acn-fraco">sem prazo</span> : null}
+      </td>
+    );
+  };
+  /** "No PCP há N dias úteis": vermelho acima da tolerância (48 h úteis), âmbar acima da meta (24 h). */
+  const CelulaNoPcp = ({ horas }: { horas: number | null }) => {
+    const tom = tomNoPcp(horas);
+    return (
+      <td className="acn-pcp-tempo" data-teste="no-pcp">
+        <span className={tom === 'erro' ? 'acn-txt-erro' : tom === 'atencao' ? 'acn-txt-atencao' : undefined}>{textoNoPcp(horas)}</span>
+      </td>
+    );
+  };
+  /** O carro da linha: modelo e identificação (sem "falta chassi/placa" antes de o carro dever ter chegado) e a data em que chega ou chegou. */
+  const CelulaDoVeiculo = ({ o }: { o: Opl }) => {
+    const carro = textoDoCarro(o, hoje);
+    return (
+      <td className="acn-eng-veic">
+        <VeiculoOuEnvio o={o} semAlertaDeIdentificacao={!carroJaDeviaTerChegado(o, hoje)} />
+        {carro && <div className={'acn-pcp-carro' + (carro.atrasado ? ' acn-txt-erro' : ' acn-fraco')} data-teste="carro">{carro.texto}</div>}
+      </td>
+    );
+  };
 
   // Etapa 12e14 (06/10/2026): a tela inteira no molde do guia (faixa de prioridades, tabelas, selos, botões, janela do kiting). Nenhum
   // campo, texto, consulta, gravação ou regra foi mexido: só a aparência. A cor de cada situação vem da família do guia.
@@ -758,13 +815,9 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
         <BuscaOplInput busca={busca} setBusca={setBusca} placeholder="Buscar por OP, chassi, cliente, projeto ou carro (nome ou modelo)..." />
         {!loading && opls.length > 0 && (
           <div className="acn-filtros" data-filtros-triagem>
-            <Chips rotulo="Filtrar a triagem" ativo={filtroTriagem} onChange={setFiltroTriagem} itens={[
-              { id: 'todas', rotulo: 'Todas', contagem: baseTriagem.length },
-              { id: 'faltam', rotulo: 'Faltam configurar', contagem: nTriagem('faltam'), titulo: 'OPs cuja BOM ainda não foi liberada: o próximo passo é CONFIGURAR' },
-              { id: 'configuradas', rotulo: 'Configuradas', contagem: nTriagem('configuradas'), titulo: 'A BOM já está configurada e liberada, mas o kiting ainda não: dá para REVER BOM ou LIBERAR KITING' },
-              { id: 'kiting', rotulo: 'Liberadas no kiting', contagem: nTriagem('kiting'), titulo: 'O PCP já liberou o kiting e o Almoxarifado está separando o material' },
-              { id: 'producao', rotulo: 'Prontas para a produção', contagem: nTriagem('producao'), titulo: 'O Almoxarifado concluiu o kit (100% ou com pendência aceita): dá para liberar a produção' },
-            ]} />
+            <Chips rotulo="Filtrar a triagem" ativo={filtroTriagem} onChange={setFiltroTriagem}
+              itens={FILTROS_DO_PCP.map(f => ({ id: f.id, rotulo: f.rotulo, titulo: f.titulo || undefined, contagem: f.id === 'todas' ? baseTriagem.length : nTriagem(f.id) }))} />
+            <Chips rotulo="Ordem da triagem" ativo={ordemTriagem} onChange={setOrdemTriagem} itens={ORDENS_DO_PCP.map(o => ({ id: o.id, rotulo: o.rotulo }))} />
           </div>
         )}
         <div className="sec-body acn-rolagem">
@@ -773,8 +826,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
           ) : (
             <table className="acn-tabela acn-densa">
               <thead><tr>
-                <th>Data</th><th>OP</th><th>Veículo</th><th>Qtd</th><th>Tipo Projeto</th><th>BOM</th>
-                <th>Kit Almox</th><th>Pendencia/Falta</th><th>Status</th><th>Prev. Entrega</th><th>Acoes</th>
+                <th>OP / Cliente</th><th>Veículo</th><th>Qtd</th><th>Tipo Projeto</th><th>Situação</th><th>Prazo</th><th>No PCP</th><th>Acoes</th>
               </tr></thead>
               <tbody>
                 {(() => {
@@ -794,34 +846,35 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                       itens.push({ tipo: 'single', row: o });
                     }
                   }
-                  if (!itens.length) return (<tr><td colSpan={11} className="acn-centro acn-fraco">Nenhuma OP neste filtro{busca.trim() ? ' com essa busca' : ''}.</td></tr>);
+                  if (!itens.length) return (<tr><td colSpan={8} className="acn-centro acn-fraco">Nenhuma OP neste filtro{busca.trim() ? ' com essa busca' : ''}.</td></tr>);
+                  // 15/12/2026 (Onda 1.1): vencidas primeiro, depois por prazo (ou "mais antigas no PCP"); no lote vale a unidade mais apertada; a pausada vai para o fim
+                  const ordenados = ordenarTriagem(itens, (i) => (i.tipo === 'lote' ? i.irmaos! : [i.row!]), ordemTriagem);
 
                   const renderLinhaOpl = (o: Opl) => (
                     <tr key={o.id} className={isEnvioDireto(o) ? 'acn-linha-envio' : oplsNaoLidas.has(String(o.id)) ? 'acn-linha-nova' : undefined}>
-                      <td>{fmtDt(o.data_entrada)}</td>
-                      <td><LinkOpl opl={o} currentUser={currentUser} /></td>
-                      <td className="acn-eng-veic">
-                        <VeiculoOuEnvio o={o} />
+                      <td>
+                        <LinkOpl opl={o} currentUser={currentUser} />
+                        <div className="acn-pcp-cliente" data-teste="cliente">{o.cliente_nome || '—'}</div>
                       </td>
+                      <CelulaDoVeiculo o={o} />
                       <td><span className={(o.quantidade||1)>1 ? 'acn-txt-info' : 'acn-ajuda'}>{o.quantidade||1}</span></td>
                       <td className="acn-eng-tipo">{o.tipo_projeto}</td>
-                      <td>
-                        {o.status_bom === 'BOM Liberado'
-                          ? <Selo familia="ok" ponto={false}>BOM OK</Selo>
-                          : nasceuNoTelecom(o)
+                      <td className="acn-pcp-situacao" data-teste="situacao">
+                        <div className="acn-selos">
+                          <Selo familia={FAMILIA_STATUS_PCP[o.status_geral] || 'neutro'} ponto={false}>{statusComQuemSepara(o.status_geral, o)}</Selo>
+                          {o.status_bom !== 'BOM Liberado' && (nasceuNoTelecom(o)
                             ? <Selo familia="neutro" ponto={false} title="Rádio sem veículo: foi direto ao Telecom, sem BOM e sem passar pelo PCP">Sem BOM (Telecom)</Selo>
-                            : <Selo familia="atencao" ponto={false}>Aguard. BOM</Selo>}
-                        {pendenciasDe(o).some((p: Livre) => p.tipo === 'engenharia_desenvolvimento' && p.aberto) && (
-                          <div><Selo familia="info" ponto={false} title="Pedido de desenvolvimento aberto na Engenharia: a OP segue, o kit sai com pendência">Desenv. pedido</Selo></div>
-                        )}
-                      </td>
-                      <td><SeloKit o={o} /></td>
-                      <td className="acn-texto-medio">
-                        <span className={o.obs_almox ? 'acn-txt-erro' : undefined}>{o.obs_almox || '—'}</span>
+                            : <Selo familia="atencao" ponto={false}>Aguard. BOM</Selo>)}
+                          {o.status_almox && <SeloKit o={o} />}
+                          {pendenciasDe(o).some((p: Livre) => p.tipo === 'engenharia_desenvolvimento' && p.aberto) && (
+                            <Selo familia="info" ponto={false} title="Pedido de desenvolvimento aberto na Engenharia: a OP segue, o kit sai com pendência">Desenv. pedido</Selo>
+                          )}
+                        </div>
+                        {o.obs_almox && <div className="acn-txt-erro acn-pcp-obs">{o.obs_almox}</div>}
                         <DevolucaoDaOp resumo={devolucoes.get(String(o.id))} mostrarMotivo={o.status_geral === 'Em Espera PCP' || o.status_geral === 'Devolvida PCP'} />
                       </td>
-                      <td><Selo familia={FAMILIA_STATUS_PCP[o.status_geral] || 'neutro'} ponto={false}>{statusComQuemSepara(o.status_geral, o)}</Selo></td>
-                      <td>{fmtDt(o.data_prevista_entrega)}</td>
+                      <CelulaDoPrazo prazo={o.data_prevista_entrega} />
+                      <CelulaNoPcp horas={horasNoPcp(o)} />
                       <td className="acn-eng-celula-acoes">
                         <div className="acn-acoes-linha quebra">
                           {o.status_geral === 'Em Espera PCP' && (
@@ -870,7 +923,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                     </tr>
                   );
 
-                  return itens.map(item => {
+                  return ordenados.map(item => {
                     if (item.tipo === 'single') return renderLinhaOpl(item.row!);
 
                     const { base, irmaos } = item as GrupoDeLote;
@@ -885,7 +938,6 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                     return (
                       <React.Fragment key={base}>
                         <tr className="acn-linha-marca">
-                          <td>{fmtDt(rep.data_entrada)}</td>
                           <td>
                             <LinkLote base={base} currentUser={currentUser} />
                             <div className="acn-eng-selo-linha">
@@ -897,12 +949,12 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                 : <Selo familia="atencao" ponto={false} title="As unidades NÃO têm todas os mesmos itens vendidos — confira unidade por unidade">itens diferentes</Selo>}
                               <SeloFluxosDoLote unidades={irmaos} />
                             </div>
+                            <div className="acn-pcp-cliente" data-teste="cliente">{new Set(irmaos.map(o => o.cliente_nome || '')).size > 1 ? 'vários clientes' : rep.cliente_nome || '—'}</div>
                           </td>
                           <td>—</td>
                           <td><span className="acn-txt-info">{irmaos.length}</span></td>
                           <td className="acn-eng-tipo">{rep.tipo_projeto}</td>
-                          {/* 16/11/2026: a tabela tem 11 colunas (BOM, Kit, Pendência e Status entre o Tipo e a Previsão); com colSpan 3 faltava a célula do Status e a Previsão e as Ações escorregavam uma coluna para a esquerda */}
-                          <td colSpan={4}>
+                          <td className="acn-pcp-situacao" data-teste="situacao">
                             <div className="acn-selos">
                               {qtdEspera > 0 && <Selo familia="atencao" ponto={false}>{qtdEspera} aguard. BOM/kiting</Selo>}
                               {qtdAguardAlmox > 0 && <Selo familia="info" ponto={false}>{qtdAguardAlmox} no Almox</Selo>}
@@ -918,7 +970,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                               </Botao>
                             </div>
                           </td>
-                          <td>{fmtDt(rep.data_prevista_entrega)}</td>
+                          <CelulaDoPrazo prazo={prazoMaisApertado(irmaos)} />
+                          <CelulaNoPcp horas={maiorTempoNoPcp(irmaos)} />
                           <td className="acn-eng-celula-acoes">
                             <div className="acn-acoes-linha quebra">
                               {qtdEspera > 0 && (
