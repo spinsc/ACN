@@ -2806,6 +2806,7 @@ export type Database = {
       }
       financeiro_titulos_aprovar: { Args: { p: Json }; Returns: any }
       financeiro_titulos_travas: { Args: { p_chaves: string[] }; Returns: any }
+      financeiro_titulos_pagar_lote: { Args: { p: Json }; Returns: any }
       financeiro_titulos_registrar_pagos: { Args: { p: Json }; Returns: any }
       financeiro_meu_poder: { Args: Record<PropertyKey, never>; Returns: any }
       financeiro_alcada_ler: { Args: Record<PropertyKey, never>; Returns: any }

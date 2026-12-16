@@ -6,7 +6,10 @@
 import { bancoFinanceiro as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { logChange } from './AuditSystem';
-import { lerAlcada, lerTitulos, traduzirErroDoTitulo, type AlcadaLida, type ContaParaPagar, type ParcelaDigitada, type Titulo, type TitulosLidos } from './ContasAPagar';
+import { erroDoComprovante, lerAlcada, lerTitulos, traduzirErroDoTitulo, type AlcadaLida, type ComprovanteDoCartao, type ContaParaPagar, type ParcelaDigitada, type Titulo, type TitulosLidos } from './ContasAPagar';
+import { lerAnexosDosPagamentos } from './PagamentosTerceirosDados';
+import { lerArquivoComoFile } from './ArquivoBaixar';
+import type { AnexoDePagamento } from './PagamentosTerceiros';
 import { enviarArquivoPrivado } from './ArquivoPrivado';
 import { nomeSeguroDeArquivo } from './FormatosArquivo';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
@@ -108,14 +111,17 @@ export async function enviarComprovanteDoLote(arquivo: File): Promise<{ valor: s
   return { valor: r.valor, erro: '' };
 }
 
-export type ItemJaPago = { titulo: Titulo; conta_id: string; pago_em: string; juros: string; desconto: string; valor_pago: string };
+export type ArquivoEnviado = { valor: string; nome: string };
+export type ItemJaPago = { titulo: Titulo; conta_id: string; pago_em: string; juros: string; desconto: string; valor_pago: string; comprovante?: ArquivoEnviado | null };
 export type ResultadoDoRegistro = { ok: true; registrados: number; comprasPagas: string[] } | { ok: false; erro: string; reler: boolean };
 
 /** Registra os títulos como já pagos, de uma vez (o banco registra todos ou nenhum e diz qual barrou). */
-export async function registrarJaPagos(itens: ItemJaPago[], motivo: string, comprovante: { valor: string; nome: string } | null, usuario: UsuarioLogado): Promise<ResultadoDoRegistro> {
+export async function registrarJaPagos(itens: ItemJaPago[], motivo: string, comprovante: ArquivoEnviado | null, usuario: UsuarioLogado): Promise<ResultadoDoRegistro> {
   const p = {
     motivo, comprovante: comprovante?.valor ?? '', comprovante_nome: comprovante?.nome ?? '',
-    itens: itens.map(i => ({ id: i.titulo.id, atualizado_em: i.titulo.atualizado_em, conta_id: i.conta_id, pago_em: i.pago_em, juros: i.juros, desconto: i.desconto, valor_pago: i.valor_pago })),
+    // o comprovante da linha (o do cartão do pagamento de terceiro) vale sobre o do lote
+    itens: itens.map(i => ({ id: i.titulo.id, atualizado_em: i.titulo.atualizado_em, conta_id: i.conta_id, pago_em: i.pago_em, juros: i.juros, desconto: i.desconto, valor_pago: i.valor_pago,
+      ...(i.comprovante ? { comprovante: i.comprovante.valor, comprovante_nome: i.comprovante.nome } : {}) })),
   };
   const { data, error } = await supabase.rpc('financeiro_titulos_registrar_pagos', { p: JSON.parse(JSON.stringify(p)) });
   if (error) { const tr = traduzirErroDoTitulo(error.code, error.message); return { ok: false, erro: tr.texto, reler: tr.reler }; }
@@ -127,6 +133,43 @@ export async function registrarJaPagos(itens: ItemJaPago[], motivo: string, comp
       oldRow: { numero: i.titulo.numero, situacao: i.titulo.situacao }, newRow: { numero: i.titulo.numero, acao: 'registrar como já pago', pago_em: i.pago_em, valor_pago: i.valor_pago, motivo } });
   }
   return { ok: true, registrados: n, comprasPagas: Array.isArray(d.compras_pagas) ? d.compras_pagas.map(String).filter(Boolean) : [] };
+}
+
+// ═══ O comprovante do cartão e a baixa em lote (15/12/2026; supabase/sql/financeiro_titulos_baixa_em_lote.sql) ═══
+/** Os arquivos dos pedidos de terceiro dos títulos, por pedido. Leitura recusada devolve `erro`, nunca "sem arquivos". */
+export async function lerArquivosDosPedidos(pagamentoIds: string[]): Promise<{ porPagamento: Record<string, AnexoDePagamento[]>; erro: string }> {
+  const r = await lerAnexosDosPagamentos(pagamentoIds);
+  const porPagamento: Record<string, AnexoDePagamento[]> = {};
+  for (const a of r.anexos) (porPagamento[a.pagamento_id] ??= []).push(a);
+  return { porPagamento, erro: r.erro || '' };
+}
+
+/** Copia o comprovante do cartão para a pasta da baixa (a do título) ou a do "já pago" (título nulo). A trava do banco só aceita arquivo dessas pastas. */
+export async function copiarComprovanteDoCartao(c: ComprovanteDoCartao, titulo: Titulo | null): Promise<{ valor: string | null; erro: string }> {
+  const arquivo = await lerArquivoComoFile(c.valor, c.nome);
+  if (!arquivo) return { valor: null, erro: `Não foi possível ler "${c.nome}" do pagamento de terceiro. Escolha "Outro arquivo" e anexe à mão.` };
+  const e = erroDoComprovante(arquivo);
+  if (e) return { valor: null, erro: `"${c.nome}" do pagamento de terceiro não serve: ${e}` };
+  return titulo ? enviarComprovante(titulo, arquivo) : enviarComprovanteDoLote(arquivo);
+}
+
+export type ItemDaBaixa = { titulo: Titulo; conta_id: string; pago_em: string; juros: string; multa: string; desconto: string; valor_pago: string; comprovante: ArquivoEnviado };
+export type ResultadoDaBaixaEmLote = { ok: true; pagos: number; comprasPagas: string[] } | { ok: false; erro: string; reler: boolean };
+
+/** Dá baixa em vários títulos de uma vez (o banco paga todos ou nenhum e diz qual barrou). */
+export async function pagarEmLote(itens: ItemDaBaixa[], usuario: UsuarioLogado): Promise<ResultadoDaBaixaEmLote> {
+  const p = { itens: itens.map(i => ({ id: i.titulo.id, atualizado_em: i.titulo.atualizado_em, conta_id: i.conta_id, pago_em: i.pago_em, juros: i.juros, multa: i.multa, desconto: i.desconto,
+    valor_pago: i.valor_pago, comprovante: i.comprovante.valor, comprovante_nome: i.comprovante.nome })) };
+  const { data, error } = await supabase.rpc('financeiro_titulos_pagar_lote', { p: JSON.parse(JSON.stringify(p)) });
+  if (error) { const tr = traduzirErroDoTitulo(error.code, error.message); return { ok: false, erro: tr.texto, reler: tr.reler }; }
+  const d = data as { ok?: unknown; pagos?: unknown; compras_pagas?: unknown } | null;
+  const n = Number(d?.pagos);
+  if (!d || d.ok !== true || !Number.isFinite(n)) return { ok: false, erro: 'O banco não confirmou a baixa. Leia de novo para conferir.', reler: true };
+  for (const i of itens) {
+    logChange({ module: 'financeiro', entityType: 'financeiro_titulos', entityId: i.titulo.id, changeType: 'UPDATE', user: usuario,
+      oldRow: { numero: i.titulo.numero, situacao: i.titulo.situacao }, newRow: { numero: i.titulo.numero, acao: 'pagar (em lote)', pago_em: i.pago_em, valor_pago: i.valor_pago, comprovante_nome: i.comprovante.nome } });
+  }
+  return { ok: true, pagos: n, comprasPagas: Array.isArray(d.compras_pagas) ? [...new Set(d.compras_pagas.map(String).filter(Boolean))] : [] };
 }
 
 /** As contas bancárias para programar e pagar (as do cadastro da Conciliação). Leitura recusada devolve `erro`, nunca "nenhuma conta". */

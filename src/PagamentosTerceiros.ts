@@ -14,6 +14,8 @@ import type { CodigoDeEmpresa } from './Empresas';
 
 export type Pagamento = Database['public']['Tables']['terceiros_pagamentos']['Row'];
 export type AnexoDePagamento = Database['public']['Tables']['terceiros_pagamento_anexos']['Row'];
+/** O nome de cada tipo de arquivo do cartão (usado no cartão e na janela do título das contas a pagar). */
+export const ROTULO_DO_ANEXO: Record<string, string> = { nota_fiscal: 'Nota fiscal', comprovante: 'Comprovante', outro: 'Arquivo' };
 export type SituacaoDoCartao = 'solicitado' | 'em_analise' | 'aceito' | 'programado' | 'pago' | 'devolvido' | 'cancelado';
 export type ResumoDoServico = { id: string; numero: string; tipo: string; ligacao_tipo: string | null; ligacao_rotulo: string | null; valor: number | null };
 

@@ -447,7 +447,8 @@ t('já pago: o que falta antes de mandar', () => {
   assert.match(erro(reg([a], { linhas: {} })), /informe o dia/);
   assert.match(erro(reg([a], { linhas: { [a.id]: linha({ juros: 'x' }) } })), /juros, multa e desconto/);
   assert.match(erro(reg([a], { linhas: { [a.id]: linha({ desconto: '100' }) } })), /zero ou menos/);
-  assert.match(erro(reg([a], { motivo: ' abc ' })), /motivo de registrar como já pago/);
+  assert.equal(erro(reg([a], { motivo: '' })), '');   // 15/12/2026: a observação é opcional
+  assert.equal(erro(reg([a], { motivo: ' ok ' })), '');
   assert.match(erro(reg([a], { arquivo: { name: 'x.exe', size: 10, type: 'application/x-msdownload' } })), /PDF ou imagem/);
   assert.equal(erro(reg([a], { arquivo: { name: 'x.pdf', size: 10, type: 'application/pdf' } })), '');
 });

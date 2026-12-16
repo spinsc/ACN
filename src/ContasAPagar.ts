@@ -559,7 +559,7 @@ export function erroDoComprovante(arquivo: { name: string; size: number; type: s
   return '';
 }
 /** As mesmas recusas do banco ao dar baixa (CP080 a CP086), ditas antes de mandar. Vazio = pode mandar. */
-export function erroDaBaixa(t: Titulo, b: BaixaDigitada, contas: readonly ContaParaPagar[], arquivo: { name: string; size: number; type: string } | null, hoje: string): string {
+export function erroDaBaixa(t: Titulo, b: BaixaDigitada, contas: readonly ContaParaPagar[], arquivo: { name: string; size: number; type: string } | null, hoje: string, temDoCartao = false): string {
   if (t.situacao !== 'aberto') return 'Só se dá baixa em título aberto.';
   if (!t.aprovado_em) return 'Este título ainda não foi aprovado: só se paga título aprovado.';
   if (t.travado) return 'O pagamento está travado pela diferença da nota com o pedido: peça a liberação.';
@@ -569,7 +569,55 @@ export function erroDaBaixa(t: Titulo, b: BaixaDigitada, contas: readonly ContaP
   const v = valorPagoEmCentavos(t, b);
   if (v == null) return 'Juros, multa e desconto: zero ou mais, com até dois centavos.';
   if (v <= 0) return 'O desconto não pode deixar o valor pago em zero ou menos.';
-  return erroDoComprovante(arquivo);
+  return !arquivo && temDoCartao ? '' : erroDoComprovante(arquivo);
+}
+
+// ═══ O comprovante que já está no cartão do pagamento de terceiro (15/12/2026, pedido do Financeiro) ═══════
+// Quem paga anexa o comprovante no cartão; a baixa e o "já pago" do título o trazem preenchido (a tela copia o arquivo para a pasta do título).
+/** O pedido de pagamento de terceiro que gerou o título (nulo nas outras origens). */
+export function idDoPagamentoDoTitulo(t: Pick<Titulo, 'origem' | 'chave' | 'pedido_terceiro'>): string | null {
+  if (t.origem !== 'terceiro') return null;
+  return t.pedido_terceiro?.id || (t.chave.startsWith('terceiro:') ? t.chave.slice('terceiro:'.length) : null) || null;
+}
+export type ComprovanteDoCartao = { id: string; nome: string; valor: string };
+/** Os arquivos do cartão que servem de comprovante: os anexados como "comprovante", em PDF ou imagem, o mais novo primeiro. */
+export function comprovantesDoCartao(anexos: readonly { id: string; tipo: string; nome: string; url: string; criado_em: string }[]): ComprovanteDoCartao[] {
+  return anexos.filter(a => a.tipo === 'comprovante' && /\.(pdf|png|jpe?g|webp)$/i.test(a.nome))
+    .slice().sort((a, b) => b.criado_em.localeCompare(a.criado_em))
+    .map(a => ({ id: a.id, nome: a.nome, valor: a.url }));
+}
+/** A escolha da pessoa: não mexeu = o mais novo do cartão; '' = outro arquivo; senão o que ela apontou (se sumiu do cartão, volta ao mais novo). */
+export function comprovanteEscolhido(opcoes: readonly ComprovanteDoCartao[], escolha: string | undefined): ComprovanteDoCartao | null {
+  if (escolha === '') return null;
+  return opcoes.find(o => o.id === escolha) ?? opcoes[0] ?? null;
+}
+
+// ═══ Dar baixa em vários títulos de uma vez (15/12/2026, pedido do Financeiro) ═══════════════
+// Os mesmos títulos que se paga um a um (aprovados e não travados): um dia de pagamento, uma conta por empresa, e cada título com o comprovante do seu cartão ou o arquivo
+// escolhido. O banco dá baixa em todos ou em nenhum (CP180, CP181 e as recusas da baixa individual).
+export const MAXIMO_POR_BAIXA = 50;
+export type LinhaDaBaixa = { juros: string; multa: string; desconto: string };   // valores: o texto canônico do CampoMoeda ("" = zero)
+export const LINHA_DA_BAIXA_VAZIA: LinhaDaBaixa = { juros: '', multa: '', desconto: '' };
+export type BaixaEmLoteDigitada = {
+  titulos: Titulo[]; linhas: Record<string, LinhaDaBaixa>; pago_em: string; contaPorEmpresa: Record<string, string>;
+  comCartao: Record<string, boolean>; arquivo: { name: string; size: number; type: string } | null;
+};
+/** A conta que a janela sugere: a programada, quando todos os títulos da empresa estão na mesma. */
+export function contaDaBaixaEmLote(titulos: readonly Titulo[], empresa: string): string {
+  const contas = [...new Set(titulos.filter(t => t.empresa === empresa).map(t => t.programado_conta_id || ''))];
+  return contas.length === 1 ? contas[0] : '';
+}
+/** A primeira coisa que falta para dar baixa (vazio = pode mandar). */
+export function erroDaBaixaEmLote(b: BaixaEmLoteDigitada, contas: readonly ContaParaPagar[], hoje: string): string {
+  if (!b.titulos.length) return 'Nenhum título para dar baixa.';
+  if (b.titulos.length > MAXIMO_POR_BAIXA) return `Dê baixa em até ${MAXIMO_POR_BAIXA} títulos de uma vez.`;
+  for (const t of b.titulos) {
+    const l = b.linhas[t.id] ?? LINHA_DA_BAIXA_VAZIA;
+    const doCartao = !!b.comCartao[t.id];
+    const e = erroDaBaixa(t, { pago_em: b.pago_em, conta_id: b.contaPorEmpresa[t.empresa] ?? '', ...l }, contas, doCartao ? null : b.arquivo, hoje, doCartao);
+    if (e) return `${t.numero}: ${e}`;
+  }
+  return '';
 }
 
 // ═══ Registrar como já pago fora do sistema (14/12/2026) ═══════════════════════════════════
@@ -594,6 +642,9 @@ export function motivoQueNaoRegistraPago(t: Titulo, p: PoderNasContas | null | u
 export const podeRegistrarPago = (t: Titulo, p: PoderNasContas | null | undefined, hoje: string): boolean => !motivoQueNaoRegistraPago(t, p, hoje);
 /** O dia que a janela sugere: o vencimento, se já passou ou é hoje. O que ainda não venceu vem VAZIO de propósito: quem pagou antes tem de dizer o dia. */
 export const diaSugeridoDoJaPago = (t: Pick<Titulo, 'vencimento'>, hoje: string): string => (t.vencimento <= hoje ? t.vencimento : '');
+/** O que o banco grava no "pago fora" sem observação (o campo preenchido é a própria marca): a tela não o mostra como observação. */
+export const SEM_OBSERVACAO = 'Sem observação';
+export const observacaoDoPagoFora = (t: Pick<Titulo, 'pago_fora'>): string => (t.pago_fora && t.pago_fora !== SEM_OBSERVACAO ? t.pago_fora : '');
 export type LinhaJaPaga = { pago_em: string; juros: string; desconto: string };   // valores: o texto canônico do CampoMoeda ("" = zero)
 /** O valor pago da linha = título + juros e multa − desconto. Nulo = algum campo inválido. */
 export const valorDaLinhaJaPaga = (t: Pick<Titulo, 'valor'>, l: Pick<LinhaJaPaga, 'juros' | 'desconto'>): number | null => valorPagoEmCentavos(t, { juros: l.juros, multa: '', desconto: l.desconto });
@@ -615,8 +666,7 @@ export function erroDoRegistro(r: RegistroDigitado, contas: readonly ContaParaPa
     if (v == null) return `${t.numero}: juros, multa e desconto são zero ou mais, com até dois centavos.`;
     if (v <= 0) return `${t.numero}: o desconto não pode deixar o valor pago em zero ou menos.`;
   }
-  const em = erroDoMotivo(r.motivo, 'registrar como já pago');
-  if (em) return em;
+  // 15/12/2026: a observação é opcional (pedido do Financeiro: só quando há ressalva); o banco grava o texto fixo quando ela vem vazia
   return r.arquivo ? erroDoComprovante(r.arquivo) : '';
 }
 

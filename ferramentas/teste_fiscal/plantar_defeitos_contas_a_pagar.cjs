@@ -149,7 +149,6 @@ const defeitos = [
   ['já pago: dia no futuro passa', "|| l.pago_em < '2020-01-01' || l.pago_em > hoje)", "|| l.pago_em < '2020-01-01')"],
   ['já pago: dia muito antigo passa', "|| l.pago_em < '2020-01-01' || l.pago_em > hoje)", "|| l.pago_em > hoje)"],
   ['já pago: desconto que zera passa', "if (v <= 0) return `${t.numero}: o desconto", "if (v < 0) return `${t.numero}: o desconto"],
-  ['já pago: sem motivo passa', "const em = erroDoMotivo(r.motivo, 'registrar como já pago');", "const em = '';"],
   ['já pago: o arquivo errado passa', "return r.arquivo ? erroDoComprovante(r.arquivo) : '';", "return '';"],
   ['já pago: sem o selo', "if (t.situacao === 'pago' && t.pago_fora) return", "if (false) return"],
   ['já pago: a recusa não pede reler', "'CP161', 'CP166', 'CP167', 'CP170'];", "];"],

@@ -14,6 +14,12 @@ async function lerArquivo(valor: string): Promise<Blob | null> {
   } catch { return null; }
 }
 
+/** O arquivo guardado, como arquivo, para anexar em outro lugar (ex.: o comprovante do cartão que vai para a pasta do título). Nulo = não deu para ler. */
+export async function lerArquivoComoFile(valor: string, nome: string): Promise<File | null> {
+  const blob = await lerArquivo(valor);
+  return blob ? new File([blob], nome, { type: blob.type }) : null;
+}
+
 function salvarNoComputador(blob: Blob, nome: string) {
   const endereco = URL.createObjectURL(blob);
   const a = document.createElement('a');
