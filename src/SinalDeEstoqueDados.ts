@@ -1,13 +1,13 @@
 // Sinal de falta de estoque na fila (Onda 2, item 2.4, 15/12/2026): a leitura em lote. Roda junto da atualização da fila (uma vez por ciclo, sem consulta própria por OP):
 // um pedido para os cadastros dos itens citados e um para o que cada OP já baixou do estoque. Leitura recusada devolve `erro` — a tela NÃO afirma "o estoque cobre" nesse caso.
 import { bancoAlmoxarifado as supabase } from './banco';
-import { itensQueAsOpsPedem, sinaisDeEstoque, type FaltaNoEstoque, type ItemControlado, type OpParaOSinal } from './SinalDeEstoque';
+import { itensQueAsOpsPedem, sinaisDeEstoque, type EtapaDoSinal, type FaltaNoEstoque, type ItemControlado, type OpParaOSinal } from './SinalDeEstoque';
 
 const MOTIVO_KITING = 'kiting';   // o mesmo `MOTIVO.KITING` de Estoque.tsx (não se importa de lá para não puxar a tela do estoque para a fila)
 const LOTE = 150;
 
-export async function lerSinaisDeEstoque(ops: readonly OpParaOSinal[], doTelecom: boolean): Promise<{ mapa: Map<string, FaltaNoEstoque[]>; erro: string }> {
-  const ids = itensQueAsOpsPedem(ops, doTelecom);
+export async function lerSinaisDeEstoque(ops: readonly OpParaOSinal[], doTelecom: boolean, etapa: EtapaDoSinal = 'Aguardando Almox'): Promise<{ mapa: Map<string, FaltaNoEstoque[]>; erro: string }> {
+  const ids = itensQueAsOpsPedem(ops, doTelecom, etapa);
   if (!ids.length) return { mapa: new Map(), erro: '' };
   const itens = new Map<string, ItemControlado>();
   for (let i = 0; i < ids.length; i += LOTE) {
@@ -31,5 +31,26 @@ export async function lerSinaisDeEstoque(ops: readonly OpParaOSinal[], doTelecom
       baixado.set(String(m.vinculo_id), porItem);
     }
   }
-  return { mapa: sinaisDeEstoque(ops, itens, baixado, doTelecom), erro: '' };
+  // PCP 4.6: a OP ainda não liberada disputa com o que as outras já reservaram — o saldo do sinal passa a ser o LIVRE (e a reserva da própria OP, se houver, conta como garantida)
+  if (etapa === 'Em Espera PCP') {
+    const cont = [...controlados];
+    for (let i = 0; i < cont.length; i += LOTE) {
+      const { data, error } = await supabase.from('vw_estoque_disponivel').select('item_id,reservado').in('item_id', cont.slice(i, i + LOTE));
+      if (error) return { mapa: new Map(), erro: error.message };
+      for (const r of data || []) {
+        const it = itens.get(String(r.item_id));
+        if (it) itens.set(String(r.item_id), { ...it, estoque_atual: Math.max(0, (Number(it.estoque_atual) || 0) - (Number(r.reservado) || 0)) });
+      }
+    }
+    for (let i = 0; i < idsOps.length; i += LOTE) {
+      const { data, error } = await supabase.from('estoque_reservas').select('opl_id,item_id,quantidade').in('opl_id', idsOps.slice(i, i + LOTE)).eq('situacao', 'reservada');
+      if (error) return { mapa: new Map(), erro: error.message };
+      for (const r of data || []) {
+        const porItem = baixado.get(String(r.opl_id)) || new Map<string, number>();
+        porItem.set(String(r.item_id), (porItem.get(String(r.item_id)) || 0) + (Number(r.quantidade) || 0));
+        baixado.set(String(r.opl_id), porItem);
+      }
+    }
+  }
+  return { mapa: sinaisDeEstoque(ops, itens, baixado, doTelecom, etapa), erro: '' };
 }

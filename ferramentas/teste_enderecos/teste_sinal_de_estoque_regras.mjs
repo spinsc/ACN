@@ -76,4 +76,19 @@ confere('o selo: um item pelo nome, vários pela contagem; o detalhe diz o que f
   assert.equal(dois.texto, 'Estoque não cobre 2 itens');
   assert.match(dois.title, /A: precisa de 1,50, há 0 — faltam 1,50/);
 });
+confere('no PCP (4.6) entra a OP "Em Espera PCP" com lista, e só ela', () => {
+  const o = op([linha('b', 9)], { status_geral: 'Em Espera PCP' });
+  assert.equal(S.faltasDaOp(o, ITENS, nenhum, false, 'Em Espera PCP').length, 1);
+  assert.deepEqual(S.faltasDaOp(o, ITENS, nenhum), []);                                                        // a fila do Almoxarifado continua só com "Aguardando Almox"
+  assert.deepEqual(S.faltasDaOp(op([linha('b', 9)]), ITENS, nenhum, false, 'Em Espera PCP'), []);
+  assert.deepEqual(S.itensQueAsOpsPedem([o], false, 'Em Espera PCP'), ['b']);
+  assert.equal(S.sinaisDeEstoque([o], ITENS, new Map(), false, 'Em Espera PCP').size, 1);
+});
+confere('no PCP o selo diz que é o saldo livre e que o kiting pede o que faltar', () => {
+  const f = S.faltasDaOp(op([linha('b', 9)], { status_geral: 'Em Espera PCP' }), ITENS, nenhum, false, 'Em Espera PCP');
+  const r = S.resumoDoSinalDeEstoque(f, 'Em Espera PCP');
+  assert.match(r.title, /há 3 un livre — faltam 6/); assert.match(r.title, /ao liberar o kiting, o sistema pede o que faltar/);
+  assert.doesNotMatch(S.resumoDoSinalDeEstoque(f).title, /livre/);
+});
+
 console.log(`\n${certas} conferências certas, 0 falha(s)`);

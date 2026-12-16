@@ -2,6 +2,12 @@
 
 Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** Entrada nova só para bug **não trivial** que apareceu e foi corrigido (a skill `encerrar-sessao` pede isso ao fim da sessão). Formato fixo: `### [dia/mês/ano] Título curto`, depois **Sintoma**, **Causa Raiz** e **Regra de Prevenção**. A mais nova fica em cima. Só fato conferido: o que não foi testado diz que não foi.
 
+### [16/12/2026] Pedido automático do kiting saía sem o prazo da OP
+
+- **Sintoma:** o pedido de compra aberto pelo estoque na liberação do kiting não levaria o prazo nem o cliente da OP (achado ao montar a prévia; nenhum pedido real saiu assim).
+- **Causa Raiz:** `linhasControladasDaOp` (Estoque.tsx) lia a OP só com `id,opl,bom_itens` e passava esse pedaço adiante; `dadosDaRequisicaoDaFalta` lê prazo e cliente, que vinham vazios sem erro. O teste da regra passava porque recebia a OP completa, e o teste de navegador do 2.3 gravava pelo caminho da falta, não pelo do kiting.
+- **Regra de Prevenção:** quem monta um registro a partir de outro confere o `select` de quem leu (coluna não pedida chega `undefined`, calada). Regra nova que olha mais um campo da OP (carro, prazo…) tem de acrescentar o campo ao `select` de todos os caminhos que chegam nela, e o teste de tela confere o que é GRAVADO.
+
 ### [16/12/2026] "Guarda de resposta velha" pode deixar a tela presa em "Carregando"
 
 - **Sintoma (achado na revisão, antes de publicar):** numa tela que relê sozinha e descarta a resposta atrasada, se a releitura silenciosa passa na frente da primeira leitura, o "Carregando..." nunca sai.

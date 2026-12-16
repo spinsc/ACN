@@ -13,3 +13,33 @@ export function quantidadeDoPedidoDaOp({ faltaTotal, jaPedido, necessidadeDaOp }
   const daOp = Number(necessidadeDaOp) || 0;
   return daOp > 0 ? Math.min(falta, Math.ceil(daOp)) : falta;
 }
+
+/**
+ * Quanto pedir de um item, olhando o DISPONÍVEL — não o que está na prateleira.
+ *
+ * A diferença é o coração da Etapa 4. Um item com 20 na prateleira e 20 já
+ * prometidos a OPs tem disponível zero: está sem material, por mais que o saldo
+ * diga 20. Antes disso a conta usava o saldo físico e o item aparecia "ok".
+ *
+ * A quantidade NÃO é limitada pelo ideal. Um lote de 90 carros precisa dos 90,
+ * mesmo que o ideal de prateleira seja 30 — repor até o ideal é o piso, não o
+ * teto (regra do usuário em 25/09/2026).
+ */
+export function necessidadeDeReposicao({ saldo, reservado, minimo, ideal }: { saldo?: number | string | null; reservado?: number | string | null; minimo?: number | string | null; ideal?: number | string | null }) {
+  const num = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
+  const disponivel = num(saldo) - num(reservado);
+  const min = num(minimo);
+  const alvo = num(ideal) > 0 ? num(ideal) : min;
+
+  // O que falta AGORA para dar conta do que já foi prometido às OPs. Esta é a
+  // parte urgente: tem carro esperando.
+  const faltaOp = disponivel < 0 ? Math.ceil(-disponivel) : 0;
+
+  // O que falta para a prateleira voltar ao ideal DEPOIS de atendidas as OPs.
+  // Parte de zero quando o disponível está negativo, porque as OPs vão levar
+  // tudo que existe.
+  const sobraria = Math.max(0, disponivel);
+  const reposicao = (min > 0 && sobraria <= min) ? Math.max(0, Math.ceil(alvo - sobraria)) : 0;
+
+  return { disponivel, faltaOp, reposicao, precisa: faltaOp > 0 || reposicao > 0 };
+}
