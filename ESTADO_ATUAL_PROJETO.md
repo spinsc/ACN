@@ -5,11 +5,20 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Commitado em 16/12, NÃO publicado e com o banco ainda sem as tabelas:**
+**Commitado em 16/12 e ainda NÃO publicado (banco já aplicado):**
 
-- **Cartões de crédito, fatia C1** (neste commit): aba **Cartões** no Financeiro, "Como será pago" na confirmação da compra e no Resumo do pedido. **Falta, nesta ordem:** ensaiar e aplicar `supabase/sql/cartoes_c1.sql` (teste em `cartoes_c1_teste.sql`), regerar os tipos e só então publicar. Testes de regra e de tela passaram; o SQL ainda não rodou no banco.
+- **Cartões de crédito, fatia C1** (`452c5166` e o seguinte): aba **Cartões** no Financeiro, "Como será pago" na confirmação da compra e no Resumo do pedido. Banco aplicado em 16/12 depois de ensaio com 24 conferências sem falha (desfeito); tipos regerados. 9 testes de regra e 23 conferências de tela com dados inventados e gravações bloqueadas. **Ninguém usou com dado real.** Falta publicar.
 
-**Publicado em 16/12, depois do almoxarifado e do PCP**, com o OK do Matheus (deploy `c21cb7d6` e verificação verdes; banco saudável depois):
+**Publicado em 16/12** (deploy `a1e3ff88` e verificação verdes):
+
+- **PCP, 4.3** (`a46f8f07`; SQL aplicado): devolução ao Comercial com categoria própria, chip "Aguardando o Comercial" e aviso ao PCP no reenvio.
+- **PCP, 3.3** (`58da0206`; SQL aplicado, tipos regerados): pedido de desenvolvimento com "preciso para", "OP parada", responsável e função tudo ou nada; previsão e avisos na Engenharia; linha "Desenv." na triagem.
+
+**Publicado em 16/12**, com o OK do Matheus (o SQL não muda):
+
+- **Almoxarifado, OP esperando frete sem pedido** (`109534cc`, sobra do item 0.4; só telas): a OP em "Aguardando Cotacao Frete" sem nenhum pedido vivo aparece em vermelho no Almoxarifado e no Telecom, com o botão **Abrir o pedido de frete**. 22 conferências de tela com dados inventados; em 16/12 nenhuma OP real estava nessa situação. Junto foi a anotação de que a contagem de 2027 começa pelos itens de uso real (`5a36d03c`).
+
+**No ar desde a publicação das 10:54 de 16/12** (a anotação abaixo foi escrita antes; **o SQL já está aplicado no banco**):
 
 - **Veículos: remessa e retorno** (`24d3d0d0`, pedido do setor financeiro): aba **Veículos** no Fiscal e no Financeiro e o quadro da nota de remessa na janela da OP e na Nova OP. 19 testes de regra, 23 conferências de tela com dados inventados e gravações bloqueadas, 21 no banco (tudo desfeito). **Ninguém usou com dado real.**
 
@@ -47,7 +56,7 @@
 
 **Do Matheus (testar ou decidir):**
 
-- **Veículos (publicado):** olhar a aba com as remessas de novembro. Para a baixa vir sozinha, guardar no Conferidor de XML os XMLs de retorno e venda (do Focco). Decisões minhas a confirmar: "OPs sem nota" só olha adaptação na matriz; "Saiu sem retorno" = OP faturada ou cancelada; anexar é de qualquer pessoa, retorno digitado e ligação à OP são do Fiscal e do Financeiro.
+- **Veículos:** já está no ar (publicação das 10:54 de 16/12); olhar a aba com as remessas de novembro. Para a baixa vir sozinha, guardar no Conferidor de XML os XMLs de retorno e venda (do Focco). Decisões minhas a confirmar: "OPs sem nota" só olha adaptação na matriz; "Saiu sem retorno" = OP faturada ou cancelada; anexar é de qualquer pessoa, retorno digitado e ligação à OP são do Fiscal e do Financeiro.
 - **Cartões (depois de publicar):** o Financeiro cadastra os 3 cartões (dias de fechamento e vencimento) e confere na primeira fatura a regra do dia do fechamento.
 - **Financeiro (seção 15 do plano local):** falta o emissor (Focus, contratação dele), a fatura virar título (C2), a conferência com o arquivo do banco (C3, depende do exemplo) e, depois, Mercado Livre, estorno e assinaturas; meta 04/01.
 - **PCP, 4.2 publicado:** olhar no site uma devolução de verdade pela Produção (o "carro não chegou" e o motivo na linha do PCP).
@@ -74,15 +83,15 @@
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. PCP: o 4.3 (devolução do PCP ao Comercial) e o 3.3 (ordem de 16/12, PLANO_PCP seção 7). Conferir de vez em quando se sobrou OP em "Aguardando CQ" (as 6 foram movidas em 16/12).
+1. Publicar os cartões (com o OK do Matheus): `git push origin main` e acompanhar o deploy e a Verificação. Depois, o resto do PCP (PLANO_PCP seção 7: 1.8, 2.3 a 2.6, 3.4, 3.5, 4.4, 4.5 …).
 2. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
 3. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano.
 4. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
 
 ## 4. Alertas de banco / deploy
 
-- **Cartões (16/12): o código está commitado e o banco AINDA NÃO tem as tabelas.** Não publicar antes de aplicar `supabase/sql/cartoes_c1.sql` (desfazer: `_reverter`, **apaga o que foi lançado**).
-- **Veículos (16/12):** tabelas `fiscal_veiculo_registros` e `fiscal_notas_retornos`, três funções e um gatilho em `fiscal_arquivos` aplicados (desfazer: `supabase/sql/fiscal_veiculos_remessa_reverter.sql`, **apaga o que foi registrado à mão**).
+- **Cartões (16/12):** tabelas `cartoes`, `compras_pagamentos`, `compras_pagamentos_valores` e `compras_pagamentos_parcelas` e três funções aplicadas (desfazer: `supabase/sql/cartoes_c1_reverter.sql`, **apaga o que foi lançado**). O site ainda não tem as telas: falta publicar.
+- **Veículos (16/12):** tabelas `fiscal_veiculo_registros` e `fiscal_notas_retornos`, três funções e um gatilho em `fiscal_arquivos` aplicados (desfazer: `supabase/sql/fiscal_veiculos_remessa_reverter.sql`, **apaga o que foi registrado à mão**). No ar desde 16/12.
 - **Sobra de OP (16/12):** funções `estoque_sobras_de_op` e `estoque_sobra_decidir` aplicadas (desfazer: `supabase/sql/estoque_sobra_de_op_reverter.sql`, só antes de haver devolução em uso). A entrada usa o motivo `kiting` de propósito: é o que a baixa do kit conta.
 - **Banco (16/12, 4.2):** a trava da categoria de `op_devolucoes` passou a aceitar `carro_nao_chegou` e `peca_nao_instala` (`supabase/sql/pcp_devolucao_da_producao*.sql`).
 - **Banco (16/12, de madrugada):** funções `op_puxar_para_o_pcp` e `op_kit_comecou` e a categoria `pcp_corrigiu` em `op_devolucoes` aplicadas (`supabase/sql/pcp_puxar_de_volta*.sql`); checagem depois: CPU normal, sem timeout, 0 tabelas sem proteção.

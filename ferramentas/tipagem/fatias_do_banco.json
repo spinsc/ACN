@@ -613,7 +613,7 @@
       "engenharia_desenvolvimento_itens",
       "logs_movimentacao_opl"
     ],
-    "funcoes": [],
+    "funcoes": ["pcp_pedir_desenvolvimento"],
     "jsonComoAny": true,
     "retornos": {}
   },

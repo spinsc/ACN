@@ -320,6 +320,10 @@
     "mudancas": [
       {
         "data": "2026-12-16",
+        "texto": "Na Separação e envio, a OP que espera cotação de frete sem nenhum pedido na Logística aparece em vermelho no alto da tela, com o botão Abrir o pedido de frete. Sem foto nova."
+      },
+      {
+        "data": "2026-12-16",
         "texto": "O Controle de Qualidade saiu do fluxo: concluir a instalação leva a OP direto à etapa seguinte e a Visão geral não tem mais a etapa do CQ. Foto da Visão geral refeita."
       },
       {

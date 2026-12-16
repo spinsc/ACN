@@ -17,9 +17,22 @@ confere('as oito categorias do plano, sem repetir', () => {
   assert.ok(D.categoriaValida('chicote') && !D.categoriaValida('inventada') && !D.categoriaValida(null));
   assert.equal(D.rotuloDaCategoria('regra_veiculo'), 'Regra do veículo (estrutura)'); assert.equal(D.rotuloDaCategoria(null), 'Sem categoria');
 });
-confere('a categoria é exigida na devolução ao PCP e na do Telecom ao Comercial, não nas outras', () => {
-  assert.ok(D.pedeCategoria('Almoxarifado', 'pcp') && D.pedeCategoria('Telecom', 'pcp') && D.pedeCategoria('Telecom', 'comercial'));
-  assert.ok(!D.pedeCategoria('PCP', 'comercial') && !D.pedeCategoria('PCP', 'almox') && !D.pedeCategoria('Almoxarifado', 'almox'));
+confere('a categoria é exigida na devolução ao PCP e ao Comercial, não na volta ao Almoxarifado', () => {
+  assert.ok(D.pedeCategoria('Almoxarifado', 'pcp') && D.pedeCategoria('Telecom', 'pcp') && D.pedeCategoria('Telecom', 'comercial') && D.pedeCategoria('PCP', 'comercial'));
+  assert.ok(!D.pedeCategoria('PCP', 'almox') && !D.pedeCategoria('Almoxarifado', 'almox'));
+});
+confere('o PCP devolve ao Comercial com a lista própria dele (4.3, D8)', () => {
+  const ids = D.categoriasDaDevolucao('Em Espera PCP', false, 'PCP', 'comercial').map((c) => c.id);
+  assert.deepEqual(ids, ['venda_errada', 'falta_veiculo', 'falta_prazo', 'outro']);
+  assert.equal(D.categoriasDaDevolucao('Em Espera PCP', false, 'Telecom', 'comercial'), D.CATEGORIAS_DE_DEVOLUCAO);   // o Telecom segue com a lista de antes
+  assert.equal(D.categoriasDaDevolucao('Em Espera PCP', false, 'PCP', 'almox'), D.CATEGORIAS_DE_DEVOLUCAO);
+  assert.equal(D.erroDaDevolucao({ setorOrigem: 'PCP', destino: 'comercial', categoria: 'falta_veiculo', motivo: 'sem carro' }), '');
+  assert.match(D.erroDaDevolucao({ setorOrigem: 'PCP', destino: 'comercial', categoria: 'chicote', motivo: 'x y z' }), /categoria/);   // categoria da lista do PCP não vale aqui
+  assert.match(D.erroDaDevolucao({ setorOrigem: 'PCP', destino: 'comercial', categoria: null, motivo: 'x' }), /categoria/);
+  assert.match(D.erroDaDevolucao({ setorOrigem: 'PCP', destino: 'comercial', categoria: 'outro', motivo: 'ab' }), /Outro/);
+  assert.equal(D.textoDaDevolucao('falta_prazo', 'sem data do carro'), '[Falta prazo ou previsão do carro] sem data do carro');
+  assert.equal(D.rotuloDaCategoria('venda_errada'), 'Dado errado na venda');
+  assert.equal(D.TODAS_AS_CATEGORIAS.filter((c) => c.id === 'outro').length, 1);
 });
 confere('erro da devolução: categoria, motivo e o "Outro" explicado', () => {
   assert.match(D.erroDaDevolucao({ setorOrigem: 'Almoxarifado', destino: 'pcp', categoria: null, motivo: 'x' }), /categoria/);

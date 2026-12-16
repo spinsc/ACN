@@ -68,6 +68,8 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { criarTrava, rodarUmaVez, FRASE_OP_MUDOU, deveConferirEtapa, comMarcaDaBaixa, baixaFalhou, avisoDaBaixa, baixaPendenteDaOp, semMarcaDaBaixa, textoDaBaixaPendente,
   retratoDaConferencia, restoDoLote, frasePararDoLote, textoDoFretePorAbrir, fretesQueSobram, type FretePorAbrir } from './AlmoxarifadoSeguro';
 import { diaBR, hojeISO, Faixa, Botao, Chips, Selo, Abas, MenuAcoes, type Familia, type ItemMenu } from './Interface';
+import FretesSemPedido from './FreteSemPedidoTela';   // 16/12/2026: OP esperando frete sem pedido aberto
+import type { PedidoQueFaltava } from './FreteSemPedido';
 import { FILTROS_DA_FILA, ORDENS_DA_FILA, ehFiltroDaFila, ehOrdemDaFila, ordenarFila, passaNoFiltro, situacaoDoPrazo, textoNaFila, seriaisRepetidos, estaRepetido, MOTIVOS_DE_ESPERA, textoDoMotivo, erroDoMotivo, medianaDosKits, desdeDoIndicadorDoAlmox, resumoDaFila, type SinaisDaOp } from './AlmoxFila';   // Onda 1, 14/12/2026
 import { aoEnterNoCampo } from './LeitorDeSerial';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
@@ -132,6 +134,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [erroAguardando, setErroAguardando] = useState('');
   // 0.4: pedido de frete que NÃO abriu depois de a OP andar para a cotação (faixa vermelha fixa com "Tentar de novo", e não um aviso que some)
   const [fretesPorAbrir, setFretesPorAbrir] = useState<FretePorAbrir[]>([]);
+  const [cicloDaFila, setCicloDaFila] = useState(0);   // sobe a cada leitura da fila: a faixa do frete sem pedido relê junto
   // 0.3: retratos do que a janela mostrava ao abrir; se mudaram, fechar a janela pergunta antes de perder o digitado
   const retratoKit = useRef('');
   const retratoEmb = useRef('');
@@ -325,6 +328,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     // se a leitura falhou, fica a lista que já estava na tela (em vez de esvaziar e dizer "nenhuma OP aguardando")
     if (erroOpls) { setErroLeitura(erroOpls); if (!silent) setLoading(false); return; }
     setErroLeitura('');
+    setCicloDaFila(n => n + 1);
     // cada setor vê só as OPs que são dele (22/10/2026): rádio em envio é do Telecom, o resto do Almoxarifado (SeparacaoEnvio.ts)
     // (venda composta, T3, 22/10/2026: a OP entra na fila dos dois setores até cada um embalar a sua parte; quem já embalou a dele vê a OP no painel "aguardando o outro setor")
     const daFila = (data || []).filter(o => estaNaFilaDe(o, setor));
@@ -457,6 +461,17 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const avisarLogisticaDoFreteNovo = async (op: Opl, payload: Record<string, unknown>, remessa: number | null) => {
     const r = await avisarLogisticaDoFrete({ op, usuario: currentUser, setorOrigem: setor, carga: { volumes: payload.quantidade_volumes, pesoKg: payload.peso_total, destino: payload.destino, dataPrevista: payload.data_prevista, remessa } });
     if (r.erro) mostrarAviso(`O pedido de frete da OP ${op.opl} abriu, mas a Logística não foi avisada: ${r.erro}`, 'atencao');
+  };
+
+  /** O pedido que faltava foi aberto pela faixa permanente (FreteSemPedidoTela.tsx): fica no histórico da OP e a Logística é avisada. */
+  const aoAbrirPedidoQueFaltava = async (op: Opl, pedido: PedidoQueFaltava) => {
+    const { error } = await supabase.from('logs_movimentacao_opl').insert([{
+      opl_id: op.id, numero_opl: op.opl, setor,
+      evento: 'Pedido de frete aberto: a OP esperava cotação sem nenhum pedido na Logística',
+      status_anterior: op.status_geral, status_novo: op.status_geral, usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
+    }]);
+    if (error) mostrarAviso(`O pedido de frete da OP ${op.opl} abriu, mas o histórico de movimentação não foi gravado: ${explicarErroDoBanco(error)}`, 'atencao');
+    await avisarLogisticaDoFreteNovo(op, pedido, null);
   };
 
   /** Onda 0, item 0.4: tenta de novo abrir o pedido de frete que não abriu. Antes de inserir, confere se ele não abriu mesmo (resposta perdida): nunca abre dois. */
@@ -1668,6 +1683,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
         </Faixa>
       )}
       {/* Onda 0 (11/12/2026): o que NÃO pode passar calado fica fixo e vermelho, com a ação ao lado */}
+      <FretesSemPedido setor={setor} currentUser={currentUser} ciclo={cicloDaFila} naFaixa={fretesPorAbrir.map(f => f.opId)} aoAbrir={aoAbrirPedidoQueFaltava} />
       {fretesPorAbrir.map(f => (
         <Faixa key={f.opId} tom="erro" acao={<Botao pequeno disabled={ocupado('frete-' + f.opId)} onClick={() => { void abrirFreteDeNovo(f); }}>{ocupado('frete-' + f.opId) ? 'Abrindo...' : 'Tentar de novo'}</Botao>}>
           {textoDoFretePorAbrir(f)}

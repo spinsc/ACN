@@ -3,7 +3,7 @@
 import { bancoLogistica as supabase } from './banco';
 import { quemRecebeNoPcp, textoDoAvisoDeDevolucao } from './Devolucao';
 import { quemCorrigeOEndereco } from './EnderecoDoComercial';
-import { mencionarNaOp, type ResultadoDaMencao } from './MencaoDaOp';
+import { alvosDoPcp, mencionarNaOp, type ResultadoDaMencao } from './MencaoDaOp';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 
@@ -32,4 +32,13 @@ export async function avisarDaDevolucao({ op, destino, setorOrigem, categoria, m
   if (!alvos.length) return { avisados: [], erro: destino === 'pcp' ? 'Não achei quem avisar no PCP (nenhum responsável cadastrado nem usuário com a aba PCP).' : 'Não achei o vendedor da OP entre os usuários ativos.' };
   const texto = textoDoAvisoDeDevolucao({ opl: String(op?.opl || ''), origem: setorOrigem, destino, categoria, motivo });
   return mencionarNaOp({ op, alvos: alvos.map(a => ({ id: a.id, nome: a.nome, aba: destino === 'pcp' ? 'pcp' : 'crm' })), texto, usuario, setorOrigem: setorOrigem === 'Produção' ? 'Producao' : setorOrigem });
+}
+
+/** 4.3 (D8): o Comercial corrigiu e reenviou a OP que o PCP tinha devolvido. Devolve a frase do que não saiu, ou ''. */
+export async function avisarPcpDoReenvio({ op, motivo, usuario }: { op: Opl; motivo: string; usuario: UsuarioLogado }): Promise<string> {
+  const { alvos, erro } = await alvosDoPcp(usuario);
+  if (erro) return erro;
+  const r = await mencionarNaOp({ op, alvos, texto: `OP ${String(op?.opl || '')} reenviada ao PCP pelo Comercial, corrigida. O que o PCP tinha apontado: ${motivo}`, usuario, setorOrigem: 'Comercial' });
+  if (r.erro) return r.erro;
+  return r.semHistorico ? `O aviso saiu, mas o andamento da OP não foi gravado (${r.semHistorico}).` : '';
 }
