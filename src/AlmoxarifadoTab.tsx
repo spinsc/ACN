@@ -74,8 +74,11 @@ import {
   mdiToolboxOutline, mdiPackageVariantClosed, mdiArrowULeftTop, mdiEyeOutline, mdiLinkVariant, mdiTrayArrowDown,
   mdiCloseCircleOutline, mdiAlertOutline, mdiChevronUp, mdiChevronDown, mdiTruckOutline, mdiClose, mdiNumeric,
   mdiContentSaveOutline, mdiCheckCircleOutline, mdiSendOutline, mdiPlus, mdiDeleteOutline, mdiAccountWrenchOutline,
-  mdiBellOutline, mdiClipboardCheckOutline, mdiFormatListChecks, mdiWarehouse, mdiInboxArrowDownOutline, mdiHistory, mdiContentCopy,
+  mdiBellOutline, mdiClipboardCheckOutline, mdiFormatListChecks, mdiWarehouse, mdiInboxArrowDownOutline, mdiHistory, mdiContentCopy, mdiPrinterOutline, mdiTagOutline,
 } from '@mdi/js';
+import { CaixaDaFila, BarraDasMarcadas } from './MarcarOpsTela';   // 5.10 (15/12/2026): imprimir a lista da onda e as etiquetas das caixas, direto da fila
+import { alternarGrupo, estadoDoGrupo } from './ListaDaOnda';
+import { imprimirEtiquetasDeCaixa, imprimirListaDaOnda, imprimirListaDaOp, type ResultadoDaImpressao } from './ImprimirDaFila';
 import type { Opl } from './OpTipo';
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, aberta pelo botão do Almoxarifado (importação preguiçosa que não divide o pacote: ver o comentário do AcnTabShared)
 const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').then(m => ({ default: m.SolicitarServicoDeTerceiro })));
@@ -153,6 +156,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // OPs desmembradas (mesmo numero base, sufixo /01../NN) agrupadas numa
   // linha de lote — mesmo padrao de EngenhariaTab.tsx / PCPTab.tsx.
   const [lotesExpandidos, setLotesExpandidos] = useState<Record<string, boolean>>({});
+  const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set());   // 5.10: OPs marcadas para imprimir
   const [processandoLote, setProcessandoLote] = useState(false);
   const [modalLoteAcao, setModalLoteAcao] = useState<ItemE | null>(null); // { tipo:'falta'|'pendencia', base, irmaos }
   const [obsLoteAcao, setObsLoteAcao] = useState('');
@@ -1574,6 +1578,13 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     semEstoque: sinaisEstoque.has(String(o.id)),
   });
   const hoje = hojeISO();
+  // 5.10: as OPs marcadas que continuam na fila (a que saiu deixa de contar sozinha). Só o Almoxarifado marca e imprime: o Telecom não tem lista de material nem endereço de prateleira.
+  const marcadasNaFila = opls.filter(o => marcadas.has(String(o.id)));
+  const avisarImpressao = (r: ResultadoDaImpressao) => {
+    if (r.bloqueada) mostrarAviso('Não foi possível abrir a janela de impressão: o navegador bloqueou. Libere as janelas deste site e tente de novo.', 'atencao');
+    else if (r.semEnderecos) mostrarAviso('O papel saiu, mas não foi possível ler os endereços de prateleira.', 'atencao');
+  };
+
   const celulaDoPrazo = (prazo: string | null | undefined) => {
     const p = situacaoDoPrazo(prazo, hoje);
     return (
@@ -1787,6 +1798,10 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
           ) : (
             <table className="acn-tabela acn-densa">
               <thead><tr>
+                {!doTelecom && (() => {
+                  const ids = filtrarOpls(opls, busca).filter(o => passaNoFiltro(filtroFila, sinaisDa(o))).map(o => String(o.id));
+                  return <th className="acn-alm-col-marcar"><CaixaDaFila estado={estadoDoGrupo(ids, marcadas)} rotulo="Marcar todas as OPs desta lista" aoMudar={m => setMarcadas(s => alternarGrupo(s, ids, m))} /></th>;
+                })()}
                 <th title="Prazo de entrega">Prazo</th><th>Na fila há</th><th>OP e cliente</th><th>Veículo</th><th>Qtd</th><th>Tipo Projeto</th><th>BOM</th><th>Ações</th>
               </tr></thead>
               <tbody>
@@ -1807,7 +1822,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                   }
 
                   if (!itens.length) return (
-                    <tr><td colSpan={8}>
+                    <tr><td colSpan={doTelecom ? 8 : 9}>
                       <div className="acn-empty">Nenhuma OP neste filtro{busca.trim() ? ' e nesta busca' : ''}.</div>
                       {filtroFila !== 'todas' && <Botao pequeno onClick={() => setFiltroFila('todas')}>Mostrar todas</Botao>}
                     </td></tr>
@@ -1825,10 +1840,13 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                       { rotulo: 'Sanar pendência', oculto: semKit || o.status_almox !== 'Liberado com Pendencia', onClick: () => sanarPendencia(o) },
                       { rotulo: 'Motivo da espera', onClick: () => abrirMotivo([o], `OP ${o.opl}`) },
                       { rotulo: 'Devolver', icone: mdiArrowULeftTop, titulo: 'Devolver para refazer o kit ou para o PCP rever a BOM', onClick: () => setModalDevolver(o) },
+                      { rotulo: 'Imprimir lista', icone: mdiPrinterOutline, oculto: doTelecom || !o.bom_itens?.length, titulo: 'A lista de separação desta OP, sem abrir o kiting', onClick: () => { void imprimirListaDaOp(o, setor).then(avisarImpressao); } },
+                      { rotulo: 'Imprimir etiqueta da caixa', icone: mdiTagOutline, oculto: doTelecom, onClick: () => { void imprimirEtiquetasDeCaixa([o]).then(avisarImpressao); } },
                       { rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) },
                     ];
                     return (
                     <tr key={o.id} className={oplsNaoLidas.has(String(o.id)) ? 'acn-linha-nova' : undefined}>
+                      {!doTelecom && <td className="acn-alm-col-marcar"><CaixaDaFila estado={marcadas.has(String(o.id)) ? 'todas' : 'nenhuma'} rotulo={`Marcar a OP ${o.opl}`} aoMudar={m => setMarcadas(s => alternarGrupo(s, [String(o.id)], m))} /></td>}
                       {celulaDoPrazo(o.data_prevista_entrega)}
                       <td className="acn-alm-prazo">{textoNaFila(o, hoje)}</td>
                       <td>
@@ -1960,6 +1978,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                     return (
                       <React.Fragment key={base}>
                         <tr className="acn-linha-marca">
+                          {!doTelecom && <td className="acn-alm-col-marcar"><CaixaDaFila estado={estadoDoGrupo(irmaos.map(o => String(o.id)), marcadas)} rotulo={`Marcar as ${irmaos.length} unidades do lote ${base}`} aoMudar={m => setMarcadas(s => alternarGrupo(s, irmaos.map(o => String(o.id)), m))} /></td>}
                           {celulaDoPrazo(irmaos.map(o => o.data_prevista_entrega).filter(Boolean).sort()[0])}
                           <td className="acn-alm-prazo">{textoNaFila(ordenarFila(irmaos, o => [o], 'antigas')[0], hoje)}</td>
                           <td>
@@ -2028,6 +2047,12 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
           )}
         </div>
       </div>
+
+      {/* 5.10: fora do cartão para poder ficar presa no rodapé enquanto se rola a fila (o cartão corta o que passa dele) */}
+      {!doTelecom && <BarraDasMarcadas quantas={marcadasNaFila.length}
+        aoImprimirLista={() => { void imprimirListaDaOnda(marcadasNaFila).then(avisarImpressao); }}
+        aoImprimirEtiquetas={() => { void imprimirEtiquetasDeCaixa(marcadasNaFila).then(avisarImpressao); }}
+        aoLimpar={() => setMarcadas(new Set())} />}
 
       {/* Venda composta (T3, 22/10/2026): a parte deste setor já está embalada e a OP espera o outro; enquanto ele não terminar dá para refazer a parte */}
       {aguardandoOutro.length > 0 && (

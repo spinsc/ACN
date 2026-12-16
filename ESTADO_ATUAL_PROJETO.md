@@ -32,7 +32,7 @@ Publicado em 15/12/2026; o deploy de `a41f7498` e a Verificação terminaram com
 **De código:**
 
 - **PCP** (sessão própria): falta o item 0.6 (função `op_pendencia_marcar`, mexe no banco, fora do pico) e as respostas D7 a D17. Ela decidiu sozinha, e falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu. Depois do 6.1, a checagem `/saude-banco` ficou para depois da publicação: conferir se a sessão do PCP a fez.
-- **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; depois 5.8 a 5.12 (5.11 e 5.12 pedem OK de revisão) e 6.3 a 6.7 (condicionais). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
+- **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 feito em 15/12 (lista junta e etiqueta da caixa); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.11 e 5.12 (pedem OK de revisão) e 6.3 a 6.7 (condicionais). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
 - **UX** (`PLANO_UX_FLUXO_TRABALHO.md`): continua pelo `/ux-fluxo`, de madrugada.
 - **SEM COMMIT na pasta principal** (não são desta sessão, não foram mexidos): `supabase/sql/financeiro_titulos_baixa_em_lote.sql` e `_reverter.sql`. `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito** (nunca entra num commit).
 
