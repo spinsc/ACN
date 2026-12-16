@@ -11,6 +11,7 @@ import { exigeEnderecoCompleto, enderecoQueFalta, enderecoEmLinha, CAMPOS_ENDERE
 import { soEnvio, fluxoLabel, fluxoEfetivo, UFS, STATUS_EMBALAGEM, TIPO_VENDA_ENVIO, STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, statusDeLiberacaoComercial } from './FluxoEntrega';
 import { ehFluxoDeAdaptacao, partesDaAdaptacao, estaNaFilaDe, aguardaOutroSetor, ehVendaComposta, linhasDoSetor, outroSetor, parteConcluida, partesEmbaladas, SETORES_DE_SEPARACAO, SETOR_ALMOXARIFADO, STATUS_DE_SEPARACAO, setoresDaSeparacao, seriaisDasPartes } from './SeparacaoEnvio';
 import { capacidadesDoSetor } from './CapacidadesDoSetor';
+import { registrarMovimentoDaOp } from './AlmoxarifadoHistorico';
 import { foiAvisado, foraDaFilaDoKit, etapaAoFecharOKit, MARCA_DO_PCP, PENDENCIAS_DO_KIT, ETAPAS_SEM_KIT } from './PendenciaSanadaPeloPcp';   // 14/12/2026
 import { notificarEnvolvidosOp } from './NotificarEnvolvidos';
 import { logChange, useUnreadMap } from './AuditSystem';
@@ -430,12 +431,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     logChange({ module: modulo, entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
       oldRow: { status_almox: opl.status_almox, status_geral: opl.status_geral, obs_almox: opl.obs_almox },
       newRow: { status_almox: statusAlmox, status_geral: statusGeral, obs_almox: obs }, user: currentUser });
-    const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
-      opl_id: opl.id, numero_opl: opl.opl, setor,
-      evento: `${cap.nomeDaSeparacao}: ${statusAlmox}${obs ? ' — '+obs : ''}`,
-      status_anterior: opl.status_geral, status_novo: statusGeral,
-      usuario_nome: currentUser?.nome, data_hora: agora,
-    }]);
+    const { error: erroLog } = await registrarMovimentoDaOp({ op: opl, setor, evento: `${cap.nomeDaSeparacao}: ${statusAlmox}${obs ? ' — '+obs : ''}`, usuario: currentUser, statusNovo: statusGeral, agora });
     if (erroLog) mostrarAviso(`A OP ${opl.opl} foi atualizada, mas o histórico de movimentação não foi gravado: ${explicarErroDoBanco(erroLog)}`, 'atencao');
     return true;
   };
@@ -466,11 +462,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
 
   /** O pedido que faltava foi aberto pela faixa permanente (FreteSemPedidoTela.tsx): fica no histórico da OP e a Logística é avisada. */
   const aoAbrirPedidoQueFaltava = async (op: Opl, pedido: PedidoQueFaltava) => {
-    const { error } = await supabase.from('logs_movimentacao_opl').insert([{
-      opl_id: op.id, numero_opl: op.opl, setor,
-      evento: 'Pedido de frete aberto: a OP esperava cotação sem nenhum pedido na Logística',
-      status_anterior: op.status_geral, status_novo: op.status_geral, usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
-    }]);
+    const { error } = await registrarMovimentoDaOp({ op, setor, evento: 'Pedido de frete aberto: a OP esperava cotação sem nenhum pedido na Logística', usuario: currentUser });
     if (error) mostrarAviso(`O pedido de frete da OP ${op.opl} abriu, mas o histórico de movimentação não foi gravado: ${explicarErroDoBanco(error)}`, 'atencao');
     await avisarLogisticaDoFreteNovo(op, pedido, null);
   };
@@ -517,11 +509,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       mostrarAviso(`A baixa foi tentada, mas não foi possível atualizar a marca da OP ${o.opl}: ${erroGrava ? explicarErroDoBanco(erroGrava) : 'a OP não foi encontrada'}. Clique em "Refazer a baixa" de novo (o estoque não baixa duas vezes).`, 'erro');
       return;
     }
-    const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
-      opl_id: o.id, numero_opl: o.opl, setor,
-      evento: baixaFalhou(baixa) ? `Baixa do estoque refeita, mas ainda com falha: ${baixa.erros.join(' · ')}` : 'Baixa do estoque refeita com sucesso (o kit já estava fechado)',
-      status_anterior: data.status_geral, status_novo: data.status_geral, usuario_nome: currentUser?.nome, data_hora: agoraISO,
-    }]);
+    const { error: erroLog } = await registrarMovimentoDaOp({ op: { id: o.id, opl: o.opl, status_geral: data.status_geral }, setor, evento: baixaFalhou(baixa) ? `Baixa do estoque refeita, mas ainda com falha: ${baixa.erros.join(' · ')}` : 'Baixa do estoque refeita com sucesso (o kit já estava fechado)', usuario: currentUser, agora: agoraISO });
     if (erroLog) mostrarAviso(`A baixa foi refeita, mas o histórico de movimentação da OP ${o.opl} não foi gravado: ${explicarErroDoBanco(erroLog)}`, 'atencao');
     if (baixaFalhou(baixa)) mostrarAviso(avisoDaBaixa(baixa, o.opl), 'erro');
     else mostrarAviso(`Baixa do estoque da OP ${o.opl} refeita com sucesso. ${textoDaBaixa(baixa)}`, 'ok');
@@ -780,11 +768,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
         return;
       }
       logChange({ module: modulo, entityType: 'oples', entityId: opl!.id, changeType: 'UPDATE', oldRow: { envio_partes: opl!.envio_partes }, newRow: { envio_partes: partes }, user: currentUser });
-      const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
-        opl_id: opl!.id, numero_opl: opl!.opl, setor,
-        evento: `Parte do ${setor} embalada (${f.volumes || 1} volume(s), ${f.peso_total} kg) — a OP espera o ${outro}; o frete único abre quando ele terminar`,
-        status_anterior: opl!.status_geral, status_novo: opl!.status_geral, usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
-      }]);
+      const { error: erroLog } = await registrarMovimentoDaOp({ op: opl!, setor, evento: `Parte do ${setor} embalada (${f.volumes || 1} volume(s), ${f.peso_total} kg) — a OP espera o ${outro}; o frete único abre quando ele terminar`, usuario: currentUser });
       if (erroLog) mostrarAviso(`A parte foi registrada, mas o histórico de movimentação da OP ${opl!.opl} não foi gravado: ${explicarErroDoBanco(erroLog)}`, 'atencao');
       await registrarRecado(`Parte do ${setor} embalada: ${f.volumes || 1} volume(s), ${f.peso_total} kg. A OP espera o ${outro} para abrir o frete único.`, 'Parte da venda embalada');
       await subirFotosDoEnvio(opl, `Parte do ${setor}`);
@@ -843,11 +827,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       if (mudou.length) {
         const rot = (k: string) => k === 'destino_cep' ? 'CEP' : k === 'destino_cidade' ? 'cidade' : k === 'destino_uf' ? 'UF' : (CAMPOS_ENDERECO.find(c => c.campo === k)?.rotulo.split(' (')[0] || k);
         const texto = mudou.map(k => `${rot(k)}: ${String(opl![k] ?? '').trim() || '—'} → ${String(f[k] ?? '').trim() || '—'}`).join('; ');
-        const { error: erroEnd } = await supabase.from('logs_movimentacao_opl').insert([{
-          opl_id: opl!.id, numero_opl: opl!.opl, setor,
-          evento: `Endereço de entrega conferido/ajustado na embalagem por ${currentUser?.nome || '—'} — ${texto}`,
-          status_anterior: opl!.status_geral, status_novo: opl!.status_geral, usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
-        }]);
+        const { error: erroEnd } = await registrarMovimentoDaOp({ op: opl!, setor, evento: `Endereço de entrega conferido/ajustado na embalagem por ${currentUser?.nome || '—'} — ${texto}`, usuario: currentUser });
         if (erroEnd) mostrarAviso(`A embalagem foi gravada, mas o histórico do ajuste de endereço da OP ${opl!.opl} não: ${explicarErroDoBanco(erroEnd)}`, 'atencao');
       }
     }
@@ -877,10 +857,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       : await supabase.rpc('oples_gravar_parte_envio', { p_id: o.id, p_setor: setor, p_parte: null });
     if (error) { alert(`Não foi possível reabrir a parte do ${setor} da OP ${o.opl}: ${explicarErroDoBanco(error)}`); return; }
     logChange({ module: modulo, entityType: 'oples', entityId: o.id, changeType: 'UPDATE', oldRow: { envio_partes: o.envio_partes, partes_adaptacao: o.partes_adaptacao }, newRow: { envio_partes: 'parte do ' + setor + ' reaberta' }, user: currentUser });
-    const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
-      opl_id: o.id, numero_opl: o.opl, setor, evento: `Parte do ${setor} reaberta para refazer — a OP volta para a fila do ${setor}`,
-      status_anterior: o.status_geral, status_novo: o.status_geral, usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
-    }]);
+    const { error: erroLog } = await registrarMovimentoDaOp({ op: o, setor, evento: `Parte do ${setor} reaberta para refazer — a OP volta para a fila do ${setor}`, usuario: currentUser });
     if (erroLog) mostrarAviso(`A parte foi reaberta, mas o histórico de movimentação da OP ${o.opl} não foi gravado: ${explicarErroDoBanco(erroLog)}`, 'atencao');
     fetchAll();
   }, setEmCurso);
@@ -1071,12 +1048,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       }
       logChange({ module: modulo, entityType: 'oples', entityId: opl!.id, changeType: 'UPDATE',
         oldRow: { seriais_itens: opl!.seriais_itens, obs_almox: opl!.obs_almox }, newRow: { seriais_itens: seriaisDaOp, obs_almox: obsEmb }, user: currentUser });
-      const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
-        opl_id: opl!.id, numero_opl: opl!.opl, setor,
-        evento: `Remessa ${numeroRemessa} embalada (${unidadesRemessa} de ${unidadesDaOp(opl!)} un.) — a OP continua no ${setor}`,
-        status_anterior: opl!.status_geral, status_novo: opl!.status_geral,
-        usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
-      }]);
+      const { error: erroLog } = await registrarMovimentoDaOp({ op: opl!, setor, evento: `Remessa ${numeroRemessa} embalada (${unidadesRemessa} de ${unidadesDaOp(opl!)} un.) — a OP continua no ${setor}`, usuario: currentUser });
       if (erroLog) mostrarAviso(`A remessa foi registrada, mas o histórico de movimentação da OP ${opl!.opl} não foi gravado: ${explicarErroDoBanco(erroLog)}`, 'atencao');
     } else {
       const gravouOp = await setAlmox(opl!, 'Kit OK', statusDepois, obsEmb, extraOp);
@@ -1133,12 +1105,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       if (mudou.length) {
         const rot = (k: string) => k === 'destino_cep' ? 'CEP' : k === 'destino_cidade' ? 'cidade' : k === 'destino_uf' ? 'UF' : (CAMPOS_ENDERECO.find(c => c.campo === k)?.rotulo.split(' (')[0] || k);
         const texto = mudou.map(k => `${rot(k)}: ${String(opl![k] ?? '').trim() || '—'} → ${String(f[k] ?? '').trim() || '—'}`).join('; ');
-        const { error: erroEnd } = await supabase.from('logs_movimentacao_opl').insert([{
-          opl_id: opl!.id, numero_opl: opl!.opl, setor,
-          evento: `Endereço de entrega conferido/ajustado na embalagem por ${currentUser?.nome || '—'} — ${texto}`,
-          status_anterior: opl!.status_geral, status_novo: opl!.status_geral,
-          usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
-        }]);
+        const { error: erroEnd } = await registrarMovimentoDaOp({ op: opl!, setor, evento: `Endereço de entrega conferido/ajustado na embalagem por ${currentUser?.nome || '—'} — ${texto}`, usuario: currentUser });
         if (erroEnd) mostrarAviso(`A embalagem foi gravada, mas o histórico do ajuste de endereço da OP ${opl!.opl} não: ${explicarErroDoBanco(erroEnd)}`, 'atencao');
       }
     }
@@ -1224,10 +1191,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const { error: erroOp } = await supabase.from('oples').update({ seriais_itens: sobraram, seriais_equipamentos: sobraram.map(x => `${x.produto}: ${x.serial}`).join('\n') }).eq('id', opl.id);
     if (erroOp) mostrarAviso(`A remessa foi cancelada, mas não consegui tirar os seriais dela da OP: ${explicarErroDoBanco(erroOp)}`, 'atencao');
     logChange({ module: modulo, entityType: 'op_remessas', entityId: r.id, changeType: 'UPDATE', oldRow: { cancelada: false }, newRow: { cancelada: true, motivo_cancelamento: String(motivo).trim() }, user: currentUser });
-    await supabase.from('logs_movimentacao_opl').insert([{
-      opl_id: opl.id, numero_opl: opl.opl, setor, evento: `Remessa ${r.numero} cancelada (${r.unidades} unidade(s) voltam ao saldo) — ${String(motivo).trim()}`,
-      status_anterior: opl.status_geral, status_novo: opl.status_geral, usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
-    }]);
+    await registrarMovimentoDaOp({ op: opl, setor, evento: `Remessa ${r.numero} cancelada (${r.unidades} unidade(s) voltam ao saldo) — ${String(motivo).trim()}`, usuario: currentUser });
     await gravarRecado(opl, `Remessa ${r.numero} cancelada (${r.unidades} unidade(s) voltam ao saldo): ${String(motivo).trim()}.`);
     // a janela passa a mostrar o saldo novo
     const novas = await lerRemessas(opl.id); setRemessasDaOp(novas.remessas); setErroRemessas(novas.erro || '');
@@ -1285,11 +1249,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
         return false;
       }
       logChange({ module: modulo, entityType: 'oples', entityId: opl.id, changeType: 'UPDATE', oldRow: { partes_adaptacao: opl.partes_adaptacao }, newRow: { partes_adaptacao: partes }, user: currentUser });
-      const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
-        opl_id: opl.id, numero_opl: opl.opl, setor,
-        evento: `Parte do ${setor} separada (OP mista) — a OP espera o ${outro}; o kit fecha quando ele terminar`,
-        status_anterior: opl.status_geral, status_novo: opl.status_geral, usuario_nome: currentUser?.nome, data_hora: agora,
-      }]);
+      const { error: erroLog } = await registrarMovimentoDaOp({ op: opl, setor, evento: `Parte do ${setor} separada (OP mista) — a OP espera o ${outro}; o kit fecha quando ele terminar`, usuario: currentUser, agora });
       if (erroLog) mostrarAviso(`A parte foi registrada, mas o histórico de movimentação da OP ${opl.opl} não foi gravado: ${explicarErroDoBanco(erroLog)}`, 'atencao');
       if (!emLote) {
         alert(`Parte do ${setor} registrada. A OP ${opl.opl} sai da sua fila e espera o ${outro}; o kit fecha quando ele terminar.`);
@@ -1415,12 +1375,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       if (!erroSep && !gravouSep?.length) { mostrarAviso(`${cap.temEstoque ? 'O material já deu baixa no estoque, mas não' : 'Não'} foi possível gravar a separação: a OP ${opl.opl} não foi encontrada (foi excluída ou mudou). A lista foi atualizada.`, 'erro'); fetchAll(true); return; }
       // 7.50: o estoque já baixou; se a conferência não gravou, a pessoa precisa saber para salvar de novo (não baixa duas vezes)
       if (erroSep) { alert(cap.temEstoque ? `O material já deu baixa no estoque, mas a separação não foi gravada na OP: ${explicarErroDoBanco(erroSep)}\n\nClique em SALVAR SEPARAÇÃO de novo (o estoque não baixa duas vezes).` : `Não foi possível gravar a separação na OP: ${explicarErroDoBanco(erroSep)}\n\nClique em SALVAR SEPARAÇÃO de novo.`); return; }
-      const { error: erroLogSep } = await supabase.from('logs_movimentacao_opl').insert([{
-        opl_id: opl!.id, numero_opl: opl!.opl, setor,
-        evento: `Separação salva: ${prontas} de ${conferencia.length} item(ns)${recado ? ' — ' + recado : ''}`,
-        status_anterior: opl!.status_geral, status_novo: opl!.status_geral,
-        usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
-      }]);
+      const { error: erroLogSep } = await registrarMovimentoDaOp({ op: opl!, setor, evento: `Separação salva: ${prontas} de ${conferencia.length} item(ns)${recado ? ' — ' + recado : ''}`, usuario: currentUser });
       if (erroLogSep) mostrarAviso(`Separação salva, mas o histórico de movimentação não foi gravado: ${explicarErroDoBanco(erroLogSep)}`, 'atencao');
       if (baixaFalhou(baixa)) mostrarAviso(avisoDaBaixa(baixa, opl.opl), 'erro');
       if (baixa?.negativos.length) {
@@ -1638,11 +1593,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
       if (!data?.length) { mostrarAviso(FRASE_OP_MUDOU(o.opl), 'erro'); setModalMotivo(null); fetchAll(true); return; }
       logChange({ module: modulo, entityType: 'oples', entityId: o.id, changeType: 'UPDATE',
         oldRow: { almox_motivo_espera: o.almox_motivo_espera, almox_motivo_obs: o.almox_motivo_obs }, newRow: novo, user: currentUser });
-      const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
-        opl_id: o.id, numero_opl: o.opl, setor,
-        evento: codigo === null ? 'Motivo da espera do kit retirado' : `Motivo da espera do kit: ${texto}`,
-        status_anterior: o.status_geral, status_novo: o.status_geral, usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
-      }]);
+      const { error: erroLog } = await registrarMovimentoDaOp({ op: o, setor, evento: codigo === null ? 'Motivo da espera do kit retirado' : `Motivo da espera do kit: ${texto}`, usuario: currentUser });
       if (erroLog) mostrarAviso(`O motivo da OP ${o.opl} foi gravado, mas o histórico não: ${explicarErroDoBanco(erroLog)}`, 'atencao');
     }
     setModalMotivo(null);
