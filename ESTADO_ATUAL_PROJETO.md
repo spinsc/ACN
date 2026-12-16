@@ -5,16 +5,13 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Commitado e NÃO publicado** (no worktree `blissful-wozniak-460f5a`, ramo `claude/analise-pcp-db51d9`, já com a `main` juntada em `26df830d`; conferir 90 testes e build verdes):
+**Publicado em 16/12**, com o OK do Matheus:
 
-- **PCP, Onda 1** (`PLANO_PCP.md`, itens 1.1 a 1.7):
+- **PCP, Onda 1** (`PLANO_PCP.md`, itens 1.1 a 1.7; merge `1b2c0f20`):
   - `07a2c312` triagem por prazo (vencidas primeiro, "mais antigas no PCP", filtros e ordem no endereço, 8 colunas, busca com "/").
-  - `683e6007` "Motivo da espera" do PCP e "BOM por/em". **Colunas e gatilho já aplicados no banco.**
+  - `683e6007` "Motivo da espera" do PCP e "BOM por/em" (colunas e gatilho aplicados no banco).
   - `1bf563a0` leitura leve: só baixa as OPs que mudaram, de 30 s para 1 minuto, "N OPs novas" sem empurrar a lista.
-  - `8f8dccfc` o número de OPs esperando o PCP no menu e no Início, e a fonte do aviso diário (**SQL ensaiado e NÃO aplicado**).
-  - `eedacb21` só o texto do plano (6.1 no ar).
-
-**Publicado** (último deploy `a426d63f`, com sucesso): Contas a pagar e manuais (outra sessão), PCP Onda 0 e item 6.1, Almoxarifado Onda 4.
+  - `8f8dccfc` o número de OPs esperando o PCP no menu e no Início e o aviso diário no painel Avisos (**ligado no banco em 16/12**, rotina das 8h de dia útil).
 
 - **Contas a pagar, três pedidos da Bruna** (`c18b0862`, publicado com `642b0c98`; SQL aplicado): comprovante e nota do cartão do pagamento de terceiro no título e na baixa; observação opcional no "já pago"; baixa de vários títulos de uma vez. Testado: 57 testes de regra, 140 defeitos plantados antigos e 11 novos pegos, 232 conferências de tela com gravação bloqueada e 18 no banco (tudo desfeito). **Ainda ninguém usou no site com dado real.**
 - **Almoxarifado, Onda 4** (`PLANO_ALMOXARIFADO.md`): fechada, menos o que é só a pedido.
@@ -29,7 +26,7 @@
 
 **Do Matheus (testar ou decidir):**
 
-- **Publicar a Onda 1 do PCP** e **ligar o aviso diário** (`supabase/sql/pcp_aviso_de_espera.sql`): hoje ele sairia para 2 pessoas (o responsável do PCP e quem tem a aba), "46 OPs esperando, 5 paradas há mais de 48 h úteis".
+- **PCP, Onda 1 publicada:** olhar no site a triagem do PCP e o número no menu, e o aviso às 8h no painel Avisos (vai ao responsável do PCP e a quem tem a aba).
 - **Decisões do PCP que foram tomadas sem ele, a confirmar:** a lista dos motivos de espera (aguardando o carro, o Comercial, a Engenharia, material, outro); o limite do aviso (48 h úteis, um por dia útil); o filtro de partida "Todas"; "mais antigas" sem contar o tempo na fila do Almoxarifado; chassi e placa só cobrados depois da chegada prevista.
 - **Contas a pagar:** avisar a Bruna e conferir com ela a primeira baixa em vários títulos, inclusive o comprovante que vem do cartão.
 - **Retiradas (4.6):** olhar em Logística › Fretes › Retiradas; venda composta e foto da retirada não foram exercitadas na tela.
@@ -49,16 +46,16 @@
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. Com o OK do Matheus: no worktree, religar o `node_modules` do projeto principal (junção), `git fetch` e `git push origin HEAD:main`; depois `apply_migration` com `supabase/sql/pcp_aviso_de_espera.sql` (se ele quiser o aviso), e `/saude-banco`.
-2. Depois de publicar, conferir no site: o número do PCP no menu e o aviso no painel Avisos às 8h do próximo dia útil (`select cron` da rotina `calendario-avisar`, se não aparecer).
+1. Depois das 8h do próximo dia útil, conferir no painel Avisos do PCP que o aviso "OPs esperando o PCP" chegou (só leitura: `select count(*) from mencoes where contexto = 'calendario' and contexto_id like 'pcp_espera:%'`).
+2. Se o aviso incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
 3. PCP: aplicar o 0.6 fora do horário; depois a Onda 2 (2.1 e 2.2, porteira da BOM).
 4. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
 
 ## 4. Alertas de banco / deploy
 
-- **Banco:** colunas `oples.pcp_motivo_espera`, `pcp_motivo_obs`, `bom_liberada_em` e o gatilho `oples_pcp_motivo_limpa` aplicados em 15/12, antes do código que os usa (colunas vazias, a tela antiga não sabe delas). `calendario_eventos_pcp` **não existe no banco** (só o SQL). `op_pendencia_marcar` (PCP 0.6) não existe.
+- **Banco:** colunas do motivo da espera e da "BOM por/em" (15/12) e a função `calendario_eventos_pcp` com o ramo no Calendário (16/12) aplicadas; 46 OPs esperavam o PCP na ligação, 5 há mais de 48 h úteis. `op_pendencia_marcar` (PCP 0.6) não existe.
 - **`apply_migration` pede confirmação e ela vence em 10 minutos:** se voltar "expired", nada foi aplicado. Em qualquer falha, ler o banco antes de repetir.
 - **`npm run tipos-banco` no Windows** marca as 28 fatias como alteradas só pela quebra de linha: olhar `git diff --stat` e desfazer as que não mudaram de conteúdo.
 - **Numeração dos títulos:** ensaios desfeitos gastaram números `TP-`; o próximo salta de TP-00319 para perto de TP-00345.
 - **Prazo:** "Registrar como já pago" (Financeiro) deixa de valer em 31/12/2026.
-- **Deploy:** nada em andamento; o ramo desta sessão está à frente da `main` publicada.
+- **Deploy:** o da Onda 1 do PCP sai com este commit; conferir com `gh run list --branch main --limit 2`.

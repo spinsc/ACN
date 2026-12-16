@@ -1355,9 +1355,6 @@ export type Database = {
       }
       oples: {
         Row: {
-          bom_liberada_em: string | null
-          pcp_motivo_obs: string | null
-          pcp_motivo_espera: string | null
           almox_falta_material: string | null
           almox_horas_na_fila: number | null
           almox_motivo_espera: string | null
@@ -1369,6 +1366,7 @@ export type Database = {
           bom: string | null
           bom_especificacao: string | null
           bom_itens: any
+          bom_liberada_em: string | null
           bom_liberado: boolean | null
           boxes: string[] | null
           boxes_historico: any
@@ -1514,6 +1512,8 @@ export type Database = {
           pausa_comercial_por: string | null
           pausa_comercial_por_pessoa_id: string | null
           pausado: boolean | null
+          pcp_motivo_espera: string | null
+          pcp_motivo_obs: string | null
           pendencia_almoxarifado: boolean | null
           pendencias_abertas: any
           pendencias_kit: any
@@ -1645,9 +1645,6 @@ export type Database = {
           | "op_saida_conjunta_motivo"
           | "op_valor_congelado"
         Insert: {
-          bom_liberada_em?: string | null
-          pcp_motivo_obs?: string | null
-          pcp_motivo_espera?: string | null
           almox_falta_material?: string | null
           almox_horas_na_fila?: number | null
           almox_motivo_espera?: string | null
@@ -1659,6 +1656,7 @@ export type Database = {
           bom?: string | null
           bom_especificacao?: string | null
           bom_itens?: any
+          bom_liberada_em?: string | null
           bom_liberado?: boolean | null
           boxes?: string[] | null
           boxes_historico?: any
@@ -1804,6 +1802,8 @@ export type Database = {
           pausa_comercial_por?: string | null
           pausa_comercial_por_pessoa_id?: string | null
           pausado?: boolean | null
+          pcp_motivo_espera?: string | null
+          pcp_motivo_obs?: string | null
           pendencia_almoxarifado?: boolean | null
           pendencias_abertas?: any
           pendencias_kit?: any
@@ -1922,9 +1922,6 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
-          bom_liberada_em?: string | null
-          pcp_motivo_obs?: string | null
-          pcp_motivo_espera?: string | null
           almox_falta_material?: string | null
           almox_horas_na_fila?: number | null
           almox_motivo_espera?: string | null
@@ -1936,6 +1933,7 @@ export type Database = {
           bom?: string | null
           bom_especificacao?: string | null
           bom_itens?: any
+          bom_liberada_em?: string | null
           bom_liberado?: boolean | null
           boxes?: string[] | null
           boxes_historico?: any
@@ -2081,6 +2079,8 @@ export type Database = {
           pausa_comercial_por?: string | null
           pausa_comercial_por_pessoa_id?: string | null
           pausado?: boolean | null
+          pcp_motivo_espera?: string | null
+          pcp_motivo_obs?: string | null
           pendencia_almoxarifado?: boolean | null
           pendencias_abertas?: any
           pendencias_kit?: any
