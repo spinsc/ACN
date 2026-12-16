@@ -58,6 +58,7 @@ import { ehEu } from './QuemFez';   // 24/11/2026 (plano pessoa por ID, U4): "é
 import { fluxoLabel, soEnvio, soTerceiros, STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, aguardaLiberacaoComercial } from './FluxoEntrega';
 import { nasceuDiretoNoTelecom } from './RadioSemVeiculo';   // Onda 2 do Almoxarifado, 15/12/2026
 import { destinoDoReenvio } from './Devolucao';
+import { avisarPcpDoReenvio } from './DevolucaoAviso';
 import { podeAlterarNumeroOplPv, perfilComPoderes, podeEditarAtualizacao } from './utils/permissoes';
 import { EdicaoDeAtualizacao, MarcaAtualizacaoEditada } from './AtualizacaoEditavel';
 import { ParticipantesPicker, participantesDe, novosParticipantes, notificarParticipantes } from './Participantes';
@@ -3546,6 +3547,11 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           // Só o PCP tem evento de aviso para "OP enviada" (op_enviada_pcp, desde a 18e; antes era o da Engenharia); o "Liberar
           // Fiscal" desta tela também não avisa, então o Fiscal segue igual.
           mostrarAviso(`OP ${o.opl} reenviada para ${d.para}.`, 'ok');
+          // 4.3 (D8): quando foi o PCP quem devolveu, ele é avisado da volta
+          if (d.setor === 'PCP' && devolucoesOpl[o.id]?.setor === 'PCP') {
+            const falhou = await avisarPcpDoReenvio({ op: o, motivo, usuario: currentUser });
+            if (falhou) mostrarAviso(`A OP foi reenviada, mas o PCP não foi avisado\n${falhou}`, 'atencao');
+          }
           fetchOplsEmAberto();
         };
 

@@ -49,6 +49,7 @@ import { MenuAcoes, Botao, Faixa, Selo, Chips, diaBR, hojeISO, type Familia } fr
 import Icone from './Icone';
 import { PreviaDoKitingTela } from './PreviaDoKitingTela';
 import { lerPreviaDoKiting } from './PreviaDoKitingDados';
+import { lerAguardandoComercial, TabelaAguardandoComercial, type OpNoComercial } from './AguardandoComercial';
 import { demandaAbertaDoItem, vaiSerPedidoSozinho, type Previa } from './PreviaDoKiting';
 import {
   mdiClipboardTextOutline, mdiCogOutline, mdiCancel, mdiPackageVariantClosed, mdiWrenchOutline, mdiToolboxOutline, mdiTrayArrowUp, mdiEyeOutline, mdiPlus, mdiArrowULeftTop, mdiLinkVariant, mdiFactory, mdiChevronUp, mdiChevronDown, mdiCheckCircleOutline, mdiCheckboxMarkedOutline, mdiCheckboxBlankOutline, mdiClockOutline,
@@ -121,6 +122,8 @@ type ModalDoKiting = { ops: Opl[]; grupo: GrupoDeLote | null };
 export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [opls, setOpls] = useState<Opl[]>([]);
   const [oplsFalta, setOplsFalta] = useState<Opl[]>([]);
+  // 4.3: o que o PCP devolveu ao Comercial e ainda não voltou (lista à parte, só de leitura)
+  const [noComercial, setNoComercial] = useState<{ linhas: OpNoComercial[]; erro: string }>({ linhas: [], erro: '' });
   // Onda 2 (D5): quantas vezes cada OP voltou ao PCP e por quê (tabela op_devolucoes); a OP devolvida deixa de parecer nova
   const [devolucoes, setDevolucoes] = useState<Map<string, ResumoDaDevolucao>>(new Map());
   // 1.4: começa carregando (antes a tela mostrava "Nenhuma OP" no instante antes da primeira leitura)
@@ -276,7 +279,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const fetchAll = async (silent=false, segurarNovas=false) => {
     const minha = ++leituraAtual.current;
     if (!silent) setLoading(true);
-    const [triagem, faltaRes, serralheriaRes, solicRes] = await Promise.all([
+    const [triagem, faltaRes, serralheriaRes, solicRes, comercialRes] = await Promise.all([
       lerTriagem(),
       supabase.from('oples').select('id,opl,chassi,modelo,placa,tipo_projeto,status_geral,status_almox,obs_almox,responsavel_almox,data_kiting,fluxo_entrega,quantidade')
         .in('status_almox', ['Falta de Material','Liberado com Pendencia']).not('status_geral', 'in', OP_ENCERRADA),
@@ -284,6 +287,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
         .in('serralheria_status', ['Pendente','Concluido']).not('status_geral', 'in', OP_ENCERRADA).order('data_entrada', { ascending: false }),
       supabase.from('almoxarifado_solicitacoes_reposicao').select('*')
         .eq('status', 'Aguardando Liberação PCP').order('criado_em', { ascending: false }),
+      lerAguardandoComercial(),
     ]);
     // as devoluções só das OPs que estão na triagem (antes vinham todas, para sempre)
     const idsDaTriagem = triagem.linhas.map(o => String(o.id));
@@ -298,6 +302,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       idsNaTela.current = new Set(mostrar.map(o => String(o.id)));
       setOpls(mostrar); setOpsNovas(novas); lerCatalogoDasOps(mostrar);
     }
+    setNoComercial(d => comercialRes.erro ? { linhas: d.linhas, erro: explicarErroDoBanco({ message: comercialRes.erro }) } : comercialRes);
     if (!faltaRes.error) setOplsFalta(faltaRes.data || []);
     carregarPendenciasAbertas();
     if (!serralheriaRes.error) setOplsSerralheria(serralheriaRes.data || []);
@@ -876,7 +881,9 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const baseTriagem = filtrarOpls(opls, busca, { catalogo: catalogoDasOps });
   const passaFiltroTriagem = (o: Opl) => passaNoFiltroDoPcp(filtroTriagem, sinaisDaOp(o));
   const listaTriagem = baseTriagem.filter(passaFiltroTriagem);
-  const nTriagem = (id: string) => baseTriagem.filter(o => passaNoFiltroDoPcp(id, sinaisDaOp(o))).length;
+  const comercialNaBusca = filtrarOpls(noComercial.linhas, busca, { catalogo: catalogoDasOps });
+  const vendoComercial = filtroTriagem === 'comercial';
+  const nTriagem = (id: string) => id === 'comercial' ? comercialNaBusca.length : baseTriagem.filter(o => passaNoFiltroDoPcp(id, sinaisDaOp(o))).length;
   const hoje = hojeISO();
 
   /** A célula do prazo: a data e, se aperta, o aviso (vermelho vencida ou hoje; âmbar até 3 dias). */
@@ -971,10 +978,10 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
           problema — em dia cheio de pendência era preciso rolar a tela para
           chegar no que se faz o dia inteiro. Os alertas seguem logo abaixo. */}
       <div className="sec-card" id="pcp-bloco-triagem">
-        <div className="sec-hdr"><span>Triagem de OPs — PCP ({listaTriagem.length})
+        <div className="sec-hdr"><span>Triagem de OPs — PCP ({vendoComercial ? comercialNaBusca.length : listaTriagem.length})
           {!loading && opls.length > 0 && <PilulaAcao acao={nTriagemAgir} textoAcao="pedem ação" textoAcomp="nada a liberar agora" />}</span></div>
         <BuscaOplInput busca={busca} setBusca={setBusca} placeholder="Buscar por OP, chassi, cliente, projeto ou carro (nome ou modelo)..." />
-        {!loading && opls.length > 0 && (
+        {!loading && (opls.length > 0 || noComercial.linhas.length > 0 || !!noComercial.erro || vendoComercial) && (
           <div className="acn-filtros" data-filtros-triagem>
             <Chips rotulo="Filtrar a triagem" ativo={filtroTriagem} onChange={setFiltroTriagem}
               itens={FILTROS_DO_PCP.map(f => ({ id: f.id, rotulo: f.rotulo, titulo: f.titulo || undefined, contagem: f.id === 'todas' ? baseTriagem.length : nTriagem(f.id) }))} />
@@ -989,7 +996,9 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
           </div>
         )}
         <div className="sec-body acn-rolagem">
-          {loading ? <div className="acn-empty">Carregando...</div> : opls.length === 0 ? (
+          {loading ? <div className="acn-empty">Carregando...</div> : vendoComercial ? (
+            <TabelaAguardandoComercial linhas={comercialNaBusca} erro={noComercial.erro} currentUser={currentUser} />
+          ) : opls.length === 0 ? (
             <div className="acn-empty">Nenhuma OP em triagem PCP.</div>
           ) : (
             <table className="acn-tabela acn-densa">
