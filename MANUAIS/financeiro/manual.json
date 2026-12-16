@@ -4,8 +4,9 @@
   "titulo": "Manual do Financeiro",
   "descricao": "Para quem cuida do Financeiro: contas a pagar (conta bancária, programar, aprovar, dar baixa com comprovante, conta sem nota, contas fixas e previsão dos pedidos), pendências, pagamentos de terceiros, conciliação bancária, centros de custo, notas de entrada, demandas e tarefas.",
   "ordem": 7,
-  "atualizadoEm": "2026-12-14",
+  "atualizadoEm": "2026-12-15",
   "mudancas": [
+    { "data": "2026-12-15", "texto": "Contas a pagar: dar baixa em vários títulos aprovados de uma vez; o comprovante e a nota anexados no cartão do pagamento de terceiro aparecem no título, e o comprovante já vem escolhido na baixa; em Registrar como já pago, o motivo virou uma observação opcional." },
     { "data": "2026-12-14", "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova." },
     {
       "data": "2026-12-14",
