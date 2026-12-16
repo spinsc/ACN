@@ -29,6 +29,12 @@ const defeitos = [
   ['configuradas sem olhar a BOM', "return s.statusGeral === 'Em Espera PCP' && s.bomLiberada;", "return s.statusGeral === 'Em Espera PCP';"],
   ['devolvida que já seguiu conta', "return s.devolvida && (s.statusGeral === 'Em Espera PCP' || s.statusGeral === 'Devolvida PCP');", 'return s.devolvida;'],
   ['filtro desconhecido passa tudo', "default: return false;", "default: return true;"],
+  ['"Outro" com detalhe curto passa', "codigo === 'outro' && obs.trim().length < 3", "codigo === 'outro' && obs.trim().length < 1"],
+  ['grava sem escolher o motivo', "if (!codigo) return 'Escolha o motivo.';", ""],
+  ['"Outro" mostra o rótulo em vez do que foi escrito', "if (codigo === 'outro') return detalhe || 'Outro';", ""],
+  ['motivo no kit em separação', "ETAPAS_COM_MOTIVO_DO_PCP = ['Em Espera PCP',", "ETAPAS_COM_MOTIVO_DO_PCP = ['Aguardando Almox', 'Em Espera PCP',"],
+  ['BOM por/em com BOM não liberada', "if (o.status_bom !== 'BOM Liberado') return null;", ""],
+  ['a data mostrada é a primeira e não a última', "diaDe(o.bom_liberada_em || o.data_liberacao_bom)", "diaDe(o.data_liberacao_bom)"],
   ['ordem qualquer aceita no endereço', 'ORDENS_DO_PCP.some((o) => o.id === v)', 'v.length > 0'],
 ];
 

@@ -353,6 +353,9 @@ export type Database = {
       }
       oples: {
         Row: {
+          bom_liberada_em: string | null
+          pcp_motivo_obs: string | null
+          pcp_motivo_espera: string | null
           almox_falta_material: string | null
           almox_horas_na_fila: number | null
           almox_motivo_espera: string | null
@@ -640,6 +643,9 @@ export type Database = {
           | "op_saida_conjunta_motivo"
           | "op_valor_congelado"
         Insert: {
+          bom_liberada_em?: string | null
+          pcp_motivo_obs?: string | null
+          pcp_motivo_espera?: string | null
           almox_falta_material?: string | null
           almox_horas_na_fila?: number | null
           almox_motivo_espera?: string | null
@@ -914,6 +920,9 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
+          bom_liberada_em?: string | null
+          pcp_motivo_obs?: string | null
+          pcp_motivo_espera?: string | null
           almox_falta_material?: string | null
           almox_horas_na_fila?: number | null
           almox_motivo_espera?: string | null

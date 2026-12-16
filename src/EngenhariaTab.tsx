@@ -375,6 +375,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
       obs_liberacao_bom: obsBom,
       bom_itens: bom,
       data_liberacao_bom: agora,
+      usuario_liberacao_bom: currentUser?.nome || null, bom_liberada_em: agora,   // 15/12/2026 (PCP 1.7)
       tempo_engenharia_horas: tempo,
       pausado: false, data_pausa: null, tempo_pausado_horas: 0,
     }).eq('id', opl.id);
@@ -518,6 +519,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
           obs_liberacao_bom: obsBomLote,
           bom_itens: bom,
           data_liberacao_bom: agora,
+          usuario_liberacao_bom: currentUser?.nome || null, bom_liberada_em: agora,   // 15/12/2026 (PCP 1.7)
           tempo_engenharia_horas: tempo,
           responsavel_engenharia: opl.responsavel_engenharia || currentUser?.nome,
           data_inicio_engenharia: opl.data_inicio_engenharia || agora,

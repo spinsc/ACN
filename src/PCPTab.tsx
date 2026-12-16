@@ -15,6 +15,7 @@ import { tempoDoPcp } from './RelogioDoPcp';
 import {   // Onda 1 do PCP (15/12/2026): a fila por prazo, o tempo no PCP, o carro na linha e os filtros
   FILTROS_DO_PCP, ORDENS_DO_PCP, ehFiltroDoPcp, ehOrdemDoPcp, passaNoFiltroDoPcp, ordenarTriagem, prazoMaisApertado, maiorTempoNoPcp,
   horasNoPcp, textoNoPcp, tomNoPcp, textoDoCarro, carroJaDeviaTerChegado, type SinaisDoPcp,
+  MOTIVOS_DE_ESPERA_DO_PCP, textoDoMotivoDoPcp, erroDoMotivoDoPcp, podeMarcarMotivo, textoDaBom,
 } from './PcpFila';
 import { situacaoDoPrazo } from './AlmoxFila';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
@@ -35,7 +36,7 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { MenuAcoes, Botao, Faixa, Selo, Chips, diaBR, hojeISO, type Familia } from './Interface';
 import Icone from './Icone';
 import {
-  mdiClipboardTextOutline, mdiCogOutline, mdiCancel, mdiPackageVariantClosed, mdiWrenchOutline, mdiToolboxOutline, mdiTrayArrowUp, mdiEyeOutline, mdiPlus, mdiArrowULeftTop, mdiLinkVariant, mdiFactory, mdiChevronUp, mdiChevronDown, mdiCheckCircleOutline, mdiCheckboxMarkedOutline, mdiCheckboxBlankOutline,
+  mdiClipboardTextOutline, mdiCogOutline, mdiCancel, mdiPackageVariantClosed, mdiWrenchOutline, mdiToolboxOutline, mdiTrayArrowUp, mdiEyeOutline, mdiPlus, mdiArrowULeftTop, mdiLinkVariant, mdiFactory, mdiChevronUp, mdiChevronDown, mdiCheckCircleOutline, mdiCheckboxMarkedOutline, mdiCheckboxBlankOutline, mdiClockOutline,
 } from '@mdi/js';
 import { reservarParaOp, textoPedidosDaReserva, textoFalhasDosPedidos } from './Estoque';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -112,6 +113,14 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // mesmo padrão usado nas outras telas de OP (ver AuditSystem.tsx).
   const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o) => o.id), currentUser);
   const [modalDevolver, setModalDevolver] = useState<Opl | null>(null);
+  // 15/12/2026 (Onda 1.7): por que a OP está parada no PCP (uma OP, ou as unidades do lote que estão com o PCP)
+  const [modalMotivo, setModalMotivo] = useState<{ ops: Opl[]; titulo: string } | null>(null);
+  const [motivoCod, setMotivoCod] = useState('');
+  const [motivoObs, setMotivoObs] = useState('');
+  const abrirMotivo = (ops: Opl[], titulo: string) => {
+    const atual = ops.find(o => o.pcp_motivo_espera);
+    setMotivoCod(atual?.pcp_motivo_espera || ''); setMotivoObs(atual?.pcp_motivo_obs || ''); setModalMotivo({ ops, titulo });
+  };
   const [modalVer, setModalVer] = useState<Opl | null>(null);
   // Etapa 18b (13/10/2026): o PCP passa a configurar a OP (estrutura, perguntas do carro e BOM) e a pedir a liberação parcial da Serralheria —
   // antes eram janelas da Engenharia (decisão do usuário em 12/10/2026: a OP cai direto no PCP)
@@ -319,6 +328,28 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   // Onda 0 do PCP (15/12/2026), item 0.1: toda liberação só vale se a OP AINDA está na etapa que a tela mostrava e a linha devolvida é conferida (PcpSeguroDados.ts). Antes a tela dizia
   // "liberada", reservava estoque e abria pedido mesmo quando outra pessoa já tinha movido, cancelado ou excluído a OP (o banco responde "ok, 0 linhas").
+  // 1.7: o motivo vale para a etapa atual (o banco apaga quando a OP muda); a gravação só vale se a OP ainda está na etapa que a tela mostrava, e cada escolha fica no histórico
+  const salvarMotivo = umaVez('motivo', async (codigo: string | null) => {
+    const ops = modalMotivo?.ops || [];
+    const obs = motivoObs.trim();
+    if (codigo !== null) { const erro = erroDoMotivoDoPcp(codigo, obs); if (erro) { mostrarAviso(erro, 'erro'); return; } }
+    const texto = textoDoMotivoDoPcp(codigo, obs);
+    for (const o of ops) {
+      const novo = { pcp_motivo_espera: codigo, pcp_motivo_obs: codigo === null ? null : obs || null };
+      const r = await gravarSeAindaEstiver(o, 'status_geral', o.status_geral, novo);
+      if (r.resultado !== 'gravou') { avisarFalhaDaGravacao(r, o, `gravar o motivo da OP ${o.opl}`); setModalMotivo(null); return; }
+      logChange({ module: 'pcp', entityType: 'oples', entityId: o.id, changeType: 'UPDATE',
+        oldRow: { pcp_motivo_espera: o.pcp_motivo_espera, pcp_motivo_obs: o.pcp_motivo_obs }, newRow: novo, user: currentUser });
+      await avisarHistorico([{
+        opl_id: o.id, numero_opl: o.opl, setor: 'PCP',
+        evento: codigo === null ? 'Motivo da espera no PCP retirado' : `Motivo da espera no PCP: ${texto}`,
+        status_anterior: o.status_geral, status_novo: o.status_geral, usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
+      }], `O motivo da OP ${o.opl} foi gravado`);
+    }
+    setModalMotivo(null);
+    fetchAll(true);
+  });
+
   const liberarProducao = async (opl: Opl) => {
     if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
@@ -870,6 +901,10 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                             <Selo familia="info" ponto={false} title="Pedido de desenvolvimento aberto na Engenharia: a OP segue, o kit sai com pendência">Desenv. pedido</Selo>
                           )}
                         </div>
+                        {textoDoMotivoDoPcp(o.pcp_motivo_espera, o.pcp_motivo_obs) && (
+                          <div className="acn-pcp-motivo" data-teste="motivo"><Selo familia="atencao" ponto={false}>Espera: {textoDoMotivoDoPcp(o.pcp_motivo_espera, o.pcp_motivo_obs)}</Selo></div>
+                        )}
+                        {textoDaBom(o) && <div className="acn-pcp-bom acn-fraco" data-teste="bom-por">{textoDaBom(o)}</div>}
                         {o.obs_almox && <div className="acn-txt-erro acn-pcp-obs">{o.obs_almox}</div>}
                         <DevolucaoDaOp resumo={devolucoes.get(String(o.id))} mostrarMotivo={o.status_geral === 'Em Espera PCP' || o.status_geral === 'Devolvida PCP'} />
                       </td>
@@ -911,6 +946,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                           )}
                           <MenuAcoes rotulo="Mais ações da OP" itens={[
                             { rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) },
+                            { rotulo: 'Motivo da espera', icone: mdiClockOutline, titulo: 'Por que a OP está parada no PCP (aparece na fila e no histórico)',
+                              onClick: () => abrirMotivo([o], `OP ${o.opl}`), oculto: !podeMarcarMotivo(o) },
                             { rotulo: 'Nova demanda para esta OP', icone: mdiPlus, onClick: () => setPendingVinculoOP({ tipo:'op', id:String(o.id), descricao:`${o.opl} — ${o.cliente_nome||o.modelo||''}`.replace(/ — $/, '') }) },
                             { rotulo: 'Solicitar desenvolvimento à Engenharia', icone: mdiCogOutline, titulo: 'Item que nunca foi adaptado e precisa de projeto: pede à Engenharia, com esta OP anexada',
                               onClick: () => setModalDesenv({ ops: [o] }) },
@@ -962,6 +999,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                               {qtdProntoEmbalagem > 0 && <Selo familia="ok" ponto={false}>{qtdProntoEmbalagem} prontas p/ Embalagem</Selo>}
                               {qtdOutros > 0 && <Selo familia="erro" ponto={false}>{qtdOutros} devolvida/retrabalho</Selo>}
                               {qtdDevolvidas > 0 && <Selo familia="erro" ponto={false} title="Unidades que já voltaram ao PCP alguma vez: abra o lote para ver o motivo de cada uma">{qtdDevolvidas} já devolvida(s)</Selo>}
+                              {irmaos.filter(o => o.pcp_motivo_espera).length > 0 && <Selo familia="atencao" ponto={false} title="Abra o lote para ver o motivo de cada uma">{irmaos.filter(o => o.pcp_motivo_espera).length} com motivo de espera</Selo>}
                             </div>
                             {/* 16/11/2026 (pedido do usuário): "Ver N unidades" sai da coluna das Ações, que fica só com os botões de decisão, e fica sob os selos, que tinham espaço de sobra */}
                             <div className="acn-pcp-lote-ver">
@@ -998,6 +1036,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                 </Botao>
                               )}
                               <MenuAcoes rotulo="Mais ações do lote" itens={[
+                                { rotulo: 'Motivo da espera', icone: mdiClockOutline, titulo: 'Por que as unidades que estão com o PCP estão paradas',
+                                  onClick: () => abrirMotivo(irmaos.filter(podeMarcarMotivo), `lote ${base}`), oculto: !irmaos.some(podeMarcarMotivo) },
                                 { rotulo: 'Resumo do lote', icone: mdiClipboardTextOutline, titulo: 'Resumo do lote como uma coisa só: etapas, valores e itens vendidos', onClick: () => setResumoLote({ base, irmaos }) },
                               ]} />
                             </div>
@@ -1307,6 +1347,32 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       <DemandaFooter setor="PCP" />
 
       {modalVer && <OplDetalheModal opl={modalVer} onClose={()=>setModalVer(null)} currentUser={currentUser} />}
+      {modalMotivo && (
+        <div className="modal-overlay">
+          <div className="modal-box acn-modal-cadastro" role="dialog" aria-label="Motivo da espera">
+            <div className="acn-modal-cab"><span className="modal-title">Motivo da espera — {modalMotivo.titulo}</span></div>
+            <div className="acn-modal-corpo acn-form-cheio">
+              <div className="form-group">
+                <label className="acn-label" htmlFor="pcp-motivo">Por que a OP está parada no PCP? *</label>
+                <select id="pcp-motivo" className="acn-input" value={motivoCod} onChange={e => setMotivoCod(e.target.value)}>
+                  <option value="">Escolha…</option>
+                  {MOTIVOS_DE_ESPERA_DO_PCP.map(m => <option key={m.id} value={m.id}>{m.rotulo}</option>)}
+                </select>
+              </div>
+              <div className="form-group">
+                <label className="acn-label" htmlFor="pcp-motivo-obs">{motivoCod === 'outro' ? 'O que está segurando a OP? *' : 'Detalhe (opcional)'}</label>
+                <input id="pcp-motivo-obs" className="acn-input" maxLength={200} value={motivoObs} onChange={e => setMotivoObs(e.target.value)} />
+              </div>
+              <p className="acn-ajuda">O motivo vale enquanto a OP está nesta etapa: ao seguir, ele sai sozinho.</p>
+            </div>
+            <div className="acn-modal-rodape">
+              <Botao variante="primario" onClick={() => { void salvarMotivo(motivoCod); }}>Salvar motivo</Botao>
+              {modalMotivo.ops.some(o => o.pcp_motivo_espera) && <Botao onClick={() => { void salvarMotivo(null); }}>Tirar o motivo</Botao>}
+              <Botao onClick={() => setModalMotivo(null)}>Cancelar</Botao>
+            </div>
+          </div>
+        </div>
+      )}
       {resumoLote && <ResumoLoteOpl currentUser={currentUser} base={resumoLote.base} irmaos={opls.filter(x => baseOplDe(x.opl) === resumoLote.base)} onClose={() => setResumoLote(null)} onAbrirUnidade={(u: Opl) => { setResumoLote(null); setModalVer(u); }} />}
 
       {/* MODAL DEVOLVER — OP ainda na triagem volta ao Comercial (faltam dados); OP que já passou pelo kiting volta ao Almoxarifado (refazer o kit).

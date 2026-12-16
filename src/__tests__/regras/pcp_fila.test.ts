@@ -2,7 +2,7 @@
 // (2 = segunda). Dia útil = 9,75 h (8h às 17h45).
 import { describe, expect, it } from 'vitest';
 import {
-  carroJaDeviaTerChegado, ehFiltroDoPcp, ehOrdemDoPcp, horasNoPcp, maiorTempoNoPcp, ordenarTriagem, passaNoFiltroDoPcp, prazoMaisApertado, textoDoCarro, textoNoPcp, tomNoPcp,
+  MOTIVOS_DE_ESPERA_DO_PCP, carroJaDeviaTerChegado, ehFiltroDoPcp, erroDoMotivoDoPcp, podeMarcarMotivo, textoDaBom, textoDoMotivoDoPcp, ehOrdemDoPcp, horasNoPcp, maiorTempoNoPcp, ordenarTriagem, passaNoFiltroDoPcp, prazoMaisApertado, textoDoCarro, textoNoPcp, tomNoPcp,
   type OpDaFilaDoPcp, type SinaisDoPcp,
 } from '../../PcpFila';
 
@@ -126,5 +126,40 @@ describe('os filtros', () => {
     expect(ehFiltroDoPcp('xyz')).toBe(false);
     expect(ehOrdemDoPcp('antigas')).toBe(true);
     expect(ehOrdemDoPcp('nova')).toBe(false);
+  });
+});
+
+describe('o motivo da espera', () => {
+  it('a lista fixa tem os quatro motivos e "Outro"', () => {
+    expect(MOTIVOS_DE_ESPERA_DO_PCP.map((m) => m.id)).toEqual(['carro', 'comercial', 'engenharia', 'material', 'outro']);
+  });
+  it('o texto: rótulo, com o detalhe; "Outro" mostra o que foi escrito', () => {
+    expect(textoDoMotivoDoPcp('carro', null)).toBe('Aguardando o carro');
+    expect(textoDoMotivoDoPcp('material', ' chicote ')).toBe('Aguardando material: chicote');
+    expect(textoDoMotivoDoPcp('outro', 'sem BOM do cliente')).toBe('sem BOM do cliente');
+    expect(textoDoMotivoDoPcp(null, 'x')).toBe('');
+  });
+  it('não grava sem escolher, nem "Outro" sem escrever', () => {
+    expect(erroDoMotivoDoPcp('', '')).not.toBe('');
+    expect(erroDoMotivoDoPcp('outro', 'ab')).not.toBe('');
+    expect(erroDoMotivoDoPcp('outro', ' ab ')).not.toBe('');
+    expect(erroDoMotivoDoPcp('outro', 'abc')).toBe('');
+    expect(erroDoMotivoDoPcp('carro', '')).toBe('');
+  });
+  it('só nas etapas em que o PCP espera', () => {
+    for (const s of ['Em Espera PCP', 'Devolvida PCP', 'Kit OK - Aguardando PCP', 'Retrabalho']) expect(podeMarcarMotivo({ status_geral: s })).toBe(true);
+    expect(podeMarcarMotivo({ status_geral: 'Aguardando Almox' })).toBe(false);
+  });
+});
+
+describe('BOM por/em', () => {
+  const liberada = { status_bom: 'BOM Liberado', data_liberacao_bom: '2030-12-01T12:00:00Z' };
+  it('quem e a última liberação valem sobre a primeira data', () => {
+    expect(textoDaBom({ ...liberada, usuario_liberacao_bom: 'ZZ Fulano', bom_liberada_em: '2030-12-05T12:00:00Z' })).toBe('BOM por ZZ Fulano em 05/12');
+  });
+  it('BOM antiga, sem quem, mostra a data; BOM não liberada não mostra nada', () => {
+    expect(textoDaBom(liberada)).toBe('BOM em 01/12');
+    expect(textoDaBom({ ...liberada, status_bom: null, usuario_liberacao_bom: 'ZZ' })).toBeNull();
+    expect(textoDaBom({ status_bom: 'BOM Liberado' })).toBeNull();
   });
 });

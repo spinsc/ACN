@@ -186,7 +186,7 @@ const conta = (txt, trecho) => txt.split(trecho).length - 1;
 t('PCPTab: nenhuma gravação da OP sem conferir a linha, nenhum alert(), e as ações do lote e da reposição com a trava', () => {
   const p = ler('PCPTab.tsx');
   assert.equal(conta(p, 'alert('), 0, 'os avisos usam mostrarAviso com o tom explícito');
-  assert.equal(conta(p, 'gravarSeAindaEstiver('), 7, 'produção, embalagem, embalagem em lote, kiting, kiting em lote, produção em lote e Serralheria');
+  assert.equal(conta(p, 'gravarSeAindaEstiver('), 8, 'produção, embalagem, embalagem em lote, kiting, kiting em lote, produção em lote, Serralheria e o motivo da espera (Onda 1.7)');
   assert.equal(conta(p, ".from('oples').update("), 1, 'a única gravação direta que sobra é a do aviso ao Almoxarifado, que já confere a pendência e a linha');
   assert.match(p, /\.in\('status_almox', PENDENCIAS_DO_KIT\)\.select\('id'\)/);
   for (const chave of ["'lote-producao-'", "'lote-embalagem-'", "'solicitacao-'", "'serralheria-'", "umaVez('kiting'"]) assert.ok(p.includes(chave), 'falta a trava: ' + chave);

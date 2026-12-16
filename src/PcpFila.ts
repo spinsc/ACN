@@ -143,3 +143,41 @@ export function passaNoFiltroDoPcp(filtro: string, s: SinaisDoPcp): boolean {
     default: return false;
   }
 }
+
+// ── O motivo da espera (Onda 1.7) ────────────────────────────────────────────
+// Lista fixa no padrão do Almoxarifado (item 3.2). O banco apaga o motivo quando a OP muda de etapa (gatilho oples_pcp_motivo_limpa).
+export const MOTIVOS_DE_ESPERA_DO_PCP = [
+  { id: 'carro', rotulo: 'Aguardando o carro' },
+  { id: 'comercial', rotulo: 'Aguardando o Comercial responder' },
+  { id: 'engenharia', rotulo: 'Aguardando a Engenharia' },
+  { id: 'material', rotulo: 'Aguardando material' },
+  { id: 'outro', rotulo: 'Outro (escreva)' },
+] as const;
+
+export function textoDoMotivoDoPcp(codigo: string | null | undefined, obs: string | null | undefined): string {
+  if (!codigo) return '';
+  const detalhe = String(obs || '').trim();
+  if (codigo === 'outro') return detalhe || 'Outro';
+  const rotulo = MOTIVOS_DE_ESPERA_DO_PCP.find((m) => m.id === codigo)?.rotulo || codigo;
+  return detalhe ? `${rotulo}: ${detalhe}` : rotulo;
+}
+/** '' quando pode gravar. */
+export function erroDoMotivoDoPcp(codigo: string, obs: string): string {
+  if (!codigo) return 'Escolha o motivo.';
+  if (codigo === 'outro' && obs.trim().length < 3) return 'Escreva o que está segurando a OP.';
+  return '';
+}
+/** O PCP espera nessas etapas (as outras estão com outro setor, e o banco apaga o motivo ao mudar). */
+export const ETAPAS_COM_MOTIVO_DO_PCP = ['Em Espera PCP', 'Devolvida PCP', 'Kit OK - Aguardando PCP', 'Retrabalho'];
+export const podeMarcarMotivo = (o: { opl?: string | null; status_geral?: string | null }): boolean => ETAPAS_COM_MOTIVO_DO_PCP.includes(String(o.status_geral));
+
+// ── "BOM por/em" (Onda 1.7) ─────────────────────────────────────────────────
+/** "BOM por Fulano em 12/12": quem e quando liberou por último (BOM antiga, sem isso, só a data). null sem BOM liberada. */
+export function textoDaBom(o: { opl?: string | null; status_bom?: string | null; usuario_liberacao_bom?: string | null; bom_liberada_em?: string | null; data_liberacao_bom?: string | null }): string | null {
+  if (o.status_bom !== 'BOM Liberado') return null;
+  const dia = diaDe(o.bom_liberada_em || o.data_liberacao_bom);
+  const data = dia ? ` em ${dia.slice(8, 10)}/${dia.slice(5, 7)}` : '';
+  const quem = String(o.usuario_liberacao_bom || '').trim();
+  if (!quem && !data) return null;
+  return `BOM${quem ? ` por ${quem}` : ''}${data}`;
+}

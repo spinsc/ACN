@@ -1464,6 +1464,9 @@ html body .modal-box.acn-modal-cadastro.acn-eng-bom { width: min(820px, 96vw); m
 .acn-pcp-carro { margin-top: 2px; font-size: 12px; }
 .acn-pcp-obs { margin-top: 4px; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
 .acn-pcp-situacao { min-width: 160px; }
+.acn-pcp-motivo { margin-top: 4px; }
+.acn-pcp-motivo > * { white-space: normal; }
+.acn-pcp-bom { margin-top: 4px; font-size: 12px; }
 .acn-pcp-prazo, .acn-pcp-tempo { white-space: nowrap; }
 /* o atalho de cada bloco: âmbar quando há ação do PCP, cinza quando só acompanha (a família vem do data-acn-familia) */
 .acn-pcp-chip { display: flex; align-items: center; gap: 8px; padding: 6px 12px; text-align: left; cursor: pointer; color: var(--acn-text); background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r3); }
