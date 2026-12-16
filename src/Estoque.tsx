@@ -25,6 +25,7 @@ import { CelulaDoLocal } from './LocalDeEstoqueTela';   // 14/12/2026
 import { ModalCargaDeSaldo } from './CargaDeSaldoTela';   // 14/12/2026
 import { ModalListaDeContagem } from './ListaDeContagemTela';   // 14/12/2026
 import { ModalReservas } from './ReservasAbertasTela';   // 14/12/2026
+import { ModalRetiradasPorSetor } from './RetiradasPorSetorTela';   // 16/12/2026
 import { useColaboradores } from './ColaboradorSelect';
 import { centroSugerido, faltaNaRetirada, nomeDeQuemRetirou, CODIGO_USO_GERAL, OUTRA_PESSOA } from './RetiradaDeBalcao';   // 14/12/2026
 import { ehAdminOuGerente } from './utils/permissoes';
@@ -113,6 +114,17 @@ export async function reposicaoEmAberto(item: ItemCadastro, op?: Opl | null): Pr
     return { caminho: 'compra', referencia: compras[0].numero_pedido, status: compras[0].status_compra };
   }
 
+  // 16/12/2026: o pedido feito por uma PESSOA para a OP ("Pedir este item" no kit, ou a solicitação de compra ligada à OP) também é material a caminho dela
+  if (op?.id) {
+    const { data: daOp, error: erroDaOp } = await supabase.from('pcp_pedidos_compra')
+      .select('numero_pedido,status_compra')
+      .eq('vinculo_tipo', 'op').eq('vinculo_id', String(op.id))
+      .contains('itens', JSON.stringify([{ item_id: String(item.id) }]))
+      .not('status_compra', 'in', `(${COMPRA_ENCERRADA.map(s => `"${s}"`).join(',')})`);
+    if (erroDaOp) return { erro: `não foi possível conferir as compras da OP (${erroDaOp.message})` };
+    if (daOp?.length) return { caminho: 'compra', referencia: daOp[0].numero_pedido, status: daOp[0].status_compra };
+  }
+
   let qf = supabase.from('demandas_setoriais')
     .select('id,numero_demanda,status,setor_destino')
     .eq('item_id', String(item.id))
@@ -134,12 +146,13 @@ export async function reposicaoEmAberto(item: ItemCadastro, op?: Opl | null): Pr
  * de uma OP específica. Quando a Etapa 4 do plano chegar, a falta provocada por
  * uma OP vai nascer amarrada a ela.
  */
-async function abrirFabricacaoReposicao({ item, quantidade, saldo, reservado, disponivel, op, jaPedido, currentUser }: { item: ItemCadastro; quantidade: number; saldo?: Qtd; reservado?: Qtd; disponivel?: Qtd; op?: Opl | null; jaPedido?: Qtd; currentUser?: UsuarioLogado | null }) {
+// `manual` (16/12/2026): a mesma demanda, pedida por uma pessoa na separação do kit (PedirItemDoKitDados.ts), com o motivo dela no lugar da conta do estoque
+export async function abrirFabricacaoReposicao({ item, quantidade, saldo, reservado, disponivel, op, jaPedido, currentUser, manual }: { item: ItemCadastro; quantidade: number; saldo?: Qtd; reservado?: Qtd; disponivel?: Qtd; op?: Opl | null; jaPedido?: Qtd; currentUser?: UsuarioLogado | null; manual?: { motivo: string } }) {
   const agora = new Date().toISOString();
   const texto = `${op ? `FALTA PARA A OP ${op.opl}` : 'Reposição de estoque'} — ${item.nome}${item.codigo ? ` (${item.codigo})` : ''}`;
-  const porque = motivoDaReposicao({ item, saldo, reservado, disponivel, op, jaPedido });
+  const porque = manual ? manual.motivo : motivoDaReposicao({ item, saldo, reservado, disponivel, op, jaPedido });
   const { data, error } = await supabase.from('demandas_setoriais').insert([{
-    setor_destino: item.setor_fabricante!, setor_origem: 'Estoque (automático)',
+    setor_destino: item.setor_fabricante!, setor_origem: manual ? 'Almoxarifado' : 'Estoque (automático)',
     tipo_solicitacao: op ? 'falta_op' : 'reposicao_estoque', item_id: item.id,
     descricao: `${texto}\n${porque}`, quantidade, unidade: item.unidade || 'un',
     status: 'Pendente', criado_por: currentUser?.email, criado_por_nome: currentUser?.nome,
@@ -147,7 +160,7 @@ async function abrirFabricacaoReposicao({ item, quantidade, saldo, reservado, di
     // a OP que provocou a falta fica amarrada: quem vai fabricar precisa saber
     // que tem carro esperando, e não é só reposição de prateleira
     ...(op ? { opl_id: op.id, numero_opl: op.opl } : {}),
-    logs_demanda: [{ texto: `${porque} Demanda aberta automaticamente pelo controle de estoque — ninguém digitou.`,
+    logs_demanda: [{ texto: manual ? `${porque} Pedido na separação do kit.` : `${porque} Demanda aberta automaticamente pelo controle de estoque — ninguém digitou.`,
                      usuario: currentUser?.nome, hora: agora }],
   }]).select('id,numero_demanda').single();
   if (error) return { erro: error.message };
@@ -624,9 +637,15 @@ export async function quantidadeJaPedidaParaOps(item: ItemCadastro) {
     .select('itens').eq('vinculo_tipo', 'estoque').eq('vinculo_id', String(item.id)).not('opl', 'is', null)
     .not('status_compra', 'in', `(${COMPRA_ENCERRADA.map(s => `"${s}"`).join(',')})`);
   if (erroCompras) return { erro: `não foi possível conferir as compras em aberto (${erroCompras.message})` };
+  // 16/12/2026: o que uma pessoa pediu para uma OP (ligado à OP, não ao item) também conta; só as linhas deste item
+  const { data: pedidasNasOps, error: erroNasOps } = await supabase.from('pcp_pedidos_compra')
+    .select('itens').eq('vinculo_tipo', 'op').contains('itens', JSON.stringify([{ item_id: String(item.id) }]))
+    .not('status_compra', 'in', `(${COMPRA_ENCERRADA.map(s => `"${s}"`).join(',')})`);
+  if (erroNasOps) return { erro: `não foi possível conferir as compras das OPs (${erroNasOps.message})` };
   const deFab = (fab || []).reduce((t: number, d) => t + num(d.quantidade), 0);
   const deCompra = (compras || []).reduce((t: number, c) => t + (Array.isArray(c.itens) ? c.itens.reduce((u: number, i) => u + num(i?.quantidade), 0) : 0), 0);
-  return { total: deFab + deCompra };
+  const deOps = (pedidasNasOps || []).reduce((t: number, c) => t + (Array.isArray(c.itens) ? (c.itens as { item_id?: string; quantidade?: unknown }[]).filter(i => i?.item_id === String(item.id)).reduce((u: number, i) => u + num(i.quantidade), 0) : 0), 0);
+  return { total: deFab + deCompra + deOps };
 }
 
 /**
@@ -2192,6 +2211,7 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
   const [carregandoPlanilha, setCarregandoPlanilha] = useState(false);
   const [listandoContagem, setListandoContagem] = useState(false);
   const [vendoReservas, setVendoReservas] = useState(false);
+  const [vendoRetiradas, setVendoRetiradas] = useState(false);
   const [varrendo, setVarrendo] = useState(false);
   const [definindo, setDefinindo] = useState<ItemCadastro | null>(null);   // item ajustando mínimo/ideal
   const [formLimites, setFormLimites] = useState({ minimo: '', ideal: '' });
@@ -2355,6 +2375,10 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
           <Botao className="acn-est-b acn-est-pe-categorias" onClick={e => { e.stopPropagation(); setVendoReservas(true); }}
             title="O que cada OP está segurando, e as reservas presas">
             📌 Reservas
+          </Botao>
+          <Botao className="acn-est-b acn-est-pe-categorias" onClick={e => { e.stopPropagation(); setVendoRetiradas(true); }}
+            title="O que saiu no balcão, somado por centro de custo e por item">
+            📊 Retiradas por setor
           </Botao>
           {pode && (
             <Botao className="acn-est-b acn-est-pe-categorias" onClick={e => { e.stopPropagation(); setListandoContagem(true); }}
@@ -2579,6 +2603,7 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
         )}
       </div>
 
+      {vendoRetiradas && <ModalRetiradasPorSetor onClose={() => setVendoRetiradas(false)} />}
       {vendoReservas && (
         <ModalReservas currentUser={currentUser} pode={pode} onClose={() => setVendoReservas(false)} onMudou={recarregar} />
       )}

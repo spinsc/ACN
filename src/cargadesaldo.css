@@ -17,3 +17,16 @@ html body .modal-box.acn-modal-cadastro.acn-carga-jan.acn-contagem-jan { width: 
 .acn-contagem-local::placeholder { text-transform: none; }
 /* as tabelas não encolhem dentro da coluna da janela */
 .acn-carga-jan .acn-rolagem { flex-shrink: 0; }
+
+/* Retiradas por setor (16/12/2026) */
+.acn-ret-filtro { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+.acn-ret-datas { display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 13px; }
+.acn-ret-datas label { display: inline-flex; align-items: center; gap: 6px; }
+.acn-ret-destino { border: 1px solid var(--acn-line); border-radius: var(--acn-r2); }
+.acn-ret-destino.sem { border-color: var(--acn-bad); }
+html body .acn-ret-cab:not(#acn) { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; width: 100%; padding: 10px 12px; border: 0; background: transparent; color: var(--acn-text); font: 600 13px var(--acn-font); text-align: left; white-space: normal; cursor: pointer; }
+.acn-ret-seta { width: 12px; }
+.acn-ret-rotulo { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.acn-ret-conta { font-weight: 400; font-size: 12px; color: var(--acn-muted); }
+.acn-ret-destino .acn-rolagem, .acn-ret-pessoas { margin: 0 12px 10px; }
+.acn-ret-pessoas { font-size: 12px; color: var(--acn-muted); }

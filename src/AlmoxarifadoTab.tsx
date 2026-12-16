@@ -21,6 +21,9 @@ import { ModalKitingLoteEnvio } from './KitingLoteEnvio';
 import { loteTemEnvioEProducao, ehUnidadeDeEnvio } from './FluxoMisto';
 import { SeloFluxosDoLote } from './FluxoMistoTela';
 import { ConferenciaKit, conferenciaInicial, validarConferencia, divergencias, resumoDivergencias, registroConferencia, textoDosSeriais, seriaisOutrosDaOp } from './OpItens';
+import { JanelaDePedirItem } from './PedirItemDoKitTela';
+import { lerPedidosDoKit, type PedidosDoKit } from './PedirItemDoKitDados';
+import { pedidoAbertoDoItem, type LinhaDoKit } from './PedirItemDoKit';
 import { indicePendencias, travaKit100, travaRecebimento, textoFaltando, ChecklistPendencias, frasePendenciasNaoLidas } from './OpPendencias';
 import { confirmar, mostrarAviso, pedirTexto } from './Feedback';
 import { CampoTelefone } from './CampoTelefone';
@@ -215,6 +218,10 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // 5.5 (14/12/2026): "Contar agora" na linha sem saldo do kit (mantém a trava do Kit 100% sem parar o chão); o Telecom não tem estoque
   const [contandoNoKit, setContandoNoKit] = useState<{ linha: ItemE; opl: Opl } | null>(null);
   const podeContar = !doTelecom && podeGerirEstoque(currentUser);
+  // 16/12/2026 (plano 2.1): "Pedir este item" na separação. O que já foi pedido desta OP é lido ao abrir o kit (o botão vira "já pedido"); a gravação confere de novo
+  const [pedindoNoKit, setPedindoNoKit] = useState<{ linha: LinhaDoKit; opl: Opl } | null>(null);
+  const [pedidosDoKit, setPedidosDoKit] = useState<(PedidosDoKit & { opId: string }) | null>(null);
+  const carregarPedidosDoKit = async (op: Opl) => { const r = await lerPedidosDoKit(op); setPedidosDoKit({ ...r, opId: String(op.id) }); };
   const [salvandoSeparacao, setSalvandoSeparacao] = useState(false);
   const [modalDevolver, setModalDevolver] = useState<Opl | null>(null);
   // Solicitação de reposição de estoque (nova) — pedido de compra/fabricação
@@ -1225,6 +1232,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     setSeriaisKitForm(seriaisOutrosDaOp(opl));   // o serial de cada item volta na própria linha da conferência; aqui só os "outros" (e o texto antigo das OPs de uma caixa só)
     retratoKit.current = retratoDaConferencia(linhas, seriaisOutrosDaOp(opl));
     setModalSeriais({ ...opl, _pendenciaSanada: pendenciaSanada });
+    setPedidosDoKit(null);
+    if (!doTelecom && linhas.length) void carregarPedidosDoKit(opl);
     if (linhas.length) setSaldosKit(await saldosDoKit({ opl, linhas }));
   };
 
@@ -2585,7 +2594,12 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
                 </div>
               )}
               <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={doTelecom} comSerial opl={modalSeriais} setor={setor} mostrarFaltas={tentouConfirmar}
-                onContar={podeContar ? linha => setContandoNoKit({ linha, opl: modalSeriais! }) : undefined} />
+                onContar={podeContar ? linha => setContandoNoKit({ linha, opl: modalSeriais! }) : undefined}
+                onPedir={doTelecom ? undefined : (linha) => setPedindoNoKit({ linha, opl: modalSeriais! })}
+                pedidoDaLinha={pedidosDoKit && pedidosDoKit.opId === String(modalSeriais.id) ? (l) => pedidoAbertoDoItem(l, { pedidos: pedidosDoKit.pedidos, demandas: pedidosDoKit.demandas, opId: pedidosDoKit.opId, opl: String(modalSeriais!.opl || '') }) : undefined} />
+              {!doTelecom && pedidosDoKit?.opId === String(modalSeriais.id) && pedidosDoKit.erro && (
+                <div className="acn-ajuda">Não foi possível conferir o que já foi pedido desta OP ({pedidosDoKit.erro}). Ao pedir, o sistema confere de novo.</div>
+              )}
               <ChecklistPendencias op={modalSeriais} vinculos={pendenciasDe(modalSeriais).map((p: ItemE) => ({ ...p, grupo: 'demanda' }))}
                 modo="almox" currentUser={currentUser}
                 onMudou={(novo: ItemE) => setModalSeriais((m) => ({ ...m!, pendencias_kit: novo }))} />
@@ -2613,6 +2627,20 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
             </div>
           </div>
         </div>
+      )}
+
+      {pedindoNoKit && (
+        <JanelaDePedirItem op={pedindoNoKit.opl} linha={pedindoNoKit.linha} usuario={currentUser}
+          onFechar={() => setPedindoNoKit(null)}
+          onPedido={(r) => {
+            const { opl } = pedindoNoKit;
+            setPedindoNoKit(null);
+            mostrarAviso(r.setor ? `Demanda ${r.referencia} aberta para o setor ${r.setor}; a OP ${opl.opl} passa a esperar o material.` : `Pedido ${r.referencia} aberto no Compras; a OP ${opl.opl} passa a esperar o material.`, 'ok');
+            if (r.avisoFalhou) mostrarAviso(`O pedido saiu, mas o PCP e o Compras NÃO foram avisados: ${r.avisoFalhou}`, 'erro');
+            else if (r.semAndamento) mostrarAviso(`O aviso saiu, mas o andamento da OP ${opl.opl} não foi gravado (${r.semAndamento}).`, 'erro');
+            void carregarPedidosDoKit(opl);
+            fetchAll(true);
+          }} />
       )}
 
       {contandoNoKit && (

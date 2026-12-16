@@ -7,6 +7,7 @@
 
 **Publicado em 16/12**, com o OK do Matheus:
 
+- **Almoxarifado, as duas sobras** (este commit; só telas, sem mudança no banco): **"Pedir este item"** na linha que falta do kit (vai ao Compras ligado à OP, com prazo e prioridade "OP parada", ou ao setor que fabrica; avisa PCP e Compras) e **"Retiradas por setor"** no painel do estoque (somado por centro de custo e item, só quantidade, com planilha). O pedido automático da falta passou a enxergar o que uma pessoa pediu para a OP, para não comprar duas vezes. Testado só com dados inventados; **ninguém usou no site com dado real.**
 - **Almoxarifado, item 6.4** (`ea38a660`; SQL aplicado no banco em 16/12): o extrato e o saldo do estoque só mudam pela função do banco. Quem entrou não altera, apaga nem lança linha no extrato, e não grava o saldo direto no cadastro. 15 conferências no ensaio (desfeito) e conferência curta depois de aplicar.
 - **PCP, Onda 1** (`PLANO_PCP.md`, itens 1.1 a 1.7; merge `1b2c0f20`):
   - `07a2c312` triagem por prazo (vencidas primeiro, "mais antigas no PCP", filtros e ordem no endereço, 8 colunas, busca com "/").
@@ -29,6 +30,7 @@
 
 - **PCP, Onda 1 publicada:** olhar no site a triagem do PCP e o número no menu, e o aviso às 8h no painel Avisos (vai ao responsável do PCP e a quem tem a aba).
 - **Decisões do PCP que foram tomadas sem ele, a confirmar:** a lista dos motivos de espera (aguardando o carro, o Comercial, a Engenharia, material, outro); o limite do aviso (48 h úteis, um por dia útil); o filtro de partida "Todas"; "mais antigas" sem contar o tempo na fila do Almoxarifado; chassi e placa só cobrados depois da chegada prevista.
+- **Almoxarifado (feito sem perguntar, a pedido dele; confirmar):** o botão "Pedir" fica só na janela de kit do Almoxarifado (não na de embalar nem no Telecom); o pedido vira pendência da OP; item fabricado aqui vai ao setor; "Retiradas por setor" não mostra dinheiro. Olhar no site: um "Pedir" num kit de verdade e a janela de retiradas.
 - **Contas a pagar:** avisar a Bruna e conferir com ela a primeira baixa em vários títulos, inclusive o comprovante que vem do cartão.
 - **Retiradas (4.6):** olhar em Logística › Fretes › Retiradas; venda composta e foto da retirada não foram exercitadas na tela.
 - **4.5:** depois que a transportadora é escolhida, a data da OP deixa de valer como "entrega prevista" do frete; se quiser a data da OP de volta, pedir.
@@ -60,4 +62,4 @@
 - **Numeração dos títulos:** ensaios desfeitos gastaram números `TP-`; o próximo salta de TP-00319 para perto de TP-00345.
 - **Estoque protegido (16/12):** gravar o saldo ou o extrato por fora da função é recusado, inclusive pelo "Painel de dados" do Admin; correção de saldo se faz por Contar. Desfazer: `supabase/sql/estoque_protege_extrato_reverter.sql`.
 - **Prazo:** "Registrar como já pago" (Financeiro) deixa de valer em 31/12/2026.
-- **Deploy:** o da Onda 1 do PCP sai com este commit; conferir com `gh run list --branch main --limit 2`.
+- **Deploy:** as duas sobras do Almoxarifado saem com este commit; conferir com `gh run list --branch main --limit 2`.
