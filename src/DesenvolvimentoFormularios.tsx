@@ -703,7 +703,8 @@ function EditorCatalogo({ demanda, inicial, onSalvar, onCancelar, ocupado }: Pro
   const [leituraVeiculos, setLeituraVeiculos] = useState(0);
   useEffect(() => {
     let vivo = true;
-    itensAtivosDoCatalogo('id,codigo,nome').then(l => { if (vivo) setItens(l); });
+    itensAtivosDoCatalogo('id,codigo,nome').then(l => { if (vivo) setItens(l); })
+      .catch((e: unknown) => { if (vivo) mostrarAviso(`Não foi possível carregar a lista de itens: ${e instanceof Error ? e.message : String(e)}.`, 'erro'); });
     return () => { vivo = false; };
   }, []);
   // 12e103 (7.x, 01/12/2026): a leitura recusada virava "lista vazia" calada (a pessoa achava que não havia veículo cadastrado); agora diz que não leu e deixa tentar de novo

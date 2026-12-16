@@ -20,7 +20,7 @@ const base = { cliente_nome: 'ZZTESTE Cliente', faturamento_empresa: 'ACN', quan
   status_bom: 'BOM Liberado', bom_itens: BOM, frete_responsavel: 'CIF', destino_cep: '88701-402', destino_cidade: 'Tubarão', destino_uf: 'SC', itens_vendidos: [{ nome: 'ITEM DE TESTE', quantidade: 1 }],
   criado_em: '2026-12-01T12:00:00Z', data_entrada: '2026-12-01T12:00:00Z', data_chegada_pcp: '2026-12-01T12:00:00Z', data_prevista_entrega: '2026-12-30', modelo: 'ZZ MODELO', chassi: null, placa: null };
 const op = (n, extra) => ({ ...base, id: uuid(n), opl: 'A99' + n + '.2612', opl_norm: 'a99' + n + '.2612', ...extra });
-const OP_KIT = op(41, { status_geral: 'Kit OK - Aguardando PCP', status_almox: 'Kit OK' });
+const OP_KIT = op(41, { status_geral: 'Kit OK - Aguardando PCP', status_almox: 'Kit OK', veiculo_chegou_em: '2026-12-14T12:00:00Z' });   // carro anotado: sem isso a conferência da liberação (5.1) pergunta antes (teste_pcp_liberar.cjs)
 const OP_NOVA = op(42);
 const OP_DEV = op(43, { status_geral: 'Devolvida PCP', status_almox: 'Liberado com Pendencia', status_bom: null });
 const OP_CONF = op(44, { status_bom: null });

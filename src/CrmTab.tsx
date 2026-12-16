@@ -70,6 +70,8 @@ import { camposQueFaltam, listaEmTexto } from './OpObrigatorios';
 import { RespostasEmLote } from './RespostasEmLote';
 import { podeResponderSemVeiculo, EVENTO_RESPOSTAS_SALVAS } from './PerguntasDaOpComercial';
 import { perguntasSemRespostaDaOp } from './CalculoDaEstrutura';
+import { useSinaisDaEstrutura, SeloDaEstrutura, SeloDaEstruturaDoLote } from './SinaisDaEstruturaTela';   // Onda 3 (3.1, 16/12/2026): o mesmo sinal que o PCP vê, como informação
+import { esquecerSinaisDaEstrutura } from './SinaisDaEstruturaDados';
 import { conferirCepAntesDeSalvar, cepParaGravar, soDigitosCep } from './Cep';
 import { GruposLoteMisto, grupoInicial, validarGrupos, unidadesDosGrupos, type GrupoLote } from './LoteMisto';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
@@ -372,6 +374,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // 26/11/2026 (pendências não lidas): nomes do que o banco recusou ler nas pendências (`indicePendencias().falhas`). Leitura recusada nunca vale como "a OP não tem pendência":
   // a coluna "Onde está" avisa em vermelho em cada linha e a lista ganha a faixa com "Tentar de novo".
   const [pendNaoLidasOpls, setPendNaoLidasOpls] = useState<string[]>([]);
+  // Onda 3 (3.1): só na aba "OPs em aberto", para quem ainda não passou pelo PCP; é informação, não trava nada
+  const [versaoSinais, setVersaoSinais] = useState(0);
+  const { sinais: sinaisEstrutura, erro: erroSinais } = useSinaisDaEstrutura(abaInterna === 'opls' ? oplsEmAberto.filter(o => o.status_geral === 'Em Espera PCP' || o.status_geral === 'Devolvida PCP' || o.status_geral === 'Devolvida Comercial') : [], versaoSinais);
   const [oplsOrdem, setOplsOrdem] = useState<'entrada'|'parada'>('entrada');
   // OPs desmembradas (mesmo numero base, sufixo /01../NN) agrupadas numa
   // linha de lote — mesmo padrao de EngenhariaTab.tsx / AlmoxarifadoTab.tsx.
@@ -1623,6 +1628,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     lerOpsExcluidas().then(r => { setOplsExcluidas(r.lista); setErroExcluidas(r.erro || ''); });   // a leitura das excluídas falhar não esconde a lista de abertas
     const lista = (data || []) as unknown as Opl[];   // o select é longo demais para o tipo do banco o ler: vira `GenericStringError`
     setOplsEmAberto(lista);
+    setVersaoSinais((v) => v + 1);   // a venda pode ter mudado na edição: o sinal da estrutura relê junto da lista
     setDevolvidasComercial(lista.filter((o) => o.status_geral === 'Devolvida Comercial').length);
     // Onde está / desde quando (Etapa 6.2). O histórico tem mais de 1.000 linhas e o servidor
     // corta em 1.000 por leitura, então a data do evento vem de uma função do banco; onde ela
@@ -3675,6 +3681,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               );
             })()}
             {erroOpls && <Faixa tom="erro" acao={<Botao pequeno onClick={fetchOplsEmAberto}>Tentar de novo</Botao>}>Não foi possível ler as OPs em aberto ({erroOpls}). Isso não quer dizer que não haja OP{oplsEmAberto.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.</Faixa>}
+            {erroSinais && <Faixa tom="erro">Não foi possível conferir a estrutura do carro ({erroSinais}). Sem o aviso nas linhas isso não quer dizer que esteja tudo certo.</Faixa>}
             {pendNaoLidasOpls.length > 0 && !erroOpls && (
               <Faixa tom="erro" acao={<Botao pequeno onClick={fetchOplsEmAberto}>Tentar de novo</Botao>}>
                 {frasePendenciasNaoLidas(pendNaoLidasOpls)} Enquanto isso a coluna "Onde está" não mostra as pendências das OPs.
@@ -3768,6 +3775,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                             </td>
                             <td className="acn-crm-opl-onde">
                               <OndeEstaCelula op={o} desde={desdeOpls[o.id] || null} pendencias={pendenciasOpls[o.id] || []} pendenciasNaoLidas={pendNaoLidasOpls} />
+                              <SeloDaEstrutura sinal={sinaisEstrutura.get(String(o.id))} />
                             </td>
                             <td className="acn-fraco acn-lic-nowrap">
                               {o.data_entrada ? new Date(o.data_entrada+'T12:00').toLocaleDateString('pt-BR') : '—'}
@@ -3909,6 +3917,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                               </td>
                               <td colSpan={5} className="acn-ajuda">
                                 Ver unidades para detalhes individuais
+                                <SeloDaEstruturaDoLote sinais={irmaos.map((o) => sinaisEstrutura.get(String(o.id)))} />
                                 {maisParada && (
                                   <div className="acn-crm-opl-parada" title="A unidade deste lote que está há mais tempo na etapa em que se encontra">
                                     ⏱ a mais parada: {maisParada.fonte === 'marco' ? '≈ ' : ''}{textoDias(diasDesde(maisParada.data))}
@@ -5316,7 +5325,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     {/* Perguntas sobre o carro da OP (03/12/2026): abre sozinha por cima da "Editar OP" quando a OP nasce em Empenhado, ou pelo botão "RESPONDER PERGUNTAS" da lista */}
     {oplPerguntas && (
       <RespostasEmLote ops={[oplPerguntas]} currentUser={currentUser} aceitaSemVeiculo={podeResponderSemVeiculo(oplPerguntas.tipo_projeto)}
-        onClose={() => setOplPerguntas(null)} onSalvo={() => { fetchOplsEmAberto(); window.dispatchEvent(new Event(EVENTO_RESPOSTAS_SALVAS)); }} />
+        onClose={() => setOplPerguntas(null)} onSalvo={() => { esquecerSinaisDaEstrutura(); setVersaoSinais(v => v + 1); fetchOplsEmAberto(); window.dispatchEvent(new Event(EVENTO_RESPOSTAS_SALVAS)); }} />
     )}
 
     {/* ── Modal Acompanhamentos/Notas OPL ── */}

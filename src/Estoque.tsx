@@ -32,7 +32,7 @@ import { combinaBusca, buscarPorPalavras } from './SearchUtils';
 import { lerValorDigitado } from './LerValor';
 import { quantidadeDoPedidoDaOp } from './PedidoDaOp';
 import { COMPRA_ENCERRADA, dadosDaRequisicaoDaFalta } from './PedidoDaFaltaDaOp';
-import { confirmar } from './Feedback';
+import { confirmar, mostrarAviso } from './Feedback';
 import { criarRequisicaoCompra } from './ComprasFluxo';
 import { SelectBusca, MenuAcoes, Botao } from './Interface';
 import { itensAtivosDoCatalogo } from './ConfigEstrutura';
@@ -1384,7 +1384,8 @@ function useTodosOsItens() {
     // paginado: o servidor corta em 1.000 linhas e o material (fio, terminal…)
     // ficava restrito ao começo do alfabeto (achado A8, 29/09/2026)
     itensAtivosDoCatalogo('id,codigo,nome,unidade')
-      .then(setItens);
+      .then(setItens)
+      .catch((e: unknown) => mostrarAviso(`Não foi possível carregar a lista de itens: ${e instanceof Error ? e.message : String(e)}.`, 'erro'));
   }, []);
   return itens;
 }

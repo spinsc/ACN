@@ -34,7 +34,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { bancoOp as supabase } from './banco';
-import { confirmar, pedirTexto } from './Feedback';
+import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { SelectBusca, Botao, Selo, Faixa } from './Interface';
 import Icone from './Icone';
 import { mdiPuzzleOutline, mdiLockOutline, mdiHelpCircleOutline, mdiChevronRight, mdiChevronDown, mdiAlertOutline, mdiClose, mdiPlus, mdiPencilOutline, mdiContentCopy, mdiTrashCanOutline } from '@mdi/js';
@@ -51,7 +51,8 @@ function useItens() {
   useEffect(() => {
     // paginado: o servidor corta em 1.000 linhas (achado A8, 29/09/2026)
     itensAtivosDoCatalogo('id,codigo,nome,unidade,controla_estoque,eh_conjunto_instalacao')
-      .then(setItens);
+      .then(setItens)
+      .catch((e: unknown) => mostrarAviso(`Não foi possível carregar a lista de itens: ${e instanceof Error ? e.message : String(e)}. Abra a tela de novo.`, 'erro'));
   }, []);
   return itens;
 }
@@ -90,12 +91,20 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
   const pode = ehAdminOuGerente(currentUser) || ['PCP', 'Engenharia'].includes(String(currentUser?.perfil || '').trim());
   const item = itens.find(i => i.id === itemId);
 
-  const recPerguntas = async () => setPerguntas(itemId ? await perguntasDoItem(itemId) : []);
+  const recPerguntas = async () => {
+    try { setPerguntas(itemId ? await perguntasDoItem(itemId) : []); }
+    catch (e: unknown) { mostrarAviso(e instanceof Error ? e.message : String(e), 'erro'); }   // 3.2: a lista na tela não vira "sem perguntas"
+  };
   // a resposta de uma leitura antiga não pode sobrescrever a da mais nova (trocar de veículo depressa)
   const recMateriais = async () => {
     const meu = ++loteMateriais.current;
-    const lista = veiculoId && itemId ? await materiaisDoVeiculo(veiculoId, [itemId]) : [];
-    if (meu === loteMateriais.current) setMateriais(lista);
+    try {
+      const lista = veiculoId && itemId ? await materiaisDoVeiculo(veiculoId, [itemId]) : [];
+      if (meu === loteMateriais.current) setMateriais(lista);
+    } catch (e: unknown) {
+      // 3.2: não troca a lista por vazia (pareceria "este item não tem material" e convidaria a cadastrar em dobro)
+      if (meu === loteMateriais.current) mostrarAviso(`Não foi possível ler o material: ${e instanceof Error ? e.message : String(e)}.`, 'erro');
+    }
   };
   // 15/10/2026: perguntas da OP (sem item). Se a leitura falhar, a tela diz — lista vazia pareceria "nenhuma cadastrada" e convidaria a recadastrar em dobro
   const recPerguntasOp = async () => {

@@ -30,7 +30,9 @@ import { carregarPendencias, frasePendenciasNaoLidas } from './OpPendencias';
 import { osSemCobranca } from './SacFluxo';
 import { EditorDeViagem } from './ViagensTab';
 import { statusDaViagem, rotuloDoStatus, viagemSeguraAOp } from './ViagemFluxo';
-import { CabecalhoTela, Abas, Chips, Botao, MenuAcoes, Faixa, Selo, Tag, rotuloStatus, diasAtraso, type Familia } from './Interface';
+import { esperaCarroNaFabrica } from './ConferenciaDaProducao';
+import { textoDoCarro } from './PcpFila';
+import { CabecalhoTela, Abas, Chips, Botao, MenuAcoes, Faixa, Selo, Tag, rotuloStatus, diasAtraso, hojeISO, type Familia } from './Interface';
 import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
 import { mdiTableLarge, mdiViewColumnOutline, mdiCameraOutline, mdiFilterVariant, mdiPlay, mdiTicketPercentOutline, mdiCarWrench,
@@ -165,6 +167,8 @@ function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, nao
             <small title={[o.cliente_nome, o.tipo_projeto].filter(Boolean).join(' · ')} className="acn-prod-cli">
               {o.cliente_nome || 'Sem cliente'}{o.tipo_projeto ? ` · ${o.tipo_projeto}` : ''}
             </small>
+            {/* 5.1 (16/12/2026): a mesma frase de chegada do carro que o PCP vê na triagem */}
+            {aguardando && esperaCarroNaFabrica(o) && textoDoCarro(o, hojeISO()) && <small className={textoDoCarro(o, hojeISO())!.atrasado ? 'acn-txt-erro' : 'acn-fraco'} data-teste="carro">{textoDoCarro(o, hojeISO())!.texto}</small>}
           </VeiculoCompacto>
         </td>
         <td className="acn-num acn-prod-nowrap">

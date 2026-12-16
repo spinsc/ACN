@@ -37,11 +37,13 @@ const num = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')
 
 /** Perguntas de um item, com as respostas possíveis dentro. */
 export async function perguntasDoItem(itemId: string) {
-  const { data: perguntas } = await supabase.from('item_perguntas')
+  const { data: perguntas, error } = await supabase.from('item_perguntas')
     .select('*').eq('item_id', itemId).order('ordem');
+  if (error) throw new Error('não foi possível ler as perguntas do item (' + error.message + ')');   // 3.2: falha não vale como "sem perguntas"
   if (!perguntas?.length) return [];
-  const { data: opcoes } = await supabase.from('item_pergunta_opcoes')
+  const { data: opcoes, error: erroOpcoes } = await supabase.from('item_pergunta_opcoes')
     .select('*').in('pergunta_id', perguntas.map(p => p.id)).order('ordem');
+  if (erroOpcoes) throw new Error('não foi possível ler as respostas possíveis (' + erroOpcoes.message + ')');
   const porPergunta = new Map<string, OpcaoE[]>();
   (opcoes || []).forEach((o) => {
     if (!porPergunta.has(o.pergunta_id)) porPergunta.set(o.pergunta_id, []);
@@ -54,11 +56,13 @@ export async function perguntasDoItem(itemId: string) {
 export async function perguntasDeVariosItens(itemIds: string[]) {
   const ids = [...new Set((itemIds || []).filter(Boolean).map(String))];
   if (!ids.length) return [];
-  const { data: perguntas } = await supabase.from('item_perguntas')
+  const { data: perguntas, error } = await supabase.from('item_perguntas')
     .select('*, cadastro_itens(id,nome,codigo)').in('item_id', ids).order('ordem');
+  if (error) throw new Error('não foi possível ler as perguntas dos itens (' + error.message + ')');   // 3.2
   if (!perguntas?.length) return [];
-  const { data: opcoes } = await supabase.from('item_pergunta_opcoes')
+  const { data: opcoes, error: erroOpcoes } = await supabase.from('item_pergunta_opcoes')
     .select('*').in('pergunta_id', perguntas.map((p) => p.id)).order('ordem');
+  if (erroOpcoes) throw new Error('não foi possível ler as respostas possíveis (' + erroOpcoes.message + ')');
   const porPergunta = new Map<string, OpcaoE[]>();
   (opcoes || []).forEach((o) => {
     if (!porPergunta.has(o.pergunta_id)) porPergunta.set(o.pergunta_id, []);
@@ -200,9 +204,11 @@ export function respostasAutomaticas(perguntas: PerguntaE[], itensVendidosIds: s
 export async function materiaisDoVeiculo(veiculoId: string, itemIds: string[]) {
   const ids = [...new Set((itemIds || []).filter(Boolean).map(String))];
   if (!veiculoId || !ids.length) return [];
-  const { data } = await supabase.from('veiculo_item_materiais')
+  const { data, error } = await supabase.from('veiculo_item_materiais')
     .select('*, material:cadastro_itens!material_item_id(id,codigo,nome,unidade,controla_estoque)')
     .eq('veiculo_id', veiculoId).in('item_id', ids).order('ordem');
+  // 3.2 (16/12/2026): leitura recusada não vale como "nenhum material" (a OP sairia sem a instalação e sem aviso)
+  if (error) throw new Error('não foi possível ler o material deste veículo (' + error.message + ')');
   return data || [];
 }
 
@@ -210,8 +216,9 @@ export async function materiaisDoVeiculo(veiculoId: string, itemIds: string[]) {
 export async function itensSemEstrutura(veiculoId: string, itemIds: string[]) {
   const ids = [...new Set((itemIds || []).filter(Boolean).map(String))];
   if (!veiculoId || !ids.length) return ids;
-  const { data } = await supabase.from('veiculo_item_materiais')
+  const { data, error } = await supabase.from('veiculo_item_materiais')
     .select('item_id').eq('veiculo_id', veiculoId).in('item_id', ids);
+  if (error) throw new Error('não foi possível conferir quais itens este veículo já adapta (' + error.message + ')');   // 3.2: falha de leitura viraria "nunca adaptados"
   const comEstrutura = new Set((data || []).map((d) => String(d.item_id)));
   return ids.filter(id => !comEstrutura.has(id));
 }
@@ -534,7 +541,7 @@ export async function itensAtivosDoCatalogo(colunas: string): Promise<ItemE[]> {
       .range(de, de + PAGINA_SUPABASE - 1);
     // falha no meio não pode passar por lista completa em silêncio — foi
     // exatamente esse silêncio que escondeu o corte de 1.000 por tanto tempo
-    if (error) { console.error('Catálogo de itens: falha ao ler a página a partir de', de, error.message); break; }
+    if (error) throw new Error('não foi possível ler o catálogo de itens (' + error.message + ')');   // 3.2 (16/12/2026): lista pela metade escondia itens sem ninguém saber
     const pagina = (data || []) as ItemE[];
     lista = lista.concat(pagina);
     if (pagina.length < PAGINA_SUPABASE) break;

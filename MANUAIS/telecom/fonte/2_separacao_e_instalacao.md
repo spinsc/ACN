@@ -67,6 +67,8 @@ O Comercial pode **pausar** uma OP com justificativa (falta resposta do cliente,
 
 A aba **Instalação** é a **mesma tela de produção da Adaptação**, só com as OPs do Telecom. Tudo funciona igual: Tabela e Kanban, filtros, retrabalho, devolver ao PCP.
 
+Na OP de adaptação na matriz que ainda espera o início, a linha mostra quando o carro chega ou chegou ("Carro chega em 20/12", "Carro chegou em 15/12"; em vermelho quando a previsão passou).
+
 ### Iniciar
 
 **Quando usar:** o PCP liberou a produção e você vai começar a instalar.

@@ -1723,6 +1723,10 @@ export type Database = {
           marca: string
         }[]
       }
+      op_puxar_para_o_pcp: {
+        Args: { p_motivo: string; p_opl: string }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

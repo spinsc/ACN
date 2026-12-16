@@ -14,8 +14,13 @@ export const CATEGORIAS_DE_DEVOLUCAO = [
 ] as const;
 export type CategoriaDeDevolucao = (typeof CATEGORIAS_DE_DEVOLUCAO)[number]['id'];
 
+/** A volta que o próprio PCP faz ao puxar a OP do Almoxarifado (4.1, 16/12/2026): não se escolhe na janela de devolver e não conta no "Devolvida N×". */
+export const CATEGORIA_DO_PCP = { id: 'pcp_corrigiu', rotulo: 'O PCP corrigiu' } as const;
+/** As que podem aparecer num registro: as que se escolhem e a do PCP. */
+export const TODAS_AS_CATEGORIAS: readonly { id: string; rotulo: string }[] = [...CATEGORIAS_DE_DEVOLUCAO, CATEGORIA_DO_PCP];
+
 export const categoriaValida = (c: unknown): c is CategoriaDeDevolucao => CATEGORIAS_DE_DEVOLUCAO.some((x) => x.id === c);
-export const rotuloDaCategoria = (c: unknown): string => CATEGORIAS_DE_DEVOLUCAO.find((x) => x.id === c)?.rotulo || 'Sem categoria';
+export const rotuloDaCategoria = (c: unknown): string => TODAS_AS_CATEGORIAS.find((x) => x.id === c)?.rotulo || 'Sem categoria';
 
 /** A categoria é exigida em toda devolução ao PCP e na do Telecom ao Comercial (OP direta). As outras (PCP devolve ao Almoxarifado ou ao Comercial) seguem só com o motivo. */
 export const pedeCategoria = (setorOrigem: string, destino: string): boolean => destino === 'pcp' || (destino === 'comercial' && setorOrigem !== 'PCP');
@@ -47,6 +52,7 @@ export function resumoPorOp(linhas: readonly LinhaDeDevolucao[]): Map<string, Re
   const mapa = new Map<string, ResumoDaDevolucao>();
   for (const l of linhas) {
     if (l.destino && l.destino !== 'pcp') continue;
+    if (l.categoria === CATEGORIA_DO_PCP.id) continue;   // o PCP puxou: não é problema de quem devolveu
     const atual = mapa.get(l.opl_id);
     if (!atual) mapa.set(l.opl_id, { n: 1, ultima: l });
     else { atual.n += 1; if (String(l.criado_em) > String(atual.ultima.criado_em)) atual.ultima = l; }
@@ -103,7 +109,8 @@ export function agruparPorVeiculo(linhas: readonly LinhaDeDevolucao[]): GrupoPor
     if (!g) { g = { chave, veiculo: nome || SEM_VEICULO, total: 0, ops: 0, porCategoria: {}, ultimas: [], semCategoria: 0, _opls: new Set() }; grupos.set(chave, g); }
     if (nome && g.veiculo === SEM_VEICULO) g.veiculo = nome;
     g.total += 1; g._opls.add(l.opl_id);
-    if (categoriaValida(l.categoria)) g.porCategoria[l.categoria] = (g.porCategoria[l.categoria] || 0) + 1; else g.semCategoria += 1;
+    const cat = String(l.categoria || '');
+    if (TODAS_AS_CATEGORIAS.some((x) => x.id === cat)) g.porCategoria[cat] = (g.porCategoria[cat] || 0) + 1; else g.semCategoria += 1;
     g.ultimas.push(l);
   }
   return [...grupos.values()]

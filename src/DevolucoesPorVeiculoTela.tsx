@@ -6,7 +6,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { bancoOp as supabase } from './banco';
 import { Chips, Faixa, Selo, Botao } from './Interface';
-import { CATEGORIAS_DE_DEVOLUCAO, agruparPorVeiculo, devolucaoDoHistorico, juntarDevolucoes, rotuloDaCategoria, type LinhaDeDevolucao } from './Devolucao';
+import { TODAS_AS_CATEGORIAS, agruparPorVeiculo, devolucaoDoHistorico, juntarDevolucoes, rotuloDaCategoria, type LinhaDeDevolucao } from './Devolucao';
 
 const PERIODOS = [{ id: '30', rotulo: 'Últimos 30 dias', dias: 30 }, { id: '90', rotulo: 'Últimos 90 dias', dias: 90 }, { id: '180', rotulo: 'Últimos 180 dias', dias: 180 }];
 const dataBR = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR'); };
@@ -101,7 +101,7 @@ export default function DevolucoesPorVeiculoTela() {
                         <td>{g.ops}</td>
                         <td>
                           <div className="acn-selos">
-                            {CATEGORIAS_DE_DEVOLUCAO.filter((c) => g.porCategoria[c.id]).map((c) => <Selo key={c.id} familia="neutro" ponto={false}>{c.rotulo}: {g.porCategoria[c.id]}</Selo>)}
+                            {TODAS_AS_CATEGORIAS.filter((c) => g.porCategoria[c.id]).map((c) => <Selo key={c.id} familia="neutro" ponto={false}>{c.rotulo}: {g.porCategoria[c.id]}</Selo>)}
                             {g.semCategoria > 0 && <Selo familia="neutro" ponto={false}>Sem categoria: {g.semCategoria}</Selo>}
                           </div>
                         </td>

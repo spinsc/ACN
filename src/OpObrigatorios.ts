@@ -10,7 +10,7 @@
 // "Editar" depois de escolher o veículo do catálogo. O mesmo vale para o item vendido sem código no cadastro (ItensComCodigo.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 import { fluxoEfetivo, terminaEmEnvio, TIPO_VENDA_ENVIO } from './FluxoEntrega';
-import { modoDoVeiculo } from './ConfigEstrutura';
+import { modoDoVeiculoOuErro } from './ConfigEstrutura';
 import { itensPreenchidos } from './DemandaItens';
 import { exigeEnderecoCompleto, enderecoQueFalta } from './EnderecoEntrega';
 import { ehTipoRadio } from './RadioSemVeiculo';
@@ -40,8 +40,10 @@ export async function camposQueFaltam(o: Livre): Promise<string[]> {
     }
   }
   // o veículo é obrigatório por tipo de venda, configurado na Administração; venda para envio não tem veículo, e no tipo Rádio ele é sempre opcional (01/12/2026, RadioSemVeiculo.ts)
-  if (fluxo && o?.tipo_projeto !== TIPO_VENDA_ENVIO && !ehTipoRadio(o?.tipo_projeto) && !o?.veiculo_id && (await modoDoVeiculo(fluxo)) === 'obrigatorio') {
-    faltam.push('veículo (este tipo de venda exige)');
+  if (fluxo && o?.tipo_projeto !== TIPO_VENDA_ENVIO && !ehTipoRadio(o?.tipo_projeto) && !o?.veiculo_id) {
+    const regra = await modoDoVeiculoOuErro(fluxo);   // 3.2 (16/12/2026): regra que não se lê não pode virar "veículo opcional"
+    if (regra.erro) faltam.push(`conferência da regra do veículo (${regra.erro})`);
+    else if (regra.modo === 'obrigatorio') faltam.push('veículo (este tipo de venda exige)');
   }
   // 03/12/2026 (pedido do usuário): a OP criada sozinha em Empenhado só segue ao PCP com as perguntas sobre o carro respondidas, e quem responde é o Comercial (antes só o PCP,
   // na conferência da BOM). Só vale com veículo do catálogo e Conjunto Elétrico na venda (sem eles não há o que perguntar). Sem o veículo a falta já foi dita acima.

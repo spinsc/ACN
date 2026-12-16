@@ -18,6 +18,12 @@ import {   // Onda 1 do PCP (15/12/2026): a fila por prazo, o tempo no PCP, o ca
   MOTIVOS_DE_ESPERA_DO_PCP, textoDoMotivoDoPcp, erroDoMotivoDoPcp, podeMarcarMotivo, textoDaBom, separarNovas,
 } from './PcpFila';
 import { bomGravadaBarra } from './FaltasDaBomDados';   // Onda 2 (2.2): a porteira da BOM também no liberar kiting
+import { useSinaisDaEstrutura, SeloDaEstrutura, SeloDaEstruturaDoLote } from './SinaisDaEstruturaTela';   // Onda 3 (3.1, 16/12/2026)
+import { esquecerSinaisDaEstrutura } from './SinaisDaEstruturaDados';
+import { pontosDaOp, fraseDaConferencia } from './ConferenciaDaProducao';   // Onda 5 (5.1, 16/12/2026): a conferência à vista ao liberar
+import { lerFatosDaConferencia } from './ConferenciaDaProducaoDados';
+import { podePuxarDeVolta, erroDoMotivo, perguntaDoPedido } from './PuxarDeVolta';   // Onda 4 (4.1, 16/12/2026): o PCP puxa a OP de volta do Almoxarifado
+import { puxarDeVolta, avisarSetorDaSeparacao } from './PuxarDeVoltaDados';
 import { idsQueMudaram, atualizarGuardadas, montarFila, type Guardadas } from './FilaLeve';   // 15/12/2026 (Onda 1.4): só baixa as OPs que mudaram
 import { situacaoDoPrazo } from './AlmoxFila';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
@@ -29,7 +35,7 @@ import { FabricacaoInternaEditor, gerarDemandasFabricacao, fabricacaoVazia, temF
 import { ModalDevolverOp } from './DevolverOp';
 import ModalConfigurarOp, { ModalLiberacaoParcialSerralheria } from './ConfigurarOp';
 import ModalSolicitarDesenvolvimento from './SolicitarDesenvolvimento';
-import { confirmar, mostrarAviso } from './Feedback';
+import { confirmar, mostrarAviso, pedirTexto } from './Feedback';
 import { foiAvisado, obsAoAvisar, PENDENCIAS_DO_KIT } from './PendenciaSanadaPeloPcp';   // 14/12/2026
 import { criarTrava, rodarUmaVez } from './AlmoxarifadoSeguro';   // Onda 0 do PCP (15/12/2026): a mesma trava de "uma ação por vez" do Almoxarifado
 import { ETAPAS_DA_TRIAGEM, podeLiberarProducao, prontoParaEmbalagem as prontaParaEmbalagemDe, precisaDoPcp, desfechoDoKiting, fraseDaFalhaDeGravacao, fraseDoLoteQueParou } from './PcpSeguro';
@@ -133,6 +139,9 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // antes eram janelas da Engenharia (decisão do usuário em 12/10/2026: a OP cai direto no PCP)
   const [modalConfig, setModalConfig] = useState<Livre | null>(null);   // { ops, base? }
   const [modalSerralheria, setModalSerralheria] = useState<Opl | null>(null);
+  // Onda 3 (3.1): o sinal da estrutura do carro nas OPs que ainda esperam a BOM; a versão sobe quando a configuração muda
+  const [versaoSinais, setVersaoSinais] = useState(0);
+  const { sinais, erro: erroSinais } = useSinaisDaEstrutura(opls.filter(o => o.status_geral === 'Em Espera PCP' || o.status_geral === 'Devolvida PCP'), versaoSinais);
   const [modalDesenv, setModalDesenv] = useState<Livre | null>(null);   // pedido de desenvolvimento à Engenharia (Etapa 18c)
   const [resumoLote, setResumoLote] = useState<GrupoDeLote | null>(null);   // { base, irmaos }: cartão de resumo do lote como uma coisa só (08/10/2026)
   const [obsDevolver, setObsDevolver] = useState('');
@@ -348,9 +357,11 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // que solta aquela peça para a produção. Sem isso a produção não fecha a OP.
   const [oplsPendencia, setOplsPendencia] = useState<Opl[]>([]);
   const [pendPorOp, setPendPorOp] = useState(new Map());
+  const pendenciasNaoLidas = useRef(false);   // a conferência da liberação não afirma "sem pendência" se não as leu
   const carregarPendenciasAbertas = async () => {
     const mapa = await indicePendencias();
     // 12e80 (25/11/2026): leitura recusada não vale como "nenhuma pendência": fica o que já estava na tela e o aviso vermelho diz o que não foi lido
+    pendenciasNaoLidas.current = !!mapa.falhas?.length;
     if (mapa.falhas?.length) { setErroLeitura(frasePendenciasNaoLidas(mapa.falhas)); return; }
     setPendPorOp(mapa);
     const ids = [...mapa.keys()];
@@ -388,8 +399,19 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     fetchAll(true);
   });
 
+  // 5.1 (D5): só avisa; o clique continua do PCP. Devolve o aviso em texto ('' = nada a avisar)
+  const conferirLiberacao = async (ops: Opl[]) => {
+    const fatos = await lerFatosDaConferencia(ops);
+    const itens = ops.map((o) => ({ opl: String(o.opl), pontos: pontosDaOp(o, {
+      pendencias: ((pendPorOp.get(String(o.id)) || []) as { aberto?: boolean; setor?: string; titulo?: string }[]).filter((p) => p.aberto),
+      viagem: fatos.viagemDaOp.get(String(o.id)) || null,
+      temServicoPedido: fatos.lerServicos ? fatos.comServicoPedido.has(String(o.id)) : null }) }));
+    return fraseDaConferencia(itens, [...fatos.naoConferido, ...(pendenciasNaoLidas.current ? ['as pendências'] : [])]);
+  };
   const liberarProducao = async (opl: Opl) => {
     if (await barradaPorPausa([opl])) return;
+    const aviso = await conferirLiberacao([opl]);
+    if (aviso && !await confirmar(`${aviso}\n\nLiberar a produção da OP ${opl.opl} mesmo assim?`)) return;
     const agora = new Date().toISOString();
     const tempoPcp = tempoDoPcp(opl);   // sem o tempo em que o kit esteve no Almoxarifado (RelogioDoPcp.ts)
     const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
@@ -411,6 +433,30 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     fetchAll();
   };
   const liberarProducaoUmaVez = (opl: Opl) => umaVez('producao-' + opl.id, liberarProducao)(opl);
+
+  // 4.1 (D3): a função do banco decide se o kit já começou; se começou, pergunta se manda o pedido a quem está separando
+  const puxarParaOPcp = async (ops: Opl[]) => {
+    const quem = ops.length === 1 ? `a OP ${ops[0].opl}` : `${ops.length} unidades`;
+    const motivo = await pedirTexto(`Puxar ${quem} de volta do Almoxarifado\n\nPor quê? O motivo fica no histórico e vai no aviso a quem separa.`);
+    if (motivo === null) return;
+    const erro = erroDoMotivo(motivo);
+    if (erro) { mostrarAviso(erro, 'atencao'); return; }
+    const r = await puxarDeVolta(ops, motivo);
+    r.puxadas.forEach((op) => logChange({ module: 'pcp', entityType: 'oples', entityId: op.id, changeType: 'UPDATE',
+      oldRow: { status_geral: 'Aguardando Almox' }, newRow: { status_geral: 'Em Espera PCP' }, user: currentUser }));
+    const falhas = await avisarSetorDaSeparacao(r.puxadas.map((op) => ({ op })), motivo, currentUser);
+    if (r.puxadas.length) mostrarAviso(`${r.puxadas.length === 1 ? `A OP ${r.puxadas[0].opl} voltou` : `${r.puxadas.length} OPs voltaram`} para o PCP. A BOM fica a rever.`, 'ok');
+    if (r.comecaram.length && await confirmar(perguntaDoPedido(r.comecaram))) {
+      const doPedido = await avisarSetorDaSeparacao(r.comecaram.map((c) => ({ op: c.op, porque: c.porque })), motivo, currentUser);
+      falhas.push(...doPedido);
+      if (!doPedido.length) mostrarAviso('Pedido de devolução enviado a quem está separando.', 'ok');
+    }
+    const problemas = [...r.erros, ...falhas];
+    if (problemas.length) mostrarAviso(`Não foi possível fazer tudo:\n${problemas.join('\n')}`, 'erro');
+    esquecerSinaisDaEstrutura(); setVersaoSinais((v) => v + 1);
+    fetchAll();
+  };
+  const puxarUmaVez = (ops: Opl[]) => umaVez('puxar', puxarParaOPcp)(ops);
 
   // OP de envio não passa por produção: do PCP ela vai para a embalagem no
   // Almoxarifado, que pesa, mede e abre a cotação de frete (ver FluxoEntrega.ts).
@@ -690,7 +736,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const pendentes = grupo.irmaos.filter((o: Opl) => podeLiberar(o));
     if (pendentes.length === 0) { mostrarAviso('Nenhuma unidade deste lote está pronta para liberar a produção (falta o kit).', 'atencao'); return; }
     if (await barradaPorPausa(pendentes)) return;
-    if (!await confirmar(`Liberar produção para ${pendentes.length} unidade(s) de ${grupo.base}?`)) return;
+    const aviso = await conferirLiberacao(pendentes);
+    if (!await confirmar(`${aviso ? `${aviso}\n\n` : ''}Liberar produção para ${pendentes.length} unidade(s) de ${grupo.base}?`)) return;
     setProcessandoLote(true);
     const agora = new Date().toISOString();
     try {
@@ -844,6 +891,11 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   return (
     <div>
+      {erroSinais && (
+        <div className="acn-pcp-espaco" data-teste="erro-estrutura">
+          <Faixa tom="erro">Não foi possível conferir a estrutura do carro ({erroSinais}). Sem o aviso nas linhas isso não quer dizer que esteja tudo certo: confira ao configurar.</Faixa>
+        </div>
+      )}
       {erroLeitura && (
         <div className="acn-pcp-espaco">
           <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAll()}>Tentar de novo</Botao>}>
@@ -955,6 +1007,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                           <div className="acn-pcp-motivo" data-teste="motivo"><Selo familia="atencao" ponto={false}>Espera: {textoDoMotivoDoPcp(o.pcp_motivo_espera, o.pcp_motivo_obs)}</Selo></div>
                         )}
                         {textoDaBom(o) && <div className="acn-pcp-bom acn-fraco" data-teste="bom-por">{textoDaBom(o)}</div>}
+                        <SeloDaEstrutura sinal={sinais.get(String(o.id))} />
                         {o.obs_almox && <div className="acn-txt-erro acn-pcp-obs">{o.obs_almox}</div>}
                         <DevolucaoDaOp resumo={devolucoes.get(String(o.id))} mostrarMotivo={o.status_geral === 'Em Espera PCP' || o.status_geral === 'Devolvida PCP'} />
                       </td>
@@ -1003,6 +1056,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                               onClick: () => setModalDesenv({ ops: [o] }) },
                             { rotulo: 'Liberação parcial p/ Serralheria', icone: mdiWrenchOutline, titulo: 'Antecipar a parte metálica/estrutural sem esperar o resto',
                               onClick: () => setModalSerralheria(o), oculto: o.status_geral !== 'Em Espera PCP' || !!o.serralheria_status },
+                            { rotulo: 'Puxar de volta para o PCP', icone: mdiTrayArrowUp, titulo: 'Enquanto o kit não começou, a OP volta para rever a BOM; se já começou, vira um pedido a quem está separando',
+                              onClick: () => puxarUmaVez([o]), oculto: !podePuxarDeVolta(o, nasceuNoTelecom(o)) },
                             { rotulo: o.status_geral === 'Em Espera PCP' ? 'Devolver ao Comercial' : `Devolver ao ${nomeDeQuemSepara(o)}`, icone: mdiArrowULeftTop, perigo: true, onClick: () => { setModalDevolver(o); setObsDevolver(''); } },
                           ]} />
                         </div>
@@ -1051,6 +1106,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                               {qtdDevolvidas > 0 && <Selo familia="erro" ponto={false} title="Unidades que já voltaram ao PCP alguma vez: abra o lote para ver o motivo de cada uma">{qtdDevolvidas} já devolvida(s)</Selo>}
                               {irmaos.filter(o => o.pcp_motivo_espera).length > 0 && <Selo familia="atencao" ponto={false} title="Abra o lote para ver o motivo de cada uma">{irmaos.filter(o => o.pcp_motivo_espera).length} com motivo de espera</Selo>}
                             </div>
+                            <SeloDaEstruturaDoLote sinais={irmaos.map(o => sinais.get(String(o.id)))} />
                             {/* 16/11/2026 (pedido do usuário): "Ver N unidades" sai da coluna das Ações, que fica só com os botões de decisão, e fica sob os selos, que tinham espaço de sobra */}
                             <div className="acn-pcp-lote-ver">
                               <Botao variante="discreto" pequeno icone={expandido ? mdiChevronUp : mdiChevronDown} onClick={()=>setLotesExpandidos(s=>({...s,[base]:!expandido}))}>
@@ -1088,6 +1144,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                               <MenuAcoes rotulo="Mais ações do lote" itens={[
                                 { rotulo: 'Motivo da espera', icone: mdiClockOutline, titulo: 'Por que as unidades que estão com o PCP estão paradas',
                                   onClick: () => abrirMotivo(irmaos.filter(podeMarcarMotivo), `lote ${base}`), oculto: !irmaos.some(podeMarcarMotivo) },
+                                { rotulo: 'Puxar de volta para o PCP', icone: mdiTrayArrowUp, titulo: 'As unidades que estão no Almoxarifado voltam para rever a BOM (as que já começaram viram um pedido)',
+                                  onClick: () => puxarUmaVez(irmaos.filter(x => podePuxarDeVolta(x, nasceuNoTelecom(x)))), oculto: !irmaos.some(x => podePuxarDeVolta(x, nasceuNoTelecom(x))) },
                                 { rotulo: 'Resumo do lote', icone: mdiClipboardTextOutline, titulo: 'Resumo do lote como uma coisa só: etapas, valores e itens vendidos', onClick: () => setResumoLote({ base, irmaos }) },
                               ]} />
                             </div>
@@ -1438,7 +1496,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
         <ModalConfigurarOp ops={modalConfig.ops} base={modalConfig.base} currentUser={currentUser} devolucoes={devolucoes}
           onClose={() => setModalConfig(null)}
           onPedido={() => fetchAll()}
-          onSalvo={(salvas: unknown, completo: unknown) => { fetchAll(); if (completo) setModalConfig(null); }} />
+          onSalvo={(salvas: unknown, completo: unknown) => { esquecerSinaisDaEstrutura(); setVersaoSinais(v => v + 1); fetchAll(); if (completo) setModalConfig(null); }} />
       )}
       {modalDesenv && (
         <ModalSolicitarDesenvolvimento ops={modalDesenv.ops} base={modalDesenv.base} currentUser={currentUser}
