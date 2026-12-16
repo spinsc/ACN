@@ -1404,7 +1404,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
     setSalvandoSeparacao(true);
     try {
       if (!await etapaConfere(opl)) return;   // 0.2
-      const baixa = await baixarKitDaOp({ opl, linhas: conferencia, currentUser });
+      const baixa = cap.temEstoque ? await baixarKitDaOp({ opl, linhas: conferencia, currentUser }) : null;   // o Telecom não tem estoque: salvar a separação não baixa nada (16/12/2026)
       const recado = textoDaBaixa(baixa);
       const prontas = conferencia.filter(l => Number(l.separado) >= Number(l.planejado)).length;
       const gravarSep = comMarcaDaBaixa({ kit_conferencia: registroConferencia(conferencia, currentUser, false, seriaisKitForm) }, baixa, new Date().toISOString(), currentUser?.nome);   // guarda também o serial já digitado em cada item
@@ -1412,21 +1412,21 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
         ...gravarSep,
         responsavel_almox: currentUser?.nome,
       }).eq('id', opl!.id).select('id');
-      if (!erroSep && !gravouSep?.length) { mostrarAviso(`O material já deu baixa no estoque, mas não foi possível gravar a separação: a OP ${opl.opl} não foi encontrada (foi excluída ou mudou). A lista foi atualizada.`, 'erro'); fetchAll(true); return; }
+      if (!erroSep && !gravouSep?.length) { mostrarAviso(`${cap.temEstoque ? 'O material já deu baixa no estoque, mas não' : 'Não'} foi possível gravar a separação: a OP ${opl.opl} não foi encontrada (foi excluída ou mudou). A lista foi atualizada.`, 'erro'); fetchAll(true); return; }
       // 7.50: o estoque já baixou; se a conferência não gravou, a pessoa precisa saber para salvar de novo (não baixa duas vezes)
-      if (erroSep) { alert(`O material já deu baixa no estoque, mas a separação não foi gravada na OP: ${explicarErroDoBanco(erroSep)}\n\nClique em SALVAR SEPARAÇÃO de novo (o estoque não baixa duas vezes).`); return; }
+      if (erroSep) { alert(cap.temEstoque ? `O material já deu baixa no estoque, mas a separação não foi gravada na OP: ${explicarErroDoBanco(erroSep)}\n\nClique em SALVAR SEPARAÇÃO de novo (o estoque não baixa duas vezes).` : `Não foi possível gravar a separação na OP: ${explicarErroDoBanco(erroSep)}\n\nClique em SALVAR SEPARAÇÃO de novo.`); return; }
       const { error: erroLogSep } = await supabase.from('logs_movimentacao_opl').insert([{
-        opl_id: opl!.id, numero_opl: opl!.opl, setor: 'Almoxarifado',
+        opl_id: opl!.id, numero_opl: opl!.opl, setor,
         evento: `Separação salva: ${prontas} de ${conferencia.length} item(ns)${recado ? ' — ' + recado : ''}`,
         status_anterior: opl!.status_geral, status_novo: opl!.status_geral,
         usuario_nome: currentUser?.nome, data_hora: new Date().toISOString(),
       }]);
       if (erroLogSep) mostrarAviso(`Separação salva, mas o histórico de movimentação não foi gravado: ${explicarErroDoBanco(erroLogSep)}`, 'atencao');
       if (baixaFalhou(baixa)) mostrarAviso(avisoDaBaixa(baixa, opl.opl), 'erro');
-      if (baixa.negativos.length) {
+      if (baixa?.negativos.length) {
         alert(`Separação salva, mas o estoque ficou negativo em:\n${baixa.negativos.map(n => `• ${n.nome} (saldo ${n.saldo})`).join('\n')}\n\nVale conferir a prateleira e fazer uma contagem.`);
       } else {
-        alert(`Separação salva: ${prontas} de ${conferencia.length} item(ns).${recado ? '\n\n' + recado : ''}\n\nA OP continua no Almoxarifado, esperando o resto.`);
+        alert(`Separação salva: ${prontas} de ${conferencia.length} item(ns).${recado ? '\n\n' + recado : ''}\n\nA OP continua no ${setor}, esperando o resto.`);
       }
       setModalSeriais(null); setSeriaisKitForm('');
       fetchAll();
@@ -2639,7 +2639,7 @@ Use "Refazer a parte" se quiser separar de novo.`); setModalSeriais(null); setSe
               {/* separar o que tem hoje e continuar amanhã: a OP fica onde está */}
               {conferencia.length > 0 && (
                 <Botao icone={mdiContentSaveOutline} disabled={salvandoSeparacao || ocupado('separacao')}
-                  title="Dá baixa no que já foi marcado e guarda o resto para depois. A OP continua no Almoxarifado."
+                  title={cap.dicaDeSalvarSeparacao}
                   onClick={salvarSeparacaoParcial}>
                   {salvandoSeparacao || ocupado('separacao') ? 'Salvando...' : 'SALVAR SEPARAÇÃO'}
                 </Botao>

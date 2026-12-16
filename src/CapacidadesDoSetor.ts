@@ -31,6 +31,8 @@ export interface CapacidadesDoSetor {
   aFila: 'Almoxarifado' | 'o Telecom';
   /** "Não foi possível ler as OPs …" */
   doSetor: 'do Almoxarifado' | 'do Telecom';
+  /** A dica do botão "Salvar separação". */
+  dicaDeSalvarSeparacao: string;
 }
 
 export function capacidadesDoSetor(setor: string): CapacidadesDoSetor {
@@ -49,5 +51,8 @@ export function capacidadesDoSetor(setor: string): CapacidadesDoSetor {
     tituloDaFila: telecom ? 'Separação e envio — OPs de rádio aguardando o Telecom' : 'Kiting — OPs Aguardando Conferencia',
     aFila: telecom ? 'o Telecom' : 'Almoxarifado',
     doSetor: telecom ? 'do Telecom' : 'do Almoxarifado',
+    dicaDeSalvarSeparacao: telecom
+      ? 'Guarda o que já foi marcado para continuar depois. A OP continua no Telecom.'
+      : 'Dá baixa no que já foi marcado e guarda o resto para depois. A OP continua no Almoxarifado.',
   };
 }

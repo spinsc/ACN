@@ -8,6 +8,7 @@ describe('o que a tela faz em cada setor', () => {
       telecom: false, temEstoque: true, temAbas: true, cuidaDoMaterial: true, imprimeDaFila: true, temPainelDoDia: true, pedeServicoDeTerceiro: true,
       modulo: 'almoxarifado', telaNoEndereco: 'almoxarifado', nomeDaSeparacao: 'Kiting',
       tituloDaFila: 'Kiting — OPs Aguardando Conferencia', aFila: 'Almoxarifado', doSetor: 'do Almoxarifado',
+      dicaDeSalvarSeparacao: 'Dá baixa no que já foi marcado e guarda o resto para depois. A OP continua no Almoxarifado.',
     });
   });
 
@@ -16,6 +17,7 @@ describe('o que a tela faz em cada setor', () => {
       telecom: true, temEstoque: false, temAbas: false, cuidaDoMaterial: false, imprimeDaFila: false, temPainelDoDia: false, pedeServicoDeTerceiro: false,
       modulo: 'telecom', telaNoEndereco: '', nomeDaSeparacao: 'Separação',
       tituloDaFila: 'Separação e envio — OPs de rádio aguardando o Telecom', aFila: 'o Telecom', doSetor: 'do Telecom',
+      dicaDeSalvarSeparacao: 'Guarda o que já foi marcado para continuar depois. A OP continua no Telecom.',
     });
   });
 
