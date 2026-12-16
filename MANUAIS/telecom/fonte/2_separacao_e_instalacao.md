@@ -18,6 +18,8 @@
 2. Na janela, confira cada item da lista e preencha o **número de série** de pelo menos um item (ou em **Outros números de série**).
 3. Confirme.
 
+**Separou só uma parte e vai continuar depois?** Clique em **SALVAR SEPARAÇÃO**: o que foi marcado e os seriais ficam guardados e a OP continua no Telecom. O Telecom não tem controle de estoque, então salvar não dá baixa em nada.
+
 **Leitor de código de barras:** com o cursor num campo de série, cada leitura já passa para o **campo seguinte**. Série repetida aparece em vermelho na hora. Na janela de embalar o mesmo vale para as séries e para o peso e as medidas.
 
 **O que cada cor quer dizer na separação:** o item que ainda está em **zero** não pinta nada (é "ainda não separado"). A linha fica **âmbar** e a observação pede o motivo na hora quando você separa **menos** ou **mais** do que a lista pede. Se você tentar confirmar o kit com itens em zero sem explicar, a observação desses itens fica **vermelha**: escreva por que não foram separados (ou separe). No tablet e no celular a caixinha de separar é maior, para o dedo.

@@ -320,6 +320,10 @@
     "mudancas": [
       {
         "data": "2026-12-16",
+        "texto": "Na separação, o botão Salvar separação guarda o que foi marcado sem mexer no estoque (antes dava baixa no Telecom, o que não devia), e o histórico e as frases passam a dizer Telecom. Sem foto nova."
+      },
+      {
+        "data": "2026-12-16",
         "texto": "Na Separação e envio, a OP que espera cotação de frete sem nenhum pedido na Logística aparece em vermelho no alto da tela, com o botão Abrir o pedido de frete. Sem foto nova."
       },
       {
