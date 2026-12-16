@@ -217,6 +217,8 @@ export const ABAS_DAS_TELAS: Readonly<Record<string, QuadroDeAbas>> = {
   rh: { padrao: 'geral', abas: ['geral', 'colaboradores', 'ponto', 'comissoes', 'relatorios', 'autorizacoes'], filhas: { ponto: { padrao: 'hoje', abas: ['hoje', 'tratar', 'mes', 'extras', 'horas', 'vinculos'] } } },
   // Almoxarifado (14/12/2026): a tela empilhava nove assuntos. Só o Almoxarifado; o Telecom usa a mesma tela só com a fila, dentro da aba dele.
   almoxarifado: { padrao: 'fila', abas: ['fila', 'conferir', 'estoque', 'demandas', 'historico'] },
+  // PCP (16/12/2026, D14): a triagem e cinco blocos de alerta na mesma página viraram abas. Os filtros da triagem (`?fila=…&ordem=…`) são da aba padrão.
+  pcp: { padrao: 'triagem', abas: ['triagem', 'pendencias', 'reposicao', 'envio', 'demandas'] },
   serralheria: { padrao: 'demandas', abas: ['demandas', 'relatorios'] },
   chicotes: { padrao: 'demandas', abas: ['demandas', 'relatorios'] },
   laboratorio: { padrao: 'demandas', abas: ['demandas', 'relatorios'] },

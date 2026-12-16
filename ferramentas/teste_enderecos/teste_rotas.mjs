@@ -235,8 +235,9 @@ NOME_DAS_TELAS_COM_ABAS.forEach(telaId => {
     t(`${telaId}/${aba}: a decisão do endereço da aba é a da TELA (abre com a permissão; sem ela, conferindo e depois sem acesso)`, () => {
       const h = `#/${nome}/${nomeDaAba(aba)}`;
       assert.deepEqual(decidirEndereco(h, ctxDe([telaId], false)), { tipo: 'abrir', tela: telaId, corrigirEndereco: false });
-      assert.deepEqual(decidirEndereco(h, ctxDe(['pcp'], false)), { tipo: 'conferindo', tela: telaId });
-      assert.deepEqual(decidirEndereco(h, ctxDe(['pcp'], true)), { tipo: 'semAcesso', tela: telaId });
+      const outra = telaId === 'pcp' ? 'compras' : 'pcp';   // alguém que NÃO tem a tela testada
+      assert.deepEqual(decidirEndereco(h, ctxDe([outra], false)), { tipo: 'conferindo', tela: telaId });
+      assert.deepEqual(decidirEndereco(h, ctxDe([outra], true)), { tipo: 'semAcesso', tela: telaId });
     });
     t(`${telaId}/${aba}: o endereço da aba não é registro nem OP`, () => {
       const h = `#/${nome}/${nomeDaAba(aba)}`;
@@ -413,7 +414,7 @@ for (const [tela, [pai, padrao, abas]] of Object.entries(FILHAS)) {
   t(tela + '/' + pai + ': visão de dentro inválida no endereço é descartada pela aba de fora (volta à padrão de dentro)', () => assert.equal(montarEnderecoDaAbaDeFora('#/' + nomeNoEndereco(tela) + '/' + nomeDaAba(pai) + '/zzz', tela, pai), montarEnderecoDaAba(tela, [pai])));
 }
 t('montarEnderecoDaAbaDeFora numa aba de fora SEM abas de dentro é o de sempre', () => { assert.equal(montarEnderecoDaAbaDeFora('#/compras/fornecedores', 'compras', 'fornecedores'), '#/compras/fornecedores'); assert.equal(montarEnderecoDaAbaDeFora('#/rh/colaboradores', 'rh', 'colaboradores'), '#/rh/colaboradores'); });
-t('montarEnderecoDaAbaDeFora numa tela que não está no quadro devolve o endereço da tela', () => assert.equal(montarEnderecoDaAbaDeFora('#/pcp', 'pcp', 'x'), '#/pcp'));
+t('montarEnderecoDaAbaDeFora numa tela que não está no quadro devolve o endereço da tela', () => assert.equal(montarEnderecoDaAbaDeFora('#/calendario', 'calendario', 'x'), '#/calendario'));
 t('os nomes das visões novas não colidem com palavra reservada nem com nome de registro (o quadro inteiro passa na conferência)', () => assert.deepEqual(conferirQuadroDeAbas(IDS), []));
 t('o endereço de uma visão é da própria tela (enderecoEhDaTela) e de nenhuma outra', () => ['viagens', 'ponto', 'relatorios', 'cotacoes'].forEach(tela => { const h = montarEnderecoDaAba(tela, [ABAS_DAS_TELAS[tela].abas[1]]); assert.equal(R.enderecoEhDaTela(h, tela), true, tela); IDS.filter(i => i !== tela).forEach(i => assert.equal(R.enderecoEhDaTela(h, i), false, tela + ' × ' + i)); }));
 t('ponto: "Meu ponto" tem endereço próprio (#/ponto/meu) e a equipe hoje é a padrão (#/ponto)', () => { assert.equal(montarEnderecoDaAba('ponto', ['meu']), '#/ponto/meu'); assert.equal(montarEnderecoDaAba('ponto', ['hoje']), '#/ponto'); assert.equal(abaNoEndereco('#/ponto/meu', 'ponto', 0).aba, 'meu'); });
