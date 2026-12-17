@@ -194,6 +194,9 @@ export function juntarPartes(partes: Record<string, ParteGravada | undefined>) {
 
 export type CargaJunta = ReturnType<typeof juntarPartes>;
 
+/** O pedido de frete já montado, de qualquer um dos dois caminhos (é o que a faixa "Tentar de novo" guarda). */
+export type PedidoDeFreteMontado = ReturnType<typeof pedidoDeFrete> | ReturnType<typeof pedidoDeFreteDaVendaComposta>;
+
 /** O pedido de frete único da venda composta. */
 export function pedidoDeFreteDaVendaComposta(d: { op: Opl; f: FormDaEmbalagem; usuario: UsuarioLogado; carga: CargaJunta }) {
   const { op, f, usuario, carga } = d;
