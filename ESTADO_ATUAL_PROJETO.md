@@ -5,6 +5,10 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Commitado em 17/12, falta publicar** (pede o OK do Matheus); sem mudança no banco:
+
+- **PCP, 2.6** (`23c1d1df`): na Configurar em lote, grupos iguais (um de cada vez, passando ao próximo ao salvar), marcar e desmarcar todas e copiar a lista; no KITING do lote, liberar só as prontas; no menu do lote, devolver ao Comercial com um motivo e um aviso só. Corrige junto a janela que se partia em colunas **no celular** (no ar desde o 2.4). 301 testes de regra, build, 50 conferências de tela novas e 17 testes vizinhos, com dados inventados e gravações bloqueadas.
+
 **Publicado em 17/12** (`4b85245d`), com o OK do Matheus; deploy e Verificação verdes, textos e manual conferidos no site e banco sem timeout; sem mudança no banco:
 
 - **PCP, 2.5** (`a6cbffd9`): o que o PCP escreve em "Observações para o Almoxarifado" aparece como **Recado do PCP** na fila do Almoxarifado e do Telecom e nas janelas do kit, de embalar e do lote; a Configurar OP (e a liberação da BOM da Engenharia) abrem com o texto gravado, que antes era apagado ao salvar. 285 testes de regra, build, 14 defeitos plantados todos pegos, 33 conferências de tela novas (com celular) e os 17 testes vizinhos do PCP e do Almoxarifado, com dados inventados e gravações bloqueadas. Manual do Telecom atualizado.
@@ -94,6 +98,7 @@
 
 **Do Matheus (testar ou decidir):**
 
+- **PCP, 2.6 (falta publicar):** confirmar quatro escolhas anotadas no `PLANO_PCP.md` (o que é um grupo; a janela abre marcando um grupo só; um aviso por vendedor na devolução em lote; a devolução para na primeira que falha). **No celular, a Configurar OP está quebrada no ar** até publicar.
 - **PCP, 2.5 publicado:** olhar um recado numa OP de verdade e confirmar três escolhas: (a) a nota escrita pela Engenharia e não mexida pelo PCP também aparece como "Recado do PCP"; (b) a linha da fila mostra o texto inteiro (se preferir só o selo na linha e o texto ao abrir, como nos seriais, é uma troca pequena); (c) a lista de separação impressa não leva o recado.
 - **PCP, 2.3 publicado:** abrir uma Configurar OP e uma de lote no site e confirmar três escolhas: o topo mostra os quatro textos da venda (não só as observações comerciais); o aviso de material fora da BOM sai mesmo com a linha tirada de propósito; no lote os anexos são os da primeira unidade marcada. Sobra pequena, já existia: se a leitura dos anexos falhar, a janela de anexos mostra a lista vazia em vez de avisar (`ModalAnexos`, `OplAnexosWidget.tsx`).
 - **PCP, 1.8 publicado:** olhar as abas e o Acompanhando no site e confirmar três escolhas: o número da aba é o que pede ação (não o total); "Envio direto" é aba e também filtro; dentro da aba os blocos já abrem expandidos. A marca da Serralheria continua uma só no banco (só a tela do PCP separa as duas trilhas).
@@ -117,17 +122,18 @@
 
 **De código:**
 
-- **PCP:** item 0.6 (`op_pendencia_marcar`, banco, fora do pico); D1 a D17 respondidas (o Matheus dispensou a conversa prévia para 1.8, 2.4, 2.5 e 2.6). O 2.4 está no ar desde 17/12 (`2cdddd76`); o Matheus confirma as quatro escolhas anotadas no plano. O 2.5 está no ar desde 17/12 (`a6cbffd9`). Faltam 2.6, 3.4, 3.5, 4.4, 4.5, 5.4, 5.5, 6.4 e a Onda 7. Da Onda 0, falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu.
+- **PCP:** item 0.6 (`op_pendencia_marcar`, banco, fora do pico); D1 a D17 respondidas (o Matheus dispensou a conversa prévia para 1.8, 2.4, 2.5 e 2.6). O 2.4 está no ar desde 17/12 (`2cdddd76`); o Matheus confirma as quatro escolhas anotadas no plano. O 2.5 está no ar desde 17/12 (`a6cbffd9`). O 2.6 está commitado (`23c1d1df`), falta publicar. Faltam 3.4, 3.4, 3.5, 4.4, 4.5, 5.4, 5.5, 6.4 e a Onda 7. Da Onda 0, falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu.
 - **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 publicado em 16/12 (lista junta e etiqueta da caixa; falta imprimir uma folha de etiquetas de teste); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.12 (pede OK de revisão; o 5.11 foi feito em 16/12) e 6.3 e 6.5 a 6.7 (condicionais; o 6.4 foi feito em 16/12). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
 - **UX** (`PLANO_UX_FLUXO_TRABALHO.md`): continua pelo `/ux-fluxo`, de madrugada.
 - `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito** (nunca entra num commit).
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. PCP, o resto pela ordem do `PLANO_PCP.md` (2.6, 3.4, 3.5, 4.4, 4.5 …). Cada publicação pede o OK do Matheus. Cartões: falta o uso real (cadastrar os cartões) e, com o arquivo do banco, a fatia C3.
-2. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
-3. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano.
-4. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
+1. Publicar o PCP 2.6 (só com o OK do Matheus): `git fetch`, `git merge origin/main`, `git push origin HEAD:main`, acompanhar o deploy.
+2. PCP, o resto pela ordem do `PLANO_PCP.md` (3.4, 3.5, 4.4, 4.5 …). Cada publicação pede o OK do Matheus. Cartões: falta o uso real (cadastrar os cartões) e, com o arquivo do banco, a fatia C3.
+3. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
+4. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano.
+5. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
 
 ## 4. Alertas de banco / deploy
 
