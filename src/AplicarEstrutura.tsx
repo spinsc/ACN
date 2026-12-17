@@ -57,7 +57,8 @@ export async function previsaoDeFalta(linhas: Livre[]) {
  * `opsParaResponder`: as OPs que o botão "Responder agora" atende de uma vez. Na liberação individual é só a própria
  * OP; na liberação em LOTE são todas as marcadas (a tela de resposta em lote existe justamente para elas).
  */
-export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUser, opsParaResponder = undefined, onRespondido = undefined, onSolicitarDesenvolvimento = undefined, onAjustarBom = undefined, bomAtual = undefined, onEstado = undefined }: { opl: Opl; onUsar?: (novas: Livre[], idsConj?: string[]) => void; currentUser: UsuarioLogado; opsParaResponder?: Opl[]; onRespondido?: () => void; onSolicitarDesenvolvimento?: (itens: unknown[]) => void | undefined; onAjustarBom?: (dif: DiferencaDeMaterial[], nomeConj: string) => void; bomAtual?: LinhaDaEstrutura[]; onEstado?: (s: SituacaoDaEstrutura) => void }) {
+export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUser, opsParaResponder = undefined, onRespondido = undefined, onSolicitarDesenvolvimento = undefined, onAjustarBom = undefined, bomAtual = undefined, onEstado = undefined, linhasRecolhidas = false }: { opl: Opl; onUsar?: (novas: Livre[], idsConj?: string[]) => void; currentUser: UsuarioLogado; opsParaResponder?: Opl[]; onRespondido?: () => void; onSolicitarDesenvolvimento?: (itens: unknown[]) => void | undefined; onAjustarBom?: (dif: DiferencaDeMaterial[], nomeConj: string) => void; bomAtual?: LinhaDaEstrutura[]; onEstado?: (s: SituacaoDaEstrutura) => void; linhasRecolhidas?: boolean }) {
+  const [verLinhas, setVerLinhas] = useState(false);   // PCP 2.3: na janela do PCP o material calculado é uma linha; "ver as linhas" abre
   const [estado, setEstado] = useState<Livre>({ carregando: true });
   // etapa 4 (15/10/2026): o material da primeira conta desta janela — o que a BOM em edição representa. `onAjustarBom(diferenca, nomeDoConjunto)` aplica na BOM
   // da janela só o que mudou depois que uma resposta foi trocada (quem abre o painel dentro de um editor de BOM passa esse retorno).
@@ -86,10 +87,12 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
       if (!linhasBase.current) linhasBase.current = linhas;
       const mudou = diferencaDeMaterial(linhasBase.current, linhas);
 
+      const vendidosIds = [...(opl?.itens_vendidos || []), ...(base.vendidos || [])].map((v: { item_id?: unknown }) => String(v?.item_id || '')).filter(Boolean);
       setEstado({ carregando: false, temConjunto: true, conj: base.conj, linhas, falta, pendentes, semRegra, mudou,
-        semEstrutura: nomesSem, respondidas: Object.keys(respostas).length, totalPerguntas: base.perguntas!.length,
-        vendidosIds: [...(opl?.itens_vendidos || []), ...(base.vendidos || [])].map((v: { item_id?: unknown }) => String(v?.item_id || '')).filter(Boolean) });
-      onEstado?.({ pendentes: pendentes.length, semRegra: semRegra.length, nunca: nomesSem.length });
+        semEstrutura: nomesSem, respondidas: Object.keys(respostas).length, totalPerguntas: base.perguntas!.length, vendidosIds });
+      // PCP 2.3: quem abre o painel também recebe o material calculado, para avisar ao salvar se ele ficou fora da BOM
+      onEstado?.({ pendentes: pendentes.length, semRegra: semRegra.length, nunca: nomesSem.length,
+        calculado: { linhas: linhas as LinhaDaEstrutura[], idsConj: (base.conj || []).map((c: { id: unknown }) => String(c.id)), vendidosIds } });
     })().catch((err) => {
       // 15/10/2026: a leitura das perguntas da OP lança erro de propósito; sem este desvio o painel ficaria em "Conferindo…" para sempre
       setEstado({ carregando: false, falhou: err?.message || 'Não foi possível ler as perguntas.' });
@@ -254,14 +257,21 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
 
       {e.linhas?.length > 0 && (
         <Caixa tom="ok">
-          <b>Material de instalação calculado ({e.linhas.length}):</b>
-          <div className="acn-aep-sub">
-            {e.linhas.map((l: Livre) => (
-              <div key={`${l.pai_item_id || ''}|${l.item_id}`} className="acn-aep-linha">
-                • {fmt(l.quantidade)} {l.unidade || 'UN'} — {l.codigo ? l.codigo + ' ' : ''}{l.nome}{l.pai_nome ? <span className="acn-ajuda"> · instala {l.pai_nome}</span> : null}
-              </div>
-            ))}
-          </div>
+          <b>Material de instalação calculado ({e.linhas.length}){linhasRecolhidas && !verLinhas ? '' : ':'}</b>
+          {linhasRecolhidas && (
+            <Botao variante="discreto" pequeno className="acn-aep-link" data-teste="ver-linhas" onClick={() => setVerLinhas((v) => !v)}>
+              {verLinhas ? 'esconder as linhas' : 'ver as linhas'}
+            </Botao>
+          )}
+          {(!linhasRecolhidas || verLinhas) && (
+            <div className="acn-aep-sub" data-teste="linhas-calculadas">
+              {e.linhas.map((l: LinhaDaEstrutura) => (
+                <div key={`${l.pai_item_id || ''}|${l.item_id}`} className="acn-aep-linha">
+                  • {fmt(l.quantidade)} {l.unidade || 'UN'} — {l.codigo ? l.codigo + ' ' : ''}{l.nome}{l.pai_nome ? <span className="acn-ajuda"> · instala {l.pai_nome}</span> : null}
+                </div>
+              ))}
+            </div>
+          )}
           {/* Jogar na BOM segue o desenho da Etapa 7.4 do plano do estoque: o Conjunto Elétrico é a caixa, não a peça —
               sai da lista de separação e entra o conteúdo dele, marcado "do CONJUNTO ELETRICO". Quem recebe as linhas
               também recebe os ids do conjunto para tirar a linha dele da BOM (as OPs criadas antes do fluxo automático

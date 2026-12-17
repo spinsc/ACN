@@ -21,6 +21,7 @@ import type { DiferencaDeMaterial } from './CalculoDaEstrutura';
 import { BomEditor, CopiarBomDeOutraOp, bomPreenchida, sugerirBom } from './OpItens';
 import { Faixa, Botao } from './Interface';
 import { SeriaisDaOp } from './SeriaisDaOp';
+import { TopoDaOpNaJanela } from './TopoDaOpTela';   // PCP 2.3: o topo fixo da janela
 import { logChange } from './AuditSystem';
 import Icone from './Icone';
 import { mdiTrayArrowUp, mdiTagOutline, mdiWrenchOutline, mdiCogOutline } from '@mdi/js';
@@ -236,18 +237,20 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
             {lote ? <><Icone path={mdiTagOutline} size={16} /> Configurar em Lote — {base}</> : <>Configurar OP — {ops[0].opl}</>}
           </span>
         </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+        <TopoDaOpNaJanela ops={selecionadas.length ? selecionadas : ops} referencia={ref} lote={lote} currentUser={currentUser}>
           {devolvidas.length > 0 && (
             <div data-teste="faixa-devolvida"><Faixa tom="erro">
               {devolvidas.slice(0, 5).map(({ opl, r }) => <div key={opl}><strong>{opl} — {seloDaDevolucao(r)}:</strong> {frasePcpVe(r)}</div>)}
               {devolvidas.length > 5 && <div>…e mais {devolvidas.length - 5} unidade(s) devolvida(s).</div>}
             </Faixa></div>
           )}
+        </TopoDaOpNaJanela>
+        <div className="acn-modal-corpo acn-form-cheio">
           <div className="acn-ajuda">
             O PCP confere a estrutura do veículo, responde o que faltar das perguntas do carro e fecha a BOM (a lista de material).
             Salvar não muda a etapa da OP: depois é só liberar o kiting.
           </div>
-          {lote ? (
+          {lote && (
             <>
               <div className="acn-ajuda">
                 {ops.length} OPs deste número ainda na triagem. Desmarque as que não devem receber esta BOM
@@ -263,8 +266,6 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
                 ))}
               </div>
             </>
-          ) : (
-            <div className="acn-ajuda">Tipo: {ops[0].tipo_projeto} | Chassi: {ops[0].chassi || '—'}</div>
           )}
           {ops.map((o) => <SeriaisDaOp key={'serial-' + o.id} texto={o.seriais_equipamentos} rotulo={lote ? `Seriais da OP ${o.opl}` : 'Seriais dos equipamentos'} />)}
           {!lote && isEnvioDireto(ops[0]) && (
@@ -301,7 +302,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
           {lote && selecionadas.length > 0 && <AvisoRespostasDiferentes ops={selecionadas} refOpl={ref.opl} versao={versaoRespostas} />}
           {lote && <div className="acn-ajuda">Estrutura calculada com base na OP <b>{ref.opl}</b>.</div>}
           {ref && (
-            <PainelConferenciaEstrutura opl={refComMarcas} currentUser={currentUser} bomAtual={linhas} onEstado={setSituacao}
+            <PainelConferenciaEstrutura opl={refComMarcas} currentUser={currentUser} bomAtual={linhas} onEstado={setSituacao} linhasRecolhidas
               opsParaResponder={lote ? selecionadas : undefined}
               onRespondido={lote ? () => setVersaoRespostas(v => v + 1) : undefined}
               onSolicitarDesenvolvimento={(itens: unknown[]) => setSolicitar({ itens })}
@@ -320,6 +321,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
           {veioPreenchida.current && (
             <div data-teste="bom-veio-preenchida"><Faixa tom="info">Esta lista já veio preenchida (calculada na venda ou copiada de outra OP): confira antes de salvar.</Faixa></div>
           )}
+          {!bomPronta && <div className="acn-ajuda" data-teste="montando-bom">Montando a lista com o que foi vendido…</div>}
           <BomEditor linhas={linhas} onChange={setLinhas} vendidos={ref?.itens_vendidos || []} currentUser={currentUser} permiteLimpar />
           {lote && <div className="acn-ajuda">A mesma BOM (por unidade) vai para todas as OPs selecionadas; ajuste uma unidade diferente depois, no detalhe dela.</div>}
           <div className="form-group">
@@ -330,8 +332,8 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
           </div>
         </div>
         <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" disabled={salvando} onClick={salvar}>
-            {salvando ? 'Salvando...' : lote ? `SALVAR CONFIGURAÇÃO DE ${selecionadas.length} OPs` : 'SALVAR CONFIGURAÇÃO'}
+          <Botao variante="primario" disabled={salvando || !bomPronta} onClick={salvar}>
+            {salvando ? 'Salvando...' : !bomPronta ? 'Montando a lista…' : lote ? `SALVAR CONFIGURAÇÃO DE ${selecionadas.length} OPs` : 'SALVAR CONFIGURAÇÃO'}
           </Botao>
           <Botao icone={mdiCogOutline} disabled={salvando} onClick={() => setSolicitar({ itens: [] })}
             title="Algo que nunca foi adaptado e precisa de projeto: pede à Engenharia, com esta OP anexada">

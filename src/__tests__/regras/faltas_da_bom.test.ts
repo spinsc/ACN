@@ -91,4 +91,12 @@ describe('2.2: a porteira', () => {
     expect(a[a.length - 1]).toBe('item sem código do cadastro: ZZ SEM CADASTRO');
     expect(avisosDaBom([ok], {})).toEqual([]);
   });
+  it('2.3: material calculado fora da BOM avisa o que falta, e some quando ela tem tudo', () => {
+    const calculado = { linhas: CALC, idsConj: [], vendidosIds: [] };
+    expect(avisosDaBom([ok], { calculado })).toEqual(['material calculado fora da BOM (3): ZZ PARAFUSO, ZZ SUPORTE, ZZ PARAFUSO — use "Jogar na BOM"']);
+    expect(avisosDaBom(CALC, { calculado })).toEqual([]);
+    // só o que falta entra na conta: 6 parafusos cobrem os dois pais
+    expect(avisosDaBom([{ item_id: 'paraf', nome: 'ZZ PARAFUSO', quantidade: 6 }], { calculado })).toEqual(['material calculado fora da BOM (1): ZZ SUPORTE — use "Jogar na BOM"']);
+    expect(avisosDaBom([ok], { calculado: { linhas: [], idsConj: [], vendidosIds: [] } })).toEqual([]);
+  });
 });

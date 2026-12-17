@@ -78,12 +78,21 @@ export function bloqueiosDaBom(linhas: readonly LinhaDaEstrutura[] | null | unde
   return saida;
 }
 
-export type SituacaoDaEstrutura = { pendentes?: number; semRegra?: number; nunca?: number; semVeiculo?: boolean };
+export type SituacaoDaEstrutura = {
+  pendentes?: number; semRegra?: number; nunca?: number; semVeiculo?: boolean;
+  /** PCP 2.3: o material que a estrutura calculou para a OP de referência; o que dele não está na BOM só avisa. */
+  calculado?: { linhas: readonly LinhaDaEstrutura[]; idsConj: readonly string[]; vendidosIds: readonly string[] };
+};
 
 /** O que só se avisa (e a pessoa decide salvar assim mesmo). */
 export function avisosDaBom(linhas: readonly LinhaDaEstrutura[] | null | undefined, situacao: SituacaoDaEstrutura = {}): string[] {
   const semCodigo = (linhas || []).filter((l) => temConteudo(l) && !l.item_id);
   const s: string[] = [];
+  const c = situacao.calculado;
+  if (c?.linhas.length) {
+    const { faltam } = conferirBomComEstrutura(linhas || [], c.linhas, c.idsConj, c.vendidosIds);
+    if (faltam.length) s.push(`material calculado fora da BOM (${faltam.length}): ${nomes(faltam)} — use "Jogar na BOM"`);
+  }
   if (situacao.semVeiculo) s.push('a venda leva Conjunto Elétrico e a OP não tem veículo do catálogo: o material de instalação não foi calculado');
   if (situacao.pendentes) s.push(`${situacao.pendentes} pergunta(s) sobre o carro sem resposta`);
   if (situacao.semRegra) s.push(`chicote ou suporte a definir (${situacao.semRegra} resposta(s) sem regra neste veículo)`);
