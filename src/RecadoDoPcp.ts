@@ -6,6 +6,9 @@
 // apagava o que estava escrito.
 
 import { ehOpDeGarantia } from './FluxoEntrega';
+import { numerosCurtos } from './LoteDoPcp';
+
+export { numerosCurtos };
 
 export type OpComRecado = { opl?: unknown; tipo_projeto?: string | null; obs_liberacao_bom?: unknown };
 
@@ -50,12 +53,4 @@ export function recadosDasOps(ops: OpComRecado[]): { texto: string; opls: string
     grupos.set(chave, g);
   }
   return [...grupos.values()];
-}
-
-/** Os números de um grupo de unidades, curtos: "D0800.2610/01, /02 e /03". */
-export function numerosCurtos(opls: string[]): string {
-  if (opls.length < 2) return opls[0] || '';
-  const base = (opls[0] || '').replace(/\/\d+$/, '');
-  const curtos = opls.map((n, i) => (i && n.startsWith(`${base}/`) ? n.slice(base.length) : n));
-  return `${curtos.slice(0, -1).join(', ')} e ${curtos[curtos.length - 1]}`;
 }

@@ -36,6 +36,8 @@ import { logChange, useUnreadMap } from './AuditSystem';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
 import { FabricacaoInternaEditor, gerarDemandasFabricacao, fabricacaoVazia, temFabricacao, sugerirFabricacao, itemVazio, SETORES_FABRICACAO } from './DemandaItens';
 import { ModalDevolverOp } from './DevolverOp';
+import { ModalDevolverLote } from './DevolverLoteTela';   // PCP 2.6: o lote volta ao Comercial de uma vez
+import { separarProntasDoKiting, perguntaSoAsProntas } from './LoteDoPcp';
 import ModalConfigurarOp, { ModalLiberacaoParcialSerralheria } from './ConfigurarOp';
 import ModalSolicitarDesenvolvimento from './SolicitarDesenvolvimento';
 import { confirmar, mostrarAviso, pedirTexto } from './Feedback';
@@ -115,6 +117,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // mesmo padrão usado nas outras telas de OP (ver AuditSystem.tsx).
   const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o) => o.id), currentUser);
   const [modalDevolver, setModalDevolver] = useState<Opl | null>(null);
+  const [devolverLote, setDevolverLote] = useState<{ base: string; ops: Opl[] } | null>(null);   // 2.6
   // 15/12/2026 (Onda 1.7): por que a OP está parada no PCP (uma OP, ou as unidades do lote que estão com o PCP)
   const [modalMotivo, setModalMotivo] = useState<{ ops: Opl[]; titulo: string } | null>(null);
   const [motivoCod, setMotivoCod] = useState('');
@@ -602,15 +605,21 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const vezDaPrevia = useRef(0);
   const abrirKiting = async (ops: Opl[], grupo: GrupoDeLote | null = null) => {
     if (!ops.length) { mostrarAviso('Nenhuma unidade deste lote está aguardando a liberação do kiting.', 'atencao'); return; }
-    if (await barradaPorPausa(ops)) return;
     // Etapa 18e (13/10/2026): a BOM agora é do PCP (a Engenharia não entrega mais a OP pronta): sem ela o kiting não tem o que reservar nem o que separar
-    const semBom = ops.filter((o: Opl) => o.status_bom !== 'BOM Liberado');
+    // 2.6 (17/12/2026): no lote, quem já tem BOM pode seguir sozinho; as outras continuam na triagem
+    const { prontas, semBom } = separarProntasDoKiting(ops);
     if (semBom.length) {
-      mostrarAviso(ops.length === 1
-        ? 'Configure a OP antes de liberar o kiting: feche a BOM (estrutura, perguntas do carro e lista de material) no botão CONFIGURAR.'
-        : `Configure as OPs antes de liberar o kiting. Estas ainda não têm BOM:\n\n${semBom.slice(0, 10).map((o: Opl) => '• ' + o.opl).join('\n')}${semBom.length > 10 ? `\n… e mais ${semBom.length - 10}` : ''}\n\nUse CONFIGURAR EM LOTE.`, 'atencao');
-      return;
+      if (!grupo || !prontas.length) {
+        mostrarAviso(ops.length === 1
+          ? 'Configure a OP antes de liberar o kiting: feche a BOM (estrutura, perguntas do carro e lista de material) no botão CONFIGURAR.'
+          : `Configure as OPs antes de liberar o kiting. Estas ainda não têm BOM:\n\n${semBom.slice(0, 10).map((o: Opl) => '• ' + o.opl).join('\n')}${semBom.length > 10 ? `\n… e mais ${semBom.length - 10}` : ''}\n\nUse CONFIGURAR EM LOTE.`, 'atencao');
+        return;
+      }
+      if (!await confirmar(perguntaSoAsProntas(prontas, semBom))) return;
+      ops = prontas;
+      grupo = { ...grupo, irmaos: prontas };   // `liberarKitingLote` anda pelas unidades do grupo: sem isto levaria também as sem BOM
     }
+    if (await barradaPorPausa(ops)) return;   // depois da separação: uma unidade pausada que ainda nem tem BOM não segura as prontas
     // 2.2 (16/12/2026): a mesma porteira do Salvar, relendo a BOM gravada (pode ter vindo de antes da regra ou de outra tela)
     const barra = await bomGravadaBarra(ops.map((o: Opl) => String(o.id)));
     if (barra) { mostrarAviso(barra, 'erro'); return; }
@@ -1194,6 +1203,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                 </Botao>
                               )}
                               <MenuAcoes rotulo="Mais ações do lote" itens={[
+                                { rotulo: `Devolver ao Comercial (${qtdEspera})`, icone: mdiArrowULeftTop, perigo: true, titulo: 'As unidades que estão na triagem voltam ao Comercial com um motivo só',
+                                  onClick: () => setDevolverLote({ base, ops: irmaos.filter(x => x.status_geral === 'Em Espera PCP') }), oculto: !qtdEspera },
                                 { rotulo: 'Motivo da espera', icone: mdiClockOutline, titulo: 'Por que as unidades que estão com o PCP estão paradas',
                                   onClick: () => abrirMotivo(irmaos.filter(podeMarcarMotivo), `lote ${base}`), oculto: !irmaos.some(podeMarcarMotivo) },
                                 { rotulo: 'Puxar de volta para o PCP', icone: mdiTrayArrowUp, titulo: 'As unidades que estão no Almoxarifado voltam para rever a BOM (as que já começaram viram um pedido)',
@@ -1562,6 +1573,10 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
       {/* MODAL DEVOLVER — OP ainda na triagem volta ao Comercial (faltam dados); OP que já passou pelo kiting volta ao Almoxarifado (refazer o kit).
           Desde a Etapa 18e (13/10/2026) não há mais "devolver à Engenharia": ela não recebe OP. */}
+      {devolverLote && (
+        <ModalDevolverLote base={devolverLote.base} ops={devolverLote.ops} currentUser={currentUser}
+          onClose={() => setDevolverLote(null)} onFeito={() => { setDevolverLote(null); fetchAll(); }} />
+      )}
       {modalDevolver && (
         <ModalDevolverOp opl={modalDevolver} setorOrigem="PCP" currentUser={currentUser}
           destinos={modalDevolver.status_geral === 'Em Espera PCP' ? ['comercial'] : ['almox']}

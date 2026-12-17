@@ -2,6 +2,14 @@
 
 Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** Entrada nova só para bug **não trivial** que apareceu e foi corrigido (a skill `encerrar-sessao` pede isso ao fim da sessão). Formato fixo: `### [dia/mês/ano] Título curto`, depois **Sintoma**, **Causa Raiz** e **Regra de Prevenção**. A mais nova fica em cima. Só fato conferido: o que não foi testado diz que não foi.
 
+### [17/12/2026] No celular, a janela se partia em colunas fora da tela quando tinha dois botões soltos
+
+**Sintoma:** em celular, o corpo da janela Configurar OP virava colunas lado a lado: a lista de material e o salvamento ficavam fora da tela, sem rolagem óbvia. Começou quando o **Colar lista** (2.4) pôs o segundo botão solto no corpo da janela.
+
+**Causa Raiz:** uma regra de celular (`responsivo.css`), feita para linhas de botões quebrarem, valia para qualquer `div` com dois `button` filhos diretos (`div:has(> button ~ button) { flex-wrap: wrap }`), inclusive o corpo da janela, que é uma **coluna**: coluna que quebra vira várias colunas. Os testes de celular mediam a janela e o rodapé, não o que sai do corpo.
+
+**Regra de Prevenção:** o corpo de janela (`.acn-modal-corpo`) nunca quebra em linha (corrigido em `responsivo.css`). Teste de celular de janela mede `scrollWidth - clientWidth` do **corpo** e se algum filho passa da borda, não só o tamanho da janela.
+
 ### [16/12/2026] O tempo do PCP media o Almoxarifado e a espera do carro
 
 **Sintoma:** o indicador do PCP mostrava dezenas de horas úteis (mediana de 157 h no mês), enquanto o histórico mostrava o PCP com a OP por poucas horas.

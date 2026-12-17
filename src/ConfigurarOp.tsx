@@ -19,11 +19,12 @@ import { AvisoRespostasDiferentes } from './RespostasEmLote';
 import { aplicarDiferencaNaBom, avisoDoQueNaoFoiTirado } from './CalculoDaEstrutura';
 import type { DiferencaDeMaterial } from './CalculoDaEstrutura';
 import { BomEditor, CopiarBomDeOutraOp, bomPreenchida, sugerirBom } from './OpItens';
-import { Faixa, Botao } from './Interface';
+import { Faixa, Botao, Selo } from './Interface';
 import { SeriaisDaOp } from './SeriaisDaOp';
 import { TopoDaOpNaJanela } from './TopoDaOpTela';   // PCP 2.3: o topo fixo da janela
 import { ColarListaDaBom } from './ColarListaDaBomTela';   // PCP 2.4: colar código;quantidade
 import { recadoInicial, recadoParaGravar, recadoMudouNoBanco, recadoDaOp, recadosDasOps, numerosCurtos } from './RecadoDoPcp';   // PCP 2.5: o recado ao Almoxarifado
+import { gruposIguais, grupoDeAbertura, proximoGrupo, chaveDoGrupo, type GrupoIgual } from './LoteDoPcp';   // PCP 2.6: o lote por grupos iguais
 import { logChange } from './AuditSystem';
 import Icone from './Icone';
 import { mdiTrayArrowUp, mdiTagOutline, mdiWrenchOutline, mdiCogOutline } from '@mdi/js';
@@ -70,13 +71,18 @@ type PropsDoConfigurarOp = {
 export default function ModalConfigurarOp({ ops, base = null, currentUser, onClose, onSalvo, onPedido, devolucoes }: PropsDoConfigurarOp) {
   const devolvidas = (ops as { id: unknown; opl: unknown }[]).map((o) => ({ opl: String(o.opl), r: (devolucoes as Map<string, ResumoDaDevolucao> | undefined)?.get(String(o.id)) })).filter((x) => x.r) as { opl: string; r: ResumoDaDevolucao }[];
   const lote = ops.length > 1;
-  const [marcadas, setMarcadas] = useState<Record<string, boolean>>(() => Object.fromEntries(ops.map((o) => [o.id, true])));
+  // 2.6 (17/12/2026): unidades com o mesmo carro e os mesmos itens vendidos formam um grupo; o lote com grupos diferentes abre marcando só um (a mesma BOM iria para todas)
+  const [grupoInicial] = useState(() => grupoDeAbertura(gruposIguais(ops as Opl[])));
+  const [marcadas, setMarcadas] = useState<Record<string, boolean>>(() => Object.fromEntries(ops.map((o) => [o.id, !grupoInicial || grupoInicial.ops.includes(o)])));
+  const [configuradas, setConfiguradas] = useState<Set<string>>(new Set());   // o que foi salvo nesta janela
   const [linhas, setLinhas] = useState<Livre[]>([]);
-  // 2.5 (17/12/2026): o campo abre com o que já está gravado (antes abria em branco e salvar apagava); no lote com recados diferentes abre em branco e em branco mantém o de cada uma
-  const [recadoAoAbrir] = useState(() => recadoInicial(ops));
+  // 2.5 (17/12/2026): o campo abre com o que já está gravado (antes abria em branco e salvar apagava); no lote com recados diferentes abre em branco e em branco mantém o de cada uma.
+  // 2.6: enquanto a pessoa não digita, o campo acompanha as OPs marcadas (`recadoDoSistema` é o que o sistema pôs ali).
+  const [recadoDaAbertura] = useState(() => recadoInicial(grupoInicial?.ops || ops).texto);
+  const recadoDoSistema = useRef(recadoDaAbertura);
   const recadoDasOpsAoAbrir = useRef<Map<string, string>>(null!);
   if (!recadoDasOpsAoAbrir.current) recadoDasOpsAoAbrir.current = new Map(ops.map((o) => [String(o.id), recadoDaOp(o)]));
-  const [obs, setObs] = useState(recadoAoAbrir.texto);
+  const [obs, setObs] = useState(recadoDaAbertura);
   const [salvando, setSalvando] = useState(false);
   const [versaoRespostas, setVersaoRespostas] = useState(0);   // sobe quando as respostas mudam: refaz o aviso de respostas diferentes
   const [solicitar, setSolicitar] = useState<Livre | null>(null);          // { itens }: a janela do pedido de desenvolvimento, por cima desta
@@ -86,6 +92,10 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
   const obsRef = useRef('');
   linhasRef.current = linhas;
   obsRef.current = obs;
+  // para "há trabalho a perder?": o texto que o sistema pôs no campo não é trabalho da pessoa
+  const obsDigitado = () => (obsRef.current === recadoDoSistema.current ? '' : `digitado:${obsRef.current}`);
+  const vezDaBom = useRef(0);                                    // trocar de grupo depressa: a sugestão do grupo anterior não entra no novo
+  const [versaoDaBom, setVersaoDaBom] = useState(0);
   const [bomPronta, setBomPronta] = useState(false);               // a sugestão da BOM chega depois de a janela abrir: ela não é trabalho da pessoa
   const retratoDeQuandoAbriu = useRef<string | null>(null);
   const bomDasOpsAoAbrir = useRef<Map<string, string>>(null!);
@@ -97,6 +107,14 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
   if (!bomDasOpsAoAbrir.current) bomDasOpsAoAbrir.current = new Map(ops.map((o) => [String(o.id), retratoDasLinhas(o.bom_itens)]));
 
   const selecionadas = ops.filter((o) => marcadas[o.id]);
+  const recadoDiferentes = recadoInicial(selecionadas).diferentes;
+  const chaveDaSelecao = selecionadas.map((o) => String(o.id)).join(',');
+  useEffect(() => {
+    const anterior = recadoDoSistema.current;
+    const novo = recadoInicial(selecionadas).texto;
+    recadoDoSistema.current = novo;
+    setObs((atual) => (atual === anterior ? novo : atual));   // o que a pessoa digitou fica
+  }, [chaveDaSelecao]);
   // a OP de referência da estrutura é a primeira marcada com itens vendidos (no lote, em ordem de número)
   const ref = selecionadas.find((o) => (o.itens_vendidos || []).length) || selecionadas[0] || ops[0];
 
@@ -132,12 +150,17 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
     } finally { setGravandoMarca(false); }
   };
 
-  useEffect(() => {
-    const inicial = ops.find((o) => (o.bom_itens || []).length) || ops.find((o) => (o.itens_vendidos || []).length) || ops[0];
+  // monta a lista a partir das OPs marcadas (na abertura e ao trocar de grupo)
+  const montarBom = (doGrupo: Opl[]) => {
+    const inicial = doGrupo.find((o) => (o.bom_itens || []).length) || doGrupo.find((o) => (o.itens_vendidos || []).length) || doGrupo[0];
     veioPreenchida.current = !!inicial?.bom_itens?.length && !inicial?.data_liberacao_bom;   // calculada na venda (ou copiada) e ainda não conferida pelo PCP
-    prepararBom(inicial, setLinhas).finally(() => setBomPronta(true));
-  }, []);
-  useEffect(() => { if (bomPronta && retratoDeQuandoAbriu.current === null) retratoDeQuandoAbriu.current = retratoDaBom(linhasRef.current, obsRef.current); }, [bomPronta]);
+    const vez = ++vezDaBom.current;
+    retratoDeQuandoAbriu.current = null;
+    setBomPronta(false);
+    prepararBom(inicial, (v) => { if (vez === vezDaBom.current) setLinhas(v); }).finally(() => { if (vez === vezDaBom.current) { setBomPronta(true); setVersaoDaBom((x) => x + 1); } });
+  };
+  useEffect(() => { montarBom(grupoInicial?.ops || (ops as Opl[])); }, []);
+  useEffect(() => { if (bomPronta && retratoDeQuandoAbriu.current === null) retratoDeQuandoAbriu.current = retratoDaBom(linhasRef.current, obsDigitado()); }, [bomPronta, versaoDaBom]);
   const idsDaLista = idsDosItensDaLista(linhas).join(',');
   useEffect(() => {
     let vivo = true;
@@ -149,7 +172,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
 
   // 0.2 (Onda 0 do PCP): sair com a BOM mexida e não salva pergunta antes (o "Cancelar" e o clicar fora passam por aqui; "Fechar sem salvar" do clicar fora já é a resposta)
   const cancelar = async () => {
-    if (bomFoiMexida(retratoDeQuandoAbriu.current, linhasRef.current, obsRef.current) && !await confirmar(fraseBomNaoSalva)) return;
+    if (bomFoiMexida(retratoDeQuandoAbriu.current, linhasRef.current, obsDigitado()) && !await confirmar(fraseBomNaoSalva)) return;
     onClose();
   };
 
@@ -159,6 +182,21 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
     if (repetidas > 0 && !await confirmar(fraseSomaDobra(repetidas))) return false;
     setLinhas(atuais => somarLinhas(atuais, novas, idsConj));
     return true;
+  };
+
+  // 2.6: trocar de grupo marca só as unidades dele, remonta a lista e o recado. O que foi montado e não salvo é descartado, então pergunta.
+  const marcarGrupo = (g: GrupoIgual<Opl>) => {
+    setMarcadas(Object.fromEntries(ops.map((o) => [o.id, g.ops.includes(o)])));
+    const texto = recadoInicial(g.ops).texto;
+    recadoDoSistema.current = texto;
+    setObs(texto);
+    setTentouSalvar(false);
+    montarBom(g.ops);
+  };
+  const trocarDeGrupo = async (g: GrupoIgual<Opl>) => {
+    if (!bomPronta || salvando) return;
+    if (bomFoiMexida(retratoDeQuandoAbriu.current, linhasRef.current, obsDigitado()) && !await confirmar('A lista que está na janela não foi salva. Trocar de grupo descarta o que foi montado. Continuar?')) return;
+    marcarGrupo(g);
   };
 
   // 2.4: a lista colada entra somada ou no lugar da que está na janela (trocar uma lista preenchida pergunta antes)
@@ -199,7 +237,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
       if (mudadas.length && !await confirmar(fraseBomMudou(mudadas.map((o) => String(o.opl))))) return;
       // 2.5: o recado de cada OP (no lote com recados diferentes, em branco mantém o que está gravado em cada uma)
       const noBanco = new Map(atuais.map(a => [String(a.id), a]));
-      const recadoDe = (o: Opl) => recadoParaGravar(obs, recadoAoAbrir.diferentes, noBanco.get(String(o.id)) || o);
+      const recadoDe = (o: Opl) => recadoParaGravar(obs, recadoDiferentes, noBanco.get(String(o.id)) || o);
       const comRecadoNovo = selecionadas.filter((o) => recadoMudouNoBanco(recadoDasOpsAoAbrir.current.get(String(o.id)), noBanco.get(String(o.id)), recadoDe(o)));
       if (comRecadoNovo.length && !await confirmar(`O recado para o Almoxarifado mudou enquanto a janela estava aberta (${comRecadoNovo.map((o) => String(o.opl)).join(', ')}): "${recadoDaOp(noBanco.get(String(comRecadoNovo[0].id)))}". Salvar troca pelo que está no campo. Continuar?`)) return;
       const agora = new Date().toISOString();
@@ -225,9 +263,11 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
         salvas.push(o);
         logChange({ module: 'pcp', entityType: 'oples', entityId: o.id, changeType: 'UPDATE',
           oldRow: { status_bom: o.status_bom, obs_liberacao_bom: o.obs_liberacao_bom }, newRow: { status_bom: 'BOM Liberado', obs_liberacao_bom: recadoDe(o) }, user: currentUser });
+        // 2.6: a janela segue para o próximo grupo; a OP salva passa a valer aqui como está no banco (voltar ao grupo mostra o que foi salvo)
+        Object.assign(o, { status_bom: 'BOM Liberado', bom_itens: bom, obs_liberacao_bom: recadoDe(o), data_liberacao_bom: o.data_liberacao_bom || agora });
       }
       if (salvas.length) {
-        retratoDeQuandoAbriu.current = retratoDaBom(linhasRef.current, obsRef.current);   // o que está na janela agora está gravado: fechar não perde nada
+        retratoDeQuandoAbriu.current = retratoDaBom(linhasRef.current, obsDigitado());   // o que está na janela agora está gravado: fechar não perde nada
         const motivoDoHistorico = await gravarHistoricoDaOp(salvas.map(o => ({
           opl_id: o.id, numero_opl: o.opl, setor: 'PCP',
           evento: lote
@@ -237,7 +277,16 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
           usuario_nome: currentUser?.nome, data_hora: agora,
         })));
         if (motivoDoHistorico) mostrarAviso(`A BOM foi gravada, mas o histórico de movimentação não: ${motivoDoHistorico}`, 'erro');
-        onSalvo?.(salvas, salvas.length === selecionadas.length);
+        // 2.6: salvo um grupo inteiro, a janela passa ao próximo grupo sem BOM em vez de fechar
+        const jaConfiguradas = new Set([...configuradas, ...salvas.map((o) => String(o.id))]);
+        setConfiguradas(jaConfiguradas);
+        const completo = salvas.length === selecionadas.length;
+        const proximo = lote && completo ? proximoGrupo(gruposIguais(ops as Opl[]), jaConfiguradas) : null;
+        onSalvo?.(salvas, completo && !proximo);
+        if (proximo) {
+          marcarGrupo(proximo);
+          mostrarAviso(`BOM salva em ${salvas.length} OP(s). Agora o próximo grupo do lote: ${numerosCurtos(proximo.ops.map((o) => String(o.opl)))} (${proximo.resumo}). Confira a lista e salve.`, 'atencao');
+        }
       } else if (algumaFalhou) {
         onSalvo?.([], false);   // nada foi gravado, mas a OP pode já não estar onde a lista a mostrava: a tela do PCP atualiza a lista (a janela segue aberta)
       }
@@ -248,8 +297,9 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
   };
 
   // quando as marcadas não têm o mesmo veículo e os mesmos itens vendidos, a mesma BOM iria para todas (aviso de 29/09/2026)
-  const chaveVenda = (o: Opl) => `${o.veiculo_id || ''}|${(o.itens_vendidos || []).map((v: Livre) => `${v.item_id}x${Number(v.quantidade) || 1}`).sort().join(',')}`;
-  const iguais = selecionadas.every((o) => chaveVenda(o) === chaveVenda(ref));
+  const iguais = selecionadas.every((o) => chaveDoGrupo(o) === chaveDoGrupo(ref));
+  const grupos = lote ? gruposIguais(ops as Opl[]) : [];
+  const grupoMarcado = (g: GrupoIgual<Opl>) => g.ops.length === selecionadas.length && g.ops.every((o) => marcadas[String(o.id)]);
 
   return (
     <div className="modal-overlay">
@@ -274,9 +324,33 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
           </div>
           {lote && (
             <>
+              {grupos.length > 1 && (
+                <div className="acn-quadro tom-info" data-teste="grupos-do-lote">
+                  <div><strong>Este lote tem {grupos.length} grupos diferentes</strong> (carro ou itens vendidos). Configure um de cada vez: ao salvar, a janela passa ao próximo sem BOM.</div>
+                  {grupos.map((g, i) => {
+                    const semBom = g.ops.filter((o) => o.status_bom !== 'BOM Liberado').length;
+                    return (
+                      <div key={g.chave} className="acn-pcp-grupo">
+                        <span className="acn-kb-cresce">
+                          <strong>Grupo {i + 1}</strong> — {numerosCurtos(g.ops.map((o) => String(o.opl)))}: {g.resumo}
+                          <span className="acn-ajuda"> · {semBom ? `${semBom} sem BOM` : 'BOM já configurada'}</span>
+                        </span>
+                        {grupoMarcado(g)
+                          ? <Selo familia="ok" ponto={false}>na janela</Selo>
+                          : <Botao pequeno disabled={!bomPronta || salvando} onClick={() => { void trocarDeGrupo(g); }}>Configurar este grupo</Botao>}
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
               <div className="acn-ajuda">
                 {ops.length} OPs deste número ainda na triagem. Desmarque as que não devem receber esta BOM
                 (ex.: alguma unidade com especificação diferente das demais).
+              </div>
+              <div className="acn-acoes-linha quebra">
+                <Botao pequeno disabled={selecionadas.length === ops.length} onClick={() => setMarcadas(Object.fromEntries(ops.map((o) => [o.id, true])))}>Marcar todas</Botao>
+                <Botao pequeno variante="discreto" disabled={!selecionadas.length} onClick={() => setMarcadas({})}>Desmarcar todas</Botao>
+                <span className="acn-ajuda">{selecionadas.length} de {ops.length} marcadas</span>
               </div>
               <div className="acn-quadro acn-eng-selecao">
                 {ops.map((o) => (
@@ -337,8 +411,8 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
                 if (aviso) mostrarAviso(aviso, 'atencao');
               }} />
           )}
-          {!lote && (
-            <CopiarBomDeOutraOp oplAtual={ops[0]} onCopiar={(novas: LinhaDaBom[], modo: string) => { if (modo === 'substituir') setLinhas(novas); else somarNaBom(novas); }} />
+          {ref && (
+            <CopiarBomDeOutraOp key={String(ref.id)} oplAtual={lote ? ref : ops[0]} onCopiar={(novas: LinhaDaBom[], modo: string) => { if (modo === 'substituir') setLinhas(novas); else somarNaBom(novas); }} />
           )}
           {bomPronta && <ColarListaDaBom bomAtual={linhas} onJogar={colarNaBom} />}
           {veioPreenchida.current && (
@@ -353,10 +427,10 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
               placeholder="Detalhes da BOM, itens especiais, pendências..."
               value={obs} onChange={e => setObs(e.target.value)} />
             <div className="acn-ajuda">O Almoxarifado lê este recado na fila e na janela do kit.</div>
-            {recadoAoAbrir.diferentes && (
+            {recadoDiferentes && (
               <div className="acn-ajuda" data-teste="recados-diferentes">
                 As unidades têm recados diferentes: em branco, cada uma fica com o seu; o que você escrever vai para todas as marcadas.
-                {recadosDasOps(ops).map((g) => <div key={g.texto}><strong>{numerosCurtos(g.opls)}:</strong> {g.texto}</div>)}
+                {recadosDasOps(selecionadas).map((g) => <div key={g.texto}><strong>{numerosCurtos(g.opls)}:</strong> {g.texto}</div>)}
               </div>
             )}
           </div>
