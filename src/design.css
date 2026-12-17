@@ -1457,6 +1457,15 @@ html body .modal-box.acn-modal-cadastro.acn-eng-bom { width: min(820px, 96vw); m
 .acn-eng-jan .form-group, .acn-eng-bom .form-group { margin-bottom: 0; }
 .acn-eng-jan .acn-modal-corpo > *, .acn-eng-bom .acn-modal-corpo > * { flex-shrink: 0; }
 .acn-eng-jan .acn-modal-corpo > .form-group, .acn-eng-bom .acn-modal-corpo > .form-group { flex: 0 0 auto; }
+/* PCP 2.3: topo fixo da janela Configurar OP — fica à vista enquanto o corpo (BOM) rola; com os textos abertos, rola por dentro */
+.acn-cfg-topo { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; max-height: 34vh; overflow: auto; padding: 8px 18px 10px; border-bottom: 1px solid var(--acn-line); background: var(--acn-surface-2); }
+.acn-cfg-topo .acn-faixa { margin: 0; }
+.acn-cfg-fatos { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; row-gap: 2px; font-size: 13px; }
+.acn-cfg-linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.acn-cfg-textos { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.acn-cfg-texto { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.acn-cfg-textos.aberto .acn-cfg-texto { display: block; }
+html body .acn-b.acn-cfg-mais { align-self: flex-start; flex: 0 0 auto; }
 .acn-eng-logs { max-height: 160px; overflow-y: auto; }
 .acn-eng-log { padding-bottom: 4px; font-size: 12px; border-bottom: 1px solid var(--acn-line); }
 .acn-eng-selecao { max-height: 220px; overflow-y: auto; gap: 2px; }
