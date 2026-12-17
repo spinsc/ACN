@@ -5,7 +5,7 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Commitado em 17/12, ainda NÃO publicado** (falta o OK do Matheus):
+**Enviado para publicação em 17/12**, com o OK do Matheus (conferir o deploy com `gh run list --branch main --limit 2`); sem mudança no banco:
 
 - **Almoxarifado 6.7, quarta parte** (`315be648`; nada muda na tela): o que barra o kit, o que a OP grava quando ele fecha, as duas partes da OP mista, a separação salva e o kit em lote são calculados em `PlanoDoKit.ts`. Sem mudança no banco. Tela antiga e nova comparadas em 17 situações com gravações bloqueadas, e os testes de tela do kit verdes. **Ninguém fechou um kit real com a tela nova.**
 
