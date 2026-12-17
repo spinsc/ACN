@@ -50,6 +50,7 @@ import { abrirPedidoDeFrete, avisarDaEmbalagem, avisarPedidoAberto, gravarRecado
 import { textoDaFalta, type TipoDaFalta } from './FaltaDeMaterial';   // Onda 2 (2.1 e 2.2), 15/12/2026
 import { vaiDiretoAoTelecom, nasceuDiretoNoTelecom, terminaNoComercialSemFrete, statusDepoisDoKit } from './RadioSemVeiculo';   // 01/12/2026
 import { ehOpDeGarantia } from './FluxoEntrega';   // 11/12/2026: OP de garantia (material sem cobrança, sem serial obrigatório)
+import { RecadoNaLinha, RecadoNaJanela } from './RecadoDoPcpTela';   // PCP 2.5 (17/12/2026)
 // 11/12/2026: saída conjunta (OPs de envio que saem no mesmo dia): a OP do grupo embala inteira e, com frete do cliente, fica embalada esperando o grupo
 import { erroDaEmbalagemNaSaida } from './SaidaConjunta';
 import { marcarEmbaladaNaSaida, type ResultadoDaEmbalada } from './SaidaConjuntaDados';
@@ -1752,6 +1753,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                         {o.status_almox && FAMILIA_STATUS_KIT[o.status_almox] && <div className="acn-alm-embalar"><Selo familia={FAMILIA_STATUS_KIT[o.status_almox]} ponto={false}>{ROTULO_STATUS_KIT[o.status_almox]}</Selo></div>}
                         {(foiAvisado(o) || o.obs_almox) && <div className="acn-alm-obs acn-texto-medio">{foiAvisado(o) && <><Selo familia="erro" ponto={false}>PCP: feche o kit</Selo>{' '}</>}{o.obs_almox}</div>}
                         {o.responsavel_almox && <div className="acn-ajuda">Responsável: {o.responsavel_almox}</div>}
+                        <RecadoNaLinha ops={[o]} />
                         {sinaisEstoque.get(String(o.id)) && (() => { const r = resumoDoSinalDeEstoque(sinaisEstoque.get(String(o.id))!); return <div className="acn-alm-embalar" data-teste="sinal-estoque"><Selo familia="erro" ponto={false} title={r.title}><Icone path={mdiAlertOutline} size={13} /> {r.texto}</Selo></div>; })()}
                         {(() => { const ag = textoDoAguardando(aguardandoPorOp.get(String(o.opl)) || []); return ag ? <div className="acn-alm-embalar" data-teste="aguardando-pc"><Selo familia={ag.atrasado ? 'erro' : 'info'} ponto={false} title={ag.title}><Icone path={mdiTruckOutline} size={13} /> {ag.texto}</Selo></div> : null; })()}
                         {textoDoMotivo(o.almox_motivo_espera, o.almox_motivo_obs) && <div className="acn-alm-embalar"><Selo familia="atencao" ponto={false}>Espera: {textoDoMotivo(o.almox_motivo_espera, o.almox_motivo_obs)}</Selo></div>}
@@ -1886,6 +1888,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                               </Selo>
                               <SeloFluxosDoLote unidades={irmaos} />
                             </div>
+                            <RecadoNaLinha ops={irmaos} />
                           </td>
                           <td>—</td>
                           <td><span className="acn-txt-info">{irmaos.length}</span></td>
@@ -2090,6 +2093,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                 {modalEmbalagem.cliente_nome} · {fluxoLabel(modalEmbalagem.fluxo_entrega)} ·{' '}
                 {modalEmbalagem.status_geral === STATUS_EMBALAGEM ? 'produção concluída' : 'não passa por produção'}
               </div>
+              <RecadoNaJanela ops={[modalEmbalagem]} />
 
               {/* Saída conjunta (11/12/2026): a OP sai no mesmo dia que outras; embala inteira */}
               {modalEmbalagem.saida_conjunta_id && (
@@ -2491,6 +2495,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                     : 'Onde o PCP marcou "serial obrigatório", informe o número de série na coluna Serial antes de liberar para o PCP: o produto já sai do Almoxarifado com o serial aplicado.'}
                 </div>
               )}
+              <RecadoNaJanela ops={[modalSeriais]} />
               <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={!cap.temEstoque} comSerial opl={modalSeriais} setor={setor} mostrarFaltas={tentouConfirmar}
                 onContar={podeContar ? linha => setContandoNoKit({ linha, opl: modalSeriais! }) : undefined}
                 onPedir={!cap.temEstoque ? undefined : (linha) => setPedindoNoKit({ linha, opl: modalSeriais! })}
@@ -2580,6 +2585,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
               <span className="modal-title"><Icone path={mdiTrayArrowDown} size={16} /> Importar Seriais em Lote — <Icone path={mdiLinkVariant} size={16} /> {modalSeriaisLote.base}</span>
             </div>
             <div className="acn-modal-corpo acn-form-cheio">
+              <RecadoNaJanela ops={modalSeriaisLote.irmaos} />
               <div className="acn-ajuda">
                 {modalSeriaisLote.irmaos.length} unidade(s) sem kit ainda. Cole do Excel (Ctrl+C na planilha, Ctrl+V aqui) —
                 cada linha vira o(s) serial(is) de uma unidade, <strong>na ordem abaixo</strong> (não há chassi/placa para
