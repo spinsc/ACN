@@ -5,6 +5,10 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Commitado em 17/12, falta publicar** (pede o OK do Matheus); sem mudança no banco:
+
+- **Almoxarifado 6.7, quinta parte** (`7386943c`; nada muda na tela): o recado no andamento, o aviso a quem acompanha, o pedido de frete (aviso à Logística, ligação com a remessa e "Tentar de novo") e o registro do endereço ajustado passam para `EmbalagemDados.ts`. Tela antiga e nova comparadas em 15 situações com gravações simuladas; testes de tela de embalagem e frete verdes (424 conferências; o do material de garantia precisa do banco real e não rodou). **Ninguém embalou com a tela nova em dado real.**
+
 **Enviado para publicação em 17/12**, com o OK do Matheus (conferir o deploy com `gh run list --branch main --limit 2`); sem mudança no banco:
 
 - **PCP, 2.4** (`2cdddd76`): montar a BOM pelo teclado (setas, Enter e Esc na busca, Enter na quantidade, linha em branco sai sem perguntar) e **Colar lista** código;quantidade na Configurar OP. 247 testes de regra, build, 18 defeitos plantados todos pegos e 36 conferências novas de tela (com celular), além dos testes vizinhos do PCP, com dados inventados. O teste de tela do material de garantia precisa do banco real e não foi rodado em horário de uso.
