@@ -3010,6 +3010,18 @@ export type Database = {
         Args: { p_cartao: string; p_mes: string }
         Returns: Json
       }
+      ml_ler: { Args: Record<PropertyKey, never>; Returns: any }
+      ml_cobranca_juntar: { Args: { p: Json }; Returns: any }
+      ml_cobranca_desfazer: { Args: { p_id: string }; Returns: any }
+      ml_sem_nota_gravar: {
+        Args: { p_compra: string; p_motivo: string }
+        Returns: any
+      }
+      ml_nota_ligar: { Args: { p: Json }; Returns: any }
+      ml_notas_candidatas: {
+        Args: { p_busca: string; p_compra: string }
+        Returns: any
+      }
       compra_pagamento_cancelar: {
         Args: { p_id: string; p_motivo: string }
         Returns: Json

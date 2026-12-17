@@ -39,6 +39,7 @@ import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
 // 03/12/2026: a aba de notas de entrada é a mesma peça do Fiscal (`FiscalEntradaTela`); só baixa o arquivo quando a aba abre.
 const FiscalEntradaTela = telaSobDemanda(() => import('./FiscalEntradaTela'));
 const CartoesTela = telaSobDemanda(() => import('./CartoesTela'));   // 16/12/2026: os cartões de crédito
+const MercadoLivreTela = telaSobDemanda(() => import('./MercadoLivreTela'));   // 17/12/2026: as compras do Mercado Livre e as notas dos vendedores
 const FiscalVeiculosTela = telaSobDemanda(() => import('./FiscalVeiculosTela'));   // 16/12/2026: remessa e retorno dos carros (mesma peça do Fiscal)
 // 10/12/2026 (Contas a pagar, P1): os títulos a pagar que nascem das notas de entrada; só para o Financeiro com "Ver valores" e o Admin. Só baixa o arquivo quando a aba abre.
 const ContasAPagarTela = telaSobDemanda(() => import('./ContasAPagarTela'));
@@ -83,6 +84,7 @@ function AbasFinanceiro({ aba, setAba, currentUser }: Livre) {
       { id: 'centros', rotulo: 'Centros de custo', icone: mdiTagOutline },
       { id: 'conciliacao', rotulo: 'Conciliação bancária', icone: mdiBankOutline },
       { id: 'cartoes', rotulo: 'Cartões', icone: mdiCreditCardOutline },   // 16/12/2026: faturas e cadastro dos cartões
+      { id: 'mercado_livre', rotulo: 'Mercado Livre', icone: mdiCartOutline },   // 17/12/2026
       { id: 'kanban', rotulo: 'Tarefas', icone: mdiFormatListChecks },
       { id: 'custoop', rotulo: 'Custo por OP', icone: mdiReceiptTextOutline },
       { id: 'entrada', rotulo: 'Notas de entrada', icone: mdiReceiptTextOutline },   // 03/12/2026: notas dos fornecedores contra a ACN e a DETECH (mesma peça do Fiscal)
@@ -624,6 +626,15 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
       <div className="acn-fin">
         <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
         <TelaSobDemanda><CartoesTela currentUser={currentUser} /></TelaSobDemanda>
+      </div>
+    );
+  }
+
+  if (abaFin === 'mercado_livre') {
+    return (
+      <div className="acn-fin">
+        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
+        <TelaSobDemanda><MercadoLivreTela currentUser={currentUser} tela="financeiro" /></TelaSobDemanda>
       </div>
     );
   }

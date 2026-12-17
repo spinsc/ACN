@@ -50,6 +50,7 @@ import { useAbaNoEndereco } from './AbaNoEndereco';
 import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
 // 03/12/2026: a aba de notas de entrada é a mesma peça do Fiscal (`FiscalEntradaTela`); só baixa o arquivo quando a aba abre.
 const FiscalEntradaTela = telaSobDemanda(() => import('./FiscalEntradaTela'));
+const MercadoLivreTela = telaSobDemanda(() => import('./MercadoLivreTela'));   // 17/12/2026: a mesma aba do Financeiro
 import { listarEsperandoAprovacao, rotuloDaAlcada } from './AprovacaoCompras';
 import { CampoMoeda } from './CampoMoeda';
 import { numeroOuNulo } from './LerValor';
@@ -2635,8 +2636,16 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   };
 
   const abasDoCompras = (
-    <Abas ativa={secao} onChange={(id) => setSecao(id)} itens={[{ id: 'pedidos', rotulo: 'Requisições' }, { id: 'fornecedores', rotulo: 'Fornecedores', contagem: fornecedores.filter((x) => x.ativo).length }, { id: 'entrada', rotulo: 'Notas de entrada' }]} />
+    <Abas ativa={secao} onChange={(id) => setSecao(id)} itens={[{ id: 'pedidos', rotulo: 'Requisições' }, { id: 'fornecedores', rotulo: 'Fornecedores', contagem: fornecedores.filter((x) => x.ativo).length }, { id: 'entrada', rotulo: 'Notas de entrada' }, { id: 'mercado_livre', rotulo: 'Mercado Livre' }]} />
   );
+  if (secao === 'mercado_livre') {
+    return (
+      <div className="acn-cmp">
+        {abasDoCompras}
+        <TelaSobDemanda><MercadoLivreTela currentUser={currentUser} tela="compras" /></TelaSobDemanda>
+      </div>
+    );
+  }
   if (secao === 'entrada') {
     return (
       <div className="acn-cmp">

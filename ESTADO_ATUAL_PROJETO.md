@@ -9,6 +9,10 @@
 
 - **PCP, 2.6** (`23c1d1df`): na Configurar em lote, grupos iguais (um de cada vez, passando ao próximo ao salvar), marcar e desmarcar todas e copiar a lista; no KITING do lote, liberar só as prontas; no menu do lote, devolver ao Comercial com um motivo e um aviso só. Corrige junto a janela que se partia em colunas **no celular** (no ar desde o 2.4). 301 testes de regra, build, 50 conferências de tela novas e 17 testes vizinhos, com dados inventados e gravações bloqueadas.
 
+**Enviado para publicação em 17/12**, com o OK do Matheus (conferir o deploy com `gh run list --branch main --limit 2`); **banco aplicado**:
+
+- **Mercado Livre** (`4d58ebbd`, item 5 dos pedidos do Financeiro): aba **Mercado Livre** no Financeiro e no Compras, com as compras sem a nota do vendedor, ligar ou trazer a nota, justificar a falta e juntar o que foi cobrado de uma vez. Ensaio no banco com 27 conferências sem falha (desfeito), 237 testes de regra e 26 de tela com dados inventados. Manual do Financeiro atualizado. **Ninguém usou com dado real.**
+
 **Publicado em 17/12** (`4b85245d`), com o OK do Matheus; deploy e Verificação verdes, textos e manual conferidos no site e banco sem timeout; sem mudança no banco:
 
 - **PCP, 2.5** (`a6cbffd9`): o que o PCP escreve em "Observações para o Almoxarifado" aparece como **Recado do PCP** na fila do Almoxarifado e do Telecom e nas janelas do kit, de embalar e do lote; a Configurar OP (e a liberação da BOM da Engenharia) abrem com o texto gravado, que antes era apagado ao salvar. 285 testes de regra, build, 14 defeitos plantados todos pegos, 33 conferências de tela novas (com celular) e os 17 testes vizinhos do PCP e do Almoxarifado, com dados inventados e gravações bloqueadas. Manual do Telecom atualizado.
@@ -64,6 +68,11 @@
 
 - **Veículos: remessa e retorno** (`24d3d0d0`, pedido do setor financeiro): aba **Veículos** no Fiscal e no Financeiro e o quadro da nota de remessa na janela da OP e na Nova OP. 19 testes de regra, 23 conferências de tela com dados inventados e gravações bloqueadas, 21 no banco (tudo desfeito). **Ninguém usou com dado real.**
 
+**Publicado em 16/12 à tarde**, com o OK do Matheus (**ninguém usou com OP real**; sem mudança no banco):
+
+- **Seriais nas janelas depois do Almoxarifado** (`9852cb98`): aparecem quando se abre a janela da OP, o Dossiê, a Configurar OP, o frete, a retirada, o Liberar ao Fiscal e a entrega. Nunca nas linhas das listas nem nos cartões (decisão dele).
+- **Serial obrigatório nos itens que o PCP marca** (`bc528a3d`): a caixinha **Serial** da lista de material exige um número por peça no kit, na embalagem, na venda para envio e nos kits em lote; sem número fecha com o motivo.
+
 **Publicado em 16/12 à tarde**, com o OK do Matheus (**ninguém usou no site com dado real**):
 
 - **PCP, 5.2 e 4.6** (`da8046ea` e `bd8c56ee`; nada mudou no banco): a janela "Liberar kiting" mostra o que o sistema vai pedir sozinho, "OP parada" só com carro ou prazo, demanda de fabricação com prazo e prioridade; na triagem, "Estoque não cobre" (estoque livre) e, no bloco de falta, "Aguardando PC-…". Corrigido junto o pedido automático que sairia sem o prazo da OP.
@@ -99,12 +108,14 @@
 **Do Matheus (testar ou decidir):**
 
 - **PCP, 2.6 (falta publicar):** confirmar quatro escolhas anotadas no `PLANO_PCP.md` (o que é um grupo; a janela abre marcando um grupo só; um aviso por vendedor na devolução em lote; a devolução para na primeira que falha). **No celular, a Configurar OP está quebrada no ar** até publicar.
+- **Mercado Livre:** abrir a aba com compras de verdade e confirmar o que foi suposto: compra sem forma informada só aparece de 01/12/2026 em diante; vale a caixa marcada ou o fornecedor "Mercado Livre"; só o Financeiro junta, e só o mesmo cartão e as mesmas parcelas; nota de compra por Pix ou boleto segue nas Contas a pagar para a baixa; estorno não precisa de nota.
+- **Serial obrigatório:** fechar um kit de verdade com item marcado. Confirmar: o Telecom segue pedindo também pelo menos um serial; "Liberar com pendência" pelo menu da fila não pede; item em metro, quilo ou litro pede um número só.
 - **PCP, 2.5 publicado:** olhar um recado numa OP de verdade e confirmar três escolhas: (a) a nota escrita pela Engenharia e não mexida pelo PCP também aparece como "Recado do PCP"; (b) a linha da fila mostra o texto inteiro (se preferir só o selo na linha e o texto ao abrir, como nos seriais, é uma troca pequena); (c) a lista de separação impressa não leva o recado.
 - **PCP, 2.3 publicado:** abrir uma Configurar OP e uma de lote no site e confirmar três escolhas: o topo mostra os quatro textos da venda (não só as observações comerciais); o aviso de material fora da BOM sai mesmo com a linha tirada de propósito; no lote os anexos são os da primeira unidade marcada. Sobra pequena, já existia: se a leitura dos anexos falhar, a janela de anexos mostra a lista vazia em vez de avisar (`ModalAnexos`, `OplAnexosWidget.tsx`).
 - **PCP, 1.8 publicado:** olhar as abas e o Acompanhando no site e confirmar três escolhas: o número da aba é o que pede ação (não o total); "Envio direto" é aba e também filtro; dentro da aba os blocos já abrem expandidos. A marca da Serralheria continua uma só no banco (só a tela do PCP separa as duas trilhas).
 - **Veículos:** já está no ar (publicação das 10:54 de 16/12); olhar a aba com as remessas de novembro. Para a baixa vir sozinha, guardar no Conferidor de XML os XMLs de retorno e venda (do Focco). Decisões minhas a confirmar: "OPs sem nota" só olha adaptação na matriz; "Saiu sem retorno" = OP faturada ou cancelada; anexar é de qualquer pessoa, retorno digitado e ligação à OP são do Fiscal e do Financeiro.
 - **Cartões (publicado):** o Financeiro cadastra os 3 cartões (empresa, 4 últimos dígitos, dias de fechamento e vencimento) e **avisar o Compras** que a confirmação da compra pergunta como será pago. Conferir na primeira fatura a regra "no dia do fechamento ou depois cai na seguinte".
-- **Financeiro (seção 15 do plano local):** falta o emissor (Focus, contratação dele), a fatura virar título (C2), a conferência com o arquivo do banco (C3, depende do exemplo) e, depois, Mercado Livre, estorno e assinaturas; meta 04/01.
+- **Financeiro (seção 15 do plano local):** falta o emissor (Focus, contratação dele), a conferência com o arquivo do banco (cartões C3, depende do exemplo) e, depois, estorno e assinaturas; meta 04/01.
 - **PCP, 4.2 publicado:** olhar no site uma devolução de verdade pela Produção (o "carro não chegou" e o motivo na linha do PCP).
 - **PCP, decisões tomadas sem ele nas Ondas 2 a 5, a confirmar:** OP com Conjunto e carro sem material só avisa (não barra); falta apontada pelo Almoxarifado já conta como "kit começou" (não dá para puxar, vira pedido); o pedido vai ao perfil Almoxarifado (ou à aba Telecom) quando não há responsável cadastrado; sem nada a avisar, liberar a produção segue num clique.
 - **PCP, olhar no site:** o sinal da estrutura nas linhas, um "Puxar de volta" numa OP de verdade e a pergunta ao liberar a produção.
@@ -129,6 +140,7 @@
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
+0. Conferir o deploy do Mercado Livre e rodar `/saude-banco`; acompanhar o primeiro uso do serial obrigatório (se travar, desmarcar o item na lista de material).
 1. Publicar o PCP 2.6 (só com o OK do Matheus): `git fetch`, `git merge origin/main`, `git push origin HEAD:main`, acompanhar o deploy.
 2. PCP, o resto pela ordem do `PLANO_PCP.md` (3.4, 3.5, 4.4, 4.5 …). Cada publicação pede o OK do Matheus. Cartões: falta o uso real (cadastrar os cartões) e, com o arquivo do banco, a fatia C3.
 3. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
@@ -137,6 +149,8 @@
 
 ## 4. Alertas de banco / deploy
 
+- **Mercado Livre (17/12):** tabelas `ml_cobrancas`, `ml_cobranca_compras`, `ml_sem_nota` e `ml_notas`, funções `ml_*` e ajuste em `compra_pagamento_gravar`, `cartao_nota_coberta` e `cartao_gatilho_das_notas` (desfazer: `supabase/sql/mercado_livre_reverter.sql`, **apaga o que foi ligado e justificado na aba**).
+- **Sem commit no disco (de outras sessões):** SQL de estrutura `creta_comfort_*a1905*`, `montana_a1906_*`, `daily_chassi_55170_*d0838*` e `troca_pv_a1731_para_d0854.sql`; não mexer sem saber de quem é.
 - **Cartões C2 (16/12): banco aplicado** (migração `cartoes_c2_fatura_vira_titulo`); desfazer: `supabase/sql/cartoes_c2_reverter.sql`, só antes de haver fatura fechada.
 - **Cartões (16/12):** tabelas `cartoes`, `compras_pagamentos`, `compras_pagamentos_valores` e `compras_pagamentos_parcelas` e três funções aplicadas; no ar (desfazer: `supabase/sql/cartoes_c1_reverter.sql`, **apaga o que foi lançado**).
 - **Veículos (16/12):** tabelas `fiscal_veiculo_registros` e `fiscal_notas_retornos`, três funções e um gatilho em `fiscal_arquivos` aplicados (desfazer: `supabase/sql/fiscal_veiculos_remessa_reverter.sql`, **apaga o que foi registrado à mão**). No ar desde 16/12.

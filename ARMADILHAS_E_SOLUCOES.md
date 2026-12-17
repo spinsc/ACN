@@ -10,6 +10,12 @@ Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. *
 
 **Regra de Prevenção:** o corpo de janela (`.acn-modal-corpo`) nunca quebra em linha (corrigido em `responsivo.css`). Teste de celular de janela mede `scrollWidth - clientWidth` do **corpo** e se algum filho passa da borda, não só o tamanho da janela.
 
+### [16/12/2026] Teste de navegador que só troca o que vem depois do `#` não recarrega a tela
+
+- **Sintoma:** três conferências acusavam serial em listas que não tinham nenhum.
+- **Causa Raiz:** `page.goto` mudando só o `#` é navegação dentro do mesmo documento: a janela aberta na cena anterior continuava por cima e o teste lia o conteúdo dela. Passar por `about:blank` para forçar a recarga troca um erro por outro (a injeção do crachá em `localStorage` falha na página em branco).
+- **Regra de Prevenção:** cada cena muda o que vem **antes** do `#` (`BASE + '?cena=N#/tela'`, como em `teste_seriais.cjs`) ou abre um navegador novo.
+
 ### [16/12/2026] O tempo do PCP media o Almoxarifado e a espera do carro
 
 **Sintoma:** o indicador do PCP mostrava dezenas de horas úteis (mediana de 157 h no mês), enquanto o histórico mostrava o PCP com a OP por poucas horas.
