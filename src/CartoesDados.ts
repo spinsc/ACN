@@ -164,7 +164,7 @@ export async function fecharFatura(cartaoId: string, faturaMes: string, usuario:
 export async function gravarPagamento(de: PedidoDoPagamento, f: FormDoPagamento, usuario: UsuarioLogado, anteriorId: string | null = null, motivo = ''): Promise<{ erro: string }> {
   const p = {
     pedido_id: de.pedido_id, cotacao_id: de.cotacao_id, fornecedor: de.fornecedor || null, descricao: de.descricao || null, forma: f.forma, cartao_id: f.forma === 'credito' ? f.cartao_id : null,
-    mercado_livre: f.forma === 'credito' && f.mercado_livre, parcelas: f.forma === 'credito' ? Number(f.parcelas) : 1, dia_compra: f.forma === 'credito' ? f.dia_compra : null,
+    mercado_livre: f.mercado_livre, parcelas: f.forma === 'credito' ? Number(f.parcelas) : 1, dia_compra: f.forma === 'credito' ? f.dia_compra : null,
     valor: f.valor || null, anterior_id: anteriorId, motivo: motivo || null,
   };
   const { data, error } = await supabase.rpc('compra_pagamento_gravar', { p: p as Json });

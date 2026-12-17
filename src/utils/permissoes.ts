@@ -257,6 +257,9 @@ export const podeConferirNotasDoPedido = (usuarioAtual: UsuarioParcial): boolean
 // Cartões (16/12/2026): quem diz como a compra foi paga (o banco confere de novo): Compras e Financeiro.
 export const podeInformarPagamento = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['compras', 'financeiro']);
 
+/** Mercado Livre (17/12/2026): ver as compras e trazer a nota é do Compras e do Financeiro (é `podeInformarPagamento`); juntar numa cobrança é só do Financeiro. */
+export const podeJuntarNoMercadoLivre = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['financeiro']);
+
 /** Cadastrar cartão e lançar gasto avulso no cartão: só o Financeiro. */
 export const podeCuidarDosCartoes = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['financeiro']);
 

@@ -156,7 +156,7 @@
       "viagens",
       "financeiro_alcadas_pagamento"
     ],
-    "funcoes": ["cartao_fatura_fechar", "compra_pagamento_cancelar", "compra_pagamento_gravar", 
+    "funcoes": ["cartao_fatura_fechar", "ml_ler", "ml_cobranca_juntar", "ml_cobranca_desfazer", "ml_sem_nota_gravar", "ml_nota_ligar", "ml_notas_candidatas", "compra_pagamento_cancelar", "compra_pagamento_gravar", 
       "aplicar_centro_em_compras",
       "centro_aviso_saldo",
       "financeiro_titulo_gravar",
@@ -196,7 +196,13 @@
       "financeiro_titulo_avulso_gravar": "any",
       "financeiro_conta_fixa_gravar": "any",
       "financeiro_contas_fixas_ler": "any",
-      "centro_custo_contas_a_pagar": "any"
+      "centro_custo_contas_a_pagar": "any",
+      "ml_ler": "any",
+      "ml_cobranca_juntar": "any",
+      "ml_cobranca_desfazer": "any",
+      "ml_sem_nota_gravar": "any",
+      "ml_nota_ligar": "any",
+      "ml_notas_candidatas": "any"
     },
     "jsonComoAny": true
   },

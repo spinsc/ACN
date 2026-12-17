@@ -10,6 +10,7 @@ import {
   FORMAS_DE_PAGAMENTO, rotuloDaForma, nomeDoCartao, nomeDoMes, erroDoPagamento, entreEmpresas, parcelasDaCompra, valoresDasParcelas, formVazio,
   type Cartao, type FormDoPagamento, type FormaDePagamento,
 } from './CartoesRegras';
+import { ehMercadoLivre } from './MercadoLivreRegras';
 import { lerCartoes, lerPagamentosDoPedido, gravarPagamento, type Pagamento, type PedidoDoPagamento } from './CartoesDados';
 import type { PedidoCompra } from './PedidoCompraTipo';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -54,7 +55,6 @@ export function CamposDoPagamento({ form, onChange, cartoes, empresaDaCompra, ve
             <input className="acn-input" type="date" max={hoje} value={form.dia_compra} disabled={desabilitado} onChange={e => set({ dia_compra: e.target.value })} />
           </label>
           {verValores && <label>Valor no cartão *<CampoMoeda value={form.valor} onChange={v => set({ valor: v })} disabled={desabilitado} /></label>}
-          <label className="acn-cart-marca"><input type="checkbox" checked={form.mercado_livre} disabled={desabilitado} onChange={e => set({ mercado_livre: e.target.checked })} /> Compra no Mercado Livre</label>
           {cartao && entreEmpresas(cartao.empresa, empresaDaCompra) && (
             <div className="acn-cart-largo"><Faixa tom="erro">O cartão é da {cartao.empresa} e quem compra é a {empresaDaCompra}. Vai ficar na lista do que acertar entre as duas empresas.</Faixa></div>
           )}
@@ -66,6 +66,7 @@ export function CamposDoPagamento({ form, onChange, cartoes, empresaDaCompra, ve
           )}
         </>
       )}
+      {!!form.forma && <label className="acn-cart-marca"><input type="checkbox" checked={form.mercado_livre} disabled={desabilitado} onChange={e => set({ mercado_livre: e.target.checked })} /> Compra no Mercado Livre</label>}
     </div>
   );
 }
@@ -83,14 +84,14 @@ export function JanelaDoCartao({ titulo, onClose, children, rodape }: { titulo: 
 }
 
 /** A janela de informar ou corrigir a forma de pagamento de um fornecedor de um pedido. */
-function JanelaDoPagamento({ de, anterior, empresaDaCompra, valorSugerido, cartoes, currentUser, onClose, aoSalvar }: {
+export function JanelaDoPagamento({ de, anterior, empresaDaCompra, valorSugerido, cartoes, currentUser, onClose, aoSalvar }: {
   de: PedidoDoPagamento; anterior: Pagamento | null; empresaDaCompra: string | null; valorSugerido: string; cartoes: Cartao[]; currentUser: UsuarioLogado; onClose: () => void; aoSalvar: () => void;
 }) {
   const hoje = hojeISO();
   const ver = podeVerValores(currentUser);
   const [form, setForm] = useState<FormDoPagamento>(() => (anterior
     ? { forma: anterior.forma as FormaDePagamento, cartao_id: anterior.cartao_id, parcelas: String(anterior.parcelas), dia_compra: anterior.dia_compra || hoje, mercado_livre: anterior.mercado_livre, valor: anterior.valor != null ? String(anterior.valor) : valorSugerido }
-    : formVazio(hoje, valorSugerido)));
+    : { ...formVazio(hoje, valorSugerido), mercado_livre: ehMercadoLivre(de.fornecedor) }));
   const [motivo, setMotivo] = useState('');
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);

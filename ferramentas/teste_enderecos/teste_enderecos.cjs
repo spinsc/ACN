@@ -315,7 +315,7 @@ const instalarClipboardDeTeste = (page) => page.evaluateOnNewDocument(() => {
 // cada uma no endereço) vem do PRÓPRIO `Rotas.ts`, lido do código: se uma tela entra no quadro e não aqui, ou o rótulo mudou, o teste pega.
 let ROTAS = null;
 const FASE4 = [
-  { id: 'compras', menu: 'Compras', rotulos: { pedidos: 'Requisições', fornecedores: 'Fornecedores', entrada: 'Notas de entrada' } },
+  { id: 'compras', menu: 'Compras', rotulos: { pedidos: 'Requisições', fornecedores: 'Fornecedores', entrada: 'Notas de entrada', mercado_livre: 'Mercado Livre' } },
   { id: 'minhas_solicitacoes', menu: 'Minhas solicitações', rotulos: { solicitacoes: 'Solicitações', devolvidas: 'Devolvidas' } },
   { id: 'licitacoes', menu: 'Licitações', rotulos: { processos: 'Processos', contratos_atas: 'Contratos e Atas', relatorio: 'Relatório', recentes: 'Últimas visualizadas' } },   // L1 (30/11/2026): Relatório e Últimas visualizadas eram botões; L2 (30/11/2026): a aba Contratos e Atas
   { id: 'sac', menu: 'SAC', rotulos: { os: 'Ordens de Serviço', chamados_nfc: 'Chamados NFC', garantia: 'Garantia', cadastros: 'Cadastros' } },
@@ -329,7 +329,7 @@ const FASE4 = [
   { id: 'chicotes', menu: 'Chicotes', rotulos: { demandas: 'Demandas Ativas', relatorios: 'Relatórios' } },
   { id: 'laboratorio', menu: 'Laboratório', rotulos: { demandas: 'Demandas Ativas', relatorios: 'Relatórios' } },
   { id: 'engenharia', menu: 'Engenharia', rotulos: { quadro: 'Quadro', analise: 'Análise', desenvolvimento: 'Desenvolvimento', estruturas: 'Estruturas', horas: 'Horas/Tarefas' } },
-  { id: 'financeiro', menu: 'Financeiro', rotulos: { pendencias: 'Pendências', contas_a_pagar: 'Contas a pagar', pagamentos: 'Pagamentos de terceiros', centros: 'Centros de custo', conciliacao: 'Conciliação bancária', kanban: 'Tarefas', custoop: 'Custo por OP', entrada: 'Notas de entrada', demandas: 'Demandas', veiculos: 'Veículos', cartoes: 'Cartões' } },
+  { id: 'financeiro', menu: 'Financeiro', rotulos: { pendencias: 'Pendências', contas_a_pagar: 'Contas a pagar', pagamentos: 'Pagamentos de terceiros', centros: 'Centros de custo', conciliacao: 'Conciliação bancária', kanban: 'Tarefas', custoop: 'Custo por OP', entrada: 'Notas de entrada', demandas: 'Demandas', veiculos: 'Veículos', cartoes: 'Cartões', mercado_livre: 'Mercado Livre' } },
   { id: 'marketing', menu: 'Marketing', rotulos: { opls: 'OPs Liberadas para Divulgação', pedidos: 'Pedidos de Registro' } },
   // Telecom (03/12/2026): a tela abre na Visão geral e não abre mais sozinha na separação; a aba Instalação é a produção do Rádio em adaptação
   { id: 'telecom', menu: 'Telecom', rotulos: { visao: 'Visão geral', vendas: 'Vendas', separacao: 'Separação e envio', instalacao: 'Instalação', campo: 'Campo' } },

@@ -1,0 +1,11 @@
+/* Mercado Livre no Financeiro e no Compras (17/12/2026) */
+.acn-ml-busca { width: 220px; max-width: 100%; }
+html body .acn-ml-empresa:not(#acn) { width: auto; max-width: 100%; }
+.acn-ml-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 8px 10px; margin-bottom: 10px; border: 1px solid var(--acn-line); border-radius: 8px; }
+.acn-ml-cobranca { margin-bottom: 16px; padding-left: 8px; border-left: 3px solid var(--acn-line); }
+.acn-ml-cobranca h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin: 0 0 6px; font-size: 14px; }
+.acn-ml-acoes { display: flex; flex-wrap: wrap; gap: 6px; }
+.acn-ml-nota { margin-top: 3px; min-width: 0; overflow-wrap: anywhere; }
+.acn-ml-alerta { color: var(--acn-bad); font-size: 12px; font-weight: 600; }
+html body .acn-ml-link:not(#acn) { background: none; border: 0; padding: 0; color: var(--acn-brand); font-weight: 700; cursor: pointer; text-decoration: underline; min-height: 0; }
+.acn-ml-arquivo { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 2px 0 8px; }

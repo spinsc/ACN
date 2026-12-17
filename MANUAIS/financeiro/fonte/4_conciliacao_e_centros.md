@@ -36,7 +36,7 @@
 
 **Como a fatura se enche**
 
-- **Pelas compras:** na hora de confirmar a compra, o comprador diz como cada fornecedor será pago. No cartão de crédito ele informa o cartão, em quantas vezes, o dia da compra, o valor e se foi pelo Mercado Livre. Quem não vê valores não informa o valor: vale o da cotação.
+- **Pelas compras:** na hora de confirmar a compra, o comprador diz como cada fornecedor será pago. No cartão de crédito ele informa o cartão, em quantas vezes, o dia da compra e o valor. Em qualquer forma de pagamento há a caixa **Compra no Mercado Livre**, que já vem marcada quando o fornecedor é o Mercado Livre. Quem não vê valores não informa o valor: vale o da cotação.
 - **Pelo Financeiro:** **Lançar gasto no cartão**, para o que não passa pelo Compras (seguro, assinatura, cupom) e para compras antigas com parcelas a vencer.
 
 **Em que fatura cai:** a compra feita **no dia do fechamento ou depois** vai para a fatura do mês seguinte. O banco pode contar diferente: confira na primeira fatura.
@@ -55,6 +55,27 @@
 **Corrigir:** o que veio de um pedido se corrige no **Resumo** do pedido (Compras ou Financeiro), com o motivo. O gasto lançado à mão sai pelo botão **Tirar**, também com motivo. Se o pedido voltar para antes de comprado, a linha fica na fatura com um aviso vermelho até alguém tirar ou confirmar a compra de novo. Nada é apagado.
 
 > **Atenção:** a conferência automática com o arquivo do banco ainda não existe: compare a fatura com o PDF antes de fechar.
+
+## Mercado Livre
+
+**Quando usar:** para saber quais compras do Mercado Livre ainda estão sem a nota do vendedor, e para juntar o que foi pago numa cobrança só. A aba aparece no Financeiro e no Compras.
+
+> **Atenção:** a nota vem em nome do **vendedor**, não do Mercado Livre, então o sistema não a liga sozinho. Enquanto ninguém ligar, ela fica nas Contas a pagar como se faltasse pagar.
+
+**O que aparece:** as compras marcadas como Mercado Livre e os pedidos com esse fornecedor, pagos no cartão, Pix ou boleto, de 01/12/2026 em diante, além dos gastos lançados à mão. No alto, o aviso vermelho diz quantas estão sem nota; com **Ver valores**, aparecem o total e o de cada empresa. Os filtros separam por empresa, sem nota, sem forma de pagamento, juntadas e com nota.
+
+**Ligar a nota:** no botão **Nota** da compra,
+
+- escolha uma das **notas guardadas** que podem ser dela (ou procure pelo vendedor ou pelo número) e clique em **Ligar**;
+- ou traga o **XML ou o PDF** do vendedor (Financeiro e Compras, com Ver valores): a nota entra nas Notas de entrada e já é ligada à compra.
+
+Se a compra foi no cartão, o título da nota sai das Contas a pagar sozinho. Se foi por Pix ou boleto, o título continua lá: quando o Mercado Livre já recebeu, dê só a baixa, sem pagar de novo. **Desligar** pede o motivo.
+
+**Vendedor sem nota:** clique em **Sem nota…** e escreva o porquê. A compra deixa de ficar em vermelho e o motivo fica à vista. Isso não trava o fechamento da fatura.
+
+**Juntar numa cobrança (só o Financeiro):** marque as compras que o Mercado Livre cobrou de uma vez e clique em **Juntar numa cobrança**, com o número da compra ou como ela aparece na fatura. O bloco mostra o total para bater com a fatura. Só se juntam compras com a mesma forma, o mesmo cartão e o mesmo número de parcelas. **Desfazer** separa de novo.
+
+**Compra sem forma de pagamento:** o botão **Informar pagamento** registra na própria aba.
 
 ## Centros de custo
 

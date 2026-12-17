@@ -21,6 +21,7 @@
 //     Almoxarifado dão a posição (e recebem uma menção).
 // ─────────────────────────────────────────────────────────────────────────────
 import { CamposDoPagamento } from './CartoesPecas';   // 16/12/2026: cartões (C1)
+import { ehMercadoLivre } from './MercadoLivreRegras';
 import { formVazio, erroDoPagamento, type FormDoPagamento, type Cartao } from './CartoesRegras';
 import { lerCartoes } from './CartoesDados';
 import type { PagamentoNaCompra } from './CartoesDados';
@@ -613,7 +614,7 @@ export function ModalConfirmarCompra({ pedido, onClose, onConfirmar, verValores 
   // 16/12/2026 (cartões, C1): como cada fornecedor será pago. O valor vem da cotação escolhida (quem não vê valores não informa: o banco usa o da cotação).
   const [pags, setPags] = useState<FormDoPagamento[]>(() => planejadas.map(e => {
     const v = (Array.isArray(pedido.vencedoras) ? pedido.vencedoras : []).find(x => String(x?.cotacao_id) === e.cotacao_id)?.valor ?? (planejadas.length === 1 ? pedido.valor_compra : null);
-    return formVazio(hojeISO(), v == null ? '' : String(v));
+    return { ...formVazio(hojeISO(), v == null ? '' : String(v)), mercado_livre: ehMercadoLivre(e.fornecedor) };
   }));
   const [cartoes, setCartoes] = useState<Cartao[]>([]);
   const [erroCartoes, setErroCartoes] = useState('');
