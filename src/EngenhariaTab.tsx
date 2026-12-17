@@ -41,6 +41,7 @@ import {
   mdiChevronUp, mdiChevronDown, mdiCarOutline, mdiAlertOutline, mdiTagOutline, mdiViewColumnOutline,
 } from '@mdi/js';
 import type { Opl } from './OpTipo';
+import { recadoDaOp, recadoInicial, recadoParaGravar } from './RecadoDoPcp';   // PCP 2.5: o recado gravado não se apaga ao reabrir
 
 const semDado = (v: unknown) => !v || !String(v).trim();
 
@@ -172,7 +173,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     }
   };
   const abrirLiberarBom = (o: Opl) => {
-    setModalBom(o); setObsBom(''); setFabBom(fabricacaoVazia());
+    setModalBom(o); setObsBom(recadoDaOp(o)); setFabBom(fabricacaoVazia());
     prepararBom(o, setBomLinhas);
   };
   const [fabBomLote, setFabBomLote] = useState<Livre>(fabricacaoVazia());
@@ -453,7 +454,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     const marcados: Record<string, boolean> = {};
     irmaos.forEach(o => { marcados[o.id] = true; });
     setSelecionadosLote(marcados);
-    setObsBomLote('');
+    setObsBomLote(recadoInicial(irmaos).texto);
     setFabBomLote(fabricacaoVazia());
     setModalBomLote({ base, irmaos });
     prepararBom(irmaos.find(o => (o.bom_itens || []).length) || irmaos.find(o => (o.itens_vendidos || []).length) || irmaos[0], setBomLote);
@@ -507,6 +508,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     if (!await confirmarComPendenciasAbertas(selecionados)) return;
     setLiberandoLote(true);
     const agora = new Date().toISOString();
+    const recadosDiferentes = recadoInicial(irmaos).diferentes;   // com recados diferentes, em branco mantém o de cada uma
     try {
       // 7.51: para na primeira OP que não grava; histórico, WhatsApp e demandas de fabricação só valem para as que gravaram
       const liberadas = [];
@@ -516,7 +518,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
         const { error: erroLib } = await supabase.from('oples').update({
           status_geral: 'Em Espera PCP',
           status_bom: 'BOM Liberado',
-          obs_liberacao_bom: obsBomLote,
+          obs_liberacao_bom: recadoParaGravar(obsBomLote, recadosDiferentes, opl),
           bom_itens: bom,
           data_liberacao_bom: agora,
           usuario_liberacao_bom: currentUser?.nome || null, bom_liberada_em: agora,   // 15/12/2026 (PCP 1.7)
@@ -534,7 +536,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
       if (liberadas.length) {
       await supabase.from('logs_movimentacao_opl').insert(liberadas.map(opl => ({
         opl_id: opl.id, numero_opl: opl.opl, setor: 'Engenharia',
-        evento: `BOM liberado em lote (${liberadas.length} OPs do grupo ${modalBomLote!.base}). Obs: ${obsBomLote || 'Sem observacoes'}.`,
+        evento: `BOM liberado em lote (${liberadas.length} OPs do grupo ${modalBomLote!.base}). Obs: ${recadoParaGravar(obsBomLote, recadosDiferentes, opl) || 'Sem observacoes'}.`,
         status_anterior: opl.status_geral, status_novo: 'Em Espera PCP',
         usuario_nome: currentUser?.nome, data_hora: agora,
       })));

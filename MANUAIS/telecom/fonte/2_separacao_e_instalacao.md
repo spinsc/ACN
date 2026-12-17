@@ -10,6 +10,8 @@
 
 **Como a fila se organiza:** por **prazo de entrega**, a vencida primeiro; o botão **Mais antigas na fila** mostra quem espera há mais tempo. Cada linha diz o **prazo** (vermelho quando venceu ou vence hoje, âmbar quando faltam até 3 dias), **há quantos dias** a OP está na fila e o cliente; situação, observação e responsável aparecem só quando preenchidos. Os botões **Todas**, **Posso fechar agora**, **Esperando material**, **Com falta**, **Envio** e **Adaptação** filtram a lista. A OP **pausada** vai para o fim.
 
+**Recado do PCP:** quando o PCP escreve uma observação ao configurar a lista de material, a linha da OP mostra o selo vermelho **Recado do PCP** com o texto, e a janela do kit, a de embalar e a do lote o repetem no alto. Leia antes de separar. Na OP de garantia o selo é **Recado do SAC**. No lote em que só algumas unidades têm recado, a linha diz quantas: clique em **Ver unidades** para ler cada um.
+
 > **Dica:** quando chega uma OP nova, a lista **não se mexe sozinha**: aparece o aviso de OP nova com o botão **Atualizar a lista**. Quando o botão da linha está desligado, o **motivo aparece escrito embaixo dele**.
 
 **Passo a passo (OP de rádio com veículo ou em adaptação):**

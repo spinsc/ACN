@@ -26,6 +26,7 @@ import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import { diaDoPrazo, temCarroOuPrazo } from './PedidoDaFaltaDaOp';
+import { indiceDoCodigo, moverMarcado, pareceCodigo } from './BomTeclado';
 
 // Fabricação interna: cada setor fabricante tem a sua categoria de produto
 // (os modelos ficam em Produtos e mercadorias, com a estrutura de cada um)
@@ -101,21 +102,35 @@ export async function estruturaParaDemanda(produtoId: string) {
 }
 
 // ── Busca no cadastro (produtos e itens do catálogo) ─────────────────────────
-export function BuscaCadastro({ valor, onTexto, onEscolher, placeholder, categoriaPreferida = '' }: { valor?: string; onTexto: (v: string) => void; onEscolher?: (item: Livre) => void; placeholder?: string; categoriaPreferida?: unknown }) {
-  const [sugestoes, setSugestoes] = useState<Livre[]>([]);
+/** Uma sugestão da busca: item do cadastro ou produto/kit. */
+export type SugestaoDoCadastro = {
+  id: string; codigo: string | null; nome: string; unidade: string | null; tipo: "item" | "produto";
+  categoria?: string | null; setor_separacao?: string | null; temEstrutura?: boolean;
+};
+type LinhaDoItem = Omit<SugestaoDoCadastro, "tipo">;
+export function BuscaCadastro({ valor, onTexto, onEscolher, placeholder, categoriaPreferida = '' }: { valor?: string; onTexto: (v: string) => void; onEscolher?: (item: SugestaoDoCadastro, peloTeclado?: boolean) => void; placeholder?: string; categoriaPreferida?: unknown }) {
+  const [sugestoes, setSugestoes] = useState<SugestaoDoCadastro[]>([]);
   const [aberto, setAberto] = useState(false);
+  const [marcado, setMarcado] = useState(-1);   // PCP 2.4 (17/12/2026): a sugestão apontada pelo teclado
   const timer = useRef<ReturnType<typeof setTimeout>>(null!);
+  const pedido = useRef(0);                     // resposta de uma busca antiga não toma o lugar da nova
+  const pendente = useRef<string | null>(null); // o texto digitado cuja busca ainda não voltou
   const wrap = useRef<HTMLDivElement>(null);
+  const campo = useRef<HTMLInputElement>(null);
   useEffect(() => {
     const fora = (e: MouseEvent) => { if (wrap.current && !wrap.current.contains(e.target as Node)) setAberto(false); };
     document.addEventListener('mousedown', fora);
     return () => document.removeEventListener('mousedown', fora);
   }, []);
-  const buscar = async (q: string) => {
-    if (q.trim().length < 2) { setSugestoes([]); setAberto(false); return; }
-    const [p, i] = await Promise.all([
+  const buscar = async (q: string): Promise<SugestaoDoCadastro[] | null> => {
+    const meu = ++pedido.current;
+    if (q.trim().length < 2) { pendente.current = null; setSugestoes([]); setAberto(false); setMarcado(-1); return []; }
+    const itensBase = () => supabase.from('cadastro_itens').select('id,codigo,nome,unidade,setor_separacao').neq('ativo', false);   // 16/12/2026: item desativado não se oferece (como o kit, acima)
+    const [p, i, c] = await Promise.all([
       buscarPorPalavras(supabase.from('cadastro_produtos').select('id,codigo,nome,unidade,categoria').eq('ativo', true), ['nome_norm', 'codigo_norm'], q).limit(8),
-      buscarPorPalavras(supabase.from('cadastro_itens').select('id,codigo,nome,unidade,setor_separacao').neq('ativo', false), ['nome_norm', 'codigo_norm'], q).limit(6),   // 16/12/2026: item desativado não se oferece (como o kit, acima)
+      buscarPorPalavras(itensBase(), ['nome_norm', 'codigo_norm'], q).limit(6),
+      // o item do código exato vem sempre, mesmo que seis outros códigos contenham o mesmo número
+      pareceCodigo(q) ? itensBase().eq('codigo', q.trim()).limit(2) : Promise.resolve({ data: [] as LinhaDoItem[] }),
     ]);
     // modelos da categoria do setor (ex.: Chicote) aparecem primeiro
     const produtos = [...(p.data || [])].sort((a, b) =>
@@ -127,22 +142,69 @@ export function BuscaCadastro({ valor, onTexto, onEscolher, placeholder, categor
       const { data } = await supabase.from('cadastro_produtos_itens').select('produto_id').in('produto_id', ids);
       comEstrutura = new Set((data || []).map((x) => x.produto_id));
     }
-    setSugestoes([
-      ...produtos.map((x) => ({ ...x, tipo: 'produto', temEstrutura: comEstrutura.has(x.id) })),
-      ...(i.data || []).map((x: Livre) => ({ ...x, tipo: 'item' })),
-    ]);
+    if (meu !== pedido.current) return null;
+    const exatos = (c.data || []) as LinhaDoItem[];
+    const lista: SugestaoDoCadastro[] = [
+      ...exatos.map((x) => ({ ...x, tipo: 'item' as const })),
+      ...produtos.map((x) => ({ ...x, tipo: 'produto' as const, temEstrutura: comEstrutura.has(x.id) }) as SugestaoDoCadastro),
+      ...((i.data || []) as LinhaDoItem[]).filter((x) => !exatos.some((e) => e.id === x.id)).map((x) => ({ ...x, tipo: 'item' as const })),
+    ];
+    pendente.current = null;
+    setSugestoes(lista);
+    setMarcado(indiceDoCodigo(lista, q));
     setAberto(true);
+    return lista;
+  };
+  const escolher = (s: SugestaoDoCadastro, peloTeclado = false) => {
+    clearTimeout(timer.current);
+    pedido.current++;
+    pendente.current = null;
+    setAberto(false); setMarcado(-1);
+    if (peloTeclado) {
+      // sem clique não há sinal de que a janela mudou: avisa, para o clicar fora perguntar antes de fechar (JanelaFecharFora.ts)
+      wrap.current?.dispatchEvent(new CustomEvent('acn:alterado', { bubbles: true, detail: { antes: '', agora: String(s.id) } }));
+      setSugestoes([]);
+    }
+    onEscolher!(s, peloTeclado);
+  };
+  const escolherAgora = useRef(escolher);   // o Enter que espera a busca escolhe com o que a tela tem AGORA, não com o de quando a tecla foi apertada
+  escolherAgora.current = escolher;
+  const aoTeclar = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+      if (!sugestoes.length) return;
+      e.preventDefault();
+      if (!aberto) { setAberto(true); return; }
+      setMarcado((m) => moverMarcado(m, sugestoes.length, e.key === 'ArrowDown' ? 1 : -1));
+    } else if (e.key === 'Escape') {
+      if (!aberto) return;
+      e.preventDefault(); e.stopPropagation(); setAberto(false);
+    } else if (e.key === 'Enter') {
+      e.preventDefault();
+      const texto = e.currentTarget.value;
+      if (aberto && sugestoes[marcado]) { escolher(sugestoes[marcado], true); return; }
+      if (pendente.current === texto) {
+        // Enter antes de a busca voltar (código digitado depressa): busca já e só pega se o código bater exato
+        clearTimeout(timer.current);
+        void buscar(texto).then((lista) => {
+          const n = lista ? indiceDoCodigo(lista, texto) : -1;
+          if (n >= 0 && campo.current?.value === texto) escolherAgora.current(lista![n], true);
+        });
+      } else if (aberto && sugestoes.length) setMarcado(0);
+    }
   };
   // 12e44 (09/10/2026): só a aparência (classes acn-dmi-* em design.css); a busca, as sugestões e o que cada escolha devolve são os de antes
   return (
     <div ref={wrap} className="acn-dmi-busca">
-      <input value={valor} placeholder={placeholder} autoComplete="off" aria-label="Nome do item" className="acn-input"
-        onChange={e => { onTexto(e.target.value); clearTimeout(timer.current); const v = e.target.value; timer.current = setTimeout(() => buscar(v), 300); }}
+      <input ref={campo} value={valor} placeholder={placeholder} autoComplete="off" aria-label="Nome do item" className="acn-input" title="Setas escolhem na lista, Enter confirma"
+        onChange={e => { onTexto(e.target.value); clearTimeout(timer.current); const v = e.target.value; pendente.current = v; setMarcado(-1); timer.current = setTimeout(() => buscar(v), 300); }}
+        onKeyDown={aoTeclar}
         onFocus={() => sugestoes.length && setAberto(true)} />
       {aberto && sugestoes.length > 0 && (
-        <div className="acn-dmi-sugestoes">
-          {sugestoes.map(s => (
-            <div key={s.tipo + s.id} className="acn-dmi-sug" onMouseDown={() => { setAberto(false); onEscolher!(s); }}>
+        <div className="acn-dmi-sugestoes" role="listbox">
+          {sugestoes.map((s, n) => (
+            <div key={s.tipo + s.id} className={'acn-dmi-sug' + (n === marcado ? ' marcado' : '')} role="option" aria-selected={n === marcado}
+              ref={n === marcado ? (el) => el?.scrollIntoView({ block: 'nearest' }) : undefined}
+              onMouseDown={() => escolher(s)}>
               <span className={'acn-dmi-tipo ' + s.tipo}>
                 {s.tipo === 'produto' ? (categoriaPreferida && s.categoria === categoriaPreferida ? <><Icone path={mdiPuzzleOutline} size={12} />MODELO</> : s.temEstrutura ? <><Icone path={mdiPuzzleOutline} size={12} />PRODUTO</> : 'PRODUTO') : 'ITEM'}
               </span>

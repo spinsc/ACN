@@ -21,6 +21,9 @@ import type { DiferencaDeMaterial } from './CalculoDaEstrutura';
 import { BomEditor, CopiarBomDeOutraOp, bomPreenchida, sugerirBom } from './OpItens';
 import { Faixa, Botao } from './Interface';
 import { SeriaisDaOp } from './SeriaisDaOp';
+import { TopoDaOpNaJanela } from './TopoDaOpTela';   // PCP 2.3: o topo fixo da janela
+import { ColarListaDaBom } from './ColarListaDaBomTela';   // PCP 2.4: colar código;quantidade
+import { recadoInicial, recadoParaGravar, recadoMudouNoBanco, recadoDaOp, recadosDasOps, numerosCurtos } from './RecadoDoPcp';   // PCP 2.5: o recado ao Almoxarifado
 import { logChange } from './AuditSystem';
 import Icone from './Icone';
 import { mdiTrayArrowUp, mdiTagOutline, mdiWrenchOutline, mdiCogOutline } from '@mdi/js';
@@ -69,7 +72,11 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
   const lote = ops.length > 1;
   const [marcadas, setMarcadas] = useState<Record<string, boolean>>(() => Object.fromEntries(ops.map((o) => [o.id, true])));
   const [linhas, setLinhas] = useState<Livre[]>([]);
-  const [obs, setObs] = useState('');
+  // 2.5 (17/12/2026): o campo abre com o que já está gravado (antes abria em branco e salvar apagava); no lote com recados diferentes abre em branco e em branco mantém o de cada uma
+  const [recadoAoAbrir] = useState(() => recadoInicial(ops));
+  const recadoDasOpsAoAbrir = useRef<Map<string, string>>(null!);
+  if (!recadoDasOpsAoAbrir.current) recadoDasOpsAoAbrir.current = new Map(ops.map((o) => [String(o.id), recadoDaOp(o)]));
+  const [obs, setObs] = useState(recadoAoAbrir.texto);
   const [salvando, setSalvando] = useState(false);
   const [versaoRespostas, setVersaoRespostas] = useState(0);   // sobe quando as respostas mudam: refaz o aviso de respostas diferentes
   const [solicitar, setSolicitar] = useState<Livre | null>(null);          // { itens }: a janela do pedido de desenvolvimento, por cima desta
@@ -149,8 +156,18 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
   // "Jogar na BOM" e "Somar" ACRESCENTAM as quantidades: o que já está na lista com o mesmo item e o mesmo pai ficaria em dobro. Avisa antes (0.2); a conta idempotente é a 2.1 do plano.
   const somarNaBom = async (novas: LinhaDaBom[], idsConj: string[] = []) => {
     const repetidas = repetidasNaSoma(linhasRef.current, novas, idsConj);
-    if (repetidas > 0 && !await confirmar(fraseSomaDobra(repetidas))) return;
+    if (repetidas > 0 && !await confirmar(fraseSomaDobra(repetidas))) return false;
     setLinhas(atuais => somarLinhas(atuais, novas, idsConj));
+    return true;
+  };
+
+  // 2.4: a lista colada entra somada ou no lugar da que está na janela (trocar uma lista preenchida pergunta antes)
+  const colarNaBom = async (novas: LinhaDaBom[], modo: 'somar' | 'substituir') => {
+    if (modo === 'somar') return somarNaBom(novas);
+    const antes = bomPreenchida(linhasRef.current).length;
+    if (antes && !await confirmar(`Substituir a lista? ${antes === 1 ? 'A linha que está' : `As ${antes} linhas que estão`} na BOM desta janela saem e ${novas.length === 1 ? 'entra a colada' : `entram as ${novas.length} coladas`}. O que já está gravado na OP só muda quando você salvar.`)) return false;
+    setLinhas(novas);
+    return true;
   };
 
   const salvar = async () => {
@@ -173,13 +190,18 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
       if (pontos.length && !await confirmar(fraseDosAvisos(pontos))) return;
       const bom = bomPreenchida(linhas);
       // 0.1 (Onda 0 do PCP): a BOM que está gravada AGORA pode não ser a que a janela viu ao abrir (outra pessoa a mexeu, ou a Engenharia): gravar a SUBSTITUI. Pergunta antes.
-      const { data: atuais, error: erroLeitura } = await supabase.from('oples').select('id,opl,status_geral,bom_itens').in('id', selecionadas.map((o) => String(o.id)));
+      const { data: atuais, error: erroLeitura } = await supabase.from('oples').select('id,opl,status_geral,bom_itens,obs_liberacao_bom').in('id', selecionadas.map((o) => String(o.id)));
       if (erroLeitura || !atuais) {
         mostrarAviso('Não foi possível conferir a BOM que está gravada antes de salvar (' + explicarErroDoBanco(erroLeitura) + '). Nada foi gravado: tente de novo.', 'erro');
         return;
       }
       const mudadas = selecionadas.filter((o) => { const a = atuais.find(x => String(x.id) === String(o.id)); return !!a && bomMudouNoBanco(bomDasOpsAoAbrir.current.get(String(o.id)), a.bom_itens); });
       if (mudadas.length && !await confirmar(fraseBomMudou(mudadas.map((o) => String(o.opl))))) return;
+      // 2.5: o recado de cada OP (no lote com recados diferentes, em branco mantém o que está gravado em cada uma)
+      const noBanco = new Map(atuais.map(a => [String(a.id), a]));
+      const recadoDe = (o: Opl) => recadoParaGravar(obs, recadoAoAbrir.diferentes, noBanco.get(String(o.id)) || o);
+      const comRecadoNovo = selecionadas.filter((o) => recadoMudouNoBanco(recadoDasOpsAoAbrir.current.get(String(o.id)), noBanco.get(String(o.id)), recadoDe(o)));
+      if (comRecadoNovo.length && !await confirmar(`O recado para o Almoxarifado mudou enquanto a janela estava aberta (${comRecadoNovo.map((o) => String(o.opl)).join(', ')}): "${recadoDaOp(noBanco.get(String(comRecadoNovo[0].id)))}". Salvar troca pelo que está no campo. Continuar?`)) return;
       const agora = new Date().toISOString();
       const salvas: Opl[] = [];
       let algumaFalhou = false;
@@ -187,7 +209,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
         // `data_liberacao_bom` é o ponto de partida do relógio que a triagem mostra quando a OP não tem a chegada ao PCP: quem já tinha a data (BOM da Engenharia) a mantém.
         // Só vale se a OP ainda está na etapa que a janela mostrava e a linha devolvida é conferida (0.1).
         const r = await gravarSeAindaEstiver(o, 'status_geral', o.status_geral, {
-          status_bom: 'BOM Liberado', obs_liberacao_bom: obs, bom_itens: bom, data_liberacao_bom: o.data_liberacao_bom || agora,
+          status_bom: 'BOM Liberado', obs_liberacao_bom: recadoDe(o), bom_itens: bom, data_liberacao_bom: o.data_liberacao_bom || agora,
           // 15/12/2026 (Onda 1.7): quem e quando liberou por último (a fila do PCP mostra "BOM por/em"); a data de cima é a primeira, que o relógio usa
           usuario_liberacao_bom: currentUser?.nome || null, bom_liberada_em: agora,
         });
@@ -199,17 +221,18 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
           break;
         }
         bomDasOpsAoAbrir.current.set(String(o.id), retratoDasLinhas(bom));   // a próxima gravação desta janela parte do que acabou de ser gravado
+        recadoDasOpsAoAbrir.current.set(String(o.id), recadoDe(o));
         salvas.push(o);
         logChange({ module: 'pcp', entityType: 'oples', entityId: o.id, changeType: 'UPDATE',
-          oldRow: { status_bom: o.status_bom, obs_liberacao_bom: o.obs_liberacao_bom }, newRow: { status_bom: 'BOM Liberado', obs_liberacao_bom: obs }, user: currentUser });
+          oldRow: { status_bom: o.status_bom, obs_liberacao_bom: o.obs_liberacao_bom }, newRow: { status_bom: 'BOM Liberado', obs_liberacao_bom: recadoDe(o) }, user: currentUser });
       }
       if (salvas.length) {
         retratoDeQuandoAbriu.current = retratoDaBom(linhasRef.current, obsRef.current);   // o que está na janela agora está gravado: fechar não perde nada
         const motivoDoHistorico = await gravarHistoricoDaOp(salvas.map(o => ({
           opl_id: o.id, numero_opl: o.opl, setor: 'PCP',
           evento: lote
-            ? `BOM configurada pelo PCP em lote (${salvas.length} OPs do grupo ${base}): ${bom.length} item(ns). Obs: ${obs || 'sem observações'}.`
-            : `BOM configurada pelo PCP: ${bom.length} item(ns). Obs: ${obs || 'sem observações'}.`,
+            ? `BOM configurada pelo PCP em lote (${salvas.length} OPs do grupo ${base}): ${bom.length} item(ns). Obs: ${recadoDe(o) || 'sem observações'}.`
+            : `BOM configurada pelo PCP: ${bom.length} item(ns). Obs: ${recadoDe(o) || 'sem observações'}.`,
           status_anterior: o.status_geral, status_novo: o.status_geral,
           usuario_nome: currentUser?.nome, data_hora: agora,
         })));
@@ -236,18 +259,20 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
             {lote ? <><Icone path={mdiTagOutline} size={16} /> Configurar em Lote — {base}</> : <>Configurar OP — {ops[0].opl}</>}
           </span>
         </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+        <TopoDaOpNaJanela ops={selecionadas.length ? selecionadas : ops} referencia={ref} lote={lote} currentUser={currentUser}>
           {devolvidas.length > 0 && (
             <div data-teste="faixa-devolvida"><Faixa tom="erro">
               {devolvidas.slice(0, 5).map(({ opl, r }) => <div key={opl}><strong>{opl} — {seloDaDevolucao(r)}:</strong> {frasePcpVe(r)}</div>)}
               {devolvidas.length > 5 && <div>…e mais {devolvidas.length - 5} unidade(s) devolvida(s).</div>}
             </Faixa></div>
           )}
+        </TopoDaOpNaJanela>
+        <div className="acn-modal-corpo acn-form-cheio">
           <div className="acn-ajuda">
             O PCP confere a estrutura do veículo, responde o que faltar das perguntas do carro e fecha a BOM (a lista de material).
             Salvar não muda a etapa da OP: depois é só liberar o kiting.
           </div>
-          {lote ? (
+          {lote && (
             <>
               <div className="acn-ajuda">
                 {ops.length} OPs deste número ainda na triagem. Desmarque as que não devem receber esta BOM
@@ -263,8 +288,6 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
                 ))}
               </div>
             </>
-          ) : (
-            <div className="acn-ajuda">Tipo: {ops[0].tipo_projeto} | Chassi: {ops[0].chassi || '—'}</div>
           )}
           {ops.map((o) => <SeriaisDaOp key={'serial-' + o.id} texto={o.seriais_equipamentos} rotulo={lote ? `Seriais da OP ${o.opl}` : 'Seriais dos equipamentos'} />)}
           {!lote && isEnvioDireto(ops[0]) && (
@@ -301,7 +324,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
           {lote && selecionadas.length > 0 && <AvisoRespostasDiferentes ops={selecionadas} refOpl={ref.opl} versao={versaoRespostas} />}
           {lote && <div className="acn-ajuda">Estrutura calculada com base na OP <b>{ref.opl}</b>.</div>}
           {ref && (
-            <PainelConferenciaEstrutura opl={refComMarcas} currentUser={currentUser} bomAtual={linhas} onEstado={setSituacao}
+            <PainelConferenciaEstrutura opl={refComMarcas} currentUser={currentUser} bomAtual={linhas} onEstado={setSituacao} linhasRecolhidas
               opsParaResponder={lote ? selecionadas : undefined}
               onRespondido={lote ? () => setVersaoRespostas(v => v + 1) : undefined}
               onSolicitarDesenvolvimento={(itens: unknown[]) => setSolicitar({ itens })}
@@ -317,9 +340,11 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
           {!lote && (
             <CopiarBomDeOutraOp oplAtual={ops[0]} onCopiar={(novas: LinhaDaBom[], modo: string) => { if (modo === 'substituir') setLinhas(novas); else somarNaBom(novas); }} />
           )}
+          {bomPronta && <ColarListaDaBom bomAtual={linhas} onJogar={colarNaBom} />}
           {veioPreenchida.current && (
             <div data-teste="bom-veio-preenchida"><Faixa tom="info">Esta lista já veio preenchida (calculada na venda ou copiada de outra OP): confira antes de salvar.</Faixa></div>
           )}
+          {!bomPronta && <div className="acn-ajuda" data-teste="montando-bom">Montando a lista com o que foi vendido…</div>}
           <BomEditor linhas={linhas} onChange={setLinhas} vendidos={ref?.itens_vendidos || []} currentUser={currentUser} permiteLimpar />
           {lote && <div className="acn-ajuda">A mesma BOM (por unidade) vai para todas as OPs selecionadas; ajuste uma unidade diferente depois, no detalhe dela.</div>}
           <div className="form-group">
@@ -327,11 +352,18 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
             <textarea id="pcp-obs-bom" className="acn-input" rows={4}
               placeholder="Detalhes da BOM, itens especiais, pendências..."
               value={obs} onChange={e => setObs(e.target.value)} />
+            <div className="acn-ajuda">O Almoxarifado lê este recado na fila e na janela do kit.</div>
+            {recadoAoAbrir.diferentes && (
+              <div className="acn-ajuda" data-teste="recados-diferentes">
+                As unidades têm recados diferentes: em branco, cada uma fica com o seu; o que você escrever vai para todas as marcadas.
+                {recadosDasOps(ops).map((g) => <div key={g.texto}><strong>{numerosCurtos(g.opls)}:</strong> {g.texto}</div>)}
+              </div>
+            )}
           </div>
         </div>
         <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" disabled={salvando} onClick={salvar}>
-            {salvando ? 'Salvando...' : lote ? `SALVAR CONFIGURAÇÃO DE ${selecionadas.length} OPs` : 'SALVAR CONFIGURAÇÃO'}
+          <Botao variante="primario" disabled={salvando || !bomPronta} onClick={salvar}>
+            {salvando ? 'Salvando...' : !bomPronta ? 'Montando a lista…' : lote ? `SALVAR CONFIGURAÇÃO DE ${selecionadas.length} OPs` : 'SALVAR CONFIGURAÇÃO'}
           </Botao>
           <Botao icone={mdiCogOutline} disabled={salvando} onClick={() => setSolicitar({ itens: [] })}
             title="Algo que nunca foi adaptado e precisa de projeto: pede à Engenharia, com esta OP anexada">

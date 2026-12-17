@@ -1457,6 +1457,15 @@ html body .modal-box.acn-modal-cadastro.acn-eng-bom { width: min(820px, 96vw); m
 .acn-eng-jan .form-group, .acn-eng-bom .form-group { margin-bottom: 0; }
 .acn-eng-jan .acn-modal-corpo > *, .acn-eng-bom .acn-modal-corpo > * { flex-shrink: 0; }
 .acn-eng-jan .acn-modal-corpo > .form-group, .acn-eng-bom .acn-modal-corpo > .form-group { flex: 0 0 auto; }
+/* PCP 2.3: topo fixo da janela Configurar OP — fica à vista enquanto o corpo (BOM) rola; com os textos abertos, rola por dentro */
+.acn-cfg-topo { flex: 0 0 auto; display: flex; flex-direction: column; gap: 6px; max-height: 34vh; overflow: auto; padding: 8px 18px 10px; border-bottom: 1px solid var(--acn-line); background: var(--acn-surface-2); }
+.acn-cfg-topo .acn-faixa { margin: 0; }
+.acn-cfg-fatos { display: flex; flex-wrap: wrap; align-items: baseline; column-gap: 14px; row-gap: 2px; font-size: 13px; }
+.acn-cfg-linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 4px 12px; }
+.acn-cfg-textos { display: flex; flex-direction: column; gap: 4px; font-size: 12px; }
+.acn-cfg-texto { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; white-space: pre-wrap; overflow-wrap: anywhere; }
+.acn-cfg-textos.aberto .acn-cfg-texto { display: block; }
+html body .acn-b.acn-cfg-mais { align-self: flex-start; flex: 0 0 auto; }
 .acn-eng-logs { max-height: 160px; overflow-y: auto; }
 .acn-eng-log { padding-bottom: 4px; font-size: 12px; border-bottom: 1px solid var(--acn-line); }
 .acn-eng-selecao { max-height: 220px; overflow-y: auto; gap: 2px; }
@@ -3264,6 +3273,12 @@ html body .acn-opit-tabela .acn-input, html body .acn-opit-linha .acn-input { mi
 body.dark .acn-dmi-sugestoes { background: #1e293b; border-color: #334155; }
 .acn-dmi-sug { display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 13px; cursor: pointer; border-bottom: 1px solid var(--acn-line); }
 .acn-dmi-sug:hover { background: var(--acn-info-soft); }
+/* PCP 2.4 (17/12/2026): a sugestão apontada pelo teclado, e o quadro "Colar lista" da BOM */
+.acn-dmi-sug.marcado { background: var(--acn-info-soft); box-shadow: inset 3px 0 0 var(--acn-info); }
+.acn-colar-texto { width: 100%; box-sizing: border-box; min-width: 0; font-family: ui-monospace, 'IBM Plex Mono', monospace; margin: 6px 0; }
+.acn-colar-resumo { margin: 8px 0 4px; font-size: 12px; font-weight: 700; }
+.acn-colar-problemas, .acn-colar-prontas { margin: 4px 0; padding-left: 18px; font-size: 12px; max-height: 180px; overflow-y: auto; overflow-wrap: anywhere; }
+.acn-colar-aviso { color: var(--acn-warn); }
 .acn-dmi-tipo { display: inline-flex; align-items: center; gap: 3px; min-width: 64px; font-size: 11px; font-weight: 700; }
 .acn-dmi-tipo.produto { color: var(--acn-brand-ink, var(--acn-brand)); }
 .acn-dmi-tipo.item { color: var(--acn-info); }

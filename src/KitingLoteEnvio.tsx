@@ -13,6 +13,7 @@ import { aoEnterNoCampo, focarPrimeiroSerial } from './LeitorDeSerial';   // Ond
 import { seriaisRepetidos, estaRepetido } from './AlmoxFila';
 import './almoxfila.css';
 import { Botao } from './Interface';
+import { RecadoNaJanela } from './RecadoDoPcpTela';   // PCP 2.5
 import Icone from './Icone';
 import { mdiPackageVariantClosed, mdiCheckCircleOutline } from '@mdi/js';
 import { linhasDeSerial, type ModeloSerial } from './SerialDosItens';
@@ -96,6 +97,7 @@ export function ModalKitingLoteEnvio({ base, ops, modelos, onClose, onConfirmar,
           <span className="modal-title"><Icone path={mdiPackageVariantClosed} size={18} />Kiting 100% em lote — {base}</span>
         </div>
         <div className="acn-modal-corpo acn-klt-corpo">
+          <RecadoNaJanela ops={ops} />
           <div className="acn-ajuda">
             {soModelo
               ? <>Só os itens que o PCP marcou com serial: um número por peça de cada unidade (peça sem número: marque "sem número" e escreva o motivo). Pode colar do Excel só a coluna do serial. Confirmar dá Kit OK nas {ops.length} unidades.</>
