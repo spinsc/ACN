@@ -4,6 +4,7 @@ import { BotaoPausarOp, FaixaOpPausada, SeloPausa } from './PausaDaOpTela';
 import { FaixaSaidaConjunta, JanelaDaSaidaConjunta, SeloSaidaConjunta } from './SaidaConjuntaTela';
 import { podeAbrirSaidaConjunta } from './SaidaConjunta';
 import { SeloGarantia } from './SeloGarantia';
+import { SeriaisDaOp } from './SeriaisDaOp';   // 16/12/2026: os seriais do Almoxarifado, à vista nas janelas (nunca nas linhas das listas)
 import { ehOpDeGarantia } from './FluxoEntrega';   // 11/12/2026: a OP de garantia leva o selo ao lado do número, em toda fila
 import { formatarDocumento } from './ClienteDocumentoOp';   // 27/11/2026
 import { lerEntregasDosPedidos, temEntrega, chegadaDoPedido } from './ComprasEntregas';
@@ -1169,6 +1170,8 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
           {/* 11/12/2026: OP de garantia: quem abre precisa saber logo que não é venda */}
           {ehOpDeGarantia(opl) && <div className="acn-opl-aviso erro" data-teste="faixa-op-de-garantia"><strong>OP de GARANTIA:</strong> material enviado ao cliente sem cobrança (valor zero, não gera comissão). Depois do frete vai direto ao Fiscal, que emite a nota de remessa em garantia; não passa pela liberação do Comercial.</div>}
           <OndeEstaAgoraAuto op={opl} onAbrirDossie={() => setVerDossie(true)} />
+          {/* 16/12/2026: os seriais à vista logo no alto da janela, em qualquer etapa (antes ficavam no fim do cartão dos itens) */}
+          <SeriaisDaOp texto={opl.seriais_equipamentos} />
           {opl.status_geral !== 'Cancelado' && <OplProgressBar status={opl.status_geral} op={opl} />}
 
           {/* LIBERAR PARA FISCAL (aparece automaticamente quando aguardando) */}
@@ -1236,14 +1239,6 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
                       </Botao>
                     )} />
                   </>
-                )}
-
-                {/* Seriais de Equipamentos (informados pelo Almoxarifado no kiting) */}
-                {opl.seriais_equipamentos && (
-                  <div className="acn-opl-bloco">
-                    <div className="acn-opl-rot">🔢 Seriais dos equipamentos (Almoxarifado)</div>
-                    <div className="acn-opl-texto azul"><Linkify text={opl.seriais_equipamentos} /></div>
-                  </div>
                 )}
 
                 {/* Seriais dos itens instalados (informados pelo CQ na auditoria aprovada) */}

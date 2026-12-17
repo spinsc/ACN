@@ -13,7 +13,7 @@ import type { Database as BancoGeral } from './banco/tipos.geral';
 export const STATUS_DEPOIS_DA_LIBERACAO = 'Aguarda Emissao NF';
 
 const COLUNAS = ['id', 'opl', 'status_geral', 'fluxo_entrega', 'tipo_projeto', 'itens_vendidos', 'quantidade', 'cliente_id', 'modelo', 'veiculo', 'chassi', 'placa',
-  'frete_responsavel', 'numero_nf', 'numero_nf_servico', 'data_emissao_nf', 'excluida_em', ...CAMPOS_DA_CONFERENCIA].join(',');
+  'frete_responsavel', 'numero_nf', 'numero_nf_servico', 'data_emissao_nf', 'excluida_em', 'seriais_equipamentos', ...CAMPOS_DA_CONFERENCIA].join(',');
 
 export type LeituraDaConferencia = {
   ops: OpDaConferencia[];

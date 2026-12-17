@@ -8,6 +8,7 @@ import React, { useMemo, useState } from 'react';
 import { mdiCalendarClock, mdiCancel, mdiOpenInNew, mdiTruckCheckOutline } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, BotaoFechar, Chips, Faixa, MenuAcoes, Selo } from './Interface';
+import { SeriaisDaCarga } from './SeriaisDaCarga';
 import type { ItemMenu } from './Interface';
 import { mostrarAviso, pedirTexto } from './Feedback';
 import { CampoFotosDoEnvio, enviarFotosDoEnvio } from './FotosDoEnvio';
@@ -121,6 +122,7 @@ export function JanelaDoRegistro({ titulo, alvo, opl, inicial, usuario, onClose,
       <div className="modal-box acn-modal-cadastro acn-ret-jan" role="dialog" aria-label={titulo} data-teste="janela-registrar-retirada">
         <div className="acn-modal-cab"><span className="modal-title">{titulo}</span><BotaoFechar onClick={onClose} /></div>
         <div className="acn-modal-corpo acn-form-cheio">
+          <SeriaisDaCarga opl_id={opl.id} frete_id={alvo.frete_id} remessa_id={alvo.remessa_id} conferir />
           <div className="acn-terc-grade">
             <div className="acn-terc-campo">
               <label className="acn-label" htmlFor="ret-reg-quando">Quando a carga saiu *</label>

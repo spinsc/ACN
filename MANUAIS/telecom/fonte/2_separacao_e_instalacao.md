@@ -18,7 +18,11 @@
 2. Na janela, confira cada item da lista e preencha o **número de série** de pelo menos um item (ou em **Outros números de série**).
 3. Confirme.
 
+**Serial obrigatório:** o PCP marca, na lista de material (caixinha **Serial**), os itens que precisam de número de série. Na separação essas linhas dizem **serial obrigatório** e o kit só fecha com **um número por unidade separada** (o que não foi separado não pede). Peça sem número (etiqueta apagada, peça antiga): marque **sem número de série** e escreva o motivo, que vai junto dos seriais. A mesma regra vale no Almoxarifado; lá, item sem marca não pede serial nenhum.
+
 **Separou só uma parte e vai continuar depois?** Clique em **SALVAR SEPARAÇÃO**: o que foi marcado e os seriais ficam guardados e a OP continua no Telecom. O Telecom não tem controle de estoque, então salvar não dá baixa em nada.
+
+**Os seriais seguem com a OP:** depois de preenchidos, eles aparecem quando se abre a informação nas etapas seguintes: a janela da OP (no alto), o Dossiê, Configurar OP (PCP), a janela de iniciar a instalação, a janela do frete e a de registrar a carga retirada (Logística), Liberar ao Fiscal e Confirmar entrega (Fiscal). As linhas das listas e os cartões dos quadros não mostram serial. O botão **copiar** leva todos para a área de transferência.
 
 **Leitor de código de barras:** com o cursor num campo de série, cada leitura já passa para o **campo seguinte**. Série repetida aparece em vermelho na hora. Na janela de embalar o mesmo vale para as séries e para o peso e as medidas.
 
@@ -41,7 +45,7 @@
 **Passo a passo (OP de envio de material):**
 
 1. Clique em **EMBALAR E ENVIAR**. A janela tem **quatro passos**, numa faixa que fica presa no alto enquanto você rola: **1 Separar**, **2 Embalar**, **3 Fotos** e **4 Destino e frete**. Cada passo mostra **ok** quando está completo ou **quantas coisas faltam**; clique num passo para ir até ele.
-2. **Separar:** confira a lista de separação (quando há) e informe o **número de série** de pelo menos um item da lista, ou em **Outros números de série**.
+2. **Separar:** confira a lista de separação (quando há) e informe o **número de série** de pelo menos um item da lista, ou em **Outros números de série**; nos itens com **serial obrigatório**, um por unidade (ou **sem número** com o motivo).
 3. **Embalar:** informe volumes, peso e medidas de cada volume e, se quiser, as observações.
 4. **Fotos** (opcional, até 10): clique em **Anexar fotos**; elas ficam guardadas na OP.
 5. **Destino e frete:** responda **quem paga o frete** (CIF ou FOB) e confira o endereço (o **endereço de entrega é do Comercial**: você só consulta; se faltar algo, use **Avisar o Comercial**). Com o endereço completo ele fica **recolhido** numa linha só (**Ver o destino** abre, **Recolher** fecha); se falta algo ele já vem aberto. No **FOB** (o cliente retira) aparece o quadro **Retirada pelo cliente (opcional)**: se já combinou o dia ou sabe quem vem buscar, anote em **Retirada combinada para** e **Quem retira**; deixe em branco se ainda não sabe. A OP segue para a liberação comercial como sempre, e a Logística acompanha a retirada em **Fretes › Retiradas**.
@@ -57,7 +61,7 @@
 
 ### Kit em lote
 
-Quando uma venda tem várias unidades (OP /01, /02…), o **Kiting 100% em lote** fecha o kit de todas de uma vez. Cole os seriais do Excel, **um por linha, na ordem das unidades**. As ações de falta e de pendência do lote ficam no menu **⋯** da linha do lote. O lote também vale para a **OP mista**: cada setor fecha a **sua parte** de cada unidade (o Almoxarifado fecha a dele sem precisar de serial; o serial é do rádio, do Telecom).
+Quando uma venda tem várias unidades (OP /01, /02…), o **Kiting 100% em lote** fecha o kit de todas de uma vez. Cole os seriais do Excel, **um por linha, na ordem das unidades**. Se alguma unidade tem item com **serial obrigatório**, abre em vez disso uma grade com uma linha por peça de cada unidade (no Telecom, a unidade sem item marcado ganha uma linha **Equipamento**). As ações de falta e de pendência do lote ficam no menu **⋯** da linha do lote. O lote também vale para a **OP mista**: cada setor fecha a **sua parte** de cada unidade (o Almoxarifado só precisa de serial nos itens marcados pelo PCP; o do rádio é do Telecom).
 
 ### OP pausada pelo Comercial
 

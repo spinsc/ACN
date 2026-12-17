@@ -9,7 +9,7 @@
 
 - **PCP, 1.8** (`45e7ea15`): a tela em cinco abas com endereço (Triagem, Falta e pendências, Reposição e Serralheria, Envio direto, Demandas), o filtro **Acompanhando** (liberadas sem início e o que não passa pelo PCP) e a Serralheria só com a liberação parcial (antes podia aparecer a fabricação da Produção). 8 testes de regra novos, 27 conferências de tela nas abas e os demais testes do PCP verdes, com dados inventados. **Ninguém usou no site com dado real.**
 
-**Publicado em 16/12**, com o OK do Matheus (banco aplicado depois do ensaio; conferir o deploy com `gh run list --branch main --limit 2`):
+**Publicado em 16/12**, com o OK do Matheus (banco aplicado depois do ensaio; deploy e Verificação de `eeee215f` verdes; banco saudável depois):
 
 - **Cartões, fatia C2** (neste commit): fechar a fatura vira um título a pagar; diferença para o PDF como linha (estorno também); centro de custo no gasto à mão; a nota de compra paga no cartão sai das Contas a pagar. SQL `supabase/sql/cartoes_c2.sql` (ensaio de 21 conferências sem falha, desfeito). Telas testadas com dados inventados e gravações bloqueadas. **Ninguém usou com dado real; nenhum cartão cadastrado.**
 
@@ -17,6 +17,7 @@
 
 - **Telecom, Salvar separação sem baixa** (`3740ee08`): o botão dava baixa no estoque no Telecom; agora não dá, e o histórico e as frases dizem Telecom. Nenhuma OP tinha sido afetada (conferido no banco).
 - **Almoxarifado 6.7, duas primeiras partes** (`b8cec2b1` e `e4934505`; nada muda na tela): a diferença entre os setores em `CapacidadesDoSetor.ts` e o histórico da OP em `AlmoxarifadoHistorico.ts`.
+- **Almoxarifado 6.7, terceira parte** (`15a1b5b7`; nada muda na tela): o que o **Embalar e enviar** grava (etapa seguinte, remessa, frete, recados) é calculado em `PlanoDaEmbalagem.ts`. Tela antiga e nova comparadas em cinco casos com gravações bloqueadas. **Ninguém embalou com a tela nova em dado real.**
 
 **Publicado em 16/12**, com o OK do Matheus (deploy `35d2117d` e verificação verdes; banco saudável depois):
 

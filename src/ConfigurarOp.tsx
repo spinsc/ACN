@@ -20,6 +20,7 @@ import { aplicarDiferencaNaBom, avisoDoQueNaoFoiTirado } from './CalculoDaEstrut
 import type { DiferencaDeMaterial } from './CalculoDaEstrutura';
 import { BomEditor, CopiarBomDeOutraOp, bomPreenchida, sugerirBom } from './OpItens';
 import { Faixa, Botao } from './Interface';
+import { SeriaisDaOp } from './SeriaisDaOp';
 import { logChange } from './AuditSystem';
 import Icone from './Icone';
 import { mdiTrayArrowUp, mdiTagOutline, mdiWrenchOutline, mdiCogOutline } from '@mdi/js';
@@ -265,6 +266,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
           ) : (
             <div className="acn-ajuda">Tipo: {ops[0].tipo_projeto} | Chassi: {ops[0].chassi || '—'}</div>
           )}
+          {ops.map((o) => <SeriaisDaOp key={'serial-' + o.id} texto={o.seriais_equipamentos} rotulo={lote ? `Seriais da OP ${o.opl}` : 'Seriais dos equipamentos'} />)}
           {!lote && isEnvioDireto(ops[0]) && (
             <Faixa tom="atencao" icone={mdiTrayArrowUp}>
               <strong>ENVIO DIRETO AO CLIENTE</strong>

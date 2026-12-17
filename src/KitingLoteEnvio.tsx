@@ -1,5 +1,5 @@
 // ─────────────────────────────────────────────────────────────────────────────
-// KitingLoteEnvio — kiting 100% do lote inteiro de Venda para Envio
+// KitingLoteEnvio — kiting 100% do lote inteiro de Venda para Envio (e, desde 16/12/2026, a grade de seriais do kit em lote das demais OPs com item marcado pelo PCP)
 //
 // Uma tela só com todas as unidades do lote e, em cada uma, uma linha por
 // produto vendido (produto + serial ACN), no mesmo formato da embalagem
@@ -16,31 +16,41 @@ import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiPackageVariantClosed, mdiCheckCircleOutline } from '@mdi/js';
 import { linhasDeSerial, type ModeloSerial } from './SerialDosItens';
+import { linhaDeSerialGuardada, motivoValido, temSerialOuMotivo, type ItemSerial } from './SerialObrigatorio';
 import type { Livre } from './LivreTipos';
 
-type Linha = { opId: string; opl: string; produto: string; serial: string; fixo?: boolean };
+type Linha = { opId: string; opl: string; produto: string; serial: string; fixo?: boolean; sem_serial?: string; item?: string };
+/** O que o lote devolve por OP: a linha como é gravada e, no kit em lote, a linha da separação a que ela pertence. */
+export type SerialDoLote = ItemSerial & { item?: string };
 
 // Lista de seriais pronta (27/10/2026): a unidade sem serial gravado ganha uma linha por item vendido com a marca "Tem serial" do Cadastro de itens (o Conjunto Elétrico não),
 // com o produto já escrito; só o serial é digitado. Sem item marcado, ou com serial já gravado, segue como sempre foi.
-const linhasIniciais = (ops: Livre[], modelos: Record<string, ModeloSerial[]> = {}): Linha[] => ops.flatMap(o => {
-  const ja = Array.isArray(o.seriais_itens) ? o.seriais_itens : [];
+// `soModelo` (kit em lote): só as linhas dos itens marcados; a OP sem item marcado não ganha linha
+const linhasIniciais = (ops: Livre[], modelos: Record<string, ModeloSerial[]> = {}, soModelo = false): Linha[] => ops.flatMap((o): Linha[] => {
+  const ja = !soModelo && Array.isArray(o.seriais_itens) ? o.seriais_itens : [];
   const modelo = modelos[String(o.id)] || [];
-  if (!ja.length && modelo.length) {
+  if (!ja.length && (modelo.length || soModelo)) {
     const n = Math.max(1, Math.floor(Number(o.quantidade)) || 1);
-    return linhasDeSerial(modelo, n, n, {}, []).map(l => ({ opId: String(o.id), opl: o.opl, produto: l.produto, serial: '', fixo: true }));
+    return linhasDeSerial(modelo, n, n, {}, []).map(l => ({ opId: String(o.id), opl: o.opl, produto: l.produto, serial: '', fixo: true, ...(l.item ? { item: l.item } : {}) }));
   }
   const qtd = Math.max(1, Number(o.quantidade) || 1, ja.length);
-  return Array.from({ length: qtd }, (_, i) => ({ opId: String(o.id), opl: o.opl, produto: ja[i]?.produto || '', serial: ja[i]?.serial || '' }));
+  return Array.from({ length: qtd }, (_, i) => ({ opId: String(o.id), opl: o.opl, produto: ja[i]?.produto || '', serial: ja[i]?.serial || '', ...(ja[i]?.sem_serial ? { sem_serial: ja[i].sem_serial } : {}) }));
 });
 
-export function ModalKitingLoteEnvio({ base, ops, modelos, onClose, onConfirmar }: {
+export function ModalKitingLoteEnvio({ base, ops, modelos, onClose, onConfirmar, exigirManuais = true, soModelo = false }: {
   base: string; ops: Livre[]; modelos?: Record<string, ModeloSerial[]>; onClose: () => void;
-  onConfirmar: (porOp: Record<string, { produto: string; serial: string }[]>) => Promise<void>;
+  onConfirmar: (porOp: Record<string, SerialDoLote[]>) => Promise<void>;
+  /** a linha digitada à mão é obrigatória? (Telecom, ou quando não deu para conferir a marca) */
+  exigirManuais?: boolean;
+  /** kit em lote das demais OPs: só as linhas dos itens marcados */
+  soModelo?: boolean;
 }) {
-  const [linhas, setLinhas] = useState<Linha[]>(() => linhasIniciais(ops, modelos));
+  const [linhas, setLinhas] = useState<Linha[]>(() => linhasIniciais(ops, modelos, soModelo));
+  const [tentou, setTentou] = useState(false);
   const [produtoPadrao, setProdutoPadrao] = useState('');
   const [salvando, setSalvando] = useState(false);
-  const set = (i: number, k: 'produto' | 'serial', v: string) => setLinhas(ls => ls.map((l, j) => j === i ? { ...l, [k]: v } : l));
+  const set = (i: number, k: 'produto' | 'serial' | 'sem_serial', v: string | undefined) => setLinhas(ls => ls.map((l, j) => j === i ? { ...l, [k]: v } : l));
+  const exigida = (l: Linha) => !!l.fixo || exigirManuais;
   const colar = (i: number, e: React.ClipboardEvent<HTMLInputElement>) => {
     const txt = e.clipboardData?.getData('text') || '';
     if (!txt.includes('\n') && !txt.includes('\t')) return;
@@ -58,19 +68,20 @@ export function ModalKitingLoteEnvio({ base, ops, modelos, onClose, onConfirmar 
     if (!produtoPadrao.trim()) return;
     setLinhas(ls => ls.map(l => l.fixo || l.produto.trim() ? l : { ...l, produto: produtoPadrao.trim() }));
   };
-  const completas = linhas.filter(l => l.produto.trim() && l.serial.trim()).length;
+  const completas = linhas.filter(l => l.produto.trim() && temSerialOuMotivo(l)).length;
   // Onda 1, item 1.8: leitor de código de barras (Enter passa ao próximo serial) e aviso de repetido na hora
   const repetidos = seriaisRepetidos(linhas.map(l => l.serial));
   const janela = useRef<HTMLDivElement>(null);
   useEffect(() => { focarPrimeiroSerial(janela.current); }, []);
   const confirmar = async () => {
-    const faltando = linhas.filter(l => !l.produto.trim() || !l.serial.trim());
-    if (faltando.length) { alert(`Faltam produto ou serial em ${faltando.length} linha(s). Preencha todas para dar o kit 100% do lote.`); return; }
-    const seriais = linhas.map(l => l.serial.trim().toUpperCase());
+    const faltando = linhas.filter(l => (exigida(l) && (!l.produto.trim() || !temSerialOuMotivo(l))) || (temSerialOuMotivo(l) && !l.produto.trim()));
+    if (faltando.length) { setTentou(true); alert(`Faltam produto ou serial em ${faltando.length} linha(s). Preencha todas (peça sem número: marque "sem número" e escreva o motivo) para dar o kit 100% do lote.`); return; }
+    const seriais = linhas.map(l => l.serial.trim().toUpperCase()).filter(Boolean);
     const repetido = seriais.find((s, i) => seriais.indexOf(s) !== i);
     if (repetido) { alert(`O serial ${repetido} aparece mais de uma vez.`); return; }
-    const porOp: Record<string, { produto: string; serial: string }[]> = {};
-    linhas.forEach(l => { (porOp[l.opId] ||= []).push({ produto: l.produto.trim(), serial: l.serial.trim() }); });
+    const porOp: Record<string, SerialDoLote[]> = {};
+    const marca = Date.now().toString(36);
+    linhas.filter(temSerialOuMotivo).forEach((l, i) => { (porOp[l.opId] ||= []).push({ ...linhaDeSerialGuardada(l, `lote-${marca}-${i}`), ...(l.item ? { item: l.item } : {}) }); });
     setSalvando(true);
     await onConfirmar(porOp);
     setSalvando(false);
@@ -86,9 +97,11 @@ export function ModalKitingLoteEnvio({ base, ops, modelos, onClose, onConfirmar 
         </div>
         <div className="acn-modal-corpo acn-klt-corpo">
           <div className="acn-ajuda">
-            {linhas.length > 0 && linhas.every(l => l.fixo)
-              ? 'Venda para Envio: a lista vem pronta do que foi vendido (só os itens com número de série); digite o serial ACN de cada linha. Pode colar do Excel só a coluna do serial.'
-              : 'Venda para Envio: informe o serial ACN de cada produto de cada unidade. Pode colar do Excel (produto e serial em colunas, uma linha por produto).'} Confirmar dá Kit OK nas {ops.length} unidades; a embalagem continua por unidade e já abre com estes seriais.
+            {soModelo
+              ? <>Só os itens que o PCP marcou com serial: um número por peça de cada unidade (peça sem número: marque "sem número" e escreva o motivo). Pode colar do Excel só a coluna do serial. Confirmar dá Kit OK nas {ops.length} unidades.</>
+              : <>{linhas.length > 0 && linhas.every(l => l.fixo)
+                ? 'Venda para Envio: a lista vem pronta do que foi vendido (só os itens com número de série); digite o serial ACN de cada linha. Pode colar do Excel só a coluna do serial.'
+                : 'Venda para Envio: informe o serial ACN de cada produto de cada unidade. Pode colar do Excel (produto e serial em colunas, uma linha por produto).'} Confirmar dá Kit OK nas {ops.length} unidades; a embalagem continua por unidade e já abre com estes seriais.</>}
           </div>
           <div className="acn-klt-barra">
             {!linhas.every(l => l.fixo) && (<>
@@ -123,8 +136,16 @@ export function ModalKitingLoteEnvio({ base, ops, modelos, onClose, onConfirmar 
                           aria-label={`Produto ${l.opl} linha ${i + 1}`} />
                       </td>
                       <td>
-                        <input className={'acn-input acn-klt-campo acn-klt-serial' + (l.serial.trim() ? '' : ' vazio')} value={l.serial} onChange={e => set(i, 'serial', e.target.value)} onPaste={e => colar(i, e)}
+                        <input className={'acn-input acn-klt-campo acn-klt-serial' + (temSerialOuMotivo(l) || !exigida(l) ? '' : ' vazio')} value={l.serial} onChange={e => set(i, 'serial', e.target.value)} onPaste={e => colar(i, e)}
                           data-enter="serial" onKeyDown={aoEnterNoCampo} aria-label={`Serial ${l.opl} linha ${i + 1}`} />
+                        {exigida(l) && !l.serial.trim() && (
+                          <div className="acn-alm-serial-sem">
+                            <label><input type="checkbox" checked={l.sem_serial !== undefined} aria-label={`Sem número de série ${l.opl} linha ${i + 1}`} onChange={e => set(i, 'sem_serial', e.target.checked ? '' : undefined)} /> sem número</label>
+                            {l.sem_serial !== undefined && (
+                              <input className={'acn-input' + (tentou && !motivoValido(l.sem_serial) ? ' falta' : '')} placeholder="por que está sem número?" value={l.sem_serial} aria-label={`Motivo sem número ${l.opl} linha ${i + 1}`} onChange={e => set(i, 'sem_serial', e.target.value)} />
+                            )}
+                          </div>
+                        )}
                         {estaRepetido(l.serial, repetidos) && <span className="acn-serial-repetido">serial repetido</span>}
                       </td>
                     </tr>

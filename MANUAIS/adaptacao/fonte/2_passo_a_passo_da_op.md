@@ -14,7 +14,7 @@ Desde 16/12/2026 não há mais Controle de Qualidade: ao concluir, a OP segue di
 
 ### Passo a passo
 
-1. Na linha da OP (ou no cartão do Kanban), clique em **Iniciar**. Abre a janela **Iniciar produção**.
+1. Na linha da OP (ou no cartão do Kanban), clique em **Iniciar**. Abre a janela **Iniciar produção**. Quando o Almoxarifado informou os **seriais** dos equipamentos, eles aparecem no alto da janela (o botão **copiar** leva todos).
    ![A janela Iniciar produção, com o BOX ainda por escolher](img/17-iniciar-box-aberto.jpg)
 2. Escolha o **Modo de execução**:
    - **Individual:** um técnico. A caixa já vem com o seu nome; troque se for outra pessoa.

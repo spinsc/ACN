@@ -246,6 +246,10 @@
     "mudancas": [
       {
         "data": "2026-12-16",
+        "texto": "Os seriais informados pelo Almoxarifado passaram a aparecer na janela da OP e na janela Iniciar produção (não nas linhas da tabela nem nos cartões). Sem foto nova."
+      },
+      {
+        "data": "2026-12-16",
         "texto": "O Controle de Qualidade saiu do fluxo: Concluir leva a OP direto à etapa seguinte (Comercial, embalagem ou Fiscal), sem volta pela Adaptação; o retrabalho deixou de existir. O botão em lote virou Concluir em lote. Fotos refeitas."
       },
       {
@@ -318,6 +322,14 @@
     "ordem": 6,
     "atualizadoEm": "2026-12-16",
     "mudancas": [
+      {
+        "data": "2026-12-16",
+        "texto": "Serial obrigatório: os itens que o PCP marca na lista de material pedem um número por unidade separada (ou \"sem número\" com o motivo) para fechar o kit, no kit, na embalagem e no kit em lote. Sem foto nova."
+      },
+      {
+        "data": "2026-12-16",
+        "texto": "Os seriais preenchidos na separação passaram a aparecer nas janelas das etapas seguintes: OP, Dossiê, Configurar OP, iniciar a instalação, frete e carga retirada, Liberar ao Fiscal e Confirmar entrega (não nas linhas das listas nem nos cartões). Sem foto nova."
+      },
       {
         "data": "2026-12-16",
         "texto": "Na separação, o botão Salvar separação guarda o que foi marcado sem mexer no estoque (antes dava baixa no Telecom, o que não devia), e o histórico e as frases passam a dizer Telecom. Sem foto nova."

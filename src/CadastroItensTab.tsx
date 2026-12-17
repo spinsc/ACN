@@ -529,8 +529,8 @@ function ItemModal({
                 {form.eh_conjunto_instalacao
                   ? 'O Conjunto Elétrico nunca tem número de série.'
                   : form.tem_serial
-                    ? 'Numa Venda para Envio, este item entra sozinho na lista de seriais do Almoxarifado: ele só digita o número de série, uma linha por unidade vendida.'
-                    : 'Marque nos itens que recebem número de série (controlador, sirene, amplificador...). Sem a marca o item não entra na lista; frete e serviço não têm.'}
+                    ? 'O Almoxarifado é obrigado a informar o número de série de cada peça separada deste item (ou marcar "sem número" com o motivo). Numa Venda para Envio a lista já vem pronta.'
+                    : 'Marque nos itens que recebem número de série (controlador, sirene, amplificador...): o Almoxarifado passa a ser obrigado a informá-lo. Frete e serviço não têm.'}
               </div>
             </Field>
           </Row>

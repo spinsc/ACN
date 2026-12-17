@@ -1,4 +1,5 @@
 import { faltaDeVolume, type Caixa } from './VolumesDaEmbalagem';
+import { temSerialOuMotivo } from './SerialObrigatorio';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // O QUE FALTA PARA FINALIZAR A EMBALAGEM (Almoxarifado, Onda 4, item 4.1, 15/12/2026)
@@ -35,16 +36,18 @@ export type FaltaDaEmbalagem = {
   alvo: string;
 };
 
-/** Uma linha de serial da venda para envio: o produto e o serial, como estão digitados. */
-export type LinhaDeSerial = { produto?: unknown; serial?: unknown };
+/** Uma linha de serial da venda para envio: o produto e o serial, como estão digitados (`sem_serial` = o motivo de a peça não ter número). */
+export type LinhaDeSerial = { produto?: unknown; serial?: unknown; sem_serial?: unknown };
 
 /** Tudo o que a conta precisa. A tela monta isto com as mesmas funções de sempre (as que leem o banco ficam de fora desta regra, por isso chegam já calculadas). */
 export type EntradaDaEmbalagem = {
   vendaEnvio: boolean;
   /** venda composta: cada setor embala a sua parte, sem remessa */
   composta: boolean;
-  /** o serial é exigido (não é a parte do Almoxarifado de uma venda composta, nem OP de garantia) */
+  /** a regra "pelo menos um, um por unidade": do Telecom, ou de venda para envio com item marcado (16/12/2026: no Almoxarifado quem manda é a marca do PCP) */
   serialObrigatorio: boolean;
+  /** quando não é venda para envio: a frase dos itens marcados pelo PCP que estão sem o número (vazio = nenhum), ou a falha ao conferir a marca */
+  faltaSerialMarcado?: string;
   /** o que a leitura das remessas da OP recusou (vazio = leu) */
   erroRemessas: string;
   /** unidades que ainda faltam sair (venda para envio) */
@@ -100,11 +103,11 @@ export function faltasDaEmbalagem(e: EntradaDaEmbalagem): FaltaDaEmbalagem[] {
   if (remessaDaOp && e.erroFaltando) poe({ chave: 'faltando', bloco: 'separar', texto: 'itens que ficaram faltando', via: 'atencao', alvo: 'alm-quadro-faltando', mensagem: e.erroFaltando });
 
   if (e.vendaEnvio) {
-    const comSerial = (e.linhasSerial || []).filter(x => !vazio(x?.serial));
-    const semProduto = (e.linhasSerial || []).findIndex(x => !vazio(x?.serial) && vazio(x?.produto));
+    const comSerial = (e.linhasSerial || []).filter(temSerialOuMotivo);
+    const semProduto = (e.linhasSerial || []).findIndex(x => temSerialOuMotivo(x) && vazio(x?.produto));
     if (semProduto >= 0) poe({ chave: 'produto', bloco: 'separar', texto: 'produto de cada serial', via: 'alert', alvo: `alm-produto-${semProduto}`, mensagem: 'Informe o produto de cada serial.' });
-    if (e.auto && e.serialObrigatorio) {
-      const vazias = (e.linhasSerial || []).map((x, i) => ({ x, i })).filter(({ x }) => vazio(x?.serial));
+    if (e.auto) {   // a lista pronta só tem item marcado pelo PCP: cada linha pede o número, ou "sem número" com o motivo
+      const vazias = (e.linhasSerial || []).map((x, i) => ({ x, i })).filter(({ x }) => !temSerialOuMotivo(x));
       if (vazias.length) {
         const produtos = [...new Set(vazias.map(({ x }) => String(x?.produto ?? '')))];
         poe({ chave: 'serial', bloco: 'separar', texto: `serial de ${vazias.length} ${vazias.length === 1 ? 'item' : 'itens'}`, via: 'alert', alvo: `alm-serial-${vazias[0].i}`,
@@ -112,7 +115,7 @@ export function faltasDaEmbalagem(e: EntradaDaEmbalagem): FaltaDaEmbalagem[] {
       }
     }
     if (!e.auto && e.serialObrigatorio && comSerial.length < e.unidades) {
-      const primeira = (e.linhasSerial || []).findIndex(x => vazio(x?.serial));
+      const primeira = (e.linhasSerial || []).findIndex(x => !temSerialOuMotivo(x));
       poe({ chave: 'serial', bloco: 'separar', texto: `serial de cada produto (${comSerial.length} de ${e.unidades})`, via: 'alert', alvo: `alm-serial-${Math.max(0, primeira)}`,
         mensagem: `Informe o serial ACN de cada produto: ${e.comRemessa ? `são ${e.unidades} unidade(s) nesta remessa` : `são ${e.unidades} unidade(s) vendida(s)`} e há ${comSerial.length} serial(is).` });
     }
@@ -120,6 +123,7 @@ export function faltasDaEmbalagem(e: EntradaDaEmbalagem): FaltaDaEmbalagem[] {
     poe({ chave: 'serial', bloco: 'separar', texto: 'número de série', via: 'alert', alvo: 'alm-seriais',
       mensagem: e.temConferencia ? 'Informe o número de série de pelo menos um item da lista de separação (coluna Serial) ou em "Outros números de série".' : 'Informe os números de série dos equipamentos.' });
   }
+  if (!e.vendaEnvio && e.faltaSerialMarcado) poe({ chave: 'marcados', bloco: 'separar', texto: 'serial dos itens marcados', via: 'alert', alvo: 'alm-bloco-separacao', mensagem: e.faltaSerialMarcado });
   if (e.erroConferencia) poe({ chave: 'separacao', bloco: 'separar', texto: 'explicar a diferença na separação', via: 'atencao', alvo: 'alm-bloco-separacao', mensagem: e.erroConferencia });
   if (e.mensagemPendencia) poe({ chave: 'pendencia', bloco: 'separar', texto: 'pendência de fabricação ou compra', via: 'erro', alvo: 'alm-bloco-separar', mensagem: e.mensagemPendencia });
   if (e.erroSaidaConjunta) poe({ chave: 'saida', bloco: 'separar', texto: 'sair inteira (saída conjunta)', via: 'atencao', alvo: 'alm-quadro-remessa', mensagem: e.erroSaidaConjunta });

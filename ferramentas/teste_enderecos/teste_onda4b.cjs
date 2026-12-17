@@ -117,30 +117,23 @@ async function cenaA() {
       await dentroDe(page, 'alm-bloco-separar', '#alm-seriais') && await dentroDe(page, 'alm-bloco-embalar', '#alm-peso-0') && await dentroDe(page, 'alm-bloco-embalar', '#alm-obs')
       && await dentroDe(page, 'alm-bloco-fotos', '[data-teste="fotos-do-envio"]') && await dentroDe(page, 'alm-bloco-destino', '#alm-frete'));
     confere('o endereço completo vem recolhido em uma linha (a OP já tem tudo) e o frete fica à vista', j.resumoDoDestino && !j.grade && j.alterna && await dentroDe(page, 'alm-bloco-destino', '.acn-chips'), j);
-    confere('recém-aberta: falta a série e o volume (2 coisas), nada no destino', j.linha.total === 2 && JSON.stringify(j.linha.itens) === JSON.stringify(['serial', 'volume']), j.linha);
+    // 16/12/2026: sem item marcado pelo PCP o Almoxarifado não precisa de série (teste_serial_obrigatorio.cjs cobre a cobrança)
+    confere('recém-aberta: falta só o volume (sem item marcado não pede série), nada no destino', j.linha.total === 1 && JSON.stringify(j.linha.itens) === JSON.stringify(['volume']), j.linha);
     confere('a linha "Falta:" nasce neutra (sem vermelho)', j.linha.vermelha === false, j.linha);
-    confere('os passos: Separar e Embalar pendentes, Fotos opcional, Destino pronto — sem vermelho ainda',
-      j.passos[0].estado === 'pendente' && j.passos[1].estado === 'pendente' && j.passos[2].estado === 'opcional' && j.passos[3].estado === 'pronto' && j.passos.every(p => !p.falta), j.passos);
-    confere('a linha diz o que falta com as palavras da tela', /^Falta: número de série · peso$/.test(j.linha.texto), j.linha.texto);
+    confere('os passos: Separar pronto, Embalar pendente, Fotos opcional, Destino pronto — sem vermelho ainda',
+      j.passos[0].estado === 'pronto' && j.passos[1].estado === 'pendente' && j.passos[2].estado === 'opcional' && j.passos[3].estado === 'pronto' && j.passos.every(p => !p.falta), j.passos);
+    confere('a linha diz o que falta com as palavras da tela', /^Falta: peso$/.test(j.linha.texto), j.linha.texto);
     await page.screenshot({ path: path.join(FOTOS, 'onda4b-A1-recem-aberta.png') });
 
-    // tentar finalizar: a primeira falta (a série) vira aviso e leva ao campo
+    // tentar finalizar: a primeira falta (o peso) vira aviso e leva ao campo
     gravacoes.length = 0;
     confere('clica em Finalizar', await clicarEm(page, '.acn-alm-emb .acn-modal-rodape', 'Finalizar'));
     await espera(900);
     j = await janela(page);
-    confere('a recusa diz a frase de sempre (a série)', (await avisos(page)).some(a => /Informe os números de série dos equipamentos\./.test(a.texto)), await avisos(page));
-    confere('a recusa leva o cursor à caixa da série', (await naTela(page, '#alm-seriais')).foco === true, await naTela(page, '#alm-seriais'));
-    confere('depois da tentativa a linha e o passo pendente ficam vermelhos', j.linha.vermelha === true && j.passos[0].falta === 'sim' && j.passos[1].falta === 'sim', { linha: j.linha, passos: j.passos });
+    confere('a recusa diz o peso e leva ao campo do peso', (await avisos(page)).some(a => /A embalagem: informe o peso \(kg\)\./.test(a.texto)) && (await naTela(page, '#alm-peso-0')).foco === true, { avisos: await avisos(page), campo: await naTela(page, '#alm-peso-0') });
+    confere('depois da tentativa a linha e o passo pendente ficam vermelhos', j.linha.vermelha === true && j.passos[1].falta === 'sim', { linha: j.linha, passos: j.passos });
     confere('a tentativa NÃO gravou nada', gravacoes.filter(g => g.metodo !== 'GET').length === 0, gravacoes.map(g => g.metodo + ' ' + g.url.slice(0, 80)));
     await page.screenshot({ path: path.join(FOTOS, 'onda4b-A2-depois-da-tentativa.png') });
-
-    // com a série, a recusa passa a ser o volume e leva ao peso
-    await page.type('#alm-seriais', 'ZZSERIAL1');
-    j = await janela(page);
-    confere('com a série digitada, a linha só pede o volume', j.linha.total === 1 && j.linha.itens[0] === 'volume' && j.passos[0].estado === 'pronto' && j.passos[0].falta === null, j);
-    await clicarEm(page, '.acn-alm-emb .acn-modal-rodape', 'Finalizar'); await espera(900);
-    confere('a recusa diz o peso e leva ao campo do peso', (await avisos(page)).some(a => /A embalagem: informe o peso \(kg\)\./.test(a.texto)) && (await naTela(page, '#alm-peso-0')).foco === true, { avisos: await avisos(page), campo: await naTela(page, '#alm-peso-0') });
 
     // preenchido: nada falta e finaliza como sempre (CIF: abre o frete e a OP vai para a cotação)
     await digitarVolume(page, 0, VOL); await espera(300);
@@ -243,7 +236,7 @@ async function cenaC() {
   try {
     let j = await janela(page);
     confere('venda para envio de 3 unidades: a remessa e os seriais por produto moram em Separar', await dentroDe(page, 'alm-bloco-separar', '#alm-unidades') && await dentroDe(page, 'alm-bloco-separar', '#alm-serial-0') && await dentroDe(page, 'alm-bloco-separar', '#alm-produto-0'));
-    confere('a linha pede "serial de cada produto (0 de 3)" e o volume', j.linha.itens.join() === 'serial,volume' && /serial de cada produto \(0 de 3\)/.test(j.linha.texto), j.linha);
+    confere('venda sem item marcado: a linha pede só o volume', j.linha.itens.join() === 'volume', j.linha);
     // quantas unidades fora do saldo
     await limparEDigitar(page, '#alm-unidades', '9'); await espera(300);
     j = await janela(page);
