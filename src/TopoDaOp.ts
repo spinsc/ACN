@@ -1,4 +1,4 @@
-// Onda 2 do PLANO_PCP.md, item 2.3 (16/12/2026): o topo fixo da janela Configurar OP — o que o PCP precisa ver enquanto monta a BOM (cliente, modelo, quantidade, prazo e os textos da venda).
+// Onda 2 do PLANO_PCP.md, item 2.3 (17/12/2026): o topo fixo da janela Configurar OP — o que o PCP precisa ver enquanto monta a BOM (cliente, modelo, quantidade, prazo e os textos da venda).
 // Regras puras, sem banco e sem React. Num lote o topo fala das unidades MARCADAS (as que vão receber a BOM).
 import { diaDe } from './AlmoxFila';
 import { soEnvio } from './FluxoEntrega';

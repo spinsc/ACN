@@ -22,6 +22,7 @@ import { BomEditor, CopiarBomDeOutraOp, bomPreenchida, sugerirBom } from './OpIt
 import { Faixa, Botao } from './Interface';
 import { SeriaisDaOp } from './SeriaisDaOp';
 import { TopoDaOpNaJanela } from './TopoDaOpTela';   // PCP 2.3: o topo fixo da janela
+import { ColarListaDaBom } from './ColarListaDaBomTela';   // PCP 2.4: colar código;quantidade
 import { logChange } from './AuditSystem';
 import Icone from './Icone';
 import { mdiTrayArrowUp, mdiTagOutline, mdiWrenchOutline, mdiCogOutline } from '@mdi/js';
@@ -150,8 +151,18 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
   // "Jogar na BOM" e "Somar" ACRESCENTAM as quantidades: o que já está na lista com o mesmo item e o mesmo pai ficaria em dobro. Avisa antes (0.2); a conta idempotente é a 2.1 do plano.
   const somarNaBom = async (novas: LinhaDaBom[], idsConj: string[] = []) => {
     const repetidas = repetidasNaSoma(linhasRef.current, novas, idsConj);
-    if (repetidas > 0 && !await confirmar(fraseSomaDobra(repetidas))) return;
+    if (repetidas > 0 && !await confirmar(fraseSomaDobra(repetidas))) return false;
     setLinhas(atuais => somarLinhas(atuais, novas, idsConj));
+    return true;
+  };
+
+  // 2.4: a lista colada entra somada ou no lugar da que está na janela (trocar uma lista preenchida pergunta antes)
+  const colarNaBom = async (novas: LinhaDaBom[], modo: 'somar' | 'substituir') => {
+    if (modo === 'somar') return somarNaBom(novas);
+    const antes = bomPreenchida(linhasRef.current).length;
+    if (antes && !await confirmar(`Substituir a lista? ${antes === 1 ? 'A linha que está' : `As ${antes} linhas que estão`} na BOM desta janela saem e ${novas.length === 1 ? 'entra a colada' : `entram as ${novas.length} coladas`}. O que já está gravado na OP só muda quando você salvar.`)) return false;
+    setLinhas(novas);
+    return true;
   };
 
   const salvar = async () => {
@@ -318,6 +329,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
           {!lote && (
             <CopiarBomDeOutraOp oplAtual={ops[0]} onCopiar={(novas: LinhaDaBom[], modo: string) => { if (modo === 'substituir') setLinhas(novas); else somarNaBom(novas); }} />
           )}
+          {bomPronta && <ColarListaDaBom bomAtual={linhas} onJogar={colarNaBom} />}
           {veioPreenchida.current && (
             <div data-teste="bom-veio-preenchida"><Faixa tom="info">Esta lista já veio preenchida (calculada na venda ou copiada de outra OP): confira antes de salvar.</Faixa></div>
           )}
