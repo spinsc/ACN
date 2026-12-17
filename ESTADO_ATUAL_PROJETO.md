@@ -9,6 +9,10 @@
 
 - **PCP, 2.4** (`2cdddd76`): montar a BOM pelo teclado (setas, Enter e Esc na busca, Enter na quantidade, linha em branco sai sem perguntar) e **Colar lista** código;quantidade na Configurar OP. 247 testes de regra, build, 18 defeitos plantados todos pegos e 36 conferências novas de tela (com celular), além dos testes vizinhos do PCP, com dados inventados. O teste de tela do material de garantia precisa do banco real e não foi rodado em horário de uso.
 
+**Enviado para publicação em 17/12**, com o OK do Matheus (conferir o deploy com `gh run list --branch main --limit 2`); sem mudança no banco:
+
+- **Almoxarifado 6.7, quarta parte** (`315be648`; nada muda na tela): o que barra o kit, o que a OP grava quando ele fecha, as duas partes da OP mista, a separação salva e o kit em lote são calculados em `PlanoDoKit.ts`. Sem mudança no banco. Tela antiga e nova comparadas em 17 situações com gravações bloqueadas, e os testes de tela do kit verdes. **Ninguém fechou um kit real com a tela nova.**
+
 **Publicado em 17/12** (`5b94f8f2`), com o OK do Matheus; deploy e Verificação verdes, textos conferidos no site e banco sem timeout; **sem mudança no banco**:
 
 - **PCP, 2.3** (`ca3e7c75`): topo fixo na janela Configurar OP (cliente, modelo, quantidade, prazo, devolução, textos da venda e anexos), material calculado em uma linha, aviso ao salvar com material fora da BOM e "Montando a lista…". Sem mudança no banco. 230 testes de regra, build e 31 conferências de tela novas, além dos testes do PCP, com dados inventados. **Ninguém usou com dado real.**
