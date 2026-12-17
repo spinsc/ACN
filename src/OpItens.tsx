@@ -22,7 +22,8 @@ import { imprimirListaDeSeparacao } from './ListaDeSeparacao';
 import { useLocaisDosItens } from './LocalDeEstoqueDados';   // 14/12/2026: endereço de prateleira
 import { SeloDoLocal } from './LocalDeEstoqueTela';
 import { bancoOp as supabase } from './banco';
-import { BuscaCadastro, ItensDemandaEditor, itemVazio, itensPreenchidos, estruturaParaDemanda, type ItemDemanda } from './DemandaItens';
+import { BuscaCadastro, ItensDemandaEditor, itemVazio, itensPreenchidos, estruturaParaDemanda, type ItemDemanda, type SugestaoDoCadastro } from './DemandaItens';
+import { depoisDaQuantidade, linhaIntocada } from './BomTeclado';
 import { SelectBusca, Botao, Selo } from './Interface';
 import { ehEnvioDeMaterial, ehFluxoDeAdaptacao, ehVendaComposta, setorDaLinha, setorPadraoDaVenda, partesEmbaladas, SETORES_DE_SEPARACAO, SETOR_TELECOM } from './SeparacaoEnvio';
 import { normalizarBusca } from './SearchUtils';
@@ -387,8 +388,26 @@ export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permit
     mostrarAviso(tem ? `"${l.nome}" passou a ter número de série (fica no Cadastro de itens, vale para todas as OPs).` : `"${l.nome}" deixou de ter número de série.`, 'ok');
   };
   const set = (i: number, patch: Livre) => onChange(lista.map((l, j) => j === i ? { ...l, ...patch } : l));
-  const escolher = async (i: number, s: Livre) => {
+  // PCP 2.4 (17/12/2026): montar a lista pelo teclado. Quem escolhe o item com o Enter cai na quantidade; o Enter na quantidade passa para a próxima linha.
+  const raiz = useRef<HTMLDivElement>(null);
+  const focoPendente = useRef<{ campo: 'busca' | 'qtd'; i: number } | null>(null);
+  const focar = (campo: 'busca' | 'qtd', i: number) => {
+    const el = raiz.current?.querySelector<HTMLInputElement>(`[data-bom-linha="${i}"] ${campo === 'qtd' ? 'input.acn-opit-qtd' : '.acn-dmi-busca input'}`);
+    if (!el) return false;
+    el.focus();
+    if (campo === 'qtd') el.select();
+    return true;
+  };
+  useEffect(() => { const f = focoPendente.current; focoPendente.current = null; if (f) focar(f.campo, f.i); }, [linhas]);   // vale uma vez: não fica esperando para roubar o cursor depois
+  const aoEnterNaQuantidade = (i: number) => {
+    const ordem = ordemParaTela(lista).filter((x) => !x.cabecalho).map((x) => x.i as number);
+    const passo = depoisDaQuantidade(ordem, i, lista);
+    if (passo.tipo === 'linha') focar(passo.campo, passo.indice);
+    else if (passo.tipo === 'nova') { focoPendente.current = { campo: 'busca', i: lista.length }; onChange([...lista, linhaBomVazia()]); }
+  };
+  const escolher = async (i: number, s: SugestaoDoCadastro, peloTeclado = false) => {
     if (s.tipo === 'item') {
+      if (peloTeclado) focoPendente.current = { campo: 'qtd', i };
       set(i, { item_id: s.id, codigo: s.codigo || '', nome: s.nome, unidade: s.unidade || 'UN', nao_cadastrado: false });
       return;
     }
@@ -448,22 +467,23 @@ export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permit
           </div>
         )}
       </div>
-      <div className="acn-opit-linhas">
+      <div className="acn-opit-linhas" ref={raiz}>
         {ordemParaTela(lista).map(({ l, i, filha, cabecalho }) => cabecalho ? (
           <div key={cabecalho.chave} className="acn-opit-grupo" data-teste="bom-grupo">
             {cabecalho.nome || 'Item'} <span className="acn-ajuda">— o material abaixo instala este item</span>
           </div>
         ) : (
-          <div key={i} className={'acn-opit-linha' + (filha ? ' filha' : '')} data-teste={filha ? 'bom-filha' : undefined}>
+          <div key={i} className={'acn-opit-linha' + (filha ? ' filha' : '')} data-teste={filha ? 'bom-filha' : undefined} data-bom-linha={i}>
             <BuscaCadastro valor={l.nome} placeholder="Item do cadastro (ou kit, que abre nos itens)"
               onTexto={(v: string) => set(i, { nome: v, item_id: null, codigo: '', nao_cadastrado: true })}
-              onEscolher={(s: Livre) => escolher(i, s)} />
+              onEscolher={(s, peloTeclado) => escolher(i, s, peloTeclado)} />
             {l.codigo && <span className="acn-opit-cod">{l.codigo}</span>}
             {String(l.nome || '').trim() && !l.item_id && (
               <span title="Item fora do Cadastro de Itens — cadastre para controlar o estoque" className="acn-opit-naocad">não cadastrado</span>
             )}
             <input type="number" min="0" step="any" value={l.quantidade} aria-label="Quantidade na BOM" className="acn-input acn-opit-qtd"
-              onChange={e => set(i, { quantidade: e.target.value })} />
+              onChange={e => set(i, { quantidade: e.target.value })} title="Enter: próxima linha"
+              onKeyDown={e => { if (e.key === 'Enter') { e.preventDefault(); aoEnterNaQuantidade(i); } }} />
             <span className="acn-opit-un">{l.unidade || 'UN'}</span>
             <input value={l.descricao || ''} placeholder="Descrição" aria-label="Descrição na BOM" className="acn-input acn-opit-desc"
               onChange={e => set(i, { descricao: e.target.value })} />
@@ -475,7 +495,7 @@ export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permit
               </label>
             )}
             <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Remover linha" title="Remover"
-              onClick={async () => { if (!await confirmarRemocao('esta linha da lista')) return; onChange(lista.length > 1 ? lista.filter((_, j) => j !== i) : [linhaBomVazia()]); }} />
+              onClick={async () => { if (!await confirmarRemocao('esta linha da lista', linhaIntocada(l))) return; onChange(lista.length > 1 ? lista.filter((_, j) => j !== i) : [linhaBomVazia()]); }} />
           </div>
         ))}
       </div>

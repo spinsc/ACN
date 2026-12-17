@@ -3273,6 +3273,12 @@ html body .acn-opit-tabela .acn-input, html body .acn-opit-linha .acn-input { mi
 body.dark .acn-dmi-sugestoes { background: #1e293b; border-color: #334155; }
 .acn-dmi-sug { display: flex; align-items: center; gap: 6px; padding: 6px 10px; font-size: 13px; cursor: pointer; border-bottom: 1px solid var(--acn-line); }
 .acn-dmi-sug:hover { background: var(--acn-info-soft); }
+/* PCP 2.4 (17/12/2026): a sugestão apontada pelo teclado, e o quadro "Colar lista" da BOM */
+.acn-dmi-sug.marcado { background: var(--acn-info-soft); box-shadow: inset 3px 0 0 var(--acn-info); }
+.acn-colar-texto { width: 100%; box-sizing: border-box; min-width: 0; font-family: ui-monospace, 'IBM Plex Mono', monospace; margin: 6px 0; }
+.acn-colar-resumo { margin: 8px 0 4px; font-size: 12px; font-weight: 700; }
+.acn-colar-problemas, .acn-colar-prontas { margin: 4px 0; padding-left: 18px; font-size: 12px; max-height: 180px; overflow-y: auto; overflow-wrap: anywhere; }
+.acn-colar-aviso { color: var(--acn-warn); }
 .acn-dmi-tipo { display: inline-flex; align-items: center; gap: 3px; min-width: 64px; font-size: 11px; font-weight: 700; }
 .acn-dmi-tipo.produto { color: var(--acn-brand-ink, var(--acn-brand)); }
 .acn-dmi-tipo.item { color: var(--acn-info); }
