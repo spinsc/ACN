@@ -1,11 +1,15 @@
 # ESTADO ATUAL DO PROJETO — ACN Sinal Verde
 
-> **Passagem de turno da última sessão. Atualizado em 16/12/2026.** Reescrito ao fim de cada sessão pela skill `encerrar-sessao`, sempre nestas 4 seções. É uma **foto da data acima**: se ela estiver velha, confira com `git log` e `git status`. Se este arquivo e o `CLAUDE.md` se contradisserem, **vale o `CLAUDE.md`**. O texto antigo (até 26/11/2026, com trechos hoje falsos) está arquivado em `PLANOS CONCLUIDOS/ESTADO_ATUAL_PROJETO_ate_20261126.md`.
+> **Passagem de turno da última sessão. Atualizado em 17/12/2026.** Reescrito ao fim de cada sessão pela skill `encerrar-sessao`, sempre nestas 4 seções. É uma **foto da data acima**: se ela estiver velha, confira com `git log` e `git status`. Se este arquivo e o `CLAUDE.md` se contradisserem, **vale o `CLAUDE.md`**. O texto antigo (até 26/11/2026, com trechos hoje falsos) está arquivado em `PLANOS CONCLUIDOS/ESTADO_ATUAL_PROJETO_ate_20261126.md`.
 > Antes de começar: `MAPA_SISTEMA.md` (onde está cada assunto) e `ARMADILHAS_E_SOLUCOES.md` (erros que já custaram tempo).
 
 ## 1. Concluído (com hash do commit)
 
-**Commitado em 16/12, ainda NÃO publicado** (falta o OK do Matheus):
+**Commitado em 17/12, ainda NÃO publicado** (falta o OK do Matheus):
+
+- **Almoxarifado 6.7, quarta parte** (`315be648`; nada muda na tela): o que barra o kit, o que a OP grava quando ele fecha, as duas partes da OP mista, a separação salva e o kit em lote são calculados em `PlanoDoKit.ts`. Sem mudança no banco. Tela antiga e nova comparadas em 17 situações com gravações bloqueadas, e os testes de tela do kit verdes. **Ninguém fechou um kit real com a tela nova.**
+
+**Publicado em 17/12** (`5b94f8f2`); deploy e Verificação verdes:
 
 - **PCP, 2.3** (`ca3e7c75`): topo fixo na janela Configurar OP (cliente, modelo, quantidade, prazo, devolução, textos da venda e anexos), material calculado em uma linha, aviso ao salvar com material fora da BOM e "Montando a lista…". Sem mudança no banco. 230 testes de regra, build e 31 conferências de tela novas, além dos testes do PCP, com dados inventados. **Ninguém usou com dado real.**
 
@@ -106,7 +110,7 @@
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. PCP, o resto pela ordem do `PLANO_PCP.md` (2.4 a 2.6, 3.4, 3.5, 4.4, 4.5 …; o 2.3 está commitado e não publicado). Cada publicação pede o OK do Matheus. Cartões: falta o uso real (cadastrar os cartões) e, com o arquivo do banco, a fatia C3.
+1. PCP, o resto pela ordem do `PLANO_PCP.md` (2.4 a 2.6, 3.4, 3.5, 4.4, 4.5 …; o 2.3 foi publicado em 17/12). Cada publicação pede o OK do Matheus. Cartões: falta o uso real (cadastrar os cartões) e, com o arquivo do banco, a fatia C3.
 2. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
 3. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano.
 4. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
