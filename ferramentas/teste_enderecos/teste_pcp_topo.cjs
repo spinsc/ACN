@@ -1,4 +1,4 @@
-// PCP 2.3 (16/12/2026): o topo fixo da janela Configurar OP, o material calculado recolhido, o aviso ao salvar com material fora da BOM e o "montando a lista".
+// PCP 2.3 (17/12/2026): o topo fixo da janela Configurar OP, o material calculado recolhido, o aviso ao salvar com material fora da BOM e o "montando a lista".
 // Tudo inventado (SEM_BANCO=1) e gravações barradas.
 // BASE=http://localhost:5198/ACN/ SEM_BANCO=1 NODE_PATH=<node_modules com puppeteer-core> node ferramentas/teste_enderecos/teste_pcp_topo.cjs [pasta das fotos]
 const path = require('path');

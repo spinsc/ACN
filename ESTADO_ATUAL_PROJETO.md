@@ -1,11 +1,11 @@
 # ESTADO ATUAL DO PROJETO — ACN Sinal Verde
 
-> **Passagem de turno da última sessão. Atualizado em 16/12/2026.** Reescrito ao fim de cada sessão pela skill `encerrar-sessao`, sempre nestas 4 seções. É uma **foto da data acima**: se ela estiver velha, confira com `git log` e `git status`. Se este arquivo e o `CLAUDE.md` se contradisserem, **vale o `CLAUDE.md`**. O texto antigo (até 26/11/2026, com trechos hoje falsos) está arquivado em `PLANOS CONCLUIDOS/ESTADO_ATUAL_PROJETO_ate_20261126.md`.
+> **Passagem de turno da última sessão. Atualizado em 17/12/2026.** Reescrito ao fim de cada sessão pela skill `encerrar-sessao`, sempre nestas 4 seções. É uma **foto da data acima**: se ela estiver velha, confira com `git log` e `git status`. Se este arquivo e o `CLAUDE.md` se contradisserem, **vale o `CLAUDE.md`**. O texto antigo (até 26/11/2026, com trechos hoje falsos) está arquivado em `PLANOS CONCLUIDOS/ESTADO_ATUAL_PROJETO_ate_20261126.md`.
 > Antes de começar: `MAPA_SISTEMA.md` (onde está cada assunto) e `ARMADILHAS_E_SOLUCOES.md` (erros que já custaram tempo).
 
 ## 1. Concluído (com hash do commit)
 
-**Commitado em 16/12, ainda NÃO publicado** (falta o OK do Matheus):
+**Publicado em 17/12** (`5b94f8f2`), com o OK do Matheus; deploy e Verificação verdes, textos conferidos no site e banco sem timeout; **sem mudança no banco**:
 
 - **PCP, 2.3** (`ca3e7c75`): topo fixo na janela Configurar OP (cliente, modelo, quantidade, prazo, devolução, textos da venda e anexos), material calculado em uma linha, aviso ao salvar com material fora da BOM e "Montando a lista…". Sem mudança no banco. 230 testes de regra, build e 31 conferências de tela novas, além dos testes do PCP, com dados inventados. **Ninguém usou com dado real.**
 
@@ -78,6 +78,7 @@
 
 **Do Matheus (testar ou decidir):**
 
+- **PCP, 2.3 publicado:** abrir uma Configurar OP e uma de lote no site e confirmar três escolhas: o topo mostra os quatro textos da venda (não só as observações comerciais); o aviso de material fora da BOM sai mesmo com a linha tirada de propósito; no lote os anexos são os da primeira unidade marcada. Sobra pequena, já existia: se a leitura dos anexos falhar, a janela de anexos mostra a lista vazia em vez de avisar (`ModalAnexos`, `OplAnexosWidget.tsx`).
 - **PCP, 1.8 publicado:** olhar as abas e o Acompanhando no site e confirmar três escolhas: o número da aba é o que pede ação (não o total); "Envio direto" é aba e também filtro; dentro da aba os blocos já abrem expandidos. A marca da Serralheria continua uma só no banco (só a tela do PCP separa as duas trilhas).
 - **Veículos:** já está no ar (publicação das 10:54 de 16/12); olhar a aba com as remessas de novembro. Para a baixa vir sozinha, guardar no Conferidor de XML os XMLs de retorno e venda (do Focco). Decisões minhas a confirmar: "OPs sem nota" só olha adaptação na matriz; "Saiu sem retorno" = OP faturada ou cancelada; anexar é de qualquer pessoa, retorno digitado e ligação à OP são do Fiscal e do Financeiro.
 - **Cartões (publicado):** o Financeiro cadastra os 3 cartões (empresa, 4 últimos dígitos, dias de fechamento e vencimento) e **avisar o Compras** que a confirmação da compra pergunta como será pago. Conferir na primeira fatura a regra "no dia do fechamento ou depois cai na seguinte".
@@ -106,7 +107,7 @@
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. PCP, o resto pela ordem do `PLANO_PCP.md` (2.4 a 2.6, 3.4, 3.5, 4.4, 4.5 …; o 2.3 está commitado e não publicado). Cada publicação pede o OK do Matheus. Cartões: falta o uso real (cadastrar os cartões) e, com o arquivo do banco, a fatia C3.
+1. PCP, o resto pela ordem do `PLANO_PCP.md` (2.4 a 2.6, 3.4, 3.5, 4.4, 4.5 …). Cada publicação pede o OK do Matheus. Cartões: falta o uso real (cadastrar os cartões) e, com o arquivo do banco, a fatia C3.
 2. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
 3. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano.
 4. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
