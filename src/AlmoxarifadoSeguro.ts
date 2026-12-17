@@ -2,6 +2,8 @@
 // Regras puras (sem import em tempo de execução, sem banco, sem React), para o teste das regras exercitar cada uma e os defeitos plantados provarem que ele as pega.
 // A tela (`AlmoxarifadoTab.tsx`) só chama estas funções; o que mexe no banco continua nela.
 
+import type { PedidoDeFreteMontado } from './PlanoDaEmbalagem';
+
 type Livre = Record<string, unknown>;
 
 // ── 0.1 Uma ação por vez ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
@@ -93,7 +95,7 @@ export function frasePararDoLote(parouEm: string, aplicadas: number, oQueFez: st
 // ── 0.4 Frete que não abriu ───────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 // A embalagem anda a OP para "Aguardando Cotacao Frete" e DEPOIS abre o pedido de frete; se o pedido falha, a OP fica esperando uma cotação que ninguém vai ver. A falha vira faixa
 // vermelha fixa com "Tentar de novo" (o pedido montado fica guardado), e não um aviso que some.
-export type FretePorAbrir = { opId: string; numeroOp: string; payload: Livre; remessaId: string | null; numeroRemessa: number | null; motivo: string };
+export type FretePorAbrir = { opId: string; numeroOp: string; payload: PedidoDeFreteMontado; remessaId: string | null; numeroRemessa: number | null; motivo: string };
 
 export const textoDoFretePorAbrir = (f: FretePorAbrir): string =>
   `O pedido de frete da OP ${f.numeroOp}${f.numeroRemessa ? ` (remessa ${f.numeroRemessa})` : ''} NÃO foi aberto: ${f.motivo}. A OP já está esperando a cotação, mas a Logística não vai ver o pedido.`;
