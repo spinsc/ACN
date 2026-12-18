@@ -58,7 +58,7 @@ type MudancaDaOp = Database['public']['Tables']['oples']['Update'];
 /** O que a tela mostra: `erro` (nada foi devolvido) ou `avisos` (devolveu, mas algo à parte não gravou: o registro da categoria, o histórico ou o aviso a quem recebe). */
 export type ResultadoDaDevolucao = { erro: string | null; avisos: string[] };
 
-export async function devolverOp({ opl, destino, motivo, categoria = null, setorOrigem, currentUser }: { opl: Opl; destino: string; motivo?: string; categoria?: string | null; setorOrigem: string; currentUser: UsuarioLogado }): Promise<ResultadoDaDevolucao> {
+export async function devolverOp({ opl, destino, motivo, categoria = null, setorOrigem, currentUser, semAviso = false }: { opl: Opl; destino: string; motivo?: string; categoria?: string | null; setorOrigem: string; currentUser: UsuarioLogado; semAviso?: boolean }): Promise<ResultadoDaDevolucao> {
   const d = DESTINOS_DEVOLUCAO[destino];
   const agora = new Date().toISOString();
   const erroDaTela = erroDaDevolucao({ setorOrigem, destino, categoria, motivo });
@@ -108,9 +108,12 @@ export async function devolverOp({ opl, destino, motivo, categoria = null, setor
       veiculo_id: opl.veiculo_id || null, veiculo: String(opl.modelo || opl.veiculo || '').trim() || null, criado_por_nome: currentUser?.nome || null,
     }]);
     if (erroReg) avisos.push(`A categoria não foi registrada (${erroReg.message}): o PCP pode não ver o "Devolvida N×" desta vez.`);
-    const aviso = await avisarDaDevolucao({ op: opl, destino, setorOrigem, categoria, motivo: String(motivo || '').trim(), usuario: currentUser });
-    if (aviso.erro) avisos.push(`A OP foi devolvida, mas o aviso a quem recebe não saiu: ${aviso.erro}`);
-    else if (aviso.semHistorico) avisos.push(`O aviso saiu, mas o andamento da OP não foi gravado (${aviso.semHistorico}).`);
+    // 2.6: a devolução em lote avisa UMA vez no fim (`avisarDevolucaoDoLote`), não uma menção por unidade
+    if (!semAviso) {
+      const aviso = await avisarDaDevolucao({ op: opl, destino, setorOrigem, categoria, motivo: String(motivo || '').trim(), usuario: currentUser });
+      if (aviso.erro) avisos.push(`A OP foi devolvida, mas o aviso a quem recebe não saiu: ${aviso.erro}`);
+      else if (aviso.semHistorico) avisos.push(`O aviso saiu, mas o andamento da OP não foi gravado (${aviso.semHistorico}).`);
+    }
   }
   if (destino === 'engenharia' || (destino === 'pcp' && !kitPronto)) {
     // A BOM vai ser revista: a lista de material daquela OP deixou de valer, e

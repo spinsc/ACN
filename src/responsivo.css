@@ -154,6 +154,8 @@
   html body .acn-faixa-rolavel > * { flex-shrink: 0; white-space: nowrap; }
   /* Botões lado a lado quebram de linha em vez de sair da tela */
   html body .acn-main div:has(> button ~ button) { flex-wrap: wrap; }
+  /* O corpo de janela é uma coluna: com "quebrar" ele se partia em colunas lado a lado, fora da tela (17/12/2026, Configurar OP com dois botões soltos) */
+  html body .acn-main .acn-modal-corpo { flex-wrap: nowrap; }
   /* Linha flexível que pode quebrar em várias linhas */
   html body .acn-quebra { flex-wrap: wrap !important; }
   /* Item flexível que precisa poder encolher (senão o conteúdo empurra a linha para fora da tela) */

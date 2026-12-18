@@ -9,11 +9,15 @@
 
 - **Almoxarifado 6.7, sexta parte** (`17d35ec7`; nada muda na tela): a etapa da OP, os dados que ela recebe sem andar, a parte de cada setor (venda composta e OP mista), a remessa e o cancelamento da remessa passam para `EmbalagemNaOp.ts`; as frases e regras puras (remessa que não gravou, o que fecha o complemento, o que impede cancelar a remessa) ficam em `PlanoDaEmbalagem.ts`. Tela antiga e nova comparadas em 31 situações com gravações simuladas (213 conferências, nenhuma diferença; a auditoria, gravada sem esperar, é comparada à parte); 26 testes de regra novos; os 11 testes de tela vizinhos verdes (424). O ramo do PCP (2.6, `23c1d1df`) não mexe no `AlmoxarifadoTab`: não há choque. **Ninguém embalou, cancelou remessa nem refez parte com a tela nova em dado real.**
 
+**Publicado em 18/12** (`d1d082d2`; deploy e Verificação verdes); sem mudança no banco:
+
+- **PCP, 2.6** (`23c1d1df`): na Configurar em lote, grupos iguais (um de cada vez, passando ao próximo ao salvar), marcar e desmarcar todas e copiar a lista; no KITING do lote, liberar só as prontas; no menu do lote, devolver ao Comercial com um motivo e um aviso só. Corrige junto a janela que se partia em colunas **no celular** (no ar desde o 2.4). 301 testes de regra, build, 50 conferências de tela novas e 17 testes vizinhos, com dados inventados e gravações bloqueadas.
+
 **Enviado para publicação em 17/12**, com o OK do Matheus (conferir o deploy com `gh run list --branch main --limit 2`); **banco aplicado**:
 
 - **Mercado Livre** (`4d58ebbd`, item 5 dos pedidos do Financeiro): aba **Mercado Livre** no Financeiro e no Compras, com as compras sem a nota do vendedor, ligar ou trazer a nota, justificar a falta e juntar o que foi cobrado de uma vez. Ensaio no banco com 27 conferências sem falha (desfeito), 237 testes de regra e 26 de tela com dados inventados. Manual do Financeiro atualizado. **Ninguém usou com dado real.**
 
-**Enviado para publicação em 17/12**, com o OK do Matheus (conferir o deploy com `gh run list --branch main --limit 2`); sem mudança no banco:
+**Publicado em 17/12** (`4b85245d`), com o OK do Matheus; deploy e Verificação verdes, textos e manual conferidos no site e banco sem timeout; sem mudança no banco:
 
 - **PCP, 2.5** (`a6cbffd9`): o que o PCP escreve em "Observações para o Almoxarifado" aparece como **Recado do PCP** na fila do Almoxarifado e do Telecom e nas janelas do kit, de embalar e do lote; a Configurar OP (e a liberação da BOM da Engenharia) abrem com o texto gravado, que antes era apagado ao salvar. 285 testes de regra, build, 14 defeitos plantados todos pegos, 33 conferências de tela novas (com celular) e os 17 testes vizinhos do PCP e do Almoxarifado, com dados inventados e gravações bloqueadas. Manual do Telecom atualizado.
 
@@ -107,6 +111,7 @@
 
 **Do Matheus (testar ou decidir):**
 
+- **PCP, 2.6 (publicado em 18/12):** confirmar quatro escolhas anotadas no `PLANO_PCP.md` (o que é um grupo; a janela abre marcando um grupo só; um aviso por vendedor na devolução em lote; a devolução para na primeira que falha). **No celular, a Configurar OP está quebrada no ar** até publicar.
 - **Mercado Livre:** abrir a aba com compras de verdade e confirmar o que foi suposto: compra sem forma informada só aparece de 01/12/2026 em diante; vale a caixa marcada ou o fornecedor "Mercado Livre"; só o Financeiro junta, e só o mesmo cartão e as mesmas parcelas; nota de compra por Pix ou boleto segue nas Contas a pagar para a baixa; estorno não precisa de nota.
 - **Serial obrigatório:** fechar um kit de verdade com item marcado. Confirmar: o Telecom segue pedindo também pelo menos um serial; "Liberar com pendência" pelo menu da fila não pede; item em metro, quilo ou litro pede um número só.
 - **PCP, 2.5 publicado:** olhar um recado numa OP de verdade e confirmar três escolhas: (a) a nota escrita pela Engenharia e não mexida pelo PCP também aparece como "Recado do PCP"; (b) a linha da fila mostra o texto inteiro (se preferir só o selo na linha e o texto ao abrir, como nos seriais, é uma troca pequena); (c) a lista de separação impressa não leva o recado.
@@ -132,7 +137,7 @@
 
 **De código:**
 
-- **PCP:** item 0.6 (`op_pendencia_marcar`, banco, fora do pico); D1 a D17 respondidas (o Matheus dispensou a conversa prévia para 1.8, 2.4, 2.5 e 2.6). O 2.4 está no ar desde 17/12 (`2cdddd76`); o Matheus confirma as quatro escolhas anotadas no plano. O 2.5 foi enviado para publicação em 17/12 (`a6cbffd9`). Faltam 2.6, 3.4, 3.5, 4.4, 4.5, 5.4, 5.5, 6.4 e a Onda 7. Da Onda 0, falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu.
+- **PCP:** item 0.6 (`op_pendencia_marcar`, banco, fora do pico); D1 a D17 respondidas (o Matheus dispensou a conversa prévia para 1.8, 2.4, 2.5 e 2.6). O 2.4 está no ar desde 17/12 (`2cdddd76`); o Matheus confirma as quatro escolhas anotadas no plano. O 2.5 está no ar desde 17/12 (`a6cbffd9`). O 2.6 foi publicado em 18/12 (`23c1d1df`). Faltam 3.4, 3.5, 4.4, 4.5, 5.4, 5.5, 6.4 e a Onda 7. Da Onda 0, falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu.
 - **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 publicado em 16/12 (lista junta e etiqueta da caixa; falta imprimir uma folha de etiquetas de teste); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.12 (pede OK de revisão; o 5.11 foi feito em 16/12) e 6.3, 6.5 e 6.6 (condicionais; o 6.4 foi feito em 16/12). **O 6.7 (a tela em pedaços) está em seis partes feitas; falta:** as gravações do kit que ainda estão na tela (salvar a separação, refazer a baixa, o motivo da espera), o hook da fila, as janelas em componentes, a fila apresentacional e a divisão do `Estoque.tsx` (uma sessão por vez no `AlmoxarifadoTab`). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
 - **UX** (`PLANO_UX_FLUXO_TRABALHO.md`): continua pelo `/ux-fluxo`, de madrugada.
 - `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito** (nunca entra num commit).
@@ -141,8 +146,8 @@
 
 0a. **Publicar a sexta parte do 6.7** (`17d35ec7`, mais o commit de passagem de turno) só com o OK do Matheus: `git push origin HEAD:main` a partir do worktree `almox-onda2d`; depois `gh run list --branch main --limit 2` e `/saude-banco`.
 0b. Conferir o deploy do Mercado Livre e rodar `/saude-banco`; acompanhar o primeiro uso do serial obrigatório (se travar, desmarcar o item na lista de material).
-1. Conferir o deploy do PCP 2.5 (`gh run list --branch main --limit 2`).
-2. PCP, o resto pela ordem do `PLANO_PCP.md` (2.6, 3.4, 3.5, 4.4, 4.5 …). Cada publicação pede o OK do Matheus. Cartões: falta o uso real (cadastrar os cartões) e, com o arquivo do banco, a fatia C3.
+1. Olhar o PCP 2.6 no site (a Configurar em lote com grupos, "Liberar só as prontas" e "Devolver ao Comercial" em lote); o deploy de 18/12 está verde.
+2. PCP, o resto pela ordem do `PLANO_PCP.md` (3.4, 3.5, 4.4, 4.5 …). Cada publicação pede o OK do Matheus. Cartões: falta o uso real (cadastrar os cartões) e, com o arquivo do banco, a fatia C3.
 3. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
 4. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano.
 5. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.

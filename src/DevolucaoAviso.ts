@@ -1,7 +1,8 @@
 // Aviso da devolução da OP (Onda 2 do Almoxarifado, item 2.5, decisão D5): quem recebe a OP de volta é avisado na caixa de Menções e no andamento da OP, com a categoria e o motivo.
 // Ao PCP vão os responsáveis do perfil PCP e quem tem a aba PCP; ao Comercial (OP direta que o Telecom devolve) o vendedor da OP. Falha nunca é silenciosa e nunca desfaz a devolução.
 import { bancoLogistica as supabase } from './banco';
-import { quemRecebeNoPcp, textoDoAvisoDeDevolucao } from './Devolucao';
+import { quemRecebeNoPcp, textoDoAvisoDeDevolucao, textoDaDevolucao } from './Devolucao';
+import { textoDaDevolucaoDoLote } from './LoteDoPcp';
 import { quemCorrigeOEndereco } from './EnderecoDoComercial';
 import { alvosDoPcp, mencionarNaOp, type ResultadoDaMencao } from './MencaoDaOp';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -32,6 +33,35 @@ export async function avisarDaDevolucao({ op, destino, setorOrigem, categoria, m
   if (!alvos.length) return { avisados: [], erro: destino === 'pcp' ? 'Não achei quem avisar no PCP (nenhum responsável cadastrado nem usuário com a aba PCP).' : 'Não achei o vendedor da OP entre os usuários ativos.' };
   const texto = textoDoAvisoDeDevolucao({ opl: String(op?.opl || ''), origem: setorOrigem, destino, categoria, motivo });
   return mencionarNaOp({ op, alvos: alvos.map(a => ({ id: a.id, nome: a.nome, aba: destino === 'pcp' ? 'pcp' : 'crm' })), texto, usuario, setorOrigem: setorOrigem === 'Produção' ? 'Producao' : setorOrigem });
+}
+
+/**
+ * 2.6: o lote devolvido ao Comercial vira UMA menção por vendedor (na primeira OP dele), com os números das unidades. Devolve as frases do que não saiu.
+ * O histórico e o motivo de cada OP já foram gravados por `devolverOp`.
+ */
+export async function avisarDevolucaoDoLote({ ops, categoria, motivo, usuario }: { ops: Opl[]; categoria?: string | null; motivo: string; usuario: UsuarioLogado }): Promise<string[]> {
+  if (!ops.length) return [];
+  const { data: usuarios, error } = await supabase.from('auth_usuarios').select('id,nome,email,ativo,perfil,abas_permitidas').eq('ativo', true);
+  if (error) return [`As OPs foram devolvidas, mas não consegui ler quem avisar (${error.message}).`];
+  const porVendedor = new Map<string, { alvos: { id: string; nome: string }[]; ops: Opl[] }>();
+  const semVendedor: string[] = [];
+  for (const op of ops) {
+    const alvos = quemCorrigeOEndereco({ op, usuarios: usuarios || [], autorId: usuario?.id });
+    if (!alvos.length) { semVendedor.push(String(op.opl || '')); continue; }
+    const chave = alvos.map(a => a.id).sort().join(',');
+    const g = porVendedor.get(chave) || { alvos, ops: [] };
+    g.ops.push(op);
+    porVendedor.set(chave, g);
+  }
+  const falhas: string[] = [];
+  if (semVendedor.length) falhas.push(`Não achei o vendedor entre os usuários ativos, ninguém foi avisado de: ${semVendedor.join(', ')}.`);
+  for (const g of porVendedor.values()) {
+    const texto = textoDaDevolucaoDoLote(g.ops.map(o => String(o.opl || '')), textoDaDevolucao(categoria, motivo));
+    const r = await mencionarNaOp({ op: g.ops[0], alvos: g.alvos.map(a => ({ id: a.id, nome: a.nome, aba: 'crm' })), texto, usuario, setorOrigem: 'PCP' });
+    if (r.erro) falhas.push(`As OPs foram devolvidas, mas o aviso ao Comercial não saiu: ${r.erro}`);
+    else if (r.semHistorico) falhas.push(`O aviso saiu, mas o andamento da OP não foi gravado (${r.semHistorico}).`);
+  }
+  return falhas;
 }
 
 /** 4.3 (D8): o Comercial corrigiu e reenviou a OP que o PCP tinha devolvido. Devolve a frase do que não saiu, ou ''. */
