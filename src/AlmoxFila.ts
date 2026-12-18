@@ -122,6 +122,10 @@ export function textoDoMotivo(codigo: string | null | undefined, obs: string | n
   const detalhe = String(obs || '').trim();
   return m.id === 'outro' ? detalhe || m.rotulo : detalhe ? `${m.rotulo} — ${detalhe}` : m.rotulo;
 }
+/** As colunas da OP que o motivo da espera grava (`codigo` nulo = tirar o motivo; o detalhe vai junto). */
+export const camposDoMotivo = (codigo: string | null, obs: string) => ({ almox_motivo_espera: codigo, almox_motivo_obs: codigo === null ? null : obs || null });
+/** A linha do histórico da OP (o `texto` é o de `textoDoMotivo`). */
+export const eventoDoMotivo = (codigo: string | null, texto: string): string => (codigo === null ? 'Motivo da espera do kit retirado' : `Motivo da espera do kit: ${texto}`);
 export function erroDoMotivo(codigo: string, obs: string): string {
   if (!MOTIVOS_DE_ESPERA.some((m) => m.id === codigo)) return 'Escolha o motivo da espera.';
   if (codigo === 'outro' && obs.trim().length < 3) return 'Em "Outro", escreva o que está segurando o kit.';
