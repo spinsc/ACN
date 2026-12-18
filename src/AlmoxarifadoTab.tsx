@@ -7,7 +7,7 @@ import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { OplMovimentadas, DemandaFooter, DemandasSetorWidget, OplDetalheModal, LinkOpl, BuscaOplInput, filtrarOpls, VeiculoOuEnvio } from './AcnTabShared';
 import { LinkLote } from './OpLote';
 import { exigeEnderecoCompleto, enderecoQueFalta } from './EnderecoEntrega';
-import { soEnvio, fluxoLabel, fluxoEfetivo, UFS, STATUS_EMBALAGEM, TIPO_VENDA_ENVIO, STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, statusDeLiberacaoComercial } from './FluxoEntrega';
+import { soEnvio, fluxoLabel, fluxoEfetivo, UFS, STATUS_EMBALAGEM, TIPO_VENDA_ENVIO, STATUS_AGUARDANDO_LIBERACAO_COMERCIAL } from './FluxoEntrega';
 import { partesDaAdaptacao, estaNaFilaDe, aguardaOutroSetor, ehVendaComposta, linhasDoSetor, outroSetor, parteConcluida, partesEmbaladas, SETOR_ALMOXARIFADO, STATUS_DE_SEPARACAO, setoresDaSeparacao } from './SeparacaoEnvio';
 import { capacidadesDoSetor } from './CapacidadesDoSetor';
 import { registrarMovimentoDaOp } from './AlmoxarifadoHistorico';
@@ -47,6 +47,7 @@ import { lerAguardandoDasOps } from './PedidoDaFaltaDaOpDados';
 import { textoDoAguardando, type Aguardando } from './PedidoDaFaltaDaOp';
 import { avisarDaFalta } from './FaltaDeMaterialAviso';
 import { abrirPedidoDeFrete, avisarDaEmbalagem, avisarPedidoAberto, gravarRecadoDaOp, registrarEnderecoAjustado, tentarAbrirOFrete } from './EmbalagemDados';   // 6.7 (17/12/2026)
+import { cancelarRemessaNoBanco, gravarDadosDaOp, gravarEtapaDaOp, gravarParteDeAdaptacao, gravarParteDeEnvio, gravarRemessa, reabrirMinhaParte } from './EmbalagemNaOp';   // 6.7, sexta parte (18/12/2026)
 import { textoDaFalta, type TipoDaFalta } from './FaltaDeMaterial';   // Onda 2 (2.1 e 2.2), 15/12/2026
 import { vaiDiretoAoTelecom, nasceuDiretoNoTelecom, terminaNoComercialSemFrete, statusDepoisDoKit } from './RadioSemVeiculo';   // 01/12/2026
 import { ehOpDeGarantia } from './FluxoEntrega';   // 11/12/2026: OP de garantia (material sem cobrança, sem serial obrigatório)
@@ -54,7 +55,7 @@ import { RecadoNaLinha, RecadoNaJanela } from './RecadoDoPcpTela';   // PCP 2.5 
 // 11/12/2026: saída conjunta (OPs de envio que saem no mesmo dia): a OP do grupo embala inteira e, com frete do cliente, fica embalada esperando o grupo
 import { erroDaEmbalagemNaSaida } from './SaidaConjunta';
 import { marcarEmbaladaNaSaida, type ResultadoDaEmbalada } from './SaidaConjuntaDados';
-import { lerRemessas, lerRemessasAtivasDe, saldoDeUnidades, unidadesDaOp, proximoNumeroDeRemessa, resumoDeRemessas, mesclarSeriais, tirarSeriais, contarFretesQueNaoSairam,
+import { lerRemessas, lerRemessasAtivasDe, saldoDeUnidades, unidadesDaOp, proximoNumeroDeRemessa, resumoDeRemessas, mesclarSeriais, contarFretesQueNaoSairam,
   itensEscolhiveisDaBom, montarFaltando, erroDoFaltando, faltandoDaRemessa, textoDoQueFalta, erroDaDataDeEnvio, dataDaRemessa, porKitDigitado,
   lerComplementos, lerComplementosAtivosDe, pendenteDaOp, textoDoPendente, diasComPendencia, PRAZO_PENDENCIA_ENVIO_DIAS } from './Remessas';
 import ComplementoDeRemessa from './ComplementoDeRemessa';
@@ -67,7 +68,7 @@ import { faltasDoEndereco, avisarComercialDoEndereco } from './EnderecoDoComerci
 import { caixaVazia, caixasDoForm, formComTotais, validarCaixas } from './VolumesDaEmbalagem';
 // Onda 4, item 4.1 (15/12/2026): a janela de embalar em passos e a linha "Falta: …" (a conta é uma só, a mesma do botão Finalizar)
 // 6.7 (16/12/2026): o que a embalagem grava (etapa, remessa, frete, recado, endereço) é calculado em PlanoDaEmbalagem.ts
-import { destinoNaOp, statusDepoisDaEmbalagem, linhaDaRemessa, pedidoDeFrete, pedidoDeFreteDaVendaComposta, recadoDaEmbalagem, textoDoFrete, parteDaEmbalagem, textoDaPrimeiraParte, juntarPartes, recadoDaUltimaParte, textoDosItensSeriais, emDuasCasas, type ItemSerial } from './PlanoDaEmbalagem';
+import { destinoNaOp, statusDepoisDaEmbalagem, linhaDaRemessa, pedidoDeFrete, pedidoDeFreteDaVendaComposta, recadoDaEmbalagem, textoDoFrete, parteDaEmbalagem, textoDaPrimeiraParte, juntarPartes, recadoDaUltimaParte, textoDosItensSeriais, emDuasCasas, fraseDoComplementoConcluido, motivoQueNaoCancelaARemessa, statusDepoisDoComplemento, type ItemSerial } from './PlanoDaEmbalagem';
 import { faltasDaEmbalagem, passosDaEmbalagem, destinoRecolhido, type EntradaDaEmbalagem, type BlocoDaEmbalagem } from './FaltasDaEmbalagem';
 import { PassosDaEmbalagem, CabecaDoPasso, LinhaDeFaltas, rolarAteOCampo } from './FaltasDaEmbalagemTela';
 // Onda 4 (15/12/2026): repetir a embalagem da unidade anterior do lote (4.3) e o atalho "/" da busca (4.2)
@@ -421,24 +422,16 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
 
   const setAlmox = async (opl: Opl, statusAlmox: string, statusGeral: string, obs='', extra={}) => {
     if (await barradaPorPausa([opl])) return false;
-    const agora = new Date().toISOString();
-    let alterar = supabase.from('oples').update({
-      status_almox: statusAlmox,
-      status_geral: statusGeral,
-      obs_almox: obs,
-      data_kiting: agora,
-      responsavel_almox: currentUser?.nome,
-      ...extra,
-    }).eq('id', opl.id);
-    // Onda 0, item 0.2 (11/12/2026): só grava se a OP ainda está na etapa que a tela mostrava, e confere a linha devolvida (o banco responde "ok, 0 linhas" a uma gravação que não pegou).
-    // Sem isso, uma OP cancelada, pausada ou de fluxo trocado com a janela aberta era sobrescrita e a tela dizia que deu certo.
-    if (deveConferirEtapa(opl.status_geral)) alterar = alterar.eq('status_geral', opl.status_geral);
-    const { data: gravadas, error: erroOp } = await alterar.select('id');
-    // Etapa 7.50 (06/10/2026): a gravação recusada seguia como se tivesse dado certo (aviso no WhatsApp, janela fechada, "Kit 100%"
-    // dito na tela com a OP parada no banco). Agora devolve false e quem chamou para; o estoque já baixado não duplica ao repetir
-    // (a baixa trabalha por diferença).
-    if (erroOp) { alert(`Não foi possível atualizar a OP ${opl.opl}: ${explicarErroDoBanco(erroOp)}`); return false; }
-    if (!gravadas?.length) { mostrarAviso(FRASE_OP_MUDOU(opl.opl), 'erro'); fetchAll(true); return false; }
+    // 6.7, sexta parte (18/12/2026): a gravação da etapa está em EmbalagemNaOp.ts. Onda 0, item 0.2 (11/12/2026): só grava se a OP ainda está na etapa que a tela mostrava e confere a linha devolvida
+    // (o banco responde "ok, 0 linhas" a uma gravação que não pegou); sem isso, uma OP cancelada, pausada ou de fluxo trocado com a janela aberta era sobrescrita e a tela dizia que deu certo.
+    // Etapa 7.50 (06/10/2026): a gravação recusada seguia como se tivesse dado certo (aviso no WhatsApp, janela fechada, "Kit 100%" dito na tela com a OP parada no banco). Agora devolve false
+    // e quem chamou para; o estoque já baixado não duplica ao repetir (a baixa trabalha por diferença).
+    const gravou = await gravarEtapaDaOp({ opl, statusAlmox, statusGeral, obs, extra, responsavel: currentUser?.nome });
+    if (!gravou.ok) {
+      if (gravou.motivo === 'erro') alert(gravou.frase); else { mostrarAviso(gravou.frase, 'erro'); fetchAll(true); }
+      return false;
+    }
+    const agora = gravou.agora;
     logChange({ module: modulo, entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
       oldRow: { status_almox: opl.status_almox, status_geral: opl.status_geral, obs_almox: opl.obs_almox },
       newRow: { status_almox: statusAlmox, status_geral: statusGeral, obs_almox: obs }, user: currentUser });
@@ -732,12 +725,13 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const obsEmb = [f.observacoes, difEmb, textoDaBaixa(baixaEmb)].filter(Boolean).join(' · ');
     // 2) grava a parte deste setor
     const parte = parteDaEmbalagem({ f, usuario: currentUser, agora, vendaEnvio, itens: itensSeriais, seriaisDigitados: seriaisDaEmbalagem(f) });
-    const { data: partes, error: erroParte } = await supabase.rpc('oples_gravar_parte_envio', { p_id: opl!.id, p_setor: setor, p_parte: parte });
-    if (erroParte || !partes) {
+    const gravouParte = await gravarParteDeEnvio(opl!.id, setor, parte);
+    if (!gravouParte.ok) {
       setSalvandoEmb(false);
-      alert(`Não foi possível gravar a parte do ${setor} da OP ${opl!.opl}: ${erroParte ? explicarErroDoBanco(erroParte) : 'sem resposta'}\n\nNada foi enviado; tente de novo (o estoque já baixado não baixa duas vezes).`);
+      alert(`Não foi possível gravar a parte do ${setor} da OP ${opl!.opl}: ${gravouParte.erro}\n\nNada foi enviado; tente de novo (o estoque já baixado não baixa duas vezes).`);
       return;
     }
+    const partes = gravouParte.partes;
     const ultima = !!partes[outro]?.concluida_em;
     // 3) dados da OP comuns aos dois casos: destino, quem paga o frete, conferência do kit e os seriais das duas partes juntos
     const carga = juntarPartes(partes);
@@ -751,10 +745,10 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
 
     if (!ultima) {
       // 4a) primeira parte a ficar pronta: a OP não anda; só recebe a parte, o destino e os seriais, e fica "aguardando o outro setor"
-      const { error: erroOp } = await supabase.from('oples').update({ obs_almox: obsEmb, responsavel_almox: currentUser?.nome, ...extraOp }).eq('id', opl!.id);
+      const erroOp = await gravarDadosDaOp(opl!.id, { obs_almox: obsEmb, responsavel_almox: currentUser?.nome, ...extraOp });
       if (erroOp) {
         setSalvandoEmb(false); fetchAll();
-        alert(`A parte do ${setor} foi gravada, mas os dados da OP ${opl!.opl} não foram atualizados: ${explicarErroDoBanco(erroOp)}\n\nA OP está em "aguardando o ${outro}"; use "Refazer a parte" se quiser embalar de novo.`);
+        alert(`A parte do ${setor} foi gravada, mas os dados da OP ${opl!.opl} não foram atualizados: ${erroOp}\n\nA OP está em "aguardando o ${outro}"; use "Refazer a parte" se quiser embalar de novo.`);
         return;
       }
       logChange({ module: modulo, entityType: 'oples', entityId: opl!.id, changeType: 'UPDATE', oldRow: { envio_partes: opl!.envio_partes }, newRow: { envio_partes: partes }, user: currentUser });
@@ -805,10 +799,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const refazerMinhaParte = (o: Opl) => rodarUmaVez(trava, 'parte-' + o.id, async () => {
     if (!await confirmar(`Refazer a parte do ${setor} da OP ${o.opl}?\n\nA parte que foi embalada é descartada e a OP volta para a sua fila. O estoque que já deu baixa não volta sozinho: se precisar, acerte por contagem.`)) return;
     // OP mista em adaptação (03/12/2026): a parte da separação é a do kit (partes_adaptacao); no envio é a embalada (envio_partes)
-    const { error } = ehKitDividido(o)
-      ? await supabase.rpc('oples_gravar_parte_adaptacao', { p_id: o.id, p_fase: 'kit', p_setor: setor, p_parte: null })
-      : await supabase.rpc('oples_gravar_parte_envio', { p_id: o.id, p_setor: setor, p_parte: null });
-    if (error) { alert(`Não foi possível reabrir a parte do ${setor} da OP ${o.opl}: ${explicarErroDoBanco(error)}`); return; }
+    const erro = await reabrirMinhaParte(o, setor);
+    if (erro) { alert(`Não foi possível reabrir a parte do ${setor} da OP ${o.opl}: ${erro}`); return; }
     logChange({ module: modulo, entityType: 'oples', entityId: o.id, changeType: 'UPDATE', oldRow: { envio_partes: o.envio_partes, partes_adaptacao: o.partes_adaptacao }, newRow: { envio_partes: 'parte do ' + setor + ' reaberta' }, user: currentUser });
     const { error: erroLog } = await registrarMovimentoDaOp({ op: o, setor, evento: `Parte do ${setor} reaberta para refazer — a OP volta para a fila do ${setor}`, usuario: currentUser });
     if (erroLog) mostrarAviso(`A parte foi reaberta, mas o histórico de movimentação da OP ${o.opl} não foi gravado: ${explicarErroDoBanco(erroLog)}`, 'atencao');
@@ -967,23 +959,17 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const numeroRemessa = proximoNumeroDeRemessa(remessasDaOp);
     let remessaId: string | null = null;
     if (comRemessa) {
-      const { data: remNova, error: erroRem } = await supabase.from('op_remessas').insert([linhaDaRemessa({ op: opl, f, usuario: currentUser, numero: numeroRemessa, unidades: unidadesRemessa, itens: itensSeriais, dataEnvio, rastreio, faltando: faltandoItens })]).select('id');
-      if (erroRem || !remNova?.[0]?.id) {
-        setSalvandoEmb(false);
-        alert(erroRem?.code === '23505'
-          ? `A remessa ${numeroRemessa} desta OP já foi gravada (outra pessoa embalou ao mesmo tempo, ou esta janela ficou aberta). Feche a janela e abra "EMBALAR" de novo.`
-          : 'Não foi possível gravar a remessa: ' + (erroRem ? explicarErroDoBanco(erroRem) : 'sem resposta') + '\n\nNada foi enviado; tente de novo.');
-        return;
-      }
-      remessaId = remNova[0].id;
+      const gravouRemessa = await gravarRemessa(linhaDaRemessa({ op: opl, f, usuario: currentUser, numero: numeroRemessa, unidades: unidadesRemessa, itens: itensSeriais, dataEnvio, rastreio, faltando: faltandoItens }), numeroRemessa);
+      if (!gravouRemessa.ok) { setSalvandoEmb(false); alert(gravouRemessa.frase); return; }
+      remessaId = gravouRemessa.id;
     }
 
     // 1b) a OP: parcial não muda de etapa (continua na fila do Almoxarifado com o saldo; só recebe seriais, a conferência do kit, o destino e o recado); as demais andam como sempre andaram
     if (segura) {
-      const { error: erroOp } = await supabase.from('oples').update({ obs_almox: obsEmb, responsavel_almox: currentUser?.nome, ...extraOp }).eq('id', opl!.id);
+      const erroOp = await gravarDadosDaOp(opl!.id, { obs_almox: obsEmb, responsavel_almox: currentUser?.nome, ...extraOp });
       if (erroOp) {
         setSalvandoEmb(false); fetchAll();
-        alert(`A remessa ${numeroRemessa} foi gravada, mas a OP ${opl!.opl} não foi atualizada: ${explicarErroDoBanco(erroOp)}\n\nAbra "EMBALAR" de novo e use "Cancelar remessa ${numeroRemessa}" para refazer.`);
+        alert(`A remessa ${numeroRemessa} foi gravada, mas a OP ${opl!.opl} não foi atualizada: ${erroOp}\n\nAbra "EMBALAR" de novo e use "Cancelar remessa ${numeroRemessa}" para refazer.`);
         return;
       }
       logChange({ module: modulo, entityType: 'oples', entityId: opl!.id, changeType: 'UPDATE',
@@ -1041,11 +1027,11 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const concluirDepoisDoComplemento = async (opl: Opl) => {
     const ab = await contarFretesQueNaoSairam(opl.id);
     if (ab.erro) { mostrarAviso(`O complemento foi registrado, mas não consegui conferir os fretes (${ab.erro}); a OP ${opl.opl} continua na fila. Abra o complemento de novo para concluir.`, 'atencao'); return; }
-    const statusDepois = ab.abertos > 0 ? 'Aguardando Cotacao Frete' : statusDeLiberacaoComercial(opl);
+    const statusDepois = statusDepoisDoComplemento(opl, ab.abertos);
     const gravou = await setAlmox(opl, 'Kit OK', statusDepois, opl.obs_almox || '', {});
     if (!gravou) return;
     setModalComplemento(null);
-    mostrarAviso(`Não falta mais nada da OP ${opl.opl}: ` + (ab.abertos > 0 ? 'ela espera os fretes das remessas saírem para seguir para o Comercial.' : 'ela segue para a liberação comercial.'), 'ok');
+    mostrarAviso(fraseDoComplementoConcluido(opl.opl, ab.abertos), 'ok');
   };
 
   // Cancelar uma remessa (fatia 5, 14/10/2026): marca como cancelada (nada é apagado), cancela o frete dela se ainda não foi entregue e devolve as unidades — e os seriais — ao saldo da OP.
@@ -1053,29 +1039,17 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const cancelarRemessa = async (r: ItemE) => {
     const opl = modalEmbalagem; if (!opl) return;
     const compsDaRemessa = await lerComplementos(opl.id);
-    if (compsDaRemessa.erro) { mostrarAviso(`Não consegui conferir os complementos desta remessa (${compsDaRemessa.erro}). Nada foi cancelado.`, 'atencao'); return; }
-    if (compsDaRemessa.complementos.some(c => !c.cancelado && c.remessa_id === r.id)) { mostrarAviso(`A remessa ${r.numero} tem complemento registrado: cancele o complemento antes (botão REGISTRAR COMPLEMENTO na fila).`, 'atencao'); return; }
+    const barra = motivoQueNaoCancelaARemessa(compsDaRemessa, r.id, r.numero);
+    if (barra) { mostrarAviso(barra, 'atencao'); return; }
     const motivo = await pedirTexto(`Motivo do cancelamento da remessa ${r.numero} (${r.unidades} unidade(s)):`);
     if (motivo === null) return;
     if (!String(motivo).trim()) { mostrarAviso('Escreva o motivo do cancelamento.', 'atencao'); return; }
-    if (r.frete_id) {
-      const { data: fr, error: erroFr } = await supabase.from('pcp_fretes').select('id,status,observacoes').eq('id', r.frete_id).maybeSingle();
-      if (erroFr) { alert('Não consegui conferir o frete desta remessa: ' + explicarErroDoBanco(erroFr)); return; }
-      if (fr?.status === 'Entregue') { alert(`O frete da remessa ${r.numero} já foi entregue — não dá para cancelar a remessa.`); return; }
-      if (fr && fr.status !== 'Cancelado') {
-        const { error: erroCf } = await supabase.from('pcp_fretes').update({ status: 'Cancelado', observacoes: [fr.observacoes, `Cancelado: remessa ${r.numero} cancelada no ${setor} — ${String(motivo).trim()}`].filter(Boolean).join(' · ') }).eq('id', fr.id);
-        if (erroCf) { alert('Não consegui cancelar o frete desta remessa: ' + explicarErroDoBanco(erroCf) + '\n\nNada foi cancelado.'); return; }
-      }
-    }
-    const { error: erroRm } = await supabase.from('op_remessas').update({ cancelada: true, cancelada_em: new Date().toISOString(), cancelada_por_nome: currentUser?.nome || null, motivo_cancelamento: String(motivo).trim() }).eq('id', r.id);
-    if (erroRm) { alert('Não foi possível cancelar a remessa: ' + explicarErroDoBanco(erroRm)); return; }
-    // os seriais da remessa voltam ao saldo (a OP deixa de listá-los como enviados)
-    const sobraram = tirarSeriais(opl.seriais_itens, r.itens);
-    const { error: erroOp } = await supabase.from('oples').update({ seriais_itens: sobraram, seriais_equipamentos: textoDosItensSeriais(sobraram) }).eq('id', opl.id);
-    if (erroOp) mostrarAviso(`A remessa foi cancelada, mas não consegui tirar os seriais dela da OP: ${explicarErroDoBanco(erroOp)}`, 'atencao');
+    // 6.7, sexta parte: o frete, a remessa, os seriais, o histórico e o recado (nesta ordem) estão em EmbalagemNaOp.ts; o que impede o cancelamento volta como frase e o que falha depois dele vira aviso
+    const cancelou = await cancelarRemessaNoBanco({ op: opl, remessaId: r.id, numero: r.numero, unidades: r.unidades, freteId: r.frete_id, itens: r.itens, motivo, quem: quemGrava });
+    if (!cancelou.ok) { alert(cancelou.frase); return; }
+    const sobraram = cancelou.sobraram;
+    cancelou.avisos.forEach(avisarSe);
     logChange({ module: modulo, entityType: 'op_remessas', entityId: r.id, changeType: 'UPDATE', oldRow: { cancelada: false }, newRow: { cancelada: true, motivo_cancelamento: String(motivo).trim() }, user: currentUser });
-    await registrarMovimentoDaOp({ op: opl, setor, evento: `Remessa ${r.numero} cancelada (${r.unidades} unidade(s) voltam ao saldo) — ${String(motivo).trim()}`, usuario: currentUser });
-    avisarSe(await gravarRecadoDaOp(opl, `Remessa ${r.numero} cancelada (${r.unidades} unidade(s) voltam ao saldo): ${String(motivo).trim()}.`, quemGrava));
     // a janela passa a mostrar o saldo novo
     const novas = await lerRemessas(opl.id); setRemessasDaOp(novas.remessas); setErroRemessas(novas.erro || '');
     const saldo = Math.max(1, saldoDeUnidades(opl, novas.remessas));
@@ -1118,16 +1092,16 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const concluirParteDoKit = async (extra: ItemE, obs: string, textoSeriais: string, opDoLote?: Opl): Promise<boolean> => {
     const emLote = !!opDoLote;
     const opl = (opDoLote || modalSeriais)!; const agora = new Date().toISOString();
-    const { data: partes, error: erroParte } = await supabase.rpc('oples_gravar_parte_adaptacao',
-      { p_id: opl.id, p_fase: 'kit', p_setor: setor, p_parte: { concluida_em: agora, por: currentUser?.nome || null, seriais: textoSeriais || null } });
-    if (erroParte || !partes) { if (!emLote) alert(avisoDaParteNaoGravada(setor, opl.opl, erroParte ? explicarErroDoBanco(erroParte) : 'sem resposta')); return false; }
+    const gravouParte = await gravarParteDeAdaptacao(opl.id, setor, { concluida_em: agora, por: currentUser?.nome || null, seriais: textoSeriais || null });
+    if (!gravouParte.ok) { if (!emLote) alert(avisoDaParteNaoGravada(setor, opl.opl, gravouParte.erro)); return false; }
+    const partes = gravouParte.partes;
     const { outro, outroConcluiu, seriaisJuntos } = juncaoDasPartes(partes, setor);
     const extraOp: ItemE = { ...extra, ...(seriaisJuntos ? { seriais_equipamentos: seriaisJuntos } : {}) };
     if (!outroConcluiu) {
       // primeira parte: a OP não anda; só recebe a conferência e os seriais, e fica "aguardando o outro setor"
-      const { error: erroOp } = await supabase.from('oples').update({ obs_almox: obs, responsavel_almox: currentUser?.nome, ...extraOp }).eq('id', opl.id);
+      const erroOp = await gravarDadosDaOp(opl.id, { obs_almox: obs, responsavel_almox: currentUser?.nome, ...extraOp });
       if (erroOp) {
-        if (!emLote) { alert(avisoDosDadosDaParte(setor, opl.opl, explicarErroDoBanco(erroOp))); setModalSeriais(null); setSeriaisKitForm(''); fetchAll(); }
+        if (!emLote) { alert(avisoDosDadosDaParte(setor, opl.opl, erroOp)); setModalSeriais(null); setSeriaisKitForm(''); fetchAll(); }
         return false;
       }
       logChange({ module: modulo, entityType: 'oples', entityId: opl.id, changeType: 'UPDATE', oldRow: { partes_adaptacao: opl.partes_adaptacao }, newRow: { partes_adaptacao: partes }, user: currentUser });

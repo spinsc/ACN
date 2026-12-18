@@ -1,9 +1,18 @@
 # ESTADO ATUAL DO PROJETO — ACN Sinal Verde
 
-> **Passagem de turno da última sessão. Atualizado em 17/12/2026.** Reescrito ao fim de cada sessão pela skill `encerrar-sessao`, sempre nestas 4 seções. É uma **foto da data acima**: se ela estiver velha, confira com `git log` e `git status`. Se este arquivo e o `CLAUDE.md` se contradisserem, **vale o `CLAUDE.md`**. O texto antigo (até 26/11/2026, com trechos hoje falsos) está arquivado em `PLANOS CONCLUIDOS/ESTADO_ATUAL_PROJETO_ate_20261126.md`.
+> **Passagem de turno da última sessão. Atualizado em 18/12/2026.** Reescrito ao fim de cada sessão pela skill `encerrar-sessao`, sempre nestas 4 seções. É uma **foto da data acima**: se ela estiver velha, confira com `git log` e `git status`. Se este arquivo e o `CLAUDE.md` se contradisserem, **vale o `CLAUDE.md`**. O texto antigo (até 26/11/2026, com trechos hoje falsos) está arquivado em `PLANOS CONCLUIDOS/ESTADO_ATUAL_PROJETO_ate_20261126.md`.
 > Antes de começar: `MAPA_SISTEMA.md` (onde está cada assunto) e `ARMADILHAS_E_SOLUCOES.md` (erros que já custaram tempo).
 
 ## 1. Concluído (com hash do commit)
+
+**Commitado em 18/12, FALTA PUBLICAR** (o banco já foi aplicado):
+
+- **PCP, 3.4** (`4253b067`): a OP guarda o que a estrutura do carro pedia quando a lista de material foi montada. Se a estrutura mudar depois: selo **BOM defasada** na triagem, "sai este, entra aquele" com **Aplicar na BOM** na Configurar OP, aviso à Engenharia com as OPs afetadas e frase no aviso de entrega do desenvolvimento. **Conserta o 2.6 publicado:** na configuração em lote, o segundo grupo era comparado com o primeiro ("As respostas mudaram" sem ninguém ter mudado; o "Aplicar na BOM" misturaria as listas). 330 testes de regra, build, 29 conferências de tela novas e os 19 testes vizinhos do PCP, com dados inventados e gravações bloqueadas.
+
+**Publicado em 18/12** (deploy e Verificação de `2881071d` verdes); sem mudança no banco:
+
+- **Almoxarifado 6.7, sexta parte** (`17d35ec7`; nada muda na tela): a etapa da OP, os dados que ela recebe sem andar, a parte de cada setor (venda composta e OP mista), a remessa e o cancelamento da remessa passam para `EmbalagemNaOp.ts`; as frases e regras puras (remessa que não gravou, o que fecha o complemento, o que impede cancelar a remessa) ficam em `PlanoDaEmbalagem.ts`. Tela antiga e nova comparadas em 31 situações com gravações simuladas (213 conferências, nenhuma diferença; a auditoria, gravada sem esperar, é comparada à parte); 26 testes de regra novos; os 11 testes de tela vizinhos verdes (424). O ramo do PCP (2.6, `23c1d1df`) não mexe no `AlmoxarifadoTab`: não há choque. **Ninguém embalou, cancelou remessa nem refez parte com a tela nova em dado real.**
+- **Demandas do setor** (`c7e4d694`, outra sessão): o valor da compra só aparece ao abrir, e a lista relê a cada minuto.
 
 **Publicado em 18/12** (`d1d082d2`), com o OK do Matheus; deploy e Verificação verdes, textos e o conserto do celular conferidos no site e banco sem timeout; sem mudança no banco:
 
@@ -107,6 +116,7 @@
 
 **Do Matheus (testar ou decidir):**
 
+- **PCP, 3.4 (falta publicar):** depois de publicado, confirmar três escolhas anotadas no `PLANO_PCP.md` (salvar sem aplicar, depois de ver a pergunta, vale como "conferi"; o aviso à Engenharia lista também as OPs que já estavam desatualizadas; a foto anda junto quando a resposta trocada é aplicada). Listas montadas antes não são avisadas.
 - **PCP, 2.6 (no ar desde 18/12):** confirmar quatro escolhas anotadas no `PLANO_PCP.md` (o que é um grupo; a janela abre marcando um grupo só; um aviso por vendedor na devolução em lote; a devolução para na primeira que falha) e abrir a Configurar OP no celular para ver o conserto.
 - **Mercado Livre:** abrir a aba com compras de verdade e confirmar o que foi suposto: compra sem forma informada só aparece de 01/12/2026 em diante; vale a caixa marcada ou o fornecedor "Mercado Livre"; só o Financeiro junta, e só o mesmo cartão e as mesmas parcelas; nota de compra por Pix ou boleto segue nas Contas a pagar para a baixa; estorno não precisa de nota.
 - **Serial obrigatório:** fechar um kit de verdade com item marcado. Confirmar: o Telecom segue pedindo também pelo menos um serial; "Liberar com pendência" pelo menu da fila não pede; item em metro, quilo ou litro pede um número só.
@@ -133,21 +143,25 @@
 
 **De código:**
 
-- **PCP:** item 0.6 (`op_pendencia_marcar`, banco, fora do pico); D1 a D17 respondidas (o Matheus dispensou a conversa prévia para 1.8, 2.4, 2.5 e 2.6). O 2.4 está no ar desde 17/12 (`2cdddd76`); o Matheus confirma as quatro escolhas anotadas no plano. O 2.5 está no ar desde 17/12 (`a6cbffd9`). O 2.6 está no ar desde 18/12 (`23c1d1df`). Faltam 3.4, 3.5, 4.4, 4.5, 5.4, 5.5, 6.4 e a Onda 7. Da Onda 0, falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu.
-- **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 publicado em 16/12 (lista junta e etiqueta da caixa; falta imprimir uma folha de etiquetas de teste); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.12 (pede OK de revisão; o 5.11 foi feito em 16/12) e 6.3 e 6.5 a 6.7 (condicionais; o 6.4 foi feito em 16/12). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
+- **PCP:** item 0.6 (`op_pendencia_marcar`, banco, fora do pico); D1 a D17 respondidas. No ar: 2.4 (`2cdddd76`), 2.5 (`a6cbffd9`), 2.6 (`23c1d1df`); o 3.4 falta publicar. Faltam 3.5, 4.4, 4.5, 5.4, 5.5, 6.4, avisar a Engenharia quando o PCP mexe na estrutura (D12), D13 e a Onda 7. Da Onda 0, falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu.
+- **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 publicado em 16/12 (lista junta e etiqueta da caixa; falta imprimir uma folha de etiquetas de teste); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.12 (pede OK de revisão; o 5.11 foi feito em 16/12) e 6.3, 6.5 e 6.6 (condicionais; o 6.4 foi feito em 16/12). **O 6.7 (a tela em pedaços) está em seis partes feitas; falta:** as gravações do kit que ainda estão na tela (salvar a separação, refazer a baixa, o motivo da espera), o hook da fila, as janelas em componentes, a fila apresentacional e a divisão do `Estoque.tsx` (uma sessão por vez no `AlmoxarifadoTab`). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
 - **UX** (`PLANO_UX_FLUXO_TRABALHO.md`): continua pelo `/ux-fluxo`, de madrugada.
 - `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito** (nunca entra num commit).
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-0. Conferir o deploy do Mercado Livre e rodar `/saude-banco`; acompanhar o primeiro uso do serial obrigatório (se travar, desmarcar o item na lista de material).
-1. PCP, o resto pela ordem do `PLANO_PCP.md` (3.4, 3.5, 4.4, 4.5 …). Cada publicação pede o OK do Matheus. Cartões: falta o uso real (cadastrar os cartões) e, com o arquivo do banco, a fatia C3.
-2. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
-3. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano.
-4. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
+0. **Publicar o PCP 3.4** (só com o OK do Matheus: `git push origin HEAD:main`), conferir o deploy (`gh run list --branch main --limit 2`) e rodar `/saude-banco`.
+0a. Conferir o deploy da sexta parte do 6.7 (`17d35ec7`; `gh run list --branch main --limit 2`), rodar `/saude-banco` e acompanhar a primeira embalagem, o primeiro cancelamento de remessa e o primeiro "Refazer a parte" com a tela nova.
+0b. Conferir o deploy do Mercado Livre e rodar `/saude-banco`; acompanhar o primeiro uso do serial obrigatório (se travar, desmarcar o item na lista de material).
+1. Olhar no site o PCP 2.6 (a Configurar em lote com grupos, "Liberar só as prontas" e "Devolver ao Comercial" em lote) e, depois de publicado, o 3.4.
+2. PCP, o resto pela ordem do `PLANO_PCP.md` (3.5, 4.4, 4.5 …). Cada publicação pede o OK do Matheus. Cartões: falta o uso real (cadastrar os cartões) e, com o arquivo do banco, a fatia C3.
+3. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
+4. PCP: o 0.6 fora do horário; depois a ordem da seção 6 do plano.
+5. Limpar o worktree quando tudo estiver publicado: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
 
 ## 4. Alertas de banco / deploy
 
+- **Banco (18/12, PCP 3.4):** coluna `oples.bom_estrutura` aplicada e tipos regerados; o código no ar ainda não a usa. Desfazer (`supabase/sql/pcp_bom_estrutura_reverter.sql`) **só depois de voltar o código**, e apaga o que foi guardado.
 - **Mercado Livre (17/12):** tabelas `ml_cobrancas`, `ml_cobranca_compras`, `ml_sem_nota` e `ml_notas`, funções `ml_*` e ajuste em `compra_pagamento_gravar`, `cartao_nota_coberta` e `cartao_gatilho_das_notas` (desfazer: `supabase/sql/mercado_livre_reverter.sql`, **apaga o que foi ligado e justificado na aba**).
 - **Sem commit no disco (de outras sessões):** SQL de estrutura `creta_comfort_*a1905*`, `montana_a1906_*`, `daily_chassi_55170_*d0838*` e `troca_pv_a1731_para_d0854.sql`; não mexer sem saber de quem é.
 - **Cartões C2 (16/12): banco aplicado** (migração `cartoes_c2_fatura_vira_titulo`); desfazer: `supabase/sql/cartoes_c2_reverter.sql`, só antes de haver fatura fechada.

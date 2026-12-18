@@ -86,6 +86,27 @@ export function linhaDaRemessa(d: {
   };
 }
 
+/** A frase da remessa que não gravou (6.7, sexta parte). `codigo` 23505 = o número da remessa já existe: outra pessoa embalou ao mesmo tempo ou a janela ficou desatualizada. `erro` nulo = o banco não respondeu. */
+export const fraseDaRemessaNaoGravada = (d: { numero: number; codigo: string | null | undefined; erro: string | null }): string =>
+  d.codigo === '23505'
+    ? `A remessa ${d.numero} desta OP já foi gravada (outra pessoa embalou ao mesmo tempo, ou esta janela ficou aberta). Feche a janela e abra "EMBALAR" de novo.`
+    : 'Não foi possível gravar a remessa: ' + (d.erro ?? 'sem resposta') + '\n\nNada foi enviado; tente de novo.';
+
+/** O último complemento fecha a OP (E3). Não nasce frete novo (cada remessa já tem o seu): se algum frete ainda não saiu a OP espera por ele, senão vai para a liberação comercial. */
+export const statusDepoisDoComplemento = (op: Opl, fretesAbertos: number): string => (fretesAbertos > 0 ? COTACAO_DE_FRETE : statusDeLiberacaoComercial(op));
+export const fraseDoComplementoConcluido = (numeroOp: string, fretesAbertos: number): string =>
+  `Não falta mais nada da OP ${numeroOp}: ` + (fretesAbertos > 0 ? 'ela espera os fretes das remessas saírem para seguir para o Comercial.' : 'ela segue para a liberação comercial.');
+
+/**
+ * O que impede de cancelar a remessa antes de pedir o motivo: a leitura dos complementos que falhou (nunca vale como "sem complemento") ou um complemento ainda ativo dela.
+ * Devolve '' quando pode cancelar.
+ */
+export function motivoQueNaoCancelaARemessa(complementos: { complementos: Record<string, unknown>[]; erro: string | null }, remessaId: unknown, numero: unknown): string {
+  if (complementos.erro) return `Não consegui conferir os complementos desta remessa (${complementos.erro}). Nada foi cancelado.`;
+  if (complementos.complementos.some(c => !c.cancelado && c.remessa_id === remessaId)) return `A remessa ${numero} tem complemento registrado: cancele o complemento antes (botão REGISTRAR COMPLEMENTO na fila).`;
+  return '';
+}
+
 /** O endereço do pedido de frete, tirado do que está na janela no momento da embalagem: é o que a Logística lê na cotação. */
 function destinoNoFrete(f: FormDaEmbalagem) {
   return {
@@ -169,6 +190,7 @@ export const textoDaPrimeiraParte = (setor: string, outro: string, f: FormDaEmba
 });
 
 export type ParteGravada = {
+  concluida_em?: string | null; por?: string | null;   // quando e quem fechou a parte: é por `concluida_em` que se sabe se o outro setor já terminou
   seriais?: string | null; seriais_itens?: ItemSerial[]; peso_total?: number | null; volumes?: number | null;
   altura?: number | null; largura?: number | null; comprimento?: number | null; caixas?: Caixa[]; observacoes?: string | null;
 };
