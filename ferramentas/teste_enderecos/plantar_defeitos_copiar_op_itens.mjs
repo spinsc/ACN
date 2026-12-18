@@ -26,7 +26,7 @@ const DEFEITOS = [
   ['ig', 'a lista vazia vira texto em vez de lista', 'itens_vendidos: [], bom_itens: [],', "itens_vendidos: '', bom_itens: [],"],
   ['ih', 'a cópia estraga os dados que recebeu (em vez de devolver um objeto novo)', 'return { ...dados, ...vazioDosItensVendidos() } as T;', 'Object.assign(dados, vazioDosItensVendidos()); return dados;'],
   ['ii', 'as OPs do lote passam a dividir a mesma lista vazia', 'export const vazioDosItensVendidos = (): Record<string, unknown> => ({', 'const FIXO = { itens_vendidos: [], bom_itens: [], composicao_comercial: [], kit_produto_id: null, kit_nome: null, kit_itens: null };\nexport const vazioDosItensVendidos = (): Record<string, unknown> => FIXO || ({'],
-  ['ij', 'a lista das colunas dos itens perde o kit', "export const CAMPOS_DOS_ITENS_VENDIDOS = ['itens_vendidos', 'bom_itens', 'composicao_comercial', 'kit_produto_id', 'kit_nome', 'kit_itens'];", "export const CAMPOS_DOS_ITENS_VENDIDOS = ['itens_vendidos', 'bom_itens', 'composicao_comercial'];"],
+  ['ij', 'a lista das colunas dos itens perde o kit', "export const CAMPOS_DOS_ITENS_VENDIDOS = ['itens_vendidos', 'bom_itens', 'composicao_comercial', 'kit_produto_id', 'kit_nome', 'kit_itens', 'bom_estrutura'];", "export const CAMPOS_DOS_ITENS_VENDIDOS = ['itens_vendidos', 'bom_itens', 'composicao_comercial'];"],
   // ── as respostas sobre o carro ──
   ['ik', 'sem os itens, as respostas sobre o carro continuam indo', 'boolean => copiarItens !== false;', 'boolean => true;'],
   ['il', 'com os itens, as respostas sobre o carro deixam de ir', 'boolean => copiarItens !== false;', 'boolean => false;'],

@@ -39,6 +39,7 @@ import {
   lerBaseDaEstrutura, calcularDaEstrutura, diferencaDeMaterial, textoDaDiferenca, aplicarDiferencaNaBom,
   avisoDoQueNaoFoiTirado, situacaoParaTrocarResposta,
 } from './CalculoDaEstrutura';
+import { lerFoto } from './BomDefasada';   // PCP 3.4
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
 import type { PerguntaE, OpcaoE } from './EstruturaDominio';
@@ -279,10 +280,12 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
       const falhasBom: string[] = [];
       if (aplicarBom) {
         for (const { o, dif, conjNome } of difs) {
-          const { data: atual, error: er } = await supabase.from('oples').select('bom_itens').eq('id', o.id).maybeSingle();
+          const { data: atual, error: er } = await supabase.from('oples').select('bom_itens,bom_estrutura').eq('id', o.id).maybeSingle();
           if (er || !atual) { falhasBom.push(`${o.opl}: não foi possível ler a BOM (${er?.message || 'sem resposta'})`); continue; }
           const r = aplicarDiferencaNaBom(atual.bom_itens || [], dif, conjNome);
-          const { error: eu } = await supabase.from('oples').update({ bom_itens: r.bom }).eq('id', o.id);
+          // 3.4: a foto anda junto com a lista, pela mesma diferença (o que mudou na estrutura e não foi aplicado continua sendo avisado)
+          const foto = lerFoto(atual.bom_estrutura);
+          const { error: eu } = await supabase.from('oples').update({ bom_itens: r.bom, ...(foto ? { bom_estrutura: { ...foto, linhas: aplicarDiferencaNaBom(foto.linhas, dif, conjNome).bom } } : {}) }).eq('id', o.id);
           if (eu) { falhasBom.push(`${o.opl}: a BOM não foi gravada (${eu.message})`); continue; }
           const { error: el } = await supabase.from('logs_movimentacao_opl').insert([{
             opl_id: o.id, numero_opl: o.opl, setor: currentUser?.perfil || 'Engenharia',

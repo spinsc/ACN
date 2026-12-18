@@ -29,6 +29,8 @@ import { mdiCarOutline, mdiCheck } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import type { PerguntaE } from './EstruturaDominio';
+import { fotografarEstrutura } from './SinaisDaEstruturaDados';   // PCP 3.4
+import type { OpDoSinal } from './SinaisDaEstrutura';
 
 export function PerguntasDaVenda({ itensVendidos, veiculoId, unidades = 1, loteMisto = false,
                                    respostas, onChange, onPendentes }: { itensVendidos: Livre[]; veiculoId?: unknown; unidades?: number; loteMisto?: boolean; respostas?: Livre; onChange?: (valor: Livre) => void; onPendentes?: (faltam: number) => void }) {
@@ -300,8 +302,11 @@ export async function gravarConfiguracaoDaOp({ opl, respostas, currentUser }: { 
       if (ja) ja.quantidade = Number(ja.quantidade || 0) + Number(l.quantidade || 0);
       else mapa.set(chave, { ...l });
     });
-    const { error: errBom } = await supabase.from('oples').update({ bom_itens: [...mapa.values()] }).eq('id', opl.id);
+    // 3.4: junto da lista vai a foto do que a estrutura pede, pela mesma conta que depois compara (as respostas já estão gravadas)
+    const { fotos, erro: erroFoto } = await fotografarEstrutura([opl as OpDoSinal]);
+    const { error: errBom } = await supabase.from('oples').update({ bom_itens: [...mapa.values()], bom_estrutura: fotos.get(String(opl.id)) ?? null }).eq('id', opl.id);
     if (errBom) falhas.push(`a lista de material não foi gravada (${errBom.message})`);
+    else if (erroFoto) falhas.push(`não foi possível guardar o que a estrutura pede (${erroFoto}): se a estrutura mudar, esta OP não será avisada`);
   // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) {
     // a OP já existe; o cálculo é conveniência, não pode derrubar a venda

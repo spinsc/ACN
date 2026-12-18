@@ -27,10 +27,10 @@ export async function avisarEngenhariaDoPedido({ pedidoId, titulo, texto, respon
 }
 
 /** A Engenharia entregou um item: o PCP é avisado (abre a OP). Devolve a frase do que não saiu, ou ''. */
-export async function avisarPcpDaEntrega({ op, item, entregues, total, usuario }: { op: Opl; item: string; entregues: number; total: number; usuario: UsuarioLogado }): Promise<string> {
+export async function avisarPcpDaEntrega({ op, item, entregues, total, usuario, lista = '' }: { op: Opl; item: string; entregues: number; total: number; usuario: UsuarioLogado; lista?: string }): Promise<string> {
   const { alvos, erro } = await alvosDoPcp(usuario);
   if (erro) return erro;
-  const r = await mencionarNaOp({ op, alvos, texto: textoDaEntregaDoItem({ opl: String(op?.opl || ''), item, entregues, total }), usuario, setorOrigem: 'Engenharia' });
+  const r = await mencionarNaOp({ op, alvos, texto: textoDaEntregaDoItem({ opl: String(op?.opl || ''), item, entregues, total, lista }), usuario, setorOrigem: 'Engenharia' });
   if (r.erro) return r.erro;
   return r.semHistorico ? `O aviso saiu, mas o andamento da OP não foi gravado (${r.semHistorico}).` : '';
 }

@@ -19,8 +19,16 @@ export function textoDoPedidoDeDesenvolvimento({ opl, itens, precisoPara, priori
   return `PCP pediu desenvolvimento para a OP ${opl} (${itens} ${itens === 1 ? 'item' : 'itens'})${precisoPara ? `, preciso para ${dataBR(precisoPara)}` : ''}${prioridade ? ` — ${prioridade}` : ''}.\n${resumo}`;
 }
 
-export function textoDaEntregaDoItem({ opl, item, entregues, total }: { opl: string; item: string; entregues: number; total: number }): string {
-  return `Engenharia entregou "${item}" do pedido de desenvolvimento da OP ${opl} (${entregues} de ${total}).${entregues === total ? ' Todos os itens entregues: o PCP pode liberar a pendência.' : ''}`;
+export function textoDaEntregaDoItem({ opl, item, entregues, total, lista = '' }: { opl: string; item: string; entregues: number; total: number; lista?: string }): string {
+  return `Engenharia entregou "${item}" do pedido de desenvolvimento da OP ${opl} (${entregues} de ${total}).${entregues === total ? ' Todos os itens entregues: o PCP pode liberar a pendência.' : ''}${lista ? ` ${lista}` : ''}`;
+}
+
+/** PCP 3.4: o que o aviso de entrega diz sobre a lista de material já montada (uma frase por OP desatualizada). */
+export function fraseDaListaNaEntrega(desatualizadas: readonly { opl: string; mudou: string }[], naoConferiu = false): string {
+  if (naoConferiu) return 'Não foi possível conferir se a lista de material ficou desatualizada: confira em Configurar OP.';
+  if (!desatualizadas.length) return '';
+  const partes = desatualizadas.slice(0, 3).map((d) => `${d.opl} (${d.mudou})`).join('; ');
+  return `A lista de material ficou desatualizada em ${partes}${desatualizadas.length > 3 ? ` e mais ${desatualizadas.length - 3} ${desatualizadas.length === 4 ? 'OP' : 'OPs'}` : ''}. Abra Configurar OP para ajustar.`;
 }
 
 export type PedidoDaTriagem = { id: string; opl_id?: string | null; opl_ids?: string[] | null; preciso_para?: string | null; previsao_entrega?: string | null; prioridade?: string | null };

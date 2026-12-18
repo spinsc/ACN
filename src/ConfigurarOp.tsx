@@ -16,7 +16,9 @@ import { PainelConferenciaEstrutura } from './AplicarEstrutura';
 import { itensConjunto } from './ConfigEstrutura';
 import ModalSolicitarDesenvolvimento from './SolicitarDesenvolvimento';
 import { AvisoRespostasDiferentes } from './RespostasEmLote';
-import { aplicarDiferencaNaBom, avisoDoQueNaoFoiTirado } from './CalculoDaEstrutura';
+import { aplicarDiferencaNaBom, avisoDoQueNaoFoiTirado, textoDaDiferenca } from './CalculoDaEstrutura';
+import { mudancaDesdeAFoto } from './BomDefasada';   // PCP 3.4: a estrutura mudou depois da lista
+import { fotografarEstrutura } from './SinaisDaEstruturaDados';
 import type { DiferencaDeMaterial } from './CalculoDaEstrutura';
 import { BomEditor, CopiarBomDeOutraOp, bomPreenchida, sugerirBom } from './OpItens';
 import { Faixa, Botao, Selo } from './Interface';
@@ -168,7 +170,12 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
     return () => { vivo = false; };
   }, [idsDaLista]);
   const bloqueios = bomPronta ? bloqueiosDaBom(linhas, { idsConjunto, desativados }) : [];
-  const avisos = bomPronta ? avisosDaBom(linhas, situacao) : [];
+  // PCP 3.4: o que a estrutura passou a pedir depois que a lista gravada foi montada e a lista da janela ainda não acompanhou entra nos pontos em aberto
+  const comMudanca = (lista: LinhaDaBom[]): SituacaoDaEstrutura => {
+    const dif = situacao.calculado ? mudancaDesdeAFoto(ref?.bom_estrutura, situacao.calculado.linhas, lista) : [];
+    return dif.length ? { ...situacao, mudouDepois: textoDaDiferenca(dif) } : situacao;
+  };
+  const avisos = bomPronta ? avisosDaBom(linhas, comMudanca(linhas)) : [];
 
   // 0.2 (Onda 0 do PCP): sair com a BOM mexida e não salva pergunta antes (o "Cancelar" e o clicar fora passam por aqui; "Fechar sem salvar" do clicar fora já é a resposta)
   const cancelar = async () => {
@@ -191,6 +198,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
     recadoDoSistema.current = texto;
     setObs(texto);
     setTentouSalvar(false);
+    setSituacao({});
     montarBom(g.ops);
   };
   const trocarDeGrupo = async (g: GrupoIgual<Opl>) => {
@@ -224,7 +232,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
         else mostrarAviso(fraseDosBloqueios('salvar a BOM', barra), 'erro');
         return;
       }
-      const pontos = avisosDaBom(linhas, situacao);
+      const pontos = avisosDaBom(linhas, comMudanca(linhas));
       if (pontos.length && !await confirmar(fraseDosAvisos(pontos))) return;
       const bom = bomPreenchida(linhas);
       // 0.1 (Onda 0 do PCP): a BOM que está gravada AGORA pode não ser a que a janela viu ao abrir (outra pessoa a mexeu, ou a Engenharia): gravar a SUBSTITUI. Pergunta antes.
@@ -240,6 +248,8 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
       const recadoDe = (o: Opl) => recadoParaGravar(obs, recadoDiferentes, noBanco.get(String(o.id)) || o);
       const comRecadoNovo = selecionadas.filter((o) => recadoMudouNoBanco(recadoDasOpsAoAbrir.current.get(String(o.id)), noBanco.get(String(o.id)), recadoDe(o)));
       if (comRecadoNovo.length && !await confirmar(`O recado para o Almoxarifado mudou enquanto a janela estava aberta (${comRecadoNovo.map((o) => String(o.opl)).join(', ')}): "${recadoDaOp(noBanco.get(String(comRecadoNovo[0].id)))}". Salvar troca pelo que está no campo. Continuar?`)) return;
+      // 3.4: junto da lista vai a foto do que a estrutura pede agora, para avisar se ela mudar depois
+      const { fotos, erro: erroFoto } = await fotografarEstrutura(selecionadas);
       const agora = new Date().toISOString();
       const salvas: Opl[] = [];
       let algumaFalhou = false;
@@ -248,6 +258,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
         // Só vale se a OP ainda está na etapa que a janela mostrava e a linha devolvida é conferida (0.1).
         const r = await gravarSeAindaEstiver(o, 'status_geral', o.status_geral, {
           status_bom: 'BOM Liberado', obs_liberacao_bom: recadoDe(o), bom_itens: bom, data_liberacao_bom: o.data_liberacao_bom || agora,
+          bom_estrutura: fotos.get(String(o.id)) ?? null,
           // 15/12/2026 (Onda 1.7): quem e quando liberou por último (a fila do PCP mostra "BOM por/em"); a data de cima é a primeira, que o relógio usa
           usuario_liberacao_bom: currentUser?.nome || null, bom_liberada_em: agora,
         });
@@ -264,7 +275,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
         logChange({ module: 'pcp', entityType: 'oples', entityId: o.id, changeType: 'UPDATE',
           oldRow: { status_bom: o.status_bom, obs_liberacao_bom: o.obs_liberacao_bom }, newRow: { status_bom: 'BOM Liberado', obs_liberacao_bom: recadoDe(o) }, user: currentUser });
         // 2.6: a janela segue para o próximo grupo; a OP salva passa a valer aqui como está no banco (voltar ao grupo mostra o que foi salvo)
-        Object.assign(o, { status_bom: 'BOM Liberado', bom_itens: bom, obs_liberacao_bom: recadoDe(o), data_liberacao_bom: o.data_liberacao_bom || agora });
+        Object.assign(o, { status_bom: 'BOM Liberado', bom_itens: bom, obs_liberacao_bom: recadoDe(o), data_liberacao_bom: o.data_liberacao_bom || agora, bom_estrutura: fotos.get(String(o.id)) ?? null });
       }
       if (salvas.length) {
         retratoDeQuandoAbriu.current = retratoDaBom(linhasRef.current, obsDigitado());   // o que está na janela agora está gravado: fechar não perde nada
@@ -277,6 +288,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
           usuario_nome: currentUser?.nome, data_hora: agora,
         })));
         if (motivoDoHistorico) mostrarAviso(`A BOM foi gravada, mas o histórico de movimentação não: ${motivoDoHistorico}`, 'erro');
+        if (erroFoto) mostrarAviso(`A BOM foi gravada, mas não foi possível guardar o que a estrutura do carro pede (${erroFoto}): se a estrutura mudar, ${salvas.length === 1 ? 'esta OP não será avisada' : 'estas OPs não serão avisadas'}. Salve a lista de novo para corrigir.`, 'erro');
         // 2.6: salvo um grupo inteiro, a janela passa ao próximo grupo sem BOM em vez de fechar
         const jaConfiguradas = new Set([...configuradas, ...salvas.map((o) => String(o.id))]);
         setConfiguradas(jaConfiguradas);
@@ -398,7 +410,8 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
           {lote && selecionadas.length > 0 && <AvisoRespostasDiferentes ops={selecionadas} refOpl={ref.opl} versao={versaoRespostas} />}
           {lote && <div className="acn-ajuda">Estrutura calculada com base na OP <b>{ref.opl}</b>.</div>}
           {ref && (
-            <PainelConferenciaEstrutura opl={refComMarcas} currentUser={currentUser} bomAtual={linhas} onEstado={setSituacao} linhasRecolhidas
+            // 3.4 (conserto do 2.6): outro carro ou outra venda = outro painel; senão ele comparava o grupo novo com o anterior. A marca "Sem estrutura" não muda a chave.
+            <PainelConferenciaEstrutura key={`${ref.veiculo_id || ''}|${(ref.itens_vendidos || []).map((v: { item_id?: string; nome?: string; quantidade?: unknown }) => `${v.item_id || v.nome}:${v.quantidade}`).join(',')}`} opl={refComMarcas} currentUser={currentUser} bomAtual={linhas} onEstado={setSituacao} linhasRecolhidas
               opsParaResponder={lote ? selecionadas : undefined}
               onRespondido={lote ? () => setVersaoRespostas(v => v + 1) : undefined}
               onSolicitarDesenvolvimento={(itens: unknown[]) => setSolicitar({ itens })}

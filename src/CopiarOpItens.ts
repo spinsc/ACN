@@ -13,11 +13,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 
 /** As colunas da OP que nascem dos itens vendidos e por isso só vêm quando os itens vêm. */
-export const CAMPOS_DOS_ITENS_VENDIDOS = ['itens_vendidos', 'bom_itens', 'composicao_comercial', 'kit_produto_id', 'kit_nome', 'kit_itens'];
+export const CAMPOS_DOS_ITENS_VENDIDOS = ['itens_vendidos', 'bom_itens', 'composicao_comercial', 'kit_produto_id', 'kit_nome', 'kit_itens', 'bom_estrutura'];
 
 /** O que fica em cada uma quando a OP nasce sem itens: o mesmo que o banco assume para uma OP sem item lançado (as listas vazias; o kit, nulo). Uma lista nova a cada chamada: as OPs de um lote não dividem a mesma lista. */
 export const vazioDosItensVendidos = (): Record<string, unknown> => ({
-  itens_vendidos: [], bom_itens: [], composicao_comercial: [], kit_produto_id: null, kit_nome: null, kit_itens: null,
+  itens_vendidos: [], bom_itens: [], composicao_comercial: [], kit_produto_id: null, kit_nome: null, kit_itens: null, bom_estrutura: null,
 });
 
 /** Tira dos dados da cópia o que vem dos itens vendidos (e põe o vazio no lugar, sem deixar o banco decidir). `copiarItens` ausente vale "copiar", como sempre foi. */
