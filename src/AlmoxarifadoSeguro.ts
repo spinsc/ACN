@@ -71,6 +71,16 @@ export function avisoDaBaixa(b: ResumoDaBaixa, numeroOp: string): string {
 
 export const textoDaBaixaPendente = (m: BaixaPendente): string => m.erros.join(' · ');
 
+/** O registro da conferência depois de tentar a baixa de novo: com a marca de agora se falhou outra vez, sem marca nenhuma se deu certo. */
+export function registroDepoisDeRefazerABaixa(registro: unknown, b: ResumoDaBaixa, agoraISO: string, por: string | null | undefined): unknown {
+  const semMarca = semMarcaDaBaixa(registro);
+  return baixaFalhou(b) ? comMarcaDaBaixa({ kit_conferencia: semMarca }, b, agoraISO, por).kit_conferencia : semMarca;
+}
+
+/** A linha do histórico da OP quando se refaz a baixa de um kit que já estava fechado. */
+export const eventoDaBaixaRefeita = (b: ResumoDaBaixa): string =>
+  baixaFalhou(b) ? `Baixa do estoque refeita, mas ainda com falha: ${(b!.erros || []).join(' · ')}` : 'Baixa do estoque refeita com sucesso (o kit já estava fechado)';
+
 // ── 0.3 Não perder o que foi digitado ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 /** Retrato do que a pessoa digitou na conferência do kit (o que ela marcou, os seriais e as observações): comparado com o retrato de quando a janela abriu, diz se há trabalho a perder. */
 export function retratoDaConferencia(linhas: Livre[] | null | undefined, outros: unknown = ''): string {

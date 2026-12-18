@@ -5,11 +5,15 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Commitado em 18/12, FALTA PUBLICAR** (o banco já foi aplicado):
+**Enviado para publicação em 18/12**, com o OK do Matheus (conferir o deploy com `gh run list --branch main --limit 2`); **banco já aplicado**:
 
-- **PCP, 3.4** (`4253b067`): a OP guarda o que a estrutura do carro pedia quando a lista de material foi montada. Se a estrutura mudar depois: selo **BOM defasada** na triagem, "sai este, entra aquele" com **Aplicar na BOM** na Configurar OP, aviso à Engenharia com as OPs afetadas e frase no aviso de entrega do desenvolvimento. **Conserta o 2.6 publicado:** na configuração em lote, o segundo grupo era comparado com o primeiro ("As respostas mudaram" sem ninguém ter mudado; o "Aplicar na BOM" misturaria as listas). 330 testes de regra, build, 29 conferências de tela novas e os 19 testes vizinhos do PCP, com dados inventados e gravações bloqueadas.
+- **PCP, 3.4** (`4253b067`): a OP guarda o que a estrutura do carro pedia quando a lista de material foi montada. Se a estrutura mudar depois: selo **BOM defasada** na triagem, "sai este, entra aquele" com **Aplicar na BOM** na Configurar OP, aviso à Engenharia com as OPs afetadas e frase no aviso de entrega do desenvolvimento. **Conserta o 2.6 publicado:** na configuração em lote, o segundo grupo era comparado com o primeiro ("As respostas mudaram" sem ninguém ter mudado; o "Aplicar na BOM" misturaria as listas). 29 conferências de tela novas e os 19 testes vizinhos do PCP, com dados inventados e gravações bloqueadas.
 
-**Publicado em 18/12** (deploy e Verificação de `2881071d` verdes); sem mudança no banco:
+**Enviado para publicação em 18/12**, com o OK do Matheus (conferir o deploy com `gh run list --limit 2`); sem mudança no banco:
+
+- **Almoxarifado 6.7, sétima parte** (`dabf226d`; nada muda na tela): as gravações do kit que faltavam (a conferência da etapa antes de mexer no estoque, a separação salva pela metade, o refazer da baixa e o motivo da espera) passam para `KitNaOp.ts`. Tela antiga e nova comparadas em 63 situações com gravações simuladas (405 conferências, nenhuma diferença; uma gravação estragada de propósito apareceu); 17 testes de regra novos (358 no total); os 11 testes de tela vizinhos verdes (424).
+
+**Publicado em 18/12** (`81263b7d`), com o OK do Matheus; deploy e Verificação verdes, texto novo conferido no site e banco sem timeout; sem mudança no banco:
 
 - **Almoxarifado 6.7, sexta parte** (`17d35ec7`; nada muda na tela): a etapa da OP, os dados que ela recebe sem andar, a parte de cada setor (venda composta e OP mista), a remessa e o cancelamento da remessa passam para `EmbalagemNaOp.ts`; as frases e regras puras (remessa que não gravou, o que fecha o complemento, o que impede cancelar a remessa) ficam em `PlanoDaEmbalagem.ts`. Tela antiga e nova comparadas em 31 situações com gravações simuladas (213 conferências, nenhuma diferença; a auditoria, gravada sem esperar, é comparada à parte); 26 testes de regra novos; os 11 testes de tela vizinhos verdes (424). O ramo do PCP (2.6, `23c1d1df`) não mexe no `AlmoxarifadoTab`: não há choque. **Ninguém embalou, cancelou remessa nem refez parte com a tela nova em dado real.**
 - **Demandas do setor** (`c7e4d694`, outra sessão): o valor da compra só aparece ao abrir, e a lista relê a cada minuto.
@@ -143,15 +147,15 @@
 
 **De código:**
 
-- **PCP:** item 0.6 (`op_pendencia_marcar`, banco, fora do pico); D1 a D17 respondidas. No ar: 2.4 (`2cdddd76`), 2.5 (`a6cbffd9`), 2.6 (`23c1d1df`); o 3.4 falta publicar. Faltam 3.5, 4.4, 4.5, 5.4, 5.5, 6.4, avisar a Engenharia quando o PCP mexe na estrutura (D12), D13 e a Onda 7. Da Onda 0, falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu.
-- **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 publicado em 16/12 (lista junta e etiqueta da caixa; falta imprimir uma folha de etiquetas de teste); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.12 (pede OK de revisão; o 5.11 foi feito em 16/12) e 6.3, 6.5 e 6.6 (condicionais; o 6.4 foi feito em 16/12). **O 6.7 (a tela em pedaços) está em seis partes feitas; falta:** as gravações do kit que ainda estão na tela (salvar a separação, refazer a baixa, o motivo da espera), o hook da fila, as janelas em componentes, a fila apresentacional e a divisão do `Estoque.tsx` (uma sessão por vez no `AlmoxarifadoTab`). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
+- **PCP:** item 0.6 (`op_pendencia_marcar`, banco, fora do pico); D1 a D17 respondidas. No ar: 2.4 (`2cdddd76`), 2.5 (`a6cbffd9`), 2.6 (`23c1d1df`); o 3.4 foi enviado para publicação em 18/12. Faltam 3.5, 4.4, 4.5, 5.4, 5.5, 6.4, avisar a Engenharia quando o PCP mexe na estrutura (D12), D13 e a Onda 7. Da Onda 0, falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu.
+- **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 publicado em 16/12 (lista junta e etiqueta da caixa; falta imprimir uma folha de etiquetas de teste); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.12 (pede OK de revisão; o 5.11 foi feito em 16/12) e 6.3, 6.5 e 6.6 (condicionais; o 6.4 foi feito em 16/12). **O 6.7 (a tela em pedaços) está em sete partes feitas; falta:** o hook da fila, as janelas em componentes, a fila apresentacional e a divisão do `Estoque.tsx` (uma sessão por vez no `AlmoxarifadoTab`). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
 - **UX** (`PLANO_UX_FLUXO_TRABALHO.md`): continua pelo `/ux-fluxo`, de madrugada.
 - `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito** (nunca entra num commit).
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-0. **Publicar o PCP 3.4** (só com o OK do Matheus: `git push origin HEAD:main`), conferir o deploy (`gh run list --branch main --limit 2`) e rodar `/saude-banco`.
-0a. Conferir o deploy da sexta parte do 6.7 (`17d35ec7`; `gh run list --branch main --limit 2`), rodar `/saude-banco` e acompanhar a primeira embalagem, o primeiro cancelamento de remessa e o primeiro "Refazer a parte" com a tela nova.
+0. Conferir o deploy do PCP 3.4 (`4253b067`) e da sétima parte do 6.7 (`dabf226d`) (`gh run list --branch main --limit 2`) e rodar `/saude-banco`.
+0a. No uso real, acompanhar a primeira embalagem, o primeiro cancelamento de remessa e o primeiro "Refazer a parte" (sexta parte, já no ar), a primeira separação salva e o primeiro motivo da espera.
 0b. Conferir o deploy do Mercado Livre e rodar `/saude-banco`; acompanhar o primeiro uso do serial obrigatório (se travar, desmarcar o item na lista de material).
 1. Olhar no site o PCP 2.6 (a Configurar em lote com grupos, "Liberar só as prontas" e "Devolver ao Comercial" em lote) e, depois de publicado, o 3.4.
 2. PCP, o resto pela ordem do `PLANO_PCP.md` (3.5, 4.4, 4.5 …). Cada publicação pede o OK do Matheus. Cartões: falta o uso real (cadastrar os cartões) e, com o arquivo do banco, a fatia C3.

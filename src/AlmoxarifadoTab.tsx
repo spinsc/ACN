@@ -48,6 +48,7 @@ import { textoDoAguardando, type Aguardando } from './PedidoDaFaltaDaOp';
 import { avisarDaFalta } from './FaltaDeMaterialAviso';
 import { abrirPedidoDeFrete, avisarDaEmbalagem, avisarPedidoAberto, gravarRecadoDaOp, registrarEnderecoAjustado, tentarAbrirOFrete } from './EmbalagemDados';   // 6.7 (17/12/2026)
 import { cancelarRemessaNoBanco, gravarDadosDaOp, gravarEtapaDaOp, gravarParteDeAdaptacao, gravarParteDeEnvio, gravarRemessa, reabrirMinhaParte } from './EmbalagemNaOp';   // 6.7, sexta parte (18/12/2026)
+import { conferirEtapaDaOp, gravarMotivoNaOp, gravarRegistroDaBaixa, gravarSeparacaoNaOp, lerBaixaPendente } from './KitNaOp';   // 6.7, sétima parte (18/12/2026)
 import { textoDaFalta, type TipoDaFalta } from './FaltaDeMaterial';   // Onda 2 (2.1 e 2.2), 15/12/2026
 import { vaiDiretoAoTelecom, nasceuDiretoNoTelecom, terminaNoComercialSemFrete, statusDepoisDoKit } from './RadioSemVeiculo';   // 01/12/2026
 import { ehOpDeGarantia } from './FluxoEntrega';   // 11/12/2026: OP de garantia (material sem cobrança, sem serial obrigatório)
@@ -77,12 +78,12 @@ import { deveFocarABusca } from './AtalhoDaBusca';
 import { normalizarBusca } from './SearchUtils';
 import { explicarErroDoBanco } from './ErroDoBanco';
 // Onda 0 do plano do Almoxarifado (11/12/2026): proteger o trabalho e o estoque; as regras puras moram em AlmoxarifadoSeguro.ts
-import { criarTrava, rodarUmaVez, FRASE_OP_MUDOU, deveConferirEtapa, comMarcaDaBaixa, baixaFalhou, avisoDaBaixa, baixaPendenteDaOp, semMarcaDaBaixa, textoDaBaixaPendente,
+import { criarTrava, rodarUmaVez, comMarcaDaBaixa, baixaFalhou, avisoDaBaixa, baixaPendenteDaOp, textoDaBaixaPendente, registroDepoisDeRefazerABaixa, eventoDaBaixaRefeita,
   retratoDaConferencia, restoDoLote, frasePararDoLote, textoDoFretePorAbrir, fretesQueSobram, type FretePorAbrir } from './AlmoxarifadoSeguro';
 import { diaBR, hojeISO, Faixa, Botao, Chips, Selo, Abas, MenuAcoes, type Familia, type ItemMenu } from './Interface';
 import FretesSemPedido from './FreteSemPedidoTela';   // 16/12/2026: OP esperando frete sem pedido aberto
 import type { PedidoQueFaltava } from './FreteSemPedido';
-import { FILTROS_DA_FILA, ORDENS_DA_FILA, ehFiltroDaFila, ehOrdemDaFila, ordenarFila, passaNoFiltro, situacaoDoPrazo, textoNaFila, seriaisRepetidos, estaRepetido, MOTIVOS_DE_ESPERA, textoDoMotivo, erroDoMotivo, medianaDosKits, desdeDoIndicadorDoAlmox, resumoDaFila, type SinaisDaOp } from './AlmoxFila';   // Onda 1, 14/12/2026
+import { FILTROS_DA_FILA, ORDENS_DA_FILA, ehFiltroDaFila, ehOrdemDaFila, ordenarFila, passaNoFiltro, situacaoDoPrazo, textoNaFila, seriaisRepetidos, estaRepetido, MOTIVOS_DE_ESPERA, textoDoMotivo, erroDoMotivo, camposDoMotivo, eventoDoMotivo, medianaDosKits, desdeDoIndicadorDoAlmox, resumoDaFila, type SinaisDaOp } from './AlmoxFila';   // Onda 1, 14/12/2026
 import { aoEnterNoCampo } from './LeitorDeSerial';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import './almoxfila.css';
@@ -440,13 +441,13 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     return true;
   };
 
-  /** Onda 0, item 0.2: antes de mexer no estoque ou gravar qualquer coisa, relê a etapa da OP. Se mudou (cancelada, pausada, fluxo trocado, excluída), nada é feito. */
+  /** Onda 0, item 0.2: antes de mexer no estoque ou gravar qualquer coisa, relê a etapa da OP (KitNaOp.ts). Se mudou (cancelada, pausada, fluxo trocado, excluída), nada é feito. */
   const etapaConfere = async (o: Opl): Promise<boolean> => {
-    if (!deveConferirEtapa(o.status_geral)) return true;
-    const { data, error } = await supabase.from('oples').select('status_geral').eq('id', o.id).maybeSingle();
-    if (error) { mostrarAviso(`Não foi possível conferir a etapa da OP ${o.opl} agora: ${explicarErroDoBanco(error)}. Nada foi gravado; tente de novo.`, 'erro'); return false; }
-    if (!data || data.status_geral !== o.status_geral) { mostrarAviso(FRASE_OP_MUDOU(o.opl), 'erro'); fetchAll(true); return false; }
-    return true;
+    const falha = await conferirEtapaDaOp(o);
+    if (!falha) return true;
+    mostrarAviso(falha.frase, 'erro');
+    if (falha.motivo === 'mudou') fetchAll(true);
+    return false;
   };
 
   // 6.7 (17/12/2026): o que a embalagem grava fora da OP (recado, pedido de frete, endereço) está em EmbalagemDados.ts; o que não deu certo volta como frase
@@ -484,22 +485,14 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   /** Onda 0, item 0.6 (decisão D1): refaz a baixa do estoque de uma OP cujo kit fechou com a baixa falhando. É seguro repetir: a baixa trabalha por diferença (o que já baixou não baixa de novo). */
   const refazerABaixa = (o: Opl) => rodarUmaVez(trava, 'baixa-' + o.id, async () => {
     if (await barradaPorPausa([o])) return;
-    const { data, error } = await supabase.from('oples').select('id,opl,status_geral,kit_conferencia').eq('id', o.id).maybeSingle();
-    if (error || !data) { mostrarAviso(`Não foi possível reler a OP ${o.opl} para refazer a baixa: ${error ? explicarErroDoBanco(error) : 'a OP não foi encontrada'}.`, 'erro'); return; }
-    const reg = data.kit_conferencia as { linhas?: unknown[] } | null;
-    if (!baixaPendenteDaOp(data)) { mostrarAviso(`A OP ${o.opl} já não tem baixa de estoque pendente. A lista foi atualizada.`, 'ok'); fetchAll(true); return; }
-    const linhas = (reg?.linhas || []) as Parameters<typeof baixarKitDaOp>[0]['linhas'];
-    const baixa = await baixarKitDaOp({ opl: data as unknown as Opl, linhas, currentUser });
+    const lida = await lerBaixaPendente(o);
+    if (!lida.ok) { mostrarAviso(lida.frase, 'erro'); return; }
+    if (!lida.pendente) { mostrarAviso(`A OP ${o.opl} já não tem baixa de estoque pendente. A lista foi atualizada.`, 'ok'); fetchAll(true); return; }
+    const baixa = await baixarKitDaOp({ opl: lida.op, linhas: lida.linhas as Parameters<typeof baixarKitDaOp>[0]['linhas'], currentUser });
     const agoraISO = new Date().toISOString();
-    const novoRegistro = baixaFalhou(baixa)
-      ? comMarcaDaBaixa({ kit_conferencia: semMarcaDaBaixa(reg) }, baixa, agoraISO, currentUser?.nome).kit_conferencia
-      : semMarcaDaBaixa(reg);
-    const { data: gravadas, error: erroGrava } = await supabase.from('oples').update({ kit_conferencia: novoRegistro }).eq('id', o.id).select('id');
-    if (erroGrava || !gravadas?.length) {
-      mostrarAviso(`A baixa foi tentada, mas não foi possível atualizar a marca da OP ${o.opl}: ${erroGrava ? explicarErroDoBanco(erroGrava) : 'a OP não foi encontrada'}. Clique em "Refazer a baixa" de novo (o estoque não baixa duas vezes).`, 'erro');
-      return;
-    }
-    const { error: erroLog } = await registrarMovimentoDaOp({ op: { id: o.id, opl: o.opl, status_geral: data.status_geral }, setor, evento: baixaFalhou(baixa) ? `Baixa do estoque refeita, mas ainda com falha: ${baixa.erros.join(' · ')}` : 'Baixa do estoque refeita com sucesso (o kit já estava fechado)', usuario: currentUser, agora: agoraISO });
+    const naoGravou = await gravarRegistroDaBaixa(o, registroDepoisDeRefazerABaixa(lida.registro, baixa, agoraISO, currentUser?.nome));
+    if (naoGravou) { mostrarAviso(naoGravou, 'erro'); return; }
+    const { error: erroLog } = await registrarMovimentoDaOp({ op: { id: o.id, opl: o.opl, status_geral: lida.op.status_geral }, setor, evento: eventoDaBaixaRefeita(baixa), usuario: currentUser, agora: agoraISO });
     if (erroLog) mostrarAviso(`A baixa foi refeita, mas o histórico de movimentação da OP ${o.opl} não foi gravado: ${explicarErroDoBanco(erroLog)}`, 'atencao');
     if (baixaFalhou(baixa)) mostrarAviso(avisoDaBaixa(baixa, o.opl), 'erro');
     else mostrarAviso(`Baixa do estoque da OP ${o.opl} refeita com sucesso. ${textoDaBaixa(baixa)}`, 'ok');
@@ -1215,13 +1208,10 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       const recado = textoDaBaixa(baixa);
       const prontas = itensProntos(conferencia);
       const gravarSep = comMarcaDaBaixa({ kit_conferencia: registroConferencia(conferencia, currentUser, false, seriaisKitForm) }, baixa, new Date().toISOString(), currentUser?.nome);   // guarda também o serial já digitado em cada item
-      const { data: gravouSep, error: erroSep } = await supabase.from('oples').update({
-        ...gravarSep,
-        responsavel_almox: currentUser?.nome,
-      }).eq('id', opl!.id).select('id');
-      if (!erroSep && !gravouSep?.length) { mostrarAviso(avisoDaSeparacaoNaoEncontrada(cap.temEstoque, opl.opl), 'erro'); fetchAll(true); return; }
+      const gravada = await gravarSeparacaoNaOp(opl!.id, gravarSep, currentUser?.nome);
+      if (!gravada.ok && gravada.motivo === 'sumiu') { mostrarAviso(avisoDaSeparacaoNaoEncontrada(cap.temEstoque, opl.opl), 'erro'); fetchAll(true); return; }
       // 7.50: o estoque já baixou; se a conferência não gravou, a pessoa precisa saber para salvar de novo (não baixa duas vezes)
-      if (erroSep) { alert(avisoDaSeparacaoNaoGravada(cap.temEstoque, explicarErroDoBanco(erroSep))); return; }
+      if (!gravada.ok) { alert(avisoDaSeparacaoNaoGravada(cap.temEstoque, gravada.erro)); return; }
       const { error: erroLogSep } = await registrarMovimentoDaOp({ op: opl!, setor, evento: eventoDaSeparacaoSalva(prontas, conferencia.length, recado), usuario: currentUser });
       if (erroLogSep) mostrarAviso(`Separação salva, mas o histórico de movimentação não foi gravado: ${explicarErroDoBanco(erroLogSep)}`, 'atencao');
       if (baixaFalhou(baixa)) mostrarAviso(avisoDaBaixa(baixa, opl.opl), 'erro');
@@ -1477,13 +1467,13 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     if (codigo !== null) { const erro = erroDoMotivo(codigo, obs); if (erro) { alert(erro); return; } }
     const texto = textoDoMotivo(codigo, obs);
     for (const o of ops) {
-      const novo = { almox_motivo_espera: codigo, almox_motivo_obs: codigo === null ? null : obs || null };
-      const { data, error } = await supabase.from('oples').update(novo).eq('id', o.id).eq('status_geral', o.status_geral).select('id');
-      if (error) { alert(`Não foi possível gravar o motivo da OP ${o.opl}: ${explicarErroDoBanco(error)}`); return; }
-      if (!data?.length) { mostrarAviso(FRASE_OP_MUDOU(o.opl), 'erro'); setModalMotivo(null); fetchAll(true); return; }
+      const novo = camposDoMotivo(codigo, obs);
+      const falha = await gravarMotivoNaOp(o, novo);
+      if (falha?.motivo === 'erro') { alert(falha.frase); return; }
+      if (falha) { mostrarAviso(falha.frase, 'erro'); setModalMotivo(null); fetchAll(true); return; }
       logChange({ module: modulo, entityType: 'oples', entityId: o.id, changeType: 'UPDATE',
         oldRow: { almox_motivo_espera: o.almox_motivo_espera, almox_motivo_obs: o.almox_motivo_obs }, newRow: novo, user: currentUser });
-      const { error: erroLog } = await registrarMovimentoDaOp({ op: o, setor, evento: codigo === null ? 'Motivo da espera do kit retirado' : `Motivo da espera do kit: ${texto}`, usuario: currentUser });
+      const { error: erroLog } = await registrarMovimentoDaOp({ op: o, setor, evento: eventoDoMotivo(codigo, texto), usuario: currentUser });
       if (erroLog) mostrarAviso(`O motivo da OP ${o.opl} foi gravado, mas o histórico não: ${explicarErroDoBanco(erroLog)}`, 'atencao');
     }
     setModalMotivo(null);
