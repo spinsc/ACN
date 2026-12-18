@@ -5,7 +5,7 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Commitado em 18/12, falta publicar** (o Matheus ainda não autorizou o push; sem mudança no banco):
+**Enviado para publicação em 18/12**, com o OK do Matheus (conferir o deploy com `gh run list --branch main --limit 2`); sem mudança no banco:
 
 - **Almoxarifado 6.7, sexta parte** (`17d35ec7`; nada muda na tela): a etapa da OP, os dados que ela recebe sem andar, a parte de cada setor (venda composta e OP mista), a remessa e o cancelamento da remessa passam para `EmbalagemNaOp.ts`; as frases e regras puras (remessa que não gravou, o que fecha o complemento, o que impede cancelar a remessa) ficam em `PlanoDaEmbalagem.ts`. Tela antiga e nova comparadas em 31 situações com gravações simuladas (213 conferências, nenhuma diferença; a auditoria, gravada sem esperar, é comparada à parte); 26 testes de regra novos; os 11 testes de tela vizinhos verdes (424). O ramo do PCP (2.6, `23c1d1df`) não mexe no `AlmoxarifadoTab`: não há choque. **Ninguém embalou, cancelou remessa nem refez parte com a tela nova em dado real.**
 
@@ -144,7 +144,7 @@
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-0a. **Publicar a sexta parte do 6.7** (`17d35ec7`, mais o commit de passagem de turno) só com o OK do Matheus: `git push origin HEAD:main` a partir do worktree `almox-onda2d`; depois `gh run list --branch main --limit 2` e `/saude-banco`.
+0a. Conferir o deploy da sexta parte do 6.7 (`17d35ec7`; `gh run list --branch main --limit 2`), rodar `/saude-banco` e acompanhar a primeira embalagem, o primeiro cancelamento de remessa e o primeiro "Refazer a parte" com a tela nova.
 0b. Conferir o deploy do Mercado Livre e rodar `/saude-banco`; acompanhar o primeiro uso do serial obrigatório (se travar, desmarcar o item na lista de material).
 1. Olhar o PCP 2.6 no site (a Configurar em lote com grupos, "Liberar só as prontas" e "Devolver ao Comercial" em lote); o deploy de 18/12 está verde.
 2. PCP, o resto pela ordem do `PLANO_PCP.md` (3.4, 3.5, 4.4, 4.5 …). Cada publicação pede o OK do Matheus. Cartões: falta o uso real (cadastrar os cartões) e, com o arquivo do banco, a fatia C3.
