@@ -30,6 +30,8 @@ import type { Livre } from './LivreTipos';
 import type { Database as BancoDem } from './banco/tipos.demandas';
 
 type UmaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => (...args: A) => Promise<R | undefined>;
+type DemandaDoSetor = Partial<BancoDem['public']['Tables']['demandas_setoriais']['Row']>;
+type LogDaDemanda = { texto?: string; usuario?: string; hora?: string };
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, aberta pelo botão da Serralheria (importação preguiçosa que não divide o pacote: ver o comentário do AcnTabShared)
 const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').then(m => ({ default: m.SolicitarServicoDeTerceiro })));
 
@@ -57,7 +59,7 @@ function OfiQueueSection({ setor, cor, currentUser, telaEndereco = '' }: { setor
   const [modalVerOfi, setModalVerOfi] = useState<Livre | null>(null);
   const [atualizando, setAtualizando] = useState<string|null>(null);
 
-  // Etapa 7.53 (06/10/2026): leitura que falha não pode parecer "nenhuma OFI" (e a de 30 s que falhar não esvazia a fila)
+  // Etapa 7.53 (06/10/2026): leitura que falha não pode parecer "nenhuma OFI" (e a de cada minuto que falhar não esvazia a fila)
   const [erroOfis, setErroOfis] = useState('');
   const fetchOfis = async () => {
     const { data, error } = await supabase.from('ofis').select('*')
@@ -68,7 +70,7 @@ function OfiQueueSection({ setor, cor, currentUser, telaEndereco = '' }: { setor
     setOfis(data || []);
   };
 
-  useEffect(() => { fetchOfis(); const t = intervaloVisivel(fetchOfis, 30000); return () => clearInterval(t); }, [setor]);
+  useEffect(() => { fetchOfis(); const t = intervaloVisivel(fetchOfis, 60000); return () => clearInterval(t); }, [setor]);
 
   // 26/11/2026 (plano de endereços e rotas, Fase 6): a OFI aberta tem endereço próprio, `#/chicotes/ofi/<código>` (o setor é o DESTINO dela; F5, Voltar, Avançar, link colado e o vínculo
   // "OFI" de uma demanda ou de uma compra abrem a mesma janela). Antes o vínculo gravava um recado e esta fila o lia. OFI de outro setor responde como se não existisse (a mesma
@@ -182,9 +184,8 @@ function RelatoriosSetor({ setor, cor }: { setor: string; cor?: string }) {
       .lte('data_abertura', filtroFim + 'T23:59:59')
       .order('data_abertura', { ascending: false });
     if (error) { setErroBusca(error.message); setCarregando(false); return; }
-    const comValor = await anexarValoresDasDemandas(data || []);   // V3b (24/11/2026): o valor da compra mora em `demandas_setoriais_valores`
-    setErroBusca(comValor.erro ? 'Não foi possível ler os valores das demandas: ' + comValor.erro : '');
-    setDados(comValor.demandas);
+    setErroBusca('');
+    setDados(data || []);
     setCarregando(false);
   };
 
@@ -408,7 +409,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
 
   useEffect(() => {
     fetchDemandas();
-    const t = intervaloVisivel(()=>fetchDemandas(true), 30000);
+    const t = intervaloVisivel(()=>fetchDemandas(true), 60000);
     return () => clearInterval(t);
   }, [filtro, setor]);
   useEffect(() => { const t = setInterval(()=>setTick(p=>p+1), 1000); return ()=>clearInterval(t); }, []);
@@ -463,9 +464,8 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
     if (filtro !== 'Todos') q = q.eq('status', filtro);
     const { data: lista, error: erroLista } = await q;
     if (erroLista) { setErroLeitura(erroLista.message); if (!silent) setLoading(false); return; }   // 7.53: fica a lista que já estava na tela
-    const listaComValor = await anexarValoresDasDemandas(lista || []);   // V3b
-    setErroLeitura(listaComValor.erro ? 'Não foi possível ler os valores das demandas: ' + listaComValor.erro : '');
-    setDemandas(listaComValor.demandas);
+    setErroLeitura('');
+    setDemandas(lista || []);   // o valor da compra não é lido aqui: só ao abrir, concluir ou imprimir uma demanda (lerValorDaCompra)
 
     // Para Laboratório: buscar OS SAC vinculadas
     if (setor === 'Laboratorio') {
@@ -486,6 +486,34 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
     }
     if (!silent) setLoading(false);
   };
+
+  // 18/12/2026: o valor da compra (`demandas_setoriais_valores`) só é lido quando a pessoa abre, conclui ou imprime UMA demanda. Reler o de todas a cada 30 s
+  // era o que mais se repetia no banco, e a lista e os relatórios nem mostram o valor. Só o Compras lança valor, então os outros setores não leem nada.
+  const lerValorDaCompra = async (d: DemandaDoSetor) =>
+    setor === 'Compras' ? await anexarValoresDasDemandas([d]) : { demandas: [d], erro: '' };
+
+  const abrirResumo = async (d: DemandaDoSetor) => {
+    setModalVer(d);
+    const lido = await lerValorDaCompra(d);
+    if (lido.erro) { alert('Não foi possível ler o valor da compra: ' + lido.erro); return; }
+    setModalVer(atual => (atual && atual.id === d.id ? lido.demandas[0] : atual));
+  };
+
+  // o valor já lançado é lido antes de abrir; se a leitura falhar o campo fica em branco e, em branco, o valor gravado é mantido (só grava quando preenchido)
+  const abrirConcluirCompra = umaVez('abrir-compra', async (d: DemandaDoSetor) => {
+    const lido = await lerValorDaCompra(d);
+    if (lido.erro) alert('Não foi possível ler o valor já lançado (' + lido.erro + '). Se o campo ficar em branco, o valor atual é mantido.');
+    const atual = lido.demandas[0];
+    setModalConcluirCompra(atual);
+    setCompraForm({
+      valor: atual.valor_compra ? String(atual.valor_compra) : '',
+      prazo: atual.data_prevista_recebimento || '',
+      centro_custo_id: atual.centro_custo_id || '',
+      numero_opl: atual.numero_opl || '',
+    });
+    setOpBuscaCompra(atual.numero_opl || ''); setOpResultadosCompra([]);
+    setAnexosCotacao(Array.isArray(atual.anexos) ? atual.anexos : []);
+  });
 
   // ── Timer de horas úteis ──────────────────────────────────────────────────
   const timerUteis = (d: Livre) => {
@@ -607,13 +635,19 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   };
 
   // ── IMPRIMIR DEMANDA ─────────────────────────────────────────────────────
-  const imprimirDemanda = (d: Livre) => {
-    const fmtDtBR = (v: string) => v ? new Date(v).toLocaleString('pt-BR') : '—';
-    const fmtDataBR = (v: string) => v ? new Date(v+'T00:00:00').toLocaleDateString('pt-BR') : '—';
+  const imprimirDemanda = async (d: DemandaDoSetor) => {
+    const w = window.open('','_blank','width=820,height=700');   // antes de ler o valor: depois de uma espera o navegador barra a janela
+    if (!w) return;
+    const lido = await lerValorDaCompra(d);
+    const valorCompra = lido.erro ? null : lido.demandas[0].valor_compra;
+    const fmtDtBR = (v?: string | null) => v ? new Date(v).toLocaleString('pt-BR') : '—';
+    const fmtDataBR = (v?: string | null) => v ? new Date(v+'T00:00:00').toLocaleDateString('pt-BR') : '—';
     const fmtVal = (v: number) => v ? new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(v) : null;
     const descExibida = d.descricao?.replace('[AJUSTE] ','').replace('[SAC-DIAG] ','').replace('[SAC-EXEC] ','') || '—';
-    const logs: Livre[] = d.logs_demanda || [];
+    const logs: LogDaDemanda[] = d.logs_demanda || [];
     const corStatus: Record<string,string> = { Concluido:'#22c55e', 'Em Andamento':'#3b82f6', Pendente:'#94a3b8' };
+    const linhaDoValor = lido.erro ? '<tr><th>Valor da Compra</th><td>não foi possível ler agora</td></tr>'
+      : fmtVal(valorCompra) ? `<tr><th>Valor da Compra</th><td>${fmtVal(valorCompra)}</td></tr>` : '';
     const html = `<html><head><title>Demanda — ${setor}</title><style>
       body{font-family:Arial,sans-serif;font-size:12px;padding:30px;color:#000}
       h2{color:#1a3a52;border-bottom:2px solid #1a3a52;padding-bottom:6px;margin-bottom:16px}
@@ -635,11 +669,11 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
         <tr><th>Responsável</th><td>${d.responsavel_nome||'—'}</td></tr>
         <tr><th>Descrição</th><td>${descExibida}</td></tr>
         ${d.data_inicio?`<tr><th>Data de Início</th><td>${fmtDtBR(d.data_inicio)}</td></tr>`:''}
-        <tr><th>Status</th><td><span class="badge" style="background:${corStatus[d.status]||'#94a3b8'}">${d.status}</span></td></tr>
+        <tr><th>Status</th><td><span class="badge" style="background:${corStatus[d.status||'']||'#94a3b8'}">${d.status}</span></td></tr>
         ${d.status==='Concluido'?`<tr><th>Data de Conclusão</th><td>${fmtDtBR(d.data_conclusao)}</td></tr>`:''}
         ${d.status==='Concluido'&&d.tempo_execucao_horas?`<tr><th>Tempo de Execução</th><td>${Number(d.tempo_execucao_horas).toFixed(1)}h úteis</td></tr>`:''}
         ${d.data_prevista_recebimento?`<tr><th>Previsão de Recebimento</th><td>${fmtDataBR(d.data_prevista_recebimento)}</td></tr>`:''}
-        ${fmtVal(d.valor_compra)?`<tr><th>Valor da Compra</th><td>${fmtVal(d.valor_compra)}</td></tr>`:''}
+        ${linhaDoValor}
         ${d.observacoes_execucao?`<tr><th>Observações</th><td>${d.observacoes_execucao}</td></tr>`:''}
       </table>
       ${logs.length>0?`<div class="log-section"><h3>Histórico</h3>${logs.map(l=>`
@@ -648,8 +682,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
       <div class="footer">Impresso em ${new Date().toLocaleString('pt-BR')} · Sistema ACN</div>
       <script>window.onload=()=>window.print();</script>
     </body></html>`;
-    const w = window.open('','_blank','width=820,height=700');
-    if (w) { w.document.write(html); w.document.close(); }
+    w.document.write(html); w.document.close();
   };
 
   // ── CONCLUIR COMPRA (modal com valor + prazo + centro de custo) ──────────
@@ -847,17 +880,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
       return [
         <Botao key="obs" pequeno onClick={()=>abrirObs(d)}>OBS</Botao>,
         <Botao key="conc" variante="primario" pequeno onClick={()=>{
-          if (setor === 'Compras') {
-            setModalConcluirCompra(d);
-            setCompraForm({
-              valor: d.valor_compra ? String(d.valor_compra) : '',
-              prazo: d.data_prevista_recebimento || '',
-              centro_custo_id: d.centro_custo_id || '',
-              numero_opl: d.numero_opl || '',
-            });
-            setOpBuscaCompra(d.numero_opl || ''); setOpResultadosCompra([]);
-            setAnexosCotacao(Array.isArray(d.anexos) ? d.anexos : []);
-          }
+          if (setor === 'Compras') abrirConcluirCompra(d);
           else concluir(d);
         }}>CONCLUIR</Botao>,
         botaoPausa(d),
@@ -896,7 +919,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
               deixava a linha com meia tela de altura. O texto completo está no
               Resumo (e no título, ao passar o mouse). */}
           <span title={descExibida} className="acn-set-desc">{descExibida}</span>
-          <Botao variante="discreto" pequeno icone={mdiMagnify} onClick={() => setModalVer(d)} title="Resumo da demanda: descrição completa, origem, OP, prazos, valores e observações">
+          <Botao variante="discreto" pequeno icone={mdiMagnify} onClick={() => abrirResumo(d)} title="Resumo da demanda: descrição completa, origem, OP, prazos, valores e observações">
             RESUMO
           </Botao>
         </td>
