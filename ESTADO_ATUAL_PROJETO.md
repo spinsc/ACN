@@ -1,9 +1,13 @@
 # ESTADO ATUAL DO PROJETO — ACN Sinal Verde
 
-> **Passagem de turno da última sessão. Atualizado em 17/12/2026.** Reescrito ao fim de cada sessão pela skill `encerrar-sessao`, sempre nestas 4 seções. É uma **foto da data acima**: se ela estiver velha, confira com `git log` e `git status`. Se este arquivo e o `CLAUDE.md` se contradisserem, **vale o `CLAUDE.md`**. O texto antigo (até 26/11/2026, com trechos hoje falsos) está arquivado em `PLANOS CONCLUIDOS/ESTADO_ATUAL_PROJETO_ate_20261126.md`.
+> **Passagem de turno da última sessão. Atualizado em 18/12/2026.** Reescrito ao fim de cada sessão pela skill `encerrar-sessao`, sempre nestas 4 seções. É uma **foto da data acima**: se ela estiver velha, confira com `git log` e `git status`. Se este arquivo e o `CLAUDE.md` se contradisserem, **vale o `CLAUDE.md`**. O texto antigo (até 26/11/2026, com trechos hoje falsos) está arquivado em `PLANOS CONCLUIDOS/ESTADO_ATUAL_PROJETO_ate_20261126.md`.
 > Antes de começar: `MAPA_SISTEMA.md` (onde está cada assunto) e `ARMADILHAS_E_SOLUCOES.md` (erros que já custaram tempo).
 
 ## 1. Concluído (com hash do commit)
+
+**Commitado em 18/12, falta publicar** (o Matheus ainda não autorizou o push; sem mudança no banco):
+
+- **Almoxarifado 6.7, sexta parte** (`17d35ec7`; nada muda na tela): a etapa da OP, os dados que ela recebe sem andar, a parte de cada setor (venda composta e OP mista), a remessa e o cancelamento da remessa passam para `EmbalagemNaOp.ts`; as frases e regras puras (remessa que não gravou, o que fecha o complemento, o que impede cancelar a remessa) ficam em `PlanoDaEmbalagem.ts`. Tela antiga e nova comparadas em 31 situações com gravações simuladas (213 conferências, nenhuma diferença; a auditoria, gravada sem esperar, é comparada à parte); 26 testes de regra novos; os 11 testes de tela vizinhos verdes (424). O ramo do PCP (2.6, `23c1d1df`) não mexe no `AlmoxarifadoTab`: não há choque. **Ninguém embalou, cancelou remessa nem refez parte com a tela nova em dado real.**
 
 **Enviado para publicação em 17/12**, com o OK do Matheus (conferir o deploy com `gh run list --branch main --limit 2`); **banco aplicado**:
 
@@ -129,13 +133,14 @@
 **De código:**
 
 - **PCP:** item 0.6 (`op_pendencia_marcar`, banco, fora do pico); D1 a D17 respondidas (o Matheus dispensou a conversa prévia para 1.8, 2.4, 2.5 e 2.6). O 2.4 está no ar desde 17/12 (`2cdddd76`); o Matheus confirma as quatro escolhas anotadas no plano. O 2.5 foi enviado para publicação em 17/12 (`a6cbffd9`). Faltam 2.6, 3.4, 3.5, 4.4, 4.5, 5.4, 5.5, 6.4 e a Onda 7. Da Onda 0, falta o Matheus confirmar: o botão de liberar a produção só aparece com a etapa coerente (a OP devolvida da Produção com "Liberado com Pendencia" perde o botão) e o kiting em lote pula a unidade que outra pessoa moveu.
-- **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 publicado em 16/12 (lista junta e etiqueta da caixa; falta imprimir uma folha de etiquetas de teste); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.12 (pede OK de revisão; o 5.11 foi feito em 16/12) e 6.3 e 6.5 a 6.7 (condicionais; o 6.4 foi feito em 16/12). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
+- **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; 5.10 publicado em 16/12 (lista junta e etiqueta da caixa; falta imprimir uma folha de etiquetas de teste); faltam 5.8 (espera a contagem), 5.9 (pergunta ao pessoal), 5.12 (pede OK de revisão; o 5.11 foi feito em 16/12) e 6.3, 6.5 e 6.6 (condicionais; o 6.4 foi feito em 16/12). **O 6.7 (a tela em pedaços) está em seis partes feitas; falta:** as gravações do kit que ainda estão na tela (salvar a separação, refazer a baixa, o motivo da espera), o hook da fila, as janelas em componentes, a fila apresentacional e a divisão do `Estoque.tsx` (uma sessão por vez no `AlmoxarifadoTab`). Falta a conversa com o pessoal (seção 8 do plano). A contagem de 2027 põe todos os itens no controle.
 - **UX** (`PLANO_UX_FLUXO_TRABALHO.md`): continua pelo `/ux-fluxo`, de madrugada.
 - `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito** (nunca entra num commit).
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-0. Conferir o deploy do Mercado Livre e rodar `/saude-banco`; acompanhar o primeiro uso do serial obrigatório (se travar, desmarcar o item na lista de material).
+0a. **Publicar a sexta parte do 6.7** (`17d35ec7`, mais o commit de passagem de turno) só com o OK do Matheus: `git push origin HEAD:main` a partir do worktree `almox-onda2d`; depois `gh run list --branch main --limit 2` e `/saude-banco`.
+0b. Conferir o deploy do Mercado Livre e rodar `/saude-banco`; acompanhar o primeiro uso do serial obrigatório (se travar, desmarcar o item na lista de material).
 1. Conferir o deploy do PCP 2.5 (`gh run list --branch main --limit 2`).
 2. PCP, o resto pela ordem do `PLANO_PCP.md` (2.6, 3.4, 3.5, 4.4, 4.5 …). Cada publicação pede o OK do Matheus. Cartões: falta o uso real (cadastrar os cartões) e, com o arquivo do banco, a fatia C3.
 3. O aviso diário ao PCP chegou em 16/12 às 8h (2 pessoas). Se incomodar: ajustar o limite em `calendario_eventos_pcp` ou desligar com `supabase/sql/pcp_aviso_de_espera_reverter.sql`.
