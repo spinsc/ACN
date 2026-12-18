@@ -5,6 +5,12 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Commitado em 18/12 na pasta principal, sem publicar** (só registros em SQL do que já estava no banco, e esta anotação):
+
+- Carga de 10 itens do Focco (5269 e 5276 a 5284), com o SQL (este commit).
+- SQL das estruturas de 16/12: Creta Comfort, Daily Chassi e Montana (`8db31a44`).
+- SQL dos ajustes de OP de 17/12: D0857/D0858 ao Fiscal e PV A1731 para D0854 (`8267158a`).
+
 **Enviado para publicação em 18/12**, com o OK do Matheus (conferir o deploy com `gh run list --branch main --limit 2`); **banco já aplicado**:
 
 - **PCP, 3.4** (`4253b067`): a OP guarda o que a estrutura do carro pedia quando a lista de material foi montada. Se a estrutura mudar depois: selo **BOM defasada** na triagem, "sai este, entra aquele" com **Aplicar na BOM** na Configurar OP, aviso à Engenharia com as OPs afetadas e frase no aviso de entrega do desenvolvimento. **Conserta o 2.6 publicado:** na configuração em lote, o segundo grupo era comparado com o primeiro ("As respostas mudaram" sem ninguém ter mudado; o "Aplicar na BOM" misturaria as listas). 29 conferências de tela novas e os 19 testes vizinhos do PCP, com dados inventados e gravações bloqueadas.
@@ -120,7 +126,7 @@
 
 **Do Matheus (testar ou decidir):**
 
-- **PCP, 3.4 (falta publicar):** depois de publicado, confirmar três escolhas anotadas no `PLANO_PCP.md` (salvar sem aplicar, depois de ver a pergunta, vale como "conferi"; o aviso à Engenharia lista também as OPs que já estavam desatualizadas; a foto anda junto quando a resposta trocada é aplicada). Listas montadas antes não são avisadas.
+- **Cadastro de itens, carga do Focco de 18/12 (10 itens, já no banco):** conferir no Focco o NCM do 5276 (velocímetro da V-Strom veio com `73181500`, que é de parafuso) e completar o 5103 (sem grupo, unidade e NCM), que segue fora.- **PCP, 3.4 (falta publicar):** depois de publicado, confirmar três escolhas anotadas no `PLANO_PCP.md` (salvar sem aplicar, depois de ver a pergunta, vale como "conferi"; o aviso à Engenharia lista também as OPs que já estavam desatualizadas; a foto anda junto quando a resposta trocada é aplicada). Listas montadas antes não são avisadas.
 - **PCP, 2.6 (no ar desde 18/12):** confirmar quatro escolhas anotadas no `PLANO_PCP.md` (o que é um grupo; a janela abre marcando um grupo só; um aviso por vendedor na devolução em lote; a devolução para na primeira que falha) e abrir a Configurar OP no celular para ver o conserto.
 - **Mercado Livre:** abrir a aba com compras de verdade e confirmar o que foi suposto: compra sem forma informada só aparece de 01/12/2026 em diante; vale a caixa marcada ou o fornecedor "Mercado Livre"; só o Financeiro junta, e só o mesmo cartão e as mesmas parcelas; nota de compra por Pix ou boleto segue nas Contas a pagar para a baixa; estorno não precisa de nota.
 - **Serial obrigatório:** fechar um kit de verdade com item marcado. Confirmar: o Telecom segue pedindo também pelo menos um serial; "Liberar com pendência" pelo menu da fila não pede; item em metro, quilo ou litro pede um número só.
@@ -165,9 +171,9 @@
 
 ## 4. Alertas de banco / deploy
 
+- **Banco (18/12, cadastro de itens):** 10 itens inseridos pela migração `importacao_itens_focco_18122026` (só dado, sem mudança de esquema). Para desfazer, só enquanto nenhum for usado: apagar os de `criado_por = 'importacao_erp_18122026'`.
 - **Banco (18/12, PCP 3.4):** coluna `oples.bom_estrutura` aplicada e tipos regerados; o código no ar ainda não a usa. Desfazer (`supabase/sql/pcp_bom_estrutura_reverter.sql`) **só depois de voltar o código**, e apaga o que foi guardado.
 - **Mercado Livre (17/12):** tabelas `ml_cobrancas`, `ml_cobranca_compras`, `ml_sem_nota` e `ml_notas`, funções `ml_*` e ajuste em `compra_pagamento_gravar`, `cartao_nota_coberta` e `cartao_gatilho_das_notas` (desfazer: `supabase/sql/mercado_livre_reverter.sql`, **apaga o que foi ligado e justificado na aba**).
-- **Sem commit no disco (de outras sessões):** SQL de estrutura `creta_comfort_*a1905*`, `montana_a1906_*`, `daily_chassi_55170_*d0838*` e `troca_pv_a1731_para_d0854.sql`; não mexer sem saber de quem é.
 - **Cartões C2 (16/12): banco aplicado** (migração `cartoes_c2_fatura_vira_titulo`); desfazer: `supabase/sql/cartoes_c2_reverter.sql`, só antes de haver fatura fechada.
 - **Cartões (16/12):** tabelas `cartoes`, `compras_pagamentos`, `compras_pagamentos_valores` e `compras_pagamentos_parcelas` e três funções aplicadas; no ar (desfazer: `supabase/sql/cartoes_c1_reverter.sql`, **apaga o que foi lançado**).
 - **Veículos (16/12):** tabelas `fiscal_veiculo_registros` e `fiscal_notas_retornos`, três funções e um gatilho em `fiscal_arquivos` aplicados (desfazer: `supabase/sql/fiscal_veiculos_remessa_reverter.sql`, **apaga o que foi registrado à mão**). No ar desde 16/12.
