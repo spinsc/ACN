@@ -1,7 +1,7 @@
 // A triagem do PCP por prazo (Onda 1 do PLANO_PCP.md, itens 1.1, 1.2, 1.3 e 1.6, 15/12/2026), com OPs INVENTADAS (SEM_BANCO=1: nenhuma leitura vai ao banco; toda gravação barrada):
 // 1) as 8 colunas, a ordem (vencidas primeiro, depois por prazo, sem prazo e pausada no fim), o cliente sob a OP, o tempo no PCP em vermelho, o carro e o "sem chassi" só quando o carro já devia ter chegado;
 // 2) "Mais antigas no PCP" e o endereço (#/pcp?ordem=antigas), que sobrevive ao F5;
-// 3) os filtros novos (Pedem ação sem a pausada, Pausadas, Devolvidas, Envio direto) com a contagem e o endereço;
+// 3) os filtros novos (Pedem ação sem a pausada, Pausadas, O que voltou, Envio direto) com a contagem e o endereço;
 // 4) a barra "/" leva à busca e o número da OP abre com Enter;
 // 5) o motivo da espera pelo menu (PATCH com a conferência da etapa e a linha no histórico) e o "BOM por/em".
 // BASE=http://localhost:5198/ACN/ SEM_BANCO=1 NODE_PATH=<node_modules com puppeteer-core> node ferramentas/teste_enderecos/teste_pcp_fila.cjs [pasta das fotos]
@@ -113,13 +113,13 @@ async function abrirNoPcp(sufixo) {
     console.log('\n3) os filtros');
     await clicarChip(page, 'Por prazo');
     const rotulos = await chips(page);
-    confere('os filtros novos aparecem com contagem', ['Pedem ação', 'Devolvidas', 'Pausadas', 'Envio direto'].every(r => rotulos.some(x => x.startsWith(r))), rotulos);
+    confere('os filtros novos aparecem com contagem', ['Pedem ação', 'O que voltou', 'Pausadas', 'Envio direto'].every(r => rotulos.some(x => x.startsWith(r))), rotulos);
     confere('"Pedem ação" conta 5: a pausada e a "Devolvida PCP" (sem botão do PCP na linha) ficam de fora', rotulos.some(x => /^Pedem ação\s*5$/.test(x)), rotulos);
     await clicarChip(page, 'Pausadas'); await espera(400);
     confere('"Pausadas" mostra só a pausada', JSON.stringify(await linhas(page)) === JSON.stringify([OP_PAUSA.opl]), await linhas(page));
     confere('o endereço leva o filtro', /fila=pausadas/.test(page.url()), page.url());
-    await clicarChip(page, 'Devolvidas'); await espera(400);
-    confere('"Devolvidas" mostra só a que voltou', JSON.stringify(await linhas(page)) === JSON.stringify([OP_DEV.opl]), await linhas(page));
+    await clicarChip(page, 'O que voltou'); await espera(400);
+    confere('"O que voltou" mostra só a que voltou', JSON.stringify(await linhas(page)) === JSON.stringify([OP_DEV.opl]), await linhas(page));
     await clicarChip(page, 'Envio direto'); await espera(400);
     confere('"Envio direto" mostra só o envio', JSON.stringify(await linhas(page)) === JSON.stringify([OP_ENVIO.opl]), await linhas(page));
     await clicarChip(page, 'Pedem ação'); await espera(400);

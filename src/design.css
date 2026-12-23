@@ -1478,6 +1478,10 @@ html body .acn-b.acn-cfg-mais { align-self: flex-start; flex: 0 0 auto; }
 /* Onda 2 do Almoxarifado (15/12/2026): "Devolvida N×" e o motivo da última devolução na triagem do PCP */
 .acn-pcp-devolucao { margin-top: 4px; }
 .acn-pcp-devolucao-motivo { margin-top: 4px; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
+/* 4.4 (23/12/2026): "O que voltou" na triagem do PCP: o selo, há quanto tempo voltou e o que o Almoxarifado escreveu */
+.acn-pcp-voltou { margin-top: 4px; }
+.acn-pcp-voltou-idade { margin-left: 6px; font-size: 12px; white-space: nowrap; }
+.acn-pcp-voltou-motivo { margin-top: 4px; font-size: 12px; line-height: 1.35; overflow-wrap: anywhere; }
 /* Onda 1 do PCP (15/12/2026): o cliente sob a OP, a data em que o carro chega, o texto do Almoxarifado e as colunas de prazo e de tempo */
 .acn-pcp-cliente { margin-top: 2px; font-size: 12px; color: var(--acn-muted); overflow-wrap: anywhere; max-width: 210px; }
 .acn-pcp-carro { margin-top: 2px; font-size: 12px; }

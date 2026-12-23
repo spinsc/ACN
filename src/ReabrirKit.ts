@@ -37,9 +37,12 @@ export function erroDoMotivoDaReabertura(motivo: unknown): string {
   return String(motivo ?? '').trim().length < 5 ? 'Escreva o motivo (5 letras ou mais): o PCP lê por que o kit voltou.' : '';
 }
 
+/** O começo da observação que a reabertura grava na OP: é por ele que o PCP reconhece, na triagem, o kit que voltou (PcpVoltou.ts). */
+export const PREFIXO_DO_KIT_REABERTO = 'Kit reaberto por ';
+
 /** O que se grava na OP: volta à fila do Almoxarifado, o kit deixa de estar fechado e a observação diz quem reabriu e por quê. */
 export function patchDaReabertura({ nome, motivo, agora }: { nome: string; motivo: string; agora: string }): { status_geral: string; status_almox: null; obs_almox: string; data_kiting: string } {
-  return { status_geral: ETAPA_DEPOIS_DE_REABRIR, status_almox: null, obs_almox: `Kit reaberto por ${nome}: ${String(motivo).trim()}`, data_kiting: agora };
+  return { status_geral: ETAPA_DEPOIS_DE_REABRIR, status_almox: null, obs_almox: `${PREFIXO_DO_KIT_REABERTO}${nome}: ${String(motivo).trim()}`, data_kiting: agora };
 }
 
 /** O que o histórico da OP e o aviso ao PCP dizem. */
