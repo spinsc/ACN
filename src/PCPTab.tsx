@@ -31,7 +31,8 @@ import { idsQueMudaram, atualizarGuardadas, montarFila, type Guardadas } from '.
 import { situacaoDoPrazo } from './AlmoxFila';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { deveFocarABusca } from './AtalhoDaBusca';
-import { resumoPorOp, seloDaDevolucao, frasePcpVe, CARRO_NAO_CHEGOU, type LinhaDeDevolucao, type ResumoDaDevolucao } from './Devolucao';   // Onda 2 do Almoxarifado, 15/12/2026
+import { resumoPorOp, seloDaDevolucao, frasePcpVe, type LinhaDeDevolucao, type ResumoDaDevolucao } from './Devolucao';   // Onda 2 do Almoxarifado, 15/12/2026
+import { oQueVoltou, idadeDoRetorno, type CoisaQueVoltou } from './PcpVoltou';   // 4.4 (23/12/2026): "O que voltou"
 import { logChange, useUnreadMap } from './AuditSystem';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
 import { FabricacaoInternaEditor, gerarDemandasFabricacao, fabricacaoVazia, temFabricacao, sugerirFabricacao, itemVazio, SETORES_FABRICACAO } from './DemandaItens';
@@ -86,14 +87,51 @@ function PilulaAcao({ acao, textoAcao, textoAcomp }: { acao: number; textoAcao: 
   );
 }
 
+type IdadeDoRetorno = ReturnType<typeof idadeDoRetorno>;
+/** "voltou há 3 dias úteis", na cor da régua do "No PCP". */
+function IdadeQueVoltou({ idade }: { idade: IdadeDoRetorno }) {
+  if (!idade) return null;
+  return <span className={'acn-pcp-voltou-idade ' + (idade.tom === 'erro' ? 'acn-txt-erro' : idade.tom === 'atencao' ? 'acn-txt-atencao' : 'acn-fraco')} data-teste="voltou-idade">{idade.texto}</span>;
+}
+
 /** "Devolvida N×" e o motivo mais recente, na coluna de pendência da triagem. O motivo só aparece com a OP de volta ao PCP; depois que ela segue, fica só o selo com a contagem. */
-function DevolucaoDaOp({ resumo, mostrarMotivo }: { resumo?: ResumoDaDevolucao; mostrarMotivo: boolean }) {
+function DevolucaoDaOp({ resumo, mostrarMotivo, idade }: { resumo?: ResumoDaDevolucao; mostrarMotivo: boolean; idade?: IdadeDoRetorno }) {
   if (!resumo) return null;
   return (
     <div className="acn-pcp-devolucao" data-teste="devolucao-da-op">
       <Selo familia="erro" ponto={false} title={frasePcpVe(resumo)}>{seloDaDevolucao(resumo)}</Selo>
+      {mostrarMotivo && <IdadeQueVoltou idade={idade ?? null} />}
       {mostrarMotivo && <div className="acn-txt-erro acn-pcp-devolucao-motivo">{frasePcpVe(resumo)}</div>}
     </div>
+  );
+}
+
+/** O que o Almoxarifado mandou de volta (falta, pendência, kit reaberto, espera pelo PCP), com o motivo que ele escreveu e há quanto tempo voltou. */
+function RetornoDoAlmoxarifado({ c }: { c: CoisaQueVoltou }) {
+  return (
+    <div className="acn-pcp-voltou" data-teste={`voltou-${c.tipo}`}>
+      <Selo familia={c.familia} ponto={false}>{c.rotulo}</Selo>
+      <IdadeQueVoltou idade={idadeDoRetorno(c)} />
+      {c.motivo && <div className="acn-txt-erro acn-pcp-voltou-motivo">{c.motivo}</div>}
+    </div>
+  );
+}
+
+/**
+ * Tudo o que voltou para o PCP nesta OP, na coluna Situação (item 4.4, 23/12/2026): a devolução com o motivo e as marcas do Almoxarifado, cada uma com há quanto tempo voltou.
+ * A observação do Almoxarifado só aparece solta quando nenhuma das marcas já a diz (antes ela vinha sempre, em vermelho, sem dizer de quê).
+ */
+function QueVoltouNaLinha({ o, resumo }: { o: Opl; resumo?: ResumoDaDevolucao }) {
+  const coisas = oQueVoltou(o, resumo);
+  const devolvida = coisas.find((c) => c.tipo === 'devolvida');
+  const doAlmoxarifado = coisas.filter((c) => c.tipo !== 'devolvida');
+  const obsJaDita = doAlmoxarifado.some((c) => c.tipo === 'falta' || c.tipo === 'pendencia' || c.tipo === 'reaberto');
+  return (
+    <>
+      {o.obs_almox && !obsJaDita && <div className="acn-txt-erro acn-pcp-obs">{o.obs_almox}</div>}
+      <DevolucaoDaOp resumo={resumo} mostrarMotivo={!!devolvida} idade={devolvida ? idadeDoRetorno(devolvida) : null} />
+      {doAlmoxarifado.map((c) => <RetornoDoAlmoxarifado key={c.tipo} c={c} />)}
+    </>
   );
 }
 
@@ -885,7 +923,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     bomLiberada: o.status_bom === 'BOM Liberado',
     // Pedido do usuário em 16/11/2026: o recorte do meio do caminho (BOM liberada, kiting não) é "Configuradas"; "Prontas para a produção" é quando o botão de liberar já está aberto
     podeProducao: podeLiberar(o),
-    devolvida: devolucoes.has(String(o.id)),
+    voltou: oQueVoltou(o, devolucoes.get(String(o.id))).length > 0,   // 4.4: devolvida, falta, pendência, kit reaberto ou o Almoxarifado esperando o PCP
     envioDireto: isEnvioDireto(o),
   });
   const baseTriagem = filtrarOpls(naTriagem, busca, { catalogo: catalogoDasOps });
@@ -1068,9 +1106,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                         {textoDaBom(o) && <div className="acn-pcp-bom acn-fraco" data-teste="bom-por">{textoDaBom(o)}</div>}
                         <SeloDaEstrutura sinal={sinais.get(String(o.id))} />
                         {o.status_geral === 'Em Espera PCP' && doEstoque.sinais.get(String(o.id)) && (() => { const r = resumoDoSinalDeEstoque(doEstoque.sinais.get(String(o.id))!, 'Em Espera PCP'); return <div data-teste="sinal-estoque-pcp"><Selo familia="erro" ponto={false} title={r.title}>{r.texto}</Selo></div>; })()}
-                        {o.obs_almox && <div className="acn-txt-erro acn-pcp-obs">{o.obs_almox}</div>}
-                        <DevolucaoDaOp resumo={devolucoes.get(String(o.id))} mostrarMotivo={o.status_geral === 'Em Espera PCP' || o.status_geral === 'Devolvida PCP'
-                          || (o.status_geral === 'Kit OK - Aguardando PCP' && devolucoes.get(String(o.id))?.ultima.categoria === CARRO_NAO_CHEGOU)} />
+                        <QueVoltouNaLinha o={o} resumo={devolucoes.get(String(o.id))} />
                       </td>
                       <CelulaDoPrazo prazo={o.data_prevista_entrega} />
                       <CelulaNoPcp horas={horasNoPcp(o)} />

@@ -96,7 +96,7 @@ describe('o carro na linha', () => {
 });
 
 describe('os filtros', () => {
-  const base: SinaisDoPcp = { pausada: false, precisaDoPcp: false, semBom: false, statusGeral: 'Em Espera PCP', bomLiberada: false, podeProducao: false, devolvida: false, envioDireto: false };
+  const base: SinaisDoPcp = { pausada: false, precisaDoPcp: false, semBom: false, statusGeral: 'Em Espera PCP', bomLiberada: false, podeProducao: false, voltou: false, envioDireto: false };
   it('"Pedem ação" deixa a pausada de fora; "Pausadas" é o lugar dela', () => {
     expect(passaNoFiltroDoPcp('acao', { ...base, precisaDoPcp: true })).toBe(true);
     expect(passaNoFiltroDoPcp('acao', { ...base, precisaDoPcp: true, pausada: true })).toBe(false);
@@ -111,10 +111,11 @@ describe('os filtros', () => {
     expect(passaNoFiltroDoPcp('kiting', { ...base, statusGeral: 'Aguardando Almox' })).toBe(true);
     expect(passaNoFiltroDoPcp('producao', { ...base, podeProducao: true })).toBe(true);
   });
-  it('"Devolvidas" é a que voltou e ainda está no PCP; a que já seguiu não conta', () => {
-    expect(passaNoFiltroDoPcp('devolvidas', { ...base, devolvida: true })).toBe(true);
-    expect(passaNoFiltroDoPcp('devolvidas', { ...base, devolvida: true, statusGeral: 'Devolvida PCP' })).toBe(true);
-    expect(passaNoFiltroDoPcp('devolvidas', { ...base, devolvida: true, statusGeral: 'Aguardando Almox' })).toBe(false);
+  it('"O que voltou" deixa passar só quem tem algo que voltou (a conta de quem voltou é a do PcpVoltou)', () => {
+    expect(passaNoFiltroDoPcp('voltou', { ...base, voltou: true })).toBe(true);
+    expect(passaNoFiltroDoPcp('voltou', { ...base, voltou: true, statusGeral: 'Aguardando Almox' })).toBe(true);
+    expect(passaNoFiltroDoPcp('voltou', base)).toBe(false);
+    expect(passaNoFiltroDoPcp('devolvidas', { ...base, voltou: true })).toBe(false);   // o chip antigo saiu: um endereço velho vira o padrão
   });
   it('envio direto, todas e um filtro que não existe', () => {
     expect(passaNoFiltroDoPcp('envio', { ...base, envioDireto: true })).toBe(true);
@@ -122,7 +123,8 @@ describe('os filtros', () => {
     expect(passaNoFiltroDoPcp('qualquer', base)).toBe(false);
   });
   it('o endereço só aceita filtro e ordem que existem', () => {
-    expect(ehFiltroDoPcp('devolvidas')).toBe(true);
+    expect(ehFiltroDoPcp('voltou')).toBe(true);
+    expect(ehFiltroDoPcp('devolvidas')).toBe(false);
     expect(ehFiltroDoPcp('xyz')).toBe(false);
     expect(ehOrdemDoPcp('antigas')).toBe(true);
     expect(ehOrdemDoPcp('nova')).toBe(false);

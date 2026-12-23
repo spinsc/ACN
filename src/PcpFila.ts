@@ -108,7 +108,7 @@ export const FILTROS_DO_PCP = [
   { id: 'configuradas', rotulo: 'Configuradas', titulo: 'A BOM já está configurada e liberada, mas o kiting ainda não: dá para REVER BOM ou LIBERAR KITING' },
   { id: 'kiting', rotulo: 'Liberadas no kiting', titulo: 'O PCP já liberou o kiting e o Almoxarifado está separando o material' },
   { id: 'producao', rotulo: 'Prontas para a produção', titulo: 'O Almoxarifado concluiu o kit (100% ou com pendência aceita): dá para liberar a produção' },
-  { id: 'devolvidas', rotulo: 'Devolvidas', titulo: 'Voltaram ao PCP e ainda estão nele' },
+  { id: 'voltou', rotulo: 'O que voltou', titulo: 'O que voltou para o PCP olhar, com o motivo e há quanto tempo: OP devolvida, falta de material, liberada com pendência, kit reaberto e o que o Almoxarifado espera do PCP' },
   { id: 'comercial', rotulo: 'Aguardando o Comercial', titulo: 'O PCP devolveu ao Comercial e a OP ainda não voltou' },
   { id: 'pausadas', rotulo: 'Pausadas', titulo: 'O Comercial pausou: não dá para mexer até retomar' },
   { id: 'envio', rotulo: 'Envio direto', titulo: 'OPs de envio: o Almoxarifado separa e embala, não passam pela produção' },
@@ -127,7 +127,8 @@ export type SinaisDoPcp = {
   statusGeral: string | null | undefined;
   bomLiberada: boolean;
   podeProducao: boolean;
-  devolvida: boolean;
+  /** voltou alguma coisa para o PCP (PcpVoltou.oQueVoltou): devolvida, falta, pendência, kit reaberto ou espera do Almoxarifado pelo PCP */
+  voltou: boolean;
   envioDireto: boolean;
 };
 
@@ -139,7 +140,7 @@ export function passaNoFiltroDoPcp(filtro: string, s: SinaisDoPcp): boolean {
     case 'configuradas': return s.statusGeral === 'Em Espera PCP' && s.bomLiberada;
     case 'kiting': return s.statusGeral === 'Aguardando Almox';
     case 'producao': return s.podeProducao;
-    case 'devolvidas': return s.devolvida && (s.statusGeral === 'Em Espera PCP' || s.statusGeral === 'Devolvida PCP');
+    case 'voltou': return s.voltou;
     case 'comercial': return false;   // lista à parte: estão com o Comercial, fora da fila do PCP
     case 'acompanhando': return false;   // lista à parte (1.8): liberadas sem início e as que não passaram pelo PCP
     case 'pausadas': return s.pausada;

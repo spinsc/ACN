@@ -5,7 +5,7 @@
 // O centro de custo é obrigatório (um, ou vários em %); paga, a conta vira sozinha a despesa do centro. Regras em ContasAPagarAvulso.ts, gravação em ContasAPagarAvulsoDados.ts.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { mdiPlus, mdiTrashCanOutline, mdiContentSaveOutline, mdiPencil, mdiPowerPlugOffOutline, mdiPowerPlugOutline, mdiCalendarSync, mdiDivision } from '@mdi/js';
-import { Botao, Faixa, Selo } from './Interface';
+import { Botao, Faixa, Selo, Chips } from './Interface';
 import { CampoMoeda } from './CampoMoeda';
 import { confirmar, pedirTexto } from './Feedback';
 import { Janela } from './FiscalCadastrosTela';
@@ -18,12 +18,15 @@ import {
   FORM_FIXA_VAZIO, FORM_VAZIO, MAXIMO_DE_PARCELAS_DA_CONTA, MAXIMO_DO_ANEXO_MB, MOTIVO_MINIMO, ROTULO_DO_REFERENTE, TIPOS_DE_REFERENTE, centavosDoValor, erroDaConta,
   erroDaContaFixa, erroDoAnexo, formDaContaFixa, formDaContaGravada, lerPercentual, mesBR, parcelasDaConta, partesDoRateio, payloadDaConta, payloadDaContaFixa,
   pedeMotivoNaEdicao, percentuaisIguais, primeiroMesSugerido, rateioParaGravar, reaisDosCentavos, textoDoDia,
+  FILTROS_DAS_CONTAS, ROTULO_DA_VIGENCIA, linhaDoMesFaltando, passaNoFiltroDaConta, resumoDasAssinaturas, textoDaCobranca, valorMensalDaConta, vigenciaDaConta,
   type ContaFixa, type ContaGravada, type FormDaConta, type FormDaContaFixa, type ParteDigitada, type Referente,
 } from './ContasAPagarAvulso';
 import {
   enviarAnexoDaConta, gravarConta, gravarContaFixa, lerApoioDaConta, lerContasFixasDoBanco, type ApoioDaConta, type CentroParaEscolher,
 } from './ContasAPagarAvulsoDados';
 import type { ContasFixasLidas } from './ContasAPagarAvulso';
+import { lerCartoes } from './CartoesDados';
+import { nomeDoCartao, type Cartao } from './CartoesRegras';
 import type { Titulo } from './ContasAPagar';
 import type { UsuarioLogado } from './UsuarioLogado';
 
@@ -246,12 +249,15 @@ export function JanelaDasContasFixas({ hoje, currentUser, onClose, onMudou }: {
 }) {
   const [lidas, setLidas] = useState<{ lidas: ContasFixasLidas | null; erro: string } | null>(null);
   const [editando, setEditando] = useState<ContaFixa | 'nova' | null>(null);
+  const [filtro, setFiltro] = useState<string>('todas');
   const [aviso, setAviso] = useState('');
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const ler = useCallback(async () => { setLidas(null); setLidas(await lerContasFixasDoBanco()); }, []);
   useEffect(() => { void ler(); }, [ler]);
   const contas = lidas?.lidas?.contas ?? [];
+  const visiveis = contas.filter(c => passaNoFiltroDaConta(filtro, c));
+  const resumo = resumoDasAssinaturas(contas, hoje);
 
   const alternar = async (c: ContaFixa) => {
     if (ocupado) return;
@@ -266,7 +272,7 @@ export function JanelaDasContasFixas({ hoje, currentUser, onClose, onMudou }: {
     const r = await gravarContaFixa({ acao: c.ativo ? 'desativar' : 'reativar', id: c.id, atualizado_em: c.atualizado_em, motivo }, currentUser);
     setOcupado(false);
     if (!r.ok) { setErro(r.erro); if (r.reler) void ler(); return; }
-    const texto = c.ativo ? `Conta fixa ${c.numero} desativada.` : `Conta fixa ${c.numero} reativada.${r.gerados ? ' O título deste mês nasceu.' : ''}`;
+    const texto = c.ativo ? `Conta fixa ${c.numero} desativada.` : `Conta fixa ${c.numero} reativada.${r.gerados ? (c.cartao_id ? ' A linha deste mês nasceu na fatura.' : ' O título deste mês nasceu.') : ''}`;
     setAviso(texto); onMudou(texto); void ler();
   };
 
@@ -276,23 +282,30 @@ export function JanelaDasContasFixas({ hoje, currentUser, onClose, onMudou }: {
   }
   return (
     <Janela titulo="Contas fixas" onClose={onClose} rodape={<Botao onClick={onClose}>Fechar</Botao>}>
-      <div className="acn-ajuda">Aluguel, internet, contador: o que se paga todo mês. <strong>O título do mês nasce sozinho</strong> (no dia 1, de manhã; a conta nova já gera o do mês, se couber), com o vencimento no dia combinado. A conta que <strong>muda de valor</strong> (luz, água) nasce com o último valor confirmado e a marca "valor a confirmar": confirme o valor da conta que chegou antes de programar o pagamento.</div>
+      <div className="acn-ajuda">Aluguel, internet, contador: o que se paga todo mês. <strong>O título do mês nasce sozinho</strong> (no dia 1, de manhã; a conta nova já gera o do mês, se couber), com o vencimento no dia combinado. A conta que <strong>muda de valor</strong> (luz, água) nasce com o último valor confirmado e a marca "valor a confirmar": confirme o valor da conta que chegou antes de programar o pagamento. Marque uma conta como <strong>assinatura ou contrato</strong> para vê-la na visão Assinaturas; se ela é paga <strong>no cartão</strong>, em vez do título nasce, no dia da cobrança, a linha da fatura aberta.</div>
       {aviso && <Faixa tom="ok">{aviso}</Faixa>}
       {erro && <Faixa tom="erro">{erro}</Faixa>}
       {lidas?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>Não foi possível ler as contas fixas ({lidas.erro}).</Faixa>}
-      <div className="acn-fcad-barra"><Botao pequeno variante="primario" icone={mdiPlus} onClick={() => { setAviso(''); setErro(''); setEditando('nova'); }} disabled={!lidas || !!lidas.erro}>Nova conta fixa</Botao></div>
+      <div className="acn-fcad-barra">
+        <Chips rotulo="Mostrar" ativo={filtro} onChange={setFiltro} itens={FILTROS_DAS_CONTAS.map(x => ({ id: x.id, rotulo: `${x.rotulo} (${contas.filter(c => passaNoFiltroDaConta(x.id, c)).length})` }))} />
+        <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => { setAviso(''); setErro(''); setEditando('nova'); }} disabled={!lidas || !!lidas.erro}>Nova conta fixa</Botao>
+      </div>
+      {filtro !== 'contas' && resumo.vigentes > 0 && (
+        <div className="acn-ajuda" data-teste="resumo-das-assinaturas"><strong>{resumo.vigentes === 1 ? '1 assinatura vigente' : `${resumo.vigentes} assinaturas vigentes`}</strong>: {dinheiro(resumo.total)} por mês{resumo.porEmpresa.length > 1 ? ` (${resumo.porEmpresa.map(x => `${x.empresa} ${dinheiro(x.total)}`).join(' · ')})` : resumo.porEmpresa.length === 1 ? ` (${resumo.porEmpresa[0].empresa})` : ''}. O valor é o da última cobrança; a assinatura de valor que muda vale pelo mês anterior.</div>
+      )}
       <div className="acn-rolagem">
         <table className="acn-tabela acn-densa acn-cap-fixas">
           <thead><tr><th>Conta</th><th>A quem</th><th>Vence</th><th className="acn-dir">Valor</th><th>Centro de custo</th><th>Ações</th></tr></thead>
           <tbody>
-            {contas.map(c => (
+            {visiveis.map(c => (
               <tr key={c.id} data-conta-fixa={c.numero} className={c.ativo ? undefined : 'acn-cap-cancelado'}>
-                <td><strong>{c.numero}</strong> · {c.descricao} <Selo familia="neutro" ponto={false}>{rotuloDaEmpresa(c.empresa)}</Selo>{!c.ativo && <> <Selo familia="neutro" ponto={false}>Desativada</Selo></>}
+                <td><strong>{c.numero}</strong> · {c.descricao} <Selo familia="neutro" ponto={false}>{rotuloDaEmpresa(c.empresa)}</Selo>{c.assinatura && <> <Selo familia="info" ponto={false}>Assinatura</Selo> <Selo familia={vigenciaDaConta(c, hoje) === 'vigente' ? 'ok' : 'neutro'} ponto={false}>{ROTULO_DA_VIGENCIA[vigenciaDaConta(c, hoje)]}</Selo></>}{!c.ativo && <> <Selo familia="neutro" ponto={false}>Desativada</Selo></>}
                   {c.categoria && <div className="acn-fraco">{c.categoria}</div>}</td>
-                <td>{c.credor_nome}<div className="acn-fraco">{formatarDoc(c.credor_doc)}</div></td>
-                <td>{textoDoDia(c.dia_vencimento)}<div className="acn-fraco">desde {mesBR(c.inicio)}{c.fim ? ` até ${mesBR(c.fim)}` : ''}</div>
-                  <div className="acn-fraco" data-ultimo-mes="1">{c.ultimo ? <>último: {mesBR(c.ultimo.competencia)} · {c.ultimo.numero} · {c.ultimo.situacao === 'pago' ? 'pago' : c.ultimo.situacao === 'cancelado' ? 'cancelado' : c.ultimo.valor_a_confirmar ? <span className="acn-txt-erro">valor a confirmar</span> : 'a pagar'}</> : 'ainda nenhum título'}</div></td>
-                <td className="acn-dir acn-num acn-nowrap">{dinheiro(c.valor)}{c.valor_muda && <div className="acn-fraco">muda todo mês</div>}</td>
+                <td>{c.credor_nome}<div className="acn-fraco">{formatarDoc(c.credor_doc)}</div>{c.cartao_id && <div className="acn-fraco">no cartão {c.cartao}{c.cartao_final4 ? ` (final ${c.cartao_final4})` : ''}{c.cartao_ativo ? '' : ' · cartão desativado: a linha não nasce'}</div>}</td>
+                <td>{c.cartao_id ? textoDaCobranca(c.dia_vencimento) : textoDoDia(c.dia_vencimento)}<div className="acn-fraco">desde {mesBR(c.inicio)}{c.fim ? ` até ${mesBR(c.fim)}` : ''}</div>
+                  <div className="acn-fraco" data-ultimo-mes="1">{c.cartao_id ? (c.ultimo_cartao ? <>{c.ultimo_cartao.tirada ? `linha de ${mesBR(c.ultimo_cartao.mes)} tirada da fatura` : `linha de ${mesBR(c.ultimo_cartao.mes)}: ${dinheiro(c.ultimo_cartao.valor)}`}</> : 'ainda nenhuma linha na fatura') : c.ultimo ? <>último: {mesBR(c.ultimo.competencia)} · {c.ultimo.numero} · {c.ultimo.situacao === 'pago' ? 'pago' : c.ultimo.situacao === 'cancelado' ? 'cancelado' : c.ultimo.valor_a_confirmar ? <span className="acn-txt-erro">valor a confirmar</span> : 'a pagar'}</> : 'ainda nenhum título'}</div>
+                  {linhaDoMesFaltando(c, hoje) && <div data-teste="linha-faltando"><Selo familia="atencao" ponto={false}>A linha de {mesBR(hoje.slice(0, 7) + '-01')} não nasceu</Selo><div className="acn-fraco">Veja se a fatura já fechou ou se o cartão está ativo; se a cobrança veio, lance o gasto à mão.</div></div>}</td>
+                <td className="acn-dir acn-num acn-nowrap">{dinheiro(valorMensalDaConta(c))}{c.valor_muda && <div className="acn-fraco">muda todo mês</div>}</td>
                 <td>{c.rateio.map(r => <div key={r.centro_custo_id}>{textoDoCentro(r)}{c.rateio.length > 1 ? ` · ${String(r.percentual).replace('.', ',')}%` : ''}</div>)}</td>
                 <td><div className="acn-fcad-acoes">
                   <Botao pequeno icone={mdiPencil} onClick={() => { setAviso(''); setErro(''); setEditando(c); }} disabled={ocupado}>Editar</Botao>
@@ -300,7 +313,7 @@ export function JanelaDasContasFixas({ hoje, currentUser, onClose, onMudou }: {
                 </div></td>
               </tr>
             ))}
-            {!contas.length && <tr><td colSpan={6} className="acn-centro acn-fraco">{!lidas ? 'Lendo as contas fixas…' : lidas.erro ? 'As contas fixas não foram lidas.' : 'Nenhuma conta fixa cadastrada.'}</td></tr>}
+            {!visiveis.length && <tr><td colSpan={6} className="acn-centro acn-fraco">{!lidas ? 'Lendo as contas fixas…' : lidas.erro ? 'As contas fixas não foram lidas.' : contas.length ? 'Nenhuma conta neste filtro.' : 'Nenhuma conta fixa cadastrada.'}</td></tr>}
           </tbody>
         </table>
       </div>
@@ -314,22 +327,26 @@ function FormDaFixa({ original, hoje, currentUser, onVoltar, onGravado }: {
   const [f, setF] = useState<FormDaContaFixa>(() => (original ? formDaContaFixa(original) : { ...FORM_FIXA_VAZIO }));
   const [inicioManual, setInicioManual] = useState(!!original);
   const [apoio, setApoio] = useState<ApoioDaConta | null>(null);
+  const [cartoes, setCartoes] = useState<Cartao[]>([]);
+  const [erroCartoes, setErroCartoes] = useState('');
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
-  const ler = useCallback(async () => { setApoio(null); setApoio(await lerApoioDaConta()); }, []);
+  const ler = useCallback(async () => { setApoio(null); const [a, k] = await Promise.all([lerApoioDaConta(), lerCartoes()]); setErroCartoes(k.erro); if (!k.erro) setCartoes(k.cartoes); setApoio(a); }, []);
   useEffect(() => { void ler(); }, [ler]);
   const muda = (p: Partial<FormDaContaFixa>) => setF(x => ({ ...x, ...p }));
+  const escolherCartao = (id: string) => { const c = cartoes.find(x => x.id === id); muda(c ? { cartao_id: c.id, empresa: c.empresa } : { cartao_id: '' }); };
   const mudaDia = (dia: string) => muda(inicioManual || !/^\d{1,2}$/.test(dia) ? { dia } : { dia, inicio: primeiroMesSugerido(Number(dia), hoje) });
   const gravar = async () => {
     if (ocupado) return;
     if (apoio?.erro || !apoio) { setErro(apoio?.erro || 'Espere ler os centros de custo.'); return; }
-    const e = erroDaContaFixa(f, hoje);
+    if (f.cartao_id && erroCartoes) { setErro(`Não foi possível ler os cartões (${erroCartoes}). Tente de novo.`); return; }
+    const e = erroDaContaFixa(f, hoje, cartoes);
     if (e) { setErro(e); return; }
     setErro(''); setOcupado(true);
     const r = await gravarContaFixa(payloadDaContaFixa(f, original), currentUser);
     setOcupado(false);
     if (!r.ok) { setErro(r.erro); return; }
-    onGravado(`${original ? `Conta fixa ${r.numero} atualizada (vale para os próximos meses).` : `Conta fixa ${r.numero} criada.`}${r.gerados ? ' O título deste mês nasceu.' : ''}`);
+    onGravado(`${original ? `Conta fixa ${r.numero} atualizada (vale para os próximos meses).` : `Conta fixa ${r.numero} criada.`}${r.gerados ? (f.cartao_id ? ' A linha deste mês nasceu na fatura.' : ' O título deste mês nasceu.') : ''}`);
   };
   return (
     <Janela titulo={original ? `Editar a conta fixa ${original.numero}` : 'Nova conta fixa'} onClose={onVoltar}
@@ -337,7 +354,8 @@ function FormDaFixa({ original, hoje, currentUser, onVoltar, onGravado }: {
       {original && <div className="acn-ajuda">A mudança vale para os próximos meses; o título que já nasceu se corrige nele, nas Contas a pagar.</div>}
       {apoio?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>{apoio.erro}</Faixa>}
       {erro && <Faixa tom="erro">{erro}</Faixa>}
-      <EscolhaDeEmpresa rotulo="Empresa que paga *" valor={(f.empresa as CodigoDeEmpresa | null)} onChange={v => muda({ empresa: v })} desabilitado={ocupado} />
+      {erroCartoes && <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>Não foi possível ler os cartões: {erroCartoes}</Faixa>}
+      <EscolhaDeEmpresa rotulo="Empresa que paga *" valor={(f.empresa as CodigoDeEmpresa | null)} onChange={v => muda({ empresa: v })} desabilitado={ocupado || !!f.cartao_id} />
       <div className="acn-fcad-grade">
         <div className="acn-fcad-campo"><label className="acn-label" htmlFor="cfx-desc">Descrição *</label>
           <input id="cfx-desc" className="acn-input" value={f.descricao} onChange={e => muda({ descricao: e.target.value })} placeholder="Aluguel do galpão, internet, contador…" /></div>
@@ -349,7 +367,7 @@ function FormDaFixa({ original, hoje, currentUser, onVoltar, onGravado }: {
           </select></div>
         <div className="acn-fcad-campo"><label className="acn-label" htmlFor="cfx-valor">{f.valor_muda ? 'Valor de partida *' : 'Valor do mês *'}</label>
           <CampoMoeda id="cfx-valor" className="acn-input acn-cap-valor" value={f.valor} onChange={(v: string) => muda({ valor: v })} /></div>
-        <div className="acn-fcad-campo"><label className="acn-label" htmlFor="cfx-dia">Dia do vencimento *</label>
+        <div className="acn-fcad-campo"><label className="acn-label" htmlFor="cfx-dia">{f.cartao_id ? 'Dia da cobrança no cartão *' : 'Dia do vencimento *'}</label>
           <input id="cfx-dia" className="acn-input" inputMode="numeric" value={f.dia} onChange={e => mudaDia(e.target.value.replace(/\D/g, '').slice(0, 2))} placeholder="1 a 31" /></div>
         <div className="acn-fcad-campo"><label className="acn-label" htmlFor="cfx-ini">Primeiro mês *</label>
           <input id="cfx-ini" className="acn-input" type="month" min="2026-12" value={f.inicio} onChange={e => { setInicioManual(true); muda({ inicio: e.target.value }); }} /></div>
@@ -357,7 +375,17 @@ function FormDaFixa({ original, hoje, currentUser, onVoltar, onGravado }: {
           <input id="cfx-fim" className="acn-input" type="month" value={f.fim} onChange={e => muda({ fim: e.target.value })} /></div>
       </div>
       <label className={'acn-sac-opcao' + (f.valor_muda ? ' on' : '')}><input type="checkbox" checked={f.valor_muda} onChange={e => muda({ valor_muda: e.target.checked })} />
-        O valor muda todo mês (luz, água, telefone): o título nasce com o último valor confirmado e "valor a confirmar"</label>
+        O valor muda todo mês (luz, água, telefone, assinatura em dólar): {f.cartao_id ? 'a linha da fatura nasce com o valor da linha do mês anterior' : 'o título nasce com o último valor confirmado e "valor a confirmar"'}</label>
+      <label className={'acn-sac-opcao' + (f.assinatura ? ' on' : '')}><input type="checkbox" checked={f.assinatura} onChange={e => muda(e.target.checked ? { assinatura: true } : { assinatura: false, cartao_id: '' })} />
+        É uma assinatura ou contrato (aparece na visão Assinaturas, com o valor mensal e se está vigente)</label>
+      {f.assinatura && (
+        <div className="acn-fcad-campo"><label className="acn-label" htmlFor="cfx-cartao">Como é paga</label>
+          <select id="cfx-cartao" className="acn-input" value={f.cartao_id} onChange={e => escolherCartao(e.target.value)} disabled={ocupado}>
+            <option value="">Boleto, Pix ou depósito (nasce o título do mês)</option>
+            {cartoes.filter(c => c.ativo || c.id === f.cartao_id).map(c => <option key={c.id} value={c.id}>No cartão {nomeDoCartao(c)}</option>)}
+          </select></div>
+      )}
+      {f.cartao_id && <div className="acn-ajuda" data-teste="ajuda-do-cartao">Todo mês, no <strong>dia da cobrança</strong>, nasce a linha na fatura aberta do cartão, com o valor combinado, e o Financeiro confere com o PDF do banco ao fechar a fatura (a aba Cartões tem <strong>Corrigir valor</strong>). Não nasce título: o título é o da fatura. A linha que você tirar da fatura não nasce de novo. A empresa que paga é a do cartão.</div>}
       <CamposDoRateio apoio={apoio} dividir={f.dividir} partes={f.partes} centavos={centavosDoValor(f.valor)} prefixo="cfx" onDividir={v => muda({ dividir: v })} onPartes={p => muda({ partes: p })} />
       <div className="acn-fcad-grade"><CampoDoReferente valor={f.referente} onChange={v => muda({ referente: v })} /></div>
     </Janela>

@@ -64,6 +64,8 @@ export const nomeDoMes = (fatura_mes: string) => {
 export type LancamentoDoCartao = {
   id: string; pedido_id: string; numero_pedido: string; pedido_fora: boolean; estorno: boolean; descricao: string; fornecedor: string; cartao_id: string; mercado_livre: boolean; parcelas: number; dia_compra: string;
   empresa: string; empresa_compra: string; valor: number | null; parcelas_valores: number[]; faturas: Parcela[];
+  /** 23/12/2026: a linha que uma assinatura no cartão gerou sozinha (vazio = lançada por uma pessoa ou pelo pedido). */
+  conta_fixa_id: string;
 };
 export type ItemDaFatura = { lancamento: LancamentoDoCartao; parcela: Parcela; valor: number | null };
 export type Fatura = { cartao_id: string; fatura_mes: string; vencimento: string; itens: ItemDaFatura[]; total: number; semValor: number };
@@ -134,3 +136,100 @@ export const FRASE_DO_ERRO_DO_CARTAO: Record<string, string> = {
   CC009: 'O pedido não diz a empresa que comprou.', CC010: 'O lançamento mudou enquanto a tela estava aberta. Leia de novo.',
   CC011: 'Escolha o centro de custo (um, ou vários em porcentagem que somem 100).',
 };
+
+// ── Estorno esperado (23/12/2026, item 6 dos pedidos do Financeiro; banco em supabase/sql/cartoes_estorno_assinatura.sql) ──
+// O Financeiro anota que um estorno é esperado (valor, dia da compra, data) e depois LIGA a linha de crédito que veio na fatura.
+export type SituacaoGravadaDoEstorno = 'esperado' | 'recebido' | 'cancelado';
+export type EstornoEsperado = {
+  id: string; numero: string; cartao_id: string; empresa: string; pagamento_id: string; descricao: string; fornecedor: string; dia_compra: string; fatura_ref: string;
+  valor: number; data_esperada: string; situacao: SituacaoGravadaDoEstorno; credito_id: string; valor_recebido: number | null; recebido_em: string;
+  cancelado_motivo: string; atualizado_em: string; historico: { em: string; por: string; acao: string; texto: string }[];
+};
+
+/** Quantas faturas do banco precisam fechar, depois da fatura da compra, para o estorno que não veio ficar vermelho (escolha do Matheus, 23/12/2026). */
+export const FATURAS_PARA_FICAR_VERMELHO = 2;
+
+const somarMesesDaFatura = (primeiroDia: string, n: number): string => iso(+primeiroDia.slice(0, 4), +primeiroDia.slice(5, 7) - 1 + n, 1);
+
+/** Quantas faturas (do banco, pelo dia do fechamento) já fecharam depois da fatura de referência. */
+export function faturasQueFecharamDepois(faturaRef: string, fechamento: number, hoje: string): number {
+  if (!/^\d{4}-\d{2}-01$/.test(faturaRef)) return 0;
+  let n = 0;
+  for (let i = 1; i <= 36; i++) {
+    if (diaDoFechamento(somarMesesDaFatura(faturaRef, i), fechamento) > hoje) break;
+    n++;
+  }
+  return n;
+}
+
+export type SituacaoDoEstorno = { chave: 'esperando' | 'passou_da_data' | 'nao_veio' | 'veio' | 'veio_diferente' | 'cancelado'; rotulo: string; tom: 'neutro' | 'atencao' | 'erro' | 'ok'; pedeAcao: boolean };
+/** Como o estorno aparece: vermelho só quando passaram 2 faturas sem ele; âmbar quando passou a data que o Financeiro esperava. */
+export function situacaoDoEstorno(e: Pick<EstornoEsperado, 'situacao' | 'fatura_ref' | 'data_esperada' | 'valor' | 'valor_recebido'>, fechamento: number, hoje: string): SituacaoDoEstorno {
+  if (e.situacao === 'cancelado') return { chave: 'cancelado', rotulo: 'Cancelado', tom: 'neutro', pedeAcao: false };
+  if (e.situacao === 'recebido') {
+    const diferente = e.valor_recebido != null && Math.round(e.valor_recebido * 100) !== Math.round(e.valor * 100);
+    return diferente ? { chave: 'veio_diferente', rotulo: 'Veio com outro valor', tom: 'atencao', pedeAcao: false } : { chave: 'veio', rotulo: 'Veio', tom: 'ok', pedeAcao: false };
+  }
+  const depois = faturasQueFecharamDepois(e.fatura_ref, fechamento, hoje);
+  if (depois >= FATURAS_PARA_FICAR_VERMELHO) return { chave: 'nao_veio', rotulo: `Não veio em ${depois} faturas`, tom: 'erro', pedeAcao: true };
+  if (e.data_esperada && e.data_esperada < hoje) return { chave: 'passou_da_data', rotulo: 'Passou da data esperada', tom: 'atencao', pedeAcao: false };
+  return { chave: 'esperando', rotulo: 'Esperando', tom: 'neutro', pedeAcao: false };
+}
+
+/** As linhas de estorno do MESMO cartão que ainda não estão ligadas a nenhum estorno esperado; a de valor igual vem primeiro. */
+export function creditosParaLigar(e: Pick<EstornoEsperado, 'cartao_id' | 'valor'>, lancamentos: LancamentoDoCartao[], ligados: ReadonlySet<string>): { lancamento: LancamentoDoCartao; igual: boolean }[] {
+  const alvo = Math.round(e.valor * 100);
+  return lancamentos
+    .filter(l => l.estorno && l.cartao_id === e.cartao_id && !ligados.has(l.id) && l.valor != null)
+    .map(l => ({ lancamento: l, igual: Math.abs(Math.round((l.valor as number) * 100)) === alvo }))
+    .sort((a, b) => Number(b.igual) - Number(a.igual) || b.lancamento.dia_compra.localeCompare(a.lancamento.dia_compra));
+}
+
+export const FILTROS_DOS_ESTORNOS = [
+  { id: 'abertos', rotulo: 'Esperando' }, { id: 'vermelhos', rotulo: 'Não vieram' }, { id: 'recebidos', rotulo: 'Vieram' }, { id: 'cancelados', rotulo: 'Cancelados' }, { id: 'todos', rotulo: 'Todos' },
+] as const;
+export type FiltroDosEstornos = typeof FILTROS_DOS_ESTORNOS[number]['id'];
+export const filtroDosEstornosValido = (v: string): boolean => FILTROS_DOS_ESTORNOS.some(f => f.id === v);
+export function passaNoFiltroDoEstorno(filtro: FiltroDosEstornos, e: Pick<EstornoEsperado, 'situacao'>, s: SituacaoDoEstorno): boolean {
+  switch (filtro) {
+    case 'abertos': return e.situacao === 'esperado';
+    case 'vermelhos': return s.chave === 'nao_veio';
+    case 'recebidos': return e.situacao === 'recebido';
+    case 'cancelados': return e.situacao === 'cancelado';
+    default: return true;
+  }
+}
+
+/** O que a pessoa preenche para anotar um estorno esperado. */
+export type FormDoEstorno = { cartao_id: string; pagamento_id: string; descricao: string; fornecedor: string; dia_compra: string; valor: string; data_esperada: string };
+export const FORM_DO_ESTORNO_VAZIO: FormDoEstorno = { cartao_id: '', pagamento_id: '', descricao: '', fornecedor: '', dia_compra: '', valor: '', data_esperada: '' };
+/** Parte da compra que já está na fatura: o cartão, o dia, a descrição e o valor vêm dela (o estorno pode ser de parte do valor: a pessoa ajusta). */
+export function formDoEstornoDaCompra(l: LancamentoDoCartao): FormDoEstorno {
+  return {
+    cartao_id: l.cartao_id, pagamento_id: l.id, descricao: l.descricao || (l.numero_pedido ? `Pedido ${l.numero_pedido}` : l.fornecedor), fornecedor: l.fornecedor,
+    dia_compra: l.dia_compra, valor: l.valor != null && l.valor > 0 ? String(l.valor) : '', data_esperada: '',
+  };
+}
+export function formDoEstornoGravado(e: EstornoEsperado): FormDoEstorno {
+  return { cartao_id: e.cartao_id, pagamento_id: e.pagamento_id, descricao: e.descricao, fornecedor: e.fornecedor, dia_compra: e.dia_compra, valor: e.valor.toFixed(2), data_esperada: e.data_esperada };
+}
+/** As mesmas recusas do banco (CE004 a CE008), ditas antes de mandar. Vazio = pode mandar. */
+export function erroDoEstorno(f: FormDoEstorno, hoje: string): string {
+  if (!f.cartao_id) return 'Escolha o cartão em que a compra foi feita.';
+  if (f.descricao.trim().length < 3) return 'Escreva de que compra é o estorno (3 letras ou mais).';
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.dia_compra) || f.dia_compra > hoje || f.dia_compra < '2025-01-01') return 'Diga o dia da compra no cartão (não pode ser no futuro).';
+  const v = Number(f.valor);
+  if (!(v > 0) || Math.round(v * 100) / 100 !== v || v > 99999999) return 'Diga o valor do estorno esperado (maior que zero, com até dois centavos).';
+  if (f.data_esperada && f.data_esperada < f.dia_compra) return 'A data esperada não pode vir antes da compra.';
+  return '';
+}
+/** O que vai ao banco (`esperar` e `editar` levam os mesmos campos; o banco ignora o que não usa). */
+export function payloadDoEstorno(f: FormDoEstorno): Record<string, unknown> {
+  return { cartao_id: f.cartao_id, pagamento_id: f.pagamento_id, descricao: f.descricao.trim(), fornecedor: f.fornecedor.trim(), dia_compra: f.dia_compra, valor: f.valor, data_esperada: f.data_esperada };
+}
+
+/** Os códigos (CE001 a CE016, CA010) já vêm do banco em português: a tela mostra a frase dele. Estes pedem ler a tela de novo. */
+export const CODIGOS_DO_ESTORNO_QUE_PEDEM_RELER = ['CE002', 'CE003', 'CE011', 'CE012', 'CE013', 'CE016', 'CC010', 'CC020', 'CC030'];
+export const ehErroDeEstornoOuAssinatura = (code: string | null | undefined): boolean => /^(CE|CA)\d{3}$/.test(String(code || ''));
+/** Corrigir o valor da linha da assinatura: além dos CE e CA, o banco usa CC006 (valor), CC010 (linha tirada), CC020 (fatura fechada) e CC030 (o valor mudou depois que a tela o leu), todos já em português. */
+export const ehErroDaLinhaDaAssinatura = (code: string | null | undefined): boolean => ehErroDeEstornoOuAssinatura(code) || ['CC006', 'CC010', 'CC020', 'CC030'].includes(String(code || ''));

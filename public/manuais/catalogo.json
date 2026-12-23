@@ -441,10 +441,14 @@
     "id": "financeiro",
     "setor": "Financeiro",
     "titulo": "Manual do Financeiro",
-    "descricao": "Para quem cuida do Financeiro: contas a pagar (conta bancária, programar, aprovar, dar baixa com comprovante, conta sem nota, contas fixas e previsão dos pedidos), pendências, pagamentos de terceiros, conciliação bancária, cartões de crédito, Mercado Livre, centros de custo, notas de entrada, demandas e tarefas.",
+    "descricao": "Para quem cuida do Financeiro: contas a pagar (conta bancária, programar, aprovar, dar baixa com comprovante, conta sem nota, contas fixas e assinaturas, e previsão dos pedidos), pendências, pagamentos de terceiros, conciliação bancária, cartões de crédito (faturas e estornos esperados), Mercado Livre, centros de custo, notas de entrada, demandas e tarefas.",
     "ordem": 7,
-    "atualizadoEm": "2026-12-17",
+    "atualizadoEm": "2026-12-23",
     "mudancas": [
+      {
+        "data": "2026-12-23",
+        "texto": "Cartões: lista Estornos esperados (anotar o que o fornecedor vai devolver, ligar à linha de crédito da fatura, vermelho se não vier em 2 faturas) e Corrigir valor na linha que uma assinatura gerou. Contas fixas: caixa É uma assinatura ou contrato, pagamento no cartão (nasce a linha na fatura em vez do título) e a visão Assinaturas com o valor mensal e a vigência. Sem foto nova."
+      },
       {
         "data": "2026-12-17",
         "texto": "Aba nova Mercado Livre (no Financeiro e no Compras): as compras sem a nota do vendedor, ligar ou trazer a nota, justificar a falta dela e juntar o que foi cobrado de uma vez. A caixa Compra no Mercado Livre passa a valer em qualquer forma de pagamento. Sem foto nova."

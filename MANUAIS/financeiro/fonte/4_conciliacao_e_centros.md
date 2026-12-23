@@ -48,6 +48,13 @@
 - **O PDF não bate?** Use **Lançar diferença** na própria fatura (anuidade, juros, IOF, compra que ninguém lançou) ou, no tipo **Estorno ou crédito**, o que o banco devolveu. O título é sempre a soma das linhas.
 - **Errou depois de fechar?** Cancele o título nas Contas a pagar (só antes de programar): a fatura volta a ficar aberta e se fecha de novo.
 
+**Estorno que o fornecedor vai devolver:** abaixo das faturas fica a lista **Estornos esperados**. Clique em **Esperar um estorno** (ou em **Esperar estorno** na linha da compra, que já traz o cartão, o dia, a descrição e o valor) e informe o valor e, se souber, a data em que espera o dinheiro. Quando o crédito aparecer na fatura, lance-o (**Lançar gasto no cartão**, tipo **Estorno ou crédito**) e clique em **Ligar à linha da fatura…**: o sistema já marca a linha de valor igual. Se o valor for diferente, liga mesmo assim e avisa a diferença para você cobrar o fornecedor.
+
+- **Vermelho:** o estorno que **não veio em 2 faturas** do banco depois da fatura da compra. A faixa no alto da lista avisa; cobre o fornecedor ou cancele com o motivo. **Âmbar:** já passou a data que você esperava, mas ainda não deu 2 faturas.
+- **Corrigir** muda valor, data e texto (o cartão e o dia da compra ficam). **Cancelar…** e **Desligar…** pedem o motivo. Os filtros **Esperando**, **Não vieram**, **Vieram**, **Cancelados** e **Todos** mostram cada grupo. Nada se apaga.
+
+**Assinatura paga no cartão:** cadastre em Contas a pagar › **Contas fixas** (veja lá) e, em **Como é paga**, escolha o cartão. Todo mês, no **dia da cobrança**, nasce a linha na fatura aberta, com o selo **Assinatura**: com o valor combinado ou, se a assinatura é de valor que muda (dólar, por exemplo), com o da linha do mês anterior. O banco cobrou outro valor? Na linha, clique em **Corrigir valor** e ponha o do PDF (só com a fatura aberta; o mês seguinte já nasce com ele, se a assinatura é de valor que muda). A linha que você **tirar** da fatura não nasce de novo naquele mês. Se duas pessoas corrigirem a mesma linha, a segunda recebe o aviso de que o valor mudou e precisa ler a tela de novo. Mudou a forma de pagamento da assinatura no meio do mês (de boleto para cartão, ou o contrário)? Naquele mês vale o que já nasceu: a linha e o título nunca nascem juntos.
+
 **Centro de custo:** todo gasto lançado à mão pede o centro (um, ou vários em porcentagem). Ele vira despesa do centro quando a fatura é paga; não lance de novo no centro.
 
 **A nota da compra no cartão:** quando a nota está ligada ao pedido pago no cartão, o título dela sai das Contas a pagar sozinho (e volta se a forma de pagamento for corrigida). Nota sem pedido: abra o título e use **Está no cartão**.
