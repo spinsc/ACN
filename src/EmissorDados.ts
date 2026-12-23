@@ -3,25 +3,36 @@
 // Leitura recusada devolve `erro`, nunca "nenhuma nota": a tela diz que não conseguiu ler.
 import { bancoFiscal as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
-import { fraseDoErroDoEmissor, fraseDaLeitura, nomeDoArquivoDaNota, type EmpresaDoEmissor, type DocDoEmissor, type RespostaDaLeitura } from './EmissorRegras';
+import { fraseDoErroDoEmissor, fraseDaLeitura, nomeDoArquivoDaNota, type EmpresaDoEmissor, type DocDoEmissor, type RespostaDaLeitura, type CanceladaTrazida } from './EmissorRegras';
 
 const falha = (e: unknown): string => fraseDoErroDoEmissor(e).texto;
 
 const COLUNAS_DA_EMPRESA = 'empresa, ambiente, receber, ciencia_automatica, versao_lida, ultima_leitura_em, ultima_leitura_ok, ultima_leitura_erro, ultima_leitura_resumo, rodando_desde, certificado_valido_ate, atualizado_em';
-const COLUNAS_DA_ESPERA = 'id, empresa, ambiente, chave, situacao, manifestacao, estado, xml_em, ciencia_em, ciencia_definitiva, ciencia_erro, xml_erro';
+const COLUNAS_DA_ESPERA = 'id, empresa, ambiente, chave, situacao, manifestacao, estado, xml_em, ciencia_em, ciencia_definitiva, ciencia_erro, ciencia_tentativas, xml_erro, xml_tentativas';
 
-export type EmissorLida = { empresas: EmpresaDoEmissor[]; docs: DocDoEmissor[]; erro: string | null };
+export type EmissorLida = { empresas: EmpresaDoEmissor[]; docs: DocDoEmissor[]; erro: string | null; canceladasTrazidas: CanceladaTrazida[]; erroDasCanceladas: string | null };
+
+/** A espera que a tela lê (o que ainda não foi trazido) só olha os últimos 150 dias: a tabela cresce com cancelada, de outro destinatário e nota de teste, que nunca saem; sem o limite a leitura de todo minuto cresceria junto (revisão de 23/12/2026). */
+const DIAS_DA_ESPERA_NA_TELA = 150;
+const DIAS_DAS_CANCELADAS_NA_TELA = 120;
+const diasAtras = (n: number) => new Date(Date.now() - n * 86400000).toISOString();
 
 /** A configuração de cada empresa e a espera das notas que ainda não foram levadas para as notas de entrada. */
 export async function lerEmissor(): Promise<EmissorLida> {
   try {
-    const [cfg, docs] = await Promise.all([
+    const [cfg, docs, canc] = await Promise.all([
       supabase.from('emissor_empresas').select(COLUNAS_DA_EMPRESA).order('empresa'),
-      lerPaginado<DocDoEmissor>(() => supabase.from('emissor_documentos').select(COLUNAS_DA_ESPERA).is('trazida_em', null).order('id') as never),
+      lerPaginado<DocDoEmissor>(() => supabase.from('emissor_documentos').select(COLUNAS_DA_ESPERA).is('trazida_em', null).gte('recebida_em', diasAtras(DIAS_DA_ESPERA_NA_TELA)).order('id') as never),
+      // as já guardadas que o fornecedor cancelou depois (poucas): a leitura que falha NÃO vira "nenhuma cancelada"
+      supabase.from('emissor_documentos').select('empresa, chave, emitente_nome, cancelada_em').not('trazida_em', 'is', null).eq('situacao', 'cancelada')
+        .gte('cancelada_em', diasAtras(DIAS_DAS_CANCELADAS_NA_TELA)).order('cancelada_em', { ascending: false }).limit(20),
     ]);
-    if (cfg.error) return { empresas: [], docs: [], erro: falha(cfg.error) };
-    return { empresas: (cfg.data || []) as unknown as EmpresaDoEmissor[], docs, erro: null };
-  } catch (e) { return { empresas: [], docs: [], erro: falha(e) }; }
+    if (cfg.error) return { empresas: [], docs: [], erro: falha(cfg.error), canceladasTrazidas: [], erroDasCanceladas: null };
+    return {
+      empresas: (cfg.data || []) as unknown as EmpresaDoEmissor[], docs, erro: null,
+      canceladasTrazidas: canc.error ? [] : ((canc.data || []) as unknown as CanceladaTrazida[]), erroDasCanceladas: canc.error ? falha(canc.error) : null,
+    };
+  } catch (e) { return { empresas: [], docs: [], erro: falha(e), canceladasTrazidas: [], erroDasCanceladas: null }; }
 }
 
 export type XmlDoEmissor = { chave: string; xml: string };
@@ -56,6 +67,13 @@ export async function configurarEmpresa(empresa: EmpresaDoEmissor, mudancas: { r
   const { error } = await supabase.rpc('emissor_empresa_gravar', { p: { empresa: empresa.empresa, atualizado_em: empresa.atualizado_em, ...mudancas } });
   if (error) { const f = fraseDoErroDoEmissor(error); return { ok: false, erro: f.texto, reler: f.reler }; }
   return { ok: true, erro: '', reler: false };
+}
+
+/** O Admin devolve a tentativa às notas que desistiram (ciência esgotada ou recusada, XML esgotado) para a próxima rodada tentar de novo. Devolve quantas foram reabertas. */
+export async function reabrirNotas(empresa: string): Promise<{ ok: boolean; erro: string; reabertas: number }> {
+  const { data, error } = await supabase.rpc('emissor_reabrir', { p_empresa: empresa });
+  if (error) return { ok: false, erro: falha(error), reabertas: 0 };
+  return { ok: true, erro: '', reabertas: Number(data) || 0 };
 }
 
 /** Marca como levadas as notas que a tela acabou de guardar. Só vale para a nota de produção. */

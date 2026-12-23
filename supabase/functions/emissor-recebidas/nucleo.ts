@@ -27,6 +27,8 @@ export const TENTATIVAS_DE_CIENCIA = 3;
 export const TENTATIVAS_DE_XML = 24;
 /** Quantas notas se atende de cada vez, em cada etapa (ciência e XML), para a rodada caber no tempo da função. */
 export const NOTAS_POR_ETAPA = 30;
+/** Quantas notas seguidas podem falhar SEM resposta do emissor antes de a rodada parar (para uma queda do emissor não gastar a tentativa de todas as notas). */
+export const FALHAS_SEGUIDAS_PARA_PARAR = 3;
 
 // ── A rede ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
 export type PedidoHttp = { metodo: 'GET' | 'POST'; url: string; cabecalhos: Record<string, string>; corpo?: string };
@@ -84,11 +86,27 @@ const objeto = (x: unknown): Record<string, unknown> | null => (x && typeof x ==
 const texto = (x: unknown): string | null => (typeof x === 'string' && x.trim() ? x.trim() : null);
 const soDigitos = (x: unknown): string => String(x ?? '').replace(/\D/g, '');
 
+/** Só estes campos do resumo do emissor ficam na tabela de espera (lista permitida, não lista de proibidos: um campo novo com valor em reais, como o de ICMS, nunca vaza para quem não vê valores). */
+export const CAMPOS_DO_RESUMO = ['chave_nfe', 'versao', 'situacao', 'manifestacao_destinatario', 'nome_emitente', 'documento_emitente', 'cnpj_destinatario', 'data_emissao', 'data_cancelamento', 'justificativa_cancelamento', 'data_carta_correcao', 'numero', 'serie'] as const;
+const soOsCamposPermitidos = (o: Record<string, unknown>): Record<string, unknown> => {
+  const r: Record<string, unknown> = {};
+  for (const k of CAMPOS_DO_RESUMO) if (k in o) r[k] = o[k];
+  return r;
+};
+
+/** A versão do item: inteiro de 0 para cima. Ausente, nula, vazia, com casas ou fora do inteiro seguro NÃO é versão (Number(null) e Number('') valeriam 0 e uma versão 12.5 derrubaria a gravação da página). */
+export function lerVersao(x: unknown): number | null {
+  if (typeof x !== 'number' && typeof x !== 'string') return null;   // lista, objeto, lógico e nulo não são versão (Number([]) valeria 0)
+  if (typeof x === 'string' && !x.trim()) return null;
+  const n = typeof x === 'number' ? x : Number(x);
+  return Number.isSafeInteger(n) && n >= 0 ? n : null;
+}
+
 export type Lista = {
   ok: true;
   /** Cada item já pronto para guardar (legível ou, se faltou dado, marcado `ilegivel`). */
   docs: Omit<DocumentoParaGravar, 'empresa'>[];
-  /** A maior versão dos itens legíveis (e do cabeçalho X-Max-Version): o ponto de onde a próxima leitura parte. */
+  /** A maior versão dos itens LEGÍVEIS desta página: o ponto de onde a próxima leitura parte. O cabeçalho X-Max-Version NÃO entra na conta: se ele dissesse o máximo do servidor (e não o da página), o cursor pularia as notas do meio sem aviso (revisão de 23/12/2026). */
   maiorVersao: number | null;
   totalNoServidor: number | null;
   quantos: number;
@@ -103,12 +121,14 @@ export function lerListaDeRecebidas(corpo: string, cabecalho: (nome: string) => 
   let maior: number | null = null;
   for (const item of json) {
     const o = objeto(item);
-    if (!o) { docs.push(ilegivel(0, { item: String(item) }, 'item da lista que não é um objeto')); continue; }
-    const { valor_total: _valor, ...semValor } = o;   // o dinheiro não fica na tabela de espera
+    if (!o) { docs.push(ilegivel(0, { item: String(item) }, {}, 'item da lista que não é um objeto')); continue; }
+    const { valor_total: _valor, ...semValor } = o;   // o dinheiro não fica na tabela de espera (e, abaixo, só os campos permitidos vão no resumo)
+    const permitidos = soOsCamposPermitidos(semValor);
     const chave = soDigitos(o.chave_nfe);
-    const versaoBruta = typeof o.versao === 'number' ? o.versao : Number(o.versao);
-    if (!/^\d{44}$/.test(chave)) { docs.push(ilegivel(Number.isFinite(versaoBruta) ? versaoBruta : 0, semValor, 'chave da nota ausente ou fora do formato')); continue; }
-    if (!Number.isFinite(versaoBruta) || versaoBruta < 0) { docs.push(ilegivel(0, semValor, 'versão da nota ausente ou inválida')); continue; }
+    const versaoLida = lerVersao(o.versao);
+    if (!/^\d{44}$/.test(chave)) { docs.push(ilegivel(versaoLida ?? 0, semValor, permitidos, 'chave da nota ausente ou fora do formato')); continue; }
+    if (versaoLida === null) { docs.push(ilegivel(0, semValor, permitidos, 'versão da nota ausente ou inválida')); continue; }
+    const versaoBruta = versaoLida;
     const manifestacao = texto(o.manifestacao_destinatario);
     docs.push({
       tipo: 'nfe', chave, versao: versaoBruta,
@@ -119,12 +139,10 @@ export function lerListaDeRecebidas(corpo: string, cabecalho: (nome: string) => 
       cancelada_em: texto(o.data_cancelamento), cancelamento_motivo: texto(o.justificativa_cancelamento),
       carta_correcao_em: texto(o.data_carta_correcao),
       estado: 'recebida', motivo_estado: null,
-      bruto: semValor,
+      bruto: permitidos,
     });
     if (maior === null || versaoBruta > maior) maior = versaoBruta;
   }
-  const cab = Number(cabecalho('X-Max-Version'));
-  if (Number.isFinite(cab) && cab > 0 && (maior === null || cab > maior)) maior = cab;
   const total = Number(cabecalho('X-Total-Count'));
   return { ok: true, docs, maiorVersao: maior, totalNoServidor: Number.isFinite(total) && cabecalho('X-Total-Count') !== null ? total : null, quantos: json.length };
 }
@@ -137,10 +155,10 @@ export function impressaoDoItem(conteudo: unknown): string {
   return (h >>> 0).toString(36);
 }
 
-/** A chave de um item ilegível é SEMPRE a impressão do conteúdo (nunca a chave torta que veio): sujeiras diferentes não se fundem numa linha só. */
-function ilegivel(versao: number, bruto: Record<string, unknown>, motivo: string): Omit<DocumentoParaGravar, 'empresa'> {
+/** A chave de um item ilegível é SEMPRE a impressão do conteúdo INTEIRO (nunca a chave torta que veio): sujeiras diferentes não se fundem numa linha só. O que fica guardado é só o resumo permitido. */
+function ilegivel(versao: number, conteudo: Record<string, unknown>, bruto: Record<string, unknown>, motivo: string): Omit<DocumentoParaGravar, 'empresa'> {
   return {
-    tipo: 'nfe', chave: `ilegivel-${impressaoDoItem(bruto)}`, versao, situacao: null, manifestacao: 'nenhuma',
+    tipo: 'nfe', chave: `ilegivel-${impressaoDoItem(conteudo)}`, versao, situacao: null, manifestacao: 'nenhuma',
     emitente_nome: null, emitente_documento: null, data_emissao: null, cancelada_em: null, cancelamento_motivo: null, carta_correcao_em: null,
     estado: 'ilegivel', motivo_estado: motivo, bruto,
   };
@@ -222,6 +240,13 @@ export async function rodarEmpresa(ent: EntradaDaRodada, http: Http, repo: Repos
   const base = ent.baseDaApi.trim().replace(/\/+$/, '');
   const cabecalhos = { Authorization: autorizacaoBasic(ent.token), Accept: 'application/json' };
 
+  // Falha de rede ou tempo esgotado numa nota só (revisão de 23/12/2026): antes o erro subia, não contava tentativa e a MESMA nota, sempre a primeira da fila, travava as outras em toda rodada.
+  // Agora conta como tentativa dessa nota e a rodada segue; se o emissor parou de responder (FALHAS_SEGUIDAS notas seguidas), a rodada para, para não gastar a tentativa de todas.
+  let falhasSeguidas = 0;
+  const falhaDaNota = (e: unknown): string => {
+    if (e instanceof ParadaDaRodada || e instanceof FalhaFatal) throw e;
+    return e instanceof Error && e.message ? e.message : 'falha de rede';
+  };
   const chamar = async (pedido: Omit<PedidoHttp, 'cabecalhos'>): Promise<RespostaHttp> => {
     if (r.chamadas >= teto) throw new ParadaDaRodada('teto', 'Teto de chamadas da rodada atingido.');
     r.chamadas++;
@@ -264,24 +289,44 @@ export async function rodarEmpresa(ent: EntradaDaRodada, http: Http, repo: Repos
     // 2) a ciência automática, só se a empresa pediu
     if (ent.cienciaAutomatica) {
       for (const chave of await repo.semCiencia(ent.empresa, NOTAS_POR_ETAPA)) {
-        const resp = await chamar({ metodo: 'POST', url: `${base}/nfes_recebidas/${chave}/manifesto`, corpo: JSON.stringify({ tipo: 'ciencia' }) });
-        const res = lerRespostaDaCiencia(resp.status, await resp.texto());
+        let res: ResultadoDaCiencia;
+        let semResposta = false;
+        try {
+          const resp = await chamar({ metodo: 'POST', url: `${base}/nfes_recebidas/${chave}/manifesto`, corpo: JSON.stringify({ tipo: 'ciencia' }) });
+          res = lerRespostaDaCiencia(resp.status, await resp.texto());
+          falhasSeguidas = 0;
+        } catch (e) {
+          res = { ok: false, erro: `A ciência não foi registrada (${falhaDaNota(e)})`, definitivo: false };
+          semResposta = true;
+        }
         await repo.registrarCiencia(ent.empresa, chave, res);
         if (res.ok) r.ciencias++; else r.falhasDeCiencia++;
+        if (semResposta && ++falhasSeguidas >= FALHAS_SEGUIDAS_PARA_PARAR) throw new FalhaFatal('O emissor parou de responder durante a rodada.');
       }
     }
 
     // 3) o XML completo das que já têm ciência
     for (const chave of await repo.semXml(ent.empresa, NOTAS_POR_ETAPA)) {
-      const resp = await chamar({ metodo: 'GET', url: `${base}/nfes_recebidas/${chave}.xml` });
-      if (resp.status === 200) {
-        const xml = await resp.texto();
-        if (xmlEhDaNota(xml, chave)) { await repo.gravarXml(ent.empresa, chave, xml); r.xmls++; }
-        else await repo.registrarTentativaDeXml(ent.empresa, chave, 'o emissor devolveu um XML que não é desta nota');
-      } else if (resp.status === 404) {
+      let resp: RespostaHttp | null = null;
+      let xml = '';
+      let falhaDaRede = '';
+      try { resp = await chamar({ metodo: 'GET', url: `${base}/nfes_recebidas/${chave}.xml` }); if (resp.status === 200) xml = await resp.texto(); falhasSeguidas = 0; }
+      catch (e) { falhaDaRede = falhaDaNota(e); }
+      if (falhaDaRede) {
+        await repo.registrarTentativaDeXml(ent.empresa, chave, `falha de rede: ${falhaDaRede}`);
+        if (++falhasSeguidas >= FALHAS_SEGUIDAS_PARA_PARAR) throw new FalhaFatal('O emissor parou de responder durante a rodada.');
+        continue;
+      }
+      if (resp && resp.status === 200) {
+        if (xmlEhDaNota(xml, chave)) {
+          // o banco recusa XML vazio, curto demais ou grande demais (FO030): isso é problema DESTA nota e conta como tentativa; se o banco inteiro cair, o registro abaixo também falha e a rodada para
+          try { await repo.gravarXml(ent.empresa, chave, xml); r.xmls++; }
+          catch (e) { await repo.registrarTentativaDeXml(ent.empresa, chave, `o banco não guardou o XML: ${e instanceof Error ? e.message : 'erro desconhecido'}`); }
+        } else await repo.registrarTentativaDeXml(ent.empresa, chave, 'o emissor devolveu um XML que não é desta nota');
+      } else if (resp && resp.status === 404) {
         await repo.registrarTentativaDeXml(ent.empresa, chave, null);   // ainda só o resumo: tenta de novo na próxima rodada
       } else {
-        await repo.registrarTentativaDeXml(ent.empresa, chave, `resposta ${resp.status}`);
+        await repo.registrarTentativaDeXml(ent.empresa, chave, `resposta ${resp ? resp.status : 'nenhuma'}`);
       }
     }
     r.ok = true;

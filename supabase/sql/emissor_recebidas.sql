@@ -212,7 +212,7 @@ begin
   if not found then raise exception 'FO032: Nota não encontrada para registrar a tentativa do XML.'; end if;
 end $$;
 
--- O que ficou da rodada: o painel de saúde lê daqui. As linhas de emissor_rodadas não são apagadas (são ~48 por dia).
+-- O que ficou da rodada: o painel de saúde lê daqui. As linhas de emissor_rodadas não são apagadas (são cerca de 14 por empresa por dia, na rotina de hora em hora das 7h às 20h).
 create or replace function public.emissor_registrar_leitura(p_empresa text, p_ambiente text, p_ok boolean, p_erro text, p_versao bigint, p_resumo text, p_chamadas integer) returns void
 language plpgsql security definer set search_path = public, pg_temp as $$
 begin

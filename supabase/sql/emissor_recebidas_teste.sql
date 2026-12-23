@@ -142,12 +142,15 @@ begin
   perform set_config('request.jwt.claims', '{"sub":"cf31bc23-b910-4ea5-9056-a6cb2427fad7","role":"authenticated"}', true);
   perform set_config('request.jwt.claim.sub', 'cf31bc23-b910-4ea5-9056-a6cb2427fad7', true);
   update public.auth_usuarios set ver_valores = true, abas_permitidas = '["financeiro"]'::jsonb, perfil = 'Almoxarifado' where id = zz;
+  -- desde a revisão de 23/12/2026 só se marca como trazida a nota JÁ guardada nas notas de entrada e com o XML de produção
+  perform public.emissor_gravar_xml('ACN', 'producao', k1, xml_ok);
+  insert into public.fiscal_entradas (chave, emitente_cnpj, numero, destinatario_doc, empresa) values (k1, '99888777000166', 1, '00000000000191', 'ACN');
   execute 'set local role authenticated';
 
   select count(*) into n from public.emissor_documentos;
   r := r || (case when n >= 5 then 'OK    o Financeiro lê a espera (' || n || ' linhas)' else '<< FALHA leitura da espera: ' || n end) || E'\n';
   select count(*) into n from public.emissor_documentos_xml;
-  r := r || (case when n = 1 then 'OK    com "Ver valores" lê o XML' else '<< FALHA leitura do XML: ' || n end) || E'\n';
+  r := r || (case when n >= 1 then 'OK    com "Ver valores" lê o XML' else '<< FALHA leitura do XML: ' || n end) || E'\n';
   select count(*) into n from public.emissor_empresas; select count(*) into v from public.emissor_rodadas;
   r := r || (case when n >= 1 and v = 1 then 'OK    lê a configuração e as rodadas' else '<< FALHA configuração e rodadas: ' || n || ' / ' || v end) || E'\n';
   begin insert into public.emissor_documentos (empresa, ambiente, chave, versao) values ('ACN', 'producao', k5, 1); r := r || '<< FALHA gravou direto na espera' || E'\n';

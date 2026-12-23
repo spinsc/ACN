@@ -32,7 +32,9 @@ export type DocDoEmissor = {
   ciencia_em: string | null;
   ciencia_definitiva: boolean;
   ciencia_erro: string | null;
+  ciencia_tentativas: number;
   xml_erro: string | null;
+  xml_tentativas: number;
 };
 
 export const ROTULO_DO_AMBIENTE: Record<AmbienteDoEmissor, string> = { homologacao: 'Teste', producao: 'Produção' };
@@ -45,8 +47,10 @@ export type EsperaDaEmpresa = {
   aguardandoXml: number;
   /** Autorizadas, sem ciência (a ciência automática está desligada, ou ainda não rodou). */
   semCiencia: number;
-  /** O emissor recusou a ciência de vez: a nota fica sem XML e só se resolve por fora. */
+  /** O emissor recusou a ciência de vez: a nota fica sem XML até o Admin pedir para tentar de novo. */
   recusadas: number;
+  /** Gastaram as tentativas (3 de ciência ou 24 de XML) e a rodada desistiu: aparecem com o motivo, e o Admin pode pedir para tentar de novo. */
+  desistidas: number;
   /** Canceladas e denegadas: ficam registradas, sem XML. */
   semXmlPorSituacao: number;
   /** Notas cujo destinatário não é esta empresa. */
@@ -54,17 +58,49 @@ export type EsperaDaEmpresa = {
   ilegiveis: number;
 };
 
-export const ESPERA_VAZIA: EsperaDaEmpresa = { prontas: 0, aguardandoXml: 0, semCiencia: 0, recusadas: 0, semXmlPorSituacao: 0, deOutroDestinatario: 0, ilegiveis: 0 };
+export const ESPERA_VAZIA: EsperaDaEmpresa = { prontas: 0, aguardandoXml: 0, semCiencia: 0, recusadas: 0, desistidas: 0, semXmlPorSituacao: 0, deOutroDestinatario: 0, ilegiveis: 0 };
 
 /** Onde cada nota da espera cai. A conta do banco (`emissor_sem_ciencia` e `emissor_sem_xml`) é a mesma: mudou uma, mudar a outra. */
 export type PosicaoDaNota = keyof EsperaDaEmpresa;
-export function posicaoDaNota(d: Pick<DocDoEmissor, 'estado' | 'situacao' | 'manifestacao' | 'xml_em' | 'ciencia_definitiva'>): PosicaoDaNota {
+/** Quantas vezes a rodada tenta a ciência e o XML de uma nota antes de desistir: os mesmos números das funções do banco (`emissor_sem_ciencia` e `emissor_sem_xml`) e do núcleo. */
+export const TENTATIVAS_DE_CIENCIA = 3;
+export const TENTATIVAS_DE_XML = 24;
+export function posicaoDaNota(d: Pick<DocDoEmissor, 'estado' | 'situacao' | 'manifestacao' | 'xml_em' | 'ciencia_definitiva' | 'ciencia_tentativas' | 'xml_tentativas'>): PosicaoDaNota {
   if (d.estado === 'ilegivel') return 'ilegiveis';
   if (d.estado === 'ignorada') return 'deOutroDestinatario';
   if (d.situacao !== 'autorizada') return 'semXmlPorSituacao';
   if (d.xml_em) return 'prontas';
-  if (d.manifestacao !== 'nenhuma') return 'aguardandoXml';
-  return d.ciencia_definitiva ? 'recusadas' : 'semCiencia';
+  if (d.manifestacao !== 'nenhuma') return d.xml_tentativas >= TENTATIVAS_DE_XML ? 'desistidas' : 'aguardandoXml';
+  if (d.ciencia_definitiva) return 'recusadas';
+  return d.ciencia_tentativas >= TENTATIVAS_DE_CIENCIA ? 'desistidas' : 'semCiencia';
+}
+
+export type ProblemaDoEmissor = { id: string; empresa: string; ambiente: AmbienteDoEmissor; chave: string; frase: string };
+
+/** O número da nota está na chave de 44 dígitos (posições 26 a 34): serve para a pessoa reconhecer a nota sem abrir nada. */
+export function numeroDaChave(chave: string): string {
+  return /^\d{44}$/.test(chave) ? String(Number(chave.slice(25, 34))) : chave.slice(0, 12);
+}
+
+/** As notas que pararam (ciência recusada ou tentativas esgotadas), cada uma com o motivo que o emissor ou a rede deram: nada some calado. */
+export function problemasDoEmissor(docs: DocDoEmissor[]): ProblemaDoEmissor[] {
+  const lista: ProblemaDoEmissor[] = [];
+  for (const d of docs) {
+    const pos = posicaoDaNota(d);
+    if (pos !== 'recusadas' && pos !== 'desistidas') continue;
+    const noXml = pos === 'desistidas' && d.manifestacao !== 'nenhuma';
+    const motivo = (noXml ? d.xml_erro : d.ciencia_erro) || 'sem detalhe do emissor';
+    const o_que = pos === 'recusadas' ? 'o emissor recusou a ciência' : noXml ? `o XML não chegou depois de ${TENTATIVAS_DE_XML} tentativas` : `a ciência falhou ${TENTATIVAS_DE_CIENCIA} vezes`;
+    lista.push({ id: d.id, empresa: d.empresa, ambiente: d.ambiente, chave: d.chave, frase: `Nota nº ${numeroDaChave(d.chave)} (${d.empresa}, ${ROTULO_DO_AMBIENTE[d.ambiente].toLowerCase()}): ${o_que} (${motivo}).` });
+  }
+  return lista;
+}
+
+/** Nota que JÁ foi guardada nas notas de entrada e que o fornecedor cancelou depois: o título a pagar dela só cancela quando o XML do cancelamento for guardado. */
+export type CanceladaTrazida = { empresa: string; chave: string; emitente_nome: string | null; cancelada_em: string | null };
+export function fraseDaCanceladaTrazida(c: CanceladaTrazida): string {
+  const quando = c.cancelada_em ? ` em ${dataBR(c.cancelada_em.slice(0, 10))}` : '';
+  return `A nota nº ${numeroDaChave(c.chave)}${c.emitente_nome ? ` de ${c.emitente_nome}` : ''} (${c.empresa}), que você já guardou, foi cancelada pelo fornecedor${quando}. Solte o XML do cancelamento (ou use "Conferir com o SAT") para o título a pagar dela sair.`;
 }
 
 export function esperaDaEmpresa(docs: DocDoEmissor[], empresa: string, ambiente: AmbienteDoEmissor): EsperaDaEmpresa {

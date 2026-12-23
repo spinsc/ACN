@@ -42,7 +42,9 @@
       "emissor_empresas",
       "emissor_documentos",
       "emissor_documentos_xml",
-      "emissor_rodadas"
+      "emissor_rodadas",
+      "fiscal_emissoes",
+      "fiscal_emissoes_valores"
     ],
     "funcoes": [
       "fiscal_veiculo_cancelar", "fiscal_veiculo_registrar", "fiscal_veiculos_ler", "fiscal_guardar",
@@ -70,7 +72,10 @@
       "fiscal_item_em_ops_com_nota",
       "emissor_empresa_gravar",
       "emissor_marcar_trazidas",
-      "emissor_pode_rodar"
+      "emissor_pode_rodar",
+      "emissor_reabrir",
+      "fiscal_emissao_pode_emitir",
+      "fiscal_emissao_pedir"
     ],
     "retornos": {
       "fiscal_guardar": "any",

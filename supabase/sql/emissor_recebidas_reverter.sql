@@ -1,4 +1,5 @@
--- Desfaz emissor_recebidas.sql e emissor_recebidas_rotina.sql (23/12/2026). APAGA a espera das notas (emissor_documentos e o XML), a configuração e o histórico das rodadas:
+-- ORDEM: reverta ANTES as fatias que dependem desta (emissor_emissao_f3_reverter.sql e emissor_certificado_f2_reverter.sql, nesta ordem): a F2 usa emissor_empresas no Calendário e a F3 tem chave estrangeira para o perfil; apagar a base primeiro quebra o Calendário em tempo de execução.
+-- Desfaz emissor_recebidas.sql, emissor_recebidas_ajustes.sql e emissor_recebidas_rotina.sql (23/12/2026). APAGA a espera das notas (emissor_documentos e o XML), a configuração e o histórico das rodadas:
 -- só com o OK do usuário e, de preferência, antes de o sistema ter usado a recepção. Nenhuma nota de entrada guardada (fiscal_entradas) é mexida: a espera é só a fila de onde a tela as leva.
 do $$ begin
   if exists (select 1 from cron.job where jobname = 'emissor-recebidas') then perform cron.unschedule('emissor-recebidas'); end if;

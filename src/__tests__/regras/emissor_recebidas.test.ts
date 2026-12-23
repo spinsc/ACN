@@ -3,8 +3,8 @@
 // O banco repete duas contas do núcleo em supabase/sql/emissor_recebidas.sql (quem precisa de ciência e quem espera o XML): mudou uma, mudar a outra.
 import { describe, it, expect } from 'vitest';
 import {
-  autorizacaoBasic, lerListaDeRecebidas, impressaoDoItem, precisaDeCiencia, xmlEhDaNota, lerRespostaDaCiencia, rodarEmpresa, resumoDaRodada,
-  POR_PAGINA, CHAMADAS_POR_RODADA, TENTATIVAS_DE_CIENCIA, TENTATIVAS_DE_XML,
+  autorizacaoBasic, lerListaDeRecebidas, impressaoDoItem, precisaDeCiencia, xmlEhDaNota, lerRespostaDaCiencia, rodarEmpresa, resumoDaRodada, lerVersao,
+  POR_PAGINA, CHAMADAS_POR_RODADA, TENTATIVAS_DE_CIENCIA, TENTATIVAS_DE_XML, FALHAS_SEGUIDAS_PARA_PARAR, CAMPOS_DO_RESUMO,
   type Http, type PedidoHttp, type RespostaHttp, type Repositorio, type DocumentoParaGravar, type ResultadoDaCiencia, type EntradaDaRodada,
 } from '../../../supabase/functions/emissor-recebidas/nucleo';
 
@@ -25,6 +25,11 @@ class EmissorDeMentira {
   forcadas: { quando: (p: PedidoHttp) => boolean; status: number; corpo: string; usos: number }[] = [];
   xmlsDeOutraNota = new Set<string>();
   semXmlAinda = new Set<string>();
+  /** Revisão de 23/12/2026: o cabeçalho X-Max-Version pode ser o máximo do SERVIDOR, não o da página; o núcleo não pode pular notas por causa dele. */
+  cabecalhoGlobal = false;
+  /** Chaves cujo pedido LANÇA (rede caída ou tempo esgotado) em vez de responder. */
+  quedaNasChaves = new Set<string>();
+  quedaTotal = false;
   token: string;
   // sem "propriedade no construtor": o projeto liga `erasableSyntaxOnly`
   constructor(token = 'token-da-acn') { this.token = token; }
@@ -38,6 +43,9 @@ class EmissorDeMentira {
 
   http: Http = async (p) => {
     this.pedidos.push(p);
+    if (this.quedaTotal) throw new Error('rede caída');
+    const cm = p.url.match(/nfes_recebidas\/(\d{44})/);
+    if (cm && this.quedaNasChaves.has(cm[1])) throw new Error('tempo esgotado');
     const f = this.forcadas.find(x => x.usos > 0 && x.quando(p));
     if (f) { f.usos--; return this.resposta(f.status, f.corpo); }
     if (p.cabecalhos.Authorization !== autorizacaoBasic(this.token)) return this.resposta(401, 'HTTP Basic: Access denied');
@@ -51,7 +59,7 @@ class EmissorDeMentira {
         nome_emitente: `Fornecedor ${n.chave.slice(-3)}`, documento_emitente: '99888777000166', cnpj_destinatario: n.destinatario, chave_nfe: n.chave, valor_total: n.valor,
         data_emissao: '2026-12-10T10:00:00-03:00', situacao: n.situacao, manifestacao_destinatario: n.manifestacao, nfe_completa: false, tipo_nfe: '0', versao: n.versao,
       }));
-      return this.resposta(200, JSON.stringify(itens), { 'X-Total-Count': String(todas.length), 'X-Max-Version': String(pagina.length ? pagina[pagina.length - 1].versao : 0) });
+      return this.resposta(200, JSON.stringify(itens), { 'X-Total-Count': String(todas.length), 'X-Max-Version': String(this.cabecalhoGlobal ? this.maiorVersao() : pagina.length ? pagina[pagina.length - 1].versao : 0) });
     }
     const m = caminho.match(/^\/nfes_recebidas\/(\d{44})(\/manifesto|\.xml)$/);
     if (m) {
@@ -106,7 +114,8 @@ class BancoNaMemoria implements Repositorio {
     this.falha('semXml');
     return [...this.docs.values()].filter(d => d.empresa === empresa && d.estado === 'recebida' && d.situacao === 'autorizada' && d.manifestacao !== 'nenhuma' && d.xml === null && d.xmlTentativas < TENTATIVAS_DE_XML).slice(0, limite).map(d => d.chave);
   }
-  async gravarXml(empresa: string, c: string, xml: string) { this.falha('gravarXml'); this.docs.get(this.chaveDe(empresa, c))!.xml = xml; }
+  recusarXmlDe = new Set<string>();
+  async gravarXml(empresa: string, c: string, xml: string) { this.falha('gravarXml'); if (this.recusarXmlDe.has(c)) throw new Error('FO030: O XML recebido é inválido.'); this.docs.get(this.chaveDe(empresa, c))!.xml = xml; }
   async registrarTentativaDeXml(empresa: string, c: string, erro: string | null) { const d = this.docs.get(this.chaveDe(empresa, c))!; d.xmlTentativas++; d.xmlErro = erro; }
   async registrarLeitura(empresa: string, r: { ok: boolean; erro: string | null; versao: number; resumo: string; chamadas: number }) {
     this.falha('registrarLeitura'); this.leituras.push({ empresa, ...r });
@@ -125,6 +134,15 @@ const cenario = (n: number, ...extras: Partial<NotaDoEmissor>[]) => {
 describe('autorização', () => {
   it('Basic com o token como usuário e a senha em branco', () => {
     expect(autorizacaoBasic('abc123')).toBe('Basic ' + btoa('abc123:'));
+  });
+});
+
+describe('lerVersao (D1 da revisão de 23/12/2026)', () => {
+  it('aceita inteiro de 0 para cima, em número ou texto', () => {
+    expect(lerVersao(0)).toBe(0); expect(lerVersao(7)).toBe(7); expect(lerVersao('7')).toBe(7); expect(lerVersao(2 ** 40)).toBe(2 ** 40);
+  });
+  it('recusa o que não é versão: nulo, vazio, ausente, com casas, negativo, texto, lógico e fora do inteiro seguro', () => {
+    for (const ruim of [null, undefined, '', 12.5, '12.5', -1, 'abc', true, false, NaN, Infinity, 2 ** 60, {}, []]) expect(lerVersao(ruim), String(ruim)).toBeNull();
   });
 });
 
@@ -149,10 +167,33 @@ describe('lerListaDeRecebidas', () => {
     if (!r.ok) throw new Error('devia ler');
     expect(r.docs.map(d => d.manifestacao)).toEqual(['nenhuma', 'ciencia', 'confirmacao', 'nenhuma']);
   });
-  it('o cabeçalho X-Max-Version maior que os itens vale; o total vem do X-Total-Count', () => {
+  it('versão nula, vazia ou com casas vira item ilegível (nunca versão 0 nem uma gravação que derruba a página)', () => {
+    for (const versao of [null, '', 12.5, -3, 'x']) {
+      const r = lerListaDeRecebidas(JSON.stringify([item(5, { versao })]), cab({}));
+      if (!r.ok) throw new Error('devia ler');
+      expect(r.docs[0].estado, String(versao)).toBe('ilegivel');
+      expect(r.maiorVersao, String(versao)).toBeNull();
+    }
+  });
+  it('o resumo guardado leva SÓ os campos permitidos: valor de imposto, de produtos ou qualquer campo novo não vai para a tabela de espera', () => {
+    const r = lerListaDeRecebidas(JSON.stringify([item(5, { valor_icms: '99.99', valor_produtos: '500.00', valor_total: '600.00', campo_novo_com_dinheiro: '1', numero: 55, serie: 1 })]), cab({}));
+    if (!r.ok) throw new Error('devia ler');
+    const bruto = r.docs[0].bruto;
+    expect(Object.keys(bruto).every(k => (CAMPOS_DO_RESUMO as readonly string[]).includes(k))).toBe(true);
+    expect(bruto).not.toHaveProperty('valor_icms'); expect(bruto).not.toHaveProperty('valor_produtos'); expect(bruto).not.toHaveProperty('valor_total'); expect(bruto).not.toHaveProperty('campo_novo_com_dinheiro');
+    expect(bruto).toMatchObject({ chave_nfe: chave(5), cnpj_destinatario: CNPJ_ACN, numero: 55, serie: 1 });
+  });
+  it('o item ilegível também guarda só o resumo permitido, e dois itens que diferem só num campo não permitido continuam em linhas diferentes', () => {
+    const r = lerListaDeRecebidas(JSON.stringify([{ chave_nfe: 'torta', valor_icms: '1', x: 'a' }, { chave_nfe: 'torta', valor_icms: '1', x: 'b' }]), cab({}));
+    if (!r.ok) throw new Error('devia ler');
+    expect(r.docs[0].estado).toBe('ilegivel');
+    expect(r.docs[0].bruto).not.toHaveProperty('valor_icms'); expect(r.docs[0].bruto).not.toHaveProperty('x');
+    expect(r.docs[0].chave).not.toBe(r.docs[1].chave);
+  });
+  it('o cabeçalho X-Max-Version NÃO move o cursor (só os itens contam); o total vem do X-Total-Count', () => {
     const r = lerListaDeRecebidas(JSON.stringify([item(1)]), cab({ 'X-Max-Version': '40', 'X-Total-Count': '350' }));
     if (!r.ok) throw new Error('devia ler');
-    expect(r.maiorVersao).toBe(40);
+    expect(r.maiorVersao).toBe(1);
     expect(r.totalNoServidor).toBe(350);
   });
   it('lista vazia é lista vazia, sem versão nova', () => {
@@ -545,5 +586,86 @@ describe('resumoDaRodada', () => {
     expect(resumoDaRodada({ ...base, ok: false, erro: 'O emissor recusou o token desta empresa.' })).toBe('ACN: O emissor recusou o token desta empresa.');
     expect(resumoDaRodada({ ...base, lidas: 3, ciencias: 2, xmls: 1 })).toBe('ACN: 3 nota(s) lida(s), 2 ciência(s), 1 XML(s).');
     expect(resumoDaRodada({ ...base, lidas: 1, parcial: true, ilegiveis: 1 })).toContain('rodada parcial');
+  });
+});
+
+// ── Revisão independente de 23/12/2026 ──
+describe('o cursor da versão (B1)', () => {
+  it('com o cabeçalho dizendo o máximo do SERVIDOR (350) a leitura NÃO pula notas: as 350 são lidas, página por página', async () => {
+    const { emissor, banco } = cenario(350);
+    emissor.cabecalhoGlobal = true;
+    const r = await rodarEmpresa(entrada({ cienciaAutomatica: false }), emissor.http, banco);
+    expect(r.ok).toBe(true);
+    expect(banco.docs.size).toBe(350);
+    expect(banco.versoes.get('ACN')).toBe(350);
+    expect(r.lidas).toBe(350);
+    expect(emissor.chamadas('GET', '/nfes_recebidas?')).toHaveLength(4);   // 100 + 100 + 100 + 50
+  });
+});
+
+describe('uma nota que falha não trava as outras (I1 e I2)', () => {
+  it('rede caída SÓ no XML da primeira nota: ela ganha a tentativa e as outras seguem na mesma rodada', async () => {
+    const { emissor, banco } = cenario(4, { manifestacao: 'ciencia' }, { manifestacao: 'ciencia' }, { manifestacao: 'ciencia' }, { manifestacao: 'ciencia' });
+    emissor.quedaNasChaves.add(chave(1));
+    const r = await rodarEmpresa(entrada({ cienciaAutomatica: false }), emissor.http, banco);
+    expect(r.ok).toBe(true);
+    expect(banco.doc(chave(1))!.xml).toBeNull();
+    expect(banco.doc(chave(1))!.xmlTentativas).toBe(1);
+    expect(banco.doc(chave(1))!.xmlErro).toContain('falha de rede');
+    for (const n of [2, 3, 4]) expect(banco.doc(chave(n))!.xml, 'nota ' + n).not.toBeNull();
+    expect(r.xmls).toBe(3);
+  });
+  it('a mesma nota que cai todas as vezes desiste depois das tentativas e deixa de ocupar a frente da fila', async () => {
+    const { emissor, banco } = cenario(2, { manifestacao: 'ciencia' }, { manifestacao: 'ciencia' });
+    emissor.quedaNasChaves.add(chave(1));
+    for (let i = 0; i < TENTATIVAS_DE_XML + 2; i++) await rodarEmpresa(entrada({ cienciaAutomatica: false }), emissor.http, banco);
+    expect(banco.doc(chave(1))!.xmlTentativas).toBe(TENTATIVAS_DE_XML);
+    expect(banco.doc(chave(2))!.xml).not.toBeNull();
+  });
+  it('rede caída na ciência de uma nota conta a tentativa DELA e a rodada segue', async () => {
+    const { emissor, banco } = cenario(3);
+    emissor.quedaNasChaves.add(chave(1));
+    const r = await rodarEmpresa(entrada(), emissor.http, banco);
+    expect(r.ok).toBe(true);
+    expect(banco.doc(chave(1))!.cienciaTentativas).toBe(1);
+    expect(banco.doc(chave(1))!.ciencia).toBe(false);
+    expect(banco.doc(chave(2))!.ciencia).toBe(true);
+    expect(banco.doc(chave(3))!.ciencia).toBe(true);
+    expect(r.falhasDeCiencia).toBe(1);
+  });
+  it('se o emissor para de responder, a rodada para depois de ' + FALHAS_SEGUIDAS_PARA_PARAR + ' notas seguidas e NÃO gasta a tentativa das outras', async () => {
+    const { emissor, banco } = cenario(10, ...Array.from({ length: 10 }, () => ({ manifestacao: 'ciencia' as const })));
+    for (let n = 1; n <= 10; n++) emissor.quedaNasChaves.add(chave(n));
+    const r = await rodarEmpresa(entrada({ cienciaAutomatica: false }), emissor.http, banco);
+    expect(r.ok).toBe(false);
+    expect(r.erro).toContain('parou de responder');
+    const gastas = [...banco.docs.values()].filter(d => d.xmlTentativas > 0).length;
+    expect(gastas).toBe(FALHAS_SEGUIDAS_PARA_PARAR);
+  });
+  it('na ciência também: com o emissor sem responder a rodada para depois de ' + FALHAS_SEGUIDAS_PARA_PARAR + ' notas e as outras ficam com a tentativa intacta', async () => {
+    const { emissor, banco } = cenario(10);
+    for (let n = 1; n <= 10; n++) emissor.quedaNasChaves.add(chave(n));
+    const r = await rodarEmpresa(entrada(), emissor.http, banco);
+    expect(r.ok).toBe(false);
+    expect(r.erro).toContain('parou de responder');
+    expect([...banco.docs.values()].filter(d => d.cienciaTentativas > 0)).toHaveLength(FALHAS_SEGUIDAS_PARA_PARAR);
+  });
+  it('uma resposta boa no meio zera a contagem de falhas seguidas', async () => {
+    const { emissor, banco } = cenario(6, ...Array.from({ length: 6 }, () => ({ manifestacao: 'ciencia' as const })));
+    for (const n of [1, 2, 4, 5]) emissor.quedaNasChaves.add(chave(n));   // falham 1 e 2, responde 3, falham 4 e 5, responde 6
+    const r = await rodarEmpresa(entrada({ cienciaAutomatica: false }), emissor.http, banco);
+    expect(r.ok).toBe(true);
+    expect(r.xmls).toBe(2);
+  });
+  it('o banco recusar o XML de uma nota (XML curto ou grande demais, FO030) conta como tentativa dessa nota e as outras seguem', async () => {
+    const { emissor, banco } = cenario(3, { manifestacao: 'ciencia' }, { manifestacao: 'ciencia' }, { manifestacao: 'ciencia' });
+    banco.recusarXmlDe.add(chave(1));
+    const r = await rodarEmpresa(entrada({ cienciaAutomatica: false }), emissor.http, banco);
+    expect(r.ok).toBe(true);
+    expect(banco.doc(chave(1))!.xml).toBeNull();
+    expect(banco.doc(chave(1))!.xmlTentativas).toBe(1);
+    expect(banco.doc(chave(1))!.xmlErro).toContain('FO030');
+    expect(banco.doc(chave(2))!.xml).not.toBeNull();
+    expect(r.xmls).toBe(2);
   });
 });

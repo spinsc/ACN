@@ -7,9 +7,9 @@ import { Botao, Faixa, Selo, hojeISO, type Tom } from './Interface';
 import { confirmar, pedirTexto } from './Feedback';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { podeConfigurarOEmissor, podeLerOEmissorAgora, podeVerOEmissor } from './utils/permissoes';
-import { lerEmissor, lerXmlsDasProntas, arquivosDosXmls, configurarEmpresa, lerAgora, type EmissorLida } from './EmissorDados';
+import { lerEmissor, lerXmlsDasProntas, arquivosDosXmls, configurarEmpresa, lerAgora, reabrirNotas, type EmissorLida } from './EmissorDados';
 import {
-  esperaDaEmpresa, prontasParaTrazer, quantasProntas, situacaoDaEmpresa, situacaoDoCertificado, avisosDoCertificado, lerValidadeDigitada, dataBR, ROTULO_DO_AMBIENTE,
+  esperaDaEmpresa, prontasParaTrazer, quantasProntas, situacaoDaEmpresa, situacaoDoCertificado, avisosDoCertificado, lerValidadeDigitada, dataBR, ROTULO_DO_AMBIENTE, problemasDoEmissor, fraseDaCanceladaTrazida,
   type EmpresaDoEmissor, type EsperaDaEmpresa,
 } from './EmissorRegras';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -23,6 +23,7 @@ function textoDaEspera(e: EsperaDaEmpresa, soTeste: boolean): string {
     e.aguardandoXml && `${e.aguardandoXml} esperando o XML`,
     e.semCiencia && `${e.semCiencia} sem ciência`,
     e.recusadas && `${e.recusadas} com ciência recusada`,
+    e.desistidas && `${e.desistidas} com tentativas esgotadas`,
     e.semXmlPorSituacao && `${e.semXmlPorSituacao} cancelada${e.semXmlPorSituacao === 1 ? '' : 's'} ou denegada${e.semXmlPorSituacao === 1 ? '' : 's'}`,
     e.deOutroDestinatario && `${e.deOutroDestinatario} de outro destinatário`,
     e.ilegiveis && `${e.ilegiveis} ilegíve${e.ilegiveis === 1 ? 'l' : 'is'}`,
@@ -69,6 +70,8 @@ export function PainelDoEmissor({ currentUser, podeLancar, aoTrazer, versao }: {
   const docs = lida?.docs || [];
   const prontas = quantasProntas(docs);
   const algumaLigada = empresas.some(e => e.receber);
+  const problemas = problemasDoEmissor(docs);
+  const empresasComProblema = [...new Set(problemas.map(p => p.empresa))];
 
   const trazer = async () => {
     if (ocupado || !lida) return;
@@ -109,6 +112,17 @@ export function PainelDoEmissor({ currentUser, podeLancar, aoTrazer, versao }: {
     await mudar(e, { certificado_valido_ate: lido.iso }, null);
   };
 
+  // Notas que pararam: o motivo fica à vista e o Admin pede para tentar de novo (antes ficavam iguais às normais, sem aviso e sem como reabrir).
+  const reabrir = async (empresa: string) => {
+    if (ocupado) return;
+    if (!(await confirmar(`Tentar de novo as notas paradas de ${empresa}? A próxima leitura repete a ciência e a busca do XML delas.`))) return;
+    setOcupado(`reabrir-${empresa}`); setResultado(null);
+    const r = await reabrirNotas(empresa);
+    setOcupado('');
+    setResultado(r.ok ? { tom: 'info', texto: `${r.reabertas} nota(s) de ${empresa} voltaram para a fila. A próxima leitura tenta de novo.` } : { tom: 'erro', texto: `Não foi possível reabrir as notas: ${r.erro}` });
+    await carregar();
+  };
+
   const frase = !lida ? 'Lendo a configuração…'
     : lida.erro ? 'Não foi possível ler a configuração do emissor.'
     : !empresas.length ? 'Nenhuma empresa está cadastrada na configuração do emissor.'
@@ -131,6 +145,15 @@ export function PainelDoEmissor({ currentUser, podeLancar, aoTrazer, versao }: {
       {lida?.erro && <Faixa tom="erro" acao={<Botao onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler o emissor: {lida.erro}</Faixa>}
       {resultado && <Faixa tom={resultado.tom}>{resultado.texto}</Faixa>}
       {avisosDoCertificado(empresas, hojeISO()).map(f => <Faixa key={f} tom="erro">{f}</Faixa>)}
+      {lida?.canceladasTrazidas.map(c => <Faixa key={c.chave} tom="erro">{fraseDaCanceladaTrazida(c)}</Faixa>)}
+      {lida?.erroDasCanceladas && <Faixa tom="erro">Não foi possível conferir se alguma nota que você já guardou foi cancelada pelo fornecedor: {lida.erroDasCanceladas}</Faixa>}
+      {empresasComProblema.length > 0 && (
+        <Faixa tom="erro" acao={configura ? <>{empresasComProblema.map(e => <Botao key={e} pequeno disabled={!!ocupado} onClick={() => reabrir(e)}>{ocupado === `reabrir-${e}` ? 'Reabrindo…' : `Tentar de novo (${e})`}</Botao>)}</> : undefined}>
+          <strong>{problemas.length} nota(s) pararam e não andam sozinhas:</strong>
+          {problemas.slice(0, 5).map(p => <div key={p.id} data-teste="problema-do-emissor">{p.frase}</div>)}
+          {problemas.length > 5 && <div>…e mais {problemas.length - 5}.</div>}
+        </Faixa>
+      )}
       {empresas.length > 0 && (
         <div className="acn-rolagem">
           <table className="acn-tabela acn-densa">

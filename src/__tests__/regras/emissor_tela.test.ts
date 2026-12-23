@@ -3,13 +3,13 @@
 import { describe, it, expect } from 'vitest';
 import {
   posicaoDaNota, esperaDaEmpresa, prontasParaTrazer, quantasProntas, quandoFoi, situacaoDaEmpresa, fraseDoErroDoEmissor, fraseDaLeitura, nomeDoArquivoDaNota,
-  ESPERA_VAZIA, situacaoDoCertificado, avisosDoCertificado, lerValidadeDigitada, diasAteOCertificado, dataBR, FRASE_DA_VALIDADE_INVALIDA, type DocDoEmissor, type EmpresaDoEmissor,
+  ESPERA_VAZIA, problemasDoEmissor, fraseDaCanceladaTrazida, numeroDaChave, TENTATIVAS_DE_CIENCIA, TENTATIVAS_DE_XML, situacaoDoCertificado, avisosDoCertificado, lerValidadeDigitada, diasAteOCertificado, dataBR, FRASE_DA_VALIDADE_INVALIDA, type DocDoEmissor, type EmpresaDoEmissor,
 } from '../../EmissorRegras';
 
 const AGORA = Date.parse('2026-12-23T15:00:00-03:00');
 const doc = (extra: Partial<DocDoEmissor> = {}): DocDoEmissor => ({
   id: 'x', empresa: 'ACN', ambiente: 'producao', chave: '42261100000000000191550010000000011123456781', situacao: 'autorizada', manifestacao: 'nenhuma', estado: 'recebida',
-  xml_em: null, ciencia_em: null, ciencia_definitiva: false, ciencia_erro: null, xml_erro: null, ...extra,
+  xml_em: null, ciencia_em: null, ciencia_definitiva: false, ciencia_erro: null, ciencia_tentativas: 0, xml_erro: null, xml_tentativas: 0, ...extra,
 });
 const empresa = (extra: Partial<EmpresaDoEmissor> = {}): EmpresaDoEmissor => ({
   empresa: 'ACN', ambiente: 'homologacao', receber: false, ciencia_automatica: false, versao_lida: 0, ultima_leitura_em: null, ultima_leitura_ok: null, ultima_leitura_erro: null,
@@ -210,5 +210,52 @@ describe('lerValidadeDigitada: a mesma conta do banco (FE005)', () => {
   });
   it('vencida já pode ser informada (a pessoa corrige uma data errada)', () => {
     expect(lerValidadeDigitada('01/12/2026', HOJE)).toEqual({ ok: true, iso: '2026-12-01' });
+  });
+});
+
+// ── Revisão independente de 23/12/2026: nota que parou aparece com o motivo ──
+describe('notas que desistiram (I1)', () => {
+  it('ciência esgotada ou XML esgotado viram "desistidas" (nunca ficam iguais às notas normais)', () => {
+    expect(posicaoDaNota(doc({ ciencia_tentativas: TENTATIVAS_DE_CIENCIA }))).toBe('desistidas');
+    expect(posicaoDaNota(doc({ ciencia_tentativas: TENTATIVAS_DE_CIENCIA - 1 }))).toBe('semCiencia');
+    expect(posicaoDaNota(doc({ manifestacao: 'ciencia', xml_tentativas: TENTATIVAS_DE_XML }))).toBe('desistidas');
+    expect(posicaoDaNota(doc({ manifestacao: 'ciencia', xml_tentativas: TENTATIVAS_DE_XML - 1 }))).toBe('aguardandoXml');
+  });
+  it('a ciência recusada de vez continua em "recusadas", e a nota com XML é pronta mesmo com tentativas gastas', () => {
+    expect(posicaoDaNota(doc({ ciencia_definitiva: true, ciencia_tentativas: 9 }))).toBe('recusadas');
+    expect(posicaoDaNota(doc({ manifestacao: 'ciencia', xml_em: '2026-12-23T10:00:00Z', xml_tentativas: 30 }))).toBe('prontas');
+  });
+  it('a espera da empresa conta as desistidas à parte', () => {
+    const e = esperaDaEmpresa([doc({ id: 'a', ciencia_tentativas: 3 }), doc({ id: 'b', manifestacao: 'ciencia', xml_tentativas: 24 }), doc({ id: 'c' })], 'ACN', 'producao');
+    expect(e).toMatchObject({ desistidas: 2, semCiencia: 1 });
+  });
+  it('numeroDaChave lê o número da nota na chave (posições 26 a 34) e, se a chave é torta, devolve o começo dela', () => {
+    expect(numeroDaChave('42261100000000000191550010000000211123456781')).toBe('21');
+    expect(numeroDaChave('abc')).toBe('abc');
+  });
+  it('problemasDoEmissor lista só as que pararam, cada uma com o motivo que veio do emissor ou da rede', () => {
+    const lista = problemasDoEmissor([
+      doc({ id: 'ok' }),
+      doc({ id: 'r', ciencia_definitiva: true, ciencia_erro: 'O emissor recusou a ciência: não permitido', chave: '42261100000000000191550010000000211123456781' }),
+      doc({ id: 'c', ciencia_tentativas: 3, ciencia_erro: 'tempo esgotado' }),
+      doc({ id: 'x', manifestacao: 'ciencia', xml_tentativas: 24, xml_erro: 'falha de rede: tempo esgotado' }),
+      doc({ id: 'y', manifestacao: 'ciencia', xml_tentativas: 24, xml_erro: null, ambiente: 'homologacao' }),
+    ]);
+    expect(lista.map(p => p.id)).toEqual(['r', 'c', 'x', 'y']);
+    expect(lista[0].frase).toBe('Nota nº 21 (ACN, produção): o emissor recusou a ciência (O emissor recusou a ciência: não permitido).');
+    expect(lista[1].frase).toContain('a ciência falhou 3 vezes (tempo esgotado)');
+    expect(lista[2].frase).toContain('o XML não chegou depois de 24 tentativas (falha de rede: tempo esgotado)');
+    expect(lista[3].frase).toContain('(ACN, teste)'); expect(lista[3].frase).toContain('sem detalhe do emissor');
+  });
+});
+
+describe('nota já guardada e cancelada depois (I4)', () => {
+  it('a frase diz o número, o fornecedor, a data e o que fazer', () => {
+    const f = fraseDaCanceladaTrazida({ empresa: 'ACN', chave: '42261100000000000191550010000000211123456781', emitente_nome: 'FORNECEDOR INVENTADO', cancelada_em: '2026-12-11T09:00:00-03:00' });
+    expect(f).toBe('A nota nº 21 de FORNECEDOR INVENTADO (ACN), que você já guardou, foi cancelada pelo fornecedor em 11/12/2026. Solte o XML do cancelamento (ou use "Conferir com o SAT") para o título a pagar dela sair.');
+  });
+  it('sem nome e sem data a frase continua inteira', () => {
+    const f = fraseDaCanceladaTrazida({ empresa: 'DETECH', chave: '42261100000000000191550010000000011123456781', emitente_nome: null, cancelada_em: null });
+    expect(f).toContain('A nota nº 1 (DETECH)'); expect(f).not.toContain(' em undefined'); expect(f).not.toContain(' de null');
   });
 });

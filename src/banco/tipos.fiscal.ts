@@ -3613,6 +3613,7 @@ export type Database = {
           atualizado_por_id: string | null
           certificado_valido_ate: string | null
           ciencia_automatica: boolean
+          emissao_teste: boolean
           empresa: string
           receber: boolean
           rodando_desde: string | null
@@ -3629,6 +3630,7 @@ export type Database = {
           atualizado_por_id?: string | null
           certificado_valido_ate?: string | null
           ciencia_automatica?: boolean
+          emissao_teste?: boolean
           empresa: string
           receber?: boolean
           rodando_desde?: string | null
@@ -3644,6 +3646,7 @@ export type Database = {
           atualizado_por_id?: string | null
           certificado_valido_ate?: string | null
           ciencia_automatica?: boolean
+          emissao_teste?: boolean
           empresa?: string
           receber?: boolean
           rodando_desde?: string | null
@@ -3840,6 +3843,126 @@ export type Database = {
           },
         ]
       }
+      fiscal_emissoes: {
+        Row: {
+          ambiente: string
+          atualizada_em: string
+          chave: string | null
+          codigo_status: string | null
+          concluida_em: string | null
+          consultando_desde: string | null
+          danfe_caminho: string | null
+          descricao: string | null
+          empresa: string
+          enviada_em: string | null
+          enviando_desde: string | null
+          id: string
+          mensagem: string | null
+          numero: string | null
+          origem: string
+          pedida_em: string
+          pedida_por_id: string | null
+          protocolo: string | null
+          ref: string
+          serie: string | null
+          situacao: string
+          tentativas_consulta: number
+          tentativas_envio: number
+          tipo: string
+          xml_caminho: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          ambiente?: string
+          atualizada_em?: string
+          chave?: string | null
+          codigo_status?: string | null
+          concluida_em?: string | null
+          consultando_desde?: string | null
+          danfe_caminho?: string | null
+          descricao?: string | null
+          empresa: string
+          enviada_em?: string | null
+          enviando_desde?: string | null
+          id?: string
+          mensagem?: string | null
+          numero?: string | null
+          origem?: string
+          pedida_em?: string
+          pedida_por_id?: string | null
+          protocolo?: string | null
+          ref: string
+          serie?: string | null
+          situacao?: string
+          tentativas_consulta?: number
+          tentativas_envio?: number
+          tipo?: string
+          xml_caminho?: string | null
+        }
+        Update: {
+          ambiente?: string
+          atualizada_em?: string
+          chave?: string | null
+          codigo_status?: string | null
+          concluida_em?: string | null
+          consultando_desde?: string | null
+          danfe_caminho?: string | null
+          descricao?: string | null
+          empresa?: string
+          enviada_em?: string | null
+          enviando_desde?: string | null
+          id?: string
+          mensagem?: string | null
+          numero?: string | null
+          origem?: string
+          pedida_em?: string
+          pedida_por_id?: string | null
+          protocolo?: string | null
+          ref?: string
+          serie?: string | null
+          situacao?: string
+          tentativas_consulta?: number
+          tentativas_envio?: number
+          tipo?: string
+          xml_caminho?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_emissoes_empresa_fkey"
+            columns: ["empresa"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
+          },
+        ]
+      }
+      fiscal_emissoes_valores: {
+        Row: {
+          emissao_id: string
+          payload: any
+          resposta: any
+        }
+        ComputedFields: never
+        Insert: {
+          emissao_id: string
+          payload: any
+          resposta?: any
+        }
+        Update: {
+          emissao_id?: string
+          payload?: any
+          resposta?: any
+        }
+        Relationships: [
+          {
+            foreignKeyName: "fiscal_emissoes_valores_emissao_id_fkey"
+            columns: ["emissao_id"]
+            isOneToOne: true
+            referencedRelation: "fiscal_emissoes"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -3916,6 +4039,12 @@ export type Database = {
       emissor_empresa_gravar: { Args: { p: Json }; Returns: Json }
       emissor_marcar_trazidas: { Args: { p_chaves: string[] }; Returns: number }
       emissor_pode_rodar: { Args: Record<PropertyKey, never>; Returns: boolean }
+      emissor_reabrir: { Args: { p_empresa: string }; Returns: number }
+      fiscal_emissao_pode_emitir: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
+      fiscal_emissao_pedir: { Args: { p: Json }; Returns: Json }
     }
     Enums: {
       [_ in never]: never

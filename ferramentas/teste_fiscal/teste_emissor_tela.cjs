@@ -22,7 +22,7 @@ function nota({ numero = 10, dest = ACN, itens = 2 } = {}) {
 }
 
 const K1 = chaveDe(FORNECEDOR, 11), K2 = chaveDe(FORNECEDOR, 12), K3 = chaveDe(FORNECEDOR, 13), K4 = chaveDe(FORNECEDOR, 14), K5 = chaveDe(FORNECEDOR, 15), K6 = chaveDe(FORNECEDOR, 16);
-const doc = (id, chave, extra = {}) => ({ id, empresa: 'ACN', ambiente: 'producao', chave, situacao: 'autorizada', manifestacao: 'nenhuma', estado: 'recebida', xml_em: null, ciencia_em: null, ciencia_definitiva: false, ciencia_erro: null, xml_erro: null, ...extra });
+const doc = (id, chave, extra = {}) => ({ id, empresa: 'ACN', ambiente: 'producao', chave, situacao: 'autorizada', manifestacao: 'nenhuma', estado: 'recebida', xml_em: null, ciencia_em: null, ciencia_definitiva: false, ciencia_erro: null, ciencia_tentativas: 0, xml_erro: null, xml_tentativas: 0, ...extra });
 const XML_PRONTO = { manifestacao: 'ciencia', xml_em: '2026-12-23T10:00:00+00:00', ciencia_em: '2026-12-23T09:00:00+00:00' };
 const DOCS_COM_PRONTAS = [
   doc('d1', K1, XML_PRONTO), doc('d2', K2, XML_PRONTO),
@@ -45,12 +45,17 @@ let guardou = false;         // depois de "Guardar", as notas aparecem entre as 
 let respostaDaFuncao = { status: 200, body: { resultados: [{ empresa: 'ACN', ok: true, resumo: 'ACN: 1 nota(s) lida(s).' }] } };
 let modoMarcar = 'ok';       // 'ok' | 'erro'
 let modoConfig = 'ok';       // 'ok' | 'desatualizado'
+let modoReabrir = 'ok';      // 'ok' | 'erro'
+let canceladasTrazidas = [];  // as notas já guardadas que o fornecedor cancelou depois
+let modoCanceladas = 'ok';   // 'ok' | 'erro'
+const consultasDaEspera = [];  // as URLs lidas da espera, para conferir o limite de dias
 
 const simular = (url) => {
   const certo = (body) => ({ status: 200, body });
   const boom = { status: 500, body: { message: 'boom', code: 'XX000' } };
   if (/\/rest\/v1\/emissor_empresas\?/.test(url)) return modoLeitura === 'erro' ? boom : certo(empresas);
-  if (/\/rest\/v1\/emissor_documentos\?/.test(url)) return modoLeitura === 'erro' ? boom : certo(docs);
+  if (/\/rest\/v1\/emissor_documentos\?/.test(url) && /trazida_em=not\.is\.null/.test(url)) return modoCanceladas === 'erro' ? boom : certo(canceladasTrazidas);
+  if (/\/rest\/v1\/emissor_documentos\?/.test(url)) { consultasDaEspera.push(url); return modoLeitura === 'erro' ? boom : certo(docs); }
   if (/\/rest\/v1\/emissor_documentos_xml\?/.test(url)) {
     if (modoXml === 'erro') return boom;
     const ids = Object.keys(XMLS).filter(i => url.includes(i));
@@ -66,6 +71,7 @@ const gravar = (url) => {
   if (/\/rest\/v1\/audit_log/.test(url)) return { status: 201, body: [] };
   if (/rpc\/fiscal_entrada_guardar/.test(url)) { guardou = true; return { status: 200, body: { novas: 2, atualizadas: 0, repetidas: 0, eventos_novos: 0, eventos_repetidos: 0, eventos_sem_nota: 0, ligadas_auto: 0, recusadas: [] } }; }
   if (/rpc\/emissor_marcar_trazidas/.test(url)) return modoMarcar === 'erro' ? { status: 400, body: { message: 'FM001: Você não tem permissão para lançar notas de entrada.', code: 'P0001' } } : { status: 200, body: 2 };
+  if (/rpc\/emissor_reabrir/.test(url)) return modoReabrir === 'erro' ? { status: 400, body: { message: 'FO050: Só o Admin reabre as notas com tentativas esgotadas.', code: 'P0001' } } : { status: 200, body: 3 };
   if (/rpc\/emissor_empresa_gravar/.test(url)) return modoConfig === 'desatualizado' ? { status: 400, body: { message: 'FE003: Outra pessoa mudou esta configuração antes. Leia de novo.', code: 'P0001' } } : { status: 200, body: EMPRESA_ACN };
   if (/functions\/v1\/emissor-recebidas/.test(url)) return respostaDaFuncao;
   return null;
@@ -235,13 +241,59 @@ const abrirAba = async (page) => {
     confere('E12: carimbo velho diz que outra pessoa mexeu e manda conferir', /Outra pessoa mudou esta configuração antes/.test(p), p.slice(0, 400));
     modoConfig = 'ok';
 
+    // ═══ E13: notas que pararam aparecem com o motivo, e o Admin reabre (I1 da revisão de 23/12/2026) ═══
+    const KP1 = chaveDe(FORNECEDOR, 21), KP2 = chaveDe(FORNECEDOR, 22);
+    const docsAntes = docs;
+    docs = [...DOCS_COM_PRONTAS,
+      doc('p1', KP1, { ciencia_definitiva: true, ciencia_erro: 'O emissor recusou a ciência: não permitido' }),
+      doc('p2', KP2, { manifestacao: 'ciencia', xml_tentativas: 24, xml_erro: 'falha de rede: tempo esgotado' })];
+    await abrirAba(page);
+    p = await painel(page);
+    const problemas = await page.evaluate(() => [...document.querySelectorAll('[data-teste="problema-do-emissor"]')].map(x => x.innerText.replace(/\s+/g, ' ')));
+    confere('E13: as duas notas que pararam aparecem com o número e o motivo', problemas.length === 2 && /nº 21 .*recusou a ciência.*não permitido/.test(problemas[0]) && /nº 22 .*XML não chegou depois de 24 tentativas.*tempo esgotado/.test(problemas[1]), JSON.stringify(problemas));
+    confere('E13: o título diz quantas pararam e que não andam sozinhas', /2 nota\(s\) pararam e não andam sozinhas/.test(p), p.slice(0, 500));
+    confere('E13: a espera da ACN conta uma com tentativas esgotadas e uma com ciência recusada', /1 com ciência recusada · 1 com tentativas esgotadas/.test(p), p.slice(0, 900));
+    antes = gravacoes.length;
+    await page.evaluate(() => { const b = [...document.querySelectorAll('[data-teste="painel-emissor"] button')].find(x => (x.innerText || '').trim().startsWith('Tentar de novo (ACN)')); b && b.click(); });
+    await espera(300); await responderPergunta(page, true); await espera(1200);
+    const reab = gravacoesDe(gravacoes, /rpc\/emissor_reabrir/, antes);
+    confere('E13: o Admin pede para tentar de novo e vai só a empresa', reab.length === 1 && JSON.stringify(JSON.parse(reab[0].corpo)) === '{"p_empresa":"ACN"}', JSON.stringify(reab.map(g => g.corpo)));
+    confere('E13: a tela diz quantas voltaram para a fila', /3 nota\(s\) de ACN voltaram para a fila/.test(await painel(page)));
+    modoReabrir = 'erro';
+    await page.evaluate(() => { const b = [...document.querySelectorAll('[data-teste="painel-emissor"] button')].find(x => (x.innerText || '').trim().startsWith('Tentar de novo (ACN)')); b && b.click(); });
+    await espera(300); await responderPergunta(page, true); await espera(1200);
+    confere('E13: reabrir que falha diz o motivo em vermelho', /Não foi possível reabrir as notas: Só o Admin reabre/.test(await painel(page)));
+    modoReabrir = 'ok';
+    docs = docsAntes;
+
+    // ═══ E14: nota já guardada e cancelada depois; leitura com limite de dias (I4 e I6) ═══
+    canceladasTrazidas = [{ empresa: 'ACN', chave: chaveDe(FORNECEDOR, 31), emitente_nome: 'ALFA PECAS INVENTADA LTDA', cancelada_em: '2026-12-11T09:00:00-03:00' }];
+    await abrirAba(page);
+    p = await painel(page);
+    confere('E14: a nota que o fornecedor cancelou depois de guardada vira alerta vermelho com o que fazer', /A nota nº 31 de ALFA PECAS INVENTADA LTDA \(ACN\), que você já guardou, foi cancelada pelo fornecedor em 11\/12\/2026/.test(p) && /Solte o XML do cancelamento/.test(p), p.slice(0, 600));
+    modoCanceladas = 'erro';
+    await abrirAba(page);
+    p = await painel(page);
+    confere('E14: a leitura das canceladas que falha NÃO vira "nenhuma cancelada": diz que não conseguiu conferir', /Não foi possível conferir se alguma nota que você já guardou foi cancelada pelo fornecedor/.test(p), p.slice(0, 600));
+    modoCanceladas = 'ok'; canceladasTrazidas = [];
+    const alguma = consultasDaEspera.find(u => /recebida_em=gte\./.test(decodeURIComponent(u)));
+    confere('E14: a leitura da espera pede só os últimos 150 dias (recebida_em maior ou igual)', !!alguma, consultasDaEspera.slice(-1)[0]);
+    if (alguma) {
+      const dia = decodeURIComponent(alguma).match(/recebida_em=gte\.(\d{4}-\d{2}-\d{2})/)[1];
+      const dias = Math.round((Date.now() - Date.parse(dia)) / 86400000);
+      confere('E14: o limite é de uns 150 dias', dias >= 149 && dias <= 151, String(dias));
+    }
+
     // ═══ E9: quem não é Admin não vê os botões de configurar ═══
     const ctx2 = await abrir({ preflightLocal: /\/functions\/v1\/emissor-recebidas/, usuario: { id: 'u-fiscal', nome: 'PESSOA INVENTADA', email: 'p@teste.local', perfil: 'Almoxarifado', abas_permitidas: ['fiscal'], ver_valores: true }, simular: (url) => simular(url), escritaSimulada: (url) => gravar(url) });
     try {
+      docs = [...DOCS_COM_PRONTAS, doc('p1', chaveDe(FORNECEDOR, 21), { ciencia_definitiva: true, ciencia_erro: 'recusada' })];
       await abrirAba(ctx2.page);
       const p2 = await painel(ctx2.page);
       confere('E9: sem ser Admin: vê o painel e o botão Trazer, mas não a coluna Configurar nem o botão da validade', /Notas do emissor/.test(p2) && !/Configurar/.test(p2) && !/Informar validade|Mudar validade/.test(p2) && (await botao(ctx2.page, 'Trazer do emissor')).existe, p2.slice(0, 300));
       confere('E9: sem ser Admin: vê a validade do certificado (só não a muda)', /Vence em 12 dias/.test(p2), p2.slice(0, 500));
+      confere('E9: sem ser Admin: vê a nota que parou, mas não o botão de tentar de novo', /1 nota\(s\) pararam/.test(p2) && !/Tentar de novo \(ACN\)/.test(p2), p2.slice(0, 500));
+      docs = DOCS_COM_PRONTAS;
     } finally { await ctx2.browser.close(); }
 
     // ═══ E10: celular ═══

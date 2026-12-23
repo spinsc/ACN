@@ -162,11 +162,11 @@ O teste de navegador usa títulos INVENTADOS (a leitura `financeiro_titulos_ler`
 Só RECEBE (ciência e XML) e põe na aba Notas de entrada; não emite nada. Plano local `MODULO_FISCAL/PLANO_INTEGRACAO_EMISSOR.md` (fora do git). **Só dados inventados e nenhuma chamada ao emissor de verdade.**
 
 ```powershell
-npx vitest run src/__tests__/regras/emissor_recebidas.test.ts      # 55: o miolo da função de servidor, com um emissor de mentira e um banco na memória
-node ferramentas/teste_fiscal/plantar_defeitos_emissor_recebidas.cjs  # 67 defeitos plantados no miolo, todos pegos (devolve o arquivo ao que era)
-npx vitest run src/__tests__/regras/emissor_tela.test.ts           # 31: as regras da tela (onde cada nota da espera cai, estado da empresa, frases, validade do certificado)
-node ferramentas/teste_fiscal/plantar_defeitos_emissor_tela.cjs    # 33 defeitos plantados nas regras da tela, todos pegos
-node ferramentas/teste_fiscal/teste_emissor_tela.cjs               # 42 no navegador, com a validade do certificado (F2) (SEM_BANCO=1; leituras simuladas, gravações bloqueadas; precisa do servidor de desenvolvimento DESTA pasta)
+npx vitest run src/__tests__/regras/emissor_recebidas.test.ts      # 68: o miolo da função de servidor, com um emissor de mentira e um banco na memória
+node ferramentas/teste_fiscal/plantar_defeitos_emissor_recebidas.cjs  # 81 defeitos plantados no miolo, todos pegos (devolve o arquivo ao que era)
+npx vitest run src/__tests__/regras/emissor_tela.test.ts           # 38: as regras da tela (onde cada nota da espera cai, estado da empresa, frases, validade do certificado)
+node ferramentas/teste_fiscal/plantar_defeitos_emissor_tela.cjs    # 41 defeitos plantados nas regras da tela, todos pegos
+node ferramentas/teste_fiscal/teste_emissor_tela.cjs               # 53 no navegador (validade do certificado, notas paradas, canceladas depois de guardadas) (SEM_BANCO=1; leituras simuladas, gravações bloqueadas; precisa do servidor de desenvolvimento DESTA pasta)
 ```
 
 O teste do banco é `supabase/sql/emissor_recebidas_teste.sql` (67 conferências, tudo desfeito no fim, relatório na mensagem de erro "TESTE EMISSOR"). A função de servidor (`supabase/functions/emissor-recebidas`) **não é executada aqui** (é Deno): só o miolo puro (`nucleo.ts`) é testado; a ligação (`index.ts`) foi conferida só por sintaxe e precisa de um teste de ponta a ponta quando a conta do emissor existir. O teste de navegador usa `preflightLocal` da `lib_enderecos.cjs` para simular a função ainda não publicada.
