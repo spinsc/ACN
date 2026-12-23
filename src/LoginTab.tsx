@@ -37,7 +37,8 @@ export default function LoginTab() {
       }
 
       if (!data?.ok) {
-        setError(data?.erro === 'inativo' ? 'Usuário inativo' : data?.erro === 'senha_incorreta' ? 'Senha incorreta' : 'Usuário não encontrado');
+        // um recado só para e-mail desconhecido e senha errada: a tela não diz quem tem conta (auditoria de 23/12/2026)
+        setError(data?.erro === 'inativo' ? 'Usuário inativo' : 'E-mail ou senha incorretos');
         setLoading(false); return;
       }
 
