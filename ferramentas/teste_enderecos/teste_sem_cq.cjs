@@ -30,7 +30,7 @@ const escritaSimulada = (url, metodo) => {
 (async () => {
   const { browser, page, gravacoes, falhasDePagina } = await abrir({ simular, escritaSimulada, largura: 1500, altura: 950 });
   const abrirTela = async (rota) => { await page.goto(BASE + rota, { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page); await espera(2500); };
-  const concluir = (o) => page.evaluate((o) => { const tr = [...document.querySelectorAll('table tbody tr')].find((x) => x.innerText.includes(o)); const b = tr && [...tr.querySelectorAll('button')].find((x) => x.innerText.trim() === 'Concluir'); if (!b) return false; b.click(); return true; }, o);
+  const concluir = (o) => page.evaluate((o) => { const tr = [...document.querySelectorAll('table tbody tr')].find((x) => x.innerText.includes(o)); const b = tr && [...tr.querySelectorAll('button')].find((x) => x.innerText.trim() === 'Concluir'); if (!b) return false; b.click(); return true; }, o).then(async (ok) => { if (ok) { await espera(600); await page.evaluate(() => [...document.querySelectorAll('button')].find((x) => ['Confirmar', 'Sim, continuar'].includes(x.innerText.trim()))?.click()); } return ok; });
   const patches = () => gravacoes.filter((g) => /\/rest\/v1\/oples\?/.test(g.url) && g.metodo === 'PATCH').map((g) => JSON.parse(g.corpo || 'null'));
 
   console.log('\n1) Concluir leva direto à etapa seguinte');

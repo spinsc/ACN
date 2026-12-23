@@ -2676,7 +2676,8 @@ ${frasePendenciasNaoLidas(falhas)}`);
       setModalIniciar(opl); setRespNome(currentUser?.nome || '');
       setModoExecucao('individual'); setRespNome2(''); setRespId2(null); setEquipeSel(null); setBoxesIniciar(boxesDaOp(opl));
     }
-    if (tipo === 'checklist')          liberarChecklist(opl);
+    // 23/12/2026: concluir não tem volta pela Adaptação (sem CQ), então pergunta antes; o lote já perguntava
+    if (tipo === 'checklist')          void confirmar(`Concluir a produção da OP ${opl.opl}? Ela segue para a próxima etapa e não volta por esta tela. Confira o carro antes.`).then((sim) => { if (sim) liberarChecklist(opl); });
     if (tipo === 'pausar')             pausarOuRetomar(opl, true);
     if (tipo === 'retomar')            pausarOuRetomar(opl, false);
     if (tipo === 'devolver')           setModalDevolver(opl);
@@ -2863,7 +2864,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
       )}
       {esperandoOutroSetor.length > 0 && (
         <Faixa tom="info">
-          {esperandoOutroSetor.length === 1 ? '1 OP mista tem' : esperandoOutroSetor.length + ' OPs mistas têm'} a parte de {setorDaTela === SETOR_TELECOM ? 'rádio (Telecom)' : 'adaptação'} concluída e {esperandoOutroSetor.length === 1 ? 'espera' : 'esperam'} a outra parte para seguir ao CQ: {esperandoOutroSetor.map((o) => o.opl).join(', ')}.
+          {esperandoOutroSetor.length === 1 ? '1 OP mista tem' : esperandoOutroSetor.length + ' OPs mistas têm'} a parte de {setorDaTela === SETOR_TELECOM ? 'rádio (Telecom)' : 'adaptação'} concluída e {esperandoOutroSetor.length === 1 ? 'espera' : 'esperam'} a outra parte para seguir adiante: {esperandoOutroSetor.map((o) => o.opl).join(', ')}.
         </Faixa>
       )}
       {esperandoViagem.length > 0 && (

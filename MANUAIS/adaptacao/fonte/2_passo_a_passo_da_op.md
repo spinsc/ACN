@@ -171,11 +171,12 @@ Na fila, a OP tem o botão **Viagem · \<etapa\>** (por exemplo, "Viagem · Prov
 ### Passo a passo
 
 1. Clique em **Concluir** na linha (ou no cartão). Se a OP está pausada, use **Concluir** no menu ⋯.
-2. O sistema confere as **pendências** da OP antes de deixar passar.
+2. Confirme na pergunta que aparece.
+3. O sistema confere as **pendências** da OP antes de deixar passar.
 
 **Se está tudo certo:** a OP vai **direto para a etapa seguinte** e o tempo de produção fica gravado (horas úteis, sem as pausas): **Aguardando Liberação Comercial** (o caso comum), **Aguardando Embalagem** (fabricação serralheria com envio) ou o **Fiscal** (faturamento antecipado e garantia). O Acompanhamento registra "Produção concluída. A OP segue para…".
 
-> **Atenção:** **Concluir** é um clique e não volta pela Adaptação. Confira o carro antes.
+> **Atenção:** **Concluir** não volta pela Adaptação. Confira o carro antes de confirmar.
 
 **Se há pendência aberta:** o sistema **não deixa concluir** e mostra o que falta:
 
