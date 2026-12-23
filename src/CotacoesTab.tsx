@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { escDados } from './EscaparHtml';
 import { confirmarRemocao } from './Feedback';
 import { bancoCotacoes as supabase } from './banco';
 import { useAbaNoEndereco } from './AbaNoEndereco';   // 26/11/2026 (Fase 5, parte 2): a visão tem endereço (#/<tela>/<visão>)
@@ -89,6 +90,9 @@ function StatusBadge({ status }: { status?: string }) {
 // ─── Modal de Desconto / Proposta ────────────────────────────────────────────
 // ─── GERADOR DE HTML DA PROPOSTA FINAL ───────────────────────────────────────
 function gerarPropostaHTML(cotacao: Formacao, proposta: Livre, { orgaoCliente, validade, refPv, formato, prazoEntrega, incluirFotos = true, descricaoServico }: Livre) {
+  // a proposta é aberta como página do próprio sistema: tudo o que foi digitado entra como texto
+  cotacao = escDados(cotacao); proposta = escDados(proposta);
+  [orgaoCliente, validade, refPv, prazoEntrega, descricaoServico] = escDados([orgaoCliente, validade, refPv, prazoEntrega, descricaoServico]);
   const prms     = cotacao.parametros_globais || {};
   const itens    = cotacao.itens || [];
   const results  = itens.map((it: Livre) => calcItem(it, prms));
@@ -112,8 +116,7 @@ function gerarPropostaHTML(cotacao: Formacao, proposta: Livre, { orgaoCliente, v
   // serviço/produto, editável pelo vendedor na emissão) em vez do
   // detalhamento interno de itens/insumos usado para compor o preço —
   // esse detalhamento é informação de custo interna, não deve ir ao cliente.
-  const descricaoLinha = (descricaoServico || cotacao.nome || 'Serviço/Produto proposto')
-    .replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const descricaoLinha = descricaoServico || cotacao.nome || 'Serviço/Produto proposto';
   const linhasItens = `
       <tr>
         <td>${descricaoLinha}</td>

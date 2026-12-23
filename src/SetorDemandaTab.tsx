@@ -1,4 +1,5 @@
 import { bancoDemandas as supabase } from './banco';
+import { escDados } from './EscaparHtml';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
 import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { anexarValoresDasDemandas } from './PedidoValores';
@@ -635,10 +636,11 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   };
 
   // ── IMPRIMIR DEMANDA ─────────────────────────────────────────────────────
-  const imprimirDemanda = async (d: DemandaDoSetor) => {
+  const imprimirDemanda = async (gravada: DemandaDoSetor) => {
+    const d = escDados(gravada);
     const w = window.open('','_blank','width=820,height=700');   // antes de ler o valor: depois de uma espera o navegador barra a janela
     if (!w) return;
-    const lido = await lerValorDaCompra(d);
+    const lido = await lerValorDaCompra(gravada);
     const valorCompra = lido.erro ? null : lido.demandas[0].valor_compra;
     const fmtDtBR = (v?: string | null) => v ? new Date(v).toLocaleString('pt-BR') : '—';
     const fmtDataBR = (v?: string | null) => v ? new Date(v+'T00:00:00').toLocaleDateString('pt-BR') : '—';

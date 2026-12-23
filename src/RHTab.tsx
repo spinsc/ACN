@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { escDados } from './EscaparHtml';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { bancoRh as supabase } from './banco';
 import { logChange, useFieldHighlight, useUnreadMap } from './AuditSystem';
@@ -118,7 +119,9 @@ const mesNome = (m: number) => ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago',
 // ─────────────────────────────────────────────────────────────────────────────
 // GERADOR DE PDF DE AUTORIZAÇÃO (abre janela de impressão)
 // ─────────────────────────────────────────────────────────────────────────────
-function imprimirAutorizacao(aut: Pick<Autorizacao, 'tipo' | 'data' | 'hora_saida' | 'hora_retorno' | 'motivo' | 'aprovado_por'>, func: Funcionario | undefined) {   // aceita também o formulário, impresso quando a gravação da autorização falha
+function imprimirAutorizacao(autGravada: Pick<Autorizacao, 'tipo' | 'data' | 'hora_saida' | 'hora_retorno' | 'motivo' | 'aprovado_por'>, funcGravado: Funcionario | undefined) {   // aceita também o formulário, impresso quando a gravação da autorização falha
+  const aut = escDados(autGravada);
+  const func = escDados(funcGravado);
   // isTerceiro: verifica pelo cadastro do colaborador OU pelo tipo já gravado no banco
   const isTerceiro = func?.tipo_colaborador === 'Terceiro'
     || (aut.tipo||'').startsWith('Comunicação');
@@ -1329,9 +1332,10 @@ function gerarHtmlRelatorio(titulo: string, periodoLabel: string, linhas: LinhaD
   const badge = (txt: string, cor: string) =>
     `<span style="background:${cor};color:white;border-radius:3px;padding:1px 7px;font-size:10px;font-weight:700;">${txt}</span>`;
 
+  titulo = escHtml(titulo); periodoLabel = escHtml(periodoLabel);
   const rows = linhas.map(l => `
     <tr>
-      <td>${l.nome}</td>
+      <td>${escHtml(l.nome)}</td>
       <td style="text-align:center;color:#16a34a;font-weight:700">${fmtMin(l.credito)}</td>
       <td style="text-align:center;color:#dc2626;font-weight:700">${fmtMin(-l.debito)}</td>
       <td style="text-align:center;font-weight:800;color:${l.saldo>=0?'#16a34a':'#dc2626'}">${fmtMin(l.saldo)}</td>
@@ -1881,7 +1885,7 @@ function RelatorioTecnicos({ funcionarios }: { funcionarios: Funcionario[] }) {
   const filtrado = dados.filter(t => combinaBusca(t.nome, filtroNome));
 
   const imprimir = () => {
-    const rows = filtrado.map(tec =>
+    const rows = escDados(filtrado).map(tec =>
       `<tr style="background:#f0f9ff"><td colspan="5" style="padding:8px 10px;font-weight:700;font-size:12px;border-top:2px solid #bfdbfe">` +
       `${tec.semResp ? 'SEM RESPONSÁVEL — informar o responsável nestas OPs' : tec.nome + ' ' + (tec.func ? '— ' + (tec.func.cargo||'') : '(nao cadastrado)')}` +
       ` <span style="font-size:10px;color:#64748b">${tec.totalOS} OS · ${tec.totalOP} OP</span></td></tr>` +

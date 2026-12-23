@@ -1,4 +1,5 @@
 import { bancoEngenharia as supabase } from './banco';
+import { gravarOPSeNaEtapa } from './GravarSeNaEtapa';
 import { barradaPorPausa } from './PausaDaOp';
 import { intervaloVisivel } from './IntervaloVisivel';
 import ResumoLoteOpl, { lotePedidoIgual } from './ResumoLoteOpl';
@@ -290,12 +291,12 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     const opl = modalIniciar!;
     if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
-    const { error: erroIni } = await supabase.from('oples').update({
+    const { error: erroIni } = await gravarOPSeNaEtapa(opl, {
       status_geral: 'Em Analise Engenharia',
       responsavel_engenharia: responsavelEng,
       data_inicio_engenharia: agora,
       pausado: false, data_pausa: null, tempo_pausado_horas: 0,
-    }).eq('id', opl.id);
+    });
     // 7.51: gravação recusada seguia como se a análise tivesse começado (janela fechada, demanda de desenvolvimento aberta)
     if (erroIni) { alert(`Não foi possível iniciar a análise da OP ${opl.opl}: ${erroIni.message}`); return; }
     logChange({ module: 'engenharia', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
@@ -372,7 +373,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     const inicio = opl.data_inicio_engenharia ? new Date(opl.data_inicio_engenharia) : null;
     const tempo = inicio ? Math.max(0, horasUteis(inicio, new Date()) - (Number(opl.tempo_pausado_horas) || 0)) : null;
     const { fotos, erro: erroFoto } = await fotografarEstrutura([opl]);   // PCP 3.4: o que a estrutura pede agora, junto da lista
-    const { error: erroBom } = await supabase.from('oples').update({
+    const { error: erroBom } = await gravarOPSeNaEtapa(opl, {
       status_geral: 'Em Espera PCP',
       status_bom: 'BOM Liberado',
       obs_liberacao_bom: obsBom,
@@ -382,7 +383,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
       usuario_liberacao_bom: currentUser?.nome || null, bom_liberada_em: agora,   // 15/12/2026 (PCP 1.7)
       tempo_engenharia_horas: tempo,
       pausado: false, data_pausa: null, tempo_pausado_horas: 0,
-    }).eq('id', opl.id);
+    });
     // 7.51: a gravação recusada seguia como se a BOM tivesse sido liberada: aviso ao PCP no WhatsApp, demandas de fabricação abertas e
     // a janela fechada com a OP ainda na Engenharia. Agora para aqui e a janela fica aberta com a BOM digitada.
     if (erroBom) { alert(`Não foi possível liberar a BOM da OP ${opl.opl}: ${erroBom.message}`); return; }
@@ -479,11 +480,11 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
       // 7.51: para na primeira que não grava e diz até onde foi (antes seguia para as outras e gravava o histórico de todas)
       const iniciadas = [];
       for (const opl of pendentes) {
-        const { error } = await supabase.from('oples').update({
+        const { error } = await gravarOPSeNaEtapa(opl, {
           status_geral: 'Em Analise Engenharia',
           responsavel_engenharia: currentUser?.nome,
           data_inicio_engenharia: agora,
-        }).eq('id', opl.id);
+        });
         if (error) {
           alert(`Não foi possível iniciar a OP ${opl.opl}: ${error.message}\n\nO lote parou aqui: ${iniciadas.length} unidade(s) foram iniciadas e as demais continuam como estavam.`);
           break;
@@ -521,7 +522,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
       for (const opl of selecionados) {
         const inicio = opl.data_inicio_engenharia ? new Date(opl.data_inicio_engenharia) : null;
         const tempo = inicio ? Math.max(0, horasUteis(inicio, new Date()) - (Number(opl.tempo_pausado_horas) || 0)) : 0;
-        const { error: erroLib } = await supabase.from('oples').update({
+        const { error: erroLib } = await gravarOPSeNaEtapa(opl, {
           status_geral: 'Em Espera PCP',
           status_bom: 'BOM Liberado',
           obs_liberacao_bom: recadoParaGravar(obsBomLote, recadosDiferentes, opl),
@@ -533,7 +534,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
           responsavel_engenharia: opl.responsavel_engenharia || currentUser?.nome,
           data_inicio_engenharia: opl.data_inicio_engenharia || agora,
           pausado: false, data_pausa: null, tempo_pausado_horas: 0,
-        }).eq('id', opl.id);
+        });
         if (erroLib) {
           alert(`Não foi possível liberar a BOM da OP ${opl.opl}: ${erroLib.message}\n\nO lote parou aqui: ${liberadas.length} unidade(s) foram liberadas e as demais continuam na Engenharia.`);
           break;
@@ -563,10 +564,10 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     const opl = modalDevolver!;
     if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
-    const { error: erroDev } = await supabase.from('oples').update({
+    const { error: erroDev } = await gravarOPSeNaEtapa(opl, {
       status_geral: 'Devolvida Comercial',
       obs_devolucao: obsDevolver,
-    }).eq('id', opl.id);
+    });
     // 7.51: gravação recusada seguia como se a OP tivesse voltado ao Comercial (WhatsApp enviado, janela fechada)
     if (erroDev) { alert(`Não foi possível devolver a OP ${opl.opl}: ${erroDev.message}`); return; }
     await supabase.from('logs_movimentacao_opl').insert([{

@@ -1,4 +1,6 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { soOQueMudou } from './SoOQueMudou';
+import { gravarOPSeNaEtapa } from './GravarSeNaEtapa';
 import { bancoCrm as supabase } from './banco';
 import { anexarValoresDasOps, anexarValoresDaOp } from './OpValores';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
@@ -16,7 +18,7 @@ import CrmAnexosWidget from './CrmAnexosWidget';
 import { dadosDaCopiaDoCard } from './CopiarCard';
 import { ModalSolicitarAnalise, AnaliseStatusBadge, AnaliseStatusPanel, carregarAnalisePorOrigem } from './AnaliseWidget';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
-import RichTextInput, { pareceHtmlFormatado, htmlSeguro } from './RichTextInput';
+import RichTextInput, { pareceHtmlFormatado, htmlSeguro, limparHtml } from './RichTextInput';
 import NovaOpOsModal from './NovaOpOsModal';
 import OplAnexosWidget from './OplAnexosWidget';
 import OplAcompModal from './OplAcompModal';
@@ -1808,7 +1810,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // 7.62: a leitura que falhava deixava o editor vazio — e salvar APAGAVA a nota que existia. Agora o editor avisa e o salvar fica travado.
     if (error) { setErroNota(error.message); return; }
     setErroNota('');
-    const html = data?.conteudo || '';
+    const html = limparHtml(data?.conteudo || '');
     if (abrirNotaRef.current) { abrirNotaRef.current.innerHTML = html; hidratarImagens(abrirNotaRef.current); }   // B4b: a nota guarda só a marca da imagem; o endereço assinado entra agora, só para mostrar
   };
 
@@ -1917,8 +1919,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       }
     }
     setSalvando(true);
-    const p: Database['public']['Tables']['crm_oportunidades']['Update'] = {
-      ...(mexeuNoPv ? { numero_pv: numeroPvFinal } : {}),
+    // 23/12/2026: só vai ao banco o que a pessoa mudou nesta janela. Mandar tudo desfazia o que outra pessoa fez no card enquanto ela estava aberta.
+    const montarPayload = (formOp: ReturnType<typeof formOpFromOp>): Database['public']['Tables']['crm_oportunidades']['Update'] => ({
       carros_previstos:  inteiroOuNull(formOp.carros_previstos),
       titulo:            formOp.titulo?.trim() || null,
       tipo_licitacao:    formOp.tipo_licitacao  || 'ordinaria',
@@ -1966,6 +1968,10 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       ctrl_data_entrada:          limpar(formOp.ctrl_data_entrada),
       ctrl_data_saida:            limpar(formOp.ctrl_data_saida),
       ctrl_prazo_garantia:        limpar(formOp.ctrl_prazo_garantia) || '12 MESES',
+    });
+    const p = {
+      ...soOQueMudou(montarPayload(formOp), montarPayload(formOpFromOp(modalAbrir))),
+      ...(mexeuNoPv ? { numero_pv: numeroPvFinal } : {}),
     };
     // OBS: crm_historico já é preenchido automaticamente por trigger (tg_crm_audit_estagio)
     // sempre que estagio_id muda, então nenhum insert manual é necessário aqui.
@@ -1979,7 +1985,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       oldRow: modalAbrir, newRow: p, user: currentUser,
       formatters: { estagio_id: (v) => getEst(v)?.nome || '—' },
     });
-    await avisarParticipantesDoCard(modalAbrir.id, modalAbrir, formOp, p.titulo);
+    setModalAbrir(aberto => aberto ? ({ ...aberto, ...p }) as typeof aberto : aberto);   // o próximo salvar compara com o que acabou de ir
+    await avisarParticipantesDoCard(modalAbrir.id, modalAbrir, formOp, formOp.titulo?.trim() || null);
     let oplCriada: string|null = null;
     let avisoOp: { tom: 'atencao'|'erro'; texto: string }|null = null;
     let faltamOp: string[] = [];
@@ -3602,9 +3609,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           const falhasEntrega: string[] = [];
           const semHistoricoEntrega: string[] = [];
           for (const o of modalEntregaLote) {
-            const { error: errEntrega } = await supabase.from('oples').update({
+            const { error: errEntrega } = await gravarOPSeNaEtapa(o, {
               status_geral: 'Faturado', cliente_recebeu_nome: nomeRecebeuLote.trim(), data_entrega: agora,
-            }).eq('id', o.id);
+            });
             if (errEntrega) { falhasEntrega.push(`${o.opl}: ${errEntrega.message}`); continue; }
             const { error: errLogEntrega } = await supabase.from('logs_movimentacao_opl').insert([{
               opl_id: o.id, numero_opl: o.opl, setor: 'Comercial',
