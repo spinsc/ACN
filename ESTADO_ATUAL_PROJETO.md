@@ -5,7 +5,7 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Commitado em 23/12, NÃO publicado** (ramo `correcoes-secao1`, na cópia `.claude/worktrees/correcoes-secao1`; **falta o OK do Matheus para o push**), trabalho autônomo sobre o plano da análise dos especialistas:
+**Publicado em 23/12, com o OK do Matheus** (conferir o deploy com `gh run list --branch main --limit 2`), trabalho autônomo sobre o plano da análise dos especialistas; **ninguém usou com dado real**:
 
 - **Almoxarifado 5.13, a compra recebida entra no saldo** (`6ed19476`, `77360ed2`): quadro "Entrada no estoque" na janela de receber. **Banco já aplicado** (função `estoque_receber_compra`, tabela `compras_entradas_estoque`). Ensaios no banco desfeitos (7 de 7 e 4 de 4), revisão cruzada com 8 achados corrigidos, testes de recebimento 48, 59, 41, 24, 17 e 11 de tela.
 - **Erros escondidos** (`5e7fb84b`): RH avisa quando não grava; comentários não se apagam; vistoria não retorna duas vezes; pausa só vale se a OP não mudou; três leituras passam de 1.000 linhas. Sem teste de tela próprio.
