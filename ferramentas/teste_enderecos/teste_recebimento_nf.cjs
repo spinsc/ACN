@@ -5,7 +5,7 @@
 // Nada vai ao banco: TODA gravação é bloqueada (respostas de mentira), o pedido é inventado e, com SEM_BANCO=1 (ligado aqui), a leitura não inventada volta vazia.
 // Rodar com o servidor de desenvolvimento DESTA pasta de pé:  BASE=http://localhost:5173/ACN/ NODE_PATH=<node_modules com puppeteer-core> node teste_recebimento_nf.cjs
 process.env.SEM_BANCO = process.env.SEM_BANCO ?? '1';
-const { abrir, espera, esperarSistema, lerAlertas, limparAlertas, BASE } = require('./lib_enderecos.cjs');
+const { responderEntradaNoEstoque, abrir, espera, esperarSistema, lerAlertas, limparAlertas, BASE } = require('./lib_enderecos.cjs');
 let falhas = 0, total = 0;
 const confere = (nome, cond, detalhe) => { total++; if (cond) console.log('ok     ' + nome); else { falhas++; console.log('FALHA  ' + nome + (detalhe ? '   >> ' + detalhe : '')); } };
 
@@ -52,7 +52,7 @@ async function digitarNf(page, valor) {
   await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control'); await page.keyboard.press('Backspace');
   if (valor) await campo.type(valor); await espera(200);
 }
-const confirmarNaJanela = async (page) => { await limparAlertas(page); await clicarPorTexto(page, '.modal-box button', 'Confirmar Recebimento'); await espera(1500); return (await lerAlertas(page)).join(' | '); };
+const confirmarNaJanela = async (page) => { await limparAlertas(page); await responderEntradaNoEstoque(page); await clicarPorTexto(page, '.modal-box button', 'Confirmar Recebimento'); await espera(1500); return (await lerAlertas(page)).join(' | '); };
 const estadoDoCampo = (page) => page.evaluate(() => { const c = document.querySelector('.modal-box input[aria-label="Número da NF"]'); return c ? { valor: c.value, travado: c.disabled, dica: c.placeholder } : null; });
 
 (async () => {

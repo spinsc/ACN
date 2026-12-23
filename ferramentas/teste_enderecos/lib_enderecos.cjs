@@ -152,4 +152,7 @@ async function clicarNoMenu(page, texto) {
   if (!ok) throw new Error('item do menu não achado: ' + texto);
 }
 
-module.exports = { abrir, espera, esperarSistema, estado, clicarNoMenu, lerAlertas, limparAlertas, BASE, CORS, ID_ZZTESTE, USUARIO_ADMIN };
+// 5.13: na janela de receber, a linha sem item do cadastro é respondida como "Não é de estoque" antes de confirmar
+const responderEntradaNoEstoque = async (page) => { await page.evaluate(() => [...document.querySelectorAll('.modal-box .acn-rec-est')].filter(b => b.querySelector('input[placeholder="Qual item do cadastro é este?"]')).forEach(b => [...b.querySelectorAll('button')].find(x => x.innerText.trim() === 'Não é de estoque')?.click())); await espera(300); };
+
+module.exports = { responderEntradaNoEstoque, abrir, espera, esperarSistema, estado, clicarNoMenu, lerAlertas, limparAlertas, BASE, CORS, ID_ZZTESTE, USUARIO_ADMIN };

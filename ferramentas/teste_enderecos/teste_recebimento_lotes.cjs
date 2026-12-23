@@ -9,7 +9,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { abrir, espera, esperarSistema, lerAlertas, limparAlertas, BASE } = require('./lib_enderecos.cjs');
+const { responderEntradaNoEstoque, abrir, espera, esperarSistema, lerAlertas, limparAlertas, BASE } = require('./lib_enderecos.cjs');
 const FOTOS = process.env.FOTOS || '';
 let falhas = 0, total = 0;
 const confere = (nome, cond, detalhe) => { total++; if (cond) console.log('ok     ' + nome); else { falhas++; console.log('FALHA  ' + nome + (detalhe ? '   >> ' + detalhe : '')); } };
@@ -274,6 +274,7 @@ async function buscar(page, texto) {
     confere('F5: o botão diz "Registrar lote parcial"', await page.evaluate(() => [...document.querySelectorAll('.modal-box button')].some(b => b.innerText.trim() === 'Registrar lote parcial')));
     await foto(page, 'f5-lote');
     await digitarNf(page, '5002');
+    await responderEntradaNoEstoque(page);
     await clicarNaJanela(page, 'Registrar lote parcial');
     await esperarGravacao(gravacoes, 'compras_recebimentos_parciais', 'POST');
     await esperarGravacao(gravacoes, 'pcp_pedidos_compra_historico', 'POST');
@@ -302,6 +303,7 @@ async function buscar(page, texto) {
     confere('F6: a conferência traz o que ainda falta (0 parafuso, 3 cabos, 2 suportes)', JSON.stringify(conf.map(c => c.valor)) === '["0","3","2"]', JSON.stringify(conf));
     confere('F6: com o que falta preenchido, "Confere" fica marcado', await chipAtivo(page) === 'Confere com o pedido');
     await digitarNf(page, '5003');
+    await responderEntradaNoEstoque(page);
     await clicarNaJanela(page, 'Confirmar Recebimento');
     await esperarGravacao(gravacoes, 'pcp_pedidos_compra_historico', 'POST');
     await espera(2000);
@@ -326,6 +328,7 @@ async function buscar(page, texto) {
     confere('F7: a avaria pede a foto em vermelho', /anexe pelo menos uma foto/.test(await textoDe(page, '[data-fotos-recebimento]')));
     await page.type('.modal-box textarea', 'duas caixas molhadas');
     await digitarNf(page, '6001');
+    await responderEntradaNoEstoque(page);
     await clicarNaJanela(page, 'Registrar Divergência');
     await espera(900);
     const al7 = await lerAlertas(page);
@@ -337,6 +340,7 @@ async function buscar(page, texto) {
     await espera(500);
     confere('F7: a foto escolhida aparece na lista', /zz_foto_recebimento\.png/.test(await textoDe(page, '[data-fotos-recebimento]')));
     await foto(page, 'f7-avaria-foto');
+    await responderEntradaNoEstoque(page);
     await clicarNaJanela(page, 'Registrar Divergência');
     await esperarGravacao(gravacoes, 'logistica_manifestos', 'POST');
     await espera(1500);
@@ -364,6 +368,7 @@ async function buscar(page, texto) {
       confere('F7b: sem lista, quantidade diferente não pede foto', !/anexe pelo menos uma foto/.test(await textoDe(page, '[data-fotos-recebimento]')));
       await page.type('.modal-box textarea', 'vieram 8 de 10');
       await digitarNf(page, '6002');
+      await responderEntradaNoEstoque(page);
       await clicarNaJanela(page, 'Registrar Divergência');
       await esperarGravacao(gravacoes, 'logistica_manifestos', 'POST');
       await espera(1200);

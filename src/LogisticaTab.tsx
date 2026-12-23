@@ -10,7 +10,9 @@ import { confirmarRemocao } from './Feedback';
 import React, { useState, useEffect, useRef } from 'react';
 import { DemandaFooter } from './AcnTabShared';
 import { confirmar } from './Feedback';
-import { creditarCompraRecebida, fmtQtd, avisosDaReposicao } from './Estoque';
+import { linhasDaEntrada, resolver, erroDaEntrada, textoDaEntrada, type Escolha } from './RecebimentoEstoque';
+import { lerEstoqueDoRecebimento, lerItensDoEstoque, receberNoEstoque, SEM_ESTOQUE_LIDO } from './RecebimentoEstoqueDados';
+import { EntradaNoEstoque } from './RecebimentoEstoqueTela';
 import { nomeDoPedido } from './NomeDoPedido';
 import { lerEntregas, entregasDoPedido, abertasDoPedido, chaveDaEntrega, itensComPosicao, esperadoDaEntrega, receberEntrega, atualizarPedidoAposRecebimento, dataBr, dataCurta, diaDe, lerEntregasDosPedidos, frasePorFornecedor } from './ComprasEntregas';
 import { hojeISO, diaISO, Botao, Abas, Chips, Selo, Faixa, MenuAcoes, type Familia } from './Interface';
@@ -295,6 +297,8 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
   const [comSerial, setComSerial] = useState<Set<string>>(new Set());
   const [erroSerial, setErroSerial] = useState('');
   const [seriaisPorItem, setSeriaisPorItem] = useState<Record<number, string>>({});
+  const [estoque, setEstoque] = useState(SEM_ESTOQUE_LIDO);
+  const [escolhas, setEscolhas] = useState<Record<number, Escolha>>({});
 
   useEffect(() => {
     if (!pedidoRecebido?.id) return;
@@ -308,7 +312,10 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
       // a unidade só enfeita a lista: leitura recusada é dita na janela e não trava o recebimento
       const u = await lerUnidades(idsDosItens([data || pedidoRecebido]));
       const s = await lerItensComSerial(idsDosItens([data || pedidoRecebido]));
+      const vinc = data && String(data.vinculo_tipo || '').startsWith('estoque') && data.vinculo_id ? [String(data.vinculo_id)] : [];
+      const est = await lerEstoqueDoRecebimento(String(pedidoRecebido.id), [...idsDosItens([data || pedidoRecebido]), ...vinc]);
       if (!vivo) return;
+      setEstoque(est);
       setComSerial(s.marcados); setErroSerial(s.erro || '');
       if (data) setPedido(data);
       if (ent.erro) setErroEntregas(ent.erro); else setLinhas(ent.linhas);
@@ -350,6 +357,23 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
   // os itens da lista que levam série e o texto do comprovante (uma linha por item com série, depois o campo geral)
   const itensDeSerie = itensComSerial(listaAgora.itens, comSerial);
   const seriaisDoComprovante = () => textoDosSeriaisDoRecebimento(itensDeSerie.map((i) => ({ nome: i.nome, seriais: seriaisPorItem[i.indice] || '' })), form.seriais);
+  // 5.13 (23/12/2026): o que este recebimento põe no estoque. Na avaria ou item trocado (divergência sem diferença de quantidade) nada entra.
+  const parteDoEstoque = usaItens && !lista.semDivisao ? '' : String(entregaDosLotes.cotacao_id ?? '');
+  const itemDaReposicao = String(pedido.vinculo_tipo || '').startsWith('estoque') && pedido.vinculo_id ? String(pedido.vinculo_id) : null;
+  const linhasDoEstoque = !carregou || (varias && !escolhida) || avaria ? [] : resolver(linhasDaEntrada({
+    itens: conf.linhas.map((l) => ({ indice: l.item.indice, nome: l.item.nome, itemId: l.item.itemId, recebido: l.recebido })),
+    dosLotes: recebidoPorPosicao(lotesDela),
+    semLista: usaItens ? null : { nome: String(pedido.descricao_material || 'Material'), total: totalDosLotes(lotesDela) + (Number(qtdUnica) || 0), agora: Number(qtdUnica) || 0 },
+    itemDaReposicao,
+  }), parteDoEstoque, estoque.anteriores, estoque.ultimoFator, escolhas, parcial);
+  const escolherNoEstoque = async (indice: number, escolha: Escolha) => {
+    setEscolhas((e) => ({ ...e, [indice]: { ...e[indice], ...escolha } }));
+    if (escolha.itemId && !estoque.itens.has(escolha.itemId)) {
+      const lido = await lerItensDoEstoque([escolha.itemId]);
+      if (lido.erro) { alert('Não foi possível ler o item escolhido: ' + lido.erro); return; }
+      setEstoque((a) => ({ ...a, itens: new Map([...a.itens, ...lido.itens.map((i) => [i.id, i] as const)]) }));
+    }
+  };
   const preencherComOComprado = () => setDigitado(Object.fromEntries(listaAgora.itens.map((i) => [i.indice, quantidadeParaCampo(i.esperado)])));
   // a lista muda quando o pedido termina de ser lido ou quando se escolhe outro fornecedor: volta ao comprado (a unidade chegar depois não apaga o que foi digitado)
   const chaveDaLista = `${pedido?.id}|${escolhida ? chaveDaEntrega(escolhida) : ''}|${listaAgora.itens.map((i) => `${i.indice}:${i.esperado}`).join(',')}`;
@@ -396,28 +420,11 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
     return r.valores;
   };
 
-  // Compra de reposição de estoque: o material entra no saldo pela quantidade REALMENTE recebida AGORA (o lote parcial ou o recebimento final;
-  // os lotes de antes já entraram). Devolve o texto para a pessoa, ou '' quando não se aplica.
-  const creditarNoEstoque = async (quantidadeAgora: number | null, alvoDoCredito: Entrega | null): Promise<string> => {
-    // lê o pedido de novo: o crédito depende do vínculo com o item, e uma linha parcial não o traz
-    const { data: pedidoInteiro } = await supabase.from('pcp_pedidos_compra').select('*').eq('id', pedido.id).maybeSingle();
-    const doEstoque = String((pedidoInteiro || pedido)?.vinculo_tipo || '').startsWith('estoque');
-    // com vários fornecedores a nota do extrato compara com o que ESTE fornecedor devia entregar, não com o pedido todo
-    const paraCredito = varias && alvoDoCredito ? { ...(pedidoInteiro || pedido), quantidade: esperadoDaEntrega(pedidoInteiro || pedido, alvoDoCredito) } : (pedidoInteiro || pedido);
-    const credito = await creditarCompraRecebida({ pedido: paraCredito, quantidade: quantidadeAgora, currentUser });
-    if (credito?.erro) return 'Recebimento registrado, mas não foi possível creditar o estoque: ' + credito.erro;
-    // antes isto passava em silêncio: a compra ficava Recebida e o estoque, sem a entrada
-    if (doEstoque && credito?.naoSeAplica) return 'Recebimento registrado, mas NADA entrou no estoque: ' + (credito.motivo || 'não foi possível identificar o item.') + ' Faça a entrada pela tela do Estoque.';
-    if (credito?.ok) {
-      const novo = `Estoque atualizado: entraram ${fmtQtd(quantidadeAgora)}, saldo agora ${fmtQtd(credito.saldo_depois)}.`;
-      const aindaFalta = credito.requisicao?.criada
-        ? `\n\nO saldo continua no mínimo, então uma nova reposição de ${fmtQtd(credito.requisicao.quantidade)} foi pedida ao Compras (${credito.requisicao.numero_pedido}).`
-        : '';
-      // 7.x do Estoque (15/10/2026): a reposição automática que não pôde ser aberta também é dita (antes só se dizia a que nasceu)
-      const semReposicao = avisosDaReposicao(credito).map(a => `\n\n⚠️ ${a}`).join('');
-      return novo + aindaFalta + semReposicao;
-    }
-    return '';
+  // 5.13: toda compra de item soma no saldo (o banco só põe o que ainda não tinha entrado). Devolve o texto para a pessoa, ou '' quando não há o que dizer.
+  const creditarNoEstoque = async (): Promise<string> => {
+    const r = await receberNoEstoque(String(pedido.id), parteDoEstoque, linhasDoEstoque, currentUser);
+    if (r.erro) return 'Recebimento registrado, mas não foi possível dar entrada no estoque: ' + r.erro + ' Faça a entrada pela tela do Estoque.';
+    return textoDaEntrada(linhasDoEstoque, r.retorno);
   };
 
   // E7: liga a nota escolhida a este fornecedor do pedido (nunca trava nem desfaz o recebimento; devolve o texto do aviso)
@@ -488,7 +495,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
       const erroCh = await marcarChegadasDoLote((pedidoInteiro || pedido) as PedidoCompra, chegou, currentUser);
       if (erroCh) avisos.push('A Engenharia não foi avisada da chegada destes itens (' + erroCh + '). Marque pela "Chegada de itens".');
     }
-    const doEstoque = await creditarNoEstoque(quantidadeDoLote, conferido.alvo);
+    const doEstoque = await creditarNoEstoque();
     if (doEstoque) avisos.push(doEstoque);
     const daNota = await ligarNotaEscolhida(cotacaoDoLote, nomeDoFornecedor);
     if (daNota) avisos.push(daNota);
@@ -505,6 +512,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
     if (erroLotes) { alert('Não foi possível ler os lotes que já chegaram desta entrega (' + erroLotes + '). Sem eles o recebimento somaria errado: feche a janela e tente de novo.'); return; }
     const erroF = erroDasFotos(fotos); if (erroF) { alert(erroF); return; }
     if (avaria && !fotos.length) { alert('Divergência por avaria ou item trocado: anexe pelo menos uma foto do que chegou.'); return; }
+    const erroE = erroDaEntrada(linhasDoEstoque, estoque.erro); if (erroE) { alert(erroE); return; }
     if (parcial) { await gravarLoteParcial(); return; }
     if (usaItens) { const falta = erroDaConferencia(conf); if (falta) { alert(falta); return; } }
     // com item que não bateu, a divergência já está escrita item a item; sem, a pessoa diz o que houve (avaria, item trocado)
@@ -559,8 +567,10 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
       alert(`O comprovante (manifesto) foi salvo, mas o recebimento de ${nomeDoFornecedor} NÃO foi registrado no pedido: ${res.erro}. Não repita o recebimento; avise o Compras.`);
       setSalvando(false); onFeito?.({ confere: false, fechou: false, erro: true }); return;
     }
+    // 5.13: entra o que foi contado, com ou sem diferença de quantidade (na avaria a lista de entrada fica vazia)
+    const doEstoque = await creditarNoEstoque();
     const atualizado = await atualizarPedidoAposRecebimento(pedido, res, obsDaEntrega || null);
-    if (atualizado.erro) { alert('Recebimento registrado, mas houve erro ao atualizar o pedido de compra: ' + atualizado.erro); setSalvando(false); return; }
+    if (atualizado.erro) { alert('Recebimento registrado, mas houve erro ao atualizar o pedido de compra: ' + atualizado.erro + (doEstoque ? '\n\n' + doEstoque : '')); setSalvando(false); return; }
     // os lotes somados na entrega conferida nunca contam de novo; com divergência ficam abertos (a entrega também fica, e o próximo recebimento os soma de novo)
     if (form.confere && lotesDela.length) {
       const erroEnc = await encerrarLotes(lotesDela.map((l) => l.id), currentUser);
@@ -617,14 +627,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
       await notificarComprador(pedido, `⚠️ Divergência no recebimento do pedido ${pedido.numero_pedido}${doFornecedor}: ${obs}`);
     }
 
-    // Compra de reposição de estoque: o material entra no saldo pela quantidade
-    // REALMENTE recebida (o pedido podia ser de 100 e ter chegado 50). Só com a
-    // NF conferida: com divergência o material pode não ser o que se pediu, e
-    // aí o certo é o Almoxarifado contar a prateleira (24/09/2026).
-    if (form.confere) {
-      const doEstoque = await creditarNoEstoque(quantidade, alvo);
-      if (doEstoque) alert(doEstoque);
-    }
+    if (doEstoque) alert(doEstoque);
 
     if (avisoDaNota) alert(avisoDaNota);
     setSalvando(false);
@@ -657,7 +660,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
           <div className="form-group">
             <label className="acn-label">Qual fornecedor está sendo recebido? *</label>
             <select className="acn-input" value={escolhida ? chaveDaEntrega(escolhida) : ''}
-              onChange={e => { tocouQtd.current = false; setChave(e.target.value || null); }}>
+              onChange={e => { tocouQtd.current = false; setEscolhas({}); setChave(e.target.value || null); }}>
               <option value="">Escolha o fornecedor…</option>
               {abertas.map((e) => <option key={chaveDaEntrega(e)} value={chaveDaEntrega(e)}>{e.fornecedor} — prevista {dataBr(e.data_prevista)}{e.situacao === 'divergencia' ? ' (com divergência)' : ''}</option>)}
             </select>
@@ -710,6 +713,8 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
             comSerial={comSerial} seriais={seriaisPorItem} onSeriais={(indice, texto) => setSeriaisPorItem((s) => ({ ...s, [indice]: texto }))} />
         )}
         {!usaItens && carregou && (!varias || escolhida) && <AvisosDaLista lista={lista} />}
+        {avaria && <div className="acn-ajuda">Divergência por avaria ou item trocado: nada entra no estoque agora. Entra quando a entrega for recebida como conferida.</div>}
+        <EntradaNoEstoque linhas={linhasDoEstoque} itens={estoque.itens} erro={estoque.erro} desligado={salvando} onEscolher={escolherNoEstoque} />
         <div className="form-row">
           {!usaItens && (
             <div className="form-group">
@@ -1391,18 +1396,36 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
         // creditava; aqui a compra fechava e o estoque ficava parado (achado com o pedido PC-FU6DS9, 29/09/2026).
         // Entra a quantidade informada no registro; sem ela, a quantidade comprada.
         if (!atualizado.erro) {
-          const { data: pedidoInteiro } = await supabase.from('pcp_pedidos_compra').select('*').eq('id', pedidoDoRecebimento.id).maybeSingle();
-          if (String(pedidoInteiro?.vinculo_tipo || '').startsWith('estoque')) {
-            const qtd = informada > 0 ? informada : (Number(pedidoInteiro!.quantidade_comprada ?? pedidoInteiro!.quantidade) || 0);
-            const credito = await creditarCompraRecebida({ pedido: pedidoInteiro!, quantidade: qtd, currentUser });
-            if (credito?.erro) {
-              alert('Recebimento registrado, mas não foi possível creditar o estoque: ' + credito.erro);
-            } else if (credito?.naoSeAplica) {
-              alert('Recebimento registrado, mas NADA entrou no estoque: ' + (credito.motivo || 'não foi possível identificar o item.') + ' Faça a entrada pela tela do Estoque.');
-            } else if (credito?.ok) {
-              await supabase.from('pcp_pedidos_compra').update({ quantidade_recebida: qtd }).eq('id', pedidoInteiro!.id);
-              alert(`Estoque atualizado: entraram ${fmtQtd(qtd)}, saldo agora ${fmtQtd(credito.saldo_depois)}.` + avisosDaReposicao(credito).map(a => `\n\n⚠️ ${a}`).join(''));
-            }
+          const { data: pedidoInteiro, error: erroDoPedido } = await supabase.from('pcp_pedidos_compra').select('*').eq('id', pedidoDoRecebimento.id).maybeSingle();
+          if (erroDoPedido || !pedidoInteiro) alert('Recebimento registrado, mas não foi possível dar entrada no estoque: o pedido não foi lido. Faça a entrada pela tela do Estoque.');
+          else {
+            const lista = itensDaEntrega(pedidoInteiro as PedidoCompra, entregaDoRecebimento, res.total > 1, new Map()).itens;
+            const reposicao = String(pedidoInteiro.vinculo_tipo || '').startsWith('estoque') && pedidoInteiro.vinculo_id ? String(pedidoInteiro.vinculo_id) : null;
+            // o registro tem um número só: com vários itens e um número diferente do comprado, não dá para saber o que chegou de cada um
+            const incerto = lista.length > 1 && informada > 0 && Math.round(informada * 1000) !== Math.round(lista.reduce((s, it) => s + it.esperado, 0) * 1000);
+            const totalInformado = informada > 0 ? informada : (Number(pedidoInteiro.quantidade_comprada ?? pedidoInteiro.quantidade) || 0);
+            const linhas = incerto ? [] : linhasDaEntrada({
+              itens: lista.map((it) => ({ indice: it.indice, nome: it.nome, itemId: it.itemId, recebido: lista.length === 1 && informada > 0 ? informada : it.esperado })), dosLotes: new Map(),
+              semLista: lista.length ? null : { nome: String(pedidoInteiro.descricao_material || 'Material'), total: totalInformado, agora: totalInformado },
+              itemDaReposicao: reposicao,
+            });
+            const semDivisao = itensDaEntrega(pedidoInteiro as PedidoCompra, entregaDoRecebimento, res.total > 1, new Map()).semDivisao;
+            const parte = lista.length && !semDivisao ? '' : String(entregaDoRecebimento?.cotacao_id ?? pedidoInteiro.vencedora_id ?? '');
+            const est = await lerEstoqueDoRecebimento(String(pedidoInteiro.id), linhas.map((l) => l.itemDoPedido || '').filter(Boolean));
+            const resolvidas = resolver(linhas, parte, est.anteriores, est.ultimoFator, {});
+            // item que vem em embalagem e nunca foi recebido: o fator ninguém disse, então não entra sozinho
+            const semFator = resolvidas.filter((l) => l.itemId && !est.ultimoFator.has(l.itemId) && (est.itens.get(l.itemId)?.embalagem || 1) > 1);
+            const comItem = est.erro ? [] : resolvidas.filter((l) => l.itemId && !semFator.includes(l));
+            const r = await receberNoEstoque(String(pedidoInteiro.id), parte, comItem, currentUser);
+            const semItem = resolvidas.filter((l) => !l.itemId && !l.fora).map((l) => l.nome);
+            const recado = [
+              r.erro ? 'Recebimento registrado, mas não foi possível dar entrada no estoque: ' + r.erro : textoDaEntrada(comItem, r.retorno),
+              est.erro ? 'Não foi possível dar entrada no estoque (' + est.erro + '). Faça a entrada pela tela do Estoque.' : '',
+              incerto ? 'Nada entrou no estoque: o pedido tem vários itens e a quantidade informada é diferente da comprada. Faça a entrada pela tela do Estoque.' : '',
+              semFator.length ? `Vêm em embalagem e não entraram no estoque: ${semFator.map((l) => l.nome).join(', ')}. Faça a entrada pela tela do Estoque.` : '',
+              semItem.length ? `Sem item do cadastro, não entraram no estoque: ${semItem.join(', ')}. Se forem de estoque, faça a entrada pela tela do Estoque.` : '',
+            ].filter(Boolean).join('\n\n');
+            if (recado) alert(recado);
           }
         }
       }
