@@ -3858,6 +3858,9 @@ html body .acn-b.acn-dex-link { height: auto; min-height: 0; padding: 0 4px; fon
 .acn-pnd-passo { display: inline-flex; align-items: center; gap: 3px; font-size: 11px; color: var(--acn-muted); white-space: nowrap; }
 .acn-pnd-passo.ok { color: var(--acn-ok); }
 .acn-pnd-espera { font-size: 11px; color: var(--acn-warn); }
+/* 4.5 (23/12/2026): a previsão de chegada da compra que não chegou; atrasada fica em vermelho (alerta é vermelho) */
+.acn-pnd-prev { white-space: nowrap; }
+.acn-pnd-prev[data-atrasada="sim"] { color: var(--acn-bad); font-weight: 700; }
 .acn-aep { margin-bottom: 8px; }
 .acn-aep-caixa { margin-bottom: 6px; padding: 7px 10px; font-size: 12px; color: var(--acn-ink); background: var(--acn-surface-2); border: 1px solid var(--acn-line); border-radius: 6px; }
 .acn-aep-caixa[data-tom="info"] { background: var(--acn-info-soft); border-color: color-mix(in srgb, var(--acn-info) 30%, transparent); }
