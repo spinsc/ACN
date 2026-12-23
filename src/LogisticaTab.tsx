@@ -52,6 +52,19 @@ import { formatarCnpj } from './Empresas';
 import { ConferenciaDeItens, AvisosDaLista, ModalVerPedido, ResumoDosItensNaLinha, quantidadeParaCampo, paraQuemE } from './RecebimentoItensTela';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { PedidoCompra } from './PedidoCompraTipo';
+import { avisarPcpQueACompraChegou } from './PendenciaProntaDados';
+
+/** 4.5 do PLANO_PCP.md (23/12/2026): a compra chegou inteira, então a pendência da OP ligada fica pronta para o PCP liberar e ele é avisado. O aviso nunca desfaz nem trava o
+ *  recebimento (já gravado): se não sair, a falha é dita em vermelho. Só avisa quando o pedido VIROU "Recebido"; o recebimento de um fornecedor só, com outros ainda por chegar, não avisa. */
+async function avisarPcpDaCompra(pedido: PedidoCompra, usuario: UsuarioLogado) {
+  try {
+    const r = await avisarPcpQueACompraChegou(pedido, usuario);
+    if (r.erro) mostrarAviso(`O recebimento foi registrado, mas não foi possível avisar o PCP de que a pendência da OP está pronta para liberar: ${r.erro}`, 'erro');
+    else if (r.semHistorico) mostrarAviso(`O PCP foi avisado, mas a linha não entrou no andamento da OP (${r.semHistorico}).`, 'atencao');
+  } catch (e) {
+    mostrarAviso(`O recebimento foi registrado, mas não foi possível avisar o PCP de que a pendência da OP está pronta para liberar (${String((e as { message?: string })?.message || e)}).`, 'erro');
+  }
+}
 
 
 const TIPOS_MANIFESTO = ['Recebimento','Envio','Transferencia'];
@@ -591,6 +604,7 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
         recebimento_confirmado: true, recebimento_confirmado_em: agora, status_faturamento: 'liberado',
       }).eq('pedido_id', pedido.id);
       if (errFat) console.warn('Falha ao atualizar faturamento:', errFat.message);
+      await avisarPcpDaCompra(pedido, currentUser);
     } else if (form.confere) {
     } else {
       await supabase.from('demandas_setoriais').insert([{
@@ -1363,6 +1377,7 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
         if (atualizado.erro || errFat) {
           alert('Manifesto salvo, mas houve erro ao atualizar o pedido de compra/faturamento: ' + (atualizado.erro || errFat?.message) + '. Verifique manualmente.');
         }
+        if (!atualizado.erro && res.fechouPedido) await avisarPcpDaCompra(pedidoDoRecebimento, currentUser);
         // 10/12/2026: o recebimento por este caminho também entra no histórico da requisição, com quem recebeu (ver o recebimento pela janela, acima)
         if (!atualizado.erro) {
           const noHistorico = await registrarHistorico(pedidoDoRecebimento.id, registroDoRecebimento({

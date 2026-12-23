@@ -25,6 +25,7 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { logChange } from './AuditSystem';
 import { Botao, Faixa, hojeISO } from './Interface';
 import { lerEntregasDosPedidos, chegadaDoPedido, frasePorFornecedor } from './ComprasEntregas';
+import { esperandoQuem, previsaoDaPendencia, ROTULO_DO_RECEBI, ROTULO_DO_LIBERAR, type EtapasDaPendencia } from './PendenciaEspera';
 import Icone from './Icone';
 import { mdiCheck, mdiCheckboxMarkedOutline, mdiCheckboxBlankOutline, mdiCheckCircleOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -150,6 +151,10 @@ async function marcarEtapa(op: Opl, vinculo: Livre, etapa: string, currentUser: 
   return true;
 }
 
+/** O botão do próprio passo da pessoa está à mostra: o Almoxarifado vê "Confirmar: material recebido" quando o setor já concluiu e falta ele; o PCP vê "Liberar…" quando falta só ele. */
+const temBotao = (modo: string, e: EtapasDaPendencia) =>
+  (modo === 'almox' && e.setor && !e.recebido) || (modo === 'pcp' && e.setor && e.recebido && !e.liberado);
+
 // ── Checklist discreto ───────────────────────────────────────────────────────
 // 12e53 (09/10/2026): só aparência — a cor (âmbar enquanto falta, verde quando fecha) mora no design.css por [data-pnd]; a barra de andamento
 // passou a ser um <progress> (antes era uma div com a largura escrita no código)
@@ -215,22 +220,26 @@ export function ChecklistPendencias({ op, vinculos, modo = 'ver', currentUser, o
             <Passo ok={e.liberado} texto="PCP liberou"    quem={e.quemLiberou} />
             {modo === 'almox' && e.setor && !e.recebido && (
               <Botao pequeno variante="primario" icone={salvando === v.id ? undefined : mdiCheck} onClick={() => agir(v, 'recebido')} disabled={salvando === v.id}>
-                {salvando === v.id ? '...' : 'Recebi'}
+                {salvando === v.id ? '...' : ROTULO_DO_RECEBI}
               </Botao>
             )}
             {modo === 'pcp' && e.setor && e.recebido && !e.liberado && (
               <Botao pequeno variante="primario" icone={salvando === v.id ? undefined : mdiCheck} onClick={() => agir(v, 'liberado')} disabled={salvando === v.id}>
-                {salvando === v.id ? '...' : 'Liberar'}
+                {salvando === v.id ? '...' : ROTULO_DO_LIBERAR}
               </Botao>
             )}
-            {modo === 'almox' && !e.setor && (
-              <span className="acn-pnd-espera">aguardando o setor concluir</span>
-            )}
-            {modo === 'pcp' && !e.liberado && (
-              <span className="acn-pnd-espera">
-                {!e.setor ? 'aguardando o setor concluir' : !e.recebido ? 'aguardando o Almoxarifado receber' : ''}
-              </span>
-            )}
+            {/* 4.5 (23/12/2026): em TODA tela do checklist, de quem é a vez e, para a compra que não chegou, quando deve chegar; some quando a pessoa tem o botão do próprio passo */}
+            {(() => {
+              const vez = !temBotao(modo, e) ? esperandoQuem(v, e) : null;
+              const prev = previsaoDaPendencia(v, e, hojeISO());
+              if (!vez && !prev) return null;
+              return (
+                <span className="acn-pnd-espera" data-teste="pnd-espera" data-quem={vez?.quem}>
+                  {vez?.texto}
+                  {prev && <>{vez ? ' · ' : ''}<span className="acn-pnd-prev" data-teste="pnd-previsao" data-atrasada={prev.atrasada ? 'sim' : undefined} title={prev.detalhe || undefined}>{prev.texto}</span></>}
+                </span>
+              );
+            })()}
           </div>
         );
       })}
