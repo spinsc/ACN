@@ -10,6 +10,8 @@ import { soEnvio, fluxoLabel, fluxoEfetivo, STATUS_EMBALAGEM, SERRALHERIA_SANADO
 import { nomeDeQuemSepara, statusComQuemSepara, setoresDaSeparacao, SETOR_ALMOXARIFADO } from './SeparacaoEnvio';
 import { lerSinaisDeEstoque } from './SinalDeEstoqueDados';
 import { resumoDoSinalDeEstoque, type FaltaNoEstoque } from './SinalDeEstoque';
+import { opsParaConferir, semPedido, unidadesSemPedido, fraseDoLote, TEXTO_DO_SELO, TITULO_DO_SELO } from './TerceiroSemPedido';   // 5.5 (23/12/2026)
+import { lerOpsComServicoPedido } from './TerceiroSemPedidoDados';
 import { lerAguardandoDasOps } from './PedidoDaFaltaDaOpDados';
 import { textoDoAguardando, type Aguardando } from './PedidoDaFaltaDaOp';
 import { vaiDiretoAoTelecom } from './RadioSemVeiculo';
@@ -193,6 +195,21 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       })
       .catch((e: unknown) => { leituraDoEstoque.current = { chave: '', em: 0 }; setDoEstoque(d => ({ ...d, erro: explicarErroDoBanco(e) })); });
   }, [opls, oplsFalta]);
+  // PCP 5.5 (23/12/2026): "terceiro marcado e sem pedido" nas OPs da triagem (só um selo, não trava nada). Só as OPs com a marca são conferidas no banco; relê quando a lista muda ou a cada 5 minutos
+  const [comTerceiro, setComTerceiro] = useState<{ ids: Set<string> | null; erro: string }>({ ids: null, erro: '' });
+  const leituraDoTerceiro = useRef({ chave: '', em: 0 });
+  useEffect(() => {
+    const ids = opsParaConferir(opls);
+    const chave = ids.join('|');
+    if (!ids.length) { leituraDoTerceiro.current = { chave: '', em: 0 }; setComTerceiro(d => (d.ids === null && !d.erro) ? d : { ids: null, erro: '' }); return; }
+    if (chave === leituraDoTerceiro.current.chave && Date.now() - leituraDoTerceiro.current.em < 300000) return;
+    leituraDoTerceiro.current = { chave, em: Date.now() };
+    lerOpsComServicoPedido(ids).then((r) => {
+      if (leituraDoTerceiro.current.chave !== chave) return;
+      if (r.erro) leituraDoTerceiro.current = { chave: '', em: 0 };   // tenta de novo na próxima atualização
+      setComTerceiro({ ids: r.comPedido, erro: r.erro || '' });
+    }).catch((e: unknown) => { leituraDoTerceiro.current = { chave: '', em: 0 }; setComTerceiro({ ids: null, erro: explicarErroDoBanco(e) }); });
+  }, [opls]);
   const [modalDesenv, setModalDesenv] = useState<Livre | null>(null);   // pedido de desenvolvimento à Engenharia (Etapa 18c)
   const [resumoLote, setResumoLote] = useState<GrupoDeLote | null>(null);   // { base, irmaos }: cartão de resumo do lote como uma coisa só (08/10/2026)
   const [obsDevolver, setObsDevolver] = useState('');
@@ -988,6 +1005,9 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       {doEstoque.erro && (
         <div><Faixa tom="erro">Não foi possível conferir o estoque e as compras das OPs ({doEstoque.erro}). Sem o aviso nas linhas isso não quer dizer que o estoque cubra ou que não haja pedido.</Faixa></div>
       )}
+      {comTerceiro.erro && (
+        <div data-teste="erro-terceiro"><Faixa tom="erro">Não foi possível conferir se os serviços de terceiro foram pedidos ({comTerceiro.erro}). Sem o selo "{TEXTO_DO_SELO}" nas linhas isso não quer dizer que o serviço já tenha sido pedido.</Faixa></div>
+      )}
       {erroSinais && (
         <div className="acn-pcp-espaco" data-teste="erro-estrutura">
           <Faixa tom="erro">Não foi possível conferir a estrutura do carro ({erroSinais}). Sem o aviso nas linhas isso não quer dizer que esteja tudo certo: confira ao configurar.</Faixa>
@@ -1105,6 +1125,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                         )}
                         {textoDaBom(o) && <div className="acn-pcp-bom acn-fraco" data-teste="bom-por">{textoDaBom(o)}</div>}
                         <SeloDaEstrutura sinal={sinais.get(String(o.id))} />
+                        {semPedido(o, comTerceiro.ids) && <div data-teste="terceiro-sem-pedido"><Selo familia="atencao" ponto={false} title={TITULO_DO_SELO}>{TEXTO_DO_SELO}</Selo></div>}
                         {o.status_geral === 'Em Espera PCP' && doEstoque.sinais.get(String(o.id)) && (() => { const r = resumoDoSinalDeEstoque(doEstoque.sinais.get(String(o.id))!, 'Em Espera PCP'); return <div data-teste="sinal-estoque-pcp"><Selo familia="erro" ponto={false} title={r.title}>{r.texto}</Selo></div>; })()}
                         <QueVoltouNaLinha o={o} resumo={devolucoes.get(String(o.id))} />
                       </td>
@@ -1204,6 +1225,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                               {irmaos.filter(o => o.pcp_motivo_espera).length > 0 && <Selo familia="atencao" ponto={false} title="Abra o lote para ver o motivo de cada uma">{irmaos.filter(o => o.pcp_motivo_espera).length} com motivo de espera</Selo>}
                             </div>
                             <SeloDaEstruturaDoLote sinais={irmaos.map(o => sinais.get(String(o.id)))} />
+                            {unidadesSemPedido(irmaos, comTerceiro.ids) > 0 && <div className="acn-pcp-estrutura" data-teste="terceiro-lote"><span className="acn-txt-atencao" title={TITULO_DO_SELO}>{fraseDoLote(unidadesSemPedido(irmaos, comTerceiro.ids))} (abra o lote)</span></div>}
                             {/* 16/11/2026 (pedido do usuário): "Ver N unidades" sai da coluna das Ações, que fica só com os botões de decisão, e fica sob os selos, que tinham espaço de sobra */}
                             <div className="acn-pcp-lote-ver">
                               <Botao variante="discreto" pequeno icone={expandido ? mdiChevronUp : mdiChevronDown} onClick={()=>setLotesExpandidos(s=>({...s,[base]:!expandido}))}>
