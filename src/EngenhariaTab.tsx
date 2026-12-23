@@ -138,6 +138,8 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
       if (pend?.contexto === 'desenvolvimento') { setAbaEng('desenvolvimento'); return; }
       if (!pend || pend.contexto !== 'hora_extra') return;
       window.__acnDeepLink = null;
+      // PCP D12: a Menção de "o PCP mudou a estrutura" abre Estruturas já no veículo (sem veículo na Menção, só a aba)
+      if (pend?.contexto === 'estrutura') { window.__acnDeepLink = null; setEstruturaInicial(pend.contextoId ? { veiculo_id: pend.contextoId } : null); setAbaEng('estruturas'); return; }
       setHorasAbaInicial('extras');
       setAbaEng('horas');
       window.dispatchEvent(new CustomEvent('engenharia:abrir-horas-extras'));
