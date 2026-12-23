@@ -156,3 +156,17 @@ O teste de navegador usa títulos INVENTADOS (a leitura `financeiro_titulos_ler`
 **P3b (a conta sem nota, a conta fixa e o rateio por centro de custo):** as cenas S28 a S32 simulam dois títulos INVENTADOS (uma conta lançada à mão, dividida 60/40 entre dois centros, com o referente a uma OP e o boleto, e uma conta fixa que muda de valor, "a confirmar"), a leitura `financeiro_contas_fixas_ler` e o que o formulário lê (centros, categorias e fornecedores inventados); conferem a lista e a janela do título (sem nota, natureza nem pedido de compra), que o "valor a confirmar" não deixa programar, confirmar o valor sem motivo, lançar em três parcelas com o rateio (a prévia das parcelas, a recusa sem empresa e com percentuais que não somam 100), editar com motivo (e a recusa CP004 de tela velha), criar e desativar a conta fixa e três larguras, sempre pelo que SERIA gravado em `financeiro_titulo_avulso_gravar` e `financeiro_conta_fixa_gravar`. O teste do banco é `supabase/sql/financeiro_titulos_p3b_teste.sql` (52 conferências, tudo desfeito: lançar, parcelas, rateio, recusas, editar, a baixa que vira a despesa do centro e o estorno que a tira, o mês fechado, a conta fixa e as permissões).
 
 **P2 (programar, aprovar, travar e pagar):** as cenas S13 a S21 simulam o poder de quem lê (o `eu` da leitura: um gerente da alçada e, depois, o Admin), as contas bancárias (`contas_bancarias`, GET), a alçada (`financeiro_alcada_ler`) e o envio do comprovante ao armazenamento (respondido pelo teste; o teste conta os envios para provar que o comprovante não sobe duas vezes quando o banco recusa a baixa). Gravações conferidas: `financeiro_titulos_aprovar` (lote e janela), `financeiro_titulo_gravar` (programar, liberar, pagar, estornar) e `financeiro_alcada_gravar`. O teste do banco é `supabase/sql/financeiro_titulos_p2_teste.sql` (53 conferências, tudo desfeito, notas e contas inventadas).
+
+## 5. Notas recebidas direto do emissor (F1, 23/12/2026)
+
+Só RECEBE (ciência e XML) e põe na aba Notas de entrada; não emite nada. Plano local `MODULO_FISCAL/PLANO_INTEGRACAO_EMISSOR.md` (fora do git). **Só dados inventados e nenhuma chamada ao emissor de verdade.**
+
+```powershell
+npx vitest run src/__tests__/regras/emissor_recebidas.test.ts      # 55: o miolo da função de servidor, com um emissor de mentira e um banco na memória
+node ferramentas/teste_fiscal/plantar_defeitos_emissor_recebidas.cjs  # 67 defeitos plantados no miolo, todos pegos (devolve o arquivo ao que era)
+npx vitest run src/__tests__/regras/emissor_tela.test.ts           # 19: as regras da tela (onde cada nota da espera cai, estado da empresa, frases)
+node ferramentas/teste_fiscal/plantar_defeitos_emissor_tela.cjs    # 20 defeitos plantados nas regras da tela, todos pegos
+node ferramentas/teste_fiscal/teste_emissor_tela.cjs               # 30 no navegador (SEM_BANCO=1; leituras simuladas, gravações bloqueadas; precisa do servidor de desenvolvimento DESTA pasta)
+```
+
+O teste do banco é `supabase/sql/emissor_recebidas_teste.sql` (67 conferências, tudo desfeito no fim, relatório na mensagem de erro "TESTE EMISSOR"). A função de servidor (`supabase/functions/emissor-recebidas`) **não é executada aqui** (é Deno): só o miolo puro (`nucleo.ts`) é testado; a ligação (`index.ts`) foi conferida só por sintaxe e precisa de um teste de ponta a ponta quando a conta do emissor existir. O teste de navegador usa `preflightLocal` da `lib_enderecos.cjs` para simular a função ainda não publicada.

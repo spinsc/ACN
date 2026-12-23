@@ -1,0 +1,309 @@
+// Núcleo da RECEPÇÃO de notas pelo emissor de notas (fatia F1 do plano da integração, 23/12/2026; plano local em MODULO_FISCAL/PLANO_INTEGRACAO_EMISSOR.md).
+//
+// PURO de propósito: não usa Deno, banco nem rede. Quem fala com a rede (`Http`) e com o banco (`Repositorio`) entra por parâmetro, de modo que o teste
+// (src/__tests__/regras/emissor_recebidas.test.ts) roda uma rodada inteira contra um emissor de mentira e um banco na memória. O arquivo `index.ts` da função
+// de servidor só liga essas duas pontas de verdade (segredos, crachá de quem chamou, cliente do Supabase).
+//
+// O que a rodada faz, por empresa: (1) lê do emissor as notas novas (a leitura é por VERSÃO, que só cresce) e guarda o que veio na tabela de espera;
+// (2) se a empresa pediu ciência automática, registra a ciência das que ainda não têm (sem ela o emissor só entrega o resumo, sem o XML com o chassi);
+// (3) busca o XML completo das que já têm ciência. Quem grava a nota de entrada de verdade NÃO é esta rodada: é a tela, pela mesma porta de quem solta o XML.
+//
+// Regras que o teste confere (cada uma tem o seu defeito plantado em ferramentas/teste_fiscal/plantar_defeitos_emissor_recebidas.cjs):
+//   • leitura recusada, token recusado ou resposta fora do formato NUNCA vira "nenhuma nota nova" e NUNCA avança a versão lida;
+//   • a versão só avança DEPOIS de a página inteira estar guardada, e nunca volta; página repetida é inofensiva (a gravação é por chave);
+//   • nota cujo destinatário não é a empresa que está sendo lida fica de lado, sem ciência (regra dos dois CNPJ: nunca se assume a empresa);
+//   • o valor da nota NÃO é guardado na tabela de espera (dinheiro só em tabela de quem vê valores; o XML, que traz o valor, mora à parte);
+//   • o limite do emissor é de 100 pedidos por minuto por token: a rodada tem um teto de chamadas e retoma de onde parou na rodada seguinte.
+
+export type Ambiente = 'homologacao' | 'producao';
+
+/** O emissor devolve no máximo 100 notas por chamada da lista. */
+export const POR_PAGINA = 100;
+/** Teto de chamadas por empresa e por rodada: bem abaixo dos 100 por minuto do emissor; o que faltar fica para a rodada seguinte. */
+export const CHAMADAS_POR_RODADA = 60;
+/** Quantas vezes se tenta a ciência de uma nota antes de desistir e deixar o erro visível na tela. */
+export const TENTATIVAS_DE_CIENCIA = 3;
+/** Quantas rodadas se espera o XML completo de uma nota que já tem ciência (a rodada é de hora em hora: um dia). */
+export const TENTATIVAS_DE_XML = 24;
+/** Quantas notas se atende de cada vez, em cada etapa (ciência e XML), para a rodada caber no tempo da função. */
+export const NOTAS_POR_ETAPA = 30;
+
+// ── A rede ──────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+export type PedidoHttp = { metodo: 'GET' | 'POST'; url: string; cabecalhos: Record<string, string>; corpo?: string };
+export type RespostaHttp = { status: number; cabecalho(nome: string): string | null; texto(): Promise<string> };
+export type Http = (pedido: PedidoHttp) => Promise<RespostaHttp>;
+
+/** O emissor autentica por HTTP Basic: o token da empresa é o usuário e a senha fica em branco. */
+export function autorizacaoBasic(token: string): string {
+  return 'Basic ' + btoa(token + ':');
+}
+
+// ── O banco ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
+export type EstadoDoDocumento = 'recebida' | 'ignorada' | 'ilegivel';
+
+export type DocumentoParaGravar = {
+  empresa: string;
+  tipo: 'nfe';
+  chave: string;
+  versao: number;
+  situacao: string | null;
+  manifestacao: string;
+  emitente_nome: string | null;
+  emitente_documento: string | null;
+  data_emissao: string | null;
+  cancelada_em: string | null;
+  cancelamento_motivo: string | null;
+  carta_correcao_em: string | null;
+  estado: EstadoDoDocumento;
+  motivo_estado: string | null;
+  /** O resumo como o emissor mandou, SEM o valor da nota. */
+  bruto: Record<string, unknown>;
+};
+
+export type ResultadoDaCiencia = { ok: boolean; erro: string | null; definitivo: boolean };
+
+/** Tudo o que o banco faz por esta rodada. Cada método lança `Error` se o banco recusar: a rodada para e NÃO avança a versão. */
+export interface Repositorio {
+  /** Guarda (ou atualiza, pela chave da empresa) as notas lidas. Nunca rebaixa a versão de uma nota nem apaga o XML que ela já tem. */
+  gravarDocumentos(docs: DocumentoParaGravar[]): Promise<void>;
+  /** A maior versão já lida da empresa só sobe: valor menor que o guardado é ignorado. */
+  avancarVersao(empresa: string, versao: number): Promise<void>;
+  /** Notas autorizadas, da empresa, sem ciência registrada e ainda com tentativas. */
+  semCiencia(empresa: string, limite: number): Promise<string[]>;
+  registrarCiencia(empresa: string, chave: string, r: ResultadoDaCiencia): Promise<void>;
+  /** Notas com ciência (ou manifestadas por outro caminho) e ainda sem o XML completo, com tentativas. */
+  semXml(empresa: string, limite: number): Promise<string[]>;
+  gravarXml(empresa: string, chave: string, xml: string): Promise<void>;
+  registrarTentativaDeXml(empresa: string, chave: string, erro: string | null): Promise<void>;
+  /** O que ficou da rodada, para o painel de saúde: se deu certo, o erro em português, a versão, o resumo e quantas chamadas gastou. */
+  registrarLeitura(empresa: string, r: { ok: boolean; erro: string | null; versao: number; resumo: string; chamadas: number }): Promise<void>;
+}
+
+// ── Ler a resposta do emissor (sem confiar nela) ──────────────────────────────────────────────────────────────────────────────────
+const objeto = (x: unknown): Record<string, unknown> | null => (x && typeof x === 'object' && !Array.isArray(x) ? (x as Record<string, unknown>) : null);
+const texto = (x: unknown): string | null => (typeof x === 'string' && x.trim() ? x.trim() : null);
+const soDigitos = (x: unknown): string => String(x ?? '').replace(/\D/g, '');
+
+export type Lista = {
+  ok: true;
+  /** Cada item já pronto para guardar (legível ou, se faltou dado, marcado `ilegivel`). */
+  docs: Omit<DocumentoParaGravar, 'empresa'>[];
+  /** A maior versão dos itens legíveis (e do cabeçalho X-Max-Version): o ponto de onde a próxima leitura parte. */
+  maiorVersao: number | null;
+  totalNoServidor: number | null;
+  quantos: number;
+};
+
+/** Lê o corpo da lista de notas recebidas. Corpo que não é uma lista é ERRO, nunca "lista vazia". */
+export function lerListaDeRecebidas(corpo: string, cabecalho: (nome: string) => string | null): Lista | { ok: false; erro: string } {
+  let json: unknown;
+  try { json = JSON.parse(corpo); } catch { return { ok: false, erro: 'O emissor devolveu uma resposta que não é JSON.' }; }
+  if (!Array.isArray(json)) return { ok: false, erro: 'O emissor não devolveu uma lista de notas.' };
+  const docs: Omit<DocumentoParaGravar, 'empresa'>[] = [];
+  let maior: number | null = null;
+  for (const item of json) {
+    const o = objeto(item);
+    if (!o) { docs.push(ilegivel(0, { item: String(item) }, 'item da lista que não é um objeto')); continue; }
+    const { valor_total: _valor, ...semValor } = o;   // o dinheiro não fica na tabela de espera
+    const chave = soDigitos(o.chave_nfe);
+    const versaoBruta = typeof o.versao === 'number' ? o.versao : Number(o.versao);
+    if (!/^\d{44}$/.test(chave)) { docs.push(ilegivel(Number.isFinite(versaoBruta) ? versaoBruta : 0, semValor, 'chave da nota ausente ou fora do formato')); continue; }
+    if (!Number.isFinite(versaoBruta) || versaoBruta < 0) { docs.push(ilegivel(0, semValor, 'versão da nota ausente ou inválida')); continue; }
+    const manifestacao = texto(o.manifestacao_destinatario);
+    docs.push({
+      tipo: 'nfe', chave, versao: versaoBruta,
+      situacao: texto(o.situacao),
+      manifestacao: !manifestacao || manifestacao === 'nulo' ? 'nenhuma' : manifestacao,
+      emitente_nome: texto(o.nome_emitente), emitente_documento: soDigitos(o.documento_emitente) || null,
+      data_emissao: texto(o.data_emissao),
+      cancelada_em: texto(o.data_cancelamento), cancelamento_motivo: texto(o.justificativa_cancelamento),
+      carta_correcao_em: texto(o.data_carta_correcao),
+      estado: 'recebida', motivo_estado: null,
+      bruto: semValor,
+    });
+    if (maior === null || versaoBruta > maior) maior = versaoBruta;
+  }
+  const cab = Number(cabecalho('X-Max-Version'));
+  if (Number.isFinite(cab) && cab > 0 && (maior === null || cab > maior)) maior = cab;
+  const total = Number(cabecalho('X-Total-Count'));
+  return { ok: true, docs, maiorVersao: maior, totalNoServidor: Number.isFinite(total) && cabecalho('X-Total-Count') !== null ? total : null, quantos: json.length };
+}
+
+/** Impressão digital curta e SEMPRE igual para o mesmo conteúdo (djb2): o item ilegível relido cai na mesma linha em vez de abrir uma nova. */
+export function impressaoDoItem(conteudo: unknown): string {
+  const s = JSON.stringify(conteudo) ?? '';
+  let h = 5381;
+  for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0;
+  return (h >>> 0).toString(36);
+}
+
+/** A chave de um item ilegível é SEMPRE a impressão do conteúdo (nunca a chave torta que veio): sujeiras diferentes não se fundem numa linha só. */
+function ilegivel(versao: number, bruto: Record<string, unknown>, motivo: string): Omit<DocumentoParaGravar, 'empresa'> {
+  return {
+    tipo: 'nfe', chave: `ilegivel-${impressaoDoItem(bruto)}`, versao, situacao: null, manifestacao: 'nenhuma',
+    emitente_nome: null, emitente_documento: null, data_emissao: null, cancelada_em: null, cancelamento_motivo: null, carta_correcao_em: null,
+    estado: 'ilegivel', motivo_estado: motivo, bruto,
+  };
+}
+
+/** Quem precisa de ciência: a nota autorizada, da empresa, em que ninguém se manifestou. Cancelada e denegada não recebem ciência. */
+export function precisaDeCiencia(d: Pick<DocumentoParaGravar, 'estado' | 'situacao' | 'manifestacao'>): boolean {
+  return d.estado === 'recebida' && d.situacao === 'autorizada' && d.manifestacao === 'nenhuma';
+}
+
+/** O XML que chegou é mesmo o da nota pedida (a chave aparece no `Id` da NFe) e não uma página de erro. */
+export function xmlEhDaNota(xml: string, chave: string): boolean {
+  return /<NFe[\s>]/.test(xml) && xml.includes(`Id="NFe${chave}"`);
+}
+
+/** Lê a resposta do pedido de ciência do emissor. Duplicidade de evento (573) é "já estava feita": conta como feita. */
+export function lerRespostaDaCiencia(status: number, corpo: string): ResultadoDaCiencia {
+  let json: unknown = null;
+  try { json = JSON.parse(corpo); } catch { /* corpo sem JSON: tratado pelo status */ }
+  const o = objeto(json);
+  if (status === 200 && o) {
+    const st = texto(o.status);
+    const sefaz = String(o.status_sefaz ?? '');
+    if (st === 'evento_registrado' || sefaz === '135' || sefaz === '136') return { ok: true, erro: null, definitivo: false };
+    if (sefaz === '573') return { ok: true, erro: null, definitivo: false };
+    return { ok: false, erro: texto(o.mensagem_sefaz) || 'O emissor não registrou a ciência.', definitivo: false };
+  }
+  const motivo = (o && (texto(o.mensagem) || texto(o.codigo))) || `resposta ${status}`;
+  // pedido que o emissor diz não permitido para esta nota, ou nota que ela não conhece: repetir não adianta
+  if (status === 400 || status === 404 || status === 415) return { ok: false, erro: `O emissor recusou a ciência: ${motivo}`, definitivo: true };
+  return { ok: false, erro: `A ciência não foi registrada (${motivo})`, definitivo: false };
+}
+
+// ── A rodada de uma empresa ────────────────────────────────────────────────────────────────────────────────────────────────────
+export type EntradaDaRodada = {
+  empresa: string;
+  /** CNPJ da empresa, vindo do perfil (fiscal_emitentes), nunca digitado em outro lugar. */
+  cnpj: string;
+  /** O endereço da API do emissor neste ambiente (teste ou produção). Vem de segredo da função: o nome do fornecedor não fica escrito no repositório, que é público. */
+  baseDaApi: string;
+  /** O token desta empresa neste ambiente (segredo do servidor). Vazio = a empresa ainda não tem token: nada é chamado. */
+  token: string;
+  cienciaAutomatica: boolean;
+  /** A maior versão já lida desta empresa. */
+  versaoAtual: number;
+  chamadasPorRodada?: number;
+};
+
+export type ResultadoDaRodada = {
+  empresa: string;
+  ok: boolean;
+  /** A rodada parou antes de acabar (limite de pedidos ou teto de chamadas): o que faltar segue na rodada seguinte. */
+  parcial: boolean;
+  erro: string | null;
+  lidas: number;
+  ilegiveis: number;
+  ignoradas: number;
+  ciencias: number;
+  falhasDeCiencia: number;
+  xmls: number;
+  chamadas: number;
+  versaoFinal: number;
+};
+
+class ParadaDaRodada extends Error {
+  motivo: 'limite' | 'teto';
+  // sem "propriedade no construtor": o projeto liga `erasableSyntaxOnly`
+  constructor(motivo: 'limite' | 'teto', mensagem: string) { super(mensagem); this.motivo = motivo; }
+}
+class FalhaFatal extends Error {}
+
+export async function rodarEmpresa(ent: EntradaDaRodada, http: Http, repo: Repositorio): Promise<ResultadoDaRodada> {
+  const r: ResultadoDaRodada = { empresa: ent.empresa, ok: false, parcial: false, erro: null, lidas: 0, ilegiveis: 0, ignoradas: 0, ciencias: 0, falhasDeCiencia: 0, xmls: 0, chamadas: 0, versaoFinal: ent.versaoAtual };
+  const cnpj = soDigitos(ent.cnpj);
+  if (!ent.token.trim()) { r.erro = 'A empresa ainda não tem token do emissor configurado neste ambiente.'; return registrarEFechar(r, ent, repo); }
+  if (!/^\d{14}$/.test(cnpj)) { r.erro = 'O CNPJ da empresa no perfil não tem 14 dígitos.'; return registrarEFechar(r, ent, repo); }
+  if (!/^https:\/\/\S+$/.test(ent.baseDaApi.trim())) { r.erro = 'O endereço do emissor neste ambiente não está configurado.'; return registrarEFechar(r, ent, repo); }
+  const teto = ent.chamadasPorRodada ?? CHAMADAS_POR_RODADA;
+  const base = ent.baseDaApi.trim().replace(/\/+$/, '');
+  const cabecalhos = { Authorization: autorizacaoBasic(ent.token), Accept: 'application/json' };
+
+  const chamar = async (pedido: Omit<PedidoHttp, 'cabecalhos'>): Promise<RespostaHttp> => {
+    if (r.chamadas >= teto) throw new ParadaDaRodada('teto', 'Teto de chamadas da rodada atingido.');
+    r.chamadas++;
+    const resp = await http({ ...pedido, cabecalhos });
+    if (resp.status === 401 || resp.status === 403) throw new FalhaFatal('O emissor recusou o token desta empresa (confira o token e o ambiente).');
+    if (resp.status === 429) throw new ParadaDaRodada('limite', 'O emissor pediu para esperar (limite de pedidos por minuto).');
+    return resp;
+  };
+
+  try {
+    // 1) as notas novas, página por página
+    let cursor = ent.versaoAtual;
+    for (;;) {
+      const resp = await chamar({ metodo: 'GET', url: `${base}/nfes_recebidas?cnpj=${cnpj}&versao=${cursor}` });
+      if (resp.status !== 200) throw new FalhaFatal(`O emissor não entregou a lista de notas (resposta ${resp.status}).`);
+      const lista = lerListaDeRecebidas(await resp.texto(), n => resp.cabecalho(n));
+      if (!lista.ok) throw new FalhaFatal(lista.erro);
+      const docs: DocumentoParaGravar[] = lista.docs.map(d => {
+        const dest = soDigitos(d.bruto.cnpj_destinatario);
+        if (d.estado === 'recebida' && dest && dest !== cnpj) {
+          return { ...d, empresa: ent.empresa, estado: 'ignorada' as const, motivo_estado: 'o destinatário da nota não é esta empresa' };
+        }
+        return { ...d, empresa: ent.empresa };
+      });
+      if (docs.length) await repo.gravarDocumentos(docs);
+      r.lidas += docs.filter(d => d.estado === 'recebida').length;
+      r.ilegiveis += docs.filter(d => d.estado === 'ilegivel').length;
+      r.ignoradas += docs.filter(d => d.estado === 'ignorada').length;
+      // a versão só avança com a página já guardada, e nunca para trás
+      if (lista.maiorVersao !== null && lista.maiorVersao > cursor) {
+        await repo.avancarVersao(ent.empresa, lista.maiorVersao);
+        cursor = lista.maiorVersao;
+        r.versaoFinal = cursor;
+      } else if (lista.quantos >= POR_PAGINA) {
+        throw new FalhaFatal('O emissor devolveu uma página cheia sem avançar a versão: a leitura parou para não repetir sem fim.');
+      }
+      if (lista.quantos < POR_PAGINA) break;
+    }
+
+    // 2) a ciência automática, só se a empresa pediu
+    if (ent.cienciaAutomatica) {
+      for (const chave of await repo.semCiencia(ent.empresa, NOTAS_POR_ETAPA)) {
+        const resp = await chamar({ metodo: 'POST', url: `${base}/nfes_recebidas/${chave}/manifesto`, corpo: JSON.stringify({ tipo: 'ciencia' }) });
+        const res = lerRespostaDaCiencia(resp.status, await resp.texto());
+        await repo.registrarCiencia(ent.empresa, chave, res);
+        if (res.ok) r.ciencias++; else r.falhasDeCiencia++;
+      }
+    }
+
+    // 3) o XML completo das que já têm ciência
+    for (const chave of await repo.semXml(ent.empresa, NOTAS_POR_ETAPA)) {
+      const resp = await chamar({ metodo: 'GET', url: `${base}/nfes_recebidas/${chave}.xml` });
+      if (resp.status === 200) {
+        const xml = await resp.texto();
+        if (xmlEhDaNota(xml, chave)) { await repo.gravarXml(ent.empresa, chave, xml); r.xmls++; }
+        else await repo.registrarTentativaDeXml(ent.empresa, chave, 'o emissor devolveu um XML que não é desta nota');
+      } else if (resp.status === 404) {
+        await repo.registrarTentativaDeXml(ent.empresa, chave, null);   // ainda só o resumo: tenta de novo na próxima rodada
+      } else {
+        await repo.registrarTentativaDeXml(ent.empresa, chave, `resposta ${resp.status}`);
+      }
+    }
+    r.ok = true;
+  } catch (e) {
+    if (e instanceof ParadaDaRodada) { r.parcial = true; r.ok = e.motivo === 'teto'; r.erro = e.motivo === 'teto' ? null : e.message; }
+    else r.erro = e instanceof Error ? e.message : 'Falha desconhecida na rodada.';
+  }
+
+  return registrarEFechar(r, ent, repo);
+}
+
+/** Todo fim de rodada, boa ou ruim, passa por aqui: o painel mostra o resultado e o banco libera a trava de "rodando". Se nem isso o banco aceitar, a rodada NÃO conta como boa. */
+async function registrarEFechar(r: ResultadoDaRodada, ent: EntradaDaRodada, repo: Repositorio): Promise<ResultadoDaRodada> {
+  try { await repo.registrarLeitura(ent.empresa, { ok: r.erro === null, erro: r.erro, versao: r.versaoFinal, resumo: resumoDaRodada(r), chamadas: r.chamadas }); }
+  catch (e) { r.ok = false; r.erro = r.erro ?? (e instanceof Error ? e.message : 'Não foi possível registrar a leitura.'); }
+  return r;
+}
+
+/** Uma frase para o registro da rodada (aparece no painel de saúde e no histórico). */
+export function resumoDaRodada(r: ResultadoDaRodada): string {
+  if (r.erro) return `${r.empresa}: ${r.erro}`;
+  const partes = [`${r.lidas} nota(s) lida(s)`, r.ciencias ? `${r.ciencias} ciência(s)` : '', r.xmls ? `${r.xmls} XML(s)` : '', r.falhasDeCiencia ? `${r.falhasDeCiencia} ciência(s) sem sucesso` : '',
+    r.ilegiveis ? `${r.ilegiveis} ilegível(is)` : '', r.ignoradas ? `${r.ignoradas} de outro destinatário` : '', r.parcial ? 'rodada parcial' : ''].filter(Boolean);
+  return `${r.empresa}: ${partes.join(', ')}.`;
+}

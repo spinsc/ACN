@@ -1,0 +1,169 @@
+// O painel do emissor na aba "Notas de entrada" (fatia F1, 23/12/2026): o estado de cada empresa, o que está esperando e o botão "Trazer do emissor".
+// Nada aqui grava nota: "Trazer" só leva o XML das notas prontas para a MESMA tela de soltar arquivos (mesma leitura, mesmas conferências, e só a pessoa clica em "Guardar").
+// Ligar, desligar e trocar o ambiente é só do Admin. Enquanto nenhuma empresa está ligada, o painel só diz isso.
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { mdiRefresh, mdiDownload } from '@mdi/js';
+import { Botao, Faixa, Selo, type Tom } from './Interface';
+import { confirmar } from './Feedback';
+import { intervaloVisivel } from './IntervaloVisivel';
+import { podeConfigurarOEmissor, podeLerOEmissorAgora, podeVerOEmissor } from './utils/permissoes';
+import { lerEmissor, lerXmlsDasProntas, arquivosDosXmls, configurarEmpresa, lerAgora, type EmissorLida } from './EmissorDados';
+import {
+  esperaDaEmpresa, prontasParaTrazer, quantasProntas, situacaoDaEmpresa, ROTULO_DO_AMBIENTE, type EmpresaDoEmissor, type EsperaDaEmpresa,
+} from './EmissorRegras';
+import type { UsuarioLogado } from './UsuarioLogado';
+
+type Resultado = { tom: Tom; texto: string };
+
+/** "2 prontas, 1 aguardando o XML…": só o que não é zero. */
+function textoDaEspera(e: EsperaDaEmpresa, soTeste: boolean): string {
+  const partes = [
+    e.prontas && `${e.prontas} pronta${e.prontas === 1 ? '' : 's'}${soTeste ? ' (teste: não entram nas notas)' : ''}`,
+    e.aguardandoXml && `${e.aguardandoXml} esperando o XML`,
+    e.semCiencia && `${e.semCiencia} sem ciência`,
+    e.recusadas && `${e.recusadas} com ciência recusada`,
+    e.semXmlPorSituacao && `${e.semXmlPorSituacao} cancelada${e.semXmlPorSituacao === 1 ? '' : 's'} ou denegada${e.semXmlPorSituacao === 1 ? '' : 's'}`,
+    e.deOutroDestinatario && `${e.deOutroDestinatario} de outro destinatário`,
+    e.ilegiveis && `${e.ilegiveis} ilegíve${e.ilegiveis === 1 ? 'l' : 'is'}`,
+  ].filter(Boolean);
+  return partes.length ? partes.join(' · ') : 'Nada na espera';
+}
+
+const FAMILIA: Record<string, 'ok' | 'atencao' | 'erro' | 'info' | 'neutro'> = { ok: 'ok', atencao: 'atencao', erro: 'erro', info: 'info', neutro: 'neutro' };
+
+export function PainelDoEmissor({ currentUser, podeLancar, aoTrazer, versao }: {
+  currentUser: UsuarioLogado;
+  /** Quem pode lançar notas de entrada (precisa de "Ver valores", porque o XML traz valores). */
+  podeLancar: boolean;
+  /** Entrega os arquivos montados e as chaves à tela de soltar XML. */
+  aoTrazer: (arquivos: File[], chaves: string[]) => void;
+  /** Sobe quando a tela guardou notas: o painel lê de novo. */
+  versao: number;
+}) {
+  const ve = podeVerOEmissor(currentUser);
+  const configura = podeConfigurarOEmissor(currentUser);
+  const rodaAgora = podeLerOEmissorAgora(currentUser);
+  const [lida, setLida] = useState<EmissorLida | null>(null);
+  const [ocupado, setOcupado] = useState('');
+  const [resultado, setResultado] = useState<Resultado | null>(null);
+  const [progresso, setProgresso] = useState('');
+  const emTela = useRef(true);
+
+  const carregar = useCallback(async () => {
+    const r = await lerEmissor();
+    if (emTela.current) setLida(r);
+  }, []);
+  useEffect(() => {
+    emTela.current = true;
+    if (!ve) return;
+    carregar();
+    // uma leitura por minuto, só com a aba à vista (regra do projeto para dado do banco que se atualiza sozinho)
+    const t = intervaloVisivel(carregar, 60000);
+    return () => { emTela.current = false; clearInterval(t); };
+  }, [ve, carregar, versao]);
+
+  if (!ve) return null;
+  const agora = Date.now();
+  const empresas = lida?.empresas || [];
+  const docs = lida?.docs || [];
+  const prontas = quantasProntas(docs);
+  const algumaLigada = empresas.some(e => e.receber);
+
+  const trazer = async () => {
+    if (ocupado || !lida) return;
+    setOcupado('trazer'); setResultado(null); setProgresso('');
+    const r = await lerXmlsDasProntas(prontasParaTrazer(lida.docs), (f, t) => setProgresso(`Buscando o XML ${f} de ${t}…`));
+    setProgresso(''); setOcupado('');
+    if (r.erro) { setResultado({ tom: 'erro', texto: `Falha ao trazer as notas do emissor: ${r.erro}` }); return; }
+    aoTrazer(arquivosDosXmls(r.arquivos), r.arquivos.map(a => a.chave));
+    setResultado({ tom: 'info', texto: `${r.arquivos.length} nota(s) do emissor foram para a lista abaixo. Confira e clique em "Guardar": só então elas entram nas notas de entrada.` });
+  };
+
+  const ler = async (empresa?: string) => {
+    if (ocupado) return;
+    setOcupado('ler'); setResultado(null);
+    const r = await lerAgora(empresa);
+    setOcupado('');
+    setResultado({ tom: r.tom, texto: r.texto });
+    carregar();
+  };
+
+  const mudar = async (e: EmpresaDoEmissor, mudancas: { receber?: boolean; ciencia_automatica?: boolean; ambiente?: string }, pergunta: string) => {
+    if (ocupado || !(await confirmar(pergunta))) return;
+    setOcupado(`cfg-${e.empresa}`); setResultado(null);
+    const r = await configurarEmpresa(e, mudancas);
+    setOcupado('');
+    if (!r.ok) setResultado({ tom: 'erro', texto: `Não foi possível mudar a configuração: ${r.erro}${r.reler ? ' A tela foi atualizada: confira e tente de novo.' : ''}` });
+    await carregar();
+  };
+
+  const frase = !lida ? 'Lendo a configuração…'
+    : lida.erro ? 'Não foi possível ler a configuração do emissor.'
+    : !empresas.length ? 'Nenhuma empresa está cadastrada na configuração do emissor.'
+    : !algumaLigada ? 'Nenhuma empresa está ligada para receber. O Admin liga quando a conta do emissor estiver pronta.'
+    : prontas ? `${prontas} nota${prontas === 1 ? '' : 's'} pronta${prontas === 1 ? '' : 's'} para trazer, com o XML já recebido.`
+    : 'Nenhuma nota pronta para trazer agora.';
+
+  return (
+    <section className="acn-fcad-emissor" aria-label="Notas do emissor" data-teste="painel-emissor">
+      <div className="acn-fcad-guardar">
+        <div>
+          <strong>Notas do emissor</strong>
+          <p className="acn-fcad-dica" role="status">{progresso || frase}</p>
+        </div>
+        <div className="acn-fcad-acoes">
+          {rodaAgora && algumaLigada && <Botao icone={mdiRefresh} disabled={!!ocupado} onClick={() => ler()}>{ocupado === 'ler' ? 'Lendo…' : 'Ler agora'}</Botao>}
+          {podeLancar && <Botao variante="primario" icone={mdiDownload} disabled={!!ocupado || !prontas} onClick={trazer}>{ocupado === 'trazer' ? 'Trazendo…' : `Trazer do emissor (${prontas})`}</Botao>}
+        </div>
+      </div>
+      {lida?.erro && <Faixa tom="erro" acao={<Botao onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler o emissor: {lida.erro}</Faixa>}
+      {resultado && <Faixa tom={resultado.tom}>{resultado.texto}</Faixa>}
+      {empresas.length > 0 && (
+        <div className="acn-rolagem">
+          <table className="acn-tabela acn-densa">
+            <thead><tr><th>Empresa</th><th>Ambiente</th><th>Recebimento</th><th>Na espera</th>{configura && <th>Configurar</th>}</tr></thead>
+            <tbody>
+              {empresas.map(e => {
+                const s = situacaoDaEmpresa(e, agora);
+                const espera = esperaDaEmpresa(docs, e.empresa, e.ambiente);
+                const outro = e.ambiente === 'producao' ? 'homologacao' : 'producao';
+                const outraEspera = esperaDaEmpresa(docs, e.empresa, outro);
+                const temOutra = Object.values(outraEspera).some(n => n > 0);
+                const ocupada = ocupado === `cfg-${e.empresa}`;
+                return (
+                  <tr key={e.empresa}>
+                    <td><strong>{e.empresa}</strong></td>
+                    <td><Selo familia={e.ambiente === 'producao' ? 'marca' : 'neutro'} ponto={false}>{ROTULO_DO_AMBIENTE[e.ambiente]}</Selo></td>
+                    <td><Selo familia={FAMILIA[s.tom]}>{s.rotulo}</Selo><div className="acn-fraco">{s.detalhe}</div>{e.ciencia_automatica && <div className="acn-fraco">Ciência automática ligada</div>}</td>
+                    <td>{textoDaEspera(espera, e.ambiente === 'homologacao')}{temOutra && <div className="acn-fraco">Do ambiente {ROTULO_DO_AMBIENTE[outro].toLowerCase()}: {textoDaEspera(outraEspera, outro === 'homologacao')}</div>}</td>
+                    {configura && (
+                      <td>
+                        <div className="acn-fcad-acoes">
+                          <Botao pequeno disabled={!!ocupado} onClick={() => mudar(e, { receber: !e.receber }, e.receber
+                            ? `Desligar o recebimento das notas de ${e.empresa}? Nada que já foi lido se perde.`
+                            : e.ambiente === 'producao'
+                              ? `Ligar o recebimento de ${e.empresa} em PRODUÇÃO? A primeira leitura traz tudo o que o emissor tiver desde a data de início do recebimento, e cada nota recebida conta no pacote do emissor.`
+                              : `Ligar o recebimento de ${e.empresa} em TESTE? As notas de teste ficam só na espera e nunca entram nas notas de entrada.`)}>
+                            {ocupada ? 'Salvando…' : e.receber ? 'Desligar' : 'Ligar'}
+                          </Botao>
+                          <Botao pequeno disabled={!!ocupado} onClick={() => mudar(e, { ciencia_automatica: !e.ciencia_automatica }, e.ciencia_automatica
+                            ? `Desligar a ciência automática de ${e.empresa}? As notas novas ficam só com o resumo, sem o XML, até alguém dar a ciência.`
+                            : `Ligar a ciência automática de ${e.empresa}? O sistema passa a registrar a ciência da operação, em nome da empresa, em toda nota autorizada contra ela.`)}>
+                            {e.ciencia_automatica ? 'Ciência: automática' : 'Ciência: manual'}
+                          </Botao>
+                          <Botao pequeno disabled={!!ocupado} onClick={() => mudar(e, { ambiente: outro }, `Mudar ${e.empresa} para ${ROTULO_DO_AMBIENTE[outro].toUpperCase()}? A versão lida volta a zero e o recebimento é DESLIGADO: você liga de novo, de propósito, no ambiente novo.`)}>
+                            Mudar para {ROTULO_DO_AMBIENTE[outro].toLowerCase()}
+                          </Botao>
+                        </div>
+                      </td>
+                    )}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </section>
+  );
+}

@@ -1,0 +1,549 @@
+// Recepção de notas pelo emissor de notas (fatia F1, 23/12/2026). Uma rodada inteira contra um emissor de mentira (que entende a lista por versão, a ciência e o XML) e um
+// banco na memória; dados inventados. Plano local: MODULO_FISCAL/PLANO_INTEGRACAO_EMISSOR.md.
+// O banco repete duas contas do núcleo em supabase/sql/emissor_recebidas.sql (quem precisa de ciência e quem espera o XML): mudou uma, mudar a outra.
+import { describe, it, expect } from 'vitest';
+import {
+  autorizacaoBasic, lerListaDeRecebidas, impressaoDoItem, precisaDeCiencia, xmlEhDaNota, lerRespostaDaCiencia, rodarEmpresa, resumoDaRodada,
+  POR_PAGINA, CHAMADAS_POR_RODADA, TENTATIVAS_DE_CIENCIA, TENTATIVAS_DE_XML,
+  type Http, type PedidoHttp, type RespostaHttp, type Repositorio, type DocumentoParaGravar, type ResultadoDaCiencia, type EntradaDaRodada,
+} from '../../../supabase/functions/emissor-recebidas/nucleo';
+
+// ── Os dados inventados ──
+const BASE = 'https://emissor.exemplo/v2';
+const CNPJ_ACN = '11222333000181';
+const CNPJ_DETECH = '44555666000199';
+const chave = (n: number) => String(n).padStart(44, '0');
+
+type NotaDoEmissor = { chave: string; versao: number; situacao: 'autorizada' | 'cancelada' | 'denegada'; manifestacao: 'nulo' | 'ciencia' | 'confirmacao'; destinatario: string; valor: string };
+const nota = (n: number, extra: Partial<NotaDoEmissor> = {}): NotaDoEmissor => ({ chave: chave(n), versao: n, situacao: 'autorizada', manifestacao: 'nulo', destinatario: CNPJ_ACN, valor: '1234.56', ...extra });
+
+/** O emissor de mentira: a lista é por versão (só devolve o que for MAIOR que o pedido, até 100), a ciência sobe a versão da nota, e o XML só existe depois da ciência. */
+class EmissorDeMentira {
+  notas: NotaDoEmissor[] = [];
+  pedidos: PedidoHttp[] = [];
+  /** Respostas forçadas: o primeiro item cujo teste bate (e que ainda tem usos) responde no lugar do emissor. */
+  forcadas: { quando: (p: PedidoHttp) => boolean; status: number; corpo: string; usos: number }[] = [];
+  xmlsDeOutraNota = new Set<string>();
+  semXmlAinda = new Set<string>();
+  token: string;
+  // sem "propriedade no construtor": o projeto liga `erasableSyntaxOnly`
+  constructor(token = 'token-da-acn') { this.token = token; }
+
+  forcar(quando: (p: PedidoHttp) => boolean, status: number, corpo = '{}', usos = Infinity) { this.forcadas.push({ quando, status, corpo, usos }); }
+  private resposta(status: number, corpo: string, cab: Record<string, string> = {}): RespostaHttp {
+    const baixos = Object.fromEntries(Object.entries(cab).map(([k, v]) => [k.toLowerCase(), v]));
+    return { status, cabecalho: n => baixos[n.toLowerCase()] ?? null, texto: async () => corpo };
+  }
+  private maiorVersao() { return Math.max(0, ...this.notas.map(n => n.versao)); }
+
+  http: Http = async (p) => {
+    this.pedidos.push(p);
+    const f = this.forcadas.find(x => x.usos > 0 && x.quando(p));
+    if (f) { f.usos--; return this.resposta(f.status, f.corpo); }
+    if (p.cabecalhos.Authorization !== autorizacaoBasic(this.token)) return this.resposta(401, 'HTTP Basic: Access denied');
+    const url = new URL(p.url);
+    const caminho = url.pathname.replace(/^\/v2/, '');
+    if (p.metodo === 'GET' && caminho === '/nfes_recebidas') {
+      const depoisDe = Number(url.searchParams.get('versao') ?? '0');
+      const todas = this.notas.filter(n => n.versao > depoisDe).sort((a, b) => a.versao - b.versao);
+      const pagina = todas.slice(0, 100);
+      const itens = pagina.map(n => ({
+        nome_emitente: `Fornecedor ${n.chave.slice(-3)}`, documento_emitente: '99888777000166', cnpj_destinatario: n.destinatario, chave_nfe: n.chave, valor_total: n.valor,
+        data_emissao: '2026-12-10T10:00:00-03:00', situacao: n.situacao, manifestacao_destinatario: n.manifestacao, nfe_completa: false, tipo_nfe: '0', versao: n.versao,
+      }));
+      return this.resposta(200, JSON.stringify(itens), { 'X-Total-Count': String(todas.length), 'X-Max-Version': String(pagina.length ? pagina[pagina.length - 1].versao : 0) });
+    }
+    const m = caminho.match(/^\/nfes_recebidas\/(\d{44})(\/manifesto|\.xml)$/);
+    if (m) {
+      const n = this.notas.find(x => x.chave === m[1]);
+      if (!n) return this.resposta(404, JSON.stringify({ codigo: 'nao_encontrada' }));
+      if (m[2] === '/manifesto' && p.metodo === 'POST') {
+        n.manifestacao = 'ciencia'; n.versao = this.maiorVersao() + 1;
+        return this.resposta(200, JSON.stringify({ status: 'evento_registrado', status_sefaz: '135', mensagem_sefaz: 'Evento registrado e vinculado a NF-e', protocolo: '1', data_manifesto: '2026-12-23T10:00:00-03:00' }));
+      }
+      if (m[2] === '.xml' && p.metodo === 'GET') {
+        if (n.manifestacao === 'nulo' || this.semXmlAinda.has(n.chave)) return this.resposta(404, JSON.stringify({ codigo: 'nao_encontrada' }));
+        const dona = this.xmlsDeOutraNota.has(n.chave) ? chave(999) : n.chave;
+        return this.resposta(200, `<?xml version="1.0"?><nfeProc><NFe><infNFe Id="NFe${dona}"><emit><CNPJ>99888777000166</CNPJ></emit></infNFe></NFe></nfeProc>`);
+      }
+    }
+    return this.resposta(404, '{}');
+  };
+  chamadas(metodo: 'GET' | 'POST', trecho: string) { return this.pedidos.filter(p => p.metodo === metodo && p.url.includes(trecho)); }
+}
+
+type DocGuardado = DocumentoParaGravar & { ciencia: boolean; cienciaTentativas: number; cienciaDefinitiva: boolean; xml: string | null; xmlTentativas: number; xmlErro: string | null };
+
+/** O banco na memória. Repete o que as funções do banco fazem (nunca baixa a versão, não apaga o XML, a ciência só vale uma vez). */
+class BancoNaMemoria implements Repositorio {
+  docs = new Map<string, DocGuardado>();
+  versoes = new Map<string, number>();
+  leituras: { empresa: string; ok: boolean; erro: string | null; versao: number; resumo: string; chamadas: number }[] = [];
+  falhar: Partial<Record<keyof Repositorio, string>> = {};
+  gravacoes = 0;
+  private chaveDe = (empresa: string, c: string) => `${empresa}|${c}`;
+  private falha(m: keyof Repositorio) { if (this.falhar[m]) throw new Error(this.falhar[m]); }
+
+  async gravarDocumentos(docs: DocumentoParaGravar[]) {
+    this.falha('gravarDocumentos'); this.gravacoes++;
+    for (const d of docs) {
+      const k = this.chaveDe(d.empresa, d.chave); const atual = this.docs.get(k);
+      if (atual && d.versao < atual.versao) continue;
+      this.docs.set(k, { ...(atual ?? { ciencia: false, cienciaTentativas: 0, cienciaDefinitiva: false, xml: null, xmlTentativas: 0, xmlErro: null }), ...d });
+    }
+  }
+  async avancarVersao(empresa: string, versao: number) { this.falha('avancarVersao'); this.versoes.set(empresa, Math.max(this.versoes.get(empresa) ?? 0, versao)); }
+  async semCiencia(empresa: string, limite: number) {
+    this.falha('semCiencia');
+    return [...this.docs.values()].filter(d => d.empresa === empresa && precisaDeCiencia(d) && !d.ciencia && !d.cienciaDefinitiva && d.cienciaTentativas < TENTATIVAS_DE_CIENCIA).slice(0, limite).map(d => d.chave);
+  }
+  async registrarCiencia(empresa: string, c: string, r: ResultadoDaCiencia) {
+    this.falha('registrarCiencia');
+    const d = this.docs.get(this.chaveDe(empresa, c))!;
+    if (r.ok) { d.ciencia = true; if (d.manifestacao === 'nenhuma') d.manifestacao = 'ciencia'; } else { d.cienciaTentativas++; if (r.definitivo) d.cienciaDefinitiva = true; }
+  }
+  async semXml(empresa: string, limite: number) {
+    this.falha('semXml');
+    return [...this.docs.values()].filter(d => d.empresa === empresa && d.estado === 'recebida' && d.situacao === 'autorizada' && d.manifestacao !== 'nenhuma' && d.xml === null && d.xmlTentativas < TENTATIVAS_DE_XML).slice(0, limite).map(d => d.chave);
+  }
+  async gravarXml(empresa: string, c: string, xml: string) { this.falha('gravarXml'); this.docs.get(this.chaveDe(empresa, c))!.xml = xml; }
+  async registrarTentativaDeXml(empresa: string, c: string, erro: string | null) { const d = this.docs.get(this.chaveDe(empresa, c))!; d.xmlTentativas++; d.xmlErro = erro; }
+  async registrarLeitura(empresa: string, r: { ok: boolean; erro: string | null; versao: number; resumo: string; chamadas: number }) {
+    this.falha('registrarLeitura'); this.leituras.push({ empresa, ...r });
+  }
+  doc(c: string, empresa = 'ACN') { return this.docs.get(this.chaveDe(empresa, c)); }
+}
+
+const entrada = (extra: Partial<EntradaDaRodada> = {}): EntradaDaRodada => ({ empresa: 'ACN', cnpj: CNPJ_ACN, baseDaApi: BASE, token: 'token-da-acn', cienciaAutomatica: true, versaoAtual: 0, ...extra });
+const cenario = (n: number, ...extras: Partial<NotaDoEmissor>[]) => {
+  const emissor = new EmissorDeMentira(); const banco = new BancoNaMemoria();
+  for (let i = 1; i <= n; i++) emissor.notas.push(nota(i, extras[i - 1] ?? {}));
+  return { emissor, banco };
+};
+
+// ── Ler a lista ──
+describe('autorização', () => {
+  it('Basic com o token como usuário e a senha em branco', () => {
+    expect(autorizacaoBasic('abc123')).toBe('Basic ' + btoa('abc123:'));
+  });
+});
+
+describe('lerListaDeRecebidas', () => {
+  const cab = (m: Record<string, string>) => (n: string) => m[n] ?? null;
+  const item = (n: number, extra: Record<string, unknown> = {}) => ({
+    nome_emitente: 'Forn', documento_emitente: '99.888.777/0001-66', cnpj_destinatario: CNPJ_ACN, chave_nfe: chave(n), valor_total: '10.00', data_emissao: '2026-12-10T10:00:00-03:00',
+    situacao: 'autorizada', manifestacao_destinatario: 'nulo', versao: n, ...extra,
+  });
+
+  it('uma lista normal vira notas legíveis, sem o valor, com o CNPJ do emitente só em dígitos', () => {
+    const r = lerListaDeRecebidas(JSON.stringify([item(1), item(2)]), cab({}));
+    if (!r.ok) throw new Error('devia ler');
+    expect(r.docs).toHaveLength(2);
+    expect(r.docs[0]).toMatchObject({ chave: chave(1), versao: 1, situacao: 'autorizada', manifestacao: 'nenhuma', emitente_documento: '99888777000166', estado: 'recebida' });
+    expect(JSON.stringify(r.docs)).not.toContain('valor_total');
+    expect(JSON.stringify(r.docs)).not.toContain('10.00');
+    expect(r.maiorVersao).toBe(2);
+  });
+  it('"nulo" do emissor é "nenhuma"; ciência e confirmação passam como vieram', () => {
+    const r = lerListaDeRecebidas(JSON.stringify([item(1), item(2, { manifestacao_destinatario: 'ciencia' }), item(3, { manifestacao_destinatario: 'confirmacao' }), item(4, { manifestacao_destinatario: null })]), cab({}));
+    if (!r.ok) throw new Error('devia ler');
+    expect(r.docs.map(d => d.manifestacao)).toEqual(['nenhuma', 'ciencia', 'confirmacao', 'nenhuma']);
+  });
+  it('o cabeçalho X-Max-Version maior que os itens vale; o total vem do X-Total-Count', () => {
+    const r = lerListaDeRecebidas(JSON.stringify([item(1)]), cab({ 'X-Max-Version': '40', 'X-Total-Count': '350' }));
+    if (!r.ok) throw new Error('devia ler');
+    expect(r.maiorVersao).toBe(40);
+    expect(r.totalNoServidor).toBe(350);
+  });
+  it('lista vazia é lista vazia, sem versão nova', () => {
+    const r = lerListaDeRecebidas('[]', cab({}));
+    expect(r).toMatchObject({ ok: true, docs: [], maiorVersao: null, quantos: 0 });
+  });
+  it('corpo que não é JSON, ou que não é uma lista, é ERRO e nunca "nenhuma nota"', () => {
+    expect(lerListaDeRecebidas('<html>erro</html>', cab({}))).toMatchObject({ ok: false });
+    expect(lerListaDeRecebidas('{"codigo":"requisicao_invalida"}', cab({}))).toMatchObject({ ok: false });
+    expect(lerListaDeRecebidas('null', cab({}))).toMatchObject({ ok: false });
+    expect(lerListaDeRecebidas('"[]"', cab({}))).toMatchObject({ ok: false });
+  });
+  it('item sem chave, com chave curta, sem versão ou que não é objeto vira ILEGÍVEL (não some e não trava a lista)', () => {
+    const r = lerListaDeRecebidas(JSON.stringify([item(1), item(2, { chave_nfe: '123' }), item(3, { chave_nfe: undefined }), item(4, { versao: 'x' }), item(5, { versao: -1 }), 'lixo', null, item(6)]), cab({}));
+    if (!r.ok) throw new Error('devia ler');
+    expect(r.docs.filter(d => d.estado === 'recebida').map(d => d.chave)).toEqual([chave(1), chave(6)]);
+    expect(r.docs.filter(d => d.estado === 'ilegivel')).toHaveLength(6);
+    expect(r.docs.filter(d => d.estado === 'ilegivel').every(d => d.motivo_estado)).toBe(true);
+    expect(r.quantos).toBe(8);
+  });
+  it('o item ilegível nunca leva o valor, e a mesma sujeira relida cai na MESMA chave', () => {
+    const sujo = item(2, { chave_nfe: '123', valor_total: '999.99' });
+    const a = lerListaDeRecebidas(JSON.stringify([sujo]), cab({}));
+    const b = lerListaDeRecebidas(JSON.stringify([sujo]), cab({}));
+    if (!a.ok || !b.ok) throw new Error('devia ler');
+    expect(JSON.stringify(a.docs)).not.toContain('999.99');
+    expect(a.docs[0].chave).toBe(b.docs[0].chave);
+    expect(a.docs[0].chave.startsWith('ilegivel-')).toBe(true);
+  });
+  it('a impressão do item muda quando o conteúdo muda', () => {
+    expect(impressaoDoItem({ a: 1 })).toBe(impressaoDoItem({ a: 1 }));
+    expect(impressaoDoItem({ a: 1 })).not.toBe(impressaoDoItem({ a: 2 }));
+  });
+  it('sujeiras diferentes NÃO caem na mesma chave', () => {
+    const r = lerListaDeRecebidas(JSON.stringify([item(2, { chave_nfe: '123' }), item(3, { chave_nfe: '123' })]), cab({}));
+    if (!r.ok) throw new Error('devia ler');
+    expect(new Set(r.docs.map(d => d.chave)).size).toBe(2);
+  });
+  it('situação, cancelamento e carta de correção do resumo seguem para a espera', () => {
+    const r = lerListaDeRecebidas(JSON.stringify([item(1, { situacao: 'cancelada', data_cancelamento: '2026-12-11T09:00:00-03:00', justificativa_cancelamento: 'Erro de digitação do pedido', data_carta_correcao: '2026-12-12T09:00:00-03:00' })]), cab({}));
+    if (!r.ok) throw new Error('devia ler');
+    expect(r.docs[0]).toMatchObject({ situacao: 'cancelada', cancelada_em: '2026-12-11T09:00:00-03:00', cancelamento_motivo: 'Erro de digitação do pedido', carta_correcao_em: '2026-12-12T09:00:00-03:00' });
+  });
+});
+
+describe('quem precisa de ciência, XML e resposta da ciência', () => {
+  const base = { estado: 'recebida' as const, situacao: 'autorizada', manifestacao: 'nenhuma' };
+  it('só a nota autorizada, legível e sem manifestação precisa de ciência', () => {
+    expect(precisaDeCiencia(base)).toBe(true);
+    expect(precisaDeCiencia({ ...base, situacao: 'cancelada' })).toBe(false);
+    expect(precisaDeCiencia({ ...base, situacao: 'denegada' })).toBe(false);
+    expect(precisaDeCiencia({ ...base, situacao: null })).toBe(false);
+    expect(precisaDeCiencia({ ...base, manifestacao: 'ciencia' })).toBe(false);
+    expect(precisaDeCiencia({ ...base, manifestacao: 'confirmacao' })).toBe(false);
+    expect(precisaDeCiencia({ ...base, estado: 'ignorada' })).toBe(false);
+    expect(precisaDeCiencia({ ...base, estado: 'ilegivel' })).toBe(false);
+  });
+  it('o XML tem de ser o da nota pedida e ter a raiz da NF-e', () => {
+    const ok = `<nfeProc><NFe><infNFe Id="NFe${chave(1)}"></infNFe></NFe></nfeProc>`;
+    expect(xmlEhDaNota(ok, chave(1))).toBe(true);
+    expect(xmlEhDaNota(ok, chave(2))).toBe(false);
+    expect(xmlEhDaNota('<html>Bad gateway</html>', chave(1))).toBe(false);
+    expect(xmlEhDaNota(`<resumo Id="NFe${chave(1)}"/>`, chave(1))).toBe(false);
+    expect(xmlEhDaNota('', chave(1))).toBe(false);
+  });
+  it('ciência registrada (135 ou evento_registrado) vale; duplicidade (573) também, porque já estava feita', () => {
+    expect(lerRespostaDaCiencia(200, JSON.stringify({ status: 'evento_registrado', status_sefaz: '135' }))).toMatchObject({ ok: true });
+    expect(lerRespostaDaCiencia(200, JSON.stringify({ status_sefaz: '135' }))).toMatchObject({ ok: true });
+    expect(lerRespostaDaCiencia(200, JSON.stringify({ status: 'erro', status_sefaz: '573', mensagem_sefaz: 'Rejeicao: Duplicidade de evento' }))).toMatchObject({ ok: true });
+  });
+  it('200 com outro status, ou sem JSON, não é ciência registrada', () => {
+    expect(lerRespostaDaCiencia(200, JSON.stringify({ status: 'erro', status_sefaz: '580', mensagem_sefaz: 'Rejeicao qualquer' }))).toMatchObject({ ok: false, definitivo: false });
+    expect(lerRespostaDaCiencia(200, '<html>')).toMatchObject({ ok: false });
+    expect(lerRespostaDaCiencia(200, '[]')).toMatchObject({ ok: false });
+  });
+  it('400, 404 e 415 são recusas definitivas; 500 e 502 pedem outra tentativa', () => {
+    expect(lerRespostaDaCiencia(400, JSON.stringify({ codigo: 'requisicao_invalida', mensagem: 'Tipo de manifestação não permitida para esta Nota Fiscal.' }))).toMatchObject({ ok: false, definitivo: true });
+    expect(lerRespostaDaCiencia(404, '{}')).toMatchObject({ ok: false, definitivo: true });
+    expect(lerRespostaDaCiencia(415, '{}')).toMatchObject({ ok: false, definitivo: true });
+    expect(lerRespostaDaCiencia(500, '')).toMatchObject({ ok: false, definitivo: false });
+    expect(lerRespostaDaCiencia(502, 'bad gateway')).toMatchObject({ ok: false, definitivo: false });
+  });
+  it('a recusa traz o motivo em português, não o corpo cru', () => {
+    const r = lerRespostaDaCiencia(400, JSON.stringify({ codigo: 'requisicao_invalida', mensagem: 'Tipo de manifestação não permitida para esta Nota Fiscal.' }));
+    expect(r.erro).toContain('Tipo de manifestação não permitida');
+  });
+});
+
+// ── A rodada ──
+describe('rodarEmpresa: o caminho feliz', () => {
+  it('lê, guarda, dá ciência, busca o XML e avança a versão', async () => {
+    const { emissor, banco } = cenario(3);
+    const r = await rodarEmpresa(entrada(), emissor.http, banco);
+    expect(r).toMatchObject({ ok: true, parcial: false, erro: null, lidas: 3, ciencias: 3, xmls: 3, falhasDeCiencia: 0 });
+    expect(banco.docs.size).toBe(3);
+    expect([...banco.docs.values()].every(d => d.xml !== null && d.ciencia)).toBe(true);
+    expect(banco.versoes.get('ACN')).toBe(3);
+    expect(banco.leituras).toHaveLength(1);
+    expect(banco.leituras[0]).toMatchObject({ ok: true, erro: null, versao: 3, chamadas: r.chamadas });
+    expect(banco.leituras[0].resumo).toContain('3 nota(s) lida(s)');
+    expect(r.versaoFinal).toBe(3);
+  });
+  it('a ciência de cada nota sobe a versão no emissor: a rodada seguinte atualiza a manifestação e não duplica nada', async () => {
+    const { emissor, banco } = cenario(3);
+    await rodarEmpresa(entrada(), emissor.http, banco);
+    const antes = banco.docs.size;
+    const r2 = await rodarEmpresa(entrada({ versaoAtual: banco.versoes.get('ACN')! }), emissor.http, banco);
+    expect(r2.ok).toBe(true);
+    expect(banco.docs.size).toBe(antes);
+    expect(r2.ciencias).toBe(0);                    // já deram ciência
+    expect([...banco.docs.values()].every(d => d.manifestacao === 'ciencia')).toBe(true);
+    expect(banco.versoes.get('ACN')).toBe(6);       // a ciência de 3 notas gerou 3 versões novas
+  });
+  it('usa o endereço recebido (sem a barra do fim), o token em Basic e só os dígitos do CNPJ', async () => {
+    const { emissor, banco } = cenario(1);
+    await rodarEmpresa(entrada({ cnpj: '11.222.333/0001-81' }), emissor.http, banco);
+    const lista = emissor.pedidos[0];
+    expect(lista.url).toBe(`${BASE}/nfes_recebidas?cnpj=${CNPJ_ACN}&versao=0`);
+    expect(lista.cabecalhos.Authorization).toBe(autorizacaoBasic('token-da-acn'));
+    const f2 = cenario(1); await rodarEmpresa(entrada({ baseDaApi: 'https://outro.exemplo/v2/' }), f2.emissor.http, f2.banco);
+    expect(f2.emissor.pedidos[0].url.startsWith('https://outro.exemplo/v2/nfes_recebidas?')).toBe(true);
+  });
+  it('sem ciência automática nenhum pedido de manifestação sai, e sem ciência não há XML', async () => {
+    const { emissor, banco } = cenario(2);
+    const r = await rodarEmpresa(entrada({ cienciaAutomatica: false }), emissor.http, banco);
+    expect(r).toMatchObject({ ok: true, lidas: 2, ciencias: 0, xmls: 0 });
+    expect(emissor.chamadas('POST', '/manifesto')).toHaveLength(0);
+    expect(emissor.chamadas('GET', '.xml')).toHaveLength(0);
+  });
+  it('a nota que já vem com ciência de outro caminho não leva ciência de novo, mas leva o XML', async () => {
+    const { emissor, banco } = cenario(1, { manifestacao: 'ciencia' });
+    const r = await rodarEmpresa(entrada(), emissor.http, banco);
+    expect(r).toMatchObject({ ok: true, ciencias: 0, xmls: 1 });
+    expect(emissor.chamadas('POST', '/manifesto')).toHaveLength(0);
+  });
+  it('retoma de onde parou: só pede as versões maiores que a guardada', async () => {
+    const { emissor, banco } = cenario(5);
+    await rodarEmpresa(entrada({ cienciaAutomatica: false, versaoAtual: 3 }), emissor.http, banco);
+    expect([...banco.docs.keys()].sort()).toEqual([`ACN|${chave(4)}`, `ACN|${chave(5)}`]);
+    expect(emissor.pedidos[0].url).toContain('versao=3');
+  });
+});
+
+describe('rodarEmpresa: leitura que falha NUNCA vira "nenhuma nota nova" nem avança a versão', () => {
+  it('sem token não chama nada e diz o motivo', async () => {
+    const { emissor, banco } = cenario(2);
+    const r = await rodarEmpresa(entrada({ token: '  ' }), emissor.http, banco);
+    expect(r.ok).toBe(false); expect(r.erro).toMatch(/token/i);
+    expect(emissor.pedidos).toHaveLength(0);
+    expect(banco.docs.size).toBe(0);
+    expect(banco.leituras).toHaveLength(1);       // o painel precisa dizer por que não leu (e o banco libera a trava de "rodando")
+    expect(banco.leituras[0]).toMatchObject({ ok: false, chamadas: 0 });
+    expect(banco.leituras[0].erro).toMatch(/token/i);
+  });
+  it('sem o endereço do emissor (ou sem https) não chama nada e o painel diz o motivo', async () => {
+    for (const baseDaApi of ['', '  ', 'http://emissor.exemplo/v2', 'emissor.exemplo']) {
+      const { emissor, banco } = cenario(1);
+      const r = await rodarEmpresa(entrada({ baseDaApi }), emissor.http, banco);
+      expect(r.ok).toBe(false); expect(r.erro).toMatch(/endereço do emissor/);
+      expect(emissor.pedidos).toHaveLength(0);
+      expect(banco.leituras[0]).toMatchObject({ ok: false });
+    }
+  });
+  it('CNPJ do perfil fora do formato não chama nada', async () => {
+    const { emissor, banco } = cenario(2);
+    const r = await rodarEmpresa(entrada({ cnpj: '123' }), emissor.http, banco);
+    expect(r.ok).toBe(false); expect(r.erro).toMatch(/CNPJ/);
+    expect(emissor.pedidos).toHaveLength(0);
+    expect(banco.leituras[0]).toMatchObject({ ok: false });
+  });
+  it('token recusado (401): erro em português, nada guardado, versão parada, leitura registrada como falha', async () => {
+    const { emissor, banco } = cenario(2);
+    const r = await rodarEmpresa(entrada({ token: 'errado' }), emissor.http, banco);
+    expect(r.ok).toBe(false); expect(r.erro).toMatch(/recusou o token/);
+    expect(banco.docs.size).toBe(0);
+    expect(banco.versoes.has('ACN')).toBe(false);
+    expect(banco.leituras[0]).toMatchObject({ ok: false });
+  });
+  it('403 também é token recusado', async () => {
+    const { emissor, banco } = cenario(1);
+    emissor.forcar(p => p.url.includes('/nfes_recebidas?'), 403);
+    const r = await rodarEmpresa(entrada(), emissor.http, banco);
+    expect(r.ok).toBe(false); expect(r.erro).toMatch(/recusou o token/);
+  });
+  it('erro 500 na lista: falha, nada guardado e versão parada', async () => {
+    const { emissor, banco } = cenario(2);
+    emissor.forcar(p => p.url.includes('/nfes_recebidas?'), 500, 'Internal error');
+    const r = await rodarEmpresa(entrada(), emissor.http, banco);
+    expect(r.ok).toBe(false); expect(r.erro).toMatch(/500/);
+    expect(banco.docs.size).toBe(0); expect(banco.versoes.size).toBe(0);
+  });
+  it('200 com uma página de erro no lugar da lista também é falha', async () => {
+    const { emissor, banco } = cenario(2);
+    emissor.forcar(p => p.url.includes('/nfes_recebidas?'), 200, '<html>Manutenção</html>');
+    const r = await rodarEmpresa(entrada(), emissor.http, banco);
+    expect(r.ok).toBe(false); expect(r.erro).toMatch(/JSON/);
+    expect(banco.versoes.size).toBe(0);
+  });
+  it('se o banco recusar a gravação das notas, a versão NÃO avança (a página seria perdida)', async () => {
+    const { emissor, banco } = cenario(2);
+    banco.falhar.gravarDocumentos = 'o banco recusou';
+    const r = await rodarEmpresa(entrada(), emissor.http, banco);
+    expect(r.ok).toBe(false); expect(r.erro).toBe('o banco recusou');
+    expect(banco.versoes.has('ACN')).toBe(false);
+    expect(banco.leituras[0].ok).toBe(false);
+  });
+  it('429 na lista: a rodada para, avisa e mantém só o que já foi guardado', async () => {
+    const { emissor, banco } = cenario(250);
+    emissor.forcar(p => p.url.includes('/nfes_recebidas?') && p.url.includes('versao=100'), 429);
+    const r = await rodarEmpresa(entrada({ cienciaAutomatica: false }), emissor.http, banco);
+    expect(r.parcial).toBe(true); expect(r.ok).toBe(false); expect(r.erro).toMatch(/esperar/);
+    expect(banco.docs.size).toBe(100);
+    expect(banco.versoes.get('ACN')).toBe(100);     // a primeira página foi guardada e a versão avançou só até ela
+  });
+  it('429 no meio das ciências: para sem perder o que já registrou', async () => {
+    const { emissor, banco } = cenario(4);
+    emissor.forcar(p => p.metodo === 'POST' && p.url.includes(chave(3)), 429);
+    const r = await rodarEmpresa(entrada(), emissor.http, banco);
+    expect(r.parcial).toBe(true); expect(r.ok).toBe(false);
+    expect(r.ciencias).toBe(2);
+    expect(banco.doc(chave(1))!.ciencia && banco.doc(chave(2))!.ciencia).toBe(true);
+    expect(banco.doc(chave(3))!.ciencia).toBe(false);
+  });
+  it('a falha ao registrar a leitura no banco derruba o resultado (o painel não pode mentir)', async () => {
+    const { emissor, banco } = cenario(1);
+    banco.falhar.registrarLeitura = 'sem banco';
+    const r = await rodarEmpresa(entrada(), emissor.http, banco);
+    expect(r.ok).toBe(false); expect(r.erro).toBe('sem banco');
+  });
+});
+
+describe('rodarEmpresa: páginas, teto de chamadas e paradas', () => {
+  it(`${POR_PAGINA + 150} notas: três páginas, todas guardadas, versão final certa`, async () => {
+    const { emissor, banco } = cenario(250);
+    const r = await rodarEmpresa(entrada({ cienciaAutomatica: false }), emissor.http, banco);
+    expect(r).toMatchObject({ ok: true, lidas: 250 });
+    expect(banco.docs.size).toBe(250);
+    expect(emissor.chamadas('GET', '/nfes_recebidas?')).toHaveLength(3);
+    expect(banco.versoes.get('ACN')).toBe(250);
+  });
+  it('exatamente 100 notas pedem uma segunda leitura para confirmar que acabou', async () => {
+    const { emissor, banco } = cenario(100);
+    await rodarEmpresa(entrada({ cienciaAutomatica: false }), emissor.http, banco);
+    expect(emissor.chamadas('GET', '/nfes_recebidas?')).toHaveLength(2);
+  });
+  it('página cheia que não avança a versão para a leitura em vez de repetir sem fim', async () => {
+    const { emissor, banco } = cenario(0);
+    const cheia = JSON.stringify(Array.from({ length: 100 }, (_, i) => ({ chave_nfe: chave(i + 1), versao: 0, situacao: 'autorizada', manifestacao_destinatario: null, cnpj_destinatario: CNPJ_ACN })));
+    emissor.forcar(p => p.url.includes('/nfes_recebidas?'), 200, cheia);
+    const r = await rodarEmpresa(entrada({ cienciaAutomatica: false }), emissor.http, banco);
+    expect(r.ok).toBe(false); expect(r.erro).toMatch(/sem avançar/);
+    expect(emissor.chamadas('GET', '/nfes_recebidas?')).toHaveLength(1);
+  });
+  it('o teto de chamadas deixa a rodada parcial (e sem erro); a rodada seguinte continua', async () => {
+    const { emissor, banco } = cenario(40);
+    const r1 = await rodarEmpresa(entrada({ chamadasPorRodada: 25 }), emissor.http, banco);
+    expect(r1.parcial).toBe(true); expect(r1.ok).toBe(true); expect(r1.erro).toBeNull();
+    expect(r1.chamadas).toBe(25);
+    expect(banco.docs.size).toBe(40);
+    const r2 = await rodarEmpresa(entrada({ chamadasPorRodada: 25, versaoAtual: banco.versoes.get('ACN')! }), emissor.http, banco);
+    expect([...banco.docs.values()].filter(d => d.ciencia).length).toBeGreaterThan(r1.ciencias);
+    expect(r2.chamadas).toBeLessThanOrEqual(25);
+  });
+  it('o teto padrão é bem menor que os 100 pedidos por minuto do emissor', () => {
+    expect(CHAMADAS_POR_RODADA).toBeLessThanOrEqual(60);
+  });
+  it('os números que a regra fixa: 100 por página, 60 pedidos por rodada, 3 tentativas de ciência e 24 de XML', () => {
+    expect(POR_PAGINA).toBe(100); expect(CHAMADAS_POR_RODADA).toBe(60); expect(TENTATIVAS_DE_CIENCIA).toBe(3); expect(TENTATIVAS_DE_XML).toBe(24);
+  });
+});
+
+describe('rodarEmpresa: o que não entra e o que não leva ciência', () => {
+  it('nota de outro destinatário fica de lado: sem ciência e sem XML (regra dos dois CNPJ)', async () => {
+    const { emissor, banco } = cenario(2, {}, { destinatario: CNPJ_DETECH });
+    const r = await rodarEmpresa(entrada(), emissor.http, banco);
+    expect(r).toMatchObject({ ok: true, lidas: 1, ignoradas: 1, ciencias: 1 });
+    expect(banco.doc(chave(2))).toMatchObject({ estado: 'ignorada', ciencia: false, xml: null });
+    expect(banco.doc(chave(2))!.motivo_estado).toMatch(/destinat/);
+    expect(emissor.chamadas('POST', chave(2))).toHaveLength(0);
+  });
+  it('nota sem o destinatário no resumo não é descartada por isso (a conferência da entrada barra o que não for nosso)', async () => {
+    const { emissor, banco } = cenario(0);
+    emissor.forcar(p => p.url.includes('/nfes_recebidas?'), 200, JSON.stringify([{ chave_nfe: chave(1), versao: 1, situacao: 'autorizada', manifestacao_destinatario: null }]), 1);
+    const r = await rodarEmpresa(entrada({ cienciaAutomatica: false }), emissor.http, banco);
+    expect(r).toMatchObject({ ok: true, lidas: 1, ignoradas: 0 });
+    expect(banco.doc(chave(1))!.estado).toBe('recebida');
+  });
+  it('as duas empresas lidas na mesma rodada não se misturam', async () => {
+    const { emissor, banco } = cenario(2, { destinatario: CNPJ_ACN }, { destinatario: CNPJ_DETECH });
+    await rodarEmpresa(entrada(), emissor.http, banco);
+    await rodarEmpresa(entrada({ empresa: 'DETECH', cnpj: CNPJ_DETECH, token: 'token-da-acn' }), emissor.http, banco);
+    expect(banco.doc(chave(1), 'ACN')!.estado).toBe('recebida');
+    expect(banco.doc(chave(2), 'ACN')!.estado).toBe('ignorada');
+    expect(banco.doc(chave(2), 'DETECH')!.estado).toBe('recebida');
+    expect(banco.doc(chave(1), 'DETECH')!.estado).toBe('ignorada');
+  });
+  it('nota cancelada ou denegada é guardada, mas não leva ciência', async () => {
+    const { emissor, banco } = cenario(3, {}, { situacao: 'cancelada' }, { situacao: 'denegada' });
+    const r = await rodarEmpresa(entrada(), emissor.http, banco);
+    expect(r).toMatchObject({ ok: true, lidas: 3, ciencias: 1, xmls: 1 });
+    expect(emissor.chamadas('POST', chave(2))).toHaveLength(0);
+    expect(emissor.chamadas('POST', chave(3))).toHaveLength(0);
+  });
+  it('o valor da nota nunca chega ao banco', async () => {
+    const { emissor, banco } = cenario(2);
+    await rodarEmpresa(entrada({ cienciaAutomatica: false }), emissor.http, banco);
+    expect(JSON.stringify([...banco.docs.values()])).not.toContain('1234.56');
+  });
+  it('item ilegível é contado e guardado sem derrubar a rodada, e a versão avança sem ele', async () => {
+    const { emissor, banco } = cenario(0);
+    emissor.forcar(p => p.url.includes('/nfes_recebidas?versao') || p.url.includes('/nfes_recebidas?cnpj'), 200, JSON.stringify([
+      { chave_nfe: chave(1), versao: 5, situacao: 'autorizada', manifestacao_destinatario: null, cnpj_destinatario: CNPJ_ACN },
+      { chave_nfe: 'curta', versao: 6 },
+    ]), 1);
+    const r = await rodarEmpresa(entrada({ cienciaAutomatica: false }), emissor.http, banco);
+    expect(r).toMatchObject({ ok: true, lidas: 1, ilegiveis: 1 });
+    expect(banco.versoes.get('ACN')).toBe(5);
+  });
+});
+
+describe('rodarEmpresa: ciência e XML que falham', () => {
+  it('recusa definitiva da ciência fica registrada, conta como falha e não é repetida', async () => {
+    const { emissor, banco } = cenario(1);
+    emissor.forcar(p => p.metodo === 'POST', 400, JSON.stringify({ codigo: 'requisicao_invalida', mensagem: 'Tipo de manifestação não permitida para esta Nota Fiscal.' }));
+    const r = await rodarEmpresa(entrada(), emissor.http, banco);
+    expect(r).toMatchObject({ ok: true, ciencias: 0, falhasDeCiencia: 1, xmls: 0 });
+    expect(banco.doc(chave(1))!.cienciaDefinitiva).toBe(true);
+    const r2 = await rodarEmpresa(entrada({ versaoAtual: banco.versoes.get('ACN')! }), emissor.http, banco);
+    expect(r2.falhasDeCiencia).toBe(0);
+    expect(emissor.chamadas('POST', '/manifesto')).toHaveLength(1);
+  });
+  it(`erro passageiro da ciência é repetido, mas só ${TENTATIVAS_DE_CIENCIA} vezes`, async () => {
+    const { emissor, banco } = cenario(1);
+    emissor.forcar(p => p.metodo === 'POST', 500, '');
+    for (let i = 0; i < TENTATIVAS_DE_CIENCIA + 2; i++) await rodarEmpresa(entrada({ versaoAtual: banco.versoes.get('ACN') ?? 0 }), emissor.http, banco);
+    expect(emissor.chamadas('POST', '/manifesto')).toHaveLength(TENTATIVAS_DE_CIENCIA);
+  });
+  it('XML que ainda não existe (404) vira "tente de novo na próxima rodada", sem erro', async () => {
+    const { emissor, banco } = cenario(1);
+    emissor.semXmlAinda.add(chave(1));
+    const r = await rodarEmpresa(entrada(), emissor.http, banco);
+    expect(r).toMatchObject({ ok: true, ciencias: 1, xmls: 0 });
+    expect(banco.doc(chave(1))).toMatchObject({ xml: null, xmlTentativas: 1, xmlErro: null });
+    emissor.semXmlAinda.clear();
+    const r2 = await rodarEmpresa(entrada({ versaoAtual: banco.versoes.get('ACN')! }), emissor.http, banco);
+    expect(r2.xmls).toBe(1);
+  });
+  it(`desiste do XML depois de ${TENTATIVAS_DE_XML} rodadas sem ele`, async () => {
+    const { emissor, banco } = cenario(1);
+    emissor.semXmlAinda.add(chave(1));
+    for (let i = 0; i < TENTATIVAS_DE_XML + 3; i++) await rodarEmpresa(entrada({ versaoAtual: banco.versoes.get('ACN') ?? 0 }), emissor.http, banco);
+    expect(emissor.chamadas('GET', '.xml')).toHaveLength(TENTATIVAS_DE_XML);
+  });
+  it('XML de OUTRA nota não é guardado e a tentativa leva o motivo', async () => {
+    const { emissor, banco } = cenario(1);
+    emissor.xmlsDeOutraNota.add(chave(1));
+    const r = await rodarEmpresa(entrada(), emissor.http, banco);
+    expect(r.xmls).toBe(0);
+    expect(banco.doc(chave(1))!.xml).toBeNull();
+    expect(banco.doc(chave(1))!.xmlErro).toMatch(/não é desta nota/);
+  });
+  it('página de erro no lugar do XML não é guardada', async () => {
+    const { emissor, banco } = cenario(1);
+    emissor.forcar(p => p.url.endsWith('.xml'), 200, '<html>Bad gateway</html>');
+    const r = await rodarEmpresa(entrada(), emissor.http, banco);
+    expect(r.xmls).toBe(0);
+    expect(banco.doc(chave(1))!.xml).toBeNull();
+  });
+  it('erro 500 no XML é registrado com o código e a nota segue para a próxima rodada', async () => {
+    const { emissor, banco } = cenario(1);
+    emissor.forcar(p => p.url.endsWith('.xml'), 500, '');
+    await rodarEmpresa(entrada(), emissor.http, banco);
+    expect(banco.doc(chave(1))!.xmlErro).toBe('resposta 500');
+  });
+});
+
+describe('o banco na memória e o emissor de mentira se comportam como as funções reais', () => {
+  it('uma versão menor nunca sobrescreve uma maior', async () => {
+    const banco = new BancoNaMemoria();
+    const d = (versao: number, manifestacao: string): DocumentoParaGravar => ({ empresa: 'ACN', tipo: 'nfe', chave: chave(1), versao, situacao: 'autorizada', manifestacao, emitente_nome: null, emitente_documento: null, data_emissao: null, cancelada_em: null, cancelamento_motivo: null, carta_correcao_em: null, estado: 'recebida', motivo_estado: null, bruto: {} });
+    await banco.gravarDocumentos([d(5, 'ciencia')]);
+    await banco.gravarDocumentos([d(3, 'nenhuma')]);
+    expect(banco.doc(chave(1))!.manifestacao).toBe('ciencia');
+  });
+});
+
+describe('resumoDaRodada', () => {
+  const base = { empresa: 'ACN', ok: true, parcial: false, erro: null, lidas: 0, ilegiveis: 0, ignoradas: 0, ciencias: 0, falhasDeCiencia: 0, xmls: 0, chamadas: 1, versaoFinal: 0 };
+  it('a rodada com erro diz o erro; a boa conta o que fez', () => {
+    expect(resumoDaRodada({ ...base, ok: false, erro: 'O emissor recusou o token desta empresa.' })).toBe('ACN: O emissor recusou o token desta empresa.');
+    expect(resumoDaRodada({ ...base, lidas: 3, ciencias: 2, xmls: 1 })).toBe('ACN: 3 nota(s) lida(s), 2 ciência(s), 1 XML(s).');
+    expect(resumoDaRodada({ ...base, lidas: 1, parcial: true, ilegiveis: 1 })).toContain('rodada parcial');
+  });
+});

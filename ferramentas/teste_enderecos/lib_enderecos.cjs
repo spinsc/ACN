@@ -21,7 +21,7 @@ const USUARIO_ADMIN = { id: ID_ZZTESTE, nome: 'ZZTESTE', email: 'zzteste@teste.l
 let crachaReal = null;
 const comCracha = (r) => { const h = { ...r.headers() }; if (crachaReal && /FAKE/.test(h.authorization || '')) { h.authorization = 'Bearer ' + crachaReal; return { headers: h }; } return {}; };
 
-async function abrir({ largura = 1500, altura = 900, toque = false, usuario = USUARIO_ADMIN, injetar = true, simular = () => null, escritaSimulada = () => null } = {}) {
+async function abrir({ largura = 1500, altura = 900, toque = false, usuario = USUARIO_ADMIN, injetar = true, simular = () => null, escritaSimulada = () => null, preflightLocal = null } = {}) {
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox'] });
   const page = await browser.newPage();
   await page.setViewport({ width: largura, height: altura, isMobile: toque, hasTouch: toque, deviceScaleFactor: toque ? 2 : 1 });
@@ -56,6 +56,9 @@ async function abrir({ largura = 1500, altura = 900, toque = false, usuario = US
     const metodo = r.method();
     const externo = vaiAoBancoOuParaFora(r.url());   // vai ao banco (em qualquer endereço) ou sai do computador
     const responder = (x) => r.respond({ status: x.status || 200, headers: { ...CORS, ...(x.headers || {}), 'content-type': x.tipo || 'application/json' }, body: x.bruto || JSON.stringify(x.body) });   // `bruto` + `tipo`: para simular um arquivo (foto de um anexo)
+    // 23/12/2026: `preflightLocal` (uma expressão) responde aqui a pergunta prévia do navegador (OPTIONS) das funções de servidor que o teste SIMULA e que talvez ainda não existam no servidor:
+    // sem isto o servidor recusa a pergunta, o navegador barra o pedido e a tela só vê "falha ao enviar" (o teste do emissor de notas, F1, chama uma função que ainda não foi publicada).
+    if (preflightLocal && externo && metodo === 'OPTIONS' && preflightLocal.test(url)) return r.respond({ status: 204, headers: CORS, body: '' });
     const seguirParaOBanco = () => {
       // a pergunta prévia do navegador (OPTIONS) não toca o banco e vai para o servidor: respondida aqui, faltariam cabeçalhos e o envio de arquivo seria barrado
       if (!semBanco || !externo || metodo === 'OPTIONS' || !/\/(rest|storage)\/v1\//.test(url)) return r.continue(comCracha(r));

@@ -38,7 +38,11 @@
       "sac_ordens_servico",
       "logs_movimentacao_opl",
       "auth_usuarios",
-      "sac_categorias"
+      "sac_categorias",
+      "emissor_empresas",
+      "emissor_documentos",
+      "emissor_documentos_xml",
+      "emissor_rodadas"
     ],
     "funcoes": [
       "fiscal_veiculo_cancelar", "fiscal_veiculo_registrar", "fiscal_veiculos_ler", "fiscal_guardar",
@@ -63,7 +67,10 @@
       "fiscal_custo_das_entradas",
       "fiscal_custo_aplicar",
       "fiscal_custo_aplicacoes_do_item",
-      "fiscal_item_em_ops_com_nota"
+      "fiscal_item_em_ops_com_nota",
+      "emissor_empresa_gravar",
+      "emissor_marcar_trazidas",
+      "emissor_pode_rodar"
     ],
     "retornos": {
       "fiscal_guardar": "any",
