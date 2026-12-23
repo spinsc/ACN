@@ -1,4 +1,4 @@
-import { bancoPcp as supabase, bancoDemandas } from './banco';
+import { bancoPcp as supabase } from './banco';
 import { ehEnvioDiretoDoTipo } from './EnvioDireto';
 import { baseOplDe } from './BaseDoLote';
 import { barradaPorPausa } from './PausaDaOp';
@@ -8,7 +8,7 @@ import React, { useState, useEffect, useRef } from 'react';
 import { OplMovimentadas, DemandaFooter, OplDetalheModal, LinkOpl, BuscaOplInput, filtrarOpls, VeiculoOuEnvio } from './AcnTabShared';
 import { LinkLote } from './OpLote';
 import { SeloFluxosDoLote } from './FluxoMistoTela';
-import { soEnvio, fluxoLabel, fluxoEfetivo, STATUS_EMBALAGEM, SERRALHERIA_SANADO } from './FluxoEntrega';
+import { soEnvio, fluxoLabel, fluxoEfetivo, SERRALHERIA_SANADO } from './FluxoEntrega';
 import { nomeDeQuemSepara, statusComQuemSepara, setoresDaSeparacao, SETOR_ALMOXARIFADO } from './SeparacaoEnvio';
 import { lerSinaisDeEstoque } from './SinalDeEstoqueDados';
 import { resumoDoSinalDeEstoque, type FaltaNoEstoque } from './SinalDeEstoque';
@@ -31,7 +31,9 @@ import { pontosDaOp, fraseDaConferencia } from './ConferenciaDaProducao';   // O
 import { lerFatosDaConferencia } from './ConferenciaDaProducaoDados';
 import { podePuxarDeVolta, erroDoMotivo, perguntaDoPedido } from './PuxarDeVolta';   // Onda 4 (4.1, 16/12/2026): o PCP puxa a OP de volta do Almoxarifado
 import { puxarDeVolta, avisarSetorDaSeparacao } from './PuxarDeVoltaDados';
-import { idsQueMudaram, atualizarGuardadas, montarFila, type Guardadas } from './FilaLeve';   // 15/12/2026 (Onda 1.4): só baixa as OPs que mudaram
+import { type Guardadas } from './FilaLeve';   // 15/12/2026 (Onda 1.4): só baixa as OPs que mudaram (a leitura mora em FilaDoPcpDados.ts)
+import { lerFilaDoPcp } from './FilaDoPcpDados';   // PLANO_PCP 7.3 (23/12/2026)
+import { camposDaLiberacao, descricaoDaFalha, ETAPA_DA_LIBERACAO, linhaDoHistoricoDaLiberacao, oQueFoiFeito, oQueOLoteFez } from './PcpLiberacao';   // PLANO_PCP 7.3 (23/12/2026): o que a liberação grava e escreve no histórico
 import { situacaoDoPrazo } from './AlmoxFila';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { deveFocarABusca } from './AtalhoDaBusca';
@@ -48,20 +50,20 @@ import ModalSolicitarDesenvolvimento from './SolicitarDesenvolvimento';
 import { confirmar, mostrarAviso, pedirTexto } from './Feedback';
 import { foiAvisado, obsAoAvisar, PENDENCIAS_DO_KIT } from './PendenciaSanadaPeloPcp';   // 14/12/2026
 import { criarTrava, rodarUmaVez } from './AlmoxarifadoSeguro';   // Onda 0 do PCP (15/12/2026): a mesma trava de "uma ação por vez" do Almoxarifado
-import { ETAPAS_DA_TRIAGEM, podeLiberarProducao, prontoParaEmbalagem as prontaParaEmbalagemDe, precisaDoPcp, desfechoDoKiting, fraseDaFalhaDeGravacao, fraseDoLoteQueParou } from './PcpSeguro';
+import { podeLiberarProducao, prontoParaEmbalagem as prontaParaEmbalagemDe, precisaDoPcp, desfechoDoKiting, fraseDaFalhaDeGravacao, fraseDoLoteQueParou } from './PcpSeguro';
 import { gravarSeAindaEstiver, gravarHistoricoDaOp, type RespostaDaGravacao, type LinhaDoHistorico } from './PcpSeguroDados';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { MenuAcoes, Botao, Faixa, Selo, Chips, Abas, diaBR, hojeISO, type Familia } from './Interface';
 import { useAbaNoEndereco } from './AbaNoEndereco';   // 1.8 (16/12/2026): a tela em abas
 import { naoPassaPeloPcp, soDaLiberacaoParcial, numeroDaAba } from './PcpAbas';
 import { TabelaAcompanhando } from './PcpAcompanhando';
-import { contarLiberadasSemInicio, lerLiberadasSemInicio } from './PcpAcompanhandoDados';
+import { lerLiberadasSemInicio } from './PcpAcompanhandoDados';
 import Icone from './Icone';
 import { PreviaDoKitingTela } from './PreviaDoKitingTela';
 import { lerPreviaDoKiting } from './PreviaDoKitingDados';
 import { lerPedidosDeDesenvolvimento } from './PedidoDevDados';
 import { resumoDoDesenvolvimento, type PedidoDaTriagem, type ItemDaTriagem } from './PedidoDevRegras';
-import { lerAguardandoComercial, TabelaAguardandoComercial, type OpNoComercial } from './AguardandoComercial';
+import { TabelaAguardandoComercial, type OpNoComercial } from './AguardandoComercial';
 import { demandaAbertaDoItem, vaiSerPedidoSozinho, type Previa } from './PreviaDoKiting';
 import {
   mdiClipboardTextOutline, mdiAlertCircleOutline, mdiInboxArrowDownOutline, mdiCogOutline, mdiCancel, mdiPackageVariantClosed, mdiWrenchOutline, mdiToolboxOutline, mdiTrayArrowUp, mdiEyeOutline, mdiPlus, mdiArrowULeftTop, mdiLinkVariant, mdiFactory, mdiChevronUp, mdiChevronDown, mdiCheckCircleOutline, mdiCheckboxMarkedOutline, mdiCheckboxBlankOutline, mdiClockOutline,
@@ -310,52 +312,12 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (motivo) mostrarAviso(`${oQueFoiFeito}, mas o histórico de movimentação da OP não recebeu a linha: ${motivo}. Avise a TI se isso se repetir.`, 'erro');
   };
 
-  // 1.4: as OPs da triagem chegam pela impressão digital (a mesma função da fila do Almoxarifado): só as novas ou mudadas são baixadas inteiras. Sem a função, lê tudo como antes.
-  const lerTriagem = async (): Promise<{ linhas: Opl[]; erro: unknown }> => {
-    const { data: marcas, error: erroMarcas } = await supabase.rpc('almox_fila_marcas', { p_status: [...ETAPAS_DA_TRIAGEM] });
-    if (erroMarcas || !marcas) {
-      filaGuardada.current = new Map();
-      const { data, error } = await supabase.from('oples').select('*').in('status_geral', [...ETAPAS_DA_TRIAGEM]).order('data_entrada', { ascending: false });
-      return { linhas: (data || []) as Opl[], erro: error };
-    }
-    const ids = idsQueMudaram(marcas, filaGuardada.current);
-    let baixadas: Opl[] = [];
-    if (ids.length) {
-      const { data, error } = await supabase.from('oples').select('*').in('id', ids);
-      if (error) return { linhas: [], erro: error };
-      baixadas = (data || []) as Opl[];
-    }
-    filaGuardada.current = atualizarGuardadas(marcas, filaGuardada.current, baixadas);
-    return { linhas: montarFila(filaGuardada.current, ETAPAS_DA_TRIAGEM), erro: null };
-  };
-
-  // 1.4: os blocos de baixo só trazem OP viva (a entregue ou cancelada que ficou com a marca antiga não volta à tela)
-  const OP_ENCERRADA = '("Faturado","Faturado e Disponivel para Entrega","Cancelado")';
+  // 23/12/2026 (PLANO_PCP 7.3): as leituras da tela moram em FilaDoPcpDados.ts (a triagem pela impressão digital da 1.4, a falta, a Serralheria, as reposições, o Comercial, as liberadas e as devoluções)
 
   const fetchAll = async (silent=false, segurarNovas=false) => {
     const minha = ++leituraAtual.current;
     if (!silent) setLoading(true);
-    const [triagem, faltaRes, serralheriaRes, solicRes, comercialRes, liberadas] = await Promise.all([
-      lerTriagem(),
-      supabase.from('oples').select('id,opl,chassi,modelo,placa,tipo_projeto,status_geral,status_almox,obs_almox,responsavel_almox,data_kiting,fluxo_entrega,quantidade')
-        .in('status_almox', ['Falta de Material','Liberado com Pendencia']).not('status_geral', 'in', OP_ENCERRADA),
-      supabase.from('oples').select('id,opl,chassi,modelo,cliente_nome,status_geral,serralheria_status,fluxo_entrega,quantidade,tipo_projeto,itens_vendidos,envio_partes')
-        .in('serralheria_status', ['Pendente','Concluido']).not('status_geral', 'in', OP_ENCERRADA).order('data_entrada', { ascending: false }),
-      supabase.from('almoxarifado_solicitacoes_reposicao').select('*')
-        .eq('status', 'Aguardando Liberação PCP').order('criado_em', { ascending: false }),
-      lerAguardandoComercial(),
-      contarLiberadasSemInicio(),
-    ]);
-    // 1.8: a marca da Serralheria serve a duas trilhas; aqui só a da liberação parcial (a que tem demanda), senão o "Sanar" do PCP mexeria na trilha da Produção
-    const comSerralheria = (serralheriaRes.data || []).map(o => String(o.opl));
-    const parcialRes = comSerralheria.length
-      ? await bancoDemandas.from('demandas_setoriais').select('numero_opl').eq('tipo_solicitacao', 'liberacao_parcial_bom').in('numero_opl', comSerralheria)
-      : { data: [], error: null };
-    // as devoluções só das OPs que estão na triagem (antes vinham todas, para sempre)
-    const idsDaTriagem = triagem.linhas.map(o => String(o.id));
-    const devolRes = idsDaTriagem.length
-      ? await supabase.from('op_devolucoes').select('opl_id,opl,origem,destino,categoria,motivo,criado_em,criado_por_nome').eq('destino', 'pcp').in('opl_id', idsDaTriagem).order('criado_em', { ascending: false }).limit(2000)
-      : { data: [], error: null };
+    const { triagem, faltaRes, serralheriaRes, solicRes, comercialRes, liberadas, parcialRes, devolRes } = await lerFilaDoPcp(filaGuardada);
     if (minha !== leituraAtual.current) return;   // outra leitura começou depois desta: a dela é a que vale
     const falhas = [{ error: triagem.erro }, faltaRes, serralheriaRes, solicRes, devolRes, parcialRes].map(r => r.error).filter(Boolean);
     setErroLeitura(falhas.length ? explicarErroDoBanco(falhas[0]) : '');
@@ -507,21 +469,12 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const aviso = await conferirLiberacao([opl]);
     if (aviso && !await confirmar(`${aviso}\n\nLiberar a produção da OP ${opl.opl} mesmo assim?`)) return;
     const agora = new Date().toISOString();
-    const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
-      status_geral: 'Aguardando Inicio Producao',
-      data_liberacao_pcp: agora,
-      liberado_producao_por: currentUser?.nome,
-    });
+    const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, camposDaLiberacao('producao', agora, currentUser?.nome));
     // 7.52: a gravação recusada seguia como se a OP tivesse ido para a Produção (linha sumindo só na tela)
-    if (r.resultado !== 'gravou') { avisarFalhaDaGravacao(r, opl, `liberar a OP ${opl.opl} para a Produção`); return; }
+    if (r.resultado !== 'gravou') { avisarFalhaDaGravacao(r, opl, descricaoDaFalha('producao', opl.opl)); return; }
     logChange({ module: 'pcp', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
-      oldRow: { status_geral: opl.status_geral }, newRow: { status_geral: 'Aguardando Inicio Producao' }, user: currentUser });
-    await avisarHistorico([{
-      opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
-      evento: `OP liberada para Producao por ${currentUser?.nome}`,
-      status_anterior: opl.status_geral, status_novo: 'Aguardando Inicio Producao',
-      usuario_nome: currentUser?.nome, data_hora: agora,
-    }], `A OP ${opl.opl} foi liberada para a Produção`);
+      oldRow: { status_geral: opl.status_geral }, newRow: { status_geral: ETAPA_DA_LIBERACAO.producao }, user: currentUser });
+    await avisarHistorico([linhaDoHistoricoDaLiberacao({ destino: 'producao', opl, nomeDeQuem: currentUser?.nome, agora })], oQueFoiFeito('producao', opl.opl));
     fetchAll();
   };
   const liberarProducaoUmaVez = (opl: Opl) => umaVez('producao-' + opl.id, liberarProducao)(opl);
@@ -557,20 +510,11 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const liberarEmbalagem = async (opl: Opl) => {
     if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
-    const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
-      status_geral: STATUS_EMBALAGEM,
-      data_liberacao_pcp: agora,
-      liberado_producao_por: currentUser?.nome,
-    });
-    if (r.resultado !== 'gravou') { avisarFalhaDaGravacao(r, opl, `liberar a embalagem da OP ${opl.opl}`); return; }   // 7.52
+    const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, camposDaLiberacao('embalagem', agora, currentUser?.nome));
+    if (r.resultado !== 'gravou') { avisarFalhaDaGravacao(r, opl, descricaoDaFalha('embalagem', opl.opl)); return; }   // 7.52
     logChange({ module: 'pcp', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
-      oldRow: { status_geral: opl.status_geral }, newRow: { status_geral: STATUS_EMBALAGEM }, user: currentUser });
-    await avisarHistorico([{
-      opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
-      evento: `OP de envio liberada para embalagem no Almoxarifado por ${currentUser?.nome}`,
-      status_anterior: opl.status_geral, status_novo: STATUS_EMBALAGEM,
-      usuario_nome: currentUser?.nome, data_hora: agora,
-    }], `A embalagem da OP ${opl.opl} foi liberada`);
+      oldRow: { status_geral: opl.status_geral }, newRow: { status_geral: ETAPA_DA_LIBERACAO.embalagem }, user: currentUser });
+    await avisarHistorico([linhaDoHistoricoDaLiberacao({ destino: 'embalagem', opl, nomeDeQuem: currentUser?.nome, agora })], oQueFoiFeito('embalagem', opl.opl));
     fetchAll();
   };
   const liberarEmbalagemUmaVez = (opl: Opl) => umaVez('embalagem-' + opl.id, liberarEmbalagem)(opl);
@@ -586,18 +530,11 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       // 7.52: para na primeira que não grava; histórico vale só para as que gravaram
       const liberadas: Opl[] = [];
       for (const opl of pendentes) {
-        const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
-          status_geral: STATUS_EMBALAGEM, data_liberacao_pcp: agora, liberado_producao_por: currentUser?.nome,
-        });
-        if (r.resultado !== 'gravou') { mostrarAviso(fraseDoLoteQueParou(String(opl.opl), r.resultado, r.erro, liberadas.length, 'foram liberadas para a embalagem'), 'erro'); break; }
+        const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, camposDaLiberacao('embalagem', agora, currentUser?.nome));
+        if (r.resultado !== 'gravou') { mostrarAviso(fraseDoLoteQueParou(String(opl.opl), r.resultado, r.erro, liberadas.length, oQueOLoteFez('embalagem')), 'erro'); break; }
         liberadas.push(opl);
       }
-      await avisarHistorico(liberadas.map(opl => ({
-        opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
-        evento: `OP de envio liberada para embalagem em lote (${liberadas.length} OPs do grupo ${grupo.base}) por ${currentUser?.nome}.`,
-        status_anterior: opl.status_geral, status_novo: STATUS_EMBALAGEM,
-        usuario_nome: currentUser?.nome, data_hora: agora,
-      })), 'As unidades foram liberadas para a embalagem');
+      await avisarHistorico(liberadas.map(opl => linhaDoHistoricoDaLiberacao({ destino: 'embalagem', opl, nomeDeQuem: currentUser?.nome, agora, lote: { quantas: liberadas.length, base: grupo.base } })), oQueFoiFeito('embalagem'));
     } finally {
       setProcessandoLote(false);
       fetchAll();
@@ -614,22 +551,13 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const liberarAlmox = async (opl: Opl): Promise<boolean> => {
     if (await barradaPorPausa([opl])) return false;
     const agora = new Date().toISOString();
-    const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
-      status_geral: 'Aguardando Almox',
-      data_liberacao_pcp: agora,
-      liberado_producao_por: currentUser?.nome,
-    });
+    const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, camposDaLiberacao('kiting', agora, currentUser?.nome));
     // 7.52: a gravação recusada seguia: o material era RESERVADO para uma OP que não saiu do PCP e o Almoxarifado era avisado.
     // 0.1 (Onda 0 do PCP): vale também para a OP que já não está na etapa da tela (outra pessoa a moveu): nada é reservado nem pedido
-    if (r.resultado !== 'gravou') { avisarFalhaDaGravacao(r, opl, `liberar a OP ${opl.opl} para o Kiting`); return false; }
+    if (r.resultado !== 'gravou') { avisarFalhaDaGravacao(r, opl, descricaoDaFalha('kiting', opl.opl)); return false; }
     logChange({ module: 'pcp', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
-      oldRow: { status_geral: opl.status_geral }, newRow: { status_geral: 'Aguardando Almox' }, user: currentUser });
-    await avisarHistorico([{
-      opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
-      evento: `Liberado para Kiting — Almoxarifado. PCP: ${currentUser?.nome}`,
-      status_anterior: opl.status_geral, status_novo: 'Aguardando Almox',
-      usuario_nome: currentUser?.nome, data_hora: agora,
-    }], `A OP ${opl.opl} foi liberada para o Kiting`);
+      oldRow: { status_geral: opl.status_geral }, newRow: { status_geral: ETAPA_DA_LIBERACAO.kiting }, user: currentUser });
+    await avisarHistorico([linhaDoHistoricoDaLiberacao({ destino: 'kiting', opl, nomeDeQuem: currentUser?.nome, agora })], oQueFoiFeito('kiting', opl.opl));
     // A partir daqui o material daquela OP tem dono: reserva o que estiver sob
     // controle de estoque. Não mexe no saldo — mexe no disponível, para a
     // próxima OP não contar com a mesma peça (regra do usuário em 25/09/2026).
@@ -795,13 +723,9 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       // 7.52: para na primeira que o banco recusa; reserva e histórico valem só para as que gravaram.
       // A unidade que outra pessoa já moveu (a lista estava velha) é PULADA e as demais seguem: a janela do kiting guarda as unidades que ela abriu e pararia sempre na mesma.
       for (const opl of pendentes) {
-        const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
-          status_geral: 'Aguardando Almox',
-          data_liberacao_pcp: agora,
-          liberado_producao_por: currentUser?.nome,
-        });
+        const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, camposDaLiberacao('kiting', agora, currentUser?.nome));
         if (r.resultado === 'mudou') { puladas.push(opl); continue; }
-        if (r.resultado === 'erro') { mostrarAviso(fraseDoLoteQueParou(String(opl.opl), r.resultado, r.erro, liberadas.length, 'foram liberadas para o Kiting'), 'erro'); break; }
+        if (r.resultado === 'erro') { mostrarAviso(fraseDoLoteQueParou(String(opl.opl), r.resultado, r.erro, liberadas.length, oQueOLoteFez('kiting')), 'erro'); break; }
         liberadas.push(opl);
         // mesma reserva da liberação individual — o lote não pode ser um
         // caminho por onde o material escapa sem dono
@@ -822,12 +746,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
         avisarFixo('erro', `As OPs foram liberadas, mas a reserva de estoque falhou em:\n${falhasReserva.join('\n')}`);
       }
       if (falhasPedidosLote.length) avisarFixo('erro', textoFalhasDosPedidos(falhasPedidosLote.slice(0, 15)) + (falhasPedidosLote.length > 15 ? `\n… e mais ${falhasPedidosLote.length - 15}.` : ''));
-      await avisarHistorico(liberadas.map(opl => ({
-        opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
-        evento: `Liberado para Kiting em lote (${liberadas.length} OPs do grupo ${grupo.base}). PCP: ${currentUser?.nome}.`,
-        status_anterior: opl.status_geral, status_novo: 'Aguardando Almox',
-        usuario_nome: currentUser?.nome, data_hora: agora,
-      })), 'As unidades foram liberadas para o Kiting');
+      await avisarHistorico(liberadas.map(opl => linhaDoHistoricoDaLiberacao({ destino: 'kiting', opl, nomeDeQuem: currentUser?.nome, agora, lote: { quantas: liberadas.length, base: grupo.base } })), oQueFoiFeito('kiting'));
     } finally {
       setProcessandoLote(false);
       fetchAll();
@@ -847,20 +766,11 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       // 7.52: para na primeira que não grava; histórico vale só para as que gravaram
       const liberadas: Opl[] = [];
       for (const opl of pendentes) {
-        const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, {
-          status_geral: 'Aguardando Inicio Producao',
-          data_liberacao_pcp: agora,
-          liberado_producao_por: currentUser?.nome,
-        });
-        if (r.resultado !== 'gravou') { mostrarAviso(fraseDoLoteQueParou(String(opl.opl), r.resultado, r.erro, liberadas.length, 'foram liberadas para a Produção'), 'erro'); break; }
+        const r = await gravarSeAindaEstiver(opl, 'status_geral', opl.status_geral, camposDaLiberacao('producao', agora, currentUser?.nome));
+        if (r.resultado !== 'gravou') { mostrarAviso(fraseDoLoteQueParou(String(opl.opl), r.resultado, r.erro, liberadas.length, oQueOLoteFez('producao')), 'erro'); break; }
         liberadas.push(opl);
       }
-      await avisarHistorico(liberadas.map(opl => ({
-        opl_id: opl.id, numero_opl: opl.opl, setor: 'PCP',
-        evento: `OP liberada para Producao em lote (${liberadas.length} OPs do grupo ${grupo.base}) por ${currentUser?.nome}.`,
-        status_anterior: opl.status_geral, status_novo: 'Aguardando Inicio Producao',
-        usuario_nome: currentUser?.nome, data_hora: agora,
-      })), 'As unidades foram liberadas para a Produção');
+      await avisarHistorico(liberadas.map(opl => linhaDoHistoricoDaLiberacao({ destino: 'producao', opl, nomeDeQuem: currentUser?.nome, agora, lote: { quantas: liberadas.length, base: grupo.base } })), oQueFoiFeito('producao'));
     } finally {
       setProcessandoLote(false);
       fetchAll();
