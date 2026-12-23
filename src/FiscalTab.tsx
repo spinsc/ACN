@@ -1,4 +1,5 @@
 import { bancoFiscal as supabase } from './banco';
+import { baseOplDe } from './BaseDoLote';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { confirmar, mostrarAviso } from './Feedback';
 import { lerRemessasAtivasDe } from './Remessas';
@@ -38,7 +39,6 @@ const STATUS_FATURADA = ['Faturado e Disponivel para Entrega', 'Faturado'];
 // às vezes só material, às vezes os dois juntos (regra definida com o usuário em 05/10/2026). Pelo menos uma.
 const descricaoNotas = (nf: unknown, nfServ: unknown) => [nf && `NF-e ${nf}`, nfServ && `NFS-e ${nfServ}`].filter(Boolean).join(' · ');
 const AVISO_SEM_NOTA = 'Informe ao menos uma nota: a NF-e (material) ou a NFS-e (serviço).';
-const baseOplDe = (opl: string | null | undefined) => (opl || '').replace(/\/\d+$/, '');
 const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
 
 import { podeCorrigirDataDaNota } from './utils/permissoes';

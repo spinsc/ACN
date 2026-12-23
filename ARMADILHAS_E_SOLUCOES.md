@@ -2,6 +2,22 @@
 
 Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** Entrada nova só para bug **não trivial** que apareceu e foi corrigido (a skill `encerrar-sessao` pede isso ao fim da sessão). Formato fixo: `### [dia/mês/ano] Título curto`, depois **Sintoma**, **Causa Raiz** e **Regra de Prevenção**. A mais nova fica em cima. Só fato conferido: o que não foi testado diz que não foi.
 
+### [23/12/2026] Ouvinte de evento que consulta uma fila preenchida por quem dispara o evento: anote ANTES de disparar
+
+**Sintoma (achado por um defeito plantado, não por um uso real):** na tela de estruturas, o aviso à Engenharia ("o PCP mudou a estrutura") só saía quando havia mais de uma mudança ou quando a pessoa saía da tela; uma mudança isolada nunca agendava o aviso de 45 segundos. Os testes de regra passavam e a primeira versão do teste de tela também (ele sempre fazia duas mudanças).
+
+**Causa Raiz:** `registrarNaEstrutura` disparava o evento `EVENTO_ESTRUTURA_MUDOU` e DEPOIS anotava a mudança na fila do aviso. O ouvinte do evento só agenda o aviso se a fila já tem algo (`quantasNaFila()`), então na primeira mudança ele olhava uma fila ainda vazia. A segunda mudança "consertava" o defeito, o que o escondeu.
+
+**Regra de Prevenção:** quando um ouvinte decide pelo conteúdo de um estado que o próprio emissor do evento preenche, o emissor preenche **antes** de disparar. Teste de tela desse tipo precisa de uma cena com UMA mudança só, e o defeito plantado "anotada depois do evento" fica no `plantar_defeitos_estrutura_aviso.cjs`. Vale para qualquer evento do navegador (`dispatchEvent`) com ouvinte que lê estado.
+
+### [23/12/2026] Teste de tela com data fixa no futuro envelhece e vira falha sem ninguém ter mexido na tela
+
+**Sintoma:** `teste_pcp_liberar.cjs` falhava em 1 conferência ("a coluna do veículo diz a previsão e a chegada") semanas depois de escrito, sem nenhuma mudança na regra: esperava "Carro chega em 20/12" e, a partir de 21/12, o texto certo passou a ser "Carro previsto para 20/12 e não chegou". Foi tomado por falha do 4.5 durante um dia.
+
+**Causa Raiz:** a OP inventada do teste tinha a previsão de chegada do carro como data fixa de 2026; o texto da tela depende de a data já ter passado ou não (`textoDoCarro`, `PcpFila.ts`).
+
+**Regra de Prevenção:** dado inventado de teste que a tela compara com "hoje" (previsão, prazo, vencimento) é sempre **relativo ao dia do teste** (hoje + N dias, calculado no próprio teste). Data fixa só quando o teste quer justamente uma data passada e a regra é a de "já passou".
+
 ### [23/12/2026] Função do banco com variável de mesmo nome do apelido de uma tabela
 
 **Sintoma (achado na revisão do SQL antes de aplicar; não chegou ao banco):** a função que grava a conta fixa tem uma consulta com a tabela apelidada de `k` (cartão), e a variável nova que escrevi para o cartão também se chamava `k`. No plpgsql o nome da variável ganha do apelido dentro da expressão: a consulta passaria a ler a variável em vez da coluna, ou o banco recusaria com "ambiguous", e só o teste do banco pegaria.

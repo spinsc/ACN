@@ -14,6 +14,7 @@
 // Regras puras (o teste roda direto no Node: ferramentas/teste_enderecos/teste_garantia_material_regras.mjs). A leitura e a gravação estão em GarantiaMaterialTela.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
 import { TIPO_GARANTIA_OP, ehOpDeGarantia } from './FluxoEntrega';
+import { baseOplDe } from './BaseDoLote';
 import { enderecoQueFalta } from './EnderecoEntrega';
 import { cepParaGravar } from './Cep';
 import { erroDoDocumentoDoCliente, documentoParaGravar } from './ClienteDocumentoOp';
@@ -52,7 +53,7 @@ export function sequenciaDaFicha(g: { numero?: unknown; seq?: unknown } | null |
  * mais uma unidade do lote (as telas acham as unidades por "<base>/%"). Sem OP de origem (a ficha veio de uma OS ou de outro lugar) devolve null: quem gera digita.
  */
 export function numeroSugerido(g: FichaG | null | undefined, origemOpl: unknown): string | null {
-  const base = txt(origemOpl).replace(/\/\d+$/, '').replace(/\//g, '-');
+  const base = baseOplDe(txt(origemOpl)).replace(/\//g, '-');
   const seq = sequenciaDaFicha(g);
   if (!base || !seq) return null;
   return `${base}-G${seq}`;

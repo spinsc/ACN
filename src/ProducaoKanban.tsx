@@ -12,6 +12,7 @@
 // "Atrasadas" — que hoje tem 70 — viraria uma coluna sem fim.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState } from 'react';
+import { baseOplDe } from './BaseDoLote';
 import KanbanColuna from './KanbanColuna';
 import { useCelular, SeletorEtapas, etapaInicial } from './Celular';
 import { temSerralheria } from './FluxoEntrega';
@@ -60,7 +61,6 @@ export function ordenar(a: Livre, b: Livre) {
   return (a.opl || '').localeCompare(b.opl || '');
 }
 
-const baseOplDe = (opl: Livre) => (opl || '').replace(/\/\d+$/, '');
 const sufixoNum = (opl: Livre) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
 
 // Unidades do mesmo lote (/01, /02...) na mesma coluna viram UM cartão de lote,

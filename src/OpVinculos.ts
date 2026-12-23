@@ -20,6 +20,7 @@
 // aberto?" é a mesma pergunta que esta função já responde.
 // ─────────────────────────────────────────────────────────────────────────────
 import { bancoOp as supabase } from './banco';
+import { baseOplDe } from './BaseDoLote';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { anexarValoresDaOp } from './OpValores';
 import { anexarValoresDosFretes } from './FreteValores';
@@ -412,7 +413,7 @@ export async function carregarDossie(opOuId: unknown) {
     acompanhamentos(op, falhas),
     // demais unidades do mesmo lote (A1530.2608/01, /02, ...)
     tentar(supabase.from('oples').select('id,opl,status_geral,cliente_nome')
-      .ilike('opl', `${txt(op.opl).replace(/\/\d+$/, '')}/%`).order('opl'), falhas, 'demais unidades do lote'),
+      .ilike('opl', `${baseOplDe(txt(op.opl))}/%`).order('opl'), falhas, 'demais unidades do lote'),
   ]);
 
   return montarDossie(op, { origem, vinculos, logs, acompanhamentos: acomps, irmas, falhas });

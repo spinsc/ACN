@@ -1,4 +1,5 @@
 import { bancoProducao as supabase } from './banco';
+import { baseOplDe } from './BaseDoLote';
 import { gravarSeAindaEstiver } from './PcpSeguroDados';
 import { gravarOSSeNaEtapa } from './GravarSeNaEtapa';
 import { escDados } from './EscaparHtml';
@@ -52,7 +53,6 @@ import type { Opl } from './OpTipo';
 import type { OrdemServico, AgendamentoManutencao, EquipeProducao, ResponsavelProducao, ItemMaterial, ItemVoucher, VoucherServico, TipoServicoVoucher, OplUpdate, OsUpdate, LogMovimentacaoInsert } from './ProducaoTipos';
 
 
-const baseOplDe = (opl: string | null | undefined) => (opl || '').replace(/\/\d+$/, '');
 const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
 const semDado = (v: unknown) => !v || !String(v).trim();
 // A entrada do calendário de manutenção: um agendamento de OP ou uma OS veicular provisionada (a OS não tem os campos do agendamento)

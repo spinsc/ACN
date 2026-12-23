@@ -1,4 +1,6 @@
 import { bancoEngenharia as supabase } from './banco';
+import { ehEnvioDiretoDoTipo } from './EnvioDireto';
+import { baseOplDe } from './BaseDoLote';
 import { gravarOPSeNaEtapa } from './GravarSeNaEtapa';
 import { barradaPorPausa } from './PausaDaOp';
 import { intervaloVisivel } from './IntervaloVisivel';
@@ -137,6 +139,8 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
       const pend = window.__acnDeepLink;
       // 12/11/2026: menção na área livre de uma demanda do Desenvolvimento — só garante a sub-aba; quem abre a demanda e limpa o pedido é a própria sub-aba
       if (pend?.contexto === 'desenvolvimento') { setAbaEng('desenvolvimento'); return; }
+      // PCP D12: a Menção de "o PCP mudou a estrutura" abre Estruturas já no veículo (sem veículo na Menção, só a aba)
+      if (pend?.contexto === 'estrutura') { window.__acnDeepLink = null; setEstruturaInicial(pend.contextoId ? { veiculo_id: pend.contextoId } : null); setAbaEng('estruturas'); return; }
       if (!pend || pend.contexto !== 'hora_extra') return;
       window.__acnDeepLink = null;
       setHorasAbaInicial('extras');
@@ -452,7 +456,6 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   // Número base de uma OP desmembrada: "A1419.2607/02" -> "A1419.2607".
   // A unidade "01" fica sem sufixo (não renomeada, ver CrmTab/NovaOpOsModal),
   // então o próprio número original também serve de base do grupo.
-  const baseOplDe = (opl: string | null | undefined) => (opl || '').replace(/\/\d+$/, '');
   const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
 
   const abrirBomLote = (opl: Opl) => {
@@ -592,8 +595,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   const fmtDia = (d: unknown) => diaBR(d);
   const fmtH = (h: unknown) => h ? `${Number(h).toFixed(1)}h` : '—';
 
-  const TIPOS_ENVIO_DIRETO = ['Envio de Material para Terceiro','Envio de Produto Vendido','Demanda Direta para Engenharia'];
-  const isEnvioDireto = (o: Opl) => o.item_envio === true || TIPOS_ENVIO_DIRETO.some(t => (o.tipo_projeto||'').includes(t));
+  const isEnvioDireto = (o: Opl) => ehEnvioDiretoDoTipo(o);   // 23/12/2026 (PLANO_PCP 7.2): o critério mora em EnvioDireto.ts
 
 
   // Etapa 12e13 (06/10/2026): a tela inteira no molde do guia (abas, tabela, selos, botões, janelas). Nenhum campo, texto, consulta,
