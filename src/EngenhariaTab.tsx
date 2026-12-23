@@ -514,9 +514,10 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     setLiberandoLote(true);
     const agora = new Date().toISOString();
     const recadosDiferentes = recadoInicial(irmaos).diferentes;   // com recados diferentes, em branco mantém o de cada uma
+    const liberadas: Opl[] = [];
+    let parou = false;
     try {
       // 7.51: para na primeira OP que não grava; histórico, WhatsApp e demandas de fabricação só valem para as que gravaram
-      const liberadas = [];
       const { fotos, erro: erroFoto } = await fotografarEstrutura(selecionados);   // PCP 3.4
       if (erroFoto) alert(`Não foi possível ler a estrutura do carro (${erroFoto}): a BOM será liberada, mas se a estrutura mudar estas OPs não serão avisadas.`);
       for (const opl of selecionados) {
@@ -537,6 +538,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
         });
         if (erroLib) {
           alert(`Não foi possível liberar a BOM da OP ${opl.opl}: ${erroLib.message}\n\nO lote parou aqui: ${liberadas.length} unidade(s) foram liberadas e as demais continuam na Engenharia.`);
+          parou = true;
           break;
         }
         liberadas.push(opl);
@@ -555,7 +557,9 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
       }
     } finally {
       setLiberandoLote(false);
-      setModalBomLote(null); setObsBomLote(''); setSelecionadosLote({}); setFabBomLote(fabricacaoVazia());
+      // parou numa OP: a janela fica com o que foi digitado (só as já liberadas saem da marcação) para a pessoa desmarcar a que mudou e repetir
+      if (parou) setSelecionadosLote(marcadas => ({ ...marcadas, ...Object.fromEntries(liberadas.map(o => [o.id, false])) }));
+      else { setModalBomLote(null); setObsBomLote(''); setSelecionadosLote({}); setFabBomLote(fabricacaoVazia()); }
       fetchAll();
     }
   };
