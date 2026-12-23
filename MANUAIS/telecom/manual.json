@@ -4,8 +4,9 @@
   "titulo": "Manual do Telecom",
   "descricao": "Como o Telecom trabalha no sistema, com fotos: a Visão geral do que está com o setor, a Separação e envio, a Instalação dos projetos de Rádio (iniciar, pausar, concluir, enviar ao controle de qualidade), a OP mista em que o Telecom e a Adaptação dividem a venda, o Campo (atendimentos e instalações fora da fábrica ligados às Viagens) e a marca \"o atendimento é do Telecom\" na OS do SAC.",
   "ordem": 6,
-  "atualizadoEm": "2026-12-17",
+  "atualizadoEm": "2026-12-23",
   "mudancas": [
+    { "data": "2026-12-23", "texto": "A janela de devolver ao PCP passou a perguntar, sem obrigar, Quais itens? nas categorias que falam de item (quantidade, item faltando ou a mais, chicote, peça não instala); os itens vão ao lado do motivo. Sem foto nova." },
     { "data": "2026-12-17", "texto": "O recado que o PCP escreve ao configurar a lista de material passou a aparecer na linha da OP (selo vermelho Recado do PCP) e no alto das janelas do kit, de embalar e do lote. Sem foto nova." },
     { "data": "2026-12-16", "texto": "Serial obrigatório: os itens que o PCP marca na lista de material pedem um número por unidade separada (ou \"sem número\" com o motivo) para fechar o kit, no kit, na embalagem e no kit em lote. Sem foto nova." },
     { "data": "2026-12-16", "texto": "Os seriais preenchidos na separação passaram a aparecer nas janelas das etapas seguintes: OP, Dossiê, Configurar OP, iniciar a instalação, frete e carga retirada, Liberar ao Fiscal e Confirmar entrega (não nas linhas das listas nem nos cartões). Sem foto nova." },

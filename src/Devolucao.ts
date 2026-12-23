@@ -1,6 +1,7 @@
 // Devolução da OP (Onda 2 do Almoxarifado, item 2.5, decisão D5 do Matheus em 11/12/2026): a devolução ao PCP ganha CATEGORIA, o PCP vê o motivo na triagem, a OP mostra
 // "Devolvida N×" e o relatório por veículo diz onde a estrutura precisa ser corrigida. Regras puras (sem banco), testadas em teste_devolucao_regras.mjs.
 // Por quê: em 90 dias foram 71 devoluções (51 ao PCP) e o motivo ficava num campo que só a Engenharia e os Relatórios liam; a OP voltava como se fosse nova.
+import type { ItemDaDevolucao } from './DevolucaoItens';
 
 export const CATEGORIAS_DE_DEVOLUCAO = [
   { id: 'quantidade', rotulo: 'Quantidade errada' },
@@ -68,6 +69,7 @@ export const textoDaDevolucao = (categoria: string | null | undefined, motivo: s
 export type LinhaDeDevolucao = {
   opl_id: string; opl?: string | null; destino?: string | null; origem?: string | null; categoria?: string | null; motivo: string; criado_em: string;
   criado_por_nome?: string | null; veiculo_id?: string | null; veiculo?: string | null;
+  itens?: ItemDaDevolucao[] | null;   // 3.5 (23/12/2026): os itens que a pessoa apontou (opcional); nula = não informado
 };
 export type ResumoDaDevolucao = { n: number; ultima: LinhaDeDevolucao };
 

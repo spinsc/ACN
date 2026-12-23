@@ -193,8 +193,9 @@ Na fila, a OP tem o botão **Viagem · \<etapa\>** (por exemplo, "Viagem · Prov
 
 1. Menu **⋯** > **Devolver ao PCP** (item vermelho).
 2. Escolha a **Categoria**. **O carro não chegou** só aparece na OP que ainda não começou (adaptação na matriz); **Peça não instala** vale sempre.
-3. Escreva o **Motivo / Problema**. É o texto que o PCP lê.
-4. Clique em **CONFIRMAR DEVOLUÇÃO**.
+3. Se a categoria fala de item (**Quantidade errada**, **Item faltando na lista**, **Item a mais na lista**, **Chicote** ou **Peça não instala**), a janela pergunta **Quais itens?**. É **opcional**: marque os itens da lista da OP que estavam errados; o item que **faltava** na lista, procure no cadastro. Ajuda o PCP a corrigir a estrutura do veículo, e os itens vão ao lado do motivo.
+4. Escreva o **Motivo / Problema**. É o texto que o PCP lê.
+5. Clique em **CONFIRMAR DEVOLUÇÃO**.
 
 ![A janela de devolver, com a categoria e o motivo](img/30-devolver-ao-pcp.jpg)
 

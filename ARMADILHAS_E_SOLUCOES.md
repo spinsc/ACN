@@ -18,6 +18,14 @@ Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. *
 
 **Regra de Prevenção:** texto com crases, `$` ou barras (Markdown, SQL, regex) nunca vai dentro de `node -e "..."` nem de heredoc: grave um arquivo `.cjs` no scratchpad com o editor de arquivos e rode `node arquivo.cjs`. Esse arquivo também falha cedo se a âncora não for única (`split(a).length !== 2`), o que evita duplicar texto. **Um script de várias edições que falha no meio deixa as primeiras gravadas:** confira `git status` antes de repetir.
 
+### [23/12/2026] A Verificação do GitHub falhou depois do push verde: aba nova em Relatórios mudou um número que o teste das rotas guarda
+
+**Sintoma:** o PCP 3.5 passou na trava do push (`conferir` e o build) e foi ao ar, mas a Verificação do GitHub ficou vermelha no passo "Regras do endereço de cada tela": `relatorios: as 16 visões … 17 !== 16`. O site estava certo; o vermelho ficou na `main`.
+
+**Causa Raiz:** a trava do push (`.githooks/pre-push`) roda só `npm run conferir` e `npx vite build`. O teste `ferramentas/teste_enderecos/teste_rotas.mjs` (que a Verificação roda) tem o número de visões de cada tela com abas escrito à mão, e eu só acertei o quadro `FASE5B` do `teste_enderecos.cjs` (o de navegador, que não roda na Verificação).
+
+**Regra de Prevenção:** aba ou visão nova em tela com abas (`ABAS_DAS_TELAS`, `Rotas.ts`) muda **três** lugares: o quadro, o quadro do `teste_enderecos.cjs` (FASE4 ou FASE5B) **e a contagem em `teste_rotas.mjs`**. Antes do push, rodar também os passos da Verificação que a trava não cobre: `node ferramentas/teste_enderecos/teste_rotas.mjs`, `npx oxlint --quiet src` e `node ferramentas/comum/rede_de_teste.teste.cjs`. Peça nova na casca (`DashboardTab`) entra por `telaSobDemanda`, não por `import` direto (o cartão do 3.5 entrou direto e custou ~22 KB no pacote de abertura até ser corrigido).
+
 ### [18/12/2026] O painel da estrutura comparava um grupo do lote com o outro (e o teste passava mesmo assim)
 
 **Sintoma:** na Configurar em lote com grupos diferentes (PCP 2.6, publicado), ao passar ao segundo grupo aparecia "As respostas mudaram" sem ninguém ter mudado resposta; o botão "Aplicar na BOM" tiraria e poria material do primeiro grupo na lista do segundo.

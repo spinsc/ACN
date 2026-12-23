@@ -40,6 +40,8 @@ import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
 // 26/11/2026 (lentidão do sistema): as telas não vêm mais todas no pacote de abertura (eram ~35 importadas de uma vez: 5,2 MB, 1,4 MB comprimido).
 // Cada uma é baixada na primeira vez que a pessoa a abre. Tela nova de menu entra aqui com `telaSobDemanda`, nunca com `import` direto.
 const EngenhariaTab = telaSobDemanda(() => import('./EngenhariaTab'));
+// PCP 3.5 (23/12/2026): o cartão da BOM certa só é baixado quando o Dashboard o desenha (a peça não entra no pacote de abertura)
+const CartaoBomCertaNoDashboard = telaSobDemanda(() => import('./BomCertaDePrimeiraTela'), (m) => m.CartaoBomCertaNoDashboard);
 const AjustesProjetoTab = telaSobDemanda(() => import('./AjustesProjetoTab'));
 const MinhasSolicitacoesTab = telaSobDemanda(() => import('./MinhasSolicitacoesTab'));
 const ManuaisTab = telaSobDemanda(() => import('./ManuaisTab'));
@@ -1029,6 +1031,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
   // das licitações e dos cards do CRM), então aqui vai CONTAGEM em vez de tempo, como o usuário escolheu: pendentes, com a disputa já vencida, com disputa nos próximos 7 dias e concluídas em 30 dias.
   const [telecom, setTelecom] = useState<{ pendentes: number; vencidas: number; proximas: number; concluidas30: number } | null>(null);
   const [erroTelecom, setErroTelecom] = useState('');
+  const [versaoBomCerta, setVersaoBomCerta] = useState(0);   // 3.5: o botão Atualizar manda o cartão da BOM certa ler de novo
   const buscarTelecom = async () => {
     setErroTelecom('');
     const { data, error } = await supabase.from('analise_setores')
@@ -1701,7 +1704,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
                 <CabecalhoTela
                   titulo="Dashboard"
                   subtitulo="Lead time por setor · período atual"
-                  acoes={<Botao variante="secundario" icone={mdiRefresh} onClick={() => { buscarRealizados(); buscarTelecom(); }}>Atualizar</Botao>}
+                  acoes={<Botao variante="secundario" icone={mdiRefresh} onClick={() => { buscarRealizados(); buscarTelecom(); setVersaoBomCerta((v) => v + 1); }}>Atualizar</Botao>}
                 />
                 {/* Resumo de status dos setores — mesma regra de getStatus() usada na tabela abaixo */}
                 {(() => {
@@ -1780,6 +1783,9 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
                     </table>
                   </div>
                 </div>
+
+                {/* PCP 3.5: de cada 100 OPs liberadas ao kiting, quantas não voltam ao PCP por erro da lista */}
+                <TelaSobDemanda><CartaoBomCertaNoDashboard versao={versaoBomCerta} /></TelaSobDemanda>
 
                 {/* Telecom: análises técnicas (contagem; ver o comentário em buscarTelecom) */}
                 <div className="sec-card">

@@ -208,7 +208,7 @@ export const ABAS_DAS_TELAS: Readonly<Record<string, QuadroDeAbas>> = {
   // `hoje` (a equipe hoje) é a padrão e `meu` é explícito (#/ponto/meu): o endereço do gestor que está no próprio ponto precisa dizer isso, senão o F5 o levava à equipe (achado do teste C67, 26/11/2026).
   // Quem só vê o próprio ponto só tem uma parte: a tela mostra `meu` e a barra volta a #/ponto sem passo novo.
   ponto: { padrao: 'hoje', abas: ['hoje', 'mes', 'extras', 'meu'] },
-  relatorios: { padrao: 'opls', abas: ['servico', 'opls', 'finalizadas', 'porsetor', 'atrasadas', 'paradas', 'recebenv', 'avulsas', 'area', 'producao', 'centrocusto', 'comissoes', 'markup', 'dossie', 'devolucoes', 'custohora'] },
+  relatorios: { padrao: 'opls', abas: ['servico', 'opls', 'finalizadas', 'porsetor', 'atrasadas', 'paradas', 'recebenv', 'avulsas', 'area', 'producao', 'centrocusto', 'comissoes', 'markup', 'dossie', 'devolucoes', 'bomcerta', 'custohora'] },
   cotacoes: { padrao: 'todas', abas: ['todas', 'avulsas'] },
   admin: { padrao: 'usuarios', abas: ['usuarios', 'perfis', 'plataformas', 'centros_custo', 'alcadas_aprovacao', 'alcadas_aprovacao_fretes', 'departamentos_compras', 'contratos_padrao', 'email_cfg', 'cotacoes_cfg', 'markup_cfg', 'nfc_cfg', 'notificacoes', 'feriados', 'veiculos', 'estruturas', 'fluxo_cfg', 'checklist', 'kpis', 'avisos', 'logs', 'dados', 'lixeira'] },
   formacao_precos: { padrao: 'formacao', abas: ['formacao', 'precos_formados'] },
