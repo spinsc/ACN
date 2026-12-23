@@ -5,7 +5,6 @@ import { COLUNAS_DA_ESPERA, ETAPAS_DA_ESPERA, esperaDoPcp, textoDaEspera, type E
 import { medianaDosKits, desdeDoIndicadorDoAlmox } from './AlmoxFila';
 import { TRECHOS_DO_PCP } from './MedicaoDoPcp';   // 6.2 do PCP (16/12/2026)
 import { lerIndicadorDoPcp } from './MedicaoDoPcpDados';
-import { CartaoBomCertaNoDashboard } from './BomCertaDePrimeiraTela';   // PCP 3.5 (23/12/2026)
 import { encerrarVerComo } from './VerComo';
 import React, { useState, useEffect, useRef } from 'react';
 import { tratarFalhaDeArquivoNovo } from './VersaoNova';
@@ -41,6 +40,8 @@ import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
 // 26/11/2026 (lentidão do sistema): as telas não vêm mais todas no pacote de abertura (eram ~35 importadas de uma vez: 5,2 MB, 1,4 MB comprimido).
 // Cada uma é baixada na primeira vez que a pessoa a abre. Tela nova de menu entra aqui com `telaSobDemanda`, nunca com `import` direto.
 const EngenhariaTab = telaSobDemanda(() => import('./EngenhariaTab'));
+// PCP 3.5 (23/12/2026): o cartão da BOM certa só é baixado quando o Dashboard o desenha (a peça não entra no pacote de abertura)
+const CartaoBomCertaNoDashboard = telaSobDemanda(() => import('./BomCertaDePrimeiraTela'), (m) => m.CartaoBomCertaNoDashboard);
 const AjustesProjetoTab = telaSobDemanda(() => import('./AjustesProjetoTab'));
 const MinhasSolicitacoesTab = telaSobDemanda(() => import('./MinhasSolicitacoesTab'));
 const ManuaisTab = telaSobDemanda(() => import('./ManuaisTab'));
@@ -1784,7 +1785,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
                 </div>
 
                 {/* PCP 3.5: de cada 100 OPs liberadas ao kiting, quantas não voltam ao PCP por erro da lista */}
-                <CartaoBomCertaNoDashboard versao={versaoBomCerta} />
+                <TelaSobDemanda><CartaoBomCertaNoDashboard versao={versaoBomCerta} /></TelaSobDemanda>
 
                 {/* Telecom: análises técnicas (contagem; ver o comentário em buscarTelecom) */}
                 <div className="sec-card">
