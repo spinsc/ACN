@@ -14,6 +14,7 @@
 //   • cada unidade alterada ganha uma linha no histórico e na auditoria.
 // ─────────────────────────────────────────────────────────────────────────────
 import { bancoFiscal as supabase } from './banco';
+import { baseOplDe } from './BaseDoLote';
 import { anexarValoresDasOps, anexarValoresDaOp } from './OpValores';
 import { logChange } from './AuditSystem';
 import { camposQueChegamNaUnidade, fluxoDaOp, resumoDosFluxosDoLote } from './FluxoMisto';
@@ -22,7 +23,7 @@ import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
 
 /** "A1704.2610/05" → "A1704.2610" */
-export const baseDoLoteDe = (opl: unknown) => String(opl || '').trim().replace(/\/\d+$/, '');
+export const baseDoLoteDe = (opl: unknown) => baseOplDe(opl);
 /** "A1704.2610/05" → "05" */
 export const sufixoDoLoteDe = (opl: unknown) => (String(opl || '').match(/\/(\d+)$/) || [])[1] || '';
 /** A OP é uma unidade de lote (tem o sufixo /NN)? */

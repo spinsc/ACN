@@ -765,12 +765,14 @@
       "estrutura_gravar_regra",
       "estrutura_copiar_regras",
       "estrutura_copiar_item",
-      "estrutura_onde_item_e_usado"
+      "estrutura_onde_item_e_usado",
+      "op_pendencia_marcar"
     ],
     "jsonComoAny": true,
     "retornos": {
       "estrutura_copiar_item": "any",
-      "estrutura_onde_item_e_usado": "any"
+      "estrutura_onde_item_e_usado": "any",
+      "op_pendencia_marcar": "any"
     }
   },
   "demandas": {

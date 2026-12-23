@@ -8,6 +8,7 @@
 //  • toda gravação confere a resposta: o banco devolve as linhas gravadas e, se faltar uma, a tela diz que não foi confirmado (nunca "deu certo" sem ter dado).
 //  • os anexos sobem para o armazenamento ANTES de o pedido ser gravado, e, se o pedido falha, os arquivos recém-enviados são retirados (nada fica solto).
 import { bancoTerceiros as supabase } from './banco';
+import { baseOplDe } from './BaseDoLote';
 import { lerPaginado } from './LerPaginado';
 import { logChange } from './AuditSystem';
 import { nomeSeguroDeArquivo, contentTypeUpload } from './FormatosArquivo';
@@ -283,7 +284,7 @@ export type UnidadeDaVenda = { id: string; opl: string; modelo: string | null; c
 const COLUNAS_DA_UNIDADE = 'id,opl,modelo,chassi,placa,cliente_nome,status_geral';
 
 /** "A1673.2609/03" → "A1673.2609" (a mesma conta do banco: `regexp_replace(opl, '/[0-9]+$', '')`). */
-export const vendaBaseDaOp = (opl: string): string => String(opl || '').trim().replace(/\/\d+$/, '');
+export const vendaBaseDaOp = (opl: string): string => baseOplDe(opl);
 
 /**
  * A OP escolhida e as outras OPs do mesmo lote (mesma venda, `/01`, `/02`…), sem as canceladas (a escolhida fica sempre). Uma OP sem lote devolve só ela.

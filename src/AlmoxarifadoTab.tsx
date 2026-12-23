@@ -1,4 +1,5 @@
 import { bancoAlmoxarifado as supabase } from './banco';
+import { baseOplDe } from './BaseDoLote';
 import { barradaPorPausa } from './PausaDaOp';
 import { confirmarRemocao } from './Feedback';
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
@@ -1080,7 +1081,6 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const sanarPendencia = (opl: Opl) => abrirModalSeriais(opl, true);
 
   // Numero base de uma OP desmembrada: "A1419.2607/02" -> "A1419.2607".
-  const baseOplDe = (opl: string | null | undefined) => (opl || '').replace(/\/\d+$/, '');
   const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
 
   const kitOkLote = async (grupo: ItemE) => {

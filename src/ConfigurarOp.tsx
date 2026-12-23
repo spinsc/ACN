@@ -10,6 +10,8 @@
 // A fabricação interna (chicotes e serralheria) NÃO aparece aqui: o PCP já a sugere na janela do kiting, que é o próximo passo.
 // ─────────────────────────────────────────────────────────────────────────────
 import { barradaPorPausa } from './PausaDaOp';
+import { ehEnvioDiretoDoTipo } from './EnvioDireto';
+import { baseOplDe } from './BaseDoLote';
 import React, { useState, useEffect, useRef } from 'react';
 import { bancoOp as supabase } from './banco';
 import { PainelConferenciaEstrutura } from './AplicarEstrutura';
@@ -57,8 +59,7 @@ async function prepararBom(o: Opl, setter: (v: Livre[] | ((atuais: Livre[]) => L
   }
 }
 
-const TIPOS_ENVIO_DIRETO = ['Envio de Material para Terceiro', 'Envio de Produto Vendido', 'Demanda Direta para Engenharia'];
-const isEnvioDireto = (o: Opl) => o.item_envio === true || TIPOS_ENVIO_DIRETO.some(t => (o.tipo_projeto || '').includes(t));
+const isEnvioDireto = (o: Opl) => ehEnvioDiretoDoTipo(o);   // 23/12/2026 (PLANO_PCP 7.2): o critério mora em EnvioDireto.ts
 
 /**
  * `ops`: as OPs que a janela atende — uma só, ou as unidades de um lote desmembrado ainda em "Em Espera PCP".

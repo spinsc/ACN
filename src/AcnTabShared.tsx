@@ -1,4 +1,5 @@
 import { nomeDoPedido } from './NomeDoPedido';
+import { baseOplDe } from './BaseDoLote';
 import { BotaoPausarOp, FaixaOpPausada, SeloPausa } from './PausaDaOpTela';
 // 11/12/2026: saída conjunta (OPs de envio que saem no mesmo dia): o selo, a faixa e a janela do Comercial
 import { FaixaSaidaConjunta, JanelaDaSaidaConjunta, SeloSaidaConjunta } from './SaidaConjuntaTela';
@@ -590,7 +591,7 @@ export function VeiculoCompacto({ o, semPlaca = false, children }: { o: Livre; s
 // OP com lote (BASE/01, /02...): visão da OPL inteira numa tabela só — status,
 // progresso, veículo, técnico, serviços e prazo de cada unidade, contagem por
 // status e valor total. Aberto pelo detalhe de qualquer unidade.
-const baseDoLote = (opl: string) => String(opl || '').trim().replace(/\/\d+$/, '');
+const baseDoLote = (opl: string) => baseOplDe(opl);
 const escLike = (v: string) => v.replace(/[\\%_]/g, m => '\\' + m);
 
 // 7.x (15/10/2026): devolve também o erro da leitura — antes uma falha virava lista vazia e a tela dizia "0 unidade(s)" ou escondia o resumo do lote sem avisar

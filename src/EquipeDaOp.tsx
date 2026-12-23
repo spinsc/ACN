@@ -21,6 +21,7 @@
 //   • nada é apagado em silêncio: cada troca vira linha no histórico da OP, com quem mexeu.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
+import { baseOplDe } from './BaseDoLote';
 import type { Database as BancoEquipe } from './banco/tipos.op';
 import { mdiTrashCanOutline, mdiPlus, mdiPencilOutline, mdiAccountGroupOutline } from '@mdi/js';
 import Icone from './Icone';
@@ -56,7 +57,7 @@ const lerUsuario = () => { try { return JSON.parse(localStorage.getItem('user') 
 
 // Unidades do mesmo lote (BASE/01, BASE/02...). Mesma regra do detalhe da OP (AcnTabShared.tsx), repetida
 // aqui porque aquele arquivo importa este e um importando o outro não fecha.
-const baseDoLote = (n: unknown) => String(n || '').trim().replace(/\/\d+$/, '');
+const baseDoLote = (n: unknown) => baseOplDe(n);
 const escLike = (v: string) => v.replace(/[\\%_]/g, (m: unknown) => '\\' + m);
 async function unidadesDoLote(numero: unknown) {
   const base = baseDoLote(numero);

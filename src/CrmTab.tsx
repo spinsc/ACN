@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { baseOplDe } from './BaseDoLote';
 import { bancoCrm as supabase } from './banco';
 import { anexarValoresDasOps, anexarValoresDaOp } from './OpValores';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
@@ -3710,7 +3711,6 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   </thead>
                   <tbody>
                     {(() => {
-                      const baseOplDe = (opl: string | null | undefined) => (opl || '').replace(/\/\d+$/, '');
                       const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
                       const semDado = (v: unknown) => !v || !String(v).trim();
                       const hoje = hojeISO();
@@ -3968,7 +3968,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             })()}
 
             {resumoLoteBase && (() => {
-              const irmaosDoLote = (resumoLoteCompleto && resumoLoteCompleto.length) ? resumoLoteCompleto : oplsEmAberto.filter((o) => (o.opl || '').replace(/\/\d+$/, '') === resumoLoteBase);
+              const irmaosDoLote = (resumoLoteCompleto && resumoLoteCompleto.length) ? resumoLoteCompleto : oplsEmAberto.filter((o) => baseOplDe(o.opl) === resumoLoteBase);
               if (irmaosDoLote.length === 0) return null;
               const maisParadaLote = irmaosDoLote.map((o) => desdeOpls[o.id]).filter(Boolean).sort((a, b) => new Date(a!.data).getTime() - new Date(b!.data).getTime())[0];
               return (
@@ -4784,7 +4784,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   {modalAbrir.orgao && <div className="acn-fraco">{modalAbrir.orgao}</div>}
                   {oplsDoCard.length > 0 && (() => {
                     const primeira = oplsDoCard[0];
-                    const base = String(primeira.opl || '').replace(/\/\d+$/, '');
+                    const base = baseOplDe(primeira.opl);
                     return (
                       <Botao pequeno icone={mdiWrenchOutline} className="acn-crm-ab-ir-op" onClick={() => setOplDoCardAberta(primeira)}
                         title={oplsDoCard.length > 1 ? `Abre a 1ª unidade — no detalhe há o "Resumo do lote" com as ${oplsDoCard.length}` : 'Abrir o detalhe da OP gerada por este PV'}>
@@ -5234,7 +5234,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         onClick={e => { if (e.target===e.currentTarget) setModalLote(null); }}>
         <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-lote" role="dialog" aria-label="Lançar chassi, placa e CNPJ do lote">
           <div className="acn-modal-cab">
-            <span className="modal-title"><Icone path={mdiCar} size={18} />Lançar Chassi/Placa/CNPJ — Lote {modalLote[0]?.opl.replace(/\/\d+$/, '')}</span>
+            <span className="modal-title"><Icone path={mdiCar} size={18} />Lançar Chassi/Placa/CNPJ — Lote {baseOplDe(modalLote[0]?.opl)}</span>
           </div>
           <div className="acn-modal-corpo acn-form-cheio">
             <div className="acn-ajuda">

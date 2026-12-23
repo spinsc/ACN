@@ -4827,6 +4827,15 @@ export type Database = {
         Args: { p_item_id: string }
         Returns: any
       }
+      op_pendencia_marcar: {
+        Args: {
+          p_etapa: string
+          p_op: string
+          p_pendencia: string
+          p_por?: string
+        }
+        Returns: any
+      }
     }
     Enums: {
       [_ in never]: never

@@ -16,6 +16,7 @@
 // ao pedido avisa em vermelho (o pedido seguia oferecendo "Gerar OP" e dava para criar uma segunda).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { baseOplDe } from './BaseDoLote';
 import { bancoLicitacoes as supabase } from './banco';
 import { quantidadesDosItens } from './FormacaoCalculo';
 import { formacaoDaLicitacao } from './FormacaoDaLicitacao';
@@ -153,7 +154,7 @@ export function EnderecosEntrega({ licitacaoId }: { licitacaoId: string }) {
 /** Liga o pedido à OP que acabou de ser criada. Devolve { ok, erro }; "0 linhas" conta como falha: o pedido continuaria
  *  oferecendo "Gerar OP" e uma segunda OP seria criada para o mesmo pedido. */
 export async function ligarPedidoAOp(pedidoId: string, op: Opl) {
-  const base = String(op?.opl || '').replace(/\/\d+$/, '');   // lote: liga ao número base
+  const base = baseOplDe(op?.opl);   // lote: liga ao número base
   const { data, error } = await supabase.from('licitacao_pedidos').update({ opl_id: op.id, opl: base }).eq('id', pedidoId).select('id');
   if (error) return { ok: false, erro: explicarErroDoBanco(error) };
   if (!data?.length) return { ok: false, erro: 'o banco não alterou o pedido (ele pode ter sido removido ou você não tem permissão para mudá-lo)' };

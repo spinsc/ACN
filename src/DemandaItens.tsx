@@ -12,6 +12,7 @@
 // onde as telas antigas procuram.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef } from 'react';
+import { baseOplDe } from './BaseDoLote';
 import { confirmarRemocao } from './Feedback';
 import { bancoDemandas as supabase } from './banco';
 import { buscarPorPalavras } from './SearchUtils';
@@ -596,7 +597,7 @@ export async function gerarDemandasFabricacao({ valor, ops, origem, currentUser,
 }) {
   const agora = new Date().toISOString();
   const vinculos = ops.map(o => ({ tipo: 'op', id: String(o.id), descricao: `${o.opl} — ${o.cliente_nome || o.modelo || ''}`.replace(/ — $/, '') }));
-  const base = ops.length > 1 ? String(ops[0].opl || '').replace(/\/\d+$/, '') : ops[0]?.opl;
+  const base = ops.length > 1 ? baseOplDe(ops[0].opl) : ops[0]?.opl;
   const quem = origem.startsWith('engenharia') ? 'Engenharia' : 'PCP';
   // 5.2 (16/12/2026, D11): a fabricação leva o prazo mais próximo das OPs e sobe para "Alta" quando alguma tem carro ou prazo
   const prazoDaDemanda = ops.map(o => diaDoPrazo(o.data_prevista_entrega)).filter(Boolean).sort()[0] || null;

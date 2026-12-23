@@ -1,4 +1,6 @@
 import { bancoPcp as supabase, bancoDemandas } from './banco';
+import { ehEnvioDiretoDoTipo } from './EnvioDireto';
+import { baseOplDe } from './BaseDoLote';
 import { barradaPorPausa } from './PausaDaOp';
 import { intervaloVisivel } from './IntervaloVisivel';
 import ResumoLoteOpl, { lotePedidoIgual } from './ResumoLoteOpl';
@@ -642,7 +644,6 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   };
 
   // Numero base de uma OP desmembrada: "A1419.2607/02" -> "A1419.2607".
-  const baseOplDe = (opl: string | null | undefined) => (opl || '').replace(/\/\d+$/, '');
   const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
 
   // Ao abrir o kiting, o sistema mostra o que naquela OP é fabricado aqui
@@ -906,9 +907,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // estiver preenchido. O casamento por texto do tipo_projeto (criterio antigo,
   // frágil) fica so como reserva pras OPs anteriores a esta regra, que estao
   // sem fluxo -- senao os dois criterios discordariam entre si.
-  const TIPOS_ENVIO_DIRETO = ['Envio de Material para Terceiro','Envio de Produto Vendido','Demanda Direta para Engenharia'];
-  const isEnvioDireto = (o: Opl) =>
-    ehEnvio(o) || o.item_envio === true || TIPOS_ENVIO_DIRETO.some(t => (o.tipo_projeto||'').includes(t));
+  const isEnvioDireto = (o: Opl) => ehEnvio(o) || ehEnvioDiretoDoTipo(o);   // 23/12/2026 (PLANO_PCP 7.2): o critério do tipo é o de EnvioDireto.ts, igual ao da Engenharia e da Configurar OP
 
   // ── Etapa 9 (30/09/2026): em cada bloco, o que pede ação DO PCP e o que só acompanha ──
   // "Pede ação" segue o botão que o PCP tem na linha (sanar, liberar, kiting, embalar); o resto é

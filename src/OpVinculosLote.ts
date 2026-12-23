@@ -10,6 +10,7 @@
 // Leitura recusada continua em `falhas` de cada OP que dependia dela: nunca vale como "nenhum".
 // ─────────────────────────────────────────────────────────────────────────────
 import { bancoOp as supabase } from './banco';
+import { baseOplDe } from './BaseDoLote';
 import { lerPaginado } from './LerPaginado';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { anexarValoresDasOps } from './OpValores';
@@ -76,7 +77,7 @@ async function comValorEmLote(
 }
 
 /** "A1704.2610/05" → "A1704.2610" (o número do lote). */
-export const baseDoLote = (opl: unknown) => txt(opl).replace(/\/\d+$/, '');
+export const baseDoLote = (opl: unknown) => baseOplDe(opl);
 
 export type LoteDaBusca = { base: string; unidades: number | null };
 
@@ -202,7 +203,7 @@ export async function carregarDossiesDoLote(base: string, ops: Opl[], sufixadas:
       fretes: fretes.de(a).map(valorDosFretes.valorada), cqs: cqs.de(a), devs: devs.de(a), tarefas: tarefas.de(a), tarefasPorMencao: mencoes.de(a),
       ajustes: ajustes.de(a), anexos: anexos.de(a), agendas: agendas.de(a),
     });
-    const prefixo = `${a.num.replace(/\/\d+$/, '')}/`.toLowerCase();
+    const prefixo = `${baseOplDe(a.num)}/`.toLowerCase();
     return montarDossie(op, {
       origem: montarOrigem(oportunidadeDe(a), pedidos.de(a)[0] || null, licitacoes.de(a)[0] || null, formacoes.de(a)),
       vinculos,
