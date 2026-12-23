@@ -261,13 +261,16 @@ Para corrigir, abra o título e clique em **Editar a conta** (só enquanto não 
 2. Clique em **Nova conta fixa**.
 3. Preencha como a conta sem nota, mais o **dia do vencimento**, o **primeiro mês** e, se souber, o **último mês**.
 4. Se o valor muda todo mês (luz, água, telefone), marque a caixa **O valor muda todo mês**.
-5. Grave.
+5. Se é uma **assinatura ou contrato** (programa, plano, manutenção), marque **É uma assinatura ou contrato**. Em **Como é paga** escolha boleto ou Pix (nasce o título do mês, como nas outras contas fixas) ou **No cartão** (nasce a linha na fatura do cartão, veja Cartões; a empresa passa a ser a do cartão e o dia vira o **dia da cobrança**).
+6. Grave.
 
 ![A janela Contas fixas, com as contas cadastradas](img/10-contas-fixas.jpg)
 
 **O que acontece:** todo dia o sistema confere e cria o título do mês (no começo do mês). O título da conta de valor que muda nasce com o **último valor** e o selo **valor a confirmar**: abra, clique em **Confirmar o valor** e digite o da fatura. **Sem confirmar, não se programa.**
 
-**Desativar** para a conta fixa (pede o motivo); nada se apaga. Mudar a conta fixa vale para os meses seguintes, não para o título que já nasceu.
+**Assinaturas:** os botões **Todas**, **Assinaturas** e **Contas fixas** filtram a lista. Cada assinatura mostra se está **Vigente**, **Encerrada** ou **Começa depois**, e o resumo diz quantas estão vigentes e quanto custam **por mês**, por empresa. A assinatura no cartão vale pela última linha da fatura; a de valor que muda, pelo mês anterior. A assinatura no cartão **não gera título**: o título é o da fatura, quando você a fecha. Se a cobrança do mês já passou e a linha **não nasceu** (a fatura já tinha fechado ou o cartão foi desativado), a conta mostra o aviso âmbar **A linha de MM/AAAA não nasceu**: confira o cartão e lance o gasto à mão na fatura, se a cobrança veio.
+
+**Desativar** para a conta fixa (pede o motivo); nada se apaga. Mudar a conta fixa vale para os meses seguintes, não para o título nem para a linha da fatura que já nasceu.
 
 ## Previsão dos pedidos
 

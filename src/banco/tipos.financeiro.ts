@@ -67,12 +67,143 @@ export type Database = {
           },
         ]
       }
+      cartao_estornos: {
+        Row: {
+          atualizado_em: string
+          cancelado_em: string | null
+          cancelado_motivo: string | null
+          cancelado_por_id: string | null
+          cartao_id: string
+          credito_id: string | null
+          criado_em: string
+          criado_por_id: string | null
+          data_esperada: string | null
+          descricao: string
+          dia_compra: string
+          empresa: string
+          fatura_ref: string
+          fornecedor: string | null
+          historico: any
+          id: string
+          numero: string
+          pagamento_id: string | null
+          recebido_em: string | null
+          recebido_por_id: string | null
+          situacao: string
+          valor: number
+          valor_recebido: number | null
+        }
+        ComputedFields: never
+        Insert: {
+          atualizado_em?: string
+          cancelado_em?: string | null
+          cancelado_motivo?: string | null
+          cancelado_por_id?: string | null
+          cartao_id: string
+          credito_id?: string | null
+          criado_em?: string
+          criado_por_id?: string | null
+          data_esperada?: string | null
+          descricao: string
+          dia_compra: string
+          empresa: string
+          fatura_ref: string
+          fornecedor?: string | null
+          historico?: any
+          id?: string
+          numero?: string
+          pagamento_id?: string | null
+          recebido_em?: string | null
+          recebido_por_id?: string | null
+          situacao?: string
+          valor: number
+          valor_recebido?: number | null
+        }
+        Update: {
+          atualizado_em?: string
+          cancelado_em?: string | null
+          cancelado_motivo?: string | null
+          cancelado_por_id?: string | null
+          cartao_id?: string
+          credito_id?: string | null
+          criado_em?: string
+          criado_por_id?: string | null
+          data_esperada?: string | null
+          descricao?: string
+          dia_compra?: string
+          empresa?: string
+          fatura_ref?: string
+          fornecedor?: string | null
+          historico?: any
+          id?: string
+          numero?: string
+          pagamento_id?: string | null
+          recebido_em?: string | null
+          recebido_por_id?: string | null
+          situacao?: string
+          valor?: number
+          valor_recebido?: number | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cartao_estornos_cancelado_por_id_fkey"
+            columns: ["cancelado_por_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cartao_estornos_cartao_id_fkey"
+            columns: ["cartao_id"]
+            isOneToOne: false
+            referencedRelation: "cartoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cartao_estornos_credito_id_fkey"
+            columns: ["credito_id"]
+            isOneToOne: false
+            referencedRelation: "compras_pagamentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cartao_estornos_criado_por_id_fkey"
+            columns: ["criado_por_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cartao_estornos_empresa_fkey"
+            columns: ["empresa"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
+          },
+          {
+            foreignKeyName: "cartao_estornos_pagamento_id_fkey"
+            columns: ["pagamento_id"]
+            isOneToOne: false
+            referencedRelation: "compras_pagamentos"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "cartao_estornos_recebido_por_id_fkey"
+            columns: ["recebido_por_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       compras_pagamentos: {
         Row: {
           cancelado_em: string | null
           cancelado_motivo: string | null
           cancelado_por_id: string | null
           cartao_id: string | null
+          conta_fixa_id: string | null
+          conta_fixa_mes: string | null
           cotacao_id: string | null
           criado_em: string
           criado_por_id: string | null
@@ -95,6 +226,8 @@ export type Database = {
           cancelado_motivo?: string | null
           cancelado_por_id?: string | null
           cartao_id?: string | null
+          conta_fixa_id?: string | null
+          conta_fixa_mes?: string | null
           cotacao_id?: string | null
           criado_em?: string
           criado_por_id?: string | null
@@ -116,6 +249,8 @@ export type Database = {
           cancelado_motivo?: string | null
           cancelado_por_id?: string | null
           cartao_id?: string | null
+          conta_fixa_id?: string | null
+          conta_fixa_mes?: string | null
           cotacao_id?: string | null
           criado_em?: string
           criado_por_id?: string | null
@@ -138,6 +273,13 @@ export type Database = {
             columns: ["cartao_id"]
             isOneToOne: false
             referencedRelation: "cartoes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compras_pagamentos_conta_fixa_id_fkey"
+            columns: ["conta_fixa_id"]
+            isOneToOne: false
+            referencedRelation: "financeiro_contas_fixas"
             referencedColumns: ["id"]
           },
           {
@@ -3011,6 +3153,11 @@ export type Database = {
     Functions: {
       cartao_fatura_fechar: {
         Args: { p_cartao: string; p_mes: string }
+        Returns: Json
+      }
+      cartao_estorno_gravar: { Args: { p: Json }; Returns: Json }
+      cartao_linha_valor: {
+        Args: { p_id: string; p_valor: number; p_valor_visto?: number }
         Returns: Json
       }
       ml_ler: { Args: Record<PropertyKey, never>; Returns: any }

@@ -1,14 +1,12 @@
 import { bancoAlmoxarifado as supabase } from './banco';
 import { barradaPorPausa } from './PausaDaOp';
-import { intervaloVisivel } from './IntervaloVisivel';
-import { idsQueMudaram, atualizarGuardadas, montarFila, type Guardadas } from './FilaLeve';   // 14/12/2026
 import { confirmarRemocao } from './Feedback';
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
 import { OplMovimentadas, DemandaFooter, DemandasSetorWidget, OplDetalheModal, LinkOpl, BuscaOplInput, filtrarOpls, VeiculoOuEnvio } from './AcnTabShared';
 import { LinkLote } from './OpLote';
-import { exigeEnderecoCompleto, enderecoQueFalta } from './EnderecoEntrega';
-import { soEnvio, fluxoLabel, fluxoEfetivo, UFS, STATUS_EMBALAGEM, TIPO_VENDA_ENVIO, STATUS_AGUARDANDO_LIBERACAO_COMERCIAL } from './FluxoEntrega';
-import { partesDaAdaptacao, estaNaFilaDe, aguardaOutroSetor, ehVendaComposta, linhasDoSetor, outroSetor, parteConcluida, partesEmbaladas, SETOR_ALMOXARIFADO, STATUS_DE_SEPARACAO, setoresDaSeparacao } from './SeparacaoEnvio';
+import { exigeEnderecoCompleto } from './EnderecoEntrega';
+import { soEnvio, fluxoLabel, fluxoEfetivo, STATUS_EMBALAGEM, TIPO_VENDA_ENVIO } from './FluxoEntrega';
+import { partesDaAdaptacao, ehVendaComposta, linhasDoSetor, outroSetor, parteConcluida, partesEmbaladas, SETOR_ALMOXARIFADO } from './SeparacaoEnvio';
 import { capacidadesDoSetor } from './CapacidadesDoSetor';
 import { registrarMovimentoDaOp } from './AlmoxarifadoHistorico';
 import {
@@ -18,7 +16,7 @@ import {
   unidadesSemKit, gradeDeSeriaisDoLote, separacaoComOsSeriaisDoLote, seriaisForaDaSeparacao, loteSoDeMistaDoMaterial, quantasRecebemOKit, obsDoKitEmLote, linhaNegativaDoLote, avisoDeEstoqueNegativoNoLote,
   unidadesDaAcaoEmLote, avisoDoLoteQueParou,
 } from './PlanoDoKit';
-import { foiAvisado, MARCA_DO_PCP, PENDENCIAS_DO_KIT, ETAPAS_SEM_KIT } from './PendenciaSanadaPeloPcp';   // 14/12/2026
+import { foiAvisado } from './PendenciaSanadaPeloPcp';   // 14/12/2026
 import { logChange, useUnreadMap } from './AuditSystem';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
 import { VinculoPicker } from './VinculoPicker';
@@ -31,22 +29,20 @@ import { ConferenciaKit, conferenciaInicial, validarConferencia, divergencias, r
 import { JanelaDePedirItem } from './PedirItemDoKitTela';
 import { lerPedidosDoKit, type PedidosDoKit } from './PedirItemDoKitDados';
 import { pedidoAbertoDoItem, type LinhaDoKit } from './PedirItemDoKit';
-import { indicePendencias, travaKit100, travaRecebimento, textoFaltando, ChecklistPendencias, frasePendenciasNaoLidas } from './OpPendencias';
+import { travaKit100, textoFaltando, ChecklistPendencias, frasePendenciasNaoLidas } from './OpPendencias';
 import { confirmar, mostrarAviso, pedirTexto } from './Feedback';
-import { CampoTelefone } from './CampoTelefone';
-import { pendenciasSanadas, lerVistos, chaveDoUsuario, resumoDaFalta } from './PendenciasSanadas';
+import { resumoDaFalta } from './PendenciasSanadas';
 import AvisoPendenciaSanada from './AvisoPendenciaSanada';
 import { modeloDeSeriais, modelosDasOps, linhasDeSerial, jaSerializadoPorProduto, lerExigemSerial, type ModeloSerial } from './SerialDosItens';
 import { faltasDeSerial, fraseDaFaltaDeSerial, temSerialOuMotivo, motivoValido, linhaDeSerialGuardada } from './SerialObrigatorio';
 import { JanelaDeFalta, type DadosDaFalta } from './FaltaDeMaterialTela';
 import { KitsFechados } from './ReabrirKitTela';
 import { PainelSobrasDeOp } from './SobraDeOpTela';   // 16/12/2026
-import { lerSinaisDeEstoque } from './SinalDeEstoqueDados';
-import { resumoDoSinalDeEstoque, type FaltaNoEstoque } from './SinalDeEstoque';
-import { lerAguardandoDasOps } from './PedidoDaFaltaDaOpDados';
-import { textoDoAguardando, type Aguardando } from './PedidoDaFaltaDaOp';
+import { resumoDoSinalDeEstoque } from './SinalDeEstoque';
+import { useFilaDoAlmoxarifado } from './useFilaDoAlmoxarifado';
+import { textoDoAguardando } from './PedidoDaFaltaDaOp';
 import { avisarDaFalta } from './FaltaDeMaterialAviso';
-import { abrirPedidoDeFrete, avisarDaEmbalagem, avisarPedidoAberto, gravarRecadoDaOp, registrarEnderecoAjustado, tentarAbrirOFrete } from './EmbalagemDados';   // 6.7 (17/12/2026)
+import { abrirPedidoDeFrete, avisarDaEmbalagem, avisarPedidoAberto, registrarEnderecoAjustado, tentarAbrirOFrete } from './EmbalagemDados';   // 6.7 (17/12/2026)
 import { cancelarRemessaNoBanco, gravarDadosDaOp, gravarEtapaDaOp, gravarParteDeAdaptacao, gravarParteDeEnvio, gravarRemessa, reabrirMinhaParte } from './EmbalagemNaOp';   // 6.7, sexta parte (18/12/2026)
 import { conferirEtapaDaOp, gravarMotivoNaOp, gravarRegistroDaBaixa, gravarSeparacaoNaOp, lerBaixaPendente } from './KitNaOp';   // 6.7, sétima parte (18/12/2026)
 import { textoDaFalta, type TipoDaFalta } from './FaltaDeMaterial';   // Onda 2 (2.1 e 2.2), 15/12/2026
@@ -56,17 +52,17 @@ import { RecadoNaLinha, RecadoNaJanela } from './RecadoDoPcpTela';   // PCP 2.5 
 // 11/12/2026: saída conjunta (OPs de envio que saem no mesmo dia): a OP do grupo embala inteira e, com frete do cliente, fica embalada esperando o grupo
 import { erroDaEmbalagemNaSaida } from './SaidaConjunta';
 import { marcarEmbaladaNaSaida, type ResultadoDaEmbalada } from './SaidaConjuntaDados';
-import { lerRemessas, lerRemessasAtivasDe, saldoDeUnidades, unidadesDaOp, proximoNumeroDeRemessa, resumoDeRemessas, mesclarSeriais, contarFretesQueNaoSairam,
+import { lerRemessas, saldoDeUnidades, unidadesDaOp, proximoNumeroDeRemessa, resumoDeRemessas, mesclarSeriais, contarFretesQueNaoSairam,
   itensEscolhiveisDaBom, montarFaltando, erroDoFaltando, faltandoDaRemessa, textoDoQueFalta, erroDaDataDeEnvio, dataDaRemessa, porKitDigitado,
-  lerComplementos, lerComplementosAtivosDe, pendenteDaOp, textoDoPendente, diasComPendencia, PRAZO_PENDENCIA_ENVIO_DIAS } from './Remessas';
+  lerComplementos, pendenteDaOp, textoDoPendente, diasComPendencia, PRAZO_PENDENCIA_ENVIO_DIAS } from './Remessas';
 import ComplementoDeRemessa from './ComplementoDeRemessa';
 import { CampoFotosDoEnvio, enviarFotosDoEnvio } from './FotosDoEnvio';
 import { CamposDaRetiradaDoFob } from './RetiradasTela';   // 4.6 (15/12/2026): coleta combinada e carga retirada do FOB
 import { abrirRetiradaDoFob } from './RetiradasDados';
 import { erroDaCombinacao } from './Retiradas';
-import { formatarCep, soDigitosCep, cepComFormatoValido, consultarCep } from './Cep';
+import { formatarCep, consultarCep } from './Cep';
 import { faltasDoEndereco, avisarComercialDoEndereco } from './EnderecoDoComercial';
-import { caixaVazia, caixasDoForm, formComTotais, validarCaixas } from './VolumesDaEmbalagem';
+import { caixaVazia, caixasDoForm, formComTotais } from './VolumesDaEmbalagem';
 // Onda 4, item 4.1 (15/12/2026): a janela de embalar em passos e a linha "Falta: …" (a conta é uma só, a mesma do botão Finalizar)
 // 6.7 (16/12/2026): o que a embalagem grava (etapa, remessa, frete, recado, endereço) é calculado em PlanoDaEmbalagem.ts
 import { destinoNaOp, statusDepoisDaEmbalagem, linhaDaRemessa, pedidoDeFrete, pedidoDeFreteDaVendaComposta, recadoDaEmbalagem, textoDoFrete, parteDaEmbalagem, textoDaPrimeiraParte, juntarPartes, recadoDaUltimaParte, textoDosItensSeriais, emDuasCasas, fraseDoComplementoConcluido, motivoQueNaoCancelaARemessa, statusDepoisDoComplemento, type ItemSerial } from './PlanoDaEmbalagem';
@@ -75,7 +71,6 @@ import { PassosDaEmbalagem, CabecaDoPasso, LinhaDeFaltas, rolarAteOCampo } from 
 // Onda 4 (15/12/2026): repetir a embalagem da unidade anterior do lote (4.3) e o atalho "/" da busca (4.2)
 import { lerGuardada, guardarDepoisDeEmbalar, serveParaARepeticao, caixasParaRepetir, embalagemJaMexida, textoDoBotao, type EmbalagemGuardada } from './UltimaEmbalagem';
 import { deveFocarABusca } from './AtalhoDaBusca';
-import { normalizarBusca } from './SearchUtils';
 import { explicarErroDoBanco } from './ErroDoBanco';
 // Onda 0 do plano do Almoxarifado (11/12/2026): proteger o trabalho e o estoque; as regras puras moram em AlmoxarifadoSeguro.ts
 import { criarTrava, rodarUmaVez, comMarcaDaBaixa, baixaFalhou, avisoDaBaixa, baixaPendenteDaOp, textoDaBaixaPendente, registroDepoisDeRefazerABaixa, eventoDaBaixaRefeita,
@@ -83,7 +78,7 @@ import { criarTrava, rodarUmaVez, comMarcaDaBaixa, baixaFalhou, avisoDaBaixa, ba
 import { diaBR, hojeISO, Faixa, Botao, Chips, Selo, Abas, MenuAcoes, type Familia, type ItemMenu } from './Interface';
 import FretesSemPedido from './FreteSemPedidoTela';   // 16/12/2026: OP esperando frete sem pedido aberto
 import type { PedidoQueFaltava } from './FreteSemPedido';
-import { FILTROS_DA_FILA, ORDENS_DA_FILA, ehFiltroDaFila, ehOrdemDaFila, ordenarFila, passaNoFiltro, situacaoDoPrazo, textoNaFila, seriaisRepetidos, estaRepetido, MOTIVOS_DE_ESPERA, textoDoMotivo, erroDoMotivo, camposDoMotivo, eventoDoMotivo, medianaDosKits, desdeDoIndicadorDoAlmox, resumoDaFila, type SinaisDaOp } from './AlmoxFila';   // Onda 1, 14/12/2026
+import { FILTROS_DA_FILA, ORDENS_DA_FILA, ehFiltroDaFila, ehOrdemDaFila, ordenarFila, passaNoFiltro, situacaoDoPrazo, textoNaFila, seriaisRepetidos, estaRepetido, MOTIVOS_DE_ESPERA, textoDoMotivo, erroDoMotivo, camposDoMotivo, eventoDoMotivo, resumoDaFila, type SinaisDaOp } from './AlmoxFila';   // Onda 1, 14/12/2026
 import { aoEnterNoCampo } from './LeitorDeSerial';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import './almoxfila.css';
@@ -104,9 +99,6 @@ const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').the
 import { PainelEstoque, PainelFabricacaoRecebimento, baixarKitDaOp, textoDaBaixa, faltaDeEstoqueNoKit, textoFaltaEstoque, reservaDeOutrasNoKit, textoReservaDeOutras, ModalContagem, podeGerirEstoque, saldosDoKit } from './Estoque';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { ItemE } from './EstruturaDominio';
-import type { PendenciaSanada } from './PendenciasSanadas';
-
-const semDado = (v: unknown) => !v || !String(v).trim();
 
 // `setor` (pedido do usuário em 22/10/2026): a mesma tela serve ao Telecom. OP de RÁDIO em envio é separada, serializada e embalada pelo Telecom, com o MESMO processo do
 // Almoxarifado, só que SEM ESTOQUE por enquanto (nada dá baixa, nada é reservado, sem painel de estoque nem reposição). Quem decide de quem é cada OP é `estaNaFilaDe` (as linhas vendidas e a venda composta, T2 e T3)
@@ -136,44 +128,33 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [emCurso, setEmCurso] = useState<string[]>([]);
   const umaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => (...args: A) => rodarUmaVez(trava, chave, () => fn(...args), setEmCurso);
   const ocupado = (chave: string) => emCurso.includes(chave);
-  // 0.6 (decisão D1): OPs cujo kit fechou com a baixa do estoque falhando (a marca mora em kit_conferencia.baixa_pendente); ficam em vermelho no topo até alguém "refazer a baixa"
-  const [baixasAFazer, setBaixasAFazer] = useState<Opl[]>([]);
-  const [erroBaixas, setErroBaixas] = useState('');
-  // Onda 2, 2.4 (15/12/2026): OP → o que o estoque não cobre da lista de material (lido junto da atualização da fila, uma vez por ciclo)
-  const [sinaisEstoque, setSinaisEstoque] = useState<Map<string, FaltaNoEstoque[]>>(new Map());
-  const [erroSinalEstoque, setErroSinalEstoque] = useState('');
-  // Onda 2, 2.3 (15/12/2026): número da OP → o que ela espera do Compras (pedido da falta de material, com a previsão de chegada)
-  const [aguardandoPorOp, setAguardandoPorOp] = useState<Map<string, Aguardando[]>>(new Map());
-  const [erroAguardando, setErroAguardando] = useState('');
   // 0.4: pedido de frete que NÃO abriu depois de a OP andar para a cotação (faixa vermelha fixa com "Tentar de novo", e não um aviso que some)
   const [fretesPorAbrir, setFretesPorAbrir] = useState<FretePorAbrir[]>([]);
-  const [cicloDaFila, setCicloDaFila] = useState(0);   // sobe a cada leitura da fila: a faixa do frete sem pedido relê junto
   // 0.3: retratos do que a janela mostrava ao abrir; se mudaram, fechar a janela pergunta antes de perder o digitado
   const retratoKit = useRef('');
   const retratoEmb = useRef('');
   const retratoDaEmbalagem = (linhas: ItemE[], form: ItemE, nFotos: number) => retratoDaConferencia(linhas, form?.seriais) + '|' + JSON.stringify(form) + '|' + nFotos;
-  const [opls, setOpls] = useState<Opl[]>([]);
-  // vendas compostas em que este setor já embalou a sua parte e o outro ainda não (Telecom, T3, 22/10/2026)
-  const [aguardandoOutro, setAguardandoOutro] = useState<Opl[]>([]);
-  const [loading, setLoading] = useState(false);
+  // 6.7, oitava parte (18/12/2026): o que a fila lê, quando relê e o que cada falha deixa na tela está em useFilaDoAlmoxarifado.ts
+  const {
+    fetchAll, mostrarOpsNovas,
+    opls, aguardandoOutro, opsNovas, loading, erroLeitura, cicloDaFila,
+    pendPorOp, pendNaoLidas, sinaisEstoque, erroSinalEstoque, aguardandoPorOp, erroAguardando, remessasPorOp, complementosPorOp, kitEmHoras,
+    oplsPendenciaAlmox, oplsSanadas, erroSanadas, avisosSanados, setAvisosSanados, baixasAFazer, erroBaixas,
+  } = useFilaDoAlmoxarifado({ setor, cap, currentUser });
   // Linhas com alteração não vista por este usuário ganham borda amarela —
   // mesmo padrão usado nas outras telas de OP (ver AuditSystem.tsx).
   const { naoLidoSet: oplsNaoLidas } = useUnreadMap('oples', opls.map((o) => o.id), currentUser);
   const [modalPend, setModalPend] = useState<Opl | null>(null);
   const [modalFalta, setModalFalta] = useState<Opl | null>(null);
   const [modalVer, setModalVer] = useState<Opl | null>(null);
-  // Onda 3 (14/12/2026): por que o kit está parado (uma OP ou as unidades de um lote) e o tempo do kit para o painel do dia
+  // Onda 3 (14/12/2026): por que o kit está parado (uma OP ou as unidades de um lote)
   const [modalMotivo, setModalMotivo] = useState<{ ops: Opl[]; titulo: string } | null>(null);
   const [motivoCod, setMotivoCod] = useState('');
   const [motivoObs, setMotivoObs] = useState('');
-  const [kitEmHoras, setKitEmHoras] = useState<{ mediana: number | null; n: number } | null>(null);
   const [busca, setBusca] = useState('');
   // Onda 1 (14/12/2026): filtro e ordem da fila no endereço (no Telecom a tela não tem endereço próprio e eles valem só na tela)
   const [filtroFila, setFiltroFila] = useFiltroNoEndereco({ tela: cap.telaNoEndereco, aba: 'fila', chave: 'fila', padrao: 'todas', validar: ehFiltroDaFila });
   const [ordemFila, setOrdemFila] = useFiltroNoEndereco({ tela: cap.telaNoEndereco, aba: 'fila', chave: 'ordem', padrao: 'prazo', validar: ehOrdemDaFila });
-  // item 1.6: a atualização de 1 minuto não mexe na lista debaixo do mouse; a OP que chegou é avisada e entra quando a pessoa clica
-  const idsNaTela = useRef<Set<string>>(new Set());
-  const [opsNovas, setOpsNovas] = useState<Opl[]>([]);
   // OPs desmembradas (mesmo numero base, sufixo /01../NN) agrupadas numa
   // linha de lote — mesmo padrao de EngenhariaTab.tsx / PCPTab.tsx.
   const [lotesExpandidos, setLotesExpandidos] = useState<Record<string, boolean>>({});
@@ -197,11 +178,8 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [aplicandoSeriaisLote, setAplicandoSeriaisLote] = useState(false);
   // Venda para Envio: kiting 100% do lote com os seriais de todos os produtos
   const [modalKitEnvioLote, setModalKitEnvioLote] = useState<ItemE | null>(null); // { base, ops }
-  // Remessas (envio parcial de Venda para Envio — fatia 5 do PLANO_RH_DEPARTAMENTOS_ENVIOS.md, 14/10/2026): as remessas ativas de cada OP da fila (a linha mostra "enviadas 2 de 5")
-  // e, com a janela de embalagem aberta, as da OP dela (todas, inclusive canceladas: o número da próxima depende delas)
-  const [remessasPorOp, setRemessasPorOp] = useState<Map<string, ItemE[]>>(new Map());
-  // E2/E3 do envio parcial (03/11/2026): os complementos (envio, em separado, dos itens que faltaram numa remessa) das OPs da fila — com eles se sabe o que ainda falta enviar
-  const [complementosPorOp, setComplementosPorOp] = useState<Map<string, ItemE[]>>(new Map());
+  // Remessas (envio parcial de Venda para Envio — fatia 5 do PLANO_RH_DEPARTAMENTOS_ENVIOS.md, 14/10/2026): com a janela de embalagem aberta, as da OP dela (todas, inclusive canceladas:
+  // o número da próxima depende delas); as ativas de cada OP da fila vêm de useFilaDoAlmoxarifado.ts
   const [modalComplemento, setModalComplemento] = useState<{ opl: Opl; remessas: ItemE[] } | null>(null);
   const [complementosDaOp, setComplementosDaOp] = useState<ItemE[]>([]);
   const [remessasDaOp, setRemessasDaOp] = useState<ItemE[]>([]);
@@ -249,8 +227,6 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [modalReposicao, setModalReposicao] = useState(false);
   const [minhasSolicitacoes, setMinhasSolicitacoes] = useState<ItemE[]>([]);
 
-  // 6.1 (14/12/2026, escolha do Matheus): a cada 1 minuto (era 30 s; há uma pessoa só no Almoxarifado, e cada ação relê na hora) e só as OPs que mudaram (FilaLeve.ts)
-  useEffect(() => { fetchAll(); const t = intervaloVisivel(()=>fetchAll(true, true),60000); return ()=>clearInterval(t); }, []);
   useEffect(() => { if (cap.temEstoque) fetchSolicitacoes(); }, []);
   // 4.2 (15/12/2026): a barra "/" leva o cursor à busca da fila (nunca digitando num campo, com janela aberta ou com Ctrl/Alt/Cmd: ver AtalhoDaBusca.ts)
   useEffect(() => {
@@ -266,7 +242,6 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   }, []);   // reposição de estoque é do Almoxarifado
 
   // Etapa 7.50: leitura que falha não pode parecer "nenhuma OP aguardando" nem "nenhuma solicitação ainda"
-  const [erroLeitura, setErroLeitura] = useState('');
   const [erroSolicitacoes, setErroSolicitacoes] = useState('');
   const fetchSolicitacoes = async () => {
     const { data, error } = await supabase.from('almoxarifado_solicitacoes_reposicao')
@@ -276,12 +251,6 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     setMinhasSolicitacoes(data || []);
   };
 
-  // Quais OPs têm demanda de Serralheria/Chicotes/Compras pendurada — o kit
-  // 100% fica barrado enquanto o material de Chicotes/Compras não estiver aqui dentro
-  // (a Serralheria não trava o kit desde 17/11/2026: ver travaKit100 em OpPendencias.tsx).
-  const [pendPorOp, setPendPorOp] = useState(new Map());
-  // 12e80 (25/11/2026): o que o banco recusou ler das pendências. Leitura recusada não vale como "sem pendência": enquanto houver falha o Kit 100% e o envio ficam travados
-  const [pendNaoLidas, setPendNaoLidas] = useState<string[]>([]);
   const pendenciasDe = (o: Opl) => pendPorOp.get(String(o?.id)) || [];
   const faltandoPara = (o: Opl) => pendNaoLidas.length
     ? [{ setor: 'Sistema', titulo: 'não foi possível conferir as pendências agora (tente de novo)', aberto: true }]
@@ -290,135 +259,6 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const tituloEmbalar = (o: Opl, padrao: string) => {
     const falta = faltandoPara(o);
     return falta.length ? `Esperando material de fabricação/compra:\n${textoFaltando(falta)}\n\nO envio só libera quando a pendência for sanada.` : padrao;
-  };
-
-  // Pendências que fecharam no setor DEPOIS que a OP já saiu do Almoxarifado
-  // (kit liberado com pendência, produção começou, e só então a Serralheria/
-  // Chicotes concluiu). Sem esta lista à parte, essas OPs somem da tela do
-  // Almoxarifado (que só mostra "Aguardando Almox"/"Aguardando Embalagem") e
-  // ninguém consegue mais confirmar o recebimento — a pendência trava a
-  // Produção para sempre. Achado em 23/09/2026 com as OPs 1653.2609/01 e /02.
-  const [oplsPendenciaAlmox, setOplsPendenciaAlmox] = useState<Opl[]>([]);
-  const [oplsSanadas, setOplsSanadas] = useState<Opl[]>([]);   // o PCP avisou e a OP já saiu da fila (14/12/2026)
-  const [erroSanadas, setErroSanadas] = useState('');
-  // O aviso grande de pendência sanada (27/10/2026): compra recebida ou fabricação concluída de OP que está com este setor; cada pessoa vê até clicar "Entendi" (PendenciasSanadas.ts)
-  const [avisosSanados, setAvisosSanados] = useState<PendenciaSanada[]>([]);
-
-  // as OPs da fila já baixadas, com a impressão digital de cada uma; se a função do banco não responder, lê a fila inteira como antes
-  const filaGuardada = useRef<Guardadas<Opl>>(new Map());
-  const lerFila = async (): Promise<{ linhas: Opl[]; erro: string }> => {
-    const { data: marcas, error: erroMarcas } = await supabase.rpc('almox_fila_marcas', { p_status: [...STATUS_DE_SEPARACAO] });
-    if (erroMarcas || !marcas) {
-      filaGuardada.current = new Map();
-      // 'Aguardando Embalagem' = OP que já foi produzida e voltou só para ser pesada, medida e embalada (ver FluxoEntrega.ts)
-      const { data, error } = await supabase.from('oples').select('*').in('status_geral', STATUS_DE_SEPARACAO).order('data_entrada', { ascending: false });
-      return { linhas: (data || []) as Opl[], erro: error ? error.message : '' };
-    }
-    const ids = idsQueMudaram(marcas, filaGuardada.current);
-    let baixadas: Opl[] = [];
-    if (ids.length) {
-      const { data, error } = await supabase.from('oples').select('*').in('id', ids);
-      if (error) return { linhas: [], erro: error.message };
-      baixadas = (data || []) as Opl[];
-    }
-    filaGuardada.current = atualizarGuardadas(marcas, filaGuardada.current, baixadas);
-    return { linhas: montarFila(filaGuardada.current, STATUS_DE_SEPARACAO), erro: '' };
-  };
-
-  // item 3.4: metade dos kits dos últimos 30 dias fechou em até tantas horas úteis (o banco anota o tempo de cada um). Leitura que falha deixa o painel com "—"
-  const lerTempoDoKit = async () => {
-    const { data, error } = await supabase.from('oples').select('tempo_almoxarifado_horas').gte('data_recebimento_almox', desdeDoIndicadorDoAlmox()).not('tempo_almoxarifado_horas', 'is', null).limit(1000);
-    if (error) { setKitEmHoras(null); return; }
-    setKitEmHoras(medianaDosKits(data || []));
-  };
-
-  const fetchAll = async (silent=false, segurarNovas=false) => {
-    if (!silent) filaGuardada.current = new Map();   // "Tentar de novo" e a primeira leitura trazem tudo
-    if (!silent && cap.temPainelDoDia) void lerTempoDoKit();
-    if (!silent) setLoading(true);
-    const mapa = await indicePendencias();
-    setPendPorOp(mapa);
-    setPendNaoLidas(mapa.falhas || []);
-    const { linhas: data, erro: erroOpls } = await lerFila();
-    // se a leitura falhou, fica a lista que já estava na tela (em vez de esvaziar e dizer "nenhuma OP aguardando")
-    if (erroOpls) { setErroLeitura(erroOpls); if (!silent) setLoading(false); return; }
-    setErroLeitura('');
-    setCicloDaFila(n => n + 1);
-    // cada setor vê só as OPs que são dele (22/10/2026): rádio em envio é do Telecom, o resto do Almoxarifado (SeparacaoEnvio.ts)
-    // (venda composta, T3, 22/10/2026: a OP entra na fila dos dois setores até cada um embalar a sua parte; quem já embalou a dele vê a OP no painel "aguardando o outro setor")
-    const daFila = (data || []).filter(o => estaNaFilaDe(o, setor));
-    const novas = segurarNovas ? daFila.filter(o => !idsNaTela.current.has(String(o.id))) : [];
-    // sem nenhuma linha antiga para proteger, mostra tudo de uma vez
-    const segura = novas.length > 0 && novas.length < daFila.length;
-    const mostrar = segura ? daFila.filter(o => idsNaTela.current.has(String(o.id))) : daFila;
-    idsNaTela.current = new Set(mostrar.map(o => String(o.id)));
-    setOpls(mostrar);
-    setOpsNovas(segura ? novas : []);
-    // sinal de estoque: leitura recusada deixa o que já estava na tela e avisa que não conferiu (nunca vale como "o estoque cobre")
-    if (cap.temEstoque) { const sinal = await lerSinaisDeEstoque(mostrar, !cap.temEstoque); if (sinal.erro) setErroSinalEstoque(explicarErroDoBanco({ message: sinal.erro })); else { setErroSinalEstoque(''); setSinaisEstoque(sinal.mapa); } }
-    // 2.3: o pedido de compra que já saiu pela falta de cada OP (uma leitura para a tela toda); leitura recusada deixa o que estava e a faixa diz que não conferiu
-    if (cap.temEstoque) { const ag = await lerAguardandoDasOps(mostrar, hojeISO()); if (ag.erro) setErroAguardando(explicarErroDoBanco({ message: ag.erro })); else { setErroAguardando(''); setAguardandoPorOp(ag.mapa); } }
-    setAguardandoOutro((data || []).filter(o => aguardaOutroSetor(o, setor)));
-    // remessas ativas das Vendas para Envio da fila; leitura que falha deixa a que já estava na tela (a lista de OPs não depende disto)
-    const rem = await lerRemessasAtivasDe(daFila.filter(o => o.tipo_projeto === TIPO_VENDA_ENVIO).map(o => o.id));
-    if (!rem.erro) setRemessasPorOp(rem.porOp);
-    // leitura de complementos que falha deixa o que já estava na tela (sem eles o "falta enviar" ficaria maior do que é)
-    const comp = await lerComplementosAtivosDe(daFila.filter(o => o.tipo_projeto === TIPO_VENDA_ENVIO).map(o => o.id));
-    if (!comp.erro) setComplementosPorOp(comp.porOp);
-
-    // O painel de recebimento lista TODA OP com material esperando conferência,
-    // inclusive as que ainda estão na fila de kiting aqui em cima.
-    //
-    // Antes ele excluía quem estava na lista de kiting, para não repetir a OP
-    // na tela. Só que isso criava um beco sem saída (caso da A1656.2609, em
-    // 24/09/2026): a OP em "Aguardando Almox" ficava de fora do painel, e o
-    // único lugar de confirmar o recebimento era o checklist dentro do modal
-    // de kiting — que não abre, porque o botão KITING 100% fica desabilitado
-    // exatamente enquanto o material não é recebido. O chicote ficava pronto,
-    // e ninguém tinha onde dizer que ele chegou.
-    //
-    // Aparecer nos dois lugares é de propósito: em cima é a fila de separar,
-    // aqui embaixo é o que dá para resolver agora.
-    // 14/12/2026: o PCP avisou que a pendência foi sanada, mas a OP já saiu da fila (está na produção ou adiante): o kit ainda precisa ser conferido para o estoque baixar
-    const { data: sanadas, error: erroAviso } = await supabase.from('oples').select('*')
-      .in('status_almox', PENDENCIAS_DO_KIT).like('obs_almox', MARCA_DO_PCP + '%')
-      .not('status_geral', 'in', '(' + [...STATUS_DE_SEPARACAO, ...ETAPAS_SEM_KIT].map(s => '"' + s + '"').join(',') + ')');
-    // leitura recusada não vale como "nenhum aviso": fica a lista de antes e a faixa vermelha diz que não conferiu
-    if (erroAviso) setErroSanadas(explicarErroDoBanco(erroAviso));
-    else { setErroSanadas(''); setOplsSanadas((sanadas || []).filter(o => foiAvisado(o) && (setoresDaSeparacao(o) as string[]).includes(setor))); }
-
-    let pendAlmox: Opl[] = [];
-    const ids = !cap.cuidaDoMaterial ? [] : [...mapa.keys()];   // o painel de recebimento de pendência (fabricação/compra) é do Almoxarifado
-    if (ids.length) {
-      const { data: pend, error: erroPend } = await supabase.from('oples')
-        .select('id,opl,cliente_nome,modelo,status_geral,pendencias_kit')
-        .in('id', ids)
-        .not('status_geral', 'in', '("Faturado","Faturado e Disponivel para Entrega","Cancelado")');
-      if (erroPend) { setErroLeitura(erroPend.message); if (!silent) setLoading(false); return; }
-      pendAlmox = (pend || []).filter(o => travaRecebimento(mapa.get(String(o.id)) || [], o).length);
-      setOplsPendenciaAlmox(pendAlmox);
-    } else {
-      setOplsPendenciaAlmox([]);
-    }
-    // Onda 0, item 0.6 (11/12/2026): OPs cujo kit fechou com a baixa do estoque falhando (a marca fica em kit_conferencia.baixa_pendente): vermelho no topo até alguém refazer a baixa.
-    // Leitura recusada NÃO vale como "nenhuma": a faixa diz que não conseguiu conferir. O Telecom não tem estoque. (A tabela é pequena; a consulta roda junto da atualização da fila.)
-    if (cap.temEstoque) {
-      const { data: comBaixa, error: erroBx } = await supabase.from('oples').select('id,opl,cliente_nome,status_geral,kit_conferencia')
-        .not('kit_conferencia->baixa_pendente', 'is', null)
-        .not('status_geral', 'in', '("Faturado","Faturado e Disponivel para Entrega","Cancelado")');
-      if (erroBx) setErroBaixas(explicarErroDoBanco(erroBx));
-      else { setErroBaixas(''); setBaixasAFazer(((comBaixa || []) as unknown as Opl[]).filter(o => baixaPendenteDaOp(o))); }
-    }
-    // o aviso vale para as OPs que estão com este setor (a fila, as que esperam o outro setor e as que já saíram mas ainda pedem o "Recebi"); leitura que falha não mostra nada
-    // (melhor calar que repetir o mesmo aviso a cada abertura), e a pessoa continua vendo a pendência na própria linha da OP
-    try {
-      const doSetor = [...daFila, ...(data || []).filter(o => aguardaOutroSetor(o, setor)), ...(!cap.cuidaDoMaterial ? [] : pendAlmox)];
-      const unicas = [...new Map(doSetor.map(o => [String(o.id), o])).values()];
-      const vistos = await lerVistos(chaveDoUsuario(currentUser));
-      if (vistos.erro) console.error('Avisos de pendência sanada (leitura dos já vistos):', vistos.erro);
-      else if (!document.querySelector('.modal-overlay')) setAvisosSanados(pendenciasSanadas(mapa, unicas, vistos.ids));   // com janela aberta, espera a próxima atualização (item 1.6)
-    } catch (e) { console.error('Avisos de pendência sanada:', e); }
-    if (!silent) setLoading(false);
   };
 
   const setAlmox = async (opl: Opl, statusAlmox: string, statusGeral: string, obs='', extra={}) => {
@@ -1479,12 +1319,6 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     setModalMotivo(null);
     fetchAll(true);
   });
-
-  const mostrarOpsNovas = () => {
-    opsNovas.forEach(o => idsNaTela.current.add(String(o.id)));
-    setOpls(atual => [...atual, ...opsNovas]);
-    setOpsNovas([]);
-  };
 
   // Etapa 12e12 (06/10/2026): a tela inteira no molde do guia (tabela, selos, botões, janelas). Nenhum campo, texto, consulta,
   // gravação ou regra foi mexido: só a aparência. A cor de cada situação vem da família do guia, não de hex escrito à mão.

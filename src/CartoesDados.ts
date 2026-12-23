@@ -4,7 +4,7 @@ import { bancoFinanceiro as supabase } from './banco';
 import { lerPaginado } from './LerPaginado';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { logChange } from './AuditSystem';
-import { FRASE_DO_ERRO_DO_CARTAO, type Cartao, type FormDoCartao, type LancamentoDoCartao, type FormDoPagamento, type TituloDaFatura } from './CartoesRegras';
+import { FRASE_DO_ERRO_DO_CARTAO, CODIGOS_DO_ESTORNO_QUE_PEDEM_RELER, ehErroDeEstornoOuAssinatura, ehErroDaLinhaDaAssinatura, type Cartao, type FormDoCartao, type LancamentoDoCartao, type FormDoPagamento, type TituloDaFatura, type EstornoEsperado } from './CartoesRegras';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Json } from './banco/tipos.financeiro';
 
@@ -35,14 +35,14 @@ export async function mudarAtivoDoCartao(id: string, ativo: boolean, usuario: Us
   return { erro: '' };
 }
 
-const CAMPOS = 'id, pedido_id, cotacao_id, descricao, fornecedor, forma, cartao_id, mercado_livre, parcelas, dia_compra, empresa, empresa_compra, estorno';
+const CAMPOS = 'id, pedido_id, cotacao_id, descricao, fornecedor, forma, cartao_id, mercado_livre, parcelas, dia_compra, empresa, empresa_compra, estorno, conta_fixa_id';
 export type Pagamento = {
   id: string; pedido_id: string; cotacao_id: string; descricao: string; fornecedor: string; forma: string; cartao_id: string; mercado_livre: boolean; parcelas: number; dia_compra: string;
-  empresa: string; empresa_compra: string; estorno: boolean; valor: number | null; parcelas_valores: number[];
+  empresa: string; empresa_compra: string; estorno: boolean; conta_fixa_id: string; valor: number | null; parcelas_valores: number[];
 };
 type LinhaDoBanco = {
   id: string; pedido_id: string | null; cotacao_id: string | null; descricao: string | null; fornecedor: string | null; forma: string; cartao_id: string | null; mercado_livre: boolean;
-  parcelas: number; dia_compra: string | null; empresa: string; empresa_compra: string | null; estorno: boolean;
+  parcelas: number; dia_compra: string | null; empresa: string; empresa_compra: string | null; estorno: boolean; conta_fixa_id: string | null;
 };
 
 /** Os valores só vêm para quem vê valores (o banco decide); sem eles o lançamento segue com `valor` nulo, nunca zero. */
@@ -58,7 +58,7 @@ async function comValores(linhas: LinhaDoBanco[]): Promise<{ pagamentos: Pagamen
     erro: '',
     pagamentos: linhas.map(l => ({
       id: l.id, pedido_id: l.pedido_id || '', cotacao_id: l.cotacao_id || '', descricao: l.descricao || '', fornecedor: l.fornecedor || '', forma: l.forma, cartao_id: l.cartao_id || '',
-      mercado_livre: l.mercado_livre, parcelas: l.parcelas, dia_compra: l.dia_compra || '', empresa: l.empresa, empresa_compra: l.empresa_compra || '', estorno: l.estorno,
+      mercado_livre: l.mercado_livre, parcelas: l.parcelas, dia_compra: l.dia_compra || '', empresa: l.empresa, empresa_compra: l.empresa_compra || '', estorno: l.estorno, conta_fixa_id: l.conta_fixa_id || '',
       valor: valores.get(l.id)?.valor ?? null, parcelas_valores: valores.get(l.id)?.parcelas_valores || [],
     })),
   };
@@ -181,4 +181,46 @@ export async function cancelarPagamento(id: string, motivo: string, usuario: Usu
   if (!(data as { ok?: boolean } | null)?.ok) return { erro: 'O banco não confirmou o cancelamento.' };
   logChange({ module: 'financeiro', entityType: 'compras_pagamentos', entityId: id, changeType: 'DELETE', oldRow: { motivo }, user: usuario });
   return { erro: '' };
+}
+
+// ── Estorno esperado (23/12/2026) ──
+/** Os estornos esperados. Só o Financeiro com "Ver valores" os lê (o banco devolve vazio para os outros); leitura recusada devolve `erro`, nunca "nenhum estorno". */
+export async function lerEstornos(): Promise<{ estornos: EstornoEsperado[]; erro: string }> {
+  try {
+    const linhas = await lerPaginado(() => supabase.from('cartao_estornos').select('*').order('criado_em', { ascending: false }).order('id'));
+    return {
+      erro: '',
+      estornos: linhas.map(l => ({
+        id: l.id, numero: l.numero, cartao_id: l.cartao_id, empresa: l.empresa, pagamento_id: l.pagamento_id || '', descricao: l.descricao, fornecedor: l.fornecedor || '', dia_compra: l.dia_compra,
+        fatura_ref: l.fatura_ref, valor: Number(l.valor), data_esperada: l.data_esperada || '', situacao: l.situacao as EstornoEsperado['situacao'], credito_id: l.credito_id || '',
+        valor_recebido: l.valor_recebido == null ? null : Number(l.valor_recebido), recebido_em: l.recebido_em || '', cancelado_motivo: l.cancelado_motivo || '', atualizado_em: l.atualizado_em,
+        historico: Array.isArray(l.historico) ? (l.historico as { em?: string; por?: string; acao?: string; texto?: string }[]).map(h => ({ em: String(h.em ?? ''), por: String(h.por ?? ''), acao: String(h.acao ?? ''), texto: String(h.texto ?? '') })) : [],
+      })),
+    };
+  } catch (e: unknown) {
+    return { estornos: [], erro: explicarErroDoBanco(e as Error) };
+  }
+}
+
+export type ResultadoDoEstorno = { ok: true; numero: string; avisos: string[] } | { ok: false; erro: string; reler: boolean };
+const fraseDoEstorno = (e: { code?: string; message?: string }) => (ehErroDeEstornoOuAssinatura(e.code) ? String(e.message || '') : frase(e));
+
+/** Anotar, corrigir, ligar, desligar ou cancelar um estorno esperado: sempre pela função do banco (tudo ou nada; confere o carimbo `atualizado_em` que a tela leu). */
+export async function gravarEstorno(payload: Record<string, unknown>, usuario: UsuarioLogado): Promise<ResultadoDoEstorno> {
+  const { data, error } = await supabase.rpc('cartao_estorno_gravar', { p: payload as Json });
+  if (error) return { ok: false, erro: fraseDoEstorno(error), reler: CODIGOS_DO_ESTORNO_QUE_PEDEM_RELER.includes(String(error.code || '')) };
+  const r = data as { ok?: boolean; id?: string; numero?: string; avisos?: unknown } | null;
+  if (!r?.ok || !r.id) return { ok: false, erro: 'O banco não confirmou a gravação do estorno.', reler: true };
+  logChange({ module: 'financeiro', entityType: 'cartao_estornos', entityId: r.id, changeType: payload.acao === 'esperar' ? 'CREATE' : 'UPDATE', newRow: payload, user: usuario });
+  return { ok: true, numero: r.numero || '', avisos: Array.isArray(r.avisos) ? r.avisos.map(String) : [] };
+}
+
+/** Corrigir o valor da linha que uma assinatura gerou, para bater com o PDF do banco (só com a fatura aberta). `visto` é o valor que a tela mostrava: se outra pessoa já o corrigiu, o banco recusa (CC030) em vez de sobrescrever. */
+export async function corrigirValorDaLinha(id: string, valor: number, visto: number | null, usuario: UsuarioLogado): Promise<{ ok: true; antes: number | null } | { ok: false; erro: string; reler: boolean }> {
+  const { data, error } = await supabase.rpc('cartao_linha_valor', visto == null ? { p_id: id, p_valor: valor } : { p_id: id, p_valor: valor, p_valor_visto: visto });
+  if (error) return { ok: false, erro: ehErroDaLinhaDaAssinatura(error.code) ? String(error.message || '') : frase(error), reler: CODIGOS_DO_ESTORNO_QUE_PEDEM_RELER.includes(String(error.code || '')) };
+  const r = data as { ok?: boolean; antes?: number | null } | null;
+  if (!r?.ok) return { ok: false, erro: 'O banco não confirmou a correção do valor.', reler: true };
+  logChange({ module: 'financeiro', entityType: 'compras_pagamentos', entityId: id, changeType: 'UPDATE', oldRow: { valor: r.antes ?? null }, newRow: { valor }, user: usuario });
+  return { ok: true, antes: r.antes == null ? null : Number(r.antes) };
 }
