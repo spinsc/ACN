@@ -2,6 +2,14 @@
 
 Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** Entrada nova só para bug **não trivial** que apareceu e foi corrigido (a skill `encerrar-sessao` pede isso ao fim da sessão). Formato fixo: `### [dia/mês/ano] Título curto`, depois **Sintoma**, **Causa Raiz** e **Regra de Prevenção**. A mais nova fica em cima. Só fato conferido: o que não foi testado diz que não foi.
 
+### [18/12/2026] O painel da estrutura comparava um grupo do lote com o outro (e o teste passava mesmo assim)
+
+**Sintoma:** na Configurar em lote com grupos diferentes (PCP 2.6, publicado), ao passar ao segundo grupo aparecia "As respostas mudaram" sem ninguém ter mudado resposta; o botão "Aplicar na BOM" tiraria e poria material do primeiro grupo na lista do segundo.
+
+**Causa Raiz:** o `PainelConferenciaEstrutura` guarda em uma referência o material da **primeira** conta que viu, para mostrar o que mudou depois. A janela trocava de OP sem remontar o painel. E o teste escrito para pegar isso "passava" porque o primeiro grupo nem era salvo (lista vazia): a tela nunca chegava ao segundo.
+
+**Regra de Prevenção:** componente que guarda memória em `useRef` por registro leva `key` do que define o registro (aqui carro + itens vendidos, sem a marca "Sem estrutura"). Teste de um defeito se prova **tirando o conserto e vendo falhar**, e confere o passo anterior (gravou? trocou de grupo?) antes de afirmar que algo não apareceu.
+
 ### [17/12/2026] No celular, a janela se partia em colunas fora da tela quando tinha dois botões soltos
 
 **Sintoma:** em celular, o corpo da janela Configurar OP virava colunas lado a lado: a lista de material e o salvamento ficavam fora da tela, sem rolagem óbvia. Começou quando o **Colar lista** (2.4) pôs o segundo botão solto no corpo da janela.

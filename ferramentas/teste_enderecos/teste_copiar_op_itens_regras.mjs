@@ -22,15 +22,15 @@ const dadosDaCopia = () => ({
   bom_itens: [{ item_id: 'a', quantidade: 4 }], composicao_comercial: [{ x: 1 }],
   kit_produto_id: 'k1', kit_nome: 'KIT X', kit_itens: [{ item: 'y' }],
 });
-const COLUNAS = ['itens_vendidos', 'bom_itens', 'composicao_comercial', 'kit_produto_id', 'kit_nome', 'kit_itens'];
+const COLUNAS = ['itens_vendidos', 'bom_itens', 'composicao_comercial', 'kit_produto_id', 'kit_nome', 'kit_itens', 'bom_estrutura'];
 
 // ── as colunas que nascem dos itens ──
-t('as colunas dos itens são as seis (itens, BOM, composição, e as três do kit)', () => assert.deepEqual([...C.CAMPOS_DOS_ITENS_VENDIDOS].sort(), [...COLUNAS].sort()));
+t('as colunas dos itens são as sete (itens, BOM, composição, as três do kit e a foto da estrutura)', () => assert.deepEqual([...C.CAMPOS_DOS_ITENS_VENDIDOS].sort(), [...COLUNAS].sort()));
 t('cada coluna dos itens tem o seu vazio', () => { const v = C.vazioDosItensVendidos(); for (const c of C.CAMPOS_DOS_ITENS_VENDIDOS) assert.ok(c in v, c); assert.deepEqual(Object.keys(v).sort(), [...COLUNAS].sort()); });
 t('o vazio das listas é lista vazia e o do kit é nulo', () => {
   const v = C.vazioDosItensVendidos();
   for (const c of ['itens_vendidos', 'bom_itens', 'composicao_comercial']) assert.deepEqual(v[c], [], c);
-  for (const c of ['kit_produto_id', 'kit_nome', 'kit_itens']) assert.equal(v[c], null, c);
+  for (const c of ['kit_produto_id', 'kit_nome', 'kit_itens', 'bom_estrutura']) assert.equal(v[c], null, c);
 });
 t('o vazio é novo a cada chamada (as OPs do lote não dividem a mesma lista)', () => {
   const a = C.vazioDosItensVendidos(), b = C.vazioDosItensVendidos();

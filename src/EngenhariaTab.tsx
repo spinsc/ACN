@@ -14,6 +14,7 @@ import OplAnexosWidget from './OplAnexosWidget';
 import AgendaWidget from './AgendaWidget';
 import DesenvolvimentoPecasTab, { criarDemandaDesenvolvimento } from './DesenvolvimentoPecasTab';
 import ConfigEstruturaTela from './ConfigEstruturaTela';
+import { fotografarEstrutura } from './SinaisDaEstruturaDados';   // PCP 3.4
 import HorasTarefasTab from './HorasTarefasTab';
 import EngenhariaQuadroTela from './EngenhariaQuadroTela';   // 11/12/2026: aba Quadro (tudo o que a Engenharia tem para fazer, pedido da Engenharia)
 import { horasUteis } from './utils/horasUteis';
@@ -370,11 +371,13 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     const agora = new Date().toISOString();
     const inicio = opl.data_inicio_engenharia ? new Date(opl.data_inicio_engenharia) : null;
     const tempo = inicio ? Math.max(0, horasUteis(inicio, new Date()) - (Number(opl.tempo_pausado_horas) || 0)) : null;
+    const { fotos, erro: erroFoto } = await fotografarEstrutura([opl]);   // PCP 3.4: o que a estrutura pede agora, junto da lista
     const { error: erroBom } = await supabase.from('oples').update({
       status_geral: 'Em Espera PCP',
       status_bom: 'BOM Liberado',
       obs_liberacao_bom: obsBom,
       bom_itens: bom,
+      bom_estrutura: fotos.get(String(opl.id)) ?? null,
       data_liberacao_bom: agora,
       usuario_liberacao_bom: currentUser?.nome || null, bom_liberada_em: agora,   // 15/12/2026 (PCP 1.7)
       tempo_engenharia_horas: tempo,
@@ -383,6 +386,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     // 7.51: a gravação recusada seguia como se a BOM tivesse sido liberada: aviso ao PCP no WhatsApp, demandas de fabricação abertas e
     // a janela fechada com a OP ainda na Engenharia. Agora para aqui e a janela fica aberta com a BOM digitada.
     if (erroBom) { alert(`Não foi possível liberar a BOM da OP ${opl.opl}: ${erroBom.message}`); return; }
+    if (erroFoto) alert(`A BOM foi liberada, mas não foi possível guardar o que a estrutura do carro pede (${erroFoto}): se a estrutura mudar, esta OP não será avisada.`);
     logChange({ module: 'engenharia', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
       oldRow: { status_geral: opl.status_geral, status_bom: opl.status_bom, obs_liberacao_bom: opl.obs_liberacao_bom },
       newRow: { status_geral: 'Em Espera PCP', status_bom: 'BOM Liberado', obs_liberacao_bom: obsBom }, user: currentUser });
@@ -512,6 +516,8 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     try {
       // 7.51: para na primeira OP que não grava; histórico, WhatsApp e demandas de fabricação só valem para as que gravaram
       const liberadas = [];
+      const { fotos, erro: erroFoto } = await fotografarEstrutura(selecionados);   // PCP 3.4
+      if (erroFoto) alert(`Não foi possível ler a estrutura do carro (${erroFoto}): a BOM será liberada, mas se a estrutura mudar estas OPs não serão avisadas.`);
       for (const opl of selecionados) {
         const inicio = opl.data_inicio_engenharia ? new Date(opl.data_inicio_engenharia) : null;
         const tempo = inicio ? Math.max(0, horasUteis(inicio, new Date()) - (Number(opl.tempo_pausado_horas) || 0)) : 0;
@@ -520,6 +526,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
           status_bom: 'BOM Liberado',
           obs_liberacao_bom: recadoParaGravar(obsBomLote, recadosDiferentes, opl),
           bom_itens: bom,
+          bom_estrutura: fotos.get(String(opl.id)) ?? null,
           data_liberacao_bom: agora,
           usuario_liberacao_bom: currentUser?.nome || null, bom_liberada_em: agora,   // 15/12/2026 (PCP 1.7)
           tempo_engenharia_horas: tempo,

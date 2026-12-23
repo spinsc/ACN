@@ -23,6 +23,8 @@ import { categoriasDaDevolucao, pedeCategoria, registraDevolucao, erroDaDevoluca
 import { esperaCarroNaFabrica } from './ConferenciaDaProducao';
 import { ETAPA_KIT_PRONTO } from './PcpSeguro';
 import { avisarDaDevolucao } from './DevolucaoAviso';
+import { pedeItens, itensParaGravar, motivoComItens, type ItemDaDevolucao } from './DevolucaoItens';   // PCP 3.5 (23/12/2026): os itens apontados (opcional)
+import { ItensDaDevolucao } from './DevolucaoItensTela';
 import { partesDaAdaptacao } from './SeparacaoEnvio';
 import { FRASE_OP_MUDOU } from './AlmoxarifadoSeguro';
 import { mostrarAviso } from './Feedback';
@@ -58,12 +60,15 @@ type MudancaDaOp = Database['public']['Tables']['oples']['Update'];
 /** O que a tela mostra: `erro` (nada foi devolvido) ou `avisos` (devolveu, mas algo à parte não gravou: o registro da categoria, o histórico ou o aviso a quem recebe). */
 export type ResultadoDaDevolucao = { erro: string | null; avisos: string[] };
 
-export async function devolverOp({ opl, destino, motivo, categoria = null, setorOrigem, currentUser, semAviso = false }: { opl: Opl; destino: string; motivo?: string; categoria?: string | null; setorOrigem: string; currentUser: UsuarioLogado; semAviso?: boolean }): Promise<ResultadoDaDevolucao> {
+export async function devolverOp({ opl, destino, motivo, categoria = null, setorOrigem, currentUser, semAviso = false, itens = [] }: { opl: Opl; destino: string; motivo?: string; categoria?: string | null; setorOrigem: string; currentUser: UsuarioLogado; semAviso?: boolean; itens?: ItemDaDevolucao[] }): Promise<ResultadoDaDevolucao> {
   const d = DESTINOS_DEVOLUCAO[destino];
   const agora = new Date().toISOString();
   const erroDaTela = erroDaDevolucao({ setorOrigem, destino, categoria, motivo });
   if (erroDaTela) return { erro: erroDaTela, avisos: [] };
-  const texto = textoDaDevolucao(categoria, motivo);
+  // 3.5: os itens que a pessoa apontou (só nas categorias que falam de item, e só quando a OP volta ao PCP) vão na coluna própria e, ao lado do motivo, ao histórico, ao motivo da OP e ao aviso
+  const itensApontados = pedeItens(destino, categoria) ? itensParaGravar(itens) : null;
+  const motivoDito = motivoComItens(motivo, itensApontados);
+  const texto = textoDaDevolucao(categoria, motivoDito);
   const avisos: string[] = [];
   // 4.2: "o carro não chegou" não refaz nada; vale só para a OP que ainda não começou
   const kitPronto = voltaComKitPronto(destino, categoria);
@@ -104,13 +109,13 @@ export async function devolverOp({ opl, destino, motivo, categoria = null, setor
   if (erroLog) avisos.push(`O histórico da OP não recebeu a linha da devolução (${erroLog.message}).`);
   if (registraDevolucao(setorOrigem, destino) && (destino === 'pcp' || destino === 'comercial')) {
     const { error: erroReg } = await supabase.from('op_devolucoes').insert([{
-      opl_id: opl.id, opl: String(opl.opl), origem: setorOrigem, destino, categoria: categoria || null, motivo: String(motivo || '').trim(),
+      opl_id: opl.id, opl: String(opl.opl), origem: setorOrigem, destino, categoria: categoria || null, motivo: String(motivo || '').trim(), itens: itensApontados,
       veiculo_id: opl.veiculo_id || null, veiculo: String(opl.modelo || opl.veiculo || '').trim() || null, criado_por_nome: currentUser?.nome || null,
     }]);
     if (erroReg) avisos.push(`A categoria não foi registrada (${erroReg.message}): o PCP pode não ver o "Devolvida N×" desta vez.`);
     // 2.6: a devolução em lote avisa UMA vez no fim (`avisarDevolucaoDoLote`), não uma menção por unidade
     if (!semAviso) {
-      const aviso = await avisarDaDevolucao({ op: opl, destino, setorOrigem, categoria, motivo: String(motivo || '').trim(), usuario: currentUser });
+      const aviso = await avisarDaDevolucao({ op: opl, destino, setorOrigem, categoria, motivo: motivoDito, usuario: currentUser });
       if (aviso.erro) avisos.push(`A OP foi devolvida, mas o aviso a quem recebe não saiu: ${aviso.erro}`);
       else if (aviso.semHistorico) avisos.push(`O aviso saiu, mas o andamento da OP não foi gravado (${aviso.semHistorico}).`);
     }
@@ -131,6 +136,7 @@ export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], curren
   const [destino, setDestino] = useState(destinos[0]);
   const [motivo, setMotivo] = useState('');
   const [categoria, setCategoria] = useState('');
+  const [itens, setItens] = useState<ItemDaDevolucao[]>([]);
   const [salvando, setSalvando] = useState(false);
   const categorias = categoriasDaDevolucao(opl.status_geral, esperaCarroNaFabrica(opl), setorOrigem, destino);
   const kitPronto = voltaComKitPronto(destino, categoria);
@@ -140,7 +146,7 @@ export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], curren
     if (erroDaTela) { alert(erroDaTela); return; }
     if (await barradaPorPausa([opl])) return;
     setSalvando(true);
-    const r = await devolverOp({ opl, destino, motivo: motivo.trim(), categoria: categoria || null, setorOrigem, currentUser });
+    const r = await devolverOp({ opl, destino, motivo: motivo.trim(), categoria: categoria || null, setorOrigem, currentUser, itens });
     setSalvando(false);
     if (r.erro) { alert(/^Não foi possível/.test(r.erro) ? r.erro : 'Não foi possível devolver: ' + r.erro); return; }
     if (r.avisos.length) mostrarAviso(r.avisos.join('\n'), 'erro');   // devolveu, mas algo à parte não gravou: fica na tela, vermelho
@@ -161,7 +167,7 @@ export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], curren
               const sel = destino === k;
               return (
                 <label key={k} className={'acn-dvo-opcao' + (sel ? ' sel' : '')}>
-                  <input type="radio" name="destino-devolucao" checked={sel} onChange={() => { setDestino(k); setCategoria(''); }} />
+                  <input type="radio" name="destino-devolucao" checked={sel} onChange={() => { setDestino(k); setCategoria(''); setItens([]); }} />
                   <span>
                     <strong>{k === 'pcp' && kitPronto ? 'PCP — esperar o carro' : d.rotulo}</strong>
                     <div className="acn-ajuda">{k === 'comercial' && setorOrigem === 'Telecom' ? 'OP de rádio que nasceu direto no Telecom e está com dado errado (itens vendidos, cliente, prazo). Volta ao Comercial corrigir; ao reenviar, volta direto para o Telecom, sem passar pelo PCP.' : k === 'pcp' && kitPronto ? 'A lista e o kit continuam como estão: a OP volta ao PCP com o kit pronto e ele libera a produção quando o carro chegar. O PCP é avisado.' : d.ajuda}</div>
@@ -173,12 +179,13 @@ export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], curren
           {pedeCategoria(setorOrigem, destino) && (
             <>
               <label className="acn-label" htmlFor="dvo-categoria">Categoria *</label>
-              <select id="dvo-categoria" className="acn-input" value={categoria} onChange={e => setCategoria(e.target.value)}>
+              <select id="dvo-categoria" className="acn-input" value={categoria} onChange={e => { setCategoria(e.target.value); setItens([]); }}>
                 <option value="">Escolha…</option>
                 {categorias.map(c => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
               </select>
             </>
           )}
+          {pedeItens(destino, categoria) && <ItensDaDevolucao bom={opl.bom_itens} itens={itens} onChange={setItens} />}
           <label className="acn-label">Motivo / problema identificado *</label>
           <textarea className="acn-input acn-dvo-motivo" rows={3} autoFocus value={motivo} onChange={e => setMotivo(e.target.value)} aria-label="Motivo da devolução"
             placeholder="Ex.: serial errado na unidade /02" />

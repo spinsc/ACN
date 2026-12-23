@@ -33,6 +33,9 @@ import type { Database } from './banco/tipos.desenvolvimento';
 import type { Trecho } from './HorarioDemanda';
 import { hojeISO } from './Interface';
 import { avisarPcpDaEntrega, lerPessoasDaEngenharia } from './PedidoDevAvisos';
+import { fraseDaListaNaEntrega } from './PedidoDevRegras';   // PCP 3.4
+import { lerSinaisDaEstrutura, esquecerSinaisDaEstrutura } from './SinaisDaEstruturaDados';
+import type { OpDoSinal } from './SinaisDaEstrutura';
 
 const SITUACAO: Record<string, { rotulo: string; familia: Familia }> = {
   pendente: { rotulo: 'Pendente', familia: 'atencao' },
@@ -171,12 +174,22 @@ export default function PedidoDoPcp({ demanda, onAtualizado, currentUser }: Livr
     const frescos = await atualizarItem(i, { situacao: 'entregue', entregue_em: t.toISOString(), entregue_por_nome: currentUser?.nome || null, data_fim: t.toISOString(), ...(i.data_inicio ? { trechos: fecharTrecho(i, t) } : {}) });
     if (frescos) await avisarEntrega(i, frescos);
   };
+  const listaNaEntrega = async (): Promise<string> => {
+    const ids = ((demanda.opl_ids || []).length ? demanda.opl_ids : [demanda.opl_id]).filter(Boolean);
+    const { data, error } = await supabase.from('oples').select('id,opl,veiculo_id,tipo_projeto,itens_vendidos,bom_itens,bom_estrutura').in('id', ids).not('bom_estrutura', 'is', null);
+    if (error) return fraseDaListaNaEntrega([], true);
+    esquecerSinaisDaEstrutura();
+    const { sinais, erro: erroSinal } = await lerSinaisDaEstrutura((data || []) as OpDoSinal[]);
+    if (erroSinal) return fraseDaListaNaEntrega([], true);
+    return fraseDaListaNaEntrega((data || []).flatMap((o) => { const mudou = sinais.get(String(o.id))?.mudou; return mudou ? [{ opl: String(o.opl), mudou }] : []; }));
+  };
   // 3.3: a cada item entregue o PCP é avisado (abre a OP)
   const avisarEntrega = async (i: ItemDoPedido, frescos: ItemDoPedido[]) => {
     const validos = frescos.filter(x => x.situacao !== 'cancelado');
     const { data: op, error } = await supabase.from('oples').select('id,opl,cliente_nome').eq('id', demanda.opl_id).maybeSingle();
     if (error || !op) { alert('O item foi entregue, mas o aviso ao PCP não saiu: não consegui ler a OP' + (error ? ` (${error.message})` : '') + '.'); return; }
-    const falhou = await avisarPcpDaEntrega({ op: op as Opl, item: String(i.descricao || ''), entregues: validos.filter(x => x.situacao === 'entregue').length, total: validos.length, usuario: currentUser });
+    // 3.4: a estrutura que a Engenharia cadastrou para entregar pode deixar a lista já montada desatualizada; o aviso ao PCP diz o quê
+    const falhou = await avisarPcpDaEntrega({ op: op as Opl, item: String(i.descricao || ''), entregues: validos.filter(x => x.situacao === 'entregue').length, total: validos.length, usuario: currentUser, lista: await listaNaEntrega() });
     if (falhou) alert('O item foi entregue, mas o aviso ao PCP não saiu: ' + falhou);
   };
   const cancelar = async (i: ItemDoPedido) => {

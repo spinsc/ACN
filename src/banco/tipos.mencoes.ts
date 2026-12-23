@@ -1776,6 +1776,7 @@ export type Database = {
           atualizado_por: string | null
           bom: string | null
           bom_especificacao: string | null
+          bom_estrutura: any
           bom_itens: any
           bom_liberada_em: string | null
           bom_liberado: boolean | null
@@ -2072,6 +2073,7 @@ export type Database = {
           atualizado_por?: string | null
           bom?: string | null
           bom_especificacao?: string | null
+          bom_estrutura?: any
           bom_itens?: any
           bom_liberada_em?: string | null
           bom_liberado?: boolean | null
@@ -2355,6 +2357,7 @@ export type Database = {
           atualizado_por?: string | null
           bom?: string | null
           bom_especificacao?: string | null
+          bom_estrutura?: any
           bom_itens?: any
           bom_liberada_em?: string | null
           bom_liberado?: boolean | null

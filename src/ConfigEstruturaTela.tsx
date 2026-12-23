@@ -39,11 +39,12 @@ import { SelectBusca, Botao, Selo, Faixa } from './Interface';
 import Icone from './Icone';
 import { mdiPuzzleOutline, mdiLockOutline, mdiHelpCircleOutline, mdiChevronRight, mdiChevronDown, mdiAlertOutline, mdiClose, mdiPlus, mdiPencilOutline, mdiContentCopy, mdiTrashCanOutline } from '@mdi/js';
 import { SelectVeiculo } from './VeiculoCadastro';
-import { perguntasDoItem, perguntasDaOp, materiaisDoVeiculo, itensAtivosDoCatalogo, regrasDoVeiculo, todasAsPerguntas, copiarRegras, ehQuantidade, copiarEstruturaDeItem, resumoDaCopia, registrarNaEstrutura, ondeOItemEUsado, fraseDeOndeOItemEUsado, resumoDoMaterialPorItem, perguntasQueMultiplicamNoVeiculo } from './ConfigEstrutura';
+import { perguntasDoItem, perguntasDaOp, materiaisDoVeiculo, itensAtivosDoCatalogo, regrasDoVeiculo, todasAsPerguntas, copiarRegras, ehQuantidade, copiarEstruturaDeItem, resumoDaCopia, registrarNaEstrutura, ondeOItemEUsado, fraseDeOndeOItemEUsado, resumoDoMaterialPorItem, perguntasQueMultiplicamNoVeiculo, EVENTO_ESTRUTURA_MUDOU } from './ConfigEstrutura';
 import { coberturaDoVeiculo, perguntasSemRegra, lerUsoDasRespostas, usosDaResposta, type UsoDasRespostas, oQueApagarRespostaLeva, oQueApagarPerguntaLeva, fraseDoQueLeva } from './CoberturaDaEstrutura';
 import { EditorDeItens, EditorDeTiposDeVeiculo, rotuloDosTiposDeVeiculo, FraseDaRegra, CoberturaDasRegras, SimuladorDaEstrutura, rotuloDoItem } from './ConfigEstruturaPecas';
 import { ehAdminOuGerente } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
+import { lerOpsAfetadas } from './OpsAfetadas';   // PCP 3.4
 import type { PerguntaE, RegraE, MaterialE, ItemE } from './EstruturaDominio';
 
 function useItens() {
@@ -150,6 +151,23 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
     if (meu === loteMatPorItem.current) setMatPorItem({ falha: e?.message || 'falha ao ler' }); }
   };
   // do resumo do veículo para o item: escolhe o item e leva a tela até o quadro dele
+  // PCP 3.4 (18/12/2026): depois de uma mudança (ou de várias seguidas), diz quais OPs ficaram com a lista de material desatualizada e onde estão.
+  // Aviso vermelho que fica na tela até fechar; o que está escolhido (carro e item) limita a leitura às OPs que a mudança alcança.
+  const escolhido = useRef({ veiculoId: '', itemId: '' });
+  escolhido.current = { veiculoId: veiculo.id, itemId };
+  useEffect(() => {
+    let espera: ReturnType<typeof setTimeout> | undefined;
+    const conferir = () => {
+      clearTimeout(espera);
+      espera = setTimeout(async () => {
+        const r = await lerOpsAfetadas(escolhido.current);
+        if (r.erro) mostrarAviso(`Não foi possível conferir se a mudança deixou alguma lista de material desatualizada: ${r.erro}`, 'erro');
+        else if (r.texto) mostrarAviso(r.texto, 'erro');
+      }, 2500);
+    };
+    window.addEventListener(EVENTO_ESTRUTURA_MUDOU, conferir);
+    return () => { window.removeEventListener(EVENTO_ESTRUTURA_MUDOU, conferir); clearTimeout(espera); };
+  }, []);
   const abrirItem = (id: string) => { setItemId(id); setTimeout(() => document.getElementById('acn-cet-item')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); };
   useEffect(() => { recPerguntasOp(); recPerguntasTodas(); recUso(); }, []);
   // aberta pelo atalho da Engenharia (veículo já escolhido): o seletor só sabe o id, então o nome vem de uma leitura — é ele que aparece em "Regras de …" e na cópia de regras

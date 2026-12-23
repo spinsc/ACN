@@ -3,8 +3,9 @@
 import { ehTipoRadio } from './RadioSemVeiculo';
 import { TIPO_VENDA_ENVIO } from './FluxoEntrega';
 
-export type OpDoSinal = { id?: unknown; veiculo_id?: string | null; tipo_projeto?: string | null; itens_vendidos?: unknown };
-export type Sinal = { semVeiculo: boolean; semEstrutura: boolean; nunca: number; perguntas: number; semRegra: number };
+export type OpDoSinal = { id?: unknown; veiculo_id?: string | null; tipo_projeto?: string | null; itens_vendidos?: unknown; bom_itens?: unknown; bom_estrutura?: unknown };
+/** `mudou` (3.4): o que a estrutura passou a pedir depois que a lista foi montada ("sai …; entra …"). */
+export type Sinal = { semVeiculo: boolean; semEstrutura: boolean; nunca: number; perguntas: number; semRegra: number; mudou?: string };
 
 type ItemVendido = { item_id?: string | null; nome?: string | null; quantidade?: unknown; sem_estrutura?: boolean | null };
 
@@ -28,12 +29,13 @@ export function sinalDaBase(base: { aplicavel: boolean; temConjunto?: boolean; s
   return { semVeiculo: false, semEstrutura, nunca: semEstrutura ? 0 : calculado.nunca, perguntas: calculado.pendentes, semRegra: calculado.semRegra };
 }
 
-export type TextoDoSinal = { texto: string; grave: boolean };
+export type TextoDoSinal = { texto: string; grave: boolean; detalhe?: string };
 
 /** O que a linha diz. Grave (vermelho) = o material não vai sair sozinho; o resto é atenção. */
 export function textosDoSinal(s: Sinal | null | undefined): TextoDoSinal[] {
   if (!s) return [];
   const t: TextoDoSinal[] = [];
+  if (s.mudou) t.push({ texto: 'BOM defasada', grave: true, detalhe: `A estrutura mudou depois que a lista foi montada: ${s.mudou}. Abra Configurar OP para ajustar.` });
   if (s.semVeiculo) t.push({ texto: 'sem veículo do catálogo', grave: true });
   if (s.semEstrutura) t.push({ texto: 'sem estrutura neste carro', grave: true });
   if (s.nunca) t.push({ texto: s.nunca === 1 ? '1 item nunca adaptado' : `${s.nunca} itens nunca adaptados`, grave: true });

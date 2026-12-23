@@ -28,6 +28,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
 import type { DiferencaDeMaterial } from './CalculoDaEstrutura';
+import { mudancaDesdeAFoto } from './BomDefasada';
 import { conferirBomComEstrutura, type LinhaDaEstrutura, type SituacaoDaEstrutura } from './FaltasDaBom';   // Onda 2 do PCP (16/12/2026)
 import type { ReactNode } from 'react';
 
@@ -63,6 +64,7 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
   // etapa 4 (15/10/2026): o material da primeira conta desta janela — o que a BOM em edição representa. `onAjustarBom(diferenca, nomeDoConjunto)` aplica na BOM
   // da janela só o que mudou depois que uma resposta foi trocada (quem abre o painel dentro de um editor de BOM passa esse retorno).
   const linhasBase = useRef<Livre[] | null>(null);
+  const [fotoAplicada, setFotoAplicada] = useState(false);   // PCP 3.4: depois do clique a caixa da estrutura que mudou some
   const [responder, setResponder] = useState(false);
   const [tick, setTick] = useState(0);   // sobe quando as respostas mudam, para o painel recalcular o material
 
@@ -141,9 +143,35 @@ export function PainelConferenciaEstrutura({ opl, onUsar = undefined, currentUse
   const idsConj: string[] = (e.conj || []).map((c: { id: unknown }) => String(c.id));
   const conf = bomAtual && e.linhas?.length ? conferirBomComEstrutura(bomAtual, e.linhas, idsConj, e.vendidosIds || []) : null;
   const conjNaBom = !!bomAtual?.some((l) => idsConj.includes(String(l.item_id)));
+  // PCP 3.4 (18/12/2026): o que a estrutura passou a pedir depois que a lista gravada na OP foi montada (a foto), e a lista ainda não acompanhou
+  const mudouDepois = !fotoAplicada && linhasBase.current ? mudancaDesdeAFoto(opl.bom_estrutura, linhasBase.current, bomAtual ?? opl.bom_itens) : [];
 
   return (
     <div className="acn-aep">
+      {mudouDepois.length > 0 && (
+        <Caixa tom="erro">
+          <div data-teste="estrutura-mudou">
+            <b><Icone path={mdiAlertOutline} size={14} /> A estrutura mudou depois que esta lista foi montada.</b>
+            <div className="acn-aep-sub">
+              {mudouDepois.map((d) => (
+                <div key={`${d.pai_item_id || ''}|${d.item_id || d.nome}`} className="acn-aep-linha">
+                  • {d.delta < 0 ? 'sai' : 'entra'} {fmt(Math.abs(d.delta))} {d.unidade || 'UN'} — {d.codigo ? d.codigo + ' ' : ''}{d.nome}
+                </div>
+              ))}
+            </div>
+            {onAjustarBom ? (
+              <>
+                <div className="acn-aep-nota">Aplicar tira da lista o que saiu e põe o que entrou e ainda não está nela. O resto, inclusive o que foi ajustado à mão, não muda.</div>
+                <div className="acn-aep-acoes">
+                  <Botao pequeno variante="primario" data-acn-altera data-teste="aplicar-estrutura" onClick={() => { onAjustarBom(mudouDepois, e.conj?.[0]?.nome); setFotoAplicada(true); }}>Aplicar na BOM</Botao>
+                </div>
+              </>
+            ) : (
+              <div className="acn-aep-nota">{textoDaDiferenca(mudouDepois)}. Ajuste a lista à mão.</div>
+            )}
+          </div>
+        </Caixa>
+      )}
       {/* etapa 4: uma resposta foi trocada e o material mudou — "sai este, entra aquele". Só entra na BOM com o clique de quem está configurando. */}
       {e.mudou?.length > 0 && (
         <Caixa tom="atencao">

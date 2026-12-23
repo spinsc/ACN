@@ -468,6 +468,8 @@ export async function copiarEstruturaDeItem({ origemId, destinoId, opcoes, curre
   };
 }
 
+export const EVENTO_ESTRUTURA_MUDOU = 'acn:estrutura-mudou';
+
 // ── Histórico da estrutura (16/10/2026, Fase 2) ──────────────────────────────
 //
 // Antes, ninguém sabia quem mudou uma regra, uma pergunta ou o material de um carro — e uma OP que saiu com o chicote errado não tinha de onde tirar o motivo.
@@ -476,6 +478,8 @@ export async function copiarEstruturaDeItem({ origemId, destinoId, opcoes, curre
 export async function registrarNaEstrutura(currentUser: UsuarioLogado, { entidade, id, acao, descricao, antes, depois, formatadores, detalhes }: {
   entidade: string; id: string; acao: 'CREATE' | 'UPDATE' | 'DELETE'; descricao: string; antes?: ItemE | null; depois?: ItemE | null; formatadores?: ItemE; detalhes?: ItemE;
 }) {
+  // PCP 3.4: toda mudança passa por aqui; a tela confere quais OPs ficaram com a lista desatualizada
+  if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENTO_ESTRUTURA_MUDOU));
   try {
     await logChange({
       module: 'estrutura', entityType: entidade, entityId: id, changeType: acao, oldRow: antes, newRow: depois,

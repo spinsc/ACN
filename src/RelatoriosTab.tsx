@@ -20,6 +20,7 @@ import { STATUS_AGUARDANDO_LIBERACAO_COMERCIAL } from './FluxoEntrega';
 import { lerDepartamentos, anexarDepartamentos, departamentosTexto, departamentoPrincipal } from './RhDepartamentos';
 import CustoMaoDeObraTela from './CustoMaoDeObraTela';
 import DevolucoesPorVeiculoTela from './DevolucoesPorVeiculoTela';
+import BomCertaDePrimeiraTela from './BomCertaDePrimeiraTela';   // PCP 3.5 (23/12/2026)
 import { temAbaDe } from './ViagemFluxo';
 import { podeVerValores } from './utils/permissoes';
 import { lerEntregasDosPedidos, entregasDoPedido, estaAtrasada, esperadoDaEntrega, itensComPosicao, chaveDaEntrega } from './ComprasEntregas';
@@ -1862,6 +1863,7 @@ export default function RelatoriosTab({ currentUser }: { currentUser: UsuarioLog
     {id:'markup',     label:'Markup Vendedor'},
     {id:'dossie',     label:'Dossiê da OP'},
     {id:'devolucoes', label:'Devoluções'},   // Onda 2 do Almoxarifado (15/12/2026): onde a OP volta ao PCP, por veículo e categoria
+    {id:'bomcerta',   label:'BOM certa'},   // PCP 3.5 (23/12/2026): de cada 100 OPs liberadas, quantas não voltam ao PCP; por mês, veículo e item
     // Custo da mão de obra (pedido do diretor em 13/11/2026): lê salário e valor dos serviços do RH, então só aparece para quem tem a aba RH e pode ver valores.
     ...(temAbaDe(currentUser, 'rh') && podeVerValores(currentUser) ? [{id:'custohora', label:'Custo da mão de obra'}] : []),
   ];
@@ -1887,6 +1889,7 @@ export default function RelatoriosTab({ currentUser }: { currentUser: UsuarioLog
       {aba==='markup'      && <RelMarkupVendedor />}
       {aba==='dossie'      && <RelDossieOp />}
       {aba==='devolucoes'  && <DevolucoesPorVeiculoTela />}
+      {aba==='bomcerta'    && <BomCertaDePrimeiraTela />}
       {aba==='custohora'   && ABAS.some(a => a.id === 'custohora') && <CustoMaoDeObraTela />}
     </div>
   );

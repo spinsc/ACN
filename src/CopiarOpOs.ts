@@ -40,7 +40,7 @@ export const CAMPOS_COPIADOS_DA_OP = [
   'observacoes_comercial', 'observacoes_atencao', 'resumo_servicos', 'especificacoes', 'bom_especificacao',
   'servico_terceiro', 'tipo_servico_terceiro', 'tipos_servico_terceiro', 'obs_servico_terceiro',
   // o que foi vendido e a configuração (a lista de material já montada; as respostas sobre o carro vão em outra tabela)
-  'itens_vendidos', 'bom_itens', 'composicao_comercial', 'kit_produto_id', 'kit_nome', 'kit_itens',
+  'itens_vendidos', 'bom_itens', 'bom_estrutura', 'composicao_comercial', 'kit_produto_id', 'kit_nome', 'kit_itens',
   // o veículo do catálogo (o modelo), nunca o carro individual
   'veiculo_id', 'modelo', 'veiculo',
 ];
