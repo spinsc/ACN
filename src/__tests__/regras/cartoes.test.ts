@@ -78,7 +78,7 @@ describe('fechar a fatura', () => {
 
 describe('a fatura do mês', () => {
   const lanc = (x: Partial<LancamentoDoCartao>): LancamentoDoCartao => ({
-    id: 'a', pedido_id: '', numero_pedido: '', pedido_fora: false, estorno: false, descricao: '', fornecedor: '', cartao_id: 'c1', mercado_livre: false, parcelas: 2, dia_compra: '2026-12-01', empresa: 'ACN', empresa_compra: 'ACN',
+    id: 'a', pedido_id: '', numero_pedido: '', pedido_fora: false, estorno: false, descricao: '', fornecedor: '', cartao_id: 'c1', mercado_livre: false, parcelas: 2, dia_compra: '2026-12-01', empresa: 'ACN', empresa_compra: 'ACN', conta_fixa_id: '',
     valor: 100.01, parcelas_valores: [50.01, 50], faturas: parcelasDaCompra('2026-12-01', 10, 17, 2), ...x,
   });
   it('soma por cartão só as parcelas do mês; o que não tem valor é contado à parte', () => {

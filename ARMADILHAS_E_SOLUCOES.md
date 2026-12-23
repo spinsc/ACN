@@ -2,6 +2,22 @@
 
 Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** Entrada nova só para bug **não trivial** que apareceu e foi corrigido (a skill `encerrar-sessao` pede isso ao fim da sessão). Formato fixo: `### [dia/mês/ano] Título curto`, depois **Sintoma**, **Causa Raiz** e **Regra de Prevenção**. A mais nova fica em cima. Só fato conferido: o que não foi testado diz que não foi.
 
+### [23/12/2026] Função do banco com variável de mesmo nome do apelido de uma tabela
+
+**Sintoma (achado na revisão do SQL antes de aplicar; não chegou ao banco):** a função que grava a conta fixa tem uma consulta com a tabela apelidada de `k` (cartão), e a variável nova que escrevi para o cartão também se chamava `k`. No plpgsql o nome da variável ganha do apelido dentro da expressão: a consulta passaria a ler a variável em vez da coluna, ou o banco recusaria com "ambiguous", e só o teste do banco pegaria.
+
+**Causa Raiz:** variável de função e apelido de tabela dividem o mesmo espaço de nomes; a função existente já usava `k` como apelido e eu não a reli inteira antes de acrescentar a variável.
+
+**Regra de Prevenção:** variável de função plpgsql leva sempre o prefixo `v_` (`v_k`, `v_mes`), nunca uma letra solta, e antes de acrescentar variável a uma função que já existe leia os apelidos que ela usa. Função refeita a partir do texto de outra migração: confira o corpo vivo (`pg_get_functiondef`) e rode o `_teste.sql` antes de aplicar (aqui os 45 testes passaram depois do renome).
+
+### [23/12/2026] Crase dentro de aspas duplas do Bash executa o que está entre elas
+
+**Sintoma:** um `node -e "..."` com texto para o `CLAUDE.md` que citava nomes de função entre crases (Markdown) saiu com os nomes faltando; o Bash tentou rodar cada nome e cada caminho como comando (`command not found`, e até `syntax error` ao tentar ler um `.sql` e um `.ts` como script). Nada foi executado de fato, mas o `CLAUDE.md` ficou com texto cortado e teve de ser restaurado.
+
+**Causa Raiz:** em aspas duplas o Bash faz substituição de comando em tudo que está entre crases. O texto de documentação tem crases o tempo todo.
+
+**Regra de Prevenção:** texto com crases, `$` ou barras (Markdown, SQL, regex) nunca vai dentro de `node -e "..."` nem de heredoc: grave um arquivo `.cjs` no scratchpad com o editor de arquivos e rode `node arquivo.cjs`. Esse arquivo também falha cedo se a âncora não for única (`split(a).length !== 2`), o que evita duplicar texto. **Um script de várias edições que falha no meio deixa as primeiras gravadas:** confira `git status` antes de repetir.
+
 ### [18/12/2026] O painel da estrutura comparava um grupo do lote com o outro (e o teste passava mesmo assim)
 
 **Sintoma:** na Configurar em lote com grupos diferentes (PCP 2.6, publicado), ao passar ao segundo grupo aparecia "As respostas mudaram" sem ninguém ter mudado resposta; o botão "Aplicar na BOM" tiraria e poria material do primeiro grupo na lista do segundo.

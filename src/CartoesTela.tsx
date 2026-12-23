@@ -10,9 +10,10 @@ import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { podeCuidarDosCartoes, podeVerValores } from './utils/permissoes';
 import {
   faturasDoMes, mesesComFatura, nomeDoMes, nomeDoCartao, entreEmpresas, erroDoCartao, erroDoPagamento, formVazio, chaveDaFatura, motivoQueNaoFecha,
-  type Cartao, type FormDoCartao, type FormDoPagamento, type LancamentoDoCartao, type TituloDaFatura, type Fatura,
+  formDoEstornoDaCompra, type Cartao, type FormDoCartao, type FormDoPagamento, type LancamentoDoCartao, type TituloDaFatura, type Fatura, type EstornoEsperado, type FormDoEstorno,
 } from './CartoesRegras';
-import { lerCartoes, lerLancamentosDoCartao, salvarCartao, mudarAtivoDoCartao, gravarGastoNoCartao, cancelarPagamento, lerTitulosDasFaturas, fecharFatura } from './CartoesDados';
+import { lerCartoes, lerLancamentosDoCartao, salvarCartao, mudarAtivoDoCartao, gravarGastoNoCartao, cancelarPagamento, lerTitulosDasFaturas, fecharFatura, lerEstornos } from './CartoesDados';
+import { EstornosEsperados, JanelaDoValorDaLinha } from './CartoesEstornoTela';
 import { CamposDoPagamento, JanelaDoCartao, dinheiroBR } from './CartoesPecas';
 import { CamposDoRateio } from './ContasAPagarAvulsoTela';
 import { lerApoioDaConta, type ApoioDaConta } from './ContasAPagarAvulsoDados';
@@ -34,6 +35,10 @@ export default function CartoesTela({ currentUser }: { currentUser: UsuarioLogad
   const [titulos, setTitulos] = useState<Map<string, TituloDaFatura>>(new Map());
   const [erroTitulos, setErroTitulos] = useState('');
   const [fechando, setFechando] = useState('');
+  const [estornos, setEstornos] = useState<EstornoEsperado[] | null>(null);
+  const [erroEstornos, setErroEstornos] = useState('');
+  const [estornoDaCompra, setEstornoDaCompra] = useState<FormDoEstorno | null>(null);
+  const [valorDaLinha, setValorDaLinha] = useState<LancamentoDoCartao | null>(null);
   const [mes, setMes] = useFiltroNoEndereco({ tela: 'financeiro', aba: 'cartoes', chave: 'fatura', padrao: hoje.slice(0, 7) + '-01', validar: v => /^\d{4}-\d{2}-01$/.test(v) });
   const [empresa, setEmpresa] = useFiltroNoEndereco({ tela: 'financeiro', aba: 'cartoes', chave: 'empresa', padrao: 'todas', validar: filtroDeEmpresaValido });
   const cuida = podeCuidarDosCartoes(currentUser);
@@ -41,15 +46,18 @@ export default function CartoesTela({ currentUser }: { currentUser: UsuarioLogad
 
   const ler = useCallback(async () => {
     setLendo(true);
-    const [c, l, t] = await Promise.all([lerCartoes(), lerLancamentosDoCartao(), lerTitulosDasFaturas()]);
+    const [c, l, t, es] = await Promise.all([lerCartoes(), lerLancamentosDoCartao(), lerTitulosDasFaturas(), cuida && ver ? lerEstornos() : Promise.resolve({ estornos: [] as EstornoEsperado[], erro: '' })]);
     setLendo(false);
+    setErroEstornos(es.erro);
+    if (!es.erro) setEstornos(es.estornos);
     setErro(c.erro || l.erro);
     setErroTitulos(t.erro);
     if (!t.erro) setTitulos(t.titulos);
     if (!c.erro) setCartoes(c.cartoes);
     if (!l.erro) setLancamentos(l.lancamentos);
-  }, []);
+  }, [cuida, ver]);
   useEffect(() => { void ler(); }, [ler]);
+  const consumirEstornoDaCompra = useCallback(() => setEstornoDaCompra(null), []);
 
   const daEmpresa = (lancamentos || []).filter(l => passaNoFiltroDeEmpresa(l.empresa, empresa as FiltroDeEmpresa));
   const faturas = faturasDoMes(daEmpresa, mes);
@@ -57,6 +65,7 @@ export default function CartoesTela({ currentUser }: { currentUser: UsuarioLogad
   const meses = [...new Set([...mesesComFatura(lancamentos || [], hoje), mes])].sort();
   const cartaoDe = (id: string) => cartoes.find(c => c.id === id);
   const total = faturas.reduce((s, f) => s + Math.round(f.total * 100), 0) / 100;
+  const ligadoAoEstorno = new Map((estornos || []).filter(e => e.situacao === 'recebido' && e.credito_id).map(e => [e.credito_id, e.numero]));
 
   const tirar = async (l: LancamentoDoCartao) => {
     const motivo = await pedirTexto(`Tirar "${l.descricao || l.fornecedor}" do cartão?\n\nEscreva o motivo:`);
@@ -70,7 +79,7 @@ export default function CartoesTela({ currentUser }: { currentUser: UsuarioLogad
   const fechar = async (f: Fatura) => {
     const c = cartaoDe(f.cartao_id);
     if (!c || fechando) return;
-    if (!await confirmar(`Fechar a fatura de ${nomeDoMes(f.fatura_mes)} do cartão ${nomeDoCartao(c)}?\n\nNasce um título de ${dinheiroBR(f.total)} nas Contas a pagar, com vencimento em ${diaBR(f.vencimento)}. Confira antes com o PDF do banco: depois as linhas não mudam.`)) return;
+    if (!await confirmar(`Fechar a fatura de ${nomeDoMes(f.fatura_mes)} do cartão ${nomeDoCartao(c)}?\n\nNasce um título de ${dinheiroBR(f.total)} nas Contas a pagar, com vencimento em ${diaBR(f.vencimento)}. ${f.itens.some(i => i.lancamento.conta_fixa_id) ? `\n\nHá ${f.itens.filter(i => i.lancamento.conta_fixa_id).length} linha(s) de assinatura com o valor combinado: se o banco cobrou outro, use Corrigir valor antes de fechar.\n\n` : ''}Confira antes com o PDF do banco: depois as linhas não mudam.`)) return;
     setFechando(f.cartao_id);
     const r = await fecharFatura(f.cartao_id, f.fatura_mes, currentUser);
     setFechando('');
@@ -130,11 +139,19 @@ export default function CartoesTela({ currentUser }: { currentUser: UsuarioLogad
                       {ver && <td className="acn-fcad-num">{dinheiroBR(i.valor)}</td>}
                       <td>
                         {i.lancamento.estorno && <Selo familia="ok" ponto={false}>Estorno</Selo>}{' '}
+                        {i.lancamento.conta_fixa_id && <Selo familia="info" ponto={false} title="Linha que a assinatura gerou sozinha, com o valor combinado: confira com o PDF do banco ao fechar a fatura.">Assinatura</Selo>}{' '}
+                        {ligadoAoEstorno.get(i.lancamento.id) && <Selo familia="ok" ponto={false}>veio de {ligadoAoEstorno.get(i.lancamento.id)}</Selo>}{' '}
                         {i.lancamento.pedido_fora && <Selo familia="erro" ponto={false}>o pedido não está mais como comprado</Selo>}{' '}
                         {i.lancamento.mercado_livre && <Selo familia="info" ponto={false}>Mercado Livre</Selo>}{' '}
                         {entreEmpresas(i.lancamento.empresa, i.lancamento.empresa_compra) && <Selo familia="erro" ponto={false}>comprou a {i.lancamento.empresa_compra}</Selo>}
                       </td>
-                      <td>{(!i.lancamento.pedido_id || i.lancamento.pedido_fora) && cuida && !titulo ? <Botao pequeno onClick={() => void tirar(i.lancamento)}>Tirar</Botao> : <span className="acn-fraco">{titulo ? 'fatura fechada' : 'pelo pedido'}</span>}</td>
+                      <td>
+                        <div className="acn-fcad-acoes">
+                          {cuida && ver && !titulo && i.lancamento.conta_fixa_id && <Botao pequeno onClick={() => setValorDaLinha(i.lancamento)}>Corrigir valor</Botao>}
+                          {cuida && ver && !i.lancamento.estorno && <Botao pequeno variante="discreto" onClick={() => setEstornoDaCompra(formDoEstornoDaCompra(i.lancamento))}>Esperar estorno</Botao>}
+                          {(!i.lancamento.pedido_id || i.lancamento.pedido_fora) && cuida && !titulo ? <Botao pequeno onClick={() => void tirar(i.lancamento)}>Tirar</Botao> : <span className="acn-fraco">{titulo ? 'fatura fechada' : 'pelo pedido'}</span>}
+                        </div>
+                      </td>
                     </tr>
                   ))}
                 </tbody>
@@ -143,6 +160,10 @@ export default function CartoesTela({ currentUser }: { currentUser: UsuarioLogad
           </div>
         );
       })}
+      {cuida && ver && (
+        <EstornosEsperados cartoes={cartoes} lancamentos={lancamentos || []} estornos={estornos} erro={erroEstornos} empresa={empresa} currentUser={currentUser}
+          abrirCom={estornoDaCompra} aoConsumir={consumirEstornoDaCompra} aoMudar={ler} />
+      )}
       {acertos.length > 0 && (
         <div className="acn-cart-fatura" data-teste="entre-empresas">
           <h3>Acertar entre as duas empresas<span className="acn-cart-previa">cartão de uma, compra da outra (todas as datas)</span></h3>
@@ -154,6 +175,7 @@ export default function CartoesTela({ currentUser }: { currentUser: UsuarioLogad
           ))}
         </div>
       )}
+      {valorDaLinha && <JanelaDoValorDaLinha lancamento={valorDaLinha} valorAtual={valorDaLinha.valor} currentUser={currentUser} onClose={() => setValorDaLinha(null)} aoSalvar={async () => { setValorDaLinha(null); await ler(); }} />}
       {cadastro && <CadastroDosCartoes cartoes={cartoes} cuida={cuida} currentUser={currentUser} onClose={() => setCadastro(false)} aoMudar={ler} />}
       {avulso && <GastoAvulso cartoes={cartoes} currentUser={currentUser} preset={avulso} onClose={() => setAvulso(null)} aoSalvar={async () => { setAvulso(null); await ler(); }} />}
     </div>

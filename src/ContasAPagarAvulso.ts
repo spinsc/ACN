@@ -197,6 +197,8 @@ export type FormDaContaFixa = {
   empresa: string | null; credor_nome: string; credor_doc: string; fornecedor_id: string | null; descricao: string; categoria_id: string;
   valor: string; valor_muda: boolean; dia: string; inicio: string; fim: string;   // inicio e fim 'AAAA-MM'
   dividir: boolean; partes: ParteDigitada[]; referente: Referente | null; motivo: string;
+  /** 23/12/2026: assinatura ou contrato; com cartão, em vez do título nasce a linha da fatura. */
+  assinatura: boolean; cartao_id: string;
 };
 export type ContaFixa = {
   id: string; numero: string; descricao: string; empresa: string; credor_nome: string; credor_doc: string | null; fornecedor_id: string | null; valor: number;
@@ -205,6 +207,8 @@ export type ContaFixa = {
   rateio: Array<{ centro_custo_id: string; percentual: number; codigo: string | null; nome: string | null }>;
   ultimo: { numero: string; competencia: string | null; situacao: string; valor: number | null; valor_a_confirmar: boolean } | null;
   titulos: number; criado_em: string; criado_por: string | null; atualizado_em: string;
+  assinatura: boolean; cartao_id: string | null; cartao: string | null; cartao_final4: string | null; cartao_ativo: boolean;
+  ultimo_cartao: { mes: string | null; dia: string | null; valor: number | null; fatura_mes: string | null; tirada: boolean } | null;
   historico: Array<{ em: string; por: string; acao: string; texto: string }>;
 };
 export type ContasFixasLidas = { hoje: string | null; contas: ContaFixa[] };
@@ -222,6 +226,7 @@ export function lerContasFixas(b: unknown): ContasFixasLidas | null {
   for (const c of b.contas) {
     if (!ehObjeto(c) || !texto(c.id) || !texto(c.numero) || numero(c.valor) == null || numero(c.dia_vencimento) == null || !dia(c.inicio)) return null;
     const u = ehObjeto(c.ultimo) ? c.ultimo : null;
+    const uc = ehObjeto(c.ultimo_cartao) ? c.ultimo_cartao : null;
     contas.push({
       id: String(c.id), numero: String(c.numero), descricao: String(c.descricao ?? ''), empresa: String(c.empresa ?? ''), credor_nome: String(c.credor_nome ?? ''),
       credor_doc: texto(c.credor_doc), fornecedor_id: texto(c.fornecedor_id), valor: numero(c.valor) as number, valor_muda: c.valor_muda === true,
@@ -230,6 +235,8 @@ export function lerContasFixas(b: unknown): ContasFixasLidas | null {
       rateio: Array.isArray(c.rateio) ? c.rateio.filter(ehObjeto).map(r => ({ centro_custo_id: String(r.centro_custo_id ?? ''), percentual: numero(r.percentual) ?? 0, codigo: texto(r.codigo), nome: texto(r.nome) })) : [],
       ultimo: u ? { numero: String(u.numero ?? ''), competencia: dia(u.competencia), situacao: String(u.situacao ?? ''), valor: numero(u.valor), valor_a_confirmar: u.valor_a_confirmar === true } : null,
       titulos: numero(c.titulos) ?? 0, criado_em: String(c.criado_em ?? ''), criado_por: texto(c.criado_por), atualizado_em: String(c.atualizado_em ?? ''),
+      assinatura: c.assinatura === true, cartao_id: texto(c.cartao_id), cartao: texto(c.cartao), cartao_final4: texto(c.cartao_final4), cartao_ativo: c.cartao_ativo !== false,
+      ultimo_cartao: uc ? { mes: dia(uc.mes), dia: dia(uc.dia), valor: numero(uc.valor), fatura_mes: dia(uc.fatura_mes), tirada: uc.tirada === true } : null,
       historico: Array.isArray(c.historico) ? c.historico.filter(ehObjeto).map(h => ({ em: String(h.em ?? ''), por: String(h.por ?? ''), acao: String(h.acao ?? ''), texto: String(h.texto ?? '') })) : [],
     });
   }
@@ -245,7 +252,7 @@ export function primeiroMesSugerido(diaDoVencimento: number, hoje: string): stri
 }
 export const FORM_FIXA_VAZIO: FormDaContaFixa = {
   empresa: null, credor_nome: '', credor_doc: '', fornecedor_id: null, descricao: '', categoria_id: '', valor: '', valor_muda: false, dia: '', inicio: '', fim: '',
-  dividir: false, partes: [{ centro_custo_id: '', pct: '100' }], referente: null, motivo: '',
+  dividir: false, partes: [{ centro_custo_id: '', pct: '100' }], referente: null, motivo: '', assinatura: false, cartao_id: '',
 };
 export function formDaContaFixa(c: ContaFixa): FormDaContaFixa {
   const partes = c.rateio.map(r => ({ centro_custo_id: r.centro_custo_id, pct: numeroParaCampo(r.percentual) }));
@@ -254,12 +261,19 @@ export function formDaContaFixa(c: ContaFixa): FormDaContaFixa {
     valor: (Math.round(c.valor * 100) / 100).toFixed(2), valor_muda: c.valor_muda, dia: String(c.dia_vencimento), inicio: c.inicio.slice(0, 7), fim: c.fim ? c.fim.slice(0, 7) : '',
     dividir: partes.length > 1, partes: partes.length ? partes : [{ centro_custo_id: '', pct: '100' }],
     referente: c.referente_tipo && c.referente_id ? { tipo: c.referente_tipo, id: c.referente_id, descricao: c.referente_descricao || c.referente_id } : null, motivo: '',
+    assinatura: c.assinatura, cartao_id: c.cartao_id || '',
   };
 }
 /** As mesmas recusas do banco (CP111 a CP117, CP152 a CP154), ditas antes de mandar. Vazio = pode mandar. */
-export function erroDaContaFixa(f: FormDaContaFixa, hoje: string): string {
+export function erroDaContaFixa(f: FormDaContaFixa, hoje: string, cartoes?: { id: string; empresa: string; ativo: boolean }[]): string {
   if (f.descricao.trim().length < 3) return 'Descreva a conta fixa (3 letras ou mais): aluguel, internet, contador…';
   if (!f.empresa) return 'Escolha a empresa que paga a conta (ACN ou DETECH).';
+  if (f.cartao_id && !f.assinatura) return 'Só a assinatura ou contrato se paga no cartão: marque que é uma assinatura.';
+  if (f.cartao_id && cartoes) {
+    const c = cartoes.find(x => x.id === f.cartao_id);
+    if (!c) return 'Escolha um cartão ativo.';
+    if (f.empresa !== c.empresa) return `A empresa que paga é a do cartão (${c.empresa}).`;
+  }
   if (f.credor_nome.trim().length < 2) return 'Informe a quem se paga (o credor).';
   if (!docValido(f.credor_doc)) return 'O CPF tem 11 dígitos e o CNPJ, 14. Confira ou deixe em branco.';
   if (centavosDoValor(f.valor) == null) return 'Informe o valor da conta (maior que zero; na conta que muda, um valor de partida).';
@@ -275,13 +289,68 @@ export function payloadDaContaFixa(f: FormDaContaFixa, original: ContaFixa | nul
     acao: original ? 'editar' : 'criar', descricao: f.descricao.trim(), empresa: f.empresa, credor_nome: f.credor_nome.trim(), credor_doc: soDigitos(f.credor_doc),
     fornecedor_id: f.fornecedor_id || '', valor: f.valor, valor_muda: f.valor_muda, dia_vencimento: Number(f.dia), inicio: primeiroDiaDoMes(f.inicio), fim: primeiroDiaDoMes(f.fim),
     rateio: rateioParaGravar(f.partes, f.dividir), categoria_id: f.categoria_id || '', referente_tipo: f.referente?.tipo || '', referente_id: f.referente?.id || '',
-    referente_descricao: f.referente?.descricao || '',
+    referente_descricao: f.referente?.descricao || '', assinatura: f.assinatura, cartao_id: f.assinatura ? f.cartao_id : '',
   };
   if (original) { base.id = original.id; base.atualizado_em = original.atualizado_em; if (f.motivo.trim()) base.motivo = f.motivo.trim(); }
   return base;
 }
 /** "todo dia 10", "todo dia 31 (no mês curto, o último dia)". */
 export const textoDoDia = (d: number): string => `todo dia ${d}${d > 28 ? ' (no mês curto, o último dia)' : ''}`;
+
+// ── Assinaturas e contratos (23/12/2026, item 6 dos pedidos do Financeiro): uma visão DENTRO das contas fixas, com valor mensal, início, fim e se está vigente ──
+/** Paga no cartão, o dia é o da cobrança (a linha nasce na fatura nesse dia); no boleto ou Pix, o do vencimento. */
+export const textoDaCobranca = (d: number): string => `cobra todo dia ${d}${d > 28 ? ' (no mês curto, o último dia)' : ''}`;
+
+export type VigenciaDaConta = 'comeca' | 'vigente' | 'encerrada' | 'desativada';
+export const ROTULO_DA_VIGENCIA: Record<VigenciaDaConta, string> = { comeca: 'Ainda não começou', vigente: 'Vigente', encerrada: 'Encerrada', desativada: 'Desativada' };
+/** Vigente = ativa e com o mês de hoje entre o primeiro e o último mês (os dois contam). */
+export function vigenciaDaConta(c: Pick<ContaFixa, 'ativo' | 'inicio' | 'fim'>, hoje: string): VigenciaDaConta {
+  if (!c.ativo) return 'desativada';
+  const mes = hoje.slice(0, 7) + '-01';
+  if (c.inicio > mes) return 'comeca';
+  if (c.fim && c.fim < mes) return 'encerrada';
+  return 'vigente';
+}
+/** O dia da cobrança deste mês (o dia 31 vale o último dia do mês curto), como AAAA-MM-DD. */
+export function diaDaCobrancaNoMes(dia: number, hoje: string): string {
+  const [a, m] = hoje.split('-').map(Number);
+  const ultimo = new Date(Date.UTC(a, m, 0)).getUTCDate();
+  return `${hoje.slice(0, 8)}${String(Math.min(dia, ultimo)).padStart(2, '0')}`;
+}
+/**
+ * A assinatura no cartão que já devia ter a linha deste mês na fatura e não tem: a fatura já fechou, o cartão foi desativado ou a rotina não rodou. O Financeiro precisa saber,
+ * porque a conferência com o PDF do banco só pega depois. Só avisa a partir do dia SEGUINTE ao da cobrança (a rotina roda de manhã) e quando a linha do mês nem foi tirada por alguém
+ * (a linha que uma pessoa tirou conta como "tem": foi decisão dela). Não vale para o que é de antes do início das contas a pagar.
+ */
+export function linhaDoMesFaltando(c: ContaFixa, hoje: string): boolean {
+  if (!c.assinatura || !c.cartao_id || !c.ativo || vigenciaDaConta(c, hoje) !== 'vigente') return false;
+  const cobranca = diaDaCobrancaNoMes(c.dia_vencimento, hoje);
+  if (cobranca >= hoje || cobranca < INICIO_DAS_CONTAS_AVULSAS) return false;
+  return !(c.ultimo_cartao && (c.ultimo_cartao.mes ?? '') >= hoje.slice(0, 7) + '-01');
+}
+/** O valor de um mês: o da última linha na fatura (assinatura no cartão) ou o do último título (conta que muda); sem eles, o combinado na conta. */
+export function valorMensalDaConta(c: ContaFixa): number {
+  if (c.cartao_id && c.ultimo_cartao && !c.ultimo_cartao.tirada && c.ultimo_cartao.valor != null) return c.ultimo_cartao.valor;
+  if (!c.cartao_id && c.valor_muda && c.ultimo && c.ultimo.situacao !== 'cancelado' && c.ultimo.valor != null) return c.ultimo.valor;
+  return c.valor;
+}
+export const FILTROS_DAS_CONTAS = [{ id: 'todas', rotulo: 'Todas' }, { id: 'assinaturas', rotulo: 'Assinaturas' }, { id: 'contas', rotulo: 'Contas fixas' }] as const;
+export type FiltroDasContas = typeof FILTROS_DAS_CONTAS[number]['id'];
+export const passaNoFiltroDaConta = (filtro: string, c: Pick<ContaFixa, 'assinatura'>): boolean => filtro === 'assinaturas' ? c.assinatura : filtro === 'contas' ? !c.assinatura : true;
+export type ResumoDasAssinaturas = { vigentes: number; total: number; porEmpresa: { empresa: string; quantas: number; total: number }[] };
+/** O que as assinaturas vigentes custam por mês, de cada empresa e somado (em centavos inteiros). */
+export function resumoDasAssinaturas(contas: ContaFixa[], hoje: string): ResumoDasAssinaturas {
+  const porEmpresa = new Map<string, { quantas: number; centavos: number }>();
+  let vigentes = 0, centavos = 0;
+  for (const c of contas) {
+    if (!c.assinatura || vigenciaDaConta(c, hoje) !== 'vigente') continue;
+    const v = Math.round(valorMensalDaConta(c) * 100);
+    const x = porEmpresa.get(c.empresa) || { quantas: 0, centavos: 0 };
+    x.quantas++; x.centavos += v; porEmpresa.set(c.empresa, x);
+    vigentes++; centavos += v;
+  }
+  return { vigentes, total: centavos / 100, porEmpresa: [...porEmpresa.entries()].sort((a, b) => a[0].localeCompare(b[0])).map(([empresa, x]) => ({ empresa, quantas: x.quantas, total: x.centavos / 100 })) };
+}
 
 // ── A conta a pagar em aberto no painel do centro de custo ──
 export type ContaNoCentro = {
