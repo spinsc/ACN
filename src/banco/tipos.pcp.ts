@@ -443,6 +443,7 @@ export type Database = {
           criado_por_nome_pessoa_id: string | null
           destino: string
           id: string
+          itens: any
           motivo: string
           opl: string
           opl_id: string
@@ -458,6 +459,7 @@ export type Database = {
           criado_por_nome_pessoa_id?: string | null
           destino: string
           id?: string
+          itens?: any
           motivo: string
           opl: string
           opl_id: string
@@ -472,6 +474,7 @@ export type Database = {
           criado_por_nome_pessoa_id?: string | null
           destino?: string
           id?: string
+          itens?: any
           motivo?: string
           opl?: string
           opl_id?: string

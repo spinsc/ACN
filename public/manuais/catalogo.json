@@ -242,8 +242,12 @@
     "titulo": "Manual da Adaptação",
     "descricao": "Passo a passo completo da tela Adaptação, com fotos: a fila de OPs e o Kanban por prazo, iniciar a produção com a equipe e o BOX do carro, pausar, trocar quem trabalha e a equipe da OP (comissão), os recados do Acompanhamento, a chegada do veículo, a viagem da OP externa, concluir com as pendências, retrabalho, devolver ao PCP, ações em lote e importação de técnicos; e as outras abas: SAC veicular (da data ao orçamento e à conclusão), Agendamentos, Voucher de serviços e Equipes.",
     "ordem": 4,
-    "atualizadoEm": "2026-12-16",
+    "atualizadoEm": "2026-12-23",
     "mudancas": [
+      {
+        "data": "2026-12-23",
+        "texto": "Devolver ao PCP: nas categorias que falam de item (quantidade, item faltando ou a mais, chicote, peça não instala) a janela pergunta, sem obrigar, Quais itens? (os da lista da OP ou, para o que faltava, o cadastro); os itens vão ao lado do motivo e alimentam o relatório BOM certa do PCP. Sem foto nova."
+      },
       {
         "data": "2026-12-16",
         "texto": "Os seriais informados pelo Almoxarifado passaram a aparecer na janela da OP e na janela Iniciar produção (não nas linhas da tabela nem nos cartões). Sem foto nova."
@@ -320,8 +324,12 @@
     "titulo": "Manual do Telecom",
     "descricao": "Como o Telecom trabalha no sistema, com fotos: a Visão geral do que está com o setor, a Separação e envio, a Instalação dos projetos de Rádio (iniciar, pausar, concluir, enviar ao controle de qualidade), a OP mista em que o Telecom e a Adaptação dividem a venda, o Campo (atendimentos e instalações fora da fábrica ligados às Viagens) e a marca \"o atendimento é do Telecom\" na OS do SAC.",
     "ordem": 6,
-    "atualizadoEm": "2026-12-17",
+    "atualizadoEm": "2026-12-23",
     "mudancas": [
+      {
+        "data": "2026-12-23",
+        "texto": "A janela de devolver ao PCP passou a perguntar, sem obrigar, Quais itens? nas categorias que falam de item (quantidade, item faltando ou a mais, chicote, peça não instala); os itens vão ao lado do motivo. Sem foto nova."
+      },
       {
         "data": "2026-12-17",
         "texto": "O recado que o PCP escreve ao configurar a lista de material passou a aparecer na linha da OP (selo vermelho Recado do PCP) e no alto das janelas do kit, de embalar e do lote. Sem foto nova."

@@ -4,41 +4,14 @@
 // ("Devolvida ao PCP para rever a BOM"), que entram como "sem categoria". Só leitura: nada é gravado, e leitura recusada nunca vira "nenhuma devolução".
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useEffect, useMemo, useState } from 'react';
-import { bancoOp as supabase } from './banco';
 import { Chips, Faixa, Selo, Botao } from './Interface';
-import { TODAS_AS_CATEGORIAS, agruparPorVeiculo, devolucaoDoHistorico, juntarDevolucoes, rotuloDaCategoria, type LinhaDeDevolucao } from './Devolucao';
+import { TODAS_AS_CATEGORIAS, agruparPorVeiculo, rotuloDaCategoria, type LinhaDeDevolucao } from './Devolucao';
+import { lerDevolucoesAoPcp } from './DevolucoesDados';
+import { motivoComItens } from './DevolucaoItens';   // PCP 3.5 (23/12/2026): a leitura passou a ser compartilhada com o relatório "BOM certa"
 
 const PERIODOS = [{ id: '30', rotulo: 'Últimos 30 dias', dias: 30 }, { id: '90', rotulo: 'Últimos 90 dias', dias: 90 }, { id: '180', rotulo: 'Últimos 180 dias', dias: 180 }];
 const dataBR = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? '—' : d.toLocaleDateString('pt-BR'); };
-const aPartirDe = (dias: number) => new Date(Date.now() - dias * 86400000).toISOString();
-
 type Estado = { linhas: LinhaDeDevolucao[]; erro: string; erroDoHistorico: string; carregando: boolean };
-
-async function lerDoPeriodo(dias: number): Promise<{ linhas: LinhaDeDevolucao[]; erro: string; erroDoHistorico: string }> {
-  const desde = aPartirDe(dias);
-  const [reg, hist] = await Promise.all([
-    supabase.from('op_devolucoes').select('opl_id,opl,origem,destino,categoria,motivo,veiculo_id,veiculo,criado_em,criado_por_nome').eq('destino', 'pcp')
-      .gte('criado_em', desde).order('criado_em', { ascending: false }).limit(2000),
-    supabase.from('logs_movimentacao_opl').select('opl_id,numero_opl,evento,data_hora,usuario_nome,setor').like('evento', 'Devolvida %PCP%')
-      .gte('data_hora', desde).order('data_hora', { ascending: false }).limit(2000),
-  ]);
-  if (reg.error) return { linhas: [], erro: reg.error.message, erroDoHistorico: '' };
-  const antigas = hist.error ? [] : (hist.data || []).map((l) => devolucaoDoHistorico({ ...l, opl_id: String(l.opl_id), data_hora: String(l.data_hora) })).filter((x): x is LinhaDeDevolucao => !!x);
-  const registradas = (reg.data || []) as LinhaDeDevolucao[];
-  const linhas = juntarDevolucoes(registradas, antigas);
-  // as do histórico não trazem o veículo: lê do cadastro da OP (modelo e veículo do catálogo), em blocos para a consulta não ficar longa
-  const faltam = [...new Set(linhas.filter((l) => !l.veiculo && !l.veiculo_id).map((l) => l.opl_id))];
-  let erroVeiculos = '';
-  const porOp = new Map<string, { veiculo_id: string | null; modelo: string | null }>();
-  for (let i = 0; i < faltam.length; i += 80) {
-    const { data, error } = await supabase.from('oples').select('id,veiculo_id,modelo').in('id', faltam.slice(i, i + 80));
-    if (error) { erroVeiculos = error.message; break; }
-    for (const o of data || []) porOp.set(String(o.id), { veiculo_id: o.veiculo_id ? String(o.veiculo_id) : null, modelo: o.modelo ? String(o.modelo) : null });
-  }
-  const completas = linhas.map((l) => { const o = porOp.get(l.opl_id); return o && !l.veiculo && !l.veiculo_id ? { ...l, veiculo_id: o.veiculo_id, veiculo: o.modelo } : l; });
-  const avisos = [hist.error ? `o histórico antigo não foi lido (${hist.error.message}): só aparecem as devoluções já com categoria` : '', erroVeiculos ? `o veículo de algumas OPs não foi lido (${erroVeiculos})` : ''].filter(Boolean);
-  return { linhas: completas, erro: '', erroDoHistorico: avisos.join('; ') };
-}
 
 export default function DevolucoesPorVeiculoTela() {
   const [periodo, setPeriodo] = useState('90');
@@ -49,7 +22,7 @@ export default function DevolucoesPorVeiculoTela() {
   useEffect(() => {
     let vivo = true;
     setEstado((e) => ({ ...e, carregando: true }));
-    lerDoPeriodo(PERIODOS.find((p) => p.id === periodo)?.dias || 90).then((r) => { if (vivo) setEstado({ ...r, carregando: false }); });
+    lerDevolucoesAoPcp(PERIODOS.find((p) => p.id === periodo)?.dias || 90).then((r) => { if (vivo) setEstado({ linhas: r.linhas, erro: r.erro, erroDoHistorico: r.aviso, carregando: false }); });
     return () => { vivo = false; };
   }, [periodo, tentativa]);
 
@@ -113,7 +86,7 @@ export default function DevolucoesPorVeiculoTela() {
                         <tr key={`${g.chave}-${i}`} className="acn-linha-marca">
                           <td>{l.opl || '—'}</td>
                           <td colSpan={2}>{dataBR(l.criado_em)}{l.origem ? ` · ${l.origem}` : ''}{l.criado_por_nome ? ` · ${l.criado_por_nome}` : ''}</td>
-                          <td colSpan={2}><strong>{rotuloDaCategoria(l.categoria)}:</strong> {l.motivo}</td>
+                          <td colSpan={2}><strong>{rotuloDaCategoria(l.categoria)}:</strong> {motivoComItens(l.motivo, l.itens)}</td>
                         </tr>
                       ))}
                     </React.Fragment>
