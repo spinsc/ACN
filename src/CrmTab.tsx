@@ -1,3 +1,4 @@
+import { lerTudo } from './LerPaginado';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { soOQueMudou } from './SoOQueMudou';
 import { gravarOPSeNaEtapa } from './GravarSeNaEtapa';
@@ -589,7 +590,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       supabase.from('crm_estagios_funil').select('*').order('ordem'),
       supabase.from('crm_oportunidades').select('*').order('posicao', { ascending: true }).order('criado_em', { ascending: false }),
       supabase.from('crm_checklist_itens').select('*').order('ordem'),
-      supabase.from('crm_checklist_progresso').select('*'),
+      lerTudo(() => supabase.from('crm_checklist_progresso').select('*').order('id')),   // passava de 1.000 linhas cortada, e item marcado aparecia desmarcado
       supabase.from('crm_vendas').select('*').order('criado_em', { ascending: false }),
     ]);
     // 7.62: a leitura que falhava virava lista vazia — o quadro aparecia sem cartão nenhum, como se não houvesse oportunidade. Agora a lista que

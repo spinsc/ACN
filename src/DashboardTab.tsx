@@ -1,3 +1,4 @@
+import { lerTudo } from './LerPaginado';
 import { bancoMencoes as supabase, bancoPcp } from './banco';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { carregarFeriadosDoRelogio, useFeriadosDoRelogio } from './FeriadosDoRelogio';
@@ -1084,11 +1085,11 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
 
       // o Almoxarifado não vem das demandas: é o tempo do kit, mediana dos últimos 30 dias (AlmoxFila.ts), o mesmo número do painel da tela dele
       const [oplsRes, demandasRes, kitsRes, pcp] = await Promise.all([
-        supabase.from('oples').select(camposOpl),
-        supabase.from('demandas_setoriais')
+        lerTudo(() => supabase.from('oples').select(camposOpl).order('id')),
+        lerTudo(() => supabase.from('demandas_setoriais')
           .select('setor_destino, tempo_execucao_horas')
           .eq('status', 'Concluido')
-          .gt('tempo_execucao_horas', 0),
+          .gt('tempo_execucao_horas', 0).order('id')),
         supabase.from('oples').select('tempo_almoxarifado_horas').gte('data_recebimento_almox', desdeDoIndicadorDoAlmox()).not('tempo_almoxarifado_horas', 'is', null).limit(1000),
         lerIndicadorDoPcp().catch(() => null),
       ]);

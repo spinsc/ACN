@@ -2386,7 +2386,10 @@ export default function ProducaoTab({ currentUser, setor = '' }: { currentUser: 
       const nova = pausar ? parteComPausa(opl._parte, agora) : parteSemPausa(opl._parte, agora, horasUteis);
       const { error } = await supabase.rpc('oples_gravar_parte_adaptacao', { p_id: opl.id, p_fase: 'instalacao', p_setor: setorDaTela, p_parte: nova as never });
       if (error) alert(`Não foi possível ${pausar ? 'pausar' : 'retomar'} a parte do ${setorDaTela} da OP ${opl.opl}: ${error.message}`);
-    } else if (pausar) await pausarOpl(supabase, opl); else await retomarOpl(supabase, opl);
+    } else {
+      const recado = pausar ? await pausarOpl(supabase, opl) : await retomarOpl(supabase, opl);
+      if (recado) alert(recado);
+    }
     fetchAll();
   };
 

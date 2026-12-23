@@ -771,8 +771,10 @@ function ModalAutorizacao({ funcionarios, onClose, onSaved }: { funcionarios: Fu
     if (!form.hora_saida) { alert('Informe o horário!'); return; }
     if (!form.motivo.trim()) { alert('Informe o motivo!'); return; }
     setSalvando(true);
-    const { data: aut } = await supabase.from('rh_autorizacoes').insert([{ ...form }]).select().single();
+    const { data: aut, error } = await supabase.from('rh_autorizacoes').insert([{ ...form }]).select().single();
     setSalvando(false);
+    // 23/12/2026: falha calada imprimia o papel para assinar sem registro nenhum; agora quem decide imprimir assim é a pessoa
+    if (error && !await confirmar('Não foi possível registrar a autorização no sistema (' + error.message + '). Imprimir mesmo assim, SEM registro?')) return;
     imprimirAutorizacao(aut || form, funcSelecionado);
     onSaved(); onClose();
   };
@@ -853,7 +855,8 @@ function PainelStatus({ funcionarios, onRefresh, onEdit, onDelete, onDesligar, c
   const alterarStatus = async (f: Funcionario, status: string) => {
     // Desligado pede data e motivo e tira a pessoa das listas de trabalho: tem janela própria (ModalDesligar)
     if (status === 'Desligado') { onDesligar?.(f); return; }
-    await supabase.from('rh_funcionarios').update({ status_presenca: status }).eq('id', f.id);
+    const { data: gravadas, error } = await supabase.from('rh_funcionarios').update({ status_presenca: status }).eq('id', f.id).select('id');
+    if (error || !gravadas?.length) { alert('Não foi possível mudar a situação de ' + f.nome + ': ' + (error?.message || 'nada foi gravado') + '.'); return; }
     logChange({ module: 'rh', entityType: 'rh_funcionarios', entityId: f.id, changeType: 'UPDATE',
       oldRow: f, newRow: { ...f, status_presenca: status }, user: currentUser });
     onRefresh();
@@ -1057,11 +1060,12 @@ function BancoHoras({ funcionarios, lancamentos, currentUser, onRefresh }: { fun
   const fecharMes = async (funcId: string, saldo: number) => {
     if (!await confirmar(`Fechar banco de horas de ${mesNome(mes)}/${ano} para este funcionário? Saldo atual: ${fmtMin(saldo)}`)) return;
     setFechando(funcId);
-    await supabase.from('rh_fechamentos').upsert([{
+    const { error } = await supabase.from('rh_fechamentos').upsert([{
       funcionario_id: funcId, ano, mes, saldo_minutos: saldo,
       fechado_por: currentUser?.nome, fechado_em: new Date().toISOString(),
     }], { onConflict: 'funcionario_id,ano,mes' });
     setFechando(null);
+    if (error) { alert('Não foi possível fechar o mês: ' + error.message); return; }
     onRefresh();
   };
 
@@ -2635,7 +2639,8 @@ export default function RHTab({ currentUser }: { currentUser: UsuarioLogado }) {
             currentUser={currentUser}
             onDelete={async (f)=>{
               if (!await confirmar(`Excluir o funcionário "${f.nome}"?\n\nEsta ação irá desativá-lo do sistema.`)) return;
-              await supabase.from('rh_funcionarios').update({ ativo: false }).eq('id', f.id);
+              const { data: gravadas, error } = await supabase.from('rh_funcionarios').update({ ativo: false }).eq('id', f.id).select('id');
+              if (error || !gravadas?.length) { alert('Não foi possível desativar ' + f.nome + ': ' + (error?.message || 'nada foi gravado') + '.'); return; }
               logChange({ module: 'rh', entityType: 'rh_funcionarios', entityId: f.id, changeType: 'DELETE', oldRow: f, user: currentUser });
               fetch();
             }}

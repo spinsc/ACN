@@ -56,17 +56,23 @@ export function BotaoPausar({ pausado, fontSize = 9, onPausar, onRetomar }: { pa
 
 // Helpers de update — reutilizados nos handlers de pausar/retomar de cada
 // tela (Engenharia/Produção), sempre sobre a tabela `oples`.
-export async function pausarOpl(supabase: Livre, opl: Opl) {
-  await supabase.from('oples').update({
+// 23/12/2026: a gravação só vale se a OP ainda está como a tela mostrava. Tela atrasada regravava o início da pausa e inflava as horas do setor.
+// Devolvem o recado para a pessoa, ou '' quando deu certo.
+const recadoDaPausa = (acao: string, opl: Opl, r: { data: unknown[] | null; error: { message: string } | null }) =>
+  r.error ? `Não foi possível ${acao} a OP ${opl.opl}: ${r.error.message}`
+    : r.data?.length ? '' : `Não foi possível ${acao} a OP ${opl.opl}: ela mudou desde que a tela foi lida. A tela será atualizada.`;
+
+export async function pausarOpl(supabase: Livre, opl: Opl): Promise<string> {
+  return recadoDaPausa('pausar', opl, await supabase.from('oples').update({
     pausado: true, data_pausa: new Date().toISOString(),
-  }).eq('id', opl.id);
+  }).eq('id', opl.id).not('pausado', 'is', true).select('id'));
 }
 
-export async function retomarOpl(supabase: Livre, opl: Opl) {
+export async function retomarOpl(supabase: Livre, opl: Opl): Promise<string> {
   const acumulado = (Number(opl.tempo_pausado_horas) || 0) + horasUteis(opl.data_pausa, new Date());
-  await supabase.from('oples').update({
+  return recadoDaPausa('retomar', opl, await supabase.from('oples').update({
     pausado: false, data_pausa: null, tempo_pausado_horas: acumulado,
-  }).eq('id', opl.id);
+  }).eq('id', opl.id).eq('pausado', true).select('id'));
 }
 
 // Badge "fora do expediente" -- só decorativo, mostra quando o horário
