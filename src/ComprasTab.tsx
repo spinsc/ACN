@@ -1,4 +1,6 @@
 import { nomeDoPedido } from './NomeDoPedido';
+import { escHtml } from './EscaparHtml';
+import { limparHtml } from './RichTextInput';
 import type { Livre } from './LivreTipos';
 import { bancoCompras as supabase } from './banco';
 import { anexarValoresDosPedidos, anexarValoresDoPedido, vencedorasSemValor, AVISO_SEM_VALORES } from './PedidoValores';
@@ -534,7 +536,7 @@ function CotacaoAreaLivre({ cotacao, onSaved }: { cotacao: Pick<CotacaoDoPedido,
   useEffect(() => {
     const el = editorRef.current;
     if (!el) return;
-    const html = cotacao.area_livre || '';
+    const html = limparHtml(cotacao.area_livre || '');
     if (el.innerHTML !== html) el.innerHTML = html;
     hidratarImagens(el);   // B4b (26/11/2026): o texto guarda só a marca da imagem; o endereço assinado entra agora, só para mostrar
   }, [cotacao.id]);
@@ -1725,8 +1727,8 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       const emails = aprovadores.map((a) => a.email).filter(Boolean);
       if (emails.length) {
         const html = `<h3>Nova cotação para avaliar</h3>
-          <p><strong>Departamento: ${departamento.nome}</strong></p>
-          <p>Pedido: ${pedido.numero_pedido}<br>Descrição: ${nomeDoPedido(pedido)}</p>
+          <p><strong>Departamento: ${escHtml(departamento.nome)}</strong></p>
+          <p>Pedido: ${escHtml(pedido.numero_pedido)}<br>Descrição: ${escHtml(nomeDoPedido(pedido))}</p>
           <p>Acesse o sistema (aba Compras) para acompanhar, aprovar ou rejeitar.</p>`;
         await supabase.functions.invoke('send-email', {
           body: { to: emails, subject: `Nova cotação — Pedido ${pedido.numero_pedido}`, html },
@@ -1856,8 +1858,8 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       const emails = aprovadores.map((a) => a.email).filter(Boolean);
       if (emails.length > 0) {
         const html = `<h3>Aprovação de compra necessária</h3>
-          <p><strong>Nível ${nivelRow.nivel} — ${nivelRow.nome}</strong></p>
-          <p>Pedido: ${pedido.numero_pedido}<br>Descrição: ${pedido.descricao_material}<br>Valor: ${valorFmt}</p>
+          <p><strong>Nível ${nivelRow.nivel} — ${escHtml(nivelRow.nome)}</strong></p>
+          <p>Pedido: ${escHtml(pedido.numero_pedido)}<br>Descrição: ${escHtml(pedido.descricao_material)}<br>Valor: ${valorFmt}</p>
           <p>Acesse o sistema (aba Compras) para aprovar ou rejeitar.</p>`;
         await supabase.functions.invoke('send-email', {
           body: { to: emails, subject: `Aprovação necessária — Pedido ${pedido.numero_pedido}`, html },

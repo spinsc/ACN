@@ -17,7 +17,7 @@ import FormacaoPrecosTab, { calcItem } from './FormacaoPrecosTab';
 import { estruturaFormacao } from './FormacaoCalculo';
 import { useModoSplit, estilosSplit, SeletorModoSplit } from './ModoSplit';
 import { EnderecosEntrega, ContratoEntregas } from './LicitacaoEntregas';
-import RichTextInput, { htmlSeguro, pareceHtmlFormatado } from './RichTextInput';
+import RichTextInput, { htmlSeguro, limparHtml, pareceHtmlFormatado } from './RichTextInput';
 import { logChange, useUnreadChanges, useMarkAsRead } from './AuditSystem';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { LinkDeArquivo, GrupoDeArquivos, BotaoBaixarArquivo } from './ArquivoPrivadoTela'; // 26/11/2026 (plano do bucket privado, B4)
@@ -323,7 +323,7 @@ function AreaLivre({ licitacaoId, tabKey, areasLivres, onAreasLivresChange, curr
   useEffect(() => {
     const el = editorRef.current;
     if (!el) return;
-    const html = (areasLivres || {})[tabKey] || '';
+    const html = limparHtml((areasLivres || {})[tabKey] || '');
     if (el.innerHTML !== html) el.innerHTML = html;
     hidratarImagens(el);   // B4b: o texto guarda só a marca da imagem; o endereço assinado entra agora, só para mostrar
   }, [tabKey, licitacaoId]);

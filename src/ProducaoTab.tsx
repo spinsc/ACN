@@ -1,5 +1,8 @@
 import { bancoProducao as supabase } from './banco';
 import { baseOplDe } from './BaseDoLote';
+import { gravarSeAindaEstiver } from './PcpSeguroDados';
+import { gravarOSSeNaEtapa } from './GravarSeNaEtapa';
+import { escDados } from './EscaparHtml';
 import { barradaPorPausa } from './PausaDaOp';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { ColaboradorSelect, useColaboradores } from './ColaboradorSelect';
@@ -314,8 +317,10 @@ function CalendarioManutencao({ currentUser }: { currentUser: UsuarioLogado }) {
     if (!await confirmar(`Cancelar agendamento de ${ag.numero_opl}?`)) return;
     const { error: errDel } = await supabase.from('agendamentos_manutencao').delete().eq('id', ag.id);
     if (errDel) { alert(`Não foi possível cancelar o agendamento de ${ag.numero_opl}: ${errDel.message}`); return; }   // 7.56
-    const { error: errOpl } = await supabase.from('oples').update({ status_geral: 'Aguardando Agendamento Manutenção' }).eq('id', ag.opl_id!);
-    if (errOpl) alert(`O agendamento foi cancelado, mas a OP ${ag.numero_opl} não voltou para "Aguardando agendamento": ${errOpl.message}`);
+    // 23/12/2026: cancelar um agendamento antigo não pode puxar de volta uma OP que já seguiu (em produção, faturada, entregue)
+    const volta = await gravarSeAindaEstiver({ id: String(ag.opl_id) }, 'status_geral', 'Manutenção Agendada', { status_geral: 'Aguardando Agendamento Manutenção' });
+    if (volta.resultado === 'erro') alert(`O agendamento foi cancelado, mas não foi possível devolver a OP ${ag.numero_opl} para "Aguardando agendamento": ${volta.erro}`);
+    else if (volta.resultado === 'mudou') alert(`O agendamento foi cancelado. A OP ${ag.numero_opl} já está em outra etapa e continua onde está.`);
     load();
   })();
 
@@ -339,7 +344,7 @@ function CalendarioManutencao({ currentUser }: { currentUser: UsuarioLogado }) {
   const agPorDia = (d: number) => agDoMes.filter(ag => new Date(ag._data+'T00:00:00').getDate()===d);
 
   const imprimirLista = () => {
-    const rows = agendamentos.map(ag => `<tr>
+    const rows = escDados(agendamentos).map(ag => `<tr>
       <td>${new Date(ag.data_agendamento+'T00:00:00').toLocaleDateString('pt-BR')}</td>
       <td>${ag.periodo}</td>
       <td><strong>${ag.numero_opl||'—'}</strong></td>
@@ -679,12 +684,12 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
     if (!provisionarForm.data_provisao) { alert('Informe a data!'); return; }
     const os = modalProvisionar!;
     const agora = new Date().toISOString();
-    const { error: erroProv } = await supabase.from('sac_ordens_servico').update({
+    const { error: erroProv } = await gravarOSSeNaEtapa(os, {
       status: 'Aguardando Aceite SAC',
       data_provisionamento: provisionarForm.data_provisao,
       periodo_provisionamento: provisionarForm.periodo,
       atualizado_em: agora,
-    }).eq('id', os.id);
+    });
     if (erroProv) { alert(`Não foi possível definir a data da OS ${os.numero_os}: ${erroProv.message}`); return; }   // 7.55: fechava a janela e avisava o SAC com a OS sem data
     setModalProvisionar(null); setProvisionarForm({ data_provisao:'', periodo:'Manhã' }); load();
   });
@@ -715,13 +720,13 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
     if (!verificacaoItens.length) { alert('Adicione pelo menos um item!'); return; }
     const total = verificacaoItens.reduce((s,i)=>s+(Number(i.quantidade)||1)*(Number(i.valor_unitario)||0), 0);
     const agora = new Date().toISOString();
-    const { error: erroVer } = await supabase.from('sac_ordens_servico').update({
+    const { error: erroVer } = await gravarOSSeNaEtapa(os, {
       status: 'Aguardando Aprovação Cliente',
       itens_cotacao: verificacaoItens,
       valor_orcamento: total,
       data_envio_orcamento: agora,
       atualizado_em: agora,
-    }).eq('id', os.id);
+    });
     if (erroVer) { alert(`Não foi possível enviar o orçamento da OS ${os.numero_os}: ${erroVer.message}`); return; }   // 7.55: perdia os itens digitados e avisava o SAC de um orçamento que não existia
     setModalVerificacao(null); setVerificacaoItens([]); load();
   });
@@ -767,12 +772,12 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
     const bateu = osSemCobranca(os) || Math.abs(novoTotal - totalAprovado) < 0.01;
 
     if (!bateu) {
-      const { error: erroRev } = await supabase.from('sac_ordens_servico').update({
+      const { error: erroRev } = await gravarOSSeNaEtapa(os, {
         revisao_pendente: true,
         valor_orcamento_revisado: novoTotal,
         itens_revisados: concluirManuForm.itens_usados,
         atualizado_em: agora,
-      }).eq('id', os.id);
+      });
       if (erroRev) { alert(`Não foi possível registrar a revisão do orçamento da OS ${os.numero_os}: ${erroRev.message}`); return; }   // 7.55: dizia "a OS ficou pendente de revisão" sem ter gravado
       const avisou = await notificarRevisaoOrcamento(os, novoTotal);
       setModalConcluirManu(null); setConcluirManuForm({ observacoes:'', itens_usados:[] }); load();
@@ -782,7 +787,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
       return;
     }
 
-    const { error: erroConc } = await supabase.from('sac_ordens_servico').update({
+    const { error: erroConc } = await gravarOSSeNaEtapa(os, {
       status: statusAposExecucao(os),
       data_conclusao_manutencao: agora,
       materiais_utilizados: concluirManuForm.itens_usados,
@@ -792,7 +797,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
       valor_orcamento_revisado: null,
       itens_revisados: null,
       atualizado_em: agora,
-    }).eq('id', os.id);
+    });
     if (erroConc) { alert(`Não foi possível concluir a manutenção da OS ${os.numero_os}: ${erroConc.message}`); return; }   // 7.55: fechava a janela e a OS ficava parada
     setModalConcluirManu(null); setConcluirManuForm({ observacoes:'', itens_usados:[] }); load();
   });
@@ -820,7 +825,7 @@ function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado }) {
                tecnico_producao_2_nome: null, tecnico_producao_2_id: null };
     }
 
-    const { error: erroIniManu } = await supabase.from('sac_ordens_servico').update(upd).eq('id', os.id);
+    const { error: erroIniManu } = await gravarOSSeNaEtapa(os, upd);
     if (erroIniManu) { alert(`Não foi possível iniciar a manutenção da OS ${os.numero_os}: ${erroIniManu.message}`); return; }   // 7.55: fechava a janela, semeava os responsáveis e a OS seguia "Aguardando Início"
     // Semeia a lista livre de responsáveis, igual acontece em iniciarProducao (OP).
     const seedResponsaveis = [
@@ -1566,7 +1571,8 @@ function VoucherServicos({ currentUser }: { currentUser: UsuarioLogado }) {
     load();
   })();
 
-  const imprimirVoucher = (v: VoucherServico) => {
+  const imprimirVoucher = (gravado: VoucherServico) => {
+    const v = escDados(gravado);
     const w = window.open('', '_blank', 'width=800,height=950,scrollbars=yes');
     if (!w) return;
     const fmtVal = (val: unknown) => val != null && val !== '' ? `R$ ${Number(val).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '—';

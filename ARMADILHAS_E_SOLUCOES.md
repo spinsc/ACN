@@ -97,3 +97,9 @@ Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. *
 - **Sintoma (evitado ao criar o hook, não chegou a ocorrer):** o `.githooks/pre-push` não rodaria nesta máquina Windows: o shell recusa script com `\r` (fim de linha CRLF) e, sem o bit de execução, o Git nem o chamaria.
 - **Causa Raiz:** duas coisas desta máquina: `core.autocrlf=true` converteria o script para CRLF no checkout e o shell não aceita `\r`; e `core.fileMode=false` faz o Git não guardar a permissão de execução, então o arquivo entraria sem o bit de execução.
 - **Regra de Prevenção:** arquivo dentro de `.githooks/` exige `.githooks/* text eol=lf` no `.gitattributes` (já está) **e** entrar no repositório com modo `100755`, por `git add --chmod=+x .githooks/<arquivo>` (conferir com `git ls-files -s .githooks`). O `npm install` liga o hook sozinho pelo script `prepare` (`core.hooksPath`). **Nunca** contornar com `--no-verify`: o mesmo erro derruba o deploy no servidor.
+
+### [23/12/2026] Janela aberta regride a OP ou a OS; texto digitado vira código na impressão
+
+- **Sintoma (achados de revisão):** cancelar um agendamento antigo devolvia a OP ao começo; uma janela esquecida trazia de volta OS cancelada ou regravava a BOM; salvar o card do CRM desfazia o que outra pessoa mudara. Folhas de impressão e textos formatados aceitavam código digitado.
+- **Causa Raiz:** gravação só pelo `id`, mandando todos os campos; HTML montado com o texto cru.
+- **Regra de Prevenção:** passagem de etapa usa `gravarOSSeNaEtapa` / `gravarOPSeNaEtapa` (`GravarSeNaEtapa.ts`); tela de edição grava só o que mudou (`SoOQueMudou.ts`); folha, e-mail ou `innerHTML` com texto digitado usa `escHtml`/`escDados` (`EscaparHtml.ts`), e texto formatado, `limparHtml`.

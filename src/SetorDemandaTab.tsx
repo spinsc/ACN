@@ -1,4 +1,5 @@
 import { bancoDemandas as supabase } from './banco';
+import { escDados } from './EscaparHtml';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
 import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { anexarValoresDasDemandas } from './PedidoValores';
@@ -28,6 +29,10 @@ import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import type { Database as BancoDem } from './banco/tipos.demandas';
+
+// 23/12/2026: etapas em que o trabalho do setor já não mexe na OS (cancelada, entregue ou no Fiscal)
+const OS_FORA_DA_EXECUCAO = '("Cancelada","Entregue","Aguardando Emissão NF","Faturada - Aguardando Entrega")';
+const OS_NAO_MEXIDA = 'a OS foi cancelada, entregue ou já está no Fiscal, e continua como está. Avise o SAC.';
 
 type UmaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => (...args: A) => Promise<R | undefined>;
 type DemandaDoSetor = Partial<BancoDem['public']['Tables']['demandas_setoriais']['Row']>;
@@ -539,7 +544,8 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
     if (d.sac_os_id) {
       let erroSac = null;
       if (d.sac_fase === 'execucao') {
-        ({ error: erroSac } = await supabase.from('sac_ordens_servico').update({ data_inicio_execucao_lab:agora, status:'Em Execução', atualizado_em:agora }).eq('id',d.sac_os_id));
+        const r = await supabase.from('sac_ordens_servico').update({ data_inicio_execucao_lab:agora, status:'Em Execução', atualizado_em:agora }).eq('id',d.sac_os_id).not('status','in',OS_FORA_DA_EXECUCAO).select('id');
+        erroSac = r.error || (r.data?.length ? null : { message: OS_NAO_MEXIDA });
       } else if (d.sac_fase === 'diagnostico') {
         ({ error: erroSac } = await supabase.from('sac_ordens_servico').update({ data_inicio_diagnostico:agora, atualizado_em:agora }).eq('id',d.sac_os_id));
       }
@@ -607,10 +613,10 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
 
     // SAC execução: atualiza OS
     if (d.sac_os_id && d.sac_fase === 'execucao') {
-      const { error: erroSac } = await supabase.from('sac_ordens_servico').update({
+      const { data: osMexida, error: erroSac } = await supabase.from('sac_ordens_servico').update({
         status:'Concluído', data_finalizacao_execucao:agora, kpi_execucao_horas:tempo, atualizado_em:agora,
-      }).eq('id',d.sac_os_id);
-      if (erroSac) alert('A demanda foi concluída, mas a OS do SAC não foi atualizada: ' + erroSac.message);   // 7.53
+      }).eq('id',d.sac_os_id).not('status','in',OS_FORA_DA_EXECUCAO).select('id');
+      if (erroSac || !osMexida?.length) alert('A demanda foi concluída, mas a OS do SAC não foi atualizada: ' + (erroSac?.message || OS_NAO_MEXIDA));   // 7.53
     }
 
     // Liberação parcial de BOM (Engenharia → Serralheria): devolve o aviso
@@ -635,10 +641,11 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   };
 
   // ── IMPRIMIR DEMANDA ─────────────────────────────────────────────────────
-  const imprimirDemanda = async (d: DemandaDoSetor) => {
+  const imprimirDemanda = async (gravada: DemandaDoSetor) => {
+    const d = escDados(gravada);
     const w = window.open('','_blank','width=820,height=700');   // antes de ler o valor: depois de uma espera o navegador barra a janela
     if (!w) return;
-    const lido = await lerValorDaCompra(d);
+    const lido = await lerValorDaCompra(gravada);
     const valorCompra = lido.erro ? null : lido.demandas[0].valor_compra;
     const fmtDtBR = (v?: string | null) => v ? new Date(v).toLocaleString('pt-BR') : '—';
     const fmtDataBR = (v?: string | null) => v ? new Date(v+'T00:00:00').toLocaleDateString('pt-BR') : '—';

@@ -5,6 +5,7 @@
 // e o `status` gravado em `pcp_fretes` não mudou. O que mudou nas gravações: toda mudança de etapa só vale se o frete ainda está na etapa que a tela mostrava e a linha devolvida é conferida
 // (duas pessoas olhando o mesmo quadro não passam o mesmo frete duas vezes, e "ok, 0 linhas" deixou de parecer que gravou).
 // As regras do quadro (coluna, selos, filtros, ordem, números) estão em FretesQuadro.ts; as peças de tela, em FretesQuadroTela.tsx; a janela "Novo frete", em FretesNovo.tsx.
+import { escHtml } from './EscaparHtml';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mdiAlertOutline, mdiCalendarOutline, mdiCheck, mdiClockOutline, mdiClose, mdiContentCopy, mdiContentSaveOutline, mdiLightbulbOnOutline, mdiLinkVariant, mdiMapMarkerOutline, mdiOpenInNew, mdiPaperclip, mdiPencilOutline, mdiPlus, mdiRefresh, mdiTrashCanOutline, mdiTrayArrowDown, mdiTrayArrowUp, mdiTruckFastOutline, mdiViewColumnOutline, mdiFormatListBulleted, mdiTruckCheckOutline } from '@mdi/js';
 import { bancoLogistica as supabase } from './banco';
@@ -444,7 +445,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
       if (emails.length > 0) {
         const html = `<h3>Aprovação de frete necessária</h3>
           <p><strong>Nível ${nivelRow.nivel} — ${nivelRow.nome}</strong></p>
-          <p>Frete: ${frete.descricao}<br>Transportadora: ${frete.transportadora}<br>Valor: ${valorFmt}</p>
+          <p>Frete: ${escHtml(frete.descricao)}<br>Transportadora: ${escHtml(frete.transportadora)}<br>Valor: ${valorFmt}</p>
           <p>Acesse o sistema (aba Logística → Fretes) para aprovar ou rejeitar.</p>`;
         await supabase.functions.invoke('send-email', {
           body: { to: emails, subject: `Aprovação necessária — Frete ${frete.descricao}`, html },

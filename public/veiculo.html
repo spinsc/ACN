@@ -171,12 +171,13 @@ function render() {
   const logo = CONFIG['nfc_logo_url'] || '';
   const ativa = garantiaAtiva(v.data_fim_garantia);
   const maps  = CONFIG['nfc_endereco_maps']   || 'ACN+Sinal+Verde';
+  const site  = u => /^https?:\/\//i.test(u || '') ? u : '';   // link só http(s): nunca "javascript:"
 
   document.getElementById('app').innerHTML = `
     <div class="container">
       <div class="header">
-        ${logo ? `<img src="${logo}" alt="Logo" style="height:48px;margin-bottom:8px;border-radius:6px"/>` :
-          `<div class="header-logo">${nome}</div>`}
+        ${site(logo) ? `<img src="${esc(logo)}" alt="Logo" style="height:48px;margin-bottom:8px;border-radius:6px"/>` :
+          `<div class="header-logo">${esc(nome)}</div>`}
         <div class="header-sub">Dossiê Digital Veicular</div>
         <div>
           <span class="badge ${ativa === true ? 'badge-ok' : ativa === false ? 'badge-exp' : ''}">
@@ -187,17 +188,17 @@ function render() {
 
       <div class="card">
         <div class="card-title">📋 Informações do Veículo</div>
-        ${v.modelo ? `<div class="info-row"><span class="info-label">Modelo</span><span class="info-val">${v.modelo}</span></div>` : ''}
-        ${v.placa   ? `<div class="info-row"><span class="info-label">Placa</span><span class="info-val">${v.placa}</span></div>` : ''}
-        ${v.orgao_cliente ? `<div class="info-row"><span class="info-label">Órgão</span><span class="info-val">${v.orgao_cliente}</span></div>` : ''}
+        ${v.modelo ? `<div class="info-row"><span class="info-label">Modelo</span><span class="info-val">${esc(v.modelo)}</span></div>` : ''}
+        ${v.placa   ? `<div class="info-row"><span class="info-label">Placa</span><span class="info-val">${esc(v.placa)}</span></div>` : ''}
+        ${v.orgao_cliente ? `<div class="info-row"><span class="info-label">Órgão</span><span class="info-val">${esc(v.orgao_cliente)}</span></div>` : ''}
         <div class="info-row"><span class="info-label">Data de Entrega</span><span class="info-val">${fmtData(v.data_entrega)}</span></div>
         <div class="info-row"><span class="info-label">Fim da Garantia</span><span class="info-val">${fmtData(v.data_fim_garantia)}</span></div>
       </div>
 
       <div class="section-title">Central de Ajuda</div>
       <div class="btn-grid">
-        ${v.manual_pdf_url ? `
-          <a class="btn-action btn-manual" href="${v.manual_pdf_url}" target="_blank">
+        ${site(v.manual_pdf_url) ? `
+          <a class="btn-action btn-manual" href="${esc(v.manual_pdf_url)}" target="_blank">
             <span class="icon">📄</span>
             <span class="label">Manual do Usuário</span>
           </a>` : `
@@ -206,7 +207,7 @@ function render() {
             <span class="label">Manual</span>
             <span style="font-size:8px;color:#9ca3af">Não disponível</span>
           </div>`}
-        <a class="btn-action btn-maps" href="https://www.google.com/maps/search/${maps}" target="_blank">
+        <a class="btn-action btn-maps" href="https://www.google.com/maps/search/${esc(maps)}" target="_blank">
           <span class="icon">📍</span>
           <span class="label">Localização ACN</span>
         </a>
@@ -254,14 +255,14 @@ function render() {
         </div>
         <div class="card">
           <div class="card-title">⚙️ Dados Técnicos</div>
-          ${v.opl_numero ? `<div class="info-row"><span class="info-label">OPL</span><span class="info-val">${v.opl_numero}</span></div>` : ''}
-          <div class="info-row"><span class="info-label">Chassi</span><span class="info-val" style="font-family:monospace;font-size:10px">${v.chassi}</span></div>
+          ${v.opl_numero ? `<div class="info-row"><span class="info-label">OPL</span><span class="info-val">${esc(v.opl_numero)}</span></div>` : ''}
+          <div class="info-row"><span class="info-label">Chassi</span><span class="info-val" style="font-family:monospace;font-size:10px">${esc(v.chassi)}</span></div>
         </div>
       </div>
 
       <div class="footer">
-        ${nome} · Página gerada automaticamente via etiqueta NFC<br>
-        Chassi: <strong>${v.chassi}</strong>
+        ${esc(nome)} · Página gerada automaticamente via etiqueta NFC<br>
+        Chassi: <strong>${esc(v.chassi)}</strong>
       </div>
     </div>
   `;

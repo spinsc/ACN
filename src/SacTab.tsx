@@ -1,4 +1,5 @@
 import { bancoSac as supabase } from './banco';
+import { gravarOSSeNaEtapa } from './GravarSeNaEtapa';
 import { registrarFalhaDeEnvio, motivoDoUltimoEnvio } from './ErroDeArquivo';
 import { confirmarRemocao } from './Feedback';
 import { EXT_PLANILHAS, nomeSeguroDeArquivo } from './FormatosArquivo';
@@ -863,13 +864,13 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
     if (!orcForm.valor) { alert('Informe o valor do orçamento!'); return; }
     const agora = new Date().toISOString();
     // Etapa 7.27 (01/10/2026): a gravação recusada seguia como se tivesse dado certo — fechava a janela, perdia o valor digitado e ainda mandava o aviso de WhatsApp de um orçamento que não foi enviado. Agora avisa o erro e para.
-    const { error } = await supabase.from('sac_ordens_servico').update({
+    const { error } = await gravarOSSeNaEtapa(modalOrc!, {
       status: 'Orç. Enviado',
       valor_orcamento: parseFloat(orcForm.valor.replace(',','.')),
       condicoes_pagamento: orcForm.condicoes || null,
       data_envio_orcamento: agora,
       atualizado_em: agora,
-    }).eq('id', modalOrc!.id);
+    });
     if (error) { alert('Erro ao enviar o orçamento: ' + explicarErroDoBanco(error)); return; }
     setModalOrc(null); setOrcForm({ valor:'', condicoes:'' }); fetchOrdens();
   };
@@ -884,7 +885,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
     if (!url) { alert('Falha ao enviar a assinatura: ' + motivoDoUltimoEnvio() + '\n\nA aprovação NÃO foi registrada: tente de novo.'); return; }
     const agora = new Date().toISOString();
 
-    const { error } = await supabase.from('sac_ordens_servico').update({
+    const { error } = await gravarOSSeNaEtapa(modalAprov!, {
       status: 'Aprovado',
       aprovado: true,
       aprovador_nome: aprovForm.nome,
@@ -892,7 +893,7 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
       assinatura_aprovacao_url: url,
       data_prevista_pos_aprovacao: aprovForm.data_entrega || null,
       atualizado_em: agora,
-    }).eq('id', modalAprov!.id);
+    });
     if (error) { alert('Erro ao registrar a aprovação: ' + explicarErroDoBanco(error)); return; }
     logChange({ module: 'sac', entityType: 'sac_ordens_servico', entityId: modalAprov!.id, changeType: 'UPDATE',
       oldRow: { status: modalAprov!.status }, newRow: { status: 'Aprovado' }, user: currentUser });
@@ -923,13 +924,13 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
     if (!reprForm.motivo.trim()) { alert('Informe o motivo!'); return; }
     const agora = new Date().toISOString();
     // Etapa 7.27: a gravação recusada fechava a janela, perdia o motivo digitado e mandava o WhatsApp de uma reprovação que não foi gravada.
-    const { error } = await supabase.from('sac_ordens_servico').update({
+    const { error } = await gravarOSSeNaEtapa(modalRepr!, {
       status: 'Reprovado', aprovado: false,
       motivo_reprovacao: reprForm.motivo,
       data_retirada_reprovacao: reprForm.data_retirada || null,
       nome_retirada_reprovacao: reprForm.nome_retirada || null,
       atualizado_em: agora,
-    }).eq('id', modalRepr!.id);
+    });
     if (error) { alert('Erro ao registrar a reprovação: ' + explicarErroDoBanco(error)); return; }
     setModalRepr(null); setReprForm({ motivo:'', data_retirada:'', nome_retirada:'' }); fetchOrdens();
   };
@@ -957,14 +958,14 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
     const prova = await subirProvaDaEntrega(modalSaida!, saidaForm.sig, fotosSaidaFiles);
     if (!prova) return;
     const agora = new Date().toISOString();
-    const { error } = await supabase.from('sac_ordens_servico').update({
+    const { error } = await gravarOSSeNaEtapa(modalSaida!, {
       status: 'Entregue',
       nome_retirada_saida: saidaForm.nome,
       assinatura_saida_url: prova.assinatura,
       data_saida: agora,
       fotos_saida: prova.fotos,
       atualizado_em: agora,
-    }).eq('id', modalSaida!.id);
+    });
     if (error) { alert('Erro ao registrar a entrega: ' + explicarErroDoBanco(error)); return; }
     setModalSaida(null); setSaidaForm({ nome:'', sig:null }); setFotosSaidaFiles([]); fetchOrdens();
   };
@@ -991,12 +992,12 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
     const total = (os.itens_cotacao||[]).reduce((s: number,i: ItemSac)=>s+(i.quantidade||1)*(i.valor_unitario||0),0);
     // Etapa 7.22 (01/10/2026): as ações da lista que gravam direto ignoravam o resultado — com a gravação recusada elas seguiam como se tivesse dado certo e esta
     // ainda mandava o aviso de WhatsApp de uma cotação que não foi enviada. Agora a falha avisa o erro e NADA mais acontece (nem o aviso, nem a atualização da lista).
-    const { error } = await supabase.from('sac_ordens_servico').update({
+    const { error } = await gravarOSSeNaEtapa(os, {
       status: 'Aguardando Aprovação Cliente',
       valor_orcamento: total,
       data_envio_orcamento: agora,
       atualizado_em: agora,
-    }).eq('id', os.id);
+    });
     if (error) { alert('Erro ao enviar a cotação: ' + explicarErroDoBanco(error)); return; }
     fetchOrdens();
   };
@@ -1010,13 +1011,13 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
     if (!aprovCotacaoNome.trim()) { alert('Informe o nome de quem aprovou!'); return; }
     const os = modalAprovCotacao!;
     const agora = new Date().toISOString();
-    const { error } = await supabase.from('sac_ordens_servico').update({
+    const { error } = await gravarOSSeNaEtapa(os, {
       status: 'Em Provisionamento',
       aprovado: true,
       data_aprovacao: agora,
       aprovador_nome: aprovCotacaoNome.trim(),
       atualizado_em: agora,
-    }).eq('id', os.id);
+    });
     if (error) { alert('Erro ao registrar a aprovação: ' + explicarErroDoBanco(error)); return; }
     setModalAprovCotacao(null);
     fetchOrdens();
@@ -1026,12 +1027,12 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
     const motivo = await pedirTexto('Motivo da recusa (opcional):');
     if (motivo === null) return;
     const agora = new Date().toISOString();
-    const { error } = await supabase.from('sac_ordens_servico').update({
+    const { error } = await gravarOSSeNaEtapa(os, {
       status: 'Reprovado',
       aprovado: false,
       motivo_reprovacao: motivo,
       atualizado_em: agora,
-    }).eq('id', os.id);
+    });
     if (error) { alert('Erro ao registrar a recusa: ' + explicarErroDoBanco(error)); return; }
     fetchOrdens();
   };
@@ -1039,10 +1040,10 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   // SAC recebe OS de volta depois que Produção definiu data → confirma com cliente
   const confirmarAceiteSAC = async (os: OrdemSac) => {
     const agora = new Date().toISOString();
-    const { error } = await supabase.from('sac_ordens_servico').update({
+    const { error } = await gravarOSSeNaEtapa(os, {
       status: os.tipo_avaliacao === 'Remota' ? 'Aguardando Início' : 'Provisionada',
       atualizado_em: agora,
-    }).eq('id', os.id);
+    });
     if (error) { alert('Erro ao registrar o aceite: ' + explicarErroDoBanco(error)); return; }
     setModalAceiteSAC(null);
     fetchOrdens();
@@ -1052,12 +1053,12 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   const rejeitarAceiteSAC = async (os: OrdemSac) => {
     if (!await confirmar('Confirmar: cliente não aceitou a data e OS voltará para Produção redefinir?')) return;
     const agora = new Date().toISOString();
-    const { error } = await supabase.from('sac_ordens_servico').update({
+    const { error } = await gravarOSSeNaEtapa(os, {
       status: 'Em Provisionamento',
       data_provisionamento: null,
       periodo_provisionamento: null,
       atualizado_em: agora,
-    }).eq('id', os.id);
+    });
     if (error) { alert('Erro ao devolver a OS para a Produção: ' + explicarErroDoBanco(error)); return; }
     setModalAceiteSAC(null);
     fetchOrdens();
@@ -1069,12 +1070,12 @@ function SacTabCompleto({ currentUser }: { currentUser: UsuarioLogado }) {
   const aprovarOrcamentoPresencial = async (os: OrdemSac) => {
     if (!await confirmar(`Confirmar aprovação do orçamento de manutenção pelo cliente — ${os.numero_os}?`)) return;
     const agora = new Date().toISOString();
-    const { error } = await supabase.from('sac_ordens_servico').update({
+    const { error } = await gravarOSSeNaEtapa(os, {
       status: 'Aguardando Início',
       aprovado: true,
       data_aprovacao: agora,
       atualizado_em: agora,
-    }).eq('id', os.id);
+    });
     if (error) { alert('Erro ao registrar a aprovação: ' + explicarErroDoBanco(error)); return; }
     fetchOrdens();
   };
@@ -1417,7 +1418,7 @@ OK = ACN   |   Cancelar = DETECH`;
       if (os.status === 'Reprovado') {
         btns.push(
           <Botao key="reaval" pequeno icone={mdiRefresh}
-            onClick={async ()=>{ if(await confirmar(`Reabrir ${os.numero_os}?`)) { const { error } = await supabase.from('sac_ordens_servico').update({status:os.tipo_avaliacao==='Remota'?'Em Cotação':'Em Provisionamento',aprovado:null,motivo_reprovacao:null,atualizado_em:new Date().toISOString()}).eq('id',os.id); if (error) { alert('Erro ao reabrir a OS: ' + explicarErroDoBanco(error)); return; } fetchOrdens(); } }}>
+            onClick={async ()=>{ if(await confirmar(`Reabrir ${os.numero_os}?`)) { const { error } = await gravarOSSeNaEtapa(os, {status:os.tipo_avaliacao==='Remota'?'Em Cotação':'Em Provisionamento',aprovado:null,motivo_reprovacao:null,atualizado_em:new Date().toISOString()}); if (error) { alert('Erro ao reabrir a OS: ' + explicarErroDoBanco(error)); return; } fetchOrdens(); } }}>
             Reavaliar
           </Botao>
         );
@@ -1444,7 +1445,7 @@ OK = ACN   |   Cancelar = DETECH`;
       if (os.status === 'Reprovado')
         btns.push(
           <Botao key="reaval" pequeno icone={mdiRefresh}
-            onClick={async ()=>{ if(await confirmar(`Reabrir OS ${os.numero_os} para novo orçamento?`)) { const { error } = await supabase.from('sac_ordens_servico').update({status:'Diagnóstico',aprovado:null,motivo_reprovacao:null,atualizado_em:new Date().toISOString()}).eq('id',os.id); if (error) { alert('Erro ao reabrir a OS: ' + explicarErroDoBanco(error)); return; } fetchOrdens(); } }}>
+            onClick={async ()=>{ if(await confirmar(`Reabrir OS ${os.numero_os} para novo orçamento?`)) { const { error } = await gravarOSSeNaEtapa(os, {status:'Diagnóstico',aprovado:null,motivo_reprovacao:null,atualizado_em:new Date().toISOString()}); if (error) { alert('Erro ao reabrir a OS: ' + explicarErroDoBanco(error)); return; } fetchOrdens(); } }}>
             Reavaliar
           </Botao>
         );
