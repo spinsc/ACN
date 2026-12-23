@@ -5,6 +5,15 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Commitado em 23/12, NÃO publicado** (ramo `correcoes-secao1`, na cópia `.claude/worktrees/correcoes-secao1`; **falta o OK do Matheus para o push**), trabalho autônomo sobre o plano da análise dos especialistas:
+
+- **Almoxarifado 5.13, a compra recebida entra no saldo** (`6ed19476`, `77360ed2`): quadro "Entrada no estoque" na janela de receber. **Banco já aplicado** (função `estoque_receber_compra`, tabela `compras_entradas_estoque`). Ensaios no banco desfeitos (7 de 7 e 4 de 4), revisão cruzada com 8 achados corrigidos, testes de recebimento 48, 59, 41, 24, 17 e 11 de tela.
+- **Erros escondidos** (`5e7fb84b`): RH avisa quando não grava; comentários não se apagam; vistoria não retorna duas vezes; pausa só vale se a OP não mudou; três leituras passam de 1.000 linhas. Sem teste de tela próprio.
+- **Abertura mais leve** (`ac8e90f0`): pacote de 1.274 KB para 711 KB; menu das Vendas do Telecom; `CONTEXTO_PROJETO.md` reescrito.
+- **Entrada** (`02d5b37c`): um recado só para e-mail desconhecido e senha errada.
+- **Adaptação** (`65619cc6`): pergunta antes de concluir; avisos de CQ fora; manuais atualizados.
+- **Protótipo da identidade visual** (`2699985f`): `ferramentas/prototipos/identidade_visual.html`; nada muda no sistema.
+
 **Publicado em 23/12, com o OK do Matheus: correções da revisão de segurança e de gravação** (`a13b73c8` e o commit seguinte; **sem mudança no banco**; conferir o deploy com `gh run list --branch main --limit 2`): textos digitados não viram código (folhas de impressão, proposta, e-mails, portal do veículo, textos formatados); agendamento, BOM, etapa da OS e entrega só valem se o registro não mudou; o card do CRM salva só o que mudou; `index1.html` (com senha) removido. 507 testes de regra e build verdes; **telas logadas não testadas com dado real**. **Pendente do Matheus:** trocar a senha que estava no `index1.html` (ela segue no histórico público). Fora desta leva, da mesma análise: compra ligada a OP não entra no saldo (resolver antes da contagem de 2027); contas a receber; CSP.
 
 **Commitado em 23/12, NÃO publicado** (`855fd4c3`; falta o OK do Matheus para o push; **sem mudança no banco**: nenhuma tabela nem função nova, só tela e Menções):
@@ -153,6 +162,10 @@
 
 **Do Matheus (testar ou decidir):**
 
+- **5.13 (depois de publicar):** receber um pedido de verdade e conferir o saldo. **Publicar logo:** o banco está pronto, mas sem a tela nada entra. Decidir: avaria junto com diferença de quantidade hoje entra o contado.
+- **Protótipo visual:** aprovar ou ajustar antes de aplicar.
+- **Trocar a senha** que estava no `index1.html`; o banco ainda devolve códigos diferentes na entrada (a mensagem unificada é só na tela).
+
 - **PCP, 4.5 (ainda não publicado):** olhar uma compra de OP chegando: na Logística, receber um pedido ligado a uma OP e ver a Menção "Pendência pronta para liberar" na caixa de quem é do PCP, e a aba PCP › Falta e pendências com a frase de "esperando…" e a previsão. Confirmar as escolhas minhas: (a) uma Menção por compra que chega, sem tirar duplicata (o evento só acontece uma vez por pedido); (b) só a compra tem previsão (a fabricação não promete data); (c) o aviso entra também no andamento da OP, em nome da Logística; (d) o aviso vai a quem já recebe os avisos do PCP (responsáveis do perfil PCP e quem tem a aba PCP). **Não avisa** a pendência que fica pronta de outro jeito (compra marcada como recebida fora do recebimento da Logística).
 - **Teste antigo com data fixa:** `ferramentas/teste_enderecos/teste_pcp_liberar.cjs` falha em 1 conferência ("a coluna do veículo diz a previsão e a chegada") porque espera "Carro chega em 20/12", e essa data já passou (hoje o texto diz "chegou"); não é do 4.5. Arrumar para datas relativas ao dia do teste.
 - **PCP, 4.4 (no ar desde 23/12):** olhar a triagem com o chip "O que voltou" numa OP de verdade (uma devolvida, uma com falta e uma com o kit reaberto). Confirmar as escolhas minhas: (a) a OP que voltou "O carro não chegou" com o kit pronto **entra** no chip (o filtro antigo a deixava de fora, embora a linha já mostrasse o motivo); (b) o kit reaberto é reconhecido pelo texto que a reabertura grava ("Kit reaberto por …"), porque a OP não tem marca própria; (c) "pendência" é só a marca "Liberado com pendência" do Almoxarifado (a fabricação e a compra que faltam chegar seguem na aba "Falta e pendências"); (d) a cor da idade usa a mesma régua do "No PCP" (âmbar acima de 24 h úteis, vermelho acima de 48 h).
@@ -193,6 +206,7 @@
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
+0-. **Publicar o ramo `correcoes-secao1`** só com o OK do Matheus: antes, `git fetch`, unir `origin/main` e contar os lotes parciais abertos de reposição (0 em 23/12); depois `git push origin HEAD:main` e acompanhar `gh run list --branch main --limit 3` e o `/saude-banco`.
 000. **Publicar o PCP 4.5** (`855fd4c3`, mais o commit desta passagem de turno) **só com o OK do Matheus**: `git push` (a trava roda `conferir` e o build), depois `gh run list --branch main --limit 3` (Deploy **e** Verificação: ela roda `teste_rotas.mjs`, `npx oxlint --quiet src` e `ferramentas/comum/rede_de_teste.teste.cjs`, que a trava do push não roda; já passaram aqui), conferir por `curl` do pacote que a frase "Liberar pendência para a produção" está no ar e rodar `/saude-banco` (o aviso soma 4 a 5 pedidos por compra recebida, só quando o pedido vira "Recebido").
 00. O PCP 4.4 (`3688d1ab`, no ar no merge `d9e3954f`) foi publicado pela outra sessão do PCP; o `/saude-banco` depois dessa publicação foi rodado em 23/12 (CPU 377 a 380 ms, 0 timeouts, caminhos de sempre). **Não mexer no PCPTab, na OpPendencias nem no AlmoxarifadoTab sem combinar: há outra sessão no PCP (worktree `blissful-wozniak-460f5a`, 4.5 em diante) e outra no Almoxarifado (`almox-onda2d`, reposição de estoque).**
 0000. **O estorno esperado e as assinaturas estão no ar** (`745da534` e o merge `37fe070e`; Deploy, Verificação e `/saude-banco` conferidos). **Na manhã seguinte (24/12)** conferir a primeira rodada da rotina `financeiro-contas-fixas` com o ramo do cartão (`select status, return_message, start_time from cron.job_run_details d join cron.job j using (jobid) where j.jobname = 'financeiro-contas-fixas' order by start_time desc limit 3`): não há assinatura no cartão cadastrada, então deve dar 0 linhas e nenhum erro.
