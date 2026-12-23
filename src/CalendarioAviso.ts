@@ -72,6 +72,7 @@ const ROTULO_DA_FONTE: Record<string, string> = {
   contrato_entrega: 'Entrega de empenho (ata ou contrato)',
   contrato_sem_empenho: 'Ata ou contrato sem empenho',
   contrato_pagamento: 'Pagamento de nota fiscal (ata ou contrato)',
+  certificado_vencimento: 'Vencimento do certificado digital',
 };
 
 export function rotuloDoAvisoDoCalendario(chave: string | null | undefined): string {
@@ -108,7 +109,7 @@ export function situacaoDoAvisoDoCalendario(chave: string | null | undefined, ho
   if (fonte === 'pcp_espera') return { texto: 'OPs paradas', tom: 'erro' };   // PCP 1.5: só sai quando há OP parada acima da tolerância
   const dias = diasAteODia(hoje, diaDoAvisoDoCalendario(chave));
   if (dias === null) return { texto: 'Vence hoje', tom: 'atencao' };
-  if (dias < 0) return { texto: fonte === 'contrato_vigencia' || fonte === 'contrato_sem_empenho' ? 'Vigência vencida' : fonte === 'contrato_entrega' ? 'Entrega atrasada' : 'Data vencida', tom: 'erro' };
+  if (dias < 0) return { texto: fonte === 'contrato_vigencia' || fonte === 'contrato_sem_empenho' ? 'Vigência vencida' : fonte === 'contrato_entrega' ? 'Entrega atrasada' : fonte === 'certificado_vencimento' ? 'Certificado vencido' : 'Data vencida', tom: 'erro' };
   if (dias === 0) return { texto: 'Vence hoje', tom: 'atencao' };
   return { texto: dias === 1 ? 'Vence amanhã' : `Vence em ${dias} dias`, tom: 'atencao' };
 }

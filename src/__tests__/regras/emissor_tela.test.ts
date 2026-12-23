@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   posicaoDaNota, esperaDaEmpresa, prontasParaTrazer, quantasProntas, quandoFoi, situacaoDaEmpresa, fraseDoErroDoEmissor, fraseDaLeitura, nomeDoArquivoDaNota,
-  ESPERA_VAZIA, type DocDoEmissor, type EmpresaDoEmissor,
+  ESPERA_VAZIA, situacaoDoCertificado, avisosDoCertificado, lerValidadeDigitada, diasAteOCertificado, dataBR, FRASE_DA_VALIDADE_INVALIDA, type DocDoEmissor, type EmpresaDoEmissor,
 } from '../../EmissorRegras';
 
 const AGORA = Date.parse('2026-12-23T15:00:00-03:00');
@@ -13,7 +13,7 @@ const doc = (extra: Partial<DocDoEmissor> = {}): DocDoEmissor => ({
 });
 const empresa = (extra: Partial<EmpresaDoEmissor> = {}): EmpresaDoEmissor => ({
   empresa: 'ACN', ambiente: 'homologacao', receber: false, ciencia_automatica: false, versao_lida: 0, ultima_leitura_em: null, ultima_leitura_ok: null, ultima_leitura_erro: null,
-  ultima_leitura_resumo: null, rodando_desde: null, atualizado_em: '2026-12-23T10:00:00Z', ...extra,
+  ultima_leitura_resumo: null, rodando_desde: null, certificado_valido_ate: null, atualizado_em: '2026-12-23T10:00:00Z', ...extra,
 });
 
 describe('posicaoDaNota: onde cada nota da espera cai', () => {
@@ -127,5 +127,88 @@ describe('fraseDaLeitura', () => {
     expect(fraseDaLeitura({ resultados: [{ empresa: 'ACN', ok: true, resumo: 'ACN: 2 nota(s) lida(s).' }] })).toEqual({ tom: 'ok', texto: 'ACN: 2 nota(s) lida(s).' });
     const mista = fraseDaLeitura({ resultados: [{ empresa: 'ACN', ok: true, resumo: 'ACN: 2 nota(s) lida(s).' }, { empresa: 'DETECH', ok: false, erro: 'sem token' }] });
     expect(mista.tom).toBe('erro'); expect(mista.texto).toContain('DETECH: sem token'); expect(mista.texto).toMatch(/falha/i);
+  });
+});
+
+// ── F2: a validade do certificado ──
+const HOJE = '2026-12-23';
+const em = (dias: number): string => new Date(Date.UTC(2026, 11, 23 + dias)).toISOString().slice(0, 10);
+
+describe('diasAteOCertificado e dataBR', () => {
+  it('conta dias no calendário, também na virada de mês e de ano, e data que não existe dá nulo', () => {
+    expect(diasAteOCertificado('2026-12-23', '2026-12-24')).toBe(1);
+    expect(diasAteOCertificado('2026-12-31', '2027-01-01')).toBe(1);
+    expect(diasAteOCertificado('2026-12-23', '2027-02-21')).toBe(60);
+    expect(diasAteOCertificado('2026-12-23', '2026-12-20')).toBe(-3);
+    for (const ruim of ['', null, undefined, '2026-02-31', '2026-13-01', 'amanhã', '23/12/2026']) expect(diasAteOCertificado('2026-12-23', ruim as string)).toBeNull();
+    expect(diasAteOCertificado('x', '2026-12-23')).toBeNull();
+  });
+  it('dataBR vira dia/mês/ano e texto que não é data volta como veio', () => {
+    expect(dataBR('2027-03-12')).toBe('12/03/2027');
+    expect(dataBR('lixo')).toBe('lixo');
+    expect(dataBR(null)).toBe('');
+  });
+});
+
+describe('situacaoDoCertificado: a mesma régua do aviso do Calendário', () => {
+  it('sem data informada é atenção e não afirma que está válido', () => {
+    expect(situacaoDoCertificado(null, HOJE)).toMatchObject({ tom: 'atencao', rotulo: 'Validade não informada', dias: null });
+    expect(situacaoDoCertificado('', HOJE).tom).toBe('atencao');
+  });
+  it('data ilegível também é atenção, nunca "válido"', () => {
+    expect(situacaoDoCertificado('2026-02-31', HOJE)).toMatchObject({ tom: 'atencao', rotulo: 'Validade ilegível' });
+  });
+  it('vencido e vence hoje são vermelhos', () => {
+    expect(situacaoDoCertificado(em(-1), HOJE)).toMatchObject({ tom: 'erro', rotulo: 'Certificado vencido' });
+    expect(situacaoDoCertificado(em(-1), HOJE).detalhe).toContain('há 1 dia).');
+    expect(situacaoDoCertificado(em(-10), HOJE).detalhe).toContain('há 10 dias)');
+    expect(situacaoDoCertificado(em(0), HOJE)).toMatchObject({ tom: 'erro', rotulo: 'Vence hoje' });
+  });
+  it('até 30 dias é vermelho, de 31 a 60 é âmbar, acima de 60 é verde', () => {
+    expect(situacaoDoCertificado(em(1), HOJE)).toMatchObject({ tom: 'erro', rotulo: 'Vence em 1 dia' });
+    expect(situacaoDoCertificado(em(7), HOJE)).toMatchObject({ tom: 'erro', rotulo: 'Vence em 7 dias' });
+    expect(situacaoDoCertificado(em(30), HOJE).tom).toBe('erro');
+    expect(situacaoDoCertificado(em(31), HOJE)).toMatchObject({ tom: 'atencao', rotulo: 'Vence em 31 dias' });
+    expect(situacaoDoCertificado(em(60), HOJE).tom).toBe('atencao');
+    expect(situacaoDoCertificado(em(61), HOJE)).toMatchObject({ tom: 'ok', rotulo: 'Válido', dias: 61 });
+    expect(situacaoDoCertificado(em(200), HOJE).detalhe).toBe(`Válido até ${dataBR(em(200))} (faltam 200 dias).`);
+  });
+});
+
+describe('avisosDoCertificado: o topo do painel só diz o que está vermelho', () => {
+  it('uma frase por empresa vermelha; verde, âmbar e sem data ficam de fora', () => {
+    const lista = [
+      { empresa: 'ACN', certificado_valido_ate: em(12) },
+      { empresa: 'DETECH', certificado_valido_ate: em(300) },
+      { empresa: 'OUTRA', certificado_valido_ate: null },
+      { empresa: 'MAIS', certificado_valido_ate: em(45) },
+    ];
+    const f = avisosDoCertificado(lista, HOJE);
+    expect(f).toHaveLength(1);
+    expect(f[0]).toContain('Certificado digital da ACN: Vence em 12 dias (');
+    expect(avisosDoCertificado([{ empresa: 'ACN', certificado_valido_ate: em(-4) }], HOJE)[0]).toContain('Certificado digital da ACN: Venceu em');
+    expect(avisosDoCertificado([], HOJE)).toEqual([]);
+  });
+});
+
+describe('lerValidadeDigitada: a mesma conta do banco (FE005)', () => {
+  it('aceita dia/mês/ano com barra, traço ou ponto, e ano-mês-dia', () => {
+    for (const ok of ['12/03/2027', '12-03-2027', '12.03.2027', '2027-03-12', ' 12/03/2027 ', '2/3/2027']) expect(lerValidadeDigitada(ok, HOJE)).toEqual({ ok: true, iso: ok.trim() === '2/3/2027' ? '2027-03-02' : '2027-03-12' });
+  });
+  it('vazio limpa a validade', () => {
+    expect(lerValidadeDigitada('', HOJE)).toEqual({ ok: true, iso: null });
+    expect(lerValidadeDigitada('   ', HOJE)).toEqual({ ok: true, iso: null });
+  });
+  it('data que não existe, texto solto, antes de 2020 e mais de 5 anos à frente são recusados com a frase do banco', () => {
+    for (const ruim of ['31/02/2027', '2027-02-30', 'abc', '12/03/27', '1/1/2019', '31/12/2019', '01/01/2099', '2027/03/12', '12 de março']) {
+      expect(lerValidadeDigitada(ruim, HOJE), ruim).toEqual({ ok: false, erro: FRASE_DA_VALIDADE_INVALIDA });
+    }
+  });
+  it('o limite de 5 anos é o do banco: 1830 dias passam, 1831 não', () => {
+    expect(lerValidadeDigitada(em(1830), HOJE).ok).toBe(true);
+    expect(lerValidadeDigitada(em(1831), HOJE).ok).toBe(false);
+  });
+  it('vencida já pode ser informada (a pessoa corrige uma data errada)', () => {
+    expect(lerValidadeDigitada('01/12/2026', HOJE)).toEqual({ ok: true, iso: '2026-12-01' });
   });
 });

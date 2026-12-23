@@ -7,7 +7,7 @@ import { fraseDoErroDoEmissor, fraseDaLeitura, nomeDoArquivoDaNota, type Empresa
 
 const falha = (e: unknown): string => fraseDoErroDoEmissor(e).texto;
 
-const COLUNAS_DA_EMPRESA = 'empresa, ambiente, receber, ciencia_automatica, versao_lida, ultima_leitura_em, ultima_leitura_ok, ultima_leitura_erro, ultima_leitura_resumo, rodando_desde, atualizado_em';
+const COLUNAS_DA_EMPRESA = 'empresa, ambiente, receber, ciencia_automatica, versao_lida, ultima_leitura_em, ultima_leitura_ok, ultima_leitura_erro, ultima_leitura_resumo, rodando_desde, certificado_valido_ate, atualizado_em';
 const COLUNAS_DA_ESPERA = 'id, empresa, ambiente, chave, situacao, manifestacao, estado, xml_em, ciencia_em, ciencia_definitiva, ciencia_erro, xml_erro';
 
 export type EmissorLida = { empresas: EmpresaDoEmissor[]; docs: DocDoEmissor[]; erro: string | null };
@@ -51,8 +51,8 @@ export async function lerXmlsDasProntas(prontas: Pick<DocDoEmissor, 'id' | 'chav
 /** Monta, no navegador, os arquivos que a tela de soltar XML já sabe ler (o mesmo caminho e as mesmas conferências de uma nota que alguém soltou). */
 export const arquivosDosXmls = (xmls: XmlDoEmissor[]): File[] => xmls.map(x => new File([x.xml], nomeDoArquivoDaNota(x.chave), { type: 'text/xml' }));
 
-/** Liga ou desliga uma empresa, muda o ambiente ou a ciência automática (só o Admin; o banco confere). `atualizado_em` é o carimbo que a tela leu. */
-export async function configurarEmpresa(empresa: EmpresaDoEmissor, mudancas: { receber?: boolean; ciencia_automatica?: boolean; ambiente?: string }): Promise<{ ok: boolean; erro: string; reler: boolean }> {
+/** Liga ou desliga uma empresa, muda o ambiente, a ciência automática ou a validade do certificado (só o Admin; o banco confere; `certificado_valido_ate: null` limpa). `atualizado_em` é o carimbo que a tela leu. */
+export async function configurarEmpresa(empresa: EmpresaDoEmissor, mudancas: { receber?: boolean; ciencia_automatica?: boolean; ambiente?: string; certificado_valido_ate?: string | null }): Promise<{ ok: boolean; erro: string; reler: boolean }> {
   const { error } = await supabase.rpc('emissor_empresa_gravar', { p: { empresa: empresa.empresa, atualizado_em: empresa.atualizado_em, ...mudancas } });
   if (error) { const f = fraseDoErroDoEmissor(error); return { ok: false, erro: f.texto, reler: f.reler }; }
   return { ok: true, erro: '', reler: false };

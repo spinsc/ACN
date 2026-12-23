@@ -3,13 +3,14 @@
 // Ligar, desligar e trocar o ambiente é só do Admin. Enquanto nenhuma empresa está ligada, o painel só diz isso.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { mdiRefresh, mdiDownload } from '@mdi/js';
-import { Botao, Faixa, Selo, type Tom } from './Interface';
-import { confirmar } from './Feedback';
+import { Botao, Faixa, Selo, hojeISO, type Tom } from './Interface';
+import { confirmar, pedirTexto } from './Feedback';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { podeConfigurarOEmissor, podeLerOEmissorAgora, podeVerOEmissor } from './utils/permissoes';
 import { lerEmissor, lerXmlsDasProntas, arquivosDosXmls, configurarEmpresa, lerAgora, type EmissorLida } from './EmissorDados';
 import {
-  esperaDaEmpresa, prontasParaTrazer, quantasProntas, situacaoDaEmpresa, ROTULO_DO_AMBIENTE, type EmpresaDoEmissor, type EsperaDaEmpresa,
+  esperaDaEmpresa, prontasParaTrazer, quantasProntas, situacaoDaEmpresa, situacaoDoCertificado, avisosDoCertificado, lerValidadeDigitada, dataBR, ROTULO_DO_AMBIENTE,
+  type EmpresaDoEmissor, type EsperaDaEmpresa,
 } from './EmissorRegras';
 import type { UsuarioLogado } from './UsuarioLogado';
 
@@ -88,13 +89,24 @@ export function PainelDoEmissor({ currentUser, podeLancar, aoTrazer, versao }: {
     carregar();
   };
 
-  const mudar = async (e: EmpresaDoEmissor, mudancas: { receber?: boolean; ciencia_automatica?: boolean; ambiente?: string }, pergunta: string) => {
-    if (ocupado || !(await confirmar(pergunta))) return;
+  const mudar = async (e: EmpresaDoEmissor, mudancas: { receber?: boolean; ciencia_automatica?: boolean; ambiente?: string; certificado_valido_ate?: string | null }, pergunta: string | null) => {
+    if (ocupado || (pergunta !== null && !(await confirmar(pergunta)))) return;
     setOcupado(`cfg-${e.empresa}`); setResultado(null);
     const r = await configurarEmpresa(e, mudancas);
     setOcupado('');
     if (!r.ok) setResultado({ tom: 'erro', texto: `Não foi possível mudar a configuração: ${r.erro}${r.reler ? ' A tela foi atualizada: confira e tente de novo.' : ''}` });
     await carregar();
+  };
+
+  // F2: a validade do certificado. A janela de digitar já é a confirmação (não há pergunta de "tem certeza"); o banco confere de novo (FE005).
+  const informarValidade = async (e: EmpresaDoEmissor) => {
+    if (ocupado) return;
+    const hoje = hojeISO();
+    const resposta = await pedirTexto(`Até quando vale o certificado digital da ${e.empresa}? Escreva a data (dia/mês/ano, como na propriedade do arquivo do certificado). Deixe em branco para limpar.`, e.certificado_valido_ate ? dataBR(e.certificado_valido_ate) : '');
+    if (resposta === null) return;
+    const lido = lerValidadeDigitada(resposta, hoje);
+    if (!lido.ok) { setResultado({ tom: 'erro', texto: `Não foi possível guardar a validade: ${lido.erro}` }); return; }
+    await mudar(e, { certificado_valido_ate: lido.iso }, null);
   };
 
   const frase = !lida ? 'Lendo a configuração…'
@@ -118,13 +130,15 @@ export function PainelDoEmissor({ currentUser, podeLancar, aoTrazer, versao }: {
       </div>
       {lida?.erro && <Faixa tom="erro" acao={<Botao onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler o emissor: {lida.erro}</Faixa>}
       {resultado && <Faixa tom={resultado.tom}>{resultado.texto}</Faixa>}
+      {avisosDoCertificado(empresas, hojeISO()).map(f => <Faixa key={f} tom="erro">{f}</Faixa>)}
       {empresas.length > 0 && (
         <div className="acn-rolagem">
           <table className="acn-tabela acn-densa">
-            <thead><tr><th>Empresa</th><th>Ambiente</th><th>Recebimento</th><th>Na espera</th>{configura && <th>Configurar</th>}</tr></thead>
+            <thead><tr><th>Empresa</th><th>Ambiente</th><th>Recebimento</th><th>Certificado</th><th>Na espera</th>{configura && <th>Configurar</th>}</tr></thead>
             <tbody>
               {empresas.map(e => {
                 const s = situacaoDaEmpresa(e, agora);
+                const cert = situacaoDoCertificado(e.certificado_valido_ate, hojeISO());
                 const espera = esperaDaEmpresa(docs, e.empresa, e.ambiente);
                 const outro = e.ambiente === 'producao' ? 'homologacao' : 'producao';
                 const outraEspera = esperaDaEmpresa(docs, e.empresa, outro);
@@ -135,6 +149,7 @@ export function PainelDoEmissor({ currentUser, podeLancar, aoTrazer, versao }: {
                     <td><strong>{e.empresa}</strong></td>
                     <td><Selo familia={e.ambiente === 'producao' ? 'marca' : 'neutro'} ponto={false}>{ROTULO_DO_AMBIENTE[e.ambiente]}</Selo></td>
                     <td><Selo familia={FAMILIA[s.tom]}>{s.rotulo}</Selo><div className="acn-fraco">{s.detalhe}</div>{e.ciencia_automatica && <div className="acn-fraco">Ciência automática ligada</div>}</td>
+                    <td data-teste={`certificado-${e.empresa}`}><Selo familia={FAMILIA[cert.tom]}>{cert.rotulo}</Selo><div className="acn-fraco">{cert.detalhe}</div></td>
                     <td>{textoDaEspera(espera, e.ambiente === 'homologacao')}{temOutra && <div className="acn-fraco">Do ambiente {ROTULO_DO_AMBIENTE[outro].toLowerCase()}: {textoDaEspera(outraEspera, outro === 'homologacao')}</div>}</td>
                     {configura && (
                       <td>
@@ -151,6 +166,7 @@ export function PainelDoEmissor({ currentUser, podeLancar, aoTrazer, versao }: {
                             : `Ligar a ciência automática de ${e.empresa}? O sistema passa a registrar a ciência da operação, em nome da empresa, em toda nota autorizada contra ela.`)}>
                             {e.ciencia_automatica ? 'Ciência: automática' : 'Ciência: manual'}
                           </Botao>
+                          <Botao pequeno disabled={!!ocupado} onClick={() => informarValidade(e)}>{e.certificado_valido_ate ? 'Mudar validade' : 'Informar validade'}</Botao>
                           <Botao pequeno disabled={!!ocupado} onClick={() => mudar(e, { ambiente: outro }, `Mudar ${e.empresa} para ${ROTULO_DO_AMBIENTE[outro].toUpperCase()}? A versão lida volta a zero e o recebimento é DESLIGADO: você liga de novo, de propósito, no ambiente novo.`)}>
                             Mudar para {ROTULO_DO_AMBIENTE[outro].toLowerCase()}
                           </Botao>

@@ -24,6 +24,20 @@ const defeitos = [
   ['o erro da função some', "  if (resp.erro) return { tom: 'erro', texto: `Falha ao ler as notas do emissor: ${resp.erro}` };\n", ''],
   ['uma empresa que falhou não deixa vermelho', "return falhas.length ? { tom: 'erro', texto: `Falha ao ler as notas do emissor. ${texto}` } : { tom: 'ok', texto };", "return { tom: 'ok', texto };"],
   ['nenhuma empresa ligada vira "ok"', "if (!lista.length) return { tom: 'atencao',", "if (!lista.length) return { tom: 'ok',"],
+  // F2 (23/12/2026): a validade do certificado
+  ['o limite de 5 anos passa para 10', 'const MAIS_DIAS_QUE_O_BANCO_ACEITA = 1830;', 'const MAIS_DIAS_QUE_O_BANCO_ACEITA = 3650;'],
+  ['ano antes de 2020 é aceito', 'a < 2020 ||', 'a < 1900 ||'],
+  ['só o ano da data é conferido', 'return x.getUTCFullYear() === a && x.getUTCMonth() === m - 1 && x.getUTCDate() === d; };', 'return x.getUTCFullYear() === a; };'],
+  ['sem data informada vira verde', "return { tom: 'atencao', rotulo: 'Validade não informada'", "return { tom: 'ok', rotulo: 'Validade não informada'"],
+  ['data ilegível vira verde', "return { tom: 'atencao', rotulo: 'Validade ilegível'", "return { tom: 'ok', rotulo: 'Validade ilegível'"],
+  ['vence hoje não é vermelho', "return { tom: 'erro', rotulo: 'Vence hoje'", "return { tom: 'atencao', rotulo: 'Vence hoje'"],
+  ['vencido não é vermelho', "return { tom: 'erro', rotulo: 'Certificado vencido'", "return { tom: 'atencao', rotulo: 'Certificado vencido'"],
+  ['o vermelho começa só com 10 dias', 'export const DIAS_PARA_FICAR_VERMELHO = 30;', 'export const DIAS_PARA_FICAR_VERMELHO = 10;'],
+  ['o âmbar vai até 90 dias', 'export const DIAS_PARA_FICAR_AMARELO = 60;', 'export const DIAS_PARA_FICAR_AMARELO = 90;'],
+  ['vazio não limpa a validade', 'if (!bruto) return { ok: true, iso: null };', 'if (!bruto) return { ok: false, erro: FRASE_DA_VALIDADE_INVALIDA };'],
+  ['o topo avisa também o que está âmbar', "if (s.tom === 'erro') frases.push", "if (s.tom !== 'ok') frases.push"],
+  ['dia e mês trocados na data digitada', 'if (br) { d = +br[1]; m = +br[2]; a = +br[3]; }', 'if (br) { m = +br[1]; d = +br[2]; a = +br[3]; }'],
+  ['os dias contam ao contrário', 'return a === null || b === null ? null : b - a;', 'return a === null || b === null ? null : a - b;'],
 ];
 const gravar = (arq, texto) => { for (let i = 1; ; i++) { try { fs.writeFileSync(arq, texto); return; } catch (e) { if (i >= 40) throw e; Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 250); } } };
 const original = fs.readFileSync(REGRAS, 'utf8');

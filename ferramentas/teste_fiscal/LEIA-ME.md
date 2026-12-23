@@ -164,9 +164,11 @@ Só RECEBE (ciência e XML) e põe na aba Notas de entrada; não emite nada. Pla
 ```powershell
 npx vitest run src/__tests__/regras/emissor_recebidas.test.ts      # 55: o miolo da função de servidor, com um emissor de mentira e um banco na memória
 node ferramentas/teste_fiscal/plantar_defeitos_emissor_recebidas.cjs  # 67 defeitos plantados no miolo, todos pegos (devolve o arquivo ao que era)
-npx vitest run src/__tests__/regras/emissor_tela.test.ts           # 19: as regras da tela (onde cada nota da espera cai, estado da empresa, frases)
-node ferramentas/teste_fiscal/plantar_defeitos_emissor_tela.cjs    # 20 defeitos plantados nas regras da tela, todos pegos
-node ferramentas/teste_fiscal/teste_emissor_tela.cjs               # 30 no navegador (SEM_BANCO=1; leituras simuladas, gravações bloqueadas; precisa do servidor de desenvolvimento DESTA pasta)
+npx vitest run src/__tests__/regras/emissor_tela.test.ts           # 31: as regras da tela (onde cada nota da espera cai, estado da empresa, frases, validade do certificado)
+node ferramentas/teste_fiscal/plantar_defeitos_emissor_tela.cjs    # 33 defeitos plantados nas regras da tela, todos pegos
+node ferramentas/teste_fiscal/teste_emissor_tela.cjs               # 42 no navegador, com a validade do certificado (F2) (SEM_BANCO=1; leituras simuladas, gravações bloqueadas; precisa do servidor de desenvolvimento DESTA pasta)
 ```
 
 O teste do banco é `supabase/sql/emissor_recebidas_teste.sql` (67 conferências, tudo desfeito no fim, relatório na mensagem de erro "TESTE EMISSOR"). A função de servidor (`supabase/functions/emissor-recebidas`) **não é executada aqui** (é Deno): só o miolo puro (`nucleo.ts`) é testado; a ligação (`index.ts`) foi conferida só por sintaxe e precisa de um teste de ponta a ponta quando a conta do emissor existir. O teste de navegador usa `preflightLocal` da `lib_enderecos.cjs` para simular a função ainda não publicada.
+
+A F2 (validade do certificado no Calendário) tem o teste do banco `supabase/sql/emissor_certificado_f2_teste.sql` (39 conferências, tudo desfeito; depois da migração) e o `_reverter` (conferido em transação desfeita). O aviso do painel Avisos é coberto em `ferramentas/teste_enderecos/teste_contratos_avisos_regras.mjs`.

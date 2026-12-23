@@ -33,8 +33,9 @@ const DOCS_COM_PRONTAS = [
 ];
 const XMLS = { d1: nota({ numero: 11 }), d2: nota({ numero: 12 }) };
 
-const EMPRESA_ACN = { empresa: 'ACN', ambiente: 'producao', receber: true, ciencia_automatica: true, versao_lida: 12, ultima_leitura_em: new Date(Date.now() - 20 * 60000).toISOString(), ultima_leitura_ok: true, ultima_leitura_erro: null, ultima_leitura_resumo: 'ACN: 2 nota(s) lida(s).', rodando_desde: null, atualizado_em: '2026-12-23T10:00:00.123456+00:00' };
-const EMPRESA_DETECH = { empresa: 'DETECH', ambiente: 'homologacao', receber: false, ciencia_automatica: false, versao_lida: 0, ultima_leitura_em: null, ultima_leitura_ok: null, ultima_leitura_erro: null, ultima_leitura_resumo: null, rodando_desde: null, atualizado_em: '2026-12-23T10:00:00.654321+00:00' };
+const DIA = (dias) => new Date(Date.now() - 3 * 3600000 + dias * 86400000).toISOString().slice(0, 10);   // o dia de Brasília, mais `dias`
+const EMPRESA_ACN = { certificado_valido_ate: DIA(12), empresa: 'ACN', ambiente: 'producao', receber: true, ciencia_automatica: true, versao_lida: 12, ultima_leitura_em: new Date(Date.now() - 20 * 60000).toISOString(), ultima_leitura_ok: true, ultima_leitura_erro: null, ultima_leitura_resumo: 'ACN: 2 nota(s) lida(s).', rodando_desde: null, atualizado_em: '2026-12-23T10:00:00.123456+00:00' };
+const EMPRESA_DETECH = { certificado_valido_ate: null, empresa: 'DETECH', ambiente: 'homologacao', receber: false, ciencia_automatica: false, versao_lida: 0, ultima_leitura_em: null, ultima_leitura_ok: null, ultima_leitura_erro: null, ultima_leitura_resumo: null, rodando_desde: null, atualizado_em: '2026-12-23T10:00:00.654321+00:00' };
 
 let empresas = [EMPRESA_ACN, EMPRESA_DETECH];
 let docs = DOCS_COM_PRONTAS;
@@ -76,6 +77,7 @@ const botao = (page, rotulo) => page.evaluate((r) => { const b = [...document.qu
 const clicar = (page, rotulo) => page.evaluate((r) => { const b = [...document.querySelectorAll('[data-teste="painel-emissor"] button')].find(x => (x.innerText || '').trim().startsWith(r)); if (b) b.click(); return !!b; }, rotulo);
 const botoesDaLinha = (page, empresa) => page.evaluate((e) => { const tr = [...document.querySelectorAll('[data-teste="painel-emissor"] tbody tr')].find(x => x.querySelector('td strong')?.innerText === e); return tr ? [...tr.querySelectorAll('button')].map(b => b.innerText.trim()) : null; }, empresa);
 const clicarNaLinha = (page, empresa, rotulo) => page.evaluate((e, r) => { const tr = [...document.querySelectorAll('[data-teste="painel-emissor"] tbody tr')].find(x => x.querySelector('td strong')?.innerText === e); const b = tr && [...tr.querySelectorAll('button')].find(x => x.innerText.trim().startsWith(r)); if (b) b.click(); return !!b; }, empresa, rotulo);
+const digitarNaJanela = async (page, texto) => { await page.waitForSelector('.acn-dialogo-campo', { timeout: 5000 }); await page.focus('.acn-dialogo-campo'); await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control'); await page.keyboard.press('Backspace'); if (texto) await page.type('.acn-dialogo-campo', texto); await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-dialogo-btn')].find(x => (x.innerText || '').trim() === 'Confirmar'); b && b.click(); }); };
 const responderPergunta = async (page, aceitar) => { await page.waitForSelector('.acn-confirm-ok, .acn-dialogo button, [role="dialog"] button', { timeout: 5000 }).catch(() => {}); return page.evaluate((a) => { const bs = [...document.querySelectorAll('[role="dialog"] button, .acn-dialogo button, .acn-confirm button')]; const b = bs.find(x => a ? /^(ok|sim(, continuar)?|confirmar|continuar)$/i.test(x.innerText.trim()) : /^(cancelar|não|nao)$/i.test(x.innerText.trim())); if (b) b.click(); return !!b; }, aceitar); };
 const semRolagemLateral = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const foto = async (page, nome) => { if (FOTOS) await page.screenshot({ path: path.join(FOTOS, nome + '.png') }); };
@@ -175,7 +177,7 @@ const abrirAba = async (page) => {
     // ═══ E8: o Admin configura (a trava vai por cima da pergunta) ═══
     await abrirAba(page);
     const botoes = await botoesDaLinha(page, 'DETECH');
-    confere('E8: o Admin vê Ligar, Ciência e Mudar para produção na linha da DETECH', JSON.stringify(botoes) === JSON.stringify(['Ligar', 'Ciência: manual', 'Mudar para produção']), JSON.stringify(botoes));
+    confere('E8: o Admin vê Ligar, Ciência, Informar validade e Mudar para produção na linha da DETECH', JSON.stringify(botoes) === JSON.stringify(['Ligar', 'Ciência: manual', 'Informar validade', 'Mudar para produção']), JSON.stringify(botoes));
     antes = gravacoes.length;
     await clicarNaLinha(page, 'DETECH', 'Ligar'); await espera(400);
     const respondeu = await responderPergunta(page, false); await espera(600);
@@ -192,12 +194,54 @@ const abrirAba = async (page) => {
     modoConfig = 'ok';
     await foto(page, 'e8-admin');
 
+    // ═══ E11: a validade do certificado (F2) ═══
+    await abrirAba(page);
+    p = await painel(page);
+    const certAcn = await page.evaluate(() => (document.querySelector('[data-teste="certificado-ACN"]')?.innerText || '').replace(/\s+/g, ' '));
+    const certDetech = await page.evaluate(() => (document.querySelector('[data-teste="certificado-DETECH"]')?.innerText || '').replace(/\s+/g, ' '));
+    confere('E11: o certificado da ACN vence em 12 dias: selo vermelho e a data', /Vence em 12 dias/.test(certAcn) && /Renove e envie o novo no painel do emissor/.test(certAcn), certAcn);
+    confere('E11: a DETECH sem data diz que a validade não foi informada', /Validade não informada/.test(certDetech), certDetech);
+    confere('E11: o topo avisa em vermelho o certificado perto de vencer (só a ACN)', /Certificado digital da ACN: Vence em 12 dias \(/.test(p) && !/Certificado digital da DETECH/.test(p), p.slice(0, 500));
+    const selo = await page.evaluate(() => document.querySelector('[data-teste="certificado-ACN"] .acn-selo')?.getAttribute('data-acn-familia') || '');
+    confere('E11: o selo do certificado perto de vencer é da família erro (vermelho)', selo === 'erro', selo);
+    await foto(page, 'e11-certificado');
+
+    // ═══ E12: o Admin informa a validade (a janela de digitar já é a confirmação) ═══
+    antes = gravacoes.length;
+    await clicarNaLinha(page, 'DETECH', 'Informar validade'); await espera(300);
+    await digitarNaJanela(page, '31/02/2027'); await espera(600);
+    p = await painel(page);
+    confere('E12: data que não existe é recusada na tela, com a frase certa, e nada é gravado', /Não foi possível guardar a validade: A validade do certificado precisa ser uma data real/.test(p) && gravacoesDe(gravacoes, /rpc\/emissor_empresa_gravar/, antes).length === 0, p.slice(0, 400));
+    await clicarNaLinha(page, 'DETECH', 'Informar validade'); await espera(300);
+    await digitarNaJanela(page, '12/03/2027'); await espera(1200);
+    const val = gravacoesDe(gravacoes, /rpc\/emissor_empresa_gravar/, antes);
+    const corpoVal = val[0] ? JSON.parse(val[0].corpo).p : null;
+    confere('E12: a data certa vai ao banco em AAAA-MM-DD, com o carimbo que a tela leu e só ela', val.length === 1 && corpoVal.empresa === 'DETECH' && corpoVal.certificado_valido_ate === '2027-03-12' && corpoVal.atualizado_em === EMPRESA_DETECH.atualizado_em && Object.keys(corpoVal).length === 3, JSON.stringify(corpoVal));
+    confere('E12: sem pergunta de confirmação (a janela de digitar já era a confirmação)', !(await page.$('.acn-dialogo')));
+    antes = gravacoes.length;
+    await clicarNaLinha(page, 'ACN', 'Mudar validade'); await espera(300);
+    const preenchido = await page.$eval('.acn-dialogo-campo', e => e.value);
+    confere('E12: ao mudar, a janela já traz a data de hoje guardada em dia/mês/ano', /^\d{2}\/\d{2}\/\d{4}$/.test(preenchido), preenchido);
+    await digitarNaJanela(page, ''); await espera(1200);
+    const lim = gravacoesDe(gravacoes, /rpc\/emissor_empresa_gravar/, antes);
+    confere('E12: vazio limpa a validade (vai null)', lim.length === 1 && JSON.parse(lim[0].corpo).p.certificado_valido_ate === null, JSON.stringify(lim.map(g => g.corpo)));
+    await clicarNaLinha(page, 'ACN', 'Mudar validade'); await espera(300);
+    await page.keyboard.press('Escape'); await espera(300);
+    confere('E12: cancelar a janela não grava', gravacoesDe(gravacoes, /rpc\/emissor_empresa_gravar/, antes).length === 1);
+    modoConfig = 'desatualizado';
+    await clicarNaLinha(page, 'DETECH', 'Informar validade'); await espera(300);
+    await digitarNaJanela(page, '12/03/2027'); await espera(1200);
+    p = await painel(page);
+    confere('E12: carimbo velho diz que outra pessoa mexeu e manda conferir', /Outra pessoa mudou esta configuração antes/.test(p), p.slice(0, 400));
+    modoConfig = 'ok';
+
     // ═══ E9: quem não é Admin não vê os botões de configurar ═══
     const ctx2 = await abrir({ preflightLocal: /\/functions\/v1\/emissor-recebidas/, usuario: { id: 'u-fiscal', nome: 'PESSOA INVENTADA', email: 'p@teste.local', perfil: 'Almoxarifado', abas_permitidas: ['fiscal'], ver_valores: true }, simular: (url) => simular(url), escritaSimulada: (url) => gravar(url) });
     try {
       await abrirAba(ctx2.page);
       const p2 = await painel(ctx2.page);
-      confere('E9: sem ser Admin: vê o painel e o botão Trazer, mas não a coluna Configurar', /Notas do emissor/.test(p2) && !/Configurar/.test(p2) && (await botao(ctx2.page, 'Trazer do emissor')).existe, p2.slice(0, 300));
+      confere('E9: sem ser Admin: vê o painel e o botão Trazer, mas não a coluna Configurar nem o botão da validade', /Notas do emissor/.test(p2) && !/Configurar/.test(p2) && !/Informar validade|Mudar validade/.test(p2) && (await botao(ctx2.page, 'Trazer do emissor')).existe, p2.slice(0, 300));
+      confere('E9: sem ser Admin: vê a validade do certificado (só não a muda)', /Vence em 12 dias/.test(p2), p2.slice(0, 500));
     } finally { await ctx2.browser.close(); }
 
     // ═══ E10: celular ═══

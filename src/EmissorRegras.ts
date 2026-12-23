@@ -15,6 +15,8 @@ export type EmpresaDoEmissor = {
   ultima_leitura_erro: string | null;
   ultima_leitura_resumo: string | null;
   rodando_desde: string | null;
+  /** F2: quando o certificado digital guardado no emissor vence (o Admin informa; nulo = ninguém informou). */
+  certificado_valido_ate: string | null;
   atualizado_em: string;
 };
 
@@ -132,4 +134,70 @@ export function fraseDaLeitura(resp: RespostaDaLeitura | null, status?: number):
   const falhas = lista.filter(r => r.ok === false);
   const texto = lista.map(r => r.resumo || (r.erro ? `${r.empresa}: ${r.erro}` : `${r.empresa}: concluído.`)).join(' ');
   return falhas.length ? { tom: 'erro', texto: `Falha ao ler as notas do emissor. ${texto}` } : { tom: 'ok', texto };
+}
+
+// ── F2 (23/12/2026): a validade do certificado digital ─────────────────────────────────────────────────────────────────────────
+// O certificado em si fica guardado no emissor (nunca no nosso banco): aqui só a DATA em que vence, que o Admin informa. O aviso em etapas (60, 30 e 7 dias antes) é do Calendário
+// (fonte `certificado_vencimento`, supabase/sql/emissor_certificado_f2.sql); a tela mostra o mesmo prazo com a mesma régua: vermelho a partir de 30 dias (alerta é vermelho), âmbar até 60.
+export const DIAS_PARA_FICAR_VERMELHO = 30;
+export const DIAS_PARA_FICAR_AMARELO = 60;
+const MAIS_DIAS_QUE_O_BANCO_ACEITA = 1830;   // 5 anos: o mesmo limite de emissor_empresa_gravar (FE005)
+export const FRASE_DA_VALIDADE_INVALIDA = 'A validade do certificado precisa ser uma data real (de 2020 até 5 anos à frente).';
+
+const ISO = /^(\d{4})-(\d{2})-(\d{2})$/;
+const diaReal = (a: number, m: number, d: number): boolean => { const x = new Date(Date.UTC(a, m - 1, d)); return x.getUTCFullYear() === a && x.getUTCMonth() === m - 1 && x.getUTCDate() === d; };
+const emDias = (iso: string): number | null => { const m = ISO.exec(iso); return m && diaReal(+m[1], +m[2], +m[3]) ? Math.round(Date.UTC(+m[1], +m[2] - 1, +m[3]) / 86400000) : null; };
+
+/** Quantos dias faltam de `hoje` até `dia` (os dois AAAA-MM-DD; negativo = já passou), contados no calendário; `null` se algum não é uma data real. */
+export function diasAteOCertificado(hoje: string, dia: string | null | undefined): number | null {
+  const a = emDias(String(hoje || '')); const b = emDias(String(dia || ''));
+  return a === null || b === null ? null : b - a;
+}
+
+/** AAAA-MM-DD para DD/MM/AAAA; texto que não é data volta como veio. */
+export const dataBR = (iso: string | null | undefined): string => { const m = ISO.exec(String(iso || '')); return m ? `${m[3]}/${m[2]}/${m[1]}` : String(iso || ''); };
+
+export type SituacaoDoCertificado = { tom: TomDaEmpresa; rotulo: string; detalhe: string; dias: number | null };
+
+/** O que a tela diz do certificado de uma empresa. Sem data informada é atenção (ninguém avisa um vencimento que não se sabe); data ilegível também (nunca vira "válido"). */
+export function situacaoDoCertificado(validoAte: string | null | undefined, hoje: string): SituacaoDoCertificado {
+  if (!validoAte) return { tom: 'atencao', rotulo: 'Validade não informada', detalhe: 'Informe quando o certificado vence: o sistema avisa 60, 30 e 7 dias antes.', dias: null };
+  const dias = diasAteOCertificado(hoje, validoAte);
+  if (dias === null) return { tom: 'atencao', rotulo: 'Validade ilegível', detalhe: `Não consegui entender a data guardada (${validoAte}). Informe de novo.`, dias: null };
+  const ate = dataBR(validoAte);
+  if (dias < 0) return { tom: 'erro', rotulo: 'Certificado vencido', detalhe: `Venceu em ${ate} (há ${-dias} dia${dias === -1 ? '' : 's'}). Sem ele a empresa não recebe nem emite notas.`, dias };
+  if (dias === 0) return { tom: 'erro', rotulo: 'Vence hoje', detalhe: `Vence hoje (${ate}). Sem ele a empresa não recebe nem emite notas.`, dias };
+  const faltam = `Vence em ${dias} dia${dias === 1 ? '' : 's'} (${ate}).`;
+  if (dias <= DIAS_PARA_FICAR_VERMELHO) return { tom: 'erro', rotulo: `Vence em ${dias} dia${dias === 1 ? '' : 's'}`, detalhe: `${faltam} Renove e envie o novo no painel do emissor.`, dias };
+  if (dias <= DIAS_PARA_FICAR_AMARELO) return { tom: 'atencao', rotulo: `Vence em ${dias} dias`, detalhe: `${faltam} Vá se preparando para renovar.`, dias };
+  return { tom: 'ok', rotulo: 'Válido', detalhe: `Válido até ${ate} (faltam ${dias} dias).`, dias };
+}
+
+/** As frases de alerta (só o que está vermelho) para o topo do painel: uma por empresa com o certificado vencido ou perto de vencer. */
+export function avisosDoCertificado(empresas: Pick<EmpresaDoEmissor, 'empresa' | 'certificado_valido_ate'>[], hoje: string): string[] {
+  const frases: string[] = [];
+  for (const e of empresas) {
+    if (!e.certificado_valido_ate) continue;
+    const s = situacaoDoCertificado(e.certificado_valido_ate, hoje);
+    if (s.tom === 'erro') frases.push(`Certificado digital da ${e.empresa}: ${s.detalhe}`);
+  }
+  return frases;
+}
+
+/**
+ * O que a pessoa digitou na janela da validade: "12/03/2027" (ou com - ou .), "2027-03-12", ou vazio para limpar. Devolve a data em AAAA-MM-DD (`null` = limpar) ou o erro.
+ * É a mesma conta de `emissor_empresa_gravar` (FE005): data real, de 2020 até 5 anos à frente; o banco confere de novo.
+ */
+export function lerValidadeDigitada(texto: string, hoje: string): { ok: true; iso: string | null } | { ok: false; erro: string } {
+  const bruto = String(texto ?? '').trim();
+  if (!bruto) return { ok: true, iso: null };
+  let a: number, m: number, d: number;
+  const br = /^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/.exec(bruto);
+  const us = ISO.exec(bruto);
+  if (br) { d = +br[1]; m = +br[2]; a = +br[3]; } else if (us) { a = +us[1]; m = +us[2]; d = +us[3]; } else return { ok: false, erro: FRASE_DA_VALIDADE_INVALIDA };
+  if (!diaReal(a, m, d)) return { ok: false, erro: FRASE_DA_VALIDADE_INVALIDA };
+  const iso = `${String(a).padStart(4, '0')}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+  const dias = diasAteOCertificado(hoje, iso);
+  if (dias === null || a < 2020 || dias > MAIS_DIAS_QUE_O_BANCO_ACEITA) return { ok: false, erro: FRASE_DA_VALIDADE_INVALIDA };
+  return { ok: true, iso };
 }
