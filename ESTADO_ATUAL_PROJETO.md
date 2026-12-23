@@ -5,7 +5,7 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Enviado para publicação em 23/12**, com o OK do Matheus (conferir o deploy com `gh run list --branch main --limit 3`); **sem mudança no banco**:
+**Publicado em 23/12** (push `d8808313..460fb22c`), com o OK do Matheus; Deploy e Verificação verdes, arquivo da tela conferido no site e banco sem lentidão; **sem mudança no banco**:
 
 - **Almoxarifado 6.7, oitava parte** (`84f7e1dc`; nada muda na tela): a leitura da fila do Almoxarifado e do Telecom (a fila que só baixa o que mudou, o tempo do kit, as pendências sanadas que já saíram da fila, as que esperam o "Recebi", as baixas por refazer, a atualização de 1 minuto e a regra de "OP nova na fila") saiu de `AlmoxarifadoTab.tsx` para `useFilaDoAlmoxarifado.ts` (estados e ordem das leituras) e `FilaDoAlmoxarifadoDados.ts` (as leituras; leitura recusada volta como erro); a tela perdeu 166 linhas. Tela antiga e nova, capturadas no mesmo dia, comparadas em 20 situações novas da fila (120 conferências, nenhuma diferença; a ordem das leituras em paralelo varia até na tela antiga, então se compara o conjunto) e repetidas as 63 das partes anteriores (405 conferências), tudo igual; dois defeitos plantados de propósito foram acusados. 24 testes de regra novos (382 no total, 424 com os do PCP depois da junção), sete defeitos plantados nas leituras, todos pegos; os 11 testes de tela vizinhos verdes (424 conferências). **Ninguém usou a fila com a tela nova em dado real.**
 
@@ -171,9 +171,9 @@
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-000. **Conferir o deploy e a Verificação da oitava parte do 6.7** (`84f7e1dc`, enviada para publicação em 23/12): `gh run list --branch main --limit 3` até o Deploy **e** a Verificação ficarem verdes; no site, conferir que a tela do Almoxarifado abre e lista a fila (não há texto novo para procurar: nada muda na tela). Depois `/saude-banco` (as leituras e o intervalo de 1 minuto são os de antes; o que se confere é que o volume de pedidos não subiu). No uso real, acompanhar a chegada de uma OP nova com a tela aberta ("Atualizar a lista") e a faixa vermelha com "Tentar de novo" quando uma leitura falha.
-00. O conserto da Verificação do PCP 3.5 (`d8808313`) está no ar (Deploy e Verificação verdes em 23/12); falta só rodar `/saude-banco` depois das publicações do dia.
-0. O PCP 3.4 (`4253b067`), a sétima parte do 6.7 (`dabf226d`) e o Mercado Livre estão no ar (deploys verdes); falta rodar `/saude-banco` depois dessas publicações.
+000. A oitava parte do 6.7 (`84f7e1dc`, publicada no push `d8808313..460fb22c`) está no ar: Deploy e Verificação verdes e `/saude-banco` normal depois do push (CPU 377 ms, zero estouros de tempo, nenhuma consulta com média acima de 100 ms fora o login). No uso real, acompanhar a chegada de uma OP nova com a tela aberta ("Atualizar a lista") e a faixa vermelha com "Tentar de novo" quando uma leitura falha.
+00. O conserto da Verificação do PCP 3.5 (`d8808313`) está no ar (Deploy e Verificação verdes em 23/12); o `/saude-banco` rodado depois do push de `460fb22c` ficou normal.
+0. O PCP 3.4 (`4253b067`), a sétima parte do 6.7 (`dabf226d`) e o Mercado Livre estão no ar (deploys verdes); o `/saude-banco` de 23/12 (depois do push de `460fb22c`) ficou normal.
 0a. No uso real, acompanhar a primeira embalagem, o primeiro cancelamento de remessa e o primeiro "Refazer a parte" (sexta parte, já no ar), a primeira separação salva e o primeiro motivo da espera.
 0b. Acompanhar o primeiro uso do serial obrigatório (se travar, desmarcar o item na lista de material).
 1. Olhar no site o PCP 2.6 (a Configurar em lote com grupos, "Liberar só as prontas" e "Devolver ao Comercial" em lote) e o 3.4 (selo "BOM defasada").
