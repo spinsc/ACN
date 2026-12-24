@@ -5,54 +5,25 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Contas a receber, primeira fatia (24/12/2026): publicada com o OK do Matheus, pelo push que leva este commit** (commits `6be5318c` e `7face149`; conferir com `gh run list`). Banco já aplicado (`financeiro_receber_r1` e o ajuste `financeiro_receber_r1_ajuste_duplicidade`; tabelas vazias; teste desfeito 71 de 71), aba **Contas a receber** no Financeiro, manual com quatro fotos, 14 testes de regra (34 defeitos plantados, todos pegos) e 47 no navegador. Detalhe na linha "Contas a receber" do `CLAUDE.md` e no plano local `MODULO_FISCAL/PLANO_CONTAS_A_RECEBER.md`. Ficou de fora: comprovante anexado no recebimento, etapas de órgão público, borderô e fluxo de caixa. **A lista só terá contas quando o XML das notas emitidas for guardado no Conferidor do Fiscal (em 24/12 não há nenhum).**
+Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verdes no commit `b4571919`). **Ninguém usou com dado real.**
 
-**Fiscal, integração com o emissor de notas (23/12/2026, sessão autônoma do Matheus fora de casa): publicada em 24/12, com o OK do Matheus, pelo push que leva este commit** (conferir com `gh run list`). Plano local `MODULO_FISCAL/PLANO_INTEGRACAO_EMISSOR.md` (fora do git; o nome do fornecedor do emissor só mora lá). **O banco já tem tudo aplicado (migrações abaixo, tabelas vazias, nenhuma empresa ligada); a função de servidor NÃO foi publicada e não existe token nem certificado.**
+**Visual novo do sistema (24/12), publicado com o OK do Matheus**
 
-- **F1, receber as notas** (`aeadd79e` e os ajustes da revisão `dc0df760`): a função de servidor `emissor-recebidas` lê as notas emitidas contra a ACN e a DETECH por versão, dá a ciência e busca o XML; o painel "Notas do emissor" (Notas de entrada, também no Compras e no Financeiro) traz os XMLs para a mesma tela de soltar arquivos e **só o clique em "Guardar" grava**. Revisão independente aplicada: o cursor só avança pelas notas realmente lidas, falha numa nota não trava as outras, resumo guardado com lista permitida, nota que esgotou as tentativas aparece com o motivo e o Admin a reabre (`emissor_reabrir`), nota já guardada e cancelada depois vira alerta vermelho, leitura limitada a 150 dias.
-- **F2, validade do certificado** (`a1bfc483`): o Admin informa a DATA em que o certificado vence (nunca o certificado) e o Calendário avisa a 60, 30 e 7 dias, no painel Avisos (Admin, Fiscal e Gerente administrativo). As duas funções grandes do Calendário foram alteradas por remendo do texto (âncora conferida): outra sessão que as recrie do zero apaga isto.
-- **F3, emissão em TESTE** (`ba34d69a`, mais os ajustes de uma SEGUNDA revisão independente: o tempo da função acabando não gasta tentativa, "erro" só depois de perguntar ao emissor, 404/408/425 no envio esperam, nota processando para sempre vira erro, situação nunca anda para trás, o Admin encerra a emissão presa): o canal (banco, função `emissor-emitir`, tela **Fiscal › Cadastros fiscais › Emissão de teste**), só homologação; **ainda não monta a nota a partir de uma OP**. Detalhe na linha da tabela de utilitários do `CLAUDE.md`.
-- **Migrações aplicadas em 23/12 (conferir com `list_migrations`)**: `emissor_recebidas` (+ `_ajustes_revisao`), `emissor_certificado_f2`, `emissor_emissao_f3`, `emissor_emissao_f3_devolver_tentativa` e `emissor_emissao_f3_revisao`; testes do banco desfeitos no fim: F1 66, ajustes 16, F2 39, F3 54 + 10 da revisão, todos sem falha. `npm run tipos-banco` rodado (fatia fiscal: 43 tabelas, 32 funções). `npm run conferir` (42 arquivos, 635 testes) e `npx vite build` verdes no último commit.
-- **Testes** (`ferramentas/teste_fiscal/LEIA-ME.md`, seções 5 e 5b): núcleo da recepção 68 (81 defeitos plantados, todos pegos), regras da tela 38 (41), navegador 53; núcleo da emissão 49 (62 defeitos, todos pegos), regras da tela de emissão 16 (25), navegador 37.
+- **Etapa 1** (`87106e17`): barra do topo em grafite, uma cor por setor, tela de entrada nova, abas e selos de situação.
+- **Etapa 2** (`4733ff0c`, `9ad7237c`, `2b59975c`, `55461176`, `be51c1d7`, `a2271e9b`, `35aea0b5`, `1995002f`): Contas a pagar redesenhada (números que filtram, filtros em uma linha, "Como funciona" recolhido); cartões de número e cabeçalhos mais baixos; Compras com o relatório do setor fechado e cartões menores; Licitações, SAC e Serviços de terceiros mais enxutos.
+- **Manuais** (`d74b8bad` e `a9eff711`): os sete com fotos novas. O roteiro das fotos do SAC foi remontado e agora mora em `MANUAIS/sac/fotos.cjs` (com `dados.cjs`).
 
-**Publicado em 23/12, com o OK do Matheus** (conferir o deploy com `gh run list --branch main --limit 2`), trabalho autônomo sobre o plano da análise dos especialistas; **ninguém usou com dado real**:
+**Também publicado em 24/12**
 
-- **Almoxarifado 5.13, a compra recebida entra no saldo** (`6ed19476`, `77360ed2`): quadro "Entrada no estoque" na janela de receber. **Banco já aplicado** (função `estoque_receber_compra`, tabela `compras_entradas_estoque`). Ensaios no banco desfeitos (7 de 7 e 4 de 4), revisão cruzada com 8 achados corrigidos, testes de recebimento 48, 59, 41, 24, 17 e 11 de tela.
-- **Erros escondidos** (`5e7fb84b`): RH avisa quando não grava; comentários não se apagam; vistoria não retorna duas vezes; pausa só vale se a OP não mudou; três leituras passam de 1.000 linhas. Sem teste de tela próprio.
-- **Abertura mais leve** (`ac8e90f0`): pacote de 1.274 KB para 711 KB; menu das Vendas do Telecom; `CONTEXTO_PROJETO.md` reescrito.
-- **Entrada** (`02d5b37c`): um recado só para e-mail desconhecido e senha errada.
-- **Adaptação** (`65619cc6`): pergunta antes de concluir; avisos de CQ fora; manuais atualizados.
-- **Protótipo da identidade visual** (`2699985f`): `ferramentas/prototipos/identidade_visual.html`; nada muda no sistema.
+- **Contas a receber**: primeira fatia (`6be5318c`, `7face149`) e órgão público com aceite, liquidação, prazo médio e comprovante (`8fc5760f`, `fc986666`). Banco aplicado. **A lista só terá contas quando o XML das notas emitidas for guardado no Conferidor do Fiscal.** Detalhe no `CLAUDE.md` e no plano local `MODULO_FISCAL/PLANO_CONTAS_A_RECEBER.md`.
+- **Fiscal, emissor de notas** F1 receber (`aeadd79e`, `dc0df760`), F2 validade do certificado (`a1bfc483`) e F3 emissão em teste (`ba34d69a`, `7baf84d6`). Banco aplicado, tabelas vazias; **as funções de servidor não foram publicadas** e não há token nem certificado.
+- **PCP**: testes das contas da lista de material e conserto do aviso da BOM (`055f9e21`, `07048657`); medição de layout nos 7 tamanhos (`f05da53c`).
 
-**Publicado em 23/12, com o OK do Matheus: correções da revisão de segurança e de gravação** (`a13b73c8` e o commit seguinte; **sem mudança no banco**; conferir o deploy com `gh run list --branch main --limit 2`): textos digitados não viram código (folhas de impressão, proposta, e-mails, portal do veículo, textos formatados); agendamento, BOM, etapa da OS e entrega só valem se o registro não mudou; o card do CRM salva só o que mudou; `index1.html` (com senha) removido. 507 testes de regra e build verdes; **telas logadas não testadas com dado real**. **Pendente do Matheus:** trocar a senha que estava no `index1.html` (ela segue no histórico público). Fora desta leva, da mesma análise: compra ligada a OP não entra no saldo (resolver antes da contagem de 2027); contas a receber; CSP.
-
-**Publicado em 23/12, com o OK do Matheus, pelo push que leva este commit** (ramo `claude/analise-pcp-db51d9` para a `main`; conferir em `gh run list` se o Deploy e a Verificação ficaram verdes). **Banco: só a função `op_pendencia_marcar` foi aplicada (antes do código)**; o resto é tela, Menções e testes. Foi feito o que restava do `PLANO_PCP.md` que dependia só de código:
-
-- **PCP 5.5** (`867a1e4f`): selo âmbar **"Terceiro sem pedido"** na triagem do PCP e faixa no Dossiê da OP; só avisa, não trava (decisão do Matheus de 16/12); o serviço cancelado não conta como pedido; leitura recusada nunca vira "sem pedido".
-- **PCP D12** (`73ab2538`): quando alguém do PCP muda a estrutura do veículo, a **Engenharia recebe UMA Menção por rodada de mudanças** (45 s depois da última, ou ao sair da tela de estruturas), com quem mudou, o veículo, o que mudou e as OPs com a lista de material desatualizada (3.4); o clique abre Engenharia › Estruturas já no veículo. Falha do aviso é dita em vermelho e as mudanças voltam à fila.
-- **PCP 0.6** (`3eb56d5a`): a marca da etapa da pendência passa pela função do banco `op_pendencia_marcar` (troca só a chave sob trava e não regrava a etapa que outra pessoa já marcou). Antes, duas pessoas marcando pendências diferentes da mesma OP ao mesmo tempo faziam a segunda apagar a marca da primeira.
-- **PCP 7.1, 7.2 e as pendências do 7.3** (`3eb56d5a`): `OpPendencias` virou Regras, Dados e Tela (com reexportação); `BaseDoLote.ts` no lugar de mais de vinte cópias do número do lote e `EnvioDireto.ts` no lugar de três; a varredura `base_do_lote.test.ts` falha se a cópia voltar.
-- **PCP 6.4** (`c0bc36da`): Relatórios › **Carga do PCP** (12 semanas: chegaram, liberadas ao kiting e foram à produção, por tipo; só contar, D15).
-- **PCP 7.3** (`910f7ddb`): `PcpLiberacao.ts` (o que as seis liberações gravam e escrevem no histórico) e `FilaDoPcpDados.ts` (as leituras da tela); o `PCPTab` foi de 1.661 para 1.571 linhas. Nada muda na tela.
-- **PCP 7.4** (`96debae4`): só a conferência registrada no plano (nada retirado; ver a seção 2).
-- União com o que as outras sessões publicaram (`b329d671`, traz `928deb49`: revisão de segurança e de gravação). Conflitos só de importação, resolvidos mantendo os dois lados.
-- Passagem de turno anterior (`4fba989f`, só documentos).
-
-Provas: `npm run conferir` (621 testes de regra) e `npx vite build` verdes na união; a suíte de tela do PCP inteira (26 testes) certa antes da união, e os mais sensíveis repetidos depois; todo item novo tem teste de regra, teste de tela com dado inventado e **defeitos plantados, todos pegos** (5.5: 17+16; D12: 25; 0.6 e pendências: 33; 6.4: 30; 7.2: varredura; 7.3: 15 conferências que fixam cada frase). Ensaio do banco da 0.6: 13 conferências, tudo desfeito.
-
-**Publicado em 24/12, com o OK do Matheus, pelo push que leva este commit** (conferir com `gh run list`):
-
-- **PCP 7.1, os testes que faltavam** (`055f9e21`): `lista_de_material.test.ts` cobre as contas que montam a lista de material; a lista que vai ser gravada saiu do `OpItens` para `BomPreenchida.ts`, sem mudar nada na tela.
-- **Conserto do aviso "a BOM não tinha tudo o que devia sair"** (`07048657`): mostrava o que foi tirado no lugar do que faltou (desde 15/10); a lista gravada já saía certa. 40 defeitos plantados, todos pegos; `conferir` (654 testes) e build verdes; o teste de tela da janela da lista passou (42 de 42).
-- Correção de nota velha sobre as férias coletivas (`1ebf3ffa`, só documentos).
-
-**No ar** (já publicado): PCP 4.5 (`855fd4c3`, push `de7c0033`), 4.4 (`3688d1ab`), 3.5 (`a476ab99`, conserto `d8808313`), estorno esperado e assinaturas no cartão (`745da534`), Almoxarifado 6.7 nona parte (`c2d98f7d`) e a revisão de segurança e de gravação (`a13b73c8`, `928deb49`).
-
-**Publicado em 24/12, com o OK do Matheus, pelo push que leva este commit** (conferir com `gh run list`):
-
-- **PCP, a medição de layout nos 7 tamanhos que faltava** (item 1.1 e seção 10 do `PLANO_PCP.md`; este commit): roteiro novo `ferramentas/auditoria_layout/pcp_medir.cjs` com dados inventados. Consertado: o motivo da espera se apertava em todos os tamanhos; no celular a janela Configurar OP deixava um quarto da tela para a BOM (agora a janela inteira rola e só os botões ficam presos), a faixa colorida cobria o começo dos rótulos das linhas, textos vazavam na janela do kiting e na lista de falta; botões e colunas do PCP ganharam acentos (item 0.4). Cabeçalho do plano acertado (dizia que quase nada fora construído). Testes de tela do PCP: 24 dos 26 certos; `teste_pcp_sinal` e `teste_pcp_devolve_comercial` param no Comercial pelo defeito abaixo (as partes deles no PCP passaram). `conferir` (833 testes) e build verdes.
+**Publicado em 23/12** (detalhe nas mensagens dos commits e nos planos): PCP 4.4, 4.5, 5.5, D12, 0.6, 6.4 e Onda 7; Almoxarifado 5.13, a compra recebida entra no saldo (`6ed19476`, `77360ed2`); revisão de segurança e de gravação (`a13b73c8`, `928deb49`); abertura mais leve (`ac8e90f0`).
 
 ## 2. Em aberto / Pendências
+
+**Visual novo (24/12), do Matheus:** olhar no site e dizer o que ajustar. **Não conferido:** os testes de navegador das telas além de Contas a pagar, o modo escuro depois da etapa 2 e a medida final do Compras no celular.
 
 **Achado em 24/12, fora do PCP:** **só no servidor de desenvolvimento**, abrir o Comercial direto pelo endereço (`#/crm/opls`) quebra com "Cannot access 'TIPOS_SERVICO_TERCEIRO' before initialization" (ciclo de importação entre `OplEdicao.tsx` e `NovaOpOsModal.tsx`). No site publicado abre normal (conferido em 24/12). Conserto pequeno: levar a lista para um arquivo à parte. Também: a 960 e 820 px de largura o topo do sistema corta o nome da tela ("PCI" no lugar de "PCP"), e no tablet em pé a coluna "Ações" da triagem cobre "Prazo" e "No PCP" (precisa rolar para o lado); o último é escolha do Matheus.
 
@@ -61,7 +32,7 @@ Provas: `npm run conferir` (621 testes de regra) e `npx vite build` verdes na un
 - **Depende do Matheus (nada disto eu posso fazer):** contratar/abrir a conta do emissor; subir o certificado de cada empresa NO PAINEL DO EMISSOR (nunca no chat, no banco nem no repositório); criar os segredos de servidor (`EMISSOR_TOKEN_ACN_HOMOLOGACAO`, `EMISSOR_TOKEN_DETECH_HOMOLOGACAO`, os de produção quando chegar a hora, `EMISSOR_URL_HOMOLOGACAO`, `EMISSOR_URL_PRODUCAO`, `EMISSOR_WEBHOOK_SEGREDO`); **publicar as duas funções** (`emissor-recebidas` e `emissor-emitir`; a segunda SEM a conferência automática do crachá, porque o aviso do emissor chega sem crachá, e cada porta confere sozinha); cadastrar o endereço do aviso no emissor; ligar as empresas (Notas de entrada › painel do emissor, e Cadastros fiscais › Emissão de teste); agendar as rotinas (`emissor_recebidas_rotina.sql` e `emissor_emissao_f3_rotina.sql`: as linhas `cron.schedule` estão COMENTADAS); decidir a produção (F6).
 - **Depende da contabilidade (Audicon):** as regras fiscais (CFOP, CST, alíquotas, PIS e COFINS: o modelo de regras ainda NÃO tem PIS e COFINS) e o regime da DETECH. Sem isso a nota **não é montada a partir de uma OP**: a F3 só emite um corpo colado à mão. NFS-e (DETECH, Nacional ou Palhoça) também espera.
 - **Não feito, depende da conta do emissor:** a cota do mês de notas e a leitura automática da validade do certificado pela API.
-- **Não construído (dependem de emissão ou de banco):** contas a receber, borderôs, extrato dos bancos e conciliação, fluxo de caixa, a C3 dos cartões (arquivo do banco). A emissão em produção (F6) nem começou.
+- **Não construído (dependem de emissão ou de banco):** borderôs, extrato dos bancos e conciliação, fluxo de caixa, a C3 dos cartões (arquivo do banco). A emissão em produção (F6) nem começou.
 - **Armadilhas desta frente já registradas** em `ARMADILHAS_E_SOLUCOES.md` (nome do fornecedor no repositório público; função do banco que não lia o que o núcleo mandava; confirmação do conector que expira com o usuário fora).
 
 **Do Matheus (decidir ou testar), do que foi feito hoje:**
@@ -72,7 +43,6 @@ Provas: `npm run conferir` (621 testes de regra) e `npx vite build` verdes na un
 - **Não feito, de propósito:** 5.4 (função de liberar do banco: só se a medição pedir, 2027), 6.5 (prazo de referência para o Comercial: só se pedirem, depois da 6.2), capacidade da 6.4 (precisa de BOX e equipes declarados pela Produção), `liberarOps` único e a divisão do resto do `PCPTab` (7.3: as seis liberações diferem no que acontece em volta), `StatusDaOp.ts` e a chave da linha da BOM (7.2). Também dependem do Matheus: a causa por categoria das devoluções, a amostra da "BOM dobrada" e o checklist de saída (CQ).
 - **Teste vizinho:** `teste_pcp_liberar.cjs` passou a usar data relativa (a fixa envelheceu); o resto da suíte do PCP está certo.
 - **5.13 (publicado em 23/12):** receber um pedido de verdade e conferir o saldo. Decidir: avaria junto com diferença de quantidade hoje entra o contado.
-- **Protótipo da identidade visual** (`ferramentas/prototipos/identidade_visual.html`): aprovar ou ajustar antes de aplicar.
 - **Entrada:** a mensagem unificada é só na tela; o banco ainda devolve códigos diferentes.
 - **Revisão de segurança publicada (`928deb49`):** trocar a senha que estava no `index1.html` (segue no histórico público); telas logadas não foram testadas com dado real.
 
@@ -92,6 +62,7 @@ Provas: `npm run conferir` (621 testes de regra) e `npx vite build` verdes na un
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
+**Antes de tudo, visual:** esperar o retorno do Matheus olhando o site. Se apontar uma tela, mexer nela (estilos em `src/design.css`; cores por setor em `src/DashboardTab.tsx`, `COR_DA_TELA`) e atualizar o manual do setor no mesmo commit.
 0. **Fiscal/emissor:** as telas e o banco já estão no ar (push de 24/12). Quando a conta do emissor existir: criar os segredos, publicar as duas funções, ligar UMA empresa em teste e mandar o corpo de exemplo da documentação do emissor pela tela Emissão de teste (é o primeiro contato real: o contrato de resposta do emissor foi montado pela documentação pública, ainda não foi visto de verdade). A seguir, com as respostas da Audicon, montar o corpo a partir de uma OP (próxima fatia da F3).
 1. Tudo o que as sessões commitaram está publicado (push de 24/12). Se `gh run list --branch main --limit 3` mostrar Deploy ou Verificação **vermelhos**, ver o erro com `gh run view <id> --log-failed` antes de qualquer coisa; a próxima publicação continua precisando do OK do Matheus (regra 2).
 2. Se alguém reclamar de lentidão ou de tela quebrada depois do push, rodar o `/saude-banco` (parte B).

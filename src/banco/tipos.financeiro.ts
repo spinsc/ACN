@@ -1454,6 +1454,7 @@ export type Database = {
       }
       financeiro_receber: {
         Row: {
+          aceite_dia: string | null
           ajustado_em: string | null
           ajustado_por_id: string | null
           antecipacao_liquido: number | null
@@ -1477,6 +1478,7 @@ export type Database = {
           entre_empresas: boolean
           historico: any
           id: string
+          liquidacao_dia: string | null
           nota_cancelada_com_recebimento: boolean
           nota_de_servico: boolean
           nota_numero: number | null
@@ -1495,6 +1497,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          aceite_dia?: string | null
           ajustado_em?: string | null
           ajustado_por_id?: string | null
           antecipacao_liquido?: number | null
@@ -1518,6 +1521,7 @@ export type Database = {
           entre_empresas?: boolean
           historico?: any
           id?: string
+          liquidacao_dia?: string | null
           nota_cancelada_com_recebimento?: boolean
           nota_de_servico?: boolean
           nota_numero?: number | null
@@ -1535,6 +1539,7 @@ export type Database = {
           vencimento_a_confirmar?: boolean
         }
         Update: {
+          aceite_dia?: string | null
           ajustado_em?: string | null
           ajustado_por_id?: string | null
           antecipacao_liquido?: number | null
@@ -1558,6 +1563,7 @@ export type Database = {
           entre_empresas?: boolean
           historico?: any
           id?: string
+          liquidacao_dia?: string | null
           nota_cancelada_com_recebimento?: boolean
           nota_de_servico?: boolean
           nota_numero?: number | null
