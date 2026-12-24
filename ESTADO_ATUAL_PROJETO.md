@@ -37,10 +37,10 @@ Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verd
 
 ## 2. Em aberto / Pendências
 
-**Construído em 24/12 à tarde e commitado, AINDA NÃO publicado (falta o OK do push):**
+**Construído em 24/12 à tarde e publicado com o OK do Matheus pelo push que leva este commit** (`7d909be1`, `dfe55a15`; conferir com `gh run list`). **Ninguém usou com dado real.**
 
 1. **Carga do Focco** (`CargaDoFocco*.ts(x)`, `supabase/sql/financeiro_carga_focco.sql`): ensaio 46/46, tela 26/26, 32/32 defeitos. **SQL aplicado em 24/12** (impressão digital das funções conferida com o arquivo).
-2. **Resumo diário do Financeiro** (`supabase/sql/financeiro_aviso_diario.sql`, `CalendarioAviso.ts`, `AdminTab`): ensaio 13/13. **SQL aplicado em 24/12**; o primeiro aviso sai em 25/12 às 8h (a rotina não pula feriado) e, até o push, aparece com o rótulo genérico.
+2. **Resumo diário do Financeiro** (`supabase/sql/financeiro_aviso_diario.sql`, `CalendarioAviso.ts`, `AdminTab`): ensaio 13/13. **SQL aplicado em 24/12**; o primeiro aviso sai em 25/12 às 8h (a rotina não pula feriado).
 3. **Fechar o mês de um prestador** (`TerceirosFechamento*`): pronto e testado (7 passos na tela, computador e celular). Não depende do banco.
 4. **Frete e nota de serviço pelo emissor** (`supabase/functions/emissor-recebidas`, `supabase/sql/emissor_recebidas_cte_nfse.sql` e `_teste`, telas): testes 119, 91/91 e 45/45 defeitos, painel 57/57. **Falta o ensaio no banco** (a confirmação expirou DUAS vezes sem clique), aplicar o SQL e **depois** publicar a função. O código da função já está no repositório: **não publicar antes do SQL**.
 
