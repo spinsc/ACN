@@ -5780,7 +5780,7 @@ html body .acn-main .acn-dav-pn-2 { padding: 1px 7px; border-radius: 10px; overf
 html body .acn-main .acn-dav-pn-4 { padding: 6px 12px; display: flex; border-bottom-width: 1px; border-bottom-style: solid; border-bottom-color: #e2e8f0; align-items: center; gap: 6px; }
 html body .acn-main .acn-dav-pn-5 { margin-right: 2px; margin-left: 2px; background-color: #e2e8f0; }
 html body .acn-main .acn-dav-pn-6:not(#acn) { padding: 2px 6px; border-radius: 8px; display: block; border-top-color: #e2e8f0; border-right-color: #e2e8f0; border-bottom-color: #e2e8f0; border-left-color: #e2e8f0; font-size: 12px; cursor: pointer; }
-html body .acn-main .acn-dav-pn-8 { display: block; margin-left: auto; color: #9ca3af; font-size: 12px; line-height: 22px; }
+html body .acn-main .acn-dav-pn-8 { display: block; margin-left: auto; color: var(--acn-muted); font-size: 12px; line-height: 22px; }
 html body .acn-main .acn-dav-pn-9 { padding: 10px 12px; }
 html body .acn-main .acn-dav-prazo { color: #1e293b; font-weight: 700; }
 html body .acn-main .acn-dav-prio-selo { padding: 1px 5px; border: 1px solid color(srgb 0.603922 0.341176 0.0313726 / 0.22); border-radius: 3px; overflow: hidden; display: block; color: #9a5708; background-color: #fcf1df; font-size: 12px; font-weight: 700; line-height: 1.35; white-space: nowrap; text-overflow: ellipsis; max-width: 100%; vertical-align: middle; }
@@ -6104,7 +6104,7 @@ html body.dark .acn-main .acn-dav-inf-val.al-urgente { color: #fdba74; font-weig
   html body .acn-main .acn-dav-pn-1 { color: #3b4856; }
   html body .acn-main .acn-dav-pn-2 { color: #9a5708; font-weight: 700; line-height: 1.35; white-space: nowrap; }
   html body .acn-main .acn-dav-pn-6:not(#acn) { font-size: 12px !important; }
-  html body .acn-main .acn-dav-pn-8 { margin-left: auto; color: #9ca3af; font-size: 12px; line-height: 22px; }
+  html body .acn-main .acn-dav-pn-8 { margin-left: auto; color: var(--acn-muted); font-size: 12px; line-height: 22px; }
   html body .acn-main .acn-dav-prazo { color: #1e293b; font-weight: 700; }
   html body .acn-main .acn-dav-prio-selo.prio-alta { color: #b9302a; }
   html body .acn-main .acn-dav-prio-selo.prio-baixa { color: #1b7f43; }
@@ -7647,6 +7647,8 @@ html body .acn-aba-selo .acn-trilha-secao { min-width: 0; flex: 0 1 auto; overfl
 /* na janela de ~960 px a seção encolhia e a tela atual também ("Controle de produção › Compras" virava "Contro… › C…"); o nome da tela nunca encolhe e, abaixo de 1100 px, a seção e a seta saem (a barra lateral já diz onde se está) */
 html body .acn-aba-selo .acn-trilha-aba { flex: 0 0 auto; }
 @media (max-width: 1099.98px) { html body .acn-header .acn-trilha-secao, html body .acn-header .acn-trilha-sep { display: none; } }
+/* sem a seção, o nome comprido da tela ("Serviços de terceiros") encolhe com reticências em vez de ser cortado no meio da letra (24/12/2026) */
+@media (max-width: 1099.98px) { html body .acn-aba-selo .acn-trilha-aba { flex: 0 1 auto; min-width: 0; } html body .acn-header .acn-aba-selo { margin-right: 0; } }
 /* 3.2 Campo dentro de .form-group (datas De/Até dos relatórios etc.): o controle nasce com a largura natural e passava da coluna estreita (regra do CLAUDE.md para campo em grade) */
 html body .form-group :is(input, select, textarea) { max-width: 100%; min-width: 0; box-sizing: border-box; }
 /* 3.3 Aviso "sem modelo · sem chassi · sem placa" (Adaptação, Qualidade): não quebrava e cobria a coluna do prazo */
