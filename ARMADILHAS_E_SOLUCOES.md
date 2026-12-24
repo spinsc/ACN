@@ -1,6 +1,22 @@
 # ARMADILHAS E SOLUÇÕES — o diário de cicatrizes do ACN Sinal Verde
 
-Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** Entrada nova só para bug **não trivial** que apareceu e foi corrigido (a skill `encerrar-sessao` pede isso ao fim da sessão). Formato fixo: `### [dia/mês/ano] Título curto`, depois **Sintoma**, **Causa Raiz** e **Regra de Prevenção**. A mais nova fica em cima. Só fato conferido: o que não foi testado diz que não foi.
+Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** Entrada nova só para bug **não trivial** que apareceu e foi corrigido (a skill `encerrar-sessao` pede isso ao fim da sessão). Formato fixo: `### [24/12/2026] Roteiro de fotos de manual guardado fora do projeto se perde
+
+**Sintoma:** para refazer as fotos do manual do SAC depois do visual novo, o roteiro não estava no projeto: o `CLAUDE.md` apontava uma pasta temporária que já não existia. Foi preciso remontá-lo pelo histórico das conversas. Na mesma rodada, fotos de outros manuais saíram com faixa vermelha de erro porque telas novas liam dados que o roteiro não simulava.
+
+**Causa Raiz:** o script morava no rascunho da sessão, que a limpeza apaga. E roteiro de foto simula leitura por leitura: tela que ganha uma leitura nova mostra erro na foto sem o roteiro falhar.
+
+**Regra de Prevenção:** roteiro e dados de foto moram em `MANUAIS/<setor>/` e vão no commit. Depois de gerar, **olhar as fotos** (folha com todas reduzidas), não só o código de saída: conferir faixa de erro, janela sobrando por cima e dado real.
+
+### [24/12/2026] Estilo novo de uma tela não pega porque uma regra geral pesa mais
+
+**Sintoma:** ao compactar os cartões de número, as grades definidas por tela não mudavam nada no navegador.
+
+**Causa Raiz:** uma regra geral do tipo `html body … :not(#acn)` tem peso de identificador e vence a regra da tela, escrita só com classes.
+
+**Regra de Prevenção:** se o estilo não aparece, medir no navegador qual regra está valendo antes de mexer de novo; ajustar na própria regra de base em vez de empilhar outra por tela.
+
+### [dia/mês/ano] Título curto`, depois **Sintoma**, **Causa Raiz** e **Regra de Prevenção**. A mais nova fica em cima. Só fato conferido: o que não foi testado diz que não foi.
 
 ### [23/12/2026] Ouvinte de evento que consulta uma fila preenchida por quem dispara o evento: anote ANTES de disparar
 
