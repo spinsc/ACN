@@ -84,8 +84,12 @@
     "titulo": "Manual das Viagens",
     "descricao": "Passo a passo completo das Viagens, com fotos: o quadro, como montar o roteiro e o orçamento, a aprovação, o que cada setor preenche em Provisionamento (com a liberação da verba pelo Financeiro e a fila de Pendências), o aviso de saída próxima e de conflito, a ficha da equipe, a volta, o custo real com comprovantes, a Agenda, o relatório de Custos, o Simulador de orçamento e a Frota com manutenção.",
     "ordem": 2,
-    "atualizadoEm": "2026-12-14",
+    "atualizadoEm": "2026-12-24",
     "mudancas": [
+      {
+        "data": "2026-12-24",
+        "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor)."
+      },
       {
         "data": "2026-12-14",
         "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova."
@@ -159,8 +163,12 @@
     "titulo": "Manual dos Serviços de terceiros",
     "descricao": "Passo a passo completo dos Serviços de terceiros (película, plotagem, pintura, lavagem, funilaria, mecânica, corte e dobra e pintura eletrostática), com fotos: pedir o serviço de qualquer tela, o Quadro, a Agenda e a Lista, agendar, dar como realizado, o pedido de pagamento ao Financeiro, a saída da Vistoria de pátio, a ordem de serviço em lote da pintura eletrostática, o contrato impresso, o relatório do mês por prestador (com planilha e folha para imprimir), os cadastros de prestadores e tipos, quem recebe cada aviso, quem pode o quê e as dúvidas comuns.",
     "ordem": 3,
-    "atualizadoEm": "2026-12-16",
+    "atualizadoEm": "2026-12-24",
     "mudancas": [
+      {
+        "data": "2026-12-24",
+        "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor)."
+      },
       {
         "data": "2026-12-16",
         "texto": "Ajuste de texto: o Controle de Qualidade saiu do fluxo do sistema inteiro. Sem foto nova."
@@ -242,8 +250,12 @@
     "titulo": "Manual da Adaptação",
     "descricao": "Passo a passo completo da tela Adaptação, com fotos: a fila de OPs e o Kanban por prazo, iniciar a produção com a equipe e o BOX do carro, pausar, trocar quem trabalha e a equipe da OP (comissão), os recados do Acompanhamento, a chegada do veículo, a viagem da OP externa, concluir com as pendências, retrabalho, devolver ao PCP, ações em lote e importação de técnicos; e as outras abas: SAC veicular (da data ao orçamento e à conclusão), Agendamentos, Voucher de serviços e Equipes.",
     "ordem": 4,
-    "atualizadoEm": "2026-12-23",
+    "atualizadoEm": "2026-12-24",
     "mudancas": [
+      {
+        "data": "2026-12-24",
+        "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor)."
+      },
       {
         "data": "2026-12-23",
         "texto": "Concluir a produção de uma OP agora pergunta antes de gravar."
@@ -293,8 +305,12 @@
     "titulo": "Manual de Contratos e Atas (Licitações)",
     "descricao": "Passo a passo completo das atas de registro de preços e dos contratos que nascem das licitações vencidas, com fotos: a lista de Contratos e Atas e a fila A cadastrar, cadastrar o instrumento, os itens e o saldo (inclusive colar a lista do edital e puxar os itens da Formação de Preço), registrar empenhos (o saldo ao vivo e a adesão carona), as entregas, as notas fiscais com o acompanhamento do pagamento, os documentos, os aditivos de prazo e de quantidade e a vigência vencida, os quatro avisos do painel Avisos (vigência, entrega, ata sem empenho e pagamento atrasado) e como ajustar os dias deles, quem vê valores, o que trava cada passo e as dúvidas comuns.",
     "ordem": 5,
-    "atualizadoEm": "2026-12-14",
+    "atualizadoEm": "2026-12-24",
     "mudancas": [
+      {
+        "data": "2026-12-24",
+        "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor)."
+      },
       {
         "data": "2026-12-14",
         "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova."
@@ -328,8 +344,12 @@
     "titulo": "Manual do Telecom",
     "descricao": "Como o Telecom trabalha no sistema, com fotos: a Visão geral do que está com o setor, a Separação e envio, a Instalação dos projetos de Rádio (iniciar, pausar, concluir, enviar ao controle de qualidade), a OP mista em que o Telecom e a Adaptação dividem a venda, o Campo (atendimentos e instalações fora da fábrica ligados às Viagens) e a marca \"o atendimento é do Telecom\" na OS do SAC.",
     "ordem": 6,
-    "atualizadoEm": "2026-12-23",
+    "atualizadoEm": "2026-12-24",
     "mudancas": [
+      {
+        "data": "2026-12-24",
+        "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor)."
+      },
       {
         "data": "2026-12-23",
         "texto": "Concluir a produção de uma OP agora pergunta antes de gravar."
@@ -455,8 +475,12 @@
     "titulo": "Manual do Financeiro",
     "descricao": "Para quem cuida do Financeiro: contas a pagar (conta bancária, programar, aprovar, dar baixa com comprovante, conta sem nota, contas fixas e assinaturas, e previsão dos pedidos), pendências, pagamentos de terceiros, conciliação bancária, cartões de crédito (faturas e estornos esperados), Mercado Livre, centros de custo, notas de entrada, demandas e tarefas.",
     "ordem": 7,
-    "atualizadoEm": "2026-12-23",
+    "atualizadoEm": "2026-12-24",
     "mudancas": [
+      {
+        "data": "2026-12-24",
+        "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor). Contas a pagar: os números do alto filtram a lista, os filtros ficam em uma linha e o período passou para Mais filtros."
+      },
       {
         "data": "2026-12-23",
         "texto": "Cartões: lista Estornos esperados (anotar o que o fornecedor vai devolver, ligar à linha de crédito da fatura, vermelho se não vier em 2 faturas) e Corrigir valor na linha que uma assinatura gerou. Contas fixas: caixa É uma assinatura ou contrato, pagamento no cartão (nasce a linha na fatura em vez do título) e a visão Assinaturas com o valor mensal e a vigência. Sem foto nova."

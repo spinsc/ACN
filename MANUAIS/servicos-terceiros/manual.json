@@ -4,8 +4,9 @@
   "titulo": "Manual dos Serviços de terceiros",
   "descricao": "Passo a passo completo dos Serviços de terceiros (película, plotagem, pintura, lavagem, funilaria, mecânica, corte e dobra e pintura eletrostática), com fotos: pedir o serviço de qualquer tela, o Quadro, a Agenda e a Lista, agendar, dar como realizado, o pedido de pagamento ao Financeiro, a saída da Vistoria de pátio, a ordem de serviço em lote da pintura eletrostática, o contrato impresso, o relatório do mês por prestador (com planilha e folha para imprimir), os cadastros de prestadores e tipos, quem recebe cada aviso, quem pode o quê e as dúvidas comuns.",
   "ordem": 3,
-  "atualizadoEm": "2026-12-16",
+  "atualizadoEm": "2026-12-24",
   "mudancas": [
+    { "data": "2026-12-24", "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor)." },
     { "data": "2026-12-16", "texto": "Ajuste de texto: o Controle de Qualidade saiu do fluxo do sistema inteiro. Sem foto nova." },
     { "data": "2026-12-15", "texto": "O comprovante anexado no cartão do pagamento de terceiro passa a vir preenchido na baixa do título, nas Contas a pagar, e a nota fiscal aparece na janela do título. Sem foto nova." },
     { "data": "2026-12-14", "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova." },

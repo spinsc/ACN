@@ -4,8 +4,9 @@
   "titulo": "Manual da Adaptação",
   "descricao": "Passo a passo completo da tela Adaptação, com fotos: a fila de OPs e o Kanban por prazo, iniciar a produção com a equipe e o BOX do carro, pausar, trocar quem trabalha e a equipe da OP (comissão), os recados do Acompanhamento, a chegada do veículo, a viagem da OP externa, concluir com as pendências, retrabalho, devolver ao PCP, ações em lote e importação de técnicos; e as outras abas: SAC veicular (da data ao orçamento e à conclusão), Agendamentos, Voucher de serviços e Equipes.",
   "ordem": 4,
-  "atualizadoEm": "2026-12-23",
+  "atualizadoEm": "2026-12-24",
   "mudancas": [
+    { "data": "2026-12-24", "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor)." },
     { "data": "2026-12-23", "texto": "Concluir a produção de uma OP agora pergunta antes de gravar." },
     { "data": "2026-12-23", "texto": "Devolver ao PCP: nas categorias que falam de item (quantidade, item faltando ou a mais, chicote, peça não instala) a janela pergunta, sem obrigar, Quais itens? (os da lista da OP ou, para o que faltava, o cadastro); os itens vão ao lado do motivo e alimentam o relatório BOM certa do PCP. Sem foto nova." },
     { "data": "2026-12-16", "texto": "Os seriais informados pelo Almoxarifado passaram a aparecer na janela da OP e na janela Iniciar produção (não nas linhas da tabela nem nos cartões). Sem foto nova." },
