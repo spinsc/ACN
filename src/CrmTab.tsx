@@ -101,6 +101,8 @@ import LiberarFiscalModal from './LiberarFiscalModal';
 import { isGanho, isFaturado, isDesistencia, isFinalizada, isPerdido, portaDaMudanca, portaDoCardNovo, temObrigatorioPendente } from './PortasDoFunil';
 import { erroDoPv, temPvValido, pvParaGravar, mostraSemOp, temOpNasChaves } from './VendaGanha';
 import { cardTemOpOuOs, vivasDoCard, avisarVendaSemOp, lerCardsComOpOuOs } from './VendaGanhaDados';
+import { lerVendasEsperando, type LeituraDasVendas } from './VendasEsperandoDados';
+import { fraseDasVendas, ETAPAS_DA_LIBERACAO, ehMinhaVenda, veTodasAsVendas, type OpDaVenda } from './VendasEsperando';
 import { PADROES_DA_OP_TELECOM } from './VendasTelecom';
 import { motivoQueNaoDesmembra, numerosDasUnidades, valoresDasUnidades, ajusteDaUnidade, type ValoresDaOp } from './DesmembrarOp';
 import { gravarCardNoEstagio } from './GravarDoComercial';
@@ -502,6 +504,10 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [cardsFob, setCardsFob] = useState<Record<string, boolean>>({});
   // cards com OP ou OS viva; nulo = não foi lido (aí o selo "Sem OP" não aparece: leitura que falha nunca vira "Sem OP")
   const [cardsComOp, setCardsComOp] = useState<Set<string> | null>(null);
+  // PLANO_COMERCIAL 2.2: quantas vendas esperam a liberação ao Fiscal (do vendedor; todas para gerente e Admin)
+  const [vendasEsperando, setVendasEsperando] = useState<LeituraDasVendas | null>(null);
+  const contarVendasEsperando = () => { lerVendasEsperando(currentUser).then(setVendasEsperando); };
+  const [soLiberacao, setSoLiberacao] = useState(false);   // "Ver" da faixa: a lista só com o que a faixa contou
 
   // ── modal ABRIR (split-screen CRM) ──
   const [modalAbrir, setModalAbrir]         = useState<CardCrm | null>(null);
@@ -620,6 +626,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     });
     setOplsPorCard(porCard);
     lerCardsComOpOuOs().then(r => setCardsComOp(r.erro ? null : r.chaves));
+    contarVendasEsperando();
     // card cuja OP tem frete por conta do cliente (FOB): o selo aparece junto do número da OP (pedido do usuário em 15/10/2026)
     const fobPorCard: Record<string, boolean> = {};
     opsDosCards.forEach((o) => { if (o.frete_responsavel === 'FOB') fobPorCard[String(o.crm_oportunidade_id)] = true; });
@@ -683,6 +690,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       const pend = window.__acnDeepLink;
       // 03/11/2026: demanda avulsa que tem o Comercial como destino (Menções): só abre a aba Demandas; o painel dela lê o recado (não o apago aqui) ao montar e abre a demanda
       if (pend?.contexto === 'demanda_avulsa') { setAbaCrm('demandas'); return; }
+      if (pend?.contexto === 'crm_liberacao') { window.__acnDeepLink = null; verLiberacoes(); return; }   // vindo do Início
       if (!pend || pend.contexto !== 'crm') return;
       window.__acnDeepLink = null;
       supabase.from('crm_oportunidades').select('*').eq('id', pend.contextoId).maybeSingle()
@@ -1575,11 +1583,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     fetchOplsEmAberto();
   });
 
+  // "Ver" da faixa (e o atalho do Início): a lista "OPs em aberto" só com as que esperam a liberação
+  const verLiberacoes = () => { setAbaCrm('opls'); setFiltStatusOpl(''); setOplsFiltro('todos'); setFiltResp(''); setBusca(''); setSoLiberacao(true); };
+
   const fetchOplsEmAberto = async () => {
     setOplsLoading(true);
     const { data, error: errLista } = await supabase
       .from('oples')
-      .select('id,pausa_comercial_em,pausa_comercial_motivo,pausa_comercial_por,saida_conjunta_id,saida_conjunta_pronta_em,opl,cliente_nome,modelo,chassi,placa,tipo_projeto,status_geral,data_entrada,data_prevista_entrega,faturamento_empresa,responsavel_comercial,crm_oportunidade_id,quantidade,cnpj_faturamento,razao_social_faturamento,centro_custo,observacoes_comercial,veiculo,fluxo_entrega,frete_responsavel,destino_cidade,destino_uf,destino_cep,prazo_garantia,obs_devolucao,pendencias_kit,veiculo_id,fat_antecipado_em,fat_antecipado_por,fat_antecipado_motivo,data_emissao_nf,data_chegada_pcp,' + COLUNAS_MARCOS_OP)
+      .select('id,vendedor,vendedor_pessoa_id,responsavel_comercial_pessoa_id,criado_por,criado_por_nome,criado_por_nome_pessoa_id,pausa_comercial_em,pausa_comercial_motivo,pausa_comercial_por,saida_conjunta_id,saida_conjunta_pronta_em,opl,cliente_nome,modelo,chassi,placa,tipo_projeto,status_geral,data_entrada,data_prevista_entrega,faturamento_empresa,responsavel_comercial,crm_oportunidade_id,quantidade,cnpj_faturamento,razao_social_faturamento,centro_custo,observacoes_comercial,veiculo,fluxo_entrega,frete_responsavel,destino_cidade,destino_uf,destino_cep,prazo_garantia,obs_devolucao,pendencias_kit,veiculo_id,fat_antecipado_em,fat_antecipado_por,fat_antecipado_motivo,data_emissao_nf,data_chegada_pcp,' + COLUNAS_MARCOS_OP)
       .not('status_geral', 'in', '("Faturado","Cancelado")')
       .order('data_entrada', { ascending: false });
     // 7.62: a leitura que falhava virava "Nenhuma OP em aberto" — e sumia com a lista que já estava na tela
@@ -3211,6 +3222,10 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         <Faixa tom="erro" acao={<Botao pequeno onClick={() => load()}>Tentar de novo</Botao>}>Não foi possível ler o quadro do CRM ({erroCarga}). Isso não quer dizer que não haja oportunidade{ops.length ? '; o que aparece é da última leitura que deu certo' : ''}.</Faixa>
       )}
       <FaixaDoMarkup erro={erroMarkup} temSelos={Object.keys(markupPorOp).length > 0} onTentar={recarregarMarkup} />
+      {vendasEsperando?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={contarVendasEsperando}>Tentar de novo</Botao>}>Não foi possível contar as vendas esperando a liberação ao Fiscal ({vendasEsperando.erro}).</Faixa>}
+      {vendasEsperando && !!vendasEsperando.resumo.vendas && (
+        <Faixa tom="erro" acao={<Botao pequeno onClick={verLiberacoes}>Ver</Botao>}><span data-teste="vendas-esperando">{fraseDasVendas(vendasEsperando.resumo, vendasEsperando.todas)}</span></Faixa>
+      )}
 
       {/* ── Seção Contatos ── */}
       {secaoCrm === 'contatos' && (
@@ -3506,6 +3521,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           // nunca serem aplicados aqui.
           if (filtResp && o.responsavel_comercial !== filtResp) return false;
           if (filtStatusOpl && o.status_geral !== filtStatusOpl) return false;
+          if (soLiberacao && !(ETAPAS_DA_LIBERACAO.includes(String(o.status_geral)) && (veTodasAsVendas(currentUser) || ehMinhaVenda(currentUser, o as unknown as OpDaVenda)))) return false;
           return combinaBusca([o.opl, o.cliente_nome, o.modelo], busca);
         }).sort((a, b) => {
           // "Parada há mais tempo": a data mais antiga primeiro; sem data vai para o fim. Na ordem
@@ -3528,6 +3544,11 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 <option value="">Status: Todos</option>
                 {statusOplDisponiveis.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
+              {soLiberacao && (
+                <Botao pequeno icone={mdiClose} onClick={() => setSoLiberacao(false)} data-teste="so-liberacao">
+                  {veTodasAsVendas(currentUser) ? 'Só as que esperam a liberação' : 'Só as que esperam a sua liberação'}
+                </Botao>
+              )}
               {filtStatusOpl && (
                 <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setFiltStatusOpl('')} title="Limpar filtro de status" aria-label="Limpar filtro de status" />
               )}
@@ -3882,7 +3903,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             {liberandoAoFiscal && (
               <LiberarFiscalModal ids={liberandoAoFiscal} currentUser={currentUser} reenvio={reenvioAoFiscal}
                 onClose={() => setLiberandoAoFiscal(null)}
-                onLiberadas={() => { setOplsSelecionadas(new Set()); fetchOplsEmAberto(); }} />
+                onLiberadas={() => { setOplsSelecionadas(new Set()); fetchOplsEmAberto(); contarVendasEsperando(); }} />
             )}
             {modalEntregaLote && (
               <div className="modal-overlay acn-crm-overlay acn-crm-ov-entrega" onClick={e=>{if(e.target===e.currentTarget && !aplicandoLoteOpls){setModalEntregaLote(null);setNomeRecebeuLote('');}}}>

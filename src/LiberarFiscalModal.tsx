@@ -23,8 +23,11 @@ import { lerValorDigitado } from './LerValor';
 import { podeVerValores } from './utils/permissoes';
 import { composicaoDoValor, avisoDoFrete, erroDosValores, emCentavos, textoDoPercentual, valorCongelado } from './FreteCobrado';
 import { formDaOp, faltasParaLiberar, erroDoDocumento, mudancasDaConferencia, type FormDaConferencia, type OpDaConferencia } from './LiberarFiscal';
-import { lerConferencia, salvarCorrecoes, liberarAoFiscal, STATUS_DEVOLVIDA_AO_COMERCIAL, type LeituraDaConferencia, type CorrecaoDosValores } from './LiberarFiscalDados';
+import { lerConferencia, salvarCorrecoes, liberarAoFiscal, gravarClienteNaVenda, completarDocumentoNoCadastro, STATUS_DEVOLVIDA_AO_COMERCIAL, type LeituraDaConferencia, type CorrecaoDosValores } from './LiberarFiscalDados';
 import { enviarEmailAoFiscal } from './EmailAoFiscal';
+import { ClienteAutocomplete } from './ClienteUtils';
+import { outrasDaVenda, clienteDaVenda, podeUsarNaVenda, listaCurta, type OpIrma } from './LiberarFiscalVenda';
+import { documentoValido } from './FiscalRegras';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
@@ -49,6 +52,9 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
   const [abertas, setAbertas] = useState<Set<string>>(new Set());
   const [salvando, setSalvando] = useState(false);
   const [tentativa, setTentativa] = useState(0);
+  // "usar em todas as OPs desta venda": as OPs de origem marcadas (PLANO_COMERCIAL 2.1)
+  const [usarNaVenda, setUsarNaVenda] = useState<Set<string>>(new Set());
+  const [docDigitado, setDocDigitado] = useState<Set<string>>(new Set());   // só o que foi digitado aqui completa o cadastro
   const trava = useRef(false);
 
   const ler = useCallback(async () => {
@@ -56,7 +62,14 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
     try {
       const l = await lerConferencia(ids, verValores);
       setLeitura(l);
-      setForms(Object.fromEntries(l.ops.map(o => [o.id, formDaOp(o)])));
+      // quem já está ligado ao cadastro e veio sem documento recebe o do cadastro (aparece como correção a salvar)
+      setForms(Object.fromEntries(l.ops.map(o => {
+        const f = formDaOp(o);
+        const doCadastro = !f.cliente_documento && f.cliente_id && documentoValido(l.documentos.get(f.cliente_id) || '') ? l.documentos.get(f.cliente_id) : '';
+        return [o.id, doCadastro ? { ...f, cliente_documento: doCadastro } : f];
+      })));
+      setUsarNaVenda(new Set());
+      setDocDigitado(new Set());
       setDigitados(Object.fromEntries(l.ops.map(o => {
         const v = l.valores.get(o.id) || composicaoDoValor(null);
         return [o.id, { venda: v.venda == null ? '' : String(v.venda), frete: String(v.freteCobrado || 0) }];
@@ -71,7 +84,30 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
   const ops = leitura?.ops || [];
   const prontidao = useProntidaoDasOps(ops as unknown as Opl[]);
 
-  const setCampo = (id: string, campo: keyof FormDaConferencia, valor: string) => setForms(f => ({ ...f, [id]: { ...f[id], [campo]: valor } }));
+  /** As outras OPs da venda desta (na janela e fora dela) que ainda não têm nota. */
+  const irmasDe = (o: OpDaConferencia) => outrasDaVenda(o as unknown as OpIrma, leitura?.irmas || []);
+  const setCampos = (id: string, campos: Partial<FormDaConferencia>) => setForms(f => ({ ...f, [id]: { ...f[id], ...campos } }));
+  const setCampo = (id: string, campo: keyof FormDaConferencia, valor: string) => {
+    if (campo === 'cliente_documento') setDocDigitado(d => new Set(d).add(id));
+    setCampos(id, { [campo]: valor });
+  };
+  const marcarNaVenda = (o: OpDaConferencia, marcar: boolean) => {
+    const irmas = irmasDe(o);
+    setUsarNaVenda(u => { const n = new Set(u); for (const i of irmas) n.delete(i.id); if (marcar) n.add(o.id); else n.delete(o.id); return n; });   // uma origem por venda
+  };
+  /** id da OP → a OP marcada "usar em todas" de que ela recebe o cliente (só enquanto a origem tem o que levar). */
+  const origemDe = useMemo(() => {
+    const m = new Map<string, OpDaConferencia>();
+    for (const o of ops) if (usarNaVenda.has(o.id) && podeUsarNaVenda(forms[o.id])) for (const i of irmasDe(o)) m.set(i.id, o);
+    return m;
+  }, [ops, usarNaVenda, forms, leitura]);
+  /** O que vale para cada OP: o formulário dela com o cliente da origem por cima. Desmarcar ou mudar a origem refaz sozinho. */
+  const efetivos = useMemo(() => Object.fromEntries(ops.filter(o => forms[o.id]).map(o => {
+    const origem = origemDe.get(o.id);
+    return [o.id, origem ? { ...forms[o.id], ...clienteDaVenda(forms[origem.id]) } : forms[o.id]];
+  })) as Record<string, FormDaConferencia>, [ops, forms, origemDe]);
+  /** As OPs de fora da janela que vão receber o cliente. */
+  const foraDaJanela = [...new Set(ops.filter(o => usarNaVenda.has(o.id) && podeUsarNaVenda(forms[o.id])).flatMap(o => irmasDe(o).map(i => i.id)))].filter(id => !ids.includes(id)).length;
   const setDigitado = (id: string, campo: keyof ValoresDigitados, valor: string) => setDigitados(d => ({ ...d, [id]: { ...d[id], [campo]: valor } }));
   const alternar = (id: string) => setAbertas(a => { const n = new Set(a); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
@@ -79,7 +115,7 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
   const contas = useMemo(() => {
     const m = new Map<string, Livre>();
     for (const o of ops) {
-      const f = forms[o.id]; if (!f) continue;
+      const f = efetivos[o.id]; if (!f) continue;
       const c = leitura?.valores.get(o.id) || composicaoDoValor(null);
       const d = digitados[o.id] || { venda: '', frete: '0' };
       const venda = lerNumero(d.venda);
@@ -98,22 +134,40 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
         congelado: valorCongelado(o), naLiberacao: o.status_geral === statusDeOrigem });
     }
     return m;
-  }, [ops, forms, digitados, leitura, verValores, statusDeOrigem]);
+  }, [ops, efetivos, digitados, leitura, verValores, statusDeOrigem]);
 
-  const algumaMudanca = [...contas.values()].some(x => x.mudou);
+  const algumaMudanca = foraDaJanela > 0 || [...contas.values()].some(x => x.mudou);
   const prontas = ops.filter(o => { const x = contas.get(o.id); return x && x.naLiberacao && !x.faltas.length && !x.erroValor && !x.errosDoc.length; });
   const totalGeral = verValores ? ops.reduce((s, o) => s + (contas.get(o.id)?.correcaoDeValor ? (contas.get(o.id)?.total ?? 0) : (contas.get(o.id)?.c.total ?? 0)), 0) : null;
 
   /** Grava as correções de todas as OPs que mudaram. Devolve as frases de erro. */
   const gravarTudo = async (): Promise<string[]> => {
     const erros: string[] = [];
-    for (const o of ops) {
+    const falhas = new Set<string>();
+    const emOrdem = [...ops].sort((a, b) => Number(origemDe.has(a.id)) - Number(origemDe.has(b.id)));
+    for (const o of emOrdem) {
+      const origem = origemDe.get(o.id);
+      if (origem && falhas.has(origem.opl)) { erros.push(`OP ${o.opl}: não foi salva porque a OP ${origem.opl}, de onde vem o cliente, falhou.`); falhas.add(o.opl); continue; }
       const x = contas.get(o.id); if (!x?.mudou) continue;
       if (x.errosDoc.length) { erros.push(`OP ${o.opl}: ${x.errosDoc.join(' ')}`); continue; }
       if (x.erroValor) { erros.push(`OP ${o.opl}: ${x.erroValor}`); continue; }
       const corr: CorrecaoDosValores | null = x.correcaoDeValor ? { venda: x.venda as number, frete: x.frete, somar: x.somar, carimbo: x.c.carimbo } : null;
-      const e = await salvarCorrecoes(o, forms[o.id], corr, currentUser);
-      if (e) erros.push(e);
+      const e = await salvarCorrecoes(o, efetivos[o.id], corr, currentUser);
+      if (e) { erros.push(e); falhas.add(o.opl); }
+    }
+    // o CPF/CNPJ digitado completa o cadastro do cliente; e o cliente vai às OPs da venda fora desta janela
+    const naJanela = new Set(ops.map(o => o.id));
+    for (const o of ops) {
+      const f = efetivos[o.id]; if (!f || falhas.has(o.opl)) continue;
+      if (docDigitado.has(o.id) && !origemDe.has(o.id)) {
+        const erroCad = await completarDocumentoNoCadastro(f.cliente_id, f.cliente_documento, currentUser);
+        if (erroCad) erros.push(erroCad);
+      }
+      if (usarNaVenda.has(o.id)) {
+        if (!podeUsarNaVenda(f)) { erros.push(`Venda da OP ${o.opl}: o cliente não foi levado às outras OPs (falta um CPF/CNPJ válido).`); continue; }
+        const erroVenda = await gravarClienteNaVenda(o, f, leitura?.irmas || [], currentUser, naJanela);
+        if (erroVenda) erros.push(erroVenda);
+      }
     }
     return erros;
   };
@@ -135,7 +189,8 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
     const pergunta = (prontas.length === 1 && ops.length === 1)
       ? (reenvio ? `Reenviar a OP ${prontas[0].opl} ao Fiscal? Confirme só depois de corrigir o que foi apontado.` : `Liberar a OP ${prontas[0].opl} para o Fiscal emitir a nota?`)
       : `Liberar ${prontas.length} OP(s) para o Fiscal emitir a nota?` + (fora.length ? `\n\nFicam de fora (falta corrigir): ${fora.map(o => o.opl).join(', ')}.` : '');
-    if (!await confirmar(pergunta)) return;
+    const tambem = foraDaJanela ? `\n\nO cliente e o CPF/CNPJ também vão a ${foraDaJanela} OP(s) da venda fora desta janela.` : '';
+    if (!await confirmar(pergunta + tambem)) return;
     trava.current = true; setSalvando(true);
     try {
       const errosCorrecao = await gravarTudo();
@@ -186,7 +241,8 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
           {!verValores && leitura && <Faixa tom="info">Os valores em reais só aparecem para quem tem a permissão "Ver valores". Você confere e libera o resto normalmente.</Faixa>}
 
           {ops.map(o => {
-            const x = contas.get(o.id); const f = forms[o.id];
+            const x = contas.get(o.id); const f = efetivos[o.id];
+            const origem = origemDe.get(o.id);
             if (!x || !f) return null;
             const aberta = abertas.has(o.id);
             const comFrete = terminaEmEnvio(fluxoEfetivo(o.tipo_projeto, o.fluxo_entrega));
@@ -229,15 +285,33 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
                     <fieldset className="acn-lfi-grupo">
                       <legend>Cliente e nota</legend>
                       <div className="acn-lfi-grade">
-                        <label className="acn-lfi-campo"><span className="acn-label">Cliente *</span>
-                          <input className="acn-input" value={f.cliente_nome} onChange={e => setCampo(o.id, 'cliente_nome', e.target.value)} /></label>
+                        <div className="acn-lfi-campo"><span className="acn-label">Cliente *</span>
+                          <ClienteAutocomplete value={f.cliente_nome} placeholder="Nome ou CPF/CNPJ no cadastro…" disabled={!!origem}
+                            onChange={v => setCampos(o.id, { cliente_nome: v, cliente_id: '' })}
+                            onSelect={c => {
+                              // outro cliente = o documento é o dele (vazio, se o cadastro não tem): nunca o do cliente anterior
+                              const mesmo = String(c.id) === f.cliente_id;
+                              setDocDigitado(d => { const n = new Set(d); n.delete(o.id); return n; });
+                              setCampos(o.id, { cliente_id: String(c.id), cliente_nome: String(c.nome || ''), cliente_documento: String(c.documento || (mesmo ? f.cliente_documento : '')) });
+                            }} />
+                          <span className="acn-ajuda" data-teste="lfi-ligado">{origem ? `Vem da OP ${origem.opl} (usar em todas as OPs da venda).`
+                            : f.cliente_id ? (f.cliente_documento ? 'Ligado ao cadastro de clientes.' : 'Ligado ao cadastro, que não tem CPF/CNPJ: digite ao lado.')
+                              : 'Não ligado ao cadastro: escolha na lista para ligar e trazer o CPF/CNPJ.'}</span></div>
                         <label className="acn-lfi-campo"><span className="acn-label">CPF/CNPJ do cliente</span>
-                          <input className="acn-input" inputMode="numeric" value={formatarDocumento(f.cliente_documento)} onChange={e => setCampo(o.id, 'cliente_documento', e.target.value)} /></label>
+                          <input className="acn-input" inputMode="numeric" disabled={!!origem} value={formatarDocumento(f.cliente_documento)} onChange={e => setCampo(o.id, 'cliente_documento', e.target.value)} /></label>
                         <label className="acn-lfi-campo"><span className="acn-label">Razão social na nota</span>
-                          <input className="acn-input" placeholder="se a nota sai para outro nome" value={f.razao_social_faturamento} onChange={e => setCampo(o.id, 'razao_social_faturamento', e.target.value)} /></label>
+                          <input className="acn-input" placeholder="se a nota sai para outro nome" disabled={!!origem && !!clienteDaVenda(forms[origem.id]).razao_social_faturamento} value={f.razao_social_faturamento} onChange={e => setCampo(o.id, 'razao_social_faturamento', e.target.value)} /></label>
                         <label className="acn-lfi-campo"><span className="acn-label">CPF/CNPJ na nota</span>
-                          <input className="acn-input" inputMode="numeric" placeholder="vazio = o do cliente" value={formatarDocumento(f.cnpj_faturamento)} onChange={e => setCampo(o.id, 'cnpj_faturamento', e.target.value)} /></label>
+                          <input className="acn-input" inputMode="numeric" placeholder="vazio = o do cliente" disabled={!!origem && !!clienteDaVenda(forms[origem.id]).cnpj_faturamento} value={formatarDocumento(f.cnpj_faturamento)} onChange={e => setCampo(o.id, 'cnpj_faturamento', e.target.value)} /></label>
                       </div>
+                      {!origem && irmasDe(o).length > 0 && (
+                        <label className="acn-lfi-venda" data-teste="lfi-venda">
+                          <input type="checkbox" checked={usarNaVenda.has(o.id)} disabled={!usarNaVenda.has(o.id) && !podeUsarNaVenda(f)} onChange={e => marcarNaVenda(o, e.target.checked)} />
+                          <span>Usar este cliente e CPF/CNPJ em <b>todas as OPs desta venda</b> que ainda não têm nota
+                            <span className="acn-fraco"> (+{irmasDe(o).length}: {listaCurta(irmasDe(o))}). A razão social e o CNPJ da nota vão junto quando preenchidos.</span>
+                            {!podeUsarNaVenda(f) && <span className="acn-ajuda"> Preencha um CPF/CNPJ válido para usar em todas.</span>}</span>
+                        </label>
+                      )}
                     </fieldset>
 
                     <fieldset className="acn-lfi-grupo">

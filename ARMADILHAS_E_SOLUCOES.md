@@ -2,6 +2,14 @@
 
 Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** Entrada nova só para bug **não trivial** que apareceu e foi corrigido (a skill `encerrar-sessao` pede isso ao fim da sessão). Formato fixo: `### [dia/mês/ano] Título curto`, depois **Sintoma**, **Causa Raiz** e **Regra de Prevenção**. A mais nova fica em cima. Só fato conferido: o que não foi testado diz que não foi.
 
+### [24/12/2026] O cadastro escolhido "ligava" na tela e o banco desligava; o CNPJ de um cliente ia para outro
+
+**Sintoma:** (achados de revisão, antes de publicar) a OP escolhia o cliente do cadastro e salvava com a ligação vazia; trocar de cliente levava junto o CPF/CNPJ do anterior, inclusive para o cadastro do novo; "usar em todas" com campo vazio apagava o das outras OPs.
+
+**Causa Raiz:** o gatilho `oples_cliente_id_acompanha_o_nome` zera `cliente_id` quando o nome muda e o id vem igual ao de antes; o `onSelect` fazia `documento novo || documento antigo`; a cópia para as outras OPs mandava todos os campos.
+
+**Regra de Prevenção:** gravação que muda nome **e** quer manter o `cliente_id` regrava a ligação à parte; ao trocar de registro, o que depende dele vem do novo ou fica vazio; **cópia para outras linhas nunca leva campo vazio** e o teste confere o que foi ao banco, não o que a tela mostra.
+
 ### [24/12/2026] Conta feita numa lista guardada à parte: a própria tela acusa o resultado dela
 
 **Sintoma:** a Nova OP dividia os itens da venda pelos carros e, ao salvar, perguntava se aqueles números eram "o total do lote"; quem obedecesse dividia de novo.

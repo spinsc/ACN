@@ -169,6 +169,13 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 - **2.1** Na janela de liberação, **escolher o cliente do cadastro** (liga a OP e traz o CPF/CNPJ) e **"usar em todas as OPs desta venda"**. Só trazer do cadastro não basta, porque 25 das 28 paradas nem estão ligadas a um cliente. Nada vira obrigação nova. Prova: liberar um lote digitando o documento uma vez. Vizinho: Fiscal. [P/M]
 - **2.2** Pendência à vista para o vendedor: "N vendas esperando sua liberação" na aba e no Início, com a idade em dias úteis; **um aviso por venda** (não por unidade) quando a OP fica pronta para liberar e quando a nota sai ("combine a entrega"). Prova: os números batem com a lista. Vizinho: Fiscal, Produção, Logística. [M]
 
+**Onda 2, como ficou (24/12/2026; construída e testada com dado inventado, **falta publicar**):**
+
+- **2.1** No "Liberar Fiscal", o campo Cliente busca no cadastro: escolher liga a OP e traz o CPF/CNPJ. A caixa **"usar em todas as OPs desta venda"** leva o cliente e o documento às OPs da venda que ainda não têm nota, inclusive as da fábrica (D17); só liga com CPF/CNPJ válido e nunca leva campo vazio. Trocar para um cliente sem documento no cadastro esvazia o campo (o do cliente anterior não vai junto).
+- **2.2** Faixa vermelha no Comercial (com "Ver", que mostra só as contadas) e linha "Liberar ao Fiscal" no Início, com a idade em dias úteis: o vendedor vê as dele, gerente e Admin veem todas (D19). Os avisos em Menções ("pronta para liberar", no primeiro pronto, D18; "nota emitida: combine a entrega") nascem de um **gatilho no banco** (`supabase/sql/comercial_avisos_de_venda.sql`), **ainda não aplicado**: vai junto da publicação, só para o que acontecer dali em diante (D20). OP de garantia não avisa.
+- **Revisão independente (24/12), corrigida antes de publicar:** o CNPJ de um cliente podia ir para outro (e para o cadastro dele); "usar em todas" com documento vazio apagava o CNPJ das outras; o banco desfazia a ligação quando só o nome mudava; desmarcar a caixa não desfazia; o "Ver" mostrava vendas de outros vendedores.
+- **Limites conhecidos:** a venda cujo responsável está inativo aparece na contagem só para gerente (o aviso vai a quem abriu); os relatórios e a lista não mudaram.
+
 ### Onda 3 — Mudar e desistir (decisão D2)
 - **3.1** Mudança de venda (itens, carro, fluxo, destino, CIF/FOB, quantidade, prazo) em OP que já saiu do Comercial: a janela diz **com quem ela está**, grava "de → para" no histórico e avisa esse setor (a mesma conta de "quem está com a OP" da pausa); com a lista já liberada, avisa também o PCP para rever. **Depois do kit fechado**, os campos ficam travados e há "Pedir mudança" (Menção a quem está com a OP e ao PCP). O fluxo trocado por ali obedece à regra da troca de fluxo. Vizinho: PCP, Almoxarifado, Telecom, Adaptação, Logística. [M]
 - **3.2** Desistência ou "Perdido" com OP viva: a janela mostra as OPs, exige motivo e vira **pedido ao gerente**; confirmado, o cancelamento desliga o que a exclusão desliga (reservas, demandas, fretes em cotação, viagem), mostra o que já foi gasto e **avisa cada setor** com a OP (inclusive Compras e Terceiros). "Faturado" do card passa a ignorar OP cancelada. [M/G]
@@ -242,6 +249,10 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 | D14 | Fechar a Nova OP sem salvar: **Menção ao vendedor e ao gerente** (uma por card) e selo vermelho "Sem OP" | 1.1 |
 | D15 | **PV obrigatório** para o card ir a Empenhado | 1.1 |
 | D16 | Itens da formação numa venda de vários carros: **dividir só quando dá número inteiro**; o resto fica com o total e aviso vermelho | 1.3 |
+| D17 | "Usar em todas" vale para **todas as OPs da venda sem nota**, inclusive as que ainda estão na fábrica | 2.1 |
+| D18 | O aviso "pronta para liberar" sai **no primeiro pronto** e não se repete enquanto a venda está pendente | 2.2 |
+| D19 | **O vendedor vê as vendas dele**; gerente e Admin veem todas | 2.2 |
+| D20 | Na publicação, **só o que for novo** é avisado (as já paradas aparecem na contagem, sem lote de avisos) | 2.2 |
 
 **Ressalva:** os detalhes abaixo não foram perguntados e são propostas minhas a confirmar: "kit fechado" é o mesmo ponto da troca de fluxo (Almoxarifado fecha o kit; na venda de envio, a embalagem); o que o cancelamento desliga; a data prometida poder ser data ou "dias após o carro chegar"; o selo "Sem OP".
 

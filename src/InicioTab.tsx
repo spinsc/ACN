@@ -7,6 +7,8 @@
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import Icone from './Icone';
 import { CabecalhoTela, Botao, Selo, Faixa, diaISO, diaBR } from './Interface';
+import { lerVendasEsperando, type LeituraDasVendas } from './VendasEsperandoDados';
+import { idadeEmPalavras } from './VendasEsperando';
 import { mostrarAviso } from './Feedback';
 import { podePostarNoInicio } from './utils/permissoes';
 import {
@@ -17,7 +19,7 @@ import { lerSlides, enderecosDasImagens, lerDatas, lerAniversariantesDoMes, lerC
 import { lerClima } from './InicioClima';
 import InicioGerenciar from './InicioGerenciar';
 import './inicio.css';
-import {
+import { mdiSendOutline,
   mdiChevronLeft, mdiChevronRight, mdiPause, mdiPlay, mdiFullscreen, mdiFullscreenExit, mdiPencilOutline, mdiAt, mdiClipboardSearchOutline, mdiBellOutline, mdiCartCheck, mdiClipboardTextOutline, mdiRefresh,
   mdiWeatherSunny, mdiWeatherPartlyCloudy, mdiWeatherCloudy, mdiWeatherRainy, mdiWeatherLightningRainy, mdiWeatherFog, mdiWeatherSnowy, mdiViewDashboardOutline,
   mdiFileDocumentPlusOutline, mdiFormatListChecks, mdiCalendarOutline, mdiBookOpenPageVariantOutline, mdiMagnify, mdiImageOutline, mdiWeatherWindy,
@@ -130,6 +132,10 @@ export default function InicioTab({ currentUser, podeAbrir, irPara, contagens = 
   const [cobertura, setCobertura] = useState<{ ativos: number; com_nascimento: number } | null | undefined>(null);   // quantas pessoas ativas têm a data de nascimento (só quem edita a lê: o aviso é para o RH)
   const [clima, setClima] = useState<Livre>({ carregando: true });
   const [gerenciando, setGerenciando] = useState(false);
+  // PLANO_COMERCIAL 2.2: as vendas que esperam a liberação ao Fiscal, para quem abre o Comercial
+  const [vendas, setVendas] = useState<LeituraDasVendas | null>(null);
+  const veComercial = !!podeAbrir?.('crm');
+  useEffect(() => { if (veComercial) lerVendasEsperando(currentUser).then(setVendas); else setVendas(null); }, [veComercial, currentUser?.id]);
 
   const carregarSlides = useCallback(async () => {
     const r = await lerSlides();
@@ -185,7 +191,14 @@ export default function InicioTab({ currentUser, podeAbrir, irPara, contagens = 
     { id: 'dashboard', rotulo: 'Dashboard geral', icone: mdiViewDashboardOutline, vai: () => irPara('dashboard') },
   ].filter(a => a.id === '*' || ok(a.id));
 
+  const linhaDasVendas = vendas && (vendas.erro || vendas.resumo.vendas) ? [{
+    chave: 'liberar', rotulo: 'Liberar ao Fiscal', icone: mdiSendOutline,
+    texto: vendas.erro ? 'não foi possível contar' : `venda${vendas.resumo.vendas === 1 ? '' : 's'}${vendas.todas ? '' : vendas.resumo.vendas === 1 ? ' sua' : ' suas'} esperando${vendas.resumo.dias !== null ? `, a mais antiga ${idadeEmPalavras(vendas.resumo.dias)}` : ''}`,
+    n: vendas.erro ? '!' : vendas.resumo.vendas,
+    vai: () => { window.__acnDeepLink = { contexto: 'crm_liberacao', contextoId: '' }; irPara('crm'); },
+  }] : [];
   const linhasDeHoje = [
+    ...linhaDasVendas,
     { chave: 'mencoes', rotulo: 'Menções', texto: 'pendentes para você', n: contagens.mencoes, vai: abrir.mencoes, icone: mdiAt },
     { chave: 'analises', rotulo: 'Análises', texto: 'entre setores, do seu setor', n: contagens.analises, vai: abrir.analises, icone: mdiClipboardSearchOutline },
     { chave: 'avisos', rotulo: 'Avisos', texto: 'das OPs e das compras', n: contagens.avisos, vai: abrir.avisos, icone: mdiBellOutline },
