@@ -5,7 +5,7 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Comercial, Onda 1 (24/12/2026): COMMITADA, falta publicar** (`44d2d8a5` e `0e8d68dd`, ramo `claude/plano-comercial-b7b878`). Ganhar a venda abre a Nova OP preenchida (a OP não nasce mais sozinha); PV obrigatório para Empenhado; fechar sem salvar avisa vendedor e gerente e o card fica "Sem OP"; itens da formação divididos por carro quando dá inteiro. Uma revisão independente achou um defeito que dobraria a divisão e outros seis importantes, corrigidos no segundo commit. **Nada mudou no banco.** Testes: 941 de regra, 43 de 43 defeitos plantados e os testes de tela das Ondas 0 e 1 com dados inventados (gravação bloqueada). **Ninguém usou com dado real.**
+**Comercial, Onda 1 (24/12/2026): publicada com o OK do Matheus pelo push que leva este commit** (`44d2d8a5` e `0e8d68dd`; conferir com `gh run list`). Ganhar a venda abre a Nova OP preenchida (a OP não nasce mais sozinha); PV obrigatório para Empenhado; fechar sem salvar avisa vendedor e gerente e o card fica "Sem OP"; itens da formação divididos por carro quando dá inteiro. Uma revisão independente achou um defeito que dobraria a divisão e outros seis importantes, corrigidos no segundo commit. **Nada mudou no banco.** Testes: 941 de regra, 43 de 43 defeitos plantados e os testes de tela das Ondas 0 e 1 com dados inventados (gravação bloqueada). **Ninguém usou com dado real.**
 
 **Comercial, Onda 0 (24/12/2026): publicada com o OK do Matheus pelo push que leva este commit** (`cbd2d58d`; conferir com `gh run list`). Consertos do plano do Comercial: desmembrar com "voltar sem gravar" e unidades completas, nunca ACN por padrão, a janela do card e o "+ Adicionar" com as mesmas travas do arrastar, devolução do Fiscal com categoria e Menção, e-mail ao Fiscal em todo caminho e gravações que conferem a linha. **O banco já está aplicado** (`comercial_devolucao_do_fiscal`: só a lista de categorias aceitas; nenhum dado mexido; compatível com o código antigo). Testes: 929 de regra, 29 de 29 defeitos plantados e o teste de tela com dados inventados (gravação bloqueada). **Ninguém usou com dado real.**
 
@@ -35,7 +35,7 @@ Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verd
 
 ## 2. Em aberto / Pendências
 
-**Comercial, Onda 1 (24/12), do Matheus:** dar o OK para publicar; depois testar uma venda real (ganhar, conferir a Nova OP preenchida, fechar sem salvar e ver o aviso). Ao publicar, os cards já ganhos sem OP passam a mostrar "Sem OP" (12 em 24/12).
+**Comercial, Onda 1 (24/12), do Matheus:** testar uma venda real no site (ganhar, conferir a Nova OP preenchida, fechar sem salvar e ver o aviso). Os cards já ganhos sem OP passaram a mostrar "Sem OP" (12 em 24/12).
 
 **Comercial (24/12), do Matheus:** testar no site a Onda 0 (desmembrar uma OP, devolver pelo Fiscal, reenviar, mudar a etapa pela janela do card); decidir o que sobra em aberto (D6, D7, D9 a D11, seção 7); conferir as OPs com número da Detech gravadas como ACN (o plano só dá a contagem); levar as perguntas da seção 8 ao pessoal. Ondas 1 a 8 só com pedido. **Teste antigo que já falhava antes da Onda 0:** `teste_radio_sem_veiculo_regras.mjs` (1 conferência procura um trecho que o `AlmoxarifadoTab` não tem mais desde a divisão da tela).
 
