@@ -152,7 +152,7 @@ export const quantasProntas = (docs: DocDoEmissor[]): number => prontasParaTraze
 /** Tira o código do erro do banco ("FE003: ...") e diz se a tela deve reler a configuração antes de tentar de novo. */
 export function fraseDoErroDoEmissor(erro: unknown): { texto: string; reler: boolean } {
   const bruto = String((erro as { message?: unknown } | null)?.message ?? erro ?? '').trim();
-  const m = bruto.match(/\b(FE|FM|FO)(\d{3}): ?(.*)$/s);
+  const m = bruto.match(/\b(FE|FM|FO|FX)(\d{3}): ?(.*)$/s);
   if (m) return { texto: m[3].trim(), reler: `${m[1]}${m[2]}` === 'FE003' };
   if (/permission denied|row-level security|42501/i.test(bruto)) return { texto: 'Você não tem permissão para fazer isso.', reler: false };
   return { texto: bruto || 'O banco não respondeu.', reler: false };
