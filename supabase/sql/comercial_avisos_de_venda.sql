@@ -6,7 +6,7 @@
 -- Só OPs que mudam de etapa a partir de agora: as vendas já paradas não são avisadas (aparecem na contagem da tela).
 -- A conta de "o que é uma venda" é a mesma de src/VendasEsperando.ts (chaveDaVenda): mudou uma, mudar a outra.
 -- OP de garantia não avisa (vai direto ao Fiscal e não é venda). "Quem fez" é a pessoa real (auth.uid()), não a vista no "Ver como".
--- Antes de aplicar: supabase/sql/ensaio_de_custo.sql (gatilho em tabela usada por muitas telas); depois, /saude-banco.
+-- Aplicado em 24/12/2026 (migração comercial_avisos_de_venda). Mudança futura: ensaiar antes com supabase/sql/ensaio_de_custo.sql e conferir depois com /saude-banco.
 -- Reverter: comercial_avisos_de_venda_reverter.sql. Teste (tudo desfeito): comercial_avisos_de_venda_teste.sql.
 
 set local lock_timeout = '3s';   -- o gatilho pede trava na oples: se houver consulta longa na frente, desiste em vez de enfileirar o sistema
