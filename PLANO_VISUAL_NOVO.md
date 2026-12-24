@@ -1,0 +1,129 @@
+# Plano do visual novo (modelo Q)
+
+Pedido e aprovado pelo Matheus em 24/12/2026. Levar **o sistema inteiro** para o visual do modelo Q (imagens em [VISUAL_NOVO/referencia](VISUAL_NOVO/referencia), dados inventados).
+
+**Comandos:** `/visual-novo` inicia ou continua. `/visual-novo-pausar` pausa. Situação agora: `node ferramentas/visual_novo/estado.cjs status`.
+
+## 1. Regras do usuário (acrescentar aqui as que ele passar, com a data)
+
+- **R1 (24/12)** Nenhuma função do sistema se perde. Pode mudar a forma de acionar; pode ganhar função melhor; nunca sai função.
+- **R2 (24/12)** O sistema inteiro é migrado, incluindo Painel TV, tela de entrada, portais do cliente e impressos.
+- **R3 (24/12)** Tela com kanban **continua kanban**; pode ganhar recursos.
+- **R4 (24/12)** Tela que hoje é tabela abre em **lista e detalhe**, com botão **Tabela** que mostra todas as colunas e ações em lote.
+- **R5 (24/12)** A janela-resumo completa da OP abre em qualquer etapa e tela. Cadastrar e definir BOM e pedir fabricação à Serralheria e aos Chicotes continuam.
+- **R6 (24/12)** Roda sem depender do usuário. Ele só envia a pausa, se quiser.
+- **R7 (24/12)** Mudança nova pedida em outra sessão: **tela já migrada nasce no formato novo; tela ainda não migrada segue no antigo**, e é migrada quando o plano chegar nela.
+- **R8 (24/12)** Tela em que outra sessão está mexendo é pulada e retomada depois. Quem cede é sempre o plano.
+- **R9 (24/12)** Melhoria pequena (filtro, contador, cor por prazo, atalho) entra. Melhoria que muda o jeito de trabalhar vai para a seção 6.
+- **R10 (24/12)** Banco: **só acrescentar**, coluna que aceita nulo ou tabela nova. Nunca apagar nem alterar dado. Como fazer: seção 4, "Banco".
+- **R11 (24/12)** Início: o carrossel de comunicados e aniversariantes fica, com o painel "o que resolver primeiro" acima.
+- **R12 (24/12)** Menu e cabeçalho novos para todos desde o começo.
+- **R13 (24/12)** Dúvida com o usuário ausente: decidir pelo caminho que não muda comportamento, anotar na seção 7 e seguir.
+
+**Consequências que valem como regra** (padrão do projeto e revisão de 24/12):
+
+- **R14** Vermelho só para alerta; situação sempre com cor, desenho e texto; contraste medido (4,5 ou mais no texto); alvo de toque de 40 px ou mais; modo escuro, tablet e celular continuam valendo.
+- **R15** O detalhe ao lado da lista tem a mesma proteção das janelas de hoje: com algo digitado e não salvo, trocar de item, de aba ou de tela pergunta antes (`perguntarSaida`, `Feedback.tsx`). A releitura da lista nunca troca nem limpa o detalhe aberto.
+- **R16** Só muda visual e organização. Consulta, gravação, regra de negócio e permissão ficam como estão.
+
+## 2. Autorização de publicação
+
+Em 24/12/2026 o usuário escolheu **"Publicar sozinho"**: cada tela deste plano vai ao ar quando passar nas conferências, sem novo OK, **até ele pausar**. Vale **só** para commits deste plano (título começando com `Visual novo:`, ou a volta atrás de um deles). Não vale para outra frente, para `--no-verify`, para `--force`, para apagar dado, nem para mexer em regra de acesso já existente. A regra 2 do `CLAUDE.md` continua valendo para todo o resto. Depois da pausa nada se publica sem o OK dele, nem a volta atrás.
+
+## 3. O que o "sem parar" consegue e o que não consegue
+
+Uma tarefa agendada retoma o trabalho de hora em hora, então limite de uso ou erro não encerra o plano. Ele **para** se o computador suspender, desligar ou reiniciar sem o aplicativo voltar, se o aplicativo for fechado, se a tampa do notebook for baixada, ou se o aplicativo pedir uma permissão que ninguém responda. Antes da primeira noite: conferir a tarefa (pasta e permissão), rodá-la uma vez à mão e aceitar os pedidos; deixar o computador na tomada e sem suspensão.
+
+O plano roda em **um computador só**. O estado, a trava, a pausa e as reservas não passam de uma máquina para outra: não rode `/visual-novo` em duas, e quem trabalha em outra máquina publica cedo e atualiza antes de editar uma tela.
+
+Enquanto o plano estiver **ligado**, ele tem a vez também de madrugada: o `/ux-fluxo` não roda (ver seção 7).
+
+## 4. Como se trabalha
+
+O passo a passo está em [.claude/skills/visual-novo/SKILL.md](.claude/skills/visual-novo/SKILL.md): inventário das funções, migração, conferências, segunda opinião, manual, publicação, conferência no ar e volta atrás se quebrar. As ferramentas estão em `ferramentas/visual_novo/`: `estado.cjs` (ligado, pausado, uma execução por vez, quem está mexendo em quê), `arquivos_da_tela.cjs`, `travas.cjs` e `teste_estado.cjs`.
+
+**Peça comum.** (1) O visual novo entra com nomes novos: `src/visual-novo.css` (importado no `main.tsx` entre `design.css` e `responsivo.css`), classes e tokens `acn-vn-*`, peças em `src/VisualNovo*.tsx`. O que já existe em `design.css`, `index.css`, `responsivo.css`, `Interface.tsx` e `Feedback.tsx` **não muda até a etapa 31**: 334 arquivos dependem delas, e tela não migrada não pode mudar sozinha. (2) Arquivo que aparece em mais de uma tela: ver a segunda tabela da seção 5.
+
+**Janela nova** mantém a classe `modal-overlay` (com `acn-modal-cab` e `acn-modal-rodape`). Classe própria de fundo só depois da etapa 31, e só se entrar em `SELETOR_DE_JANELA` (`JanelaFecharForaRegras.ts`) e nas duas listas do `responsivo.css` que escondem o 📌 e o 💬; sem isso a janela perde o clicar fora e a pergunta de salvar, e a auditoria de janelas não acusa.
+
+**Impressão pela própria página** (`window.print()`): a regra `@media print` do `DashboardTab.tsx` tem de valer para as classes novas (menu, cabeçalho e barra do celular não saem no papel), e no papel sai sempre a tabela completa.
+
+**Banco (R10).** Tabela nova leva a política padrão do `CLAUDE.md` (`etapa17_logado`, ou `tem_alguma_aba` se só algumas abas usam). Função, gatilho, visão, índice, política de tabela que já existe e qualquer coisa de dinheiro, fiscal ou dado de pessoa vão para a seção 6. Ordem: (1) `npm run tipos-banco` antes (se pedir login, não aplicar); (2) `ensaio_de_custo.sql` (linha `<< FALHA` = não aplicar); (3) aplicar fora do horário de uso, com `set lock_timeout = '3s'`; (4) `npm run tipos-banco`, `npm run conferir` e `/saude-banco`; (5) só então publicar a tela, com o SQL e a reversão no mesmo commit. Permissão negada pelo aplicativo = vai para a seção 6.
+
+**Outras sessões:** antes de editar uma tela, `node ferramentas/visual_novo/estado.cjs reservar <nome-da-sessão> <arquivos>`; depois de publicar, `liberar <nome-da-sessão>`. Se o comando avisar que o visual novo está naquela tela, conte ao usuário e siga: o plano cede e a refaz depois. O plano também olha, sozinho, o que está sem commit ou não publicado nas outras pastas de trabalho desta máquina (dos últimos 3 dias).
+
+## 5. Quadro (ordem de execução)
+
+Situação: `a fazer` · `em andamento (feito: …)` (tela grande publicada em fatias) · `feita (data)` · `espera o usuário (pergunta)` · `voltou atrás (motivo, nº de tentativas)`. **"Migrada", para a R7, é `feita`.** Vale o quadro **publicado**: `git fetch && git show origin/main:PLANO_VISUAL_NOVO.md`. O que é passageiro (ocupada, no meio, pronta esperando) fica no `estado.cjs status`, campo `telas`.
+
+A etapa **0 vem antes de todas** e não se pula (arquivos novos e uma linha no `main.tsx`; se ele estiver ocupado, o plano espera). A etapa 1, se estiver ocupada, é tentada de novo antes de cada tela seguinte.
+
+O quadro traz os arquivos principais; a lista inteira de cada tela sai do `arquivos_da_tela.cjs`.
+
+| # | Etapa ou tela | Arquivos principais (em `src/`) | Situação |
+|---|---|---|---|
+| 0 | Base: cores, tipos e peças **novas** (lista e detalhe já com a R15, quadro, janela), ferramenta de inventário e fotos. Nenhuma tela muda. Teste de navegador da peça: digitar no detalhe, clicar em outro item e conferir a pergunta; a lista relê sem apagar o digitado | `visual-novo.css`, `VisualNovo*.tsx` (novos), `main.tsx` | a fazer |
+| 1 | Casca: menu lateral, cabeçalho, barra do celular, busca geral, faixa Ver como, janela Trocar senha, faixas de sem acesso, sem conexão e falha ao abrir a tela, aviso de erro inesperado | `DashboardTab.tsx` (só a casca), `AvisoDeEndereco.tsx`, `FaixaDeConexao.tsx`, `CarregarTela.tsx`, `index.html` (raiz) | a fazer |
+| 1b | Painéis da casca: Menções, Avisos, avisos de compras e janela de paradas, Análises, chat, recados (📌), alertas de contato | `MencoesInboxPanel.tsx`, `AvisosOpPanel.tsx`, `AnaliseInboxPanel.tsx`, `ChatWidget.tsx`, `AvisoSistemaWidget.tsx`, `ContatoAlertWidget.tsx`, `ContatoComercialAlertWidget.tsx`, `ComprasFluxo.tsx` (só esses avisos) | a fazer |
+| 2 | Janela da OP, Dossiê, lote e janelas de ação da OP | `AcnTabShared.tsx`, `OpDossie.tsx`, `OpDossieLote.tsx`, `OpDoEndereco.tsx`, `OplEdicao.tsx`, `OpLote.tsx`, `CopiarOpModal.tsx`, `TrocarFluxoModal.tsx`, `LiberarFiscalModal.tsx`, `OplAcompModal.tsx`, `OplAnexosWidget.tsx`, `OndeEstaAgora.tsx`, `EquipeDaOp.tsx`, `OpPendencias.tsx`, `SaidaConjuntaTela.tsx` | a fazer |
+| 2b | Peças que aparecem em várias telas: demandas gerais, análises, agenda do setor, itens, vínculos, menção, participantes | `DemandaAvulsaPanel.tsx`, `DemandaExtras.tsx`, `DemandaDoEndereco.tsx`, `AnaliseWidget.tsx`, `AgendaWidget.tsx`, `DemandaItens.tsx`, `VinculoPicker.tsx`, `MencaoTextarea.tsx`, `Participantes.tsx`, `ColaboradorSelect.tsx`, `PausaDaDemanda.tsx` | a fazer |
+| 3 | PCP e Configurar OP (BOM) | `PCPTab.tsx`, `ConfigurarOp.tsx`, `OpItens.tsx` | a fazer |
+| 4 | Almoxarifado e Estoque | `AlmoxarifadoTab.tsx`, `Estoque.tsx` | a fazer |
+| 5 | Adaptação (kanban) | `ProducaoTab.tsx`, `ProducaoKanban.tsx` | a fazer |
+| 6 | Telecom (Vendas é kanban) | `TelecomTab.tsx`, `TelecomVisaoGeral.tsx`, `VendasTelecomTab.tsx`, `TelecomCampoTela.tsx` | a fazer |
+| 7 | Serralheria, Chicotes, Laboratório | `SetorDemandaTab.tsx` | a fazer |
+| 8 | Painel TV | `PainelProducaoTV.tsx` | a fazer |
+| 9 | Engenharia: Quadro e Desenvolvimento (kanbans), Análise, Horas/Tarefas, Estruturas | `EngenhariaTab.tsx`, `EngenhariaQuadroTela.tsx`, `DesenvolvimentoPecasTab.tsx`, `DesenvolvimentoQuadroTela.tsx`, `ConfigEstruturaTela.tsx`, `HorasTarefasTab.tsx`, `HorasExtras.tsx` | a fazer |
+| 10 | Compras (kanban) | `ComprasTab.tsx`, `ComprasFluxo.tsx`, `FornecedoresCompras.tsx`, `ComparativoDeCotacoesTela.tsx`, `ComprasConferenciaTela.tsx` | a fazer |
+| 11 | Serviços de terceiros (kanban) | `TerceirosTab.tsx`, `TerceirosQuadro.tsx` | a fazer |
+| 12 | Logística, fretes (kanban), recebimento e retiradas | `LogisticaTab.tsx`, `FretesPanel.tsx`, `FretesQuadroTela.tsx`, `RetiradasTela.tsx` | a fazer |
+| 13 | Vistorias de pátio | `VistoriasPatio.tsx` | a fazer |
+| 14 | Viagens (kanban) | `ViagensTab.tsx`, `ViagemDoEndereco.tsx` | a fazer |
+| 15 | Comercial / CRM (kanban) e Nova OP | `CrmTab.tsx`, `NovaOpOsModal.tsx`, `ContactosSection.tsx`, `LoteMisto.tsx`, `PerguntasDaVenda.tsx` | a fazer |
+| 16 | Licitações, contratos e atas | `LicitacoesTab.tsx`, `LicitacaoJanela.tsx`, `LicitacaoEntregas.tsx`, `ContratosAtasTab.tsx`, `ContratoPagina.tsx` | a fazer |
+| 17 | Cotações, Clientes, Marketing | `CotacoesTab.tsx`, `ClientesTab.tsx`, `MarketingTab.tsx` | a fazer |
+| 18 | Formação de preços | `FormacaoPrecosTab.tsx` | a fazer |
+| 19 | Cadastro de itens e Produtos | `CadastroItensTab.tsx`, `CadastroProdutosTab.tsx` | a fazer |
+| 20 | Financeiro, todas as abas (Tarefas e Pagamentos de terceiros são kanban) | `FinanceiroTab.tsx`, `FinanceiroKanban.tsx`, `PagamentosTerceirosTab.tsx`, `ContasAPagarTela.tsx`, `ContasAReceberTela.tsx`, `CentroCustoPainel.tsx` | a fazer |
+| 21 | Fiscal | `FiscalTab.tsx`, `FiscalEntradaTela.tsx`, `FiscalCadastrosTela.tsx` | a fazer |
+| 22 | RH, Comissões, Ponto | `RHTab.tsx`, `RelogioPonto.tsx`, `PontoTab.tsx` | a fazer |
+| 23 | SAC (kanban), Garantia e Dossiê NFC | `SacTab.tsx`, `GarantiaTab.tsx`, `VeiculosNfcTab.tsx` | a fazer |
+| 24 | Relatórios e Dashboard | `RelatoriosTab.tsx`, `CustoMaoDeObraTela.tsx`, `DashboardTab.tsx` (só o conteúdo do Dashboard geral) | a fazer |
+| 25 | Início e Calendário | `InicioTab.tsx`, `InicioGerenciar.tsx`, `CalendarioTab.tsx` | a fazer |
+| 26 | Demandas gerais, Minhas solicitações, Manuais (o estilo das páginas está no gerador: rodar `node MANUAIS/gerar_manuais.cjs` e commitar o que ele escreve) | `AjustesProjetoTab.tsx`, `MinhasSolicitacoesTab.tsx`, `ManuaisTab.tsx`, `MANUAIS/gerar_manuais.cjs` (raiz) | a fazer |
+| 27 | Admin | `AdminTab.tsx` | a fazer |
+| 28 | Tela de entrada | `LoginTab.tsx` | a fazer |
+| 29 | Portais do cliente (só visual; nenhuma regra de acesso) | `public/portal.html`, `public/veiculo.html` (raiz) | a fazer |
+| 30 | Impressos: mesmos dados e mesmos textos, sobretudo contrato. Achar todos: `grep -rlE "\.print\(\|new jsPDF\|document\.write\(\|abrirJanelaDeImpressao" src` (36 arquivos em 24/12/2026) | `SacImpressaoOS.ts`, `RecebimentoImpressao.ts`, `RecebimentoEtiquetas.ts`, `EtiquetaDaCaixa.ts`, `ListaDaOnda.ts`, `ImprimirDaFila.ts`, `ListaDeSeparacao.ts`, `ListaDeContagem.ts`, `OrdemDoSolicitante.ts`, `ComissaoDocumento.ts`, `GarantiaRelatorioPdf.ts`, `TerceirosImpressao.ts`, `TerceirosContrato.ts`, `TerceirosOrdemImpressao.ts`, `TerceirosRelatorioImpressao.ts`, `ViagemFicha.ts` e a parte que imprime das telas | a fazer |
+| 31 | Passada final: base antiga (`design.css`, `index.css`, `responsivo.css`, `Interface.tsx`, `Feedback.tsx`, `TabelaCartoes.ts`, `ColunaAcoesFixa.ts`, `ContrasteEscuro.ts`), o que sobrou no visual antigo, celular, escuro, fotos dos manuais que ainda mostrem a tela antiga; conferir que todo `.tsx` de `src/` aparece em algum inventário | todos | a fazer |
+
+**Arquivo que serve a mais de uma tela:** a linha dona o migra; inventário, testes, fotos e manual cobrem TODAS as telas em que ele aparece; para a R7 vale a situação da linha dona. Os mais importantes:
+
+| Arquivo | Linha dona | Aparece também em |
+|---|---|---|
+| `DemandaAvulsaPanel.tsx` | 2b | PCP, Almoxarifado, setores, Engenharia, CRM, Financeiro, Demandas gerais |
+| `AlmoxarifadoTab.tsx` | 4 | Telecom › Separação e envio |
+| `ProducaoTab.tsx` | 5 | Telecom › Instalação |
+| `SetorDemandaTab.tsx` | 7 | Compras (tela inteira), Telecom › Visão geral |
+| `ConfigEstruturaTela.tsx` | 9 | Admin |
+| `FormacaoPrecosTab.tsx` | 18 | card do CRM, licitação, Telecom › Vendas |
+| `MercadoLivreTela.tsx` | 20 | Compras › Mercado Livre |
+| `CentroCustoFicha.tsx` | 20 | Compras, Admin |
+| `FiscalEntradaTela.tsx` e as peças dela | 21 | Compras e Financeiro › Notas de entrada |
+| `FiscalVeiculosTela.tsx` | 21 | Financeiro › Veículos |
+
+## 6. Melhorias e pedidos ao banco que ficam para o usuário decidir
+
+- Favoritos por pessoa e "arrumar minha tela".
+- Botões de tamanho de letra e de contraste.
+- Marcar item por item o que já foi instalado na Adaptação.
+
+## 7. Decisões tomadas sozinho (para o usuário rever)
+
+- 24/12: enquanto o plano estiver ligado, o `/ux-fluxo` da madrugada não roda (os dois mexeriam nas mesmas telas).
+- 24/12: se outra sessão reservar a tela que o plano está migrando, quem cede é o plano.
+- 24/12: função, gatilho, índice e tudo de dinheiro, fiscal ou dado de pessoa no banco ficam fora do que ele faz sozinho.
+
+## 8. Diário
+
+- 24/12/2026: plano escrito e, antes de publicar, revisado por quatro revisores independentes e ensaiado três vezes num repositório de brinquedo (uns 80 pontos corrigidos; `teste_estado.cjs` com 65 conferências). Nada migrado ainda.
