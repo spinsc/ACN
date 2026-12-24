@@ -15,9 +15,10 @@ import { useEffect, useRef, useState } from 'react';
 export type Tom = 'ok' | 'erro' | 'atencao' | 'info';
 type Aviso = { id: number; texto: string; tom: Tom };
 export type RespostaDeSaida = 'continuar' | 'descartar' | 'salvar';
+export type Escolha = { id: string; rotulo: string; principal?: boolean };
 type Pedido = {
-  id: number; tipo: 'confirmar' | 'texto' | 'saida'; texto: string; padrao?: string;
-  podeSalvar?: boolean; salvarDesligado?: boolean; parte?: string;
+  id: number; tipo: 'confirmar' | 'texto' | 'saida' | 'escolha'; texto: string; padrao?: string;
+  podeSalvar?: boolean; salvarDesligado?: boolean; parte?: string; opcoes?: Escolha[];
   perigo: boolean; resolver(v: unknown): void;
   foco: Element | null; selecao: Range[];
 };
@@ -140,6 +141,13 @@ export async function confirmarRemocao(oQue: string, vazio = false): Promise<boo
   if (vazio) return true;
   return confirmar('Remover ' + oQue + '?');
 }
+/** Mais de dois caminhos (24/12/2026): devolve o id escolhido, ou null se a pessoa voltou sem escolher ("Voltar sem gravar", Esc ou clique fora). */
+export function escolher(mensagem: unknown, opcoes: Escolha[]): Promise<string | null> {
+  return new Promise(resolve => {
+    pedidos = [...pedidos, { id: ++seq, tipo: 'escolha', texto: String(mensagem ?? ''), opcoes, perigo: false, resolver: resolve, ...guardarFoco() }];
+    avisar();
+  });
+}
 export function pedirTexto(mensagem: unknown, padrao?: unknown): Promise<string | null> {
   return new Promise(resolve => {
     pedidos = [...pedidos, { id: ++seq, tipo: 'texto', texto: String(mensagem ?? ''), padrao: padrao == null ? '' : String(padrao), perigo: false, resolver: resolve, ...guardarFoco() }];
@@ -198,6 +206,33 @@ function JanelaSaida({ p }: { p: Pedido }) {
           {p.podeSalvar && (
             <button type="button" className="acn-dialogo-btn primario" disabled={p.salvarDesligado} onClick={() => responder(p, 'salvar')}>Salvar e fechar</button>
           )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function JanelaDeEscolha({ p }: { p: Pedido }) {
+  const refVoltar = useRef<HTMLButtonElement>(null);
+  useEffect(() => { const t = setTimeout(() => refVoltar.current?.focus(), 30); return () => clearTimeout(t); }, [p.id]);
+  const voltar = () => responder(p, null);
+  const { titulo, corpo } = separar(p.texto);
+  return (
+    <div className="acn-dialogo-fundo" onMouseDown={e => { if (e.target === e.currentTarget) voltar(); }}
+      onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); voltar(); } }}>
+      <div className="acn-dialogo acn-dialogo-saida" role="dialog" aria-modal="true" aria-label={titulo}>
+        <div className="acn-dialogo-corpo">
+          <div className="acn-dialogo-icone"><Svg d={ICONE.info} size={20} /></div>
+          <div className="acn-dialogo-texto">
+            <h4>{titulo}</h4>
+            {corpo && <p>{corpo}</p>}
+          </div>
+        </div>
+        <div className="acn-dialogo-rodape">
+          <button type="button" ref={refVoltar} className="acn-dialogo-btn secundario" onClick={voltar}>Voltar sem gravar</button>
+          {(p.opcoes || []).map(o => (
+            <button key={o.id} type="button" className={`acn-dialogo-btn ${o.principal ? 'primario' : 'secundario'}`} onClick={() => responder(p, o.id)}>{o.rotulo}</button>
+          ))}
         </div>
       </div>
     </div>
@@ -271,7 +306,9 @@ export function FeedbackRaiz() {
       </div>
       {pedidos.length > 0 && (pedidos[0].tipo === 'saida'
         ? <JanelaSaida key={pedidos[0].id} p={pedidos[0]} />
-        : <JanelaPedido key={pedidos[0].id} p={pedidos[0]} />)}
+        : pedidos[0].tipo === 'escolha'
+          ? <JanelaDeEscolha key={pedidos[0].id} p={pedidos[0]} />
+          : <JanelaPedido key={pedidos[0].id} p={pedidos[0]} />)}
     </>
   );
 }

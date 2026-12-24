@@ -1,6 +1,6 @@
 # Plano — Comercial: a venda vira OP certa de primeira e não se perde no caminho (24/12/2026)
 
-> **Estado: análise feita e quatro decisões do Matheus (24/12/2026) na seção 7. Nada foi construído: nenhum código, banco ou dado mudou.** Pedido do Matheus em 24/12/2026: o mesmo método do Almoxarifado e do PCP, agora no Comercial, e **só o plano**.
+> **Estado: a ONDA 0 foi construída em 24/12/2026 (ver "Onda 0, como ficou", na seção 5); as ondas 1 a 8 seguem só no papel.** O pedido inicial de 24/12/2026 era o mesmo método do Almoxarifado e do PCP no Comercial, só o plano; no mesmo dia o Matheus mandou começar a Onda 0.
 > Origem: sete especialistas (agentes, só leitura) olharam o caminho da venda por ângulos diferentes — dono do processo (PRO), o que vem antes da OP (ANT), o que volta depois (DEP), tela e uso (TEL), dados (DAD), arquitetura de código (ARQ) e jornadas (JOR). O de dados fez consultas só de leitura no banco em 24/12, a partir das 11h30; eu fiz mais três, marcadas "(minha leitura)". **Os achados que mais pesam foram conferidos de novo no código por mim (seção 11);** o que é só leitura de código, sem prova do efeito, vem marcado "hipótese".
 > **Atenção aos "há N dias":** férias coletivas de 21/12 a 01/01 contam como dias parados.
 > Toda mudança que mexa na interface com o PCP, o Almoxarifado, o Telecom, o Fiscal ou a Logística diz, no item, o que muda do lado deles. **Não existe manual do Comercial;** o do Telecom e o da Adaptação se atualizam se a tela deles mudar.
@@ -140,6 +140,17 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 - **0.6** O e-mail ao Fiscal sai em todo caminho de liberação, **ou** é aposentado se o Fiscal disser que não usa (seção 8). [P]
 - **0.7** Gravações do Comercial conferem linha e etapa (`GravarSeNaEtapa`); itens vendidos só gravam se a lista não mudou desde a leitura. Prova: teste com banco de mentira nos dois sentidos. Vizinho: PCP. [M]
 
+**Onda 0, como ficou (24/12/2026; regras novas com teste de regra, tela com teste de navegador e gravação bloqueada):**
+
+- **0.1** As regras saíram do `CrmTab` para `PortasDoFunil.ts`, `OpDoCard.ts`, `DesmembrarOp.ts`, `DividirValor.ts`, `GravarDoComercial.ts`, `VoltaAoComercial.ts` e `EmailAoFiscal(Texto).ts`; 29 defeitos plantados, todos pegos (`plantar_defeitos_comercial.cjs`).
+- **0.2** Três escolhas na janela ("Voltar sem gravar", "Só mudar a quantidade", "Desmembrar em N OPs"); as unidades copiam a lista do "Copiar OP" (itens, respostas, anexos de documento), com o valor dividido, sem chassi nem placa, na situação da original. **Só antes de o PCP liberar a lista** (decisão D13) e **só para quem vê valores** (o sistema precisa dividir o valor). Se não conseguir ler o valor gravado, nada é gravado.
+- **0.3** Nenhum caminho põe ACN sozinho (OP automática, edição, "Gerar OP" da licitação, Nova OP e Nova OS sem empresa marcada); o valor da automática vai como número.
+- **0.4** A janela do card e o "+ Adicionar" passam pelas mesmas portas do arrastar. Mudar a etapa pela janela salva o resto, fecha a janela e abre a porta.
+- **0.5** O Fiscal devolve com uma de cinco categorias (decisão D12), com registro e Menção a quem abriu, ao responsável, ao vendedor e ao gerente; o reenvio passa pela conferência do "Liberar Fiscal". A OP que o sistema cria sozinho e nasce incompleta avisa as mesmas pessoas. **Banco:** `comercial_devolucao_do_fiscal.sql` (só a lista de categorias aceitas).
+- **0.6** O e-mail ao Fiscal sai da própria janela de liberação (janela da OP, lista, lote e reenvio), um por liberação (decisão D8). **Não** sai no faturamento antecipado.
+- **0.7** Card, itens vendidos, edição da OP, chassi em lote, edição de lote e checklist conferem a linha e a etapa antes de dizer que salvaram.
+- **Fica em aberto:** desmembrar ainda não é uma operação só no banco (se a tela cair no meio, a original fica com a quantidade 1 e só a parte dela do valor; a correção é pela edição). Uma função no banco resolve, se um dia incomodar.
+
 ### Onda 1 — Fechar a venda (decisão D1)
 - **1.1** Um caminho só para "ganhou" (arrastar, "Mover para", janela do card): pede **PV** (se faltar) e **empresa** sem nada marcado, e abre a **Nova OP preenchida** com cliente do cadastro (se o card tiver), valor, itens da formação, prazo e, quando houver, fluxo e destino; o vendedor completa (lote, fluxo misto, perguntas, frete, terceiro e rádio, que a Nova OP já resolve). **Fechando sem salvar, o card fica "Sem OP" em vermelho** e o menu oferece "Lançar OP". Card que já tem OP só se move; OS segue pelo "Lançar OS". A criação automática sai. Prova: venda de 3 carros vira 3 OPs sem redigitar; venda só de terceiro e rádio saem certas. Vizinho: PCP recebe completo; o Telecom já funciona assim. [M/G]
 - **1.2** Nenhum caminho duplica: o "Nova OP / OS" da janela do card pergunta se já há OP; OP lançada pela licitação leva empresa e PV e se liga ao card; OP lançada à mão deixa linha no histórico do card. [P]
@@ -211,16 +222,23 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 | D3 | Liberar ao Fiscal: **trazer o CPF/CNPJ do cadastro** e "usar em todas as OPs desta venda", sem obrigação nova | 2.1 |
 | D4 | **Guardar a data prometida** ao fechar, mudada só com motivo, com a previsão da fábrica ao lado | Onda 4 |
 
+**Tomadas depois, também em 24/12/2026, para construir a Onda 0:**
+
+| # | Decisão | O que muda no plano |
+|---|---|---|
+| D5 | Devolução ou OP incompleta: avisar **o vendedor e o gerente** (quem abriu, o responsável, o vendedor e o gerente de cada um) | 0.5 |
+| D8 | O e-mail automático ao Fiscal **sai em todo caminho** de liberação | 0.6 |
+| D12 | Devolução do Fiscal com **cinco categorias**: dados do cliente; valor ou frete; empresa da nota; itens da venda; outro (com motivo escrito) | 0.5 |
+| D13 | Desmembrar **só antes de o PCP liberar** a lista (enquanto a OP está no PCP ou devolvida) | 0.2 |
+
 **Ressalva:** os detalhes abaixo não foram perguntados e são propostas minhas a confirmar: "kit fechado" é o mesmo ponto da troca de fluxo (Almoxarifado fecha o kit; na venda de envio, a embalagem); o que o cancelamento desliga; a data prometida poder ser data ou "dias após o carro chegar"; o selo "Sem OP".
 
 **Em aberto:**
 
 | # | Decisão | Recomendação |
 |---|---|---|
-| D5 | O gerente comercial volta a ser avisado em toda devolução? | Sim, como decidido em 01/10, por Menção, uma por venda |
 | D6 | A data prometida é obrigatória? | Não por ora (mantém a D9 do PCP); sem ela, selo "sem data prometida" |
 | D7 | Depois de a nota sair, o Comercial pode mudar valor e número de nota na OP? | Travar; a correção é do Fiscal |
-| D8 | O e-mail automático ao Fiscal continua? | Só se o Fiscal disser que usa |
 | D9 | O funil deve cobrar retorno (aviso, fila)? | Ouvir o pessoal antes; o filtro da 7.1 sem cobrança não precisa de decisão |
 | D10 | Motivo de perda obrigatório com lista | Sim |
 | D11 | Corrigir o que já está gravado (OPs com empresa errada, cards escondidos) | Só com o seu OK, com a lista na mão |

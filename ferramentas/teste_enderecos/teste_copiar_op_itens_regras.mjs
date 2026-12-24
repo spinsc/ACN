@@ -114,7 +114,7 @@ t('CopiarOpOs.ts: todas as colunas dos itens são colunas que a cópia leva (o v
 t('CopiarOpOs.ts: o payload da cópia tira os itens pela regra', () => assert.ok(op.includes('...semItensSeForOCaso(p, copiarItens)')));
 t('CopiarOpOs.ts: a gravação manda a escolha para cada OP', () => assert.ok(op.includes('crmPorNumero ? crmPorNumero[n] : undefined, copiarItens)')));
 t('CopiarOpOs.ts: sem os itens as respostas sobre o carro nem são lidas', () => assert.ok(op.includes('copiaAsRespostas(copiarItens)')));
-t('CopiarOpOs.ts: o histórico da OP nova diz se os itens ficaram', () => assert.ok(op.includes('evento: eventoDaCopia(lida.opl, copiarItens)')));
+t('CopiarOpOs.ts: o histórico da OP nova diz se os itens ficaram', () => assert.ok(op.includes('evento: frases?.nova ?? eventoDaCopia(lida.opl, copiarItens)')));
 t('CopiarOpOs.ts: copiarOp aceita a escolha e payloadDaCopiaDaOp também', () => {
   assert.ok(/export async function copiarOp\(\{[^\n]*copiarItens[^\n]*\}: \{[^\n]*copiarItens\?: boolean/.test(op), 'copiarOp sem o parâmetro copiarItens');
   assert.ok(/export function payloadDaCopiaDaOp\([^\n]*copiarItens\?: boolean\)/.test(op), 'payloadDaCopiaDaOp sem o parâmetro copiarItens');

@@ -5,6 +5,8 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Comercial, Onda 0 (24/12/2026): publicada com o OK do Matheus pelo push que leva este commit** (`cbd2d58d`; conferir com `gh run list`). Consertos do plano do Comercial: desmembrar com "voltar sem gravar" e unidades completas, nunca ACN por padrão, a janela do card e o "+ Adicionar" com as mesmas travas do arrastar, devolução do Fiscal com categoria e Menção, e-mail ao Fiscal em todo caminho e gravações que conferem a linha. **O banco já está aplicado** (`comercial_devolucao_do_fiscal`: só a lista de categorias aceitas; nenhum dado mexido; compatível com o código antigo). Testes: 929 de regra, 29 de 29 defeitos plantados e o teste de tela com dados inventados (gravação bloqueada). **Ninguém usou com dado real.**
+
 **Fluxo de caixa previsto (R4 das contas a receber, 24/12/2026): publicado com o OK do Matheus pelo push que leva este commit** (`bea9b272` e o ajuste da vencida; conferir com `gh run list`). Aba Financeiro › **Fluxo de caixa**: saldo de partida das contas (digitado ou do extrato, o mais novo), o que há a pagar e a receber por dia, semana ou mês, o lançado separado do previsto, a conta a pagar vencida saindo hoje (faixa vermelha), o a receber vencido e as vendas atrasadas fora do saldo, e o dia em que fica negativo. O banco já está aplicado. Outra sessão publicou no mesmo dia uma versão menor (`4d7651ee`); **o Matheus escolheu esta**. Sobrou no banco a tabela `financeiro_saldos_informados`, vazia e sem uso (só se apaga se ele pedir: `financeiro_fluxo_saldos_reverter.sql`). **Ninguém usou com dado real.** Detalhe no `CLAUDE.md` e no plano local `MODULO_FISCAL/PLANO_CONTAS_A_RECEBER.md`.
 
 **Plano do Comercial (24/12/2026), publicado com o OK do Matheus pelo push que leva este commit** (`cea6a0c3`; conferir com `gh run list`): `PLANO_COMERCIAL.md`, análise de sete especialistas do caminho da venda até a OP, com quatro decisões do Matheus na seção 7. Só documento: nada no código, no banco nem nos dados.
@@ -31,7 +33,7 @@ Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verd
 
 ## 2. Em aberto / Pendências
 
-**Plano do Comercial (24/12), do Matheus:** decidir o que está em aberto (D5 a D11, seção 7); conferir as OPs com número da Detech gravadas como ACN (o plano só dá a contagem); levar as perguntas da seção 8 ao pessoal. Só se constrói o que ele mandar, a começar pela Onda 0.
+**Comercial (24/12), do Matheus:** testar no site a Onda 0 (desmembrar uma OP, devolver pelo Fiscal, reenviar, mudar a etapa pela janela do card); decidir o que sobra em aberto (D6, D7, D9 a D11, seção 7); conferir as OPs com número da Detech gravadas como ACN (o plano só dá a contagem); levar as perguntas da seção 8 ao pessoal. Ondas 1 a 8 só com pedido. **Teste antigo que já falhava antes da Onda 0:** `teste_radio_sem_veiculo_regras.mjs` (1 conferência procura um trecho que o `AlmoxarifadoTab` não tem mais desde a divisão da tela).
 
 **Visual novo (24/12), do Matheus:** olhar no site e dizer o que ajustar. **Não conferido:** os testes de navegador das telas além de Contas a pagar, o modo escuro depois da etapa 2 e a medida final do Compras no celular.
 

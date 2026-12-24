@@ -60,6 +60,9 @@ export function empresaDoCodigo(codigo: unknown): EmpresaDoSistema | null {
   return EMPRESAS.find(e => e.codigo === codigo) || null;
 }
 
+/** O texto que a coluna antiga `oples.faturamento_empresa` guarda (a Nova OP grava "ACN" ou "Detech"; as telas antigas comparam com esse texto). */
+export const textoDaEmpresaNaOp = (codigo: CodigoDeEmpresa): string => (codigo === 'DETECH' ? 'Detech' : 'ACN');
+
 /** Como mostrar o texto de empresa: "DETECH" para qualquer grafia dela, "ACN e DETECH" para as duas, e o próprio texto quando ele não é de nenhuma (nunca esconde o que está gravado). */
 export function rotuloDaEmpresa(texto: unknown): string {
   const lista = empresasDoTexto(texto);

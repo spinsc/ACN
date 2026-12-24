@@ -18,7 +18,7 @@ import { baseOplDe } from './BaseDoLote';
 import { enderecoQueFalta } from './EnderecoEntrega';
 import { cepParaGravar } from './Cep';
 import { erroDoDocumentoDoCliente, documentoParaGravar } from './ClienteDocumentoOp';
-import { codigoDaEmpresa, empresaDaLetraDaOp, type CodigoDeEmpresa } from './Empresas';
+import { codigoDaEmpresa, empresaDaLetraDaOp, textoDaEmpresaNaOp, type CodigoDeEmpresa } from './Empresas';
 import { podeConduzirGarantia, bloqueioForaDaGarantia, evento } from './GarantiaModelo';
 import { STATUS_OS_ENCERRADOS } from './SacFluxo';
 import type { FichaG } from './GarantiaDominio';
@@ -81,8 +81,8 @@ export function empresaDaOrigem(origem: { opl?: unknown; faturamento_empresa?: u
   return codigoDaEmpresa(origem?.faturamento_empresa) || empresaDaLetraDaOp(origem?.opl);
 }
 
-/** O texto que a coluna antiga `oples.faturamento_empresa` guarda (a Nova OP grava "ACN" ou "Detech"; as telas antigas comparam com esse texto). */
-export const textoDaEmpresaNaOp = (codigo: CodigoDeEmpresa): string => (codigo === 'DETECH' ? 'Detech' : 'ACN');
+/** O texto que a coluna antiga `oples.faturamento_empresa` guarda: mora em Empresas.ts (24/12/2026, o Comercial também usa). */
+export { textoDaEmpresaNaOp };
 
 /** Quem gera a OP de garantia: o responsável pelo atendimento e a gerência, com a ficha aberta, a avaliação técnica feita e, fora da garantia, o alinhamento e a autorização. */
 export function podeEnviarMaterial(g: FichaG | null | undefined, u: UsuarioParcial | null | undefined): { ok: boolean; motivo: string } {

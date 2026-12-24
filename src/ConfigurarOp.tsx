@@ -33,12 +33,14 @@ import { logChange } from './AuditSystem';
 import Icone from './Icone';
 import { mdiTrayArrowUp, mdiTagOutline, mdiWrenchOutline, mdiCogOutline } from '@mdi/js';
 import type { Livre } from './LivreTipos';
+import type { ItemDemanda } from './DemandaItens';
 import type { UsuarioLogado } from './UsuarioLogado';
 import { frasePcpVe, seloDaDevolucao, type ResumoDaDevolucao } from './Devolucao';   // Onda 2 do Almoxarifado, 15/12/2026
 import { bloqueiosDaBom, avisosDaBom, fraseDosBloqueios, fraseDosAvisos, type SituacaoDaEstrutura } from './FaltasDaBom';   // Onda 2 do PCP (16/12/2026): a porteira
 import { lerDesativados, idsDosItensDaLista } from './FaltasDaBomDados';
 import { confirmar, mostrarAviso } from './Feedback';
 import { explicarErroDoBanco } from './ErroDoBanco';
+import { gravarItensVendidos } from './GravarDoComercial';
 import { gravarSeAindaEstiver, gravarHistoricoDaOp } from './PcpSeguroDados';
 // Onda 0 do PCP (15/12/2026): as regras da BOM da janela (soma, o que foi mexido, o que mudou no banco) moram em PcpSeguro.ts, onde o teste as exercita
 import type { Opl } from './OpTipo';
@@ -141,9 +143,10 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
       const falhas: string[] = [];
       for (const o of alvos) {
         if (!!(o.itens_vendidos || [])[i]?.sem_estrutura === valor) continue;   // essa OP já está como foi pedido: nada a gravar
-        const novos = (o.itens_vendidos || []).map((v: Livre, j: number) => (j === i ? { ...v, sem_estrutura: valor ? true : undefined } : v));
-        const { data, error } = await supabase.from('oples').update({ itens_vendidos: novos }).eq('id', o.id).select('id');
-        if (error || !data?.length) { falhas.push(`${o.opl} (${error ? explicarErroDoBanco(error) : 'a OP não foi encontrada'})`); continue; }
+        const novos = (o.itens_vendidos || []).map((v: ItemDemanda, j: number) => (j === i ? { ...v, sem_estrutura: valor ? true : undefined } : v));
+        // 0.7 (PLANO_COMERCIAL): só grava se ninguém mudou a lista desde a leitura (o Comercial edita os itens vendidos na janela da OP)
+        const { erro } = await gravarItensVendidos(String(o.id), o.itens_vendidos, novos);
+        if (erro) { falhas.push(`${o.opl} (${erro})`); continue; }
         logChange({ module: 'pcp', entityType: 'oples', entityId: o.id, changeType: 'UPDATE', oldRow: { itens_vendidos: o.itens_vendidos }, newRow: { itens_vendidos: novos, sem_estrutura: valor ? linhaRef.nome : null }, user: currentUser });
         o.itens_vendidos = novos;   // a lista que a tela guarda acompanha, para a próxima marcação partir do que está gravado
       }

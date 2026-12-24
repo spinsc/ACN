@@ -2,6 +2,22 @@
 
 Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** Entrada nova só para bug **não trivial** que apareceu e foi corrigido (a skill `encerrar-sessao` pede isso ao fim da sessão). Formato fixo: `### [dia/mês/ano] Título curto`, depois **Sintoma**, **Causa Raiz** e **Regra de Prevenção**. A mais nova fica em cima. Só fato conferido: o que não foi testado diz que não foi.
 
+### [24/12/2026] Teste de aviso na tela sai vazio: a conta ZZTESTE não recebe aviso e a sessão relê o usuário do banco
+
+**Sintoma:** no teste da devolução do Fiscal, a Menção saía para menos gente do que devia, ou para ninguém.
+
+**Causa Raiz:** (1) usuários inventados com nome "ZZTESTE …" são excluídos de todo aviso, de propósito; (2) o sistema relê o nome de quem entrou em `auth_usuarios`, e o simulador respondia a essa releitura com o primeiro usuário inventado, que virava o autor (e ninguém avisa a si mesmo).
+
+**Regra de Prevenção:** em teste de aviso, os destinatários inventados não começam por ZZTESTE, e o simulador responde vazio à leitura de `auth_usuarios` filtrada por `id`, `auth_id` ou `email`.
+
+### [24/12/2026] Texto formatado do formulário indo para coluna de número
+
+**Sintoma:** a OP que nasce sozinha ao ganhar a venda não era criada quando o card era salvo pela janela (5 de 65 cards desde 25/11 tinham OP automática; a contagem tem outras causas também).
+
+**Causa Raiz:** o valor vinha da janela como texto ("1.234,56") e ia direto para `valor_total`, que é numérico.
+
+**Regra de Prevenção:** o que vai ao banco passa por `lerValorDigitado` ou `numeroOuNulo`, e a montagem de registro a partir de outro (`OpDoCard.ts`) é função pura com teste para os dois formatos.
+
 ### [24/12/2026] Constante usada ao carregar o arquivo, dentro de um ciclo de importação, só quebra no computador local
 
 **Sintoma:** abrir o Comercial direto pelo endereço no servidor de desenvolvimento mostrava "Cannot access 'TIPOS_SERVICO_TERCEIRO' before initialization"; no site publicado abria normal. Dois testes de tela do PCP falhavam sempre nesse ponto.

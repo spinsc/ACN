@@ -100,6 +100,13 @@ import type { PedidoCompra } from './PedidoCompraTipo';
 import type { Database } from './banco/tipos.crm';
 import { fmtMoeda, diasAteADataDoCard } from './CrmFormato';
 import LiberarFiscalModal from './LiberarFiscalModal';
+import { isGanho, isFaturado, isDesistencia, isFinalizada, isPerdido, portaDaMudanca, portaDoCardNovo, temObrigatorioPendente } from './PortasDoFunil';
+import { numeroDaOpDoPv, moldeDaOpDoCard } from './OpDoCard';
+import { motivoQueNaoDesmembra, numerosDasUnidades, valoresDasUnidades, ajusteDaUnidade, type ValoresDaOp } from './DesmembrarOp';
+import { gravarCardNoEstagio } from './GravarDoComercial';
+import { avisarOpQueNasceuIncompleta } from './DevolucaoAviso';
+import { copiarOp } from './CopiarOpOs';
+import { escolher } from './Feedback';
 import type { CardCrm, Opl, EstagioCrm, VendaCrm, FormDoCard, FormDaVenda, CardOuVazio, PassagemDeCard, ItemDeConferencia, ProgressoDeConferencia } from './CrmTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -114,7 +121,6 @@ const fmtValorEdit = (v: number | string | null | undefined) =>
 const fmtData = (v: string | null) =>
   v ? new Date(v + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
 const diasAte = (v: string | null) => diasAteADataDoCard(v, hojeISO());
-type EtapaDoFunil = Partial<EstagioCrm> | null | undefined;
 type Temperatura = ''|'frio'|'morno'|'quente';
 type OpDoCard = Parameters<typeof resumoDasOps>[0][number] & { id: string };   // as OPs de um card e o "desde quando" de cada uma
 type CampoDeTexto = { label: string; key: string; placeholder: string; type?: string };
@@ -122,16 +128,6 @@ type HistoricoCrm = Database['public']['Tables']['crm_historico']['Row'];
 type DocumentoDeLicitacao = Database['public']['Tables']['licitacao_documentos']['Row'];
 /** Quem devolveu a OP ao Comercial e quando (a linha mais recente do log). */
 type DevolucaoDaOp = { opl_id: string; setor: string | null; usuario_nome: string | null; data_hora: string | null };
-// Classificação explícita por crm_estagios_funil.tipo — não depende mais de
-// adivinhar pelo nome do estágio (que quebrava toda vez que um estágio era
-// renomeado). Mantém fallback por nome só pra estágios de outro funil
-// (licitação) que ainda não têm `tipo` preenchido.
-const isGanho       = (e: EtapaDoFunil) => e?.tipo === 'ganho'       || (!e?.tipo && /vencida|convertida/.test(e?.nome?.toLowerCase()||'') && !/não|nao /.test(e?.nome?.toLowerCase()||''));
-const isFaturado    = (e: EtapaDoFunil) => e?.tipo === 'faturado';
-const isDesistencia = (e: EtapaDoFunil) => e?.tipo === 'desistencia' || (!e?.tipo && e?.nome?.toLowerCase().includes('desist'));
-const isFinalizada  = (e: EtapaDoFunil) => e?.tipo === 'faturado'    || (!e?.tipo && e?.nome?.toLowerCase().includes('finaliz'));
-const isPerdido     = (e: EtapaDoFunil) => e?.tipo === 'perdido'     || (!e?.tipo && e?.is_final && !isGanho(e) && !isDesistencia(e) && !isFinalizada(e));
-
 const VAZIO_OP: FormDoCard = {
   funil: 'venda_direta',
   tipo_licitacao: 'ordinaria',
@@ -245,12 +241,6 @@ function mmaaAtual(): string {
   const mm = String(d.getMonth() + 1).padStart(2, '0');
   const aa = String(d.getFullYear()).slice(-2);
   return aa + mm;
-}
-
-// Número da OP a partir do PV: A/D + 4 dígitos do PV + . + MMAA
-function numOpDePv(empresa: 'ACN'|'DETECH', numeroPv: string): string {
-  const letra = empresa === 'ACN' ? 'A' : 'D';
-  return `${letra}${(numeroPv || '').padStart(4, '0')}.${mmaaAtual()}`;
 }
 
 // Mesma máscara XXXX.XXXX, mas preserva um prefixo A/D (OP gerada a partir de PV)
@@ -419,6 +409,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [aplicandoLoteOpls, setAplicandoLoteOpls] = useState(false);
   // 09/12/2026 (pedido do Matheus): o "Liberar Fiscal" abre a conferência dos dados de faturamento (LiberarFiscalModal.tsx); as OPs que ela vai mostrar
   const [liberandoAoFiscal, setLiberandoAoFiscal] = useState<string[] | null>(null);
+  const [reenvioAoFiscal, setReenvioAoFiscal] = useState(false);   // 0.5: a mesma janela, para devolver ao Fiscal a OP que ele tinha devolvido
   const [modalEntregaLote, setModalEntregaLote] = useState<Opl[] | null>(null); // OPLs selecionadas p/ confirmar entrega
   const [nomeRecebeuLote, setNomeRecebeuLote] = useState('');
 
@@ -802,21 +793,25 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const op = ops.find(o => o.id === opId);
     if (!op || op.estagio_id === estagioDestId) { setDragging(null); return; }
 
-    const estDest = getEst(estagioDestId);
     setDragging(null);
+    await passarPelasPortas(op, estagioDestId);
+  };
 
+  // Todo caminho que muda um card de etapa passa por aqui (PLANO_COMERCIAL 0.4, 24/12/2026): arrastar, "Mover para…", o campo Estágio da janela do card e o "+ Adicionar".
+  // As regras estão em PortasDoFunil.ts. `empresaEscolhida`: a janela do card já pediu a empresa vencedora, então não se pergunta de novo.
+  const passarPelasPortas = async (op: CardCrm, estagioDestId: string, empresaEscolhida?: 'ACN'|'DETECH') => {
+    const estDest = getEst(estagioDestId);
     // 26/10/2026 (pedido do usuário): o contato do cliente (nome e telefone ou e-mail) é obrigatório. Card antigo sem contato abre para preencher antes de mudar de etapa; perder ou desistir
     // não pede (ninguém deve preencher dado de cliente só para encerrar um card perdido).
-    if (!isPerdido(estDest) && !isDesistencia(estDest)) {
-      const contato = conferirContatoDoCard(op);
-      if (!contato.ok) {
-        mostrarAviso(mensagemContatoDoCard(contato, true) + '\nO card foi aberto para você preencher.', 'atencao');
-        setFormOp(formOpFromOp(op)); setModalAbrir(op); setAbrirTabDir('andamento'); setAbrirNovoText('');
-        return;
-      }
-    }
+    const contato = conferirContatoDoCard(op);
+    const porta = portaDaMudanca({ destino: estDest, contatoOk: contato.ok, temObrigatorioPendente: temObrigatorioPendente(getItensEst(op.estagio_id), getProgOp(op.id)) });
 
-    if (estDest?.tipo === 'enviado') {
+    if (porta === 'contato') {
+      mostrarAviso(mensagemContatoDoCard(contato, true) + '\nO card foi aberto para você preencher.', 'atencao');
+      setFormOp(formOpFromOp(op)); setModalAbrir(op); setAbrirTabDir('andamento'); setAbrirNovoText('');
+      return;
+    }
+    if (porta === 'enviado') {
       setModalEnviado({ op, estagioDestId });
       setPvTexto(op.numero_pv || '');
       setTemperaturaSel((op.temperatura || '') as Temperatura);
@@ -824,8 +819,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       setEnviadoContatoHora(op.hora_prox_contato || '');
       return;
     }
-
-    if (estDest?.tipo === 'faturado') {
+    if (porta === 'faturado') {
       const { data: oplsVinc, error: errVinc } = await supabase.from('oples').select('opl,status_geral').eq('crm_oportunidade_id', op.id);
       if (errVinc) { mostrarAviso(`Não foi possível conferir as OPs deste card\n${errVinc.message}`, 'erro'); return; }   // 7.62: lia como "nenhuma OP vinculada" e mostrava o aviso errado
       const semOpl = !oplsVinc || oplsVinc.length === 0;
@@ -834,47 +828,39 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         setAvisoFaturadoBloq({ op, semOpl, pendentes });
         return;
       }
-      await moverCard(op.id, estagioDestId);
+      await moverCard(op, estagioDestId);
       return;
     }
-
-    if (isGanho(estDest)) {
-      setModalEmpresaVenc({ op, estagioDestId });
+    if (porta === 'empresa') {
+      if (empresaEscolhida) await ganharCard(op, estagioDestId, empresaEscolhida);
+      else setModalEmpresaVenc({ op, estagioDestId });
       return;
     }
-
-    if (isDesistencia(estDest)) {
+    if (porta === 'desistencia') {
       setModalDesist({ op, estagioDestId });
-      setDesistTexto('');
+      setDesistTexto(op.motivo_desistencia || '');
       return;
     }
-
-    if (isPerdido(estDest)) {
+    if (porta === 'perda') {
       setModalMotivo({ op, estagioDestId });
-      setMotivoTexto('');
+      setMotivoTexto(op.motivo_perda || '');
       return;
     }
-
-    const its = getItensEst(op.estagio_id);
-    const prog = getProgOp(op.id);
-    const obrigPend = its.filter(i => i.obrigatorio && !prog.find(p => p.item_id === i.id && p.concluido));
-    if (obrigPend.length > 0) {
-      setModalGate({ op, estagioDestId, itens: its, prog });
+    if (porta === 'checklist') {
+      setModalGate({ op, estagioDestId, itens: getItensEst(op.estagio_id), prog: getProgOp(op.id) });
       return;
     }
-
-    await moverCard(op.id, estagioDestId);
+    await moverCard(op, estagioDestId);
   };
 
   // Devolve true se o card foi movido. 7.62: o erro da gravação era ignorado e quem chamava seguia como se tivesse movido (ex.: a janela "Vencido"
   // criava a OP de um card que não saiu do lugar); o registro no histórico também. Uma troca por vez por card (o clique duplo gravava duas vezes).
-  const moverCard = async (opId: string, estagioId: string): Promise<boolean> => {
+  const moverCard = async (card: { id: string; estagio_id?: string | null }, estagioId: string): Promise<boolean> => {
+    const opId = card.id;
     const r = await umaVez('mover-' + opId, async () => {
-      const { error } = await supabase.from('crm_oportunidades').update({
-        estagio_id: estagioId,
-        atualizado_em: new Date().toISOString(),
-      }).eq('id', opId);
-      if (error) { mostrarAviso(`Não foi possível mover o card\n${error.message}`, 'erro'); return false; }
+      // 0.7: só move se o card ainda está onde a tela o mostrava; "ok, 0 linhas" é falha
+      const { erro } = await gravarCardNoEstagio(card, { estagio_id: estagioId, atualizado_em: new Date().toISOString() });
+      if (erro) { mostrarAviso(`Não foi possível mover o card\n${erro}`, 'erro'); await load(true); return false; }
       const { error: errH } = await supabase.from('crm_historico').insert({
         oportunidade_id: opId,
         tipo: 'status_change',
@@ -1047,6 +1033,12 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       const first = estagiosFunil.find(e => !isGanho(e) && !isPerdido(e));
       if (first) p.estagio_id = first.id;
     }
+    // 0.4: card novo numa coluna com porta (ex.: "+ Adicionar" em Empenhado) nasce na primeira etapa e passa pela mesma porta do arrastar
+    let portaDepois: string | null = null;
+    if (!modalOp?.id && p.estagio_id && portaDoCardNovo(getEst(p.estagio_id)) !== 'livre') {
+      const primeira = estagiosFunil.find(e => portaDoCardNovo(e) === 'livre');
+      if (primeira) { portaDepois = p.estagio_id; p.estagio_id = primeira.id; }
+    }
     // a cópia leva também o que esta janela não mostra (CopiarCard.ts); o que está nela vale por cima
     if (!modalOp?.id && formOp._extras) Object.assign(p, { ...formOp._extras, ...p });
     let saveError = null;
@@ -1069,6 +1061,11 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (idSalvo) await avisarParticipantesDoCard(idSalvo, modalOp, formOp, p.titulo);
     setModalOp(null);
     await load();
+    if (portaDepois && idSalvo) {
+      const { data: novo, error: erroNovo } = await supabase.from('crm_oportunidades').select('*').eq('id', idSalvo).maybeSingle();
+      if (erroNovo || !novo) { mostrarAviso(`O card foi criado, mas não deu para abrir a etapa escolhida\n${erroNovo?.message || 'card não encontrado'}. Arraste-o para lá.`, 'atencao'); return; }
+      await passarPelasPortas(novo as unknown as CardCrm, portaDepois, (formOp.empresa_vencedora || undefined) as 'ACN'|'DETECH'|undefined);
+    }
   });
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -1233,111 +1230,18 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // Envio direto (kit, material) não desmembra: não passa pela produção,
     // então não há veículo para acompanhar um a um — só muda a quantidade.
     const ehEnvio = soEnvio(oplFormEdit.fluxo_entrega || oplEditando.fluxo_entrega) || soTerceiros(oplFormEdit.fluxo_entrega || oplEditando.fluxo_entrega);   // 25/11/2026: a OP só de terceiro também não desmembra por aqui (cada unidade precisa do seu serviço aberto)
+    // 0.2 (PLANO_COMERCIAL, 24/12/2026): três caminhos (desmembrar, só mudar a quantidade, voltar sem gravar) e só antes de o PCP liberar a lista (decisão do Matheus)
+    let desmembrar = false;
     if (qtdNova > qtdAnterior && qtdNova > 1 && !jaEhSufixo && !ehEnvio) {
-      const desmembrar = await confirmar(
-        `Quantidade aumentou de ${qtdAnterior} para ${qtdNova}.\n\n` +
-        `Deseja DESMEMBRAR agora em ${qtdNova} OPs separadas (uma por veículo/unidade)? ` +
-        `Esta OP (${baseOpl}) continua sendo a 1ª unidade, com todo o histórico/status atual preservado. ` +
-        `Serão criadas mais ${qtdNova - 1} OPs novas (${baseOpl}/02 até ${baseOpl}/${String(qtdNova).padStart(2,'0')}), ` +
-        `com os mesmos dados comerciais mas começando do zero (Em Espera PCP).\n\n` +
-        `OK = desmembrar agora   |   Cancelar = só salvar a quantidade nesta OP mesmo, sem desmembrar`
-      );
-      if (desmembrar) {
-        const { data: colisao } = await supabase.from('oples').select('id').eq('opl', `${baseOpl}/02`).maybeSingle();
-        if (colisao) {
-          setOplSalvando(false);
-          alert(`Já existe uma OP "${baseOpl}/02" — parece que esta OP já foi parcialmente desmembrada antes. Ajuste manualmente.`);
-          return;
-        }
-        const { data: lidaDesmembra, error: errFetch } = await supabase.from('oples').select('*').eq('id', oplEditando.id).single();
-        const valoresDesmembra = lidaDesmembra ? await anexarValoresDaOp(lidaDesmembra) : null;
-        const completa = valoresDesmembra?.op;
-        if (valoresDesmembra?.erro) { setOplSalvando(false); alert('Não foi possível ler o valor da OP para dividir entre as unidades: ' + valoresDesmembra.erro + '. Nada foi criado.'); return; }
-        if (errFetch || !completa) {
-          setOplSalvando(false);
-          alert('Erro ao buscar dados completos da OP: ' + (errFetch?.message || 'não encontrada'));
-          return;
-        }
-        // Valor da OP original dividido igualmente entre as unidades (unidade
-        // 1 = a própria OP original, unidades 2..N = as novas siblings) —
-        // resto de arredondamento fica na última unidade.
-        const valoresTotal   = dividirValorEmUnidades(completa.valor_total, qtdNova);
-        const valoresMO      = dividirValorEmUnidades(completa.valor_mao_de_obra, qtdNova);
-        const valoresMOSerr  = dividirValorEmUnidades(completa.valor_mao_de_obra_serralheria, qtdNova);
-
-        const siblingBase = {
-          tipo_op:                       completa.tipo_op,
-          faturamento_empresa:           oplFormEdit.faturamento_empresa || 'ACN',
-          tipo_projeto:                  completa.tipo_projeto,
-          modelo:                        oplFormEdit.modelo || null,
-          veiculo_id:                    oplFormEdit.veiculo_id || null,
-          data_entrada:                  completa.data_entrada,
-          data_prevista_entrega:         oplFormEdit.data_prevista_entrega || null,
-          data_chegada_veiculo:          completa.data_chegada_veiculo,
-          cliente_nome:                  completa.cliente_nome,
-          responsavel_comercial:         oplFormEdit.responsavel_comercial || null,
-          observacoes_comercial:         oplFormEdit.observacoes_comercial || null,
-          centro_custo:                  oplFormEdit.centro_custo || null,
-          crm_oportunidade_id:           completa.crm_oportunidade_id,
-          origem_venda:                  completa.origem_venda,
-          servico_terceiro:              completa.servico_terceiro,
-          tipos_servico_terceiro:        completa.tipos_servico_terceiro,
-          tipo_servico_terceiro:         completa.tipo_servico_terceiro,
-          obs_servico_terceiro:          completa.obs_servico_terceiro,
-          resumo_servicos:               completa.resumo_servicos,
-        };
-        const novasOps = [];
-        for (let i = 2; i <= qtdNova; i++) {
-          const suf = String(i).padStart(2, '0');
-          novasOps.push({
-            ...siblingBase,
-            opl: `${baseOpl}/${suf}`,
-            chassi: null,
-            placa: null,
-            quantidade: 1,
-            valor_total:                   valoresTotal[i-1],
-            valor_mao_de_obra:             valoresMO[i-1],
-            valor_mao_de_obra_serralheria: valoresMOSerr[i-1],
-            status_geral: 'Em Espera PCP',   // 18e (13/10/2026): a OP cai direto no PCP
-            data_chegada_pcp: new Date().toISOString(),
-            criado_por: currentUser?.email,
-            criado_por_nome: currentUser?.nome,
-          });
-        }
-        const { error: errSiblings } = await supabase.from('oples').insert(novasOps);
-        if (errSiblings) {
-          setOplSalvando(false);
-          alert('Erro ao criar as OPs desmembradas: ' + errSiblings.message);
-          return;
-        }
-        const { error: errOriginal } = await supabase.from('oples').update({
-          chassi:                oplFormEdit.chassi || null,
-          modelo:                oplFormEdit.modelo || null,
-          veiculo_id:            oplFormEdit.veiculo_id || null,
-          quantidade:            1,
-          valor_total:                   valoresTotal[0],
-          valor_mao_de_obra:             valoresMO[0],
-          valor_mao_de_obra_serralheria: valoresMOSerr[0],
-          data_prevista_entrega: oplFormEdit.data_prevista_entrega || null,
-          centro_custo:          oplFormEdit.centro_custo || null,
-          responsavel_comercial: oplFormEdit.responsavel_comercial || null,
-          observacoes_comercial: oplFormEdit.observacoes_comercial || null,
-          faturamento_empresa:   oplFormEdit.faturamento_empresa || 'ACN',
-          data_atualizacao:      new Date().toISOString(),
-        }).eq('id', oplEditando.id);
-        setOplSalvando(false);
-        if (errOriginal) { alert('Erro ao atualizar a OP original: ' + errOriginal.message); return; }
-        await supabase.from('logs_movimentacao_opl').insert([{
-          opl_id: oplEditando.id, numero_opl: baseOpl, setor: 'Comercial',
-          evento: `OP desmembrada em ${qtdNova} unidades (${baseOpl}/02 até ${baseOpl}/${String(qtdNova).padStart(2,'0')} criadas).`,
-          status_anterior: completa.status_geral, status_novo: completa.status_geral,
-          usuario_nome: currentUser?.nome, usuario_email: currentUser?.email, data_hora: new Date().toISOString(),
-        }]);
-        alert(`Desmembrado: ${baseOpl} (unidade 1) + ${qtdNova - 1} OPs novas, de ${baseOpl}/02 até ${baseOpl}/${String(qtdNova).padStart(2,'0')}.`);
-        setOplEditando(null);
-        fetchOplsEmAberto();
-        return;
-      }
+      const motivo = motivoQueNaoDesmembra({ numero: baseOpl, status: oplEditando.status_geral, envio: ehEnvio, veValores: currentUser?.ver_valores !== false });
+      const titulo = `A quantidade passou de ${qtdAnterior} para ${qtdNova}`;
+      const escolha = await escolher(
+        motivo ? `${titulo}\n\n${motivo}`
+          : `${titulo}\n\nDesmembrar cria uma OP por veículo: ${baseOpl} fica como a 1ª unidade e nascem ${baseOpl}/02 a /${String(qtdNova).padStart(2, '0')}, com os mesmos itens e dados, na mesma situação. O valor é dividido entre elas.`,
+        motivo ? [{ id: 'quantidade', rotulo: 'Só mudar a quantidade', principal: true }]
+          : [{ id: 'quantidade', rotulo: 'Só mudar a quantidade' }, { id: 'desmembrar', rotulo: `Desmembrar em ${qtdNova} OPs`, principal: true }]);
+      if (!escolha) { setOplSalvando(false); return; }
+      desmembrar = escolha === 'desmembrar';
     }
 
     // Texto vazio vira null no banco; número vazio também (e não 0, que valeria
@@ -1356,7 +1260,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       cliente_final:         txt(oplFormEdit.cliente_final),
       cliente_documento:     documentoParaGravar(oplFormEdit.cliente_documento),   // 27/11/2026: só dígitos; vale também para o lote inteiro
       tipo_projeto:          txt(oplFormEdit.tipo_projeto),
-      faturamento_empresa:   txt(oplFormEdit.faturamento_empresa) || 'ACN',
+      // 0.3: sem resposta continua sem resposta; nunca vira ACN sozinho
+      faturamento_empresa:   txt(oplFormEdit.faturamento_empresa),
       quantidade:            qtdNova,
       origem_venda:          txt(oplFormEdit.origem_venda),
       canal_venda:           txt(oplFormEdit.canal_venda),
@@ -1446,6 +1351,21 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     };
     const mudados: Record<string, unknown> = Object.fromEntries(
       Object.entries(oplPayload).filter(([k, v]) => norm(k, v) !== norm(k, oplEditando[k])));
+    // Desmembrando, a própria OP é a unidade 1: tudo o que foi digitado é gravado nela, com quantidade 1 e a parte dela do valor
+    let valores: ValoresDaOp[] = [];
+    let valorCheio: ValoresDaOp = {};
+    if (desmembrar) {
+      // o valor é dividido entre as unidades: sem conseguir ler o que está gravado não se desmembra (leitura recusada não pode virar unidade sem valor)
+      const { op: atual, erro: erroValor } = await anexarValoresDaOp<{ id: string } & ValoresDaOp>({ id: String(oplEditando.id) });
+      if (erroValor) { setOplSalvando(false); alert(`Não foi possível ler o valor da OP para dividir entre as unidades: ${erroValor}. Nada foi gravado.`); return; }
+      valorCheio = {
+        valor_total: (oplPayload.valor_total ?? atual.valor_total) as number | null,
+        valor_mao_de_obra: (oplPayload.valor_mao_de_obra ?? atual.valor_mao_de_obra) as number | null,
+        valor_mao_de_obra_serralheria: (oplPayload.valor_mao_de_obra_serralheria ?? atual.valor_mao_de_obra_serralheria) as number | null,
+      };
+      valores = valoresDasUnidades(valorCheio, qtdNova);
+      Object.assign(mudados, { quantidade: 1, ...valores[0] });
+    }
     if (!Object.keys(mudados).length) { setOplSalvando(false); setOplEditando(null); return; }
     // "Esta alteração vale para: o lote inteiro" (16/10/2026): confirma ANTES de gravar qualquer coisa, para cancelar não deixar a OP aberta alterada e as outras não
     const noLote = oplFormEdit.__escopo === 'lote';
@@ -1459,13 +1379,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       if (outras.erro) mostrarAviso(`Não consegui ler as outras unidades do lote (${outras.erro}). Nada foi salvo.`, 'erro');
       if (!ok) { setOplSalvando(false); return; }
     }
-    const { error } = await supabase.from('oples').update({
-      ...mudados, data_atualizacao: new Date().toISOString(),
-    }).eq('id', oplEditando.id);
-    setOplSalvando(false);
-    if (error) { alert('Erro ao salvar: ' + error.message); return; }
+    // 0.7: a edição só vale se a OP ainda está na etapa que a janela mostrou (senão passaria por cima de quem mexeu depois)
+    const { error } = await gravarOPSeNaEtapa(oplEditando, { ...mudados, data_atualizacao: new Date().toISOString() } as Database['public']['Tables']['oples']['Update']);
+    if (error) { setOplSalvando(false); alert('Erro ao salvar: ' + error.message); return; }
     logChange({ module: 'comercial', entityType: 'oples', entityId: oplEditando.id, changeType: 'UPDATE',
       oldRow: Object.fromEntries(Object.keys(mudados).map(k => [k, oplEditando[k]])), newRow: mudados, user: currentUser });
+    if (desmembrar) { await criarUnidades(oplEditando, mudados, baseOpl, qtdNova, valores, valorCheio); return; }
+    setOplSalvando(false);
     if (noLote) {
       if (!camposLote.length) {
         mostrarAviso('Salvo só nesta unidade: os campos alterados (chassi, placa, veículo, status ou NF) são de cada carro e não vão para o lote.', 'atencao');
@@ -1478,6 +1398,36 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     setOplEditando(null);
     fetchOplsEmAberto();
   });
+
+  // Cria as unidades 02..N como cópias da OP já gravada (mesma lista do "Copiar OP": itens, lista de material, respostas sobre o carro e anexos de documento), sem chassi nem placa,
+  // com a parte do valor e na situação da original; as que não têm os dados obrigatórios vão ao Comercial (PLANO_COMERCIAL 0.2)
+  const criarUnidades = async (original: Opl, mudados: Record<string, unknown>, base: string, quantidade: number, valores: ValoresDaOp[], cheio: ValoresDaOp) => {
+    const salva = { ...original, ...mudados, id: original.id } as Opl;
+    const faltam = salva.status_geral === 'Em Espera PCP' ? await camposQueFaltam(salva) : [];
+    const agora = new Date().toISOString();
+    const motivoFaltam = `Faltam dados obrigatórios para seguir ao PCP: ${listaEmTexto(faltam)}. Complete em "Editar" e reenvie.`;
+    const numeros = numerosDasUnidades(base, quantidade);
+    const r = await copiarOp({
+      origem: salva, numeros, usuario: currentUser, max: numeros.length,
+      ajustar: (i) => ajusteDaUnidade({ original: salva, valores: valores[i + 1], faltam, motivoFaltam, agora }),
+      frases: { nova: `Unidade criada ao desmembrar a OP ${base}`, origem: `OP desmembrada em ${quantidade} unidades (${numeros[0]} até ${numeros[numeros.length - 1]}).` },
+    });
+    setOplSalvando(false);
+    if (r.erro) {
+      // as unidades não nasceram: a original volta a valer por todas (quantidade nova e valor inteiro), para o valor não sumir
+      const { data: voltou, error: erroVolta } = await supabase.from('oples').update({ quantidade, valor_total: cheio.valor_total, valor_mao_de_obra: cheio.valor_mao_de_obra, valor_mao_de_obra_serralheria: cheio.valor_mao_de_obra_serralheria }).eq('id', original.id).select('id');
+      mostrarAviso(`As unidades não foram criadas\n${r.erro}` + (erroVolta || !voltou?.length
+        ? `\nE a OP ${base} ficou com quantidade 1 e só a parte dela do valor: corrija a quantidade para ${quantidade} e o valor na edição.`
+        : `\nA OP ${base} ficou com a quantidade ${quantidade} e o valor inteiro, sem desmembrar.`), 'erro');
+    } else {
+      mostrarAviso(`Desmembrado: ${base} (unidade 1) + ${r.criadas.length} OP(s) novas, de ${numeros[0]} até ${numeros[numeros.length - 1]}.`
+        + (faltam.length ? `\nAs novas voltaram ao Comercial: faltam ${listaEmTexto(faltam)}.` : '')
+        + (r.avisos.length ? `\n${r.avisos.join('\n')}` : ''), r.avisos.length || faltam.length ? 'atencao' : 'ok');
+      if (faltam.length) contarDevolvidasComercial();
+    }
+    setOplEditando(null);
+    fetchOplsEmAberto();
+  };
 
   // ── Lançamento em lote: chassi/placa/CNPJ de todas as unidades de um lote ──
   // (irmaos já vem ordenado por sufixo /01../NN pelo chamador)
@@ -1606,7 +1556,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         upd.veiculo_id = dados.veiculo_id || null;
         if (dados.veiculo_id && dados.modelo) upd.modelo = dados.modelo;
       }
-      const { error } = await supabase.from('oples').update(upd).eq('id', o.id);
+      // 0.7: só grava se a OP ainda está na etapa que a janela mostrou
+      const { error } = await gravarOPSeNaEtapa(o, upd);
       if (error) { falhas.push(`${o.opl}: ${error.message}`); continue; }
       if (trocouVeiculo) {
         logChange({ module: 'comercial', entityType: 'oples', entityId: o.id, changeType: 'UPDATE',
@@ -1795,9 +1746,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const msg = label ? `Excluir "${label}"?` : 'Excluir este registro?';
     if (!await confirmar(msg)) return;
     await umaVez('excluir-' + id, async () => {
-      const { error } = await supabase.from(tabela as 'crm_historico' | 'licitacao_documentos').delete().eq('id', id);   // as duas tabelas que a tela apaga
+      const { data: apagados, error } = await supabase.from(tabela as 'crm_historico' | 'licitacao_documentos').delete().eq('id', id).select('id');   // as duas tabelas que a tela apaga
       // 7.62: o erro era ignorado — a lista era relida e o registro continuava lá, sem dizer por quê
-      if (error) { mostrarAviso(`Não foi possível excluir\n${error.message}`, 'erro'); return; }
+      if (error || !apagados?.length) { mostrarAviso(`Não foi possível excluir\n${error?.message || 'o registro não foi excluído (sem permissão, ou já tinha saído)'}`, 'erro'); return; }
       await fetchAbrirTabContent(modalAbrir!, abrirTabDir);
     })();
   };
@@ -1975,12 +1926,15 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       ...soOQueMudou(montarPayload(formOp), montarPayload(formOpFromOp(modalAbrir))),
       ...(mexeuNoPv ? { numero_pv: numeroPvFinal } : {}),
     };
+    // 0.4 (PLANO_COMERCIAL): o estágio não é gravado aqui; passa pelas mesmas portas do arrastar (PV e temperatura, motivo, checklist…), depois de salvo o resto
+    delete p.estagio_id;
+    const estagioPedido = formOp.estagio_id && formOp.estagio_id !== modalAbrir.estagio_id ? String(formOp.estagio_id) : '';
     // OBS: crm_historico já é preenchido automaticamente por trigger (tg_crm_audit_estagio)
     // sempre que estagio_id muda, então nenhum insert manual é necessário aqui.
-    const entrouEmVencidoAgora = isGanho(getEst(formOp.estagio_id)) && !isGanho(getEst(modalAbrir.estagio_id));
-    const { error: errSalvar } = await supabase.from('crm_oportunidades').update({ ...p, atualizado_em: new Date().toISOString() }).eq('id', modalAbrir.id);
-    // 7.62: o erro era ignorado — o histórico de alterações registrava a mudança e, se o card entrasse em Vencido, a OP era criada, sem o card ter gravado
+    const { data: gravadas, error: errSalvar } = await supabase.from('crm_oportunidades').update({ ...p, atualizado_em: new Date().toISOString() }).eq('id', modalAbrir.id).select('id');
+    // 7.62: o erro era ignorado — o histórico de alterações registrava a mudança sem o card ter gravado
     if (errSalvar) { setSalvando(false); mostrarAviso(`Não foi possível salvar as alterações\n${errSalvar.message}`, 'erro'); return; }
+    if (!gravadas?.length) { setSalvando(false); mostrarAviso('Não foi possível salvar as alterações\nO card não foi alterado: ele pode ter sido excluído ou você não pode mais alterá-lo.', 'erro'); return; }
     // Auditoria/colaboração (POC — ver AuditSystem.tsx): grava o diff campo a campo.
     logChange({
       module: 'crm', entityType: 'crm_oportunidades', entityId: modalAbrir.id, changeType: 'UPDATE',
@@ -1989,24 +1943,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     });
     setModalAbrir(aberto => aberto ? ({ ...aberto, ...p }) as typeof aberto : aberto);   // o próximo salvar compara com o que acabou de ir
     await avisarParticipantesDoCard(modalAbrir.id, modalAbrir, formOp, formOp.titulo?.trim() || null);
-    let oplCriada: string|null = null;
-    let avisoOp: { tom: 'atencao'|'erro'; texto: string }|null = null;
-    let faltamOp: string[] = [];
-    let idOpCriada: string | undefined;
-    if (entrouEmVencidoAgora && formOp.empresa_vencedora) {
-      const r = await criarOpAutomatica({ ...formOp, id: modalAbrir.id }, formOp.empresa_vencedora);
-      oplCriada = r.opl;
-      avisoOp = r.aviso;
-      faltamOp = r.faltam || [];
-      idOpCriada = r.id;
-    }
     setSalvando(false);
     await load(true);
-    if (oplCriada) {
-      avisarOpCriadaSozinha(oplCriada, faltamOp);
-      await abrirEdicaoDaOpRecemCriada(idOpCriada, faltamOp);
-    } else if (avisoOp) {
-      mostrarAviso(avisoOp.texto, avisoOp.tom);
+    if (estagioPedido) {
+      // a janela fecha: a etapa muda (ou não) pela porta, por cima do quadro, e a janela reaberta mostra o que ficou gravado
+      const card = { ...modalAbrir, ...p, id: modalAbrir.id } as CardCrm;
+      const empresa = (formOp.empresa_vencedora || undefined) as 'ACN'|'DETECH'|undefined;
+      fecharModalAbrir();
+      await passarPelasPortas(card, estagioPedido, empresa);
     }
   });
 
@@ -2018,12 +1962,12 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       const ex = progresso.find(p => p.oportunidade_id === opId && p.item_id === itemId);
       // 7.62: o erro era ignorado — o item parecia marcado/desmarcado e a janela liberava (ou travava) o avanço de estágio por isso
       if (ex) {
-        const { error } = await supabase.from('crm_checklist_progresso').update({
+        const { data: gravado, error } = await supabase.from('crm_checklist_progresso').update({
           concluido: !atual,
           concluido_por: currentUser?.nome,
           concluido_em: !atual ? new Date().toISOString() : null,
-        }).eq('id', ex.id);
-        if (error) { mostrarAviso(`Não foi possível gravar o item do checklist\n${error.message}`, 'erro'); return; }
+        }).eq('id', ex.id).select('id');
+        if (error || !gravado?.length) { mostrarAviso(`Não foi possível gravar o item do checklist\n${error?.message || 'o item não foi alterado'}`, 'erro'); return; }
       } else {
         const { error } = await supabase.from('crm_checklist_progresso').insert({
           oportunidade_id: opId, item_id: itemId, concluido: true,
@@ -2072,7 +2016,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (errJaExiste) return { opl: null, aviso: { tom: 'erro', texto: `A OP não foi criada sozinha\nNão deu para conferir se este card já tem OP (${errJaExiste.message}). Use "Lançar OP" no menu do card.` } };
     if (jaExiste) return { opl: null, aviso: null }; // já tem OP vinculada — não duplica
 
-    const baseOpl = numOpDePv(empresa, op.numero_pv);
+    const baseOpl = numeroDaOpDoPv(empresa, op.numero_pv);
     const { data: colisao, error: errColisao } = await supabase.from('oples').select('id').eq('opl', baseOpl).maybeSingle();
     if (errColisao) return { opl: null, aviso: { tom: 'erro', texto: `A OP ${baseOpl} não foi criada sozinha\nNão deu para conferir se o número já está em uso (${errColisao.message}). Use "Lançar OP" no menu do card.` } };
     if (colisao) {
@@ -2082,25 +2026,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const agora = new Date().toISOString();
     // itens vendidos: da formação de preços ligada ao card (oficial; senão a mais recente)
     const { itens: itensVendidos } = await itensDaFormacao({ crmId: op.id });
-    const moldeOp = {
-      opl:                   baseOpl,
-      itens_vendidos:        itensVendidos || [],
-      // 03/12/2026 (pedido do usuário): o modelo NÃO é mais o título do card (texto solto que a Estrutura e a BOM não enxergavam); o carro entra pelo veículo do catálogo,
-      // escolhido pelo Comercial em "Editar", e o modelo é preenchido por ele
-      modelo:                null,
-      valor_total:           op.valor_registrado ?? null,
-      cliente_nome:          op.orgao || op.titulo,
-      responsavel_comercial: op.responsavel_nome || null,
-      data_entrada:          agora.slice(0, 10),
-      criado_por_nome:       currentUser?.nome,
-      criado_por:            currentUser?.email,
-      crm_oportunidade_id:   op.id,
-      origem_venda:          origemDeOportunidade(op),
-      fluxo_entrega:         op.fluxo_entrega || null,
-      destino_cidade:        op.destino_cidade || null,
-      destino_uf:            op.destino_uf || null,
-      destino_cep:           op.destino_cep || null,
-    };
+    // OpDoCard.ts: leva a empresa que venceu (senão o banco punha "ACN") e o valor como número (a janela do card o dava como texto e a OP não nascia)
+    const moldeOp = moldeDaOpDoCard({ card: op, empresa, numero: baseOpl, itens: itensVendidos || [], origemVenda: origemDeOportunidade(op), usuario: currentUser, hoje: hojeISO() });
     // R1: o que ainda falta para a OP seguir ao PCP. A OP automática não tem veículo nem frete na hora (o card não os guarda), então o molde conta sem eles.
     const faltam = await camposQueFaltam(moldeOp);
     const incompleta = faltam.length > 0;
@@ -2130,6 +2057,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           usuario_nome: currentUser?.nome || 'Sistema', data_hora: agora,
         }]);
         if (errLogNasce) console.error('Histórico da OP automática incompleta não gravado:', errLogNasce);
+        // 0.5: o aviso decidido em 01/10 (e que saiu com o WhatsApp) volta pela caixa de Menções: quem abriu, o responsável, o vendedor e o gerente
+        const falhaAviso = await avisarOpQueNasceuIncompleta({ op: novaOp as unknown as Opl, faltam, usuario: currentUser });
+        if (falhaAviso) mostrarAviso(`A OP ${baseOpl} foi criada, mas o aviso não saiu\n${falhaAviso}`, 'atencao');
       }
     }
     return { opl: baseOpl, aviso: null, faltam, id: novaOp?.id };
@@ -2237,15 +2167,15 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     }
 
     // 7.62: o erro desta gravação era ignorado e a agenda e o histórico eram criados mesmo com o card parado no estágio de antes
-    const { error: errCard } = await supabase.from('crm_oportunidades').update({
+    const { erro: errCard } = await gravarCardNoEstagio(op, {
       estagio_id:        modalEnviado.estagioDestId,
       numero_pv:         pv,
       temperatura:       temperaturaSel,
       prox_contato:      enviadoContatoData,
       hora_prox_contato: enviadoContatoHora || null,
       atualizado_em:      new Date().toISOString(),
-    }).eq('id', op.id);
-    if (errCard) { mostrarAviso(`Não foi possível enviar a proposta\n${errCard.message}`, 'erro'); setSalvandoEnviado(false); return; }
+    });
+    if (errCard) { mostrarAviso(`Não foi possível enviar a proposta\n${errCard}`, 'erro'); setSalvandoEnviado(false); return; }
 
     let respEmail = currentUser?.email;
     if (op.responsavel_nome && !ehEu(currentUser, op, 'responsavel_nome')) {
@@ -2284,21 +2214,18 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // ─────────────────────────────────────────────────────────────────────────
   // Janela "Qual empresa venceu?". 7.62: se o card não saía do lugar (gravação recusada), a OP era criada do mesmo jeito; e a gravação da empresa
   // vencedora também tinha o erro ignorado. Agora para no primeiro que falha e diz o que ficou feito. Uma vez só (o clique duplo criava duas OPs).
-  const escolherEmpresaVencedora = umaVez('empresa-vencedora', async (emp: 'ACN'|'DETECH') => {
-    if (!modalEmpresaVenc) return;
-    const opVenc = modalEmpresaVenc.op;
-    const moveu = await moverCard(opVenc.id, modalEmpresaVenc.estagioDestId);
-    if (!moveu) return;   // o aviso já foi dado; a janela fica aberta para tentar de novo
-    const { error: errEmp } = await supabase.from('crm_oportunidades').update({ empresa_vencedora: emp }).eq('id', opVenc.id);
-    setModalEmpresaVenc(null);
-    if (errEmp) {
+  // Leva o card a "Ganho" com a empresa vencedora e cria a OP sozinha. Devolve false quando o card não saiu do lugar (nada mais é feito).
+  const ganharCard = async (card: CardCrm, estagioDestId: string, emp: 'ACN'|'DETECH'): Promise<boolean> => {
+    const moveu = await moverCard(card, estagioDestId);
+    if (!moveu) return false;   // o aviso já foi dado
+    const { data: comEmpresa, error: errEmp } = await supabase.from('crm_oportunidades').update({ empresa_vencedora: emp }).eq('id', card.id).select('id');
+    if (errEmp || !comEmpresa?.length) {
       await load();
-      mostrarAviso(`O card foi para "Empenhado", mas a empresa vencedora não foi gravada\n${errEmp.message}. A OP não foi criada: abra o card, informe a empresa e salve.`, 'erro');
-      return;
+      mostrarAviso(`O card foi para "Empenhado", mas a empresa vencedora não foi gravada\n${errEmp?.message || 'o card não foi alterado'}. A OP não foi criada: abra o card, informe a empresa e salve.`, 'erro');
+      return true;
     }
-    // OP nasce sozinha, já numerada a partir do PV (A/D+PV+.+MMAA)
-    // e entra direto no fluxo normal — sem precisar de "Lançar OP" manual.
-    const { opl: oplCriada, aviso, faltam, id: idOpCriada } = await criarOpAutomatica(opVenc, emp);
+    // OP nasce sozinha, já numerada a partir do PV (A/D+PV+.+MMAA) e entra direto no fluxo normal — sem precisar de "Lançar OP" manual.
+    const { opl: oplCriada, aviso, faltam, id: idOpCriada } = await criarOpAutomatica(card, emp);
     await load();
     if (oplCriada) {
       avisarOpCriadaSozinha(oplCriada, faltam || []);
@@ -2306,6 +2233,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     } else if (aviso) {
       mostrarAviso(aviso.texto, aviso.tom);
     }
+    return true;
+  };
+
+  const escolherEmpresaVencedora = umaVez('empresa-vencedora', async (emp: 'ACN'|'DETECH') => {
+    if (!modalEmpresaVenc) return;
+    const { op, estagioDestId } = modalEmpresaVenc;
+    const moveu = await ganharCard(op, estagioDestId, emp);
+    if (moveu) setModalEmpresaVenc(null);   // se o card não saiu do lugar, a janela fica aberta para tentar de novo
   });
 
   // Converte o card (venda direta) em licitação ou em adesão a ATA. Era o mesmo código escrito duas vezes dentro dos dois botões; os textos, os
@@ -2433,13 +2368,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // ─────────────────────────────────────────────────────────────────────────
   const confirmarPerda = umaVez('confirmar-perda', async () => {
     if (!modalMotivo) return;
-    const { error } = await supabase.from('crm_oportunidades').update({
+    const { erro } = await gravarCardNoEstagio(modalMotivo.op, {
       estagio_id: modalMotivo.estagioDestId,
       motivo_perda: motivoTexto,
       atualizado_em: new Date().toISOString(),
-    }).eq('id', modalMotivo.op.id);
+    });
     // 7.62: o erro era ignorado — a janela fechava como se o card tivesse ido para Perdido
-    if (error) { mostrarAviso(`Não foi possível registrar a perda\n${error.message}`, 'erro'); return; }
+    if (erro) { mostrarAviso(`Não foi possível registrar a perda\n${erro}`, 'erro'); return; }
     const { error: errHist } = await supabase.from('crm_historico').insert({
       oportunidade_id: modalMotivo.op.id, tipo: 'status_change',
       estagio_novo: getEst(modalMotivo.estagioDestId)?.nome,
@@ -2452,12 +2387,12 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   const confirmarDesistencia = umaVez('confirmar-desistencia', async () => {
     if (!modalDesist) return;
-    const { error } = await supabase.from('crm_oportunidades').update({
+    const { erro } = await gravarCardNoEstagio(modalDesist.op, {
       estagio_id:          modalDesist.estagioDestId,
       motivo_desistencia:  desistTexto,
       atualizado_em:       new Date().toISOString(),
-    }).eq('id', modalDesist.op.id);
-    if (error) { mostrarAviso(`Não foi possível registrar a desistência\n${error.message}`, 'erro'); return; }
+    });
+    if (erro) { mostrarAviso(`Não foi possível registrar a desistência\n${erro}`, 'erro'); return; }
     const { error: errHist } = await supabase.from('crm_historico').insert({
       oportunidade_id: modalDesist.op.id, tipo: 'status_change',
       estagio_novo: getEst(modalDesist.estagioDestId)?.nome,
@@ -2472,10 +2407,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const first = estagiosFunil.find(e => !isGanho(e) && !isPerdido(e) && !isDesistencia(e));
     if (!first) return;
     await umaVez('reativar-' + op.id, async () => {
-      const { error } = await supabase.from('crm_oportunidades').update({
-        estagio_id: first.id, motivo_desistencia: null, atualizado_em: new Date().toISOString(),
-      }).eq('id', op.id);
-      if (error) { mostrarAviso(`Não foi possível reativar\n${error.message}`, 'erro'); return; }
+      const { erro } = await gravarCardNoEstagio(op, { estagio_id: first.id, motivo_desistencia: null, atualizado_em: new Date().toISOString() });
+      if (erro) { mostrarAviso(`Não foi possível reativar\n${erro}`, 'erro'); await load(); return; }
       await load();
     })();
   };
@@ -2506,10 +2439,10 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       observacoes:       limpar(formVenda.observacoes),
     };
     // 7.62: o erro era ignorado — a janela fechava como se a venda tivesse sido gravada
-    const { error: errVenda } = modalVenda.venda?.id
-      ? await supabase.from('crm_vendas').update(p).eq('id', modalVenda.venda.id)
-      : await supabase.from('crm_vendas').insert(p);
-    if (errVenda) { setSalvando(false); mostrarAviso(`Não foi possível salvar a venda\n${errVenda.message}`, 'erro'); return; }
+    const { data: vendaGravada, error: errVenda } = modalVenda.venda?.id
+      ? await supabase.from('crm_vendas').update(p).eq('id', modalVenda.venda.id).select('id')
+      : await supabase.from('crm_vendas').insert(p).select('id');
+    if (errVenda || !vendaGravada?.length) { setSalvando(false); mostrarAviso(`Não foi possível salvar a venda\n${errVenda?.message || 'a venda não foi alterada: ela pode ter sido excluída'}`, 'erro'); return; }
     // Salva @menções das observações da venda
     if (formVenda.observacoes?.trim()) {
       await salvarMencoes({
@@ -2548,9 +2481,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (bloq.erro) { mostrarAviso(`Não foi possível conferir o que está ligado a "${op.titulo}" (${bloq.erro}). Por segurança, nada foi excluído.`, 'erro'); return; }
     if (bloq.motivos.length) { mostrarAviso(`"${op.titulo}" não pode ser excluído porque tem:\n• ${bloq.motivos.join('\n• ')}\nDesfaça esses vínculos antes, ou use "Desistência" / "Perdido" para tirar o card do andamento.`, 'atencao'); return; }
     if (!await confirmar(`Excluir "${op.titulo}"? Esta ação não pode ser desfeita.`)) return;
-    const { error } = await supabase.from('crm_oportunidades').delete().eq('id', op.id);
+    const { data: excluidos, error } = await supabase.from('crm_oportunidades').delete().eq('id', op.id).select('id');
     // 7.62: o erro era ignorado — o card seguia no quadro sem dizer por quê
-    if (error) { mostrarAviso(`Não foi possível excluir\n${error.message}`, 'erro'); return; }
+    if (error || !excluidos?.length) { mostrarAviso(`Não foi possível excluir\n${error?.message || 'o card não foi excluído (sem permissão, ou já tinha saído)'}`, 'erro'); await load(); return; }
     await load();
   };
 
@@ -3493,7 +3426,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         };
 
         // 09/12/2026 (pedido do Matheus): o botão não libera direto: abre a conferência dos dados de faturamento, que corrige o que falta e libera (LiberarFiscalModal.tsx)
-        const liberarFiscalCrm = (o: Opl) => setLiberandoAoFiscal([o.id]);
+        const liberarFiscalCrm = (o: Opl) => { setReenvioAoFiscal(false); setLiberandoAoFiscal([o.id]); };
 
         // REENVIAR OP DEVOLVIDA AO COMERCIAL (Etapa 3.1 do PLANO_UX_FLUXO_TRABALHO.md)
         //
@@ -3519,6 +3452,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         };
         const reenviarDevolvida = async (o: Opl) => {
           const d = destinoDaDevolucao(o);
+          // 0.5: ao Fiscal a OP volta pela mesma conferência do "Liberar Fiscal" (que corrige, libera e avisa o Fiscal por e-mail)
+          if (d.setor === 'Fiscal') { setReenvioAoFiscal(true); setLiberandoAoFiscal([o.id]); return; }
           const motivo = String(o.obs_devolucao || '').trim() || '—';
           // R1 (13/10/2026): para o PCP a OP só segue com os campos obrigatórios preenchidos. Lê a OP do banco agora (a lista não traz esses campos, e o Comercial pode ter
           // acabado de completá-los em "Editar"). O Fiscal não passa por esta conferência: a OP dele já passou pelo PCP há tempos.
@@ -3536,9 +3471,6 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           const agora = new Date().toISOString();
           const novo: Database['public']['Tables']['oples']['Update'] = { status_geral: d.status };
           if (d.setor === 'PCP') novo.data_chegada_pcp = agora;   // o relógio do PCP recomeça quando a OP volta para ele
-          // Voltando ao Fiscal, o relógio dele recomeça — mesmo que o "Liberar
-          // Fiscal" faz —, senão o tempo da correção do Comercial entra na conta do Fiscal.
-          if (d.setor === 'Fiscal') novo.data_liberacao_comercial = agora;
           // O .eq('status_geral', ...) vai junto: se outra pessoa já moveu a OP, não sobrescreve.
           const { data: mudou, error } = await supabase.from('oples').update(novo)
             .eq('id', o.id).eq('status_geral', 'Devolvida Comercial').select('id');
@@ -3553,8 +3485,6 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           if (errLogReenvio) mostrarAviso(`A OP foi reenviada, mas o registro no histórico dela não foi gravado\n${errLogReenvio.message}`, 'atencao');   // 7.62: o erro era ignorado
           logChange({ module: 'comercial', entityType: 'oples', entityId: o.id, changeType: 'UPDATE',
             oldRow: { status_geral: o.status_geral }, newRow: novo, user: currentUser });
-          // Só o PCP tem evento de aviso para "OP enviada" (op_enviada_pcp, desde a 18e; antes era o da Engenharia); o "Liberar
-          // Fiscal" desta tela também não avisa, então o Fiscal segue igual.
           mostrarAviso(`OP ${o.opl} reenviada para ${d.para}.`, 'ok');
           // 4.3 (D8): quando foi o PCP quem devolveu, ele é avisado da volta
           if (d.setor === 'PCP' && devolucoesOpl[o.id]?.setor === 'PCP') {
@@ -3596,6 +3526,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           const escopo = idsDoLote || oplsSelecionadas;
           const alvos = oplsEmAberto.filter((o) => escopo.has(o.id) && LIBERAVEIS_FISCAL.includes(o.status_geral));
           if (alvos.length === 0) { alert(idsDoLote ? 'Nenhuma unidade deste lote está pronta para liberação ao Fiscal.' : 'Nenhuma das OPs selecionadas está pronta para liberação ao Fiscal.'); return; }
+          setReenvioAoFiscal(false);
           setLiberandoAoFiscal(alvos.map((o) => o.id));
         };
 
@@ -4020,7 +3951,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
             {/* ── Modal Confirmar Entrega (individual e em lote — mesmo nome de quem recebeu para todas) ── */}
             {liberandoAoFiscal && (
-              <LiberarFiscalModal ids={liberandoAoFiscal} currentUser={currentUser}
+              <LiberarFiscalModal ids={liberandoAoFiscal} currentUser={currentUser} reenvio={reenvioAoFiscal}
                 onClose={() => setLiberandoAoFiscal(null)}
                 onLiberadas={() => { setOplsSelecionadas(new Set()); fetchOplsEmAberto(); }} />
             )}
@@ -4218,7 +4149,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 <div className="acn-modal-rodape">
                   <Botao onClick={() => setModalGate(null)}>Cancelar</Botao>
                   <Botao variante={ok ? 'primario' : 'secundario'} icone={ok ? mdiCheck : mdiLockOutline} className={ok ? undefined : 'pendente'}
-                    onClick={() => { if (ok) { const alvo = modalGate; setModalGate(null); moverCard(alvo.op.id, alvo.estagioDestId); } }}>
+                    onClick={() => { if (ok) { const alvo = modalGate; setModalGate(null); moverCard(alvo.op, alvo.estagioDestId); } }}>
                     {ok ? 'Avançar Estágio' : 'Itens pendentes'}
                   </Botao>
                 </div>

@@ -292,12 +292,14 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: Livre; curren
   };
 
   // ── pedido → OP (abre a Nova OP já preenchida; ao salvar, liga a OP ao pedido) ──
-  const gerarOp = (pedido: Livre) => {
+  const gerarOp = (pedido: { item_id?: string | null; endereco_id?: string | null; quantidade?: number | string | null; prazo_entrega?: string | null; documento?: string | null }) => {
     const item = itens.find(i => i.id === pedido.item_id);
     const end = enderecos.find(e => e.id === pedido.endereco_id);
     const qtd = Math.max(1, Math.round(n(pedido.quantidade)));
     const prefill = {
       cliente_nome:   licit!.nome_projeto || '',          // coluna legada: é o NOME DO ÓRGÃO
+      // 0.3 (PLANO_COMERCIAL, 24/12/2026): a OP leva a empresa da licitação (antes a da DETECH abria como ACN); sem empresa na licitação, a Nova OP pede
+      ...(licit!.faturamento_empresa ? { empresa: /detech/i.test(String(licit!.faturamento_empresa)) ? 'Detech' : 'ACN' } : {}),
       quantidade:     qtd,
       veiculos:       Array.from({ length: qtd }, () => ({ chassi:'', placa:'' })),
       prazo_entrega:  pedido.prazo_entrega || '',

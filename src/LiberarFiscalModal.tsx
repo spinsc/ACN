@@ -23,7 +23,8 @@ import { lerValorDigitado } from './LerValor';
 import { podeVerValores } from './utils/permissoes';
 import { composicaoDoValor, avisoDoFrete, erroDosValores, emCentavos, textoDoPercentual, valorCongelado } from './FreteCobrado';
 import { formDaOp, faltasParaLiberar, erroDoDocumento, mudancasDaConferencia, type FormDaConferencia, type OpDaConferencia } from './LiberarFiscal';
-import { lerConferencia, salvarCorrecoes, liberarAoFiscal, type LeituraDaConferencia, type CorrecaoDosValores } from './LiberarFiscalDados';
+import { lerConferencia, salvarCorrecoes, liberarAoFiscal, STATUS_DEVOLVIDA_AO_COMERCIAL, type LeituraDaConferencia, type CorrecaoDosValores } from './LiberarFiscalDados';
+import { enviarEmailAoFiscal } from './EmailAoFiscal';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
@@ -33,9 +34,12 @@ const lerNumero = (t: string): number | null => { const l = lerValorDigitado(t);
 
 type ValoresDigitados = { venda: string; frete: string };
 
-export default function LiberarFiscalModal({ ids, currentUser, onClose, onLiberadas }: {
+export default function LiberarFiscalModal({ ids, currentUser, onClose, onLiberadas, reenvio = false }: {
   ids: string[]; currentUser: UsuarioLogado; onClose: () => void; onLiberadas?: () => void;
+  /** A OP que o Fiscal devolveu e o Comercial corrigiu: passa pela mesma conferência e volta ao Fiscal (PLANO_COMERCIAL 0.5). */
+  reenvio?: boolean;
 }) {
+  const statusDeOrigem = reenvio ? STATUS_DEVOLVIDA_AO_COMERCIAL : STATUS_AGUARDANDO_LIBERACAO_COMERCIAL;
   const verValores = podeVerValores(currentUser);
   const pct = usePercentualDoFrete();
   const [leitura, setLeitura] = useState<LeituraDaConferencia | null>(null);
@@ -91,10 +95,10 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
       const mudancas = mudancasDaConferencia(o, f);
       const errosDoc = [erroDoDocumento(f.cliente_documento, 'CPF/CNPJ do cliente'), erroDoDocumento(f.cnpj_faturamento, 'CPF/CNPJ da nota')].filter(Boolean);
       m.set(o.id, { c, venda, frete, total, somar, correcaoDeValor, erroValor, faltas, mudou: correcaoDeValor || Object.keys(mudancas).length > 0, errosDoc,
-        congelado: valorCongelado(o), naLiberacao: o.status_geral === STATUS_AGUARDANDO_LIBERACAO_COMERCIAL });
+        congelado: valorCongelado(o), naLiberacao: o.status_geral === statusDeOrigem });
     }
     return m;
-  }, [ops, forms, digitados, leitura, verValores]);
+  }, [ops, forms, digitados, leitura, verValores, statusDeOrigem]);
 
   const algumaMudanca = [...contas.values()].some(x => x.mudou);
   const prontas = ops.filter(o => { const x = contas.get(o.id); return x && x.naLiberacao && !x.faltas.length && !x.erroValor && !x.errosDoc.length; });
@@ -129,7 +133,7 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
     if (trava.current || !prontas.length) return;
     const fora = ops.filter(o => !prontas.includes(o));
     const pergunta = (prontas.length === 1 && ops.length === 1)
-      ? `Liberar a OP ${prontas[0].opl} para o Fiscal emitir a nota?`
+      ? (reenvio ? `Reenviar a OP ${prontas[0].opl} ao Fiscal? Confirme só depois de corrigir o que foi apontado.` : `Liberar a OP ${prontas[0].opl} para o Fiscal emitir a nota?`)
       : `Liberar ${prontas.length} OP(s) para o Fiscal emitir a nota?` + (fora.length ? `\n\nFicam de fora (falta corrigir): ${fora.map(o => o.opl).join(', ')}.` : '');
     if (!await confirmar(pergunta)) return;
     trava.current = true; setSalvando(true);
@@ -137,14 +141,18 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
       const errosCorrecao = await gravarTudo();
       const falhou = new Set(errosCorrecao.map(e => /^OP ([^:]+):/.exec(e)?.[1]).filter(Boolean));
       const avisos: string[] = [...errosCorrecao];
-      let liberadas = 0;
+      const liberadasIds: string[] = [];
       for (const o of prontas) {
         if (falhou.has(o.opl)) continue;   // a correção dela não gravou: não libera com o dado antigo
-        const r = await liberarAoFiscal(o, currentUser);
-        if (r.ok) liberadas++;
+        const r = await liberarAoFiscal(o, currentUser, { reenvio });
+        if (r.ok) liberadasIds.push(o.id);
         if (r.aviso) avisos.push(r.aviso);
       }
-      if (liberadas) mostrarAviso(`${liberadas} OP(s) liberada(s) ao Fiscal.`, 'ok');
+      const liberadas = liberadasIds.length;
+      if (liberadas) mostrarAviso(reenvio ? `${liberadas} OP(s) reenviada(s) ao Fiscal.` : `${liberadas} OP(s) liberada(s) ao Fiscal.`, 'ok');
+      // PLANO_COMERCIAL 0.6: o e-mail ao Fiscal sai em todo caminho (janela da OP, lista, lote e reenvio), um por liberação; a falha não desfaz nada, mas é dita
+      const erroDoEmail = await enviarEmailAoFiscal({ ids: liberadasIds, quem: currentUser?.nome || '—', reenvio });
+      if (erroDoEmail) avisos.push(`A liberação está feita, mas o e-mail automático ao Fiscal não foi enviado (${erroDoEmail}). Avise o Fiscal por outro meio.`);
       if (avisos.length) mostrarAviso(`Algumas OPs não foram liberadas ou corrigidas\n${avisos.join('\n')}`, 'erro');
       onLiberadas?.();
       if (!avisos.length && liberadas === ops.length) onClose();
@@ -158,7 +166,8 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
     onClose();
   };
 
-  const titulo = ops.length === 1 ? `Liberar ao Fiscal — OP ${ops[0].opl}` : `Liberar ao Fiscal — ${ids.length} OPs`;
+  const verbo = reenvio ? 'Reenviar ao Fiscal' : 'Liberar ao Fiscal';
+  const titulo = ops.length === 1 ? `${verbo} — OP ${ops[0].opl}` : `${verbo} — ${ids.length} OPs`;
   return (
     <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) void fechar(); }}>
       <div className="modal-box acn-modal-cadastro acn-lfi-jan" role="dialog" aria-label={titulo} data-teste="liberar-fiscal">
@@ -167,6 +176,7 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
         </div>
         <div className="acn-modal-corpo">
           <Faixa tom="info">Confira os dados que o Fiscal usa para emitir a nota. O que estiver errado se corrige aqui mesmo; a OP só vai ao Fiscal com o que é obrigatório preenchido.</Faixa>
+          {reenvio && ops.filter(o => !!o.obs_devolucao).map(o => <Faixa key={o.id} tom="erro">O Fiscal apontou na OP {o.opl}: {String(o.obs_devolucao)}</Faixa>)}
           {falhaLeitura && <Faixa tom="erro" acao={<Botao pequeno onClick={() => setTentativa(t => t + 1)}>Tentar de novo</Botao>}>Não foi possível ler as OPs ({falhaLeitura}). Nada pode ser liberado daqui até a leitura dar certo.</Faixa>}
           {!leitura && !falhaLeitura && <div className="acn-ajuda">Lendo as OPs…</div>}
           {leitura && leitura.falhas.length > 0 && (
@@ -214,7 +224,7 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
                     {(x.faltas.length > 0 || x.erroValor || x.errosDoc.length > 0) && (
                       <Faixa tom="erro">Para liberar falta: {[...x.faltas, x.erroValor, ...x.errosDoc].filter(Boolean).join('; ')}.</Faixa>
                     )}
-                    {!x.naLiberacao && <Faixa tom="atencao">Esta OP não está mais aguardando a liberação comercial ({o.status_geral}): ela não é liberada por aqui.</Faixa>}
+                    {!x.naLiberacao && <Faixa tom="atencao">{reenvio ? 'Esta OP não está mais devolvida ao Comercial' : 'Esta OP não está mais aguardando a liberação comercial'} ({o.status_geral}): ela não é liberada por aqui.</Faixa>}
 
                     <fieldset className="acn-lfi-grupo">
                       <legend>Cliente e nota</legend>
@@ -329,7 +339,7 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
           <Botao onClick={() => void fechar()} disabled={salvando}>Cancelar</Botao>
           <Botao onClick={salvarSo} disabled={salvando || !algumaMudanca || !leitura}>{salvando ? 'Salvando…' : 'Salvar correções'}</Botao>
           <Botao variante="primario" icone={mdiSendOutline} disabled={salvando || !prontas.length || !leitura} onClick={liberar} data-teste="lfi-liberar">
-            {salvando ? 'Liberando…' : ops.length === 1 ? 'Liberar ao Fiscal' : `Liberar ${prontas.length} ao Fiscal`}
+            {salvando ? 'Liberando…' : ops.length === 1 ? verbo : `${reenvio ? 'Reenviar' : 'Liberar'} ${prontas.length} ao Fiscal`}
           </Botao>
         </div>
       </div>
