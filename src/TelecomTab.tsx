@@ -74,7 +74,7 @@ export default function TelecomTab({ currentUser }: { currentUser: UsuarioLogado
           { id: 'visao', rotulo: 'Visão geral', titulo: 'Onde está cada OP do Telecom, do PCP ao controle de qualidade' },
           { id: 'vendas', rotulo: 'Vendas', titulo: 'Contatos e propostas para o setor privado (shoppings, condomínios, empresas): os mesmos cards do CRM' },
           { id: 'separacao', rotulo: 'Separação e envio', contagem: sabe ? paraSeparar : undefined, titulo: 'OPs de rádio: o Telecom separa, põe o serial, embala e abre o frete' },
-          { id: 'instalacao', rotulo: 'Instalação', contagem: sabe ? paraInstalar : undefined, titulo: 'OPs de rádio em adaptação: o Telecom instala (iniciar, pausar, concluir e enviar ao CQ)' },
+          { id: 'instalacao', rotulo: 'Instalação', contagem: sabe ? paraInstalar : undefined, titulo: 'OPs de rádio em adaptação: o Telecom instala (iniciar, pausar e concluir)' },
           { id: 'campo', rotulo: 'Campo', titulo: 'Atendimentos e instalações fora da fábrica: as viagens que levam OP do Telecom (organizadas na tela Viagens)' },
         ]} />
       {aba === 'visao'

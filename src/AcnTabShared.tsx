@@ -1,4 +1,5 @@
 import { nomeDoPedido } from './NomeDoPedido';
+import { baseOplDe } from './BaseDoLote';
 import { BotaoPausarOp, FaixaOpPausada, SeloPausa } from './PausaDaOpTela';
 // 11/12/2026: saída conjunta (OPs de envio que saem no mesmo dia): o selo, a faixa e a janela do Comercial
 import { FaixaSaidaConjunta, JanelaDaSaidaConjunta, SeloSaidaConjunta } from './SaidaConjuntaTela';
@@ -590,7 +591,7 @@ export function VeiculoCompacto({ o, semPlaca = false, children }: { o: Livre; s
 // OP com lote (BASE/01, /02...): visão da OPL inteira numa tabela só — status,
 // progresso, veículo, técnico, serviços e prazo de cada unidade, contagem por
 // status e valor total. Aberto pelo detalhe de qualquer unidade.
-const baseDoLote = (opl: string) => String(opl || '').trim().replace(/\/\d+$/, '');
+const baseDoLote = (opl: string) => baseOplDe(opl);
 const escLike = (v: string) => v.replace(/[\\%_]/g, m => '\\' + m);
 
 // 7.x (15/10/2026): devolve também o erro da leitura — antes uma falha virava lista vazia e a tela dizia "0 unidade(s)" ou escondia o resumo do lote sem avisar
@@ -975,12 +976,12 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
       const html = `
         <h2>OP/OS liberada para emissão de NF</h2>
         <table cellpadding="6" style="border-collapse:collapse">
-          <tr><td><strong>Número OP/OS</strong></td><td>${opl.opl}</td></tr>
-          <tr><td><strong>Cliente</strong></td><td>${opl.cliente_nome || '—'}</td></tr>
+          <tr><td><strong>Número OP/OS</strong></td><td>${escHtml(opl.opl)}</td></tr>
+          <tr><td><strong>Cliente</strong></td><td>${escHtml(opl.cliente_nome || '—')}</td></tr>
           <tr><td><strong>Data de Entrega Prevista</strong></td><td>${fmtDtBr(opl.data_prevista_entrega)}</td></tr>
-          <tr><td><strong>Números de Série</strong></td><td>${(opl.seriais_equipamentos || '—').replace(/\n/g, '<br>')}</td></tr>
+          <tr><td><strong>Números de Série</strong></td><td>${escHtml(opl.seriais_equipamentos || '—').replace(/\n/g, '<br>')}</td></tr>
           <tr><td><strong>Valor Total</strong></td><td>${opl.valor_total != null ? `R$ ${Number(opl.valor_total).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : '—'}</td></tr>
-          <tr><td><strong>Liberado por</strong></td><td>${currentUser?.nome || '—'}</td></tr>
+          <tr><td><strong>Liberado por</strong></td><td>${escHtml(currentUser?.nome || '—')}</td></tr>
         </table>
         <p>Esta OP/OS está pronta para emissão da Nota Fiscal.</p>`;
       const { data, error: fnError } = await supabase.functions.invoke('send-email', {

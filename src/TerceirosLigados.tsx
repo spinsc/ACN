@@ -15,6 +15,7 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { rotuloDaSituacao, colunaDoServico, veValores, type ServicoDeTerceiro } from './TerceirosFluxo';
 import { textoDoDia } from './TerceirosPecas';
 import { lerTipos, lerPrestadores } from './TerceirosModelo';
+import { temServicoAtivo } from './TerceiroSemPedido';
 import { usuarioAtual } from './ComprasLigadas';
 import { mdiHammerWrench, mdiOpenInNew } from '@mdi/js';
 import type { Livre } from './LivreTipos';
@@ -50,7 +51,7 @@ export async function lerServicosLigados(ligacaoTipo: string, ligacaoId: unknown
 /**
  * O quadro. `podePedir` esconde só o botão (a lista fica sempre); `aoAbrir` é chamado quando a pessoa vai para o serviço (a tela de cima fecha a janela, se for uma janela).
  */
-export function QuadroServicosLigados({ ligacaoTipo, ligacaoId, descricao, currentUser = null, podePedir = true, aoAbrir = null, titulo = 'Serviços de terceiros', exigeServico = false }: Livre) {
+export function QuadroServicosLigados({ ligacaoTipo, ligacaoId, descricao, currentUser = null, podePedir = true, aoAbrir = null, titulo = 'Serviços de terceiros', exigeServico = false, marcada = false }: Livre) {
   const [estado, setEstado] = useState<Awaited<ReturnType<typeof lerServicosLigados>> & { carregando: boolean }>({ carregando: true, lista: [], tipos: new Map(), prestadores: new Map(), erro: '' });
   const [tick, setTick] = useState(0);
   const [pedindo, setPedindo] = useState(false);
@@ -89,7 +90,11 @@ export function QuadroServicosLigados({ ligacaoTipo, ligacaoId, descricao, curre
       )}
       {!estado.erro && !estado.carregando && estado.lista.length === 0 && (exigeServico
         ? <Faixa tom="erro">Esta {rotulo} é só de serviço de terceiro e ainda não tem serviço pedido: sem ele ela não anda. Use "Pedir serviço de terceiro".</Faixa>
-        : <div className="acn-fraco">Nenhum serviço de terceiro pedido para esta {rotulo} ainda.</div>)}
+        : marcada ? null : <div className="acn-fraco">Nenhum serviço de terceiro pedido para esta {rotulo} ainda.</div>)}
+      {/* 5.5 (23/12/2026): a OP tem a marca "Necessita serviço de terceiro" e nenhum serviço ativo (o cancelado não conta): só avisa, não trava nada */}
+      {!estado.erro && !estado.carregando && marcada && !exigeServico && !temServicoAtivo(estado.lista) && (
+        <div data-teste="terceiro-sem-pedido-dossie"><Faixa tom="atencao">Esta {rotulo} está marcada com "Necessita serviço de terceiro" e nenhum serviço foi pedido ainda. Use "Pedir serviço de terceiro". Não trava a {rotulo}.</Faixa></div>
+      )}
       {estado.lista.length > 0 && (
         <div className="acn-rolagem">
           <table className="acn-tabela acn-compacta">

@@ -1,4 +1,5 @@
 import { bancoAlmoxarifado as supabase } from './banco';
+import { baseOplDe } from './BaseDoLote';
 import { barradaPorPausa } from './PausaDaOp';
 import { confirmarRemocao } from './Feedback';
 import React, { useState, useEffect, useRef, Suspense, lazy } from 'react';
@@ -19,8 +20,6 @@ import {
 import { foiAvisado } from './PendenciaSanadaPeloPcp';   // 14/12/2026
 import { logChange, useUnreadMap } from './AuditSystem';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
-import { VinculoPicker } from './VinculoPicker';
-import type { VinculoValue } from './VinculoPicker';
 import { ModalDevolverOp } from './DevolverOp';
 import { ModalKitingLoteEnvio, type SerialDoLote } from './KitingLoteEnvio';
 import { loteTemEnvioEProducao, ehUnidadeDeEnvio } from './FluxoMisto';
@@ -40,6 +39,8 @@ import { KitsFechados } from './ReabrirKitTela';
 import { PainelSobrasDeOp } from './SobraDeOpTela';   // 16/12/2026
 import { resumoDoSinalDeEstoque } from './SinalDeEstoque';
 import { useFilaDoAlmoxarifado } from './useFilaDoAlmoxarifado';
+import { JanelaDeReposicao } from './ReposicaoDeEstoqueTela';   // 6.7, nona parte (23/12/2026)
+import { JanelaDaAcaoEmLote, JanelaDosSeriaisDoLote, type AcaoEmLote, type LoteDeSeriais } from './JanelasDoLoteTela';
 import { textoDoAguardando } from './PedidoDaFaltaDaOp';
 import { avisarDaFalta } from './FaltaDeMaterialAviso';
 import { abrirPedidoDeFrete, avisarDaEmbalagem, avisarPedidoAberto, registrarEnderecoAjustado, tentarAbrirOFrete } from './EmbalagemDados';   // 6.7 (17/12/2026)
@@ -87,7 +88,7 @@ import Icone from './Icone';
 import {
   mdiToolboxOutline, mdiPackageVariantClosed, mdiArrowULeftTop, mdiEyeOutline, mdiLinkVariant, mdiTrayArrowDown,
   mdiCloseCircleOutline, mdiAlertOutline, mdiChevronUp, mdiChevronDown, mdiTruckOutline, mdiClose, mdiNumeric,
-  mdiContentSaveOutline, mdiCheckCircleOutline, mdiSendOutline, mdiPlus, mdiDeleteOutline, mdiAccountWrenchOutline,
+  mdiContentSaveOutline, mdiCheckCircleOutline, mdiPlus, mdiDeleteOutline, mdiAccountWrenchOutline,
   mdiBellOutline, mdiClipboardCheckOutline, mdiFormatListChecks, mdiWarehouse, mdiInboxArrowDownOutline, mdiHistory, mdiContentCopy, mdiPrinterOutline, mdiTagOutline,
 } from '@mdi/js';
 import { CaixaDaFila, BarraDasMarcadas } from './MarcarOpsTela';   // 5.10 (15/12/2026): imprimir a lista da onda e as etiquetas das caixas, direto da fila
@@ -160,7 +161,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [lotesExpandidos, setLotesExpandidos] = useState<Record<string, boolean>>({});
   const [marcadas, setMarcadas] = useState<ReadonlySet<string>>(new Set());   // 5.10: OPs marcadas para imprimir
   const [processandoLote, setProcessandoLote] = useState(false);
-  const [modalLoteAcao, setModalLoteAcao] = useState<ItemE | null>(null); // { tipo:'falta'|'pendencia', base, irmaos }
+  const [modalLoteAcao, setModalLoteAcao] = useState<AcaoEmLote | null>(null);
   const [obsLoteAcao, setObsLoteAcao] = useState('');
   // Numeros de serie agora sao informados aqui, no kiting, antes de liberar
   // para o PCP mandar para producao (antes eram no Comercial, na liberacao
@@ -171,7 +172,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // Importação em lote dos seriais — uma linha colada por unidade, na
   // ordem /01../NN (cada unidade tem equipamentos/seriais diferentes, não
   // dá para repetir o mesmo valor para todas de uma vez).
-  const [modalSeriaisLote, setModalSeriaisLote] = useState<ItemE | null>(null); // { base, irmaos }
+  const [modalSeriaisLote, setModalSeriaisLote] = useState<LoteDeSeriais | null>(null);
   const [seriaisLoteTexto, setSeriaisLoteTexto] = useState('');
   // 16/12/2026: kit em lote de OPs com item marcado pelo PCP: a grade pede o serial de cada peça de cada unidade
   const [modalKitSerialLote, setModalKitSerialLote] = useState<{ base: string; ops: Opl[]; modelos: Record<string, ModeloSerial[]> } | null>(null);
@@ -1080,7 +1081,6 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const sanarPendencia = (opl: Opl) => abrirModalSeriais(opl, true);
 
   // Numero base de uma OP desmembrada: "A1419.2607/02" -> "A1419.2607".
-  const baseOplDe = (opl: string | null | undefined) => (opl || '').replace(/\/\d+$/, '');
   const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
 
   const kitOkLote = async (grupo: ItemE) => {
@@ -1233,7 +1233,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     }
   });
 
-  const abrirLoteAcao = (tipo: string, grupo: ItemE) => {
+  const abrirLoteAcao = (tipo: AcaoEmLote['tipo'], grupo: ItemE) => {
     setObsLoteAcao('');
     setModalLoteAcao({ tipo, base: grupo.base, irmaos: grupo.irmaos });
   };
@@ -1823,7 +1823,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
         </div>
       </div>
       {modalReposicao && (
-        <ModalSolicitarReposicao currentUser={currentUser}
+        <JanelaDeReposicao currentUser={currentUser}
           onClose={() => setModalReposicao(false)}
           onSaved={() => { setModalReposicao(false); fetchSolicitacoes(); }} />
       )}
@@ -2377,203 +2377,16 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       )}
 
       {modalSeriaisLote && (
-        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget && !aplicandoSeriaisLote && !seriaisLoteTexto.trim()) setModalSeriaisLote(null);}}>
-          <div className="modal-box acn-modal-cadastro acn-alm-lote-jan" role="dialog" aria-label="Importar seriais em lote">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiTrayArrowDown} size={16} /> Importar Seriais em Lote — <Icone path={mdiLinkVariant} size={16} /> {modalSeriaisLote.base}</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <RecadoNaJanela ops={modalSeriaisLote.irmaos} />
-              <div className="acn-ajuda">
-                {modalSeriaisLote.irmaos.length} unidade(s) sem kit ainda. Cole do Excel (Ctrl+C na planilha, Ctrl+V aqui) —
-                cada linha vira o(s) serial(is) de uma unidade, <strong>na ordem abaixo</strong> (não há chassi/placa para
-                casar aqui, então a ordem da lista importa). Uma célula pode ter mais de um serial (separados por vírgula).
-                {cap.cuidaDoMaterial && ' Neste lote o PCP não marcou nenhum item com serial: pode confirmar sem colar nada.'}
-              </div>
-              <div className="acn-alm-lote-tabela">
-                <table className="acn-tabela acn-densa">
-                  <thead><tr>
-                    <th>#</th>
-                    <th>OP</th>
-                    <th>Serial(is) a aplicar</th>
-                  </tr></thead>
-                  <tbody>
-                    {modalSeriaisLote.irmaos.map((o: Opl, i: number) => {
-                      const linha = seriaisLoteTexto.split('\n').map(l=>l.trim()).filter(Boolean)[i];
-                      return (
-                        <tr key={o.id}>
-                          <td className="acn-ajuda">{i+1}</td>
-                          <td><strong>{o.opl}</strong></td>
-                          <td className={linha ? 'acn-txt-ok' : 'acn-ajuda'}>{linha || '—'}</td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-              <textarea autoFocus className="acn-input acn-alm-mono" rows={Math.min(8, modalSeriaisLote.irmaos.length)} aria-label="Seriais colados"
-                placeholder={'Ex:\nSN-00123\nSN-00124, SN-00125\nSN-00126'}
-                value={seriaisLoteTexto} onChange={e=>setSeriaisLoteTexto(e.target.value)} />
-            </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" icone={mdiCheckCircleOutline}
-                onClick={aplicarSeriaisLote} disabled={aplicandoSeriaisLote || (!seriaisLoteTexto.trim() && cap.telecom)}>
-                {aplicandoSeriaisLote ? 'Aplicando...' : `Confirmar Kiting 100% (${Math.min(seriaisLoteTexto.split('\n').map(l=>l.trim()).filter(Boolean).length || (cap.cuidaDoMaterial ? modalSeriaisLote.irmaos.length : 0), modalSeriaisLote.irmaos.length)})`}
-              </Botao>
-              <Botao disabled={aplicandoSeriaisLote} onClick={()=>{setModalSeriaisLote(null);setSeriaisLoteTexto('');}}>Cancelar</Botao>
-            </div>
-          </div>
-        </div>
+        <JanelaDosSeriaisDoLote lote={modalSeriaisLote} texto={seriaisLoteTexto} onTexto={setSeriaisLoteTexto} aplicando={aplicandoSeriaisLote}
+          telecom={cap.telecom} cuidaDoMaterial={cap.cuidaDoMaterial} onAplicar={aplicarSeriaisLote}
+          onFechar={() => setModalSeriaisLote(null)} onCancelar={() => { setModalSeriaisLote(null); setSeriaisLoteTexto(''); }} />
       )}
 
       {/* MODAL FALTA/PENDENCIA EM LOTE — OPs desmembradas (mesmo numero base) */}
       {modalLoteAcao && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-alm-jan" role="dialog" aria-label="Ação em lote">
-            <div className="acn-modal-cab">
-              <span className="modal-title">
-                <Icone path={modalLoteAcao.tipo === 'falta' ? mdiCloseCircleOutline : mdiAlertOutline} size={16} /> {modalLoteAcao.tipo === 'falta' ? 'Falta de Material em Lote' : 'Liberar com Pendência em Lote'} — {modalLoteAcao.base}
-              </span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="acn-ajuda">
-                Aplica a mesma descrição a todas as {modalLoteAcao.irmaos.length} unidades deste lote que ainda não estão nesta situação.
-              </div>
-              <div className="form-group">
-                <label className="acn-label" htmlFor="alm-lote-obs">
-                  {modalLoteAcao.tipo === 'falta' ? 'Descreva o(s) material(is) em falta *' : 'Descreva a pendência existente *'}
-                </label>
-                <textarea id="alm-lote-obs" className="acn-input" rows={3}
-                  placeholder={modalLoteAcao.tipo === 'falta' ? 'ex: Cabo de 70mm2 — 5m; Conector X — 2 unidades' : 'ex: Aguardando apenas parafuso M10, demais itens completos'}
-                  value={obsLoteAcao} onChange={e=>setObsLoteAcao(e.target.value)} autoFocus />
-              </div>
-            </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante={modalLoteAcao.tipo === 'falta' ? 'perigo' : 'primario'} onClick={confirmarLoteAcao} disabled={processandoLote}>
-                {processandoLote ? 'Aplicando...' : 'CONFIRMAR EM LOTE'}
-              </Botao>
-              <Botao onClick={()=>setModalLoteAcao(null)} disabled={processandoLote}>Cancelar</Botao>
-            </div>
-          </div>
-        </div>
+        <JanelaDaAcaoEmLote acao={modalLoteAcao} observacao={obsLoteAcao} onObservacao={setObsLoteAcao} processando={processandoLote}
+          onConfirmar={confirmarLoteAcao} onCancelar={() => setModalLoteAcao(null)} />
       )}
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// MODAL SOLICITAR REPOSIÇÃO — item + quantidade + motivo + vínculo opcional.
-// Fica "Aguardando Liberação PCP" até alguém do PCP liberar (ver PCPTab.tsx),
-// que então roteia pra uma OFI (fabricação interna) ou pra Compras, conforme
-// cadastro_itens.origem_producao/setor_fabricante daquele item.
-// ─────────────────────────────────────────────────────────────────────────────
-function ModalSolicitarReposicao({ currentUser, onClose, onSaved }: { currentUser: UsuarioLogado; onClose: () => void; onSaved?: () => void }) {
-  const [q, setQ] = useState('');
-  const [sugestoes, setSugestoes] = useState<ItemE[]>([]);
-  const [item, setItem] = useState<ItemE | null>(null);
-  const [buscando, setBuscando] = useState(false);
-  const [erroBusca, setErroBusca] = useState('');
-  const [quantidade, setQuantidade] = useState('');
-  const [motivo, setMotivo] = useState('');
-  const [vinculo, setVinculo] = useState<VinculoValue | null>(null);
-  const [salvando, setSalvando] = useState(false);
-  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const buscarItem = async (texto: string) => {
-    if (!texto || texto.length < 2) { setSugestoes([]); return; }
-    setBuscando(true);
-    const { data, error } = await supabase.from('cadastro_itens')
-      .select('id,codigo,nome,origem_producao,setor_fabricante')
-      .or(`codigo.ilike.%${texto}%,nome.ilike.%${texto}%`).eq('ativo', true).order('nome').limit(8);
-    // 7.50: busca que falha não pode dizer "Nada encontrado."
-    setErroBusca(error ? error.message : '');
-    setSugestoes(error ? [] : (data || []));
-    setBuscando(false);
-  };
-
-  const handleChangeQ = (v: string) => {
-    setQ(v); setItem(null);
-    clearTimeout(timerRef.current!);
-    timerRef.current = setTimeout(() => buscarItem(v), 300);
-  };
-
-  const salvar = async () => {
-    if (!item) { alert('Selecione um item do cadastro!'); return; }
-    if (!quantidade || Number(quantidade) <= 0) { alert('Informe a quantidade!'); return; }
-    setSalvando(true);
-    const { error } = await supabase.from('almoxarifado_solicitacoes_reposicao').insert([{
-      item_id: item.id, item_codigo: item.codigo, item_nome: item.nome,
-      quantidade: Number(quantidade), motivo: motivo || null,
-      status: 'Aguardando Liberação PCP',
-      vinculo_tipo: vinculo?.tipo || null, vinculo_id: vinculo?.id || null, vinculo_descricao: vinculo?.descricao || null,
-      criado_por: currentUser?.email, criado_por_nome: currentUser?.nome,
-    }]);
-    setSalvando(false);
-    if (error) { alert('Erro ao salvar: ' + explicarErroDoBanco(error)); return; }
-    onSaved!();
-  };
-
-  return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-alm-jan" role="dialog" aria-label="Solicitar reposição de estoque">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiPackageVariantClosed} size={16} /> Solicitar Reposição de Estoque</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div className="form-group">
-            <label className="acn-label" htmlFor="alm-rep-item">Item *</label>
-            {item ? (
-              <div className="acn-quadro tom-ok acn-alm-item-escolhido">
-                <span className="acn-kb-cresce"><strong>{item.codigo}</strong> — {item.nome}</span>
-                <Botao variante="discreto" pequeno icone={mdiClose} title="Trocar o item" aria-label="Trocar o item" onClick={() => setItem(null)} />
-              </div>
-            ) : (
-              <div className="acn-sugestao">
-                <input id="alm-rep-item" className="acn-input" value={q} onChange={e=>handleChangeQ(e.target.value)}
-                  placeholder="Buscar por código ou nome..." autoFocus />
-                {q.length >= 2 && (
-                  <div className="acn-sugestao-lista">
-                    {sugestoes.map((it) => (
-                      <div key={it.id} className="acn-sugestao-item" onMouseDown={() => { setItem(it); setQ(''); setSugestoes([]); }}>
-                        <strong>{it.codigo}</strong> — {it.nome}
-                        {it.origem_producao === 'interna' && (
-                          <span className="acn-sub-info"> · fabricação interna ({it.setor_fabricante})</span>
-                        )}
-                      </div>
-                    ))}
-                    {buscando && <div className="acn-sugestao-vazio">Buscando...</div>}
-                    {!buscando && erroBusca && <div className="acn-sugestao-vazio acn-txt-erro">Não foi possível buscar ({erroBusca}).</div>}
-                    {!buscando && !erroBusca && sugestoes.length===0 && <div className="acn-sugestao-vazio">Nada encontrado.</div>}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-
-          <div className="form-group">
-            <label className="acn-label" htmlFor="alm-rep-qtd">Quantidade *</label>
-            <input id="alm-rep-qtd" className="acn-input" type="number" min="0"
-              value={quantidade} onChange={e=>setQuantidade(e.target.value)} />
-          </div>
-
-          <div className="form-group">
-            <label className="acn-label" htmlFor="alm-rep-motivo">Motivo</label>
-            <textarea id="alm-rep-motivo" className="acn-input" rows={2}
-              placeholder="ex: estoque mínimo atingido" value={motivo} onChange={e=>setMotivo(e.target.value)} />
-          </div>
-
-          <div className="form-group">
-            <label className="acn-label">Vincular a um processo (opcional)</label>
-            <VinculoPicker value={vinculo} onSelect={setVinculo} onClear={() => setVinculo(null)} />
-          </div>
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" icone={mdiSendOutline} onClick={salvar} disabled={salvando}>
-            {salvando ? 'Enviando...' : 'Solicitar'}
-          </Botao>
-          <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
-        </div>
-      </div>
     </div>
   );
 }

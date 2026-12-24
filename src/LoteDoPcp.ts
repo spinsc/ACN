@@ -2,6 +2,7 @@
 //
 // Um lote são as unidades "/01, /02…" de uma venda. Na janela Configurar, a mesma lista de material vai para todas as marcadas:
 // por isso as unidades com o mesmo carro e os mesmos itens vendidos formam um GRUPO, e configura-se um grupo de cada vez.
+import { baseOplDe } from './BaseDoLote';
 
 export type ItemVendidoDoLote = { item_id?: unknown; nome?: unknown; quantidade?: unknown; sem_estrutura?: unknown };
 export type OpDoLote = { id?: unknown; opl?: unknown; veiculo_id?: unknown; modelo?: unknown; status_bom?: unknown; itens_vendidos?: ItemVendidoDoLote[] | null };
@@ -66,7 +67,7 @@ export function perguntaSoAsProntas(prontas: OpDoLote[], semBom: OpDoLote[]): st
 /** Os números de um grupo de unidades, curtos: "D0800.2610/01, /02 e /03". */
 export function numerosCurtos(opls: string[]): string {
   if (opls.length < 2) return opls[0] || '';
-  const base = (opls[0] || '').replace(/\/\d+$/, '');
+  const base = baseOplDe(opls[0]);
   const curtos = opls.map((n, i) => (i && n.startsWith(`${base}/`) ? n.slice(base.length) : n));
   return `${curtos.slice(0, -1).join(', ')} e ${curtos[curtos.length - 1]}`;
 }

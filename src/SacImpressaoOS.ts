@@ -5,6 +5,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 const fmtDataSAC = (d: string) => !d ? '—' : /^\d{4}-\d{2}-\d{2}$/.test(String(d)) ? String(d).split('-').reverse().join('/') : new Date(d).toLocaleDateString('pt-BR');
 
+import { escDados } from './EscaparHtml';
 import { urlDoArquivo } from './ArquivoPrivado';
 import type { Livre } from './LivreTipos';
 
@@ -17,6 +18,7 @@ export async function gerarPdfDaOS(os: Livre, STATUS_COR: unknown) {
   os = { ...os,
     assinatura_aprovacao_url: os.assinatura_aprovacao_url ? await urlDoArquivo(os.assinatura_aprovacao_url) : os.assinatura_aprovacao_url,
     assinatura_saida_url: os.assinatura_saida_url ? await urlDoArquivo(os.assinatura_saida_url) : os.assinatura_saida_url };
+  os = escDados(os);   // tudo o que foi digitado entra na folha como texto, nunca como código
   const fmtDt  = fmtDataSAC;
   // o técnico escreve à mão o que o cadastro não tem (pedido do usuário em 05/11/2026): uma linha em branco no lugar do traço
   const campoEmBranco = '<span style="display:inline-block;min-width:150px;height:18px;border-bottom:1px solid #1e293b"></span>';

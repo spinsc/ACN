@@ -15,13 +15,14 @@
 // veículo, respeita como está.
 // ─────────────────────────────────────────────────────────────────────────────
 import { bancoOp as supabase } from './banco';
+import { baseOplDe } from './BaseDoLote';
 import { loteNasceuDoFluxoMisto } from './FluxoMisto';
 import { anexarValoresDasOps, valorSemFrete } from './OpValores';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
 
 /** "1560.2608/15" → "1560.2608": a base que une os veículos do mesmo lote. */
-export const baseOplDe = (opl: unknown): string => String(opl || '').replace(/\/\d+$/, '');
+export { baseOplDe } from './BaseDoLote';   // 23/12/2026 (PLANO_PCP 7.2): a regra mora em BaseDoLote.ts, sem dependência nenhuma
 
 /** Por base de OP, em quantos veículos o valor do lote deve ser dividido (só entram os lotes de fato). */
 export function divisorPorBaseDeLote(todasOps: Livre[]): Record<string, number> {

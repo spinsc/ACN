@@ -1,4 +1,8 @@
+import { lerTudo } from './LerPaginado';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { baseOplDe } from './BaseDoLote';
+import { soOQueMudou } from './SoOQueMudou';
+import { gravarOPSeNaEtapa } from './GravarSeNaEtapa';
 import { bancoCrm as supabase } from './banco';
 import { anexarValoresDasOps, anexarValoresDaOp } from './OpValores';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
@@ -16,7 +20,7 @@ import CrmAnexosWidget from './CrmAnexosWidget';
 import { dadosDaCopiaDoCard } from './CopiarCard';
 import { ModalSolicitarAnalise, AnaliseStatusBadge, AnaliseStatusPanel, carregarAnalisePorOrigem } from './AnaliseWidget';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
-import RichTextInput, { pareceHtmlFormatado, htmlSeguro } from './RichTextInput';
+import RichTextInput, { pareceHtmlFormatado, htmlSeguro, limparHtml } from './RichTextInput';
 import NovaOpOsModal from './NovaOpOsModal';
 import OplAnexosWidget from './OplAnexosWidget';
 import OplAcompModal from './OplAcompModal';
@@ -587,7 +591,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       supabase.from('crm_estagios_funil').select('*').order('ordem'),
       supabase.from('crm_oportunidades').select('*').order('posicao', { ascending: true }).order('criado_em', { ascending: false }),
       supabase.from('crm_checklist_itens').select('*').order('ordem'),
-      supabase.from('crm_checklist_progresso').select('*'),
+      lerTudo(() => supabase.from('crm_checklist_progresso').select('*').order('id')),   // passava de 1.000 linhas cortada, e item marcado aparecia desmarcado
       supabase.from('crm_vendas').select('*').order('criado_em', { ascending: false }),
     ]);
     // 7.62: a leitura que falhava virava lista vazia — o quadro aparecia sem cartão nenhum, como se não houvesse oportunidade. Agora a lista que
@@ -1808,7 +1812,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // 7.62: a leitura que falhava deixava o editor vazio — e salvar APAGAVA a nota que existia. Agora o editor avisa e o salvar fica travado.
     if (error) { setErroNota(error.message); return; }
     setErroNota('');
-    const html = data?.conteudo || '';
+    const html = limparHtml(data?.conteudo || '');
     if (abrirNotaRef.current) { abrirNotaRef.current.innerHTML = html; hidratarImagens(abrirNotaRef.current); }   // B4b: a nota guarda só a marca da imagem; o endereço assinado entra agora, só para mostrar
   };
 
@@ -1917,8 +1921,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       }
     }
     setSalvando(true);
-    const p: Database['public']['Tables']['crm_oportunidades']['Update'] = {
-      ...(mexeuNoPv ? { numero_pv: numeroPvFinal } : {}),
+    // 23/12/2026: só vai ao banco o que a pessoa mudou nesta janela. Mandar tudo desfazia o que outra pessoa fez no card enquanto ela estava aberta.
+    const montarPayload = (formOp: ReturnType<typeof formOpFromOp>): Database['public']['Tables']['crm_oportunidades']['Update'] => ({
       carros_previstos:  inteiroOuNull(formOp.carros_previstos),
       titulo:            formOp.titulo?.trim() || null,
       tipo_licitacao:    formOp.tipo_licitacao  || 'ordinaria',
@@ -1966,6 +1970,10 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       ctrl_data_entrada:          limpar(formOp.ctrl_data_entrada),
       ctrl_data_saida:            limpar(formOp.ctrl_data_saida),
       ctrl_prazo_garantia:        limpar(formOp.ctrl_prazo_garantia) || '12 MESES',
+    });
+    const p = {
+      ...soOQueMudou(montarPayload(formOp), montarPayload(formOpFromOp(modalAbrir))),
+      ...(mexeuNoPv ? { numero_pv: numeroPvFinal } : {}),
     };
     // OBS: crm_historico já é preenchido automaticamente por trigger (tg_crm_audit_estagio)
     // sempre que estagio_id muda, então nenhum insert manual é necessário aqui.
@@ -1979,7 +1987,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       oldRow: modalAbrir, newRow: p, user: currentUser,
       formatters: { estagio_id: (v) => getEst(v)?.nome || '—' },
     });
-    await avisarParticipantesDoCard(modalAbrir.id, modalAbrir, formOp, p.titulo);
+    setModalAbrir(aberto => aberto ? ({ ...aberto, ...p }) as typeof aberto : aberto);   // o próximo salvar compara com o que acabou de ir
+    await avisarParticipantesDoCard(modalAbrir.id, modalAbrir, formOp, formOp.titulo?.trim() || null);
     let oplCriada: string|null = null;
     let avisoOp: { tom: 'atencao'|'erro'; texto: string }|null = null;
     let faltamOp: string[] = [];
@@ -3602,9 +3611,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           const falhasEntrega: string[] = [];
           const semHistoricoEntrega: string[] = [];
           for (const o of modalEntregaLote) {
-            const { error: errEntrega } = await supabase.from('oples').update({
+            const { error: errEntrega } = await gravarOPSeNaEtapa(o, {
               status_geral: 'Faturado', cliente_recebeu_nome: nomeRecebeuLote.trim(), data_entrega: agora,
-            }).eq('id', o.id);
+            });
             if (errEntrega) { falhasEntrega.push(`${o.opl}: ${errEntrega.message}`); continue; }
             const { error: errLogEntrega } = await supabase.from('logs_movimentacao_opl').insert([{
               opl_id: o.id, numero_opl: o.opl, setor: 'Comercial',
@@ -3710,7 +3719,6 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   </thead>
                   <tbody>
                     {(() => {
-                      const baseOplDe = (opl: string | null | undefined) => (opl || '').replace(/\/\d+$/, '');
                       const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
                       const semDado = (v: unknown) => !v || !String(v).trim();
                       const hoje = hojeISO();
@@ -3968,7 +3976,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             })()}
 
             {resumoLoteBase && (() => {
-              const irmaosDoLote = (resumoLoteCompleto && resumoLoteCompleto.length) ? resumoLoteCompleto : oplsEmAberto.filter((o) => (o.opl || '').replace(/\/\d+$/, '') === resumoLoteBase);
+              const irmaosDoLote = (resumoLoteCompleto && resumoLoteCompleto.length) ? resumoLoteCompleto : oplsEmAberto.filter((o) => baseOplDe(o.opl) === resumoLoteBase);
               if (irmaosDoLote.length === 0) return null;
               const maisParadaLote = irmaosDoLote.map((o) => desdeOpls[o.id]).filter(Boolean).sort((a, b) => new Date(a!.data).getTime() - new Date(b!.data).getTime())[0];
               return (
@@ -4784,7 +4792,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   {modalAbrir.orgao && <div className="acn-fraco">{modalAbrir.orgao}</div>}
                   {oplsDoCard.length > 0 && (() => {
                     const primeira = oplsDoCard[0];
-                    const base = String(primeira.opl || '').replace(/\/\d+$/, '');
+                    const base = baseOplDe(primeira.opl);
                     return (
                       <Botao pequeno icone={mdiWrenchOutline} className="acn-crm-ab-ir-op" onClick={() => setOplDoCardAberta(primeira)}
                         title={oplsDoCard.length > 1 ? `Abre a 1ª unidade — no detalhe há o "Resumo do lote" com as ${oplsDoCard.length}` : 'Abrir o detalhe da OP gerada por este PV'}>
@@ -5234,7 +5242,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         onClick={e => { if (e.target===e.currentTarget) setModalLote(null); }}>
         <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-lote" role="dialog" aria-label="Lançar chassi, placa e CNPJ do lote">
           <div className="acn-modal-cab">
-            <span className="modal-title"><Icone path={mdiCar} size={18} />Lançar Chassi/Placa/CNPJ — Lote {modalLote[0]?.opl.replace(/\/\d+$/, '')}</span>
+            <span className="modal-title"><Icone path={mdiCar} size={18} />Lançar Chassi/Placa/CNPJ — Lote {baseOplDe(modalLote[0]?.opl)}</span>
           </div>
           <div className="acn-modal-corpo acn-form-cheio">
             <div className="acn-ajuda">

@@ -1,5 +1,6 @@
 // A leitura da conferência ao liberar a produção (5.1): a viagem da OP externa e os serviços de terceiro da OP que tem a marca. Só lê; o que não se lê é dito.
-import { bancoViagens, bancoTerceiros } from './banco';
+import { bancoViagens } from './banco';
+import { lerOpsComServicoPedido } from './TerceiroSemPedidoDados';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { fluxoEfetivo } from './FluxoEntrega';
 import type { OpDaConferencia } from './ConferenciaDaProducao';
@@ -21,9 +22,10 @@ export async function lerFatosDaConferencia(ops: readonly OpDaConferencia[]): Pr
   }
   const marcadas = ops.filter((o) => o.servico_terceiro).map((o) => String(o.id));
   if (marcadas.length) {
-    const { data, error } = await bancoTerceiros.from('terceiros_servicos').select('ligacao_id,status').eq('ligacao_tipo', 'op').in('ligacao_id', marcadas);
-    if (error) { fatos.lerServicos = false; fatos.naoConferido.push(`os serviços de terceiro (${explicarErroDoBanco(error)})`); }
-    else (data || []).forEach((s) => { if (s.status !== 'cancelado' && s.ligacao_id) fatos.comServicoPedido.add(String(s.ligacao_id)); });
+    // 5.5 (23/12/2026): a mesma leitura do selo "Terceiro sem pedido" da triagem (TerceiroSemPedidoDados.ts): uma fonte só para "esta OP já tem serviço pedido"
+    const r = await lerOpsComServicoPedido(marcadas);
+    if (r.erro || !r.comPedido) { fatos.lerServicos = false; fatos.naoConferido.push(`os serviços de terceiro (${r.erro || 'não li'})`); }
+    else fatos.comServicoPedido = r.comPedido;
   }
   return fatos;
 }

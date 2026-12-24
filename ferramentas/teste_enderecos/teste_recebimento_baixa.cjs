@@ -5,7 +5,7 @@
 // Mesmo método dos outros testes: conta ZZTESTE, TODA gravação bloqueada (as respostas das gravações são de mentira); os pedidos, o cadastro de fornecedores, os
 // comprovantes e a marca de série são INVENTADOS, o resto vem do banco real só para leitura.
 // Rodar com o servidor de desenvolvimento DESTA pasta de pé:  BASE=http://localhost:5173/ACN/ NODE_PATH=<node_modules com puppeteer-core> node teste_recebimento_baixa.cjs
-const { abrir, espera, esperarSistema, BASE, USUARIO_ADMIN } = require('./lib_enderecos.cjs');
+const { responderEntradaNoEstoque, abrir, espera, esperarSistema, BASE, USUARIO_ADMIN } = require('./lib_enderecos.cjs');
 let falhas = 0, total = 0;
 const confere = (nome, cond, detalhe) => { total++; if (cond) console.log('ok     ' + nome); else { falhas++; console.log('FALHA  ' + nome + (detalhe ? '   >> ' + detalhe : '')); } };
 
@@ -210,6 +210,7 @@ const camposDoRegistro = (page) => page.evaluate(() => {
     confere('B5: com as três, o aviso some', !(await page.$('[data-aviso-serie]')));
     await digitarNoCampo(page, '.modal-box input[placeholder="Ex: SN12345, SN12346..."]', 'SN-GERAL');
     await foto(page, 'b5-serie');
+    await responderEntradaNoEstoque(page);
     await clicarNaJanela(page, 'Confirmar Recebimento');
     await esperarGravacao(gravacoes, 'logistica_manifestos', 'POST');
     const man5 = corpos(gravacoes, 'logistica_manifestos', 'POST')[0] || {};
@@ -225,6 +226,7 @@ const camposDoRegistro = (page) => page.evaluate(() => {
     await digitarNoCampo(page, '.modal-box input[placeholder="Ex: 004821"]', '8801');
     await page.evaluate(() => { const b = [...document.querySelectorAll('.modal-box .acn-chips button')].find(x => x.innerText.trim() === 'Chegou parte, o resto vem depois'); b?.click(); });
     await espera(400);
+    await responderEntradaNoEstoque(page);
     await clicarNaJanela(page, 'Registrar lote parcial');
     await esperarGravacao(gravacoes, 'logistica_manifestos', 'POST');
     const man5b = corpos(gravacoes, 'logistica_manifestos', 'POST')[0] || {};

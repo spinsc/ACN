@@ -30,6 +30,7 @@ import { lerPaginado } from './LerPaginado';
 import { normalizarBusca } from './SearchUtils';
 import { perguntasEmOrdemDeArvore } from './PerguntasEmArvore';
 import type { UsuarioLogado } from './UsuarioLogado';
+import { anotarMudanca } from './EstruturaAviso';   // PCP D12
 
 const num = (v: unknown) => { const n = Number(String(v ?? '').replace(',', '.')); return Number.isFinite(n) ? n : 0; };
 
@@ -479,6 +480,9 @@ export async function registrarNaEstrutura(currentUser: UsuarioLogado, { entidad
   entidade: string; id: string; acao: 'CREATE' | 'UPDATE' | 'DELETE'; descricao: string; antes?: ItemE | null; depois?: ItemE | null; formatadores?: ItemE; detalhes?: ItemE;
 }) {
   // PCP 3.4: toda mudança passa por aqui; a tela confere quais OPs ficaram com a lista desatualizada
+  // PCP D12 (16/12/2026): a mudança de quem é do PCP vai para a fila do aviso à Engenharia (a tela de estruturas manda UM aviso depois de um tempo sem mexer, ou ao sair da tela).
+  // Anota ANTES de disparar o evento: quem ouve o evento agenda o aviso só se a fila já tem a mudança (uma mudança sozinha também tem de sair).
+  anotarMudanca(currentUser, descricao);
   if (typeof window !== 'undefined') window.dispatchEvent(new Event(EVENTO_ESTRUTURA_MUDOU));
   try {
     await logChange({

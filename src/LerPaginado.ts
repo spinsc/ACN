@@ -5,6 +5,12 @@
 // e deve pôr um desempate estável na ordem (ex.: .order('id')), senão uma linha pode aparecer em dois blocos ou em nenhum.
 import type { Livre } from './LivreTipos';
 
+/** O mesmo, no formato `{ data, error }` das leituras do banco, para trocar uma leitura sem mudar o tratamento de erro dela. */
+export async function lerTudo<T>(montar: () => { range: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }> }): Promise<{ data: T[] | null; error: { message: string } | null }> {
+  try { return { data: await lerPaginado<T>(montar), error: null }; }
+  catch (e) { return { data: null, error: { message: (e as { message?: string })?.message || 'falha na leitura' } }; }
+}
+
 export async function lerPaginado<T = Livre>(montar: () => { range: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }> }): Promise<T[]> {
   const saida: T[] = [];
   for (let de = 0; ; de += 1000) {

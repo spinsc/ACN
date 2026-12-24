@@ -1,4 +1,7 @@
 import { bancoEngenharia as supabase } from './banco';
+import { ehEnvioDiretoDoTipo } from './EnvioDireto';
+import { baseOplDe } from './BaseDoLote';
+import { gravarOPSeNaEtapa } from './GravarSeNaEtapa';
 import { barradaPorPausa } from './PausaDaOp';
 import { intervaloVisivel } from './IntervaloVisivel';
 import ResumoLoteOpl, { lotePedidoIgual } from './ResumoLoteOpl';
@@ -136,6 +139,8 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
       const pend = window.__acnDeepLink;
       // 12/11/2026: menção na área livre de uma demanda do Desenvolvimento — só garante a sub-aba; quem abre a demanda e limpa o pedido é a própria sub-aba
       if (pend?.contexto === 'desenvolvimento') { setAbaEng('desenvolvimento'); return; }
+      // PCP D12: a Menção de "o PCP mudou a estrutura" abre Estruturas já no veículo (sem veículo na Menção, só a aba)
+      if (pend?.contexto === 'estrutura') { window.__acnDeepLink = null; setEstruturaInicial(pend.contextoId ? { veiculo_id: pend.contextoId } : null); setAbaEng('estruturas'); return; }
       if (!pend || pend.contexto !== 'hora_extra') return;
       window.__acnDeepLink = null;
       setHorasAbaInicial('extras');
@@ -270,7 +275,9 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   const addObsAcompanhamento = async () => {
     if (!novaObsAcomp.trim()) return;
     const os = modalObsAcomp!;
-    const logs = Array.isArray(os.logs_acompanhamento_eng) ? [...os.logs_acompanhamento_eng] : [];
+    const { data: atual, error: erroLer } = await supabase.from('sac_ordens_servico').select('logs_acompanhamento_eng').eq('id', os.id).single();
+    if (erroLer) { alert('Não foi possível salvar a observação: ' + erroLer.message); return; }
+    const logs = Array.isArray(atual.logs_acompanhamento_eng) ? [...atual.logs_acompanhamento_eng] : [];
     logs.push({ texto: novaObsAcomp, usuario: currentUser?.nome || currentUser?.email, hora: new Date().toISOString() });
     const { error } = await supabase.from('sac_ordens_servico').update({ logs_acompanhamento_eng: logs }).eq('id', os.id);
     if (error) { alert('Não foi possível salvar a observação: ' + error.message); return; }   // 7.51: seguia como se tivesse salvo
@@ -290,12 +297,12 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     const opl = modalIniciar!;
     if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
-    const { error: erroIni } = await supabase.from('oples').update({
+    const { error: erroIni } = await gravarOPSeNaEtapa(opl, {
       status_geral: 'Em Analise Engenharia',
       responsavel_engenharia: responsavelEng,
       data_inicio_engenharia: agora,
       pausado: false, data_pausa: null, tempo_pausado_horas: 0,
-    }).eq('id', opl.id);
+    });
     // 7.51: gravação recusada seguia como se a análise tivesse começado (janela fechada, demanda de desenvolvimento aberta)
     if (erroIni) { alert(`Não foi possível iniciar a análise da OP ${opl.opl}: ${erroIni.message}`); return; }
     logChange({ module: 'engenharia', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
@@ -320,7 +327,9 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   const addObs = async () => {
     if (!novaObs.trim()) return;
     const opl = modalObs!;
-    const logs = opl.logs_engenharia || [];
+    const { data: atual, error: erroLer } = await supabase.from('oples').select('logs_engenharia').eq('id', opl.id).single();
+    if (erroLer) { alert('Não foi possível salvar a observação: ' + erroLer.message); return; }
+    const logs = Array.isArray(atual.logs_engenharia) ? [...atual.logs_engenharia] : [];
     logs.push({ texto: novaObs, usuario: currentUser?.nome, hora: new Date().toISOString() });
     const { error } = await supabase.from('oples').update({ logs_engenharia: logs }).eq('id', opl.id);
     if (error) { alert('Não foi possível salvar a observação: ' + error.message); return; }   // 7.51
@@ -372,7 +381,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     const inicio = opl.data_inicio_engenharia ? new Date(opl.data_inicio_engenharia) : null;
     const tempo = inicio ? Math.max(0, horasUteis(inicio, new Date()) - (Number(opl.tempo_pausado_horas) || 0)) : null;
     const { fotos, erro: erroFoto } = await fotografarEstrutura([opl]);   // PCP 3.4: o que a estrutura pede agora, junto da lista
-    const { error: erroBom } = await supabase.from('oples').update({
+    const { error: erroBom } = await gravarOPSeNaEtapa(opl, {
       status_geral: 'Em Espera PCP',
       status_bom: 'BOM Liberado',
       obs_liberacao_bom: obsBom,
@@ -382,7 +391,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
       usuario_liberacao_bom: currentUser?.nome || null, bom_liberada_em: agora,   // 15/12/2026 (PCP 1.7)
       tempo_engenharia_horas: tempo,
       pausado: false, data_pausa: null, tempo_pausado_horas: 0,
-    }).eq('id', opl.id);
+    });
     // 7.51: a gravação recusada seguia como se a BOM tivesse sido liberada: aviso ao PCP no WhatsApp, demandas de fabricação abertas e
     // a janela fechada com a OP ainda na Engenharia. Agora para aqui e a janela fica aberta com a BOM digitada.
     if (erroBom) { alert(`Não foi possível liberar a BOM da OP ${opl.opl}: ${erroBom.message}`); return; }
@@ -447,7 +456,6 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   // Número base de uma OP desmembrada: "A1419.2607/02" -> "A1419.2607".
   // A unidade "01" fica sem sufixo (não renomeada, ver CrmTab/NovaOpOsModal),
   // então o próprio número original também serve de base do grupo.
-  const baseOplDe = (opl: string | null | undefined) => (opl || '').replace(/\/\d+$/, '');
   const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
 
   const abrirBomLote = (opl: Opl) => {
@@ -479,11 +487,11 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
       // 7.51: para na primeira que não grava e diz até onde foi (antes seguia para as outras e gravava o histórico de todas)
       const iniciadas = [];
       for (const opl of pendentes) {
-        const { error } = await supabase.from('oples').update({
+        const { error } = await gravarOPSeNaEtapa(opl, {
           status_geral: 'Em Analise Engenharia',
           responsavel_engenharia: currentUser?.nome,
           data_inicio_engenharia: agora,
-        }).eq('id', opl.id);
+        });
         if (error) {
           alert(`Não foi possível iniciar a OP ${opl.opl}: ${error.message}\n\nO lote parou aqui: ${iniciadas.length} unidade(s) foram iniciadas e as demais continuam como estavam.`);
           break;
@@ -513,15 +521,16 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     setLiberandoLote(true);
     const agora = new Date().toISOString();
     const recadosDiferentes = recadoInicial(irmaos).diferentes;   // com recados diferentes, em branco mantém o de cada uma
+    const liberadas: Opl[] = [];
+    let parou = false;
     try {
       // 7.51: para na primeira OP que não grava; histórico, WhatsApp e demandas de fabricação só valem para as que gravaram
-      const liberadas = [];
       const { fotos, erro: erroFoto } = await fotografarEstrutura(selecionados);   // PCP 3.4
       if (erroFoto) alert(`Não foi possível ler a estrutura do carro (${erroFoto}): a BOM será liberada, mas se a estrutura mudar estas OPs não serão avisadas.`);
       for (const opl of selecionados) {
         const inicio = opl.data_inicio_engenharia ? new Date(opl.data_inicio_engenharia) : null;
         const tempo = inicio ? Math.max(0, horasUteis(inicio, new Date()) - (Number(opl.tempo_pausado_horas) || 0)) : 0;
-        const { error: erroLib } = await supabase.from('oples').update({
+        const { error: erroLib } = await gravarOPSeNaEtapa(opl, {
           status_geral: 'Em Espera PCP',
           status_bom: 'BOM Liberado',
           obs_liberacao_bom: recadoParaGravar(obsBomLote, recadosDiferentes, opl),
@@ -533,9 +542,10 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
           responsavel_engenharia: opl.responsavel_engenharia || currentUser?.nome,
           data_inicio_engenharia: opl.data_inicio_engenharia || agora,
           pausado: false, data_pausa: null, tempo_pausado_horas: 0,
-        }).eq('id', opl.id);
+        });
         if (erroLib) {
           alert(`Não foi possível liberar a BOM da OP ${opl.opl}: ${erroLib.message}\n\nO lote parou aqui: ${liberadas.length} unidade(s) foram liberadas e as demais continuam na Engenharia.`);
+          parou = true;
           break;
         }
         liberadas.push(opl);
@@ -554,7 +564,9 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
       }
     } finally {
       setLiberandoLote(false);
-      setModalBomLote(null); setObsBomLote(''); setSelecionadosLote({}); setFabBomLote(fabricacaoVazia());
+      // parou numa OP: a janela fica com o que foi digitado (só as já liberadas saem da marcação) para a pessoa desmarcar a que mudou e repetir
+      if (parou) setSelecionadosLote(marcadas => ({ ...marcadas, ...Object.fromEntries(liberadas.map(o => [o.id, false])) }));
+      else { setModalBomLote(null); setObsBomLote(''); setSelecionadosLote({}); setFabBomLote(fabricacaoVazia()); }
       fetchAll();
     }
   };
@@ -563,10 +575,10 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
     const opl = modalDevolver!;
     if (await barradaPorPausa([opl])) return;
     const agora = new Date().toISOString();
-    const { error: erroDev } = await supabase.from('oples').update({
+    const { error: erroDev } = await gravarOPSeNaEtapa(opl, {
       status_geral: 'Devolvida Comercial',
       obs_devolucao: obsDevolver,
-    }).eq('id', opl.id);
+    });
     // 7.51: gravação recusada seguia como se a OP tivesse voltado ao Comercial (WhatsApp enviado, janela fechada)
     if (erroDev) { alert(`Não foi possível devolver a OP ${opl.opl}: ${erroDev.message}`); return; }
     await supabase.from('logs_movimentacao_opl').insert([{
@@ -583,8 +595,7 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   const fmtDia = (d: unknown) => diaBR(d);
   const fmtH = (h: unknown) => h ? `${Number(h).toFixed(1)}h` : '—';
 
-  const TIPOS_ENVIO_DIRETO = ['Envio de Material para Terceiro','Envio de Produto Vendido','Demanda Direta para Engenharia'];
-  const isEnvioDireto = (o: Opl) => o.item_envio === true || TIPOS_ENVIO_DIRETO.some(t => (o.tipo_projeto||'').includes(t));
+  const isEnvioDireto = (o: Opl) => ehEnvioDiretoDoTipo(o);   // 23/12/2026 (PLANO_PCP 7.2): o critério mora em EnvioDireto.ts
 
 
   // Etapa 12e13 (06/10/2026): a tela inteira no molde do guia (abas, tabela, selos, botões, janelas). Nenhum campo, texto, consulta,
@@ -768,8 +779,8 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
                             {emAndamento && (
                               <>
                                 <BotaoPausar pausado={o.pausado}
-                                  onPausar={()=>pausarOpl(supabase,o).then(() => fetchAll())}
-                                  onRetomar={()=>retomarOpl(supabase,o).then(() => fetchAll())} />
+                                  onPausar={()=>pausarOpl(supabase,o).then((r) => { if (r) alert(r); fetchAll(); })}
+                                  onRetomar={()=>retomarOpl(supabase,o).then((r) => { if (r) alert(r); fetchAll(); })} />
                                 <Botao variante="primario" pequeno onClick={()=>abrirLiberarBom(o)}>
                                   LIBERAR BOM
                                 </Botao>

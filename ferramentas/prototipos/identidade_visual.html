@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Protótipo: Sinal Verde sóbrio</title>
+<style>
+  :root { --grafite:#16262E; --acao:#0E7068; --fundo:#F3F5F7; --quadro:#fff; --tinta:#17212B; --apagado:#5D6A78; --linha:#DEE4EA;
+          --ok:#1B7F43; --ok-s:#e6f4ea; --atencao:#9A5708; --atencao-s:#fcf1df; --alerta:#B9302A; --alerta-s:#fbe9e7; --info:#245FB8; --info-s:#e7effa; }
+  * { box-sizing:border-box; margin:0; }
+  body { font:13px/1.45 "IBM Plex Sans", "Segoe UI", sans-serif; background:var(--fundo); color:var(--tinta); }
+  .faixa-nota { background:#fff; border-bottom:1px solid var(--linha); padding:10px 20px; color:var(--apagado); }
+  header { background:var(--grafite); color:#fff; display:flex; align-items:center; gap:14px; padding:10px 20px; flex-wrap:wrap; }
+  .marca { display:flex; align-items:center; gap:9px; font-weight:700; font-size:16px; letter-spacing:.02em; }
+  .semaforo { display:flex; flex-direction:column; gap:2px; background:#0c171d; padding:3px; border-radius:6px; }
+  .semaforo i { width:6px; height:6px; border-radius:50%; display:block; }
+  .marca small { font-weight:500; opacity:.7; font-size:12px; }
+  .caminho { opacity:.75; }
+  .caminho b { color:#fff; opacity:1; }
+  .busca { margin-left:auto; background:#ffffff14; border:1px solid #ffffff26; border-radius:6px; padding:6px 12px; min-width:220px; color:#ffffffb0; }
+  .setor { height:3px; background:var(--c, #475569); }
+  main { max-width:1180px; margin:0 auto; padding:18px 20px 60px; }
+  .cab { display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+  h1 { font-size:20px; }
+  h2 { font-size:16px; margin:32px 0 10px; }
+  button { font:inherit; font-weight:600; border-radius:6px; border:1px solid var(--linha); background:#fff; color:var(--tinta); padding:8px 14px; cursor:pointer; min-height:34px; }
+  button.principal { background:var(--acao); border-color:var(--acao); color:#fff; }
+  .acoes { display:flex; gap:8px; }
+  details { color:var(--apagado); margin-bottom:12px; }
+  summary { cursor:pointer; }
+  .numeros { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:10px; margin-bottom:12px; }
+  .num { background:var(--quadro); border:1px solid var(--linha); border-radius:8px; padding:10px 12px; text-align:left; }
+  .num span { display:block; color:var(--apagado); font-size:12px; font-weight:500; }
+  .num b { font-size:26px; font-variant-numeric:tabular-nums; display:block; line-height:1.2; }
+  .num.alerta b { color:var(--alerta); }
+  .num.ligado { border-color:var(--acao); box-shadow:0 0 0 1px var(--acao) inset; }
+  .filtros { display:flex; gap:8px; flex-wrap:wrap; margin-bottom:8px; }
+  .filtros input, .filtros select { font:inherit; padding:7px 10px; border:1px solid var(--linha); border-radius:6px; background:#fff; min-height:34px; }
+  .filtros input { flex:1; min-width:200px; }
+  .quadro { background:var(--quadro); border:1px solid var(--linha); border-radius:8px; overflow:auto; }
+  table { width:100%; border-collapse:collapse; min-width:720px; }
+  th { text-align:left; font-size:12px; color:var(--apagado); font-weight:600; padding:9px 12px; border-bottom:1px solid var(--linha); }
+  td { padding:10px 12px; border-bottom:1px solid #edf1f4; }
+  td.v { text-align:right; font-variant-numeric:tabular-nums; font-weight:600; }
+  tr.vencido td:first-child { box-shadow:inset 3px 0 0 var(--alerta); }
+  .selo { display:inline-block; border-radius:99px; padding:2px 9px; font-size:12px; font-weight:600; }
+  .s-alerta { background:var(--alerta-s); color:var(--alerta); } .s-atencao { background:var(--atencao-s); color:var(--atencao); }
+  .s-info { background:var(--info-s); color:var(--info); } .s-ok { background:var(--ok-s); color:var(--ok); }
+  .lado { display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:14px; align-items:start; }
+  .cartao { background:var(--quadro); border:1px solid var(--linha); border-radius:8px; padding:12px; display:grid; gap:6px; }
+  .linha { display:flex; justify-content:space-between; gap:8px; align-items:center; }
+  .apagado { color:var(--apagado); }
+  .entrada { background:var(--grafite); border-radius:12px; padding:26px; display:grid; place-items:center; }
+  .entrada form { background:#fff; border-radius:12px; padding:20px; width:100%; max-width:300px; display:grid; gap:10px; }
+  .entrada input { font:inherit; padding:9px 10px; border:1px solid var(--linha); border-radius:6px; }
+  .setores { display:flex; flex-wrap:wrap; gap:8px; }
+  .setores span { background:#fff; border:1px solid var(--linha); border-left:4px solid var(--c); border-radius:6px; padding:7px 12px; font-weight:600; }
+  @media (max-width:760px) { .numeros { grid-template-columns:repeat(2,minmax(0,1fr)); } .busca { display:none; } }
+</style>
+</head>
+<body>
+<p class="faixa-nota"><b>Protótipo para aprovar.</b> Dados inventados; nada no sistema mudou. A ideia: grafite para a marca, verde-petróleo só nos botões, uma cor fixa por setor e a tabela aparecendo sem rolar.</p>
+
+<header>
+  <span class="marca">
+    <span class="semaforo" aria-hidden="true"><i style="background:#e5484d"></i><i style="background:#f5a524"></i><i style="background:#30a46c"></i></span>
+    ACN <small>Sinal Verde</small>
+  </span>
+  <span class="caminho">Financeiro › <b>Contas a pagar</b></span>
+  <span class="busca">Buscar OP, OS, cliente…</span>
+</header>
+<div class="setor"></div>
+
+<main>
+  <div class="cab">
+    <h1>Contas a pagar</h1>
+    <div class="acoes"><button>Contas fixas</button><button class="principal">Lançar conta a pagar</button></div>
+  </div>
+  <details><summary>Como funciona</summary><p>Os títulos nascem das notas de entrada, dos fretes, das verbas de viagem e das contas lançadas. Programe, aprove e dê baixa.</p></details>
+
+  <div class="numeros">
+    <button class="num alerta ligado"><span>Vencidos</span><b>3</b>R$ 4.210,00</button>
+    <button class="num"><span>Vencem hoje</span><b>1</b>R$ 890,00</button>
+    <button class="num"><span>Próximos 7 dias</span><b>12</b>R$ 38.450,00</button>
+    <button class="num"><span>A aprovar</span><b>5</b>R$ 11.300,00</button>
+    <button class="num"><span>Travados</span><b>1</b>R$ 2.100,00</button>
+  </div>
+
+  <div class="filtros">
+    <input placeholder="Buscar por fornecedor, nota ou número" aria-label="Buscar">
+    <select aria-label="Empresa"><option>Todas as empresas</option><option>ACN</option><option>DETECH</option></select>
+    <select aria-label="Origem"><option>Todas as origens</option><option>Notas de entrada</option></select>
+    <button>Mais filtros</button>
+  </div>
+
+  <div class="quadro"><table>
+    <thead><tr><th>Título</th><th>Fornecedor</th><th>Empresa</th><th>Vencimento</th><th>Situação</th><th style="text-align:right">Valor</th></tr></thead>
+    <tbody>
+      <tr class="vencido"><td>TP-09001</td><td>Fornecedor Exemplo Um</td><td>ACN</td><td>18/12</td><td><span class="selo s-alerta">Vencido há 5 dias</span></td><td class="v">R$ 2.110,00</td></tr>
+      <tr class="vencido"><td>TP-09002</td><td>Transportadora Exemplo</td><td>DETECH</td><td>21/12</td><td><span class="selo s-alerta">Vencido há 2 dias</span></td><td class="v">R$ 1.300,00</td></tr>
+      <tr><td>TP-09003</td><td>Metalúrgica Exemplo</td><td>ACN</td><td>23/12</td><td><span class="selo s-atencao">Vence hoje</span></td><td class="v">R$ 890,00</td></tr>
+      <tr><td>TP-09004</td><td>Elétrica Exemplo</td><td>DETECH</td><td>28/12</td><td><span class="selo s-info">A aprovar</span></td><td class="v">R$ 6.400,00</td></tr>
+      <tr><td>TP-09005</td><td>Vidros Exemplo</td><td>ACN</td><td>30/12</td><td><span class="selo s-ok">Aprovado</span></td><td class="v">R$ 3.075,50</td></tr>
+    </tbody>
+  </table></div>
+
+  <h2>Cartão de quadro enxuto e tela de entrada</h2>
+  <div class="lado">
+    <div class="cartao">
+      <div class="linha"><b>OS-9001/2026</b><span class="selo s-alerta">Parada há 9 dias</span></div>
+      <div>Prefeitura Exemplo · Viatura 12</div>
+      <div class="apagado">Aguarda: cliente aprovar o orçamento</div>
+      <div class="linha"><button class="principal">Registrar aprovação</button><button aria-label="Mais ações">⋯</button></div>
+    </div>
+    <div class="entrada"><form onsubmit="return false">
+      <span class="marca" style="color:var(--grafite)"><span class="semaforo" aria-hidden="true"><i style="background:#e5484d"></i><i style="background:#f5a524"></i><i style="background:#30a46c"></i></span> ACN <small>Sinal Verde</small></span>
+      <input placeholder="E-mail" aria-label="E-mail"><input placeholder="Senha" type="password" aria-label="Senha"><button class="principal">Entrar</button>
+    </form></div>
+  </div>
+
+  <h2>Uma cor por setor, sem verde, âmbar ou vermelho (que ficam para "deu certo", "atenção" e "alerta")</h2>
+  <div class="setores">
+    <span style="--c:#3B5BDB">Comercial</span><span style="--c:#6D28D9">Engenharia</span><span style="--c:#0E7490">PCP</span><span style="--c:#7A4A21">Almoxarifado</span>
+    <span style="--c:#9D174D">Adaptação</span><span style="--c:#4338CA">Telecom</span><span style="--c:#475569">Demais</span>
+  </div>
+</main>
+</body>
+</html>

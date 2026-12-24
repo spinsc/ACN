@@ -11,8 +11,10 @@ const base = { faturamento_empresa: 'ACN', quantidade: 1, tipo_projeto: 'Adapta�
   data_chegada_pcp: '2026-12-14T12:00:00Z', data_entrada: '2026-12-14T12:00:00Z', data_prevista_entrega: '2027-01-15', almox_horas_na_fila: 0, status_bom: 'BOM Liberado', bom_itens: [], itens_vendidos: [] };
 const op = (n, extra) => ({ ...base, id: uuid(n), opl: 'ZZ' + n, opl_norm: 'zz' + n, cliente_nome: 'ZZ Cliente ' + n, ...extra });
 const CHEGOU = { veiculo_chegou_em: '2026-12-15T13:00:00Z' };
+// a previsão do carro é sempre 10 dias à frente de hoje (data fixa envelhecia: em 23/12/2026 a previsão de 20/12 já era passada e o texto virava "previsto e não chegou")
+const _p = new Date(Date.now() + 10 * 86400000); const PREV_ISO = _p.getFullYear() + '-' + String(_p.getMonth() + 1).padStart(2, '0') + '-' + String(_p.getDate()).padStart(2, '0'); const PREV_DDMM = PREV_ISO.slice(8, 10) + '/' + PREV_ISO.slice(5, 7);
 const TODAS = [
-  op(71, { data_chegada_veiculo: '2026-12-20' }),                                                       // carro não registrado
+  op(71, { data_chegada_veiculo: PREV_ISO }),                                                       // carro não registrado
   op(72, CHEGOU),                                                                                        // tudo certo
   op(73, { fluxo_entrega: 'adaptacao_externa' }),                                                       // viagem em aprovação
   op(74, { ...CHEGOU, servico_terceiro: true }),                                                        // terceiro marcado sem pedido
@@ -55,7 +57,7 @@ const patches = (g) => g.filter((x) => /\/rest\/v1\/oples\?/.test(x.url) && x.me
 
   await abrirPcp();
   console.log('\n1) a linha (a coluna do veículo, da Onda 1, já diz a chegada)');
-  confere('a coluna do veículo diz a previsão e a chegada', /Carro chega em 20\/12/.test(await page.evaluate(`${linha('ZZ71')}?.innerText || ''`)) && /Carro chegou em 15\/12/.test(await page.evaluate(`${linha('ZZ72')}?.innerText || ''`)));
+  confere('a coluna do veículo diz a previsão e a chegada', new RegExp('Carro chega em ' + PREV_DDMM).test(await page.evaluate(`${linha('ZZ71')}?.innerText || ''`)) && /Carro chegou em 15\/12/.test(await page.evaluate(`${linha('ZZ72')}?.innerText || ''`)));
 
   console.log('\n2) só avisa');
   let n = patches(gravacoes).length;
@@ -98,7 +100,7 @@ const patches = (g) => g.filter((x) => /\/rest\/v1\/oples\?/.test(x.url) && x.me
   await page.goto(BASE + '#/producao', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page);
   await page.waitForFunction(() => [...document.querySelectorAll('table tbody tr')].some((x) => x.innerText.includes('ZZ71')), { timeout: 30000 }); await espera(1500);
   const textoProd = (o) => page.evaluate((x) => [...document.querySelectorAll('table tbody tr')].find((r) => r.innerText.includes(x))?.innerText || '', o);
-  confere('carro previsto aparece na Produção', /Carro chega em 20\/12|Carro previsto para 20\/12/.test(await textoProd('ZZ71')), await textoProd('ZZ71'));
+  confere('carro previsto aparece na Produção', new RegExp('Carro chega em ' + PREV_DDMM + '|Carro previsto para ' + PREV_DDMM).test(await textoProd('ZZ71')), await textoProd('ZZ71'));
   confere('e o que já chegou', /Carro chegou em 15\/12/.test(await textoProd('ZZ72')), await textoProd('ZZ72'));
   if (pasta) await page.screenshot({ path: path.join(pasta, 'liberar_3_producao.png') });
 

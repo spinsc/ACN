@@ -424,7 +424,20 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
   const [centrosDet, setCentrosDet] = useState<Livre[]>([]);
   useEffect(() => { if (camposSetor.centroCusto) fetchCentrosCusto().then(setCentrosDet); }, [camposSetor.centroCusto]);
   // 7.x (16/10/2026): toda gravação da demanda confere a resposta do banco; se recusou, avisa o motivo e quem chamou NÃO segue como se tivesse dado certo
+  // 23/12/2026: o histórico é uma lista só; junta-se o que é novo à lista DE AGORA, senão o comentário de outra pessoa sumia
+  const juntarInformacoes = async (lista: unknown[]): Promise<unknown[] | null> => {
+    const { data, error } = await supabase.from('demandas_avulsas').select('informacoes').eq('id', d.id).single();
+    if (error) { alert('Não foi possível ler o histórico da demanda: ' + error.message); return null; }
+    const agora: unknown[] = Array.isArray(data.informacoes) ? data.informacoes : [];
+    const tinha = new Set([...(d.informacoes || []), ...agora].map((i: unknown) => JSON.stringify(i)));
+    return [...agora, ...lista.filter((i) => !tinha.has(JSON.stringify(i)))];
+  };
   const gravarDemanda = async (campos: Livre, oQue: string): Promise<boolean> => {
+    if (campos.informacoes) {
+      const juntas = await juntarInformacoes(campos.informacoes);
+      if (!juntas) return false;
+      campos = { ...campos, informacoes: juntas };
+    }
     const { error } = await supabase.from('demandas_avulsas').update(campos as DemandaAvulsaUpd).eq('id', d.id);
     if (error) { alert(`Não foi possível ${oQue}: ${error.message}`); return false; }
     return true;
@@ -526,6 +539,8 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
     const agora = new Date().toISOString();
     const info = [...(d.informacoes || []), { tipo: 'reabertura', usuario: currentUser?.nome || '', data: agora,
       texto: `Reaberta (${d.status} → ${reabrirForm.status}) — Motivo: ${reabrirForm.motivo.trim()}` }];
+    const juntas = await juntarInformacoes(info);
+    if (!juntas) { setSalvando(false); return; }
     const { error } = await supabase.from('demandas_avulsas').update({
       status: reabrirForm.status, data_fim: null,
       // pausa e horas úteis: reaberta guarda o que foi trabalhado (decidido com o usuário em 22/10/2026; antes, como Pendente, o tempo zerava) e fica PAUSADA até alguém retomar; como Pendente o início volta a ficar em branco,
@@ -533,7 +548,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
       trechos: fecharTrecho(d, new Date(d.data_fim || d.cancelada_em || agora)),
       ...(reabrirForm.status === 'Pendente' ? { data_inicio: null } : {}),
       cancelada_em: null, cancelada_por: null, motivo_cancelamento: null,
-      informacoes: info, atualizado_em: agora,
+      informacoes: (juntas as never), atualizado_em: agora,
     }).eq('id', d.id);
     setSalvando(false);
     if (error) { alert('Não foi possível reabrir: ' + error.message); return; }
@@ -549,9 +564,11 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
       tipo: 'cancelamento', usuario: currentUser?.nome || '', data: agora,
       texto: `Demanda cancelada — Motivo: ${motivoCancelar.trim()}`,
     }];
+    const juntas = await juntarInformacoes(infoAtual);
+    if (!juntas) { setSalvando(false); return; }
     const { error } = await supabase.from('demandas_avulsas').update({
       status: 'Cancelada', cancelada_em: agora, cancelada_por: currentUser?.nome || currentUser?.email || null,
-      motivo_cancelamento: motivoCancelar.trim(), informacoes: infoAtual, atualizado_em: agora,
+      motivo_cancelamento: motivoCancelar.trim(), informacoes: (juntas as never), atualizado_em: agora,
       ...(d.data_inicio && !temEtapas ? { trechos: fecharTrecho(d, new Date(agora)) } : {}),   // pausa e horas úteis (16/10/2026): cancelar para o relógio
     }).eq('id', d.id);
     setSalvando(false);

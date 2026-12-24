@@ -8,6 +8,7 @@ export function explicarErroDoBanco(erro: unknown): string {
   const codigo = String((erro as Livre)?.code ?? '');
   const detalhe = String((erro as Livre)?.details ?? '');
   const tudo = `${msg} ${detalhe}`;
+  if (codigo === 'ACN_MUDOU') return msg;   // a frase já vem pronta (GravarSeNaEtapa.ts)
 
   if (codigo === '23505' || /duplicate key|already exists/i.test(tudo)) {
     if (/numero_os/i.test(tudo)) return 'Já existe uma OS com esse número. Confira o número e tente de novo.';

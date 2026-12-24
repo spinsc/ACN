@@ -2,6 +2,7 @@
 // L0b (30/11/2026, PLANO_LICITACOES_CONTRATOS.md): saiu do LicitacoesTab.tsx, sem mudar nada do que faz, para a tela principal e a aba nova de Contratos e Atas
 // abrirem a mesma janela sem depender uma da outra.
 import React, { useState, useEffect, useRef, useCallback, useId } from 'react';
+import { baseOplDe } from './BaseDoLote';
 import { useJanelaDialogo } from './JanelaDialogo';   // L1 (30/11/2026): a janela é um diálogo para o teclado e o leitor de tela
 import { CampoRotulado } from './CampoRotulado';      // L1 (30/11/2026): rótulo ligado ao campo
 import { confirmarRemocao } from './Feedback';
@@ -16,7 +17,7 @@ import FormacaoPrecosTab, { calcItem } from './FormacaoPrecosTab';
 import { estruturaFormacao } from './FormacaoCalculo';
 import { useModoSplit, estilosSplit, SeletorModoSplit } from './ModoSplit';
 import { EnderecosEntrega, ContratoEntregas } from './LicitacaoEntregas';
-import RichTextInput, { htmlSeguro, pareceHtmlFormatado } from './RichTextInput';
+import RichTextInput, { htmlSeguro, limparHtml, pareceHtmlFormatado } from './RichTextInput';
 import { logChange, useUnreadChanges, useMarkAsRead } from './AuditSystem';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { LinkDeArquivo, GrupoDeArquivos, BotaoBaixarArquivo } from './ArquivoPrivadoTela'; // 26/11/2026 (plano do bucket privado, B4)
@@ -322,7 +323,7 @@ function AreaLivre({ licitacaoId, tabKey, areasLivres, onAreasLivresChange, curr
   useEffect(() => {
     const el = editorRef.current;
     if (!el) return;
-    const html = (areasLivres || {})[tabKey] || '';
+    const html = limparHtml((areasLivres || {})[tabKey] || '');
     if (el.innerHTML !== html) el.innerHTML = html;
     hidratarImagens(el);   // B4b: o texto guarda só a marca da imagem; o endereço assinado entra agora, só para mostrar
   }, [tabKey, licitacaoId]);
@@ -1429,7 +1430,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
       supabase.from('licitacao_pedidos').select('opl').eq('licitacao_id', licit.id).not('opl', 'is', null),
     ]);
     if (a.error || b.error) return null;
-    const base = (x: Livre) => String(x?.opl || '').replace(/\/\d+$/, '');   // lote (/01, /02…): conta pelo número base
+    const base = (x: Livre) => baseOplDe(x?.opl);   // lote (/01, /02…): conta pelo número base
     return [...new Set([...(a.data || []).map(base), ...(b.data || []).map(base)].filter(Boolean))].sort();
   };
   useEffect(() => {
@@ -1466,7 +1467,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   });
   const aoLancarOp = async (op: Opl) => {
     if (!op?.id) return;
-    const base = String(op.opl || '').replace(/\/\d+$/, '');
+    const base = baseOplDe(op.opl);
     // o histórico é lido de novo do banco: `licit` é a cópia da abertura e pode estar velha (ex.: a licitação acabou de virar Vencida nesta mesma janela)
     const { data: atual, error: errLer } = await supabase.from('licitacoes').select('historico').eq('id', licit.id).maybeSingle();
     if (errLer || !atual) {

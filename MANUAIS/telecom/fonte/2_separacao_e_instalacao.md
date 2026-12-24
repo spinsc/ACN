@@ -42,6 +42,8 @@
 
 **Quando a pendência chega:** o PCP clica em **Pendência sanada** e isso só avisa o setor: a OP ganha o selo vermelho **PCP: feche o kit**, e o kit só fecha quando o setor conferir. Se a OP já saiu da fila (está na instalação ou adiante), ela aparece no alto da tela, no quadro **Pendência sanada pelo PCP: fechar o kit**; ao conferir, a OP continua na etapa em que está.
 
+**O que cada pendência está esperando:** quando a OP espera uma compra, uma peça da Serralheria ou chicotes, o checklist da pendência diz **de quem é a vez** ("esperando a compra chegar", "esperando o Almoxarifado receber", "pronta: falta o PCP liberar") e, na compra que ainda não chegou, a **previsão** ("previsão 20/12", em vermelho quando a data já passou). O botão do setor chama-se **Confirmar: material recebido** e o do PCP, **Liberar pendência para a produção**. Quando a compra chega e a Logística a recebe, o **PCP é avisado** na caixa de Menções de que a pendência está pronta para liberar; se o aviso não sair, a Logística vê a falha em vermelho.
+
 > **Atenção:** se a OP mudar de etapa enquanto a janela estiver aberta (cancelada, pausada ou com o fluxo trocado), o sistema não grava nada e avisa em vermelho: feche a janela, confira a OP e só então repita. O clique duplo nos botões de confirmar grava uma vez só.
 
 **Passo a passo (OP de envio de material):**
@@ -95,7 +97,7 @@ Na OP de adaptação na matriz que ainda espera o início, a linha mostra quando
 ### Pausar, retomar e concluir
 
 - **Pausar** e **Retomar** (no **⋯**) controlam o cronômetro. Ele pausa sozinho fora do expediente.
-- **Concluir** só aparece com a OP **pausada**: confere as pendências de fabricação e compra e, estando tudo certo, **a OP segue para a etapa seguinte** (sem Controle de Qualidade desde 16/12/2026).
+- **Concluir** só aparece com a OP **pausada**: pergunta se é isso mesmo, confere as pendências de fabricação e compra e, estando tudo certo, **a OP segue para a etapa seguinte** (sem Controle de Qualidade desde 16/12/2026).
 
 > **Atenção:** a OP **não conclui** enquanto houver pendência de fabricação ou compra aberta. O sistema diz qual.
 

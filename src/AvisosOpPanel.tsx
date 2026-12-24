@@ -10,7 +10,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useCallback } from 'react';
 import { bancoCompras as supabase } from './banco';
-import { OplDetalheModal } from './AcnTabShared';
+import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Selo, Faixa, hojeISO } from './Interface';
 import Icone from './Icone';
@@ -19,6 +19,9 @@ import { mdiBullhornOutline, mdiTrashCanOutline, mdiClose, mdiWrenchOutline, mdi
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import type { Opl } from './OpTipo';
+
+// a janela da OP puxa as peças das telas de OP: só é baixada quando alguém abre uma (23/12/2026)
+const OplDetalheModal = telaSobDemanda(() => import('./AcnTabShared'), (m) => m.OplDetalheModal);
 
 export const CONTEXTO_AVISO_OP = 'op_adaptacao';
 // 17/11/2026 (pedido do usuário, bug da Renata): os avisos de data do calendário (rotina `calendario_avisar`) não são menções; ficam aqui, em "Datas para cuidar".
@@ -230,7 +233,7 @@ export default function AvisosOpPanel({ currentUser, onClose, onCountChange, onC
 
       {opAberta && (
         <div className="acn-avo-sobre">
-          <OplDetalheModal opl={opAberta} onClose={() => setOpAberta(null)} currentUser={currentUser} />
+          <TelaSobDemanda><OplDetalheModal opl={opAberta} onClose={() => setOpAberta(null)} currentUser={currentUser} /></TelaSobDemanda>
         </div>
       )}
     </div>

@@ -39,12 +39,13 @@ export const pareceHtmlFormatado = (s: string) => /<\/?(b|i|u|strike|span|br|div
 // âncora ou caminho do próprio sistema; imagem só http, https ou data:image. Texto comum continua só "escapado", como antes.
 const escaparHtml = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 const MARCAS_PERMITIDAS = new Set(['B', 'STRONG', 'I', 'EM', 'U', 'S', 'STRIKE', 'SPAN', 'BR', 'DIV', 'P', 'A', 'IMG', 'FONT', 'UL', 'OL', 'LI',
-  'SUB', 'SUP', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'PRE', 'CODE', 'HR', 'TABLE', 'THEAD', 'TBODY', 'TR', 'TD', 'TH']);
+  'SUB', 'SUP', 'BLOCKQUOTE', 'H1', 'H2', 'H3', 'H4', 'PRE', 'CODE', 'HR', 'TABLE', 'THEAD', 'TBODY', 'TFOOT', 'TR', 'TD', 'TH', 'COLGROUP', 'COL', 'H5', 'H6']);
 const MARCAS_REMOVIDAS_COM_CONTEUDO = new Set(['SCRIPT', 'STYLE', 'IFRAME', 'FRAME', 'OBJECT', 'EMBED', 'TEMPLATE', 'NOSCRIPT', 'SVG', 'MATH',
   'LINK', 'META', 'BASE', 'FORM', 'INPUT', 'BUTTON', 'TEXTAREA', 'SELECT', 'AUDIO', 'VIDEO', 'SOURCE', 'TITLE', 'HEAD']);
-const ATRIBUTOS_POR_MARCA: Record<string, string[]> = { A: ['href', 'target', 'title'], IMG: ['src', 'alt', 'title', 'width', 'height'], FONT: ['color', 'face', 'size'] };
+const CELULA = ['colspan', 'rowspan', 'width', 'height', 'valign', 'bgcolor'];   // tabela colada do Excel mantém as células juntas
+const ATRIBUTOS_POR_MARCA: Record<string, string[]> = { TD: CELULA, TH: CELULA, TABLE: ['border', 'cellpadding', 'cellspacing', 'width'], COL: ['width', 'span'], COLGROUP: ['span'], A: ['href', 'target', 'title'], IMG: ['src', 'alt', 'title', 'width', 'height'], FONT: ['color', 'face', 'size'] };
 const ATRIBUTOS_DE_TODAS = ['style', 'align', 'class'];
-function limparHtml(html: string): string {
+export function limparHtml(html: string): string {
   if (typeof DOMParser === 'undefined') return escaparHtml(html);
   const doc = new DOMParser().parseFromString('<div>' + html + '</div>', 'text/html');
   const raiz = doc.body.firstChild as HTMLElement;
@@ -182,7 +183,7 @@ export default function RichTextInput({
     const el = editorRef.current;
     if (!el) return;
     const bruto = value || '';
-    const html = pareceHtmlFormatado(bruto) ? bruto : htmlSeguro(bruto).replace(/\n/g, '<br>');
+    const html = pareceHtmlFormatado(bruto) ? limparHtml(bruto) : htmlSeguro(bruto).replace(/\n/g, '<br>');
     if (el.innerHTML !== html) el.innerHTML = html;
   }, [value]);
 

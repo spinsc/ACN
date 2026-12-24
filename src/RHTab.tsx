@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { escDados } from './EscaparHtml';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { bancoRh as supabase } from './banco';
 import { logChange, useFieldHighlight, useUnreadMap } from './AuditSystem';
@@ -118,7 +119,9 @@ const mesNome = (m: number) => ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago',
 // ─────────────────────────────────────────────────────────────────────────────
 // GERADOR DE PDF DE AUTORIZAÇÃO (abre janela de impressão)
 // ─────────────────────────────────────────────────────────────────────────────
-function imprimirAutorizacao(aut: Pick<Autorizacao, 'tipo' | 'data' | 'hora_saida' | 'hora_retorno' | 'motivo' | 'aprovado_por'>, func: Funcionario | undefined) {   // aceita também o formulário, impresso quando a gravação da autorização falha
+function imprimirAutorizacao(autGravada: Pick<Autorizacao, 'tipo' | 'data' | 'hora_saida' | 'hora_retorno' | 'motivo' | 'aprovado_por'>, funcGravado: Funcionario | undefined) {   // aceita também o formulário, impresso quando a gravação da autorização falha
+  const aut = escDados(autGravada);
+  const func = escDados(funcGravado);
   // isTerceiro: verifica pelo cadastro do colaborador OU pelo tipo já gravado no banco
   const isTerceiro = func?.tipo_colaborador === 'Terceiro'
     || (aut.tipo||'').startsWith('Comunicação');
@@ -768,8 +771,10 @@ function ModalAutorizacao({ funcionarios, onClose, onSaved }: { funcionarios: Fu
     if (!form.hora_saida) { alert('Informe o horário!'); return; }
     if (!form.motivo.trim()) { alert('Informe o motivo!'); return; }
     setSalvando(true);
-    const { data: aut } = await supabase.from('rh_autorizacoes').insert([{ ...form }]).select().single();
+    const { data: aut, error } = await supabase.from('rh_autorizacoes').insert([{ ...form }]).select().single();
     setSalvando(false);
+    // 23/12/2026: falha calada imprimia o papel para assinar sem registro nenhum; agora quem decide imprimir assim é a pessoa
+    if (error && !await confirmar('Não foi possível registrar a autorização no sistema (' + error.message + '). Imprimir mesmo assim, SEM registro?')) return;
     imprimirAutorizacao(aut || form, funcSelecionado);
     onSaved(); onClose();
   };
@@ -850,7 +855,8 @@ function PainelStatus({ funcionarios, onRefresh, onEdit, onDelete, onDesligar, c
   const alterarStatus = async (f: Funcionario, status: string) => {
     // Desligado pede data e motivo e tira a pessoa das listas de trabalho: tem janela própria (ModalDesligar)
     if (status === 'Desligado') { onDesligar?.(f); return; }
-    await supabase.from('rh_funcionarios').update({ status_presenca: status }).eq('id', f.id);
+    const { data: gravadas, error } = await supabase.from('rh_funcionarios').update({ status_presenca: status }).eq('id', f.id).select('id');
+    if (error || !gravadas?.length) { alert('Não foi possível mudar a situação de ' + f.nome + ': ' + (error?.message || 'nada foi gravado') + '.'); return; }
     logChange({ module: 'rh', entityType: 'rh_funcionarios', entityId: f.id, changeType: 'UPDATE',
       oldRow: f, newRow: { ...f, status_presenca: status }, user: currentUser });
     onRefresh();
@@ -1054,11 +1060,12 @@ function BancoHoras({ funcionarios, lancamentos, currentUser, onRefresh }: { fun
   const fecharMes = async (funcId: string, saldo: number) => {
     if (!await confirmar(`Fechar banco de horas de ${mesNome(mes)}/${ano} para este funcionário? Saldo atual: ${fmtMin(saldo)}`)) return;
     setFechando(funcId);
-    await supabase.from('rh_fechamentos').upsert([{
+    const { error } = await supabase.from('rh_fechamentos').upsert([{
       funcionario_id: funcId, ano, mes, saldo_minutos: saldo,
       fechado_por: currentUser?.nome, fechado_em: new Date().toISOString(),
     }], { onConflict: 'funcionario_id,ano,mes' });
     setFechando(null);
+    if (error) { alert('Não foi possível fechar o mês: ' + error.message); return; }
     onRefresh();
   };
 
@@ -1329,9 +1336,10 @@ function gerarHtmlRelatorio(titulo: string, periodoLabel: string, linhas: LinhaD
   const badge = (txt: string, cor: string) =>
     `<span style="background:${cor};color:white;border-radius:3px;padding:1px 7px;font-size:10px;font-weight:700;">${txt}</span>`;
 
+  titulo = escHtml(titulo); periodoLabel = escHtml(periodoLabel);
   const rows = linhas.map(l => `
     <tr>
-      <td>${l.nome}</td>
+      <td>${escHtml(l.nome)}</td>
       <td style="text-align:center;color:#16a34a;font-weight:700">${fmtMin(l.credito)}</td>
       <td style="text-align:center;color:#dc2626;font-weight:700">${fmtMin(-l.debito)}</td>
       <td style="text-align:center;font-weight:800;color:${l.saldo>=0?'#16a34a':'#dc2626'}">${fmtMin(l.saldo)}</td>
@@ -1881,7 +1889,7 @@ function RelatorioTecnicos({ funcionarios }: { funcionarios: Funcionario[] }) {
   const filtrado = dados.filter(t => combinaBusca(t.nome, filtroNome));
 
   const imprimir = () => {
-    const rows = filtrado.map(tec =>
+    const rows = escDados(filtrado).map(tec =>
       `<tr style="background:#f0f9ff"><td colspan="5" style="padding:8px 10px;font-weight:700;font-size:12px;border-top:2px solid #bfdbfe">` +
       `${tec.semResp ? 'SEM RESPONSÁVEL — informar o responsável nestas OPs' : tec.nome + ' ' + (tec.func ? '— ' + (tec.func.cargo||'') : '(nao cadastrado)')}` +
       ` <span style="font-size:10px;color:#64748b">${tec.totalOS} OS · ${tec.totalOP} OP</span></td></tr>` +
@@ -2631,7 +2639,8 @@ export default function RHTab({ currentUser }: { currentUser: UsuarioLogado }) {
             currentUser={currentUser}
             onDelete={async (f)=>{
               if (!await confirmar(`Excluir o funcionário "${f.nome}"?\n\nEsta ação irá desativá-lo do sistema.`)) return;
-              await supabase.from('rh_funcionarios').update({ ativo: false }).eq('id', f.id);
+              const { data: gravadas, error } = await supabase.from('rh_funcionarios').update({ ativo: false }).eq('id', f.id).select('id');
+              if (error || !gravadas?.length) { alert('Não foi possível desativar ' + f.nome + ': ' + (error?.message || 'nada foi gravado') + '.'); return; }
               logChange({ module: 'rh', entityType: 'rh_funcionarios', entityId: f.id, changeType: 'DELETE', oldRow: f, user: currentUser });
               fetch();
             }}

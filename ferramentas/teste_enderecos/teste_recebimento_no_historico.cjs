@@ -5,7 +5,7 @@
 // Mesmo método dos outros testes: conta ZZTESTE, TODA gravação bloqueada (as respostas das gravações são de mentira); o pedido é INVENTADO, o resto vem do banco real só para leitura.
 // Rodar com o servidor de desenvolvimento DESTA pasta de pé:  BASE=http://localhost:5173/ACN/ NODE_PATH=<node_modules com puppeteer-core> node teste_recebimento_no_historico.cjs
 const path = require('path');
-const { abrir, espera, esperarSistema, BASE } = require('./lib_enderecos.cjs');
+const { responderEntradaNoEstoque, abrir, espera, esperarSistema, BASE } = require('./lib_enderecos.cjs');
 const FOTOS = process.env.FOTOS || '';
 let falhas = 0, total = 0;
 const confere = (nome, cond, detalhe) => { total++; if (cond) console.log('ok     ' + nome); else { falhas++; console.log('FALHA  ' + nome + (detalhe ? '   >> ' + detalhe : '')); } };
@@ -73,6 +73,7 @@ const esperarHistorico = (gravacoes, n) => new Promise((ok) => { const ini = Dat
     await digitarNf(page, '229 serie 1');
     await foto(page, 'h1-janela');
     confere('H1: a janela de recebimento abriu com o pedido inventado', /PC-ZZ274/.test(await textoDaJanela(page)));
+    await responderEntradaNoEstoque(page);
     await clicarBotaoDaJanela(page, 'Confirmar Recebimento');
     await esperarHistorico(gravacoes, 1);
     await espera(800);
@@ -98,6 +99,7 @@ const esperarHistorico = (gravacoes, n) => new Promise((ok) => { const ini = Dat
     const campoH2 = await page.$('.modal-box input[aria-label="Quantidade que chegou de ZZ PEÇA INVENTADA"]');
     await campoH2.focus(); await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control'); await campoH2.type('5'); await espera(300);
     await page.type('.modal-box textarea', 'Vieram 5 unidades, não 6');
+    await responderEntradaNoEstoque(page);
     await clicarBotaoDaJanela(page, 'Registrar Divergência');
     await esperarHistorico(gravacoes, 1);
     await espera(800);
@@ -125,6 +127,7 @@ const esperarHistorico = (gravacoes, n) => new Promise((ok) => { const ini = Dat
       await page.waitForFunction(() => /Receber Pedido/.test(document.body.innerText) && !/Carregando as entregas do pedido/.test(document.body.innerText), { timeout: 30000 });
       await espera(600);
       await digitarNf(page, '777');
+      await responderEntradaNoEstoque(page);
       await clicarBotaoDaJanela(page, 'Confirmar Recebimento');
       await esperarHistorico(gravacoes, 1);
       await espera(2500);   // dá tempo para uma segunda linha (a do Compras, que não deve mais existir)
