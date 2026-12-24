@@ -60,10 +60,6 @@ t('pedido do PCP: A fazer até algum item começar', () => {
   const base = { id: 'p2', titulo: 'Pedido', origem: 'pcp', concluida: false, situacao: 'ativa', etapas: [] };
   assert.equal(Q.itemDoProjeto(base, alertas(), false).situacao, 'a_fazer'); assert.equal(Q.itemDoProjeto(base, alertas(), true).situacao, 'andamento');
 });
-t('OP: em espera = A fazer; em análise = Em andamento', () => {
-  assert.equal(Q.itemDaOp({ id: 'o1', opl: 'A1.2612', status_geral: 'Em Espera Engenharia' }).situacao, 'a_fazer');
-  assert.equal(Q.itemDaOp({ id: 'o1', opl: 'A1.2612', status_geral: 'Em Analise Engenharia' }).situacao, 'andamento');
-});
 t('projeto cancelado não entra no quadro', () => { assert.equal(Q.projetoEntraNoQuadro({ situacao: 'cancelada' }), false); assert.equal(Q.projetoEntraNoQuadro({ situacao: 'ativa' }), true); });
 
 // ── selos de prazo ──
@@ -73,10 +69,7 @@ t('prazo em até 3 dias = âmbar; em 4 dias, sem selo de prazo', () => {
   assert.equal(Q.selosDoItem(tarefa({ prazo: '2026-12-14' }), HOJE)[0].familia, 'atencao');
   assert.equal(chaves(tarefa({ prazo: '2026-12-15' })).some(c => ['vence', 'hoje', 'atrasada'].includes(c)), false);
 });
-t('sem prazo e sem responsável ganham selo; OP não', () => {
-  assert.deepEqual(chaves(tarefa({ responsavel_nome: '' })), ['semprazo', 'semresp']);
-  assert.deepEqual(chaves(Q.itemDaOp({ id: 'o', opl: 'X', status_geral: 'Em Espera Engenharia' })), []);
-});
+t('sem prazo e sem responsável ganham selo', () => assert.deepEqual(chaves(tarefa({ responsavel_nome: '' })), ['semprazo', 'semresp']));
 t('concluída não leva selo de prazo nem de responsável', () => assert.deepEqual(chaves(tarefa({ status: 'concluida', prazo: '2026-12-01', responsavel_nome: '' })), []));
 t('itemPedeAcao só com vermelho', () => { assert.equal(Q.itemPedeAcao(tarefa({ prazo: '2026-12-01' }), HOJE), true); assert.equal(Q.itemPedeAcao(tarefa({ prazo: '2026-12-13' }), HOJE), false); });
 
@@ -154,11 +147,6 @@ t('projeto com tipo a definir e pedido do PCP só abrem', () => {
   assert.equal(P(projeto({ tipo: 'a_definir', feitas: 0, andando: false }), 'andamento').tipo, 'abre');
   assert.equal(P(Q.itemDoProjeto({ id: 'x', titulo: 'P', origem: 'pcp', concluida: false, situacao: 'ativa', etapas: [] }, alertas()), 'andamento').tipo, 'abre');
 });
-t('OP: arrastar para Em andamento abre a janela de iniciar a análise; para Concluída, a de liberar a BOM', () => {
-  const op = Q.itemDaOp({ id: 'o', opl: 'A1.2612', status_geral: 'Em Espera Engenharia' });
-  assert.equal(P(op, 'andamento').janela, 'analise_op'); assert.equal(P(op, 'concluida').janela, 'liberar_bom');
-});
-
 // ── prazo digitado ──
 t('prazo da tarefa: vazio vale; dia que não existe, antes de 2020 e a mais de 5 anos são recusados', () => {
   assert.equal(Q.erroDoPrazoDaTarefa('', HOJE), ''); assert.equal(Q.erroDoPrazoDaTarefa('2026-12-20', HOJE), '');

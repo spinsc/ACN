@@ -44,7 +44,7 @@ export const podeEditarOplCompleta = (u: Parameters<typeof ehAdminOuGerente>[0])
 
 // Fases da OP (mesma ordem do pipeline em AcnTabShared)
 export const STATUS_OPL = [
-  'Em Espera Engenharia', 'Em Analise Engenharia', 'Devolvida para Engenharia', 'Devolvida Comercial',
+  'Devolvida Comercial',
   'Em Espera PCP', 'Devolvida PCP', STATUS_AGUARDANDO_TERCEIRO, 'Aguardando Almox', 'Kit OK - Aguardando PCP',
   'Aguardando Inicio Producao', 'Aguardando Agendamento Manutenção', 'Manutenção Agendada', 'Em Producao',
   'Aguardando Embalagem', 'Aguardando Cotacao Frete',
