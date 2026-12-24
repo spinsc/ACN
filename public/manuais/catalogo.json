@@ -5,8 +5,12 @@
     "titulo": "Manual do SAC",
     "descricao": "Passo a passo das quatro abas do SAC (Ordens de Serviço, Chamados NFC, Garantia e Cadastros): o que cada botão faz, o que o sistema grava e para onde a OS vai.",
     "ordem": 1,
-    "atualizadoEm": "2026-12-16",
+    "atualizadoEm": "2026-12-24",
     "mudancas": [
+      {
+        "data": "2026-12-24",
+        "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor) e com as janelas de hoje, como o resumo da OS."
+      },
       {
         "data": "2026-12-16",
         "texto": "O Controle de Qualidade saiu do fluxo: a OS veicular concluída pela Produção vai direto ao Fiscal (cobrada) ou a Concluído (sem cobrança). Fotos antigas podem ainda mostrar a etapa do CQ."
