@@ -631,7 +631,7 @@ export function erroDaBaixaEmLote(b: BaixaEmLoteDigitada, contas: readonly Conta
 
 // ═══ Registrar como já pago fora do sistema (14/12/2026) ═══════════════════════════════════
 // Para o que foi pago enquanto o contas a pagar não estava em uso: vai direto a "Pago", sem programar nem aprovar. Usa quem aprova (o Admin e, até a alçada por título,
-// o gerente), até a data que o banco diz (31/12/2026); o comprovante é opcional. As mesmas recusas do banco (CP160 a CP174), ditas antes de mandar.
+// o gerente), até a data que o banco diz (31/01/2027); o comprovante é opcional. As mesmas recusas do banco (CP160 a CP174), ditas antes de mandar.
 export const MAXIMO_POR_REGISTRO = 200;
 /** O atalho ainda vale para esta pessoa hoje? (Sem a data do banco, não se oferece.) */
 export const atalhoDoJaPagoValendo = (p: PoderNasContas | null | undefined, hoje: string): boolean => ehGerenteOuAdmin(p) && !!p!.pagos_fora_ate && hoje <= p!.pagos_fora_ate;

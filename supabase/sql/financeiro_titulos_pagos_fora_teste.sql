@@ -71,7 +71,7 @@ begin
   r := r || public.zz_ok(s = 'CP160', 'o Financeiro que não aprova não registra (' || s || ')');
   perform public.zz_perfil('Gerente administrativo');
   j := public.financeiro_meu_poder();
-  r := r || public.zz_ok(j ->> 'pagos_fora_ate' = '2026-12-31' and (j ->> 'gerente')::boolean and (j ->> 'limite')::numeric = 5000, 'o poder diz até quando o atalho vale e a alçada (' || j::text || ')');
+  r := r || public.zz_ok(j ->> 'pagos_fora_ate' = '2027-01-31' and (j ->> 'gerente')::boolean and (j ->> 'limite')::numeric = 5000, 'o poder diz até quando o atalho vale e a alçada (' || j::text || ')');
 
   -- ═══ 2) as recusas ═══
   s := public.zz_r(jsonb_build_object('motivo', 'abc', 'itens', jsonb_build_array(public.zz_it(t1, cacn))));

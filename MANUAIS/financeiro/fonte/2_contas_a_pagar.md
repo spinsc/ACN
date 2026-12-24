@@ -192,7 +192,7 @@ Se a nota que gerou o título está ligada a um pedido de compra e o **valor** f
 
 **Quem faz:** quem aprova pagamentos, ou seja, o **Admin** e, até o limite da alçada por título, o **Gerente administrativo**.
 
-**Até quando vale:** até **31/12/2026**. Depois disso o botão deixa de aparecer.
+**Até quando vale:** até **31/01/2027**. Depois disso o botão deixa de aparecer.
 
 **Passo a passo**
 

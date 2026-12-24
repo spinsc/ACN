@@ -483,6 +483,10 @@
     "mudancas": [
       {
         "data": "2026-12-24",
+        "texto": "Contas a pagar: Registrar como já pago passa a valer até 31/01/2027."
+      },
+      {
+        "data": "2026-12-24",
         "texto": "Aba nova Fluxo de caixa: o que entra e sai por dia, semana ou mês, com o saldo só do lançado e com o previsto (pedidos, contas fixas, vendas e empenhos sem nota), a conta a pagar vencida saindo hoje (com aviso em vermelho), o que está fora do saldo e o saldo das contas informado ali mesmo. Três fotos novas."
       },
       {

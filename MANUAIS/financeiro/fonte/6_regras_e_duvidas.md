@@ -7,7 +7,7 @@
 | **Programar** | Vencimento ou valor a confirmar; título antes do início; sem conta bancária ativa da empresa; título já aprovado (tire da programação antes) |
 | **Aprovar** | Título sem programação; travado; quem programou é a mesma pessoa; valor acima da sua alçada |
 | **Dar baixa** | Título não aprovado; travado; sem comprovante; dia no futuro |
-| **Registrar como já pago** | Título programado, travado, antes do início ou com valor a confirmar; sem conta bancária ativa da empresa; dia no futuro; sem motivo; depois de 31/12/2026 |
+| **Registrar como já pago** | Título programado, travado, antes do início ou com valor a confirmar; sem conta bancária ativa da empresa; dia no futuro; sem motivo; depois de 31/01/2027 |
 | **Dividir** | Título programado; título que já veio com parcela escrita na nota; soma diferente do valor |
 | **Cancelar** | Título programado (tire antes); verba de viagem (mude na viagem) |
 | **Registrar recebimento** | Sem escolher a conta da mesma empresa; dia no futuro; soma maior que o que falta |
@@ -46,7 +46,7 @@
 
 **Paguei no banco e a tela continua mostrando como aprovado. Por quê?** O sistema não conversa com o banco. Dê a **baixa** com o comprovante.
 
-**Já paguei várias contas antes de começar a usar o sistema. Preciso programar e aprovar uma por uma?** Não. Marque as que foram pagas e use **Registrar como já pago** (até 31/12/2026; é de quem aprova).
+**Já paguei várias contas antes de começar a usar o sistema. Preciso programar e aprovar uma por uma?** Não. Marque as que foram pagas e use **Registrar como já pago** (até 31/01/2027; é de quem aprova).
 
 **Preciso cadastrar a conta bancária para registrar um pagamento?** Sim, sempre: na baixa e também no registro do que já foi pago. O cadastro se faz uma vez.
 

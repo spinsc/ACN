@@ -5,7 +5,7 @@
 // P3a (mesmo dia): a visão "Previsão dos pedidos" (o que ainda vamos pagar pelos pedidos de compra sem nota; PrevisaoDePagamentoTela.tsx), fora dos números dos títulos.
 // P4 (11/12/2026): entram aqui o pedido de pagamento de terceiro aceito pelo Financeiro, o conhecimento de frete pago por nós e a verba de viagem liberada; a janela do título mostra
 // de onde ele veio (o pedido e os serviços, o frete, a viagem) e o filtro "Origem" separa cada um. O título abre pelo endereço: #/financeiro/contas-a-pagar?titulo=TP-00001.
-// 14/12/2026: "Registrar como já pago": o que foi pago fora do sistema é marcado na lista (ou pela janela do título) e vai direto a Pago, sem programar nem aprovar, até 31/12/2026.
+// 14/12/2026: "Registrar como já pago": o que foi pago fora do sistema é marcado na lista (ou pela janela do título) e vai direto a Pago, sem programar nem aprovar, até 31/01/2027 (era 31/12/2026).
 // 15/12/2026 (pedido do Financeiro): dar baixa em vários títulos de uma vez; o comprovante e a nota do cartão do pagamento de terceiro aparecem no título e o comprovante vem
 // preenchido na baixa; a observação do "já pago" é opcional.
 // Só o Financeiro com "Ver valores" e o Admin veem (o banco confere tudo de novo). Regras em ContasAPagar.ts, leitura e gravação em ContasAPagarDados.ts.

@@ -61,7 +61,7 @@ const TITULOS = [
   tit(progr({ credor_nome: 'FERRAGENS EXEMPLO LTDA', vencimento: '2026-12-15', vencimento_original: '2026-12-15', valor: 420, programado_para: '2026-12-15', aprovado_em: '2026-12-11T09:00:00Z', aprovado_por: 'Marina Exemplo' })),
 ];
 const HISTORICO = [{ em: '2026-12-01T10:00:00Z', por: 'Sistema', acao: 'criado', texto: 'Nasceu da parcela 001 da nota guardada em Notas de entrada.' }];
-const PODER = { admin: true, gerente: false, limite: 5000, perfis: ['Gerente administrativo'], eu_id: 'U-ADM', pagos_fora_ate: '2026-12-31' };
+const PODER = { admin: true, gerente: false, limite: 5000, perfis: ['Gerente administrativo'], eu_id: 'U-ADM', pagos_fora_ate: '2027-01-31' };
 const conta = (id, empresa, apelido, banco, ativo = true) => ({ id, empresa, apelido, banco_codigo: '000', banco_nome: banco, agencia: '0001', conta: '12345-6', tipo: 'corrente', chave_pix: null, observacao: null, ativo });
 const CONTAS = [conta('C-ACN1', 'ACN', 'Banco do Exemplo ACN', 'BANCO DO EXEMPLO'), conta('C-ACN2', 'ACN', 'Cooperativa Exemplo ACN', 'COOPERATIVA EXEMPLO'), conta('C-DET', 'DETECH', 'Banco do Exemplo DETECH', 'BANCO DO EXEMPLO')];
 
