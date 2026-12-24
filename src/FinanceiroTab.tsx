@@ -28,11 +28,12 @@ import { lerPendenciasDoFinanceiro, EVENTO_PENDENCIAS } from './PendenciasFinanc
 import ModalFechamentoMes from './CentroCustoFechamentoTela';
 import { lerFechamentos, fechamentoVigente, nomeDoMes } from './CentroCustoFechamento';
 import { baixarPlanilha } from './ExportarPlanilha';
-import { mdiFileExcelOutline, mdiLockOutline, mdiTagOutline, mdiBankOutline, mdiFormatListChecks, mdiReceiptTextOutline,
+import { mdiCashPlus, mdiFileExcelOutline, mdiLockOutline, mdiTagOutline, mdiBankOutline, mdiFormatListChecks, mdiReceiptTextOutline,
   mdiCashMultiple, mdiRefresh, mdiChartBar, mdiFolderOutline, mdiFileDocumentOutline, mdiCartOutline, mdiPencilOutline,
   mdiPrinterOutline, mdiAlertOutline, mdiClipboardCheckOutline, mdiCreditCardOutline, mdiCarOutline, mdiClipboardTextOutline, mdiCashClock } from '@mdi/js';
 import { podeVerContasAPagar } from './utils/permissoes';
 import { contarVencidos } from './ContasAPagarDados';
+import { contarVencidasAReceber } from './ContasAReceberDados';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
@@ -43,6 +44,8 @@ const MercadoLivreTela = telaSobDemanda(() => import('./MercadoLivreTela'));   /
 const FiscalVeiculosTela = telaSobDemanda(() => import('./FiscalVeiculosTela'));   // 16/12/2026: remessa e retorno dos carros (mesma peça do Fiscal)
 // 10/12/2026 (Contas a pagar, P1): os títulos a pagar que nascem das notas de entrada; só para o Financeiro com "Ver valores" e o Admin. Só baixa o arquivo quando a aba abre.
 const ContasAPagarTela = telaSobDemanda(() => import('./ContasAPagarTela'));
+// 24/12/2026 (Contas a receber, R1): as contas que nascem do XML das notas emitidas; mesma permissão das contas a pagar.
+const ContasAReceberTela = telaSobDemanda(() => import('./ContasAReceberTela'));
 import { aoMudarEndereco, enderecoAtual } from './EnderecoDoNavegador';
 import { registroDaTelaNoEndereco } from './Rotas';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';   // 26/11/2026 (Fase 5, parte 3): o filtro tem endereço (#/<tela>?filtro=valor)
@@ -56,10 +59,14 @@ function AbasFinanceiro({ aba, setAba, currentUser }: Livre) {
   const [pend, setPend] = useState<Livre | null>(null);
   const verContas = podeVerContasAPagar(currentUser);
   const [vencidos, setVencidos] = useState<number | null>(null);   // títulos a pagar já vencidos (dentro do período): o número vermelho da aba
+  const [aReceberVencidas, setAReceberVencidas] = useState<number | null>(null);   // contas a receber vencidas: o número vermelho da outra aba
   useEffect(() => {
     if (!verContas) return;
     let vivo = true;
-    const contar = () => { void contarVencidos(hojeISO()).then(n => { if (vivo) setVencidos(n); }); };
+    const contar = () => {
+      void contarVencidos(hojeISO()).then(n => { if (vivo) setVencidos(n); });
+      void contarVencidasAReceber(hojeISO()).then(n => { if (vivo) setAReceberVencidas(n); });
+    };
     contar();
     const timer = intervaloVisivel(contar, 60000);   // uma contagem pequena por minuto, só com a aba à vista
     return () => { vivo = false; clearInterval(timer); };
@@ -80,6 +87,7 @@ function AbasFinanceiro({ aba, setAba, currentUser }: Livre) {
     <Abas ativa={aba} onChange={setAba} itens={[
       { id: 'pendencias', rotulo: 'Pendências', icone: mdiClipboardCheckOutline, contagem: pend?.total || null, classe: pend?.urgentes ? 'alerta' : '' },
       ...(verContas ? [{ id: 'contas_a_pagar', rotulo: 'Contas a pagar', icone: mdiCashClock, contagem: vencidos || null, classe: vencidos ? 'alerta' : '' }] : []),   // 10/12/2026: o número é o de títulos vencidos
+      ...(verContas ? [{ id: 'contas_a_receber', rotulo: 'Contas a receber', icone: mdiCashPlus, contagem: aReceberVencidas || null, classe: aReceberVencidas ? 'alerta' : '' }] : []),   // 24/12/2026
       { id: 'pagamentos', rotulo: 'Pagamentos de terceiros', icone: mdiCashMultiple, contagem: novosPagamentos || null },   // 02/12/2026: o número é o de pedidos novos (Solicitado)
       { id: 'centros', rotulo: 'Centros de custo', icone: mdiTagOutline },
       { id: 'conciliacao', rotulo: 'Conciliação bancária', icone: mdiBankOutline },
@@ -416,7 +424,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   const [modalCentros, setModalCentros] = useState(false);
   const [modalCompras, setModalCompras] = useState<Livre | null>(null);
   // 26/11/2026 (Fase 4 do plano de endereços): a aba tem endereço (#/financeiro/pendencias…); Centros de custo é a padrão e fica sem nome na barra
-  const [abaFin, setAbaFin] = useAbaNoEndereco({ tela: 'financeiro', permitida: a => a !== 'contas_a_pagar' || podeVerContasAPagar(currentUser), inicial: () => registroDaTelaNoEndereco(enderecoAtual(), 'financeiro')?.tipo === 'tarefa' ? 'kanban' : null });
+  const [abaFin, setAbaFin] = useAbaNoEndereco({ tela: 'financeiro', permitida: a => (a !== 'contas_a_pagar' && a !== 'contas_a_receber') || podeVerContasAPagar(currentUser), inicial: () => registroDaTelaNoEndereco(enderecoAtual(), 'financeiro')?.tipo === 'tarefa' ? 'kanban' : null });
   // Fase 6 (26/11/2026): a tarefa do Financeiro (`#/financeiro/tarefa/<código>`) mora na aba Tarefas: com a tela já aberta, um endereço de tarefa (Voltar, Avançar, link ou aviso) troca para essa aba, que lê o endereço e abre a tarefa.
   useEffect(() => {
     const sincronizar = () => { if (registroDaTelaNoEndereco(enderecoAtual(), 'financeiro')?.tipo === 'tarefa') setAbaFin('kanban'); };
@@ -599,6 +607,15 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
       <div className="acn-fin">
         <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
         <TelaSobDemanda><ContasAPagarTela currentUser={currentUser} /></TelaSobDemanda>
+      </div>
+    );
+  }
+
+  if (abaFin === 'contas_a_receber') {
+    return (
+      <div className="acn-fin">
+        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
+        <TelaSobDemanda><ContasAReceberTela currentUser={currentUser} /></TelaSobDemanda>
       </div>
     );
   }

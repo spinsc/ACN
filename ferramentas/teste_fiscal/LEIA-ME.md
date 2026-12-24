@@ -1,5 +1,7 @@
 # Testes do módulo fiscal (preparação, 26/11/2026)
 
+Contas a receber (24/12/2026): `npx vitest run src/__tests__/regras/contas_a_receber.test.ts`; `node ferramentas/teste_fiscal/plantar_defeitos_contas_a_receber.cjs` (34 defeitos, todos pegos); navegador: `SEM_BANCO=1 node ferramentas/teste_fiscal/teste_contas_a_receber_tela.cjs` (45 conferências, contas inventadas e gravações bloqueadas).
+
 Dois testes, os dois **sem gravar nada no banco** e **só com XML inventado** (nenhuma nota real entra no repositório).
 
 ## 1. As regras puras (sem navegador, sem banco)

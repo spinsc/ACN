@@ -25,6 +25,7 @@ No menu lateral, **Financeiro**. No alto da tela há uma fileira de abas:
 |---|---|
 | **Pendências** | O que as viagens ainda esperam do Financeiro (verba a liberar, custo real, comprovantes) |
 | **Contas a pagar** | Todo o dinheiro que temos a pagar: programar, aprovar e dar baixa |
+| **Contas a receber** | Todo o dinheiro que os clientes têm de pagar: prazo, onde a conta está e o recebimento |
 | **Pagamentos de terceiros** | Os pedidos de pagamento de serviços de fora, que você aceita ou devolve |
 | **Centros de custo** | Quanto cada centro gastou (é a aba que abre primeiro) |
 | **Conciliação bancária** | O extrato do banco conferido com o que o sistema sabe |
