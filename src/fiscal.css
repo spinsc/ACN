@@ -146,3 +146,9 @@ html body button.acn-fveic-op:not(#acn) { background: none; border: 0; padding: 
 .acn-fveic-ops { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; max-height: 320px; overflow: auto; }
 .acn-fveic-ops li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 8px; border: 1px solid var(--acn-line); border-radius: var(--acn-r2); }
 .acn-fveic-ops li > span { min-width: 0; overflow-wrap: anywhere; }
+
+/* Emissão de teste (F3, 23/12/2026) */
+.acn-emis-codigo { font-family: ui-monospace, Consolas, monospace; }
+.acn-emis-quebra { word-break: break-all; }
+.acn-emis-pre { max-height: 220px; overflow: auto; white-space: pre-wrap; }
+.acn-emis-erro { color: var(--acn-bad); }

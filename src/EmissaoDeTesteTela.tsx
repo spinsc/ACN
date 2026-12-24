@@ -6,11 +6,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { mdiClose, mdiPlus, mdiRefresh } from '@mdi/js';
 import { Botao, Faixa, Selo, type Tom } from './Interface';
 import Icone from './Icone';
-import { confirmar } from './Feedback';
+import { confirmar, pedirTexto } from './Feedback';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { podeConfigurarOEmissor } from './utils/permissoes';
 import { quandoFoi } from './EmissorRegras';
-import { lerEmissoes, ligarEmissaoDeTeste, pedirEmissao, atualizarAgora, lerCorpoEResposta, type EmissoesLidas, type CorpoEResposta } from './EmissaoDeTesteDados';
+import { lerEmissoes, ligarEmissaoDeTeste, pedirEmissao, atualizarAgora, lerCorpoEResposta, encerrarEmissao, type EmissoesLidas, type CorpoEResposta } from './EmissaoDeTesteDados';
 import { seloDaEmissao, resumoDasEmissoes, emOrdemDeTela, lerCorpoDaNota, empresasLigadas, estaEmAndamento, FRASE_PEDIDO_GUARDADO, type EmissaoDeTeste, type TomDaEmissao } from './EmissaoDeTesteRegras';
 import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
@@ -61,7 +61,7 @@ function JanelaDoPedido({ empresas, onClose, aoPedir }: { empresas: string[]; on
   };
   return (
     <Janela titulo="Nova emissão de teste" onClose={onClose} rodape={<><Botao onClick={onClose} disabled={ocupado}>Cancelar</Botao><Botao variante="primario" onClick={enviar} disabled={ocupado}>{ocupado ? 'Enviando…' : 'Enviar ao emissor (teste)'}</Botao></>}>
-      <Faixa tom="info">Ambiente de TESTE do emissor: nada aqui vale como nota fiscal. O corpo vai exatamente como você colar; o sistema não o altera.</Faixa>
+      <Faixa tom="info">Ambiente de TESTE do emissor: nada aqui vale como nota fiscal. O sistema não acrescenta, tira nem troca nenhum campo do que você colar (o JSON é lido e guardado: a ordem das chaves e os zeros à direita dos números podem ser normalizados).</Faixa>
       {erro && <Faixa tom="erro">{erro}</Faixa>}
       <div className="form-row">
         <div className="form-group">
@@ -78,13 +78,24 @@ function JanelaDoPedido({ empresas, onClose, aoPedir }: { empresas: string[]; on
       </div>
       <div className="form-group">
         <label htmlFor="emis-corpo">Corpo da nota (JSON)</label>
-        <textarea id="emis-corpo" rows={14} spellCheck={false} value={texto} onChange={e => setTexto(e.target.value)} placeholder={CORPO_DE_EXEMPLO_AJUDA} style={{ fontFamily: 'monospace' }} />
+        <textarea id="emis-corpo" rows={14} spellCheck={false} value={texto} onChange={e => setTexto(e.target.value)} placeholder={CORPO_DE_EXEMPLO_AJUDA} className="acn-emis-codigo" />
       </div>
     </Janela>
   );
 }
 
-function JanelaDoDetalhe({ emissao, onClose }: { emissao: EmissaoDeTeste; onClose: () => void }) {
+function JanelaDoDetalhe({ emissao, admin, onClose, aoEncerrar }: { emissao: EmissaoDeTeste; admin: boolean; onClose: () => void; aoEncerrar: (r: Resultado) => void }) {
+  const [encerrando, setEncerrando] = useState(false);
+  const encerrar = async () => {
+    if (encerrando) return;
+    const motivo = await pedirTexto('Por que esta emissão de teste será encerrada? (5 letras ou mais). Ela vira "erro" e libera a vaga; se a nota já tinha chegado ao emissor, ela continua lá.', '');
+    if (motivo === null) return;
+    setEncerrando(true);
+    const r = await encerrarEmissao(emissao.id, motivo);
+    setEncerrando(false);
+    if (!r.ok) { aoEncerrar({ tom: 'erro', texto: `Não foi possível encerrar a emissão: ${r.erro}` }); return; }
+    aoEncerrar({ tom: 'ok', texto: 'Emissão encerrada.' });
+  };
   const [valores, setValores] = useState<{ dados: CorpoEResposta | null; semPermissao: boolean; erro: string | null } | null>(null);
   useEffect(() => { let vivo = true; lerCorpoEResposta(emissao.id).then(r => { if (vivo) setValores(r); }); return () => { vivo = false; }; }, [emissao.id]);
   const s = seloDaEmissao(emissao.situacao);
@@ -94,10 +105,10 @@ function JanelaDoDetalhe({ emissao, onClose }: { emissao: EmissaoDeTeste; onClos
     ['XML no emissor', emissao.xml_caminho || '—'], ['DANFE no emissor', emissao.danfe_caminho || '—'], ['Tentativas de envio / consulta', `${emissao.tentativas_envio} / ${emissao.tentativas_consulta}`],
   ];
   return (
-    <Janela titulo={`Emissão de teste — ${emissao.descricao || emissao.ref}`} onClose={onClose} rodape={<Botao onClick={onClose}>Fechar</Botao>}>
+    <Janela titulo={`Emissão de teste — ${emissao.descricao || emissao.ref}`} onClose={onClose} rodape={<>{admin && estaEmAndamento(emissao.situacao) && <Botao variante="perigo" disabled={encerrando} onClick={encerrar}>{encerrando ? 'Encerrando…' : 'Encerrar esta emissão'}</Botao>}<Botao onClick={onClose}>Fechar</Botao></>}>
       <p><Selo familia={FAMILIA[s.tom]}>{s.rotulo}</Selo></p>
       {emissao.mensagem && <Faixa tom={s.tom === 'erro' ? 'erro' : 'info'}>{emissao.mensagem}</Faixa>}
-      <table className="acn-tabela acn-densa"><tbody>{linhas.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td style={{ wordBreak: 'break-all' }}>{v}</td></tr>)}</tbody></table>
+      <table className="acn-tabela acn-densa"><tbody>{linhas.map(([k, v]) => <tr key={k}><th scope="row">{k}</th><td className="acn-emis-quebra">{v}</td></tr>)}</tbody></table>
       <h4>Corpo enviado e resposta do emissor</h4>
       {!valores && <p className="acn-fraco">Lendo…</p>}
       {valores?.erro && <Faixa tom="erro">Não foi possível ler o corpo e a resposta: {valores.erro}</Faixa>}
@@ -105,9 +116,9 @@ function JanelaDoDetalhe({ emissao, onClose }: { emissao: EmissaoDeTeste; onClos
       {valores?.dados && (
         <>
           <p className="acn-fraco">Corpo enviado</p>
-          <pre style={{ maxHeight: 220, overflow: 'auto', whiteSpace: 'pre-wrap' }} data-teste="corpo-enviado">{JSON.stringify(valores.dados.payload, null, 2)}</pre>
+          <pre className="acn-emis-pre" data-teste="corpo-enviado">{JSON.stringify(valores.dados.payload, null, 2)}</pre>
           <p className="acn-fraco">Última resposta do emissor</p>
-          <pre style={{ maxHeight: 220, overflow: 'auto', whiteSpace: 'pre-wrap' }}>{valores.dados.resposta ? JSON.stringify(valores.dados.resposta, null, 2) : 'Ainda sem resposta.'}</pre>
+          <pre className="acn-emis-pre">{valores.dados.resposta ? JSON.stringify(valores.dados.resposta, null, 2) : 'Ainda sem resposta.'}</pre>
         </>
       )}
     </Janela>
@@ -120,7 +131,7 @@ export default function EmissaoDeTesteTela({ currentUser }: { currentUser: Usuar
   const [ocupado, setOcupado] = useState('');
   const [resultado, setResultado] = useState<Resultado | null>(null);
   const [pedindo, setPedindo] = useState(false);
-  const [aberta, setAberta] = useState<EmissaoDeTeste | null>(null);
+  const [abertaId, setAbertaId] = useState<string | null>(null);
   const emTela = useRef(true);
 
   const carregar = useCallback(async () => {
@@ -139,6 +150,7 @@ export default function EmissaoDeTesteTela({ currentUser }: { currentUser: Usuar
   const emissoes = emOrdemDeTela(lida?.emissoes ?? []);
   const ligadas = empresasLigadas(empresas);
   const resumo = resumoDasEmissoes(emissoes);
+  const aberta = abertaId ? (lida?.emissoes ?? []).find(e => e.id === abertaId) ?? null : null;   // acompanha a releitura de 60 s
 
   const ligar = async (e: (typeof empresas)[number]) => {
     if (ocupado) return;
@@ -178,7 +190,7 @@ export default function EmissaoDeTesteTela({ currentUser }: { currentUser: Usuar
           {admin && ligadas.length > 0 && <Botao variante="primario" icone={mdiPlus} disabled={!!ocupado} onClick={() => setPedindo(true)}>Nova emissão de teste</Botao>}
         </div>
       </div>
-      <Faixa tom="info">Aqui só se emite em TESTE (ambiente de homologação do emissor). Nenhuma nota gerada aqui vale como nota fiscal e a emissão em produção não está liberada. O corpo da nota é colado à mão: ainda não é montado a partir de uma OP.</Faixa>
+      <Faixa tom="info">Aqui só se emite em TESTE (ambiente de homologação do emissor). Nenhuma nota gerada aqui vale como nota fiscal e a emissão em produção não está liberada. O corpo da nota é colado à mão: ainda não é montado a partir de uma OP. Emissão que ficar esperando sem andar pode ser encerrada pelo Admin (em Detalhes), para liberar a vaga.</Faixa>
       {lida?.erro && <Faixa tom="erro" acao={<Botao onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as emissões: {lida.erro}</Faixa>}
       {resultado && <Faixa tom={resultado.tom}>{resultado.texto}</Faixa>}
       {resumo.comProblema > 0 && <Faixa tom="erro">{resumo.comProblema} emissão(ões) de teste com problema (rejeitada, denegada ou com erro). Abra “Detalhes” para ler o motivo que o emissor deu.</Faixa>}
@@ -211,11 +223,11 @@ export default function EmissaoDeTesteTela({ currentUser }: { currentUser: Usuar
                   <td>{e.descricao || <span className="acn-fraco">—</span>}</td>
                   <td>
                     <Selo familia={FAMILIA[s.tom]}>{s.rotulo}</Selo>
-                    {e.mensagem && <div className={s.tom === 'erro' ? 'acn-erro-texto' : 'acn-fraco'}>{e.mensagem.length > 160 ? `${e.mensagem.slice(0, 160)}…` : e.mensagem}</div>}
+                    {e.mensagem && <div className={s.tom === 'erro' ? 'acn-emis-erro' : 'acn-fraco'}>{e.mensagem.length > 160 ? `${e.mensagem.slice(0, 160)}…` : e.mensagem}</div>}
                     {estaEmAndamento(e.situacao) && <div className="acn-fraco">O emissor ainda não respondeu.</div>}
                   </td>
                   <td>{[e.numero, e.serie].filter(Boolean).join(' / ') || '—'}</td>
-                  <td><Botao pequeno onClick={() => setAberta(e)}>Detalhes</Botao></td>
+                  <td><Botao pequeno onClick={() => setAbertaId(e.id)}>Detalhes</Botao></td>
                 </tr>
               );
             })}
@@ -227,7 +239,7 @@ export default function EmissaoDeTesteTela({ currentUser }: { currentUser: Usuar
         <JanelaDoPedido empresas={ligadas.map(l => l.empresa)} onClose={() => setPedindo(false)}
           aoPedir={(r) => { setPedindo(false); setResultado(r); carregar(); }} />
       )}
-      {aberta && <JanelaDoDetalhe emissao={aberta} onClose={() => setAberta(null)} />}
+      {aberta && <JanelaDoDetalhe emissao={aberta} admin={admin} onClose={() => setAbertaId(null)} aoEncerrar={(r) => { setAbertaId(null); setResultado(r); carregar(); }} />}
     </section>
   );
 }

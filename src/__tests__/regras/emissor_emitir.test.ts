@@ -3,7 +3,7 @@
 // O banco repete a regra do `registrar` em supabase/sql/emissor_emissao_f3.sql (o que é final não volta atrás; só a autorizada vira cancelada): mudou uma, mudar a outra.
 import { describe, it, expect } from 'vitest';
 import {
-  autorizacaoBasic, lerNota, motivosDoEmissor, rodarEmissoes, tratarAviso, resumoDaRodada, TENTATIVAS_DE_ENVIO, TENTATIVAS_DE_CONSULTA,
+  autorizacaoBasic, SemTempo, lerNota, motivosDoEmissor, rodarEmissoes, tratarAviso, resumoDaRodada, TENTATIVAS_DE_ENVIO, TENTATIVAS_DE_CONSULTA,
   type Http, type PedidoHttp, type RespostaHttp, type Repositorio, type PedidoParaEnviar, type EmissaoEmAndamento, type EmissaoPorRef, type RegistroDaEmissao, type Credenciais, type Situacao,
 } from '../../../supabase/functions/emissor-emitir/nucleo';
 
@@ -311,6 +311,50 @@ describe('credencial e ambiente: nada sai sem token, sem https ou fora do teste'
     emissor.forcar(p => p.metodo === 'GET', 500, JSON.stringify({ status: 'autorizado', numero: '999' }), 1);
     await rodarEmissoes(entrada(), emissor.http, banco);
     expect(l.situacao).toBe('processando'); expect(l.numero).toBeUndefined(); expect(l.mensagem).toContain('Consulta sem resposta útil');
+  });
+});
+
+describe('revisão independente de 23/12/2026', () => {
+  it('o tempo da função acabando para a rodada e devolve a tentativa: o pedido NÃO gasta tentativa por culpa do relógio', async () => {
+    const { emissor, banco } = cenario(); const l = banco.pedir(); const l2 = banco.pedir();
+    const semTempo: Http = async () => { throw new SemTempo('o tempo da função acabou'); };
+    const r = await rodarEmissoes(entrada(), semTempo, banco);
+    expect(r.parcial).toBe(true); expect(r.erro).toBeNull();
+    expect(l.situacao).toBe('pedida'); expect(l.tentativas_envio).toBe(0); expect(l2.tentativas_envio).toBe(0);
+    expect(emissor.pedidos).toHaveLength(0);
+  });
+  it('na ÚLTIMA tentativa o núcleo pergunta ao emissor antes de gravar "erro": a nota que chegou e só perdeu a resposta é adotada', async () => {
+    const { emissor, banco } = cenario(); const l = banco.pedir({ tentativas_envio: TENTATIVAS_DE_ENVIO - 1 });
+    emissor.notas.set(l.ref, { status: 'processando_autorizacao', consultas: 0, corpo: CORPO });   // o pedido chegou lá, só a resposta se perdeu
+    emissor.forcar(p => p.metodo === 'GET', 404, '{}', 1);   // a pergunta de antes do envio não a achou (ainda)
+    emissor.forcar(p => p.metodo === 'POST', 500, 'x');
+    const r = await rodarEmissoes(entrada(), emissor.http, banco);
+    expect(r.erros).toBe(0); expect(l.situacao).not.toBe('erro'); expect(l.enviada).toBe(true);
+  });
+  it('na quinta tentativa sem nota no emissor o pedido vira erro (e só depois de perguntar)', async () => {
+    const { emissor, banco } = cenario(); const l = banco.pedir({ tentativas_envio: TENTATIVAS_DE_ENVIO - 1 });
+    emissor.forcar(p => p.metodo === 'POST', 500, 'x');
+    await rodarEmissoes(entrada(), emissor.http, banco);
+    expect(l.situacao).toBe('erro'); expect(emissor.chamadas('GET').length).toBeGreaterThanOrEqual(1);
+  });
+  it('404, 408 e 425 no ENVIO são falha passageira (endereço errado, emissor sem tempo): o pedido continua "pedida", nunca vira rejeitada', async () => {
+    for (const status of [404, 408, 425]) {
+      const { emissor, banco } = cenario(); const l = banco.pedir();
+      emissor.forcar(p => p.metodo === 'POST', status, '{}', 1);
+      await rodarEmissoes(entrada(), emissor.http, banco);
+      expect(l.situacao, String(status)).toBe('pedida'); expect(l.mensagem).toContain('Falha ao enviar');
+    }
+  });
+  it('a nota que o emissor deixa "processando" para sempre chega a um erro visível depois de ' + TENTATIVAS_DE_CONSULTA + ' consultas', async () => {
+    const { emissor, banco } = cenario(); const l = banco.pedir({ situacao: 'processando', enviada: true, tentativas_consulta: TENTATIVAS_DE_CONSULTA - 1 });
+    emissor.notas.set(l.ref, { status: 'processando_autorizacao', consultas: 0, corpo: CORPO }); emissor.processaAte = 999999;
+    await rodarEmissoes(entrada(), emissor.http, banco);
+    expect(l.situacao).toBe('erro'); expect(l.mensagem).toContain('não deu resposta final');
+  });
+  it('uma nota autorizada SEM texto limpa a frase velha ("Falha ao enviar…") em vez de herdá-la', () => {
+    const n = lerNota(JSON.stringify({ status: 'autorizado', numero: 7 }))!;
+    expect(n.situacao).toBe('autorizada'); expect(n.mensagem).toBe('');
+    expect('mensagem' in JSON.parse(JSON.stringify(n))).toBe(true);
   });
 });
 

@@ -40,6 +40,13 @@ export async function pedirEmissao(empresa: string, descricao: string, corpo: Re
   return { ok: true, erro: '', ref };
 }
 
+/** O Admin encerra uma emissão que ficou esperando e não vai andar (sem token, aviso que não chegou, nota que o emissor nunca respondeu); ela vira "erro" com o motivo escrito e libera a vaga. */
+export async function encerrarEmissao(id: string, motivo: string): Promise<{ ok: boolean; erro: string }> {
+  const { error } = await supabase.rpc('fiscal_emissao_encerrar', { p_id: id, p_motivo: motivo });
+  if (error) return { ok: false, erro: falha(error) };
+  return { ok: true, erro: '' };
+}
+
 /** O botão "Atualizar agora": uma rodada da função de servidor (consulta o que está processando e envia o que foi pedido). */
 export async function atualizarAgora(): Promise<{ tom: 'ok' | 'atencao' | 'erro'; texto: string }> {
   const { data, error } = await supabase.functions.invoke('emissor-emitir', { body: { acao: 'rodar' } });

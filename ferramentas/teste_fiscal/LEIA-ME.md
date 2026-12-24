@@ -176,13 +176,13 @@ O teste do banco é `supabase/sql/emissor_recebidas_teste.sql` (67 conferências
 O canal que envia uma nota de TESTE (só o ambiente de teste do emissor), acompanha e mostra o resultado; ainda não monta a nota a partir de uma OP. Só dados inventados e nenhuma chamada ao emissor de verdade.
 
 ```powershell
-npx vitest run src/__tests__/regras/emissor_emitir.test.ts          # 43: o miolo da função de servidor, com um emissor de mentira e um banco na memória
-node ferramentas/teste_fiscal/plantar_defeitos_emissor_emitir.cjs    # 56 defeitos plantados no miolo, todos pegos (SO="parte do nome|outra" roda só alguns)
+npx vitest run src/__tests__/regras/emissor_emitir.test.ts          # 49: o miolo da função de servidor, com um emissor de mentira e um banco na memória
+node ferramentas/teste_fiscal/plantar_defeitos_emissor_emitir.cjs    # 62 defeitos plantados no miolo, todos pegos (SO="parte do nome|outra" roda só alguns)
 npx vitest run src/__tests__/regras/emissao_de_teste.test.ts        # 16: as regras da tela (selos, leitura do corpo colado, números, frases da rodada)
 node ferramentas/teste_fiscal/plantar_defeitos_emissao_de_teste.cjs  # 25 defeitos plantados nas regras da tela
-node ferramentas/teste_fiscal/teste_emissao_de_teste.cjs            # 32 no navegador (SEM_BANCO=1; leituras simuladas, gravações bloqueadas)
+node ferramentas/teste_fiscal/teste_emissao_de_teste.cjs            # 37 no navegador (SEM_BANCO=1; leituras simuladas, gravações bloqueadas)
 ```
 
-O teste do banco é `supabase/sql/emissor_emissao_f3_teste.sql` (54 conferências, tudo desfeito no fim, relatório na mensagem de erro "TESTE EMISSOR F3"). A rotina `emissor_emissao_f3_rotina.sql` só se aplica no dia de ligar.
+O teste do banco é `supabase/sql/emissor_emissao_f3_teste.sql` (54 conferências, tudo desfeito no fim, relatório na mensagem de erro "TESTE EMISSOR F3") e, para o que a revisão independente acrescentou (situação que não anda para trás, encerrar à mão, índice), `emissor_emissao_f3_revisao_teste.sql` (10 conferências). A rotina `emissor_emissao_f3_rotina.sql` só se aplica no dia de ligar.
 
 A F2 (validade do certificado no Calendário) tem o teste do banco `supabase/sql/emissor_certificado_f2_teste.sql` (39 conferências, tudo desfeito; depois da migração) e o `_reverter` (conferido em transação desfeita). O aviso do painel Avisos é coberto em `ferramentas/teste_enderecos/teste_contratos_avisos_regras.mjs`.

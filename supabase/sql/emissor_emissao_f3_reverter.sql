@@ -6,6 +6,7 @@ do $$ begin
   if exists (select 1 from cron.job where jobname = 'emissor-emitir') then perform cron.unschedule('emissor-emitir'); end if;
 end $$;
 drop function if exists public.emissor_emissao_disparar_rotina();
+drop function if exists public.fiscal_emissao_encerrar(uuid, text);
 drop function if exists public.fiscal_emissao_registrar(uuid, jsonb);
 drop function if exists public.fiscal_emissao_por_ref(text);
 drop function if exists public.fiscal_emissao_reservar_consultas(integer);

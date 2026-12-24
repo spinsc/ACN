@@ -4045,6 +4045,10 @@ export type Database = {
         Returns: boolean
       }
       fiscal_emissao_pedir: { Args: { p: Json }; Returns: Json }
+      fiscal_emissao_encerrar: {
+        Args: { p_id: string; p_motivo: string }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

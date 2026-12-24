@@ -20,7 +20,7 @@
 
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
-import { rodarEmissoes, tratarAviso, resumoDaRodada } from "./nucleo.ts";
+import { rodarEmissoes, tratarAviso, resumoDaRodada, SemTempo } from "./nucleo.ts";
 import type { Credenciais, Http, Repositorio } from "./nucleo.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -78,7 +78,7 @@ const credenciais: Credenciais = (empresa, ambiente) => {
 
 function redeDoEmissor(limiteDaFuncao: number): Http {
   return async (p) => {
-    if (Date.now() > limiteDaFuncao) throw new Error("o tempo da função acabou; o que faltar fica para a próxima rodada");
+    if (Date.now() > limiteDaFuncao) throw new SemTempo("o tempo da função acabou; o que faltar fica para a próxima rodada");
     const ctl = new AbortController();
     const t = setTimeout(() => ctl.abort(), TEMPO_DE_CADA_PEDIDO_MS);
     try {

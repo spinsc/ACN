@@ -59,6 +59,13 @@ const defeitos = [
   ['a consulta sem resposta útil vira rejeição', "else await repo.registrar(c.id, { situacao: 'processando', etapa: 'consulta', mensagem: `Consulta sem resposta útil (${motivo}).` });", "else await repo.registrar(c.id, { situacao: 'rejeitada', etapa: 'consulta', mensagem: `Consulta sem resposta útil (${motivo}).` });"],
   ['a consulta que dá 404 apaga a nota', "if (resp.status === 404) return null;\n    if (resp.status !== 200) throw", "if (resp.status === 404) return { situacao: 'erro' } as NotaLida;\n    if (resp.status !== 200) throw"],
   ['a consulta de resposta 500 vale como nota', "if (resp.status !== 200) throw new Error(`o emissor respondeu ${resp.status} à consulta`);\n    const nota = lerNota(await resp.texto());", "const nota = lerNota(await resp.texto());"],
+  // ── revisão independente de 23/12/2026 ──
+  ['o tempo da função acabando gasta a tentativa do pedido', "catch (e) { if (e instanceof SemTempo) throw new ParadaDaRodada('teto', e.message); throw e; }", "catch (e) { throw e; }"],
+  ['a última tentativa vira erro sem perguntar ao emissor', "const existente = await perguntar(cred, p.ref);\n        if (existente) { await repo.registrar(p.id, { ...existente, etapa: 'envio', enviada: true }); r.enviadas++; contar(existente.situacao); return; }", ""],
+  ['o 404 no envio rejeita o pedido para sempre', "} else if (resp.status === 404 || resp.status === 408 || resp.status === 425) {", "} else if (false) {"],
+  ['o 408 no envio rejeita o pedido para sempre', "resp.status === 404 || resp.status === 408 || resp.status === 425", "resp.status === 404 || resp.status === 425"],
+  ['a nota processando para sempre nunca vira erro', "if (nota && nota.situacao === 'processando' && c.tentativas_consulta + 1 >= TENTATIVAS_DE_CONSULTA) await semResposta(c, 'a nota segue processando no emissor');\n        else if (nota)", "if (nota)"],
+  ['a nota autorizada herda a frase velha', "situacao: 'autorizada', mensagem: comum.mensagem ?? '' };", "situacao: 'autorizada' };"],
   // ── o aviso (webhook) ──
   ['o aviso aceita referência de outro ambiente', "if (!e || e.ambiente !== 'homologacao') return { achou: false, situacao: null, erro: null };", "if (!e) return { achou: false, situacao: null, erro: null };"],
   ['o aviso aceita referência torta', "if (!/^[A-Za-z0-9_-]{8,60}$/.test(ref)) return { achou: false, situacao: null, erro: null };", ""],

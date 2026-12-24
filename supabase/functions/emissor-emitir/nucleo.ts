@@ -106,7 +106,7 @@ export function lerNota(corpo: string): NotaLida | null {
     mensagem: motivosDoEmissor(o) || undefined,
     resposta: o,
   };
-  if (st === 'autorizado') return { ...comum, situacao: 'autorizada' };
+  if (st === 'autorizado') return { ...comum, situacao: 'autorizada', mensagem: comum.mensagem ?? '' };   // '' limpa a frase de uma falha anterior
   if (st === 'processando_autorizacao') return { ...comum, situacao: 'processando', mensagem: comum.mensagem || 'O emissor está processando a nota.' };
   if (st === 'erro_autorizacao') return { ...comum, situacao: 'rejeitada', mensagem: comum.mensagem || 'A Fazenda rejeitou a nota (sem detalhe).' };
   if (st === 'denegado') return { ...comum, situacao: 'denegada', mensagem: comum.mensagem || 'A Fazenda denegou o uso da nota.' };
@@ -130,6 +130,9 @@ export type ResultadoDaRodada = {
   chamadas: number;
 };
 
+/** A função de servidor tem tempo limitado: quando acaba, a rede lança isto e a rodada PARA (como no teto de chamadas): nenhum pedido gasta tentativa por culpa do relógio. */
+export class SemTempo extends Error {}
+
 class ParadaDaRodada extends Error {
   motivo: 'teto' | 'limite' | 'token';
   // sem "propriedade no construtor": o projeto liga `erasableSyntaxOnly`
@@ -144,7 +147,9 @@ export async function rodarEmissoes(ent: EntradaDaRodada, http: Http, repo: Repo
   const chamar = async (cred: { baseDaApi: string; token: string }, metodo: 'GET' | 'POST', caminho: string, corpo?: string): Promise<RespostaHttp> => {
     if (r.chamadas >= teto) throw new ParadaDaRodada('teto', 'Teto de chamadas da rodada atingido.');
     r.chamadas++;
-    const resp = await http({ metodo, url: `${cred.baseDaApi.replace(/\/+$/, '')}${caminho}`, cabecalhos: { Authorization: autorizacaoBasic(cred.token), Accept: 'application/json', ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}) }, corpo });
+    let resp: RespostaHttp;
+    try { resp = await http({ metodo, url: `${cred.baseDaApi.replace(/\/+$/, '')}${caminho}`, cabecalhos: { Authorization: autorizacaoBasic(cred.token), Accept: 'application/json', ...(corpo !== undefined ? { 'Content-Type': 'application/json' } : {}) }, corpo }); }
+    catch (e) { if (e instanceof SemTempo) throw new ParadaDaRodada('teto', e.message); throw e; }
     if (resp.status === 401 || resp.status === 403) throw new ParadaDaRodada('token', 'O emissor recusou o token desta empresa (confira o token e o ambiente).');
     if (resp.status === 429) throw new ParadaDaRodada('limite', 'O emissor pediu para esperar (limite de pedidos por minuto).');
     return resp;
@@ -167,8 +172,13 @@ export async function rodarEmissoes(ent: EntradaDaRodada, http: Http, repo: Repo
   };
 
   /** Falha do ENVIO que pode ser passageira (rede, 5xx): conta a tentativa e, na quinta, vira erro visível. */
-  async function falhaDoEnvio(p: PedidoParaEnviar, motivo: string): Promise<void> {
-    if (p.tentativas_envio >= TENTATIVAS_DE_ENVIO) { await repo.registrar(p.id, { situacao: 'erro', etapa: 'envio', mensagem: `O pedido não foi aceito depois de ${TENTATIVAS_DE_ENVIO} tentativas (${motivo}). Confira com o emissor e peça de novo.` }); r.erros++; }
+  async function falhaDoEnvio(p: PedidoParaEnviar, motivo: string, cred: { baseDaApi: string; token: string }): Promise<void> {
+    if (p.tentativas_envio >= TENTATIVAS_DE_ENVIO) {
+      // última chance: o pedido pode ter chegado e só a resposta ter se perdido. O "erro" é final, então antes de gravá-lo pergunta ao emissor se a nota existe.
+      try {
+        const existente = await perguntar(cred, p.ref);
+        if (existente) { await repo.registrar(p.id, { ...existente, etapa: 'envio', enviada: true }); r.enviadas++; contar(existente.situacao); return; }
+      } catch { /* sem resposta: segue para o erro visível */ } await repo.registrar(p.id, { situacao: 'erro', etapa: 'envio', mensagem: `O pedido não foi aceito depois de ${TENTATIVAS_DE_ENVIO} tentativas (${motivo}). Confira com o emissor e peça de novo.` }); r.erros++; }
     else await repo.registrar(p.id, { situacao: 'pedida', etapa: 'envio', mensagem: `Falha ao enviar (${motivo}). Nova tentativa na próxima rodada.` });
   }
   /** A consulta não deu resposta útil: continua "processando"; passadas as consultas, vira erro visível. */
@@ -190,7 +200,8 @@ export async function rodarEmissoes(ent: EntradaDaRodada, http: Http, repo: Repo
       try {
         const nota = await perguntar(cred, c.ref);
         r.consultadas++;
-        if (nota) { await repo.registrar(c.id, { ...nota, etapa: 'consulta' }); contar(nota.situacao); }
+        if (nota && nota.situacao === 'processando' && c.tentativas_consulta + 1 >= TENTATIVAS_DE_CONSULTA) await semResposta(c, 'a nota segue processando no emissor');
+        else if (nota) { await repo.registrar(c.id, { ...nota, etapa: 'consulta' }); contar(nota.situacao); }
         else await semResposta(c, 'o emissor ainda não conhece esta referência');
       } catch (e) {
         if (e instanceof ParadaDaRodada) {
@@ -232,6 +243,9 @@ export async function rodarEmissoes(ent: EntradaDaRodada, http: Http, repo: Repo
             : { situacao: 'processando', etapa: 'envio', enviada: true, mensagem: 'O emissor aceitou o pedido mas a resposta não foi reconhecida; a nota segue sendo consultada.' };
           await repo.registrar(p.id, reg);
           r.enviadas++; contar(reg.situacao);
+        } else if (resp.status === 404 || resp.status === 408 || resp.status === 425) {
+          // endereço errado ou emissor sem tempo: não é problema do pedido, então não o rejeita para sempre
+          await falhaDoEnvio(p, `o emissor respondeu ${resp.status}`, cred);
         } else if (resp.status >= 400 && resp.status < 500) {
           // erro de validação (ou referência já usada): antes de dar a nota por rejeitada, pergunta se ela existe no emissor
           const existente = await perguntar(cred, p.ref);
@@ -245,7 +259,7 @@ export async function rodarEmissoes(ent: EntradaDaRodada, http: Http, repo: Repo
             r.rejeitadas++;
           }
         } else {
-          await falhaDoEnvio(p, `o emissor respondeu ${resp.status}`);
+          await falhaDoEnvio(p, `o emissor respondeu ${resp.status}`, cred);
         }
       } catch (e) {
         if (e instanceof ParadaDaRodada) {
@@ -256,7 +270,7 @@ export async function rodarEmissoes(ent: EntradaDaRodada, http: Http, repo: Repo
           for (const resto of lote.slice(i + 1)) await repo.registrar(resto.id, { situacao: 'pedida', etapa: 'envio', devolver_tentativa: true });
           throw e;
         }
-        await falhaDoEnvio(p, e instanceof Error ? e.message : 'falha de rede');
+        await falhaDoEnvio(p, e instanceof Error ? e.message : 'falha de rede', cred);
       }
     }
 

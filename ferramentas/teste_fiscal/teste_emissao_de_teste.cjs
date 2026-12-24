@@ -40,6 +40,7 @@ const gravar = (url) => {
   if (/\/rest\/v1\/audit_log/.test(url)) return { status: 201, body: [] };
   if (/rpc\/fiscal_emissao_pedir/.test(url)) return modoPedir === 'limite' ? { status: 400, body: { message: 'FX006: Já há 20 emissões desta empresa esperando o emissor. Espere terminarem.', code: 'P0001' } } : { status: 200, body: { id: 'novo', ref: 'ACN-novo00000000000000000000000000', situacao: 'pedida' } };
   if (/rpc\/emissor_empresa_gravar/.test(url)) return { status: 200, body: EMPRESA_DETECH };
+  if (/rpc\/fiscal_emissao_encerrar/.test(url)) return { status: 200, body: { mudou: true, situacao: 'erro' } };
   if (/functions\/v1\/emissor-emitir/.test(url)) return respostaDaFuncao;
   return null;
 };
@@ -50,6 +51,7 @@ const clicar = (page, rotulo, dentro = '[data-teste="emissao-de-teste"]') => pag
 const clicarNaJanela = (page, rotulo) => page.evaluate((r) => { const bs = [...document.querySelectorAll('.modal-box button')]; const b = bs.find(x => (x.innerText || '').trim().startsWith(r)); if (b && !b.disabled) b.click(); return !!b && !b.disabled; }, rotulo);
 const preencher = (page, seletor, valor) => page.evaluate((s, v) => { const el = document.querySelector(s); const proto = el.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : (el.tagName === 'SELECT' ? HTMLSelectElement.prototype : HTMLInputElement.prototype); Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v); el.dispatchEvent(new Event(el.tagName === 'SELECT' ? 'change' : 'input', { bubbles: true })); }, seletor, valor);
 const responderPergunta = async (page, aceitar) => { await page.waitForSelector('.acn-confirm-ok, .acn-dialogo button', { timeout: 5000 }).catch(() => {}); return page.evaluate((a) => { const bs = [...document.querySelectorAll('.acn-dialogo button, .acn-confirm button')]; const b = bs.find(x => a ? /^(ok|sim(, continuar)?|confirmar|continuar)$/i.test(x.innerText.trim()) : /^(cancelar|não|nao)$/i.test(x.innerText.trim())); if (b) b.click(); return !!b; }, aceitar); };
+const digitarNaJanela = async (page, texto) => { await page.waitForSelector('.acn-dialogo-campo', { timeout: 5000 }); await page.focus('.acn-dialogo-campo'); await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control'); await page.keyboard.press('Backspace'); if (texto) await page.type('.acn-dialogo-campo', texto); await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-dialogo-btn')].find(x => (x.innerText || '').trim() === 'Confirmar'); b && b.click(); }); };
 const semRolagemLateral = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const foto = async (page, nome) => { if (FOTOS) await page.screenshot({ path: path.join(FOTOS, nome + '.png') }); };
 const gravacoesDe = (gravacoes, padrao, desde = 0) => gravacoes.slice(desde).filter(g => padrao.test(g.url));
@@ -103,7 +105,7 @@ const opcoes = (extra = {}) => ({ simular: (url) => simular(url), escritaSimulad
     let antes = gravacoes.length;
     await clicar(page, 'Nova emissão de teste'); await page.waitForSelector('#emis-corpo', { timeout: 8000 });
     d = await dialogo(page);
-    confere('G3: a janela diz que é teste e que o corpo vai como colado; com uma empresa ligada ela já vem escolhida', /ambiente de TESTE/i.test(d) && /não o altera/.test(d) && await page.evaluate(() => document.querySelector('#emis-empresa').value === 'ACN'));
+    confere('G3: a janela diz que é teste e que nenhum campo é trocado; com uma empresa ligada ela já vem escolhida', /ambiente de TESTE/i.test(d) && /não acrescenta, tira nem troca nenhum campo/.test(d) && await page.evaluate(() => document.querySelector('#emis-empresa').value === 'ACN'));
     confere('G3: só a empresa ligada aparece na lista', await page.evaluate(() => [...document.querySelectorAll('#emis-empresa option')].map(o => o.value).join(',') === ',ACN'));
     await clicarNaJanela(page, 'Enviar ao emissor'); await espera(400);
     d = await dialogo(page);
@@ -165,6 +167,22 @@ const opcoes = (extra = {}) => ({ simular: (url) => simular(url), escritaSimulad
     const cfg = gravacoesDe(gravacoes, /rpc\/emissor_empresa_gravar/, antes);
     confere('G6: ligar a DETECH manda só a empresa, o carimbo lido e a chave emissao_teste', cfg.length === 1 && JSON.stringify(JSON.parse(cfg[0].corpo).p) === JSON.stringify({ empresa: 'DETECH', atualizado_em: EMPRESA_DETECH.atualizado_em, emissao_teste: true }), JSON.stringify(cfg.map(g => g.corpo)));
 
+    // ═══ G6b: o Admin encerra a emissão que ficou esperando ═══
+    antes = gravacoes.length;
+    await page.evaluate(() => { const b = [...document.querySelectorAll('[data-teste="linha-da-emissao"]')][1].querySelector('button'); b.click(); });   // a "processando"
+    await page.waitForSelector('.modal-box', { timeout: 8000 }); await espera(500);
+    confere('G6b: a emissão que espera tem o botão "Encerrar esta emissão"', await page.evaluate(() => [...document.querySelectorAll('.modal-box button')].some(b => /Encerrar esta emissão/.test(b.innerText))));
+    await clicarNaJanela(page, 'Encerrar esta emissão'); await espera(300);
+    await digitarNaJanela(page, 'x'); await espera(1500);
+    const enc = gravacoesDe(gravacoes, /rpc\/fiscal_emissao_encerrar/, antes);
+    confere('G6b: encerra UMA emissão, com a id e o motivo escrito', enc.length === 1 && JSON.parse(enc[0].corpo).p_id === 'e3' && JSON.parse(enc[0].corpo).p_motivo === 'x', JSON.stringify(enc.map(g => g.corpo)));
+    t = await texto(page);
+    confere('G6b: a tela diz que encerrou e fecha o detalhe', /Emissão encerrada\./.test(t) && !(await page.$('.modal-box')), t.slice(0, 400));
+    await page.evaluate(() => { const b = [...document.querySelectorAll('[data-teste="linha-da-emissao"]')][3].querySelector('button'); b.click(); });   // a autorizada
+    await page.waitForSelector('.modal-box', { timeout: 8000 }); await espera(500);
+    confere('G6b: a emissão que já terminou NÃO tem o botão de encerrar', await page.evaluate(() => ![...document.querySelectorAll('.modal-box button')].some(b => /Encerrar esta emissão/.test(b.innerText))));
+    await clicarNaJanela(page, 'Fechar'); await espera(300);
+
     // ═══ G7: a leitura que falha não vira "nenhuma emissão" ═══
     modoLeitura = 'erro';
     await abrirTela(page);
@@ -178,6 +196,9 @@ const opcoes = (extra = {}) => ({ simular: (url) => simular(url), escritaSimulad
       await abrirTela(ctx2.page);
       const t2 = await texto(ctx2.page);
       confere('G8: sem ser Admin: vê a lista, mas não os botões de pedir, atualizar nem configurar', /Autorizada \(teste\)/.test(t2) && !/Nova emissão de teste/.test(t2) && !/Atualizar agora/.test(t2) && !/Configurar/.test(t2), t2.slice(0, 500));
+      await ctx2.page.evaluate(() => { const b = [...document.querySelectorAll('[data-teste="linha-da-emissao"]')][1].querySelector('button'); b.click(); });
+      await ctx2.page.waitForSelector('.modal-box', { timeout: 8000 }); await espera(500);
+      confere('G8: sem ser Admin: o detalhe da emissão que espera não tem o botão de encerrar', await ctx2.page.evaluate(() => ![...document.querySelectorAll('.modal-box button')].some(b => /Encerrar esta emissão/.test(b.innerText))));
     } finally { await ctx2.browser.close(); }
 
     // ═══ G9: celular ═══

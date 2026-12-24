@@ -199,6 +199,8 @@ begin
     update public.fiscal_emissoes set enviando_desde = null, consultando_desde = null where id = p_id;
     return jsonb_build_object('mudou', false, 'situacao', v.situacao);
   end if;
+  -- o aviso do emissor pode já ter gravado "processando" quando uma rodada atrasada grava "pedida" (falha ou tentativa devolvida): a situação não anda para trás
+  if v.situacao = 'processando' and v_nova = 'pedida' then v_nova := 'processando'; end if;
   v_final := v_nova in ('autorizada', 'rejeitada', 'denegada', 'cancelada', 'erro');
   update public.fiscal_emissoes set
     situacao = v_nova,
@@ -234,3 +236,30 @@ grant execute on function public.fiscal_emissao_reservar_envios(integer) to serv
 grant execute on function public.fiscal_emissao_reservar_consultas(integer) to service_role;
 grant execute on function public.fiscal_emissao_por_ref(text) to service_role;
 grant execute on function public.fiscal_emissao_registrar(uuid, jsonb) to service_role;
+
+-- ── 6. Revisão independente (23/12/2026): achar por referência sem varrer a tabela, e o Admin encerrar o pedido que ficou preso ─────────────────────────────────────────────
+create index if not exists fiscal_emissoes_ref_idx on public.fiscal_emissoes (ref);
+
+-- O Admin encerra uma emissão que ainda espera (pedida ou processando) e que não vai andar: empresa sem token, aviso nunca chegou, nota que o emissor nunca respondeu. Sem isto o pedido preso
+-- ocuparia para sempre uma das 20 vagas da empresa. A emissão vira "erro" com a frase de quem encerrou e por quê; nada é apagado. Se a nota JÁ tinha chegado ao emissor, ela continua lá:
+-- por isso o motivo é obrigatório e fica escrito, e pedir de novo cria outra referência (em teste não faz mal; em produção seria o Fiscal conferindo no painel do emissor antes).
+create or replace function public.fiscal_emissao_encerrar(p_id uuid, p_motivo text) returns jsonb
+language plpgsql security definer set search_path = public, pg_temp as $$
+declare
+  v public.fiscal_emissoes%rowtype;
+  m text := btrim(coalesce(p_motivo, ''));
+begin
+  if not (select public.fiscal_emissao_pode_emitir()) then raise exception 'FX030: Só o Admin encerra uma emissão de teste.'; end if;
+  if length(m) < 5 then raise exception 'FX031: Escreva o motivo (5 letras ou mais).'; end if;
+  select * into v from public.fiscal_emissoes where id = p_id for update;
+  if not found then raise exception 'FX032: Emissão não encontrada.'; end if;
+  if v.situacao not in ('pedida', 'processando') then raise exception 'FX033: Só se encerra uma emissão que ainda espera; esta já está "%".', v.situacao; end if;
+  update public.fiscal_emissoes set
+    situacao = 'erro',
+    mensagem = left('Encerrada à mão por ' || coalesce((select public.nome_do_usuario_atual()), 'Admin') || ': ' || m, 2000),
+    concluida_em = coalesce(concluida_em, now()), enviando_desde = null, consultando_desde = null, atualizada_em = now()
+   where id = p_id;
+  return jsonb_build_object('mudou', true, 'situacao', 'erro');
+end $$;
+revoke all on function public.fiscal_emissao_encerrar(uuid, text) from public, anon;
+grant execute on function public.fiscal_emissao_encerrar(uuid, text) to authenticated;

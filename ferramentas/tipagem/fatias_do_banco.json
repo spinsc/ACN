@@ -75,7 +75,8 @@
       "emissor_pode_rodar",
       "emissor_reabrir",
       "fiscal_emissao_pode_emitir",
-      "fiscal_emissao_pedir"
+      "fiscal_emissao_pedir",
+      "fiscal_emissao_encerrar"
     ],
     "retornos": {
       "fiscal_guardar": "any",
