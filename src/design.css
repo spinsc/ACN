@@ -8305,3 +8305,13 @@ html body .acn-arq-foto > .acn-b.acn-arq-baixar { position: absolute; right: 2px
 /* PCP 2.6 (17/12/2026): os grupos iguais do lote na janela Configurar OP */
 .acn-pcp-grupo { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 6px 0; border-top: 1px solid var(--acn-line); font-size: 13px; }
 .acn-pcp-grupo .acn-kb-cresce { min-width: 220px; overflow-wrap: anywhere; }
+
+/* ── 24/12/2026 (identidade visual, etapa 2, todas as telas): menos altura antes da lista — cartões de número e cabeçalho mais baixos ── */
+html body .acn-kpis:not(#acn) { gap: 8px; margin-bottom: 8px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+html body .acn-kpis .acn-kpi:not(#acn) { gap: 0; padding: 8px 12px; }
+html body .acn-kpis .acn-kpi .val:not(#acn) { font-size: 20px; }
+html body .acn-kpis.acn-lic-rel-kpis:not(#acn) { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-bottom: 12px; }
+.acn-tela-cab { margin-bottom: 8px; }
+.acn-tela-cab .acn-abas { margin-top: 6px; }
+.acn-terc-card { gap: 3px; }
+.acn-terc-card-desc { -webkit-line-clamp: 2; }
