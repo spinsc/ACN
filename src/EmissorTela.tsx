@@ -10,7 +10,7 @@ import { podeConfigurarOEmissor, podeLerOEmissorAgora, podeVerOEmissor } from '.
 import { lerEmissor, lerXmlsDasProntas, arquivosDosXmls, configurarEmpresa, lerAgora, reabrirNotas, type EmissorLida } from './EmissorDados';
 import {
   esperaDaEmpresa, prontasParaTrazer, quantasProntas, situacaoDaEmpresa, situacaoDoCertificado, avisosDoCertificado, lerValidadeDigitada, dataBR, ROTULO_DO_AMBIENTE, problemasDoEmissor, fraseDaCanceladaTrazida,
-  type EmpresaDoEmissor, type EsperaDaEmpresa,
+  type EmpresaDoEmissor, type EsperaDaEmpresa, textoDosTiposProntos,
 } from './EmissorRegras';
 import type { UsuarioLogado } from './UsuarioLogado';
 
@@ -92,7 +92,7 @@ export function PainelDoEmissor({ currentUser, podeLancar, aoTrazer, versao }: {
     carregar();
   };
 
-  const mudar = async (e: EmpresaDoEmissor, mudancas: { receber?: boolean; ciencia_automatica?: boolean; ambiente?: string; certificado_valido_ate?: string | null }, pergunta: string | null) => {
+  const mudar = async (e: EmpresaDoEmissor, mudancas: { receber?: boolean; receber_cte?: boolean; receber_nfse?: boolean; ciencia_automatica?: boolean; ambiente?: string; certificado_valido_ate?: string | null }, pergunta: string | null) => {
     if (ocupado || (pergunta !== null && !(await confirmar(pergunta)))) return;
     setOcupado(`cfg-${e.empresa}`); setResultado(null);
     const r = await configurarEmpresa(e, mudancas);
@@ -127,7 +127,7 @@ export function PainelDoEmissor({ currentUser, podeLancar, aoTrazer, versao }: {
     : lida.erro ? 'Não foi possível ler a configuração do emissor.'
     : !empresas.length ? 'Nenhuma empresa está cadastrada na configuração do emissor.'
     : !algumaLigada ? 'Nenhuma empresa está ligada para receber. O Admin liga quando a conta do emissor estiver pronta.'
-    : prontas ? `${prontas} nota${prontas === 1 ? '' : 's'} pronta${prontas === 1 ? '' : 's'} para trazer, com o XML já recebido.`
+    : prontas ? `${prontas} nota${prontas === 1 ? '' : 's'} pronta${prontas === 1 ? '' : 's'} para trazer, com o XML já recebido${textoDosTiposProntos(docs) ? `, ${textoDosTiposProntos(docs)}` : ''}.`
     : 'Nenhuma nota pronta para trazer agora.';
 
   return (
@@ -171,7 +171,7 @@ export function PainelDoEmissor({ currentUser, podeLancar, aoTrazer, versao }: {
                   <tr key={e.empresa}>
                     <td><strong>{e.empresa}</strong></td>
                     <td><Selo familia={e.ambiente === 'producao' ? 'marca' : 'neutro'} ponto={false}>{ROTULO_DO_AMBIENTE[e.ambiente]}</Selo></td>
-                    <td><Selo familia={FAMILIA[s.tom]}>{s.rotulo}</Selo><div className="acn-fraco">{s.detalhe}</div>{e.ciencia_automatica && <div className="acn-fraco">Ciência automática ligada</div>}</td>
+                    <td><Selo familia={FAMILIA[s.tom]}>{s.rotulo}</Selo><div className="acn-fraco">{s.detalhe}</div>{e.ciencia_automatica && <div className="acn-fraco">Ciência automática ligada</div>}{e.receber_cte !== undefined && <div className="acn-fraco">Lê notas{e.receber_cte ? ', frete' : ''}{e.receber_nfse ? ', serviço' : ''}</div>}</td>
                     <td data-teste={`certificado-${e.empresa}`}><Selo familia={FAMILIA[cert.tom]}>{cert.rotulo}</Selo><div className="acn-fraco">{cert.detalhe}</div></td>
                     <td>{textoDaEspera(espera, e.ambiente === 'homologacao')}{temOutra && <div className="acn-fraco">Do ambiente {ROTULO_DO_AMBIENTE[outro].toLowerCase()}: {textoDaEspera(outraEspera, outro === 'homologacao')}</div>}</td>
                     {configura && (
@@ -189,6 +189,20 @@ export function PainelDoEmissor({ currentUser, podeLancar, aoTrazer, versao }: {
                             : `Ligar a ciência automática de ${e.empresa}? O sistema passa a registrar a ciência da operação, em nome da empresa, em toda nota autorizada contra ela.`)}>
                             {e.ciencia_automatica ? 'Ciência: automática' : 'Ciência: manual'}
                           </Botao>
+                          {e.receber_cte !== undefined && (
+                            <Botao pequeno disabled={!!ocupado} onClick={() => mudar(e, { receber_cte: !e.receber_cte }, e.receber_cte
+                              ? `Parar de ler os conhecimentos de frete (CT-e) de ${e.empresa}? O que já foi lido fica.`
+                              : `Passar a ler os conhecimentos de frete (CT-e) de ${e.empresa}? Cada um conta no pacote do emissor.`)}>
+                              {e.receber_cte ? 'Frete: lendo' : 'Frete: não lê'}
+                            </Botao>
+                          )}
+                          {e.receber_nfse !== undefined && (
+                            <Botao pequeno disabled={!!ocupado} onClick={() => mudar(e, { receber_nfse: !e.receber_nfse }, e.receber_nfse
+                              ? `Parar de ler as notas de serviço (NFS-e) de ${e.empresa}? O que já foi lido fica.`
+                              : `Passar a ler as notas de serviço (NFS-e) de ${e.empresa}? Cada uma conta no pacote do emissor.`)}>
+                              {e.receber_nfse ? 'Serviço: lendo' : 'Serviço: não lê'}
+                            </Botao>
+                          )}
                           <Botao pequeno disabled={!!ocupado} onClick={() => informarValidade(e)}>{e.certificado_valido_ate ? 'Mudar validade' : 'Informar validade'}</Botao>
                           <Botao pequeno disabled={!!ocupado} onClick={() => mudar(e, { ambiente: outro }, `Mudar ${e.empresa} para ${ROTULO_DO_AMBIENTE[outro].toUpperCase()}? A versão lida volta a zero e o recebimento é DESLIGADO: você liga de novo, de propósito, no ambiente novo.`)}>
                             Mudar para {ROTULO_DO_AMBIENTE[outro].toLowerCase()}

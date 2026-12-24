@@ -26,7 +26,12 @@ const defeitos = [
   ['nenhuma empresa ligada vira "ok"', "if (!lista.length) return { tom: 'atencao',", "if (!lista.length) return { tom: 'ok',"],
   // revisão de 23/12/2026: notas que pararam
   ['a ciência desiste só com 4 tentativas', "d.ciencia_tentativas >= TENTATIVAS_DE_CIENCIA ? 'desistidas'", "d.ciencia_tentativas > TENTATIVAS_DE_CIENCIA ? 'desistidas'"],
-  ['o XML desiste só com 25 tentativas', "d.xml_tentativas >= TENTATIVAS_DE_XML ? 'desistidas'", "d.xml_tentativas > TENTATIVAS_DE_XML ? 'desistidas'"],
+  ['o XML desiste só com 25 tentativas', "if (d.manifestacao !== 'nenhuma') return d.xml_tentativas >= TENTATIVAS_DE_XML ? 'desistidas'", "if (d.manifestacao !== 'nenhuma') return d.xml_tentativas > TENTATIVAS_DE_XML ? 'desistidas'"],
+  // frete (CT-e) e serviço (NFS-e), 24/12/2026
+  ['o frete sem XML vira "sem ciência"', "if (semCiencia(d)) return d.xml_tentativas >= TENTATIVAS_DE_XML ? 'desistidas' : 'aguardandoXml';", ''],
+  ['o número da nota de serviço sai errado', 'return String(Number(chave.slice(23, 36)));', 'return String(Number(chave.slice(25, 34)));'],
+  ['a cancelada do frete é chamada de nota', "if (c.tipo === 'cte') return", "if (c.tipo === 'x') return"],
+  ['o botão não diz o que mais vai junto', "return partes.length ? `incluindo ${partes.join(' e ')}` : '';", "return '';"],
   ['a ciência desiste com 30 tentativas (o banco usa 3)', 'export const TENTATIVAS_DE_CIENCIA = 3;', 'export const TENTATIVAS_DE_CIENCIA = 30;'],
   ['o XML desiste com 2 tentativas (o banco usa 24)', 'export const TENTATIVAS_DE_XML = 24;', 'export const TENTATIVAS_DE_XML = 2;'],
   ['o número da nota é lido na posição errada', 'String(Number(chave.slice(25, 34)))', 'String(Number(chave.slice(24, 33)))'],

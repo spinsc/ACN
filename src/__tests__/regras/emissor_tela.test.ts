@@ -3,7 +3,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   posicaoDaNota, esperaDaEmpresa, prontasParaTrazer, quantasProntas, quandoFoi, situacaoDaEmpresa, fraseDoErroDoEmissor, fraseDaLeitura, nomeDoArquivoDaNota,
-  ESPERA_VAZIA, problemasDoEmissor, fraseDaCanceladaTrazida, numeroDaChave, TENTATIVAS_DE_CIENCIA, TENTATIVAS_DE_XML, situacaoDoCertificado, avisosDoCertificado, lerValidadeDigitada, diasAteOCertificado, dataBR, FRASE_DA_VALIDADE_INVALIDA, type DocDoEmissor, type EmpresaDoEmissor,
+  ESPERA_VAZIA, problemasDoEmissor, fraseDaCanceladaTrazida, numeroDaChave, TENTATIVAS_DE_CIENCIA, TENTATIVAS_DE_XML, situacaoDoCertificado, textoDosTiposProntos, avisosDoCertificado, lerValidadeDigitada, diasAteOCertificado, dataBR, FRASE_DA_VALIDADE_INVALIDA, type DocDoEmissor, type EmpresaDoEmissor,
 } from '../../EmissorRegras';
 
 const AGORA = Date.parse('2026-12-23T15:00:00-03:00');
@@ -257,5 +257,37 @@ describe('nota já guardada e cancelada depois (I4)', () => {
   it('sem nome e sem data a frase continua inteira', () => {
     const f = fraseDaCanceladaTrazida({ empresa: 'DETECH', chave: '42261100000000000191550010000000011123456781', emitente_nome: null, cancelada_em: null });
     expect(f).toContain('A nota nº 1 (DETECH)'); expect(f).not.toContain(' em undefined'); expect(f).not.toContain(' de null');
+  });
+});
+
+describe('frete e nota de serviço (24/12/2026)', () => {
+  const chaveNfse = '42119002123456780001990000000000123312612123456789'.slice(0, 50);
+  it('não têm ciência: sem XML estão esperando, com XML prontos, e desistem pelas tentativas do XML', () => {
+    for (const tipo of ['cte', 'nfse'] as const) {
+      expect(posicaoDaNota(doc({ tipo }))).toBe('aguardandoXml');
+      expect(posicaoDaNota(doc({ tipo, xml_em: '2026-12-23T10:00:00Z' }))).toBe('prontas');
+      expect(posicaoDaNota(doc({ tipo, xml_tentativas: TENTATIVAS_DE_XML }))).toBe('desistidas');
+      expect(posicaoDaNota(doc({ tipo, situacao: 'substituida' }))).toBe('semXmlPorSituacao');
+    }
+    expect(posicaoDaNota(doc({ tipo: 'nfe' }))).toBe('semCiencia');
+  });
+  it('o número sai da chave: 44 dígitos (nota e frete) e 50 (serviço)', () => {
+    expect(numeroDaChave('42261199888777000166570010000000021123456792')).toBe('2');
+    expect(numeroDaChave('42119002112345678000199' + '0000000000123' + '2612' + '0000000017')).toBe('123');
+  });
+  it('o problema e a cancelada dizem que documento é', () => {
+    const p = problemasDoEmissor([doc({ tipo: 'cte', xml_tentativas: TENTATIVAS_DE_XML, xml_erro: 'resposta 500' })]);
+    expect(p[0].frase).toContain('Frete (CT-e) nº 1');
+    expect(p[0].frase).toContain('o XML não chegou');
+    const base = { empresa: 'ACN', chave: '42261199888777000166570010000000021123456792', emitente_nome: 'Transportadora X', cancelada_em: '2026-12-20T10:00:00Z' };
+    expect(fraseDaCanceladaTrazida({ ...base, tipo: 'cte' })).toContain('O frete (CT-e) nº 2 de Transportadora X');
+    expect(fraseDaCanceladaTrazida({ ...base, tipo: 'nfse', chave: chaveNfse })).toContain('visão Serviços (NFS-e)');
+    expect(fraseDaCanceladaTrazida(base)).toContain('A nota nº 2');
+  });
+  it('o que vai no botão além das notas', () => {
+    const pronta = (tipo?: 'cte' | 'nfse', extra: Partial<DocDoEmissor> = {}) => doc({ tipo, xml_em: '2026-12-23T10:00:00Z', manifestacao: 'ciencia', ...extra });
+    expect(textoDosTiposProntos([pronta()])).toBe('');
+    expect(textoDosTiposProntos([pronta('cte')])).toBe('incluindo 1 frete (CT-e)');
+    expect(textoDosTiposProntos([pronta('cte'), pronta('nfse'), pronta('nfse'), pronta('nfse', { ambiente: 'homologacao' })])).toBe('incluindo 1 frete (CT-e) e 2 notas de serviço');
   });
 });

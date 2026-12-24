@@ -1,5 +1,6 @@
 // Supabase Edge Function — emissor-recebidas
-// (23/12/2026) Recepção das notas que os fornecedores emitiram contra a ACN e a DETECH, entregues pelo emissor de notas. Fatia F1 do plano da integração
+// (23/12/2026) Recepção das notas que os fornecedores emitiram contra a ACN e a DETECH, entregues pelo emissor de notas. Desde 24/12/2026 também os conhecimentos de frete
+// (CT-e) e as notas de serviço nacionais (NFS-e). Fatia F1 do plano da integração
 // (MODULO_FISCAL/PLANO_INTEGRACAO_EMISSOR.md, só no computador do Matheus: o repositório é público).
 //
 // Esta função só LIGA as pontas: toda a regra (ler a lista por versão, dar ciência, buscar o XML, o que fazer quando algo falha) mora em `nucleo.ts`, que o teste
@@ -104,6 +105,8 @@ function repositorio(sb: Banco, ambiente: Ambiente): Repositorio {
     async semXml(empresa, limite) { return ((await chamar("emissor_sem_xml", { p_empresa: empresa, p_ambiente: ambiente, p_limite: limite })) as string[] | null) ?? []; },
     async gravarXml(empresa, chave, xml) { await chamar("emissor_gravar_xml", { p_empresa: empresa, p_ambiente: ambiente, p_chave: chave, p_xml: xml }); },
     async registrarTentativaDeXml(empresa, chave, erro) { await chamar("emissor_registrar_tentativa_xml", { p_empresa: empresa, p_ambiente: ambiente, p_chave: chave, p_erro: erro }); },
+    async avancarVersaoDoTipo(empresa, tipo, versao) { await chamar("emissor_versao_avancar_tipo", { p_empresa: empresa, p_ambiente: ambiente, p_tipo: tipo, p_versao: versao }); },
+    async semXmlDoTipo(empresa, tipo, limite) { return ((await chamar("emissor_sem_xml_tipo", { p_empresa: empresa, p_ambiente: ambiente, p_tipo: tipo, p_limite: limite })) as string[] | null) ?? []; },
     async registrarLeitura(empresa, r) {
       await chamar("emissor_registrar_leitura", { p_empresa: empresa, p_ambiente: ambiente, p_ok: r.ok, p_erro: r.erro, p_versao: r.versao, p_resumo: r.resumo, p_chamadas: r.chamadas });
     },
@@ -137,7 +140,7 @@ serve(async (req) => {
       const { data: entrou, error: erroTrava } = await sb.rpc("emissor_rodada_iniciar", { p_empresa: empresa });
       if (erroTrava) { resultados.push({ empresa, ok: false, erro: `Não foi possível iniciar a rodada: ${erroTrava.message}` }); continue; }
       if (!entrou) { resultados.push({ empresa, ok: true, pulada: true, resumo: `${empresa}: já tem uma rodada em andamento (ou foi desligada).` }); continue; }
-      const { data: cfg, error: erroCfg } = await sb.from("emissor_empresas").select("ambiente, ciencia_automatica, versao_lida").eq("empresa", empresa).maybeSingle();
+      const { data: cfg, error: erroCfg } = await sb.from("emissor_empresas").select("ambiente, ciencia_automatica, versao_lida, receber_cte, receber_nfse, versao_cte, versao_nfse").eq("empresa", empresa).maybeSingle();
       const ambiente = (cfg?.ambiente === "producao" ? "producao" : "homologacao") as Ambiente;
       const repo = repositorio(sb, ambiente);
       try {
@@ -145,6 +148,8 @@ serve(async (req) => {
         const r = await rodarEmpresa({
           empresa, cnpj: cnpjDe.get(empresa) || "", baseDaApi: urlDo(ambiente), token: tokenDa(empresa, ambiente),
           cienciaAutomatica: cfg.ciencia_automatica === true, versaoAtual: Number(cfg.versao_lida) || 0,
+          // frete e serviço: cada um com a sua chave e o seu cursor (o Admin desliga o que não usar)
+          extras: { ...(cfg.receber_cte === true ? { cte: Number(cfg.versao_cte) || 0 } : {}), ...(cfg.receber_nfse === true ? { nfse: Number(cfg.versao_nfse) || 0 } : {}) },
         }, http, repo);
         resultados.push({ ...r, resumo: resumoDaRodada(r) });
       } catch (e) {

@@ -284,6 +284,22 @@ const abrirAba = async (page) => {
       confere('E14: o limite é de uns 150 dias', dias >= 149 && dias <= 151, String(dias));
     }
 
+    // ═══ E15: frete e nota de serviço (24/12/2026) ═══
+    const chaveCte = chaveDe(FORNECEDOR, 41);
+    empresas = [{ ...EMPRESA_ACN, receber_cte: true, receber_nfse: true }, EMPRESA_DETECH];
+    docs = [...DOCS_COM_PRONTAS, doc('c1', chaveCte, { tipo: 'cte', manifestacao: 'nenhuma', xml_em: '2026-12-23T10:00:00+00:00' }), doc('c2', chaveDe(FORNECEDOR, 42), { tipo: 'cte' })];
+    await abrirAba(page);
+    p = await painel(page);
+    confere('E15: o frete pronto entra na conta e a frase diz que vai junto', /Trazer do emissor \(3\)/.test(p) && /incluindo 1 frete \(CT-e\)/.test(p), p.slice(0, 600));
+    confere('E15: o frete sem XML fica esperando, sem pedir ciência', /2 esperando o XML/.test(p), p.slice(0, 900));
+    confere('E15: a linha diz o que a empresa lê', /Lê notas, frete, serviço/.test(p), p.slice(0, 900));
+    antes = gravacoes.length;
+    await clicarNaLinha(page, 'ACN', 'Frete: lendo'); await espera(400); await responderPergunta(page, true); await espera(1200);
+    const fr = gravacoesDe(gravacoes, /rpc\/emissor_empresa_gravar/, antes);
+    const corpoFr = fr[0] ? JSON.parse(fr[0].corpo).p : null;
+    confere('E15: parar de ler o frete manda só essa chave', fr.length === 1 && corpoFr.receber_cte === false && !('receber' in corpoFr) && !('receber_nfse' in corpoFr), JSON.stringify(corpoFr));
+    empresas = [EMPRESA_ACN, EMPRESA_DETECH]; docs = DOCS_COM_PRONTAS;
+
     // ═══ E9: quem não é Admin não vê os botões de configurar ═══
     const ctx2 = await abrir({ preflightLocal: /\/functions\/v1\/emissor-recebidas/, usuario: { id: 'u-fiscal', nome: 'PESSOA INVENTADA', email: 'p@teste.local', perfil: 'Almoxarifado', abas_permitidas: ['fiscal'], ver_valores: true }, simular: (url) => simular(url), escritaSimulada: (url) => gravar(url) });
     try {

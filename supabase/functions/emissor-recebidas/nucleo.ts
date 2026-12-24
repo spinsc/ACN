@@ -17,6 +17,12 @@
 
 export type Ambiente = 'homologacao' | 'producao';
 
+/** NF-e (mercadoria), CT-e (conhecimento de frete) e NFS-e Nacional (serviço). Frete e serviço não têm ciência: o emissor já os recebe com o XML completo (24/12/2026). */
+export type TipoDoDocumento = 'nfe' | 'cte' | 'nfse';
+export type TipoExtra = 'cte' | 'nfse';
+export const TIPOS_EXTRAS: readonly TipoExtra[] = ['cte', 'nfse'];
+const NOME_DO_TIPO: Record<TipoExtra, string> = { cte: 'conhecimentos de frete (CT-e)', nfse: 'notas de serviço (NFS-e)' };
+
 /** O emissor devolve no máximo 100 notas por chamada da lista. */
 export const POR_PAGINA = 100;
 /** Teto de chamadas por empresa e por rodada: bem abaixo dos 100 por minuto do emissor; o que faltar fica para a rodada seguinte. */
@@ -45,7 +51,7 @@ export type EstadoDoDocumento = 'recebida' | 'ignorada' | 'ilegivel';
 
 export type DocumentoParaGravar = {
   empresa: string;
-  tipo: 'nfe';
+  tipo: TipoDoDocumento;
   chave: string;
   versao: number;
   situacao: string | null;
@@ -77,6 +83,10 @@ export interface Repositorio {
   semXml(empresa: string, limite: number): Promise<string[]>;
   gravarXml(empresa: string, chave: string, xml: string): Promise<void>;
   registrarTentativaDeXml(empresa: string, chave: string, erro: string | null): Promise<void>;
+  /** A versão lida de CT-e e de NFS-e é outra: cada tipo tem o seu cursor e só sobe. */
+  avancarVersaoDoTipo(empresa: string, tipo: TipoExtra, versao: number): Promise<void>;
+  /** CT-e e NFS-e autorizados, ainda sem o XML, com tentativas (não dependem de ciência). */
+  semXmlDoTipo(empresa: string, tipo: TipoExtra, limite: number): Promise<string[]>;
   /** O que ficou da rodada, para o painel de saúde: se deu certo, o erro em português, a versão, o resumo e quantas chamadas gastou. */
   registrarLeitura(empresa: string, r: { ok: boolean; erro: string | null; versao: number; resumo: string; chamadas: number }): Promise<void>;
 }
@@ -88,11 +98,21 @@ const soDigitos = (x: unknown): string => String(x ?? '').replace(/\D/g, '');
 
 /** Só estes campos do resumo do emissor ficam na tabela de espera (lista permitida, não lista de proibidos: um campo novo com valor em reais, como o de ICMS, nunca vaza para quem não vê valores). */
 export const CAMPOS_DO_RESUMO = ['chave_nfe', 'versao', 'situacao', 'manifestacao_destinatario', 'nome_emitente', 'documento_emitente', 'cnpj_destinatario', 'data_emissao', 'data_cancelamento', 'justificativa_cancelamento', 'data_carta_correcao', 'numero', 'serie'] as const;
-const soOsCamposPermitidos = (o: Record<string, unknown>): Record<string, unknown> => {
+export const CAMPOS_DO_RESUMO_CTE = ['chave_cte', 'versao', 'situacao', 'nome_emitente', 'documento_emitente', 'cnpj_destinatario', 'data_emissao', 'tipo_cte', 'data_cancelamento', 'justificativa_cancelamento', 'data_carta_correcao'] as const;
+export const CAMPOS_DO_RESUMO_NFSE = ['chave_nfse', 'versao', 'situacao', 'nome_prestador', 'documento_prestador', 'data_emissao', 'data_geracao', 'data_cancelamento', 'motivo_cancelamento', 'chave_nfse_substituta'] as const;
+const soOsCamposPermitidos = (o: Record<string, unknown>, campos: readonly string[]): Record<string, unknown> => {
   const r: Record<string, unknown> = {};
-  for (const k of CAMPOS_DO_RESUMO) if (k in o) r[k] = o[k];
+  for (const k of campos) if (k in o) r[k] = o[k];
   return r;
 };
+
+/** Os nomes dos campos de cada lista do emissor. O frete e a nota de serviço dizem a situação no masculino: a tabela guarda como a da NF-e. */
+const FORMATOS: Record<TipoDoDocumento, { chave: string; digitos: number; nome: string; documento: string; motivo: string; campos: readonly string[] }> = {
+  nfe: { chave: 'chave_nfe', digitos: 44, nome: 'nome_emitente', documento: 'documento_emitente', motivo: 'justificativa_cancelamento', campos: CAMPOS_DO_RESUMO },
+  cte: { chave: 'chave_cte', digitos: 44, nome: 'nome_emitente', documento: 'documento_emitente', motivo: 'justificativa_cancelamento', campos: CAMPOS_DO_RESUMO_CTE },
+  nfse: { chave: 'chave_nfse', digitos: 50, nome: 'nome_prestador', documento: 'documento_prestador', motivo: 'motivo_cancelamento', campos: CAMPOS_DO_RESUMO_NFSE },
+};
+const SITUACAO_NO_FEMININO: Record<string, string> = { autorizado: 'autorizada', cancelado: 'cancelada', denegado: 'denegada', substituido: 'substituida' };
 
 /** A versão do item: inteiro de 0 para cima. Ausente, nula, vazia, com casas ou fora do inteiro seguro NÃO é versão (Number(null) e Number('') valeriam 0 e uma versão 12.5 derrubaria a gravação da página). */
 export function lerVersao(x: unknown): number | null {
@@ -113,7 +133,9 @@ export type Lista = {
 };
 
 /** Lê o corpo da lista de notas recebidas. Corpo que não é uma lista é ERRO, nunca "lista vazia". */
-export function lerListaDeRecebidas(corpo: string, cabecalho: (nome: string) => string | null): Lista | { ok: false; erro: string } {
+export function lerListaDeRecebidas(corpo: string, cabecalho: (nome: string) => string | null, tipo: TipoDoDocumento = 'nfe'): Lista | { ok: false; erro: string } {
+  const formato = FORMATOS[tipo];
+  const oQue = tipo === 'nfe' ? 'da nota' : 'do documento';
   let json: unknown;
   try { json = JSON.parse(corpo); } catch { return { ok: false, erro: 'O emissor devolveu uma resposta que não é JSON.' }; }
   if (!Array.isArray(json)) return { ok: false, erro: 'O emissor não devolveu uma lista de notas.' };
@@ -121,22 +143,23 @@ export function lerListaDeRecebidas(corpo: string, cabecalho: (nome: string) => 
   let maior: number | null = null;
   for (const item of json) {
     const o = objeto(item);
-    if (!o) { docs.push(ilegivel(0, { item: String(item) }, {}, 'item da lista que não é um objeto')); continue; }
+    if (!o) { docs.push(ilegivel(tipo, 0, { item: String(item) }, {}, 'item da lista que não é um objeto')); continue; }
     const { valor_total: _valor, ...semValor } = o;   // o dinheiro não fica na tabela de espera (e, abaixo, só os campos permitidos vão no resumo)
-    const permitidos = soOsCamposPermitidos(semValor);
-    const chave = soDigitos(o.chave_nfe);
+    const permitidos = soOsCamposPermitidos(semValor, formato.campos);
+    const chave = soDigitos(o[formato.chave]);
     const versaoLida = lerVersao(o.versao);
-    if (!/^\d{44}$/.test(chave)) { docs.push(ilegivel(versaoLida ?? 0, semValor, permitidos, 'chave da nota ausente ou fora do formato')); continue; }
-    if (versaoLida === null) { docs.push(ilegivel(0, semValor, permitidos, 'versão da nota ausente ou inválida')); continue; }
+    if (chave.length !== formato.digitos) { docs.push(ilegivel(tipo, versaoLida ?? 0, semValor, permitidos, `chave ${oQue} ausente ou fora do formato`)); continue; }
+    if (versaoLida === null) { docs.push(ilegivel(tipo, 0, semValor, permitidos, `versão ${oQue} ausente ou inválida`)); continue; }
     const versaoBruta = versaoLida;
-    const manifestacao = texto(o.manifestacao_destinatario);
+    const manifestacao = tipo === 'nfe' ? texto(o.manifestacao_destinatario) : null;
+    const situacao = texto(o.situacao);
     docs.push({
-      tipo: 'nfe', chave, versao: versaoBruta,
-      situacao: texto(o.situacao),
+      tipo, chave, versao: versaoBruta,
+      situacao: situacao && (SITUACAO_NO_FEMININO[situacao] ?? situacao),
       manifestacao: !manifestacao || manifestacao === 'nulo' ? 'nenhuma' : manifestacao,
-      emitente_nome: texto(o.nome_emitente), emitente_documento: soDigitos(o.documento_emitente) || null,
+      emitente_nome: texto(o[formato.nome]), emitente_documento: soDigitos(o[formato.documento]) || null,
       data_emissao: texto(o.data_emissao),
-      cancelada_em: texto(o.data_cancelamento), cancelamento_motivo: texto(o.justificativa_cancelamento),
+      cancelada_em: texto(o.data_cancelamento), cancelamento_motivo: texto(o[formato.motivo]),
       carta_correcao_em: texto(o.data_carta_correcao),
       estado: 'recebida', motivo_estado: null,
       bruto: permitidos,
@@ -156,9 +179,9 @@ export function impressaoDoItem(conteudo: unknown): string {
 }
 
 /** A chave de um item ilegível é SEMPRE a impressão do conteúdo INTEIRO (nunca a chave torta que veio): sujeiras diferentes não se fundem numa linha só. O que fica guardado é só o resumo permitido. */
-function ilegivel(versao: number, conteudo: Record<string, unknown>, bruto: Record<string, unknown>, motivo: string): Omit<DocumentoParaGravar, 'empresa'> {
+function ilegivel(tipo: TipoDoDocumento, versao: number, conteudo: Record<string, unknown>, bruto: Record<string, unknown>, motivo: string): Omit<DocumentoParaGravar, 'empresa'> {
   return {
-    tipo: 'nfe', chave: `ilegivel-${impressaoDoItem(conteudo)}`, versao, situacao: null, manifestacao: 'nenhuma',
+    tipo, chave: `ilegivel-${impressaoDoItem(conteudo)}`, versao, situacao: null, manifestacao: 'nenhuma',
     emitente_nome: null, emitente_documento: null, data_emissao: null, cancelada_em: null, cancelamento_motivo: null, carta_correcao_em: null,
     estado: 'ilegivel', motivo_estado: motivo, bruto,
   };
@@ -169,8 +192,10 @@ export function precisaDeCiencia(d: Pick<DocumentoParaGravar, 'estado' | 'situac
   return d.estado === 'recebida' && d.situacao === 'autorizada' && d.manifestacao === 'nenhuma';
 }
 
-/** O XML que chegou é mesmo o da nota pedida (a chave aparece no `Id` da NFe) e não uma página de erro. */
-export function xmlEhDaNota(xml: string, chave: string): boolean {
+/** O XML que chegou é mesmo o do documento pedido (a chave aparece no `Id`) e não uma página de erro. */
+export function xmlEhDaNota(xml: string, chave: string, tipo: TipoDoDocumento = 'nfe'): boolean {
+  if (tipo === 'cte') return /<CTe[\s>]/.test(xml) && xml.includes(`Id="CTe${chave}"`);
+  if (tipo === 'nfse') return /<infNFSe[\s>]/.test(xml) && xml.includes(`Id="NFS${chave}"`);
   return /<NFe[\s>]/.test(xml) && xml.includes(`Id="NFe${chave}"`);
 }
 
@@ -204,6 +229,8 @@ export type EntradaDaRodada = {
   cienciaAutomatica: boolean;
   /** A maior versão já lida desta empresa. */
   versaoAtual: number;
+  /** CT-e e NFS-e que a empresa quer ler, cada um com a versão já lida (tipo ausente = não lê). */
+  extras?: Partial<Record<TipoExtra, number>>;
   chamadasPorRodada?: number;
 };
 
@@ -221,6 +248,9 @@ export type ResultadoDaRodada = {
   xmls: number;
   chamadas: number;
   versaoFinal: number;
+  /** Conhecimentos de frete e notas de serviço lidos nesta rodada. */
+  ctes?: number;
+  servicos?: number;
 };
 
 class ParadaDaRodada extends Error {
@@ -231,7 +261,8 @@ class ParadaDaRodada extends Error {
 class FalhaFatal extends Error {}
 
 export async function rodarEmpresa(ent: EntradaDaRodada, http: Http, repo: Repositorio): Promise<ResultadoDaRodada> {
-  const r: ResultadoDaRodada = { empresa: ent.empresa, ok: false, parcial: false, erro: null, lidas: 0, ilegiveis: 0, ignoradas: 0, ciencias: 0, falhasDeCiencia: 0, xmls: 0, chamadas: 0, versaoFinal: ent.versaoAtual };
+  const r: ResultadoDaRodada = { empresa: ent.empresa, ok: false, parcial: false, erro: null, lidas: 0, ilegiveis: 0, ignoradas: 0, ciencias: 0, falhasDeCiencia: 0, xmls: 0, chamadas: 0, versaoFinal: ent.versaoAtual, ctes: 0, servicos: 0 };
+  const errosDosExtras: string[] = [];
   const cnpj = soDigitos(ent.cnpj);
   if (!ent.token.trim()) { r.erro = 'A empresa ainda não tem token do emissor configurado neste ambiente.'; return registrarEFechar(r, ent, repo); }
   if (!/^\d{14}$/.test(cnpj)) { r.erro = 'O CNPJ da empresa no perfil não tem 14 dígitos.'; return registrarEFechar(r, ent, repo); }
@@ -247,13 +278,65 @@ export async function rodarEmpresa(ent: EntradaDaRodada, http: Http, repo: Repos
     if (e instanceof ParadaDaRodada || e instanceof FalhaFatal) throw e;
     return e instanceof Error && e.message ? e.message : 'falha de rede';
   };
-  const chamar = async (pedido: Omit<PedidoHttp, 'cabecalhos'>): Promise<RespostaHttp> => {
+  const chamar = async (pedido: Omit<PedidoHttp, 'cabecalhos'>, recusa = 'O emissor recusou o token desta empresa (confira o token e o ambiente).'): Promise<RespostaHttp> => {
     if (r.chamadas >= teto) throw new ParadaDaRodada('teto', 'Teto de chamadas da rodada atingido.');
     r.chamadas++;
     const resp = await http({ ...pedido, cabecalhos });
-    if (resp.status === 401 || resp.status === 403) throw new FalhaFatal('O emissor recusou o token desta empresa (confira o token e o ambiente).');
+    if (resp.status === 401 || resp.status === 403) throw new FalhaFatal(recusa);
     if (resp.status === 429) throw new ParadaDaRodada('limite', 'O emissor pediu para esperar (limite de pedidos por minuto).');
     return resp;
+  };
+
+  const lerTipoExtra = async (tipo: TipoExtra, versaoAtual: number): Promise<void> => {
+    const caminho = tipo === 'cte' ? 'ctes_recebidas' : 'nfsens_recebidas';
+    const recusa = `O emissor recusou a leitura de ${NOME_DO_TIPO[tipo]} desta empresa (confira se o recebimento está habilitado no emissor).`;
+    let cursor = versaoAtual;
+    for (;;) {
+      const resp = await chamar({ metodo: 'GET', url: `${base}/${caminho}?cnpj=${cnpj}&versao=${cursor}` }, recusa);
+      if (resp.status !== 200) throw new FalhaFatal(`O emissor não entregou a lista (resposta ${resp.status}).`);
+      const lista = lerListaDeRecebidas(await resp.texto(), n => resp.cabecalho(n), tipo);
+      if (!lista.ok) throw new FalhaFatal(lista.erro);
+      // o frete que pagamos pode ter outro destinatário (quem paga é o tomador, que só o XML diz): aqui nada fica de lado por destinatário
+      const docs: DocumentoParaGravar[] = lista.docs.map(d => ({ ...d, empresa: ent.empresa }));
+      if (docs.length) await repo.gravarDocumentos(docs);
+      const legiveis = docs.filter(d => d.estado === 'recebida').length;
+      if (tipo === 'cte') r.ctes = (r.ctes ?? 0) + legiveis; else r.servicos = (r.servicos ?? 0) + legiveis;
+      r.ilegiveis += docs.filter(d => d.estado === 'ilegivel').length;
+      if (lista.maiorVersao !== null && lista.maiorVersao > cursor) {
+        await repo.avancarVersaoDoTipo(ent.empresa, tipo, lista.maiorVersao);
+        cursor = lista.maiorVersao;
+      } else if (lista.quantos >= POR_PAGINA) {
+        throw new FalhaFatal('O emissor devolveu uma página cheia sem avançar a versão: a leitura parou para não repetir sem fim.');
+      }
+      if (lista.quantos < POR_PAGINA) break;
+    }
+    await buscarXmls(tipo, await repo.semXmlDoTipo(ent.empresa, tipo, NOTAS_POR_ETAPA), caminho, recusa);
+  };
+
+  const buscarXmls = async (tipo: TipoDoDocumento, chaves: string[], caminho: string, recusa?: string): Promise<void> => {
+    for (const chave of chaves) {
+      let resp: RespostaHttp | null = null;
+      let xml = '';
+      let falhaDaRede = '';
+      try { resp = await chamar({ metodo: 'GET', url: `${base}/${caminho}/${chave}.xml` }, recusa); if (resp.status === 200) xml = await resp.texto(); falhasSeguidas = 0; }
+      catch (e) { falhaDaRede = falhaDaNota(e); }
+      if (falhaDaRede) {
+        await repo.registrarTentativaDeXml(ent.empresa, chave, `falha de rede: ${falhaDaRede}`);
+        if (++falhasSeguidas >= FALHAS_SEGUIDAS_PARA_PARAR) throw new FalhaFatal('O emissor parou de responder durante a rodada.');
+        continue;
+      }
+      if (resp && resp.status === 200) {
+        if (xmlEhDaNota(xml, chave, tipo)) {
+          // o banco recusa XML vazio, curto demais ou grande demais (FO030): isso é problema DESTA nota e conta como tentativa; se o banco inteiro cair, o registro abaixo também falha e a rodada para
+          try { await repo.gravarXml(ent.empresa, chave, xml); r.xmls++; }
+          catch (e) { await repo.registrarTentativaDeXml(ent.empresa, chave, `o banco não guardou o XML: ${e instanceof Error ? e.message : 'erro desconhecido'}`); }
+        } else await repo.registrarTentativaDeXml(ent.empresa, chave, 'o emissor devolveu um XML que não é desta nota');
+      } else if (resp && resp.status === 404) {
+        await repo.registrarTentativaDeXml(ent.empresa, chave, null);   // ainda só o resumo: tenta de novo na próxima rodada
+      } else {
+        await repo.registrarTentativaDeXml(ent.empresa, chave, `resposta ${resp ? resp.status : 'nenhuma'}`);
+      }
+    }
   };
 
   try {
@@ -306,34 +389,23 @@ export async function rodarEmpresa(ent: EntradaDaRodada, http: Http, repo: Repos
     }
 
     // 3) o XML completo das que já têm ciência
-    for (const chave of await repo.semXml(ent.empresa, NOTAS_POR_ETAPA)) {
-      let resp: RespostaHttp | null = null;
-      let xml = '';
-      let falhaDaRede = '';
-      try { resp = await chamar({ metodo: 'GET', url: `${base}/nfes_recebidas/${chave}.xml` }); if (resp.status === 200) xml = await resp.texto(); falhasSeguidas = 0; }
-      catch (e) { falhaDaRede = falhaDaNota(e); }
-      if (falhaDaRede) {
-        await repo.registrarTentativaDeXml(ent.empresa, chave, `falha de rede: ${falhaDaRede}`);
-        if (++falhasSeguidas >= FALHAS_SEGUIDAS_PARA_PARAR) throw new FalhaFatal('O emissor parou de responder durante a rodada.');
-        continue;
-      }
-      if (resp && resp.status === 200) {
-        if (xmlEhDaNota(xml, chave)) {
-          // o banco recusa XML vazio, curto demais ou grande demais (FO030): isso é problema DESTA nota e conta como tentativa; se o banco inteiro cair, o registro abaixo também falha e a rodada para
-          try { await repo.gravarXml(ent.empresa, chave, xml); r.xmls++; }
-          catch (e) { await repo.registrarTentativaDeXml(ent.empresa, chave, `o banco não guardou o XML: ${e instanceof Error ? e.message : 'erro desconhecido'}`); }
-        } else await repo.registrarTentativaDeXml(ent.empresa, chave, 'o emissor devolveu um XML que não é desta nota');
-      } else if (resp && resp.status === 404) {
-        await repo.registrarTentativaDeXml(ent.empresa, chave, null);   // ainda só o resumo: tenta de novo na próxima rodada
-      } else {
-        await repo.registrarTentativaDeXml(ent.empresa, chave, `resposta ${resp ? resp.status : 'nenhuma'}`);
+    await buscarXmls('nfe', await repo.semXml(ent.empresa, NOTAS_POR_ETAPA), 'nfes_recebidas');
+    // 4) frete (CT-e) e serviço (NFS-e): sem ciência, o XML já vem completo. A falha de um não derruba o outro nem desfaz o que a NF-e já leu.
+    for (const tipo of TIPOS_EXTRAS) {
+      const versaoDoTipo = ent.extras?.[tipo];
+      if (versaoDoTipo === undefined) continue;
+      try { await lerTipoExtra(tipo, versaoDoTipo); }
+      catch (e) {
+        if (e instanceof ParadaDaRodada) throw e;
+        errosDosExtras.push(`Falha nos ${NOME_DO_TIPO[tipo]}: ${e instanceof Error ? e.message : 'erro desconhecido'}`);
       }
     }
-    r.ok = true;
+    r.ok = errosDosExtras.length === 0;
   } catch (e) {
-    if (e instanceof ParadaDaRodada) { r.parcial = true; r.ok = e.motivo === 'teto'; r.erro = e.motivo === 'teto' ? null : e.message; }
+    if (e instanceof ParadaDaRodada) { r.parcial = true; r.ok = e.motivo === 'teto' && errosDosExtras.length === 0; r.erro = e.motivo === 'teto' ? null : e.message; }
     else r.erro = e instanceof Error ? e.message : 'Falha desconhecida na rodada.';
   }
+  if (errosDosExtras.length) r.erro = [r.erro, ...errosDosExtras].filter(Boolean).join(' ');
 
   return registrarEFechar(r, ent, repo);
 }
@@ -348,7 +420,7 @@ async function registrarEFechar(r: ResultadoDaRodada, ent: EntradaDaRodada, repo
 /** Uma frase para o registro da rodada (aparece no painel de saúde e no histórico). */
 export function resumoDaRodada(r: ResultadoDaRodada): string {
   if (r.erro) return `${r.empresa}: ${r.erro}`;
-  const partes = [`${r.lidas} nota(s) lida(s)`, r.ciencias ? `${r.ciencias} ciência(s)` : '', r.xmls ? `${r.xmls} XML(s)` : '', r.falhasDeCiencia ? `${r.falhasDeCiencia} ciência(s) sem sucesso` : '',
+  const partes = [`${r.lidas} nota(s) lida(s)`, r.ctes ? `${r.ctes} conhecimento(s) de frete` : '', r.servicos ? `${r.servicos} nota(s) de serviço` : '', r.ciencias ? `${r.ciencias} ciência(s)` : '', r.xmls ? `${r.xmls} XML(s)` : '', r.falhasDeCiencia ? `${r.falhasDeCiencia} ciência(s) sem sucesso` : '',
     r.ilegiveis ? `${r.ilegiveis} ilegível(is)` : '', r.ignoradas ? `${r.ignoradas} de outro destinatário` : '', r.parcial ? 'rodada parcial' : ''].filter(Boolean);
   return `${r.empresa}: ${partes.join(', ')}.`;
 }

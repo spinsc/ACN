@@ -3,6 +3,8 @@
 // aqui só se desenha o que ela deixou na tabela de espera. Plano local: MODULO_FISCAL/PLANO_INTEGRACAO_EMISSOR.md.
 
 export type AmbienteDoEmissor = 'homologacao' | 'producao';
+/** NF-e, CT-e (frete) e NFS-e nacional (serviço); ausente = NF-e (24/12/2026). */
+export type TipoNoEmissor = 'nfe' | 'cte' | 'nfse';
 
 export type EmpresaDoEmissor = {
   empresa: string;
@@ -18,6 +20,9 @@ export type EmpresaDoEmissor = {
   /** F2: quando o certificado digital guardado no emissor vence (o Admin informa; nulo = ninguém informou). */
   certificado_valido_ate: string | null;
   atualizado_em: string;
+  /** Ler também os conhecimentos de frete e as notas de serviço (ausente = o banco ainda não tem a chave). */
+  receber_cte?: boolean;
+  receber_nfse?: boolean;
 };
 
 export type DocDoEmissor = {
@@ -25,6 +30,7 @@ export type DocDoEmissor = {
   empresa: string;
   ambiente: AmbienteDoEmissor;
   chave: string;
+  tipo?: TipoNoEmissor;
   situacao: string | null;
   manifestacao: string;
   estado: string;
@@ -65,21 +71,28 @@ export type PosicaoDaNota = keyof EsperaDaEmpresa;
 /** Quantas vezes a rodada tenta a ciência e o XML de uma nota antes de desistir: os mesmos números das funções do banco (`emissor_sem_ciencia` e `emissor_sem_xml`) e do núcleo. */
 export const TENTATIVAS_DE_CIENCIA = 3;
 export const TENTATIVAS_DE_XML = 24;
-export function posicaoDaNota(d: Pick<DocDoEmissor, 'estado' | 'situacao' | 'manifestacao' | 'xml_em' | 'ciencia_definitiva' | 'ciencia_tentativas' | 'xml_tentativas'>): PosicaoDaNota {
+export function posicaoDaNota(d: Pick<DocDoEmissor, 'tipo' | 'estado' | 'situacao' | 'manifestacao' | 'xml_em' | 'ciencia_definitiva' | 'ciencia_tentativas' | 'xml_tentativas'>): PosicaoDaNota {
   if (d.estado === 'ilegivel') return 'ilegiveis';
   if (d.estado === 'ignorada') return 'deOutroDestinatario';
   if (d.situacao !== 'autorizada') return 'semXmlPorSituacao';
   if (d.xml_em) return 'prontas';
+  // frete e serviço não têm ciência: ou o XML chegou, ou ainda se espera
+  if (semCiencia(d)) return d.xml_tentativas >= TENTATIVAS_DE_XML ? 'desistidas' : 'aguardandoXml';
   if (d.manifestacao !== 'nenhuma') return d.xml_tentativas >= TENTATIVAS_DE_XML ? 'desistidas' : 'aguardandoXml';
   if (d.ciencia_definitiva) return 'recusadas';
   return d.ciencia_tentativas >= TENTATIVAS_DE_CIENCIA ? 'desistidas' : 'semCiencia';
 }
 
+const semCiencia = (d: { tipo?: TipoNoEmissor }): boolean => d.tipo === 'cte' || d.tipo === 'nfse';
+const ROTULO_DO_DOCUMENTO: Record<TipoNoEmissor, string> = { nfe: 'Nota', cte: 'Frete (CT-e)', nfse: 'Nota de serviço' };
+
 export type ProblemaDoEmissor = { id: string; empresa: string; ambiente: AmbienteDoEmissor; chave: string; frase: string };
 
-/** O número da nota está na chave de 44 dígitos (posições 26 a 34): serve para a pessoa reconhecer a nota sem abrir nada. */
+/** O número do documento está na própria chave (44 dígitos: posições 26 a 34; nota de serviço, 50 dígitos: 24 a 36): serve para a pessoa reconhecer sem abrir nada. */
 export function numeroDaChave(chave: string): string {
-  return /^\d{44}$/.test(chave) ? String(Number(chave.slice(25, 34))) : chave.slice(0, 12);
+  if (/^\d{44}$/.test(chave)) return String(Number(chave.slice(25, 34)));
+  if (/^\d{50}$/.test(chave)) return String(Number(chave.slice(23, 36)));
+  return chave.slice(0, 12);
 }
 
 /** As notas que pararam (ciência recusada ou tentativas esgotadas), cada uma com o motivo que o emissor ou a rede deram: nada some calado. */
@@ -88,18 +101,21 @@ export function problemasDoEmissor(docs: DocDoEmissor[]): ProblemaDoEmissor[] {
   for (const d of docs) {
     const pos = posicaoDaNota(d);
     if (pos !== 'recusadas' && pos !== 'desistidas') continue;
-    const noXml = pos === 'desistidas' && d.manifestacao !== 'nenhuma';
+    const noXml = pos === 'desistidas' && (semCiencia(d) || d.manifestacao !== 'nenhuma');
     const motivo = (noXml ? d.xml_erro : d.ciencia_erro) || 'sem detalhe do emissor';
     const o_que = pos === 'recusadas' ? 'o emissor recusou a ciência' : noXml ? `o XML não chegou depois de ${TENTATIVAS_DE_XML} tentativas` : `a ciência falhou ${TENTATIVAS_DE_CIENCIA} vezes`;
-    lista.push({ id: d.id, empresa: d.empresa, ambiente: d.ambiente, chave: d.chave, frase: `Nota nº ${numeroDaChave(d.chave)} (${d.empresa}, ${ROTULO_DO_AMBIENTE[d.ambiente].toLowerCase()}): ${o_que} (${motivo}).` });
+    lista.push({ id: d.id, empresa: d.empresa, ambiente: d.ambiente, chave: d.chave, frase: `${ROTULO_DO_DOCUMENTO[d.tipo || 'nfe']} nº ${numeroDaChave(d.chave)} (${d.empresa}, ${ROTULO_DO_AMBIENTE[d.ambiente].toLowerCase()}): ${o_que} (${motivo}).` });
   }
   return lista;
 }
 
 /** Nota que JÁ foi guardada nas notas de entrada e que o fornecedor cancelou depois: o título a pagar dela só cancela quando o XML do cancelamento for guardado. */
-export type CanceladaTrazida = { empresa: string; chave: string; emitente_nome: string | null; cancelada_em: string | null };
+export type CanceladaTrazida = { empresa: string; chave: string; emitente_nome: string | null; cancelada_em: string | null; tipo?: TipoNoEmissor };
 export function fraseDaCanceladaTrazida(c: CanceladaTrazida): string {
   const quando = c.cancelada_em ? ` em ${dataBR(c.cancelada_em.slice(0, 10))}` : '';
+  const de = c.emitente_nome ? ` de ${c.emitente_nome}` : '';
+  if (c.tipo === 'cte') return `O frete (CT-e) nº ${numeroDaChave(c.chave)}${de} (${c.empresa}), que você já guardou, foi cancelado pela transportadora${quando}. Solte o XML do cancelamento para o título a pagar do frete sair.`;
+  if (c.tipo === 'nfse') return `A nota de serviço nº ${numeroDaChave(c.chave)}${de} (${c.empresa}), que você já guardou, foi cancelada ou substituída pelo prestador${quando}. Solte o evento de cancelamento ou o PDF com o carimbo CANCELADA na visão Serviços (NFS-e).`;
   return `A nota nº ${numeroDaChave(c.chave)}${c.emitente_nome ? ` de ${c.emitente_nome}` : ''} (${c.empresa}), que você já guardou, foi cancelada pelo fornecedor${quando}. Solte o XML do cancelamento (ou use "Conferir com o SAT") para o título a pagar dela sair.`;
 }
 
@@ -107,6 +123,14 @@ export function esperaDaEmpresa(docs: DocDoEmissor[], empresa: string, ambiente:
   const e: EsperaDaEmpresa = { ...ESPERA_VAZIA };
   for (const d of docs) if (d.empresa === empresa && d.ambiente === ambiente) e[posicaoDaNota(d)]++;
   return e;
+}
+
+/** O que, além das notas de mercadoria, vai no botão: "incluindo 1 frete (CT-e) e 2 notas de serviço". Vazio = só notas. */
+export function textoDosTiposProntos(docs: DocDoEmissor[]): string {
+  const prontas = prontasParaTrazer(docs);
+  const ctes = prontas.filter(d => d.tipo === 'cte').length, servicos = prontas.filter(d => d.tipo === 'nfse').length;
+  const partes = [ctes && `${ctes} frete${ctes === 1 ? '' : 's'} (CT-e)`, servicos && `${servicos} nota${servicos === 1 ? '' : 's'} de serviço`].filter(Boolean);
+  return partes.length ? `incluindo ${partes.join(' e ')}` : '';
 }
 
 /** As notas que o botão leva: SÓ de produção (a de teste nunca entra nas notas de entrada) e já com o XML. */

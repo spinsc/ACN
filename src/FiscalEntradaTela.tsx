@@ -211,9 +211,11 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
     setCarregando(true);
     const [n, f, p, tp] = await Promise.all([lerEntradasGuardadas(verValores), lerFretesGuardados(verValores), verValores ? lerPdfsGuardados() : Promise.resolve({ linhas: [], erro: '' }), lerTiposDasNotas()]);
     setGuardadas(n); setFretes(f); setPdfsGuardados(p); setTipos(tp);
-    if (verServicos) setServicos(await lerServicosGuardados(verValores));
+    const s = verServicos ? await lerServicosGuardados(verValores) : null;
+    if (s) setServicos(s);
     setCarregando(false);
-    return n;
+    // tudo o que está guardado (nota, frete e nota de serviço): é o que pode sair da espera do emissor
+    return { ...n, guardadasTodas: [...n.notas, ...f.ctes, ...(s?.notas || [])].map(x => x.chave as string) };
   };
   const carregarCadastros = async () => {
     const r = await lerCadastrosParaLigar();
@@ -401,7 +403,7 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
     const recarregada = await carregar();
     // Emissor: a nota que veio do emissor e agora está guardada sai da espera; a que ficou de fora (barrada ou recusada) continua lá e volta a aparecer no botão
     if (r.ok && chavesDoEmissor.current.size && !recarregada?.erros.notas) {
-      const guardadasAgora = new Set((recarregada?.notas || []).map(x => x.chave as string));
+      const guardadasAgora = new Set(recarregada?.guardadasTodas || []);
       const dessas = [...chavesDoEmissor.current].filter(c => guardadasAgora.has(c));
       if (dessas.length) {
         const m = await marcarTrazidas(dessas);

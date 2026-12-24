@@ -7,8 +7,9 @@ import { fraseDoErroDoEmissor, fraseDaLeitura, nomeDoArquivoDaNota, type Empresa
 
 const falha = (e: unknown): string => fraseDoErroDoEmissor(e).texto;
 
-const COLUNAS_DA_EMPRESA = 'empresa, ambiente, receber, ciencia_automatica, versao_lida, ultima_leitura_em, ultima_leitura_ok, ultima_leitura_erro, ultima_leitura_resumo, rodando_desde, certificado_valido_ate, atualizado_em';
-const COLUNAS_DA_ESPERA = 'id, empresa, ambiente, chave, situacao, manifestacao, estado, xml_em, ciencia_em, ciencia_definitiva, ciencia_erro, ciencia_tentativas, xml_erro, xml_tentativas';
+// a configuração é lida inteira: não há segredo nela, e a tela não quebra enquanto o banco não tiver as chaves de frete e serviço
+const COLUNAS_DA_EMPRESA = '*';
+const COLUNAS_DA_ESPERA = 'id, empresa, ambiente, chave, tipo, situacao, manifestacao, estado, xml_em, ciencia_em, ciencia_definitiva, ciencia_erro, ciencia_tentativas, xml_erro, xml_tentativas';
 
 export type EmissorLida = { empresas: EmpresaDoEmissor[]; docs: DocDoEmissor[]; erro: string | null; canceladasTrazidas: CanceladaTrazida[]; erroDasCanceladas: string | null };
 
@@ -24,8 +25,8 @@ export async function lerEmissor(): Promise<EmissorLida> {
       supabase.from('emissor_empresas').select(COLUNAS_DA_EMPRESA).order('empresa'),
       lerPaginado<DocDoEmissor>(() => supabase.from('emissor_documentos').select(COLUNAS_DA_ESPERA).is('trazida_em', null).gte('recebida_em', diasAtras(DIAS_DA_ESPERA_NA_TELA)).order('id') as never),
       // as já guardadas que o fornecedor cancelou depois (poucas): a leitura que falha NÃO vira "nenhuma cancelada"
-      supabase.from('emissor_documentos').select('empresa, chave, emitente_nome, cancelada_em').not('trazida_em', 'is', null).eq('situacao', 'cancelada')
-        .gte('cancelada_em', diasAtras(DIAS_DAS_CANCELADAS_NA_TELA)).order('cancelada_em', { ascending: false }).limit(20),
+      supabase.from('emissor_documentos').select('empresa, chave, tipo, emitente_nome, cancelada_em').not('trazida_em', 'is', null).in('situacao', ['cancelada', 'substituida'])
+        .gte('atualizada_em', diasAtras(DIAS_DAS_CANCELADAS_NA_TELA)).order('atualizada_em', { ascending: false }).limit(20),
     ]);
     if (cfg.error) return { empresas: [], docs: [], erro: falha(cfg.error), canceladasTrazidas: [], erroDasCanceladas: null };
     return {
@@ -63,7 +64,7 @@ export async function lerXmlsDasProntas(prontas: Pick<DocDoEmissor, 'id' | 'chav
 export const arquivosDosXmls = (xmls: XmlDoEmissor[]): File[] => xmls.map(x => new File([x.xml], nomeDoArquivoDaNota(x.chave), { type: 'text/xml' }));
 
 /** Liga ou desliga uma empresa, muda o ambiente, a ciência automática ou a validade do certificado (só o Admin; o banco confere; `certificado_valido_ate: null` limpa). `atualizado_em` é o carimbo que a tela leu. */
-export async function configurarEmpresa(empresa: EmpresaDoEmissor, mudancas: { receber?: boolean; ciencia_automatica?: boolean; ambiente?: string; certificado_valido_ate?: string | null }): Promise<{ ok: boolean; erro: string; reler: boolean }> {
+export async function configurarEmpresa(empresa: EmpresaDoEmissor, mudancas: { receber?: boolean; receber_cte?: boolean; receber_nfse?: boolean; ciencia_automatica?: boolean; ambiente?: string; certificado_valido_ate?: string | null }): Promise<{ ok: boolean; erro: string; reler: boolean }> {
   const { error } = await supabase.rpc('emissor_empresa_gravar', { p: { empresa: empresa.empresa, atualizado_em: empresa.atualizado_em, ...mudancas } });
   if (error) { const f = fraseDoErroDoEmissor(error); return { ok: false, erro: f.texto, reler: f.reler }; }
   return { ok: true, erro: '', reler: false };

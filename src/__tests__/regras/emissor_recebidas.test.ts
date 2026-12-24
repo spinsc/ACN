@@ -17,9 +17,15 @@ const chave = (n: number) => String(n).padStart(44, '0');
 type NotaDoEmissor = { chave: string; versao: number; situacao: 'autorizada' | 'cancelada' | 'denegada'; manifestacao: 'nulo' | 'ciencia' | 'confirmacao'; destinatario: string; valor: string };
 const nota = (n: number, extra: Partial<NotaDoEmissor> = {}): NotaDoEmissor => ({ chave: chave(n), versao: n, situacao: 'autorizada', manifestacao: 'nulo', destinatario: CNPJ_ACN, valor: '1234.56', ...extra });
 
+type Extra = { chave: string; versao: number; situacao: string; destinatario?: string };
+const chaveCte = (n: number) => `4226129988877700016657001000000${String(n).padStart(3, '0')}1${String(n).padStart(9, '0')}`.slice(0, 44);
+const chaveNfse = (n: number) => `4211900212345678000199000000000${String(n).padStart(4, '0')}2612${String(n).padStart(10, '0')}`.padEnd(50, '7').slice(0, 50);
+
 /** O emissor de mentira: a lista é por versão (só devolve o que for MAIOR que o pedido, até 100), a ciência sobe a versão da nota, e o XML só existe depois da ciência. */
 class EmissorDeMentira {
   notas: NotaDoEmissor[] = [];
+  ctes: Extra[] = [];
+  nfses: Extra[] = [];
   pedidos: PedidoHttp[] = [];
   /** Respostas forçadas: o primeiro item cujo teste bate (e que ainda tem usos) responde no lugar do emissor. */
   forcadas: { quando: (p: PedidoHttp) => boolean; status: number; corpo: string; usos: number }[] = [];
@@ -60,6 +66,23 @@ class EmissorDeMentira {
         data_emissao: '2026-12-10T10:00:00-03:00', situacao: n.situacao, manifestacao_destinatario: n.manifestacao, nfe_completa: false, tipo_nfe: '0', versao: n.versao,
       }));
       return this.resposta(200, JSON.stringify(itens), { 'X-Total-Count': String(todas.length), 'X-Max-Version': String(this.cabecalhoGlobal ? this.maiorVersao() : pagina.length ? pagina[pagina.length - 1].versao : 0) });
+    }
+    const extra = caminho.match(/^\/(ctes|nfsens)_recebidas(?:\/(\d+)\.xml)?$/);
+    if (p.metodo === 'GET' && extra) {
+      const cte = extra[1] === 'ctes';
+      const lista = cte ? this.ctes : this.nfses;
+      if (extra[2]) {
+        const d = lista.find(x => x.chave === extra[2]);
+        if (!d) return this.resposta(404, '{}');
+        const dona = this.xmlsDeOutraNota.has(d.chave) ? chave(999) : d.chave;
+        return this.resposta(200, cte ? `<cteProc><CTe><infCte Id="CTe${dona}"/></CTe></cteProc>` : `<NFSe><infNFSe Id="NFS${dona}"/></NFSe>`);
+      }
+      const depoisDe = Number(url.searchParams.get('versao') ?? '0');
+      const itens = lista.filter(x => x.versao > depoisDe).sort((a, b) => a.versao - b.versao).slice(0, 100).map(x => cte
+        ? { nome_emitente: 'Transportadora X', documento_emitente: '99888777000166', cnpj_destinatario: x.destinatario, chave_cte: x.chave, valor_total: '295.66', data_emissao: '2026-12-10T10:00:00-03:00', situacao: x.situacao, versao: x.versao }
+        : { nome_prestador: 'Prestador Y', documento_prestador: '11222333000144', chave_nfse: x.chave, valor_total: '91.95', data_emissao: '2026-12-11T10:00:00-03:00', situacao: x.situacao, versao: x.versao,
+            ...(x.situacao === 'cancelado' ? { data_cancelamento: '2026-12-12T10:00:00-03:00', motivo_cancelamento: 'Lançada errada' } : {}) });
+      return this.resposta(200, JSON.stringify(itens), { 'X-Total-Count': String(itens.length), 'X-Max-Version': String(itens.length ? itens[itens.length - 1].versao : 0) });
     }
     const m = caminho.match(/^\/nfes_recebidas\/(\d{44})(\/manifesto|\.xml)$/);
     if (m) {
@@ -103,7 +126,7 @@ class BancoNaMemoria implements Repositorio {
   async avancarVersao(empresa: string, versao: number) { this.falha('avancarVersao'); this.versoes.set(empresa, Math.max(this.versoes.get(empresa) ?? 0, versao)); }
   async semCiencia(empresa: string, limite: number) {
     this.falha('semCiencia');
-    return [...this.docs.values()].filter(d => d.empresa === empresa && precisaDeCiencia(d) && !d.ciencia && !d.cienciaDefinitiva && d.cienciaTentativas < TENTATIVAS_DE_CIENCIA).slice(0, limite).map(d => d.chave);
+    return [...this.docs.values()].filter(d => d.empresa === empresa && d.tipo === 'nfe' && precisaDeCiencia(d) && !d.ciencia && !d.cienciaDefinitiva && d.cienciaTentativas < TENTATIVAS_DE_CIENCIA).slice(0, limite).map(d => d.chave);
   }
   async registrarCiencia(empresa: string, c: string, r: ResultadoDaCiencia) {
     this.falha('registrarCiencia');
@@ -112,11 +135,17 @@ class BancoNaMemoria implements Repositorio {
   }
   async semXml(empresa: string, limite: number) {
     this.falha('semXml');
-    return [...this.docs.values()].filter(d => d.empresa === empresa && d.estado === 'recebida' && d.situacao === 'autorizada' && d.manifestacao !== 'nenhuma' && d.xml === null && d.xmlTentativas < TENTATIVAS_DE_XML).slice(0, limite).map(d => d.chave);
+    return [...this.docs.values()].filter(d => d.empresa === empresa && d.tipo === 'nfe' && d.estado === 'recebida' && d.situacao === 'autorizada' && d.manifestacao !== 'nenhuma' && d.xml === null && d.xmlTentativas < TENTATIVAS_DE_XML).slice(0, limite).map(d => d.chave);
   }
   recusarXmlDe = new Set<string>();
   async gravarXml(empresa: string, c: string, xml: string) { this.falha('gravarXml'); if (this.recusarXmlDe.has(c)) throw new Error('FO030: O XML recebido é inválido.'); this.docs.get(this.chaveDe(empresa, c))!.xml = xml; }
   async registrarTentativaDeXml(empresa: string, c: string, erro: string | null) { const d = this.docs.get(this.chaveDe(empresa, c))!; d.xmlTentativas++; d.xmlErro = erro; }
+  versoesDoTipo = new Map<string, number>();
+  async avancarVersaoDoTipo(empresa: string, tipo: string, versao: number) { this.falha('avancarVersaoDoTipo'); const k = `${empresa}|${tipo}`; this.versoesDoTipo.set(k, Math.max(this.versoesDoTipo.get(k) ?? 0, versao)); }
+  async semXmlDoTipo(empresa: string, tipo: string, limite: number) {
+    this.falha('semXmlDoTipo');
+    return [...this.docs.values()].filter(d => d.empresa === empresa && d.tipo === tipo && d.estado === 'recebida' && d.situacao === 'autorizada' && d.xml === null && d.xmlTentativas < TENTATIVAS_DE_XML).slice(0, limite).map(d => d.chave);
+  }
   async registrarLeitura(empresa: string, r: { ok: boolean; erro: string | null; versao: number; resumo: string; chamadas: number }) {
     this.falha('registrarLeitura'); this.leituras.push({ empresa, ...r });
   }
@@ -667,5 +696,86 @@ describe('uma nota que falha não trava as outras (I1 e I2)', () => {
     expect(banco.doc(chave(1))!.xmlErro).toContain('FO030');
     expect(banco.doc(chave(2))!.xml).not.toBeNull();
     expect(r.xmls).toBe(2);
+  });
+});
+
+// ── Frete (CT-e) e serviço (NFS-e), 24/12/2026 ──
+describe('frete e nota de serviço', () => {
+  const comExtras = (extras: EntradaDaRodada['extras'] = { cte: 0, nfse: 0 }) => {
+    const { emissor, banco } = cenario(1);
+    emissor.ctes.push({ chave: chaveCte(1), versao: 40, situacao: 'autorizado', destinatario: '00000000000191' });
+    emissor.nfses.push({ chave: chaveNfse(1), versao: 7, situacao: 'autorizado' }, { chave: chaveNfse(2), versao: 9, situacao: 'cancelado' });
+    return { emissor, banco, ent: entrada({ extras }) };
+  };
+  it('lê cada um com o seu cursor, sem ciência, guarda na situação da NF-e e busca o XML', async () => {
+    const { emissor, banco, ent } = comExtras();
+    const r = await rodarEmpresa(ent, emissor.http, banco);
+    expect(r.erro).toBeNull();
+    expect([r.ok, r.lidas, r.ctes, r.servicos, r.xmls]).toEqual([true, 1, 1, 2, 3]);
+    expect(banco.doc(chaveCte(1))).toMatchObject({ tipo: 'cte', situacao: 'autorizada', manifestacao: 'nenhuma', emitente_nome: 'Transportadora X', estado: 'recebida' });
+    expect(banco.doc(chaveNfse(2))).toMatchObject({ tipo: 'nfse', situacao: 'cancelada', cancelamento_motivo: 'Lançada errada', emitente_nome: 'Prestador Y', xml: null });
+    expect(banco.doc(chaveNfse(1))!.xml).toContain('NFS' + chaveNfse(1));
+    expect([banco.versoesDoTipo.get('ACN|cte'), banco.versoesDoTipo.get('ACN|nfse')]).toEqual([40, 9]);
+    expect(emissor.chamadas('POST', 'ctes_recebidas').length + emissor.chamadas('POST', 'nfsens_recebidas').length).toBe(0);
+    for (const d of [banco.doc(chaveCte(1))!, banco.doc(chaveNfse(1))!]) expect(Object.keys(d.bruto)).not.toContain('valor_total');
+    expect(resumoDaRodada(r)).toBe('ACN: 1 nota(s) lida(s), 1 conhecimento(s) de frete, 2 nota(s) de serviço, 1 ciência(s), 3 XML(s).');
+  });
+  it('o frete de outro destinatário não fica de lado: quem paga só o XML diz', async () => {
+    const { emissor, banco, ent } = comExtras();
+    await rodarEmpresa(ent, emissor.http, banco);
+    expect(banco.doc(chaveCte(1))!.estado).toBe('recebida');
+  });
+  it('sem a chave ligada, não pergunta nada de frete nem de serviço', async () => {
+    const { emissor, banco, ent } = comExtras({ nfse: 0 });
+    await rodarEmpresa(ent, emissor.http, banco);
+    expect(emissor.chamadas('GET', 'ctes_recebidas')).toHaveLength(0);
+    expect(emissor.chamadas('GET', 'nfsens_recebidas').length).toBeGreaterThan(0);
+  });
+  it('parte do cursor guardado de cada tipo', async () => {
+    const { emissor, banco } = comExtras();
+    const r = await rodarEmpresa(entrada({ extras: { cte: 40, nfse: 7 } }), emissor.http, banco);
+    expect([r.ctes, r.servicos]).toEqual([0, 1]);
+    expect(emissor.chamadas('GET', 'ctes_recebidas')[0].url).toContain('versao=40');
+  });
+  it('recusa no frete não derruba o serviço nem a nota, e o cursor do frete não anda', async () => {
+    const { emissor, banco, ent } = comExtras();
+    emissor.forcar(p => p.url.includes('ctes_recebidas'), 403);
+    const r = await rodarEmpresa(ent, emissor.http, banco);
+    expect(r.ok).toBe(false);
+    expect(r.erro).toContain('conhecimentos de frete (CT-e)');
+    expect(r.erro).toContain('habilitado no emissor');
+    expect([r.lidas, r.servicos]).toEqual([1, 2]);
+    expect(banco.versoesDoTipo.has('ACN|cte')).toBe(false);
+    expect(banco.versoesDoTipo.get('ACN|nfse')).toBe(9);
+    expect(banco.leituras[0].ok).toBe(false);
+  });
+  it('pedido para esperar no frete para a rodada inteira (o serviço fica para a próxima)', async () => {
+    const { emissor, banco, ent } = comExtras();
+    emissor.forcar(p => p.url.includes('ctes_recebidas'), 429);
+    const r = await rodarEmpresa(ent, emissor.http, banco);
+    expect([r.ok, r.parcial]).toEqual([false, true]);
+    expect(emissor.chamadas('GET', 'nfsens_recebidas')).toHaveLength(0);
+  });
+  it('lista que não é lista é falha, nunca "nenhum frete"', async () => {
+    const { emissor, banco, ent } = comExtras();
+    emissor.forcar(p => p.url.includes('ctes_recebidas?'), 200, '{"erro":1}');
+    const r = await rodarEmpresa(ent, emissor.http, banco);
+    expect(r.erro).toContain('não devolveu uma lista');
+    expect(banco.versoesDoTipo.has('ACN|cte')).toBe(false);
+  });
+  it('XML de outro documento conta tentativa; chave de serviço com 44 dígitos é ilegível', async () => {
+    const { emissor, banco, ent } = comExtras();
+    emissor.xmlsDeOutraNota.add(chaveCte(1));
+    emissor.nfses.push({ chave: chaveCte(5), versao: 11, situacao: 'autorizado' });
+    const r = await rodarEmpresa(ent, emissor.http, banco);
+    expect(banco.doc(chaveCte(1))).toMatchObject({ xml: null, xmlTentativas: 1 });
+    expect(r.ilegiveis).toBe(1);
+  });
+  it('o identificador do XML é o de cada tipo', () => {
+    const c = chaveCte(1), n = chaveNfse(1);
+    expect(xmlEhDaNota(`<cteProc><CTe><infCte Id="CTe${c}"/></CTe></cteProc>`, c, 'cte')).toBe(true);
+    expect(xmlEhDaNota(`<NFSe><infNFSe Id="NFS${n}"/></NFSe>`, n, 'nfse')).toBe(true);
+    expect(xmlEhDaNota(`<cteProc><CTe><infCte Id="CTe${c}"/></CTe></cteProc>`, c, 'nfe')).toBe(false);
+    expect(xmlEhDaNota(`<NFSe><infNFSe Id="NFS${chaveNfse(2)}"/></NFSe>`, n, 'nfse')).toBe(false);
   });
 });
