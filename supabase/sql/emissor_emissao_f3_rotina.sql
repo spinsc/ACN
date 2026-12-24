@@ -4,6 +4,7 @@
 -- O agendamento está COMENTADO de propósito: ligar a rotina é uma decisão (e a empresa precisa estar com a emissão de teste ligada em emissor_empresas).
 -- A rotina é a REDE DE SEGURANÇA do aviso do emissor (webhook): consulta o que ficou "processando" e envia o que alguém pediu. De minuto em minuto, MAS só quando há alguma emissão esperando:
 -- a função abaixo confere isso no banco antes de chamar a função de servidor (sem nada esperando, não chama nada). Para desligar: select cron.unschedule('emissor-emitir');
+-- APLICADO em 24/12/2026 SEM o agendamento (migração emissor_rotina_preparada_sem_agendar). No dia de ligar, basta rodar a linha cron.schedule do fim.
 set local lock_timeout = '3s';
 
 create extension if not exists pg_net with schema extensions;

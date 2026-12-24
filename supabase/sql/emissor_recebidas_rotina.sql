@@ -3,6 +3,7 @@
 -- segredo próprio (`emissor_rotina_segredo`, que só o servidor lê); a "chave" do cabeçalho Authorization é a chave PÚBLICA do projeto, a mesma do navegador (não é segredo).
 -- O agendamento está COMENTADO de propósito: ligar a rotina é uma decisão (a empresa precisa estar ligada na configuração, em emissor_empresas, para ela ler alguma coisa).
 -- Horário: de hora em hora, das 7h às 20h de Brasília (10h às 23h em UTC), todos os dias. Para desligar: select cron.unschedule('emissor-recebidas');
+-- APLICADO em 24/12/2026 SEM o agendamento (migração emissor_rotina_preparada_sem_agendar). No dia de ligar, basta rodar a linha cron.schedule do fim.
 set local lock_timeout = '3s';
 
 create extension if not exists pg_net with schema extensions;
