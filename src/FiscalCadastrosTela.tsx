@@ -23,6 +23,7 @@ import {
 import { agruparParaLigar, resumoDasLigacoes, gruposComSugestao } from './FiscalLigacaoDaOp';
 import FiscalTiposDeNotaTela from './FiscalTiposDeNotaTela';
 import FiscalRegrasTela from './FiscalRegrasTela';
+import EmissaoDeTesteTela from './EmissaoDeTesteTela';
 import type { UsuarioLogado } from './UsuarioLogado';
 import {
   OPCOES_CRT, ORIGENS_FISCAIS, UFS, formDoEmitente, faltasDoEmitente, formDaTransportadora, faltasDoCliente, faltasDoItem, CAMPOS_FISCAIS_DO_CLIENTE, CAMPOS_FISCAIS_DO_ITEM, soDigitos, formatarNcm,
@@ -590,6 +591,7 @@ export default function FiscalCadastrosTela({ currentUser }: { currentUser: Usua
         { id: 'ops', rotulo: 'OPs sem cliente' },
         { id: 'tipos', rotulo: 'Tipos de nota' },
         { id: 'regras', rotulo: 'Regras' },
+        { id: 'emissao', rotulo: 'Emissão de teste' },
       ]} />
       {visao === 'empresas' && <EmpresasEmitentes currentUser={currentUser} podeEditar={podeEditar} />}
       {visao === 'transportadoras' && <TransportadorasFiscais currentUser={currentUser} podeEditar={transportadoraPode} />}
@@ -598,6 +600,7 @@ export default function FiscalCadastrosTela({ currentUser }: { currentUser: Usua
       {visao === 'ops' && <OpsSemCliente currentUser={currentUser} />}
       {visao === 'tipos' && <FiscalTiposDeNotaTela />}
       {visao === 'regras' && <FiscalRegrasTela currentUser={currentUser} />}
+      {visao === 'emissao' && <EmissaoDeTesteTela currentUser={currentUser} />}
     </div>
   );
 }

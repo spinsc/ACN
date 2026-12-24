@@ -44,6 +44,7 @@ const FAMILIA_POR_FONTE: Record<string, string> = {
   ponto_dia: 'atencao',   // ponto a ajustar na Secullum (P3, 25/11/2026): um evento por dia que passou, para o RH
   contrato_vigencia: 'marca',   // fim da vigência de uma ata ou contrato das licitações (L2, 30/11/2026)
   contrato_entrega: 'atencao',   // data limite de entrega de um empenho da ata ou do contrato (L3b, 30/11/2026); o aviso de prazo mora no painel Avisos
+  certificado_vencimento: 'erro',   // vencimento do certificado digital de uma empresa (Fiscal F2, 23/12/2026): sem ele não se recebe nem se emite nota; o aviso em etapas mora no painel Avisos
 };
 // 11/12/2026 (pedido da Engenharia: "o Calendário filtra as datas das etapas e dos processos da Engenharia"): a demanda geral e a etapa de demanda enviadas à Engenharia entram no filtro
 // "Engenharia" (antes caíam em "Geral"). O setor da demanda vem no texto que o banco monta ("Demanda · Engenharia · Pendente", "Etapa de demanda · Engenharia"), então não foi preciso mudar a função do banco.
@@ -58,13 +59,13 @@ const SETOR_POR_FONTE: Record<string, string> = {
 const ABA_POR_FONTE: Record<string, string> = {
   crm_retorno: 'crm', telecom_retorno: 'telecom', crm_limite: 'crm', op_entrega: 'crm', licitacao: 'licitacoes', demanda_avulsa: 'ajustes', demanda_etapa: 'ajustes', frete_previsto: 'logistica', viagem_saida: 'viagens', frota_reserva: 'viagens', sac_prazo: 'sac', sac_chegada_veiculo: 'sac',
   op_chegada_veiculo: 'almoxarifado', vistoria_retorno: 'vistorias', compra_entrega: 'compras', tarefa_financeiro: 'financeiro', tarefa_engenharia: 'engenharia', desenvolvimento_etapa: 'engenharia', agendamento: 'producao',
-  terceiro_servico: 'terceiros', terceiro_desejado: 'terceiros', ponto_dia: 'rh', pcp_espera: 'pcp', contrato_vigencia: 'licitacoes', contrato_entrega: 'licitacoes',
+  terceiro_servico: 'terceiros', terceiro_desejado: 'terceiros', ponto_dia: 'rh', pcp_espera: 'pcp', contrato_vigencia: 'licitacoes', contrato_entrega: 'licitacoes', certificado_vencimento: 'fiscal',
 };
 const ROTULO_FONTE: Record<string, string> = {
   crm_retorno: 'Contato com cliente', telecom_retorno: 'Contato com cliente (Telecom)', crm_limite: 'Prazo do CRM', licitacao: 'Licitação', demanda_avulsa: 'Prazo de demanda', demanda_etapa: 'Prazo de etapa de demanda', frete_previsto: 'Entrega prevista do frete', viagem_saida: 'Saída de viagem', frota_reserva: 'Veículo reservado', sac_prazo: 'Prazo da OS', sac_chegada_veiculo: 'Chegada do veículo (OS)',
   op_chegada_veiculo: 'Chegada do veículo', op_entrega: 'Entrega ao cliente', vistoria_retorno: 'Retorno da vistoria', compra_entrega: 'Recebimento de material',
   tarefa_financeiro: 'Tarefa do Financeiro', tarefa_engenharia: 'Tarefa da Engenharia', desenvolvimento_etapa: 'Etapa do Desenvolvimento', agendamento: 'Manutenção agendada', compromisso: 'Compromisso',
-  terceiro_servico: 'Serviço de terceiro', terceiro_desejado: 'Data desejada (serviço de terceiro)', ponto_dia: 'Ponto a ajustar (Secullum)', pcp_espera: 'OPs esperando o PCP', contrato_vigencia: 'Vigência de ata ou contrato', contrato_entrega: 'Entrega de empenho (ata ou contrato)',
+  terceiro_servico: 'Serviço de terceiro', terceiro_desejado: 'Data desejada (serviço de terceiro)', ponto_dia: 'Ponto a ajustar (Secullum)', pcp_espera: 'OPs esperando o PCP', contrato_vigencia: 'Vigência de ata ou contrato', contrato_entrega: 'Entrega de empenho (ata ou contrato)', certificado_vencimento: 'Vencimento do certificado digital',
 };
 
 // Vence hoje / atrasado (só para o que é prazo e ainda não foi resolvido): o mesmo critério da rotina de alertas

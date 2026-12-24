@@ -44,6 +44,8 @@ import { TIPOS, montarHistorico, sugerirTipo, passaNoTipo, rotuloDaClassificacao
 import { lerTiposDasNotas, type TiposGuardados } from './FiscalTipoDados';
 import { SeloDoTipo, TipoDaNota, ConfirmarSugestoes, ImportarPlanilhaDeTipos } from './FiscalTipoTela';
 import { ProdutosDasNotas } from './FiscalProdutoTela';
+import { PainelDoEmissor } from './EmissorTela';
+import { marcarTrazidas } from './EmissorDados';
 import { lerLigacoesDoFornecedor, type NossoItemDaNota } from './FiscalProdutoDados';
 import { fraseDoFator } from './FiscalProduto';
 import './fiscal.css';
@@ -176,6 +178,9 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
   const [erroEmpresas, setErroEmpresas] = useState('');
   const [guardadas, setGuardadas] = useState<Awaited<ReturnType<typeof lerEntradasGuardadas>> | null>(null);
   const [carregando, setCarregando] = useState(true);
+  // Emissor (F1, 23/12/2026): as chaves das notas que o botão "Trazer do emissor" levou para a lista e ainda não foram guardadas, e um contador que faz o painel ler de novo
+  const chavesDoEmissor = useRef(new Set<string>());
+  const [versaoDoEmissor, setVersaoDoEmissor] = useState(0);
 
   const [lidos, setLidos] = useState<Lido[]>([]);
   // 08/12/2026: os PDFs soltos (o que se leu deles) e os arquivos em si, pela impressão digital
@@ -208,6 +213,7 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
     setGuardadas(n); setFretes(f); setPdfsGuardados(p); setTipos(tp);
     if (verServicos) setServicos(await lerServicosGuardados(verValores));
     setCarregando(false);
+    return n;
   };
   const carregarCadastros = async () => {
     const r = await lerCadastrosParaLigar();
@@ -392,7 +398,18 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
       const resolvidos = new Set([...planoPdf.filter(l => l.situacao === 'vai' || l.situacao === 'ja_anexado').map(l => l.hash), ...servicosLidos.filter(l => l.situacao !== 'barrada').flatMap(l => l.s.hashes)]);
       setPdfs(a => a.filter(p => !resolvidos.has(p.hash)));
     }
-    carregar();
+    const recarregada = await carregar();
+    // Emissor: a nota que veio do emissor e agora está guardada sai da espera; a que ficou de fora (barrada ou recusada) continua lá e volta a aparecer no botão
+    if (r.ok && chavesDoEmissor.current.size && !recarregada?.erros.notas) {
+      const guardadasAgora = new Set((recarregada?.notas || []).map(x => x.chave as string));
+      const dessas = [...chavesDoEmissor.current].filter(c => guardadasAgora.has(c));
+      if (dessas.length) {
+        const m = await marcarTrazidas(dessas);
+        if (m.ok) dessas.forEach(c => chavesDoEmissor.current.delete(c));
+        else mostrarAviso(`Falha ao tirar da espera do emissor as notas que acabaram de ser guardadas: ${m.erro}. Elas continuam na espera; guardar de novo não duplica nada.`, 'erro');
+      }
+      setVersaoDoEmissor(v => v + 1);
+    }
   };
 
   const nomeSugerido = (cnpj: string) => ([...(guardadas?.notas || []), ...(fretes?.ctes || [])].find(d => d.emitente_cnpj === cnpj)?.emitente_nome as string) || cadastros.find(c => (c.cnpj_cpf || '').replace(/\D/g, '') === cnpj)?.nome || '';
@@ -515,6 +532,9 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
           onMudou={async () => { await Promise.all([carregar(), carregarCadastros()]); }} />
       ) : (
       <>
+
+      <PainelDoEmissor currentUser={currentUser} podeLancar={podeLancar} versao={versaoDoEmissor}
+        aoTrazer={(arquivos, chaves) => { chaves.forEach(c => chavesDoEmissor.current.add(c)); ler(arquivos); }} />
 
       {podeLancar && (
         <div className="acn-fcad-soltar" data-sobre={sobre ? '1' : '0'}

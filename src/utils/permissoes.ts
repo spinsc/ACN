@@ -252,6 +252,12 @@ export const podeClassificarEntrada = (usuarioAtual: UsuarioParcial): boolean =>
 export const podeLigarProdutoDaNota = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras']);
 /** E7 (09/12/2026): conferir a nota de entrada contra o pedido de compra e ligar ou desligar a nota de um fornecedor do pedido. A Logística entra porque é ela quem digita a NF no recebimento. O banco confere a mesma regra (`compras_conferencia_pode`). */
 export const podeConferirNotasDoPedido = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras', 'logistica']);
+/** Emissor, F1 (23/12/2026): quem vê o painel das notas que o emissor entrega (as mesmas abas da entrada de notas; o banco confere a mesma regra na leitura). */
+export const podeVerOEmissor = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras']);
+/** O botão "Ler agora": Admin ou quem tem a aba Fiscal. O banco confere a mesma regra em `emissor_pode_rodar`, e a função de servidor a repete com o crachá de quem chamou. */
+export const podeLerOEmissorAgora = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal']);
+/** Ligar e desligar o recebimento, a ciência automática e o ambiente: só o Admin (`emissor_empresa_gravar` confere). */
+export const podeConfigurarOEmissor = (usuarioAtual: UsuarioParcial): boolean => String(usuarioAtual?.perfil || '').trim() === 'Admin';
 /** E7: mudar a tolerância da conferência (a diferença aceita entre o pedido e a nota): só o Admin e o gerente com a aba Financeiro, sempre com motivo. O banco confere (`compras_tolerancia_gravar`). */
 /** Contas a pagar (P1, 10/12/2026, decisão do Matheus): só o Financeiro com "Ver valores" e o Admin veem e mexem nos títulos (todos têm valor e vencimento). O banco confere a mesma regra (`financeiro_titulos_le`, `financeiro_titulo_gravar`). */
 // Cartões (16/12/2026): quem diz como a compra foi paga (o banco confere de novo): Compras e Financeiro.

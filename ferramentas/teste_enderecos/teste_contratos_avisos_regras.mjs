@@ -254,6 +254,15 @@ t('situacaoDoAvisoDoCalendario: as outras fontes seguem como sempre foram ("Data
   }
   assert.deepEqual(C.situacaoDoAvisoDoCalendario('licitacao:abc#disputa:2026-11-16', HOJE), { texto: 'Data vencida', tom: 'erro' });
 });
+t('situacaoDoAvisoDoCalendario: o certificado digital chega antes (60, 30 e 7 dias) e vencido diz "Certificado vencido" (Fiscal F2, 23/12/2026)', () => {
+  const c = (dia, etapa = '#60') => C.situacaoDoAvisoDoCalendario(`certificado_vencimento:ACN${etapa}:${dia}`, HOJE);
+  assert.deepEqual(c('2027-01-30'), { texto: 'Vence em 60 dias', tom: 'atencao' });
+  assert.deepEqual(c('2026-12-31', '#30'), { texto: 'Vence em 30 dias', tom: 'atencao' });
+  assert.deepEqual(c('2026-12-08', '#7'), { texto: 'Vence em 7 dias', tom: 'atencao' });
+  assert.deepEqual(c('2026-12-01', '#7'), { texto: 'Vence hoje', tom: 'atencao' });
+  assert.deepEqual(c('2026-11-30', '#7'), { texto: 'Certificado vencido', tom: 'erro' });
+  assert.equal(C.rotuloDoAvisoDoCalendario('certificado_vencimento:ACN#60:2027-01-30'), 'Vencimento do certificado digital');
+});
 t('situacaoDoAvisoDoCalendario: chave sem data legível continua valendo como "Vence hoje" (o que o painel sempre fez)', () => {
   for (const chave of [null, undefined, '', 'licitacao:abc', 'ponto_dia:x', 'sem-dois-pontos']) assert.deepEqual(C.situacaoDoAvisoDoCalendario(chave, HOJE), { texto: 'Vence hoje', tom: 'atencao' }, String(chave));
   assert.deepEqual(C.situacaoDoAvisoDoCalendario(`contrato_vigencia:${UUID}#60:2027-01-30`, 'x'), { texto: 'Vence hoje', tom: 'atencao' });   // "hoje" ilegível não inventa dias
