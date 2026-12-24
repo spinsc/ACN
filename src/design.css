@@ -243,6 +243,8 @@ body.dark .sec-hdr.acn-cab-ponto { background: #1e293b !important; color: #f1f5f
 .acn-tela-cab { margin: 0 0 14px; }
 .acn-tela-cab-linha { display: flex; align-items: flex-end; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .acn-tela-cab-texto { min-width: 0; }
+/* 24/12/2026 (identidade visual, etapa 2): no computador os botões da tela ficam ao lado do título, mesmo com subtítulo longo, sem ganhar uma linha só para eles */
+@media (min-width: 900px) { .acn-tela-cab-texto { flex: 1 1 320px; } }
 html body .acn-tela-cab h1 { margin: 0; font-size: 20px !important; line-height: 1.25; font-weight: 600; letter-spacing: -.015em; color: var(--acn-ink); }
 .acn-tela-cab p { margin: 3px 0 0; font-size: 13px; color: var(--acn-muted); }
 .acn-tela-cab-acoes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
@@ -453,10 +455,10 @@ table.acn-tab-cartoes td[style*="max-width"], table.acn-tab-cartoes td [style*="
 
 /* ── CRM: faixa do funil, sub-etapa e cartões ─────────────────────────────── */
 .acn-pipe { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) 1.4fr; margin: 0 !important; }
-.acn-pipe > div { padding: 14px 18px; border-right: 1px solid var(--acn-line-soft); display: grid; gap: 2px; align-content: start; min-width: 0; }
+.acn-pipe > div { padding: 8px 14px; border-right: 1px solid var(--acn-line-soft); display: grid; gap: 2px; align-content: start; min-width: 0; }
 .acn-pipe > div:last-child { border-right: 0; }
 .acn-pipe .rot { font-size: 12px; color: var(--acn-muted); }
-.acn-pipe .val { font-size: 20px; font-weight: 600; color: var(--acn-ink); line-height: 1.3; }
+.acn-pipe .val { font-size: 18px; font-weight: 600; color: var(--acn-ink); line-height: 1.25; }
 .acn-pipe .sub { font-size: 12px; color: var(--acn-muted); }
 .acn-pipe .dist { display: flex; height: 8px; border-radius: 4px; overflow: hidden; margin: 6px 0 4px; gap: 2px; background: var(--acn-line-soft); }
 @media (max-width: 1100px) { .acn-pipe { grid-template-columns: repeat(2, minmax(0, 1fr)); } .acn-pipe > div { border-bottom: 1px solid var(--acn-line-soft); } }
@@ -477,11 +479,11 @@ body.dark .acn-kadd { border-color: #334155; }
 body.dark .acn-contato-hoje, body.dark .acn-temp-barras { background: #1e293b; border-color: #334155; color: #cbd5e1; }
 
 /* ── Dashboard: cartões de resumo e barra de uso da tolerância ─────────────── */
-.acn-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
-.acn-kpi { display: grid; gap: 2px; padding: 14px 16px; background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r3); }
+.acn-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.acn-kpi { display: grid; gap: 0; padding: 8px 12px; background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r3); }
 .acn-kpi .rot { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--acn-muted); }
 .acn-kpi .rot i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.acn-kpi .val { font-size: 24px; font-weight: 600; line-height: 1.25; color: var(--acn-ink); }
+.acn-kpi .val { font-size: 20px; font-weight: 600; line-height: 1.25; color: var(--acn-ink); }
 .acn-kpi .sub { font-size: 12px; color: var(--acn-muted); }
 .acn-barra { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .acn-barra > span { width: 70px; height: 6px; border-radius: 3px; background: var(--acn-line-soft); overflow: hidden; flex-shrink: 0; }
@@ -1646,7 +1648,7 @@ html body .modal-box.acn-modal-cadastro.acn-prod-ag-jan { width: min(500px, 95vw
 .acn-cmp-filtros { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .acn-cmp-filtro-status { width: auto; height: 32px; }
 .acn-cmp-kpis { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 14px; }
-.acn-cmp-kpis .acn-kpi { padding: 10px 8px; text-align: center; justify-items: center; }
+.acn-cmp-kpis .acn-kpi { padding: 5px 8px; text-align: center; justify-items: center; }
 .acn-cmp-kpis .acn-kpi .rot { order: -1; font-size: 11px; }
 .acn-cmp-kpis .acn-kpi .val { font-size: 20px; }
 .acn-cmp-vazio-aprov { margin-bottom: 12px; }
@@ -2356,7 +2358,9 @@ html body .acn-input.acn-cot-qtd { width: 64px; text-align: right; }
 .acn-lic-agenda { flex-shrink: 0; margin-bottom: 12px; }
 .acn-lic-fixo { flex-shrink: 0; }
 html body .sec-card.acn-lic-filtros-card { margin-bottom: 0; overflow: visible; }
-.acn-filtros.acn-lic-filtros-fim { align-items: flex-end; }
+.acn-filtros.acn-lic-filtros-fim { align-items: center; }
+/* 24/12/2026 (identidade visual, etapa 2): o rótulo ao lado do campo, para os filtros ocuparem menos altura */
+@media (min-width: 640px) { .acn-lic-filtros-fim > div { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; min-width: 0; } .acn-lic-filtros-fim > div > label.acn-label { margin: 0; white-space: nowrap; } }
 html body .acn-input.acn-lic-auto { width: auto; }
 html body .acn-input.acn-lic-cheio { width: 100%; box-sizing: border-box; }
 html body .acn-input.acn-lic-obrig { border-color: color-mix(in srgb, var(--acn-bad) 45%, var(--acn-line)); }
@@ -2373,12 +2377,12 @@ html body .acn-input.acn-lic-obrig { border-color: color-mix(in srgb, var(--acn-
 .acn-kmeta .acn-lic-disputa.vencida { color: var(--acn-bad); }
 body.dark .acn-kmeta .acn-lic-disputa:not(.urgente):not(.vencida) { color: #e2e8f0; }
 .acn-lic-orgao-link { color: var(--acn-brand-ink); word-break: break-all; }
-.acn-lic-pipe-bloco { margin-bottom: 12px; }
+.acn-lic-pipe-bloco { margin-bottom: 8px; }
 html body .sec-card.acn-pipe.acn-lic-pipe4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 /* 23/10/2026 (bug visto no celular): a regra acima, mais forte que as da `.acn-pipe` (2 colunas até 1100 px, 1 no celular), mantinha as 4 colunas e os valores em reais se sobrepunham; agora a faixa segue as mesmas quebras das outras */
 @media (max-width: 1100px) { html body .sec-card.acn-pipe.acn-lic-pipe4 { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (max-width: 639.98px) { html body .sec-card.acn-pipe.acn-lic-pipe4 { grid-template-columns: minmax(0, 1fr); } }
-.acn-lic-pipe-mes { margin: 8px 2px 0; gap: 8px; }
+.acn-lic-pipe-mes { margin: 4px 2px 0; gap: 8px; }
 html body .acn-input.acn-lic-mes { width: auto; height: 28px; }
 .acn-lic-undo { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 5000; display: flex; align-items: center; gap: 12px; padding: 10px 16px; font-size: 13px; color: #fff; background: var(--acn-ink); border-radius: var(--acn-r3); box-shadow: var(--acn-shadow-3); }
 .acn-lic-undo-txt { display: inline-flex; align-items: center; gap: 6px; }
@@ -8305,3 +8309,12 @@ html body .acn-arq-foto > .acn-b.acn-arq-baixar { position: absolute; right: 2px
 /* PCP 2.6 (17/12/2026): os grupos iguais do lote na janela Configurar OP */
 .acn-pcp-grupo { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 6px 0; border-top: 1px solid var(--acn-line); font-size: 13px; }
 .acn-pcp-grupo .acn-kb-cresce { min-width: 220px; overflow-wrap: anywhere; }
+
+/* ── 24/12/2026 (identidade visual, etapa 2, todas as telas): menos altura antes da lista — cartões de número e cabeçalho mais baixos ── */
+.acn-tela-cab { margin-bottom: 8px; }
+.acn-tela-cab .acn-abas { margin-top: 6px; }
+.acn-terc-card { gap: 3px; }
+.acn-terc-card-desc { -webkit-line-clamp: 2; }
+
+/* 24/12/2026 (identidade visual, etapa 2): no celular os nove cartões de situação do Compras em três colunas */
+@media (max-width: 639.98px) { .acn-kpis.acn-cmp-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }

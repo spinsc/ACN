@@ -167,7 +167,8 @@ function OfiQueueSection({ setor, cor, currentUser, telaEndereco = '' }: { setor
 }
 
 // ─── Relatórios do Setor ──────────────────────────────────────────────────────
-function RelatoriosSetor({ setor, cor }: { setor: string; cor?: string }) {
+// 24/12/2026 (identidade visual, etapa 2): na tela de tela única (Compras) o relatório continua em primeiro, mas nasce fechado, para as requisições aparecerem sem rolar; o clique no título abre.
+function RelatoriosSetor({ setor, cor, recolhido = false }: { setor: string; cor?: string; recolhido?: boolean }) {
   const [filtroInicio, setFiltroInicio] = useState(() => {
     const d = new Date(); d.setDate(d.getDate() - 30);
     return diaISO(d);
@@ -220,7 +221,7 @@ function RelatoriosSetor({ setor, cor }: { setor: string; cor?: string }) {
   const total = dados.length;
 
   return (
-    <div className="sec-card">
+    <div className={recolhido ? 'sec-card sec-collapsed' : 'sec-card'}>
       <div className="sec-hdr"><span>Relatórios — {setor}</span></div>
       <div className="sec-body acn-set-filtros">
         <div className="form-row">
@@ -1027,7 +1028,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
       {layoutUnico ? (
         /* Ordem pedida: relatório → requisições → análise → demandas → histórico */
         <>
-          <RelatoriosSetor setor={setor} cor={cor} />
+          <RelatoriosSetor setor={setor} cor={cor} recolhido />
           {slotRequisicoes}
           {painelAnalise}
           {cardDemandas}
