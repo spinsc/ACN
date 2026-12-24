@@ -5,7 +5,7 @@ import { bancoOp as supabase, bancoDesenvolvimento } from './banco';
 import { alertasDaDemanda } from './DesenvolvimentoModelo';
 import type { DemandaDev } from './DesenvolvimentoDominio';
 import { ehGestorEngenharia, nomesDoUsuarioComErro, mesmaPessoa } from './HorasExtras';
-import { itemDaDemanda, itemDaOp, itemDaTarefa, itemDoProjeto, projetoEntraNoQuadro, DIAS_DAS_CONCLUIDAS } from './EngenhariaQuadro';
+import { itemDaDemanda, itemDaTarefa, itemDoProjeto, projetoEntraNoQuadro, DIAS_DAS_CONCLUIDAS } from './EngenhariaQuadro';
 import type { ItemEng } from './EngenhariaQuadro';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
@@ -19,12 +19,10 @@ export async function lerQuadroDaEngenharia(currentUser: UsuarioLogado, hoje: st
   const corte = diaHaNDias(DIAS_DAS_CONCLUIDAS + 1);
   const gestor = ehGestorEngenharia(currentUser);
   const agora = new Date();
-  const [proj, tar, dem, ops, nomes] = await Promise.all([
+  const [proj, tar, dem, nomes] = await Promise.all([
     supabase.from('engenharia_desenvolvimento').select('*').neq('situacao', 'cancelada').order('criado_em', { ascending: false }).limit(500),
     supabase.from('engenharia_horas_tarefas').select('*').or(`status.neq.concluida,data_conclusao.gte.${corte}`).order('criado_em', { ascending: false }).limit(1000),
     supabase.from('demandas_avulsas').select('*').eq('setor', 'Engenharia').neq('status', 'Cancelada').or(`status.neq.Concluída,data_fim.gte.${corte}`).order('criado_em', { ascending: false }).limit(1000),
-    supabase.from('oples').select('id,opl,cliente_nome,status_geral,responsavel_engenharia,updated_at,created_at')
-      .in('status_geral', ['Em Espera Engenharia', 'Em Analise Engenharia', 'Devolvida para Engenharia']).limit(500),
     // as tarefas seguem a regra de Horas/Tarefas: o gestor vê todas; quem não é gestor, só as em que é o responsável
     gestor ? Promise.resolve({ nomes: [] as string[], erro: '' }) : nomesDoUsuarioComErro(currentUser),
   ]);
@@ -53,9 +51,6 @@ export async function lerQuadroDaEngenharia(currentUser: UsuarioLogado, hoje: st
 
   if (dem.error) falhas.push('as demandas gerais da Engenharia');
   else for (const d of (dem.data || []) as Livre[]) itens.push(itemDaDemanda(d, agora));
-
-  if (ops.error) falhas.push('as OPs esperando a Engenharia');
-  else for (const o of (ops.data || []) as Livre[]) itens.push(itemDaOp(o));
 
   return { itens, falhas, soAsMinhasTarefas: !gestor };
 }

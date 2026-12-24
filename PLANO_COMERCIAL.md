@@ -136,7 +136,7 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 - **0.2** Desmembrar: três escolhas (desmembrar, só mudar a quantidade, **voltar sem gravar**); as unidades novas copiam a mesma lista do "Copiar OP" (sem chassi e placa), passam pelos obrigatórios e ficam na situação da original; nada digitado se perde. Prova: teste + cena de tela (cancelar não grava; unidade nova com itens e fluxo). Vizinho: PCP, Almoxarifado. [P/M]
 - **0.3** Empresa: nunca ACN por padrão (OP automática enquanto existir, edição que grava ACN no campo vazio, "Gerar OP" da licitação, Nova OP sem empresa pré-marcada); o valor da automática vai como número. Prova: teste com card Detech; salvar pela janela cria a OP. Vizinho: Fiscal, Estoque. [P]
 - **0.4** A janela do card e o "+ Adicionar" passam pelas **mesmas portas** do arrastar. Prova: cada trava testada pelos dois caminhos. [P/M]
-- **0.5** Devolução do Fiscal (e da Engenharia) pelo mesmo caminho das outras: categoria, registro, **Menção ao vendedor e ao gerente** (a decisão de 01/10); reenvio ao Fiscal passa pela conferência e o avisa. Vizinho: Fiscal. [P/M]
+- **0.5** Devolução do Fiscal pelo mesmo caminho das outras: categoria, registro, **Menção ao vendedor e ao gerente** (a decisão de 01/10); reenvio ao Fiscal passa pela conferência e o avisa. Vizinho: Fiscal. [P/M]
 - **0.6** O e-mail ao Fiscal sai em todo caminho de liberação, **ou** é aposentado se o Fiscal disser que não usa (seção 8). [P]
 - **0.7** Gravações do Comercial conferem linha e etapa (`GravarSeNaEtapa`); itens vendidos só gravam se a lista não mudou desde a leitura. Prova: teste com banco de mentira nos dois sentidos. Vizinho: PCP. [M]
 

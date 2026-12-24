@@ -45,8 +45,6 @@ const DEMANDAS = [
   demanda(2, { titulo: 'Desenho do gabinete', status: 'Em Andamento', data_inicio: instante(-0.05), trechos: [{ de: new Date(Date.now() - 30 * 60000).toISOString(), ate: null }], prazo: `${dia(5)}T15:00:00.000Z` }),
   demanda(3, { titulo: 'Demanda com etapas', etapas: [{ num: 1, status: 'Pendente', prazo: `${dia(9)}T15:00:00.000Z` }] }),
 ];
-const OPS = [{ id: uuid(301), opl: 'A9901.2612', cliente_nome: 'Cliente OP', status_geral: 'Em Espera Engenharia', responsavel_engenharia: null, updated_at: instante(-1), created_at: instante(-2) }];
-
 (async () => {
   const { browser, page, gravacoes, consoleErros, falhasDePagina } = await abrir({
     largura: 1500, altura: 950,
@@ -56,7 +54,6 @@ const OPS = [{ id: uuid(301), opl: 'A9901.2612', cliente_nome: 'Cliente OP', sta
       if (/\/rest\/v1\/engenharia_desenvolvimento_itens\?/.test(url)) return { body: [] };
       if (/\/rest\/v1\/engenharia_horas_tarefas\?/.test(url)) return { body: umId(TAREFAS) };
       if (/\/rest\/v1\/demandas_avulsas\?/.test(url) && (/setor=eq\.Engenharia/.test(decodeURIComponent(url)) || /[?&]id=eq\./.test(url))) { const l = umId(DEMANDAS); return { body: /[?&]id=eq\./.test(url) ? (l[0] || null) : l }; }   // a janela da demanda lê com .single(): o banco devolve UM objeto, não uma lista
-      if (/\/rest\/v1\/oples\?/.test(url) && /Engenharia/.test(decodeURIComponent(url.replace(/\+/g, ' ')))) return { body: OPS };
       if (/\/rest\/v1\/rpc\/calendario_eventos/.test(url)) return { body: [
         { fonte: 'demanda_avulsa', ref_id: uuid(201), dia: dia(0), hora: null, titulo: 'Demanda da Engenharia no Calendário', detalhe: 'Demanda · Engenharia · Pendente', responsavel: 'Bruno Desenhista', aba_destino: 'demandas', concluido: false, alerta: true, extra: null },
         { fonte: 'demanda_avulsa', ref_id: uuid(299), dia: dia(0), hora: null, titulo: 'Demanda do Compras no Calendário', detalhe: 'Demanda · Compras · Pendente', responsavel: 'Outra', aba_destino: 'demandas', concluido: false, alerta: true, extra: null },
@@ -104,7 +101,7 @@ const OPS = [{ id: uuid(301), opl: 'A9901.2612', cliente_nome: 'Cliente OP', sta
     const c = await colunas();
     confere('quatro colunas: A fazer, Em andamento, Pausada ou aguardando, Concluída', JSON.stringify(Object.keys(c)) === JSON.stringify(['a_fazer', 'andamento', 'pausada', 'concluida']), JSON.stringify(Object.keys(c)));
     const em = (col, chave) => (c[col] || []).includes(chave);
-    confere('A fazer: projeto com etapa por iniciar, tarefas não iniciadas, demandas pendentes e a OP', em('a_fazer', 'projeto:' + uuid(1)) && em('a_fazer', 'tarefa:' + uuid(101)) && em('a_fazer', 'demanda:' + uuid(201)) && em('a_fazer', 'op:' + uuid(301)), JSON.stringify(c.a_fazer));
+    confere('A fazer: projeto com etapa por iniciar, tarefas não iniciadas, demandas pendentes', em('a_fazer', 'projeto:' + uuid(1)) && em('a_fazer', 'tarefa:' + uuid(101)) && em('a_fazer', 'demanda:' + uuid(201)), JSON.stringify(c.a_fazer));
     confere('Em andamento: projeto com etapa em andamento, tarefa em andamento e demanda com relógio rodando', em('andamento', 'projeto:' + uuid(2)) && em('andamento', 'tarefa:' + uuid(102)) && em('andamento', 'demanda:' + uuid(202)), JSON.stringify(c.andamento));
     confere('Pausada: projeto pausado pela gerência e tarefa pausada', em('pausada', 'projeto:' + uuid(3)) && em('pausada', 'tarefa:' + uuid(104)), JSON.stringify(c.pausada));
     confere('Concluída: o projeto concluído há 3 dias', em('concluida', 'projeto:' + uuid(4)), JSON.stringify(c.concluida));
@@ -196,7 +193,7 @@ const OPS = [{ id: uuid(301), opl: 'A9901.2612', cliente_nome: 'Cliente OP', sta
     await page.evaluate(() => [...document.querySelectorAll('.acn-eq-topo button')].find(b => /^Lista$/.test(b.innerText.trim())).click());
     await page.waitForSelector('.acn-eq-tabela', { timeout: 8000 });
     const linhasLista = await page.evaluate(() => document.querySelectorAll('.acn-eq-tabela tbody tr[data-item]').length);
-    confere('Lista mostra todos os itens (11 abertos + 1 concluído)', linhasLista === 12, String(linhasLista));
+    confere('Lista mostra todos os itens (10 abertos + 1 concluído)', linhasLista === 11, String(linhasLista));
 
     // ── 9. o campo Prazo da tarefa (Horas/Tarefas) ──
     await page.goto(BASE + '#/engenharia/horas', { waitUntil: 'domcontentloaded' }); await esperarSistema(page); await espera(2500);

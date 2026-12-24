@@ -3,8 +3,6 @@
 //
 //   • Almoxarifado — refazer o kiting (kit errado, serial trocado, item faltando):
 //     a OP volta para "Aguardando Almox" com o kit zerado.
-//   • Engenharia — reanalisar (BOM/projeto com problema): "Devolvida para Engenharia". (Desde a Etapa 18e, de 13/10/2026, não é mais oferecida: a OP
-//     não passa pela Engenharia. Fica aqui só porque OPs antigas ainda podem ter esse status no histórico.)
 //   • Comercial — faltam dados (só o PCP, OP ainda em "Em Espera PCP"): "Devolvida Comercial", motivo em obs_devolucao.
 //   • PCP — rever a BOM (Almoxarifado, Telecom e, desde 16/12/2026, a Produção): volta para "Em Espera PCP" sem a BOM, e a reserva de material é solta.
 //     Exceção: a Produção que devolve porque o carro não chegou volta a "Kit OK - Aguardando PCP", sem mexer na lista, no kit nem na reserva.
@@ -37,11 +35,6 @@ export const DESTINOS_DEVOLUCAO: Record<string, { rotulo: string; ajuda: string;
     rotulo: 'Almoxarifado — refazer o kiting',
     ajuda: 'Kit errado, serial trocado ou item faltando. A OP volta para o Almoxarifado com o kit zerado.',
     status: 'Aguardando Almox',
-  },
-  engenharia: {
-    rotulo: 'Engenharia — reanalisar',
-    ajuda: 'Problema no BOM ou no projeto. A OP volta para a Engenharia revisar.',
-    status: 'Devolvida para Engenharia',
   },
   comercial: {
     rotulo: 'Comercial — faltam dados',
@@ -101,8 +94,7 @@ export async function devolverOp({ opl, destino, motivo, categoria = null, setor
       : destino === 'almox'
       ? `Devolvida ao Almoxarifado para refazer o kiting. Motivo: ${texto}`
       : destino === 'comercial' ? `OP devolvida para Comercial. Motivo: ${texto}`
-      : destino === 'pcp' ? `Devolvida ao PCP para rever a BOM. Motivo: ${texto}`
-      : `Devolvida para Engenharia. Motivo: ${texto}`,
+      : `Devolvida ao PCP para rever a BOM. Motivo: ${texto}`,
     status_anterior: opl.status_geral, status_novo: statusNovo,
     usuario_nome: currentUser?.nome, data_hora: agora,
   }]);
@@ -120,7 +112,7 @@ export async function devolverOp({ opl, destino, motivo, categoria = null, setor
       else if (aviso.semHistorico) avisos.push(`O aviso saiu, mas o andamento da OP não foi gravado (${aviso.semHistorico}).`);
     }
   }
-  if (destino === 'engenharia' || (destino === 'pcp' && !kitPronto)) {
+  if (destino === 'pcp' && !kitPronto) {
     // A BOM vai ser revista: a lista de material daquela OP deixou de valer, e
     // segurar estoque com base nela travaria peça para as outras OPs sem razão.
     // Devolução ao Almoxarifado NÃO solta: ali a OP continua de pé, só o kit é
