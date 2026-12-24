@@ -1,6 +1,6 @@
 # ESTADO ATUAL DO PROJETO — ACN Sinal Verde
 
-> **Passagem de turno da última sessão. Atualizado em 23/12/2026.** Reescrito ao fim de cada sessão pela skill `encerrar-sessao`, sempre nestas 4 seções. É uma **foto da data acima**: se ela estiver velha, confira com `git log` e `git status`. Se este arquivo e o `CLAUDE.md` se contradisserem, **vale o `CLAUDE.md`**. O texto antigo (até 26/11/2026, com trechos hoje falsos) está arquivado em `PLANOS CONCLUIDOS/ESTADO_ATUAL_PROJETO_ate_20261126.md`.
+> **Passagem de turno da última sessão. Atualizado em 24/12/2026.** Reescrito ao fim de cada sessão pela skill `encerrar-sessao`, sempre nestas 4 seções. É uma **foto da data acima**: se ela estiver velha, confira com `git log` e `git status`. Se este arquivo e o `CLAUDE.md` se contradisserem, **vale o `CLAUDE.md`**. O texto antigo (até 26/11/2026, com trechos hoje falsos) está arquivado em `PLANOS CONCLUIDOS/ESTADO_ATUAL_PROJETO_ate_20261126.md`.
 > Antes de começar: `MAPA_SISTEMA.md` (onde está cada assunto) e `ARMADILHAS_E_SOLUCOES.md` (erros que já custaram tempo).
 
 ## 1. Concluído (com hash do commit)
@@ -30,7 +30,7 @@
 
 Provas: `npm run conferir` (621 testes de regra) e `npx vite build` verdes na união; a suíte de tela do PCP inteira (26 testes) certa antes da união, e os mais sensíveis repetidos depois; todo item novo tem teste de regra, teste de tela com dado inventado e **defeitos plantados, todos pegos** (5.5: 17+16; D12: 25; 0.6 e pendências: 33; 6.4: 30; 7.2: varredura; 7.3: 15 conferências que fixam cada frase). Ensaio do banco da 0.6: 13 conferências, tudo desfeito.
 
-**Commitado em 23/12 depois do push, NÃO publicado** (falta o OK do Matheus):
+**Publicado em 24/12, com o OK do Matheus, pelo push que leva este commit** (conferir com `gh run list`):
 
 - **PCP 7.1, os testes que faltavam** (`055f9e21`): `lista_de_material.test.ts` cobre as contas que montam a lista de material; a lista que vai ser gravada saiu do `OpItens` para `BomPreenchida.ts`, sem mudar nada na tela.
 - **Conserto do aviso "a BOM não tinha tudo o que devia sair"** (`07048657`): mostrava o que foi tirado no lugar do que faltou (desde 15/10); a lista gravada já saía certa. 40 defeitos plantados, todos pegos; `conferir` (654 testes) e build verdes; o teste de tela da janela da lista passou (42 de 42).
@@ -68,7 +68,7 @@ Provas: `npm run conferir` (621 testes de regra) e `npx vite build` verdes na un
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-1. **Publicar os três commits de depois do push só com o OK do Matheus:** `git fetch origin`, juntar se o `origin/main` andou e `git push origin HEAD:main`. O push grande de 23/12 já foi feito: se `gh run list --branch main --limit 3` mostrar Deploy ou Verificação **vermelhos**, ver o erro com `gh run view <id> --log-failed` antes de qualquer coisa; a próxima publicação continua precisando do OK do Matheus (regra 2).
+1. Tudo o que esta sessão commitou está publicado (push de 24/12). Se `gh run list --branch main --limit 3` mostrar Deploy ou Verificação **vermelhos**, ver o erro com `gh run view <id> --log-failed` antes de qualquer coisa; a próxima publicação continua precisando do OK do Matheus (regra 2).
 2. Se alguém reclamar de lentidão ou de tela quebrada depois do push, rodar o `/saude-banco` (parte B).
 3. Perguntar ao Matheus o 7.4 (acima). Se ele disser sim: abrir o `EngenhariaTab.tsx` (fila, `modalBom`, `modalBomLote`, `iniciarLote`, `liberarBomLote`) e as listas de etapas citadas no plano; retirar numa leva só, com `npm run conferir`, o build e `teste_engenharia_quadro.cjs`.
 4. PCP: o que sobra do plano só entra com pedido (5.4, 6.5, capacidade da 6.4). Almoxarifado, Financeiro e o resto: pela ordem dos planos (`PLANO_ALMOXARIFADO.md`, `MODULO_FISCAL/`).
