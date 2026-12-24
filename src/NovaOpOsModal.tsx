@@ -46,6 +46,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import { TelaSobDemanda, telaSobDemanda } from './CarregarTela';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
+import { TIPOS_SERVICO_TERCEIRO } from './TiposDeServicoDaVenda';
 
 const QuadroRemessaDaOp = telaSobDemanda(() => import('./FiscalVeiculosOp'));
 
@@ -144,11 +145,6 @@ const TIPOS_OS = [
   'Suporte Remoto',
   'Outro',
 ];
-
-// exportada porque o modal de edição da OP (OplEdicao.tsx) oferece os mesmos
-// tipos: duas listas separadas sairiam do lugar na primeira vez que alguém
-// incluísse um serviço novo aqui e esquecesse do outro lado (24/09/2026)
-export const TIPOS_SERVICO_TERCEIRO = ['Película', 'Blindagem', 'Plotagem', 'Pintura', 'Outro'];
 
 const VAZIO = {
   tipo:          'OP',   // 'OP' | 'OS'
