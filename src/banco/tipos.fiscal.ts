@@ -3616,12 +3616,16 @@ export type Database = {
           emissao_teste: boolean
           empresa: string
           receber: boolean
+          receber_cte: boolean
+          receber_nfse: boolean
           rodando_desde: string | null
           ultima_leitura_em: string | null
           ultima_leitura_erro: string | null
           ultima_leitura_ok: boolean | null
           ultima_leitura_resumo: string | null
+          versao_cte: number
           versao_lida: number
+          versao_nfse: number
         }
         ComputedFields: never
         Insert: {
@@ -3633,12 +3637,16 @@ export type Database = {
           emissao_teste?: boolean
           empresa: string
           receber?: boolean
+          receber_cte?: boolean
+          receber_nfse?: boolean
           rodando_desde?: string | null
           ultima_leitura_em?: string | null
           ultima_leitura_erro?: string | null
           ultima_leitura_ok?: boolean | null
           ultima_leitura_resumo?: string | null
+          versao_cte?: number
           versao_lida?: number
+          versao_nfse?: number
         }
         Update: {
           ambiente?: string
@@ -3649,12 +3657,16 @@ export type Database = {
           emissao_teste?: boolean
           empresa?: string
           receber?: boolean
+          receber_cte?: boolean
+          receber_nfse?: boolean
           rodando_desde?: string | null
           ultima_leitura_em?: string | null
           ultima_leitura_erro?: string | null
           ultima_leitura_ok?: boolean | null
           ultima_leitura_resumo?: string | null
+          versao_cte?: number
           versao_lida?: number
+          versao_nfse?: number
         }
         Relationships: [
           {
