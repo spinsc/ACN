@@ -14,7 +14,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { perguntarSaida, semPerguntarDeNovo, ouvirAvisos, type Tom } from './Feedback';
 import {
-  SELETOR_DE_JANELA, SELETOR_DE_FUNDO_SEPARADO, SELETOR_DE_CABECALHO, SELETOR_DE_RODAPE, SELETOR_DE_LINHA,
+  SELETOR_DE_JANELA, SELETOR_DE_DETALHE, SELETOR_DE_FUNDO_SEPARADO, SELETOR_DE_CABECALHO, SELETOR_DE_RODAPE, SELETOR_DE_LINHA,
   ehRotuloOcupado, ehRotuloDeTirar, ehRotuloDeParte, ehCampoDeBusca, escolherBotaoDeFechar, escolherBotaoDeGravar, type BotaoDaJanela,
 } from './JanelaFecharForaRegras';
 
@@ -32,6 +32,9 @@ type Estado = {
   salvouEm: number;
 };
 
+/** Onde se guarda "o que mudou": as janelas e o detalhe ao lado da lista. O mais próximo vale: janela aberta de dentro do detalhe conta só para ela. */
+const SELETOR_COM_ESTADO = `${SELETOR_DE_JANELA}, ${SELETOR_DE_DETALHE}`;
+
 const estados = new WeakMap<Element, Estado>();
 const janelasComSalvar = new Set<HTMLElement>();
 
@@ -42,7 +45,7 @@ function estadoDe(janela: Element): Estado {
 }
 
 function janelaDe(alvo: EventTarget | null): HTMLElement | null {
-  return alvo instanceof Element ? alvo.closest<HTMLElement>(SELETOR_DE_JANELA) : null;
+  return alvo instanceof Element ? alvo.closest<HTMLElement>(SELETOR_COM_ESTADO) : null;
 }
 
 function valorDe(el: Element): string | null {
@@ -76,6 +79,8 @@ function guardarAntes(el: EventTarget | null) {
 }
 
 function temAlteracao(janela: Element): boolean {
+  // janela com lista e detalhe dentro: o que está por salvar no detalhe também é da janela
+  for (const d of janela.querySelectorAll(SELETOR_DE_DETALHE)) if (temAlteracao(d)) return true;
   const est = estados.get(janela);
   if (!est) return false;
   if (est.estrutura) return true;
@@ -112,7 +117,7 @@ function descrever(b: HTMLButtonElement, janela: Element): BotaoDaJanela {
 }
 
 function botoesDe(janela: Element): HTMLButtonElement[] {
-  return Array.from(janela.querySelectorAll('button')).filter(b => b.closest(SELETOR_DE_JANELA) === janela && b.getClientRects().length > 0);
+  return Array.from(janela.querySelectorAll('button')).filter(b => b.closest(SELETOR_COM_ESTADO) === janela && b.getClientRects().length > 0);
 }
 
 function botaoDe(janela: Element, qual: 'fechar' | 'salvar'): HTMLButtonElement | null {
@@ -163,9 +168,10 @@ function fechar(janela: HTMLElement, fundo: HTMLElement, semPerguntar: boolean) 
   if (semPerguntar) semPerguntarDeNovo(clicar); else clicar();
 }
 
-function salvarEFechar(janela: HTMLElement, fundo: HTMLElement) {
+/** Clica no Salvar da própria janela (ou detalhe) e espera o resultado: 'salvou' (aviso verde, e ela continua de pé), 'sumiu' (fechou sozinha) ou 'ficou'. */
+function salvarPeloBotao(janela: HTMLElement, depois: (r: 'salvou' | 'sumiu' | 'ficou') => void) {
   const botao = botaoDe(janela, 'salvar');
-  if (!botao || botao.disabled) return;
+  if (!botao || botao.disabled) { depois('ficou'); return; }
   let aviso: Tom | null = null;
   const parar = ouvirAvisos(t => { if (t !== 'info') aviso = t; });
   botao.click();
@@ -173,12 +179,19 @@ function salvarEFechar(janela: HTMLElement, fundo: HTMLElement) {
   const olhar = () => {
     const resposta = aviso as Tom | null;   // o ouvinte muda a variável por fora; o `as` impede o TypeScript de estreitar para null
     // fechou sozinha, ou o salvar não passou (a pessoa fica na janela com o aviso), ou demorou demais
-    if (!janela.isConnected || resposta === 'erro' || resposta === 'atencao' || Date.now() - inicio > 30000) { parar(); return; }
-    // salvou mas a janela continua de pé: fecha
-    if (resposta === 'ok' && !ocupada(janela)) { parar(); setTimeout(() => { if (janela.isConnected) fechar(janela, fundo, true); }, 400); return; }
+    if (!janela.isConnected) { parar(); depois('sumiu'); return; }
+    if (resposta === 'erro' || resposta === 'atencao' || Date.now() - inicio > 30000) { parar(); depois('ficou'); return; }
+    if (resposta === 'ok' && !ocupada(janela)) { parar(); depois('salvou'); return; }
     setTimeout(olhar, 150);
   };
   setTimeout(olhar, 150);
+}
+
+function salvarEFechar(janela: HTMLElement, fundo: HTMLElement) {
+  salvarPeloBotao(janela, r => {
+    // salvou mas a janela continua de pé: fecha
+    if (r === 'salvou') setTimeout(() => { if (janela.isConnected) fechar(janela, fundo, true); }, 400);
+  });
 }
 
 async function perguntar(janela: HTMLElement, fundo: HTMLElement) {
@@ -191,6 +204,36 @@ async function perguntar(janela: HTMLElement, fundo: HTMLElement) {
     if (!janela.isConnected || resposta === 'continuar') return;
     if (resposta === 'descartar') fechar(janela, fundo, true);
     else salvarEFechar(janela, fundo);
+  } finally { perguntando = false; }
+}
+
+// ── o detalhe ao lado da lista (visual novo, R15) ────────────────────────────
+const detalhesNaTela = () => Array.from(document.querySelectorAll<HTMLElement>(SELETOR_DE_DETALHE));
+
+/** Há algo digitado e não salvo no detalhe aberto? (a releitura da lista usa isto para não trocar o registro debaixo de quem digita) */
+export function detalheTemAlteracao(): boolean {
+  return detalhesNaTela().some(temAlteracao);
+}
+
+/** A tela gravou por um caminho que não é o botão Salvar (uma ação, um atalho): o que está no detalhe passa a ser o gravado. */
+export function marcarDetalheGravado() {
+  detalhesNaTela().forEach(zerar);
+}
+
+/** Pergunta antes de trocar de item, de aba ou de tela com algo por salvar no detalhe. `true` = pode sair. A mesma pergunta das janelas. */
+export async function podeSairDoDetalhe(): Promise<boolean> {
+  const detalhe = detalhesNaTela().find(temAlteracao);
+  if (!detalhe) return true;
+  if (perguntando || ocupada(detalhe)) return false;   // já perguntando, ou gravando agora: fica onde está
+  perguntando = true;
+  try {
+    const salvar = botaoDe(detalhe, 'salvar');
+    const parte = salvar ? parteComBotaoProprio(detalhe, salvar) : '';
+    const resposta = await perguntarSaida({ podeSalvar: !!salvar && !parte, salvarDesligado: !!salvar?.disabled, parte });
+    if (resposta === 'continuar') return false;
+    if (resposta === 'salvar' && detalhe.isConnected && !await new Promise<boolean>(ok => salvarPeloBotao(detalhe, r => ok(r !== 'ficou')))) return false;
+    zerar(detalhe);
+    return true;
   } finally { perguntando = false; }
 }
 

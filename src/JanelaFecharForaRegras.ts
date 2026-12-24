@@ -17,6 +17,9 @@
 export const SELETOR_DE_JANELA = '.modal-overlay, .acn-opl-overlay, .acn-crm-ab-fundo, .acn-nop-ov, .acn-chat-ov, .acn-ctt-ov, .acn-cit-fundo, .acn-nfc-fundo, .acn-cp-fundo, .acn-dav-nova-1, .acn-dav-det-1, .acn-gav, .acn-flx-gaveta, .acn-kb-lateral';
 /** Gavetas: o fundo escuro é um elemento à parte dentro da caixa. */
 export const SELETOR_DE_FUNDO_SEPARADO = '.acn-gav-fundo, .acn-flx-gaveta-fundo, .acn-kb-lateral-fundo';
+/** O detalhe ao lado da lista (visual novo, R15 do PLANO_VISUAL_NOVO.md): guarda o que mudou como uma janela, mas não é janela: clicar no fundo dele não fecha nada.
+ *  Quem pergunta é quem troca de item, de aba ou de tela, por `podeSairDoDetalhe` (JanelaFecharFora.ts). */
+export const SELETOR_DE_DETALHE = '.acn-vn-detalhe';
 export const SELETOR_DE_CABECALHO = '.acn-modal-cab, .modal-header, [class*="-cab"]';
 export const SELETOR_DE_RODAPE = '.acn-modal-rodape, .modal-footer, [class*="rodape"], [class*="-acoes"], [class*="-botoes"]';
 /** Uma linha de lista ou de tabela: o "Cancelar" ou o "Salvar" ali é daquela linha, nunca da janela. */
