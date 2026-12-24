@@ -26,6 +26,7 @@ const TITULOS = [
 const CONTAS = [
   receber({ vencimento: '2027-01-10', valor: 5000 }),
   receber({ vencimento: '2027-01-08', valor: 70, entre_empresas: true, cliente_nome: 'DETECH (outra empresa do grupo)' }),
+  receber({ vencimento: '2026-12-15', valor: 150, cliente_nome: 'CLIENTE VENCIDO INVENTADO' }),
 ];
 const PREVISAO = (o) => ({ pedido_id: 'p1', numero_pedido: 'PC-90001', numero_oc: null, status_compra: 'Comprado', empresa: 'ACN', descricao: null, cotacao_id: 'q1', fornecedor: 'COMPRA INVENTADA',
   fornecedor_cadastro_id: null, cnpj: null, valor: 400, condicao: 'à vista', situacao_entrega: null, data_recebimento: null, data_prevista: '2027-01-04', centro_custo: null, dispensa: null, ...o });
@@ -89,12 +90,18 @@ const abrirAba = async (page, consulta = '') => {
     confere('S1: abre pelo endereço, com a aba no Financeiro', await page.evaluate(() => location.hash) === '#/financeiro/fluxo-de-caixa' && await page.evaluate(() => [...document.querySelectorAll('[role="tab"]')].some(x => x.innerText.includes('Fluxo de caixa'))));
     confere('S1: saldo de hoje 9.500,00 (10.000 informado menos 500 pago depois)', /9\.500,00/.test(await kpi(page, 'saldo')), await kpi(page, 'saldo'));
     confere('S1: entradas em 30 dias 5.900,00 (sem o entre as empresas)', /5\.900,00/.test(await kpi(page, 'entradas')), await kpi(page, 'entradas'));
-    confere('S1: saídas em 30 dias 2.700,00', /2\.700,00/.test(await kpi(page, 'saidas')), await kpi(page, 'saidas'));
-    confere('S1: 2 fora do saldo (a vencida e a venda atrasada)', /2/.test(await kpi(page, 'fora')), await kpi(page, 'fora'));
+    confere('S1: saídas em 30 dias 3.000,00 (com a vencida a pagar)', /3\.000,00/.test(await kpi(page, 'saidas')), await kpi(page, 'saidas'));
+    confere('S1: 2 fora do saldo (a receber vencida e a venda atrasada)', /2/.test(await kpi(page, 'fora')), await kpi(page, 'fora'));
     confere('S1: avisa que falta o saldo da DETECH', /Sem saldo de partida: Sicredi DETECH/.test(t), t.slice(0, 400));
     let l = await linha(page, '2027-01-04');
     confere('S1: a semana de 04/01: entra 5.000 lançado e 900 previsto; sai 200 lançado e 1.500 previsto', /5\.000,00/.test(l) && /900,00/.test(l) && /200,00/.test(l) && /1\.500,00/.test(l), l);
-    confere('S1: os dois saldos ao fim da semana (13.300,00 só o lançado, 12.700,00 com o previsto)', /13\.300,00/.test(l) && /12\.700,00/.test(l), l);
+    confere('S1: os dois saldos ao fim da semana (13.000,00 só o lançado, 12.400,00 com o previsto)', /13\.000,00/.test(l) && /12\.400,00/.test(l), l);
+    confere('S1: a vencida a pagar sai na semana de hoje', /300,00/.test(await linha(page, HOJE)), await linha(page, HOJE));
+    confere('S1: avisa em vermelho quanto a pagar vencido sai hoje', /300,00 em 1 conta\(s\) a pagar já vencida\(s\) estão saindo hoje/.test(t), t.slice(0, 700));
+    await botao(page, 'Ver quais'); await espera(500);
+    const jv = await janela(page);
+    confere('S1: "Ver quais" mostra a conta e o dia em que venceu', /VENCIDA INVENTADA/.test(jv) && /venceu 10\/12\/2026/.test(jv) && !/ALUMINIO INVENTADO/.test(jv), jv.slice(0, 400));
+    await fecharJanelas(page);
     confere('S1: o que é entre ACN e DETECH é dito', /entre ACN e DETECH \(1\) fica fora/.test(t));
     confere('S1: os grupos fora do saldo', /Vencido e não baixado · 1/.test(t) && /Entrega ou prazo já passou · 1/.test(t), t.slice(-600));
     confere('S1: só olhar não grava nada', gravacoes.filter(g => !/audit_log|ver_como_encerrar/.test(g.url)).length === 0, JSON.stringify(gravacoes.map(g => g.url)));
@@ -113,7 +120,7 @@ const abrirAba = async (page, consulta = '') => {
     await abrirAba(page, '?empresa=ACN');
     t = await texto(page);
     confere('S3: na ACN o entre as empresas conta (5.970,00 de entrada) e o sem empresa vira pendência', /5\.970,00/.test(await kpi(page, 'entradas')) && /Sem empresa · 1/.test(t), await kpi(page, 'entradas'));
-    confere('S3: na ACN saem 2.400,00', /2\.400,00/.test(await kpi(page, 'saidas')), await kpi(page, 'saidas'));
+    confere('S3: na ACN saem 2.700,00', /2\.700,00/.test(await kpi(page, 'saidas')), await kpi(page, 'saidas'));
     await abrirAba(page, '?empresa=DETECH');
     t = await texto(page);
     confere('S3: DETECH sem saldo informado: sem número, nunca zero', /—/.test(await kpi(page, 'saldo')) && /a tela mostra só as entradas e saídas/.test(t), await kpi(page, 'saldo'));

@@ -1,6 +1,6 @@
 // A aba "Fluxo de caixa" do Financeiro (R4, 24/12/2026; plano local MODULO_FISCAL/PLANO_CONTAS_A_RECEBER.md; decisões do Matheus Spinelli no mesmo dia).
 // Junta, dia a dia, o que está lançado (a pagar, a receber, faturas de cartão, notas de licitação) com o que é previsto (pedidos sem nota, contas fixas, vendas sem nota,
-// notas sem XML e empenhos), a partir do saldo de partida das contas. O que venceu, ou a venda que passou da entrega, fica à parte, fora do saldo.
+// notas sem XML e empenhos), a partir do saldo de partida das contas. A conta a pagar vencida sai hoje; o resto que venceu, ou a venda que passou da entrega, fica fora do saldo.
 // Só o Financeiro com "Ver valores" e o Admin. Regras em FluxoDeCaixa.ts, leitura e gravação em FluxoDeCaixaDados.ts. Nada aqui muda conta nenhuma: só o saldo informado e o prazo padrão.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { mdiRefresh, mdiDownload, mdiBankOutline, mdiOpenInNew } from '@mdi/js';
@@ -43,7 +43,7 @@ function TabelaDosMovimentos({ movimentos, comMotivo, aoAbrir }: { movimentos: M
         <tbody>
           {movimentos.map(m => (
             <tr key={m.chave} data-mov={m.chave}>
-              <td className="acn-nowrap">{m.dia ? dataBR(m.dia) : '—'}</td>
+              <td className="acn-nowrap">{m.dia ? dataBR(m.dia) : '—'}{m.vencidaEm ? <div className="acn-fx-neg">venceu {dataBR(m.vencidaEm)}</div> : null}</td>
               <td className="acn-nowrap">{ROTULO_DA_FONTE[m.fonte]}{m.certeza === 'previsto' ? <div><Selo familia="info" ponto={false}>previsto</Selo></div> : null}</td>
               <td className="acn-fpro-desc">{m.nome}{m.entreEmpresas ? <div className="acn-fraco">entre as empresas do grupo</div> : null}</td>
               <td className="acn-fpro-desc">{m.detalhe}{comMotivo && m.fora ? <div className="acn-fx-motivo">{ROTULO_DO_FORA[m.fora]}</div> : null}</td>
@@ -161,6 +161,9 @@ export default function FluxoDeCaixaTela({ currentUser }: { currentUser: Usuario
   const em30 = somarDias(hoje, 30);
   const soma30 = (ms: Movimento[], entrada: boolean) => ms.filter(m => m.dia && m.dia >= hoje && m.dia <= em30 && (entrada ? m.centavos > 0 : m.centavos < 0)).reduce((s, m) => s + m.centavos, 0);
   const grupos = useMemo(() => gruposFora(vista.fora), [vista]);
+  const vencidas = useMemo(() => vista.noSaldo.filter(m => m.vencidaEm), [vista]);
+  const totalVencidas = -vencidas.reduce((s, m) => s + m.centavos, 0);
+  const verVencidas = () => setAberto({ de: hoje, ate: hoje, rotulo: 'contas a pagar vencidas', movimentos: vencidas, entradasLancadas: 0, entradasPrevistas: 0, saidasLancadas: -totalVencidas, saidasPrevistas: 0, saldoLancado: null, saldoComPrevistas: null });
   const custo = useMemo(() => custoDasAntecipacoes(montado?.contasAReceber ?? [], hoje, empresa), [montado, hoje, empresa]);
   const porEmpresa = useMemo(() => (montado && empresa === TODAS_AS_EMPRESAS ? CODIGOS_DE_EMPRESA.map(codigo => {
     const v = vistaDaEmpresa(montado.movimentos, codigo);
@@ -181,7 +184,7 @@ export default function FluxoDeCaixaTela({ currentUser }: { currentUser: Usuario
       nome: 'Lançamentos', colunas: [{ rotulo: 'Data', largura: 12 }, { rotulo: 'Origem', largura: 20 }, { rotulo: 'Lançado ou previsto' }, { rotulo: 'Quem', largura: 34 }, { rotulo: 'Detalhe', largura: 60 },
         { rotulo: 'Empresa' }, { rotulo: 'Valor', formato: 'moeda' as const }, { rotulo: 'Fora do saldo', largura: 28 }],
       linhas: [...vista.noSaldo, ...vista.fora].sort((a, b) => String(a.dia || '9999').localeCompare(String(b.dia || '9999'))).map(m => [m.dia ? dataBR(m.dia) : '', ROTULO_DA_FONTE[m.fonte], m.certeza === 'lancado' ? 'Lançado' : 'Previsto',
-        m.nome, m.detalhe, m.empresa ? rotuloDaEmpresa(m.empresa) : '', m.centavos / 100, m.fora ? ROTULO_DO_FORA[m.fora] : '']),
+        m.nome, m.vencidaEm ? `${m.detalhe} · venceu em ${dataBR(m.vencidaEm)}` : m.detalhe, m.empresa ? rotuloDaEmpresa(m.empresa) : '', m.centavos / 100, m.fora ? ROTULO_DO_FORA[m.fora] : '']),
     },
   ]);
 
@@ -200,13 +203,14 @@ export default function FluxoDeCaixaTela({ currentUser }: { currentUser: Usuario
       </div>
       <details className="acn-cap-como">
         <summary>Como funciona</summary>
-        <div className="acn-ajuda">O saldo começa no que o banco mostra (informado por você ou o do extrato, o mais novo). Entram o <strong>lançado</strong> (contas a pagar e a receber, faturas de cartão, notas de licitação) e o <strong>previsto</strong> (pedidos de compra sem nota, contas fixas dos meses seguintes, vendas sem nota, notas sem XML e empenhos). O que venceu sem baixa, ou a venda cuja entrega já passou, fica em <strong>Fora do saldo</strong>: baixe, remarque ou corrija a data para entrar na conta.</div>
+        <div className="acn-ajuda">O saldo começa no que o banco mostra (informado por você ou o do extrato, o mais novo). Entram o <strong>lançado</strong> (contas a pagar e a receber, faturas de cartão, notas de licitação) e o <strong>previsto</strong> (pedidos de compra sem nota, contas fixas dos meses seguintes, vendas sem nota, notas sem XML e empenhos). A <strong>conta a pagar vencida</strong> (e a fatura de cartão) sai <strong>hoje</strong>. O que é a receber e venceu, ou a venda cuja entrega já passou, fica em <strong>Fora do saldo</strong>: baixe, remarque ou corrija a data para entrar na conta.</div>
       </details>
       {carregando && !montado && <div className="acn-ajuda">Montando o fluxo de caixa…</div>}
       {montado && montado.naoLidos.length > 0 && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Os números estão INCOMPLETOS. Não foi possível ler: {montado.naoLidos.join('; ')}.</Faixa>
       )}
       {aviso && <Faixa tom={aviso.tom}>{aviso.texto}</Faixa>}
+      {vencidas.length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={verVencidas}>Ver quais</Botao>}>{formatarReais(totalVencidas)} em {vencidas.length} conta(s) a pagar já vencida(s) estão saindo <strong>hoje</strong>. Dê baixa no que já foi pago.</Faixa>}
       {negativoLancado && <Faixa tom="erro">Só com o que já está lançado, o saldo fica negativo em {dataBR(negativoLancado.dia)} ({formatarReais(negativoLancado.saldo)}).</Faixa>}
       {!negativoLancado && negativoPrevisto && <Faixa tom="erro">Com o previsto, o saldo fica negativo em {dataBR(negativoPrevisto.dia)} ({formatarReais(negativoPrevisto.saldo)}).</Faixa>}
       {partida && partida.faltando.length > 0 && (
@@ -224,7 +228,7 @@ export default function FluxoDeCaixaTela({ currentUser }: { currentUser: Usuario
             <div className="acn-kpi" data-kpi="entradas"><span className="rot"><i data-acn-familia="ok" />Entradas em 30 dias</span><span className="val acn-num">{reais(soma30(vista.noSaldo, true))}</span><span className="sub">lançadas e previstas</span></div>
             <div className="acn-kpi" data-kpi="saidas"><span className="rot"><i data-acn-familia="atencao" />Saídas em 30 dias</span><span className="val acn-num">{reais(-soma30(vista.noSaldo, false) || 0)}</span><span className="sub">lançadas e previstas</span></div>
             <button type="button" className={'acn-kpi clicavel' + (foraQtd ? ' acn-cap-alerta' : '')} data-kpi="fora" onClick={irParaFora}>
-              <span className="rot"><i data-acn-familia={foraQtd ? 'erro' : 'ok'} />Fora do saldo</span><span className="val acn-num">{foraQtd}</span><span className="sub">vencidos, atrasados e sem data</span>
+              <span className="rot"><i data-acn-familia={foraQtd ? 'erro' : 'ok'} />Fora do saldo</span><span className="val acn-num">{foraQtd}</span><span className="sub">o que não entra na conta</span>
             </button>
             <div className="acn-kpi" data-kpi="antecipacao"><span className="rot"><i data-acn-familia="info" />Custo das antecipações</span><span className="val acn-num">{reais(custo.mes)}</span><span className="sub">no mês ({reais(custo.ano)} em 12 meses)</span></div>
           </div>

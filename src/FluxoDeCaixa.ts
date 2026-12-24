@@ -2,7 +2,8 @@
 // Decisões do Matheus Spinelli (24/12/2026):
 //  • entram o que está LANÇADO (contas a pagar e a receber, faturas de cartão, notas de licitação) e o que é PREVISTO (pedidos de compra sem nota, contas fixas dos meses
 //    seguintes, vendas sem nota, notas emitidas sem o XML e empenhos sem nota), sempre separados e com dois saldos;
-//  • o que já venceu, ou a venda que passou da data de entrega, fica "fora do saldo", à parte, em vermelho;
+//  • o que está lançado A PAGAR e já venceu (conta a pagar e fatura de cartão) sai HOJE, porque ainda precisa ser pago;
+//  • o que venceu e não é isso (a receber, nota de licitação, previsão), ou a venda que passou da data de entrega, fica "fora do saldo", à parte, em vermelho;
 //  • o saldo de partida é o mais novo entre o digitado e o do extrato, mais o que o sistema registrou na conta depois dele;
 //  • a venda sem prazo cadastrado no cliente usa o prazo padrão (ajustável na tela);
 //  • o custo da antecipação só aparece na tela (não vira despesa de centro de custo).
@@ -100,9 +101,14 @@ export type Atalho = { tipo: 'titulo'; numero: string } | { tipo: 'previsao' } |
 export type Movimento = {
   chave: string; fonte: Fonte; certeza: 'lancado' | 'previsto'; dia: string | null; centavos: number; empresa: string; entreEmpresas: boolean;
   nome: string; detalhe: string; fora: Fora | null; abrir: Atalho | null;
+  /** Conta a pagar vencida que entra na conta de hoje: o vencimento de verdade. */
+  vencidaEm?: string | null;
 };
 
 const foraPelaData = (d: string | null, hoje: string, quandoPassou: Fora = 'vencido'): Fora | null => (!d ? 'sem_data' : d < hoje ? quandoPassou : null);
+/** O lançado a pagar: vencido sai hoje, e guarda o vencimento de verdade. */
+const aPagar = (d: string | null, hoje: string): { dia: string | null; fora: Fora | null; vencidaEm: string | null } =>
+  (!d ? { dia: null, fora: 'sem_data', vencidaEm: null } : d < hoje ? { dia: hoje, fora: null, vencidaEm: d } : { dia: d, fora: null, vencidaEm: null });
 
 /** Contas a pagar em aberto: no dia programado ou, sem programação, no vencimento. A fatura fechada do cartão já é um título. */
 export function movimentosDoPagar(titulos: readonly Titulo[], hoje: string): Movimento[] {
@@ -110,9 +116,9 @@ export function movimentosDoPagar(titulos: readonly Titulo[], hoje: string): Mov
     const d = t.programado_para || t.vencimento;
     const marcas = [t.aprovado_em ? 'aprovado' : t.programado_para ? 'programado' : '', t.vencimento_a_confirmar ? 'vencimento a confirmar' : '', t.valor_a_confirmar ? 'valor a confirmar' : ''].filter(Boolean);
     return {
-      chave: `pagar:${t.id}`, fonte: t.origem === 'cartao_fatura' ? 'cartao' as const : 'pagar' as const, certeza: 'lancado' as const, dia: d, centavos: -centavos(t.valor),
+      chave: `pagar:${t.id}`, fonte: t.origem === 'cartao_fatura' ? 'cartao' as const : 'pagar' as const, certeza: 'lancado' as const, centavos: -centavos(t.valor), ...aPagar(d, hoje),
       empresa: t.empresa, entreEmpresas: t.entre_empresas, nome: t.credor_nome, detalhe: [`${t.numero} · ${textoDaParcela(t)}`, ...marcas].join(' · '),
-      fora: foraPelaData(d, hoje), abrir: { tipo: 'titulo' as const, numero: t.numero },
+      abrir: { tipo: 'titulo' as const, numero: t.numero },
     };
   });
 }
@@ -148,9 +154,9 @@ export function movimentosDosCartoes(lancamentos: readonly LancamentoDoCartao[],
   for (const [chave, f] of porFatura) {
     if (f.total <= 0 && !f.semValor) continue;   // só estornos: o crédito fica no cartão
     saida.push({
-      chave: `fatura:${chave}`, fonte: 'cartao', certeza: 'lancado', dia: f.vencimento, centavos: -f.total, empresa: f.cartao.empresa, entreEmpresas: false,
+      chave: `fatura:${chave}`, fonte: 'cartao', certeza: 'lancado', centavos: -f.total, empresa: f.cartao.empresa, entreEmpresas: false,
       nome: `Cartão ${f.cartao.apelido}`, detalhe: `Fatura de ${nomeDoMes(f.mes)} (ainda aberta) · ${f.linhas} lançamento${f.linhas === 1 ? '' : 's'}${f.semValor ? ` · ${f.semValor} sem valor` : ''}`,
-      fora: f.semValor ? 'sem_valor' : foraPelaData(f.vencimento, hoje), abrir: { tipo: 'cartoes' },
+      ...(f.semValor ? { dia: f.vencimento, fora: 'sem_valor' as const, vencidaEm: null } : aPagar(f.vencimento, hoje)), abrir: { tipo: 'cartoes' },
     });
   }
   return saida;

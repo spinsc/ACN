@@ -48,11 +48,15 @@ describe('contas a pagar e a receber', () => {
   });
   it('o que vence hoje ainda conta no saldo', () => {
     expect(movimentosDoPagar([titulo({ vencimento: HOJE })], HOJE)[0].fora).toBeNull();
+    expect(movimentosDoReceber([receber({ vencimento: HOJE })], HOJE)[0].fora).toBeNull();
   });
-  it('vencido fica fora do saldo; a fatura de cartão já fechada aparece como cartão', () => {
+  it('a pagar vencida sai HOJE e guarda o vencimento; a fatura de cartão já fechada aparece como cartão', () => {
     const [v, f] = movimentosDoPagar([titulo({ id: 'a', vencimento: '2026-12-10' }), titulo({ id: 'b', origem: 'cartao_fatura' })], HOJE);
-    expect(v.fora).toBe('vencido');
+    expect([v.dia, v.centavos, v.fora, v.vencidaEm]).toEqual([HOJE, -10000, null, '2026-12-10']);
     expect(f.fonte).toBe('cartao');
+    // vale o dia programado: programada para um dia que já passou também sai hoje; a que vence hoje ou depois não é "vencida"
+    const [p, h] = movimentosDoPagar([titulo({ id: 'c', vencimento: '2027-01-05', programado_para: '2026-12-15' }), titulo({ id: 'd', vencimento: HOJE })], HOJE);
+    expect([p.dia, p.vencidaEm, h.dia, h.vencidaEm]).toEqual([HOJE, '2026-12-15', HOJE, null]);
   });
   it('a receber: o que falta (parcial e imposto retido); antecipada e sem saldo saem; sem data fica fora', () => {
     const m = movimentosDoReceber([
@@ -79,6 +83,10 @@ describe('cartões, compras sem nota e contas fixas', () => {
     ], [cartao], fechadas, HOJE);
     expect(m).toHaveLength(1);
     expect([m[0].dia, m[0].centavos, m[0].empresa, m[0].fora]).toEqual(['2027-01-05', -12000, 'DETECH', null]);
+  });
+  it('fatura aberta que já venceu sai HOJE, com o vencimento de verdade', () => {
+    const [m] = movimentosDosCartoes([lanc({ faturas: [{ n: 1, fatura_mes: '2026-11-01', vencimento: '2026-12-05' }] })], [cartao], new Map(), HOJE);
+    expect([m.dia, m.centavos, m.fora, m.vencidaEm]).toEqual([HOJE, -10000, null, '2026-12-05']);
   });
   it('pedido sem nota: parcelas da condição, atrasado fica fora, dispensado sai', () => {
     const prev = (x: Partial<Previsao>): Previsao => ({ pedido_id: 'p', numero_pedido: 'PC-1', numero_oc: null, status_compra: 'Comprado', empresa: 'ACN', descricao: null, cotacao_id: 'q', fornecedor: 'F',

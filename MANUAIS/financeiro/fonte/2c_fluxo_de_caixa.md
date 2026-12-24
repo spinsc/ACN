@@ -19,6 +19,8 @@ A aba **Fluxo de caixa** mostra, dia a dia, o dinheiro que entra e o que sai, e 
 - notas já emitidas sem o XML guardado, pela data da nota mais o prazo;
 - empenhos de atas e contratos sem nota, pela data limite de entrega mais o prazo.
 
+> **Atenção:** a **conta a pagar** (e a fatura de cartão) que já venceu entra como saída de **hoje**, porque ainda precisa ser paga. Uma faixa vermelha diz quanto é, com **Ver quais**. Se já foi paga, dê a baixa.
+
 ![O fluxo de caixa por semana: saldo de hoje, entradas, saídas e os dois saldos](img/31-fluxo-de-caixa.jpg)
 
 ## Ler a tela
@@ -56,6 +58,6 @@ Ao saldo informado o sistema soma os pagamentos, recebimentos e antecipações r
 
 ## Fora do saldo
 
-O que venceu e não foi baixado, a venda cuja **data de entrega já passou**, o que não tem data, o que não tem valor: nada disso entra no saldo, para o número não enganar. Aparece embaixo, agrupado pelo motivo. Para entrar na conta: dê a **baixa** (ou registre como já pago), **corrija a data de entrega** na OP, ou informe o que falta.
+O que é **a receber** e venceu sem baixa (e a previsão de compra cuja data passou), a venda cuja **data de entrega já passou**, o que não tem data, o que não tem valor: nada disso entra no saldo, para o número não enganar. A conta **a pagar** vencida não fica aqui: ela sai hoje. Aparece embaixo, agrupado pelo motivo. Para entrar na conta: dê a **baixa** (ou registre como já pago), **corrija a data de entrega** na OP, ou informe o que falta.
 
 ![O quadro Fora do saldo, agrupado pelo motivo](img/33-fora-do-saldo.jpg)
