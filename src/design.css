@@ -477,11 +477,11 @@ body.dark .acn-kadd { border-color: #334155; }
 body.dark .acn-contato-hoje, body.dark .acn-temp-barras { background: #1e293b; border-color: #334155; color: #cbd5e1; }
 
 /* ── Dashboard: cartões de resumo e barra de uso da tolerância ─────────────── */
-.acn-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin-bottom: 12px; }
-.acn-kpi { display: grid; gap: 2px; padding: 14px 16px; background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r3); }
+.acn-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.acn-kpi { display: grid; gap: 0; padding: 8px 12px; background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r3); }
 .acn-kpi .rot { display: flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; color: var(--acn-muted); }
 .acn-kpi .rot i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
-.acn-kpi .val { font-size: 24px; font-weight: 600; line-height: 1.25; color: var(--acn-ink); }
+.acn-kpi .val { font-size: 20px; font-weight: 600; line-height: 1.25; color: var(--acn-ink); }
 .acn-kpi .sub { font-size: 12px; color: var(--acn-muted); }
 .acn-barra { display: flex; align-items: center; justify-content: flex-end; gap: 8px; }
 .acn-barra > span { width: 70px; height: 6px; border-radius: 3px; background: var(--acn-line-soft); overflow: hidden; flex-shrink: 0; }
@@ -8307,10 +8307,6 @@ html body .acn-arq-foto > .acn-b.acn-arq-baixar { position: absolute; right: 2px
 .acn-pcp-grupo .acn-kb-cresce { min-width: 220px; overflow-wrap: anywhere; }
 
 /* ── 24/12/2026 (identidade visual, etapa 2, todas as telas): menos altura antes da lista — cartões de número e cabeçalho mais baixos ── */
-html body .acn-kpis:not(#acn) { gap: 8px; margin-bottom: 8px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
-html body .acn-kpis .acn-kpi:not(#acn) { gap: 0; padding: 8px 12px; }
-html body .acn-kpis .acn-kpi .val:not(#acn) { font-size: 20px; }
-html body .acn-kpis.acn-lic-rel-kpis:not(#acn) { grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); margin-bottom: 12px; }
 .acn-tela-cab { margin-bottom: 8px; }
 .acn-tela-cab .acn-abas { margin-top: 6px; }
 .acn-terc-card { gap: 3px; }
