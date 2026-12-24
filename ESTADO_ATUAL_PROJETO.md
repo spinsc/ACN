@@ -30,7 +30,7 @@ Provas: `npm run conferir` (621 testes de regra) e `npx vite build` verdes na un
 - **Escolhas minhas a confirmar (estão no `PLANO_PCP.md` e no `CLAUDE.md`):** 5.5 em **âmbar** (41 das 53 OPs nessa situação estavam em "Em Espera PCP"); D12: "é do PCP" = perfil com PCP no nome, aviso ao perfil Engenharia (sem ninguém, a quem tem a aba), espera de 45 s; 0.6: quem marcou primeiro vale; 6.4: semana de segunda a domingo, semana em curso fora da média, unidades = a quantidade da OP.
 - **Não feito, de propósito:** 5.4 (função de liberar do banco: só se a medição pedir, 2027), 6.5 (prazo de referência para o Comercial: só se pedirem, depois da 6.2), capacidade da 6.4 (precisa de BOX e equipes declarados pela Produção), `liberarOps` único e a divisão do resto do `PCPTab` (7.3: as seis liberações diferem no que acontece em volta), `StatusDaOp.ts` e a chave da linha da BOM (7.2). Também dependem do Matheus: a causa por categoria das devoluções, a amostra da "BOM dobrada" e o checklist de saída (CQ).
 - **Teste vizinho:** `teste_pcp_liberar.cjs` passou a usar data relativa (a fixa envelheceu); o resto da suíte do PCP está certo.
-- **Férias coletivas:** em Admin › Feriados a linha de 21/12 está sem data final; preencher "Até", senão só o dia 21 é descontado.
+- **7.1, o que ficou sem fazer (só código):** `montarMaterial`, `avaliarRegras`, `aplicarDiferencaNaBom` e `bomPreenchida` ainda sem teste próprio no Vitest.
 - **Revisão de segurança publicada (`928deb49`):** trocar a senha que estava no `index1.html` (segue no histórico público); telas logadas não foram testadas com dado real.
 
 **Do Matheus, de outras frentes (continuam valendo):**
