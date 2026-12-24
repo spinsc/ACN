@@ -1,4 +1,4 @@
-// Planta defeitos nas regras da Onda 0 do PLANO_COMERCIAL.md (portas do funil, OP do card, desmembrar, devolução do Fiscal, avisos, e-mail e gravações conferidas), um de cada vez,
+// Planta defeitos nas regras das Ondas 0 e 1 do PLANO_COMERCIAL.md (portas do funil, venda ganha, desmembrar, devolução do Fiscal, avisos, e-mail e gravações conferidas), um de cada vez,
 // roda o teste de regra (Vitest) e confere que cada um é pego. Os arquivos voltam ao normal no fim, aconteça o que acontecer.
 // Da raiz do projeto: node ferramentas/teste_enderecos/plantar_defeitos_comercial.cjs
 const fs = require('fs');
@@ -16,11 +16,15 @@ const casos = [
     ['card novo não passa pela porta', "return portaDaMudanca({ destino, contatoOk: true, temObrigatorioPendente: false });", "return 'livre';"],
     ['item opcional segura', "return itens.some(i => !!i.obrigatorio && !feitos", "return itens.some(i => !feitos"],
   ]],
-  ['src/OpDoCard.ts', 'op_do_card', [
-    ['venda da DETECH abre como ACN', "faturamento_empresa: textoDaEmpresaNaOp(empresa),", "faturamento_empresa: 'ACN',"],
-    ['valor vai como texto', "valor_total: valorDoCard(card.valor_registrado),", "valor_total: card.valor_registrado as number,"],
-    ['número sem a letra da DETECH', "return `${empresa === 'ACN' ? 'A' : 'D'}", "return `${'A'}"],
-    ['valor ilegível vira zero', "return numeroOuNulo(valor);", "return numeroOuNulo(valor) ?? 0;"],
+  ['src/VendaGanha.ts', 'venda_ganha', [
+    ['PV vazio passa', "if (!t) return 'Informe o número do PV (até 4 dígitos).';", "if (!t) return '';"],
+    ['PV zero passa', "if (/^0+$/.test(t)) return", "if (false) return"],
+    ['não soma o mesmo item', "atual.quantidade = Math.round((atual.quantidade + qtdDe(i.quantidade)) * 1000) / 1000;", ""],
+    ['soma o que outro setor separa', "}|${i.setor || ''}`;", "}`;"],
+    ['divide o que não dá exato', "if (Number.isInteger(q / carros)) return", "if (true) return"],
+    ['divide com um carro só', "if (!(carros > 1)) return { itens: [...itens], naoDividem: [] };", ""],
+    ['o aviso do que não divide não fica vermelho', "erro: naoDividem.length > 0 };", "erro: false };"],
+    ['o selo aparece sem a leitura', "ganho && lidas && !temOpOuOs;", "ganho && !temOpOuOs;"],
   ]],
   ['src/DesmembrarOp.ts', 'desmembrar_op', [
     ['desmembra depois do PCP', "if (!ETAPAS_QUE_DESMEMBRAM.includes(String(status || ''))) {", "if (false) {"],

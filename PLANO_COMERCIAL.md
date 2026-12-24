@@ -154,7 +154,14 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 ### Onda 1 — Fechar a venda (decisão D1)
 - **1.1** Um caminho só para "ganhou" (arrastar, "Mover para", janela do card): pede **PV** (se faltar) e **empresa** sem nada marcado, e abre a **Nova OP preenchida** com cliente do cadastro (se o card tiver), valor, itens da formação, prazo e, quando houver, fluxo e destino; o vendedor completa (lote, fluxo misto, perguntas, frete, terceiro e rádio, que a Nova OP já resolve). **Fechando sem salvar, o card fica "Sem OP" em vermelho** e o menu oferece "Lançar OP". Card que já tem OP só se move; OS segue pelo "Lançar OS". A criação automática sai. Prova: venda de 3 carros vira 3 OPs sem redigitar; venda só de terceiro e rádio saem certas. Vizinho: PCP recebe completo; o Telecom já funciona assim. [M/G]
 - **1.2** Nenhum caminho duplica: o "Nova OP / OS" da janela do card pergunta se já há OP; OP lançada pela licitação leva empresa e PV e se liga ao card; OP lançada à mão deixa linha no histórico do card. [P]
-- **1.3** Formação → OP: somar item repetido, leitura que falha avisa e não vira "sem formação"; a quantidade pelo multiplicador **só depois de confirmar com o pessoal** (seção 8). [P]
+- **1.3** Formação → OP: somar item repetido, leitura que falha avisa e não vira "sem formação"; a quantidade por carro (D16, seção 7). [P]
+
+**Onda 1, como ficou (24/12/2026; regras novas com teste de regra, tela com teste de navegador e gravação bloqueada):**
+
+- **1.1** Arrastar, "Mover para…" e o campo Estágio passam pela mesma porta: pede o **PV** (obrigatório, D15) e a **empresa**, grava tudo numa vez e abre a **Nova OP preenchida**. A OP criada sozinha saiu. **Fechando sem salvar:** Menção ao vendedor e ao gerente, uma por card, e selo vermelho **Sem OP** (D14). O PV vazio, que virava "0000" no envio da proposta, passou a ser recusado.
+- **1.2** O "Nova OP / OS" do card e o selo "Sem OP" perguntam se já há OP. A OP lançada pela licitação se liga ao card dela (quando há um só) e traz o PV. Toda OP lançada deixa uma linha no histórico do card.
+- **1.3** A formação traz os itens sozinha, somando o repetido; leitura que falha avisa em vermelho. **A formação guarda o total da venda** (conferido nos dados: vendas de 2 a 20 carros), então a janela divide por carro **só quando dá número inteiro** (D16); o resto fica com o total e aviso vermelho.
+- **Fica em aberto:** os cards ganhos antes de 24/12 sem OP (12 em 24/12) passam a mostrar o selo "Sem OP"; o selo some ao lançar a OP ou a OS. Nada deles foi mexido.
 
 ### Onda 2 — Liberar ao Fiscal (decisão D3)
 - **2.1** Na janela de liberação, **escolher o cliente do cadastro** (liga a OP e traz o CPF/CNPJ) e **"usar em todas as OPs desta venda"**. Só trazer do cadastro não basta, porque 25 das 28 paradas nem estão ligadas a um cliente. Nada vira obrigação nova. Prova: liberar um lote digitando o documento uma vez. Vizinho: Fiscal. [P/M]
@@ -230,6 +237,9 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 | D8 | O e-mail automático ao Fiscal **sai em todo caminho** de liberação | 0.6 |
 | D12 | Devolução do Fiscal com **cinco categorias**: dados do cliente; valor ou frete; empresa da nota; itens da venda; outro (com motivo escrito) | 0.5 |
 | D13 | Desmembrar **só antes de o PCP liberar** a lista (enquanto a OP está no PCP ou devolvida) | 0.2 |
+| D14 | Fechar a Nova OP sem salvar: **Menção ao vendedor e ao gerente** (uma por card) e selo vermelho "Sem OP" | 1.1 |
+| D15 | **PV obrigatório** para o card ir a Empenhado | 1.1 |
+| D16 | Itens da formação numa venda de vários carros: **dividir só quando dá número inteiro**; o resto fica com o total e aviso vermelho | 1.3 |
 
 **Ressalva:** os detalhes abaixo não foram perguntados e são propostas minhas a confirmar: "kit fechado" é o mesmo ponto da troca de fluxo (Almoxarifado fecha o kit; na venda de envio, a embalagem); o que o cancelamento desliga; a data prometida poder ser data ou "dias após o carro chegar"; o selo "Sem OP".
 

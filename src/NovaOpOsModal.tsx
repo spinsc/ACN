@@ -3,7 +3,7 @@
 // Pode ser chamado de qualquer aba: Comercial/CRM, card CRM, SAC, etc.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef } from 'react';
-import { bancoOp as supabase } from './banco';
+import { bancoOp as supabase, bancoCrm } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
 import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
 import { explicarErroDoBanco } from './ErroDoBanco';
@@ -19,10 +19,11 @@ import { DEPTOS } from './RhDepartamentos';
 import { dividirValorEmUnidades } from './AcnTabShared';
 import { ORIGENS, origemDeOportunidade } from './OrigemVenda';
 import { GruposLoteMisto, grupoInicial, validarGrupos, unidadesDosGrupos, LETRA, type GrupoLote } from './LoteMisto';
-import { ItensVendidosEditor, itensQueParecemTotalDoLote } from './OpItens';
+import { ItensVendidosEditor, itensQueParecemTotalDoLote, itensDaFormacao } from './OpItens';
+import { dividirPorCarro, avisoDosItensDaFormacao, temPvValido, quantidadesJaPorCarro, type FormacaoUsada } from './VendaGanha';
 import { itensPreenchidos, type ItemDemanda } from './DemandaItens';
 import { conferirCodigosDosItens, fraseItensSemCodigo } from './ItensComCodigo';
-import { hojeISO, Botao } from './Interface';
+import { hojeISO, Botao, Faixa } from './Interface';
 import { CampoTelefone } from './CampoTelefone';
 import { lerValorDigitado } from './LerValor';
 import { PerguntaSomarFrete } from './FreteCobradoTela';
@@ -297,6 +298,12 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
   const [semPv, setSemPv]         = useState(false);
   const [pvAchados, setPvAchados] = useState<Livre[] | null>(null);   // null = ainda não buscou
   const [pvCard, setPvCard]       = useState<Livre | null>(null);
+  // Onda 1 (PLANO_COMERCIAL, 24/12/2026): o card ligado à licitação (a OP sai ligada a ele, com o PV) e os itens da formação de preços, que a janela traz sozinha
+  const [cardDaLicitacao, setCardDaLicitacao] = useState<{ id: string; titulo: string | null; numero_pv: string | null } | null>(null);
+  const [avisoFormacao, setAvisoFormacao] = useState<{ texto: string; erro: boolean } | null>(null);
+  const [formacaoLida, setFormacaoLida] = useState(0);
+  const [jaPorCarro, setJaPorCarro] = useState<Record<string, number>>({});
+  const formacaoRef = useRef<{ totais: ItemDemanda[]; formacao: FormacaoUsada; aplicados: string } | null>(null);
   // 7.x (14/10/2026): leitura do CRM que falha parecia "PV não encontrado" e a OP saía sem vínculo; agora o erro aparece, com "Tentar de novo", e barra o salvar
   const [pvErro, setPvErro]       = useState<string | null>(null);
   const [tentativaPv, setTentativaPv] = useState(0);
@@ -421,6 +428,13 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
         ...(padroes || {}),
         ...(pre || {}),
       }));
+      // o nome do cadastro vale mais que o texto do card, se o card está ligado a um cliente (e a pessoa ainda não mexeu)
+      if (crmCard.cliente_id) {
+        const padrao = crmCard.orgao || crmCard.titulo || '';
+        supabase.from('clientes').select('nome').eq('id', crmCard.cliente_id).maybeSingle().then(({ data }) => {
+          if (data?.nome) setForm(f => (f._cliente_id === crmCard.cliente_id && f.cliente_nome === padrao ? { ...f, cliente_nome: data.nome as string } : f));
+        });
+      }
       if (Number(crmCard.quantidade) > 1) setF('quantidade', Number(crmCard.quantidade));
       // card com PV: já preenche o pedido de venda (e o número da OP)
       const pvDoCard = String(crmCard.numero_pv || '').replace(/\D/g, '').slice(0, 4);
@@ -448,7 +462,54 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
       });
     return () => { vivo = false; };
   }, [form.pedido_venda, semPv, isOpen, crmCard?.id, tentativaPv]);
-  const oportunidadeVinculada = crmCard || pvCard;
+  const oportunidadeVinculada = crmCard || pvCard || cardDaLicitacao;
+
+  // OP lançada pela licitação: liga-se ao card dela (um só; com dois não se adivinha) e leva o PV
+  useEffect(() => {
+    setCardDaLicitacao(null);
+    if (!isOpen || crmCard || !form.licitacao_id) return;
+    let vivo = true;
+    supabase.from('crm_oportunidades_basico').select('id,titulo,numero_pv').eq('licitacao_processo_id', form.licitacao_id).limit(2).then(({ data, error }) => {
+      if (!vivo) return;
+      if (error) { mostrarAviso(`Não deu para achar o card da licitação (${error.message}): a OP sairia sem ligação com o Comercial.`, 'atencao'); return; }
+      if (data?.length !== 1) return;
+      const card = { id: String(data[0].id), titulo: data[0].titulo, numero_pv: data[0].numero_pv };
+      setCardDaLicitacao(card);
+      if (temPvValido(card.numero_pv) && !form.pedido_venda) setF('pedido_venda', card.numero_pv);
+    });
+    return () => { vivo = false; };
+  }, [isOpen, crmCard?.id, form.licitacao_id]);
+
+  // Os itens da formação de preços da venda vêm preenchidos (a formação tem o total da venda; a OP é por carro)
+  useEffect(() => {
+    formacaoRef.current = null;
+    setAvisoFormacao(null);
+    setJaPorCarro({});
+    if (!isOpen || (!crmCard?.id && !form.licitacao_id)) return;
+    let vivo = true;
+    itensDaFormacao({ crmId: crmCard?.id, licitacaoId: form.licitacao_id }).then(({ formacao, itens, erro }) => {
+      if (!vivo) return;
+      if (erro) { setAvisoFormacao({ texto: `Não foi possível ler a formação de preços (${erro}). Confira os itens vendidos antes de criar.`, erro: true }); return; }
+      if (!formacao || !itens.length) return;
+      formacaoRef.current = { totais: itens, formacao: formacao as FormacaoUsada, aplicados: '' };
+      setFormacaoLida(n => n + 1);
+    });
+    return () => { vivo = false; };
+  }, [isOpen, crmCard?.id, form.licitacao_id]);
+
+  // Divide pelos carros quando a venda vira uma OP por carro (envio é uma OP só, com o total). Só mexe enquanto a lista é a que a janela trouxe: o que a pessoa editou fica.
+  const carrosDaVenda = form.tipo === 'OP' && !soEnvio(fluxoEf) ? Math.max(1, parseInt(String(form.quantidade)) || 1) : 1;
+  useEffect(() => {
+    const f = formacaoRef.current;
+    if (!f) return;
+    const atual = JSON.stringify(itensPreenchidos(form.itens_vendidos || []));
+    if (atual !== '[]' && atual !== f.aplicados) { setAvisoFormacao(null); return; }
+    const { itens, naoDividem } = dividirPorCarro(f.totais, carrosDaVenda);
+    f.aplicados = JSON.stringify(itensPreenchidos(itens));
+    setJaPorCarro(quantidadesJaPorCarro(f.totais, carrosDaVenda));
+    setForm(x => ({ ...x, itens_vendidos: itens }));
+    setAvisoFormacao(avisoDosItensDaFormacao(f.formacao, carrosDaVenda, naoDividem));
+  }, [formacaoLida, carrosDaVenda]);
 
   const setF = (k: string, v: unknown) => setForm(f => {
     const next = { ...f, [k]: v };
@@ -713,6 +774,15 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
 
         // 01/12/2026: a OP de Rádio sem veículo nasce direto na fila do Telecom; o histórico dela diz por que não passou pelo PCP (e, na adaptação, para onde vai depois do Telecom).
         // A falha ao gravar o histórico não desfaz a OP, mas volta como texto para a pessoa saber. `op` é o que decide a rota: tipo, fluxo e veículo DESTA OP.
+        // Onda 1 (1.2): a OP lançada deixa a linha no histórico do card (a falha não desfaz a OP, mas aparece)
+        const registrarNoCard = async (opls: string[]) => {
+          const cardId = oportunidadeVinculada?.id;
+          if (!cardId || !opls.length) return;
+          const texto = opls.length === 1 ? `OP ${opls[0]} lançada` : `${opls.length} OPs lançadas (${opls[0]} a ${opls[opls.length - 1]})`;
+          const { error } = await bancoCrm.from('crm_historico').insert({ oportunidade_id: String(cardId), tipo: 'conversao_op', conteudo: `${texto} pela janela Nova OP`, usuario_nome: (currentUser?.nome || null) as string });
+          if (error) mostrarAviso(`A OP foi criada, mas não entrou no histórico do card (${error.message}).`, 'atencao');
+        };
+
         const registrarEventoDireto = async (data: { id: string; opl: string; status_geral?: string | null }, op: { tipo_projeto?: unknown; fluxo_entrega?: unknown; veiculo_id?: unknown }): Promise<string> => {
           const evento = eventoDaOpDireta(op);
           if (!evento) return '';
@@ -757,6 +827,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
               .select().single();
             if (error) {
               if (criadas.length) {
+                await registrarNoCard(criadas);
                 throw new Error(`A OP ${baseOpl}/${suf} não foi criada (${error.message}). Já foram criadas: ${criadas.join(', ')}. Não crie o lote de novo. Para criar as que faltam, marque "OP sem pedido de venda" e digite o número completo de cada uma (por exemplo ${baseOpl}/${suf}), com quantidade 1.`);
               }
               throw error;
@@ -775,6 +846,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
             if (falhaHistorico) avisosHistorico.push(`${data.opl} (${falhaHistorico})`);
             if (i === 0) firstData = data;
           }
+          await registrarNoCard(criadas);
           onSaved?.(firstData as Opl, 'op');
           // 25/11/2026: OP só de serviço de terceiro: um serviço por tipo e por unidade, ligado a cada OP /NN
           let avisoDosServicos = '';
@@ -797,6 +869,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
             opl: data, respostas: respostasDaUnidade(respostasCarro, 0), currentUser,
           });
           // 7.x: a OP já existe; se as respostas sobre o carro ou a lista de material não foram gravadas, o aviso fica na tela (aviso solto, porque quem chamou pode fechar este modal em seguida)
+          await registrarNoCard([data.opl]);
           if (falhaConfig) mostrarAviso(`A OP ${data.opl} foi criada, mas nem tudo foi gravado: ${falhaConfig}\nAbra a OP e confira as respostas sobre o carro e a lista de material.`, 'atencao');
           // 01/12/2026: Rádio sem veículo nasce na fila do Telecom; o histórico diz por que a OP não passou pelo PCP (falha ao gravar o histórico não desfaz a OP, mas aparece)
           const rotaDaOp = rotaDoRadioSemVeiculo(opParaOStatus());
@@ -990,7 +1063,8 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   <div className="acn-nop-rot-box">
                     1 · O QUE FOI VENDIDO
                   </div>
-                  <ItensVendidosEditor itens={form.itens_vendidos || []} onChange={v => setF('itens_vendidos', v)}
+                  {avisoFormacao && <Faixa tom={avisoFormacao.erro ? 'erro' : 'info'}>{avisoFormacao.texto}</Faixa>}
+                  <ItensVendidosEditor jaPorCarro={jaPorCarro} itens={form.itens_vendidos || []} onChange={v => setF('itens_vendidos', v)}
                     crmId={oportunidadeVinculada?.id || null} licitacaoId={form.licitacao_id || null}
                     unidades={Number(form.quantidade) > 1 && !soEnvio(fluxoEf) ? Number(form.quantidade) : 1}
                     comSetor={ehEnvioDeMaterial(form) || ehFluxoDeAdaptacao(form)} setorPadrao={setorPadraoDaVenda(form)} />   {/* 03/12/2026: em adaptação a marca também divide a OP (OP mista: adaptação + rádio) */}

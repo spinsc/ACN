@@ -38,6 +38,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
 import { bomPreenchida, numeroDaBom as num } from './BomPreenchida';
+import { somarRepetidos, jaEstaPorCarro } from './VendaGanha';
 
 export { bomPreenchida };
 const fmtQ = (v: unknown) => num(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
@@ -48,11 +49,14 @@ const fmtQ = (v: unknown) => num(v).toLocaleString('pt-BR', { maximumFractionDig
 /** Itens da formação de preços ligada à venda (card do CRM e/ou licitação) */
 export async function itensDaFormacao({ crmId, licitacaoId }: { crmId?: string | null; licitacaoId?: string | null }) {
   const filtros = [crmId ? `and(tipo.eq.crm,processo_id.eq.${crmId})` : null, licitacaoId ? `and(tipo.eq.licitacao,processo_id.eq.${licitacaoId})` : null].filter(Boolean);
-  if (!filtros.length) return { formacao: null as Livre | null, itens: [] as Livre[] };
-  const { data: vinc } = await supabase.from('cotacoes_precos_vinculos').select('cotacao_id').or(filtros.join(','));
+  if (!filtros.length) return { formacao: null as Livre | null, itens: [] as ItemDemanda[] };
+  // Onda 1 (PLANO_COMERCIAL 1.3): leitura recusada devolve `erro`; antes virava "sem formação" e a OP nascia sem os itens sem ninguém saber
+  const { data: vinc, error: erroVinc } = await supabase.from('cotacoes_precos_vinculos').select('cotacao_id').or(filtros.join(','));
+  if (erroVinc) return { formacao: null, itens: [], erro: erroVinc.message };
   const ids = [...new Set((vinc || []).map((v) => v.cotacao_id))];
   if (!ids.length) return { formacao: null, itens: [] };
-  const { data } = await supabase.from('cotacoes_precos').select('id,nome,versao,status,vencedora,criado_em,itens').in('id', ids);
+  const { data, error: erroForm } = await supabase.from('cotacoes_precos').select('id,nome,versao,status,vencedora,criado_em,itens').in('id', ids);
+  if (erroForm) return { formacao: null, itens: [], erro: erroForm.message };
   // a oficial (vencedora); sem ela, a finalizada mais nova; senão a versão mais alta
   const f = [...(data || [])].sort((a: Livre, b: Livre) =>
     Number(!!b.vencedora) - Number(!!a.vencedora)
@@ -82,7 +86,8 @@ export async function itensDaFormacao({ crmId, licitacaoId }: { crmId?: string |
       itens.forEach((l: Livre) => { const s = l.item_id ? porId.get(String(l.item_id)) : null; if (s) l.setor = s; });
     }
   }
-  return { formacao: f, itens, erroSetor: erroSetor || (erroVinculo ? 'vínculo com o cadastro: ' + erroVinculo : '') };
+  // Onda 1 (1.3): o mesmo item em duas linhas da formação (lotes) vira uma, somado: a conta do material usa uma linha só por item
+  return { formacao: f, itens: somarRepetidos<ItemDemanda>(itens), erroSetor: erroSetor || (erroVinculo ? 'vínculo com o cadastro: ' + erroVinculo : '') };
 }
 
 /**
@@ -100,15 +105,17 @@ export function itensQueParecemTotalDoLote(itens: ItemDemanda[], unidades: numbe
 }
 
 /** Editor dos itens vendidos, com "carregar da formação" e "dividir por unidade" */
-export function ItensVendidosEditor({ itens, onChange, crmId, licitacaoId, unidades = 1, comSetor = false, setorPadrao = 'Almoxarifado' }: {
+export function ItensVendidosEditor({ itens, onChange, crmId, licitacaoId, unidades = 1, comSetor = false, setorPadrao = 'Almoxarifado', jaPorCarro }: {
   itens: ItemDemanda[]; onChange: (v: ItemDemanda[]) => void; crmId?: string | null; licitacaoId?: string | null; unidades?: number;
   /** Telecom, T2 (22/10/2026): mostra o "Quem separa" de cada linha; só faz sentido quando a rota é envio de material. `setorPadrao` é o que vale para a linha sem marca. */
   comSetor?: boolean; setorPadrao?: string;
+  /** O que a janela já dividiu pelos carros (Onda 1 do PLANO_COMERCIAL): não é "total do lote" nem se divide de novo. */
+  jaPorCarro?: Record<string, number>;
 }) {
   const [carregando, setCarregando] = useState(false);
   const [aviso, setAviso] = useState('');
   const temVinculo = !!(crmId || licitacaoId);
-  const suspeitos = itensQueParecemTotalDoLote(itens, unidades);
+  const suspeitos = itensQueParecemTotalDoLote(itens.filter(i => !jaEstaPorCarro(jaPorCarro, i)), unidades);
   // corrige só os suspeitos (o "÷ Dividir" divide todos); o que não parece total fica como está
   const corrigirSuspeitos = () => {
     const nomes = new Set(suspeitos.map(s => s.nome));
@@ -120,8 +127,9 @@ export function ItensVendidosEditor({ itens, onChange, crmId, licitacaoId, unida
   };
   const carregar = async () => {
     setCarregando(true); setAviso('');
-    const { formacao, itens: vindos, erroSetor } = await itensDaFormacao({ crmId, licitacaoId });
+    const { formacao, itens: vindos, erroSetor, erro } = await itensDaFormacao({ crmId, licitacaoId });
     setCarregando(false);
+    if (erro) { setAviso(`Não foi possível ler a formação de preços (${erro}). Tente de novo ou preencha à mão.`); return; }
     if (!formacao || !vindos.length) { setAviso('Nenhuma formação de preços com itens ligada a esta venda. Preencha à mão.'); return; }
     const jaPreenchidos = itensPreenchidos(itens);
     onChange([...jaPreenchidos, ...vindos]);
@@ -132,7 +140,7 @@ export function ItensVendidosEditor({ itens, onChange, crmId, licitacaoId, unida
   const dividir = () => {
     onChange(itens.map(i => {
       const q = num(i.quantidade);
-      return { ...i, quantidade: q && q % unidades === 0 ? q / unidades : q };
+      return { ...i, quantidade: !jaEstaPorCarro(jaPorCarro, i) && q && q % unidades === 0 ? q / unidades : q };
     }));
     setAviso(`Quantidades divididas pelas ${unidades} unidades (as que não dividem exato ficaram como estavam).`);
   };

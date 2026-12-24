@@ -2815,6 +2815,8 @@ body.dark .modal-title.acn-crm-tit-warn { color: #fbbf24; }
 html body .acn-b.pendente { opacity: .6; cursor: not-allowed; }
 /* empresa vencedora */
 .acn-crm-emp-botoes { display: flex; gap: 10px; }
+.acn-crm-emp-pv .acn-input { display: block; width: 100%; max-width: 160px; box-sizing: border-box; }
+.acn-crm-emp-btn.escolhida { box-shadow: 0 0 0 3px var(--acn-brand); }
 html body .acn-b.acn-crm-emp-btn { flex: 1; padding: 12px; font-size: 14px; font-weight: 800; border-width: 2px; }
 html body .acn-b.acn-crm-emp-btn.acn { background: var(--acn-info-soft); color: var(--acn-info); border-color: var(--acn-info); }
 html body .acn-b.acn-crm-emp-btn.dtc { background: #f3e8ff; color: #7c3aed; border-color: #a855f7; }

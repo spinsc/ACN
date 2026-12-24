@@ -1,13 +1,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // O QUE A OP PRECISA TER PARA SEGUIR AO PCP (R1, decisão do usuário de 01/10/2026; o destino é o PCP desde a Etapa 18, de 12/10/2026)
 //
-// A OP criada sozinha quando o card vira Vencido nasce com o que o card sabe e quase nunca com o resto (de 199 OPs automáticas, 167 sem fluxo de entrega e 179 sem
-// itens vendidos — medido na Etapa 4). Resposta do usuário: "libera para criar OP, porém só segue ... depois de preencher os campos obrigatórios". Esta é a MESMA lista
-// que a Nova OP/OS já exige na abertura manual; ficar num lugar só evita que a OP automática, o reenvio e o formulário digam coisas diferentes.
+// Até 24/12/2026 o sistema criava a OP sozinho quando o card era ganho, e ela nascia quase sem dados (de 199, 167 sem fluxo de entrega e 179 sem itens — medido na
+// Etapa 4). Desde a Onda 1 do PLANO_COMERCIAL quem cria é a pessoa, pela Nova OP preenchida; esta lista segue valendo para o formulário, a edição e o reenvio. Resposta do usuário: "libera para criar OP, porém só segue ... depois de preencher os campos obrigatórios". Esta é a MESMA lista
+// que a Nova OP/OS já exige na abertura manual; ficar num lugar só evita que o reenvio e o formulário digam coisas diferentes.
 //
 // As perguntas sobre o carro (R8) entram aqui desde 03/12/2026 (pedido do usuário: "assim que a OP é gerada, o comercial deve poder responder as perguntas antes de enviar ao
-// PCP"). Antes ficavam de fora e a OP criada sozinha em Empenhado seguia ao PCP sem elas. Na Nova OP/OS o formulário as mostra; na OP criada sozinha o Comercial as responde em
-// "Editar" depois de escolher o veículo do catálogo. O mesmo vale para o item vendido sem código no cadastro (ItensComCodigo.ts).
+// PCP"). Na Nova OP/OS o formulário as mostra; na OP devolvida o Comercial as responde em "Editar" depois de escolher o veículo do catálogo. O mesmo vale para o item vendido sem código no cadastro (ItensComCodigo.ts).
 // ─────────────────────────────────────────────────────────────────────────────
 import { fluxoEfetivo, terminaEmEnvio, TIPO_VENDA_ENVIO } from './FluxoEntrega';
 import { modoDoVeiculoOuErro } from './ConfigEstrutura';
@@ -45,7 +44,7 @@ export async function camposQueFaltam(o: Livre): Promise<string[]> {
     if (regra.erro) faltam.push(`conferência da regra do veículo (${regra.erro})`);
     else if (regra.modo === 'obrigatorio') faltam.push('veículo (este tipo de venda exige)');
   }
-  // 03/12/2026 (pedido do usuário): a OP criada sozinha em Empenhado só segue ao PCP com as perguntas sobre o carro respondidas, e quem responde é o Comercial (antes só o PCP,
+  // 03/12/2026 (pedido do usuário): a OP só segue ao PCP com as perguntas sobre o carro respondidas, e quem responde é o Comercial (antes só o PCP,
   // na conferência da BOM). Só vale com veículo do catálogo e Conjunto Elétrico na venda (sem eles não há o que perguntar). Sem o veículo a falta já foi dita acima.
   if (o?.veiculo_id) {
     try {
@@ -60,7 +59,6 @@ export async function camposQueFaltam(o: Livre): Promise<string[]> {
   // 09/12/2026 (pedido do Matheus): resposta obrigatória em toda OP com frete (CIF ou FOB): o frete cotado soma ao valor cobrado do cliente? (FreteCobrado.ts)
   if (fluxo && terminaEmEnvio(fluxo) && (o?.somar_frete === null || o?.somar_frete === undefined)) faltam.push('se o frete cotado soma ao valor cobrado do cliente (Sim ou Não)');
   // Pedido do usuário em 15/10/2026: Venda para Envio com frete por conta da empresa — o endereço completo é do vendedor (EnderecoEntrega.ts).
-  // A OP criada sozinha nunca o traz do card, então volta ao Comercial para completar, como com os outros campos.
   if (exigeEnderecoCompleto(o?.tipo_projeto, o?.fluxo_entrega, o?.frete_responsavel) && enderecoQueFalta(o).length) {
     faltam.push('endereço de entrega completo (rua, número, bairro, complemento, quem recebe e telefone, além de CEP, cidade e UF)');
   }

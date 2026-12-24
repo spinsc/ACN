@@ -1,4 +1,4 @@
-// Quem é avisado quando a OP volta ao Comercial: o Fiscal devolveu, ou a OP criada sozinha nasceu sem dados (Onda 0 do PLANO_COMERCIAL.md, 0.5). Decisão de 01/10/2026,
+// Quem é avisado quando algo volta ao Comercial: o Fiscal devolveu a OP, ou a venda ganha ficou sem OP (PLANO_COMERCIAL.md, 0.5 e 1.1). Decisão de 01/10/2026,
 // confirmada em 24/12: quem abriu a OP, o responsável comercial e o vendedor, e o gerente de cada um. Ninguém avisa a si mesmo. O aviso por WhatsApp que fazia isso saiu com o WhatsApp
 // e nada o substituiu. Só a caixa de Menções (nunca WhatsApp). Puro, sem banco: src/__tests__/regras/volta_ao_comercial.test.ts.
 import { ehGerenteDoPerfil } from './utils/permissoes';

@@ -16,7 +16,7 @@ Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. *
 
 **Causa Raiz:** o valor vinha da janela como texto ("1.234,56") e ia direto para `valor_total`, que é numérico.
 
-**Regra de Prevenção:** o que vai ao banco passa por `lerValorDigitado` ou `numeroOuNulo`, e a montagem de registro a partir de outro (`OpDoCard.ts`) é função pura com teste para os dois formatos.
+**Regra de Prevenção:** o que vai ao banco passa por `lerValorDigitado` ou `numeroOuNulo`, e a montagem de registro a partir de outro é função pura com teste para os dois formatos (a OP criada sozinha, onde isto apareceu, saiu do sistema na Onda 1 do Comercial).
 
 ### [24/12/2026] Constante usada ao carregar o arquivo, dentro de um ciclo de importação, só quebra no computador local
 

@@ -1,4 +1,4 @@
-// Onda 0 do PLANO_COMERCIAL.md, na tela: as travas do funil valem pela janela do card e pelo "+ Adicionar", a OP criada sozinha leva a empresa e o valor certo, desmembrar tem três
+// Onda 0 do PLANO_COMERCIAL.md, na tela: as travas do funil valem pela janela do card e pelo "+ Adicionar", ganhar abre a Nova OP com a empresa certa (Onda 1), desmembrar tem três
 // caminhos, o Fiscal devolve com categoria e aviso, a Nova OP não vem com empresa marcada e o e-mail ao Fiscal sai pela lista. Tudo INVENTADO e toda gravação bloqueada.
 // SEM_BANCO=1 BASE=http://localhost:5173/ACN/ NODE_PATH=<node_modules com puppeteer-core> node ferramentas/teste_enderecos/teste_comercial_onda0.cjs [pasta das fotos] [cenas]
 const os = require('os');
@@ -58,7 +58,7 @@ function simulador(ops, cards = [CARD]) {
   };
 }
 const escrita = (url, metodo, corpo, headers) => {
-  if (url.includes('/rest/v1/rpc/')) return { body: [] };
+  if (url.includes('/rest/v1/rpc/')) return { body: url.includes('mencoes_ja_pendente') ? false : [] };
   const obj = /pgrst\.object/.test(String((headers || {}).accept || ''));
   const linhas = [].concat(corpo ? JSON.parse(corpo) : [{}]).map((l, i) => ({ id: id(900 + i), ...l }));
   if (metodo === 'PATCH') { const m = /id=eq\.([0-9a-f-]+)/.exec(url); return { body: obj ? { id: m && m[1] } : [{ id: m ? m[1] : id(999) }] }; }
@@ -114,22 +114,29 @@ const escolherEstagio = (page, etapaId) => page.evaluate((v) => {
     await page.screenshot({ path: path.join(FOTOS, 'onda0-A-enviar.png') });
   });
 
-  // B — janela do card: "Empenhado" com a empresa DETECH: move conferindo o estágio e a OP nasce como Detech, com o valor em número
+  // B — janela do card: "Empenhado" com a empresa DETECH: move conferindo o estágio e abre a Nova OP já como Detech (Onda 1: a OP não nasce mais sozinha)
   if (SO.includes('B')) await cena('B', [], [{ ...CARD, empresa_vencedora: 'DETECH' }], async ({ page, gravacoes }) => {
     await abrirCard(page); await escolherEstagio(page, GANHO.id); await espera(300);
     gravacoes.length = 0;
-    await clicar(page, 'Salvar Alterações'); await espera(3500);
+    await clicar(page, 'Salvar Alterações'); await espera(4000);
     const mover = gravadas(gravacoes, 'crm_oportunidades', 'PATCH').find((x) => x.dados.estagio_id === GANHO.id);
     confere(!!mover && mover.url.includes('estagio_id=eq.' + LEAD.id), 'B: move só se o card ainda está em Lead', mover && mover.url);
-    const nova = gravadas(gravacoes, 'oples', 'POST')[0];
-    const op = nova ? [].concat(nova.dados)[0] : {};
-    confere(!!nova, 'B: a OP nasce', gravacoes.map((x) => x.url));
-    confere(op.faturamento_empresa === 'Detech' && /^D9999\./.test(op.opl || ''), 'B: venda da Detech vira OP Detech', [op.faturamento_empresa, op.opl]);
-    confere(op.valor_total === 1234.56, 'B: o valor vai como número', op.valor_total);
-    confere(op.status_geral === 'Devolvida Comercial', 'B: sem fluxo de entrega nasce devolvida', op.status_geral);
-    const menc = gravadas(gravacoes, 'mencoes', 'POST').flatMap((x) => [].concat(x.dados));
-    confere(menc.map((m) => m.mencionado_nome).sort().join() === ['Gerente Inventado', 'Vendedor Inventado'].join(), 'B: a OP incompleta avisa o vendedor e o gerente', menc.map((m) => m.mencionado_nome));
+    confere(gravadas(gravacoes, 'oples', 'POST').length === 0, 'B: nenhuma OP nasce sozinha');
+    const jan = await page.evaluate(() => {
+      const raiz = document.querySelector('.acn-nop-rodape')?.parentElement;
+      if (!raiz) return null;
+      return { texto: raiz.innerText, empresa: [...raiz.querySelectorAll('input[name="empresa"]')].filter((r) => r.checked).map((r) => r.value),
+        naFrente: raiz.contains(document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2)) };
+    });
+    confere(!!jan && jan.empresa.join() === 'Detech' && /D9999\./.test(jan.texto), 'B: abre a Nova OP como Detech, com o número D9999', jan && [jan.empresa, jan.texto.slice(0, 200)]);
+    confere(!!jan && jan.naFrente, 'B: a Nova OP fica na frente');
     await page.screenshot({ path: path.join(FOTOS, 'onda0-B-ganho.png') });
+    gravacoes.length = 0;
+    await page.evaluate(() => [...document.querySelectorAll('.acn-nop-rodape button')].find((b) => /Cancelar/.test(b.innerText))?.click()); await espera(1500);
+    if (await page.$('.acn-dialogo')) await clicar(page, 'Fechar sem salvar', '.acn-dialogo');
+    await espera(2500);
+    const menc = gravadas(gravacoes, 'mencoes', 'POST').flatMap((x) => [].concat(x.dados));
+    confere(menc.map((m) => m.mencionado_nome).sort().join() === ['Gerente Inventado', 'Vendedor Inventado'].join(), 'B: fechar sem salvar avisa o vendedor e o gerente', menc.map((m) => m.mencionado_nome));
   });
 
   // C — "+ Adicionar" na coluna Enviado: nasce na primeira etapa e passa pela porta

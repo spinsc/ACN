@@ -31,7 +31,6 @@ import { LinkLote } from './OpLote';
 import { loteTemEnvioEProducao, ehUnidadeDeEnvio } from './FluxoMisto';
 import { documentoParaGravar, formatarDocumento, erroDoDocumentoDoCliente } from './ClienteDocumentoOp';   // 27/11/2026
 import { SeloFluxosDoLote } from './FluxoMistoTela';
-import { itensDaFormacao } from './OpItens';
 import { CotacoesCrmPanel } from './CotacoesTab';
 import { logChange, useUnreadChanges, useUnreadMap, useMarkAsRead } from './AuditSystem';
 import FormacaoPrecosTab, { calcItem } from './FormacaoPrecosTab';
@@ -70,7 +69,6 @@ import { podeExcluirCardComercial, bloqueiosDeExclusao } from './ExclusaoDeCard'
 import { lerOpsExcluidas } from './ExclusaoDeOp';
 import { QuadroOpsExcluidas } from './OpsExcluidas';
 import { renomearOpl } from './RenomearOpl';
-import { origemDeOportunidade } from './OrigemVenda';
 import { camposQueFaltam, listaEmTexto } from './OpObrigatorios';
 import { RespostasEmLote } from './RespostasEmLote';
 import { podeResponderSemVeiculo, EVENTO_RESPOSTAS_SALVAS } from './PerguntasDaOpComercial';
@@ -101,10 +99,11 @@ import type { Database } from './banco/tipos.crm';
 import { fmtMoeda, diasAteADataDoCard } from './CrmFormato';
 import LiberarFiscalModal from './LiberarFiscalModal';
 import { isGanho, isFaturado, isDesistencia, isFinalizada, isPerdido, portaDaMudanca, portaDoCardNovo, temObrigatorioPendente } from './PortasDoFunil';
-import { numeroDaOpDoPv, moldeDaOpDoCard } from './OpDoCard';
+import { erroDoPv, temPvValido, pvParaGravar, mostraSemOp } from './VendaGanha';
+import { cardTemOpOuOs, avisarVendaSemOp, lerCardsComOs } from './VendaGanhaDados';
+import { PADROES_DA_OP_TELECOM } from './VendasTelecom';
 import { motivoQueNaoDesmembra, numerosDasUnidades, valoresDasUnidades, ajusteDaUnidade, type ValoresDaOp } from './DesmembrarOp';
 import { gravarCardNoEstagio } from './GravarDoComercial';
-import { avisarOpQueNasceuIncompleta } from './DevolucaoAviso';
 import { copiarOp } from './CopiarOpOs';
 import { escolher } from './Feedback';
 import type { CardCrm, Opl, EstagioCrm, VendaCrm, FormDoCard, FormDaVenda, CardOuVazio, PassagemDeCard, ItemDeConferencia, ProgressoDeConferencia } from './CrmTipos';
@@ -432,7 +431,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [modalConverterLicit, setModalConverterLicit] = useState<CardCrm | null>(null); // converter venda direta → licitação/ATA
   const [modalMotivo, setModalMotivo]         = useState<PassagemDeCard | null>(null);
   const [modalDesist, setModalDesist]         = useState<PassagemDeCard | null>(null);
-  const [modalEmpresaVenc, setModalEmpresaVenc] = useState<PassagemDeCard | null>(null);
+  const [modalEmpresaVenc, setModalEmpresaVenc] = useState<(PassagemDeCard & { empresaEscolhida?: 'ACN'|'DETECH' }) | null>(null);
+  const [pvVenda, setPvVenda] = useState('');   // o PV pedido na janela "Venda ganha", quando o card ainda não tem
   const [desistTexto, setDesistTexto]         = useState('');
   // ── gate Enviado: PV + temperatura + contato obrigatório ──
   const [modalEnviado, setModalEnviado]       = useState<PassagemDeCard | null>(null); // {op, estagioDestId}
@@ -490,7 +490,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [mesFiltroPipeline, setMesFiltroPipeline] = useState('');
   // ── cards colapsados (Set de IDs) ──
   // ── modal Nova OP/OS ──
-  const [modalNovaOpOs, setModalNovaOpOs]   = useState<{ crmCard?: CardCrm | null } | null>(null);
+  const [modalNovaOpOs, setModalNovaOpOs]   = useState<{ crmCard?: CardCrm | null; aoGanhar?: boolean } | null>(null);   // aoGanhar: aberta porque a venda foi ganha (fechar sem OP avisa)
   // Números das OPs já ligadas a cada card (id do card -> ['A1234.0926', ...]).
   // Serve para o card mostrar que a OP já existe e o menu não oferecer "Lançar
   // OP" como se ainda não houvesse — achado A4 do PLANO_UX_FLUXO_TRABALHO.md.
@@ -500,6 +500,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // uma função do banco (Etapa 6.3 do PLANO_UX_FLUXO_TRABALHO.md, 29/09/2026).
   const [oplsInfoPorCard, setOplsInfoPorCard] = useState<Record<string, OpDoCard[]>>({});
   const [cardsFob, setCardsFob] = useState<Record<string, boolean>>({});
+  // cards com OP ou OS viva; nulo = não foi lido (aí o selo "Sem OP" não aparece: leitura que falha nunca vira "Sem OP")
+  const [cardsComOp, setCardsComOp] = useState<Set<string> | null>(null);
 
   // ── modal ABRIR (split-screen CRM) ──
   const [modalAbrir, setModalAbrir]         = useState<CardCrm | null>(null);
@@ -617,6 +619,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       (porCard[k] = porCard[k] || []).push(o.opl);
     });
     setOplsPorCard(porCard);
+    lerCardsComOs().then(os => setCardsComOp(os.erro ? null : new Set([...opsDosCards.filter(o => o.status_geral !== 'Cancelado').map(o => String(o.crm_oportunidade_id)), ...os.ids])));
     // card cuja OP tem frete por conta do cliente (FOB): o selo aparece junto do número da OP (pedido do usuário em 15/10/2026)
     const fobPorCard: Record<string, boolean> = {};
     opsDosCards.forEach((o) => { if (o.frete_responsavel === 'FOB') fobPorCard[String(o.crm_oportunidade_id)] = true; });
@@ -832,8 +835,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       return;
     }
     if (porta === 'empresa') {
-      if (empresaEscolhida) await ganharCard(op, estagioDestId, empresaEscolhida);
-      else setModalEmpresaVenc({ op, estagioDestId });
+      // Onda 1: o PV é obrigatório para ir a Empenhado; sem ele a janela pede (e a empresa, sem nada marcado)
+      if (empresaEscolhida && temPvValido(op.numero_pv)) await ganharCard(op, estagioDestId, empresaEscolhida);
+      else { setPvVenda(''); setModalEmpresaVenc({ op, estagioDestId, empresaEscolhida }); }
       return;
     }
     if (porta === 'desistencia') {
@@ -855,11 +859,11 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   // Devolve true se o card foi movido. 7.62: o erro da gravação era ignorado e quem chamava seguia como se tivesse movido (ex.: a janela "Vencido"
   // criava a OP de um card que não saiu do lugar); o registro no histórico também. Uma troca por vez por card (o clique duplo gravava duas vezes).
-  const moverCard = async (card: { id: string; estagio_id?: string | null }, estagioId: string): Promise<boolean> => {
+  const moverCard = async (card: { id: string; estagio_id?: string | null }, estagioId: string, junto: { empresa_vencedora?: string; numero_pv?: string } = {}): Promise<boolean> => {
     const opId = card.id;
     const r = await umaVez('mover-' + opId, async () => {
       // 0.7: só move se o card ainda está onde a tela o mostrava; "ok, 0 linhas" é falha
-      const { erro } = await gravarCardNoEstagio(card, { estagio_id: estagioId, atualizado_em: new Date().toISOString() });
+      const { erro } = await gravarCardNoEstagio(card, { ...junto, estagio_id: estagioId, atualizado_em: new Date().toISOString() });
       if (erro) { mostrarAviso(`Não foi possível mover o card\n${erro}`, 'erro'); await load(true); return false; }
       const { error: errH } = await supabase.from('crm_historico').insert({
         oportunidade_id: opId,
@@ -1632,7 +1636,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     return () => window.removeEventListener('acn:op-excluida', aoExcluir);
   }, [abaInterna]);
 
-  // R3: o contador de devolvidas precisa existir antes de abrir a aba "OPs em aberto" (e depois de uma OP automática nascer devolvida)
+  // R3: o contador de devolvidas precisa existir antes de abrir a aba "OPs em aberto"
   const contarDevolvidasComercial = async () => {
     const { count, error } = await supabase.from('oples').select('id', { count: 'exact', head: true }).eq('status_geral', 'Devolvida Comercial');
     setDevolvidasComercial(error || count == null ? null : count);
@@ -1985,105 +1989,6 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   };
 
   // ─────────────────────────────────────────────────────────────────────────
-  // CRIAR OP AUTOMATICAMENTE AO ENTRAR EM VENCIDO
-  // ─────────────────────────────────────────────────────────────────────────
-  // Antes exigia clicar manualmente em "📋 Lançar OP" — várias vendas
-  // vencidas ficavam sem OP correspondente porque ninguém lembrava de criar.
-  // Agora, assim que a oportunidade vira Vencido (com PV já atribuído no
-  // Enviado), a OP nasce sozinha com o número A/D+PV+.+MMAA e já entra no
-  // fluxo normal ("Em Espera PCP", desde a Etapa 18e de 13/10/2026). Idempotente: não cria de novo se
-  // já existir uma OP vinculada a esta oportunidade, nem se o número gerado
-  // já estiver em uso — nesses casos fica só o botão manual como fallback.
-  //
-  // R1 (13/10/2026, decisão do usuário de 01/10/2026): "libera para criar OP, porém só segue para o fluxo normal depois de preencher os campos obrigatórios". Se a OP
-  // nasce sem algum deles (fluxo de entrega, itens vendidos, origem, veículo quando o tipo de venda exige, quem paga o frete), ela é criada já como "Devolvida Comercial",
-  // com o motivo "faltam: ...", e o Comercial completa e reenvia pela mesma tela de reenvio das OPs devolvidas. `faltam` volta junto para quem chamou avisar na tela.
-  //
-  // Devolve { opl, aviso, faltam }. Quando não cria, `aviso` diz o porquê para quem
-  // chamou mostrar na tela. Antes devolvia só null, e a colisão de número e o
-  // erro de gravação passavam calados: a pessoa só descobria conferindo a lista
-  // depois (achado A3 do PLANO_UX_FLUXO_TRABALHO.md, 29/09/2026). Se já existe
-  // OP vinculada, não há aviso: é o esperado, não uma falha.
-  // O tom vai explícito porque o Feedback adivinha pelo texto, e "não foi
-  // criada" casa com "criad" e sairia verde, como se tivesse dado certo.
-  const criarOpAutomatica = async (op: FormDoCard & { id: string }, empresa: 'ACN'|'DETECH'): Promise<{ opl: string|null; aviso: { tom: 'atencao'|'erro'; texto: string }|null; faltam?: string[]; id?: string }> => {
-    if (!op.numero_pv) {
-      return { opl: null, aviso: { tom: 'atencao', texto: 'A OP não foi criada sozinha\nEsta oportunidade não tem PV atribuído, então não deu para gerar o número. Use "Lançar OP" no menu do card.' } };
-    }
-
-    const { data: jaExiste, error: errJaExiste } = await supabase.from('oples').select('id').eq('crm_oportunidade_id', op.id).limit(1).maybeSingle();
-    // 7.62: sem conseguir conferir se já existe OP, não cria (podia duplicar)
-    if (errJaExiste) return { opl: null, aviso: { tom: 'erro', texto: `A OP não foi criada sozinha\nNão deu para conferir se este card já tem OP (${errJaExiste.message}). Use "Lançar OP" no menu do card.` } };
-    if (jaExiste) return { opl: null, aviso: null }; // já tem OP vinculada — não duplica
-
-    const baseOpl = numeroDaOpDoPv(empresa, op.numero_pv);
-    const { data: colisao, error: errColisao } = await supabase.from('oples').select('id').eq('opl', baseOpl).maybeSingle();
-    if (errColisao) return { opl: null, aviso: { tom: 'erro', texto: `A OP ${baseOpl} não foi criada sozinha\nNão deu para conferir se o número já está em uso (${errColisao.message}). Use "Lançar OP" no menu do card.` } };
-    if (colisao) {
-      return { opl: null, aviso: { tom: 'atencao', texto: `A OP ${baseOpl} não foi criada sozinha\nEsse número já está em uso por outra OP. Use "Lançar OP" no menu do card e informe outro número.` } };
-    }
-
-    const agora = new Date().toISOString();
-    // itens vendidos: da formação de preços ligada ao card (oficial; senão a mais recente)
-    const { itens: itensVendidos } = await itensDaFormacao({ crmId: op.id });
-    // OpDoCard.ts: leva a empresa que venceu (senão o banco punha "ACN") e o valor como número (a janela do card o dava como texto e a OP não nascia)
-    const moldeOp = moldeDaOpDoCard({ card: op, empresa, numero: baseOpl, itens: itensVendidos || [], origemVenda: origemDeOportunidade(op), usuario: currentUser, hoje: hojeISO() });
-    // R1: o que ainda falta para a OP seguir ao PCP. A OP automática não tem veículo nem frete na hora (o card não os guarda), então o molde conta sem eles.
-    const faltam = await camposQueFaltam(moldeOp);
-    const incompleta = faltam.length > 0;
-    const motivoFaltam = `Faltam dados obrigatórios para seguir ao PCP: ${listaEmTexto(faltam)}. Complete em "Editar" e reenvie.`;
-    const { data: novaOp, error } = await supabase.from('oples').insert([{
-      ...moldeOp,
-      // 18e (13/10/2026): a OP cai direto no PCP — a menos que falte campo obrigatório (R1): aí nasce devolvida ao Comercial, que completa e reenvia
-      status_geral:          incompleta ? 'Devolvida Comercial' : 'Em Espera PCP',
-      data_chegada_pcp:      incompleta ? null : agora,
-      obs_devolucao:         incompleta ? motivoFaltam : null,
-    }]).select().single();
-    if (error) {
-      console.error('Erro ao gerar OP automática:', error);
-      return { opl: null, aviso: { tom: 'erro', texto: `Não foi possível criar a OP ${baseOpl} sozinha\n${error.message}. Use "Lançar OP" no menu do card.` } };
-    }
-    if (novaOp) {
-      await supabase.from('crm_historico').insert({
-        oportunidade_id: op.id, tipo: 'conversao_op',
-        conteudo: `OP criada automaticamente ao entrar em Empenhado: ${baseOpl}${itensVendidos?.length ? ` (${itensVendidos.length} item(ns) vendido(s) da formação de preços)` : ' (sem formação de preços: informe os itens vendidos no detalhe da OP)'}${incompleta ? ` — devolvida ao Comercial: faltam ${listaEmTexto(faltam)}` : ''}`, usuario_nome: currentUser?.nome,
-      });
-      if (incompleta) {
-        // o histórico da OP é o que diz, na lista de OPs em aberto, quem devolveu e quando (o campo do evento tem 200 caracteres)
-        const { error: errLogNasce } = await supabase.from('logs_movimentacao_opl').insert([{
-          opl_id: novaOp.id, numero_opl: baseOpl, setor: 'CRM',
-          evento: `OP criada sozinha ao entrar em Empenhado, mas faltam dados para seguir ao PCP: ${listaEmTexto(faltam)}`.slice(0, 200),
-          status_anterior: null, status_novo: 'Devolvida Comercial',
-          usuario_nome: currentUser?.nome || 'Sistema', data_hora: agora,
-        }]);
-        if (errLogNasce) console.error('Histórico da OP automática incompleta não gravado:', errLogNasce);
-        // 0.5: o aviso decidido em 01/10 (e que saiu com o WhatsApp) volta pela caixa de Menções: quem abriu, o responsável, o vendedor e o gerente
-        const falhaAviso = await avisarOpQueNasceuIncompleta({ op: novaOp as unknown as Opl, faltam, usuario: currentUser });
-        if (falhaAviso) mostrarAviso(`A OP ${baseOpl} foi criada, mas o aviso não saiu\n${falhaAviso}`, 'atencao');
-      }
-    }
-    return { opl: baseOpl, aviso: null, faltam, id: novaOp?.id };
-  };
-
-  // 03/12/2026 (pedido do usuário): a OP que nasce em Empenhado e volta ao Comercial por falta de dados abre NA HORA a janela "Editar OP" (veículo do catálogo e o resto) e, por cima
-  // dela, as perguntas dos itens vendidos. Antes só saía um aviso e a pessoa tinha de procurar a OP na lista. OP que já seguiu ao PCP não abre nada.
-  const abrirEdicaoDaOpRecemCriada = async (id: string | undefined, faltam: string[]) => {
-    if (!id || !faltam.length) return;
-    await abrirEdicaoOpl({ id } as Opl);
-    await abrirPerguntasDaOpl(id, true);
-  };
-
-  // O que dizer a quem acabou de mover o card para Vencido: a OP foi para o PCP, ou nasceu devolvida ao Comercial por falta de campo obrigatório (R1, 13/10/2026).
-  const avisarOpCriadaSozinha = (oplCriada: string, faltam: string[]) => {
-    if (faltam.length) {
-      contarDevolvidasComercial();
-      mostrarAviso(`OP ${oplCriada} criada, mas ainda não segue ao PCP\nFaltam: ${listaEmTexto(faltam)}. Ela ficou em "OPs em aberto" como "Devolvida Comercial": complete em "Editar" e reenvie.`, 'atencao');
-    } else {
-      alert(`OP ${oplCriada} criada automaticamente e enviada para o PCP!`);
-    }
-  };
-
-  // ─────────────────────────────────────────────────────────────────────────
   // CONVERTER EM OP / OS
   // ─────────────────────────────────────────────────────────────────────────
   const converterGanho = async () => {
@@ -2138,8 +2043,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // ─────────────────────────────────────────────────────────────────────────
   const confirmarEnviado = umaVez('confirmar-enviado', async () => {
     if (!modalEnviado) return;
-    const pv = pvTexto.replace(/\D/g, '').padStart(4, '0').slice(0, 4);
-    if (!/^\d{4}$/.test(pv)) { alert('Informe um número de PV com 4 dígitos.'); return; }
+    const faltaPv = erroDoPv(pvTexto.replace(/\D/g, ''));
+    if (faltaPv) { alert(faltaPv); return; }
+    const pv = pvParaGravar(pvTexto.replace(/\D/g, ''));
     if (!temperaturaSel) { alert('Classifique a temperatura do lead (frio/morno/quente).'); return; }
     if (!enviadoContatoData) { alert('Informe a data do próximo contato.'); return; }
 
@@ -2212,36 +2118,53 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // ─────────────────────────────────────────────────────────────────────────
   // EDITAR TEMPERATURA A QUALQUER MOMENTO (fora do gate Enviado)
   // ─────────────────────────────────────────────────────────────────────────
-  // Janela "Qual empresa venceu?". 7.62: se o card não saía do lugar (gravação recusada), a OP era criada do mesmo jeito; e a gravação da empresa
-  // vencedora também tinha o erro ignorado. Agora para no primeiro que falha e diz o que ficou feito. Uma vez só (o clique duplo criava duas OPs).
-  // Leva o card a "Ganho" com a empresa vencedora e cria a OP sozinha. Devolve false quando o card não saiu do lugar (nada mais é feito).
-  const ganharCard = async (card: CardCrm, estagioDestId: string, emp: 'ACN'|'DETECH'): Promise<boolean> => {
-    const moveu = await moverCard(card, estagioDestId);
+  // Janela "Venda ganha" (empresa e, se faltar, o PV). Onda 1 do PLANO_COMERCIAL.md (decisão D1, revisa a regra de 01/10): ganhar a venda ABRE a Nova OP já preenchida; o sistema
+  // não cria mais a OP sozinho. Card que já tem OP ou OS só se move. Devolve false quando o card não saiu do lugar (nada mais é feito).
+  const ganharCard = async (card: CardCrm, estagioDestId: string, emp: 'ACN'|'DETECH', pvNovo?: string): Promise<boolean> => {
+    const junto = { empresa_vencedora: emp, ...(pvNovo ? { numero_pv: pvNovo } : {}) };
+    const moveu = await moverCard(card, estagioDestId, junto);   // uma gravação só: etapa, empresa e PV
     if (!moveu) return false;   // o aviso já foi dado
-    const { data: comEmpresa, error: errEmp } = await supabase.from('crm_oportunidades').update({ empresa_vencedora: emp }).eq('id', card.id).select('id');
-    if (errEmp || !comEmpresa?.length) {
-      await load();
-      mostrarAviso(`O card foi para "Empenhado", mas a empresa vencedora não foi gravada\n${errEmp?.message || 'o card não foi alterado'}. A OP não foi criada: abra o card, informe a empresa e salve.`, 'erro');
-      return true;
-    }
-    // OP nasce sozinha, já numerada a partir do PV (A/D+PV+.+MMAA) e entra direto no fluxo normal — sem precisar de "Lançar OP" manual.
-    const { opl: oplCriada, aviso, faltam, id: idOpCriada } = await criarOpAutomatica(card, emp);
-    await load();
-    if (oplCriada) {
-      avisarOpCriadaSozinha(oplCriada, faltam || []);
-      await abrirEdicaoDaOpRecemCriada(idOpCriada, faltam || []);
-    } else if (aviso) {
-      mostrarAviso(aviso.texto, aviso.tom);
-    }
+    const { tem, erro } = await cardTemOpOuOs(String(card.id));
+    if (erro) { mostrarAviso(`O card foi para "Empenhado", mas não deu para conferir se ele já tem OP (${erro}). Se faltar, use "Lançar OP" no menu do card.`, 'atencao'); return true; }
+    if (!tem) setModalNovaOpOs({ crmCard: { ...card, ...junto }, aoGanhar: true });
     return true;
   };
 
   const escolherEmpresaVencedora = umaVez('empresa-vencedora', async (emp: 'ACN'|'DETECH') => {
     if (!modalEmpresaVenc) return;
     const { op, estagioDestId } = modalEmpresaVenc;
-    const moveu = await ganharCard(op, estagioDestId, emp);
+    let pvNovo: string | undefined;
+    if (!temPvValido(op.numero_pv)) {
+      const falta = erroDoPv(pvVenda);
+      if (falta) { mostrarAviso(falta, 'erro'); return; }
+      pvNovo = pvParaGravar(pvVenda);
+      const { data: dup, error: errDup } = await supabase.from('crm_oportunidades').select('titulo').eq('numero_pv', pvNovo).neq('id', op.id).limit(1);
+      if (errDup) { mostrarAviso(`Não foi possível conferir se o PV já existe\n${errDup.message}`, 'erro'); return; }
+      if (dup?.length) { mostrarAviso(`PV ${pvNovo} já está em uso em "${dup[0].titulo}". Informe outro número.`, 'erro'); return; }
+    }
+    const moveu = await ganharCard(op, estagioDestId, emp, pvNovo);
     if (moveu) setModalEmpresaVenc(null);   // se o card não saiu do lugar, a janela fica aberta para tentar de novo
   });
+
+  // Fechou a Nova OP aberta ao ganhar: se o card ficou sem OP e sem OS, o vendedor e o gerente são avisados (decisão do Matheus, 24/12/2026)
+  const avisarSeFicouSemOp = async (card: CardCrm) => {
+    const { tem, erro } = await cardTemOpOuOs(String(card.id));
+    if (erro) { mostrarAviso(`Não deu para conferir se o card ficou sem OP (${erro}). Nenhum aviso foi enviado.`, 'atencao'); return; }
+    if (tem) return;
+    const r = await avisarVendaSemOp({ card: { id: String(card.id), titulo: card.titulo, numero_pv: card.numero_pv, responsavel_nome: card.responsavel_nome }, usuario: currentUser });
+    if (r.erro) mostrarAviso(`O card ficou sem OP e o aviso não saiu\n${r.erro}`, 'erro');
+    else mostrarAviso(`O card "${card.titulo}" ficou em Empenhado sem OP.${r.avisados.length ? ` Avisei ${r.avisados.join(', ')}.` : ''} Use "Lançar OP" no menu do card.`, 'erro');
+  };
+
+  // "Lançar OP" do menu, do selo "Sem OP" e da janela do card: avisa antes de lançar a segunda
+  const lancarOpDoCard = async (card: CardCrm) => {
+    const ops = oplsPorCard[String(card.id)] || [];
+    if (ops.length) {
+      const ja = ops.length === 1 ? `a OP ${ops[0]}` : `as OPs ${ops.join(', ')}`;
+      if (!await confirmar(`Este card já tem ${ja}.\n\nLançar mais uma OP para o mesmo card?`)) return;
+    }
+    setModalNovaOpOs({ crmCard: card });
+  };
 
   // Converte o card (venda direta) em licitação ou em adesão a ATA. Era o mesmo código escrito duas vezes dentro dos dois botões; os textos, os
   // números ("VD-" / "ATA-") e a gravação são os de antes. 7.62: o erro de ligar a licitação criada ao card agora é avisado.
@@ -2529,13 +2452,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       if (!data) { mostrarAviso('Não foi possível abrir a OP\nEla não foi encontrada — pode ter sido excluída. Atualize a tela.', 'atencao'); return; }
       setOplDoCardAberta(data);
     };
-    const lancarOp = async () => {
-      if (opsDoCard.length) {
-        const ja = opsDoCard.length === 1 ? `a OP ${opsDoCard[0]}` : `as OPs ${opsDoCard.join(', ')}`;
-        if (!await confirmar(`Este card já tem ${ja}.\n\nLançar mais uma OP para o mesmo card?`)) return;
-      }
-      setModalNovaOpOs({ crmCard: op });
-    };
+    const lancarOp = () => lancarOpDoCard(op);
+    const semOp = mostraSemOp({ ganho, lidas: cardsComOp !== null, temOpOuOs: !!cardsComOp?.has(String(op.id)) });
 
     // 08/12/2026: abre o card novo já preenchido com os dados deste, na primeira coluna; nada é gravado até salvar
     const copiarCard = () => {
@@ -2690,6 +2608,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           <div className="acn-kmeta">
             <span>Vencedora</span>
             {op.empresa_vencedora ? <Tag>{op.empresa_vencedora}</Tag> : <span className="acn-fraco">— empresa</span>}
+          </div>
+        )}
+
+        {/* Onda 1: venda ganha sem OP nem OS fica em vermelho; o clique lança */}
+        {semOp && (
+          <div className="acn-kmeta">
+            <Selo familia="erro" title="Venda ganha sem OP: clique para lançar" onClick={e => { e.stopPropagation(); lancarOp(); }}>Sem OP</Selo>
           </div>
         )}
 
@@ -4162,18 +4087,25 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       {/* ══════ MODAL EMPRESA VENCEDORA ══════ */}
       {modalEmpresaVenc && (
         <div className="modal-overlay acn-crm-overlay acn-crm-ov-emp">
-          <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-emp" role="dialog" aria-label="Qual empresa venceu?">
+          <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-emp" role="dialog" aria-label="Venda ganha">
             <div className="acn-modal-cab">
-              <span className="modal-title acn-crm-tit-ok"><Icone path={mdiTrophyOutline} size={18} />Licitação Vencida!</span>
+              <span className="modal-title acn-crm-tit-ok"><Icone path={mdiTrophyOutline} size={18} />Venda ganha</span>
             </div>
             <div className="acn-modal-corpo">
               <div>
-                <strong>{modalEmpresaVenc.op.titulo}</strong><br/>
-                Qual empresa venceu esta licitação?
+                <strong>{modalEmpresaVenc.op.titulo}</strong>
               </div>
+              {!temPvValido(modalEmpresaVenc.op.numero_pv) && (
+                <div className="acn-crm-emp-pv">
+                  <label className="acn-label" htmlFor="crm-venda-pv">Nº do PV * (sem ele a venda não vai a Empenhado)</label>
+                  <input id="crm-venda-pv" className="acn-input" inputMode="numeric" maxLength={4} autoFocus value={pvVenda}
+                    onChange={e => setPvVenda(e.target.value.replace(/\D/g, ''))} placeholder="Ex: 1838" />
+                </div>
+              )}
+              <div>Qual empresa fatura esta venda?</div>
               <div className="acn-crm-emp-botoes">
                 {(['ACN','DETECH'] as const).map(emp => (
-                  <Botao key={emp} className={'acn-crm-emp-btn ' + (emp === 'ACN' ? 'acn' : 'dtc')} onClick={() => escolherEmpresaVencedora(emp)}>
+                  <Botao key={emp} aria-pressed={modalEmpresaVenc.empresaEscolhida === emp} className={'acn-crm-emp-btn ' + (emp === 'ACN' ? 'acn' : 'dtc') + (modalEmpresaVenc.empresaEscolhida === emp ? ' escolhida' : '')} onClick={() => escolherEmpresaVencedora(emp)}>
                     {emp}
                   </Botao>
                 ))}
@@ -4919,7 +4851,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   {salvando ? 'Salvando...' : 'Salvar Alterações'}
                 </Botao>
                 <Botao onClick={fecharModalAbrir}>Fechar</Botao>
-                <Botao icone={mdiWrenchOutline} onClick={() => setModalNovaOpOs({ crmCard: modalAbrir })}>Nova OP / OS</Botao>
+                <Botao icone={mdiWrenchOutline} onClick={() => lancarOpDoCard(modalAbrir)}>Nova OP / OS</Botao>
               </div>
             </div>
 
@@ -5267,7 +5199,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       />
     )}
 
-    {/* Perguntas sobre o carro da OP (03/12/2026): abre sozinha por cima da "Editar OP" quando a OP nasce em Empenhado, ou pelo botão "RESPONDER PERGUNTAS" da lista */}
+    {/* Perguntas sobre o carro da OP (03/12/2026): aberta pelo botão "RESPONDER PERGUNTAS" da lista */}
     {oplPerguntas && (
       <RespostasEmLote ops={[oplPerguntas]} currentUser={currentUser} aceitaSemVeiculo={podeResponderSemVeiculo(oplPerguntas.tipo_projeto)}
         onClose={() => setOplPerguntas(null)} onSalvo={() => { esquecerSinaisDaEstrutura(); setVersaoSinais(v => v + 1); fetchOplsEmAberto(); window.dispatchEvent(new Event(EVENTO_RESPOSTAS_SALVAS)); }} />
@@ -5291,9 +5223,10 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     {modalNovaOpOs && (
       <NovaOpOsModal
         isOpen={true}
-        onClose={() => setModalNovaOpOs(null)}
+        onClose={() => { const m = modalNovaOpOs; setModalNovaOpOs(null); if (m.aoGanhar && m.crmCard) avisarSeFicouSemOp(m.crmCard); }}
         currentUser={currentUser}
         crmCard={modalNovaOpOs.crmCard}
+        padroes={modalNovaOpOs.crmCard?.setor_venda === 'telecom' ? PADROES_DA_OP_TELECOM : undefined}
         onSaved={() => { setModalNovaOpOs(null); load(true); }}
       />
     )}
