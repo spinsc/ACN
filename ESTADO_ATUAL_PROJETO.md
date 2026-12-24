@@ -7,6 +7,8 @@
 
 Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verdes no commit `b4571919`). **Ninguém usou com dado real.**
 
+**PCP em tablet em pé e meia tela (24/12), publicado com o OK do Matheus pelo push que leva este commit** (`ac613782`; conferir com `gh run list`): as tabelas Triagem, Falta e pendências e Envio direto não cabiam entre 820 e 1100 px e os botões fixos à direita cobriam colunas; agora ali as colunas menos usadas descem para baixo do número da OP, do veículo ou do texto ao lado. Acima de 1100 px e nos cartões do celular nada mudou. Medido em 9 larguras; 24 de 26 testes de tela certos (os 2 restantes param no defeito do Comercial abaixo).
+
 **Visual novo do sistema (24/12), publicado com o OK do Matheus**
 
 - **Etapa 1** (`87106e17`): barra do topo em grafite, uma cor por setor, tela de entrada nova, abas e selos de situação.
@@ -25,7 +27,7 @@ Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verd
 
 **Visual novo (24/12), do Matheus:** olhar no site e dizer o que ajustar. **Não conferido:** os testes de navegador das telas além de Contas a pagar, o modo escuro depois da etapa 2 e a medida final do Compras no celular.
 
-**Achado em 24/12, fora do PCP:** **só no servidor de desenvolvimento**, abrir o Comercial direto pelo endereço (`#/crm/opls`) quebra com "Cannot access 'TIPOS_SERVICO_TERCEIRO' before initialization" (ciclo de importação entre `OplEdicao.tsx` e `NovaOpOsModal.tsx`). No site publicado abre normal (conferido em 24/12). Conserto pequeno: levar a lista para um arquivo à parte. Também: a 960 e 820 px de largura o topo do sistema corta o nome da tela ("PCI" no lugar de "PCP"), e no tablet em pé a coluna "Ações" da triagem cobre "Prazo" e "No PCP" (precisa rolar para o lado); o último é escolha do Matheus.
+**Achado em 24/12, fora do PCP:** **só no servidor de desenvolvimento**, abrir o Comercial direto pelo endereço (`#/crm/opls`) quebra com "Cannot access 'TIPOS_SERVICO_TERCEIRO' before initialization" (ciclo de importação entre `OplEdicao.tsx` e `NovaOpOsModal.tsx`). No site publicado abre normal (conferido em 24/12). Conserto pequeno: levar a lista para um arquivo à parte. Também: a 960 e 820 px de largura o topo do sistema corta o nome da tela ("PCI" no lugar de "PCP"). (A coluna "Ações" que cobria "Prazo" e "No PCP" no tablet em pé foi resolvida em 24/12.)
 
 **Fiscal, integração com o emissor (23/12/2026) — o que NÃO foi feito e por quê:**
 
