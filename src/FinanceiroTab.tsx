@@ -68,7 +68,7 @@ function AbasFinanceiro({ aba, setAba, currentUser }: Livre) {
       void contarVencidasAReceber(hojeISO()).then(n => { if (vivo) setAReceberVencidas(n); });
     };
     contar();
-    const timer = intervaloVisivel(contar, 60000);   // uma contagem pequena por minuto, só com a aba à vista
+    const timer = intervaloVisivel(contar, 60000);   // duas contagens pequenas por minuto (a pagar e a receber, só o número das vencidas, por índice), só com a aba à vista
     return () => { vivo = false; clearInterval(timer); };
   }, [verContas]);
   const [novosPagamentos, setNovosPagamentos] = useState<number | null>(null);   // pedidos de pagamento de terceiros esperando o Financeiro olhar (Solicitado)
