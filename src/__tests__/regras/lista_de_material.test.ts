@@ -237,4 +237,11 @@ describe('o aviso do que não foi tirado', () => {
   it('sem nada de fora não há aviso', () => {
     expect(avisoDoQueNaoFoiTirado([])).toBe('');
   });
+  it('diz o que FALTOU: a lista tinha 1 e mandava tirar 3, faltaram 2', () => {
+    const r = aplicarDiferencaNaBom([{ item_id: 'chicote', nome: 'ZZ Chicote', unidade: 'UN', quantidade: 1 }],
+      [{ item_id: 'chicote', nome: 'ZZ Chicote', codigo: '', unidade: 'UN', antes: 3, depois: 0, delta: -3 }]);
+    expect(r.bom).toEqual([]);
+    expect(avisoDoQueNaoFoiTirado(r.naoAchou))
+      .toBe('A BOM não tinha tudo o que devia sair (provavelmente foi ajustada à mão): 2 UN ZZ Chicote. Confira a lista.');
+  });
 });
