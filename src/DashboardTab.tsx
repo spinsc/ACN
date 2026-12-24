@@ -210,6 +210,13 @@ const IDS_DAS_TELAS = SIDEBAR_GROUPS.flatMap(g => g.items.map(i => i.id));
 const ROTULO_DAS_TELAS: Record<string, string> = {};
 SIDEBAR_GROUPS.forEach(g => g.items.forEach(i => { ROTULO_DAS_TELAS[i.id] = i.label; }));
 
+// 23/12/2026 (identidade visual, etapa 1): a cor de cada setor; tela que não está aqui é "demais" (cinza-azulado). As cores ficam no CSS abaixo ([data-cor]).
+const COR_DA_TELA: Record<string, string> = {
+  crm: 'comercial', licitacoes: 'comercial', cotacoes: 'comercial', clientes: 'comercial', marketing: 'comercial', viagens: 'comercial',
+  engenharia: 'engenharia', pcp: 'pcp', almoxarifado: 'almoxarifado', producao: 'adaptacao', painel_tv: 'adaptacao', telecom: 'telecom',
+};
+const corDaTela = (id: string): string => COR_DA_TELA[id] || 'demais';
+
 const CSS = `
 /* ── RESET ── */
 *, *::before, *::after { box-sizing:border-box; }
@@ -221,19 +228,19 @@ body { font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif
 .acn-coluna { flex:1; min-width:0; display:flex; flex-direction:column; height:100%; } /* acompanha a altura real da tela (no celular .acn-app usa 100dvh) */
 
 /* ── CABEÇALHO ── */
-.acn-header { background:#fff; color:#17212b; padding:0 20px; display:flex; align-items:center; gap:14px; height:56px; flex-shrink:0; border-bottom:1px solid #dee4ea; position:relative; z-index:20; }
-.acn-aba-selo { display:flex; align-items:center; gap:6px; min-width:0; font-size:13px; color:#6b7886; white-space:nowrap; }
-.acn-trilha-sep { display:flex; color:#9aa5b1; }
-.acn-trilha-aba { color:#17212b; font-weight:600; overflow:hidden; text-overflow:ellipsis; }
+.acn-header { background:#16262e; color:#fff; padding:0 20px; display:flex; align-items:center; gap:14px; height:56px; flex-shrink:0; border-bottom:3px solid var(--acn-tela); position:relative; z-index:20; }
+.acn-aba-selo { display:flex; align-items:center; gap:6px; min-width:0; font-size:13px; color:#a9bcc4; white-space:nowrap; }
+.acn-trilha-sep { display:flex; color:#6f868f; }
+.acn-trilha-aba { color:#fff; font-weight:600; overflow:hidden; text-overflow:ellipsis; }
 .acn-busca { position:relative; flex:0 1 440px; min-width:180px; margin-left:auto; }
-.acn-busca-campo { display:flex; align-items:center; gap:8px; height:36px; padding:0 10px; background:#f8fafb; border:1px solid #dee4ea; border-radius:8px; color:#6b7886; transition:border-color .12s, box-shadow .12s, background .12s; }
-.acn-busca-campo:focus-within { background:#fff; border-color:#0e7068; box-shadow:0 0 0 3px rgba(14,112,104,.18); }
-.acn-busca-campo input { flex:1; min-width:0; border:none; outline:none; background:transparent; font-size:13px; color:#17212b; box-shadow:none !important; }
-.acn-busca-campo input::placeholder { color:#8a96a3; }
-.acn-busca-status { font-size:12px; color:#8a96a3; }
-.acn-busca-limpar { display:flex; border:none; background:none; color:#8a96a3; cursor:pointer; padding:2px; border-radius:4px; }
-.acn-busca-limpar:hover { color:#17212b; background:#eef1f4; }
-.acn-kbd { font:500 11px 'IBM Plex Mono', ui-monospace, monospace; padding:1px 6px; border:1px solid #dee4ea; border-radius:4px; color:#6b7886; background:#fff; white-space:nowrap; }
+.acn-busca-campo { display:flex; align-items:center; gap:8px; height:36px; padding:0 10px; background:#ffffff14; border:1px solid #ffffff2b; border-radius:8px; color:#a9bcc4; transition:border-color .12s, box-shadow .12s, background .12s; }
+.acn-busca-campo:focus-within { background:#ffffff1f; border-color:#5ec9bd; box-shadow:0 0 0 3px rgba(94,201,189,.25); }
+html body .acn-header .acn-busca-campo input { flex:1; min-width:0; border:none; outline:none; background:transparent; font-size:13px; color:#fff; box-shadow:none !important; }
+html body .acn-header .acn-busca-campo input::placeholder { color:#a9bcc4; }
+.acn-busca-status { font-size:12px; color:#a9bcc4; }
+.acn-busca-limpar { display:flex; border:none; background:none; color:#a9bcc4; cursor:pointer; padding:2px; border-radius:4px; }
+.acn-busca-limpar:hover { color:#fff; background:#ffffff1f; }
+.acn-kbd { font:500 11px 'IBM Plex Mono', ui-monospace, monospace; padding:1px 6px; border:1px solid #ffffff2b; border-radius:4px; color:#a9bcc4; background:transparent; white-space:nowrap; }
 .acn-busca-resultados { background:#fff; border:1px solid #dee4ea; border-radius:10px; box-shadow:0 18px 48px rgba(23,33,43,.18), 0 4px 12px rgba(23,33,43,.08); }
 /* 12e76 (24/11/2026): a caixa de resultados da busca, a marca do trecho achado e a janela de senha deixaram o estilo solto; as cores vêm dos tokens, que já têm o escuro */
 .acn-busca-resultados { position:absolute; top:calc(100% + 6px); left:0; right:0; z-index:9999; max-height:460px; overflow-y:auto; }
@@ -259,8 +266,8 @@ html body .modal-box.acn-modal-cadastro.acn-senha-jan { width:min(400px, 95vw); 
 .acn-senha-campo input { width:100%; min-width:0; box-sizing:border-box; }
 .acn-senha-rodape { justify-content:space-between; flex-direction:row-reverse; }
 .acn-right { display:flex; align-items:center; gap:2px; }
-.acn-notif { position:relative; display:flex; align-items:center; gap:6px; height:36px; padding:0 10px; border-radius:8px; color:#3b4856; cursor:pointer; user-select:none; font-size:13px; font-weight:500; }
-.acn-notif:hover { background:#eef1f4; color:#17212b; }
+.acn-notif { position:relative; display:flex; align-items:center; gap:6px; height:36px; padding:0 10px; border-radius:8px; color:#dbe6ea; cursor:pointer; user-select:none; font-size:13px; font-weight:500; }
+.acn-notif:hover { background:#ffffff1a; color:#fff; }
 .acn-notif-icone { display:flex; align-items:center; gap:6px; }
 .acn-notif-contador { min-width:18px; height:18px; padding:0 5px; border-radius:999px; font-size:11px; font-weight:700; line-height:18px; text-align:center; color:#fff; }
 .acn-notif-contador.tom-info    { background:#245fb8; }
@@ -278,6 +285,25 @@ html body .modal-box.acn-modal-cadastro.acn-senha-jan { width:min(400px, 95vw); 
 .acn-faixa-vercomo { background:#7c2d12; color:#fff; font-size:12px; font-weight:600; padding:6px 16px; display:flex; align-items:center; justify-content:center; gap:10px; flex-shrink:0; }
 .acn-faixa-vercomo button { background:#fff; color:#7c2d12; border:none; border-radius:6px; padding:3px 10px; font-weight:700; cursor:pointer; font-size:12px; }
 
+/* ── COR DE CADA SETOR ── 23/12/2026 (identidade visual, etapa 1): a mesma cor na faixa sob a barra do topo, no menu e na aba escolhida; verde, âmbar e vermelho ficam só para a situação */
+[data-cor] { --acn-cor:#475569; }
+[data-cor=comercial] { --acn-cor:#3b5bdb; }
+[data-cor=engenharia] { --acn-cor:#6d28d9; }
+[data-cor=pcp] { --acn-cor:#0e7490; }
+[data-cor=almoxarifado] { --acn-cor:#7a4a21; }
+[data-cor=adaptacao] { --acn-cor:#9d174d; }
+[data-cor=telecom] { --acn-cor:#4338ca; }
+.acn-app { --acn-tela:#475569; }
+.acn-app[data-cor] { --acn-tela:var(--acn-cor); }
+/* no escuro as mesmas cores, mais claras para aparecerem */
+body.dark [data-cor] { --acn-cor:#94a3b8; }
+body.dark [data-cor=comercial] { --acn-cor:#8ea2f5; }
+body.dark [data-cor=engenharia] { --acn-cor:#b794f6; }
+body.dark [data-cor=pcp] { --acn-cor:#4fc3dc; }
+body.dark [data-cor=almoxarifado] { --acn-cor:#d3a276; }
+body.dark [data-cor=adaptacao] { --acn-cor:#f08bb4; }
+body.dark [data-cor=telecom] { --acn-cor:#9d97f7; }
+
 /* ── MENU LATERAL ── */
 /* Etapa 14a (01/10/2026, pedido do usuário): o menu NÃO ocupa mais uma coluna da tela. Ele fica escondido e abre POR CIMA do conteúdo, abaixo do cabeçalho, pelo
    botão ao lado do logo; escolher uma tela fecha o menu. Era assim só no celular; agora vale para qualquer tela. Escondido, ele sai da ordem do Tab (visibility). */
@@ -289,16 +315,15 @@ html body .modal-box.acn-modal-cadastro.acn-senha-jan { width:min(400px, 95vw); 
 .acn-logo-topo { height:32px; width:auto; margin:0 4px 0 2px; display:block; flex-shrink:0; }
 /* o logo é um botão (leva à tela inicial): sem a cara de botão, só o cursor e o foco de teclado */
 .acn-logo-botao { display:flex; align-items:center; padding:0; border:none; background:transparent; cursor:pointer; flex-shrink:0; border-radius:6px; }
-.acn-logo-botao:focus-visible { outline:2px solid #0f766e; outline-offset:2px; }
+.acn-logo-botao:focus-visible { outline:2px solid #5ec9bd; outline-offset:2px; }
 /* Etapa 14b (02/10/2026): menu um pouco mais denso no computador (item de 32 para 30 px, título dos grupos 14/4 → 8/3 px, sem folga entre itens) para a lista, com o maior grupo aberto, caber sem rolar em notebook de tela 768; o celular tem os seus tamanhos no responsivo.css */
 .acn-nav-lista { flex:1; overflow-y:auto; padding:8px 8px 8px; display:flex; flex-direction:column; gap:0; }
 .sidebar-section { display:flex; align-items:center; justify-content:space-between; width:100%; padding:6px 10px 3px; border:none; background:none; font-size:11px; font-weight:600; letter-spacing:.05em; text-transform:uppercase; color:#8a96a3; cursor:pointer; text-align:left; }
 .sidebar-section:hover { color:#3b4856; }
 .sidebar-item { display:flex; align-items:center; gap:10px; width:100%; min-height:30px; padding:0 10px; border:none; background:none; border-radius:6px; font-size:13px; color:#3b4856; cursor:pointer; text-align:left; user-select:none; transition:background .1s, color .1s; white-space:nowrap; }
-.sidebar-item .sidebar-icone { color:#8a96a3; }
+.sidebar-item .sidebar-icone { color:var(--acn-cor, #8a96a3); }
 .sidebar-item:hover { background:#f3f5f7; color:#17212b; }
-.sidebar-item.active { background:#e3f2ef; color:#0a544e; font-weight:600; }
-.sidebar-item.active .sidebar-icone { color:#0e7068; }
+.sidebar-item.active { background:#eef1f4; color:#17212b; font-weight:600; box-shadow:inset 3px 0 0 var(--acn-cor); }
 .sidebar-rotulo { flex:1; min-width:0; overflow:hidden; text-overflow:ellipsis; }
 .sidebar-contador { margin-left:auto; min-width:18px; height:18px; padding:0 6px; border-radius:999px; background:#fcf1df; color:#9a5708; font-size:11px; font-weight:700; line-height:18px; text-align:center; }
 .sidebar-contador.alerta { background:var(--acn-bad-soft); color:var(--acn-bad); }
@@ -398,8 +423,8 @@ body.dark .acn-footer-setor strong { color:#7fd8cc !important; }
 /* ══════════════════════════════════════════════════════════════════
    MOBILE — tela estreita (< 700px)
    ══════════════════════════════════════════════════════════════════ */
-.acn-hamburger { position:relative; display:flex; align-items:center; justify-content:center; width:36px; height:36px; background:transparent; border:none; border-radius:8px; color:#3b4856; cursor:pointer; flex-shrink:0; }
-.acn-hamburger:hover { background:#eef1f4; }
+.acn-hamburger { position:relative; display:flex; align-items:center; justify-content:center; width:36px; height:36px; background:transparent; border:none; border-radius:8px; color:#dbe6ea; cursor:pointer; flex-shrink:0; }
+.acn-hamburger:hover { background:#ffffff1a; }
 /* soma dos avisos que ficam nos itens do menu (análises de Engenharia/Produção e compras esperando aprovação): com o menu fechado eles não aparecem, então vêm no botão */
 .acn-hamburger-aviso { position:absolute; top:-3px; right:-3px; min-width:16px; height:16px; padding:0 4px; border-radius:999px; background:#c2700f; color:#fff; font-size:10px; font-weight:700; line-height:16px; text-align:center; pointer-events:none; }
 
@@ -444,9 +469,10 @@ body.dark .acn-footer-setor strong { color:#7fd8cc !important; }
 body.dark { background:#0f172a !important; color:#cbd5e1 !important; overflow:hidden; color-scheme:dark; }
 body.dark .acn-app   { color-scheme:dark; background:#0f172a; color:#cbd5e1; }
 body.dark .acn-sidebar { background:#161d2e !important; border-color:#263045 !important; }
-body.dark .acn-header { background:#161d2e !important; border-color:#263045 !important; color:#cbd5e1 !important; }
+body.dark .acn-header { background:#14202a !important; border-bottom-color:var(--acn-tela) !important; color:#cbd5e1 !important; }
 body.dark .acn-trilha-aba { color:#e2e8f0 !important; }
 body.dark .acn-busca-campo { background:#0f172a !important; border-color:#334155 !important; }
+body.dark .acn-header .acn-busca-campo input::placeholder { color:#94a3b8; }
 body.dark .acn-busca-campo input { color:#e2e8f0 !important; background:transparent !important; }
 body.dark .acn-kbd { background:#1e293b !important; border-color:#334155 !important; color:#94a3b8 !important; }
 body.dark .acn-busca-resultados { background:#1e293b !important; border-color:#334155 !important; }
@@ -458,12 +484,10 @@ body.dark .acn-user-menu { background:#1e293b !important; border-color:#334155 !
 body.dark .acn-user-menu button { color:#cbd5e1 !important; }
 body.dark .acn-user-menu button:hover { background:#0f172a !important; }
 body.dark .acn-parceiro, body.dark .acn-user-menu .acn-user-menu-topo { border-color:#263045 !important; }
-body.dark .sidebar-item .sidebar-icone { color:#64748b; }
-body.dark .sidebar-item.active .sidebar-icone { color:#2dd4bf; }
 body.dark .sidebar-section { color:#7d8ea3 !important; }
 body.dark .sidebar-item { color:#7c8fa0 !important; }
-body.dark .sidebar-item:hover  { background:#0d2924 !important; color:#2dd4bf !important; }
-body.dark .sidebar-item.active { background:#0d2924 !important; color:#2dd4bf !important; border-left-color:#0d9488 !important; }
+body.dark .sidebar-item:hover  { background:#1e293b !important; color:#f1f5f9 !important; }
+body.dark .sidebar-item.active { background:#233044 !important; color:#f1f5f9 !important; }
 body.dark .acn-main { background:#0c1121 !important; color:#cbd5e1 !important; }
 body.dark .sec-card { background:#1e293b !important; border-color:#334155 !important; color:#cbd5e1 !important; }
 body.dark .sec-hdr  { background:#0f172a !important; border-color:#334155 !important; color:#94a3b8 !important; }
@@ -1425,7 +1449,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
   return (
     <>
       <style>{CSS}</style>
-      <div className="acn-app">
+      <div className="acn-app" data-cor={corDaTela(activeTab)}>
 
         {/* Overlay escuro no celular/tablet quando o menu está aberto */}
         <div
@@ -1459,7 +1483,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
                   {!collapsed && visibleItems.map(item => (
                     <button type="button"
                       key={item.id}
-                      className={`sidebar-item${activeTab === item.id ? ' active' : ''}`}
+                      className={`sidebar-item${activeTab === item.id ? ' active' : ''}`} data-cor={corDaTela(item.id)}
                       aria-current={activeTab === item.id ? 'page' : undefined}
                       onClick={() => { irParaTela(item.id); setSidebarOpen(false); }}>
                       <Icone path={ICONE_ABA[item.id] || mdiViewDashboardOutline} size={18} className="sidebar-icone" />

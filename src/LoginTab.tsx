@@ -70,10 +70,11 @@ export default function LoginTab() {
   // da marca), então o CSS novo dá o valor que a pessoa já via, e não o que estava escrito. Nenhuma consulta, gravação, regra ou texto mudou.
   return (
     <div className="acn-login">
+      <img className="acn-login-logo" src={import.meta.env.BASE_URL + 'logo.svg'} alt="ACN Sinal Verde" />
       <div className="acn-login-card">
 
         <div className="acn-login-cab">
-          <h1 className="acn-login-titulo">ACN <span>SINAL VERDE</span></h1>
+          <h1 className="acn-login-titulo">Entrar</h1>
           <p className="acn-login-sub">Sistema Operacional Unificado</p>
         </div>
 
