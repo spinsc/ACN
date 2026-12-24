@@ -5,6 +5,8 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Plano do Comercial (24/12/2026), publicado com o OK do Matheus pelo push que leva este commit** (`cea6a0c3`; conferir com `gh run list`): `PLANO_COMERCIAL.md`, análise de sete especialistas do caminho da venda até a OP, com quatro decisões do Matheus na seção 7. Só documento: nada no código, no banco nem nos dados.
+
 **Contas a receber, borderô de antecipação (24/12/2026): publicado com o OK do Matheus pelo push que leva este commit** (`91f40758`; conferir com `gh run list`). Botão **Borderôs** na aba Contas a receber: montar (contas reservadas), planilha para o banco, confirmar o crédito com o que caiu (custo dividido entre as contas), cancelar e desfazer. **Banco já aplicado** (migração `financeiro_receber_r3_bordero`: duas tabelas novas, uma coluna nula em `financeiro_receber` e as funções; nada de dado existente mexido; teste do banco 49 de 49, tudo desfeito, e a numeração voltou a BA-00001). Testes: regras 12 novas (868 no total), 33 de 33 defeitos plantados, navegador 91 de 91, manual com três fotos novas.
 
 Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verdes no commit `b4571919`). **Ninguém usou com dado real.**
@@ -27,6 +29,8 @@ Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verd
 
 ## 2. Em aberto / Pendências
 
+**Plano do Comercial (24/12), do Matheus:** decidir o que está em aberto (D5 a D11, seção 7); conferir as OPs com número da Detech gravadas como ACN (o plano só dá a contagem); levar as perguntas da seção 8 ao pessoal. Só se constrói o que ele mandar, a começar pela Onda 0.
+
 **Visual novo (24/12), do Matheus:** olhar no site e dizer o que ajustar. **Não conferido:** os testes de navegador das telas além de Contas a pagar, o modo escuro depois da etapa 2 e a medida final do Compras no celular.
 
 **Achado em 24/12, fora do PCP:** a 960 e 820 px de largura o topo do sistema corta o nome da tela ("PCI" no lugar de "PCP"). (A coluna "Ações" que cobria "Prazo" e "No PCP" no tablet em pé e o defeito do Comercial no servidor de desenvolvimento foram resolvidos em 24/12; o do Comercial foi publicado com o OK do Matheus (`241f7184`, pelo push que leva este commit).)
@@ -41,7 +45,7 @@ Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verd
 
 **Do Matheus (decidir ou testar), do que foi feito hoje:**
 
-- **7.4 (pergunta):** pode tirar a fila antiga da Engenharia ("Em Espera/Em Analise/Devolvida para Engenharia" e as janelas "Liberar BOM")? Conferido em 23/12: nenhuma OP está nesses status, o último registro de entrada neles é de 08/10/2026 e nenhum código nem função do banco os grava; **mas a Edição da OP do Admin (`OplEdicao.tsx`) ainda deixa escolhê-los à mão**, e a aba Análise também traz o acompanhamento do SAC veicular; **o Quadro da Engenharia (pedido da própria Engenharia em 11/12/2026) lista a OP esperando a Engenharia e abre essas janelas**, então a retirada muda também o Quadro. Retirar = ~600 linhas do `EngenhariaTab.tsx` mais as três etapas do Quadro da Engenharia, dos Relatórios, de `PausaDaOpRegras`, `OpsAfetadas`, `EtapasOp` e `CalculoDaEstrutura`. Detalhe no `PLANO_PCP.md`.
+- **7.4 (feito em 24/12, com o OK do Matheus):** a fila antiga de OPs saiu da Engenharia e do Quadro. **Commitado, aguardando o OK para publicar.** Detalhe no `PLANO_PCP.md`.
 - **Olhar no site (publicado em 23/12):** a triagem do PCP com uma OP marcada "Necessita serviço de terceiro" sem pedido (5.5); mudar uma estrutura como PCP e ver a Menção da Engenharia chegar (D12); marcar duas pendências da mesma OP em telas diferentes (0.6); Relatórios › Carga do PCP (6.4); a triagem com o chip "O que voltou" (4.4) e uma compra de OP chegando na Logística (4.5, a Menção "Pendência pronta para liberar").
 - **Escolhas minhas a confirmar (estão no `PLANO_PCP.md` e no `CLAUDE.md`):** 5.5 em **âmbar** (41 das 53 OPs nessa situação estavam em "Em Espera PCP"); D12: "é do PCP" = perfil com PCP no nome, aviso ao perfil Engenharia (sem ninguém, a quem tem a aba), espera de 45 s; 0.6: quem marcou primeiro vale; 6.4: semana de segunda a domingo, semana em curso fora da média, unidades = a quantidade da OP.
 - **Não feito, de propósito:** 5.4 (função de liberar do banco: só se a medição pedir, 2027), 6.5 (prazo de referência para o Comercial: só se pedirem, depois da 6.2), capacidade da 6.4 (precisa de BOX e equipes declarados pela Produção), `liberarOps` único e a divisão do resto do `PCPTab` (7.3: as seis liberações diferem no que acontece em volta), `StatusDaOp.ts` e a chave da linha da BOM (7.2). Também dependem do Matheus: a causa por categoria das devoluções, a amostra da "BOM dobrada" e o checklist de saída (CQ).
@@ -71,7 +75,7 @@ Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verd
 0. **Fiscal/emissor:** as telas e o banco já estão no ar (push de 24/12). Quando a conta do emissor existir: criar os segredos, publicar as duas funções, ligar UMA empresa em teste e mandar o corpo de exemplo da documentação do emissor pela tela Emissão de teste (é o primeiro contato real: o contrato de resposta do emissor foi montado pela documentação pública, ainda não foi visto de verdade). A seguir, com as respostas da Audicon, montar o corpo a partir de uma OP (próxima fatia da F3).
 1. O que as sessões commitaram está publicado (push de 24/12). Se `gh run list --branch main --limit 3` mostrar Deploy ou Verificação **vermelhos**, ver o erro com `gh run view <id> --log-failed` antes de qualquer coisa; a próxima publicação continua precisando do OK do Matheus (regra 2).
 2. Se alguém reclamar de lentidão ou de tela quebrada depois do push, rodar o `/saude-banco` (parte B).
-3. Perguntar ao Matheus o 7.4 (acima). Se ele disser sim: abrir o `EngenhariaTab.tsx` (fila, `modalBom`, `modalBomLote`, `iniciarLote`, `liberarBomLote`) e as listas de etapas citadas no plano; retirar numa leva só, com `npm run conferir`, o build e `teste_engenharia_quadro.cjs`.
+3. **7.4:** pedir o OK do Matheus e publicar o commit da retirada da fila antiga (`git fetch`, juntar o `origin/main`, `git push origin HEAD:main`).
 4. PCP: o que sobra do plano só entra com pedido (5.4, 6.5, capacidade da 6.4). Almoxarifado, Financeiro e o resto: pela ordem dos planos (`PLANO_ALMOXARIFADO.md`, `MODULO_FISCAL/`).
 5. Limpar o worktree quando o Matheus confirmar que não há mais o que fazer nele: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
 

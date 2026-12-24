@@ -540,20 +540,6 @@ html body.dark [data-acn-escuro-texto]:not(#acn) { color: var(--acn-escuro-texto
 body.dark .sidebar-section { color: #7d8ea3 !important; }
 body.dark .acn-label, body.dark .form-group label, body.dark .acn-empty, body.dark .acn-trilha-secao { color: #94a3b8 !important; }
 
-/* ── Engenharia: informações comerciais da OPL logo abaixo da linha ─────────── */
-html body:is(.dark, :not(.dark)) .acn-main:not(.acn-main-tv) table tr.acn-eng-linha > td { border-bottom-color: transparent !important; }
-html body .acn-main:not(.acn-main-tv) table tr.acn-eng-info > td { padding-top: 0 !important; padding-bottom: 10px !important; }
-.acn-eng-fatos { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 16px; font-size: 12px; color: var(--acn-text); }
-.acn-eng-fatos > span { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; }
-.acn-eng-fatos > span > b { font-size: 11px; font-weight: 500; color: var(--acn-neutral); text-transform: uppercase; letter-spacing: .04em; }
-.acn-eng-fatos strong { font-weight: 600; color: var(--acn-ink); }
-.acn-eng-texto { margin-top: 4px; max-width: 120ch; font-size: 12px; color: var(--acn-text); white-space: pre-wrap; overflow-wrap: anywhere; }
-.acn-eng-texto > b { font-weight: 600; color: var(--acn-ink); }
-.acn-eng-texto.fechado { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.acn-eng-texto.acn-eng-atencao, .acn-eng-texto.acn-eng-atencao > b { color: var(--acn-bad); }
-.acn-eng-prazo { font-weight: 600; color: var(--acn-ink); font-variant-numeric: tabular-nums; }
-.acn-eng-prazo.perto { color: var(--acn-warn); }
-.acn-eng-prazo.atrasado { color: var(--acn-bad); }
 /* ── Equipe da OP (quem trabalhou na adaptação e na serralheria) — EquipeDaOp.tsx, 30/09/2026 ── */
 .acn-equipe-titulo { margin: 16px 0 2px; font-size: 11px; font-weight: 700; letter-spacing: .4px; text-transform: uppercase; color: var(--acn-ink); }
 .acn-equipe-ajuda { margin: 0 0 6px; font-size: 11px; color: var(--acn-muted); }
@@ -1447,7 +1433,6 @@ html body .acn-alm-serial-sem .acn-input.falta { border-color: var(--acn-bad); b
 .acn-eng-veic { min-width: 100px; font-size: 12px; }
 .acn-eng-tipo { min-width: 100px; overflow-wrap: anywhere; }
 .acn-eng-celula-acoes { min-width: 150px; }
-.acn-eng-revisao { margin-left: 4px; font-size: 10px; font-weight: 700; }
 /* a linha de envio direto: lateral e fundo âmbar, como a linha parada há mais de 48 h é vermelha */
 table tr.acn-linha-envio > td:first-child { box-shadow: inset 3px 0 0 var(--acn-warn); }
 html body:not(.dark) .acn-main table.acn-tabela tr.acn-linha-envio > td { background: var(--acn-warn-soft) !important; }

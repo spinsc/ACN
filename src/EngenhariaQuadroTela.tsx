@@ -1,7 +1,7 @@
 // O QUADRO DA ENGENHARIA (aba Engenharia › Quadro, 11/12/2026): tudo o que a Engenharia tem para fazer num lugar só, em três visões (Quadro, Agenda por pessoa e Lista), no molde de Serviços de
 // terceiros. Pedido da Engenharia: "tem muita coisa atropelando os prazos já definidos; a ideia é visualizar para planejar melhor o tempo".
 // Esta tela desenha e chama: as regras estão em EngenhariaQuadro.ts, a leitura em EngenhariaQuadroDados.ts e as gravações de arrastar em EngenhariaQuadroAcoes.ts.
-// Abrir um item usa o endereço do próprio item (projeto e tarefa: `#/engenharia/projeto|tarefa/<código>`; demanda e OP abrem por cima de qualquer tela), nunca uma janela nova daqui.
+// Abrir um item usa o endereço do próprio item (projeto e tarefa: `#/engenharia/projeto|tarefa/<código>`; a demanda abre por cima de qualquer tela), nunca uma janela nova daqui.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mdiAccountOutline, mdiCalendarOutline, mdiChevronLeft, mdiChevronRight, mdiMagnify, mdiOpenInNew, mdiRefresh } from '@mdi/js';
 import Icone from './Icone';
@@ -13,7 +13,6 @@ import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { irParaEndereco } from './EnderecoDoNavegador';
 import { montarEnderecoDoRegistroDaTela } from './Rotas';
 import { abrirDemandaPeloEndereco } from './DemandaNoEndereco';
-import { abrirOpPeloEndereco } from './OpNoEndereco';
 import { ehGerenteDev, papeisExigidos } from './DesenvolvimentoModelo';
 import { indiceDaEtapaAtiva, NOMES_DAS_ETAPAS } from './DesenvolvimentoQuadro';
 import { DIAS_DA_SEMANA, janelaDaAgenda, andarNaAgenda, rotuloDaJanela, diaDeOutroMes } from './TerceirosAgenda';
@@ -26,31 +25,26 @@ import type { FiltrosEng, FocoEng, ItemEng, SituacaoEng, TipoEng } from './Engen
 import { lerQuadroDaEngenharia } from './EngenhariaQuadroDados';
 import { executarAcao, iniciarEtapaDoProjeto } from './EngenhariaQuadroAcoes';
 import type { DemandaDev } from './DesenvolvimentoDominio';
-import type { Opl } from './OpTipo';
 import type { UsuarioLogado } from './UsuarioLogado';
 import './terceiros.css';   // colunas, cartões e a Agenda reaproveitam as classes acn-terc-* (o mesmo desenho do quadro de Serviços de terceiros)
 import './engenhariaquadro.css';
 
 const VISOES = ['quadro', 'agenda', 'lista'] as const;
-const TIPOS_VALIDOS = ['todos', 'projeto', 'tarefa', 'demanda', 'op'];
+const TIPOS_VALIDOS = ['todos', 'projeto', 'tarefa', 'demanda'];
 const FOCOS_VALIDOS = FOCOS_ENG.map(f => f.id as string);
-const FAMILIA_DO_TIPO: Record<TipoEng, 'marca' | 'info' | 'neutro' | 'atencao'> = { projeto: 'marca', tarefa: 'info', demanda: 'neutro', op: 'atencao' };
+const FAMILIA_DO_TIPO: Record<TipoEng, 'marca' | 'info' | 'neutro' | 'atencao'> = { projeto: 'marca', tarefa: 'info', demanda: 'neutro' };
 const diaCurto = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const plural = (n: number, s: string, p: string) => `${n} ${n === 1 ? s : p}`;
 
 type Props = {
   currentUser: UsuarioLogado;
-  /** A OP só anda pela aba Análise: arrastar abre a janela de iniciar a análise ou a de liberar a BOM, que moram lá. */
-  aoIniciarAnaliseOp?: (op: Opl) => void;
-  aoLiberarBomOp?: (op: Opl) => void;
 };
 
 /** Abre o item pelo endereço dele. */
 function abrirItem(it: ItemEng) {
   if (it.tipo === 'projeto') irParaEndereco(montarEnderecoDoRegistroDaTela('engenharia', 'projeto', it.id));
   else if (it.tipo === 'tarefa') irParaEndereco(montarEnderecoDoRegistroDaTela('engenharia', 'tarefa', it.id));
-  else if (it.tipo === 'demanda') abrirDemandaPeloEndereco(it.id);
-  else if (it.op) abrirOpPeloEndereco(it.op);
+  else abrirDemandaPeloEndereco(it.id);
 }
 
 // ═══ o cartão ═════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -68,7 +62,7 @@ function CartaoEng({ it, hoje, aoAbrir, aoComecar, aoTerminar }: { it: ItemEng; 
       onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) aoAbrir(it); }}>
       <div className="acn-eq-card-topo">
         <Selo familia={FAMILIA_DO_TIPO[it.tipo]} ponto={false}>{ROTULO_DO_TIPO[it.tipo]}</Selo>
-        {it.op && it.tipo !== 'op' && <Tag title="OP ligada">OP {it.op}</Tag>}
+        {it.op && <Tag title="OP ligada">OP {it.op}</Tag>}
       </div>
       <strong className="acn-eq-titulo" title={it.titulo}>{it.titulo}</strong>
       {it.detalhe && <span className="acn-eq-detalhe">{it.detalhe}</span>}
@@ -232,7 +226,7 @@ function AgendaEng({ itens, hoje, aoAbrir }: { itens: ItemEng[]; hoje: string; a
 }
 
 // ═══ a tela ══════════════════════════════════════════════════════════════════════════════════════════════════════
-export default function EngenhariaQuadroTela({ currentUser, aoIniciarAnaliseOp, aoLiberarBomOp }: Props) {
+export default function EngenhariaQuadroTela({ currentUser }: Props) {
   const [visao, setVisao] = useFiltroNoEndereco({ tela: 'engenharia', aba: 'quadro', chave: 'visao', padrao: 'quadro', validar: v => (VISOES as readonly string[]).includes(v) });
   const [tipo, setTipo] = useFiltroNoEndereco({ tela: 'engenharia', aba: 'quadro', chave: 'tipo', padrao: 'todos', validar: v => TIPOS_VALIDOS.includes(v) });
   const [foco, setFoco] = useFiltroNoEndereco({ tela: 'engenharia', aba: 'quadro', chave: 'foco', padrao: 'todos', validar: v => FOCOS_VALIDOS.includes(v) });
@@ -274,9 +268,7 @@ export default function EngenhariaQuadroTela({ currentUser, aoIniciarAnaliseOp, 
     if (!passo) return;
     if (passo.tipo === 'abre') {
       setAviso({ tom: 'info', texto: passo.aviso });
-      if (passo.janela === 'analise_op' && aoIniciarAnaliseOp) aoIniciarAnaliseOp(it.bruto as Opl);
-      else if (passo.janela === 'liberar_bom' && aoLiberarBomOp) aoLiberarBomOp(it.bruto as Opl);
-      else abrir(it);
+      abrir(it);
       return;
     }
     if (passo.acao === 'iniciar_etapa') { setIniciandoEtapa(it); return; }

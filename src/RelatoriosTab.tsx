@@ -316,8 +316,8 @@ function RelOplsGeral() {
   const [carregando, setCarregando] = useState(false);
 
   const GRUPOS: Record<string, string[]> = {
-    'Em Andamento': ['Em Espera PCP','Em Analise Engenharia','Aguardando Almox','Kit OK - Pronto para Producao','Aguardando Inicio Producao','Em Producao'],
-    'Paradas': ['Devolvida para Engenharia','Devolvida Comercial','Retrabalho'],
+    'Em Andamento': ['Em Espera PCP','Aguardando Almox','Kit OK - Pronto para Producao','Aguardando Inicio Producao','Em Producao'],
+    'Paradas': ['Devolvida Comercial','Retrabalho'],
     'Finalizadas': [STATUS_AGUARDANDO_LIBERACAO_COMERCIAL,'Aguarda Emissao NF','Faturado e Disponivel para Entrega','Faturado'],
   };
 
@@ -476,7 +476,6 @@ function RelOplsPorSetor() {
   const [ops, setOps] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(false);
   const SETORES_STATUS: Record<string, string[]> = {
-    'Engenharia':     ['Em Espera Engenharia','Em Analise Engenharia','Devolvida para Engenharia'],
     'PCP/Almox':      ['Em Espera PCP','Aguardando Almox','Kit OK - Aguardando PCP','Devolvida PCP'],
     'Produção':       ['Aguardando Inicio Producao','Em Producao','Retrabalho'],
     'Comercial/Fiscal':[STATUS_AGUARDANDO_LIBERACAO_COMERCIAL,'Aguarda Emissao NF','Faturado e Disponivel para Entrega','Devolvida Comercial'],
@@ -566,7 +565,6 @@ function RelOplsAtrasadas() {
 
   const agora = new Date();
   const SETORES_STATUS = {
-    'Engenharia':['Em Espera Engenharia','Em Analise Engenharia','Devolvida para Engenharia'],
     'PCP/Almox':['Em Espera PCP','Aguardando Almox','Kit OK - Aguardando PCP'],
     'Produção':['Aguardando Inicio Producao','Em Producao','Retrabalho'],
     'Comercial':[STATUS_AGUARDANDO_LIBERACAO_COMERCIAL,'Aguarda Emissao NF','Devolvida Comercial'],
@@ -812,7 +810,7 @@ function RelOplsParadas() {
   const [ops, setOps] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(false);
 
-  const STATUS_PARADA = ['Devolvida para Engenharia','Devolvida PCP','Devolvida Comercial','Retrabalho','Aguardando Agendamento Manutenção'];
+  const STATUS_PARADA = ['Devolvida PCP','Devolvida Comercial','Retrabalho','Aguardando Agendamento Manutenção'];
 
   const buscar = async () => {
     setCarregando(true);

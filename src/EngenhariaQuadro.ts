@@ -3,10 +3,10 @@
 // engenharia; tem muita coisa atropelando os prazos já definidos; a ideia é visualizar para planejar melhor o tempo".
 //
 // Decidido com o Matheus em 11/12/2026:
-//  - entram os PROJETOS do Desenvolvimento (com a etapa que está valendo), as TAREFAS de Horas/Tarefas, as DEMANDAS gerais enviadas à Engenharia e as OPs esperando a Engenharia (liberação de BOM);
+//  - entram os PROJETOS do Desenvolvimento (com a etapa que está valendo), as TAREFAS de Horas/Tarefas e as DEMANDAS gerais enviadas à Engenharia (as OPs esperando a Engenharia saíram em 24/12/2026, com a fila antiga);
 //  - as colunas são pela SITUAÇÃO (A fazer, Em andamento, Pausada ou aguardando, Concluída); o prazo é selo no cartão e a Agenda mostra as datas, por pessoa;
 //  - ARRASTAR GRAVA a situação onde a regra do item deixa (tarefa e demanda simples: iniciar, pausar, retomar, concluir; projeto: iniciar a etapa atual, e pausar e retomar para quem é gerente);
-//    o que não se faz arrastando (concluir uma etapa, que pede a porta de decisão; liberar a BOM, que pede a lista de material; a demanda com etapas) ABRE o item e diz o porquê;
+//    o que não se faz arrastando (concluir uma etapa, que pede a porta de decisão; a demanda com etapas) ABRE o item e diz o porquê;
 //  - a tarefa ganhou o campo Prazo, opcional (`engenharia_horas_tarefas.prazo`).
 //
 // Tudo aqui é regra pura: nada lê nem grava o banco, e nada depende de tela. Datas de dia são texto AAAA-MM-DD (nunca `new Date(texto)` para o dia: a meia-noite de Londres é o dia anterior aqui).
@@ -17,7 +17,7 @@ import { colunaDaDemanda, ehPedidoDoPcp, estaCancelada, estaFinalizada, indiceDa
 import { esperaBloqueia, dadosDoEntregavel } from './DesenvolvimentoModelo';
 import { situacaoDoRelogio } from './HorarioDemanda';
 
-export type TipoEng = 'projeto' | 'tarefa' | 'demanda' | 'op';
+export type TipoEng = 'projeto' | 'tarefa' | 'demanda';
 export type SituacaoEng = 'a_fazer' | 'andamento' | 'pausada' | 'concluida';
 export type FamiliaSelo = 'erro' | 'atencao' | 'info' | 'ok' | 'neutro';
 export type SeloEng = { chave: string; familia: FamiliaSelo; texto: string; dica: string };
@@ -46,12 +46,11 @@ export const TIPOS_ENG: { id: TipoEng; rotulo: string; plural: string }[] = [
   { id: 'projeto', rotulo: 'Projeto', plural: 'Projetos do Desenvolvimento' },
   { id: 'tarefa', rotulo: 'Tarefa', plural: 'Tarefas (Horas/Tarefas)' },
   { id: 'demanda', rotulo: 'Demanda', plural: 'Demandas gerais' },
-  { id: 'op', rotulo: 'OP', plural: 'OPs esperando a Engenharia' },
 ];
-export const ROTULO_DO_TIPO: Record<TipoEng, string> = { projeto: 'Projeto', tarefa: 'Tarefa', demanda: 'Demanda', op: 'OP · BOM' };
+export const ROTULO_DO_TIPO: Record<TipoEng, string> = { projeto: 'Projeto', tarefa: 'Tarefa', demanda: 'Demanda' };
 
 export const COLUNAS_ENG: { id: SituacaoEng; rotulo: string; ajuda: string; vazia: string }[] = [
-  { id: 'a_fazer', rotulo: 'A fazer', ajuda: 'Ainda não começou: tarefa não iniciada, demanda pendente, projeto com a etapa ainda por iniciar, OP esperando a análise.', vazia: 'Nada esperando para começar.' },
+  { id: 'a_fazer', rotulo: 'A fazer', ajuda: 'Ainda não começou: tarefa não iniciada, demanda pendente, projeto com a etapa ainda por iniciar, ', vazia: 'Nada esperando para começar.' },
   { id: 'andamento', rotulo: 'Em andamento', ajuda: 'Alguém está trabalhando agora.', vazia: 'Nada em andamento.' },
   { id: 'pausada', rotulo: 'Pausada ou aguardando', ajuda: 'Começou e está parada: pausa (também a automática das 17:48), espera de material ou de decisão.', vazia: 'Nada parado.' },
   { id: 'concluida', rotulo: 'Concluída', ajuda: 'Terminadas nos últimos 30 dias.', vazia: 'Nada concluído nos últimos 30 dias.' },
@@ -189,19 +188,6 @@ export function prazoDoProjeto(d: DemandaDev): string | null {
   return p ? String(p) : null;
 }
 
-/** OP esperando a Engenharia (liberação da BOM). */
-export function itemDaOp(o: Linha): ItemEng {
-  const andamento = o.status_geral === 'Em Analise Engenharia';
-  return {
-    chave: 'op:' + o.id, tipo: 'op', id: String(o.id), titulo: `OP ${o.opl || '—'}${o.cliente_nome ? ' — ' + o.cliente_nome : ''}`,
-    detalhe: `Liberação da BOM · ${o.status_geral === 'Devolvida para Engenharia' ? 'devolvida pelo PCP' : andamento ? 'em análise' : 'esperando a análise'}`,
-    situacao: andamento ? 'andamento' : 'a_fazer', porQuePausada: null,
-    responsavel: String(o.responsavel_engenharia || '').trim() || null,
-    prazo: null, rotuloDoPrazo: 'Prazo', op: String(o.opl || '').trim() || null,
-    concluidaEm: null, mexidaEm: o.updated_at || o.atualizado_em || o.created_at || null, temEtapas: false, selosExtras: [], bruto: o,
-  };
-}
-
 /** Projetos cancelados não entram no quadro (a lista deles fica no Desenvolvimento). */
 export const projetoEntraNoQuadro = (d: DemandaDev) => !estaCancelada(d);
 
@@ -215,10 +201,10 @@ export function selosDoItem(it: ItemEng, hoje: string): SeloEng[] {
       if (dias < 0) r.push({ chave: 'atrasada', familia: 'erro', texto: `Atrasada ${plural(-dias, 'dia', 'dias')}`, dica: `${it.rotuloDoPrazo}: ${dataBR(it.prazo)}, já passou.` });
       else if (dias === 0) r.push({ chave: 'hoje', familia: 'erro', texto: 'Vence hoje', dica: `${it.rotuloDoPrazo}: hoje.` });
       else if (dias <= DIAS_DE_AVISO_DO_PRAZO) r.push({ chave: 'vence', familia: 'atencao', texto: dias === 1 ? 'Vence amanhã' : `Vence em ${dias} dias`, dica: `${it.rotuloDoPrazo}: ${dataBR(it.prazo)}.` });
-    } else if (it.tipo !== 'op') {
+    } else {
       r.push({ chave: 'semprazo', familia: 'neutro', texto: 'Sem prazo', dica: it.tipo === 'tarefa' ? 'A tarefa não tem prazo: defina em Horas/Tarefas (menu ⋯ da tarefa) para ela entrar na Agenda.' : 'Sem prazo definido: não entra na Agenda.' });
     }
-    if (!it.responsavel && it.tipo !== 'op') r.push({ chave: 'semresp', familia: 'atencao', texto: 'Sem responsável', dica: 'Ninguém foi designado.' });
+    if (!it.responsavel) r.push({ chave: 'semresp', familia: 'atencao', texto: 'Sem responsável', dica: 'Ninguém foi designado.' });
   }
   return [...r, ...it.selosExtras];
 }
@@ -283,8 +269,8 @@ export function resumoDoQuadro(itens: ItemEng[], hoje: string) {
     atrasados: comPrazo.filter(i => diasEntre(hoje, i.prazo!) < 0).length,
     hoje: comPrazo.filter(i => diasEntre(hoje, i.prazo!) === 0).length,
     semana: comPrazo.filter(i => { const d = diasEntre(hoje, i.prazo!); return d >= 0 && d <= 7; }).length,
-    semPrazo: abertos.filter(i => !i.prazo && i.tipo !== 'op').length,
-    semResponsavel: abertos.filter(i => !i.responsavel && i.tipo !== 'op').length,
+    semPrazo: abertos.filter(i => !i.prazo).length,
+    semResponsavel: abertos.filter(i => !i.responsavel).length,
   };
 }
 
@@ -305,7 +291,7 @@ export const ITENS_NO_MESMO_DIA = 3;
  * para mostrar a carga. Dia com 3 ou mais prazos da mesma pessoa = sobrecarga (a pergunta da Engenharia: "o que está atropelando").
  */
 export function linhasDaAgenda(itens: ItemEng[], dias: string[], hoje: string): LinhaDaAgendaEng[] {
-  const abertos = itens.filter(i => i.situacao !== 'concluida' && i.tipo !== 'op');
+  const abertos = itens.filter(i => i.situacao !== 'concluida');
   const porPessoa = new Map<string, ItemEng[]>();
   for (const i of abertos) {
     const k = i.responsavel ? tirarAcento(i.responsavel) : '__sem__';
@@ -333,7 +319,7 @@ export function linhasDaAgenda(itens: ItemEng[], dias: string[], hoje: string): 
 export type AcaoDoPasso = 'iniciar' | 'pausar' | 'retomar' | 'concluir' | 'iniciar_etapa' | 'pausar_projeto' | 'retomar_projeto';
 export type Passo =
   | { tipo: 'grava'; acao: AcaoDoPasso }
-  | { tipo: 'abre'; aviso: string; janela?: 'analise_op' | 'liberar_bom' };
+  | { tipo: 'abre'; aviso: string };
 
 /** Pode começar a arrastar? A concluída não anda pelo quadro (reabrir é dentro do item). */
 export const podeArrastarItem = (it: ItemEng) => it.situacao !== 'concluida';
@@ -346,7 +332,7 @@ export function passoAte(it: ItemEng, destino: SituacaoEng, gerente: boolean): P
   const de = it.situacao;
   if (de === destino) return null;
   const nome = `“${it.titulo}”`;
-  const abre = (frase: string, janela?: 'analise_op' | 'liberar_bom'): Passo => ({ tipo: 'abre', aviso: `Abri ${nome}. ${frase}`, ...(janela ? { janela } : {}) });
+  const abre = (frase: string): Passo => ({ tipo: 'abre', aviso: `Abri ${nome}. ${frase}` });
   if (de === 'concluida') return abre('Item concluído não volta pelo quadro: reabrir é dentro dele.');
 
   if (it.tipo === 'tarefa') {
@@ -362,12 +348,6 @@ export function passoAte(it: ItemEng, destino: SituacaoEng, gerente: boolean): P
     if (destino === 'andamento') return { tipo: 'grava', acao: de === 'pausada' ? 'retomar' : 'iniciar' };
     if (destino === 'pausada') return de === 'andamento' ? { tipo: 'grava', acao: 'pausar' } : abre('Demanda pendente não se pausa: inicie antes.');
     return { tipo: 'grava', acao: 'concluir' };
-  }
-
-  if (it.tipo === 'op') {
-    if (destino === 'andamento' && de === 'a_fazer') return abre('Escolha o responsável para iniciar a análise.', 'analise_op');
-    if (destino === 'concluida') return abre('A BOM se libera com a lista de material: confira e libere na janela.', 'liberar_bom');
-    return abre('A OP anda pela aba Análise.');
   }
 
   // projeto do Desenvolvimento
