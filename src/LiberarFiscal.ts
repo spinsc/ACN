@@ -16,7 +16,7 @@ import { opPedeRespostaDoFrete } from './FreteCobrado.ts';
 
 /** Os campos que a janela lê e corrige (fora o dinheiro, que mora em `oples_valores`). */
 export const CAMPOS_DA_CONFERENCIA = [
-  'cliente_nome', 'cliente_documento', 'razao_social_faturamento', 'cnpj_faturamento',
+  'cliente_id', 'cliente_nome', 'cliente_documento', 'razao_social_faturamento', 'cnpj_faturamento',
   'faturamento_empresa', 'faturamento_empresa_servico',
   'destino_cep', 'destino_cidade', 'destino_uf', 'destino_logradouro', 'destino_numero', 'destino_bairro', 'destino_complemento',
   'somar_frete', 'obs_fiscal',
@@ -71,7 +71,7 @@ export function mudancasDaConferencia(op: OpDaConferencia, f: FormDaConferencia)
 
 /** Os nomes dos campos mudados, para o histórico da OP (sem valores: o histórico é lido por quem não vê valores). */
 export const ROTULO_DO_CAMPO: Record<CampoDaConferencia, string> = {
-  cliente_nome: 'cliente', cliente_documento: 'CPF/CNPJ do cliente', razao_social_faturamento: 'razão social da nota', cnpj_faturamento: 'CPF/CNPJ da nota',
+  cliente_id: 'ligação com o cadastro', cliente_nome: 'cliente', cliente_documento: 'CPF/CNPJ do cliente', razao_social_faturamento: 'razão social da nota', cnpj_faturamento: 'CPF/CNPJ da nota',
   faturamento_empresa: 'empresa que fatura', faturamento_empresa_servico: 'empresa da NFS-e',
   destino_cep: 'CEP', destino_cidade: 'cidade', destino_uf: 'UF', destino_logradouro: 'rua', destino_numero: 'número', destino_bairro: 'bairro', destino_complemento: 'complemento',
   somar_frete: 'somar o frete', obs_fiscal: 'recado ao Fiscal',

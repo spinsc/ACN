@@ -5,7 +5,7 @@
 // certo, e é ele que a Logística vê na tela de cotação de frete. Antes a OP só guardava CEP, cidade e UF, e a embalagem do Almoxarifado era quem
 // tentava completar. Com FOB (o cliente paga e busca/contrata o frete) não há cotação, então nada disto é exigido.
 //
-// Fica num arquivo só para a criação da OP, a edição, a OP criada sozinha (OpObrigatorios), a embalagem e a cotação não dizerem coisas diferentes.
+// Fica num arquivo só para a criação da OP, a edição, o reenvio (OpObrigatorios), a embalagem e a cotação não dizerem coisas diferentes.
 // ─────────────────────────────────────────────────────────────────────────────
 import { fluxoEfetivo } from './FluxoEntrega';
 import { telefoneComFormatoValido } from './Telefone';

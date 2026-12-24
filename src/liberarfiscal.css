@@ -33,3 +33,7 @@ html body .modal-box.acn-modal-cadastro.acn-lfi-jan { width: min(920px, 96vw); m
 .acn-frc-faturar { font-size: 12px; margin-top: 2px; }
 .acn-frc-ajuda { color: var(--acn-muted); font-size: 12px; line-height: 1.45; }
 html body.dark .acn-lfi-op { background: #1e293b; }
+
+/* Liberar Fiscal, Onda 2: usar o cliente em todas as OPs da venda */
+html body .acn-lfi-venda { display: flex; gap: 8px; align-items: flex-start; margin-top: 8px; font-size: 13px; line-height: 1.4; cursor: pointer; }
+html body .acn-lfi-venda input { flex: 0 0 auto; margin-top: 2px; }

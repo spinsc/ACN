@@ -5,7 +5,7 @@
 // e tudo isso se liga pelo item do cadastro (`item_id`, que tem código) ou pelo produto/kit (`produto_id`, que também tem código). Linha só com o nome digitado deixava a
 // OP sem perguntas do carro e sem BOM sugerida, e ninguém via o motivo.
 //
-// Regra: ao GERAR a OP (Nova OP, OP criada sozinha em Empenhado, reenvio ao PCP) toda linha vendida precisa estar ligada a um item com código. Antes de recusar, o nome
+// Regra: ao GERAR a OP (Nova OP e reenvio ao PCP) toda linha vendida precisa estar ligada a um item com código. Antes de recusar, o nome
 // da linha é procurado no cadastro (um único item ativo com aquele nome vale, a mesma conta de `completarItensPeloNome`); o que sobra sem código é o que o comercial
 // precisa apontar. OP que já existe NÃO é mexida: a conferência só olha o que está sendo gerado ou reenviado.
 // ─────────────────────────────────────────────────────────────────────────────

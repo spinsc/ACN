@@ -1,7 +1,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 // O COMERCIAL RESPONDE AS PERGUNTAS SOBRE O CARRO NA OP, ANTES DE ELA IR AO PCP (pedido do usuário em 03/12/2026)
 //
-// A OP criada sozinha quando o card entra em Empenhado nasce sem veículo e sem respostas (o card não os guarda). Antes, a pergunta só era respondida pelo PCP na conferência da BOM,
+// A OP que o sistema criava sozinho (até 24/12/2026) nascia sem veículo e sem respostas, e a devolvida pode estar assim. Antes, a pergunta só era respondida pelo PCP na conferência da BOM,
 // e o Comercial, que é quem está com o cliente e sabe a resposta, não tinha onde responder. Esta peça fica na janela "Editar OP" do Comercial e diz em que pé está:
 //   • sem veículo do catálogo: não há o que perguntar ainda (o material depende do carro): manda escolher o veículo acima e salvar;
 //   • com veículo: mostra quantas perguntas faltam e abre a MESMA tela de respostas que o PCP e o dossiê usam (RespostasEmLote), que grava em `op_configuracao_respostas`.
