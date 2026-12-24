@@ -14,7 +14,7 @@ import { FLUXOS, soEnvio, terminaEmEnvio, STATUS_AGUARDANDO_LIBERACAO_COMERCIAL,
 import { ehAdminOuGerente } from './utils/permissoes';
 import { ORIGENS } from './OrigemVenda';
 import { ColaboradorSelect } from './ColaboradorSelect';
-import { TIPOS_SERVICO_TERCEIRO } from './NovaOpOsModal';
+import { TIPOS_SERVICO_TERCEIRO } from './TiposDeServicoDaVenda';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao } from './Interface';
 import { PerguntasDaOpComercial } from './PerguntasDaOpComercial';

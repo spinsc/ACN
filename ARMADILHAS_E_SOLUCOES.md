@@ -1,6 +1,16 @@
 # ARMADILHAS E SOLUÇÕES — o diário de cicatrizes do ACN Sinal Verde
 
-Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** Entrada nova só para bug **não trivial** que apareceu e foi corrigido (a skill `encerrar-sessao` pede isso ao fim da sessão). Formato fixo: `### [24/12/2026] Roteiro de fotos de manual guardado fora do projeto se perde
+Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** Entrada nova só para bug **não trivial** que apareceu e foi corrigido (a skill `encerrar-sessao` pede isso ao fim da sessão). Formato fixo: `### [dia/mês/ano] Título curto`, depois **Sintoma**, **Causa Raiz** e **Regra de Prevenção**. A mais nova fica em cima. Só fato conferido: o que não foi testado diz que não foi.
+
+### [24/12/2026] Constante usada ao carregar o arquivo, dentro de um ciclo de importação, só quebra no computador local
+
+**Sintoma:** abrir o Comercial direto pelo endereço no servidor de desenvolvimento mostrava "Cannot access 'TIPOS_SERVICO_TERCEIRO' before initialization"; no site publicado abria normal. Dois testes de tela do PCP falhavam sempre nesse ponto.
+
+**Causa Raiz:** `OplEdicao.tsx` importava a lista de `NovaOpOsModal.tsx` e a usava já ao carregar (numa lista de campos fora de qualquer função), e as telas se importam em círculo. No desenvolvimento os arquivos carregam um a um e a lista ainda não existia; o build junta tudo numa ordem que esconde o problema.
+
+**Regra de Prevenção:** lista ou constante que outra tela usa mora num arquivo sem importações (`TiposDeServicoDaVenda.ts`), nunca dentro do arquivo de uma janela. Teste que falha só no desenvolvimento se investiga, não se dá por "conhecido".
+
+### [24/12/2026] Roteiro de fotos de manual guardado fora do projeto se perde
 
 **Sintoma:** para refazer as fotos do manual do SAC depois do visual novo, o roteiro não estava no projeto: o `CLAUDE.md` apontava uma pasta temporária que já não existia. Foi preciso remontá-lo pelo histórico das conversas. Na mesma rodada, fotos de outros manuais saíram com faixa vermelha de erro porque telas novas liam dados que o roteiro não simulava.
 
@@ -15,8 +25,6 @@ Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. *
 **Causa Raiz:** uma regra geral do tipo `html body … :not(#acn)` tem peso de identificador e vence a regra da tela, escrita só com classes.
 
 **Regra de Prevenção:** se o estilo não aparece, medir no navegador qual regra está valendo antes de mexer de novo; ajustar na própria regra de base em vez de empilhar outra por tela.
-
-### [dia/mês/ano] Título curto`, depois **Sintoma**, **Causa Raiz** e **Regra de Prevenção**. A mais nova fica em cima. Só fato conferido: o que não foi testado diz que não foi.
 
 ### [23/12/2026] Ouvinte de evento que consulta uma fila preenchida por quem dispara o evento: anote ANTES de disparar
 
