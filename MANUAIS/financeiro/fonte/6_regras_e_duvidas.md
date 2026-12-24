@@ -12,6 +12,7 @@
 | **Cancelar** | Título programado (tire antes); verba de viagem (mude na viagem) |
 | **Registrar recebimento** | Sem escolher a conta da mesma empresa; dia no futuro; soma maior que o que falta |
 | **Cancelar conta a receber** | Conta com dinheiro recebido ou antecipada (estorne antes) |
+| **Anotar o aceite** (órgão) | Dia no futuro ou antes da emissão da nota; depois da liquidação; desfazer com liquidação anotada |
 | **Aceitar pedido de terceiro** | Sem Ver valores; sem escolher a empresa |
 | **Liberar a verba** | Viagem fora do Provisionamento; verba não salva; sem a empresa que paga |
 | **Fechar a fatura do cartão** | Antes do dia do fechamento; fatura já fechada; soma que não dá valor a pagar |

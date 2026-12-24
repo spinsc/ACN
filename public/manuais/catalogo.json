@@ -459,6 +459,10 @@
     "mudancas": [
       {
         "data": "2026-12-24",
+        "texto": "Contas a receber, órgão público: aceite e liquidação com o dia de cada um, o vencimento contando do aceite, o alerta de quem está há mais de 15 dias sem aceite, o prazo médio que cada cliente leva de fato e o comprovante (opcional) no recebimento. Uma foto nova."
+      },
+      {
+        "data": "2026-12-24",
         "texto": "Aba nova Contas a receber: as contas nascem do XML das notas emitidas (ou são lançadas à mão), com o prazo de cada cliente, onde a conta está (carteira, cobrança ou antecipada) e o recebimento, inclusive em parte e com imposto retido. Quatro fotos novas."
       },
       {

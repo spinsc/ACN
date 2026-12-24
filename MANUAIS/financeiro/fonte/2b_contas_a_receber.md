@@ -27,11 +27,11 @@ A **nota de serviço** o arquivo não guarda: ela se **lança à mão**. No alto
 | **Antecipadas** | O banco já adiantou o dinheiro; o cliente ainda vai pagar o banco |
 | **A confirmar** | Sem data, ou com data ou valor calculados que ninguém confirmou |
 
-**Clicar num número filtra a lista** por ele; clicar de novo volta ao que está em aberto. Na linha de filtros há a busca, a lista **Mostrar** (Em aberto, Vencidas, A confirmar, Recebidas, Canceladas, Antes do início ou Tudo, entre outras) e a lista da empresa (**Todas as empresas**, **ACN**, **DETECH**). Com **Todas as empresas**, o somado **não conta** o que uma empresa do grupo deve à outra. A busca acha pelo cliente, CNPJ, número da nota ou da conta. **Baixar planilha** leva a lista filtrada.
+**Clicar num número filtra a lista** por ele; clicar de novo volta ao que está em aberto. Na linha de filtros há a busca, a lista **Mostrar** (Em aberto, Vencidas, A confirmar, Órgão sem aceite, Órgãos públicos, Recebidas, Canceladas, Antes do início ou Tudo, entre outras) e a lista da empresa (**Todas as empresas**, **ACN**, **DETECH**). Com **Todas as empresas**, o somado **não conta** o que uma empresa do grupo deve à outra. A busca acha pelo cliente, CNPJ, número da nota ou da conta. **Baixar planilha** leva a lista filtrada.
 
 ## Abrir uma conta
 
-Clique em **Abrir…** na linha. A janela mostra o cliente, a nota, o vencimento, o que falta, onde a conta está, os recebimentos já registrados e o histórico.
+Clique em **Abrir…** na linha. A janela mostra o cliente, a nota, o vencimento, o que falta, onde a conta está, os recebimentos já registrados e o histórico. No órgão público, mostra também as etapas (ver **Órgão público**).
 
 ![A janela de uma conta recebida em parte, com o recebimento anterior](img/24-conta-a-receber.jpg)
 
@@ -50,13 +50,34 @@ Clique em **Abrir…** na linha. A janela mostra o cliente, a nota, o vencimento
 1. Abra a conta e clique em **Registrar recebimento**.
 2. Confira **Entrou em** (hoje ou um dia que já passou) e escolha a **conta bancária** da mesma empresa.
 3. Em **Valor que entrou**, ponha o que caiu. Se o cliente **reteve imposto** (órgão público costuma reter), ponha o retido em **Imposto retido**: retido conta como recebido. **Desconto** e **Juros** também têm campo.
-4. Confira a linha **Depois deste recebimento falta** e clique em **Registrar**.
+4. Se quiser, anexe o **Comprovante** (PDF ou foto, opcional).
+5. Confira a linha **Depois deste recebimento falta** e clique em **Registrar**.
 
 ![A janela Registrar recebimento, com o imposto retido](img/25-registrar-recebimento.jpg)
 
 **O que acontece:** se não faltar nada, a conta vai para **Recebidas**. Se faltar, ela continua aberta com o resto e o próximo recebimento completa.
 
+Esqueceu o comprovante? Na lista de **Recebimentos** da conta, clique em **Anexar comprovante**. Depois de anexado ele não se troca.
+
 > **Atenção:** recebimento errado se **Estorna** (na janela da conta, pedindo o motivo); nada é apagado.
+
+## Órgão público: aceite e liquidação
+
+**Quando usar:** o cliente é prefeitura, secretaria, autarquia ou outro órgão, que só paga depois do aceite.
+
+Um cliente é órgão quando está marcado assim no **prazo do cliente** ou no tipo de órgão do **cadastro fiscal**. A conta mostra então o caminho: **nota emitida**, **aceite**, **liquidação** e **pagamento**, com os dias entre um passo e outro.
+
+**Passo a passo**
+
+1. Na janela da conta, clique em **Anotar o aceite** e informe o dia. Com o prazo do cliente definido, o vencimento **passa a contar do aceite** (a janela mostra a data antes de gravar).
+2. Quando o órgão liquidar, clique em **Anotar a liquidação**.
+3. O recebimento se registra como sempre.
+
+![A janela Anotar o aceite, com o vencimento que vai ficar](img/27-anotar-aceite.jpg)
+
+Antes do aceite, o vencimento é só uma **previsão** pela emissão da nota. Conta de órgão há mais de **15 dias** sem aceite fica em vermelho (**Sem aceite há N dias**) e uma faixa no alto conta quantas são.
+
+> **Dica:** dia errado se muda (com o motivo) ou se desfaz; nada se apaga do histórico.
 
 ## O prazo de cada cliente
 
@@ -65,9 +86,12 @@ Clique em **Abrir…** na linha. A janela mostra o cliente, a nota, o vencimento
 **Passo a passo**
 
 1. Clique em **Prazos dos clientes** (no alto) ou em **Prazo do cliente…** dentro de uma conta.
-2. Informe o CNPJ, o nome e o **prazo em dias, contado da emissão**.
-3. Marque **Vale mesmo quando a nota traz uma data** se a nota não vale para aquele cliente.
-4. Grave.
+2. Informe o CNPJ, o nome e o **prazo em dias**.
+3. Se for órgão público, marque **Órgão público (paga depois do aceite)**: o prazo passa a contar do aceite e a data da nota deixa de valer.
+4. Nos outros clientes, marque **Vale mesmo quando a nota traz uma data** se a nota não vale para aquele cliente.
+5. Grave.
+
+A lista mostra também o **Pago em média**: quantos dias cada cliente levou de fato nas contas já recebidas, da emissão da nota e, no órgão, do aceite.
 
 ![A janela Prazos dos clientes](img/26-prazos-dos-clientes.jpg)
 

@@ -6,6 +6,7 @@
   "ordem": 7,
   "atualizadoEm": "2026-12-24",
   "mudancas": [
+    { "data": "2026-12-24", "texto": "Contas a receber, órgão público: aceite e liquidação com o dia de cada um, o vencimento contando do aceite, o alerta de quem está há mais de 15 dias sem aceite, o prazo médio que cada cliente leva de fato e o comprovante (opcional) no recebimento. Uma foto nova." },
     { "data": "2026-12-24", "texto": "Aba nova Contas a receber: as contas nascem do XML das notas emitidas (ou são lançadas à mão), com o prazo de cada cliente, onde a conta está (carteira, cobrança ou antecipada) e o recebimento, inclusive em parte e com imposto retido. Quatro fotos novas." },
     { "data": "2026-12-23", "texto": "Cartões: lista Estornos esperados (anotar o que o fornecedor vai devolver, ligar à linha de crédito da fatura, vermelho se não vier em 2 faturas) e Corrigir valor na linha que uma assinatura gerou. Contas fixas: caixa É uma assinatura ou contrato, pagamento no cartão (nasce a linha na fatura em vez do título) e a visão Assinaturas com o valor mensal e a vigência. Sem foto nova." },
     { "data": "2026-12-17", "texto": "Aba nova Mercado Livre (no Financeiro e no Compras): as compras sem a nota do vendedor, ligar ou trazer a nota, justificar a falta dela e juntar o que foi cobrado de uma vez. A caixa Compra no Mercado Livre passa a valer em qualquer forma de pagamento. Sem foto nova." },

@@ -5,6 +5,9 @@ import { bancoFinanceiro as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { logChange } from './AuditSystem';
 import { lerContasBancarias } from './ContasBancariasDados';
+import { enviarArquivoPrivado } from './ArquivoPrivado';
+import { nomeSeguroDeArquivo } from './FormatosArquivo';
+import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { lerReceber, traduzirErroDoReceber, type ContaDoBanco, type ReceberLido } from './ContasAReceber';
 import type { UsuarioLogado } from './UsuarioLogado';
 
@@ -47,7 +50,15 @@ export async function refazerReceber(): Promise<ResultadoDoRefazer> {
   return { ok: true, notas: n('notas'), criados: n('criados'), cancelados: n('cancelados'), naoLidas: n('nao_lidas') };
 }
 
-export async function lerContasDoReceber(): Promise<{ contas: ContaDoBanco[]; erro: string }> {
+/** Sobe o comprovante do recebimento para a pasta privada da conta. O banco só aceita o caminho desta conta; se a gravação for recusada, o arquivo fica solto, sem ligação. */
+export async function enviarComprovanteDoReceber(contaId: string, arquivo: File): Promise<{ valor: string | null; erro: string }> {
+  const caminho = `contas-a-receber/${contaId}/${Date.now()}-${nomeSeguroDeArquivo(arquivo.name)}`;
+  const r = await enviarArquivoPrivado(caminho, arquivo, arquivo.type || undefined);
+  if (r.erro || !r.valor) return { valor: null, erro: `Não foi possível enviar o comprovante: ${explicarErroDeEnvio(r.erro, arquivo)}` };
+  return { valor: r.valor, erro: '' };
+}
+
+export async function lerContasDoReceber():Promise<{ contas: ContaDoBanco[]; erro: string }> {
   const r = await lerContasBancarias();
   if (r.erro) return { contas: [], erro: r.erro };
   return { contas: r.contas.map(c => ({ id: c.id, empresa: c.empresa, apelido: c.apelido, ativo: c.ativo })), erro: '' };

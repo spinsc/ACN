@@ -1,9 +1,10 @@
-// Regras das contas a receber (R1, 24/12/2026). Contas feitas à mão e dados inventados.
+// Regras das contas a receber (R1 e R2, 24/12/2026). Contas feitas à mão e dados inventados.
 import { describe, expect, it } from 'vitest';
 import {
   centavosDoCampo, combina, contaNosTotais, diasEntre, erroDaBaixa, erroDoManual, erroDoOnde, erroDoPrazo, faltaDepois, filtrarContas, formatarDoc, lerReceber, ordenarContas,
   passaNoMostrar, precisaConfirmar, resumoDoReceber, saldoEmCentavos, seloDaConta, temParcial, textoDaNota, textoDoOnde, traduzirErroDoReceber, vencida,
-  type ContaReceber, type ContaDoBanco, type BaixaDigitada,
+  DIAS_SEM_ACEITE, diasSemAceite, erroDaLiquidacao, erroDoAceite, erroDoArquivoOpcional, etapasNoOrgao, linhasDePrazos, passoNoOrgao, textoDaMedia, vencimentoPeloAceite,
+  type ContaReceber, type ContaDoBanco, type BaixaDigitada, type Baixa, type MediaDoCliente, type PrazoDoCliente,
 } from '../../ContasAReceber';
 import { TODAS_AS_EMPRESAS } from '../../Empresas';
 
@@ -13,7 +14,7 @@ const conta = (p: Partial<ContaReceber> = {}): ContaReceber => ({
   cliente_nome: 'Prefeitura Inventada', cliente_doc: '11222333000181', entre_empresas: false, nota_numero: 1650, nota_serie: 1, nota_de_servico: false, emissao_dia: '2026-12-02',
   descricao: null, vencimento: '2027-01-15', vencimento_a_confirmar: false, valor: 1000, valor_a_confirmar: false, situacao: 'aberto', antes_do_inicio: false, onde: 'carteira',
   conta_id: null, antecipado_em: null, antecipacao_taxa: null, antecipacao_liquido: null, nota_cancelada_com_recebimento: false, cancelado_motivo: null, cancelado_origem: null,
-  recebido: 0, retido: 0, desconto: 0, juros: 0, atualizado_em: '2026-12-24T10:00:00Z', historico: null, baixas: null, ...p,
+  recebido: 0, retido: 0, desconto: 0, juros: 0, atualizado_em: '2026-12-24T10:00:00Z', historico: null, baixas: null, orgao: false, aceite_dia: null, liquidacao_dia: null, ...p,
 });
 const CONTAS: ContaDoBanco[] = [{ id: 'b1', empresa: 'ACN', apelido: 'Banco ACN', ativo: true }, { id: 'b2', empresa: 'DETECH', apelido: 'Banco Detech', ativo: true }, { id: 'b3', empresa: 'ACN', apelido: 'Velha', ativo: false }];
 const baixa = (p: Partial<BaixaDigitada> = {}): BaixaDigitada => ({ dia: HOJE, conta_id: 'b1', recebido: '', retido: '', desconto: '', juros: '', observacao: '', ...p });
@@ -149,7 +150,7 @@ describe('formulários: a mesma conta do banco', () => {
 });
 
 describe('leitura do banco', () => {
-  const bruto = { hoje: HOJE, inicio: '2026-12-01', prazos: [], sem_xml: { total: 2, linhas: [] }, titulos: [{ id: 'a', numero: 'TR-1', empresa: 'ACN', valor: '100.50', recebido: 0, retido: 0, desconto: 0, juros: 0 }] };
+  const bruto = { hoje: HOJE, inicio: '2026-12-01', prazos: [], medias: [], sem_xml: { total: 2, linhas: [] }, titulos: [{ id: 'a', numero: 'TR-1', empresa: 'ACN', valor: '100.50', recebido: 0, retido: 0, desconto: 0, juros: 0 }] };
   it('aceita número em texto e recusa o que não é o formato', () => {
     expect(lerReceber(bruto)?.titulos[0].valor).toBe(100.5);
     expect(lerReceber(bruto)?.sem_xml.total).toBe(2);
@@ -157,6 +158,107 @@ describe('leitura do banco', () => {
     expect(lerReceber({ ...bruto, titulos: 'x' })).toBe(null);
     expect(lerReceber({ ...bruto, titulos: '' })).toBe(null);
     expect(lerReceber({ ...bruto, sem_xml: undefined })).toBe(null);
+    expect(lerReceber({ ...bruto, medias: undefined })).toBe(null);
+    expect(lerReceber(bruto)?.titulos[0]).toMatchObject({ orgao: false, aceite_dia: null, liquidacao_dia: null });
+    expect(lerReceber({ ...bruto, titulos: [{ ...bruto.titulos[0], orgao: true, aceite_dia: '2026-12-10' }] })?.titulos[0]).toMatchObject({ orgao: true, aceite_dia: '2026-12-10' });
     expect(lerReceber({ ...bruto, titulos: [{ id: 'a', numero: 'TR-1', empresa: 'ACN', valor: 'x', recebido: 0, retido: 0, desconto: 0, juros: 0 }] })).toBe(null);
+  });
+});
+
+describe('órgão público (R2): sem aceite, etapas, aceite e liquidação', () => {
+  const orgao = (p: Partial<ContaReceber> = {}) => conta({ orgao: true, vencimento_a_confirmar: true, ...p });
+  it('sem aceite há mais de 15 dias da emissão pede alguém, em vermelho', () => {
+    expect(DIAS_SEM_ACEITE).toBe(15);
+    expect(diasSemAceite(orgao({ emissao_dia: '2026-12-08' }), HOJE)).toBe(16);   // 08/12 → 24/12
+    expect(diasSemAceite(orgao({ emissao_dia: '2026-12-09' }), HOJE)).toBe(null);   // 15 dias: ainda não
+    expect(diasSemAceite(orgao({ emissao_dia: '2026-12-02', aceite_dia: '2026-12-10' }), HOJE)).toBe(null);
+    expect(diasSemAceite(conta({ emissao_dia: '2026-12-02' }), HOJE)).toBe(null);   // não é órgão
+    expect(diasSemAceite(orgao({ emissao_dia: null }), HOJE)).toBe(null);   // lançada à mão
+    expect(diasSemAceite(orgao({ emissao_dia: '2026-12-02', onde: 'antecipado' }), HOJE)).toBe(null);
+    expect(diasSemAceite(orgao({ emissao_dia: '2026-12-02', antes_do_inicio: true }), HOJE)).toBe(null);
+    expect(diasSemAceite(orgao({ emissao_dia: '2026-12-02', situacao: 'recebido' }), HOJE)).toBe(null);
+    expect(seloDaConta(orgao({ emissao_dia: '2026-12-02', vencimento: '2027-01-15' }), HOJE)).toEqual({ familia: 'erro', texto: 'Sem aceite há 22 dias' });
+    expect(seloDaConta(orgao({ emissao_dia: '2026-12-20', vencimento: '2027-01-15' }), HOJE).texto).toBe('Data a confirmar');
+    expect(seloDaConta(orgao({ emissao_dia: '2026-12-02', aceite_dia: '2026-12-10', vencimento: '2027-01-09', vencimento_a_confirmar: false }), HOJE).texto).toBe('A receber');
+  });
+  it('os filtros de órgão e o número do alerta', () => {
+    const lista = [
+      orgao({ id: '1', emissao_dia: '2026-12-02' }), orgao({ id: '2', emissao_dia: '2026-12-20' }), orgao({ id: '3', aceite_dia: '2026-12-10' }),
+      conta({ id: '4', emissao_dia: '2026-12-02' }), orgao({ id: '5', emissao_dia: '2026-12-02', entre_empresas: true }),
+    ];
+    const de = (m: Parameters<typeof passaNoMostrar>[1]) => lista.filter(t => passaNoMostrar(t, m, HOJE)).map(t => t.id);
+    expect(de('semaceite')).toEqual(['1', '2', '5']);
+    expect(de('orgaos')).toEqual(['1', '2', '3', '5']);
+    expect(resumoDoReceber(lista, HOJE, TODAS_AS_EMPRESAS).semAceite).toBe(1);   // a entre as duas fica fora do somado
+    expect(resumoDoReceber(lista, HOJE, 'ACN').semAceite).toBe(2);
+    expect(passoNoOrgao(orgao())).toBe('Aguardando aceite');
+    expect(passoNoOrgao(orgao({ aceite_dia: '2026-12-10' }))).toBe('Aceite 10/12');
+    expect(passoNoOrgao(orgao({ aceite_dia: '2026-12-10', liquidacao_dia: '2026-12-18' }))).toBe('Aceite 10/12 · liquidada 18/12');
+    expect(passoNoOrgao(orgao({ situacao: 'recebido' }))).toBe('');
+    expect(passoNoOrgao(conta())).toBe('');
+  });
+  it('as etapas contam os dias desde o passo anterior que tem data', () => {
+    const paga = (dia: string, estornada = false): Baixa => ({ id: dia, dia, conta_id: 'b1', recebido: 1, retido: 0, desconto: 0, juros: 0, observacao: null, por: null, estornada_em: estornada ? '2026-12-23T00:00:00Z' : null, estorno_motivo: null, comprovante: null, comprovante_nome: null });
+    const t = orgao({ emissao_dia: '2026-12-02', aceite_dia: '2026-12-15', liquidacao_dia: '2026-12-18', situacao: 'recebido' });
+    expect(etapasNoOrgao(t, [paga('2026-12-22'), paga('2026-12-20'), paga('2026-12-23', true)])).toEqual([
+      { rotulo: 'Nota emitida', dia: '2026-12-02', dias: null }, { rotulo: 'Aceite', dia: '2026-12-15', dias: 13 },
+      { rotulo: 'Liquidação', dia: '2026-12-18', dias: 3 }, { rotulo: 'Pagamento', dia: '2026-12-22', dias: 4 },
+    ]);
+    expect(etapasNoOrgao(orgao({ emissao_dia: '2026-12-02', aceite_dia: '2026-12-15', situacao: 'aberto' }), [paga('2026-12-22')]).map(e => e.dia)).toEqual(['2026-12-02', '2026-12-15', null, null]);
+    // sem a liquidação anotada, o pagamento conta do aceite (o passo sem data não zera a conta)
+    expect(etapasNoOrgao(orgao({ emissao_dia: '2026-12-02', aceite_dia: '2026-12-15', situacao: 'recebido' }), [paga('2026-12-22')])[3]).toEqual({ rotulo: 'Pagamento', dia: '2026-12-22', dias: 7 });
+    // conta lançada à mão: sem emissão, o aceite não tem de quando contar
+    expect(etapasNoOrgao(orgao({ emissao_dia: null, aceite_dia: '2026-12-15' }), [])[1]).toEqual({ rotulo: 'Aceite', dia: '2026-12-15', dias: null });
+  });
+  it('aceite: as mesmas recusas do banco', () => {
+    const t = orgao({ emissao_dia: '2026-12-02' });
+    expect(erroDoAceite(t, '', '', HOJE)).toContain('Informe');
+    expect(erroDoAceite(t, '2026-12-01', '', HOJE)).toContain('antes da emissão');
+    expect(erroDoAceite(t, '2026-12-25', '', HOJE)).toContain('hoje para trás');
+    expect(erroDoAceite(t, '2026-12-02', '', HOJE)).toBe(null);
+    expect(erroDoAceite(orgao({ origem: 'manual', emissao_dia: null }), '2026-11-01', '', HOJE)).toBe(null);
+    const com = orgao({ emissao_dia: '2026-12-02', aceite_dia: '2026-12-10' });
+    expect(erroDoAceite(com, '2026-12-10', '', HOJE)).toContain('já é deste dia');
+    expect(erroDoAceite(com, '2026-12-11', '', HOJE)).toContain('motivo');
+    expect(erroDoAceite(com, '2026-12-11', 'data errada', HOJE)).toBe(null);
+    expect(erroDoAceite(orgao({ emissao_dia: '2026-12-02', aceite_dia: '2026-12-10', liquidacao_dia: '2026-12-12' }), '2026-12-13', 'data errada', HOJE)).toContain('depois da liquidação');
+  });
+  it('liquidação: depois do aceite, até hoje', () => {
+    expect(erroDaLiquidacao(orgao(), '2026-12-20', '', HOJE)).toContain('aceite');
+    const t = orgao({ aceite_dia: '2026-12-10' });
+    expect(erroDaLiquidacao(t, '', '', HOJE)).toContain('Informe');
+    expect(erroDaLiquidacao(t, '2026-12-09', '', HOJE)).toContain('entre o dia do aceite');
+    expect(erroDaLiquidacao(t, '2026-12-25', '', HOJE)).toContain('entre o dia do aceite');
+    expect(erroDaLiquidacao(t, '2026-12-10', '', HOJE)).toBe(null);
+    const com = orgao({ aceite_dia: '2026-12-10', liquidacao_dia: '2026-12-18' });
+    expect(erroDaLiquidacao(com, '2026-12-18', '', HOJE)).toContain('já é deste dia');
+    expect(erroDaLiquidacao(com, '2026-12-19', '', HOJE)).toContain('motivo');
+    expect(erroDaLiquidacao(com, '2026-12-19', 'data errada', HOJE)).toBe(null);
+  });
+  it('o vencimento que o aceite vai pôr: aceite + prazo do cliente, só conta aberta', () => {
+    const p: PrazoDoCliente = { documento: '11222333000181', cliente_nome: 'x', prazo_dias: 30, sobrepoe_nota: true, orgao_publico: true };
+    expect(vencimentoPeloAceite(orgao(), '2026-12-15', p)).toBe('2027-01-14');
+    expect(vencimentoPeloAceite(orgao(), '2026-12-15', null)).toBe(null);
+    expect(vencimentoPeloAceite(orgao({ situacao: 'recebido' }), '2026-12-15', p)).toBe(null);
+  });
+  it('o comprovante é opcional; o escolhido tem de ser PDF ou imagem', () => {
+    expect(erroDoArquivoOpcional(null)).toBe('');
+    expect(erroDoArquivoOpcional({ name: 'a.pdf', size: 1000, type: 'application/pdf' })).toBe('');
+    expect(erroDoArquivoOpcional({ name: 'a.exe', size: 1000, type: 'application/x-msdownload' })).toContain('PDF ou imagem');
+    expect(erroDoArquivoOpcional({ name: 'a.pdf', size: 21 * 1024 * 1024, type: 'application/pdf' })).toContain('20 MB');
+  });
+  it('prazos e médias juntos, por cliente, pelo nome', () => {
+    const p: PrazoDoCliente = { documento: '1', cliente_nome: 'Zeta', prazo_dias: 30, sobrepoe_nota: false, orgao_publico: false };
+    const m: MediaDoCliente = { documento: '2', cliente_nome: 'Álamo', contas: 3, dias_emissao: 41, dias_aceite: 28 };
+    const m1: MediaDoCliente = { documento: '1', cliente_nome: 'Zeta', contas: 1, dias_emissao: 12, dias_aceite: null };
+    const linhas = linhasDePrazos([p], [m, m1]);
+    expect(linhas.map(l => [l.documento, l.cliente_nome, !!l.prazo, !!l.media])).toEqual([['2', 'Álamo', false, true], ['1', 'Zeta', true, true]]);
+    expect(textoDaMedia(m)).toBe('41 dia(s) da emissão · 28 do aceite (3 conta(s))');
+    expect(textoDaMedia(m1)).toBe('12 dia(s) da emissão (1 conta(s))');
+    expect(textoDaMedia(null)).toBe('Ainda não pagou nenhuma conta');
+    expect(textoDaMedia({ ...m1, dias_emissao: null })).toBe('sem data para contar (1 conta(s))');
+  });
+  it('comprovante que já existe pede ler de novo', () => {
+    expect(traduzirErroDoReceber('CR047', 'x').reler).toBe(true);
   });
 });
