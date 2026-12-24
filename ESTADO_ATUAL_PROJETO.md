@@ -46,7 +46,13 @@ Provas: `npm run conferir` (621 testes de regra) e `npx vite build` verdes na un
 
 **No ar** (já publicado): PCP 4.5 (`855fd4c3`, push `de7c0033`), 4.4 (`3688d1ab`), 3.5 (`a476ab99`, conserto `d8808313`), estorno esperado e assinaturas no cartão (`745da534`), Almoxarifado 6.7 nona parte (`c2d98f7d`) e a revisão de segurança e de gravação (`a13b73c8`, `928deb49`).
 
+**Commitado em 24/12, AINDA NÃO publicado (falta o OK do Matheus):**
+
+- **PCP, a medição de layout nos 7 tamanhos que faltava** (item 1.1 e seção 10 do `PLANO_PCP.md`; este commit): roteiro novo `ferramentas/auditoria_layout/pcp_medir.cjs` com dados inventados. Consertado: o motivo da espera se apertava em todos os tamanhos; no celular a janela Configurar OP deixava um quarto da tela para a BOM (agora a janela inteira rola e só os botões ficam presos), a faixa colorida cobria o começo dos rótulos das linhas, textos vazavam na janela do kiting e na lista de falta; botões e colunas do PCP ganharam acentos (item 0.4). Cabeçalho do plano acertado (dizia que quase nada fora construído). Testes de tela do PCP: 24 dos 26 certos; `teste_pcp_sinal` e `teste_pcp_devolve_comercial` param no Comercial pelo defeito abaixo (as partes deles no PCP passaram). `conferir` (833 testes) e build verdes.
+
 ## 2. Em aberto / Pendências
+
+**Achado em 24/12, fora do PCP:** **só no servidor de desenvolvimento**, abrir o Comercial direto pelo endereço (`#/crm/opls`) quebra com "Cannot access 'TIPOS_SERVICO_TERCEIRO' before initialization" (ciclo de importação entre `OplEdicao.tsx` e `NovaOpOsModal.tsx`). No site publicado abre normal (conferido em 24/12). Conserto pequeno: levar a lista para um arquivo à parte. Também: a 960 e 820 px de largura o topo do sistema corta o nome da tela ("PCI" no lugar de "PCP"), e no tablet em pé a coluna "Ações" da triagem cobre "Prazo" e "No PCP" (precisa rolar para o lado); o último é escolha do Matheus.
 
 **Fiscal, integração com o emissor (23/12/2026) — o que NÃO foi feito e por quê:**
 

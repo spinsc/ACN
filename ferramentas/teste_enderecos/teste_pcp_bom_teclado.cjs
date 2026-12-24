@@ -202,6 +202,7 @@ const patches = (gravacoes) => gravacoes.filter((g) => /\/rest\/v1\/oples\?/.tes
   await cel.page.waitForSelector('[data-teste="colar-lista"]', { timeout: 30000 }); await espera(1500);
   await cel.page.click('[data-teste="colar-lista"]'); await espera(400);
   await cel.page.type('[data-teste="colar-quadro"] textarea', '33;2\n305;\n999;1\n305;3');
+  await cel.page.$eval('[data-teste="colar-conferir"]', (e) => e.scrollIntoView({ block: 'center' })); await espera(300);
   await cel.page.click('[data-teste="colar-conferir"]'); await espera(1500);
   const m = await cel.page.evaluate(() => { const q = document.querySelector('[data-teste="colar-quadro"]'), j = document.querySelector('.acn-eng-bom'); return { q: q.scrollWidth - q.clientWidth, j: j.scrollWidth - j.clientWidth, direita: Math.round(q.getBoundingClientRect().right), res: !!q.querySelector('[data-teste="colar-resultado"]') }; });
   confere('o quadro e o resultado cabem na tela', m.res && m.q <= 1 && m.j <= 1 && m.direita <= 390, m);

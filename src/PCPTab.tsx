@@ -900,7 +900,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     'Em Espera PCP': 'atencao', 'Aguardando Almox': 'info', 'Kit OK - Aguardando PCP': 'ok', 'Devolvida PCP': 'erro', 'Retrabalho': 'atencao',
   };
   const FAMILIA_STATUS_KIT: Record<string, Familia> = { 'Kit OK': 'ok', 'Falta de Material': 'erro', 'Liberado com Pendencia': 'atencao' };
-  const ROTULO_STATUS_KIT: Record<string, string> = { 'Kit OK': 'Kit 100%', 'Falta de Material': 'Falta Mat.', 'Liberado com Pendencia': 'Com Pendencia' };
+  const ROTULO_STATUS_KIT: Record<string, string> = { 'Kit OK': 'Kit 100%', 'Falta de Material': 'Falta Mat.', 'Liberado com Pendencia': 'Com Pendência' };
   const SeloKit = ({ o }: { o: Opl }) => (<>
     {!o.status_almox && <Selo familia="neutro" ponto={false}>Pendente</Selo>}
     {FAMILIA_STATUS_KIT[o.status_almox] && <Selo familia={FAMILIA_STATUS_KIT[o.status_almox]} ponto={false}>{ROTULO_STATUS_KIT[o.status_almox]}</Selo>}
@@ -982,7 +982,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
           ) : (
             <table className="acn-tabela acn-densa">
               <thead><tr>
-                <th>OP / Cliente</th><th>Veículo</th><th>Qtd</th><th>Tipo Projeto</th><th>Situação</th><th>Prazo</th><th>No PCP</th><th>Acoes</th>
+                <th>OP / Cliente</th><th>Veículo</th><th>Qtd</th><th>Tipo Projeto</th><th>Situação</th><th>Prazo</th><th>No PCP</th><th>Ações</th>
               </tr></thead>
               <tbody>
                 {(() => {
@@ -1058,7 +1058,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                           {podeLiberar(o) && (
                             <Botao variante={o.status_almox==='Kit OK' ? 'primario' : 'secundario'} pequeno
                               onClick={()=>liberarProducaoUmaVez(o)}>
-                              {o.status_almox==='Kit OK' ? 'LIBERAR PRODUCAO' : 'LIBERAR C/ PENDENCIA'}
+                              {o.status_almox==='Kit OK' ? 'LIBERAR PRODUÇÃO' : 'LIBERAR C/ PENDÊNCIA'}
                             </Botao>
                           )}
                           {prontoParaEmbalagem(o) && (
@@ -1201,14 +1201,14 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       {oplsFalta.length > 0 && (
         <div className="sec-card" id="pcp-bloco-falta">
           <div className="sec-hdr acn-eng-hdr-erro">
-            <span className="acn-alm-titulo">Alertas Almoxarifado — Materiais em Falta / Com Pendencia ({oplsFalta.length})
+            <span className="acn-alm-titulo">Alertas Almoxarifado — Materiais em Falta / Com Pendência ({oplsFalta.length})
               <PilulaAcao acao={oplsFalta.filter(o => !foiAvisado(o)).length} textoAcao="para avisar" textoAcomp="com o Almoxarifado" /></span>
           </div>
           <div className="sec-body acn-rolagem">
             <table className="acn-tabela acn-densa">
               <thead><tr>
-                <th>OP</th><th>Veículo</th><th>Tipo Projeto</th><th>Situacao</th>
-                <th>Detalhamento da Pendencia / Falta</th><th>Resp. Almox</th><th>Data Apontamento</th><th>Acao</th>
+                <th>OP</th><th>Veículo</th><th>Tipo Projeto</th><th>Situação</th>
+                <th>O que falta</th><th>Resp. Almox</th><th>Apontada em</th><th>Ação</th>
               </tr></thead>
               <tbody>
                 {oplsFalta.map(o => (
@@ -1224,7 +1224,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                       </Selo>
                     </td>
                     <td className="acn-texto-medio"><span className="acn-txt-erro">{o.obs_almox || '—'}</span>
-                      {(() => { const ag = textoDoAguardando(doEstoque.aguardando.get(String(o.opl)) || []); return ag ? <div data-teste="aguardando-pc-pcp"><Selo familia={ag.atrasado ? 'erro' : 'info'} ponto={false} title={ag.title}>{ag.texto}</Selo></div> : null; })()}
+                      {(() => { const ag = textoDoAguardando(doEstoque.aguardando.get(String(o.opl)) || []); return ag ? <div className="acn-pcp-aguardando" data-teste="aguardando-pc-pcp"><Selo familia={ag.atrasado ? 'erro' : 'info'} ponto={false} title={ag.title}>{ag.texto}</Selo></div> : null; })()}
                     </td>
                     <td>{o.responsavel_almox || '—'}</td>
                     <td>{fmtDtHr(o.data_kiting)}</td>
@@ -1373,16 +1373,16 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       {opls.filter(isEnvioDireto).length > 0 && (
         <div className="sec-card" id="pcp-bloco-envio">
           <div className="sec-hdr acn-alm-hdr-atencao">
-            <span className="acn-alm-titulo"><Icone path={mdiTrayArrowUp} size={16} /> Itens de Envio Direto — Sem Linha de Producao ({opls.filter(isEnvioDireto).length})
+            <span className="acn-alm-titulo"><Icone path={mdiTrayArrowUp} size={16} /> Itens de Envio Direto — Sem Linha de Produção ({opls.filter(isEnvioDireto).length})
               <PilulaAcao acao={nEnvioEmbalar} textoAcao="pronta(s) para embalar" textoAcomp="só aguardando o Almoxarifado" /></span>
             <Selo familia="atencao" ponto={false}>
-              Apenas separacao Almox + Chicotes / Serralheria / Lab se necessario
+              Apenas separação Almox + Chicotes / Serralheria / Lab se necessário
             </Selo>
           </div>
           <div className="sec-body acn-rolagem">
             <table className="acn-tabela acn-densa">
               <thead><tr>
-                <th>Data</th><th>OP</th><th>Cliente</th><th>Tipo</th><th>Kit Almox</th><th>Pendencia</th><th>Prev. Entrega</th><th>Acoes</th>
+                <th>Data</th><th>OP</th><th>Cliente</th><th>Tipo</th><th>Kit Almox</th><th>Pendência</th><th>Prev. Entrega</th><th>Ações</th>
               </tr></thead>
               <tbody>
                 {opls.filter(isEnvioDireto).map(o => (
