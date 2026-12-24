@@ -178,6 +178,7 @@ const simular = (url, req) => {
       if (c.p_ids && c.p_ids.length) return certo({ hoje: HOJE, inicio: '2026-12-01', prazos: REC_PRAZOS, medias: [], sem_xml: { total: 0, linhas: [] }, titulos: RECEBER.filter(t => c.p_ids.includes(t.id)).map(t => ({ ...t, historico: REC_HIST, baixas: t.recebido ? REC_BAIXAS : [] })) });
       return certo({ hoje: HOJE, inicio: '2026-12-01', titulos: RECEBER, prazos: REC_PRAZOS, medias: REC_MEDIAS, sem_xml: REC_SEM_XML });
     }
+    if (/rpc\/financeiro_fluxo_ler/.test(url)) return certo(FLUXO);
     if (/rpc\/financeiro_bordero_ler/.test(url)) {
       const c = corpo(req);
       if (c.p_id) return certo({ borderos: REC_BORDEROS.filter(b => b.id === c.p_id).map(b => ({ ...b, historico: REC_BO_HIST[b.id] })), itens: REC_BO_ITENS[c.p_id] || [] });
@@ -258,6 +259,20 @@ const REC_BAIXAS = [{ id: 'bx1', dia: '2026-12-09', conta_id: 'C-ACN1', recebido
 const REC_PRAZOS = [{ documento: '11222333000181', cliente_nome: 'PREFEITURA DE EXEMPLO', prazo_dias: 30, sobrepoe_nota: true, orgao_publico: true }, { documento: '22333444000172', cliente_nome: 'ÓRGÃO ESTADUAL MODELO', prazo_dias: 45, sobrepoe_nota: true, orgao_publico: true }, { documento: '55666777000188', cliente_nome: 'SECRETARIA DE SAÚDE DE EXEMPLO', prazo_dias: 30, sobrepoe_nota: true, orgao_publico: true }];
 const REC_MEDIAS = [{ documento: '11222333000181', cliente_nome: 'PREFEITURA DE EXEMPLO', contas: 6, dias_emissao: 52, dias_aceite: 38 }, { documento: '44555666000154', cliente_nome: 'TRANSPORTES EXEMPLO LTDA', contas: 3, dias_emissao: 29, dias_aceite: null }];
 const REC_SEM_XML = { total: 3, linhas: [{ empresa: 'ACN', numero: 1612, servico: false, dia: '2026-12-10', ops: 'A0000.2612/01' }] };
+
+// ── Fluxo de caixa (R4, 24/12/2026), dados de exemplo ──
+const opF = (o) => ({ id: o.opl, status_geral: 'Em Produção', fluxo_entrega: null, tipo_projeto: null, data_prevista_entrega: null, data_emissao_nf: null, empresa: 'ACN', cliente_doc: '', entre_empresas: false, valor_total: 0, valor_mao_de_obra: null, frete_cobrado: null, notas: [], ...o });
+const FLUXO = {
+  hoje: HOJE, inicio: '2026-12-01', config: { prazo_padrao_dias: 30, atualizado_por: null },
+  contas: CONTAS.map(c => ({ id: c.id, empresa: c.empresa, apelido: c.apelido, ativo: c.ativo })),
+  saldos: [{ conta_id: 'C-ACN1', dia: '2026-12-13', saldo: 38500, observacao: null, por: 'Marina Exemplo' }, { conta_id: 'C-ACN2', dia: '2026-12-13', saldo: 12200, observacao: null, por: 'Marina Exemplo' }, { conta_id: 'C-DET', dia: '2026-12-14', saldo: 8400, observacao: null, por: 'Marina Exemplo' }],
+  extratos: [], movimentos: [{ conta_id: 'C-ACN1', dia: '2026-12-14', valor: -1240 }],
+  notas_licitacao: [], empenhos: [{ id: 'e1', empresa: 'ACN', numero_ne: '2026NE000123', orgao: 'SECRETARIA DE SAÚDE DE EXEMPLO', instrumento_id: 'i1', instrumento: 'ATA 12/2026', data_limite: '2027-01-12', falta: 6300, sem_preco: 0, licitacao_com_op: false }],
+  ops: [opF({ opl: 'A0001.2612', data_prevista_entrega: '2027-01-08', valor_total: 14800, cliente_nome: 'CONSTRUTORA EXEMPLO S.A.' }),
+    opF({ opl: 'D0002.2612', empresa: 'DETECH', data_prevista_entrega: '2027-02-05', valor_total: 9100, cliente_nome: 'CONSÓRCIO INTERMUNICIPAL EXEMPLO' }),
+    opF({ opl: 'A0003.2612', data_prevista_entrega: '2026-12-04', valor_total: 3200, cliente_nome: 'TRANSPORTES EXEMPLO LTDA' }),
+    opF({ opl: 'A0004.2612', status_geral: 'Faturado', data_emissao_nf: '2026-12-09', valor_total: 5600, cliente_nome: 'LOGÍSTICA MODELO LTDA', notas: [{ num: 1612, servico: false, coberta: false }] })],
+};
 
 // o contador das abas é um HEAD (contagem): a resposta vem no cabeçalho content-range
 const contagem = (url) => (/\/rest\/v1\/financeiro_titulos\?/.test(url) ? 2 : /\/rest\/v1\/financeiro_receber\?/.test(url) ? 1 : /\/rest\/v1\/terceiros_pagamentos\?/.test(url) ? 2 : 0);
@@ -415,6 +430,18 @@ const abrirTitulo = async (page, nome) => { const ok = await page.evaluate((n) =
       await clicarTexto(page, '.acn-main button', 'Borderôs'); await espera(900);
       await page.evaluate(() => document.querySelector('tr[data-bordero="BA-00001"] button').click()); await espera(900);
       await salvarJanela(page, '30-bordero-creditado'); await fecharJanelas(page);
+    }
+
+    if (quer('fluxo')) {
+      await ir(page, '#/financeiro/fluxo-de-caixa');
+      await page.waitForSelector('[data-fluxo-de-caixa] table.acn-fx-tabela', { timeout: 30000 }); await espera(900);
+      await page.setViewport({ width: 1366, height: 1300 }); await espera(500);
+      await salvar(page, '31-fluxo-de-caixa', { altura: 1150 });
+      await clicarTexto(page, '.acn-main button', 'Saldo das contas e prazo'); await espera(800);
+      await salvarJanela(page, '32-saldo-das-contas'); await fecharJanelas(page);
+      await page.evaluate(() => { document.querySelectorAll('[data-fora-do-saldo] details').forEach(d => { d.open = true; }); document.querySelector('[data-fora-do-saldo]').scrollIntoView({ block: 'start' }); }); await espera(700);
+      await salvar(page, '33-fora-do-saldo', { el: '[data-fora-do-saldo]' });
+      await page.setViewport({ width: 1366, height: 900 }); await espera(400);
     }
 
     if (quer('pendencias')) {

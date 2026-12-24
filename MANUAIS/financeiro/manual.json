@@ -2,10 +2,11 @@
   "id": "financeiro",
   "setor": "Financeiro",
   "titulo": "Manual do Financeiro",
-  "descricao": "Para quem cuida do Financeiro: contas a pagar (conta bancária, programar, aprovar, dar baixa com comprovante, conta sem nota, contas fixas e assinaturas, e previsão dos pedidos), contas a receber (prazo por cliente, borderô de antecipação e recebimento), pendências, pagamentos de terceiros, conciliação bancária, cartões de crédito (faturas e estornos esperados), Mercado Livre, centros de custo, notas de entrada, demandas e tarefas.",
+  "descricao": "Para quem cuida do Financeiro: contas a pagar (conta bancária, programar, aprovar, dar baixa com comprovante, conta sem nota, contas fixas e assinaturas, e previsão dos pedidos), contas a receber (prazo por cliente, borderô de antecipação e recebimento), fluxo de caixa previsto, pendências, pagamentos de terceiros, conciliação bancária, cartões de crédito (faturas e estornos esperados), Mercado Livre, centros de custo, notas de entrada, demandas e tarefas.",
   "ordem": 7,
   "atualizadoEm": "2026-12-24",
   "mudancas": [
+    { "data": "2026-12-24", "texto": "Aba nova Fluxo de caixa: o que entra e sai por dia, semana ou mês, com o saldo só do lançado e com o previsto (pedidos, contas fixas, vendas e empenhos sem nota), o que está fora do saldo e o saldo das contas informado ali mesmo. Três fotos novas." },
     { "data": "2026-12-24", "texto": "Contas a receber: borderô de antecipação. Junte as contas que vão ao banco (ficam reservadas), baixe a planilha e, quando o dinheiro cair, confirme o crédito com o valor que entrou; o custo é dividido entre as contas. Três fotos novas." },
     { "data": "2026-12-24", "texto": "Contas a receber, órgão público: aceite e liquidação com o dia de cada um, o vencimento contando do aceite, o alerta de quem está há mais de 15 dias sem aceite, o prazo médio que cada cliente leva de fato e o comprovante (opcional) no recebimento. Uma foto nova." },
     { "data": "2026-12-24", "texto": "Aba nova Contas a receber: as contas nascem do XML das notas emitidas (ou são lançadas à mão), com o prazo de cada cliente, onde a conta está (carteira, cobrança ou antecipada) e o recebimento, inclusive em parte e com imposto retido. Quatro fotos novas." },

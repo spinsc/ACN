@@ -1,0 +1,61 @@
+# Fluxo de caixa
+
+## O que é
+
+A aba **Fluxo de caixa** mostra, dia a dia, o dinheiro que entra e o que sai, e como o saldo fica. Ela aparece para quem tem a aba Financeiro e **Ver valores** (e para o Admin). Nada se lança nela: ela junta o que o sistema já sabe. A única coisa que se informa ali é o **saldo das contas** e o **prazo das vendas** sem prazo cadastrado.
+
+**O que entra como lançado** (já é dívida ou crédito):
+
+- contas a pagar em aberto, no dia programado ou, sem programação, no vencimento;
+- contas a receber em aberto, no vencimento (a antecipada já entrou no dia da antecipação);
+- faturas de cartão ainda abertas, no dia do vencimento da fatura;
+- notas de Contratos e Atas ainda não pagas que não estão nas contas a receber.
+
+**O que entra como previsto** (estimativa):
+
+- pedidos de compra sem nota (a mesma previsão das contas a pagar);
+- contas fixas e assinaturas dos meses seguintes;
+- vendas sem nota (OPs), pela data de entrega mais o prazo;
+- notas já emitidas sem o XML guardado, pela data da nota mais o prazo;
+- empenhos de atas e contratos sem nota, pela data limite de entrega mais o prazo.
+
+![O fluxo de caixa por semana: saldo de hoje, entradas, saídas e os dois saldos](img/31-fluxo-de-caixa.jpg)
+
+## Ler a tela
+
+No alto: o **Saldo de hoje**, as **Entradas** e as **Saídas em 30 dias**, quantos lançamentos estão **Fora do saldo** e o **Custo das antecipações** (no mês e em 12 meses).
+
+Embaixo, escolha como ver: **Por dia** (30 dias), **Por semana** (13 semanas) ou **Por mês** (6 meses), e a empresa. Cada linha traz o que entra e sai naquele período e **dois saldos** no fim dele:
+
+- **Saldo só com o lançado**: o que é certo;
+- **Saldo com o previsto**: somando as estimativas.
+
+Se algum dos dois ficar negativo em algum dia, uma faixa vermelha diz **em que dia**. **Ver N** mostra os lançamentos do período, com **Abrir** para ir à conta, à OP ou ao contrato. **Baixar planilha** leva os períodos e todos os lançamentos.
+
+Com **Todas as empresas**, o somado **não conta** o que uma empresa do grupo deve à outra. Com **ACN** ou **DETECH**, o pedido sem empresa fica como pendência, fora do saldo.
+
+> **Atenção:** se aparecer a faixa **Os números estão INCOMPLETOS**, alguma leitura falhou e a faixa diz qual (**Tentar de novo**). Sem as contas a pagar ou a receber o saldo nem é mostrado.
+
+> **Dica:** se a nota de um pedido de compra já chegou mas ainda não foi **ligada ao pedido**, a mesma compra pode aparecer duas vezes (a conta a pagar e a previsão). Ligue a nota na **Previsão dos pedidos** das contas a pagar.
+
+## Informar o saldo das contas
+
+**Quando usar:** para o fluxo partir do saldo certo. Faça de tempos em tempos; com mais de 3 dias sem atualizar, a tela avisa em vermelho.
+
+**Passo a passo**
+
+1. Clique em **Saldo das contas e prazo**.
+2. Escolha o **Dia do saldo** (o dia a que o número do banco se refere).
+3. Em cada conta, digite o saldo (marque **negativo** se estiver no cheque especial) e clique em **Salvar saldo**.
+
+![A janela do saldo das contas e do prazo das vendas](img/32-saldo-das-contas.jpg)
+
+Ao saldo informado o sistema soma os pagamentos, recebimentos e antecipações registrados naquela conta **depois** daquele dia. Se o extrato importado na **Conciliação bancária** for mais novo que o saldo informado, vale o do extrato. Conta sem saldo não entra no número, e a tela diz qual é.
+
+**O prazo das vendas:** na mesma janela, **Prazo padrão (dias)** diz em quantos dias depois da nota (ou da entrega) prever o recebimento de quem não tem prazo cadastrado. O prazo do cliente (**Contas a receber › Prazos dos clientes**), quando existe, vale no lugar dele.
+
+## Fora do saldo
+
+O que venceu e não foi baixado, a venda cuja **data de entrega já passou**, o que não tem data, o que não tem valor: nada disso entra no saldo, para o número não enganar. Aparece embaixo, agrupado pelo motivo. Para entrar na conta: dê a **baixa** (ou registre como já pago), **corrija a data de entrega** na OP, ou informe o que falta.
+
+![O quadro Fora do saldo, agrupado pelo motivo](img/33-fora-do-saldo.jpg)

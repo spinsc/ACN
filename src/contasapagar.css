@@ -82,6 +82,27 @@ html body .acn-cap .acn-cap-menores button.acn-kpi:not(#acn) { display: inline-f
 html body .acn-main table.acn-tabela tr.acn-cap-vencido > td:first-child { box-shadow: inset 3px 0 0 var(--acn-bad); }
 @media (max-width: 900px) { .acn-cap-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); } .acn-cap-acoes { margin-left: 0; } }
 
+/* Fluxo de caixa (R4, 24/12/2026): o número que não é filtro tem o mesmo desenho; entradas em verde, saldo negativo e "sem empresa" em vermelho. */
+.acn-cap div.acn-kpi { display: grid; justify-items: start; align-content: start; padding: 10px 12px; min-width: 0; }
+.acn-cap .acn-fx-neg { color: var(--acn-bad); }
+.acn-cap .acn-fx-pos { color: var(--acn-ok); }
+.acn-fx-motivo { font-size: 12px; color: var(--acn-bad); }
+.acn-fx-titulo { font-size: 14px; margin: 8px 0 4px; }
+.acn-fx-grupo { border: 1px solid var(--acn-line); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; }
+.acn-fx-grupo > summary { cursor: pointer; font-size: 13px; }
+.acn-fx-grupo[open] > summary { margin-bottom: 8px; }
+.acn-fx-dia { max-width: 220px; }
+.acn-fx-conta { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; padding: 8px 0; border-bottom: 1px solid var(--acn-line); }
+.acn-fx-conta-nome { flex: 1 1 200px; min-width: 0; }
+.acn-fx-conta input.acn-input { width: 170px; max-width: 100%; }
+.acn-fx-neg-caixa { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; min-height: 32px; }
+.acn-fx-risco { border: 0; border-top: 1px solid var(--acn-line); margin: 12px 0; }
+/* no cartão do celular os rótulos desta tabela são compridos ("Saldo só com o lançado"): coluna mais larga, senão a segunda linha do rótulo cobre o campo de baixo */
+@media (hover: none) and (pointer: coarse) and (max-width: 639.98px) {
+  html body table.acn-fx-tabela.acn-tab-cartoes > tbody > tr > td:not(.acn-cel-acoes) { padding-left: calc(54% + 8px) !important; min-height: 30px; }
+  html body table.acn-fx-tabela.acn-tab-cartoes > tbody > tr > td::before { width: 54%; }
+}
+
 /* Contas a receber, R2: as etapas no órgão público (nota, aceite, liquidação, pagamento) lado a lado; no estreito, em duas por linha. */
 .acn-crc-etapas { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 130px), 1fr)); gap: 8px; }
 .acn-crc-etapas li { display: grid; gap: 2px; align-content: start; font-size: 13px; padding: 6px 8px; border: 1px dashed var(--acn-line); border-radius: 8px; color: var(--acn-muted); min-width: 0; }

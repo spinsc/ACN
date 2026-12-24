@@ -3405,6 +3405,8 @@ export type Database = {
       }
       financeiro_bordero_ler: { Args: { p_id?: string }; Returns: any }
       financeiro_bordero_gravar: { Args: { p: Json }; Returns: any }
+      financeiro_fluxo_ler: { Args: Record<PropertyKey, never>; Returns: any }
+      financeiro_fluxo_gravar: { Args: { p: Json }; Returns: any }
     }
     Enums: {
       [_ in never]: never

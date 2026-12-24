@@ -213,7 +213,9 @@
       "financeiro_receber_gravar",
       "financeiro_receber_refazer",
       "financeiro_bordero_ler",
-      "financeiro_bordero_gravar"
+      "financeiro_bordero_gravar",
+      "financeiro_fluxo_ler",
+      "financeiro_fluxo_gravar"
     ],
     "retornos": {
       "renomear_codigo_centro_custo": "{ compras?: number; faturamentos?: number; demandas_setores?: number; demandas_avulsas?: number; ops?: number } | null",
@@ -240,6 +242,8 @@
       "financeiro_receber_refazer": "any",
       "financeiro_bordero_ler": "any",
       "financeiro_bordero_gravar": "any",
+      "financeiro_fluxo_ler": "any",
+      "financeiro_fluxo_gravar": "any",
       "ml_ler": "any",
       "ml_cobranca_juntar": "any",
       "ml_cobranca_desfazer": "any",
