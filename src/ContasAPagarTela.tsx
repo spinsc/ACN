@@ -26,7 +26,7 @@ import { OPCOES_DO_FILTRO_DE_EMPRESA, filtroDeEmpresaValido, passaNoFiltroDeEmpr
 import { lerConferenciaDosPedidos } from './ComprasConferenciaDados';
 import { SeloDaConferencia } from './ComprasConferenciaTela';
 import type { LinhaDaConferencia } from './ComprasConferencia';
-import {
+import { prazoDoTitulo,
   centavos, dataBR, erroDaDivisao, erroDoMotivo, erroDoVencimento, filtrarTitulos, formatarReais, MAXIMO_DE_PARCELAS, MOSTRAR, nomeDaNota, ordenarTitulos,
   parcelasIguais, podeCancelar, podeDividir, podeMexerNoVencimento, podeReabrir, resumoDosTitulos, rotuloDoTipoDaNota, seloDoVencimento, textoDaParcela,
   textoDoCancelamento, vencimentoPedeMotivo, INICIO_DAS_CONTAS, MOTIVO_MINIMO_DE_LETRAS,
@@ -779,6 +779,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
   const [origemTxt, setOrigem] = useFiltroNoEndereco({ tela: 'financeiro', aba: 'contas_a_pagar', chave: 'origem', padrao: 'todas', validar: v => filtroDaOrigemValido(v) });
   // P4: o título que o endereço pede (o quadro de terceiros e o aviso levam até ele): abre a janela quando a lista chega
   const [tituloNoEndereco, setTituloNoEndereco] = useFiltroNoEndereco({ tela: 'financeiro', aba: 'contas_a_pagar', chave: 'titulo', padrao: 'nenhum', validar: v => v === 'nenhum' || /^TP-\d{5,}$/.test(v) });
+  const [maisFiltros, setMaisFiltros] = useState(false);
   const [busca, setBusca] = useState('');
   const [de, setDe] = useState('');
   const [ate, setAte] = useState('');
@@ -836,8 +837,19 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
   const temCaixas = aprovaAlgo || todos.some(podePagar);
   const marcaveisNaTela = naTela.filter(marcavel);
   const todosNaTelaMarcados = marcaveisNaTela.length > 0 && marcaveisNaTela.every(t => marcados.includes(t.id));
-  const colunas = temCaixas ? 7 : 6;
+  const colunas = temCaixas ? 9 : 8;
   const visao = visaoTxt === 'previsao' ? 'previsao' : 'titulos';
+  const periodoAberto = maisFiltros || !!de || !!ate;
+  // 24/12/2026 (identidade visual, etapa 2): o número é também o filtro; clicar de novo volta ao que está em aberto. O "previsto" leva à visão dos pedidos.
+  const numero = (chave: string, filtroDele: Mostrar | null, rotulo: string, familia: string | null, valor: React.ReactNode, detalhe: string, alerta = false) => {
+    const ligado = !!filtroDele && mostrar === filtroDele;
+    return (
+      <button type="button" className={`acn-kpi clicavel${ligado ? ' acn-cap-ligado' : ''}${alerta && !semLeitura ? ' acn-cap-alerta' : ''}`} data-kpi={chave} aria-pressed={filtroDele ? ligado : undefined}
+        onClick={() => (filtroDele ? setMostrar(ligado ? 'abertos' : filtroDele) : setVisao('previsao'))}>
+        <span className="rot">{familia && <i data-acn-familia={familia} />}{rotulo}</span><span className="val acn-num">{valor}</span><span className="sub">{detalhe}</span>
+      </button>
+    );
+  };
   const resumoPrev = useMemo(() => (previsoes?.lidas ? resumoDaPrevisao(previsoes.lidas.previsoes, previsoes.lidas.hoje || hoje) : null), [previsoes, hoje]);
 
   const alternar = (id: string) => setMarcados(m => (m.includes(id) ? m.filter(x => x !== id) : [...m, id]));
@@ -888,12 +900,20 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
 
   return (
     <div className="acn-cap" data-contas-a-pagar="1">
-      <div className="acn-fcad-barra" data-visao-das-contas="1">
+      <div className="acn-fcad-barra acn-cap-topo" data-visao-das-contas="1">
         <Chips rotulo="Visão" ativo={visao} onChange={v => { setAviso(null); setVisao(v); }} itens={[
           { id: 'titulos', rotulo: 'Títulos a pagar' },
           { id: 'previsao', rotulo: 'Previsão dos pedidos', contagem: resumoPrev ? resumoPrev.pedidos || null : null },
         ]} />
         <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
+        {visao === 'titulos' && (
+          <div className="acn-cap-acoes" data-contas-sem-nota="1">
+            <Botao pequeno icone={mdiFileDocumentCheckOutline} onClick={conferir} disabled={conferindo || carregando} title="Refaz os títulos a partir de todas as notas de entrada guardadas">{conferindo ? 'Conferindo…' : 'Conferir com as notas'}</Botao>
+            <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtrados.length}>Baixar planilha</Botao>
+            <Botao pequeno icone={mdiCalendarSync} onClick={() => { setAviso(null); setVendoFixas(true); }} disabled={semLeitura}>Contas fixas</Botao>
+            <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => { setAviso(null); setLancando(true); }} disabled={semLeitura}>Lançar conta a pagar</Botao>
+          </div>
+        )}
       </div>
       {visao === 'previsao' ? (
         <>
@@ -902,58 +922,64 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
             onMudou={(texto, tom = 'ok') => { setAviso(texto ? { tom, texto } : null); void carregar(); }} onReler={() => { void carregar(); }} />
         </>
       ) : (<>
-      <div className="acn-ajuda">Os títulos nascem sozinhos das <strong>notas de entrada</strong>: cada parcela escrita no XML vira um título; a nota sem parcela gera um título com o vencimento <strong>a confirmar</strong> (o dia da emissão, até alguém confirmar ou dividir). Remessa de cliente e nota cancelada não geram título. Também nascem sozinhos o título do <strong>pedido de pagamento de terceiro</strong> que o Financeiro aceita no quadro, o do <strong>conhecimento de frete</strong> pago por nós e o da <strong>verba de viagem</strong> liberada. O que vence antes de {dataBR(INICIO_DAS_CONTAS)} fica em <strong>Antes do início</strong>, fora dos totais (quem pagava era o Focco). Para pagar: <strong>programe</strong> o dia e a conta, a <strong>aprovação</strong> (pela alçada) libera e a <strong>baixa</strong> registra o pagamento com o comprovante. Para dar baixa em vários de uma vez, marque-os na lista. A nota que foge do pedido mais que a tolerância <strong>trava</strong> o pagamento até ser liberada. O que ainda vamos pagar pelos pedidos sem nota fica na visão <strong>Previsão dos pedidos</strong>, fora destes números. A conta <strong>sem nota</strong> (aluguel, imposto, tarifa) se lança à mão, com o centro de custo, e o que se repete todo mês vai em <strong>Contas fixas</strong>: paga, ela vira sozinha a despesa do centro.{atalhoValendo && <> O que <strong>já foi pago fora do sistema</strong> se marca na lista e se registra em <strong>Registrar como já pago</strong>, sem programar nem aprovar (vale até {dataBR(eu?.pagos_fora_ate)}).</>}</div>
+      <details className="acn-cap-como">
+        <summary>Como funciona</summary>
+        <div className="acn-ajuda">Os títulos nascem sozinhos das <strong>notas de entrada</strong>: cada parcela escrita no XML vira um título; a nota sem parcela gera um título com o vencimento <strong>a confirmar</strong> (o dia da emissão, até alguém confirmar ou dividir). Remessa de cliente e nota cancelada não geram título. Também nascem sozinhos o título do <strong>pedido de pagamento de terceiro</strong> que o Financeiro aceita no quadro, o do <strong>conhecimento de frete</strong> pago por nós e o da <strong>verba de viagem</strong> liberada. O que vence antes de {dataBR(INICIO_DAS_CONTAS)} fica em <strong>Antes do início</strong>, fora dos totais (quem pagava era o Focco). Para pagar: <strong>programe</strong> o dia e a conta, a <strong>aprovação</strong> (pela alçada) libera e a <strong>baixa</strong> registra o pagamento com o comprovante. Para dar baixa em vários de uma vez, marque-os na lista. A nota que foge do pedido mais que a tolerância <strong>trava</strong> o pagamento até ser liberada. O que ainda vamos pagar pelos pedidos sem nota fica na visão <strong>Previsão dos pedidos</strong>, fora destes números. A conta <strong>sem nota</strong> (aluguel, imposto, tarifa) se lança à mão, com o centro de custo, e o que se repete todo mês vai em <strong>Contas fixas</strong>: paga, ela vira sozinha a despesa do centro.{atalhoValendo && <> O que <strong>já foi pago fora do sistema</strong> se marca na lista e se registra em <strong>Registrar como já pago</strong>, sem programar nem aprovar (vale até {dataBR(eu?.pagos_fora_ate)}).</>}</div>
+      </details>
       {lida?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as contas a pagar ({lida.erro}).</Faixa>}
       {aviso && aviso.texto && <Faixa tom={aviso.tom}>{aviso.texto}</Faixa>}
 
-      <div className="acn-kpis">
-        <div className="acn-kpi" data-kpi="vencidos"><span className="rot"><i data-acn-familia="erro" />Vencidos</span><span className="val acn-num">{semLeitura ? '—' : formatarReais(resumo.vencidos.centavos)}</span><span className="sub">{semLeitura ? 'sem leitura' : `${resumo.vencidos.qtd} título(s)`}</span></div>
-        <div className="acn-kpi" data-kpi="hoje"><span className="rot"><i data-acn-familia="erro" />Vencem hoje</span><span className="val acn-num">{semLeitura ? '—' : formatarReais(resumo.hoje.centavos)}</span><span className="sub">{semLeitura ? 'sem leitura' : `${resumo.hoje.qtd} título(s)`}</span></div>
-        <div className="acn-kpi" data-kpi="semana"><span className="rot"><i data-acn-familia="atencao" />Próximos 7 dias</span><span className="val acn-num">{semLeitura ? '—' : formatarReais(resumo.semana.centavos)}</span><span className="sub">{semLeitura ? 'sem leitura' : `${resumo.semana.qtd} título(s)`}</span></div>
-        <div className="acn-kpi" data-kpi="mes"><span className="rot">Próximos 30 dias</span><span className="val acn-num">{semLeitura ? '—' : formatarReais(resumo.mes.centavos)}</span><span className="sub">{semLeitura ? 'sem leitura' : `${resumo.mes.qtd} título(s), contando os 7 dias`}</span></div>
-        <div className="acn-kpi" data-kpi="confirmar"><span className="rot"><i data-acn-familia={resumo.confirmar ? 'erro' : 'ok'} />A confirmar</span><span className="val acn-num">{semLeitura ? '—' : resumo.confirmar}</span><span className="sub">{semLeitura ? 'sem leitura' : 'vencimento provisório'}</span></div>
-        <div className="acn-kpi" data-kpi="a_aprovar"><span className="rot"><i data-acn-familia="atencao" />A aprovar</span><span className="val acn-num">{semLeitura ? '—' : formatarReais(resumo.aAprovar.centavos)}</span><span className="sub">{semLeitura ? 'sem leitura' : `${resumo.aAprovar.qtd} programado(s)`}</span></div>
-        <div className="acn-kpi" data-kpi="aprovados"><span className="rot"><i data-acn-familia="ok" />Aprovados</span><span className="val acn-num">{semLeitura ? '—' : formatarReais(resumo.aprovados.centavos)}</span><span className="sub">{semLeitura ? 'sem leitura' : `${resumo.aprovados.qtd} pronto(s) para pagar`}</span></div>
-        <div className="acn-kpi" data-kpi="previsto"><span className="rot"><i data-acn-familia="info" />Previsto (pedidos sem nota)</span><span className="val acn-num">{resumoPrev ? formatarReais(resumoPrev.mes.centavos) : '—'}</span><span className="sub">{resumoPrev ? `próximos 30 dias · ${resumoPrev.pedidos} pedido(s) · fora dos totais` : previsoes?.erro ? 'previsão não lida' : 'lendo…'}</span></div>
-        <div className="acn-kpi" data-kpi="travados"><span className="rot"><i data-acn-familia={resumo.travados ? 'erro' : 'ok'} />Travados</span><span className="val acn-num">{semLeitura ? '—' : resumo.travados}</span><span className="sub">{semLeitura ? 'sem leitura' : 'nota × pedido fora da tolerância'}</span></div>
+      <div className="acn-cap-numeros">
+        {numero('vencidos', 'vencidos', 'Vencidos', 'erro', semLeitura ? '—' : formatarReais(resumo.vencidos.centavos), semLeitura ? 'sem leitura' : `${resumo.vencidos.qtd} título(s)`, resumo.vencidos.qtd > 0)}
+        {numero('hoje', 'hoje', 'Vencem hoje', 'erro', semLeitura ? '—' : formatarReais(resumo.hoje.centavos), semLeitura ? 'sem leitura' : `${resumo.hoje.qtd} título(s)`, resumo.hoje.qtd > 0)}
+        {numero('semana', 'semana', 'Próximos 7 dias', 'atencao', semLeitura ? '—' : formatarReais(resumo.semana.centavos), semLeitura ? 'sem leitura' : `${resumo.semana.qtd} título(s)`)}
+        {numero('a_aprovar', 'a_aprovar', 'A aprovar', 'atencao', semLeitura ? '—' : formatarReais(resumo.aAprovar.centavos), semLeitura ? 'sem leitura' : `${resumo.aAprovar.qtd} programado(s)`)}
+        {numero('travados', 'travados', 'Travados', resumo.travados ? 'erro' : 'ok', semLeitura ? '—' : resumo.travados, semLeitura ? 'sem leitura' : 'nota × pedido fora da tolerância', resumo.travados > 0)}
       </div>
-      {!semLeitura && (
-        <div className="acn-cap-empresas" data-total-por-empresa="1">
-          <span className="acn-fraco">Em aberto (do início em diante):</span>
-          {totalPorEmpresa.length ? totalPorEmpresa.map(([emp, s]) => <span key={emp}><strong>{rotuloDaEmpresa(emp)}</strong> {somaEmTexto(s)}</span>) : <span>nada em aberto</span>}
-          {empresa === TODAS_AS_EMPRESAS && totalPorEmpresa.length > 1 && <span><strong>Somado</strong> {somaEmTexto(resumo.somado)}</span>}
-          {resumo.entreEmpresas.qtd > 0 && <span className="acn-fraco">{resumo.entreEmpresas.qtd} título(s) entre as empresas do grupo ({formatarReais(resumo.entreEmpresas.centavos)}) fora do somado</span>}
-          {resumo.antes > 0 && <span className="acn-fraco">{resumo.antes} antes do início</span>}
-          {resumo.pagos > 0 && <span className="acn-fraco">{resumo.pagos} pago(s)</span>}
-        </div>
-      )}
-      {!semLeitura && (
-        <div className="acn-cap-alcada" data-alcada="1">
-          <Icone path={mdiScaleBalance} size={14} /><span>{textoDaAlcada(eu)}</span>
-          <Botao pequeno variante="discreto" onClick={() => setVendoAlcada(true)}>{eu?.admin ? 'Ver ou mudar a alçada…' : 'Ver a alçada…'}</Botao>
-        </div>
-      )}
+      <div className="acn-cap-menores">
+        {numero('mes', 'mes', 'Próximos 30 dias', null, semLeitura ? '—' : formatarReais(resumo.mes.centavos), semLeitura ? 'sem leitura' : `${resumo.mes.qtd} título(s), contando os 7 dias`)}
+        {numero('confirmar', 'confirmar', 'A confirmar', resumo.confirmar ? 'erro' : 'ok', semLeitura ? '—' : resumo.confirmar, semLeitura ? 'sem leitura' : 'vencimento provisório', resumo.confirmar > 0)}
+        {numero('aprovados', 'aprovados', 'Aprovados', 'ok', semLeitura ? '—' : formatarReais(resumo.aprovados.centavos), semLeitura ? 'sem leitura' : `${resumo.aprovados.qtd} pronto(s) para pagar`)}
+        {numero('previsto', null, 'Previsto (pedidos sem nota)', 'info', resumoPrev ? formatarReais(resumoPrev.mes.centavos) : '—', resumoPrev ? `próximos 30 dias · ${resumoPrev.pedidos} pedido(s) · fora dos totais` : previsoes?.erro ? 'previsão não lida' : 'lendo…')}
+      </div>
 
-      <div className="acn-fcad-barra">
+      <div className="acn-fcad-barra acn-cap-filtros">
         <div className="acn-cmp-busca-geral"><Icone path={mdiMagnify} size={14} /><input className="acn-input" type="search" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar título" placeholder="Fornecedor, CNPJ, nota, título, pedido…" /></div>
-        <label className="acn-cap-periodo"><span>Vence de</span><input className="acn-input" type="date" value={de} onChange={e => setDe(e.target.value)} aria-label="Vencimento a partir de" /></label>
-        <label className="acn-cap-periodo"><span>até</span><input className="acn-input" type="date" value={ate} onChange={e => setAte(e.target.value)} aria-label="Vencimento até" /></label>
-        <Botao pequeno icone={mdiFileDocumentCheckOutline} onClick={conferir} disabled={conferindo || carregando} title="Refaz os títulos a partir de todas as notas de entrada guardadas">{conferindo ? 'Conferindo…' : 'Conferir com as notas'}</Botao>
-        <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtrados.length}>Baixar planilha</Botao>
+        <select className="acn-input" aria-label="Mostrar" value={mostrar} onChange={e => setMostrar(e.target.value)}>
+          {MOSTRAR.map(m => {
+            const n = semLeitura ? null : m === 'vencidos' ? resumo.vencidos.qtd : m === 'hoje' ? resumo.hoje.qtd : m === 'confirmar' ? resumo.confirmar
+              : m === 'a_aprovar' ? resumo.aAprovar.qtd : m === 'aprovados' ? resumo.aprovados.qtd : m === 'travados' ? resumo.travados : null;
+            return <option key={m} value={m}>{ROTULO_DO_MOSTRAR[m]}{n ? ` (${n})` : ''}</option>;
+          })}
+        </select>
+        <select className="acn-input" aria-label="Quem deve" value={empresa} onChange={e => setEmpresa(e.target.value)}>
+          {OPCOES_DO_FILTRO_DE_EMPRESA.map(o => <option key={o.id} value={o.id}>{o.id === TODAS_AS_EMPRESAS ? 'Todas as empresas' : o.rotulo}</option>)}
+        </select>
+        <select className="acn-input" aria-label="Origem" value={origem} onChange={e => setOrigem(e.target.value)}>
+          {FILTROS_DA_ORIGEM.map(o => <option key={o.id} value={o.id}>{o.id === 'todas' ? 'Todas as origens' : o.rotulo}</option>)}
+        </select>
+        <Botao pequeno variante="discreto" aria-expanded={periodoAberto} onClick={() => setMaisFiltros(v => !v)}>Mais filtros</Botao>
+        {periodoAberto && (<>
+          <label className="acn-cap-periodo"><span>Vence de</span><input className="acn-input" type="date" value={de} onChange={e => setDe(e.target.value)} aria-label="Vencimento a partir de" /></label>
+          <label className="acn-cap-periodo"><span>até</span><input className="acn-input" type="date" value={ate} onChange={e => setAte(e.target.value)} aria-label="Vencimento até" /></label>
+        </>)}
       </div>
-      <div className="acn-fcad-barra" data-contas-sem-nota="1">
-        <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => { setAviso(null); setLancando(true); }} disabled={semLeitura}>Lançar conta a pagar</Botao>
-        <Botao pequeno icone={mdiCalendarSync} onClick={() => { setAviso(null); setVendoFixas(true); }} disabled={semLeitura}>Contas fixas</Botao>
-      </div>
-      <div className="acn-fcad-barra">
-        <Chips rotulo="Mostrar" ativo={mostrar} onChange={v => setMostrar(v)} itens={MOSTRAR.map(m => ({
-          id: m, rotulo: ROTULO_DO_MOSTRAR[m],
-          contagem: semLeitura ? null : m === 'vencidos' ? resumo.vencidos.qtd || null : m === 'hoje' ? resumo.hoje.qtd || null : m === 'confirmar' ? resumo.confirmar || null
-            : m === 'a_aprovar' ? resumo.aAprovar.qtd || null : m === 'aprovados' ? resumo.aprovados.qtd || null : m === 'travados' ? resumo.travados || null : null,
-        }))} />
-        <Chips rotulo="Quem deve" ativo={empresa} onChange={v => setEmpresa(v)} itens={OPCOES_DO_FILTRO_DE_EMPRESA.map(o => ({ id: o.id, rotulo: o.rotulo }))} />
-        <Chips rotulo="Origem" ativo={origem} onChange={v => setOrigem(v)} itens={FILTROS_DA_ORIGEM.map(o => ({ id: o.id, rotulo: o.rotulo }))} />
-      </div>
+      {!semLeitura && (
+        <div className="acn-cap-rodape">
+          <div className="acn-cap-empresas" data-total-por-empresa="1">
+            <span className="acn-fraco">Em aberto (do início em diante):</span>
+            {totalPorEmpresa.length ? totalPorEmpresa.map(([emp, s]) => <span key={emp}><strong>{rotuloDaEmpresa(emp)}</strong> {somaEmTexto(s)}</span>) : <span>nada em aberto</span>}
+            {empresa === TODAS_AS_EMPRESAS && totalPorEmpresa.length > 1 && <span><strong>Somado</strong> {somaEmTexto(resumo.somado)}</span>}
+            {resumo.entreEmpresas.qtd > 0 && <span className="acn-fraco">{resumo.entreEmpresas.qtd} título(s) entre as empresas do grupo ({formatarReais(resumo.entreEmpresas.centavos)}) fora do somado</span>}
+            {resumo.antes > 0 && <span className="acn-fraco">{resumo.antes} antes do início</span>}
+            {resumo.pagos > 0 && <span className="acn-fraco">{resumo.pagos} pago(s)</span>}
+          </div>
+          <div className="acn-cap-alcada" data-alcada="1">
+            <Icone path={mdiScaleBalance} size={14} /><span>{textoDaAlcada(eu)}</span>
+            <Botao pequeno variante="discreto" onClick={() => setVendoAlcada(true)}>{eu?.admin ? 'Ver ou mudar a alçada…' : 'Ver a alçada…'}</Botao>
+          </div>
+        </div>
+      )}
       {temCaixas && somaDaSelecao.qtd > 0 && (
         <div className="acn-cap-selecao" data-barra-de-aprovacao="1">
           <span><strong>{somaDaSelecao.qtd}</strong> título(s) marcado(s) · <strong>{formatarReais(somaDaSelecao.centavos)}</strong></span>
@@ -972,18 +998,20 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
         <table className="acn-tabela acn-densa acn-cap-tabela">
           <thead><tr>
             {temCaixas && <th className="acn-cap-marca"><input type="checkbox" aria-label="Marcar todos desta lista" checked={todosNaTelaMarcados} disabled={!marcaveisNaTela.length} onChange={alternarTodos} title={!marcaveisNaTela.length ? 'Nada nesta lista para aprovar, dar baixa ou registrar' : atalhoValendo ? 'Marca os títulos desta lista que você pode aprovar, dar baixa ou registrar como já pagos' : 'Marca os títulos desta lista que você pode aprovar ou dar baixa'} /></th>}
-            <th>Título</th><th>Credor</th><th>Documento</th><th>Vencimento</th><th className="acn-dir">Valor</th><th>Ações</th>
+            <th>Título</th><th>Fornecedor</th><th>Documento</th><th>Empresa</th><th>Vencimento</th><th>Situação</th><th className="acn-dir">Valor</th><th>Ações</th>
           </tr></thead>
           <tbody>
             {naTela.map(t => {
               const aprova = aprovaAlgo && podeAprovar(t, eu);
               return (
-                <tr key={t.id} data-titulo={t.numero} className={t.situacao === 'cancelado' ? 'acn-cap-cancelado' : undefined}>
+                <tr key={t.id} data-titulo={t.numero} className={t.situacao === 'cancelado' ? 'acn-cap-cancelado' : prazoDoTitulo(t, hoje) === 'vencido' ? 'acn-cap-vencido' : undefined}>
                   {temCaixas && <td className="acn-cap-marca">{marcavel(t) ? <input type="checkbox" aria-label={aprova ? `Marcar ${t.numero} para aprovar` : podePagar(t) ? `Marcar ${t.numero} para dar baixa` : `Marcar ${t.numero} como já pago`} checked={marcados.includes(t.id)} onChange={() => alternar(t.id)} /> : null}</td>}
-                  <td className="acn-nowrap"><strong>{t.numero}</strong> <Selo familia="neutro" ponto={false}>{rotuloDaEmpresa(t.empresa)}</Selo>{t.pedidos.length ? <div className="acn-fraco">{t.pedidos.map(p => p.numero || '—').join(', ')}</div> : null}</td>
+                  <td className="acn-nowrap"><strong>{t.numero}</strong>{t.pedidos.length ? <div className="acn-fraco">{t.pedidos.map(p => p.numero || '—').join(', ')}</div> : null}</td>
                   <td className="acn-fpro-desc">{t.credor_nome}<div className="acn-fraco">{formatarDoc(t.credor_doc)}{t.entre_empresas ? ' · entre as empresas do grupo' : ''}</div></td>
                   <td className="acn-fpro-desc">{nomeDoDocumento(t)}{ehContaAvulsa(t) && <> <Selo familia="neutro" ponto={false}>{t.origem === 'conta_fixa' ? 'Conta fixa' : 'Sem nota'}</Selo></>}{SELO_DA_ORIGEM[familiaDaOrigem(t.origem)] && <> <Selo familia="neutro" ponto={false}>{SELO_DA_ORIGEM[familiaDaOrigem(t.origem)]}</Selo></>}<div className="acn-fraco">{textoDaParcela(t)} · {tipoDoDocumento(t)}</div></td>
-                  <td className="acn-nowrap">{dataBR(t.vencimento)}<div><SeloDoTitulo t={t} hoje={hoje} /></div><div><SeloDaEtapa t={t} /></div></td>
+                  <td>{rotuloDaEmpresa(t.empresa)}</td>
+                  <td className="acn-nowrap">{dataBR(t.vencimento)}</td>
+                  <td><div><SeloDoTitulo t={t} hoje={hoje} /></div><div><SeloDaEtapa t={t} /></div></td>
                   <td className="acn-dir acn-num acn-nowrap">{dinheiro(t.valor)}{t.situacao === 'pago' && t.valor_pago != null && centavos(t.valor_pago) !== centavos(t.valor) ? <div className="acn-fraco">pago {dinheiro(t.valor_pago)}</div> : null}</td>
                   <td><div className="acn-fcad-acoes"><Botao pequeno variante={t.vencimento_a_confirmar && t.situacao === 'aberto' && !t.antes_do_inicio ? 'primario' : 'secundario'} onClick={() => { setAviso(null); setAberto(t.id); }}>{t.vencimento_a_confirmar && t.situacao === 'aberto' ? 'Confirmar…' : 'Abrir…'}</Botao></div></td>
                 </tr>

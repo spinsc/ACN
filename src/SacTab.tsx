@@ -1963,7 +1963,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
     <div>
       {/* AGENDA */}
       <div className="acn-sac-agenda">
-        <AgendaWidget setor="sac" currentUser={currentUser} />
+        <AgendaWidget setor="sac" currentUser={currentUser} compactoSeVazio />
       </div>
       {/* ── SELETOR DE ABA ── */}
       {/* Etapa 12d1 (01/10/2026): só aparência — as abas viram as do sistema; quem carrega os chamados continua sendo o clique em "Chamados NFC" */}

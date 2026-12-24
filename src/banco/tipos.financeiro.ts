@@ -1452,6 +1452,166 @@ export type Database = {
           },
         ]
       }
+      financeiro_receber: {
+        Row: {
+          ajustado_em: string | null
+          ajustado_por_id: string | null
+          antecipacao_liquido: number | null
+          antecipacao_taxa: number | null
+          antecipado_em: string | null
+          antes_do_inicio: boolean | null
+          atualizado_em: string
+          cancelado_em: string | null
+          cancelado_motivo: string | null
+          cancelado_origem: string | null
+          cancelado_por_id: string | null
+          chave: string | null
+          cliente_doc: string | null
+          cliente_id: string | null
+          cliente_nome: string
+          conta_id: string | null
+          criado_em: string
+          descricao: string | null
+          emissao_dia: string | null
+          empresa: string
+          entre_empresas: boolean
+          historico: any
+          id: string
+          nota_cancelada_com_recebimento: boolean
+          nota_de_servico: boolean
+          nota_numero: number | null
+          nota_serie: number | null
+          numero: string
+          onde: string
+          origem: string
+          parcela_n: number
+          parcela_numero: string | null
+          parcelas_total: number | null
+          situacao: string
+          valor: number
+          valor_a_confirmar: boolean
+          vencimento: string | null
+          vencimento_a_confirmar: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          ajustado_em?: string | null
+          ajustado_por_id?: string | null
+          antecipacao_liquido?: number | null
+          antecipacao_taxa?: number | null
+          antecipado_em?: string | null
+          antes_do_inicio?: never
+          atualizado_em?: string
+          cancelado_em?: string | null
+          cancelado_motivo?: string | null
+          cancelado_origem?: string | null
+          cancelado_por_id?: string | null
+          chave?: string | null
+          cliente_doc?: string | null
+          cliente_id?: string | null
+          cliente_nome: string
+          conta_id?: string | null
+          criado_em?: string
+          descricao?: string | null
+          emissao_dia?: string | null
+          empresa: string
+          entre_empresas?: boolean
+          historico?: any
+          id?: string
+          nota_cancelada_com_recebimento?: boolean
+          nota_de_servico?: boolean
+          nota_numero?: number | null
+          nota_serie?: number | null
+          numero?: string
+          onde?: string
+          origem: string
+          parcela_n?: number
+          parcela_numero?: string | null
+          parcelas_total?: number | null
+          situacao?: string
+          valor: number
+          valor_a_confirmar?: boolean
+          vencimento?: string | null
+          vencimento_a_confirmar?: boolean
+        }
+        Update: {
+          ajustado_em?: string | null
+          ajustado_por_id?: string | null
+          antecipacao_liquido?: number | null
+          antecipacao_taxa?: number | null
+          antecipado_em?: string | null
+          antes_do_inicio?: never
+          atualizado_em?: string
+          cancelado_em?: string | null
+          cancelado_motivo?: string | null
+          cancelado_origem?: string | null
+          cancelado_por_id?: string | null
+          chave?: string | null
+          cliente_doc?: string | null
+          cliente_id?: string | null
+          cliente_nome?: string
+          conta_id?: string | null
+          criado_em?: string
+          descricao?: string | null
+          emissao_dia?: string | null
+          empresa?: string
+          entre_empresas?: boolean
+          historico?: any
+          id?: string
+          nota_cancelada_com_recebimento?: boolean
+          nota_de_servico?: boolean
+          nota_numero?: number | null
+          nota_serie?: number | null
+          numero?: string
+          onde?: string
+          origem?: string
+          parcela_n?: number
+          parcela_numero?: string | null
+          parcelas_total?: number | null
+          situacao?: string
+          valor?: number
+          valor_a_confirmar?: boolean
+          vencimento?: string | null
+          vencimento_a_confirmar?: boolean
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financeiro_receber_ajustado_por_id_fkey"
+            columns: ["ajustado_por_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_receber_cancelado_por_id_fkey"
+            columns: ["cancelado_por_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_receber_cliente_id_fkey"
+            columns: ["cliente_id"]
+            isOneToOne: false
+            referencedRelation: "clientes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_receber_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "contas_bancarias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_receber_empresa_fkey"
+            columns: ["empresa"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
+          },
+        ]
+      }
       financeiro_tarefa_anexos: {
         Row: {
           criado_em: string
@@ -3218,6 +3378,12 @@ export type Database = {
         Returns: any
       }
       centro_custo_contas_a_pagar: {
+        Args: Record<PropertyKey, never>
+        Returns: any
+      }
+      financeiro_receber_ler: { Args: { p_ids?: string[] }; Returns: any }
+      financeiro_receber_gravar: { Args: { p: Json }; Returns: any }
+      financeiro_receber_refazer: {
         Args: Record<PropertyKey, never>
         Returns: any
       }

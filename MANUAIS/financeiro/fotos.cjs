@@ -2,7 +2,7 @@
 // TODA leitura de tabela e de função do Financeiro é SIMULADA aqui: o que não está na lista vem VAZIO, para nenhum dado real aparecer numa foto. O crachá é o da conta de teste (precisa do
 // arquivo %USERPROFILE%\.acn-teste\zzteste.json, ver o CLAUDE.md). As fotos são só do miolo da tela (ou da janela), sem o cabeçalho (que tem contadores do banco de verdade).
 //   BASE=http://localhost:5173/ACN/ NODE_PATH=<node_modules com puppeteer-core> node MANUAIS/financeiro/fotos.cjs [parte]
-//   (o servidor de desenvolvimento tem de ser o DESTA pasta) partes: contas, pendencias, terceiros, conciliacao, centros, notas, demandas, tarefas   (sem argumento: todas)
+//   (o servidor de desenvolvimento tem de ser o DESTA pasta) partes: contas, pendencias, terceiros, conciliacao, centros, notas, demandas, tarefas, receber   (sem argumento: todas)
 // Saída: public/manuais/financeiro/img (o manual cita as fotos por "img/NN-nome.jpg").
 const fs = require('fs');
 const os = require('os');
@@ -173,6 +173,11 @@ const simular = (url, req) => {
       if (c.p_ids && c.p_ids.length) return certo({ hoje: HOJE, inicio: '2026-12-01', eu: PODER, titulos: TITULOS.filter(t => c.p_ids.includes(t.id)).map(t => ({ ...t, historico: HISTORICO, nota: /^(avulso|conta_fixa|terceiro|viagem_verba)$/.test(t.origem) ? null : { emitente_nome: t.credor_nome, natureza: 'VENDA DE MERCADORIA', emissao_dia: t.emissao_dia, so_pdf: false, valor_nf: t.valor } })) });
       return certo({ hoje: HOJE, inicio: '2026-12-01', eu: PODER, titulos: TITULOS });
     }
+    if (/rpc\/financeiro_receber_ler/.test(url)) {
+      const c = corpo(req);
+      if (c.p_ids && c.p_ids.length) return certo({ hoje: HOJE, inicio: '2026-12-01', prazos: REC_PRAZOS, sem_xml: { total: 0, linhas: [] }, titulos: RECEBER.filter(t => c.p_ids.includes(t.id)).map(t => ({ ...t, historico: REC_HIST, baixas: t.recebido ? REC_BAIXAS : [] })) });
+      return certo({ hoje: HOJE, inicio: '2026-12-01', titulos: RECEBER, prazos: REC_PRAZOS, sem_xml: REC_SEM_XML });
+    }
     if (/rpc\/financeiro_alcada_ler/.test(url)) return certo({ pode_mudar: true, historico: [{ id: 1, valor_limite: 5000, perfis: ['Gerente administrativo'], motivo: 'Valor de partida (exemplo)', definida_em: '2026-12-10T12:00:00Z', definida_por: 'Marina Exemplo' }] });
     if (/rpc\/financeiro_previsoes_ler/.test(url)) return certo({ pode: true, hoje: HOJE, inicio: '2026-12-01', previsoes: PREV });
     if (/rpc\/financeiro_contas_fixas_ler/.test(url)) return certo({ hoje: HOJE, contas: [
@@ -220,8 +225,27 @@ const simular = (url, req) => {
     default: return lista([]);
   }
 };
+// ── Contas a receber (24/12/2026), dados de exemplo ──
+const contaR = (o = {}) => { const n = ++seq; return {
+  id: 'rec-' + n, numero: 'TR-' + String(n).padStart(5, '0'), empresa: 'ACN', origem: 'nota_parcela', chave: 'R' + n, parcela_n: 1, parcela_numero: '001', parcelas_total: 1, cliente_id: null,
+  cliente_nome: 'PREFEITURA DE EXEMPLO', cliente_doc: '11222333000181', entre_empresas: false, nota_numero: 1600 + n, nota_serie: 1, nota_de_servico: false, emissao_dia: '2026-12-02', descricao: null,
+  vencimento: '2027-01-15', vencimento_a_confirmar: false, valor: 100, valor_a_confirmar: false, situacao: 'aberto', antes_do_inicio: false, onde: 'carteira', conta_id: null, antecipado_em: null,
+  antecipacao_taxa: null, antecipacao_liquido: null, nota_cancelada_com_recebimento: false, cancelado_motivo: null, cancelado_origem: null, recebido: 0, retido: 0, desconto: 0, juros: 0,
+  atualizado_em: '2026-12-14T10:00:00.1234' + n + '+00:00', historico: null, baixas: null, ...o }; };
+const RECEBER = [
+  contaR({ cliente_nome: 'PREFEITURA DE EXEMPLO', vencimento: '2026-12-11', valor: 18500 }),
+  contaR({ cliente_nome: 'ÓRGÃO ESTADUAL MODELO', cliente_doc: '22333444000172', vencimento: null, vencimento_a_confirmar: true, origem: 'nota_sem_parcela', parcela_n: 0, parcela_numero: null, valor: 42000 }),
+  contaR({ cliente_nome: 'CONSÓRCIO INTERMUNICIPAL EXEMPLO', cliente_doc: '33444555000163', empresa: 'DETECH', vencimento: '2026-12-18', valor: 7350 }),
+  contaR({ cliente_nome: 'PREFEITURA DE EXEMPLO', parcelas_total: 2, vencimento: '2027-01-05', valor: 24000, recebido: 12000, retido: 1404 }),
+  contaR({ cliente_nome: 'TRANSPORTES EXEMPLO LTDA', cliente_doc: '44555666000154', vencimento: '2027-02-02', valor: 9800, onde: 'antecipado', conta_id: 'C-ACN1', antecipado_em: '2026-12-10', antecipacao_taxa: 245, antecipacao_liquido: 9555 }),
+];
+const REC_HIST = [{ em: '2026-12-02T12:00:00Z', por: 'Sistema', acao: 'criado', texto: 'Nasceu da parcela 001 da nota 1604.' }, { em: '2026-12-09T14:00:00Z', por: 'Marina Exemplo', acao: 'recebido', texto: 'Recebido R$ 12.000,00 (retido R$ 1.404,00).' }];
+const REC_BAIXAS = [{ id: 'bx1', dia: '2026-12-09', conta_id: 'C-ACN1', recebido: 12000, retido: 1404, desconto: 0, juros: 0, observacao: 'imposto retido na fonte', por: 'Marina Exemplo', estornada_em: null, estorno_motivo: null }];
+const REC_PRAZOS = [{ documento: '11222333000181', cliente_nome: 'PREFEITURA DE EXEMPLO', prazo_dias: 30, sobrepoe_nota: false }, { documento: '22333444000172', cliente_nome: 'ÓRGÃO ESTADUAL MODELO', prazo_dias: 45, sobrepoe_nota: true }];
+const REC_SEM_XML = { total: 3, linhas: [{ empresa: 'ACN', numero: 1612, servico: false, dia: '2026-12-10', ops: 'A0000.2612/01' }] };
+
 // o contador das abas é um HEAD (contagem): a resposta vem no cabeçalho content-range
-const contagem = (url) => (/\/rest\/v1\/financeiro_titulos\?/.test(url) ? 2 : /\/rest\/v1\/terceiros_pagamentos\?/.test(url) ? 2 : 0);
+const contagem = (url) => (/\/rest\/v1\/financeiro_titulos\?/.test(url) ? 2 : /\/rest\/v1\/financeiro_receber\?/.test(url) ? 1 : /\/rest\/v1\/terceiros_pagamentos\?/.test(url) ? 2 : 0);
 const simularComContagem = (url, req) => (req.method() === 'HEAD' ? { status: 200, body: null, headers: { 'content-range': '*/' + contagem(url), 'Access-Control-Expose-Headers': 'content-range' } } : simular(url, req));
 
 // ───────────────────────────── ajudantes de tela ─────────────────────────────
@@ -338,6 +362,24 @@ const abrirTitulo = async (page, nome) => { const ok = await page.evaluate((n) =
       // previsão
       await ir(page, '#/financeiro/contas-a-pagar?visao=previsao');
       await espera(1000); await salvar(page, '11-previsao', { altura: 880 });
+    }
+
+    if (quer('receber')) {
+      const abrirConta = async (nome) => { const ok = await page.evaluate((n) => { const tr = [...document.querySelectorAll('.acn-cap-tabela tbody tr[data-conta]')].find(x => x.innerText.includes(n)); const b = tr && tr.querySelector('button'); if (b) b.click(); return !!b; }, nome); if (!ok) throw new Error('conta não achada: ' + nome); await espera(900); };
+      await ir(page, '#/financeiro/contas-a-receber');
+      await page.waitForSelector('[data-contas-a-receber] .acn-cap-tabela', { timeout: 30000 }); await espera(800);
+      await page.setViewport({ width: 1366, height: 1200 }); await espera(600);
+      await salvar(page, '23-contas-a-receber', { altura: 1100 });
+      await page.setViewport({ width: 1366, height: 900 }); await espera(400);
+      await abrirConta('24.000,00'); await salvarJanela(page, '24-conta-a-receber');
+      await clicarTexto(page, '.acn-fcad-box button', 'Registrar recebimento'); await espera(700);
+      await page.evaluate(() => { const sel = document.querySelector('#crc-conta'); if (sel && !sel.value) { sel.value = sel.options[1].value; sel.dispatchEvent(new Event('change', { bubbles: true })); } });
+      await escrever(page, '#crc-recebido', '9428'); await escrever(page, '#crc-retido', '1168'); await espera(500);
+      await salvarJanela(page, '25-registrar-recebimento'); await fecharJanelas(page);
+      await ir(page, '#/financeiro/contas-a-receber');
+      await page.waitForSelector('[data-contas-a-receber] .acn-cap-tabela', { timeout: 30000 }); await espera(600);
+      await clicarTexto(page, '.acn-main button', 'Prazos dos clientes'); await espera(800);
+      await salvarJanela(page, '26-prazos-dos-clientes'); await fecharJanelas(page);
     }
 
     if (quer('pendencias')) {

@@ -205,7 +205,8 @@ const texto = (page) => page.evaluate(() => (document.querySelector('.acn-main')
 const janela = (page) => page.evaluate(() => [...document.querySelectorAll('.acn-fcad-box, .acn-fcad-box-p')].map(x => x.innerText).join(' || ').replace(/\s+/g, ' '));
 const titulosNaTela = (page) => page.evaluate(() => [...document.querySelectorAll('.acn-cap-tabela tbody tr[data-titulo]')].map(x => x.getAttribute('data-titulo')));
 const kpi = (page, nome) => page.evaluate((n) => (document.querySelector(`[data-kpi="${n}"]`)?.innerText || '').replace(/\s+/g, ' '), nome);
-const chip = (page, rotulo) => page.evaluate((r) => { const b = [...document.querySelectorAll('.acn-main .acn-fcad-barra button')].find(x => (x.innerText || '').trim().startsWith(r)); if (b) b.click(); return !!b; }, rotulo);
+// 24/12/2026: botão da barra ou, nos filtros que viraram lista, a opção com esse começo
+const chip = (page, rotulo) => page.evaluate((r) => { const b = [...document.querySelectorAll('.acn-main .acn-fcad-barra button')].find(x => (x.innerText || '').trim().startsWith(r)); if (b) { b.click(); return true; } for (const s of document.querySelectorAll('.acn-main .acn-fcad-barra select')) { const o = [...s.options].find(x => x.text.trim().startsWith(r)); if (o) { Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, o.value); s.dispatchEvent(new Event('change', { bubbles: true })); return true; } } return false; }, rotulo);
 const abrirTitulo = (page, numero) => page.evaluate((n) => { const tr = document.querySelector(`tr[data-titulo="${n}"]`); const b = tr && tr.querySelector('button'); if (b) b.click(); return !!b; }, numero);
 const botaoNaJanela = (page, rotulo) => page.evaluate((r) => { const caixas = [...document.querySelectorAll('.acn-fcad-box, .acn-fcad-box-p')]; const c = caixas[caixas.length - 1]; const b = c && [...c.querySelectorAll('button')].find(x => (x.innerText || '').trim().startsWith(r)); if (b && !b.disabled) { b.click(); return true; } return false; }, rotulo);
 const existeBotao = (page, rotulo) => page.evaluate((r) => [...document.querySelectorAll('.acn-fcad-box button, .acn-fcad-box-p button')].some(x => (x.innerText || '').trim().startsWith(r)), rotulo);
@@ -267,6 +268,7 @@ const abrirAba = async (page, consulta = '') => {
     await escrever(page, 'input[aria-label="Buscar título"]', 'PC-00101'); await espera(300);
     confere('S2: a busca pelo pedido acha o título', JSON.stringify(await titulosNaTela(page)) === JSON.stringify(['TP-90001']));
     await escrever(page, 'input[aria-label="Buscar título"]', ''); await espera(200);
+    await chip(page, 'Mais filtros'); await espera(200);
     await porData(page, 'input[aria-label="Vencimento a partir de"]', '2026-12-10'); await porData(page, 'input[aria-label="Vencimento até"]', '2026-12-20'); await espera(300);
     confere('S2: o período de vencimento inclui as duas pontas', JSON.stringify(await titulosNaTela(page)) === JSON.stringify(['TP-90002', 'TP-90003', 'TP-90009']), JSON.stringify(await titulosNaTela(page)));
     const rodape = await page.evaluate(() => document.querySelector('.acn-cap-tabela tfoot')?.innerText.replace(/\s+/g, ' ') || '');
@@ -814,6 +816,7 @@ const abrirAba = async (page, consulta = '') => {
     const [t1, t2, t3] = [TITULOS[0], TITULOS[1], TITULOS[2]];
     poder = GER_JA; extras = [];
     await abrirAba(page);
+    await page.evaluate(() => { const d = document.querySelector('.acn-cap-como'); if (d) d.open = true; });
     confere('S38: o texto do alto diz do atalho e até quando vale', /Registrar como já pago, sem programar nem aprovar \(vale até 31\/12\/2026\)/.test(await texto(page)), (await texto(page)).slice(0, 900));
     confere('S38: os abertos fora de programação têm a caixa de marcar', JSON.stringify(await comCaixa()) === JSON.stringify(['TP-90001', 'TP-90002', 'TP-90003', 'TP-90009', 'TP-90004', 'TP-90005', 'TP-90006']), JSON.stringify(await comCaixa()));
     await marcarCaixa('TP-90001'); await marcarCaixa('TP-90003'); await espera(300);

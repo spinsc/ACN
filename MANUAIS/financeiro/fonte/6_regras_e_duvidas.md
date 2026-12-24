@@ -10,6 +10,8 @@
 | **Registrar como já pago** | Título programado, travado, antes do início ou com valor a confirmar; sem conta bancária ativa da empresa; dia no futuro; sem motivo; depois de 31/12/2026 |
 | **Dividir** | Título programado; título que já veio com parcela escrita na nota; soma diferente do valor |
 | **Cancelar** | Título programado (tire antes); verba de viagem (mude na viagem) |
+| **Registrar recebimento** | Sem escolher a conta da mesma empresa; dia no futuro; soma maior que o que falta |
+| **Cancelar conta a receber** | Conta com dinheiro recebido ou antecipada (estorne antes) |
 | **Aceitar pedido de terceiro** | Sem Ver valores; sem escolher a empresa |
 | **Liberar a verba** | Viagem fora do Provisionamento; verba não salva; sem a empresa que paga |
 | **Fechar a fatura do cartão** | Antes do dia do fechamento; fatura já fechada; soma que não dá valor a pagar |
@@ -22,6 +24,7 @@
 | Ação | Quem |
 |---|---|
 | Ver as Contas a pagar | Aba Financeiro e Ver valores; o Admin |
+| Ver e mexer nas Contas a receber | Aba Financeiro e Ver valores; o Admin |
 | Programar, dar baixa, lançar conta sem nota, contas fixas | Aba Financeiro e Ver valores |
 | Aprovar e liberar a trava | Admin; ou o perfil da alçada, até o limite por título |
 | Registrar o que já foi pago fora do sistema | Admin; o gerente até o limite da alçada |
