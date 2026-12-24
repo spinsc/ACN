@@ -70,6 +70,21 @@ Cada parte vira uma foto e entra em `auditoria/recebimento/<SAIDA>/<perfil>.json
 
 **Celular + modo escuro (11/12/2026):** a página travava nas telas de tabela grande (Histórico da Logística, Relatório IN/OUT, Compras, ~10 mil peças) e por isso a parte `novo-registro` da cena `chave-sem-pedido` era pulada; **já não trava** (causa e conserto: linha "Modo escuro: guarda de contraste…" do `CLAUDE.md`), então todas as partes são medidas em todos os tamanhos. Para conferir de novo, sem esta auditoria: `node ../teste_enderecos/teste_escuro_celular.cjs` (a página responde em celular + escuro e o guarda não se realimenta).
 
+## Tela do PCP com dados inventados
+
+`pcp_medir.cjs` (24/12/2026, `PLANO_PCP.md` item 1.1 e seção 10) mede a triagem (com todos os selos juntos, um lote de 10 e os filtros), as outras quatro abas, a janela "Configurar OP" (uma OP e em lote, com o material calculado e o "Colar lista"), "Liberar kiting", "Devolver", "Motivo da espera", a conferência ao liberar a produção e os três relatórios do PCP, nos 7 tamanhos. Os dados são todos de `pcp_dados_inventados.cjs`: roda **só com `SEM_BANCO=1`** (nada vai ao banco, toda gravação barrada).
+
+```powershell
+$env:NODE_PATH = "<pasta>\node_modules"
+$env:SEM_BANCO = "1"
+$env:BASE = "http://localhost:5173/ACN/"     # a porta do dev server DESTA pasta
+$env:SAIDA = "depois"                        # a pasta dentro de auditoria/pcp/ (para comparar com "antes")
+$env:SO = "triagem,configurar"               # opcional: só algumas cenas
+node pcp_medir.cjs                           # os 7 tamanhos (cerca de 20 minutos)
+```
+
+**Olhe as fotos:** a auditoria automática não viu a janela "Configurar OP" do celular, em que o topo e o rodapé deixavam um quarto da tela para a BOM; só a foto mostrou.
+
 ## Limites
 
 Usa os dados reais lidos do banco, sem gravar; tela que só mostra estado raro (erro, vazio, muitos itens) pode esconder achados. A conferência visual das fotos continua sendo necessária.

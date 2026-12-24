@@ -108,21 +108,21 @@ async function producao() {
   const t = await abrirPcp([OP_KIT, OP_DEV]);
   const { page, gravacoes, browser } = t;
   try {
-    confere('a OP com o kit 100% fechado oferece LIBERAR PRODUCAO', await botaoNaLinha(page, OP_KIT.opl, 'LIBERAR PRODUCAO'), await botoesDaLinha(page, OP_KIT.opl));
+    confere('a OP com o kit 100% fechado oferece LIBERAR PRODUÇÃO', await botaoNaLinha(page, OP_KIT.opl, 'LIBERAR PRODUÇÃO'), await botoesDaLinha(page, OP_KIT.opl));
     const bd = await botoesDaLinha(page, OP_DEV.opl);
     confere('a OP devolvida ao PCP com a marca "Liberado com Pendencia" NÃO oferece liberar a produção', Array.isArray(bd) && !bd.some(b => /LIBERAR/i.test(b)), bd);
     gravacoes.length = 0;
-    confere('o clique duplo achou o botão', await cliqueDuploNaLinha(page, OP_KIT.opl, 'LIBERAR PRODUCAO'));
+    confere('o clique duplo achou o botão', await cliqueDuploNaLinha(page, OP_KIT.opl, 'LIBERAR PRODUÇÃO'));
     await espera(2500);
     const p = patchesDaOp(gravacoes);
-    confere('clique duplo em LIBERAR PRODUCAO grava UMA vez só', p.length === 1, p.length);
+    confere('clique duplo em LIBERAR PRODUÇÃO grava UMA vez só', p.length === 1, p.length);
     confere('grava a etapa nova e o responsável', p.length === 1 && corpo(p[0]).status_geral === 'Aguardando Inicio Producao' && corpo(p[0]).liberado_producao_por === 'ZZTESTE', p.map(corpo));
     confere('a gravação só vale se a OP ainda está na etapa que a tela mostrava (conferência no próprio PATCH)', p.length === 1 && /status_geral=eq\.Kit OK - Aguardando PCP/.test(urlDe(p[0])), p.map(urlDe));
     confere('e deixa UMA linha de histórico', logs(gravacoes).length === 1, logs(gravacoes).length);
 
     // a OP já foi movida por outra pessoa: o banco responde "ok, 0 linhas"
     estado.patchVazio = true; gravacoes.length = 0; await fecharAvisos(page);
-    await clicarNaLinha(page, OP_KIT.opl, 'LIBERAR PRODUCAO'); await espera(2200);
+    await clicarNaLinha(page, OP_KIT.opl, 'LIBERAR PRODUÇÃO'); await espera(2200);
     const av = await avisos(page);
     confere('OP movida (0 linhas): avisa em vermelho que NADA foi gravado', av.some(a => a.tom === 'tom-erro' && /mudou de etapa/.test(a.texto) && /Nada foi gravado/.test(a.texto)), av);
     confere('e não grava histórico', logs(gravacoes).length === 0, logs(gravacoes).length);

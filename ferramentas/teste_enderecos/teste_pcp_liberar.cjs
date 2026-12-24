@@ -50,7 +50,7 @@ const patches = (g) => g.filter((x) => /\/rest\/v1\/oples\?/.test(x.url) && x.me
     await page.waitForFunction(() => document.querySelector('#pcp-bloco-triagem tbody tr td'), { timeout: 30000 }); await espera(1200);
   };
   const linha = (o) => `[...document.querySelectorAll('#pcp-bloco-triagem tbody tr')].find((x) => x.querySelector('td')?.innerText.split('\\n')[0].trim() === '${o}')`;
-  const liberar = (o) => page.evaluate(`(() => { const b = [...(${linha(o)}?.querySelectorAll('button') || [])].find((x) => x.innerText.trim().toUpperCase().startsWith('LIBERAR PRODUCAO')); if (!b) return false; b.click(); return true; })()`);
+  const liberar = (o) => page.evaluate(`(() => { const b = [...(${linha(o)}?.querySelectorAll('button') || [])].find((x) => x.innerText.trim().toUpperCase().startsWith('LIBERAR PRODUÇÃO')); if (!b) return false; b.click(); return true; })()`);
   const dialogo = () => page.evaluate(() => { const d = [...document.querySelectorAll('.modal-overlay, [role="dialog"], [role="alertdialog"]')].find((x) => /mesmo assim|Liberar produ/i.test(x.innerText)); return d ? d.innerText : ''; });
   const clicar = (texto) => page.evaluate((t) => { const b = [...document.querySelectorAll('button')].reverse().find((x) => x.innerText.trim() === t && x.offsetParent); if (!b) return false; b.click(); return true; }, texto);
   const sair = async () => { await clicar('Cancelar'); await espera(600); };
