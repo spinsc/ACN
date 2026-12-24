@@ -28,7 +28,7 @@ import { lerPendenciasDoFinanceiro, EVENTO_PENDENCIAS } from './PendenciasFinanc
 import ModalFechamentoMes from './CentroCustoFechamentoTela';
 import { lerFechamentos, fechamentoVigente, nomeDoMes } from './CentroCustoFechamento';
 import { baixarPlanilha } from './ExportarPlanilha';
-import { mdiCashPlus, mdiFileExcelOutline, mdiLockOutline, mdiTagOutline, mdiBankOutline, mdiFormatListChecks, mdiReceiptTextOutline,
+import { mdiCashPlus, mdiChartTimelineVariant, mdiFileExcelOutline, mdiLockOutline, mdiTagOutline, mdiBankOutline, mdiFormatListChecks, mdiReceiptTextOutline,
   mdiCashMultiple, mdiRefresh, mdiChartBar, mdiFolderOutline, mdiFileDocumentOutline, mdiCartOutline, mdiPencilOutline,
   mdiPrinterOutline, mdiAlertOutline, mdiClipboardCheckOutline, mdiCreditCardOutline, mdiCarOutline, mdiClipboardTextOutline, mdiCashClock } from '@mdi/js';
 import { podeVerContasAPagar } from './utils/permissoes';
@@ -46,6 +46,7 @@ const FiscalVeiculosTela = telaSobDemanda(() => import('./FiscalVeiculosTela'));
 const ContasAPagarTela = telaSobDemanda(() => import('./ContasAPagarTela'));
 // 24/12/2026 (Contas a receber, R1): as contas que nascem do XML das notas emitidas; mesma permissão das contas a pagar.
 const ContasAReceberTela = telaSobDemanda(() => import('./ContasAReceberTela'));
+const FluxoDeCaixaTela = telaSobDemanda(() => import('./FluxoDeCaixaTela'));   // R4, 24/12/2026
 import { aoMudarEndereco, enderecoAtual } from './EnderecoDoNavegador';
 import { registroDaTelaNoEndereco } from './Rotas';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';   // 26/11/2026 (Fase 5, parte 3): o filtro tem endereço (#/<tela>?filtro=valor)
@@ -88,6 +89,7 @@ function AbasFinanceiro({ aba, setAba, currentUser }: Livre) {
       { id: 'pendencias', rotulo: 'Pendências', icone: mdiClipboardCheckOutline, contagem: pend?.total || null, classe: pend?.urgentes ? 'alerta' : '' },
       ...(verContas ? [{ id: 'contas_a_pagar', rotulo: 'Contas a pagar', icone: mdiCashClock, contagem: vencidos || null, classe: vencidos ? 'alerta' : '' }] : []),   // 10/12/2026: o número é o de títulos vencidos
       ...(verContas ? [{ id: 'contas_a_receber', rotulo: 'Contas a receber', icone: mdiCashPlus, contagem: aReceberVencidas || null, classe: aReceberVencidas ? 'alerta' : '' }] : []),   // 24/12/2026
+      ...(verContas ? [{ id: 'fluxo_de_caixa', rotulo: 'Fluxo de caixa', icone: mdiChartTimelineVariant }] : []),   // R4, 24/12/2026
       { id: 'pagamentos', rotulo: 'Pagamentos de terceiros', icone: mdiCashMultiple, contagem: novosPagamentos || null },   // 02/12/2026: o número é o de pedidos novos (Solicitado)
       { id: 'centros', rotulo: 'Centros de custo', icone: mdiTagOutline },
       { id: 'conciliacao', rotulo: 'Conciliação bancária', icone: mdiBankOutline },
@@ -424,7 +426,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   const [modalCentros, setModalCentros] = useState(false);
   const [modalCompras, setModalCompras] = useState<Livre | null>(null);
   // 26/11/2026 (Fase 4 do plano de endereços): a aba tem endereço (#/financeiro/pendencias…); Centros de custo é a padrão e fica sem nome na barra
-  const [abaFin, setAbaFin] = useAbaNoEndereco({ tela: 'financeiro', permitida: a => (a !== 'contas_a_pagar' && a !== 'contas_a_receber') || podeVerContasAPagar(currentUser), inicial: () => registroDaTelaNoEndereco(enderecoAtual(), 'financeiro')?.tipo === 'tarefa' ? 'kanban' : null });
+  const [abaFin, setAbaFin] = useAbaNoEndereco({ tela: 'financeiro', permitida: a => !['contas_a_pagar', 'contas_a_receber', 'fluxo_de_caixa'].includes(a) || podeVerContasAPagar(currentUser), inicial: () => registroDaTelaNoEndereco(enderecoAtual(), 'financeiro')?.tipo === 'tarefa' ? 'kanban' : null });
   // Fase 6 (26/11/2026): a tarefa do Financeiro (`#/financeiro/tarefa/<código>`) mora na aba Tarefas: com a tela já aberta, um endereço de tarefa (Voltar, Avançar, link ou aviso) troca para essa aba, que lê o endereço e abre a tarefa.
   useEffect(() => {
     const sincronizar = () => { if (registroDaTelaNoEndereco(enderecoAtual(), 'financeiro')?.tipo === 'tarefa') setAbaFin('kanban'); };
@@ -616,6 +618,15 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
       <div className="acn-fin">
         <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
         <TelaSobDemanda><ContasAReceberTela currentUser={currentUser} /></TelaSobDemanda>
+      </div>
+    );
+  }
+
+  if (abaFin === 'fluxo_de_caixa') {
+    return (
+      <div className="acn-fin">
+        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
+        <TelaSobDemanda><FluxoDeCaixaTela currentUser={currentUser} /></TelaSobDemanda>
       </div>
     );
   }

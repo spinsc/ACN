@@ -975,6 +975,68 @@ export type Database = {
           },
         ]
       }
+      financeiro_saldos_informados: {
+        Row: {
+          conta_id: string
+          criado_em: string
+          criado_por_id: string | null
+          criado_por_nome: string | null
+          criado_por_nome_pessoa_id: string | null
+          dia: string
+          empresa: string
+          id: string
+          observacao: string | null
+          saldo: number
+        }
+        ComputedFields: never
+        Insert: {
+          conta_id: string
+          criado_em?: string
+          criado_por_id?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          dia: string
+          empresa: string
+          id?: string
+          observacao?: string | null
+          saldo: number
+        }
+        Update: {
+          conta_id?: string
+          criado_em?: string
+          criado_por_id?: string | null
+          criado_por_nome?: string | null
+          criado_por_nome_pessoa_id?: string | null
+          dia?: string
+          empresa?: string
+          id?: string
+          observacao?: string | null
+          saldo?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financeiro_saldos_informados_conta_id_fkey"
+            columns: ["conta_id"]
+            isOneToOne: false
+            referencedRelation: "contas_bancarias"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_saldos_informados_criado_por_id_fkey"
+            columns: ["criado_por_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_saldos_informados_empresa_fkey"
+            columns: ["empresa"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
+          },
+        ]
+      }
       conciliacao_lancamentos: {
         Row: {
           centro_custo_id: string | null

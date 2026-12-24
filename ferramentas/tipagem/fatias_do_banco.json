@@ -163,6 +163,7 @@
       "centros_custo_orcamento",
       "centros_custo_tipos",
       "conciliacao_extratos",
+      "financeiro_saldos_informados",
       "conciliacao_lancamentos",
       "configuracoes_sistema",
       "contas_bancarias",
