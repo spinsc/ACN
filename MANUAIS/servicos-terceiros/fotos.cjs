@@ -219,6 +219,9 @@ const mesPassado = (hoje) => { const d = new Date(hoje + 'T12:00:00'); d.setDate
         .sort((x, y) => x.id.localeCompare(y.id)).map(x => Object.fromEntries(COLUNAS.map(c => [c, x[c]])));
       return { body: linhas };
     }
+    // 24/12/2026: os cartões passaram a mostrar o veículo, lido da OP e da OS por lista de ids
+    if (/\/rest\/v1\/oples\?/.test(url) && /[?&]id=in\./.test(url)) return { body: b.oples.filter(o => url.includes(o.id)) };
+    if (/\/rest\/v1\/sac_ordens_servico\?/.test(url) && /[?&]id=in\./.test(url)) return { body: [{ id: 'os-2611-021', marca: 'Fiat', modelo: 'Strada', veiculo_modelo: 'STRADA', chassi: null, equipamento_nome: null }] };
     return b.simular(url, r);
   };
   const entrar = async (page, b) => {
@@ -226,6 +229,8 @@ const mesPassado = (hoje) => { const d = new Date(hoje + 'T12:00:00'); d.setDate
     await page.evaluateOnNewDocument((u) => { localStorage.setItem('user', JSON.stringify({ ...u, email: 'mariana.souza@exemplo.com.br', ver_valores: true })); }, EU);
     await page.evaluateOnNewDocument(() => {
       window.__janelas = [];
+      // os contadores do topo vêm do banco de verdade: nenhum número real entra numa foto
+      document.addEventListener('DOMContentLoaded', () => { const e = document.createElement('style'); e.textContent = '.acn-notif-contador, .acn-hamburger-aviso { display: none !important; }'; document.head.appendChild(e); });
       window.open = () => { const w = { escritos: [], document: { write: (h) => w.escritos.push(h), open() {}, close() {} }, focus() {}, print() {}, close() {} }; window.__janelas.push(w); return w; };
     });
   };

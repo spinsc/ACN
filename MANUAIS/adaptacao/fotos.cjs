@@ -159,8 +159,10 @@ const fecha = async (page) => {
     await espera(350);
   }
 };
+// 24/12/2026: a janela da OP passou a ler a nota de remessa do carro (função do banco, só leitura): nas fotos ela responde vazia
+const escritaOuLeitura = (url, ...resto) => (/\/rest\/v1\/rpc\/fiscal_veiculos_ler/.test(url) ? { body: { entradas: [], emitidas: [], registros: [], ops: [] } } : escritaSimulada(url, ...resto));
 const preparar = async (opcoes = {}) => {
-  const ctx = await abrir({ largura: opcoes.largura || 1500, altura: opcoes.altura || 900, simular, escritaSimulada });
+  const ctx = await abrir({ largura: opcoes.largura || 1500, altura: opcoes.altura || 900, simular, escritaSimulada: escritaOuLeitura });
   // o nome que aparece no topo e nos registros é inventado; as chamadas ao banco seguem com o crachá de teste (todas simuladas ou vazias)
   await ctx.page.evaluateOnNewDocument(() => { try { const u = JSON.parse(localStorage.getItem('user')); u.nome = 'Fábio Reis'; u.email = 'fabio.reis@exemplo.invalid'; localStorage.setItem('user', JSON.stringify(u)); } catch (e) {} });
   return ctx;

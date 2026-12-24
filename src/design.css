@@ -1491,6 +1491,8 @@ html body .acn-b.acn-cfg-mais { align-self: flex-start; flex: 0 0 auto; }
 .acn-pcp-situacao { min-width: 160px; }
 .acn-pcp-motivo { margin-top: 4px; }
 .acn-pcp-motivo > * { white-space: normal; }
+/* 24/12/2026 (medição do PCP nos 7 tamanhos): o motivo da espera e o "Aguardando PC-…" são frases; a pílula tinha altura de linha 1 e as linhas se apertavam, e no celular a segunda passava da borda */
+.acn-pcp-motivo > .acn-selo, .acn-pcp-aguardando > .acn-selo, .acn-pcp-sugestao .acn-selo { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; line-height: 1.35; padding-top: 3px; padding-bottom: 3px; border-radius: var(--acn-r2); }
 .acn-pcp-bom { margin-top: 4px; font-size: 12px; }
 .acn-pcp-estrutura { margin-top: 4px; font-size: 12px; line-height: 1.35; display: flex; flex-wrap: wrap; gap: 2px 8px; }
 .acn-pcp-estrutura > * { overflow-wrap: anywhere; }
@@ -1504,6 +1506,16 @@ html body .modal-box.acn-modal-cadastro.acn-pcp-kiting { width: min(980px, 96vw)
 .acn-pcp-kiting .form-group { margin-bottom: 0; }
 .acn-pcp-kiting .acn-modal-corpo > * { flex-shrink: 0; }
 .acn-pcp-sugestao { display: flex; align-items: center; gap: 7px; padding: 3px 0; font-size: 13px; cursor: pointer; border-top: 1px solid var(--acn-line-soft); }
+.acn-pcp-sugestao > span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }   /* 24/12/2026: no celular o nome comprido passava da borda */
+html body .acn-b.acn-dmi-fab-bt:not(#acn) { max-width: 100%; height: auto; white-space: normal; overflow-wrap: anywhere; text-align: left; }   /* idem: o título da fabricação interna */
+/* 24/12/2026: no celular o topo e o rodapé da Configurar OP deixavam só um quarto da tela para a BOM. Ali a janela inteira rola (o topo sobe junto) e só os botões ficam presos embaixo */
+@media (hover: none) and (pointer: coarse) and (max-width: 639.98px) {
+  html body .modal-overlay .modal-box.acn-eng-bom { padding: 0 !important; scroll-padding-bottom: 200px; }   /* o que ganha o foco não fica atrás do rodapé preso */
+  html body .acn-eng-bom > .acn-cfg-topo { flex: 0 0 auto; max-height: none; overflow: visible; }
+  html body .acn-eng-bom > .acn-modal-corpo { flex: 0 0 auto; overflow: visible; }
+  html body .acn-eng-bom > .acn-modal-rodape { position: sticky; bottom: 0; z-index: 3; background: var(--acn-surface); }
+  html body .acn-eng-bom .acn-alm-falta-linha { max-height: 3em; overflow-y: auto; }
+}
 .acn-pcp-setor { font-weight: 800; color: var(--acn-brand-ink); }
 div.acn-sub-info { display: flex; align-items: center; gap: 4px; }
 

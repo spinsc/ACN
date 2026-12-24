@@ -40,9 +40,9 @@ FLUXO: A pagar > Programado > Aprovado > Pago
 
 ![A tela Contas a pagar: os números no alto e a lista dos títulos](img/03-contas-a-pagar.jpg)
 
-No alto há duas visões: **Títulos a pagar** (o que já é dívida) e **Previsão dos pedidos** (o que ainda vem, veja adiante). O botão **Atualizar** lê tudo de novo.
+No alto há duas visões: **Títulos a pagar** (o que já é dívida) e **Previsão dos pedidos** (o que ainda vem, veja adiante). O botão **Atualizar** lê tudo de novo. À direita ficam **Lançar conta a pagar**, **Contas fixas**, **Baixar planilha** e **Conferir com as notas**, e **Como funciona** abre a explicação da tela.
 
-**Os números** são sobre os títulos em aberto:
+**Os números** são sobre os títulos em aberto. **Clicar num número filtra a lista**, e clicar de novo desfaz (o **Previsto** leva à visão dos pedidos):
 
 | Número | O que mostra |
 |---|---|
@@ -57,7 +57,7 @@ No alto há duas visões: **Títulos a pagar** (o que já é dívida) e **Previs
 
 Logo abaixo vem o **em aberto de cada empresa** e o **somado** (o que é de uma empresa para a outra não conta no somado), e a linha da **alçada**.
 
-**Para achar um título:** use a busca (fornecedor, CNPJ, número da nota, do título ou do pedido), as datas **Vence de** e **até**, e os botões **Mostrar** (Em aberto, Vencidos, Vencem hoje, Próximos 7 e 30 dias, A confirmar, A aprovar, Aprovados, Travados, Pagos, Antes do início, Cancelados, Todos), **Quem deve** (ACN, DETECH) e **Origem**.
+**Para achar um título:** use a busca (fornecedor, CNPJ, número da nota, do título ou do pedido), e as listas da mesma linha: a situação (Em aberto, Vencidos, Vencem hoje, Próximos 7 e 30 dias, A confirmar, A aprovar, Aprovados, Travados, Pagos, Antes do início, Cancelados, Todos), a **empresa** (ACN, DETECH) e a **origem**. As datas **Vence de** e **até** ficam em **Mais filtros**.
 
 **Baixar planilha** gera o que está na tela. **Conferir com as notas** refaz os títulos a partir das notas e dos conhecimentos de frete (não desfaz o que uma pessoa mudou e nunca cancela um título pago).
 

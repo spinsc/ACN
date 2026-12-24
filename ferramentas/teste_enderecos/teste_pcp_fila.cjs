@@ -78,7 +78,7 @@ async function abrirNoPcp(sufixo) {
   console.log('\n1) colunas, ordem por prazo, tempo no PCP e carro');
   {
     const { browser, page, gravacoes, falhasDePagina } = await abrirNoPcp('');
-    confere('as 8 colunas', JSON.stringify(await colunas(page)) === JSON.stringify(['OP / CLIENTE', 'VEÍCULO', 'QTD', 'TIPO PROJETO', 'SITUAÇÃO', 'PRAZO', 'NO PCP', 'ACOES']), await colunas(page));
+    confere('as 8 colunas', JSON.stringify(await colunas(page)) === JSON.stringify(['OP / CLIENTE', 'VEÍCULO', 'QTD', 'TIPO PROJETO', 'SITUAÇÃO', 'PRAZO', 'NO PCP', 'AÇÕES']), await colunas(page));
     const l = await linhas(page);
     confere('vencida, hoje, envio (20 d), longe, devolvida, sem prazo e a pausada no fim', JSON.stringify(l) === JSON.stringify([OP_VENC.opl, OP_HOJE.opl, OP_ENVIO.opl, OP_LONGE.opl, OP_DEV.opl, OP_SEM.opl, OP_PAUSA.opl]), l);
     const venc = await textoDaLinha(page, OP_VENC.opl);
