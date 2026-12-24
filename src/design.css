@@ -8235,6 +8235,11 @@ body.dark .acn-linkify { color: #93c5fd; }
 html body:not(.dark) .acn-empty.erro { color: var(--acn-bad); }
 body.dark .acn-empty.erro { color: #fca5a5 !important; }
 .acn-hp-mais { padding: 8px; }
+/* 24/12/2026: a janela do histórico da estrutura (ConfigEstruturaTela) */
+html body .modal-box.acn-cet-hist { max-width: 1000px; width: 96vw; }
+.acn-cet-hist .acn-filtros .acn-input { flex: 1 1 260px; min-width: 0; }
+.acn-cet-hist-q { white-space: nowrap; }
+.acn-cet-hist .acn-texto-longo, .acn-rel-hx .acn-texto-longo { max-width: none; } .acn-rel-hx .acn-ajuda { margin-bottom: 10px; }   /* a frase da mudança e as demandas da pessoa são a coluna que interessa */
 .acn-nop-rot-leve { font-weight: 400; }
 .acn-vcd-sel.acn-nop-veic-un { min-width: 0; }
 .acn-sac-agenda { padding: 12px 12px 0; }

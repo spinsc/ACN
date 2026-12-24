@@ -157,7 +157,7 @@ export type PayloadDaFormacao = Database['public']['Tables']['cotacoes_precos'][
 export type ConflitoDeEdicao = { payload: PayloadDaFormacao; dono: string; quando: string | null };
 
 /** Uma linha do resumo por composição: o rótulo, qual total mostrar e como formatar. */
-export type LinhaDeComposicao = { label: string; k: keyof Totais; fmt: (v: number) => string; hide: boolean; semUnitario?: boolean };
+export type LinhaDeComposicao = { label: string; k: keyof Totais; fmt: (v: number) => string; semUnitario?: boolean };
 
 /** Uma linha do histórico de alterações da formação (`cotacoes_precos_log`). */
 export type LogDaFormacao = Database['public']['Tables']['cotacoes_precos_log']['Row'];

@@ -88,7 +88,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 - **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; faltam 5.8, 5.9, 5.12 e 6.3, 6.5, 6.6 (condicionais); o 6.7 tem nove partes feitas.
 - **Uma sessão por vez no `PCPTab`, `OpPendencias*`, `ConfigurarOp`, `OpItens` e `AlmoxarifadoTab`** (há outra sessão no Almoxarifado, worktree `almox-onda2d`).
-- **UX** (`PLANO_UX_FLUXO_TRABALHO.md`): continua pelo `/ux-fluxo`, de madrugada. `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito**.
+- **UX: plano encerrado em 24/12** (`PLANOS CONCLUIDOS/PLANO_UX_FLUXO_TRABALHO.md`, seção "Encerramento"). A aparência é do `/visual-novo`; separar o banco por aba virou o `PLANO_SEGURANCA_BANCO.md`, que só começa com decisão do Matheus. `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito**.
 
 ## 3. Próximo passo exato (arquivo ou comando)
 

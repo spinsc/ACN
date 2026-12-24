@@ -19,6 +19,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import { useState, useEffect, useCallback } from 'react';
 import { bancoGeral as supabase } from './banco';
+import { mostrarAviso } from './Feedback';
 import type { UsuarioLogado, UsuarioParcial } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 
@@ -73,8 +74,8 @@ export type MudancaParaAuditar = {
 };
 
 // Devolve `true` se o histórico foi gravado (ou se não havia nada a gravar) e `false` se o banco recusou: antes o erro do banco era jogado fora e
-// a alteração ficava SEM histórico sem ninguém saber (30/11/2026, 12e98). As telas continuam sem avisar a pessoa: nenhuma das 185 chamadas olha o
-// retorno e a gravação principal já foi feita; o erro fica no console para quem investigar.
+// a alteração ficava SEM histórico sem ninguém saber (30/11/2026, 12e98). 24/12/2026: a pessoa também fica sabendo, por um aviso só, daqui mesmo (`avisarHistoricoNaoGravado`):
+// nenhuma das chamadas precisa olhar o retorno.
 export async function logChange({ module, entityType, entityId, changeType, oldRow, newRow, user, formatters, metadata }: MudancaParaAuditar): Promise<boolean> {
   if (!entityId || !user) return true;   // sem registro ou sem autor não há o que gravar (como sempre foi)
   const userNome = user.nome || user.email || 'Sistema';
@@ -115,8 +116,17 @@ export async function logChange({ module, entityType, entityId, changeType, oldR
 type LinhaDeHistorico = { user_id: string | null; user_nome: string; module: string; entity_type: string; entity_id: string; change_type: string; field_name?: string; old_value?: string; new_value?: string; metadata?: unknown };   // metadata é livre, como a coluna
 async function gravarHistorico(linhas: LinhaDeHistorico[]): Promise<boolean> {
   const { error } = await supabase.from('audit_log').insert(linhas);
-  if (error) { console.error('Histórico de alterações NÃO gravado:', error.message); return false; }
+  if (error) { console.error('Histórico de alterações NÃO gravado:', error.message); avisarHistoricoNaoGravado(); return false; }
   return true;
+}
+
+// 24/12/2026 (encerramento do plano de UX): o aviso sai UMA vez por minuto, porque uma ação em lote grava dezenas de históricos seguidos. Âmbar e não vermelho: a alteração em si foi gravada,
+// e um aviso vermelho faria a pessoa achar que não salvou e repetir (e o "Salvar e fechar" do clique fora manteria a janela aberta como se tivesse falhado).
+let avisouHistoricoEm = 0;
+function avisarHistoricoNaoGravado(): void {
+  if (Date.now() - avisouHistoricoEm < 60000) return;
+  avisouHistoricoEm = Date.now();
+  mostrarAviso('A alteração foi salva, mas o registro dela no histórico não. Não precisa salvar de novo. Se este aviso continuar aparecendo, avise a TI.', 'atencao');
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

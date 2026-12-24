@@ -21,6 +21,7 @@ import { lerDepartamentos, anexarDepartamentos, departamentosTexto, departamento
 import CustoMaoDeObraTela from './CustoMaoDeObraTela';
 import DevolucoesPorVeiculoTela from './DevolucoesPorVeiculoTela';
 import BomCertaDePrimeiraTela from './BomCertaDePrimeiraTela';   // PCP 3.5 (23/12/2026)
+import HorasExtrasDasDemandas from './HorasExtrasDasDemandasTela';   // 24/12/2026: total de hora extra marcada nas demandas, por pessoa
 import CargaDoPcpTela from './CargaDoPcpTela';   // PCP 6.4 (23/12/2026)
 import { temAbaDe } from './ViagemFluxo';
 import { podeVerValores } from './utils/permissoes';
@@ -754,10 +755,12 @@ function RelRecebimentosEnvios() {
 function RelDemandasAvulsas() {
   const [ini, setIni] = useState(iniPeriodo);
   const [fim, setFim] = useState(hojeISO());
+  const [periodo, setPeriodo] = useState({ ini, fim });   // o período do último "Filtrar" (o quadro da hora extra lê por ele, não a cada tecla da data)
   const [dados, setDados] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(false);
 
   const buscar = async () => {
+    setPeriodo({ ini, fim });
     setCarregando(true);
     const { data } = await supabase.from('demandas_setoriais')
       .select('*')
@@ -801,6 +804,7 @@ function RelDemandasAvulsas() {
           )}
         </div>
       </div>
+      <HorasExtrasDasDemandas periodo={periodo} />
     </div>
   );
 }

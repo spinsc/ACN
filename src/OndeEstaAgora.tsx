@@ -24,7 +24,7 @@ import type { Opl } from './OpTipo';
 
 /** A faixa, com os dados já em mãos (o Dossiê carrega os seus e repassa). */
 /** 12e80 (25/11/2026): `falhas` = nomes do que não se conseguiu ler (vêm de `carregarDossie().falhas`). A faixa nunca afirma "sem pendência", "sem frete" ou "sem registro" quando foi a leitura que falhou. */
-export function OndeEstaAgora({ op, vinculos = [], logs = [], onAbrirDossie = null, carregando = false, falhas = [] }: { op: Opl; vinculos?: ItemVinculo[]; logs?: Livre[]; onAbrirDossie?: (() => void) | null; carregando?: unknown; falhas?: Livre }) {
+export function OndeEstaAgora({ op, vinculos = [], logs = [], onAbrirDossie = null, onAbrirFrete = null, carregando = false, falhas = [] }: { op: Opl; vinculos?: ItemVinculo[]; logs?: Livre[]; onAbrirDossie?: (() => void) | null; onAbrirFrete?: ((id: string) => void) | null; carregando?: unknown; falhas?: Livre }) {
   // 07/12/2026 (pedido do Comercial): o número da nota abre o PDF. O banco só entrega o PDF a quem vê valores; para os demais fica o número, como antes.
   const pdfs = usePdfsDasNotas(op && (op.numero_nf || op.numero_nf_servico) ? [String(op.id)] : []);
   if (!op) return null;
@@ -38,9 +38,11 @@ export function OndeEstaAgora({ op, vinculos = [], logs = [], onAbrirDossie = nu
   const desde = desdeQuandoNaEtapa(op, logs);
   const dias = desde ? diasDesde(desde.data) : null;
   const pend = pendenciasEmAberto(vinculos);
-  const fretes = vinculos.filter((v: Livre) => v.grupo === 'frete')
-    .sort((a: Livre, b: Livre) => String(b.data || '').localeCompare(String(a.data || '')));
+  const fretes = vinculos.filter(v => v.grupo === 'frete')
+    .sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')));
   const frete = fretes[0];
+  const fretesVivos = fretes.filter(f => f.status !== 'Cancelado');
+  const fretesDoAtalho = fretesVivos.length ? fretesVivos : fretes.slice(0, 1);   // 24/12/2026: com remessas a OP tem mais de um pedido de frete, e cada um tem o seu atalho; o cancelado só aparece se não houver outro
   const nf = op.numero_nf || op.nfe;
 
   // 12e52 (09/10/2026): só aparência — a cor da faixa (cinza, verde, âmbar, azul) mora no design.css por [data-oea]; o texto não mudou
@@ -99,7 +101,11 @@ export function OndeEstaAgora({ op, vinculos = [], logs = [], onAbrirDossie = nu
             <Icone path={mdiTruckOutline} size={13} /> Frete por conta do cliente (FOB)
           </Selo>
         )}
-        {frete && <span className="acn-oea-chip"><Icone path={mdiTruckOutline} size={13} /> Frete: {frete.status || 'em andamento'}</span>}
+        {onAbrirFrete ? fretesDoAtalho.map(f => (
+          <Selo key={f.id} familia="info" ponto={false} onClick={() => onAbrirFrete(String(f.id))} title={`Abrir na Logística: ${f.titulo || 'pedido de frete'}`}>
+            <Icone path={mdiTruckOutline} size={13} /> Frete: {f.status || 'em andamento'}
+          </Selo>
+        )) : frete && <span className="acn-oea-chip"><Icone path={mdiTruckOutline} size={13} /> Frete: {frete.status || 'em andamento'}</span>}
         {nf && (op.numero_nf ? numerosDaNota(op.numero_nf, 'nfe') : [String(nf)]).map(numero => (
           <span key={'nfe' + numero} className="acn-oea-chip"><Icone path={mdiReceiptTextOutline} size={13} /> <NumeroComPdf texto={'NF ' + numero} pdf={pdfDaNota(op, { tipo: 'nfe', numero }, pdfs.linhas)} /></span>
         ))}
@@ -155,7 +161,7 @@ export function OndeEstaCelula({ op, desde = null, pendencias = [], pendenciasNa
 
 /** Versão que busca os próprios dados: para o detalhe da OP, que pode receber uma linha
  *  parcial de uma lista (sem as datas dos marcos) — por isso relê a OP inteira. */
-export function OndeEstaAgoraAuto({ op, onAbrirDossie = null }: { op: Opl; onAbrirDossie?: (() => void) | null }) {
+export function OndeEstaAgoraAuto({ op, onAbrirDossie = null, onAbrirFrete = null }: { op: Opl; onAbrirDossie?: (() => void) | null; onAbrirFrete?: ((id: string) => void) | null }) {
   const [dados, setDados] = useState<Livre | null>(null);
   useEffect(() => {
     if (!op?.id) return;
@@ -178,5 +184,5 @@ export function OndeEstaAgoraAuto({ op, onAbrirDossie = null }: { op: Opl; onAbr
   }, [op?.id, op?.status_geral]);
   // enquanto carrega, mostra o que já dá para saber só pelo status (sem "desde quando")
   if (!dados) return <OndeEstaAgora op={op} carregando />;
-  return <OndeEstaAgora op={dados.op} vinculos={dados.vinculos} logs={dados.logs} falhas={dados.falhas} onAbrirDossie={onAbrirDossie} />;
+  return <OndeEstaAgora op={dados.op} vinculos={dados.vinculos} logs={dados.logs} falhas={dados.falhas} onAbrirDossie={onAbrirDossie} onAbrirFrete={onAbrirFrete} />;
 }

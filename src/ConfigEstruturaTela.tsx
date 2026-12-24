@@ -37,7 +37,7 @@ import { bancoOp as supabase } from './banco';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { SelectBusca, Botao, Selo, Faixa } from './Interface';
 import Icone from './Icone';
-import { mdiPuzzleOutline, mdiLockOutline, mdiHelpCircleOutline, mdiChevronRight, mdiChevronDown, mdiAlertOutline, mdiClose, mdiPlus, mdiPencilOutline, mdiContentCopy, mdiTrashCanOutline } from '@mdi/js';
+import { mdiPuzzleOutline, mdiLockOutline, mdiHelpCircleOutline, mdiChevronRight, mdiChevronDown, mdiAlertOutline, mdiClose, mdiPlus, mdiPencilOutline, mdiContentCopy, mdiTrashCanOutline, mdiHistory } from '@mdi/js';
 import { SelectVeiculo } from './VeiculoCadastro';
 import { perguntasDoItem, perguntasDaOp, materiaisDoVeiculo, itensAtivosDoCatalogo, regrasDoVeiculo, todasAsPerguntas, copiarRegras, ehQuantidade, copiarEstruturaDeItem, resumoDaCopia, registrarNaEstrutura, ondeOItemEUsado, fraseDeOndeOItemEUsado, resumoDoMaterialPorItem, perguntasQueMultiplicamNoVeiculo, EVENTO_ESTRUTURA_MUDOU } from './ConfigEstrutura';
 import { coberturaDoVeiculo, perguntasSemRegra, lerUsoDasRespostas, usosDaResposta, type UsoDasRespostas, oQueApagarRespostaLeva, oQueApagarPerguntaLeva, fraseDoQueLeva } from './CoberturaDaEstrutura';
@@ -48,6 +48,7 @@ import { lerOpsAfetadas } from './OpsAfetadas';   // PCP 3.4
 import { levarMudancas, devolverMudancas, quantasNaFila, ESPERA_DO_AVISO_MS } from './EstruturaAviso';   // PCP D12
 import { avisarEngenhariaDaEstrutura } from './EstruturaAvisoDados';
 import type { PerguntaE, RegraE, MaterialE, ItemE } from './EstruturaDominio';
+import EstruturaHistoricoTela from './EstruturaHistoricoTela';   // 24/12/2026: quem mudou o quê na estrutura
 
 function useItens() {
   const [itens, setItens] = useState<ItemE[]>([]);
@@ -93,6 +94,7 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
   // 18d (13/10/2026): quem desenvolve o item cadastra a estrutura dele no veículo (decisão do usuário em 12/10/2026) — a Engenharia entra junto do PCP
   const pode = ehAdminOuGerente(currentUser) || ['PCP', 'Engenharia'].includes(String(currentUser?.perfil || '').trim());
   const item = itens.find(i => i.id === itemId);
+  const [verHistorico, setVerHistorico] = useState(false);
 
   const recPerguntas = async () => {
     try { setPerguntas(itemId ? await perguntasDoItem(itemId) : []); }
@@ -222,9 +224,11 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
   // perguntas filhas passou para [data-nivel] no design.css (antes era uma conta de margem escrita no JSX); o que cada botão grava não mudou
   return (
     <>
+    {verHistorico && <EstruturaHistoricoTela veiculoId={veiculoId} veiculoNome={veiculo.nome} onClose={() => setVerHistorico(false)} />}
     <div className="sec-card acn-cet">
       <div className="sec-hdr">
         <span className="acn-cet-tit"><Icone path={mdiPuzzleOutline} size={16} />Estrutura de instalação</span>
+        <Botao pequeno icone={mdiHistory} onClick={() => setVerHistorico(true)} title="Quem mudou perguntas, regras e materiais da estrutura, e quando">Histórico</Botao>
       </div>
       <div className="sec-body">
         <div className="acn-ajuda acn-cet-intro">
