@@ -284,7 +284,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
     logChange({ module: 'logistica', entityType: 'pcp_fretes', entityId: modalFrete.id, changeType: 'UPDATE',
       oldRow: modalFrete, newRow: { ...modalFrete, ...novo }, user: currentUser });
     setSalvandoEmb(false);
-    setModalFrete((m) => ({ ...m!, ...novo }));
+    setModalFrete((m) => m && ({ ...m, ...novo }));   // fechada enquanto gravava: não reabre (vale para as três)
     setEditEmb(null);
     fetchAll();
     if (erroRem) mostrarAviso('A embalagem do frete foi salva, mas a cópia na remessa da OP não: ' + erroRem.message, 'atencao');
@@ -371,7 +371,10 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
     aberto: modalFrete?.id ? String(modalFrete.id) : null,
     ler: async (chave) => {
       const r = await lerPorCodigo(supabase.from('pcp_fretes').select('*').eq('id', chave).maybeSingle());
-      return r.registro ? { registro: (await anexarValoresDoFrete(r.registro)).frete, erro: '' } : r;
+      if (!r.registro) return r;
+      const v = await anexarValoresDoFrete(r.registro);
+      if (v.erro) mostrarAviso('Não foi possível ler o valor deste pedido de frete (' + v.erro + '). O resto está certo.', 'erro');
+      return { registro: v.frete, erro: '' };
     },
     mostrar: (f) => { void abrirModalFrete(f); },
     fechar: fecharModalFrete,
@@ -712,7 +715,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
     }).eq('id', modalFrete.id).select('id');
     setSalvandoRastreio(false);
     if (error || !data || data.length === 0) { mostrarAviso('Não foi possível salvar o CT-e e o rastreio' + (error ? ': ' + explicarErroDoBanco(error) : ' (o banco não confirmou).'), 'erro'); return; }
-    setModalFrete((f) => ({ ...f!, numero_cte: numeroCte.trim() || null, codigo_rastreio: codigoRastreio.trim() || null, url_rastreio: urlRastreio.trim() || null }));
+    setModalFrete((f) => f && ({ ...f, numero_cte: numeroCte.trim() || null, codigo_rastreio: codigoRastreio.trim() || null, url_rastreio: urlRastreio.trim() || null }));
     mostrarAviso('CT-e e rastreio salvos.', 'ok');
     fetchAll();
   };
@@ -862,7 +865,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
     if (error || !data || data.length === 0) { mostrarAviso('Não foi possível mudar a data prevista' + (error ? ': ' + explicarErroDoBanco(error) : ' (o banco não confirmou).'), 'erro'); return; }
     logChange({ module: 'logistica', entityType: 'pcp_fretes', entityId: modalFrete.id, changeType: 'UPDATE',
       oldRow: modalFrete, newRow: { ...modalFrete, data_prevista: nova || null }, user: currentUser, metadata: { campo: 'data_prevista' } });
-    setModalFrete(m => ({ ...m!, data_prevista: nova || null }));
+    setModalFrete(m => m && ({ ...m, data_prevista: nova || null }));
     setNovaPrevista(null);
     mostrarAviso(nova ? `Entrega reprogramada para ${dataBR(nova)}.` : 'Data prevista removida.', 'ok');
     fetchAll(true);

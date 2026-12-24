@@ -755,19 +755,21 @@ function RelRecebimentosEnvios() {
 function RelDemandasAvulsas() {
   const [ini, setIni] = useState(iniPeriodo);
   const [fim, setFim] = useState(hojeISO());
-  const [periodo, setPeriodo] = useState({ ini, fim });   // o período do último "Filtrar" (o quadro da hora extra lê por ele, não a cada tecla da data)
+  const [periodo, setPeriodo] = useState<{ ini: string; fim: string } | null>(null);   // o período do último "Filtrar" (o quadro da hora extra lê por ele, não a cada tecla da data)
   const [dados, setDados] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState('');
 
   const buscar = async () => {
     setPeriodo({ ini, fim });
     setCarregando(true);
-    const { data } = await supabase.from('demandas_setoriais')
+    const { data, error } = await supabase.from('demandas_setoriais')
       .select('*')
       .or('numero_opl.is.null,numero_opl.eq.')
       .gte('data_abertura', ini+'T00:00:00')
       .lte('data_abertura', fim+'T23:59:59')
       .order('data_abertura', { ascending: false });
+    setErro(error ? error.message : '');   // 24/12/2026: a leitura recusada virava "nenhuma demanda avulsa"
     setDados(data || []);
     setCarregando(false);
   };
@@ -787,9 +789,9 @@ function RelDemandasAvulsas() {
       </div>
       <Indicadores itens={Object.entries(porSetor).sort((a,b)=>b[1]-a[1]).map(([s,n]) => ({ l:s, v:n, tom:'marca' }))} />
       <div className="sec-card">
-        <div className="sec-hdr">{dados.length} Demandas Avulsas no período</div>
+        <div className="sec-hdr">{erro ? 'Demandas Avulsas no período' : `${dados.length} Demandas Avulsas no período`}</div>
         <div className="sec-body acn-rolagem">
-          {carregando?<div className="acn-empty">Carregando...</div>:dados.length===0?<div className="acn-empty">Nenhuma demanda avulsa no período.</div>:(
+          {carregando?<div className="acn-empty">Carregando...</div>:erro?<Faixa tom="erro" acao={<Botao pequeno onClick={buscar}>Tentar de novo</Botao>}>Não foi possível ler as demandas avulsas ({erro}). Isto NÃO quer dizer que não haja nenhuma.</Faixa>:dados.length===0?<div className="acn-empty">Nenhuma demanda avulsa no período.</div>:(
             <table className="acn-tabela"><thead><tr><th>Data</th><th>Setor</th><th>Descrição</th><th>Status</th><th>Responsável</th><th>Tempo</th></tr></thead>
             <tbody>{dados.map(d=>(
               <tr key={d.id}>
@@ -804,7 +806,7 @@ function RelDemandasAvulsas() {
           )}
         </div>
       </div>
-      <HorasExtrasDasDemandas periodo={periodo} />
+      {periodo && <HorasExtrasDasDemandas periodo={periodo} />}
     </div>
   );
 }

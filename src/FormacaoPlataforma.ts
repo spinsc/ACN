@@ -24,3 +24,17 @@ export function rotuloDaPlataforma(p: PlataformaDaFormacao): string {
 export function plataformaNaoMostrada(plataformas: PlataformaDaFormacao[], id: string | null, lida: boolean): boolean {
   return !!id && lida && !plataformaEscolhida(plataformas, id);
 }
+
+/** A plataforma ao restaurar um rascunho do navegador. O rascunho de antes de 24/12/2026 (sem `plataformaPorCodigo`) podia dizer "sem plataforma" pelo próprio defeito: aí fica a que está
+ *  gravada na formação, e `mantida` manda a tela avisar. No rascunho novo, vazio quer dizer que a pessoa escolheu "Sem Plataforma". */
+export function plataformaDoRascunho(noRascunho: string | null | undefined, porCodigo: boolean, gravada: string | null): { id: string | null; mantida: boolean } {
+  if (noRascunho) return { id: noRascunho, mantida: false };
+  return !porCodigo && gravada ? { id: gravada, mantida: true } : { id: null, mantida: false };
+}
+
+/** Por que não dá para gerar o PDF agora (`''` = dá): sem o registro da plataforma ele sairia sem o desconto, a retenção e o líquido, e ficaria anexado à OP assim. */
+export function motivoQueNaoGeraPdf(plataformas: PlataformaDaFormacao[], id: string | null, lida: boolean): string {
+  if (!id || plataformaEscolhida(plataformas, id)) return '';
+  return lida ? 'Não foi possível gerar o PDF: a plataforma desta formação não existe mais no cadastro. Escolha outra plataforma ou "Sem Plataforma".'
+    : 'Não foi possível gerar o PDF: a lista de plataformas ainda não foi lida, e ele sairia sem o desconto e a retenção. Espere um instante ou recarregue a tela.';
+}

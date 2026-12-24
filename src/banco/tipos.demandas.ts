@@ -2918,6 +2918,8 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      pessoa_id_por_texto: { Args: { p: string }; Returns: string }
+      pessoa_nome: { Args: { p_id: string }; Returns: string }
     }
     Enums: {
       [_ in never]: never

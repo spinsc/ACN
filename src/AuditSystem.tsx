@@ -121,7 +121,7 @@ async function gravarHistorico(linhas: LinhaDeHistorico[]): Promise<boolean> {
 }
 
 // 24/12/2026 (encerramento do plano de UX): o aviso sai UMA vez por minuto, porque uma ação em lote grava dezenas de históricos seguidos. Âmbar e não vermelho: a alteração em si foi gravada,
-// e um aviso vermelho faria a pessoa achar que não salvou e repetir (e o "Salvar e fechar" do clique fora manteria a janela aberta como se tivesse falhado).
+// e um aviso vermelho faria a pessoa achar que não salvou e repetir. No "Salvar e fechar" do clique fora a janela pode ficar aberta com este aviso; ele já diz que não é preciso salvar de novo.
 let avisouHistoricoEm = 0;
 function avisarHistoricoNaoGravado(): void {
   if (Date.now() - avisouHistoricoEm < 60000) return;

@@ -2,7 +2,7 @@
 
 Saiu do plano de UX e fluxo, encerrado em 24/12/2026. A história inteira (ondas 1 a 5b e 4e, o que cada uma fechou, os ensaios e como desfazer) está em [PLANO_UX_FLUXO_TRABALHO.md](PLANOS%20CONCLUIDOS/PLANO_UX_FLUXO_TRABALHO.md), seção "Etapa 17". As regras que valem para tabela, função e arquivo novos estão no `CLAUDE.md`, seção "Banco".
 
-**Onde estamos (24/12/2026):** ninguém lê nem grava sem entrar (os dois portais do cliente passam por quatro funções próprias); RH, comissões, dinheiro dos centros de custo, chat, menções, cards do CRM e das Licitações, frete, configurações, plataformas de licitação e avisos do sistema já têm regra própria. **125 tabelas ainda aceitam leitura e gravação de qualquer pessoa que entrou.** A tela esconde, o banco não confere.
+**Onde estamos (24/12/2026):** ninguém lê nem grava sem entrar (os dois portais do cliente passam por quatro funções próprias); RH, comissões, dinheiro dos centros de custo, chat, menções, cards do CRM e das Licitações, frete, configurações, plataformas de licitação e avisos do sistema já têm regra própria. O que falta é o banco conferir, aba por aba, o que hoje só a tela confere.
 
 ## O que falta
 

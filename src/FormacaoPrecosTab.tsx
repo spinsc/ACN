@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { confirmarRemocao } from './Feedback';
+import { confirmarRemocao, mostrarAviso } from './Feedback';
 import { bancoFormacao as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
 import { explicarErroDeEnvio } from './ErroDeArquivo';
@@ -18,7 +18,7 @@ import { OrdensDeCompraDaFormacao } from './FormacaoOrdensCompra';
 import ExcluirFormacaoModal from './ExcluirFormacaoModal';
 import FormacoesExcluidas from './FormacoesExcluidas';
 import { podeExcluirFormacao, lerFamiliaDaFormacao } from './ExclusaoDeFormacao';
-import { plataformaEscolhida, plataformasParaEscolher, plataformaNaoMostrada, rotuloDaPlataforma } from './FormacaoPlataforma';
+import { plataformaEscolhida, plataformasParaEscolher, plataformaNaoMostrada, rotuloDaPlataforma, plataformaDoRascunho, motivoQueNaoGeraPdf } from './FormacaoPlataforma';
 import Icone from './Icone';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 6 do plano de endereços): o detalhe de uma formação em Preços Formados tem endereço próprio
@@ -2067,6 +2067,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
           conteudo: JSON.parse(atual),
           salvoEm: new Date().toISOString(),
           usuario: currentUser?.nome || currentUser?.email || null,
+          plataformaPorCodigo: true,
         }));
       } catch { /* cota cheia / modo privado — rascunho é best-effort */ }
     }, 1200);
@@ -2082,7 +2083,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     try {
       localStorage.setItem(r.chave, JSON.stringify({
         conteudo: JSON.parse(r.atual), salvoEm: new Date().toISOString(),
-        usuario: currentUser?.nome || currentUser?.email || null,
+        usuario: currentUser?.nome || currentUser?.email || null, plataformaPorCodigo: true,
       }));
     } catch { /* best-effort */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2141,7 +2142,9 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     setGrupoAtivo(grupoDe(itensRestaurados[0]) || 'Item 1');
     setNomeCotacao(c.nome || '');
     if (c.empresa) setEmpresa(c.empresa);
-    setPlataformaId(c.plataforma_id || null);
+    const plat = plataformaDoRascunho(c.plataforma_id, !!rascunhoPendente?.plataformaPorCodigo, plataformaGravada);
+    setPlataformaId(plat.id);
+    if (plat.mantida) mostrarAviso('Este rascunho é antigo e não dizia a plataforma: ficou a que está gravada na formação. Confira antes de salvar.', 'atencao');
     setDescontoMax(Number(c.desconto_maximo_pct) || 0);
     setRascunhoPendente(null);
     // não mexe na geração: isto É uma alteração não salva, deve continuar marcada
@@ -2280,12 +2283,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     const restantes = formacoesVinculo.filter((x) => x.id !== editandoId);
     await carregarFormacoesVinculo();
     if (restantes.length) { carregarModelo(restantes[0]); setEditandoId(restantes[0].id); }
-    else {
-      setParams({ ...PARAMS_PADRAO }); setItens([novoItem()]); setGrupoAtivo('Item 1'); setLoteAtivo('Lote 1');
-      setNomeCotacao(''); setTipoCotacao(''); setEditandoId(null); setStatusCotacao('rascunho'); setVersaoAtual(1);
-      setVersaoRaizId(null); setVencedoraAtual(false); setTravaAtualizadoEm(null); setUltimaAlteracao(null);
-      geracaoRef.current += 1;
-    }
+    else limparEditor();   // 24/12/2026: zerava só uma parte; a empresa, a OP, a plataforma e o desconto máximo da desvinculada passavam para a próxima formação salva
     alert('Formação desvinculada deste processo.');
   });
 
@@ -2636,6 +2634,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
           conteudo: edicaoAtual(),
           salvoEm: new Date().toISOString(),
           usuario: currentUser?.nome || currentUser?.email || null,
+          plataformaPorCodigo: true,
         }));
       } catch { /* rascunho é best-effort */ }
     }
@@ -2649,7 +2648,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     if (temNaoSalvo) {
       if (!await confirmar('Esta formação tem alterações NÃO salvas.\n\nAbrir a outra mesmo assim? As alterações ficam no rascunho desta e são oferecidas de volta quando você abri-la de novo.')) return;
       try {
-        localStorage.setItem(chaveRascunho(editandoId), JSON.stringify({ conteudo: edicaoAtual(), salvoEm: new Date().toISOString(), usuario: currentUser?.nome || currentUser?.email || null }));
+        localStorage.setItem(chaveRascunho(editandoId), JSON.stringify({ conteudo: edicaoAtual(), salvoEm: new Date().toISOString(), usuario: currentUser?.nome || currentUser?.email || null, plataformaPorCodigo: true }));
       } catch { /* rascunho é best-effort */ }
     }
     const { data, error } = await supabase.from('cotacoes_precos').select('*').eq('id', id).maybeSingle();
@@ -2985,6 +2984,8 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   const finalizar = umaVez('finalizar', async () => {   // 7.59: clique duplo gerava e anexava o PDF duas vezes (o estado `finalizando` só muda depois da confirmação, tarde demais)
     if (!oplVinculada) { alert('Vincule uma OP/OS primeiro para gerar o PDF.'); return; }
     if (itens.length === 0) { alert('Adicione itens antes de finalizar.'); return; }
+    const semPdf = motivoQueNaoGeraPdf(plataformas, plataformaId, plataformasLidas);
+    if (semPdf) { alert(semPdf); return; }
     if (!await confirmar('Finalizar esta formação de preços e gerar o PDF?')) return;
     setFinalizando(true);
     try {

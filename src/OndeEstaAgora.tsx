@@ -40,7 +40,6 @@ export function OndeEstaAgora({ op, vinculos = [], logs = [], onAbrirDossie = nu
   const pend = pendenciasEmAberto(vinculos);
   const fretes = vinculos.filter(v => v.grupo === 'frete')
     .sort((a, b) => String(b.data || '').localeCompare(String(a.data || '')));
-  const frete = fretes[0];
   const fretesVivos = fretes.filter(f => f.status !== 'Cancelado');
   const fretesDoAtalho = fretesVivos.length ? fretesVivos : fretes.slice(0, 1);   // 24/12/2026: com remessas a OP tem mais de um pedido de frete, e cada um tem o seu atalho; o cancelado só aparece se não houver outro
   const nf = op.numero_nf || op.nfe;
@@ -105,7 +104,7 @@ export function OndeEstaAgora({ op, vinculos = [], logs = [], onAbrirDossie = nu
           <Selo key={f.id} familia="info" ponto={false} onClick={() => onAbrirFrete(String(f.id))} title={`Abrir na Logística: ${f.titulo || 'pedido de frete'}`}>
             <Icone path={mdiTruckOutline} size={13} /> Frete: {f.status || 'em andamento'}
           </Selo>
-        )) : frete && <span className="acn-oea-chip"><Icone path={mdiTruckOutline} size={13} /> Frete: {frete.status || 'em andamento'}</span>}
+        )) : fretesDoAtalho[0] && <span className="acn-oea-chip"><Icone path={mdiTruckOutline} size={13} /> Frete: {fretesDoAtalho[0].status || 'em andamento'}</span>}
         {nf && (op.numero_nf ? numerosDaNota(op.numero_nf, 'nfe') : [String(nf)]).map(numero => (
           <span key={'nfe' + numero} className="acn-oea-chip"><Icone path={mdiReceiptTextOutline} size={13} /> <NumeroComPdf texto={'NF ' + numero} pdf={pdfDaNota(op, { tipo: 'nfe', numero }, pdfs.linhas)} /></span>
         ))}

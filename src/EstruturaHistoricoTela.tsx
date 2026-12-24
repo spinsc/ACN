@@ -13,7 +13,8 @@ const FAMILIA_DA_ACAO: Record<MudancaDaEstrutura['acao'], Familia> = { Criou: 'o
 export default function EstruturaHistoricoTela({ veiculoId, veiculoNome, onClose }: { veiculoId: string; veiculoNome: string; onClose: () => void }) {
   const [linhas, setLinhas] = useState<LinhaDoHistorico[] | null>(null);
   const [erro, setErro] = useState('');
-  const [limite, setLimite] = useState(POR_VEZ);
+  const [pagina, setPagina] = useState(0);
+  const [haMais, setHaMais] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const [alcance, setAlcance] = useState(veiculoId ? 'veiculo' : 'todos');
   const [busca, setBusca] = useState('');
@@ -23,18 +24,21 @@ export default function EstruturaHistoricoTela({ veiculoId, veiculoNome, onClose
     setErro('');
     (async () => {
       const { data, error } = await supabase.from('audit_log').select('id,created_at,user_nome,entity_type,entity_id,change_type,field_name,old_value,new_value,metadata')
-        .eq('module', 'estrutura').order('created_at', { ascending: false }).order('id').limit(limite);
+        .eq('module', 'estrutura').order('created_at', { ascending: false }).order('id').range(pagina * POR_VEZ, (pagina + 1) * POR_VEZ - 1);
       if (!vivo) return;
-      if (error) setErro(explicarErroDoBanco(error)); else setLinhas((data || []) as LinhaDoHistorico[]);
+      if (error) { setErro(explicarErroDoBanco(error)); return; }
+      // lê uma página por vez e soma: um limite crescente parava nas 1.000 linhas que o banco devolve por consulta, e a tela diria "nenhuma mudança" sem ter lido o resto
+      const novas = (data || []) as LinhaDoHistorico[];
+      setHaMais(novas.length === POR_VEZ);
+      setLinhas(antes => { const vistas = new Set((antes || []).map(l => l.id)); return [...(antes || []), ...novas.filter(l => !vistas.has(l.id))]; });
     })();
     return () => { vivo = false; };
-  }, [limite, tentativa]);
+  }, [pagina, tentativa]);
 
   const mudancas = useMemo(() => agruparMudancas(linhas || []), [linhas]);
   const soDoVeiculo = alcance === 'veiculo' && !!veiculoId;
   const mostradas = useMemo(() => filtrarMudancas(mudancas, soDoVeiculo ? veiculoId : null, busca), [mudancas, soDoVeiculo, veiculoId, busca]);
   const deFora = soDoVeiculo ? semVeiculo(mudancas) : 0;
-  const haMais = (linhas?.length || 0) >= limite;
 
   return (
     <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
@@ -78,7 +82,7 @@ export default function EstruturaHistoricoTela({ veiculoId, veiculoNome, onClose
           )}
         </div>
         <div className="acn-modal-rodape">
-          {haMais && <Botao onClick={() => setLimite(l => l + POR_VEZ)}>Ver mais antigas</Botao>}
+          {haMais && <Botao onClick={() => setPagina(p => p + 1)}>Ver mais antigas</Botao>}
           <Botao onClick={onClose}>Fechar</Botao>
         </div>
       </div>

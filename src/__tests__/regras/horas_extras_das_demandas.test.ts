@@ -21,6 +21,12 @@ describe('hora extra por pessoa', () => {
     expect(r.map(p => [p.nome, p.ms])).toEqual([['ZZ Bia', 4 * h], ['ZZ Ana', 3 * h]]);
     expect(r[1].partes.map(x => [x.titulo, x.ms, x.dias])).toEqual([['ZZ a', 90 * min, ['2026-12-14']], ['ZZ b', 90 * min, ['2026-12-16']]]);
   });
+  it('quem mudou de nome sai numa linha só, com o nome de hoje e o total inteiro', () => {
+    const w = [demanda('a', [trecho('2026-12-14', '18:00', '19:00', 'ZZ Ana Antiga')]), demanda('b', [trecho('2026-12-15', '18:00', '20:00', 'ZZ Ana')])];
+    const r = horaExtraPorPessoa(w, '2026-12-01', '2026-12-31', AGORA, new Map([['ZZ Ana Antiga', 'ZZ Ana']]));
+    expect(r.map(p => [p.nome, p.ms, p.partes.length])).toEqual([['ZZ Ana', 3 * h, 2]]);
+    expect(horaExtraPorPessoa(w, '2026-12-01', '2026-12-31', AGORA).length).toBe(2);   // sem saber o nome de hoje, ficam como estão escritos
+  });
   it('empate sai na ordem do nome', () => {
     const t = (por: string) => [trecho('2026-12-14', '18:00', '19:00', por)];
     expect(horaExtraPorPessoa([demanda('a', t('ZZ Bia')), demanda('b', t('ZZ Ana'))], '2026-12-01', '2026-12-31', AGORA).map(p => p.nome)).toEqual(['ZZ Ana', 'ZZ Bia']);

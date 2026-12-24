@@ -1,5 +1,5 @@
 // Histórico da estrutura de instalação (24/12/2026, encerramento do plano de UX): quem mudou o quê na estrutura de um carro, e quando.
-// Desde 16/10/2026 cada mudança da tela grava uma linha em `audit_log` (módulo "estrutura", `registrarNaEstrutura`), mas não havia onde ler: quando uma OP saía com o chicote errado, só pelo banco se
+// Desde 22/10/2026 cada mudança da tela grava uma linha em `audit_log` (módulo "estrutura", `registrarNaEstrutura`), mas não havia onde ler: quando uma OP saía com o chicote errado, só pelo banco se
 // descobria quem tinha mexido na regra. As mudanças feitas por planilha (direto no banco) também estão lá, algumas sem a frase pronta.
 // Regra pura, sem banco; a tela é EstruturaHistoricoTela.tsx.
 import { combinaBusca } from './SearchUtils';

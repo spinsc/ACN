@@ -16,7 +16,8 @@ const dois = (n: number) => String(n).padStart(2, '0');
 export const diaDoTrecho = (t: Trecho): string => { const d = new Date(t.de); return `${d.getFullYear()}-${dois(d.getMonth() + 1)}-${dois(d.getDate())}`; };
 
 /** A hora extra de cada pessoa no período (os dois dias valem), da que tem mais para a que tem menos. O trecho conta no dia em que começou; trecho ainda aberto conta até `agora`. */
-export function horaExtraPorPessoa(trabalhos: TrabalhoComRelogio[], de: string, ate: string, agora: Date): HoraExtraDaPessoa[] {
+/** `nomeAtual` troca o nome escrito no trecho pelo de hoje: o trecho não acompanha o renome da pessoa, e sem isto ela sairia em duas linhas, com o total partido. */
+export function horaExtraPorPessoa(trabalhos: TrabalhoComRelogio[], de: string, ate: string, agora: Date, nomeAtual: ReadonlyMap<string, string> = new Map()): HoraExtraDaPessoa[] {
   const pessoas = new Map<string, HoraExtraDaPessoa>();
   for (const w of trabalhos) {
     for (const t of trechosDe(w)) {
@@ -24,7 +25,8 @@ export function horaExtraPorPessoa(trabalhos: TrabalhoComRelogio[], de: string, 
       if (dia < de || dia > ate) continue;
       const ms = tempoDoTrecho(t, agora).extrasMs;
       if (ms <= 0) continue;
-      const nome = String(t.por || w.responsavel || '').trim() || SEM_NOME;
+      const escrito = String(t.por || w.responsavel || '').trim();
+      const nome = nomeAtual.get(escrito) || escrito || SEM_NOME;
       const p = pessoas.get(nome) || { nome, ms: 0, partes: [] };
       const chave = `${w.onde}|${w.id}`;
       let parte = p.partes.find(x => x.chave === chave);

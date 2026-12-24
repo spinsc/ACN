@@ -42,14 +42,16 @@ const cena = async (letra, titulo, fazer) => { if (SO && !SO.includes(letra)) re
 const PLATS = [{ id: uuid(501), nome: 'ZZ Alfa', ativo: true, desconto_pct: 5, retencao_pct: 0 }, { id: uuid(502), nome: 'ZZ Antiga', ativo: false, desconto_pct: 2, retencao_pct: 6 }];
 const formacao = (plataforma_id) => ({ id: uuid(601), nome: 'ZZ Formação', tipo: 'Pregão', empresa: 'ACN', status: 'rascunho', versao: 1, versao_raiz_id: null, parametros_globais: { lote_qtd: 1, markup_pct: 100 }, vencedora: false, opl_numero: null, opl_id: null,
   itens: [{ produto: 'ZZ Sirene', marca: '', qt: 1, custo_unit: 100, moeda: 'REAL', grupo_nome: 'Item 1' }], desconto_maximo_pct: 0, plataforma_id, criado_por: 'ZZ Ana', criado_em: '2026-12-20T12:00:00Z', atualizado_em: '2026-12-20T12:00:00Z', atualizado_por: 'ZZ Ana' });
-async function abrirFormacao(plataforma, listaDePlataformas) {
-  const f = formacao(plataforma);
+async function abrirFormacao(plataforma, listaDePlataformas, antes) {
+  const f = { ...formacao(plataforma), opl_numero: 'A9911.2612' };
   const t = await abrir({ usuario: pessoa('Admin', []), simular: (url, r) => {
     if (r.method() !== 'GET') return null;
+    if (/\/rest\/v1\/oples\?/.test(url) && /opl=eq\.A9911/.test(url)) return umOuLista(r, { id: uuid(11), opl: 'A9911.2612', cliente_nome: 'ZZ Cliente', status_geral: 'Em Espera PCP' });
     if (/\/rest\/v1\/plataformas_licitacao\?/.test(url)) return listaDePlataformas(url);
     if (/\/rest\/v1\/cotacoes_precos\?/.test(url)) return /[?&]id=eq\./.test(url) ? umOuLista(r, f) : { body: [f] };
     return null;
   }, escritaSimulada: (url, metodo) => (/\/cotacoes_precos\?/.test(url) && metodo === 'PATCH' ? { body: [{ ...f, atualizado_em: '2026-12-24T12:00:00Z' }] } : { status: metodo === 'POST' ? 201 : 200, body: [] }) });
+  if (antes) await antes(t);
   await t.page.goto(BASE + '#/formacao-precos/precos-formados', { waitUntil: 'domcontentloaded' });
   await esperarSistema(t.page);
   await t.page.waitForSelector('.acn-fp-card', { timeout: 30000 });
@@ -72,7 +74,7 @@ async function salvar(t) {
 // ── C: OP e frete ──
 const OP = { id: uuid(11), opl: 'A9911.2612', opl_norm: 'a9911.2612', status_geral: 'Aguardando Cotacao Frete', tipo_projeto: 'Sinalização', fluxo_entrega: 'envio_material', cliente_nome: 'ZZ Cliente', frete_responsavel: 'CIF', quantidade: 1, itens_vendidos: [], bom_itens: [], data_entrada: '2026-12-10T12:00:00Z', criado_por_nome: 'ZZ Ana' };
 const frete = (n, extra) => ({ id: uuid(n), direcao: 'outbound', status: 'Cotação', descricao: 'ZZ Frete ' + n, origem: 'Palhoça/SC', destino: 'Tubarão/SC', vinculo_tipo: 'op_os', vinculo_id: OP.id, vinculo_desc: OP.opl, quantidade_volumes: 1, peso_total: 5, medida_altura: 10, medida_largura: 10, medida_comprimento: 10, criado_em: '2026-12-1' + (n % 10) + 'T12:00:00Z', criado_por_nome: 'ZZ Ana', ...extra });
-const FRETES = [frete(201), frete(202, { status: 'Em Trânsito', transportadora: 'ZZ Cargas', data_coleta: '2026-12-20T12:00:00Z' }), frete(203, { status: 'Cancelado' })];
+const FRETES = [frete(201), frete(202, { status: 'Em Trânsito', transportadora: 'ZZ Cargas', data_coleta: '2026-12-20T12:00:00Z' }), frete(203, { status: 'Cancelado' })];   // o cancelado é o mais novo de propósito
 const bancoDaOp = (url, r) => {
   if (r.method() !== 'GET') return null;
   if (/\/rest\/v1\/oples\?/.test(url)) return objeto(r.headers()) ? { body: OP } : { body: /[?&](id|opl|opl_norm)=/.test(url) || true ? [OP] : [] };
@@ -98,7 +100,7 @@ const HIST = [
 // ── E: hora extra ── 2026-12-14 é segunda-feira
 const em = (dia, h) => new Date(`${dia}T${h}:00`).toISOString();
 const DEMANDAS = [
-  { id: uuid(901), titulo: 'ZZ Suporte da barra', setor: 'Engenharia', responsavel_nome: 'ZZ Resp', data_inicio: em('2026-12-14', '09:00'), data_fim: null, etapas: [], trechos: [{ de: em('2026-12-14', '09:00'), ate: em('2026-12-14', '11:00'), por: 'ZZ Ana' }, { de: em('2026-12-14', '18:00'), ate: em('2026-12-14', '19:30'), por: 'ZZ Ana' }] },
+  { id: uuid(901), titulo: 'ZZ Suporte da barra', setor: 'Engenharia', responsavel_nome: 'ZZ Resp', data_inicio: em('2026-12-14', '09:00'), data_fim: null, etapas: [], trechos: [{ de: em('2026-12-14', '09:00'), ate: em('2026-12-14', '11:00'), por: 'ZZ Ana' }, { de: em('2026-12-14', '18:00'), ate: em('2026-12-14', '19:00'), por: 'ZZ Ana' }, { de: em('2026-12-14', '20:00'), ate: em('2026-12-14', '20:30'), por: 'ZZ Ana Antiga' }] },
   { id: uuid(902), titulo: 'ZZ Composta', setor: 'Compras', responsavel_nome: null, data_inicio: em('2026-12-15', '09:00'), data_fim: null, trechos: null, etapas: [{ num: 1, responsavel_nome: 'ZZ Bia', data_inicio: em('2026-12-15', '18:00'), trechos: [{ de: em('2026-12-15', '18:00'), ate: em('2026-12-15', '20:00'), por: 'ZZ Bia' }] }, { num: 2, responsavel_nome: 'ZZ Caio', trechos: [] }] },
 ];
 
@@ -126,6 +128,16 @@ const DEMANDAS = [
     confere('formação de outra plataforma não oferece a desativada', l3.valor === uuid(501) && !l3.opcoes.some(o => /ZZ Antiga/.test(o)), l3.opcoes);
     confere('quem vê todos os custos continua vendo (o modo vendedor saiu e nada se escondeu)', /Total de Custos/.test(await texto(u.page, '.acn-main')) && /Margem Real Total/.test(await texto(u.page, '.acn-main')));
     await u.browser.close();
+    // o rascunho que uma versão anterior do site deixou no navegador, "sem plataforma" pelo próprio defeito
+    const rascunho = (marca) => (t2) => t2.page.evaluateOnNewDocument((id, m) => localStorage.setItem('acn:formacao-rascunho:avulso:-:' + id, JSON.stringify({ conteudo: { nome: 'ZZ Rascunho', empresa: 'ACN', plataforma_id: null, params: {}, itens: [], desconto_maximo_pct: 3 }, salvoEm: '2026-12-20T12:00:00Z', ...(m ? { plataformaPorCodigo: true } : {}) })), uuid(601), marca);
+    const r = await abrirFormacao(uuid(501), () => ({ body: PLATS }), rascunho(false));
+    await clicar(r.page, 'Restaurar'); await espera(500);
+    confere('rascunho antigo sem plataforma: fica a que está gravada, e a tela avisa', (await lista(r.page)).valor === uuid(501) && (await avisos(r.page)).some(a => /rascunho é antigo/.test(a.texto)), [await lista(r.page), await avisos(r.page)]);
+    await r.browser.close();
+    const n = await abrirFormacao(uuid(501), () => ({ body: PLATS }), rascunho(true));
+    await clicar(n.page, 'Restaurar'); await espera(500);
+    confere('rascunho novo com "Sem Plataforma" vale como a pessoa deixou', (await lista(n.page)).valor === '' && !(await avisos(n.page)).some(a => /rascunho é antigo/.test(a.texto)), await lista(n.page));
+    await n.browser.close();
   });
   await cena('B', 'lista de plataformas que falha, demora ou não tem mais a plataforma', async () => {
     const t = await abrirFormacao(uuid(501), () => ({ status: 500, body: { message: 'falha simulada' } }));
@@ -134,6 +146,9 @@ const DEMANDAS = [
     confere('a leitura que falha é dita, e que a plataforma não se perde', l.faixas.some(x => /Não foi possível ler a lista de plataformas/.test(x) && /não se perde ao salvar/.test(x)), l.faixas);
     const g = await salvar(t);
     confere('salvar com a lista fora do ar mantém a plataforma', g && g.plataforma_id === uuid(501), g);
+    await limparAlertas(t.page); const antes = t.gravacoes.length;
+    await t.page.evaluate(() => [...document.querySelectorAll('.acn-main button')].find(b => /PDF/.test(b.innerText) && /[Ff]inalizar/.test(b.innerText + b.title)).click()); await espera(900);
+    confere('sem a lista, o PDF não é gerado nem anexado à OP (sairia sem o desconto e a retenção)', (await lerAlertas(t.page)).some(a => /Não foi possível gerar o PDF: a lista de plataformas ainda não foi lida/.test(a)) && t.gravacoes.length === antes, [await lerAlertas(t.page), t.gravacoes.slice(antes).map(x => x.url)]);
     await t.browser.close();
     let solta; const espera1 = new Promise(r => { solta = r; });
     const u = await abrirFormacao(uuid(501), () => espera1.then(() => ({ body: PLATS })));
@@ -185,13 +200,14 @@ const DEMANDAS = [
     await u.page.goto(BASE + '#/op/A9911.2612', { waitUntil: 'domcontentloaded' }); await esperarSistema(u.page);
     await u.page.waitForFunction(() => /Frete:/.test(document.querySelector('.acn-oea')?.innerText || ''), { timeout: 30000 });
     const s = await chips(u.page);
-    confere('quem não tem a Logística vê a situação do frete, sem atalho', s.length === 1 && s[0].tag === 'SPAN', s);
+    confere('quem não tem a Logística vê a situação do frete vivo (não a do cancelado mais novo), sem atalho', s.length === 1 && s[0].tag === 'SPAN' && /Em Trânsito/.test(s[0].texto), s);
     await u.browser.close();
   });
   await cena('D', 'histórico da estrutura', async () => {
     const estado = { falha: false };
     const t = await abrir({ usuario: pessoa('Engenharia', ['engenharia']), simular: (url, r) => {
       if (r.method() !== 'GET') return null;
+      if (/\/rest\/v1\/audit_log\?/.test(url) && /module=eq\.estrutura/.test(url) && estado.muitas) { const de = Number((url.match(/offset=(\d+)/) || [])[1] || 0), q = Math.min(1000, Number((url.match(/limit=(\d+)/) || [])[1] || 1000)); return { body: estado.muitas.slice(de, de + q) }; }
       if (/\/rest\/v1\/audit_log\?/.test(url) && /module=eq\.estrutura/.test(url)) return estado.falha ? { status: 500, body: { message: 'falha simulada' } } : { body: HIST };
       if (/\/rest\/v1\/veiculos\?/.test(url)) return umOuLista(r, { id: VEIC, tipo: 'carros', marca: 'ZZ', nome: 'CARRO', modelo: 'TESTE' });
       return null;
@@ -216,12 +232,23 @@ const DEMANDAS = [
     confere('leitura recusada é dita, e nunca vira "nenhuma mudança"', /Não foi possível ler o histórico/.test(e) && !/Nenhuma mudança/.test(e), e);
     estado.falha = false; await clicar(t.page, 'Tentar de novo', J); await espera(900);
     confere('"Tentar de novo" lê', (await linhas()).length === 3);
+    await t.page.evaluate((s) => [...document.querySelectorAll(s + ' .acn-modal-rodape button')].pop().click(), J); await espera(300);
+    // 1.300 linhas, e o banco nunca devolve mais de 1.000 por consulta: a busca pela mais antiga só acha depois de ler até o fim
+    estado.muitas = Array.from({ length: 1300 }, (_, i) => aud(1, { id: uuid(20000 + i), entity_id: uuid(20000 + i), created_at: new Date(Date.parse('2026-12-20T12:00:00Z') - i * 60000).toISOString(), metadata: { descricao: 'ZZ linha ' + i } }));
+    await clicar(t.page, 'Histórico', '.acn-cet'); await espera(1200); await digitar('zz linha 1299');
+    confere('com mais linhas para ler, a tela diz que procurou só nas mais recentes', /nas mais recentes/.test(await texto(t.page, J)), await texto(t.page, J));
+    let voltas = 0; while (voltas < 8 && await t.page.evaluate((s) => { const b = [...document.querySelectorAll(s + ' .acn-modal-rodape button')].find(x => /Ver mais antigas/.test(x.innerText)); if (b) b.click(); return !!b; }, J)) { voltas++; await espera(900); }
+    confere('"Ver mais antigas" passa das 1.000 linhas e chega à mais antiga', voltas === 4 && (await linhas()).length === 1, { voltas, linhas: await linhas() });
     confere('sem erro de página', !t.falhasDePagina.length, t.falhasDePagina);
     await t.browser.close();
   });
   await cena('E', 'hora extra das demandas por pessoa', async () => {
     const estado = { falha: false };
     const t = await abrir({ usuario: pessoa('Admin', []), simular: (url, r) => {
+      // as duas funções do banco que sabem o nome de hoje: "ZZ Ana Antiga" é a ZZ Ana; a ZZ Bia o banco não acha
+      if (/rpc\/pessoa_id_por_texto/.test(url)) return { body: /Ana/.test(r.postData()) ? uuid(77) : null };
+      if (/rpc\/pessoa_nome/.test(url)) return { body: 'ZZ Ana' };
+      if (/\/rest\/v1\/demandas_setoriais\?/.test(url) && estado.falha) return { status: 500, body: { message: 'falha simulada' } };
       if (r.method() !== 'GET' || !/\/rest\/v1\/demandas_avulsas\?/.test(url) || !/trechos\.not\.is\.null/.test(url)) return null;
       return estado.falha ? { status: 500, body: { message: 'falha simulada' } } : { body: DEMANDAS };
     } });
@@ -231,7 +258,7 @@ const DEMANDAS = [
     const periodo = async (a, b) => { await t.page.evaluate((x, y) => { const d = [...document.querySelectorAll('.acn-main input[type="date"]')]; const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; [x, y].forEach((v, i) => { set.call(d[i], v); d[i].dispatchEvent(new Event('input', { bubbles: true })); d[i].dispatchEvent(new Event('change', { bubbles: true })); }); }, a, b); await espera(200); await clicar(t.page, 'Filtrar', '.acn-main'); await espera(900); };
     await periodo('2026-12-01', '2026-12-31');
     const l = await t.page.evaluate((s) => [...document.querySelectorAll(s + ' tbody tr')].map(x => x.innerText.replace(/\s+/g, ' ')), Q);
-    confere('uma linha por pessoa, da que tem mais para a que tem menos; a hora útil não entra', l.length === 2 && /^ZZ Bia 2h /.test(l[0]) && /ZZ Composta \(etapa 1\)/.test(l[0]) && /^ZZ Ana 1h 30min /.test(l[1]) && /ZZ Suporte da barra · Demanda · Engenharia · 1h 30min · 14\/12\/2026/.test(l[1]), l);
+    confere('uma linha por pessoa (também quem mudou de nome), da que tem mais para a que tem menos; a hora útil não entra', l.length === 2 && /^ZZ Bia 2h /.test(l[0]) && /ZZ Composta \(etapa 1\)/.test(l[0]) && /^ZZ Ana 1h 30min /.test(l[1]) && /ZZ Suporte da barra · Demanda · Engenharia · 1h 30min · 14\/12\/2026/.test(l[1]), l);
     confere('diz que não é a hora extra aprovada nem o ponto', /não é a hora extra aprovada pelo gestor nem o ponto/.test(await texto(t.page, Q)));
     await foto(t.page, 'hora_extra');
     await periodo('2026-12-15', '2026-12-15');
@@ -239,6 +266,7 @@ const DEMANDAS = [
     confere('o período do relatório vale para o quadro', l2.length === 1 && /ZZ Bia/.test(l2[0]), l2);
     estado.falha = true; await clicar(t.page, 'Filtrar', '.acn-main'); await espera(900);
     const e = await texto(t.page, Q);
+    confere('a lista das demandas também diz a leitura recusada', /Não foi possível ler as demandas avulsas/.test(await texto(t.page, '.acn-main')) && !/Nenhuma demanda avulsa/.test(await texto(t.page, '.acn-main')));
     confere('leitura recusada é dita, e nunca vira "nenhuma hora extra"', /Não foi possível ler as demandas/.test(e) && !/Nenhuma hora extra/.test(e), e);
     confere('sem erro de página', !t.falhasDePagina.length, t.falhasDePagina);
     await t.browser.close();

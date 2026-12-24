@@ -2,8 +2,8 @@
 import React, { useEffect, useState } from 'react';
 import { Botao, Faixa } from './Interface';
 import { fmtTempo } from './HorarioDemanda';
-import { horaExtraPorPessoa, type HoraExtraDaPessoa } from './HorasExtrasDasDemandas';
-import { lerTrabalhosComRelogio } from './HorasExtrasDasDemandasDados';
+import type { HoraExtraDaPessoa } from './HorasExtrasDasDemandas';
+import { lerHoraExtraPorPessoa } from './HorasExtrasDasDemandasDados';
 
 const diaBR = (dia: string) => dia.split('-').reverse().join('/');
 
@@ -15,8 +15,8 @@ export default function HorasExtrasDasDemandas({ periodo }: { periodo: { ini: st
   useEffect(() => {
     let vivo = true;   // a resposta de um período antigo não toma o lugar da do novo
     setPessoas(null); setErro('');
-    lerTrabalhosComRelogio()
-      .then(t => { if (vivo) setPessoas(horaExtraPorPessoa(t, periodo.ini, periodo.fim, new Date())); })
+    lerHoraExtraPorPessoa(periodo.ini, periodo.fim, new Date())
+      .then(p => { if (vivo) setPessoas(p); })
       .catch((e: unknown) => { if (vivo) setErro(String((e as { message?: string })?.message || e)); });
     return () => { vivo = false; };
   }, [periodo, tentativa]);

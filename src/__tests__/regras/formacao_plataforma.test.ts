@@ -1,6 +1,6 @@
 // A plataforma da formação de preços não se perde ao salvar (24/12/2026). Plataformas inventadas.
 import { describe, expect, it } from 'vitest';
-import { plataformaEscolhida, plataformaNaoMostrada, plataformasParaEscolher, rotuloDaPlataforma } from '../../FormacaoPlataforma';
+import { motivoQueNaoGeraPdf, plataformaDoRascunho, plataformaEscolhida, plataformaNaoMostrada, plataformasParaEscolher, rotuloDaPlataforma } from '../../FormacaoPlataforma';
 import type { PlataformaDaFormacao } from '../../FormacaoTipos';
 
 const plat = (id: string, nome: string, resto: Partial<PlataformaDaFormacao> = {}) => ({ id, nome, ativo: true, desconto_pct: 0, retencao_pct: 0, ...resto }) as PlataformaDaFormacao;
@@ -33,5 +33,19 @@ describe('a plataforma da formação', () => {
     expect(plataformaNaoMostrada(LISTA, 'z', true)).toBe(true);
     expect(plataformaNaoMostrada(LISTA, 'b', true)).toBe(false);
     expect(plataformaNaoMostrada(LISTA, null, true)).toBe(false);
+  });
+  it('rascunho antigo sem plataforma não apaga a que está gravada, e avisa; o novo vale como está', () => {
+    expect(plataformaDoRascunho(null, false, 'b')).toEqual({ id: 'b', mantida: true });
+    expect(plataformaDoRascunho(undefined, false, 'b')).toEqual({ id: 'b', mantida: true });
+    expect(plataformaDoRascunho(null, true, 'b')).toEqual({ id: null, mantida: false });      // "Sem Plataforma" escolhido por alguém
+    expect(plataformaDoRascunho('a', false, 'b')).toEqual({ id: 'a', mantida: false });
+    expect(plataformaDoRascunho('a', true, 'b')).toEqual({ id: 'a', mantida: false });
+    expect(plataformaDoRascunho(null, false, null)).toEqual({ id: null, mantida: false });    // formação que nunca teve plataforma
+  });
+  it('o PDF não sai sem o desconto e a retenção da plataforma da formação', () => {
+    expect(motivoQueNaoGeraPdf(LISTA, null, false)).toBe('');
+    expect(motivoQueNaoGeraPdf(LISTA, 'b', true)).toBe('');
+    expect(motivoQueNaoGeraPdf([], 'a', false)).toMatch(/ainda não foi lida/);
+    expect(motivoQueNaoGeraPdf(LISTA, 'z', true)).toMatch(/não existe mais no cadastro/);
   });
 });
