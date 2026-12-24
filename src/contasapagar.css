@@ -65,3 +65,19 @@ html body button.acn-cap-link:not(#acn):disabled { color: var(--acn-ink); text-d
 .acn-cap-comp-cartao select.acn-input { width: 100%; min-width: 0; box-sizing: border-box; }
 .acn-cap-arquivos { display: grid; gap: 6px; min-width: 0; }
 .acn-cap-anexos { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; font-size: 13px; overflow-wrap: anywhere; }
+
+/* 24/12/2026 (identidade visual, etapa 2): a tabela aparece sem rolar — ações no alto, explicação recolhida, números que filtram e filtros numa linha */
+.acn-cap-acoes { display: flex; flex-wrap: wrap; gap: 8px; margin-left: auto; }
+.acn-cap-como > summary { cursor: pointer; font-size: 12px; color: var(--acn-muted); }
+.acn-cap-como[open] > summary { margin-bottom: 8px; }
+.acn-cap-numeros { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
+.acn-cap-menores { display: flex; flex-wrap: wrap; gap: 8px; }
+html body .acn-cap button.acn-kpi:not(#acn) { text-align: left; white-space: normal; height: auto; min-width: 0; font-family: inherit; cursor: pointer; justify-items: start; align-content: start; padding: 10px 12px; }
+html body .acn-cap button.acn-kpi.acn-cap-ligado:not(#acn) { border-color: var(--acn-brand); box-shadow: inset 0 0 0 1px var(--acn-brand); }
+.acn-cap button.acn-kpi.acn-cap-alerta .val { color: var(--acn-bad); }
+html body .acn-cap .acn-cap-menores button.acn-kpi:not(#acn) { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 4px 8px; padding: 6px 12px; }
+.acn-cap .acn-cap-menores .acn-kpi .val { font-size: 14px; }
+.acn-cap-filtros select.acn-input { width: auto; max-width: 100%; height: 32px; }
+.acn-cap-rodape { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 16px; }
+html body .acn-main table.acn-tabela tr.acn-cap-vencido > td:first-child { box-shadow: inset 3px 0 0 var(--acn-bad); }
+@media (max-width: 900px) { .acn-cap-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); } .acn-cap-acoes { margin-left: 0; } }
