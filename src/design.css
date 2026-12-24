@@ -1648,7 +1648,7 @@ html body .modal-box.acn-modal-cadastro.acn-prod-ag-jan { width: min(500px, 95vw
 .acn-cmp-filtros { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .acn-cmp-filtro-status { width: auto; height: 32px; }
 .acn-cmp-kpis { grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 10px; margin-bottom: 14px; }
-.acn-cmp-kpis .acn-kpi { padding: 10px 8px; text-align: center; justify-items: center; }
+.acn-cmp-kpis .acn-kpi { padding: 5px 8px; text-align: center; justify-items: center; }
 .acn-cmp-kpis .acn-kpi .rot { order: -1; font-size: 11px; }
 .acn-cmp-kpis .acn-kpi .val { font-size: 20px; }
 .acn-cmp-vazio-aprov { margin-bottom: 12px; }
