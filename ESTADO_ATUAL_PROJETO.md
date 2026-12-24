@@ -48,7 +48,7 @@ Provas: `npm run conferir` (621 testes de regra) e `npx vite build` verdes na un
 
 **No ar** (já publicado): PCP 4.5 (`855fd4c3`, push `de7c0033`), 4.4 (`3688d1ab`), 3.5 (`a476ab99`, conserto `d8808313`), estorno esperado e assinaturas no cartão (`745da534`), Almoxarifado 6.7 nona parte (`c2d98f7d`) e a revisão de segurança e de gravação (`a13b73c8`, `928deb49`).
 
-**Commitado em 24/12, AINDA NÃO publicado (falta o OK do Matheus):**
+**Publicado em 24/12, com o OK do Matheus, pelo push que leva este commit** (conferir com `gh run list`):
 
 - **PCP, a medição de layout nos 7 tamanhos que faltava** (item 1.1 e seção 10 do `PLANO_PCP.md`; este commit): roteiro novo `ferramentas/auditoria_layout/pcp_medir.cjs` com dados inventados. Consertado: o motivo da espera se apertava em todos os tamanhos; no celular a janela Configurar OP deixava um quarto da tela para a BOM (agora a janela inteira rola e só os botões ficam presos), a faixa colorida cobria o começo dos rótulos das linhas, textos vazavam na janela do kiting e na lista de falta; botões e colunas do PCP ganharam acentos (item 0.4). Cabeçalho do plano acertado (dizia que quase nada fora construído). Testes de tela do PCP: 24 dos 26 certos; `teste_pcp_sinal` e `teste_pcp_devolve_comercial` param no Comercial pelo defeito abaixo (as partes deles no PCP passaram). `conferir` (833 testes) e build verdes.
 
