@@ -66,6 +66,10 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 **Do Matheus (decidir ou testar), do que foi feito hoje:**
 
+- **Aviso combinado em 24/12:** quando não houver mais nada de código e só restar o que é dele, dizer: **"tudo da minha parte terminou, só faltam as suas pendências"**, com a lista.
+- **Emissor:** quando estiver pronto, ele manda **`/configurar-emissor`** (conta, certificado no painel do emissor, segredos no painel do Supabase, ligar o recebimento, agendar).
+- **Fiscal e financeiro, para começar a valer (24/12: tudo zerado):** carga do Focco, lançar os fretes e as notas de serviço de novembro, cadastrar os cartões, informar o saldo das duas contas, ligar os produtos das notas aos itens e guardar os XMLs das notas emitidas.
+
 - **Fluxo de caixa (24/12), do Matheus:** informar o saldo das duas contas e conferir os números com o Financeiro. Suposição a confirmar: nota de compra que chegou e ainda não foi **ligada ao pedido** pode aparecer duas vezes (a conta a pagar e a previsão). Dizer se apaga a tabela vazia `financeiro_saldos_informados`.
 - **7.4:** publicado em 24/12 (`a7f43456`); falta olhar no site a Engenharia e o Quadro sem a fila antiga. Detalhe no `PLANO_PCP.md`.
 - **Olhar no site (publicado em 23/12):** a triagem do PCP com uma OP marcada "Necessita serviço de terceiro" sem pedido (5.5); mudar uma estrutura como PCP e ver a Menção da Engenharia chegar (D12); marcar duas pendências da mesma OP em telas diferentes (0.6); Relatórios › Carga do PCP (6.4); a triagem com o chip "O que voltou" (4.4) e uma compra de OP chegando na Logística (4.5, a Menção "Pendência pronta para liberar").
@@ -80,7 +84,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 - **PCP já no ar:** olhar no site 2.3, 2.5, 2.6, 3.4, 3.5, 4.2 e a Onda 1 (as escolhas de cada uma estão no `PLANO_PCP.md`); decisões tomadas sem ele nas Ondas 2 a 5 e os motivos de espera da Onda 1 também estão listados lá.
 - **Cadastro de itens, carga do Focco de 18/12:** conferir no Focco o NCM do 5276 (veio com `73181500`, de parafuso) e completar o 5103.
-- **Financeiro:** cadastrar os cartões e conferir a primeira fatura (regra "no dia do fechamento ou depois cai na seguinte"); cadastrar uma assinatura no cartão e anotar um estorno de verdade; avisar a Bruna e conferir com ela a primeira baixa em vários títulos; falta o emissor (Focus) e a conferência com o arquivo do banco (C3, meta 04/01).
+- **Financeiro:** cadastrar os cartões e conferir a primeira fatura (regra "no dia do fechamento ou depois cai na seguinte"); cadastrar uma assinatura no cartão e anotar um estorno de verdade; avisar a Bruna e conferir com ela a primeira baixa em vários títulos; falta o emissor (`/configurar-emissor`) e a conferência com o arquivo do banco (C3, meta 04/01).
 - **Mercado Livre, Veículos, Serial obrigatório, Almoxarifado (pedir no kit, retiradas):** uso real e as suposições listadas nos planos.
 - **Blindagem:** testar um pedido sem cotação; decidir quando apagar as 28 cópias de segurança. **Licitações:** perguntas 9 a 12 da gerente sem resposta. **Bucket privado:** confirmar se as cópias `--fatia=b1` a `b4b` rodaram. **Responsáveis da Logística:** nenhum cadastrado.
 
