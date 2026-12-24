@@ -37,14 +37,9 @@ import { resumoDaSeparacao, estadoDaSeparacao, pedeExplicacaoJa, dicaDaObservaca
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
+import { bomPreenchida, numeroDaBom as num } from './BomPreenchida';
 
-const num = (v: unknown) => {
-  if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
-  let t = String(v ?? '').trim();
-  if (t.includes(',')) t = t.replace(/\./g, '').replace(',', '.');
-  const n = Number(t);
-  return Number.isFinite(n) ? n : 0;
-};
+export { bomPreenchida };
 const fmtQ = (v: unknown) => num(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
 // 12e43 (09/10/2026): a aparência vive em design.css (classes acn-opit-*); aqui ficam só as regras e os textos
 
@@ -183,10 +178,6 @@ export function ordemParaTela(lista: Livre[]): Livre[] {
   }
   return saida;
 }
-
-export const bomPreenchida = (linhas: Livre[]) => (linhas || [])
-  .filter(l => String(l.nome || '').trim())
-  .map((l): Livre => ({ ...l, nome: String(l.nome).trim(), descricao: String(l.descricao || '').trim(), quantidade: num(l.quantidade) || 1, nao_cadastrado: !l.item_id }));
 
 /**
  * O cadastro de um item vendido que veio só com o NOME (21/10/2026). OP aberta por lote, importação ou texto digitado à mão guarda o item sem `item_id`/`produto_id`, e a BOM sugerida
