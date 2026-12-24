@@ -8315,3 +8315,6 @@ html body .acn-arq-foto > .acn-b.acn-arq-baixar { position: absolute; right: 2px
 .acn-tela-cab .acn-abas { margin-top: 6px; }
 .acn-terc-card { gap: 3px; }
 .acn-terc-card-desc { -webkit-line-clamp: 2; }
+
+/* 24/12/2026 (identidade visual, etapa 2): no celular os nove cartões de situação do Compras em três colunas */
+@media (max-width: 639.98px) { .acn-kpis.acn-cmp-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
