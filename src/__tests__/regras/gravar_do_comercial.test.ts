@@ -5,6 +5,7 @@ const card = { id: 'c1', estagio_id: 'est-enviado' };
 const op = { id: 'o1', itens_vendidos: [{ nome: 'ZZ Item', quantidade: 2 }] as unknown[] };
 const gravadas: unknown[] = [];
 let erroDeLeitura: { message: string } | null = null;
+let etapaNoBanco = 'Aguardando Almox';
 
 vi.mock('../../banco', () => {
   const update = (tabela: 'card' | 'op') => (mudanca: Record<string, unknown>) => {
@@ -25,14 +26,14 @@ vi.mock('../../banco', () => {
     bancoCrm: { from: () => ({ update: update('card') }) },
     bancoOp: { from: () => ({
       update: update('op'),
-      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: erroDeLeitura ? null : { itens_vendidos: op.itens_vendidos }, error: erroDeLeitura }) }) }),
+      select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: erroDeLeitura ? null : { itens_vendidos: op.itens_vendidos, status_geral: etapaNoBanco }, error: erroDeLeitura }) }) }),
     }) },
   };
 });
 
 const { gravarCardNoEstagio, gravarItensVendidos, itensIguais, FRASE_CARD_MUDOU, FRASE_ITENS_MUDARAM } = await import('../../GravarDoComercial');
 
-beforeEach(() => { gravadas.length = 0; erroDeLeitura = null; });
+beforeEach(() => { gravadas.length = 0; erroDeLeitura = null; etapaNoBanco = 'Aguardando Almox'; });
 
 describe('o card só muda se ainda está onde a tela o mostrava', () => {
   it('no mesmo estágio grava', async () => {
@@ -54,6 +55,13 @@ describe('os itens vendidos só se gravam se ninguém os mudou', () => {
   it('outra pessoa mudou a lista: não grava', async () => {
     expect((await gravarItensVendidos('o1', [{ nome: 'ZZ Item', quantidade: 1 }], novos)).erro).toBe(FRASE_ITENS_MUDARAM);
     expect(gravadas).toHaveLength(0);
+  });
+  it('o kit fechou enquanto a pessoa editava: quem não é gerente não grava, o gerente grava', async () => {
+    etapaNoBanco = 'Aguardando Inicio Producao';
+    expect((await gravarItensVendidos('o1', op.itens_vendidos, novos, { travarNoKit: true })).erro).toContain('kit desta OP foi fechado');
+    expect(gravadas).toHaveLength(0);
+    expect((await gravarItensVendidos('o1', op.itens_vendidos, novos)).erro).toBe('');
+    expect(gravadas).toHaveLength(1);
   });
   it('sem conseguir ler, não grava', async () => {
     erroDeLeitura = { message: 'sem resposta' };

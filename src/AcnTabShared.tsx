@@ -13,7 +13,10 @@ import { PrevisaoDoPedido } from './ComprasEntregasView';
 import { bancoOp as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { intervaloVisivel } from './IntervaloVisivel';
-import { confirmar, pedirTexto } from './Feedback';
+import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
+import { kitFechado, saiuDoComercial } from './MudancaDeVenda';
+import { depoisDaMudanca, type UnidadeMudada } from './MudancaDeVendaDados';
+import { BotaoPedirMudanca, motivoDoGerente } from './MudancaDeVendaTela';
 import { diaBR, hojeISO, Botao, BotaoFechar, BotaoLink, MenuAcoes, Selo } from './Interface';
 import { mdiBookOpenPageVariantOutline, mdiPencilOutline, mdiFormatListNumbered, mdiPencilBoxMultipleOutline, mdiLinkVariant, mdiLink, mdiContentCopy, mdiSwapHorizontal, mdiDeleteOutline, mdiMessageTextOutline, mdiAccountWrenchOutline, mdiCartOutline, mdiTruckFastOutline } from '@mdi/js';
 import Icone from './Icone';
@@ -61,7 +64,7 @@ import { renomearOpl } from './RenomearOpl';
 import { OrigemVendaBadge, ORIGENS, podeEditarOrigem, origemInfo } from './OrigemVenda';
 import { ModalEditarOpl, ModalEditarOplLote, podeEditarOplCompleta } from './OplEdicao';
 import { SeletorEscopo } from './EscopoDaEdicao';
-import { aplicarNoLote, lerOutrasUnidadesDoLote, textoDoResultadoLote, ehUnidadeDeLote } from './EdicaoDeLote';
+import { aplicarNoLote, lerOutrasUnidadesDoLote, textoDoResultadoLote, ehUnidadeDeLote, STATUS_FECHADOS_PARA_LOTE } from './EdicaoDeLote';
 import { QuadroItensOp, ItensVendidosEditor } from './OpItens';
 import { RespostasDaOp } from './RespostasDaOp';
 import { FotosVeiculoVer } from './FotosVeiculo';
@@ -76,7 +79,7 @@ import { TelaSobDemanda } from './CarregarTela';
 import { diaEmBrasilia } from './ChegadaDoVeiculo';
 import type { UsuarioLogado } from './UsuarioLogado';
 import { dividirValorEmUnidades } from './DividirValor';
-import { gravarItensVendidos } from './GravarDoComercial';
+import { gravarItensVendidos, itensIguais } from './GravarDoComercial';
 
 // ─── Divisão de valor no desmembramento (1 OP com N veículos → N OPs): a conta mora em DividirValor.ts ────────
 export { dividirValorEmUnidades };
@@ -832,8 +835,10 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
   const podeEditarTudo = podeEditarOplCompleta(usuario);
   // Itens vendidos: o Comercial ajusta até o PCP fechar a BOM (era a Engenharia até a Etapa 18, de 13/10/2026); depois só Admin/Gerente
   const perfilComercial = /comercial|crm|licita/i.test(String(usuario?.perfil || ''));
-  const podeEditarVendido = podeEditarTudo || (opl?.status_bom !== 'BOM Liberado'
-    && (perfilComercial || (!!usuario?.nome && usuario.nome === opl?.responsavel_comercial)));
+  const doComercial = perfilComercial || (!!usuario?.nome && usuario.nome === opl?.responsavel_comercial);
+  // Onda 3 do Comercial: depois do kit fechado o vendedor também não muda (pede); o gerente muda com motivo
+  const podeEditarVendido = podeEditarTudo || (opl?.status_bom !== 'BOM Liberado' && !kitFechado(opl) && doComercial);
+  const podePedirMudanca = !podeEditarVendido && doComercial && saiuDoComercial(opl);
   const [editandoVendido, setEditandoVendido] = useState<ItemDemanda[] | null>(null);
   const itensLidosRef = useRef<unknown>([]);   // a lista de quando a edição começou: 0.7 (PLANO_COMERCIAL), só grava se ninguém a mudou
   // 7.x (15/10/2026): a alteração já foi gravada; se o registro dela no histórico falhar, a pessoa precisa saber (antes ficava sem rastro e sem aviso)
@@ -848,19 +853,39 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
     if (!itens.length) { alert('A OP precisa de pelo menos 1 item vendido.'); return; }
     const noLote = escopoVendido === 'lote' && qtdLote > 1;
     if (noLote && !await confirmar(`Aplicar estes itens vendidos nas ${qtdLote} unidades do lote?\n\n${itens.map((v) => `• ${v.quantidade}× ${v.nome}`).join('\n')}\n\nCada unidade fica com esta lista (por carro). Unidade já faturada ou cancelada não é mexida.`)) return;
-    const { erro } = await gravarItensVendidos(String(opl.id), itensLidosRef.current, itens);
+    const mudouDeFato = !itensIguais(itensLidosRef.current, itens);
+    // o motivo do gerente considera todas as unidades que vão mudar, não só a aberta
+    let irmasQueMudam: Opl[] = [];
+    if (noLote) {
+      const outras = await lerOutrasUnidadesDoLote(opl);
+      if (outras.erro) { alert(`Não consegui ler as outras unidades do lote (${outras.erro}). Nada foi salvo.`); return; }
+      irmasQueMudam = (outras.lista as Opl[]).filter(o => !STATUS_FECHADOS_PARA_LOTE.includes(String(o.status_geral)) && !itensIguais(o.itens_vendidos, itens));
+    }
+    const quemMuda = [...(mudouDeFato ? [opl as Opl] : []), ...irmasQueMudam];
+    const motivoMudanca = quemMuda.length ? await motivoDoGerente(quemMuda, { itens_vendidos: itens }, podeEditarTudo) : '';
+    if (motivoMudanca == null) return;
+    const antesDaMudanca = { ...opl, itens_vendidos: itensLidosRef.current } as Opl;
+    const { erro } = await gravarItensVendidos(String(opl.id), itensLidosRef.current, itens, { travarNoKit: !podeEditarTudo });
     if (erro) { alert(`Não foi possível salvar: ${erro}`); return; }
     await registrarNoHistorico({
       opl_id: opl.id, numero_opl: opl.opl, setor: usuario?.perfil || 'Comercial',
       // a marca de quem separa (Telecom, T2, 22/10/2026) entra no texto: mudar o setor muda quem separa a linha, e isso tem que ficar no histórico
-      evento: `Itens vendidos alterados: ${itens.map((v) => `${v.quantidade}× ${v.nome}${v.setor ? ` (separa: ${v.setor})` : ''}`).join('; ')}`,
+      evento: `Itens vendidos alterados: ${itens.map((v) => `${v.quantidade}× ${v.nome}${v.setor ? ` (separa: ${v.setor})` : ''}`).join('; ')}`
+        + ` (antes: ${((itensLidosRef.current || []) as ItemDemanda[]).map((v) => `${v.quantidade}× ${v.nome}`).join('; ') || 'nenhum'})${motivoMudanca ? `. Motivo: ${motivoMudanca}` : ''}`,
       status_anterior: opl.status_geral, status_novo: opl.status_geral,
       usuario_nome: (usuario?.nome || null) as string, usuario_email: usuario?.email || null, data_hora: new Date().toISOString(),
     });
+    let outrasUnidades: UnidadeMudada[] = [];
     if (noLote) {
-      const r = await aplicarNoLote({ op: opl, mudados: { itens_vendidos: itens }, usuario, ehGerente: podeEditarTudo, origem: 'Itens vendidos alterados (vale para o lote inteiro)' });
+      const r = await aplicarNoLote({ op: opl, mudados: { itens_vendidos: itens }, usuario, ehGerente: podeEditarTudo, origem: 'Itens vendidos alterados (vale para o lote inteiro)', motivo: motivoMudanca, semAviso: true });
+      outrasUnidades = r.unidades;
       const outras = r.erroLeitura ? 0 : (r.atualizadas.length + r.iguais + r.puladas.length + r.falhas.length);
       alert(textoDoResultadoLote(r, outras));
+    }
+    const todasQueMudaram: UnidadeMudada[] = [...(mudouDeFato ? [{ antes: antesDaMudanca, mudados: { itens_vendidos: itens } }] : []), ...outrasUnidades];
+    if (todasQueMudaram.length) {
+      const avisos = await depoisDaMudanca({ antes: todasQueMudaram[0].antes, mudados: todasQueMudaram[0].mudados, outras: todasQueMudaram.slice(1), usuario, motivo: motivoMudanca, historicoJaGravado: true });
+      if (avisos.length) mostrarAviso(avisos.join(' '), 'atencao');
     }
     setEscopoVendido('unidade');
     setEditandoVendido(null);
@@ -1195,11 +1220,11 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
                       <div className="acn-ajuda">Sem itens vendidos nem BOM registrados.</div>
                     )}
                     {/* as respostas sobre o carro e a linha de botões: "Editar itens vendidos" e, ao lado, responder ou corrigir as respostas (07/12/2026) */}
-                    <RespostasDaOp op={opl} resumo acoes={podeEditarVendido && (
+                    <RespostasDaOp op={opl} resumo acoes={podeEditarVendido ? (
                       <Botao pequeno icone={mdiPencilOutline} onClick={() => { itensLidosRef.current = opl.itens_vendidos; setEditandoVendido((opl.itens_vendidos || []).length ? opl.itens_vendidos : []); }}>
                         {(opl.itens_vendidos || []).length ? 'Editar itens vendidos' : 'Informar itens vendidos'}
                       </Botao>
-                    )} />
+                    ) : podePedirMudanca ? <BotaoPedirMudanca op={opl} currentUser={usuario} /> : undefined} />
                   </>
                 )}
 

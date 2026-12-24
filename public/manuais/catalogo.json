@@ -356,6 +356,10 @@
     "mudancas": [
       {
         "data": "2026-12-24",
+        "texto": "Perder ou desistir de um contato que tem OP andando passou a mostrar as OPs e a pedir o motivo: a OP fica pausada e o cancelamento vai ao gerente. Sem foto nova."
+      },
+      {
+        "data": "2026-12-24",
         "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor)."
       },
       {

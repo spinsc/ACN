@@ -26,7 +26,7 @@ import OplAnexosWidget from './OplAnexosWidget';
 import OplAcompModal from './OplAcompModal';
 import { OplDetalheModal, LinkOpl, dividirValorEmUnidades, VeiculoOuEnvio } from './AcnTabShared';
 import { ModalEditarOplLote, podeEditarOplCompleta, ModalOplComercial, CAMPOS_OPL_COMERCIAL } from './OplEdicao';
-import { aplicarNoLote, lerOutrasUnidadesDoLote, camposDoLote, textoDoResultadoLote, loteComProblema } from './EdicaoDeLote';
+import { aplicarNoLote, lerOutrasUnidadesDoLote, camposDoLote, textoDoResultadoLote, loteComProblema, STATUS_FECHADOS_PARA_LOTE } from './EdicaoDeLote';
 import { LinkLote } from './OpLote';
 import { loteTemEnvioEProducao, ehUnidadeDeEnvio } from './FluxoMisto';
 import { documentoParaGravar, formatarDocumento, erroDoDocumentoDoCliente } from './ClienteDocumentoOp';   // 27/11/2026
@@ -78,6 +78,9 @@ import { esquecerSinaisDaEstrutura } from './SinaisDaEstruturaDados';
 import { conferirCepAntesDeSalvar, cepParaGravar, soDigitosCep } from './Cep';
 import { GruposLoteMisto, grupoInicial, validarGrupos, unidadesDosGrupos, type GrupoLote } from './LoteMisto';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
+import { motivoDaTrava, textoDaMudanca } from './MudancaDeVenda';
+import { motivoDoGerente } from './MudancaDeVendaTela';
+import { depoisDaMudanca, motivoQueNaoTrocaOFluxo, registrarNoHistorico, type UnidadeMudada } from './MudancaDeVendaDados';
 import { CampoTelefone } from './CampoTelefone';
 import { OndeEstaCelula } from './OndeEstaAgora';
 import { useRegistroNoEndereco, lerPorCodigo, consumirDicaDeAbertura, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 3 do plano de endereços): o card aberto tem endereço próprio
@@ -102,6 +105,8 @@ import { isGanho, isFaturado, isDesistencia, isFinalizada, isPerdido, portaDaMud
 import { erroDoPv, temPvValido, pvParaGravar, mostraSemOp, temOpNasChaves } from './VendaGanha';
 import { cardTemOpOuOs, vivasDoCard, avisarVendaSemOp, lerCardsComOpOuOs } from './VendaGanhaDados';
 import { lerVendasEsperando, type LeituraDasVendas } from './VendasEsperandoDados';
+import { lerPedidosDeCancelamento, retirarPedidos, type LeituraDosPedidos } from './CancelamentoVendaDados';
+import { CancelamentosEsperando, useCancelamentoDoCard } from './CancelamentoVendaTela';
 import { fraseDasVendas, ETAPAS_DA_LIBERACAO, ehMinhaVenda, veTodasAsVendas, type OpDaVenda } from './VendasEsperando';
 import { PADROES_DA_OP_TELECOM } from './VendasTelecom';
 import { motivoQueNaoDesmembra, numerosDasUnidades, valoresDasUnidades, ajusteDaUnidade, type ValoresDaOp } from './DesmembrarOp';
@@ -507,6 +512,10 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // PLANO_COMERCIAL 2.2: quantas vendas esperam a liberação ao Fiscal (do vendedor; todas para gerente e Admin)
   const [vendasEsperando, setVendasEsperando] = useState<LeituraDasVendas | null>(null);
   const contarVendasEsperando = () => { lerVendasEsperando(currentUser).then(setVendasEsperando); };
+  // Onda 3 (3.2): pedidos de cancelamento esperando o gerente, e as OPs vivas do card na janela de perda ou desistência (nulo = ainda conferindo)
+  const [cancelamentos, setCancelamentos] = useState<LeituraDosPedidos>({ lista: [], erro: '' });
+  const lerCancelamentos = () => { lerPedidosDeCancelamento().then(setCancelamentos); };
+  const saidaDoCard = useCancelamentoDoCard(currentUser);   // as OPs vivas do card na janela de perda ou desistência
   const [soLiberacao, setSoLiberacao] = useState(false);   // "Ver" da faixa: a lista só com o que a faixa contou
 
   // ── modal ABRIR (split-screen CRM) ──
@@ -627,6 +636,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     setOplsPorCard(porCard);
     lerCardsComOpOuOs().then(r => setCardsComOp(r.erro ? null : r.chaves));
     contarVendasEsperando();
+    lerCancelamentos();
     // card cuja OP tem frete por conta do cliente (FOB): o selo aparece junto do número da OP (pedido do usuário em 15/10/2026)
     const fobPorCard: Record<string, boolean> = {};
     opsDosCards.forEach((o) => { if (o.frete_responsavel === 'FOB') fobPorCard[String(o.crm_oportunidade_id)] = true; });
@@ -833,8 +843,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (porta === 'faturado') {
       const { data: oplsVinc, error: errVinc } = await supabase.from('oples').select('opl,status_geral').eq('crm_oportunidade_id', op.id);
       if (errVinc) { mostrarAviso(`Não foi possível conferir as OPs deste card\n${errVinc.message}`, 'erro'); return; }   // 7.62: lia como "nenhuma OP vinculada" e mostrava o aviso errado
-      const semOpl = !oplsVinc || oplsVinc.length === 0;
-      const pendentes = (oplsVinc || []).filter(o => o.status_geral !== 'Faturado');
+      const vivas = (oplsVinc || []).filter(o => o.status_geral !== 'Cancelado');   // Onda 3 (3.2): OP cancelada não segura nem conta
+      const semOpl = !vivas.length;
+      const pendentes = vivas.filter(o => o.status_geral !== 'Faturado');
       if (semOpl || pendentes.length > 0) {
         setAvisoFaturadoBloq({ op, semOpl, pendentes });
         return;
@@ -849,11 +860,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       return;
     }
     if (porta === 'desistencia') {
+      saidaDoCard.conferir(op);
       setModalDesist({ op, estagioDestId });
       setDesistTexto(op.motivo_desistencia || '');
       return;
     }
     if (porta === 'perda') {
+      saidaDoCard.conferir(op);
       setModalMotivo({ op, estagioDestId });
       setMotivoTexto(op.motivo_perda || '');
       return;
@@ -880,6 +893,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         usuario_nome: currentUser?.nome || 'Sistema',
       });
       if (errH) mostrarAviso(`O card foi movido, mas o registro no histórico não foi gravado\n${errH.message}`, 'atencao');
+      if (voltouAoFunil(card.estagio_id, estagioId)) await devolverAoFunil(card);
       await load(true);   // 08/12/2026: sem o "Carregando CRM...", que desmontava o quadro e devolvia a tela e as colunas ao topo a cada card movido
       return true;
     })();
@@ -1379,11 +1393,21 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       Object.assign(mudados, { quantidade: 1, ...valores[0] });
     }
     if (!Object.keys(mudados).length) { setOplSalvando(false); setOplEditando(null); return; }
+    // Onda 3 (D21/D22 do PLANO_COMERCIAL): depois do kit, o que refaz só muda por pedido; o gerente muda com motivo
+    const gerente = podeEditarOplCompleta(currentUser);
+    const trava = motivoDaTrava(oplEditando, mudados, gerente);
+    if (trava) { setOplSalvando(false); mostrarAviso(trava, 'erro'); return; }
+    if ('fluxo_entrega' in mudados) {
+      const recusa = await motivoQueNaoTrocaOFluxo(oplEditando);
+      if (recusa) { setOplSalvando(false); mostrarAviso(recusa, 'erro'); return; }
+    }
     // "Esta alteração vale para: o lote inteiro" (16/10/2026): confirma ANTES de gravar qualquer coisa, para cancelar não deixar a OP aberta alterada e as outras não
     const noLote = oplFormEdit.__escopo === 'lote';
     const camposLote = noLote ? camposDoLote(mudados) : [];
+    let irmasDoLote: Opl[] = [];
     if (noLote && camposLote.length) {
       const outras = await lerOutrasUnidadesDoLote(oplEditando);
+      irmasDoLote = (outras.lista as Opl[]).filter(o => !STATUS_FECHADOS_PARA_LOTE.includes(String(o.status_geral)));
       const rotulo = (k: string) => CAMPOS_OPL_COMERCIAL.find(c => c.campo === k)?.rotulo?.replace(/^[^\wÀ-ú]+/, '') || k;
       const ok = !outras.erro && await confirmar(
         `Aplicar também nas outras ${outras.lista.length} unidades do lote?\n\n${camposLote.map(k => `• ${rotulo(k)}`).join('\n')}\n\n` +
@@ -1391,22 +1415,34 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       if (outras.erro) mostrarAviso(`Não consegui ler as outras unidades do lote (${outras.erro}). Nada foi salvo.`, 'erro');
       if (!ok) { setOplSalvando(false); return; }
     }
+    const motivoMudanca = await motivoDoGerente([oplEditando, ...irmasDoLote], mudados, gerente);
+    if (motivoMudanca == null) { setOplSalvando(false); return; }
     // 0.7: a edição só vale se a OP ainda está na etapa que a janela mostrou (senão passaria por cima de quem mexeu depois)
     const { error } = await gravarOPSeNaEtapa(oplEditando, { ...mudados, data_atualizacao: new Date().toISOString() } as Database['public']['Tables']['oples']['Update']);
     if (error) { setOplSalvando(false); alert('Erro ao salvar: ' + error.message); return; }
     logChange({ module: 'comercial', entityType: 'oples', entityId: oplEditando.id, changeType: 'UPDATE',
       oldRow: Object.fromEntries(Object.keys(mudados).map(k => [k, oplEditando[k]])), newRow: mudados, user: currentUser });
-    if (desmembrar) { await criarUnidades(oplEditando, mudados, baseOpl, qtdNova, valores, valorCheio); return; }
-    setOplSalvando(false);
+    if (desmembrar) {
+      // a quantidade 1 vem do próprio desmembrar: não é mudança de venda para ninguém
+      const recados = await depoisDaMudanca({ antes: oplEditando, mudados: Object.fromEntries(Object.entries(mudados).filter(([k]) => k !== 'quantidade')), usuario: currentUser, motivo: motivoMudanca });
+      if (recados.length) mostrarAviso(recados.join(' '), 'atencao');
+      await criarUnidades(oplEditando, mudados, baseOpl, qtdNova, valores, valorCheio); return;
+    }
+    let outrasUnidades: UnidadeMudada[] = [];
     if (noLote) {
       if (!camposLote.length) {
         mostrarAviso('Salvo só nesta unidade: os campos alterados (chassi, placa, veículo, status ou NF) são de cada carro e não vão para o lote.', 'atencao');
       } else {
-        const r = await aplicarNoLote({ op: oplEditando, mudados, usuario: currentUser, ehGerente: podeEditarOplCompleta(currentUser), origem: 'Edição do Comercial (vale para o lote inteiro)' });
+        const r = await aplicarNoLote({ op: oplEditando, mudados, usuario: currentUser, ehGerente: gerente, origem: 'Edição do Comercial (vale para o lote inteiro)', motivo: motivoMudanca, semAviso: true });
+        outrasUnidades = r.unidades;
         const totalOutras = r.erroLeitura ? 0 : (r.atualizadas.length + r.iguais + r.puladas.length + r.falhas.length);
-        mostrarAviso(textoDoResultadoLote(r, totalOutras), loteComProblema(r) ? 'erro' : (r.puladas.length ? 'atencao' : 'ok'));
+        mostrarAviso(textoDoResultadoLote(r, totalOutras), loteComProblema(r) ? 'erro' : (r.puladas.length || r.avisos.length ? 'atencao' : 'ok'));
       }
     }
+    // avisa quem está com a OP, leva o endereço ao frete em cotação e responde a quem pediu a correção (3.1 e 3.3)
+    const avisos = await depoisDaMudanca({ antes: oplEditando, mudados, outras: outrasUnidades, usuario: currentUser, motivo: motivoMudanca });
+    setOplSalvando(false);
+    if (avisos.length) mostrarAviso(avisos.join(' '), 'atencao');
     setOplEditando(null);
     fetchOplsEmAberto();
   });
@@ -1551,8 +1587,27 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const salvarLote = umaVez('salvar-lote', async () => {
     if (!modalLote) return;
     setLoteSalvando(true);
+    // Onda 3 (D21/D22): trocar o veículo depois do kit só por pedido; o gerente, com motivo
+    const trocas = modalLote.flatMap(o => {
+      const d = loteForm[o.id] || {};
+      return (d.veiculo_id || '') === (o.veiculo_id || '') ? [] : [{ id: String(o.id), mudados: { veiculo_id: d.veiculo_id || null, ...(d.veiculo_id && d.modelo ? { modelo: d.modelo } : {}) } as Record<string, unknown> }];
+    });
+    let unidadesTrocadas: { antes: Opl; mudados: Record<string, unknown> }[] = [];
+    let motivoTroca = '';
+    if (trocas.length) {
+      const { data: atuais, error: erroAtuais } = await supabase.from('oples').select('id,opl,status_geral,status_bom,envio_partes,veiculo_id,modelo,tipo_projeto,fluxo_entrega,itens_vendidos,data_chegada_pcp,cliente_nome').in('id', trocas.map(t => t.id));
+      if (erroAtuais) { setLoteSalvando(false); mostrarAviso(`Não foi possível conferir as unidades (${erroAtuais.message}). Nada foi salvo.`, 'erro'); return; }
+      unidadesTrocadas = trocas.flatMap(t => { const antes = (atuais || []).find(a => String(a.id) === t.id); return antes ? [{ antes: antes as unknown as Opl, mudados: t.mudados }] : []; });
+      const gerente = podeEditarOplCompleta(currentUser);
+      const barradas = unidadesTrocadas.flatMap(u => { const m = motivoDaTrava(u.antes, u.mudados, gerente); return m ? [`${u.antes.opl}: ${m}`] : []; });
+      if (barradas.length) { setLoteSalvando(false); mostrarAviso(barradas.slice(0, 3).join('\n'), 'erro'); return; }
+      const m = await motivoDoGerente(unidadesTrocadas.map(u => u.antes), unidadesTrocadas[0]?.mudados || {}, gerente);
+      if (m == null) { setLoteSalvando(false); return; }
+      motivoTroca = m;
+    }
     const agora = new Date().toISOString();
     const falhas: string[] = [];
+    const trocadas: typeof unidadesTrocadas = [];
     for (const o of modalLote) {
       const dados = loteForm[o.id] || {};
       const upd: Database['public']['Tables']['oples']['Update'] = {
@@ -1574,7 +1629,17 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       if (trocouVeiculo) {
         logChange({ module: 'comercial', entityType: 'oples', entityId: o.id, changeType: 'UPDATE',
           oldRow: { veiculo_id: o.veiculo_id, modelo: o.modelo }, newRow: { veiculo_id: upd.veiculo_id, modelo: upd.modelo ?? o.modelo }, user: currentUser });
+        const u = unidadesTrocadas.find(x => String(x.antes.id) === String(o.id));
+        if (u) {
+          trocadas.push(u);
+          const h = await registrarNoHistorico([u.antes], `Veículo trocado no lote: ${textoDaMudanca(u.antes, u.mudados)}${motivoTroca ? `. Motivo: ${motivoTroca}` : ''}`, currentUser);
+          if (h) falhas.push(`${o.opl}: ${h}`);
+        }
       }
+    }
+    if (trocadas.length) {
+      const avisos = await depoisDaMudanca({ antes: trocadas[0].antes, mudados: trocadas[0].mudados, outras: trocadas.slice(1), usuario: currentUser, motivo: motivoTroca, historicoJaGravado: true });
+      if (avisos.length) mostrarAviso(avisos.join(' '), 'atencao');
     }
     setLoteSalvando(false);
     // antes o erro de uma unidade passava calado e a janela fechava como se tivesse salvo tudo
@@ -2093,6 +2158,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       atualizado_em:      new Date().toISOString(),
     });
     if (errCard) { mostrarAviso(`Não foi possível enviar a proposta\n${errCard}`, 'erro'); setSalvandoEnviado(false); return; }
+    if (voltouAoFunil(op.estagio_id, modalEnviado.estagioDestId)) await devolverAoFunil(op);
 
     let respEmail = currentUser?.email;
     if (op.responsavel_nome && !ehEu(currentUser, op, 'responsavel_nome')) {
@@ -2305,7 +2371,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // MOTIVO PERDA
   // ─────────────────────────────────────────────────────────────────────────
   const confirmarPerda = umaVez('confirmar-perda', async () => {
-    if (!modalMotivo) return;
+    if (!modalMotivo || !saidaDoCard.podeSair(motivoTexto)) return;
+    if (!await saidaDoCard.pedir(modalMotivo.op, motivoTexto)) return;
     const { erro } = await gravarCardNoEstagio(modalMotivo.op, {
       estagio_id: modalMotivo.estagioDestId,
       motivo_perda: motivoTexto,
@@ -2318,13 +2385,15 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       estagio_novo: getEst(modalMotivo.estagioDestId)?.nome,
       conteudo: motivoTexto, usuario_nome: currentUser?.nome,
     });
+    lerCancelamentos();
     setModalMotivo(null);
     await load();
     if (errHist) mostrarAviso(`A perda foi registrada, mas o histórico não foi gravado\n${errHist.message}`, 'atencao');
   });
 
   const confirmarDesistencia = umaVez('confirmar-desistencia', async () => {
-    if (!modalDesist) return;
+    if (!modalDesist || !saidaDoCard.podeSair(desistTexto)) return;
+    if (!await saidaDoCard.pedir(modalDesist.op, desistTexto)) return;
     const { erro } = await gravarCardNoEstagio(modalDesist.op, {
       estagio_id:          modalDesist.estagioDestId,
       motivo_desistencia:  desistTexto,
@@ -2336,10 +2405,22 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       estagio_novo: getEst(modalDesist.estagioDestId)?.nome,
       conteudo: `Desistência: ${desistTexto}`, usuario_nome: currentUser?.nome,
     });
+    lerCancelamentos();
     setModalDesist(null);
     await load();
     if (errHist) mostrarAviso(`A desistência foi registrada, mas o histórico não foi gravado\n${errHist.message}`, 'atencao');
   });
+
+  /** Onda 3: card que volta de Perdido ou Desistência leva junto o pedido de cancelamento que ele gerou. */
+  const voltouAoFunil = (de: string | null | undefined, para: string) => {
+    const a = getEst(de), b = getEst(para);
+    return !!a && (isPerdido(a) || isDesistencia(a)) && !isPerdido(b!) && !isDesistencia(b!);
+  };
+  const devolverAoFunil = async (card: { id?: unknown; licitacao_processo_id?: unknown }) => {
+    const aviso = await retirarPedidos(card, currentUser);
+    if (aviso) mostrarAviso(aviso, 'atencao');
+    lerCancelamentos();
+  };
 
   const reativarOp = async (op: CardCrm) => {
     const first = estagiosFunil.find(e => !isGanho(e) && !isPerdido(e) && !isDesistencia(e));
@@ -2347,6 +2428,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     await umaVez('reativar-' + op.id, async () => {
       const { erro } = await gravarCardNoEstagio(op, { estagio_id: first.id, motivo_desistencia: null, atualizado_em: new Date().toISOString() });
       if (erro) { mostrarAviso(`Não foi possível reativar\n${erro}`, 'erro'); await load(); return; }
+      await devolverAoFunil(op);
       await load();
     })();
   };
@@ -2627,6 +2709,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         )}
 
         {/* Onda 1: venda ganha sem OP nem OS fica em vermelho; o clique lança */}
+        {cancelamentos.lista.some(p => String(p.crm_oportunidade_id) === String(op.id)) && (
+          <div className="acn-kmeta"><Selo familia="erro" title="O cancelamento das OPs espera a resposta de um gerente">OP a cancelar</Selo></div>
+        )}
         {semOp && (
           <div className="acn-kmeta">
             <Selo familia="erro" title="Venda ganha sem OP: clique para lançar" onClick={e => { e.stopPropagation(); lancarOp(); }}>Sem OP</Selo>
@@ -3226,6 +3311,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       {vendasEsperando && !!vendasEsperando.resumo.vendas && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={verLiberacoes}>Ver</Botao>}><span data-teste="vendas-esperando">{fraseDasVendas(vendasEsperando.resumo, vendasEsperando.todas)}</span></Faixa>
       )}
+      <CancelamentosEsperando pedidos={cancelamentos} currentUser={currentUser} onRespondido={() => { lerCancelamentos(); void load(true); fetchOplsEmAberto(); }} />
 
       {/* ── Seção Contatos ── */}
       {secaoCrm === 'contatos' && (
@@ -4296,6 +4382,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               </div>
               <textarea className="acn-input acn-crm-motivo-txt" value={motivoTexto} onChange={e => setMotivoTexto(e.target.value)}
                 placeholder="Ex: Preço acima do mercado, prazo incompatível, concorrência..." />
+              {saidaDoCard.aviso}
             </div>
             <div className="acn-modal-rodape">
               <Botao onClick={() => setModalMotivo(null)}>Cancelar</Botao>
@@ -4319,6 +4406,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               <textarea className="acn-input acn-crm-motivo-txt" value={desistTexto} onChange={e => setDesistTexto(e.target.value)}
                 placeholder="Ex: Edital desfavorável, fora do escopo, capacidade técnica insuficiente, decisão estratégica..."
                 autoFocus />
+              {saidaDoCard.aviso}
             </div>
             <div className="acn-modal-rodape">
               <Botao onClick={() => setModalDesist(null)}>Cancelar</Botao>

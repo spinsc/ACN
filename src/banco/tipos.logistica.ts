@@ -961,6 +961,9 @@ export type Database = {
       }
       oples: {
         Row: {
+          cancel_pedido_motivo: string | null
+          cancel_pedido_por_id: string | null
+          cancel_pedido_em: string | null
           almox_falta_material: string | null
           almox_horas_na_fila: number | null
           almox_motivo_espera: string | null
@@ -1258,6 +1261,9 @@ export type Database = {
           | "op_saida_conjunta_motivo"
           | "op_valor_congelado"
         Insert: {
+          cancel_pedido_motivo?: string | null
+          cancel_pedido_por_id?: string | null
+          cancel_pedido_em?: string | null
           almox_falta_material?: string | null
           almox_horas_na_fila?: number | null
           almox_motivo_espera?: string | null
@@ -1542,6 +1548,9 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
+          cancel_pedido_motivo?: string | null
+          cancel_pedido_por_id?: string | null
+          cancel_pedido_em?: string | null
           almox_falta_material?: string | null
           almox_horas_na_fila?: number | null
           almox_motivo_espera?: string | null
@@ -2748,10 +2757,15 @@ export type Database = {
       }
     }
     Functions: {
+      op_cancelar_conferir: { Args: { p_id: string }; Returns: any }
+      op_cancelar_venda: { Args: { p_id: string; p_motivo: string; p_status_esperado: string }; Returns: any }
+      op_negar_cancelamento: { Args: { p_id: string; p_motivo: string }; Returns: undefined }
       op_pausar: {
         Args: { p_ids: string[]; p_motivo: string }
         Returns: number
       }
+      op_pedir_cancelamento: { Args: { p_ids: string[]; p_motivo: string }; Returns: any }
+      op_retirar_cancelamento: { Args: { p_ids: string[]; p_motivo: string }; Returns: any }
       op_retirada_cancelar: {
         Args: { p_id: string; p_motivo: string }
         Returns: Json

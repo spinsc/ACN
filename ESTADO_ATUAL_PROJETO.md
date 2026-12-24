@@ -37,6 +37,8 @@ Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verd
 
 ## 2. Em aberto / Pendências
 
+**Comercial, Onda 3 (24/12): construída e commitada, NÃO publicada e o SQL NÃO aplicado.** Depois do kit o vendedor pede a mudança (o gerente muda com motivo); mudança de venda avisa quem está com a OP; frete em cotação acompanha o endereço; perder ou desistir de card com OP viva vira pedido de cancelamento ao gerente; a pausa avisa o Compras. Testes: 1.003 de regra, 87 de 87 defeitos plantados, tela 32/32 na cena nova e 39, 39, 40, 38 e 17 nas vizinhas, tudo com dado inventado e gravação bloqueada. Revisão independente achou 12 falhas, todas corrigidas. Detalhe no `PLANO_COMERCIAL.md`.
+
 **Construído em 24/12 à tarde e publicado com o OK do Matheus pelo push que leva este commit** (`7d909be1`, `dfe55a15`; conferir com `gh run list`). **Ninguém usou com dado real.**
 
 1. **Carga do Focco** (`CargaDoFocco*.ts(x)`, `supabase/sql/financeiro_carga_focco.sql`): ensaio 46/46, tela 26/26, 32/32 defeitos. **SQL aplicado em 24/12** (impressão digital das funções conferida com o arquivo).
@@ -92,7 +94,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-**Comercial, Onda 2:** publicada e com o gatilho no banco; nada a fazer no código. Ondas 3 a 8 só com pedido.
+**Comercial, Onda 3 (publicar, só com o OK do Matheus e com ele na tela):** 1) ensaio `begin;` + `supabase/sql/comercial_cancelamento.sql` + `_teste.sql` pelo execute_sql (tudo desfeito; esperado "TESTE CANCELAMENTO" sem falhas); 2) `ensaio_de_custo.sql` antes e depois (o gatilho novo é em `oples`); 3) `apply_migration` do SQL; 4) `npm run tipos-banco` e `npm run conferir`; 5) push; 6) `/saude-banco`. **O SQL vai ANTES do push: o código novo lê colunas que ainda não existem.** Ondas 4 a 8 só com pedido.
 
 **Antes de tudo, visual:** esperar o retorno do Matheus olhando o site. Se apontar uma tela, mexer nela (estilos em `src/design.css`; cores por setor em `src/DashboardTab.tsx`, `COR_DA_TELA`) e atualizar o manual do setor no mesmo commit.
 0000. **Emissor: funções no ar (24/12), rotina sem agendar.** Falta o Matheus: conta no emissor, certificado no painel dele, segredos no Supabase (URLs terminando em `/v2`), ligar recebimento e ciência; depois agendar (`cron.schedule` comentado nos `_rotina.sql`). CT-e e NFS-e recebidas construídas, ainda não aplicadas (seção 2).
@@ -107,6 +109,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 4. Alertas de banco / deploy
 
+- **Comercial, Onda 3: publicar o código ANTES de aplicar `comercial_cancelamento.sql` quebraria os setores** (a conferência de pausa passa a ler a coluna do cancelamento). Ordem: SQL, depois push. Desfazer: voltar o código e só então `comercial_cancelamento_reverter.sql`.
 - **24/12: aplicadas `financeiro_carga_focco` e `financeiro_aviso_diario`** (só estruturas e funções novas; `calendario_alvos` por remendo de texto). **NÃO aplicado:** `emissor_recebidas_cte_nfse.sql` (CT-e/NFS-e). Os ensaios gastaram números de TP e TR (os próximos saltam).
 - **Comercial, Onda 2:** migração `comercial_avisos_de_venda` **APLICADA em 24/12** (duas funções sem acesso de fora e o gatilho `oples_avisar_venda` em `oples`; conferido: corpo igual ao do repositório, nenhum aviso nem OP de teste criados, sem timeout). Desfazer: `supabase/sql/comercial_avisos_de_venda_reverter.sql`. Os tipos do banco não mudam com ela.
 - **Banco (24/12, fluxo de caixa): migrações `financeiro_fluxo_r4` e `financeiro_fluxo_r4_nota_de_ata` APLICADAS antes do push do código** (24/12): duas tabelas novas vazias (`financeiro_fluxo_saldos` e `financeiro_fluxo_config`, uma linha com o prazo de 30 dias) e as funções `financeiro_fluxo_ler`/`_gravar`; nada de dado existente mexido; saúde do banco normal depois. Desfazer: `supabase/sql/financeiro_fluxo_r4_reverter.sql` (para se houver saldo informado).

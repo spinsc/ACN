@@ -22,6 +22,7 @@ import { logChange, useUnreadMap, useMarkAsRead } from './AuditSystem';
 import { resolverMencoesRespondidas } from './MencaoTextarea';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { hojeISO, Botao, BotaoFechar, Chips, Selo, Faixa } from './Interface';
+import { freteComOutroEndereco, destinoDoFrete } from './MudancaDeVenda';
 import type { ItemMenu } from './Interface';
 import Icone from './Icone';
 import { liberarOpQuandoOFreteSai, freteSemEntrega, rotuloSemEntrega, explicacaoSemEntrega } from './FreteDaOp';
@@ -339,7 +340,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
     setNovaPrevista(null);
     if (f.vinculo_tipo === 'op_os' && f.vinculo_id) {
       setClientesDaOp([]); setErroDadosDaOp(''); setDocDigitado('');
-      supabase.from('oples').select('id,opl,frete_responsavel,status_geral,cliente_id,cliente_nome,cliente_documento,cnpj_faturamento,faturamento_empresa,responsavel_comercial,vendedor,criado_por,criado_por_nome').eq('id', f.vinculo_id).maybeSingle().then(async ({ data, error }) => {
+      supabase.from('oples').select('id,opl,frete_responsavel,status_geral,cliente_id,cliente_nome,cliente_documento,cnpj_faturamento,faturamento_empresa,responsavel_comercial,vendedor,criado_por,criado_por_nome,destino_cep,destino_cidade,destino_uf,destino_logradouro,destino_numero,destino_bairro,destino_complemento').eq('id', f.vinculo_id).maybeSingle().then(async ({ data, error }) => {
         if (error) { setErroDadosDaOp(`Não foi possível ler os dados da OP (${error.message}).`); return; }
         if (!data) { setOpDoFrete(null); return; }
         // o valor total da OP mora em outra tabela (quem não vê valores recebe nulo)
@@ -1176,6 +1177,12 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
                 </div>
               )}
 
+              {/* Onda 3 do Comercial (3.3): o Comercial corrigiu o endereço da OP e o frete já não estava em cotação */}
+              {opDoFrete && m.status !== 'Entregue' && m.status !== 'Cancelado' && freteComOutroEndereco(m, opDoFrete) && (
+                <div data-teste="endereco-diferente">
+                  <Faixa tom="erro" icone={mdiAlertOutline}>O endereço da OP {opDoFrete.opl} é diferente do deste frete: {destinoDoFrete(opDoFrete).destino_endereco || destinoDoFrete(opDoFrete).destino}, CEP {destinoDoFrete(opDoFrete).cep_destino}. Confira antes de despachar.</Faixa>
+                </div>
+              )}
               {erroDadosDaOp && <Faixa tom="atencao" icone={mdiAlertOutline}>{erroDadosDaOp} O CPF/CNPJ e o valor da NF-e podem estar incompletos aqui; feche e abra o frete de novo.</Faixa>}
               {opDoFrete && !m.cnpj_cpf_destinatario && (!docDaOp || docDaOp.origem !== 'op') && !erroDadosDaOp && (
                 <div className="acn-quadro acn-log-doc">
