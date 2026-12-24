@@ -2360,7 +2360,7 @@ html body .acn-input.acn-cot-qtd { width: 64px; text-align: right; }
 html body .sec-card.acn-lic-filtros-card { margin-bottom: 0; overflow: visible; }
 .acn-filtros.acn-lic-filtros-fim { align-items: center; }
 /* 24/12/2026 (identidade visual, etapa 2): o rótulo ao lado do campo, para os filtros ocuparem menos altura */
-@media (min-width: 640px) { .acn-lic-filtros-fim .form-group { flex: 0 0 auto; display: flex; flex-direction: row; align-items: center; gap: 6px; min-width: 0; } .acn-lic-filtros-fim .form-group > label { margin: 0; white-space: nowrap; } }
+@media (min-width: 640px) { .acn-lic-filtros-fim > div { flex: 0 0 auto; display: flex; align-items: center; gap: 6px; min-width: 0; } .acn-lic-filtros-fim > div > label.acn-label { margin: 0; white-space: nowrap; } }
 html body .acn-input.acn-lic-auto { width: auto; }
 html body .acn-input.acn-lic-cheio { width: 100%; box-sizing: border-box; }
 html body .acn-input.acn-lic-obrig { border-color: color-mix(in srgb, var(--acn-bad) 45%, var(--acn-line)); }
