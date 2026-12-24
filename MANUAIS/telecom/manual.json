@@ -6,6 +6,7 @@
   "ordem": 6,
   "atualizadoEm": "2026-12-23",
   "mudancas": [
+    { "data": "2026-12-23", "texto": "Concluir a produção de uma OP agora pergunta antes de gravar." },
     { "data": "2026-12-23", "texto": "As pendências de fabricação e compra passaram a dizer de quem é a vez e, na compra que ainda não chegou, a previsão de chegada; o botão de confirmar o recebimento virou Confirmar: material recebido e o do PCP, Liberar pendência para a produção; e o PCP é avisado na caixa de Menções quando a compra chega. Sem foto nova." },
     { "data": "2026-12-23", "texto": "A janela de devolver ao PCP passou a perguntar, sem obrigar, Quais itens? nas categorias que falam de item (quantidade, item faltando ou a mais, chicote, peça não instala); os itens vão ao lado do motivo. Sem foto nova." },
     { "data": "2026-12-17", "texto": "O recado que o PCP escreve ao configurar a lista de material passou a aparecer na linha da OP (selo vermelho Recado do PCP) e no alto das janelas do kit, de embalar e do lote. Sem foto nova." },

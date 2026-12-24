@@ -246,6 +246,10 @@
     "mudancas": [
       {
         "data": "2026-12-23",
+        "texto": "Concluir a produção de uma OP agora pergunta antes de gravar."
+      },
+      {
+        "data": "2026-12-23",
         "texto": "Devolver ao PCP: nas categorias que falam de item (quantidade, item faltando ou a mais, chicote, peça não instala) a janela pergunta, sem obrigar, Quais itens? (os da lista da OP ou, para o que faltava, o cadastro); os itens vão ao lado do motivo e alimentam o relatório BOM certa do PCP. Sem foto nova."
       },
       {
@@ -326,6 +330,10 @@
     "ordem": 6,
     "atualizadoEm": "2026-12-23",
     "mudancas": [
+      {
+        "data": "2026-12-23",
+        "texto": "Concluir a produção de uma OP agora pergunta antes de gravar."
+      },
       {
         "data": "2026-12-23",
         "texto": "As pendências de fabricação e compra passaram a dizer de quem é a vez e, na compra que ainda não chegou, a previsão de chegada; o botão de confirmar o recebimento virou Confirmar: material recebido e o do PCP, Liberar pendência para a produção; e o PCP é avisado na caixa de Menções quando a compra chega. Sem foto nova."

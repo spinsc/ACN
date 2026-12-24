@@ -11,6 +11,7 @@
 // entre contas...). Importar o mesmo extrato de novo não duplica nada: cada
 // lançamento tem uma chave (FITID do OFX, ou data+valor+descrição no CSV).
 // ─────────────────────────────────────────────────────────────────────────────
+import { lerTudo } from './LerPaginado';
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { bancoFinanceiro as supabase } from './banco';
 import { anexarValoresDasOps } from './OpValores';
@@ -133,8 +134,8 @@ function lerCsv(texto: string) {
 async function carregarCandidatos() {
   // E4 (17/11/2026): o pagamento de uma compra de vários fornecedores costuma sair POR FORNECEDOR; além do pedido inteiro, cada fornecedor vira um candidato com o valor e a data da entrega dele
   const [ops, fats, compras, despesas] = await Promise.all([
-    supabase.from('oples').select('id,opl,cliente_nome,numero_nf,numero_nf_servico,data_emissao_nf,data_nf,status_geral')
-      .or('numero_nf.not.is.null,status_geral.ilike.Faturado%'),
+    lerTudo(() => supabase.from('oples').select('id,opl,cliente_nome,numero_nf,numero_nf_servico,data_emissao_nf,data_nf,status_geral')
+      .or('numero_nf.not.is.null,status_geral.ilike.Faturado%').order('id')),
     supabase.from('pcp_pedidos_faturamento').select('id,numero_pedido,numero_oc,fornecedor,valor,data_pagamento,recebimento_confirmado_em,criado_em,nf_fornecedor_numero'),
     supabase.from('pcp_pedidos_compra').select('id,numero_pedido,numero_oc,fornecedor,valor_compra,data_prevista_recebimento,data_criacao,status_compra,vencedoras,vencedora_id,tem_divergencia'),
     supabase.from('centro_custo_despesas').select('id,descricao,valor,data'),

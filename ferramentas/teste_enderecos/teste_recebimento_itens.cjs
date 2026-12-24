@@ -62,6 +62,8 @@ reiniciarEntregas();
 const ehObjeto = (r) => /pgrst\.object/.test(String(r?.headers?.()?.accept || ''));
 const idsDaUrl = (url, campo) => { const m = new RegExp(campo + '=in\\.\\(([^)]*)\\)').exec(url); if (m) return m[1].split(',').map(s => s.replace(/"/g, '')); const e = new RegExp(campo + '=eq\\.([^&]+)').exec(url); return e ? [e[1]] : null; };
 const simular = (url, r) => {
+  if (/\/rest\/v1\/cadastro_itens\?select=id%2Cnome|\/rest\/v1\/cadastro_itens\?select=id,nome/.test(url)) { const ids = idsDaUrl(url, 'id') || []; return { body: ids.filter(i => UNIDADES[i]).map(i => ({ id: i, nome: 'ZZ ITEM ' + i.slice(-3), unidade: UNIDADES[i], controla_estoque: true, compra_multiplo: 100 })) }; }
+  if (/\/rest\/v1\/compras_entradas_estoque\?/.test(url)) return { body: [] };
   if (/\/rest\/v1\/pcp_pedidos_compra\?/.test(url)) {
     const ids = idsDaUrl(url, 'id');
     if (ids) { const achados = PEDIDOS.filter(p => ids.includes(p.id)); if (!achados.length && !/cccccccc/.test(url)) return null; return { body: ehObjeto(r) ? (achados[0] || null) : achados }; }
@@ -124,6 +126,7 @@ async function digitarItem(page, nome, valor) {
 }
 async function digitarNf(page, nf) { const c = await page.$('.modal-box input[placeholder="Ex: 004821"]'); await c.click({ clickCount: 3 }); await c.type(nf); }
 const chipAtivo = (page) => page.evaluate(() => [...document.querySelectorAll('.modal-box .acn-chips button')].find(b => b.getAttribute('aria-pressed') === 'true')?.innerText.trim());
+const responderSemItem = async (page) => { await page.evaluate(() => [...document.querySelectorAll('.modal-box .acn-rec-est')].filter(b => b.querySelector('input[placeholder="Qual item do cadastro é este?"]')).forEach(b => [...b.querySelectorAll('button')].find(x => x.innerText.trim() === 'Não é de estoque')?.click())); await espera(300); };
 const clicarNaJanela = (page, texto) => page.evaluate((t) => { const b = [...document.querySelectorAll('.modal-box button')].find(x => x.innerText.replace(/\s+/g, ' ').trim() === t); if (b) b.click(); return !!b; }, texto);
 const esperarGravacao = (gravacoes, tabela, metodo) => new Promise((ok) => { const ini = Date.now(); const v = () => (corpos(gravacoes, tabela, metodo).length || Date.now() - ini > 20000) ? ok() : setTimeout(v, 200); v(); });
 
@@ -178,6 +181,7 @@ const esperarGravacao = (gravacoes, tabela, metodo) => new Promise((ok) => { con
     await foto(page, 'r3-divergencia');
     await digitarNf(page, '900');
     await page.type('.modal-box textarea', 'caixa amassada');
+    await responderSemItem(page);
     await clicarNaJanela(page, 'Registrar Divergência');
     await esperarGravacao(gravacoes, 'pcp_pedidos_compra_historico', 'POST');
     await espera(1500);
@@ -206,6 +210,7 @@ const esperarGravacao = (gravacoes, tabela, metodo) => new Promise((ok) => { con
     await espera(400);
     confere('R4: "Voltar ao comprado" repõe as quantidades e desmarca a divergência', (await linhasDaConferencia(page))[1].valor === '5' && await chipAtivo(page) === 'Confere com o pedido');
     await digitarNf(page, '901');
+    await responderSemItem(page);
     await clicarNaJanela(page, 'Confirmar Recebimento');
     await esperarGravacao(gravacoes, 'pcp_pedidos_compra_historico', 'POST');
     await espera(1500);
@@ -228,6 +233,7 @@ const esperarGravacao = (gravacoes, tabela, metodo) => new Promise((ok) => { con
     confere('R5: com "Confere" à mão e item diferente, a faixa vermelha avisa', /A quantidade não bate com o comprado em 1 item: ZZ PARAFUSO M6: chegaram 10 de 12 un \(faltam 2\)/.test(faixa5), faixa5);
     confere('R5: a escolha à mão fica (a janela não volta sozinha para divergência)', await chipAtivo(page) === 'Confere com o pedido');
     await digitarNf(page, '902');
+    await responderSemItem(page);
     await clicarNaJanela(page, 'Confirmar Recebimento');
     await page.waitForSelector('.acn-dialogo', { timeout: 10000 }).catch(() => {});
     const pergunta = await textoDe(page, '.acn-dialogo');
@@ -241,6 +247,7 @@ const esperarGravacao = (gravacoes, tabela, metodo) => new Promise((ok) => { con
     await limparAlertas(page);
     await digitarItem(page, 'ZZ CABO PP 2X1', '');
     confere('R6: o item vazio pede a quantidade', (await linhasDaConferencia(page))[1].situacao === 'Informe (0 se não chegou)');
+    await responderSemItem(page);
     await clicarNaJanela(page, 'Confirmar Recebimento');
     await espera(900);
     const al6 = await lerAlertas(page);
@@ -256,6 +263,28 @@ const esperarGravacao = (gravacoes, tabela, metodo) => new Promise((ok) => { con
       && await page.evaluate(() => [...document.querySelectorAll('.modal-box .acn-label')].some(l => l.textContent.trim() === 'Quantidade Recebida')), j7.slice(0, 900));
     await foto(page, 'r7-itens-fora');
     await clicarNaJanela(page, 'Cancelar');
+
+    // ═══ E1: a compra recebida entra no saldo (5.13): linha sem item é respondida, a unidade é convertida e o banco recebe o total ═══
+    gravacoes.length = 0;
+    await abrirFila(page);
+    await clicarNaLinha(page, 'PC-ZZ801', null, 'Receber');
+    await esperarJanelaDeReceber(page);
+    const quadro = await textoDe(page, '[data-teste="entrada-no-estoque"]');
+    confere('E1: o quadro mostra o item do cadastro de cada linha e pede o da linha digitada', /ZZ ITEM 305/.test(quadro) && /ZZ CABO PP 2X1/.test(quadro), quadro);
+    await digitarNf(page, '950');
+    await clicarNaJanela(page, 'Confirmar Recebimento');
+    await espera(800);
+    confere('E1: sem dizer o item do cabo, não grava', !deDado(gravacoes).length && (await lerAlertas(page)).some(t => /escolha o item do cadastro/.test(t)), JSON.stringify(await lerAlertas(page)));
+    await limparAlertas(page);
+    await responderSemItem(page);
+    await page.evaluate(() => [...document.querySelectorAll('.modal-box .acn-rec-est button')].find(b => b.innerText.trim() === 'Embalagem de 100')?.click());
+    await espera(300);
+    confere('E1: a conta da unidade aparece', /entram 1200 un/.test(await textoDe(page, '[data-teste="entrada-no-estoque"]')), await textoDe(page, '[data-teste="entrada-no-estoque"]'));
+    await foto(page, 'e1-entrada');
+    await clicarNaJanela(page, 'Confirmar Recebimento');
+    await new Promise((ok) => { const ini = Date.now(); const v = () => (gravacoes.some(g => /rpc\/estoque_receber_compra/.test(g.url)) || Date.now() - ini > 20000) ? ok() : setTimeout(v, 200); v(); });
+    const rpc = JSON.parse(gravacoes.find(g => /rpc\/estoque_receber_compra/.test(g.url))?.corpo || '{}');
+    confere('E1: o banco recebe o total e o fator de cada linha', rpc.p_pedido === PID_A && rpc.p_parte === '' && JSON.stringify(rpc.p_linhas?.map(l => [l.indice, !!l.item_id, l.total_compra, l.fator])) === JSON.stringify([[0, true, 12, 100], [1, false, 5, 1], [2, true, 2, 1]]), JSON.stringify(rpc));
 
     confere('nenhum erro de página', !falhasDePagina.length && !consoleErros.some(e => /TypeError|ReferenceError|is not a function|Warning: Each child/.test(e)), [...falhasDePagina, ...consoleErros].slice(0, 3).join(' | '));
     await browser.close();

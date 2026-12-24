@@ -9,7 +9,7 @@
 // Leitura que falha (banco fora do ar) diz isso, e não "não encontrei": a OP pode existir.
 import { useEffect, useState } from 'react';
 import { bancoOp as supabase } from './banco';
-import { OplDetalheModal } from './AcnTabShared';
+import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
 import { anexarValoresDaOp } from './OpValores';
 import { aoMudarEndereco } from './EnderecoDoNavegador';
 import { ehCodigoInterno, normalizarChave } from './Rotas';
@@ -17,6 +17,9 @@ import { chaveDaOpNoEndereco, informarTelaDeBaixo, janelaDaOpEstaAberta, tirarEn
 import type { UsuarioLogado } from './UsuarioLogado';
 import './endereco.css';
 import type { Opl } from './OpTipo';
+
+// a janela da OP puxa as peças das telas de OP: só é baixada quando alguém abre uma (23/12/2026)
+const OplDetalheModal = telaSobDemanda(() => import('./AcnTabShared'), (m) => m.OplDetalheModal);
 
 /** Lê a OP pela chave do endereço: o código interno (uuid) ou o número. Devolve `{ op, erro }`: `erro` preenchido = a leitura falhou; os dois vazios = não achou. */
 async function lerOpDoEndereco(chave: string): Promise<{ op: Opl | null; erro: string }> {
@@ -73,7 +76,7 @@ export default function OpDoEndereco({ currentUser, tela }: { currentUser: Usuar
   return (
     <>
       {carregando && chave && <div className="acn-op-endereco-carregando" role="status">Abrindo a OP {chave}…</div>}
-      {op && <OplDetalheModal opl={op} currentUser={currentUser} onClose={() => setOp((atual) => (atual === op ? null : atual))} />}
+      {op && <TelaSobDemanda><OplDetalheModal opl={op} currentUser={currentUser} onClose={() => setOp((atual) => (atual === op ? null : atual))} /></TelaSobDemanda>}
     </>
   );
 }

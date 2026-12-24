@@ -97,7 +97,7 @@ Na OP de adaptação na matriz que ainda espera o início, a linha mostra quando
 ### Pausar, retomar e concluir
 
 - **Pausar** e **Retomar** (no **⋯**) controlam o cronômetro. Ele pausa sozinho fora do expediente.
-- **Concluir** só aparece com a OP **pausada**: confere as pendências de fabricação e compra e, estando tudo certo, **a OP segue para a etapa seguinte** (sem Controle de Qualidade desde 16/12/2026).
+- **Concluir** só aparece com a OP **pausada**: pergunta se é isso mesmo, confere as pendências de fabricação e compra e, estando tudo certo, **a OP segue para a etapa seguinte** (sem Controle de Qualidade desde 16/12/2026).
 
 > **Atenção:** a OP **não conclui** enquanto houver pendência de fabricação ou compra aberta. O sistema diz qual.
 

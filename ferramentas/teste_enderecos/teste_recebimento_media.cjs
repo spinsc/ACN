@@ -7,7 +7,7 @@
 // e os comprovantes são INVENTADOS, o resto vem do banco real só para leitura.
 // Rodar com o servidor de desenvolvimento DESTA pasta de pé:  BASE=http://localhost:5173/ACN/ NODE_PATH=<node_modules com puppeteer-core> node teste_recebimento_media.cjs
 // (a cena M7 espera um minuto de propósito: `PULAR_M7=1` a deixa de fora)
-const { abrir, espera, esperarSistema, lerAlertas, limparAlertas, BASE } = require('./lib_enderecos.cjs');
+const { responderEntradaNoEstoque, abrir, espera, esperarSistema, lerAlertas, limparAlertas, BASE } = require('./lib_enderecos.cjs');
 const path = require('path');
 const FOTOS = process.env.FOTOS || '';
 let falhas = 0, total = 0;
@@ -216,12 +216,14 @@ const recebidos = (page) => page.evaluate(() => [...document.querySelectorAll('[
     await page.evaluate((d) => { const c = document.querySelector('.modal-box input[type="date"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(c, d); c.dispatchEvent(new Event('input', { bubbles: true })); }, ONTEM);
     await espera(300);
     await foto(page, 'm3-sequencia-1');
+    await responderEntradaNoEstoque(page);
     await clicarNaJanela(page, 'Confirmar Recebimento');
     await esperarGravacao(gravacoes, 'logistica_manifestos', 'POST', 1);
     await page.waitForFunction(() => document.querySelector('[data-faixa-sequencia]')?.getAttribute('data-faixa-sequencia') === '2/2', { timeout: 30000 }).catch(() => {});
     await esperarJanelaDeReceber(page);
     confere('M3: a segunda janela abre sozinha, é a do PC-ZZA04 e diz "2 de 2" com o que já foi recebido', /Receber Pedido — PC-ZZA04/.test(await textoDe(page, '.modal-box')) && /Já recebidos nesta sequência: PC-ZZA02/.test(await textoDe(page, '[data-faixa-sequencia]')), await textoDe(page, '.modal-box'));
     confere('M3: a NF e o dia do pedido anterior já vêm preenchidos', await valorDaNf(page) === '7777' && await valorDoDia(page) === ONTEM, JSON.stringify([await valorDaNf(page), await valorDoDia(page)]));
+    await responderEntradaNoEstoque(page);
     await clicarNaJanela(page, 'Confirmar Recebimento');
     await esperarGravacao(gravacoes, 'logistica_manifestos', 'POST', 2);
     await page.waitForFunction(() => !document.querySelector('[data-faixa-sequencia]'), { timeout: 30000 }).catch(() => {});

@@ -275,7 +275,9 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   const addObsAcompanhamento = async () => {
     if (!novaObsAcomp.trim()) return;
     const os = modalObsAcomp!;
-    const logs = Array.isArray(os.logs_acompanhamento_eng) ? [...os.logs_acompanhamento_eng] : [];
+    const { data: atual, error: erroLer } = await supabase.from('sac_ordens_servico').select('logs_acompanhamento_eng').eq('id', os.id).single();
+    if (erroLer) { alert('Não foi possível salvar a observação: ' + erroLer.message); return; }
+    const logs = Array.isArray(atual.logs_acompanhamento_eng) ? [...atual.logs_acompanhamento_eng] : [];
     logs.push({ texto: novaObsAcomp, usuario: currentUser?.nome || currentUser?.email, hora: new Date().toISOString() });
     const { error } = await supabase.from('sac_ordens_servico').update({ logs_acompanhamento_eng: logs }).eq('id', os.id);
     if (error) { alert('Não foi possível salvar a observação: ' + error.message); return; }   // 7.51: seguia como se tivesse salvo
@@ -325,7 +327,9 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   const addObs = async () => {
     if (!novaObs.trim()) return;
     const opl = modalObs!;
-    const logs = opl.logs_engenharia || [];
+    const { data: atual, error: erroLer } = await supabase.from('oples').select('logs_engenharia').eq('id', opl.id).single();
+    if (erroLer) { alert('Não foi possível salvar a observação: ' + erroLer.message); return; }
+    const logs = Array.isArray(atual.logs_engenharia) ? [...atual.logs_engenharia] : [];
     logs.push({ texto: novaObs, usuario: currentUser?.nome, hora: new Date().toISOString() });
     const { error } = await supabase.from('oples').update({ logs_engenharia: logs }).eq('id', opl.id);
     if (error) { alert('Não foi possível salvar a observação: ' + error.message); return; }   // 7.51
@@ -775,8 +779,8 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
                             {emAndamento && (
                               <>
                                 <BotaoPausar pausado={o.pausado}
-                                  onPausar={()=>pausarOpl(supabase,o).then(() => fetchAll())}
-                                  onRetomar={()=>retomarOpl(supabase,o).then(() => fetchAll())} />
+                                  onPausar={()=>pausarOpl(supabase,o).then((r) => { if (r) alert(r); fetchAll(); })}
+                                  onRetomar={()=>retomarOpl(supabase,o).then((r) => { if (r) alert(r); fetchAll(); })} />
                                 <Botao variante="primario" pequeno onClick={()=>abrirLiberarBom(o)}>
                                   LIBERAR BOM
                                 </Botao>

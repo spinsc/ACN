@@ -111,3 +111,9 @@ body.dark .acn-rec-serie-aviso { color: #f3c178; }   /* o âmbar do modo escuro 
   html body .acn-main .acn-rec-patio table td strong { white-space: nowrap; }   /* o número da OP ou da OS e a placa não se partem */
   html body .acn-rec-patio table td .acn-b.acn-b-p:not(#acn) { white-space: normal; height: auto; min-height: 36px; max-width: 112px; line-height: 1.25; text-align: left; }
 }
+
+/* 5.13: entrada no estoque pelo recebimento */
+.acn-rec-est { border: 1px solid var(--acn-line, #dee4ea); border-radius: 8px; padding: 8px 10px; margin-bottom: 8px; display: grid; gap: 6px; grid-template-columns: minmax(0, 1fr); }
+.acn-rec-est-conta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-weight: 500; }
+.acn-rec-est-conta input { width: 90px; min-width: 0; }
+.acn-rec-est-acoes { display: flex; flex-wrap: wrap; gap: 6px; }

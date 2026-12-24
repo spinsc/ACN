@@ -443,69 +443,6 @@ export function textoDaVarredura(r: { erro?: string; olhados?: number; abaixo?: 
   return linhas.join('\n');
 }
 
-/**
- * Credita o estoque quando a compra chega.
- *
- * Entra a quantidade REALMENTE recebida, não a pedida: a requisição automática
- * pode ter pedido 100 e o Compras ter sido autorizado a comprar 50, ou ter
- * comprado 200 por causa do lote do fornecedor. Quem manda é o que desceu do
- * caminhão (regra do usuário em 24/09/2026).
- *
- * Só vale para requisição de reposição (vinculo_tipo 'estoque'), porque é ela
- * que sabe a qual item pertence. Compra de OP ou geral não credita nada — a
- * lista dela é texto livre e adivinhar o item seria pior que não creditar.
- *
- * Se mesmo com a entrada o saldo continuar no mínimo (comprou 50 dos 100 que
- * faltavam), a própria movimentação abre uma requisição nova — que é o certo.
- */
-export async function creditarCompraRecebida({ pedido, quantidade, currentUser }: { pedido: PedidoCompra; quantidade: Qtd; currentUser?: UsuarioLogado | null }) {
-  const tipoVinc = pedido?.vinculo_tipo;
-  const ehEstoque = ['estoque', 'estoque_bruto', 'estoque_acabamento'].includes(String(tipoVinc));
-  if (!ehEstoque || !pedido?.vinculo_id) return { naoSeAplica: true };
-  const qtd = num(quantidade);
-  if (qtd <= 0) return { naoSeAplica: true, motivo: 'Sem quantidade recebida.' };
-
-  const base = {
-    motivo: MOTIVO.COMPRA_RECEBIDA,
-    observacoes: `Recebimento do pedido ${pedido.numero_pedido || pedido.numero_oc || '—'}`
-      + (num(pedido.quantidade) !== qtd ? ` — pedido de ${fmtQtd(pedido.quantidade)}, recebido ${fmtQtd(qtd)}.` : ''),
-    vinculo: { tipo: 'compra', id: pedido.id, descricao: pedido.numero_pedido || pedido.numero_oc || 'Pedido de compra' },
-    currentUser,
-  };
-
-  // CORTE E DOBRA: a peça bruta chega e entra no estoque inacabado. Ainda não
-  // serve para a produção — falta o acabamento.
-  if (tipoVinc === 'estoque_bruto') {
-    return await movimentarEstoque({ itemId: pedido.vinculo_id, tipo: 'entrada', quantidade: qtd,
-      estado: 'inacabado', ...base });
-  }
-
-  // ACABAMENTO: a peça é a MESMA, só mudou de estado. Sai do inacabado e entra
-  // no acabado — se só entrasse, a peça existiria duas vezes no estoque.
-  if (tipoVinc === 'estoque_acabamento') {
-    const saida = await movimentarEstoque({ itemId: pedido.vinculo_id, tipo: 'saida', quantidade: qtd,
-      estado: 'inacabado', ...base,
-      observacoes: base.observacoes + ' Peça bruta que foi para o acabamento.' });
-    if (saida?.erro) return saida;
-    const entrada = await movimentarEstoque({ itemId: pedido.vinculo_id, tipo: 'entrada', quantidade: qtd,
-      estado: 'acabado', ...base,
-      observacoes: base.observacoes + ' Voltou pronta para uso.' });
-    // 7.x (15/10/2026): se a entrada falhava depois da saída, a peça sumia do estoque (saiu da bruta e não entrou na pronta) e o aviso nem dizia isso;
-    // uma nova tentativa ainda tiraria a bruta de novo. Agora a saída é desfeita com um estorno registrado no extrato.
-    if (entrada?.erro) {
-      const volta = await movimentarEstoque({ itemId: pedido.vinculo_id, tipo: 'entrada', quantidade: qtd,
-        estado: 'inacabado', ...base, motivo: MOTIVO.AJUSTE,
-        observacoes: base.observacoes + ' Estorno automático: a entrada da peça pronta falhou depois da saída da peça bruta.' });
-      return { erro: (/[.!?]$/.test(entrada.erro) ? entrada.erro : entrada.erro + '.') + (volta?.erro
-        ? ` ATENÇÃO: a peça bruta já tinha saído do estoque e NÃO voltou (${volta.erro}) — confira o saldo sem acabamento e acerte pelo painel de estoque.`
-        : ' A saída da peça bruta foi desfeita: nada mudou no estoque.') };
-    }
-    return { ...entrada, inacabado_depois: saida?.saldo_depois };
-  }
-
-  return await movimentarEstoque({ itemId: pedido.vinculo_id, tipo: 'entrada', quantidade: qtd, ...base });
-}
-
 // ─────────────────────────────────────────────────────────────────────────────
 // RESERVA — material da prateleira que já tem dono
 //
@@ -900,6 +837,14 @@ export async function movimentarEstoque({
     await conferirReposicaoDoMovimento(r, String(itemId), leitura, currentUser);
   }
   return r;
+}
+
+/** Depois de movimentos feitos por uma função do banco (o recebimento de compra), confere o mínimo de cada item e pede a reposição. */
+// livre-ok: o retorno da função estoque_movimentar, o mesmo que a conferência de um movimento recebe
+export async function conferirReposicaoDosMovimentos(movimentos: { itemId: string; movimento: Livre }[], currentUser?: UsuarioLogado | null) {
+  if (!movimentos.length) return;
+  const leitura = await lerParaReposicao(movimentos.map((m) => m.itemId));
+  for (const m of movimentos) await conferirReposicaoDoMovimento(m.movimento, m.itemId, leitura, currentUser);
 }
 
 /** O que a conta de reposição precisa de cada item: o reservado e o cadastro. Lido de uma vez para vários itens (a baixa do kit move até ~19 por OP). */

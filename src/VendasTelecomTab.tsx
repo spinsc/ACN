@@ -236,12 +236,13 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
     ];
   };
 
-  const Cartao = ({ c }: { c: CardCrm }) => {
+  // função, não componente: declarado aqui dentro, um componente era recriado a cada atualização e fechava o menu aberto
+  const cartao = (c: CardCrm) => {
     const tipo = tipoDe(c);
     const atrasado = contatoAtrasado(c, hoje, tipo);
     const parado = cardParado(c, hoje, tipo);
     return (
-      <div className="acn-vtel-card" data-teste="vtel-card" onClick={() => setJanela({ card: c })} role="button" tabIndex={0}
+      <div key={c.id} className="acn-vtel-card" data-teste="vtel-card" onClick={() => setJanela({ card: c })} role="button" tabIndex={0}
         onKeyDown={e => { if (e.key === 'Enter') setJanela({ card: c }); }}>
         <div className="acn-vtel-card-topo">
           <span className="acn-vtel-card-nome">{c.orgao || '—'}</span>
@@ -303,7 +304,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
               <section key={col.id} className="acn-vtel-col" data-coluna={col.id}>
                 <header className="acn-vtel-col-cab" title={col.ajuda}><span>{col.rotulo}</span><em>{lista.length}</em></header>
                 <div className="acn-vtel-col-corpo">
-                  {lista.length === 0 ? <div className="acn-vtel-col-vazia">Nenhum</div> : lista.map(c => <Cartao key={c.id} c={c} />)}
+                  {lista.length === 0 ? <div className="acn-vtel-col-vazia">Nenhum</div> : lista.map(cartao)}
                 </div>
               </section>
             );

@@ -365,8 +365,9 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
         data_retorno: new Date().toISOString(),
         assinatura_retorno_url: sigRetUrl,
       };
-      const { error } = await supabase.from('vistorias_patio').update(novoRow).eq('id', v.id);
+      const { data: gravadas, error } = await supabase.from('vistorias_patio').update(novoRow).eq('id', v.id).neq('status', 'Retornou').select('id');
       if (error) { alert('Não foi possível registrar o retorno: ' + error.message); return; }
+      if (!gravadas?.length) { alert('Não foi possível registrar o retorno: outra pessoa já o registrou. Nada foi trocado.'); setModalRetorno(null); fetchAll(); return; }
       logChange({ module: 'vistorias', entityType: 'vistorias_patio', entityId: v.id, changeType: 'UPDATE',
         oldRow: v, newRow: { ...v, ...novoRow }, user: currentUser });
       setModalRetorno(null); setSigRet(null); setRetornoForm({km_retorno:'',obs_retorno:'',responsavel_recebimento:''}); fetchAll();

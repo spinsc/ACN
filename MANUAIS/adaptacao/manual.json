@@ -6,6 +6,7 @@
   "ordem": 4,
   "atualizadoEm": "2026-12-23",
   "mudancas": [
+    { "data": "2026-12-23", "texto": "Concluir a produção de uma OP agora pergunta antes de gravar." },
     { "data": "2026-12-23", "texto": "Devolver ao PCP: nas categorias que falam de item (quantidade, item faltando ou a mais, chicote, peça não instala) a janela pergunta, sem obrigar, Quais itens? (os da lista da OP ou, para o que faltava, o cadastro); os itens vão ao lado do motivo e alimentam o relatório BOM certa do PCP. Sem foto nova." },
     { "data": "2026-12-16", "texto": "Os seriais informados pelo Almoxarifado passaram a aparecer na janela da OP e na janela Iniciar produção (não nas linhas da tabela nem nos cartões). Sem foto nova." },
     { "data": "2026-12-16", "texto": "O Controle de Qualidade saiu do fluxo: Concluir leva a OP direto à etapa seguinte (Comercial, embalagem ou Fiscal), sem volta pela Adaptação; o retrabalho deixou de existir. O botão em lote virou Concluir em lote. Fotos refeitas." },

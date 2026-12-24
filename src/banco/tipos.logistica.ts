@@ -2627,6 +2627,68 @@ export type Database = {
           },
         ]
       }
+      compras_entradas_estoque: {
+        Row: {
+          criado_em: string
+          criado_por_nome: string | null
+          fator: number
+          id: number
+          indice: number
+          item_id: string | null
+          parte: string
+          pedido_id: string
+          quantidade: number
+          total_compra: number
+        }
+        ComputedFields: never
+        Insert: {
+          criado_em?: string
+          criado_por_nome?: string | null
+          fator?: number
+          id?: never
+          indice: number
+          item_id?: string | null
+          parte?: string
+          pedido_id: string
+          quantidade: number
+          total_compra: number
+        }
+        Update: {
+          criado_em?: string
+          criado_por_nome?: string | null
+          fator?: number
+          id?: never
+          indice?: number
+          item_id?: string | null
+          parte?: string
+          pedido_id?: string
+          quantidade?: number
+          total_compra?: number
+        }
+        Relationships: [
+          {
+            foreignKeyName: "compras_entradas_estoque_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "cadastro_itens"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "compras_entradas_estoque_item_id_fkey"
+            columns: ["item_id"]
+            isOneToOne: false
+            referencedRelation: "vw_estoque_disponivel"
+            referencedColumns: ["item_id"]
+          },
+          {
+            foreignKeyName: "compras_entradas_estoque_pedido_id_fkey"
+            columns: ["pedido_id"]
+            isOneToOne: false
+            referencedRelation: "pcp_pedidos_compra"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       licitacoes_basico: {
@@ -2723,6 +2785,16 @@ export type Database = {
       }
       op_saida_conjunta_embalada: { Args: { p_op: string }; Returns: Json }
       op_saida_conjunta_registrar: { Args: { p_grupo: string }; Returns: Json }
+      estoque_receber_compra: {
+        Args: {
+          p_criado_por?: string
+          p_criado_por_nome?: string
+          p_linhas: Json
+          p_parte: string
+          p_pedido: string
+        }
+        Returns: Json
+      }
     }
     Enums: {
       [_ in never]: never

@@ -5,6 +5,17 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Publicado em 23/12, com o OK do Matheus** (conferir o deploy com `gh run list --branch main --limit 2`), trabalho autônomo sobre o plano da análise dos especialistas; **ninguém usou com dado real**:
+
+- **Almoxarifado 5.13, a compra recebida entra no saldo** (`6ed19476`, `77360ed2`): quadro "Entrada no estoque" na janela de receber. **Banco já aplicado** (função `estoque_receber_compra`, tabela `compras_entradas_estoque`). Ensaios no banco desfeitos (7 de 7 e 4 de 4), revisão cruzada com 8 achados corrigidos, testes de recebimento 48, 59, 41, 24, 17 e 11 de tela.
+- **Erros escondidos** (`5e7fb84b`): RH avisa quando não grava; comentários não se apagam; vistoria não retorna duas vezes; pausa só vale se a OP não mudou; três leituras passam de 1.000 linhas. Sem teste de tela próprio.
+- **Abertura mais leve** (`ac8e90f0`): pacote de 1.274 KB para 711 KB; menu das Vendas do Telecom; `CONTEXTO_PROJETO.md` reescrito.
+- **Entrada** (`02d5b37c`): um recado só para e-mail desconhecido e senha errada.
+- **Adaptação** (`65619cc6`): pergunta antes de concluir; avisos de CQ fora; manuais atualizados.
+- **Protótipo da identidade visual** (`2699985f`): `ferramentas/prototipos/identidade_visual.html`; nada muda no sistema.
+
+**Publicado em 23/12, com o OK do Matheus: correções da revisão de segurança e de gravação** (`a13b73c8` e o commit seguinte; **sem mudança no banco**; conferir o deploy com `gh run list --branch main --limit 2`): textos digitados não viram código (folhas de impressão, proposta, e-mails, portal do veículo, textos formatados); agendamento, BOM, etapa da OS e entrega só valem se o registro não mudou; o card do CRM salva só o que mudou; `index1.html` (com senha) removido. 507 testes de regra e build verdes; **telas logadas não testadas com dado real**. **Pendente do Matheus:** trocar a senha que estava no `index1.html` (ela segue no histórico público). Fora desta leva, da mesma análise: compra ligada a OP não entra no saldo (resolver antes da contagem de 2027); contas a receber; CSP.
+
 **Publicado em 23/12, com o OK do Matheus, pelo push que leva este commit** (ramo `claude/analise-pcp-db51d9` para a `main`; conferir em `gh run list` se o Deploy e a Verificação ficaram verdes). **Banco: só a função `op_pendencia_marcar` foi aplicada (antes do código)**; o resto é tela, Menções e testes. Foi feito o que restava do `PLANO_PCP.md` que dependia só de código:
 
 - **PCP 5.5** (`867a1e4f`): selo âmbar **"Terceiro sem pedido"** na triagem do PCP e faixa no Dossiê da OP; só avisa, não trava (decisão do Matheus de 16/12); o serviço cancelado não conta como pedido; leitura recusada nunca vira "sem pedido".
@@ -36,6 +47,9 @@ Provas: `npm run conferir` (621 testes de regra) e `npx vite build` verdes na un
 - **Escolhas minhas a confirmar (estão no `PLANO_PCP.md` e no `CLAUDE.md`):** 5.5 em **âmbar** (41 das 53 OPs nessa situação estavam em "Em Espera PCP"); D12: "é do PCP" = perfil com PCP no nome, aviso ao perfil Engenharia (sem ninguém, a quem tem a aba), espera de 45 s; 0.6: quem marcou primeiro vale; 6.4: semana de segunda a domingo, semana em curso fora da média, unidades = a quantidade da OP.
 - **Não feito, de propósito:** 5.4 (função de liberar do banco: só se a medição pedir, 2027), 6.5 (prazo de referência para o Comercial: só se pedirem, depois da 6.2), capacidade da 6.4 (precisa de BOX e equipes declarados pela Produção), `liberarOps` único e a divisão do resto do `PCPTab` (7.3: as seis liberações diferem no que acontece em volta), `StatusDaOp.ts` e a chave da linha da BOM (7.2). Também dependem do Matheus: a causa por categoria das devoluções, a amostra da "BOM dobrada" e o checklist de saída (CQ).
 - **Teste vizinho:** `teste_pcp_liberar.cjs` passou a usar data relativa (a fixa envelheceu); o resto da suíte do PCP está certo.
+- **5.13 (publicado em 23/12):** receber um pedido de verdade e conferir o saldo. Decidir: avaria junto com diferença de quantidade hoje entra o contado.
+- **Protótipo da identidade visual** (`ferramentas/prototipos/identidade_visual.html`): aprovar ou ajustar antes de aplicar.
+- **Entrada:** a mensagem unificada é só na tela; o banco ainda devolve códigos diferentes.
 - **Revisão de segurança publicada (`928deb49`):** trocar a senha que estava no `index1.html` (segue no histórico público); telas logadas não foram testadas com dado real.
 
 **Do Matheus, de outras frentes (continuam valendo):**
@@ -64,7 +78,7 @@ Provas: `npm run conferir` (621 testes de regra) e `npx vite build` verdes na un
 
 - **Banco (23/12, PCP 0.6): aplicada a migração `pcp_pendencia_marcar`** (função `op_pendencia_marcar`, security definer, só quem entrou executa; nenhuma tabela, nenhuma OP mexida). `npm run tipos-banco` rodado (só `tipos.op.ts` mudou de conteúdo; as outras fatias aparecem alteradas só pela quebra de linha e foram desfeitas). **O código que a usa foi publicado em 23/12**; quem tiver a aba aberta de antes segue gravando do jeito antigo até atualizar a página. Desfazer: `supabase/sql/pcp_pendencia_marcar_reverter.sql`, **só depois de voltar o código**.
 - **Banco (23/12, PCP 5.5, D12, 6.4, 7.x):** nada mudou; só leem o que o PCP já lia e a D12 grava em `mencoes` (como o aviso do pedido de desenvolvimento).
-- **Deploy:** o último na `main` (`928deb49`, 16:16Z) ficou verde. **Outras sessões publicam em paralelo** (já aconteceu hoje, quatro commits): antes do push, `git fetch` e juntar; outro push cancela o deploy em andamento e leva os meus commits junto.
+- **Deploy:** em 23/12 a `main` andou várias vezes (esta sessão publicou até `cf12c70d`; outra publicou depois, até `afb7360d`); conferir `gh run list`. **Outras sessões publicam em paralelo** (já aconteceu hoje, quatro commits): antes do push, `git fetch` e juntar; outro push cancela o deploy em andamento e leva os meus commits junto.
 - **Mudanças de banco ainda em vigor, desfazer só com o código de volta:** estorno e assinaturas (23/12, duas migrações, `cartoes_estorno_assinatura*_reverter.sql`), coluna `op_devolucoes.itens` (3.5), `oples.bom_estrutura` (3.4), Mercado Livre (17/12), cartões C1 e C2, veículos, sobra de OP, estoque protegido (16/12: saldo e extrato só pela função do banco), medição do PCP (`oples.pcp_*`), `op_puxar_para_o_pcp` e categorias novas em `op_devolucoes`. Cada uma tem o `_reverter.sql` ao lado em `supabase/sql/`.
 - **`apply_migration` pede confirmação e ela vence em 10 minutos:** se voltar "expired", nada foi aplicado; ler o banco antes de repetir. **`npm run tipos-banco` no Windows** marca fatias como alteradas só pela quebra de linha: `git diff --stat` e desfazer as que não mudaram de conteúdo.
 - **Prazo:** "Registrar como já pago" (Financeiro) deixa de valer em **31/12/2026**. A numeração dos títulos salta de TP-00319 para perto de TP-00345 (ensaios desfeitos gastaram números).
