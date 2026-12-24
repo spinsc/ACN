@@ -75,17 +75,11 @@ import { ChegadaDoVeiculo } from './ChegadaDoVeiculoBotao';
 import { TelaSobDemanda } from './CarregarTela';
 import { diaEmBrasilia } from './ChegadaDoVeiculo';
 import type { UsuarioLogado } from './UsuarioLogado';
+import { dividirValorEmUnidades } from './DividirValor';
+import { gravarItensVendidos } from './GravarDoComercial';
 
-// ─── Divisão de valor no desmembramento (1 OP com N veículos → N OPs) ────────
-// O resto de arredondamento (centavos) fica todo na última unidade, pra soma
-// das partes fechar exatamente com o valor original.
-export function dividirValorEmUnidades(valor: number|null|undefined, qtd: number): (number|null)[] {
-  if (valor == null || !qtd || qtd < 1) return Array(Math.max(qtd,1)).fill(valor ?? null);
-  const centavosTotal = Math.round(valor * 100);
-  const base = Math.floor(centavosTotal / qtd);
-  const resto = centavosTotal - base * qtd;
-  return Array.from({ length: qtd }, (_, i) => (base + (i === qtd - 1 ? resto : 0)) / 100);
-}
+// ─── Divisão de valor no desmembramento (1 OP com N veículos → N OPs): a conta mora em DividirValor.ts ────────
+export { dividirValorEmUnidades };
 
 // ─── Progresso da OP/OS ao longo do pipeline (Comercial → Faturado) ──────────
 // Os nomes e percentuais das etapas moraram aqui; agora vêm de EtapasOp.ts, que a faixa
@@ -841,6 +835,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
   const podeEditarVendido = podeEditarTudo || (opl?.status_bom !== 'BOM Liberado'
     && (perfilComercial || (!!usuario?.nome && usuario.nome === opl?.responsavel_comercial)));
   const [editandoVendido, setEditandoVendido] = useState<ItemDemanda[] | null>(null);
+  const itensLidosRef = useRef<unknown>([]);   // a lista de quando a edição começou: 0.7 (PLANO_COMERCIAL), só grava se ninguém a mudou
   // 7.x (15/10/2026): a alteração já foi gravada; se o registro dela no histórico falhar, a pessoa precisa saber (antes ficava sem rastro e sem aviso)
   const registrarNoHistorico = async (registro: BancoOp['public']['Tables']['logs_movimentacao_opl']['Insert']) => {
     const { error } = await supabase.from('logs_movimentacao_opl').insert([registro]);
@@ -853,8 +848,8 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
     if (!itens.length) { alert('A OP precisa de pelo menos 1 item vendido.'); return; }
     const noLote = escopoVendido === 'lote' && qtdLote > 1;
     if (noLote && !await confirmar(`Aplicar estes itens vendidos nas ${qtdLote} unidades do lote?\n\n${itens.map((v) => `• ${v.quantidade}× ${v.nome}`).join('\n')}\n\nCada unidade fica com esta lista (por carro). Unidade já faturada ou cancelada não é mexida.`)) return;
-    const { error } = await supabase.from('oples').update({ itens_vendidos: itens }).eq('id', opl.id);
-    if (error) { alert('Não foi possível salvar: ' + error.message); return; }
+    const { erro } = await gravarItensVendidos(String(opl.id), itensLidosRef.current, itens);
+    if (erro) { alert(`Não foi possível salvar: ${erro}`); return; }
     await registrarNoHistorico({
       opl_id: opl.id, numero_opl: opl.opl, setor: usuario?.perfil || 'Comercial',
       // a marca de quem separa (Telecom, T2, 22/10/2026) entra no texto: mudar o setor muda quem separa a linha, e isso tem que ficar no histórico
@@ -949,11 +944,10 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
   }, [opl?.id, opl?.opl]);
 
   // ── Liberar OP para o Fiscal emitir NF ──────────────────────────────────
-  // Os números de série agora são informados pelo Almoxarifado no kiting
-  // (antes de liberar para o PCP), não mais aqui — o Comercial só confirma
-  // a liberação e dispara o email automático ao Fiscal com os dados da OP/OS.
+  // Os números de série agora são informados pelo Almoxarifado no kiting (antes de liberar para o PCP), não mais aqui. O e-mail automático ao Fiscal sai da própria janela
+  // de liberação (LiberarFiscalModal.tsx), para valer também na lista, no lote e no reenvio (PLANO_COMERCIAL 0.6, 24/12/2026).
   const confirmarLiberarParaFiscal = () => setConferindoFiscal(true);
-  // Depois que a conferência liberou: relê a OP e o histórico e manda o e-mail automático ao Fiscal (como sempre foi)
+  // Depois que a conferência liberou: relê a OP e o histórico
   const depoisDeLiberarAoFiscal = async () => {
     if (liberandoRef.current) return;
     liberandoRef.current = true;
@@ -963,41 +957,8 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
       const comValor = (await anexarValoresDaOp(lida)).op;
       setOpl(comValor);
       recarregarLogs();
-      await enviarEmailAoFiscal(comValor);
     } finally { liberandoRef.current = false; }
   };
-  const enviarEmailAoFiscal = async (opl: Opl) => {
-    // Email automático ao Fiscal — não bloqueia a liberação se falhar
-    try {
-      const { data: cfgRows } = await supabase.from('configuracoes_sistema')
-        .select('valor').eq('chave', 'email_fiscal_destino').maybeSingle();
-      const destino = cfgRows?.valor || 'fiscal@acn.com.br';
-      const fmtDtBr = (d: unknown) => d ? new Date(d + 'T00:00:00').toLocaleDateString('pt-BR') : '—';
-      const html = `
-        <h2>OP/OS liberada para emissão de NF</h2>
-        <table cellpadding="6" style="border-collapse:collapse">
-          <tr><td><strong>Número OP/OS</strong></td><td>${escHtml(opl.opl)}</td></tr>
-          <tr><td><strong>Cliente</strong></td><td>${escHtml(opl.cliente_nome || '—')}</td></tr>
-          <tr><td><strong>Data de Entrega Prevista</strong></td><td>${fmtDtBr(opl.data_prevista_entrega)}</td></tr>
-          <tr><td><strong>Números de Série</strong></td><td>${escHtml(opl.seriais_equipamentos || '—').replace(/\n/g, '<br>')}</td></tr>
-          <tr><td><strong>Valor Total</strong></td><td>${opl.valor_total != null ? `R$ ${Number(opl.valor_total).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : '—'}</td></tr>
-          <tr><td><strong>Liberado por</strong></td><td>${escHtml(currentUser?.nome || '—')}</td></tr>
-        </table>
-        <p>Esta OP/OS está pronta para emissão da Nota Fiscal.</p>`;
-      const { data, error: fnError } = await supabase.functions.invoke('send-email', {
-        body: { to: destino, subject: `OP/OS ${opl.opl} liberada para emissão de NF`, html },
-      });
-      if (fnError || data?.error) {
-        console.warn('Falha ao enviar email ao Fiscal:', fnError || data?.error);
-        avisarEmailDoFiscal(fnError?.message || data?.error);
-      }
-    } catch (e) {
-      console.warn('Falha ao enviar email ao Fiscal:', e);
-      avisarEmailDoFiscal((e as Livre)?.message || e);
-    }
-  };
-  // 7.x (15/10/2026): o e-mail não bloqueia a liberação, mas a falha dele não pode passar em branco (só ia para o console do navegador e o Fiscal nunca era avisado)
-  const avisarEmailDoFiscal = (motivo: unknown) => alert(`A OP foi liberada, mas o e-mail automático ao Fiscal não foi enviado (${String(motivo || 'sem detalhe')}). Avise o Fiscal por outro meio.`);
 
   // Só colunas do tipo date (entrada, recebimento do veículo, previsão, prazos, aceite): o dia vem do texto (R16, 05/10/2026).
   // Antes era `new Date(d)`, que mostrava o dia anterior em 95 de 95 datas conferidas com o banco.
@@ -1235,7 +1196,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
                     )}
                     {/* as respostas sobre o carro e a linha de botões: "Editar itens vendidos" e, ao lado, responder ou corrigir as respostas (07/12/2026) */}
                     <RespostasDaOp op={opl} resumo acoes={podeEditarVendido && (
-                      <Botao pequeno icone={mdiPencilOutline} onClick={() => setEditandoVendido((opl.itens_vendidos || []).length ? opl.itens_vendidos : [])}>
+                      <Botao pequeno icone={mdiPencilOutline} onClick={() => { itensLidosRef.current = opl.itens_vendidos; setEditandoVendido((opl.itens_vendidos || []).length ? opl.itens_vendidos : []); }}>
                         {(opl.itens_vendidos || []).length ? 'Editar itens vendidos' : 'Informar itens vendidos'}
                       </Botao>
                     )} />

@@ -358,6 +358,7 @@ button.acn-selo.clicavel:focus-visible { outline: 2px solid var(--acn-brand); ou
 .acn-tabela td.acn-fis-unidade { padding-left: 22px; }
 .acn-fis-selo-sub { margin-top: 3px; }
 .acn-input.acn-fis-modal-texto { width: 100%; resize: vertical; margin-bottom: 10px; }
+.acn-input.acn-fis-dev-cat { display: block; width: 100%; box-sizing: border-box; margin-bottom: 10px; }
 .acn-input.acn-fis-modal-nome { width: 100%; margin-bottom: 14px; }
 .acn-fis-modal-notas { margin-bottom: 12px; }
 .acn-fis-modal-rodape { display: flex; gap: 8px; }

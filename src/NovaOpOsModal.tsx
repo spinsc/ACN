@@ -148,7 +148,7 @@ const TIPOS_OS = [
 
 const VAZIO = {
   tipo:          'OP',   // 'OP' | 'OS'
-  empresa:       'ACN',  // 'ACN' | 'Detech'
+  empresa:       '',     // 'ACN' | 'Detech'; 0.3 (PLANO_COMERCIAL, 24/12/2026): sem resposta não vale ACN, a pessoa escolhe
 
   // ── Campos OP ────────────────────────────────────────────────────────────
   pedido_venda:           '',   // 4 dígitos — gera o número da OP automaticamente
@@ -408,8 +408,9 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
         observacoes:  crmCard.titulo || '',
         origem_venda: origemDeOportunidade(crmCard),
         // dados do card (PV): empresa, valor, fluxo e destino
-        ...(crmCard.empresa_vencedora || crmCard.faturamento_empresa
-          ? { empresa: /detech/i.test(crmCard.empresa_vencedora || crmCard.faturamento_empresa) ? 'Detech' : 'ACN' } : {}),
+        // o "Faturamento" do card nasce "ACN" sozinho: só vale como resposta a empresa vencedora, ou o faturamento marcado como Detech
+        ...(crmCard.empresa_vencedora ? { empresa: /detech/i.test(crmCard.empresa_vencedora) ? 'Detech' : 'ACN' }
+          : /detech/i.test(crmCard.faturamento_empresa || '') ? { empresa: 'Detech' } : {}),
         ...(crmCard.valor_registrado != null ? { valor_total: String(crmCard.valor_registrado).replace('.', ',') } : {}),
         ...(crmCard.fluxo_entrega ? { fluxo_entrega: crmCard.fluxo_entrega } : {}),
         ...(crmCard.destino_cidade ? { destino_cidade: crmCard.destino_cidade } : {}),
@@ -460,7 +461,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
       const yy = String(now.getFullYear()).slice(-2);
       const mm = String(now.getMonth() + 1).padStart(2,'0');
       const letra = /detech/i.test(k === 'empresa' ? v as string : next.empresa) ? 'D' : 'A';
-      next.opl = pv ? `${letra}${pv.padStart(4,'0')}.${yy}${mm}` : '';
+      next.opl = pv && (k === 'empresa' ? v : next.empresa) ? `${letra}${pv.padStart(4,'0')}.${yy}${mm}` : '';   // sem empresa não há número (A ou D depende dela)
     }
     // Ao mudar quantidade, ajusta o array veiculos
     if (k === 'quantidade') {
@@ -481,6 +482,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
 
   const executarSalvar = async () => {
     setErro('');
+    if (!form.empresa) { setErro('Escolha a empresa (ACN ou Detech).'); return; }
     if (!form.cliente_nome.trim()) { setErro('Informe o cliente.'); return; }
     // 27/11/2026: envio de material pede o CPF/CNPJ do cliente já na abertura (o Financeiro cota o frete com ele); no fluxo misto vale se algum grupo é de envio de material
     { const faltaDoc = erroDoDocumentoDoCliente(form.cliente_documento, pedeDocumentoDoCliente); if (faltaDoc) { setErro(faltaDoc); return; } }

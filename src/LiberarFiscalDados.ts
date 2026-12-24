@@ -11,8 +11,9 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import type { Database as BancoGeral } from './banco/tipos.geral';
 
 export const STATUS_DEPOIS_DA_LIBERACAO = 'Aguarda Emissao NF';
+export const STATUS_DEVOLVIDA_AO_COMERCIAL = 'Devolvida Comercial';
 
-const COLUNAS = ['id', 'opl', 'status_geral', 'fluxo_entrega', 'tipo_projeto', 'itens_vendidos', 'quantidade', 'cliente_id', 'modelo', 'veiculo', 'chassi', 'placa',
+const COLUNAS = ['id', 'opl', 'status_geral', 'obs_devolucao', 'fluxo_entrega', 'tipo_projeto', 'itens_vendidos', 'quantidade', 'cliente_id', 'modelo', 'veiculo', 'chassi', 'placa',
   'frete_responsavel', 'numero_nf', 'numero_nf_servico', 'data_emissao_nf', 'excluida_em', 'seriais_equipamentos', ...CAMPOS_DA_CONFERENCIA].join(',');
 
 export type LeituraDaConferencia = {
@@ -71,17 +72,18 @@ export async function salvarCorrecoes(op: OpDaConferencia, f: FormDaConferencia,
   return '';
 }
 
-/** Libera UMA OP ao Fiscal, só se ela ainda está na liberação comercial. `ok` = liberou; `aviso` = o erro (ou, liberada, o histórico que não gravou). */
-export async function liberarAoFiscal(op: OpDaConferencia, usuario: UsuarioLogado): Promise<{ ok: boolean; aviso: string }> {
+/** Libera UMA OP ao Fiscal, só se ela ainda está na liberação comercial (no reenvio, só se ainda está devolvida). `ok` = liberou; `aviso` = o erro (ou, liberada, o histórico que não gravou). */
+export async function liberarAoFiscal(op: OpDaConferencia, usuario: UsuarioLogado, { reenvio = false }: { reenvio?: boolean } = {}): Promise<{ ok: boolean; aviso: string }> {
   const agora = new Date().toISOString();
+  const de = reenvio ? STATUS_DEVOLVIDA_AO_COMERCIAL : STATUS_AGUARDANDO_LIBERACAO_COMERCIAL;
   const { data, error } = await supabase.from('oples').update({ status_geral: STATUS_DEPOIS_DA_LIBERACAO, data_liberacao_comercial: agora })
-    .eq('id', op.id).eq('status_geral', STATUS_AGUARDANDO_LIBERACAO_COMERCIAL).select('id');
+    .eq('id', op.id).eq('status_geral', de).select('id');
   if (error) return { ok: false, aviso: `OP ${op.opl}: ${explicarErroDoBanco(error)}` };
-  if (!data?.length) return { ok: false, aviso: `OP ${op.opl}: não está mais aguardando a liberação comercial (alguém mexeu antes).` };
+  if (!data?.length) return { ok: false, aviso: `OP ${op.opl}: ${reenvio ? 'não está mais devolvida ao Comercial' : 'não está mais aguardando a liberação comercial'} (alguém mexeu antes).` };
   const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
     opl_id: op.id, numero_opl: op.opl, setor: 'Comercial',
-    evento: 'OP liberada para emissão de NF pelo Fiscal, depois da conferência dos dados de faturamento.',
-    status_anterior: STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, status_novo: STATUS_DEPOIS_DA_LIBERACAO,
+    evento: reenvio ? 'OP reenviada para o Fiscal após correção do Comercial.' : 'OP liberada para emissão de NF pelo Fiscal, depois da conferência dos dados de faturamento.',
+    status_anterior: de, status_novo: STATUS_DEPOIS_DA_LIBERACAO,
     usuario_nome: (usuario?.nome || null) as string, data_hora: agora,
   }]);
   if (erroLog) return { ok: true, aviso: `OP ${op.opl}: liberada, mas o registro no histórico não foi gravado (${erroLog.message}).` };

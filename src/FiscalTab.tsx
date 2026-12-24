@@ -11,6 +11,8 @@ import { logChange, useUnreadMap } from './AuditSystem';
 import { Botao, Selo, Tag, MenuAcoes, Faixa } from './Interface';
 import { SeriaisDaOp } from './SeriaisDaOp';
 import { explicarErroDoBanco } from './ErroDoBanco';
+import { devolverOp } from './DevolverOp';
+import { CATEGORIAS_DO_FISCAL, erroDaDevolucao } from './Devolucao';
 import { mdiReceiptTextCheckOutline, mdiTruckCheckOutline, mdiEyeOutline, mdiUndoVariant, mdiClose, mdiAccountMultipleOutline, mdiCalendarEditOutline, mdiChevronDown, mdiChevronRight, mdiPaperclip } from '@mdi/js';
 import { EquipeDaOpModal, lerSituacaoDaEquipe, faltaApontar } from './EquipeDaOp';
 import { podeEditarEquipeDaOp } from './utils/permissoes';
@@ -95,6 +97,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
   const [busca, setBusca] = useState('');
   const [modalDevolver, setModalDevolver] = useState<Opl | null>(null);
   const [obsDevolver, setObsDevolver] = useState('');
+  const [categoriaDevolver, setCategoriaDevolver] = useState('');
   const [modalEntregue, setModalEntregue] = useState<Opl | null>(null);
   const [nomeRecebeu, setNomeRecebeu] = useState('');
   // 7.x (24/11/2026): leitura que falha não vale como "fila vazia", nem como "lote completo", nem como "equipe toda apontada":
@@ -447,34 +450,23 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
   };
 
   // ── Devolver ao Comercial (inconsistência na OP/OS) ──────────────────────
+  // PLANO_COMERCIAL 0.5 (24/12/2026): a mesma porta dos outros setores (etapa conferida, categoria em op_devolucoes, histórico e aviso na caixa de Menções a quem abriu, responsável,
+  // vendedor e gerente). Antes só ficava o texto e o histórico: o Comercial não era avisado desde que o aviso por WhatsApp saiu.
   const devolverComercial = async () => {
     if (gravandoModal) return;
-    if (!obsDevolver.trim()) { alert('Descreva a inconsistência encontrada.'); return; }
+    const erroDaTela = erroDaDevolucao({ setorOrigem: 'Fiscal', destino: 'comercial', categoria: categoriaDevolver, motivo: obsDevolver });
+    if (erroDaTela) { alert(erroDaTela); return; }
     const opl = modalDevolver!;
-    const agora = new Date().toISOString();
-    const novoRow = { status_geral: 'Devolvida Comercial', obs_devolucao: obsDevolver.trim() };
     setGravandoModal(true);
-    // 7.x (24/11/2026): antes a gravação não conferia o erro nem a etapa: com o banco recusando, o Comercial recebia o aviso de que a OP voltou e a OP seguia aqui;
-    // e a devolução podia desfazer um faturamento que outra pessoa acabava de fazer. Agora só devolve a OP que ainda espera a nota.
-    const { data: devolvida, error: erroDev } = await supabase.from('oples').update(novoRow)
-      .eq('id', opl.id).eq('status_geral', 'Aguarda Emissao NF').select('id');
-    if (erroDev) { setGravandoModal(false); alert(`Não foi possível devolver a OP ${opl.opl} ao Comercial (${explicarErroDoBanco(erroDev)}). Nada foi alterado; o texto continua na janela.`); return; }
-    if (!devolvida?.length) {
-      setGravandoModal(false); setModalDevolver(null); setObsDevolver('');
-      alert(`A OP ${opl.opl} já não está aguardando a nota (outra pessoa pode ter faturado ou devolvido). A lista foi atualizada.`);
+    const r = await devolverOp({ opl, destino: 'comercial', motivo: obsDevolver.trim(), categoria: categoriaDevolver, setorOrigem: 'Fiscal', currentUser });
+    setGravandoModal(false);
+    if (r.erro) {
+      alert(/^Não foi possível/.test(r.erro) ? r.erro : `Não foi possível devolver a OP ${opl.opl} ao Comercial (${r.erro}). Nada foi alterado; o texto continua na janela.`);
       fetchAll();
       return;
     }
-    logChange({ module: 'fiscal', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
-      oldRow: opl, newRow: { ...opl, ...novoRow }, user: currentUser });
-    await registrarHistorico({
-      opl_id: opl.id, numero_opl: opl.opl, setor: 'Fiscal',
-      evento: `OP devolvida para Comercial. Inconsistência: ${obsDevolver.trim()}`,
-      status_anterior: opl.status_geral, status_novo: 'Devolvida Comercial',
-      usuario_nome: currentUser?.nome, data_hora: agora,
-    }, `A OP ${opl.opl} foi devolvida ao Comercial`);
-    setModalDevolver(null); setObsDevolver('');
-    setGravandoModal(false);
+    setModalDevolver(null); setObsDevolver(''); setCategoriaDevolver('');
+    if (r.avisos.length) mostrarAviso(r.avisos.join('\n'), 'erro');
     fetchAll();
   };
 
@@ -682,7 +674,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
                 <MenuAcoes rotulo="Mais ações da OP" itens={[
                   { rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) },
                   { rotulo: 'Equipe (quem trabalhou)', icone: mdiAccountMultipleOutline, onClick: () => setModalEquipe(o), oculto: !podeEditarEquipeDaOp(currentUser) },
-                  { rotulo: 'Devolver ao Comercial', icone: mdiUndoVariant, perigo: true, onClick: () => { setModalDevolver(o); setObsDevolver(''); } },
+                  { rotulo: 'Devolver ao Comercial', icone: mdiUndoVariant, perigo: true, onClick: () => { setModalDevolver(o); setObsDevolver(''); setCategoriaDevolver(''); } },
                 ]} />
               </div>
             </td>
@@ -827,7 +819,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
                         <MenuAcoes rotulo="Mais ações da OP" itens={[
                           { rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) },
                           { rotulo: 'Equipe (quem trabalhou)', icone: mdiAccountMultipleOutline, onClick: () => setModalEquipe(o), oculto: !podeEditarEquipeDaOp(currentUser) },
-                          { rotulo: 'Devolver ao Comercial', icone: mdiUndoVariant, perigo: true, onClick: () => { setModalDevolver(o); setObsDevolver(''); } },
+                          { rotulo: 'Devolver ao Comercial', icone: mdiUndoVariant, perigo: true, onClick: () => { setModalDevolver(o); setObsDevolver(''); setCategoriaDevolver(''); } },
                         ]} />
                       </div>
                     </td>
@@ -1050,6 +1042,11 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
         <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setModalDevolver(null);}}>
           <div className="modal-box">
             <div className="modal-title">Devolver ao Comercial — {modalDevolver.opl}</div>
+            <label className="acn-label" htmlFor="fis-dev-categoria">Categoria *</label>
+            <select id="fis-dev-categoria" className="acn-input acn-fis-dev-cat" value={categoriaDevolver} onChange={e => setCategoriaDevolver(e.target.value)}>
+              <option value="">Escolha…</option>
+              {CATEGORIAS_DO_FISCAL.map(c => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
+            </select>
             <label className="acn-label">Inconsistência encontrada *</label>
             <textarea className="acn-input acn-fis-modal-texto" rows={3}
               placeholder="Descreva o que precisa ser corrigido pelo Comercial..."

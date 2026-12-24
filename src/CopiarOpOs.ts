@@ -21,6 +21,7 @@ import { abrirServicosDaOp } from './TerceirosDaOp';
 import { semItensSeForOCaso, copiaAsRespostas, eventoDaCopia, levaDaOp, naoLevaDaOp } from './CopiarOpItens';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { Database as BancoDaOp } from './banco/tipos.op';
 
 export const MAX_COPIAS = 30;
 
@@ -153,11 +154,17 @@ type Resultado = { criadas: { id: string; numero: string }[]; avisos: string[]; 
 
 /** Cria uma OP por número, todas de uma vez: as OPs entram numa gravação só (ou entram todas, ou nenhuma), depois vêm as respostas sobre o carro, os anexos e o histórico.
  *  Tudo o que pode falhar na LEITURA é lido antes de gravar qualquer coisa: leitura recusada não vira cópia sem as respostas ou sem os anexos. */
-export async function copiarOp({ origem, numeros, usuario, crmPorNumero, copiarItens }: { origem: Livre; numeros: string[]; usuario: UsuarioLogado; crmPorNumero?: Record<string, string | null>; copiarItens?: boolean }): Promise<Resultado> {
+export async function copiarOp({ origem, numeros, usuario, crmPorNumero, copiarItens, ajustar, max = MAX_COPIAS, frases }: { origem: Livre; numeros: string[]; usuario: UsuarioLogado; crmPorNumero?: Record<string, string | null>; copiarItens?: boolean;
+  /** Desmembrar (PLANO_COMERCIAL 0.2): o que a cópia de índice `indice` recebe por cima (valor dela, situação da original…). */
+  ajustar?: (indice: number) => Partial<BancoDaOp['public']['Tables']['oples']['Insert']>;
+  max?: number;
+  /** As linhas do histórico: da unidade nova e da OP de origem (sem elas, as de "Copiar OP"). */
+  frases?: { nova: string; origem: string };
+}): Promise<Resultado> {
   const vazio = (erro: string): Resultado => ({ criadas: [], avisos: [], erro });
   if (!origem?.id) return vazio('Não achei a OP de origem.');
   if (!numeros.length) return vazio('Informe o número de pelo menos uma cópia.');
-  if (numeros.length > MAX_COPIAS) return vazio(`No máximo ${MAX_COPIAS} cópias de uma vez.`);
+  if (numeros.length > max) return vazio(`No máximo ${max} cópias de uma vez.`);
   // a OP de origem é relida inteira: quem chama pode ter só a linha de uma lista
   const { data: lidaSemValor, error: erroOrigem } = await supabase.from('oples').select('*').eq('id', origem.id).maybeSingle();
   if (erroOrigem || !lidaSemValor) return vazio(`Não foi possível ler a OP de origem (${erroOrigem?.message || 'não encontrada'}). Nada foi criado.`);
@@ -181,8 +188,11 @@ export async function copiarOp({ origem, numeros, usuario, crmPorNumero, copiarI
   if (erroAnexos) return vazio(`Não foi possível ler os anexos da OP de origem (${erroAnexos.message}). Nada foi criado.`);
 
   const agora = new Date();
-  const { data: novas, error: erroInsere } = await supabase.from('oples')
-    .insert(numeros.map(n => payloadDaCopiaDaOp(lida, n, usuario, agora, crmPorNumero ? crmPorNumero[n] : undefined, copiarItens))).select('id,opl');
+  const payloads = numeros.map((n, i) => {
+    const copia = payloadDaCopiaDaOp(lida, n, usuario, agora, crmPorNumero ? crmPorNumero[n] : undefined, copiarItens);
+    return ajustar ? { ...copia, ...ajustar(i) } : copia;
+  });
+  const { data: novas, error: erroInsere } = await supabase.from('oples').insert(payloads).select('id,opl');
   if (erroInsere || !novas?.length) {
     return vazio(erroInsere?.code === '23505'
       ? 'Algum destes números acabou de ser usado por outra OP. Nada foi criado: confira os números e tente de novo.'
@@ -208,8 +218,8 @@ export async function copiarOp({ origem, numeros, usuario, crmPorNumero, copiarI
   const agoraIso = new Date().toISOString();
   const quem = { usuario_nome: (usuario?.nome || null) as string, usuario_email: usuario?.email || null, data_hora: agoraIso };
   const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([
-    ...criadas.map(c => ({ opl_id: c.id, numero_opl: c.numero, setor: usuario?.perfil || 'Comercial', evento: eventoDaCopia(lida.opl, copiarItens), status_anterior: null as string | null, status_novo: statusInicialDaOpNova(lida), ...quem })),
-    { opl_id: lida.id, numero_opl: lida.opl, setor: usuario?.perfil || 'Comercial', evento: `OP copiada ${criadas.length === 1 ? 'para' : `${criadas.length} vezes, para`}: ${criadas.map(c => c.numero).join(', ')}`, status_anterior: lida.status_geral, status_novo: lida.status_geral, ...quem },
+    ...criadas.map(c => ({ opl_id: c.id, numero_opl: c.numero, setor: usuario?.perfil || 'Comercial', evento: frases?.nova ?? eventoDaCopia(lida.opl, copiarItens), status_anterior: null as string | null, status_novo: String(payloads[numeros.indexOf(c.numero)]?.status_geral ?? statusInicialDaOpNova(lida)), ...quem })),
+    { opl_id: lida.id, numero_opl: lida.opl, setor: usuario?.perfil || 'Comercial', evento: frases?.origem ?? `OP copiada ${criadas.length === 1 ? 'para' : `${criadas.length} vezes, para`}: ${criadas.map(c => c.numero).join(', ')}`, status_anterior: lida.status_geral, status_novo: lida.status_geral, ...quem },
   ]);
   if (erroLog) avisos.push(`o histórico das OPs não foi gravado (${erroLog.message})`);
   // 25/11/2026: a OP só de serviço de terceiro precisa do serviço aberto em cada cópia, senão fica parada sem nada a fazer

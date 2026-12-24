@@ -72,7 +72,8 @@ export async function devolverOp({ opl, destino, motivo, categoria = null, setor
   // a devolução da Produção guarda o motivo na coluna dela (os Relatórios a leem), as demais na do PCP
   const upd: MudancaDaOp = { status_geral: statusNovo, ...(naProducao ? { obs_devolucao_producao: texto } : { obs_devolucao_pcp: `${setorOrigem}: ${texto}` }) };
   // OP mista (adaptação + rádio, 03/12/2026): a OP devolvida refaz a separação e a instalação, então as partes já concluídas não valem mais
-  if (opl.partes_adaptacao && !kitPronto) upd.partes_adaptacao = null;
+  // A devolução do Fiscal ao Comercial não desfaz nada: a OP volta ao próprio Fiscal quando o Comercial reenvia
+  if (opl.partes_adaptacao && !kitPronto && !(destino === 'comercial' && setorOrigem === 'Fiscal')) upd.partes_adaptacao = null;
   if (destino === 'almox') Object.assign(upd, { status_almox: null, obs_almox: `Devolvida para refazer o kit — ${texto}` });
   if (destino === 'comercial') { delete upd.obs_devolucao_pcp; upd.obs_devolucao = texto; }   // a tela do CRM lê obs_devolucao, como na devolução que a Engenharia fazia
   // D5: a data de chegada ao PCP NÃO recomeça (a OP devolvida não parece nova); a OP que nunca teve essa data (anterior à regra) a ganha agora
@@ -86,7 +87,7 @@ export async function devolverOp({ opl, destino, motivo, categoria = null, setor
   const { data: gravadas, error } = await consulta.select('id');
   if (error) return { erro: error.message, avisos };
   if (!gravadas?.length) return { erro: FRASE_OP_MUDOU(String(opl.opl)), avisos };
-  logChange({ module: setorOrigem === 'PCP' ? 'pcp' : setorOrigem === 'Telecom' ? 'telecom' : setorOrigem === 'Produção' ? 'producao' : 'almoxarifado', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
+  logChange({ module: setorOrigem === 'PCP' ? 'pcp' : setorOrigem === 'Telecom' ? 'telecom' : setorOrigem === 'Produção' ? 'producao' : setorOrigem === 'Fiscal' ? 'fiscal' : 'almoxarifado', entityType: 'oples', entityId: opl.id, changeType: 'UPDATE',
     oldRow: { status_geral: opl.status_geral, status_almox: opl.status_almox }, newRow: upd, user: currentUser });
   const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
     opl_id: opl.id, numero_opl: opl.opl, setor: setorDoHistorico,

@@ -112,8 +112,12 @@ export async function aplicarNoLote({ op, mudados, usuario, ehGerente, origem, s
     doCampos.forEach(k => { if (normalizar(k, mudados[k]) !== normalizar(k, u[k])) alteracao[k] = mudados[k]; });
     const ks = Object.keys(alteracao);
     if (!ks.length) { r.iguais++; continue; }
-    const { error: erroU } = await supabase.from('oples').update({ ...alteracao, data_atualizacao: agora }).eq('id', u.id);
+    // 0.7 (PLANO_COMERCIAL, 24/12/2026): só grava se a unidade ainda está na etapa que acabou de ser lida; "ok, 0 linhas" é falha
+    let consulta = supabase.from('oples').update({ ...alteracao, data_atualizacao: agora }).eq('id', u.id);
+    if (u.status_geral) consulta = consulta.eq('status_geral', u.status_geral);
+    const { data: gravada, error: erroU } = await consulta.select('id');
     if (erroU) { r.falhas.push(`${u.opl}: ${erroU.message}`); continue; }
+    if (!gravada?.length) { r.falhas.push(`${u.opl}: mudou de etapa ou foi excluída enquanto o lote era gravado`); continue; }
     logChange({ module: 'oples', entityType: 'oples', entityId: u.id, changeType: 'UPDATE',
       oldRow: Object.fromEntries(ks.map(k => [k, u[k]])), newRow: alteracao, user: usuario });
     const resumo = ks.map(k => k === 'itens_vendidos'
