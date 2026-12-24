@@ -20,7 +20,8 @@ import { dividirValorEmUnidades } from './AcnTabShared';
 import { ORIGENS, origemDeOportunidade } from './OrigemVenda';
 import { GruposLoteMisto, grupoInicial, validarGrupos, unidadesDosGrupos, LETRA, type GrupoLote } from './LoteMisto';
 import { ItensVendidosEditor, itensQueParecemTotalDoLote, itensDaFormacao } from './OpItens';
-import { dividirPorCarro, avisoDosItensDaFormacao, temPvValido, quantidadesJaPorCarro, type FormacaoUsada } from './VendaGanha';
+import { itensDaVendaPorCarro, redividir, semDividir, semMarcaDaFormacao, avisoDosItensDaFormacao, temPvValido, type FormacaoUsada } from './VendaGanha';
+import { resolverAvisoSemOp } from './VendaGanhaDados';
 import { itensPreenchidos, type ItemDemanda } from './DemandaItens';
 import { conferirCodigosDosItens, fraseItensSemCodigo } from './ItensComCodigo';
 import { hojeISO, Botao, Faixa } from './Interface';
@@ -300,10 +301,9 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
   const [pvCard, setPvCard]       = useState<Livre | null>(null);
   // Onda 1 (PLANO_COMERCIAL, 24/12/2026): o card ligado à licitação (a OP sai ligada a ele, com o PV) e os itens da formação de preços, que a janela traz sozinha
   const [cardDaLicitacao, setCardDaLicitacao] = useState<{ id: string; titulo: string | null; numero_pv: string | null } | null>(null);
-  const [avisoFormacao, setAvisoFormacao] = useState<{ texto: string; erro: boolean } | null>(null);
-  const [formacaoLida, setFormacaoLida] = useState(0);
-  const [jaPorCarro, setJaPorCarro] = useState<Record<string, number>>({});
-  const formacaoRef = useRef<{ totais: ItemDemanda[]; formacao: FormacaoUsada; aplicados: string } | null>(null);
+  const [formacaoUsada, setFormacaoUsada] = useState<FormacaoUsada | null>(null);
+  const [erroFormacao, setErroFormacao] = useState('');
+  const carrosRef = useRef(1);
   // 7.x (14/10/2026): leitura do CRM que falha parecia "PV não encontrado" e a OP saía sem vínculo; agora o erro aparece, com "Tentar de novo", e barra o salvar
   const [pvErro, setPvErro]       = useState<string | null>(null);
   const [tentativaPv, setTentativaPv] = useState(0);
@@ -425,6 +425,8 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
         ...(crmCard.destino_cep ? { destino_cep: crmCard.destino_cep } : {}),
         ...(crmCard.prazo_entrega_comercial ? { prazo_entrega: String(crmCard.prazo_entrega_comercial).slice(0, 10) } : {}),
         ...(crmCard.ctrl_prazo_garantia ? { prazo_garantia: crmCard.ctrl_prazo_garantia } : {}),
+        data_entrada: hojeISO(),
+        licitacao_id: crmCard.licitacao_processo_id || null,
         ...(padroes || {}),
         ...(pre || {}),
       }));
@@ -480,36 +482,38 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
     return () => { vivo = false; };
   }, [isOpen, crmCard?.id, form.licitacao_id]);
 
-  // Os itens da formação de preços da venda vêm preenchidos (a formação tem o total da venda; a OP é por carro)
+  // Ganhar a venda traz sozinho os itens da formação de preços (só pelo card: pela licitação, uma ata tem várias entregas e o total não é o desta OP). Só entra em lista vazia.
+  // A formação tem o total da venda; a OP é por carro (envio é uma OP só, com o total).
+  const carrosDaVenda = form.tipo === 'OP' && !soEnvio(fluxoEf) ? Math.max(1, parseInt(String(form.quantidade)) || 1) : 1;
+  carrosRef.current = carrosDaVenda;
   useEffect(() => {
-    formacaoRef.current = null;
-    setAvisoFormacao(null);
-    setJaPorCarro({});
-    if (!isOpen || (!crmCard?.id && !form.licitacao_id)) return;
+    setFormacaoUsada(null);
+    setErroFormacao('');
+    if (!isOpen || !crmCard?.id) return;
     let vivo = true;
-    itensDaFormacao({ crmId: crmCard?.id, licitacaoId: form.licitacao_id }).then(({ formacao, itens, erro }) => {
+    itensDaFormacao({ crmId: crmCard.id, licitacaoId: form.licitacao_id }).then(({ formacao, itens, erro, erroSetor }) => {
       if (!vivo) return;
-      if (erro) { setAvisoFormacao({ texto: `Não foi possível ler a formação de preços (${erro}). Confira os itens vendidos antes de criar.`, erro: true }); return; }
+      if (erro) { setErroFormacao(erro); return; }
       if (!formacao || !itens.length) return;
-      formacaoRef.current = { totais: itens, formacao: formacao as FormacaoUsada, aplicados: '' };
-      setFormacaoLida(n => n + 1);
+      setForm(x => (itensPreenchidos(x.itens_vendidos || []).length ? x : { ...x, itens_vendidos: itensDaVendaPorCarro(itens, carrosRef.current) }));
+      setFormacaoUsada({ ...(formacao as FormacaoUsada), erroSetor });
     });
     return () => { vivo = false; };
   }, [isOpen, crmCard?.id, form.licitacao_id]);
 
-  // Divide pelos carros quando a venda vira uma OP por carro (envio é uma OP só, com o total). Só mexe enquanto a lista é a que a janela trouxe: o que a pessoa editou fica.
-  const carrosDaVenda = form.tipo === 'OP' && !soEnvio(fluxoEf) ? Math.max(1, parseInt(String(form.quantidade)) || 1) : 1;
+  // Mudou o número de carros: as linhas da formação que a pessoa não mexeu na quantidade se refazem, na lista e nos grupos do lote
   useEffect(() => {
-    const f = formacaoRef.current;
-    if (!f) return;
-    const atual = JSON.stringify(itensPreenchidos(form.itens_vendidos || []));
-    if (atual !== '[]' && atual !== f.aplicados) { setAvisoFormacao(null); return; }
-    const { itens, naoDividem } = dividirPorCarro(f.totais, carrosDaVenda);
-    f.aplicados = JSON.stringify(itensPreenchidos(itens));
-    setJaPorCarro(quantidadesJaPorCarro(f.totais, carrosDaVenda));
-    setForm(x => ({ ...x, itens_vendidos: itens }));
-    setAvisoFormacao(avisoDosItensDaFormacao(f.formacao, carrosDaVenda, naoDividem));
-  }, [formacaoLida, carrosDaVenda]);
+    setForm(x => { const itens = redividir(x.itens_vendidos || [], carrosDaVenda); return itens === x.itens_vendidos ? x : { ...x, itens_vendidos: itens }; });
+    setGrupos(gs => {
+      const novos = gs.map(g => { if (!g.itens) return g; const itens = redividir(g.itens, carrosDaVenda); return itens === g.itens ? g : { ...g, itens }; });
+      return novos.some((g, i) => g !== gs[i]) ? novos : gs;
+    });
+  }, [carrosDaVenda]);
+
+  const linhasVendidas: ItemDemanda[] = loteEhMisto ? grupos.flatMap(g => g.itens || []) : (form.itens_vendidos || []);
+  const avisoFormacao = erroFormacao
+    ? { texto: `Não foi possível ler a formação de preços (${erroFormacao}). Confira os itens vendidos antes de criar.`, erro: true }
+    : formacaoUsada && linhasVendidas.some(i => i.da_formacao) ? avisoDosItensDaFormacao(formacaoUsada, carrosDaVenda, semDividir(linhasVendidas)) : null;
 
   const setF = (k: string, v: unknown) => setForm(f => {
     const next = { ...f, [k]: v };
@@ -654,6 +658,11 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
         if (!ok) return;
       }
     }
+    // Onda 1 (PLANO_COMERCIAL): linha da formação que não dividiu exato segue com o TOTAL da venda; cada OP a receberia inteira
+    const comOTotal = form.tipo === 'OP' && carrosDaVenda > 1 ? semDividir(linhasVendidas) : [];
+    if (comOTotal.length && !await confirmar(
+      `Estes itens ficaram com o TOTAL da venda, porque não dividem exato pelos ${carrosDaVenda} carros. Cada OP receberia a quantidade abaixo:\n\n` +
+      comOTotal.map(i => `• ${i.nome}: ${i.quantidade}`).join('\n') + `\n\nCriar assim mesmo?`)) return;
     // R8 (13/10/2026, decisão do usuário de 01/10/2026): quem abre a OP é quem sabe a resposta, e o PCP deve receber tudo respondido. Só vale quando o bloco "Sobre o carro"
     // aparece (a venda leva o Conjunto Elétrico e algum item tem pergunta) e há veículo escolhido — sem veículo as respostas nem são gravadas. Lote misto não mostra o bloco.
     const recusaCarro = recusaPorPerguntasDoCarro({
@@ -766,7 +775,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           tipo_servico_terceiro:  !ehVendaEnvio && (form.servico_terceiro || soServicoDeTerceiro) && form.tipos_servico_terceiro.length ? form.tipos_servico_terceiro[0] : null,
           obs_servico_terceiro:   (!ehVendaEnvio && (form.servico_terceiro || soServicoDeTerceiro) && form.tipos_servico_terceiro.includes('Outro')) ? (form.obs_servico_terceiro || null) : null,
           resumo_servicos:        form.resumo_servicos || null,
-          itens_vendidos:         itensDaVendaRef.current ?? itensPreenchidos(form.itens_vendidos || []),
+          itens_vendidos:         semMarcaDaFormacao(itensDaVendaRef.current ?? itensPreenchidos(form.itens_vendidos || [])),
           // as fotos valem para toda unidade do lote: é o mesmo lote de carros
           // que chegou, fotografado na entrada
           fotos_veiculo:          ehVendaEnvio ? [] : (form.fotos_veiculo || []),
@@ -781,6 +790,8 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           const texto = opls.length === 1 ? `OP ${opls[0]} lançada` : `${opls.length} OPs lançadas (${opls[0]} a ${opls[opls.length - 1]})`;
           const { error } = await bancoCrm.from('crm_historico').insert({ oportunidade_id: String(cardId), tipo: 'conversao_op', conteudo: `${texto} pela janela Nova OP`, usuario_nome: (currentUser?.nome || null) as string });
           if (error) mostrarAviso(`A OP foi criada, mas não entrou no histórico do card (${error.message}).`, 'atencao');
+          const erroDoAviso = await resolverAvisoSemOp(String(cardId), currentUser?.nome);
+          if (erroDoAviso) mostrarAviso(`A OP foi criada, mas o aviso "venda sem OP" não foi encerrado (${erroDoAviso}).`, 'atencao');
         };
 
         const registrarEventoDireto = async (data: { id: string; opl: string; status_geral?: string | null }, op: { tipo_projeto?: unknown; fluxo_entrega?: unknown; veiculo_id?: unknown }): Promise<string> => {
@@ -819,7 +830,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
             if (unidades) {
               // lote misto: serviços, itens vendidos (e valor, se informado por grupo) da unidade vêm do grupo
               payload.resumo_servicos = unidades[i].servicos;
-              payload.itens_vendidos = unidades[i].itens as ItemDemanda[];
+              payload.itens_vendidos = semMarcaDaFormacao(unidades[i].itens as ItemDemanda[]);
               if (unidades[i].valor != null) payload.valor_total = unidades[i].valor;
             }
             const { data, error } = await supabase.from('oples')
@@ -937,6 +948,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           })]);
           if (errDem) mostrarAviso(`A OS ${data.numero_os} foi aberta, mas não foi possível criar a demanda de execução para o Laboratório (${errDem.message}). Avise o PCP ou a TI: a OS existe e precisa dessa demanda para seguir.`, 'erro');
         }
+        if (crmCard?.id) await resolverAvisoSemOp(String(crmCard.id), currentUser?.nome);   // a venda ganha virou OS: o aviso "sem OP" deixa de valer
         onSaved?.(data as Opl, 'os');
       }
       onClose();
@@ -997,7 +1009,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
             </div>
             <div className="acn-nop-cab-tit">Nova {isOP ? 'Ordem de Produção (OP)' : 'Ordem de Serviço (OS)'}</div>
           </div>
-          <Botao className="acn-nop-b acn-nop-fechar" onClick={onClose}>✕</Botao>
+          <Botao className="acn-nop-b acn-nop-fechar" onClick={onClose} disabled={salvando}>✕</Botao>
         </div>
 
         {/* Body */}
@@ -1064,7 +1076,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                     1 · O QUE FOI VENDIDO
                   </div>
                   {avisoFormacao && <Faixa tom={avisoFormacao.erro ? 'erro' : 'info'}>{avisoFormacao.texto}</Faixa>}
-                  <ItensVendidosEditor jaPorCarro={jaPorCarro} itens={form.itens_vendidos || []} onChange={v => setF('itens_vendidos', v)}
+                  <ItensVendidosEditor carros={carrosDaVenda} itens={form.itens_vendidos || []} onChange={v => setF('itens_vendidos', v)}
                     crmId={oportunidadeVinculada?.id || null} licitacaoId={form.licitacao_id || null}
                     unidades={Number(form.quantidade) > 1 && !soEnvio(fluxoEf) ? Number(form.quantidade) : 1}
                     comSetor={ehEnvioDeMaterial(form) || ehFluxoDeAdaptacao(form)} setorPadrao={setorPadraoDaVenda(form)} />   {/* 03/12/2026: em adaptação a marca também divide a OP (OP mista: adaptação + rádio) */}
@@ -1114,6 +1126,9 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   {!semPv && crmCard && (
                     <div className="acn-nop-pv-nota ok">🔗 Vinculada ao card do CRM: {crmCard.titulo}</div>
                   )}
+                  {!crmCard && !pvCard && cardDaLicitacao && (
+                    <div className="acn-nop-pv-nota ok">🔗 Vinculada ao card da licitação: {cardDaLicitacao.titulo}</div>
+                  )}
                   {!semPv && !crmCard && pvErro && (
                     <div className="acn-nop-pv-nota erro">
                       ⚠️ Não foi possível conferir o PV {form.pedido_venda} no CRM ({pvErro}).{' '}
@@ -1122,7 +1137,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   )}
                   {!semPv && !crmCard && pvAchados && (
                     pvAchados.length === 0 ? (
-                      <div className="acn-nop-pv-nota aviso">PV {form.pedido_venda} não encontrado no CRM — a OP será criada sem vínculo.</div>
+                      !cardDaLicitacao && <div className="acn-nop-pv-nota aviso">PV {form.pedido_venda} não encontrado no CRM — a OP será criada sem vínculo.</div>
                     ) : pvAchados.length === 1 ? (
                       <div className="acn-nop-pv-nota ok">🔗 Vinculada ao PV {pvCard?.numero_pv}: {pvCard?.titulo}</div>
                     ) : (
@@ -1130,7 +1145,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                         <div className="acn-nop-pv-nota aviso sem-margem">Mais de uma oportunidade com o PV {form.pedido_venda}. Escolha:</div>
                         <select className="acn-input acn-nop-w acn-nop-sel-p" aria-label="Oportunidade do PV"
                           value={pvCard?.id || ''} onChange={e => setPvCard(pvAchados.find(x => x.id === e.target.value) || null)}>
-                          <option value="">— nenhuma (sem vínculo) —</option>
+                          <option value="">{cardDaLicitacao ? '— o card da licitação —' : '— nenhuma (sem vínculo) —'}</option>
                           {pvAchados.map(x => <option key={x.id} value={x.id}>{x.titulo}</option>)}
                         </select>
                       </div>
@@ -1380,6 +1395,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   )}
                   {(loteMisto || ehFluxoMisto) && (
                     <div className="acn-nop-lote-grupos">
+                      {avisoFormacao && <Faixa tom={avisoFormacao.erro ? 'erro' : 'info'}>{avisoFormacao.texto}</Faixa>}
                       <GruposLoteMisto quantidade={Number(form.quantidade) || 1} grupos={grupos} onChange={setGrupos} fluxoMisto={ehFluxoMisto}
                         crmId={oportunidadeVinculada?.id || null} licitacaoId={form.licitacao_id || null} />
                       <div className="acn-nop-lote-nota">
@@ -1750,7 +1766,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
 
         {/* Footer */}
         <div className="acn-nop-rodape">
-          <Botao variante="secundario" className="acn-nop-b-rod" onClick={onClose}>
+          <Botao variante="secundario" className="acn-nop-b-rod" onClick={onClose} disabled={salvando}>
             Cancelar
           </Botao>
           <Botao variante="primario" className="acn-nop-b-rod acn-nop-b-rod-p" onClick={salvar} disabled={salvando}>

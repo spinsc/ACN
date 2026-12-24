@@ -15,16 +15,19 @@ export const temPvValido = (pv: unknown): boolean => !erroDoPv(pv);
 export const pvParaGravar = (texto: unknown): string => String(texto ?? '').trim().padStart(4, '0');
 
 /** A linha que vai à Nova OP (as demais chaves seguem junto). */
-export type ItemDaVenda = { nome?: string | null; quantidade?: number | string | null; descricao?: string | null; item_id?: string | null; setor?: string | null };
+export type MarcaDaFormacao = { total: number; carros: number; qtd: number };   // o total da venda, por quantos carros foi dividido e o que a janela escreveu
+export type ItemDaVenda = { nome?: string | null; quantidade?: number | string | null; descricao?: string | null; item_id?: string | null; setor?: string | null; da_formacao?: MarcaDaFormacao | null };
 
 const semAcento = (v: unknown) => String(v ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toUpperCase().replace(/\s+/g, ' ').trim();
 const qtdDe = (v: unknown): number => numeroOuNulo(v) ?? 1;
+
+export const chaveDoItemVendido = (i: ItemDaVenda): string => `${i.item_id ? `id:${i.item_id}` : `nome:${semAcento(i.nome)}`}|${i.setor || ''}`;
 
 /** O mesmo item em duas linhas vira uma, com a quantidade somada (a conta do material usa uma linha só por item: a segunda era perdida). Quem separa diferente continua separado. */
 export function somarRepetidos<T extends ItemDaVenda>(itens: readonly T[]): T[] {
   const porChave = new Map<string, T & { quantidade: number }>();
   for (const i of itens) {
-    const chave = `${i.item_id ? `id:${i.item_id}` : `nome:${semAcento(i.nome)}`}|${i.setor || ''}`;
+    const chave = chaveDoItemVendido(i);
     const atual = porChave.get(chave);
     if (!atual) { porChave.set(chave, { ...i, quantidade: qtdDe(i.quantidade) }); continue; }
     atual.quantidade = Math.round((atual.quantidade + qtdDe(i.quantidade)) * 1000) / 1000;
@@ -34,40 +37,74 @@ export function somarRepetidos<T extends ItemDaVenda>(itens: readonly T[]): T[] 
   return [...porChave.values()];
 }
 
-/** A formação tem o total da venda; a OP é por carro. Divide o que dá exato em número inteiro por carro; o resto fica com o total e volta em `naoDividem`. */
-export function dividirPorCarro<T extends ItemDaVenda>(itens: readonly T[], carros: number): { itens: T[]; naoDividem: { nome: string; quantidade: number }[] } {
-  if (!(carros > 1)) return { itens: [...itens], naoDividem: [] };
-  const naoDividem: { nome: string; quantidade: number }[] = [];
-  const divididos = itens.map(i => {
-    const q = qtdDe(i.quantidade);
-    if (Number.isInteger(q / carros)) return { ...i, quantidade: q / carros };
-    naoDividem.push({ nome: String(i.nome || 'item sem nome').trim(), quantidade: q });
-    return i;
+// A formação tem o total da venda e a OP é por carro. A divisão viaja DENTRO de cada linha (`da_formacao`): editar o nome, apontar o item do cadastro, montar o lote por grupos
+// ou mudar a quantidade de carros não a perde, e ninguém a divide duas vezes. A marca sai antes de gravar (`semMarcaDaFormacao`).
+const porCarroDe = (total: number, carros: number): number => (carros > 1 && Number.isInteger(total / carros) ? total / carros : total);
+const comMarca = <T extends ItemDaVenda>(i: T, total: number, carros: number): T => {
+  const n = Math.max(1, carros), qtd = porCarroDe(total, n);
+  return { ...i, quantidade: qtd, da_formacao: { total, carros: n, qtd } };
+};
+
+/** As linhas da formação (total da venda) na quantidade por carro; o que não dá exato fica com o total. */
+export const itensDaVendaPorCarro = <T extends ItemDaVenda>(totais: readonly T[], carros: number): T[] => totais.map(i => comMarca(i, qtdDe(i.quantidade), carros));
+
+/** Mudou o número de carros: refaz as linhas da formação cuja quantidade a pessoa não mexeu. Devolve a MESMA lista quando nada muda. */
+export function redividir<T extends ItemDaVenda>(itens: T[], carros: number): T[] {
+  let mudou = false;
+  const saida = itens.map(i => {
+    const m = i.da_formacao;
+    if (!m || m.carros === Math.max(1, carros) || qtdDe(i.quantidade) !== m.qtd) return i;
+    mudou = true;
+    return comMarca(i, m.total, carros);
   });
-  return { itens: divididos, naoDividem };
+  return mudou ? saida : itens;
 }
 
-/** O que a janela já dividiu (nome → quantidade por carro): não se acusa como "parece o total do lote" nem se divide de novo. Editada a quantidade, volta a valer a regra de sempre. */
-export function quantidadesJaPorCarro(totais: readonly ItemDaVenda[], carros: number): Record<string, number> {
-  if (!(carros > 1)) return {};
-  const { itens, naoDividem } = dividirPorCarro(totais, carros);
-  const fora = new Set(naoDividem.map(i => i.nome));
-  return Object.fromEntries(itens.map(i => [String(i.nome || '').trim(), qtdDe(i.quantidade)] as const).filter(([nome]) => !fora.has(nome)));
-}
-export const jaEstaPorCarro = (mapa: Record<string, number> | undefined, item: ItemDaVenda): boolean => !!mapa && mapa[String(item.nome || '').trim()] === qtdDe(item.quantidade);
+/** A linha já está na quantidade por carro (veio dividida e ninguém mexeu): não se acusa como "total do lote" nem se divide de novo. */
+export const jaEstaPorCarro = (i: ItemDaVenda): boolean => {
+  const m = i.da_formacao;
+  return !!m && m.carros > 1 && qtdDe(i.quantidade) === m.qtd && Number.isInteger(m.total / m.carros);
+};
 
-export type FormacaoUsada = { nome?: string | null; versao?: number | null; vencedora?: boolean | null };
+/** As linhas que seguem com o TOTAL da venda porque não dividem exato. */
+export function semDividir(itens: readonly ItemDaVenda[]): { nome: string; quantidade: number }[] {
+  const vistos = new Set<string>();
+  return itens.filter(i => { const m = i.da_formacao; return !!m && m.carros > 1 && qtdDe(i.quantidade) === m.qtd && !Number.isInteger(m.total / m.carros); })
+    .map(i => ({ nome: String(i.nome || 'item sem nome').trim(), quantidade: qtdDe(i.quantidade) }))
+    .filter(i => { const k = `${i.nome}|${i.quantidade}`; if (vistos.has(k)) return false; vistos.add(k); return true; });   // no lote por grupos a mesma linha se repete
+}
+
+/** O que vai ao banco não leva a marca. */
+export const semMarcaDaFormacao = <T extends ItemDaVenda>(itens: readonly T[]): T[] => itens.map(i => {
+  if (!i.da_formacao) return i;
+  const { da_formacao: _marca, ...resto } = i;
+  return resto as T;
+});
+
+/** "Carregar da formação" numa lista que já a recebeu: troca as linhas que vieram dela e mantém o que foi digitado à mão, sem repetir item. */
+export function trocarItensDaFormacao<T extends ItemDaVenda>(atuais: readonly T[], daFormacao: readonly T[], carros: number): T[] {
+  const aMao = atuais.filter(i => !i.da_formacao && String(i.nome || '').trim());
+  const tem = new Set(aMao.map(chaveDoItemVendido));
+  return [...aMao, ...itensDaVendaPorCarro(daFormacao.filter(i => !tem.has(chaveDoItemVendido(i))), carros)];
+}
+
+export type FormacaoUsada = { nome?: string | null; versao?: number | null; vencedora?: boolean | null; erroSetor?: string };
 
 /** O que a Nova OP diz sobre os itens que trouxe sozinha. `erro` = tem o que conferir (fica em vermelho). */
 export function avisoDosItensDaFormacao(f: FormacaoUsada, carros: number, naoDividem: readonly { nome: string; quantidade: number }[]): { texto: string; erro: boolean } {
   let texto = `Itens trazidos da formação de preços "${f.nome || 'formação'}" v${f.versao || 1}${f.vencedora ? '' : ' (a mais recente: nenhuma está marcada como oficial)'}. Confira.`;
   if (carros > 1) texto += ` A formação guarda o total da venda: dividi pelos ${carros} carros.`;
   if (naoDividem.length) texto += ` Não dividem exato e ficaram com o total, corrija: ${naoDividem.map(i => `${i.nome} (${i.quantidade})`).join(', ')}.`;
-  return { texto, erro: naoDividem.length > 0 };
+  if (f.erroSetor) texto += ` Não consegui ler quem separa cada item no cadastro (${f.erroSetor}): confira a coluna "Quem separa".`;
+  return { texto, erro: naoDividem.length > 0 || !!f.erroSetor };
 }
 
 /** O selo "Sem OP" do card: só em venda ganha, só quando as OPs e as OS foram lidas (leitura que falha nunca vira "Sem OP") e não há nenhuma viva. */
 export const mostraSemOp = ({ ganho, lidas, temOpOuOs }: { ganho: boolean; lidas: boolean; temOpOuOs: boolean }): boolean => ganho && lidas && !temOpOuOs;
+
+/** `chaves` = os cards com OP ou OS viva, mais "lic:<id>" das licitações com OP: a OP lançada pela licitação também conta para o card dela. */
+export const temOpNasChaves = (chaves: ReadonlySet<string>, card: { id: unknown; licitacao_processo_id?: unknown }): boolean =>
+  chaves.has(String(card.id)) || (!!card.licitacao_processo_id && chaves.has(`lic:${card.licitacao_processo_id}`));
 
 /** O texto da Menção ao vendedor e ao gerente. */
 export function textoDaVendaSemOp(card: { titulo?: string | null; numero_pv?: string | null }): string {

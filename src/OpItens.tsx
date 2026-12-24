@@ -38,7 +38,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
 import { bomPreenchida, numeroDaBom as num } from './BomPreenchida';
-import { somarRepetidos, jaEstaPorCarro } from './VendaGanha';
+import { somarRepetidos, jaEstaPorCarro, itensDaVendaPorCarro, trocarItensDaFormacao } from './VendaGanha';
 
 export { bomPreenchida };
 const fmtQ = (v: unknown) => num(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
@@ -99,29 +99,30 @@ export async function itensDaFormacao({ crmId, licitacaoId }: { crmId?: string |
 export function itensQueParecemTotalDoLote(itens: ItemDemanda[], unidades: number) {
   if (!(unidades > 1)) return [];
   return itensPreenchidos(itens || [])
+    .filter(i => !jaEstaPorCarro(i))   // a que a janela já dividiu pelos carros não é "total do lote" (Onda 1 do PLANO_COMERCIAL)
     .map((i) => ({ nome: String(i.nome || '').trim(), quantidade: num(i.quantidade) }))
     .filter(i => i.quantidade >= unidades && i.quantidade % unidades === 0)
     .map(i => ({ ...i, porCarro: i.quantidade / unidades }));
 }
 
 /** Editor dos itens vendidos, com "carregar da formação" e "dividir por unidade" */
-export function ItensVendidosEditor({ itens, onChange, crmId, licitacaoId, unidades = 1, comSetor = false, setorPadrao = 'Almoxarifado', jaPorCarro }: {
+export function ItensVendidosEditor({ itens, onChange, crmId, licitacaoId, unidades = 1, comSetor = false, setorPadrao = 'Almoxarifado', carros }: {
   itens: ItemDemanda[]; onChange: (v: ItemDemanda[]) => void; crmId?: string | null; licitacaoId?: string | null; unidades?: number;
   /** Telecom, T2 (22/10/2026): mostra o "Quem separa" de cada linha; só faz sentido quando a rota é envio de material. `setorPadrao` é o que vale para a linha sem marca. */
   comSetor?: boolean; setorPadrao?: string;
-  /** O que a janela já dividiu pelos carros (Onda 1 do PLANO_COMERCIAL): não é "total do lote" nem se divide de novo. */
-  jaPorCarro?: Record<string, number>;
+  /** Só na Nova OP (Onda 1 do PLANO_COMERCIAL): quantos carros tem a venda. O que vier da formação entra dividido e marcado; sem isto o botão só acrescenta, como antes. */
+  carros?: number;
 }) {
   const [carregando, setCarregando] = useState(false);
   const [aviso, setAviso] = useState('');
   const temVinculo = !!(crmId || licitacaoId);
-  const suspeitos = itensQueParecemTotalDoLote(itens.filter(i => !jaEstaPorCarro(jaPorCarro, i)), unidades);
+  const suspeitos = itensQueParecemTotalDoLote(itens, unidades);
   // corrige só os suspeitos (o "÷ Dividir" divide todos); o que não parece total fica como está
   const corrigirSuspeitos = () => {
     const nomes = new Set(suspeitos.map(s => s.nome));
     onChange(itens.map(i => {
       const q = num(i.quantidade);
-      return nomes.has(String(i.nome || '').trim()) && q && q % unidades === 0 ? { ...i, quantidade: q / unidades } : i;
+      return !jaEstaPorCarro(i) && nomes.has(String(i.nome || '').trim()) && q && q % unidades === 0 ? { ...i, quantidade: q / unidades } : i;
     }));
     setAviso(`Corrigido: ${suspeitos.map(s => `${s.nome} ${s.quantidade} → ${s.porCarro}`).join('; ')} por carro.`);
   };
@@ -132,6 +133,14 @@ export function ItensVendidosEditor({ itens, onChange, crmId, licitacaoId, unida
     if (erro) { setAviso(`Não foi possível ler a formação de preços (${erro}). Tente de novo ou preencha à mão.`); return; }
     if (!formacao || !vindos.length) { setAviso('Nenhuma formação de preços com itens ligada a esta venda. Preencha à mão.'); return; }
     const jaPreenchidos = itensPreenchidos(itens);
+    if (carros !== undefined) {
+      // a Nova OP já traz a formação sozinha: carregar de novo TROCA o que veio dela, nunca repete
+      if (jaPreenchidos.some(i => i.da_formacao) && !await confirmar('Os itens da formação já estão na lista.\n\nTrocar os que vieram dela pelos de agora? O que você digitou à mão fica.')) return;
+      onChange(trocarItensDaFormacao(itens, vindos, carros));
+      setAviso(`Itens da formação "${formacao.nome || 'formação'}" v${formacao.versao || 1} na lista${carros > 1 ? `, divididos pelos ${carros} carros onde dá número inteiro` : ''}.`
+        + (comSetor && erroSetor ? ` Não consegui ler quem separa cada item no cadastro (${erroSetor}): confira a coluna "Quem separa" antes de salvar.` : ''));
+      return;
+    }
     onChange([...jaPreenchidos, ...vindos]);
     setAviso(`Carregado da formação ${formacao.vencedora ? 'oficial' : '(nenhuma marcada como oficial; usada a mais recente)'} "${formacao.nome || 'formação'}" v${formacao.versao || 1}: ${vindos.length} item(ns). Confira nomes e quantidades.`
       + (unidades > 1 ? ' As quantidades da formação são do total da venda.' : '')
@@ -140,7 +149,7 @@ export function ItensVendidosEditor({ itens, onChange, crmId, licitacaoId, unida
   const dividir = () => {
     onChange(itens.map(i => {
       const q = num(i.quantidade);
-      return { ...i, quantidade: !jaEstaPorCarro(jaPorCarro, i) && q && q % unidades === 0 ? q / unidades : q };
+      return { ...i, quantidade: !jaEstaPorCarro(i) && q && q % unidades === 0 ? q / unidades : q };
     }));
     setAviso(`Quantidades divididas pelas ${unidades} unidades (as que não dividem exato ficaram como estavam).`);
   };

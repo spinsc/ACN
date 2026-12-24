@@ -161,6 +161,8 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 - **1.1** Arrastar, "Mover para…" e o campo Estágio passam pela mesma porta: pede o **PV** (obrigatório, D15) e a **empresa**, grava tudo numa vez e abre a **Nova OP preenchida**. A OP criada sozinha saiu. **Fechando sem salvar:** Menção ao vendedor e ao gerente, uma por card, e selo vermelho **Sem OP** (D14). O PV vazio, que virava "0000" no envio da proposta, passou a ser recusado.
 - **1.2** O "Nova OP / OS" do card e o selo "Sem OP" perguntam se já há OP. A OP lançada pela licitação se liga ao card dela (quando há um só) e traz o PV. Toda OP lançada deixa uma linha no histórico do card.
 - **1.3** A formação traz os itens sozinha, somando o repetido; leitura que falha avisa em vermelho. **A formação guarda o total da venda** (conferido nos dados: vendas de 2 a 20 carros), então a janela divide por carro **só quando dá número inteiro** (D16); o resto fica com o total e aviso vermelho.
+- **Revisão independente (24/12), corrigida antes de publicar:** ao salvar, a janela acusava a própria divisão como "total do lote" (quem obedecesse mandaria metade do material); carregar a formação de novo repetia os itens; mudar a quantidade depois de editar um item não redividia; a OP do card de licitação não aparecia na licitação (e vice-versa); fechar durante o salvamento avisava "sem OP" de uma OP que ia nascer.
+- **Limite conhecido:** sair pela barra do navegador ou recarregar a página com a Nova OP aberta não manda o aviso; fica o selo "Sem OP".
 - **Fica em aberto:** os cards ganhos antes de 24/12 sem OP (12 em 24/12) passam a mostrar o selo "Sem OP"; o selo some ao lançar a OP ou a OS. Nada deles foi mexido.
 
 ### Onda 2 — Liberar ao Fiscal (decisão D3)

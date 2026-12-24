@@ -99,8 +99,8 @@ import type { Database } from './banco/tipos.crm';
 import { fmtMoeda, diasAteADataDoCard } from './CrmFormato';
 import LiberarFiscalModal from './LiberarFiscalModal';
 import { isGanho, isFaturado, isDesistencia, isFinalizada, isPerdido, portaDaMudanca, portaDoCardNovo, temObrigatorioPendente } from './PortasDoFunil';
-import { erroDoPv, temPvValido, pvParaGravar, mostraSemOp } from './VendaGanha';
-import { cardTemOpOuOs, avisarVendaSemOp, lerCardsComOs } from './VendaGanhaDados';
+import { erroDoPv, temPvValido, pvParaGravar, mostraSemOp, temOpNasChaves } from './VendaGanha';
+import { cardTemOpOuOs, vivasDoCard, avisarVendaSemOp, lerCardsComOpOuOs } from './VendaGanhaDados';
 import { PADROES_DA_OP_TELECOM } from './VendasTelecom';
 import { motivoQueNaoDesmembra, numerosDasUnidades, valoresDasUnidades, ajusteDaUnidade, type ValoresDaOp } from './DesmembrarOp';
 import { gravarCardNoEstagio } from './GravarDoComercial';
@@ -619,7 +619,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       (porCard[k] = porCard[k] || []).push(o.opl);
     });
     setOplsPorCard(porCard);
-    lerCardsComOs().then(os => setCardsComOp(os.erro ? null : new Set([...opsDosCards.filter(o => o.status_geral !== 'Cancelado').map(o => String(o.crm_oportunidade_id)), ...os.ids])));
+    lerCardsComOpOuOs().then(r => setCardsComOp(r.erro ? null : r.chaves));
     // card cuja OP tem frete por conta do cliente (FOB): o selo aparece junto do número da OP (pedido do usuário em 15/10/2026)
     const fobPorCard: Record<string, boolean> = {};
     opsDosCards.forEach((o) => { if (o.frete_responsavel === 'FOB') fobPorCard[String(o.crm_oportunidade_id)] = true; });
@@ -2124,7 +2124,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const junto = { empresa_vencedora: emp, ...(pvNovo ? { numero_pv: pvNovo } : {}) };
     const moveu = await moverCard(card, estagioDestId, junto);   // uma gravação só: etapa, empresa e PV
     if (!moveu) return false;   // o aviso já foi dado
-    const { tem, erro } = await cardTemOpOuOs(String(card.id));
+    const { tem, erro } = await cardTemOpOuOs({ id: String(card.id), licitacao_processo_id: card.licitacao_processo_id });
     if (erro) { mostrarAviso(`O card foi para "Empenhado", mas não deu para conferir se ele já tem OP (${erro}). Se faltar, use "Lançar OP" no menu do card.`, 'atencao'); return true; }
     if (!tem) setModalNovaOpOs({ crmCard: { ...card, ...junto }, aoGanhar: true });
     return true;
@@ -2138,6 +2138,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       const falta = erroDoPv(pvVenda);
       if (falta) { mostrarAviso(falta, 'erro'); return; }
       pvNovo = pvParaGravar(pvVenda);
+      const { data: agora, error: errAgora } = await supabase.from('crm_oportunidades').select('numero_pv').eq('id', op.id).maybeSingle();
+      if (errAgora) { mostrarAviso(`Não foi possível conferir o PV deste card\n${errAgora.message}`, 'erro'); return; }
+      if (temPvValido(agora?.numero_pv) && agora!.numero_pv !== pvNovo) { mostrarAviso(`Este card já tem o PV ${agora!.numero_pv} (preenchido agora há pouco). Feche e mova o card de novo.`, 'erro'); load(true); return; }
       const { data: dup, error: errDup } = await supabase.from('crm_oportunidades').select('titulo').eq('numero_pv', pvNovo).neq('id', op.id).limit(1);
       if (errDup) { mostrarAviso(`Não foi possível conferir se o PV já existe\n${errDup.message}`, 'erro'); return; }
       if (dup?.length) { mostrarAviso(`PV ${pvNovo} já está em uso em "${dup[0].titulo}". Informe outro número.`, 'erro'); return; }
@@ -2148,7 +2151,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   // Fechou a Nova OP aberta ao ganhar: se o card ficou sem OP e sem OS, o vendedor e o gerente são avisados (decisão do Matheus, 24/12/2026)
   const avisarSeFicouSemOp = async (card: CardCrm) => {
-    const { tem, erro } = await cardTemOpOuOs(String(card.id));
+    const { tem, erro } = await cardTemOpOuOs({ id: String(card.id), licitacao_processo_id: card.licitacao_processo_id });
     if (erro) { mostrarAviso(`Não deu para conferir se o card ficou sem OP (${erro}). Nenhum aviso foi enviado.`, 'atencao'); return; }
     if (tem) return;
     const r = await avisarVendaSemOp({ card: { id: String(card.id), titulo: card.titulo, numero_pv: card.numero_pv, responsavel_nome: card.responsavel_nome }, usuario: currentUser });
@@ -2158,8 +2161,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   // "Lançar OP" do menu, do selo "Sem OP" e da janela do card: avisa antes de lançar a segunda
   const lancarOpDoCard = async (card: CardCrm) => {
-    const ops = oplsPorCard[String(card.id)] || [];
-    if (ops.length) {
+    const { opls: ops, erro } = await vivasDoCard({ id: String(card.id), licitacao_processo_id: card.licitacao_processo_id });   // lê na hora: inclui as da licitação do card
+    if (erro) { if (!await confirmar(`Não deu para conferir se este card já tem OP (${erro}).\n\nLançar mesmo assim?`)) return; }
+    else if (ops.length) {
       const ja = ops.length === 1 ? `a OP ${ops[0]}` : `as OPs ${ops.join(', ')}`;
       if (!await confirmar(`Este card já tem ${ja}.\n\nLançar mais uma OP para o mesmo card?`)) return;
     }
@@ -2453,7 +2457,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       setOplDoCardAberta(data);
     };
     const lancarOp = () => lancarOpDoCard(op);
-    const semOp = mostraSemOp({ ganho, lidas: cardsComOp !== null, temOpOuOs: !!cardsComOp?.has(String(op.id)) });
+    const semOp = mostraSemOp({ ganho, lidas: cardsComOp !== null, temOpOuOs: !!cardsComOp && temOpNasChaves(cardsComOp, op) });
 
     // 08/12/2026: abre o card novo já preenchido com os dados deste, na primeira coluna; nada é gravado até salvar
     const copiarCard = () => {

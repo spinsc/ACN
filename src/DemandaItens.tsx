@@ -42,6 +42,7 @@ export type ItemDemanda = {
   produto_codigo?: string | null;
   item_id?: string | null;           // item do catálogo (cadastro_itens)
   sem_estrutura?: boolean;           // linha vendida que NÃO usa a estrutura de instalação do carro (ex.: Interled2 fixado com ventosa), 29/10/2026
+  da_formacao?: { total: number; carros: number; qtd: number } | null;   // Comercial, Onda 1: a linha veio da formação (só na tela; sai antes de gravar)
   // Telecom, fatia T2 (22/10/2026): quem separa esta linha numa venda de envio ('Almoxarifado' ou 'Telecom'). Ausente = o padrão da venda (SeparacaoEnvio.ts).
   setor?: string;
   valor_unitario?: number | string | null;  // Compras: quem pede ou o comprador informa

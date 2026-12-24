@@ -114,7 +114,7 @@ export function GruposLoteMisto({ quantidade, grupos, onChange, compacto = false
               placeholder={i === 0 ? 'Ex.: Barra giroflex, 4 SlimLED, rádio' : 'Ex.: Barra giroflex, 4 SlimLED, rádio + cela'}
               onChange={e => set(i, 'servicos', e.target.value)} />
             <ItensVendidosEditor itens={g.itens || []} onChange={v => set(i, 'itens', v)}
-              crmId={crmId} licitacaoId={licitacaoId} unidades={Number(g.qtd) || 1} />
+              crmId={crmId} licitacaoId={licitacaoId} unidades={Number(g.qtd) || 1} carros={quantidade} />
           </div>
         );
       })}

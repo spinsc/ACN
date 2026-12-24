@@ -6,7 +6,7 @@ const path = require('path');
 const { abrir, espera, esperarSistema, BASE } = require('./lib_enderecos.cjs');
 
 const FOTOS = process.argv[2] || os.tmpdir();
-const SO = (process.argv[3] || 'H,I,J,K,L').split(',');
+const SO = (process.argv[3] || 'H,I,J,K,L,M').split(',');
 let ok = 0, falhas = 0;
 const confere = (cond, nome, extra) => { if (cond) ok++; else { falhas++; console.log('FALHA', nome, extra !== undefined ? JSON.stringify(extra).slice(0, 700) : ''); } };
 
@@ -26,6 +26,7 @@ const USUARIOS = [
 ];
 const FORMACAO = { id: id(500), nome: 'ZZ Proposta', versao: 2, status: 'finalizada', vencedora: true, criado_em: '2026-12-01T12:00:00Z',
   itens: [{ produto: 'ZZTESTE Item', qt: 4, item_id: id(301) }, { produto: 'ZZ Cabo avulso', qt: 3 }] };
+const DOIS_CARROS = { ...BASE_CARD, id: id(114), titulo: 'ZZTESTE Dois carros', estagio_id: GANHO.id, numero_pv: '7003', empresa_vencedora: 'ACN', fluxo_entrega: 'adaptacao_matriz', quantidade: 2 };
 const OP_EXISTENTE = { id: id(401), opl: 'A7002.2612', status_geral: 'Em Espera PCP', crm_oportunidade_id: GANHA_COM_OP.id, fluxo_entrega: 'adaptacao_matriz', itens_vendidos: [], quantidade: 1 };
 
 function simulador(cards) {
@@ -46,10 +47,12 @@ function simulador(cards) {
     if (url.includes('/rest/v1/cotacoes_precos?') && url.includes(FORMACAO.id)) return resp([FORMACAO]);
     if (url.includes('/rest/v1/cotacoes_precos_vinculos') && url.includes(GANHA_SEM_OP.id)) return { body: [{ cotacao_id: id(501) }] };
     if (url.includes('/rest/v1/cotacoes_precos?') && url.includes(id(501))) return resp([{ ...FORMACAO, id: id(501), itens: [{ produto: 'ZZTESTE Item', qt: 1, item_id: id(301) }] }]);
+    if (url.includes('/rest/v1/cotacoes_precos_vinculos') && url.includes(DOIS_CARROS.id)) return { body: [{ cotacao_id: id(502) }] };
+    if (url.includes('/rest/v1/cotacoes_precos?') && url.includes(id(502))) return resp([{ ...FORMACAO, id: id(502), itens: [{ produto: 'ZZTESTE Item', qt: 4, item_id: id(301) }] }]);
     if (url.includes('/rest/v1/oples?')) {
       if (url.includes('opl=in.') || url.includes('opl=eq.')) return resp([]);
       if (url.includes('crm_oportunidade_id=eq.')) return resp(url.includes(GANHA_COM_OP.id) ? [OP_EXISTENTE] : []);
-      if (url.includes('crm_oportunidade_id=not.is.null')) return { body: [OP_EXISTENTE] };
+      if (/crm_oportunidade_id(=|\.)not\.is\.null/.test(url)) return { body: [OP_EXISTENTE] };
       return resp([]);
     }
     if (url.includes('/rest/v1/cadastro_itens?') && url.includes('inclui_item_id')) return { body: [] };
@@ -58,7 +61,7 @@ function simulador(cards) {
   };
 }
 const escrita = (url, metodo, corpo, headers) => {
-  if (url.includes('/rest/v1/rpc/')) return { body: url.includes('mencoes_ja_pendente') ? false : [] };
+  if (url.includes('/rest/v1/rpc/')) return { body: url.includes('mencoes_ja_pendente') ? false : url.includes('mencoes_resolver_todos') ? 1 : [] };
   const obj = /pgrst\.object/.test(String((headers || {}).accept || ''));
   const linhas = [].concat(corpo ? JSON.parse(corpo) : [{}]).map((l, i) => ({ id: id(900 + i), ...l }));
   if (metodo === 'PATCH') { const m = /id=eq\.([0-9a-f-]+)/.exec(url); return { body: obj ? { id: m && m[1] } : [{ id: m ? m[1] : id(999) }] }; }
@@ -204,6 +207,48 @@ const mover = async (page, titulo, nomeDaColuna) => {
     await page.evaluate(() => [...document.querySelectorAll('.acn-crm-enviado .acn-modal-rodape button')].pop()?.click()); await espera(1500);
     confere(gravadas(gravacoes, 'crm_oportunidades').length === 0, 'L: sem PV não grava', gravadas(gravacoes, 'crm_oportunidades').map((x) => x.dados));
     confere(t.alertas.some((a) => /Informe o número do PV/.test(a)) || /Informe o número do PV/.test(await texto(page)), 'L: diz o porquê', t.alertas);
+  });
+
+  // M — venda de 2 carros: a divisão vale ao salvar, ao mudar a quantidade e ao carregar a formação de novo
+  if (SO.includes('M')) await cena('M', [DOIS_CARROS], async (t) => {
+    const { page, gravacoes } = t;
+    await abrirQuadro(page, 'ZZTESTE Dois carros'); await espera(1500);
+    await page.evaluate(() => [...document.querySelectorAll('.acn-crm-card .acn-selo')].find((s) => s.innerText.trim() === 'Sem OP')?.click()); await espera(3500);
+    const linhas = () => page.evaluate(() => {
+      const raiz = document.querySelector('.acn-nop-rodape')?.parentElement;
+      return raiz ? [...raiz.querySelectorAll('.acn-opit-quadro input')].filter((i) => i.value).map((i) => i.value) : [];
+    });
+    const qtdCarros = (n) => page.evaluate((v) => {
+      const rot = [...document.querySelectorAll('.acn-nop-rot')].find((e) => /Qtd\. Ve/i.test(e.innerText));
+      const i = rot.parentElement.querySelector('input');
+      Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, v); i.dispatchEvent(new Event('input', { bubbles: true }));
+    }, String(n));
+    confere((await linhas()).join() === 'ZZTESTE Item,2', 'M: 4 por 2 carros entra como 2', await linhas());
+    await clicar(page, 'Carregar da formação oficial', '.acn-opit-quadro'); await espera(1500);
+    confere(/já estão na lista/.test(await texto(page, '.acn-dialogo')), 'M: carregar de novo pergunta se troca', await texto(page, '.acn-dialogo'));
+    await page.evaluate(() => [...document.querySelectorAll('.acn-dialogo button')].pop()?.click()); await espera(1200);
+    confere((await linhas()).join() === 'ZZTESTE Item,2', 'M: carregar de novo não repete o item', await linhas());
+    await qtdCarros(4); await espera(1200);
+    confere((await linhas()).join() === 'ZZTESTE Item,1', 'M: com 4 carros vira 1', await linhas());
+    await qtdCarros(2); await espera(1200);
+    confere((await linhas()).join() === 'ZZTESTE Item,2', 'M: de volta a 2 carros, 2', await linhas());
+    await page.evaluate(() => { const i = [...document.querySelectorAll('input')].find((x) => /dias/i.test((x.closest('div')?.innerText || '')) && x.inputMode === 'numeric'); if (i) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '30'); i.dispatchEvent(new Event('input', { bubbles: true })); } });
+    await espera(500); gravacoes.length = 0;
+    const perguntas = [];
+    await page.evaluate(() => [...document.querySelectorAll('.acn-nop-rodape button')].pop()?.click());
+    for (let i = 0; i < 6; i++) {
+      await espera(1500);
+      if (!(await page.$('.acn-dialogo'))) continue;
+      perguntas.push(await texto(page, '.acn-dialogo'));
+      await page.evaluate(() => [...document.querySelectorAll('.acn-dialogo button')].pop()?.click());
+    }
+    confere(perguntas.every((p) => !/TOTAL/.test(p)), 'M: salvar não acusa o que a janela dividiu', perguntas);
+    const ops = gravadas(gravacoes, 'oples', 'POST').flatMap((x) => [].concat(x.dados));
+    confere(ops.length === 2 && ops.every((o) => o.crm_oportunidade_id === DOIS_CARROS.id && o.itens_vendidos.length === 1 && o.itens_vendidos[0].quantidade === 2), 'M: duas OPs, 2 unidades cada', ops.map((o) => [o.opl, o.itens_vendidos]));
+    confere(ops.every((o) => !JSON.stringify(o.itens_vendidos).includes('da_formacao')), 'M: a marca da formação não vai ao banco', ops[0] && ops[0].itens_vendidos);
+    confere(gravacoes.some((g) => g.url.includes('mencoes_resolver_todos') && /sem_op/.test(g.corpo || '')), 'M: encerra o aviso "sem OP"', gravacoes.map((g) => g.url.split('/v1/')[1]));
+    if (!ops.length) console.log('DEBUG M', (await texto(page, '.acn-nop-erro, .acn-aviso')).slice(0, 400));
+    await page.screenshot({ path: path.join(FOTOS, 'onda1-M-criadas.png') });
   });
 
   console.log(`${ok} conferências certas, ${falhas} falha(s)`);
