@@ -1,6 +1,6 @@
 -- Comercial, Onda 2 (PLANO_COMERCIAL 2.2; decisões do Matheus em 24/12/2026): o vendedor é chamado quando a venda dele fica pronta para liberar ao Fiscal e quando a nota sai.
 -- A OP chega a essas etapas por vários caminhos (Adaptação, Telecom, saída do frete, serviço de terceiro, Fiscal), por isso o aviso nasce aqui, no banco.
---   * Uma Menção por VENDA (o card do CRM; sem card, o número da OP sem o /NN), na primeira unidade pronta; outra só depois que a pendente for lida ou encerrada.
+--   * Uma Menção por VENDA (o card do CRM; sem card, o número da OP sem o /NN), na primeira unidade pronta; outra só depois que a pendente for encerrada (ter sido lida não basta: num lote viraria um aviso por unidade).
 --   * Quem recebe: responsável comercial e vendedor da OP (pelo ID da pessoa); sem nenhum ativo, quem abriu. Nunca quem fez a mudança nem a conta de teste.
 --   * A venda saiu da etapa (nenhuma OP dela espera mais): o aviso pendente é encerrado sozinho.
 -- Só OPs que mudam de etapa a partir de agora: as vendas já paradas não são avisadas (aparecem na contagem da tela).

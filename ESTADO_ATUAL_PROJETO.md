@@ -5,7 +5,7 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Comercial, Onda 2 (24/12/2026): commitada no ramo `claude/plano-comercial-b7b878` e NÃO publicada** (hash no `git log`). No "Liberar Fiscal" o cliente sai do cadastro e pode valer para todas as OPs da venda; o Comercial e o Início mostram as vendas esperando a liberação; o vendedor é avisado quando a venda fica pronta e quando a nota sai. **O gatilho dos avisos NÃO está no banco** e o ensaio da versão final dele não rodou (a confirmação venceu sem resposta; a primeira versão tinha passado 11 de 11, desfeita). Testes: 954 de regra, 66 de 66 defeitos plantados, 40 conferências de tela na cena nova e 38, 39, 39 e 17 nas vizinhas, tudo com dado inventado e gravação bloqueada.
+**Comercial, Onda 2 (24/12/2026): o código foi publicado com o OK do Matheus pelo push que leva este commit** (`e86b08dc`; conferir com `gh run list`). **O gatilho dos avisos ainda NÃO está no banco.** No "Liberar Fiscal" o cliente sai do cadastro e pode valer para todas as OPs da venda; o Comercial e o Início mostram as vendas esperando a liberação; o vendedor é avisado quando a venda fica pronta e quando a nota sai. O ensaio da versão final do gatilho passou **16 de 16** (lote de 90 OPs: 147 ms entrando na etapa, 388 ms saindo; tudo desfeito); a aplicação não aconteceu porque a confirmação venceu sem clique. Testes: 954 de regra, 66 de 66 defeitos plantados, 40 conferências de tela na cena nova e 38, 39, 39 e 17 nas vizinhas, tudo com dado inventado e gravação bloqueada.
 
 **Comercial, Onda 1 (24/12/2026): publicada com o OK do Matheus pelo push que leva este commit** (`44d2d8a5` e `0e8d68dd`; conferir com `gh run list`). Ganhar a venda abre a Nova OP preenchida (a OP não nasce mais sozinha); PV obrigatório para Empenhado; fechar sem salvar avisa vendedor e gerente e o card fica "Sem OP"; itens da formação divididos por carro quando dá inteiro. Uma revisão independente achou um defeito que dobraria a divisão e outros seis importantes, corrigidos no segundo commit. **Nada mudou no banco.** Testes: 941 de regra, 43 de 43 defeitos plantados e os testes de tela das Ondas 0 e 1 com dados inventados (gravação bloqueada). **Ninguém usou com dado real.**
 
@@ -37,7 +37,7 @@ Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verd
 
 ## 2. Em aberto / Pendências
 
-**Comercial, Onda 2 (24/12), do Matheus:** dizer se publica. Antes do push: ensaio do gatilho e `ensaio_de_custo.sql`, aplicar `comercial_avisos_de_venda.sql` (cada um pede o clique dele na caixa de confirmação), `npm run tipos-banco` e `conferir`; depois `/saude-banco`. **Publicar o código sem o gatilho não quebra nada** (só não há avisos).
+**Comercial, Onda 2 (24/12), do Matheus:** com ele no computador, ligar os avisos: aplicar `supabase/sql/comercial_avisos_de_venda.sql` (a caixa de confirmação vence em 10 minutos), depois `npm run tipos-banco`, `conferir` e a medida de custo. Até lá a contagem das vendas funciona; só não há aviso em Menções. Medida de custo de antes (24/12, sem o gatilho): "lista de OPs" 134 ms para um limite de 120, o resto dentro.
 
 **Comercial, Onda 1 (24/12), do Matheus:** testar uma venda real no site (ganhar, conferir a Nova OP preenchida, fechar sem salvar e ver o aviso). Os cards já ganhos sem OP passaram a mostrar "Sem OP" (12 em 24/12).
 
@@ -83,7 +83,7 @@ Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verd
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-**Comercial, Onda 2:** com o OK do Matheus, rodar `supabase/sql/comercial_avisos_de_venda_teste.sql` junto da migração dentro de `begin; … ` (13 cenários; o relatório vem na mensagem de erro e tudo é desfeito), depois o roteiro da seção 2.
+**Comercial, Onda 2:** aplicar o gatilho (`supabase/sql/comercial_avisos_de_venda.sql`, nome da migração `comercial_avisos_de_venda`) com o Matheus no computador; antes, conferir no banco que ele não existe (`pg_trigger`, `oples_avisar_venda`).
 
 **Antes de tudo, visual:** esperar o retorno do Matheus olhando o site. Se apontar uma tela, mexer nela (estilos em `src/design.css`; cores por setor em `src/DashboardTab.tsx`, `COR_DA_TELA`) e atualizar o manual do setor no mesmo commit.
 00. **Fluxo de caixa (R4) publicado:** falta o uso real (informar o saldo das duas contas e conferir os números com o Financeiro). Não há próxima fatia do financeiro aprovada.
@@ -96,7 +96,7 @@ Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verd
 
 ## 4. Alertas de banco / deploy
 
-- **Comercial, Onda 2:** migração `comercial_avisos_de_venda` **ainda não aplicada** (duas funções e um gatilho em `oples`; desfazer com `comercial_avisos_de_venda_reverter.sql`). Nenhum dado do banco mexido.
+- **Comercial, Onda 2:** código publicado; migração `comercial_avisos_de_venda` **ainda não aplicada** (duas funções e um gatilho em `oples`; desfazer com `comercial_avisos_de_venda_reverter.sql`). Nenhum dado do banco mexido.
 - **Banco (24/12, fluxo de caixa): migrações `financeiro_fluxo_r4` e `financeiro_fluxo_r4_nota_de_ata` APLICADAS antes do push do código** (24/12): duas tabelas novas vazias (`financeiro_fluxo_saldos` e `financeiro_fluxo_config`, uma linha com o prazo de 30 dias) e as funções `financeiro_fluxo_ler`/`_gravar`; nada de dado existente mexido; saúde do banco normal depois. Desfazer: `supabase/sql/financeiro_fluxo_r4_reverter.sql` (para se houver saldo informado).
 - **Banco (24/12, borderô): migração `financeiro_receber_r3_bordero` APLICADA antes do push** (tabelas `financeiro_borderos` e `financeiro_bordero_itens`, coluna `financeiro_receber.bordero_id`, funções `financeiro_bordero_ler`/`_gravar`, e as funções `financeiro_receber_ler`/`_gravar` ganharam o borderô). Desfazer: `supabase/sql/financeiro_receber_r3_reverter.sql`, só antes de o Financeiro usar.
 - **Banco (23/12, emissor F1 a F3): SEIS migrações aplicadas, todas com tabelas vazias e nenhuma empresa ligada** (`emissor_recebidas` e `emissor_recebidas_ajustes_revisao`, `emissor_certificado_f2`, `emissor_emissao_f3`, `emissor_emissao_f3_devolver_tentativa` e `emissor_emissao_f3_revisao`): tabelas `emissor_empresas`, `emissor_documentos`, `emissor_documentos_xml`, `emissor_rodadas`, `emissor_rotina_segredo`, `fiscal_emissoes` e `fiscal_emissoes_valores`; funções `emissor_*` e `fiscal_emissao_*` (as de servidor só para `service_role`); `calendario_eventos_base` e `calendario_alvos` ganharam o ramo do certificado (**remendo de texto**: nunca recrie essas funções do zero). Saúde do banco conferida depois delas (CPU normal, sem timeout; o ensaio do Calendário antes e depois, em F2, deu o mesmo tempo: ~54 ms). **Nenhuma rotina agendada**: os `cron.schedule` estão comentados.
