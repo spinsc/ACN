@@ -5,7 +5,7 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Plano do Comercial (24/12/2026), commitado no ramo `claude/plano-comercial-b7b878`, NÃO publicado** (`cea6a0c3`): `PLANO_COMERCIAL.md`, análise de sete especialistas do caminho da venda até a OP, com quatro decisões do Matheus na seção 7. Só documento: nada no código, no banco nem nos dados.
+**Plano do Comercial (24/12/2026), publicado com o OK do Matheus pelo push que leva este commit** (`cea6a0c3`; conferir com `gh run list`): `PLANO_COMERCIAL.md`, análise de sete especialistas do caminho da venda até a OP, com quatro decisões do Matheus na seção 7. Só documento: nada no código, no banco nem nos dados.
 
 **Contas a receber, borderô de antecipação (24/12/2026): publicado com o OK do Matheus pelo push que leva este commit** (`91f40758`; conferir com `gh run list`). Botão **Borderôs** na aba Contas a receber: montar (contas reservadas), planilha para o banco, confirmar o crédito com o que caiu (custo dividido entre as contas), cancelar e desfazer. **Banco já aplicado** (migração `financeiro_receber_r3_bordero`: duas tabelas novas, uma coluna nula em `financeiro_receber` e as funções; nada de dado existente mexido; teste do banco 49 de 49, tudo desfeito, e a numeração voltou a BA-00001). Testes: regras 12 novas (868 no total), 33 de 33 defeitos plantados, navegador 91 de 91, manual com três fotos novas.
 
@@ -29,7 +29,7 @@ Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verd
 
 ## 2. Em aberto / Pendências
 
-**Plano do Comercial (24/12), do Matheus:** dar o OK para publicar; decidir o que está em aberto (D5 a D11, seção 7); conferir as OPs com número da Detech gravadas como ACN (o plano só dá a contagem); levar as perguntas da seção 8 ao pessoal. Só se constrói o que ele mandar, a começar pela Onda 0.
+**Plano do Comercial (24/12), do Matheus:** decidir o que está em aberto (D5 a D11, seção 7); conferir as OPs com número da Detech gravadas como ACN (o plano só dá a contagem); levar as perguntas da seção 8 ao pessoal. Só se constrói o que ele mandar, a começar pela Onda 0.
 
 **Visual novo (24/12), do Matheus:** olhar no site e dizer o que ajustar. **Não conferido:** os testes de navegador das telas além de Contas a pagar, o modo escuro depois da etapa 2 e a medida final do Compras no celular.
 
