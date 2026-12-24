@@ -163,7 +163,7 @@ export function aplicarDiferencaNaBom(bom: Livre[], dif: DiferencaDeMaterial[], 
       if (idx < 0) { naoAchou.push(d); continue; }
       const resta = num(linhas[idx].quantidade) - tira;
       if (resta > 0.0001) linhas[idx].quantidade = resta;
-      else { if (resta < -0.0001) naoAchou.push({ ...d, delta: -(tira + resta) }); linhas.splice(idx, 1); }
+      else { if (resta < -0.0001) naoAchou.push({ ...d, delta: resta }); linhas.splice(idx, 1); }
     }
   }
   return { bom: linhas, naoAchou };
