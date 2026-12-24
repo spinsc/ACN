@@ -27,7 +27,7 @@ Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verd
 
 **Visual novo (24/12), do Matheus:** olhar no site e dizer o que ajustar. **Não conferido:** os testes de navegador das telas além de Contas a pagar, o modo escuro depois da etapa 2 e a medida final do Compras no celular.
 
-**Achado em 24/12, fora do PCP:** a 960 e 820 px de largura o topo do sistema corta o nome da tela ("PCI" no lugar de "PCP"). (A coluna "Ações" que cobria "Prazo" e "No PCP" no tablet em pé e o defeito do Comercial no servidor de desenvolvimento foram resolvidos em 24/12; o do Comercial está commitado e **ainda não publicado**, falta o OK do Matheus.)
+**Achado em 24/12, fora do PCP:** a 960 e 820 px de largura o topo do sistema corta o nome da tela ("PCI" no lugar de "PCP"). (A coluna "Ações" que cobria "Prazo" e "No PCP" no tablet em pé e o defeito do Comercial no servidor de desenvolvimento foram resolvidos em 24/12; o do Comercial foi publicado com o OK do Matheus (`241f7184`, pelo push que leva este commit).)
 
 **Fiscal, integração com o emissor (23/12/2026) — o que NÃO foi feito e por quê:**
 
