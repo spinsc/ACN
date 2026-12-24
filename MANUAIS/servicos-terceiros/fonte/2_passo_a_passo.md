@@ -137,6 +137,27 @@ Estes passos aparecem em dois lugares: no menu **⋯** do cartão (os de voltar 
 
 > **Atenção:** se o sistema **não conseguir ler** a situação do cartão no Financeiro, o selo vira o neutro **Pagamento pedido, situação não lida**. Ele **nunca** diz "a pagar" nem "pago" no escuro: a próxima leitura que der certo mostra a verdade.
 
+## Fechar o mês de um prestador (uma nota com tudo)
+
+![Fechar o mês com a nota que não bate: diferença em vermelho e o botão desligado](img/25-fechar-mes-diferenca.jpg)
+
+![Fechar o mês com a nota que bate: o botão Pedir pagamento da nota liberado](img/26-fechar-mes-confere.jpg)
+
+**Quando usar:** o prestador (a pintura, por exemplo) manda **uma nota só** com os serviços do mês. Em vez de caçar as caixinhas no Quadro, o sistema reúne tudo e confere com a nota.
+
+**Quem faz:** quem vê valores e pode pedir o pagamento dos serviços.
+
+**Passo a passo**
+
+1. No alto da tela, clique em **Fechar o mês**.
+2. Escolha o **Mês** (vem o último mês já terminado que tem serviço sem pedido) e o **Prestador**.
+3. Confira a lista. Os serviços **do mês** vêm marcados; os de **meses anteriores** ainda sem pedido aparecem embaixo, desmarcados: marque se a nota também os cobre.
+4. Informe o **Número da nota** e o **Total da nota**.
+5. Se a soma não bater, a **Diferença** aparece em vermelho, dizendo se a nota cobra a mais ou a menos, e o botão fica desligado. **Corrija antes**: acerte o valor final do serviço que está errado (abra o serviço, **Reabrir** e dê como realizado de novo com o valor certo), marque o que faltou, ou peça outra nota ao prestador.
+6. Quando bater, clique em **Pedir pagamento da nota**: abre a janela de sempre do pedido de pagamento, já com o número da nota. Anexe o arquivo da nota e envie.
+
+> **Dica:** só entram serviços **realizados**, com valor final e sem pedido. Os de mais de 120 dias aparecem depois de **Mostrar todos**, na Lista. Um pedido leva no máximo 100 serviços.
+
 ## Anexar arquivo a um serviço (em qualquer etapa)
 
 Na janela do serviço, o botão **Anexar arquivos** funciona **em qualquer situação**: A definir, Agendado, Realizado ou Cancelado (por exemplo, a **nota fiscal** do prestador ou o **comprovante** do pagamento). **Qualquer pessoa que entrou no sistema anexa**; o nome de quem anexou fica no arquivo e no histórico do serviço. **Tirar** um arquivo da lista é de quem pediu o serviço, da Adaptação (nos tipos dela), dos gerentes, do Admin ou de **quem anexou aquele arquivo**. O arquivo tirado da lista continua guardado, e o histórico diz o que entrou e o que saiu.

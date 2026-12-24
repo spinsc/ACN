@@ -2,7 +2,7 @@
 // O que é de `terceiros_*`, das demandas do Financeiro e da Vistoria de pátio é SIMULADO (pasta simulador/, o mesmo simulador dos testes das fatias T2 a T5); o resto do sistema (menu, tipos de serviço) vem
 // do banco real, só leitura, com o crachá da conta de teste (precisa do arquivo %USERPROFILE%\.acn-teste\zzteste.json, ver o CLAUDE.md).
 //   NODE_PATH=<node_modules que tenha puppeteer-core> node MANUAIS/servicos-terceiros/fotos.cjs [parte]
-//   partes: quadro, cartao (grupo, agenda, lista), relatorio, pedir, agendar, realizar, pagamento, vistoria, ordens, contrato, cadastros, op   (sem argumento: todas)
+//   partes: quadro, cartao (grupo, agenda, lista), relatorio, pedir, agendar, realizar, pagamento, vistoria, ordens, contrato, cadastros, op, fechamento   (sem argumento: todas)
 // Saída: public/manuais/servicos-terceiros/img (o manual cita as fotos por "img/NN-nome.jpg").
 const fs = require('fs');
 const path = require('path');
@@ -331,6 +331,33 @@ const mesPassado = (hoje) => { const d = new Date(hoje + 'T12:00:00'); d.setDate
       await fotoDaJanela(page, '13-saida-vistoria');
       await fecharTudo(page);
     }
+  });
+
+  // ═════════════ FECHAR O MÊS (24/12/2026): primeiro com a nota que não bate, depois batendo; confere também que o botão só libera quando bate ═════════════
+  if (quer('fechamento')) await comTela(janelaAlta, async (page) => {
+    if (process.env.CEL) await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1.5 });
+    await abrirTerceiros(page);
+    const conferir = (cond, texto) => console.log((cond ? 'OK    ' : 'FALHA ') + texto);
+    conferir(await clicarTexto(page, 'button', 'Fechar o mês'), 'o botão Fechar o mês abre a janela');
+    await page.waitForSelector('[data-fech="mes"]', { timeout: 15000 });
+    await preencher(page, '[data-fech="mes"]', M0); await espera(300);
+    await escolher(page, '[data-fech="prestador"]', 'Pintura Rápida'); await espera(400);
+    const texto = () => page.$eval('[role=dialog]', e => e.innerText.replace(/\s+/g, ' '));
+    const liberado = () => page.evaluate(() => { const b = [...document.querySelectorAll('[role=dialog] button')].find(x => x.textContent.includes('Pedir pagamento da nota')); return !!b && !b.disabled; });
+    conferir(/1 serviço\(s\) marcado\(s\) R\$ 1\.250,00/.test(await texto()), 'o serviço do mês vem marcado e somado');
+    conferir(/De meses anteriores/.test(await texto()), 'o de mês anterior aparece desmarcado, à parte');
+    await preencher(page, '[data-fech="numero"]', '4521');
+    await page.click('[role=dialog] input[inputmode="decimal"]'); await page.keyboard.type('3250'); await espera(400);
+    conferir(/A nota cobra R\$ 2\.000,00 a mais/.test(await texto()) && !(await liberado()), 'nota maior que os serviços: diferença em vermelho e botão desligado');
+    await fotoDaJanela(page, '25-fechar-mes-diferenca');
+    await page.evaluate(() => { const c = [...document.querySelectorAll('[role=dialog] tbody input[type=checkbox]')].find(x => !x.checked); c.click(); }); await espera(400);
+    conferir(/2 serviço\(s\) marcado\(s\) R\$ 3\.250,00/.test(await texto()) && await liberado(), 'marcando o que faltava, bate e o botão libera');
+    await fotoDaJanela(page, '26-fechar-mes-confere');
+    await botaoDaJanela(page, 'Fechar o mês de um prestador', 'Pedir pagamento da nota'); await espera(900);
+    const jan = await texto();
+    conferir(/Fechamento do mês: a nota 4521 de R\$ 3\.250,00/.test(jan), 'abre o pedido de pagamento dizendo a nota conferida');
+    conferir(await page.evaluate(() => [...document.querySelectorAll('[role=dialog] input')].some(x => x.value === '4521')), 'o número da nota vai preenchido no pedido');
+    await fecharTudo(page);
   });
 
   // ═════════════ ORDENS ═════════════

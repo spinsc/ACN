@@ -52,6 +52,11 @@ function estender(b, T) {
   // ───────── LEITURAS ─────────
   const lerBase = b.simular;
   b.simular = (url, r) => {
+    // 24/12/2026: a situação do pagamento passou a ser lida do cartão do Financeiro (terceiros_pagamentos); o cartão simulado é a mesma "demanda" de antes
+    if (/\/rest\/v1\/terceiros_pagamentos\?/.test(url)) {
+      const ids = ((url.match(/[?&]id=in\.\(([^)]*)\)/) || [])[1] || '').split(',').filter(Boolean);
+      return { body: b.demandas.filter(d => ids.includes(d.id)).map(d => ({ id: d.id, status: d.status })) };
+    }
     if (/\/rest\/v1\/demandas_avulsas\?/.test(url)) {
       if (b.falharDemandas) return { status: 500, body: { message: 'falha simulada nas demandas do Financeiro' } };
       const ids = ((url.match(/[?&]id=in\.\(([^)]*)\)/) || [])[1] || '').split(',').filter(Boolean);

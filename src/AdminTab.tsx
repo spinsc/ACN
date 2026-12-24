@@ -131,7 +131,7 @@ export default function AdminTab() {
       {abaAtiva === 'cotacoes_cfg' && <PainelCotacoesCfg />}
       {abaAtiva === 'markup_cfg' && <><PainelMarkupCfg /><PainelFreteCobradoCfg /></>}
       {abaAtiva === 'nfc_cfg'      && <PainelNfcCfg />}
-      {abaAtiva === 'notificacoes' && <PainelNotificacoes perfis={PERFIS} />}
+      {abaAtiva === 'notificacoes' && <PainelNotificacoes perfis={[...PERFIS, 'Financeiro']} />}
       {abaAtiva === 'feriados'     && <PainelFeriados />}
       {/* o usuário que entrou (lido acima) vai junto, como nos Centros de Custo */}
       {abaAtiva === 'veiculos'     && (

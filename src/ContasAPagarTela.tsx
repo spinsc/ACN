@@ -13,7 +13,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   mdiMagnify, mdiRefresh, mdiDownload, mdiCalendarCheck, mdiCallSplit, mdiClose, mdiCancel, mdiUndo, mdiFileDocumentCheckOutline,
   mdiCalendarClock, mdiCheckDecagram, mdiLockOpenVariantOutline, mdiCashCheck, mdiCashRefund, mdiCalendarRemove, mdiCloseCircleOutline, mdiScaleBalance,
-  mdiPlus, mdiCalendarSync, mdiPencil, mdiCheckAll,
+  mdiPlus, mdiCalendarSync, mdiPencil, mdiCheckAll, mdiUpload,
 } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Chips, Faixa, Selo, hojeISO, type Tom } from './Interface';
@@ -53,6 +53,7 @@ import { montarEnderecoDaAba } from './Rotas';
 import { JanelaDaConta, JanelaDasContasFixas, QuadroDaConta } from './ContasAPagarAvulsoTela';
 import { resumoDaPrevisao } from './PrevisaoDePagamento';
 import { lerPrevisoesDoBanco, type LeituraDasPrevisoes } from './ContasAPagarDados';
+import { JanelaDaCargaDoFocco } from './CargaDoFoccoTela';
 import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
 import './contasapagar.css';
@@ -594,7 +595,7 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
   const historico = detalhe?.lidos?.titulos[0]?.historico ?? null;
   const nota = detalhe?.lidos?.titulos[0]?.nota ?? null;
   const pedidoT = detalhe?.lidos?.titulos[0]?.pedido_terceiro ?? t.pedido_terceiro;
-  const ROTULO_DO_CREDOR: Record<FamiliaDaOrigem, string> = { nota: 'Fornecedor', conta: 'Fornecedor', terceiro: 'Favorecido', cte: 'Transportadora', viagem: 'Equipe', cartao: 'Cartão' };
+  const ROTULO_DO_CREDOR: Record<FamiliaDaOrigem, string> = { nota: 'Fornecedor', conta: 'Fornecedor', terceiro: 'Favorecido', cte: 'Transportadora', viagem: 'Equipe', cartao: 'Cartão', focco: 'Fornecedor' };
   const motivoAprovar = etapa === 'programado' ? motivoQueNaoAprova(t, eu) : '';
   const motivoProgramar = t.situacao === 'aberto' && !t.aprovado_em ? motivoQueNaoPrograma(t) : '';
   return (
@@ -608,6 +609,7 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
           <div><dt>Valor</dt><dd><strong>{dinheiro(t.valor)}</strong></dd></div>
           <div><dt>Vencimento</dt><dd>{dataBR(t.vencimento)} <SeloDoTitulo t={t} hoje={hoje} />{t.vencimento_original && t.vencimento_original !== t.vencimento ? <div className="acn-fraco">na nota: {dataBR(t.vencimento_original)}</div> : null}</dd></div>
           {daNota && <div><dt>Nota</dt><dd>{nomeDaNota(t)} · emitida em {dataBR(t.emissao_dia)}{nota?.valor_nf != null ? ` · ${dinheiro(nota.valor_nf)}` : ''}{nota?.so_pdf ? ' · registrada só pelo PDF' : ''}<div className="acn-fraco">{textoDaParcela(t)} · {rotuloDoTipoDaNota(t.tipo_nota)}</div></dd></div>}
+          {familia === 'focco' && <div><dt>Do Focco</dt><dd>{nomeDoDocumento(t)} · {textoDaParcela(t)}<div className="acn-fraco">Veio pela carga do Focco. Quando o XML da nota chegar, a conta que nasce dele substitui esta.</div></dd></div>}
           {daNota && nota?.natureza && <div><dt>Natureza da operação</dt><dd>{nota.natureza}</dd></div>}
           {familia === 'cte' && <div><dt>Conhecimento de frete</dt><dd>{nomeDoDocumento(t)} · emitido em {dataBR(t.emissao_dia)}{t.cte?.valor_prestacao != null ? ` · frete ${dinheiro(t.cte.valor_prestacao)}` : ''}{t.cte?.so_pdf ? ' · registrado só pelo PDF' : ''}<div className="acn-fraco">{textoDaParcela(t)}</div></dd></div>}
         </dl>
@@ -762,7 +764,7 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
 
 // ═══ A aba ═════════════════════════════════════════════════════════════════════════════════
 /** P4: o selo da origem na lista (a nota e a conta sem nota já se mostram pelo documento). */
-const SELO_DA_ORIGEM: Partial<Record<FamiliaDaOrigem, string>> = { terceiro: 'Terceiro', cte: 'Frete', viagem: 'Viagem', cartao: 'Cartão' };
+const SELO_DA_ORIGEM: Partial<Record<FamiliaDaOrigem, string>> = { terceiro: 'Terceiro', cte: 'Frete', viagem: 'Viagem', cartao: 'Cartão', focco: 'Focco' };
 const ROTULO_DO_MOSTRAR: Record<Mostrar, string> = {
   abertos: 'Em aberto', vencidos: 'Vencidos', hoje: 'Vencem hoje', semana: 'Próximos 7 dias', mes: 'Próximos 30 dias', confirmar: 'A confirmar',
   a_aprovar: 'A aprovar', aprovados: 'Aprovados', travados: 'Travados', pagos: 'Pagos', antes: 'Antes do início', cancelados: 'Cancelados', todos: 'Todos',
@@ -791,6 +793,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
   const [vendoAlcada, setVendoAlcada] = useState(false);
   const [lancando, setLancando] = useState(false);
   const [vendoFixas, setVendoFixas] = useState(false);
+  const [carregandoFocco, setCarregandoFocco] = useState(false);
   const [registrando, setRegistrando] = useState<string[] | null>(null);
   const [baixando, setBaixando] = useState<string[] | null>(null);
   const mostrar = mostrarTxt as Mostrar;
@@ -911,6 +914,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
             <Botao pequeno icone={mdiFileDocumentCheckOutline} onClick={conferir} disabled={conferindo || carregando} title="Refaz os títulos a partir de todas as notas de entrada guardadas">{conferindo ? 'Conferindo…' : 'Conferir com as notas'}</Botao>
             <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtrados.length}>Baixar planilha</Botao>
             <Botao pequeno icone={mdiCalendarSync} onClick={() => { setAviso(null); setVendoFixas(true); }} disabled={semLeitura}>Contas fixas</Botao>
+            <Botao pequeno icone={mdiUpload} onClick={() => { setAviso(null); setCarregandoFocco(true); }} disabled={semLeitura}>Carregar do Focco</Botao>
             <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => { setAviso(null); setLancando(true); }} disabled={semLeitura}>Lançar conta a pagar</Botao>
           </div>
         )}
@@ -1033,6 +1037,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
         onMudou={(texto, tom = 'ok') => { fecharTitulo(); setAviso(texto ? { tom, texto } : null); void carregar(); }} />}
       {lancando && <JanelaDaConta original={null} hoje={hoje} currentUser={currentUser} onClose={() => setLancando(false)} onReler={() => { setLancando(false); void carregar(); }}
         onGravado={texto => { setLancando(false); setAviso({ tom: 'ok', texto }); void carregar(); }} />}
+      {carregandoFocco && <JanelaDaCargaDoFocco tipo="pagar" currentUser={currentUser} onClose={() => setCarregandoFocco(false)} onFeito={() => { void carregar(); }} />}
       {vendoFixas && <JanelaDasContasFixas hoje={hoje} currentUser={currentUser} onClose={() => { setVendoFixas(false); void carregar(); }} onMudou={() => { /* a lista relê ao fechar */ }} />}
       {registrando && <JanelaDosJaPagos titulos={ordenarTitulos(todos.filter(t => registrando.includes(t.id) && podeRegistrarPago(t, eu, hoje)))} hoje={hoje} eu={eu} contas={contas} currentUser={currentUser}
         onClose={() => setRegistrando(null)} onReler={() => { setRegistrando(null); void carregar(); }}

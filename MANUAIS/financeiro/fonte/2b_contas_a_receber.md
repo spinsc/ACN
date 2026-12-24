@@ -130,4 +130,5 @@ A lista mostra também o **Pago em média**: quantos dias cada cliente levou de 
 ## Lançar uma conta à mão e conferir com as notas
 
 - **Lançar conta a receber**: para nota de serviço ou outro recebimento. Escolha a empresa, o cliente, o valor, o vencimento e, se houver, o número da nota. Se o XML dessa nota for guardado depois, o sistema **não cria outra conta**: a sua fica com o selo **XML guardado**, e para trocar pelas parcelas do XML você a cancela e usa **Conferir com as notas**.
+- **Carregar do Focco**: traz do sistema antigo as contas a receber em aberto (o passo a passo está em Contas a pagar › **Carregar as contas do Focco**).
 - **Conferir com as notas**: passa por todas as notas emitidas guardadas, cria o que faltou e cancela o que a nota não justifica mais. Conta com dinheiro recebido **não** é cancelada: se a nota foi cancelada, a conta fica marcada em vermelho para você resolver.

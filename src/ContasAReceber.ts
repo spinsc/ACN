@@ -31,6 +31,8 @@ export type ContaReceber = {
   historico: Evento[] | null; baixas: Baixa[] | null;
   /** Conta lançada à mão cujo XML já foi guardado: o sistema não cria outra, a pessoa decide trocar. */
   xml_guardado?: boolean;
+  /** Veio da carga do Focco (24/12/2026): quando o XML da nota chegar, a conta do XML a substitui. */
+  do_focco?: boolean;
 };
 export type PrazoDoCliente = { documento: string; cliente_nome: string | null; prazo_dias: number; sobrepoe_nota: boolean; orgao_publico: boolean };
 /** Quantos dias o cliente levou, em média, nas contas já recebidas. */
@@ -122,9 +124,10 @@ export function etapasNoOrgao(t: Pick<ContaReceber, 'emissao_dia' | 'aceite_dia'
 
 export const temParcial = (t: ContaReceber): boolean => aberta(t) && (t.recebido > 0 || t.retido > 0 || t.desconto > 0);
 
-export function textoDaNota(t: Pick<ContaReceber, 'origem' | 'nota_numero' | 'nota_de_servico' | 'parcelas_total' | 'parcela_n'>): string {
+export function textoDaNota(t: Pick<ContaReceber, 'origem' | 'nota_numero' | 'nota_de_servico' | 'parcelas_total' | 'parcela_n'> & Partial<Pick<ContaReceber, 'do_focco' | 'parcela_numero'>>): string {
   const nota = t.nota_numero != null ? `${t.nota_de_servico ? 'NFS-e' : 'NF'} ${t.nota_numero}` : 'Sem nota';
   if (t.origem === 'nota_parcela' && (t.parcelas_total || 0) > 1) return `${nota} · ${t.parcela_n} de ${t.parcelas_total}`;
+  if (t.do_focco) return `${nota}${t.parcela_numero ? ` · parc. ${t.parcela_numero}` : ''} · veio do Focco`;
   if (t.origem === 'manual') return `${nota} · lançada à mão`;
   return nota;
 }

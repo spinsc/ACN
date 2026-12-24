@@ -8,7 +8,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   mdiMagnify, mdiRefresh, mdiDownload, mdiPlus, mdiClose, mdiCashCheck, mdiCalendarCheck, mdiBankOutline, mdiCancel, mdiUndo, mdiFileDocumentCheckOutline, mdiClockOutline, mdiPencil,
-  mdiClipboardCheckOutline, mdiStamper, mdiPaperclip, mdiBankTransfer,
+  mdiClipboardCheckOutline, mdiStamper, mdiPaperclip, mdiBankTransfer, mdiUpload,
 } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Chips, Faixa, Selo, hojeISO, type Tom } from './Interface';
@@ -28,6 +28,7 @@ import {
 import { enviarComprovanteDoReceber, gravarReceber, lerContasDoReceber, lerReceberDoBanco, refazerReceber, type PedidoDoReceber } from './ContasAReceberDados';
 import type { UsuarioLogado } from './UsuarioLogado';
 import BorderosTela, { type PassoDoBordero } from './BorderosTela';
+import { JanelaDaCargaDoFocco } from './CargaDoFoccoTela';
 import { Janela, CampoContaDoBanco, type ContasDoReceber } from './JanelaDoReceber';
 import './fiscal.css';
 import './contasapagar.css';
@@ -493,7 +494,7 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
   const [busca, setBusca] = useState('');
   const [aberto, setAberto] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ tom: Tom; texto: string } | null>(null);
-  const [janela, setJanela] = useState<'lancar' | 'prazos' | 'semxml' | null>(null);
+  const [janela, setJanela] = useState<'lancar' | 'prazos' | 'semxml' | 'focco' | null>(null);
   const [bordero, setBordero] = useState<PassoDoBordero | null>(null);
   const [prazoEmEdicao, setPrazoEmEdicao] = useState<PrazoEmEdicao | null>(null);
   const [conferindo, setConferindo] = useState(false);
@@ -558,6 +559,7 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
           <Botao pequeno icone={mdiClockOutline} onClick={() => { setAviso(null); setJanela('prazos'); }} disabled={semLeitura}>Prazos dos clientes</Botao>
           <Botao pequeno icone={mdiBankTransfer} onClick={() => { setAviso(null); setBordero({ modo: 'lista' }); }} disabled={semLeitura} title="Antecipação: as contas que vão juntas ao banco">Borderôs</Botao>
           <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => { setAviso(null); setJanela('lancar'); }} disabled={semLeitura}>Lançar conta a receber</Botao>
+          <Botao pequeno icone={mdiUpload} onClick={() => { setAviso(null); setJanela('focco'); }} disabled={semLeitura}>Carregar do Focco</Botao>
         </div>
       </div>
       <details className="acn-cap-como">
@@ -632,6 +634,7 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
       {janela === 'prazos' && !prazoEmEdicao && <JanelaDosPrazos prazos={lido?.prazos ?? []} medias={lido?.medias ?? []} onClose={() => setJanela(null)} onEditar={l => setPrazoEmEdicao({ documento: l?.documento ?? '', cliente_nome: l?.cliente_nome ?? '', prazo: l?.prazo ?? null })} />}
       {prazoEmEdicao && <JanelaDoPrazo inicial={prazoEmEdicao} currentUser={currentUser} onClose={() => setPrazoEmEdicao(null)} onGravou={mudou} />}
       {janela === 'semxml' && lido && <JanelaSemXml lido={lido} onClose={() => setJanela(null)} />}
+      {janela === 'focco' && <JanelaDaCargaDoFocco tipo="receber" currentUser={currentUser} onClose={() => setJanela(null)} onFeito={() => { void carregar(); }} />}
     </div>
   );
 }

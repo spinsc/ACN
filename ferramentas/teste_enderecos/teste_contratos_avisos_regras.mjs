@@ -263,6 +263,12 @@ t('situacaoDoAvisoDoCalendario: o certificado digital chega antes (60, 30 e 7 di
   assert.deepEqual(c('2026-11-30', '#7'), { texto: 'Certificado vencido', tom: 'erro' });
   assert.equal(C.rotuloDoAvisoDoCalendario('certificado_vencimento:ACN#60:2027-01-30'), 'Vencimento do certificado digital');
 });
+t('o resumo do dia do Financeiro (24/12/2026): vermelho com vencida ou saldo negativo, e o rótulo', () => {
+  assert.deepEqual(C.situacaoDoAvisoDoCalendario('financeiro_resumo:alerta:2026-12-01', HOJE), { texto: 'Vencidas ou saldo negativo', tom: 'erro' });
+  assert.deepEqual(C.situacaoDoAvisoDoCalendario('financeiro_resumo:dia:2026-12-01', HOJE), { texto: 'Contas a vencer', tom: 'atencao' });
+  assert.equal(C.rotuloDoAvisoDoCalendario('financeiro_resumo:dia:2026-12-01'), 'Contas do dia (Financeiro)');
+  assert.equal(C.alvoDoAvisoDoCalendario('financeiro_resumo:dia:2026-12-01'), null);
+});
 t('situacaoDoAvisoDoCalendario: chave sem data legível continua valendo como "Vence hoje" (o que o painel sempre fez)', () => {
   for (const chave of [null, undefined, '', 'licitacao:abc', 'ponto_dia:x', 'sem-dois-pontos']) assert.deepEqual(C.situacaoDoAvisoDoCalendario(chave, HOJE), { texto: 'Vence hoje', tom: 'atencao' }, String(chave));
   assert.deepEqual(C.situacaoDoAvisoDoCalendario(`contrato_vigencia:${UUID}#60:2027-01-30`, 'x'), { texto: 'Vence hoje', tom: 'atencao' });   // "hoje" ilegível não inventa dias

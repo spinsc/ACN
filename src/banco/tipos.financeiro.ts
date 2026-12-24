@@ -1175,6 +1175,7 @@ export type Database = {
           cancelado_motivo: string | null
           cancelado_origem: string | null
           cancelado_por_id: string | null
+          carga_id: string | null
           categoria_id: string | null
           chave: string
           competencia: string | null
@@ -1242,6 +1243,7 @@ export type Database = {
           cancelado_motivo?: string | null
           cancelado_origem?: string | null
           cancelado_por_id?: string | null
+          carga_id?: string | null
           categoria_id?: string | null
           chave: string
           competencia?: string | null
@@ -1308,6 +1310,7 @@ export type Database = {
           cancelado_motivo?: string | null
           cancelado_origem?: string | null
           cancelado_por_id?: string | null
+          carga_id?: string | null
           categoria_id?: string | null
           chave?: string
           competencia?: string | null
@@ -1385,6 +1388,13 @@ export type Database = {
             columns: ["cancelado_por_id"]
             isOneToOne: false
             referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_titulos_carga_id_fkey"
+            columns: ["carga_id"]
+            isOneToOne: false
+            referencedRelation: "financeiro_cargas"
             referencedColumns: ["id"]
           },
           {
@@ -1467,6 +1477,7 @@ export type Database = {
           cancelado_motivo: string | null
           cancelado_origem: string | null
           cancelado_por_id: string | null
+          carga_id: string | null
           chave: string | null
           cliente_doc: string | null
           cliente_id: string | null
@@ -1511,6 +1522,7 @@ export type Database = {
           cancelado_motivo?: string | null
           cancelado_origem?: string | null
           cancelado_por_id?: string | null
+          carga_id?: string | null
           chave?: string | null
           cliente_doc?: string | null
           cliente_id?: string | null
@@ -1554,6 +1566,7 @@ export type Database = {
           cancelado_motivo?: string | null
           cancelado_origem?: string | null
           cancelado_por_id?: string | null
+          carga_id?: string | null
           chave?: string | null
           cliente_doc?: string | null
           cliente_id?: string | null
@@ -1606,6 +1619,13 @@ export type Database = {
             referencedColumns: ["id"]
           },
           {
+            foreignKeyName: "financeiro_receber_carga_id_fkey"
+            columns: ["carga_id"]
+            isOneToOne: false
+            referencedRelation: "financeiro_cargas"
+            referencedColumns: ["id"]
+          },
+          {
             foreignKeyName: "financeiro_receber_cliente_id_fkey"
             columns: ["cliente_id"]
             isOneToOne: false
@@ -1621,6 +1641,76 @@ export type Database = {
           },
           {
             foreignKeyName: "financeiro_receber_empresa_fkey"
+            columns: ["empresa"]
+            isOneToOne: false
+            referencedRelation: "fiscal_emitentes"
+            referencedColumns: ["codigo"]
+          },
+        ]
+      }
+      financeiro_cargas: {
+        Row: {
+          arquivo_nome: string | null
+          criadas: number
+          criado_em: string
+          criado_por_id: string | null
+          criado_por_nome: string | null
+          desfeita_em: string | null
+          desfeita_motivo: string | null
+          desfeita_por_nome: string | null
+          desfeitas: number | null
+          empresa: string
+          id: string
+          linhas: number
+          numero: string
+          repetidas: number
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          arquivo_nome?: string | null
+          criadas?: number
+          criado_em?: string
+          criado_por_id?: string | null
+          criado_por_nome?: string | null
+          desfeita_em?: string | null
+          desfeita_motivo?: string | null
+          desfeita_por_nome?: string | null
+          desfeitas?: number | null
+          empresa: string
+          id?: string
+          linhas?: number
+          numero?: string
+          repetidas?: number
+          tipo: string
+        }
+        Update: {
+          arquivo_nome?: string | null
+          criadas?: number
+          criado_em?: string
+          criado_por_id?: string | null
+          criado_por_nome?: string | null
+          desfeita_em?: string | null
+          desfeita_motivo?: string | null
+          desfeita_por_nome?: string | null
+          desfeitas?: number | null
+          empresa?: string
+          id?: string
+          linhas?: number
+          numero?: string
+          repetidas?: number
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "financeiro_cargas_criado_por_id_fkey"
+            columns: ["criado_por_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_cargas_empresa_fkey"
             columns: ["empresa"]
             isOneToOne: false
             referencedRelation: "fiscal_emitentes"
@@ -3327,6 +3417,11 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      financeiro_carga_focco: { Args: { p: Json }; Returns: Json }
+      financeiro_carga_focco_desfazer: {
+        Args: { p_id: string; p_motivo: string }
+        Returns: Json
+      }
       cartao_fatura_fechar: {
         Args: { p_cartao: string; p_mes: string }
         Returns: Json

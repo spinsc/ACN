@@ -1,0 +1,17 @@
+/* Janela "Carregar do Focco" das contas a pagar e a receber (24/12/2026) */
+html body .modal-box.acn-modal-cadastro.acn-cfoc-jan { width: min(980px, 96vw); max-width: 980px; }
+.acn-cfoc-jan .acn-modal-corpo { display: flex; flex-direction: column; gap: 12px; }
+.acn-cfoc-jan .acn-modal-corpo > * { flex-shrink: 0; }
+.acn-cfoc-colar textarea { width: 100%; box-sizing: border-box; font-family: ui-monospace, Consolas, monospace; resize: vertical; margin: 6px 0; }
+.acn-cfoc-colunas { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr)); gap: 10px; align-items: end; }
+.acn-cfoc-campo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; }
+.acn-cfoc-campo .acn-input { width: 100%; min-width: 0; box-sizing: border-box; height: 34px; }
+.acn-cfoc-resumo { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; align-items: baseline; }
+.acn-cfoc-resumo b { font-size: 15px; }
+.acn-cfoc-ruim { color: var(--acn-bad); font-weight: 700; font-size: 12px; }
+html body .acn-cfoc-jan table.acn-tabela td .acn-cfoc-ruim { color: var(--acn-bad) !important; }
+.acn-cfoc-anteriores ul { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 6px; }
+.acn-cfoc-anteriores li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 6px 12px; font-size: 13px; }
+.acn-cfoc-anteriores li > span { min-width: 0; overflow-wrap: anywhere; }
+.acn-cfoc-desfeita { color: var(--acn-muted); }
+.acn-cfoc-rodape { flex-wrap: wrap; }

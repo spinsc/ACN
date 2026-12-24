@@ -77,6 +77,28 @@ Você quase nunca digita um título: eles nascem sozinhos.
 
 Remessa de cliente e nota cancelada não geram título. O filtro **Origem** separa os cinco tipos.
 
+## Carregar as contas do Focco
+
+![A janela Carregar do Focco, com a conferência linha a linha](img/34-carregar-do-focco.jpg)
+
+Para começar com o que já está em aberto no sistema antigo. O botão **Carregar do Focco** fica em **Contas a pagar** e em **Contas a receber**.
+
+**Antes:** exporte do Focco o relatório das contas em aberto (Excel ou CSV), **uma empresa por vez**.
+
+**Passo a passo**
+
+1. Clique em **Carregar do Focco** e diga **de que empresa** é o relatório.
+2. Escolha o arquivo (ou cole as linhas copiadas do Excel).
+3. Confira **qual coluna é qual**: fornecedor (ou cliente), vencimento e valor em aberto são obrigatórios; CNPJ, número da nota, parcela e emissão ajudam a não repetir.
+4. Clique em **Conferir**. Cada linha diz se **entra**, se **já está no sistema** (com o número da conta), se é de **antes de 01/12** (fica de fora) ou se tem **problema** (com o motivo).
+5. Clique em **Carregar**. **Nada é gravado antes disso.**
+
+**O que acontece:** as contas entram com o selo **Focco**. Se depois chegar o XML da nota, **vale a conta que nasce do XML**, no lugar da que veio do Focco (a do Focco que já foi programada ou paga fica, e a parcela da nota é cancelada).
+
+**Carreguei errado:** em **Cargas anteriores**, clique em **Desfazer** e escreva o motivo. Só sai o que ninguém mexeu.
+
+> **Dica:** as contas do Focco **já pagas** em dezembro se registram com **Registrar como já pago** (veja adiante).
+
 ## Abrir um título
 
 Clique em **Abrir**. A janela mostra quem recebe, a empresa que deve, o valor, o vencimento, de onde veio e o quadro **Pagamento**, com os botões que valem **agora** para aquele título.
@@ -291,3 +313,9 @@ Cada linha é um fornecedor de um pedido comprado ou recebido a partir de 01/12/
 | **Voltar a prever…** | Desfaz a dispensa |
 
 Os botões **Mostrar** separam: Data passou, Próximos 7 e 30 dias, Sem data, Condição não lida, Sem empresa (o pedido que não diz de quem é a compra) e Dispensadas. **Baixar planilha** gera a lista.
+
+## O aviso do dia
+
+Todo dia útil, de manhã, quem cuida do financeiro recebe no botão **Avisos** um resumo: quantas contas a pagar e a receber **vencem hoje**, quantas **nos próximos 3 dias**, quantas estão **vencidas** e se o **saldo lançado** fica negativo nos próximos 30 dias (ou se falta informar o saldo no Fluxo de caixa). O aviso **não leva valores** e fica **vermelho** quando há conta vencida ou saldo negativo. O botão **Abrir** leva às Contas a pagar.
+
+**Quem recebe:** o Admin escolhe em **Admin › Responsáveis por perfil › Financeiro**; sem ninguém escolhido, vai ao Gerente administrativo com a aba Financeiro.

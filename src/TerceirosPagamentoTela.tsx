@@ -25,11 +25,11 @@ import type { PrestadorDeTerceiros } from './TerceirosModelo';
  * `servicos` são os que o pedido cobre (já conferidos pela tela: realizados, do mesmo prestador, sem pedido aberto); o banco confere tudo de novo.
  * `aoGravar(resposta, servicosDeAntes)` recebe o que o banco confirmou (o cartão, o total e as linhas dos serviços).
  */
-export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, onClose, aoGravar, aoRecarregar }: { servicos: ServicoDeTerceiro[]; prestador: PrestadorDeTerceiros | null; tipos: TipoDeServico[]; currentUser: UsuarioLogado; onClose: () => void; aoGravar?: (p: PagamentoPedido, antes: ServicoDeTerceiro[], arquivos?: number) => void; aoRecarregar?: () => void }) {
+export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, onClose, aoGravar, aoRecarregar, notaDoFechamento }: { notaDoFechamento?: { numero: string; total: number }; servicos: ServicoDeTerceiro[]; prestador: PrestadorDeTerceiros | null; tipos: TipoDeServico[]; currentUser: UsuarioLogado; onClose: () => void; aoGravar?: (p: PagamentoPedido, antes: ServicoDeTerceiro[], arquivos?: number) => void; aoRecarregar?: () => void }) {
   const tipoDe = (s: Livre) => tipos.find((t: Livre) => t.id === s.tipo_id);
   const ids = servicos.map((s: Livre) => s.id);
   const verV = veValores(currentUser);
-  const [f, setF] = useState(() => formInicialDoPagamento(prestador));
+  const [f, setF] = useState(() => ({ ...formInicialDoPagamento(prestador), ...(notaDoFechamento ? { nota_fiscal: notaDoFechamento.numero } : {}) }));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [arquivos, setArquivos] = useState<ArquivoParaSubir[]>([]);   // nota fiscal (campo próprio) e outros arquivos (planilha de controle…): sobem para o cartão depois que o pedido é gravado
@@ -57,6 +57,8 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
       if (a.falhas.length) alert(`O pagamento foi pedido, mas não foi possível anexar estes arquivos:\n\n${a.falhas.join('\n')}\n\nAvise o Financeiro: o cartão ${r.dados.numero} está sem eles e aparece com o aviso "Sem nota fiscal".`);
     }
     setOcupado(false);
+    // O banco soma de novo os valores gravados: se alguém mudou um valor entre a conferência e o pedido, o total já não é o da nota
+    if (notaDoFechamento && Math.round(r.dados.total * 100) !== Math.round(notaDoFechamento.total * 100)) alert(`Atenção: o pedido ${r.dados.numero} foi feito, mas o total não bate com a nota ${notaDoFechamento.numero}. Algum valor mudou depois da conferência. Avise o Financeiro antes do pagamento.`);
     aoGravar!(r.dados, servicos, subiram);
   };
 
@@ -69,6 +71,7 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
         </div>
         <div className="acn-modal-corpo acn-form-cheio">
           <div className="acn-terc-resumo">{resumoDosServicos(servicos, tipoDe)}</div>
+          {notaDoFechamento && <p className="acn-terc-dica">Fechamento do mês: a nota {notaDoFechamento.numero}{verV ? ` de ${reaisDoServico(notaDoFechamento.total)}` : ''} foi conferida com estes serviços.</p>}
           {/* 01/12/2026: o prestador emite UMA nota por período com vários serviços de várias OPs; a janela mostra o que entra no pedido, OP por OP, para conferir contra a nota */}
           {varios && (
             <details className="acn-terc-lote-lista" open={servicos.length <= 4}>   {/* 01/12/2026: com muitos serviços a lista vem fechada, para o campo de arquivos não ficar escondido embaixo */}

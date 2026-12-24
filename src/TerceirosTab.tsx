@@ -7,7 +7,7 @@
 // Todo usuário entra aqui (todos pedem e todos veem todos os serviços); quem pode mexer em cada um é regra de TerceirosFluxo.ts, conferida de novo pelo banco.
 // Esta tela só orquestra: lê, filtra, abre as janelas e junta à lista o que o banco confirmou. As regras estão em TerceirosFluxo.ts (e, da Agenda, em TerceirosAgenda.ts) e a leitura e a gravação em TerceirosServicos.ts.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { mdiPlus, mdiRefresh } from '@mdi/js';
+import { mdiPlus, mdiRefresh, mdiFileDocumentCheckOutline } from '@mdi/js';
 import { CabecalhoTela, Abas, Botao, Faixa, hojeISO } from './Interface';
 import { mostrarAviso } from './Feedback';
 import { intervaloVisivel } from './IntervaloVisivel';
@@ -32,6 +32,8 @@ import { lerConfigDoContrato } from './TerceirosConfig';
 import { lerDemandasDePagamento, anexarPagamentos, demandaEstaEncerrada, fraseDoPagamentoPedido, motivoQueNaoPedePagamento } from './TerceirosPagamento';
 import { lerSaidasPorId, anexarVistorias, saidaEstaEncerrada, desligarSaida, irParaRegistrarSaida, saidaPreenchida } from './TerceirosVistoria';
 import { ModalPedirPagamento } from './TerceirosPagamentoTela';
+import { JanelaDoFechamento } from './TerceirosFechamentoTela';
+import { aFechar } from './TerceirosFechamento';
 import { BarraDoPagamentoEmLote, podeMarcarParaPagamento } from './TerceirosPagamentoLote';
 import { ModalLigarSaida } from './TerceirosVistoriaTela';
 import { OrdensDeTerceiros } from './TerceirosOrdensTela';
@@ -130,7 +132,8 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
   const [demandas, setDemandas] = useState<MapaLido<string>>(LEITURA_VAZIA);   // T5: id da demanda de pagamento → status (lido do Financeiro; o serviço só guarda o id)
   const [saidas, setSaidas] = useState<MapaLido<SaidaDaVistoria>>(LEITURA_VAZIA);   // T5: id da saída da vistoria → a saída (lida da Vistoria; o serviço só guarda o id)
   const [marcadosPag, setMarcadosPag] = useState<Set<string>>(() => new Set());   // 01/12/2026: os serviços marcados (Quadro e Lista) para um pedido de pagamento só, o da nota do prestador
-  const [pagando, setPagando] = useState<{ servicos: ServicoDeTerceiro[] } | null>(null);   // T5: os serviços do pedido de pagamento que a janela está montando
+  const [fechando, setFechando] = useState(false);   // 24/12/2026: a janela "Fechar o mês" de um prestador (uma nota com todos os serviços do mês)
+  const [pagando, setPagando] = useState<{ servicos: ServicoDeTerceiro[]; nota?: { numero: string; total: number } } | null>(null);   // T5: os serviços do pedido de pagamento que a janela está montando
   const [ligandoSaida, setLigandoSaida] = useState<{ servicos: ServicoDeTerceiro[] } | null>(null);   // T5: os serviços que a janela "Ligar a uma saída" está ligando
   const [veiculos, setVeiculos] = useState<VeiculosLidos>({ mapa: {}, erro: null, lido: false });   // id da OP ou da OS → { modelo, placa, chassi } (26/11/2026); lido da OP/OS, o serviço só guarda o número
   const veiculosRef = useRef<VeiculosLidos>({ mapa: {}, erro: null, lido: false });
@@ -434,6 +437,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
         subtitulo="Película, plotagem, pintura, lavagem e os outros serviços feitos por quem é de fora: peça, agende e confira aqui. Todo mundo pede e todo mundo vê; cada um mexe no que é seu."
         acoes={(
           <>
+            {veValores(currentUser) && <Botao variante="secundario" icone={mdiFileDocumentCheckOutline} disabled={!servicos.lido} title="Conferir a nota do mês de um prestador com os serviços feitos e pedir o pagamento de todos de uma vez" onClick={() => setFechando(true)}>Fechar o mês</Botao>}
             <Botao variante="secundario" icone={mdiRefresh} onClick={() => { carregarCadastros(); carregarConfig(); reler(); }}>Atualizar</Botao>
             <Botao variante="primario" icone={mdiPlus} disabled={!tipos.lido || semTipos} onClick={() => setSolicitando(true)}>Solicitar serviço</Botao>
           </>
@@ -569,7 +573,11 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       )}
       {pagando && (
         <ModalPedirPagamento servicos={pagando.servicos} prestador={mapaPrestadores.get(pagando.servicos[0].prestador_id!) || null} tipos={tipos.lista} currentUser={currentUser}
-          onClose={() => setPagando(null)} aoRecarregar={reler} aoGravar={aoPediuPagamento} />
+          onClose={() => setPagando(null)} aoRecarregar={reler} aoGravar={aoPediuPagamento} notaDoFechamento={pagando.nota} />
+      )}
+      {fechando && (
+        <JanelaDoFechamento servicos={lista} prestadores={prestadores.lista} tipos={tipos.lista} currentUser={currentUser} hoje={hojeISO()} onClose={() => setFechando(false)}
+          aoPedir={(escolhidos, numero, total) => { setFechando(false); setPagando({ servicos: escolhidos, nota: { numero, total } }); }} />
       )}
       {ligandoSaida && (
         <ModalLigarSaida servicos={ligandoSaida.servicos} tipos={tipos.lista} onClose={() => setLigandoSaida(null)} aoRecarregar={reler} aoGravar={aoLigouSaida} />

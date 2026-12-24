@@ -171,6 +171,10 @@
     "mudancas": [
       {
         "data": "2026-12-24",
+        "texto": "Botão novo Fechar o mês, no alto da tela: o prestador manda uma nota com os serviços do mês, o sistema reúne os realizados ainda sem pedido, confere a soma com o total da nota e só libera o pedido de pagamento quando os valores batem. Fotos refeitas."
+      },
+      {
+        "data": "2026-12-24",
         "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor)."
       },
       {
@@ -481,6 +485,10 @@
     "ordem": 7,
     "atualizadoEm": "2026-12-24",
     "mudancas": [
+      {
+        "data": "2026-12-24",
+        "texto": "Carregar do Focco (contas a pagar e a receber em aberto, com conferência linha a linha e desfazer), aviso diário do Financeiro no painel Avisos (vencimentos e saldo negativo, sem valores) e, no painel do emissor, também os conhecimentos de frete e as notas de serviço. Uma foto nova."
+      },
       {
         "data": "2026-12-24",
         "texto": "Contas a pagar: Registrar como já pago passa a valer até 31/01/2027."

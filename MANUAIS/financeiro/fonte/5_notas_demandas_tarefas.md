@@ -18,6 +18,8 @@ São as notas fiscais que os fornecedores emitem **contra a empresa**. A mesma t
 
 > **Atenção:** a frase no alto da tela que diz que ela "não gera conta a pagar" é antiga. Desde 10/12/2026, as parcelas da nota guardada **viram títulos** nas Contas a pagar.
 
+**Notas do emissor:** quando o recebimento automático estiver ligado, o painel no alto mostra o que chegou pelo emissor de notas: notas de mercadoria, **conhecimentos de frete (CT-e)** e **notas de serviço (NFS-e)**. **Trazer do emissor** leva os arquivos prontos para a tela; confira e clique em **Guardar**, como sempre. O frete e a nota de serviço não pedem ciência. O Admin liga e desliga cada tipo, por empresa; a nota de serviço na espera só o Fiscal e o Financeiro veem.
+
 As visões no alto: **Notas**, **Fretes (CT-e)**, **Serviços (NFS-e)** (só Fiscal e Financeiro), **Fornecedores**, **Produtos**, **Pedidos** e **Conferir com o SAT** (a planilha da Fazenda, para saber de quais notas ainda falta o XML).
 
 Em **Pedidos**, a nota se liga ao pedido de compra: é o que confere o valor e é o que pode **travar** um título. Classificar o **tipo** da nota é do Fiscal e do Financeiro.

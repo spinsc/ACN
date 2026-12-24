@@ -9,7 +9,8 @@
 // POR CIMA da tela em que a pessoa está, como a Menção de demanda já fazia, em vez de trocar de aba pelo recado antigo.
 import { abrirDemandaPeloEndereco } from './DemandaNoEndereco';
 import { abrirOpPeloEndereco } from './OpNoEndereco';
-import { ehCodigoInterno } from './Rotas';
+import { ehCodigoInterno, montarEnderecoDaAba } from './Rotas';
+import { abrirComoLink } from './EnderecoDoNavegador';
 
 export type AlvoDoAviso = { contexto: 'licitacao' | 'crm' | 'compra' | 'demanda_avulsa' | 'sac' | 'terceiro_servico' | 'op' | 'tarefa_financeiro' | 'desenvolvimento' | 'tarefa_engenharia' | 'contrato_vigencia' | 'contrato_entrega' | 'contrato_sem_empenho' | 'contrato_pagamento'; id: string };
 
@@ -73,6 +74,7 @@ const ROTULO_DA_FONTE: Record<string, string> = {
   contrato_sem_empenho: 'Ata ou contrato sem empenho',
   contrato_pagamento: 'Pagamento de nota fiscal (ata ou contrato)',
   certificado_vencimento: 'Vencimento do certificado digital',
+  financeiro_resumo: 'Contas do dia (Financeiro)',
 };
 
 export function rotuloDoAvisoDoCalendario(chave: string | null | undefined): string {
@@ -107,6 +109,8 @@ export function situacaoDoAvisoDoCalendario(chave: string | null | undefined, ho
   const fonte = String(chave || '').split(':')[0];
   if (fonte === 'contrato_pagamento') return { texto: 'Pagamento atrasado', tom: 'erro' };
   if (fonte === 'pcp_espera') return { texto: 'OPs paradas', tom: 'erro' };   // PCP 1.5: só sai quando há OP parada acima da tolerância
+  // Resumo do dia do Financeiro (24/12/2026): a chave diz se há conta vencida ou saldo que fica negativo ('alerta') ou só o que vence ('dia')
+  if (fonte === 'financeiro_resumo') return String(chave).split(':')[1] === 'alerta' ? { texto: 'Vencidas ou saldo negativo', tom: 'erro' } : { texto: 'Contas a vencer', tom: 'atencao' };
   const dias = diasAteODia(hoje, diaDoAvisoDoCalendario(chave));
   if (dias === null) return { texto: 'Vence hoje', tom: 'atencao' };
   if (dias < 0) return { texto: fonte === 'contrato_vigencia' || fonte === 'contrato_sem_empenho' ? 'Vigência vencida' : fonte === 'contrato_entrega' ? 'Entrega atrasada' : fonte === 'certificado_vencimento' ? 'Certificado vencido' : 'Data vencida', tom: 'erro' };
@@ -123,6 +127,8 @@ export function abrirRegistroDoAviso(aviso: { contexto_id?: string | null; aba_d
   // Ponto (P3, 25/11/2026): o aviso de batida incompleta ou falta é de um DIA e de várias pessoas, não de um registro: leva à aba RH já na parte
   // "A tratar" do Relógio Ponto (o RHTab lê o pedido ao montar e o apaga).
   if (String(aviso.contexto_id || '').startsWith('ponto_dia:')) window.__acnDeepLink = { rhAba: 'ponto', pontoVisao: 'tratar' };
+  // O resumo do dia do Financeiro fala de várias contas: leva às Contas a pagar
+  if (String(aviso.contexto_id || '').startsWith('financeiro_resumo:')) { abrirComoLink(montarEnderecoDaAba('financeiro', ['contas_a_pagar'])); return true; }
   const alvo = alvoDoAvisoDoCalendario(aviso.contexto_id);
   if (alvo && alvo.contexto === 'demanda_avulsa' && ehCodigoInterno(alvo.id)) {
     abrirDemandaPeloEndereco(alvo.id);

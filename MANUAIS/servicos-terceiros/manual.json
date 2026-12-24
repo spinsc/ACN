@@ -6,6 +6,7 @@
   "ordem": 3,
   "atualizadoEm": "2026-12-24",
   "mudancas": [
+    { "data": "2026-12-24", "texto": "Botão novo Fechar o mês, no alto da tela: o prestador manda uma nota com os serviços do mês, o sistema reúne os realizados ainda sem pedido, confere a soma com o total da nota e só libera o pedido de pagamento quando os valores batem. Fotos refeitas." },
     { "data": "2026-12-24", "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor)." },
     { "data": "2026-12-16", "texto": "Ajuste de texto: o Controle de Qualidade saiu do fluxo do sistema inteiro. Sem foto nova." },
     { "data": "2026-12-15", "texto": "O comprovante anexado no cartão do pagamento de terceiro passa a vir preenchido na baixa do título, nas Contas a pagar, e a nota fiscal aparece na janela do título. Sem foto nova." },
