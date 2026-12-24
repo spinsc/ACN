@@ -252,7 +252,7 @@ html body .acn-tela-cab h1 { margin: 0; font-size: 20px !important; line-height:
 .acn-abas::-webkit-scrollbar { display: none; }
 .acn-aba { display: inline-flex; align-items: center; gap: 6px; padding: 8px 0 10px; margin-bottom: -1px; border: 0; border-bottom: 2px solid transparent; background: none; font: 500 13px var(--acn-font); color: var(--acn-muted); cursor: pointer; white-space: nowrap; }
 .acn-aba:hover { color: var(--acn-ink); }
-.acn-aba.ativa { color: var(--acn-ink); border-bottom-color: var(--acn-brand); }
+.acn-aba.ativa { color: var(--acn-ink); border-bottom-color: var(--acn-tela, var(--acn-brand)); }
 .acn-aba em, .acn-chips em { font-style: normal; font-size: 11px; font-variant-numeric: tabular-nums; background: var(--acn-neutral-soft); color: var(--acn-neutral); border-radius: 999px; padding: 1px 6px; }
 /* 04/11/2026: contagem em vermelho quando a aba tem algo urgente (Pendências do Financeiro) */
 html body .acn-aba.alerta em:not(#acn), html body .acn-aba.ativa.alerta em:not(#acn) { background: var(--acn-bad-soft); color: var(--acn-bad); font-weight: 600; }
@@ -4257,11 +4257,11 @@ html body .acn-b.acn-avs-ed { background: var(--acn-brand-soft); color: var(--ac
    repintava o que ficava ilegível, e continua repintando (mede a cor real de cada peça). Os botões são o botão do guia, com o tamanho da tela
    de entrada: "Entrar" e "Enviar senha temporária" na cor-marca (primário) e, enquanto trabalham, no tom neutro (secundário) — era o que o
    sistema já mostrava, porque o cinza do código era repintado como secundário. ── */
-.acn-login { display: flex; justify-content: center; align-items: center; min-height: 100vh; padding: 20px; background: #f8fafc; }
-.acn-login-card { width: 100%; max-width: 400px; padding: 40px; background: #ffffff; border-radius: 12px; box-shadow: 0 2px 12px rgba(0, 0, 0, 0.1); }
+.acn-login { display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 22px; min-height: 100vh; padding: 20px; box-sizing: border-box; background: #16262e; overflow-y: auto; }
+.acn-login-logo { width: 210px; max-width: 70%; height: auto; flex-shrink: 0; }
+.acn-login-card { width: 100%; max-width: 380px; padding: 32px; box-sizing: border-box; flex-shrink: 0; background: #ffffff; border-radius: 14px; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.35); }
 .acn-login-cab { text-align: center; margin-bottom: 28px; }
-.acn-login-titulo { font-size: 24px; font-weight: 700; color: #0f766e; margin: 0 0 6px; }
-.acn-login-titulo span { color: #1e293b; }
+.acn-login-titulo { font-size: 22px; font-weight: 700; color: #17212b; margin: 0 0 6px; }
 .acn-login-sub { font-size: 12px; color: #64748b; margin: 0; }
 .acn-login-secao { font-size: 13px; font-weight: 600; color: #1e293b; margin-bottom: 12px; }
 .acn-login-ajuda { font-size: 12px; color: #64748b; margin: 0 0 16px; line-height: 1.5; }

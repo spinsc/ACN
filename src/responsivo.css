@@ -128,15 +128,16 @@
   /* Busca: vira botão; abre uma faixa inteira abaixo do cabeçalho */
   html body .acn-busca-btn {
     display: flex; align-items: center; justify-content: center; flex-shrink: 0;
-    width: 40px; height: 40px; border-radius: 8px; border: 1px solid #dee4ea;
-    background: #f8fafb; color: #3b4856; font-size: 18px; padding: 0; cursor: pointer;
+    width: 40px; height: 40px; border-radius: 8px; border: 1px solid #ffffff2b;
+    background: #ffffff14; color: #dbe6ea; font-size: 18px; padding: 0; cursor: pointer;
   }
   html body .acn-busca { display: none !important; }
   html body .acn-header.acn-busca-aberta .acn-busca {
     display: block !important; position: fixed !important; top: 52px; left: 0; right: 0;
     max-width: none !important; padding: 8px; background: #fff; border-bottom: 1px solid #dee4ea; z-index: 400; box-shadow: 0 6px 16px rgba(0,0,0,.12);
   }
-  html body .acn-header.acn-busca-aberta .acn-busca-campo { height: 44px; }
+  html body .acn-header.acn-busca-aberta .acn-busca-campo { height: 44px; background: #f8fafb !important; border-color: #dee4ea !important; color: #6b7886; }
+  html body .acn-header.acn-busca-aberta .acn-busca-campo input { color: #17212b !important; }
   html body .acn-busca > div + div { left: 8px !important; right: 8px !important; max-height: calc(100dvh - 130px) !important; }
 
   /* Menções/Análise só com ícone; contador no canto */
