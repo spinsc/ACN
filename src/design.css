@@ -1497,6 +1497,14 @@ html body .acn-b.acn-cfg-mais { align-self: flex-start; flex: 0 0 auto; }
 .acn-pcp-estrutura { margin-top: 4px; font-size: 12px; line-height: 1.35; display: flex; flex-wrap: wrap; gap: 2px 8px; }
 .acn-pcp-estrutura > * { overflow-wrap: anywhere; }
 .acn-pcp-prazo, .acn-pcp-tempo { white-space: nowrap; }
+/* 24/12/2026: no tablet em pé e na meia tela as tabelas do PCP não cabiam e os botões fixos à direita cobriam colunas. Ali as colunas
+   menos usadas somem e a informação vai para baixo do número da OP, do veículo ou do texto ao lado. Os cartões do celular ficam como eram. */
+.acn-pcp-aperta { container-type: inline-size; }
+.acn-pcp-estreito { display: none; margin-top: 4px; font-size: 12px; line-height: 1.45; }
+@container (max-width: 1100px) {
+  table:not(.acn-tab-cartoes) .acn-pcp-larga { display: none; }
+  table:not(.acn-tab-cartoes) .acn-pcp-estreito { display: block; }
+}
 /* a pílula no cabeçalho do bloco: texto normal, não em maiúsculas */
 .acn-pcp-pilula { margin-left: 8px; text-transform: none; letter-spacing: 0; font-weight: 400; }
 .acn-pcp-pilula .acn-selo { text-transform: none; letter-spacing: 0; }

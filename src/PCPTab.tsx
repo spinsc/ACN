@@ -868,7 +868,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const CelulaDoPrazo = ({ prazo }: { prazo: string | null | undefined }) => {
     const s = situacaoDoPrazo(prazo, hoje);
     return (
-      <td className="acn-pcp-prazo" data-teste="prazo">
+      <td className="acn-pcp-prazo acn-pcp-larga" data-teste="prazo">
         {s.dia ? <div>{fmtDt(prazo)}</div> : null}
         {s.tom !== 'neutro' ? <Selo familia={s.tom === 'erro' ? 'erro' : 'atencao'} ponto={false}>{s.aviso}</Selo> : !s.dia ? <span className="acn-fraco">sem prazo</span> : null}
       </td>
@@ -878,9 +878,21 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const CelulaNoPcp = ({ horas }: { horas: number | null }) => {
     const tom = tomNoPcp(horas);
     return (
-      <td className="acn-pcp-tempo" data-teste="no-pcp">
+      <td className="acn-pcp-tempo acn-pcp-larga" data-teste="no-pcp">
         <span className={tom === 'erro' ? 'acn-txt-erro' : tom === 'atencao' ? 'acn-txt-atencao' : undefined}>{textoNoPcp(horas)}</span>
       </td>
+    );
+  };
+  /** Só aparece quando a tabela fica estreita (tablet em pé, meia tela): o Prazo e o "No PCP" vêm para baixo do número da OP, no lugar das colunas (24/12/2026). */
+  const PrazoETempoEstreito = ({ prazo, horas }: { prazo: string | null | undefined; horas: number | null }) => {
+    const s = situacaoDoPrazo(prazo, hoje);
+    const tom = tomNoPcp(horas);
+    return (
+      <div className="acn-pcp-estreito" data-teste="resumo-estreito">
+        <div>{s.dia ? <>Prazo {fmtDt(prazo)}</> : <span className="acn-fraco">sem prazo</span>}</div>
+        {s.tom !== 'neutro' && <Selo familia={s.tom === 'erro' ? 'erro' : 'atencao'} ponto={false}>{s.aviso}</Selo>}
+        <div className={tom === 'erro' ? 'acn-txt-erro' : tom === 'atencao' ? 'acn-txt-atencao' : undefined}>No PCP: {textoNoPcp(horas)}</div>
+      </div>
     );
   };
   /** O carro da linha: modelo e identificação (sem "falta chassi/placa" antes de o carro dever ter chegado) e a data em que chega ou chegou. */
@@ -890,6 +902,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       <td className="acn-eng-veic">
         <VeiculoOuEnvio o={o} semAlertaDeIdentificacao={!carroJaDeviaTerChegado(o, hoje)} />
         {carro && <div className={'acn-pcp-carro' + (carro.atrasado ? ' acn-txt-erro' : ' acn-fraco')} data-teste="carro">{carro.texto}</div>}
+        <div className="acn-pcp-estreito acn-fraco" data-teste="tipo-estreito">{o.tipo_projeto} · {o.quantidade||1} un.</div>
       </td>
     );
   };
@@ -972,7 +985,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
             </Faixa>
           </div>
         )}
-        <div className="sec-body acn-rolagem">
+        <div className="sec-body acn-rolagem acn-pcp-aperta">
           {loading ? <div className="acn-empty">Carregando...</div> : vendoAcompanhando ? (
             <TabelaAcompanhando liberadas={liberadasNaBusca} erro={acompanhadas.erro} lendo={acompanhadas.lendo} diretas={diretasNaBusca} hoje={hoje} currentUser={currentUser} />
           ) : vendoComercial ? (
@@ -982,7 +995,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
           ) : (
             <table className="acn-tabela acn-densa">
               <thead><tr>
-                <th>OP / Cliente</th><th>Veículo</th><th>Qtd</th><th>Tipo Projeto</th><th>Situação</th><th>Prazo</th><th>No PCP</th><th>Ações</th>
+                <th>OP / Cliente</th><th>Veículo</th><th className="acn-pcp-larga">Qtd</th><th className="acn-pcp-larga">Tipo Projeto</th><th>Situação</th><th className="acn-pcp-larga">Prazo</th><th className="acn-pcp-larga">No PCP</th><th>Ações</th>
               </tr></thead>
               <tbody>
                 {(() => {
@@ -1011,10 +1024,11 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                       <td>
                         <LinkOpl opl={o} currentUser={currentUser} />
                         <div className="acn-pcp-cliente" data-teste="cliente">{o.cliente_nome || '—'}</div>
+                        <PrazoETempoEstreito prazo={o.data_prevista_entrega} horas={horasNoPcp(o)} />
                       </td>
                       <CelulaDoVeiculo o={o} />
-                      <td><span className={(o.quantidade||1)>1 ? 'acn-txt-info' : 'acn-ajuda'}>{o.quantidade||1}</span></td>
-                      <td className="acn-eng-tipo">{o.tipo_projeto}</td>
+                      <td className="acn-pcp-larga"><span className={(o.quantidade||1)>1 ? 'acn-txt-info' : 'acn-ajuda'}>{o.quantidade||1}</span></td>
+                      <td className="acn-eng-tipo acn-pcp-larga">{o.tipo_projeto}</td>
                       <td className="acn-pcp-situacao" data-teste="situacao">
                         <div className="acn-selos">
                           <Selo familia={FAMILIA_STATUS_PCP[o.status_geral] || 'neutro'} ponto={false}>{statusComQuemSepara(o.status_geral, o)}</Selo>
@@ -1119,10 +1133,11 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                               <SeloFluxosDoLote unidades={irmaos} />
                             </div>
                             <div className="acn-pcp-cliente" data-teste="cliente">{new Set(irmaos.map(o => o.cliente_nome || '')).size > 1 ? 'vários clientes' : rep.cliente_nome || '—'}</div>
+                            <PrazoETempoEstreito prazo={prazoMaisApertado(irmaos)} horas={maiorTempoNoPcp(irmaos)} />
                           </td>
-                          <td>—</td>
-                          <td><span className="acn-txt-info">{irmaos.length}</span></td>
-                          <td className="acn-eng-tipo">{rep.tipo_projeto}</td>
+                          <td>—<div className="acn-pcp-estreito acn-fraco">{rep.tipo_projeto} · {irmaos.length} un.</div></td>
+                          <td className="acn-pcp-larga"><span className="acn-txt-info">{irmaos.length}</span></td>
+                          <td className="acn-eng-tipo acn-pcp-larga">{rep.tipo_projeto}</td>
                           <td className="acn-pcp-situacao" data-teste="situacao">
                             <div className="acn-selos">
                               {qtdEspera > 0 && <Selo familia="atencao" ponto={false}>{qtdEspera} aguard. BOM/kiting</Selo>}
@@ -1204,11 +1219,11 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
             <span className="acn-alm-titulo">Alertas Almoxarifado — Materiais em Falta / Com Pendência ({oplsFalta.length})
               <PilulaAcao acao={oplsFalta.filter(o => !foiAvisado(o)).length} textoAcao="para avisar" textoAcomp="com o Almoxarifado" /></span>
           </div>
-          <div className="sec-body acn-rolagem">
+          <div className="sec-body acn-rolagem acn-pcp-aperta">
             <table className="acn-tabela acn-densa">
               <thead><tr>
-                <th>OP</th><th>Veículo</th><th>Tipo Projeto</th><th>Situação</th>
-                <th>O que falta</th><th>Resp. Almox</th><th>Apontada em</th><th>Ação</th>
+                <th>OP</th><th>Veículo</th><th className="acn-pcp-larga">Tipo Projeto</th><th>Situação</th>
+                <th>O que falta</th><th className="acn-pcp-larga">Resp. Almox</th><th className="acn-pcp-larga">Apontada em</th><th>Ação</th>
               </tr></thead>
               <tbody>
                 {oplsFalta.map(o => (
@@ -1216,8 +1231,9 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                     <td><strong className="acn-txt-erro">{o.opl}</strong></td>
                     <td className="acn-eng-veic">
                       <VeiculoOuEnvio o={o} />
+                      <div className="acn-pcp-estreito acn-fraco">{o.tipo_projeto}</div>
                     </td>
-                    <td className="acn-eng-tipo">{o.tipo_projeto}</td>
+                    <td className="acn-eng-tipo acn-pcp-larga">{o.tipo_projeto}</td>
                     <td>
                       <Selo familia={o.status_almox==='Falta de Material' ? 'erro' : 'atencao'} ponto={false}>
                         {o.status_almox}
@@ -1225,9 +1241,10 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
                     </td>
                     <td className="acn-texto-medio"><span className="acn-txt-erro">{o.obs_almox || '—'}</span>
                       {(() => { const ag = textoDoAguardando(doEstoque.aguardando.get(String(o.opl)) || []); return ag ? <div className="acn-pcp-aguardando" data-teste="aguardando-pc-pcp"><Selo familia={ag.atrasado ? 'erro' : 'info'} ponto={false} title={ag.title}>{ag.texto}</Selo></div> : null; })()}
+                      <div className="acn-pcp-estreito acn-fraco">Apontada em {fmtDtHr(o.data_kiting)} · Almox: {o.responsavel_almox || '—'}</div>
                     </td>
-                    <td>{o.responsavel_almox || '—'}</td>
-                    <td>{fmtDtHr(o.data_kiting)}</td>
+                    <td className="acn-pcp-larga">{o.responsavel_almox || '—'}</td>
+                    <td className="acn-pcp-larga">{fmtDtHr(o.data_kiting)}</td>
                     <td>
                       <div className="acn-acoes-linha">
                         {foiAvisado(o) ? <Selo familia="atencao" ponto={false}>Almoxarifado avisado</Selo> : (
@@ -1379,24 +1396,25 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
               Apenas separação Almox + Chicotes / Serralheria / Lab se necessário
             </Selo>
           </div>
-          <div className="sec-body acn-rolagem">
+          <div className="sec-body acn-rolagem acn-pcp-aperta">
             <table className="acn-tabela acn-densa">
               <thead><tr>
-                <th>Data</th><th>OP</th><th>Cliente</th><th>Tipo</th><th>Kit Almox</th><th>Pendência</th><th>Prev. Entrega</th><th>Ações</th>
+                <th className="acn-pcp-larga">Data</th><th>OP</th><th>Cliente</th><th className="acn-pcp-larga">Tipo</th><th>Kit Almox</th><th>Pendência</th><th className="acn-pcp-larga">Prev. Entrega</th><th>Ações</th>
               </tr></thead>
               <tbody>
                 {opls.filter(isEnvioDireto).map(o => (
                   <tr key={o.id} className="acn-linha-envio">
-                    <td>{fmtDt(o.data_entrada)}</td>
+                    <td className="acn-pcp-larga">{fmtDt(o.data_entrada)}</td>
                     <td>
                       <strong>{o.opl}</strong>
                       <div><Selo familia="atencao" ponto={false}>ENVIO DIRETO</Selo></div>
+                      <div className="acn-pcp-estreito acn-fraco">Entrada {fmtDt(o.data_entrada)}</div>
                     </td>
-                    <td>{o.cliente_nome || '—'}</td>
-                    <td className="acn-eng-tipo">{o.tipo_projeto}</td>
+                    <td>{o.cliente_nome || '—'}<div className="acn-pcp-estreito acn-fraco">{o.tipo_projeto} · Entrega prevista {fmtDt(o.data_prevista_entrega)}</div></td>
+                    <td className="acn-eng-tipo acn-pcp-larga">{o.tipo_projeto}</td>
                     <td><SeloKit o={o} /></td>
                     <td className="acn-texto-medio"><span className={o.obs_almox ? 'acn-txt-erro' : undefined}>{o.obs_almox || '—'}</span></td>
-                    <td>{fmtDt(o.data_prevista_entrega)}</td>
+                    <td className="acn-pcp-larga">{fmtDt(o.data_prevista_entrega)}</td>
                     <td>
                       <div className="acn-acoes-linha quebra">
                         {prontoParaEmbalagem(o) && (
