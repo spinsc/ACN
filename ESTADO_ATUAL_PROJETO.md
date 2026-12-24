@@ -5,6 +5,8 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Nota de serviço vira conta a pagar (P5 das contas a pagar, 24/12/2026): construído e commitado; NÃO publicado e o banco NÃO foi aplicado** (aparece em `git log`: "Nota de serviço vira conta a pagar"). Decisões do Matheus: a conta nasce sozinha ao guardar a nota, pelo valor líquido e com o retido escrito; prestador já pago por outro caminho segura a nota na visão "Notas de serviço" para ele ligar. Ensaio do banco 26 de 26 (tudo desfeito); regras 996; teste de tela 31 de 31 com dado inventado (e o das Contas a pagar, 232 de 232); 13 de 13 defeitos plantados.
+
 **Comercial, Onda 2 (24/12/2026): o código foi publicado com o OK do Matheus pelo push que leva este commit** (`e86b08dc`; conferir com `gh run list`). **O gatilho dos avisos ainda NÃO está no banco.** No "Liberar Fiscal" o cliente sai do cadastro e pode valer para todas as OPs da venda; o Comercial e o Início mostram as vendas esperando a liberação; o vendedor é avisado quando a venda fica pronta e quando a nota sai. O ensaio da versão final do gatilho passou **16 de 16** (lote de 90 OPs: 147 ms entrando na etapa, 388 ms saindo; tudo desfeito); a aplicação não aconteceu porque a confirmação venceu sem clique. Testes: 954 de regra, 66 de 66 defeitos plantados, 40 conferências de tela na cena nova e 38, 39, 39 e 17 nas vizinhas, tudo com dado inventado e gravação bloqueada.
 
 **Comercial, Onda 1 (24/12/2026): publicada com o OK do Matheus pelo push que leva este commit** (`44d2d8a5` e `0e8d68dd`; conferir com `gh run list`). Ganhar a venda abre a Nova OP preenchida (a OP não nasce mais sozinha); PV obrigatório para Empenhado; fechar sem salvar avisa vendedor e gerente e o card fica "Sem OP"; itens da formação divididos por carro quando dá inteiro. Uma revisão independente achou um defeito que dobraria a divisão e outros seis importantes, corrigidos no segundo commit. **Nada mudou no banco.** Testes: 941 de regra, 43 de 43 defeitos plantados e os testes de tela das Ondas 0 e 1 com dados inventados (gravação bloqueada). **Ninguém usou com dado real.**
@@ -96,6 +98,8 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
+**Nota de serviço (P5): pedir o OK do Matheus e, nesta ordem,** (1) publicar a tela (`git fetch`, juntar, `git push`); só depois (2) aplicar `supabase/sql/financeiro_titulos_nfse.sql` (migração `financeiro_titulos_nfse`), rodar `npm run tipos-banco`, `conferir` e o `/saude-banco`. **Nunca aplicar antes de publicar:** a tela antiga não conhece a origem nova e a leitura das contas a pagar falharia inteira.
+
 **Comercial, Onda 2:** aplicar o gatilho (`supabase/sql/comercial_avisos_de_venda.sql`, nome da migração `comercial_avisos_de_venda`) com o Matheus no computador; antes, conferir no banco que ele não existe (`pg_trigger`, `oples_avisar_venda`).
 
 **Antes de tudo, visual:** esperar o retorno do Matheus olhando o site. Se apontar uma tela, mexer nela (estilos em `src/design.css`; cores por setor em `src/DashboardTab.tsx`, `COR_DA_TELA`) e atualizar o manual do setor no mesmo commit.
@@ -111,6 +115,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 4. Alertas de banco / deploy
 
+- **24/12, P5: nada aplicado.** A migração `financeiro_titulos_nfse` (tabela `financeiro_notas_servico`, funções e remendos em quatro funções das contas a pagar) só vai depois da publicação da tela. Em 24/12 não havia nota de serviço guardada no banco.
 - **24/12: aplicadas `financeiro_carga_focco` e `financeiro_aviso_diario`** (só estruturas e funções novas; `calendario_alvos` por remendo de texto). **Aplicado também `emissor_recebidas_cte_nfse`** (CT-e/NFS-e: 4 colunas, 2 funções só do servidor, 6 funções remendadas, 2 políticas). Os ensaios gastaram números de TP e TR (os próximos saltam).
 - **Comercial, Onda 2:** código publicado; migração `comercial_avisos_de_venda` **ainda não aplicada** (duas funções e um gatilho em `oples`; desfazer com `comercial_avisos_de_venda_reverter.sql`). Nenhum dado do banco mexido.
 - **Banco (24/12, fluxo de caixa): migrações `financeiro_fluxo_r4` e `financeiro_fluxo_r4_nota_de_ata` APLICADAS antes do push do código** (24/12): duas tabelas novas vazias (`financeiro_fluxo_saldos` e `financeiro_fluxo_config`, uma linha com o prazo de 30 dias) e as funções `financeiro_fluxo_ler`/`_gravar`; nada de dado existente mexido; saúde do banco normal depois. Desfazer: `supabase/sql/financeiro_fluxo_r4_reverter.sql` (para se houver saldo informado).

@@ -6,6 +6,9 @@
 html body .acn-main table.acn-tabela tr.acn-cap-cancelado > td { color: var(--acn-muted); }
 html body .acn-main table.acn-tabela tr.acn-cap-cancelado > td strong { text-decoration: line-through; }
 .acn-cap-tabela .acn-fpro-desc { min-width: 180px; }
+/* Notas de serviço: as ações empilham numa coluna estreita; numa linha só, a coluna "Ações" (fixa à direita) crescia e cobria o motivo da espera */
+.acn-cap-nfse-acoes { display: flex; flex-wrap: wrap; gap: 6px; width: 290px; max-width: 100%; }
+.acn-cap-nfse-acoes select.acn-input { flex: 1 1 100%; width: 100%; min-width: 0; box-sizing: border-box; height: 32px; }
 
 /* janela do título */
 .acn-cap-irmaos, .acn-cap-historico { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }

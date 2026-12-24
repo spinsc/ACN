@@ -3482,6 +3482,8 @@ export type Database = {
         Returns: any
       }
       financeiro_previsao_dispensar: { Args: { p: Json }; Returns: any }
+      financeiro_notas_servico_ler: { Args: Record<PropertyKey, never>; Returns: any }
+      financeiro_nota_servico_gravar: { Args: { p: Json }; Returns: any }
       financeiro_titulo_avulso_gravar: { Args: { p: Json }; Returns: any }
       financeiro_conta_fixa_gravar: { Args: { p: Json }; Returns: any }
       financeiro_contas_fixas_ler: {

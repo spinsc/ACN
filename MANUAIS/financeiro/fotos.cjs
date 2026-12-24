@@ -17,6 +17,15 @@ const quer = (p) => PARTE === 'tudo' || PARTE === p;
 const HOJE = '2026-12-14';
 
 // ───────────────────────────── a pessoa e os dados inventados ─────────────────────────────
+// a fila das notas de serviço que esperam (tudo inventado)
+const notaS = (o) => ({ chave: 'S' + o.numero, situacao: 'segurada', motivo_segurada: '', motivo: null, decidido_por: null, decidido_em: null, emissao_dia: '2026-12-10', empresa: 'ACN', cancelada: false, total_retencoes: 0, descricao: null, conta: null, contas: [], pedidos: [], valor_servico: o.valor_liquido, ...o });
+const NOTAS_SERVICO = [
+  notaS({ numero: 214, prestador_nome: 'PINTURAS DE EXEMPLO LTDA', prestador_doc: '55666777000145', valor_liquido: 1850, descricao: 'Pintura de peças (exemplo)', motivo_segurada: 'O prestador está nos Serviços de terceiros: o pagamento dele nasce do pedido de pagamento.',
+    contas: [{ id: 'c1', numero: 'TP-00061', origem: 'terceiro', valor: 1850, vencimento: '2026-12-18', situacao: 'aberto', pago_em: null, descricao: 'Pintura (exemplo)', nota_numero: null }] }),
+  notaS({ numero: 37, prestador_nome: 'CONTABILIDADE MODELO', prestador_doc: '66777888000136', valor_liquido: 1960, valor_servico: 2000, total_retencoes: 40, descricao: 'Honorários de 12/2026 (exemplo)', motivo_segurada: 'Há uma conta fixa deste prestador.',
+    contas: [{ id: 'c2', numero: 'TP-00052', origem: 'conta_fixa', valor: 2000, vencimento: '2026-12-15', situacao: 'aberto', pago_em: null, descricao: 'Contabilidade (exemplo)', nota_numero: null }] }),
+  notaS({ numero: 905, empresa: 'DETECH', prestador_nome: 'LAVAÇÃO EXEMPLO ME', prestador_doc: '77888999000127', valor_liquido: 320, motivo_segurada: 'O prestador está nos Serviços de terceiros: o pagamento dele nasce do pedido de pagamento.', pedidos: [{ numero: 'PT-00012', status: 'em_analise', valor: 320 }] }),
+];
 const EU = { id: ID_ZZTESTE, nome: 'Marina Exemplo', email: 'zzteste@teste.local', perfil: 'Admin', abas_permitidas: [], ver_valores: true, ve_todas_tarefas_financeiro: true };
 let seq = 0;
 const tit = (o = {}) => {
@@ -186,6 +195,7 @@ const simular = (url, req) => {
     }
     if (/rpc\/financeiro_alcada_ler/.test(url)) return certo({ pode_mudar: true, historico: [{ id: 1, valor_limite: 5000, perfis: ['Gerente administrativo'], motivo: 'Valor de partida (exemplo)', definida_em: '2026-12-10T12:00:00Z', definida_por: 'Marina Exemplo' }] });
     if (/rpc\/financeiro_previsoes_ler/.test(url)) return certo({ pode: true, hoje: HOJE, inicio: '2026-12-01', previsoes: PREV });
+    if (/rpc\/financeiro_notas_servico_ler/.test(url)) return certo({ hoje: HOJE, notas: NOTAS_SERVICO });
     if (/rpc\/financeiro_contas_fixas_ler/.test(url)) return certo({ hoje: HOJE, contas: [
       { id: 'f1', numero: 'CF-001', descricao: 'Energia elétrica', empresa: 'ACN', credor_nome: 'ENERGIA DE EXEMPLO S.A.', credor_doc: null, fornecedor_id: null, valor: 600, valor_muda: true, dia_vencimento: 20, inicio: '2026-12-01', fim: null, categoria_id: 'cat-2', categoria: 'Energia e água', ativo: true, referente_tipo: null, referente_id: null, referente_descricao: null, rateio: [{ centro_custo_id: 'cc-prod', percentual: 100, codigo: '1.02', nome: 'PRODUÇÃO' }], ultimo: { numero: 'TP-00051', competencia: '2026-12-01', situacao: 'aberto', valor: 612.4, valor_a_confirmar: true }, titulos: 1, criado_em: '2026-12-11T09:00:00Z', criado_por: 'Marina Exemplo', atualizado_em: '2026-12-11T09:00:00.5+00:00', historico: [] },
       { id: 'f2', numero: 'CF-002', descricao: 'Aluguel do galpão', empresa: 'ACN', credor_nome: 'IMOBILIÁRIA EXEMPLO', credor_doc: '44555666000154', fornecedor_id: 'fo1', valor: 4500, valor_muda: false, dia_vencimento: 28, inicio: '2026-12-01', fim: null, categoria_id: 'cat-1', categoria: 'Aluguel', ativo: true, referente_tipo: null, referente_id: null, referente_descricao: null, rateio: [{ centro_custo_id: 'cc-adm', percentual: 40, codigo: '1.01', nome: 'ADMINISTRATIVO' }, { centro_custo_id: 'cc-prod', percentual: 60, codigo: '1.02', nome: 'PRODUÇÃO' }], ultimo: { numero: 'TP-00050', competencia: '2026-12-01', situacao: 'aberto', valor: 4500, valor_a_confirmar: false }, titulos: 1, criado_em: '2026-12-11T09:00:00Z', criado_por: 'Marina Exemplo', atualizado_em: '2026-12-11T09:00:00.5+00:00', historico: [] },
@@ -392,6 +402,10 @@ const abrirTitulo = async (page, nome) => { const ok = await page.evaluate((n) =
       // previsão
       await ir(page, '#/financeiro/contas-a-pagar?visao=previsao');
       await espera(1000); await salvar(page, '11-previsao', { altura: 880 });
+
+      // notas de serviço esperando
+      await ir(page, '#/financeiro/contas-a-pagar?visao=servicos');
+      await page.waitForSelector('[data-notas-de-servico] tbody tr[data-nota-de-servico]', { timeout: 30000 }); await espera(800); await salvar(page, '35-notas-de-servico', { altura: 880 });
     }
 
     if (quer('receber')) {

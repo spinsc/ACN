@@ -70,12 +70,13 @@ Você quase nunca digita um título: eles nascem sozinhos.
 | Origem | Quando nasce |
 |---|---|
 | **Nota de entrada** | Cada parcela escrita na nota vira um título quando a nota é guardada. Nota **sem parcela** gera um título com o vencimento **a confirmar** |
+| **Nota de serviço** | Quando a nota de serviço recebida é guardada, pelo **valor líquido**, com o vencimento **a confirmar**. A de prestador já pago por outro caminho espera você (ver **Notas de serviço**) |
 | **Conta sem nota** | Quando você lança (aluguel, imposto, tarifa) ou quando uma **conta fixa** gera o mês |
 | **Serviço de terceiro** | Quando o Financeiro **aceita** o pedido no quadro de pagamentos de terceiros |
 | **Frete** | Quando um conhecimento de frete **pago por nós** é guardado |
 | **Verba de viagem** | Quando o Financeiro **libera a verba** da viagem |
 
-Remessa de cliente e nota cancelada não geram título. O filtro **Origem** separa os cinco tipos.
+Remessa de cliente e nota cancelada não geram título. O filtro **Origem** separa os tipos.
 
 ## Carregar as contas do Focco
 
@@ -313,6 +314,27 @@ Cada linha é um fornecedor de um pedido comprado ou recebido a partir de 01/12/
 | **Voltar a prever…** | Desfaz a dispensa |
 
 Os botões **Mostrar** separam: Data passou, Próximos 7 e 30 dias, Sem data, Condição não lida, Sem empresa (o pedido que não diz de quem é a compra) e Dispensadas. **Baixar planilha** gera a lista.
+
+## Notas de serviço
+
+**Quando usar:** quando a nota de serviço é de um prestador que **você já paga por outro caminho**.
+
+A nota de serviço vira título sozinha. A exceção é a de prestador que está nos **Serviços de terceiros**, tem **conta fixa** ou já tem **conta lançada** perto da data: essa não cria título, para não pagar duas vezes. Ela fica na visão **Notas de serviço**, no alto da aba, com o número de quantas esperam.
+
+![A visão Notas de serviço](img/35-notas-de-servico.jpg)
+
+| Botão | Para que serve |
+|---|---|
+| **Ligar** | A conta já existe: escolha-a na lista e ligue. Não nasce outro título, e a conta passa a mostrar a nota |
+| **É outra: criar título** | É uma cobrança diferente: o título nasce pelo líquido |
+| **Não vira conta…** | Já foi paga por fora (cartão, dinheiro na hora); pede o motivo |
+| **Desfazer** | Desliga ou traz de volta a que foi dispensada |
+
+Quando o prestador tem um **pedido de pagamento** ainda não aceito, a linha avisa: aceite o pedido primeiro e ligue a nota ao título dele. Se a conta ligada for cancelada, a nota volta a esperar.
+
+> **Atenção:** quando há duas contas vivas do mesmo prestador, uma delas de nota de serviço, a janela do título avisa em **vermelho** para conferir antes de pagar.
+
+Os **impostos retidos** (ISS, IRRF, INSS, PIS, COFINS e CSLL) ficam escritos no título; a guia de cada um se lança à parte, em **Lançar conta a pagar**.
 
 ## O aviso do dia
 
