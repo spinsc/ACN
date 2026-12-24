@@ -1462,6 +1462,7 @@ export type Database = {
           antecipado_em: string | null
           antes_do_inicio: boolean | null
           atualizado_em: string
+          bordero_id: string | null
           cancelado_em: string | null
           cancelado_motivo: string | null
           cancelado_origem: string | null
@@ -1505,6 +1506,7 @@ export type Database = {
           antecipado_em?: string | null
           antes_do_inicio?: never
           atualizado_em?: string
+          bordero_id?: string | null
           cancelado_em?: string | null
           cancelado_motivo?: string | null
           cancelado_origem?: string | null
@@ -1547,6 +1549,7 @@ export type Database = {
           antecipado_em?: string | null
           antes_do_inicio?: never
           atualizado_em?: string
+          bordero_id?: string | null
           cancelado_em?: string | null
           cancelado_motivo?: string | null
           cancelado_origem?: string | null
@@ -1586,6 +1589,13 @@ export type Database = {
             columns: ["ajustado_por_id"]
             isOneToOne: false
             referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "financeiro_receber_bordero_id_fkey"
+            columns: ["bordero_id"]
+            isOneToOne: false
+            referencedRelation: "financeiro_borderos"
             referencedColumns: ["id"]
           },
           {
@@ -3393,6 +3403,8 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: any
       }
+      financeiro_bordero_ler: { Args: { p_id?: string }; Returns: any }
+      financeiro_bordero_gravar: { Args: { p: Json }; Returns: any }
     }
     Enums: {
       [_ in never]: never

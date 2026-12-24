@@ -35,7 +35,7 @@ const defeitos = [
   ['prazo de 400 dias passa', 'Number(prazo) > 365', 'Number(prazo) > 999'],
   ['antecipação maior que a conta', "if (l == null || l <= 0 || l > saldoEmCentavos(t)) return", 'if (l == null || l <= 0) return'],
   ['sair da antecipação não pede motivo', "  if (t.onde === 'antecipado' && o.onde !== 'antecipado') return erroDoMotivo(motivo);\n", ''],
-  ['o erro de conta mudada não pede reler', "const PEDEM_RELER = ['CR002', 'CR003', 'CR004', 'CR040', 'CR047', 'CR051', 'CR055'];", "const PEDEM_RELER = ['CR002'];"],
+  ['o erro de conta mudada não pede reler', "const PEDEM_RELER = ['CR002', 'CR003', 'CR004', 'CR040', 'CR047', 'CR051', 'CR055', 'CR090', 'BO003', 'BO004', 'BO005', 'BO021'];", "const PEDEM_RELER = ['CR002'];"],
   ['o comprovante repetido não pede reler', "'CR040', 'CR047', 'CR051'", "'CR040', 'CR051'"],
   ['o formato ruim vira lista vazia', '|| !Array.isArray(data.titulos) ||', '||'],
   ['valor ilegível vira zero', 'if (Object.values(n).some(x => !Number.isFinite(x))) return null;', 'if (false) return null;'],

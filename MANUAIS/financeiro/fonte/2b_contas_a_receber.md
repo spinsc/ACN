@@ -41,6 +41,8 @@ Clique em **Abrir…** na linha. A janela mostra o cliente, a nota, o vencimento
 - **Prazo do cliente…**: define em quantos dias aquele cliente paga (ver abaixo).
 - **Cancelar a conta**: pede o motivo. Conta com dinheiro recebido ou antecipada **não se cancela**: estorne primeiro.
 
+Conta **reservada num borderô** ainda não creditado diz isso no alto da janela, com o botão para abrir o borderô: tire-a de lá antes de receber, cancelar ou mudar.
+
 ## Registrar o recebimento
 
 **Quando usar:** o dinheiro caiu no banco.
@@ -60,6 +62,34 @@ Clique em **Abrir…** na linha. A janela mostra o cliente, a nota, o vencimento
 Esqueceu o comprovante? Na lista de **Recebimentos** da conta, clique em **Anexar comprovante**. Depois de anexado ele não se troca.
 
 > **Atenção:** recebimento errado se **Estorna** (na janela da conta, pedindo o motivo); nada é apagado.
+
+## Antecipação: o borderô
+
+**Quando usar:** a empresa vai pedir ao banco para adiantar o dinheiro de várias contas de uma vez.
+
+**Passo a passo**
+
+1. Clique em **Borderôs** (no alto) e em **Novo borderô**.
+2. Escolha a **empresa** (cada borderô é de um CNPJ só) e a **conta bancária** dela.
+3. Marque as contas. Entram só as **em aberto, a vencer e livres**; a tela diz quantas ficaram de fora e por quê.
+4. Clique em **Montar o borderô**. As contas ficam **reservadas**: não se recebem, não se cancelam nem mudam de valor ou de lugar.
+5. No borderô, clique em **Baixar planilha para o banco** (leva cliente, CNPJ, nota, chave, vencimento e valor de cada conta).
+
+![A janela Novo borderô, com as contas marcadas e o aviso do órgão sem aceite](img/28-montar-bordero.jpg)
+
+> **Atenção:** conta de órgão público **sem aceite** pode entrar, com aviso em vermelho: o banco decide se aceita.
+
+Quando o dinheiro cair:
+
+6. Abra o borderô e clique em **Confirmar o crédito**. Informe o dia e **o que caiu na conta**, já sem a taxa. O sistema mostra o **custo** (total menos o que caiu) e o divide entre as contas pelo valor de cada uma.
+
+![A janela Confirmar o crédito, com o custo calculado](img/29-confirmar-credito.jpg)
+
+**O que acontece:** as contas passam a **antecipadas** (saem do "A receber"; aparecem em **Antecipadas**). Quando o cliente pagar o banco, registre o recebimento na conta como sempre.
+
+![Um borderô creditado, com o custo de cada conta](img/30-bordero-creditado.jpg)
+
+**Desfazer:** antes do crédito, **Tirar** uma conta ou **Cancelar o borderô** (pede o motivo). Depois do crédito, **Desfazer o crédito** (pede o motivo), que só vale se nenhuma conta dele teve recebimento depois. Se o banco cobrar de volta uma conta, use **Onde está…** nela. Nada se apaga: fica no histórico.
 
 ## Órgão público: aceite e liquidação
 

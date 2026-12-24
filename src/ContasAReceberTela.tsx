@@ -3,11 +3,12 @@
 // prazo de cada cliente, confirma datas, diz onde a conta está (carteira, cobrança, antecipada) e registra o recebimento, inclusive em parte e com imposto retido.
 // R2 (24/12/2026): o órgão público. Na conta dele o Financeiro anota o aceite e a liquidação (o vencimento passa a contar do aceite) e a tela mostra o prazo que cada cliente leva de fato.
 // O comprovante do recebimento é opcional e mora na pasta privada contas-a-receber/.
+// R3 (24/12/2026): o borderô de antecipação (BorderosTela.tsx). A conta reservada num borderô ainda não creditado não se recebe, cancela nem muda de valor ou de lugar.
 // Só o Financeiro com "Ver valores" e o Admin veem (o banco confere tudo de novo). Regras em ContasAReceber.ts, leitura e gravação em ContasAReceberDados.ts.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   mdiMagnify, mdiRefresh, mdiDownload, mdiPlus, mdiClose, mdiCashCheck, mdiCalendarCheck, mdiBankOutline, mdiCancel, mdiUndo, mdiFileDocumentCheckOutline, mdiClockOutline, mdiPencil,
-  mdiClipboardCheckOutline, mdiStamper, mdiPaperclip,
+  mdiClipboardCheckOutline, mdiStamper, mdiPaperclip, mdiBankTransfer,
 } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Chips, Faixa, Selo, hojeISO, type Tom } from './Interface';
@@ -20,12 +21,14 @@ import { abrirComoLink } from './EnderecoDoNavegador';
 import { montarEnderecoDaAba } from './Rotas';
 import { OPCOES_DE_EMPRESA, OPCOES_DO_FILTRO_DE_EMPRESA, filtroDeEmpresaValido, rotuloDaEmpresa, TODAS_AS_EMPRESAS, type FiltroDeEmpresa } from './Empresas';
 import {
-  DIAS_SEM_ACEITE, MOSTRAR, ROTULO_DO_MOSTRAR, erroDaLiquidacao, erroDoAceite, erroDoArquivoOpcional, etapasNoOrgao, linhasDePrazos, passoNoOrgao, textoDaMedia, vencimentoPeloAceite, aberta, centavos, contasDaEmpresa, dataBR, erroDaBaixa, erroDoManual, erroDoMotivo, erroDoOnde, erroDoPrazo, faltaDepois, filtrarContas, formatarDoc,
+  DIAS_SEM_ACEITE, MOSTRAR, reservadaNoBordero, ROTULO_DO_MOSTRAR, erroDaLiquidacao, erroDoAceite, erroDoArquivoOpcional, etapasNoOrgao, linhasDePrazos, passoNoOrgao, textoDaMedia, vencimentoPeloAceite, aberta, centavos, contasDaEmpresa, dataBR, erroDaBaixa, erroDoManual, erroDoMotivo, erroDoOnde, erroDoPrazo, faltaDepois, filtrarContas, formatarDoc,
   formatarReais, ordenarContas, resumoDoReceber, saldoEmCentavos, seloDaConta, somaEmTexto, temParcial, textoDaNota, textoDoOnde, vencida,
   type Baixa, type BaixaDigitada, type ContaDoBanco, type ContaReceber, type LinhaDePrazo, type ManualDigitado, type MediaDoCliente, type Mostrar, type OndeDigitado, type PrazoDoCliente, type ReceberLido,
 } from './ContasAReceber';
 import { enviarComprovanteDoReceber, gravarReceber, lerContasDoReceber, lerReceberDoBanco, refazerReceber, type PedidoDoReceber } from './ContasAReceberDados';
 import type { UsuarioLogado } from './UsuarioLogado';
+import BorderosTela, { type PassoDoBordero } from './BorderosTela';
+import { Janela, CampoContaDoBanco, type ContasDoReceber } from './JanelaDoReceber';
 import './fiscal.css';
 import './contasapagar.css';
 
@@ -33,19 +36,7 @@ const LIMITE_NA_TELA = 300;
 const reais = (v: number) => formatarReais(centavos(v));
 const quando = (iso: string) => { const d = new Date(iso); return Number.isNaN(d.getTime()) ? iso : d.toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }); };
 
-type Contas = { contas: ContaDoBanco[]; erro: string };
-
-function Janela({ titulo, onClose, larga = false, children, rodape }: { titulo: string; onClose: () => void; larga?: boolean; children?: React.ReactNode; rodape?: React.ReactNode }) {
-  return (
-    <div className="modal-overlay">
-      <div className={'modal-box acn-modal-cadastro ' + (larga ? 'acn-fcad-box' : 'acn-fcad-box-p')} role="dialog" aria-label={titulo}>
-        <div className="acn-modal-cab"><span className="modal-title">{titulo}</span><Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} /></div>
-        <div className="acn-modal-corpo acn-form-cheio">{children}</div>
-        {rodape && <div className="acn-modal-rodape">{rodape}</div>}
-      </div>
-    </div>
-  );
-}
+type Contas = ContasDoReceber;
 
 /** O que toda janela que grava tem: chama o banco uma vez só, mostra a recusa e oferece ler de novo quando a conta mudou. */
 function useGravacao(currentUser: UsuarioLogado) {
@@ -70,24 +61,6 @@ const Cabecalho = ({ t }: { t: ContaReceber }) => (
 );
 
 type PropsDaAcao = { t: ContaReceber; hoje: string; currentUser: UsuarioLogado; onClose: () => void; onGravou: (texto: string) => void; onReler: () => void };
-
-function CampoContaDoBanco({ id, empresa, contas, valor, onChange }: { id: string; empresa: string; contas: Contas; valor: string; onChange: (v: string) => void }) {
-  const daEmpresa = contasDaEmpresa(contas.contas, empresa);
-  const unica = daEmpresa.length === 1 ? daEmpresa[0].id : '';
-  useEffect(() => { if (unica && !valor) onChange(unica); }, [unica, valor]);   // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <>
-      {contas.erro && <Faixa tom="erro">Não foi possível ler as contas bancárias ({contas.erro}).</Faixa>}
-      {!contas.erro && !daEmpresa.length && <Faixa tom="erro">Nenhuma conta bancária ativa da {rotuloDaEmpresa(empresa)} cadastrada (Financeiro › Conciliação bancária › Contas bancárias).</Faixa>}
-      <div className="acn-fcad-campo"><label className="acn-label" htmlFor={id}>Conta bancária (da {rotuloDaEmpresa(empresa)})</label>
-        <select id={id} className="acn-input" value={valor} onChange={e => onChange(e.target.value)} disabled={!daEmpresa.length}>
-          <option value="">Escolha a conta</option>
-          {daEmpresa.map(c => <option key={c.id} value={c.id}>{c.apelido}</option>)}
-        </select>
-      </div>
-    </>
-  );
-}
 
 // ═══ O comprovante (opcional) ═════════════════════════════════════════════════════════════
 /** O arquivo sobe antes da gravação, uma vez só: se o banco recusar e a pessoa tentar de novo, o mesmo envio é aproveitado. Sem arquivo = valor vazio. */
@@ -393,8 +366,8 @@ function JanelaSemXml({ lido, onClose }: { lido: ReceberLido; onClose: () => voi
 // ═══ A conta aberta ═══════════════════════════════════════════════════════════════════════
 type Passo = 'receber' | 'vencimento' | 'valor' | 'onde' | 'prazo' | 'aceite' | 'liquidacao' | null;
 
-function JanelaDaConta({ t, hoje, contas, prazos, medias, apelidos, currentUser, onClose, onMudou }: {
-  t: ContaReceber; hoje: string; contas: Contas; prazos: PrazoDoCliente[]; medias: MediaDoCliente[]; apelidos: Record<string, string>; currentUser: UsuarioLogado; onClose: () => void; onMudou: (texto: string, tom?: Tom) => void;
+function JanelaDaConta({ t, hoje, contas, prazos, medias, apelidos, currentUser, onClose, onMudou, onAbrirBordero }: {
+  onAbrirBordero: (id: string) => void; t: ContaReceber; hoje: string; contas: Contas; prazos: PrazoDoCliente[]; medias: MediaDoCliente[]; apelidos: Record<string, string>; currentUser: UsuarioLogado; onClose: () => void; onMudou: (texto: string, tom?: Tom) => void;
 }) {
   const [detalhe, setDetalhe] = useState<{ t: ContaReceber | null; erro: string } | null>(null);
   const [passo, setPasso] = useState<Passo>(null);
@@ -420,6 +393,7 @@ function JanelaDaConta({ t, hoje, contas, prazos, medias, apelidos, currentUser,
     if (r) onMudou(feito);
   };
   const temDinheiro = t.recebido > 0 || t.retido > 0 || t.desconto > 0 || t.onde === 'antecipado';
+  const reservada = reservadaNoBordero(t);
   const prazoDoCliente = prazos.find(p => p.documento === t.cliente_doc) ?? null;
   const media = medias.find(m => m.documento === t.cliente_doc) ?? null;
   const abrirPasso = (p: Passo) => { setErro(''); setPasso(p); };
@@ -428,6 +402,7 @@ function JanelaDaConta({ t, hoje, contas, prazos, medias, apelidos, currentUser,
       <Janela titulo={`${t.numero} — ${t.cliente_nome}`} onClose={onClose} larga rodape={<Botao onClick={onClose}>Fechar</Botao>}>
         {t.nota_cancelada_com_recebimento && <Faixa tom="erro">A nota desta conta foi cancelada na Fazenda, mas há dinheiro recebido ou antecipado. Confira e resolva.</Faixa>}
         {t.xml_guardado && aberta(t) && <Faixa tom="atencao">O XML desta nota já está guardado e o sistema não criou outra conta. Se o valor ou as parcelas forem outros, cancele esta conta e use <strong>Conferir com as notas</strong>.</Faixa>}
+        {reservada && <Faixa tom="atencao" acao={<Botao pequeno onClick={() => onAbrirBordero(t.bordero_id!)}>Abrir o {t.bordero}</Botao>}>Esta conta está no borderô <strong>{t.bordero}</strong>, ainda não creditado: para receber, cancelar, mudar o valor ou o lugar, tire-a do borderô antes.</Faixa>}
         {(erro || g.erro) && <Faixa tom="erro" acao={g.reler ? <Botao pequeno onClick={() => onMudou('', 'info')}>Ler de novo</Botao> : undefined}>{erro || g.erro}</Faixa>}
         <dl className="acn-fcad-dados">
           <div><dt>Empresa</dt><dd>{rotuloDaEmpresa(t.empresa)}</dd></div>
@@ -436,18 +411,19 @@ function JanelaDaConta({ t, hoje, contas, prazos, medias, apelidos, currentUser,
           <div><dt>Vencimento</dt><dd>{t.vencimento ? dataBR(t.vencimento) : 'sem data'} <Selo familia={seloDaConta(t, hoje).familia} ponto={false}>{seloDaConta(t, hoje).texto}</Selo></dd></div>
           <div><dt>Valor</dt><dd>{reais(t.valor)}{t.valor_a_confirmar ? <> <Selo familia="atencao" ponto={false}>Valor a confirmar</Selo></> : null}</dd></div>
           <div><dt>Falta receber</dt><dd><strong>{formatarReais(saldoEmCentavos(t))}</strong></dd></div>
+          {t.bordero && !reservada && t.onde === 'antecipado' && <div><dt>Borderô</dt><dd><Botao pequeno variante="discreto" onClick={() => onAbrirBordero(t.bordero_id!)}>{t.bordero}</Botao></dd></div>}
           <div><dt>Onde está</dt><dd>{textoDoOnde(t, apelidos)}{t.onde === 'antecipado' ? ` · ${dataBR(t.antecipado_em)}: caiu ${reais(t.antecipacao_liquido || 0)}, taxa ${reais(t.antecipacao_taxa || 0)}` : ''}</dd></div>
           {t.descricao && <div><dt>Descrição</dt><dd>{t.descricao}</dd></div>}
           {t.cancelado_motivo && <div><dt>Cancelada</dt><dd>{t.cancelado_motivo}</dd></div>}
         </dl>
 
         {aberta(t) && <div className="acn-fcad-barra" data-acoes-da-conta="1">
-          <Botao pequeno variante="primario" icone={mdiCashCheck} onClick={() => { setErro(''); setPasso('receber'); }}>Registrar recebimento</Botao>
+          <Botao pequeno variante="primario" icone={mdiCashCheck} disabled={reservada} onClick={() => { setErro(''); setPasso('receber'); }}>Registrar recebimento</Botao>
           <Botao pequeno variante={t.vencimento_a_confirmar ? 'primario' : 'secundario'} icone={mdiCalendarCheck} onClick={() => { setErro(''); setPasso('vencimento'); }}>{t.vencimento_a_confirmar ? 'Confirmar o vencimento' : 'Mudar o vencimento'}</Botao>
-          {(t.valor_a_confirmar || t.origem === 'manual') && <Botao pequeno variante={t.valor_a_confirmar ? 'primario' : 'secundario'} icone={mdiPencil} onClick={() => { setErro(''); setPasso('valor'); }}>{t.valor_a_confirmar ? 'Confirmar o valor' : 'Corrigir o valor'}</Botao>}
-          <Botao pequeno icone={mdiBankOutline} onClick={() => { setErro(''); setPasso('onde'); }}>Onde está…</Botao>
+          {(t.valor_a_confirmar || t.origem === 'manual') && <Botao pequeno variante={t.valor_a_confirmar ? 'primario' : 'secundario'} icone={mdiPencil} disabled={reservada} onClick={() => { setErro(''); setPasso('valor'); }}>{t.valor_a_confirmar ? 'Confirmar o valor' : 'Corrigir o valor'}</Botao>}
+          <Botao pequeno icone={mdiBankOutline} disabled={reservada} onClick={() => { setErro(''); setPasso('onde'); }}>Onde está…</Botao>
           {t.cliente_doc && <Botao pequeno icone={mdiClockOutline} onClick={() => abrirPasso('prazo')}>Prazo do cliente…</Botao>}
-          <Botao pequeno icone={mdiCancel} disabled={g.ocupado || temDinheiro} title={temDinheiro ? 'Com dinheiro recebido ou antecipado não se cancela' : undefined}
+          <Botao pequeno icone={mdiCancel} disabled={g.ocupado || temDinheiro || reservada} title={temDinheiro ? 'Com dinheiro recebido ou antecipado não se cancela' : undefined}
             onClick={() => comMotivo({ acao: 'cancelar' }, 'Por que cancelar esta conta?', `${t.numero} cancelada.`)}>Cancelar a conta</Botao>
         </div>}
         {t.situacao === 'cancelado' && t.cancelado_origem === 'pessoa' && <div className="acn-fcad-barra"><Botao pequeno icone={mdiUndo} disabled={g.ocupado} onClick={() => comMotivo({ acao: 'reabrir' }, 'Por que reabrir esta conta?', `${t.numero} reaberta.`)}>Reabrir</Botao></div>}
@@ -518,6 +494,7 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
   const [aberto, setAberto] = useState<string | null>(null);
   const [aviso, setAviso] = useState<{ tom: Tom; texto: string } | null>(null);
   const [janela, setJanela] = useState<'lancar' | 'prazos' | 'semxml' | null>(null);
+  const [bordero, setBordero] = useState<PassoDoBordero | null>(null);
   const [prazoEmEdicao, setPrazoEmEdicao] = useState<PrazoEmEdicao | null>(null);
   const [conferindo, setConferindo] = useState(false);
 
@@ -541,6 +518,8 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
   const antecipadasNaLista = filtradas.filter(t => aberta(t) && t.onde === 'antecipado').length;
   const somaDaLista = filtradas.reduce((s, t) => s + (entreAsDuas && t.entre_empresas ? 0 : saldoEmCentavos(t)), 0);
   const mudou = (texto: string, tom: Tom = 'ok') => { setAberto(null); setJanela(null); setPrazoEmEdicao(null); setAviso(texto ? { tom, texto } : null); void carregar(); };
+  // no borderô as janelas ficam abertas: só a lista de contas por trás é relida
+  const mudouNoBordero = (texto: string, tom: Tom = 'ok') => { setAviso(texto ? { tom, texto } : null); void carregar(); };
 
   const conferir = async () => {
     if (conferindo || !(await confirmar('Conferir com todas as notas emitidas guardadas? O sistema cria o que faltou e cancela o que a nota não justifica mais. O que já tem dinheiro recebido não é cancelado.'))) return;
@@ -554,9 +533,9 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
 
   const exportar = () => baixarPlanilha('Contas_a_receber', [{
     nome: 'Contas', colunas: [{ rotulo: 'Conta' }, { rotulo: 'Empresa' }, { rotulo: 'Cliente', largura: 34 }, { rotulo: 'CNPJ/CPF', largura: 20 }, { rotulo: 'Nota', largura: 24 }, { rotulo: 'Emissão', largura: 12 },
-      { rotulo: 'Vencimento', largura: 12 }, { rotulo: 'Situação', largura: 26 }, { rotulo: 'Onde está', largura: 26 }, { rotulo: 'Valor', formato: 'moeda' as const }, { rotulo: 'Falta receber', formato: 'moeda' as const }, { rotulo: 'Retido', formato: 'moeda' as const }, { rotulo: 'Órgão público' }, { rotulo: 'Aceite', largura: 12 }, { rotulo: 'Liquidação', largura: 12 }],
+      { rotulo: 'Vencimento', largura: 12 }, { rotulo: 'Situação', largura: 26 }, { rotulo: 'Onde está', largura: 26 }, { rotulo: 'Valor', formato: 'moeda' as const }, { rotulo: 'Falta receber', formato: 'moeda' as const }, { rotulo: 'Retido', formato: 'moeda' as const }, { rotulo: 'Órgão público' }, { rotulo: 'Aceite', largura: 12 }, { rotulo: 'Liquidação', largura: 12 }, { rotulo: 'Borderô' }],
     linhas: filtradas.map(t => [t.numero, rotuloDaEmpresa(t.empresa), t.cliente_nome, formatarDoc(t.cliente_doc), textoDaNota(t), dataBR(t.emissao_dia), dataBR(t.vencimento), seloDaConta(t, hoje).texto, textoDoOnde(t, apelidos),
-      t.valor, saldoEmCentavos(t) / 100, t.retido, t.orgao ? 'Sim' : '', t.aceite_dia ? dataBR(t.aceite_dia) : '', t.liquidacao_dia ? dataBR(t.liquidacao_dia) : '']),
+      t.valor, saldoEmCentavos(t) / 100, t.retido, t.orgao ? 'Sim' : '', t.aceite_dia ? dataBR(t.aceite_dia) : '', t.liquidacao_dia ? dataBR(t.liquidacao_dia) : '', t.bordero || '']),
   }]);
 
   // o número é também o filtro (identidade visual, etapa 2, como nas Contas a pagar): clicar de novo volta ao que está em aberto
@@ -577,6 +556,7 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
           <Botao pequeno icone={mdiFileDocumentCheckOutline} onClick={conferir} disabled={conferindo || carregando} title="Refaz as contas a partir de todas as notas emitidas guardadas">{conferindo ? 'Conferindo…' : 'Conferir com as notas'}</Botao>
           <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtradas.length}>Baixar planilha</Botao>
           <Botao pequeno icone={mdiClockOutline} onClick={() => { setAviso(null); setJanela('prazos'); }} disabled={semLeitura}>Prazos dos clientes</Botao>
+          <Botao pequeno icone={mdiBankTransfer} onClick={() => { setAviso(null); setBordero({ modo: 'lista' }); }} disabled={semLeitura} title="Antecipação: as contas que vão juntas ao banco">Borderôs</Botao>
           <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => { setAviso(null); setJanela('lancar'); }} disabled={semLeitura}>Lançar conta a receber</Botao>
         </div>
       </div>
@@ -635,7 +615,7 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
                 <td className="acn-nowrap">{textoDaNota(t)}{t.xml_guardado && aberta(t) ? <div><Selo familia="atencao" ponto={false}>XML guardado</Selo></div> : null}</td>
                 <td>{rotuloDaEmpresa(t.empresa)}</td>
                 <td className="acn-nowrap">{t.vencimento ? dataBR(t.vencimento) : '—'}</td>
-                <td><Selo familia={seloDaConta(t, hoje).familia} ponto={false}>{seloDaConta(t, hoje).texto}</Selo>{passoNoOrgao(t) ? <div className="acn-fraco">{passoNoOrgao(t)}</div> : null}{t.onde !== 'carteira' ? <div className="acn-fraco">{t.onde === 'antecipado' ? apelidos[t.conta_id || ''] || 'banco' : textoDoOnde(t, apelidos)}</div> : null}</td>
+                <td><Selo familia={seloDaConta(t, hoje).familia} ponto={false}>{seloDaConta(t, hoje).texto}</Selo>{passoNoOrgao(t) ? <div className="acn-fraco">{passoNoOrgao(t)}</div> : null}{reservadaNoBordero(t) ? <div className="acn-fraco">No borderô {t.bordero}</div> : null}{t.onde !== 'carteira' ? <div className="acn-fraco">{t.onde === 'antecipado' ? apelidos[t.conta_id || ''] || 'banco' : textoDoOnde(t, apelidos)}</div> : null}</td>
                 <td className="acn-dir acn-num acn-nowrap">{formatarReais(saldoEmCentavos(t))}{temParcial(t) ? <div className="acn-fraco">de {reais(t.valor)}</div> : null}</td>
                 <td><div className="acn-fcad-acoes"><Botao pequeno variante={t.vencimento_a_confirmar && aberta(t) && !t.antes_do_inicio ? 'primario' : 'secundario'} onClick={() => { setAviso(null); setAberto(t.id); }}>Abrir…</Botao></div></td>
               </tr>
@@ -646,7 +626,8 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
         </table>
       </div>
 
-      {contaAberta && <JanelaDaConta key={contaAberta.id + contaAberta.atualizado_em} t={contaAberta} hoje={hoje} contas={contas} prazos={lido?.prazos ?? []} medias={lido?.medias ?? []} apelidos={apelidos} currentUser={currentUser} onClose={() => setAberto(null)} onMudou={mudou} />}
+      {contaAberta && <JanelaDaConta key={contaAberta.id + contaAberta.atualizado_em} t={contaAberta} hoje={hoje} contas={contas} prazos={lido?.prazos ?? []} medias={lido?.medias ?? []} apelidos={apelidos} currentUser={currentUser} onClose={() => setAberto(null)} onMudou={mudou} onAbrirBordero={id => { setAberto(null); setBordero({ modo: 'ver', id }); }} />}
+      {bordero && <BorderosTela passo={bordero} titulos={todos} contas={contas} apelidos={apelidos} hoje={hoje} currentUser={currentUser} onPasso={setBordero} onMudou={mudouNoBordero} />}
       {janela === 'lancar' && <JanelaDeLancar currentUser={currentUser} onClose={() => setJanela(null)} onGravou={mudou} />}
       {janela === 'prazos' && !prazoEmEdicao && <JanelaDosPrazos prazos={lido?.prazos ?? []} medias={lido?.medias ?? []} onClose={() => setJanela(null)} onEditar={l => setPrazoEmEdicao({ documento: l?.documento ?? '', cliente_nome: l?.cliente_nome ?? '', prazo: l?.prazo ?? null })} />}
       {prazoEmEdicao && <JanelaDoPrazo inicial={prazoEmEdicao} currentUser={currentUser} onClose={() => setPrazoEmEdicao(null)} onGravou={mudou} />}

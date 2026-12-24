@@ -178,6 +178,11 @@ const simular = (url, req) => {
       if (c.p_ids && c.p_ids.length) return certo({ hoje: HOJE, inicio: '2026-12-01', prazos: REC_PRAZOS, medias: [], sem_xml: { total: 0, linhas: [] }, titulos: RECEBER.filter(t => c.p_ids.includes(t.id)).map(t => ({ ...t, historico: REC_HIST, baixas: t.recebido ? REC_BAIXAS : [] })) });
       return certo({ hoje: HOJE, inicio: '2026-12-01', titulos: RECEBER, prazos: REC_PRAZOS, medias: REC_MEDIAS, sem_xml: REC_SEM_XML });
     }
+    if (/rpc\/financeiro_bordero_ler/.test(url)) {
+      const c = corpo(req);
+      if (c.p_id) return certo({ borderos: REC_BORDEROS.filter(b => b.id === c.p_id).map(b => ({ ...b, historico: REC_BO_HIST[b.id] })), itens: REC_BO_ITENS[c.p_id] || [] });
+      return certo({ borderos: REC_BORDEROS, itens: null });
+    }
     if (/rpc\/financeiro_alcada_ler/.test(url)) return certo({ pode_mudar: true, historico: [{ id: 1, valor_limite: 5000, perfis: ['Gerente administrativo'], motivo: 'Valor de partida (exemplo)', definida_em: '2026-12-10T12:00:00Z', definida_por: 'Marina Exemplo' }] });
     if (/rpc\/financeiro_previsoes_ler/.test(url)) return certo({ pode: true, hoje: HOJE, inicio: '2026-12-01', previsoes: PREV });
     if (/rpc\/financeiro_contas_fixas_ler/.test(url)) return certo({ hoje: HOJE, contas: [
@@ -231,14 +236,23 @@ const contaR = (o = {}) => { const n = ++seq; return {
   cliente_nome: 'PREFEITURA DE EXEMPLO', cliente_doc: '11222333000181', entre_empresas: false, nota_numero: 1600 + n, nota_serie: 1, nota_de_servico: false, emissao_dia: '2026-12-02', descricao: null,
   vencimento: '2027-01-15', vencimento_a_confirmar: false, valor: 100, valor_a_confirmar: false, situacao: 'aberto', antes_do_inicio: false, onde: 'carteira', conta_id: null, antecipado_em: null,
   antecipacao_taxa: null, antecipacao_liquido: null, nota_cancelada_com_recebimento: false, cancelado_motivo: null, cancelado_origem: null, recebido: 0, retido: 0, desconto: 0, juros: 0,
-  atualizado_em: '2026-12-14T10:00:00.1234' + n + '+00:00', historico: null, baixas: null, orgao: false, aceite_dia: null, liquidacao_dia: null, ...o }; };
+  atualizado_em: '2026-12-14T10:00:00.1234' + n + '+00:00', historico: null, baixas: null, orgao: false, aceite_dia: null, liquidacao_dia: null, bordero_id: null, bordero: null, bordero_situacao: null, ...o }; };
 const RECEBER = [
   contaR({ cliente_nome: 'SECRETARIA DE SAÚDE DE EXEMPLO', cliente_doc: '55666777000188', orgao: true, emissao_dia: '2026-11-25', vencimento: '2026-12-25', vencimento_a_confirmar: true, valor: 18500 }),
   contaR({ cliente_nome: 'ÓRGÃO ESTADUAL MODELO', cliente_doc: '22333444000172', vencimento: null, vencimento_a_confirmar: true, origem: 'nota_sem_parcela', parcela_n: 0, parcela_numero: null, valor: 42000 }),
   contaR({ cliente_nome: 'CONSÓRCIO INTERMUNICIPAL EXEMPLO', cliente_doc: '33444555000163', empresa: 'DETECH', vencimento: '2026-12-18', valor: 7350 }),
   contaR({ cliente_nome: 'PREFEITURA DE EXEMPLO', orgao: true, aceite_dia: '2026-12-04', liquidacao_dia: '2026-12-08', parcelas_total: 2, vencimento: '2027-01-03', valor: 24000, recebido: 12000, retido: 1404 }),
-  contaR({ cliente_nome: 'TRANSPORTES EXEMPLO LTDA', cliente_doc: '44555666000154', vencimento: '2027-02-02', valor: 9800, onde: 'antecipado', conta_id: 'C-ACN1', antecipado_em: '2026-12-10', antecipacao_taxa: 245, antecipacao_liquido: 9555 }),
+  contaR({ cliente_nome: 'TRANSPORTES EXEMPLO LTDA', cliente_doc: '44555666000154', vencimento: '2027-02-02', valor: 9800, onde: 'antecipado', conta_id: 'C-ACN1', antecipado_em: '2026-12-10', antecipacao_taxa: 245, antecipacao_liquido: 9555, bordero_id: 'bo1', bordero: 'BA-00001', bordero_situacao: 'creditado' }),
+  contaR({ cliente_nome: 'LOGÍSTICA MODELO LTDA', cliente_doc: '66777888000199', vencimento: '2027-01-25', valor: 12600, bordero_id: 'bo2', bordero: 'BA-00002', bordero_situacao: 'montado' }),
+  contaR({ cliente_nome: 'CONSTRUTORA EXEMPLO S.A.', cliente_doc: '77888999000100', vencimento: '2027-01-20', valor: 15000 }),
 ];
+// ── Borderôs de antecipação (R3), dados de exemplo ──
+const BO = (id, numero, o) => ({ id, numero, empresa: 'ACN', conta_id: 'C-ACN1', situacao: 'montado', observacao: null, creditado_dia: null, bruto: null, liquido: null, cancelado_motivo: null, criado_em: '2026-12-14T12:00:00Z', por: 'Marina Exemplo', atualizado_em: '2026-12-14T12:00:00.5+00:00', qtd: 1, a_creditar: null, historico: null, ...o });
+const REC_BORDEROS = [BO('bo2', 'BA-00002', { a_creditar: 12600 }), BO('bo1', 'BA-00001', { situacao: 'creditado', creditado_dia: '2026-12-10', bruto: 9800, liquido: 9555, criado_em: '2026-12-09T12:00:00Z' })];
+const itemDe = (t, o = {}) => ({ titulo_id: t.id, numero: t.numero, cliente_nome: t.cliente_nome, cliente_doc: t.cliente_doc, nota_numero: t.nota_numero, nota_de_servico: false, parcela_n: t.parcela_n, parcelas_total: t.parcelas_total, chave: '4'.repeat(44), vencimento: t.vencimento, situacao: 'aberto', onde: t.onde, neste: true, saldo: t.valor, bruto: null, liquido: null, ...o });
+const contaDe = (nome) => RECEBER.find(t => t.cliente_nome === nome);
+const REC_BO_ITENS = { bo1: [itemDe(contaDe('TRANSPORTES EXEMPLO LTDA'), { bruto: 9800, liquido: 9555 })], bo2: [itemDe(contaDe('LOGÍSTICA MODELO LTDA'))] };
+const REC_BO_HIST = { bo1: [{ em: '2026-12-09T12:00:00Z', por: 'Marina Exemplo', texto: 'Borderô montado.' }, { em: '2026-12-10T15:00:00Z', por: 'Marina Exemplo', texto: 'Creditado em 10/12/2026: caiu R$ 9555,00, custo R$ 245,00.' }], bo2: [{ em: '2026-12-14T12:00:00Z', por: 'Marina Exemplo', texto: 'Borderô montado.' }] };
 const REC_HIST = [{ em: '2026-12-02T12:00:00Z', por: 'Sistema', acao: 'criado', texto: 'Nasceu da parcela 001 da nota 1604.' }, { em: '2026-12-09T14:00:00Z', por: 'Marina Exemplo', acao: 'recebido', texto: 'Recebido R$ 12.000,00 (retido R$ 1.404,00).' }];
 const REC_BAIXAS = [{ id: 'bx1', dia: '2026-12-09', conta_id: 'C-ACN1', recebido: 12000, retido: 1404, desconto: 0, juros: 0, observacao: 'imposto retido na fonte', por: 'Marina Exemplo', estornada_em: null, estorno_motivo: null, comprovante: 'privado:contas-a-receber/rec-4/comprovante.pdf', comprovante_nome: 'comprovante-banco.pdf' }];
 const REC_PRAZOS = [{ documento: '11222333000181', cliente_nome: 'PREFEITURA DE EXEMPLO', prazo_dias: 30, sobrepoe_nota: true, orgao_publico: true }, { documento: '22333444000172', cliente_nome: 'ÓRGÃO ESTADUAL MODELO', prazo_dias: 45, sobrepoe_nota: true, orgao_publico: true }, { documento: '55666777000188', cliente_nome: 'SECRETARIA DE SAÚDE DE EXEMPLO', prazo_dias: 30, sobrepoe_nota: true, orgao_publico: true }];
@@ -383,6 +397,24 @@ const abrirTitulo = async (page, nome) => { const ok = await page.evaluate((n) =
       await salvarJanela(page, '26-prazos-dos-clientes'); await fecharJanelas(page);
       await abrirConta('18.500,00'); await clicarTexto(page, '.acn-fcad-box button', 'Anotar o aceite'); await espera(700);
       await salvarJanela(page, '27-anotar-aceite'); await fecharJanelas(page);
+
+      // borderô: montar (só abre e marca; nada é gravado)
+      await clicarTexto(page, '.acn-main button', 'Borderôs'); await espera(900);
+      await clicarTexto(page, '.acn-fcad-box button', 'Novo borderô'); await espera(600);
+      await clicarTexto(page, '.acn-fcad-box button', 'ACN', true); await espera(600);
+      await page.evaluate(() => { const s = document.querySelector('#crb-conta'); if (s && !s.value && s.options.length > 1) { s.value = s.options[1].value; s.dispatchEvent(new Event('change', { bubbles: true })); } });
+      await espera(300); await page.click('input[aria-label="Marcar todas"]'); await espera(500);
+      await salvarJanela(page, '28-montar-bordero'); await fecharJanelas(page);
+      // confirmar o crédito
+      await clicarTexto(page, '.acn-main button', 'Borderôs'); await espera(900);
+      await page.evaluate(() => document.querySelector('tr[data-bordero="BA-00002"] button').click()); await espera(900);
+      await clicarTexto(page, '.acn-fcad-box button', 'Confirmar o crédito'); await espera(600);
+      await escrever(page, '#crb-liquido', '12285'); await espera(400);
+      await salvarJanela(page, '29-confirmar-credito'); await fecharJanelas(page);
+      // o creditado, com o custo
+      await clicarTexto(page, '.acn-main button', 'Borderôs'); await espera(900);
+      await page.evaluate(() => document.querySelector('tr[data-bordero="BA-00001"] button').click()); await espera(900);
+      await salvarJanela(page, '30-bordero-creditado'); await fecharJanelas(page);
     }
 
     if (quer('pendencias')) {

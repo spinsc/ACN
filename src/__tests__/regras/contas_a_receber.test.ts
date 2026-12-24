@@ -14,7 +14,7 @@ const conta = (p: Partial<ContaReceber> = {}): ContaReceber => ({
   cliente_nome: 'Prefeitura Inventada', cliente_doc: '11222333000181', entre_empresas: false, nota_numero: 1650, nota_serie: 1, nota_de_servico: false, emissao_dia: '2026-12-02',
   descricao: null, vencimento: '2027-01-15', vencimento_a_confirmar: false, valor: 1000, valor_a_confirmar: false, situacao: 'aberto', antes_do_inicio: false, onde: 'carteira',
   conta_id: null, antecipado_em: null, antecipacao_taxa: null, antecipacao_liquido: null, nota_cancelada_com_recebimento: false, cancelado_motivo: null, cancelado_origem: null,
-  recebido: 0, retido: 0, desconto: 0, juros: 0, atualizado_em: '2026-12-24T10:00:00Z', historico: null, baixas: null, orgao: false, aceite_dia: null, liquidacao_dia: null, ...p,
+  recebido: 0, retido: 0, desconto: 0, juros: 0, atualizado_em: '2026-12-24T10:00:00Z', historico: null, baixas: null, orgao: false, aceite_dia: null, liquidacao_dia: null, bordero_id: null, bordero: null, bordero_situacao: null, ...p,
 });
 const CONTAS: ContaDoBanco[] = [{ id: 'b1', empresa: 'ACN', apelido: 'Banco ACN', ativo: true }, { id: 'b2', empresa: 'DETECH', apelido: 'Banco Detech', ativo: true }, { id: 'b3', empresa: 'ACN', apelido: 'Velha', ativo: false }];
 const baixa = (p: Partial<BaixaDigitada> = {}): BaixaDigitada => ({ dia: HOJE, conta_id: 'b1', recebido: '', retido: '', desconto: '', juros: '', observacao: '', ...p });

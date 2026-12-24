@@ -11,7 +11,10 @@
 | **Dividir** | Título programado; título que já veio com parcela escrita na nota; soma diferente do valor |
 | **Cancelar** | Título programado (tire antes); verba de viagem (mude na viagem) |
 | **Registrar recebimento** | Sem escolher a conta da mesma empresa; dia no futuro; soma maior que o que falta |
-| **Cancelar conta a receber** | Conta com dinheiro recebido ou antecipada (estorne antes) |
+| **Cancelar conta a receber** | Conta com dinheiro recebido ou antecipada (estorne antes); conta reservada num borderô |
+| **Pôr conta num borderô** | Outra empresa; vencida ou sem vencimento; antecipada; em outro borderô; valor a confirmar; entre as duas empresas; antes do início |
+| **Confirmar o crédito** | Conta do borderô recebida, cancelada ou já antecipada (tire antes); valor zero ou acima do total; dia no futuro |
+| **Desfazer o crédito** | Conta do borderô com recebimento depois do crédito, ou que já saiu da antecipação |
 | **Anotar o aceite** (órgão) | Dia no futuro ou antes da emissão da nota; depois da liquidação; desfazer com liquidação anotada |
 | **Aceitar pedido de terceiro** | Sem Ver valores; sem escolher a empresa |
 | **Liberar a verba** | Viagem fora do Provisionamento; verba não salva; sem a empresa que paga |
@@ -25,7 +28,7 @@
 | Ação | Quem |
 |---|---|
 | Ver as Contas a pagar | Aba Financeiro e Ver valores; o Admin |
-| Ver e mexer nas Contas a receber | Aba Financeiro e Ver valores; o Admin |
+| Ver e mexer nas Contas a receber e nos borderôs | Aba Financeiro e Ver valores; o Admin |
 | Programar, dar baixa, lançar conta sem nota, contas fixas | Aba Financeiro e Ver valores |
 | Aprovar e liberar a trava | Admin; ou o perfil da alçada, até o limite por título |
 | Registrar o que já foi pago fora do sistema | Admin; o gerente até o limite da alçada |
@@ -58,6 +61,8 @@
 **Cancelei um título por engano.** Abra o título cancelado e use **Reabrir** (só vale para o que uma pessoa cancelou).
 
 **Lancei a baixa errada.** O Admin ou o gerente usa **Estornar a baixa**; o título volta a **A pagar**.
+
+**Antecipei no banco e não sei quanto foi a taxa de cada conta.** Basta o total que caiu: o sistema divide o custo entre as contas do borderô pelo valor de cada uma.
 
 **A conta de luz apareceu com "valor a confirmar".** Abra o título, clique em **Confirmar o valor** e digite o da fatura. Só então dá para programar.
 

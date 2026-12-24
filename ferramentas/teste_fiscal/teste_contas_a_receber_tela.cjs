@@ -1,4 +1,4 @@
-// Teste de NAVEGADOR da aba "Contas a receber" do Financeiro (R1 e R2, 24/12/2026). TODA gravação é abortada ou respondida pelo próprio teste: só se confere o que SERIA gravado.
+// Teste de NAVEGADOR da aba "Contas a receber" do Financeiro (R1, R2 e o borderô de antecipação, R3, 24/12/2026). TODA gravação é abortada ou respondida pelo próprio teste: só se confere o que SERIA gravado.
 // Clientes, notas e contas são INVENTADOS (a leitura vem de um servidor de mentira). Rode com SEM_BANCO=1 (ver LEIA-ME.md): servidor de desenvolvimento DESTA pasta de pé, BASE,
 // NODE_PATH com puppeteer-core. FOTOS=<pasta> guarda as fotos.
 const path = require('path');
@@ -17,7 +17,7 @@ const conta = (o = {}) => ({
   cliente_nome: 'PREFEITURA INVENTADA', cliente_doc: '11222333000181', entre_empresas: false, nota_numero: 1600 + seq, nota_serie: 1, nota_de_servico: false, emissao_dia: '2026-12-02',
   descricao: null, vencimento: '2027-01-15', vencimento_a_confirmar: false, valor: 1000, valor_a_confirmar: false, situacao: 'aberto', antes_do_inicio: false, onde: 'carteira',
   conta_id: null, antecipado_em: null, antecipacao_taxa: null, antecipacao_liquido: null, nota_cancelada_com_recebimento: false, cancelado_motivo: null, cancelado_origem: null,
-  recebido: 0, retido: 0, desconto: 0, juros: 0, atualizado_em: '2026-12-24T10:00:00.12345' + seq + '+00:00', historico: null, baixas: null, orgao: false, aceite_dia: null, liquidacao_dia: null, ...o,
+  recebido: 0, retido: 0, desconto: 0, juros: 0, atualizado_em: '2026-12-24T10:00:00.12345' + seq + '+00:00', historico: null, baixas: null, orgao: false, aceite_dia: null, liquidacao_dia: null, bordero_id: null, bordero: null, bordero_situacao: null, ...o,
 });
 const CONTAS = [
   conta({ vencimento: '2026-12-20', valor: 1000 }),                                                                                           // TR-90001 vencida há 4 dias
@@ -48,19 +48,50 @@ const BANCOS = [conta_banco('C-ACN1', 'ACN', 'BB ACN'), conta_banco('C-ACN2', 'A
 
 let modoLeitura = 'ok';   // 'ok' | 'erro'
 let modoGravar = 'ok';    // 'ok' | 'mudou'
-let modoDados = 'geral';  // 'geral' | 'orgao'
+let modoDados = 'geral';  // 'geral' | 'orgao' | 'bordero'
 const arquivos = [];      // o que subiria para o armazenamento
+// R3: o borderô de antecipação
+const ANTECIPAR = [
+  conta({ id: 'b1', numero: 'TR-70001', valor: 1000, vencimento: '2027-01-10', cliente_nome: 'CLIENTE UM INVENTADO', cliente_doc: '11111111000111' }),
+  conta({ id: 'b2', numero: 'TR-70002', valor: 500, vencimento: '2027-01-11', orgao: true }),
+  conta({ id: 'b3', numero: 'TR-70003', valor: 333.33, vencimento: '2027-01-12' }),
+  conta({ id: 'b4', numero: 'TR-70004', valor: 90, vencimento: '2026-12-20' }),
+  conta({ id: 'b5', numero: 'TR-70005', valor: 40, empresa: 'DETECH' }),
+  conta({ id: 'b6', numero: 'TR-70006', valor: 800, vencimento: '2027-01-20', bordero_id: 'bo1', bordero: 'BA-00001', bordero_situacao: 'montado' }),
+  conta({ id: 'b7', numero: 'TR-70007', valor: 1000, onde: 'antecipado', conta_id: 'C-ACN1', antecipado_em: '2026-12-22', antecipacao_taxa: 25, antecipacao_liquido: 975, bordero_id: 'bo2', bordero: 'BA-00002', bordero_situacao: 'creditado' }),
+];
+const BO = (id, numero, extra = {}) => ({ id, numero, empresa: 'ACN', conta_id: 'C-ACN1', situacao: 'montado', observacao: null, creditado_dia: null, bruto: null, liquido: null, cancelado_motivo: null, criado_em: '2026-12-24T10:00:00Z', por: 'Pessoa do Financeiro', atualizado_em: '2026-12-24T10:00:00.' + id.length + id.slice(-1).charCodeAt(0) + '+00:00', qtd: 1, a_creditar: 800, historico: null, ...extra });
+const BORDEROS = {
+  bo1: BO('bo1', 'BA-00001'),
+  bo2: BO('bo2', 'BA-00002', { situacao: 'creditado', creditado_dia: '2026-12-22', bruto: 1000, liquido: 975, a_creditar: null }),
+  bo3: BO('bo3', 'BA-00003', { situacao: 'cancelado', cancelado_motivo: 'banco recusou', a_creditar: null, qtd: 0 }),
+  'bo-novo': BO('bo-novo', 'BA-00004', { qtd: 3, a_creditar: 1833.33 }),
+};
+const ITEM = (id, numero, saldo, extra = {}) => ({ titulo_id: id, numero, cliente_nome: 'PREFEITURA INVENTADA', cliente_doc: '11222333000181', nota_numero: 1700, nota_de_servico: false, parcela_n: 1, parcelas_total: 1, chave: '42261200000000000000000000000000000000000001', vencimento: '2027-01-20', situacao: 'aberto', onde: 'carteira', neste: true, saldo, bruto: null, liquido: null, ...extra });
+const ITENS = {
+  bo1: [ITEM('b6', 'TR-70006', 800)],
+  bo2: [ITEM('b7', 'TR-70007', 1000, { onde: 'antecipado', bruto: 1000, liquido: 975 })],
+  bo3: [],
+  'bo-novo': [ITEM('b1', 'TR-70001', 1000), ITEM('b2', 'TR-70002', 500), ITEM('b3', 'TR-70003', 333.33)],
+};
+let modoBordero = 'ok';   // 'ok' | 'mudou'
+
 const simular = (url, r) => {
   const certo = (body) => ({ status: 200, body });
+  if (/rpc\/financeiro_bordero_ler/.test(url)) {
+    const c = JSON.parse(r.postData() || '{}');
+    if (c.p_id) return certo({ borderos: BORDEROS[c.p_id] ? [{ ...BORDEROS[c.p_id], historico: [{ em: '2026-12-24T10:00:00Z', por: 'Pessoa do Financeiro', texto: 'Borderô montado.' }] }] : [], itens: ITENS[c.p_id] || [] });
+    return certo({ borderos: Object.values(BORDEROS).filter(b => b.id !== 'bo-novo'), itens: null });
+  }
   if (/rpc\/financeiro_receber_ler/.test(url)) {
     if (modoLeitura === 'erro') return { status: 500, body: { message: 'boom', code: 'XX000' } };
     const corpo = JSON.parse(r.postData() || '{}');
-    const lista = modoDados === 'orgao' ? ORGAOS : CONTAS;
+    const lista = modoDados === 'orgao' ? ORGAOS : modoDados === 'bordero' ? ANTECIPAR : CONTAS;
     const prazos = modoDados === 'orgao' ? PRAZOS_ORGAO : PRAZOS;
     const medias = modoDados === 'orgao' ? MEDIAS : [];
     const baixasDe = id => (id === 'id-5' ? BAIXAS : id === 'or2' ? BAIXAS_ORGAO : []);
     if (corpo.p_ids && corpo.p_ids.length) return certo({ hoje: HOJE, inicio: '2026-12-01', prazos, medias: [], sem_xml: { total: 0, linhas: [] }, titulos: lista.filter(t => corpo.p_ids.includes(t.id)).map(t => ({ ...t, historico: HISTORICO, baixas: baixasDe(t.id) })) });
-    return certo({ hoje: HOJE, inicio: '2026-12-01', titulos: lista, prazos, medias, sem_xml: modoDados === 'orgao' ? { total: 0, linhas: [] } : SEM_XML });
+    return certo({ hoje: HOJE, inicio: '2026-12-01', titulos: lista, prazos, medias, sem_xml: modoDados === 'geral' ? SEM_XML : { total: 0, linhas: [] } });
   }
   if (/\/rest\/v1\/contas_bancarias/.test(url)) return certo(BANCOS);
   if (/\/rest\/v1\/financeiro_receber/.test(url)) return { status: 200, headers: { 'content-range': '0-0/1' }, body: [] };
@@ -76,6 +107,11 @@ const gravar = (url, metodo, corpo) => {
     return { status: 200, body: { ok: true, id: p.id || 'novo', numero: p.acao === 'manual' ? 'TR-99999' : 'TR-9000x', recalculadas: p.acao === 'prazo' ? 3 : 0 } };
   }
   if (/rpc\/financeiro_receber_refazer/.test(url)) return { status: 200, body: { notas: 12, criados: 2, cancelados: 0, nao_lidas: 0 } };
+  if (/rpc\/financeiro_bordero_gravar/.test(url)) {
+    if (modoBordero === 'mudou') return { status: 400, body: { message: 'Este borderô mudou depois que você o abriu. Leia de novo e confira.', code: 'BO004' } };
+    const p = JSON.parse(corpo).p;
+    return { status: 200, body: { ok: true, id: p.acao === 'montar' ? 'bo-novo' : p.id, numero: p.acao === 'montar' ? 'BA-00004' : (BORDEROS[p.id] || {}).numero } };
+  }
   return null;
 };
 
@@ -343,6 +379,108 @@ const abrirAba = async (page, consulta = '') => {
     await abrirConta(page, 'TR-80002'); await espera(900);
     confere('S19: no celular a janela com as etapas não tem rolagem lateral', await semRolagemLateral(page) && await page.evaluate(() => { const c = document.querySelector('.acn-fcad-box'); return !!c && c.scrollWidth <= c.clientWidth + 1; }));
     await foto(page, 'r2-celular');
+    await fecharJanelas(page);
+
+
+    // ═══ R3: o borderô de antecipação ═══
+    const pedidosB = (desde) => gravacoes.slice(desde).filter(g => /rpc\/financeiro_bordero_gravar/.test(g.url)).map(g => JSON.parse(g.corpo || '{}').p);
+    const esperarB = async (desde) => { for (let i = 0; i < 100 && !pedidosB(desde).length; i++) await espera(100); await espera(700); };
+    await page.setViewport({ width: 1366, height: 800 });
+    modoDados = 'bordero';
+    await abrirAba(page);
+    const r6 = await page.evaluate(() => document.querySelector('tr[data-conta="TR-70006"]')?.innerText.replace(/\s+/g, ' ') || '');
+    confere('S20: a conta reservada diz em que borderô está', /No borderô BA-00001/.test(r6), r6);
+    await escolher(page, 'Mostrar', 'bordero');
+    confere('S20: o filtro "No borderô" traz só a reservada', JSON.stringify(await naTela(page)) === JSON.stringify(['TR-70006']), JSON.stringify(await naTela(page)));
+    await escolher(page, 'Mostrar', 'abertas');
+    await botaoNaBarra(page, 'Borderôs'); await espera(900);
+    j = await janela(page);
+    confere('S20: a lista diz a situação e o valor de cada borderô', /BA-00001.*Esperando o crédito.*R\$\s*800,00.*a creditar/.test(j) && /BA-00002.*Creditado.*R\$\s*975,00.*caiu/.test(j) && /BA-00003.*Cancelado/.test(j), j.slice(0, 700));
+    await foto(page, 'r3-lista');
+
+    // S21: montar
+    let d = gravacoes.length;
+    await botaoNaJanela(page, 'Novo borderô'); await espera(500);
+    await botaoNaJanela(page, 'ACN'); await espera(500);
+    const elegiveis = () => page.evaluate(() => [...document.querySelectorAll('tr[data-elegivel]')].map(x => x.getAttribute('data-elegivel')));
+    confere('S21: só entram as abertas, a vencer, livres e da empresa', JSON.stringify(await elegiveis()) === JSON.stringify(['TR-70001', 'TR-70002', 'TR-70003']), JSON.stringify(await elegiveis()));
+    j = await janela(page);
+    confere('S21: diz o que ficou de fora', /Ficam de fora:.*1 vencida/.test(j) && /1 já está em um borderô/.test(j), j.slice(-300));
+    await page.click('input[aria-label="Marcar todas"]'); await espera(300);
+    j = await janela(page);
+    confere('S21: soma as marcadas e avisa do órgão sem aceite', /3 marcada\(s\): R\$\s*1\.833,33/.test(j) && /órgão público ainda sem aceite/.test(j) && /Órgão sem aceite/.test(j), j.slice(-400));
+    await botaoNaJanela(page, 'Montar o borderô'); await espera(300);
+    confere('S21: sem escolher o banco não monta', pedidosB(d).length === 0 && /Escolha a conta bancária/.test(await janela(page)));
+    await page.select('#crb-conta', 'C-ACN1'); await escrever(page, '#crb-obs', 'fim de ano');
+    await foto(page, 'r3-montar');
+    await botaoNaJanela(page, 'Montar o borderô'); await esperarB(d);
+    let q = pedidosB(d);
+    confere('S21: monta com a empresa, o banco e as contas', q.length === 1 && q[0].acao === 'montar' && q[0].empresa === 'ACN' && q[0].conta_id === 'C-ACN1' && q[0].observacao === 'fim de ano' && JSON.stringify([...q[0].titulos].sort()) === JSON.stringify(['b1', 'b2', 'b3']), JSON.stringify(q));
+    j = await janela(page);
+    confere('S21: abre o borderô novo com as contas', /BA-00004/.test(j) && /TR-70001/.test(j) && /Confirmar o crédito/.test(j), j.slice(0, 500));
+    await fecharJanelas(page);
+
+    // S22: confirmar o crédito
+    d = gravacoes.length;
+    await botaoNaBarra(page, 'Borderôs'); await espera(800);
+    await page.evaluate(() => document.querySelector('tr[data-bordero="BA-00001"] button').click()); await espera(900);
+    j = await janela(page);
+    confere('S22: o montado mostra o total a creditar e as ações', /A creditar\s*R\$\s*800,00/i.test(j) && /Baixar planilha para o banco/.test(j) && /Cancelar o borderô/.test(j), j.slice(0, 600));
+    await botaoNaJanela(page, 'Confirmar o crédito'); await espera(500);
+    await escrever(page, '#crb-liquido', '801'); await botaoNaJanela(page, 'Confirmar o crédito'); await espera(300);
+    confere('S22: valor maior que o total não grava', pedidosB(d).length === 0 && /até o total das contas/.test(await janela(page)));
+    await escrever(page, '#crb-liquido', '780'); await espera(200);
+    confere('S22: mostra o custo antes de gravar (R$ 20,00 = 2,50%)', /Custo da antecipação: R\$\s*20,00 \(2,50%\)/.test(await janela(page)), (await janela(page)).slice(-200));
+    await foto(page, 'r3-credito');
+    await botaoNaJanela(page, 'Confirmar o crédito'); await esperarB(d);
+    q = pedidosB(d);
+    confere('S22: grava o crédito com o carimbo que leu', q.length === 1 && q[0].acao === 'creditar' && q[0].id === 'bo1' && q[0].dia === HOJE && Number(q[0].liquido) === 780 && q[0].atualizado_em === BORDEROS.bo1.atualizado_em, JSON.stringify(q));
+
+    // S23: tirar uma conta e cancelar
+    d = gravacoes.length;
+    await botaoNaJanela(page, 'Tirar'); await responderPergunta(page, null); await esperarB(d);
+    q = pedidosB(d);
+    confere('S23: tira a conta, com confirmação', q.length === 1 && q[0].acao === 'tirar' && q[0].titulo_id === 'b6', JSON.stringify(q));
+    d = gravacoes.length;
+    await botaoNaJanela(page, 'Cancelar o borderô'); await responderPergunta(page, 'o banco não aceitou'); await esperarB(d);
+    q = pedidosB(d);
+    confere('S23: cancela com o motivo', q.length === 1 && q[0].acao === 'cancelar' && q[0].motivo === 'o banco não aceitou', JSON.stringify(q));
+
+    // S24: a recusa do banco aparece e relê
+    modoBordero = 'mudou'; d = gravacoes.length;
+    await botaoNaJanela(page, 'Confirmar o crédito'); await espera(400);
+    await escrever(page, '#crb-liquido', '700'); await botaoNaJanela(page, 'Confirmar o crédito'); await esperarB(d);
+    confere('S24: a recusa do banco fica em vermelho na janela', /Este borderô mudou depois que você o abriu/.test(await janela(page)));
+    modoBordero = 'ok'; await fecharJanelas(page);
+
+    // S25: o creditado mostra o custo e permite desfazer com motivo
+    d = gravacoes.length;
+    await botaoNaBarra(page, 'Borderôs'); await espera(800);
+    await page.evaluate(() => document.querySelector('tr[data-bordero="BA-00002"] button').click()); await espera(900);
+    j = await janela(page);
+    confere('S25: o creditado diz o que caiu e o custo', /Caiu em 22\/12\/2026\s*R\$\s*975,00/i.test(j) && /R\$\s*25,00 \(2,50%\)/.test(j) && !/Tirar/.test(j), j.slice(0, 600));
+    await foto(page, 'r3-creditado');
+    await botaoNaJanela(page, 'Desfazer o crédito'); await responderPergunta(page, 'lançado errado'); await esperarB(d);
+    q = pedidosB(d);
+    confere('S25: desfaz o crédito com o motivo', q.length === 1 && q[0].acao === 'desfazer' && q[0].id === 'bo2' && q[0].motivo === 'lançado errado', JSON.stringify(q));
+    await fecharJanelas(page);
+
+    // S26: a janela da conta reservada trava e leva ao borderô
+    await abrirConta(page, 'TR-70006'); await espera(900);
+    j = await janela(page);
+    const travados = await page.evaluate(() => [...document.querySelectorAll('.acn-fcad-box [data-acoes-da-conta] button')].filter(b => b.disabled).map(b => b.innerText.trim()));
+    confere('S26: a conta reservada diz o borderô e trava receber, onde e cancelar', /está no borderô BA-00001/.test(j) && ['Registrar recebimento', 'Onde está…', 'Cancelar a conta'].every(x => travados.includes(x)), JSON.stringify(travados));
+    await botaoNaJanela(page, 'Abrir o BA-00001'); await espera(900);
+    confere('S26: "Abrir o borderô" leva a ele', /BA-00001 — BB ACN/.test(await janela(page)));
+    await fecharJanelas(page);
+
+    // S27: celular
+    await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+    await abrirAba(page);
+    await botaoNaBarra(page, 'Borderôs'); await espera(800);
+    await page.evaluate(() => document.querySelector('tr[data-bordero="BA-00002"] button').click()); await espera(900);
+    confere('S27: no celular o borderô não tem rolagem lateral na tela', await semRolagemLateral(page));
+    await foto(page, 'r3-celular');
     await fecharJanelas(page);
 
     const erros = consoleErros.filter(e => !/favicon|ERR_BLOCKED|Failed to load resource/i.test(String(e)));

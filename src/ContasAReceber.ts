@@ -26,6 +26,8 @@ export type ContaReceber = {
   recebido: number; retido: number; desconto: number; juros: number; atualizado_em: string;
   /** O cliente é órgão público (marcado no prazo do cliente ou no cadastro fiscal): o vencimento conta do aceite. */
   orgao: boolean; aceite_dia: string | null; liquidacao_dia: string | null;
+  /** O borderô de antecipação em que a conta está (R3). Montado = reservada: não se recebe, cancela nem muda de valor ou de lugar. */
+  bordero_id: string | null; bordero: string | null; bordero_situacao: 'montado' | 'creditado' | 'cancelado' | null;
   historico: Evento[] | null; baixas: Baixa[] | null;
   /** Conta lançada à mão cujo XML já foi guardado: o sistema não cria outra, a pessoa decide trocar. */
   xml_guardado?: boolean;
@@ -47,7 +49,7 @@ export function lerReceber(data: unknown): ReceberLido | null {
     if (!ehObjeto(t) || typeof t.id !== 'string' || typeof t.numero !== 'string' || typeof t.empresa !== 'string') return null;
     const n = { valor: numeroDe(t.valor), recebido: numeroDe(t.recebido), retido: numeroDe(t.retido), desconto: numeroDe(t.desconto), juros: numeroDe(t.juros) };
     if (Object.values(n).some(x => !Number.isFinite(x))) return null;
-    titulos.push({ ...(t as unknown as ContaReceber), ...n, orgao: t.orgao === true, aceite_dia: (t.aceite_dia as string) || null, liquidacao_dia: (t.liquidacao_dia as string) || null, antecipacao_taxa: t.antecipacao_taxa == null ? null : numeroDe(t.antecipacao_taxa), antecipacao_liquido: t.antecipacao_liquido == null ? null : numeroDe(t.antecipacao_liquido) });
+    titulos.push({ ...(t as unknown as ContaReceber), ...n, orgao: t.orgao === true, aceite_dia: (t.aceite_dia as string) || null, liquidacao_dia: (t.liquidacao_dia as string) || null, bordero_id: (t.bordero_id as string) || null, bordero: (t.bordero as string) || null, bordero_situacao: (t.bordero_situacao as ContaReceber['bordero_situacao']) || null, antecipacao_taxa: t.antecipacao_taxa == null ? null : numeroDe(t.antecipacao_taxa), antecipacao_liquido: t.antecipacao_liquido == null ? null : numeroDe(t.antecipacao_liquido) });
   }
   return {
     hoje: data.hoje, inicio: String(data.inicio || '2026-12-01'), titulos, prazos: data.prazos as PrazoDoCliente[],
@@ -133,10 +135,10 @@ export function textoDoOnde(t: Pick<ContaReceber, 'onde' | 'conta_id'>, apelidos
 }
 
 // ── Filtros e totais ──
-export type Mostrar = 'abertas' | 'vencidas' | 'sete' | 'trinta' | 'confirmar' | 'semaceite' | 'orgaos' | 'antecipadas' | 'recebidas' | 'canceladas' | 'antes' | 'todas';
-export const MOSTRAR: Mostrar[] = ['abertas', 'vencidas', 'sete', 'trinta', 'confirmar', 'semaceite', 'orgaos', 'antecipadas', 'recebidas', 'canceladas', 'antes', 'todas'];
+export type Mostrar = 'abertas' | 'vencidas' | 'sete' | 'trinta' | 'confirmar' | 'semaceite' | 'orgaos' | 'bordero' | 'antecipadas' | 'recebidas' | 'canceladas' | 'antes' | 'todas';
+export const MOSTRAR: Mostrar[] = ['abertas', 'vencidas', 'sete', 'trinta', 'confirmar', 'semaceite', 'orgaos', 'bordero', 'antecipadas', 'recebidas', 'canceladas', 'antes', 'todas'];
 export const ROTULO_DO_MOSTRAR: Record<Mostrar, string> = {
-  abertas: 'Em aberto', vencidas: 'Vencidas', sete: 'Próximos 7 dias', trinta: 'Próximos 30 dias', confirmar: 'A confirmar', semaceite: 'Órgão sem aceite', orgaos: 'Órgãos públicos', antecipadas: 'Antecipadas',
+  abertas: 'Em aberto', vencidas: 'Vencidas', sete: 'Próximos 7 dias', trinta: 'Próximos 30 dias', confirmar: 'A confirmar', semaceite: 'Órgão sem aceite', orgaos: 'Órgãos públicos', bordero: 'No borderô, a creditar', antecipadas: 'Antecipadas',
   recebidas: 'Recebidas', canceladas: 'Canceladas', antes: 'Antes do início', todas: 'Tudo',
 };
 
@@ -149,6 +151,7 @@ export function passaNoMostrar(t: ContaReceber, mostrar: Mostrar, hoje: string):
     case 'confirmar': return precisaConfirmar(t) && !t.antes_do_inicio;
     case 'semaceite': return contaNosTotais(t) && t.orgao && !t.aceite_dia && t.onde !== 'antecipado';
     case 'orgaos': return contaNosTotais(t) && t.orgao;
+    case 'bordero': return contaNosTotais(t) && t.bordero_situacao === 'montado';
     case 'antecipadas': return contaNosTotais(t) && t.onde === 'antecipado';
     case 'recebidas': return t.situacao === 'recebido';
     case 'canceladas': return t.situacao === 'cancelado';
@@ -303,10 +306,13 @@ export function textoDaMedia(m: MediaDoCliente | null): string {
   return `${partes.join(' · ') || 'sem data para contar'} (${m.contas} conta(s))`;
 }
 
+/** Reservada num borderô ainda não creditado: receber, cancelar, mudar valor ou lugar esperam. */
+export const reservadaNoBordero = (t: Pick<ContaReceber, 'bordero_situacao' | 'situacao'>): boolean => t.situacao === 'aberto' && t.bordero_situacao === 'montado';
+
 /** As recusas do banco que pedem ler de novo (a conta já não é a que a janela mostrou). */
-const PEDEM_RELER = ['CR002', 'CR003', 'CR004', 'CR040', 'CR047', 'CR051', 'CR055'];
+const PEDEM_RELER = ['CR002', 'CR003', 'CR004', 'CR040', 'CR047', 'CR051', 'CR055', 'CR090', 'BO003', 'BO004', 'BO005', 'BO021'];
 export const traduzirErroDoReceber = (codigo: string | undefined, mensagem: string | undefined): { texto: string; reler: boolean } => ({
-  texto: codigo && codigo.startsWith('CR') && mensagem ? mensagem : mensagem ? `Não foi possível gravar: ${mensagem}` : 'Não foi possível gravar.',
+  texto: codigo && /^(CR|BO)/.test(codigo) && mensagem ? mensagem : mensagem ? `Não foi possível gravar: ${mensagem}` : 'Não foi possível gravar.',
   reler: !!codigo && PEDEM_RELER.includes(codigo),
 });
 
