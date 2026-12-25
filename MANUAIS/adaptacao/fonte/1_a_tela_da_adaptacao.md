@@ -24,10 +24,12 @@ A tela tem **cinco abas**, logo abaixo do título:
 
 De cima para baixo:
 
-1. **Título e contadores.** "12 OPs na fila · 1 com autorização de marketing". Os números contam tudo o que a tela lê, sem olhar o filtro.
-2. **Tabela / Kanban** (à direita): duas formas de ver a mesma lista. Veja [o Kanban](#o-kanban).
-3. **As cinco abas.**
-4. **Faixas de aviso**, que só aparecem quando há o que avisar:
+1. **As cinco abas.** O número ao lado de **Produção** é quantas OPs estão na fila.
+2. **Faixas de aviso**, que só aparecem quando há o que avisar (veja a tabela abaixo).
+3. **Busca e filtros** e, à direita, **como mostrar**: **Quadro**, **Lista**, **Tabela** ou **Demandas e histórico**. As três primeiras mostram as mesmas OPs, já filtradas, com os mesmos botões. A tela lembra, neste computador, a que você usou por último.
+4. **As filas** e o resumo: "11 de 12 OPs na fila · 1 com autorização de marketing".
+
+As faixas:
 
 | Faixa | O que significa | O que fazer |
 |---|---|---|
@@ -44,9 +46,9 @@ De cima para baixo:
 | **Status** | Aguardando Início Produção ou Em Produção. |
 | **Técnico** | Mostra só o que está com um técnico ou equipe. A lista traz só quem aparece na fila de agora. |
 | **Mais filtros** | Abre **Cliente** e **Entrega prevista de … até …**. |
-| **Limpar filtros** | Aparece quando algum filtro está ligado. Também aparece "11 de 12": quantas linhas passam do total. |
+| **Limpar filtros** | Aparece quando algum filtro está ligado. O resumo ao lado das filas diz quantas OPs passam do total ("11 de 12"). |
 
-À direita ficam as **filas**, com a contagem de cada uma:
+Embaixo dos filtros ficam as **filas**, com a contagem de cada uma:
 
 ![As filas: Adaptação, Fabricação, Envio, Serralheria e Todas](img/04-filas.jpg)
 
@@ -59,6 +61,18 @@ De cima para baixo:
 | **Todas** | As filas juntas. |
 
 > **Atenção:** se uma OP "sumiu", confira a fila escolhida. Uma OP de envio não aparece na fila Adaptação.
+
+## A Lista
+
+Em **Lista**, a fila fica à esquerda, separada pelo prazo, e a OP escolhida abre à direita: prazo, responsável, BOX, cronômetro, onde a OP está, o veículo, a lista de material e os itens vendidos. Os botões são os mesmos do Quadro e da Tabela.
+
+![A Lista, com uma OP aberta ao lado](img/55-lista-e-detalhe.jpg)
+
+No celular aparece uma parte de cada vez, com **Voltar à fila**.
+
+## Demandas e histórico
+
+As **análises** de Licitações e do Comercial, as **demandas** que os outros setores pediram à Produção e o **histórico de movimentações**. O número ao lado do nome diz quantas análises e demandas esperam o setor. Na Tabela, tudo isso também aparece embaixo da lista.
 
 ## A tabela
 
@@ -98,7 +112,7 @@ A tabela tem uma linha por OP, com estas colunas:
 
 ### O menu ⋯
 
-O menu muda conforme a situação da OP. Antes de iniciar, ele só tem três itens:
+O menu muda conforme a situação da OP. Antes de iniciar, ele é curto:
 
 ![Menu de uma OP que aguarda início](img/10-menu-aguardando.jpg)
 
@@ -112,6 +126,7 @@ Com a OP em produção, o menu cresce:
 | **Acompanhamento** | sempre | Escrever um recado sobre a OP. |
 | **Viagem desta OP** | a OP tem viagem | Abre a viagem. |
 | **Anexos** | sempre | Ver e anexar arquivos. O número aparece quando já há anexos. |
+| **Prioridade no dia** | sempre | Pede um número de 1 a 99 (1 = primeira); vazio tira a prioridade. Só muda a ordem entre OPs que vencem no mesmo dia. |
 | **BOX do carro** | em produção | Informar ou trocar o BOX. |
 | **Pausar** | em produção, andando | Para o cronômetro. |
 | **Concluir** | pausada | Concluir mesmo pausada. |
@@ -120,11 +135,11 @@ Com a OP em produção, o menu cresce:
 | **Serralheria: …** | a OP passa pela serralheria | Mudar o andamento da serralheria. |
 | **Devolver ao PCP** (vermelho) | antes de começar e em produção | Mandar a OP de volta ao PCP, com a categoria e o motivo. |
 
-## O Kanban
+## O Quadro
 
-O botão **Kanban** (no alto, à direita) mostra as mesmas OPs, **já filtradas**, em colunas pela **data de entrega**:
+É como a tela abre. Mostra as OPs, **já filtradas**, em colunas pela **data de entrega**:
 
-![Kanban da Adaptação com as colunas por prazo](img/12-kanban.jpg)
+![Quadro da Adaptação com as colunas por prazo](img/12-kanban.jpg)
 
 | Coluna | Reúne |
 |---|---|
@@ -137,22 +152,21 @@ O botão **Kanban** (no alto, à direita) mostra as mesmas OPs, **já filtradas*
 
 Dentro de cada coluna, as OPs ficam em ordem de data. **A prioridade só desempata o mesmo dia** (a data manda, porque é contratual nas licitações).
 
-![Um cartão do Kanban](img/13-cartao-kanban.jpg)
+![Um cartão do Quadro](img/13-cartao-kanban.jpg)
 
-Cada cartão traz o número da OP (clicável), a origem (**Licitação** ou **Venda direta**), o selo da prioridade ("1º"), o cliente, o modelo, a situação, o responsável e a data. Os ícones do rodapé:
+Cada cartão traz o número da OP (clique no cartão para abrir a OP), o prazo, a prioridade ("1º"), a origem (**Licitação** ou **Venda direta**), o cliente, o modelo, a situação com o cronômetro, a data, o responsável e o BOX. A borda fica **vermelha** na OP atrasada ou reprovada e **âmbar** na que vence hoje.
 
-| Ícone | O que faz |
+| No cartão | O que faz |
 |---|---|
-| ↕ (setas) | **Definir prioridade no dia.** Pede um número de 1 a 99 (1 = primeira); vazio tira a prioridade. |
-| 💬 | Dar um recado sobre a OP (Acompanhamento). |
-| 👥 (só antes de iniciar) | **Iniciar em dupla ou com uma equipe.** |
-| **Iniciar** / **Concluir** | O mesmo botão da tabela. |
+| **Iniciar**, **Concluir**, **Retomar** | O próximo passo daquela OP. |
+| Balão (à direita) | Dar um recado sobre a OP (Acompanhamento). |
+| **⋯** | O mesmo menu da tabela. |
 
-> **Atenção:** o botão **Iniciar** do cartão do Kanban abre a mesma janela da tabela, com BOX obrigatório. O ícone 👥 só deixa a janela aberta já no modo para escolher dupla ou equipe.
+No celular o quadro mostra uma coluna por vez: escolha o prazo na faixa de cima.
 
 ## Lotes
 
-Quando uma venda tem várias unidades (OP A1844.2611/01, /02, /03…), a tabela mostra **uma linha só para o lote**, com a contagem por situação ("2 aguardando início · 1 em produção").
+Quando uma venda tem várias unidades (OP A1844.2611/01, /02, /03…), a tela mostra **uma linha (ou um cartão) só para o lote**, com a contagem por situação ("2 aguardando início · 1 em produção").
 
 ![Lote fechado: uma linha com a contagem por situação](img/14-lote-fechado.jpg)
 

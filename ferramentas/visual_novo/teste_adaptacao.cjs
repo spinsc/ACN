@@ -208,7 +208,7 @@ async function saiu() {
   try {
     await clicar(p, '.acn-adp .acn-vn-item-lado button', 'Ver as 4'); await abrirItem(p, 'A8020.2612/02'); await clicar(p, '.acn-adp .acn-vn-item-lado button', 'Ocultar'); confere('recolher o lote com a unidade aberta leva ao lote', !!(await p.$('[data-teste=detalhe-lote]')) && !/não está mais na fila/.test(await texto(p, DET)));
     const J = '[aria-label="Importar técnicos e equipes"] '; await clicar(p, DET + 'button', 'Importar'); await p.type(J + 'textarea', 'EXE0A01\tTécnico Exemplo Um'); await espera(300); await clicar(p, J + 'button', 'Confirmar', 3000); await clicar(p, J + 'button', 'Fechar');
-    confere('o lote saiu da fila: fica sem os botões que gravam', /Este lote saiu da fila/.test(await texto(p, DET)) && !/Importar técnicos|Marcar as/.test(await texto(p, DET)), await texto(p, DET)); semErro(t);
+    confere('o lote saiu da fila: fica sem os botões que gravam', /Este lote saiu da fila/.test(await texto(p, DET)) && !/Importar técnicos|Marcar as/.test(await texto(p, DET)), await texto(p, DET)); await clicar(p, '[data-teste=unidades-do-lote] button', 'A8020.2612/01', 1500); confere('e a unidade abre na janela da OP', /#\/op\//.test(await hash(p)), await hash(p)); semErro(t);
   } finally { await t.browser.close(); }
 }
 
@@ -218,7 +218,7 @@ async function veicular() {
   const t = await abrirEm('/producao/veicular'), { p } = t; const J = n => `[aria-label="${n}"] `;
   const passo = async (os, b) => { t.gravacoes.length = 0; await abrirItem(p, os); await clicar(p, OSD + '.acn-vn-acoes button', b, 700); };
   try {
-    await foto(p, 'sac'); confere('sac: os grupos', (await textos(p, '.acn-adp .acn-vn-grupo')).map(x => x.toLowerCase()).join('|') === 'pedem ação da adaptação · 6|aguardando o sac · 2', await textos(p, '.acn-adp .acn-vn-grupo')); confere('sac: a faixa do veículo que não chegou', /1 OS\(s\) — veículo não chegou/.test(await texto(p, '.acn-pcp-faixas')));
+    await foto(p, 'sac'); confere('sac: os grupos', (await textos(p, '.acn-adp .acn-vn-grupo')).map(x => x.toLowerCase()).join('|') === 'pedem ação da adaptação · 5|aguardando o sac · 3', await textos(p, '.acn-adp .acn-vn-grupo')); confere('sac: a faixa do veículo que não chegou', /1 OS\(s\) — veículo não chegou/.test(await texto(p, '.acn-pcp-faixas')));
     for (const [os, b] of Object.entries(PASSOS_OS)) { await abrirItem(p, os); const l = (await textos(p, OSD + '.acn-vn-acoes button')); confere(os + ': os botões da etapa', l.join('|') === ['Ver o relato', b].filter(Boolean).join('|'), l); }
     await foto(p, 'sac-detalhe'); const d = await texto(p, OSD); confere('sac: relato, observações, itens, quem executa e o que falta', /Sirene falha quando chove/.test(d) && /Cliente pede urgência/.test(d) && /Sirene de exemplo/.test(d) && /Equipe Exemplo Norte \(equipe\)/.test(d) && /sem modelo/.test(d) && /Revisão pendente/.test(d), d);
     await clicar(p, VISAO, 'Tabela', 700); await foto(p, 'sac-tabela'); confere('sac: a Tabela vai ao endereço e tem as sete colunas', /veicular\?ver=tabela/.test(await hash(p)) && (await p.$$('.acn-adp thead th')).length === 7, await hash(p));

@@ -272,10 +272,14 @@
     "id": "adaptacao",
     "setor": "Adaptação",
     "titulo": "Manual da Adaptação",
-    "descricao": "Passo a passo completo da tela Adaptação, com fotos: a fila de OPs e o Kanban por prazo, iniciar a produção com a equipe e o BOX do carro, pausar, trocar quem trabalha e a equipe da OP (comissão), os recados do Acompanhamento, a chegada do veículo, a viagem da OP externa, concluir com as pendências, retrabalho, devolver ao PCP, ações em lote e importação de técnicos; e as outras abas: SAC veicular (da data ao orçamento e à conclusão), Agendamentos, Voucher de serviços e Equipes.",
+    "descricao": "Passo a passo completo da tela Adaptação, com fotos: a fila de OPs e o Quadro por prazo, iniciar a produção com a equipe e o BOX do carro, pausar, trocar quem trabalha e a equipe da OP (comissão), os recados do Acompanhamento, a chegada do veículo, a viagem da OP externa, concluir com as pendências, retrabalho, devolver ao PCP, ações em lote e importação de técnicos; e as outras abas: SAC veicular (da data ao orçamento e à conclusão), Agendamentos, Voucher de serviços e Equipes.",
     "ordem": 4,
     "atualizadoEm": "2026-12-25",
     "mudancas": [
+      {
+        "data": "2026-12-25",
+        "texto": "A tela ganhou o visual novo. Abre no Quadro por prazo (o antigo Kanban) e ganhou a Lista, com a OP aberta ao lado; a Tabela continua, e as análises, demandas e histórico têm um lugar próprio (Demandas e histórico). Os botões e o menu ⋯ são os mesmos nas três visões; a Prioridade no dia foi para o menu. O SAC veicular também ganhou a Lista. Fotos refeitas."
+      },
       {
         "data": "2026-12-25",
         "texto": "A janela de devolver a OP ao PCP ganhou o visual novo; o botão passou a se chamar Confirmar devolução. Nada mudou no que ela pede. Foto refeita."
@@ -386,6 +390,10 @@
     "ordem": 6,
     "atualizadoEm": "2026-12-25",
     "mudancas": [
+      {
+        "data": "2026-12-25",
+        "texto": "A aba Instalação ganhou o visual novo: abre no Quadro por prazo e ganhou a Lista, com a OP aberta ao lado; a Tabela continua. Foto refeita."
+      },
       {
         "data": "2026-12-25",
         "texto": "A janela de devolver a OP ganhou o visual novo; o botão passou a se chamar Confirmar devolução. Nada mudou no que ela pede. Sem foto nova."

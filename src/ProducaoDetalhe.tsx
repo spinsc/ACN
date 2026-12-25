@@ -203,7 +203,7 @@ export function DetalheDoLoteDaProducao({ base, irmaos, hoje, naFila, lendo, tod
           <tbody>
             {irmaos.map(o => (
               <tr key={o.id}>
-                <td><Botao variante="discreto" pequeno title="Ver esta unidade aqui ao lado" onClick={() => onUnidade(o)}>{o.opl}</Botao></td>
+                <td><Botao variante="discreto" pequeno title={naFila ? 'Ver esta unidade aqui ao lado' : 'Abrir detalhes da OP'} onClick={() => onUnidade(o)}>{o.opl}</Botao></td>
                 <td><VeiculoOuEnvio o={o} /></td>
                 <td>{rotuloStatus(o.status_geral)}</td>
                 <td>{nomeDeQuemExecuta(o) || 'Sem responsável'}</td>

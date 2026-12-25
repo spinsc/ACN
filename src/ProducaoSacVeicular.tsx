@@ -8,6 +8,7 @@ import { inserirResponsaveisSemRepetir } from './EquipeDaOp';
 import React, { useState, useEffect, useRef } from 'react';
 import Linkify from './Linkify';
 import { horasUteis } from './utils/horasUteis';
+import { Trava } from './ProducaoDetalhe';
 import { QuemExecuta, type EquipeEscolhida } from './ProducaoPecas';
 import { AcoesVn, BarraVn, DadosVn, FaixaVn, ParteVn, SeloVn, TituloVn, VisaoVn } from './VisualNovo';
 import { ItemVn, ListaDetalhe } from './VisualNovoLista';
@@ -509,7 +510,7 @@ export function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado 
           { rotulo: 'Chassi', valor: semDado(os.chassi) ? 'sem chassi' : os.chassi, tom: semDado(os.chassi) ? 'ruim' : undefined },
         ]} />
         {os.tecnico_responsavel && <ParteVn titulo="Quem executa"><div className="acn-pcp-caixa">{os.modo_execucao === 'equipe' ? `${os.equipe_nome || os.tecnico_responsavel} (equipe)` : [os.tecnico_responsavel, os.tecnico_producao_2_nome].filter(Boolean).join(' + ')}</div></ParteVn>}
-        {naFila && <AcoesVn>{acoesDaOs(os, true)}</AcoesVn>}
+        {naFila && <AcoesVn><Trava lendo={loading}>{acoesDaOs(os, true)}</Trava></AcoesVn>}
         <div className="acn-adp-relato">{relatoDaOs(os)}</div>
       </div>
     );
@@ -537,8 +538,8 @@ export function PainelSacVeicular({ currentUser }: { currentUser: UsuarioLogado 
       </div>}
       {ver === 'lista' ? (
         <ListaDetalhe<OrdemServico> itens={ordens} chave={os => String(os.id)} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista"
-          grupos={[{ id: 'nossa', rotulo: 'Pedem ação da Adaptação' }, { id: 'sac', rotulo: 'Aguardando o SAC' }]} grupoDe={os => esperaOSac(os) ? 'sac' : 'nossa'}
-          linha={os => <ItemVn codigo={os.numero_os} titulo={os.cliente_nome || '—'} sub={[os.equipamento_nome, dataDaOs(os)].filter(Boolean).join(' · ')}
+          grupos={[{ id: 'nossa', rotulo: 'Pedem ação da Adaptação' }, { id: 'sac', rotulo: 'Aguardando o SAC' }]} grupoDe={os => esperaOSac(os) || os.revisao_pendente ? 'sac' : 'nossa'}
+          linha={os => <ItemVn codigo={os.numero_os} titulo={os.cliente_nome || '—'} sub={[os.equipamento_nome, dataDaOs(os), (isAtrasada(os) || os.revisao_pendente) && os.status].filter(Boolean).join(' · ')}
             selo={isAtrasada(os) ? <SeloVn tom="ruim">Não chegou</SeloVn> : os.revisao_pendente ? <SeloVn tom="ruim">Revisão pendente</SeloVn> : <Selo familia={STATUS_FAM_VEI[os.status!]||'neutro'} ponto={false}>{os.status}</Selo>} />}
           detalhe={detalheDaOs} aviso={loading && !ordens.length ? <div className="acn-empty">Carregando...</div> : !ordens.length && <div className="acn-empty">{vazio}</div>}
           semEscolha={ordens.length ? 'Escolha uma OS para ver o relato do cliente e o próximo passo.' : ' '} />

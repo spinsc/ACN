@@ -296,10 +296,10 @@ export function CalendarioManutencao({ currentUser }: { currentUser: UsuarioLoga
       {modalAgendar && (
         <JanelaVn nome="Agendar manutenção" tamanho="pequena" titulo={<>Agendar Manutenção</>} onFechar={() => setModalAgendar(null)}
           rodape={<>
-          <Botao onClick={()=>setModalAgendar(null)}>Cancelar</Botao>
           <Botao variante="primario" icone={mdiCheck} onClick={confirmarAgendamento} disabled={salvando}>
             {salvando?'...':'Confirmar Agendamento'}
           </Botao>
+          <Botao onClick={()=>setModalAgendar(null)}>Cancelar</Botao>
           </>}>
           <div className="acn-pcp-campos">
             <div className="acn-quadro tom-info">

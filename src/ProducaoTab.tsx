@@ -10,7 +10,7 @@ import OplAcompModal from './OplAcompModal';
 import { horasUteis } from './utils/horasUteis';
 import { visaoDaParte, gravacaoDaParte, parteComPausa, parteSemPausa, tempoDaParte, tempoDaInstalacao } from './InstalacaoPorParte';
 import { combinaBusca } from './SearchUtils';
-import { temSerralheria, motivoSerralheria, serralheriaSegueParaAdaptacao, filaDaOp, statusAposProducao, oQueVemDepoisDaProducao } from './FluxoEntrega';
+import { ehOpDeGarantia, temSerralheria, motivoSerralheria, serralheriaSegueParaAdaptacao, filaDaOp, statusAposProducao, oQueVemDepoisDaProducao } from './FluxoEntrega';
 import { estaNaInstalacaoDe, aguardaOutraInstalacao, ehInstalacaoDividida, instalacaoConcluida, outraInstalacao, setoresDaInstalacao, SETOR_ADAPTACAO, SETOR_TELECOM } from './SeparacaoEnvio';
 import { notificarEnvolvidosOp } from './NotificarEnvolvidos';
 import ProducaoKanban from './ProducaoKanban';
@@ -791,7 +791,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
         extra={<AvisosDaLinha avisos={[
           !!i.o.pausa_comercial_em && { texto: 'pausada pelo Comercial', tom: 'ruim' },
           !!i.o.saida_conjunta_id && { texto: 'saída conjunta' },
-          !!i.o.garantia_id && { texto: 'garantia', tom: 'ruim' },
+          ehOpDeGarantia(i.o) && { texto: 'garantia', tom: 'ruim' },
           (i.o.status_geral === 'Retrabalho' || i.o.status_geral === 'Em Retrabalho') && { texto: 'reprovada no CQ', tom: 'ruim' },
           !quemExecuta(i.o) && { texto: 'sem responsável', tom: 'atencao' },
           i.o.prioridade_dia != null && { texto: `${i.o.prioridade_dia}º no dia` },
@@ -805,7 +805,8 @@ ${frasePendenciasNaoLidas(falhas)}`);
       const irmaos = i.irmaos.map(o => opls.find(x => x.id === o.id)).filter((o): o is Opl => !!o);
       const unidades = irmaos.length ? irmaos : i.irmaos;
       return <DetalheDoLoteDaProducao base={i.base} irmaos={unidades} hoje={hoje} naFila={irmaos.length > 0} lendo={loading} todasMarcadas={unidades.every(o => selecionados.has(o.id))} onMarcar={() => marcarTodas(unidades)}
-        onImportar={() => setModalImportarLoteProducao({ base: i.base, irmaos: unidades })} onUnidade={o => { setLotesExpandidos(p => ({ ...p, [idDoItem(i)]: true })); setEscolhido('op:' + o.id); }} />;
+        onImportar={() => setModalImportarLoteProducao({ base: i.base, irmaos: unidades })} onUnidade={o => { if (!irmaos.length) { handleAction('ver', o); return; }   // o lote já saiu da fila: a unidade só existe na janela da OP
+          setLotesExpandidos(p => ({ ...p, [idDoItem(i)]: true })); setEscolhido('op:' + o.id); }} />;
     }
     // o filtro pode esconder a OP escolhida: vale a linha de AGORA da fila, e a que já saiu dela fica sem botão
     const agora = opls.find(x => x.id === i.o.id);

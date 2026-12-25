@@ -31,7 +31,7 @@ html body .acn-vn.acn-adp .acn-prod-tabela table:not(.acn-tab-cartoes):not(#acn)
 .acn-adp-etapa { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
 .acn-adp-linhas > .acn-eng-selo-linha { min-width: 0; max-width: 100%; }
 html body .acn-vn .acn-adp-linhas .acn-eng-selo-linha > .acn-b:not(#acn) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
-.acn-adp-linhas .acn-tag { max-width: 100%; white-space: normal; }
+html body .acn-adp .acn-adp-linhas .acn-tag:not(#acn) { max-width: 100%; height: auto; white-space: normal; line-height: 1.35; padding-block: 3px; }
 .acn-adp-pe { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-top: 8px; }
 .acn-adp-filhos { display: grid; gap: 8px; padding-left: 8px; border-left: 3px solid var(--acn-vn-borda-forte); }
 .acn-adp-vazio { margin: 6px 4px; font-size: 13px; color: var(--acn-vn-apagado); }
@@ -90,3 +90,7 @@ html body .acn-vn .acn-prod-itens .acn-prod-it-qtd:not(#acn) { width: 92px; }
 html body .acn-vn .acn-prod-itens .acn-prod-it-val:not(#acn) { width: 124px; }
 /* no detalhe da OS o próximo passo vem primeiro */
 .acn-adp [data-teste=detalhe-os] .acn-vn-acoes > .acn-b-primario { order: -1; }
+/* as quatro visões não cabem em 360 px: correm de lado, sem empurrar a tela */
+.acn-adp-topo .acn-vn-barra-dir { min-width: 0; max-width: 100%; }
+html body .acn-adp-topo .acn-vn-visao:not(#acn) { max-width: 100%; overflow-x: auto; }
+html body .acn-adp-topo .acn-vn-visao > button:not(#acn) { flex: 0 0 auto; }
