@@ -4,7 +4,7 @@
 // serviço do mesmo tipo em aberto fica de fora (a não ser que a pessoa marque "pedir mesmo assim"), os anexos sobem ANTES do pedido e saem do armazenamento se o pedido não for gravado.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import type { AnexoDoServico } from './TerceirosFluxo';
-import { mdiClose, mdiPlus, mdiPaperclip, mdiTrashCanOutline, mdiLinkVariant } from '@mdi/js';
+import { mdiPlus, mdiPaperclip, mdiTrashCanOutline, mdiLinkVariant } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Faixa, hojeISO } from './Interface';
 import { mostrarAviso } from './Feedback';
@@ -18,6 +18,7 @@ import { lerTipos, lerPrestadores, LOCAIS_DO_SERVICO } from './TerceirosModelo';
 import type { PrestadorDeTerceiros } from './TerceirosModelo';
 // a janela abre de fora da tela de Serviços de terceiros (OP, OS, Almoxarifado…): o desenho dela vem junto, senão sai estreita e com o texto cortado (08/12/2026)
 import './terceiros.css';
+import { JanelaVn } from './VisualNovoJanela';
 import type { UsuarioLogado } from './UsuarioLogado';
 import {
   pedirServicos, enviarAnexos, retirarArquivosSoltos, novaPastaDeAnexos, lerUnidadesDaOp, lerServicosAbertosDasLigacoes, auditarPedido,
@@ -156,13 +157,12 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
 
   return (
     <>
-      <div className="modal-overlay">
-        <div className="modal-box acn-modal-cadastro acn-terc-box" role="dialog" aria-label="Pedir serviço de terceiro">
-          <div className="acn-modal-cab">
-            <span className="modal-title">Pedir serviço de terceiro</span>
-            <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} />
-          </div>
-          <div className="acn-modal-corpo acn-form-cheio">
+      <JanelaVn nome="Pedir serviço de terceiro" titulo="Pedir serviço de terceiro" tamanho="media" className="acn-tcv" onFechar={onClose}
+        rodape={<>
+          <Botao variante="primario" disabled={ocupado || unidades.lendo} onClick={pedir}>{ocupado ? 'Pedindo…' : unidades.lendo ? 'Lendo os carros…' : (quantidade > 1 ? `Pedir ${quantidade} serviços` : 'Pedir serviço')}</Botao>
+          <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
+        </>}>
+        <div className="acn-form-cheio acn-tcv-corpo">
             <div className="acn-terc-grade">
               <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-s-tipo">Tipo de serviço *</label>
                 <select id="terc-s-tipo" className="acn-input" value={form.tipo_id} onChange={e => escolherTipo(e.target.value)} autoFocus={!preset?.descricao}>
@@ -294,13 +294,8 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
               </div>
             </div>
             {erro && <Faixa tom="erro">{erro}</Faixa>}
-          </div>
-          <div className="acn-modal-rodape">
-            <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
-            <Botao variante="primario" disabled={ocupado || unidades.lendo} onClick={pedir}>{ocupado ? 'Pedindo…' : unidades.lendo ? 'Lendo os carros…' : (quantidade > 1 ? `Pedir ${quantidade} serviços` : 'Pedir serviço')}</Botao>
-          </div>
         </div>
-      </div>
+      </JanelaVn>
       {cadastrando && (
         <ModalPrestador prestador={null} existentes={todosPrestadores as PrestadorDeTerceiros[]} tipos={tipos} currentUser={currentUser} onClose={() => setCadastrando(false)}
           aoSalvar={(p: Livre) => {
@@ -325,16 +320,12 @@ export function SolicitarServicoDeTerceiro({ currentUser, preset = null, onClose
     Promise.all([lerTipos(), lerPrestadores()]).then(([t, p]) => { if (vivo) setDados({ tipos: t.lista, prestadores: p.lista, erro: t.erro || p.erro || '' }); });
     return () => { vivo = false; };
   }, []);
-  if (!dados) return <div className="modal-overlay" data-acn-nao-fecha><div className="modal-box acn-modal-cadastro menor" role="status"><div className="acn-modal-corpo">Carregando os tipos de serviço…</div></div></div>;
+  if (!dados) return <div className="modal-overlay acn-vn" data-acn-nao-fecha><div className="modal-box acn-vn-janela" data-tamanho="pequena" role="status"><div className="acn-modal-corpo">Carregando os tipos de serviço…</div></div></div>;
   if (dados.erro) {
     return (
-      <div className="modal-overlay">
-        <div className="modal-box acn-modal-cadastro menor" role="dialog" aria-label="Pedir serviço de terceiro">
-          <div className="acn-modal-cab"><span className="modal-title">Pedir serviço de terceiro</span><Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} /></div>
-          <div className="acn-modal-corpo"><Faixa tom="erro">Não foi possível ler os tipos de serviço e os prestadores ({dados.erro}). Feche e tente de novo; se repetir, avise a TI.</Faixa></div>
-          <div className="acn-modal-rodape"><Botao variante="secundario" onClick={onClose}>Fechar</Botao></div>
-        </div>
-      </div>
+      <JanelaVn nome="Pedir serviço de terceiro" titulo="Pedir serviço de terceiro" tamanho="pequena" className="acn-tcv" onFechar={onClose} rodape={<Botao variante="secundario" onClick={onClose}>Fechar</Botao>}>
+        <Faixa tom="erro">Não foi possível ler os tipos de serviço e os prestadores ({dados.erro}). Feche e tente de novo; se repetir, avise a TI.</Faixa>
+      </JanelaVn>
     );
   }
   return <ModalSolicitar tipos={dados.tipos} prestadores={dados.prestadores} currentUser={currentUser} preset={preset} onClose={onClose} aoPedido={aoPedido!} />;

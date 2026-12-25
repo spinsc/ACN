@@ -9,6 +9,7 @@ import { Botao, Faixa, Selo } from './Interface';
 import { resumoDosServicos } from './TerceirosAcoes';
 import { diaCurto, diaCompleto, diaDoInstante } from './TerceirosPecas';
 import { lerSaidasEmAberto, ligarSaida, servicosQueLigamSaida, servicosQueDesligamSaida, podeIrParaAVistoria } from './TerceirosVistoria';
+import { JanelaVn } from './VisualNovoJanela';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
@@ -42,13 +43,12 @@ export function ModalLigarSaida({ servicos, tipos, onClose, aoGravar, aoRecarreg
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-terc-box-p" role="dialog" aria-label={titulo}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">{titulo}</span>
-          <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn nome={titulo} titulo={titulo} tamanho="pequena" className="acn-tcv" onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" icone={mdiLinkVariant} disabled={ocupado || !escolhida} onClick={gravar}>{ocupado ? 'Ligando…' : 'Ligar à saída'}</Botao>
+        <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-form-cheio acn-tcv-corpo">
           <div className="acn-terc-resumo">{resumoDosServicos(servicos, tipoDe)}</div>
           <p className="acn-terc-dica">Escolha a saída da Vistoria de pátio em que as peças ou o carro foram levados. Depois de ligada, o retorno que a Vistoria registrar aparece aqui sozinho.</p>
           {saidas.lendo && <p className="acn-terc-dica">Lendo as saídas da vistoria…</p>}
@@ -70,13 +70,8 @@ export function ModalLigarSaida({ servicos, tipos, onClose, aoGravar, aoRecarreg
             </ul>
           )}
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" icone={mdiLinkVariant} disabled={ocupado || !escolhida} onClick={gravar}>{ocupado ? 'Ligando…' : 'Ligar à saída'}</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 

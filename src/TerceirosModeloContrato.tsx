@@ -4,6 +4,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { mdiPlus, mdiTrashCanOutline, mdiPrinterOutline, mdiCheckBold, mdiContentSave, mdiUndo } from '@mdi/js';
 import { Botao, Faixa, Selo, hojeISO } from './Interface';
+import { CartaoVn } from './VisualNovo';   // visual novo (etapa 11, 25/12/2026)
+import { marcarDetalheGravado } from './JanelaFecharFora';
 import { confirmar, mostrarAviso } from './Feedback';
 import { logChange } from './AuditSystem';
 import { CAMPOS_DA_EMPRESA, codigoNovoDeEmpresa, erroDoModelo, salvarConfigDoContrato, clausulasEmLista, nomeNoContrato } from './TerceirosConfig';
@@ -41,7 +43,7 @@ export function ModeloDoContrato({ config, podeEditar, aoSalvar, aoRecarregar, c
   const mudarEmpresa = (i: number, campo: string, valor: string) => setEmpresas(l => l.map((e, j) => (j === i ? { ...e, [campo]: valor } : e)));
   const acrescentarEmpresa = () => setEmpresas(l => [...l, { id: codigoNovoDeEmpresa(`empresa ${l.length + 1}`, l), nome: '', razao_social: '', cnpj: '', endereco: '', telefone: '', email: '' }]);
   const tirarEmpresa = (i: number) => setEmpresas(l => l.filter((_, j) => j !== i));
-  const descartar = () => { setEmpresas(modelo.empresas); setClausulas(modelo.clausulas); setErro(''); };
+  const descartar = () => { setEmpresas(modelo.empresas); setClausulas(modelo.clausulas); setErro(''); marcarDetalheGravado(); };
 
   const salvar = async (aprovar: boolean) => {
     if (ocupado) return;
@@ -63,6 +65,7 @@ export function ModeloDoContrato({ config, podeEditar, aoSalvar, aoRecarregar, c
     logChange({ module: 'terceiros', entityType: 'terceiros_config', entityId: '1', changeType: 'UPDATE',
       oldRow: { aprovada: modelo.aprovada, clausulas: modelo.clausulas.length + ' letras', empresas: modelo.empresas.length }, newRow: { aprovada: r.dados.aprovada, clausulas: r.dados.clausulas.length + ' letras', empresas: r.dados.empresas.length }, user: currentUser });
     aoSalvar(r.dados);
+    marcarDetalheGravado();
     mostrarAviso(r.dados.aprovada ? 'Modelo salvo e aprovado. As folhas impressas saem sem a faixa de minuta.' : 'Modelo salvo. Ele ainda não está aprovado: as folhas continuam saindo como minuta.', r.dados.aprovada ? 'ok' : 'atencao');
   };
 
@@ -76,15 +79,15 @@ export function ModeloDoContrato({ config, podeEditar, aoSalvar, aoRecarregar, c
   const linhas = clausulasEmLista(clausulas);
 
   return (
-    <div className="acn-terc">
+    // `acn-vn-detalhe`: com o texto mudado e não salvo, trocar de aba ou de tela pergunta antes (R15)
+    <div className="acn-tcv-pagina acn-vn-detalhe" data-teste="modelo-do-contrato">
       {modelo.aprovada
         ? <Faixa tom="ok">Texto aprovado{modelo.aprovada_por ? ` por ${modelo.aprovada_por}` : ''}{modelo.aprovada_em ? ` em ${momentoBR(modelo.aprovada_em)}` : ''}. As folhas impressas saem sem a faixa de minuta.</Faixa>
         : <Faixa tom="erro">Este texto é uma MINUTA e ainda não foi aprovado: toda folha impressa leva a faixa vermelha "MINUTA". {podeEditar ? 'Revise o texto, ajuste os dados das empresas e use "Salvar e aprovar o texto".' : 'Quem revisa e aprova é o Admin.'}</Faixa>}
       {sujo && podeEditar && <Faixa tom="atencao">Há mudanças ainda não salvas.</Faixa>}
       {!podeEditar && <p className="acn-terc-dica">Só o Admin edita o modelo; você pode ler o texto e os dados das empresas que saem nas folhas.</p>}
 
-      <section className="acn-terc-modelo">
-        <h3 className="acn-terc-modelo-t">Empresas que contratam o serviço</h3>
+      <CartaoVn titulo="Empresas que contratam o serviço">
         <p className="acn-terc-dica">O contrato traz a empresa da OP (A = ACN, D = DETECH); quem imprime pode trocar. CNPJ e razão social ainda não existem no sistema: o Admin preenche aqui.</p>
         <div className="acn-terc-modelo-empresas">
           {empresas.map((e, i) => (
@@ -106,16 +109,15 @@ export function ModeloDoContrato({ config, podeEditar, aoSalvar, aoRecarregar, c
           ))}
         </div>
         {podeEditar && empresas.length < MAXIMO_DE_EMPRESAS && <div><Botao pequeno variante="secundario" icone={mdiPlus} disabled={ocupado} onClick={acrescentarEmpresa}>Adicionar empresa</Botao></div>}
-      </section>
+      </CartaoVn>
 
-      <section className="acn-terc-modelo">
-        <h3 className="acn-terc-modelo-t">Texto do contrato <Selo familia={modelo.aprovada ? 'ok' : 'erro'}>{modelo.aprovada ? 'Aprovado' : 'Minuta'}</Selo></h3>
+      <CartaoVn titulo="Texto do contrato" extra={<Selo familia={modelo.aprovada ? 'ok' : 'erro'}>{modelo.aprovada ? 'Aprovado' : 'Minuta'}</Selo>}>
         <p className="acn-terc-dica">Uma cláusula por linha; a impressão numera. O começo da linha até os dois pontos (se for curto, como "Do preço:") sai em negrito. "CONTRATANTE" é a empresa e "PRESTADOR" é quem faz o serviço.</p>
         {podeEditar
           ? <textarea className="acn-input acn-terc-modelo-texto" rows={16} value={clausulas} disabled={ocupado} onChange={e => setClausulas(e.target.value)} aria-label="Texto das cláusulas do contrato" />
           : <ol className="acn-terc-modelo-lista">{linhas.map((l, i) => <li key={i}>{l}</li>)}</ol>}
         <p className="acn-terc-dica">{linhas.length} cláusula{linhas.length === 1 ? '' : 's'}{modelo.atualizado_em ? ` · última alteração em ${momentoBR(modelo.atualizado_em)}${modelo.atualizado_por ? ` por ${modelo.atualizado_por}` : ''}` : ' · texto que veio com o sistema, nunca alterado'}.</p>
-      </section>
+      </CartaoVn>
 
       {erro && <Faixa tom="erro">{erro}</Faixa>}
       <div className="acn-terc-modelo-botoes">

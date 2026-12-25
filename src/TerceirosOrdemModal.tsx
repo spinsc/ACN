@@ -5,9 +5,11 @@
 // Cada passo que pede dados abre a janela dele (TerceirosOrdemPassos.tsx) POR CIMA desta; o que o banco confirma sobe para a tela (`aoMudou`) e a lista se atualiza sem esperar a próxima leitura.
 import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';
 import React, { useEffect, useMemo, useState } from 'react';
-import { mdiClose, mdiOpenInNew, mdiPaperclip, mdiHistory, mdiPrinterOutline, mdiPencilOutline, mdiPlus, mdiSendOutline, mdiCheckBold, mdiCancel, mdiLinkVariantOff } from '@mdi/js';
+import { mdiOpenInNew, mdiPaperclip, mdiHistory, mdiPrinterOutline, mdiPencilOutline, mdiPlus, mdiSendOutline, mdiCheckBold, mdiCancel, mdiLinkVariantOff } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Faixa, Selo, Tag, MenuAcoes } from './Interface';
+import { TituloVn } from './VisualNovo';   // visual novo (etapa 11): o mesmo conteúdo serve à janela e ao detalhe ao lado da lista das ordens (`modo`)
+import { JanelaVn } from './VisualNovoJanela';
 import { confirmar } from './Feedback';
 import { reaisDoServico, rotuloDaSituacao, rotuloDaLigacao, veValores } from './TerceirosFluxo';
 import { pedirMotivoValido } from './TerceirosAcoes';
@@ -45,7 +47,7 @@ function Item({ rotulo, children, largo = false }: { rotulo: string; children: R
  * T5 (23/11/2026): `aoPedirPagamento(servicos)` pede UM pagamento para a ordem (ao fechar, os serviços ficam realizados com o valor final de cada um); `aoRegistrarSaida`, `aoLigarSaida`
  * e `aoDesligarSaida` cuidam da saída da Vistoria de pátio das peças.
  */
-export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestadores, prestadores, hoje, currentUser, verValor, onClose, aoAbrirServico, aoImprimir, aoMudou, aoRecarregar, aoPedirPagamento, aoRegistrarSaida, aoLigarSaida, aoDesligarSaida }: { ordemId?: unknown; ordens: OrdemDeServico[]; servicos: ServicoDeTerceiro[]; mapaTipos: Map<string, TipoDeServico>; mapaPrestadores: Livre; prestadores: PrestadorDeTerceiros[]; hoje: string; currentUser: UsuarioLogado; verValor?: boolean; onClose: () => void; aoAbrirServico: (s: ServicoDeTerceiro) => void; aoImprimir: (p: PedidoDeImpressao) => void; aoMudou: (r: RespostaDaOrdem, ordemAntes: OrdemDeServico | null, antes: ServicoDeTerceiro[], frase: string) => void; aoRecarregar?: () => void; aoPedirPagamento?: (s: ServicoDeTerceiro[]) => void; aoRegistrarSaida?: (escolhidos: ServicoDeTerceiro[]) => void; aoLigarSaida?: (escolhidos: ServicoDeTerceiro[]) => void; aoDesligarSaida?: (escolhidos: ServicoDeTerceiro[]) => void }) {
+export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestadores, prestadores, hoje, currentUser, verValor, onClose, aoAbrirServico, aoImprimir, aoMudou, aoRecarregar, aoPedirPagamento, aoRegistrarSaida, aoLigarSaida, aoDesligarSaida, modo = 'janela' }: { modo?: 'janela' | 'detalhe'; ordemId?: unknown; ordens: OrdemDeServico[]; servicos: ServicoDeTerceiro[]; mapaTipos: Map<string, TipoDeServico>; mapaPrestadores: Livre; prestadores: PrestadorDeTerceiros[]; hoje: string; currentUser: UsuarioLogado; verValor?: boolean; onClose: () => void; aoAbrirServico: (s: ServicoDeTerceiro) => void; aoImprimir: (p: PedidoDeImpressao) => void; aoMudou: (r: RespostaDaOrdem, ordemAntes: OrdemDeServico | null, antes: ServicoDeTerceiro[], frase: string) => void; aoRecarregar?: () => void; aoPedirPagamento?: (s: ServicoDeTerceiro[]) => void; aoRegistrarSaida?: (escolhidos: ServicoDeTerceiro[]) => void; aoLigarSaida?: (escolhidos: ServicoDeTerceiro[]) => void; aoDesligarSaida?: (escolhidos: ServicoDeTerceiro[]) => void }) {
   const ordem = ordens.find((o: Livre) => o.id === ordemId) || null;
   const doBanco = useMemo(() => (ordem ? servicosDaOrdem(servicos, ordem.id) : []), [servicos, ordem?.id]);   // eslint-disable-line react-hooks/exhaustive-deps
   const podeMexer = podeMexerNaOrdem(currentUser);
@@ -115,21 +117,16 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
   const imprimirOrdem = () => aoImprimir({ tipo: 'ordem', servicos: doBanco, ordem });
   const imprimirContrato = () => aoImprimir({ tipo: 'contrato', servicos: doBanco, ordem });
 
-  return (
+  const nome = <>Ordem {ordem.numero}{tiposDaOrdem.length ? ` · ${tiposDaOrdem.join(', ')}` : ''}</>;
+  const situacao = (
     <>
-      <div className="modal-overlay">
-        <div className="modal-box acn-modal-cadastro acn-terc-box-g" role="dialog" aria-label={`Ordem de serviço ${ordem.numero}`}>
-          <div className="acn-modal-cab">
-            <span className="modal-title">Ordem {ordem.numero}{tiposDaOrdem.length ? ` · ${tiposDaOrdem.join(', ')}` : ''}</span>
-            <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} />
-          </div>
-          <div className="acn-modal-corpo acn-form-cheio">
-            <div className="acn-terc-det-topo">
-              <Selo familia={familiaDaOrdem(ordem.status)}>{rotuloDaOrdem(ordem.status)}</Selo>
-              {atrasada && <Selo familia="erro" title={`A previsão de retorno era ${diaCompleto(ordem.previsao_retorno)} e as peças ainda não voltaram`}>Retorno atrasado</Selo>}
-              <span className="acn-fraco" title="Desde quando a ordem está nesta situação">desde {momentoBR(ordem.status_desde || ordem.atualizado_em)}</span>
-            </div>
-
+      <Selo familia={familiaDaOrdem(ordem.status)}>{rotuloDaOrdem(ordem.status)}</Selo>
+      {atrasada && <Selo familia="erro" title={`A previsão de retorno era ${diaCompleto(ordem.previsao_retorno)} e as peças ainda não voltaram`}>Retorno atrasado</Selo>}
+    </>
+  );
+  const apoio = <>desde {momentoBR(ordem.status_desde || ordem.atualizado_em)}</>;
+  const conteudo = (
+    <>
             {montada && <Faixa tom="atencao">A ordem espera a assinatura do prestador. Imprima, leve as peças e a ordem ao prestador e, com a cópia assinada em mãos, use "Enviar as peças". Enquanto isso os serviços não andam sozinhos.</Faixa>}
             {atrasada && <Faixa tom="erro">As peças deviam ter voltado em {diaCompleto(ordem.previsao_retorno)}. Fale com {prestador?.nome || 'o prestador'}{prestador?.telefone ? ` (${prestador.telefone})` : ''} e, se combinar outro dia, ajuste a previsão em "Alterar".</Faixa>}
             {!podeMexer && ativa && <p className="acn-terc-dica">Só o Admin, os gerentes e a Adaptação mexem na ordem de serviço em lote. Você pode ver tudo e imprimir.</p>}
@@ -253,12 +250,24 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
                 </>
               )}
             </div>
+    </>
+  );
+
+  return (
+    <>
+      {modo === 'detalhe'
+        ? (
+          <div className="acn-tcv acn-tcv-corpo acn-form-cheio" data-teste="detalhe-ordem" data-acn-nao-suja="">
+            <TituloVn selos={situacao} sub={apoio}>{nome}</TituloVn>
+            {conteudo}
           </div>
-          <div className="acn-modal-rodape">
-            <Botao variante="primario" onClick={onClose}>Fechar</Botao>
-          </div>
-        </div>
-      </div>
+        )
+        : (
+          <JanelaVn nome={`Ordem de serviço ${ordem.numero}`} titulo={nome} selos={situacao} sub={apoio} tamanho="media" className="acn-tcv acn-tcv-larga" onFechar={onClose}
+            rodape={<Botao variante="primario" onClick={onClose}>Fechar</Botao>}>
+            <div className="acn-form-cheio acn-tcv-corpo" data-acn-nao-suja="">{conteudo}</div>
+          </JanelaVn>
+        )}
 
       {passo === 'enviar' && (
         <ModalEnviarOrdem ordem={ordem} servicos={doBanco} onClose={() => setPasso(null)} aoRecarregar={aoRecarregar}

@@ -2,7 +2,7 @@
 // Pergunta só o que muda a folha: qual empresa contrata (ACN ou DETECH; já vem a da OP) e avisa em vermelho enquanto o texto não foi aprovado (a folha sai com a faixa "MINUTA").
 // O clique em "Imprimir" chama a impressão DIRETO, sem nenhuma espera antes: o navegador só abre a janela de impressão dentro do clique (a regra está em TerceirosImpressao.ts).
 import React, { useMemo, useState } from 'react';
-import { mdiClose, mdiPrinterOutline } from '@mdi/js';
+import { mdiPrinterOutline } from '@mdi/js';
 import { Botao, Faixa, hojeISO } from './Interface';
 import { mostrarAviso } from './Feedback';
 import { empresaDePartida, nomeNoContrato } from './TerceirosConfig';
@@ -10,6 +10,7 @@ import { imprimirContrato } from './TerceirosContrato';
 import { imprimirOrdemDeServico } from './TerceirosOrdemImpressao';
 import { veValores } from './TerceirosFluxo';
 import { descreverNumeros } from './TerceirosServicos';
+import { JanelaVn } from './VisualNovoJanela';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
@@ -49,13 +50,12 @@ export function ModalImprimir({ tipo, servicos, ordem, config, tipos, prestadore
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-terc-box-p" role="dialog" aria-label={titulo}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">{titulo}</span>
-          <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn nome={titulo} titulo={titulo} tamanho="pequena" className="acn-tcv" onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" icone={mdiPrinterOutline} disabled={ocupado || !modelo} onClick={imprimir}>{ocupado ? 'Preparando…' : 'Imprimir'}</Botao>
+        <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-form-cheio acn-tcv-corpo">
           <div className="acn-terc-resumo">{tipo === 'ordem' && ordem ? `Ordem ${ordem.numero} · ` : ''}{descreverNumeros(ativos)}{ativos.length > 1 ? ` · ${ativos.length} carros` : ''}</div>
           {!modelo && (
             <Faixa tom="erro">
@@ -79,12 +79,7 @@ export function ModalImprimir({ tipo, servicos, ordem, config, tipos, prestadore
           {prestadoresDosServicos.length > 1 && <Faixa tom="atencao">Os serviços têm prestadores diferentes: a folha sai com o prestador do primeiro. Confira antes de assinar.</Faixa>}
           {!prestador && <Faixa tom="atencao">Ainda não há prestador definido: os dados dele saem em branco, para preencher à mão.</Faixa>}
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" icone={mdiPrinterOutline} disabled={ocupado || !modelo} onClick={imprimir}>{ocupado ? 'Preparando…' : 'Imprimir'}</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }

@@ -1,7 +1,8 @@
 // Serviços de terceiros: as peças pequenas que o Quadro, a Lista e as janelas repartem (fatia T2 do PLANO_SERVICOS_TERCEIROS.md, 22/11/2026): data por extenso, selos e o texto do dia de cada situação.
 // Datas só de DIA (AAAA-MM-DD) saem de texto, nunca de `new Date(texto)` (a meia-noite de Londres é o dia anterior no Brasil); instantes (criado_em, historico[].em) usam o relógio da pessoa.
 import React from 'react';
-import { Selo } from './Interface';
+import { SeloVn } from './VisualNovo';
+import { tomDoSelo } from './TerceirosVisoes';
 import { rotuloDoPeriodo, corDoTipo } from './TerceirosFluxo';
 import type { Livre } from './LivreTipos';
 import type { SeloDoServico } from './TerceirosFluxo';
@@ -36,10 +37,10 @@ export function EtiquetaDoTipo({ nome }: { nome?: string | null }) {
   return <span className={`acn-terc-tipo t${corDoTipo(nome)}`} title={`Tipo de serviço: ${nome || 'tipo removido'}`}>{nome || 'Tipo removido'}</span>;
 }
 
-/** Os selos calculados do serviço (a cor é a família do design system: erro = vermelho, atenção = âmbar). */
+/** Os selos calculados do serviço, com cor, desenho e texto (erro = vermelho, atenção = âmbar). */
 export function SelosDoServico({ selos }: { selos: SeloDoServico[] }) {
   if (!selos?.length) return null;
-  return <>{selos.map(s => <Selo key={s.id} familia={s.familia} title={s.title}>{s.rotulo}</Selo>)}</>;
+  return <>{selos.map(s => <SeloVn key={s.id} tom={tomDoSelo(s)} title={s.title}>{s.rotulo}</SeloVn>)}</>;
 }
 
 /** Junta os selos de vários serviços (o cartão de grupo): o mesmo selo uma vez só, com a contagem quando não é de todos. */

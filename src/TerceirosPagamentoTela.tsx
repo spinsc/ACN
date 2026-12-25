@@ -4,7 +4,8 @@
 // O valor NÃO é digitado aqui: o banco soma o valor final dos serviços (TerceirosPagamento.ts), então a tela e o Financeiro nunca divergem. Quem não vê valores também pede (não vê o total).
 // A caixa `CaixaDoPagamento` vale para um serviço, para os carros marcados de um grupo e para os serviços de uma ordem: mostra quantos já foram pagos, quantos estão com o Financeiro e quantos ainda podem ser pedidos.
 import React, { useState } from 'react';
-import { mdiClose, mdiCashMultiple } from '@mdi/js';
+import { mdiClose, mdiCashMultiple, mdiPaperclip } from '@mdi/js';
+import Icone from './Icone';
 import { Botao, Faixa, Chips, Selo } from './Interface';
 import { TIPOS_DE_CUSTO, FORMAS_DE_PAGAMENTO } from './PagamentoDeTerceiro';
 import { reaisDoServico, veValores, situacaoDoPagamento } from './TerceirosFluxo';
@@ -13,6 +14,7 @@ import { momentoBR } from './TerceirosPecas';
 import { anexarAoPagamento, erroDosArquivos, LIMITE_DE_ARQUIVOS, LIMITE_DO_ARQUIVO_MB } from './PagamentosTerceirosDados';
 import type { ArquivoParaSubir, TipoDeAnexo } from './PagamentosTerceirosDados';
 import { formInicialDoPagamento, erroDoPedidoDePagamento, motivoQueNaoPedePagamento, pedirPagamento, somaDosValoresFinais } from './TerceirosPagamento';
+import { JanelaVn } from './VisualNovoJanela';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
 import type { Livre } from './LivreTipos';
@@ -63,13 +65,12 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-terc-box-p" role="dialog" aria-label={titulo}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">{titulo}</span>
-          <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn nome={titulo} titulo={titulo} tamanho="media" className="acn-tcv" onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" icone={mdiCashMultiple} disabled={ocupado} onClick={gravar}>{ocupado ? 'Pedindo…' : 'Pedir ao Financeiro'}</Botao>
+        <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-form-cheio acn-tcv-corpo">
           <div className="acn-terc-resumo">{resumoDosServicos(servicos, tipoDe)}</div>
           {notaDoFechamento && <p className="acn-terc-dica">Fechamento do mês: a nota {notaDoFechamento.numero}{verV ? ` de ${reaisDoServico(notaDoFechamento.total)}` : ''} foi conferida com estes serviços.</p>}
           {/* 01/12/2026: o prestador emite UMA nota por período com vários serviços de várias OPs; a janela mostra o que entra no pedido, OP por OP, para conferir contra a nota */}
@@ -92,7 +93,7 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
             <label className="acn-b acn-b-secundario acn-b-p acn-flx-anexar">
               <input type="file" multiple accept=".pdf,.xml,image/*" className="acn-cmp-oculto" aria-label="Anexar a nota fiscal ao pedido"
                 onChange={e => { const novos = Array.from(e.target.files || []); if (novos.length) juntar('nota_fiscal', novos); e.target.value = ''; }} />
-              📎 Anexar a nota fiscal
+              <Icone path={mdiPaperclip} size={16} /> Anexar a nota fiscal
             </label>
             <span className="acn-ajuda acn-flx-anexar-dica">PDF, XML ou foto da nota. Vai para o Financeiro junto com o pedido.</span>
             {notas.length === 0 && <p className="acn-terc-dica acn-pgt-sem-nota" role="note">Sem a nota fiscal, o cartão chega ao Financeiro com o aviso vermelho "Sem nota fiscal" e ele pode devolver o pedido.</p>}
@@ -101,7 +102,7 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
             <label className="acn-b acn-b-secundario acn-b-p acn-flx-anexar">
               <input type="file" multiple className="acn-cmp-oculto" aria-label="Anexar outros arquivos ao pedido"
                 onChange={e => { const novos = Array.from(e.target.files || []); if (novos.length) juntar('outro', novos); e.target.value = ''; }} />
-              📎 Anexar outros arquivos
+              <Icone path={mdiPaperclip} size={16} /> Anexar outros arquivos
             </label>
             <span className="acn-ajuda acn-flx-anexar-dica">Até {LIMITE_DE_ARQUIVOS} arquivos de {LIMITE_DO_ARQUIVO_MB} MB, somando os dois campos.</span>
           </div>
@@ -109,7 +110,7 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
             <div className="acn-flx-arquivos">
               {arquivos.map((a, i) => (
                 <div key={`${a.arquivo.name}-${a.arquivo.size}-${i}`} className="acn-flx-arquivo">
-                  <span className="acn-flx-arquivo-nome" title={a.arquivo.name}>📄 {a.arquivo.name}</span>
+                  <span className="acn-flx-arquivo-nome" title={a.arquivo.name}><Icone path={mdiPaperclip} size={14} /> {a.arquivo.name}</span>
                   <span className="acn-ajuda">{a.tipo === 'nota_fiscal' ? 'nota fiscal · ' : ''}{a.arquivo.size >= 1048576 ? `${(a.arquivo.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(a.arquivo.size / 1024))} KB`}</span>
                   <Botao pequeno variante="discreto" icone={mdiClose} aria-label={`Tirar ${a.arquivo.name} da lista`} disabled={ocupado} onClick={() => setArquivos(l => l.filter((_, j) => j !== i))} />
                 </div>
@@ -144,13 +145,8 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
             <input id="terc-pg-obs" className="acn-input" value={f.observacao} onChange={e => set('observacao', e.target.value)} placeholder="Combinado com o prestador…" />
           </div>
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" icone={mdiCashMultiple} disabled={ocupado} onClick={gravar}>{ocupado ? 'Pedindo…' : 'Pedir ao Financeiro'}</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
