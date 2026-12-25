@@ -31,6 +31,7 @@ html body .acn-vn .acn-local-inp:not(#acn) { width: 14ch; }
 
 .acn-vn .acn-estq-tabela .acn-vn-selo { white-space: nowrap; }
 .acn-vn-rola .acn-estq-barra ~ p.acn-ajuda { margin: 0 0 12px; }
+.acn-vn .acn-estq-embaixo .acn-sub-info svg { display: inline-block !important; vertical-align: -2px; }
 .acn-vn .acn-estq-embaixo .acn-sub-info { font-size: 13px; color: var(--acn-vn-link); }
 @media (pointer: coarse) { html body .acn-vn .acn-estq-tabela .acn-estq-cat-sel:not(#acn) { min-height: 40px; } }
 

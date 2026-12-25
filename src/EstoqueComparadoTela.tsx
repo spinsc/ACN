@@ -1,6 +1,6 @@
 // A tela do estoque comparado (Compras e Almoxarifado; 25/12/2026, decisões do Matheus Spinelli). Só mostra: o pedido continua pelo botão "Conferir mínimos" e pelo Compras.
 // Visual novo: no Almoxarifado (etapa 4) abre em Lista, com o item ao lado, ou em Tabela; no Compras segue só a tabela, no visual antigo, até a etapa 10.
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mdiAlertOutline, mdiChevronDown, mdiChevronUp, mdiDownload, mdiMagnify, mdiRefresh } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Chips, Faixa, Selo, type Familia } from './Interface';
@@ -62,6 +62,10 @@ export function EstoqueComparadoTela({ tela, lista }: { tela: 'compras' | 'almox
     setErro(''); setLido(r.lido);
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
+  // sair da aba desmonta e a volta lê de novo: sem isto o detalhe abriria dizendo que o item não está na lista enquanto lê
+  const soltarEscolha = useRef(lista?.onEscolher);
+  useEffect(() => { soltarEscolha.current = lista?.onEscolher; });
+  useEffect(() => () => { soltarEscolha.current?.(null); }, []);
 
   const linhas = useMemo(() => lido?.linhas ?? [], [lido]);
   const contagem = useMemo(() => contarFiltros(linhas), [linhas]);

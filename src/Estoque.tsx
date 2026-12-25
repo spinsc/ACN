@@ -1569,7 +1569,7 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: { currentUser?:
     const negativos: string[] = [];
     const pedidos: string[] = [];
     const semReposicao: string[] = [];
-    const registradas: Livre[] = [];
+    const registradas: LinhaDeRetirada[] = [];
     const vinculo = vinculoDaRetirada();
     for (const l of preenchidas) {
       const r = await movimentarEstoque({
@@ -1596,7 +1596,7 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: { currentUser?:
     }
     if (falhas.length) {
       alert('Nem tudo foi registrado.\n\n'
-        + (registradas.length ? `Já registrado (saiu da lista, não registre de novo):\n${registradas.map(l => l.item.nome).join('\n')}\n\n` : '')
+        + (registradas.length ? `Já registrado (saiu da lista, não registre de novo):\n${registradas.map(l => l.item!.nome).join('\n')}\n\n` : '')
         + `Não registrado (continua na lista, para tentar de novo):\n${falhas.join('\n')}`
         + (semReposicao.length ? `\n\n⚠️ ${semReposicao.join('\n⚠️ ')}` : ''));
       return;
@@ -2034,7 +2034,7 @@ export function ModalContagem({ item, currentUser, onClose, onGravado, dica, mar
   };
 
   return (
-    <JanelaVn nome="Contagem" tamanho="pequena" titulo="Contagem" sub={item.nome} onFechar={salvando ? undefined : onClose}
+    <JanelaVn nome="Contagem" tamanho="pequena" classeFundo="acn-est-sobre" titulo="Contagem" sub={item.nome} onFechar={salvando ? undefined : onClose}
       rodape={<>
         <Botao variante="primario" disabled={salvando} onClick={gravar}>{salvando ? 'Gravando...' : 'Gravar contagem'}</Botao>
         <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
@@ -2241,7 +2241,7 @@ export function PainelEstoque({ currentUser, visao, escolhido, onEscolher, repos
   );
   const podeCategoria = pode && categorias.length > 0;
   const categoriaDo = (i: ItemCadastro) => (
-    <select className="acn-input acn-estq-cat-sel" value={i.categoria_estoque_id || ''} onChange={e => trocarCategoria(i, e.target.value)} aria-label={'Categoria de ' + i.nome}>
+    <select className="acn-input acn-estq-cat-sel" disabled={carregando} value={i.categoria_estoque_id || ''} onChange={e => trocarCategoria(i, e.target.value)} aria-label={'Categoria de ' + i.nome}>
       <option value="">— sem categoria —</option>
       {categorias.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
     </select>
@@ -2256,9 +2256,11 @@ export function PainelEstoque({ currentUser, visao, escolhido, onEscolher, repos
       sub={[`saldo ${fmtQtd(i.estoque_atual)} ${i.unidade || 'UN'}`, reservado(i) > 0 ? `${fmtQtd(reservado(i))} reservado` : '', i.local_estoque].filter(Boolean).join(' · ')}
       extra={i.tem_inacabado && <small className={brutaNoMinimo(i) ? 'acn-estq-atencao' : undefined}>{textoDaBruta(i)}{brutaNoMinimo(i) && ' · no mínimo'}</small>} />
   );
-  const detalheDoItem = (i: ItemCadastro) => {
-    // tirou do controle (ou saiu da lista): sem botão que gravaria por cima
-    const saiu = jaLeu && !itens.some(x => x.id === i.id);
+  const detalheDoItem = (daLista: ItemCadastro) => {
+    // o item que o filtro passou a esconder (contou, mudou o mínimo, a categoria ou o endereço) continua com o valor de AGORA: o que a lista guardou é o de antes da gravação
+    const agora = itens.find(x => x.id === daLista.id);
+    const i = agora ?? daLista;
+    const saiu = jaLeu && !agora;   // tirou do controle: sem botão que gravaria por cima
     return (
       // o endereço e a categoria gravam na hora: não há o que salvar ao sair do detalhe
       <div data-teste="detalhe-item" data-item={i.codigo || i.id} data-acn-nao-suja>
@@ -2340,9 +2342,10 @@ export function PainelEstoque({ currentUser, visao, escolhido, onEscolher, repos
             <select className="acn-input acn-estq-filtro-cat" value={filtroCat} onChange={e => setFiltroCat(e.target.value)} aria-label="Filtrar por categoria">
               <option value="">Todas as categorias ({filtradaPorBusca.length})</option>
               {categorias.map(c => <option key={c.id} value={c.id}>{c.nome} ({filtradaPorBusca.filter(i => i.categoria_estoque_id === c.id).length})</option>)}
-              {filtradaPorBusca.some(i => !i.categoria_estoque_id) && <option value="sem">Sem categoria ({filtradaPorBusca.filter(i => !i.categoria_estoque_id).length})</option>}
+              {(filtroCat === 'sem' || filtradaPorBusca.some(i => !i.categoria_estoque_id)) && <option value="sem">Sem categoria ({filtradaPorBusca.filter(i => !i.categoria_estoque_id).length})</option>}
             </select>
           )}
+          {filtroCat && <Botao variante="discreto" pequeno icone={mdiClose} onClick={() => setFiltroCat('')}>Limpar a categoria</Botao>}
           <Chips rotulo="Mostrar" ativo={soReposicao ? 'reposicao' : 'todos'} onChange={v => setSoReposicao(v === 'reposicao')} itens={[
             { id: 'todos', rotulo: 'Todos', contagem: jaLeu && !erroLeitura.itens ? daCategoria.length : null },
             { id: 'reposicao', rotulo: 'Precisam de reposição', contagem: jaLeu && !erroLeitura.itens ? nReposicao : null },

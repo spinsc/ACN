@@ -131,7 +131,7 @@ Feito sobre `origin/main` f996c6c2: as linhas da terceira coluna são as daquele
 | botão ou clique | Botao: Tentar de novo [onClick={recarregar}] | Estoque.tsx:2350 | (erroLeitura.itens \|\| erroLeitura.reservas \|\| erroLeitura.extrato) | Estoque.tsx:1847 |
 | botão ou clique | Botao: Tentar de novo [onClick={recarregar}] | Estoque.tsx:2356 | erroCategorias | Estoque.tsx:2373 |
 | campo | select "Filtrar por categoria" | Estoque.tsx:2362 | categorias.length > 0 && itens.length > 0 | Estoque.tsx:2340 |
-| botão ou clique | Botao: ✕ limpar [onClick={() => setFiltroCat('')}] | Estoque.tsx:2367 | categorias.length > 0 && itens.length > 0 E filtroCat | Estoque.tsx:2341 (a opção "Todas as categorias" limpa o filtro) |
+| botão ou clique | Botao: ✕ limpar [onClick={() => setFiltroCat('')}] | Estoque.tsx:2367 | categorias.length > 0 && itens.length > 0 E filtroCat | Estoque.tsx:2341 e o botão Limpar a categoria |
 | campo | input "Filtrar por nome, código ou endereço..." | Estoque.tsx:2371 | itens.length > 6 | Estoque.tsx:2338 (agora sempre à vista) |
 | aviso ou selo | Mostrando de itens. Para achar um item, use o filtro por nome, código ou endereço , ou a categoria . | Estoque.tsx:2375 | lista.length > linhasNaTela | Estoque.tsx:2296 |
 | botão ou clique | Botao: Mostrar mais [onClick={() => setLinhasNaTela(n => n + LINHAS_POR_VEZ)}] | Estoque.tsx:2375 | lista.length > linhasNaTela | Estoque.tsx:2296 |

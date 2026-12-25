@@ -30,6 +30,7 @@ const simularEstoque = (o = {}) => simularCom(undefined, (url, r) => {
   if (/\/cadastro_itens\?/.test(u)) {
     if (/controla_estoque=eq\.true/.test(u)) return falha('itens') ? erro : { body: itens };
     if (/controla_estoque=eq\.false/.test(u)) return o.falha === 'busca' ? erro : { body: FORA };
+    if (/codigo\.ilike/.test(u)) return { body: [{ ...itens[0], origem_producao: 'interna', setor_fabricante: 'Serralheria' }] };
     const um = (u.match(/[?&]id=eq\.([^&]+)/) || [])[1];
     if (um) { const i = itens.find(x => x.id === um); return { body: objeto ? i || null : i ? [i] : [] }; }
     if (/[?&]id=in\./.test(u)) return { body: itens.filter(i => u.includes(i.id)) };

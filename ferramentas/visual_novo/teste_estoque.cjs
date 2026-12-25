@@ -1,5 +1,5 @@
 // Testa a aba Estoque do Almoxarifado no visual novo (etapa 4): saldos e comparado, em Lista, Tabela e Movimentos, e as janelas. Dados INVENTADOS e toda gravação bloqueada.
-//   SEM_BANCO=1 BASE=http://localhost:5230/ACN/ NODE_PATH=<…> node ferramentas/visual_novo/teste_estoque.cjs      SO=lista|iguais|janelas|filtros|muitos|quemve|falha|vazio|comparado|layout   FOTOS=<pasta fora do repositório>
+//   SEM_BANCO=1 BASE=http://localhost:5230/ACN/ NODE_PATH=<…> node ferramentas/visual_novo/teste_estoque.cjs      SO=lista|iguais|janelas|filtros|saiDoFiltro|muitos|quemve|falha|vazio|comparado|layout   FOTOS=<pasta fora do repositório>
 const fs = require('fs'), path = require('path');
 if (!process.env.SEM_BANCO) { console.error('rode com SEM_BANCO=1: este teste é só de dados inventados'); process.exit(2); }
 const { abrir, espera, esperarSistema, BASE } = require('../teste_enderecos/lib_enderecos.cjs');
@@ -133,6 +133,23 @@ async function filtros() {
     semErro(t);
   } finally { await t.browser.close(); }
 }
+/** O item que sai do filtro por causa do que se gravou mostra o valor novo, e o filtro de categoria sempre se limpa. */
+async function saiDoFiltro() {
+  const itens = dados.ITENS.map(i => ({ ...i })), muda = (u, m, c, cab) => { const i = itens.find(x => u.includes('id=eq.' + x.id)); if (m === 'PATCH' && i) Object.assign(i, JSON.parse(c)); return ESCRITA(u, m, c, cab); };
+  const t = await abrirEm(undefined, { simular: dados.simularEstoque({ itens }), escritaSimulada: muda }), { p } = t, limites = () => clicar(p, DET + '.acn-vn-acoes .acn-b', 'Definir mínimo', 500);
+  try {
+    await clicar(p, MOSTRAR, 'Precisam'); await abrirItem(p, 'E201'); await limites(); await por(p, '#est-minimo', '2'); await clicar(p, J('Mínimo e ideal') + 'button', 'Salvar', 2500);
+    confere('baixou o mínimo e saiu do filtro: o detalhe mostra o novo', !/E201/.test(await texto(p, ITEM)) && /Mínimo 2 /i.test(await texto(p, DET.trim())) && /ok/.test(await texto(p, DET + '.acn-vn-titulo .acn-vn-selo')), await texto(p, DET.trim()));
+    await limites(); confere('reabrir a janela traz o valor novo', await p.$eval('#est-minimo', e => e.value) === '2'); await clicar(p, J('Mínimo e ideal') + 'button', 'Cancelar', 400);
+    await clicar(p, MOSTRAR, 'Todos'); await por(p, T + '.acn-estq-filtro-cat', 'sem'); await abrirItem(p, 'E206'); await por(p, DET + 'select', dados.CATEGORIAS[1].id, 900);
+    confere('categorizou o último sem categoria: o detalhe mostra a categoria nova', await p.$eval(DET + 'select', e => e.value) === dados.CATEGORIAS[1].id);
+    confere('e o filtro continua dizendo qual é', await p.$eval(T + '.acn-estq-filtro-cat', e => e.value) === 'sem'); await clicar(p, T + '.acn-estq-barra button', 'Limpar a categoria', 500);
+    confere('limpar a categoria traz todos', (await textos(p, ITEM)).length === 6);
+    await clicar(p, VER, 'Comparado', 2000); await abrirItem(p, 'E201'); await clicar(p, T + '.acn-vn-abas [role=tab]', 'Fila', 700); await clicar(p, T + '.acn-vn-abas [role=tab]', 'Estoque', 2000);
+    confere('voltar ao comparado não diz que o item sumiu', !/não está na lista/.test(await texto(p, T + '.acn-vn-painel')) && (await textos(p, ITEM)).length >= 6);
+    semErro(t);
+  } finally { await t.browser.close(); }
+}
 async function muitos() {
   const itens = Array.from({ length: 700 }, (_, k) => ({ ...dados.ITENS[2], id: `00000000-0000-4000-9b00-${String(k).padStart(12, '0')}`, codigo: 'M' + k, nome: 'Item inventado ' + k }));
   const t = await abrirEm(undefined, { simular: dados.simularEstoque({ itens }) }), { p } = t;
@@ -209,7 +226,7 @@ const layout = Object.fromEntries(Object.entries(TAMANHOS).map(([nome, o]) => ['
   } finally { await t.browser.close(); }
 }]));
 (async () => {
-  const partes = { lista, iguais, janelas, filtros, muitos, quemve, falha, vazio, comparado, ...layout }, fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
+  const partes = { lista, iguais, janelas, filtros, saiDoFiltro, muitos, quemve, falha, vazio, comparado, ...layout }, fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
   const trabalhar = async () => { for (let x; (x = fila.shift());) { try { await x[1](); } catch (e) { erros.push(x[0] + ' parou: ' + e.message.slice(0, 500)); } } };
   await Promise.all(Array.from({ length: Number(process.env.JUNTOS || 2) }, trabalhar));
   console.log(`${certos} certas, ${erros.length} falha(s)`); erros.forEach(e => console.log('FALHA ' + e)); process.exit(erros.length ? 1 : 0);
