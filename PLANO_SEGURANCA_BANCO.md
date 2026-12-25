@@ -2,7 +2,7 @@
 
 Saiu do plano de UX e fluxo, encerrado em 24/12/2026. A história inteira (ondas 1 a 5b e 4e, o que cada uma fechou, os ensaios e como desfazer) está em [PLANO_UX_FLUXO_TRABALHO.md](PLANOS%20CONCLUIDOS/PLANO_UX_FLUXO_TRABALHO.md), seção "Etapa 17". As regras que valem para tabela, função e arquivo novos estão no `CLAUDE.md`, seção "Banco".
 
-**Onde estamos:** ninguém lê nem grava sem entrar (os dois portais do cliente passam por quatro funções próprias); RH, comissões, dinheiro dos centros de custo, chat, menções, cards do CRM e das Licitações, frete, configurações do sistema, plataformas de licitação e avisos do sistema já têm regra própria; e apagar é só do Admin onde nenhuma tela apaga (6b). O que falta é o banco repetir, aba por aba, a regra que a tela já aplica.
+**Onde estamos:** ninguém lê nem grava sem entrar (os dois portais do cliente passam por quatro funções próprias); RH, comissões, dinheiro dos centros de custo, chat, menções, cards do CRM e das Licitações, frete, configurações do sistema, plataformas de licitação e avisos do sistema já têm regra própria; apagar é só do Admin onde nenhuma tela apaga (6b); e cadastros, estrutura de instalação e apontamentos só a aba dona grava (6c). O que falta é o banco repetir, aba por aba, a regra que a tela já aplica.
 
 **Este arquivo é público.** O mapa tabela por tabela (quem lê, quem grava, quantas pessoas, o que quebraria) fica só na pasta local `MODULO_FISCAL/seguranca_banco/MAPA.md`, com as ferramentas que o refazem. Não copiar lista nem contagem para cá.
 
@@ -23,7 +23,7 @@ O que se aprendeu, e vale para qualquer onda:
 |---|---|---|---|
 | **6a** | Configurações do sistema e do portal com a mesma regra do painel do Admin; tabelas que nenhuma tela usa | não | **aplicada em 25/12/2026** |
 | **6b** | Apagar só o Admin, onde nenhuma tela apaga; histórico só recebe linha nova; troca do número da OP pelo crachá | não | **aplicada em 25/12/2026**, em duas partes (6b1 e 6b2) |
-| **6c** | Cadastros, estrutura de instalação e apontamentos: todos leem, a aba dona grava (modelo da onda 4b) | não | proposta |
+| **6c** | Cadastros, estrutura de instalação e apontamentos: todos leem, a aba dona grava (modelo da onda 4b) | não | **aplicada em 25/12/2026**, em duas partes (6c1 e 6c2) |
 | **6d** | Dado de um setor só (NFC, tarefas do Financeiro, propostas, vendas, vouchers, histórico do CRM, documentos das licitações): ler e gravar pela aba | não | proposta |
 | **6e** | Formação de preços por pessoa e setor: regra decidida pelo Matheus em 07/12/2026, preparada no ramo local `formacao-por-setor`, a refazer sobre a `main` | sim | proposta |
 
@@ -47,6 +47,15 @@ Em 25/12/2026, em janela:
   - **Custo:** igual com e sem as ondas. A única linha acima do limite no ensaio de custo é a lista de OPs com todas as colunas (limite 120 ms; 170 antes, 134 no ensaio, 145 depois), que já passava antes: lê também as OPs faturadas e cresce com o tempo. Não é das ondas; fica anotada.
   - **Conferido ao vivo:** pelo caminho das telas, a conta de teste (que não é Admin) lê tudo o que lia, não vê as tabelas sem uso nem o PIN do portal, e o portal do cliente segue lendo as quatro chaves dele. CPU normal, nenhum tempo esgotado.
   - **Falta o uso real:** trocar o número de uma OP pela tela (Comercial ou gerente) e salvar uma configuração no Admin.
+- **25/12/2026, onda 6c APLICADA (com o OK do Matheus, no feriado):** duas migrações, `etapa17_onda6c1_cadastros_e_estrutura` e `etapa17_onda6c2_apontamentos`. Nenhum dado foi mexido. SQL em duas partes, os dois `_reverter` e um ensaio só para as duas (`supabase/sql/etapa17_onda6c1_*`, `etapa17_onda6c2_*` e `etapa17_ensaio_onda6c.sql`).
+  - **Quem grava foi conferido em três lugares:** no código (cada gravação e a aba que chega nela), nas funções e gatilhos do banco e nos registros de quem já gravou. Ninguém ativo que já gravou fica de fora.
+  - **O cadastro de itens ganha uma guarda por coluna:** os setores que hoje mudam controle de estoque, mínimo, ideal, categoria, endereço e serial continuam mudando só isso; o resto é do Admin, como a tela já faz.
+  - **Custo medido com a onda aplicada e desfeita:** igual ao de sempre.
+  - **Ensaio antes (tudo desfeito):** 26 pessoas ativas, 2.325 conferências, nenhuma falha da onda, com a reversão devolvendo as regras de antes. Entraram as funções que gravam com o direito de quem chama (carga de saldo, regra do carro, pedido de desenvolvimento), o cancelamento da OP que solta a reserva e o "Ver como". Onde a tabela está vazia, vale o texto da regra, conferido à parte.
+  - **Publicado antes de aplicar** (`5874732a`): a caixa "Serial" da lista de material (`SerialDosItens.ts`) agora diz quando o banco não gravou; sem permissão ela aparecia marcada sem estar.
+  - **Conferido ao vivo:** todas as regras de gravar estão como o arquivo manda, a conta de teste lê tudo o que lia, a chave pública não lê nada, CPU normal, nenhum tempo esgotado nem gravação recusada. As telas da Engenharia que ganharam o visual novo no mesmo dia gravam pelas mesmas abas.
+  - **Falta o uso real, na volta das férias:** Engenharia ou PCP mexer numa estrutura e numa tarefa, Almoxarifado mudar o mínimo ou o endereço de um item, SAC incluir um equipamento.
+  - **Para repetir em outra onda:** rascunho de ensaio com coluna ou apelido de mesmo nome de uma variável para tudo no meio. Cada parte final do ensaio roda separada, para uma não esconder o resultado das outras.
 - **Regra que ficou:** tela nova com botão de excluir numa dessas tabelas precisa de política nova; sem ela o banco responde "ok, 0 linhas". Histórico só recebe linha nova.
 - **SQL de onda só vai ao repositório público depois de a onda estar aplicada.** O conector pede confirmação e ela vence em 10 minutos: mandar tudo num pedido só, com o Matheus por perto.
 
