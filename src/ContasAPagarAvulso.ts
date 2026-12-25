@@ -356,6 +356,8 @@ export function resumoDasAssinaturas(contas: ContaFixa[], hoje: string): ResumoD
 export type ContaNoCentro = {
   titulo_id: string; numero: string; descricao: string | null; credor: string | null; empresa: string | null; centro_custo_id: string; percentual: number;
   competencia: string | null; vencimento: string | null; valor: number | null; valor_a_confirmar: boolean; origem: string; categoria_id: string | null;
+  /** Só a conta de nota com centro vem paga (a sem nota, paga, já virou despesa). Banco antigo não manda: vale "aberto". */
+  situacao: string; nota_numero: number | null;
 };
 /** A resposta de `centro_custo_contas_a_pagar`. Nulo = fora do formato. */
 export function lerContasNoCentro(b: unknown): ContaNoCentro[] | null {
@@ -365,18 +367,24 @@ export function lerContasNoCentro(b: unknown): ContaNoCentro[] | null {
     if (!ehObjeto(x) || !texto(x.titulo_id) || !texto(x.centro_custo_id)) return null;
     out.push({ titulo_id: String(x.titulo_id), numero: String(x.numero ?? ''), descricao: texto(x.descricao), credor: texto(x.credor), empresa: texto(x.empresa),
       centro_custo_id: String(x.centro_custo_id), percentual: numero(x.percentual) ?? 0, competencia: dia(x.competencia), vencimento: dia(x.vencimento),
-      valor: numero(x.valor), valor_a_confirmar: x.valor_a_confirmar === true, origem: String(x.origem ?? ''), categoria_id: texto(x.categoria_id) });
+      valor: numero(x.valor), valor_a_confirmar: x.valor_a_confirmar === true, origem: String(x.origem ?? ''), categoria_id: texto(x.categoria_id),
+      situacao: texto(x.situacao) ?? 'aberto', nota_numero: numero(x.nota_numero) });
   }
   return out;
 }
-/** As contas em aberto viram itens do painel do centro: COMPROMETIDO no mês da competência (pagas, elas já são despesa e não vêm aqui). */
+/** As contas em aberto viram itens do painel do centro: COMPROMETIDO no mês da competência (a sem nota, paga, já é despesa e não vem aqui). A conta de NOTA com centro (25/12/2026) vem em aberto
+ *  (comprometido) ou paga (realizado), porque ela não vira despesa. */
 export function itensDasContasAPagar(contas: readonly ContaNoCentro[]): Array<Record<string, unknown>> {
   return contas.filter(c => c.competencia).map(c => {
     const v = Math.round((c.valor ?? 0) * 100) / 100;
+    const daNota = c.origem.startsWith('nota_');
+    const paga = c.situacao === 'pago';
+    const status = daNota ? (paga ? 'Nota paga' : 'Nota de entrada') : c.valor_a_confirmar ? 'Conta a pagar (valor a confirmar)' : 'Conta a pagar';
     return {
-      chave: `t${c.titulo_id}:${c.centro_custo_id}`, centroId: c.centro_custo_id, tipo: 'conta', status: c.valor_a_confirmar ? 'Conta a pagar (valor a confirmar)' : 'Conta a pagar',
-      data: c.vencimento || '', ano: Number(String(c.competencia).slice(0, 4)), mes: Number(String(c.competencia).slice(5, 7)), numero: c.numero,
-      descricao: c.descricao || '', fornecedor: c.credor || '', categoriaId: c.categoria_id, valor: v, realizado: 0, comprometido: v, previsto: 0,
+      chave: `t${c.titulo_id}:${c.centro_custo_id}`, centroId: c.centro_custo_id, tipo: daNota ? 'nota' : 'conta', status,
+      data: c.vencimento || '', ano: Number(String(c.competencia).slice(0, 4)), mes: Number(String(c.competencia).slice(5, 7)),
+      numero: daNota && c.nota_numero != null ? `NF ${c.nota_numero} · ${c.numero}` : c.numero,
+      descricao: c.descricao || (daNota ? c.credor || '' : ''), fornecedor: c.credor || '', categoriaId: c.categoria_id, valor: v, realizado: paga ? v : 0, comprometido: paga ? 0 : v, previsto: 0,
     };
   });
 }

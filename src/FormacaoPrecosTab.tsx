@@ -9,6 +9,9 @@ import { loteDe, grupoDe, subgrupoDe, chaveItem, chaveSub, qtdDoItem, qtdDoSubgr
 import { temPoderDeGerente, ehAdminOuGerente, podeCadastrarItens } from './utils/permissoes';
 import { buscarPorPalavras, combinaBusca } from './SearchUtils';
 import { estruturaDoKitComValores } from './KitEstrutura';
+import { avisoDoCustoDaNota, type EntradaParaAviso } from './AvisoDoCustoDaNota';
+import { lerCustoDosItens } from './FiscalCustoDados';
+import { custosDoItem } from './FiscalCusto';
 import { anexarValoresAosItens, gravarValoresDoItem } from './CadastroItensValores';
 import { confirmar, pedirTexto } from './Feedback';
 import { tratarFalhaDeArquivoNovo } from './VersaoNova';
@@ -762,6 +765,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: stri
 
   const selecionarItem = (it: ItemDoCatalogo) => {
     onFill({
+      item_id: it.id,
       produto: it.nome, marca: it.marca || '', fornecedor: it.fornecedor || '',
       moeda: normMoeda(it.moeda), custo_unit: it.custo_unit || 0,
       ipi_pct: it.ipi_pct || 0, st_pct: it.st_pct || 0,
@@ -773,7 +777,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: stri
 
   const selecionarProdutoKit = (p: ProdutoDoCatalogo) => {
     onFill({
-      kit_id: p.id, kit_nome: p.nome,
+      kit_id: p.id, kit_nome: p.nome, item_id: undefined,
       produto: p.nome, marca: '', fornecedor: '', moeda: 'REAL',
       custo_unit: p.preco_venda || 0, ipi_pct: 0, st_pct: 0,
       ...paramsDaFormacao(), markup_pct: 0,   // kit fechado entra pelo preço do produto
@@ -792,7 +796,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: stri
     const linhas = linhasKit.map(l => {
       const it = l.item || {};
       return {
-        kit_id: p.id, kit_nome: p.nome,
+        kit_id: p.id, kit_nome: p.nome, item_id: (it as { id?: string }).id,
         produto: it.nome || '', marca: it.marca || '', fornecedor: it.fornecedor || '',
         moeda: normMoeda(it.moeda), qt: l.quantidade || 1,
         observacao_kit: l.origem.length ? `Kit ${l.origem.join(' › ')}` : '',
@@ -812,7 +816,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: stri
         className="acn-input acn-fp-ac-campo"
         placeholder="Descrição do item"
         value={q}
-        onChange={e => { setQ(e.target.value); onFill({ produto: e.target.value }); buscar(e.target.value); }}
+        onChange={e => { setQ(e.target.value); onFill({ produto: e.target.value, item_id: undefined }); buscar(e.target.value); }}
         onFocus={() => { if (temResultados || erroBusca) setOpen(true); }}
       />
       {buscando && (
@@ -933,7 +937,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: stri
 }
 
 // ─── LINHA DE ITEM ────────────────────────────────────────────────────────────
-function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGlobais, usarMarkupGlobal, params, onLiberarGlobais, onLiberarMarkup }: { item: ItemDaFormacao; result: ResultadoDoItem; onSet: (campo: keyof ItemDaFormacao, valor: string | number) => void; onFill: (dados: Partial<ItemDaFormacao>) => void; onExpand: (linhas: Partial<ItemDaFormacao>[]) => void; onRemove: () => void; usarParamsGlobais: boolean; usarMarkupGlobal: boolean; params: ParamsDaFormacao; onLiberarGlobais?: () => void; onLiberarMarkup?: () => void }) {
+function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGlobais, usarMarkupGlobal, params, onLiberarGlobais, onLiberarMarkup, entradasDaNota }: { entradasDaNota?: EntradaParaAviso[]; item: ItemDaFormacao; result: ResultadoDoItem; onSet: (campo: keyof ItemDaFormacao, valor: string | number) => void; onFill: (dados: Partial<ItemDaFormacao>) => void; onExpand: (linhas: Partial<ItemDaFormacao>[]) => void; onRemove: () => void; usarParamsGlobais: boolean; usarMarkupGlobal: boolean; params: ParamsDaFormacao; onLiberarGlobais?: () => void; onLiberarMarkup?: () => void }) {
   const { custoUnitBrl, custoTotal, valorUnit, valorTotal, totalDifal, totalImposto, margem, lucroPct, validacao } = result;
   const modoTabela = item.tipo_calculo === 'TABELA';
   const lucroFam = lucroPct >= 10 ? 'ok' : lucroPct >= 5 ? 'atencao' : 'erro';
@@ -1036,6 +1040,15 @@ function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGl
             <div className="acn-fp-ir-vt" data-acn-familia="info">{fmtR(valorTotal)}</div>
           </div>
         </div>
+        {(() => {
+          const aviso = avisoDoCustoDaNota(custoUnitBrl, valorUnit, entradasDaNota ?? []);
+          return aviso && (
+            <Faixa tom="erro">
+              <strong>{aviso.vendendoAbaixo ? 'Vendendo abaixo do custo da última nota' : 'Custo orçado abaixo da última nota'}</strong> ({String(Math.round(aviso.pct * 10) / 10).replace('.', ',')}% menor):
+              a última entrada deste item{aviso.entrada.empresa ? ` (${aviso.entrada.empresa})` : ''}{aviso.entrada.emissao_dia ? ` de ${aviso.entrada.emissao_dia.split('-').reverse().join('/')}` : ''} saiu a {fmtR(aviso.entrada.totalUnit)} por unidade, com IPI e ST.
+            </Faixa>
+          );
+        })()}
         <div className="acn-fp-ir-l2">
           {/* 23/10/2026 (usuário): marca e modelo numa caixa só — um campo com os dois valores, separados por um traço; no cadastro continuam dois dados */}
           <div className="acn-fp-ir-mm">
@@ -1897,6 +1910,21 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   const [plataformaGravada, setPlataformaGravada] = useState<string | null>(null);   // a plataforma com que a formação foi aberta: mesmo desativada, continua na lista de escolha
   const [params, setParams]           = useState<ParamsDaFormacao>({ ...PARAMS_PADRAO });
   const [itens, setItens]             = useState([novoItem()]);
+  // 25/12/2026: custo da última nota dos itens do catálogo desta formação (só chega a quem já vê o custo das notas: Financeiro, Fiscal e Compras com "Ver valores")
+  const [custosDaNota, setCustosDaNota] = useState<{ porItem: Map<string, EntradaParaAviso[]>; erro: string }>({ porItem: new Map(), erro: '' });
+  const idsComNota = [...new Set(itens.map(i => (i as ItemDaFormacao).item_id).filter((x): x is string => !!x))].sort().join(',');
+  useEffect(() => {
+    if (!idsComNota) { setCustosDaNota({ porItem: new Map(), erro: '' }); return; }
+    let vivo = true;
+    const ids = idsComNota.split(',');
+    void lerCustoDosItens(ids, 1).then(r => {
+      if (!vivo) return;
+      const porItem = new Map<string, EntradaParaAviso[]>();
+      if (!r.erro && r.podeLer && r.verValores) for (const id of ids) porItem.set(id, custosDoItem(r.linhas, id).entradas);
+      setCustosDaNota({ porItem, erro: r.erro });
+    });
+    return () => { vivo = false; };
+  }, [idsComNota]);
   const [grupoAtivo, setGrupoAtivo]   = useState('Item 1'); // aba ativa — "Item do edital"
   const [loteAtivo, setLoteAtivo]     = useState('Lote 1'); // lote ativo — nível acima dos itens
   const [subgrupoAtivo, setSubgrupoAtivo] = useState<string | null>(null); // subgrupo ativo do item (se houver)
@@ -3800,6 +3828,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
           <div className="acn-fp-lista-itens-wrap">
             {/* Container com scroll — cada item é um cartão vertical (ver ItemRow),
                 custo/impostos/markup ficam num painel expansível dentro do cartão */}
+            {custosDaNota.erro && <Faixa tom="erro">Não foi possível conferir o custo das últimas notas de entrada ({custosDaNota.erro}).</Faixa>}
             <div className="acn-fp-lista-itens" style={{ height: tableHeight }}>
               {itensDoGrupo.length === 0 && (
                 <div className="acn-fp-vazio">
@@ -3820,6 +3849,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                   onLiberarMarkup={liberarMarkup}
                   usarMarkupGlobal={usarMarkupGlobal}
                   params={params}
+                  entradasDaNota={(item as ItemDaFormacao).item_id ? custosDaNota.porItem.get((item as ItemDaFormacao).item_id as string) : undefined}
                  
                 />
               ))}

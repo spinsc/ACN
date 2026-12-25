@@ -24,6 +24,8 @@ export type ContaReceber = {
   onde: Onde; conta_id: string | null; antecipado_em: string | null; antecipacao_taxa: number | null; antecipacao_liquido: number | null;
   nota_cancelada_com_recebimento: boolean; cancelado_motivo: string | null; cancelado_origem: 'pessoa' | 'nota' | null;
   recebido: number; retido: number; desconto: number; juros: number; atualizado_em: string;
+  /** Quando a conta nasceu no sistema (para marcar a que chegou com o mês já fechado). Ausente enquanto o banco não tem essa leitura. */
+  criado_em?: string | null;
   /** O cliente é órgão público (marcado no prazo do cliente ou no cadastro fiscal): o vencimento conta do aceite. */
   orgao: boolean; aceite_dia: string | null; liquidacao_dia: string | null;
   /** O borderô de antecipação em que a conta está (R3). Montado = reservada: não se recebe, cancela nem muda de valor ou de lugar. */

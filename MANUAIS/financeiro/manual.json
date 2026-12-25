@@ -6,6 +6,7 @@
   "ordem": 7,
   "atualizadoEm": "2026-12-25",
   "mudancas": [
+    { "data": "2026-12-25", "texto": "Fechamento do mês passa a travar também as contas a pagar e a receber (e a conta que chega atrasada é marcada em vermelho); Centros por fornecedor nas Contas a pagar; Custo por OP com a visão Custo e margem; e, nas notas de entrada, o conhecimento de frete ligado ao frete da Logística para comparar com o cotado. Sem foto nova." },
     { "data": "2026-12-25", "texto": "Aba nova Por empresa: faturamento e gastos da ACN e da DETECH, mês a mês, lado a lado, com a origem de cada valor ao abrir o mês e o que está em aberto a pagar. Uma foto nova." },
     { "data": "2026-12-25", "texto": "Aba Demandas com o visual novo: as vencidas em vermelho no alto, os filtros em uma linha e as ações da demanda no pé da janela. Nada mudou no que cada botão faz. Foto refeita." },
     { "data": "2026-12-24", "texto": "Menu novo do sistema: o Financeiro fica em Adm., no menu verde da esquerda; no celular, no Menu da barra de baixo. As fotos ainda mostram o menu antigo." },

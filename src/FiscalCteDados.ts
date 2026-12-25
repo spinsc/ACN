@@ -8,6 +8,11 @@ import { conferirCte, registroDoCte, type CteLido, type EmpresaDoCte } from './F
 import { registroDoEvento } from './FiscalArquivo';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.fiscal';
+
+export type CteDoBanco = Database['public']['Tables']['fiscal_ctes']['Row'];
+export type ValoresDoCte = Database['public']['Tables']['fiscal_ctes_valores']['Row'];
+export type EventoDoCte = Pick<Database['public']['Tables']['fiscal_ctes_eventos']['Row'], 'chave' | 'tp_evento' | 'sequencia' | 'data_dia' | 'texto' | 'cstat'>;
 
 const FRETES_POR_CHAMADA = 30;
 const EVENTOS_POR_CHAMADA = 40;
@@ -51,12 +56,12 @@ export async function guardarFretes(lote: { ctes: (CteLido & { xml?: string })[]
 
 /** Tudo o que a lista de fretes lê. Cada leitura que falha volta no seu campo de erro. */
 export async function lerFretesGuardados(comValores: boolean) {
-  const r: { ctes: Livre[]; eventos: Livre[]; valores: Map<string, Livre>; erros: Record<string, string> } = { ctes: [], eventos: [], valores: new Map(), erros: {} };
-  const tenta = async (chave: string, fn: () => Promise<Livre[]>) => { try { return await fn(); } catch (e: unknown) { r.erros[chave] = explicarErroDoBanco(e as Error); return null; } };
+  const r: { ctes: CteDoBanco[]; eventos: EventoDoCte[]; valores: Map<string, ValoresDoCte>; erros: Record<string, string> } = { ctes: [], eventos: [], valores: new Map(), erros: {} };
+  const tenta = async <T,>(chave: string, fn: () => Promise<T[]>) => { try { return await fn(); } catch (e: unknown) { r.erros[chave] = explicarErroDoBanco(e as Error); return null; } };
   const [ctes, eventos, valores] = await Promise.all([
-    tenta('ctes', () => lerPaginado(() => supabase.from('fiscal_ctes').select('*').order('emissao_dia', { ascending: false }).order('id'))),
-    tenta('eventos', () => lerPaginado(() => supabase.from('fiscal_ctes_eventos').select('chave, tp_evento, sequencia, data_dia, texto, cstat').order('id'))),
-    comValores ? tenta('valores', () => lerPaginado(() => supabase.from('fiscal_ctes_valores').select('*').order('chave'))) : Promise.resolve([]),
+    tenta('ctes', () => lerPaginado<CteDoBanco>(() => supabase.from('fiscal_ctes').select('*').order('emissao_dia', { ascending: false }).order('id'))),
+    tenta('eventos', () => lerPaginado<EventoDoCte>(() => supabase.from('fiscal_ctes_eventos').select('chave, tp_evento, sequencia, data_dia, texto, cstat').order('id'))),
+    comValores ? tenta('valores', () => lerPaginado<ValoresDoCte>(() => supabase.from('fiscal_ctes_valores').select('*').order('chave'))) : Promise.resolve([]),
   ]);
   r.ctes = ctes || []; r.eventos = eventos || [];
   for (const v of valores || []) r.valores.set(v.chave, v);

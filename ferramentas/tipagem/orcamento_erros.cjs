@@ -31,7 +31,8 @@ function saidaDoTsc() {
   // o TypeScript é procurado a partir da raiz PARA CIMA: numa cópia de trabalho (.claude/worktrees) ele está na pasta principal (14/12/2026: com o caminho fixo o tsc não rodava
   // ali e a conferência respondia "0 erros"; o erro só apareceu no servidor, depois do push)
   const tsc = path.join(path.dirname(require.resolve('typescript/package.json', { paths: [raiz] })), 'bin', 'tsc');
-  const r = spawnSync(process.execPath, [tsc, '--noEmit', '-p', 'tsconfig.estrito.json', '--pretty', 'false'], { cwd: raiz, encoding: 'utf8', maxBuffer: 1 << 28 });
+  // 25/12/2026: o tsc do projeto passou a gastar ~2,3 GB; o limite padrão do Node (~2,2 GB aqui) estourava conforme a máquina e a conferência parava com "o tsc não terminou"
+  const r = spawnSync(process.execPath, ['--max-old-space-size=4096', tsc, '--noEmit', '-p', 'tsconfig.estrito.json', '--pretty', 'false'], { cwd: raiz, encoding: 'utf8', maxBuffer: 1 << 28 });
   if (r.error) { console.error('Não consegui rodar o tsc:', r.error.message); process.exit(2); }
   const saida = (r.stdout || '') + (r.stderr || '');
   // o tsc que falha sem apontar linha de arquivo não pode valer como "sem erro"

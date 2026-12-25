@@ -19,7 +19,7 @@ import ConciliacaoBancaria from './ConciliacaoBancaria';
 import FinanceiroKanban from './FinanceiroKanban';
 import { hojeISO, diaBR, Abas, Botao, Faixa, Selo, type Familia } from './Interface';
 import Icone from './Icone';
-import CustoPorOpTab from './CentroCustoRelatorios';
+import CustoPorOp from './CustoEMargemPorOpTela';
 import PendenciasDoFinanceiro from './PendenciasFinanceiroTela';
 import PagamentosTerceirosTab from './PagamentosTerceirosTab';   // 02/12/2026: o quadro dos pagamentos de serviços de terceiros
 import { contarSolicitados } from './PagamentosTerceirosDados';
@@ -720,7 +720,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
     return (
       <div className="acn-fin">
         <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
-        <CustoPorOpTab currentUser={currentUser} />
+        <CustoPorOp currentUser={currentUser} />
       </div>
     );
   }
@@ -774,7 +774,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
         const f = filtroMes && filtroAno ? fechamentoVigente(fechamentos, { ano: Number(filtroAno), mes: Number(filtroMes) }) : null;
         return f ? (
           <div className="acn-fin-espaco">
-            <Faixa tom="info">{nomeDoMes({ ano: f.ano, mes: f.mes })} está <strong>fechado</strong>{f.fechado_por_nome ? ` (por ${f.fechado_por_nome}, em ${new Date(f.fechado_em).toLocaleDateString('pt-BR')})` : ''}: despesas avulsas e a correção das compras criadas nele estão travadas. Só o Admin reabre (Fechamento do mês).</Faixa>
+            <Faixa tom="info">{nomeDoMes({ ano: f.ano, mes: f.mes })} está <strong>fechado</strong>{f.fechado_por_nome ? ` (por ${f.fechado_por_nome}, em ${new Date(f.fechado_em).toLocaleDateString('pt-BR')})` : ''}: despesas avulsas, a correção das compras criadas nele, as contas a pagar e a receber do mês e as baixas com data dentro dele estão travadas. Só o Admin reabre (Fechamento do mês).</Faixa>
           </div>
         ) : null;
       })()}
