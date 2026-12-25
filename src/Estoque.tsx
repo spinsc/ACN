@@ -2079,7 +2079,7 @@ export function ModalContagem({ item, currentUser, onClose, onGravado, dica, mar
 
   return (
     <div className="modal-overlay acn-est-sobre">
-      <div className="modal-box acn-est-pe-modal">
+      <div className="modal-box acn-est-pe-modal" role="dialog" aria-modal="true" aria-label="Contagem">
         <div className="modal-title">📦 Contagem — {item.nome}</div>
         <div className="acn-est-dica">
           O saldo passa a ser exatamente o que você contar. A diferença fica registrada no extrato,

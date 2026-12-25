@@ -5,9 +5,11 @@
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* ── 1. Comum ────────────────────────────────────────────────────────────── */
-html body .modal-box.acn-vn-janela.acn-alm-kiting:not(#acn) { height: auto; }
-html body .modal-box.acn-vn-janela.acn-alm-emb[data-tamanho=grande]:not(#acn) { width: min(1120px, calc(100vw - 40px)); }
-html body .modal-box.acn-vn-janela.acn-klt-jan:not(#acn) { width: min(1040px, calc(100vw - 40px)); height: auto; }
+@media (min-width: 640px) {
+  html body .modal-box.acn-vn-janela.acn-alm-kiting:not(#acn) { height: auto; }
+  html body .modal-box.acn-vn-janela.acn-alm-emb[data-tamanho=grande]:not(#acn) { width: min(1120px, calc(100vw - 40px)); }
+  html body .modal-box.acn-vn-janela.acn-klt-jan:not(#acn) { width: min(1040px, calc(100vw - 40px)); height: auto; }
+}
 .acn-alm-corpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
 .acn-alm-corpo > *, .acn-alm-corpo .acn-vn-faixa, .acn-vn .acn-alm-corpo .acn-quadro { margin: 0; }
 .acn-alm-corpo > .acn-ajuda { font-size: 14px; }
@@ -20,6 +22,10 @@ html body .acn-vn .acn-alm-corpo .acn-input.acn-alm-mono:not(#acn) { font-size: 
 .acn-vn .acn-alm-corpo .acn-quadro-titulo > .acn-txt-erro { letter-spacing: 0; text-transform: none; }
 
 /* ── 2. A separação ──────────────────────────────────────────────────────── */
+/* verde quando tudo está separado, âmbar com item em parte ou a mais (SeparacaoNeutra.ts) */
+html body .acn-vn .acn-alm-corpo .acn-opit-tit.ok { color: var(--acn-vn-bom); }
+html body .acn-vn .acn-alm-corpo .acn-opit-tit.atencao { color: var(--acn-vn-atencao); }
+html body .acn-vn .acn-alm-corpo .acn-quadro.acn-opit-quadro.tom-ok { border-color: var(--acn-vn-bom-borda); }
 .acn-vn .acn-opit-quadro > .acn-ajuda { font-size: 13px; }
 .acn-vn .acn-opit-tabela { font-size: 14px; color: var(--acn-vn-tinta); }
 html body .acn-vn table.acn-opit-tabela th:not(#acn) { padding: 6px 8px !important; font-size: 12px !important; letter-spacing: .05em; color: var(--acn-vn-apagado) !important; }
@@ -89,10 +95,10 @@ html body .acn-vn .acn-alm-passo-alterna:hover:not(#acn) { background: var(--acn
 .acn-vn .acn-ret-fob { margin: 0; }
 .acn-vn .acn-ret-fob .acn-terc-grade { gap: 12px; margin: 0; }
 /* a linha "Falta: …" do rodapé */
-.acn-vn .acn-alm-falta-linha { margin: 0; font-size: 14px; color: var(--acn-vn-texto); max-height: 4.6em; overflow-y: auto; }
-.acn-vn .acn-alm-falta-ok { color: var(--acn-vn-bom); }
-html body .acn-vn .acn-alm-falta-linha.acn-txt-erro { color: var(--acn-vn-ruim); font-weight: 600; }
-html body .acn-vn .acn-alm-falta-item:not(#acn) { min-width: 32px; min-height: 32px; }
+.acn-vn .acn-alm-emb .acn-alm-falta-linha { margin: 0; font-size: 14px; color: var(--acn-vn-texto); max-height: 4.6em; overflow-y: auto; }
+.acn-vn .acn-alm-emb .acn-alm-falta-ok { color: var(--acn-vn-bom); }
+html body .acn-vn .acn-alm-emb .acn-alm-falta-linha.acn-txt-erro { color: var(--acn-vn-ruim); font-weight: 600; }
+html body .acn-vn .acn-alm-emb .acn-alm-falta-item:not(#acn) { min-width: 32px; min-height: 32px; }
 
 /* ── 4. Seriais por produto e o kit em lote ──────────────────────────────── */
 .acn-vn .acn-alm-bloco > .acn-label > .acn-ajuda { font-size: 13px; }
@@ -104,7 +110,10 @@ html body .acn-vn .acn-input.acn-alm-produto-fixo:not(#acn) { background: var(--
 .acn-vn .acn-alm-corpo :is(.acn-txt-ok, .acn-txt-atencao) { font-size: 13px; font-weight: 700; }
 .acn-vn .acn-alm-corpo .acn-txt-ok { color: var(--acn-vn-bom); }
 .acn-vn .acn-alm-corpo .acn-txt-atencao { color: var(--acn-vn-atencao); }
-.acn-vn .acn-klt-barra { gap: 10px; }
+/* o contador e o produto padrão ficam à vista enquanto as unidades rolam */
+.acn-vn .acn-klt-barra { position: sticky; top: -12px; z-index: 3; gap: 10px; margin: 0 -22px; padding: 10px 22px; border-bottom: 1px solid var(--acn-vn-linha); background: var(--acn-vn-folha); }
+html body .acn-vn .acn-klt-tabela table.acn-tabela:not(#acn) { overflow: visible; }
+.acn-vn .acn-klt-tabela thead th { top: 48px; z-index: 2; }
 .acn-vn .acn-klt-cont { font-size: 14px; }
 .acn-vn .acn-klt-cont.ok { color: var(--acn-vn-bom); }
 .acn-vn .acn-klt-cont.falta { color: var(--acn-vn-atencao); }
@@ -115,15 +124,15 @@ html body .acn-vn .acn-input.acn-klt-campo.vazio:not(#acn) { border-color: var(-
 .acn-vn .acn-klt-tabela .acn-alm-serial-sem { margin-top: 4px; }
 
 /* ── 5. Fotos ────────────────────────────────────────────────────────────── */
-.acn-vn .acn-fenv { gap: 8px; margin: 0; }
-.acn-vn .acn-fenv-mini { border-color: var(--acn-vn-linha); border-radius: 8px; }
-.acn-vn .acn-fenv-item figcaption { font-size: 12px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-alm-corpo .acn-fenv { gap: 8px; margin: 0; }
+.acn-vn .acn-alm-corpo .acn-fenv-mini { border-color: var(--acn-vn-linha); border-radius: 8px; }
+.acn-vn .acn-alm-corpo .acn-fenv-item figcaption { font-size: 12px; color: var(--acn-vn-apagado); }
 
 @media (hover: none) and (pointer: coarse) {
   html body .acn-vn .acn-alm-corpo :is(input:not([type=checkbox]), select, textarea).acn-input:not(#acn) { min-height: 42px; }
   .acn-vn :is(.acn-opit-semnum, .acn-alm-serial-sem label) { min-height: 40px; }
-  html body .acn-vn :is(.acn-alm-passo-alterna, .acn-alm-falta-item):not(#acn) { min-width: 40px; min-height: 40px; }
-  .acn-vn .acn-alm-falta-linha { max-height: 82px; }
+  html body .acn-vn .acn-alm-emb :is(.acn-alm-passo-alterna, .acn-alm-falta-item):not(#acn) { min-width: 40px; min-height: 40px; }
+  .acn-vn .acn-alm-emb .acn-alm-falta-linha { max-height: 82px; }
 }
 @media (max-width: 639.98px) {
   .acn-vn .acn-alm-passos { gap: 5px; margin: -12px -14px 0; padding: 8px 10px; }
@@ -139,6 +148,8 @@ html body .acn-vn .acn-input.acn-klt-campo.vazio:not(#acn) { border-color: var(-
   .acn-vn .acn-opit-tabela.com-serial td[data-rot]::before { font-size: 12px; color: var(--acn-vn-apagado); }
   html body .acn-vn .acn-klt-tabela table:not(#acn), .acn-vn .acn-klt-tabela tbody { display: block; }
   .acn-vn .acn-klt-tabela thead { display: none; }
+  .acn-vn .acn-klt-barra { margin: 0 -14px; padding: 8px 14px; }
+  .acn-vn .acn-klt-tabela td[data-rot]::before { content: attr(data-rot); display: block; margin-bottom: 4px; font-size: 13px; font-weight: 700; color: var(--acn-vn-texto); }
   html body .acn-vn .acn-klt-tabela tr:not(#acn) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; }
   html body .acn-vn .acn-klt-tabela tr + tr:not(#acn) { border-top: 1px solid var(--acn-vn-linha); }
   html body .acn-vn .acn-klt-tabela tr > td:not(#acn) { min-width: 0; height: auto !important; padding: 0 !important; border: 0 !important; }

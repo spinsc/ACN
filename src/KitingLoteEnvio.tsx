@@ -136,11 +136,11 @@ export function ModalKitingLoteEnvio({ base, ops, modelos, onClose, onConfirmar,
                       <td className={'acn-klt-op' + (novaOp ? ' nova' : '')}>
                         {novaOp ? l.opl : '↳'}
                       </td>
-                      <td>
+                      <td data-rot="Produto">
                         <input className={'acn-input acn-klt-campo' + (l.produto.trim() ? '' : ' vazio') + (l.fixo ? ' acn-alm-produto-fixo' : '')} readOnly={!!l.fixo} tabIndex={l.fixo ? -1 : undefined} value={l.produto} onChange={e => set(i, 'produto', e.target.value)} onPaste={e => colar(i, e)}
                           aria-label={`Produto ${l.opl} linha ${i + 1}`} />
                       </td>
-                      <td>
+                      <td data-rot="Serial ACN">
                         <input className={'acn-input acn-klt-campo acn-klt-serial' + (temSerialOuMotivo(l) || !exigida(l) ? '' : ' vazio')} value={l.serial} onChange={e => set(i, 'serial', e.target.value)} onPaste={e => colar(i, e)}
                           data-enter="serial" onKeyDown={aoEnterNoCampo} aria-label={`Serial ${l.opl} linha ${i + 1}`} />
                         {exigida(l) && !l.serial.trim() && (
