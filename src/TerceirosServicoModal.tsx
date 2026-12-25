@@ -30,7 +30,6 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import type { ServicoDeTerceiro, MovimentoDoServico, SituacaoDoServico, AnexoDoServico, FormDoPedido } from './TerceirosFluxo';
 import type { TipoDeServico, PrestadorDeTerceiros } from './TerceirosModelo';
 import type { EventoDoServico } from './TerceirosFluxo';
-import type { Livre } from './TerceirosFormularios';
 import {
   atualizarServico, atualizarVarios, alterarAnexos, lerHistoricoDoServico, enviarAnexos, retirarArquivosSoltos, enderecoDoAnexo, tamanhoLegivel, PASTA_DOS_ANEXOS, LIMITE_DE_ANEXO,
 } from './TerceirosServicos';
@@ -52,6 +51,10 @@ function Item({ rotulo, children, largo = false }: { rotulo: string; children: R
     </div>
   );
 }
+
+/** O que se edita no serviço, como texto de campo. */
+type FormDoServico = { descricao: string; onde: string; prestador_id: string; valor_combinado: string; data_desejada: string; observacao: string; pecas: { descricao: string; quantidade: string }[] };
+type DadosDoServico = Record<string, unknown>;
 
 /** Por que não aparece nenhum botão de passo para esta pessoa, em palavras (o botão que o banco recusaria nem é oferecido, mas a pessoa precisa saber o motivo). */
 function porQueSemPassos(s: ServicoDeTerceiro, tipo: TipoDeServico | undefined): string {
@@ -86,12 +89,12 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
   const podeMexerNosAnexos = podeMexerNoServico(currentUser, s, tipo, 'editar') || podeMexerNaOrdem(currentUser);
   const podeTirarAnexo = (a: { por?: string | null }) => podeMexerNosAnexos || (!!a?.por && (a.por === currentUser?.nome || String(a.por).startsWith(`${currentUser?.nome} (`)));
 
-  const formDeAgora = (): Livre => ({
+  const formDeAgora = (): FormDoServico => ({
     descricao: s.descricao || '', onde: s.onde || '', prestador_id: s.prestador_id || '', valor_combinado: numeroParaTexto(s.valor_combinado), data_desejada: s.data_desejada || '',
     observacao: s.observacao || '', pecas: (s.pecas || []).map((p) => ({ descricao: p.descricao || '', quantidade: p.quantidade == null ? '' : String(p.quantidade) })),
   });
   const [editando, setEditando] = useState(editarAoAbrir && podeEditar);
-  const [form, setForm] = useState<Livre>(() => (editarAoAbrir && podeEditar ? formDeAgora() : null!));
+  const [form, setForm] = useState<FormDoServico>(() => (editarAoAbrir && podeEditar ? formDeAgora() : null!));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const [historico, setHistorico] = useState<{ aberto: boolean; lista: EventoDoServico[]; erro: string | null; lendo: boolean }>({ aberto: false, lista: [], erro: null, lendo: false });
@@ -116,14 +119,14 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
     setEditando(true);
   };
   const set = (k: string, v: unknown) => setForm((f) => ({ ...f, [k]: v }));
-  const mudarPeca = (i: number, k: string, v: string) => setForm((f) => ({ ...f, pecas: f.pecas.map((p: Livre, j: number) => (j === i ? { ...p, [k]: v } : p)) }));
+  const mudarPeca = (i: number, k: string, v: string) => setForm((f) => ({ ...f, pecas: f.pecas.map((p, j) => (j === i ? { ...p, [k]: v } : p)) }));
 
   const salvar = async () => {
     if (ocupado) return;
     // a data que já estava (mesmo vencida) não é conferida de novo: só a que a pessoa mudou
     const e = erroDoPedido({ ...form, tipo_id: s.tipo_id, data_desejada: form.data_desejada === (s.data_desejada || '') ? '' : form.data_desejada } as FormDoPedido, hoje, { veValor: verValor, quantidadeDeServicos: 1 });
     if (e) { setErro(e); return; }
-    const dados: Livre = {};
+    const dados: DadosDoServico = {};
     const desc = form.descricao.trim();
     if (desc !== s.descricao) dados.descricao = desc;
     if ((form.onde || '') !== (s.onde || '')) dados.onde = form.onde || null;
@@ -190,7 +193,7 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
   };
 
   const copiarLink = <Botao pequeno variante="discreto" icone={mdiLink} aria-label="Copiar o link deste serviço" title="Copiar o link deste serviço para colar numa mensagem ou e-mail" onClick={() => copiarLinkDoRegistroComAviso('terceiros', 'servico', s.id, 'do serviço')} />;
-  const apoio = <>desde {momentoBR(s.status_desde || s.atualizado_em)}</>;
+  const apoio = <span title="Desde quando o serviço está nesta coluna">desde {momentoBR(s.status_desde || s.atualizado_em)}</span>;
   const situacao = <><Selo familia={col.familia}>{rotuloDaSituacao(s.status)}</Selo><SelosDoServico selos={selos} /></>;
   const nome = <>{s.numero} · {tipo?.nome || 'Tipo removido'}</>;
   const botoesDoPe = (
@@ -210,8 +213,8 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
               {movs.length > 0
                 ? (
                   <div className="acn-terc-passos" role="group" aria-label="Passos do serviço">
-                    {movs.map(m => (
-                      <Botao key={m.acao} pequeno variante={m.perigo ? 'perigo-sec' : (m.sentido === 'avanca' ? 'primario' : 'secundario')} onClick={() => aoMover(m, [s])}>{m.rotulo}</Botao>
+                    {movs.map((m, i) => (
+                      <Botao key={m.acao} pequeno variante={m.perigo ? 'perigo-sec' : (m.sentido === 'avanca' && i === 0 ? 'primario' : 'secundario')} onClick={() => aoMover(m, [s])}>{m.rotulo}</Botao>
                     ))}
                   </div>
                 )
@@ -389,7 +392,7 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
               <div className="acn-terc-campo acn-terc-largo"><span className="acn-label">{rotuloDasPecas(tipo)}</span>
                 {form.pecas.length > 0 && (
                   <div className="acn-terc-pecas">
-                    {form.pecas.map((p: Livre, i: number) => (
+                    {form.pecas.map((p, i) => (
                       <div key={i} className="acn-terc-peca">
                         <input className="acn-input" value={p.descricao} onChange={e => mudarPeca(i, 'descricao', e.target.value)} placeholder="Peça" aria-label={`Peça ${i + 1}`} />
                         <input className="acn-input" inputMode="numeric" value={p.quantidade} onChange={e => mudarPeca(i, 'quantidade', e.target.value)} placeholder="Qtd" aria-label={`Quantidade da peça ${i + 1}`} />
@@ -457,7 +460,7 @@ export function ModalDoGrupo({ ids, statusInicial, servicos, mapaTipos, mapaPres
 
   const aplicar = async () => {
     if (ocupado) return;
-    const dados: Livre = {};
+    const dados: DadosDoServico = {};
     if (aj.prestador_id) dados.prestador_id = aj.prestador_id;
     if (verValor && aj.valor.trim()) {
       const v = lerValorDigitado(aj.valor);
@@ -479,7 +482,8 @@ export function ModalDoGrupo({ ids, statusInicial, servicos, mapaTipos, mapaPres
     if (!r.ok) { setErro(r.erro); if (r.reler) aoRecarregar?.(); return; }
     setAjustando(false);
     setAj({ ...AJUSTE_VAZIO });
-    marcarDetalheGravado(raiz.current?.closest('.acn-vn-detalhe'));   // no detalhe da Lista: gravou, nada mais a perder ao trocar de cartão
+    const aoLado = raiz.current?.closest('.acn-vn-detalhe');
+    if (aoLado) marcarDetalheGravado(aoLado.parentElement);   // no detalhe da Lista: gravou, nada mais a perder ao trocar de cartão
     aoMudou(r.dados, marcadas, marcadas.length === 1 ? `Serviço ${marcadas[0].numero} alterado.` : `${marcadas.length} serviços alterados.`);
   };
 
@@ -499,8 +503,8 @@ export function ModalDoGrupo({ ids, statusInicial, servicos, mapaTipos, mapaPres
               <span>{marcadas.length} de {linhas.length} carros marcados</span>
             </label>
             <div className="acn-terc-passos" role="group" aria-label="Passos para os carros marcados">
-              {movs.map(m => (
-                <Botao key={m.acao} pequeno variante={m.perigo ? 'perigo-sec' : (m.sentido === 'avanca' ? 'primario' : 'secundario')} onClick={() => aoMover(m, marcadas)}>{m.rotulo}</Botao>
+              {movs.map((m, i) => (
+                <Botao key={m.acao} pequeno variante={m.perigo ? 'perigo-sec' : (m.sentido === 'avanca' && i === 0 ? 'primario' : 'secundario')} onClick={() => aoMover(m, marcadas)}>{m.rotulo}</Botao>
               ))}
               {podeAjustar && <Botao pequeno variante="secundario" icone={mdiPencilOutline} onClick={() => { setAjustando(v => !v); setErro(''); }}>{ajustando ? 'Fechar o ajuste' : 'Ajustar os marcados'}</Botao>}
               {podeMontarOrdem && <Botao pequeno variante="secundario" icone={mdiClipboardTextOutline} onClick={() => aoMontarOrdem(marcadas)}>Montar ordem de serviço</Botao>}

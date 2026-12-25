@@ -13,14 +13,14 @@ import type { TipoDeServico } from './TerceirosModelo';
 import type { PrestadorDeTerceiros } from './TerceirosModelo';
 import type { FiltrosDeTerceiros } from './TerceirosFluxo';
 
-export function BarraDeFiltros({ filtros, mudar, contagens, tipos, prestadores, servicos, verValor = false, visao }: { /** Quadro, Agenda, Lista ou Tabela, à direita */ visao?: React.ReactNode; filtros: FiltrosDeTerceiros; mudar: (parte: Livre) => void; contagens: Livre; tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; servicos: ServicoDeTerceiro[]; verValor?: unknown }) {
+export function BarraDeFiltros({ filtros, mudar, contagens, tipos, prestadores, servicos, verValor = false, visao, nota }: { /** Quadro, Agenda, Lista ou Tabela, à direita */ visao?: React.ReactNode; /** o que ficou de fora da leitura (os mais antigos) */ nota?: React.ReactNode; filtros: FiltrosDeTerceiros; mudar: (parte: Partial<FiltrosDeTerceiros>) => void; contagens: Livre; tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; servicos: ServicoDeTerceiro[]; verValor?: unknown }) {
   // quem pediu e de que setor saem dos próprios serviços lidos (a tela só oferece o que existe)
   const pessoas = useMemo(() => {
     const m = new Map<string, string>();
     for (const s of servicos) if (s.solicitante_id && !m.has(s.solicitante_id)) m.set(s.solicitante_id, s.solicitante_nome || 'Sem nome');
     return [...m.entries()].sort((a, b) => a[1].localeCompare(b[1], 'pt-BR'));
   }, [servicos]);
-  const setores = useMemo(() => [...new Set<string>(servicos.map((s: Livre) => s.solicitante_perfil).filter(Boolean))].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR')), [servicos]);
+  const setores = useMemo(() => [...new Set(servicos.map((s) => s.solicitante_perfil).filter(Boolean) as string[])].sort((a, b) => String(a).localeCompare(String(b), 'pt-BR')), [servicos]);
   const mexidos = filtrosMexidos(filtros);
 
   const [abertos, setAbertos] = useState(false);
@@ -42,8 +42,9 @@ export function BarraDeFiltros({ filtros, mudar, contagens, tipos, prestadores, 
         <Botao icone={mdiFilterVariant} aria-expanded={abertos} onClick={() => setAbertos(a => !a)}>{abertos ? 'Menos filtros' : 'Mais filtros'}{ligados > 0 ? ` (${ligados})` : ''}</Botao>
         {mexidos > 0 && <Botao variante="discreto" icone={mdiFilterVariantRemove} onClick={() => mudar({ ...FILTROS_VAZIOS })}>Limpar filtros ({mexidos})</Botao>}
         <div className="acn-tcv-linha-de-baixo">
-          <Chips rotulo="Pendências" ativo={filtros.contador} onChange={id => mudar({ contador: filtros.contador === id ? '' : id })}
+          <Chips rotulo="Pendências" ativo={filtros.contador} onChange={id => mudar({ contador: (filtros.contador === id ? '' : id) as FiltrosDeTerceiros['contador'] })}
             itens={[{ id: '', rotulo: 'Tudo' }, ...CONTADORES_DE_TERCEIROS.filter(c => !c.soValores || verValor).map(c => ({ id: c.id, rotulo: c.rotulo, contagem: contagens[c.id], titulo: c.ajuda }))]} />
+          {nota}
         </div>
       </BarraVn>
       {abertos && (
@@ -63,7 +64,7 @@ export function BarraDeFiltros({ filtros, mudar, contagens, tipos, prestadores, 
             <span aria-hidden="true">a</span>
             <input className="acn-input acn-terc-data" type="date" value={filtros.ate} min={filtros.de || undefined} onChange={e => mudar({ ate: e.target.value })} aria-label="Dia do serviço, até" />
           </span>
-          <Chips rotulo="Ver" ativo={filtros.ver} onChange={ver => mudar({ ver })} itens={[{ id: 'ativos', rotulo: 'Ativos' }, { id: 'cancelados', rotulo: 'Cancelados' }, { id: 'todos', rotulo: 'Todos' }]} />
+          <Chips rotulo="Ver" ativo={filtros.ver} onChange={ver => mudar({ ver: ver as FiltrosDeTerceiros['ver'] })} itens={[{ id: 'ativos', rotulo: 'Ativos' }, { id: 'cancelados', rotulo: 'Cancelados' }, { id: 'todos', rotulo: 'Todos' }]} />
         </div>
       )}
     </div>

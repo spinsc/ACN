@@ -22,7 +22,7 @@ import type { TipoDeServico } from './TerceirosModelo';
 import type { PrestadorDeTerceiros } from './TerceirosModelo';
 
 /** Janela de cadastro/edição. `aoSalvar(prestador)` recebe o registro gravado (a janela de pedir, na T2, a usa para já escolher o prestador recém-cadastrado). */
-export function ModalPrestador({ prestador = null, existentes, tipos, onClose, aoSalvar, currentUser }: { prestador?: Livre | null; existentes: PrestadorDeTerceiros[]; tipos: Livre; onClose: () => void; aoSalvar?: (prestador: Livre) => void; currentUser: UsuarioLogado }) {
+export function ModalPrestador({ prestador = null, existentes, tipos, onClose, aoSalvar, currentUser }: { prestador?: Livre | null; existentes: PrestadorDeTerceiros[]; tipos: TipoDeServico[]; onClose: () => void; aoSalvar?: (prestador: Livre) => void; currentUser: UsuarioLogado }) {
   const [form, setForm] = useState(() => formDoPrestador(prestador));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -30,9 +30,9 @@ export function ModalPrestador({ prestador = null, existentes, tipos, onClose, a
 
   // um tipo desativado depois de o prestador marcá-lo continua na lista dele: senão salvar sem querer o tiraria sem ninguém pedir
   const opcoesDeTipos = useMemo(() => tipos
-    .filter((t: Livre) => t.ativo || (prestador?.tipos_ids || []).includes(t.id))
-    .map((t: Livre) => ({ valor: t.id, rotulo: t.ativo ? t.nome : `${t.nome} (inativo)` })), [tipos, prestador]);
-  const nomeDoTipo = useMemo(() => Object.fromEntries(tipos.map((t: Livre) => [t.id, t.nome])), [tipos]);
+    .filter((t) => t.ativo || (prestador?.tipos_ids || []).includes(t.id))
+    .map((t) => ({ valor: t.id, rotulo: t.ativo ? t.nome : `${t.nome} (inativo)` })), [tipos, prestador]);
+  const nomeDoTipo = useMemo(() => Object.fromEntries(tipos.map((t) => [t.id, t.nome])), [tipos]);
 
   const salvar = async () => {
     if (ocupado) return;

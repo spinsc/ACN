@@ -45,7 +45,7 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
   const algumTipoComOrdem = useMemo(() => [...mapaTipos.values()].some((t) => t.ativo && t.usa_ordem_em_lote), [mapaTipos]);
   // quem saiu da fila (entrou numa ordem, foi cancelado, mudou de coluna) sai também dos marcados
   const marcadosValidos = useMemo(() => new Set([...marcados].filter(id => candidatos.some((s) => s.id === id))), [marcados, candidatos]);
-  const escolhidos = candidatos.filter((s: Livre) => marcadosValidos.has(s.id));
+  const escolhidos = candidatos.filter((s) => marcadosValidos.has(s.id));
   const todosMarcados = candidatos.length > 0 && escolhidos.length === candidatos.length;
 
   const contagemPorOrdem = useMemo(() => {
@@ -56,10 +56,10 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
 
   const q = semAcento(busca).trim();
   const lista = useMemo(() => {
-    const atrasada = (o: Livre) => o.status === 'enviada' && !!o.previsao_retorno && o.previsao_retorno < hoje;
+    const atrasada = (o: OrdemDeServico) => o.status === 'enviada' && !!o.previsao_retorno && o.previsao_retorno < hoje;
     return ordens
       .filter((o: OrdemDeServico) => passaNaSituacao(o, situacao))
-      .filter((o: Livre) => !q || semAcento(`${o.numero} ${mapaPrestadores.get(o.prestador_id)?.nome || ''} ${rotuloDaOrdem(o.status)} ${o.observacao || ''}`).includes(q))
+      .filter((o) => !q || semAcento(`${o.numero} ${mapaPrestadores.get(o.prestador_id)?.nome || ''} ${rotuloDaOrdem(o.status)} ${o.observacao || ''}`).includes(q))
       .sort((a, b) => {
         if (ordemEstaAtiva(a) && ordemEstaAtiva(b)) return Number(atrasada(b)) - Number(atrasada(a)) || String(a.previsao_retorno).localeCompare(String(b.previsao_retorno)) || a.numero.localeCompare(b.numero);
         return String(b.atualizado_em).localeCompare(String(a.atualizado_em));
@@ -69,7 +69,7 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
   const alternar = (id: string) => setMarcados(m => { const n = new Set([...m].filter(x => candidatos.some((s) => s.id === x))); if (n.has(id)) n.delete(id); else n.add(id); return n; });
 
   const fila = (
-    <div data-acn-nao-suja="" data-teste="fila-da-ordem">
+    <div className="acn-tcv-corpo" data-acn-nao-suja="" data-teste="fila-da-ordem">
         {!algumTipoComOrdem
           ? <Faixa tom="info">Nenhum tipo de serviço está marcado para a ordem em lote. O Admin marca o tipo (por exemplo, "Pintura eletrostática") na aba "Tipos de serviço".</Faixa>
           : candidatos.length === 0
@@ -166,7 +166,7 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
                   <table className="acn-tabela acn-densa">
                     <thead><tr><th>Ordem</th><th>Prestador</th><th>Situação</th><th>Serviços</th><th>Envio</th><th>Retorno</th><th>Ações</th></tr></thead>
                     <tbody>
-                      {lista.map((o: Livre) => {
+                      {lista.map((o) => {
                         const p = mapaPrestadores.get(o.prestador_id);
                         const atrasada = o.status === 'enviada' && !!o.previsao_retorno && o.previsao_retorno < hoje;
                         const n = contagemPorOrdem.get(o.id) || 0;

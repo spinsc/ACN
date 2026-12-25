@@ -335,17 +335,27 @@ const FASE4 = [
   { id: 'telecom', menu: 'Telecom', rotulos: { visao: 'Visão geral', vendas: 'Vendas', separacao: 'Separação e envio', instalacao: 'Instalação', campo: 'Campo' } },
   { id: 'fiscal', menu: 'Fiscal', rotulos: { faturamento: 'Faturamento', arquivo: 'Notas emitidas', entrada: 'Notas de entrada', veiculos: 'Veículos', cadastros: 'Cadastros fiscais', conferidor: 'Conferidor de XML', estoque_empresa: 'Estoque por empresa' } },
   { id: 'logistica', menu: 'Logística In/Out', rotulos: { recebimento: 'Aguardando Recebimento', historico: 'Histórico / Novo Registro', relatorio: 'Relatório IN/OUT', fretes: 'Fretes' } },
-  { id: 'terceiros', menu: 'Serviços de terceiros', lembra: 'lista', rotulos: { quadro: 'Quadro', agenda: 'Agenda', lista: 'Lista', relatorio: 'Relatório do mês', ordens: 'Ordens de pintura', prestadores: 'Prestadores', tipos: 'Tipos de serviço', modelo: 'Modelo do contrato' } },
+  { id: 'terceiros', menu: 'Serviços de terceiros', lembra: 'lista', rotulos: { quadro: 'Quadro', agenda: 'Agenda', lista: 'Lista', tabela: 'Tabela', relatorio: 'Relatório do mês', ordens: 'Ordens de pintura', prestadores: 'Prestadores', tipos: 'Tipos de serviço', modelo: 'Modelo do contrato' } },
 ];
 /** As abas da barra de abas número `n` da tela aberta (na ordem em que aparecem), qual está marcada, o endereço e quantos passos o histórico tem. */
 const estadoAbas = (page, n = 0) => page.evaluate((n) => {
   const listas = [...document.querySelectorAll('.acn-main [role="tablist"]')];
   const l = listas[n];
+  // visual novo (etapa 11, 25/12/2026): em Serviços de terceiros, Quadro, Agenda, Lista e Tabela são a visão da aba Serviços, com o mesmo endereço de antes
+  const terc = l && l.closest('.acn-tcv-topo');
+  if (terc) {
+    const [servicos, ...resto] = [...l.querySelectorAll('[role="tab"]')].map(b => ({ rotulo: (b.querySelector('span') || b).innerText.trim(), ativa: b.getAttribute('aria-selected') === 'true' }));
+    const daVisao = servicos.ativa ? [...document.querySelectorAll('.acn-terc .acn-vn-visao[aria-label="Como mostrar"] button')].map(b => ({ rotulo: b.innerText.trim(), ativa: b.getAttribute('aria-pressed') === 'true' })) : ['Quadro', 'Agenda', 'Lista', 'Tabela'].map(rotulo => ({ rotulo, ativa: false }));
+    const todas = [...daVisao, ...resto];
+    return { hash: location.hash, historico: history.length, abas: todas, rotulos: todas.map(a => a.rotulo), ativas: todas.filter(a => a.ativa).map(a => a.rotulo), listas: listas.length };
+  }
   const abas = l ? [...l.querySelectorAll('[role="tab"]')].map(b => ({ rotulo: ((b.querySelector('span') || b).innerText || '').replace(/\s*\([^)]*\)\s*$/, '').trim(), ativa: b.getAttribute('aria-selected') === 'true' })) : [];
   return { hash: location.hash, historico: history.length, abas, rotulos: abas.map(a => a.rotulo), ativas: abas.filter(a => a.ativa).map(a => a.rotulo), listas: listas.length };
 }, n);
 const clicarNaAba = (page, rotulo, n = 0) => page.evaluate((r, n) => {
   const l = [...document.querySelectorAll('.acn-main [role="tablist"]')][n];
+  const visao = l && l.closest('.acn-tcv-topo') && [...document.querySelectorAll('.acn-terc .acn-vn-visao[aria-label="Como mostrar"] button')].find(x => x.innerText.trim() === r);
+  if (visao) { visao.click(); return; }
   const b = l && [...l.querySelectorAll('[role="tab"]')].find(x => ((x.querySelector('span') || x).innerText || '').replace(/\s*\([^)]*\)\s*$/, '').trim() === r);   // o "(12)" no fim do rótulo (Marketing) muda com os dados: não conta
   if (!b) throw new Error('aba não achada: ' + r);
   b.click();
@@ -2106,7 +2116,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     servico: document.querySelectorAll(js).length, grupo: document.querySelectorAll(jg).length,
     rotulo: (document.querySelector(js) || document.querySelector(jg) || { getAttribute: () => null }).getAttribute('aria-label'),
     origem: location.origin + location.pathname,
-    abaAtiva: (document.querySelector('.acn-terc [role="tab"][aria-selected="true"]') || { innerText: '' }).innerText.replace(/\s+\d+$/, '').trim(),
+    abaAtiva: (document.querySelector('.acn-terc .acn-vn-visao[aria-label="Como mostrar"] button[aria-pressed="true"]') || document.querySelector('.acn-terc [role="tab"][aria-selected="true"]') || { innerText: '' }).innerText.replace(/\s+\d+$/, '').trim(),
   }), JS_, JG_);
   const esperarJanelaS = (page, ms = 40000) => page.waitForFunction((a, b) => !!document.querySelector(a) || !!document.querySelector(b), { timeout: ms }, JS_, JG_);
   const esperarSemJanelaS = (page, ms = 15000) => page.waitForFunction((a, b) => !document.querySelector(a) && !document.querySelector(b), { timeout: ms }, JS_, JG_);
@@ -2120,8 +2130,8 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     await clicarNoMenu(page, 'Serviços de terceiros'); await espera(2500);
     const antes = await estadoS(page);
     confere('o menu abre a tela (#/terceiros) com o título dela', antes.hash === '#/terceiros' && antes.titulo === TITULO_T, JSON.stringify({ h: antes.hash, t: antes.titulo }));
-    await page.waitForSelector('.acn-terc-card-cab', { timeout: 40000 });
-    await page.evaluate(() => document.querySelector('.acn-terc-card-cab').click());
+    await page.waitForSelector('.acn-terc-card .acn-vn-kc-codigo', { timeout: 40000 });
+    await page.evaluate(() => document.querySelector('.acn-terc-card .acn-vn-kc-codigo').click());
     await esperarJanelaS(page); await espera(900);
     let e = await estadoS(page);
     const id = (e.hash.match(reServico) || [])[1];

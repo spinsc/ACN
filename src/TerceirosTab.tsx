@@ -68,6 +68,9 @@ type RecadoDeAbrir = { contexto?: string; contextoId?: string | number; [campo: 
 type JanelaComRecado = { __acnDeepLink?: RecadoDeAbrir | null };
 type VeiculosLidos = { mapa: Record<string, VeiculoDaLigacao>; erro: string | null; lido: boolean };
 import './terceiros.css';
+import './visual-novo-pcp.css';
+import './visual-novo-adaptacao.css';
+import './visual-novo-terceiros.css';
 
 const VAZIO = { lista: [] as never[], erro: null as string | null, lido: false };
 const SERVICOS_VAZIOS: ServicosLidos = { lista: [], erro: null as string | null, lido: false, escondidos: 0, desde: null as string | null };
@@ -445,7 +448,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
   const topo = (
     <div className="acn-tcv-topo">
       <AbasVn ativa={mostraServicos ? 'servicos' : aba} onChange={id => mudarAba(id === 'servicos' ? visaoGuardada() : id)} itens={[
-        { id: 'servicos', rotulo: 'Serviços', contagem: servicos.lido ? abertos : null, titulo: 'Serviços em aberto: A definir e Agendado' },
+        { id: 'servicos', rotulo: 'Serviços', contagem: servicos.lido ? abertos : null, titulo: 'Película, plotagem, pintura, lavagem e os outros serviços feitos por quem é de fora. Todo mundo pede e todo mundo vê; cada um mexe no que é seu. O número é o dos serviços em aberto: A definir e Agendado' },
         { id: 'relatorio', rotulo: 'Relatório do mês', titulo: 'Por prestador, no mês: quantos serviços fez, quanto estava combinado, quanto cobrou e o que falta pedir ao Financeiro' },
         { id: 'ordens', rotulo: 'Ordens de pintura', contagem: ordens.lido ? ordensAndando : null, titulo: 'Ordens de serviço em lote da pintura eletrostática: montar, enviar as peças e registrar o retorno' },
         { id: 'prestadores', rotulo: 'Prestadores', contagem: prestadores.lido ? prestadores.lista.filter((p) => p.ativo).length : null },
@@ -454,15 +457,13 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       ]} />
       <div className="acn-tcv-topo-acoes">
         {veValores(currentUser) && <Botao variante="secundario" icone={mdiFileDocumentCheckOutline} disabled={!servicos.lido} title="Conferir a nota do mês de um prestador com os serviços feitos e pedir o pagamento de todos de uma vez" onClick={() => setFechando(true)}>Fechar o mês</Botao>}
-        <Botao variante="secundario" icone={mdiRefresh} onClick={() => { carregarCadastros(); carregarConfig(); reler(); }}>Atualizar</Botao>
+        <Botao variante="secundario" icone={mdiRefresh} title="Atualizar" aria-label="Atualizar" onClick={() => { carregarCadastros(); carregarConfig(); reler(); }} />
         <Botao variante="primario" icone={mdiPlus} disabled={!tipos.lido || semTipos} onClick={() => setSolicitando(true)}>Solicitar serviço</Botao>
       </div>
     </div>
   );
-  const barra = lido && mostraServicos && (
-    <div className="acn-pcp-topo" data-aberta={aba === 'lista' && escolha ? '' : undefined}>
-      <BarraDeFiltros filtros={filtros} mudar={mudarFiltros} contagens={contagens} tipos={tipos.lista} prestadores={prestadores.lista} servicos={servicos.lista} verValor={verValor}
-        visao={<VisaoVn ativo={aba} onChange={mudarAba} itens={VISOES_DOS_SERVICOS.map(v => ({ id: v.id, rotulo: v.rotulo }))} />} />
+  const nota = (
+    <>
       {!todos && servicos.desde && (servicos.escondidos! > 0 || servicos.escondidos === null) && (
         <p className="acn-terc-janela acn-ajuda">
           Mostrando o que está em aberto e o que terminou nos últimos {DIAS_DA_JANELA_DE_LEITURA} dias.{' '}
@@ -478,6 +479,12 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
           <Botao pequeno variante="discreto" className="acn-cmp-link" onClick={() => verTodos(false)}>Voltar aos últimos {DIAS_DA_JANELA_DE_LEITURA} dias</Botao>
         </p>
       )}
+    </>
+  );
+  const barra = lido && mostraServicos && (
+    <div className="acn-pcp-topo" data-aberta={aba === 'lista' && escolha ? '' : undefined}>
+      <BarraDeFiltros filtros={filtros} mudar={mudarFiltros} contagens={contagens} tipos={tipos.lista} prestadores={prestadores.lista} servicos={servicos.lista} verValor={verValor}
+        nota={nota} visao={<VisaoVn ativo={aba} onChange={mudarAba} itens={VISOES_DOS_SERVICOS} />} />
     </div>
   );
   const temFaixas = !!servicos.erro || (mostraServicos && (!!tipos.erro || !!prestadores.erro || !!erroDaLeituraAuxiliar || !!veiculos.erro || (semTipos && !tipos.erro) || (lido && lista.length === 0)));
@@ -552,7 +559,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
             daOrdem={{ prestadores: prestadores.lista, verValor, aoImprimir: imprimirDaOrdem, aoMudou: gravouOrdem, ...aoPagamentoESaida }} />
         )}
         {aba === 'modelo' && (
-          <ModeloDoContrato config={config} podeEditar={podeEditarModeloDoContrato(currentUser)} currentUser={currentUser}
+          <ModeloDoContrato key={config.config ? 'lido' : 'lendo'} config={config} podeEditar={podeEditarModeloDoContrato(currentUser)} currentUser={currentUser}
             aoSalvar={(dados: unknown) => setConfig({ config: dados as ConfigDoContrato, erro: null, lido: true })} aoRecarregar={carregarConfig} />
         )}
         {lido && aba === 'tipos' && (

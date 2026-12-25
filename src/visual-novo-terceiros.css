@@ -1,0 +1,142 @@
+/* VISUAL NOVO — SERVIÇOS DE TERCEIROS (etapa 11, 25/12/2026). `acn-tcv` é a tela, o detalhe e o corpo das janelas; a barra, as faixas e o cartão usam `acn-pcp-*` e `acn-adp-*`.
+   As regras `acn-terc-*` de terceiros.css seguem valendo para o conteúdo; aqui só o que muda no visual novo. */
+
+/* a moldura: as abas à esquerda, o que vale para a tela toda à direita */
+.acn-tcv-topo { flex: 0 0 auto; display: flex; align-items: stretch; flex-wrap: wrap; background: var(--acn-vn-folha); border-bottom: 1px solid var(--acn-vn-linha); }
+.acn-tcv-topo > .acn-vn-marca { flex: 1 1 auto; min-width: 0; }
+.acn-vn .acn-tcv-topo .acn-vn-abas { flex: 1 1 auto; min-width: 0; max-width: 100%; border-bottom: 0; }
+.acn-tcv-topo-acoes { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 4px 18px; }
+@media (min-width: 1200px) {   /* cabe tudo numa linha só */
+  html body .acn-vn .acn-tcv-topo .acn-vn-abas .acn-aba:not(#acn) { padding-inline: 11px; }
+  .acn-tcv-topo { flex-wrap: nowrap; }
+  .acn-tcv-topo-acoes { flex: 0 0 auto; flex-wrap: nowrap; padding: 4px 14px 4px 0; }
+}
+.acn-vn.acn-tcv .acn-pcp-topo { margin: 0; }
+.acn-tcv .acn-pcp-topo .acn-vn-busca { flex: 0 1 300px; }
+html body .acn-tcv .acn-pcp-topo select.acn-input:not(#acn) { flex: 0 1 auto; width: auto; max-width: 220px; height: auto; }
+.acn-tcv-linha-de-baixo { order: 3; flex: 1 1 100%; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 16px; }
+.acn-tcv .acn-terc-barra { gap: 0; grid-template-columns: minmax(0, 1fr); }
+.acn-tcv .acn-terc-periodo { flex-wrap: wrap; font-size: 13px; color: var(--acn-vn-apagado); }
+html body .acn-tcv .acn-terc-data:not(#acn) { width: 150px; height: 38px; }
+.acn-tcv .acn-pcp-faixas { padding-bottom: 0; }
+.acn-tcv .acn-vn-quadro { padding-top: 10px; grid-auto-columns: minmax(205px, 1fr); }
+.acn-tcv.acn-vn-rola > .acn-vn-conteudo:has(> .acn-pcp-topo) { padding-top: 0; }
+.acn-tcv.acn-vn-rola > .acn-vn-conteudo > .acn-pcp-topo { margin: 0 -26px 16px; }
+.acn-tcv.acn-vn-rola > .acn-vn-conteudo > .acn-pcp-faixas { padding: 0 0 12px; max-height: none; }
+.acn-tcv-nome-da-aba { align-self: center; font-size: 16px; color: var(--acn-vn-tinta); }
+.acn-tcv-pagina.acn-vn-detalhe { padding: 0; }
+.acn-tcv-pagina { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.acn-tcv-ajuda { margin: 0 0 12px; max-width: 90ch; }
+.acn-vn-vazio .acn-tcv-ajuda { margin: 12px auto 0; }
+
+/* o cartão */
+html body .acn-tcv .acn-set-bt.acn-b-primario .acn-set-n:not(#acn) { background: #0b4c61; color: #fff; }
+.acn-tcv .acn-terc-card.arrastavel { cursor: grab; }
+.acn-tcv .acn-terc-card { display: block; font-size: 13px; }
+.acn-tcv .acn-terc-card > * + * { margin-top: 5px; }
+.acn-tcv .acn-terc-card-desc { color: var(--acn-vn-texto); font-size: 13px; }
+.acn-tcv :is(.acn-terc-card-lig, .acn-terc-card-pe) { color: var(--acn-vn-apagado); font-size: 12px; }
+.acn-tcv :is(.acn-terc-card-veic, .acn-terc-card-pecas, .acn-terc-card-numeros, .acn-terc-card-meta) { font-size: 12px; }
+.acn-tcv :is(.acn-terc-card-veic, .acn-terc-celula-veic, .acn-terc-veic-nao-lido).nao-lido, .acn-tcv .acn-terc-veic-nao-lido { color: var(--acn-vn-ruim); }
+.acn-tcv :is(.acn-terc-card-veic, .acn-terc-celula-veic).sem-dado { color: var(--acn-vn-apagado); }
+.acn-tcv .acn-terc-card-valor { font-size: 13px; color: var(--acn-vn-tinta); }
+.acn-tcv .acn-terc-sem { color: var(--acn-vn-atencao); }
+html body .acn-tcv button.acn-vn-kc-codigo:not(#acn) { min-height: 32px; margin: -6px 0; padding: 6px 0; }
+.acn-vn .acn-terc-tipo { height: 22px; padding: 0 8px; border-radius: 6px; font-size: 12px; }
+.acn-vn .acn-terc-tipo.t8 { --h: 262; }   /* vermelho é só para alerta (R14) */
+/* a caixinha de marcar para o pagamento, com alvo de clique do tamanho de um botão */
+.acn-tcv-marcar { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; cursor: pointer; }
+.acn-tcv .acn-terc-marcar { width: 18px; height: 18px; margin: 0; accent-color: var(--acn-vn-acao); }
+
+/* a barra do pagamento dos marcados: no Quadro e na Lista fica no pé da tela, com o canto da direita livre para o 📌 e o 💬 */
+.acn-tcv .acn-terc-barra-lote { background: var(--acn-vn-folha); border: 2px solid var(--acn-vn-acao); border-radius: 10px; font-size: 14px; }
+.acn-tcv:not(.acn-vn-rola) .acn-terc-barra-lote { position: static; flex: 0 0 auto; margin: 6px 150px 10px 18px; }
+.acn-tcv .acn-terc-barra-lote-motivo { font-size: 13px; color: var(--acn-vn-ruim); }
+
+/* tabelas */
+html body .acn-vn.acn-tcv table:not(.acn-tab-cartoes) :is(td.acn-terc-celula-veic, td.acn-terc-celula-pedido) { min-width: 130px; }
+html body .acn-vn.acn-tcv [data-teste=tabela-servicos] table:not(.acn-tab-cartoes) td:nth-last-child(5) { min-width: 160px; }
+html body :is(.acn-tcv, .acn-tcv-corpo) .acn-tag:not(#acn) { font-size: 12px !important; }
+html body .acn-vn.acn-tcv .acn-rolagem table:not(.acn-tab-cartoes):not(#acn) { overflow: visible; }
+html body .acn-vn .acn-terc-linha.marcada > td:not(#acn) { background: var(--acn-vn-escolhido) !important; }
+.acn-tcv .acn-terc-ordem { font-size: 13px; color: var(--acn-vn-apagado); }
+html body .acn-vn :is(.acn-tcv, .acn-tcv-corpo) :is(.acn-fraco, .acn-ajuda):not(.acn-txt-erro, .acn-txt-atencao, .acn-txt-ok, .atencao, .erro, .ok, .acn-cep-msg, [data-acn-familia]):not(#acn), html body .acn-tcv .acn-vn-conteudo :is(.acn-fraco, .acn-ajuda):not(.acn-txt-erro, .atencao, .erro, [data-acn-familia]):not(#acn) { color: var(--acn-vn-apagado) !important; }
+.acn-vn .acn-terc-valor-final { height: 38px; }
+.acn-vn .acn-terc-inativo td { opacity: 1; }
+.acn-vn .acn-terc-inativo td:first-child strong { font-weight: 600; }
+
+/* janelas e detalhe */
+html body .modal-box.acn-vn-janela.acn-tcv-larga[data-tamanho=media]:not(#acn), html body .modal-box.acn-vn-janela.acn-terc-fech-box[data-tamanho=media]:not(#acn) { width: min(960px, calc(100vw - 40px)); max-width: none; }
+.acn-tcv-corpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; font-size: 14px; }
+.acn-tcv-corpo > * { min-width: 0; }
+.acn-vn :is(.acn-terc-dica, .acn-terc-previa) { font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-terc-previa { color: var(--acn-vn-tinta); }
+.acn-vn .acn-terc-marca { font-size: 14px; color: var(--acn-vn-tinta); }
+.acn-vn .acn-terc-marca input { width: 18px; height: 18px; margin-top: 0; accent-color: var(--acn-vn-acao); }
+.acn-vn .acn-terc-campo .acn-label { font-size: 13px; font-weight: 700; }
+html body .acn-vn .acn-terc-campo select.acn-input:not(#acn), html body .acn-vn .acn-terc-peca .acn-input:not(#acn) { height: auto; min-height: 38px; }
+.acn-vn .acn-terc-resumo { padding: 12px 14px; font-size: 14px; border-radius: 10px; background: var(--acn-vn-folha); border-color: var(--acn-vn-linha); }
+.acn-vn .acn-terc-det-grade { gap: 10px; }
+.acn-vn .acn-terc-det-item { padding: 10px 14px; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); gap: 4px; }
+.acn-vn .acn-terc-det-rot { font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--acn-vn-apagado); }
+.acn-vn :is(.acn-terc-det-val, .acn-terc-historico, .acn-terc-anexos li, .acn-terc-lote-lista) { font-size: 14px; }
+.acn-vn .acn-terc-det-desc { font-size: 15px; color: var(--acn-vn-tinta); }
+.acn-vn .acn-terc-historico li { padding: 6px 0; border-bottom-color: var(--acn-vn-linha-2); }
+.acn-vn .acn-terc-hist-quando { min-width: 132px; font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-vn :is(.acn-terc-un-lista, .acn-terc-saidas) { max-height: 300px; border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-vn :is(.acn-terc-un-lista, .acn-terc-saidas) li { border-bottom-color: var(--acn-vn-linha-2); }
+.acn-vn :is(.acn-terc-un-lista, .acn-terc-saidas) .acn-terc-marca { min-height: 28px; align-items: center; }
+.acn-vn .acn-terc-un-dup { color: var(--acn-vn-ruim); }
+.acn-vn .acn-terc-ajuste { padding: 14px; border: 2px solid var(--acn-vn-borda); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-vn .acn-terc-ajuste-rodape { justify-content: flex-start; }
+.acn-vn .acn-terc-modelo-empresa { padding: 12px 14px; border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha-2); }
+.acn-vn :is(.acn-terc-modelo-lista, .acn-terc-modelo-texto) { font-size: 14px !important; }
+.acn-vn .acn-terc-modelo-botoes { justify-content: flex-start; }
+.acn-vn .acn-terc-modelo-botoes > .acn-b-primario { order: -1; }
+.acn-vn .acn-terc-fech-sep td, .acn-vn .acn-terc-fech-conta dt { font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-terc-fech-conta > div { border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-vn .acn-terc-fech-conta > div.acn-terc-fech-ruim { border: 2px solid var(--acn-vn-ruim-borda); background: var(--acn-vn-ruim-linha); }
+.acn-vn .acn-terc-fech-ruim dd { color: var(--acn-vn-ruim); }
+
+.acn-tcv-corpo .acn-terc-det-hist { justify-items: start; }
+.acn-tcv-corpo .acn-terc-historico { width: 100%; }
+
+/* a agenda */
+.acn-tcv .acn-terc-ag-periodo { font-size: 16px; color: var(--acn-vn-tinta); }
+.acn-tcv :is(.acn-terc-ag-legenda, .acn-terc-ag-rot .acn-ajuda, .acn-terc-ag-rot .acn-txt-erro, .acn-terc-ag-mes-cab span, .acn-terc-ag-mdia-num, .acn-terc-visita) { font-size: 12px; }
+.acn-tcv .acn-terc-ag-dia { font-size: 12px; }
+.acn-tcv .acn-terc-ag-dia em { font-size: 13px; }
+.acn-tcv :is(.acn-terc-ag-legenda, .acn-terc-ag-dia, .acn-terc-ag-mes-cab span, .acn-terc-ag-vazia, .acn-terc-ag-mdia.outro .acn-terc-ag-mdia-num, .acn-terc-visita-topo em) { color: var(--acn-vn-apagado); }
+.acn-tcv :is(.acn-terc-ag-semana, .acn-terc-ag-mes) { border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-tcv .acn-terc-visita { border-color: var(--acn-vn-link); background: var(--acn-vn-escolhido); min-height: 32px; box-sizing: border-box; }
+.acn-tcv .acn-terc-visita.sit-solicitado { background: var(--acn-vn-folha); border-color: var(--acn-vn-apagado); }
+.acn-tcv .acn-terc-visita.sit-realizado { background: var(--acn-vn-bom-linha); border-color: var(--acn-vn-bom-borda); opacity: 1; }
+.acn-tcv .acn-terc-visita:is(.choque, .atrasada) { background: var(--acn-vn-ruim-linha); border-color: var(--acn-vn-ruim-borda); }
+.acn-tcv :is(.acn-terc-visita-alerta, .acn-terc-ag-rot .acn-txt-erro) { color: var(--acn-vn-ruim); }
+.acn-tcv :is(.acn-terc-ag-cel, .acn-terc-ag-mdia).choque { background: var(--acn-vn-ruim-linha); }
+
+/* o relatório */
+.acn-tcv .acn-terc-rel-mes-nome { font-size: 18px; min-width: 190px; color: var(--acn-vn-tinta); }
+.acn-tcv .acn-terc-rel { gap: 16px; }
+.acn-tcv .acn-terc-rel-sub { font-size: 13px; color: var(--acn-vn-apagado); }
+
+@media (pointer: coarse) {
+  html body .acn-vn .acn-terc-campo select.acn-input:not(#acn), html body .acn-vn .acn-terc-peca .acn-input:not(#acn) { min-height: 40px; }
+  .acn-tcv-marcar { width: 40px; height: 40px; }
+  html body .acn-tcv button.acn-vn-kc-codigo:not(#acn) { min-height: 40px; margin: -9px 0; padding: 9px 0; }
+  .acn-tcv .acn-terc-visita { min-height: 40px; }
+  html body .acn-tcv .acn-terc-data:not(#acn), html body .acn-vn .acn-terc-valor-final:not(#acn) { height: 40px; }
+}
+@media (max-width: 899.98px) { .acn-tcv:not(.acn-vn-rola) .acn-terc-barra-lote { margin-right: 18px; } }
+@media (max-width: 639.98px) {
+  .acn-tcv-topo-acoes { padding: 6px 12px; }
+  .acn-tcv.acn-vn-rola > .acn-vn-conteudo > .acn-pcp-topo { margin: 0 -14px 14px; }
+  html body .acn-tcv .acn-tcv-linha-de-baixo .acn-chips:not(#acn) { flex: 0 1 100%; min-width: 0; max-width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }   /* uma linha que rola: o quadro começa mais alto */
+  .acn-tcv-linha-de-baixo .acn-chips > * { flex: 0 0 auto; }
+  .acn-tcv .acn-vn-barra-dir { min-width: 0; max-width: 100%; }
+  html body .acn-vn.acn-tcv .acn-chips.acn-vn-visao:not(#acn) { max-width: 100%; overflow-x: auto; }
+  html body .acn-tcv .acn-pcp-topo select.acn-input:not(#acn) { flex: 1 1 40%; min-width: 0; width: 40%; max-width: none; }
+  .acn-tcv .acn-pcp-topo .acn-vn-busca { flex: 1 1 100%; }
+  .acn-tcv.acn-vn-rola:has(.acn-adp-celular) > .acn-vn-conteudo { padding: 0; }
+  .acn-tcv .acn-terc-barra-lote { bottom: 70px; }
+}

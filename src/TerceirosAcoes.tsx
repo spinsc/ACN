@@ -87,8 +87,8 @@ export function resumoDosServicos(servicos: ServicoDeTerceiro[], tipoDe: (s: Ser
 export function ModalAgendar({ servicos, statusAtual, todos, tipos, prestadores, onClose, aoGravar, aoRecarregar }: { servicos: ServicoDeTerceiro[]; statusAtual: string; todos: ServicoDeTerceiro[]; tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; onClose: () => void; aoGravar: (linhas: ServicoDeTerceiro[], antes: ServicoDeTerceiro[]) => void; aoRecarregar?: () => void }) {
   const hoje = hojeISO();
   const base = servicos[0];
-  const tipoDe = (s: Livre) => tipos.find((t: Livre) => t.id === s.tipo_id);
-  const ids = servicos.map((s: Livre) => s.id);
+  const tipoDe = (s: ServicoDeTerceiro) => tipos.find((t) => t.id === s.tipo_id);
+  const ids = servicos.map((s) => s.id);
   const reagendando = statusAtual === 'agendado';
   const prestadorDeAgora = comum(servicos, 'prestador_id');
   const [prestadorId, setPrestadorId] = useState(prestadorDeAgora);
@@ -162,9 +162,9 @@ export function ModalAgendar({ servicos, statusAtual, todos, tipos, prestadores,
 export function ModalRealizar({ servicos, statusAtual, tipos, prestadores, currentUser, onClose, aoGravar, aoRecarregar }: { servicos: ServicoDeTerceiro[]; statusAtual: string; tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; currentUser: UsuarioLogado; onClose: () => void; aoGravar: (linhas: ServicoDeTerceiro[], antes: ServicoDeTerceiro[]) => void; aoRecarregar?: () => void }) {
   const hoje = hojeISO();
   const base = servicos[0];
-  const tipoDe = (s: Livre) => tipos.find((t: Livre) => t.id === s.tipo_id);
-  const ids = servicos.map((s: Livre) => s.id);
-  const semPrestador = servicos.filter((s: Livre) => !s.prestador_id);
+  const tipoDe = (s: ServicoDeTerceiro) => tipos.find((t) => t.id === s.tipo_id);
+  const ids = servicos.map((s) => s.id);
+  const semPrestador = servicos.filter((s) => !s.prestador_id);
   const veV = veValores(currentUser);
   const [data, setData] = useState(hoje);
   const [valor, setValor] = useState('');
@@ -186,9 +186,9 @@ export function ModalRealizar({ servicos, statusAtual, tipos, prestadores, curre
     let atuais = servicos;
     if (semPrestador.length) {
       // primeiro o prestador, só nos que não tinham (o dos outros não se mexe); se o passo seguinte falhar, o prestador já escolhido fica, sem prejuízo
-      const p = await atualizarVarios(semPrestador.map((s: Livre) => s.id), { prestador_id: prestadorId }, statusAtual);
+      const p = await atualizarVarios(semPrestador.map((s) => s.id), { prestador_id: prestadorId }, statusAtual);
       if (!p.ok) { setOcupado(false); setErro(p.erro); if (p.reler) aoRecarregar?.(); return; }
-      atuais = servicos.map((s) => (p.dados!.find((x: Livre) => x.id === s.id) as ServicoDeTerceiro | undefined) || s);
+      atuais = servicos.map((s) => (p.dados!.find((x) => x.id === s.id) as ServicoDeTerceiro | undefined) || s);
     }
     const r = await realizarServicos(ids, data, v!, statusAtual, observacao);
     setOcupado(false);

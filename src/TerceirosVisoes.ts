@@ -4,7 +4,12 @@ import { COLUNAS_TERCEIROS, COLUNA_CANCELADO, cartoesDaColuna, colunaDoQuadro, e
 import type { CartaoDoQuadro, SeloDoServico, ServicoDeTerceiro, SituacaoDoServico } from './TerceirosFluxo';
 import type { GrupoVn, TomVn } from './VisualNovoRegras';
 
-export const VISOES_DOS_SERVICOS = [{ id: 'quadro', rotulo: 'Quadro' }, { id: 'agenda', rotulo: 'Agenda' }, { id: 'lista', rotulo: 'Lista' }, { id: 'tabela', rotulo: 'Tabela' }] as const;
+export const VISOES_DOS_SERVICOS = [
+  { id: 'quadro', rotulo: 'Quadro', titulo: 'Os serviços por etapa; arraste o cartão para passar de uma para outra' },
+  { id: 'agenda', rotulo: 'Agenda', titulo: 'Quem está onde em cada dia: a semana e o mês, por prestador ou por tipo' },
+  { id: 'lista', rotulo: 'Lista', titulo: 'Um serviço por vez, com tudo dele ao lado' },
+  { id: 'tabela', rotulo: 'Tabela', titulo: 'Todas as colunas, um carro por linha' },
+];
 export const ehVisaoDosServicos = (v: string): boolean => VISOES_DOS_SERVICOS.some(x => x.id === v);
 
 const CHAVE_DA_VISAO = 'acn_terceiros_visao_nova';
@@ -53,10 +58,11 @@ export const grupoDoItem = (c: CartaoDoQuadro): string => colunaDoQuadro(servico
 /** As etapas na ordem do Quadro; Pago e Cancelado começam recolhidos (não pedem ação), a não ser que a pessoa tenha filtrado só os cancelados. */
 export const gruposDaLista = (ver?: string): GrupoVn[] => [...COLUNAS_TERCEIROS, COLUNA_CANCELADO].map(c => ({ id: c.id, rotulo: c.rotulo, fechado: c.id === 'pago' || (c.id === 'cancelado' && ver !== 'cancelados') }));
 
-/** O cartão que a pessoa abriu, na lista de agora. A chave do grupo muda quando o serviço anda: vale a mesma chave e, sem ela, o cartão em que o serviço está agora. */
+/** O cartão que a pessoa abriu, na lista de agora. A chave do grupo muda quando o serviço anda: vale a mesma chave e, sem ela, o cartão em que o serviço está agora.
+ *  Se um filtro o esconde, segue valendo a última chave mostrada (`mostrada`), para o detalhe aberto não se perder. */
 export type EscolhaDaLista = { chave: string; ids: string[] };
-export function escolhaAgora(escolha: EscolhaDaLista | null, itens: CartaoDoQuadro[]): string | null {
+export function escolhaAgora(escolha: EscolhaDaLista | null, itens: CartaoDoQuadro[], mostrada: string | null = null): string | null {
   if (!escolha) return null;
   if (itens.some(c => c.chave === escolha.chave)) return escolha.chave;
-  return itens.find(c => servicosDoItem(c).some(s => escolha.ids.includes(s.id)))?.chave ?? escolha.chave;
+  return itens.find(c => servicosDoItem(c).some(s => escolha.ids.includes(s.id)))?.chave ?? mostrada ?? escolha.chave;
 }

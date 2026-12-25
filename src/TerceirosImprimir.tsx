@@ -25,13 +25,13 @@ import type { EmpresaDoContrato } from './TerceirosConfig';
  */
 export function ModalImprimir({ tipo, servicos, ordem, config, tipos, prestadores, currentUser, onClose }: { tipo?: unknown; servicos: ServicoDeTerceiro[]; ordem?: OrdemDeServico | null; config?: Livre; tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; currentUser: UsuarioLogado; onClose: () => void }) {
   const modelo = config?.config || null;
-  const ativos = useMemo(() => servicos.filter((s: Livre) => s.status !== 'cancelado'), [servicos]);
+  const ativos = useMemo(() => servicos.filter((s) => s.status !== 'cancelado'), [servicos]);
   const [empresaId, setEmpresaId] = useState(() => empresaDePartida(ativos[0]?.ligacao_rotulo, modelo?.empresas || [])?.id || '');
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const empresa = (modelo?.empresas || []).find((e: Livre) => e.id === empresaId) || null;
-  const prestadoresDosServicos = [...new Set(ativos.map((s: Livre) => s.prestador_id || ''))];
-  const prestador = ativos[0]?.prestador_id ? prestadores.find((p: Livre) => p.id === ativos[0].prestador_id) || null : null;
+  const prestadoresDosServicos = [...new Set(ativos.map((s) => s.prestador_id || ''))];
+  const prestador = ativos[0]?.prestador_id ? prestadores.find((p) => p.id === ativos[0].prestador_id) || null : null;
   const titulo = tipo === 'ordem' ? 'Imprimir a ordem de serviço' : 'Imprimir o contrato';
 
   const imprimir = () => {

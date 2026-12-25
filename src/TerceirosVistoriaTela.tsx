@@ -18,8 +18,8 @@ import type { TipoDeServico } from './TerceirosModelo';
 // ═══ LIGAR A UMA SAÍDA QUE JÁ EXISTE ═══════════════════════════════════════════════════════════════════════════════════════════════════════════════
 /** `aoGravar(linhasGravadas, servicosDeAntes)` recebe o que o banco confirmou. A lista são as saídas que ainda não voltaram (as 200 mais recentes). */
 export function ModalLigarSaida({ servicos, tipos, onClose, aoGravar, aoRecarregar }: { servicos: ServicoDeTerceiro[]; tipos: TipoDeServico[]; onClose: () => void; aoGravar: (linhas: ServicoDeTerceiro[], antes: ServicoDeTerceiro[]) => Promise<void>; aoRecarregar?: () => void }) {
-  const tipoDe = (s: Livre) => tipos.find((t: Livre) => t.id === s.tipo_id);
-  const ids = servicos.map((s: Livre) => s.id);
+  const tipoDe = (s: ServicoDeTerceiro) => tipos.find((t) => t.id === s.tipo_id);
+  const ids = servicos.map((s) => s.id);
   const [saidas, setSaidas] = useState<Livre>({ lista: [], erro: null, lendo: true });
   const [escolhida, setEscolhida] = useState('');
   const [erro, setErro] = useState('');
@@ -91,9 +91,9 @@ function porSaida(ligados: Livre[]): { id: string; base: Livre; quantos: number 
  * `aoDesligar(servicos)` pede o motivo e desliga. Cada botão recebe só os serviços que a pessoa pode mexer e que a regra aceita (cancelados e já ligados ficam de fora do que liga).
  */
 export function CaixaDaSaida({ servicos, currentUser, tipoDe, hoje, aoRegistrar, aoLigar, aoDesligar }: { servicos: ServicoDeTerceiro[]; currentUser: UsuarioLogado; tipoDe: (s: ServicoDeTerceiro) => TipoDeServico | null | undefined; hoje: string; aoRegistrar?: (servicos: ServicoDeTerceiro[]) => void; aoLigar?: (servicos: ServicoDeTerceiro[]) => void; aoDesligar?: (servicos: ServicoDeTerceiro[]) => void }) {
-  const ativos = servicos.filter((s: Livre) => s.status !== 'cancelado');
+  const ativos = servicos.filter((s) => s.status !== 'cancelado');
   if (!ativos.length) return null;
-  const ligados = ativos.filter((s: Livre) => s.vistoria_id);
+  const ligados = ativos.filter((s) => s.vistoria_id);
   const livres = servicosQueLigamSaida(ativos, currentUser, tipoDe);
   const desligaveis = servicosQueDesligamSaida(ativos, currentUser, tipoDe);
   const mesmoPrestador = new Set(livres.map((s) => s.prestador_id || '')).size <= 1;

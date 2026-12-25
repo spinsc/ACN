@@ -31,7 +31,7 @@ export function ListaDosServicos({ servicos, todos, ver, erro, marcados, aoMarca
   const grupos = useMemo(() => gruposDaLista(ver), [ver]);
   // com algo digitado no detalhe a releitura não o troca, mesmo que o cartão tenha mudado de chave (R15)
   const [fixo, setFixo] = useState<string | null>(null);
-  const agora = escolhaAgora(escolha, itens);
+  const agora = escolhaAgora(escolha, itens, fixo);
   const escolhido = agora !== null && fixo !== null && fixo !== agora && detalheTemAlteracao() ? fixo : agora;
   if (escolhido !== fixo) setFixo(escolhido);
 
