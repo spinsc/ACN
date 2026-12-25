@@ -7,6 +7,7 @@
 // depois) e na auditoria (logChange). Nada é apagado.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
+import { mdiPencilOutline } from '@mdi/js';
 import { bancoOp as supabase } from './banco';
 import { anexarValoresDaOp, CAMPOS_DE_VALOR_DA_OP } from './OpValores';
 import { logChange } from './AuditSystem';
@@ -17,6 +18,9 @@ import { ColaboradorSelect } from './ColaboradorSelect';
 import { TIPOS_SERVICO_TERCEIRO } from './TiposDeServicoDaVenda';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao } from './Interface';
+import { CartaoVn, FaixaVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-op.css';
 import { kitFechado, TRAVADOS_NO_KIT } from './MudancaDeVenda';
 import { FaixaDoKitFechado } from './MudancaDeVendaTela';
 import { depoisDaMudanca, motivoQueNaoTrocaOFluxo, type UnidadeMudada } from './MudancaDeVendaDados';
@@ -111,6 +115,19 @@ export const CAMPOS_OPL: Campo[] = [
   { grupo: 'Textos', campo: 'observacoes_atencao', rotulo: 'Observações de atenção', tipo: 'textarea' },
 ];
 const GRUPOS = [...new Set(CAMPOS_OPL.map(c => c.grupo))];
+/** O rótulo na tela, sem a figurinha da frente. O texto de `rotulo` não muda: a pergunta do lote (CrmTab) lê o mesmo campo. */
+const semFigura = (rotulo: string) => rotulo.replace(/^[^\p{L}\p{N}]+/u, '');
+
+/** Um campo da edição: o nome, a marca de "alterado", o campo e a dica. */
+function CampoDaEdicao({ rotulo, mudou, cheio, dica, semRotulo, children }: { rotulo: string; mudou: boolean; cheio?: boolean; dica?: string; semRotulo?: boolean; children: React.ReactNode }) {
+  return (
+    <div className={cheio ? 'acn-oe-cheio' : undefined}>
+      {!semRotulo && <label className="acn-oe-rot" data-mudou={mudou ? '' : undefined}>{semFigura(rotulo)}{mudou && <em>alterado</em>}</label>}
+      {children}
+      {dica && <div className="acn-oe-dica">{dica}</div>}
+    </div>
+  );
+}
 
 // valor do banco → texto do formulário
 const paraForm = (c: Campo, v: unknown) => {
@@ -145,18 +162,18 @@ function Entrada({ c, valor, onChange, onVeiculo, onCep, currentUser }: { c: Cam
   if (c.tipo === 'select') {
     const ops = c.opcoes || [];
     return (
-      <select value={valor} onChange={e => onChange(e.target.value)} className="acn-oe-campo" aria-label={c.rotulo}>
+      <select value={valor} onChange={e => onChange(e.target.value)} className="acn-input acn-oe-campo" aria-label={semFigura(c.rotulo)}>
         {ops.map(o => <option key={o} value={o}>{o || '—'}</option>)}
         {valor && !ops.includes(valor) && <option value={valor}>{valor}</option>}
       </select>
     );
   }
-  if (c.tipo === 'textarea') return <textarea value={valor} onChange={e => onChange(e.target.value)} rows={3} className="acn-oe-campo" aria-label={c.rotulo} />;
-  if (c.tipo === 'dias') return <input type="text" inputMode="numeric" autoComplete="off" maxLength={4} placeholder="Ex.: 30" value={valor} onChange={e => onChange(somenteDigitos(e.target.value))} className="acn-oe-campo" aria-label={c.rotulo} />;
-  if (c.tipo === 'moeda') return <CampoMoeda value={valor} onChange={reais => onChange(reais)} className="acn-input acn-oe-campo" aria-label={c.rotulo} />;
+  if (c.tipo === 'textarea') return <textarea value={valor} onChange={e => onChange(e.target.value)} rows={3} className="acn-input acn-oe-campo" aria-label={semFigura(c.rotulo)} />;
+  if (c.tipo === 'dias') return <input type="text" inputMode="numeric" autoComplete="off" maxLength={4} placeholder="Ex.: 30" value={valor} onChange={e => onChange(somenteDigitos(e.target.value))} className="acn-input acn-oe-campo" aria-label={semFigura(c.rotulo)} />;
+  if (c.tipo === 'moeda') return <CampoMoeda value={valor} onChange={reais => onChange(reais)} className="acn-input acn-oe-campo" aria-label={semFigura(c.rotulo)} />;
   return (
     <input type={c.tipo === 'data' ? 'date' : c.tipo === 'numero' ? 'number' : 'text'} inputMode={(c.tipo as string) === 'moeda' ? 'decimal' : undefined}
-      value={valor} onChange={e => onChange(e.target.value)} className="acn-oe-campo" aria-label={c.rotulo} />
+      value={valor} onChange={e => onChange(e.target.value)} className="acn-input acn-oe-campo" aria-label={semFigura(c.rotulo)} />
   );
 }
 
@@ -277,49 +294,34 @@ export function ModalEditarOpl({ opl, currentUser, onClose, onSalvo }: { opl: Op
     }
   };
   return (
-    <div className="modal-overlay acn-oe-overlay">
-      <div className="modal-box acn-oe-janela">
-        <div className="modal-title">✏️ Editar OP {opl.opl}</div>
-        <div className="acn-oe-intro">
-          Edição completa (Admin/Gerente). O status muda a fase da OP sem passar pelos botões do fluxo: use com cuidado.
-          Cada campo alterado fica no histórico da OP com o valor anterior.
-        </div>
-        <SeletorEscopo opl={opl?.opl} tamanho={tamanhoDoLote} valor={escopo} onChange={setEscopo} texto="Valores em R$ são por carro e ficam iguais em todas." />
-        <div className="acn-oe-corpo">
-          {GRUPOS.map(g => (
-            <div key={g} className="acn-oe-grupo">
-              <div className="acn-oe-grupo-titulo">{g}</div>
-              <div className="acn-oe-grade">
-                {CAMPOS_OPL.filter(c => c.grupo === g).map(c => {
-                  const mudou = alterados.includes(c);
-                  return (
-                    <div key={c.campo} className={c.tipo === 'textarea' ? 'acn-oe-cheio' : undefined}>
-                      <label className="acn-oe-rot" data-mudou={mudou ? '' : undefined}>
-                        {c.rotulo}{mudou ? ' • alterado' : ''}
-                      </label>
-                      <Entrada c={c} valor={form[c.campo]} onChange={v => setForm(f => ({ ...f, [c.campo]: v }))} currentUser={currentUser}
-                        onCep={(r) => { if (r.status === 'ok') setForm(f => ({ ...f, destino_cidade: r.cidade, destino_uf: r.uf })); }}
-                        onVeiculo={p => setForm(f => ({ ...f, veiculo_id: p.veiculo_id, ...(p.modelo !== undefined ? { modelo: p.modelo } : {}) }))} />
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-        <div className="acn-oe-rodape">
-          <label className="acn-label">Motivo da alteração * {alterados.length ? `(${alterados.length} campo${alterados.length > 1 ? 's' : ''} alterado${alterados.length > 1 ? 's' : ''})` : ''}</label>
-          <input className="acn-input acn-oe-motivo" value={motivo} onChange={e => setMotivo(e.target.value)}
-            placeholder="Ex.: correção do prazo combinado com o cliente" aria-label="Motivo da alteração" />
-          <div className="acn-oe-acoes">
-            <Botao variante="primario" pequeno className="acn-oe-salvar" disabled={salvando} onClick={salvar}>
-              {salvando ? 'Salvando...' : 'Salvar alterações'}
-            </Botao>
-            <Botao pequeno disabled={salvando} onClick={onClose}>Cancelar</Botao>
+    <JanelaVn classeFundo="acn-oe-overlay" className="acn-jop-form acn-oe-vn" nome={`Editar OP ${opl.opl}`} titulo={`Editar OP ${opl.opl}`} onFechar={salvando ? undefined : onClose}
+      sub="Edição completa (Admin/Gerente). O status muda a fase da OP sem passar pelos botões do fluxo: use com cuidado. Cada campo alterado fica no histórico da OP com o valor anterior."
+      rodape={
+        <div className="acn-oe-pe">
+          <div className="acn-oe-pe-motivo">
+            <label className="acn-label">Motivo da alteração * {alterados.length ? `(${alterados.length} campo${alterados.length > 1 ? 's' : ''} alterado${alterados.length > 1 ? 's' : ''})` : ''}</label>
+            <input className="acn-input" value={motivo} onChange={e => setMotivo(e.target.value)}
+              placeholder="Ex.: correção do prazo combinado com o cliente" aria-label="Motivo da alteração" />
           </div>
+          <Botao variante="primario" disabled={salvando} onClick={salvar}>{salvando ? 'Salvando...' : 'Salvar alterações'}</Botao>
+          <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
         </div>
-      </div>
-    </div>
+      }>
+      <SeletorEscopo opl={opl?.opl} tamanho={tamanhoDoLote} valor={escopo} onChange={setEscopo} texto="Valores em R$ são por carro e ficam iguais em todas." />
+      {GRUPOS.map(g => (
+        <CartaoVn key={g} titulo={g}>
+          <div className="acn-oe-grade">
+            {CAMPOS_OPL.filter(c => c.grupo === g).map(c => (
+              <CampoDaEdicao key={c.campo} rotulo={c.rotulo} mudou={alterados.includes(c)} cheio={c.tipo === 'textarea'}>
+                <Entrada c={c} valor={form[c.campo]} onChange={v => setForm(f => ({ ...f, [c.campo]: v }))} currentUser={currentUser}
+                  onCep={(r) => { if (r.status === 'ok') setForm(f => ({ ...f, destino_cidade: r.cidade, destino_uf: r.uf })); }}
+                  onVeiculo={p => setForm(f => ({ ...f, veiculo_id: p.veiculo_id, ...(p.modelo !== undefined ? { modelo: p.modelo } : {}) }))} />
+              </CampoDaEdicao>
+            ))}
+          </div>
+        </CartaoVn>
+      ))}
+    </JanelaVn>
   );
 }
 
@@ -367,40 +369,37 @@ export function ModalEditarOplLote({ ops, currentUser, onClose, onSalvo }: { ops
   };
   const iguais = ops.filter((o) => String(o[c.campo] ?? '').slice(0, c.tipo === 'data' ? 10 : undefined) === String(paraBanco(c, valor) ?? '')).length;
   return (
-    <div className="modal-overlay acn-oe-overlay">
-      <div className="modal-box acn-oe-janela-lote">
-        <div className="modal-title">✏️ Editar {ops.length} OPs de uma vez</div>
-        <div className="acn-oe-intro lote">
-          {ops.map((o) => o.opl).join(' · ')}
-        </div>
+    <JanelaVn classeFundo="acn-oe-overlay" tamanho="media" className="acn-jop-form acn-oe-vn" nome={`Editar ${ops.length} OPs de uma vez`} titulo={`Editar ${ops.length} OPs de uma vez`} onFechar={salvando ? undefined : onClose}
+      rodape={<>
+        <Botao variante="primario" disabled={salvando} onClick={salvar}>
+          {salvando ? 'Aplicando...' : `Aplicar em ${ops.length - iguais} OP${ops.length - iguais === 1 ? '' : 's'}`}
+        </Botao>
+        <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-oe-ops" tabIndex={0} role="group" aria-label="OPs que serão alteradas">{ops.map((o) => o.opl).join(' · ')}</div>
+      <div>
         <label className="acn-label">Campo</label>
-        <select className="acn-input acn-oe-campo-lote" value={campo} onChange={e => setCampo(e.target.value)} aria-label="Campo a alterar">
+        <select className="acn-input" value={campo} onChange={e => setCampo(e.target.value)} aria-label="Campo a alterar">
           {GRUPOS.map(g => (
             <optgroup key={g} label={g}>
               {CAMPOS_OPL.filter(x => x.grupo === g).map(x => <option key={x.campo} value={x.campo}>{x.rotulo}</option>)}
             </optgroup>
           ))}
         </select>
-        <label className="acn-label">Novo valor</label>
-        <div className="acn-oe-entrada-lote">
-          <Entrada c={c} valor={valor} onChange={setValor} currentUser={currentUser}
-            onVeiculo={p => { setValor(p.veiculo_id); setModeloDaFicha(p.modelo); }} />
-        </div>
-        <div className="acn-oe-intro">
-          {iguais ? `${iguais} de ${ops.length} já estão com este valor e não mudam.` : `Muda nas ${ops.length} OPs.`}
-          {c.campo === 'status_geral' && ' Mudar o status tira as OPs da fase atual sem passar pelo fluxo.'}
-        </div>
-        <label className="acn-label">Motivo da alteração *</label>
-        <input className="acn-input acn-oe-motivo lote" value={motivo} onChange={e => setMotivo(e.target.value)}
-          placeholder="Ex.: cliente adiou a entrega de todo o lote" aria-label="Motivo da alteração em lote" />
-        <div className="acn-oe-acoes">
-          <Botao variante="primario" pequeno className="acn-oe-salvar" disabled={salvando} onClick={salvar}>
-            {salvando ? 'Aplicando...' : `Aplicar em ${ops.length - iguais} OP${ops.length - iguais === 1 ? '' : 's'}`}
-          </Botao>
-          <Botao pequeno disabled={salvando} onClick={onClose}>Cancelar</Botao>
-        </div>
       </div>
-    </div>
+      <div>
+        <label className="acn-label">Novo valor</label>
+        <Entrada c={c} valor={valor} onChange={setValor} currentUser={currentUser}
+          onVeiculo={p => { setValor(p.veiculo_id); setModeloDaFicha(p.modelo); }} />
+        <div className="acn-ajuda">{iguais ? `${iguais} de ${ops.length} já estão com este valor e não mudam.` : `Muda nas ${ops.length} OPs.`}</div>
+      </div>
+      {c.campo === 'status_geral' && <FaixaVn tom="atencao">Mudar o status tira as OPs da fase atual sem passar pelo fluxo.</FaixaVn>}
+      <div>
+        <label className="acn-label">Motivo da alteração *</label>
+        <input className="acn-input" value={motivo} onChange={e => setMotivo(e.target.value)}
+          placeholder="Ex.: cliente adiou a entrega de todo o lote" aria-label="Motivo da alteração em lote" />
+      </div>
+    </JanelaVn>
   );
 }
 
@@ -450,7 +449,7 @@ export const CAMPOS_OPL_COMERCIAL: CampoCom[] = [
     opcoes: [{ valor: '', label: 'A mesma empresa da OP' }, ...OPCOES_DE_EMPRESA.map(o => ({ valor: o.valor, label: o.rotulo }))] },
   { grupo: 'Identificação', campo: 'quantidade', rotulo: 'Quantidade', tipo: 'numero', dica: 'aumentar oferece desmembrar em unidades /02../NN' },
   { grupo: 'Identificação', campo: 'origem_venda', rotulo: 'Origem da venda', tipo: 'select',
-    opcoes: [{ valor: '', label: '— informar —' }, ...ORIGENS.map(o => ({ valor: o.valor, label: `${o.emoji} ${o.label}` }))] },
+    opcoes: [{ valor: '', label: '— informar —' }, ...ORIGENS.map(o => ({ valor: o.valor, label: o.label }))] },
   { grupo: 'Identificação', campo: 'canal_venda', rotulo: 'Canal de venda', tipo: 'texto' },
   { grupo: 'Identificação', campo: 'vendedor', rotulo: 'Vendedor', tipo: 'texto' },
   { grupo: 'Identificação', campo: 'edital', rotulo: 'Edital', tipo: 'texto' },
@@ -563,7 +562,7 @@ function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo 
     return (
       <label className="acn-oe-bool">
         <input type="checkbox" checked={!!valor} onChange={e => onChange(e.target.checked)} />
-        {c.rotulo}
+        {semFigura(c.rotulo)}
       </label>
     );
   }
@@ -587,7 +586,7 @@ function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo 
   }
   if (c.tipo === 'centro') {
     return (
-      <select value={txt} onChange={e => onChange(e.target.value)} className="acn-oe-campo" aria-label={c.rotulo}>
+      <select value={txt} onChange={e => onChange(e.target.value)} className="acn-input acn-oe-campo" aria-label={semFigura(c.rotulo)}>
         <option value="">— Não definido —</option>
         {(centrosCusto || []).map((x) => <option key={x.codigo} value={x.codigo}>{x.codigo} — {x.nome}</option>)}
         {txt && !(centrosCusto || []).some((x) => x.codigo === txt) && <option value={txt}>{txt}</option>}
@@ -601,7 +600,7 @@ function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo 
       : (c.opcoes || []);
     const conhecido = ops.some((o) => o.valor === txt);
     return (
-      <select value={txt} onChange={e => onChange(e.target.value)} className="acn-oe-campo" aria-label={c.rotulo}>
+      <select value={txt} onChange={e => onChange(e.target.value)} className="acn-input acn-oe-campo" aria-label={semFigura(c.rotulo)}>
         {ops.map((o) => <option key={o.valor} value={o.valor}>{o.label}</option>)}
         {/* valor antigo que saiu da lista continua visível, para não sumir sozinho */}
         {txt && !conhecido && <option value={txt}>{txt} (descontinuado)</option>}
@@ -610,25 +609,25 @@ function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo 
   }
   if (c.tipo === 'textarea') {
     return <textarea value={txt} onChange={e => onChange(e.target.value)} rows={3}
-      className="acn-oe-campo" placeholder={c.dica} aria-label={c.rotulo} />;
+      className="acn-input acn-oe-campo" placeholder={c.dica} aria-label={semFigura(c.rotulo)} />;
   }
   if (c.tipo === 'data') {
-    return <input type="date" value={txt.slice(0, 10)} onChange={e => onChange(e.target.value)} className="acn-oe-campo" aria-label={c.rotulo} />;
+    return <input type="date" value={txt.slice(0, 10)} onChange={e => onChange(e.target.value)} className="acn-input acn-oe-campo" aria-label={semFigura(c.rotulo)} />;
   }
   if (c.tipo === 'dias') {
     return <input type="text" inputMode="numeric" autoComplete="off" maxLength={4} placeholder="Ex.: 30" value={txt}
-      onChange={e => onChange(somenteDigitos(e.target.value))} className="acn-oe-campo" aria-label={c.rotulo} />;
+      onChange={e => onChange(somenteDigitos(e.target.value))} className="acn-input acn-oe-campo" aria-label={semFigura(c.rotulo)} />;
   }
   if (c.tipo === 'numero') {
-    return <input type="number" min={1} value={txt} onChange={e => onChange(e.target.value)} className="acn-oe-campo" aria-label={c.rotulo} />;
+    return <input type="number" min={1} value={txt} onChange={e => onChange(e.target.value)} className="acn-input acn-oe-campo" aria-label={semFigura(c.rotulo)} />;
   }
   if (c.tipo === 'moeda') {
-    return <CampoMoeda value={txt} onChange={reais => onChange(reais)} className="acn-input acn-oe-campo" aria-label={c.rotulo} />;
+    return <CampoMoeda value={txt} onChange={reais => onChange(reais)} className="acn-input acn-oe-campo" aria-label={semFigura(c.rotulo)} />;
   }
   // 03/12/2026 (pedido do usuário): o modelo do carro não se digita mais; ele vem do veículo do catálogo (campo acima) e aqui só se lê
-  if (somenteLeitura) return <input type="text" value={txt} readOnly className="acn-oe-campo" aria-label={c.rotulo} placeholder="vem do veículo do catálogo" title="Preenchido pelo veículo do catálogo" />;
-  return <input type="text" value={txt} onChange={e => onChange(e.target.value)} className="acn-oe-campo"
-    placeholder={c.dica} aria-label={c.rotulo} />;
+  if (somenteLeitura) return <input type="text" value={txt} readOnly className="acn-input acn-oe-campo" aria-label={semFigura(c.rotulo)} placeholder="vem do veículo do catálogo" title="Preenchido pelo veículo do catálogo" />;
+  return <input type="text" value={txt} onChange={e => onChange(e.target.value)} className="acn-input acn-oe-campo"
+    placeholder={c.dica} aria-label={semFigura(c.rotulo)} />;
 }
 
 export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCusto = [], tiposProjeto = [],
@@ -660,76 +659,54 @@ export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCust
   const qtdAlterados = CAMPOS_OPL_COMERCIAL.filter(c => visivel(c) && mudou(c)).length;
 
   return (
-    <div className="modal-overlay acn-oe-overlay com">
-      <div className="modal-box acn-oe-janela larga">
-        <div className="modal-title acn-oe-titulo">
-          ✏️ Editar OP {opl?.opl}
-          {onAlterarNumero && (
-            <Botao pequeno onClick={onAlterarNumero}
-              title="Alterar o número desta OP (só administradores e gerentes)">
-              ✏️ Alterar nº
-            </Botao>
-          )}
-          <span className="acn-oe-titulo-sub">
-            {opl?.cliente_nome || '—'} · {opl?.status_geral || 'sem status'}
-          </span>
-        </div>
-        <div className="acn-oe-intro">
-          A fase da OP não se muda por aqui: ela anda pelos botões do fluxo de cada setor.
-          {!podeVerValores && ' Os valores estão ocultos para o seu acesso.'}
-        </div>
-
-        <SeletorEscopo opl={opl?.opl} tamanho={tamanhoDoLote} valor={form?.__escopo === 'lote' ? 'lote' : 'unidade'} onChange={v => onCampo('__escopo', v)}
-          texto="Valores em R$ são por carro e ficam iguais em todas." />
-
-        {/* 03/12/2026 (pedido do usuário): o Comercial responde as perguntas sobre o carro aqui, antes de a OP ir ao PCP */}
-        {opl && <PerguntasDaOpComercial opl={opl} veiculoDoFormulario={form?.veiculo_id ? String(form.veiculo_id) : null} currentUser={currentUser} />}
-        {travado && <FaixaDoKitFechado op={opl!} currentUser={currentUser} oQue="veículo, modelo, fluxo, quantidade, tipo de projeto e CIF/FOB" />}
-
-        <div className="acn-oe-corpo">
-          {GRUPOS_COM.map(g => {
-            const campos = CAMPOS_OPL_COMERCIAL.filter(c => c.grupo === g && visivel(c));
-            if (!campos.length) return null;
-            return (
-              <div key={g} className="acn-oe-grupo com">
-                <div className="acn-oe-grupo-titulo">{g}</div>
-                <div className="acn-oe-grade">
-                  {campos.map(c => (
-                    <div key={c.campo} className={(c.cheio || c.tipo === 'textarea') ? 'acn-oe-cheio' : undefined}>
-                      {c.tipo !== 'bool' && (
-                        <label className="acn-oe-rot" data-mudou={mudou(c) ? '' : undefined}>
-                          {c.rotulo}{mudou(c) ? ' • alterado' : ''}
-                        </label>
-                      )}
-                      <fieldset className="acn-oe-trava" disabled={travado && TRAVADOS_NO_KIT.includes(c.campo)} title={travado && TRAVADOS_NO_KIT.includes(c.campo) ? 'Kit fechado: só muda por pedido' : undefined}>
-                        <EntradaCom c={c} valor={form?.[c.campo]} centrosCusto={centrosCusto} tiposProjeto={tiposProjeto}
-                          currentUser={currentUser} somenteLeitura={c.campo === 'modelo' && String(form?.tipo_projeto || opl?.tipo_projeto || '') !== 'Reboque'}
-                          onVeiculo={(p) => { onCampo('veiculo_id', p.veiculo_id); if (p.modelo !== undefined) onCampo('modelo', p.modelo); }}
-                          onCep={(r) => { if (r.status === 'ok') { onCampo('destino_cidade', r.cidade); onCampo('destino_uf', r.uf); } }}
-                          onChange={(v) => onCampo(c.campo, v)} />
-                      </fieldset>
-                      {c.dica && c.tipo !== 'texto' && c.tipo !== 'textarea' && (
-                        <div className="acn-oe-dica">{c.dica}</div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </div>
-
-        <div className="acn-oe-rodape com">
+    <JanelaVn classeFundo="acn-oe-overlay com" className="acn-jop-form acn-oe-vn" nome={`Editar OP ${opl?.opl}`} titulo={`Editar OP ${opl?.opl}`} onFechar={salvando ? undefined : onCancelar}
+      sub={`${opl?.cliente_nome || '—'} · ${opl?.status_geral || 'sem status'}`}
+      acoes={onAlterarNumero && (
+        <Botao pequeno icone={mdiPencilOutline} onClick={onAlterarNumero} title="Alterar o número desta OP (só administradores e gerentes)">Alterar nº</Botao>
+      )}
+      rodape={
+        <div className="acn-oe-pe acn-oe-rodape com">
+          <Botao variante="primario" disabled={salvando} onClick={onSalvar}>{salvando ? 'Salvando...' : 'Salvar alterações'}</Botao>
+          <Botao disabled={salvando} onClick={onCancelar}>Cancelar</Botao>
           <span className="acn-oe-contagem" data-mudou={qtdAlterados ? '' : undefined}>
             {qtdAlterados ? `${qtdAlterados} campo${qtdAlterados > 1 ? 's' : ''} alterado${qtdAlterados > 1 ? 's' : ''}` : 'Nada alterado ainda'}
           </span>
-          <div className="acn-oe-espaco" />
-          <Botao pequeno disabled={salvando} onClick={onCancelar}>Cancelar</Botao>
-          <Botao variante="primario" pequeno disabled={salvando} onClick={onSalvar}>
-            {salvando ? 'Salvando...' : '💾 Salvar alterações'}
-          </Botao>
         </div>
-      </div>
-    </div>
+      }>
+      <p className="acn-ajuda">
+        A fase da OP não se muda por aqui: ela anda pelos botões do fluxo de cada setor.
+        {!podeVerValores && ' Os valores estão ocultos para o seu acesso.'}
+      </p>
+
+      <SeletorEscopo opl={opl?.opl} tamanho={tamanhoDoLote} valor={form?.__escopo === 'lote' ? 'lote' : 'unidade'} onChange={v => onCampo('__escopo', v)}
+        texto="Valores em R$ são por carro e ficam iguais em todas." />
+
+      {/* 03/12/2026 (pedido do usuário): o Comercial responde as perguntas sobre o carro aqui, antes de a OP ir ao PCP */}
+      {opl && <PerguntasDaOpComercial opl={opl} veiculoDoFormulario={form?.veiculo_id ? String(form.veiculo_id) : null} currentUser={currentUser} />}
+      {travado && <FaixaDoKitFechado op={opl!} currentUser={currentUser} oQue="veículo, modelo, fluxo, quantidade, tipo de projeto e CIF/FOB" />}
+
+      {GRUPOS_COM.map(g => {
+        const campos = CAMPOS_OPL_COMERCIAL.filter(c => c.grupo === g && visivel(c));
+        if (!campos.length) return null;
+        return (
+          <CartaoVn key={g} titulo={g}>
+            <div className="acn-oe-grade">
+              {campos.map(c => (
+                <CampoDaEdicao key={c.campo} rotulo={c.rotulo} mudou={mudou(c)} cheio={c.cheio || c.tipo === 'textarea'} semRotulo={c.tipo === 'bool'}
+                  dica={c.dica && c.tipo !== 'texto' && c.tipo !== 'textarea' ? c.dica : undefined}>
+                  <fieldset className="acn-oe-trava" disabled={travado && TRAVADOS_NO_KIT.includes(c.campo)} title={travado && TRAVADOS_NO_KIT.includes(c.campo) ? 'Kit fechado: só muda por pedido' : undefined}>
+                    <EntradaCom c={c} valor={form?.[c.campo]} centrosCusto={centrosCusto} tiposProjeto={tiposProjeto}
+                      currentUser={currentUser} somenteLeitura={c.campo === 'modelo' && String(form?.tipo_projeto || opl?.tipo_projeto || '') !== 'Reboque'}
+                      onVeiculo={(p) => { onCampo('veiculo_id', p.veiculo_id); if (p.modelo !== undefined) onCampo('modelo', p.modelo); }}
+                      onCep={(r) => { if (r.status === 'ok') { onCampo('destino_cidade', r.cidade); onCampo('destino_uf', r.uf); } }}
+                      onChange={(v) => onCampo(c.campo, v)} />
+                  </fieldset>
+                </CampoDaEdicao>
+              ))}
+            </div>
+          </CartaoVn>
+        );
+      })}
+    </JanelaVn>
   );
 }

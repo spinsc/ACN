@@ -21,3 +21,17 @@ export async function lerPaginado<T = Livre>(montar: () => { range: (de: number,
   }
   return saida;
 }
+
+/**
+ * `.in(coluna, ids)` com muitos ids: um pedido por bloco (o endereço da consulta não estoura) e cada bloco lido até o fim (o banco corta em 1.000 linhas).
+ * A consulta precisa de uma ordem estável. Se um bloco falhar, nada é devolvido.
+ */
+export async function lerPorIds<T>(ids: readonly string[], montar: (bloco: string[]) => { range: (de: number, ate: number) => PromiseLike<{ data: T[] | null; error: unknown }> }, tamanho = 100): Promise<{ data: T[] | null; error: { message: string } | null }> {
+  const saida: T[] = [];
+  for (let i = 0; i < ids.length; i += tamanho) {
+    const r = await lerTudo<T>(() => montar(ids.slice(i, i + tamanho)));
+    if (r.error) return { data: null, error: r.error };
+    saida.push(...(r.data || []));
+  }
+  return { data: saida, error: null };
+}

@@ -84,7 +84,7 @@ const RAIZ = path.join(__dirname, '..', '..');
   confere('código: src/TonsVisuais.ts não existe mais', !fs.existsSync(path.join(RAIZ, 'src', 'TonsVisuais.ts')));
   confere('código: o design.css não tem mais regra de data-acn-tom, -grupo, -ativa, -numero nem -borda', !/data-acn-(tom|grupo|ativa|numero|borda)\b/.test(css));
   confere('código: o design.css mantém as famílias de cor do guia, as pílulas e o esqueleto', /\[data-acn-familia=ok\]/.test(css) && /\.acn-pilulas \{/.test(css) && /\[data-acn-carregando\]::before/.test(css));
-  confere('código: o cabeçalho de quadro tem classe própria (acn-cab-ponto) e a cor só vai na variável', /sec-hdr\.acn-cab-ponto::before/.test(css) && /className="sec-hdr acn-cab-ponto" style=\{\{ \['--acn-cab-cor' as string\]/.test(shared) && !/data-acn-cab\b/.test(css));
+  confere('código: o cabeçalho de quadro tem classe própria (acn-cab-ponto) e a cor só vai na variável', /sec-hdr\.acn-cab-ponto::before/.test(css) && /className="acn-dse-cab" style=\{\{ \['--acn-cab-cor' as string\]/.test(shared) && !/data-acn-cab\b/.test(css));
   confere('código: o main.tsx liga o esqueleto e não liga mais o TonsVisuais', /iniciarEsqueletoDeCarregamento\(\);/.test(main) && !/iniciarTonsVisuais/.test(main));
   confere('código: o ContrasteEscuro não observa mais as marcas antigas', !/data-acn-(tom|ativa|cab|numero)'/.test(contraste));
   confere('código: o esqueleto só olha texto (observa lista de filhos e texto, não atributo)', /childList: true, subtree: true, characterData: true/.test(esq) && !/attributes: true/.test(esq));

@@ -7,10 +7,12 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { mdiSwapHorizontal } from '@mdi/js';
-import Icone from './Icone';
 import { bancoGeral as supabase } from './banco';
 import { anexarValoresDasOps, anexarValoresDaOp } from './OpValores';
-import { Botao, Faixa } from './Interface';
+import { Botao } from './Interface';
+import { FaixaVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-op.css';
 import { mostrarAviso } from './Feedback';
 import { fluxoLabel, soEnvio } from './FluxoEntrega';
 import { fluxoDaOp, resumoDosFluxosDoLote, destinoVazio } from './FluxoMisto';
@@ -98,21 +100,20 @@ export default function TrocarFluxoModal({ op, currentUser, onClose, onTrocada }
   };
 
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro" role="dialog" aria-label="Trocar o fluxo da unidade" data-teste="trocar-fluxo">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiSwapHorizontal} size={16} /> Trocar o fluxo da unidade {op?.opl}</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn nome="Trocar o fluxo da unidade" teste="trocar-fluxo" titulo={`Trocar o fluxo da unidade ${op?.opl}`} tamanho="media" className="acn-jop-form" onFechar={salvando ? undefined : onClose}
+      rodape={<>
+        <Botao variante="primario" icone={mdiSwapHorizontal} disabled={!pronto} onClick={trocar}>{salvando ? 'Trocando...' : 'Trocar o fluxo'}</Botao>
+        <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
           {!carga.pronto && <div className="acn-ajuda">Conferindo a OP e o lote...</div>}
-          {carga.pronto && carga.erro && <Faixa tom="erro">{carga.erro}</Faixa>}
+          {carga.pronto && carga.erro && <FaixaVn tom="ruim">{carga.erro}</FaixaVn>}
           {o && (
             <>
-              <div className="acn-ajuda" data-teste="situacao-da-unidade">
+              <div className="acn-jop-hoje" data-teste="situacao-da-unidade">
                 Hoje: <strong>{fluxoLabel(atual || null)}</strong> · etapa "{o.status_geral}" · {o.cliente_nome || '—'}
                 {lote && lote.misto ? ` · lote: ${lote.texto}` : ''}
               </div>
-              {!bloqueio.pode && <Faixa tom="erro">{bloqueio.motivo}</Faixa>}
+              {!bloqueio.pode && <FaixaVn tom="ruim">{bloqueio.motivo}</FaixaVn>}
 
               {bloqueio.pode && (
                 <>
@@ -120,7 +121,7 @@ export default function TrocarFluxoModal({ op, currentUser, onClose, onTrocada }
                     onChange={p => { if ('fluxo' in p) escolherFluxo(p.fluxo); else if (p.destino) setDestino(p.destino); }} />
 
                   {volta && (
-                    <div className="form-group" data-teste="mao-de-obra-da-volta">
+                    <div data-teste="mao-de-obra-da-volta">
                       <label className="acn-label" htmlFor="tf-mo">Mão de obra desta unidade (R$)</label>
                       <CampoMoeda id="tf-mo" className="acn-input" placeholder="0,00" value={moTexto} onChange={reais => setMoTexto(reais)} />
                       <div className={moInvalida ? 'acn-txt-erro' : 'acn-ajuda'}>
@@ -129,38 +130,32 @@ export default function TrocarFluxoModal({ op, currentUser, onClose, onTrocada }
                     </div>
                   )}
 
-                  {erroVeiculo && <Faixa tom="erro">{erroVeiculo}</Faixa>}
+                  {erroVeiculo && <FaixaVn tom="ruim">{erroVeiculo}</FaixaVn>}
                   {plano && plano.erro && <div className="acn-txt-atencao" data-teste="falta-na-troca">{plano.erro}</div>}
 
                   {plano && !plano.erro && plano.perde.length > 0 && (
-                    <Faixa tom="atencao">
+                    <FaixaVn tom="atencao">
                       <div data-teste="o-que-fica-em-branco">
                         <strong>Vai ficar em branco nesta unidade</strong> (o valor de antes fica no histórico da OP e na auditoria):
                         {plano.perde.map((p, i) => <div key={i}>• {p.texto}</div>)}
                         {plano.moQueSai > 0 && <div><strong>A mão de obra de {moeda(plano.moQueSai)} sai com a unidade: o total do lote cai em {moeda(plano.moQueSai)}.</strong></div>}
                       </div>
-                    </Faixa>
+                    </FaixaVn>
                   )}
                   {plano && !plano.erro && plano.avisos.length > 0 && (
-                    <Faixa tom="info"><div data-teste="avisos-da-troca">{plano.avisos.map((a, i) => <div key={i}>• {a}</div>)}</div></Faixa>
+                    <FaixaVn tom="info"><div data-teste="avisos-da-troca">{plano.avisos.map((a, i) => <div key={i}>• {a}</div>)}</div></FaixaVn>
                   )}
 
-                  <div className="form-group">
+                  <div>
                     <label className="acn-label" htmlFor="tf-motivo">Motivo da troca *</label>
                     <textarea id="tf-motivo" className="acn-input" rows={3} value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Por que esta unidade muda de fluxo?" />
                     <div className="acn-ajuda">Vai para o histórico da OP e para o aviso de quem acompanha: quem abriu a OP, quem vendeu, a Engenharia e os administradores recebem na caixa de Menções.</div>
                   </div>
-                  {erro && <Faixa tom="erro">{erro}</Faixa>}
+                  {erro && <FaixaVn tom="ruim">{erro}</FaixaVn>}
                 </>
               )}
             </>
           )}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
-          <Botao variante="primario" icone={mdiSwapHorizontal} disabled={!pronto} onClick={trocar}>{salvando ? 'Trocando...' : 'Trocar o fluxo'}</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

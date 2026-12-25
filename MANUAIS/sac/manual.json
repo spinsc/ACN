@@ -6,6 +6,7 @@
   "ordem": 1,
   "atualizadoEm": "2026-12-25",
   "mudancas": [
+    { "data": "2026-12-25", "texto": "A janela Acompanhamentos da OS está no visual novo: o campo para escrever fica em cima e as notas embaixo, a mais nova primeiro. Os botões são os mesmos." },
     { "data": "2026-12-25", "texto": "A Agenda do alto da tela está no visual novo: os mesmos filtros e botões, com o que vence em 15 minutos em vermelho e o que vence em 24 horas em amarelo. O filtro Todos (de quem) passou a se chamar De todos. Sem foto nova." },
     { "data": "2026-12-24", "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor) e com as janelas de hoje, como o resumo da OS." },
     { "data": "2026-12-16", "texto": "O Controle de Qualidade saiu do fluxo: a OS veicular concluída pela Produção vai direto ao Fiscal (cobrada) ou a Concluído (sem cobrança). Fotos antigas podem ainda mostrar a etapa do CQ." },

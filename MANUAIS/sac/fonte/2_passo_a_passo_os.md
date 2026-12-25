@@ -359,7 +359,7 @@ O menu de três pontinhos tem o que **toda OS** pode fazer. Alguns itens só apa
 
 ### Acompanhamento
 
-O botão **Acompanhamento** (sempre à vista no cartão) abre a janela **Acompanhamentos** da OS: o caderno do atendimento. Escreva o andamento, uma decisão ou uma pendência no campo **Novo acompanhamento** (use **@Nome** para avisar alguém) e clique **Registrar**. Cada registro mostra quem escreveu e quando.
+O botão **Acompanhamento** (sempre à vista no cartão) abre a janela **Acompanhamentos** da OS: o caderno do atendimento. Escreva o andamento, uma decisão ou uma pendência no campo **Novo acompanhamento** (use **@Nome** para avisar alguém) e clique **Registrar**. As notas ficam embaixo, a mais nova primeiro: cada uma mostra quem escreveu, o setor e quando.
 
 ![Janela de acompanhamentos](img/21-acompanhamento.jpg)
 

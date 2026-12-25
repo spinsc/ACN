@@ -17,6 +17,7 @@ const defeitos = [
   [".filter(i => i.controla || r.has(i.id) || c.has(i.id) || f.has(i.id))", ".filter(i => i.controla)", 'some o item sem controle com compra'],
   [".filter(i => i.controla || r.has(i.id) || c.has(i.id) || f.has(i.id))", ".filter(i => i.controla || r.has(i.id) || c.has(i.id) || p.has(i.id) || f.has(i.id))", 'entra item só com pedido não comprado'],
   ['atrasada: !!quando && quando < hoje', 'atrasada: false', 'não avisa atraso'],
+  ['Math.max(0, mil(quantidade) - mil(consumida))', 'Math.max(0, mil(quantidade))', 'não desconta o que a separação já tirou'],
   ["if (f === 'chegando') return l.compra > 0 || l.fabricacao > 0;", "if (f === 'chegando') return l.compra > 0;", 'filtro ignora a fabricação'],
 ];
 let pegos = 0;

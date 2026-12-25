@@ -25,7 +25,7 @@ const DEFEITOS = [
   ['o design.css volta a ter regra de data-acn-grupo', CSS, '[data-acn-familia=ok]      {', '[data-acn-grupo=abas] { color: #fff; }\n[data-acn-familia=ok]      {'],
   ['o design.css perde as famílias de cor do guia', CSS, '[data-acn-familia=ok]      {', '[data-acn-familia=okk]      {'],
   ['o design.css perde a classe do cabeçalho de quadro', CSS, '.sec-hdr.acn-cab-ponto::before', '.sec-hdr.acn-cab-pontinho::before'],
-  ['o cabeçalho de Engenharia volta a pintar o fundo à mão', SHARED, "<div className=\"sec-hdr acn-cab-ponto\" style={{ ['--acn-cab-cor' as string]: cor || '#1e293b' }}>", "<div className=\"sec-hdr\" style={{ background: cor || '#1e293b' }}>"],
+  ['o cabeçalho de Engenharia volta a pintar o fundo à mão', SHARED, "<header className=\"acn-dse-cab\" style={{ ['--acn-cab-cor' as string]: cor || '#1e293b' }}>", "<header className=\"acn-dse-cab\" style={{ background: cor || '#1e293b' }}>"],
   ['o ContrasteEscuro volta a observar as marcas antigas', CONT, "attributeFilter: ['style', 'class', 'disabled']", "attributeFilter: ['style', 'class', 'data-acn-tom', 'disabled']"],
   ['o esqueleto passa a observar atributo', ESQ, 'obs.observe(document.body, { childList: true, subtree: true, characterData: true });', 'obs.observe(document.body, { childList: true, subtree: true, characterData: true, attributes: true });'],
   ['o arquivo antigo TonsVisuais.ts volta a existir', ANTIGO, null, 'export function iniciarTonsVisuais() {}\n'],
