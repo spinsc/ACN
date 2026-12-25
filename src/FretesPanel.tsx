@@ -1178,7 +1178,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
               )}
 
               {/* Onda 3 do Comercial (3.3): o Comercial corrigiu o endereço da OP e o frete já não estava em cotação */}
-              {opDoFrete && m.status !== 'Entregue' && m.status !== 'Cancelado' && freteComOutroEndereco(m, opDoFrete) && (
+              {opDoFrete && m.direcao !== 'inbound' && m.status !== 'Entregue' && m.status !== 'Cancelado' && freteComOutroEndereco(m, opDoFrete) && (
                 <div data-teste="endereco-diferente">
                   <Faixa tom="erro" icone={mdiAlertOutline}>O endereço da OP {opDoFrete.opl} é diferente do deste frete: {destinoDoFrete(opDoFrete).destino_endereco || destinoDoFrete(opDoFrete).destino}, CEP {destinoDoFrete(opDoFrete).cep_destino}. Confira antes de despachar.</Faixa>
                 </div>

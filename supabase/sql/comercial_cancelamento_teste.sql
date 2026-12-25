@@ -10,7 +10,8 @@ begin
   insert into public.oples (opl, status_geral, data_inicio_producao) values ('ZZT9102.2612', 'Em Producao', now()) returning id into b;
   insert into public.oples (opl, status_geral, data_emissao_nf) values ('ZZT9103.2612', 'Aguarda Emissao NF', now()) returning id into c;
   insert into public.demandas_setoriais (setor_destino, descricao, opl_id, numero_opl, status) values ('Chicotes', 'ZZT', a, 'ZZT9101.2612', 'Pendente');
-  insert into public.pcp_fretes (descricao, vinculo_tipo, vinculo_id, status) values ('ZZT', 'op_os', a, 'Cotação');
+  -- o app grava 'outbound' nos fretes de OP (o padrão do banco é 'inbound'); o de entrada não pode ser cancelado junto
+  insert into public.pcp_fretes (descricao, vinculo_tipo, vinculo_id, status, direcao) values ('ZZT', 'op_os', a, 'Cotação', 'outbound'), ('ZZT entrada', 'op_os', a, 'Cotação', 'inbound');
 
   perform set_config('request.jwt.claims', json_build_object('sub', g_auth::text, 'role', 'authenticated')::text, true);
   r := public.op_pedir_cancelamento(array[a, b], 'Cliente desistiu');
@@ -45,8 +46,10 @@ begin
   if s = 'Cancelado' and jsonb_array_length(r->'desligados') >= 2 then ok := ok + 1; else falhas := falhas || ' | 8 cancelar: ' || s || ' ' || r::text; end if;
   select count(*) into n from public.demandas_setoriais where opl_id = a and status = 'Cancelada';
   if n = 1 then ok := ok + 1; else falhas := falhas || ' | 9 demanda: ' || n; end if;
-  select count(*) into n from public.pcp_fretes where vinculo_id = a and status = 'Cancelado';
+  select count(*) into n from public.pcp_fretes where vinculo_id = a and status = 'Cancelado' and direcao = 'outbound';
   if n = 1 then ok := ok + 1; else falhas := falhas || ' | 10 frete: ' || n; end if;
+  select count(*) into n from public.pcp_fretes where vinculo_id = a and status = 'Cotação' and direcao = 'inbound';
+  if n = 1 then ok := ok + 1; else falhas := falhas || ' | 10b frete de entrada cancelado: ' || n; end if;
   select count(*) into n from public.oples where id = a and pausa_comercial_em is null;
   if n = 1 then ok := ok + 1; else falhas := falhas || ' | 11 pausa ficou'; end if;
   begin perform public.op_cancelar_venda(a, 'Outra vez', 'Cancelado'); falhas := falhas || ' | 12 cancelou duas vezes';
