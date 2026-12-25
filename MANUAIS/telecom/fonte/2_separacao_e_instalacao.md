@@ -24,7 +24,7 @@
 
 **Serial obrigatório:** o PCP marca, na lista de material (caixinha **Serial**), os itens que precisam de número de série. Na separação essas linhas dizem **serial obrigatório** e o kit só fecha com **um número por unidade separada** (o que não foi separado não pede). Peça sem número (etiqueta apagada, peça antiga): marque **sem número de série** e escreva o motivo, que vai junto dos seriais. A mesma regra vale no Almoxarifado; lá, item sem marca não pede serial nenhum.
 
-**Separou só uma parte e vai continuar depois?** Clique em **SALVAR SEPARAÇÃO**: o que foi marcado e os seriais ficam guardados e a OP continua no Telecom. O Telecom não tem controle de estoque, então salvar não dá baixa em nada.
+**Separou só uma parte e vai continuar depois?** Clique em **Salvar separação**: o que foi marcado e os seriais ficam guardados e a OP continua no Telecom. O Telecom não tem controle de estoque, então salvar não dá baixa em nada.
 
 **Os seriais seguem com a OP:** depois de preenchidos, eles aparecem quando se abre a informação nas etapas seguintes: a janela da OP (no alto), o Dossiê, Configurar OP (PCP), a janela de iniciar a instalação, a janela do frete e a de registrar a carga retirada (Logística), Liberar ao Fiscal e Confirmar entrega (Fiscal). As linhas das listas e os cartões dos quadros não mostram serial. O botão **copiar** leva todos para a área de transferência.
 
@@ -50,7 +50,7 @@
 
 **Passo a passo (OP de envio de material):**
 
-1. Clique em **Embalar e enviar**. A janela tem **quatro passos**, numa faixa que fica presa no alto enquanto você rola: **1 Separar**, **2 Embalar**, **3 Fotos** e **4 Destino e frete**. Cada passo mostra **ok** quando está completo ou **quantas coisas faltam**; clique num passo para ir até ele.
+1. Clique em **Embalar e enviar**. A janela tem **quatro passos**, um cartão embaixo do outro: **1 Separar**, **2 Embalar**, **3 Fotos** e **4 Destino e frete**. Uma faixa com os quatro fica presa no alto enquanto você rola. Cada passo mostra **ok** quando está completo ou **quantas coisas faltam**; clique num passo para ir até ele.
 2. **Separar:** confira a lista de separação (quando há) e informe o **número de série** de pelo menos um item da lista, ou em **Outros números de série**; nos itens com **serial obrigatório**, um por unidade (ou **sem número** com o motivo).
 3. **Embalar:** informe volumes, peso e medidas de cada volume e, se quiser, as observações.
 4. **Fotos** (opcional, até 10): clique em **Anexar fotos**; elas ficam guardadas na OP.
@@ -61,7 +61,7 @@
 
 **Várias unidades iguais (lote):** ao embalar a próxima unidade da **mesma venda**, aparece acima dos volumes o botão **Repetir a embalagem da OP …** (com o resumo: volumes e peso). Ele copia só o **peso e as medidas** dos volumes; a série, as observações e as fotos são de cada unidade. Se você já digitou volumes, o sistema pergunta antes de substituir. A embalagem lembrada vale só nesta sessão do navegador e por 12 horas.
 
-> **Atenção:** ao **clicar fora** da janela de **embalar** ou da do **kit**, ela fecha; se você digitou ou mudou algo (volumes, peso, medidas, seriais, fotos), o sistema pergunta antes. Na janela do kit a pergunta oferece **Salvar e fechar** (salva a separação); o **Cancelar** continua perguntando antes de descartar. Se o pedido de frete **não abrir**, aparece uma **faixa vermelha** no alto da tela, com **Tentar de novo**: a OP já está esperando a cotação, então não deixe passar. E, mesmo que a página seja recarregada, a OP que **espera cotação de frete sem nenhum pedido na Logística** (ou com o pedido cancelado) continua aparecendo em vermelho, com o botão **Abrir o pedido de frete**. Ele pergunta antes, leva o endereço da OP e, se não houver pedido anterior, vai sem peso nem medidas: complete na Logística. Quando o frete é por conta do cliente ou a OP saiu em remessas não há botão, e a faixa diz a quem pedir.
+> **Atenção:** ao **clicar fora** da janela de **embalar** ou da do **kit**, ela fecha; se você digitou ou mudou algo (volumes, peso, medidas, seriais, fotos), o sistema pergunta antes. Na janela do kit a pergunta oferece **Salvar e fechar** (salva a separação); o **Cancelar** e o **✕** do alto perguntam antes de descartar. Se o pedido de frete **não abrir**, aparece uma **faixa vermelha** no alto da tela, com **Tentar de novo**: a OP já está esperando a cotação, então não deixe passar. E, mesmo que a página seja recarregada, a OP que **espera cotação de frete sem nenhum pedido na Logística** (ou com o pedido cancelado) continua aparecendo em vermelho, com o botão **Abrir o pedido de frete**. Ele pergunta antes, leva o endereço da OP e, se não houver pedido anterior, vai sem peso nem medidas: complete na Logística. Quando o frete é por conta do cliente ou a OP saiu em remessas não há botão, e a faixa diz a quem pedir.
 
 **Fotos tiradas no celular:** dá para incluir depois. Abra a OP (pela busca do alto da tela) no celular e, no quadro **Fotos do envio**, clique em **Incluir fotos**. É ali também que Comercial, Logística e Fiscal veem o que saiu.
 
