@@ -219,3 +219,7 @@ Feito sobre `origin/main` 41a02737. Linhas da versão no ar.
 | aviso ou selo | Não foi possível saber se esta OP faz parte de um lote (o banco recusou a leitura). Por segurança, a alteraçã… | EscopoDaEdicao.tsx:31 | se tamanho === null | EscopoDaEdicao.tsx:31 |
 | botão ou clique | Botao: [onClick={() => onChange(o.v as 'unidade' \\| 'lote')}] | EscopoDaEdicao.tsx:46 | sempre | EscopoDaEdicao.tsx:46 |
 
+
+## Diferenças que a trava aponta
+
+`ehEnvioDiretoDoTipo`, `ehOpDeGarantia` e `ehRadioSemVeiculoEmAdaptacao` aparecem uma vez a mais cada: são lidas por `OpPassos.ts`, só para desenhar o caminho da OP. Nenhuma consulta, gravação ou permissão mudou.
