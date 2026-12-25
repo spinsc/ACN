@@ -419,3 +419,5 @@ Feito sobre `origin/main` 124e7df1. Rascunho de `inventario.cjs`: conferir linha
 ## Consultas, gravações e permissões
 
 Nenhuma mudou. O código das quatro abas e do importar saiu de `ProducaoTab.tsx` para `ProducaoSacVeicular.tsx`, `ProducaoAgenda.tsx`, `ProducaoVoucher.tsx`, `ProducaoEquipes.tsx` e `ProducaoImportar.tsx`; o que a trava acusar como diferença é essa mudança de arquivo.
+
+A trava acusa três contagens, nenhuma de consulta ou gravação: `ehOpDeGarantia` (+1, o aviso "garantia" na linha da Lista), `ehVisaoDaProducao` (nova, confere a visão do endereço) e `temSerralheria` (−1, o mesmo selo estava escrito no cartão e na linha e virou uma peça só).
