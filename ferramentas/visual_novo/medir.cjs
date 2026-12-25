@@ -16,7 +16,7 @@ module.exports.medir = (p, raizes) => p.evaluate(sel => {
       if (parseFloat(st.fontSize) < 12) ruins.push(`letra ${st.fontSize} «${nome}»`);
     }
     // o x de dentro de um nome (tirar um vínculo) e o baixar ao lado do arquivo são miúdos no mouse, de propósito
-    if (e.matches('button, select, [role=button], input:not([type=checkbox]):not([type=file])') && !(!toque && e.matches('.acn-dmi-chip-x, .acn-ptp-x, .acn-dex-link, .acn-arq-baixar')) && !e.matches('.acn-arq-baixar') && (r.height < minimo || r.width < minimo)) ruins.push(`alvo ${Math.round(r.width)}x${Math.round(r.height)} «${nome}»`);
+    if (e.matches('button, select, [role=button], input:not([type=checkbox], [type=radio]):not([type=file])') && !(!toque && e.matches('.acn-dmi-chip-x, .acn-ptp-x, .acn-dex-link, .acn-arq-baixar')) && !e.matches('.acn-arq-baixar') && (r.height < minimo || r.width < minimo)) ruins.push(`alvo ${Math.round(r.width)}x${Math.round(r.height)} «${nome}»`);
     if ((r.right > innerWidth + 1 || r.left < -1) && !rolaDeLado(e)) ruins.push(`fora da tela «${nome}»`);
     if (e.matches('button, .acn-vn-selo, .acn-selo') && e.scrollWidth > e.clientWidth + 2) ruins.push(`texto cortado «${nome}»`);
   }

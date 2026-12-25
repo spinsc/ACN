@@ -1,7 +1,11 @@
 // PCP 2.6 (17/12/2026): "Devolver ao Comercial" em lote, com uma categoria e um motivo só. Antes eram N janelas com o motivo digitado em cada uma.
 // Cada OP é devolvida pela mesma `devolverOp` da janela avulsa (etapa conferida, histórico, registro da categoria); o Comercial recebe UMA menção pelo lote.
 import { useRef, useState } from 'react';
-import { Botao, Faixa } from './Interface';
+import { Botao } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
+import { CartaoVn, FaixaVn } from './VisualNovo';
+import './visual-novo-op.css';
+import './visual-novo-config.css';
 import { barradaPorPausa } from './PausaDaOp';
 import { CATEGORIAS_DO_COMERCIAL, erroDaDevolucao } from './Devolucao';
 import { devolverOp } from './DevolverOp';
@@ -49,45 +53,44 @@ export function ModalDevolverLote({ base, ops, currentUser, onClose, onFeito }: 
     }
   };
 
+  const sair = () => { if (restantes.length < ops.length) onFeito(); else onClose(); };
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-dvo-jan" role="dialog" aria-label={`Devolver lote ${base} ao Comercial`}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">Devolver ao Comercial — {base}</span>
+    <JanelaVn nome={`Devolver lote ${base} ao Comercial`} titulo="Devolver ao Comercial" sub={`Lote ${base}`} tamanho="media" className="acn-jop-form acn-dvo-jan" onFechar={salvando ? undefined : sair}
+      rodape={<>
+        <Botao variante="perigo" className="acn-dvo-confirma" disabled={salvando || !escolhidas.length} onClick={confirmar}>
+          {salvando ? 'Devolvendo...' : `Devolver ${escolhidas.length} OP(s)`}
+        </Botao>
+        <Botao disabled={salvando} onClick={sair}>Cancelar</Botao>
+      </>}>
+      {restantes.length < ops.length && <FaixaVn tom="ruim">{ops.length - restantes.length} unidade(s) já foram devolvidas; o que está na lista é o que falta.</FaixaVn>}
+      <p className="acn-ajuda">
+        Falta o que o PCP precisa para configurar (itens vendidos, veículo, respostas do carro...). Uma categoria e um motivo só valem para as marcadas, e o vendedor recebe um aviso pelo lote.
+      </p>
+      <CartaoVn titulo="Unidades" extra={<span className="acn-cfg-conta">{escolhidas.length} de {restantes.length} marcadas</span>}>
+        <div className="acn-eng-selecao" data-teste="unidades-a-devolver">
+          {restantes.map((o) => (
+            <label key={String(o.id)} className="acn-eng-selecao-linha">
+              <input type="checkbox" checked={marcadas.has(String(o.id))} onChange={(e) => setMarcadas((s) => { const n = new Set(s); if (e.target.checked) n.add(String(o.id)); else n.delete(String(o.id)); return n; })} />
+              <span className="acn-kb-cresce">{String(o.opl)}</span>
+            </label>
+          ))}
         </div>
-        <div className="acn-modal-corpo">
-          <div className="acn-ajuda">
-            Falta o que o PCP precisa para configurar (itens vendidos, veículo, respostas do carro...). Uma categoria e um motivo só valem para as marcadas, e o vendedor recebe um aviso pelo lote.
-          </div>
-          <div className="acn-acoes-linha quebra">
-            <Botao pequeno disabled={escolhidas.length === restantes.length} onClick={() => setMarcadas(new Set(restantes.map((o) => String(o.id))))}>Marcar todas</Botao>
-            <Botao pequeno variante="discreto" disabled={!escolhidas.length} onClick={() => setMarcadas(new Set())}>Desmarcar todas</Botao>
-            <span className="acn-ajuda">{escolhidas.length} de {restantes.length} marcadas</span>
-          </div>
-          <div className="acn-quadro acn-eng-selecao" data-teste="unidades-a-devolver">
-            {restantes.map((o) => (
-              <label key={String(o.id)} className="acn-eng-selecao-linha">
-                <input type="checkbox" checked={marcadas.has(String(o.id))} onChange={(e) => setMarcadas((s) => { const n = new Set(s); if (e.target.checked) n.add(String(o.id)); else n.delete(String(o.id)); return n; })} />
-                <span className="acn-kb-cresce">{String(o.opl)}</span>
-              </label>
-            ))}
-          </div>
-          <label className="acn-label" htmlFor="dvl-categoria">Categoria *</label>
-          <select id="dvl-categoria" className="acn-input" value={categoria} onChange={(e) => setCategoria(e.target.value)}>
-            <option value="">Escolha…</option>
-            {CATEGORIAS_DO_COMERCIAL.map((c) => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
-          </select>
-          <label className="acn-label" htmlFor="dvl-motivo">Motivo / problema identificado *</label>
-          <textarea id="dvl-motivo" className="acn-input acn-dvo-motivo" rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: falta o veículo das unidades" />
-          {restantes.length < ops.length && <Faixa tom="erro">{ops.length - restantes.length} unidade(s) já foram devolvidas; o que está na lista é o que falta.</Faixa>}
+        <div className="acn-acoes-linha quebra">
+          <Botao pequeno disabled={escolhidas.length === restantes.length} onClick={() => setMarcadas(new Set(restantes.map((o) => String(o.id))))}>Marcar todas</Botao>
+          <Botao pequeno variante="discreto" disabled={!escolhidas.length} onClick={() => setMarcadas(new Set())}>Desmarcar todas</Botao>
         </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="perigo" className="acn-dvo-confirma" disabled={salvando || !escolhidas.length} onClick={confirmar}>
-            {salvando ? 'Devolvendo...' : `DEVOLVER ${escolhidas.length} OP(s)`}
-          </Botao>
-          <Botao disabled={salvando} onClick={() => { if (restantes.length < ops.length) onFeito(); else onClose(); }}>Cancelar</Botao>
-        </div>
+      </CartaoVn>
+      <div>
+        <label className="acn-label" htmlFor="dvl-categoria">Categoria *</label>
+        <select id="dvl-categoria" className="acn-input" value={categoria} onChange={(e) => setCategoria(e.target.value)}>
+          <option value="">Escolha…</option>
+          {CATEGORIAS_DO_COMERCIAL.map((c) => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
+        </select>
       </div>
-    </div>
+      <div>
+        <label className="acn-label" htmlFor="dvl-motivo">Motivo / problema identificado *</label>
+        <textarea id="dvl-motivo" className="acn-input acn-dvo-motivo" rows={3} value={motivo} onChange={(e) => setMotivo(e.target.value)} placeholder="Ex.: falta o veículo das unidades" />
+      </div>
+    </JanelaVn>
   );
 }

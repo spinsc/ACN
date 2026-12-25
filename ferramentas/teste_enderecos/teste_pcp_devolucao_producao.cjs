@@ -57,7 +57,7 @@ const escritaSimulada = (url, metodo) => {
   const janela = () => page.evaluate(() => document.querySelector('.acn-dvo-jan')?.innerText || '');
   const abrirDevolucao = async (o) => { await abrirMenu(o); await clicar('Devolver ao PCP'); await espera(900); };
   const fechar = async () => { await clicar('Cancelar'); await espera(600); };
-  const devolver = async (categoria, motivo) => { await page.select('#dvo-categoria', categoria); await page.type('.acn-dvo-motivo', motivo); await espera(300); await clicar('CONFIRMAR DEVOLUÇÃO'); await espera(3000); };
+  const devolver = async (categoria, motivo) => { await page.select('#dvo-categoria', categoria); await page.type('.acn-dvo-motivo', motivo); await espera(300); await clicar('Confirmar devolução'); await espera(3000); };
   const corpo = (g) => JSON.parse(g.corpo || 'null');
   const escritas = (re, metodo) => gravacoes.filter((g) => re.test(g.url) && (!metodo || g.metodo === metodo));
 

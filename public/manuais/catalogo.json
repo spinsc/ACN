@@ -278,6 +278,10 @@
     "mudancas": [
       {
         "data": "2026-12-25",
+        "texto": "A janela de devolver a OP ao PCP ganhou o visual novo; o botão passou a se chamar Confirmar devolução. Nada mudou no que ela pede. Foto refeita."
+      },
+      {
+        "data": "2026-12-25",
         "texto": "Data prometida ao cliente: a janela da OP mostra o que foi combinado, separado da previsão da fábrica; ao retomar uma OP pausada, o sistema pergunta se os dias parados somam à data prometida. Sem foto nova."
       },
       {
@@ -382,6 +386,10 @@
     "ordem": 6,
     "atualizadoEm": "2026-12-25",
     "mudancas": [
+      {
+        "data": "2026-12-25",
+        "texto": "A janela de devolver a OP ganhou o visual novo; o botão passou a se chamar Confirmar devolução. Nada mudou no que ela pede. Sem foto nova."
+      },
       {
         "data": "2026-12-25",
         "texto": "Data prometida ao cliente: a janela da OP mostra o que foi combinado, separado da previsão da fábrica; ao retomar uma OP pausada, o sistema pergunta se os dias parados somam à data prometida. Sem foto nova."

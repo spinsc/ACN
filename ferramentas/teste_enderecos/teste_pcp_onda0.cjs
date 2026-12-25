@@ -219,7 +219,7 @@ async function configurar() {
     // salvar com a OP já movida por outra pessoa
     await abrirJanela();
     estado.patchVazio = true; gravacoes.length = 0; await fecharAvisos(page);
-    confere('achou o botão de salvar', await clicarEm(page, '.acn-eng-bom', 'SALVAR CONFIGURA')); await espera(2500);
+    confere('achou o botão de salvar', await clicarEm(page, '.acn-eng-bom', 'Salvar configura')); await espera(2500);
     const av = await avisos(page);
     confere('OP movida (0 linhas): aviso vermelho de que nada foi gravado', av.some(a => a.tom === 'tom-erro' && /mudou de etapa/.test(a.texto) && /Nada foi gravado/.test(a.texto)), av);
     const p = patchesDaOp(gravacoes);
@@ -228,12 +228,12 @@ async function configurar() {
 
     // a BOM gravada mudou desde que a janela abriu: pergunta antes de substituir
     estado.patchVazio = false; estado.bomNoBanco = { [OP_CONF.id]: [{ ...BOM[0], quantidade: 9 }] }; gravacoes.length = 0; await fecharAvisos(page);
-    await clicarEm(page, '.acn-eng-bom', 'SALVAR CONFIGURA'); await espera(2000);
+    await clicarEm(page, '.acn-eng-bom', 'Salvar configura'); await espera(2000);
     const d2 = await dialogo(page);
     confere('com a BOM mudada no banco PERGUNTA antes de substituir (e nada foi gravado ainda)', !!d2 && /foi alterada por outra pessoa/.test(d2) && /SUBSTITUI/.test(d2) && patchesDaOp(gravacoes).length === 0, d2);
     await clicarNoDialogo(page, true); await espera(600);
     confere('responder "Cancelar" não grava', patchesDaOp(gravacoes).length === 0 && !!(await page.$('#pcp-obs-bom')));
-    await clicarEm(page, '.acn-eng-bom', 'SALVAR CONFIGURA'); await espera(1500);
+    await clicarEm(page, '.acn-eng-bom', 'Salvar configura'); await espera(1500);
     await clicarNoDialogo(page, false); await espera(3000);
     const p2 = patchesDaOp(gravacoes);
     confere('confirmar grava UMA vez, com a conferência, deixa o histórico e fecha a janela', p2.length === 1 && logs(gravacoes).length === 1 && !(await page.$('#pcp-obs-bom')), { patches: p2.length, logs: logs(gravacoes).length });

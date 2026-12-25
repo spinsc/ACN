@@ -6,6 +6,7 @@
   "ordem": 4,
   "atualizadoEm": "2026-12-25",
   "mudancas": [
+    { "data": "2026-12-25", "texto": "A janela de devolver a OP ao PCP ganhou o visual novo; o botão passou a se chamar Confirmar devolução. Nada mudou no que ela pede. Foto refeita." },
     { "data": "2026-12-25", "texto": "Data prometida ao cliente: a janela da OP mostra o que foi combinado, separado da previsão da fábrica; ao retomar uma OP pausada, o sistema pergunta se os dias parados somam à data prometida. Sem foto nova." },
     { "data": "2026-12-25", "texto": "A janela da OP e a da equipe ganharam o visual novo: as etapas da OP em sequência, com a de agora marcada, e os dados em uma coluna à direita. Fotos refeitas." },
     { "data": "2026-12-24", "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor)." },

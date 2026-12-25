@@ -67,7 +67,7 @@ const menuDaLinha = async (page, texto, item) => {
   await espera(300);
   return page.evaluate((i) => { const b = [...document.querySelectorAll('.acn-menu-item')].find(x => x.innerText.trim() === i); if (!b) return false; b.click(); return true; }, item);
 };
-const janela = (page) => page.evaluate(() => { const j = document.querySelector('.acn-dvo-jan'); return j ? { texto: j.innerText, categoria: !!j.querySelector('#dvo-categoria'), opcoes: [...j.querySelectorAll('.acn-dvo-opcao strong')].map(x => x.innerText), faixa: !!j.querySelector('.acn-faixa') } : null; });
+const janela = (page) => page.evaluate(() => { const j = document.querySelector('.acn-dvo-jan'); return j ? { texto: j.innerText, categoria: !!j.querySelector('#dvo-categoria'), opcoes: [...j.querySelectorAll('.acn-dvo-opcao strong')].map(x => x.innerText), faixa: !!j.querySelector('.acn-vn-faixa') } : null; });
 const confirmar = (page) => page.evaluate(() => { const b = document.querySelector('.acn-dvo-confirma'); if (!b) return false; b.click(); return true; });
 const gravadas = (t, re) => t.gravacoes.filter(g => re.test(g.url));
 const corpo = (g) => { try { return JSON.parse(g.corpo || '{}'); } catch (e) { return {}; } };

@@ -16,7 +16,11 @@ import React, { useState } from 'react';
 import { bancoOp as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { liberarReservaDaOp } from './Estoque';
-import { Botao, Faixa } from './Interface';
+import { Botao } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
+import { FaixaVn } from './VisualNovo';
+import './visual-novo-op.css';
+import './visual-novo-config.css';
 import { categoriasDaDevolucao, pedeCategoria, registraDevolucao, erroDaDevolucao, textoDaDevolucao, partesQueSeraoDescartadas, voltaComKitPronto, ETAPAS_DA_PRODUCAO, ETAPA_SEM_INICIO } from './Devolucao';
 import { esperaCarroNaFabrica } from './ConferenciaDaProducao';
 import { ETAPA_KIT_PRONTO } from './PcpSeguro';
@@ -145,54 +149,50 @@ export function ModalDevolverOp({ opl, setorOrigem, destinos = ['almox'], curren
     if (r.avisos.length) mostrarAviso(r.avisos.join('\n'), 'erro');   // devolveu, mas algo à parte não gravou: fica na tela, vermelho
     onFeito();
   };
-  // 12e51 (09/10/2026): só aparência — a janela passou para o molde do guia; destino, motivo obrigatório e o que é gravado não mudaram
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-dvo-jan" role="dialog" aria-label={`Devolver OP ${opl.opl}`}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">Devolver OP {opl.opl}</span>
-        </div>
-        <div className="acn-modal-corpo">
-          <label className="acn-label">Para onde?</label>
-          <div role="radiogroup" className="acn-dvo-opcoes">
-            {destinos.map((k: string) => {
-              const d = DESTINOS_DEVOLUCAO[k];
-              const sel = destino === k;
-              return (
-                <label key={k} className={'acn-dvo-opcao' + (sel ? ' sel' : '')}>
-                  <input type="radio" name="destino-devolucao" checked={sel} onChange={() => { setDestino(k); setCategoria(''); setItens([]); }} />
-                  <span>
-                    <strong>{k === 'pcp' && kitPronto ? 'PCP — esperar o carro' : d.rotulo}</strong>
-                    <div className="acn-ajuda">{k === 'comercial' && setorOrigem === 'Telecom' ? 'OP de rádio que nasceu direto no Telecom e está com dado errado (itens vendidos, cliente, prazo). Volta ao Comercial corrigir; ao reenviar, volta direto para o Telecom, sem passar pelo PCP.' : k === 'pcp' && kitPronto ? 'A lista e o kit continuam como estão: a OP volta ao PCP com o kit pronto e ele libera a produção quando o carro chegar. O PCP é avisado.' : d.ajuda}</div>
-                  </span>
-                </label>
-              );
-            })}
-          </div>
-          {pedeCategoria(setorOrigem, destino) && (
-            <>
-              <label className="acn-label" htmlFor="dvo-categoria">Categoria *</label>
-              <select id="dvo-categoria" className="acn-input" value={categoria} onChange={e => { setCategoria(e.target.value); setItens([]); }}>
-                <option value="">Escolha…</option>
-                {categorias.map(c => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
-              </select>
-            </>
-          )}
-          {pedeItens(destino, categoria) && <ItensDaDevolucao bom={opl.bom_itens} itens={itens} onChange={setItens} />}
-          <label className="acn-label">Motivo / problema identificado *</label>
-          <textarea className="acn-input acn-dvo-motivo" rows={3} autoFocus value={motivo} onChange={e => setMotivo(e.target.value)} aria-label="Motivo da devolução"
-            placeholder="Ex.: serial errado na unidade /02" />
-          {descartadas.length > 0 && (
-            <Faixa tom="erro">Esta OP é mista: ao devolver, o que já foi feito se perde e será refeito — {descartadas.join('; ')}.</Faixa>
-          )}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="perigo" className="acn-dvo-confirma" disabled={salvando} onClick={confirmar}>
-            {salvando ? 'Devolvendo...' : 'CONFIRMAR DEVOLUÇÃO'}
-          </Botao>
-          <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
+    <JanelaVn nome={`Devolver OP ${opl.opl}`} titulo={`Devolver OP ${opl.opl}`} sub={[opl.cliente_nome, opl.modelo || opl.veiculo].filter(Boolean).join(' · ')} tamanho="media" className="acn-jop-form acn-dvo-jan" onFechar={salvando ? undefined : onClose}
+      rodape={<>
+        <Botao variante="perigo" className="acn-dvo-confirma" disabled={salvando} onClick={confirmar}>
+          {salvando ? 'Devolvendo...' : 'Confirmar devolução'}
+        </Botao>
+        <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div>
+        <label className="acn-label">Para onde?</label>
+        <div role="radiogroup" aria-label="Para onde?" className="acn-dvo-opcoes">
+          {destinos.map((k: string) => {
+            const d = DESTINOS_DEVOLUCAO[k];
+            const sel = destino === k;
+            return (
+              <label key={k} className={'acn-dvo-opcao' + (sel ? ' sel' : '')}>
+                <input type="radio" name="destino-devolucao" checked={sel} onChange={() => { setDestino(k); setCategoria(''); setItens([]); }} />
+                <span>
+                  <strong>{k === 'pcp' && kitPronto ? 'PCP — esperar o carro' : d.rotulo}</strong>
+                  <div className="acn-ajuda">{k === 'comercial' && setorOrigem === 'Telecom' ? 'OP de rádio que nasceu direto no Telecom e está com dado errado (itens vendidos, cliente, prazo). Volta ao Comercial corrigir; ao reenviar, volta direto para o Telecom, sem passar pelo PCP.' : k === 'pcp' && kitPronto ? 'A lista e o kit continuam como estão: a OP volta ao PCP com o kit pronto e ele libera a produção quando o carro chegar. O PCP é avisado.' : d.ajuda}</div>
+                </span>
+              </label>
+            );
+          })}
         </div>
       </div>
-    </div>
+      {pedeCategoria(setorOrigem, destino) && (
+        <div>
+          <label className="acn-label" htmlFor="dvo-categoria">Categoria *</label>
+          <select id="dvo-categoria" className="acn-input" value={categoria} onChange={e => { setCategoria(e.target.value); setItens([]); }}>
+            <option value="">Escolha…</option>
+            {categorias.map(c => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
+          </select>
+        </div>
+      )}
+      {pedeItens(destino, categoria) && <ItensDaDevolucao bom={opl.bom_itens} itens={itens} onChange={setItens} />}
+      <div>
+        <label className="acn-label" htmlFor="dvo-motivo">Motivo / problema identificado *</label>
+        <textarea id="dvo-motivo" className="acn-input acn-dvo-motivo" rows={3} autoFocus value={motivo} onChange={e => setMotivo(e.target.value)} aria-label="Motivo da devolução"
+          placeholder="Ex.: serial errado na unidade /02" />
+      </div>
+      {descartadas.length > 0 && (
+        <FaixaVn tom="ruim">Esta OP é mista: ao devolver, o que já foi feito se perde e será refeito — {descartadas.join('; ')}.</FaixaVn>
+      )}
+    </JanelaVn>
   );
 }
