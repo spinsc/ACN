@@ -30,6 +30,8 @@ import {
 import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import { useCancelamentoDoCard } from './CancelamentoVendaTela';
+import { retirarPedidos } from './CancelamentoVendaDados';
 import type { ItemDoCliente } from './VendasTelecom';
 import type { CardCrm, EstagioCrm } from './CrmTipos';
 
@@ -210,6 +212,8 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
       .eq('id', c.id).eq('estagio_id', c.estagio_id!).select('id');
     if (error || !data?.length) { mostrarAviso('Não foi possível reativar o contato: ' + (error?.message || 'ele mudou de etapa enquanto você olhava; atualize a tela') + '.', 'erro'); await carregar(true); return; }
     logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: c.id, changeType: 'UPDATE', oldRow: { estagio: 'Desistência' }, newRow: { estagio: 'Lead' }, user: currentUser });
+    const aviso = await retirarPedidos(c, currentUser);   // o cliente voltou: o pedido de cancelamento sai
+    if (aviso) mostrarAviso(aviso, 'atencao');
     await carregar(true);
   });
 
@@ -651,11 +655,15 @@ function JanelaDeEncerramento({ card, tipo, estagio, currentUser, umaVez, onFech
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);
   const perda = tipo === 'perda';
+  const saida = useCancelamentoDoCard(currentUser);   // Onda 3 do Comercial: perder com OP andando vira pedido de cancelamento ao gerente
+  useEffect(() => { saida.conferir(card); }, [card.id]);
   const confirmar = umaVez('encerrar-contato', async () => {
     const texto = motivo.trim();
     if (!texto) { mostrarAviso(perda ? 'Diga por que a venda foi perdida.' : 'Diga por que o cliente desistiu.', 'atencao'); return; }
     if (!estagio) { mostrarAviso('Não encontrei a etapa no funil. Feche e abra a aba de novo.', 'erro'); return; }
+    if (!saida.podeSair(texto)) return;
     setSalvando(true);
+    if (!await saida.pedir(card, texto)) { setSalvando(false); return; }
     const campos = { estagio_id: estagio.id, atualizado_em: agoraISO(), ...(perda ? { motivo_perda: texto } : { motivo_desistencia: texto }) };
     const { data, error } = await supabase.from('crm_oportunidades').update(campos).eq('id', card.id).eq('estagio_id', card.estagio_id!).select('id');
     if (error || !data?.length) { setSalvando(false); mostrarAviso(`Não foi possível registrar ${perda ? 'a perda' : 'a desistência'}: ` + (error?.message || 'o contato mudou de etapa enquanto a janela estava aberta; atualize a tela') + '.', 'erro'); return; }
@@ -676,6 +684,7 @@ function JanelaDeEncerramento({ card, tipo, estagio, currentUser, umaVez, onFech
           <Faixa tom="erro">{perda ? 'O contato vai para Perdido.' : 'O contato vai para Perdido como desistência; dá para reativá-lo depois.'}</Faixa>
           <div className="form-group"><label className="acn-label" htmlFor="vt-motivo">Motivo *</label>
             <textarea id="vt-motivo" className="acn-input" rows={3} value={motivo} autoFocus onChange={e => setMotivo(e.target.value)} /></div>
+          {saida.aviso}
         </div>
         <div className="acn-modal-rodape">
           <Botao onClick={onFechar} disabled={salvando}>Cancelar</Botao>

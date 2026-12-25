@@ -41,5 +41,5 @@ export default function FaixaDeConexao({ onde = 'tela' }: { onde?: 'tela' | 'log
       </Faixa>
     );
   }
-  return <div className={`acn-conexao acn-conexao-${onde}`} aria-live="assertive">{faixa}</div>;
+  return <div className={`${onde === 'tela' ? 'acn-vn ' : ''}acn-conexao acn-conexao-${onde}`} aria-live="assertive">{faixa}</div>;
 }

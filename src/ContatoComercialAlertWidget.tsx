@@ -2,10 +2,16 @@ import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { bancoMencoes as supabase } from './banco';
 import { hojeISO, diaISO, diaBR, Botao } from './Interface';
+import { comoBotao } from './VisualNovoPaineis';
 import Icone from './Icone';
-import { mdiPhoneOutline, mdiCalendarOutline, mdiClockOutline, mdiAccountOutline, mdiClose } from '@mdi/js';
+import { mdiPhoneOutline, mdiCalendarOutline, mdiClockOutline, mdiAccountOutline, mdiArrowRight, mdiClose } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Livre } from './LivreTipos';
+
+/** O contato agendado de um card, como a leitura o traz. */
+type ContatoAgendado = {
+  id: string | null; titulo: string | null; responsavel_nome: string | null;
+  prox_contato: string | null; hora_prox_contato: string | null; nome_contato: string | null; contato: string | null;
+};
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 function hojeStr() {
@@ -18,7 +24,7 @@ function amanhaStr() {
   return diaISO(d);
 }
 
-function fmtHora(hora: string) {
+function fmtHora(hora: string | null) {
   return hora ? hora.slice(0, 5) : '';
 }
 
@@ -36,30 +42,28 @@ function dismiss(id: string, tipo: string) {
 }
 
 // ─── BANNER (1 dia antes / no dia) ─────────────────────────────────────────────
-// 12e48 (09/10/2026): o tom (vermelho = hoje, âmbar = amanhã) e o "empilhar acima do de hoje" viraram classes (antes eram cor e posição passadas em estilo)
+// O tom: vermelho = hoje, âmbar = amanhã. Quem empilha os avisos do canto (o de hoje embaixo) é a .acn-cta-pilha, montada na casca.
 // 10/2026 (pedido do usuário, 10/11/2026): cada contato do aviso abre o card no CRM. Quem recebe o aviso por ser gestor do vendedor
 // não tinha como saber onde o compromisso estava nem os detalhes; o clique leva ao card (o aviso mostra de quem é, no "Vendedor").
-function BannerComercial({ contatos, titulo, icone, tom, onClose, acima = false, onAbrir }: { contatos: Livre; titulo?: unknown; icone: string; tom?: unknown; onClose: () => void; acima?: unknown; onAbrir: (c: Livre) => void }) {
+function BannerComercial({ contatos, titulo, icone, tom, onClose, onAbrir }: { contatos: ContatoAgendado[]; titulo: string; icone: string; tom: 'erro' | 'atencao'; onClose: () => void; onAbrir: (c: ContatoAgendado) => void }) {
   return (
-    <div className={'acn-cta-banner comercial ' + tom + (acima ? ' acima' : '')}>
+    <div className={'acn-vn acn-cta-banner comercial ' + tom} role={tom === 'erro' ? 'alert' : 'status'}>
       <div className="acn-cta-banner-cab">
-        <div className="acn-cta-banner-tit"><Icone path={icone} size={14} /> {titulo} ({contatos.length})</div>
+        <div className="acn-cta-banner-tit"><Icone path={icone} size={18} /> {titulo} ({contatos.length})</div>
         <Botao variante="discreto" pequeno icone={mdiClose} className="acn-cta-banner-x" aria-label="Fechar" title="Fechar" onClick={onClose} />
       </div>
       <div className="acn-cta-banner-corpo">
-        {contatos.map((c: Livre) => (
-          <div key={c.id} className="acn-cta-banner-item acn-cta-banner-link" role="button" tabIndex={0}
-            title="Abrir este card no CRM" aria-label={'Abrir o card ' + c.titulo + ' no CRM'}
-            onClick={() => onAbrir(c)}
-            onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); onAbrir(c); } }}>
-            <div className="acn-cta-banner-nome">{c.titulo}</div>
-            <div className="acn-cta-banner-quando">
-              <Icone path={mdiCalendarOutline} size={12} /> {diaBR(c.prox_contato)}
-              {c.hora_prox_contato && <span> <Icone path={mdiClockOutline} size={12} /> {fmtHora(c.hora_prox_contato)}</span>}
+        {contatos.map(c => (
+          <div key={c.id} {...comoBotao(() => onAbrir(c))} className="acn-cta-banner-item acn-cta-banner-link"
+            title="Abrir este card no CRM" aria-label={'Abrir o card ' + c.titulo + ' no CRM'}>
+            <b>{c.titulo}</b>
+            <div className="acn-cta-quando">
+              <Icone path={mdiCalendarOutline} size={15} /> {diaBR(c.prox_contato)}
+              {c.hora_prox_contato && <span> <Icone path={mdiClockOutline} size={15} /> {fmtHora(c.hora_prox_contato)}</span>}
             </div>
-            {c.responsavel_nome && <div className="acn-cta-banner-det"><Icone path={mdiAccountOutline} size={12} /> Vendedor: {c.responsavel_nome}</div>}
-            {c.nome_contato && <div className="acn-cta-banner-det">Contato: {c.nome_contato}{c.contato ? ` · ${c.contato}` : ''}</div>}
-            <div className="acn-cta-banner-abrir">Abrir o card no CRM ›</div>
+            {c.responsavel_nome && <div className="acn-cta-linha"><Icone path={mdiAccountOutline} size={15} /> Vendedor: {c.responsavel_nome}</div>}
+            {c.nome_contato && <div className="acn-cta-linha">Contato: {c.nome_contato}{c.contato ? ` · ${c.contato}` : ''}</div>}
+            <div className="acn-cta-abrir">Abrir o card no CRM <Icone path={mdiArrowRight} size={15} /></div>
           </div>
         ))}
       </div>
@@ -72,8 +76,8 @@ function BannerComercial({ contatos, titulo, icone, tom, onClose, acima = false,
 // gestor dele (via auth_usuarios.gestor_id) 1 dia antes e no dia do
 // próximo contato agendado — cliente-side (polling), sem infra de servidor.
 export default function ContatoComercialAlertWidget({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [alertasAmanha, setAlertasAmanha] = useState<Livre[]>([]);
-  const [alertasHoje, setAlertasHoje]     = useState<Livre[]>([]);
+  const [alertasAmanha, setAlertasAmanha] = useState<ContatoAgendado[]>([]);
+  const [alertasHoje, setAlertasHoje]     = useState<ContatoAgendado[]>([]);
   const [showAmanha, setShowAmanha]       = useState(false);
   const [showHoje, setShowHoje]           = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(null!);
@@ -112,21 +116,21 @@ export default function ContatoComercialAlertWidget({ currentUser }: { currentUs
   }, [verificar]);
 
   const fecharHoje = () => {
-    alertasHoje.forEach(c => dismiss(c.id, 'hoje'));
+    alertasHoje.forEach(c => dismiss(c.id!, 'hoje'));
     setShowHoje(false);
     setAlertasHoje([]);
   };
 
   const fecharAmanha = () => {
-    alertasAmanha.forEach(c => dismiss(c.id, 'amanha'));
+    alertasAmanha.forEach(c => dismiss(c.id!, 'amanha'));
     setShowAmanha(false);
     setAlertasAmanha([]);
   };
 
   // Abre o card no CRM pela navegação que já existe (`acn:ir-para-aba` confere se a pessoa tem a aba CRM e, ao trocar, manda o
   // `analise:abrir-origem` que abre o card). O contato aberto sai do aviso (já foi visto); o aviso some quando o último sai.
-  const abrirNoCrm = (c: Livre, tipo: 'hoje' | 'amanha') => {
-    dismiss(c.id, tipo);
+  const abrirNoCrm = (c: ContatoAgendado, tipo: 'hoje' | 'amanha') => {
+    dismiss(c.id!, tipo);
     if (tipo === 'hoje') setAlertasHoje(l => l.filter(x => x.id !== c.id));
     else setAlertasAmanha(l => l.filter(x => x.id !== c.id));
     window.dispatchEvent(new CustomEvent('acn:ir-para-aba', { detail: { aba: 'crm', depois: { nome: 'analise:abrir-origem', detalhe: { origem: 'crm', origemId: c.id } } } }));
@@ -134,11 +138,11 @@ export default function ContatoComercialAlertWidget({ currentUser }: { currentUs
 
   return (
     <>
-      {showHoje && alertasHoje.length > 0 && (
-        <BannerComercial contatos={alertasHoje} titulo="Contato comercial HOJE" icone={mdiPhoneOutline} tom="erro" onClose={fecharHoje} onAbrir={(c: Livre) => abrirNoCrm(c, 'hoje')} />
-      )}
       {showAmanha && alertasAmanha.length > 0 && (
-        <BannerComercial contatos={alertasAmanha} titulo="Contato comercial amanhã" icone={mdiCalendarOutline} tom="atencao" onClose={fecharAmanha} onAbrir={(c: Livre) => abrirNoCrm(c, 'amanha')} acima={showHoje && alertasHoje.length > 0} />
+        <BannerComercial contatos={alertasAmanha} titulo="Contato comercial amanhã" icone={mdiCalendarOutline} tom="atencao" onClose={fecharAmanha} onAbrir={c => abrirNoCrm(c, 'amanha')} />
+      )}
+      {showHoje && alertasHoje.length > 0 && (
+        <BannerComercial contatos={alertasHoje} titulo="Contato comercial HOJE" icone={mdiPhoneOutline} tom="erro" onClose={fecharHoje} onAbrir={c => abrirNoCrm(c, 'hoje')} />
       )}
     </>
   );

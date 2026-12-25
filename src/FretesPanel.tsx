@@ -7,7 +7,7 @@
 // As regras do quadro (coluna, selos, filtros, ordem, números) estão em FretesQuadro.ts; as peças de tela, em FretesQuadroTela.tsx; a janela "Novo frete", em FretesNovo.tsx.
 import { escHtml } from './EscaparHtml';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { mdiAlertOutline, mdiCalendarOutline, mdiCheck, mdiClockOutline, mdiClose, mdiContentCopy, mdiContentSaveOutline, mdiLightbulbOnOutline, mdiLinkVariant, mdiMapMarkerOutline, mdiOpenInNew, mdiPaperclip, mdiPencilOutline, mdiPlus, mdiRefresh, mdiTrashCanOutline, mdiTrayArrowDown, mdiTrayArrowUp, mdiTruckFastOutline, mdiViewColumnOutline, mdiFormatListBulleted, mdiTruckCheckOutline } from '@mdi/js';
+import { mdiAlertOutline, mdiCalendarOutline, mdiCheck, mdiClockOutline, mdiClose, mdiContentCopy, mdiContentSaveOutline, mdiLightbulbOnOutline, mdiLink, mdiLinkVariant, mdiMapMarkerOutline, mdiOpenInNew, mdiPaperclip, mdiPencilOutline, mdiPlus, mdiRefresh, mdiTrashCanOutline, mdiTrayArrowDown, mdiTrayArrowUp, mdiTruckFastOutline, mdiViewColumnOutline, mdiFormatListBulleted, mdiTruckCheckOutline } from '@mdi/js';
 import { bancoLogistica as supabase } from './banco';
 import { SeriaisDaCarga } from './SeriaisDaCarga';
 import type { Database } from './banco/tipos.logistica';
@@ -22,6 +22,7 @@ import { logChange, useUnreadMap, useMarkAsRead } from './AuditSystem';
 import { resolverMencoesRespondidas } from './MencaoTextarea';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { hojeISO, Botao, BotaoFechar, Chips, Selo, Faixa } from './Interface';
+import { freteComOutroEndereco, destinoDoFrete } from './MudancaDeVenda';
 import type { ItemMenu } from './Interface';
 import Icone from './Icone';
 import { liberarOpQuandoOFreteSai, freteSemEntrega, rotuloSemEntrega, explicacaoSemEntrega } from './FreteDaOp';
@@ -33,6 +34,7 @@ import { documentoDaOp, valorDaNfDaOp, formatarDocumento, erroDoDocumentoDoClien
 import { lerClientesDasOps, gravarDocumentoDaOp, pedirDocumentoAoVendedor } from './ClienteDocumentoOpDados';   // 27/11/2026: CPF/CNPJ do cliente e valor da NF-e na janela do frete
 import { intervaloVisivel } from './IntervaloVisivel';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
+import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';
 import { copiarTexto } from './CopiarTexto';
 import { lerPaginado } from './LerPaginado';
 import { colunasDoQuadro, COLUNA_DOS_CANCELADOS, DIRECOES, DIRECOES_VALIDAS, FILTROS_DO_QUADRO, FILTROS_VALIDOS, dataBR, diaDe, estaEmAberto, estaNaJanelaDoQuadro, freteCombinaComABusca, idDaCotacaoMaisBarata, passaNaDirecao, passaNoFiltro, passoAte, resumoDoQuadro, selosDoFrete, situacaoDoFrete, textoParaPedirCotacao, ehDeSaida } from './FretesQuadro';
@@ -283,7 +285,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
     logChange({ module: 'logistica', entityType: 'pcp_fretes', entityId: modalFrete.id, changeType: 'UPDATE',
       oldRow: modalFrete, newRow: { ...modalFrete, ...novo }, user: currentUser });
     setSalvandoEmb(false);
-    setModalFrete((m) => ({ ...m!, ...novo }));
+    setModalFrete((m) => m && ({ ...m, ...novo }));   // fechada enquanto gravava: não reabre (vale para as três)
     setEditEmb(null);
     fetchAll();
     if (erroRem) mostrarAviso('A embalagem do frete foi salva, mas a cópia na remessa da OP não: ' + erroRem.message, 'atencao');
@@ -339,7 +341,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
     setNovaPrevista(null);
     if (f.vinculo_tipo === 'op_os' && f.vinculo_id) {
       setClientesDaOp([]); setErroDadosDaOp(''); setDocDigitado('');
-      supabase.from('oples').select('id,opl,frete_responsavel,status_geral,cliente_id,cliente_nome,cliente_documento,cnpj_faturamento,faturamento_empresa,responsavel_comercial,vendedor,criado_por,criado_por_nome').eq('id', f.vinculo_id).maybeSingle().then(async ({ data, error }) => {
+      supabase.from('oples').select('id,opl,frete_responsavel,status_geral,cliente_id,cliente_nome,cliente_documento,cnpj_faturamento,faturamento_empresa,responsavel_comercial,vendedor,criado_por,criado_por_nome,destino_cep,destino_cidade,destino_uf,destino_logradouro,destino_numero,destino_bairro,destino_complemento').eq('id', f.vinculo_id).maybeSingle().then(async ({ data, error }) => {
         if (error) { setErroDadosDaOp(`Não foi possível ler os dados da OP (${error.message}).`); return; }
         if (!data) { setOpDoFrete(null); return; }
         // o valor total da OP mora em outra tabela (quem não vê valores recebe nulo)
@@ -363,6 +365,21 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
     await carregarDetalhes(f);
   };
   abrirModalFreteRef.current = abrirModalFrete;
+
+  // 24/12/2026: o frete aberto tem endereço, `#/logistica/frete/<código>` (atalho da janela da OP, link, F5, Voltar e Avançar). Quem troca para a aba Fretes é a LogisticaTab.
+  useRegistroNoEndereco({
+    tela: 'logistica', tipo: 'frete', rotulo: 'o pedido de frete',
+    aberto: modalFrete?.id ? String(modalFrete.id) : null,
+    ler: async (chave) => {
+      const r = await lerPorCodigo(supabase.from('pcp_fretes').select('*').eq('id', chave).maybeSingle());
+      if (!r.registro) return r;
+      const v = await anexarValoresDoFrete(r.registro);
+      if (v.erro) mostrarAviso('Não foi possível ler o valor deste pedido de frete (' + v.erro + '). O resto está certo.', 'erro');
+      return { registro: v.frete, erro: '' };
+    },
+    mostrar: (f) => { void abrirModalFrete(f); },
+    fechar: fecharModalFrete,
+  });
 
   const adicionarCotacao = async () => {
     if (!modalFrete) return;
@@ -699,7 +716,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
     }).eq('id', modalFrete.id).select('id');
     setSalvandoRastreio(false);
     if (error || !data || data.length === 0) { mostrarAviso('Não foi possível salvar o CT-e e o rastreio' + (error ? ': ' + explicarErroDoBanco(error) : ' (o banco não confirmou).'), 'erro'); return; }
-    setModalFrete((f) => ({ ...f!, numero_cte: numeroCte.trim() || null, codigo_rastreio: codigoRastreio.trim() || null, url_rastreio: urlRastreio.trim() || null }));
+    setModalFrete((f) => f && ({ ...f, numero_cte: numeroCte.trim() || null, codigo_rastreio: codigoRastreio.trim() || null, url_rastreio: urlRastreio.trim() || null }));
     mostrarAviso('CT-e e rastreio salvos.', 'ok');
     fetchAll();
   };
@@ -849,7 +866,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
     if (error || !data || data.length === 0) { mostrarAviso('Não foi possível mudar a data prevista' + (error ? ': ' + explicarErroDoBanco(error) : ' (o banco não confirmou).'), 'erro'); return; }
     logChange({ module: 'logistica', entityType: 'pcp_fretes', entityId: modalFrete.id, changeType: 'UPDATE',
       oldRow: modalFrete, newRow: { ...modalFrete, data_prevista: nova || null }, user: currentUser, metadata: { campo: 'data_prevista' } });
-    setModalFrete(m => ({ ...m!, data_prevista: nova || null }));
+    setModalFrete(m => m && ({ ...m, data_prevista: nova || null }));
     setNovaPrevista(null);
     mostrarAviso(nova ? `Entrega reprogramada para ${dataBR(nova)}.` : 'Data prevista removida.', 'ok');
     fetchAll(true);
@@ -1089,7 +1106,10 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
           <div className="modal-box acn-modal-cadastro acn-fre-jan" role="dialog" aria-label={`Frete ${m.descricao}`}>
             <div className="acn-modal-cab">
               <span className="modal-title">Frete — {m.descricao}</span>
-              <BotaoFechar onClick={fecharModalFrete} />
+              <div className="acn-opl-cab-acoes">
+                <Botao variante="discreto" pequeno icone={mdiLink} title="Copiar o link deste pedido de frete para colar numa mensagem ou e-mail" aria-label="Copiar o link deste pedido de frete" onClick={() => copiarLinkDoRegistroComAviso('logistica', 'frete', String(m.id), 'do pedido de frete')} />
+                <BotaoFechar onClick={fecharModalFrete} />
+              </div>
             </div>
             <div className="acn-modal-corpo acn-form-cheio">
               <div className="acn-fre-topo">
@@ -1176,6 +1196,12 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
                 </div>
               )}
 
+              {/* Onda 3 do Comercial (3.3): o Comercial corrigiu o endereço da OP e o frete já não estava em cotação */}
+              {opDoFrete && m.direcao !== 'inbound' && m.status !== 'Entregue' && m.status !== 'Cancelado' && freteComOutroEndereco(m, opDoFrete) && (
+                <div data-teste="endereco-diferente">
+                  <Faixa tom="erro" icone={mdiAlertOutline}>O endereço da OP {opDoFrete.opl} é diferente do deste frete: {destinoDoFrete(opDoFrete).destino_endereco || destinoDoFrete(opDoFrete).destino}, CEP {destinoDoFrete(opDoFrete).cep_destino}. Confira antes de despachar.</Faixa>
+                </div>
+              )}
               {erroDadosDaOp && <Faixa tom="atencao" icone={mdiAlertOutline}>{erroDadosDaOp} O CPF/CNPJ e o valor da NF-e podem estar incompletos aqui; feche e abra o frete de novo.</Faixa>}
               {opDoFrete && !m.cnpj_cpf_destinatario && (!docDaOp || docDaOp.origem !== 'op') && !erroDadosDaOp && (
                 <div className="acn-quadro acn-log-doc">

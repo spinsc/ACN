@@ -18,6 +18,8 @@ import { baseOplDe } from './BaseDoLote';
 import { anexarValoresDasOps, anexarValoresDaOp } from './OpValores';
 import { logChange } from './AuditSystem';
 import { camposQueChegamNaUnidade, fluxoDaOp, resumoDosFluxosDoLote } from './FluxoMisto';
+import { kitFechado, camposTravados, rotuloDaMudanca } from './MudancaDeVenda';
+import { depoisDaMudanca, motivoQueNaoTrocaOFluxo, type UnidadeMudada } from './MudancaDeVendaDados';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
@@ -63,6 +65,8 @@ export type ResultadoLote = {
   semHistorico: { opl: string; motivo: string }[];
   // 27/10/2026 (fluxo misto, M2): lote com fluxos diferentes — frete, destino, M.O. e o próprio fluxo só vão para as unidades do mesmo fluxo; aqui, quem ficou sem e quais campos
   deOutroFluxo?: { opl: string; campos: string[] }[];
+  unidades: UnidadeMudada[];      // as que mudaram, como estavam antes e o que mudou em cada (Onda 3 do Comercial: quem é avisado)
+  avisos: string[];               // o que o kit fechado segurou e o que o aviso ao setor não conseguiu fazer
   erroLeitura?: string;
 };
 /** O resultado pede atenção da pessoa: houve unidade que falhou ou ficou sem registro no histórico. */
@@ -88,8 +92,8 @@ export async function lerOutrasUnidadesDoLote(op: Livre): Promise<{ lista: Livre
  * `somenteFluxo` (fluxo misto, 27/10/2026): num lote com fluxos diferentes (parte adaptada, parte enviada), o que depende de COMO a unidade é entregue — o fluxo, o frete, o destino e a mão de obra —
  *   só vai para as unidades do mesmo fluxo. Por padrão é o fluxo da unidade aberta (`op`); a tela do lote, que não tem unidade aberta, escolhe (ou deixa `null`: aí esses campos não vão para ninguém).
  */
-export async function aplicarNoLote({ op, mudados, usuario, ehGerente, origem, somenteFluxo }: { op: Livre; mudados: Livre; usuario: UsuarioLogado; ehGerente: boolean; origem: string; somenteFluxo?: string | null }): Promise<ResultadoLote> {
-  const r: ResultadoLote = { atualizadas: [], iguais: 0, puladas: [], falhas: [], semHistorico: [], deOutroFluxo: [] };
+export async function aplicarNoLote({ op, mudados, usuario, ehGerente, origem, somenteFluxo, motivo = '', semAviso = false }: { op: Livre; mudados: Livre; usuario: UsuarioLogado; ehGerente: boolean; origem: string; motivo?: string; semAviso?: boolean; somenteFluxo?: string | null }): Promise<ResultadoLote> {
+  const r: ResultadoLote = { atualizadas: [], iguais: 0, puladas: [], falhas: [], semHistorico: [], deOutroFluxo: [], unidades: [], avisos: [] };
   const campos = camposDoLote(mudados);
   if (!campos.length) return r;
   const { lista, erro } = await lerOutrasUnidadesDoLote(op);
@@ -108,6 +112,17 @@ export async function aplicarNoLote({ op, mudados, usuario, ehGerente, origem, s
       doCampos = doCampos.filter(k => k !== 'itens_vendidos');
       if (!doCampos.length) { r.puladas.push({ opl: u.opl, motivo: 'BOM já liberada (itens vendidos)' }); continue; }
     }
+    // Onda 3 do Comercial (D21): depois do kit, o que refaz não chega à unidade (quem não é gerente)
+    if (!ehGerente && kitFechado(u)) {
+      const travados = camposTravados(Object.fromEntries(doCampos.map(k => [k, true])));
+      doCampos = doCampos.filter(k => !travados.includes(k));
+      if (!doCampos.length) { r.puladas.push({ opl: u.opl, motivo: 'kit já fechado' }); continue; }
+      if (travados.length) r.avisos.push(`${u.opl}: ${travados.map(rotuloDaMudanca).join(', ')} não mudou (kit já fechado).`);
+    }
+    if (doCampos.includes('fluxo_entrega')) {
+      const recusa = await motivoQueNaoTrocaOFluxo(u as Opl);
+      if (recusa) { r.avisos.push(recusa); doCampos = doCampos.filter(k => k !== 'fluxo_entrega'); }
+    }
     const alteracao: Record<string, Livre> = {};
     doCampos.forEach(k => { if (normalizar(k, mudados[k]) !== normalizar(k, u[k])) alteracao[k] = mudados[k]; });
     const ks = Object.keys(alteracao);
@@ -125,13 +140,15 @@ export async function aplicarNoLote({ op, mudados, usuario, ehGerente, origem, s
       : `${k}: ${u[k] ?? '—'} → ${alteracao[k] ?? '—'}`).join('; ');
     const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
       opl_id: u.id, numero_opl: u.opl, setor: usuario?.perfil || 'Comercial',
-      evento: `${origem} por ${usuario?.nome || '—'}, a partir da ${op.opl} — ${resumo}`,
+      evento: `${origem} por ${usuario?.nome || '—'}, a partir da ${op.opl} — ${resumo}${motivo ? `. Motivo: ${motivo}` : ''}`,
       status_anterior: u.status_geral, status_novo: u.status_geral,
       usuario_nome: (usuario?.nome || null) as string, usuario_email: usuario?.email || null, data_hora: agora,
     }]);
     if (erroLog) r.semHistorico.push({ opl: u.opl, motivo: erroLog.message });
     r.atualizadas.push(u.opl);
+    r.unidades.push({ antes: u as Opl, mudados: alteracao });
   }
+  if (!semAviso && r.unidades.length) r.avisos.push(...await depoisDaMudanca({ antes: r.unidades[0].antes, mudados: r.unidades[0].mudados, outras: r.unidades.slice(1), usuario, motivo, historicoJaGravado: true }));
   return r;
 }
 
@@ -151,6 +168,7 @@ export function textoDoResultadoLote(r: ResultadoLote, totalOutras: number, toda
   }
   if (r.falhas.length) partes.push(`FALHOU em ${r.falhas.length}: ${r.falhas.slice(0, 3).join(' | ')}`);
   const sem = r.semHistorico || [];
+  if ((r.avisos || []).length) partes.push(r.avisos.join(' '));
   if (sem.length) partes.push(`${sem.length} alterada(s) mas SEM registro no histórico da OP (${[...new Set(sem.map(x => x.motivo))].slice(0, 2).join(' | ')}): ${sem.slice(0, 3).map(x => x.opl).join(', ')}${sem.length > 3 ? '…' : ''}`);
   return partes.join(' · ') + '.';
 }

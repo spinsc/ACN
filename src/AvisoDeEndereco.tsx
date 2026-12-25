@@ -12,13 +12,13 @@ export default function AvisoDeEndereco({ bloqueio, rotulo, aoIrParaInicio }: {
 }) {
   if (bloqueio.tipo === 'conferindo') {
     return (
-      <div className="acn-endereco-aviso">
+      <div className="acn-vn acn-endereco-aviso">
         <Faixa tom="info">Conferindo o seu acesso a esta tela…</Faixa>
       </div>
     );
   }
   return (
-    <div className="acn-endereco-aviso">
+    <div className="acn-vn acn-endereco-aviso">
       <Faixa tom="erro" acao={<Botao variante="primario" onClick={aoIrParaInicio}>Ir para a tela inicial</Botao>}>
         Você não tem acesso a esta tela{rotulo ? <> (<strong>{rotulo}</strong>)</> : null}. Se a liberação é nova, atualize a página (F5); se não, peça a um Admin.
       </Faixa>

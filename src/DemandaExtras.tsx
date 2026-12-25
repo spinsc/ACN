@@ -1,11 +1,13 @@
 import React, { useState, useEffect } from 'react';
 import { bancoDemandas as supabase } from './banco';
-import { Botao, Selo } from './Interface';
+import { Botao } from './Interface';
+import { CartaoVn, SeloVn } from './VisualNovo';
 import Icone from './Icone';
-import { mdiAccountGroupOutline, mdiPuzzleOutline, mdiAccountOutline, mdiPencilOutline, mdiPlus } from '@mdi/js';
+import { mdiAccountGroupOutline, mdiPencilOutline, mdiPlus } from '@mdi/js';
 import { ModalEditarParticipantes, notificarParticipantes, novosParticipantes } from './Participantes';
-import type { Livre } from './LivreTipos';
 import type { Participante } from './Participantes';
+import type { AnexoDaDemanda, Demanda } from './DemandaTipos';
+import type { UsuarioLogado } from './UsuarioLogado';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PEÇAS NOVAS DAS DEMANDAS — 08/10/2026 (pedidos do usuário, desenhos aprovados por ele)
@@ -15,31 +17,29 @@ import type { Participante } from './Participantes';
 //  • DESCRIÇÃO DO ANEXO: texto livre ao lado de cada arquivo, ao anexar e depois (demanda_avulsa_anexos.descricao).
 // ─────────────────────────────────────────────────────────────────────────────
 
-export const membrosDe = (d: Livre): { email: string; nome: string }[] =>
-  (Array.isArray(d?.membros) ? d.membros : []).filter((m: Livre) => m?.email).map((m: Livre) => ({ email: String(m.email), nome: m.nome || m.email }));
+export const membrosDe = (d: { membros?: unknown } | null | undefined): { email: string; nome: string }[] =>
+  ((Array.isArray(d?.membros) ? d.membros : []) as { email?: string; nome?: string }[]).filter(m => m?.email).map(m => ({ email: String(m.email), nome: String(m.nome || m.email) }));
 
 /** Chave estável de um arquivo escolhido (para guardar a descrição dele até gravar). */
 export const chaveArquivo = (f: File) => `${f.name}|${f.size}|${f.lastModified}`;
 
-/** "👥 3" pequeno para o card da lista. */
-export function MembrosResumo({ d }: Livre) {
+/** Quantos envolvidos, pequeno, para o cartão da lista. */
+export function MembrosResumo({ d }: { d: Demanda }) {
   const ms = membrosDe(d);
   if (!ms.length) return null;
-  return <span title={'Envolvidos: ' + ms.map(m => m.nome).join(', ')} className="acn-dex-resumo"><Icone path={mdiAccountGroupOutline} size={13} /> {ms.length}</span>;
+  return <span title={'Envolvidos: ' + ms.map(m => m.nome).join(', ')} ><Icone path={mdiAccountGroupOutline} size={15} />{ms.length}</span>;
 }
 
 /** Bloco do detalhe: quem está envolvido + botão para mudar a lista (grava e avisa quem entrou agora). */
-export function MembrosDaDemanda({ demanda, tabela = 'demandas_avulsas', contexto = 'demanda_avulsa', abaDestino, currentUser, podeEditar, onSaved }: Livre) {
+export function MembrosDaDemanda({ demanda, currentUser, podeEditar, onSaved }: { demanda: Demanda; currentUser: UsuarioLogado; podeEditar: boolean; onSaved?: () => void }) {
   const [aberto, setAberto] = useState(false);
   const ms = membrosDe(demanda);
   const salvar = async (lista: Participante[]) => {
-    const upd: Livre = { membros: lista };
-    if (tabela === 'demandas_avulsas') upd.atualizado_em = new Date().toISOString();
-    const { error } = await supabase.from(tabela).update(upd).eq('id', demanda.id);
+    const { error } = await supabase.from('demandas_avulsas').update({ membros: lista, atualizado_em: new Date().toISOString() }).eq('id', demanda.id);
     if (error) return 'Não foi possível gravar: ' + error.message;
     const falhas = await notificarParticipantes({
-      novos: novosParticipantes(ms, lista), autor: currentUser, contexto, contextoId: String(demanda.id),
-      descricao: demanda.titulo || 'Demanda', abaDestino: abaDestino || String(demanda.setor || '').toLowerCase(),
+      novos: novosParticipantes(ms, lista), autor: currentUser, contexto: 'demanda_avulsa', contextoId: String(demanda.id),
+      descricao: demanda.titulo || 'Demanda', abaDestino: String(demanda.setor || '').toLowerCase(),
       trecho: `Você foi adicionado como envolvido na demanda "${demanda.titulo || ''}"`,
     });
     onSaved?.();
@@ -47,18 +47,16 @@ export function MembrosDaDemanda({ demanda, tabela = 'demandas_avulsas', context
   };
   if (!ms.length && !podeEditar) return null;
   return (
-    <div className="acn-dex-caixa">
-      <span className="acn-dex-tit"><Icone path={mdiAccountGroupOutline} size={14} /> Envolvidos</span>
-      {ms.length ? ms.map(m => <span key={m.email} className="acn-participante-chip">{m.nome}</span>) : <span className="acn-ajuda">ninguém além do responsável</span>}
-      {podeEditar && <Botao pequeno variante="discreto" onClick={() => setAberto(true)}>{ms.length ? 'Editar' : '+ Adicionar'}</Botao>}
-      {aberto && <ModalEditarParticipantes titulo={demanda.titulo || 'Demanda'} inicial={ms} donoEmail={demanda.criado_por} onSalvar={salvar} onClose={() => setAberto(false)} />}
-    </div>
+    <CartaoVn titulo="Envolvidos" extra={podeEditar && <Botao pequeno variante="discreto" icone={ms.length ? mdiPencilOutline : mdiPlus} aria-label={ms.length ? 'Editar os envolvidos' : 'Adicionar envolvidos'} onClick={() => setAberto(true)}>{ms.length ? 'Editar' : 'Adicionar'}</Botao>}>
+      {ms.length ? <div className="acn-participantes-chips">{ms.map(m => <span key={m.email} className="acn-participante-chip">{m.nome}</span>)}</div> : <span className="acn-ajuda">Ninguém além do responsável.</span>}
+      {aberto && <ModalEditarParticipantes titulo={demanda.titulo || 'Demanda'} inicial={ms} donoEmail={demanda.criado_por || undefined} onSalvar={salvar} onClose={() => setAberto(false)} />}
+    </CartaoVn>
   );
 }
 
 /** Bloco do detalhe de uma PARTE de demanda composta: mostra todas as partes (uma por setor) e quantas já foram concluídas. */
-export function GrupoDaDemanda({ demanda }: Livre) {
-  const [partes, setPartes] = useState<Livre[]>([]);
+export function GrupoDaDemanda({ demanda }: { demanda: Demanda }) {
+  const [partes, setPartes] = useState<Pick<Demanda, 'id' | 'setor' | 'status' | 'responsavel_nome' | 'prazo'>[]>([]);
   useEffect(() => {
     if (!demanda?.grupo_id) { setPartes([]); return; }
     let vivo = true;
@@ -70,29 +68,24 @@ export function GrupoDaDemanda({ demanda }: Livre) {
   const ativas = partes.filter(p => p.status !== 'Cancelada');
   const feitas = ativas.filter(p => p.status === 'Concluída').length;
   return (
-    <div className="acn-dex-grupo">
-      <div className="acn-dex-grupo-tit">
-        <Icone path={mdiPuzzleOutline} size={14} /> Demanda composta — {feitas} de {ativas.length} setores concluíram a sua parte{feitas === ativas.length ? ' · TUDO CONCLUÍDO' : ''}
-      </div>
-      <div className="acn-dex-partes">
-        {partes.map(p => (
-          <div key={p.id} className={'acn-dex-parte' + (p.id === demanda.id ? ' atual' : '')}>
-            <span className="acn-dex-setor">{p.setor}{p.id === demanda.id ? ' (esta)' : ''}</span>
-            <Selo familia={p.status === 'Concluída' ? 'ok' : p.status === 'Em Andamento' ? 'info' : p.status === 'Cancelada' ? 'neutro' : 'atencao'} ponto={false}>{p.status}</Selo>
-            <span className="acn-ajuda">{p.responsavel_nome ? <><Icone path={mdiAccountOutline} size={13} /> {p.responsavel_nome}</> : 'sem responsável ainda'}</span>
-          </div>
-        ))}
-      </div>
-    </div>
+    <CartaoVn titulo="Demanda composta">
+      <p>{feitas} de {ativas.length} setores concluíram a sua parte{feitas === ativas.length ? '. Tudo concluído.' : '.'}</p>
+      {partes.map(p => (
+        <div key={p.id} className="acn-dem-parte" aria-current={p.id === demanda.id || undefined}>
+          <span><b>{p.setor}</b>{p.id === demanda.id ? ' (esta)' : ''}<small>{p.responsavel_nome || 'sem responsável ainda'}</small></span>
+          <SeloVn tom={p.status === 'Concluída' ? 'bom' : p.status === 'Em Andamento' ? 'info' : 'neutro'}>{p.status}</SeloVn>
+        </div>
+      ))}
+    </CartaoVn>
   );
 }
 
 /** Na criação: um campo de descrição para cada arquivo escolhido. */
-export function DescricoesDosArquivos({ arquivos, descricoes, onChange }: Livre) {
+export function DescricoesDosArquivos({ arquivos, descricoes, onChange }: { arquivos: File[]; descricoes: Record<string, string>; onChange: (d: Record<string, string>) => void }) {
   if (!arquivos?.length) return null;
   return (
     <div className="acn-dex-descs">
-      {arquivos.map((f: File) => (
+      {arquivos.map(f => (
         <input key={chaveArquivo(f)} className="acn-input acn-dex-desc" aria-label={'Descrição de ' + f.name}
           placeholder={`Descrição de "${f.name}" (opcional) — o que é este arquivo?`}
           value={descricoes[chaveArquivo(f)] || ''} onChange={e => onChange({ ...descricoes, [chaveArquivo(f)]: e.target.value })} />
@@ -102,7 +95,7 @@ export function DescricoesDosArquivos({ arquivos, descricoes, onChange }: Livre)
 }
 
 /** No detalhe: descrição do anexo já enviado, editável por quem pode (adiciona, muda ou apaga o texto). */
-export function DescricaoDoAnexo({ anexo, pode, onSaved }: Livre) {
+export function DescricaoDoAnexo({ anexo, pode, onSaved }: { anexo: AnexoDaDemanda; pode: boolean; onSaved?: () => void }) {
   const [editando, setEditando] = useState(false);
   const [texto, setTexto] = useState(anexo.descricao || '');
   const [salvando, setSalvando] = useState(false);

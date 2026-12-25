@@ -2,6 +2,22 @@
 
 Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. **Leia antes de mexer em banco, tipos ou hooks.** Entrada nova só para bug **não trivial** que apareceu e foi corrigido (a skill `encerrar-sessao` pede isso ao fim da sessão). Formato fixo: `### [dia/mês/ano] Título curto`, depois **Sintoma**, **Causa Raiz** e **Regra de Prevenção**. A mais nova fica em cima. Só fato conferido: o que não foi testado diz que não foi.
 
+### [24/12/2026] Escolha que some ao salvar: a tela guardava o registro da lista, não o código
+
+**Sintoma:** formação de preços de plataforma desativada abria como "Sem Plataforma" e o Salvar apagava a ligação, sem aviso. O mesmo com a lista que falhou ou ainda não tinha chegado, e o rascunho do navegador trazia o vazio de volta depois do conserto.
+
+**Causa Raiz:** o estado era o objeto achado em uma lista filtrada (só as ativas); não achou, virou nulo, e nulo se grava.
+
+**Regra de Prevenção:** campo que escolhe um registro guarda o **código** gravado; o registro da lista só serve para mostrar. "Não achei na lista" nunca vira "vazio" ao salvar. Mudou o formato do que se guarda no navegador, marque a versão: o rascunho antigo continua chegando.
+
+### [24/12/2026] "Ver mais" que só aumenta o limite para nas 1.000 linhas
+
+**Sintoma:** (achado de revisão, antes de publicar) o histórico da estrutura diria "nenhuma mudança" sem ter lido o resto.
+
+**Causa Raiz:** o banco devolve no máximo 1.000 linhas por consulta: com `limit(1200)` vêm 1.000, e a tela conclui que acabou.
+
+**Regra de Prevenção:** lista longa lê por página (`range`) e soma, ou usa `lerPaginado`; o teste simula mais de 1.000 linhas.
+
 ### [24/12/2026] O cadastro escolhido "ligava" na tela e o banco desligava; o CNPJ de um cliente ia para outro
 
 **Sintoma:** (achados de revisão, antes de publicar) a OP escolhia o cliente do cadastro e salvava com a ligação vazia; trocar de cliente levava junto o CPF/CNPJ do anterior, inclusive para o cadastro do novo; "usar em todas" com campo vazio apagava o das outras OPs.

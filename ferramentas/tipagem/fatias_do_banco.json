@@ -284,7 +284,12 @@
       "licitacoes_basico"
     ],
     "funcoes": [
+      "op_cancelar_conferir",
+      "op_cancelar_venda",
+      "op_negar_cancelamento",
       "op_pausar",
+      "op_pedir_cancelamento",
+      "op_retirar_cancelamento",
       "op_retirada_cancelar",
       "op_retirada_combinar",
       "op_retirada_registrar",
@@ -849,7 +854,7 @@
       "engenharia_horas_tarefas",
       "horas_extras"
     ],
-    "funcoes": [],
+    "funcoes": ["pessoa_id_por_texto", "pessoa_nome"],
     "jsonComoAny": true,
     "retornos": {}
   },

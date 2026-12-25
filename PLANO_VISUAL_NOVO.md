@@ -44,6 +44,27 @@ O passo a passo está em [.claude/skills/visual-novo/SKILL.md](.claude/skills/vi
 
 **Peça comum.** (1) O visual novo entra com nomes novos: `src/visual-novo.css` (importado no `main.tsx` entre `design.css` e `responsivo.css`), classes e tokens `acn-vn-*`, peças em `src/VisualNovo*.tsx`. O que já existe em `design.css`, `index.css`, `responsivo.css`, `Interface.tsx` e `Feedback.tsx` **não muda até a etapa 31**: 334 arquivos dependem delas, e tela não migrada não pode mudar sozinha. (2) Arquivo que aparece em mais de uma tela: ver a segunda tabela da seção 5.
 
+**As peças (etapa 0).** Exemplo de uso de cada uma: `ferramentas/visual_novo/vitrine/vitrine.tsx`.
+
+| Preciso de | Uso |
+|---|---|
+| A tela inteira | `TelaVn` com `abas={<AbasVn/>}` e `barra={<BarraVn/>}`; `rola` para página comum |
+| Fila e o registro ao lado (R4, R15) | `ListaDetalhe` + `ItemVn`; `grupos` para fila grande; em espaço estreito mostra um de cada vez sozinha |
+| Kanban (R3) | `QuadroVn` > `ColunaVn` > `CartaoDoQuadroVn`; o arrastar continua na tela |
+| Quadro, Lista, Tabela | `VisaoVn` |
+| Janela | `JanelaVn` (`lado` é a coluna estreita; `tamanho`; sem `onFechar`, só sai respondendo; `classeFundo` para camada própria) |
+| Painel que entra pela direita | `GavetaVn` (`VisualNovoPaineis.tsx`): `acoes`, `filtros`, `rodape` |
+| Linha ou cartão que se clica e não é botão | `{...comoBotao(acao)}` (`VisualNovoPaineis.tsx`): mouse e teclado |
+| Dentro do detalhe | `TituloVn`, `FaixaVn`, `DadosVn`, `PassosVn`, `ParteVn`, `CartaoVn`, `LinhaVn`, `AcoesVn`, `SeloVn` |
+| Itens com busca no cadastro, vínculo, @menção, participantes, responsável | as peças de sempre (`DemandaItens`, `VinculoPicker`, `MencaoTextarea`, `Participantes`, `ColaboradorSelect`): o visual delas dentro de `.acn-vn` está em `visual-novo-campos.css` |
+| Botão, filtro, campo, tabela, menu ⋯ | as peças de sempre: dentro de `.acn-vn` já saem com o visual novo, e o teste antigo continua achando-as |
+
+**R15 na prática.** Quem tira a pessoa do detalhe por outro caminho (trocar de tela, abrir outro registro por código) chama antes `podeSairDoDetalhe()` (`JanelaFecharFora.ts`); ação que grava sem o botão Salvar chama `marcarDetalheGravado()`. `ListaDetalhe`, `AbasVn` e `VisaoVn` já perguntam. Desde a etapa 1 perguntam também o menu, a busca geral e todo atalho (`irParaTela`, `irParaRegistro`), o Sair e o Voltar ao Admin; quem precisa agir só depois que a tela abriu usa `irParaTela(id, { aoAbrir })`. **Etapa 3 (a primeira tela com detalhe):** o Voltar e o Avançar do navegador ainda não perguntam; resolver lá, com o endereço do registro na mão.
+
+**Ferramentas de tela:** `inventario.cjs <arquivos>` tira do código o rascunho do inventário; `fotos.cjs <nome> <tela>` fotografa com dados inventados (computador, tablet, celular, claro e escuro, PDF); `teste_pecas.cjs` testa as peças na vitrine: rode-o ao mexer nelas; `teste_casca.cjs` (com `SEM_BANCO=1`) testa menu, cabeçalho, busca, barra do celular e faixas: rode-o ao mexer na casca; `teste_paineis.cjs` (com `SEM_BANCO=1`) testa Menções, Avisos, Análises, avisos de Compras, chat, recados e alertas de contato, com os dados de `paineis_dados_inventados.cjs`; `teste_demandas.cjs` (com `SEM_BANCO=1`) testa o painel, a janela e a Nova Demanda com um banco de mentira que guarda o que a tela grava; `teste_quadros.cjs` (com `SEM_BANCO=1`) testa a agenda do setor e as análises (quadro, painel do card e janela de pedir), e `medir.cjs` mede contraste, letra, alvo e corte em qualquer tela.
+
+**A casca (etapa 1):** `VisualNovoCasca.tsx` e `visual-novo-casca.css`. Tela larga (1024 px ou mais): trilho verde com os grupos, e a lista do grupo abre ao lado. Menos que isso: cabeçalho verde e barra de baixo. Peça nova presa ao pé da tela (`position: fixed; bottom`) entra na lista do `visual-novo-casca.css` que sobe a altura dessa barra.
+
 **Janela nova** mantém a classe `modal-overlay` (com `acn-modal-cab` e `acn-modal-rodape`). Classe própria de fundo só depois da etapa 31, e só se entrar em `SELETOR_DE_JANELA` (`JanelaFecharForaRegras.ts`) e nas duas listas do `responsivo.css` que escondem o 📌 e o 💬; sem isso a janela perde o clicar fora e a pergunta de salvar, e a auditoria de janelas não acusa.
 
 **Impressão pela própria página** (`window.print()`): a regra `@media print` do `DashboardTab.tsx` tem de valer para as classes novas (menu, cabeçalho e barra do celular não saem no papel), e no papel sai sempre a tabela completa.
@@ -62,11 +83,11 @@ O quadro traz os arquivos principais; a lista inteira de cada tela sai do `arqui
 
 | # | Etapa ou tela | Arquivos principais (em `src/`) | Situação |
 |---|---|---|---|
-| 0 | Base: cores, tipos e peças **novas** (lista e detalhe já com a R15, quadro, janela), ferramenta de inventário e fotos. Nenhuma tela muda. Teste de navegador da peça: digitar no detalhe, clicar em outro item e conferir a pergunta; a lista relê sem apagar o digitado | `visual-novo.css`, `VisualNovo*.tsx` (novos), `main.tsx` | a fazer |
-| 1 | Casca: menu lateral, cabeçalho, barra do celular, busca geral, faixa Ver como, janela Trocar senha, faixas de sem acesso, sem conexão e falha ao abrir a tela, aviso de erro inesperado | `DashboardTab.tsx` (só a casca), `AvisoDeEndereco.tsx`, `FaixaDeConexao.tsx`, `CarregarTela.tsx`, `index.html` (raiz) | a fazer |
-| 1b | Painéis da casca: Menções, Avisos, avisos de compras e janela de paradas, Análises, chat, recados (📌), alertas de contato | `MencoesInboxPanel.tsx`, `AvisosOpPanel.tsx`, `AnaliseInboxPanel.tsx`, `ChatWidget.tsx`, `AvisoSistemaWidget.tsx`, `ContatoAlertWidget.tsx`, `ContatoComercialAlertWidget.tsx`, `ComprasFluxo.tsx` (só esses avisos) | a fazer |
+| 0 | Base: cores, tipos e peças **novas** (lista e detalhe já com a R15, quadro, janela), ferramenta de inventário e fotos. Nenhuma tela muda. Teste de navegador da peça: digitar no detalhe, clicar em outro item e conferir a pergunta; a lista relê sem apagar o digitado | `visual-novo.css`, `VisualNovo*.tsx` (novos), `main.tsx` | feita (24/12/2026) |
+| 1 | Casca: menu lateral, cabeçalho, barra do celular, busca geral, faixa Ver como, janela Trocar senha, faixas de sem acesso, sem conexão e falha ao abrir a tela, aviso de erro inesperado | `DashboardTab.tsx` (só a casca), `AvisoDeEndereco.tsx`, `FaixaDeConexao.tsx`, `CarregarTela.tsx`, `index.html` (raiz) | feita (24/12/2026) |
+| 1b | Painéis da casca: Menções, Avisos, avisos de compras e janela de paradas, Análises, chat, recados (📌), alertas de contato | `MencoesInboxPanel.tsx`, `AvisosOpPanel.tsx`, `AnaliseInboxPanel.tsx`, `ChatWidget.tsx`, `AvisoSistemaWidget.tsx`, `ContatoAlertWidget.tsx`, `ContatoComercialAlertWidget.tsx`, `ComprasFluxo.tsx` (só esses avisos) | feita (24/12/2026) |
 | 2 | Janela da OP, Dossiê, lote e janelas de ação da OP | `AcnTabShared.tsx`, `OpDossie.tsx`, `OpDossieLote.tsx`, `OpDoEndereco.tsx`, `OplEdicao.tsx`, `OpLote.tsx`, `CopiarOpModal.tsx`, `TrocarFluxoModal.tsx`, `LiberarFiscalModal.tsx`, `OplAcompModal.tsx`, `OplAnexosWidget.tsx`, `OndeEstaAgora.tsx`, `EquipeDaOp.tsx`, `OpPendencias.tsx`, `SaidaConjuntaTela.tsx` | a fazer |
-| 2b | Peças que aparecem em várias telas: demandas gerais, análises, agenda do setor, itens, vínculos, menção, participantes | `DemandaAvulsaPanel.tsx`, `DemandaExtras.tsx`, `DemandaDoEndereco.tsx`, `AnaliseWidget.tsx`, `AgendaWidget.tsx`, `DemandaItens.tsx`, `VinculoPicker.tsx`, `MencaoTextarea.tsx`, `Participantes.tsx`, `ColaboradorSelect.tsx`, `PausaDaDemanda.tsx` | a fazer |
+| 2b | Peças que aparecem em várias telas: demandas gerais, análises, agenda do setor, itens, vínculos, menção, participantes | `DemandaAvulsaPanel.tsx`, `DemandaExtras.tsx`, `DemandaDoEndereco.tsx`, `AnaliseWidget.tsx`, `AgendaWidget.tsx`, `DemandaItens.tsx`, `VinculoPicker.tsx`, `MencaoTextarea.tsx`, `Participantes.tsx`, `ColaboradorSelect.tsx`, `PausaDaDemanda.tsx` | feita (25/12/2026) |
 | 3 | PCP e Configurar OP (BOM) | `PCPTab.tsx`, `ConfigurarOp.tsx`, `OpItens.tsx` | a fazer |
 | 4 | Almoxarifado e Estoque | `AlmoxarifadoTab.tsx`, `Estoque.tsx` | a fazer |
 | 5 | Adaptação (kanban) | `ProducaoTab.tsx`, `ProducaoKanban.tsx` | a fazer |
@@ -117,13 +138,44 @@ O quadro traz os arquivos principais; a lista inteira de cada tela sai do `arqui
 - Favoritos por pessoa e "arrumar minha tela".
 - Botões de tamanho de letra e de contraste.
 - Marcar item por item o que já foi instalado na Adaptação.
+- Chat: ao entrar no sistema, a prévia das conversas e o número de não lidas só aparecem na primeira releitura, até 30 segundos depois (a primeira leitura roda antes de a lista de conversas estar pronta). Já era assim; é correção de uma linha.
+- Menções: depois de enviar uma resposta, clicar fora do painel ainda pergunta se quer fechar sem salvar. Já era assim.
+- Demandas gerais: a demanda só conta como vencida 24 horas depois do meio-dia do prazo; na manhã seguinte ela ainda aparece como urgente ("Venceu ontem") e não entra no filtro Vencidas. Já era assim; o certo seria virar o dia.
+- Achados altos de layout que já existiam e são das telas ainda não migradas: Engenharia › Quadro rola para o lado no celular (etapa 9) e o selo "Finalizada há N dias" passa da coluna em Financeiro › Pendências no tablet (etapa 20).
 
 ## 7. Decisões tomadas sozinho (para o usuário rever)
 
 - 24/12: enquanto o plano estiver ligado, o `/ux-fluxo` da madrugada não roda (os dois mexeriam nas mesmas telas).
 - 24/12: se outra sessão reservar a tela que o plano está migrando, quem cede é o plano.
 - 24/12: função, gatilho, índice e tudo de dinheiro, fiscal ou dado de pessoa no banco ficam fora do que ele faz sozinho.
+- 24/12 (etapa 0): a pergunta ao sair do detalhe é a mesma das janelas, então ainda diz "Continuar na janela" e "Fechar sem salvar"; o texto mora no `Feedback.tsx`, que só muda na etapa 31.
+- 24/12 (etapa 0): no celular as etapas da OP ficam uma embaixo da outra (seis lado a lado não cabem legíveis).
+- 24/12 (etapa 0): registro que sai da lista com o detalhe aberto continua aberto, com um aviso azul dizendo que ele não está mais na fila.
+- 24/12 (etapa 1): clicar num grupo do menu abre a lista das telas dele ao lado; grupo de uma tela só (Admin) abre a tela direto.
+- 24/12 (etapa 1): abaixo de 1024 px de largura (tablet em pé, meia janela) vale a barra de baixo, para não tirar largura das telas.
+- 24/12 (etapa 1): a faixa com a cor do setor sob o cabeçalho saiu, como na imagem aprovada; a cor continua no desenho de cada tela do menu e na aba das telas antigas.
+- 24/12 (etapa 1): os grupos da busca geral perderam a cor e a figura coloridas de cada tipo e ganharam o desenho da tela.
+- 24/12 (etapa 1): as fotos dos manuais que mostram o menu antigo ficam para a etapa de cada tela e para a 31.
+- 24/12 (etapa 1b): em Menções, "Marcar como resolvida" deixou de ser botão cheio; o cheio é só o que leva ao registro (um próximo passo por cartão).
+- 24/12 (etapa 1b): as figurinhas do chat e dos recados viraram desenhos do sistema; na prévia da conversa, "Processo:" e "Anexo:" por extenso.
+- 24/12 (etapa 1b): leitura recusada em Menções, Análises e andamento das OPs passou a dizer que não leu; antes parecia que não havia nada pendente.
+- 24/12 (etapa 1b): os avisos de contato do canto ficam empilhados (um cobria o outro), e trocar o filtro de uma gaveta não faz mais o clique fora perguntar.
+- 25/12 (etapa 2b, demandas): o painel continua sendo uma lista de cartões que abre a janela (e não lista e detalhe): ele mora dentro de outras telas, com outros quadros em volta, e a janela tem endereço próprio.
+- 25/12 (etapa 2b, demandas): prioridade alta em âmbar, não em vermelho: vermelho ficou só para a vencida (R14). A pendente deixou de ser âmbar.
+- 25/12 (etapa 2b, demandas): a demanda com etapas passou a mostrar a descrição, as observações e os dados; antes a descrição só se lia pelo Editar.
+- 25/12 (etapa 2b, demandas): na Nova Demanda, clicar fora com algo escrito oferece também "Salvar e fechar", a regra das janelas que têm Criar.
+- 25/12 (etapa 2b, demandas): as peças de campo só ganham o visual novo dentro de tela ou janela nova; nas telas antigas seguem como estão.
+- 25/12 (etapa 2b, agenda e análises): a agenda e o quadro de análises continuam sendo quadros dentro das telas de setor (não lista e detalhe), porque convivem com outros quadros.
+- 25/12 (etapa 2b, agenda): o filtro Todos (de quem) passou a se chamar De todos, para não se confundir com o Todos do período.
+- 25/12 (etapa 2b, análises): leitura recusada das análises (quadro, painel do card e janela de pedir) passou a dizer que não leu; antes parecia que não havia nenhuma.
+- 25/12 (etapa 2b, análises): o quadro perdeu o fundo com a cor do setor; a cor ficou na janela de pedir, ao lado de cada setor.
+- 25/12 (etapa 2b, anexos da agenda): no Calendário, que ainda não migrou, as fotos e vídeos seguem com o desenho de antes.
 
 ## 8. Diário
 
 - 24/12/2026: plano escrito e, antes de publicar, revisado por quatro revisores independentes e ensaiado três vezes num repositório de brinquedo (uns 80 pontos corrigidos; `teste_estado.cjs` com 65 conferências). Nada migrado ainda.
+- 24/12/2026: **etapa 0 (base) feita.** Cores, 20 peças, lista e detalhe com a R15, quadro, janela, vitrine, inventário e fotos. Nenhuma tela mudou. Conferências das janelas: antes 48, depois 48; peças novas: 392 no navegador (sete tamanhos, claro e escuro, contraste medido) e 9 de regra; 10 defeitos plantados, todos pegos (`plantar_defeitos_pecas.cjs`). A revisão independente achou seis defeitos nas peças novas (nenhum nas janelas de hoje), corrigidos antes de publicar.
+- 24/12/2026: **etapa 1 (casca) feita.** Trilho, menu, cabeçalho, busca geral, barra do celular, faixas, janela da senha e aviso de erro. Conferências: endereços (C1 a C14 e C39) antes 135 com 11 falhas, depois as mesmas 11 (procuram um título antigo de Compras e o acesso ao SAC; já falham no site de antes); aviso do PCP 9 e 9; menu sem CQ 14 e 14; simulador de viagens 54 e 54; novas, 98 (`teste_casca.cjs`: função, permissão, contraste, tamanho, claro e escuro em oito larguras). Auditoria de layout de todas as telas nos sete tamanhos: 0 altas (o cartão do SAC no tablet deitado foi acertado). A revisão independente confirmou 57 de 58 funções e achou oito defeitos, corrigidos; a 58ª é a faixa de cor do setor (seção 7).
+- 24/12/2026: **etapa 1b (painéis da casca) feita.** Gaveta única para Menções, Avisos, Análises e avisos de Compras; chat, recados, alertas de contato e a janela das compras paradas. Conferências: endereços (C23, C38, C63, C75 e C78) antes 81 de 83, depois 81 de 83 (as mesmas duas, que procuram um título antigo de Compras); painel Avisos das atas 11 e 11; janelas 36 e 36, mais 12 e 12 de regra; casca 98 e 98; peças 392 e 392; novas, 241 (`teste_paineis.cjs`: função, permissão, leitura recusada, contraste, tamanho, claro e escuro em sete larguras). Auditoria de layout nos sete tamanhos: 0 altas. Saíram 100 `Livre` dos arquivos mexidos. A revisão independente localizou todas as funções e achou uma regressão (o chat aberto contava como janela e desligava o "/" da busca e o Esc das telas de baixo) e cinco acertos leves, corrigidos.
+- 25/12/2026: **etapa 2b, primeira fatia (demandas gerais) feita;** a etapa 2 ficou para depois porque a janela da OP está em uso em duas outras sessões. Painel, janela da demanda, etapas, Nova Demanda, envolvidos e as peças de campo. Conferências: endereços da demanda (C59 a C65) antes 59 de 60, depois 59 de 60 (a mesma, que procura um título antigo de Compras); abas do PCP 27 e 27; clicar fora 36 e 36; BOM pelo teclado 36 e 36; lote 50 e 50; BOM defasada 29 e 29; agenda 36 e 36; demandas na Visão geral 18 e 18; garantia 3 de 6 antes e depois (depende de uma ficha que a conta de teste não acha); casca 98 e 98; painéis da casca 241 e 241 (uma falhou numa rodada e passou nas duas seguintes); novas, 256 (`teste_demandas.cjs`). Auditoria de layout de cinco telas nos sete tamanhos: nenhum achado alto desta etapa (dois já existiam, seção 6). Saíram 67 `Livre`. A revisão independente não achou função perdida e apontou dois defeitos, corrigidos.
+- 25/12/2026: **etapa 2b, segunda fatia (agenda do setor e análises) feita; a 2b está completa.** Agenda do SAC, Engenharia, Comercial e Licitações; quadro de análises dos setores; painel da análise no card e na licitação; janela Solicitar Análise. Conferências: fotos e vídeos da agenda antes 36, depois 36; soltar arquivos 27 e 27; clicar fora 36 e 36; painéis da casca 241 e 241 (uma parte parou por tempo e passou ao repetir); novas, 155 (`teste_quadros.cjs`: função, permissão, leitura e gravação recusadas, contraste, tamanho, claro e escuro em sete larguras). Auditoria de layout de seis telas nos sete tamanhos: nenhum achado alto desta etapa. Saíram 44 `Livre`. A revisão independente achou um atalho perdido (clicar na etiqueta de origem) e três acertos, corrigidos antes de publicar.

@@ -6,11 +6,11 @@ description: Consultar ou ajustar o módulo de atendimento em garantia da ACN, J
 # Atendimento em garantia — iniciar e continuar
 
 **O plano está concluído (20/10/2026): as etapas G1 a G6 estão em produção; use esta skill só para consulta ou ajuste.** O estado **não está na sua memória** — está em `PLANOS CONCLUIDOS/PLANO_GARANTIA.md` (desenho aprovado, decisões e o "Como ficou" de cada etapa). Ele é a fonte da verdade, igual aos planos
-`PLANOS CONCLUIDOS/PLANO_ESTOQUE_AUTOMATICO.md` e `PLANO_UX_FLUXO_TRABALHO.md`.
+`PLANOS CONCLUIDOS/PLANO_ESTOQUE_AUTOMATICO.md` e `PLANOS CONCLUIDOS/PLANO_UX_FLUXO_TRABALHO.md`.
 
 ## Como conduzir
 
-1. **Leia `PLANOS CONCLUIDOS/PLANO_GARANTIA.md` inteiro** e o final de `PLANO_UX_FLUXO_TRABALHO.md` (para saber o que já foi entregue e o visual a seguir).
+1. **Leia `PLANOS CONCLUIDOS/PLANO_GARANTIA.md` inteiro** (o visual a seguir está no `CLAUDE.md`).
 2. **Confira as decisões que dependem dos setores** (lista "O que precisa ser decidido com os setores"): responsáveis por etapa, critério de autorização da direção, quem é a "direção" no
    sistema, campos obrigatórios finais e prazo para cobrar atendimento parado. A mensagem original pede ao Luciano que coordene isso. **Se algo estiver em aberto, pergunte ao usuário
    com perguntas clicáveis ANTES de construir a etapa que depende disso**; a G1 só precisa da lista de campos obrigatórios e de quem é copiado por padrão.

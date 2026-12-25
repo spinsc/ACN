@@ -17,6 +17,9 @@ import { ColaboradorSelect } from './ColaboradorSelect';
 import { TIPOS_SERVICO_TERCEIRO } from './TiposDeServicoDaVenda';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao } from './Interface';
+import { kitFechado, TRAVADOS_NO_KIT } from './MudancaDeVenda';
+import { FaixaDoKitFechado } from './MudancaDeVendaTela';
+import { depoisDaMudanca, motivoQueNaoTrocaOFluxo, type UnidadeMudada } from './MudancaDeVendaDados';
 import { PerguntasDaOpComercial } from './PerguntasDaOpComercial';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { VeiculoDaOp } from './VeiculoCadastro';
@@ -227,21 +230,31 @@ export function ModalEditarOpl({ opl, currentUser, onClose, onSalvo }: { opl: Op
       const rotulo = (k: string) => CAMPOS_OPL.find(x => x.campo === k)?.rotulo || k;
       if (!await confirmar(`Aplicar também nas outras ${tamanhoDoLote! - 1} unidades do lote?\n\n${camposLote.map(k => `• ${rotulo(k)}`).join('\n')}\n\nChassi, placa, veículo, status e NF não mudam nas outras, e unidade já faturada ou cancelada não é mexida.`)) return;
     }
+    // Onda 3 do Comercial: com remessa ou parte embalada o fluxo não troca, nem pela edição completa
+    if ('fluxo_entrega' in mudadosOp) {
+      const recusa = await motivoQueNaoTrocaOFluxo(opl);
+      if (recusa) { mostrarAviso(recusa, 'erro'); return; }
+    }
     setSalvando(true);
     // 25/11/2026 (7.x da 12e78): qualquer exceção no meio da gravação deixava o botão em "Salvando..." para sempre; agora volta e diz o que houve
     try {
       const { falhas, avisos } = await aplicar([opl], () => mudadosOp, motivo.trim(), currentUser, 'Edição completa');
       avisos.forEach(a => mostrarAviso(a, 'erro'));
       if (falhas.length) { mostrarAviso('Não foi possível salvar:\n' + falhas.join('\n'), 'erro'); return; }
+      let outrasUnidades: UnidadeMudada[] = [];
       if (noLote) {
         if (!camposLote.length) mostrarAviso('Salvo só nesta unidade: os campos alterados (chassi, placa, veículo, status ou NF) são de cada carro e não vão para o lote.', 'atencao');
         else {
-          const r = await aplicarNoLote({ op: opl, mudados: mudadosLote, usuario: currentUser, ehGerente: true, origem: `Edição completa (vale para o lote inteiro). Motivo: ${motivo.trim()}` });
+          const r = await aplicarNoLote({ op: opl, mudados: mudadosLote, usuario: currentUser, ehGerente: true, origem: `Edição completa (vale para o lote inteiro). Motivo: ${motivo.trim()}`, semAviso: true });
+          outrasUnidades = r.unidades;
           const deuErro = !!r.erroLeitura || r.falhas.length > 0 || (r.semHistorico || []).length > 0;
           mostrarAviso(textoDoResultadoLote(r, r.erroLeitura ? 0 : (r.atualizadas.length + r.iguais + r.puladas.length + r.falhas.length)), deuErro ? 'erro' : (r.puladas.length || (r.deOutroFluxo || []).length) ? 'atencao' : 'ok');
         }
         if (trocaDeTerceiros) mostrarAviso('O fluxo "Somente serviço de terceiro" foi trocado só nesta unidade: ele muda a etapa da OP e pede os serviços de cada uma. Troque as outras unidades do lote uma a uma.', 'atencao');
       }
+      // Onda 3 do Comercial: quem está com a OP fica sabendo, o frete em cotação acompanha o endereço e quem pediu a correção é respondido
+      const recados = await depoisDaMudanca({ antes: opl, mudados: mudadosOp, outras: outrasUnidades, usuario: currentUser, motivo: motivo.trim(), historicoJaGravado: true });
+      if (recados.length) mostrarAviso(recados.join(' '), 'atencao');
       // a leitura de volta que falha nunca vale como "tudo certo": a tela recebe o que acabou de ser gravado e a pessoa é avisada
       const { data: dadosSalvos, error: erroReleitura } = await supabase.from('oples').select('*').eq('id', opl.id).maybeSingle();
       let nova: Opl;
@@ -331,8 +344,17 @@ export function ModalEditarOplLote({ ops, currentUser, onClose, onSalvo }: { ops
       const mudanca = c.tipo === 'veiculo' && novo && modeloDaFicha !== undefined
         ? { veiculo_id: novo, modelo: modeloDaFicha }
         : { [c.campo]: novo };
+      if (c.campo === 'fluxo_entrega') {
+        const recusas = (await Promise.all(ops.filter(o => String(o.fluxo_entrega ?? '') !== String(novo ?? '')).map(o => motivoQueNaoTrocaOFluxo(o)))).filter(Boolean);
+        if (recusas.length) { mostrarAviso(`Nada foi alterado.\n${recusas.slice(0, 3).join('\n')}`, 'erro'); return; }
+      }
       const { falhas, avisos } = await aplicar(ops, () => mudanca, motivo.trim(), currentUser, `Edição em lote (${ops.length} OPs)`);
       avisos.forEach(a => mostrarAviso(a, 'erro'));
+      const mudaram = ops.filter(o => Object.entries(mudanca).some(([k, v]) => String(o[k] ?? '') !== String(v ?? '')) && !falhas.some(f => f.startsWith(`${o.opl}:`)));
+      if (mudaram.length) {
+        const recados = await depoisDaMudanca({ antes: mudaram[0], mudados: mudanca, outras: mudaram.slice(1).map(antes => ({ antes, mudados: mudanca })), usuario: currentUser, motivo: motivo.trim(), historicoJaGravado: true });
+        if (recados.length) mostrarAviso(recados.join(' '), 'atencao');
+      }
       if (falhas.length) mostrarAviso('Algumas OPs não foram alteradas:\n' + falhas.join('\n'), 'erro');
       // 25/11/2026 (7.x da 12e78): se NENHUMA OP mudou (todas falharam), a janela fica aberta com o que a pessoa digitou, em vez de fechar como se tivesse dado certo
       if (falhas.length && falhas.length >= ops.length - iguais) return;
@@ -618,6 +640,8 @@ export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCust
   // detalhe da OP, para o valor de venda não vazar por uma tela nova
   const podeVerValores = currentUser?.ver_valores !== false;
   const saiEmbalado = terminaEmEnvio(form?.fluxo_entrega ?? opl?.fluxo_entrega);
+  // Onda 3 do Comercial (D21/D22): depois do kit, quem não é gerente não muda o que refaz (pede a mudança); o gerente muda com motivo
+  const travado = !!opl && !podeEditarOplCompleta(currentUser) && kitFechado(opl);
   const visivel = (c: CampoCom) => {
     if (c.financeiro && !podeVerValores) return false;
     if (c.soEnvio && !envio) return false;
@@ -660,6 +684,7 @@ export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCust
 
         {/* 03/12/2026 (pedido do usuário): o Comercial responde as perguntas sobre o carro aqui, antes de a OP ir ao PCP */}
         {opl && <PerguntasDaOpComercial opl={opl} veiculoDoFormulario={form?.veiculo_id ? String(form.veiculo_id) : null} currentUser={currentUser} />}
+        {travado && <FaixaDoKitFechado op={opl!} currentUser={currentUser} oQue="veículo, modelo, fluxo, quantidade, tipo de projeto e CIF/FOB" />}
 
         <div className="acn-oe-corpo">
           {GRUPOS_COM.map(g => {
@@ -676,11 +701,13 @@ export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCust
                           {c.rotulo}{mudou(c) ? ' • alterado' : ''}
                         </label>
                       )}
-                      <EntradaCom c={c} valor={form?.[c.campo]} centrosCusto={centrosCusto} tiposProjeto={tiposProjeto}
-                        currentUser={currentUser} somenteLeitura={c.campo === 'modelo' && String(form?.tipo_projeto || opl?.tipo_projeto || '') !== 'Reboque'}
-                        onVeiculo={(p) => { onCampo('veiculo_id', p.veiculo_id); if (p.modelo !== undefined) onCampo('modelo', p.modelo); }}
-                        onCep={(r) => { if (r.status === 'ok') { onCampo('destino_cidade', r.cidade); onCampo('destino_uf', r.uf); } }}
-                        onChange={(v) => onCampo(c.campo, v)} />
+                      <fieldset className="acn-oe-trava" disabled={travado && TRAVADOS_NO_KIT.includes(c.campo)} title={travado && TRAVADOS_NO_KIT.includes(c.campo) ? 'Kit fechado: só muda por pedido' : undefined}>
+                        <EntradaCom c={c} valor={form?.[c.campo]} centrosCusto={centrosCusto} tiposProjeto={tiposProjeto}
+                          currentUser={currentUser} somenteLeitura={c.campo === 'modelo' && String(form?.tipo_projeto || opl?.tipo_projeto || '') !== 'Reboque'}
+                          onVeiculo={(p) => { onCampo('veiculo_id', p.veiculo_id); if (p.modelo !== undefined) onCampo('modelo', p.modelo); }}
+                          onCep={(r) => { if (r.status === 'ok') { onCampo('destino_cidade', r.cidade); onCampo('destino_uf', r.uf); } }}
+                          onChange={(v) => onCampo(c.campo, v)} />
+                      </fieldset>
                       {c.dica && c.tipo !== 'texto' && c.tipo !== 'textarea' && (
                         <div className="acn-oe-dica">{c.dica}</div>
                       )}

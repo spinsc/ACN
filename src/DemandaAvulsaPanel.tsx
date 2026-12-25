@@ -36,9 +36,12 @@ const CAMPOS_POR_SETOR: Record<string, { centroCusto?: boolean; valorItens?: boo
   Serralheria: { pintura: true },
 };
 // quem compra: completa valor dos itens e centro de custo que o solicitante deixou em branco
-const ehComprador = (u: UsuarioLogado, d: Livre) =>
+const ehComprador = (u: UsuarioLogado, d: Demanda) =>
   ['Admin', 'Compras'].includes(u?.perfil) || String(u?.perfil || '').startsWith('Gerente')
   || (!!u?.nome && u.nome === d?.responsavel_nome);
+type CentroDeCusto = Awaited<ReturnType<typeof fetchCentrosCusto>>[number];
+type PedidoDaDemanda = { id: string; numero_pedido: string | null; numero_oc: string | null; status_compra: string | null; valor_compra?: number | null; fornecedor: string | null };
+const FILTROS = [{ id: 'ativas', rotulo: 'Ativas' }, { id: 'concluidas', rotulo: 'Encerradas' }, { id: 'vencidas', rotulo: 'Vencidas' }, { id: 'todas', rotulo: 'Todas' }];
 const camposDoSetor = (setor: string) => CAMPOS_POR_SETOR[String(setor || '').trim()] || {};
 // chave da aba do setor ("Laboratório" → "laboratorio"), para listar também os usuários com acesso a ela
 const abaDoSetor = (setor: string) => normalizarBusca(String(setor || '').trim()) || undefined;
@@ -48,14 +51,21 @@ import { PagamentoNaNovaDemanda, PagamentoDaDemanda, pagamentoVazio, erroDoPagam
 import { EscolherAnexos } from './ComprasFluxo';
 import type { VinculoValue } from './VinculoPicker';
 import { confirmar } from './Feedback';
-import { Faixa, hojeISO, Botao } from './Interface';
+import { hojeISO, Botao, Chips } from './Interface';
+import Icone from './Icone';
+import { CartaoVn, FaixaVn, LinhaVn, ParteVn, SeloVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
+import { comoBotao } from './VisualNovoPaineis';
+import type { TomVn } from './VisualNovoRegras';
+import './visual-novo-demandas.css';
+import { mdiAccountOutline, mdiCalendarEdit, mdiCalendarOutline, mdiCancel, mdiCartOutline, mdiCheck, mdiClockOutline, mdiClose, mdiCurrencyUsd, mdiFileDocumentOutline, mdiFlagOutline, mdiFormatListChecks, mdiImageOutline, mdiLinkVariant, mdiMessageTextOutline, mdiMinus, mdiPackageVariantClosed, mdiPaperclip, mdiPause, mdiPencilOutline, mdiPlay, mdiPlus, mdiProgressClock, mdiPuzzleOutline, mdiRestore } from '@mdi/js';
 // pausa e horas úteis (16/10/2026): a conta fica em HorarioDemanda.ts, o relógio e as perguntas da tela em PausaDaDemanda.tsx
 import { abrirTrecho, fecharTrecho, situacaoDoRelogio, fmtTempo, dentroDoExpediente } from './HorarioDemanda';
 import { useAgora, confirmarAbertura, entradaDoRelogio, FaixaDoRelogio, tempoEmTexto, tempoDasEtapas, tempoDaDemandaComEtapas } from './PausaDaDemanda';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Livre } from './LivreTipos';
 import type { ItemDemanda } from './DemandaItens';
 import type { Participante } from './Participantes';
+import type { AnexoDaDemanda, Demanda, EtapaDaDemanda, InformacaoDaDemanda } from './DemandaTipos';
 import type { Database as BancoDem } from './banco/tipos.demandas';
 
 type DemandaAvulsaIns = BancoDem['public']['Tables']['demandas_avulsas']['Insert'];
@@ -70,10 +80,10 @@ async function emailsDosResponsaveis(nomes: string[]) {
   const unicos = [...new Set(nomes.filter(Boolean))];
   if (!unicos.length) return {};
   const { data } = await supabase.from('auth_usuarios').select('nome,email').in('nome', unicos);
-  return Object.fromEntries((data || []).map((u: Livre) => [u.nome, u.email]));
+  return Object.fromEntries((data || []).map(u => [u.nome, u.email]));
 }
 // quem abriu a demanda (ou Admin) pode cancelá-la enquanto não foi concluída
-const podeCancelar = (d: Livre, u: UsuarioLogado) =>
+const podeCancelar = (d: Demanda, u: UsuarioLogado) =>
   !['Concluída', 'Cancelada'].includes(d.status)
   && (u?.perfil === 'Admin' || (!!u?.email && u.email === d.criado_por) || (!!u?.nome && u.nome === d.criado_por_nome));
 const ENCERRADA = (st: string) => st === 'Concluída' || st === 'Cancelada';
@@ -81,38 +91,71 @@ const ENCERRADA = (st: string) => st === 'Concluída' || st === 'Cancelada';
 // ─────────────────────────────────────────────────────────────────────────────
 // CONSTANTES
 // ─────────────────────────────────────────────────────────────────────────────
-// 12e67 (16/10/2026): a cor de cada status, prioridade e atraso saiu do código (era um mapa de cores soltas lido por dezenas de estilos): o estado virou modificador de classe
-// (st-pendente…, prio-alta…, al-vencida/al-urgente) e o CSS (design.css, bloco acn-dav-*) dá a cor.
-const chaveStatus = (st: string) => ({ 'Pendente': 'pendente', 'Em Andamento': 'andamento', 'Concluída': 'concluida', 'Cancelada': 'cancelada' })[st] || 'outro';
-const chavePrio = (p: string) => ({ 'Alta': 'alta', 'Média': 'media', 'Baixa': 'baixa' })[p] || 'outro';
+// ── peças de desenho do painel e das janelas ─────────────────────────────────
+type Alerta = 'vencida' | 'urgente' | null;
+const ENTREGA: Record<string, { tom: TomVn; icone: string }> = {
+  'Pendente': { tom: 'neutro', icone: mdiClockOutline }, 'Em Andamento': { tom: 'info', icone: mdiProgressClock },
+  'Concluída': { tom: 'bom', icone: mdiCheck }, 'Cancelada': { tom: 'neutro', icone: mdiCancel },
+};
+/** O atraso manda na cor; sem atraso vale a da situação. */
+const tomDaDemanda = (status: string, al: Alerta): TomVn => (al === 'vencida' ? 'ruim' : al === 'urgente' ? 'atencao' : ENTREGA[status]?.tom || 'neutro');
+/** O prazo perto em palavras, pelo dia do calendário (quem decide a cor é `alertClass`). */
+const textoDosDias = (prazo: string | null) => {
+  const dia = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const n = prazo ? Math.round((dia(new Date(prazo)) - dia(new Date())) / 86400000) : 0;
+  return n < 0 ? 'Venceu ontem' : n === 0 ? 'Vence hoje' : n === 1 ? 'Vence amanhã' : `Vence em ${n} dias`;
+};
+
+function SeloDaSituacao({ status }: { status: string }) {
+  return <SeloVn tom={ENTREGA[status]?.tom} icone={ENTREGA[status]?.icone}>{status}</SeloVn>;
+}
+function SeloPausada({ sozinha }: { sozinha: boolean }) {
+  return <SeloVn tom="atencao" icone={mdiPause} title={sozinha ? 'Pausou sozinha ao fim do expediente: retome para voltar a contar' : 'O tempo não está contando'}>Pausada</SeloVn>;
+}
+function SeloDaPrioridade({ prioridade }: { prioridade: string }) {
+  return <SeloVn tom={prioridade === 'Alta' ? 'atencao' : 'neutro'} icone={prioridade === 'Alta' ? mdiFlagOutline : undefined}>Prioridade {String(prioridade || '—').toLowerCase()}</SeloVn>;
+}
+/** Um campo com o nome em cima; clicar no nome leva ao campo. */
+function Campo({ nome, children }: { nome: React.ReactNode; children: React.ReactNode }) {
+  return <label className="acn-dem-campo"><span className="acn-label">{nome}</span>{children}</label>;
+}
+/** O nome em cima de algo que tem mais de um controle (botões, busca, lista). */
+function Bloco({ nome, children }: { nome: React.ReactNode; children: React.ReactNode }) {
+  return <div className="acn-dem-campo"><span className="acn-label">{nome}</span>{children}</div>;
+}
+/** Quanto das etapas já terminou. */
+function Progresso({ pct }: { pct: number }) {
+  return <div className="acn-dem-prog" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100} aria-label="Etapas concluídas"><i data-cheio={pct === 100 || undefined} style={{ width: `${pct}%` }} /></div>;
+}
+const PRIORIDADES = ['Alta', 'Média', 'Baixa'].map(p => ({ id: p, rotulo: p }));
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
 // ─────────────────────────────────────────────────────────────────────────────
-const fmtDT = (v: string) => {
+const fmtDT = (v: string | null) => {
   if (!v) return '—';
   return new Date(v).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', year:'2-digit', hour:'2-digit', minute:'2-digit' });
 };
 // Formata apenas a data (sem hora) — para prazos
-const fmtDate = (v: string) => {
+const fmtDate = (v: string | null) => {
   if (!v) return '—';
   // Se vier YYYY-MM-DD, usa T12:00 para evitar shift de fuso
   const d = v.length === 10 ? new Date(v + 'T12:00') : new Date(v);
   return d.toLocaleDateString('pt-BR');
 };
 // Converte string "YYYY-MM-DD" para ISO evitando UTC shift
-const dateToISO = (v: string) => v ? new Date(v + 'T12:00:00').toISOString() : null;
+const dateToISO = (v: string | null) => v ? new Date(v + 'T12:00:00').toISOString() : null;
 // Converte ISO/timestamp para "YYYY-MM-DD" (para popular input date)
 const isoToDate = (v: string) => {
   if (!v) return '';
   const d = new Date(v);
   return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 };
-const diasParaVencer = (prazo: string): number | null => {
+const diasParaVencer = (prazo: string | null): number | null => {
   if (!prazo) return null;
   return Math.ceil((new Date(prazo).getTime() - Date.now()) / 86400000);
 };
-const alertClass = (prazo: string, status: string): 'vencida' | 'urgente' | null => {
+const alertClass = (prazo: string | null, status: string): 'vencida' | 'urgente' | null => {
   if (!prazo || status === 'Concluída' || status === 'Cancelada') return null;
   const d = diasParaVencer(prazo);
   if (d === null) return null;
@@ -136,21 +179,22 @@ async function uploadAnexo(file: File, demandaId: string): Promise<{ url: string
 }
 
 // Status geral calculado pelas etapas
-function calcStatusEtapas(etapas: Livre[]): string {
+function calcStatusEtapas(etapas: EtapaDaDemanda[]): string {
   if (!etapas || etapas.length === 0) return 'Pendente';
   if (etapas.every(e => e.status === 'Concluída')) return 'Concluída';
   if (etapas.some(e => e.status === 'Em Andamento')) return 'Em Andamento';
   return 'Pendente';
 }
 
-function etapaVencida(e: Livre) {
+function etapaVencida(e: EtapaDaDemanda) {
   return alertClass(e.prazo, e.status);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CARD DE ETAPA (dentro do ModalDetalhe)
 // ─────────────────────────────────────────────────────────────────────────────
-function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora }: { etapa: Livre; idx: number; total: number; onUpdate: (idx: number, patch: Livre | ((e: Livre) => Livre), opcoes?: { informacao?: unknown }) => Promise<boolean>; currentUser: UsuarioLogado; demandaId?: string; agora: Date }) {
+type MudancaDaEtapa = Partial<EtapaDaDemanda> | ((e: EtapaDaDemanda) => Partial<EtapaDaDemanda>);
+function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora }: { etapa: EtapaDaDemanda; idx: number; total: number; onUpdate: (idx: number, patch: MudancaDaEtapa, opcoes?: { informacao?: unknown }) => Promise<boolean>; currentUser: UsuarioLogado; demandaId?: string; agora: Date }) {
   const [obsExec, setObsExec] = useState('');
   const [salvando, setSalvando] = useState(false);
   const [mostrarReprog, setMostrarReprog] = useState(false);
@@ -158,15 +202,13 @@ function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora 
   const [reprogMotivo, setReprogMotivo] = useState('');
   const [editandoVinculo, setEditandoVinculo] = useState(false);
   const etapaVinculo: VinculoValue | null = etapa.vinculo_tipo
-    ? { tipo: etapa.vinculo_tipo, id: etapa.vinculo_id, descricao: etapa.vinculo_descricao }
+    ? { tipo: etapa.vinculo_tipo, id: etapa.vinculo_id || '', descricao: etapa.vinculo_descricao || '' }
     : null;
   const salvarVinculoEtapa = async (v: VinculoValue | null) => {
     const gravou = await onUpdate(idx, { vinculo_tipo: v?.tipo || null, vinculo_id: v?.id || null, vinculo_descricao: v?.descricao || null });
     if (gravou) setEditandoVinculo(false);   // 7.x (16/10/2026): gravação recusada não fecha a edição
   };
   const al = etapaVencida(etapa);
-  const diasV = diasParaVencer(etapa.prazo);
-  const modCor = al ? 'al-' + al : 'st-' + chaveStatus(etapa.status);   // atraso manda; sem atraso vale a cor do status
 
   const nomeDeQuemMexe = currentUser?.nome || '';
   const iniciar = async () => {
@@ -182,14 +224,14 @@ function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora 
   const pausar = async () => {
     const ag = new Date();
     setSalvando(true);
-    await onUpdate(idx, (e: Livre) => ({ trechos: fecharTrecho(e, ag) }), { informacao: entradaDoRelogio('pausa', nomeDeQuemMexe, ag, `a etapa ${idx + 1}`) });
+    await onUpdate(idx, e => ({ trechos: fecharTrecho(e, ag) }), { informacao: entradaDoRelogio('pausa', nomeDeQuemMexe, ag, `a etapa ${idx + 1}`) });
     setSalvando(false);
   };
   const retomar = async () => {
     const ag = new Date();
     if (!await confirmarAbertura(`Retomar a Etapa ${idx + 1} agora?`, `retomar a etapa ${idx + 1}`, ag)) return;
     setSalvando(true);
-    await onUpdate(idx, (e: Livre) => (situacaoDoRelogio(e, ag) === 'rodando' ? {} : { trechos: abrirTrecho(e, ag, nomeDeQuemMexe), data_inicio: e.data_inicio || ag.toISOString() }),
+    await onUpdate(idx, e => (situacaoDoRelogio(e, ag) === 'rodando' ? {} : { trechos: abrirTrecho(e, ag, nomeDeQuemMexe), data_inicio: e.data_inicio || ag.toISOString() }),
       { informacao: entradaDoRelogio('retomada', nomeDeQuemMexe, ag, `a etapa ${idx + 1}`) });
     setSalvando(false);
   };
@@ -206,7 +248,7 @@ function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora 
       data: agora,
     };
     // 7.x (16/10/2026): a lista de reprogramações vem da etapa lida AGORA (duas pessoas reprogramando apagavam o registro uma da outra) e, se o banco recusar, o formulário continua preenchido
-    const gravou = await onUpdate(idx, (e: Livre) => ({ prazo: dateToISO(reprogData), reprogramacoes: [...(e.reprogramacoes || []), entrada] }));
+    const gravou = await onUpdate(idx, e => ({ prazo: dateToISO(reprogData), reprogramacoes: [...(e.reprogramacoes || []), entrada] }));
     if (gravou) { setReprogData(''); setReprogMotivo(''); setMostrarReprog(false); }
     setSalvando(false);
   };
@@ -214,7 +256,7 @@ function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora 
     if (!await confirmar(`Concluir Etapa ${idx + 1}?`)) return;
     setSalvando(true);
     const ag = new Date();
-    await onUpdate(idx, (e: Livre) => ({ status: 'Concluída', data_fim: ag.toISOString(), trechos: fecharTrecho(e, ag) }));
+    await onUpdate(idx, e => ({ status: 'Concluída', data_fim: ag.toISOString(), trechos: fecharTrecho(e, ag) }));
     setSalvando(false);
   };
   const addObs = async () => {
@@ -222,7 +264,7 @@ function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora 
     setSalvando(true);
     // 7.x (16/10/2026): a observação entra na lista lida AGORA e, se o banco recusar, o texto fica na caixa e ninguém é avisado (@menção) de uma observação que não foi gravada
     const nova = { texto: obsExec, usuario: currentUser?.nome, data: new Date().toISOString() };
-    const gravou = await onUpdate(idx, (e: Livre) => ({ obs_execucao: [...(e.obs_execucao || []), nova] }));
+    const gravou = await onUpdate(idx, e => ({ obs_execucao: [...(e.obs_execucao || []), nova] }));
     if (!gravou) { setSalvando(false); return; }
     await salvarMencoes({
       texto:               obsExec,
@@ -243,162 +285,85 @@ function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora 
   const tempo = tempoEmTexto(etapa, agora);
 
   return (
-    <div className={'acn-dav-et ' + modCor}>
-      {/* Header da etapa */}
-      <div className={'acn-dav-et-cab ' + modCor}>
-        <div className="acn-dav-g-1">
-          <span className={'acn-dav-et-num ' + modCor}>
-            ETAPA {idx + 1}/{total}
-          </span>
-          <span className={'acn-dav-st st-' + chaveStatus(etapa.status)}>
-            {etapa.status}
-          </span>
-          {(sitRelogio === 'pausada' || sitRelogio === 'pausada-auto') && (
-            <span className="acn-dav-st st-pausada" title={sitRelogio === 'pausada-auto' ? 'Pausou sozinha ao fim do expediente: retome para voltar a contar' : 'O tempo não está contando'}>⏸ Pausada</span>
-          )}
-          {al && (
-            <span className={'acn-dav-al-txt al-' + al}>
-              {al === 'vencida' ? '🔴 VENCIDA' : `🟡 ${diasV}d`}
-            </span>
-          )}
-        </div>
-        <div className="acn-dav-et-1">
-          {etapa.status === 'Pendente' && (
-            <Botao className={'acn-dav-b acn-dav-et-2' + (mostrarReprog ? ' reprog-aberto' : '')} onClick={iniciar} disabled={salvando}>
-              ▶ Iniciar
-            </Botao>
-          )}
-          {etapa.status === 'Em Andamento' && (
-            <Botao className={'acn-dav-b acn-dav-et-3' + (mostrarReprog ? ' reprog-aberto' : '')} onClick={concluir} disabled={salvando}>
-              ✓ Concluir
-            </Botao>
-          )}
+    <section className="acn-vn-cartao acn-dem-etapa" data-tom={tomDaDemanda(etapa.status, al)} aria-label={`Etapa ${idx + 1}`}>
+      <div className="acn-dem-etapa-cab">
+        <h4>Etapa {idx + 1} de {total}</h4>
+        <SeloDaSituacao status={etapa.status} />
+        {(sitRelogio === 'pausada' || sitRelogio === 'pausada-auto') && <SeloPausada sozinha={sitRelogio === 'pausada-auto'} />}
+        {al && <SeloVn tom={al === 'vencida' ? 'ruim' : 'atencao'}>{al === 'vencida' ? 'Vencida' : textoDosDias(etapa.prazo)}</SeloVn>}
+        <div className="acn-dem-etapa-bts">
+          {etapa.status === 'Pendente' && <Botao pequeno variante="primario" icone={mdiPlay} onClick={iniciar} disabled={salvando}>Iniciar</Botao>}
+          {etapa.status === 'Em Andamento' && <Botao pequeno variante="primario" icone={mdiCheck} onClick={concluir} disabled={salvando}>Concluir</Botao>}
           {etapa.status === 'Em Andamento' && (sitRelogio === 'rodando'
-            ? <Botao className="acn-dav-b acn-dav-et-pausar" onClick={pausar} disabled={salvando}>⏸ Pausar</Botao>
-            : <Botao className="acn-dav-b acn-dav-et-pausar" onClick={retomar} disabled={salvando}>▶ Retomar</Botao>)}
-          {etapa.status !== 'Concluída' && (
-            <Botao onClick={() => setMostrarReprog(v => !v)} disabled={salvando}
-              className={'acn-dav-b ' + ('acn-dav-et-bt-reprog' + (mostrarReprog ? ' aberto' : ''))}>
-              📅 Reprogramar
-            </Botao>
-          )}
+            ? <Botao pequeno icone={mdiPause} onClick={pausar} disabled={salvando}>Pausar</Botao>
+            : <Botao pequeno icone={mdiPlay} onClick={retomar} disabled={salvando}>Retomar</Botao>)}
+          {etapa.status !== 'Concluída' && <Botao pequeno icone={mdiCalendarEdit} aria-expanded={mostrarReprog} onClick={() => setMostrarReprog(v => !v)} disabled={salvando}>Reprogramar</Botao>}
         </div>
       </div>
 
-      {/* Reprogramar prazo da etapa */}
       {mostrarReprog && (
-        <div className="acn-dav-et-4">
-          <div>
-            <div className="acn-dav-et-5">Novo Prazo *</div>
-            <input className="acn-dav-et-6" type="date" value={reprogData} onChange={e=>setReprogData(e.target.value)} />
+        <div className="acn-dem-form">
+          <div className="acn-dem-campos">
+            <Campo nome="Novo prazo *"><input className="acn-input" type="date" value={reprogData} onChange={e => setReprogData(e.target.value)} /></Campo>
+            <Campo nome="Motivo da reprogramação *"><input className="acn-input" value={reprogMotivo} onChange={e => setReprogMotivo(e.target.value)} placeholder="Por que o prazo mudou?" /></Campo>
           </div>
-          <div className="acn-dav-et-7">
-            <div className="acn-dav-et-5">Motivo da Reprogramação *</div>
-            <input className="acn-dav-et-8" value={reprogMotivo} onChange={e=>setReprogMotivo(e.target.value)} placeholder="Por que o prazo mudou?" />
+          <div className="acn-dem-bts">
+            <Botao variante="primario" onClick={reprogramar} disabled={salvando}>Confirmar</Botao>
+            <Botao onClick={() => setMostrarReprog(false)}>Cancelar</Botao>
           </div>
-          <Botao className="acn-dav-b acn-dav-et-9" onClick={reprogramar} disabled={salvando}>
-            Confirmar
-          </Botao>
-          <Botao className="acn-dav-b acn-dav-et-10" onClick={() => setMostrarReprog(false)}>
-            Cancelar
-          </Botao>
         </div>
       )}
 
-      {/* Body da etapa */}
-      <div className="acn-dav-et-11">
-        <div className="acn-dav-et-12">
-          <div>
-            <div className="acn-dav-et-13">Responsável</div>
-            <div className="acn-dav-et-14">{etapa.responsavel_nome || '—'}</div>
-          </div>
-          <div>
-            <div className="acn-dav-et-13">Prazo</div>
-            <div className={'acn-dav-et-prazo' + (al ? ' al-' + al : '')}>
-              {fmtDate(etapa.prazo)}
-            </div>
-          </div>
-          <div>
-            <div className="acn-dav-et-13">
-              {etapa.data_fim ? 'Tempo trabalhado' : etapa.data_inicio ? 'Trabalhado até agora' : 'KPI'}
-            </div>
-            <div className="acn-dav-et-15">
-              {etapa.data_inicio ? tempo.uteis : '—'}
-              {tempo.extras && <span className="acn-dav-et-extra" title="Hora extra: tempo trabalhado fora do expediente (segunda a sexta, 8:00 às 17:48)"> + {tempo.extras} extra</span>}
-            </div>
-          </div>
+      <dl className="acn-dem-fatos">
+        <div><dt>Responsável</dt><dd>{etapa.responsavel_nome || '—'}</dd></div>
+        <div data-tom={al === 'vencida' ? 'ruim' : undefined}><dt>Prazo</dt><dd>{fmtDate(etapa.prazo)}</dd></div>
+        <div>
+          <dt>{etapa.data_fim ? 'Tempo trabalhado' : etapa.data_inicio ? 'Trabalhado até agora' : 'Tempo'}</dt>
+          <dd>{etapa.data_inicio ? tempo.uteis : '—'}{tempo.extras && <small title="Hora extra: tempo trabalhado fora do expediente (segunda a sexta, 8:00 às 17:48)"> + {tempo.extras} extra</small>}</dd>
         </div>
+      </dl>
 
-        {/* Vínculo da etapa a um processo (opcional, independente do vínculo da demanda) */}
-        {editandoVinculo ? (
-          <div>
-            <VinculoPicker value={etapaVinculo} onSelect={salvarVinculoEtapa} onClear={() => salvarVinculoEtapa(null)} />
-            <Botao className="acn-dav-b acn-dav-et-16" onClick={() => setEditandoVinculo(false)}>
-              cancelar
-            </Botao>
+      {/* Vínculo da etapa a um processo (opcional, independente do vínculo da demanda) */}
+      {editandoVinculo ? (
+        <div className="acn-dem-form">
+          <VinculoPicker value={etapaVinculo} onSelect={salvarVinculoEtapa} onClear={() => salvarVinculoEtapa(null)} />
+          <Botao pequeno onClick={() => setEditandoVinculo(false)}>Cancelar</Botao>
+        </div>
+      ) : etapaVinculo ? (
+        <div className="acn-dem-liga">
+          <div className="acn-dem-liga-abrir" {...comoBotao(() => { void abrirVinculo(etapaVinculo); })}>
+            <Icone path={mdiLinkVariant} size={16} /><span><b>{TIPO_LABEL[etapaVinculo.tipo] || etapaVinculo.tipo}</b> {etapaVinculo.descricao}</span>
           </div>
-        ) : etapaVinculo ? (
-          <div className="acn-dav-et-17" onClick={() => abrirVinculo(etapaVinculo)}>
-            <span className="acn-dav-et-18">🔗 {TIPO_LABEL[etapaVinculo.tipo] || etapaVinculo.tipo}</span>
-            <span className="acn-dav-et-19">{etapaVinculo.descricao}</span>
-            <Botao className="acn-dav-b acn-dav-et-20" onClick={e => { e.stopPropagation(); setEditandoVinculo(true); }}>editar</Botao>
-          </div>
-        ) : (
-          <Botao className="acn-dav-b acn-dav-et-21" onClick={() => setEditandoVinculo(true)}>
-            🔗 Vincular a um processo (opcional)
-          </Botao>
-        )}
+          <Botao pequeno variante="discreto" onClick={() => setEditandoVinculo(true)}>Editar</Botao>
+        </div>
+      ) : (
+        <Botao pequeno variante="discreto" icone={mdiLinkVariant} className="acn-dem-vincular" onClick={() => setEditandoVinculo(true)}>Vincular a um processo (opcional)</Botao>
+      )}
 
-        {etapa.obs_criacao && (
-          <div className="acn-dav-et-22">
-            {etapa.obs_criacao}
-          </div>
-        )}
+      {etapa.obs_criacao && <p className="acn-dem-texto">{etapa.obs_criacao}</p>}
 
-        {/* Histórico de reprogramações da etapa */}
-        {(etapa.reprogramacoes || []).length > 0 && (
-          <div className="acn-dav-et-23">
-            {[...(etapa.reprogramacoes || [])].reverse().map((r, i: number) => (
-              <div className="acn-dav-et-24" key={i}>
-                <span className="acn-dav-et-25">{r.usuario} · {fmtDT(r.data)}</span>
-                <div className="acn-dav-et-26">
-                  📅 {fmtDate(r.prazo_anterior)} → {fmtDate(r.novo_prazo)} — {r.motivo}
-                </div>
-              </div>
-            ))}
-          </div>
-        )}
+      {(etapa.reprogramacoes || []).length > 0 && (
+        <ul className="acn-dem-hist">
+          {[...(etapa.reprogramacoes || [])].reverse().map((r, i) => (
+            <li key={i} data-tipo="reprogramacao"><Icone path={mdiCalendarEdit} size={16} /><div><small>{r.usuario} · {fmtDT(r.data)}</small><p>{fmtDate(r.prazo_anterior)} → {fmtDate(r.novo_prazo)} — {r.motivo}</p></div></li>
+          ))}
+        </ul>
+      )}
+      {(etapa.obs_execucao || []).length > 0 && (
+        <ul className="acn-dem-hist">
+          {[...(etapa.obs_execucao || [])].reverse().map((o, i) => (
+            <li key={i}><Icone path={mdiMessageTextOutline} size={16} /><div><small>{o.usuario} · {fmtDT(o.data)}</small><p>{o.texto}</p></div></li>
+          ))}
+        </ul>
+      )}
 
-        {/* Histórico de obs de execução */}
-        {(etapa.obs_execucao || []).length > 0 && (
-          <div className="acn-dav-et-27">
-            {[...(etapa.obs_execucao || [])].reverse().map((o, i: number) => (
-              <div className="acn-dav-et-24" key={i}>
-                <span className="acn-dav-et-25">{o.usuario} · {fmtDT(o.data)}</span>
-                <div className="acn-dav-et-28">{o.texto}</div>
-              </div>
-            ))}
-          </div>
-        )}
-
-        {/* Adicionar obs de execução */}
-        {etapa.status !== 'Concluída' && (
-          <div className="acn-dav-et-29">
-            <div className="acn-dav-g-2">
-              <MencaoTextarea className="acn-dav-et-30"
-                value={obsExec}
-                onChange={setObsExec}
-                rows={2}
-                placeholder="Observação durante execução... use @Nome para mencionar"
-              />
-            </div>
-            <Botao className="acn-dav-b acn-dav-et-31" onClick={addObs} disabled={salvando || !obsExec.trim()}>
-              +
-            </Botao>
-          </div>
-        )}
-      </div>
-    </div>
+      {etapa.status !== 'Concluída' && (
+        <div className="acn-dem-anotar">
+          <MencaoTextarea value={obsExec} onChange={setObsExec} rows={2} ariaLabel={`Observação da etapa ${idx + 1}`} placeholder="Observação durante execução... use @Nome para mencionar" />
+          <Botao onClick={addObs} disabled={salvando || !obsExec.trim()}>Adicionar</Botao>
+        </div>
+      )}
+    </section>
   );
 }
 
@@ -406,11 +371,11 @@ function EtapaCard({ etapa, idx, total, onUpdate, currentUser, demandaId, agora 
 // MODAL DE DETALHE / EDIÇÃO
 // ─────────────────────────────────────────────────────────────────────────────
 // 26/11/2026 (Fase 5 do plano de endereços): exportada para o `DemandaDoEndereco` abri-la por cima de qualquer tela, quando o endereço #/demanda/<código> a pede
-export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh }: { demanda: Livre; currentUser: UsuarioLogado; onClose: () => void; onRefresh: () => void }) {
+export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh }: { demanda: Demanda; currentUser: UsuarioLogado; onClose: () => void; onRefresh: () => void }) {
   const [d, setD] = useState(initial);
   useEnderecoDaDemanda(d, onClose);   // a janela da demanda tem endereço próprio (#/demanda/<código>), seja qual for o painel que a abriu
   const agora = useAgora();   // o relógio da tela: a pausa das 17:48 aparece sem ninguém recarregar
-  const [anexos, setAnexos] = useState<Livre[]>([]);
+  const [anexos, setAnexos] = useState<AnexoDaDemanda[]>([]);
   const [salvando, setSalvando] = useState(false);
   const [novaInfo, setNovaInfo] = useState('');
   const [editando, setEditando] = useState(false);
@@ -421,7 +386,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
   const [motivoCancelar, setMotivoCancelar] = useState('');
   const [designarForm, setDesignarForm] = useState({ responsavel_nome: initial.responsavel_nome || '', responsavel_email: initial.responsavel_email || '', prazo: initial.prazo ? isoToDate(initial.prazo) : '' });
   const camposSetor = camposDoSetor(initial.setor);
-  const [centrosDet, setCentrosDet] = useState<Livre[]>([]);
+  const [centrosDet, setCentrosDet] = useState<CentroDeCusto[]>([]);
   useEffect(() => { if (camposSetor.centroCusto) fetchCentrosCusto().then(setCentrosDet); }, [camposSetor.centroCusto]);
   // 7.x (16/10/2026): toda gravação da demanda confere a resposta do banco; se recusou, avisa o motivo e quem chamou NÃO segue como se tivesse dado certo
   // 23/12/2026: o histórico é uma lista só; junta-se o que é novo à lista DE AGORA, senão o comentário de outra pessoa sumia
@@ -432,13 +397,13 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
     const tinha = new Set([...(d.informacoes || []), ...agora].map((i: unknown) => JSON.stringify(i)));
     return [...agora, ...lista.filter((i) => !tinha.has(JSON.stringify(i)))];
   };
-  const gravarDemanda = async (campos: Livre, oQue: string): Promise<boolean> => {
+  const gravarDemanda = async (campos: DemandaAvulsaUpd, oQue: string): Promise<boolean> => {
     if (campos.informacoes) {
       const juntas = await juntarInformacoes(campos.informacoes);
       if (!juntas) return false;
       campos = { ...campos, informacoes: juntas };
     }
-    const { error } = await supabase.from('demandas_avulsas').update(campos as DemandaAvulsaUpd).eq('id', d.id);
+    const { error } = await supabase.from('demandas_avulsas').update(campos).eq('id', d.id);
     if (error) { alert(`Não foi possível ${oQue}: ${error.message}`); return false; }
     return true;
   };
@@ -484,7 +449,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
 
   // ── Cancelar (quem abriu a demanda) ───────────────────────────────────────
   // ── Compras: vira pedido de compra (Mesa de Cotações, aprovação, OC, valor gasto) ──
-  const [pedidoCompra, setPedidoCompra] = useState<Livre | null>(null);
+  const [pedidoCompra, setPedidoCompra] = useState<PedidoDaDemanda | null>(null);
   useEffect(() => {
     if (!d.pedido_compra_id) { setPedidoCompra(null); return; }
     supabase.from('pcp_pedidos_compra').select('id,numero_pedido,numero_oc,status_compra,valor_compra,fornecedor,data_prevista_recebimento')
@@ -530,7 +495,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
   const meuEmail = String(currentUser?.email || '').trim().toLowerCase();
   const podeMexerNaDemanda = ehAdmin || (!!meuEmail && String(d.criado_por || '').trim().toLowerCase() === meuEmail)
     || ehEu(currentUser, d, 'criado_por_nome') || ehEu(currentUser, d, 'responsavel_nome')
-    || (Array.isArray(d.membros) && d.membros.some((m: Livre) => String(m?.email || '').trim().toLowerCase() === meuEmail));
+    || (Array.isArray(d.membros) && (d.membros as Participante[]).some(m => String(m?.email || '').trim().toLowerCase() === meuEmail));
   const [mostrarReabrir, setMostrarReabrir] = useState(false);
   const [reabrirForm, setReabrirForm] = useState({ status: 'Pendente', motivo: '' });
   const reabrirDemanda = async () => {
@@ -713,7 +678,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
   // ── Atualizar etapa individual ───────────────────────────────────────────
   // 7.x (16/10/2026): a demanda é lida de novo ANTES de gravar (duas pessoas agindo em etapas diferentes apagavam o trabalho uma da outra: cada uma regravava a lista inteira a partir do
   // que tinha na tela) e a gravação recusada avisa e devolve false — nada depois dela (pedido de pintura, limpar o formulário) acontece. `patch` pode ser uma função da etapa já lida.
-  const updateEtapa = async (idx: number, patch: Livre | ((e: Livre) => Livre), opcoes?: { informacao?: unknown }): Promise<boolean> => {
+  const updateEtapa = async (idx: number, patch: MudancaDaEtapa, opcoes?: { informacao?: unknown }): Promise<boolean> => {
     const { data: fresca, error: erroLer } = await supabase.from('demandas_avulsas').select('etapas,status,data_inicio,informacoes').eq('id', d.id).maybeSingle();
     if (erroLer || !fresca) { alert('Não foi possível ler a demanda antes de gravar a etapa: ' + (erroLer?.message || 'demanda não encontrada') + '. Nada foi alterado.'); return false; }
     const etapas = [...(fresca.etapas || [])];
@@ -722,7 +687,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
     // Recalcula status geral
     const novoStatus = calcStatusEtapas(etapas);
     const agora = new Date().toISOString();
-    const upd: Livre = { etapas, atualizado_em: agora };
+    const upd: DemandaAvulsaUpd = { etapas, atualizado_em: agora };
     // pausa e horas úteis (16/10/2026): pausar, retomar e iniciar fora do expediente ficam no histórico geral da demanda, com quem fez e quando
     if (opcoes?.informacao) upd.informacoes = [...(fresca.informacoes || []), opcoes.informacao];
     if (novoStatus !== fresca.status) {
@@ -793,10 +758,10 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
   };
 
   const alerta = alertClass(d.prazo, d.status);
-  const diasV = diasParaVencer(d.prazo);
 
   // Progresso de etapas
-  const etapas: Livre[] = d.etapas || [];
+  const etapas: EtapaDaDemanda[] = d.etapas || [];
+  const informacoes: InformacaoDaDemanda[] = d.informacoes || [];
   const etapasConcluidas = etapas.filter(e => e.status === 'Concluída').length;
   const pct = etapas.length > 0 ? Math.round((etapasConcluidas / etapas.length) * 100) : 0;
 
@@ -805,475 +770,279 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
   const tempoDemanda = temEtapas ? tempoDaDemandaComEtapas(d, etapas, agora) : tempoEmTexto(d, agora);   // com etapas: do início ao fim em horas úteis (decidido em 22/10/2026)
   const tempoSomaEtapas = temEtapas ? tempoDasEtapas(etapas, agora) : null;
 
-  // Quantas ações a barra mostra (decidido na migração visual, 16/10/2026): com duas ou mais ela é um seletor em pílulas — o visual que o repintor já dava a esses botões soltos —
-  // e as ações "do momento" (iniciar, concluir, designar, reprogramar, gerar pedido) ganham a pílula branca; com uma só, o botão fica sozinho, sem o trilho.
-  const acoesDaBarra = [
-    !temEtapas && (d.status === 'Pendente' || d.status === 'Em Andamento'),
-    !temEtapas && d.status === 'Em Andamento',   // Pausar ou Retomar
-    !temEtapas && d.status !== 'Cancelada',
-    !ENCERRADA(d.status),
-    d.status !== 'Cancelada',
-    camposSetor.valorItens && !d.pedido_compra_id && ehComprador(currentUser, d) && !ENCERRADA(d.status),
-    ehAdmin && ENCERRADA(d.status),
-    podeCancelar(d, currentUser),
-  ].filter(Boolean).length;
+  // quem abre um formulário pelo rodapé o vê, mesmo com a janela rolada
+  const formularios = [mostrarReabrir && 'reabrir', mostrarCancelar && 'cancelar', mostrarDesignar && !temEtapas && 'designar', mostrarReprogramar && 'reprogramar', editando && 'editar'].filter(Boolean).join();
+  const caixaDosFormularios = useRef<HTMLDivElement>(null);
+  const formulariosAntes = useRef('');
+  useEffect(() => {
+    const antes = formulariosAntes.current.split(','), agora = formularios.split(',');
+    formulariosAntes.current = formularios;
+    const aberto = agora.findIndex(f => f && !antes.includes(f));   // fechar um com outro aberto não rola nada
+    if (aberto >= 0) caixaDosFormularios.current?.children[aberto]?.scrollIntoView({ block: 'start' });
+  }, [formularios]);
 
-  return (
-    <div className="acn-dav-det-1"
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="acn-dav-det-2">
+  const comprador = ehComprador(currentUser, d);
+  const podeGerarPedido = camposSetor.valorItens && !d.pedido_compra_id && comprador && !ENCERRADA(d.status);
+  const acoes = (
+    <>
+      {!temEtapas && d.status === 'Pendente' && <Botao variante="primario" icone={mdiPlay} onClick={iniciar}>Iniciar Execução</Botao>}
+      {!temEtapas && d.status === 'Em Andamento' && (sitRelogio === 'rodando'
+        ? <Botao icone={mdiPause} onClick={() => mudarRelogio('pausa')} disabled={salvando}>Pausar</Botao>
+        : <Botao variante="primario" icone={mdiPlay} onClick={() => mudarRelogio('retomada')} disabled={salvando}>Retomar</Botao>)}
+      {!temEtapas && d.status === 'Em Andamento' && <Botao variante={sitRelogio === 'rodando' ? 'primario' : 'secundario'} icone={mdiCheck} onClick={concluir}>Concluir</Botao>}
+      {podeGerarPedido && (
+        <Botao icone={mdiCartOutline} onClick={gerarPedidoCompra} disabled={salvando}
+          title="Leva esta demanda para o fluxo de compra: Mesa de Cotações (com desconto), aprovação, OC e valor gasto">Gerar pedido de compra</Botao>
+      )}
+      {!temEtapas && d.status !== 'Cancelada' && (
+        <Botao icone={mdiAccountOutline} aria-expanded={mostrarDesignar} onClick={() => setMostrarDesignar(v => !v)}>{d.responsavel_nome ? 'Reatribuir' : 'Designar'}</Botao>
+      )}
+      {!ENCERRADA(d.status) && (
+        <Botao icone={mdiCalendarEdit} aria-expanded={mostrarReprogramar} onClick={() => { setMostrarReprogramar(v => !v); setMostrarDesignar(false); setEditando(false); }}>Reprogramar</Botao>
+      )}
+      {d.status !== 'Cancelada' && (
+        <Botao icone={mdiPencilOutline} aria-expanded={editando} onClick={() => { setEditando(v => !v); setMostrarDesignar(false); setMostrarReprogramar(false); }}>Editar</Botao>
+      )}
+      {ehAdmin && ENCERRADA(d.status) && (
+        <Botao icone={mdiRestore} aria-expanded={mostrarReabrir} title="Admin: volta a demanda concluída ou cancelada por engano" onClick={() => setMostrarReabrir(v => !v)}>Reabrir</Botao>
+      )}
+      {podeCancelar(d, currentUser) && (
+        <Botao variante="perigo-sec" icone={mdiCancel} className="acn-dem-cancelar" aria-expanded={mostrarCancelar}
+          onClick={() => { setMostrarCancelar(v => !v); setEditando(false); setMostrarDesignar(false); setMostrarReprogramar(false); }}>Cancelar demanda</Botao>
+      )}
+    </>
+  );
+  const temAcoes = d.status !== 'Cancelada' || ehAdmin;   // da cancelada só o Admin faz algo (reabrir)
 
-        {/* Header */}
-        <div className={'acn-dav-det-cab st-' + chaveStatus(d.status)}>
-          <div className="acn-dav-g-2">
-            <div className="acn-dav-det-3">{d.status.toUpperCase()}{sitRelogio === 'pausada' || sitRelogio === 'pausada-auto' ? ' (PAUSADA)' : ''} · {d.prioridade}</div>
-            <div className="acn-dav-det-4">{d.titulo}</div>
-            {temEtapas ? (
-              <div className="acn-dav-det-5">
-                {etapasConcluidas}/{etapas.length} etapas concluídas
-              </div>
-            ) : (
-              d.responsavel_nome && <div className="acn-dav-det-6">👤 {d.responsavel_nome}</div>
-            )}
-          </div>
-          <span className="acn-dav-cab-acoes">
-            <Botao className="acn-dav-b acn-dav-det-7" aria-label="Copiar o link desta demanda" title="Copiar o link desta demanda para colar numa mensagem ou e-mail" onClick={() => copiarLinkDaDemandaComAviso(d.id)}>🔗</Botao>
-            <Botao className="acn-dav-b acn-dav-det-7" aria-label="Fechar" onClick={onClose}>✕</Botao>
-          </span>
-        </div>
-
-        {/* Barra de progresso (etapas múltiplas) */}
-        {temEtapas && (
-          <div className="acn-dav-det-8">
-            <div className="acn-dav-det-prog-fill" style={{ width: `${pct}%` }} />
-          </div>
-        )}
-
-        {/* Alertas de prazo */}
-        {alerta && (
-          <div className={'acn-dav-det-alerta al-' + alerta}>
-            {alerta === 'vencida' ? '🔴 TAREFA VENCIDA' : `🟡 Vence em ${diasV} dia${diasV === 1 ? '' : 's'}`} — {fmtDate(d.prazo)}
-          </div>
-        )}
-
-        {/* Barra de ações */}
-        <div className={'acn-dav-det-9' + (acoesDaBarra >= 2 ? ' acn-pilulas' : '')}>
-          {!temEtapas && d.status === 'Pendente' && (
-            <Botao className="acn-dav-b acn-dav-det-10 ativa" onClick={iniciar}>
-              ▶ Iniciar Execução
-            </Botao>
-          )}
-          {!temEtapas && d.status === 'Em Andamento' && (
-            <Botao className="acn-dav-b acn-dav-det-11 ativa" onClick={concluir}>
-              ✓ Concluir
-            </Botao>
-          )}
-          {!temEtapas && d.status === 'Em Andamento' && (sitRelogio === 'rodando'
-            ? <Botao className="acn-dav-b acn-dav-bt-pausar" onClick={() => mudarRelogio('pausa')} disabled={salvando}>⏸ Pausar</Botao>
-            : <Botao className="acn-dav-b acn-dav-bt-retomar ativa" onClick={() => mudarRelogio('retomada')} disabled={salvando}>▶ Retomar</Botao>)}
-          {!temEtapas && d.status !== 'Cancelada' && (
-            <Botao onClick={() => setMostrarDesignar(v => !v)}
-              className={'acn-dav-b acn-dav-bt-designar' + (mostrarDesignar ? '' : ' ativa')}>
-              👤 {d.responsavel_nome ? 'Reatribuir' : 'Designar'}
-            </Botao>
-          )}
-          {!ENCERRADA(d.status) && (
-            <Botao onClick={() => { setMostrarReprogramar(v => !v); setMostrarDesignar(false); setEditando(false); }}
-              className={'acn-dav-b acn-dav-bt-reprogramar' + (mostrarReprogramar ? '' : ' ativa')}>
-              📅 Reprogramar
-            </Botao>
-          )}
-          {d.status !== 'Cancelada' && (
-            <Botao onClick={() => { setEditando(v => !v); setMostrarDesignar(false); setMostrarReprogramar(false); }}
-              className={'acn-dav-b acn-dav-bt-editar' + (acoesDaBarra === 1 ? ' solo' : '')}>
-              ✏️ Editar
-            </Botao>
-          )}
-          {camposSetor.valorItens && !d.pedido_compra_id && ehComprador(currentUser, d) && !ENCERRADA(d.status) && (
-            <Botao className="acn-dav-b acn-dav-det-11 ativa" onClick={gerarPedidoCompra} disabled={salvando}
-              title="Leva esta demanda para o fluxo de compra: Mesa de Cotações (com desconto), aprovação, OC e valor gasto">
-              🛒 Gerar pedido de compra
-            </Botao>
-          )}
-          {ehAdmin && ENCERRADA(d.status) && (
-            <Botao onClick={() => setMostrarReabrir(v => !v)}
-              title="Admin: volta a demanda concluída ou cancelada por engano"
-              className={'acn-dav-b acn-dav-bt-reabrir' + (acoesDaBarra === 1 ? ' solo' : '')}>
-              ↺ Reabrir
-            </Botao>
-          )}
-          {podeCancelar(d, currentUser) && (
-            <Botao onClick={() => { setMostrarCancelar(v => !v); setEditando(false); setMostrarDesignar(false); setMostrarReprogramar(false); }}
-              className={'acn-dav-b ' + ('acn-dav-bt-cancelar' + (mostrarCancelar ? ' aberto' : ''))}>
-              ✖ Cancelar demanda
-            </Botao>
-          )}
-        </div>
-
-        {d.status === 'Cancelada' && (
-          <div className="acn-dav-det-12">
-            <strong>Cancelada</strong> por {d.cancelada_por || '—'} em {fmtDT(d.cancelada_em)}{d.motivo_cancelamento ? ` — ${d.motivo_cancelamento}` : ''}
-          </div>
-        )}
-
-        <div className="acn-dav-det-13">
-
-          {/* ── Demanda composta e envolvidos (08/10/2026) ── */}
-          {erroLeitura && (
-            <Faixa tom="erro">Não foi possível atualizar esta demanda ({erroLeitura}). O que aparece pode estar desatualizado: feche e abra de novo.</Faixa>
-          )}
-          {!temEtapas && d.status === 'Em Andamento' && <FaixaDoRelogio item={d} agora={agora} />}
-          <GrupoDaDemanda demanda={d} />
-          <MembrosDaDemanda demanda={d} currentUser={currentUser} podeEditar={!ENCERRADA(d.status) && podeMexerNaDemanda}
-            onSaved={() => { reload(); onRefresh(); }} />
-
-          {/* ── Centro de custo (setor Compras) ── */}
-          {camposSetor.centroCusto && (
-            <div className="acn-dav-det-14">
-              <span className="acn-dav-det-15">🏷️ Centro de custo</span>
-              {editando || (!d.centro_custo && ehComprador(currentUser, d) && !ENCERRADA(d.status))
-                ? <CentroCustoSelect value={d.centro_custo_id} onChange={gravarCentroCusto} semEstilo className="acn-dav-cc-sel" />
-                : <span className={'acn-dav-cc-txt' + (d.centro_custo ? '' : ' vazio')}>{d.centro_custo || 'não informado'}</span>}
-              {!d.centro_custo && !editando && !ehComprador(currentUser, d) && (
-                <span className="acn-dav-det-16">o comprador pode completar</span>
-              )}
-            </div>
-          )}
-
-          {/* ── Reabrir (Admin) ── */}
-          {mostrarReabrir && (
-            <div className="acn-dav-det-17">
-              <div className="acn-dav-g-3">↺ REABRIR DEMANDA ({d.status})</div>
-              <div className="acn-dav-det-18">
-                <select className="acn-dav-det-19" value={reabrirForm.status} onChange={e => setReabrirForm(f => ({ ...f, status: e.target.value }))} aria-label="Voltar para">
-                  <option value="Pendente">Voltar para Pendente</option>
-                  <option value="Em Andamento">Voltar para Em Andamento</option>
-                </select>
-                <input className="acn-dav-det-20" value={reabrirForm.motivo} onChange={e => setReabrirForm(f => ({ ...f, motivo: e.target.value }))} aria-label="Motivo da reabertura"
-                  placeholder="Motivo (ex.: concluída sem querer)" />
-              </div>
-              <div className="acn-dav-det-21">
-                <Botao className="acn-dav-b acn-dav-det-22" onClick={reabrirDemanda} disabled={salvando}>
-                  {salvando ? '...' : 'Confirmar reabertura'}
-                </Botao>
-                <Botao className="acn-dav-b acn-dav-det-23" onClick={() => setMostrarReabrir(false)}>Voltar</Botao>
-              </div>
-            </div>
-          )}
-
-          {/* ── Pedido de compra gerado desta demanda ── */}
-          {pedidoCompra && (
-            <div className="acn-dav-det-24" onClick={() => abrirVinculo({ tipo: 'compra', id: pedidoCompra.id, descricao: pedidoCompra.numero_pedido })} role="link" tabIndex={0}>
-              <strong className="acn-dav-det-25">🛒 {pedidoCompra.numero_pedido}</strong>
-              {pedidoCompra.numero_oc && <span className="acn-dav-det-26">{pedidoCompra.numero_oc}</span>}
-              <span className="acn-badge acn-dav-det-27">{pedidoCompra.status_compra}</span>
-              {pedidoCompra.fornecedor && <span>{pedidoCompra.fornecedor}</span>}
-              {pedidoCompra.valor_compra != null && <strong>{Number(pedidoCompra.valor_compra).toLocaleString('pt-BR', { style:'currency', currency:'BRL' })}</strong>}
-              <span className="acn-dav-det-28">abrir em Compras →</span>
-            </div>
-          )}
-
-          {/* ── Cancelar demanda ── */}
-          {mostrarCancelar && (
-            <div className="acn-dav-det-29">
-              <div className="acn-dav-det-30">✖ CANCELAR DEMANDA</div>
-              <label className="acn-dav-det-31">MOTIVO *</label>
-              <input className="acn-dav-det-32" value={motivoCancelar} onChange={e=>setMotivoCancelar(e.target.value)} autoFocus aria-label="Motivo do cancelamento"
-                placeholder="Ex.: não é mais necessária, aberta em duplicidade..." />
-              <div className="acn-dav-det-21">
-                <Botao className="acn-dav-b acn-dav-det-33" onClick={cancelarDemanda} disabled={salvando}>
-                  {salvando ? '...' : 'Confirmar cancelamento'}
-                </Botao>
-                <Botao className="acn-dav-b acn-dav-det-23" onClick={() => setMostrarCancelar(false)}>
-                  Voltar
-                </Botao>
-              </div>
-            </div>
-          )}
-
-          {/* ── Formação de preço da demanda: vincula e tira direto no detalhe, sem o Editar (pedido do usuário em 16/10/2026) ── */}
-          {!editando && (
-            <FormacaoDaDemanda demanda={d} currentUser={currentUser} podeMexer={d.status !== 'Cancelada'}
-              onMudou={async () => { await reload(); onRefresh(); }} />
-          )}
-
-          {/* ── Pagamento a terceiro (05/11/2026): só a demanda do Financeiro; corrige na hora, com o rastro no Histórico ── */}
-          {!editando && camposSetor.pagamento && (
-            <PagamentoDaDemanda demanda={d} currentUser={currentUser} podeMexer={!ENCERRADA(d.status)} onMudou={async () => { await reload(); onRefresh(); }} />
-          )}
-
-          {/* ── Veículo da frota (04/11/2026): a demanda que prende o carro reserva ele aqui; aparece na Agenda das Viagens ── */}
-          {!editando && <VeiculoDaDemanda demanda={d} currentUser={currentUser} podeMexer={!ENCERRADA(d.status)} />}
-
-          {/* ── Vínculos (várias OPs, lote, outros processos) — a formação de preço tem o bloco próprio, logo acima ── */}
-          {!editando && <VinculosView vinculos={vinculos.filter(v => v.tipo !== 'formacao')} />}
-
-          {/* ── Pintura pedida (Serralheria): quem abriu definiu, aqui é leitura ── */}
-          {!editando && camposSetor.pintura && d.pintura && (
-            <>
-              <PinturaCampos valor={d} onChange={() => {}} somenteLeitura />
-              <PinturaPedirAgora d={d} currentUser={currentUser} aoFeito={async () => { await reload(); onRefresh(); }} />
-            </>
-          )}
-
-          {/* ── Itens da demanda ── */}
-          {!editando && (
-            <ItensDemandaView itens={d.itens || []} mostrarValor={!!camposSetor.valorItens}
-              onSalvarValores={camposSetor.valorItens && ehComprador(currentUser, d) && !ENCERRADA(d.status) ? async (novos) => {
-                const { error } = await supabase.from('demandas_avulsas')
-                  .update({ itens: novos, atualizado_em: new Date().toISOString() }).eq('id', d.id);
-                if (error) { alert('Não foi possível salvar os valores: ' + error.message); return; }
-                await reload(); onRefresh();
-              } : undefined} />
-          )}
-
-          {/* ── Designar responsável (demanda simples) ── */}
-          {mostrarDesignar && !temEtapas && (
-            <div className="acn-dav-det-34">
-              <div className="acn-dav-det-35">👤 DESIGNAR RESPONSÁVEL</div>
-              <div className="acn-dav-det-36">
-                <div>
-                  <label className="acn-dav-det-31">NOME *</label>
-                  <ColaboradorSelect className="acn-dav-det-37" value={designarForm.responsavel_nome}
-                    onChange={v=>setDesignarForm(f=>({...f,responsavel_nome:v}))}
-                    incluirUsuariosDaAba={abaDoSetor(initial.setor)}
-                    departamentos={departamentosDoSetor(initial.setor)}
-                    placeholder="Selecione" />
+  const lado = (
+    <>
+      {!editando && (
+        <CartaoVn titulo="Dados">
+          {(!temEtapas || d.prazo) && <LinhaVn nome="Prazo" tom={alerta === 'vencida' ? 'ruim' : undefined}>{fmtDate(d.prazo)}</LinhaVn>}
+          <LinhaVn nome="Prioridade">{d.prioridade}</LinhaVn>
+          <LinhaVn nome="Início da execução">{fmtDT(d.data_inicio)}</LinhaVn>
+          <LinhaVn nome="Conclusão">{fmtDT(d.data_fim)}</LinhaVn>
+          {d.data_inicio && <LinhaVn nome={temEtapas ? 'Do início ao fim (horas úteis)' : d.data_fim ? 'Tempo trabalhado (horas úteis)' : 'Trabalhado até agora (horas úteis)'}>{tempoDemanda.uteis}</LinhaVn>}
+          {d.data_inicio && tempoDemanda.extras && <LinhaVn nome="Hora extra">{tempoDemanda.extras}</LinhaVn>}
+          <LinhaVn nome="Criado por">{d.criado_por_nome} · {fmtDT(d.criado_em)}</LinhaVn>
+        </CartaoVn>
+      )}
+      {camposSetor.centroCusto && (
+        <CartaoVn titulo="Centro de custo">
+          {editando || (!d.centro_custo && comprador && !ENCERRADA(d.status))
+            ? <CentroCustoSelect value={d.centro_custo_id} onChange={gravarCentroCusto} semEstilo className="acn-input acn-dem-cheio" />
+            : <span>{d.centro_custo || 'não informado'}</span>}
+          {!d.centro_custo && !editando && !comprador && <p className="acn-ajuda">O comprador pode completar.</p>}
+        </CartaoVn>
+      )}
+      <GrupoDaDemanda demanda={d} />
+      <MembrosDaDemanda demanda={d} currentUser={currentUser} podeEditar={!ENCERRADA(d.status) && podeMexerNaDemanda} onSaved={() => { reload(); onRefresh(); }} />
+      {/* Vínculos (várias OPs, lote, outros processos): a formação de preço tem o cartão próprio */}
+      {!editando && vinculos.some(v => v.tipo !== 'formacao') && <CartaoVn titulo="Vínculos"><VinculosView vinculos={vinculos.filter(v => v.tipo !== 'formacao')} /></CartaoVn>}
+      {/* Formação de preço: vincula e tira direto no detalhe, sem o Editar (pedido do usuário em 16/10/2026) */}
+      {!editando && <FormacaoDaDemanda demanda={d} currentUser={currentUser} podeMexer={d.status !== 'Cancelada'} onMudou={async () => { await reload(); onRefresh(); }} />}
+      {/* Veículo da frota (04/11/2026): a demanda que prende o carro reserva ele aqui; aparece na Agenda das Viagens */}
+      {!editando && <VeiculoDaDemanda demanda={d} currentUser={currentUser} podeMexer={!ENCERRADA(d.status)} />}
+      {anexos.length > 0 && (
+        <CartaoVn titulo={`Arquivos (${anexos.length})`}>
+          <GrupoDeArquivos zip="Arquivos da demanda">
+            <div className="acn-dem-arqs">
+              {anexos.map(a => (
+                <div className="acn-dem-arq" key={a.id}>
+                  <Icone path={a.tipo === 'foto' ? mdiImageOutline : mdiFileDocumentOutline} size={18} />
+                  <LinkDeArquivo nome={a.nome || undefined} cheio valor={a.url}>{a.nome}</LinkDeArquivo>
+                  <Botao pequeno variante="discreto" icone={mdiClose} aria-label={`Excluir o arquivo ${a.nome || ''}`} title="Excluir o arquivo" onClick={() => excluirAnexo(a.id)} />
+                  <small>{a.criado_por}</small>
+                  <DescricaoDoAnexo anexo={a} pode={podeMexerNaDemanda || a.criado_por === currentUser?.nome} onSaved={reload} />
                 </div>
-                <div>
-                  <label className="acn-dav-det-31">E-MAIL</label>
-                  <input className="acn-dav-det-37" type="email" value={designarForm.responsavel_email} onChange={e=>setDesignarForm(f=>({...f,responsavel_email:e.target.value}))} />
-                </div>
-              </div>
-              <div className="acn-dav-g-4">
-                <label className="acn-dav-det-31">PRAZO *</label>
-                <input className="acn-dav-det-37" type="date" value={designarForm.prazo} onChange={e=>setDesignarForm(f=>({...f,prazo:e.target.value}))} />
-              </div>
-              <div className="acn-dav-det-21">
-                <Botao className="acn-dav-b acn-dav-det-38" onClick={salvarDesignar} disabled={salvando}>
-                  {salvando ? '...' : '✓ Salvar'}
-                </Botao>
-                <Botao className="acn-dav-b acn-dav-det-23" onClick={() => setMostrarDesignar(false)}>
-                  Cancelar
-                </Botao>
-              </div>
-            </div>
-          )}
-
-          {/* ── Reprogramar prazo ── */}
-          {mostrarReprogramar && (
-            <div className="acn-dav-det-39">
-              <div className="acn-dav-det-40">📅 REPROGRAMAR PRAZO</div>
-              <div className="acn-dav-det-41">
-                Prazo atual: <strong className={'acn-dav-prazo' + (alerta === 'vencida' ? ' al-vencida' : '')}>{fmtDate(d.prazo)}</strong>
-              </div>
-              <div className="acn-dav-det-36">
-                <div>
-                  <label className="acn-dav-det-31">NOVA DATA *</label>
-                  <input className="acn-dav-det-42" type="date" value={reprogramarForm.nova_data} onChange={e=>setReprogramarForm(f=>({...f,nova_data:e.target.value}))}
-                    min={hojeISO()} />
-                </div>
-                <div>
-                  <label className="acn-dav-det-31">MOTIVO</label>
-                  <input className="acn-dav-det-42" value={reprogramarForm.motivo} onChange={e=>setReprogramarForm(f=>({...f,motivo:e.target.value}))}
-                    placeholder="Ex: cliente solicitou, aguardando peça..." />
-                </div>
-              </div>
-              <div className="acn-dav-det-21">
-                <Botao className="acn-dav-b acn-dav-det-43" onClick={salvarReprogramar} disabled={salvando}>
-                  {salvando ? '...' : '✓ Confirmar'}
-                </Botao>
-                <Botao className="acn-dav-b acn-dav-det-23" onClick={() => setMostrarReprogramar(false)}>
-                  Cancelar
-                </Botao>
-              </div>
-            </div>
-          )}
-
-          {/* ── Editar dados básicos ── */}
-          {editando && (
-            <div className="acn-dav-det-44">
-              <div className="acn-dav-det-45">✏️ EDITAR</div>
-              <div className="acn-dav-g-5">
-                <div>
-                  <label className="acn-dav-det-31">TÍTULO</label>
-                  <input className="acn-dav-det-46" value={editForm.titulo} onChange={e=>setEditForm(f=>({...f,titulo:e.target.value}))} />
-                </div>
-                <div>
-                  <label className="acn-dav-det-31">DESCRIÇÃO</label>
-                  <MencaoTextarea className="acn-dav-g-6" value={editForm.descricao} onChange={v=>setEditForm(f=>({...f,descricao:v}))} rows={2} />
-                </div>
-                <div>
-                  <label className="acn-dav-det-31">PRIORIDADE</label>
-                  <div className="acn-dav-g-7">
-                    {['Alta','Média','Baixa'].map(p => (
-                      <Botao data-acn-altera key={p} onClick={() => setEditForm(f=>({...f,prioridade:p}))}
-                        className={'acn-dav-b ' + ('acn-dav-prio-ed prio-' + chavePrio(p) + (editForm.prioridade === p ? ' sel' : ''))}>
-                        {p}
-                      </Botao>
-                    ))}
-                  </div>
-                </div>
-                <ItensDemandaEditor itens={itensEdit} onChange={setItensEdit} comValor={!!camposSetor.valorItens} comFornecedor={!!camposSetor.valorItens}
-                  categoriaPreferida={CATEGORIA_DO_SETOR[d.setor] || ''} />
-                <div>
-                  <label className="acn-dav-det-31">VÍNCULOS (OPCIONAL)</label>
-                  <VinculosEditor vinculos={vinculos} onChange={setVinculos} tipos={TIPOS_PADRAO} />
-                </div>
-                <div>
-                  <label className="acn-dav-det-31">OBSERVAÇÕES</label>
-                  <MencaoTextarea className="acn-dav-g-6" value={editForm.observacoes} onChange={v=>setEditForm(f=>({...f,observacoes:v}))} rows={3} />
-                </div>
-                <div className="acn-dav-det-21">
-                  <Botao className="acn-dav-b acn-dav-det-47" onClick={salvarEdicao} disabled={salvando}>
-                    {salvando ? '...' : '✓ Salvar'}
-                  </Botao>
-                  <Botao className="acn-dav-b acn-dav-det-23" onClick={() => setEditando(false)}>
-                    Cancelar
-                  </Botao>
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* ── Info principal (demanda simples) ── */}
-          {!editando && !temEtapas && (
-            <div className="acn-dav-det-48">
-              <InfoBlock label="Prazo" value={fmtDate(d.prazo)} alert={alerta} />
-              <InfoBlock label="Prioridade" value={d.prioridade} tom={'prio-' + chavePrio(d.prioridade)} />
-              <InfoBlock label="Início Execução" value={fmtDT(d.data_inicio)} />
-              <InfoBlock label="Conclusão" value={fmtDT(d.data_fim)} />
-              {d.data_inicio && (
-                <InfoBlock label={d.data_fim ? 'Tempo trabalhado (horas úteis)' : 'Trabalhado até agora (horas úteis)'} value={tempoDemanda.uteis} tom="info" />
-              )}
-              {d.data_inicio && tempoDemanda.extras && (
-                <InfoBlock label="Hora extra" value={tempoDemanda.extras} tom="info" />
-              )}
-              <InfoBlock label="Criado por" value={`${d.criado_por_nome} · ${fmtDT(d.criado_em)}`} />
-              {d.descricao && <div className="acn-dav-det-49"><InfoBlock label="Descrição" value={<Linkify text={d.descricao} />} /></div>}
-              {d.observacoes && <div className="acn-dav-det-49"><InfoBlock label="Observações" value={<Linkify text={d.observacoes} />} /></div>}
-            </div>
-          )}
-
-          {/* ── ETAPAS MÚLTIPLAS ── */}
-          {temEtapas && !editando && (
-            <div>
-              {d.data_inicio && (
-                <div className="acn-dav-det-48">
-                  <InfoBlock label="Do início ao fim (horas úteis)" value={tempoDemanda.uteis} tom="info" />
-                  {tempoDemanda.extras && <InfoBlock label="Hora extra" value={tempoDemanda.extras} tom="info" />}
-                </div>
-              )}
-              <div className="acn-dav-det-50">
-                <span>📋 Etapas ({etapasConcluidas}/{etapas.length} concluídas){tempoSomaEtapas && tempoSomaEtapas.totalMs > 0 ? ` · ${tempoSomaEtapas.uteis} trabalhadas nas etapas${tempoSomaEtapas.extras ? ` + ${tempoSomaEtapas.extras} de hora extra` : ''}` : ''}</span>
-                <span className={'acn-dav-pct' + (pct === 100 ? ' ok' : '')}>{pct}%</span>
-              </div>
-              {etapas.map((e, i) => (
-                <EtapaCard key={i} etapa={e} idx={i} total={etapas.length} onUpdate={updateEtapa} currentUser={currentUser} demandaId={d.id} agora={agora} />
               ))}
             </div>
+          </GrupoDeArquivos>
+        </CartaoVn>
+      )}
+    </>
+  );
+
+  return (
+    <JanelaVn classeFundo="acn-dem-ov" className="acn-dem-jan" titulo={d.titulo} onFechar={onClose} lado={lado} rodape={temAcoes ? acoes : undefined}
+      selos={<>
+        <SeloDaSituacao status={d.status} />
+        {(sitRelogio === 'pausada' || sitRelogio === 'pausada-auto') && <SeloPausada sozinha={sitRelogio === 'pausada-auto'} />}
+        <SeloDaPrioridade prioridade={d.prioridade} />
+      </>}
+      sub={<>{d.setor}{temEtapas ? ` · ${etapasConcluidas}/${etapas.length} etapas concluídas` : d.responsavel_nome ? ` · ${d.responsavel_nome}` : ' · sem responsável'}</>}
+      acoes={<Botao icone={mdiLinkVariant} aria-label="Copiar o link desta demanda" title="Copiar o link desta demanda para colar numa mensagem ou e-mail" onClick={() => copiarLinkDaDemandaComAviso(d.id)} />}>
+
+      {erroLeitura && <FaixaVn tom="ruim" titulo="Não foi possível atualizar esta demanda">O que aparece pode estar desatualizado: feche e abra de novo. ({erroLeitura})</FaixaVn>}
+      {d.status === 'Cancelada' && <FaixaVn tom="info" icone={mdiCancel} titulo={`Cancelada por ${d.cancelada_por || '—'} em ${fmtDT(d.cancelada_em)}`}>{d.motivo_cancelamento}</FaixaVn>}
+      {alerta && <FaixaVn tom={alerta === 'vencida' ? 'ruim' : 'atencao'} titulo={alerta === 'vencida' ? 'Demanda vencida' : textoDosDias(d.prazo)}>Prazo: {fmtDate(d.prazo)}</FaixaVn>}
+      {!temEtapas && d.status === 'Em Andamento' && <FaixaDoRelogio item={d} agora={agora} />}
+
+      {formularios && (
+        <div ref={caixaDosFormularios} className="acn-dem-forms">
+          {mostrarReabrir && (
+            <CartaoVn titulo={`Reabrir a demanda (${d.status})`} className="acn-dem-form">
+              <div className="acn-dem-campos">
+                <Campo nome="Voltar para">
+                  <select className="acn-input" value={reabrirForm.status} onChange={e => setReabrirForm(f => ({ ...f, status: e.target.value }))}>
+                    <option value="Pendente">Voltar para Pendente</option>
+                    <option value="Em Andamento">Voltar para Em Andamento</option>
+                  </select>
+                </Campo>
+                <Campo nome="Motivo da reabertura *"><input className="acn-input" value={reabrirForm.motivo} onChange={e => setReabrirForm(f => ({ ...f, motivo: e.target.value }))} placeholder="Motivo (ex.: concluída sem querer)" /></Campo>
+              </div>
+              <div className="acn-dem-bts">
+                <Botao variante="primario" onClick={reabrirDemanda} disabled={salvando}>{salvando ? 'Reabrindo…' : 'Confirmar reabertura'}</Botao>
+                <Botao onClick={() => setMostrarReabrir(false)}>Voltar</Botao>
+              </div>
+            </CartaoVn>
           )}
-
-          {/* ── Nova Informação ── */}
-          <div className="acn-dav-det-51">
-            <div className="acn-dav-g-3">📝 NOVA INFORMAÇÃO GERAL</div>
-            <MencaoTextarea className="acn-dav-det-52"
-              value={novaInfo}
-              onChange={setNovaInfo}
-              rows={3}
-              placeholder="Atualização geral, ocorrência, decisão... use @Nome para mencionar"
-            />
-            <div className="acn-dav-g-1">
-              <Botao className="acn-dav-b acn-dav-det-22" onClick={adicionarInfo} disabled={salvando || !novaInfo.trim()}>
-                {salvando ? '...' : '+ Adicionar'}
-              </Botao>
-              <label className="acn-dav-det-53">
-                📎 Anexar arquivo
-                <input className="acn-dav-det-54" type="file" multiple ref={fileRef}
-                  onChange={e => { if (e.target.files?.length) uploadFiles(e.target.files); }} />
-              </label>
-            </div>
-          </div>
-
-          {/* ── Informações anteriores ── */}
-          {(d.informacoes || []).length > 0 && (
-            <div>
-              <div className="acn-dav-det-55">
-                Histórico ({d.informacoes.length})
+          {mostrarCancelar && (
+            <CartaoVn titulo="Cancelar a demanda" className="acn-dem-form">
+              <Campo nome="Motivo do cancelamento *"><input className="acn-input" value={motivoCancelar} onChange={e => setMotivoCancelar(e.target.value)} autoFocus placeholder="Ex.: não é mais necessária, aberta em duplicidade..." /></Campo>
+              <div className="acn-dem-bts">
+                <Botao variante="perigo" onClick={cancelarDemanda} disabled={salvando}>{salvando ? 'Cancelando…' : 'Confirmar cancelamento'}</Botao>
+                <Botao onClick={() => setMostrarCancelar(false)}>Voltar</Botao>
               </div>
-              {[...(d.informacoes || [])].reverse().map((info, i: number) => {
-                const isReprog = info.tipo === 'reprogramacao';
-                return (
-                  <div key={i} className={'acn-dav-hist' + (isReprog ? ' reprog' : '')}>
-                    <div className="acn-dav-det-56">
-                      {isReprog && <span className="acn-dav-det-57">📅 REPROGRAMAÇÃO</span>}
-                      {info.usuario} · {fmtDT(info.data)}
-                    </div>
-                    <div className={'acn-dav-hist-txt' + (isReprog ? ' reprog' : '')}>{info.texto}</div>
-                  </div>
-                );
-              })}
-            </div>
+            </CartaoVn>
           )}
-
-          {/* ── Anexos ── */}
-          {anexos.length > 0 && (
-            <div>
-              <div className="acn-dav-det-55">
-                Arquivos ({anexos.length})
+          {mostrarDesignar && !temEtapas && (
+            <CartaoVn titulo="Designar o responsável" className="acn-dem-form">
+              <div className="acn-dem-campos">
+                <Campo nome="Nome *">
+                  <ColaboradorSelect value={designarForm.responsavel_nome} onChange={v => setDesignarForm(f => ({ ...f, responsavel_nome: v }))}
+                    incluirUsuariosDaAba={abaDoSetor(initial.setor)} departamentos={departamentosDoSetor(initial.setor)} placeholder="Selecione" />
+                </Campo>
+                <Campo nome="E-mail"><input className="acn-input" type="email" value={designarForm.responsavel_email} onChange={e => setDesignarForm(f => ({ ...f, responsavel_email: e.target.value }))} /></Campo>
+                <Campo nome="Prazo *"><input className="acn-input" type="date" value={designarForm.prazo} onChange={e => setDesignarForm(f => ({ ...f, prazo: e.target.value }))} /></Campo>
               </div>
-              <GrupoDeArquivos zip="Arquivos da demanda">
-              <div className="acn-dav-det-58">
-                {anexos.map(a => (
-                  <div className="acn-dav-det-59" key={a.id}>
-                    <span className="acn-dav-det-60">{a.tipo === 'foto' ? '🖼️' : '📄'}</span>
-                    <LinkDeArquivo nome={a.nome} cheio className="acn-dav-det-61" valor={a.url}>
-                      {a.nome}
-                    </LinkDeArquivo>
-                    <span className="acn-dav-g-8">{a.criado_por}</span>
-                    <Botao className="acn-dav-b acn-dav-det-62" onClick={() => excluirAnexo(a.id)}>✕</Botao>
-                    <DescricaoDoAnexo anexo={a} pode={podeMexerNaDemanda || a.criado_por === currentUser?.nome} onSaved={reload} />
-                  </div>
-                ))}
+              <div className="acn-dem-bts">
+                <Botao variante="primario" onClick={salvarDesignar} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar'}</Botao>
+                <Botao onClick={() => setMostrarDesignar(false)}>Cancelar</Botao>
               </div>
-              </GrupoDeArquivos>
-            </div>
+            </CartaoVn>
+          )}
+          {mostrarReprogramar && (
+            <CartaoVn titulo="Reprogramar o prazo" extra={<span>Prazo atual: {fmtDate(d.prazo)}</span>} className="acn-dem-form">
+              <div className="acn-dem-campos">
+                <Campo nome="Nova data *"><input className="acn-input" type="date" value={reprogramarForm.nova_data} min={hojeISO()} onChange={e => setReprogramarForm(f => ({ ...f, nova_data: e.target.value }))} /></Campo>
+                <Campo nome="Motivo"><input className="acn-input" value={reprogramarForm.motivo} onChange={e => setReprogramarForm(f => ({ ...f, motivo: e.target.value }))} placeholder="Ex: cliente solicitou, aguardando peça..." /></Campo>
+              </div>
+              <div className="acn-dem-bts">
+                <Botao variante="primario" onClick={salvarReprogramar} disabled={salvando}>{salvando ? 'Gravando…' : 'Confirmar'}</Botao>
+                <Botao onClick={() => setMostrarReprogramar(false)}>Cancelar</Botao>
+              </div>
+            </CartaoVn>
+          )}
+          {editando && (
+            <CartaoVn titulo="Editar a demanda" className="acn-dem-form">
+              <Campo nome="Título"><input className="acn-input" value={editForm.titulo} onChange={e => setEditForm(f => ({ ...f, titulo: e.target.value }))} /></Campo>
+              <Campo nome="Descrição"><MencaoTextarea value={editForm.descricao} onChange={v => setEditForm(f => ({ ...f, descricao: v }))} rows={3} /></Campo>
+              <Bloco nome="Prioridade"><Chips rotulo="Prioridade" itens={PRIORIDADES} ativo={editForm.prioridade} onChange={p => setEditForm(f => ({ ...f, prioridade: p }))} /></Bloco>
+              <ItensDemandaEditor itens={itensEdit} onChange={setItensEdit} comValor={!!camposSetor.valorItens} comFornecedor={!!camposSetor.valorItens} categoriaPreferida={CATEGORIA_DO_SETOR[d.setor] || ''} />
+              <Bloco nome="Vínculos (opcional)"><VinculosEditor vinculos={vinculos} onChange={setVinculos} tipos={TIPOS_PADRAO} /></Bloco>
+              <Campo nome="Observações"><MencaoTextarea value={editForm.observacoes} onChange={v => setEditForm(f => ({ ...f, observacoes: v }))} rows={3} /></Campo>
+              <div className="acn-dem-bts">
+                <Botao variante="primario" onClick={salvarEdicao} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar'}</Botao>
+                <Botao onClick={() => setEditando(false)}>Cancelar</Botao>
+              </div>
+            </CartaoVn>
           )}
         </div>
-      </div>
-    </div>
-  );
-}
+      )}
 
-function InfoBlock({ label, value, alert = null, tom = null }: { label?: React.ReactNode; value?: React.ReactNode; alert?: string | boolean | null; tom?: string | null }) {   // `tom` no lugar da cor escrita: "prio-alta", "info"…
-  return (
-    <div className="acn-dav-inf-1">
-      <div className="acn-dav-inf-2">{label}</div>
-      <div className={'acn-dav-inf-val' + (alert ? ' al-' + alert : tom ? ' ' + tom : '')}>
-        {value}{alert === 'vencida' ? ' 🔴' : alert === 'urgente' ? ' 🟡' : ''}
-      </div>
-    </div>
+      {!editando && (d.descricao || d.observacoes) && (
+        <CartaoVn>
+          {d.descricao && <ParteVn titulo="Descrição"><p className="acn-dem-texto"><Linkify text={d.descricao} /></p></ParteVn>}
+          {d.observacoes && <ParteVn titulo="Observações"><p className="acn-dem-texto"><Linkify text={d.observacoes} /></p></ParteVn>}
+        </CartaoVn>
+      )}
+
+      {/* Pedido de compra gerado desta demanda */}
+      {pedidoCompra && (
+        <div className="acn-vn-cartao acn-dem-pedido" {...comoBotao(() => { void abrirVinculo({ tipo: 'compra', id: pedidoCompra.id, descricao: pedidoCompra.numero_pedido || '' }); })}>
+          <Icone path={mdiCartOutline} size={20} />
+          <span><b>{pedidoCompra.numero_pedido}</b>{pedidoCompra.numero_oc && <> · {pedidoCompra.numero_oc}</>}{pedidoCompra.fornecedor && <> · {pedidoCompra.fornecedor}</>}
+            {pedidoCompra.valor_compra != null && <> · <b>{Number(pedidoCompra.valor_compra).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</b></>}</span>
+          <SeloVn>{pedidoCompra.status_compra}</SeloVn>
+          <em>Abrir em Compras</em>
+        </div>
+      )}
+
+      {/* Pagamento a terceiro (05/11/2026): só a demanda antiga do Financeiro; corrige na hora, com o rastro no Histórico */}
+      {!editando && camposSetor.pagamento && (
+        <PagamentoDaDemanda demanda={d} currentUser={currentUser} podeMexer={!ENCERRADA(d.status)} onMudou={async () => { await reload(); onRefresh(); }} />
+      )}
+      {/* Pintura pedida (Serralheria): quem abriu definiu, aqui é leitura */}
+      {!editando && camposSetor.pintura && d.pintura && (
+        <>
+          <PinturaCampos valor={d} onChange={() => {}} somenteLeitura />
+          <PinturaPedirAgora d={d} currentUser={currentUser} aoFeito={async () => { await reload(); onRefresh(); }} />
+        </>
+      )}
+      {!editando && (
+        <ItensDemandaView itens={d.itens || []} mostrarValor={!!camposSetor.valorItens}
+          onSalvarValores={camposSetor.valorItens && comprador && !ENCERRADA(d.status) ? async (novos) => {
+            const { error } = await supabase.from('demandas_avulsas')
+              .update({ itens: novos, atualizado_em: new Date().toISOString() }).eq('id', d.id);
+            if (error) { alert('Não foi possível salvar os valores: ' + error.message); return; }
+            await reload(); onRefresh();
+          } : undefined} />
+      )}
+
+      {temEtapas && !editando && (
+        <ParteVn titulo={`Etapas · ${etapasConcluidas} de ${etapas.length} concluídas`}
+          extra={<span>{tempoSomaEtapas && tempoSomaEtapas.totalMs > 0 ? `${tempoSomaEtapas.uteis} trabalhadas nas etapas${tempoSomaEtapas.extras ? ` + ${tempoSomaEtapas.extras} de hora extra` : ''} · ` : ''}{pct}%</span>}>
+          <Progresso pct={pct} />
+          {etapas.map((e, i) => <EtapaCard key={i} etapa={e} idx={i} total={etapas.length} onUpdate={updateEtapa} currentUser={currentUser} demandaId={d.id} agora={agora} />)}
+        </ParteVn>
+      )}
+
+      <CartaoVn titulo="Nova informação" className="acn-dem-nota">
+        <MencaoTextarea value={novaInfo} onChange={setNovaInfo} rows={3} ariaLabel="Nova informação" placeholder="Atualização geral, ocorrência, decisão... use @Nome para mencionar" />
+        <div className="acn-dem-bts">
+          <Botao variante="primario" onClick={adicionarInfo} disabled={salvando || !novaInfo.trim()}>{salvando ? 'Gravando…' : 'Adicionar'}</Botao>
+          <label className="acn-b acn-b-secundario acn-dem-anexar">
+            <Icone path={mdiPaperclip} size={16} />Anexar arquivo
+            <input type="file" multiple ref={fileRef} onChange={e => { if (e.target.files?.length) uploadFiles(e.target.files); }} />
+          </label>
+        </div>
+      </CartaoVn>
+
+      {informacoes.length > 0 && (
+        <ParteVn titulo={`Histórico (${informacoes.length})`}>
+          <ul className="acn-dem-hist">
+            {[...informacoes].reverse().map((info, i) => (
+              <li key={i} data-tipo={info.tipo}>
+                <Icone path={info.tipo === 'reprogramacao' ? mdiCalendarEdit : mdiMessageTextOutline} size={16} />
+                <div><small>{info.tipo === 'reprogramacao' && <b>Reprogramação · </b>}{info.usuario} · {fmtDT(info.data)}</small><p>{info.texto}</p></div>
+              </li>
+            ))}
+          </ul>
+        </ParteVn>
+      )}
+    </JanelaVn>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // MODAL NOVA DEMANDA (com suporte a múltiplas etapas)
 // ─────────────────────────────────────────────────────────────────────────────
-const etapaVazia = (num: number) => ({
+const etapaVazia = (num: number): EtapaDaDemanda => ({
   num,
   responsavel_nome: '',
   responsavel_email: '',
   prazo: '',
   obs_criacao: '',
-  obs_execucao: [] as unknown[],
+  obs_execucao: [],
   status: 'Pendente',
-  data_inicio: null as string | null,
-  data_fim: null as string | null,
+  data_inicio: null,
+  data_fim: null,
   // Vínculo opcional dessa etapa específica a um processo (OP/OS/PV/Compra/OFI)
   // — independente do vínculo (também opcional) da demanda como um todo.
-  vinculo_tipo: null as string | null,
-  vinculo_id: null as string | null,
-  vinculo_descricao: null as string | null,
+  vinculo_tipo: null,
+  vinculo_id: null,
+  vinculo_descricao: null,
 });
 
 export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoInicial, origem, onClose, onSaved }: {
@@ -1293,8 +1062,8 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
 }) {
   const [form, setForm] = useState({ titulo:'', descricao:'', prioridade:'Média', observacoes:'' });
   const [pintura, setPintura] = useState({ pintura: false, pintura_tipo: '' });
-  const [pagamento, setPagamento] = useState<Livre>(() => pagamentoVazio());   // 05/11/2026: pedido de pagamento a terceiro, só para a demanda do Financeiro
-  const [veiculo, setVeiculo] = useState<Livre>(() => veiculoVazio(currentUser));   // 04/11/2026: a demanda que prende o carro da frota reserva o veículo já na criação
+  const [pagamento, setPagamento] = useState(() => pagamentoVazio());   // 05/11/2026: pedido de pagamento a terceiro, só para a demanda do Financeiro
+  const [veiculo, setVeiculo] = useState(() => veiculoVazio(currentUser));   // 04/11/2026: a demanda que prende o carro da frota reserva o veículo já na criação
   const [setorAlvo, setSetorAlvo] = useState(setor || setoresDestino?.[0] || '');
   // 08/10/2026 (pedidos do usuário): (1) vários setores = demanda composta, com uma PARTE por setor; (2) colaboradores envolvidos, como no Trello; (3) descrição de cada anexo.
   const [setoresAlvo, setSetoresAlvo] = useState<string[]>([setor || setoresDestino?.[0] || '']);
@@ -1311,7 +1080,7 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
     if (novo.length > 1) { setQtdEtapas(1); setEtapas(prev => prev.slice(0, 1)); }   // demanda composta: cada setor define o seu responsável; sem etapas internas
   };
   const [qtdEtapas, setQtdEtapas] = useState(1);
-  const [etapas, setEtapas] = useState<Livre[]>([etapaVazia(1)]);
+  const [etapas, setEtapas] = useState<EtapaDaDemanda[]>([etapaVazia(1)]);
   const [vinculos, setVinculos] = useState<VinculoValue[]>(vinculoInicial ? [vinculoInicial] : []);
   const vinculo = vinculos[0] || null;
   const [itens, setItens] = useState<ItemDemanda[]>([itemVazio()]);
@@ -1321,7 +1090,7 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
   const [anexos, setAnexos] = useState<File[]>([]);   // foto, planilha, PDF... enviados junto com a demanda
   const [salvando, setSalvando] = useState(false);
   const [centroCustoId, setCentroCustoId] = useState<string | null>(null);
-  const [centros, setCentros] = useState<Livre[]>([]);
+  const [centros, setCentros] = useState<CentroDeCusto[]>([]);
   const campos = camposDoSetor(setorAlvo);
   // 05/11/2026: na demanda para vários setores o formulário olhava só o primeiro marcado (`setorAlvo`); com Comercial + Financeiro o quadro do pagamento não aparecia e a parte do Financeiro
   // seria gravada com o pedido vazio. O pagamento vale para QUALQUER setor marcado que o peça, e é validado uma vez só.
@@ -1364,7 +1133,7 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
       const falta = validarSolicitacaoCompra(sc, centroObrigatorio);
       if (falta) { alert(falta); return; }
       setSalvando(true);
-      const r: Livre = await enviarSolicitacaoCompra({ valor: sc, currentUser, origemSetor: origem || 'Demanda geral' });
+      const r = await enviarSolicitacaoCompra({ valor: sc, currentUser, origemSetor: origem || 'Demanda geral' });
       setSalvando(false);
       if (r.erro) { alert('Não foi possível abrir a requisição de compra: ' + r.erro); return; }
       if (r.errosAnexos?.length) alert('A requisição foi criada, mas houve falha ao enviar alguns anexos:\n\n' + r.errosAnexos.join('\n'));
@@ -1384,7 +1153,7 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
     setSalvando(true);
     const agora = new Date().toISOString();
     const emails = await emailsDosResponsaveis(etapas.map(e => e.responsavel_nome));
-    const payload: Livre = {
+    const payload: DemandaAvulsaIns = {
       ...form,
       setor: setorAlvo,
       status: 'Pendente',
@@ -1418,10 +1187,10 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
     // 08/10/2026: demanda para vários setores = uma PARTE por setor (linha própria em demandas_avulsas), ligadas pelo mesmo grupo_id; uma só = como sempre
     const alvos = composta ? setoresAlvo : [setorAlvo];
     const grupoId = composta ? crypto.randomUUID() : null;
-    const criadas: Livre[] = []; const falhasSetor: string[] = [];
+    const criadas: { id: string; setor: string }[] = []; const falhasSetor: string[] = [];
     for (const s of alvos) {
       const cs = camposDoSetor(s);
-      const parte: Livre = {
+      const parte: DemandaAvulsaIns = {
         ...payload, setor: s, grupo_id: grupoId, membros,
         centro_custo_id: cs.centroCusto ? centroCustoId : null, centro_custo: cs.centroCusto ? nomeCentro(centroCustoId) : null,
         pintura: cs.pintura ? !!pintura.pintura : false,
@@ -1429,7 +1198,7 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
         ...(cs.pagamento && pedePagamento ? { pagamento_terceiro: pagamentoParaGravar(pagamento) } : {}),   // desde 02/12/2026 nenhuma demanda nova leva o pagamento (ver `pedePagamento`)
       };
       if (composta) { parte.etapas = []; parte.responsavel_nome = null; parte.responsavel_email = null; parte.prazo = etapas[0].prazo ? dateToISO(etapas[0].prazo) : null; }
-      const { data: n, error: erroParte } = await supabase.from('demandas_avulsas').insert([parte as DemandaAvulsaIns]).select('id,setor').single();
+      const { data: n, error: erroParte } = await supabase.from('demandas_avulsas').insert([parte]).select('id,setor').single();
       if (erroParte || !n) falhasSetor.push(s + (erroParte ? ': ' + erroParte.message : '')); else criadas.push(n);
     }
     if (!criadas.length) { setSalvando(false); alert('Não foi possível criar a demanda: ' + falhasSetor.join('; ')); return; }
@@ -1482,262 +1251,131 @@ export function NovaDemandaModal({ currentUser, setor, setoresDestino, vinculoIn
     onClose();
   };
 
+  const compras = setorAlvo === 'Compras';
+  const variasEtapas = qtdEtapas > 1;
   return (
-    <div className="acn-dav-nova-1"
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={'acn-dav-nova-2' + (setorAlvo === 'Compras' ? ' acn-dav-nova-compras' : '')}>
-        <div className="acn-dav-nova-3">
-          <span>{setorAlvo === 'Compras' ? '+ Nova solicitação de compra' : '+ Nova Demanda Avulsa'}</span>
-          <Botao className="acn-dav-b acn-dav-nova-4" onClick={onClose}>✕</Botao>
-        </div>
+    <JanelaVn classeFundo="acn-dem-nova-ov" className="acn-dem-nova" tamanho="media" titulo={compras ? 'Nova solicitação de compra' : 'Nova Demanda Avulsa'} onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" onClick={salvar} disabled={salvando}>
+          {salvando ? 'Salvando...' : compras ? 'Enviar para Compras' : composta ? `Criar para ${setoresAlvo.length} setores` : `Criar${variasEtapas ? ` (${qtdEtapas} etapas)` : ''}`}
+        </Botao>
+        <Botao onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-dem-form">
+        {/* Setor de destino: só aparece quando o painel permite despachar para outros setores */}
+        {setoresDestino && setoresDestino.length > 1 && (
+          <Bloco nome="Setor(es) de destino * — escolha um ou vários">
+            <div className="acn-chips" role="group" aria-label="Setores de destino">
+              {setoresDestino.map(s => <button key={s} type="button" className={setoresAlvo.includes(s) ? 'on' : ''} aria-pressed={setoresAlvo.includes(s)} onClick={() => alternarSetor(s)}>{s}</button>)}
+            </div>
+          </Bloco>
+        )}
+        {composta && (
+          <FaixaVn icone={mdiPuzzleOutline} titulo={`Demanda composta para ${setoresAlvo.length} setores (${setoresAlvo.join(', ')})`}>
+            Cada setor recebe a SUA parte, com responsável e andamento próprios; quem criou acompanha todas as partes e a demanda só fecha quando todas concluem. O responsável de cada parte é definido por cada setor.
+          </FaixaVn>
+        )}
 
-        <div className="acn-dav-nova-5">
-          {/* Setor de destino — só aparece quando o painel permite despachar
-              pra outros setores (substitui o antigo "Enviar Demanda para Setor") */}
-          {setoresDestino && setoresDestino.length > 1 && (
-            <div>
-              <label className="acn-dav-nova-6">
-                Setor(es) de destino * <span className="acn-dav-nova-7">— escolha um ou vários</span>
-              </label>
-              <div className="acn-dav-nova-8">
-                {setoresDestino.map(s => (
-                  <Botao key={s} onClick={() => alternarSetor(s)} aria-pressed={setoresAlvo.includes(s)}
-                    className={'acn-dav-b ' + ('acn-dav-setor' + (setoresAlvo.includes(s) ? ' sel' : ''))}>
-                    {s}
-                  </Botao>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {composta && (
-            <div className="acn-dav-nova-9">
-              🧩 <strong>Demanda composta para {setoresAlvo.length} setores ({setoresAlvo.join(', ')}).</strong> Cada setor recebe a SUA parte, com responsável e andamento próprios; quem criou acompanha todas as partes e a demanda só fecha quando todas concluem.
-              {' '}O responsável de cada parte é definido por cada setor.
-            </div>
-          )}
-
-          {/* Compras: a solicitação inteira (lista de itens, prioridade, prazo, centro de custo, vínculo, fornecedor, link, anexos e observações) é o formulário compartilhado */}
-          {setorAlvo === 'Compras' ? (
-            <CamposSolicitacaoCompra valor={sc} onChange={setSc} />
-          ) : (<>
-          {/* 22/10/2026: o campo "Centro de Custo" que ficava aqui nunca aparecia (só o setor Compras tem centro de custo, e Compras usa o formulário compartilhado acima, que já o traz); saiu por decisão do usuário. */}
-
-          {/* Dados principais */}
-          <div className="acn-dav-g-5">
-            <div>
-              <label className="acn-dav-nova-11">Título *</label>
-              <input value={form.titulo} onChange={e=>set('titulo',e.target.value)} autoFocus
-                placeholder="Ex: Revisar BOM do projeto X"
-                className={'acn-dav-nova-tit' + (form.titulo ? '' : ' falta')} />
-            </div>
-            <div>
-              <label className="acn-dav-nova-11">
-                {setorAlvo === 'Compras' ? 'Descrição — motivo da compra' : 'Descrição'}
-              </label>
-              <MencaoTextarea className="acn-dav-g-6" value={form.descricao} onChange={v=>set('descricao',v)} rows={2} />
-            </div>
-            {campos.pintura && <PinturaCampos valor={pintura} onChange={(v: Livre) => setPintura(p => ({ ...p, ...v }))} />}
-            <ItensDemandaEditor itens={itens} onChange={setItens} categoriaPreferida={CATEGORIA_DO_SETOR[setorAlvo] || ''}
-              comValor={!!campos.valorItens} comFornecedor={!!campos.valorItens} dica={campos.valorItens ? 'Valor é opcional: se não souber, o comprador completa.' : ''}
-              titulo={setorAlvo === 'Compras' ? 'Itens a comprar' : CATEGORIA_DO_SETOR[setorAlvo] ? 'Modelos e quantidades' : 'Itens (opcional)'} />
-            <div>
-              <label className="acn-dav-nova-6">Prioridade</label>
-              <div className="acn-dav-g-7">
-                {['Alta','Média','Baixa'].map(p => (
-                  <Botao key={p} onClick={() => set('prioridade',p)}
-                    className={'acn-dav-b ' + ('acn-dav-prio-nova prio-' + chavePrio(p) + (form.prioridade === p ? ' sel' : ''))}>
-                    {p}
-                  </Botao>
-                ))}
-              </div>
-            </div>
-          </div>
+        {/* Compras: a solicitação inteira (itens, prioridade, prazo, centro de custo, vínculo, anexos e observações) é o formulário compartilhado */}
+        {compras ? <CamposSolicitacaoCompra valor={sc} onChange={setSc} /> : (<>
+          <Campo nome="Título *"><input className={'acn-input' + (form.titulo ? '' : ' falta')} value={form.titulo} onChange={e => set('titulo', e.target.value)} autoFocus placeholder="Ex: Revisar BOM do projeto X" /></Campo>
+          <Campo nome="Descrição"><MencaoTextarea value={form.descricao} onChange={v => set('descricao', v)} rows={3} /></Campo>
+          {campos.pintura && <PinturaCampos valor={pintura} onChange={v => setPintura(p => ({ ...p, ...v }))} />}
+          <ItensDemandaEditor itens={itens} onChange={setItens} categoriaPreferida={CATEGORIA_DO_SETOR[setorAlvo] || ''}
+            comValor={!!campos.valorItens} comFornecedor={!!campos.valorItens} dica={campos.valorItens ? 'Valor é opcional: se não souber, o comprador completa.' : ''}
+            titulo={CATEGORIA_DO_SETOR[setorAlvo] ? 'Modelos e quantidades' : 'Itens (opcional)'} />
+          <Bloco nome="Prioridade"><Chips rotulo="Prioridade" itens={PRIORIDADES} ativo={form.prioridade} onChange={p => set('prioridade', p)} /></Bloco>
 
           {/* Colaboradores envolvidos (como os membros de um card do Trello): aparecem na demanda, são avisados e a veem em "Minhas solicitações" */}
-          <ParticipantesPicker value={membros} onChange={setMembros} donoEmail={currentUser?.email}
-            rotulo="Colaboradores envolvidos (opcional — são avisados e veem a demanda)" />
-
-          {/* Pagamento a terceiro (05/11/2026): a demanda do Financeiro leva o favorecido, o valor e o vencimento; a OS se liga nos vínculos abaixo */}
+          <ParticipantesPicker value={membros} onChange={setMembros} donoEmail={currentUser?.email} rotulo="Colaboradores envolvidos (opcional — são avisados e veem a demanda)" />
           {pedePagamento && <PagamentoNaNovaDemanda valor={pagamento} onChange={setPagamento} />}
-
           {/* Veículo da frota (04/11/2026): a demanda que prende o carro reserva ele aqui */}
-          {setorAlvo !== 'Compras' && <VeiculoNaNovaDemanda valor={veiculo} onChange={setVeiculo} />}
-
-          {/* Vínculo opcional a um processo já em andamento */}
-          <div>
-            <label className="acn-dav-nova-6">
-              Vincular a processos (opcional — várias OPs ou o lote inteiro)
-            </label>
-            <VinculosEditor vinculos={vinculos} onChange={setVinculos} />
-          </div>
-
-          {/* Anexos já na criação (foto, planilha, PDF...) */}
-          <div>
-            <label className="acn-dav-nova-6">
-              Anexos (opcional)
-            </label>
+          <VeiculoNaNovaDemanda valor={veiculo} onChange={setVeiculo} />
+          <Bloco nome="Vincular a processos (opcional — várias OPs ou o lote inteiro)"><VinculosEditor vinculos={vinculos} onChange={setVinculos} /></Bloco>
+          <Bloco nome="Anexos (opcional)">
             <EscolherAnexos arquivos={anexos} onChange={setAnexos} />
             <DescricoesDosArquivos arquivos={anexos} descricoes={descAnexos} onChange={setDescAnexos} />
-          </div>
+          </Bloco>
 
-          {/* Seletor de quantidade de etapas */}
-          <div className={'acn-dav-qtd' + (composta ? ' oculto' : '')}>
-            <label className="acn-dav-nova-12">
-              Quantidade de Etapas
-            </label>
-            <div className="acn-dav-nova-13">
-              <Botao className="acn-dav-b acn-dav-nova-14" onClick={() => mudarQtd(qtdEtapas - 1)} disabled={qtdEtapas <= 1}>−</Botao>
-              <span className="acn-dav-nova-15">{qtdEtapas}</span>
-              <Botao className="acn-dav-b acn-dav-nova-14" onClick={() => mudarQtd(qtdEtapas + 1)} disabled={qtdEtapas >= 10}>+</Botao>
-              <span className="acn-dav-nova-16">
-                {qtdEtapas === 1 ? 'Demanda simples' : `${qtdEtapas} etapas independentes`}
-              </span>
-            </div>
-          </div>
-
-          {/* Formulários por etapa */}
-          <div className="acn-dav-nova-17">
-            {etapas.map((e, i) => (
-              <div key={i} className={'acn-dav-nova-et' + (qtdEtapas > 1 ? ' varias' : '')}>
-                {qtdEtapas > 1 && (
-                  <div className="acn-dav-g-3">
-                    ETAPA {i + 1} de {qtdEtapas}
-                  </div>
-                )}
-                <div className={'acn-dav-nova-grade' + (composta ? ' composta' : '')}>
-                  <div className={composta ? 'acn-dav-oculto' : undefined}>
-                    <label className="acn-dav-nova-11">
-                      Responsável{qtdEtapas > 1 ? ' *' : ''}
-                    </label>
-                    <ColaboradorSelect value={e.responsavel_nome}
-                      onChange={v=>setEtapa(i,'responsavel_nome',v)}
-                      incluirUsuariosDaAba={abaDoSetor(e.setor || setorAlvo)}
-                      departamentos={departamentosDoSetor(e.setor || setorAlvo)}
-                      placeholder="Selecione o responsável"
-                      className={'acn-dav-campo-resp' + (qtdEtapas > 1 && !e.responsavel_nome ? ' falta' : '')} />
-                  </div>
-                  <div>
-                    <label className="acn-dav-nova-11">
-                      Prazo{qtdEtapas > 1 ? ' *' : ''}
-                    </label>
-                    <input type="date" value={e.prazo} onChange={ev=>setEtapa(i,'prazo',ev.target.value)}
-                      className={'acn-dav-campo-data' + (qtdEtapas > 1 && !e.prazo ? ' falta' : '')} />
-                  </div>
-                </div>
-                {/* Vínculo próprio só faz sentido quando há mais de uma etapa;
-                    na demanda simples vale o vínculo geral lá de cima */}
-                {qtdEtapas > 1 && (
-                  <div className="acn-dav-g-4">
-                    <label className="acn-dav-nova-11">
-                      Processo desta etapa, se for outro (opcional)
-                    </label>
-                    <VinculoPicker
-                      value={e.vinculo_tipo ? { tipo: e.vinculo_tipo, id: e.vinculo_id, descricao: e.vinculo_descricao } : null}
-                      onSelect={v => setEtapaVinculo(i, v)}
-                      onClear={() => setEtapaVinculo(i, null)}
-                    />
-                  </div>
-                )}
-                <div>
-                  <label className="acn-dav-nova-11">Observações</label>
-                  <textarea className="acn-dav-nova-18" value={e.obs_criacao} onChange={ev=>setEtapa(i,'obs_criacao',ev.target.value)} rows={2} />
-                </div>
+          {!composta && (
+            <Bloco nome="Quantidade de etapas">
+              <div className="acn-dem-qtd">
+                <Botao icone={mdiMinus} aria-label="Uma etapa a menos" onClick={() => mudarQtd(qtdEtapas - 1)} disabled={qtdEtapas <= 1} />
+                <strong>{qtdEtapas}</strong>
+                <Botao icone={mdiPlus} aria-label="Uma etapa a mais" onClick={() => mudarQtd(qtdEtapas + 1)} disabled={qtdEtapas >= 10} />
+                <span>{variasEtapas ? `${qtdEtapas} etapas independentes` : 'Demanda simples'}</span>
               </div>
-            ))}
-          </div>
-          </>)}
-        </div>
+            </Bloco>
+          )}
 
-        <div className="acn-dav-nova-19">
-          <Botao className="acn-dav-b acn-dav-nova-20" onClick={onClose}>Cancelar</Botao>
-          <Botao className="acn-dav-b acn-dav-nova-21" onClick={salvar} disabled={salvando}>
-            {salvando ? 'Salvando...' : setorAlvo === 'Compras' ? 'Enviar para Compras' : composta ? `+ Criar para ${setoresAlvo.length} setores` : `+ Criar${qtdEtapas > 1 ? ` (${qtdEtapas} etapas)` : ''}`}
-          </Botao>
-        </div>
+          {etapas.map((e, i) => (
+            <div key={i} className={variasEtapas ? 'acn-vn-cartao acn-dem-form' : 'acn-dem-form'}>
+              {variasEtapas && <h4>Etapa {i + 1} de {qtdEtapas}</h4>}
+              <div className="acn-dem-campos">
+                {!composta && (
+                  <Campo nome={`Responsável${variasEtapas ? ' *' : ''}`}>
+                    <ColaboradorSelect value={e.responsavel_nome} onChange={v => setEtapa(i, 'responsavel_nome', v)} incluirUsuariosDaAba={abaDoSetor(e.setor || setorAlvo)}
+                      departamentos={departamentosDoSetor(e.setor || setorAlvo)} placeholder="Selecione o responsável" className={variasEtapas && !e.responsavel_nome ? 'falta' : undefined} />
+                  </Campo>
+                )}
+                <Campo nome={`Prazo${variasEtapas ? ' *' : ''}`}><input type="date" value={e.prazo || ''} onChange={ev => setEtapa(i, 'prazo', ev.target.value)} className={'acn-input' + (variasEtapas && !e.prazo ? ' falta' : '')} /></Campo>
+              </div>
+              {/* o vínculo próprio só faz sentido com mais de uma etapa: na demanda simples vale o geral, lá de cima */}
+              {variasEtapas && (
+                <Bloco nome="Processo desta etapa, se for outro (opcional)">
+                  <VinculoPicker value={e.vinculo_tipo && e.vinculo_id ? { tipo: e.vinculo_tipo, id: e.vinculo_id, descricao: e.vinculo_descricao || '' } : null}
+                    onSelect={v => setEtapaVinculo(i, v)} onClear={() => setEtapaVinculo(i, null)} />
+                </Bloco>
+              )}
+              <Campo nome="Observações"><textarea className="acn-input" value={e.obs_criacao} onChange={ev => setEtapa(i, 'obs_criacao', ev.target.value)} rows={2} /></Campo>
+            </div>
+          ))}
+        </>)}
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CARD DA LISTA
 // ─────────────────────────────────────────────────────────────────────────────
-function DemandaCard({ d, onClick, grupo, agora }: { d: Livre; onClick: () => void; grupo?: Livre; agora: Date }) {
+function DemandaCard({ d, onClick, grupo, agora }: { d: Demanda; onClick: () => void; grupo?: { total: number; concluidas: number }; agora: Date }) {
   const alerta = alertClass(d.prazo, d.status);
-  const diasV = diasParaVencer(d.prazo);
-  const modCor = alerta ? 'al-' + alerta : 'st-' + chaveStatus(d.status);   // atraso manda (borda e fundo); sem atraso vale a cor do status
-  const etapas: Livre[] = d.etapas || [];
+  const etapas: EtapaDaDemanda[] = d.etapas || [];
   const temEtapas = etapas.length > 0;
   const etapasConcluidas = etapas.filter(e => e.status === 'Concluída').length;
-  const pct = temEtapas ? Math.round((etapasConcluidas / etapas.length) * 100) : 0;
-
-  // Alertas nas etapas
-  const etapasVencidas = etapas.filter(e => alertClass(e.prazo, e.status) === 'vencida').length;
-  const etapasUrgentes = etapas.filter(e => alertClass(e.prazo, e.status) === 'urgente').length;
+  const etapasVencidas = etapas.filter(e => etapaVencida(e) === 'vencida').length;
+  const etapasUrgentes = etapas.filter(e => etapaVencida(e) === 'urgente').length;
+  const vinculos = vinculosDaDemanda(d);
+  const pausada = !temEtapas && d.status === 'Em Andamento' && !!d.data_inicio && !d.data_fim && situacaoDoRelogio(d, agora) !== 'rodando';
 
   return (
-    <div onClick={onClick}
-      className={'acn-dav-card ' + modCor}>
-      <div className="acn-dav-card-1">
-        <div className="acn-dav-g-2">
-          <div className="acn-dav-card-2">
-            <span className={'acn-dav-st st-' + chaveStatus(d.status)}>{d.status}</span>
-            <span className={'acn-dav-prio-selo prio-' + chavePrio(d.prioridade)}>{d.prioridade}</span>
-            {temEtapas && (
-              <span className="acn-dav-card-3">
-                📋 {etapasConcluidas}/{etapas.length} etapas
-              </span>
-            )}
-            {etapasVencidas > 0 && <span className="acn-dav-card-4">🔴 {etapasVencidas} etapa(s) vencida(s)</span>}
-            {etapasUrgentes > 0 && etapasVencidas === 0 && <span className="acn-dav-card-5">🟡 {etapasUrgentes} urgente(s)</span>}
-            {!temEtapas && alerta && (
-              <span className={'acn-dav-al-txt al-' + alerta}>
-                {alerta==='vencida' ? '🔴 VENCIDA' : `🟡 ${diasV}d`}
-              </span>
-            )}
-            {d.vinculo_tipo && (
-              <span className="acn-dav-card-6">
-                🔗 {TIPO_LABEL[d.vinculo_tipo] || d.vinculo_tipo}: {d.vinculo_descricao}
-                {vinculosDaDemanda(d).length > 1 && ` +${vinculosDaDemanda(d).length - 1}`}
-              </span>
-            )}
-            {grupo && grupo.total > 1 && (
-              <span className="acn-dav-card-7" title="Demanda composta: uma parte por setor">
-                🧩 {grupo.concluidas}/{grupo.total} setores
-              </span>
-            )}
-            <MembrosResumo d={d} />
-            {(d.itens || []).length > 0 && (
-              <span className="acn-dav-card-8">
-                📦 {d.itens.length} ite{d.itens.length > 1 ? 'ns' : 'm'}
-              </span>
-            )}
-          </div>
-          <div className="acn-dav-card-9">{d.titulo}</div>
-          {d.descricao && <div className="acn-dav-card-10">{d.descricao}</div>}
-          {d.pagamento_terceiro && <div className="acn-dav-card-10" data-teste="cartao-pagamento">💰 {resumoDoPagamento(d.pagamento_terceiro)}</div>}
-
-          {/* Barra de progresso (multi-etapa) */}
-          {temEtapas && (
-            <div className="acn-dav-card-11">
-              <div className={'acn-dav-card-prog-fill' + (pct === 100 ? ' ok' : '')} style={{ width: `${pct}%` }} />
-            </div>
-          )}
-
-          {!temEtapas && (
-            <div className="acn-dav-card-12">
-              {d.responsavel_nome && <span className="acn-dav-card-13">👤 {d.responsavel_nome}</span>}
-              {d.prazo && <span className={'acn-dav-card-prazo' + (alerta ? ' al-' + alerta : '')}>⏰ {fmtDate(d.prazo)}</span>}
-              {d.data_inicio && !d.data_fim && d.status === 'Em Andamento' && (
-                <span className="acn-dav-card-14" title="Tempo trabalhado em horas úteis">{situacaoDoRelogio(d, agora) === 'rodando' ? '▶' : '⏸'} {fmtTempo(tempoEmTexto(d, agora).totalMs)}</span>
-              )}
-            </div>
-          )}
+    <div className="acn-dem-card" data-tom={tomDaDemanda(d.status, alerta || (etapasVencidas ? 'vencida' : etapasUrgentes ? 'urgente' : null))} {...comoBotao(onClick)}>
+      <div className="acn-dem-card-topo">
+        <b>{d.titulo}</b>
+        <div className="acn-dem-selos">
+          {!temEtapas && alerta && <SeloVn tom={alerta === 'vencida' ? 'ruim' : 'atencao'}>{alerta === 'vencida' ? 'Vencida' : textoDosDias(d.prazo)}</SeloVn>}
+          {etapasVencidas > 0 && <SeloVn tom="ruim">{etapasVencidas} etapa(s) vencida(s)</SeloVn>}
+          {etapasUrgentes > 0 && etapasVencidas === 0 && <SeloVn tom="atencao">{etapasUrgentes} etapa(s) urgente(s)</SeloVn>}
+          <SeloDaSituacao status={d.status} />
+          <SeloDaPrioridade prioridade={d.prioridade} />
         </div>
-        {(d.informacoes?.length > 0) && (
-          <span className="acn-dav-g-8">💬 {d.informacoes.length}</span>
+      </div>
+      {d.descricao && <p>{d.descricao}</p>}
+      {d.pagamento_terceiro && <p data-teste="cartao-pagamento"><Icone path={mdiCurrencyUsd} size={15} /> {resumoDoPagamento(d.pagamento_terceiro)}</p>}
+      {temEtapas && <Progresso pct={Math.round((etapasConcluidas / etapas.length) * 100)} />}
+      <div className="acn-dem-card-pe">
+        {!temEtapas && d.responsavel_nome && <span><Icone path={mdiAccountOutline} size={15} />{d.responsavel_nome}</span>}
+        {!temEtapas && d.prazo && <span data-tom={alerta === 'vencida' ? 'ruim' : undefined}><Icone path={mdiCalendarOutline} size={15} />{fmtDate(d.prazo)}</span>}
+        {!temEtapas && d.data_inicio && !d.data_fim && d.status === 'Em Andamento' && (
+          <span title={pausada ? 'Tempo trabalhado em horas úteis (pausada)' : 'Tempo trabalhado em horas úteis'}><Icone path={pausada ? mdiPause : mdiPlay} size={15} />{fmtTempo(tempoEmTexto(d, agora).totalMs)}{pausada ? ' · pausada' : ''}</span>
         )}
+        {temEtapas && <span><Icone path={mdiFormatListChecks} size={15} />{etapasConcluidas}/{etapas.length} etapas</span>}
+        {grupo && grupo.total > 1 && <span title="Demanda composta: uma parte por setor"><Icone path={mdiPuzzleOutline} size={15} />{grupo.concluidas}/{grupo.total} setores</span>}
+        {d.vinculo_tipo && <span><Icone path={mdiLinkVariant} size={15} />{TIPO_LABEL[d.vinculo_tipo] || d.vinculo_tipo}: {d.vinculo_descricao}{vinculos.length > 1 && ` +${vinculos.length - 1}`}</span>}
+        <MembrosResumo d={d} />
+        {(d.itens || []).length > 0 && <span><Icone path={mdiPackageVariantClosed} size={15} />{d.itens.length} {d.itens.length > 1 ? 'itens' : 'item'}</span>}
+        {d.informacoes?.length > 0 && <span title="Informações no histórico"><Icone path={mdiMessageTextOutline} size={15} />{d.informacoes.length}</span>}
       </div>
     </div>
   );
@@ -1760,14 +1398,14 @@ export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino,
   aoAbrirPorRecado?: () => void;         // um aviso abriu uma demanda: a tela que usa abas vai para a aba certa
 }) {
   const agoraDaLista = useAgora(60000);   // pausa e horas úteis (16/10/2026): o cartão troca ▶ por ⏸ às 17:48 sem recarregar
-  const [demandas, setDemandas] = useState<Livre[]>([]);
+  const [demandas, setDemandas] = useState<Demanda[]>([]);
   const [loading, setLoading] = useState(true);
   const [filtroStatus, setFiltroStatus] = useState<string>('ativas');
   const [filtroResp, setFiltroResp] = useState<string>('');
   const [filtroStatusSpec, setFiltroStatusSpec] = useState<string>('');
   const [modalNova, setModalNova] = useState(false);
   const [vinculoParaNova, setVinculoParaNova] = useState<VinculoValue | null>(null);
-  const [selected, setSelected] = useState<Livre | null>(null);
+  const [selected, setSelected] = useState<Demanda | null>(null);
   const [grupos, setGrupos] = useState<Record<string, { total: number; concluidas: number }>>({});   // demanda composta: quantas partes já concluíram
   useEffect(() => { onContagem?.(demandas.filter(d => !ENCERRADA(d.status)).length); }, [demandas]);
   const [erroLista, setErroLista] = useState('');   // 7.x (16/10/2026): leitura recusada não pode parecer "nenhuma demanda"
@@ -1794,7 +1432,7 @@ export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino,
     if (gids.length) {
       const { data: partes } = await supabase.from('demandas_avulsas').select('grupo_id,status').in('grupo_id', gids);
       const m: Record<string, { total: number; concluidas: number }> = {};
-      (partes || []).filter((x: Livre) => x.status !== 'Cancelada').forEach((x: Livre) => { const g = (m[x.grupo_id] ||= { total: 0, concluidas: 0 }); g.total++; if (x.status === 'Concluída') g.concluidas++; });
+      (partes || []).filter(x => x.status !== 'Cancelada').forEach(x => { const g = (m[x.grupo_id!] ||= { total: 0, concluidas: 0 }); g.total++; if (x.status === 'Concluída') g.concluidas++; });
       setGrupos(m);
     } else setGrupos({});
     if (!silent) setLoading(false);
@@ -1821,10 +1459,10 @@ export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino,
     return () => window.removeEventListener('acn:abrir-registro', tentarAbrir);
   }, []);
 
-  const isVencida = (d: Livre) => {
+  const isVencida = (d: Demanda) => {
     if (ENCERRADA(d.status)) return false;
-    const etapas = d.etapas || [];
-    if (etapas.length > 0) return etapas.some((e: Livre) => alertClass(e.prazo, e.status) === 'vencida');
+    const etapas: EtapaDaDemanda[] = d.etapas || [];
+    if (etapas.length > 0) return etapas.some(e => alertClass(e.prazo, e.status) === 'vencida');
     return alertClass(d.prazo, d.status) === 'vencida';
   };
 
@@ -1850,79 +1488,53 @@ export default function DemandaAvulsaPanel({ currentUser, setor, setoresDestino,
   const vencidas = demandas.filter(isVencida).length;
   const urgentes = demandas.filter(d => {
     if (ENCERRADA(d.status)) return false;
-    const etapas = d.etapas || [];
-    if (etapas.length > 0) return etapas.some((e: Livre) => alertClass(e.prazo, e.status) === 'urgente') && !etapas.some((e: Livre) => alertClass(e.prazo, e.status) === 'vencida');
+    const etapas: EtapaDaDemanda[] = d.etapas || [];
+    if (etapas.length > 0) return etapas.some(e => alertClass(e.prazo, e.status) === 'urgente') && !etapas.some(e => alertClass(e.prazo, e.status) === 'vencida');
     return alertClass(d.prazo, d.status) === 'urgente';
   }).length;
 
   return (
-    <div className="sec-card acn-dav-pn-1">
-      <div className="sec-hdr">
-        <span className="acn-dav-g-1">
-          ⚡ Demandas Avulsas — {setor}
+    // sec-card, sec-hdr e sec-body: clicar no cabeçalho recolhe o painel (ouvinte geral no DashboardTab)
+    <div className="acn-vn sec-card acn-dem">
+      <div className="sec-hdr acn-dem-cab">
+        <div className="acn-dem-cab-nome">
+          <h2>Demandas Avulsas — {setor}</h2>
           {vencidas > 0 && (
-            <span onClick={() => setFiltroStatus(filtroStatus==='vencidas'?'ativas':'vencidas')}
-              className={'acn-dav-badge-venc' + (filtroStatus === 'vencidas' ? ' ativo' : '')}>
-              🔴 {vencidas} vencida{vencidas>1?'s':''}
-            </span>
+            <button type="button" className="acn-dem-vencidas" aria-pressed={filtroStatus === 'vencidas'} title={filtroStatus === 'vencidas' ? 'Voltar às ativas' : 'Mostrar só as vencidas'}
+              onClick={() => setFiltroStatus(filtroStatus === 'vencidas' ? 'ativas' : 'vencidas')}><SeloVn tom="ruim">{vencidas} vencida{vencidas > 1 ? 's' : ''}</SeloVn></button>
           )}
-          {urgentes > 0 && filtroStatus!=='vencidas' && (
-            <span className="acn-dav-pn-2">
-              🟡 {urgentes} urgente{urgentes>1?'s':''}
-            </span>
-          )}
-        </span>
-        <Botao className="acn-dav-b acn-dav-pn-3" onClick={() => { setVinculoParaNova(null); setModalNova(true); }}>
-          + Nova Demanda
-        </Botao>
+          {urgentes > 0 && filtroStatus !== 'vencidas' && <SeloVn tom="atencao">{urgentes} urgente{urgentes > 1 ? 's' : ''}</SeloVn>}
+        </div>
+        <Botao variante="primario" icone={mdiPlus} onClick={() => { setVinculoParaNova(null); setModalNova(true); }}>Nova Demanda</Botao>
       </div>
 
-      <div className="acn-dav-pn-4">
-        {[['ativas','Ativas'],['concluidas','Encerradas'],['vencidas','Vencidas'],['todas','Todas']].map(([v,l]) => (
-          <Botao key={v} onClick={() => setFiltroStatus(v)}
-            className={'acn-dav-b ' + ('acn-dav-chip' + (filtroStatus === v ? ' sel' : '') + (v === 'vencidas' ? ' venc' : ''))}>
-            {v==='vencidas'?'🔴 ':''}{ l}
-          </Botao>
-        ))}
-        <div className="acn-dav-pn-5" />
-        {/* Filtro por status específico */}
-        <select className="acn-dav-pn-6" value={filtroStatusSpec} onChange={e=>{const v=e.target.value;setFiltroStatusSpec(v);if(ENCERRADA(v))setFiltroStatus('concluidas');else if(v&&filtroStatus==='concluidas')setFiltroStatus('ativas');}}>
-          <option value="">Status: Todos</option>
-          <option value="Pendente">Pendente</option>
-          <option value="Em Andamento">Em Andamento</option>
-          <option value="Concluída">Concluída</option>
-          <option value="Cancelada">Cancelada</option>
-        </select>
-        {/* Filtro por responsável */}
-        {responsaveis.length > 0 && (
-          <select className="acn-dav-pn-6" value={filtroResp} onChange={e=>setFiltroResp(e.target.value)}>
-            <option value="">Responsável: Todos</option>
-            {responsaveis.map(r => <option key={r} value={r}>{r}</option>)}
+      <div className="acn-dem-filtros">
+        <Chips rotulo="Quais demandas mostrar" itens={FILTROS} ativo={filtroStatus} onChange={setFiltroStatus} />
+        <div className="acn-dem-filtros-dir">
+          <select className="acn-input" aria-label="Filtrar por status" value={filtroStatusSpec} onChange={e => { const v = e.target.value; setFiltroStatusSpec(v); if (ENCERRADA(v)) setFiltroStatus('concluidas'); else if (v && filtroStatus === 'concluidas') setFiltroStatus('ativas'); }}>
+            <option value="">Status: Todos</option>
+            <option value="Pendente">Pendente</option>
+            <option value="Em Andamento">Em Andamento</option>
+            <option value="Concluída">Concluída</option>
+            <option value="Cancelada">Cancelada</option>
           </select>
-        )}
-        {(filtroResp || filtroStatusSpec) && (
-          <Botao className="acn-dav-b acn-dav-pn-7" onClick={() => { setFiltroResp(''); setFiltroStatusSpec(''); }}>
-            ✕ Limpar filtros
-          </Botao>
-        )}
-        <span className="acn-dav-pn-8">{lista.length} demandas</span>
+          {responsaveis.length > 0 && (
+            <select className="acn-input" aria-label="Filtrar por responsável" value={filtroResp} onChange={e => setFiltroResp(e.target.value)}>
+              <option value="">Responsável: Todos</option>
+              {responsaveis.map(r => <option key={r} value={r}>{r}</option>)}
+            </select>
+          )}
+          {(filtroResp || filtroStatusSpec) && <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => { setFiltroResp(''); setFiltroStatusSpec(''); }}>Limpar filtros</Botao>}
+          <span className="acn-dem-quantas">{lista.length} demanda{lista.length === 1 ? '' : 's'}</span>
+        </div>
       </div>
 
-      <div className="sec-body acn-dav-pn-9">
-        {erroLista && (
-          <Faixa tom="erro">Não foi possível ler as demandas ({erroLista}). A lista abaixo pode estar incompleta ou desatualizada.</Faixa>
-        )}
-        {loading ? (
-          <div className="acn-empty">Carregando...</div>
-        ) : lista.length === 0 ? (erroLista ? null : (   // com a leitura recusada a faixa vermelha já explica; "nenhuma demanda" seria mentira
-          <div className="acn-empty">
-            {filtroStatus === 'ativas' ? 'Nenhuma demanda ativa. Clique em "+ Nova Demanda" para criar.' : 'Nenhuma demanda encontrada.'}
-          </div>
-        )) : (
-          lista.map(d => (
-            <DemandaCard key={d.id} d={d} onClick={() => setSelected(d)} grupo={d.grupo_id ? grupos[d.grupo_id] : undefined} agora={agoraDaLista} />
-          ))
-        )}
+      <div className="sec-body acn-dem-lista">
+        {erroLista && <FaixaVn tom="ruim" titulo="Não foi possível ler as demandas">A lista abaixo pode estar incompleta ou desatualizada. ({erroLista})</FaixaVn>}
+        {loading ? <div className="acn-empty">Carregando...</div>
+          : lista.length === 0 ? (erroLista ? null : (   // com a leitura recusada a faixa vermelha já explica; "nenhuma demanda" seria mentira
+            <div className="acn-empty">{filtroStatus === 'ativas' ? 'Nenhuma demanda ativa. Clique em "Nova Demanda" para criar.' : 'Nenhuma demanda encontrada.'}</div>
+          )) : lista.map(d => <DemandaCard key={d.id} d={d} onClick={() => setSelected(d)} grupo={d.grupo_id ? grupos[d.grupo_id] : undefined} agora={agoraDaLista} />)}
       </div>
 
       {modalNova && (

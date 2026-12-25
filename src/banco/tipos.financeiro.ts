@@ -1977,6 +1977,9 @@ export type Database = {
           boxes: string[] | null
           boxes_historico: any
           canal_venda: string | null
+          cancel_pedido_em: string | null
+          cancel_pedido_motivo: string | null
+          cancel_pedido_por_id: string | null
           categoria_servico: string | null
           centro_custo: string | null
           chassi: string | null
@@ -2274,6 +2277,9 @@ export type Database = {
           boxes?: string[] | null
           boxes_historico?: any
           canal_venda?: string | null
+          cancel_pedido_em?: string | null
+          cancel_pedido_motivo?: string | null
+          cancel_pedido_por_id?: string | null
           categoria_servico?: string | null
           centro_custo?: string | null
           chassi?: string | null
@@ -2558,6 +2564,9 @@ export type Database = {
           boxes?: string[] | null
           boxes_historico?: any
           canal_venda?: string | null
+          cancel_pedido_em?: string | null
+          cancel_pedido_motivo?: string | null
+          cancel_pedido_por_id?: string | null
           categoria_servico?: string | null
           centro_custo?: string | null
           chassi?: string | null
@@ -2825,6 +2834,13 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "oples_cancel_pedido_por_id_fkey"
+            columns: ["cancel_pedido_por_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "oples_cliente_id_fkey"
             columns: ["cliente_id"]
@@ -3482,7 +3498,10 @@ export type Database = {
         Returns: any
       }
       financeiro_previsao_dispensar: { Args: { p: Json }; Returns: any }
-      financeiro_notas_servico_ler: { Args: Record<PropertyKey, never>; Returns: any }
+      financeiro_notas_servico_ler: {
+        Args: Record<PropertyKey, never>
+        Returns: any
+      }
       financeiro_nota_servico_gravar: { Args: { p: Json }; Returns: any }
       financeiro_titulo_avulso_gravar: { Args: { p: Json }; Returns: any }
       financeiro_conta_fixa_gravar: { Args: { p: Json }; Returns: any }

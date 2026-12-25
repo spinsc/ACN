@@ -6,6 +6,7 @@
   "ordem": 6,
   "atualizadoEm": "2026-12-24",
   "mudancas": [
+    { "data": "2026-12-24", "texto": "Perder ou desistir de um contato que tem OP andando passou a mostrar as OPs e a pedir o motivo: a OP fica pausada e o cancelamento vai ao gerente. Sem foto nova." },
     { "data": "2026-12-24", "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor)." },
     { "data": "2026-12-23", "texto": "Concluir a produção de uma OP agora pergunta antes de gravar." },
     { "data": "2026-12-23", "texto": "As pendências de fabricação e compra passaram a dizer de quem é a vez e, na compra que ainda não chegou, a previsão de chegada; o botão de confirmar o recebimento virou Confirmar: material recebido e o do PCP, Liberar pendência para a produção; e o PCP é avisado na caixa de Menções quando a compra chega. Sem foto nova." },

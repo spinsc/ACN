@@ -43,14 +43,28 @@ export function descricaoDaPausa(op: OpPausavel): string {
 }
 
 /** O aviso quando um setor tenta agir numa OP pausada; vazio = nenhuma está pausada. */
-export function avisoDeBloqueio(ops: OpPausavel[]): string {
+export function avisoDeBloqueio(ops: (OpPausavel & { cancel_pedido_em?: unknown })[]): string {
   const paradas = (ops || []).filter(estaPausada);
-  if (!paradas.length) return '';
-  const linhas = paradas.map(o => `OP ${o.opl}: PAUSADA pelo Comercial ${descricaoDaPausa(o)}`);
-  return `Não foi possível seguir: ${linhas.join('\n')}\n\nA OP não anda até o Comercial retomar.`;
+  // Onda 3 do Comercial: com o cancelamento pedido a OP também não anda, mesmo que não tenha dado para pausar
+  const aCancelar = (ops || []).filter(o => !estaPausada(o) && !!o.cancel_pedido_em);
+  if (!paradas.length && !aCancelar.length) return '';
+  const linhas = [
+    ...paradas.map(o => `OP ${o.opl}: PAUSADA pelo Comercial ${descricaoDaPausa(o)}`),
+    ...aCancelar.map(o => `OP ${o.opl}: CANCELAMENTO PEDIDO pelo Comercial, esperando o gerente`),
+  ];
+  return `Não foi possível seguir: ${linhas.join('\n')}\n\nA OP não anda até ${paradas.length ? 'o Comercial retomar' : 'o gerente responder'}.`;
 }
 
 export type SetorComAOp = { rotulo: string; aba: string; responsaveis: string };
+
+export type PessoaDoAviso = { id?: unknown; nome?: unknown; email?: unknown; perfil?: unknown; abas_permitidas?: unknown };
+
+/** Quem recebe o aviso de um setor: os responsáveis cadastrados e quem tem a aba dele (Admin só se for responsável); na Logística, quem cotou frete há pouco. Nunca o autor nem a conta de teste. */
+export function alvosDoSetor<T extends PessoaDoAviso>(setor: SetorComAOp, d: { usuarios: readonly T[]; responsaveis: readonly { perfil?: unknown; usuario_id?: unknown }[]; cotadores?: readonly string[]; autorId?: unknown }): T[] {
+  return d.usuarios.filter(u => !/@teste\.acn\.invalid$/i.test(String(u.email || '')) && !/^zzteste/i.test(String(u.nome || '')) && String(u.id) !== String(d.autorId) && (
+    d.responsaveis.some(r => r.perfil === setor.responsaveis && String(r.usuario_id) === String(u.id))
+    || (setor.aba === 'logistica' ? (d.cotadores || []).includes(String(u.nome)) : u.perfil !== 'Admin' && Array.isArray(u.abas_permitidas) && (u.abas_permitidas as unknown[]).includes(setor.aba))));
+}
 
 /** Quem está com a OP (é quem recebe o aviso de pausa e de retomada). `noTelecom` = a separação ou a instalação dela é do Telecom. */
 export function setorComAOp(status: unknown, noTelecom = false): SetorComAOp {

@@ -3,13 +3,20 @@ import { intervaloVisivel } from './IntervaloVisivel';
 import { bancoCalendario as supabase } from './banco';
 import { confirmar } from './Feedback';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
-import { Faixa, Botao } from './Interface';
+import { mdiAccountOutline, mdiCalendarOutline, mdiCheck, mdiClockOutline, mdiEyeOffOutline, mdiEyeOutline, mdiPlus, mdiTrashCanOutline } from '@mdi/js';
+import Icone from './Icone';
+import { Botao, Chips } from './Interface';
+import { FaixaVn, SeloVn } from './VisualNovo';
+import type { TomVn } from './VisualNovoRegras';
+import './visual-novo-setor.css';
 import { ParticipantesPicker, ListaParticipantes, participantesDe, ehDonoDoItem, filtroDonoOuParticipante, novosParticipantes, notificarParticipantes } from './Participantes';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.calendario';
 import { CampoDeAnexos, AnexosDoCompromisso, enviarAnexosDaAgenda } from './AgendaAnexos';
 import type { AnexoDaAgenda } from './AgendaAnexosRegras';
 import type { Participante } from './Participantes';
+
+type Compromisso = Database['public']['Tables']['agenda_compromissos']['Row'];
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
@@ -20,11 +27,6 @@ const fmtDH = (v: string) => {
     day:'2-digit', month:'2-digit', year:'2-digit',
     hour:'2-digit', minute:'2-digit',
   });
-};
-
-const fmtDate = (v: string) => {
-  if (!v) return '';
-  return new Date(v).toLocaleDateString('pt-BR');
 };
 
 // Etapa 7.x (12/10/2026): o mínimo do campo de data e hora usava `toISOString()` (hora de Londres, 3 horas à frente de Brasília): às 10h só dava para escolher a partir das 13h.
@@ -46,12 +48,11 @@ const alertLevel = (minutos: number | null) => {
   return 'normal';
 };
 
-// 12e61 (12/10/2026): só o rótulo de cada nível fica aqui; as cores (fundo, borda, faixa da lateral e cor do rótulo) passaram para o design.css, por `data-nivel` no cartão.
-const ROTULO_NIVEL = {
-  urgente:  '🔴 EM 15 MIN',
-  '24h':    '🟡 EM 24H',
-  normal:   '',
-  expirado: '✓ Expirado',
+const NIVEL: Record<ReturnType<typeof alertLevel>, { rotulo: string; tom: TomVn; icone?: string }> = {
+  urgente:  { rotulo: 'Em 15 min', tom: 'ruim' },
+  '24h':    { rotulo: 'Em 24 h', tom: 'atencao' },
+  normal:   { rotulo: '', tom: 'neutro' },
+  expirado: { rotulo: 'Expirado', tom: 'neutro', icone: mdiClockOutline },
 };
 
 // Intervalo [início, fim] (ISO) para cada opção de período — semana e mês
@@ -123,40 +124,24 @@ function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }: { setor:
     onSalvo();
   };
 
-  // 12e61 (12/10/2026): só aparência — o formulário foi para o design.css (`acn-agw-*`) e os dois botões viraram o botão do guia. Medido antes de mexer: o sistema já repintava
-  // a letra (9 e 10 px do código saíam com 12 e 13 px) e os botões (o azul virava a cor-marca, o cinza virava o tom neutro), então o CSS dá o valor que a pessoa já via.
   return (
-    <div className="acn-agw-form">
-      <div className="acn-agw-form-tit">
-        📅 Novo Compromisso
+    <div className="acn-vag-form">
+      <h3>Novo compromisso</h3>
+      <div className="acn-vag-campos">
+        <label className="acn-vag-campo"><span className="acn-label">Título *</span>
+          <input className="acn-input" value={titulo} onChange={e => setTitulo(e.target.value)} /></label>
+        <label className="acn-vag-campo"><span className="acn-label">Data e hora *</span>
+          <input className="acn-input" type="datetime-local" value={dataHora} onChange={e => setDataHora(e.target.value)} min={agoraParaCampo()} /></label>
       </div>
-      <input
-        value={titulo} onChange={e => setTitulo(e.target.value)}
-        placeholder="Título *"
-        className="acn-agw-campo"
-      />
-      <MencaoTextarea
-        value={descricao} onChange={v => setDescricao(v)}
-        placeholder="Descrição (opcional) — @Nome para mencionar alguém"
-        rows={2}
-      />
-      <input
-        type="datetime-local" value={dataHora}
-        onChange={e => setDataHora(e.target.value)}
-        min={agoraParaCampo()}
-        className="acn-agw-campo data"
-      />
-      <CampoDeAnexos anexos={anexos} novos={novos} onAnexos={setAnexos} onNovos={setNovos} desativado={salvando} />
-      <div className="acn-agw-form-part">
-        <ParticipantesPicker value={participantes} onChange={setParticipantes} donoEmail={currentUser?.email} />
-      </div>
-      <div className="acn-agw-form-bt">
-        <Botao variante="secundario" className="acn-agw-bt-form" onClick={onCancel} disabled={salvando}>
-          Cancelar
+      <div className="acn-vag-campo"><span className="acn-label">Descrição</span>
+        <MencaoTextarea value={descricao} onChange={v => setDescricao(v)} placeholder="Opcional — @Nome para mencionar alguém" rows={2} /></div>
+      <CampoDeAnexos vn anexos={anexos} novos={novos} onAnexos={setAnexos} onNovos={setNovos} desativado={salvando} />
+      <ParticipantesPicker value={participantes} onChange={setParticipantes} donoEmail={currentUser?.email} />
+      <div className="acn-vag-bts">
+        <Botao variante="primario" onClick={salvar} disabled={salvando || !titulo.trim() || !dataHora}>
+          {salvando ? (novos.length ? 'Enviando arquivos...' : 'Salvando...') : 'Salvar'}
         </Botao>
-        <Botao variante="primario" className="acn-agw-bt-form salvar" onClick={salvar} disabled={salvando || !titulo.trim() || !dataHora}>
-          {salvando ? (novos.length ? 'Enviando arquivos...' : 'Salvando...') : '✅ Salvar'}
-        </Botao>
+        <Botao onClick={onCancel} disabled={salvando}>Cancelar</Botao>
       </div>
     </div>
   );
@@ -165,55 +150,34 @@ function NovoCompromissoForm({ setor, currentUser, onSalvo, onCancel }: { setor:
 // ─────────────────────────────────────────────────────────────────────────────
 // CARD DE COMPROMISSO
 // ─────────────────────────────────────────────────────────────────────────────
-function CompromissoCard({ item, onConcluir, onExcluir, podeEditar, usuario }: { item: Livre; onConcluir: (id: string) => Promise<void>; onExcluir: (id: string) => Promise<void>; podeEditar?: boolean; usuario?: UsuarioLogado }) {
-  const minutos = minutosRestantes(item.data_hora);
-  const nivel = alertLevel(minutos);
-  const label = ROTULO_NIVEL[nivel];
+function CompromissoCard({ item, onConcluir, onExcluir, podeEditar, usuario }: { item: Compromisso; onConcluir: (id: string) => Promise<void>; onExcluir: (id: string) => Promise<void>; podeEditar?: boolean; usuario?: UsuarioLogado }) {
+  const nivel = NIVEL[alertLevel(minutosRestantes(item.data_hora))];
 
   return (
-    <div className="acn-agw-card" data-nivel={nivel}>
-      <div className="acn-agw-card-linha">
-        <div className="acn-agw-card-corpo">
-          <div className="acn-agw-card-topo">
-            {label && (
-              <span className="acn-agw-nivel">
-                {label}
-              </span>
-            )}
-            <span className={'acn-agw-card-titulo' + (item.concluido ? ' concluido' : '')}>
-              {item.titulo}
-            </span>
-          </div>
-          {item.descricao && (
-            <div className="acn-agw-card-desc">{item.descricao}</div>
-          )}
-          <AnexosDoCompromisso valor={item.anexos} />
-          <div className="acn-agw-card-meta">
-            📅 {fmtDH(item.data_hora)}
-            {/* 10/11/2026 (pedido do usuário): "Criado por" escrito, para quem recebe o compromisso saber de quem veio (antes só um 👤 solto) */}
-            {(item.usuario_nome || item.usuario_email) && (
-              <span className="acn-agw-meta-item acn-agw-criador">👤 Criado por {item.usuario_email && usuario?.email && item.usuario_email === usuario.email ? 'você' : (item.usuario_nome || item.usuario_email)}</span>
-            )}
-            {participantesDe(item).length > 0 && (
-              <span className="acn-agw-meta-item"><ListaParticipantes item={item} usuario={usuario} /></span>
-            )}
-          </div>
+    <div className="acn-vag-card" data-tom={nivel.tom}>
+      <div className="acn-vag-card-corpo">
+        <div className="acn-vag-card-topo">
+          <b data-concluido={item.concluido ? '' : undefined}>{item.titulo}</b>
+          {nivel.rotulo && <SeloVn tom={nivel.tom} icone={nivel.icone}>{nivel.rotulo}</SeloVn>}
+          {item.concluido && <SeloVn tom="bom">Concluído</SeloVn>}
         </div>
-        {podeEditar && (
-          <div className="acn-agw-acoes">
-            {!item.concluido && (
-              <Botao variante="secundario" className="acn-agw-bt-ok" onClick={() => onConcluir(item.id)}
-                title="Marcar como concluído">
-                ✓
-              </Botao>
-            )}
-            <Botao variante="perigo-sec" className="acn-agw-bt-x" onClick={() => onExcluir(item.id)}
-              title="Excluir">
-              ✕
-            </Botao>
-          </div>
-        )}
+        {item.descricao && <p>{item.descricao}</p>}
+        <AnexosDoCompromisso vn valor={item.anexos} />
+        <div className="acn-vag-card-pe">
+          <span><Icone path={mdiCalendarOutline} size={15} />{fmtDH(item.data_hora)}</span>
+          {/* 10/11/2026 (pedido do usuário): quem recebe o compromisso precisa saber de quem veio */}
+          {(item.usuario_nome || item.usuario_email) && (
+            <span><Icone path={mdiAccountOutline} size={15} />Criado por {item.usuario_email && usuario?.email && item.usuario_email === usuario.email ? 'você' : (item.usuario_nome || item.usuario_email)}</span>
+          )}
+          {participantesDe(item).length > 0 && <ListaParticipantes item={item} usuario={usuario} />}
+        </div>
       </div>
+      {podeEditar && (
+        <div className="acn-vag-card-bts">
+          {!item.concluido && <Botao pequeno icone={mdiCheck} onClick={() => onConcluir(item.id)} title="Marcar como concluído" aria-label="Marcar como concluído" />}
+          <Botao pequeno variante="perigo-sec" icone={mdiTrashCanOutline} onClick={() => onExcluir(item.id)} title="Excluir" aria-label="Excluir" />
+        </div>
+      )}
     </div>
   );
 }
@@ -224,7 +188,7 @@ function CompromissoCard({ item, onConcluir, onExcluir, podeEditar, usuario }: {
 // `compactoSeVazio` (L1 das Licitações, 30/11/2026): sem nenhum compromisso no período a agenda vira só a barra do cabeçalho (com "Nada agendado"), em vez de um cartão inteiro com a frase "Nenhum compromisso…".
 // Só quem pede muda: CRM, Engenharia e SAC seguem como estavam.
 export default function AgendaWidget({ setor, currentUser, compactoSeVazio = false }: { setor: string; currentUser: UsuarioLogado; compactoSeVazio?: boolean }) {
-  const [compromissos, setCompromissos] = useState<Livre[]>([]);
+  const [compromissos, setCompromissos] = useState<Compromisso[]>([]);
   const [loading, setLoading]           = useState(true);
   const [erroLeitura, setErroLeitura]   = useState('');   // Etapa 7.x (12/10/2026): leitura que falha não pode parecer agenda vazia
   const [adicionando, setAdicionando]   = useState(false);
@@ -312,75 +276,32 @@ export default function AgendaWidget({ setor, currentUser, compactoSeVazio = fal
   const vazioCompacto = compactoSeVazio && !loading && !erroLeitura && !adicionando && compromissos.length === 0;
 
   return (
-    // .sec-card/.sec-hdr/.sec-body -- mesmo sistema de recolher usado no
-    // resto do app (DashboardTab.tsx tem um listener global de clique em
-    // qualquer .sec-hdr que colapsa o .sec-card pai): clicar no cabeçalho
-    // recolhe a agenda pra ganhar espaço na tela quando ela não é
-    // necessária, sem precisar de estado/lógica própria aqui.
-    // 12e61 (12/10/2026): só aparência — nenhum style inline: tudo no design.css (`acn-agw-*`), com os valores que o sistema já mostrava.
-    <div className="sec-card acn-agw">
-      {/* Header — textTransform/letterSpacing zerados (no CSS) pra não herdar o
-          uppercase padrão de .sec-hdr (pensado pra títulos curtos, não
-          pros botões/labels normais que este header também tem) */}
-      <div className="sec-hdr acn-agw-cab">
-        <div className="acn-agw-cab-linha">
-          <div className="acn-agw-cab-esq">
-            <span className="acn-agw-tit">📅 Agenda</span>
-            {alertas.length > 0 && (
-              <span className="acn-agw-cont alerta">
-                {alertas.length} alerta{alertas.length > 1 ? 's' : ''}
-              </span>
-            )}
-            {compromissos.length > 0 && alertas.length === 0 && (
-              <span className="acn-agw-cont info">
-                {compromissos.length} compromisso{compromissos.length !== 1 ? 's' : ''}
-              </span>
-            )}
-            {vazioCompacto && (
-              <span className="acn-agw-cont info">Nada agendado {periodo !== 'todos' ? 'neste período' : ''}</span>
-            )}
-          </div>
-          <div className="acn-agw-cab-dir" onClick={e => e.stopPropagation()}>
-            <div className="acn-agw-grupo">
-              {([
-                ['hoje','Hoje'], ['semana','Semana'], ['mes','Mês'], ['todos','Todos'],
-              ] as [typeof periodo, string][]).map(([v, label]) => (
-                <Botao key={v} variante="discreto" className={'acn-agw-pilula' + (periodo===v ? ' ativa' : '')} onClick={() => setPeriodo(v)}>
-                  {label}
-                </Botao>
-              ))}
-            </div>
-            {!agendaPublica && isGerente && (
-              <div className="acn-agw-grupo">
-                {([
-                  ['meus',  '👤 Meus'],
-                  ...(equipeEmails && equipeEmails.length > 0 ? [['equipe', '👔 Equipe']] : []),
-                  ['todos', '👥 Todos'],
-                ] as [typeof modoView, string][]).map(([v, label]) => (
-                  <Botao key={v} variante="discreto" className={'acn-agw-pilula' + (modoView===v ? ' ativa' : '')} onClick={() => setModoView(v)}>
-                    {label}
-                  </Botao>
-                ))}
-              </div>
-            )}
-            <Botao variante="secundario" className="acn-agw-concl" onClick={() => setMostrarConcluidos(v => !v)}>
-              {mostrarConcluidos ? 'Ocultar concluídos' : 'Ver concluídos'}
-            </Botao>
-            <Botao variante="primario" className="acn-agw-novo" onClick={() => setAdicionando(v => !v)}>
-              + Novo
-            </Botao>
-          </div>
+    // sec-card, sec-hdr e sec-body: clicar no cabeçalho recolhe a agenda (ouvinte geral no DashboardTab)
+    <div className="acn-vn sec-card acn-vag">
+      <div className="sec-hdr acn-vag-cab">
+        <div className="acn-vag-nome">
+          <h2>Agenda</h2>
+          {alertas.length > 0 && <SeloVn tom="ruim">{alertas.length} alerta{alertas.length > 1 ? 's' : ''}</SeloVn>}
+          {compromissos.length > 0 && alertas.length === 0 && <SeloVn tom="info" icone={mdiCalendarOutline}>{compromissos.length} compromisso{compromissos.length !== 1 ? 's' : ''}</SeloVn>}
+          {vazioCompacto && <span className="acn-ajuda">Nada agendado {periodo !== 'todos' ? 'neste período' : ''}</span>}
+        </div>
+        <div className="acn-vag-filtros">
+          <Chips rotulo="Período" ativo={periodo} onChange={v => setPeriodo(v as typeof periodo)}
+            itens={[{ id: 'hoje', rotulo: 'Hoje' }, { id: 'semana', rotulo: 'Semana' }, { id: 'mes', rotulo: 'Mês' }, { id: 'todos', rotulo: 'Todos' }]} />
+          {!agendaPublica && isGerente && (
+            <Chips rotulo="De quem" ativo={modoView} onChange={v => setModoView(v as typeof modoView)}
+              itens={[{ id: 'meus', rotulo: 'Meus' }, ...(equipeEmails && equipeEmails.length > 0 ? [{ id: 'equipe', rotulo: 'Equipe' }] : []), { id: 'todos', rotulo: 'De todos' }]} />
+          )}
+          <Botao pequeno variante="discreto" icone={mostrarConcluidos ? mdiEyeOffOutline : mdiEyeOutline} onClick={() => setMostrarConcluidos(v => !v)}>
+            {mostrarConcluidos ? 'Ocultar concluídos' : 'Ver concluídos'}
+          </Botao>
+          <Botao pequeno variante="primario" icone={mdiPlus} aria-expanded={adicionando} onClick={() => setAdicionando(v => !v)}>Novo</Botao>
         </div>
       </div>
 
-      {!vazioCompacto && <div className="sec-body">
-        {agendaPublica && (
-          <div className="acn-agw-publica">
-            👥 Agenda pública do setor — todos veem os compromissos de todos; cada um só conclui/exclui os próprios.
-          </div>
-        )}
+      {!vazioCompacto && <div className="sec-body acn-vag-corpo">
+        {agendaPublica && <p className="acn-ajuda">Agenda pública do setor — todos veem os compromissos de todos; cada um só conclui/exclui os próprios.</p>}
 
-        {/* Form novo compromisso */}
         {adicionando && (
           <NovoCompromissoForm
             setor={setor} currentUser={currentUser}
@@ -390,34 +311,20 @@ export default function AgendaWidget({ setor, currentUser, compactoSeVazio = fal
         )}
 
         {erroLeitura && !loading && (
-          <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível carregar a agenda ({erroLeitura}).</Faixa>
+          <FaixaVn tom="ruim" titulo="Não foi possível carregar a agenda" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>A lista pode estar incompleta. ({erroLeitura})</FaixaVn>
         )}
 
-        {/* Lista */}
-        {loading ? (
-          <div className="acn-agw-aviso">
-            Carregando agenda...
-          </div>
-        ) : compromissos.length === 0 ? (erroLeitura ? null : (
-          <div className="acn-agw-aviso vazio">
-            Nenhum compromisso agendado {periodo !== 'todos' ? 'neste período' : ''}
-          </div>
-        )) : (
-          // maxHeight + scroll próprio (no CSS) -- sem isso, no modo "Todos" (até 50
-          // compromissos de todo mundo) a lista crescia sem limite e "engolia"
-          // a página: como o container pai é flex:1/overflowY:auto (ver
-          // LicitacoesTab.tsx e outras telas que usam este widget), um filho
-          // sem min-height/max-height não encolhe (é o comportamento padrão
-          // de flex-item), então o resto da página ficava espremido/sem
-          // conseguir rolar até o fim. Com isso, o próprio card da Agenda
-          // rola internamente e o layout ao redor fica estável.
-          <div className="acn-agw-lista">
-            {compromissos.map(c => (
-              <CompromissoCard key={c.id} item={c} onConcluir={concluir} onExcluir={excluir} usuario={currentUser}
-                podeEditar={ehDonoDoItem(c, currentUser) || isGerente} />
-            ))}
-          </div>
-        )}
+        {loading ? <div className="acn-empty">Carregando agenda...</div>
+          : compromissos.length === 0 ? (erroLeitura ? null : <div className="acn-empty">Nenhum compromisso agendado {periodo !== 'todos' ? 'neste período' : ''}</div>)
+          : (
+            // rola por dentro: com até 50 compromissos a agenda empurraria o resto da página para fora
+            <div className="acn-vag-lista">
+              {compromissos.map(c => (
+                <CompromissoCard key={c.id} item={c} onConcluir={concluir} onExcluir={excluir} usuario={currentUser}
+                  podeEditar={ehDonoDoItem(c, currentUser) || isGerente} />
+              ))}
+            </div>
+          )}
       </div>}
     </div>
   );

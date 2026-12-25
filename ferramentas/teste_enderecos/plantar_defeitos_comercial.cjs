@@ -1,4 +1,4 @@
-// Planta defeitos nas regras das Ondas 0 e 1 do PLANO_COMERCIAL.md (portas do funil, venda ganha, desmembrar, devolução do Fiscal, avisos, e-mail e gravações conferidas), um de cada vez,
+// Planta defeitos nas regras das Ondas 0 a 3 do PLANO_COMERCIAL.md (portas do funil, venda ganha, desmembrar, devolução do Fiscal, avisos, e-mail e gravações conferidas), um de cada vez,
 // roda o teste de regra (Vitest) e confere que cada um é pego. Os arquivos voltam ao normal no fim, aconteça o que acontecer.
 // Da raiz do projeto: node ferramentas/teste_enderecos/plantar_defeitos_comercial.cjs
 const fs = require('fs');
@@ -35,6 +35,33 @@ const casos = [
     ['carregar de novo repete o digitado à mão', "daFormacao.filter(i => !tem.has(chaveDoItemVendido(i)))", "daFormacao"],
     ['OP da licitação não conta', "|| (!!card.licitacao_processo_id && chaves.has(`lic:${card.licitacao_processo_id}`));", ";"],
     ['o selo aparece sem a leitura', "ganho && lidas && !temOpOuOs;", "ganho && !temOpOuOs;"],
+  ]],
+  ['src/MudancaDeVenda.ts', 'mudanca_de_venda', [
+    ['chassi trava', "'quantidade', 'tipo_projeto', 'frete_responsavel'];", "'quantidade', 'tipo_projeto', 'frete_responsavel', 'chassi'];"],
+    ['CIF/FOB não trava', "'quantidade', 'tipo_projeto', 'frete_responsavel'];", "'quantidade', 'tipo_projeto'];"],
+    ['parte embalada não fecha o kit', "return !!partes && typeof partes === 'object' && Object.keys(partes).length > 0;", "return false;"],
+    ['devolvida ao Comercial conta como fechada', "'Devolvida PCP', 'Devolvida Comercial',", "'Devolvida PCP',"],
+    ['gerente é barrado', "if (ehGerente || !travados.length || !kitFechado(op)) return '';", "if (!travados.length || !kitFechado(op)) return '';"],
+    ['motivo até antes do kit', "ehGerente && camposTravados(mudados).length > 0 && kitFechado(op);", "ehGerente && camposTravados(mudados).length > 0;"],
+    ['avisa a OP encerrada', "return !!s && s !== 'Devolvida Comercial' && !ETAPAS_ENCERRADAS.includes(s);", "return !!s;"],
+    ['PCP não sabe da lista liberada', "if (String(op.status_bom || '') === 'BOM Liberado' && !setores.some(x => x.aba === 'pcp')) setores.push(PCP);", ""],
+    ['Fiscal não é avisado', "if (ETAPAS_NO_FISCAL.includes(s)) setores.push(FISCAL);\n  else if", "if"],
+    ['data fica em inglês', "return dia && campo !== 'quantidade' ? `${dia[3]}/${dia[2]}/${dia[1]}` : t;", "return t;"],
+    ['código do veículo no histórico', ".filter(k => !(k === 'veiculo_id' && 'modelo' in mudados))", ".filter(k => !!k)"],
+    ['frete sem número novo não acusa', "return !!linha(frete.destino_endereco) && linha(frete.destino_endereco) !== linha(destinoDoFrete(op).destino_endereco);", "return false;"],
+    ['frete sem CEP acusa', "if (!cepFrete || !cepOp) return false;", "if (!cepOp) return false;"],
+    ['pedido respondido segue aberto', "if (texto.startsWith(corrigido)) return null;", ""],
+  ]],
+  ['src/CancelamentoVenda.ts', 'cancelamento_venda', [
+    ['OP faturada vai ao cancelamento', "['Faturado', 'Faturado e Disponivel para Entrega', 'Cancelado'];", "['Cancelado'];"],
+    ['pede duas vezes', "&& !o.cancel_pedido_em);", ");"],
+    ['a janela fica calada', "if (!ops.length) return '';", "return '';"],
+    ['lista sem cortar', "return n.length <= 6 ? n.join(', ')", "return true ? n.join(', ')"],
+  ]],
+  ['src/PausaDaOpRegras.ts', 'mudanca_de_venda', [
+    ['o autor se avisa', "&& String(u.id) !== String(d.autorId) && (", "&& ("],
+    ['a conta de teste recebe', "&& !/^zzteste/i.test(String(u.nome || ''))", ""],
+    ['Admin sem responsabilidade recebe', "u.perfil !== 'Admin' && Array.isArray", "Array.isArray"],
   ]],
   ['src/VendasEsperando.ts', 'vendas_esperando', [
     ['o card não é a venda', "String(op.crm_oportunidade_id || '') || baseOplDe(op.opl || '')", "baseOplDe(op.opl || '')"],

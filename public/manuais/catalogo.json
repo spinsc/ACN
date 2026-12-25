@@ -5,8 +5,12 @@
     "titulo": "Manual do SAC",
     "descricao": "Passo a passo das quatro abas do SAC (Ordens de Serviço, Chamados NFC, Garantia e Cadastros): o que cada botão faz, o que o sistema grava e para onde a OS vai.",
     "ordem": 1,
-    "atualizadoEm": "2026-12-24",
+    "atualizadoEm": "2026-12-25",
     "mudancas": [
+      {
+        "data": "2026-12-25",
+        "texto": "A Agenda do alto da tela está no visual novo: os mesmos filtros e botões, com o que vence em 15 minutos em vermelho e o que vence em 24 horas em amarelo. O filtro Todos (de quem) passou a se chamar De todos. Sem foto nova."
+      },
       {
         "data": "2026-12-24",
         "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor) e com as janelas de hoje, como o resumo da OS."
@@ -88,8 +92,12 @@
     "titulo": "Manual das Viagens",
     "descricao": "Passo a passo completo das Viagens, com fotos: o quadro, como montar o roteiro e o orçamento, a aprovação, o que cada setor preenche em Provisionamento (com a liberação da verba pelo Financeiro e a fila de Pendências), o aviso de saída próxima e de conflito, a ficha da equipe, a volta, o custo real com comprovantes, a Agenda, o relatório de Custos, o Simulador de orçamento e a Frota com manutenção.",
     "ordem": 2,
-    "atualizadoEm": "2026-12-24",
+    "atualizadoEm": "2026-12-25",
     "mudancas": [
+      {
+        "data": "2026-12-25",
+        "texto": "A Nova Demanda ganhou o visual novo; a reserva do veículo por ela continua igual. Foto refeita."
+      },
       {
         "data": "2026-12-24",
         "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor)."
@@ -317,6 +325,10 @@
     "mudancas": [
       {
         "data": "2026-12-24",
+        "texto": "Foto do painel Avisos refeita com o visual novo: Abrir em destaque em cada aviso e a cor da situação na borda do cartão. Nada mudou no que cada botão faz."
+      },
+      {
+        "data": "2026-12-24",
         "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor)."
       },
       {
@@ -354,6 +366,10 @@
     "ordem": 6,
     "atualizadoEm": "2026-12-24",
     "mudancas": [
+      {
+        "data": "2026-12-24",
+        "texto": "Perder ou desistir de um contato que tem OP andando passou a mostrar as OPs e a pedir o motivo: a OP fica pausada e o cancelamento vai ao gerente. Sem foto nova."
+      },
       {
         "data": "2026-12-24",
         "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor)."
@@ -483,8 +499,16 @@
     "titulo": "Manual do Financeiro",
     "descricao": "Para quem cuida do Financeiro: contas a pagar (conta bancária, programar, aprovar, dar baixa com comprovante, conta sem nota, contas fixas e assinaturas, e previsão dos pedidos), contas a receber (prazo por cliente, borderô de antecipação e recebimento), fluxo de caixa previsto, pendências, pagamentos de terceiros, conciliação bancária, cartões de crédito (faturas e estornos esperados), Mercado Livre, centros de custo, notas de entrada, demandas e tarefas.",
     "ordem": 7,
-    "atualizadoEm": "2026-12-24",
+    "atualizadoEm": "2026-12-25",
     "mudancas": [
+      {
+        "data": "2026-12-25",
+        "texto": "Aba Demandas com o visual novo: as vencidas em vermelho no alto, os filtros em uma linha e as ações da demanda no pé da janela. Nada mudou no que cada botão faz. Foto refeita."
+      },
+      {
+        "data": "2026-12-24",
+        "texto": "Menu novo do sistema: o Financeiro fica em Adm., no menu verde da esquerda; no celular, no Menu da barra de baixo. As fotos ainda mostram o menu antigo."
+      },
       {
         "data": "2026-12-24",
         "texto": "Contas a pagar: a nota de serviço recebida vira título sozinha, pelo valor líquido; a de prestador já pago por outro caminho espera na visão nova Notas de serviço, para ligar à conta que existe, criar o título ou dispensar. Uma foto nova."

@@ -20,6 +20,7 @@ import { DossieLote } from './OpDossieLote';
 import { ItensVendidosEditor } from './OpItens';
 import { itensPreenchidos } from './DemandaItens';
 import { aplicarNoLote, lerOutrasUnidadesDoLote, textoDoResultadoLote, loteComProblema } from './EdicaoDeLote';
+import { motivoDoGerente } from './MudancaDeVendaTela';
 import { confirmar, mostrarAviso } from './Feedback';
 import { ehAdminOuGerente, podeVerValores } from './utils/permissoes';
 import { lerValorDigitado } from './LerValor';
@@ -112,9 +113,11 @@ function PainelItensDoLote({ base, usuario, aoFechar, aoSalvar }: Livre) {
     const lista = itensPreenchidos(itens || []);
     if (!lista.length) { mostrarAviso('O lote precisa de pelo menos 1 item vendido.', 'atencao'); return; }
     if (!await confirmar(`Aplicar estes itens vendidos nas ${unidades.length} unidades do lote ${base}?\n\n${lista.map((v) => `• ${v.quantidade}× ${v.nome}`).join('\n')}\n\nCada unidade fica com esta lista (por carro). Unidade já faturada ou cancelada não é mexida.`)) return;
+    const motivo = await motivoDoGerente(unidades, { itens_vendidos: lista }, ehAdminOuGerente(usuario));
+    if (motivo == null) return;
     setSalvando(true);
     try {
-      const r = await aplicarNoLote({ op: lotePorBase(base), mudados: { itens_vendidos: lista }, usuario, ehGerente: ehAdminOuGerente(usuario), origem: 'Itens vendidos alterados (tela do lote)' });
+      const r = await aplicarNoLote({ op: lotePorBase(base), mudados: { itens_vendidos: lista }, usuario, ehGerente: ehAdminOuGerente(usuario), origem: 'Itens vendidos alterados (tela do lote)', motivo });
       const problema = loteComProblema(r);
       mostrarAviso(textoDoResultadoLote(r, r.erroLeitura ? 0 : (r.atualizadas.length + r.iguais + r.puladas.length + r.falhas.length), true), problema ? 'erro' : (r.puladas.length ? 'atencao' : 'ok'));
       aoSalvar(!problema);   // com problema o painel continua aberto: a lista digitada não se perde
@@ -212,9 +215,11 @@ function PainelDadosDoLote({ base, usuario, aoFechar, aoSalvar }: Livre) {
     const linhaDoFluxo = fluxosDoLote.misto && dependentes.length && doAlvo
       ? `\n\n${dependentes.map(rotulo).join(', ')}: só nas ${doAlvo.n} unidades de ${doAlvo.rotulo}. As outras unidades não mudam nisso.` : '';
     if (!await confirmar(`Aplicar nas ${unidades.length} unidades do lote ${base}?\n\n${chaves.map(k => `• ${rotulo(k)}: ${mudados[k]}`).join('\n')}${linhaDoFluxo}\n\nSó estes campos mudam; chassi, placa, veículo, status e NF não. Unidade já faturada ou cancelada não é mexida.`)) return;
+    const motivo = await motivoDoGerente(unidades, mudados, ehAdminOuGerente(usuario));
+    if (motivo == null) return;
     setSalvando(true);
     try {
-      const r = await aplicarNoLote({ op: lotePorBase(base), mudados, usuario, ehGerente: ehAdminOuGerente(usuario), origem: 'Dados do lote alterados (tela do lote)', somenteFluxo: fluxosDoLote.misto ? (fluxoAlvo || null) : undefined });
+      const r = await aplicarNoLote({ op: lotePorBase(base), mudados, usuario, ehGerente: ehAdminOuGerente(usuario), motivo, origem: 'Dados do lote alterados (tela do lote)', somenteFluxo: fluxosDoLote.misto ? (fluxoAlvo || null) : undefined });
       const problema = loteComProblema(r);
       // o total é o do lote (as unidades de outro fluxo não entram na soma de quem mudou, mas são do lote)
       mostrarAviso(textoDoResultadoLote(r, r.erroLeitura ? 0 : unidades.length, true), problema ? 'erro' : ((r.puladas.length || (r.deOutroFluxo || []).length) ? 'atencao' : 'ok'));

@@ -7,10 +7,23 @@ import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { ehAdminOuGerente, podeEditarParecerDaAnalise } from './utils/permissoes';
 import { pedirTexto, confirmar } from './Feedback';
 import { diaBR, Botao, Selo } from './Interface';
+import { FaixaVn, SeloVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
 import Icone from './Icone';
-import { mdiPencilOutline, mdiClose, mdiCheck, mdiTimerSand, mdiMagnify, mdiPlus, mdiCancel, mdiCheckCircleOutline, mdiNoteTextOutline, mdiPaperclip, mdiFileDocumentOutline, mdiGavel, mdiHandshakeOutline, mdiCalendarClockOutline, mdiLinkVariant, mdiChevronUp, mdiChevronDown, mdiChevronRight } from '@mdi/js';
+import { mdiPencilOutline, mdiCheck, mdiTimerSand, mdiMagnify, mdiPlus, mdiCancel, mdiCheckCircleOutline, mdiPaperclip, mdiFileDocumentOutline, mdiGavel, mdiHandshakeOutline, mdiCalendarClockOutline, mdiLinkVariant, mdiChevronUp, mdiChevronDown } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.mencoes';
+import './visual-novo-setor.css';
+
+type LinhaDe<T extends 'analise_setores' | 'analise_solicitacoes' | 'analise_anexos'> = Database['public']['Tables'][T]['Row'];
+export type SetorDaAnalise = LinhaDe<'analise_setores'>;
+export type SolicitacaoDeAnalise = LinhaDe<'analise_solicitacoes'>;
+export type SolicitacaoComSetores = SolicitacaoDeAnalise & { analise_setores: SetorDaAnalise[] };
+type AnexoDaAnalise = LinhaDe<'analise_anexos'>;
+/** O que o histórico guarda do processo de origem. */
+type OrigemDaAnalise = Pick<SolicitacaoDeAnalise, 'id' | 'origem' | 'origem_titulo' | 'origem_numero'>;
+type ResumoDaSolicitacao = Pick<SolicitacaoDeAnalise, 'id' | 'origem' | 'origem_id' | 'origem_titulo' | 'origem_numero' | 'criado_por' | 'criado_em' | 'status'>;
+type PendenciaDoSetor = SetorDaAnalise & { analise_solicitacoes: ResumoDaSolicitacao | null };
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONSTANTES DE SETORES
@@ -65,7 +78,7 @@ export const SETOR_LABEL: Record<string, string> = {
 
 const BUCKET = 'acn-media';
 
-const fmtDT = (v: string) => {
+const fmtDT = (v: string | null | undefined) => {
   if (!v) return '—';
   try { return new Date(v).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }); } catch { return v; }
 };
@@ -81,7 +94,7 @@ const fmtDT = (v: string) => {
 // aqui pra garantir uma única verdade, igual fizemos com
 // resolverMencoesRespondidas em MencaoTextarea.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
-export async function concluirAnaliseSetor(setor: Livre, solicitacao: Livre, opts: { notas?: string | null; usuario: string }) {
+export async function concluirAnaliseSetor(setor: SetorDaAnalise, solicitacao: OrigemDaAnalise, opts: { notas?: string | null; usuario: string }) {
   const agora = new Date().toISOString();
   const notas = opts.notas?.trim() || null;
   await supabase.from('analise_setores').update({
@@ -126,7 +139,7 @@ export async function concluirAnaliseSetor(setor: Livre, solicitacao: Livre, opt
 // cancelar_analises_origem (migration analise_cancelamento).
 // Setores já analisados ficam como estão: o parecer continua como registro.
 // ─────────────────────────────────────────────────────────────────────────────
-export function podeCancelarAnalise(sol: Livre, usuario: UsuarioLogado): boolean {
+export function podeCancelarAnalise(sol: SolicitacaoDeAnalise, usuario: UsuarioLogado): boolean {
   if (!sol || sol.status !== 'em_andamento' || !usuario) return false;
   if (ehAdminOuGerente(usuario)) return true;
   const quem = String(sol.criado_por || '').trim().toLowerCase();
@@ -135,7 +148,7 @@ export function podeCancelarAnalise(sol: Livre, usuario: UsuarioLogado): boolean
 }
 
 /** Pergunta o motivo e cancela. Devolve true se cancelou. */
-export async function cancelarSolicitacaoAnalise(sol: Livre, usuario: UsuarioLogado): Promise<boolean> {
+export async function cancelarSolicitacaoAnalise(sol: SolicitacaoDeAnalise, usuario: UsuarioLogado): Promise<boolean> {
   if (!podeCancelarAnalise(sol, usuario)) {
     alert('Só quem pediu a análise, administradores e gerentes podem cancelá-la.');
     return false;
@@ -172,11 +185,11 @@ export async function contarAnalisesPendentesPorSetor(): Promise<Record<string, 
   return cont;
 }
 
-export async function reabrirAnaliseSetor(setor: Livre) {
+export async function reabrirAnaliseSetor(setor: SetorDaAnalise) {
   await supabase.from('analise_setores').update({
     status: 'pendente', analisado_por: null, analisado_em: null, notas: null, notas_editado_em: null, notas_editado_por: null,
   }).eq('id', setor.id);
-  await supabase.from('analise_solicitacoes').update({ status: 'em_andamento' }).eq('id', setor.solicitacao_id);
+  await supabase.from('analise_solicitacoes').update({ status: 'em_andamento' }).eq('id', setor.solicitacao_id!);
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
@@ -185,7 +198,7 @@ export async function reabrirAnaliseSetor(setor: Livre) {
 // A edição guarda quem e quando (notas_editado_*) para a tela mostrar a marca discreta "editada", e deixa uma linha 'analise_editada' no histórico (analise_logs);
 // o texto original continua na linha 'analise_finalizada'. Não muda o status, o autor nem a data da análise.
 // ─────────────────────────────────────────────────────────────────────────────
-export async function editarParecerAnalise(setor: Livre, solicitacao: Livre, novoTexto: string, usuario: UsuarioLogado): Promise<{ ok: boolean; motivo?: string }> {
+export async function editarParecerAnalise(setor: SetorDaAnalise, solicitacao: OrigemDaAnalise, novoTexto: string, usuario: UsuarioLogado): Promise<{ ok: boolean; motivo?: string }> {
   if (!podeEditarParecerDaAnalise(usuario, setor)) return { ok: false, motivo: 'Só quem fez a análise pode editar o parecer.' };
   const notas = String(novoTexto ?? '').trim() || null;
   if (notas === (String(setor.notas || '').trim() || null)) return { ok: false, motivo: 'O texto não mudou.' };
@@ -194,7 +207,7 @@ export async function editarParecerAnalise(setor: Livre, solicitacao: Livre, nov
   // status e autor na condição: se alguém reabriu ou concluiu de novo nesse meio-tempo, a edição não sobrescreve o parecer novo
   const { data, error } = await supabase.from('analise_setores')
     .update({ notas, notas_editado_em: agora, notas_editado_por: nome })
-    .eq('id', setor.id).eq('status', 'analisado').eq('analisado_por', setor.analisado_por).select('id');
+    .eq('id', setor.id).eq('status', 'analisado').eq('analisado_por', setor.analisado_por!).select('id');
   if (error) return { ok: false, motivo: 'Erro ao salvar: ' + error.message };
   if (!data?.length) return { ok: false, motivo: 'Esta análise foi reaberta ou concluída de novo por outra pessoa. Atualize a tela e confira.' };
   try {
@@ -207,13 +220,14 @@ export async function editarParecerAnalise(setor: Livre, solicitacao: Livre, nov
   return { ok: true };
 }
 
-const fmtDTAno = (v: string) => {
+const fmtDTAno = (v: string | null) => {
+  if (!v) return '—';
   try { return new Date(v).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }); } catch { return v; }
 };
 
 /** Quem e quando do parecer. Pedido do usuário em 07/10/2026: depois de uma edição, o autor, a data e a hora mostrados são os da EDIÇÃO (e não os da criação da análise).
  *  `outraPessoa` só é verdadeiro se quem editou não é quem fez a análise — hoje só o autor edita (regra de 07/10/2026), então isso só acontece se a regra mudar; fica pronto. */
-export function autoriaDoParecer(setor: Livre) {
+export function autoriaDoParecer(setor: SetorDaAnalise) {
   const editada = !!setor?.notas_editado_em;
   const autor = String(setor?.analisado_por || '');
   const editor = String(setor?.notas_editado_por || '');
@@ -229,7 +243,7 @@ export function autoriaDoParecer(setor: Livre) {
 
 /** Marca discreta ao lado de "por Fulano · data": só aparece se o parecer foi editado depois de concluído; o mouse em cima diz quem e quando.
  *  Se quem editou NÃO é o autor da análise, acrescenta (bem de leve) de quem foi a análise original. */
-export function MarcaEditada({ setor }: Livre) {
+export function MarcaEditada({ setor }: { setor: SetorDaAnalise }) {
   const a = autoriaDoParecer(setor);
   if (!a.editada) return null;
   return (
@@ -241,7 +255,9 @@ export function MarcaEditada({ setor }: Livre) {
 }
 
 /** Mostra o parecer (children) e, só para o autor da análise, o atalho discreto de editar. */
-export function ParecerEditavel({ setor, solicitacao, currentUser, onSaved, children }: Livre) {
+export function ParecerEditavel({ setor, solicitacao, currentUser, onSaved, children }: {
+  setor: SetorDaAnalise; solicitacao: OrigemDaAnalise; currentUser: UsuarioLogado; onSaved?: () => void; children?: React.ReactNode;
+}) {
   const [editando, setEditando] = useState(false);
   const [texto, setTexto] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -297,10 +313,11 @@ export function ModalSolicitarAnalise({
   currentUser,
   onClose,
   onSaved,
-}: Livre) {
+}: { origem: string; origemId: string; origemTitulo?: string | null; origemNumero?: string | null; currentUser: UsuarioLogado; onClose: () => void; onSaved?: () => void }) {
   const [selecionados, setSelecionados] = useState<string[]>([]);
   const [salvando, setSalvando]         = useState(false);
   const [existentes, setExistentes]     = useState<string[]>([]); // setores já solicitados ativos
+  const [naoConferiu, setNaoConferiu]   = useState(false);   // leitura recusada não vale como "nada foi pedido ainda"
 
   useEffect(() => {
     // carrega setores já solicitados e pendentes/em_andamento
@@ -309,7 +326,8 @@ export function ModalSolicitarAnalise({
       .select('id, analise_setores(setor, status)')
       .eq('origem_id', origemId)
       .eq('status', 'em_andamento')
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        setNaoConferiu(!!error);
         const already: string[] = [];
         (data || []).forEach((sol) => {
           (sol.analise_setores || []).forEach((s) => {
@@ -353,53 +371,31 @@ export function ModalSolicitarAnalise({
 
   const qtdNovos = selecionados.filter(s => !existentes.includes(s)).length;
   return (
-    <div className="modal-overlay acn-ana-ov" onClick={onClose}>
-      <div className="modal-box acn-modal-cadastro acn-ana-jan" role="dialog" aria-label="Solicitar análise" onClick={e=>e.stopPropagation()}>
-
-        {/* Header */}
-        <div className="acn-modal-cab">
-          <div className="acn-ana-cab-txt">
-            <span className="modal-title"><Icone path={mdiMagnify} size={18} />Solicitar Análise</span>
-            <div className="acn-ajuda">{origemTitulo}</div>
-          </div>
-          <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" title="Fechar" onClick={onClose} />
-        </div>
-
-        <div className="acn-modal-corpo">
-          <div className="acn-ajuda acn-ana-intro">
-            Selecione os setores que devem analisar este processo. Cada setor receberá a demanda em sua aba correspondente.
-          </div>
-
-          {ANALISE_GRUPOS.map(g => (
-            <div key={g.grupo} className="acn-ana-grupo">
-              <div className="acn-quadro-titulo">{g.grupo}</div>
-              <div className="acn-ana-ops">
-                {g.opcoes.map(op => {
-                  const jaAtivo = existentes.includes(op.id);
-                  const sel = selecionados.includes(op.id);
-                  return (
-                    <label key={op.id} data-setor={op.id} className={'acn-ana-op' + (sel ? ' sel' : '') + (jaAtivo ? ' ja' : '')}>
-                      <input type="checkbox" checked={sel || jaAtivo} disabled={jaAtivo}
-                        onChange={() => !jaAtivo && toggle(op.id)} />
-                      <span className="acn-ana-op-nome">{op.label}</span>
-                      {jaAtivo && <span className="acn-ana-ja"><Icone path={mdiTimerSand} size={12} /> Já solicitado</span>}
-                      {!jaAtivo && <span className="acn-ana-ponto" />}
-                    </label>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </div>
-
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" icone={salvando ? undefined : mdiCheck} onClick={salvar} disabled={salvando || qtdNovos === 0}>
-            {salvando ? 'Solicitando...' : `Solicitar Análise (${qtdNovos} setor${qtdNovos !== 1 ? 'es' : ''})`}
-          </Botao>
-        </div>
-      </div>
-    </div>
+    <JanelaVn tamanho="pequena" classeFundo="acn-van-ov" titulo="Solicitar Análise" sub={origemTitulo} onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" icone={salvando ? undefined : mdiCheck} onClick={salvar} disabled={salvando || qtdNovos === 0}>
+          {salvando ? 'Solicitando...' : `Solicitar Análise (${qtdNovos} setor${qtdNovos !== 1 ? 'es' : ''})`}
+        </Botao>
+        <Botao onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <p className="acn-van-intro">Selecione os setores que devem analisar este processo. Cada setor receberá a demanda em sua aba correspondente.</p>
+      {naoConferiu && <FaixaVn tom="atencao" titulo="Não foi possível conferir o que já foi pedido">Veja na aba Análise se o setor já não está analisando.</FaixaVn>}
+      {ANALISE_GRUPOS.map(g => (
+        <fieldset key={g.grupo} className="acn-van-grupo">
+          <legend>{g.grupo}</legend>
+          {g.opcoes.map(op => {
+            const jaAtivo = existentes.includes(op.id);
+            return (
+              <label key={op.id} data-setor={op.id} className="acn-van-op" data-ja={jaAtivo ? '' : undefined}>
+                <input type="checkbox" checked={selecionados.includes(op.id) || jaAtivo} disabled={jaAtivo} onChange={() => !jaAtivo && toggle(op.id)} />
+                <span>{op.label}</span>
+                {jaAtivo && <SeloVn tom="atencao" icone={mdiTimerSand}>Já solicitado</SeloVn>}
+              </label>
+            );
+          })}
+        </fieldset>
+      ))}
+    </JanelaVn>
   );
 }
 
@@ -441,20 +437,24 @@ export function AnaliseStatusBadge({ info }: { origemId?: string; info?: { total
 // ─────────────────────────────────────────────────────────────────────────────
 // PAINEL DE STATUS DA ANÁLISE  (aba Análise no modal de Licitação/CRM)
 // ─────────────────────────────────────────────────────────────────────────────
-export function AnaliseStatusPanel({ origemId, origemTitulo, origemNumero, origem, currentUser, onSolicitarNova }: Livre) {
-  const [solicitacoes, setSolicitacoes] = useState<Livre[]>([]);
+export function AnaliseStatusPanel({ origemId, currentUser, onSolicitarNova }: {
+  origemId: string; origemTitulo?: string | null; origemNumero?: string | null; origem?: string; currentUser: UsuarioLogado; onSolicitarNova: () => void;
+}) {
+  const [solicitacoes, setSolicitacoes] = useState<SolicitacaoComSetores[]>([]);
+  const [erro, setErro] = useState('');
   const [loading, setLoading] = useState(true);
   const [obsSetor, setObsSetor] = useState<Record<string, string>>({});
   const [finalizando, setFinalizando] = useState<string|null>(null);
 
   const load = useCallback(async (silencioso = false) => {
     if (!silencioso) setLoading(true);
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('analise_solicitacoes')
       .select('*, analise_setores(*)')
       .eq('origem_id', origemId)
       .order('criado_em', { ascending: false });
-    setSolicitacoes(data || []);
+    setErro(error ? error.message || 'falha ao ler' : '');
+    if (!error) setSolicitacoes(data || []);   // leitura recusada não vale como "nenhuma análise": fica o que já estava na tela
     setLoading(false);
   }, [origemId]);
 
@@ -470,8 +470,8 @@ export function AnaliseStatusPanel({ origemId, origemTitulo, origemNumero, orige
     return () => { supabase.removeChannel(ch); };
   }, [load]);
 
-  const concluirSetor = async (setor: Livre, sol: Livre) => {
-    if (!await confirmar(`Concluir a análise do setor ${setor?.setor || setor?.nome || ''}?`)) return;
+  const concluirSetor = async (setor: SetorDaAnalise, sol: SolicitacaoDeAnalise) => {
+    if (!await confirmar(`Concluir a análise do setor ${setor?.setor || ''}?`)) return;
     setFinalizando(setor.id);
     const usuario = currentUser?.nome || currentUser?.email || 'Sistema';
     await concluirAnaliseSetor(setor, sol, { notas: obsSetor[setor.id], usuario });
@@ -480,159 +480,113 @@ export function AnaliseStatusPanel({ origemId, origemTitulo, origemNumero, orige
     load();
   };
 
-  if (loading) return <div className="acn-empty">Carregando...</div>;
+  if (loading) return <div className="acn-vn acn-empty">Carregando...</div>;
 
   const ativas = solicitacoes.filter(s => s.status === 'em_andamento');
   const finalizadas = solicitacoes.filter(s => s.status === 'finalizada');
   const canceladas = solicitacoes.filter(s => s.status === 'cancelada');
-  const cancelar = async (sol: Livre) => { if (await cancelarSolicitacaoAnalise(sol, currentUser)) load(); };
+  const cancelar = async (sol: SolicitacaoDeAnalise) => { if (await cancelarSolicitacaoAnalise(sol, currentUser)) load(); };
 
   return (
-    <div className="acn-ana-painel">
-      {/* Nova solicitação */}
-      <div className="acn-quadro tom-info acn-ana-nova">
-        <div>
-          <div className="acn-ana-nova-tit"><Icone path={mdiMagnify} size={15} />Solicitar Análise Técnica/Comercial</div>
-          <div className="acn-ajuda">Demande a análise para os setores necessários.</div>
-        </div>
-        <Botao variante="primario" pequeno icone={mdiPlus} onClick={onSolicitarNova}>Solicitar</Botao>
+    <div className="acn-vn acn-van-painel">
+      <div className="acn-vn-cartao acn-van-pedir">
+        <div><b>Solicitar Análise Técnica/Comercial</b><small>Demande a análise para os setores necessários.</small></div>
+        <Botao variante="primario" icone={mdiPlus} onClick={onSolicitarNova}>Solicitar</Botao>
       </div>
 
-      {/* Solicitações ativas */}
+      {erro && <FaixaVn tom="ruim" titulo="Não foi possível ler as análises" acao={<Botao pequeno onClick={() => load()}>Tentar de novo</Botao>}>Isso não quer dizer que não haja nenhuma. ({erro})</FaixaVn>}
+
       {ativas.map(sol => {
         const setores = sol.analise_setores || [];
-        const qtdFeita = setores.filter((s:Livre) => s.status === 'analisado').length;
+        const qtdFeita = setores.filter(s => s.status === 'analisado').length;
         const pct = setores.length ? Math.round((qtdFeita/setores.length)*100) : 0;
         return (
-          <div key={sol.id} className="acn-ana-sol">
-            <div className="acn-ana-sol-cab">
-              <div>
-                <span className="acn-forte">Solicitação em andamento</span>
-                <span className="acn-ajuda acn-ana-sol-quem">por {sol.criado_por} · {fmtDT(sol.criado_em)}</span>
+          <section key={sol.id} className="acn-vn-cartao acn-van-sol">
+            <header>
+              <div><b>Solicitação em andamento</b><small>por {sol.criado_por} · {fmtDT(sol.criado_em)}</small></div>
+              <div className="acn-van-prog">
+                <span>{qtdFeita}/{setores.length} setores</span>
+                <div className="acn-van-barra"><i data-cheio={pct === 100 ? '' : undefined} style={{ width: `${pct}%` }} /></div>
               </div>
-              <div className="acn-ana-sol-prog">
-                <div className="acn-ana-sol-qtd">{qtdFeita}/{setores.length} setores</div>
-                <div className="acn-ana-barra"><i className={pct === 100 ? 'ok' : undefined} style={{ width: `${pct}%` }} /></div>
-                {podeCancelarAnalise(sol, currentUser) && (
-                  <Botao variante="perigo-sec" pequeno icone={mdiCancel} onClick={() => cancelar(sol)} title="Cancelar esta solicitação (pede o motivo)">
-                    Cancelar
-                  </Botao>
-                )}
-              </div>
-            </div>
-
-            {/* Setores com botão de finalizar para os pendentes */}
-            <div className="acn-ana-setores">
-              {setores.map((s:Livre) => (
-                <div key={s.id} className={'acn-ana-setor ' + (s.status==='analisado' ? 'feito' : 'pend')}>
-                  <div className="acn-ana-setor-cab">
-                    <Icone path={s.status==='analisado' ? mdiCheckCircleOutline : mdiTimerSand} size={14} />
-                    <span className="acn-ana-setor-nome">
-                      {SETOR_LABEL[s.setor] || s.setor}
-                    </span>
-                    {s.status==='analisado' && autoriaDoParecer(s).quem && (
-                      <span className="acn-ana-quem"><Icone path={mdiCheck} size={11} /> {autoriaDoParecer(s).quem}</span>
-                    )}
-                    {s.status==='analisado' && autoriaDoParecer(s).quando && (
-                      <span className="acn-ana-quando">{fmtDT(autoriaDoParecer(s).quando)}</span>
-                    )}
-                    {s.status==='analisado' && <MarcaEditada setor={s} />}
+              {podeCancelarAnalise(sol, currentUser) && (
+                <Botao variante="perigo-sec" pequeno icone={mdiCancel} onClick={() => cancelar(sol)} title="Cancelar esta solicitação (pede o motivo)">Cancelar</Botao>
+              )}
+            </header>
+            {setores.map(s => (
+              <LinhaDoSetor key={s.id} s={s}>
+                {s.status === 'analisado' ? (
+                  <ParecerEditavel setor={s} solicitacao={sol} currentUser={currentUser} onSaved={() => load(true)}>
+                    {s.notas && <p className="acn-van-parecer">{s.notas}</p>}
+                  </ParecerEditavel>
+                ) : (
+                  <div className="acn-van-obs">
+                    <textarea className="acn-input" rows={4} aria-label={'Observações da análise de ' + (SETOR_LABEL[s.setor] || s.setor)}
+                      value={obsSetor[s.id] || ''}
+                      onChange={e => setObsSetor(p => ({ ...p, [s.id]: e.target.value }))}
+                      placeholder="Observações da análise (opcional)..." />
+                    <Botao variante="primario" icone={finalizando === s.id ? mdiTimerSand : mdiCheckCircleOutline} onClick={() => concluirSetor(s, sol)} disabled={finalizando === s.id}>
+                      {finalizando === s.id ? 'Salvando...' : 'Análise Finalizada'}
+                    </Botao>
                   </div>
-                  {s.status==='analisado' && (
-                    <ParecerEditavel setor={s} solicitacao={sol} currentUser={currentUser} onSaved={() => load(true)}>
-                      {s.notas && (
-                        <div className="acn-ana-parecer"><Icone path={mdiNoteTextOutline} size={13} /> {s.notas}</div>
-                      )}
-                    </ParecerEditavel>
-                  )}
-                  {s.status !== 'analisado' && (
-                    <div className="acn-ana-obs">
-                      <textarea className="acn-input"
-                        value={obsSetor[s.id] || ''}
-                        onChange={e => setObsSetor(p => ({ ...p, [s.id]: e.target.value }))}
-                        placeholder="Observações da análise (opcional)..."
-                        rows={4}
-                      />
-                      <Botao variante="primario" pequeno icone={finalizando === s.id ? mdiTimerSand : mdiCheckCircleOutline}
-                        onClick={() => concluirSetor(s, sol)}
-                        disabled={finalizando === s.id}>
-                        {finalizando === s.id ? 'Salvando...' : 'Análise Finalizada'}
-                      </Botao>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
+                )}
+              </LinhaDoSetor>
+            ))}
+          </section>
         );
       })}
 
-      {/* Histórico finalizado */}
       {finalizadas.length > 0 && (
-        <details open className="acn-ana-det">
-          <summary><Icone path={mdiCheckCircleOutline} size={13} /> {finalizadas.length} análise{finalizadas.length>1?'s':''} finalizada{finalizadas.length>1?'s':''}</summary>
+        <details open className="acn-van-det">
+          <summary>{finalizadas.length} análise{finalizadas.length>1?'s':''} finalizada{finalizadas.length>1?'s':''}</summary>
           {finalizadas.map(sol => (
-            <div key={sol.id} className="acn-ana-fin">
-              <div className="acn-ana-fin-quem">Solicitado por {sol.criado_por} · {fmtDT(sol.criado_em)}</div>
-              <div className="acn-ana-fin-lista">
-                {(sol.analise_setores||[]).map((s:Livre) => (
-                  <div key={s.id} className="acn-ana-fin-setor">
-                    <div className="acn-ana-fin-cab">
-                      <span className="acn-ana-fin-nome"><Icone path={mdiCheckCircleOutline} size={13} /> {SETOR_LABEL[s.setor]||s.setor}</span>
-                      {autoriaDoParecer(s).quem && <span className="acn-ana-fin-meta">por {autoriaDoParecer(s).quem}</span>}
-                      {autoriaDoParecer(s).quando && <span className="acn-ana-fin-meta">{fmtDT(autoriaDoParecer(s).quando)}</span>}
-                      <MarcaEditada setor={s} />
-                    </div>
-                    {/* O parecer e o que interessa ler aqui: fundo branco, corpo de
-                        texto legivel e quebras de linha preservadas. Antes saia em
-                        9px italico, do mesmo tamanho do rotulo do setor. */}
-                    <ParecerEditavel setor={s} solicitacao={sol} currentUser={currentUser} onSaved={() => load(true)}>
-                      {s.notas ? (
-                        <div className="acn-ana-fin-txt">
-                          {s.notas}
-                        </div>
-                      ) : (
-                        <div className="acn-ana-fin-sem">
-                          Este setor concluiu sem escrever observação.
-                        </div>
-                      )}
-                    </ParecerEditavel>
-                  </div>
-                ))}
-              </div>
-            </div>
+            <section key={sol.id} className="acn-vn-cartao acn-van-sol">
+              <header><small>Solicitado por {sol.criado_por} · {fmtDT(sol.criado_em)}</small></header>
+              {(sol.analise_setores || []).map(s => (
+                <LinhaDoSetor key={s.id} s={s} feito>
+                  <ParecerEditavel setor={s} solicitacao={sol} currentUser={currentUser} onSaved={() => load(true)}>
+                    {s.notas ? <p className="acn-van-parecer">{s.notas}</p> : <p className="acn-van-sem">Este setor concluiu sem escrever observação.</p>}
+                  </ParecerEditavel>
+                </LinhaDoSetor>
+              ))}
+            </section>
           ))}
         </details>
       )}
 
       {canceladas.length > 0 && (
-        <details className="acn-ana-det">
-          <summary><Icone path={mdiCancel} size={13} /> {canceladas.length === 1 ? '1 solicitação cancelada' : canceladas.length + ' solicitações canceladas'}</summary>
+        <details className="acn-van-det">
+          <summary>{canceladas.length === 1 ? '1 solicitação cancelada' : canceladas.length + ' solicitações canceladas'}</summary>
           {canceladas.map(sol => (
-            <div key={sol.id} className="acn-ana-canc">
-              <div className="acn-ana-canc-quem">
-                Solicitado por {sol.criado_por} · {fmtDT(sol.criado_em)} — cancelada por <strong>{sol.cancelada_por || '—'}</strong>{sol.cancelada_em ? ' em ' + fmtDT(sol.cancelada_em) : ''}
-              </div>
-              {sol.motivo_cancelamento && (
-                <div className="acn-ana-canc-motivo">Motivo: {sol.motivo_cancelamento}</div>
-              )}
-              <div className="acn-ana-chips">
-                {(sol.analise_setores||[]).map((s:Livre) => (
-                  <span key={s.id} className={'acn-ana-chip ' + (s.status==='analisado' ? 'feito' : 'cancel')}>
-                    <Icone path={s.status==='analisado' ? mdiCheckCircleOutline : mdiCancel} size={11} /> {SETOR_LABEL[s.setor]||s.setor}
-                  </span>
+            <section key={sol.id} className="acn-vn-cartao acn-van-sol">
+              <small>Solicitado por {sol.criado_por} · {fmtDT(sol.criado_em)} — cancelada por <strong>{sol.cancelada_por || '—'}</strong>{sol.cancelada_em ? ' em ' + fmtDT(sol.cancelada_em) : ''}</small>
+              {sol.motivo_cancelamento && <p className="acn-van-parecer">Motivo: {sol.motivo_cancelamento}</p>}
+              <div className="acn-van-selos">
+                {(sol.analise_setores || []).map(s => (
+                  <SeloVn key={s.id} tom={s.status === 'analisado' ? 'bom' : 'neutro'} icone={s.status === 'analisado' ? undefined : mdiCancel}>{SETOR_LABEL[s.setor] || s.setor}: {s.status === 'analisado' ? 'analisado' : 'cancelado'}</SeloVn>
                 ))}
               </div>
-            </div>
+            </section>
           ))}
         </details>
       )}
 
-      {!ativas.length && !finalizadas.length && !canceladas.length && (
-        <div className="acn-empty">
-          Nenhuma análise solicitada ainda para este processo.
-        </div>
-      )}
+      {!erro && !ativas.length && !finalizadas.length && !canceladas.length && <div className="acn-empty">Nenhuma análise solicitada ainda para este processo.</div>}
+    </div>
+  );
+}
+
+/** Um setor dentro da solicitação: a situação, quem analisou e quando, e embaixo o parecer (ou a caixa para escrevê-lo). */
+function LinhaDoSetor({ s, feito = s.status === 'analisado', children }: { s: SetorDaAnalise; /** na solicitação finalizada todo setor concluiu, mesmo o antigo gravado com outro nome de situação */ feito?: boolean; children: React.ReactNode }) {
+  const a = autoriaDoParecer(s);
+  return (
+    <div className="acn-van-setor">
+      <div className="acn-van-setor-cab">
+        <b>{SETOR_LABEL[s.setor] || s.setor}</b>
+        <SeloVn tom={feito ? 'bom' : 'atencao'} icone={feito ? undefined : mdiTimerSand}>{feito ? 'Analisado' : 'Pendente'}</SeloVn>
+        {feito && (a.quem || a.quando) && <small>{[a.quem && 'por ' + a.quem, a.quando && fmtDT(a.quando)].filter(Boolean).join(' · ')}</small>}
+        {feito && <MarcaEditada setor={s} />}
+      </div>
+      {children}
     </div>
   );
 }
@@ -641,51 +595,58 @@ export function AnaliseStatusPanel({ origemId, origemTitulo, origemNumero, orige
 // ANALISE WIDGET  (embutido nas abas de destino — Comercial, Engenharia, etc.)
 // ─────────────────────────────────────────────────────────────────────────────
 export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { setor: string; currentUser: UsuarioLogado; onAbrirOrigem?: (origem: string, origemId: string) => void }) {
-  const [analises, setAnalises]     = useState<Livre[]>([]);
+  const [analises, setAnalises]     = useState<PendenciaDoSetor[]>([]);
+  const [erro, setErro]             = useState('');
+  const [erroAnexos, setErroAnexos] = useState(false);
   const [loading, setLoading]       = useState(true);
   const [expandido, setExpandido]   = useState<string|null>(null);
   const [notas, setNotas]           = useState<Record<string,string>>({});
   const [aprovando, setAprovando]   = useState<string|null>(null);
   const [uploadando, setUploadando] = useState<string|null>(null); // solicitacao_id sendo uploadado
-  const [anexos, setAnexos]         = useState<Record<string,Livre[]>>({});
+  const [anexos, setAnexos]         = useState<Record<string,AnexoDaAnalise[]>>({});
   const [collapsed, setCollapsed]   = useState(false);
   // Pedido do usuário em 05/10/2026 (só a tela do Telecom): ordenar as análises pela data de disputa do processo de origem.
   // "Mais recente" = a data mais nova primeiro; "menos recente" = a mais antiga primeiro. A escolha fica lembrada neste computador.
   const [ordem, setOrdem] = useState(() => { try { return localStorage.getItem('acn-analise-ordem') || 'padrao'; } catch { return 'padrao'; } });
-  const [disputas, setDisputas] = useState<Record<string, Livre>>({});   // origem_id → { quando, texto }
+  const [disputas, setDisputas] = useState<Record<string, { quando: Date; texto: string }>>({});   // origem_id → { quando, texto }
 
   const load = useCallback(async (silent=false) => {
     if (!silent) setLoading(true);
     // busca setores pendentes para este setor, com join na solicitacao
-    const { data } = await supabase
+    const { data, error } = await supabase
       .from('analise_setores')
       .select('*, analise_solicitacoes(id, origem, origem_id, origem_titulo, origem_numero, criado_por, criado_em, status)')
       .eq('setor', setor)
       .eq('status', 'pendente')
       .order('id', { ascending: false });
-    const items = (data || []).filter(i => i.analise_solicitacoes?.status === 'em_andamento');
+    setErro(error ? error.message || 'falha ao ler' : '');
+    if (error) { if (!silent) setLoading(false); return; }   // leitura recusada não vale como "nenhuma pendente": fica o que já estava na tela
+    const items: PendenciaDoSetor[] = (data || []).filter(i => i.analise_solicitacoes?.status === 'em_andamento');
     setAnalises(items);
     if (!silent) setLoading(false);
     // Data de disputa do processo de origem, só para ordenar a lista do Telecom: licitação = `licitacoes.data_disputa` (com hora);
     // processo do CRM = `crm_oportunidades.data_sessao` (só o dia) + `hora_sessao` (texto). Sem data = vai para o fim da lista, nas duas ordens.
     if (setor === 'Telecom' && items.length) {
-      const idsDe = (o: string) => [...new Set(items.map((i: Livre) => i.analise_solicitacoes).filter((s: Livre) => s?.origem === o && s?.origem_id).map((s: Livre) => s.origem_id))];
+      const idsDe = (o: string) => [...new Set(items.flatMap(i => i.analise_solicitacoes || []).filter(s => s.origem === o && s.origem_id).map(s => s.origem_id))];
       const lic = idsDe('licitacao'), crm = idsDe('crm');
       const [rl, rc] = await Promise.all([
         lic.length ? supabase.from('licitacoes_basico').select('id,data_disputa').in('id', lic) : Promise.resolve({ data: [] }),
         crm.length ? supabase.from('crm_oportunidades_basico').select('id,data_sessao,hora_sessao').in('id', crm) : Promise.resolve({ data: [] }),
       ]);
-      const mapa: Record<string, Livre> = {};
-      (rl.data || []).forEach((l: Livre) => { if (l.data_disputa) mapa[l.id] = { quando: new Date(l.data_disputa), texto: new Date(l.data_disputa).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }; });
-      (rc.data || []).forEach((c: Livre) => { if (c.data_sessao) mapa[c.id] = { quando: new Date(String(c.data_sessao).slice(0, 10) + 'T00:00:00'), texto: diaBR(c.data_sessao) + (c.hora_sessao ? ' ' + c.hora_sessao : '') }; });
+      const mapa: Record<string, { quando: Date; texto: string }> = {};
+      (rl.data || []).forEach((l: { id: string | null; data_disputa: string | null }) => { if (l.id && l.data_disputa) mapa[l.id] = { quando: new Date(l.data_disputa), texto: new Date(l.data_disputa).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) }; });
+      (rc.data || []).forEach((c: { id: string | null; data_sessao: string | null; hora_sessao: string | null }) => { if (c.id && c.data_sessao) mapa[c.id] = { quando: new Date(String(c.data_sessao).slice(0, 10) + 'T00:00:00'), texto: diaBR(c.data_sessao) + (c.hora_sessao ? ' ' + c.hora_sessao : '') }; });
       setDisputas(mapa);
     }
     // carrega anexos para cada solicitação
     if (items.length) {
-      const ids = [...new Set(items.map((i:Livre) => i.analise_solicitacoes?.id).filter(Boolean))];
-      const { data: anx } = await supabase.from('analise_anexos').select('*').in('solicitacao_id', ids);
-      const grouped: Record<string,Livre[]> = {};
-      (anx || []).forEach((a:Livre) => {
+      const ids = [...new Set(items.flatMap(i => i.analise_solicitacoes?.id || []))];
+      const { data: anx, error: erroAnx } = await supabase.from('analise_anexos').select('*').in('solicitacao_id', ids);
+      setErroAnexos(!!erroAnx);
+      if (erroAnx) return;
+      const grouped: Record<string,AnexoDaAnalise[]> = {};
+      (anx || []).forEach(a => {
+        if (!a.solicitacao_id) return;
         if (!grouped[a.solicitacao_id]) grouped[a.solicitacao_id] = [];
         grouped[a.solicitacao_id].push(a);
       });
@@ -697,7 +658,7 @@ export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { s
   // O intervalo continua como rede de segurança se a conexão cair.
   useEffect(() => {
     load();
-    const t = intervaloVisivel(()=>load(true), 180000); // 12/11/2026: era 60 s; o tempo real já atualiza na hora
+    const t = intervaloVisivel(() => load(true), 180000); // 12/11/2026: era 60 s; o tempo real já atualiza na hora
     const ch = supabase.channel(`analise-widget-${setor}-${Math.random().toString(36).slice(2)}`)
       .on('postgres_changes', { event:'*', schema:'public', table:'analise_setores' }, () => load(true))
       .on('postgres_changes', { event:'*', schema:'public', table:'analise_solicitacoes' }, () => load(true))
@@ -705,7 +666,7 @@ export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { s
     return () => { clearInterval(t); supabase.removeChannel(ch); };
   }, [load]);
 
-  const marcarAnalisado = async (item: Livre) => {
+  const marcarAnalisado = async (item: PendenciaDoSetor) => {
     setAprovando(item.id);
     const nota = notas[item.id] || item.notas || null;
     const sol = item.analise_solicitacoes;
@@ -735,8 +696,9 @@ export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { s
       if (erroReg) falhas.push(`${file.name}: o arquivo subiu, mas não foi registrado na análise (${erroReg.message})`);
     }
     // reload anexos após enviar todos
-    const { data: anx } = await supabase.from('analise_anexos').select('*').eq('solicitacao_id', solicitacaoId);
-    setAnexos(prev => ({ ...prev, [solicitacaoId]: anx || [] }));
+    const { data: anx, error: erroAnx } = await supabase.from('analise_anexos').select('*').eq('solicitacao_id', solicitacaoId);
+    setErroAnexos(!!erroAnx);
+    if (!erroAnx) setAnexos(prev => ({ ...prev, [solicitacaoId]: anx || [] }));
     setUploadando(null);
     if (falhas.length) alert('Não foi possível anexar estes arquivos:\n\n' + falhas.join('\n'));
   };
@@ -744,7 +706,7 @@ export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { s
   // Lista na ordem escolhida (só Telecom; nos outros setores segue a ordem de sempre)
   const lista = (() => {
     if (setor !== 'Telecom' || ordem === 'padrao') return analises;
-    const quando = (i: Livre) => disputas[i.analise_solicitacoes?.origem_id]?.quando?.getTime();
+    const quando = (i: PendenciaDoSetor) => disputas[i.analise_solicitacoes?.origem_id || '']?.quando.getTime();
     return [...analises].sort((a, b) => {
       const ta = quando(a), tb = quando(b);
       if (ta == null && tb == null) return 0;
@@ -755,39 +717,23 @@ export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { s
   })();
 
   return (
-    <div className="acn-ana-widget" data-setor={setor}>
-      {/* Header */}
-      <div className="acn-ana-w-cab" onClick={()=>setCollapsed(c=>!c)}>
-        <div className="acn-ana-w-esq">
-          <span className="acn-ana-w-tit"><Icone path={mdiMagnify} size={15} /> Análise de Licitações / CRM</span>
-          {analises.length > 0 && !collapsed && (
-            <span className="acn-ana-w-pill">
-              {analises.length} pendente{analises.length>1?'s':''}
-            </span>
-          )}
-          {analises.length > 0 && collapsed && (
-            <span className="acn-ana-w-pill amarelo">
-              <Icone path={mdiTimerSand} size={11} /> {analises.length}
-            </span>
-          )}
-        </div>
-        <Botao variante="discreto" pequeno icone={collapsed ? mdiChevronRight : mdiChevronDown} aria-expanded={!collapsed}
-          onClick={e=>{e.stopPropagation();setCollapsed(c=>!c);}} />
+    <div className="acn-vn acn-van-quadro" data-setor={setor}>
+      <div className="acn-van-quadro-cab" onClick={() => setCollapsed(c => !c)}>
+        <h2>Análise de Licitações / CRM</h2>
+        {analises.length > 0 && <SeloVn tom="atencao" icone={mdiTimerSand}>{analises.length} pendente{analises.length>1?'s':''}</SeloVn>}
+        <Botao variante="discreto" pequeno icone={collapsed ? mdiChevronDown : mdiChevronUp} aria-expanded={!collapsed} title={collapsed ? 'Abrir o quadro' : 'Recolher o quadro'} aria-label={collapsed ? 'Abrir o quadro' : 'Recolher o quadro'}
+          onClick={e => { e.stopPropagation(); setCollapsed(c => !c); }} />
       </div>
 
       {!collapsed && (
-        <div className="acn-ana-w-corpo">
-          {loading ? (
-            <div className="acn-ana-w-vazio">Carregando análises...</div>
-          ) : analises.length === 0 ? (
-            <div className="acn-ana-w-vazio centro">
-              Nenhuma análise pendente para {SETOR_LABEL[setor]||setor}.
-            </div>
-          ) : (
-            <div className="acn-ana-w-lista">
+        <div className="acn-van-quadro-corpo">
+          {erro && !loading && <FaixaVn tom="ruim" titulo="Não foi possível ler as análises" acao={<Botao pequeno onClick={() => load()}>Tentar de novo</Botao>}>A lista pode estar incompleta. ({erro})</FaixaVn>}
+          {loading ? <div className="acn-empty">Carregando análises...</div>
+            : analises.length === 0 ? (erro ? null : <div className="acn-empty">Nenhuma análise pendente para {SETOR_LABEL[setor]||setor}.</div>)
+            : <>
               {setor === 'Telecom' && analises.length > 1 && (
-                <div className="acn-ana-ordenar">
-                  <label htmlFor="analise-ordem" className="acn-forte">Ordenar por</label>
+                <div className="acn-van-ordenar">
+                  <label htmlFor="analise-ordem">Ordenar por</label>
                   <select id="analise-ordem" value={ordem} className="acn-input"
                     onChange={e => { setOrdem(e.target.value); try { localStorage.setItem('acn-analise-ordem', e.target.value); } catch {} }}>
                     <option value="padrao">Padrão</option>
@@ -803,81 +749,55 @@ export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { s
                 const isLicit = sol?.origem === 'licitacao';
                 const anx = (solId && anexos[solId]) || [];
                 const abre = !!(onAbrirOrigem && sol?.origem_id);
+                const abrirProcesso = (e: React.MouseEvent) => { e.stopPropagation(); if (sol?.origem_id) onAbrirOrigem?.(sol.origem, sol.origem_id); };
+                const nome = <><SeloVn icone={isLicit ? mdiGavel : mdiHandshakeOutline}>{isLicit ? 'Licitação' : 'CRM'}</SeloVn>{sol?.origem_numero && <span className="acn-van-numero">{sol.origem_numero}</span>}{sol?.origem_titulo || '—'}</>;
+                const disputa = setor === 'Telecom' && sol ? disputas[sol.origem_id] : undefined;
+                const enviando = uploadando === solId;
 
                 return (
-                  <div key={item.id} className="acn-ana-item">
-                    {/* Card header */}
-                    <div className="acn-ana-item-cab">
-                      <div className="acn-ana-item-esq" onClick={()=>setExpandido(isExp ? null : item.id)}>
-                        <span
-                          onClick={e => { e.stopPropagation(); onAbrirOrigem && sol?.origem_id && onAbrirOrigem(sol.origem, sol.origem_id); }}
-                          className={'acn-ana-tag ' + (isLicit ? 'licit' : 'crm') + (abre ? ' link' : '')}>
-                          <Icone path={isLicit ? mdiGavel : mdiHandshakeOutline} size={12} /> {isLicit ? 'Licitação' : 'CRM'}
-                        </span>
-                        {/* Título clicável abre o processo correspondente */}
-                        <span
-                          onClick={e => { e.stopPropagation(); onAbrirOrigem && sol?.origem_id && onAbrirOrigem(sol.origem, sol.origem_id); }}
-                          className={'acn-ana-titulo' + (abre ? ' link' : '')}>
-                          {sol?.origem_numero && <span className="acn-ana-numero">{sol.origem_numero}</span>}
-                          {sol?.origem_titulo || '—'}
-                        </span>
-                      </div>
-                      <div className="acn-ana-item-dir">
-                        {setor === 'Telecom' && disputas[sol?.origem_id] && (
-                          <span className="acn-ana-disputa" title="Data de disputa do processo"><Icone path={mdiCalendarClockOutline} size={12} /> Disputa {disputas[sol.origem_id].texto}</span>
-                        )}
-                        <span className="acn-ajuda">
-                          {sol?.criado_em ? new Date(sol.criado_em).toLocaleDateString('pt-BR') : ''}
-                        </span>
-                        {abre && (
-                          <Botao pequeno icone={mdiLinkVariant} onClick={e => { e.stopPropagation(); onAbrirOrigem(sol.origem, sol.origem_id); }}>
-                            Abrir
-                          </Botao>
-                        )}
-                        <span className="acn-ana-seta" onClick={()=>setExpandido(isExp ? null : item.id)}><Icone path={isExp ? mdiChevronUp : mdiChevronDown} size={14} /></span>
+                  <div key={item.id} className="acn-van-item">
+                    <div className="acn-van-item-cab" onClick={() => setExpandido(isExp ? null : item.id)}>
+                      {/* a etiqueta e o título abrem o processo de origem */}
+                      {abre ? <button type="button" className="acn-van-titulo" title="Abrir o processo" onClick={abrirProcesso}>{nome}</button> : <b className="acn-van-titulo">{nome}</b>}
+                      <div className="acn-van-item-dir">
+                        {disputa && <span title="Data de disputa do processo"><Icone path={mdiCalendarClockOutline} size={15} />Disputa {disputa.texto}</span>}
+                        {sol?.criado_em && <small title="Dia do pedido">{new Date(sol.criado_em).toLocaleDateString('pt-BR')}</small>}
+                        {abre && <Botao pequeno icone={mdiLinkVariant} onClick={abrirProcesso}>Abrir</Botao>}
+                        <Botao variante="discreto" pequeno icone={isExp ? mdiChevronUp : mdiChevronDown} aria-expanded={isExp} aria-label={isExp ? 'Recolher a análise' : 'Fazer a análise'} title={isExp ? 'Recolher a análise' : 'Fazer a análise'}
+                          onClick={e => { e.stopPropagation(); setExpandido(isExp ? null : item.id); }} />
                       </div>
                     </div>
 
-                    {/* Card body */}
                     {isExp && (
-                      <div className="acn-ana-item-corpo">
-
-                        {/* ── ARQUIVOS COMUNS ── */}
-                        <div className="acn-ana-bloco">
-                          <div className="acn-ana-bloco-tit"><Icone path={mdiPaperclip} size={13} /> Arquivos (comuns a todos os setores)</div>
+                      <div className="acn-van-item-corpo">
+                        <section className="acn-van-bloco">
+                          <h3>Arquivos (comuns a todos os setores)</h3>
                           <GrupoDeArquivos zip="Arquivos da analise">
-                          <div className="acn-ana-arqs">
-                            {anx.length === 0 && (
-                              <span className="acn-ajuda">Nenhum arquivo ainda.</span>
-                            )}
-                            {anx.map((a:Livre) => (
-                              <LinkDeArquivo nome={a.nome} key={a.id} valor={a.url} className="acn-ana-arq">
-                                <Icone path={mdiFileDocumentOutline} size={13} /> {a.nome}
-                                {a.criado_por && <span className="acn-ana-arq-por">· {a.criado_por}</span>}
-                              </LinkDeArquivo>
-                            ))}
-                          </div>
+                            <div className="acn-van-arqs">
+                              {(erroAnexos || anx.length === 0) && <span className={'acn-ajuda' + (erroAnexos ? ' acn-txt-erro' : '')}>{erroAnexos ? 'Não foi possível ler os arquivos.' : 'Nenhum arquivo ainda.'}</span>}
+                              {anx.map(a => (
+                                <LinkDeArquivo nome={a.nome} key={a.id} valor={a.url} className="acn-van-arq">
+                                  <Icone path={mdiFileDocumentOutline} size={15} />{a.nome}{a.criado_por && <small> · {a.criado_por}</small>}
+                                </LinkDeArquivo>
+                              ))}
+                            </div>
                           </GrupoDeArquivos>
-                          <label className={'acn-ana-upload' + (uploadando===solId ? ' ocupado' : '')}>
-                            {uploadando===solId ? 'Enviando...' : '+ Adicionar arquivo'}
-                            <input type="file" hidden multiple disabled={uploadando===solId}
+                          <label className="acn-b acn-b-secundario acn-b-p acn-van-anexar" aria-disabled={enviando}>
+                            <Icone path={mdiPaperclip} size={15} />{enviando ? 'Enviando...' : 'Adicionar arquivo'}
+                            <input type="file" multiple disabled={enviando}
                               onChange={e => { if (e.target.files?.length && solId) uploadAnexo(solId, e.target.files); e.target.value=''; }} />
                           </label>
-                        </div>
+                        </section>
 
-                        {/* ── NOTAS ── */}
-                        <div className="acn-ana-bloco">
-                          <div className="acn-ana-bloco-tit"><Icone path={mdiNoteTextOutline} size={13} /> Notas / Observações</div>
-                          <textarea className="acn-input"
+                        <section className="acn-van-bloco">
+                          <h3>Notas / Observações</h3>
+                          <textarea className="acn-input" rows={3} aria-label="Notas da análise"
                             value={notas[item.id] ?? (item.notas || '')}
                             onChange={e => setNotas(n => ({ ...n, [item.id]: e.target.value }))}
-                            placeholder="Adicione observações da sua análise..."
-                            rows={3} />
-                        </div>
+                            placeholder="Adicione observações da sua análise..." />
+                        </section>
 
-                        {/* ── BOTÃO ANALISADO ── */}
-                        <Botao variante="primario" className="acn-ana-marcar" icone={aprovando===item.id ? mdiTimerSand : mdiCheckCircleOutline}
-                          onClick={() => marcarAnalisado(item)} disabled={aprovando===item.id}>
+                        <Botao variante="primario" icone={aprovando===item.id ? mdiTimerSand : mdiCheckCircleOutline} onClick={() => marcarAnalisado(item)} disabled={aprovando===item.id}>
                           {aprovando===item.id ? 'Salvando...' : 'Marcar como Analisado'}
                         </Botao>
                       </div>
@@ -885,8 +805,7 @@ export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { s
                   </div>
                 );
               })}
-            </div>
-          )}
+            </>}
         </div>
       )}
     </div>

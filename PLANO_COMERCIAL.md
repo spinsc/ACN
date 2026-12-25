@@ -183,6 +183,16 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 - **3.4** A pausa avisa o Compras quando há pedido aberto. [P]
 - **3.5** **Medir depois de 30 dias** se as devoluções pedidas pelo Comercial (7 de 18) caem; só então decidir se vale um botão "puxar a OP de volta". [P]
 
+**Onda 3, como ficou (construída em 24/12/2026 e testada com dado inventado; banco aplicado e tela publicada em 25/12/2026, com o OK do Matheus):**
+
+- **3.1** Editar a OP, os itens vendidos (janela da OP) e o lote: quem não é gerente não grava o que está travado depois do kit (D21) e ganha a faixa vermelha com **"Pedir mudança"** (vai a quem está com a OP e ao PCP, fica no histórico). O gerente escreve o motivo (D22). Toda mudança de venda de OP que já saiu do Comercial grava "de → para" e avisa o setor que está com ela (e o PCP se a lista já saiu; Fiscal se a nota está pendente). O fluxo trocado por ali obedece à troca de fluxo (sem remessa nem parte embalada).
+- **3.2** "Perdido" e "Desistência" (CRM e Vendas do Telecom) com OP viva mostram as OPs e exigem motivo; viram **pedido ao gerente**, que pausa a OP quando ela ainda pode ser pausada (D23). Faixa vermelha no Comercial para o gerente, que confirma (mostra o que sai sozinho e o que fica) ou não aceita. Quem cancela é o banco (`supabase/sql/comercial_cancelamento.sql`). O pedido é feito antes de o card sair do funil (se o banco recusar, nada muda); o card que volta retira o pedido; com o pedido pendente a OP não anda nos setores nem vai ao Fiscal. "Faturado" do card passou a ignorar OP cancelada.
+- **3.3** O frete ainda em cotação acompanha o endereço corrigido; o frete já cotado mostra a faixa "endereço mudou" e a Logística é avisada. Quem pediu o endereço ou o CPF/CNPJ recebe "Corrigido".
+- **3.4** A pausa, a retomada e o cancelamento avisam o Compras quando a OP tem pedido aberto.
+- **3.5** Medir 30 dias depois da publicação.
+- **Revisão independente (24/12), corrigida antes de publicar:** no lote, o endereço de uma unidade podia ir para o frete de outra; frete de entrada era tratado como de entrega; resposta atrasada podia pedir o cancelamento das OPs do card errado; o card saía do funil antes do pedido; o veículo trocado pela janela do lote não tinha trava; o gerente mudava o lote sem motivo quando só as outras unidades tinham kit; a OP com pedido pendente podia ser faturada; carga retirada no FOB não barrava o cancelamento.
+- **A confirmar com o Matheus:** quando o gerente não aceita o cancelamento, o card continua em Perdido e o aviso pede para reativá-lo; a Vendas do Telecom só pede o cancelamento das OPs dos cards dela.
+
 ### Onda 4 — Prazo prometido (decisão D4)
 - **4.1** **Data prometida** gravada ao fechar a venda (uma data, ou "N dias depois da chegada do carro"), mudada só com motivo e com histórico; a previsão da fábrica segue ao lado; **vermelho quando a previsão passa da prometida**. Opcional por enquanto (respeita a D9 do PCP; ver D6 na seção 7). Nada é preenchido no passado. Banco: coluna nova e ensaio de custo. Vizinho: PCP, Calendário, Dossiê. [M/G]
 - **4.2** Lista e card mostram prometida × previsão e "carro chega/chegou"; "carros chegaram" marcando várias unidades de uma vez. [P/M]
@@ -253,6 +263,10 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 | D18 | O aviso "pronta para liberar" sai **no primeiro pronto** e não se repete enquanto a venda está pendente | 2.2 |
 | D19 | **O vendedor vê as vendas dele**; gerente e Admin veem todas | 2.2 |
 | D20 | Na publicação, **só o que for novo** é avisado (as já paradas aparecem na contagem, sem lote de avisos) | 2.2 |
+| D21 | Depois do kit, **trava só o que refaz**: itens, veículo e modelo, fluxo, quantidade, tipo de projeto e CIF/FOB. Chassi, placa, datas, cliente, CPF/CNPJ, endereço e observações seguem livres | 3.1 |
+| D22 | **Gerente e Admin mudam mesmo assim**, com motivo escrito; quem está com a OP e o PCP são avisados e o histórico guarda o antes e o depois | 3.1 |
+| D23 | Na desistência, **o card vai a Perdido e a OP fica pausada** com o selo "OP a cancelar"; o gerente confirma ou devolve | 3.2 |
+| D24 | Cancelar só é barrado **por nota emitida ou carga que já saiu**; compra recebida e material baixado só são avisados | 3.2 |
 
 **Ressalva:** os detalhes abaixo não foram perguntados e são propostas minhas a confirmar: "kit fechado" é o mesmo ponto da troca de fluxo (Almoxarifado fecha o kit; na venda de envio, a embalagem); o que o cancelamento desliga; a data prometida poder ser data ou "dias após o carro chegar"; o selo "Sem OP".
 

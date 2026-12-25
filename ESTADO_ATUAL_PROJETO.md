@@ -1,11 +1,15 @@
 # ESTADO ATUAL DO PROJETO — ACN Sinal Verde
 
-> **Passagem de turno da última sessão. Atualizado em 24/12/2026.** Reescrito ao fim de cada sessão pela skill `encerrar-sessao`, sempre nestas 4 seções. É uma **foto da data acima**: se ela estiver velha, confira com `git log` e `git status`. Se este arquivo e o `CLAUDE.md` se contradisserem, **vale o `CLAUDE.md`**. O texto antigo (até 26/11/2026, com trechos hoje falsos) está arquivado em `PLANOS CONCLUIDOS/ESTADO_ATUAL_PROJETO_ate_20261126.md`.
+> **Passagem de turno da última sessão. Atualizado em 25/12/2026.** Reescrito ao fim de cada sessão pela skill `encerrar-sessao`, sempre nestas 4 seções. É uma **foto da data acima**: se ela estiver velha, confira com `git log` e `git status`. Se este arquivo e o `CLAUDE.md` se contradisserem, **vale o `CLAUDE.md`**. O texto antigo (até 26/11/2026, com trechos hoje falsos) está arquivado em `PLANOS CONCLUIDOS/ESTADO_ATUAL_PROJETO_ate_20261126.md`.
 > Antes de começar: `MAPA_SISTEMA.md` (onde está cada assunto) e `ARMADILHAS_E_SOLUCOES.md` (erros que já custaram tempo).
 
 ## 1. Concluído (com hash do commit)
 
 **Nota de serviço vira conta a pagar (P5 das contas a pagar, 24/12/2026): NO AR.** Tela publicada em 24/12 (`c9e6f2b8`, Deploy e Verificação verdes, conferida no site) e **banco aplicado em 25/12** (o Matheus rodou pelo terminal). Decisões dele: a conta nasce sozinha ao guardar a nota, pelo valor líquido e com o retido escrito; prestador já pago por outro caminho segura a nota na visão "Notas de serviço" para ele ligar. Conferido depois: regra de acesso, nenhuma função aberta à chave pública, leitura de Admin com os 263 títulos em 0,17 s, custo das telas igual ao de antes. Testes: ensaio do banco 26 de 26 (desfeito), regras 996, tela 31 de 31 e 232 de 232, 13 de 13 defeitos plantados. **Ninguém usou com nota real** (não há nenhuma guardada). **Não ensaiado:** o roteiro de desfazer e o estorno de um título de nota de serviço.
+
+**Comercial, Onda 3, mudar e desistir (25/12/2026): publicada com o OK do Matheus pelo push que leva este commit** (`40246f89`, `7b7661ec`; conferir com `gh run list`). Depois do kit o vendedor pede a mudança (o gerente muda com motivo); mudança de venda avisa quem está com a OP; frete em cotação acompanha o endereço; perder ou desistir de card com OP viva vira pedido de cancelamento ao gerente; a pausa avisa o Compras. **O banco já está aplicado.** Ensaio no banco 18 de 18 (tudo desfeito); 1.003 testes de regra, 87 de 87 defeitos plantados, tela 32 de 32 na cena nova e as vizinhas certas, tudo com dado inventado e gravação bloqueada; revisão independente achou 12 falhas, corrigidas. **Ninguém usou com dado real.**
+
+**Plano de UX e fluxo ENCERRADO (24/12/2026): publicado com o OK do Matheus pelo push que leva este commit** (`08c457c1` e `5965e0e4`; conferir com `gh run list`). Plataforma desativada não some mais da formação ao salvar; modo vendedor da Formação retirado (estava desligado); o selo do frete na OP abre o pedido na Logística, que ganhou endereço; botão Histórico na estrutura de instalação; hora extra das demandas por pessoa em Relatórios › Dem. Avulsas; aviso quando o histórico de uma alteração não grava. Testes: 1.025 de regra (já junto da P5), 43 de 43 defeitos, tela 46 de 46; revisão independente feita, com o que ela achou corrigido no commit seguinte. **Ninguém usou com dado real.** O plano está em `PLANOS CONCLUIDOS/`, seção "Encerramento", com a lista do que depende de pessoas.
 
 **Comercial, Onda 2 (24/12/2026): o código foi publicado com o OK do Matheus pelo push que leva este commit** (`e86b08dc`; conferir com `gh run list`). **O gatilho dos avisos foi aplicado em 24/12** (com o OK dele), então a Onda 2 está completa no ar. No "Liberar Fiscal" o cliente sai do cadastro e pode valer para todas as OPs da venda; o Comercial e o Início mostram as vendas esperando a liberação; o vendedor é avisado quando a venda fica pronta e quando a nota sai. O ensaio da versão final do gatilho passou **16 de 16** (lote de 90 OPs: 147 ms entrando na etapa, 388 ms saindo; tudo desfeito); aplicado depois, na segunda confirmação (a primeira venceu sem clique). Testes: 954 de regra, 66 de 66 defeitos plantados, 40 conferências de tela na cena nova e 38, 39, 39 e 17 nas vizinhas, tudo com dado inventado e gravação bloqueada.
 
@@ -38,6 +42,8 @@ Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verd
 **Publicado em 23/12** (detalhe nas mensagens dos commits e nos planos): PCP 4.4, 4.5, 5.5, D12, 0.6, 6.4 e Onda 7; Almoxarifado 5.13, a compra recebida entra no saldo (`6ed19476`, `77360ed2`); revisão de segurança e de gravação (`a13b73c8`, `928deb49`); abertura mais leve (`ac8e90f0`).
 
 ## 2. Em aberto / Pendências
+
+**Comercial, Onda 3, do Matheus:** testar no site com uma OP de teste (perder um card com OP viva, ver o pedido esperando o gerente no Comercial, confirmar ou negar; como vendedor, tentar mudar itens depois do kit). **Não testados em tela:** a perda pelas Vendas do Telecom, a trava do veículo na janela do lote, "Não cancelar" e o pedido retirado ao reativar o card. Pergunta em aberto: se o gerente nega o cancelamento, o card continua em Perdido e o aviso pede para reativar.
 
 **Construído em 24/12 à tarde e publicado com o OK do Matheus pelo push que leva este commit** (`7d909be1`, `dfe55a15`; conferir com `gh run list`). **Ninguém usou com dado real.**
 
@@ -94,11 +100,11 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 - **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; faltam 5.8, 5.9, 5.12 e 6.3, 6.5, 6.6 (condicionais); o 6.7 tem nove partes feitas.
 - **Uma sessão por vez no `PCPTab`, `OpPendencias*`, `ConfigurarOp`, `OpItens` e `AlmoxarifadoTab`** (há outra sessão no Almoxarifado, worktree `almox-onda2d`).
-- **UX** (`PLANO_UX_FLUXO_TRABALHO.md`): continua pelo `/ux-fluxo`, de madrugada. `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito**.
+- **UX: plano encerrado em 24/12** (`PLANOS CONCLUIDOS/PLANO_UX_FLUXO_TRABALHO.md`, seção "Encerramento"). A aparência é do `/visual-novo`; separar o banco por aba virou o `PLANO_SEGURANCA_BANCO.md`, que só começa com decisão do Matheus. `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito**.
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-**Comercial, Onda 2:** publicada e com o gatilho no banco; nada a fazer no código. Ondas 3 a 8 só com pedido.
+**Comercial: Onda 4 (data prometida ao cliente), pedida pelo Matheus em 25/12.** Começa pela entrevista (regra 9 do `CLAUDE.md`; decisão D4 já tomada, D6 aberta); nada é construído antes das respostas. Ondas 5 a 8 só com pedido.
 
 **Antes de tudo, visual:** esperar o retorno do Matheus olhando o site. Se apontar uma tela, mexer nela (estilos em `src/design.css`; cores por setor em `src/DashboardTab.tsx`, `COR_DA_TELA`) e atualizar o manual do setor no mesmo commit.
 0000. **Emissor: funções no ar (24/12), rotina sem agendar.** Falta o Matheus: conta no emissor, certificado no painel dele, segredos no Supabase (URLs terminando em `/v2`), ligar recebimento e ciência; depois agendar (`cron.schedule` comentado nos `_rotina.sql`). CT-e e NFS-e recebidas construídas e aplicadas no banco (seção 2).
@@ -114,6 +120,8 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 ## 4. Alertas de banco / deploy
 
 - **25/12, P5: `financeiro_titulos_nfse` APLICADA** (tabela `financeiro_notas_servico`, funções `financeiro_nfse_*` e remendos em quatro funções das contas a pagar; nenhum dado mexido). Foi aplicada por `supabase db query --remote -f` pelo Matheus (a janela do `apply_migration` venceu três vezes), então **não aparece na lista de migrações do Supabase**. Desfazer: `supabase/sql/financeiro_titulos_nfse_reverter.sql` (recusa se já houver título ou decisão).
+- **Banco (24/12, 19h25): onda 4e APLICADA** (`etapa17_onda4e_avisos_e_plataformas`): `plataformas_licitacao` só o Admin grava; `avisos_sistema` segue no banco a regra da tela (`podePublicarAviso`, `podeMexerNoAviso`: mudou um lado, mudar o outro). Conferida com 130 conferências, 0 falha. Desfazer: `supabase/sql/etapa17_onda4e_avisos_e_plataformas_reverter.sql`.
+- **Banco (25/12, Comercial Onda 3): migração `comercial_cancelamento` APLICADA antes do push** (três colunas nulas em `oples`, nove funções e o gatilho `oples_cancel_pendente_nao_fatura`; nenhuma OP mexida; corpos conferidos com o repositório). Desfazer: voltar o código e **só então** `supabase/sql/comercial_cancelamento_reverter.sql`.
 - **24/12: aplicadas `financeiro_carga_focco` e `financeiro_aviso_diario`** (só estruturas e funções novas; `calendario_alvos` por remendo de texto). **Aplicado também `emissor_recebidas_cte_nfse`** (CT-e/NFS-e: 4 colunas, 2 funções só do servidor, 6 funções remendadas, 2 políticas). Os ensaios gastaram números de TP e TR (os próximos saltam).
 - **Comercial, Onda 2:** migração `comercial_avisos_de_venda` **APLICADA em 24/12** (duas funções sem acesso de fora e o gatilho `oples_avisar_venda` em `oples`; conferido: corpo igual ao do repositório, nenhum aviso nem OP de teste criados, sem timeout). Desfazer: `supabase/sql/comercial_avisos_de_venda_reverter.sql`. Os tipos do banco não mudam com ela.
 - **Banco (24/12, fluxo de caixa): migrações `financeiro_fluxo_r4` e `financeiro_fluxo_r4_nota_de_ata` APLICADAS antes do push do código** (24/12): duas tabelas novas vazias (`financeiro_fluxo_saldos` e `financeiro_fluxo_config`, uma linha com o prazo de 30 dias) e as funções `financeiro_fluxo_ler`/`_gravar`; nada de dado existente mexido; saúde do banco normal depois. Desfazer: `supabase/sql/financeiro_fluxo_r4_reverter.sql` (para se houver saldo informado).
