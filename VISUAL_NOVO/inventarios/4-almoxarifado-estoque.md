@@ -1,11 +1,11 @@
 # Inventário: etapa 4, Almoxarifado, fatia 3: o Estoque
 
-Feito sobre `origin/main` f996c6c2: as linhas da terceira coluna são as daquele commit.
+Feito sobre `origin/main` f996c6c2: as linhas da terceira coluna são as daquele commit; as do destino, as de ad3a2c94 (em Estoque.tsx podem ter andado poucas linhas depois da revisão).
 
 **Fatias:** (1) a fila e (2) as janelas do kit e da embalagem, no ar; (3) esta: a aba Estoque inteira. Com ela a etapa 4 fica completa.
 **Só desta tela:** Estoque.tsx (painel, retirada, categorias, contagem, mínimo e ideal), CargaDeSaldoTela, ListaDeContagemTela, ReservasAbertasTela, RetiradasPorSetorTela, ReposicaoDeEstoqueTela; novos: EstoqueLista.ts (regras puras) e visual-novo-estoque.css.
 **Aparece em mais de uma tela:** EstoqueComparadoTela (também Compras › Estoque comparado: lá segue a tabela no visual antigo até a etapa 10, sem mudança); CamposEstoqueItem, CamposEstruturaChicote e SeloEstoque (Cadastro de itens, etapa 19: não mexidos); CelulaDoLocal e ModalContagem (a contagem também se abre de dentro do kit).
-**Consultas, gravações e permissões:** as mesmas, sem nenhuma nova. A visão escolhida fica no navegador (acn_estoque_visao) e no endereço (?visao=).
+**Consultas, gravações e permissões:** as mesmas, sem nenhuma nova (ehVisaoDoEstoque, que a trava aponta, só confere o nome da visão no endereço). A visão escolhida fica no navegador (acn_estoque_visao) e no endereço (?visao=).
 
 **O que não está nas tabelas abaixo e continua:** número de itens (chip Todos) e quantos precisam de reposição (chip, no lugar do selo; agora também filtra); explicação do controle opt-in (detalhe vazio e Tabela); grupos por categoria com quantos precisam de reposição; corte em 300 linhas (a busca, os chips e o Conferir mínimos seguem valendo para todos); peça em dois estados; reservado e disponível; leituras recusadas em vermelho com Tentar de novo; Enter grava e Esc desiste no endereço; Enter cria e renomeia categoria; clicar fora fecha as janelas perguntando quando algo foi digitado.
 
