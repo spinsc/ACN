@@ -237,7 +237,7 @@ export default function OplAcompModal({
                   <div data-edicao-nota>
                     <MencaoTextarea value={textoEdit} onChange={setTextoEdit} rows={3} placeholder="Texto da nota" />
                     <div className="acn-aco-dupla">
-                      <Botao pequeno variante="primario" disabled={!textoEdit.trim() || ocupado} onClick={() => salvarEdicao(item)}>{ocupado ? 'Salvando…' : 'Salvar'}</Botao>
+                      <Botao data-acn-salvar="" pequeno variante="primario" disabled={!textoEdit.trim() || ocupado} onClick={() => salvarEdicao(item)}>{ocupado ? 'Salvando…' : 'Salvar'}</Botao>
                       <Botao pequeno disabled={ocupado} onClick={() => { setEditandoId(null); setTextoEdit(''); }}>Cancelar</Botao>
                     </div>
                   </div>

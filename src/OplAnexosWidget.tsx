@@ -1,4 +1,5 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
+import { createPortal } from 'react-dom';
 import { bancoOp as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
 import { LinkDeArquivo, GrupoDeArquivos, BotaoBaixarArquivo } from './ArquivoPrivadoTela';   // 26/11/2026 (plano do bucket privado, B2)
@@ -188,7 +189,8 @@ export function ModalAnexos({ opl, setor, currentUser, tipo: tipoFixo, onClose }
                   <LinkDeArquivo semBaixar valor={a.url} className="acn-anx-titulo">{a.nome}</LinkDeArquivo>
                   <small>{a.setor} · {a.criado_por} · {fmtDT(a.criado_em)}</small>
                 </div>
-                <div className="acn-anx-fazer">
+                {/* tirar grava na hora: o clicar fora não pergunta por causa dele */}
+                <div className="acn-anx-fazer" data-acn-imediato="">
                   <LinkDeArquivo semBaixar valor={a.url} className="acn-b acn-b-secundario acn-b-p">Abrir</LinkDeArquivo>
                   <BotaoBaixarArquivo valor={a.url} nome={a.nome} texto="Baixar" />
                   <Botao variante="perigo-sec" pequeno icone={mdiClose} aria-label="Remover arquivo" onClick={() => excluir(a.id)} />
@@ -290,15 +292,15 @@ export default function OplAnexosWidget({ opl, setor, currentUser, tipoFixo = nu
         </Botao>
       </div>
 
-      {modal && (
+      {/* direto na página: dentro da coluna "Ações", que é fixa, as outras linhas da lista ficavam por cima da janela */}
+      {modal && createPortal(
         <ModalAnexos
           opl={opl}
           setor={setor}
           currentUser={currentUser}
           tipo={tipoFixo}
           onClose={() => { setModal(false); loadCount(); }}
-        />
-      )}
+        />, document.body)}
     </>
   );
 }

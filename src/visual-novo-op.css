@@ -409,7 +409,7 @@ html body .acn-vn .acn-anx-titulo:not(#acn) { font-size: 14px; font-weight: 700;
   html body .acn-vn .acn-anx-titulo:not(#acn) { display: inline-flex; align-items: center; min-height: 40px; }
 }
 @media (max-width: 639.98px) {
-  .acn-vn .acn-lfi-linha > .acn-b, .acn-anx-anexar { width: 100%; box-sizing: border-box; }
+  .acn-vn .acn-lfi-linha > .acn-b, .acn-anx-vn .acn-anx-anexar { width: 100%; box-sizing: border-box; }
   .acn-aco-quem > span:last-child { margin-left: 0; flex-basis: 100%; }
   html body .acn-vn .acn-jop-form > .acn-modal-rodape :is(.acn-b):not(#acn) { flex: 1 1 auto; white-space: normal; }
   .acn-oe-pe-motivo { flex-basis: 100%; }
