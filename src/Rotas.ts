@@ -228,7 +228,7 @@ export const ABAS_DAS_TELAS: Readonly<Record<string, QuadroDeAbas>> = {
   marketing: { padrao: 'opls', abas: ['opls', 'pedidos'] },
   telecom: { padrao: 'visao', abas: ['visao', 'vendas', 'separacao', 'instalacao', 'campo'], filhas: { vendas: { padrao: 'quadro', abas: ['quadro', 'lista', 'perdas'] } } },
   sac: { padrao: 'os', abas: ['os', 'chamados_nfc', 'garantia', 'cadastros'] },
-  compras: { padrao: 'pedidos', abas: ['pedidos', 'fornecedores', 'entrada', 'mercado_livre'] },   // 'entrada' e 'mercado_livre' são as mesmas peças do Fiscal e do Financeiro
+  compras: { padrao: 'pedidos', abas: ['pedidos', 'fornecedores', 'entrada', 'mercado_livre', 'estoque'] },   // 'entrada' e 'mercado_livre' são as mesmas peças do Fiscal e do Financeiro
   minhas_solicitacoes: { padrao: 'solicitacoes', abas: ['solicitacoes', 'devolvidas'] },
   // Logística (26/11/2026, depois da V4d): a aba de sempre é o Histórico / Novo Registro (`#/logistica`); as outras três ganham endereço.
   logistica: { padrao: 'historico', abas: ['recebimento', 'historico', 'relatorio', 'fretes'] },

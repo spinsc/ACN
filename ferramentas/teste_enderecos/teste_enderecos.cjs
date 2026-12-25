@@ -315,7 +315,7 @@ const instalarClipboardDeTeste = (page) => page.evaluateOnNewDocument(() => {
 // cada uma no endereço) vem do PRÓPRIO `Rotas.ts`, lido do código: se uma tela entra no quadro e não aqui, ou o rótulo mudou, o teste pega.
 let ROTAS = null;
 const FASE4 = [
-  { id: 'compras', menu: 'Compras', rotulos: { pedidos: 'Requisições', fornecedores: 'Fornecedores', entrada: 'Notas de entrada', mercado_livre: 'Mercado Livre' } },
+  { id: 'compras', menu: 'Compras', rotulos: { pedidos: 'Requisições', fornecedores: 'Fornecedores', entrada: 'Notas de entrada', mercado_livre: 'Mercado Livre', estoque: 'Estoque comparado' } },
   { id: 'minhas_solicitacoes', menu: 'Minhas solicitações', rotulos: { solicitacoes: 'Solicitações', devolvidas: 'Devolvidas' } },
   { id: 'licitacoes', menu: 'Licitações', rotulos: { processos: 'Processos', contratos_atas: 'Contratos e Atas', relatorio: 'Relatório', recentes: 'Últimas visualizadas' } },   // L1 (30/11/2026): Relatório e Últimas visualizadas eram botões; L2 (30/11/2026): a aba Contratos e Atas
   { id: 'sac', menu: 'SAC', rotulos: { os: 'Ordens de Serviço', chamados_nfc: 'Chamados NFC', garantia: 'Garantia', cadastros: 'Cadastros' } },
