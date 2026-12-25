@@ -193,7 +193,7 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
     };
   }, []);
   // 25/12/2026 (visual novo): os quatro quadros empilhados viraram partes; todas ficam montadas, então trocar de parte não perde o que está digitado
-  const [parte, setParte] = useState('item');
+  const [parte, setParte] = useState(veiculoInicial && !itemInicial ? 'regras' : 'item');   // o aviso "o PCP mudou a estrutura" traz só o veículo: abre nas regras dele
   const abrirItem = (id: string) => { setParte('item'); setItemId(id); setTimeout(() => document.getElementById('acn-cet-item')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); };
   useEffect(() => { recPerguntasOp(); recPerguntasTodas(); recUso(); }, []);
   // aberta pelo atalho da Engenharia (veículo já escolhido): o seletor só sabe o id, então o nome vem de uma leitura — é ele que aparece em "Regras de …" e na cópia de regras
@@ -228,7 +228,7 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
   };
 
   // 12e54 (09/10/2026): só aparência — o roxo-azulado dos títulos virou o tom do guia, os botões miúdos viraram os botões do guia (pequenos) e o recuo das
-  // perguntas filhas passou para [data-nivel] no design.css (antes era uma conta de margem escrita no JSX); o que cada botão grava não mudou
+  // perguntas filhas passou para [data-nivel] no estruturas.css (antes era uma conta de margem escrita no JSX); o que cada botão grava não mudou
   return (
     <div className="acn-vn acn-cet">
     {verHistorico && <EstruturaHistoricoTela veiculoId={veiculoId} veiculoNome={veiculo.nome} onClose={() => setVerHistorico(false)} />}
@@ -251,6 +251,9 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
       { id: 'regras', rotulo: 'Regras do veículo', contagem: veiculoId && !falhaRegras ? regras.length : null },
       { id: 'cobertura', rotulo: 'Cobertura e simulador' },
     ]} />
+    {/* a leitura que falhou numa parte escondida é dita aqui; dentro da própria parte, a mensagem de sempre */}
+    {falhaOp && parte !== 'op' && <Faixa tom="erro" acao={<Botao pequeno onClick={() => setParte('op')}>Ver</Botao>}>Não foi possível ler as perguntas da OP ({falhaOp}).</Faixa>}
+    {veiculoId && falhaCobertura && parte !== 'regras' && parte !== 'cobertura' && <Faixa tom="erro" acao={<Botao pequeno onClick={() => setParte('regras')}>Ver</Botao>}>Não foi possível ler as regras deste veículo ({falhaCobertura}).</Faixa>}
 
     <section className="acn-vn-cartao" hidden={parte !== 'op'} data-parte="op">
         {/* perguntas que não são de nenhum item: valem para a OP inteira (15/10/2026) */}
@@ -417,15 +420,19 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
   const [editando, setEditando] = useState<ItemE | null>(null);   // { id, ordem, nome } da regra que está sendo refeita
   const [ocupado, setOcupado] = useState(false);
   const refForm = useRef<HTMLDivElement>(null);
-  const irParaForm = () => setTimeout(() => refForm.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+  const irParaForm = () => setTimeout(() => refForm.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
 
   useEffect(() => { setEditando(null); setErroForm(''); }, [veiculo.id]);
   // "Criar regra" da cobertura: as respostas daquela combinação já entram como condições
   useEffect(() => {
     if (!pedidoDeRegra) return;
-    setEditando(null); setNome(''); setSaidas([]); setErroForm('');
-    setCondicoes(pedidoDeRegra.condicoes || []);
-    irParaForm();
+    void (async () => {
+      // 25/12/2026: a cobertura está em outra parte da tela, então o rascunho que se perderia não está à vista: pergunta antes
+      if ((nome.trim() || condicoes.length || saidas.length) && !await confirmar('Há uma regra começada no formulário. Jogar fora e começar a desta combinação?')) { irParaForm(); return; }
+      setEditando(null); setNome(''); setSaidas([]); setErroForm('');
+      setCondicoes(pedidoDeRegra.condicoes || []);
+      irParaForm();
+    })();
   }, [pedidoDeRegra?.sinal]);
 
   const dona = (p: ItemE) => (p.item_id ? (p.cadastro_itens?.nome || 'item') : 'da OP');

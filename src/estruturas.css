@@ -1,13 +1,13 @@
 /* Estrutura de instalação no visual novo (etapa 9, 25/12/2026): Engenharia › Estruturas e Admin › Estruturas. Só esta tela usa. */
 .acn-cet { display: flex; flex-direction: column; gap: 14px; }
 .acn-cet > section[hidden] { display: none; }
-.acn-cet .acn-vn-cartao > h3 { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .acn-cet .acn-ajuda { font-size: 13px; line-height: 1.5; max-width: 110ch; }
 .acn-cet .acn-label { display: flex; align-items: center; gap: 5px; margin: 0 0 5px; font-size: 13px; font-weight: 600; }
 .acn-cet-intro { margin-bottom: 12px; }
 .acn-cet-partes { align-self: flex-start; max-width: 100%; }
-html body .acn-cet h3.acn-cet-sec { margin: 0 0 6px; font-size: 16px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--acn-ink); }
-html body .acn-cet h3.acn-cet-sec.espaco { margin-top: 30px; }
+/* os títulos das partes ficam maiores que os de dentro e sem caixa alta (a regra geral do cartão usa !important) */
+html body .acn-vn.acn-cet .acn-vn-cartao > h3:not(#acn) { margin: 0 0 6px !important; font-size: 16px !important; letter-spacing: 0; text-transform: none; color: var(--acn-ink) !important; }
+html body .acn-vn.acn-cet .acn-vn-cartao > h3.espaco:not(#acn) { margin-top: 30px !important; }
 .acn-cet-sec, .acn-cet h4.acn-cet-sec { margin: 0 0 6px; font-size: 14px; font-weight: 700; color: var(--acn-ink); }
 .acn-cet .acn-cet-sec.espaco { margin-top: 18px; }
 .acn-cet .acn-vn-parte { margin-top: 22px; }
@@ -58,7 +58,7 @@ html body .acn-cet .acn-b.acn-cet-x { color: var(--acn-vn-apagado); }
 .acn-cet-ind { margin-left: 14px; }
 
 /* formulários */
-.acn-cet-form { margin-top: 16px; padding: 14px; border: 1px solid var(--acn-vn-borda); border-radius: 12px; }
+.acn-cet-form { scroll-margin-top: 70px; margin-top: 16px; padding: 14px; border: 1px solid var(--acn-vn-borda); border-radius: 12px; }
 .acn-cet-form .acn-input { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
 .acn-cet-grade { display: grid; grid-template-columns: minmax(0, 2fr) 90px 140px minmax(0, 1.6fr) auto; gap: 8px; align-items: center; margin: 8px 0; }
 .acn-cet-grade-regra { display: grid; grid-template-columns: 190px minmax(0, 1fr) 90px auto; gap: 8px; align-items: center; margin-top: 8px; }
@@ -72,7 +72,7 @@ html body .acn-cet .acn-b.acn-cet-x { color: var(--acn-vn-apagado); }
 .acn-cet-copiar-opcoes label { display: flex; align-items: center; gap: 8px; min-height: 40px; }
 .acn-cet-copiar-opcoes .acn-input { max-width: 420px; margin-bottom: 8px; }
 
-/* regras: a lista à esquerda e o formulário à direita, à vista enquanto se lê a lista */
+/* regras: a lista à esquerda e o formulário à direita */
 .acn-cet-duas { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 26px; align-items: start; }
 .acn-cet-duas.uma { grid-template-columns: minmax(0, 1fr); }
 .acn-cet-duas .acn-cet-grade-regra { grid-template-columns: minmax(0, 1fr) 90px; }

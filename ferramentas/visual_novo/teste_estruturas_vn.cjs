@@ -136,13 +136,15 @@ async function cobertura() {
     confere('Criar regra só onde falta', (await textos(p, L + ' button')).filter(x => x === 'Criar regra').length === 3); await clicar(p, L + ' button', 'Simular', 1500); await foto(p, 'simulador');
     let s = await texto(p, '.acn-cet-sim'); confere('o simulador mostra o material da combinação', /9102 — CHICOTE PRINCIPAL/.test(s) && /Regras do veículo que valeram: Chicote principal/.test(s), s);
     await escolher(p, '.acn-cet-sim', 'Acrescentar item vendido', 'BARRA'); await espera(900); s = await texto(p, '.acn-cet-sim'); confere('com a barra vendida, as perguntas dela entram', /Tem rack de teto\?/.test(s) && /9103/.test(s), s);
-    await clicar(p, L + ' button', 'Criar regra', 900); confere('Criar regra leva a combinação ao formulário', /como a regra vai ficar/i.test(await texto(p, '.acn-cet-form')) && /Caracterizado|Descaracterizado/.test(await texto(p, '.acn-cet-previa')), await texto(p, '.acn-cet-form')); confere('nada foi gravado', !t.gravacoes.filter(g => /item_|veiculo_|estrutura_gravar|estrutura_copiar/.test(g.url)).length); semErro(t);
+    await clicar(p, L + ' button', 'Criar regra', 900); confere('Criar regra leva a combinação ao formulário', /como a regra vai ficar/i.test(await texto(p, '.acn-cet-form')) && /Caracterizado|Descaracterizado/.test(await texto(p, '.acn-cet-previa')), await texto(p, '.acn-cet-form')); if (await p.$('.acn-cet-partes')) { await parte(p, 'Cobertura'); await clicar(p, L + ' button', 'Criar regra', 700); confere('com uma regra começada, pergunta antes de jogar fora', /regra começada/.test(await texto(p, '[role=dialog], [role=alertdialog]'))); await clicar(p, NAO, '', 600); confere('continuar mantém a regra começada', /Caracterizado/.test(await texto(p, '.acn-cet-previa'))); }
+    confere('nada foi gravado', !t.gravacoes.filter(g => /item_|veiculo_|estrutura_gravar|estrutura_copiar/.test(g.url)).length); semErro(t);
   } finally { await t.browser.close(); }
 }
 async function falha() {
   const negar = { status: 500, body: { message: 'leitura de prova recusada' } };
   const t = await abrirEm('/engenharia/estruturas', { simular: (u, r, m) => (/\/(item_perguntas|veiculo_regras|veiculo_item_materiais|veiculo_regra_condicoes|audit_log)\?/.test(u) ? negar : simular(u, r, m)) }), { p } = t;
   try {
+    if (await p.$('.acn-cet-partes')) confere('a falha de outra parte aparece logo ao abrir', /Não foi possível ler as perguntas da OP/.test(await texto(p, '.acn-cet > .acn-faixa')), await texto(p, '.acn-cet > .acn-faixa'));
     await parte(p, 'Perguntas da OP'); confere('perguntas da OP não lidas: diz, e não oferece cadastrar', /Não foi possível ler as perguntas da OP/.test(await texto(p, '.acn-cet'))); await veiculoUm(p); await parte(p, 'Regras'); confere('regras não lidas: diz', /recusada/.test(await texto(p, '.acn-cet .acn-faixa')), await texto(p, '.acn-cet .acn-faixa'));
     confere('não afirma que não há regra', !/Nenhuma regra ainda: nenhum chicote/.test(await texto(p, '.acn-cet'))); await parte(p, 'Cobertura'); confere('cobertura: não é confiável', /a cobertura não é confiável/.test(await texto(p, '.acn-cet')));
     await clicar(p, '.acn-cet button', 'Histórico', 1000); confere('histórico não lido: diz que não quer dizer que nada mudou', /NÃO quer dizer que nada mudou/.test(await texto(p, '[data-teste=historico-da-estrutura]')));

@@ -13,7 +13,6 @@ import React, { useState, useEffect, useMemo } from 'react';
 import type { ItemE, PerguntaE, OpcaoE } from './EstruturaDominio';
 import type { Livre } from './LivreTipos';
 import { SelectBusca, Botao, Selo, Faixa } from './Interface';
-import Icone from './Icone';
 import { mdiClose, mdiPlayCircleOutline, mdiPlus } from '@mdi/js';
 import { ehQuantidade, ehPerguntaDaOp, valorDeQuantidade, respostaDeQuantidade, perguntasPendentes, respostasAutomaticas, donaDaPergunta } from './ConfigEstrutura';
 import { lerBaseDaEstrutura, calcularDaEstrutura } from './CalculoDaEstrutura';
