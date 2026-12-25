@@ -1037,7 +1037,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
           </Faixa>
         )}
         {ver === 'lista' ? (
-          <div className="acn-set-ld" data-poucas={visiveis.length < 4 || undefined}>
+          <div className="acn-set-ld" data-tamanho={escolhida ? undefined : visiveis.every(d => d.status === 'Concluido') ? 'nada' : visiveis.length < 4 ? 'poucas' : undefined}>
             <ListaDetalhe<Livre> itens={visiveis} chave={d => d.id} escolhido={escolhida} onEscolher={setEscolhida} linha={linhaDaLista} detalhe={detalheDaLista} rotulo="lista de demandas"
               ferramentas={<BuscaVn valor={busca} onChange={setBusca} dica="OP, descrição ou responsável" />}
               grupos={[{ id: 'andamento', rotulo: 'Em andamento' }, { id: 'pausadas', rotulo: 'Pausadas' }, { id: 'pendentes', rotulo: 'Pendentes' }, { id: 'concluidas', rotulo: 'Concluídas', fechado: filtro === 'Todos' }]} grupoDe={grupoDa}
@@ -1293,6 +1293,6 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
     </>
   );
   if (layoutUnico) return <div>{conteudo}</div>;
-  if (!telaEndereco) return <div className="acn-set">{conteudo}</div>;
-  return <TelaVn rola className="acn-set" abas={<AbasVn ativa={abaAtiva} onChange={setAbaAtiva} itens={abas} />}>{conteudo}</TelaVn>;
+  if (!telaEndereco) return <div className="acn-setor">{conteudo}</div>;
+  return <TelaVn rola className="acn-setor" abas={<AbasVn ativa={abaAtiva} onChange={setAbaAtiva} itens={abas} />}>{conteudo}</TelaVn>;
 }

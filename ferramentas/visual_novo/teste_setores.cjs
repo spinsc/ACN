@@ -9,7 +9,7 @@ let certos = 0; const erros = [];
 const confere = (nome, ok, extra) => { if (ok) certos++; else erros.push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra).slice(0, 700) : '')); };
 let vez = Promise.resolve();   // uma entrada da conta de teste por vez
 const entrar = o => { const minha = vez.then(() => abrir(o)); vez = minha.catch(() => {}); return minha; };
-const PRONTO = '.acn-set .acn-vn-item, .acn-set tbody tr td, .acn-set .acn-empty, .acn-kpi, .acn-set-hdr-controles';
+const PRONTO = '.acn-setor .acn-vn-item, .acn-set tbody tr td, .acn-setor .acn-empty, .acn-kpi, .acn-set-hdr-controles';
 const ESCRITA = (u, m, corpo, cab) => { const x = { id: (u.match(/id=eq\.([0-9a-f-]+)/) || [])[1] || 'x' }; return { status: m === 'POST' ? 201 : 200, body: /object\+json/.test((cab || {}).accept || '') ? x : [x] }; };
 async function abrirEm(rota, o = {}) {
   const t = await entrar({ largura: 1440, altura: 900, visaoDoSetor: 'lista', simular: dados.simular, escritaSimulada: ESCRITA, ...o }), p = t.page;
@@ -26,7 +26,7 @@ const clicar = async (p, s, t, ms = 500) => {
 };
 const por = (p, s, v) => p.evaluate((x, val) => { const i = document.querySelector(x); Object.getOwnPropertyDescriptor(i.tagName === 'TEXTAREA' ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype, 'value').set.call(i, val); i.dispatchEvent(new Event('input', { bubbles: true })); }, s, v);
 const foto = (p, n) => (FOTOS ? p.screenshot({ path: path.join(FOTOS, 'set-' + n + '.png') }) : null);
-const DET = '.acn-set .acn-vn-detalhe ', ITEM = '.acn-set .acn-vn-item-abrir', MENU = '[role=menuitem]', VISAO = '.acn-set .acn-vn-visao button', ABA = '.acn-set .acn-vn-abas [role=tab]', J = n => `[role=dialog][aria-label="${n}"] `;
+const DET = '.acn-setor .acn-vn-detalhe ', ITEM = '.acn-setor .acn-vn-item-abrir', MENU = '[role=menuitem]', VISAO = '.acn-setor .acn-vn-visao button', ABA = '.acn-setor .acn-vn-abas [role=tab]', J = n => `[role=dialog][aria-label="${n}"] `;
 const hash = p => p.evaluate(() => location.hash);
 const marcar = async (p, alvo, nome) => { await p.evaluate((s, q) => { document.querySelectorAll('[data-n=x]').forEach(e => { delete e.dataset.n; }); const e = [...document.querySelectorAll(s)].find(x => x.innerText.includes(q)); if (e) e.dataset.n = 'x'; }, alvo, nome); return '[data-n=x] '; };
 const menuDe = async (p, raiz) => { await clicar(p, raiz + '[aria-label^="Mais ações"]', '', 250); const l = await textos(p, MENU); await p.keyboard.press('Escape'); await espera(200); return l; };
@@ -41,18 +41,18 @@ async function lista() {
   const t = await abrirEm('/serralheria'), { p } = t;
   try {
     await foto(p, 'lista'); confere('duas abas, na moldura nova', (await textos(p, ABA)).join('|') === 'Demandas Ativas|Relatórios' && !!(await p.$('.acn-vn-tela')), await textos(p, ABA));
-    confere('grupos pela situação, concluídas recolhidas', (await textos(p, '.acn-set .acn-vn-grupo')).map(x => x.toLowerCase()).join('|') === 'em andamento · 1|pausadas · 1|pendentes · 3|concluídas · 1' && (await textos(p, ITEM)).length === 5, await textos(p, '.acn-set .acn-vn-grupo'));
+    confere('grupos pela situação, concluídas recolhidas', (await textos(p, '.acn-setor .acn-vn-grupo')).map(x => x.toLowerCase()).join('|') === 'em andamento · 1|pausadas · 1|pendentes · 3|concluídas · 1' && (await textos(p, ITEM)).length === 5, await textos(p, '.acn-setor .acn-vn-grupo'));
     confere('a lista diz tempo, pausa, ajuste e liberação parcial', /A913.*\d\d:\d\d:\d\d/.test(await texto(p, ITEM)) && /A914.*Pausada/.test(await texto(p, ITEM)) && /A912.*Refazer a furação.*AJUSTE/.test(await texto(p, ITEM)) && /LIB\. PARCIAL BOM/.test(await texto(p, ITEM)), await textos(p, ITEM));
-    await clicar(p, '.acn-set .acn-vn-grupo', 'Concluídas'); for (const [c, b] of Object.entries(PASSOS)) { await clicar(p, ITEM, c, 500); const x = (await passos(p)).join('|'); confere('detalhe, próximos passos: ' + c, x === b, x); }
+    await clicar(p, '.acn-setor .acn-vn-grupo', 'Concluídas'); for (const [c, b] of Object.entries(PASSOS)) { await clicar(p, ITEM, c, 500); const x = (await passos(p)).join('|'); confere('detalhe, próximos passos: ' + c, x === b, x); }
     await clicar(p, ITEM, 'A913'); await foto(p, 'detalhe'); const d = await texto(p, DET.trim()); confere('detalhe: descrição, anexo, observação, dados e histórico', /Suporte de exemplo 3/.test(d) && /desenho\.pdf/.test(d) && /medidas/.test(d) && /Falta pintar/.test(d) && /2 un/.test(d) && /PCP → Serralheria/.test(d) && /Iniciado\. Responsável/.test(d) && /Técnico Exemplo/.test(d), d);
     confere('detalhe: menu', (await menuDe(p, DET)).join('|') === 'Abrir a OP|Resumo da demanda|Imprimir demanda', await menuDe(p, DET)); await item(p, DET, 'Resumo da demanda'); confere('a janela Resumo tem as mesmas linhas', /Solicitado por Pessoa Exemplo/.test(await texto(p, J('Resumo da demanda'))) && /Prioridade Média/.test(await texto(p, J('Resumo da demanda'))) && /desenho\.pdf/.test(await texto(p, J('Resumo da demanda'))), await texto(p, J('Resumo da demanda'))); await foto(p, 'resumo'); await clicar(p, J('Resumo da demanda') + 'button', 'Fechar');
     await p.type('.acn-set-ld .acn-vn-busca input', 'furacao'); await espera(400); confere('a busca acha sem acento e o detalhe aberto fica', (await textos(p, ITEM)).length === 1 && /A913/.test(await texto(p, DET + 'h1'))); await clicar(p, '.acn-set-ld [aria-label="Limpar a busca"]');
-    await clicar(p, VISAO, 'Tabela', 700); await foto(p, 'tabela'); confere('tabela: as colunas de sempre e o endereço', (await textos(p, '.acn-set .acn-tabela.acn-densa')).length === 1 && (await p.evaluate(() => [...document.querySelector('.acn-set .acn-tabela').querySelectorAll('th')].map(x => x.innerText.trim().toLowerCase()).join('|'))) === 'data|op ref.|descrição|status|responsável|timer (h úteis)|kpi|ações' && /ver=tabela/.test(await hash(p)), await hash(p));
-    confere('tabela: concluídas atrás do botão', /Mostrar Concluídas \(1\)/.test(await texto(p, '.acn-set-concluidas'))); await clicar(p, '.acn-set-concluidas'); for (const [c, b] of Object.entries(PASSOS)) { const r = await marcar(p, '.acn-set .acn-tabela tbody tr', c + '.2612'); const x = (await textos(p, r + '.acn-set-celula-acoes .acn-b')).filter(y => !/^Imprimir/.test(y)).join('|'); confere('tabela, os mesmos passos: ' + c, x === b, x); }
-    confere('tabela: Resumo e Imprimir em cada linha', (await textos(p, '.acn-set .acn-tabela [aria-label="Imprimir demanda"]')).length === 6 && (await textos(p, '.acn-set .acn-set-desc-cel .acn-b')).filter(x => x === 'Resumo').length === 6);
-    await clicar(p, '.acn-set-hdr-controles .acn-chips button', 'Pendente', 900); confere('o filtro lê só as pendentes', (await p.$$('.acn-set .acn-tabela tbody tr')).length === 3); await clicar(p, '.acn-set-hdr-controles .acn-chips button', 'Todos', 900);
-    confere('os quadros de baixo continuam', /Ordens de Fabricação Interna \(2\)/.test(await texto(p, '.acn-set')) && !!(await p.$('.acn-set .acn-dem')) && !!(await p.$('.acn-set .acn-van-quadro, .acn-set .acn-van-painel')) && /Histórico de Movimenta/.test(await texto(p, '.acn-set')) && /Demandas Recebidas/.test(await texto(p, '.acn-set')));
-    await clicar(p, '.acn-set button', 'Solicitar serviço de terceiro', 2500); confere('abre o pedido de serviço de terceiro', !!(await p.$('.modal-overlay'))); semErro(t);
+    await clicar(p, VISAO, 'Tabela', 700); await foto(p, 'tabela'); confere('tabela: as colunas de sempre e o endereço', (await textos(p, '.acn-setor .acn-tabela.acn-densa')).length === 1 && (await p.evaluate(() => [...document.querySelector('.acn-setor .acn-tabela').querySelectorAll('th')].map(x => x.innerText.trim().toLowerCase()).join('|'))) === 'data|op ref.|descrição|status|responsável|timer (h úteis)|kpi|ações' && /ver=tabela/.test(await hash(p)), await hash(p));
+    confere('tabela: concluídas atrás do botão', /Mostrar Concluídas \(1\)/.test(await texto(p, '.acn-set-concluidas'))); await clicar(p, '.acn-set-concluidas'); for (const [c, b] of Object.entries(PASSOS)) { const r = await marcar(p, '.acn-setor .acn-tabela tbody tr', c + '.2612'); const x = (await textos(p, r + '.acn-set-celula-acoes .acn-b')).filter(y => !/^Imprimir/.test(y)).join('|'); confere('tabela, os mesmos passos: ' + c, x === b, x); }
+    confere('tabela: Resumo e Imprimir em cada linha', (await textos(p, '.acn-setor .acn-tabela [aria-label="Imprimir demanda"]')).length === 6 && (await textos(p, '.acn-setor .acn-set-desc-cel .acn-b')).filter(x => x === 'Resumo').length === 6);
+    await clicar(p, '.acn-set-hdr-controles .acn-chips button', 'Pendente', 900); confere('o filtro lê só as pendentes', (await p.$$('.acn-setor .acn-tabela tbody tr')).length === 3); await clicar(p, '.acn-set-hdr-controles .acn-chips button', 'Todos', 900);
+    confere('os quadros de baixo continuam', /Ordens de Fabricação Interna \(2\)/.test(await texto(p, '.acn-setor')) && !!(await p.$('.acn-setor .acn-dem')) && !!(await p.$('.acn-setor .acn-van-quadro, .acn-setor .acn-van-painel')) && /Histórico de Movimenta/.test(await texto(p, '.acn-setor')) && /Demandas Recebidas/.test(await texto(p, '.acn-setor')));
+    await clicar(p, '.acn-setor button', 'Solicitar serviço de terceiro', 2500); confere('abre o pedido de serviço de terceiro', !!(await p.$('.modal-overlay'))); semErro(t);
   } finally { await t.browser.close(); }
 }
 async function acoes() {
@@ -63,7 +63,7 @@ async function acoes() {
     await botao('A913', 'Pausar'); confere('pausar grava', g()[2]?.corpo.pausado === true, g()[2]); await botao('A914', 'Retomar'); confere('retomar grava', g()[3]?.corpo.pausado === false && g()[3].corpo.data_pausa === null, g()[3]);
     await botao('A913', 'Concluir'); confere('item do cadastro pergunta quanto foi produzido', /Quanto foi produzido/.test(await texto(p, '.acn-dialogo'))); await clicar(p, '.acn-dialogo button.primario, .acn-dialogo-btn.primario', '', 1200); confere('concluir grava a quantidade', g()[4]?.corpo.status === 'Concluido' && g()[4].corpo.quantidade_produzida === 2, g()[4]);
     await botao('A914', 'Concluir'); confere('sem item, só confirma', /Confirmar conclusão/.test(await texto(p, '.acn-dialogo'))); await clicar(p, '.acn-dialogo button', 'Cancelar'); confere('cancelar não grava', g().length === 5);
-    await clicar(p, '.acn-set .acn-vn-grupo', 'Concluídas'); await botao('A916', 'Ver o histórico'); confere('histórico só para ler', /Iniciado/.test(await texto(p, J('Observações e log'))) && !(await p.$('#set-obs'))); semErro(t);
+    await clicar(p, '.acn-setor .acn-vn-grupo', 'Concluídas'); await botao('A916', 'Ver o histórico'); confere('histórico só para ler', /Iniciado/.test(await texto(p, J('Observações e log'))) && !(await p.$('#set-obs'))); semErro(t);
   } finally { await t.browser.close(); }
 }
 async function lab() {
@@ -77,6 +77,10 @@ async function lab() {
     await abrirD(4); await clicar(p, DET + '.acn-vn-acoes button', 'Concluir reparo', 700); await clicar(p, '.acn-dialogo button.primario, .acn-dialogo-btn.primario', '', 1500); confere('reparo conclui a OS, conferindo a etapa', os()[2]?.corpo.status === 'Concluído' && /not\.in/.test(os()[2].url), os()[2]); semErro(t);
   } finally { await t.browser.close(); }
 }
+async function vazio() {   // setor sem demanda: o quadro encolhe e as demandas gerais aparecem sem rolar
+  const t = await abrirEm('/chicotes'), { p } = t;
+  try { await foto(p, 'vazio'); confere('sem demanda: diz e encolhe', /Nenhuma demanda/.test(await texto(p, '.acn-set-ld')) && await p.$eval('.acn-setor .acn-dem', e => e.getBoundingClientRect().top < innerHeight - 200)); semErro(t); } finally { await t.browser.close(); }
+}
 async function ofi() {
   const t = await abrirEm('/serralheria'), { p } = t;
   try {
@@ -86,15 +90,15 @@ async function ofi() {
 }
 async function relatorios() {
   const t = await abrirEm('/serralheria/relatorios'), { p } = t;
-  try { await foto(p, 'relatorios'); confere('relatório: números', /TOTAL 6/i.test(await texto(p, '.acn-kpi')) && /CONCLUÍDAS 1/i.test(await texto(p, '.acn-kpi')), await textos(p, '.acn-kpi')); for (const [c, x] of [['Lista', /Tempo Útil/i], ['Atrasados', /Aberta há/i], ['Por OP', /OP: A911/], ['Por Responsável', /Técnico Exemplo/]]) { await clicar(p, '.acn-set .acn-chips button', c); confere('relatório: ' + c, x.test(await texto(p, '.acn-set')), (await texto(p, '.acn-set')).slice(0, 300)); } await clicar(p, ABA, 'Demandas', 900); confere('volta às demandas', !!(await p.$('.acn-set-ld'))); semErro(t); } finally { await t.browser.close(); }
+  try { await foto(p, 'relatorios'); confere('relatório: números', /TOTAL 6/i.test(await texto(p, '.acn-kpi')) && /CONCLUÍDAS 1/i.test(await texto(p, '.acn-kpi')), await textos(p, '.acn-kpi')); for (const [c, x] of [['Lista', /Tempo Útil/i], ['Atrasados', /Aberta há/i], ['Por OP', /OP: A911/], ['Por Responsável', /Técnico Exemplo/]]) { await clicar(p, '.acn-setor .acn-chips button', c); confere('relatório: ' + c, x.test(await texto(p, '.acn-setor')), (await texto(p, '.acn-setor')).slice(0, 300)); } await clicar(p, ABA, 'Demandas', 900); confere('volta às demandas', !!(await p.$('.acn-set-ld'))); semErro(t); } finally { await t.browser.close(); }
 }
 async function falha() {
   const t = await abrirEm('/serralheria', { simular: (u, r) => (/\/demandas_setoriais\?/.test(u) ? { status: 500, body: { message: 'leitura de prova recusada' } } : dados.simular(u, r)) });
-  try { confere('diz que não leu, nunca que não há', /Não foi possível ler as demandas/.test(await texto(t.p, '.acn-set .acn-faixa')) && !/Nenhuma demanda/.test(await texto(t.p, '.acn-set-ld')), await texto(t.p, '.acn-set-ld')); } finally { await t.browser.close(); }
+  try { confere('diz que não leu, nunca que não há', /Não foi possível ler as demandas/.test(await texto(t.p, '.acn-setor .acn-faixa')) && !/Nenhuma demanda/.test(await texto(t.p, '.acn-set-ld')), await texto(t.p, '.acn-set-ld')); } finally { await t.browser.close(); }
 }
 async function dentro() {   // a mesma peça embaixo da Visão geral do Telecom
   const t = await abrirEm('/telecom'), { p } = t;
-  try { await p.evaluate(() => document.querySelector('.acn-tel-titulo-demandas').scrollIntoView()); await foto(p, 'telecom'); confere('Telecom: em lista, com as abas dela', (await textos(p, ITEM)).length === 1 && /Demandas Ativas/.test(await texto(p, '.acn-set .acn-set-abas'))); await clicar(p, ITEM, ''); confere('Telecom: o detalhe abre', (await passos(p)).join() === 'Iniciar'); await clicar(p, VISAO, 'Tabela', 700); confere('Telecom: a tabela, sem mexer na lista de OPs', (await p.$$('.acn-set .acn-tabela tbody tr')).length === 1 && !!(await p.$('.acn-tel-ld'))); await clicar(p, '.acn-set .acn-set-abas [role=tab]', 'Relatórios', 900); confere('Telecom: relatórios', !!(await p.$('.acn-set .acn-kpi')) && /#\/telecom/.test(await hash(p))); semErro(t); } finally { await t.browser.close(); }
+  try { await p.evaluate(() => document.querySelector('.acn-tel-titulo-demandas').scrollIntoView()); await foto(p, 'telecom'); confere('Telecom: em lista, com as abas dela', (await textos(p, ITEM)).length === 1 && /Demandas Ativas/.test(await texto(p, '.acn-setor .acn-set-abas'))); await clicar(p, ITEM, ''); confere('Telecom: os quadros ficam um embaixo do outro, na largura toda', await p.evaluate(() => { const q = [...document.querySelectorAll('.acn-setor > *')].filter(e => e.offsetHeight > 20); return q.length > 3 && q.every(e => e.getBoundingClientRect().width > innerWidth * .7); })); confere('Telecom: o detalhe abre', (await passos(p)).join() === 'Iniciar'); await clicar(p, VISAO, 'Tabela', 700); confere('Telecom: a tabela, sem mexer na lista de OPs', (await p.$$('.acn-setor .acn-tabela tbody tr')).length === 1 && !!(await p.$('.acn-tel-ld'))); await clicar(p, '.acn-setor .acn-set-abas [role=tab]', 'Relatórios', 900); confere('Telecom: relatórios', !!(await p.$('.acn-setor .acn-kpi')) && /#\/telecom/.test(await hash(p))); semErro(t); } finally { await t.browser.close(); }
 }
 async function compras() {   // o Compras ainda não migrou (etapa 10): a tabela e os nomes de sempre
   const t = await abrirEm('/compras', { visaoDoSetor: 'lista' }), { p } = t; const L = '.acn-tabela.acn-densa tbody tr';
@@ -103,15 +107,15 @@ async function compras() {   // o Compras ainda não migrou (etapa 10): a tabela
 const TAMANHOS = { computador: { largura: 1440, altura: 900 }, escuro: { largura: 1440, altura: 900, escuro: true }, notebook: { largura: 1180, altura: 720 }, deitado: { largura: 1024, altura: 768, toque: true }, tablet: { largura: 768, altura: 1024, toque: true, escuro: true }, celular: { largura: 390, altura: 780, toque: true }, pequeno: { largura: 340, altura: 660, toque: true, escuro: true } };
 const layout = Object.fromEntries(Object.entries(TAMANHOS).map(([nome, o]) => ['layout-' + nome, async () => {
   const t = await abrirEm('/serralheria', o), { p } = t, estreito = o.largura < 900;
-  const mede = async (parte, raiz = '.acn-set') => { await foto(p, nome + '-' + parte); const r = await medir(p, raiz); confere(nome + ': ' + parte + ' sem problema de leitura ou corte', !r.length, r.slice(0, 8)); };
+  const mede = async (parte, raiz = '.acn-setor') => { await foto(p, nome + '-' + parte); const r = await medir(p, raiz); confere(nome + ': ' + parte + ' sem problema de leitura ou corte', !r.length, r.slice(0, 8)); };
   try {
     await mede('lista'); await clicar(p, ITEM, 'A913'); await mede('detalhe'); await clicar(p, DET + '.acn-vn-acoes button', 'Observação'); await mede('observacao', '[aria-label="Observações e log"]'); await clicar(p, J('Observações e log') + '.acn-modal-rodape button', 'Fechar'); if (estreito) await clicar(p, '.acn-vn-voltar', ''); await clicar(p, VISAO, 'Tabela', 800); await mede('tabela');
-    await p.evaluate(() => { location.hash = '#/serralheria/relatorios'; }); await espera(1200); await mede('relatorio'); await clicar(p, '.acn-set .acn-chips button', 'Lista'); await mede('relatorio-lista'); await p.evaluate(() => { location.hash = '#/laboratorio'; }); await espera(2000); await clicar(p, VISAO, 'Lista', 700); await clicar(p, ITEM, B[1].numero_demanda); await clicar(p, DET + '.acn-vn-acoes button', 'Finalizar orçamento'); await mede('orcamento', '[aria-label="Finalizar orçamento"]'); semErro(t);
+    await p.evaluate(() => { location.hash = '#/serralheria/relatorios'; }); await espera(1200); await mede('relatorio'); await clicar(p, '.acn-setor .acn-chips button', 'Lista'); await mede('relatorio-lista'); await p.evaluate(() => { location.hash = '#/laboratorio'; }); await espera(2000); await clicar(p, VISAO, 'Lista', 700); await clicar(p, ITEM, B[1].numero_demanda); await clicar(p, DET + '.acn-vn-acoes button', 'Finalizar orçamento'); await mede('orcamento', '[aria-label="Finalizar orçamento"]'); semErro(t);
   } finally { await t.browser.close(); }
 }]));
 
 (async () => {
-  const partes = { lista, acoes, lab, ofi, relatorios, falha, dentro, compras, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
+  const partes = { lista, acoes, lab, vazio, ofi, relatorios, falha, dentro, compras, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
   const trabalhar = async () => { for (let x; (x = fila.shift());) try { await x[1](); } catch (e) { erros.push(`${x[0]} parou: ${String(e && e.stack || e).slice(0, 500)}`); } };
   await Promise.all(Array.from({ length: 5 }, trabalhar));
   for (const e of erros) console.log('FALHA ' + e);

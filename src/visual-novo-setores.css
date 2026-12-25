@@ -1,7 +1,9 @@
 /* Serralheria, Chicotes e Laboratório no visual novo (etapa 7, 25/12/2026): SetorDemandaTab.tsx. Vale também no Telecom › Visão geral. */
 .acn-vn .acn-set-hdr-controles { gap: 8px 12px; }
 .acn-set-ld { display: flex; height: clamp(420px, calc(100dvh - 260px), 700px); border-top: 1px solid var(--acn-vn-linha); }
-.acn-set-ld[data-poucas] { height: 420px; }
+/* sem demanda aberta o quadro encolhe, para as demandas gerais logo abaixo aparecerem sem rolar */
+.acn-set-ld[data-tamanho=poucas] { height: 420px; }
+.acn-set-ld[data-tamanho=nada] { height: 190px; min-height: 0; }
 .acn-set-ld .acn-vn-itens, .acn-set-ld .acn-vn-ld[data-estreito] .acn-vn-itens { padding-bottom: 12px; }
 .acn-set-ld .acn-vn-detalhe, .acn-set-ld .acn-vn-ld[data-estreito] .acn-vn-detalhe { padding-bottom: 20px; }
 .acn-set-busca { padding: 10px 0; max-width: 420px; }
@@ -26,8 +28,8 @@ html body .acn-vn .acn-set-concluidas:not(#acn) { max-width: 100%; white-space: 
 @media (pointer: coarse) { html body .acn-vn :is(.acn-alm-solic, .acn-tabela.acn-densa td) .acn-link-b:not(#acn) { min-height: 40px; } }
 html body .acn-vn .acn-sd-anexo a.acn-tag:not(#acn), html body .acn-vn .acn-sd-anexo .acn-tag:not(#acn) { font-size: 12px !important; }
 /* no detalhe o próximo passo vem primeiro */
-.acn-set .acn-vn-acoes > .acn-b-primario { order: -1; }
-html body .acn-vn.acn-set .acn-vn-acoes > .acn-b:not(#acn), html body .acn-set .acn-vn-acoes > .acn-b:not(#acn) { min-height: 40px; font-size: 14px; }
-.acn-set-form .acn-label > svg, .acn-set-form .acn-label svg { display: inline-block; vertical-align: -2px; margin-right: 4px; }
-.acn-vn.acn-set .acn-set-legenda, .acn-set .acn-set-legenda { background: var(--acn-vn-folha-2, var(--acn-surface-2)); color: var(--acn-vn-texto, var(--acn-text)); }
-.acn-set .acn-tabela.acn-densa td .acn-link-b { white-space: nowrap; }
+.acn-setor .acn-vn-acoes > .acn-b-primario { order: -1; }
+html body .acn-vn.acn-setor .acn-vn-acoes > .acn-b:not(#acn), html body .acn-setor .acn-vn-acoes > .acn-b:not(#acn) { min-height: 40px; font-size: 14px; }
+.acn-set-form .acn-label > svg, .acn-set-form .acn-label svg { display: inline-block !important; vertical-align: -2px; margin-right: 4px; }
+.acn-vn.acn-setor .acn-set-legenda, .acn-setor .acn-set-legenda { background: var(--acn-vn-folha-2, var(--acn-surface-2)); color: var(--acn-vn-texto, var(--acn-text)); }
+.acn-setor .acn-tabela.acn-densa td .acn-link-b { white-space: nowrap; }
