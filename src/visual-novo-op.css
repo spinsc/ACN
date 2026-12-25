@@ -4,7 +4,7 @@
      2. as peças que aparecem dentro dela e em telas ainda não migradas: valem SÓ dentro de `.acn-vn`
      3. as janelas pequenas (`acn-jop-form`): pausar, equipe
      4. o Dossiê da OP e do lote (`acn-doss`) e a janela do lote (`acn-jlo`)
-   A janela mantém as classes `acn-opl` e `acn-opl-overlay`: a janela do lote e o resumo da OS do SAC ainda usam o desenho antigo delas (design.css).
+   A janela mantém as classes `acn-opl` e `acn-opl-overlay`: o resumo da OS do SAC ainda usa o desenho antigo delas (design.css).
    ══════════════════════════════════════════════════════════════════════════ */
 
 /* fora do fluxo e sem tamanho: só segura a altura (z-index) das janelas abertas pela OP */
@@ -200,6 +200,7 @@ html body .acn-vn .acn-doss .acn-serial button:not(#acn) { min-width: 40px; min-
 .acn-doss .acn-ats-prog-lin { justify-content: center; gap: 6px; margin: 0 0 3px; }
 html body .acn-vn .acn-doss :is(.acn-ats-prog-rot, .acn-ats-prog-pct):not(#acn) { font-size: 13px; font-weight: 400; color: var(--acn-vn-apagado); }
 html body .acn-vn .acn-doss .acn-ats-prog-pct:not(#acn) { font-weight: 700; color: var(--acn-vn-tinta); }
+html body .acn-vn .acn-doss .acn-ats-prog-pct.retrab:not(#acn) { color: var(--acn-vn-atencao); }
 .acn-doss [data-passos] .acn-ats-prog-trilho { display: none; }
 /* tabelas */
 .acn-doss-tab:not(.acn-tab-cartoes) { min-width: 640px; }
@@ -209,16 +210,16 @@ html body .acn-vn .acn-doss .acn-ats-prog-pct:not(#acn) { font-weight: 700; colo
 .acn-doss-tab td > .acn-selo { display: flex; width: fit-content; margin-top: 4px; }
 .acn-doss .acn-ats-link { display: inline-flex; align-items: center; min-height: 32px; color: var(--acn-vn-link); }
 /* linha do tempo */
-.acn-doss .acn-jop-hist > li { grid-template-columns: 146px minmax(0, 1fr); }
-.acn-doss .acn-jop-hist { padding: 0; border: 0; background: none; }
+:is(.acn-doss-det, .acn-vn-cartao) > .acn-doss-hist > li { grid-template-columns: 146px minmax(0, 1fr); }
+.acn-jop-hist.acn-doss-hist { padding: 0; border: 0; background: none; }
 .acn-doss .acn-doss-log { max-height: 420px; overflow-y: auto; padding-right: 8px; }
 .acn-doss-log:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--acn-vn-link); border-radius: 6px; }
-.acn-doss .acn-jop-hist small { display: block; font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-doss-hist small { display: block; font-size: 13px; color: var(--acn-vn-apagado); }
 .acn-doss-det + .acn-doss-det { border-top: 1px solid var(--acn-vn-linha-2); }
 .acn-doss-det > summary { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; font-weight: 700; color: var(--acn-vn-tinta); }
 .acn-doss-det > summary::before { content: '▸'; color: var(--acn-vn-link); }
 .acn-doss-det[open] > summary::before { content: '▾'; }
-.acn-doss-det > .acn-jop-hist { padding-left: 18px; }
+.acn-doss-det > .acn-doss-hist { padding-left: 18px; }
 /* nota fiscal (peça do Fiscal) */
 .acn-doss .acn-fcad-secao-sem-linha { margin: 0; padding: 0; }
 .acn-doss :is(.acn-dos-nada, .acn-fcad-dica) { font-size: 13px; color: var(--acn-vn-apagado); }
@@ -253,10 +254,10 @@ html body .acn-vn .acn-jlo-painel :is(.acn-jlo-campos, .acn-jlo-misto) .acn-inpu
 @media (max-width: 1000px) {
   .acn-doss-cols { grid-template-columns: minmax(0, 1fr); }
   .acn-doss-cols > .acn-doss-lado { order: 0; }
-  html body .acn-vn table.acn-doss-carros:not(.acn-tab-cartoes) :is(th, td):not(#acn) { padding-inline: 5px !important; font-size: 12px !important; letter-spacing: 0 !important; }
+  html body .acn-vn table.acn-doss-carros:not(.acn-tab-cartoes) > :is(thead, tbody, tfoot) > tr > :is(th, td):not(#acn) { padding-inline: 5px !important; font-size: 12px !important; letter-spacing: 0 !important; }
 }
 @media (max-width: 639.98px) {
-  .acn-doss .acn-jop-hist > li { grid-template-columns: minmax(0, 1fr); }
+  :is(.acn-doss-det, .acn-vn-cartao) > .acn-doss-hist > li { grid-template-columns: minmax(0, 1fr); }
   .acn-doss-topo > div, .acn-doss .acn-vn-titulo-acoes { width: 100%; }
   .acn-doss-topo > div > .acn-b, .acn-doss .acn-vn-titulo-acoes > .acn-b { flex: 1 1 auto; }
 }

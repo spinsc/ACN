@@ -235,6 +235,9 @@ export async function montarPdfDossieLote(dados: LoteLido, { comHistorico = true
 
 // ── Tela ─────────────────────────────────────────────────────────────────────
 // Visual novo (etapa 2, 25/12/2026): os estilos são `acn-doss-*`, os mesmos do dossiê da OP (visual-novo-op.css).
+/** A situação de um registro ligado: aberto pede atenção; o cancelado, descartado ou reprovado terminou, mas não é um "feito". */
+export const tomDoVinculo = (v: { aberto?: boolean; status?: string | null }) => v.aberto ? 'atencao' as const : /cancelad|descartad|reprovad/i.test(String(v.status || '')) ? 'neutro' as const : 'bom' as const;
+
 /** `semTitulo`: quando embutido na janela do lote (OpLote.tsx), que já tem o título; cada unidade da tabela abre o detalhe da sua OP. */
 export function DossieLote({ base, onVoltar = null, semTitulo = false }: { base?: string; onVoltar?: (() => void) | null; semTitulo?: boolean }) {
   const [dados, setDados] = useState<LoteLido | null>(null);
@@ -372,7 +375,7 @@ export function DossieLote({ base, onVoltar = null, semTitulo = false }: { base?
                       <td>{textoUnidades(v.unidades, r.n)}</td>
                       <td><b>{v.numero ? v.numero + ' · ' : ''}{v.titulo}</b></td>
                       <td>{v.setor || '—'}</td>
-                      <td>{v.status ? <SeloVn tom={v.aberto ? 'atencao' : 'bom'}>{v.status}</SeloVn> : '—'}</td>
+                      <td>{v.status ? <SeloVn tom={tomDoVinculo(v)}>{v.status}</SeloVn> : '—'}</td>
                       <td>{v.responsavel || '—'}</td><td>{fmtD(v.data)}</td>
                       {verValores && <td className="acn-dir">{v.valor != null ? fmtR(v.valor) : '—'}</td>}
                     </tr>
@@ -387,7 +390,7 @@ export function DossieLote({ base, onVoltar = null, semTitulo = false }: { base?
           {dados.dossies.map((d) => (
             <details key={d.op.id} className="acn-doss-det">
               <summary>{d.op.opl} — {d.logs.length} evento(s)</summary>
-              <ul className="acn-jop-hist">
+              <ul className="acn-jop-hist acn-doss-hist">
                 {d.logs.map((l, k) => (
                   <li key={k}>
                     <span>{fmtDH(l.data_hora)}</span>

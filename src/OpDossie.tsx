@@ -35,7 +35,7 @@ import { linhasDeSeriais } from './SeriaisDaOpRegras';
 import { mostrarAviso } from './Feedback';
 import { textosDasOps } from './TextosDaOp';
 import { OndeEstaAgora } from './OndeEstaAgora';
-import { DossieLote, baseDoLote } from './OpDossieLote';
+import { DossieLote, baseDoLote, tomDoVinculo } from './OpDossieLote';
 import { lotesDaBusca, type LoteDaBusca } from './OpVinculosLote';
 import { QuadroComprasLigadas, podePedirCompraDaOp, usuarioAtual } from './ComprasLigadas';
 import { QuadroServicosLigados } from './TerceirosLigados';
@@ -88,7 +88,7 @@ function ListaVinculos({ itens, valorNaoLido }: { itens: Dossie['vinculos']; val
                 )}
               </td>
               <td>{v.setor || '—'}</td>
-              <td>{v.status ? <SeloVn tom={v.aberto ? 'atencao' : 'bom'}>{v.status}</SeloVn> : '—'}</td>
+              <td>{v.status ? <SeloVn tom={tomDoVinculo(v)}>{v.status}</SeloVn> : '—'}</td>
               <td>{v.responsavel || '—'}</td>
               <td>{fmtD(v.data)}</td>
               {/* a leitura do valor das compras recusada: o campo diz "não lido" em vez de "—" (que significa "sem valor") */}
@@ -311,7 +311,7 @@ export function DossieOp({ op, dossieCarregado = null, naJanela = false }: { op?
           {/* ── Linha do tempo ── */}
           <CartaoVn titulo={`Linha do tempo (${logs.length} evento(s))`}>
             {logs.length ? (
-              <ul className="acn-jop-hist acn-doss-log" tabIndex={0} aria-label="Linha do tempo">
+              <ul className="acn-jop-hist acn-doss-hist acn-doss-log" tabIndex={0} aria-label="Linha do tempo">
                 {logs.map((l) => (
                   <li key={l.id}>
                     <span>{fmtDH(l.data_hora)}</span>
