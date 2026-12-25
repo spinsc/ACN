@@ -7,6 +7,10 @@ import { registrarFalhaDeEnvio, motivoDoUltimoEnvio } from './ErroDeArquivo';
 import { EXT_PLANILHAS, contentTypeUpload } from './FormatosArquivo';
 import { confirmar } from './Feedback';
 import { Botao } from './Interface';
+import { explicarErroDoBanco } from './ErroDoBanco';
+import { FaixaVn, SeloVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-op.css';
 import Icone from './Icone';
 import { mdiPaperclip, mdiClose, mdiClipboardTextOutline, mdiCurrencyUsd, mdiFileDocumentOutline, mdiImageOutline, mdiCheckCircleOutline, mdiFolderOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -63,15 +67,17 @@ async function uploadOplAnexo(file: File, oplNumero: string): Promise<string | n
 export function ModalAnexos({ opl, setor, currentUser, tipo: tipoFixo, onClose }: { opl: Opl; setor: string; currentUser: UsuarioLogado; tipo?: string | null; onClose: () => void }) {
   const [anexos, setAnexos] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(true);
+  const [naoLeu, setNaoLeu] = useState('');   // leitura recusada nunca vale como "nenhum arquivo"
   const [uploading, setUploading] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
 
   const reload = useCallback(async () => {
     setLoading(true);
-    const { data } = await supabase.from('opl_anexos')
+    const { data, error } = await supabase.from('opl_anexos')
       .select('*').eq('opl_id', opl.id)
       .order('criado_em', { ascending: false });
-    setAnexos(data || []);
+    setNaoLeu(error ? explicarErroDoBanco(error) : '');
+    if (!error) setAnexos(data || []);
     setLoading(false);
   }, [opl.id]);
 
@@ -135,105 +141,64 @@ export function ModalAnexos({ opl, setor, currentUser, tipo: tipoFixo, onClose }
   const isChecklistMode = tipoFixo === 'checklist_entrega';
 
   const tituloModal = isChecklistMode ? 'Checklist de Entrega' : tipoFixo === 'proposta' ? 'Propostas' : tipoFixo === 'orcamento' ? 'Orçamentos' : 'Arquivos';
-  const iconeModal = isChecklistMode ? mdiCheckCircleOutline : tipoFixo === 'proposta' ? mdiClipboardTextOutline : tipoFixo === 'orcamento' ? mdiCurrencyUsd : mdiPaperclip;
   return (
-    <div className="modal-overlay acn-anx-ov"
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={'modal-box acn-modal-cadastro acn-anx-jan' + (arrastando ? ' arrastando' : '')} role="dialog" aria-label={tituloModal}
-        onDragEnter={aoEntrar} onDragOver={aoPassar} onDragLeave={aoSair} onDrop={aoSoltar}>
-
-        {/* Header */}
-        <div className="acn-modal-cab">
-          <div className="acn-anx-cab-txt">
-            <span className="modal-title">
-              <Icone path={iconeModal} size={18} />{tituloModal} — {opl.opl}
-            </span>
-            <div className="acn-ajuda">
-              {opl.chassi ? `Chassi: ${opl.chassi}` : ''} {opl.tipo_projeto ? `· ${opl.tipo_projeto}` : ''}
-            </div>
-          </div>
-          <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" onClick={onClose} />
-        </div>
-
-        {/* Upload */}
-        <div className="acn-anx-upload">
-          <div className="acn-anx-envio">
-            <label className={'acn-b acn-b-primario acn-anx-anexar' + (uploading ? ' ocupado' : '')} data-anx-opl={tipoFixo || 'documento'}>
-              {uploading ? 'Enviando...'
-                : isChecklistMode ? <><Icone path={mdiPaperclip} size={14} />Anexar Checklist (PDF)</>
-                : tipoFixo === 'proposta' ? <><Icone path={mdiClipboardTextOutline} size={14} />Anexar Proposta (Word / planilha)</>
-                : tipoFixo === 'orcamento' ? <><Icone path={mdiCurrencyUsd} size={14} />Anexar Orçamento (Word / planilha)</>
-                : <><Icone path={mdiPaperclip} size={14} />Anexar Arquivo</>}
-              <input ref={fileRef} type="file" multiple
-                accept={aceitos}
-                onChange={e => { if (e.target.files?.length) upload(e.target.files); }}
-                hidden disabled={uploading} />
-            </label>
-            <span className="acn-ajuda">{arrastando ? 'Solte os arquivos para anexar.' : 'Ou arraste os arquivos para dentro desta janela.'}</span>
-            {isChecklistMode && (
-              <span className="acn-ajuda">Aceita apenas PDF</span>
-            )}
-            {(tipoFixo === 'proposta' || tipoFixo === 'orcamento') && (
-              <span className="acn-ajuda">Word (.doc/.docx), PDF e planilhas (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv...)</span>
-            )}
-          </div>
-        </div>
-
-        {/* Lista de anexos */}
-        <div className="acn-modal-corpo acn-anx-lista">
-          {loading ? (
-            <div className="acn-empty">Carregando...</div>
-          ) : anexos.length === 0 ? (
-            <div className="acn-empty">
-              {isChecklistMode ? 'Nenhum checklist anexado.' : 'Nenhum arquivo anexado.'}
-            </div>
-          ) : (
-            <GrupoDeArquivos zip={`OP ${opl.opl} - anexos`}>
-            <div className="acn-anx-itens">
-              {/* Filtros por tipo (somente modo geral) */}
-              {!isChecklistMode && (
-                <div className="acn-anx-pills">
-                  {[...new Set(anexos.map(a => a.tipo))].map(t => (
-                    <span key={t} className="acn-anx-pill" data-anx-opl={t}>
-                      <Icone path={TIPO_ICONE[t] || mdiFileDocumentOutline} size={11} /> {TIPO_LABEL[t] || t} ({anexos.filter(a=>a.tipo===t).length})
-                    </span>
-                  ))}
-                </div>
-              )}
-
-              {anexos.map(a => (
-                <div key={a.id} className="acn-anx-item">
-                  <span className="acn-anx-tag grande">
-                    <Icone path={TIPO_ICONE[a.tipo] || mdiFileDocumentOutline} size={18} />
-                  </span>
-                  <div className="acn-anx-info">
-                    <LinkDeArquivo semBaixar valor={a.url} className="acn-anx-nome">
-                      {a.nome}
-                    </LinkDeArquivo>
-                    <div className="acn-ajuda">
-                      {a.setor} · {a.criado_por} · {fmtDT(a.criado_em)}
-                    </div>
-                  </div>
-                  <div className="acn-anx-acoes">
-                    <LinkDeArquivo semBaixar valor={a.url} className="acn-b acn-b-primario acn-b-p">
-                      Abrir
-                    </LinkDeArquivo>
-                    <BotaoBaixarArquivo valor={a.url} nome={a.nome} texto="Baixar" />
-                    <Botao variante="perigo-sec" pequeno icone={mdiClose} aria-label="Remover arquivo" onClick={() => excluir(a.id)} />
-                  </div>
-                </div>
-              ))}
-            </div>
-            </GrupoDeArquivos>
+    <JanelaVn nome={tituloModal} titulo={`${tituloModal} — ${opl.opl}`} tamanho="media" classeFundo="acn-anx-ov" className={'acn-jop-form acn-anx-vn' + (arrastando ? ' arrastando' : '')} onFechar={onClose}
+      sub={[opl.chassi ? `Chassi: ${opl.chassi}` : '', opl.tipo_projeto].filter(Boolean).join(' · ')}
+      selos={!loading && !naoLeu && <SeloVn>{anexos.length} arquivo{anexos.length !== 1 ? 's' : ''}</SeloVn>}
+      caixa={{ onDragEnter: aoEntrar, onDragOver: aoPassar, onDragLeave: aoSair, onDrop: aoSoltar }}
+      rodape={<Botao onClick={onClose}>Fechar</Botao>}>
+      <div className="acn-anx-soltar">
+        <label className={'acn-b acn-b-primario acn-anx-anexar' + (uploading ? ' ocupado' : '')}>
+          {uploading ? 'Enviando...'
+            : <><Icone path={mdiPaperclip} size={18} />{isChecklistMode ? 'Anexar Checklist (PDF)' : tipoFixo === 'proposta' ? 'Anexar Proposta (Word / planilha)' : tipoFixo === 'orcamento' ? 'Anexar Orçamento (Word / planilha)' : 'Anexar Arquivo'}</>}
+          <input ref={fileRef} type="file" multiple
+            accept={aceitos}
+            onChange={e => { if (e.target.files?.length) upload(e.target.files); }}
+            hidden disabled={uploading} />
+        </label>
+        <div>
+          <b>{arrastando ? 'Solte os arquivos para anexar.' : 'Ou arraste os arquivos para dentro desta janela.'}</b>
+          {isChecklistMode && <div className="acn-ajuda">Aceita apenas PDF</div>}
+          {(tipoFixo === 'proposta' || tipoFixo === 'orcamento') && (
+            <div className="acn-ajuda">Word (.doc/.docx), PDF e planilhas (.xlsx, .xlsm, .xlsb, .xls, .ods, .csv...)</div>
           )}
         </div>
-
-        <div className="acn-modal-rodape acn-anx-rodape">
-          <span className="acn-ajuda">{anexos.length} arquivo{anexos.length !== 1 ? 's' : ''}</span>
-          <Botao onClick={onClose}>Fechar</Botao>
-        </div>
       </div>
-    </div>
+
+      {naoLeu && <FaixaVn tom="ruim" acao={<Botao pequeno onClick={() => { void reload(); }}>Tentar de novo</Botao>}>Não foi possível ler os arquivos: {naoLeu}</FaixaVn>}
+      {loading ? (
+        <div className="acn-empty">Carregando...</div>
+      ) : anexos.length === 0 ? (
+        !naoLeu && <div className="acn-empty">{isChecklistMode ? 'Nenhum checklist anexado.' : 'Nenhum arquivo anexado.'}</div>
+      ) : (
+        <GrupoDeArquivos zip={`OP ${opl.opl} - anexos`}>
+          {/* quantos de cada tipo (somente modo geral) */}
+          {!isChecklistMode && (
+            <div className="acn-anx-tipos">
+              {[...new Set(anexos.map(a => a.tipo))].map(t => (
+                <SeloVn key={t} icone={TIPO_ICONE[t] || mdiFileDocumentOutline}>{TIPO_LABEL[t] || t} ({anexos.filter(a => a.tipo === t).length})</SeloVn>
+              ))}
+            </div>
+          )}
+          <ul className="acn-anx-arquivos">
+            {anexos.map(a => (
+              <li key={a.id} data-anexo={a.id}>
+                <Icone path={TIPO_ICONE[a.tipo] || mdiFileDocumentOutline} size={22} title={TIPO_LABEL[a.tipo] || a.tipo} />
+                <div>
+                  <LinkDeArquivo semBaixar valor={a.url} className="acn-anx-titulo">{a.nome}</LinkDeArquivo>
+                  <small>{a.setor} · {a.criado_por} · {fmtDT(a.criado_em)}</small>
+                </div>
+                <div className="acn-anx-fazer">
+                  <LinkDeArquivo semBaixar valor={a.url} className="acn-b acn-b-secundario acn-b-p">Abrir</LinkDeArquivo>
+                  <BotaoBaixarArquivo valor={a.url} nome={a.nome} texto="Baixar" />
+                  <Botao variante="perigo-sec" pequeno icone={mdiClose} aria-label="Remover arquivo" onClick={() => excluir(a.id)} />
+                </div>
+              </li>
+            ))}
+          </ul>
+        </GrupoDeArquivos>
+      )}
+    </JanelaVn>
   );
 }
 

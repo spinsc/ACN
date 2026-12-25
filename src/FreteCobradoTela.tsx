@@ -11,7 +11,7 @@ export function PerguntaSomarFrete({ valor, onChange, pct, desativado, obrigator
   const ativo = valor === true ? 'sim' : valor === false ? 'nao' : '';
   return (
     <div className="acn-frc-pergunta" data-teste="pergunta-somar-frete">
-      <div className="acn-nop-rot">💲 O frete cotado soma ao valor cobrado do cliente?{obrigatoria ? ' *' : ''}</div>
+      <div className="acn-nop-rot"><span className="acn-frc-figura">💲 </span>O frete cotado soma ao valor cobrado do cliente?{obrigatoria ? ' *' : ''}</div>
       <Chips ativo={ativo} desativado={desativado} rotulo="O frete cotado soma ao valor cobrado do cliente?"
         onChange={(id) => onChange(id === 'sim')}
         itens={[

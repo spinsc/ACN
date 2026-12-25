@@ -6,8 +6,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './liberarfiscal.css';
 import { mdiSendOutline, mdiChevronDown, mdiChevronUp } from '@mdi/js';
-import Icone from './Icone';
-import { Botao, Faixa, Selo } from './Interface';
+import { Botao } from './Interface';
+import { FaixaVn, SeloVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-op.css';
 import { SeriaisDaOp } from './SeriaisDaOp';
 import { mostrarAviso, confirmar } from './Feedback';
 import { CampoMoeda } from './CampoMoeda';
@@ -224,21 +226,25 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
   const verbo = reenvio ? 'Reenviar ao Fiscal' : 'Liberar ao Fiscal';
   const titulo = ops.length === 1 ? `${verbo} — OP ${ops[0].opl}` : `${verbo} — ${ids.length} OPs`;
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) void fechar(); }}>
-      <div className="modal-box acn-modal-cadastro acn-lfi-jan" role="dialog" aria-label={titulo} data-teste="liberar-fiscal">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiSendOutline} size={16} /> {titulo}</span>
+    <JanelaVn nome={titulo} teste="liberar-fiscal" titulo={titulo} className="acn-jop-form acn-lfi-vn" onFechar={salvando ? undefined : () => void fechar()}
+      sub="Confira os dados que o Fiscal usa para emitir a nota. O que estiver errado se corrige aqui mesmo; a OP só vai ao Fiscal com o que é obrigatório preenchido."
+      rodape={
+        <div className="acn-lfi-rodape">
+          <Botao variante="primario" icone={mdiSendOutline} disabled={salvando || !prontas.length || !leitura} onClick={liberar} data-teste="lfi-liberar">
+            {salvando ? 'Liberando…' : ops.length === 1 ? verbo : `${reenvio ? 'Reenviar' : 'Liberar'} ${prontas.length} ao Fiscal`}
+          </Botao>
+          <Botao onClick={salvarSo} disabled={salvando || !algumaMudanca || !leitura}>{salvando ? 'Salvando…' : 'Salvar correções'}</Botao>
+          <Botao onClick={() => void fechar()} disabled={salvando}>Cancelar</Botao>
         </div>
-        <div className="acn-modal-corpo">
-          <Faixa tom="info">Confira os dados que o Fiscal usa para emitir a nota. O que estiver errado se corrige aqui mesmo; a OP só vai ao Fiscal com o que é obrigatório preenchido.</Faixa>
-          {reenvio && ops.filter(o => !!o.obs_devolucao).map(o => <Faixa key={o.id} tom="erro">O Fiscal apontou na OP {o.opl}: {String(o.obs_devolucao)}</Faixa>)}
-          {falhaLeitura && <Faixa tom="erro" acao={<Botao pequeno onClick={() => setTentativa(t => t + 1)}>Tentar de novo</Botao>}>Não foi possível ler as OPs ({falhaLeitura}). Nada pode ser liberado daqui até a leitura dar certo.</Faixa>}
+      }>
+          {reenvio && ops.filter(o => !!o.obs_devolucao).map(o => <FaixaVn key={o.id} tom="ruim">O Fiscal apontou na OP {o.opl}: {String(o.obs_devolucao)}</FaixaVn>)}
+          {falhaLeitura && <FaixaVn tom="ruim" acao={<Botao pequeno onClick={() => setTentativa(t => t + 1)}>Tentar de novo</Botao>}>Não foi possível ler as OPs ({falhaLeitura}). Nada pode ser liberado daqui até a leitura dar certo.</FaixaVn>}
           {!leitura && !falhaLeitura && <div className="acn-ajuda">Lendo as OPs…</div>}
           {leitura && leitura.falhas.length > 0 && (
-            <Faixa tom="erro" acao={<Botao pequeno onClick={() => setTentativa(t => t + 1)}>Tentar de novo</Botao>}>Não foi possível ler {leitura.falhas.join(' e ')}. O que depende disso aparece como "não lido", nunca como zero.</Faixa>
+            <FaixaVn tom="ruim" acao={<Botao pequeno onClick={() => setTentativa(t => t + 1)}>Tentar de novo</Botao>}>Não foi possível ler {leitura.falhas.join(' e ')}. O que depende disso aparece como "não lido", nunca como zero.</FaixaVn>
           )}
-          {leitura && ops.length < ids.length && <Faixa tom="atencao">{ids.length - ops.length} OP(s) não foram encontradas (podem ter sido excluídas).</Faixa>}
-          {!verValores && leitura && <Faixa tom="info">Os valores em reais só aparecem para quem tem a permissão "Ver valores". Você confere e libera o resto normalmente.</Faixa>}
+          {leitura && ops.length < ids.length && <FaixaVn tom="atencao">{ids.length - ops.length} OP(s) não foram encontradas (podem ter sido excluídas).</FaixaVn>}
+          {!verValores && leitura && <FaixaVn tom="info">Os valores em reais só aparecem para quem tem a permissão "Ver valores". Você confere e libera o resto normalmente.</FaixaVn>}
 
           {ops.map(o => {
             const x = contas.get(o.id); const f = efetivos[o.id];
@@ -266,10 +272,10 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
                     </div>
                   )}
                   <div className="acn-lfi-situacao">
-                    {!x.naLiberacao ? <Selo familia="neutro" ponto={false}>{o.status_geral || 'sem etapa'}</Selo>
-                      : ok ? <Selo familia="ok" ponto={false}>Pronta para liberar</Selo>
-                        : <Selo familia="erro" ponto={false} title={[...x.faltas, x.erroValor, ...x.errosDoc].filter(Boolean).join('\n')}>Falta corrigir ({x.faltas.length + (x.erroValor ? 1 : 0) + x.errosDoc.length})</Selo>}
-                    {x.mudou && <Selo familia="atencao" ponto={false}>Correção não salva</Selo>}
+                    {!x.naLiberacao ? <SeloVn>{o.status_geral || 'sem etapa'}</SeloVn>
+                      : ok ? <SeloVn tom="bom">Pronta para liberar</SeloVn>
+                        : <SeloVn tom="ruim" title={[...x.faltas, x.erroValor, ...x.errosDoc].filter(Boolean).join('\n')}>Falta corrigir ({x.faltas.length + (x.erroValor ? 1 : 0) + x.errosDoc.length})</SeloVn>}
+                    {x.mudou && <SeloVn tom="atencao">Correção não salva</SeloVn>}
                   </div>
                   <Botao pequeno icone={aberta ? mdiChevronUp : mdiChevronDown} onClick={() => alternar(o.id)} aria-expanded={aberta}>{aberta ? 'Recolher' : 'Conferir'}</Botao>
                 </div>
@@ -278,9 +284,9 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
                   <div className="acn-lfi-corpo acn-form-cheio">
                     <SeriaisDaOp texto={o.seriais_equipamentos} />
                     {(x.faltas.length > 0 || x.erroValor || x.errosDoc.length > 0) && (
-                      <Faixa tom="erro">Para liberar falta: {[...x.faltas, x.erroValor, ...x.errosDoc].filter(Boolean).join('; ')}.</Faixa>
+                      <FaixaVn tom="ruim">Para liberar falta: {[...x.faltas, x.erroValor, ...x.errosDoc].filter(Boolean).join('; ')}.</FaixaVn>
                     )}
-                    {!x.naLiberacao && <Faixa tom="atencao">{reenvio ? 'Esta OP não está mais devolvida ao Comercial' : 'Esta OP não está mais aguardando a liberação comercial'} ({o.status_geral}): ela não é liberada por aqui.</Faixa>}
+                    {!x.naLiberacao && <FaixaVn tom="atencao">{reenvio ? 'Esta OP não está mais devolvida ao Comercial' : 'Esta OP não está mais aguardando a liberação comercial'} ({o.status_geral}): ela não é liberada por aqui.</FaixaVn>}
 
                     <fieldset className="acn-lfi-grupo">
                       <legend>Cliente e nota</legend>
@@ -333,15 +339,15 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
                             : !fretes?.total ? `Nenhum frete de saída ligado a esta OP${o.frete_responsavel === 'FOB' ? ' (frete FOB: o cliente paga).' : '.'}`
                               : `${fretes.total} frete(s) de saída${fretes.transportadoras.length ? ` (${fretes.transportadoras.join(', ')})` : ''}${fretes.abertos ? `, ${fretes.abertos} ainda em cotação` : ''}.`}
                         </div>
-                        {aviso && <Faixa tom="erro">{aviso}</Faixa>}
-                        {somarMudou && <Faixa tom="atencao">Você trocou a resposta: ao salvar, o frete cobrado é recalculado pela cotação da Logística.</Faixa>}
+                        {aviso && <FaixaVn tom="ruim">{aviso}</FaixaVn>}
+                        {somarMudou && <FaixaVn tom="atencao">Você trocou a resposta: ao salvar, o frete cobrado é recalculado pela cotação da Logística.</FaixaVn>}
                       </fieldset>
                     )}
 
                     {verValores && (
                       <fieldset className="acn-lfi-grupo" data-teste="lfi-valores">
                         <legend>O que compõe o valor cobrado</legend>
-                        {x.congelado && <Faixa tom="atencao">A nota desta OP já foi emitida: os valores não mudam mais.</Faixa>}
+                        {x.congelado && <FaixaVn tom="atencao">A nota desta OP já foi emitida: os valores não mudam mais.</FaixaVn>}
                         <div className="acn-lfi-grade">
                           <label className="acn-lfi-campo"><span className="acn-label">Valor da venda</span>
                             <CampoMoeda className="acn-input" value={digitados[o.id]?.venda ?? ''} disabled={x.congelado} onChange={(r: string) => setDigitado(o.id, 'venda', r)} /></label>
@@ -383,7 +389,7 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
 
                     <fieldset className="acn-lfi-grupo">
                       <legend>Dados fiscais do cadastro</legend>
-                      {prontidao.erro ? <Faixa tom="erro">Não foi possível conferir os dados fiscais ({prontidao.erro}).</Faixa>
+                      {prontidao.erro ? <FaixaVn tom="ruim">Não foi possível conferir os dados fiscais ({prontidao.erro}).</FaixaVn>
                         : prontidao.carregando ? <span className="acn-ajuda">Conferindo…</span>
                           : p ? <DetalheDaProntidao p={p} /> : <span className="acn-ajuda">Sem conferência para esta OP.</span>}
                       <div className="acn-ajuda">Esta parte só avisa: quem completa NCM, CEST e os dados fiscais do cliente é o Fiscal, em Cadastros fiscais.</div>
@@ -408,15 +414,6 @@ export default function LiberarFiscalModal({ ids, currentUser, onClose, onLibera
           {verValores && ops.length > 1 && (
             <div className="acn-lfi-geral" data-teste="lfi-total-geral"><span>Total das {ops.length} OPs</span><strong>{reais(totalGeral)}</strong></div>
           )}
-        </div>
-        <div className="acn-modal-rodape acn-lfi-rodape">
-          <Botao onClick={() => void fechar()} disabled={salvando}>Cancelar</Botao>
-          <Botao onClick={salvarSo} disabled={salvando || !algumaMudanca || !leitura}>{salvando ? 'Salvando…' : 'Salvar correções'}</Botao>
-          <Botao variante="primario" icone={mdiSendOutline} disabled={salvando || !prontas.length || !leitura} onClick={liberar} data-teste="lfi-liberar">
-            {salvando ? 'Liberando…' : ops.length === 1 ? verbo : `${reenvio ? 'Reenviar' : 'Liberar'} ${prontas.length} ao Fiscal`}
-          </Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

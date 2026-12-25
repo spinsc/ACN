@@ -11,9 +11,11 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { mdiContentCopy } from '@mdi/js';
-import Icone from './Icone';
 import { bancoGeral as supabase } from './banco';
-import { Botao, Faixa, Chips } from './Interface';
+import { Botao, Chips } from './Interface';
+import { CartaoVn, FaixaVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-op.css';
 import { mostrarAviso } from './Feedback';
 import { copiarOp, numerosDasCopias, buscarCardsPorPv, cardDaCopia, pvDoNumero, MAX_COPIAS } from './CopiarOpOs';
 import { quantosItensVendidos, levaDaOp, naoLevaDaOp } from './CopiarOpItens';
@@ -88,17 +90,16 @@ export default function CopiarOpModal({ origem, currentUser, onClose, onCriadas 
   };
 
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro" role="dialog" aria-label="Copiar OP">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiContentCopy} size={16} /> Copiar OP {origem?.opl}</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div className="acn-ajuda">
-            {[origem?.cliente_nome, origem?.tipo_projeto, itensVendidos ? `${itensVendidos} item(ns) vendido(s)` : null].filter(Boolean).join(' · ')}
-          </div>
+    <JanelaVn nome="Copiar OP" titulo={`Copiar OP ${origem?.opl}`} tamanho="media" className="acn-jop-form" onFechar={salvando ? undefined : onClose}
+      sub={[origem?.cliente_nome, origem?.tipo_projeto, itensVendidos ? `${itensVendidos} item(ns) vendido(s)` : null].filter(Boolean).join(' · ')}
+      rodape={<>
+        <Botao variante="primario" icone={mdiContentCopy} disabled={!pronto || salvando} onClick={criar}>
+          {salvando ? 'Criando...' : linhas.length > 1 ? `Criar ${linhas.length} cópias` : 'Criar a cópia'}
+        </Botao>
+        <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
 
-          <div className="form-group">
+          <div>
             <label className="acn-label" htmlFor="cop-numeros">Número de cada cópia *</label>
             <textarea id="cop-numeros" className="acn-input" rows={5} value={texto} onChange={e => setTexto(e.target.value)} autoFocus
               placeholder={'1801\n1802\n1803'} />
@@ -108,7 +109,7 @@ export default function CopiarOpModal({ origem, currentUser, onClose, onCriadas 
           </div>
 
           {perguntaDosItens && (
-            <div className="form-group" data-teste="copiar-itens-vendidos">
+            <div data-teste="copiar-itens-vendidos">
               <label className="acn-label">Itens vendidos desta OP ({itensVendidos}) *</label>
               <Chips ativo={escolhaItens ?? ''} onChange={v => setEscolhaItens(v as 'sim' | 'nao')}
                 itens={[
@@ -120,14 +121,14 @@ export default function CopiarOpModal({ origem, currentUser, onClose, onCriadas 
               </div>
               {escolhaItens === null && <div className="acn-txt-atencao">Falta escolher se os itens vendidos vão junto.</div>}
               {semOsItens && (
-                <Faixa tom="atencao">
+                <FaixaVn tom="atencao">
                   As cópias entram em "Em Espera PCP" sem itens vendidos, sem lista de material e sem as respostas sobre o carro. Lance os itens de cada OP antes de o PCP começar. O valor e a quantidade da OP de origem continuam sendo copiados.
-                </Faixa>
+                </FaixaVn>
               )}
             </div>
           )}
 
-          <div className="form-group" data-teste="ligacao-com-o-crm">
+          <div data-teste="ligacao-com-o-crm">
             <label className="acn-label">Ligação das cópias com o CRM</label>
             <Chips ativo={modo} onChange={v => { setModo(v as 'mesmo' | 'proprio'); setEscolhas({}); }}
               itens={[
@@ -143,7 +144,7 @@ export default function CopiarOpModal({ origem, currentUser, onClose, onCriadas 
           </div>
 
           {linhas.length > 0 && (
-            <table className="acn-tabela acn-densa" data-teste="numeros-das-copias">
+            <table className="acn-tabela" data-teste="numeros-das-copias">
               <thead><tr><th>Digitado</th><th>Número da cópia</th><th>Card do CRM</th><th>Situação</th></tr></thead>
               <tbody>
                 {linhas.map((l, i) => {
@@ -172,35 +173,27 @@ export default function CopiarOpModal({ origem, currentUser, onClose, onCriadas 
               </tbody>
             </table>
           )}
-          {erroLista && <Faixa tom="erro">{erroLista}</Faixa>}
+          {erroLista && <FaixaVn tom="ruim">{erroLista}</FaixaVn>}
           {crmIndisponivel && (
-            <Faixa tom="erro" acao={<Botao pequeno onClick={() => setTentativaCards(n => n + 1)}>Tentar de novo</Botao>}>
+            <FaixaVn tom="ruim" acao={<Botao pequeno onClick={() => setTentativaCards(n => n + 1)}>Tentar de novo</Botao>}>
               Não foi possível consultar o CRM ({cards.erro}). Tente de novo, ou troque as cópias para "Mesmo card da OP de origem" ou "Sem card".
-            </Faixa>
+            </FaixaVn>
           )}
           {!crmIndisponivel && semCard.length > 0 && (
-            <Faixa tom="atencao">
+            <FaixaVn tom="atencao">
               {semCard.length === 1 ? 'Esta cópia vai ficar sem card' : `Estas ${semCard.length} cópias vão ficar sem card`}: {semCard.map(l => l.numero).join(', ')}. Se não for isso, troque na tabela antes de criar.
-            </Faixa>
+            </FaixaVn>
           )}
-          {erro && <Faixa tom="erro">{erro}</Faixa>}
+          {erro && <FaixaVn tom="ruim">{erro}</FaixaVn>}
 
-          <div className="acn-quadro tom-ok">
-            <div className="acn-quadro-titulo">A cópia leva</div>
-            {levaDaOp(!semOsItens).map((t, i) => <div key={i} className="acn-ajuda">• {t}</div>)}
+          <div className="acn-jop-duas">
+            <CartaoVn className="acn-quadro acn-jop-leva" titulo="A cópia leva">
+              <ul>{levaDaOp(!semOsItens).map((t, i) => <li key={i}>{t}</li>)}</ul>
+            </CartaoVn>
+            <CartaoVn className="acn-quadro acn-jop-leva" titulo="A cópia NÃO leva (é de cada carro e de cada OP)">
+              <ul>{naoLevaDaOp(!semOsItens).map((t, i) => <li key={i}>{t}</li>)}</ul>
+            </CartaoVn>
           </div>
-          <div className="acn-quadro">
-            <div className="acn-quadro-titulo">A cópia NÃO leva (é de cada carro e de cada OP)</div>
-            {naoLevaDaOp(!semOsItens).map((t, i) => <div key={i} className="acn-ajuda">• {t}</div>)}
-          </div>
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
-          <Botao variante="primario" icone={mdiContentCopy} disabled={!pronto || salvando} onClick={criar}>
-            {salvando ? 'Criando...' : linhas.length > 1 ? `Criar ${linhas.length} cópias` : 'Criar a cópia'}
-          </Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

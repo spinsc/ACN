@@ -3,7 +3,10 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mdiTruckFastOutline, mdiPlus, mdiCheck, mdiLinkVariantOff, mdiHistory } from '@mdi/js';
 import Icone from './Icone';
-import { Botao, BotaoFechar, Faixa, Selo } from './Interface';
+import { Botao, Faixa, Selo } from './Interface';
+import { FaixaVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-op.css';
 import { confirmar, mostrarAviso, pedirTexto } from './Feedback';
 import { podePedirSaidaConjunta, podeRegistrarSaidaConjunta } from './utils/permissoes';
 import {
@@ -62,7 +65,7 @@ function EscolhaDeOps({ candidatas, marcadas, fixas, aoMudar, base }: {
         ? <div className="acn-empty">{candidatas.length ? 'Nenhuma OP com esta busca.' : 'Nenhuma outra OP de envio de material pode entrar agora.'}</div>
         : (
           <div className="acn-rolagem acn-sc-lista">
-            <table className="acn-tabela acn-densa">
+            <table className="acn-tabela">
               <thead><tr><th aria-label="Escolher" /><th>OP</th><th>Cliente</th><th>Destino</th><th>Etapa</th><th>Frete</th></tr></thead>
               <tbody>
                 {lista.map(c => (
@@ -184,15 +187,32 @@ export function JanelaDaSaidaConjunta({ op, grupoId, currentUser, onClose, onMud
   const titulo = saida && !pedindo ? `Saída conjunta ${saida.numero}` : 'Sair no mesmo dia com outras OPs';
 
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-sc-jan" role="dialog" aria-label={titulo} data-acn-imediato data-teste="janela-saida-conjunta">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiTruckFastOutline} size={16} /> {titulo}</span>
-          <BotaoFechar onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn nome={titulo} teste="janela-saida-conjunta" titulo={titulo} className="acn-jop-form acn-sc-vn" onFechar={salvando ? undefined : onClose} caixa={{ 'data-acn-imediato': '' }}
+      rodape={<>
+        {pedindo && podePedir && estaEntre && candidatas && (
+          <Botao variante="primario" icone={mdiTruckFastOutline} disabled={salvando || !!erroDoPedido(marcadas.size)} onClick={() => { void pedir(); }}
+            title={erroDoPedido(marcadas.size) || undefined}>
+            {salvando ? 'Pedindo…' : `Sair no mesmo dia (${marcadas.size} OPs)`}
+          </Botao>
+        )}
+        {aberta && !pedindo && podeRegistrar && !incluindo && p && (
+          <Botao variante="primario" icone={mdiCheck} disabled={salvando || !p.podeSair} onClick={() => { void registrar(); }}
+            title={p.podeSair ? 'Os fretes do grupo saem agora, juntos, e as OPs seguem para a liberação comercial.' : `Ainda não dá: ${p.frase}.`}>
+            Registrar a saída do grupo
+          </Botao>
+        )}
+        {aberta && !pedindo && podePedir && !incluindo && <Botao icone={mdiPlus} disabled={salvando} onClick={() => { setIncluindo(true); setMarcadas(new Set()); }}>Incluir OPs</Botao>}
+        {aberta && incluindo && (
+          <>
+            <Botao variante="primario" icone={mdiPlus} disabled={salvando || !marcadas.size} onClick={() => { void incluir(); }}>{salvando ? 'Incluindo…' : `Incluir ${marcadas.size} OP(s)`}</Botao>
+            <Botao onClick={() => { setIncluindo(false); setMarcadas(new Set()); }} disabled={salvando}>Cancelar a inclusão</Botao>
+          </>
+        )}
+        <Botao onClick={onClose} disabled={salvando}>Fechar</Botao>
+        {aberta && !pedindo && podePedir && !incluindo && <Botao variante="perigo-sec" className="acn-jop-fim" disabled={salvando} onClick={() => { void desfazer(); }}>Desfazer o grupo</Botao>}
+      </>}>
           {!lida && <div className="acn-empty">Lendo a saída conjunta…</div>}
-          {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={() => { void ler(); }}>Tentar de novo</Botao>}>Não foi possível ler a saída conjunta: {erro}</Faixa>}
+          {erro && <FaixaVn tom="ruim" acao={<Botao pequeno onClick={() => { void ler(); }}>Tentar de novo</Botao>}>Não foi possível ler a saída conjunta: {erro}</FaixaVn>}
 
           {/* ── PEDIR ── */}
           {pedindo && (
@@ -202,18 +222,18 @@ export function JanelaDaSaidaConjunta({ op, grupoId, currentUser, onClose, onMud
                 "pronto para sair" quando a transportadora é escolhida, e a OP com frete do cliente (FOB) fica embalada esperando. Quando todas estiverem prontas,
                 a Logística registra a saída do grupo e todas seguem juntas. A OP do grupo sai inteira, numa embalagem só (sem remessa parcial).
               </div>
-              {!podePedir && <Faixa tom="atencao">Só o Comercial, os gerentes e o Admin pedem a saída conjunta.</Faixa>}
-              {erroCand && <Faixa tom="erro" acao={<Botao pequeno onClick={() => { void lerCandidatas(); }}>Tentar de novo</Botao>}>Não foi possível ler as OPs que podem entrar: {erroCand}</Faixa>}
+              {!podePedir && <FaixaVn tom="atencao">Só o Comercial, os gerentes e o Admin pedem a saída conjunta.</FaixaVn>}
+              {erroCand && <FaixaVn tom="ruim" acao={<Botao pequeno onClick={() => { void lerCandidatas(); }}>Tentar de novo</Botao>}>Não foi possível ler as OPs que podem entrar: {erroCand}</FaixaVn>}
               {candidatas == null && !erroCand && <div className="acn-empty">Lendo as OPs de envio que ainda não saíram…</div>}
               {candidatas && !estaEntre && (
-                <Faixa tom="erro">Esta OP não pode entrar numa saída conjunta agora. Entram só OPs de envio de material que ainda não saíram, inteiras (sem remessa parcial) e fora de outro grupo.</Faixa>
+                <FaixaVn tom="ruim">Esta OP não pode entrar numa saída conjunta agora. Entram só OPs de envio de material que ainda não saíram, inteiras (sem remessa parcial) e fora de outro grupo.</FaixaVn>
               )}
               {candidatas && estaEntre && podePedir && (
                 <>
                   <div className="acn-quadro-titulo">Escolha as OPs que saem junto {op?.opl ? `com a ${op.opl}` : ''} ({marcadas.size} marcada{marcadas.size === 1 ? '' : 's'})</div>
                   <EscolhaDeOps candidatas={candidatas} marcadas={marcadas} fixas={fixas} aoMudar={setMarcadas} base={op || null} />
-                  {mistura && <Faixa tom="atencao">{mistura}</Faixa>}
-                  <div className="form-group">
+                  {mistura && <FaixaVn tom="atencao">{mistura}</FaixaVn>}
+                  <div>
                     <label className="acn-label" htmlFor="sc-obs">Observação (opcional)</label>
                     <textarea id="sc-obs" className="acn-input" rows={2} value={obs} onChange={e => setObs(e.target.value)} placeholder="Ex.: o cliente vai receber tudo junto no mesmo dia" />
                   </div>
@@ -232,16 +252,16 @@ export function JanelaDaSaidaConjunta({ op, grupoId, currentUser, onClose, onMud
                 {saida.situacao === 'desfeita' && <span className="acn-fraco">· desfeita em {dataHora(saida.desfeita_em)}{saida.desfeita_por ? ` (${saida.desfeita_por})` : ''}</span>}
               </div>
               {saida.situacao === 'aberta' && (
-                <Faixa tom={p.podeSair ? 'ok' : 'info'}>
+                <FaixaVn tom={p.podeSair ? 'bom' : 'info'}>
                   {p.podeSair
                     ? <>Todas as OPs estão prontas. {podeRegistrar ? 'Registre a saída do grupo: os fretes saem juntos.' : 'A Logística registra a saída do grupo.'}</>
                     : <>{p.frase}. O grupo sai quando todas estiverem prontas.</>}
-                </Faixa>
+                </FaixaVn>
               )}
-              {saida.situacao === 'desfeita' && saida.desfeita_motivo && <Faixa tom="atencao">Desfeita: {saida.desfeita_motivo}</Faixa>}
+              {saida.situacao === 'desfeita' && saida.desfeita_motivo && <FaixaVn tom="atencao">Desfeita: {saida.desfeita_motivo}</FaixaVn>}
               {saida.observacao && <div className="acn-ajuda"><strong>Observação:</strong> {saida.observacao}</div>}
               <div className="acn-rolagem">
-                <table className="acn-tabela acn-densa acn-sc-membros">
+                <table className="acn-tabela acn-sc-membros">
                   <thead><tr><th>OP</th><th>Cliente</th><th>Destino</th><th>Frete</th><th>Situação no grupo</th>{aberta && podePedir && <th>Ações</th>}</tr></thead>
                   <tbody>
                     {membrosDoGrupo(saida).map(m => {
@@ -266,10 +286,10 @@ export function JanelaDaSaidaConjunta({ op, grupoId, currentUser, onClose, onMud
               {aberta && incluindo && (
                 <>
                   <div className="acn-quadro-titulo acn-titulo-solto">Incluir OPs no grupo ({marcadas.size} marcada{marcadas.size === 1 ? '' : 's'})</div>
-                  {erroCand && <Faixa tom="erro" acao={<Botao pequeno onClick={() => { void lerCandidatas(); }}>Tentar de novo</Botao>}>Não foi possível ler as OPs que podem entrar: {erroCand}</Faixa>}
+                  {erroCand && <FaixaVn tom="ruim" acao={<Botao pequeno onClick={() => { void lerCandidatas(); }}>Tentar de novo</Botao>}>Não foi possível ler as OPs que podem entrar: {erroCand}</FaixaVn>}
                   {candidatas == null && !erroCand && <div className="acn-empty">Lendo as OPs de envio que ainda não saíram…</div>}
                   {candidatas && <EscolhaDeOps candidatas={candidatas} marcadas={marcadas} fixas={new Set()} aoMudar={setMarcadas} base={op || null} />}
-                  {mistura && <Faixa tom="atencao">{mistura}</Faixa>}
+                  {mistura && <FaixaVn tom="atencao">{mistura}</FaixaVn>}
                 </>
               )}
 
@@ -284,33 +304,7 @@ export function JanelaDaSaidaConjunta({ op, grupoId, currentUser, onClose, onMud
               )}
             </>
           )}
-        </div>
-
-        <div className="acn-modal-rodape">
-          {aberta && !pedindo && podePedir && !incluindo && <Botao variante="perigo-sec" className="acn-sc-rodape-esq" disabled={salvando} onClick={() => { void desfazer(); }}>Desfazer o grupo</Botao>}
-          <Botao onClick={onClose} disabled={salvando}>Fechar</Botao>
-          {pedindo && podePedir && estaEntre && candidatas && (
-            <Botao variante="primario" icone={mdiTruckFastOutline} disabled={salvando || !!erroDoPedido(marcadas.size)} onClick={() => { void pedir(); }}
-              title={erroDoPedido(marcadas.size) || undefined}>
-              {salvando ? 'Pedindo…' : `Sair no mesmo dia (${marcadas.size} OPs)`}
-            </Botao>
-          )}
-          {aberta && !pedindo && podePedir && !incluindo && <Botao icone={mdiPlus} disabled={salvando} onClick={() => { setIncluindo(true); setMarcadas(new Set()); }}>Incluir OPs</Botao>}
-          {aberta && incluindo && (
-            <>
-              <Botao onClick={() => { setIncluindo(false); setMarcadas(new Set()); }} disabled={salvando}>Cancelar a inclusão</Botao>
-              <Botao variante="primario" icone={mdiPlus} disabled={salvando || !marcadas.size} onClick={() => { void incluir(); }}>{salvando ? 'Incluindo…' : `Incluir ${marcadas.size} OP(s)`}</Botao>
-            </>
-          )}
-          {aberta && !pedindo && podeRegistrar && !incluindo && p && (
-            <Botao variante="primario" icone={mdiCheck} disabled={salvando || !p.podeSair} onClick={() => { void registrar(); }}
-              title={p.podeSair ? 'Os fretes do grupo saem agora, juntos, e as OPs seguem para a liberação comercial.' : `Ainda não dá: ${p.frase}.`}>
-              Registrar a saída do grupo
-            </Botao>
-          )}
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -331,13 +325,13 @@ export function FaixaSaidaConjunta({ op, currentUser, onMudou }: { op: OpBase; c
   return (
     <>
       {erro
-        ? <Faixa tom="erro" acao={<Botao pequeno onClick={() => { void ler(); }}>Tentar de novo</Botao>}>Esta OP está numa saída conjunta, mas não foi possível ler o grupo: {erro}</Faixa>
+        ? <FaixaVn tom="ruim" acao={<Botao pequeno onClick={() => { void ler(); }}>Tentar de novo</Botao>}>Esta OP está numa saída conjunta, mas não foi possível ler o grupo: {erro}</FaixaVn>
         : (
           <div data-teste="faixa-saida-conjunta">
-            <Faixa tom="info" icone={mdiTruckFastOutline} acao={<Botao pequeno onClick={() => setAberta(true)}>Ver a saída conjunta</Botao>}>
+            <FaixaVn tom="info" icone={mdiTruckFastOutline} acao={<Botao pequeno onClick={() => setAberta(true)}>Ver a saída conjunta</Botao>}>
               <strong>Saída conjunta{saida ? ` ${saida.numero}` : ''}:</strong> esta OP sai no mesmo dia que {saida ? membrosDoGrupo(saida).filter(m => m.id !== String(op.id)).map(m => m.opl).join(', ') || 'outras OPs' : 'outras OPs'}
               {' '}(cada uma com a sua embalagem e o seu frete). {p ? `${p.frase}.` : ''}
-            </Faixa>
+            </FaixaVn>
           </div>
         )}
       {aberta && <JanelaDaSaidaConjunta op={op} currentUser={currentUser} onClose={() => setAberta(false)} onMudou={() => { void ler(); onMudou?.(); }} />}

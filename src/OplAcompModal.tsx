@@ -20,11 +20,12 @@ import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import Linkify from './Linkify';
 import { Botao } from './Interface';
 import { confirmar } from './Feedback';
-import Icone from './Icone';
-import { mdiMessageTextOutline, mdiNoteTextOutline, mdiPlus, mdiPencilOutline, mdiTrashCanOutline } from '@mdi/js';
+import { explicarErroDoBanco } from './ErroDoBanco';
+import { CartaoVn, FaixaVn, SeloVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-op.css';
+import { mdiPlus, mdiPencilOutline, mdiTrashCanOutline } from '@mdi/js';
 import type { Livre } from './LivreTipos';
-
-// 12e48 (09/10/2026): a cor de cada setor saiu daqui para o design.css ([data-acomp-setor="…"] define --acn-aco-cor; setor fora da lista fica com a cor padrão, como antes). Atenção: as chaves são sem acento ("Producao"), como sempre foram.
 
 const ABA_DESTINO: Record<string, string> = {
   op: 'producao',
@@ -58,6 +59,7 @@ export default function OplAcompModal({
   const alternar = (n: string) => setMarcadas(prev => { const nv = new Set(prev); nv.has(n) ? nv.delete(n) : nv.add(n); return nv; });
   const [lista,    setLista]    = useState<Livre[]>([]);
   const [loading,  setLoading]  = useState(true);
+  const [naoLeu,   setNaoLeu]   = useState('');   // leitura recusada nunca vale como "nenhum acompanhamento"
   const [texto,    setTexto]    = useState('');
   const [salvando, setSalvando] = useState(false);
   // 22/10/2026: a nota escrita pode ser editada ou apagada por quem a escreveu (e pelo Admin)
@@ -76,7 +78,8 @@ export default function OplAcompModal({
       : q.eq('referencia_id', referenciaId).eq('referencia_tipo', referenciaType);
     const { data, error } = await q.order('criado_em', { ascending: false });
     if (error) console.error('[OplAcompModal] load:', error.message);
-    setLista(data || []);
+    setNaoLeu(error ? explicarErroDoBanco(error) : '');
+    if (!error) setLista(data || []);
     setLoading(false);
   };
 
@@ -173,139 +176,86 @@ export default function OplAcompModal({
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-aco-jan" data-acomp-setor={setor} role="dialog" aria-label="Acompanhamentos">
-        {/* Cabeçalho */}
-        <div className="acn-aco-cab">
-          <div>
-            <div className="acn-aco-tit"><Icone path={mdiMessageTextOutline} size={17} />Acompanhamentos</div>
-            <div className="acn-aco-sub">{referenciaDesc} — {setor}</div>
+    <JanelaVn nome="Acompanhamentos" titulo="Acompanhamentos" tamanho="media" className="acn-jop-form acn-aco-vn" onFechar={onClose}
+      selos={!loading && !naoLeu && <SeloVn>{lista.length} registro(s)</SeloVn>} sub={`${referenciaDesc} — ${setor}`}
+      rodape={<>
+        <Botao variante="primario" icone={salvando ? undefined : mdiPlus} onClick={() => salvar()} disabled={!texto.trim() || salvando}>
+          {salvando ? 'Salvando...' : 'Registrar'}
+        </Botao>
+        <Botao onClick={onClose}>Fechar</Botao>
+      </>}>
+      <CartaoVn titulo="Novo acompanhamento" className="acn-aco-nova">
+        {/* Recados de 1 clique: registram e notificam na hora, sem digitar. */}
+        {sugestoes && sugestoes.length > 0 && (
+          <div className="acn-aco-rapidos">
+            <div className="acn-ajuda">Recado rápido — registra e avisa os envolvidos em 1 clique:</div>
+            <div>{sugestoes.map(sug => <Botao key={sug} pequeno onClick={() => salvar(sug)} disabled={salvando} title={sug}>{sug}</Botao>)}</div>
           </div>
-          <span className="acn-aco-qtd">
-            {lista.length} registro(s)
-          </span>
-        </div>
+        )}
 
-        <div className="acn-modal-corpo acn-aco-corpo">
-          {/* Lista de registros */}
-          <div className="acn-aco-lista">
-            {loading ? (
-              <div className="acn-empty">
-                Carregando...
-              </div>
-            ) : lista.length === 0 ? (
-              <div className="acn-empty acn-aco-vazio">
-                <Icone path={mdiMessageTextOutline} size={28} />
-                <div>Nenhum acompanhamento registrado ainda.</div>
-              </div>
-            ) : (
-              <div className="acn-aco-itens">
-                {lista.map(item => (
-                  <div key={item.id} className="acn-aco-item" data-acomp-setor={item.setor}>
-                    {/* Linha de metadados */}
-                    <div className="acn-aco-meta">
-                      <div className="acn-aco-meta-esq">
-                        <span className="acn-aco-setor">
-                          {item.setor || '—'}
-                        </span>
-                        <span className="acn-aco-avatar">
-                          {(item.usuario_nome || '?')[0].toUpperCase()}
-                        </span>
-                        <span className="acn-aco-nome">
-                          {item.usuario_nome || '—'}
-                        </span>
-                      </div>
-                      <span className="acn-ajuda acn-aco-quando">
-                        {fmtDT(item.criado_em)}{item.editado_em ? ` · editada em ${fmtDT(item.editado_em)}` : ''}
-                      </span>
-                    </div>
+        <MencaoTextarea
+          value={texto}
+          onChange={setTexto}
+          rows={3}
+          placeholder="Descreva o andamento, decisão ou pendência... use @Nome para mencionar"
+        />
 
-                    {/* Texto */}
-                    {editandoId === item.id ? (
-                      <div className="acn-aco-edicao" data-edicao-nota>
-                        <MencaoTextarea value={textoEdit} onChange={setTextoEdit} rows={3} placeholder="Texto da nota" />
-                        <div className="acn-aco-edicao-botoes">
-                          <Botao pequeno variante="primario" disabled={!textoEdit.trim() || ocupado} onClick={() => salvarEdicao(item)}>{ocupado ? 'Salvando…' : 'Salvar'}</Botao>
-                          <Botao pequeno disabled={ocupado} onClick={() => { setEditandoId(null); setTextoEdit(''); }}>Cancelar</Botao>
-                        </div>
-                      </div>
-                    ) : (
-                      <>
-                        <div className="acn-aco-texto">
-                          <Linkify text={item.texto} />
-                        </div>
-                        {podeMexer(item) && (
-                          <div className="acn-aco-edicao-botoes">
-                            <Botao pequeno variante="discreto" icone={mdiPencilOutline} disabled={ocupado} onClick={() => { setEditandoId(item.id); setTextoEdit(item.texto || ''); }}>Editar</Botao>
-                            <Botao pequeno variante="discreto" icone={mdiTrashCanOutline} disabled={ocupado} onClick={() => apagar(item)}>Apagar</Botao>
-                          </div>
-                        )}
-                      </>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Novo acompanhamento */}
-          <div className="acn-aco-novo">
-            <div className="acn-quadro-titulo acn-aco-novo-tit">
-              <Icone path={mdiNoteTextOutline} size={13} />Novo acompanhamento
+        {outras.length > 0 && (
+          <div className="acn-aco-irmas">
+            <div className="acn-ajuda">
+              Esta OP faz parte de um lote. Marque as outras OPs que devem receber <b>a mesma nota</b> ({marcadas.size} de {outras.length} marcada(s)); quem for mencionado recebe um aviso só.
             </div>
-
-            {/* Recados de 1 clique: registram e notificam na hora, sem digitar. */}
-            {sugestoes && sugestoes.length > 0 && (
-              <div className="acn-aco-sugestoes">
-                <div className="acn-ajuda">
-                  Recado rápido — registra e avisa os envolvidos em 1 clique:
-                </div>
-                <div className="acn-aco-chips">
-                  {sugestoes.map(sug => (
-                    <Botao key={sug} pequeno className="acn-aco-sug" onClick={() => salvar(sug)} disabled={salvando} title={sug}>
-                      {sug}
-                    </Botao>
-                  ))}
-                </div>
-              </div>
-            )}
-
-            <MencaoTextarea
-              value={texto}
-              onChange={setTexto}
-              rows={3}
-              placeholder="Descreva o andamento, decisão ou pendência... use @Nome para mencionar"
-            />
-
-            {outras.length > 0 && (
-              <div className="acn-aco-lote">
-                <div className="acn-ajuda">
-                  Esta OP faz parte de um lote. Marque as outras OPs que devem receber <b>a mesma nota</b> ({marcadas.size} de {outras.length} marcada(s)); quem for mencionado recebe um aviso só.
-                </div>
-                <div className="acn-aco-edicao-botoes">
-                  <Botao data-acn-altera pequeno disabled={salvando} onClick={() => setMarcadas(new Set(outras.map(o => String(o.numero))))}>Marcar todas</Botao>
-                  <Botao data-acn-altera pequeno disabled={salvando} onClick={() => setMarcadas(new Set())}>Limpar</Botao>
-                </div>
-                <div className="acn-aco-lote-lista">
-                  {outras.map(o => (
-                    <label key={o.numero} className="acn-aco-lote-item">
-                      <input type="checkbox" checked={marcadas.has(String(o.numero))} onChange={() => alternar(String(o.numero))} disabled={salvando} />
-                      <span>{o.numero}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
-            )}
+            <div className="acn-aco-irmas-lista">
+              {outras.map(o => (
+                <label key={o.numero}>
+                  <input type="checkbox" checked={marcadas.has(String(o.numero))} onChange={() => alternar(String(o.numero))} disabled={salvando} />
+                  <span>{o.numero}</span>
+                </label>
+              ))}
+            </div>
+            <div className="acn-aco-dupla">
+              <Botao data-acn-altera pequeno disabled={salvando} onClick={() => setMarcadas(new Set(outras.map(o => String(o.numero))))}>Marcar todas</Botao>
+              <Botao data-acn-altera pequeno disabled={salvando} onClick={() => setMarcadas(new Set())}>Limpar</Botao>
+            </div>
           </div>
-        </div>
+        )}
+      </CartaoVn>
 
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose}>Fechar</Botao>
-          <Botao variante="primario" className="acn-aco-registrar" icone={salvando ? undefined : mdiPlus} onClick={() => salvar()} disabled={!texto.trim() || salvando}>
-            {salvando ? 'Salvando...' : 'Registrar'}
-          </Botao>
-        </div>
-      </div>
-    </div>
+      {naoLeu && <FaixaVn tom="ruim" acao={<Botao pequeno onClick={() => { void load(); }}>Tentar de novo</Botao>}>Não foi possível ler os acompanhamentos: {naoLeu}</FaixaVn>}
+      {loading ? <div className="acn-empty">Carregando...</div>
+        : !lista.length ? !naoLeu && <div className="acn-empty">Nenhum acompanhamento registrado ainda.</div>
+        : (
+          <ol className="acn-aco-notas">
+            {lista.map(item => (
+              <li key={item.id} data-nota={item.id}>
+                <div className="acn-aco-quem">
+                  <b>{item.usuario_nome || '—'}</b>
+                  <SeloVn>{item.setor || '—'}</SeloVn>
+                  <span>{fmtDT(item.criado_em)}{item.editado_em ? ` · editada em ${fmtDT(item.editado_em)}` : ''}</span>
+                </div>
+                {editandoId === item.id ? (
+                  <div data-edicao-nota>
+                    <MencaoTextarea value={textoEdit} onChange={setTextoEdit} rows={3} placeholder="Texto da nota" />
+                    <div className="acn-aco-dupla">
+                      <Botao pequeno variante="primario" disabled={!textoEdit.trim() || ocupado} onClick={() => salvarEdicao(item)}>{ocupado ? 'Salvando…' : 'Salvar'}</Botao>
+                      <Botao pequeno disabled={ocupado} onClick={() => { setEditandoId(null); setTextoEdit(''); }}>Cancelar</Botao>
+                    </div>
+                  </div>
+                ) : (
+                  <>
+                    <div className="acn-aco-dito"><Linkify text={item.texto} /></div>
+                    {podeMexer(item) && (
+                      <div className="acn-aco-dupla">
+                        <Botao pequeno variante="discreto" icone={mdiPencilOutline} disabled={ocupado} onClick={() => { setEditandoId(item.id); setTextoEdit(item.texto || ''); }}>Editar</Botao>
+                        <Botao pequeno variante="discreto" icone={mdiTrashCanOutline} disabled={ocupado} onClick={() => apagar(item)}>Apagar</Botao>
+                      </div>
+                    )}
+                  </>
+                )}
+              </li>
+            ))}
+          </ol>
+        )}
+    </JanelaVn>
   );
 }
