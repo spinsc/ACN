@@ -226,6 +226,12 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 - **6.3** Erros em português e histórico de etapa numa linha só, com o autor certo. [P]
 - **6.4** "Pedir cadastro do item" (Menção ao Admin, com o nome e a OP); quem cadastra não muda. [P]
 
+**Onda 6, como ficou (publicada em 25/12/2026; tela e Menções, e a mudança do banco do item 6.3 aplicada no mesmo dia):**
+- **6.1** "Editar a OP" de uma OP devolvida mostra no alto quem devolveu, o motivo e **o que falta** (calculado sobre o que está no formulário) e ganha **"Salvar e reenviar"**. Faltando algo, salva e **não reenvia**, diz o que falta e reabre a janela. Em lote com "o lote inteiro", reenvia as devolvidas que estiverem completas, com um aviso só ao PCP (a que a edição do lote não alcançou, a pausada e a com cancelamento pedido ficam de fora; se os motivos forem diferentes, pergunta antes mostrando um por um). O "Salvar e fechar" do clique fora só grava, nunca reenvia. A janela da OP (a do aviso das Menções) mostra o motivo a todos e, para quem tem a aba Comercial, "Editar e reenviar" e "Reenviar". As regras do reenvio saíram do `CrmTab` para `ReenvioRegras.ts` e `ReenvioDaDevolvida.ts`.
+- **6.2** A Nova OP/OS diz **tudo o que falta de uma vez** na linha "Falta:" (vermelha depois de tentar criar); o ✕ e o Cancelar perguntam quando há algo digitado. O que só o banco sabe (item sem código, perguntas do carro, CEP, número repetido) continua sendo conferido ao criar. A linha não leva ao campo ao clicar.
+- **6.3** Erros do banco em português no Comercial e na aba Vendas do Telecom. A mudança de etapa vira **uma linha só, com quem moveu**: SQL em `supabase/sql/comercial_historico_de_etapa.sql` (`_reverter` e `_teste`, 6 de 6 num ensaio desfeito). Aplicado em 25/12 (custo igual antes e depois). As linhas em dobro de antes (147 em 90 dias) não são mudadas.
+- **6.4** Na linha do item sem código, quem não é Admin tem **"Pedir cadastro do item"**: uma Menção a cada Admin, sem repetir enquanto o Admin não a leu. Quem cadastra não muda.
+
 ### Onda 7 — Funil e gestão (depois da conversa com o pessoal)
 - **7.1** Filtro no quadro: retorno atrasado, sem próximo contato, parado (a regra da aba Vendas do Telecom). [P/M]
 - **7.2** Motivo de perda e desistência obrigatório, com lista, e relatório. [P]
@@ -290,6 +296,10 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 | D30 | **"Passou da prometida" é só a data prometida**; a previsão da fábrica vencida não conta (25/12) | 5.1 |
 | D31 | A lista **abre nas vendas da própria pessoa** (responsável ou vendedor); gerentes e Admin, e quem não tem nenhuma, abrem em todas (25/12) | 5.1 |
 | D32 | Venda ganha sem OP entra como **chip "Sem OP"**, que lista os cards com "Lançar OP" (25/12) | 5.1 |
+| D33 | "Salvar e reenviar" com dado faltando: **salva e não reenvia**, lista o que falta (25/12) | 6.1 |
+| D34 | "Editar e reenviar" e "Reenviar" na janela da OP devolvida: **quem tem a aba Comercial** (25/12) | 6.1 |
+| D35 | Lote com "o lote inteiro": **reenvia todas as devolvidas** que ficarem completas (25/12) | 6.1 |
+| D36 | O pedido de cadastro de item vai aos **Admins** (25/12) | 6.4 |
 
 **Ressalva:** os detalhes abaixo não foram perguntados e são propostas minhas a confirmar: "kit fechado" é o mesmo ponto da troca de fluxo (Almoxarifado fecha o kit; na venda de envio, a embalagem); o que o cancelamento desliga; a data prometida poder ser data ou "dias após o carro chegar"; o selo "Sem OP".
 

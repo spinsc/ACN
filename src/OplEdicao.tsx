@@ -25,6 +25,7 @@ import { kitFechado, TRAVADOS_NO_KIT } from './MudancaDeVenda';
 import { FaixaDoKitFechado } from './MudancaDeVendaTela';
 import { depoisDaMudanca, motivoQueNaoTrocaOFluxo, type UnidadeMudada } from './MudancaDeVendaDados';
 import { PerguntasDaOpComercial } from './PerguntasDaOpComercial';
+import { DevolucaoNaEdicao } from './DevolucaoNaEdicao';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { VeiculoDaOp } from './VeiculoCadastro';
 import { carregarVeiculos, textoVeiculo } from './Veiculos';
@@ -631,7 +632,7 @@ function EntradaCom({ c, valor, onChange, centrosCusto, tiposProjeto, onVeiculo 
 }
 
 export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCusto = [], tiposProjeto = [],
-                                    salvando = false, onSalvar, onCancelar, onAlterarNumero = null }: { opl?: Opl | null; form?: Livre | null; onCampo: (campo: string, valor: unknown) => void; currentUser: UsuarioLogado; centrosCusto?: { codigo: string; nome: string }[]; tiposProjeto?: string[]; salvando?: boolean; onSalvar?: () => void | Promise<void>; onCancelar: () => void; onAlterarNumero?: (() => void | Promise<void>) | null }) {
+                                    salvando = false, onSalvar, onSalvarEReenviar, onCancelar, onAlterarNumero = null }: { opl?: Opl | null; form?: Livre | null; onCampo: (campo: string, valor: unknown) => void; currentUser: UsuarioLogado; centrosCusto?: { codigo: string; nome: string }[]; tiposProjeto?: string[]; salvando?: boolean; onSalvar?: () => void | Promise<void>; onSalvarEReenviar?: () => void | Promise<void>; onCancelar: () => void; onAlterarNumero?: (() => void | Promise<void>) | null }) {
   // OP de lote: "esta alteração vale para só esta unidade ou o lote inteiro" (16/10/2026); a gravação mora em CrmTab.salvarOplEdit + EdicaoDeLote.ts
   const tamanhoDoLote = useTamanhoDoLote(opl?.opl);
   const envio = soEnvio(form?.fluxo_entrega ?? opl?.fluxo_entrega);
@@ -657,6 +658,8 @@ export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCust
     return norm(antes) !== norm(agora);
   };
   const qtdAlterados = CAMPOS_OPL_COMERCIAL.filter(c => visivel(c) && mudou(c)).length;
+  // 6.1 (25/12/2026): a OP devolvida ao Comercial mostra por que voltou e o que falta, e salva já reenviando
+  const devolvida = opl?.status_geral === 'Devolvida Comercial' && !!onSalvarEReenviar;
 
   return (
     <JanelaVn classeFundo="acn-oe-overlay com" className="acn-jop-form acn-oe-vn" nome={`Editar OP ${opl?.opl}`} titulo={`Editar OP ${opl?.opl}`} onFechar={salvando ? undefined : onCancelar}
@@ -666,13 +669,16 @@ export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCust
       )}
       rodape={
         <div className="acn-oe-pe acn-oe-rodape com">
-          <Botao variante="primario" disabled={salvando} onClick={onSalvar}>{salvando ? 'Salvando...' : 'Salvar alterações'}</Botao>
+          {devolvida && <Botao variante="primario" disabled={salvando} onClick={onSalvarEReenviar}>{salvando ? 'Salvando...' : 'Salvar e reenviar'}</Botao>}
+          <Botao variante={devolvida ? undefined : 'primario'} data-acn-salvar disabled={salvando} onClick={onSalvar}>{salvando ? 'Salvando...' : 'Salvar alterações'}</Botao>
           <Botao disabled={salvando} onClick={onCancelar}>Cancelar</Botao>
           <span className="acn-oe-contagem" data-mudou={qtdAlterados ? '' : undefined}>
             {qtdAlterados ? `${qtdAlterados} campo${qtdAlterados > 1 ? 's' : ''} alterado${qtdAlterados > 1 ? 's' : ''}` : 'Nada alterado ainda'}
           </span>
         </div>
       }>
+      {devolvida && <DevolucaoNaEdicao opl={opl!} form={form} />}
+
       <p className="acn-ajuda">
         A fase da OP não se muda por aqui: ela anda pelos botões do fluxo de cada setor.
         {!podeVerValores && ' Os valores estão ocultos para o seu acesso.'}

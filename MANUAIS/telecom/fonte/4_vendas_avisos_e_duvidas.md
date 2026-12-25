@@ -5,6 +5,7 @@
 As **análises e demandas**, que eram uma aba, passaram para a **Visão geral** (logo abaixo da lista de OPs), com o mesmo painel de sempre:
 
 - **Vendas** é o comercial enxuto do operador de vendas do setor privado: contato, proposta, pedido fechado (com a OP lançada pela janela Nova OP) e acompanhamento, tudo nos mesmos cards do CRM.
+- Na janela **Nova OP**, a linha **Falta:** acima dos botões diz tudo o que ainda não foi preenchido (fica vermelha depois de tentar criar). O **✕** e o **Cancelar** perguntam antes de jogar fora o que foi digitado. Item sem código no cadastro: o botão **Pedir cadastro do item** avisa os administradores.
 - **Análises e demandas** (na Visão geral) traz as demandas dos outros setores para o Telecom e as análises técnicas.
 
 ### As quatro formas de ver as Vendas

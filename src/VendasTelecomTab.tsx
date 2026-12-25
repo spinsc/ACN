@@ -7,6 +7,7 @@
 // (rádio em envio de material, que cai na Separação e envio do Telecom; Fatia 2, 03/11/2026). O faturamento segue no Fiscal; a cotação é a Formação de Preços aberta do card (04/11/2026) e o acompanhamento (retornos de hoje, parados, perdas e @menção no andamento) é a Fatia 3 (04/11/2026).
 // ─────────────────────────────────────────────────────────────────────────────
 // 25/12/2026 (etapa 6 do visual novo): Quadro (a de partida), Lista com o contato ao lado, Tabela (todas as colunas) e Perdas olham a mesma leitura; as janelas estão em VendasTelecomJanelas.tsx.
+import { explicarErroDoBanco } from './ErroDoBanco';
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { createPortal } from 'react-dom';
 import { bancoCrm as supabase } from './banco';
@@ -94,7 +95,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
       if (cotsLidas) setCotacoesPorCard(cots);
     } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
       // a lista que já estava na tela fica; a faixa diz o motivo (leitura recusada nunca vira "nenhum contato")
-      setErro(e?.message || 'erro desconhecido');
+      setErro(e ? explicarErroDoBanco(e) : 'erro desconhecido');
     }
     setCarregando(false);
   }, []);
@@ -133,7 +134,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
     const lead = estagioDoTipo('lead'); if (!lead) { mostrarAviso('Não encontrei a etapa Lead do funil. Tente atualizar a tela.', 'erro'); return; }
     const { data, error } = await supabase.from('crm_oportunidades').update({ estagio_id: lead.id, motivo_desistencia: null, atualizado_em: agoraISO() })
       .eq('id', c.id).eq('estagio_id', c.estagio_id!).select('id');
-    if (error || !data?.length) { mostrarAviso('Não foi possível reativar o contato: ' + (error?.message || 'ele mudou de etapa enquanto você olhava; atualize a tela') + '.', 'erro'); await carregar(true); return; }
+    if (error || !data?.length) { mostrarAviso('Não foi possível reativar o contato: ' + (error ? explicarErroDoBanco(error) : 'ele mudou de etapa enquanto você olhava; atualize a tela.'), 'erro'); await carregar(true); return; }
     logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: c.id, changeType: 'UPDATE', oldRow: { estagio: 'Desistência' }, newRow: { estagio: 'Lead' }, user: currentUser });
     const aviso = await retirarPedidos(c, currentUser);   // o cliente voltou: o pedido de cancelamento sai
     if (aviso) mostrarAviso(aviso, 'atencao');

@@ -161,6 +161,7 @@ let perguntando = false;
 
 function fechar(janela: HTMLElement, fundo: HTMLElement, semPerguntar: boolean) {
   const botao = botaoDe(janela, 'fechar');
+  if (semPerguntar) zerar(janela);   // já respondido: o ✕ da própria janela não pergunta de novo (podeDescartarJanela)
   const clicar = () => {
     if (botao) { botao.click(); return; }
     // sem botão de fechar: vale a regra de clicar no fundo que a própria janela tiver
@@ -249,6 +250,19 @@ export async function podeSairDoDetalhe(onde?: Element | null): Promise<boolean>
     zerar(detalhe);
   } finally { perguntando = false; }
   return podeSairDoDetalhe(onde);   // pode haver outro por salvar
+}
+
+/** ✕ e Cancelar que jogam fora o que foi digitado: a mesma pergunta do clique fora, sem "Salvar". `true` = pode fechar. `alvo` = o botão clicado. */
+export async function podeDescartarJanela(alvo: Element | null): Promise<boolean> {
+  const janela = janelaDe(alvo);
+  if (!janela || !temAlteracao(janela)) return true;
+  if (perguntando || ocupada(janela)) return false;
+  perguntando = true;
+  try {
+    if (await perguntarSaida({ podeSalvar: false, salvarDesligado: false }) !== 'descartar') return false;
+    zerar(janela);
+    return true;
+  } finally { perguntando = false; }
 }
 
 // ── os ouvintes ──────────────────────────────────────────────────────────────
