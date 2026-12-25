@@ -3,6 +3,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { mdiPauseCircleOutline, mdiPlayCircleOutline } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Faixa, Selo, hojeISO } from './Interface';
+import { FaixaVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
 import { confirmar, escolher, mostrarAviso } from './Feedback';
 import { perguntaDaRetomada } from './DataPrometida';
 import { temPoderDeGerente } from './utils/permissoes';
@@ -52,32 +54,27 @@ function ModalPausar({ op, currentUser, onClose, onFeito }: { op: Livre; current
   };
 
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando && !motivo) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro" role="dialog" aria-label="Pausar a OP" data-teste="pausar-op">
-        <div className="acn-modal-cab"><span className="modal-title"><Icone path={mdiPauseCircleOutline} size={16} /> Pausar a OP {op.opl}</span></div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div className="acn-ajuda">Enquanto pausada, a OP não anda: nenhum setor muda a etapa, separa, inicia o serviço ou envia. Ao retomar, os dias parados são somados ao prazo de entrega, e você decide se somam também à data prometida ao cliente.</div>
-          {!unidades.pronto && <div className="acn-ajuda">Conferindo a OP...</div>}
-          {unidades.erro && <Faixa tom="erro">Não foi possível conferir a OP ({unidades.erro}). Feche e tente de novo.</Faixa>}
-          {porque && !loteInteiro && <Faixa tom="erro">Esta OP não pode ser pausada: {porque}.</Faixa>}
-          {unidades.lista.length > 1 && (
-            <label className="acn-pausa-lote">
-              <input type="checkbox" checked={loteInteiro} onChange={e => setLoteInteiro(e.target.checked)} />
-              {' '}Pausar o lote inteiro ({pausaveis.length} de {unidades.lista.length} unidades podem ser pausadas)
-            </label>
-          )}
-          <div className="form-group">
-            <label className="acn-label" htmlFor="pausa-motivo">Justificativa *</label>
-            <textarea id="pausa-motivo" className="acn-input" rows={3} autoFocus value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Por que a OP precisa parar? Ex.: aguardando resposta do cliente sobre…" />
-            <div className="acn-ajuda">O setor que está com a OP recebe esta justificativa nas Menções.</div>
-          </div>
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
-          <Botao variante="perigo" icone={mdiPauseCircleOutline} disabled={!pronto} onClick={pausar}>{salvando ? 'Pausando...' : alvos.length > 1 ? `Pausar ${alvos.length} OPs` : 'Pausar OP'}</Botao>
-        </div>
+    <JanelaVn nome="Pausar a OP" teste="pausar-op" tamanho="pequena" titulo={`Pausar a OP ${op.opl}`} className="acn-jop-form" onFechar={salvando ? undefined : onClose}
+      rodape={<>
+        <Botao variante="perigo" icone={mdiPauseCircleOutline} disabled={!pronto} onClick={pausar}>{salvando ? 'Pausando...' : alvos.length > 1 ? `Pausar ${alvos.length} OPs` : 'Pausar OP'}</Botao>
+        <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
+      <p>Enquanto pausada, a OP não anda: nenhum setor muda a etapa, separa, inicia o serviço ou envia. Ao retomar, os dias parados são somados ao prazo de entrega, e você decide se somam também à data prometida ao cliente.</p>
+      {!unidades.pronto && <div className="acn-ajuda">Conferindo a OP...</div>}
+      {unidades.erro && <FaixaVn tom="ruim">Não foi possível conferir a OP ({unidades.erro}). Feche e tente de novo.</FaixaVn>}
+      {porque && !loteInteiro && <FaixaVn tom="ruim">Esta OP não pode ser pausada: {porque}.</FaixaVn>}
+      {unidades.lista.length > 1 && (
+        <label className="acn-jop-marcar">
+          <input type="checkbox" checked={loteInteiro} onChange={e => setLoteInteiro(e.target.checked)} />
+          <span>Pausar o lote inteiro ({pausaveis.length} de {unidades.lista.length} unidades podem ser pausadas)</span>
+        </label>
+      )}
+      <div>
+        <label className="acn-label" htmlFor="pausa-motivo">Justificativa *</label>
+        <textarea id="pausa-motivo" className="acn-input" rows={3} autoFocus value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Por que a OP precisa parar? Ex.: aguardando resposta do cliente sobre…" />
+        <div className="acn-ajuda">O setor que está com a OP recebe esta justificativa nas Menções.</div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 

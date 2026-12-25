@@ -166,7 +166,7 @@ module.exports = {
       const ok = await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-opl button')].find(x => /Veículo chegou à matriz/.test(x.innerText)); if (!b) return false; b.scrollIntoView({ block: 'center' }); b.setAttribute('data-foto-alvo', '1'); return true; });
       console.log('botão da chegada:', ok);
       await H.espera(400);
-      if (ok) await page.evaluate(() => { const b = document.querySelector('[data-foto-alvo="1"]'); let c = b.closest('.acn-opl-bloco') || b.parentElement; while (c.parentElement && !/VEÍCULO E ENTREGA/i.test(c.innerText.slice(0, 60)) && c.parentElement.className !== 'acn-opl-corpo') c = c.parentElement; c.setAttribute('data-foto-card', '1'); });
+      if (ok) await page.evaluate(() => { const b = document.querySelector('[data-foto-alvo="1"]'); const c = b.closest('.acn-vn-cartao'); c.setAttribute('data-foto-card', '1'); });
       if (ok) await H.salvar(page, '28-veiculo-chegou', { el: '[data-foto-card="1"]' });
     } finally { await browser.close(); }
   },

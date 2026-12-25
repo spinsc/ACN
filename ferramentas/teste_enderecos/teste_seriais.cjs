@@ -124,7 +124,7 @@ function oples(url, r) {
     // ── 4. a janela da OP ──
     await ir('/op/' + uuid(4));
     await page.waitForSelector('.acn-opl ' + CHIPS, { timeout: 40000 });
-    const naOp = await textoDe('.acn-opl-situacao ' + CHIPS);
+    const naOp = await textoDe('.acn-jop-situacao ' + CHIPS);
     confere('a janela da OP mostra os seriais no alto', naOp.length === 1 && naOp[0].includes('999'), JSON.stringify(naOp));
     await page.screenshot({ path: path.join(SAIDA, 'seriais_op_janela.png') });
 

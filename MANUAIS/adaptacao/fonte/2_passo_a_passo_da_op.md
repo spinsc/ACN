@@ -132,7 +132,7 @@ Menu **⋯** > **Anexos** (o número mostra quantos já existem). Use **Anexar A
 
 ## Ver detalhes da OP
 
-Menu **⋯** > **Ver detalhes** (ou um clique no número da OP) abre a **janela da OP**, a mesma que os outros setores usam: onde está agora, progresso, itens vendidos, anexos, atualizações do andamento, histórico de movimentações, prazos, veículo e entrega e responsáveis por setor.
+Menu **⋯** > **Ver detalhes** (ou um clique no número da OP) abre a **janela da OP**, a mesma que os outros setores usam: onde está agora, as etapas por que a OP passa (com a de agora marcada), itens vendidos, anexos, atualizações do andamento, histórico de movimentações, prazos, veículo e entrega e responsáveis por setor.
 
 ![A janela da OP aberta pela Adaptação](img/27-detalhes-da-op.jpg)
 
