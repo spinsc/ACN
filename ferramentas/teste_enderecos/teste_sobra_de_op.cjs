@@ -45,8 +45,8 @@ const escritaSimulada = (url, metodo, corpo) => {
 
 const PAINEL = '[data-painel="sobras"]', JAN = '.acn-sobra-jan';
 const texto = (page, s) => page.evaluate((x) => { const e = document.querySelector(x); return e ? e.innerText.replace(/\s+/g, ' ') : null; }, s);
-const abaConferir = (page) => page.evaluate(() => { const b = [...document.querySelectorAll('.acn-set-abas button')].find((x) => x.innerText.includes('A conferir')); return b ? b.innerText.replace(/\s+/g, ' ').trim() : null; });
-const conferir = (page, opl) => page.evaluate((s, o) => { const d = [...document.querySelectorAll(s + ' .acn-alm-pend')].find((x) => x.innerText.includes(o)); const b = d && [...d.querySelectorAll('button')].find((y) => /CONFERIR O QUE VOLTOU/.test(y.innerText)); if (!b) return false; b.click(); return true; }, PAINEL, opl);
+const abaConferir = (page) => page.evaluate(() => { const b = [...document.querySelectorAll('.acn-almx .acn-vn-abas button')].find((x) => x.innerText.includes('A conferir')); return b ? b.innerText.replace(/\s+/g, ' ').trim() : null; });
+const conferir = (page, opl) => page.evaluate((s, o) => { const d = [...document.querySelectorAll(s + ' .acn-alm-pend')].find((x) => x.innerText.includes(o)); const b = d && [...d.querySelectorAll('button')].find((y) => /CONFERIR O QUE VOLTOU/i.test(y.innerText)); if (!b) return false; b.click(); return true; }, PAINEL, opl);
 const botao = (page, re) => page.evaluate((j, s) => { const b = [...document.querySelectorAll(j + ' button')].find((x) => new RegExp(s).test(x.innerText.trim())); if (!b || b.disabled) return false; b.click(); return true; }, JAN, re);
 const campo = async (page, nome, valor) => {
   const sel = `${JAN} input[aria-label="Quanto voltou de ${nome}"]`;

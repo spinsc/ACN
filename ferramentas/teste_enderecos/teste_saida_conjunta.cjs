@@ -129,17 +129,17 @@ async function almoxarifado() {
       return [n, tr ? { texto: tr.innerText.replace(/\s+/g, ' '), botoes: [...tr.querySelectorAll('button')].map(b => b.innerText.trim()) } : null];
     })));
     confere('a OP do grupo leva o selo SAI JUNTO na fila', ['A9922.2612', 'A9924.2612'].every(n => linhas[n] && linhas[n].texto.includes('SAI JUNTO') || (linhas[n] && linhas[n].texto.includes('SAI COM O GRUPO'))), linhas);
-    confere('a já embalada diz que espera o grupo e não mostra EMBALAR', linhas['A9922.2612'] && linhas['A9922.2612'].texto.includes('Embalada, espera o grupo') && !linhas['A9922.2612'].botoes.some(b => b.includes('EMBALAR')), linhas['A9922.2612']);
-    confere('a embalada sem o aviso ao grupo mostra CONCLUIR NA SAÍDA CONJUNTA', linhas['A9925.2612'] && linhas['A9925.2612'].botoes.includes('CONCLUIR NA SAÍDA CONJUNTA'), linhas['A9925.2612']);
+    confere('a já embalada diz que espera o grupo e não mostra EMBALAR', linhas['A9922.2612'] && linhas['A9922.2612'].texto.includes('Embalada, espera o grupo') && !linhas['A9922.2612'].botoes.some(b => b.includes('Embalar')), linhas['A9922.2612']);
+    confere('a embalada sem o aviso ao grupo mostra CONCLUIR NA SAÍDA CONJUNTA', linhas['A9925.2612'] && linhas['A9925.2612'].botoes.includes('Concluir na saída conjunta'), linhas['A9925.2612']);
     gravacoes.length = 0;
-    await page.evaluate(() => { const tr = [...document.querySelectorAll('tr')].find(x => x.innerText.includes('A9925.2612')); [...tr.querySelectorAll('button')].find(b => b.innerText.includes('CONCLUIR NA SAÍDA')).click(); });
+    await page.evaluate(() => { const tr = [...document.querySelectorAll('tr')].find(x => x.innerText.includes('A9925.2612')); [...tr.querySelectorAll('button')].find(b => b.innerText.includes('Concluir na saída')).click(); });
     await espera(2000);
     const emb = gravacoes.find(g => /\/rpc\/op_saida_conjunta_embalada/.test(g.url));
     confere('o "Concluir" só avisa o banco, com a OP', !!emb && JSON.parse(emb.corpo).p_op === OP_E.id && gravacoes.length === 1, gravacoes.map(g => g.url));
 
     // embalar a OP FOB do grupo: a etapa não muda, não abre frete, o banco é avisado DEPOIS
     gravacoes.length = 0;
-    const abriu = await page.evaluate(() => { const tr = [...document.querySelectorAll('tr')].find(x => x.innerText.includes('A9924.2612')); const b = tr && [...tr.querySelectorAll('button')].find(x => x.innerText.includes('EMBALAR')); if (b) b.click(); return !!b; });
+    const abriu = await page.evaluate(() => { const tr = [...document.querySelectorAll('tr')].find(x => x.innerText.includes('A9924.2612')); const b = tr && [...tr.querySelectorAll('button')].find(x => x.innerText.includes('Embalar')); if (b) b.click(); return !!b; });
     confere('a OP do grupo que falta embalar tem EMBALAR', abriu);
     await page.waitForSelector('.acn-alm-emb', { timeout: 20000 }); await espera(800);
     const jan = await page.evaluate(() => ({ texto: document.querySelector('.acn-alm-emb').innerText, botoes: [...document.querySelectorAll('.acn-alm-emb .acn-modal-rodape button')].map(b => b.innerText.trim()) }));

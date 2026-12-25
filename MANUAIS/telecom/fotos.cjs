@@ -108,14 +108,14 @@ const escolher = async (page, nome) => { await page.evaluate(n => [...document.q
 
 (async () => {
   const todas = [...OPS, MISTA, ...EXTERNAS];
-  const { browser, page, gravacoes } = await L.abrir({ largura: 1280, altura: 820, simular: simular(todas), escritaSimulada: () => ({ body: [] }) });
+  const { browser, page, gravacoes } = await L.abrir({ largura: 1280, altura: 820, visaoDoAlmox: 'lista', simular: simular(todas), escritaSimulada: () => ({ body: [] }) });
   try {
     if (quer('visao')) { await ir(page, '#/telecom'); await escolher(page, 'A903.2612'); await foto(page, '01-visao-geral.jpg'); }
     if (quer('vendas')) {
       await ir(page, '#/telecom/vendas'); await foto(page, '10-vendas-quadro.jpg');
       await ir(page, '#/telecom/vendas/lista'); await escolher(page, 'Condomínio Atrasado'); await foto(page, '11-vendas-lista.jpg');
     }
-    if (quer('separacao')) { await ir(page, '#/telecom/separacao'); await foto(page, '02-separacao-e-envio.jpg'); }
+    if (quer('separacao')) { await ir(page, '#/telecom/separacao'); await page.evaluate(() => document.querySelector('.acn-almx .acn-vn-item-abrir')?.click()); await L.espera(800); await foto(page, '02-separacao-e-envio.jpg'); }
     if (quer('instalacao')) {
       await ir(page, '#/telecom/instalacao');
       await foto(page, '03-instalacao-do-telecom.jpg');

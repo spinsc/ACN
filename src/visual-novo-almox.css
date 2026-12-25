@@ -1,0 +1,68 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   VISUAL NOVO — Almoxarifado e Telecom › Separação e envio (etapa 4): AlmoxarifadoTab.tsx e AlmoxDetalhe.tsx. A barra, a linha da lista e as caixas do detalhe são as do PCP
+   (visual-novo-pcp.css); as células da Tabela seguem com as classes `acn-alm-*` do design.css e do almoxfila.css.
+   ══════════════════════════════════════════════════════════════════════════ */
+.acn-almx-alto { flex: 0 0 auto; }
+.acn-almx .acn-pcp-faixas:empty { display: none; }
+.acn-almx .acn-fsp { min-width: 0; }
+/* no Telecom a aba ocupa o espaço da tela dele */
+.acn-almx.acn-almx-dentro { flex: 1 1 auto; height: auto; min-height: 0; }
+.acn-almx.acn-almx-dentro.acn-vn-rola { overflow: auto; }
+.acn-almx-dentro .acn-alm-conferir:has(> *) { flex: 0 0 auto; max-height: min(34vh, 260px); overflow-y: auto; padding: 12px 18px 0; }
+.acn-almx-dentro.acn-vn-rola .acn-alm-conferir:has(> *) { max-height: none; overflow: visible; padding: 0; }
+
+/* os números do dia: uma faixa fina embaixo dos filtros */
+.acn-vn .acn-alm-topo { background: var(--acn-vn-folha); }
+.acn-vn .acn-alm-hoje { display: flex; flex-wrap: wrap; gap: 4px 26px; margin: 0; padding: 0 18px 10px; }
+.acn-vn .acn-alm-hoje .acn-kpi { display: flex; align-items: baseline; gap: 6px; min-width: 0; min-height: 0; margin: 0; padding: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; font-size: 13px; color: var(--acn-vn-texto); }
+.acn-vn .acn-alm-hoje .acn-kpi::before { display: none; }
+.acn-vn .acn-alm-hoje .acn-kpi .rot { font-size: 13px; font-weight: 600; text-transform: none; letter-spacing: 0; color: var(--acn-vn-texto); }
+.acn-vn .acn-alm-hoje .acn-kpi .val { font-size: 15px; font-weight: 700; line-height: 1.3; color: var(--acn-vn-tinta); }
+.acn-vn .acn-alm-hoje .acn-kpi .sub { font-size: 12px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-alm-hoje .acn-kpi[data-tom=ruim] :is(.rot, .val) { color: var(--acn-vn-ruim); }
+
+/* a caixinha de marcar para imprimir, com alvo de dedo */
+.acn-vn .acn-alm-marcar { width: 18px; height: 18px; accent-color: var(--acn-vn-acao); }
+.acn-alm-alvo { display: grid; place-items: center; width: 40px; height: 40px; cursor: pointer; }
+.acn-alm-marcar-todas { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 13px; color: var(--acn-vn-texto); cursor: pointer; }
+.acn-vn .acn-alm-barra-marcadas { flex: 0 0 auto; margin: 0; bottom: 0; border-width: 1px 0 0; border-radius: 0; border-color: var(--acn-vn-borda); background: var(--acn-vn-folha); box-shadow: 0 -4px 14px rgb(0 0 0 / .08); padding-right: 130px; }
+.acn-vn.acn-vn-rola .acn-alm-barra-marcadas { margin: 0 -26px 12px; padding-left: 26px; }
+
+/* o detalhe */
+.acn-alm-situacao > * + * { margin-top: 6px; }
+.acn-vn .acn-alm-situacao .acn-alm-embalar .acn-selo { max-width: 100%; }
+.acn-vn .acn-alm-situacao :is(.acn-alm-obs, .acn-ajuda) { font-size: 14px; color: var(--acn-vn-texto); overflow-wrap: anywhere; }
+.acn-almx .acn-vn-detalhe [data-teste=recado-na-janela] { margin-top: 12px; }
+
+/* a Tabela */
+.acn-almx .acn-alm-tabela { border: 1px solid var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); }
+.acn-vn .acn-alm-tabela .acn-alm-porque { color: var(--acn-vn-ruim); }
+.acn-vn .acn-alm-tabela :is(.acn-alm-cliente, .acn-alm-obs) { font-size: 13px; color: var(--acn-vn-texto); }
+.acn-vn .acn-alm-tabela .acn-alm-embalar .acn-selo { max-width: 240px; }
+.acn-alm-fechei { margin-top: 16px; }
+
+/* A conferir */
+.acn-vn .acn-alm-pend { margin: 0; padding: 12px 0; border-top: 1px solid var(--acn-vn-linha-2); }
+.acn-vn .acn-alm-pend:first-of-type { border-top: 0; }
+.acn-vn .acn-alm-pend-titulo { font-size: 14px; }
+.acn-vn .acn-alm-fabricada { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px 18px; }
+.acn-est-pf-lista { margin: 6px 0 0; padding-left: 18px; }
+
+html body .acn-vn .acn-alm-pend-titulo :is(.acn-ats-link, .acn-link-b, .acn-btlink):not(#acn), html body .acn-almx.acn-vn td .acn-ats-link:not(#acn) { display: inline-flex; align-items: center; min-height: 32px; }
+@media (pointer: coarse) { html body .acn-vn .acn-alm-pend-titulo :is(.acn-ats-link, .acn-link-b, .acn-btlink):not(#acn), html body .acn-almx.acn-vn td .acn-ats-link:not(#acn) { min-height: 40px; } }
+
+/* janelas pequenas */
+.acn-vn .acn-alm-sanada-tit { display: inline-flex; align-items: center; gap: 8px; color: var(--acn-vn-ruim); }
+.acn-vn .acn-alm-lote-tabela { max-height: 220px; }
+.acn-vn .acn-sobra-qtd { width: 110px; }
+
+@media (max-width: 639.98px) {
+  /* no celular o pedido de serviço de terceiro fica só com o desenho, ao lado da busca (o nome continua para o leitor de tela) */
+  .acn-alm-so-largo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .acn-alm-topo .acn-vn-barra .acn-vn-busca { flex: 1 1 220px; }
+  .acn-vn .acn-alm-hoje { flex-wrap: nowrap; gap: 20px; overflow-x: auto; padding: 0 14px 8px; }
+  .acn-vn .acn-alm-hoje .acn-kpi { flex: 0 0 auto; }
+  .acn-vn .acn-alm-fabricada { grid-template-columns: minmax(0, 1fr); }
+  .acn-vn.acn-vn-rola .acn-alm-barra-marcadas { margin-inline: -14px; padding-left: 14px; }
+}
+@media print { .acn-almx-alto, .acn-alm-barra-marcadas { display: none !important; } }
