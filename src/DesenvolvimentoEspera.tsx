@@ -6,6 +6,7 @@
 // (`estadoGuardadoDaEspera`, `esperaBloqueia`); aqui ficam só a leitura do que chegou e as peças de tela. Toda gravação segue a rotina segura da demanda (`useExecutar`).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useEffect, useMemo, useState } from 'react';
+import { JanelaVn } from './VisualNovoJanela';
 import Icone from './Icone';
 import { Botao, Faixa, Selo } from './Interface';
 import { pedirTexto, mostrarAviso } from './Feedback';
@@ -178,13 +179,12 @@ function ModalItensEsperados({ demanda, currentUser, executar, onClose }: Livre)
   };
 
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro" role="dialog" aria-label="Itens esperados pelo desenvolvimento" data-teste="itens-esperados">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiPackageVariantClosed} size={16} /> Material que o desenvolvimento espera</span>
-          <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" onClick={onClose} disabled={salvando} />
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn tamanho="media" nome="Itens esperados pelo desenvolvimento" teste="itens-esperados" titulo="Material que o desenvolvimento espera" onFechar={salvando ? undefined : onClose}
+      rodape={<>
+        <Botao variante="primario" icone={mdiPackageVariantClosed} disabled={salvando || !links.length} onClick={salvar}>{salvando ? 'Gravando…' : `Esperar ${links.length || ''} ${links.length === 1 ? 'item' : 'itens'}`.replace('  ', ' ')}</Botao>
+        <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
+        <div className="acn-dev-nova">
           <div className="acn-ajuda">
             {demanda.numero_opl ? <>Compras da OP <strong>{demanda.numero_opl}</strong>. </> : 'Esta demanda não tem OP: busque a compra pelo número ou pelo material. '}
             Marque o(s) item(ns) que precisam chegar antes de o desenvolvimento começar; o primeiro que chegar de cada item conta.
@@ -224,11 +224,6 @@ function ModalItensEsperados({ demanda, currentUser, executar, onClose }: Livre)
           <ParticipantesPicker value={avisar} onChange={setAvisar} rotulo="Quem a Engenharia avisa quando o material chegar (caixa de Menções)" />
           {erro && <Faixa tom="erro">{erro}</Faixa>}
         </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
-          <Botao variante="primario" icone={mdiPackageVariantClosed} disabled={salvando || !links.length} onClick={salvar}>{salvando ? 'Gravando…' : `Esperar ${links.length || ''} ${links.length === 1 ? 'item' : 'itens'}`.replace('  ', ' ')}</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

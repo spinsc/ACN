@@ -1,6 +1,6 @@
 // Testa a Engenharia no visual novo (etapa 9): a moldura, o Quadro (Quadro, Agenda, Lista, Tabela) e a Análise. Dados INVENTADOS e toda gravação bloqueada.
 // O arrastar, os filtros e a janela de iniciar a etapa estão em ../teste_enderecos/teste_engenharia_quadro.cjs.
-//   SEM_BANCO=1 BASE=http://localhost:5230/ACN/ NODE_PATH=<…> node ferramentas/visual_novo/teste_engenharia_vn.cjs      SO=lista|passos|operador|analise|falha|horas|tabela|minhas|extras|relatorios|layout|lh (layout de Horas/Tarefas)   FOTOS=<pasta fora do repositório>
+//   SEM_BANCO=1 BASE=http://localhost:5230/ACN/ NODE_PATH=<…> node ferramentas/visual_novo/teste_engenharia_vn.cjs      SO=lista|passos|operador|analise|falha|horas|tabela|minhas|extras|relatorios|layout|lh (layout de Horas/Tarefas)|dev|devgrava|ld (layout do Desenvolvimento)   FOTOS=<pasta fora do repositório>
 const fs = require('fs'), path = require('path');
 if (!process.env.SEM_BANCO) { console.error('rode com SEM_BANCO=1: este teste é só de dados inventados'); process.exit(2); }
 const { abrir, espera, esperarSistema, BASE } = require('../teste_enderecos/lib_enderecos.cjs');
@@ -11,8 +11,8 @@ let certos = 0; const erros = [];
 const confere = (nome, ok, extra) => { if (ok) certos++; else erros.push(nome + (extra !== undefined ? ' → ' + JSON.stringify(extra).slice(0, 700) : '')); };
 let vez = Promise.resolve();   // uma entrada da conta de teste por vez
 const entrar = o => { const minha = vez.then(() => abrir(o)); vez = minha.catch(() => {}); return minha; };
-const PRONTO = '.acn-eq .acn-vn-kc, .acn-eq .acn-vn-item, .acn-eq tbody tr td, .acn-eq .acn-faixa, .acn-eq-agenda, [data-teste=os-veiculares], .acn-eng .acn-faixa, .acn-ht .acn-vn-item, .acn-ht tbody tr td, .acn-ht .acn-vn-dados';
-const ESCRITA = (u, m, corpo, cab) => { const id = (u.match(/id=eq\.([0-9a-f-]+)/) || [])[1] || 'x', x = { ...([...dados.PROJETOS, ...dados.TAREFAS, ...dados.DEMANDAS, ...dados.OSS, ...dados.HORAS, ...dados.EXTRAS].find(l => l.id === id) || { id }), ...(m === 'PATCH' ? JSON.parse(corpo || '{}') : {}) }; return { status: m === 'POST' ? 201 : 200, body: /object\+json/.test((cab || {}).accept || '') ? x : [x] }; };
+const PRONTO = '.acn-eq .acn-vn-kc, .acn-eq .acn-vn-item, .acn-eq tbody tr td, .acn-eq .acn-faixa, .acn-eq-agenda, [data-teste=os-veiculares], .acn-eng .acn-faixa, .acn-ht .acn-vn-item, .acn-ht tbody tr td, .acn-ht .acn-vn-dados, .acn-dsv .acn-vn-kc, .acn-dsv .acn-vn-item, .acn-dsv .acn-faixa';
+const ESCRITA = (u, m, corpo, cab) => { const id = (u.match(/id=eq\.([0-9a-f-]+)/) || [])[1] || 'x', x = { ...([...dados.PROJETOS, ...dados.TAREFAS, ...dados.DEMANDAS, ...dados.OSS, ...dados.HORAS, ...dados.EXTRAS, ...dados.DEVS, ...dados.ITENS_PCP].find(l => l.id === id) || { id }), ...(m === 'PATCH' ? JSON.parse(corpo || '{}') : {}) }; return { status: m === 'POST' ? 201 : 200, body: /object\+json/.test((cab || {}).accept || '') ? x : [x] }; };
 async function abrirEm(rota, o = {}) {
   const t = await entrar({ largura: 1440, altura: 900, simular: dados.simular, escritaSimulada: ESCRITA, ...o }), p = t.page;
   if (o.escuro) await p.evaluateOnNewDocument(() => { localStorage.setItem('acn_dark', '1'); localStorage.setItem('darkMode', 'true'); });
@@ -196,6 +196,41 @@ async function relatorios() {
   } finally { await t.browser.close(); }
 }
 
+const D = { simular: dados.simularDev }, CARTAO = n => `.acn-dq-card[data-demanda="${uuid(n)}"] `, JD = J('Demanda de desenvolvimento');
+async function dev() {
+  const t = await abrirEm('/engenharia', D), { p } = t;
+  try {
+    await foto(p, 'dev'); confere('abre no quadro, uma coluna por etapa', (await textos(p, '.acn-dq-col h4')).join('|') === 'A definir|1. Concepção|2. Criação|3. Desenvolvimento|4. Prototipagem|5. Validação|6. Produção|7. Acabamento|8. Entrega|Pedidos do PCP|Concluídas|Canceladas', await textos(p, '.acn-dq-col h4'));
+    confere('situações com a contagem', (await textos(p, '.acn-dsv .acn-filtros button')).join('|') === 'Todas 8|Em andamento 6|Concluídas 1|Canceladas 1', await textos(p, '.acn-dsv .acn-filtros button'));
+    confere('os oito alertas, os zerados apagados', (await p.$$('.acn-dev-alerta')).length === 8 && /Atrasadas ?1/.test((await texto(p, '[data-alerta=atrasada]'))) && await p.$eval('[data-alerta=custo]', e => e.classList.contains('apagado') && /dentro da meta/.test(e.title)), await textos(p, '.acn-dev-alerta'));
+    const c = await texto(p, CARTAO(7)); confere('cartão: OP, atraso, etapa, responsável, previsão e idade', /OP A902\.2612 — Suporte com etapa atrasada/.test(c) && /atrasada/i.test(c) && /1\/8/.test(c) && /Ana Projetista/.test(c) && /Prev\. /.test(c) && /mexida há 1 dia/.test(c) && /Produto novo/i.test(c), c);
+    confere('cartão automático e do PCP', /Automática/.test(await texto(p, CARTAO(5))) && /Pedido do PCP/.test(await texto(p, CARTAO(8))) && /Pediu: Solicitante Exemplo/.test(await texto(p, CARTAO(1))), [await texto(p, CARTAO(5)), await texto(p, CARTAO(8))]);
+    await clicar(p, '.acn-dev-alerta', 'Atrasadas'); confere('o alerta filtra', (await p.$$('.acn-dq-card')).length === 1); await clicar(p, '.acn-dev-alerta', 'Atrasadas'); await clicar(p, '.acn-dsv .acn-filtros button', 'Canceladas'); confere('só a coluna das canceladas', (await textos(p, '.acn-dq-col h4')).join('|') === 'Canceladas'); await clicar(p, '.acn-dsv .acn-filtros button', 'Todas');
+    await clicar(p, CARTAO(2) + 'button', 'Abrir', 1200); await foto(p, 'dev-janela'); let j = await texto(p, JD.trim()); confere('a janela mostra a demanda inteira', /Barra sinalizadora/.test(j) && /2\/8 etapas · 25% concluído/.test(j) && /suporte novo/.test(j) && /croqui-de-exemplo/.test(j) && /Área Livre/i.test(j) && /Solicitar serviço de terceiro/.test(j) && /Histórico/i.test(j) && /projeto\//.test(await hash(p)), j.slice(0, 700));
+    confere('menu do gerente', !!(await p.$(JD + '[aria-label="Ações do gerente"]'))); await clicar(p, JD + '[aria-label="Ações do gerente"]', '', 300); confere('com os passos de sempre', (await textos(p, MENU)).join('|') === 'Voltar para a etapa anterior|Alterar o tipo de desenvolvimento|Pausar a demanda|Cancelar a demanda', await textos(p, MENU)); await p.keyboard.press('Escape'); await clicar(p, JD + '.acn-modal-rodape button', 'Fechar', 700); confere('fecha', !(await p.$(JD.trim())) && !/projeto/.test(await hash(p)));
+    await clicar(p, '.acn-dsv .acn-vn-visao button', 'Lista'); confere('a Lista agrupa por etapa', (await textos(p, ITEM)).length === 6 && /Concluídas · 1/i.test(await texto(p, '.acn-vn-grupo')) && /visao=lista/.test(await hash(p)), await textos(p, '.acn-vn-grupo'));
+    await clicar(p, ITEM, 'OP A902'); await foto(p, 'dev-lista'); j = await texto(p, DET.trim()); confere('a demanda ao lado', /Suporte com etapa atrasada/.test(j) && /Etapa atrasada há 4 dias/.test(j) && /Abrir em janela/.test(j) && /Área Livre/i.test(j), j.slice(0, 500));
+    confere('as oito etapas, com a de agora marcada', (await p.$$(DET + '.acn-vn-passos > li')).length === 8 && /Criação/.test(await texto(p, DET + '.acn-vn-passos > [aria-current=step]')));
+    await clicar(p, ITEM, 'Defletor'); confere('sem tipo: pede o tipo', /Qual é o tipo deste desenvolvimento/.test(await texto(p, DET + '.acn-dev-tipo')), await texto(p, DET.trim())); await clicar(p, ITEM, 'OP A903'); await espera(600); await foto(p, 'dev-pcp'); j = await texto(p, DET.trim()); confere('pedido do PCP: os itens e as ações', /Aguardando a Engenharia/.test(j) && /Estrutura da barra no carro novo/.test(j) && /1 de 2 item/.test(j) && /Preciso para/.test(j) && (await textos(p, DET + 'td .acn-b')).join('|') === 'Iniciar|Cancelar|Reabrir', [j.slice(0, 600), await textos(p, DET + 'td .acn-b')]);
+    await clicar(p, ITEM, 'Suporte pausado'); confere('pausada: a faixa', /Demanda pausada: nada avança/.test(await texto(p, DET.trim()))); await clicar(p, '.acn-vn-grupo', 'Canceladas'); await clicar(p, ITEM, 'Suporte cancelado'); confere('cancelada: o motivo, sem serviço de terceiro', /cliente desistiu/.test(await texto(p, DET.trim())) && !/Solicitar serviço/.test(await texto(p, DET.trim())));
+    await clicar(p, ITEM, 'OP A902'); await p.type(DET + '.acn-dev-livre textarea', 'medir de novo'); await clicar(p, ITEM, 'Defletor', 500); confere('com algo por salvar, pergunta antes de trocar', /salv/i.test(await texto(p, '.acn-dialogo')), await texto(p, '.acn-dialogo')); await clicar(p, '.acn-dialogo button', 'Continuar'); confere('e continua onde estava', await p.$eval(DET + '.acn-dev-livre textarea', e => e.value === 'medir de novo'));
+    semErro(t);
+  } finally { await t.browser.close(); }
+}
+async function devgrava() {
+  const t = await abrirEm('/engenharia?visao=lista', D), { p } = t, U = () => gravou(t, 'PATCH', /engenharia_desenvolvimento\?/).pop();
+  try {
+    await clicar(p, ITEM, 'OP A902'); await p.type(DET + '.acn-dev-livre textarea', 'medir de novo'); await clicar(p, DET + 'button', 'Salvar área livre', 1200); confere('grava a área livre', U() && U().corpo.area_livre === 'medir de novo', U());
+    await clicar(p, DET + '[aria-label="Ações do gerente"]', '', 300); await clicar(p, MENU, 'Pausar', 700); await p.type('.acn-dialogo-campo', 'falta desenho'); await clicar(p, SIM, '', 1300); confere('pausa com o motivo, só se ninguém mexeu', U().corpo.situacao === 'pausada' && /falta desenho/.test(JSON.stringify(U().corpo.historico)) && /atualizado_em=eq/.test(U().url), U());
+    await clicar(p, DET + 'button', 'Abrir em janela', 900); confere('abre em janela pelo endereço', !!(await p.$(JD.trim())) && /projeto\//.test(await hash(p))); await clicar(p, JD + '.acn-modal-rodape button', 'Fechar', 700);
+    await clicar(p, DET + 'button', 'Solicitar serviço de terceiro', 1800); confere('pede serviço de terceiro ligado ao projeto', /OP A902\.2612 — Suporte com etapa atrasada/.test(await texto(p, '.modal-overlay')), (await texto(p, '.modal-overlay')).slice(0, 300)); await p.goto('about:blank'); await p.goto(BASE + '#/engenharia', { waitUntil: 'domcontentloaded' }); await esperarSistema(p); await p.waitForSelector('.acn-dq-card'); await espera(800);
+    const N = J('Nova demanda de desenvolvimento'); await clicar(p, '.acn-dsv-topo button', 'Nova demanda', 700); await foto(p, 'dev-nova'); await clicar(p, N + 'button', 'Criar'); confere('sem título não cria', !gravou(t, 'POST', /engenharia_desenvolvimento/).length); await p.type(N + 'input[placeholder^="Ex: Suporte"]', 'Peça nova'); await clicar(p, N + 'button', 'Criar'); confere('sem tipo não cria', !gravou(t, 'POST', /engenharia_desenvolvimento/).length); await p.select(N + '[aria-label="Tipo de desenvolvimento"]', 'produto_novo'); await clicar(p, N + 'button', 'Criar', 1500);
+    const g = gravou(t, 'POST', /engenharia_desenvolvimento/)[0], c = g && [].concat(g.corpo)[0]; confere('cria com as oito etapas, o tipo e o solicitante', c && c.titulo === 'Peça nova' && c.etapas.length === 8 && c.tipo_desenvolvimento === 'produto_novo' && c.solicitante_nome && c.origem === 'manual' && !(await p.$(N.trim())), g); semErro(t);
+  } finally { await t.browser.close(); }
+  const o = await abrirEm('/engenharia?visao=lista', { ...D, usuario: BRUNO }); try { await clicar(o.p, ITEM, 'OP A902'); confere('quem não é gerente não tem o menu', !(await o.p.$('[aria-label="Ações do gerente"]')) && /Área Livre/i.test(await texto(o.p, DET.trim()))); } finally { await o.browser.close(); }
+  const f = await abrirEm('/engenharia', { simular: (u, r) => (/engenharia_desenvolvimento\?/.test(u) ? { status: 500, body: { message: 'leitura de prova recusada' } } : dados.simular(u, r)) }); try { confere('demandas não lidas: diz, e não afirma que não há', /Não foi possível ler as demandas/.test(await texto(f.p, '.acn-dsv')) && !/cadastrada ainda/.test(await texto(f.p, '.acn-dsv')), await texto(f.p, '.acn-dsv')); } finally { await f.browser.close(); }
+}
+
 const TAMANHOS = { computador: { largura: 1440, altura: 900 }, escuro: { largura: 1440, altura: 900, escuro: true }, notebook: { largura: 1180, altura: 720 }, deitado: { largura: 1024, altura: 768, toque: true }, tablet: { largura: 768, altura: 1024, toque: true, escuro: true }, celular: { largura: 390, altura: 780, toque: true }, 'celular-deitado': { largura: 780, altura: 390, toque: true }, pequeno: { largura: 340, altura: 660, toque: true, escuro: true } };
 const layout = Object.fromEntries(Object.entries(TAMANHOS).map(([nome, o]) => ['layout-' + nome, async () => {
   const t = await abrirEm('/engenharia/quadro', o), { p } = t, estreito = o.largura < 960;
@@ -224,8 +259,18 @@ const lh = Object.fromEntries(Object.entries(TAMANHOS).map(([nome, o]) => ['lh-'
   } finally { await t.browser.close(); }
 }]));
 
+const ld = Object.fromEntries(Object.entries(TAMANHOS).map(([nome, o]) => ['ld-' + nome, async () => {
+  const t = await abrirEm('/engenharia', { ...o, ...D }), { p } = t, estreito = o.largura < 960;
+  const mede = async (parte, raiz) => { await foto(p, `${nome}-${parte}`); const r = await medir(p, raiz); confere(`${nome}: ${parte} sem problema de leitura ou corte`, !r.length, r.slice(0, 10)); };
+  try {
+    await mede('dev', '.acn-eng'); confere(`${nome}: o quadro tem altura para trabalhar`, await p.$eval('.acn-dq-quadro', e => e.getBoundingClientRect().height) > 300, await p.$eval('.acn-dq-quadro', e => e.getBoundingClientRect().height));
+    await clicar(p, CARTAO(2) + 'button', 'Abrir', 1200); await mede('dev-janela', JD.trim()); await clicar(p, JD + '.acn-modal-rodape button', 'Fechar', 700); await clicar(p, '.acn-dsv-topo button', 'Nova demanda', 700); await mede('dev-nova', J('Nova demanda de desenvolvimento').trim()); await clicar(p, J('Nova demanda de desenvolvimento') + '.acn-fechar', '');
+    await clicar(p, '.acn-dsv .acn-vn-visao button', 'Lista'); await mede('dev-lista', '.acn-eng'); for (const x of ['OP A902', 'Defletor', 'OP A903', 'Rack lateral']) { await clicar(p, ITEM, x, 700); await mede('dev-' + x.replace(/\W/g, ''), '.acn-dsv'); if (estreito) await clicar(p, '.acn-vn-voltar', ''); } semErro(t);
+  } finally { await t.browser.close(); }
+}]));
+
 (async () => {
-  const partes = { horas, tabela, minhas, extras, falhaAnexos, relatorios, ...lh, lista, passos, filtrado, operador, analise, falha, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
+  const partes = { dev, devgrava, ...ld, horas, tabela, minhas, extras, falhaAnexos, relatorios, ...lh, lista, passos, filtrado, operador, analise, falha, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
   const trabalhar = async () => { for (let x; (x = fila.shift());) try { await x[1](); } catch (e) { erros.push(`${x[0]} parou: ${String(e && e.stack || e).slice(0, 500)}`); } };
   await Promise.all(Array.from({ length: 5 }, trabalhar));
   for (const e of erros) console.log('FALHA ' + e);

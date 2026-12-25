@@ -49,7 +49,25 @@ const HORAS = [
   tarefa(13, { titulo: 'Tarefa por iniciar', prazo: dia(4), responsavel_nome: 'Bruno Desenhista' }),
   tarefa(14, { titulo: 'Tarefa concluída', status: 'concluida', data_inicio: hora(-4, 9), data_conclusao: hora(-4, 12), tempo_total_segundos: 10800, numero_opl: 'A901.2612', opl_id: uuid(701) }),
 ];
+/** Só para o Desenvolvimento: um projeto em cada situação. */
+const DEVS = [
+  ...PROJETOS.map((d, i) => (i === 1 ? { ...d, descricao: 'Barra com suporte novo para o teto alto.', anexos: [{ nome: 'croqui-de-exemplo.pdf', url: 'privado:desenvolvimento/x/croqui.pdf' }], historico: [{ em: instante(-20), por: 'Solicitante Exemplo', tipo: 'criada', etapa: null, texto: 'Tipo: Produto novo' }] } : d)),
+  projeto(5, { titulo: 'Defletor sem tipo ainda', andando: false, tipo_desenvolvimento: 'a_definir', origem: 'automatico' }),
+  projeto(6, { titulo: 'Suporte cancelado', feitas: 1, situacao: 'cancelada', historico: [{ em: instante(-2), por: 'Gerente Exemplo', tipo: 'cancelou', etapa: null, texto: 'cliente desistiu' }] }),
+  projeto(7, { titulo: 'Suporte com etapa atrasada', feitas: 1, prevista: dia(-4), numero_opl: 'A902.2612' }),
+  projeto(8, { titulo: 'Pedido do PCP de exemplo', origem: 'pcp', numero_opl: 'A903.2612', cliente_nome: 'Prefeitura Exemplo', veiculo_nome: 'Carro de Exemplo', preciso_para: dia(3), opl_ids: [] }),
+];
+const ITENS_PCP = [
+  { id: uuid(501), demanda_id: uuid(8), tipo: 'estrutura', descricao: 'Estrutura da barra no carro novo', item_vendido_id: null, item_vendido_nome: 'Barra de exemplo', situacao: 'pendente', trechos: null, data_inicio: null, data_fim: null, ordem: 1, atualizado_em: instante(-1) },
+  { id: uuid(502), demanda_id: uuid(8), tipo: 'desenho', descricao: 'Desenho do suporte', item_vendido_id: null, item_vendido_nome: null, situacao: 'entregue', entregue_por_nome: 'Ana Projetista', trechos: null, data_inicio: null, data_fim: null, ordem: 2, atualizado_em: instante(-1) },
+];
 /** Só para Horas/Tarefas: outras tarefas, as horas extras e o cliente da OP. */
+const simularDev = (u, r) => {
+  const url = ler(u), id = (/[?&]id=eq\.([0-9a-f-]+)/.exec(url) || [])[1], um = /object\+json/.test(((r && r.headers && r.headers()) || {}).accept || '');
+  if (/\/rest\/v1\/engenharia_desenvolvimento\?/.test(url)) { const l = id ? DEVS.filter(x => x.id === id) : DEVS; return { body: um ? (l[0] || null) : l }; }
+  if (/\/rest\/v1\/engenharia_desenvolvimento_itens\?/.test(url)) return { body: ITENS_PCP };
+  return simular(u, r);
+};
 const simularHoras = (u, r) => {
   if (!/\/rest\/v1\//.test(u)) return null;
   const url = ler(u), id = (/[?&]id=eq\.([0-9a-f-]+)/.exec(url) || [])[1];
@@ -70,4 +88,4 @@ const simular = (u, r) => {
   if (/\/rest\/v1\/sac_ordens_servico\?/.test(url)) return dar(OSS);
   return null;
 };
-module.exports = { PROJETOS, TAREFAS, DEMANDAS, OSS, HORAS, EXTRAS, simular, simularHoras, dia, uuid, quarta };
+module.exports = { PROJETOS, TAREFAS, DEMANDAS, OSS, HORAS, EXTRAS, DEVS, ITENS_PCP, simular, simularHoras, simularDev, dia, uuid, quarta };

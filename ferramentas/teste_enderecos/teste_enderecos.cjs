@@ -4111,7 +4111,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     const j = document.querySelector(jd);
     return {
       hash: location.hash, titulo: document.title, historico: history.length, marca: !!(history.state && history.state.acn === 1),
-      janelas: document.querySelectorAll(jd).length, demanda: j ? (j.querySelector('.modal-title') || { innerText: null }).innerText : null,
+      janelas: document.querySelectorAll(jd).length, demanda: j ? (j.querySelector('h1') || { innerText: null }).innerText : null,
       abaAtiva: aba ? aba.innerText.replace(/\s+\d+$/, '').trim() : '', origem: location.origin + location.pathname,
     };
   }, JDD);
@@ -4119,20 +4119,22 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
   const esperarSemDD = (page, ms = 15000) => page.waitForFunction((s) => !document.querySelector(s), { timeout: ms }, JDD);
   const fecharDD = (page) => page.evaluate((s) => { const b = [...document.querySelectorAll(s + ' .acn-modal-rodape button')].find(x => x.innerText.trim() === 'Fechar'); if (!b) throw new Error('não achei o botão Fechar da demanda'); b.click(); }, JDD);
   const esperarDesfechoDD = (page, ms = 25000) => page.waitForFunction(() => !/^#\/engenharia\/projeto\//i.test(location.hash), { timeout: ms }).catch(() => {});
-  /** Abre a aba Desenvolvimento e devolve os códigos das demandas que a lista mostra (dado real, só leitura). */
+  // 25/12/2026 (visual novo): as demandas passaram a ser inventadas, porque a aba abre no quadro e o cenário não precisa do banco
+  const simDD = require('../visual_novo/engenharia_dados_inventados.cjs').simular;
+  /** Abre a aba Desenvolvimento e devolve os códigos das demandas que o quadro mostra. */
   const idsDasDemandas = async (page) => {
     await page.goto(BASE + '#/engenharia', { waitUntil: 'domcontentloaded' });
-    await esperarSistema(page); await page.waitForSelector('[id^="dev-demanda-"]', { timeout: 40000 }); await espera(900);
-    return page.evaluate(() => [...document.querySelectorAll('[id^="dev-demanda-"]')].map(x => x.id.replace('dev-demanda-', '')));
+    await esperarSistema(page); await page.waitForSelector('.acn-dq-card', { timeout: 40000 }); await espera(900);
+    return page.evaluate(() => [...document.querySelectorAll('.acn-dq-card')].map(x => x.getAttribute('data-demanda')));
   };
 
   // ───────────────────────────────────────────────────────────────────────────
-  await cenario('C102 Demanda do Desenvolvimento: o botão "Abrir em janela" escreve o endereço; Voltar fecha, Avançar reabre e o Fechar volta um passo', {}, async ({ page }) => {
+  await cenario('C102 Demanda do Desenvolvimento: o botão "Abrir em janela" escreve o endereço; Voltar fecha, Avançar reabre e o Fechar volta um passo', { simular: simDD }, async ({ page }) => {
     const ids = await idsDasDemandas(page);
-    confere('a lista do Desenvolvimento tem demandas (dado real)', ids.length > 0, String(ids.length));
+    confere('o Desenvolvimento tem demandas', ids.length > 0, String(ids.length));
     const antes = await estadoDD(page);
     confere('a lista abre sem janela e sem endereço de registro', antes.janelas === 0 && antes.hash === '#/engenharia', JSON.stringify({ j: antes.janelas, h: antes.hash }));
-    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-dev-abrir button')].find(x => /Abrir em janela/.test(x.innerText)); b.click(); });
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-dq-card button')].find(x => /^Abrir$/.test(x.innerText.trim())); b.click(); });
     await esperarDD(page); await espera(900);
     let e = await estadoDD(page);
     const id = (e.hash.match(/^#\/engenharia\/projeto\/(.+)$/) || [])[1];
@@ -4151,7 +4153,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
   });
 
   // ───────────────────────────────────────────────────────────────────────────
-  await cenario('C103 Demanda do Desenvolvimento: link colado (primeira página) abre a janela; F5 reabre; o Fechar nunca sai do sistema', {}, async ({ page }) => {
+  await cenario('C103 Demanda do Desenvolvimento: link colado (primeira página) abre a janela; F5 reabre; o Fechar nunca sai do sistema', { simular: simDD }, async ({ page }) => {
     const ids = await idsDasDemandas(page);
     const end = '#/engenharia/projeto/' + ids[0];
     await abrirComoLinkColado(page, end);
@@ -4176,9 +4178,9 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     const lidas = [];
     await cenario('C104 Demanda que não existe, que não é código e com a leitura recusada: UMA mensagem, sem janela, endereço limpo', {
       simular: (url, r) => {
-        if (r.method() !== 'GET' || !url.includes('/rest/v1/engenharia_desenvolvimento?') || !url.includes('id=eq.')) return null;
+        if (r.method() !== 'GET' || !url.includes('/rest/v1/engenharia_desenvolvimento?') || !url.includes('id=eq.')) return simDD(url, r);
         lidas.push(1);
-        return modo === 'recusa' ? { status: 500, body: { message: 'erro simulado do banco' } } : null;
+        return modo === 'recusa' ? { status: 500, body: { message: 'erro simulado do banco' } } : simDD(url, r);
       },
     }, async ({ page }) => {
       const ids = await idsDasDemandas(page);
@@ -4208,7 +4210,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
   }
 
   // ───────────────────────────────────────────────────────────────────────────
-  await cenario('C105 Demanda do Desenvolvimento: "Copiar link"; aberta com outra aba da Engenharia aberta troca para o Desenvolvimento; Voltar e Avançar', {}, async ({ page }) => {
+  await cenario('C105 Demanda do Desenvolvimento: "Copiar link"; aberta com outra aba da Engenharia aberta troca para o Desenvolvimento; Voltar e Avançar', { simular: simDD }, async ({ page }) => {
     await instalarClipboardDeTeste(page);
     const ids = await idsDasDemandas(page);
     await page.goto(BASE + '#/engenharia/projeto/' + ids[0], { waitUntil: 'domcontentloaded' });
@@ -4256,7 +4258,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
   // ───────────────────────────────────────────────────────────────────────────
   // os atalhos de dentro do sistema: a Menção da área livre e o "Abrir o projeto" da Garantia (recado interno) e a data de uma etapa no Calendário (botão "Abrir")
   await cenario('C106 Demanda do Desenvolvimento: a Menção (recado) e o botão "Abrir" do Calendário abrem a janela pelo endereço, em UM passo', {
-    simular: (url, r) => (r.method() === 'POST' && /\/rpc\/calendario_eventos/.test(url) ? { status: 200, body: EVENTOS_CAL.lista } : null),
+    simular: (url, r) => (r.method() === 'POST' && /\/rpc\/calendario_eventos/.test(url) ? { status: 200, body: EVENTOS_CAL.lista } : simDD(url, r)),
   }, async ({ page }) => {
     const ids = await idsDasDemandas(page);
     await page.goto(BASE, { waitUntil: 'domcontentloaded' });

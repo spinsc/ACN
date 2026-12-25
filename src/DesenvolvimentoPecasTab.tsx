@@ -23,7 +23,11 @@ import Linkify from './Linkify';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import Icone from './Icone';
 import { confirmar } from './Feedback';
-import { Botao, Chips, Faixa, ItemDeLista, Selo, Tag } from './Interface';
+import { Botao, Chips, Faixa, ItemDeLista } from './Interface';
+import { BarraVn, BuscaVn, PassosVn, SeloVn, TituloVn, VisaoVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
+import './desenvolvimento.css';
 import PedidoDoPcp from './PedidoDesenvolvimentoPcp';
 import { modeloGuiado, TIPOS_DEV, rotuloDoTipoDev, mesmoNome, ehGerenteDev } from './DesenvolvimentoModelo';
 import { ResumoDoProjeto } from './DesenvolvimentoFormularios';
@@ -35,10 +39,10 @@ import { alertasDaDemanda } from './DesenvolvimentoModelo';
 import { hojeISO } from './Interface';
 import { PainelGuiado, FaixaDeTipo, RessalvasAbertas, HistoricoDaDemanda, MenuDaDemanda } from './DesenvolvimentoPorta';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 6 do plano de endereços): a demanda aberta em janela tem endereço próprio
-import { mdiLink, mdiOpenInNew, mdiCogOutline, mdiPlus, mdiPaperclip, mdiContentSaveOutline, mdiPlay, mdiCheck, mdiNoteEditOutline, mdiMagnify, mdiRefresh, mdiAccountWrenchOutline, mdiViewColumnOutline, mdiFormatListBulleted } from '@mdi/js';
+import { mdiLink, mdiOpenInNew, mdiPlus, mdiPaperclip, mdiContentSaveOutline, mdiPlay, mdiCheck, mdiNoteEditOutline, mdiRefresh, mdiAccountWrenchOutline } from '@mdi/js';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';   // 03/12/2026: a visão (Quadro ou Lista) mora no endereço (#/engenharia?visao=lista)
 import { QuadroDeDesenvolvimento } from './DesenvolvimentoQuadroTela';
-import { avisoDeSolta, estaCancelada, estaFinalizada } from './DesenvolvimentoQuadro';
+import { avisoDeSolta, COLUNAS_DEV, colunaDaDemanda, estaCancelada, estaFinalizada, pedeAcao, selosDoCartao } from './DesenvolvimentoQuadro';
 import type { ColunaDev } from './DesenvolvimentoQuadro';
 import type { DemandaDev } from './DesenvolvimentoDominio';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -81,10 +85,12 @@ export async function criarDemandaDesenvolvimento({ opl, descricao, currentUser 
   }]);
 }
 
+type PropsDaDemanda = { demanda: DemandaDev; onAtualizado: () => void; currentUser: UsuarioLogado };
+const tituloDaDemanda = (d: DemandaDev) => (d.numero_opl ? 'OP ' + d.numero_opl + ' — ' : '') + d.titulo;
+
 function fmtDt(d: string) { return d ? new Date(d + 'T00:00:00').toLocaleDateString('pt-BR') : '—'; }
 function fmtDtHr(d: string) { return d ? new Date(d).toLocaleString('pt-BR') : '—'; }
 
-const STATUS_ETAPA: Record<string, string> = { pendente: 'Pendente', em_andamento: 'Em andamento', concluida: 'Concluída' };
 const classeEtapa = (status: string) => status === 'concluida' ? 'ok' : status === 'em_andamento' ? 'andamento' : 'pendente';
 
 // 03/12/2026: `estaFinalizada` (o pedido do PCP fecha pelos itens, não pelas 8 etapas) e `estaCancelada` (D1: a cancelada sai de "Em andamento" e de "Concluídas" e ganha o próprio filtro; a pausada
@@ -100,7 +106,7 @@ async function lerColunaFresca(id: string, coluna: string) {
 }
 
 // ─── Anexos inline (armazenados no próprio registro, coluna `anexos`) ────────
-function AnexosDev({ demanda, onAtualizado }: Livre) {
+function AnexosDev({ demanda, onAtualizado }: Omit<PropsDaDemanda, 'currentUser'>) {
   const [uploading, setUploading] = useState(false);
   const ref = useRef<HTMLInputElement>(null);
   const trava = useRef(false);
@@ -169,7 +175,7 @@ function AnexosDev({ demanda, onAtualizado }: Livre) {
 // ─── Área livre (texto/links/anotações, com botão salvar) ────────────────────
 // 12/11/2026 (pedido do usuário): dá para marcar pessoas com @Nome na área livre; ao salvar, quem foi marcado recebe o aviso na caixa de
 // Menções e o clique leva à demanda (contexto 'desenvolvimento'; a aba lê o `__acnDeepLink` e rola até o cartão).
-function AreaLivreDev({ demanda, onAtualizado, currentUser }: Livre) {
+function AreaLivreDev({ demanda, onAtualizado, currentUser }: PropsDaDemanda) {
   const [texto, setTexto] = useState(demanda.area_livre || '');
   const [salvando, setSalvando] = useState(false);
   const alterado = texto !== (demanda.area_livre || '');
@@ -330,7 +336,7 @@ function PainelEtapa({ demanda, etapa, idx, onAtualizado, currentUser }: Livre) 
 // ─── Serviço de terceiro ligado ao projeto ────────────────────────────────────
 // Serviços de terceiros (T2, 23/11/2026): corte e dobra, pintura e o que mais o projeto pedir, feitos por quem é de fora. Qualquer pessoa pede (decidido em 22/11/2026); demanda cancelada
 // não recebe serviço novo; o desenho vai como anexo do pedido. Vale para os dois formatos de cartão (o pedido do PCP e o de etapas), por isso é uma peça só, com a própria janela.
-function ServicoDeTerceiroDoProjeto({ demanda, currentUser }: Livre) {
+function ServicoDeTerceiroDoProjeto({ demanda, currentUser }: Omit<PropsDaDemanda, 'onAtualizado'>) {
   const [pedindo, setPedindo] = useState(false);
   if (estaCancelada(demanda)) return null;
   return (
@@ -348,34 +354,38 @@ function ServicoDeTerceiroDoProjeto({ demanda, currentUser }: Livre) {
   );
 }
 
-// ─── Card de uma demanda ──────────────────────────────────────────────────────
-function DemandaDevCard({ demanda, onAtualizado, currentUser }: Livre) {
+// ─── A demanda inteira: ao lado da Lista (com o nome em cima) ou dentro da janela (que já diz o nome) ───────
+type PropsDoCorpo = PropsDaDemanda & { /** ao lado da lista: o botão que abre a janela com endereço próprio */ aoAbrirJanela?: () => void };
+function CabecaDaDemanda({ demanda, selos, menu, aoAbrirJanela }: { demanda: DemandaDev; selos: React.ReactNode; menu?: React.ReactNode; aoAbrirJanela?: () => void }) {
+  if (!aoAbrirJanela) return <div className="acn-dev-selos">{selos}{menu}</div>;
+  return (
+    <TituloVn selos={selos}
+      acoes={<><Botao pequeno icone={mdiOpenInNew} title="Abrir a demanda numa janela, com endereço próprio para copiar o link" onClick={aoAbrirJanela}>Abrir em janela</Botao>{menu}</>}>{tituloDaDemanda(demanda)}</TituloVn>
+  );
+}
+
+function DemandaDevCard({ demanda, onAtualizado, currentUser, aoAbrirJanela }: PropsDoCorpo) {
   // 18d (13/10/2026): o pedido que o PCP faz à Engenharia tem os itens como lista de verdade (PedidoDesenvolvimentoPcp.tsx, que fecha o pedido quando
   // todos estão entregues ou cancelados); as 8 etapas não aparecem para ele — dois andamentos para a mesma coisa só confundiriam
   if (demanda.origem === 'pcp') {
     return (
-      <div className="sec-card">
-        <div className="sec-hdr">
-          <span>OP {demanda.numero_opl} — {demanda.titulo}</span>
-          {demanda.concluida ? <Selo familia="ok">Concluída</Selo> : <Selo familia="atencao">Aguardando a Engenharia</Selo>}
+      <div className="acn-dev-corpo" data-teste="corpo-da-demanda">
+        <CabecaDaDemanda demanda={demanda} aoAbrirJanela={aoAbrirJanela} selos={demanda.concluida ? <SeloVn tom="bom">Concluída</SeloVn> : <SeloVn tom="atencao">Aguardando a Engenharia</SeloVn>} />
+        {demanda.cliente_nome && <div className="acn-ajuda"><strong>Cliente:</strong> {demanda.cliente_nome}</div>}
+        <PedidoDoPcp demanda={demanda} onAtualizado={onAtualizado} currentUser={currentUser} />
+        <div className="acn-pdp-bloco">
+          <div className="acn-pdp-rotulo">Anexos</div>
+          <AnexosDev demanda={demanda} onAtualizado={onAtualizado} />
         </div>
-        <div className="sec-body">
-          {demanda.cliente_nome && <div className="acn-ajuda"><strong>Cliente:</strong> {demanda.cliente_nome}</div>}
-          <PedidoDoPcp demanda={demanda} onAtualizado={onAtualizado} currentUser={currentUser} />
-          <div className="acn-pdp-bloco">
-            <div className="acn-pdp-rotulo">Anexos</div>
-            <AnexosDev demanda={demanda} onAtualizado={onAtualizado} />
-          </div>
-          <ServicoDeTerceiroDoProjeto demanda={demanda} currentUser={currentUser} />
-          <div className="acn-pdp-bloco">
-            <div className="acn-pdp-rotulo">Área Livre</div>
-            <AreaLivreDev demanda={demanda} onAtualizado={onAtualizado} currentUser={currentUser} />
-          </div>
+        <ServicoDeTerceiroDoProjeto demanda={demanda} currentUser={currentUser} />
+        <div className="acn-pdp-bloco">
+          <div className="acn-pdp-rotulo">Área Livre</div>
+          <AreaLivreDev demanda={demanda} onAtualizado={onAtualizado} currentUser={currentUser} />
         </div>
       </div>
     );
   }
-  return <DemandaComEtapas demanda={demanda} onAtualizado={onAtualizado} currentUser={currentUser} />;
+  return <DemandaComEtapas demanda={demanda} onAtualizado={onAtualizado} currentUser={currentUser} aoAbrirJanela={aoAbrirJanela} />;
 }
 
 // o motivo da última pausa/cancelamento, para a faixa da demanda
@@ -385,7 +395,7 @@ function ultimoMotivo(demanda: Livre, tipo: string) {
 }
 
 // (separado do cartão para os ganchos do React ficarem sempre na mesma ordem: o pedido do PCP sai antes, em DemandaDevCard)
-function DemandaComEtapas({ demanda, onAtualizado, currentUser }: Livre) {
+function DemandaComEtapas({ demanda, onAtualizado, currentUser, aoAbrirJanela }: PropsDoCorpo) {
   const etapas = demanda.etapas || [];
   const concluidas = etapas.filter((e: Livre) => e.status === 'concluida').length;
   const pct = etapas.length ? Math.round((concluidas / etapas.length) * 100) : 0;
@@ -399,21 +409,16 @@ function DemandaComEtapas({ demanda, onAtualizado, currentUser }: Livre) {
   const podeTrocarTipo = guiada && situacao !== 'cancelada' && (!etapas[0]?.porta?.concluida_em || ehGerenteDev(currentUser));
 
   return (
-    <div className="sec-card">
-      <div className="sec-hdr">
-        <span className="acn-dev-titulo">
-          {demanda.numero_opl ? <>OP {demanda.numero_opl} — </> : ''}{demanda.titulo}
-          {demanda.origem === 'automatico' && <Tag title="Criada sozinha quando a Engenharia marcou “Precisa de Desenvolvimento”">Automática</Tag>}
-          {guiada && <Tag title="Tipo de desenvolvimento: decide o que é obrigatório em cada etapa">{rotuloDoTipoDev(demanda.tipo_desenvolvimento)}</Tag>}
-        </span>
-        <span className="acn-dev-selos">
-          {situacao === 'pausada' && <Selo familia="atencao">Pausada</Selo>}
-          {situacao === 'cancelada' && <Selo familia="erro">Cancelada</Selo>}
-          {finalizada ? <Selo familia="ok">Concluída</Selo> : <Selo familia="info" ponto={false}>{concluidas}/{etapas.length} etapas</Selo>}
-          <MenuDaDemanda demanda={demanda} currentUser={currentUser} onAtualizado={onAtualizado} guiada={guiada} onAlterarTipo={() => setEditandoTipo(true)} />
-        </span>
-      </div>
-      <div className="sec-body">
+    <div className="acn-dev-corpo" data-teste="corpo-da-demanda">
+        <CabecaDaDemanda demanda={demanda} aoAbrirJanela={aoAbrirJanela}
+          selos={<>
+            {situacao === 'pausada' && <SeloVn tom="atencao">Pausada</SeloVn>}
+            {situacao === 'cancelada' && <SeloVn>Cancelada</SeloVn>}
+            {finalizada ? <SeloVn tom="bom">Concluída</SeloVn> : <SeloVn tom="info">{concluidas}/{etapas.length} etapas · {pct}% concluído</SeloVn>}
+            {guiada && <SeloVn title="Tipo de desenvolvimento: decide o que é obrigatório em cada etapa">{rotuloDoTipoDev(demanda.tipo_desenvolvimento!)}</SeloVn>}
+            {demanda.origem === 'automatico' && <SeloVn title="Criada sozinha quando a Engenharia marcou “Precisa de Desenvolvimento”">Automática</SeloVn>}
+          </>}
+          menu={<MenuDaDemanda demanda={demanda} currentUser={currentUser} onAtualizado={onAtualizado} guiada={guiada} onAlterarTipo={() => setEditandoTipo(true)} />} />
         <SelosDeAlerta al={alertasDaDemanda(demanda, currentUser, hojeISO(), Date.now())} />
         {(demanda.cliente_nome || demanda.descricao) && (
           <div className="acn-dev-info">
@@ -422,24 +427,8 @@ function DemandaComEtapas({ demanda, onAtualizado, currentUser }: Livre) {
           </div>
         )}
 
-        {/* Barra de andamento — logo abaixo da descrição */}
-        <div className="acn-dev-andamento">
-          <div className="acn-dev-trilho" role="progressbar" aria-valuenow={pct} aria-valuemin={0} aria-valuemax={100}>
-            <i className={finalizada ? 'ok' : ''} style={{ width: `${pct}%` }} />
-          </div>
-          <span className="acn-ajuda">{pct}% concluído</span>
-        </div>
-
-        {/* Passos das etapas */}
-        <ol className="acn-dev-passos" aria-label="Etapas do desenvolvimento">
-          {etapas.map((e: Livre, i: number) => (
-            <li key={e.nome} title={`${e.nome} — ${e.porta?.pedida_em ? 'aguardando decisão da porta' : (STATUS_ETAPA[e.status] || e.status)}`}
-              className={'acn-dev-passo ' + classeEtapa(e.status) + (i === idxAtiva ? ' ativa' : '') + (e.porta?.pedida_em ? ' porta' : '')}
-              aria-current={i === idxAtiva ? 'step' : undefined}>
-              {i + 1}. {e.nome}
-            </li>
-          ))}
-        </ol>
+        {/* As etapas: a de agora em destaque; a que espera a decisão da porta diz isso no nome */}
+        <PassosVn atual={finalizada ? etapas.length : idxAtiva} etapas={etapas.map((e: Livre) => e.nome + (e.porta?.pedida_em && e.status !== 'concluida' ? ' (aguarda decisão)' : ''))} />
 
         {situacao === 'pausada' && <Faixa tom="atencao">Demanda pausada: nada avança até um gerente retomar. {ultimoMotivo(demanda, 'pausou')}</Faixa>}
         {situacao === 'cancelada' && <Faixa tom="erro">Demanda cancelada. {ultimoMotivo(demanda, 'cancelou')} Nada foi apagado; um gerente pode reabrir.</Faixa>}
@@ -479,13 +468,12 @@ function DemandaComEtapas({ demanda, onAtualizado, currentUser }: Livre) {
         </div>
 
         <HistoricoDaDemanda demanda={demanda} />
-      </div>
     </div>
   );
 }
 
 // ─── Modal de criação manual ──────────────────────────────────────────────────
-function ModalNovaDemanda({ onClose, onCriado, currentUser }: Livre) {
+function ModalNovaDemanda({ onClose, onCriado, currentUser }: { onClose: () => void; onCriado: () => void; currentUser: UsuarioLogado }) {
   const [titulo, setTitulo] = useState('');
   const [descricao, setDescricao] = useState('');
   const [opBusca, setOpBusca] = useState('');
@@ -541,14 +529,13 @@ function ModalNovaDemanda({ onClose, onCriado, currentUser }: Livre) {
     onCriado();
   };
 
-  // sem fechar ao clicar fora: um clique solto perdia o título e a descrição já digitados (mesmo padrão das outras janelas migradas)
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro" role="dialog" aria-label="Nova demanda de desenvolvimento">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiPlus} size={16} /> Nova demanda de desenvolvimento</span>
-        </div>
-        <div className="acn-modal-corpo">
+    <JanelaVn tamanho="pequena" nome="Nova demanda de desenvolvimento" titulo="Nova demanda de desenvolvimento" onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" disabled={salvando} onClick={criar}>{salvando ? 'Criando…' : 'Criar demanda'}</Botao>
+        <Botao onClick={onClose}>Cancelar</Botao>
+      </>}>
+        <div className="acn-dev-nova">
           <div className="form-group">
             <label className="acn-label">Vincular a uma OP/OS (opcional)</label>
             <input className="acn-input" placeholder="Buscar por número da OP..." value={opBusca} onChange={e => buscarOps(e.target.value)} />
@@ -591,12 +578,7 @@ function ModalNovaDemanda({ onClose, onCriado, currentUser }: Livre) {
             <textarea className="acn-input" rows={3} placeholder="Detalhes do que precisa ser desenvolvido..." value={descricao} onChange={e => setDescricao(e.target.value)} />
           </div>
         </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="primario" disabled={salvando} onClick={criar}>{salvando ? 'Criando…' : 'Criar demanda'}</Botao>
-          <Botao onClick={onClose}>Cancelar</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -631,7 +613,8 @@ export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: 
   // geral só preenchiam a busca). O botão "Abrir em janela" do cartão, a Menção da área livre (12/11/2026), o "Abrir o projeto" da Garantia, a busca geral, a data de uma etapa no Calendário, o link colado, o F5, o Voltar
   // e o Avançar abrem a mesma janela. A janela mostra o cartão da lista (que continua igual) e, com a lista lida, acompanha as gravações; a leitura pelo código não espera a lista.
   const [abertaId, setAbertaId] = useState<string | null>(null);
-  const [lida, setLida] = useState<Livre | null>(null);
+  const [lida, setLida] = useState<DemandaDev | null>(null);
+  const [escolhida, setEscolhida] = useState<string | null>(null);   // a demanda ao lado, na Lista
   useRegistroNoEndereco({
     tela: 'engenharia', tipo: 'projeto', rotulo: 'a demanda de desenvolvimento',
     aberto: abertaId,
@@ -651,7 +634,7 @@ export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: 
   };
 
   const lista = demandas || [];
-  const casaBusca = (d: Livre) => combinaBusca([d.titulo, d.descricao, d.numero_opl, d.cliente_nome, d.veiculo_nome], busca);
+  const casaBusca = (d: DemandaDev) => combinaBusca([d.titulo, d.descricao, d.numero_opl, d.cliente_nome, d.veiculo_nome], busca);
   const baseBusca = lista.filter(casaBusca);
   const nAndamento = baseBusca.filter(d => !estaCancelada(d) && !estaFinalizada(d)).length;
   const nConcluidas = baseBusca.filter(d => !estaCancelada(d) && estaFinalizada(d)).length;
@@ -667,80 +650,68 @@ export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: 
     return true;
   }).map(x => x.d);
 
+  const semItens = alerta !== 'todos' ? <>Nenhuma demanda com esse alerta. <Botao pequeno variante="discreto" onClick={() => setAlerta('todos')}>Ver todas</Botao></>
+    : busca.trim() ? 'Nenhuma demanda com essa busca.' : `Nenhuma demanda de desenvolvimento ${filtro !== 'todas' ? 'nesse filtro' : 'cadastrada ainda'}.`;
+  const fecharJanela = () => { setAvisoSolta(''); setAbertaId(null); };
+  const alertasDe = (d: DemandaDev) => comAlertas.find(x => x.d === d)?.al ?? alertasDaDemanda(d, currentUser, hoje, agoraMs);
+
   return (
-    <div>
-      <div className="sec-card">
-        <div className="sec-hdr">
-          <span className="acn-dev-titulo"><Icone path={mdiCogOutline} size={16} /> Desenvolvimento de peças {demandas && <>({filtradas.length})</>}</span>
-          <Botao variante="primario" pequeno icone={mdiPlus} onClick={() => setModalNova(true)}>Nova demanda</Botao>
-        </div>
-        <div className="acn-filtros">
-          <Chips rotulo="Situação" ativo={filtro} onChange={id => setFiltro(id as 'todas' | 'andamento' | 'concluidas' | 'canceladas')}
-            itens={[
-              { id: 'todas', rotulo: 'Todas', contagem: demandas ? baseBusca.length : null },
-              { id: 'andamento', rotulo: 'Em andamento', contagem: demandas ? nAndamento : null },
-              { id: 'concluidas', rotulo: 'Concluídas', contagem: demandas ? nConcluidas : null },
-              { id: 'canceladas', rotulo: 'Canceladas', contagem: demandas ? nCanceladas : null },
-            ]} />
-          <Chips rotulo="Visão" ativo={visao} onChange={id => { setVisao(id || 'quadro'); setAvisoSolta(''); }}
-            itens={[{ id: 'quadro', rotulo: 'Quadro', icone: mdiViewColumnOutline }, { id: 'lista', rotulo: 'Lista', icone: mdiFormatListBulleted }]} />
-          <label className="acn-dev-busca">
-            <Icone path={mdiMagnify} size={16} />
-            <input className="acn-input" aria-label="Buscar demanda" placeholder="Buscar por título, OP ou cliente..." value={busca} onChange={e => setBusca(e.target.value)} />
-          </label>
-        </div>
+    <div className="acn-dsv">
+      <div className="acn-dsv-topo" data-aberta={visao === 'lista' && escolhida !== null ? '' : undefined}>
+        <BarraVn direita={<>
+          <VisaoVn rotulo="Visão" ativo={visao} onChange={id => { setVisao(id || 'quadro'); setAvisoSolta(''); }} itens={[{ id: 'quadro', rotulo: 'Quadro' }, { id: 'lista', rotulo: 'Lista' }]} />
+          <Botao variante="primario" icone={mdiPlus} onClick={() => setModalNova(true)}>Nova demanda</Botao>
+        </>}>
+          <BuscaVn className="acn-dev-busca" valor={busca} onChange={setBusca} dica="Buscar por título, OP ou cliente..." aria-label="Buscar demanda" />
+          <div className="acn-filtros">
+            <Chips rotulo="Situação" ativo={filtro} onChange={id => setFiltro(id as 'todas' | 'andamento' | 'concluidas' | 'canceladas')}
+              itens={[
+                { id: 'todas', rotulo: 'Todas', contagem: demandas ? baseBusca.length : null },
+                { id: 'andamento', rotulo: 'Em andamento', contagem: demandas ? nAndamento : null },
+                { id: 'concluidas', rotulo: 'Concluídas', contagem: demandas ? nConcluidas : null },
+                { id: 'canceladas', rotulo: 'Canceladas', contagem: demandas ? nCanceladas : null },
+              ]} />
+          </div>
+        </BarraVn>
+        {demandas !== null && <PainelDaEngenharia itens={comAlertas.filter(({ d }) => !estaCancelada(d) && !estaFinalizada(d))} alerta={alerta} onAlerta={setAlerta} />}
+        {demandas !== null && <TabelaDeCustos itens={comAlertas.filter(({ d }) => !estaCancelada(d))} />}
       </div>
 
-      {demandas !== null && (
-        <>
-          <PainelDaEngenharia itens={comAlertas.filter(({ d }) => !estaCancelada(d) && !estaFinalizada(d))} alerta={alerta} onAlerta={setAlerta} />
-          <TabelaDeCustos itens={comAlertas.filter(({ d }) => !estaCancelada(d))} />
-        </>
-      )}
-
       {erroLista && (
-        <Faixa tom="erro" acao={<Botao pequeno icone={mdiRefresh} onClick={carregar}>Tentar de novo</Botao>}>
-          Não foi possível ler as demandas ({erroLista}). Isso não quer dizer que não existam demandas{demandas ? '; a lista abaixo é a da última leitura que deu certo' : ''}.
-        </Faixa>
+        <div className="acn-dsv-faixas">
+          <Faixa tom="erro" acao={<Botao pequeno icone={mdiRefresh} onClick={carregar}>Tentar de novo</Botao>}>
+            Não foi possível ler as demandas ({erroLista}). Isso não quer dizer que não existam demandas{demandas ? '; a lista abaixo é a da última leitura que deu certo' : ''}.
+          </Faixa>
+        </div>
       )}
 
-      {demandas === null && !erroLista ? (
-        <div className="acn-empty">Carregando...</div>
-      ) : demandas === null ? null : filtradas.length === 0 ? (
-        <div className="acn-empty">
-          {alerta !== 'todos' ? <>Nenhuma demanda com esse alerta. <Botao pequeno variante="discreto" onClick={() => setAlerta('todos')}>Ver todas</Botao></>
-            : busca.trim() ? 'Nenhuma demanda com essa busca.' : `Nenhuma demanda de desenvolvimento ${filtro !== 'todas' ? 'nesse filtro' : 'cadastrada ainda'}.`}
-        </div>
-      ) : visao === 'quadro' ? (
-        <QuadroDeDesenvolvimento itens={comAlertas.filter(x => filtradas.includes(x.d))} filtro={filtro} agoraMs={agoraMs}
-          aoAbrir={d => { setAvisoSolta(''); setAbertaId(String(d.id)); }} aoSoltar={soltarCartao} />
-      ) : (
-        filtradas.map(d => (
-          <div key={d.id} id={'dev-demanda-' + d.id}>
-            <div className="acn-dev-acoes acn-dev-abrir">
-              <Botao pequeno variante="discreto" icone={mdiOpenInNew} title="Abrir a demanda numa janela, com endereço próprio para copiar o link" onClick={() => setAbertaId(String(d.id))}>Abrir em janela</Botao>
-            </div>
-            <DemandaDevCard demanda={d} onAtualizado={carregar} currentUser={currentUser} />
-          </div>
-        ))
-      )}
+      {demandas === null ? (!erroLista && <div className="acn-empty">Carregando...</div>)
+        : visao === 'quadro' ? (filtradas.length === 0 ? <div className="acn-empty">{semItens}</div> : (
+          <QuadroDeDesenvolvimento itens={comAlertas.filter(x => filtradas.includes(x.d))} filtro={filtro} agoraMs={agoraMs}
+            aoAbrir={d => { setAvisoSolta(''); setAbertaId(String(d.id)); }} aoSoltar={soltarCartao} />
+        )) : (
+          <ListaDetalhe itens={filtradas} chave={d => String(d.id)} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista"
+            grupos={COLUNAS_DEV.map(c => ({ id: c.id, rotulo: c.rotulo, fechado: ['concluida', 'cancelada'].includes(c.id) && ['todas', 'andamento'].includes(filtro) && !busca.trim() }))} grupoDe={colunaDaDemanda}
+            aviso={filtradas.length === 0 ? <div className="acn-vn-vazio">{semItens}</div> : undefined}
+            semEscolha="Escolha uma demanda da lista para ver a etapa, os entregáveis e a decisão."
+            linha={d => {
+              const selos = selosDoCartao(d, alertasDe(d)), alertaDela = selos.find(s => s.familia === 'erro') ?? selos[0];
+              return <ItemVn codigo={tituloDaDemanda(d)} sub={[d.cliente_nome, d.tipo_desenvolvimento && d.tipo_desenvolvimento !== 'a_definir' ? rotuloDoTipoDev(d.tipo_desenvolvimento) : ''].filter(Boolean).join(' · ') || undefined}
+                selo={alertaDela && <SeloVn tom={pedeAcao([alertaDela]) ? 'ruim' : alertaDela.familia === 'atencao' ? 'atencao' : alertaDela.familia === 'ok' ? 'bom' : alertaDela.familia === 'info' ? 'info' : 'neutro'} title={alertaDela.dica}>{alertaDela.texto}</SeloVn>} />;
+            }}
+            // a demanda gravada que saiu do filtro: o detalhe mostra a última leitura, nunca a cópia de antes
+            detalhe={velha => { const d = lista.find(x => x.id === velha.id) || velha; return (
+              <div id={'dev-demanda-' + d.id}><DemandaDevCard demanda={d} onAtualizado={carregar} currentUser={currentUser} aoAbrirJanela={() => setAbertaId(String(d.id))} /></div>
+            ); }} />
+        )}
 
       {aberta && (
-        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) setAbertaId(null); }}>
-          <div className="modal-box acn-modal-cadastro acn-dev-jan" role="dialog" aria-label="Demanda de desenvolvimento">
-            <div className="acn-modal-cab">
-              <span className="modal-title">{aberta.numero_opl ? 'OP ' + aberta.numero_opl + ' — ' : ''}{aberta.titulo}</span>
-              <Botao variante="discreto" pequeno icone={mdiLink} aria-label="Copiar o link desta demanda" title="Copiar o link desta demanda para colar numa mensagem ou e-mail" onClick={() => copiarLinkDoRegistroComAviso('engenharia', 'projeto', aberta.id, 'da demanda')} />
-            </div>
-            <div className="acn-modal-corpo">
-              {avisoSolta && <Faixa tom="info" acao={<Botao pequeno variante="discreto" onClick={() => setAvisoSolta('')}>Entendi</Botao>}>{avisoSolta}</Faixa>}
-              <DemandaDevCard demanda={aberta} onAtualizado={carregar} currentUser={currentUser} />
-            </div>
-            <div className="acn-modal-rodape">
-              <Botao onClick={() => { setAvisoSolta(''); setAbertaId(null); }}>Fechar</Botao>
-            </div>
-          </div>
-        </div>
+        <JanelaVn className="acn-dev-jan" nome="Demanda de desenvolvimento" titulo={tituloDaDemanda(aberta)} onFechar={fecharJanela}
+          acoes={<Botao variante="discreto" pequeno icone={mdiLink} aria-label="Copiar o link desta demanda" title="Copiar o link desta demanda para colar numa mensagem ou e-mail" onClick={() => copiarLinkDoRegistroComAviso('engenharia', 'projeto', aberta.id, 'da demanda')} />}
+          rodape={<Botao onClick={fecharJanela}>Fechar</Botao>}>
+          {avisoSolta && <Faixa tom="info" acao={<Botao pequeno variante="discreto" onClick={() => setAvisoSolta('')}>Entendi</Botao>}>{avisoSolta}</Faixa>}
+          <DemandaDevCard demanda={aberta} onAtualizado={carregar} currentUser={currentUser} />
+        </JanelaVn>
       )}
 
       {modalNova && (

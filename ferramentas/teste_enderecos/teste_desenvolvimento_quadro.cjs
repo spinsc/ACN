@@ -53,7 +53,7 @@ DEMANDAS[2].etapas[2].data_prevista = dia(-4);   // a etapa em andamento passou 
     },
   });
   const colunas = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.acn-dq-col')].map(c => [c.getAttribute('data-coluna'), [...c.querySelectorAll('.acn-dq-card')].map(x => x.getAttribute('data-demanda'))])));
-  const chip = (comeco) => page.evaluate((c) => { const b = [...document.querySelectorAll('.acn-filtros button')].find(x => x.innerText.replace(/\s+/g, ' ').trim().startsWith(c)); if (!b) throw new Error('chip não achado: ' + c); b.click(); }, comeco);
+  const chip = (comeco) => page.evaluate((c) => { const b = [...document.querySelectorAll('.acn-filtros button, .acn-dsv .acn-vn-visao button')].find(x => x.innerText.replace(/\s+/g, ' ').trim().startsWith(c)); if (!b) throw new Error('chip não achado: ' + c); b.click(); }, comeco);
   const arrastar = (id, coluna) => page.evaluate((i, col) => {
     const dt = new DataTransfer();
     document.querySelector(`.acn-dq-card[data-demanda="${i}"]`).dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
@@ -82,7 +82,7 @@ DEMANDAS[2].etapas[2].data_prevista = dia(-4);   // a etapa em andamento passou 
     confere('Pedidos do PCP tem o pedido', JSON.stringify(c.pcp) === ids(7), JSON.stringify(c.pcp));
     confere('Concluídas só tem a recente (a de 80 dias fica de fora)', JSON.stringify(c.concluida) === ids(8), JSON.stringify(c.concluida));
     confere('Canceladas tem a cancelada', JSON.stringify(c.cancelada) === ids(10), JSON.stringify(c.cancelada));
-    const cont = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.acn-dq-col')].map(x => [x.getAttribute('data-coluna'), x.querySelector('[data-contagem]').innerText])));
+    const cont = await page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.acn-dq-col')].map(x => [x.getAttribute('data-coluna'), x.querySelector('header em').innerText])));
     confere('o número do cabeçalho de cada coluna é o de cartões', cont.e3 === '2' && cont.e1 === '1' && cont.e2 === '1' && cont.e4 === '0' && cont.a_definir === '1' && cont.concluida === '1', JSON.stringify(cont));
     await page.screenshot({ path: path.join(SAIDA, 'dev_quadro.png') });
 
@@ -109,7 +109,7 @@ DEMANDAS[2].etapas[2].data_prevista = dia(-4);   // a etapa em andamento passou 
     await arrastar(uuid(3), 'e5');
     await page.waitForSelector('.acn-dev-jan', { timeout: 15000 });
     await espera(500);
-    const j = await page.evaluate(() => ({ hash: location.hash, faixa: document.querySelector('.acn-dev-jan .acn-faixa')?.innerText.replace(/\s+/g, ' ').trim() || '', titulo: document.querySelector('.acn-dev-jan .modal-title')?.innerText || '' }));
+    const j = await page.evaluate(() => ({ hash: location.hash, faixa: document.querySelector('.acn-dev-jan .acn-faixa')?.innerText.replace(/\s+/g, ' ').trim() || '', titulo: document.querySelector('.acn-dev-jan h1')?.innerText || '' }));
     confere('soltar adiante abre a janela da demanda, com endereço próprio', /engenharia\/projeto\//.test(j.hash) && /Barra sinalizadora atrasada/.test(j.titulo), JSON.stringify(j));
     confere('a faixa diz o que falta para chegar em Validação (nunca grava)', /Para chegar em Validação é preciso concluir antes as etapas Desenvolvimento/.test(j.faixa), j.faixa);
     confere('NADA foi gravado ao soltar', gravacoes.filter(g => !/ver_como_encerrar/.test(g.url)).length === g0, JSON.stringify(gravacoes.slice(g0)));
@@ -130,7 +130,7 @@ DEMANDAS[2].etapas[2].data_prevista = dia(-4);   // a etapa em andamento passou 
     // ── 4. a visão Lista no endereço ──
     await chip('Lista');
     await espera(600);
-    const l = await page.evaluate(() => ({ hash: location.hash, quadro: !!document.querySelector('.acn-dq'), cartoes: document.querySelectorAll('.sec-card').length }));
+    const l = await page.evaluate(() => ({ hash: location.hash, quadro: !!document.querySelector('.acn-dq'), cartoes: document.querySelectorAll('.acn-dsv .acn-vn-item').length }));
     confere('a Lista vai ao endereço (?visao=lista) e troca o quadro pelos cartões de sempre', /visao=lista/.test(l.hash) && !l.quadro && l.cartoes > 5, JSON.stringify(l));
     await chip('Quadro');
     await espera(500);
