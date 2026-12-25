@@ -106,7 +106,7 @@ begin
     ('veiculos_fipe_modelos', 'admin', 'admin', 'admin'),
     ('veiculos_fipe_sync', 'admin', 'admin', 'admin')
   ) v(t, i, u, d) cross join lateral (values ('incluir', v.i), ('alterar', v.u), ('apagar', v.d)) k(op, quem);
-  create temp table base (tab text, op text, linhas bigint, adm text, comum text) on commit drop;
+  create temp table base (tab text, op text, linhas bigint, como_admin text, como_comum text) on commit drop;
   create temp table leitura (tab text, papel text, id uuid, antes text) on commit drop;
   antes_regras := pg_temp.regras(tabs);
   foreach t in array tabs loop
@@ -226,7 +226,7 @@ $aplica$;
   end loop;
   for u in select * from gente where ativo loop
     pessoas := pessoas + 1;
-    for g in select r.*, b.linhas, b.adm as como_admin from regra r join base b using (tab, op) where b.linhas > 0 loop
+    for g in select r.*, b.linhas, b.como_admin from regra r join base b using (tab, op) where b.linhas > 0 loop
       pode := u.perfil = 'Admin' or (g.abas is not null and (jsonb_array_length(u.abas) = 0 or u.abas ?| g.abas)) or (g.gerente and u.perfil ilike 'gerente%');
       esp := case when pode then g.como_admin when g.op = 'incluir' then 'ERRO 42501' else 'ok:0' end;
       testes := testes + 1; got := pg_temp.tenta(u.auth_id, pg_temp.comando(g.tab, g.op));
@@ -241,13 +241,16 @@ $aplica$;
       if got not in ('ok:0', 'ERRO 42501') then falhas := falhas + 1; achados := achados || E'\n  ' || g.tab || ' ' || g.op || ' / ' || x.papel || ' veio ' || got; end if;
     end loop;
   end loop;
-  select count(*) into fechadas from base b join regra r using (tab, op) where b.linhas > 0 and b.comum = b.adm and not exists (select 1 from gente z where z.auth_id = comum and (z.abas ?| coalesce(r.abas, array[]::text[])));
+  select count(*) into fechadas from base b join regra r using (tab, op) where b.linhas > 0 and b.como_comum = b.como_admin and not exists (select 1 from gente z where z.auth_id = comum and (z.abas ?| coalesce(r.abas, array[]::text[])));
   select string_agg(distinct tab, ', ') into vazias from base where linhas = 0;
+  begin
   if opt is null then achados := achados || E'\n  aviso: nenhuma OP com reserva aberta para provar o cancelamento';
   else
     testes := testes + 1; r2 := pg_temp.faz(crm, format('update public.oples set status_geral = ''Cancelado'' where id = %L', opt), format('select status_geral || '' '' || (select count(*) from public.estoque_reservas where opl_id = p.id and situacao = ''reservada'') from public.oples p where id = %L', opt));
     if r1 is distinct from r2 or r2 is distinct from 'Cancelado 0' then falhas := falhas + 1; achados := achados || E'\n  cancelar a OP e soltar a reserva: antes ' || coalesce(r1, 'nulo') || ', depois ' || coalesce(r2, 'nulo'); end if;
   end if;
+  exception when others then falhas := falhas + 1; achados := achados || E'\n  o ensaio parou na parte 1: ' || sqlerrm; end;
+  begin
   -- as colunas do cadastro de itens: cada um muda o que a tela dele muda, e só o Admin muda o resto
   select id into it from public.cadastro_itens where coalesce(ativo, false) and coalesce(controla_estoque, false) and codigo is not null order by codigo limit 1;
   for x in select * from (values
@@ -265,9 +268,13 @@ $aplica$;
   end loop;
   testes := testes + 1; got := pg_temp.faz(alm, format('update public.cadastro_itens set estoque_atual = 999 where id = %L', it), 'select ''passou''');   -- o saldo segue com o gatilho e a mensagem dele
   if got not like 'ERRO P0001 O saldo do estoque%' then falhas := falhas + 1; achados := achados || E'\n  saldo direto no cadastro veio ' || got; end if;
+  exception when others then falhas := falhas + 1; achados := achados || E'\n  o ensaio parou na parte 2: ' || sqlerrm; end;
+  begin
   -- a carga de saldo por planilha, com o crachá do Almoxarifado (a função roda com o direito dele)
   testes := testes + 1; got := pg_temp.faz(alm, format('do $c$ declare r jsonb; begin r := public.estoque_carregar_saldo(%L::jsonb); if r ? ''erro'' then raise exception ''%%'', r->>''erro''; end if; end $c$', (select jsonb_build_array(jsonb_build_object('item_id', id, 'quantidade', coalesce(estoque_atual, 0), 'saldo_visto', coalesce(estoque_atual, 0), 'local', 'ZZ-98')) from public.cadastro_itens where id = it)), format('select local_estoque from public.cadastro_itens where id = %L', it));
   if got is distinct from 'ZZ-98' then falhas := falhas + 1; achados := achados || E'\n  carga de saldo pelo Almoxarifado veio ' || got; end if;
+  exception when others then falhas := falhas + 1; achados := achados || E'\n  o ensaio parou na parte 3: ' || sqlerrm; end;
+  begin
   -- gravar uma regra do carro (a função grava em três tabelas e apaga a antiga com o direito de quem chama)
   select r.id into rg from public.veiculo_regras r where exists (select 1 from public.veiculo_regra_condicoes c where c.regra_id = r.id) and exists (select 1 from public.veiculo_regra_materiais m where m.regra_id = r.id) order by r.id limit 1;
   select format('do $c$ begin perform public.estrutura_gravar_regra(%L, ''ZZTESTE'', 0, %L::jsonb, %L::jsonb, ''ZZ'', %L); end $c$', r.veiculo_id,
@@ -277,14 +284,18 @@ $aplica$;
     testes := testes + 1; got := pg_temp.faz(x.id, cmd, format('select (select count(*) from public.veiculo_regras where nome = ''ZZTESTE'') || '' nova, '' || (select count(*) from public.veiculo_regras where id = %L) || '' antiga''', rg));
     if (case when x.vale then got is distinct from '1 nova, 0 antiga' else got not like 'ERRO 42501%' end) then falhas := falhas + 1; achados := achados || E'\n  gravar regra do carro, ' || x.caso || ': ' || got; end if;
   end loop;
+  exception when others then falhas := falhas + 1; achados := achados || E'\n  o ensaio parou na parte 4: ' || sqlerrm; end;
+  begin
   -- juntar item repetido sai de quem entrou, inclusive do Admin (só a manutenção chama)
   for x in select * from (values ('Admin', adm), ('sem a aba', fora), ('chave pública', null::uuid)) v(caso, id) loop
     testes := testes + 1; got := pg_temp.tenta(x.id, format('select count(public.unificar_item(%L, %L, ''zz'', false)::text)', it, it));
     if got <> 'ERRO 42501' then falhas := falhas + 1; achados := achados || E'\n  unificar_item, ' || x.caso || ': ' || got; end if;
   end loop;
+  exception when others then falhas := falhas + 1; achados := achados || E'\n  o ensaio parou na parte 5: ' || sqlerrm; end;
+  begin
   -- o pedido de desenvolvimento do PCP grava os itens com o direito de quem chama
   if exists (select 1 from pg_attrdef d where d.adrelid = 'public.engenharia_desenvolvimento'::regclass and pg_get_expr(d.adbin, d.adrelid) ilike '%nextval%')
-     or exists (select 1 from pg_trigger g join pg_proc p on p.oid = g.tgfoid where g.tgrelid = 'public.engenharia_desenvolvimento'::regclass and not g.tgisinternal and p.prosrc ilike '%nextval%') then
+     or exists (select 1 from pg_trigger gt join pg_proc p on p.oid = gt.tgfoid where gt.tgrelid = 'public.engenharia_desenvolvimento'::regclass and not gt.tgisinternal and p.prosrc ilike '%nextval%') then
     achados := achados || E'\n  aviso: pedido de desenvolvimento não ensaiado (consumiria numeração)';
   else
     cmd := 'do $c$ begin perform public.pcp_pedir_desenvolvimento(''{"titulo":"ZZTESTE 6c","criado_por_nome":"ZZTESTE"}''::jsonb, ''[{"tipo":"suporte","descricao":"ZZTESTE"}]''::jsonb, ''[]''::jsonb); end $c$';
@@ -295,9 +306,12 @@ $aplica$;
       if (case when x.vale then got is distinct from '1' else got not like 'ERRO 42501%' end) then falhas := falhas + 1; achados := achados || E'\n  pedido de desenvolvimento, ' || x.caso || ': ' || got; end if;
     end loop;
   end if;
+  exception when others then falhas := falhas + 1; achados := achados || E'\n  o ensaio parou na parte 6: ' || sqlerrm; end;
+  begin
   -- "Ver como": o Admin vendo uma pessoa sem a aba não grava no lugar dela
   testes := testes + 1; got := pg_temp.tenta(adm, pg_temp.comando('sac_categorias', 'alterar'), 'zzteste-6c-f');
   if got <> 'ok:0' then falhas := falhas + 1; achados := achados || E'\n  vendo como pessoa sem a aba SAC: ' || got; end if;
+  exception when others then falhas := falhas + 1; achados := achados || E'\n  o ensaio parou na parte 7: ' || sqlerrm; end;
   -- função que grava nestas tabelas com o direito de quem chama: só as conhecidas; gatilho, nenhum (falharia calado para quem não tem a aba)
   testes := testes + 2;
   select string_agg(distinct p.proname, ', ' order by p.proname) into got from pg_proc p join unnest(tabs) z(t) on p.prosrc ~* ('(insert\s+into|update|delete\s+from)\s+(only\s+)?(public\.)?' || z.t || '\M')
