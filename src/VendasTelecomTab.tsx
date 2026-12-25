@@ -330,17 +330,17 @@ function AndamentoLido({ card }: { card: CardCrm }) {
 }
 
 // ── Relatório de perdas: por que os contatos foram perdidos ou desistiram, no período escolhido ──
-function RelatorioDePerdas({ resumo, periodo, onPeriodo, onAbrir }: { resumo: Livre; periodo: string; onPeriodo: (p: string) => unknown; onAbrir: (c: CardCrm) => unknown }) {
+function RelatorioDePerdas({ resumo, periodo, onPeriodo, onAbrir }: { resumo: ReturnType<typeof resumoDasPerdas>; periodo: string; onPeriodo: (p: string) => unknown; onAbrir: (c: CardCrm) => unknown }) {
   return (
     <div className="acn-vtel-perdas" data-teste="vtel-perdas">
       <div className="acn-vtel-barra">
         <Chips ativo={periodo} onChange={onPeriodo} rotulo="Período" itens={[{ id: '30', rotulo: 'Últimos 30 dias' }, { id: '90', rotulo: 'Últimos 90 dias' }, { id: '0', rotulo: 'Tudo' }]} />
-        <span className="acn-vtel-resumo">{resumo.total} contato(s) encerrado(s){resumo.valor ? ` · ${reais(resumo.valor)} deixaram de ser vendidos` : ''}</span>
+        <span className="acn-vtel-resumo">{resumo.total} contato(s) encerrado(s){resumo.valor ? ` · ${reais(resumo.valor)} deixaram de ser vendidos` : ''}{resumo.porEngano ? ` · ${resumo.porEngano} lançado(s) por engano ou repetido(s), fora da conta` : ''}</span>
       </div>
-      {!resumo.total ? <div className="acn-vtel-vazio">Nenhuma perda ou desistência neste período.</div> : (
+      {!resumo.linhas.length ? <div className="acn-vtel-vazio">Nenhuma perda ou desistência neste período.</div> : (
         <>
           <div className="acn-vtel-motivos">
-            {resumo.porMotivo.map((m: Livre) => (
+            {resumo.porMotivo.map(m => (
               <div key={m.motivo} className="acn-vtel-motivo"><strong>{m.qtd}</strong><span>{m.motivo}</span>{m.valor ? <em>{reais(m.valor)}</em> : null}</div>
             ))}
           </div>
@@ -348,7 +348,7 @@ function RelatorioDePerdas({ resumo, periodo, onPeriodo, onAbrir }: { resumo: Li
             <table className="acn-vtel-tabela">
               <thead><tr><th>Quando</th><th>Cliente</th><th>Assunto</th><th>Situação</th><th>Motivo</th><th>Valor</th><th>Responsável</th></tr></thead>
               <tbody>
-                {resumo.linhas.map((l: Livre) => (
+                {resumo.linhas.map(l => (
                   <tr key={l.card.id} onClick={() => onAbrir(l.card)}>
                     <td>{l.quando ? diaBR(l.quando) : '—'}</td><td><strong>{l.card.orgao || '—'}</strong></td><td>{l.card.titulo}</td>
                     <td><Selo familia={String(l.tipo) === 'desistencia' ? 'neutro' : 'erro'} ponto={false}>{String(l.tipo) === 'desistencia' ? 'Desistiu' : 'Perdido'}</Selo></td>

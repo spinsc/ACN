@@ -168,10 +168,10 @@ const arrastarParaPerdido = async (page) => {
     await preencher(page, '.acn-crm-motivo-txt', 'ab'); await espera(300);
     await clicar(page, 'Confirmar Perda'); await espera(1200);
     confere(gravadas(gravacoes, 'crm_oportunidades', 'PATCH').length === 0, 'W: motivo curto não grava nada', gravadas(gravacoes, 'crm_oportunidades', 'PATCH'));
-    await preencher(page, '.acn-crm-motivo-txt', 'Cliente desistiu da compra'); await espera(300);
+    await preencher(page, '#crm-motivo-perda', 'Cliente desistiu ou sem verba'); await preencher(page, '.acn-crm-motivo-txt', ''); await espera(300);
     await clicar(page, 'Confirmar Perda'); await espera(5000);
     const pedido = rpcs(gravacoes, 'op_pedir_cancelamento')[0];
-    confere(pedido && pedido.p_ids.join() === OP.id && pedido.p_motivo === 'Cliente desistiu da compra', 'W: pede o cancelamento da OP', pedido);
+    confere(pedido && pedido.p_ids.join() === OP.id && pedido.p_motivo === 'Cliente desistiu ou sem verba', 'W: pede o cancelamento da OP', pedido);
     const iPedido = gravacoes.findIndex((x) => x.url.includes('/rpc/op_pedir_cancelamento')), iCard = gravacoes.findIndex((x) => x.metodo === 'PATCH' && x.url.includes('crm_oportunidades?'));
     confere(iPedido >= 0 && iCard > iPedido, 'W: o pedido vai ao banco antes de o card sair', [iPedido, iCard]);
     const mencoes = gravadas(gravacoes, 'mencoes', 'POST').map((g) => g.corpo).join(' ');
@@ -212,7 +212,7 @@ const arrastarParaPerdido = async (page) => {
     await page.waitForFunction((tt) => document.body.innerText.includes(tt), { timeout: 40000 }, CARD.titulo); await espera(1500);
     confere(await arrastarParaPerdido(page), 'Z: arrasta para Perdido'); await espera(3000);
     gravacoes.length = 0;
-    await preencher(page, '.acn-crm-motivo-txt', 'Cliente desistiu da compra'); await espera(300);
+    await preencher(page, '#crm-motivo-perda', 'Cliente desistiu ou sem verba'); await preencher(page, '.acn-crm-motivo-txt', ''); await espera(300);
     await clicar(page, 'Confirmar Perda'); await espera(3000);
     confere(gravadas(gravacoes, 'crm_oportunidades', 'PATCH').length === 0, 'Z: o card não muda de etapa', gravadas(gravacoes, 'crm_oportunidades', 'PATCH'));
     confere(!!(await page.$('.acn-crm-motivo')), 'Z: a janela fica aberta');

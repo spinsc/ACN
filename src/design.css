@@ -8354,3 +8354,12 @@ html body .acn-arq-foto > .acn-b.acn-arq-baixar { position: absolute; right: 2px
 .acn-carteira-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--acn-line); cursor: pointer; overflow-wrap: anywhere; }
 .acn-carteira-item:last-child { border-bottom: 0; }
 .acn-carteira-item input { margin: 0; }
+
+/* "Por que perdemos" no Relatório do CRM (Comercial, Onda 7.2) */
+.acn-crm-perdas-corpo { display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; align-items: flex-start; }
+.acn-crm-perdas-corpo .acn-rolagem { align-self: stretch; }
+.acn-crm-perdas { width: 100%; border-collapse: collapse; }
+.acn-crm-perdas th, .acn-crm-perdas td { padding: 6px 8px; border-bottom: 1px solid var(--acn-line); text-align: right; }
+.acn-crm-perdas th:first-child, .acn-crm-perdas td:first-child { text-align: left; }
+/* os campos do motivo nas janelas de perda e desistência: no celular o .form-group ganha base de 140 px e, numa coluna, isso vira altura */
+.acn-crm-motivo .acn-modal-corpo > .form-group { flex: 0 0 auto; margin: 0; }
