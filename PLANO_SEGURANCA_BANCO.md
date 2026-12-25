@@ -21,8 +21,8 @@ O que se aprendeu, e vale para qualquer onda:
 
 | Onda | Assunto | Muda tela? | Situação |
 |---|---|---|---|
-| **6a** | Configurações do sistema e do portal com a mesma regra do painel do Admin; tabelas que nenhuma tela usa | não | proposta |
-| **6b** | Apagar só o Admin, onde nenhuma tela apaga; histórico só recebe linha nova; troca do número da OP pelo crachá | não | proposta |
+| **6a** | Configurações do sistema e do portal com a mesma regra do painel do Admin; tabelas que nenhuma tela usa | não | SQL pronto; ensaio rodado, a repetir a conferência de desfazer |
+| **6b** | Apagar só o Admin, onde nenhuma tela apaga; histórico só recebe linha nova; troca do número da OP pelo crachá | não | SQL e ensaio prontos, em duas partes (6b1 e 6b2); **ensaio por rodar** |
 | **6c** | Cadastros, estrutura de instalação e apontamentos: todos leem, a aba dona grava (modelo da onda 4b) | não | proposta |
 | **6d** | Dado de um setor só (NFC, tarefas do Financeiro, propostas, vendas, vouchers, histórico do CRM, documentos das licitações): ler e gravar pela aba | não | proposta |
 | **6e** | Formação de preços por pessoa e setor: regra decidida pelo Matheus em 07/12/2026, preparada no ramo local `formacao-por-setor`, a refazer sobre a `main` | sim | proposta |
@@ -39,6 +39,11 @@ Em 25/12/2026, em janela:
 2. **Apagar no banco: só o Admin.** O que as telas já deixam excluir continua como está.
 3. **Histórico do CRM e documentos das licitações: lê só quem tem a aba** (CRM, Licitações, Telecom). Responder a uma Menção continua valendo para todos.
 4. **Visão "só o básico" da OS do SAC e de clientes: não criar agora.** Nessas, só o apagar se fecha.
+
+## Andamento
+
+- **25/12/2026:** SQL, desfazer e ensaio das ondas 6a e 6b escritos (`supabase/sql/etapa17_onda6*` e `etapa17_ensaio_onda6*`). **Nada aplicado.** No ensaio da 6a tudo saiu como esperado, menos a conferência de desfazer, que acusou diferença só na ordem em que o banco lista os direitos de uma função; a comparação foi corrigida e falta repeti-la. O da 6b1 não chegou a rodar: a confirmação do conector venceu. Rodar os três com o Matheus por perto, porque cada um pode pedir confirmação.
+- **Estes arquivos só vão ao repositório público depois de a onda estar aplicada.**
 
 ## Do Matheus
 
