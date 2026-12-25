@@ -8,7 +8,7 @@ import { entregasDoPedido, itensComPosicao, lerEntregas } from './ComprasEntrega
 import { lerLotes } from './RecebimentoLotesDados';
 import type { PedidoCompra } from './PedidoCompraTipo';
 import {
-  COMPRA_QUE_NAO_CHEGA, COMPRADO, chegadasDosPedidos, emPedidoDosPedidos, itemDaLinha, linhasSemLigacao, montarComparado,
+  COMPRA_QUE_NAO_CHEGA, COMPRADO, chegadasDosPedidos, emPedidoDosPedidos, itemDaLinha, linhasSemLigacao, montarComparado, reservaEmAberto,
   type EntradaLida, type FabricacaoLida, type ItemDoComparado, type LinhaDoComparado, type PedidoLido, type ReservaLida, type SemLigacao,
 } from './EstoqueComparado';
 
@@ -49,9 +49,10 @@ export async function lerEstoqueComparado(): Promise<{ lido?: ComparadoLido; err
   if (controlados.error) return falhou('não foi possível ler os itens do estoque', controlados.error.message);
   const doEstoque = controlados.data || [];
 
-  const reservasR = await lerTudo<{ item_id: string; quantidade: unknown; numero_opl: string | null }>(() => bancoAlmoxarifado.from('estoque_reservas').select('item_id,quantidade,numero_opl').eq('situacao', 'reservada').order('id') as unknown as Paginavel<{ item_id: string; quantidade: unknown; numero_opl: string | null }>);
+  type Reserva = { item_id: string; quantidade: unknown; quantidade_consumida: unknown; numero_opl: string | null };
+  const reservasR = await lerTudo<Reserva>(() => bancoAlmoxarifado.from('estoque_reservas').select('item_id,quantidade,quantidade_consumida,numero_opl').eq('situacao', 'reservada').order('id') as unknown as Paginavel<Reserva>);
   if (reservasR.error) return falhou('não foi possível ler as reservas', reservasR.error.message);
-  const reservas: ReservaLida[] = (reservasR.data || []).map(r => ({ item_id: String(r.item_id), quantidade: num(r.quantidade), numero_opl: r.numero_opl || null }));
+  const reservas: ReservaLida[] = (reservasR.data || []).map(r => ({ item_id: String(r.item_id), quantidade: reservaEmAberto(num(r.quantidade), num(r.quantidade_consumida)), numero_opl: r.numero_opl || null })).filter(r => r.quantidade > 0);
 
   const pedidosR = await lerTudo<PedidoCompra>(() => bancoAlmoxarifado.from('pcp_pedidos_compra')
     .select('id,numero_pedido,numero_oc,status_compra,opl,vinculo_tipo,vinculo_id,fornecedor,itens,vencedoras,vencedora_id,data_prevista_recebimento,quantidade,quantidade_comprada,tem_divergencia,numero_nf,data_recebimento_real,quantidade_recebida,alerta_entrega_mencionado_em')

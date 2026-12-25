@@ -39,6 +39,9 @@ const mil = (n: number) => Math.round((Number(n) || 0) * 1000);
 const somar = (lista: number[]) => lista.reduce((s, n) => s + mil(n), 0) / 1000;
 const unidadeNormal = (u: string | null | undefined) => String(u ?? '').trim().toLowerCase().replace(/\.$/, '').replace(/^(unidade|und|unid|pç|pc|peça|peca)s?$/, 'un');
 
+/** O que ainda está reservado de uma linha: o reservado menos o que a separação já tirou do estoque (a mesma conta da view do "Conferir mínimos"). */
+export const reservaEmAberto = (quantidade: number, consumida: number) => Math.max(0, mil(quantidade) - mil(consumida)) / 1000;
+
 /** O item da linha: o que a linha diz ou, no pedido de reposição de um item só, o item do vínculo (os pedidos antigos não marcavam a linha). */
 export function itemDaLinha(p: PedidoLido, l: LinhaLida): string | null {
   if (l.item_id) return l.item_id;

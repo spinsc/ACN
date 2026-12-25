@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import {
   chegadasDosPedidos, emPedidoDosPedidos, linhasSemLigacao, montarComparado, montarLinha, textoDaSituacao, contarFiltros, passaNoFiltro, itemDaLinha, ultimoFatorPorItem,
-  type ItemDoComparado, type PedidoLido, type LinhaLida, type EntradaLida,
+  reservaEmAberto, type ItemDoComparado, type PedidoLido, type LinhaLida, type EntradaLida,
 } from '../../EstoqueComparado';
 import type { Lote } from '../../RecebimentoLotes';
 
@@ -124,6 +124,12 @@ describe('a lista', () => {
     const l = montarLinha(item(), [], [], [], [{ item_id: 'i1', quantidade: 5, numero: 'D1', setor: 'Chicotes', pronta: true }]);
     expect(passaNoFiltro(l, 'chegando')).toBe(true);
     expect(passaNoFiltro(montarLinha(item(), [], [], [], []), 'chegando')).toBe(false);
+  });
+  it('a reserva vale pelo que ainda não saiu do estoque', () => {
+    expect(reservaEmAberto(10, 4)).toBe(6);
+    expect(reservaEmAberto(2.5, 0)).toBe(2.5);
+    expect(reservaEmAberto(5, 5)).toBe(0);
+    expect(reservaEmAberto(5, 7)).toBe(0);
   });
   it('conta e filtra', () => {
     expect(contarFiltros(linhas)).toEqual({ todos: 3, falta: 1, coberto: 0, chegando: 0, sem_controle: 1 });

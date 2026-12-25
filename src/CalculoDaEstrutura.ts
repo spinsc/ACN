@@ -11,6 +11,7 @@
 // cá para o painel, a tela de respostas e a OP aberta calcularem igual.
 // ─────────────────────────────────────────────────────────────────────────────
 import { bancoAlmoxarifado as supabase } from './banco';
+import { lerTudo } from './LerPaginado';
 import {
   perguntasDaVenda, tipoDoVeiculo, respostasAutomaticas, materiaisDoVeiculo, montarMaterial, itensSemEstrutura,
   itensConjunto, vendaTemConjunto, linhasParaEstrutura, completarItensPeloNome, itensInclusos, podarRespostas, regrasDoVeiculo, avaliarRegras, valorSalvo,
@@ -190,8 +191,9 @@ export async function situacaoParaTrocarResposta(ops: Livre[]) {
   const ids = [...new Set((ops || []).map(o => o?.id).filter(Boolean).map(String))];
   const comReserva = new Set<string>();
   for (let i = 0; i < ids.length; i += 100) {
-    const { data, error } = await supabase.from('estoque_reservas')
-      .select('opl_id').in('opl_id', ids.slice(i, i + 100)).in('situacao', ['reservada', 'consumida']);
+    // lido até o fim: as reservas consumidas se acumulam, e um lote grande passa de 1.000 linhas (a OP que ficasse de fora apareceria como "pode trocar")
+    const { data, error } = await lerTudo(() => supabase.from('estoque_reservas')
+      .select('opl_id').in('opl_id', ids.slice(i, i + 100)).in('situacao', ['reservada', 'consumida']).order('id'));
     if (error) throw new Error(error.message);
     (data || []).forEach((r) => comReserva.add(String(r.opl_id)));
   }
