@@ -248,3 +248,7 @@ Feito sobre `origin/main` 1c8e6620. Rascunho de `inventario.cjs`: conferir linha
 ## Testes
 
 Antes e depois, com o mesmo resultado: fila 35, onda 0 42, abas 27, lote 50, topo 31, porteira 17, prévia do kiting 14, liberar 14, voltou 21, pendências 14, puxar 13, sinal 16, estoque 8, leitura 13, desenvolvimento 15, devolve ao Comercial 11, devolução da Produção 21, devolução 41, BOM defasada 29, BOM pelo teclado 36, terceiro 25, aviso à Engenharia 26, marcar pendência 23, reservas 30, aviso 9. O do recado para em 26 e o da pausa dá 9 de 10, antes e depois. Novo: `ferramentas/visual_novo/teste_pcp_vn.cjs`.
+
+## Travas
+
+`.delete(` passou de 144 para 145: é o `Set.delete` que reabre um bloco recolhido da Tabela (`PCPTab.tsx`, `recolhidos`), só na memória da tela. Nenhuma consulta, gravação ou permissão mudou.
