@@ -120,7 +120,7 @@ const fechar = (page) => page.evaluate(() => { const b = [...document.querySelec
     confere('"Liberar com pendência" abre a janela com a lista', await menuDaLinha(page, 'A9811.2612', 'Liberar com pendência'));
     await espera(600);
     j = await janela(page);
-    confere('a janela é a da pendência', j && /Liberar com Pendencia/.test(j.texto) && j.linhas.length === 2 && /Quantidade que fica pendente/i.test(j.texto), j && j.texto.slice(0, 200));
+    confere('a janela é a da pendência', j && /Liberar com pendência/.test(j.texto) && j.linhas.length === 2 && /Quantidade que fica pendente/i.test(j.texto), j && j.texto.slice(0, 200));
     await limparAvisos(page);
     await clicarBotao(page, 'Liberar com pendência'); await espera(500);
     confere('sem marcar item não libera', /Marque os itens que ficam pendentes/.test((await avisos(page))) && t.gravacoes.length === 0, await avisos(page));

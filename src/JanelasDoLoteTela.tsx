@@ -50,7 +50,7 @@ export function JanelaDosSeriaisDoLote({ lote, texto, onTexto, aplicando, teleco
 }) {
   const linhas = linhasDoTexto(texto);
   return (
-    <JanelaVn nome="Importar seriais em lote" titulo={`Importar seriais em lote — ${lote.base}`} onFechar={aplicando ? undefined : onFechar}
+    <JanelaVn nome="Importar seriais em lote" className="acn-alm-lote-jan" titulo={`Importar seriais em lote — ${lote.base}`} onFechar={aplicando ? undefined : onFechar}
       rodape={<>
         <Botao variante="primario" icone={mdiCheckCircleOutline}
           onClick={onAplicar} disabled={aplicando || (!texto.trim() && telecom)}>

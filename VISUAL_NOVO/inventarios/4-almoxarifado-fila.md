@@ -441,3 +441,5 @@ Feito sobre `origin/main` 499397d4. Rascunho de `inventario.cjs`: conferir linha
 ## Consultas, gravações e permissões
 
 Nenhuma mudou: `useFilaDoAlmoxarifado.ts` e os arquivos `*Dados.ts` não foram tocados, e toda função que grava ficou como estava em `AlmoxarifadoTab.tsx`.
+
+A trava acusa `ehVendaComposta` (12 → 13): é o aviso "venda composta" da linha da Lista e a pergunta "esta lista de material é deste setor?" do detalhe (no Telecom o material da venda composta e da OP mista é do Almoxarifado e não aparece como "a separar"). Não é consulta, gravação nem permissão.
