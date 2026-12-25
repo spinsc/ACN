@@ -11,8 +11,9 @@ import type { Opl } from './OpTipo';
 
 type Estado = { ops: Opl[]; erro: string; carregando: boolean };
 
-export function KitsFechados({ setor, currentUser, onMudou }: { setor: string; currentUser: UsuarioLogado; onMudou: () => void }) {
-  const [aberto, setAberto] = useState(false);
+/** `abertoDeInicio`: na visão "Já fechei" a lista já vem aberta (é o que a pessoa foi ver). */
+export function KitsFechados({ setor, currentUser, onMudou, abertoDeInicio = false }: { setor: string; currentUser: UsuarioLogado; onMudou: () => void; abertoDeInicio?: boolean }) {
+  const [aberto, setAberto] = useState(abertoDeInicio);
   const [todos, setTodos] = useState(false);
   const [tentativa, setTentativa] = useState(0);
   const [reabrindo, setReabrindo] = useState<string | null>(null);

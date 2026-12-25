@@ -1,8 +1,9 @@
 // Aba "A conferir" do Almoxarifado: o material de OP cancelada ou devolvida que ainda está baixado (5.11, decidido pelo Matheus em 16/12/2026). Quem vê a prateleira diz quanto voltou.
 import { useEffect, useRef, useState } from 'react';
 import { mdiKeyboardReturn } from '@mdi/js';
-import Icone from './Icone';
-import { Botao, BotaoFechar, BotaoLink, Faixa, Selo } from './Interface';
+import { Botao, BotaoLink, Faixa, Selo } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
+import { BlocoVn } from './VisualNovoBloco';
 import { confirmar, mostrarAviso } from './Feedback';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { abrirOpPeloEndereco } from './OpNoEndereco';
@@ -44,14 +45,8 @@ export function PainelSobrasDeOp({ currentUser, onContagem, onMudou }: { current
     <>
       {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={() => { void recarregar(); }}>Tentar de novo</Botao>}>Não foi possível ler o material de OPs canceladas ou devolvidas: {erro}</Faixa>}
       {ops.length > 0 && (
-        <div className="sec-card" data-painel="sobras">
-          <div className="sec-hdr acn-eng-hdr-erro">
-            <span className="acn-alm-titulo"><Icone path={mdiKeyboardReturn} size={16} /> Material de OP cancelada ou devolvida ({ops.length})</span>
-          </div>
-          <div className="sec-body">
-            <div className="acn-ajuda acn-alm-espaco">
-              O estoque já baixou este material para a OP. Diga o que voltou para a prateleira; o que não voltar continua fora do saldo.
-            </div>
+        <BlocoVn tom="ruim" painel="sobras" icone={mdiKeyboardReturn} titulo={`Material de OP cancelada ou devolvida (${ops.length})`}>
+            <p className="acn-ajuda acn-alm-espaco">O estoque já baixou este material para a OP. Diga o que voltou para a prateleira; o que não voltar continua fora do saldo.</p>
             {ops.map((o) => (
               <div key={o.opl_id} className="acn-alm-pend">
                 <div className="acn-alm-pend-titulo">
@@ -60,11 +55,10 @@ export function PainelSobrasDeOp({ currentUser, onContagem, onMudou }: { current
                   <span className="acn-ajuda">{o.cliente || '—'}</span>
                 </div>
                 <div className="acn-ajuda acn-alm-espaco">{resumoDaSobra(o)}</div>
-                <Botao variante="primario" pequeno onClick={() => setConferindo(o)}>CONFERIR O QUE VOLTOU</Botao>
+                <Botao variante="primario" onClick={() => setConferindo(o)}>Conferir o que voltou</Botao>
               </div>
             ))}
-          </div>
-        </div>
+        </BlocoVn>
       )}
       {conferindo && (
         <JanelaDaSobra op={conferindo} usuario={currentUser} onFechar={() => setConferindo(null)}
@@ -108,13 +102,12 @@ function JanelaDaSobra({ op, usuario, onFechar, onFeito, onMudouDeEtapa }: {
   };
 
   return (
-    <div className="modal-overlay acn-est-sobre">
-      <div className="modal-box acn-modal-cadastro acn-carga-jan acn-sobra-jan" role="dialog" aria-label={`O que voltou da OP ${op.opl}`}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">O que voltou — OP {op.opl}</span>
-          <BotaoFechar onClick={onFechar} />
-        </div>
-        <div className="acn-modal-corpo">
+    <JanelaVn nome={`O que voltou da OP ${op.opl}`} tamanho="media" classeFundo="acn-est-sobre" titulo={`O que voltou — OP ${op.opl}`} onFechar={onFechar}
+      rodape={<>
+        <Botao variante="primario" disabled={gravando} onClick={devolver}>{gravando ? 'Gravando...' : 'Devolver ao estoque'}</Botao>
+        <Botao disabled={gravando} onClick={() => { setErro(''); void gravar([], perguntaSemDevolver(op)); }}>{podeFicarGuardado(op) ? 'Fica guardado com a OP' : 'Nada voltou'}</Botao>
+        <Botao disabled={gravando} onClick={onFechar}>Cancelar</Botao>
+      </>}>
           <p className="acn-carga-texto">
             {situacaoDaSobra(op)}{op.cliente ? ` · ${op.cliente}` : ''}. A quantidade já vem com tudo o que foi baixado: ajuste para o que está mesmo de volta na prateleira.
           </p>
@@ -134,13 +127,6 @@ function JanelaDaSobra({ op, usuario, onFechar, onFeito, onMudouDeEtapa }: {
             </table>
           </div>
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape acn-carga-rodape">
-          <Botao disabled={gravando} onClick={onFechar}>Cancelar</Botao>
-          <Botao disabled={gravando} onClick={() => { setErro(''); void gravar([], perguntaSemDevolver(op)); }}>{podeFicarGuardado(op) ? 'Fica guardado com a OP' : 'Nada voltou'}</Botao>
-          <Botao variante="primario" disabled={gravando} onClick={devolver}>{gravando ? 'Gravando...' : 'Devolver ao estoque'}</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

@@ -40,7 +40,9 @@ import { criarRequisicaoCompra } from './ComprasFluxo';
 import { SelectBusca, MenuAcoes, Botao, Faixa } from './Interface';
 import { itensAtivosDoCatalogo } from './ConfigEstrutura';
 import { centroDisponivel } from './CentroCustoShared';
-import { mdiPencilOutline, mdiCloseCircleOutline } from '@mdi/js';
+import { mdiHammerWrench, mdiPencilOutline, mdiCloseCircleOutline } from '@mdi/js';
+import { JanelaVn } from './VisualNovoJanela';
+import { BlocoVn } from './VisualNovoBloco';
 import type { ItemCadastro } from './DominioTipos';
 import type { Opl } from './OpTipo';
 import type { ItemE } from './EstruturaDominio';
@@ -1879,87 +1881,62 @@ export function PainelFabricacaoRecebimento({ currentUser, onCreditou, onContage
   if (!pode || (!fila.length && !erroFila)) return null;
 
   return (
-    <div className="sec-card">
-      <div className="sec-hdr acn-est-pf-cab">
-        <span className="acn-est-pf-tit">🔧 Fabricação pronta para conferir ({fila.length || (erroFila ? '?' : 0)})</span>
-      </div>
-      <div className="sec-body">
-        {erroFila && (
-          <div className="acn-est-erro">
-            Não foi possível ler a fila de fabricação ({erroFila}). {fila.length ? 'A lista abaixo pode estar desatualizada.' : 'Pode haver peça pronta esperando entrada.'}{' '}
-            <Botao className="acn-est-b acn-est-erro-bt" type="button" onClick={recarregar}>Tentar de novo</Botao>
+    <BlocoVn tom="atencao" icone={mdiHammerWrench} titulo={`Fabricação pronta para conferir (${fila.length || (erroFila ? '?' : 0)})`}>
+      {erroFila && (
+        <Faixa tom="erro" acao={<Botao pequeno onClick={recarregar}>Tentar de novo</Botao>}>
+          Não foi possível ler a fila de fabricação ({erroFila}). {fila.length ? 'A lista abaixo pode estar desatualizada.' : 'Pode haver peça pronta esperando entrada.'}
+        </Faixa>
+      )}
+      <p className="acn-ajuda acn-alm-espaco">
+        O setor terminou e informou quanto produziu. Confira na prateleira e confirme — é a confirmação que faz o saldo subir, não a conclusão do setor.
+      </p>
+      {fila.map(d => (
+        <div className="acn-alm-pend acn-alm-fabricada" key={d.id}>
+          <div>
+            <b>{String(d.descricao || '').split('\n')[0]}</b>
+            <div className="acn-ajuda">
+              {d.setor_destino}{d.numero_demanda ? ` · ${d.numero_demanda}` : ''}{d.numero_opl ? ` · OP ${d.numero_opl}` : ''}
+            </div>
           </div>
-        )}
-        <div className="acn-est-pf-ajuda">
-          O setor terminou e informou quanto produziu. Confira na prateleira e confirme —
-          é a confirmação que faz o saldo subir, não a conclusão do setor.
+          <span>
+            produziu <b>{fmtQtd(d.quantidade_produzida ?? d.quantidade)}</b> {d.unidade || 'un'}
+            {d.quantidade_produzida != null && num(d.quantidade_produzida) !== num(d.quantidade) && <span className="acn-ajuda"> · pedido {fmtQtd(d.quantidade)}</span>}
+          </span>
+          <Botao variante="primario" onClick={() => abrir(d)}>Conferir e dar entrada</Botao>
         </div>
-        {fila.map(d => (
-          <div className="acn-est-pf-linha" key={d.id}>
-            <span className="acn-est-pf-desc">
-              {String(d.descricao || '').split('\n')[0]}
-              <span className="acn-est-pf-det">
-                {d.setor_destino}{d.numero_demanda ? ` · ${d.numero_demanda}` : ''}
-                {d.numero_opl ? ` · OP ${d.numero_opl}` : ''}
-              </span>
-            </span>
-            <span className="acn-est-pf-prod">
-              produziu <b>{fmtQtd(d.quantidade_produzida ?? d.quantidade)}</b> {d.unidade || 'un'}
-              {d.quantidade_produzida != null && num(d.quantidade_produzida) !== num(d.quantidade) && (
-                <span className="acn-est-pf-traco"> · pedido {fmtQtd(d.quantidade)}</span>
-              )}
-            </span>
-            <Botao className="acn-est-b acn-est-pf-entrada" onClick={() => abrir(d)}>
-              Conferir e dar entrada
-            </Botao>
-          </div>
-        ))}
-      </div>
+      ))}
 
       {conferindo && (
-        <div className="modal-overlay" onClick={() => !salvando && setConferindo(null)}>
-          <div className="modal-box acn-est-pf-caixa" onClick={e => e.stopPropagation()}>
-            <div className="modal-title">🔧 Dar entrada no estoque</div>
-            <div className="acn-est-pf-texto">
-              {String(conferindo.descricao || '').split('\n')[0]}
+        <JanelaVn nome="Dar entrada no estoque" tamanho="pequena" titulo="Dar entrada no estoque" sub={String(conferindo.descricao || '').split('\n')[0]} onFechar={salvando ? undefined : () => setConferindo(null)}
+          rodape={<>
+            <Botao variante="primario" onClick={confirmar_} disabled={salvando}>{salvando ? 'Gravando...' : 'Dar entrada'}</Botao>
+            <Botao onClick={() => setConferindo(null)} disabled={salvando}>Cancelar</Botao>
+          </>}>
+          <div className="acn-pcp-campos">
+            <div>
+              <label className="acn-label" htmlFor="est-pf-chegou">Quanto chegou de verdade</label>
+              <input id="est-pf-chegou" className="acn-input" inputMode="decimal" value={qtd} onChange={e => setQtd(e.target.value)} autoFocus />
+              <p className="acn-ajuda">
+                O setor informou {fmtQtd(conferindo.quantidade_produzida ?? conferindo.quantidade)} {conferindo.unidade || 'un'}. Se chegou menos, corrija aqui — vale o que está na prateleira.
+              </p>
             </div>
-            <label className="acn-est-pf-rotulo">
-              QUANTO CHEGOU DE VERDADE
-            </label>
-            <input className="acn-est-pf-campo" inputMode="decimal" value={qtd} onChange={e => setQtd(e.target.value)} autoFocus />
-            <div className="acn-est-pf-dica">
-              O setor informou {fmtQtd(conferindo.quantidade_produzida ?? conferindo.quantidade)} {conferindo.unidade || 'un'}.
-              Se chegou menos, corrija aqui — vale o que está na prateleira.
-            </div>
-
             {erroEstrutura && (
-              <div className="acn-est-pf-erro">
-                ⚠️ Não foi possível ler a estrutura do chicote ({erroEstrutura}). A entrada só é feita com a estrutura lida, para não creditar o chicote sem descontar o material — feche e abra de novo.
-              </div>
+              <Faixa tom="erro">
+                Não foi possível ler a estrutura do chicote ({erroEstrutura}). A entrada só é feita com a estrutura lida, para não creditar o chicote sem descontar o material — feche e abra de novo.
+              </Faixa>
             )}
             {consumoPrevisto.length > 0 && (
-              <div className="acn-est-pf-aviso">
-                🧵 Esta entrada também vai descontar da estrutura do chicote:
+              <Faixa tom="info">
+                Esta entrada também vai descontar da estrutura do chicote:
                 <ul className="acn-est-pf-lista">
-                  {consumoPrevisto.map((m) => (
-                    <li key={m.id}>{fmtQtd(m.aConsumir)} {m.material?.unidade || 'UN'} de {m.material?.nome}</li>
-                  ))}
+                  {consumoPrevisto.map((m) => <li key={m.id}>{fmtQtd(m.aConsumir)} {m.material?.unidade || 'UN'} de {m.material?.nome}</li>)}
                 </ul>
-              </div>
+              </Faixa>
             )}
-
-            <div className="acn-est-pf-botoes">
-              <Botao className="acn-est-b acn-est-pf-confirma" onClick={confirmar_} disabled={salvando}>
-                {salvando ? '...' : '✓ Dar entrada'}
-              </Botao>
-              <Botao className="acn-est-b acn-est-pf-volta" onClick={() => setConferindo(null)} disabled={salvando}>
-                Cancelar
-              </Botao>
-            </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
-    </div>
+    </BlocoVn>
   );
 }
 

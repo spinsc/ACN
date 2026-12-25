@@ -3,6 +3,7 @@
 // Compras é a tela que abre esta janela. A lista vem da separação (`conferenciaPorItem`): o que já está separado completo não é oferecido, e o que foi separado pela metade traz só a diferença.
 import React, { useMemo, useState } from 'react';
 import { Botao } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
 import { mostrarAviso } from './Feedback';
 import { conferenciaPorItem } from './ItensAgrupados';
 import { itensParaEscolher, erroDaFalta, fmtQuantidade, type TipoDaFalta, type ItemEscolhido } from './FaltaDeMaterial';
@@ -12,14 +13,14 @@ export type DadosDaFalta = { texto: string; escolhidos: ItemEscolhido[] };
 
 const TEXTOS: Record<TipoDaFalta, { titulo: string; aria: string; ajuda: string; rotuloMotivo: string; placeholder: string; botao: string; ocupado: string; id: string }> = {
   falta: {
-    titulo: 'Apontar Falta de Material', aria: 'Apontar falta de material',
+    titulo: 'Apontar falta de material', aria: 'Apontar falta de material',
     ajuda: 'Marque o que está faltando e a quantidade que falta. O PCP e o Compras são avisados com esta lista.',
-    rotuloMotivo: 'Motivo (e, se souber, quando o material chega) *', placeholder: 'ex: o fornecedor atrasou; chega na quinta', botao: 'CONFIRMAR FALTA', ocupado: 'Gravando...', id: 'alm-falta',
+    rotuloMotivo: 'Motivo (e, se souber, quando o material chega) *', placeholder: 'ex: o fornecedor atrasou; chega na quinta', botao: 'Confirmar falta', ocupado: 'Gravando...', id: 'alm-falta',
   },
   pendencia: {
-    titulo: 'Liberar com Pendencia', aria: 'Liberar com pendência',
+    titulo: 'Liberar com pendência', aria: 'Liberar com pendência',
     ajuda: 'Marque os itens que ficam pendentes e a quantidade. O PCP e o Compras são avisados com esta lista.',
-    rotuloMotivo: 'Motivo da pendência *', placeholder: 'ex: aguardando apenas o parafuso M10, o resto está completo', botao: 'LIBERAR COM PENDENCIA', ocupado: 'Gravando...', id: 'alm-pend',
+    rotuloMotivo: 'Motivo da pendência *', placeholder: 'ex: aguardando apenas o parafuso M10, o resto está completo', botao: 'Liberar com pendência', ocupado: 'Gravando...', id: 'alm-pend',
   },
 };
 
@@ -45,17 +46,17 @@ export function JanelaDeFalta({ tipo, opl, ocupado, onConfirmar, onClose }: { ti
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-alm-jan acn-alm-falta" role="dialog" aria-label={t.aria}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">{t.titulo} — OP {opl.opl}</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn nome={t.aria} tamanho="media" titulo={`${t.titulo} — OP ${opl.opl}`} onFechar={onClose}
+      rodape={<>
+        <Botao variante={tipo === 'falta' ? 'perigo' : 'primario'} disabled={ocupado} onClick={confirmar}>{ocupado ? t.ocupado : t.botao}</Botao>
+        <Botao onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-pcp-campos">
           {itens.length > 0 ? (
             <>
               <div className="acn-ajuda">{t.ajuda}</div>
               <div className="acn-rolagem acn-alm-falta-lista" data-teste="lista-da-falta">
-                <table className="acn-tabela acn-densa">
+                <table className="acn-tabela">
                   <thead><tr>
                     <th className="chk"><input type="checkbox" checked={todos} aria-label="Marcar todos os itens" onChange={e => setMarcados(Object.fromEntries(itens.map(i => [i.chave, e.target.checked])))} /></th>
                     <th>Item</th><th className="dir">Falta separar</th><th className="dir">Quantidade que {tipo === 'falta' ? 'falta' : 'fica pendente'}</th>
@@ -81,16 +82,11 @@ export function JanelaDeFalta({ tipo, opl, ocupado, onConfirmar, onClose }: { ti
               {temBom ? 'Todos os itens da lista de material já estão separados: descreva abaixo o que falta.' : 'Esta OP não tem lista de material: descreva abaixo o que falta.'} O PCP e o Compras são avisados.
             </div>
           )}
-          <div className="form-group">
+          <div>
             <label className="acn-label" htmlFor={t.id}>{t.rotuloMotivo}</label>
             <textarea id={t.id} className="acn-input" rows={3} placeholder={t.placeholder} value={texto} onChange={e => setTexto(e.target.value)} />
           </div>
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante={tipo === 'falta' ? 'perigo' : 'primario'} disabled={ocupado} onClick={confirmar}>{ocupado ? t.ocupado : t.botao}</Botao>
-          <Botao onClick={onClose}>Cancelar</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
