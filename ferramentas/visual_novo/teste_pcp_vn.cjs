@@ -46,6 +46,7 @@ async function lista() {
     const linhas = await textos(p, ITEM);
     confere('a linha diz o prazo, o cliente e o que voltou', /A9001\.2612 Atrasada 5 dias .*SECRETARIA.*devolvida 2×/i.test(linhas[0]), linhas[0]);
     confere('a linha avisa terceiro sem pedido', /terceiro sem pedido/.test(linhas[0]), linhas[0]);
+    confere('a cor do aviso na lista é a da coluna Situação: terceiro sem pedido em âmbar', (await p.$$eval(ITEM + ' em[data-tom=atencao]', l => l.map(e => e.innerText.trim()))).includes('terceiro sem pedido'));
     confere('a pausada diz que está pausada', /pausada pelo Comercial/.test(linhas.at(-1)), linhas.at(-1));
     // o detalhe de cada OP
     const doDetalhe = {};
@@ -74,7 +75,7 @@ async function lista() {
       confere(c + ': a mesma situação da Tabela', limpo(await texto(p, L + '[data-teste=situacao]')) === limpo(x.s), { tabela: await texto(p, L + '[data-teste=situacao]'), detalhe: x.s });
       confere(c + ': os mesmos selos ao lado dos botões', (await textos(p, L + 'td:last-child .acn-selo')).join('|') === x.selos.join('|'));
     }
-    confere('o bloco da Tabela se recolhe e volta', await p.evaluate(async () => { const b = document.querySelector('#pcp-bloco-triagem .acn-pcp-bloco > h2 > button'); b.click(); await new Promise(r => setTimeout(r, 200)); const f = document.querySelector('#pcp-bloco-triagem table').getClientRects().length === 0; b.click(); await new Promise(r => setTimeout(r, 200)); return f && document.querySelector('#pcp-bloco-triagem table').getClientRects().length > 0; }));
+    confere('o bloco da Tabela se recolhe e volta', await p.evaluate(async () => { const b = document.querySelector('#pcp-bloco-triagem .acn-pcp-bloco > h2 > button'); b.click(); await new Promise(r => setTimeout(r, 200)); const f = document.querySelector('#pcp-bloco-triagem table').getClientRects().length === 0; return f; }) && await (async () => { await clicar(p, ABA + '.acn-vn-visao button', 'Lista', 500); await clicar(p, ABA + '.acn-vn-visao button', 'Tabela', 700); return p.evaluate(async () => { const b = document.querySelector('#pcp-bloco-triagem .acn-pcp-bloco > h2 > button'); const g = document.querySelector('#pcp-bloco-triagem table').getClientRects().length === 0; b.click(); await new Promise(r => setTimeout(r, 200)); return g && document.querySelector('#pcp-bloco-triagem table').getClientRects().length > 0; }); })());
     confere('sem erro de página', !t.falhasDePagina.length, t.falhasDePagina); confere('nada gravado', !t.gravacoes.filter(g => /\/rest\/v1\/(?!rpc)/.test(g.url)).length, t.gravacoes.map(g => g.url));
   } finally { await t.browser.close(); }
 }
@@ -194,12 +195,15 @@ async function visao() {
 }
 
 async function saiu() {
-  let foi = false;
-  const t = await abrirEm('/pcp', { simular: (u, r) => { const x = dados.simular(u, r); return foi && x && Array.isArray(x.body) && /\/oples\?/.test(u) ? { body: x.body.filter(o => o.opl !== 'A9003.2612') } : x; },
+  let foi = false, atrasa = false;
+  const t = await abrirEm('/pcp', { simular: (u, r) => { const x = dados.simular(u, r); const y = foi && x && Array.isArray(x.body) && /\/oples\?/.test(u) ? { body: x.body.filter(o => o.opl !== 'A9003.2612') } : x; return atrasa && /\/oples\?/.test(u) ? new Promise(ok => setTimeout(() => ok(y), 1500)) : y; },
     escritaSimulada: (u, m) => { if (m === 'PATCH' && /oples/.test(u)) foi = true; return { status: m === 'POST' ? 201 : 200, body: [{ id: 'x' }] }; } }), { p } = t;
   try {
     await abrirItem(p, 'A9003.2612'); confere('com pendência: o botão diz', (await botoes(p, DET + '.acn-vn-acoes ')).join() === 'Liberar com pendência', await botoes(p, DET + '.acn-vn-acoes '));
-    await clicar(p, DET + 'button', 'Liberar com pendência', 1500); confere('a conferência avisa antes', /Liberar a produção da OP A9003\.2612 mesmo assim/.test(await texto(p, '.acn-dialogo')), await texto(p, '.acn-dialogo')); await clicar(p, '.acn-dialogo-btn.primario', '', 3000);
+    await clicar(p, DET + 'button', 'Liberar com pendência', 1500); confere('a conferência avisa antes', /Liberar a produção da OP A9003\.2612 mesmo assim/.test(await texto(p, '.acn-dialogo')), await texto(p, '.acn-dialogo')); atrasa = true; await clicar(p, '.acn-dialogo-btn.primario', '', 300);
+    await p.waitForFunction(() => document.querySelector('.acn-pcp-trava:disabled'), { timeout: 8000 }).catch(() => {});
+    const pisca = await p.evaluate(() => ({ fila: document.querySelectorAll('#pcp-bloco-triagem .acn-vn-item').length, desligado: !!document.querySelector('.acn-pcp-trava:disabled'), texto: document.querySelector('[data-teste=detalhe-op]')?.parentElement.innerText.slice(0, 80) })); atrasa = false; await espera(4500);
+    confere('enquanto relê, a fila não some nem diz que a OP saiu', pisca && pisca.fila > 0 && pisca.desligado, pisca);
     confere('a OP saiu da triagem: some da lista e o detalhe fica sem botão velho', !(await codigos(p)).includes('A9003.2612') && /saiu da triagem/.test(await texto(p, DET)) && !(await botoes(p, DET + '.acn-vn-acoes ')).length, await botoes(p, DET)); await foto(p, 'saiu');
     confere('sem erro de página', !t.falhasDePagina.length, t.falhasDePagina);
   } finally { await t.browser.close(); }
