@@ -7,6 +7,7 @@ import { bancoCompras as supabase } from './banco';
 import { confirmarRemocao } from './Feedback';
 import { Botao } from './Interface';
 import Icone from './Icone';
+import { JanelaVn } from './VisualNovoJanela';
 import { mdiClose, mdiAccountGroupOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
@@ -151,23 +152,15 @@ export function ModalEditarParticipantes({ titulo, inicial, donoEmail, onSalvar,
     if (msg) { setErro(String(msg)); return; }
     onClose();
   };
-  // 12e56 (09/10/2026): só aparência — a janela passou para o molde do guia (cabeçalho, corpo e rodapé); o que grava e quando fecha não mudou
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-ptp-jan" role="dialog" aria-label="Participantes">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiAccountGroupOutline} size={18} />Participantes — {titulo}</span>
-        </div>
-        <div className="acn-modal-corpo">
-          <div className="acn-ajuda">Quem é adicionado vê este item na agenda e no calendário e recebe um aviso. Só o dono do item (e a gerência) edita.</div>
-          <ParticipantesPicker value={lista} onChange={setLista} donoEmail={donoEmail} rotulo="Participantes" />
-          {erro && <div className="acn-txt-erro">{erro}</div>}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
-          <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar'}</Botao>
-        </div>
-      </div>
-    </div>
+    <JanelaVn titulo="Participantes" sub={titulo} tamanho="pequena" className="acn-ptp-jan" onFechar={() => { if (!salvando) onClose(); }}
+      rodape={<>
+        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar'}</Botao>
+        <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
+      <p className="acn-ajuda">Quem é adicionado vê este item na agenda e no calendário e recebe um aviso. Só o dono do item (e a gerência) edita.</p>
+      <ParticipantesPicker value={lista} onChange={setLista} donoEmail={donoEmail} rotulo="Participantes" />
+      {erro && <div className="acn-txt-erro" role="alert">{erro}</div>}
+    </JanelaVn>
   );
 }

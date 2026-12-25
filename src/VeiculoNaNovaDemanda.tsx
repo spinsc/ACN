@@ -8,14 +8,15 @@ import { CamposDaReserva } from './ReservaDeVeiculoModal';
 import { erroDaReserva } from './ViagemReservas';
 import { hojeISO } from './Interface';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Livre } from './LivreTipos';
+
+type VeiculoDaNova = ReturnType<typeof veiculoVazio>;
 
 export const veiculoVazio = (currentUser: UsuarioLogado) => ({ usar: false, frota_id: '', data_inicio: hojeISO(), data_fim: hojeISO(), motivo: '', observacao: '', responsavel_nome: currentUser?.nome || '' });
 
 /** O que falta para a reserva da Nova Demanda poder ser gravada; vazio = pode (ou a demanda não usa veículo). */
-export const erroDoVeiculoDaDemanda = (v: Livre) => (v?.usar ? erroDaReserva(v, hojeISO(), true) : '');
+export const erroDoVeiculoDaDemanda = (v: VeiculoDaNova) => (v?.usar ? erroDaReserva(v, hojeISO(), true) : '');
 
-export default function VeiculoNaNovaDemanda({ valor, onChange }: Livre) {
+export default function VeiculoNaNovaDemanda({ valor, onChange }: { valor: VeiculoDaNova; onChange: (v: VeiculoDaNova) => void }) {
   return (
     <div className="acn-vg-veiculo-nova">
       <label className="acn-vg-check">
@@ -25,7 +26,7 @@ export default function VeiculoNaNovaDemanda({ valor, onChange }: Livre) {
       {valor.usar && (
         <>
           <div className="acn-ajuda">O veículo fica ocupado nesses dias e aparece na Agenda das Viagens; a Adaptação vê se bate com alguma viagem.</div>
-          <CamposDaReserva f={valor} setF={(fn: unknown) => onChange(typeof fn === 'function' ? fn(valor) : fn)} />
+          <CamposDaReserva f={valor} setF={(fn: VeiculoDaNova | ((v: VeiculoDaNova) => VeiculoDaNova)) => onChange(typeof fn === 'function' ? fn(valor) : fn)} />
         </>
       )}
     </div>

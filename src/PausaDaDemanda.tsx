@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from 'react';
-import { Faixa } from './Interface';
+import { FaixaVn } from './VisualNovo';
+import { mdiClockPlusOutline, mdiPause, mdiPlay } from '@mdi/js';
 import { confirmar } from './Feedback';
 import {
   dentroDoExpediente, podeAbrirTrechoAgora, situacaoDoRelogio, proximaPausaAutomatica, limiteDoTrecho, trechosDe,
@@ -7,7 +8,7 @@ import {
 } from './HorarioDemanda';
 
 // Pausa e horas úteis da demanda avulsa (pedido do usuário em 16/10/2026). As contas estão em HorarioDemanda.ts; aqui ficam o relógio da tela, a pergunta de quem vai
-// trabalhar fora do expediente e a faixa que diz em que pé a tarefa está. Peça nova, já no padrão do guia (Faixa, classes acn-dav-*), sem estilo solto.
+// trabalhar fora do expediente e a faixa que diz em que pé a tarefa está. Peça nova, no visual novo (FaixaVn).
 
 /** Instante de agora, atualizado a cada meio minuto: a pausa das 17:48 aparece na tela sem ninguém recarregar. */
 export function useAgora(intervaloMs = 30000): Date {
@@ -60,8 +61,8 @@ export function descricaoDoRelogio(item: ItemComRelogio, agora: Date) {
 export function FaixaDoRelogio({ item, agora }: { item: ItemComRelogio; agora: Date }) {
   const r = descricaoDoRelogio(item, agora);
   if (r.sit === 'parada') return null;
-  const tom = r.sit === 'rodando' ? (r.extra ? 'marca' : 'info') : 'atencao';
-  return <Faixa tom={tom}><span className="acn-dav-relogio">{r.sit === 'rodando' ? '▶' : '⏸'} {r.texto}</span></Faixa>;
+  const rodando = r.sit === 'rodando';
+  return <FaixaVn tom={rodando ? 'info' : 'atencao'} icone={rodando ? (r.extra ? mdiClockPlusOutline : mdiPlay) : mdiPause}>{r.texto}</FaixaVn>;
 }
 
 /** Tempo trabalhado de uma demanda simples ou etapa (hora útil + hora extra), pronto para os blocos de informação. */

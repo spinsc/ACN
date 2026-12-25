@@ -19,7 +19,7 @@ Todas as fotos usam **dados de exemplo** (fornecedores, valores, contas bancári
 
 ## O Financeiro em uma página
 
-No menu lateral, **Financeiro**. No alto da tela há uma fileira de abas:
+No menu verde da esquerda, clique em **Adm.** e em **Financeiro** (no celular, **Menu**, na barra de baixo). No alto da tela há uma fileira de abas:
 
 | Aba | Para que serve |
 |---|---|

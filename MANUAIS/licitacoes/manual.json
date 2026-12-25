@@ -6,6 +6,7 @@
   "ordem": 5,
   "atualizadoEm": "2026-12-24",
   "mudancas": [
+    { "data": "2026-12-24", "texto": "Foto do painel Avisos refeita com o visual novo: Abrir em destaque em cada aviso e a cor da situação na borda do cartão. Nada mudou no que cada botão faz." },
     { "data": "2026-12-24", "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor)." },
     { "data": "2026-12-14", "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova." },
     { "data": "2026-12-08", "texto": "Todo arquivo anexado ganhou o botão Baixar (salva direto no computador) e as listas com dois ou mais ganharam o Baixar todos (um ZIP). Sem foto nova." },

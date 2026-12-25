@@ -133,7 +133,7 @@ async function abrirNoPcp(sufixo) {
     await espera(500);
     await page.evaluate(() => [...document.querySelectorAll('button, [role="menuitem"]')].find((b) => b.innerText.trim() === 'Nova demanda para esta OP').click());
     await espera(1500);
-    const janela = await page.evaluate(() => { const e = document.querySelector('.acn-dav-nova-1'); return e && e.getClientRects().length ? e.innerText : ''; });
+    const janela = await page.evaluate(() => { const e = document.querySelector('.acn-dem-nova'); return e && e.getClientRects().length ? e.innerText : ''; });
     confere('foi para a aba Demandas com a janela da Nova Demanda à vista, já ligada à OP', (await hash(page)) === '#/pcp/demandas' && janela.includes(OP_CONF.opl), { hash: await hash(page), janela: janela.slice(0, 200) });
 
     confere('nada gravado além da rotina do login', gravacoes.filter((g) => !/ver_como_encerrar/.test(g.url)).length === 0, gravacoes.map((g) => g.url));

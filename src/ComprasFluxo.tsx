@@ -40,6 +40,10 @@ import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';
 import { horasUteis } from './utils/horasUteis';
 import { VinculoPicker, TIPO_LABEL } from './VinculoPicker';
 import { Botao, Selo, Faixa, hojeISO } from './Interface';
+import Icone from './Icone';
+import { ParteVn, SeloVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
+import { GavetaVn } from './VisualNovoPaineis';
 import { confirmar } from './Feedback';
 import { ItensDemandaEditor, ItensDemandaView, itemVazio, itensPreenchidos, enderecoDoLink } from './DemandaItens';
 import Linkify from './Linkify';
@@ -48,7 +52,7 @@ import { AvisoSaldoCentro } from './CentroCustoUso';
 import { FormacoesDoPedidoDeCompra } from './FormacaoOrdensCompra';
 import { lerPagamentoDoPedido, oQueFazerComOPagamento, voltarPagamentoParaAguardar } from './PagamentoDaCompra';
 import { entregasPlanejadas, erroDasDatas, reabrirEntregasDoPedido, fornecedoresJaRecebidos, entregasDoPedido, abertasDoPedido, lerEntregas, chaveDaEntrega, marcarAvisoDaEntrega, registrarPosicaoDaEntrega } from './ComprasEntregas';
-import { mdiPaperclip, mdiTrashCanOutline, mdiUpload, mdiClose } from '@mdi/js';
+import { mdiPaperclip, mdiTrashCanOutline, mdiUpload, mdiClose, mdiBellOutline, mdiCartOutline, mdiOpenInNew } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { PedidoCompra } from './PedidoCompraTipo';
 import { codigoDaEmpresa, empresaSugerida, erroDaEmpresaObrigatoria } from './Empresas';
@@ -173,10 +177,10 @@ export async function mencionarPerfis(perfis: string[], pedido: PedidoCompra, te
 }
 
 // ── Janela padrão ────────────────────────────────────────────────────────────
-function Janela({ titulo, subtitulo, children, onClose, largura = 520, bloqueada = false }: { titulo: React.ReactNode; subtitulo?: React.ReactNode; children?: React.ReactNode; onClose?: () => void; largura?: number; bloqueada?: boolean }) {
+function Janela({ titulo, subtitulo, children, onClose, largura = 520 }: { titulo: React.ReactNode; subtitulo?: React.ReactNode; children?: React.ReactNode; onClose?: () => void; largura?: number }) {
   return (
     <div className="modal-overlay acn-flx-overlay"
-      onClick={e => { if (!bloqueada && e.target === e.currentTarget) onClose?.(); }}>
+      onClick={e => { if (e.target === e.currentTarget) onClose?.(); }}>
       <div className="modal-box acn-modal-cadastro acn-flx-jan" role="dialog" aria-label={typeof titulo === 'string' ? titulo : undefined} style={{ ['--acn-flx-larg' as string]: largura + 'px' }}>
         <div className="acn-modal-cab">
           <span className="modal-title">{titulo}</span>
@@ -1147,16 +1151,16 @@ function CartaoAlerta({ alerta, currentUser, onRespondido, compacto = false }: {
   return (
     <div className={'acn-flx-alerta ' + (entrega ? 'entrega' : 'parada')}>
       <div className="acn-flx-alerta-topo">
-        <strong className="acn-mono">{p.numero_pedido}</strong>
-        <Selo familia={entrega ? 'erro' : 'atencao'}>{entrega ? `${alerta.coleta ? 'Coleta atrasada' : 'Entrega atrasada'} · ${alerta.dias} d` : `${p.status_compra} · parada há ${horasTexto(alerta.horas)} úteis`}</Selo>
-        {entrega && alerta.varias && <Selo familia="neutro" ponto={false}>{alerta.entrega.fornecedor}</Selo>}
-        {p.reprocessos > 0 && <Selo familia="neutro" ponto={false}>Reprocesso nº {p.reprocessos}</Selo>}
+        <strong>{p.numero_pedido}</strong>
+        <SeloVn tom={entrega ? 'ruim' : 'atencao'}>{entrega ? `${alerta.coleta ? 'Coleta atrasada' : 'Entrega atrasada'} · ${alerta.dias} d` : `${p.status_compra} · parada há ${horasTexto(alerta.horas)} úteis`}</SeloVn>
+        {entrega && alerta.varias && <SeloVn>{alerta.entrega.fornecedor}</SeloVn>}
+        {p.reprocessos > 0 && <SeloVn>Reprocesso nº {p.reprocessos}</SeloVn>}
       </div>
       <div className="acn-flx-alerta-desc">{nomeDoPedido(p).slice(0, 180)}</div>
-      <div className="acn-ajuda">
+      <small>
         {p.criado_por_nome ? `Solicitado por ${p.criado_por_nome}` : ''}{p.comprador_nome ? ` · Comprador: ${p.comprador_nome}` : ''}
         {entrega ? ` · ${alerta.coleta ? 'Coleta marcada para' : 'Prazo:'} ${fmtData(alerta.entrega?.data_prevista || p.data_prevista_recebimento)}${!alerta.varias && p.fornecedor ? ` · ${p.fornecedor}` : ''}` : ''}
-      </div>
+      </small>
       <textarea className="acn-input acn-flx-alerta-texto" rows={compacto ? 2 : 2}
         placeholder={entrega ? (alerta.coleta ? 'Posição: o que aconteceu com a coleta e qual o novo dia *' : 'Posição: o que aconteceu com a entrega e qual a nova previsão *') : p.status_compra === 'Aprovado' ? 'Por que a compra ainda não foi efetivada? *' : 'Por que está parada? *'}
         value={texto} onChange={e => setTexto(e.target.value)} aria-label="Justificativa" />
@@ -1185,32 +1189,27 @@ export function AlertasComprasPanel({ currentUser, onClose, onCountChange, onAbr
   const parados = (alertas || []).filter(a => a.tipo === 'parado');
   const entregas = (alertas || []).filter(a => a.tipo === 'entrega');
   return (
-    <div className="acn-flx-gaveta">
-      <div className="acn-flx-gaveta-fundo" onClick={onClose} />
-      <div className="acn-flx-gaveta-painel">
-        <div className="acn-flx-gaveta-cab">
-          <div className="acn-cmp-cresce">
-            <div className="acn-flx-gaveta-tit">Avisos de Compras</div>
-            <div className="acn-ajuda">{alertas === null ? 'Carregando…' : alertas.length ? `${alertas.length} requisição(ões) precisam de resposta` : 'Nada parado nem atrasado'}</div>
-          </div>
-          {onAvisosOp && <Botao pequeno variante="secundario" onClick={onAvisosOp}>Datas e avisos de OP{qtdAvisosOp ? ` (${qtdAvisosOp})` : ''}</Botao>}   {/* 17/11/2026: o painel Avisos agora também traz as datas do calendário (saíram de Menções); Compras passa a chegar a ele por aqui */}
-          {onAbrirCompras && <Botao pequeno variante="secundario" onClick={onAbrirCompras}>Abrir Compras</Botao>}
-          <Botao pequeno variante="discreto" onClick={onClose} aria-label="Fechar">✕</Botao>
-        </div>
-        <div className="acn-flx-gaveta-corpo">
+    <GavetaVn titulo="Avisos de Compras" icone={mdiCartOutline} className="acn-gav-avisos" onFechar={onClose}
+      sub={alertas === null ? 'Carregando…' : alertas.length ? `${alertas.length} requisição(ões) precisam de resposta` : 'Nada parado nem atrasado'}
+      acoes={(onAvisosOp || onAbrirCompras) && (
+        <>
+          {/* 17/11/2026: o painel Avisos agora também traz as datas do calendário (saíram de Menções); Compras passa a chegar a ele por aqui */}
+          {onAvisosOp && <Botao pequeno icone={mdiBellOutline} onClick={onAvisosOp}>Datas e avisos de OP{qtdAvisosOp ? ` (${qtdAvisosOp})` : ''}</Botao>}
+          {onAbrirCompras && <Botao pequeno icone={mdiOpenInNew} onClick={onAbrirCompras}>Abrir Compras</Botao>}
+        </>
+      )}>
           {erroLeitura && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler os avisos ({erroLeitura}). Isso não quer dizer que não haja requisição parada ou atrasada.</Faixa>}
           {alertas !== null && alertas.length === 0 && !erroLeitura && (
-            <div className="acn-empty acn-flx-vazio">
+            <div className="acn-gav-vazio">
+              <Icone path={mdiCartOutline} size={32} />
               Aqui aparecem as requisições paradas (Pendente e Em Andamento há 48h úteis, Aprovado há 24h úteis) e as compras com entrega atrasada.
             </div>
           )}
-          {parados.length > 0 && <div className="acn-label acn-flx-grupo">Paradas — motivo obrigatório</div>}
+          {parados.length > 0 && <ParteVn titulo="Paradas — motivo obrigatório" />}
           {parados.map(a => <CartaoAlerta key={a.pedido.id + a.tipo} alerta={a} currentUser={currentUser} onRespondido={carregar} />)}
-          {entregas.length > 0 && <div className="acn-label acn-flx-grupo">Entregas atrasadas — posição</div>}
+          {entregas.length > 0 && <ParteVn titulo="Entregas atrasadas — posição" />}
           {entregas.map(a => <CartaoAlerta key={a.pedido.id + a.tipo + (a.entrega ? chaveDaEntrega(a.entrega) : '')} alerta={a} currentUser={currentUser} onRespondido={carregar} />)}
-        </div>
-      </div>
-    </div>
+    </GavetaVn>
   );
 }
 
@@ -1219,12 +1218,12 @@ export function JanelaParadasObrigatoria({ alertas, currentUser, onRespondido }:
   const parados = alertas.filter((a: Livre) => a.tipo === 'parado');
   if (!parados.length) return null;
   return (
-    <Janela titulo={`${parados.length} requisição(ões) de compra parada(s)`} largura={620} bloqueada
-      subtitulo="Pendente e Em Andamento podem ficar até 48h úteis sem atualização; Aprovado, até 24h úteis. Informe o motivo de cada uma — a contagem volta a correr a partir do registro.">
+    <JanelaVn titulo={`${parados.length} requisição(ões) de compra parada(s)`} tamanho="media" classeFundo="acn-paradas-ov" naoFechaFora
+      sub="Pendente e Em Andamento podem ficar até 48h úteis sem atualização; Aprovado, até 24h úteis. Informe o motivo de cada uma — a contagem volta a correr a partir do registro.">
       <div className="acn-flx-lista">
         {parados.map((a: Livre) => <CartaoAlerta key={a.pedido.id} alerta={a} currentUser={currentUser} onRespondido={onRespondido} />)}
       </div>
-    </Janela>
+    </JanelaVn>
   );
 }
 

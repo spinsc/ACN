@@ -12,29 +12,29 @@
     <style>
       .acn-erro-js { position: fixed; top: 12px; left: 50%; -webkit-transform: translateX(-50%); transform: translateX(-50%); z-index: 2147483000;
         width: 520px; max-width: calc(100vw - 24px); box-sizing: border-box; display: -webkit-flex; display: flex; -webkit-align-items: flex-start; align-items: flex-start;
-        padding: 14px 12px 14px 16px; background: var(--acn-surface, #fff); color: var(--acn-text, #3b4856);
-        border: 1px solid #efc4c0; border-left: 4px solid var(--acn-bad, #b9302a); border-radius: 8px;
+        padding: 14px 12px 14px 16px; background: #fff; color: #2f3f49;
+        border: 2px solid #b3221f; border-radius: 10px;
         box-shadow: 0 18px 48px rgba(23, 33, 43, .18), 0 4px 12px rgba(23, 33, 43, .08);
         font: 13px/1.45 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; text-align: left; }
-      .acn-erro-js-icone { -webkit-flex: 0 0 26px; flex: 0 0 26px; height: 26px; margin-right: 12px; border-radius: 50%; background: var(--acn-bad-soft, #fbe9e7);
-        color: var(--acn-bad, #b9302a); font-weight: 700; font-size: 15px; line-height: 26px; text-align: center; }
+      .acn-erro-js-icone { -webkit-flex: 0 0 26px; flex: 0 0 26px; height: 26px; margin-right: 12px; border-radius: 50%; background: #fbe3e2;
+        color: #9c1b18; font-weight: 700; font-size: 15px; line-height: 26px; text-align: center; }
       .acn-erro-js-corpo { -webkit-flex: 1; flex: 1; min-width: 0; }
-      .acn-erro-js-corpo strong { display: block; color: var(--acn-ink, #17212b); font-size: 14px; font-weight: 600; margin-bottom: 2px; }
+      .acn-erro-js-corpo strong { display: block; color: #14222b; font-size: 15px; font-weight: 700; margin-bottom: 2px; }
       .acn-erro-js-corpo p { margin: 0 0 4px; }
       .acn-erro-js-qtd:empty { display: none; }
       .acn-erro-js-botoes { margin-top: 8px; }
-      html body .acn-erro-js button.acn-erro-js-b { display: inline-block; margin: 0 8px 6px 0; height: 32px; padding: 0 12px; border-radius: 6px; cursor: pointer;
-        font: 500 13px 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; white-space: normal;
-        background: var(--acn-surface, #fff); color: var(--acn-ink, #17212b); border: 1px solid var(--acn-line, #dee4ea); }
-      html body .acn-erro-js button.acn-erro-js-b.principal { background: var(--acn-brand, #0e7068); color: #fff; border-color: var(--acn-brand, #0e7068); }
-      html body .acn-erro-js button.acn-erro-js-fechar { -webkit-flex: 0 0 32px; flex: 0 0 32px; height: 32px; margin: -6px 0 0 8px; padding: 0; border: 0; border-radius: 6px;
-        background: transparent; color: var(--acn-muted, #6b7886); font-size: 22px; line-height: 32px; cursor: pointer; }
+      html body .acn-erro-js button.acn-erro-js-b { display: inline-block; margin: 0 8px 6px 0; min-height: 40px; padding: 0 16px; border-radius: 8px; cursor: pointer;
+        font: 700 14px 'IBM Plex Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; white-space: normal;
+        background: #fff; color: #0f5f78; border: 2px solid #0f5f78; }
+      html body .acn-erro-js button.acn-erro-js-b.principal { background: #0f5f78; color: #fff; border-color: #0f5f78; }
+      html body .acn-erro-js button.acn-erro-js-fechar { -webkit-flex: 0 0 40px; flex: 0 0 40px; height: 40px; margin: -8px -4px 0 8px; padding: 0; border: 0; border-radius: 6px;
+        background: transparent; color: #52606b; font-size: 24px; line-height: 40px; cursor: pointer; }
       html body .acn-erro-js button.acn-erro-js-fechar:hover { background: var(--acn-neutral-soft, #eef1f4); }
-      .acn-erro-js button:focus-visible { outline: 2px solid var(--acn-brand, #0e7068); outline-offset: 2px; }
+      .acn-erro-js button:focus-visible { outline: 3px solid #0f5f78; outline-offset: 2px; }
       .acn-erro-js-copia { position: fixed; top: -1000px; left: 0; opacity: 0; }
-      body.dark .acn-erro-js { background: #1e293b; color: #cbd5e1; border-color: #334155; border-left-color: var(--acn-bad, #b9302a); }
+      body.dark .acn-erro-js { background: #1e293b; color: #cbd5e1; border-color: #d9544d; }
       body.dark .acn-erro-js-corpo strong { color: #f1f5f9; }
-      body.dark .acn-erro-js button.acn-erro-js-b:not(.principal) { background: #0f172a; color: #e2e8f0; border-color: #334155; }
+      body.dark .acn-erro-js button.acn-erro-js-b:not(.principal) { background: #1e293b; color: #7ecbe2; border-color: #7ecbe2; }
       @media print { .acn-erro-js { display: none; } }
     </style>
   </head>
