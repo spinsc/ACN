@@ -111,6 +111,13 @@ export async function logChange({ module, entityType, entityId, changeType, oldR
   return gravarHistorico(linhas);
 }
 
+/** Várias trocas de um campo numa gravação só (a passagem de cards e OPs muda dezenas de registros de uma vez). */
+export async function logTrocasEmLote(trocas: readonly { module: string; entityType: string; entityId: string; campo: string; antes: string; depois: string }[], user: UsuarioParcial): Promise<boolean> {
+  if (!user || !trocas.length) return true;
+  const userNome = user.nome || user.email || 'Sistema';
+  return gravarHistorico(trocas.map(t => ({ user_id: user.id || null, user_nome: userNome, module: t.module, entity_type: t.entityType, entity_id: t.entityId, change_type: 'UPDATE', field_name: t.campo, old_value: t.antes, new_value: t.depois })));
+}
+
 // grava as linhas em audit_log; recusa do banco vira `false` + aviso no console, nunca erro lançado (quem chama não pode ser derrubado por isso)
 // a linha de audit_log como o banco a aceita (os campos de pessoa e de valor são opcionais: CREATE e DELETE só trazem o tipo e os metadados)
 type LinhaDeHistorico = { user_id: string | null; user_nome: string; module: string; entity_type: string; entity_id: string; change_type: string; field_name?: string; old_value?: string; new_value?: string; metadata?: unknown };   // metadata é livre, como a coluna

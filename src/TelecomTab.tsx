@@ -69,7 +69,7 @@ export default function TelecomTab({ currentUser }: { currentUser: UsuarioLogado
   const paraInstalar = contagem.instalar + contagem.instalando + contagem.retrabalho;
 
   const antiga = aba === 'separacao';
-  const rola = antiga || aba === 'visao';   // página comum; as outras abas ocupam a altura da janela e rolam por dentro
+  const rola = aba === 'visao';   // página comum; as outras abas ocupam a altura da janela e rolam por dentro
   return (
     <div className={'acn-vn-tela acn-tel' + (rola ? ' acn-vn-rola' : '') + (antiga ? '' : ' acn-vn')} data-aba={aba}>
       <div className={antiga ? 'acn-vn' : undefined}>

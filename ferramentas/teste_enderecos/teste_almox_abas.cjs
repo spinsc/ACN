@@ -48,7 +48,7 @@ const ver = (page) => page.evaluate(() => {
   const visivel = (el) => !!el && el.getClientRects().length > 0;
   const lista = document.querySelector('.acn-main [role="tablist"]');
   const abas = lista ? [...lista.querySelectorAll('[role="tab"]')] : [];
-  const texto = [...document.querySelectorAll('.acn-main .sec-hdr, .acn-main .acn-dse-cab, .acn-main .acn-mov-cab, .acn-main .acn-mov-filtros')].filter(visivel).map(e => e.innerText.replace(/\s+/g, ' ').trim()).join(' | ');
+  const texto = [...document.querySelectorAll('.acn-main .sec-hdr, .acn-main .acn-pcp-bloco > h2, .acn-main .acn-dse-cab, .acn-main .acn-mov-cab, .acn-main .acn-mov-filtros, .acn-main .acn-alm-tabela')].filter(visivel).map(e => (e.classList.contains('acn-alm-tabela') ? e.getAttribute('aria-label') : e.innerText).replace(/\s+/g, ' ').trim()).join(' | ');
   const main = document.querySelector('.acn-main');
   return {
     hash: location.hash,

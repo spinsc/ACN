@@ -4,6 +4,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState } from 'react';
 import { Botao } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
 import Icone from './Icone';
 import { mdiAlertCircleOutline } from '@mdi/js';
 import { marcarVistos, chaveDoUsuario } from './PendenciasSanadas';
@@ -27,14 +28,10 @@ export default function AvisoPendenciaSanada({ avisos, currentUser, onEntendi }:
   };
 
   return (
-    <div className="modal-overlay" data-acn-nao-fecha>
-      <div className="modal-box acn-modal-cadastro acn-alm-sanada" role="alertdialog" aria-label="Pendências sanadas">
-        <div className="acn-modal-cab">
-          <span className="modal-title acn-alm-sanada-tit">
-            <Icone path={mdiAlertCircleOutline} size={22} /> {avisos.length === 1 ? 'Uma pendência foi sanada' : `${avisos.length} pendências foram sanadas`}
-          </span>
-        </div>
-        <div className="acn-modal-corpo">
+    <JanelaVn nome="Pendências sanadas" papel="alertdialog" naoFechaFora tamanho="pequena" className="acn-alm-sanada"
+      titulo={<span className="acn-alm-sanada-tit"><Icone path={mdiAlertCircleOutline} size={24} /> {avisos.length === 1 ? 'Uma pendência foi sanada' : `${avisos.length} pendências foram sanadas`}</span>}
+      rodape={<Botao variante="primario" onClick={entendi} disabled={salvando}>{salvando ? 'Gravando…' : 'Entendi'}</Botao>}>
+      <div className="acn-pcp-campos">
           {avisos.map((a: Livre) => (
             <div key={a.opId + '|' + a.pendenciaId} className="acn-alm-sanada-item">
               <div className="acn-alm-sanada-op">A pendência da OP {a.opl} foi sanada{a.cliente ? <span className="acn-ajuda"> · {a.cliente}</span> : null}</div>
@@ -42,11 +39,7 @@ export default function AvisoPendenciaSanada({ avisos, currentUser, onEntendi }:
             </div>
           ))}
           {erro && <div className="acn-erro" role="alert">{erro}</div>}
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" onClick={entendi} disabled={salvando}>{salvando ? 'Gravando…' : 'Entendi'}</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }

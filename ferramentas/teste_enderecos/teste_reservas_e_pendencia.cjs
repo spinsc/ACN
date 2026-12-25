@@ -106,12 +106,12 @@ async function almoxarifado() {
     confere('na fila, a OP avisada diz "PCP: feche o kit"', /PCP: feche o kit/i.test(await textoDaLinha(page, OP_FILA.opl)), await textoDaLinha(page, OP_FILA.opl));
     await page.screenshot({ path: path.join(FOTOS, 'reservas-1-fila.png') });
     await page.goto(BASE + '#/almoxarifado/conferir', { waitUntil: 'domcontentloaded' }); await espera(2500);
-    const cartao = () => page.evaluate((o) => [...document.querySelectorAll('.sec-card')].find(x => x.innerText.includes(o) && x.getClientRects().length)?.innerText.replace(/\s+/g, ' ') || '', OP_PRODUCAO.opl);
+    const cartao = () => page.evaluate((o) => [...document.querySelectorAll('.acn-alm-conferir .acn-pcp-bloco')].find(x => x.innerText.includes(o) && x.getClientRects().length)?.innerText.replace(/\s+/g, ' ') || '', OP_PRODUCAO.opl);
     confere('a OP que já está na produção aparece em "A conferir", com o aviso', /fechar o kit \(1\)/i.test(await cartao()) && /Faltava: FALTA CABO/.test(await cartao()), await cartao());
     await page.screenshot({ path: path.join(FOTOS, 'reservas-2-conferir.png') });
 
     gravacoes.length = 0;
-    await clicar(page, '.acn-main', 'CONFERIR O KIT'); await page.waitForSelector('.acn-opit-chk', { timeout: 20000 });
+    await clicar(page, '.acn-main', 'Conferir o kit'); await page.waitForSelector('.acn-opit-chk', { timeout: 20000 });
     await page.type('#alm-seriais-kit', 'ZZSERIAL1');
     confere('sem marcar o item o botão fala em kit com pendência', await page.evaluate(() => /COM PENDÊNCIA/.test(document.querySelector('.acn-alm-kiting').innerText.toUpperCase())));
     await page.click('.acn-opit-chk'); await espera(400);
@@ -124,7 +124,7 @@ async function almoxarifado() {
 
     gravacoes.length = 0;
     await page.goto(BASE + '#/almoxarifado/conferir', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page); await espera(5000);
-    await clicar(page, '.acn-main', 'CONFERIR O KIT'); await page.waitForSelector('.acn-opit-chk', { timeout: 20000 });
+    await clicar(page, '.acn-main', 'Conferir o kit'); await page.waitForSelector('.acn-opit-chk', { timeout: 20000 });
     await page.type('#alm-seriais-kit', 'ZZSERIAL2');
     const obsItem = await page.$('.acn-alm-kiting input.acn-opit-obs');
     if (obsItem) await obsItem.type('faltou o cabo');

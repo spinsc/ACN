@@ -55,14 +55,14 @@ import { mdiUpdate, mdiFolderOpenOutline, mdiClipboardTextOutline, mdiWrenchOutl
   mdiPhoneOutline, mdiDomain, mdiAlertOutline,
   mdiTrafficLight, mdiCar, mdiCommentTextOutline, mdiUndoVariant, mdiCheckCircleOutline, mdiRefresh, mdiSendOutline, mdiSelectionOff,
   mdiTrophyOutline, mdiThermometer, mdiLockOutline, mdiCloseCircleOutline, mdiCancel,
-  mdiNoteTextOutline, mdiFileDocumentOutline, mdiMinus, mdiMicroscope, mdiCurrencyUsd, mdiInformationOutline, mdiToolboxOutline, mdiPaperclip, mdiArrowDown, mdiLink, mdiContentCopy } from '@mdi/js';
+  mdiNoteTextOutline, mdiFileDocumentOutline, mdiMinus, mdiMicroscope, mdiCurrencyUsd, mdiInformationOutline, mdiToolboxOutline, mdiPaperclip, mdiArrowDown, mdiLink, mdiContentCopy, mdiAccountSwitchOutline } from '@mdi/js';
 import { normalizarBusca, combinaBusca } from './SearchUtils';
 import { ehEu } from './QuemFez';   // 24/11/2026 (plano pessoa por ID, U4): "é meu" olha o ID da pessoa, não o nome
 import { fluxoLabel, soEnvio, soTerceiros, STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, aguardaLiberacaoComercial } from './FluxoEntrega';
 import { destinoDaDevolucao, motivoDaDevolucao } from './ReenvioRegras';
 import type { DevolucaoDaOp } from './ReenvioRegras';
 import { lerDevolucoes, reenviarDevolvida as reenviarDevolvidaDaOp, reenviarDevolvidasDoLote as reenviarDevolvidasDoLoteDaOp } from './ReenvioDaDevolvida';   // Onda 2 do Almoxarifado, 15/12/2026
-import { podeAlterarNumeroOplPv, perfilComPoderes, podeEditarAtualizacao } from './utils/permissoes';
+import { podeAlterarNumeroOplPv, perfilComPoderes, podeEditarAtualizacao, podePassarCarteira } from './utils/permissoes';
 import { EdicaoDeAtualizacao, MarcaAtualizacaoEditada } from './AtualizacaoEditavel';
 import { ParticipantesPicker, participantesDe, novosParticipantes, notificarParticipantes } from './Participantes';
 import { podeExcluirCardComercial, bloqueiosDeExclusao } from './ExclusaoDeCard';
@@ -116,8 +116,10 @@ import { lerPedidosDeCancelamento, retirarPedidos, type LeituraDosPedidos } from
 import { CancelamentosEsperando, useCancelamentoDoCard } from './CancelamentoVendaTela';
 import { fraseDasVendas, ehMinhaVenda, type OpDaVenda } from './VendasEsperando';
 import { PADROES_DA_OP_TELECOM } from './VendasTelecom';
+import { FOCOS_DO_QUADRO, passaNoFocoDoQuadro } from './FocoDoQuadro';
+import PassarCarteiraTela from './PassarCarteiraTela';
 import { motivoQueNaoDesmembra, numerosDasUnidades, valoresDasUnidades, ajusteDaUnidade, type ValoresDaOp } from './DesmembrarOp';
-import { gravarCardNoEstagio } from './GravarDoComercial';
+import { gravarCardNoEstagio, marcarCardMexido } from './GravarDoComercial';
 import { copiarOp } from './CopiarOpOs';
 import { escolher } from './Feedback';
 import type { CardCrm, Opl, EstagioCrm, VendaCrm, FormDoCard, FormDaVenda, CardOuVazio, PassagemDeCard, ItemDeConferencia, ProgressoDeConferencia } from './CrmTipos';
@@ -500,6 +502,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [filtResp, setFiltResp]             = useState('');
   const [filtTemp, setFiltTemp]             = useState<''|'frio'|'morno'|'quente'>('');
   const [filtTipoNegocio, setFiltTipoNegocio] = useState('');
+  const [filtFoco, setFiltFoco]             = useState('');   // Onda 7.1: retorno atrasado, sem próximo contato ou parado
+  const [passandoCarteira, setPassandoCarteira] = useState(false);   // Onda 7.3: passar cards e OPs de uma pessoa para outra
   const [filtMarkup, setFiltMarkup] = useState('');   // faixa de markup (07/10/2026)
   // Filtro de mês dos cartões de pipeline (Em Negociação/Perdidas/Ganhas/
   // Aguardando Faturamento) — formato 'YYYY-MM', vazio = todos os meses.
@@ -762,9 +766,15 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // 08/12/2026 (relato do PV 1838): a busca olha também o número do PV e as OPs ligadas ao card — "1838" não achava o card que tinha a OP A1838.2612
     return combinaBusca([o.titulo, o.orgao, o.numero_edital, o.numero_pv ? `PV ${o.numero_pv}` : '', ...(oplsPorCard[String(o.id)] || [])], busca);
   };
+  const passaNoFoco = (o: CardCrm, foco: string) => passaNoFocoDoQuadro(foco, o, estagios.find(e => e.id === o.estagio_id)?.tipo, hoje);
   const opsFiltradas   = opsFunil.filter(o => passaSemMarkup(o) && (!filtMarkup || faixaDoCard(o) === filtMarkup));
+  // o filtro "Acompanhar" vale só no quadro: os números do funil e o Relatório continuam inteiros
+  const focoAtivo      = abaInterna === 'kanban' ? filtFoco : '';
+  const opsDoQuadro    = opsFiltradas.filter(o => passaNoFoco(o, focoAtivo));
+  // o número de cada chip conta o que o quadro mostraria (os outros filtros aplicados e só as etapas deste funil: card preso em etapa de outro funil não aparece no quadro)
+  const qtdPorFoco = (id: string) => opsFunil.filter(o => passaSemMarkup(o) && (!filtMarkup || faixaDoCard(o) === filtMarkup) && estagiosFunil.some(e => e.id === o.estagio_id) && passaNoFoco(o, id)).length;
   // 08/10/2026: o número de cada faixa de markup contava o funil inteiro, ignorando responsável, temperatura, tipo e busca — não batia com o quadro. Agora conta o que o quadro mostraria (todos os filtros, menos o próprio markup).
-  const qtdPorFaixaMarkup = (id: string) => opsFunil.filter(o => passaSemMarkup(o) && faixaDoCard(o) === id).length;
+  const qtdPorFaixaMarkup = (id: string) => opsFunil.filter(o => passaSemMarkup(o) && passaNoFoco(o, focoAtivo) && faixaDoCard(o) === id).length;
 
   // Quais cards do quadro têm alteração ainda não vista por este usuário — 2
   // consultas em lote (não N), pra colorir a lateral do card (ver renderCard).
@@ -969,6 +979,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (modalAbrir) await fetchAbrirTabContent(modalAbrir, 'andamento');
   });
 
+  // Onda 7.1: quem anota no card mexeu nele (sai de "Parados"). Vale para o andamento pelas duas janelas e para a nota do pedido de compra
+  const anotarMovimento = async (cardId: string) => {
+    const agora = new Date().toISOString();
+    const { erro, marcou } = await marcarCardMexido(cardId, agora);
+    if (erro) mostrarAviso(`A anotação foi registrada, mas o card não ficou marcado como mexido\n${explicarErroDoBanco(erro)}`, 'atencao');
+    else if (marcou) setOps(lista => lista.map(o => o.id === cardId ? { ...o, atualizado_em: agora } : o));
+  };
+
   const salvarAndamentoCrm = umaVez('andamento-crm', async () => {
     if (!novoAndamento.trim() || !modalAndamento) return;
     setSalvandoAndamento(true);
@@ -994,6 +1012,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           abaDestino: 'crm',
         });
         setNovoAndamento('');
+        await anotarMovimento(modalAndamento.id);
         await lerAndamentoCrm(modalAndamento.id);
       }
     } finally {
@@ -1017,6 +1036,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         criado_em: new Date().toISOString(),
       });
       if (errNota) mostrarAviso(`O pedido foi criado, mas a anotação no histórico do card não foi gravada\n${explicarErroDoBanco(errNota)}`, 'atencao');   // 7.62: o erro era ignorado
+      else await marcarCardMexido(String(modalCompras.id));
     }
     alert(`Pedido ${r.numero_pedido} criado! Acompanhe na aba Compras.`);
     setModalCompras(null);
@@ -1836,6 +1856,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         oldRow: { andamento: null }, newRow: { andamento: abrirNovoText.slice(0, 120) }, user: currentUser,
         metadata: { ref_id: novoAndamento?.id } });
       setAbrirNovoText('');
+      await anotarMovimento(modalAbrir.id);
       await fetchAbrirTabContent(modalAbrir, 'andamento');
     } finally {
       setAbrirSalvandoDoc(false);
@@ -3077,7 +3098,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   const renderKanban = () => {
     if (celular) {
-      const etapas = SUPER_COLS.map(c => ({ id: c.id, titulo: c.label, cor: c.bg, total: opsFiltradas.filter(c.match).length }));
+      const etapas = SUPER_COLS.map(c => ({ id: c.id, titulo: c.label, cor: c.bg, total: opsDoQuadro.filter(c.match).length }));
       const ativa = etapas.find(e => e.id === etapaCel) ? etapaCel : etapaInicial(etapas);
       const col = SUPER_COLS.find(c => c.id === ativa);
       return (
@@ -3095,7 +3116,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   };
 
   const renderColunaKanban = (col: (typeof SUPER_COLS)[number], largura: number | string) => {
-        const cards = opsFiltradas.filter(col.match);
+        const cards = opsDoQuadro.filter(col.match);
         const estId = col.estDrop();
         const isDragOver = dragOver === col.id;
         const adicionar = () => { setFormOp({ ...VAZIO_OP, funil, estagio_id: estId }); setModalOp({}); };
@@ -3345,11 +3366,12 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         titulo={secaoCrm === 'contatos' ? 'Contatos' : funil === 'licitacao' ? 'Licitações' : 'Vendas diretas'}
         subtitulo={secaoCrm === 'funil' ? (
           <>
-            <span className="acn-num">{opsFiltradas.length}</span> registros
-            {podeVerTotais && <> · Pipeline: <span className="acn-num">{fmtMoeda(opsFiltradas.filter(o=>!isPerdido(getEst(o.estagio_id))&&!isGanho(getEst(o.estagio_id))).reduce((s,o)=>s+(o.valor_registrado||0),0))}</span></>}
+            <span className="acn-num">{opsDoQuadro.length}</span> registros
+            {podeVerTotais && <> · Pipeline: <span className="acn-num">{fmtMoeda(opsDoQuadro.filter(o=>!isPerdido(getEst(o.estagio_id))&&!isGanho(getEst(o.estagio_id))).reduce((s,o)=>s+(o.valor_registrado||0),0))}</span></>}
           </>
         ) : undefined}
         acoes={secaoCrm === 'funil' && (<>
+          {podePassarCarteira(currentUser) && <Botao variante="secundario" icone={mdiAccountSwitchOutline} onClick={() => setPassandoCarteira(true)}>Passar cards e OPs</Botao>}
           <Botao variante="secundario" icone={mdiPlus} onClick={() => setModalNovaOpOs({})}>Nova OP / OS</Botao>
           <Botao variante="primario" icone={mdiPlus} onClick={() => { setFormOp({ ...VAZIO_OP, funil }); setModalOp({}); }}>Nova venda direta</Botao>
         </>)}
@@ -3412,12 +3434,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         </Faixa>
       )}
 
+      {passandoCarteira && <PassarCarteiraTela currentUser={currentUser} onFechar={() => setPassandoCarteira(false)} onFeito={() => { void load(true); fetchOplsEmAberto(); }} />}
+
       {/* ── Filtros (são do quadro de vendas: na aba Demandas não valem) ── */}
       {abaInterna !== 'demandas' && <div className={'acn-kmeta acn-crm-filtros' + (celular && !verFiltrosCel ? ' recolhidos' : '')}>
         <input className="acn-input acn-crm-busca" placeholder={abaInterna === 'opls' ? 'OP, cliente, modelo, chassi ou placa' : 'Título, órgão, edital, PV ou OP'} aria-label={abaInterna === 'opls' ? 'Buscar por OP, cliente, modelo, chassi ou placa' : 'Buscar por título, órgão ou edital'}
           value={busca} onChange={e => setBusca(e.target.value)} />
         {celular && (() => {
-          const ligados = (abaInterna === 'opls' ? [filtResp] : [filtResp, filtTipoNegocio, filtMarkup, filtTemp]).filter(Boolean).length;
+          const ligados = (abaInterna === 'opls' ? [filtResp] : [filtResp, filtTipoNegocio, filtMarkup, filtTemp, focoAtivo]).filter(Boolean).length;
           return (
             <Botao icone={mdiFilterVariant} className="acn-crm-filtros-bt" variante={ligados ? 'primario' : 'secundario'} aria-expanded={verFiltrosCel} onClick={() => setVerFiltrosCel(v => !v)}>
               Filtros{ligados ? ` (${ligados})` : ''}
@@ -3461,6 +3485,11 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           );
         })()}
         {filtTemp && <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setFiltTemp('')} title="Limpar temperatura" aria-label="Limpar temperatura" />}
+        {/* Onda 7.1: o que está esquecido entre os cards em aberto. Clicar no botão ligado desliga */}
+        {abaInterna === 'kanban' && <><Chips rotulo="Acompanhar os cards em aberto" className="acn-crm-temp-chips" ativo={filtFoco}
+          onChange={id => setFiltFoco(filtFoco === id ? '' : id)}
+          itens={FOCOS_DO_QUADRO.map(f => ({ id: f.id, rotulo: f.rotulo, contagem: qtdPorFoco(f.id) }))} />
+        {filtFoco && <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setFiltFoco('')} title="Limpar acompanhamento" aria-label="Limpar acompanhamento" />}</>}
         </>}
       </div>}
 
