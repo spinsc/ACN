@@ -181,7 +181,7 @@ const DEMANDAS = [
     const porCima = await t.page.evaluate(() => { const o = document.querySelector('.acn-oea'), r = o.getBoundingClientRect(); return o.contains(document.elementFromPoint(r.left + 20, r.top + 10)); });
     confere('o Voltar do navegador reabre a OP, por cima do frete', v.hash === '#/op/A9911.2612' && v.op && porCima, { ...v, porCima });
     await foto(t.page, 'voltou_para_a_op');
-    await t.page.evaluate(() => [...document.querySelectorAll('.acn-opl-cab [aria-label="Fechar"]')].pop().click()); await espera(900);
+    await t.page.evaluate(() => [...document.querySelectorAll('.acn-jop > .acn-modal-cab [aria-label="Fechar"]')].pop().click()); await espera(900);
     const x = await naJanelaDoFrete(t.page);
     confere('fechar a OP não deixa a janela do frete solta', !x.op && !x.titulo && /^#\/logistica/.test(x.hash) && !/\/frete\//.test(x.hash), x);
     confere('abrir o frete não grava nada', !t.gravacoes.some(g => /pcp_fretes|oples/.test(g.url)), t.gravacoes.map(g => g.url));

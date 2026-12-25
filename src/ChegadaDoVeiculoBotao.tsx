@@ -49,7 +49,7 @@ export function ChegadaDoVeiculo({ opl, usuario, aoRegistrar }: { opl: Opl; usua
   if (opl?.veiculo_chegou_em) {
     return (
       <div className="acn-opl-bloco">
-        <div className="acn-opl-rot">🚗 Chegada do veículo à matriz</div>
+        <div className="acn-opl-rot">Chegada do veículo à matriz</div>
         <div className="acn-opl-val">
           Chegou em {dataBr(diaEmBrasilia(opl.veiculo_chegou_em))} às {horaBr(opl.veiculo_chegou_em)}
           {opl.veiculo_chegou_por ? `, registrado por ${opl.veiculo_chegou_por}` : ''}
@@ -67,7 +67,7 @@ export function ChegadaDoVeiculo({ opl, usuario, aoRegistrar }: { opl: Opl; usua
 
   return (
     <div className="acn-opl-bloco">
-      <div className="acn-opl-rot">🚗 Chegada do veículo à matriz</div>
+      <div className="acn-opl-rot">Chegada do veículo à matriz</div>
       <div className="acn-opl-val">
         Ainda não registrada{explicacao ? ` · entrega: ${explicacao}` : ''}
       </div>

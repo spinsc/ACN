@@ -1,0 +1,159 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   VISUAL NOVO — A JANELA DA OP E AS JANELAS DE AÇÃO DELA (etapa 2)
+     1. a janela da OP (`acn-jop`, OplDetalheModal em AcnTabShared.tsx)
+     2. as peças que aparecem dentro dela e em telas ainda não migradas: valem SÓ dentro de `.acn-vn`
+     3. as janelas pequenas (`acn-jop-form`): pausar, equipe
+   A janela mantém as classes `acn-opl` e `acn-opl-overlay`: a janela do lote e o resumo da OS do SAC ainda usam o desenho antigo delas (design.css).
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. A janela ─────────────────────────────────────────────────────────── */
+.acn-jop .acn-vn-janela-lado .acn-vn-linha { font-size: 14px; }
+.acn-jop .acn-vn-janela-lado .acn-vn-linha > :first-child { flex: 0 1 auto; color: var(--acn-vn-apagado); }
+.acn-jop .acn-vn-janela-lado .acn-vn-linha > :last-child { flex: 0 1 auto; font-weight: 600; }
+.acn-jop .acn-vn-linha[data-cheio] { display: block; }
+.acn-jop .acn-vn-linha[data-cheio] > :last-child { display: block; margin-top: 2px; text-align: left; white-space: pre-wrap; }
+/* o que outra pessoa mudou desde a última vez que se abriu a OP */
+.acn-jop .acn-vn-linha[data-novo] { margin: 2px -8px; padding: 6px 7px; border: 1px solid var(--acn-vn-atencao-borda); border-radius: 6px; background: var(--acn-vn-atencao-claro); }
+.acn-jop .acn-vn-linha[data-novo] > :first-child { color: var(--acn-vn-atencao); }
+html body .acn-vn .acn-jop select.acn-jop-origem:not(#acn) { width: auto; max-width: 100%; margin: -6px 0; padding: 2px 6px; font-weight: 600; }
+.acn-jop-pilha { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.acn-jop-pilha > :is(.acn-vn-faixa, .acn-faixa, .acn-escopo, .acn-escopo-aviso) { margin: 0; }
+.acn-jop .acn-vn-cartao.acn-jop-pilha > h3 { margin-bottom: 0 !important; }
+.acn-jop-situacao { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.acn-jop-situacao :is(.acn-vn-faixa, .acn-faixa) { margin: 0; }
+.acn-jop-andamento > .acn-vn-passos { margin: 6px 0 4px; }
+.acn-jop-andamento > p { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 4px; margin: 0; font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-jop-andamento > p > b { color: var(--acn-vn-tinta); }
+.acn-jop-andamento > p[data-tom=atencao] { color: var(--acn-vn-atencao); font-weight: 600; }
+.acn-jop-sem-serial { display: flex; align-items: center; gap: 5px; margin-top: 4px; font-weight: 700; }
+.acn-jop-sem-serial > svg, .acn-jop-restrito > svg { flex: 0 0 auto; }
+.acn-jop-restrito { display: flex; align-items: center; gap: 6px; }
+.acn-jop-dupla { columns: 2 330px; column-gap: 12px; margin-top: 16px; }
+.acn-jop-dupla > * { break-inside: avoid; margin-bottom: 12px; }
+.acn-jop-textos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.acn-jop-textos > .acn-vn-faixa { margin: 0; }
+.acn-jop-textos .acn-vn-faixa-texto > div { white-space: pre-wrap; }
+.acn-jop-texto { white-space: pre-wrap; overflow-wrap: anywhere; color: var(--acn-vn-tinta); }
+.acn-jop-texto a { color: var(--acn-vn-link); }
+.acn-jop-pe { margin-top: 12px; }
+
+/* link e selo que se clicam: alvo de botão */
+html body .acn-vn .acn-jop :is(.acn-link-b, .acn-oea .acn-selo.clicavel):not(#acn) { display: inline-flex; align-items: center; min-width: 32px; min-height: 32px; font-size: 13px; }
+.acn-jop .acn-vn-linha .acn-link-b { margin: -7px 0; }
+
+/* compras */
+.acn-jop-compras { display: grid; grid-template-columns: minmax(0, 1fr); border: 1px solid var(--acn-vn-linha); border-radius: 10px; overflow: hidden; background: var(--acn-vn-folha); }
+html body .acn-vn .acn-jop-compra:not(#acn) { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 14px; width: 100%; min-height: 44px; padding: 8px 14px; border: 0; border-top: 1px solid var(--acn-vn-linha-2); border-radius: 0; background: none; color: var(--acn-vn-tinta); font: inherit; font-size: 14px; text-align: left; white-space: normal; cursor: pointer; }
+html body .acn-vn .acn-jop-compra:first-child:not(#acn) { border-top: 0; }
+html body .acn-vn .acn-jop-compra:hover:not(#acn) { background: var(--acn-vn-folha-2); }
+html body .acn-vn .acn-jop-compra:focus-visible:not(#acn) { box-shadow: inset 0 0 0 3px var(--acn-vn-link); }
+.acn-jop-compra-nome { flex: 1 1 260px; min-width: 0; overflow-wrap: anywhere; }
+.acn-jop-compra-nome > b { color: var(--acn-vn-link); }
+.acn-jop-compra-meta { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; min-width: 0; font-size: 13px; }
+
+/* histórico */
+.acn-jop-hist { list-style: none; margin: 0; padding: 0 14px; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-jop-hist > li { display: grid; grid-template-columns: 124px minmax(0, 1fr); gap: 1px 14px; padding: 9px 0; border-top: 1px solid var(--acn-vn-linha-2); }
+.acn-jop-hist > li:first-child { border-top: 0; }
+.acn-jop-hist > li > span { font-size: 13px; color: var(--acn-vn-apagado); overflow-wrap: anywhere; }
+.acn-jop-hist > li > span > b { color: var(--acn-vn-tinta); }
+.acn-jop-hist > li > p { grid-column: 2; margin: 0; color: var(--acn-vn-texto); overflow-wrap: anywhere; white-space: pre-wrap; }
+
+/* ── 2. Peças de dentro ──────────────────────────────────────────────────── */
+/* onde está agora: a mesma faixa das telas novas, com a cor da situação */
+.acn-vn .acn-oea { --acn-oea-cor: var(--acn-vn-link); margin: 0; padding: 11px 16px; border: 2px solid var(--acn-vn-link); border-radius: 10px; background: var(--acn-vn-escolhido); color: var(--acn-vn-tinta); }
+.acn-vn .acn-oea[data-oea=cancelada] { --acn-oea-cor: var(--acn-vn-neutro); border-color: var(--acn-vn-borda-forte); background: var(--acn-vn-neutro-fundo); }
+.acn-vn .acn-oea[data-oea=concluida] { --acn-oea-cor: var(--acn-vn-bom); border-color: var(--acn-vn-bom-borda); background: var(--acn-vn-bom-fundo); }
+.acn-vn .acn-oea[data-oea=retrabalho] { --acn-oea-cor: var(--acn-vn-atencao); border-color: var(--acn-vn-atencao-borda); background: var(--acn-vn-atencao-claro); }
+.acn-vn .acn-oea-tit { font-size: 12px; letter-spacing: .07em; color: var(--acn-oea-cor); }
+.acn-vn .acn-oea-linha { gap: 6px 18px; font-size: 14px; }
+.acn-vn .acn-oea-onde { font-size: 16px; }
+.acn-vn .acn-oea-chip { white-space: normal; }
+.acn-vn .acn-oea-fraco { color: inherit; }
+/* seriais */
+.acn-vn .acn-serial { margin: 0; padding: 10px 16px; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); font-size: 14px; color: var(--acn-vn-tinta); }
+.acn-vn .acn-serial-rot { font-size: 12px; letter-spacing: .07em; text-transform: uppercase; color: var(--acn-vn-apagado); }
+/* rótulo e valor soltos (chegada do veículo, nota de remessa, BOX, equipe) */
+.acn-vn .acn-opl-rot { margin-bottom: 2px; font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--acn-vn-apagado); }
+.acn-vn .acn-opl-val { font-size: 14px; font-weight: 400; color: var(--acn-vn-tinta); }
+.acn-vn .acn-opl-bloco { gap: 6px; justify-items: start; }
+.acn-vn .acn-opl-bloco > .acn-b { align-self: flex-start; white-space: normal; }
+.acn-vn .acn-opl-bloco .acn-faixa { margin: 6px 0 0; }
+/* vendido × BOM × separado */
+.acn-vn .acn-opit-grade { gap: 12px; margin: 0; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); align-items: start; }
+.acn-vn .acn-opit-box:is(.info, .ok) { border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-vn .acn-opit-box:is(.info, .ok) .acn-opit-box-cab { padding: 8px 14px; border-bottom: 1px solid var(--acn-vn-linha); background: var(--acn-vn-folha-2); color: var(--acn-vn-tinta); font-size: 13px; font-weight: 700; }
+.acn-vn .acn-opit-box-cab .acn-opit-dif { color: var(--acn-vn-atencao); }
+.acn-vn .acn-opit-leitura th { padding: 6px 14px; font-size: 12px; letter-spacing: .05em; color: var(--acn-vn-apagado); }
+.acn-vn .acn-opit-leitura td { padding: 7px 14px; font-size: 14px; border-top-color: var(--acn-vn-linha-2); color: var(--acn-vn-tinta); overflow-wrap: anywhere; }
+.acn-vn .acn-opit-leitura td.qtd { width: 58px; padding-right: 0; white-space: nowrap; }
+.acn-vn .acn-opit-leitura tr.difere { background: var(--acn-vn-atencao-claro); }
+.acn-vn .acn-opit-leitura tr.difere td, .acn-vn .acn-opit-leitura td.dif, .acn-vn .acn-opit-leitura tr.difere .acn-opit-peq { color: var(--acn-vn-atencao); }
+.acn-vn .acn-opit-peq { font-size: 12px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-opit-vazio { padding: 12px 14px; font-size: 14px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-opit-conferido { padding: 7px 14px; border-top: 1px solid var(--acn-vn-linha-2); }
+/* perguntas sobre o carro */
+.acn-vn .acn-rsp { margin: 0; padding: 12px 16px; border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-vn .acn-rsp-tit { margin-bottom: 6px; font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--acn-vn-tinta); }
+.acn-vn .acn-rsp-lin { padding: 3px 0; font-size: 14px; overflow-wrap: anywhere; }
+.acn-vn .acn-rsp-sem { color: var(--acn-vn-atencao); font-weight: 700; }
+.acn-vn .acn-rsp-nao { font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-rsp-aviso { margin: 0; }
+.acn-vn .acn-rsp-aviso > .acn-faixa { margin: 0; }
+/* a alteração vale para */
+.acn-vn .acn-escopo { padding: 12px 14px; border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha-2); }
+.acn-vn .acn-escopo[data-escopo=lote] { border-color: var(--acn-vn-atencao-borda); background: var(--acn-vn-atencao-claro); }
+.acn-vn .acn-escopo-titulo { font-size: 13px; font-weight: 700; text-transform: none; color: var(--acn-vn-tinta); }
+.acn-vn .acn-escopo-ajuda { font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-escopo[data-escopo=lote] .acn-escopo-ajuda { color: var(--acn-vn-atencao); }
+/* equipe */
+.acn-vn .acn-eqp-cols { grid-template-columns: minmax(0, 1fr); }
+.acn-vn .acn-eqp-col { display: flex; justify-content: space-between; gap: 12px; margin: 0; padding: 6px 0; border-bottom: 1px solid var(--acn-vn-linha-2); }
+.acn-vn .acn-eqp-col-tit { margin: 0; font-size: 14px; font-weight: 400; text-transform: none; color: var(--acn-vn-apagado); }
+.acn-vn .acn-eqp-col-val { min-width: 0; font-size: 14px; text-align: right; color: var(--acn-vn-tinta); overflow-wrap: anywhere; }
+.acn-vn .acn-eqp-acoes { margin-top: 10px; }
+/* origem e frete */
+.acn-vn .acn-orv { padding: 2px 9px; border: 0; border-radius: 6px; font-weight: 700; letter-spacing: 0; text-transform: none; background: var(--acn-vn-neutro-fundo); color: var(--acn-vn-neutro); }
+.acn-vn .acn-orv.sem { font-size: 12px; border: 1px dashed var(--acn-vn-borda-forte); background: none; color: var(--acn-vn-apagado); }
+html body .acn-vn .acn-ats-frete:not(#acn) { width: fit-content; max-width: 100%; border-radius: 6px; padding: 3px 10px; white-space: normal; background: var(--acn-vn-ruim-fundo); color: var(--acn-vn-ruim); font-weight: 700; }
+html body .acn-vn .acn-ats-frete.fob:not(#acn) { background: var(--acn-vn-atencao-fundo); color: var(--acn-vn-atencao); }
+html body .acn-vn .acn-ats-frete.cif:not(#acn) { background: var(--acn-vn-escolhido); color: var(--acn-vn-link); }
+/* anexos */
+.acn-vn .acn-ats-anx { gap: 0; }
+.acn-vn .acn-ats-anx-item { padding: 8px 0; border: 0; border-top: 1px solid var(--acn-vn-linha-2); border-radius: 0; background: none; }
+.acn-vn .acn-ats-anx-item:first-child { border-top: 0; }
+.acn-vn .acn-ats-anx-ic { color: var(--acn-vn-apagado); }
+html body .acn-vn .acn-ats-anx-lnk:not(#acn) { font-size: 14px; color: var(--acn-vn-link); word-break: normal; overflow-wrap: anywhere; }
+.acn-vn .acn-ats-anx-meta { color: var(--acn-vn-apagado); }
+.acn-vn .acn-ats-anx-setor { padding: 1px 7px; border: 0; border-radius: 6px; background: var(--acn-vn-neutro-fundo); color: var(--acn-vn-neutro); }
+.acn-vn .acn-ats-anx-msg { font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-fenv { margin: 0; gap: 8px; }
+.acn-vn .acn-fenv-item figcaption { font-size: 12px; }
+.acn-vn .acn-box-lista { font-size: 14px; }
+
+/* ── 3. Janelas pequenas ─────────────────────────────────────────────────── */
+.acn-jop-form .acn-vn-janela-meio { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.acn-jop-form p { margin: 0; }
+.acn-jop-form .acn-vn-faixa { margin: 0; }
+html body .acn-vn .acn-jop-form .acn-label:not(#acn) { display: block; margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--acn-vn-texto) !important; }
+html body .acn-vn .acn-jop-form textarea.acn-input:not(#acn) { width: 100%; box-sizing: border-box; }
+.acn-jop-marcar { display: flex; align-items: flex-start; gap: 10px; min-height: 40px; padding: 10px 12px; box-sizing: border-box; border: 1px solid var(--acn-vn-linha); border-radius: 8px; background: var(--acn-vn-folha); cursor: pointer; }
+.acn-jop-marcar > input { flex: 0 0 auto; width: 18px; height: 18px; margin: 1px 0 0; }
+.acn-jop-marcar em { display: block; font-style: normal; font-weight: 700; color: var(--acn-vn-atencao); }
+.acn-jop-ninguem { margin: 8px 0; color: var(--acn-vn-apagado); }
+.acn-vn .acn-jop-pessoa { margin: 0; padding: 7px 0; border: 0; border-bottom: 1px solid var(--acn-vn-linha-2); border-radius: 0; background: none; font-size: 14px; }
+.acn-vn .acn-jop-form .acn-equipe-add { margin-top: 10px; }
+.acn-vn .acn-jop-form .acn-equipe-add > :first-child { flex: 1 1 auto; min-width: 0; }
+
+@media (hover: none) and (pointer: coarse) {
+  html body .acn-vn .acn-jop select.acn-jop-origem:not(#acn) { margin: 0; }
+  html body .acn-vn .acn-jop :is(.acn-link-b, .acn-oea .acn-selo.clicavel):not(#acn) { min-width: 40px; min-height: 40px; }
+}
+@media (max-width: 639.98px) {
+  .acn-jop-rot-link { display: none; }
+  .acn-jop-hist > li { grid-template-columns: minmax(0, 1fr); }
+  .acn-jop-hist > li > p { grid-column: 1; }
+  .acn-jop-situacao .acn-vn-faixa { flex-wrap: wrap; }
+  .acn-jop-situacao .acn-vn-faixa > .acn-vn-faixa-texto { flex: 1 1 calc(100% - 40px); }
+  .acn-jop-situacao .acn-vn-faixa > .acn-b { width: 100%; }
+}

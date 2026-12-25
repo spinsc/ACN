@@ -902,10 +902,10 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     });
     await page.goto(BASE + end, { waitUntil: 'domcontentloaded' });
     await esperarSistema(page); await esperarJanelaOp(page, rot); await espera(800);
-    const botao = await page.evaluate(() => { const b = document.querySelector('.acn-opl-cab-acoes button[aria-label="Copiar o link desta OP"]'); return b ? b.innerText.trim() : null; });
+    const botao = await page.evaluate(() => { const b = document.querySelector('.acn-jop .acn-vn-janela-botoes button[aria-label="Copiar o link desta OP"]'); return b ? b.innerText.trim() : null; });
     confere('a janela tem o botão "Copiar link"', botao === 'Copiar link', String(botao));
     const completo = BASE + end;
-    const clicar = async () => { await page.evaluate(() => document.querySelector('.acn-opl-cab-acoes button[aria-label="Copiar o link desta OP"]').click()); await espera(900); };
+    const clicar = async () => { await page.evaluate(() => document.querySelector('.acn-jop .acn-vn-janela-botoes button[aria-label="Copiar o link desta OP"]').click()); await espera(900); };
     await LA(page); await clicar();
     let al = await A(page);
     let copiado = await page.evaluate(() => window.__copiado);
@@ -1121,17 +1121,17 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
       await page.screenshot({ path: FOTOS + '/op_copiar_link_' + rotulo.replace(/\s+/g, '_') + '.png' });   // para olhar com os olhos o cabeçalho com o botão novo
       const m = await page.evaluate(() => {
         const rect = (el) => { const r = el.getBoundingClientRect(); return { esq: Math.round(r.left), dir: Math.round(r.right), alt: Math.round(r.height), larg: Math.round(r.width) }; };
-        const b = document.querySelector('.acn-opl-cab-acoes button[aria-label="Copiar o link desta OP"]');
+        const b = document.querySelector('.acn-jop .acn-vn-janela-botoes button[aria-label="Copiar o link desta OP"]');
         const x = document.querySelector('.acn-fechar');
         const largura = window.innerWidth;
         // só os controles de ação do cabeçalho (o botão novo, o menu e o X): o título longo e o resto do cabeçalho já existiam e não são deste teste
-        const passam = [...document.querySelectorAll('.acn-opl-cab-acoes *, .acn-fechar')].filter(el => { const q = el.getBoundingClientRect(); return q.width > 0 && (q.right > largura + 1 || q.left < -1); }).length;
+        const passam = [...document.querySelectorAll('.acn-jop .acn-vn-janela-botoes *, .acn-fechar')].filter(el => { const q = el.getBoundingClientRect(); return q.width > 0 && (q.right > largura + 1 || q.left < -1); }).length;
         // o texto do cabeçalho (quem é a OP) e a barra de ações não podem se cobrir: foi o defeito que a foto do celular mostrou ("Dossiê" por cima do texto)
-        const txt = document.querySelector('.acn-opl-cab-txt').getBoundingClientRect();
-        const acoes = document.querySelector('.acn-opl-cab-acoes').getBoundingClientRect();
+        const txt = document.querySelector('.acn-jop .acn-vn-janela-nome').getBoundingClientRect();
+        const acoes = document.querySelector('.acn-jop .acn-vn-janela-botoes').getBoundingClientRect();
         const seCobrem = !(txt.right <= acoes.left + 1 || acoes.right <= txt.left + 1 || txt.bottom <= acoes.top + 1 || acoes.bottom <= txt.top + 1);
         // a palavra mais comprida da linha de cima ("TRANSFORMAÇÃO") tem de caber na coluna do texto, senão ela passa por baixo dos botões
-        const sup = document.querySelector('.acn-opl-cab-sup');
+        const sup = document.querySelector('.acn-jop .acn-vn-janela-nome > p');
         const ruler = document.createElement('span');
         ruler.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:' + getComputedStyle(sup).font + ';letter-spacing:' + getComputedStyle(sup).letterSpacing + ';text-transform:uppercase';
         document.body.appendChild(ruler);

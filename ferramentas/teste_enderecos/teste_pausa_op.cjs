@@ -37,14 +37,14 @@ const escritaSimulada = (url) => (url.includes('/rpc/op_pausar') || url.includes
 
     const abrirOp = async (numero) => {
       await page.evaluate((n) => [...document.querySelectorAll('.acn-ats-link')].find(x => x.innerText.trim() === n).click(), numero);
-      await page.waitForSelector('.acn-opl-cab-op', { timeout: 30000 }); await espera(1500);
+      await page.waitForSelector('.acn-jop > .acn-modal-cab', { timeout: 30000 }); await espera(1500);
     };
-    const botoesDoCabecalho = () => page.evaluate(() => [...document.querySelectorAll('.acn-opl-cab-op .acn-opl-cab-acoes button')].map(b => b.innerText.trim()));
+    const botoesDoCabecalho = () => page.evaluate(() => [...document.querySelectorAll('.acn-jop .acn-vn-janela-botoes button')].map(b => b.innerText.trim()));
 
     // 1. OP andando: botão Pausar, justificativa obrigatória
     await abrirOp('A9911.2612');
     confere((await botoesDoCabecalho()).includes('Pausar'), 'a OP andando tem o botão Pausar', await botoesDoCabecalho());
-    await page.evaluate(() => [...document.querySelectorAll('.acn-opl-cab-acoes button')].find(b => b.innerText.trim() === 'Pausar').click());
+    await page.evaluate(() => [...document.querySelectorAll('.acn-jop .acn-vn-janela-botoes button')].find(b => b.innerText.trim() === 'Pausar').click());
     await page.waitForSelector('[data-teste="pausar-op"] textarea', { timeout: 20000 }); await espera(1000);
     const confirmarBtn = () => page.evaluate(() => { const b = [...document.querySelectorAll('[data-teste="pausar-op"] .acn-modal-rodape button')].pop(); return { texto: b.innerText.trim(), desligado: b.disabled }; });
     confere((await confirmarBtn()).desligado, 'sem justificativa o botão fica desligado');
