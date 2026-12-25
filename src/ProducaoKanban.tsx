@@ -1,224 +1,103 @@
-// ─────────────────────────────────────────────────────────────────────────────
-// KANBAN DA PRODUÇÃO — visualização alternativa à tabela.
-//
-// As colunas são por URGÊNCIA DE DATA, não por status. Motivo: as datas são
-// contratuais (licitações), então o que o gerente precisa ver primeiro é o que
-// vence antes — não em que etapa está. O status aparece no card.
-//
-// A prioridade é só DESEMPATE entre OPs do mesmo dia, como definido pelo
-// usuário: ordena por data e, dentro do mesmo dia, pelo número de prioridade.
-//
-// Cada coluna tem a altura de 10 cards e rola (KanbanColuna), senão
-// "Atrasadas" — que hoje tem 70 — viraria uma coluna sem fim.
-// ─────────────────────────────────────────────────────────────────────────────
+// O QUADRO da Adaptação (visual novo, etapa 5, 25/12/2026): uma coluna por urgência de data (ProducaoLista.ts). Cada coluna rola por dentro.
+// O cartão tem o próximo passo e o recado à vista; o resto está no menu ⋯, que é o mesmo da Tabela e do detalhe. Clicar no cartão abre a OP.
 import React, { useState } from 'react';
-import { baseOplDe } from './BaseDoLote';
-import KanbanColuna from './KanbanColuna';
-import { useCelular, SeletorEtapas, etapaInicial } from './Celular';
-import { temSerralheria } from './FluxoEntrega';
+import { mdiAccountOutline, mdiCalendarOutline, mdiChevronDown, mdiChevronUp, mdiMapMarkerOutline, mdiMessageTextOutline, mdiTrayArrowDown } from '@mdi/js';
+import Icone from './Icone';
+import { Botao, MenuAcoes, Tag, diaBR, hojeISO } from './Interface';
+import { CartaoDoQuadroVn, ColunaVn, QuadroVn } from './VisualNovoQuadro';
+import { SeletorEtapas, etapaInicial, useCelular } from './Celular';
 import { OrigemVendaBadge } from './OrigemVenda';
-import { LinkOpl } from './AcnTabShared';
-import { Botao, Selo, Tag, hojeISO, diaISO } from './Interface';
-import { statusDaViagem, rotuloDoStatus } from './ViagemFluxo';
-import { mdiSwapVertical, mdiMessageTextOutline, mdiAccountGroupOutline, mdiPlay, mdiCheck, mdiTrayArrowDown, mdiChevronUp, mdiChevronDown } from '@mdi/js';
+import { SeloPausa } from './PausaDaOpTela';
+import { SeloSaidaConjunta } from './SaidaConjuntaTela';
+import { SeloGarantia } from './SeloGarantia';
+import { EtapaDaOp, MarcasDaOp, SeloDaEntrega, SelosDoLote, Trava, carroDaOp, useAcoesDaOp, type ContextoDaProducao } from './ProducaoDetalhe';
+import { COLUNAS, colunaDe, contarLote, etapaDe, idDoItem, itensDaColuna, nomeDeQuemExecuta, tomDaOp, type ItemDaProducao } from './ProducaoLista';
+import { boxesDaOp, textoDosBoxes } from './ProducaoBoxes';
 import type { Opl } from './OpTipo';
-import type { Livre } from './LivreTipos';
 
-const maisDias = (n: number) => { const d = new Date(); d.setDate(d.getDate() + n); return diaISO(d); };
-const fmt = (d: Livre) => (d ? d.split('-').reverse().join('/') : '—');
-const diasAtraso = (d: unknown) =>
-  Math.round((new Date(hojeISO() + 'T12:00').getTime() - new Date(d + 'T12:00').getTime()) / 86400000);
-
-export const COLUNAS = [
-  { id: 'atrasadas', titulo: 'Atrasadas',    cor: '#dc2626', fundo: '#fef2f2' },
-  { id: 'hoje',      titulo: 'Vencem hoje',  cor: '#ea580c', fundo: '#fff7ed' },
-  { id: 'amanha',    titulo: 'Vencem amanhã',cor: '#ca8a04', fundo: '#fefce8' },
-  { id: 'semana',    titulo: 'Esta semana',  cor: '#0891b2', fundo: '#ecfeff' },
-  { id: 'depois',    titulo: 'Depois',       cor: '#4f46e5', fundo: '#eef2ff' },
-  { id: 'sem_prazo', titulo: 'Sem prazo',    cor: '#64748b', fundo: '#f8fafc' },
-];
-
-export function colunaDe(o: Livre) {
-  const d = o?.data_prevista_entrega;
-  if (!d) return 'sem_prazo';
-  const hoje = hojeISO();
-  if (d < hoje)            return 'atrasadas';
-  if (d === hoje)          return 'hoje';
-  if (d === maisDias(1))   return 'amanha';
-  if (d <= maisDias(7))    return 'semana';
-  return 'depois';
-}
-
-/** Data primeiro (contratual), prioridade só desempata o mesmo dia.
- *  Sem prioridade vai depois das priorizadas daquele dia. */
-export function ordenar(a: Livre, b: Livre) {
-  const da = a.data_prevista_entrega || '9999-12-31';
-  const db = b.data_prevista_entrega || '9999-12-31';
-  if (da !== db) return da < db ? -1 : 1;
-  const pa = a.prioridade_dia ?? 999;
-  const pb = b.prioridade_dia ?? 999;
-  if (pa !== pb) return pa - pb;
-  return (a.opl || '').localeCompare(b.opl || '');
-}
-
-const sufixoNum = (opl: Livre) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
-
-// Unidades do mesmo lote (/01, /02...) na mesma coluna viram UM cartão de lote,
-// como na visão em tabela — antes um lote de 18 enchia a coluna com 18 cartões.
-function agruparLotes(lista: Livre[]) {
-  const feitos = new Set();
-  const out = [];
-  for (const o of lista) {
-    const base = baseOplDe(o.opl);
-    if (feitos.has(base)) continue;
-    const irmaos = /\/\d+$/.test(o.opl || '') ? lista.filter((x: Livre) => baseOplDe(x.opl) === base) : [o];
-    if (irmaos.length > 1) {
-      feitos.add(base);
-      out.push({ _lote: true, base, irmaos: [...irmaos].sort((a, b) => sufixoNum(a.opl) - sufixoNum(b.opl)) });
-    } else {
-      out.push(o);
-    }
-  }
-  return out;
-}
-
-export default function ProducaoKanban({ opls, onAction, onPrioridade, currentUser, onImportarLote }: Livre) {
-  const porColuna = (id: unknown) => opls.filter((o: Livre) => colunaDe(o) === id).sort(ordenar);
-  const celular = useCelular();
-  const [etapaCel, setEtapaCel] = useState(null);
-  const [lotesAbertos, setLotesAbertos] = useState<Record<string, boolean>>({});
-
-  const card = (o: Opl) => {
-    const emProd     = o.status_geral === 'Em Producao';
-    const retrabalho = o.status_geral === 'Retrabalho' || o.status_geral === 'Em Retrabalho';
-    const semDono    = !o.responsavel_producao && !o.equipe_nome;
-    const responsavel = (o.modo_execucao === 'equipe' ? o.equipe_nome : o.responsavel_producao) || null;
-    const atrasada   = colunaDe(o) === 'atrasadas';
-
-    return (
-      <div key={o.id} className={'acn-kcard' + (retrabalho ? ' alerta' : emProd ? ' andamento' : '')}>
-        <div className="acn-kmeta">
-          {/* 07/10/2026: o número da OP abre o card da OP (como no Comercial, onde o card abre com um clique) */}
-          <LinkOpl opl={o} currentUser={currentUser} />
-          <OrigemVendaBadge origem={o.origem_venda} />
+function CartaoDaOp({ o, ctx, hoje, naoLida }: { o: Opl; ctx: ContextoDaProducao; hoje: string; naoLida: boolean }) {
+  const { principal, menu, anexos } = useAcoesDaOp(o, ctx);
+  const e = etapaDe(o), quem = nomeDeQuemExecuta(o), box = textoDosBoxes(boxesDaOp(o)), carro = carroDaOp(o);
+  return (
+    <>
+      <CartaoDoQuadroVn codigo={o.opl} tom={tomDaOp(o, hoje)} onAbrir={() => ctx.onAction('ver', o)} data-teste="cartao-op" data-op={o.opl}
+        canto={<Trava lendo={ctx.lendo}>{menu}</Trava>} titulo={o.cliente_nome || '—'} sub={o.modelo || '—'}
+        selo={<>
+          <SeloDaEntrega prazo={o.data_prevista_entrega} hoje={hoje} />
           {o.prioridade_dia != null && <Tag title="Prioridade no dia">{o.prioridade_dia}º</Tag>}
-          {temSerralheria(o) && <Tag title="Passa pela serralheria">Serralheria</Tag>}
-          {o._viagem && <Botao pequeno variante="secundario" title="Abrir a viagem desta OP (equipe, veículo e km)" onClick={() => onAction('viagem', o)}>Viagem · {rotuloDoStatus(statusDaViagem(o._viagem))}</Botao>}
+          <OrigemVendaBadge origem={o.origem_venda} /><SeloPausa op={o} /><SeloSaidaConjunta op={o} /><SeloGarantia op={o} />
+        </>}>
+        <div className="acn-adp-linhas">
+          <div className="acn-adp-etapa"><EtapaDaOp o={o} /></div>
+          {o.data_prevista_entrega && <span><Icone path={mdiCalendarOutline} size={14} /> Entrega {diaBR(o.data_prevista_entrega)}</span>}
+          {/* "Ninguém pegou" é o sinal mais acionável do quadro: separa a decisão pendente do gerente do trabalho em andamento */}
+          <span data-tom={quem ? undefined : 'atencao'}><Icone path={mdiAccountOutline} size={14} /> {quem || 'Sem responsável'}</span>
+          {(e.emProd || e.emRetrab) && <span data-tom={box ? undefined : 'atencao'}><Icone path={mdiMapMarkerOutline} size={14} /> {box || 'Sem BOX informado'}</span>}
+          {carro && <span data-tom={carro.atrasado ? 'ruim' : undefined} data-teste="carro">{carro.texto}</span>}
+          {o.liberado_divulgacao && <span data-tom="info">Autorização de marketing</span>}
+          {naoLida && <span data-tom="info">Alterada desde que você viu</span>}
+          <MarcasDaOp o={o} onAction={ctx.onAction} />
         </div>
+        <div className="acn-adp-pe">
+          <Trava lendo={ctx.lendo}>{principal}</Trava>
+          {/* o recado fica sempre visível: é por onde sai a informação que o vendedor precisa, e escondê-lo é o mesmo que não existir */}
+          <Botao pequeno variante="discreto" icone={mdiMessageTextOutline} onClick={() => ctx.onAction('acomp', o)} title="Dar um recado sobre esta OP (1 clique)" aria-label="Dar um recado sobre esta OP" />
+        </div>
+      </CartaoDoQuadroVn>
+      {anexos}
+    </>
+  );
+}
 
-        <div>
-          <h6>{o.cliente_nome || '—'}</h6>
-          <div className="acn-kmeta">{o.modelo || '—'}</div>
+function CartaoDoLote({ i, aberto, lendo, hoje, onAlternar, onImportar, children }: { i: Extract<ItemDaProducao, { tipo: 'lote' }>; aberto: boolean; lendo: boolean; hoje: string; onAlternar: () => void; onImportar: () => void; children: React.ReactNode }) {
+  const primeiro = i.irmaos[0];
+  const datas = i.irmaos.map(o => o.data_prevista_entrega).filter((d): d is string => !!d).sort();
+  const tom = contarLote(i.irmaos).retrabalho || colunaDe(primeiro, hoje) === 'atrasadas' ? 'ruim' : i.coluna === 'hoje' ? 'atencao' : 'neutro';
+  return (
+    <>
+      <CartaoDoQuadroVn codigo={i.base} tom={tom} data-teste="cartao-lote" data-lote={i.base} titulo={primeiro.cliente_nome || '—'} sub={primeiro.modelo || primeiro.tipo_projeto || '—'}
+        canto={<Trava lendo={lendo}><MenuAcoes itens={[{ rotulo: 'Importar técnicos/equipes', icone: mdiTrayArrowDown, onClick: onImportar }]} /></Trava>}
+        selo={<><SeloDaEntrega prazo={datas[0]} hoje={hoje} /><Tag>Lote · {i.irmaos.length} unidades</Tag><OrigemVendaBadge origem={primeiro.origem_venda} /></>}>
+        <div className="acn-adp-linhas">
+          <div className="acn-adp-etapa"><SelosDoLote irmaos={i.irmaos} comDono /></div>
+          <span><Icone path={mdiCalendarOutline} size={14} /> {datas.length ? `Entrega ${diaBR(datas[0])}` : 'Sem prazo'}{datas.length > 1 && datas[0] !== datas[datas.length - 1] ? ` a ${diaBR(datas[datas.length - 1])}` : ''}</span>
         </div>
+        <div className="acn-adp-pe">
+          <Botao pequeno variante="secundario" icone={aberto ? mdiChevronUp : mdiChevronDown} aria-expanded={aberto} onClick={onAlternar}>{aberto ? 'Ocultar' : `Ver ${i.irmaos.length} unidades`}</Botao>
+        </div>
+      </CartaoDoQuadroVn>
+      {aberto && <div className="acn-adp-filhos">{children}</div>}
+    </>
+  );
+}
 
-        <div className="acn-kmeta">
-          <Selo status={o.status_geral} />
-          {/* "Ninguém pegou" é o sinal mais acionável do quadro: separa decisão
-              pendente do gerente de acompanhamento de trabalho em andamento. */}
-          {semDono ? <Selo familia="atencao" ponto={false}>Sem responsável</Selo> : <span>{responsavel}</span>}
-        </div>
-
-        <div className="acn-kmeta">
-          <span className={'acn-num' + (atrasada ? ' acn-pk-atrasada' : '')}>
-            {fmt(o.data_prevista_entrega)}
-            {atrasada && ` · ${diasAtraso(o.data_prevista_entrega)} d`}
-          </span>
-          <span className="dir-auto acn-pk-acoes">
-            <Botao pequeno variante="discreto" icone={mdiSwapVertical} onClick={() => onPrioridade(o)}
-              title="Definir prioridade no dia" aria-label="Definir prioridade no dia" />
-            {/* Recado fica sempre visível: é por onde sai a informação que o
-                vendedor precisa, e escondê-lo é o mesmo que não existir. */}
-            <Botao pequeno variante="discreto" icone={mdiMessageTextOutline} onClick={() => onAction('acomp', o)}
-              title="Dar um recado sobre esta OP (1 clique)" aria-label="Dar um recado sobre esta OP" />
-            {o.status_geral === 'Aguardando Inicio Producao' && (<>
-              <Botao pequeno variante="discreto" icone={mdiAccountGroupOutline} onClick={() => onAction('iniciar_opcoes', o)}
-                title="Iniciar em dupla ou com uma equipe" aria-label="Iniciar em dupla ou com uma equipe" />
-              <Botao pequeno variante="primario" icone={mdiPlay} onClick={() => onAction('iniciar', o)}
-                title="Inicia agora com você como responsável">Iniciar</Botao>
-            </>)}
-            {emProd && (
-              <Botao pequeno variante="secundario" icone={mdiCheck} onClick={() => onAction('checklist', o)}
-                title="Conclui a produção; a OP segue para a etapa seguinte">Concluir</Botao>
-            )}
-          </span>
-        </div>
-      </div>
-    );
-  };
-
-  const cardLote = (g: Livre, colId: unknown) => {
-    const chave = `${colId}::${g.base}`;
-    const aberto = !!lotesAbertos[chave];
-    const primeiro = g.irmaos[0];
-    const qtdAguardando = g.irmaos.filter((o: Livre) => o.status_geral === 'Aguardando Inicio Producao').length;
-    const qtdEmProd     = g.irmaos.filter((o: Livre) => o.status_geral === 'Em Producao').length;
-    const qtdRetrab     = g.irmaos.filter((o: Livre) => o.status_geral === 'Retrabalho' || o.status_geral === 'Em Retrabalho').length;
-    const qtdSemDono    = g.irmaos.filter((o: Livre) => !o.responsavel_producao && !o.equipe_nome).length;
-    const datas = g.irmaos.map((o: Livre) => o.data_prevista_entrega).filter(Boolean).sort();
-    return (
-      <div key={'lote-' + chave} className={'acn-kcard ' + (qtdRetrab ? 'alerta' : 'lote')}>
-        <div className="acn-kmeta">
-          <span className="acn-mono acn-forte">{g.base}</span>
-          <Tag>Lote · {g.irmaos.length} unidades</Tag>
-          <OrigemVendaBadge origem={primeiro.origem_venda} />
-        </div>
-        <div>
-          <h6>{primeiro.cliente_nome || '—'}</h6>
-          <div className="acn-kmeta">{primeiro.modelo || primeiro.tipo_projeto || '—'}</div>
-        </div>
-        <div className="acn-kmeta">
-          {qtdAguardando > 0 && <Selo familia="neutro">{qtdAguardando} aguardando início</Selo>}
-          {qtdEmProd > 0 && <Selo familia="info">{qtdEmProd} em produção</Selo>}
-          {qtdRetrab > 0 && <Selo familia="erro">{qtdRetrab} em retrabalho</Selo>}
-          {qtdSemDono > 0 && <Selo familia="atencao" ponto={false}>{qtdSemDono} sem responsável</Selo>}
-        </div>
-        <div className="acn-kmeta">
-          <span className={'acn-num' + (colunaDe(primeiro) === 'atrasadas' ? ' acn-pk-atrasada' : '')}>
-            {datas.length ? fmt(datas[0]) : 'Sem prazo'}{datas.length > 1 && datas[0] !== datas[datas.length - 1] ? ` a ${fmt(datas[datas.length - 1])}` : ''}
-          </span>
-          <span className="dir-auto acn-pk-acoes">
-            {onImportarLote && (
-              <Botao pequeno variante="discreto" icone={mdiTrayArrowDown} onClick={() => onImportarLote(g)}
-                title="Importar técnicos/equipes para as unidades do lote" aria-label="Importar técnicos/equipes para as unidades do lote" />
-            )}
-            <Botao pequeno variante="secundario" icone={aberto ? mdiChevronUp : mdiChevronDown}
-              onClick={() => setLotesAbertos(p => ({ ...p, [chave]: !p[chave] }))}>
-              {aberto ? 'Ocultar' : `Ver ${g.irmaos.length} unidades`}
-            </Botao>
-          </span>
-        </div>
-        {aberto && (
-          <div className="acn-pk-lote-filhos">
-            {g.irmaos.map(card)}
-          </div>
-        )}
-      </div>
-    );
-  };
-  const renderDaColuna = (colId: unknown) => (x: Livre) => (x._lote ? cardLote(x, colId) : card(x as Opl));
-
+export default function ProducaoKanban({ opls, ctx, naoLidas, vazio, abertos, onAlternarLote, onImportarLote }: {
+  opls: Opl[]; ctx: ContextoDaProducao; naoLidas: { has: (id: string) => boolean }; vazio: string; abertos: Record<string, boolean>; onAlternarLote: (id: string) => void; onImportarLote: (g: { base: string; irmaos: Opl[] }) => void;
+}) {
+  const hoje = hojeISO();
+  const celular = useCelular();
+  const [etapaCel, setEtapaCel] = useState<string | null>(null);
+  const cartao = (o: Opl) => <CartaoDaOp key={o.id} o={o} ctx={ctx} hoje={hoje} naoLida={naoLidas.has(String(o.id))} />;
+  const colunas = COLUNAS.map(c => ({ ...c, titulo: c.rotulo, itens: itensDaColuna(opls, c.id, hoje), total: opls.filter(o => colunaDe(o, hoje) === c.id).length }));
+  const coluna = (c: typeof colunas[number]) => (
+    <ColunaVn key={c.id} titulo={c.rotulo} contagem={c.total} data-coluna={c.id}>
+      {!c.itens.length && <p className="acn-adp-vazio">{vazio}</p>}
+      {c.itens.map(i => {
+        if (i.tipo === 'op') return cartao(i.o);
+        const id = idDoItem(i);
+        return <CartaoDoLote key={id} i={i} hoje={hoje} lendo={ctx.lendo} aberto={!!abertos[id]} onAlternar={() => onAlternarLote(id)} onImportar={() => onImportarLote({ base: i.base, irmaos: i.irmaos })}>{i.irmaos.map(cartao)}</CartaoDoLote>;
+      })}
+    </ColunaVn>
+  );
   // Celular: uma coluna por vez, escolhida na faixa de etapas
   if (celular) {
-    const etapas = COLUNAS.map(c => ({ ...c, total: porColuna(c.id).length }));
-    const ativa = etapas.find(e => e.id === etapaCel) ? etapaCel : etapaInicial(etapas);
-    const col = COLUNAS.find(c => c.id === ativa)!;
+    const ativa = colunas.find(c => c.id === etapaCel) || colunas.find(c => c.id === etapaInicial(colunas))!;
     return (
-      <div>
-        <SeletorEtapas etapas={etapas} ativa={ativa} onChange={setEtapaCel} />
-        <KanbanColuna key={col.id} titulo={col.titulo} cor={col.cor} fundo={col.fundo}
-          itens={agruparLotes(porColuna(col.id))} contagem={porColuna(col.id).length}
-          renderCard={renderDaColuna(col.id)} vazio="Nenhuma OP" larguraMin={0} visiveis={100000} />
+      <div className="acn-adp-celular">
+        <SeletorEtapas etapas={colunas} ativa={ativa.id} onChange={setEtapaCel} />
+        <QuadroVn rotulo="Fila por data de entrega">{coluna(ativa)}</QuadroVn>
       </div>
     );
   }
-
-  return (
-    <div className="acn-pk-quadro">
-      {COLUNAS.map(c => (
-        <KanbanColuna key={c.id} titulo={c.titulo} cor={c.cor} fundo={c.fundo}
-          itens={agruparLotes(porColuna(c.id))} contagem={porColuna(c.id).length}
-          renderCard={renderDaColuna(c.id)} vazio="Nenhuma OP" />
-      ))}
-    </div>
-  );
+  return <QuadroVn rotulo="Fila por data de entrega">{colunas.map(coluna)}</QuadroVn>;
 }

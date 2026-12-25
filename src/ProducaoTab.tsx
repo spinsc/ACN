@@ -22,6 +22,17 @@ import { FLUXOS, filaDe, fluxoLabel, temSerralheria, motivoSerralheria, SERRALHE
 import { estaNaInstalacaoDe, aguardaOutraInstalacao, ehInstalacaoDividida, instalacaoConcluida, outraInstalacao, setoresDaInstalacao, SETOR_ADAPTACAO, SETOR_TELECOM } from './SeparacaoEnvio';
 import { notificarEnvolvidosOp } from './NotificarEnvolvidos';
 import ProducaoKanban from './ProducaoKanban';
+import { DetalheDaProducao, DetalheDoLoteDaProducao, EtapaDaOp, MarcasDaOp, SeloDaEntrega, SelosDoLote, carroDaOp, useAcoesDaOp, type ContextoDaProducao } from './ProducaoDetalhe';
+import { COLUNAS, VISOES_DA_PRODUCAO, ehVisaoDaProducao, etapaDe, idDoItem, itensDaColuna, itensDaLista, itensDaTabela, lembrarVisao, quemExecuta, resumoDaOp, resumoDoLote, visaoLembrada, type ItemDaProducao } from './ProducaoLista';
+import { AvisosDaLinha, MODOS_EXECUCAO, MolduraDaProducao, QuemExecuta, type EquipeEscolhida } from './ProducaoPecas';
+import { ModalImportarTecnicosEquipe } from './ProducaoImportar';
+import { AbasVn, BarraVn, BuscaVn, VisaoVn } from './VisualNovo';   // visual novo (etapa 5, 25/12/2026)
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
+import { useFiltroNoEndereco } from './FiltroNoEndereco';
+import { useCelular } from './Celular';
+import './visual-novo-pcp.css';
+import './visual-novo-adaptacao.css';
 import { useTempoUtil, BotaoPausar, BadgeForaExpediente, pausarOpl, retomarOpl } from './PausaWidget';
 import { logChange, useUnreadMap } from './AuditSystem';
 import { ModalBoxDaOp, SeletorDeBoxes } from './BoxesDaOp';
@@ -53,22 +64,12 @@ import type { Opl } from './OpTipo';
 import type { OrdemServico, AgendamentoManutencao, EquipeProducao, ResponsavelProducao, ItemMaterial, ItemVoucher, VoucherServico, TipoServicoVoucher, OplUpdate, OsUpdate, LogMovimentacaoInsert } from './ProducaoTipos';
 
 
-const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
 const semDado = (v: unknown) => !v || !String(v).trim();
 // A entrada do calendário de manutenção: um agendamento de OP ou uma OS veicular provisionada (a OS não tem os campos do agendamento)
 type EntradaDoCalendario = Partial<AgendamentoManutencao> & { id: string; _tipo: string; _data: string | null; _periodo: string | null; _label: string | null; status?: string | null };
 // a equipe que a pessoa escolhe para a OP: só o que a tela grava na OP
 // um membro de equipe como fica gravado em `producao_equipes.membros` (jsonb)
 type MembroEquipe = { id: string | null; nome: string };
-type ColaboradorBasico = { id: string; nome: string };
-type RespostaDoResponsavel = { modo: 'dupla'; nome: string; id: string; nome2: string; id2: string } | { modo: 'equipe'; equipe: EquipeProducao } | { modo: 'individual'; nome: string; id: string };
-type EquipeEscolhida = Pick<EquipeProducao, 'id' | 'nome' | 'head_line_nome'> & { head_line_id?: string | null };
-const MODOS_EXECUCAO = [
-  { id: 'individual', rotulo: 'Individual', icone: mdiAccount },
-  { id: 'dupla',      rotulo: 'Dupla',      icone: mdiAccountMultipleOutline },
-  { id: 'equipe',     rotulo: 'Equipe',     icone: mdiTagOutline },
-];
-
 // Recados prontos da produção. São as respostas que o vendedor precisa dar ao
 // cliente — "e a minha adaptação?" — escritas de um jeito que possa ser
 // repassado sem tradução. Um clique registra no histórico da OP e notifica
@@ -87,21 +88,9 @@ const RECADOS_PRODUCAO = [
 // Veicular para não divergir quando o fluxo mudar de novo.
 const STATUSES_VEICULAR_ATIVAS = ['Em Provisionamento','Aguardando Aceite SAC','Provisionada','Aguardando Início','Verificação e Orçamento','Aguardando Aprovação Cliente','Em Manutenção','Em Execução'];
 
-function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, naoLido, onSerralheria }: { o: Opl; onAction: (tipo: string, o: Opl) => void; currentUser: UsuarioLogado; selecionado?: boolean; onToggleSelecionar?: (id: string) => void; naoLido?: boolean; onSerralheria?: (o: Opl, status: string) => void }) {
-  const emProd       = o.status_geral === 'Em Producao';
-  const aguardando   = o.status_geral === 'Aguardando Inicio Producao';
-  const retrabalho   = o.status_geral === 'Retrabalho';
-  const emRetrab     = o.status_geral === 'Em Retrabalho';
-
-  // Cronômetro em horas úteis (Seg-Sex 8h-17:45) -- já desconta pausa manual
-  // (o.pausado/data_pausa/tempo_pausado_horas) e some fora do expediente sem
-  // precisar de nenhum código especial (horasUteis não soma essas horas).
-  const timerProd   = useTempoUtil(emProd   ? o.data_inicio_producao   : null, o.pausado, o.data_pausa, o.tempo_pausado_horas).texto;
-  const timerRetrab = useTempoUtil(emRetrab ? o.data_inicio_retrabalho : null, o.pausado, o.data_pausa, o.tempo_pausado_horas).texto;
-  const timer = emProd ? timerProd : emRetrab ? timerRetrab : null;
-  const [qtdAnexos, recarregarAnexos] = useContagemAnexos(o.id);
-  const [anexosAberto, setAnexosAberto] = useState(false);
-
+function OplRow({ o, ctx, selecionado, onToggleSelecionar, naoLido }: { o: Opl; ctx: ContextoDaProducao; selecionado?: boolean; onToggleSelecionar?: (id: string) => void; naoLido?: boolean }) {
+  const { retrabalho, emRetrab, emProd } = etapaDe(o);
+  const { principal, menu, anexos, qtdAnexos } = useAcoesDaOp(o, ctx);
   // Linha com filete: vermelho = retrabalho, roxo = autorização de marketing,
   // amarelo = alteração que este usuário ainda não viu (ver AuditSystem.tsx)
   const classeLinha = retrabalho || emRetrab ? 'acn-linha-alerta'
@@ -109,40 +98,7 @@ function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, nao
     : naoLido ? 'acn-linha-nova' : '';
   const atraso = diasAtraso(o.data_prevista_entrega);
   const qtd = o.quantidade || 1;
-
-  const responsavel = o.modo_execucao === 'equipe'
-    ? (o.equipe_nome ? <div className="acn-duas"><span>{o.equipe_nome}</span><small>Equipe</small></div> : null)
-    : o.modo_execucao === 'dupla'
-    ? (o.responsavel_producao ? <div className="acn-duas"><span>{o.responsavel_producao}</span>{o.tecnico_producao_2_nome && <small>+ {o.tecnico_producao_2_nome}</small>}</div> : null)
-    : o.responsavel_producao || null;
-
-  const acaoPrincipal =
-    aguardando ? <Botao pequeno variante="primario" icone={mdiPlay} onClick={()=>onAction('iniciar',o)} title="Informe a equipe (ou o técnico) e o BOX em que o carro está">Iniciar</Botao>
-    : retrabalho ? <Botao pequeno variante="primario" icone={mdiPlay} onClick={()=>onAction('iniciar_retrabalho',o)}>Iniciar retrabalho</Botao>
-    : (emProd || emRetrab) && o.pausado ? <Botao pequeno variante="secundario" icone={mdiPlay} onClick={()=>onAction('retomar',o)}>Retomar</Botao>
-    : emProd ? <Botao pequeno variante="secundario" icone={mdiCheck} onClick={()=>onAction('checklist',o)}>Concluir</Botao>
-    : emRetrab ? <Botao pequeno variante="secundario" icone={mdiCheck} onClick={()=>onAction('concluir_retrabalho',o)}>Concluir</Botao>
-    : null;
-
-  const serralheriaAtual = o.serralheria_status || 'Pendente';
-  const menu = [
-    { rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => onAction('ver', o) },
-    { rotulo: 'Acompanhamento', icone: mdiMessageTextOutline, onClick: () => onAction('acomp', o) },
-    { rotulo: 'Viagem desta OP', icone: mdiCarWrench, onClick: () => onAction('viagem', o), oculto: !o._viagem },
-    { rotulo: qtdAnexos ? `Anexos (${qtdAnexos})` : 'Anexos', icone: mdiPaperclip, onClick: () => setAnexosAberto(true) },
-    { rotulo: 'BOX do carro', icone: mdiMapMarkerOutline, onClick: () => onAction('box', o), oculto: !(emProd || emRetrab), titulo: 'Informar ou trocar o BOX em que o carro está; os BOX anteriores ficam guardados' },
-    { rotulo: 'Pausar', icone: mdiPause, onClick: () => onAction('pausar', o), oculto: !((emProd || emRetrab) && !o.pausado) },
-    { rotulo: 'Concluir', icone: mdiCheck, onClick: () => onAction('checklist', o), oculto: !(emProd && o.pausado) },
-    { rotulo: 'Concluir', icone: mdiCheck, onClick: () => onAction('concluir_retrabalho', o), oculto: !(emRetrab && o.pausado) },
-    { rotulo: 'Editar responsável', icone: mdiPencilOutline, onClick: () => onAction('editar_resp', o), oculto: !(emProd || emRetrab) },
-    { rotulo: 'Equipe', icone: mdiAccountMultipleOutline, onClick: () => onAction('gerenciar_equipe', o), oculto: !(emProd || emRetrab) },
-    ...(temSerralheria(o) && onSerralheria
-      ? SERRALHERIA_STATUS.filter(st => st !== serralheriaAtual).map(st => ({
-          rotulo: `Serralheria: ${rotuloStatus(st)}`, icone: mdiHammerWrench, onClick: () => onSerralheria(o, st), titulo: `Marcar serralheria como ${st}`,
-        }))
-      : []),
-    { rotulo: 'Devolver ao PCP', icone: mdiArrowULeftTop, onClick: () => onAction('devolver', o), perigo: true, oculto: !(aguardando || emProd || retrabalho || emRetrab) },   // 4.2 (16/12/2026): antes só com a produção iniciada
-  ];
+  const quem = quemExecuta(o), carro = carroDaOp(o);
 
   return (
     <>
@@ -155,16 +111,15 @@ function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, nao
         <td>
           <div className="acn-duas">
             <span className={(String(o.opl || '').length <= 14 ? 'acn-mono ' : '') + 'acn-forte acn-prod-opl'}>
-              <LinkOpl opl={o} currentUser={currentUser} color="var(--acn-brand-ink)" />
+              <LinkOpl opl={o} currentUser={ctx.currentUser} color="var(--acn-brand-ink)" />
             </span>
             {qtd > 1 && <small>{qtd} unidades</small>}
             {qtdAnexos! > 0 && <small>{qtdAnexos} anexo{qtdAnexos !== 1 ? 's' : ''}</small>}
             {o.liberado_divulgacao && !retrabalho && !emRetrab && <small data-acn-familia="marca" className="acn-prod-mkt">Autorização de marketing</small>}
             {/* Andamento da serralheria — visível em qualquer fila, porque numa
                 adaptação ela é etapa e quem acompanha precisa ver ali mesmo. */}
-            {temSerralheria(o) && <span className="acn-eng-selo-linha"><Tag title={motivoSerralheria(o)}>Serralheria · {rotuloStatus(serralheriaAtual)}</Tag></span>}
-            {o._instalacaoDividida && <span className="acn-eng-selo-linha"><Tag title="Venda que junta adaptação e rádio: cada setor instala a sua parte e a OP só segue quando as duas terminam.">{`OP mista · sua parte: ${o._instalacaoDividida.minha} · ${o._instalacaoDividida.outra} ${o._instalacaoDividida.outraConcluiu ? 'já concluiu' : 'ainda instala'}`}</Tag></span>}
-            {o._viagem && <span className="acn-eng-selo-linha"><Botao pequeno variante="secundario" title="Abrir a viagem desta OP (equipe, veículo e km)" onClick={() => onAction('viagem', o)}>Viagem · {rotuloDoStatus(statusDaViagem(o._viagem))}</Botao></span>}
+            <MarcasDaOp o={o} onAction={ctx.onAction} />
+            {o.prioridade_dia != null && <span className="acn-eng-selo-linha"><Tag title="Prioridade no dia">{o.prioridade_dia}º no dia</Tag></span>}
           </div>
         </td>
         <td className="acn-prod-veic">
@@ -173,7 +128,7 @@ function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, nao
               {o.cliente_nome || 'Sem cliente'}{o.tipo_projeto ? ` · ${o.tipo_projeto}` : ''}
             </small>
             {/* 5.1 (16/12/2026): a mesma frase de chegada do carro que o PCP vê na triagem */}
-            {aguardando && esperaCarroNaFabrica(o) && textoDoCarro(o, hojeISO()) && <small className={textoDoCarro(o, hojeISO())!.atrasado ? 'acn-txt-erro' : 'acn-fraco'} data-teste="carro">{textoDoCarro(o, hojeISO())!.texto}</small>}
+            {carro && <small className={carro.atrasado ? 'acn-txt-erro' : 'acn-fraco'} data-teste="carro">{carro.texto}</small>}
           </VeiculoCompacto>
         </td>
         <td className="acn-num acn-prod-nowrap">
@@ -184,7 +139,7 @@ function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, nao
               </span>}
         </td>
         <td className="acn-prod-resp">
-          {responsavel || <span className="acn-fraco">Sem responsável</span>}
+          {quem ? (quem.apoio ? <div className="acn-duas"><span>{quem.nome}</span><small>{quem.apoio}</small></div> : quem.nome) : <span className="acn-fraco">Sem responsável</span>}
           {/* BOX do carro (16/11/2026): informado ao iniciar; uma OP em produção sem BOX (início em lote ou antiga) aparece em âmbar para alguém informar */}
           {(emProd || emRetrab) && (boxesDaOp(o).length
             ? <div><small className="acn-forte" title="BOX em que o carro está">{textoDosBoxes(boxesDaOp(o))}</small></div>
@@ -192,24 +147,15 @@ function OplRow({ o, onAction, currentUser, selecionado, onToggleSelecionar, nao
         </td>
         <td>
           <div className="acn-duas acn-prod-duas-ini">
-            <Selo status={o.status_geral} />
-            {timer && (
-              <small className={'acn-mono acn-prod-nowrap' + (o.pausado ? ' acn-txt-atencao' : '')}>
-                {o.pausado ? 'Pausado · ' : ''}{timer}
-              </small>
-            )}
-            {timer && <BadgeForaExpediente />}
+            <EtapaDaOp o={o} />
           </div>
         </td>
         <td>
           <div className="acn-acoes-linha">
-            {acaoPrincipal}
-            <MenuAcoes itens={menu} />
+            {principal}
+            {menu}
           </div>
-          {anexosAberto && (
-            <ModalAnexos opl={o} setor="Producao" currentUser={currentUser} tipo={null}
-              onClose={() => { setAnexosAberto(false); recarregarAnexos(); }} />
-          )}
+          {anexos}
         </td>
       </tr>
       {/* Linha extra: motivo da reprovação CQ */}
@@ -1998,215 +1944,6 @@ function EquipesSection({ currentUser }: { currentUser: UsuarioLogado }) {
   );
 }
 
-// ── Importação em lote de Técnico(s)/Equipe por OP desmembrada (Adaptação) ──
-// Cola do Excel (Ctrl+C/Ctrl+V): cada linha identifica a OP pelo chassi e/ou
-// placa (já cadastrados nela) e traz o nome do responsável — que pode ser um
-// técnico (individual), "Técnico A + Técnico B" (dupla) ou o nome de uma
-// equipe já cadastrada (🏷️ Equipes). Não depende da ordem das linhas: casa
-// sempre pelo chassi/placa já vinculado à OP, nunca por posição.
-const REGEX_PLACA_PROD = /^[A-Z]{3}-?[0-9][A-Z0-9][0-9]{2}$/i;
-
-function resolverResponsavel(texto: string | null | undefined, equipesList: EquipeProducao[], colaboradoresList: ColaboradorBasico[]): RespostaDoResponsavel | null {
-  const t = (texto || '').trim();
-  if (!t) return null;
-  const norm = (s: string | null | undefined) => (s as string).trim().toUpperCase();
-  // Dupla: "Fulano + Beltrano" ou "Fulano / Beltrano"
-  if (/[+/]/.test(t)) {
-    const partes = t.split(/[+/]/).map((p) => p.trim()).filter(Boolean);
-    if (partes.length >= 2) {
-      const c1 = colaboradoresList.find((c) => norm(c.nome) === norm(partes[0]));
-      const c2 = colaboradoresList.find((c) => norm(c.nome) === norm(partes[1]));
-      if (c1 && c2) return { modo: 'dupla', nome: c1.nome, id: c1.id, nome2: c2.nome, id2: c2.id };
-    }
-  }
-  // Nome exato de equipe cadastrada sempre ganha (ex: "Head Line Tiago").
-  const eqPorNome = equipesList.find((e) => norm(e.nome) === norm(t));
-  if (eqPorNome) return { modo: 'equipe', equipe: eqPorNome };
-  // Nome de um técnico individual ganha do head_line_nome de uma equipe —
-  // "JUNIOR" sozinho deve virar técnico individual, não a equipe dele.
-  const c = colaboradoresList.find((x) => norm(x.nome) === norm(t));
-  if (c) return { modo: 'individual', nome: c.nome, id: c.id };
-  // Só cai pra equipe pelo head_line_nome se não bateu como técnico —
-  // cobre o caso de o head line não estar cadastrado em rh_funcionarios.
-  const eqPorHead = equipesList.find((e) => norm(e.head_line_nome) === norm(t));
-  if (eqPorHead) return { modo: 'equipe', equipe: eqPorHead };
-  return null;
-}
-
-function calcularPlanoImportacaoTecnicos(linhasRaw: string[], irmaos: Opl[], equipesList: EquipeProducao[], colaboradoresList: ColaboradorBasico[]) {
-  const linhas = linhasRaw.map((l) => l.trim()).filter(Boolean);
-  const plano = [];
-  const naoReconhecidas = [];
-  for (const linha of linhas) {
-    const partes = linha.split(/\t|;/).map((p) => p.trim()).filter(Boolean);
-    if (partes.length < 2) { naoReconhecidas.push({ linha, motivo: 'linha incompleta (faltou chassi/placa ou responsável)' }); continue; }
-    const respTexto = partes[partes.length - 1];
-    const chaves = partes.slice(0, -1);
-    const alvo = irmaos.find((o) =>
-      chaves.some((k) => (o.chassi && o.chassi.trim().toUpperCase() === k.trim().toUpperCase()) ||
-                        (o.placa  && o.placa.trim().toUpperCase()  === k.trim().toUpperCase())));
-    if (!alvo) { naoReconhecidas.push({ linha, motivo: `nenhuma OP do lote tem chassi/placa "${chaves.join(' / ')}"` }); continue; }
-    const resp = resolverResponsavel(respTexto, equipesList, colaboradoresList);
-    if (!resp) { naoReconhecidas.push({ linha, motivo: `"${respTexto}" não é um técnico nem equipe cadastrada` }); continue; }
-    plano.push({ alvo, resp, respTexto });
-  }
-  return { plano, naoReconhecidas };
-}
-
-function ModalImportarTecnicosEquipe({ base, irmaos, equipes, colaboradoresList, currentUser, gravar, onClose, onImportado }: { gravar: (opl: Opl, upd: OplUpdate) => Promise<{ error: { message: string } | null }>; base: string; irmaos: Opl[]; equipes: EquipeProducao[]; colaboradoresList: ColaboradorBasico[]; currentUser: UsuarioLogado; onClose: () => void; onImportado: () => void }) {
-  const [texto, setTexto] = useState('');
-  const [salvando, setSalvando] = useState(false);
-  const [resultado, setResultado] = useState<{ ok: number; falhas: number; naoTentadas: number; motivo: string; pendencias: string[] } | null>(null);
-  // Etapa 7.56 (06/10/2026): um clique duplo em "Confirmar e aplicar" rodava o lote duas vezes (dois históricos por OP).
-  const aplicando = useRef(false);
-
-  const { plano, naoReconhecidas } = calcularPlanoImportacaoTecnicos(texto.split('\n'), irmaos, equipes, colaboradoresList);
-
-  const confirmar = async () => {
-    if (aplicando.current) return;
-    aplicando.current = true;
-    setSalvando(true);
-    let ok = 0, falhas = 0, naoTentadas = 0, motivo = '';
-    const pendencias: string[] = [];
-    const agora = new Date().toISOString();
-    for (const { alvo, resp } of plano) {
-      let upd: OplUpdate = { modo_execucao: resp.modo };
-      if (resp.modo === 'individual') {
-        upd = { ...upd, responsavel_producao: resp.nome, tecnico_producao_id: resp.id,
-                 tecnico_producao_2_nome: null, tecnico_producao_2_id: null, equipe_id: null, equipe_nome: null };
-      } else if (resp.modo === 'dupla') {
-        upd = { ...upd, responsavel_producao: resp.nome, tecnico_producao_id: resp.id,
-                 tecnico_producao_2_nome: resp.nome2, tecnico_producao_2_id: resp.id2, equipe_id: null, equipe_nome: null };
-      } else if (resp.modo === 'equipe') {
-        upd = { ...upd, responsavel_producao: resp.equipe.head_line_nome, tecnico_producao_id: resp.equipe.head_line_id || null,
-                 equipe_id: resp.equipe.id, equipe_nome: resp.equipe.nome, tecnico_producao_2_nome: null, tecnico_producao_2_id: null };
-      }
-      // Só inicia a produção (status + data) se ainda não tinha começado —
-      // reatribuir uma OP já em produção não mexe no status nem reinicia o KPI.
-      if (alvo.status_geral === 'Aguardando Inicio Producao') {
-        upd.status_geral = 'Em Producao';
-        upd.data_inicio_producao = agora;
-      }
-      // `upd` é montado campo a campo (só as colunas que mudaram)
-      const { error } = await gravar(alvo, upd);   // OP mista: vai para a parte do setor (03/12/2026)
-      // 7.56: o lote passava para as OPs seguintes depois de uma falha; agora para na primeira que não grava e diz até onde foi.
-      if (error) { falhas++; motivo = `${alvo.opl}: ${error.message}`; naoTentadas = plano.length - ok - falhas; break; }
-      ok++;
-      const seed = [
-        upd.tecnico_producao_id ? { tecnico_id: upd.tecnico_producao_id, tecnico_nome: upd.responsavel_producao } : null,
-        upd.tecnico_producao_2_id ? { tecnico_id: upd.tecnico_producao_2_id, tecnico_nome: upd.tecnico_producao_2_nome } : null,
-      ].filter(Boolean);
-      if (seed.length > 0) {
-        const { error: erroSeed } = await inserirResponsaveisSemRepetir(seed.map(r => ({
-          tipo: 'op', referencia_id: alvo.id, papel: 'responsavel',
-          tecnico_id: r!.tecnico_id, tecnico_nome: r!.tecnico_nome,
-          adicionado_por: currentUser?.email, adicionado_por_nome: currentUser?.nome,
-        })));
-        if (erroSeed) pendencias.push(`${alvo.opl}: lista de responsáveis não gravada (${erroSeed.message})`);
-      }
-      const { error: erroLog } = await supabase.from('logs_movimentacao_opl').insert([{
-        opl_id: alvo.id, numero_opl: alvo.opl, setor: 'Producao',
-        evento: `Responsável definido via importação em lote — ${upd.responsavel_producao}${upd.equipe_nome ? ` (Equipe ${upd.equipe_nome})` : ''}${upd.tecnico_producao_2_nome ? ` + ${upd.tecnico_producao_2_nome}` : ''}.`,
-        status_anterior: alvo.status_geral, status_novo: upd.status_geral || alvo.status_geral,
-        usuario_nome: currentUser?.nome, data_hora: agora,
-      }]);
-      if (erroLog) pendencias.push(`${alvo.opl}: histórico não gravado (${erroLog.message})`);
-    }
-    aplicando.current = false;
-    setSalvando(false);
-    setResultado({ ok, falhas, naoTentadas, motivo, pendencias });
-    onImportado();
-  };
-
-  return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-prod-larga acn-prod-larguissima" role="dialog" aria-label="Importar técnicos e equipes">
-        <div className="acn-modal-cab">
-          <span className="modal-title acn-prod-ic"><Icone path={mdiTrayArrowDown} size={16} /> Importar Técnicos/Equipes — {base === 'Seleção' ? <><Icone path={mdiCheckboxMarkedOutline} size={14} /> Seleção</> : <><Icone path={mdiLinkVariant} size={14} /> {base}</>}</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div className="acn-ajuda">
-            {irmaos.length} unidade(s) {base === 'Seleção' ? 'selecionada(s)' : 'neste lote'}. Cole do Excel (Ctrl+C na planilha, Ctrl+V aqui) — cada linha:
-            <strong> Chassi (ou Placa) [tab] Responsável</strong>, ou <strong>Chassi [tab] Placa [tab] Responsável</strong>.
-            Responsável pode ser um técnico, "Técnico A + Técnico B" (dupla) ou o nome de uma equipe cadastrada.
-            O casamento é sempre pelo chassi/placa já vinculado à OP, nunca pela ordem das linhas.
-          </div>
-
-          <textarea className="acn-input acn-mono acn-prod-colar" rows={5}
-            placeholder={'Ex:\n9BW1234567890\tJUNIOR\nABC1D23\tHead Line Tiago\n9BW...\tFELIPE + JONATAN'}
-            value={texto} onChange={e => setTexto(e.target.value)} />
-
-          {texto.trim() && !resultado && (
-            <div className="acn-prod-previa-bloco">
-              <div className="acn-forte">
-                Prévia — {plano.length} serão aplicadas, {naoReconhecidas.length} sem correspondência.
-              </div>
-              {plano.length > 0 && (
-                <div className="acn-rolagem acn-prod-previa">
-                  <table className="acn-tabela acn-densa">
-                    <thead>
-                      <tr>
-                        <th>OP destino</th>
-                        <th>Responsável</th>
-                        <th>Modo</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {plano.map(({ alvo, resp, respTexto }, i) => (
-                        <tr key={i}>
-                          <td className="acn-forte">{alvo.opl}</td>
-                          <td>{respTexto}</td>
-                          <td>
-                            <Selo familia={resp.modo === 'equipe' ? 'marca' : 'info'} ponto={false}>
-                              <Icone path={resp.modo === 'equipe' ? mdiTagOutline : resp.modo === 'dupla' ? mdiAccountMultipleOutline : mdiAccount} size={12} /> {resp.modo === 'equipe' ? 'Equipe' : resp.modo === 'dupla' ? 'Dupla' : 'Individual'}
-                            </Selo>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-              {naoReconhecidas.length > 0 && (
-                <div className="acn-quadro tom-erro">
-                  {naoReconhecidas.map((n, i) => <div key={i} className="acn-txt-erro acn-prod-ic"><Icone path={mdiAlertOutline} size={12} /> "{n.linha}" — {n.motivo}</div>)}
-                </div>
-              )}
-            </div>
-          )}
-
-          {resultado && (
-            <Faixa tom="ok">
-              {resultado.ok} unidade(s) atualizada(s){resultado.falhas ? `, ${resultado.falhas} falha(s)` : ''}.
-            </Faixa>
-          )}
-          {resultado && resultado.falhas > 0 && (
-            <Faixa tom="erro">
-              O lote parou na primeira OP que não gravou ({resultado.motivo}). {resultado.naoTentadas} OP(s) não foram tentadas e continuam como estavam.
-            </Faixa>
-          )}
-          {resultado && resultado.pendencias?.length > 0 && (
-            <Faixa tom="atencao">
-              Atualizadas, mas com pendência: {resultado.pendencias.join(' · ')}. Use "Equipe" no menu da OP para conferir.
-            </Faixa>
-          )}
-        </div>
-
-        <div className="acn-modal-rodape acn-sac-rodape">
-          {texto.trim() && !resultado && (
-            <Botao variante="primario" icone={mdiCheck} disabled={salvando || plano.length === 0} onClick={confirmar}>
-              {salvando ? 'Aplicando...' : `Confirmar e aplicar (${plano.length})`}
-            </Botao>
-          )}
-          <Botao onClick={onClose}>
-            {resultado ? 'Fechar' : 'Cancelar'}
-          </Botao>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // 03/12/2026 (pedido do usuário): a mesma tela de produção serve à Adaptação e à aba Instalação do Telecom. O Rádio em adaptação é instalado pelo Telecom (`instalaNoTelecom`,
 // SeparacaoEnvio.ts), então a Adaptação não o vê e a Instalação do Telecom só vê ele. `setor` vazio = a tela de Adaptação, como sempre foi.
 export default function ProducaoTab({ currentUser, setor = '' }: { currentUser: UsuarioLogado; setor?: string }) {
@@ -2222,7 +1959,14 @@ export default function ProducaoTab({ currentUser, setor = '' }: { currentUser: 
   // Fila padrão = Adaptação: quem trabalha aqui abre a tela e vê só o que de
   // fato é adaptado. Fabricação e Envio ficam em abas próprias.
   const [filaAtiva, setFilaAtiva]         = useState<string>('adaptacao');
-  const [visao, setVisao]                 = useState<string>('tabela');
+  // Quadro, Lista, Tabela ou Demandas e histórico: vai ao endereço e a tela lembra a preferida neste navegador (visual novo, 25/12/2026)
+  const [visao, setVisaoNoEndereco] = useFiltroNoEndereco({ tela: doTelecom ? 'telecom' : 'producao', aba: doTelecom ? 'instalacao' : 'producao', chave: 'ver', padrao: useRef(visaoLembrada()).current, validar: ehVisaoDaProducao });
+  const setVisao = (v: string) => { lembrarVisao(v); setVisaoNoEndereco(v); };
+  const [escolhido, setEscolhido] = useState<string | null>(null);   // o que está aberto ao lado da lista
+  const [jaLeu, setJaLeu] = useState(false);
+  const [nDemandas, setNDemandas] = useState(0);
+  const [nAnalises, setNAnalises] = useState(0);
+  const celular = useCelular();
 
   // Prioridade e so desempate entre OPs do MESMO dia (definicao do usuario):
   // a data manda, porque e contratual por causa das licitacoes.
@@ -2358,7 +2102,7 @@ export default function ProducaoTab({ currentUser, setor = '' }: { currentUser: 
       }
     }
     setEsperandoViagem(espera);
-    setOpls(lista);
+    setOpls(lista); setJaLeu(true);
     if (!silent) setLoading(false);
   };
 
@@ -2672,7 +2416,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
 
   const handleAction = (tipo: string, opl: Opl) => {
     if (tipo === 'box')                setModalBox(opl);
-    if (tipo === 'iniciar' || tipo === 'iniciar_opcoes') {
+    if (tipo === 'iniciar') {
       setModalIniciar(opl); setRespNome(currentUser?.nome || '');
       setModoExecucao('individual'); setRespNome2(''); setRespId2(null); setEquipeSel(null); setBoxesIniciar(boxesDaOp(opl));
     }
@@ -2680,6 +2424,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
     if (tipo === 'checklist')          void confirmar(`Concluir a produção da OP ${opl.opl}? Ela segue para a próxima etapa e não volta por esta tela. Confira o carro antes.`).then((sim) => { if (sim) liberarChecklist(opl); });
     if (tipo === 'pausar')             pausarOuRetomar(opl, true);
     if (tipo === 'retomar')            pausarOuRetomar(opl, false);
+    if (tipo === 'prioridade')         void definirPrioridade(opl);
     if (tipo === 'devolver')           setModalDevolver(opl);
     if (tipo === 'ver')                setModalVerOpl(opl);
     if (tipo === 'viagem' && opl._viagem) setModalViagem(opl._viagem);
@@ -2828,38 +2573,53 @@ ${frasePendenciasNaoLidas(falhas)}`);
 
   const qtdMkt = opls.filter(o => o.liberado_divulgacao && o.status_geral === 'Em Producao').length;
 
-  return (
-    <div>
-      <CabecalhoTela
-        titulo={doTelecom ? 'Instalação — Telecom' : 'Adaptação'}
-        subtitulo={abaProducao === 'producao'
-          ? <><span className="acn-num">{opls.length}</span> OPs na fila{emRetrabalho.length > 0 ? ` · ${emRetrabalho.length} em retrabalho` : ''} · {qtdMkt} com autorização de marketing</>
-          : undefined}
-        acoes={abaProducao === 'producao' && (
-          /* Tabela x Kanban — as duas visões olham a MESMA lista já filtrada,
-             então trocar de visão não muda o que está sendo mostrado. */
-          <Chips rotulo="Visão" ativo={visao} onChange={setVisao}
-            itens={[{ id:'tabela', rotulo:'Tabela', icone: mdiTableLarge }, { id:'kanban', rotulo:'Kanban', icone: mdiViewColumnOutline }]} />
-        )}
-        abas={doTelecom ? undefined :
-          <Abas ativa={abaProducao} onChange={setAbaProducao} itens={[
-            { id:'producao', rotulo:'Produção', icone: mdiCogOutline },
-            { id:'veicular', rotulo:'SAC veicular', icone: mdiCarWrench },
-            { id:'agenda',   rotulo:'Agendamentos', icone: mdiCalendarMonthOutline },
-            { id:'voucher',  rotulo:'Voucher', icone: mdiTicketPercentOutline },
-            { id:'equipes',  rotulo:'Equipes', icone: mdiTagOutline },
-          ]} />
-        }
-      />
+  // ── Visual novo (etapa 5, 25/12/2026): Quadro (a de partida), Lista, Tabela e Demandas e histórico olham a MESMA lista já filtrada ──
+  const hoje = hojeISO();
+  const ctx: ContextoDaProducao = { onAction: handleAction, onSerralheria: setSerralheria, currentUser, lendo: loading };
+  const semOps = erroLeitura && !opls.length ? 'Não foi possível ler: veja o aviso no alto.' : opls.length === 0 ? 'Nenhuma OP em produção no momento.' : 'Nenhuma OP encontrada para os filtros aplicados.';
+  const alternarLote = (id: string) => setLotesExpandidos(p => ({ ...p, [id]: !p[id] }));
+  const marcarTodas = (irmaos: Opl[]) => setSelecionados(prev => {
+    const novo = new Set(prev), todas = irmaos.every(o => prev.has(o.id));
+    irmaos.forEach(o => { if (todas) novo.delete(o.id); else novo.add(o.id); });
+    return novo;
+  });
+  const linhaDaLista = (i: ItemDaProducao) => i.tipo === 'op'
+    ? <ItemVn codigo={<span className={i.doLote ? 'acn-pcp-unidade' : undefined}>{i.o.opl}</span>} selo={<SeloDaEntrega prazo={i.o.data_prevista_entrega} hoje={hoje} />} titulo={i.o.cliente_nome || '—'}
+        sub={`${i.o.modelo || i.o.tipo_projeto || 'sem modelo'} · ${resumoDaOp(i.o, carroDaOp(i.o)?.texto)}`}
+        extra={<AvisosDaLinha avisos={[
+          (i.o.status_geral === 'Retrabalho' || i.o.status_geral === 'Em Retrabalho') && { texto: 'reprovada no CQ', tom: 'ruim' },
+          !quemExecuta(i.o) && { texto: 'sem responsável', tom: 'atencao' },
+          i.o.prioridade_dia != null && { texto: `${i.o.prioridade_dia}º no dia` },
+          !!i.o.liberado_divulgacao && { texto: 'autorização de marketing' },
+          oplsNaoLidas.has(String(i.o.id)) && { texto: 'alterada desde que você viu' },
+        ]} />} />
+    : <ItemVn codigo={i.base} selo={<SeloDaEntrega prazo={i.irmaos.map(o => o.data_prevista_entrega).filter(Boolean).sort()[0]} hoje={hoje} />} titulo={i.irmaos[0].cliente_nome || '—'} sub={resumoDoLote(i.irmaos)}
+        extra={<AvisosDaLinha avisos={[i.irmaos.some(o => oplsNaoLidas.has(String(o.id))) && { texto: 'alterada desde que você viu' }]} />} />;
+  const detalheDaLista = (i: ItemDaProducao) => {
+    if (i.tipo === 'lote') {
+      const irmaos = i.irmaos.map(o => opls.find(x => x.id === o.id)).filter((o): o is Opl => !!o);
+      const unidades = irmaos.length ? irmaos : i.irmaos;
+      return <DetalheDoLoteDaProducao base={i.base} irmaos={unidades} hoje={hoje} lendo={loading} todasMarcadas={unidades.every(o => selecionados.has(o.id))} onMarcar={() => marcarTodas(unidades)}
+        onImportar={() => setModalImportarLoteProducao({ base: i.base, irmaos: unidades })} onUnidade={o => { setLotesExpandidos(p => ({ ...p, [idDoItem(i)]: true })); setEscolhido('op:' + o.id); }} />;
+    }
+    // o filtro pode esconder a OP escolhida: vale a linha de AGORA da fila, e a que já saiu dela fica sem botão
+    const agora = opls.find(x => x.id === i.o.id);
+    const lote = itensDaColuna(oplsFiltradas, i.coluna, hoje).find(x => x.tipo === 'lote' && x.irmaos.some(o => o.id === i.o.id));
+    return <DetalheDaProducao o={agora || i.o} ctx={ctx} hoje={hoje} naFila={!!agora} naoLida={oplsNaoLidas.has(String(i.o.id))} aoVoltarAoLote={lote ? () => setEscolhido(idDoItem(lote)) : undefined} />;
+  };
 
-      {abaProducao === 'veicular' && <PainelSacVeicular currentUser={currentUser} />}
-      {abaProducao === 'agenda' && <CalendarioManutencao currentUser={currentUser} />}
-      {abaProducao === 'voucher' && <VoucherServicos currentUser={currentUser} />}
-      {abaProducao === 'equipes' && <EquipesSection currentUser={currentUser} />}
-      {abaProducao === 'producao' && <div>
+  const temFaixa = !!erroLeitura || esperandoOutroSetor.length > 0 || esperandoViagem.length > 0 || emRetrabalho.length > 0 || qtdMkt > 0;
+  const faixas = temFaixa && (
+    <div className="acn-pcp-faixas">
       {erroLeitura && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAll()}>Tentar de novo</Botao>}>
           Não foi possível ler as OPs da Produção ({erroLeitura}). Isso não quer dizer que não haja OP na fila{opls.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.
+        </Faixa>
+      )}
+      {/* ALERTA RETRABALHO */}
+      {emRetrabalho.length > 0 && (
+        <Faixa tom="erro" acao={<Botao pequeno variante="perigo-sec" onClick={() => handleAction('ver', emRetrabalho[0])}>Ver OP</Botao>}>
+          <b>{emRetrabalho.length} OP(s) reprovada(s) pelo CQ</b> — aguardando ou em retrabalho. O motivo está na OP.
         </Faixa>
       )}
       {esperandoOutroSetor.length > 0 && (
@@ -2872,324 +2632,187 @@ ${frasePendenciasNaoLidas(falhas)}`);
           {esperandoViagem.length === 1 ? '1 OP de Adaptação externa espera' : esperandoViagem.length + ' OPs de Adaptação externa esperam'} a aprovação da viagem para chegar{esperandoViagem.length === 1 ? '' : 'em'} aqui: {esperandoViagem.map((o) => o.opl).join(', ')}.
         </Faixa>
       )}
-      {/* ALERTA RETRABALHO */}
-      {emRetrabalho.length > 0 && (
-        <Faixa tom="erro" acao={<Botao pequeno variante="perigo-sec" onClick={() => handleAction('ver', emRetrabalho[0])}>Ver OP</Botao>}>
-          <b>{emRetrabalho.length} OP(s) reprovada(s) pelo CQ</b> — aguardando ou em retrabalho. O motivo está nas linhas com filete vermelho.
-        </Faixa>
-      )}
-
       {/* ALERTA MKT */}
       {qtdMkt > 0 && (
         <Faixa tom="marca" icone={mdiCameraOutline}>
           <b>{qtdMkt} OP(s) em produção com autorização do Marketing</b> — momento ideal para registro. Avise o Marketing para agendar foto/vídeo.
         </Faixa>
       )}
+    </div>
+  );
 
-      <div className="sec-card">
-        <div className="acn-filtros">
-          <input className="acn-input acn-prod-f-busca" value={filtroBusca} onChange={e=>setFiltroBusca(e.target.value)}
-            placeholder="OP, chassi ou cliente" aria-label="Buscar (OP, chassi, cliente)" />
-          <select className="acn-input acn-prod-f-status" value={filtroStatus} onChange={e=>setFiltroStatus(e.target.value)} aria-label="Status">
-            <option value="Todos">Status: Todos</option>
-            <option value="Aguardando Inicio Producao">Aguardando Início Produção</option>
-            <option value="Em Producao">Em Produção</option>
-          </select>
-          <select className="acn-input acn-prod-f-tecnico" value={filtroTecnico} onChange={e=>setFiltroTecnico(e.target.value)} aria-label="Técnico / Equipe">
-            <option value="Todos">Técnico: Todos</option>
-            {tecnicosDisponiveis.map(t => <option key={t} value={t}>{t}</option>)}
-          </select>
-          <Botao pequeno variante={maisFiltros || filtroCliente || filtroEntregaDe || filtroEntregaAte ? 'secundario' : 'discreto'} icone={mdiFilterVariant}
+  // no celular a etapa e o técnico ficam em "Mais filtros", senão a barra toma metade da tela
+  const etapaETecnico = (
+    <>
+      <select className="acn-input acn-prod-f-status" value={filtroStatus} onChange={e=>setFiltroStatus(e.target.value)} aria-label="Status">
+        <option value="Todos">Status: Todos</option>
+        <option value="Aguardando Inicio Producao">Aguardando Início Produção</option>
+        <option value="Em Producao">Em Produção</option>
+      </select>
+      <select className="acn-input acn-prod-f-tecnico" value={filtroTecnico} onChange={e=>setFiltroTecnico(e.target.value)} aria-label="Técnico / Equipe">
+        <option value="Todos">Técnico: Todos</option>
+        {tecnicosDisponiveis.map(t => <option key={t} value={t}>{t}</option>)}
+      </select>
+    </>
+  );
+  const filtroEscondido = filtroCliente || filtroEntregaDe || filtroEntregaAte || (celular && (filtroStatus !== 'Todos' || filtroTecnico !== 'Todos'));
+  const comFiltros = visao !== 'demandas';
+  const barra = (
+    <div className="acn-pcp-topo acn-adp-topo" data-aberta={visao === 'lista' && escolhido ? '' : undefined}>
+      <BarraVn direita={<VisaoVn ativo={visao} onChange={setVisao} itens={VISOES_DA_PRODUCAO.map(v => ({ id: v.id, rotulo: v.rotulo, contagem: v.id === 'demandas' ? (nDemandas + nAnalises) || undefined : undefined }))} />}>
+        {comFiltros && <>
+          <BuscaVn valor={filtroBusca} onChange={setFiltroBusca} dica="OP, chassi ou cliente" />
+          {!celular && etapaETecnico}
+          <Botao pequeno variante={maisFiltros || filtroEscondido ? 'secundario' : 'discreto'} icone={mdiFilterVariant}
             onClick={() => setMaisFiltros(v => !v)} aria-expanded={maisFiltros}>Mais filtros</Botao>
           {filtrosAtivos && <Botao pequeno variante="discreto" icone={mdiClose} onClick={limparFiltros}>Limpar filtros</Botao>}
-          {oplsFiltradas.length !== opls.length && <span className="acn-fraco acn-num acn-prod-pequeno">{oplsFiltradas.length} de {opls.length}</span>}
+          <span className="acn-ajuda acn-num" data-teste="resumo-da-fila">{oplsFiltradas.length !== opls.length ? `${oplsFiltradas.length} de ${opls.length}` : opls.length} OPs na fila{emRetrabalho.length > 0 ? ` · ${emRetrabalho.length} em retrabalho` : ''}{qtdMkt > 0 ? ` · ${qtdMkt} com autorização de marketing` : ''}</span>
           {/* Filas — separam adaptação de fabricação e de envio. Item que só
               será separado e enviado não polui mais a fila de quem adapta. */}
-          {!doTelecom && <Chips rotulo="Fila" className="acn-filtros-dir" ativo={filaAtiva} onChange={setFilaAtiva}
+          {!doTelecom && <div className="acn-filtros"><Chips rotulo="Fila" ativo={filaAtiva} onChange={setFilaAtiva}
             itens={([
               ['adaptacao',  'Adaptação',  'Veículos adaptados aqui ou pela nossa equipe no local'],
               ['fabricacao', 'Fabricação', 'Serralheria fabricando o item inteiro; ao concluir, passa para a Adaptação, depois embalagem e frete'],
               ['envio',      'Envio',      'Não passa por produção — só separar, embalar e enviar'],
               ['serralheria','Serralheria','Tudo que passa pela serralheria: carretinhas inteiras e etapa dentro de adaptações'],
               ['todas',      'Todas',      'Mostra as três filas juntas'],
-            ] as const).map(([v, rotulo, titulo]) => ({ id: v, rotulo, titulo, contagem: v === 'todas' ? opls.length : contaFila(v) }))} />}
+            ] as const).map(([v, rotulo, titulo]) => ({ id: v, rotulo, titulo, contagem: v === 'todas' ? opls.length : contaFila(v) }))} /></div>}
+        </>}
+      </BarraVn>
+      {comFiltros && maisFiltros && (
+        <div className="acn-adp-mais">
+          {celular && etapaETecnico}
+          <label>Cliente <input id="prod-f-cliente" className="acn-input" value={filtroCliente} onChange={e=>setFiltroCliente(e.target.value)} placeholder="Nome do cliente..." /></label>
+          <label>Entrega prevista de <input id="prod-f-de" className="acn-input" type="date" value={filtroEntregaDe} onChange={e=>setFiltroEntregaDe(e.target.value)} /></label>
+          <label>até <input id="prod-f-ate" className="acn-input" type="date" value={filtroEntregaAte} onChange={e=>setFiltroEntregaAte(e.target.value)} /></label>
         </div>
-        {maisFiltros && (
-          <div className="acn-filtros acn-prod-filtros-mais">
-            <label className="acn-label" htmlFor="prod-f-cliente">Cliente</label>
-            <input id="prod-f-cliente" className="acn-input acn-prod-f-cliente" value={filtroCliente} onChange={e=>setFiltroCliente(e.target.value)} placeholder="Nome do cliente..." />
-            <label className="acn-label acn-prod-f-rotulo" htmlFor="prod-f-de">Entrega prevista de</label>
-            <input id="prod-f-de" className="acn-input acn-prod-f-data" type="date" value={filtroEntregaDe} onChange={e=>setFiltroEntregaDe(e.target.value)} />
-            <label className="acn-label" htmlFor="prod-f-ate">até</label>
-            <input id="prod-f-ate" className="acn-input acn-prod-f-data" type="date" value={filtroEntregaAte} onChange={e=>setFiltroEntregaAte(e.target.value)} />
-          </div>
-        )}
-
-      {visao === 'kanban' && (
-          <div className="sec-body">
-            <div className="acn-fraco acn-prod-dica">Ordenado por data de entrega · prioridade desempata o mesmo dia</div>
-            {loading ? <div className="acn-empty">Carregando...</div>
-              : <ProducaoKanban opls={oplsFiltradas} onAction={handleAction}
-                  onPrioridade={definirPrioridade} currentUser={currentUser}
-                  onImportarLote={(g: { base: string; irmaos: Opl[] }) => setModalImportarLoteProducao({ base: g.base, irmaos: g.irmaos })} />}
-          </div>
       )}
+    </div>
+  );
 
-        <div className="sec-body acn-rolagem acn-prod-tabela" hidden={visao !== 'tabela'}>
-          {loading ? <div className="acn-empty">Carregando...</div> : oplsFiltradas.length === 0 ? (
-            <div className="acn-empty">{opls.length === 0 ? 'Nenhuma OP em produção no momento.' : 'Nenhuma OP encontrada para os filtros aplicados.'}</div>
-          ) : (
-            <table className="acn-tabela">
-              <thead><tr>
-                <th className="acn-prod-th-chk"></th><th>OP</th><th>Veículo e cliente</th><th>Entrega</th><th>Responsável</th><th>Status</th><th className="acn-dir">Ações</th>
-              </tr></thead>
-              <tbody>
-                {(() => {
-                  const basesJaRenderizadas = new Set();
-                  const itens = [];
-                  for (const o of oplsFiltradas) {
-                    const base = baseOplDe(o.opl);
-                    const irmaos = oplsFiltradas.filter(x => baseOplDe(x.opl) === base);
-                    if (irmaos.length > 1) {
-                      if (basesJaRenderizadas.has(base)) continue;
-                      basesJaRenderizadas.add(base);
-                      itens.push({ tipo: 'lote', base, irmaos: [...irmaos].sort((a,b) => sufixoNum(a.opl) - sufixoNum(b.opl)) });
-                    } else {
-                      itens.push({ tipo: 'single', row: o });
-                    }
-                  }
-                  return itens.map(item => {
-                    if (item.tipo === 'single') {
-                      return <OplRow key={item.row!.id} o={item.row!} onAction={handleAction} currentUser={currentUser}
-                        selecionado={selecionados.has(item.row!.id)} onToggleSelecionar={toggleSelecionar}
-                        naoLido={oplsNaoLidas.has(String(item.row!.id))} onSerralheria={setSerralheria} />;
-                    }
-                    const grupo = item as typeof item & { irmaos: Opl[] };
-                    const expandido = !!lotesExpandidos[grupo.base];
-                    const qtdAguardando  = grupo.irmaos.filter(o => o.status_geral === 'Aguardando Inicio Producao').length;
-                    const qtdEmProducao  = grupo.irmaos.filter(o => o.status_geral === 'Em Producao').length;
-                    const qtdRetrabalho  = grupo.irmaos.filter(o => o.status_geral === 'Retrabalho' || o.status_geral === 'Em Retrabalho').length;
-                    const todosSelecionados = grupo.irmaos.every((o) => selecionados.has(o.id));
-                    const loteNaoLido = grupo.irmaos.some((o) => oplsNaoLidas.has(String(o.id)));
-                    return (
-                      <React.Fragment key={grupo.base}>
-                        <tr className={loteNaoLido ? 'acn-linha-nova' : 'acn-linha-marca'}>
-                          <td className="acn-centro">
-                            <input type="checkbox" checked={todosSelecionados} title="Selecionar todas as unidades deste lote"
-                              onChange={()=>setSelecionados(prev => {
-                                const novo = new Set(prev);
-                                grupo.irmaos.forEach((o) => { if (todosSelecionados) novo.delete(o.id); else novo.add(o.id); });
-                                return novo;
-                              })} />
-                          </td>
-                          <td>
-                            <div className="acn-duas">
-                              <span className="acn-mono acn-forte">{grupo.base}</span>
-                              <small>Lote · {grupo.irmaos.length} unidades</small>
-                            </div>
-                          </td>
-                          <td colSpan={4}>
-                            <div className="acn-selos">
-                              {qtdAguardando > 0 && <Selo familia="neutro">{qtdAguardando} aguardando início</Selo>}
-                              {qtdEmProducao > 0 && <Selo familia="info">{qtdEmProducao} em produção</Selo>}
-                              {qtdRetrabalho > 0 && <Selo familia="erro">{qtdRetrabalho} em retrabalho</Selo>}
-                            </div>
-                          </td>
-                          <td>
-                            <div className="acn-acoes-linha">
-                              <Botao pequeno variante="secundario" icone={expandido ? mdiChevronUp : mdiChevronDown}
-                                onClick={()=>setLotesExpandidos(prev => ({...prev, [grupo.base]: !prev[grupo.base]}))}>
-                                {expandido ? 'Ocultar unidades' : 'Ver unidades'}
-                              </Botao>
-                              <MenuAcoes itens={[{ rotulo: 'Importar técnicos/equipes', icone: mdiTrayArrowDown,
-                                onClick: () => setModalImportarLoteProducao({ base: grupo.base, irmaos: grupo.irmaos }) }]} />
-                            </div>
-                          </td>
-                        </tr>
-                        {expandido && grupo.irmaos.map(o => (
-                          <OplRow key={o.id} o={o} onAction={handleAction} currentUser={currentUser} onSerralheria={setSerralheria}
-                            selecionado={selecionados.has(o.id)} onToggleSelecionar={toggleSelecionar}
-                            naoLido={oplsNaoLidas.has(String(o.id))} />
-                        ))}
-                      </React.Fragment>
-                    );
-                  });
-                })()}
-              </tbody>
-            </table>
+  const tabela = (
+    <div className="acn-rolagem acn-prod-tabela">
+      {loading ? <div className="acn-empty">Carregando...</div> : oplsFiltradas.length === 0 ? <div className="acn-empty">{semOps}</div> : (
+        <table className="acn-tabela">
+          <thead><tr>
+            <th className="acn-prod-th-chk"></th><th>OP</th><th>Veículo e cliente</th><th>Entrega</th><th>Responsável</th><th>Status</th><th className="acn-dir">Ações</th>
+          </tr></thead>
+          <tbody>
+            {itensDaTabela(oplsFiltradas).map(item => {
+              const linha = (o: Opl) => <OplRow key={o.id} o={o} ctx={ctx} selecionado={selecionados.has(o.id)} onToggleSelecionar={toggleSelecionar} naoLido={oplsNaoLidas.has(String(o.id))} />;
+              if (item.irmaos.length === 1) return linha(item.irmaos[0]);
+              const expandido = !!lotesExpandidos[item.base];
+              return (
+                <React.Fragment key={item.base}>
+                  <tr className={item.irmaos.some(o => oplsNaoLidas.has(String(o.id))) ? 'acn-linha-nova' : 'acn-linha-marca'}>
+                    <td className="acn-centro">
+                      <input type="checkbox" checked={item.irmaos.every(o => selecionados.has(o.id))} title="Selecionar todas as unidades deste lote" onChange={() => marcarTodas(item.irmaos)} />
+                    </td>
+                    <td>
+                      <div className="acn-duas">
+                        <span className="acn-mono acn-forte">{item.base}</span>
+                        <small>Lote · {item.irmaos.length} unidades</small>
+                      </div>
+                    </td>
+                    <td colSpan={4}><div className="acn-selos"><SelosDoLote irmaos={item.irmaos} /></div></td>
+                    <td>
+                      <div className="acn-acoes-linha">
+                        <Botao pequeno variante="secundario" icone={expandido ? mdiChevronUp : mdiChevronDown} onClick={() => alternarLote(item.base)}>
+                          {expandido ? 'Ocultar unidades' : 'Ver unidades'}
+                        </Botao>
+                        <MenuAcoes itens={[{ rotulo: 'Importar técnicos/equipes', icone: mdiTrayArrowDown,
+                          onClick: () => setModalImportarLoteProducao({ base: item.base, irmaos: item.irmaos }) }]} />
+                      </div>
+                    </td>
+                  </tr>
+                  {expandido && item.irmaos.map(linha)}
+                </React.Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      )}
+    </div>
+  );
+
+  const quemInicia = { modo: modoExecucao, onModo: setModoExecucao, nome1: respNome, nome2: respNome2, equipe: equipeSel, onEquipe: setEquipeSel,
+    onNome1: (nome: string, id: string | null) => { setRespNome(nome); setRespId(id); }, onNome2: (nome: string, id: string | null) => { setRespNome2(nome); setRespId2(id); } };
+  const quemEdita = { modo: editModo, onModo: setEditModo, nome1: editResp1Nome, nome2: editResp2Nome, equipe: editEquipeSel, onEquipe: setEditEquipeSel,
+    onNome1: (nome: string, id: string | null) => { setEditResp1Nome(nome); setEditResp1Id(id); }, onNome2: (nome: string, id: string | null) => { setEditResp2Nome(nome); setEditResp2Id(id); } };
+  const fecharInicio = () => { setModalIniciar(null); setBoxesIniciar([]); };
+
+  const naFila = abaProducao === 'producao';
+  return (
+    <>
+    <MolduraDaProducao doTelecom={doTelecom} rola={!naFila || visao === 'tabela' || visao === 'demandas' || (celular && visao === 'quadro')}
+      abas={!doTelecom && (
+        <AbasVn ativa={abaProducao} onChange={setAbaProducao} itens={[
+          { id:'producao', rotulo:'Produção', icone: mdiCogOutline, contagem: jaLeu ? opls.length : null },
+          { id:'veicular', rotulo:'SAC veicular', icone: mdiCarWrench },
+          { id:'agenda',   rotulo:'Agendamentos', icone: mdiCalendarMonthOutline },
+          { id:'voucher',  rotulo:'Voucher', icone: mdiTicketPercentOutline },
+          { id:'equipes',  rotulo:'Equipes', icone: mdiTagOutline },
+        ]} />
+      )}
+      barra={naFila && <>{faixas}{barra}</>}>
+      {abaProducao === 'veicular' && <PainelSacVeicular currentUser={currentUser} />}
+      {abaProducao === 'agenda' && <CalendarioManutencao currentUser={currentUser} />}
+      {abaProducao === 'voucher' && <VoucherServicos currentUser={currentUser} />}
+      {abaProducao === 'equipes' && <EquipesSection currentUser={currentUser} />}
+      {naFila && visao === 'quadro' && (!jaLeu && !erroLeitura ? <div className="acn-empty">Carregando...</div>
+        : <ProducaoKanban opls={oplsFiltradas} ctx={ctx} naoLidas={oplsNaoLidas} vazio={erroLeitura && !opls.length ? 'Não lida' : 'Nenhuma OP'} abertos={lotesExpandidos} onAlternarLote={alternarLote} onImportarLote={setModalImportarLoteProducao} />)}
+      {naFila && visao === 'lista' && (
+        <ListaDetalhe<ItemDaProducao> itens={jaLeu ? itensDaLista(oplsFiltradas, lotesExpandidos, hoje) : []} chave={idDoItem} escolhido={escolhido} onEscolher={setEscolhido} rotulo="fila"
+          grupos={COLUNAS} grupoDe={i => i.coluna} linha={linhaDaLista} detalhe={detalheDaLista}
+          ladoDaLinha={i => i.tipo === 'lote' && (
+            <Botao variante="discreto" pequeno icone={lotesExpandidos[idDoItem(i)] ? mdiChevronUp : mdiChevronDown} title={lotesExpandidos[idDoItem(i)] ? 'Ocultar unidades' : `Ver ${i.irmaos.length} unidades`}
+              aria-label={lotesExpandidos[idDoItem(i)] ? `Ocultar as unidades do lote ${i.base}` : `Ver as ${i.irmaos.length} unidades do lote ${i.base}`} aria-expanded={!!lotesExpandidos[idDoItem(i)]} onClick={() => alternarLote(idDoItem(i))} />
           )}
-        </div>
-      </div>
-
-      <AnaliseWidget setor="Producao" currentUser={currentUser} />
-      <DemandasSetorWidget setor="Producao" cor="#7c3aed" currentUser={currentUser} />
-      <OplMovimentadas setor="Producao" />
-      <DemandaFooter setor="Producao" />
-
-      {/* MODAL INICIAR */}
-      {modalIniciar && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-prod-jan" role="dialog" aria-label="Iniciar produção">
-            <div className="acn-modal-cab">
-              <span className="modal-title">Iniciar produção — OP {modalIniciar.opl}</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="acn-ajuda">
-                Tipo: {modalIniciar.tipo_projeto} | Chassi: {modalIniciar.chassi || '—'}
-              </div>
-              <SeriaisDaOp texto={modalIniciar.seriais_equipamentos} />
-              {modalIniciar.liberado_divulgacao && (
-                <Faixa tom="marca" icone={mdiCameraOutline}>
-                  <strong>OP liberada para divulgacao pelo Marketing.</strong> Avise o MKT.
-                </Faixa>
-              )}
-
-              {/* Seletor de modo */}
-              <div className="form-group">
-                <label className="acn-label">Modo de Execução</label>
-                <Chips rotulo="Modo de execução" ativo={modoExecucao} onChange={setModoExecucao} itens={MODOS_EXECUCAO} />
-              </div>
-
-              {/* Individual */}
-              {modoExecucao === 'individual' && (
-                <div className="form-group">
-                  <label className="acn-label">Técnico Responsável</label>
-                  <ColaboradorSelect departamentos={DEPTOS.producao} value={respNome}
-                    onChange={nome=>{ setRespNome(nome); const c=colaboradoresList.find(x=>x.nome===nome); setRespId(c?.id||null); }}
-                    placeholder="Selecione o técnico"
-                    className="acn-input" autoFocus />
-                </div>
-              )}
-
-              {/* Dupla */}
-              {modoExecucao === 'dupla' && (
-                <>
-                  <div className="form-group">
-                    <label className="acn-label">Técnico 1</label>
-                    <ColaboradorSelect departamentos={DEPTOS.producao} value={respNome}
-                      onChange={nome=>{ setRespNome(nome); const c=colaboradoresList.find(x=>x.nome===nome); setRespId(c?.id||null); }}
-                      placeholder="Selecione o 1º técnico"
-                      className="acn-input" />
-                  </div>
-                  <div className="form-group">
-                    <label className="acn-label">Técnico 2</label>
-                    <ColaboradorSelect departamentos={DEPTOS.producao} value={respNome2}
-                      onChange={nome=>{ setRespNome2(nome); const c=colaboradoresList.find(x=>x.nome===nome); setRespId2(c?.id||null); }}
-                      placeholder="Selecione o 2º técnico"
-                      className="acn-input" />
-                  </div>
-                </>
-              )}
-
-              {/* Equipe */}
-              {modoExecucao === 'equipe' && (
-                <div className="form-group">
-                  <label className="acn-label">Selecione a Equipe (pelo Head Line)</label>
-                  {erroEquipes && <Faixa tom="erro" acao={<Botao pequeno onClick={fetchEquipes}>Tentar de novo</Botao>}>Não foi possível ler as equipes ({erroEquipes}).</Faixa>}
-                  {equipes.length === 0 ? (
-                    <div className="acn-txt-erro">Nenhuma equipe cadastrada. Vá em Equipes para criar.</div>
-                  ) : (
-                    <div className="acn-prod-equipes">
-                      {equipes.map(eq => (
-                        <div key={eq.id} onClick={()=>setEquipeSel(eq)} className={'acn-prod-equipe' + (equipeSel?.id===eq.id ? ' sel' : '')}>
-                          <strong>{eq.nome}</strong>
-                          <span className="acn-ajuda">Head: {eq.head_line_nome}</span>
-                          {(eq.membros||[]).length>0 && (
-                            <span className="acn-ajuda">+{eq.membros.length} membros</span>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-              {/* BOX do carro (16/11/2026): obrigatório ao iniciar; mais de um se o veículo é grande */}
-              <div className="form-group">
-                <label className="acn-label">BOX em que o carro está</label>
-                <SeletorDeBoxes valores={boxesIniciar} onChange={setBoxesIniciar} ocupacao={ocupacaoDosBoxes(opls, modalIniciar.id)} />
-              </div>
-            </div>
-            <div className="acn-modal-rodape">
-              <Botao variante="secundario" onClick={()=>{ setModalIniciar(null); setBoxesIniciar([]); }}>Cancelar</Botao>
-              <Botao variante="primario" icone={mdiPlay} onClick={iniciarProducao}>Iniciar produção</Botao>
-            </div>
-          </div>
+          aviso={!jaLeu && !erroLeitura ? <div className="acn-empty">Carregando...</div> : !oplsFiltradas.length && <div className="acn-empty">{semOps}</div>}
+          semEscolha={oplsFiltradas.length ? 'Escolha uma OP da fila para ver a situação dela e o próximo passo.' : ' '} />
+      )}
+      {naFila && visao === 'tabela' && tabela}
+      {/* os quadros do setor ficam sempre lendo (é deles o número em "Demandas e histórico"); aparecem na visão deles e, como sempre foi, embaixo da Tabela */}
+      {naFila && (
+        <div className="acn-adp-apoio" hidden={visao !== 'demandas' && visao !== 'tabela'}>
+          <AnaliseWidget setor="Producao" currentUser={currentUser} onContagem={setNAnalises} />
+          <DemandasSetorWidget setor="Producao" cor="#7c3aed" currentUser={currentUser} onContagem={setNDemandas} aoAbrirPorRecado={() => setVisao('demandas')} />
+          {visao === 'demandas' ? <OplMovimentadas key="aberto" setor="Producao" aberto /> : visao === 'tabela' && <OplMovimentadas key="fechado" setor="Producao" />}
+          <DemandaFooter setor="Producao" />
         </div>
       )}
+    </MolduraDaProducao>
 
-      {/* MODAL BOX DO CARRO */}
+    {naFila && <>
+      {/* INICIAR: a equipe (ou o técnico) e o BOX em que o carro está */}
+      {modalIniciar && (
+        <JanelaVn nome="Iniciar produção" tamanho="pequena" titulo={`Iniciar produção — OP ${modalIniciar.opl}`} sub={`Tipo: ${modalIniciar.tipo_projeto || '—'} · Chassi: ${modalIniciar.chassi || '—'}`} onFechar={fecharInicio}
+          rodape={<><Botao variante="primario" icone={mdiPlay} onClick={iniciarProducao}>Iniciar produção</Botao><Botao variante="secundario" onClick={fecharInicio}>Cancelar</Botao></>}>
+          <div className="acn-pcp-campos">
+            <SeriaisDaOp texto={modalIniciar.seriais_equipamentos} />
+            {modalIniciar.liberado_divulgacao && (
+              <Faixa tom="marca" icone={mdiCameraOutline}><strong>OP liberada para divulgação pelo Marketing.</strong> Avise o MKT.</Faixa>
+            )}
+            <QuemExecuta {...quemInicia} colaboradores={colaboradoresList} equipes={equipes} erroEquipes={erroEquipes} relerEquipes={fetchEquipes} focar />
+            {/* BOX do carro (16/11/2026): obrigatório ao iniciar; mais de um se o veículo é grande */}
+            <div>
+              <label className="acn-label">BOX em que o carro está</label>
+              <SeletorDeBoxes valores={boxesIniciar} onChange={setBoxesIniciar} ocupacao={ocupacaoDosBoxes(opls, modalIniciar.id)} />
+            </div>
+          </div>
+        </JanelaVn>
+      )}
+
+      {/* BOX DO CARRO */}
       {modalBox && <ModalBoxDaOp opl={modalBox} opls={opls} currentUser={currentUser} onClose={()=>setModalBox(null)} onSaved={()=>fetchAll(true)} />}
 
-      {/* MODAL EDITAR RESPONSÁVEL */}
+      {/* EDITAR RESPONSÁVEL */}
       {modalEditResp && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-prod-jan" role="dialog" aria-label="Editar responsável">
-            <div className="acn-modal-cab">
-              <span className="modal-title">Editar responsável — OP {modalEditResp.opl}</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="acn-ajuda">
-                Atual: <strong>{modalEditResp.responsavel_producao || '—'}</strong>
-                {modalEditResp.tecnico_producao_2_nome && <> + <strong>{modalEditResp.tecnico_producao_2_nome}</strong></>}
-                {modalEditResp.equipe_nome && <> · Equipe: <strong>{modalEditResp.equipe_nome}</strong></>}
-              </div>
-
-              <div className="form-group">
-                <label className="acn-label">Modo de Execução</label>
-                <Chips rotulo="Modo de execução" ativo={editModo} onChange={setEditModo} itens={MODOS_EXECUCAO} />
-              </div>
-
-              {editModo === 'individual' && (
-                <div className="form-group">
-                  <label className="acn-label">Técnico Responsável</label>
-                  <ColaboradorSelect departamentos={DEPTOS.producao} value={editResp1Nome}
-                    onChange={nome=>{ setEditResp1Nome(nome); const c=colaboradoresList.find(x=>x.nome===nome); setEditResp1Id(c?.id||null); }}
-                    placeholder="Selecione o técnico"
-                    className="acn-input" />
-                </div>
-              )}
-              {editModo === 'dupla' && (
-                <>
-                  <div className="form-group">
-                    <label className="acn-label">Técnico 1</label>
-                    <ColaboradorSelect departamentos={DEPTOS.producao} value={editResp1Nome}
-                      onChange={nome=>{ setEditResp1Nome(nome); const c=colaboradoresList.find(x=>x.nome===nome); setEditResp1Id(c?.id||null); }}
-                      placeholder="Selecione o 1º técnico"
-                      className="acn-input" />
-                  </div>
-                  <div className="form-group">
-                    <label className="acn-label">Técnico 2</label>
-                    <ColaboradorSelect departamentos={DEPTOS.producao} value={editResp2Nome}
-                      onChange={nome=>{ setEditResp2Nome(nome); const c=colaboradoresList.find(x=>x.nome===nome); setEditResp2Id(c?.id||null); }}
-                      placeholder="Selecione o 2º técnico"
-                      className="acn-input" />
-                  </div>
-                </>
-              )}
-              {editModo === 'equipe' && (
-                <div className="form-group">
-                  <label className="acn-label">Selecione a Equipe</label>
-                  {equipes.length === 0 ? (
-                    <div className="acn-txt-erro">Nenhuma equipe cadastrada.</div>
-                  ) : (
-                    <div className="acn-prod-equipes">
-                      {equipes.map(eq => (
-                        <div key={eq.id} onClick={()=>setEditEquipeSel(eq)} className={'acn-prod-equipe' + (editEquipeSel?.id===eq.id ? ' sel' : '')}>
-                          <strong>{eq.nome}</strong>
-                          <span className="acn-ajuda">Head: {eq.head_line_nome}</span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-            <div className="acn-modal-rodape">
-              <Botao variante="secundario" onClick={()=>setModalEditResp(null)}>Cancelar</Botao>
-              <Botao variante="primario" onClick={editarResponsavel}>Salvar alteração</Botao>
-            </div>
-          </div>
-        </div>
+        <JanelaVn nome="Editar responsável" tamanho="pequena" titulo={`Editar responsável — OP ${modalEditResp.opl}`} onFechar={() => setModalEditResp(null)}
+          sub={<>Atual: {modalEditResp.responsavel_producao || '—'}{modalEditResp.tecnico_producao_2_nome && ` + ${modalEditResp.tecnico_producao_2_nome}`}{modalEditResp.equipe_nome && ` · Equipe: ${modalEditResp.equipe_nome}`}</>}
+          rodape={<><Botao variante="primario" onClick={editarResponsavel}>Salvar alteração</Botao><Botao variante="secundario" onClick={()=>setModalEditResp(null)}>Cancelar</Botao></>}>
+          <div className="acn-pcp-campos"><QuemExecuta {...quemEdita} colaboradores={colaboradoresList} equipes={equipes} erroEquipes={erroEquipes} relerEquipes={fetchEquipes} /></div>
+        </JanelaVn>
       )}
 
       {/* MODAL EQUIPE DA OP — adaptação e serralheria (EquipeDaOp.tsx) */}
@@ -3219,7 +2842,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
 
       {/* BARRA DE AÇÃO EM LOTE — seleção livre por checkbox, não precisa ser do mesmo lote/base */}
       {selecionados.size > 0 && (
-        <div className="acn-barra-selecao">
+        <div className="acn-vn acn-barra-selecao">
           <strong className="acn-num">{selecionados.size} selecionada{selecionados.size!==1?'s':''}</strong>
           <Botao pequeno variante="secundario" icone={mdiTrayArrowDown}
             onClick={()=>setModalImportarLoteProducao({base:'Seleção', irmaos: opls.filter((o)=>selecionados.has(o.id))})}>
@@ -3253,7 +2876,7 @@ ${frasePendenciasNaoLidas(falhas)}`);
           onClose={() => setModalAcomp(null)}
         />
       )}
-    </div>}
-    </div>
+    </>}
+    </>
   );
 }

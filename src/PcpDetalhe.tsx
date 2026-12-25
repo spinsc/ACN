@@ -33,7 +33,7 @@ export function TituloDaOp({ o, selos, sub, acoes, onAbrir }: { o: Opl; selos?: 
 
 const tomDoTempo = (horas: number | null): 'ruim' | 'atencao' | undefined => { const t = tomNoPcp(horas); return t === 'erro' ? 'ruim' : t === 'atencao' ? 'atencao' : undefined; };
 
-const Material = ({ titulo, itens, vazio, teste }: { titulo: string; itens: unknown; vazio: string; teste: string }) => {
+export const Material = ({ titulo, itens, vazio, teste }: { titulo: string; itens: unknown; vazio: string; teste: string }) => {
   const linhas = linhasDeMaterial(itens);
   return (
     <ParteVn titulo={linhas.length ? `${titulo} · ${linhas.length} ${linhas.length === 1 ? 'item' : 'itens'}` : titulo}>

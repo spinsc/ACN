@@ -1,9 +1,9 @@
 // Peças de tela do BOX do carro na Adaptação (16/11/2026; regras em ProducaoBoxes.ts): o seletor (usado ao iniciar a produção e ao trocar o BOX),
 // a janela "BOX do carro" e o resumo com o histórico, que aparece na OP aberta.
 import React, { useState } from 'react';
-import { mdiClose } from '@mdi/js';
 import { bancoFiscal as supabase } from './banco';
 import { Botao, Faixa, SelectMultiplo } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
 import { logChange } from './AuditSystem';
 import type { UsuarioLogado } from './UsuarioLogado';
 import {
@@ -64,27 +64,15 @@ export function ModalBoxDaOp({ opl, opls = [], currentUser, onClose, onSaved }: 
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-prod-jan" role="dialog" aria-label="BOX do carro">
-        <div className="acn-modal-cab">
-          <span className="modal-title">BOX do carro — OP {opl.opl}</span>
-          <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div className="acn-ajuda">Agora: <strong>{textoDosBoxes(boxesDaOp(opl)) || 'sem BOX informado'}</strong></div>
-          <div className="form-group">
-            <label className="acn-label">Em qual BOX o carro está?</label>
-            <SeletorDeBoxes valores={boxes} onChange={setBoxes} ocupacao={ocupacao} />
-          </div>
-          {erro && <Faixa tom="erro">{erro}</Faixa>}
-          <ResumoDosBoxes opl={opl} semTitulo />
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : 'Salvar BOX'}</Botao>
-        </div>
+    <JanelaVn nome="BOX do carro" tamanho="pequena" titulo={`BOX do carro — OP ${opl.opl}`} sub={`Agora: ${textoDosBoxes(boxesDaOp(opl)) || 'sem BOX informado'}`} onFechar={onClose}
+      rodape={<><Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : 'Salvar BOX'}</Botao><Botao variante="secundario" onClick={onClose}>Cancelar</Botao></>}>
+      <div className="acn-box-seletor">
+        <label className="acn-label">Em qual BOX o carro está?</label>
+        <SeletorDeBoxes valores={boxes} onChange={setBoxes} ocupacao={ocupacao} />
+        {erro && <Faixa tom="erro">{erro}</Faixa>}
+        <ResumoDosBoxes opl={opl} semTitulo />
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
