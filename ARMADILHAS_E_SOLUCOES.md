@@ -209,3 +209,9 @@ Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. *
 - **Sintoma:** `apply_migration` com comando que apaga (`drop`) voltou "expired" três vezes, a última com o usuário na frente do computador. Nada foi aplicado.
 - **Causa Raiz:** o conector do Supabase pede o clique numa janela que vence em 10 minutos; ela pode não aparecer onde a pessoa está olhando.
 - **Regra de Prevenção:** depois da segunda vez, não repetir: perguntar ao usuário o caminho e, se ele preferir o terminal, dar o comando `npx supabase@3.6.0 db query --remote=<projeto> -f <arquivo>` com o SQL entre `begin;` e `commit;` (ou entra tudo, ou nada), **para ele rodar**; nunca `--yes` e nunca reescrever o SQL só para fugir da confirmação. Conferir depois no banco o que entrou.
+
+### [25/12/2026] Leitura que para em 1.000 linhas só aparece quando o dado cresce, e a reserva "em aberto" não é a coluna quantidade
+
+- **Sintoma:** nenhum hoje (18 itens com controle). Com a contagem de 2027 (cerca de 4.700), o painel do estoque, o "Conferir mínimos", o sinal de falta da fila, a prévia do kiting e a troca de resposta da estrutura veriam só os primeiros 1.000, sem avisar.
+- **Solução:** `lerTudo` e `lerPorIds` (`LerPaginado.ts`), sempre com ordem estável. Teste com um banco de mentira que corta em 1.000 e recusa `.in` com mais de 200 valores: `src/__tests__/regras/leituras_do_estoque.test.ts` (6 dos 8 falham no código antigo). Ler tudo não basta: desenhar 4.700 linhas travava a tela (94 mil peças, ~1 s por letra); o painel desenha 300 por vez.
+- **Armadilha vizinha:** em `estoque_reservas`, o que ainda está reservado é `quantidade − quantidade_consumida` (separação salva pela metade deixa a linha `reservada` com consumo). A view `vw_estoque_disponivel` desconta; quem ler a tabela direto precisa descontar também.
