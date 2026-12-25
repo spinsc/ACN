@@ -1,5 +1,5 @@
 -- Etapa 17, onda 6c, parte 1 de 2 (25/12/2026, pedido do Matheus Spinelli): cadastro de itens e produtos, estrutura de instalação e estoque: todos continuam lendo, só a aba dona grava.
--- PROPOSTA: ainda não aplicada. Só com o OK dele.
+-- APLICADA em produção em 25/12/2026, com o OK dele.
 -- Modelo da onda 4b (etapa17_onda4b_gravacao_por_aba.sql). A conta é a da tem_alguma_aba: Admin, lista de abas vazia = todas, ou alguma das abas da linha. Quem grava em cada tabela foi
 --   conferido no código (toda gravação de tela, função e gatilho) e na auditoria: ninguém ativo que já gravou nelas fica de fora.
 -- Tela nova que grave numa destas tabelas a partir de outra aba precisa entrar na linha dela aqui: sem isso, incluir é recusado e alterar ou apagar responde "ok, 0 linhas".
