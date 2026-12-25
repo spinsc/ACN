@@ -7,6 +7,7 @@ import { bancoFinanceiro as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { logChange } from './AuditSystem';
 import { erroDoComprovante, lerAlcada, lerTitulos, traduzirErroDoTitulo, type AlcadaLida, type ComprovanteDoCartao, type ContaParaPagar, type ParcelaDigitada, type Titulo, type TitulosLidos } from './ContasAPagar';
+import { lerFila, traduzirErroDaNota, type FilaLida, type NotaNaFila } from './NotasDeServicoAPagar';
 import { lerAnexosDosPagamentos } from './PagamentosTerceirosDados';
 import { lerArquivoComoFile } from './ArquivoBaixar';
 import type { AnexoDePagamento } from './PagamentosTerceiros';
@@ -64,7 +65,7 @@ export async function gravarTitulo(t: Titulo, pedido: Pedido, usuario: UsuarioLo
   return { ok: true, numeros, comprasPagas };
 }
 
-export type ResultadoDaConferencia = { ok: true; notas: number; ctes: number; viagens: number; criados: number; cancelados: number; reabertos: number } | { ok: false; erro: string };
+export type ResultadoDaConferencia = { ok: true; notas: number; ctes: number; viagens: number; servicos: number; criados: number; cancelados: number; reabertos: number } | { ok: false; erro: string };
 
 /** Refaz o acerto de todas as notas guardadas (o botão "Conferir com as notas"): cria o que faltou, cancela o que a nota não justifica mais e reabre o que voltou a valer. */
 export async function conferirComAsNotas(): Promise<ResultadoDaConferencia> {
@@ -75,7 +76,7 @@ export async function conferirComAsNotas(): Promise<ResultadoDaConferencia> {
   if (!d || [n('notas'), n('criados'), n('cancelados'), n('reabertos')].some(x => !Number.isFinite(x))) return { ok: false, erro: 'O banco não respondeu o que era esperado.' };
   // P4: os conhecimentos de frete e as viagens com título também passam pelo acerto (o banco de antes da P4 não manda esses dois: vira zero)
   const ou0 = (k: string) => (Number.isFinite(n(k)) ? n(k) : 0);
-  return { ok: true, notas: n('notas'), ctes: ou0('ctes'), viagens: ou0('viagens'), criados: n('criados'), cancelados: n('cancelados'), reabertos: n('reabertos') };
+  return { ok: true, notas: n('notas'), ctes: ou0('ctes'), viagens: ou0('viagens'), servicos: ou0('servicos'), criados: n('criados'), cancelados: n('cancelados'), reabertos: n('reabertos') };
 }
 
 // ═══ P2 ════════════════════════════════════════════════════════════════════════════════════
@@ -228,4 +229,30 @@ export async function dispensarPrevisao(p: Previsao, motivo: string, usuario: Us
     oldRow: voltar ? { pedido: p.numero_pedido, fornecedor: p.fornecedor, dispensa: p.dispensa!.motivo } : null,
     newRow: { pedido: p.numero_pedido, fornecedor: p.fornecedor, acao: voltar ? 'voltar a prever' : 'dispensar', motivo } });
   return { ok: true };
+}
+
+// ═══ P5: a fila das notas de serviço que esperam o Financeiro (24/12/2026) ═══════════════════════
+export type LeituraDaFila = { lida: FilaLida | null; erro: string; ausente?: boolean };
+
+/** A fila. `ausente` = o banco ainda não tem a novidade (a tela nem mostra a visão); leitura recusada devolve `erro`, nunca "fila vazia". */
+export async function lerFilaDeServicos(): Promise<LeituraDaFila> {
+  const { data, error } = await supabase.rpc('financeiro_notas_servico_ler', {});
+  if (error) return error.code === 'PGRST202' || error.code === '42883' ? { lida: null, erro: '', ausente: true } : { lida: null, erro: explicarErroDoBanco(error) };
+  const lida = lerFila(data);
+  return lida ? { lida, erro: '' } : { lida: null, erro: 'O banco não respondeu o que era esperado.' };
+}
+
+export type PedidoDaNota = { acao: 'ligar'; titulo_id: string } | { acao: 'criar' } | { acao: 'dispensar'; motivo: string } | { acao: 'voltar'; motivo: string };
+export type ResultadoDaNota = { ok: true; numero: string | null } | { ok: false; erro: string; reler: boolean };
+
+/** Ligar a nota a uma conta, criar o título, dispensar ou desfazer. Só pela função do banco, que confere a situação que a tela viu. */
+export async function gravarNotaDeServico(n: NotaNaFila, pedido: PedidoDaNota, usuario: UsuarioLogado): Promise<ResultadoDaNota> {
+  const { data, error } = await supabase.rpc('financeiro_nota_servico_gravar', { p: { ...pedido, chave: n.chave, situacao: n.situacao } });
+  if (error) { const tr = traduzirErroDaNota(error.code, error.message); return { ok: false, erro: tr.texto, reler: tr.reler }; }
+  const d = data as { ok?: unknown; numero?: unknown } | null;
+  if (!d || d.ok !== true) return { ok: false, erro: 'O banco não confirmou. Leia a fila de novo para conferir.', reler: true };
+  const num = typeof d.numero === 'string' ? d.numero : null;
+  logChange({ module: 'financeiro', entityType: 'financeiro_notas_servico', entityId: n.chave, changeType: 'UPDATE', user: usuario,
+    oldRow: { nota: n.numero, prestador: n.prestador_nome, situacao: n.situacao }, newRow: { nota: n.numero, prestador: n.prestador_nome, acao: pedido.acao, conta: num } });
+  return { ok: true, numero: num };
 }
