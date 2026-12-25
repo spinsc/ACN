@@ -83,3 +83,9 @@ html body .acn-vn table.acn-cmpq :is(th, td):not(#acn) { font-size: 14px !import
 html body .acn-vn table.acn-cmpq small:not(#acn) { font-size: 12px !important; }
 @media (pointer: coarse) { html body .acn-vn .acn-cmp-area-barra .acn-b:not(#acn) { min-width: 40px; } }
 @media (max-width: 639.98px) { .acn-vn .acn-cmp-comp-servico { flex-wrap: wrap; } .acn-vn .acn-cmp-comp-g2 { grid-template-columns: minmax(0, 1fr); } }
+/* o apoio vem antes no Tab e na tela estreita, mas na larga fica na coluna estreita da direita */
+@media (min-width: 900px) {
+  .acn-vn-janela:is(.acn-cmp-j640, .acn-cmp-j680) > .acn-vn-janela-corpo[data-lado] { grid-template-columns: minmax(0, 1fr) 360px; }
+  .acn-vn-janela:is(.acn-cmp-j640, .acn-cmp-j680) > .acn-vn-janela-corpo > .acn-vn-janela-lado { grid-area: 1 / 2; }
+  .acn-vn-janela:is(.acn-cmp-j640, .acn-cmp-j680) > .acn-vn-janela-corpo > .acn-vn-janela-meio { grid-area: 1 / 1; }
+}
