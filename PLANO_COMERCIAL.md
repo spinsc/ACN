@@ -245,6 +245,8 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 
 **7.2, como ficou (publicada em 25/12/2026; só tela, nada no banco):** ao perder ou desistir (CRM e Vendas do Telecom) a pessoa escolhe o motivo na lista; o card guarda "Motivo — detalhe" no mesmo campo de antes. O Relatório do CRM ganhou o quadro **"Por que perdemos"** (90 dias, 12 meses ou tudo; perdidas, desistências e valor por motivo) e a aba Perdas do Telecom soma pelos mesmos motivos. O que foi escrito antes da lista entra como "Escrito sem a lista" (não é adivinhado); os cards antigos que terminam em "Pode excluir" entram como lançados por engano. O período conta pelo dia em que o card foi mexido pela última vez (salvar um card antigo o traz para os últimos 90 dias). O lançado por engano fica fora também dos números de Perdidas e Desistência do funil. O detalhe só se digita depois de escolher o motivo, e quem muda o motivo de um card já perdido escolhe na lista. O filtro do quadro (7.1) e o período das perdas ficam no endereço.
 
+**7.4, como ficou (25/12/2026; só tela, nada no banco):** três quadros no alto do Relatório do CRM, com um período só (90 dias, 12 meses ou tudo, no endereço) que vale também para "Por que perdemos". **Propostas que viraram venda:** vendas sobre vendas mais perdas, com a proposta aberta à parte. **Tempo em cada etapa:** a mediana de quem já saiu da etapa no período (o histórico começa em 15/07/2026). **Espera pela liberação ao Fiscal:** mediana e "9 em cada 10", em dias corridos, e quantas esperam agora. Vale também a saída de "Enviado" e de "Aguardando empenho"; a espera junta o nome antigo da etapa (em 30/10 houve uma limpeza de 108 OPs de uma vez, que pesa nos períodos longos) e só conta como liberação a ida ao Fiscal; passagem de menos de 1 hora fica fora do tempo por etapa. **Ficou para depois:** a entrega na data prometida (nenhuma OP tinha a data no dia da construção). **A confirmar:** 5 das 12 vendas que saíram direto de "Enviado" ficaram menos de 1 hora ali (lançadas e movidas na hora); elas contam na conversão.
+
 ### Onda 8 — Código (corre junto)
 - **8.1** Separar o `CrmTab` em partes (lista de OPs, janela do card, quadro), **só depois das ondas 0 e 1**, uma parte por vez, sem mudar comportamento. [G]
 - **Não** fazer: reescrever o CRM, trocar o vocabulário de etapas, criar funil ou tabela novos.
@@ -314,6 +316,10 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 | D42 | O detalhe escrito é **opcional e só obrigatório em "Outro"** (25/12) | 7.2 |
 | D43 | No relatório, o **lançado por engano ou repetido fica à parte**, fora do total e do valor (25/12) | 7.2 |
 | D44 | A lista é **fixa no sistema**, muda a pedido; sem mudança no banco (25/12) | 7.2 |
+| D45 | Entram **os três indicadores com dados** (propostas que viraram venda, dias por etapa, espera pela liberação); a entrega na data prometida fica para quando houver datas (25/12) | 7.4 |
+| D46 | A conversão conta **só os cards que passaram por "Proposta enviada"** (25/12) | 7.4 |
+| D47 | Os indicadores ficam no **Relatório do CRM** (25/12) | 7.4 |
+| D48 | **Todos do Comercial** veem os números por vendedor, pelo filtro de responsável (25/12) | 7.4 |
 
 **Ressalva:** os detalhes abaixo não foram perguntados e são propostas minhas a confirmar: "kit fechado" é o mesmo ponto da troca de fluxo (Almoxarifado fecha o kit; na venda de envio, a embalagem); o que o cancelamento desliga; a data prometida poder ser data ou "dias após o carro chegar"; o selo "Sem OP".
 

@@ -5,7 +5,7 @@ const path = require('path');
 const { abrir, espera, esperarSistema, BASE, USUARIO_ADMIN } = require('./lib_enderecos.cjs');
 
 const FOTOS = process.argv[2] || os.tmpdir();
-const SO = (process.argv[3] || 'A,B,C,D,E,F,G,H,I,J').split(',');
+const SO = (process.argv[3] || 'A,B,C,D,E,F,G,H,I,J,K,L').split(',');
 let ok = 0, falhas = 0;
 const confere = (cond, nome, extra) => { if (cond) ok++; else { falhas++; console.log('FALHA', nome, extra !== undefined ? JSON.stringify(extra).slice(0, 700) : ''); } };
 
@@ -33,6 +33,14 @@ const USUARIOS = [
   { id: id(203), nome: 'Outro Vendedor', email: 'outro@zzteste.invalid', perfil: 'Comercial', ativo: true, abas_permitidas: ['crm'] },
   { id: id(204), nome: 'PCP Inventado', email: 'pcp@zzteste.invalid', perfil: 'PCP', ativo: true, abas_permitidas: ['pcp'] },
 ];
+// indicadores (7.4): o card ganho passou pela proposta há 20 dias e saiu dela há 12; o perdido, há 10; uma OP liberada em 2 dias e outra esperando há 6
+const troca = (card, de, para, d) => ({ oportunidade_id: card, estagio_anterior: de, estagio_novo: para, criado_em: `${dia(d)}T12:00:00Z` });
+const HISTORICO = [troca(id(115), 'Lead', 'Proposta enviada', -20), troca(id(115), 'Proposta enviada', 'Empenhado', -12), troca(id(116), 'Lead', 'Proposta enviada', -10)];
+const ESPERA = 'Aguardando Liberacao Comercial';
+const movimento = (op, de, para, d) => ({ opl_id: op, status_anterior: de, status_novo: para, data_hora: `${dia(d)}T12:00:00Z` });
+const ENTRADAS = [movimento(id(401), 'Em Producao', ESPERA, -3), movimento(id(402), 'Em Producao', ESPERA, -6)];
+const SAIDAS = [movimento(id(401), ESPERA, 'Aguarda Emissao NF', -1)];
+const OPS_DA_ESPERA = [{ id: id(401), status_geral: 'Faturado', responsavel_comercial: 'Vendedor Inventado' }, { id: id(402), status_geral: ESPERA, responsavel_comercial: 'Vendedor Inventado' }];
 const VENDEDOR = { ...USUARIO_ADMIN, id: id(202), nome: 'Vendedor Inventado', perfil: 'Comercial', abas_permitidas: ['crm'] };
 const GERENTE = { ...USUARIO_ADMIN, id: id(205), nome: 'Gerente Inventado', perfil: 'Gerente Comercial', abas_permitidas: ['crm'] };
 
@@ -45,6 +53,10 @@ function simular(url, req) {
   if (url.includes('/rest/v1/auth_usuarios') && /(id|auth_id|email)=eq\./.test(url)) return { body: obj ? null : [] };
   if (url.includes('/rest/v1/auth_usuarios')) return resp(USUARIOS);
   if (url.includes('/rest/v1/notificacoes_responsaveis')) return { body: [] };
+  if (url.includes('/rest/v1/crm_historico?') && url.includes('tipo=eq.status_change')) return { body: HISTORICO };
+  if (url.includes('/rest/v1/logs_movimentacao_opl?') && u.includes('status_novo=in.')) return { body: ENTRADAS };
+  if (url.includes('/rest/v1/logs_movimentacao_opl?') && u.includes('status_anterior=in.')) return { body: SAIDAS };
+  if (url.includes('/rest/v1/oples?') && u.includes('select=id,status_geral,responsavel_comercial,vendedor&')) return { body: OPS_DA_ESPERA };
   if (url.includes('/rest/v1/oples?')) {
     if (url.includes('cancel_pedido_em=not.is.null') || url.includes('pausa_comercial_em=not.is.null')) return { body: [] };
     if (u.includes('select=id,opl,cliente_nome,status_geral,responsavel_comercial,vendedor')) return { body: OPS };
@@ -228,6 +240,32 @@ const abrirJanela = async (page) => {
     confere(JSON.stringify(await titulos(page)) === JSON.stringify(['Parado']), 'J: o link abre filtrado', await titulos(page));
     await botao(page, 'Retorno atrasado'); await espera(800);
     confere((await page.evaluate(() => location.hash)).includes('foco=atrasados'), 'J: a troca vai para o endereço', await page.evaluate(() => location.hash));
+  });
+
+  // K — os três indicadores no Relatório
+  if (SO.includes('K')) await cena('K', USUARIO_ADMIN, {}, async ({ page }) => {
+    await botao(page, 'Relatório'); await page.waitForSelector('[data-teste="ind-conversao"]', { timeout: 30000 }); await espera(800);
+    const conv = await texto(page, '[data-teste="ind-conversao"]');
+    confere(/50%/.test(conv) && /2 propostas enviadas: 1 virou venda, 1 se perdeu, 0 seguem abertas/.test(conv), 'K: conversão', conv);
+    const etapas = await texto(page, '[data-teste="ind-etapas"]');
+    confere(/Proposta enviada\s+1\s+8 dias/.test(etapas) && /Lead\s+0\s+—/.test(etapas), 'K: tempo por etapa', etapas);
+    const esp = await texto(page, '[data-teste="ind-espera"]');
+    confere(/1 OP esperando agora/.test(esp) && /A mais antiga há 6 dias/.test(esp) && /metade levou até 2 dias/.test(esp) && /1 liberação/.test(esp), 'K: espera', esp);
+    await page.screenshot({ path: path.join(FOTOS, 'onda7-K.png') });
+    // um período só para tudo
+    await botao(page, 'Tudo'); await espera(800);
+    confere((await page.evaluate(() => location.hash)).includes('periodo=0'), 'K: o período vai para o endereço', await page.evaluate(() => location.hash));
+    confere(/3 propostas enviadas/.test(await texto(page, '[data-teste="ind-conversao"]')), 'K: "Tudo" traz a proposta antiga', await texto(page, '[data-teste="ind-conversao"]'));
+  });
+
+  // L — no celular os quadros ficam um embaixo do outro, sem passar da borda
+  if (SO.includes('L')) await cena('L', USUARIO_ADMIN, { largura: 390, altura: 800 }, async ({ page }) => {
+    await page.goto(BASE + '#/crm/relatorio', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
+    await page.waitForSelector('[data-teste="ind-espera"]', { timeout: 30000 }); await espera(1500);
+    const fora = await page.evaluate(() => [...document.querySelectorAll('.acn-crm-ind .sec-card, .acn-crm-ind table')].filter((e) => { const r = e.getBoundingClientRect(); return r.right > window.innerWidth + 1; }).length);
+    await page.evaluate(() => document.querySelector('[data-teste="ind-conversao"]').scrollIntoView()); await espera(500);
+    await page.screenshot({ path: path.join(FOTOS, 'onda7-L.png') });
+    confere(fora === 0, 'L: nada passa da borda', fora);
   });
 
   console.log(`Onda 7 (tela): ${ok} certas, ${falhas} falhas`);
