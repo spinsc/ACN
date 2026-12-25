@@ -542,7 +542,7 @@ export function AnaliseStatusPanel({ origemId, currentUser, onSolicitarNova }: {
             <section key={sol.id} className="acn-vn-cartao acn-van-sol">
               <header><small>Solicitado por {sol.criado_por} · {fmtDT(sol.criado_em)}</small></header>
               {(sol.analise_setores || []).map(s => (
-                <LinhaDoSetor key={s.id} s={s}>
+                <LinhaDoSetor key={s.id} s={s} feito>
                   <ParecerEditavel setor={s} solicitacao={sol} currentUser={currentUser} onSaved={() => load(true)}>
                     {s.notas ? <p className="acn-van-parecer">{s.notas}</p> : <p className="acn-van-sem">Este setor concluiu sem escrever observação.</p>}
                   </ParecerEditavel>
@@ -576,8 +576,8 @@ export function AnaliseStatusPanel({ origemId, currentUser, onSolicitarNova }: {
 }
 
 /** Um setor dentro da solicitação: a situação, quem analisou e quando, e embaixo o parecer (ou a caixa para escrevê-lo). */
-function LinhaDoSetor({ s, children }: { s: SetorDaAnalise; children: React.ReactNode }) {
-  const feito = s.status === 'analisado', a = autoriaDoParecer(s);
+function LinhaDoSetor({ s, feito = s.status === 'analisado', children }: { s: SetorDaAnalise; /** na solicitação finalizada todo setor concluiu, mesmo o antigo gravado com outro nome de situação */ feito?: boolean; children: React.ReactNode }) {
+  const a = autoriaDoParecer(s);
   return (
     <div className="acn-van-setor">
       <div className="acn-van-setor-cab">
@@ -750,15 +750,14 @@ export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { s
                 const anx = (solId && anexos[solId]) || [];
                 const abre = !!(onAbrirOrigem && sol?.origem_id);
                 const abrirProcesso = (e: React.MouseEvent) => { e.stopPropagation(); if (sol?.origem_id) onAbrirOrigem?.(sol.origem, sol.origem_id); };
-                const nome = <>{sol?.origem_numero && <span className="acn-van-numero">{sol.origem_numero}</span>}{sol?.origem_titulo || '—'}</>;
+                const nome = <><SeloVn icone={isLicit ? mdiGavel : mdiHandshakeOutline}>{isLicit ? 'Licitação' : 'CRM'}</SeloVn>{sol?.origem_numero && <span className="acn-van-numero">{sol.origem_numero}</span>}{sol?.origem_titulo || '—'}</>;
                 const disputa = setor === 'Telecom' && sol ? disputas[sol.origem_id] : undefined;
                 const enviando = uploadando === solId;
 
                 return (
                   <div key={item.id} className="acn-van-item">
                     <div className="acn-van-item-cab" onClick={() => setExpandido(isExp ? null : item.id)}>
-                      <SeloVn icone={isLicit ? mdiGavel : mdiHandshakeOutline}>{isLicit ? 'Licitação' : 'CRM'}</SeloVn>
-                      {/* o título abre o processo de origem */}
+                      {/* a etiqueta e o título abrem o processo de origem */}
                       {abre ? <button type="button" className="acn-van-titulo" title="Abrir o processo" onClick={abrirProcesso}>{nome}</button> : <b className="acn-van-titulo">{nome}</b>}
                       <div className="acn-van-item-dir">
                         {disputa && <span title="Data de disputa do processo"><Icone path={mdiCalendarClockOutline} size={15} />Disputa {disputa.texto}</span>}
@@ -775,7 +774,7 @@ export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { s
                           <h3>Arquivos (comuns a todos os setores)</h3>
                           <GrupoDeArquivos zip="Arquivos da analise">
                             <div className="acn-van-arqs">
-                              {anx.length === 0 && <span className={'acn-ajuda' + (erroAnexos ? ' acn-txt-erro' : '')}>{erroAnexos ? 'Não foi possível ler os arquivos.' : 'Nenhum arquivo ainda.'}</span>}
+                              {(erroAnexos || anx.length === 0) && <span className={'acn-ajuda' + (erroAnexos ? ' acn-txt-erro' : '')}>{erroAnexos ? 'Não foi possível ler os arquivos.' : 'Nenhum arquivo ainda.'}</span>}
                               {anx.map(a => (
                                 <LinkDeArquivo nome={a.nome} key={a.id} valor={a.url} className="acn-van-arq">
                                   <Icone path={mdiFileDocumentOutline} size={15} />{a.nome}{a.criado_por && <small> · {a.criado_por}</small>}

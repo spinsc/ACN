@@ -15,7 +15,7 @@ function banco({ falha, falhaGravar, vazio, equipe = true, usuario = EU } = {}) 
   ];
   const setores = vazio ? [] : [
     ...TODOS.map((s, i) => setor(10 + i, 1, s)), ...TODOS.map((s, i) => setor(20 + i, 2, s)), setor(30, 1, 'Engenharia', feito(EU.nome, 'Dá para usar o suporte de linha.\nConferir a altura do teto.', { notas_editado_em: emMin(-60), notas_editado_por: EU.nome })),
-    setor(31, 3, 'Chicotes', feito('Rui Exemplo', 'Chicote de linha atende.')), setor(32, 3, 'Orcamento', feito('Otávio Exemplo', null)), setor(33, 4, 'Comercial', feito('Rui Exemplo', 'ok')), setor(34, 4, 'Prazo', { status: 'cancelado' }),
+    setor(31, 3, 'Chicotes', feito('Rui Exemplo', 'Chicote de linha atende.')), setor(32, 3, 'Orcamento', feito('Otávio Exemplo', null, { status: 'concluido' })), setor(33, 4, 'Comercial', feito('Rui Exemplo', 'ok')), setor(34, 4, 'Prazo', { status: 'cancelado' }),
   ];
   const anexos = vazio ? [] : [{ id: uuid(40), solicitacao_id: uuid(1), nome: 'termo de referencia.pdf', url: 'privado:analise/x/termo.pdf', criado_por: 'Marina Exemplo', setor: 'Serralheria' }, { id: uuid(41), solicitacao_id: uuid(1), nome: 'foto do teto.jpg', url: 'privado:analise/x/foto.jpg', criado_por: 'Rui Exemplo', setor: 'Telecom' }];
   const c = (n, titulo, min, x) => ({ id: uuid(n), setor: 'sac', usuario_email: 'lia@exemplo.invalid', usuario_nome: 'Lia Exemplo', titulo, descricao: null, data_hora: emMin(min), concluido: false, concluido_em: null, participantes: [], anexos: null, ...x });

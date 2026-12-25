@@ -79,7 +79,7 @@ Duas variações importantes:
 
 A tela tem sete partes, nesta ordem:
 
-1. **Agenda do SAC.** Compromissos do setor. Filtros **Hoje, Semana, Mês, Todos**; **Meus** ou **Todos**; **Ver concluídos**. O botão **+ Nova** abre o *Novo Compromisso*: título, descrição (use **@Nome** para avisar alguém), data e hora e os participantes.
+1. **Agenda do SAC.** Compromissos do setor. Filtros **Hoje, Semana, Mês, Todos**; **Meus**, **Equipe** ou **De todos** (só para gerentes); **Ver concluídos**. O botão **Novo** abre o *Novo compromisso*: título, data e hora, descrição (use **@Nome** para avisar alguém), fotos ou vídeos e os participantes.
 2. **As quatro abas** (Ordens de Serviço, Chamados NFC, Garantia, Cadastros).
 3. **O título "SAC — Ordens de Serviço (N)"** com o número de OS que passam pelos filtros, o seletor **Lista | Kanban**, a hora da última leitura (**"Atualizado às 10:38"**), o botão **Atualizar** e o botão verde **Nova OS**. A lista se atualiza **sozinha a cada minuto** (e o **Atualizar** lê na hora, sem piscar a tela); se a leitura falhar, a tela **mantém a lista que já tinha** e avisa.
 4. **"Como a OS caminha".** Um botão que **começa fechado**; ao abrir, mostra três linhas com as etapas de cada caminho (Laboratório, Veículo presencial, Veículo remota). Serve de consulta: mostra por quais etapas a OS passa. Cada pessoa vê a legenda aberta ou fechada como deixou da última vez, neste computador.

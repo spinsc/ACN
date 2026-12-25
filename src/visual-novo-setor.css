@@ -8,8 +8,6 @@ html body .acn-vn.sec-card.acn-vag:not(#acn) { margin-bottom: 12px; border: 1px 
 html body .acn-vn > .sec-hdr.acn-vag-cab:not(#acn) { flex-wrap: wrap; gap: 8px 14px; padding: 8px 16px; border-bottom: 1px solid var(--acn-vn-linha) !important; background: var(--acn-vn-folha) !important; color: var(--acn-vn-tinta) !important; letter-spacing: 0; text-transform: none; cursor: pointer; }
 html body .acn-vn.sec-collapsed > .sec-hdr.acn-vag-cab:not(#acn), html body .acn-vn > .sec-hdr.acn-vag-cab:last-child:not(#acn) { border-bottom: 0 !important; }
 html body .acn-vn > .sec-hdr.acn-vag-cab::after { order: 2; margin-left: 0; font-size: 16px; opacity: 1; color: var(--acn-vn-apagado); }
-/* sem compromisso não há o que recolher */
-html body .acn-vn > .sec-hdr.acn-vag-cab:last-child::after { display: none; }
 .acn-vag-nome { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
 html body .acn-vn :is(.acn-vag-cab, .acn-van-quadro-cab) h2:not(#acn) { margin: 0 !important; font-size: 16px !important; font-weight: 700; color: var(--acn-vn-tinta) !important; }
 .acn-vag-filtros { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; cursor: default; }
@@ -98,6 +96,7 @@ html body .acn-vn .acn-van-titulo:not(#acn) { flex: 1 1 220px; min-width: 0; fon
 html body .acn-vn button.acn-van-titulo:not(#acn) { min-height: 32px; padding: 4px 0; border: 0; border-radius: 6px; background: none; color: var(--acn-vn-link); cursor: pointer; }
 html body .acn-vn button.acn-van-titulo:hover:not(#acn) { text-decoration: underline; }
 html body .acn-vn button.acn-van-titulo:focus-visible:not(#acn) { outline: none; box-shadow: var(--acn-focus); }
+.acn-van-titulo > .acn-vn-selo { margin-right: 10px; vertical-align: 1px; }
 .acn-van-numero { margin-right: 6px; color: var(--acn-vn-apagado); }
 .acn-van-item-dir { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-left: auto; font-size: 13px; }
 .acn-van-item-dir > span { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: var(--acn-vn-texto); }

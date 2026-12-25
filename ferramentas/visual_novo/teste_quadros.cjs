@@ -101,8 +101,8 @@ async function quadro() {
     confere('sem ordenar nem disputa fora do Telecom', !await ver(p, '#analise-ordem') && !/Disputa/.test(itens.join()));
     await clicar(p, '.acn-van-quadro-cab h2'); confere('recolhe e mantém a contagem', !await ver(p, '.acn-van-item') && /2 pendentes/.test(await texto(p, '.acn-van-quadro-cab'))); await clicar(p, '.acn-van-quadro-cab button'); confere('a seta abre', await ver(p, '.acn-van-item'));
     const i = itens.findIndex(x => /^CRM/.test(x)), I = `.acn-van-item:nth-child(${i + 1}) `;
-    await clicar(p, I + 'button.acn-van-titulo'); await clicar(p, I + '.acn-van-item-dir button', 'Abrir'); const ab = await p.evaluate(() => window.__abriu);
-    confere('título e Abrir levam ao processo', ab.length === 2 && ab.every(x => x.origem === 'crm' && x.origemId === CARD) && !await ver(p, '.acn-van-item-corpo'), ab);
+    await clicar(p, I + 'button.acn-van-titulo'); await clicar(p, I + '.acn-van-titulo .acn-vn-selo'); await clicar(p, I + '.acn-van-item-dir button', 'Abrir'); const ab = await p.evaluate(() => window.__abriu);
+    confere('etiqueta, título e Abrir levam ao processo', ab.length === 3 && ab.every(x => x.origem === 'crm' && x.origemId === CARD) && !await ver(p, '.acn-van-item-corpo'), ab);
     await clicar(p, I + '.acn-van-item-cab'); confere('clicar no item abre', await ver(p, '.acn-van-item-corpo')); await clicar(p, I + 'button', 'Recolher a análise'); confere('a seta fecha', !await ver(p, '.acn-van-item-corpo')); await clicar(p, I + 'button', 'Fazer a análise'); await foto(p, 'quadro-aberto');
     const corpo = await texto(p, '.acn-van-item-corpo'); confere('arquivos com quem anexou e Baixar todos', /termo de referencia\.pdf · Marina Exemplo/.test(corpo) && /Baixar todos \(2\)/.test(corpo), corpo);
     const arq = path.join(os.tmpdir(), 'croqui çom acento.txt'); fs.writeFileSync(arq, 'x'); await (await p.$('.acn-van-anexar input')).uploadFile(arq); await espera(1500);
@@ -131,7 +131,7 @@ async function card() {
     await espera(1200); await abrirAnalise(p); await foto(p, 'painel'); const P = '.acn-van-painel ', x = await texto(p, P.trim());
     confere('painel: em andamento, com quem pediu e o progresso', /Solicitação em andamento por Marina Exemplo/.test(x) && /1\/6 setores/.test(x), x);
     confere('painel: situação, autor, editada e parecer do setor', /Téc\. Engenharia Analisado por .* · editada/.test(x) && /Dá para usar o suporte de linha/.test(x) && /Serralheria Pendente/.test(x), x);
-    confere('painel: finalizadas abertas, com "sem escrever observação"', /1 análise finalizada/.test(x) && /Chicote de linha atende/.test(x) && /concluiu sem escrever observação/.test(x), x);
+    confere('painel: finalizadas abertas, com "sem escrever observação"', /1 análise finalizada/.test(x) && /Chicote de linha atende/.test(x) && /concluiu sem escrever observação/.test(x) && /Orçamento Analisado por Otávio Exemplo/.test(x), x);
     confere('painel: canceladas fechadas', /1 solicitação cancelada/.test(x) && !/o edital foi suspenso/.test(x)); await clicar(p, P + 'details:not([open]) summary'); confere('canceladas: quem, motivo e setores', /cancelada por Lia Exemplo/.test(await texto(p, P.trim())) && /Motivo: o edital foi suspenso/.test(await texto(p, P.trim())) && /Comercial\/ADM: analisado/.test(await texto(p, '.acn-van-selos')) && /Prazo \(Engenharia\): cancelado/.test(await texto(p, '.acn-van-selos')));
     // só o autor edita
     confere('editar parecer: só o autor', (await textos(p, P + 'button')).filter(y => /parecer|Adicionar observação/.test(y)).join() === 'Editar parecer', await textos(p, P + 'button'));

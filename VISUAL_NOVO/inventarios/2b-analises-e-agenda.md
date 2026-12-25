@@ -50,7 +50,7 @@ Feito sobre `origin/main` ab019a0b. Linhas da versão no ar.
 | Cada setor: situação, quem, quando, marca de editada | `AnaliseWidget.tsx:529` | `s.status==='analisado'` | AnaliseWidget.tsx:516 |
 | Parecer do setor concluído, editável pelo autor | `AnaliseWidget.tsx:543` | `s.status==='analisado'`; `s.notas` | AnaliseWidget.tsx:518 |
 | Observações e Análise Finalizada (pergunta antes) | `AnaliseWidget.tsx:550` | `s.status !== 'analisado'`; `disabled={finalizando === s.id}` | AnaliseWidget.tsx:528 |
-| Finalizadas, abertas: quem pediu, setores, parecer ou "concluiu sem escrever observação" | `AnaliseWidget.tsx:573` | `finalizadas.length > 0` | AnaliseWidget.tsx:547 |
+| Finalizadas, abertas (todo setor como concluído, qualquer que seja o status gravado): quem pediu, setores, parecer ou "concluiu sem escrever observação" | `AnaliseWidget.tsx:573` | `finalizadas.length > 0` | AnaliseWidget.tsx:547 |
 | Canceladas, fechadas: quem pediu, quem cancelou, quando, motivo e a situação de cada setor | `AnaliseWidget.tsx:608` | `canceladas.length > 0` | AnaliseWidget.tsx:558 |
 | Vazio | `AnaliseWidget.tsx:632` | nenhuma das três listas | AnaliseWidget.tsx:573 |
 
@@ -63,21 +63,21 @@ Feito sobre `origin/main` ab019a0b. Linhas da versão no ar.
 | Carregando; vazio com o nome do setor | `AnaliseWidget.tsx:780` | `loading`; `analises.length === 0` | AnaliseWidget.tsx:732 |
 | Tempo real e releitura a cada 3 minutos com a aba à vista | `AnaliseWidget.tsx:700` | sempre | AnaliseWidget.tsx:661 |
 | Ordenar por data de disputa, lembrado no computador | `AnaliseWidget.tsx:789` | `setor === 'Telecom' && analises.length > 1` | AnaliseWidget.tsx:737 |
-| Data de disputa do processo | `AnaliseWidget.tsx:830` | `setor === 'Telecom' && disputas[sol?.origem_id]` | AnaliseWidget.tsx:764 |
-| Origem (Licitação ou CRM), número e título; clicar abre o processo | `AnaliseWidget.tsx:812` | abre: `onAbrirOrigem && sol?.origem_id` | AnaliseWidget.tsx:752 |
-| Dia do pedido | `AnaliseWidget.tsx:833` | `sol?.criado_em` | AnaliseWidget.tsx:765 |
-| Botão Abrir | `AnaliseWidget.tsx:836` | `abre` | AnaliseWidget.tsx:766 |
-| Clicar no item, ou na seta, abre e fecha o conteúdo | `AnaliseWidget.tsx:811` | sempre | AnaliseWidget.tsx:767 |
-| Arquivos comuns: abrir, baixar, baixar todos, quem anexou; "Nenhum arquivo ainda" | `AnaliseWidget.tsx:848` | `isExp` | AnaliseWidget.tsx:776 |
-| Adicionar arquivo (vários; também soltando); avisa os que falharam | `AnaliseWidget.tsx:861` | `disabled={uploadando===solId}` | AnaliseWidget.tsx:787 |
-| Notas da análise | `AnaliseWidget.tsx:871` | `isExp` | AnaliseWidget.tsx:798 |
-| Marcar como Analisado (sem pergunta) | `AnaliseWidget.tsx:879` | `disabled={aprovando===item.id}` | AnaliseWidget.tsx:802 |
+| Data de disputa do processo | `AnaliseWidget.tsx:830` | `setor === 'Telecom' && disputas[sol?.origem_id]` | AnaliseWidget.tsx:763 |
+| Etiqueta de origem (Licitação ou CRM), número e título; clicar em qualquer um abre o processo | `AnaliseWidget.tsx:812` | abre: `onAbrirOrigem && sol?.origem_id` | AnaliseWidget.tsx:752 |
+| Dia do pedido | `AnaliseWidget.tsx:833` | `sol?.criado_em` | AnaliseWidget.tsx:764 |
+| Botão Abrir | `AnaliseWidget.tsx:836` | `abre` | AnaliseWidget.tsx:765 |
+| Clicar no item, ou na seta, abre e fecha o conteúdo | `AnaliseWidget.tsx:811` | sempre | AnaliseWidget.tsx:766 |
+| Arquivos comuns: abrir, baixar, baixar todos, quem anexou; "Nenhum arquivo ainda" | `AnaliseWidget.tsx:848` | `isExp` | AnaliseWidget.tsx:775 |
+| Adicionar arquivo (vários; também soltando); avisa os que falharam | `AnaliseWidget.tsx:861` | `disabled={uploadando===solId}` | AnaliseWidget.tsx:786 |
+| Notas da análise | `AnaliseWidget.tsx:871` | `isExp` | AnaliseWidget.tsx:797 |
+| Marcar como Analisado (sem pergunta) | `AnaliseWidget.tsx:879` | `disabled={aprovando===item.id}` | AnaliseWidget.tsx:801 |
 
 ## Agenda do setor (Comercial › Agenda, Engenharia, SAC, Licitações)
 
 | função | arquivo:linha | condição | destino novo |
 |---|---|---|---|
-| Clicar no cabeçalho recolhe e abre (ouvinte geral da casca); clicar entre os filtros não recolhe | `AgendaWidget.tsx:336` | sempre |  |
+| Clicar no cabeçalho recolhe e abre (ouvinte geral da casca); clicar num botão ou filtro não recolhe | `AgendaWidget.tsx:336` | sempre | AgendaWidget.tsx:281 |
 | Quantos alertas (até 24 h); senão, quantos compromissos | `AgendaWidget.tsx:331` | `alertas.length > 0`; `compromissos.length > 0 && alertas.length === 0` | AgendaWidget.tsx:284 |
 | Sem compromisso vira só a barra, com "Nada agendado" (SAC e Licitações) | `AgendaWidget.tsx:318` | `compactoSeVazio && !loading && !erroLeitura && !adicionando && compromissos.length === 0` | AgendaWidget.tsx:276 |
 | Filtro Hoje, Semana, Mês, Todos (abre em Semana) | `AgendaWidget.tsx:344` | sempre | AgendaWidget.tsx:289 |
@@ -90,7 +90,7 @@ Feito sobre `origin/main` ab019a0b. Linhas da versão no ar.
 | Avisos de arquivo que não subiu, gravação recusada e participante não avisado | `AgendaWidget.tsx:102` | `envio.erro`; `error`; `falhas.length` | AgendaWidget.tsx:103 |
 | Leitura recusada, com Tentar de novo; a lista que estava fica | `AgendaWidget.tsx:392` | `erroLeitura && !loading` | AgendaWidget.tsx:314 |
 | Carregando; vazio | `AgendaWidget.tsx:397` | `loading`; `compromissos.length === 0 && !erroLeitura` | AgendaWidget.tsx:318 |
-| Lista rola por dentro (até 50) | `AgendaWidget.tsx:413` | sempre |  |
+| Lista rola por dentro (até 50) | `AgendaWidget.tsx:413` | sempre | AgendaWidget.tsx:321 |
 | Relê a cada 30 s com a aba à vista | `AgendaWidget.tsx:286` | sempre | AgendaWidget.tsx:250 |
 | Cartão: em 15 min, em 24 h, expirado, com a cor de cada um | `AgendaWidget.tsx:176` | `alertLevel(minutos)` | AgendaWidget.tsx:51 |
 | Cartão: título (riscado se concluído), descrição, anexos, data e hora, criado por (ou "você"), participantes | `AgendaWidget.tsx:181` | cada um se existir | AgendaWidget.tsx:153 |
@@ -115,3 +115,4 @@ Feito sobre `origin/main` ab019a0b. Linhas da versão no ar.
 ## Testes
 
 - `teste_agenda_anexos.cjs`: antes 36 de 36, depois 36 de 36 (só os seletores).
+- `teste_quadros.cjs` (novo): agenda, quadro, card, permissão, leitura e gravação recusadas e layout em sete tamanhos, claro e escuro.
