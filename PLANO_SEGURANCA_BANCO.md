@@ -23,7 +23,7 @@ O que se aprendeu, e vale para qualquer onda:
 |---|---|---|---|
 | **6a** | Configurações do sistema e do portal com a mesma regra do painel do Admin; tabelas que nenhuma tela usa | não | **aplicada em 25/12/2026** |
 | **6b** | Apagar só o Admin, onde nenhuma tela apaga; histórico só recebe linha nova; troca do número da OP pelo crachá | não | **aplicada em 25/12/2026**, em duas partes (6b1 e 6b2) |
-| **6c** | Cadastros, estrutura de instalação e apontamentos: todos leem, a aba dona grava (modelo da onda 4b) | não | proposta |
+| **6c** | Cadastros, estrutura de instalação e apontamentos: todos leem, a aba dona grava (modelo da onda 4b) | não | **preparada em 25/12/2026**; falta rodar o ensaio e o OK dele para aplicar |
 | **6d** | Dado de um setor só (NFC, tarefas do Financeiro, propostas, vendas, vouchers, histórico do CRM, documentos das licitações): ler e gravar pela aba | não | proposta |
 | **6e** | Formação de preços por pessoa e setor: regra decidida pelo Matheus em 07/12/2026, preparada no ramo local `formacao-por-setor`, a refazer sobre a `main` | sim | proposta |
 
@@ -47,6 +47,11 @@ Em 25/12/2026, em janela:
   - **Custo:** igual com e sem as ondas. A única linha acima do limite no ensaio de custo é a lista de OPs com todas as colunas (limite 120 ms; 170 antes, 134 no ensaio, 145 depois), que já passava antes: lê também as OPs faturadas e cresce com o tempo. Não é das ondas; fica anotada.
   - **Conferido ao vivo:** pelo caminho das telas, a conta de teste (que não é Admin) lê tudo o que lia, não vê as tabelas sem uso nem o PIN do portal, e o portal do cliente segue lendo as quatro chaves dele. CPU normal, nenhum tempo esgotado.
   - **Falta o uso real:** trocar o número de uma OP pela tela (Comercial ou gerente) e salvar uma configuração no Admin.
+- **25/12/2026, onda 6c PREPARADA, nada aplicado:** SQL em duas partes, os dois `_reverter` e um ensaio só para as duas (`supabase/sql/etapa17_onda6c1_*`, `etapa17_onda6c2_*` e `etapa17_ensaio_onda6c.sql`).
+  - **Quem grava foi conferido em três lugares:** no código (cada gravação e a aba que chega nela), nas funções e gatilhos do banco e nos registros de quem já gravou. Ninguém ativo que já gravou fica de fora.
+  - **O cadastro de itens ganha uma guarda por coluna:** os setores que hoje mudam controle de estoque, mínimo, ideal, categoria, endereço e serial continuam mudando só isso; o resto é do Admin, como a tela já faz.
+  - **Custo medido com a onda aplicada e desfeita:** igual ao de sempre.
+  - **Antes de aplicar:** publicar a correção da caixa "Serial" (`SerialDosItens.ts`), que sem permissão aparecia marcada sem estar.
 - **Regra que ficou:** tela nova com botão de excluir numa dessas tabelas precisa de política nova; sem ela o banco responde "ok, 0 linhas". Histórico só recebe linha nova.
 - **SQL de onda só vai ao repositório público depois de a onda estar aplicada.** O conector pede confirmação e ela vence em 10 minutos: mandar tudo num pedido só, com o Matheus por perto.
 
