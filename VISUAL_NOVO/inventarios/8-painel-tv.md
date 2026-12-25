@@ -33,6 +33,7 @@ O que a ferramenta não lista e também foi conferido: as três listas com a con
 | Emojis | os ícones do sistema |
 | Leitura recusada aparecia como "Nada nesta lista" | faixa vermelha dizendo que não leu, com a última leitura na tela |
 | Celular: linha cortada | linha em dois andares |
+| Etapa como no banco ("Em Producao"); "1 dias" | com o nome de tela ("Em produção"); "1 dia" |
 
 ## Consultas, gravações e permissões
 
