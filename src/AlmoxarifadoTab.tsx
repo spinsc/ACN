@@ -82,6 +82,7 @@ import type { PedidoQueFaltava } from './FreteSemPedido';
 import { FILTROS_DA_FILA, ORDENS_DA_FILA, ehFiltroDaFila, ehOrdemDaFila, ordenarFila, passaNoFiltro, situacaoDoPrazo, textoNaFila, seriaisRepetidos, estaRepetido, MOTIVOS_DE_ESPERA, textoDoMotivo, erroDoMotivo, camposDoMotivo, eventoDoMotivo, resumoDaFila, type SinaisDaOp } from './AlmoxFila';   // Onda 1, 14/12/2026
 import { aoEnterNoCampo } from './LeitorDeSerial';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
+import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
 import './almoxfila.css';
 import { useAbaNoEndereco } from './AbaNoEndereco';   // 14/12/2026: a tela em abas
 import Icone from './Icone';
@@ -100,6 +101,7 @@ const SolicitarServicoDeTerceiro = lazy(() => import('./TerceirosSolicitar').the
 import { PainelEstoque, PainelFabricacaoRecebimento, baixarKitDaOp, textoDaBaixa, faltaDeEstoqueNoKit, textoFaltaEstoque, reservaDeOutrasNoKit, textoReservaDeOutras, ModalContagem, podeGerirEstoque, saldosDoKit } from './Estoque';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { ItemE } from './EstruturaDominio';
+const EstoqueComparadoTela = telaSobDemanda(() => import('./EstoqueComparadoTela'), m => m.EstoqueComparadoTela);   // 25/12/2026: a mesma do Compras
 
 // `setor` (pedido do usuário em 22/10/2026): a mesma tela serve ao Telecom. OP de RÁDIO em envio é separada, serializada e embalada pelo Telecom, com o MESMO processo do
 // Almoxarifado, só que SEM ESTOQUE por enquanto (nada dá baixa, nada é reservado, sem painel de estoque nem reposição). Quem decide de quem é cada OP é `estaNaFilaDe` (as linhas vendidas e a venda composta, T2 e T3)
@@ -122,6 +124,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   // O painel de estoque só é montado na primeira visita à aba (menos leituras ao abrir a tela) e depois fica, para não perder a busca e o filtro
   const [viuEstoque, setViuEstoque] = useState(false);
   if (aba === 'estoque' && !viuEstoque) setViuEstoque(true);
+  const [verEstoque, setVerEstoque] = useFiltroNoEndereco({ tela: cap.telaNoEndereco, aba: 'estoque', chave: 'ver', padrao: 'saldos', validar: v => v === 'saldos' || v === 'comparado' });
   const [pedindoTerceiro, setPedindoTerceiro] = useState(false);   // janela "Solicitar serviço de terceiro" (só no Almoxarifado, T2 de Serviços de terceiros, 23/11/2026)
   // Onda 0 (11/12/2026), item 0.1: uma ação por vez. Um clique duplo em "CONFIRMAR KITING 100%" gravava duas vezes (duas linhas de histórico, dois recados, duas baixas), porque o botão
   // não desligava no 1º clique e a ação tem várias esperas antes de mudar a OP. A trava é por ação; `emCurso` só serve para desligar o botão e mudar o texto dele.
@@ -1787,6 +1790,12 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       {/* ── Aba Estoque: a lista dos itens que já têm saldo contado (Estoque.tsx) e a reposição ── */}
       {viuEstoque && (
       <div hidden={aba !== 'estoque'}>
+      {/* 25/12/2026: a mesma tela do Compras, com o que ainda vai chegar e se vai faltar */}
+      <div className="acn-fcad-barra">
+        <Chips rotulo="Ver o estoque" ativo={verEstoque} onChange={setVerEstoque} itens={[{ id: 'saldos', rotulo: 'Saldos e contagem' }, { id: 'comparado', rotulo: 'Comparado com o que vai chegar' }]} />
+      </div>
+      {verEstoque === 'comparado' && aba === 'estoque' && <TelaSobDemanda><EstoqueComparadoTela tela="almoxarifado" /></TelaSobDemanda>}
+      <div hidden={verEstoque !== 'saldos'}>
       <PainelEstoque currentUser={currentUser} />
 
       {/* SOLICITAÇÃO DE REPOSIÇÃO DE ESTOQUE — pede fabricação interna (OFI) ao
@@ -1821,6 +1830,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
             ))
           )}
         </div>
+      </div>
       </div>
       {modalReposicao && (
         <JanelaDeReposicao currentUser={currentUser}

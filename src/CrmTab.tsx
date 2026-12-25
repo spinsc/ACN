@@ -83,6 +83,8 @@ import { motivoDoGerente } from './MudancaDeVendaTela';
 import { depoisDaMudanca, motivoQueNaoTrocaOFluxo, registrarNoHistorico, type UnidadeMudada } from './MudancaDeVendaDados';
 import { CampoTelefone } from './CampoTelefone';
 import { OndeEstaCelula } from './OndeEstaAgora';
+import { SeloPrometida } from './DataPrometidaTela';
+import { cardsEmRisco, emRisco, textoDoCarroDaOp } from './DataPrometida';
 import { useRegistroNoEndereco, lerPorCodigo, consumirDicaDeAbertura, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 3 do plano de endereços): o card aberto tem endereço próprio
 import ResumoLoteOpl from './ResumoLoteOpl';
 import { podeFaturarAntes, liberarFaturamentoAntecipado } from './FaturamentoAntecipado';
@@ -502,6 +504,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // Serve para o card mostrar que a OP já existe e o menu não oferecer "Lançar
   // OP" como se ainda não houvesse — achado A4 do PLANO_UX_FLUXO_TRABALHO.md.
   const [oplsPorCard, setOplsPorCard]       = useState<Record<string, string[]>>({});
+  const [prazoEmRisco, setPrazoEmRisco]     = useState<Set<string>>(new Set());
   // O mesmo, com o que o selo do card precisa para dizer "onde está": id, status e desde
   // quando (id do card -> OPs). Chega depois do selo simples, porque o "desde quando" vem de
   // uma função do banco (Etapa 6.3 do PLANO_UX_FLUXO_TRABALHO.md, 29/09/2026).
@@ -625,7 +628,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     }
     // OPs já lançadas a partir de cada card (uma consulta só para a tela inteira)
     const { data: oplsDosCards, error: errOplsCards } = await supabase
-      .from('oples').select('id,opl,status_geral,tipo_projeto,fluxo_entrega,itens_vendidos,envio_partes,crm_oportunidade_id,frete_responsavel,veiculo_id,data_chegada_pcp,' + COLUNAS_MARCOS_OP).not('crm_oportunidade_id', 'is', null).order('opl');
+      .from('oples').select('id,opl,status_geral,tipo_projeto,fluxo_entrega,itens_vendidos,envio_partes,crm_oportunidade_id,frete_responsavel,veiculo_id,data_chegada_pcp,data_prometida,prometida_dias,data_prevista_entrega,data_chegada_veiculo,veiculo_chegou_em,' + COLUNAS_MARCOS_OP).not('crm_oportunidade_id', 'is', null).order('opl');
     if (errOplsCards) { recarregarMarkup(); if (!silent) setLoading(false); return; }   // mantém o selo de OP que já estava nos cards
     const opsDosCards = (oplsDosCards || []) as unknown as Opl[];   // o select tem as colunas de `COLUNAS_MARCOS_OP` somadas em texto: o tipo do banco não o lê
     const porCard: Record<string, string[]> = {};
@@ -634,6 +637,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       (porCard[k] = porCard[k] || []).push(o.opl);
     });
     setOplsPorCard(porCard);
+    setPrazoEmRisco(cardsEmRisco(opsDosCards, hojeISO()));
     lerCardsComOpOuOs().then(r => setCardsComOp(r.erro ? null : r.chaves));
     contarVendasEsperando();
     lerCancelamentos();
@@ -1655,7 +1659,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     setOplsLoading(true);
     const { data, error: errLista } = await supabase
       .from('oples')
-      .select('id,vendedor,vendedor_pessoa_id,responsavel_comercial_pessoa_id,criado_por,criado_por_nome,criado_por_nome_pessoa_id,pausa_comercial_em,pausa_comercial_motivo,pausa_comercial_por,saida_conjunta_id,saida_conjunta_pronta_em,opl,cliente_nome,modelo,chassi,placa,tipo_projeto,status_geral,data_entrada,data_prevista_entrega,faturamento_empresa,responsavel_comercial,crm_oportunidade_id,quantidade,cnpj_faturamento,razao_social_faturamento,centro_custo,observacoes_comercial,veiculo,fluxo_entrega,frete_responsavel,destino_cidade,destino_uf,destino_cep,prazo_garantia,obs_devolucao,pendencias_kit,veiculo_id,fat_antecipado_em,fat_antecipado_por,fat_antecipado_motivo,data_emissao_nf,data_chegada_pcp,' + COLUNAS_MARCOS_OP)
+      .select('id,vendedor,vendedor_pessoa_id,responsavel_comercial_pessoa_id,criado_por,criado_por_nome,criado_por_nome_pessoa_id,pausa_comercial_em,pausa_comercial_motivo,pausa_comercial_por,saida_conjunta_id,saida_conjunta_pronta_em,opl,cliente_nome,modelo,chassi,placa,tipo_projeto,status_geral,data_entrada,data_prevista_entrega,data_prometida,prometida_dias,data_chegada_veiculo,veiculo_chegou_em,faturamento_empresa,responsavel_comercial,crm_oportunidade_id,quantidade,cnpj_faturamento,razao_social_faturamento,centro_custo,observacoes_comercial,veiculo,fluxo_entrega,frete_responsavel,destino_cidade,destino_uf,destino_cep,prazo_garantia,obs_devolucao,pendencias_kit,veiculo_id,fat_antecipado_em,fat_antecipado_por,fat_antecipado_motivo,data_emissao_nf,data_chegada_pcp,' + COLUNAS_MARCOS_OP)
       .not('status_geral', 'in', '("Faturado","Cancelado")')
       .order('data_entrada', { ascending: false });
     // 7.62: a leitura que falhava virava "Nenhuma OP em aberto" — e sumia com a lista que já estava na tela
@@ -2712,6 +2716,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         {cancelamentos.lista.some(p => String(p.crm_oportunidade_id) === String(op.id)) && (
           <div className="acn-kmeta"><Selo familia="erro" title="O cancelamento das OPs espera a resposta de um gerente">OP a cancelar</Selo></div>
         )}
+        {prazoEmRisco.has(String(op.id)) && (
+          <div className="acn-kmeta"><Selo familia="erro" title="Alguma OP deste card passou da data prometida ao cliente, ou a previsão da fábrica passa dela">Prazo em risco</Selo></div>
+        )}
         {semOp && (
           <div className="acn-kmeta">
             <Selo familia="erro" title="Venda ganha sem OP: clique para lançar" onClick={e => { e.stopPropagation(); lancarOp(); }}>Sem OP</Selo>
@@ -3764,6 +3771,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                             <td className={'acn-lic-nowrap ' + (atrasada ? 'acn-txt-erro' : 'acn-fraco')}>
                               {o.data_prevista_entrega ? new Date(o.data_prevista_entrega+'T12:00').toLocaleDateString('pt-BR') : '—'}
                               {atrasada && ' ⚠️'}
+                              <div><SeloPrometida op={o} /></div>
+                              {textoDoCarroDaOp(o) && <div className="acn-ajuda">{textoDoCarroDaOp(o)}</div>}
                             </td>
                             <td className="acn-crm-opl-resp">
                               {o.responsavel_comercial||'—'}
@@ -3899,6 +3908,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                               <td colSpan={5} className="acn-ajuda">
                                 Ver unidades para detalhes individuais
                                 <SeloDaEstruturaDoLote sinais={irmaos.map((o) => sinaisEstrutura.get(String(o.id)))} />
+                                {irmaos.some((o) => emRisco(o, hojeISO())) && <Selo familia="erro" ponto={false}>{irmaos.filter((o) => emRisco(o, hojeISO())).length} com prazo em risco</Selo>}
                                 {maisParada && (
                                   <div className="acn-crm-opl-parada" title="A unidade deste lote que está há mais tempo na etapa em que se encontra">
                                     ⏱ a mais parada: {maisParada.fonte === 'marco' ? '≈ ' : ''}{textoDias(diasDesde(maisParada.data))}
@@ -4748,7 +4758,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       {oplDoCardAberta && (
         // acima do card aberto (zIndex 1100) — o modal da OP sozinho fica em 1000
         <div className="acn-crm-opl-sobre">
-          <OplDetalheModal opl={oplDoCardAberta} onClose={() => setOplDoCardAberta(null)} currentUser={currentUser} />
+          <OplDetalheModal opl={oplDoCardAberta} onClose={() => { setOplDoCardAberta(null); load(true); }} currentUser={currentUser} />
         </div>
       )}
       {modalAbrir && !abrirMinimized && (

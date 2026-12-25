@@ -5,6 +5,8 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Estoque comparado (25/12/2026): publicado, com o OK do Matheus** (commit `cfe8630c`; nada no banco). Falta o uso real. Compras › Estoque comparado e Almoxarifado › Estoque › Comparado. Decisões do Matheus: as duas telas; só pedido comprado conta como "vai chegar"; vermelho no mínimo ou abaixo; itens com controle e os sem controle com reserva ou compra. Testes: regras 24, 15 de 15 defeitos plantados, tela 19 de 19 com dado inventado, e uma leitura real só de olhar (24 itens, 2 vão faltar).
+
 **Nota de serviço vira conta a pagar (P5 das contas a pagar, 24/12/2026): NO AR.** Tela publicada em 24/12 (`c9e6f2b8`, Deploy e Verificação verdes, conferida no site) e **banco aplicado em 25/12** (o Matheus rodou pelo terminal). Decisões dele: a conta nasce sozinha ao guardar a nota, pelo valor líquido e com o retido escrito; prestador já pago por outro caminho segura a nota na visão "Notas de serviço" para ele ligar. Conferido depois: regra de acesso, nenhuma função aberta à chave pública, leitura de Admin com os 263 títulos em 0,17 s, custo das telas igual ao de antes. Testes: ensaio do banco 26 de 26 (desfeito), regras 996, tela 31 de 31 e 232 de 232, 13 de 13 defeitos plantados. **Ninguém usou com nota real** (não há nenhuma guardada). **Não ensaiado:** o roteiro de desfazer e o estorno de um título de nota de serviço.
 
 **Comercial, Onda 3, mudar e desistir (25/12/2026): publicada com o OK do Matheus pelo push que leva este commit** (`40246f89`, `7b7661ec`; conferir com `gh run list`). Depois do kit o vendedor pede a mudança (o gerente muda com motivo); mudança de venda avisa quem está com a OP; frete em cotação acompanha o endereço; perder ou desistir de card com OP viva vira pedido de cancelamento ao gerente; a pausa avisa o Compras. **O banco já está aplicado.** Ensaio no banco 18 de 18 (tudo desfeito); 1.003 testes de regra, 87 de 87 defeitos plantados, tela 32 de 32 na cena nova e as vizinhas certas, tudo com dado inventado e gravação bloqueada; revisão independente achou 12 falhas, corrigidas. **Ninguém usou com dado real.**
@@ -104,7 +106,9 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-**Comercial: Onda 4 (data prometida ao cliente), pedida pelo Matheus em 25/12.** Começa pela entrevista (regra 9 do `CLAUDE.md`; decisão D4 já tomada, D6 aberta); nada é construído antes das respostas. Ondas 5 a 8 só com pedido.
+**Estoque comparado:** no uso real, confirmar as duas suposições (fabricação em aberto ou pronta conta como "vai chegar"; sem mínimo só é vermelho se não cobrir as reservas). **Achado à parte:** as telas de estoque antigas leem sem blocos e cortam em 1.000 linhas (vale a partir da contagem de janeiro); ainda NÃO corrigido (`lerItensControlados`, `varrerMinimos` e `lerReservadoPorItem`, em `Estoque.tsx`): decidir com o Matheus antes da contagem.
+
+**Comercial, Onda 4 (data prometida ao cliente): SQL aplicado e tela publicada em 25/12** (ensaio 22 de 22; custo igual antes e depois). Falta o uso real e o Matheus confirmar os quatro pontos do "Onda 4, como ficou" no `PLANO_COMERCIAL.md`. Decisões D25 a D28 na seção 7. Ondas 5 a 8 só com pedido.
 
 **Antes de tudo, visual:** esperar o retorno do Matheus olhando o site. Se apontar uma tela, mexer nela (estilos em `src/design.css`; cores por setor em `src/DashboardTab.tsx`, `COR_DA_TELA`) e atualizar o manual do setor no mesmo commit.
 0000. **Emissor: funções no ar (24/12), rotina sem agendar.** Falta o Matheus: conta no emissor, certificado no painel dele, segredos no Supabase (URLs terminando em `/v2`), ligar recebimento e ciência; depois agendar (`cron.schedule` comentado nos `_rotina.sql`). CT-e e NFS-e recebidas construídas e aplicadas no banco (seção 2).
@@ -119,6 +123,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 4. Alertas de banco / deploy
 
+- **Comercial, Onda 4 (25/12): `oples` ganhou `data_prometida` e `prometida_dias`, que o código publicado lê.** Desfazer: voltar o código primeiro e só então rodar `comercial_data_prometida_reverter.sql` (as colunas ficam).
 - **25/12, P5: `financeiro_titulos_nfse` APLICADA** (tabela `financeiro_notas_servico`, funções `financeiro_nfse_*` e remendos em quatro funções das contas a pagar; nenhum dado mexido). Foi aplicada por `supabase db query --remote -f` pelo Matheus (a janela do `apply_migration` venceu três vezes), então **não aparece na lista de migrações do Supabase**. Desfazer: `supabase/sql/financeiro_titulos_nfse_reverter.sql` (recusa se já houver título ou decisão).
 - **Banco (24/12, 19h25): onda 4e APLICADA** (`etapa17_onda4e_avisos_e_plataformas`): `plataformas_licitacao` só o Admin grava; `avisos_sistema` segue no banco a regra da tela (`podePublicarAviso`, `podeMexerNoAviso`: mudou um lado, mudar o outro). Conferida com 130 conferências, 0 falha. Desfazer: `supabase/sql/etapa17_onda4e_avisos_e_plataformas_reverter.sql`.
 - **Banco (25/12, Comercial Onda 3): migração `comercial_cancelamento` APLICADA antes do push** (três colunas nulas em `oples`, nove funções e o gatilho `oples_cancel_pendente_nao_fatura`; nenhuma OP mexida; corpos conferidos com o repositório). Desfazer: voltar o código e **só então** `supabase/sql/comercial_cancelamento_reverter.sql`.

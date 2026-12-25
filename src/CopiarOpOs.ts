@@ -92,6 +92,9 @@ export function payloadDaCopiaDaOp(origem: Livre, numero: string, usuario: Usuar
   const p: Livre = {};
   for (const c of CAMPOS_COPIADOS_DA_OP) if (origem?.[c] !== undefined) p[c] = clonar(origem[c]);
   if (crmId !== undefined) p.crm_oportunidade_id = crmId;
+  // a data prometida ao cliente vai junto quando ainda vale (em dias, ou de hoje em diante); a que já passou não é promessa nova: o banco decide como numa OP nova
+  if (origem?.prometida_dias != null) p.prometida_dias = origem.prometida_dias;
+  else if (origem?.data_prometida && String(origem.data_prometida).slice(0, 10) >= hojeISO()) p.data_prometida = String(origem.data_prometida).slice(0, 10);
   return {
     ...semItensSeForOCaso(p, copiarItens),
     opl: numero,

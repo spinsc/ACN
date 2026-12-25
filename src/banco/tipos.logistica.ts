@@ -1030,6 +1030,7 @@ export type Database = {
           data_nf: string | null
           data_pausa: string | null
           data_prevista_entrega: string | null
+          data_prometida: string | null
           data_qualidade: string | null
           data_recebimento_almox: string | null
           data_recebimento_engenharia: string | null
@@ -1141,6 +1142,7 @@ export type Database = {
           prazo_entrega_producao: string | null
           prazo_garantia: string | null
           prioridade_dia: number | null
+          prometida_dias: number | null
           proposta: string | null
           quantidade: number | null
           quantidade_ajustes_abertos: number | null
@@ -1330,6 +1332,7 @@ export type Database = {
           data_nf?: string | null
           data_pausa?: string | null
           data_prevista_entrega?: string | null
+          data_prometida?: string | null
           data_qualidade?: string | null
           data_recebimento_almox?: string | null
           data_recebimento_engenharia?: string | null
@@ -1441,6 +1444,7 @@ export type Database = {
           prazo_entrega_producao?: string | null
           prazo_garantia?: string | null
           prioridade_dia?: number | null
+          prometida_dias?: number | null
           proposta?: string | null
           quantidade?: number | null
           quantidade_ajustes_abertos?: number | null
@@ -1617,6 +1621,7 @@ export type Database = {
           data_nf?: string | null
           data_pausa?: string | null
           data_prevista_entrega?: string | null
+          data_prometida?: string | null
           data_qualidade?: string | null
           data_recebimento_almox?: string | null
           data_recebimento_engenharia?: string | null
@@ -1728,6 +1733,7 @@ export type Database = {
           prazo_entrega_producao?: string | null
           prazo_garantia?: string | null
           prioridade_dia?: number | null
+          prometida_dias?: number | null
           proposta?: string | null
           quantidade?: number | null
           quantidade_ajustes_abertos?: number | null
@@ -2791,7 +2797,21 @@ export type Database = {
       }
       op_retirada_combinar: { Args: { p: Json }; Returns: Json }
       op_retirada_registrar: { Args: { p: Json }; Returns: Json }
-      op_retomar: { Args: { p_ids: string[]; p_obs?: string }; Returns: number }
+      op_prometida_gravar: {
+        Args: {
+          p_data: string
+          p_data_vista?: string
+          p_dias: number
+          p_dias_vistos?: number
+          p_id: string
+          p_motivo: string
+        }
+        Returns: Json
+      }
+      op_retomar: {
+        Args: { p_ids: string[]; p_obs?: string; p_somar_prometida?: boolean }
+        Returns: number
+      }
       op_saidas_conjuntas_ler: {
         Args: { p_ids?: string[]; p_op?: string }
         Returns: Json
