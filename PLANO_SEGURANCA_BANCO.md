@@ -2,17 +2,56 @@
 
 Saiu do plano de UX e fluxo, encerrado em 24/12/2026. A história inteira (ondas 1 a 5b e 4e, o que cada uma fechou, os ensaios e como desfazer) está em [PLANO_UX_FLUXO_TRABALHO.md](PLANOS%20CONCLUIDOS/PLANO_UX_FLUXO_TRABALHO.md), seção "Etapa 17". As regras que valem para tabela, função e arquivo novos estão no `CLAUDE.md`, seção "Banco".
 
-**Onde estamos (24/12/2026):** ninguém lê nem grava sem entrar (os dois portais do cliente passam por quatro funções próprias); RH, comissões, dinheiro dos centros de custo, chat, menções, cards do CRM e das Licitações, frete, configurações, plataformas de licitação e avisos do sistema já têm regra própria. O que falta é o banco conferir, aba por aba, o que hoje só a tela confere.
+**Onde estamos:** ninguém lê nem grava sem entrar (os dois portais do cliente passam por quatro funções próprias); RH, comissões, dinheiro dos centros de custo, chat, menções, cards do CRM e das Licitações, frete, configurações do sistema, plataformas de licitação e avisos do sistema já têm regra própria; e apagar é só do Admin onde nenhuma tela apaga (6b). O que falta é o banco repetir, aba por aba, a regra que a tela já aplica.
 
-## O que falta
+**Este arquivo é público.** O mapa tabela por tabela (quem lê, quem grava, quantas pessoas, o que quebraria) fica só na pasta local `MODULO_FISCAL/seguranca_banco/MAPA.md`, com as ferramentas que o refazem. Não copiar lista nem contagem para cá.
 
-| # | O que | Depende de |
-|---|---|---|
-| 1 | Separar por aba o pedido de compra e os filhos dele (anexos, histórico, aprovações, faturamento) | decisão do Matheus: as pessoas ativas quase todas têm a Logística, que lê e grava o pedido no recebimento; a separação protegeria de poucos |
-| 2 | O resto do Comercial (`crm_historico`, `crm_vendas`, `crm_estagios_funil`, `licitacao_documentos`, `licitacao_pedidos`), `clientes`, `cotacoes_precos` e `cotacoes_propostas` | decisão setor a setor; quem lê fora da aba precisa de uma visão só com o básico |
-| 3 | As tabelas operacionais (OP, almoxarifado, produção, SAC, estrutura de instalação) | idem |
-| 4 | Conferir se a recuperação a qualquer momento (PITR) está ligada no Supabase (Database › Backups). A cópia diária de 7 dias está incluída no plano | o Matheus, no painel |
+## Fase 1: levantamento (feito em 25/12/2026, só leitura)
 
-**Antes de separar qualquer tabela:** contar quantas pessoas ativas têm as abas dela (se quase todas têm, a separação não protege ninguém), rodar `supabase/sql/ensaio_de_custo.sql` e o ensaio com o crachá de cada pessoa (modelo: `supabase/sql/etapa17_ensaio_onda4e.sql`), e `/saude-banco` depois.
+Cada tabela foi cruzada com o código, função por função (quem inclui, altera, apaga e lê, e por qual aba se chega ali), com as funções, gatilhos e visões do banco, com as funções de servidor e com os portais; e com as abas das pessoas ativas. Os comandos que o banco guardou nos últimos 29 dias serviram de prova do que as pessoas gravam de verdade.
+
+O que se aprendeu, e vale para qualquer onda:
+
+1. **Separar a leitura das tabelas operacionais não compensa** (OP, pedido de compra, frete, demandas, OS, clientes e as filhas delas): são lidas pela janela da OP, pelo dossiê, pelas menções e pela busca, que são de todos, ou por aba que todos têm. Confirma o que se viu no pedido de compra em 04/11.
+2. **O ganho está em gravar e, sobretudo, em apagar:** quase nenhuma tela apaga registro. Fechar isso protege muito, não muda tela nenhuma e se desfaz com um arquivo.
+3. **Função que atualiza várias tabelas com o direito de quem chama falha calada** quando uma delas fecha (o banco responde "ok, 0 linhas"). A troca do número da OP é o caso: antes de fechar o que ela toca, passa a rodar com o poder do dono, com a pessoa achada pelo crachá.
+4. **Responder a uma Menção grava no registro mesmo de quem não tem a aba** dele: ao fechar o Comercial, incluir continua de quem entrou; ler, alterar e apagar, não.
+
+## Ondas propostas (menor risco primeiro)
+
+| Onda | Assunto | Muda tela? | Situação |
+|---|---|---|---|
+| **6a** | Configurações do sistema e do portal com a mesma regra do painel do Admin; tabelas que nenhuma tela usa | não | **aplicada em 25/12/2026** |
+| **6b** | Apagar só o Admin, onde nenhuma tela apaga; histórico só recebe linha nova; troca do número da OP pelo crachá | não | **aplicada em 25/12/2026**, em duas partes (6b1 e 6b2) |
+| **6c** | Cadastros, estrutura de instalação e apontamentos: todos leem, a aba dona grava (modelo da onda 4b) | não | proposta |
+| **6d** | Dado de um setor só (NFC, tarefas do Financeiro, propostas, vendas, vouchers, histórico do CRM, documentos das licitações): ler e gravar pela aba | não | proposta |
+| **6e** | Formação de preços por pessoa e setor: regra decidida pelo Matheus em 07/12/2026, preparada no ramo local `formacao-por-setor`, a refazer sobre a `main` | sim | proposta |
+
+**Não entra:** separar a leitura das tabelas operacionais. OS do SAC, clientes, garantia e vistoria só com desenho próprio (visão com o básico, ou regra por pessoa), se o Matheus pedir.
+
+**A cada onda:** SQL, `_reverter` e ensaio com o crachá de cada pessoa ativa, tudo desfeito no fim (modelo: `supabase/sql/etapa17_ensaio_onda4e.sql`); `supabase/sql/ensaio_de_custo.sql`; OK do Matheus; aplicar fora do horário, por grupo e com trava curta; conferir ao vivo e `/saude-banco`.
+
+## Decisões do Matheus
+
+Em 25/12/2026, em janela:
+
+1. **Por onde começar: 6a e 6b juntas.** SQL e ensaio podem ser preparados; aplicar é outro OK. As férias coletivas (até 01/01/2027) são a melhor janela.
+2. **Apagar no banco: só o Admin.** O que as telas já deixam excluir continua como está.
+3. **Histórico do CRM e documentos das licitações: lê só quem tem a aba** (CRM, Licitações, Telecom). Responder a uma Menção continua valendo para todos.
+4. **Visão "só o básico" da OS do SAC e de clientes: não criar agora.** Nessas, só o apagar se fecha.
+
+## Andamento
+
+- **25/12/2026, ondas 6a e 6b APLICADAS (com o OK do Matheus, no feriado):** três migrações, `etapa17_onda6a_configuracoes_e_sem_uso`, `etapa17_onda6b1_apagar_e_historico` e `etapa17_onda6b2_apagar` (SQL, `_reverter` e ensaio com os mesmos nomes em `supabase/sql/`). Nenhuma tela mudou, nenhum dado foi mexido.
+  - **Ensaio antes (tudo desfeito):** 26 pessoas ativas, 3.971 conferências, 0 falhas, com a reversão devolvendo as regras de antes. Onde a tabela está vazia, o que vale é o texto da regra, conferido à parte.
+  - **Custo:** igual com e sem as ondas. A única linha acima do limite no ensaio de custo é a lista de OPs com todas as colunas (limite 120 ms; 170 antes, 134 no ensaio, 145 depois), que já passava antes: lê também as OPs faturadas e cresce com o tempo. Não é das ondas; fica anotada.
+  - **Conferido ao vivo:** pelo caminho das telas, a conta de teste (que não é Admin) lê tudo o que lia, não vê as tabelas sem uso nem o PIN do portal, e o portal do cliente segue lendo as quatro chaves dele. CPU normal, nenhum tempo esgotado.
+  - **Falta o uso real:** trocar o número de uma OP pela tela (Comercial ou gerente) e salvar uma configuração no Admin.
+- **Regra que ficou:** tela nova com botão de excluir numa dessas tabelas precisa de política nova; sem ela o banco responde "ok, 0 linhas". Histórico só recebe linha nova.
+- **SQL de onda só vai ao repositório público depois de a onda estar aplicada.** O conector pede confirmação e ela vence em 10 minutos: mandar tudo num pedido só, com o Matheus por perto.
+
+## Do Matheus
+
+- Conferir no painel do Supabase (Database › Backups) se a recuperação a qualquer momento (PITR) está ligada. A cópia diária de 7 dias está incluída no plano.
 
 O que tem plano próprio: arquivos antigos ainda públicos (`PLANO_BUCKET_PRIVADO.md`) e a caixa "Ver valores" (`PLANO_VER_VALORES_NO_BANCO.md`).
