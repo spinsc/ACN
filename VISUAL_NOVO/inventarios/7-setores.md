@@ -176,3 +176,5 @@ Feito sobre `origin/main` e9707d8a. Rascunho de `inventario.cjs`: conferir linha
 ## Consultas, gravações e permissões
 
 Nenhuma mudou: a revisão independente comparou linha a linha todas as funções que leem e gravam. Uma correção de comportamento: a busca, o filtro e as janelas não passam mais de um setor para outro ao trocar de tela.
+
+A trava acusa só `ehNumeroDeOp` (novo): diz se o campo guarda uma OP ou uma OS, para o link abrir só o que é OP. Não é consulta, gravação nem permissão.
