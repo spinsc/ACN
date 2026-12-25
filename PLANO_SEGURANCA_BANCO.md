@@ -2,7 +2,7 @@
 
 Saiu do plano de UX e fluxo, encerrado em 24/12/2026. A história inteira (ondas 1 a 5b e 4e, o que cada uma fechou, os ensaios e como desfazer) está em [PLANO_UX_FLUXO_TRABALHO.md](PLANOS%20CONCLUIDOS/PLANO_UX_FLUXO_TRABALHO.md), seção "Etapa 17". As regras que valem para tabela, função e arquivo novos estão no `CLAUDE.md`, seção "Banco".
 
-**Onde estamos:** ninguém lê nem grava sem entrar (os dois portais do cliente passam por quatro funções próprias); RH, comissões, dinheiro dos centros de custo, chat, menções, cards do CRM e das Licitações, frete, configurações do sistema, plataformas de licitação e avisos do sistema já têm regra própria; apagar é só do Admin onde nenhuma tela apaga (6b); e cadastros, estrutura de instalação e apontamentos só a aba dona grava (6c). O que falta é o banco repetir, aba por aba, a regra que a tela já aplica.
+**Onde estamos:** ninguém lê nem grava sem entrar (os dois portais do cliente passam por quatro funções próprias); RH, comissões, dinheiro dos centros de custo, chat, menções, cards do CRM e das Licitações, frete, configurações do sistema, plataformas de licitação e avisos do sistema já têm regra própria; apagar é só do Admin onde nenhuma tela apaga (6b); cadastros, estrutura de instalação e apontamentos só a aba dona grava (6c); e o dado de um setor só é lido e gravado só por quem tem a aba (6d). O que falta é a formação de preços (6e).
 
 **Este arquivo é público.** O mapa tabela por tabela (quem lê, quem grava, quantas pessoas, o que quebraria) fica só na pasta local `MODULO_FISCAL/seguranca_banco/MAPA.md`, com as ferramentas que o refazem. Não copiar lista nem contagem para cá.
 
@@ -24,7 +24,7 @@ O que se aprendeu, e vale para qualquer onda:
 | **6a** | Configurações do sistema e do portal com a mesma regra do painel do Admin; tabelas que nenhuma tela usa | não | **aplicada em 25/12/2026** |
 | **6b** | Apagar só o Admin, onde nenhuma tela apaga; histórico só recebe linha nova; troca do número da OP pelo crachá | não | **aplicada em 25/12/2026**, em duas partes (6b1 e 6b2) |
 | **6c** | Cadastros, estrutura de instalação e apontamentos: todos leem, a aba dona grava (modelo da onda 4b) | não | **aplicada em 25/12/2026**, em duas partes (6c1 e 6c2) |
-| **6d** | Dado de um setor só (NFC, tarefas do Financeiro, propostas, vendas, vouchers, histórico do CRM, documentos das licitações): ler e gravar pela aba | não | proposta |
+| **6d** | Dado de um setor só (NFC, tarefas do Financeiro, propostas, vendas, vouchers, histórico do CRM, documentos das licitações): ler e gravar pela aba | não | **aplicada em 25/12/2026** |
 | **6e** | Formação de preços por pessoa e setor: regra decidida pelo Matheus em 07/12/2026, preparada no ramo local `formacao-por-setor`, a refazer sobre a `main` | sim | proposta |
 
 **Não entra:** separar a leitura das tabelas operacionais. OS do SAC, clientes, garantia e vistoria só com desenho próprio (visão com o básico, ou regra por pessoa), se o Matheus pedir.
@@ -64,3 +64,13 @@ Em 25/12/2026, em janela:
 - Conferir no painel do Supabase (Database › Backups) se a recuperação a qualquer momento (PITR) está ligada. A cópia diária de 7 dias está incluída no plano.
 
 O que tem plano próprio: arquivos antigos ainda públicos (`PLANO_BUCKET_PRIVADO.md`) e a caixa "Ver valores" (`PLANO_VER_VALORES_NO_BANCO.md`).
+- **25/12/2026, onda 6d APLICADA (com o OK do Matheus, no feriado):** uma migração, `etapa17_onda6d_dado_de_um_setor` (SQL, `_reverter` e ensaio em `supabase/sql/`). Só regras de acesso; nenhum dado, coluna, função nem tela mudou.
+  - **Quem lê e quem grava foi conferido** no código (e refeito sobre a versão publicada no mesmo dia), nas funções, gatilhos e visões do banco e nos registros de quem já gravou. Nenhuma tela de outro setor lê o que se fechou.
+  - **Responder a uma Menção continua de todos:** quem entrou ainda inclui a observação no card e o andamento na licitação (a entrega do frete também anota ali), sem ler o resto.
+  - **O fechamento do mês dos centros de custo continua lido por todos**, de propósito: a tela que lesse vazio acharia que o mês está aberto. Fechar e reabrir seguem no gatilho dele.
+  - **"Últimas visualizadas" passou a ser de cada pessoa:** ninguém lê nem grava a lista de outra.
+  - **O gatilho que junta as duas linhas da mudança de etapa do card ficou como estava:** bastou dar o alterar a CRM e Telecom. Com o poder do dono, quem não tem a aba poderia escrever por ele.
+  - **Ensaio antes (tudo desfeito):** 26 pessoas ativas e mais 12 abas testadas sozinhas na conta de teste (pessoa de verdade tem muitas abas juntas, o que esconderia uma aba faltando), 2.608 conferências, nenhuma falha, reversão igual. A escrita do ensaio foi provada antes num Postgres local com dados inventados: 13 defeitos plantados, 13 pegos.
+  - **Custo:** igual ao de sempre.
+  - **Conferido ao vivo:** pessoa sem as abas não enxerga nada dessas tabelas e segue vendo as OPs, o Calendário e as visualizações dela; a conta de teste lê tudo o que lia; a chave pública não lê nada; o portal responde; CPU normal e nenhum tempo esgotado.
+  - **Falta o uso real:** Comercial e Licitações anotarem num card e numa licitação, o Financeiro mexer numa tarefa, e alguém sem a aba responder a uma Menção.
