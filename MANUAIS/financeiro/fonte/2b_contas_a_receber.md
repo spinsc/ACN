@@ -109,6 +109,8 @@ Antes do aceite, o vencimento é só uma **previsão** pela emissão da nota. Co
 
 > **Dica:** dia errado se muda (com o motivo) ou se desfaz; nada se apaga do histórico.
 
+> **Atenção:** com o mês fechado (Centros de custo › Fechamento do mês), a conta daquele mês não muda nem é cancelada, e não se registra recebimento nem estorno com data dentro dele. A conta que chega depois do fechamento tem o selo vermelho **Chegou com o mês fechado**.
+
 ## O prazo de cada cliente
 
 **Quando usar:** quando a nota não traz a data, ou quando o órgão público paga depois do aceite, seja o que for que a nota diga.

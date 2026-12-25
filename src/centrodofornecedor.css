@@ -1,0 +1,11 @@
+/* Centros de custo por fornecedor (25/12/2026). Grade de 4 colunas; em tela estreita cada coluna vira uma linha. */
+.acn-cdf-linha { display: grid; grid-template-columns: minmax(0, 2.2fr) auto minmax(0, 1.6fr) auto; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--acn-border, #e2e8f0); }
+.acn-cdf-quem { min-width: 0; overflow-wrap: anywhere; }
+.acn-cdf-passa { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.acn-cdf-centro { width: 100%; min-width: 0; box-sizing: border-box; }
+.acn-cdf-acao { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+.acn-cdf-linha > .acn-faixa { grid-column: 1 / -1; }
+@media (max-width: 760px) {
+  .acn-cdf-linha { grid-template-columns: minmax(0, 1fr); }
+  .acn-cdf-acao { justify-content: space-between; }
+}
