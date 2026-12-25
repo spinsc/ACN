@@ -10,31 +10,49 @@ import { OplMovimentadas, DemandaFooter } from './AcnTabShared';
 import AnaliseWidget from './AnaliseWidget';
 import { ColaboradorSelect } from './ColaboradorSelect';
 import { departamentosDoSetor } from './RhDepartamentos';
-import Linkify from './Linkify';
 import { centrosParaApontar, motivoBloqueio, labelHierarquico } from './CentroCustoShared';
 import { horasUteis } from './utils/horasUteis';
 import { abrirVinculo, TIPO_LABEL } from './VinculoPicker';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
 import { confirmar, pedirTexto } from './Feedback';
-import { hojeISO, diaISO, Faixa, Botao, Chips, Abas, Selo, type Familia } from './Interface';
+import { hojeISO, diaISO, Faixa, Botao, Chips, Abas, BotaoLink, MenuAcoes, Selo, type Familia } from './Interface';
 import Icone from './Icone';
+import { AbasVn, AcoesVn, BuscaVn, DadosVn, FaixaVn, LinhaVn, ParteVn, SeloVn, TelaVn, TituloVn, VisaoVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
+import { LinhasDaDemanda, LogsDaDemanda, TextosDaDemanda, descricaoLimpa, type DemandaDaTela } from './SetorDemandaPecas';
+import { useFiltroNoEndereco } from './FiltroNoEndereco';
+import { abrirOpPeloEndereco } from './OpNoEndereco';
+import { combinaBusca } from './SearchUtils';
+import './visual-novo-setores.css';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 6 do plano de endereços): a OFI aberta tem endereço próprio
 import { aoMudarEndereco, enderecoAtual } from './EnderecoDoNavegador';
 import { registroDaTelaNoEndereco } from './Rotas';
 import {
-  mdiFactory, mdiLinkVariant, mdiPlayOutline, mdiCheckCircleOutline, mdiPlay, mdiPause, mdiWrenchOutline, mdiMagnify, mdiPrinterOutline, mdiClockOutline, mdiChevronUp, mdiChevronDown, mdiMicroscope, mdiCartOutline, mdiCashMultiple, mdiCalendarOutline, mdiTagOutline, mdiPaperclip, mdiReceiptTextOutline, mdiAccountWrenchOutline, mdiLink,
+  mdiFactory, mdiLinkVariant, mdiPlayOutline, mdiCheckCircleOutline, mdiPlay, mdiPause, mdiWrenchOutline, mdiMagnify, mdiPrinterOutline, mdiClockOutline, mdiChevronUp, mdiChevronDown, mdiCashMultiple, mdiCalendarOutline, mdiTagOutline, mdiPaperclip, mdiAccountWrenchOutline, mdiLink,
 } from '@mdi/js';
 import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import type { Database as BancoDem } from './banco/tipos.demandas';
 
+// 25/12/2026 (etapa 7 do visual novo): tela inteira em Serralheria, Chicotes e Laboratório (TelaVn, Lista com a demanda ao lado ou Tabela); a mesma peça mora na Visão geral do Telecom. No Compras
+// (`layoutUnico`, etapa 10) a tabela e o relatório seguem como eram; só as janelas, que são as mesmas, já estão no visual novo.
 // 23/12/2026: etapas em que o trabalho do setor já não mexe na OS (cancelada, entregue ou no Fiscal)
 const OS_FORA_DA_EXECUCAO = '("Cancelada","Entregue","Aguardando Emissão NF","Faturada - Aguardando Entrega")';
 const OS_NAO_MEXIDA = 'a OS foi cancelada, entregue ou já está no Fiscal, e continua como está. Avise o SAC.';
 
+// a demanda do SAC guarda neste campo o número da OS, que não é uma OP
+const ehNumeroDeOp = (n: string | null | undefined) => /^[AD]?\d/i.test(n || '');
+const ehVisao = (v: string) => v === 'lista' || v === 'tabela';
+// a pessoa que prefere a Tabela a encontra de novo neste navegador
+const visaoLembrada = () => { try { return localStorage.getItem('acn_setor_visao') === 'tabela' ? 'tabela' : 'lista'; } catch { return 'lista'; } };
+const lembrarVisao = (v: string) => { try { localStorage.setItem('acn_setor_visao', v); } catch { /* sem armazenamento: abre na Lista */ } };
+
 type UmaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => (...args: A) => Promise<R | undefined>;
+/** a demanda na lista e no detalhe */
+type DemandaLida = DemandaDaTela & { id: string };
 type DemandaDoSetor = Partial<BancoDem['public']['Tables']['demandas_setoriais']['Row']>;
 type LogDaDemanda = { texto?: string; usuario?: string; hora?: string };
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, aberta pelo botão da Serralheria (importação preguiçosa que não divide o pacote: ver o comentário do AcnTabShared)
@@ -120,9 +138,9 @@ function OfiQueueSection({ setor, cor, currentUser, telaEndereco = '' }: { setor
                 <div className="acn-alm-solic-texto">
                   <strong>{ofi.numero_ofi}</strong> — {ofi.descricao} · {ofi.quantidade}
                   {ofi.vinculo_descricao && (
-                    <div className="acn-sub-info acn-set-link" onClick={() => abrirVinculo({ tipo: ofi.vinculo_tipo, id: ofi.vinculo_id, descricao: ofi.vinculo_descricao })}>
+                    <div><BotaoLink onClick={() => abrirVinculo({ tipo: ofi.vinculo_tipo, id: ofi.vinculo_id, descricao: ofi.vinculo_descricao })}>
                       <Icone path={mdiLinkVariant} size={12} /> {TIPO_LABEL[ofi.vinculo_tipo] || ofi.vinculo_tipo}: {ofi.vinculo_descricao}
-                    </div>
+                    </BotaoLink></div>
                   )}
                   {ofi.origem === 'almoxarifado' && (
                     <div className="acn-ajuda">origem: solicitação de reposição do Almoxarifado</div>
@@ -141,26 +159,15 @@ function OfiQueueSection({ setor, cor, currentUser, telaEndereco = '' }: { setor
         </div>
       )}
       {modalVerOfi && (
-        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget) setModalVerOfi(null);}}>
-          <div className="modal-box acn-modal-cadastro acn-set-ver" role="dialog" aria-label="Ordem de fabricação interna">
-            <div className="acn-modal-cab">
-              <span className="modal-title">{modalVerOfi.numero_ofi} — {modalVerOfi.setor_destino}</span>
-              {telaEndereco && <Botao variante="discreto" pequeno icone={mdiLink} aria-label="Copiar o link desta OFI" title="Copiar o link desta OFI para colar numa mensagem ou e-mail" onClick={() => copiarLinkDoRegistroComAviso(telaEndereco, 'ofi', modalVerOfi.id, 'da OFI')} />}
-            </div>
-            <div className="acn-modal-corpo">
-              <div>{modalVerOfi.descricao} · {modalVerOfi.quantidade}</div>
-              {modalVerOfi.vinculo_descricao && (
-                <div className="acn-sub-info">
-                  <Icone path={mdiLinkVariant} size={12} /> {TIPO_LABEL[modalVerOfi.vinculo_tipo] || modalVerOfi.vinculo_tipo}: {modalVerOfi.vinculo_descricao}
-                </div>
-              )}
-              <div>Status: <strong>{modalVerOfi.status}</strong></div>
-            </div>
-            <div className="acn-modal-rodape">
-              <Botao onClick={()=>setModalVerOfi(null)}>Fechar</Botao>
-            </div>
-          </div>
-        </div>
+        <JanelaVn titulo={modalVerOfi.numero_ofi} sub={modalVerOfi.setor_destino} nome="Ordem de fabricação interna" tamanho="pequena" onFechar={() => setModalVerOfi(null)}
+          selos={<Selo familia={modalVerOfi.status === 'Pendente' ? 'atencao' : modalVerOfi.status === 'Concluida' ? 'ok' : 'info'} ponto={false}>{modalVerOfi.status}</Selo>}
+          acoes={telaEndereco && <Botao variante="discreto" pequeno icone={mdiLink} aria-label="Copiar o link desta OFI" title="Copiar o link desta OFI para colar numa mensagem ou e-mail" onClick={() => copiarLinkDoRegistroComAviso(telaEndereco, 'ofi', modalVerOfi.id, 'da OFI')} />}
+          rodape={<Botao onClick={() => setModalVerOfi(null)}>Fechar</Botao>}>
+          <LinhaVn nome="O que fabricar">{modalVerOfi.descricao}</LinhaVn>
+          <LinhaVn nome="Quantidade">{modalVerOfi.quantidade}</LinhaVn>
+          <LinhaVn nome="Status">{modalVerOfi.status}</LinhaVn>
+          {modalVerOfi.vinculo_descricao && <LinhaVn nome={TIPO_LABEL[modalVerOfi.vinculo_tipo] || modalVerOfi.vinculo_tipo}>{modalVerOfi.vinculo_descricao}</LinhaVn>}
+        </JanelaVn>
       )}
     </>
   );
@@ -364,12 +371,26 @@ function RelatoriosSetor({ setor, cor, recolhido = false }: { setor: string; cor
 // com as duas abas de sempre.
 // 26/11/2026 (Fase 4 do plano de endereços): `telaEndereco` é o id da tela quando este componente É a tela inteira (Serralheria, Chicotes, Laboratório): aí as abas Demandas e
 // Relatórios ganham endereço. Dentro de outra tela (a aba do Telecom, por exemplo) ele não passa nada e as abas ficam só locais, como antes.
-export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico = false, slotRequisicoes = null, telaEndereco = '' }: { currentUser: UsuarioLogado; setor: string; cor?: string; layoutUnico?: boolean; slotRequisicoes?: React.ReactNode; telaEndereco?: string }) {
+type PropsDaTela = { currentUser: UsuarioLogado; setor: string; cor?: string; layoutUnico?: boolean; slotRequisicoes?: React.ReactNode; telaEndereco?: string };
+// Serralheria, Chicotes, Laboratório e Compras são o mesmo componente no mesmo lugar da casca: sem a chave, a busca, o filtro e a demanda aberta de um setor passavam para o outro
+export default function SetorDemandaTab(props: PropsDaTela) {
+  return <TelaDoSetor key={props.setor} {...props} />;
+}
+
+function TelaDoSetor({ currentUser, setor, cor, layoutUnico = false, slotRequisicoes = null, telaEndereco = '' }: PropsDaTela) {
   const [demandas, setDemandas]       = useState<Livre[]>([]);
   const [sacOrdensMap, setSacOrdensMap] = useState<Record<string, Livre>>({});
   const [loading, setLoading]         = useState(false);
   const [filtro, setFiltro]           = useState('Todos');
   const [mostrarConcluidas, setMostrarConcluidas] = useState(false);
+  // etapa 7 do visual novo (25/12/2026): Lista (com a demanda ao lado) ou Tabela. No Compras (`layoutUnico`, etapa 10) é sempre a Tabela, com os nomes de hoje.
+  const [verNoEndereco, setVerNoEndereco] = useFiltroNoEndereco({ tela: telaEndereco || (setor === 'Telecom' ? 'telecom' : '__sem_endereco__'), aba: telaEndereco ? 'demandas' : 'visao', chave: telaEndereco ? 'ver' : 'demandas', padrao: useRef(visaoLembrada()).current, validar: ehVisao });
+  const ver = layoutUnico ? 'tabela' : verNoEndereco;
+  const setVer = (v: string) => { lembrarVisao(v); setVerNoEndereco(v); };
+  const [escolhida, setEscolhida] = useState<string | null>(null);
+  const [busca, setBusca] = useState('');
+  const [filtroLido, setFiltroLido] = useState('Todos');
+  const rot = (novo: string, noCompras: string) => (layoutUnico ? noCompras : novo);
   const [abaAtiva, setAbaAtiva]       = useAbaNoEndereco({ tela: telaEndereco, inicial: () => (telaEndereco && registroDaTelaNoEndereco(enderecoAtual(), telaEndereco)?.tipo === 'ofi' ? 'demandas' : null) });
   // Fase 6 (26/11/2026): a OFI mora na fila da aba Demandas; com a tela já aberta (na aba Relatórios, por exemplo), um endereço de OFI troca para ela, que lê o endereço e abre a janela.
   useEffect(() => {
@@ -470,7 +491,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
     if (filtro !== 'Todos') q = q.eq('status', filtro);
     const { data: lista, error: erroLista } = await q;
     if (erroLista) { setErroLeitura(erroLista.message); if (!silent) setLoading(false); return; }   // 7.53: fica a lista que já estava na tela
-    setErroLeitura('');
+    setErroLeitura(''); setFiltroLido(filtro);
     setDemandas(lista || []);   // o valor da compra não é lido aqui: só ao abrir, concluir ou imprimir uma demanda (lerValorDaCompra)
 
     // Para Laboratório: buscar OS SAC vinculadas
@@ -844,8 +865,8 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   // ── Ações por linha ───────────────────────────────────────────────────────
   const abrirObs = (d: Livre) => { setModalObs(d); setObsTexto(''); };
   const botaoPausa = (d: Livre) => d.pausado
-    ? <Botao key="ret" pequeno icone={mdiPlay} onClick={()=>retomar(d)}>RETOMAR</Botao>
-    : <Botao key="pau" pequeno icone={mdiPause} onClick={()=>pausar(d)}>PAUSAR</Botao>;
+    ? <Botao key="ret" pequeno icone={mdiPlay} onClick={()=>retomar(d)}>{rot('Retomar', 'RETOMAR')}</Botao>
+    : <Botao key="pau" pequeno icone={mdiPause} onClick={()=>pausar(d)}>{rot('Pausar', 'PAUSAR')}</Botao>;
   const renderAcoes = (d: Livre) => {
     const isAjuste = d.descricao?.startsWith('[AJUSTE]');
     const os = sacOs(d);
@@ -853,51 +874,53 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
     // SAC diagnóstico
     if (d.sac_os_id && d.sac_fase === 'diagnostico') {
       if (d.status === 'Pendente')
-        return [<Botao key="ini" variante="primario" pequeno onClick={()=>abrirIniciar(d)}>INICIAR DIAGNÓSTICO</Botao>];
+        return [<Botao key="ini" variante="primario" pequeno onClick={()=>abrirIniciar(d)}>{rot('Iniciar diagnóstico', 'INICIAR DIAGNÓSTICO')}</Botao>];
       if (d.status === 'Em Andamento')
         return [
-          <Botao key="obs" pequeno onClick={()=>abrirObs(d)}>OBS</Botao>,
-          <Botao key="orc" variante="primario" pequeno onClick={()=>{setModalFinalizarOrc(d);setFinalizarOrcForm({observacoes:d.observacoes_execucao||'',valor:'',condicoes:''});}}>FINALIZAR ORÇAMENTO</Botao>,
+          <Botao key="obs" pequeno onClick={()=>abrirObs(d)}>{rot('Observação', 'OBS')}</Botao>,
+          <Botao key="orc" variante="primario" pequeno onClick={()=>{setModalFinalizarOrc(d);setFinalizarOrcForm({observacoes:d.observacoes_execucao||'',valor:'',condicoes:''});}}>{rot('Finalizar orçamento', 'FINALIZAR ORÇAMENTO')}</Botao>,
           botaoPausa(d),
         ];
       if (d.status === 'Concluido')
-        return [<Botao key="log" variante="discreto" pequeno onClick={()=>abrirObs(d)}>VER LOG</Botao>];
+        return [<Botao key="log" variante="discreto" pequeno onClick={()=>abrirObs(d)}>{rot('Ver o histórico', 'VER LOG')}</Botao>];
     }
 
     // SAC execução
     if (d.sac_os_id && d.sac_fase === 'execucao') {
       if (d.status === 'Pendente' && os?.status !== 'Reprovado')
-        return [<Botao key="ini" variante="primario" pequeno onClick={()=>abrirIniciar(d)}>INICIAR REPARO</Botao>];
+        return [<Botao key="ini" variante="primario" pequeno onClick={()=>abrirIniciar(d)}>{rot('Iniciar reparo', 'INICIAR REPARO')}</Botao>];
       if (d.status === 'Em Andamento')
         return [
-          <Botao key="obs" pequeno onClick={()=>abrirObs(d)}>OBS</Botao>,
-          <Botao key="conc" variante="primario" pequeno onClick={()=>concluir(d)}>CONCLUIR REPARO</Botao>,
+          <Botao key="obs" pequeno onClick={()=>abrirObs(d)}>{rot('Observação', 'OBS')}</Botao>,
+          <Botao key="conc" variante="primario" pequeno onClick={()=>concluir(d)}>{rot('Concluir reparo', 'CONCLUIR REPARO')}</Botao>,
           botaoPausa(d),
         ];
       if (d.status === 'Concluido')
-        return [<Botao key="log" variante="discreto" pequeno onClick={()=>abrirObs(d)}>VER LOG</Botao>];
+        return [<Botao key="log" variante="discreto" pequeno onClick={()=>abrirObs(d)}>{rot('Ver o histórico', 'VER LOG')}</Botao>];
       // Reprovado
       if (os?.status === 'Reprovado')
-        return [<Botao key="log" variante="discreto" pequeno onClick={()=>abrirObs(d)}>VER LOG</Botao>];
+        return [<Botao key="log" variante="discreto" pequeno onClick={()=>abrirObs(d)}>{rot('Ver o histórico', 'VER LOG')}</Botao>];
     }
 
     // Demanda regular
     if (d.status === 'Pendente')
-      return [<Botao key="ini" variante={isAjuste ? 'secundario' : 'primario'} pequeno onClick={()=>abrirIniciar(d)}>INICIAR</Botao>];
+      return [<Botao key="ini" variante={isAjuste ? 'secundario' : 'primario'} pequeno onClick={()=>abrirIniciar(d)}>{rot('Iniciar', 'INICIAR')}</Botao>];
     if (d.status === 'Em Andamento')
       return [
-        <Botao key="obs" pequeno onClick={()=>abrirObs(d)}>OBS</Botao>,
+        <Botao key="obs" pequeno onClick={()=>abrirObs(d)}>{rot('Observação', 'OBS')}</Botao>,
         <Botao key="conc" variante="primario" pequeno onClick={()=>{
           if (setor === 'Compras') abrirConcluirCompra(d);
           else concluir(d);
-        }}>CONCLUIR</Botao>,
+        }}>{rot('Concluir', 'CONCLUIR')}</Botao>,
         botaoPausa(d),
       ];
     if (d.status === 'Concluido')
-      return [<Botao key="log" variante="discreto" pequeno onClick={()=>abrirObs(d)}>VER LOG</Botao>];
+      return [<Botao key="log" variante="discreto" pequeno onClick={()=>abrirObs(d)}>{rot('Ver o histórico', 'VER LOG')}</Botao>];
     return [];
   };
 
+  // o número da OP abre a OP por cima da tela (no Compras, que ainda não migrou, segue texto)
+  const linkDaOp = (d: DemandaDaTela) => (!layoutUnico && ehNumeroDeOp(d.numero_opl) ? <BotaoLink title="Abrir a OP" onClick={() => abrirOpPeloEndereco(String(d.numero_opl))}>{d.numero_opl}</BotaoLink> : d.numero_opl || '—');
   const renderDemandaRow = (d: Livre) => {
     const isAjuste = d.descricao?.startsWith('[AJUSTE]');
     const descExibida = isAjuste
@@ -907,7 +930,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
     return (
       <tr key={d.id} className={sacRowClasse(d,isAjuste)}>
         <td className="acn-set-data">{fmtDt(d.data_abertura)}</td>
-        <td>{d.numero_opl||'—'}</td>
+        <td>{linkDaOp(d)}</td>
         <td className="acn-set-desc-cel">
           <div className="acn-selos">
             {isAjuste && <Selo familia="atencao" ponto={false}>AJUSTE</Selo>}
@@ -928,7 +951,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
               Resumo (e no título, ao passar o mouse). */}
           <span title={descExibida} className="acn-set-desc">{descExibida}</span>
           <Botao variante="discreto" pequeno icone={mdiMagnify} onClick={() => abrirResumo(d)} title="Resumo da demanda: descrição completa, origem, OP, prazos, valores e observações">
-            RESUMO
+            {rot('Resumo', 'RESUMO')}
           </Botao>
         </td>
         <td><Selo familia={statusFam[d.status]||'neutro'} ponto={false}>{d.status}</Selo></td>
@@ -949,8 +972,57 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   };
 
   const agruparPorStatusDemanda = filtro === 'Todos';
-  const demandasAtivas     = agruparPorStatusDemanda ? demandas.filter((d) => d.status !== 'Concluido') : demandas;
-  const demandasConcluidas = agruparPorStatusDemanda ? demandas.filter((d) => d.status === 'Concluido') : [];
+  const visiveis = busca.trim() ? demandas.filter(d => combinaBusca([d.numero_demanda, d.numero_opl, d.descricao, d.responsavel_nome, d.criado_por_nome, sacOs(d)?.numero_os], busca)) : demandas;
+  const demandasAtivas     = agruparPorStatusDemanda ? visiveis.filter((d) => d.status !== 'Concluido') : visiveis;
+  const demandasConcluidas = agruparPorStatusDemanda ? visiveis.filter((d) => d.status === 'Concluido') : [];
+
+  // ── Lista e detalhe (etapa 7) ──
+  const tempoDa = (d: DemandaLida) => timerUteis(d) || (d.status === 'Concluido' ? fmtH(d.tempo_execucao_horas) : '—');
+  const grupoDa = (d: DemandaLida) => (d.status === 'Concluido' ? 'concluidas' : d.status === 'Em Andamento' ? (d.pausado ? 'pausadas' : 'andamento') : 'pendentes');
+  const rotulosDaDemanda = (d: DemandaLida) => (
+    <>
+      {d.descricao?.startsWith('[AJUSTE]') && <Selo familia="atencao" ponto={false}>AJUSTE</Selo>}
+      {setor === 'Serralheria' && d.tipo_solicitacao === 'liberacao_parcial_bom' && <Selo familia="marca" ponto={false}><Icone path={mdiWrenchOutline} size={12} /> LIB. PARCIAL BOM</Selo>}
+      {sacBadge(d)}
+      {sacFlagBadge(d)}
+    </>
+  );
+  const linhaDaLista = (d: DemandaLida) => (
+    <ItemVn codigo={d.numero_opl || d.numero_demanda || 'Sem OP'} titulo={<span className="acn-set-item-desc">{descricaoLimpa(d)}</span>}
+      selo={d.pausado && d.status === 'Em Andamento' ? <SeloVn tom="atencao" icone={mdiPause}>Pausada <span className="acn-num">{timerUteis(d)}</span></SeloVn> : d.status === 'Em Andamento' ? <SeloVn tom="info" icone={mdiPlay}><span className="acn-num">{timerUteis(d)}</span></SeloVn> : d.status === 'Concluido' ? <SeloVn tom="bom">Concluída</SeloVn> : <SeloVn>Pendente</SeloVn>}
+      sub={`Aberta em ${d.data_abertura ? new Date(d.data_abertura).toLocaleDateString('pt-BR') : '—'} · ${d.responsavel_nome || 'sem responsável'}`} extra={<span className="acn-selos">{rotulosDaDemanda(d)}</span>} />
+  );
+  const detalheDaLista = (daLista: DemandaLida) => {
+    // a busca esconde a demanda, mas ela continua lida: vale a última leitura. O filtro de situação é feito no banco: a que mudou de situação não veio nesta leitura,
+    // o que se tem é cópia antiga, e por isso ela fica sem botão (gravar de novo por cima regravaria início, conclusão ou o orçamento da OS)
+    const agora = demandas.find(x => x.id === daLista.id) as DemandaLida | undefined;
+    const d = agora ?? daLista;
+    const os = sacOs(d);
+    return (
+      <div data-teste="set-detalhe">
+        <TituloVn selos={<><Selo familia={statusFam[d.status || ''] || 'neutro'} ponto={false}>{d.status}</Selo>{d.pausado && <SeloVn tom="atencao" icone={mdiPause}>Pausada</SeloVn>}</>} sub={[d.numero_opl && d.numero_demanda, d.setor_origem && 'pedida por ' + d.setor_origem].filter(Boolean).join(' · ') || undefined}>{d.numero_opl || d.numero_demanda || 'Demanda sem OP'}</TituloVn>
+        <div className="acn-selos acn-set-det-selos">{rotulosDaDemanda(d)}</div>
+        {os?.status === 'Reprovado' && <FaixaVn tom="ruim" titulo={`${os.numero_os} reprovada pelo cliente.`}>O reparo não vai ser feito.</FaixaVn>}
+        {!agora && <FaixaVn tom="info" titulo="Esta demanda mudou de situação." acao={filtro !== 'Todos' && <Botao pequeno onClick={() => setFiltro('Todos')}>Ver todas</Botao>}>O que aparece aqui é a leitura de antes.</FaixaVn>}
+        <AcoesVn fim={<MenuAcoes itens={[
+          { rotulo: 'Abrir a OP', onClick: () => abrirOpPeloEndereco(String(d.numero_opl)), oculto: !ehNumeroDeOp(d.numero_opl) },
+          { rotulo: 'Resumo da demanda', icone: mdiMagnify, onClick: () => abrirResumo(d) },
+          { rotulo: 'Imprimir demanda', icone: mdiPrinterOutline, onClick: () => imprimirDemanda(d) },
+        ]} />}>{agora && renderAcoes(agora)}</AcoesVn>
+        <DadosVn dados={[
+          { rotulo: 'Aberta em', valor: fmtDt(d.data_abertura) },
+          { rotulo: 'Responsável', valor: d.responsavel_nome || 'Sem responsável', tom: d.responsavel_nome ? undefined : 'atencao' },
+          { rotulo: d.status === 'Concluido' ? 'Tempo de execução' : 'Tempo (h úteis)', valor: <span className="acn-num">{tempoDa(d)}</span> },
+          ...(d.data_inicio ? [{ rotulo: 'Iniciada em', valor: fmtDt(d.data_inicio) }] : []),
+        ]} />
+        <TextosDaDemanda d={d} />
+        <ParteVn titulo="Dados"><LinhasDaDemanda d={d} menos={['Status', 'Aberta em', 'Responsável', 'Tempo de execução']} /></ParteVn>
+        {(d.logs_demanda || []).length > 0 && <ParteVn titulo="Histórico"><LogsDaDemanda d={d} /></ParteVn>}
+      </div>
+    );
+  };
+  const trocandoFiltro = loading && filtroLido !== filtro;   // a lista ainda é a do filtro de antes
+  const vazia = `Nenhuma demanda ${filtro !== 'Todos' ? `com status "${filtro}"` : ''}${busca.trim() ? ' com essa busca' : ''}.`;
 
   // Usados nas duas disposições (setor comum e tela única do Compras)
   const cardDemandas = (
@@ -964,6 +1036,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
               {pendentes} pend. | {andamento} em and. {mediaT?`| média: ${fmtH(mediaT)}`:''}
             </span>
             <Chips ativo={filtro} onChange={setFiltro} itens={['Pendente','Em Andamento','Concluido','Todos'].map(s => ({ id: s, rotulo: s }))} />
+            {!layoutUnico && <VisaoVn ativo={ver} onChange={setVer} itens={[{ id: 'lista', rotulo: 'Lista' }, { id: 'tabela', rotulo: 'Tabela' }]} />}
           </div>
         </div>
 
@@ -978,9 +1051,18 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
             Não foi possível ler as demandas ({erroLeitura}). Isso não quer dizer que não haja demanda{demandas.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.
           </Faixa>
         )}
-        <div className="sec-body acn-rolagem">
-          {loading ? <div className="acn-empty">Carregando...</div> : demandas.length===0 ? (
-            <div className="acn-empty">Nenhuma demanda {filtro!=='Todos'?`com status "${filtro}"`:''}.</div>
+        {ver === 'lista' ? (
+          <div className="acn-set-ld" data-tamanho={escolhida ? undefined : !visiveis.length ? 'nada' : filtro === 'Todos' && !demandasAtivas.length ? 'so-concluidas' : visiveis.length < 4 ? 'poucas' : undefined}>
+            <ListaDetalhe<DemandaLida> itens={trocandoFiltro ? [] : (visiveis as DemandaLida[])} chave={d => d.id} escolhido={escolhida} onEscolher={setEscolhida} linha={linhaDaLista} detalhe={detalheDaLista} rotulo="lista de demandas"
+              ferramentas={<BuscaVn valor={busca} onChange={setBusca} dica="OP, descrição ou responsável" />}
+              grupos={[{ id: 'andamento', rotulo: 'Em andamento' }, { id: 'pausadas', rotulo: 'Pausadas' }, { id: 'pendentes', rotulo: 'Pendentes' }, { id: 'concluidas', rotulo: 'Concluídas', fechado: filtro === 'Todos' }]} grupoDe={grupoDa}
+              aviso={visiveis.length && !trocandoFiltro ? undefined : <div className="acn-empty">{loading ? 'Carregando...' : erroLeitura && !demandas.length ? 'Não foi possível ler: veja o aviso acima.' : vazia}</div>}
+              semEscolha="Escolha uma demanda para ver o que fazer." />
+          </div>
+        ) : <div className="sec-body acn-rolagem">
+          {!layoutUnico && <div className="acn-set-busca"><BuscaVn valor={busca} onChange={setBusca} dica="OP, descrição ou responsável" /></div>}
+          {loading ? <div className="acn-empty">Carregando...</div> : visiveis.length===0 ? (
+            <div className="acn-empty">{vazia}</div>
           ) : (
             <table className="acn-tabela acn-densa">
               <thead><tr>
@@ -1002,7 +1084,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
               </tbody>
             </table>
           )}
-        </div>
+        </div>}
       </div>
   );
 
@@ -1017,13 +1099,11 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   );
 
   // ════════════════════════════════════════════════════════════════════════════
-  return (
-    <div>
-      {/* SELETOR ABAS — a tela do Compras é uma só, sem abas */}
-      {!layoutUnico && (
-        <Abas className="acn-set-abas" ativa={abaAtiva} onChange={setAbaAtiva}
-          itens={[{ id: 'demandas', rotulo: 'Demandas Ativas' }, { id: 'relatorios', rotulo: 'Relatórios' }]} />
-      )}
+  const abas = [{ id: 'demandas', rotulo: 'Demandas Ativas' }, { id: 'relatorios', rotulo: 'Relatórios' }];
+  const conteudo = (
+    <>
+      {/* SELETOR ABAS — a tela do Compras é uma só, sem abas; na tela inteira do setor elas estão no alto (TelaVn) */}
+      {!layoutUnico && !telaEndereco && <Abas className="acn-set-abas" ativa={abaAtiva} onChange={setAbaAtiva} itens={abas} />}
 
       {layoutUnico ? (
         /* Ordem pedida: relatório → requisições → análise → demandas → histórico */
@@ -1061,278 +1141,173 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
 
       {/* ════════ MODAL INICIAR ════════ */}
       {modalIniciar && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-set-jan" role="dialog" aria-label="Iniciar demanda">
-            <div className="acn-modal-cab">
-              <span className="modal-title">
-                {modalIniciar.sac_fase==='diagnostico' ? <><Icone path={mdiMicroscope} size={16} /> Iniciar Diagnóstico SAC</> : modalIniciar.sac_fase==='execucao' ? <><Icone path={mdiWrenchOutline} size={16} /> Iniciar Reparo SAC</> : `Iniciar — ${setor}`}
-              </span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              {modalIniciar.sac_os_id && sacOrdensMap[modalIniciar.sac_os_id] && (
-                <div className="acn-quadro tom-ok">
-                  <div>
-                    <strong>OS:</strong> {sacOrdensMap[modalIniciar.sac_os_id].numero_os} &nbsp;|&nbsp;
-                    {modalIniciar.sac_fase==='execucao'?<span className="acn-txt-ok"><Icone path={mdiCheckCircleOutline} size={13} /> Aprovado — KPI execução inicia agora</span>:<span className="acn-txt-info">KPI orçamento em andamento</span>}
-                  </div>
-                </div>
-              )}
-              <div className="acn-quadro">
-                <div><strong>Demanda:</strong> {modalIniciar.descricao?.replace('[AJUSTE] ','').replace('[SAC-DIAG] ','').replace('[SAC-EXEC] ','') || '—'}</div>
-              </div>
-              <div className="form-group">
-                <label className="acn-label">Responsável pela Execução *</label>
-                <ColaboradorSelect departamentos={departamentosDoSetor(setor)}
-                  value={responsavelIniciar} onChange={setResponsavelIniciar}
-                  placeholder="Selecione o responsável"
-                  className="acn-input"
-                  autoFocus onKeyDown={e=>e.key==='Enter'&&confirmarIniciar()} />
-              </div>
-            </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" onClick={confirmarIniciar}>INICIAR</Botao>
-              <Botao onClick={()=>setModalIniciar(null)}>Cancelar</Botao>
+        <JanelaVn nome="Iniciar demanda" tamanho="pequena" onFechar={() => setModalIniciar(null)} sub={modalIniciar.numero_opl || undefined}
+          titulo={modalIniciar.sac_fase==='diagnostico' ? 'Iniciar diagnóstico SAC' : modalIniciar.sac_fase==='execucao' ? 'Iniciar reparo SAC' : `Iniciar — ${setor}`}
+          rodape={<><Botao variante="primario" onClick={confirmarIniciar}>Iniciar</Botao><Botao onClick={()=>setModalIniciar(null)}>Cancelar</Botao></>}>
+          <div className="acn-form-cheio acn-set-form">
+            {modalIniciar.sac_os_id && sacOrdensMap[modalIniciar.sac_os_id] && (
+              <LinhaVn nome={<><strong>OS:</strong> {sacOrdensMap[modalIniciar.sac_os_id].numero_os}</>}>
+                {modalIniciar.sac_fase==='execucao'?<span className="acn-txt-ok"><Icone path={mdiCheckCircleOutline} size={13} /> Aprovado — KPI execução inicia agora</span>:<span className="acn-txt-info">KPI orçamento em andamento</span>}
+              </LinhaVn>
+            )}
+            <div><strong>Demanda:</strong> {descricaoLimpa(modalIniciar)}</div>
+            <div className="form-group">
+              <label className="acn-label">Responsável pela Execução *</label>
+              <ColaboradorSelect departamentos={departamentosDoSetor(setor)}
+                value={responsavelIniciar} onChange={setResponsavelIniciar}
+                placeholder="Selecione o responsável"
+                className="acn-input"
+                autoFocus onKeyDown={e=>e.key==='Enter'&&confirmarIniciar()} />
             </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ════════ MODAL OBSERVAÇÃO / LOG ════════ */}
       {modalObs && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-set-jan acn-set-obs" role="dialog" aria-label="Observações e log">
-            <div className="acn-modal-cab">
-              <span className="modal-title">Observações / Log</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              {(modalObs.logs_demanda||[]).length>0 && (
-                <div className="acn-quadro acn-eng-logs">
-                  {(modalObs.logs_demanda||[]).map((l: Livre, i: number)=>(
-                    <div key={i} className="acn-eng-log">
-                      <span className="acn-ajuda">{l.hora?new Date(l.hora).toLocaleString('pt-BR'):''} · {l.usuario||''}</span>
-                      <div>{l.texto}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-              {modalObs.status !== 'Concluido' && (
-                <div className="form-group">
-                  <label className="acn-label" htmlFor="set-obs">Nova Observação {modalObs.sac_os_id?'(vai para o corpo da OS)':''}</label>
-                  <textarea id="set-obs" className="acn-input" rows={3}
-                    value={obsTexto} onChange={e=>setObsTexto(e.target.value)} />
-                </div>
-              )}
-            </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              {modalObs.status !== 'Concluido' && <Botao variante="primario" onClick={addObservacao}>SALVAR OBS.</Botao>}
-              <Botao onClick={()=>setModalObs(null)}>Fechar</Botao>
-            </div>
+        <JanelaVn titulo="Observações / Log" nome="Observações e log" tamanho="media" onFechar={() => setModalObs(null)} sub={[modalObs.numero_opl, descricaoLimpa(modalObs).slice(0, 90)].filter(Boolean).join(' · ')}
+          rodape={<>{modalObs.status !== 'Concluido' && <Botao variante="primario" onClick={addObservacao}>Salvar observação</Botao>}<Botao onClick={()=>setModalObs(null)}>Fechar</Botao></>}>
+          <div className="acn-form-cheio acn-set-form">
+            {modalObs.status !== 'Concluido' && (
+              <div className="form-group">
+                <label className="acn-label" htmlFor="set-obs">Nova Observação {modalObs.sac_os_id?'(vai para o corpo da OS)':''}</label>
+                <textarea id="set-obs" className="acn-input" rows={3}
+                  value={obsTexto} onChange={e=>setObsTexto(e.target.value)} />
+              </div>
+            )}
+            {(modalObs.logs_demanda||[]).length>0 ? <LogsDaDemanda d={modalObs} /> : modalObs.status === 'Concluido' && <div className="acn-ajuda">Nenhum registro.</div>}
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ════════ MODAL VER DESCRIÇÃO COMPLETA ════════ */}
       {modalVer && (
-        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setModalVer(null);}}>
-          <div className="modal-box acn-modal-cadastro acn-set-ver" role="dialog" aria-label="Resumo da demanda">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiMagnify} size={16} /> Resumo — {modalVer.numero_demanda || modalVer.numero_opl || 'Demanda'}</span>
-            </div>
-            <div className="acn-modal-corpo">
-              {(() => {
-                const m = modalVer;
-                const itens = [
-                  ['Status', m.status],
-                  ['Tipo', m.tipo_solicitacao === 'cotacao' ? 'Cotação' : m.tipo_solicitacao === 'compra' ? 'Compra' : m.tipo_solicitacao],
-                  ['Setor', [m.setor_origem, m.setor_destino].filter(Boolean).join(' → ')],
-                  ['OP', m.numero_opl || m.opl],
-                  ['Quantidade', m.quantidade ? `${m.quantidade} ${m.unidade || ''}`.trim() : null],
-                  ['Solicitado por', m.criado_por_nome || m.criado_por],
-                  ['Aberta em', m.data_abertura ? new Date(m.data_abertura).toLocaleString('pt-BR') : null],
-                  ['Responsável', m.responsavel_nome],
-                  ['Concluída em', m.data_conclusao ? new Date(m.data_conclusao).toLocaleString('pt-BR') : null],
-                  ['Tempo de execução', m.tempo_execucao_horas != null ? `${Number(m.tempo_execucao_horas).toFixed(1)}h úteis` : null],
-                  ['Valor da compra', m.valor_compra != null ? Number(m.valor_compra).toLocaleString('pt-BR', { style:'currency', currency:'BRL' }) : null],
-                  ['Prev. recebimento', m.data_prevista_recebimento ? new Date(String(m.data_prevista_recebimento).slice(0,10) + 'T00:00:00').toLocaleDateString('pt-BR') : null],
-                  ['Centro de custo', m.centro_custo],
-                  ['Prioridade', m.prioridade],
-                ].filter(([, v]) => v !== null && v !== undefined && v !== '');
-                return (
-                  <div>
-                    {itens.map(([k, v]) => (
-                      <div key={k} className="acn-ficha-linha">
-                        <span>{k}</span>
-                        <span>{v}</span>
-                      </div>
-                    ))}
-                  </div>
-                );
-              })()}
-              <div className="acn-quadro-titulo">Descrição</div>
-              <div className="acn-quadro acn-set-texto-longo">
-                <Linkify text={modalVer.descricao?.replace('[AJUSTE] ','').replace('[SAC-DIAG] ','').replace('[SAC-EXEC] ','') || '—'} />
-              </div>
-              <GrupoDeArquivos zip="Anexos da demanda">
-              {Array.isArray(modalVer.anexos) && modalVer.anexos.length > 0 && (
-                <div className="acn-selos">
-                  <strong>Anexos: </strong>
-                  {modalVer.anexos.map((a: Livre, i: number) => (
-                    <span key={i} className="acn-sd-anexo">
-                      <LinkDeArquivo nome={a.nome} valor={a.url} className="acn-tag"><Icone path={mdiPaperclip} size={12} /> {a.nome || 'arquivo'}</LinkDeArquivo>
-                      {a.descricao && <span className="acn-ajuda acn-sd-anexo-desc">{a.descricao}</span>}
-                    </span>
-                  ))}
-                </div>
-              )}
-              </GrupoDeArquivos>
-              {(modalVer.observacoes_execucao) && (
-                <>
-                  <div className="acn-quadro-titulo">Observações de execução:</div>
-                  <div className="acn-quadro tom-ok acn-set-texto-longo">
-                    <Linkify text={modalVer.observacoes_execucao} />
-                  </div>
-                </>
-              )}
-            </div>
-            <div className="acn-modal-rodape">
-              <Botao onClick={()=>setModalVer(null)}>Fechar</Botao>
-            </div>
-          </div>
-        </div>
+        <JanelaVn titulo={`Resumo — ${modalVer.numero_demanda || modalVer.numero_opl || 'Demanda'}`} nome="Resumo da demanda" tamanho="media" onFechar={() => setModalVer(null)}
+          rodape={<Botao onClick={()=>setModalVer(null)}>Fechar</Botao>}>
+          <LinhasDaDemanda d={modalVer} />
+          <TextosDaDemanda d={modalVer} />
+        </JanelaVn>
       )}
 
       {/* ════════ MODAL CONCLUIR COMPRA ════════ */}
       {modalConcluirCompra && (
-        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget){setModalConcluirCompra(null);}}}>
-          <div className="modal-box acn-modal-cadastro acn-set-jan" role="dialog" aria-label="Concluir compra">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiCartOutline} size={16} /> Concluir Compra</span>
+        <JanelaVn titulo="Concluir compra" nome="Concluir compra" tamanho="pequena" onFechar={() => setModalConcluirCompra(null)}
+          rodape={<><Botao onClick={()=>setModalConcluirCompra(null)}>Cancelar</Botao><Botao variante="primario" icone={mdiCheckCircleOutline} onClick={confirmarConcluirCompra}>Confirmar Conclusão</Botao></>}>
+          <div className="acn-form-cheio acn-set-form">
+            <div className="acn-ajuda">
+              {modalConcluirCompra.descricao?.substring(0,80)}{modalConcluirCompra.descricao?.length>80?'...':''}
             </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="acn-ajuda">
-                {modalConcluirCompra.descricao?.substring(0,80)}{modalConcluirCompra.descricao?.length>80?'...':''}
-              </div>
-              {erroCentros && (
-                <Faixa tom="erro">Não foi possível ler os centros de custo ({erroCentros}). Sem eles não dá para concluir a compra; feche e abra de novo.</Faixa>
-              )}
+            {erroCentros && (
+              <Faixa tom="erro">Não foi possível ler os centros de custo ({erroCentros}). Sem eles não dá para concluir a compra; feche e abra de novo.</Faixa>
+            )}
 
-              {canVerValorCompra && (
-                <div className="form-group">
-                  <label className="acn-label" htmlFor="cc-valor"><Icone path={mdiCashMultiple} size={13} /> Valor total da compra (R$)</label>
-                  <CampoMoeda id="cc-valor" className="acn-input"
-                    value={compraForm.valor}
-                    onChange={reais =>setCompraForm(f=>({...f,valor:reais}))}
-                    placeholder="Ex: 1500,00" />
+            {canVerValorCompra && (
+              <div className="form-group">
+                <label className="acn-label" htmlFor="cc-valor"><Icone path={mdiCashMultiple} size={13} /> Valor total da compra (R$)</label>
+                <CampoMoeda id="cc-valor" className="acn-input"
+                  value={compraForm.valor}
+                  onChange={reais =>setCompraForm(f=>({...f,valor:reais}))}
+                  placeholder="Ex: 1500,00" />
+              </div>
+            )}
+
+            <div className="form-group">
+              <label className="acn-label" htmlFor="cc-prazo"><Icone path={mdiCalendarOutline} size={13} /> Previsão de recebimento *</label>
+              <input id="cc-prazo" className="acn-input" type="date"
+                value={compraForm.prazo}
+                onChange={e=>setCompraForm(f=>({...f,prazo:e.target.value}))} />
+            </div>
+
+            <div className="form-group">
+              <label className="acn-label" htmlFor="cc-centro"><Icone path={mdiTagOutline} size={13} /> Centro de Custo *</label>
+              <select id="cc-centro" className="acn-input"
+                value={compraForm.centro_custo_id||''}
+                onChange={e=>setCompraForm(f=>({...f,centro_custo_id:e.target.value}))}>
+                <option value="">— Selecionar —</option>
+                {/* Etapa 15a (05/10/2026): só agrupa / fora da vigência não é oferecido (o que já está gravado continua visível) */}
+                {centrosParaApontar(centrosCusto, compraForm.centro_custo_id || null).map(c => (
+                  <option key={c.id} value={c.id} disabled={c.bloqueado}>{'　'.repeat(c.nivel)}{c.nivel>0?'└ ':''}{c.codigo} — {c.nome}{c.bloqueado ? ` (${motivoBloqueio(c)})` : ''}</option>
+                ))}
+              </select>
+            </div>
+
+            <div className="form-group">
+              <label className="acn-label" htmlFor="cc-op"><Icone path={mdiLinkVariant} size={13} /> Vincular a uma OP/OS (opcional)</label>
+              <input id="cc-op" className="acn-input"
+                placeholder="Buscar por número da OP..."
+                value={opBuscaCompra} onChange={e=>buscarOpCompra(e.target.value)} />
+              {opResultadosCompra.length > 0 && (
+                <div className="acn-sugestao-lista acn-set-sugestoes">
+                  {opResultadosCompra.map(o => (
+                    <div key={o.id} className="acn-sugestao-item" onClick={()=>{setCompraForm(f=>({...f,numero_opl:o.opl}));setOpBuscaCompra(o.opl);setOpResultadosCompra([]);}}>
+                      <strong>{o.opl}</strong> — {o.cliente_nome||'—'}
+                    </div>
+                  ))}
                 </div>
               )}
+            </div>
 
-              <div className="form-group">
-                <label className="acn-label" htmlFor="cc-prazo"><Icone path={mdiCalendarOutline} size={13} /> Previsão de recebimento *</label>
-                <input id="cc-prazo" className="acn-input" type="date"
-                  value={compraForm.prazo}
-                  onChange={e=>setCompraForm(f=>({...f,prazo:e.target.value}))} />
-              </div>
-
-              <div className="form-group">
-                <label className="acn-label" htmlFor="cc-centro"><Icone path={mdiTagOutline} size={13} /> Centro de Custo *</label>
-                <select id="cc-centro" className="acn-input"
-                  value={compraForm.centro_custo_id||''}
-                  onChange={e=>setCompraForm(f=>({...f,centro_custo_id:e.target.value}))}>
-                  <option value="">— Selecionar —</option>
-                  {/* Etapa 15a (05/10/2026): só agrupa / fora da vigência não é oferecido (o que já está gravado continua visível) */}
-                  {centrosParaApontar(centrosCusto, compraForm.centro_custo_id || null).map(c => (
-                    <option key={c.id} value={c.id} disabled={c.bloqueado}>{'　'.repeat(c.nivel)}{c.nivel>0?'└ ':''}{c.codigo} — {c.nome}{c.bloqueado ? ` (${motivoBloqueio(c)})` : ''}</option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="form-group">
-                <label className="acn-label" htmlFor="cc-op"><Icone path={mdiLinkVariant} size={13} /> Vincular a uma OP/OS (opcional)</label>
-                <input id="cc-op" className="acn-input"
-                  placeholder="Buscar por número da OP..."
-                  value={opBuscaCompra} onChange={e=>buscarOpCompra(e.target.value)} />
-                {opResultadosCompra.length > 0 && (
-                  <div className="acn-sugestao-lista acn-set-sugestoes">
-                    {opResultadosCompra.map(o => (
-                      <div key={o.id} className="acn-sugestao-item" onClick={()=>{setCompraForm(f=>({...f,numero_opl:o.opl}));setOpBuscaCompra(o.opl);setOpResultadosCompra([]);}}>
-                        <strong>{o.opl}</strong> — {o.cliente_nome||'—'}
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
-
-              {modalConcluirCompra.tipo_solicitacao === 'cotacao' && (
-                <div className="acn-quadro">
-                  <div className="acn-label"><Icone path={mdiPaperclip} size={13} /> Anexar cotação (PDF, imagem, planilha)</div>
-                  <div className="acn-selos">
-                    <GrupoDeArquivos zip="Cotacao">
-                    {anexosCotacao.map((a,i) => (
-                      <LinkDeArquivo nome={a.nome} key={i} valor={a.url} className="acn-tag">
-                        <Icone path={mdiPaperclip} size={12} /> {a.nome}
-                      </LinkDeArquivo>
-                    ))}
-                    </GrupoDeArquivos>
-                  </div>
+            {modalConcluirCompra.tipo_solicitacao === 'cotacao' && (
+              <div className="acn-quadro">
+                <div className="acn-label"><Icone path={mdiPaperclip} size={13} /> Anexar cotação (PDF, imagem, planilha)</div>
+                <div className="acn-selos">
+                  <GrupoDeArquivos zip="Cotacao">
                   {anexosCotacao.map((a,i) => (
-                    <input key={'d'+i} className="acn-input" aria-label={'Descrição de ' + a.nome} placeholder={'Descrição de "' + a.nome + '" (opcional) — o que é este arquivo?'}
-                      value={a.descricao || ''} onChange={e => setAnexosCotacao(prev => prev.map((x, j) => j === i ? { ...x, descricao: e.target.value } : x))} />
+                    <LinkDeArquivo nome={a.nome} key={i} valor={a.url} className="acn-tag">
+                      <Icone path={mdiPaperclip} size={12} /> {a.nome}
+                    </LinkDeArquivo>
                   ))}
-                  <input type="file" id="anexo-cotacao-input" hidden
-                    onChange={e=>{const f=e.target.files?.[0]; if(f) uploadAnexoCotacao(f, modalConcluirCompra.id); e.target.value='';}} />
-                  <Botao pequeno icone={mdiPaperclip} disabled={enviandoAnexo}
-                    onClick={()=>document.getElementById('anexo-cotacao-input')?.click()}>
-                    {enviandoAnexo ? 'Enviando...' : 'Anexar Arquivo'}
-                  </Botao>
-                  <div className="acn-ajuda">
-                    O solicitante será avisado automaticamente ao confirmar, com o valor cotado.
-                  </div>
+                  </GrupoDeArquivos>
                 </div>
-              )}
-            </div>
-            <div className="acn-modal-rodape">
-              <Botao onClick={()=>setModalConcluirCompra(null)}>Cancelar</Botao>
-              <Botao variante="primario" icone={mdiCheckCircleOutline} onClick={confirmarConcluirCompra}>Confirmar Conclusão</Botao>
-            </div>
+                {anexosCotacao.map((a,i) => (
+                  <input key={'d'+i} className="acn-input" aria-label={'Descrição de ' + a.nome} placeholder={'Descrição de "' + a.nome + '" (opcional) — o que é este arquivo?'}
+                    value={a.descricao || ''} onChange={e => setAnexosCotacao(prev => prev.map((x, j) => j === i ? { ...x, descricao: e.target.value } : x))} />
+                ))}
+                <input type="file" id="anexo-cotacao-input" hidden
+                  onChange={e=>{const f=e.target.files?.[0]; if(f) uploadAnexoCotacao(f, modalConcluirCompra.id); e.target.value='';}} />
+                <Botao pequeno icone={mdiPaperclip} disabled={enviandoAnexo}
+                  onClick={()=>document.getElementById('anexo-cotacao-input')?.click()}>
+                  {enviandoAnexo ? 'Enviando...' : 'Anexar Arquivo'}
+                </Botao>
+                <div className="acn-ajuda">
+                  O solicitante será avisado automaticamente ao confirmar, com o valor cotado.
+                </div>
+              </div>
+            )}
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ════════ MODAL FINALIZAR ORÇAMENTO (Lab SAC) ════════ */}
       {modalFinalizarOrc && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-set-jan" role="dialog" aria-label="Finalizar orçamento">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiReceiptTextOutline} size={16} /> Finalizar Orçamento — {sacOrdensMap[modalFinalizarOrc.sac_os_id]?.numero_os}</span>
+        <JanelaVn titulo={`Finalizar orçamento — ${sacOrdensMap[modalFinalizarOrc.sac_os_id]?.numero_os}`} nome="Finalizar orçamento" tamanho="pequena" onFechar={() => setModalFinalizarOrc(null)}
+          rodape={<><Botao variante="primario" onClick={finalizarOrcamento}>Finalizar e enviar ao SAC</Botao><Botao onClick={()=>setModalFinalizarOrc(null)}>Cancelar</Botao></>}>
+          <div className="acn-form-cheio acn-set-form">
+            <Faixa tom="info">
+              Este orçamento será enviado ao SAC para aprovação do cliente. O KPI de elaboração será calculado agora.
+            </Faixa>
+            <div className="form-group">
+              <label className="acn-label" htmlFor="orc-laudo">Laudo / Observações do Diagnóstico</label>
+              <textarea id="orc-laudo" className="acn-input" rows={3}
+                placeholder="Descreva o diagnóstico, componentes a substituir, procedimentos..."
+                value={finalizarOrcForm.observacoes} onChange={e=>setFinalizarOrcForm(f=>({...f,observacoes:e.target.value}))} />
             </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <Faixa tom="info">
-                Este orçamento será enviado ao SAC para aprovação do cliente. O KPI de elaboração será calculado agora.
-              </Faixa>
-              <div className="form-group">
-                <label className="acn-label" htmlFor="orc-laudo">Laudo / Observações do Diagnóstico</label>
-                <textarea id="orc-laudo" className="acn-input" rows={3}
-                  placeholder="Descreva o diagnóstico, componentes a substituir, procedimentos..."
-                  value={finalizarOrcForm.observacoes} onChange={e=>setFinalizarOrcForm(f=>({...f,observacoes:e.target.value}))} />
-              </div>
-              <div className="form-group">
-                <label className="acn-label" htmlFor="orc-valor">Valor do Orçamento (R$) *</label>
-                <CampoMoeda id="orc-valor" className="acn-input" placeholder="Ex: 1.500,00"
-                  value={finalizarOrcForm.valor} onChange={reais =>setFinalizarOrcForm(f=>({...f,valor:reais}))} />
-              </div>
-              <div className="form-group">
-                <label className="acn-label" htmlFor="orc-cond">Condições de Pagamento</label>
-                <input id="orc-cond" className="acn-input" placeholder="Ex: À vista ou 50%+50%"
-                  value={finalizarOrcForm.condicoes} onChange={e=>setFinalizarOrcForm(f=>({...f,condicoes:e.target.value}))} />
-              </div>
+            <div className="form-group">
+              <label className="acn-label" htmlFor="orc-valor">Valor do Orçamento (R$) *</label>
+              <CampoMoeda id="orc-valor" className="acn-input" placeholder="Ex: 1.500,00"
+                value={finalizarOrcForm.valor} onChange={reais =>setFinalizarOrcForm(f=>({...f,valor:reais}))} />
             </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" onClick={finalizarOrcamento}>FINALIZAR E ENVIAR AO SAC</Botao>
-              <Botao onClick={()=>setModalFinalizarOrc(null)}>Cancelar</Botao>
+            <div className="form-group">
+              <label className="acn-label" htmlFor="orc-cond">Condições de Pagamento</label>
+              <input id="orc-cond" className="acn-input" placeholder="Ex: À vista ou 50%+50%"
+                value={finalizarOrcForm.condicoes} onChange={e=>setFinalizarOrcForm(f=>({...f,condicoes:e.target.value}))} />
             </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
-    </div>
+    </>
   );
+  if (layoutUnico) return <div>{conteudo}</div>;
+  if (!telaEndereco) return <div className="acn-setor">{conteudo}</div>;
+  return <TelaVn rola className="acn-setor" abas={<AbasVn ativa={abaAtiva} onChange={setAbaAtiva} itens={abas} />}>{conteudo}</TelaVn>;
 }

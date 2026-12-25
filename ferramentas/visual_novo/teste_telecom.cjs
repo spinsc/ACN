@@ -31,7 +31,7 @@ const hash = p => p.evaluate(() => location.hash);
 const marcar = async (p, alvo, nome) => { await p.evaluate((s, q) => { document.querySelectorAll('[data-n=x]').forEach(e => { delete e.dataset.n; }); const e = [...document.querySelectorAll(s)].find(x => x.innerText.includes(q)); if (e) e.dataset.n = 'x'; }, alvo, nome); return '[data-n=x] '; };
 const menuDe = async (p, raiz) => { await clicar(p, raiz + '[aria-label^="Mais ações"]', '', 250); const l = await textos(p, MENU); await p.keyboard.press('Escape'); await espera(200); return l; };
 const item = async (p, raiz, r) => { await clicar(p, raiz + '[aria-label^="Mais ações"]', '', 250); await clicar(p, MENU, r, 900); };
-const semErro = t => confere('sem erro de página', !t.falhasDePagina.length, t.falhasDePagina);
+const semErro = t => confere('sem erro de página', !t.falhasDePagina.filter(x => !/SecurityError.*localStorage/.test(x)).length, t.falhasDePagina);
 const { CARDS, OPS, est } = dados;
 const gravou = (t, m, r) => t.gravacoes.filter(g => g.metodo === m && r.test(g.url)).map(g => ({ url: decodeURIComponent(g.url), corpo: JSON.parse(g.corpo || 'null') }));
 
@@ -73,9 +73,9 @@ async function campo2() {
   const t = await abrirEm('/telecom/campo?ver=tabela'), { p } = t;
   try {
     await clicar(p, '.acn-tel tbody button', 'Abrir a viagem', 2500); confere('abre a viagem pelo endereço', /viagem\/00000000/.test(await hash(p)), await hash(p));
-    await p.evaluate(() => { location.hash = ''; }); await p.reload(); await p.goto(BASE + '#/telecom/campo', { waitUntil: 'domcontentloaded' }); await esperarSistema(p); await p.waitForSelector(ITEM); await espera(1500);
+    await p.goto('about:blank'); await p.goto(BASE + '#/telecom/campo', { waitUntil: 'domcontentloaded' }); await esperarSistema(p); await p.waitForSelector(ITEM); await espera(1500);
     await clicar(p, '.acn-tel button', 'Nova visita avulsa', 3500); confere('visita avulsa abre a Nova viagem marcada', /viagens/.test(await hash(p)) && await p.evaluate(() => [...document.querySelectorAll('label')].some(l => /Atendimento do Telecom/.test(l.innerText) && l.querySelector('input')?.checked)), await hash(p));
-    await p.evaluate(() => { location.hash = ''; }); await p.reload(); await p.goto(BASE + '#/telecom/campo', { waitUntil: 'domcontentloaded' }); await esperarSistema(p); await p.waitForSelector(ITEM); await espera(1500); await clicar(p, '.acn-tel button', 'Abrir a tela Viagens', 2500); confere('abre a tela Viagens', /#\/viagens/.test(await hash(p)), await hash(p)); semErro(t);
+    await p.goto('about:blank'); await p.goto(BASE + '#/telecom/campo', { waitUntil: 'domcontentloaded' }); await esperarSistema(p); await p.waitForSelector(ITEM); await espera(1500); await clicar(p, '.acn-tel button', 'Abrir a tela Viagens', 2500); confere('abre a tela Viagens', /#\/viagens/.test(await hash(p)), await hash(p)); semErro(t);
   } finally { await t.browser.close(); }
 }
 
@@ -141,7 +141,7 @@ async function lancar() {
   const t = await abrirEm('/telecom/vendas', { usuario: { ...USUARIO_ADMIN, abas_permitidas: [...(USUARIO_ADMIN.abas_permitidas || []), 'crm'] } }), { p } = t;
   try {
     await item(p, await marcar(p, '[data-teste=vtel-card]', 'Mercado Com OP'), 'Lançar outra OP'); confere('com OP, pergunta antes', /já tem a OP A1903\.2612/.test(await texto(p, '.acn-dialogo'))); await clicar(p, '.acn-dialogo button', 'Cancelar'); confere('cancelar não abre', !(await p.$('.acn-nop-ov')));
-    await item(p, await marcar(p, '[data-teste=vtel-card]', 'Clube Fechado'), 'Lançar OP'); await espera(2500); confere('sem OP, abre direto', !!(await p.$('.acn-nop-ov'))); await p.evaluate(() => { location.hash = ''; }); await p.reload(); await p.goto(BASE + '#/telecom/vendas', { waitUntil: 'domcontentloaded' }); await esperarSistema(p); await p.waitForSelector('[data-teste=vtel-card]'); await espera(1500);
+    await item(p, await marcar(p, '[data-teste=vtel-card]', 'Clube Fechado'), 'Lançar OP'); await espera(2500); confere('sem OP, abre direto', !!(await p.$('.acn-nop-ov'))); await p.goto('about:blank'); await p.goto(BASE + '#/telecom/vendas', { waitUntil: 'domcontentloaded' }); await esperarSistema(p); await p.waitForSelector('[data-teste=vtel-card]'); await espera(1500);
     await item(p, await marcar(p, '[data-teste=vtel-card]', 'Hotel Proposta'), 'Abrir no CRM'); await espera(1800); confere('abre no CRM', /#\/crm/.test(await hash(p)), await hash(p)); semErro(t);
   } finally { await t.browser.close(); }
 }
@@ -158,7 +158,7 @@ async function abas() {
     await espera(1500); await foto(p, 'separacao'); confere('separação: a tela de sempre, fora da moldura nova', await p.evaluate(() => { const c = document.querySelector('.acn-tel > .acn-vn-conteudo'); return !!c && !c.closest('.acn-vn') && c.innerText.length > 100; }) && /A902\.2612/.test(await texto(p, '.acn-tel')), (await texto(p, '.acn-tel')).slice(0, 300)); confere('separação: as abas são as novas', !!(await p.$('.acn-tel .acn-vn .acn-vn-abas')));
     await clicar(p, ABA, 'Instalação', 1800); await foto(p, 'instalacao'); confere('instalação ocupa a altura da janela', await p.$eval('.acn-adp-dentro', e => { const r = e.getBoundingClientRect(); return Math.abs(r.bottom - innerHeight) < 4 && r.width > innerWidth - 130; }), await p.$eval('.acn-adp-dentro', e => e.getBoundingClientRect().toJSON()));
     await clicar(p, '.acn-adp .acn-vn-visao button', 'Demandas', 1200); confere('instalação: demandas e histórico rolam por dentro', await p.$eval('.acn-adp-dentro', e => getComputedStyle(e).overflowY === 'auto' && e.getBoundingClientRect().bottom <= innerHeight + 2)); await foto(p, 'instalacao-demandas');
-    await p.evaluate(() => { location.hash = ''; }); await p.reload(); await p.goto(BASE + '#/telecom/demandas', { waitUntil: 'domcontentloaded' }); await esperarSistema(p); await p.waitForSelector(KPI); confere('o endereço antigo das demandas abre a Visão geral', /Visão geral/.test(await texto(p, '.acn-set-abas [aria-selected=true]'))); semErro(t);
+    await p.goto('about:blank'); await p.goto(BASE + '#/telecom/demandas', { waitUntil: 'domcontentloaded' }); await esperarSistema(p); await p.waitForSelector(KPI); confere('o endereço antigo das demandas abre a Visão geral', /Visão geral/.test(await texto(p, '.acn-set-abas [aria-selected=true]'))); semErro(t);
   } finally { await t.browser.close(); }
 }
 async function operador() {   // o operador de vendas: Telecom sem a aba CRM

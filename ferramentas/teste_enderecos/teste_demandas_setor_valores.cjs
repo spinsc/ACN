@@ -86,7 +86,7 @@ const temModal = (page) => page.evaluate(() => (document.querySelector('.modal-b
     await esperarSistema(page);
     await page.waitForFunction(() => document.body.innerText.includes('Demanda inventada 3'), { timeout: 30000 }).catch(() => {});
     await espera(800);
-    await linha(page, 'Demanda inventada 3', 'RESUMO');
+    await linha(page, 'Demanda inventada 3', 'Resumo');
     await espera(1500);
     confere('outro setor não lê valor nenhum, nem ao abrir o Resumo', /Demanda inventada 3/.test(await temModal(page)) && lidasValor.length === 0, lidasValor.length + ' leituras');
 
