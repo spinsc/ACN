@@ -119,6 +119,7 @@ import { PADROES_DA_OP_TELECOM, resumoDasPerdas, motivoDoEncerramento } from './
 import { FOCOS_DO_QUADRO, passaNoFocoDoQuadro } from './FocoDoQuadro';
 import PassarCarteiraTela from './PassarCarteiraTela';
 import CamposDoMotivo from './CamposDoMotivo';
+import IndicadoresDoComercialTela from './IndicadoresDoComercialTela';
 import { erroDaSaida, arrumarMotivo, categoriaDoMotivo, MOTIVO_POR_ENGANO } from './MotivosDePerda';
 import { motivoQueNaoDesmembra, numerosDasUnidades, valoresDasUnidades, ajusteDaUnidade, type ValoresDaOp } from './DesmembrarOp';
 import { gravarCardNoEstagio, marcarCardMexido } from './GravarDoComercial';
@@ -506,7 +507,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [filtTipoNegocio, setFiltTipoNegocio] = useState('');
   const [filtFoco, setFiltFoco]             = useFiltroNoEndereco({ tela: 'crm', aba: 'kanban', chave: 'foco', padrao: '', validar: v => v === '' || FOCOS_DO_QUADRO.some(f => f.id === v) });   // Onda 7.1
   const [passandoCarteira, setPassandoCarteira] = useState(false);   // Onda 7.3: passar cards e OPs de uma pessoa para outra
-  const [periodoPerdas, setPeriodoPerdas]   = useFiltroNoEndereco({ tela: 'crm', aba: 'relatorio', chave: 'perdas', padrao: '90', validar: v => ['90', '365', '0'].includes(v) });   // Onda 7.2: dias; '0' = tudo
+  const [periodoRel, setPeriodoRel]   = useFiltroNoEndereco({ tela: 'crm', aba: 'relatorio', chave: 'periodo', padrao: '90', validar: v => ['90', '365', '0'].includes(v) });   // Onda 7.2 e 7.4: período do Relatório em dias; '0' = tudo
   const [filtMarkup, setFiltMarkup] = useState('');   // faixa de markup (07/10/2026)
   // Filtro de mês dos cartões de pipeline (Em Negociação/Perdidas/Ganhas/
   // Aguardando Faturamento) — formato 'YYYY-MM', vazio = todos os meses.
@@ -2994,7 +2995,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
   // Onda 7.2: os cards perdidos e desistidos agrupados pelo motivo da lista (os filtros de responsável, tipo e temperatura valem; "lançado por engano" fica fora)
   const renderPerdas = () => {
-    const r = resumoDasPerdas(opsFiltradas, c => getEst(c.estagio_id)?.tipo, hoje, Number(periodoPerdas));
+    const r = resumoDasPerdas(opsFiltradas, c => getEst(c.estagio_id)?.tipo, hoje, Number(periodoRel));
     return (
       <div className="sec-card acn-crm-rel-bloco" data-teste="crm-perdas">
         <div className="acn-kcab acn-crm-rel-cab">
@@ -3004,8 +3005,6 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           {podeVer && r.valor > 0 && <span className="acn-crm-rel-tot"><span className="acn-num acn-crm-rel-valor">{fmtMoeda(r.valor)}</span></span>}
         </div>
         <div className="acn-crm-perdas-corpo">
-          <Chips ativo={periodoPerdas} onChange={setPeriodoPerdas} rotulo="Período das perdas"
-            itens={[{ id: '90', rotulo: 'Últimos 90 dias' }, { id: '365', rotulo: 'Últimos 12 meses' }, { id: '0', rotulo: 'Tudo' }]} />
           {!r.porMotivo.length ? <div className="acn-ajuda">Nenhuma perda ou desistência neste período.</div> : (
             <div className="acn-rolagem">
               <table className="acn-crm-perdas">
@@ -3029,6 +3028,10 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     return (
       <div className="acn-crm-rel">
         {renderResumoCards()}
+        {/* Onda 7.4: um período só para os indicadores e as perdas */}
+        <Chips ativo={periodoRel} onChange={setPeriodoRel} rotulo="Período do relatório" className="acn-crm-periodo"
+          itens={[{ id: '90', rotulo: 'Últimos 90 dias' }, { id: '365', rotulo: 'Últimos 12 meses' }, { id: '0', rotulo: 'Tudo' }]} />
+        <IndicadoresDoComercialTela cards={opsFiltradas} etapas={estagiosFunil} periodo={Number(periodoRel)} responsavel={filtResp} />
         {renderPerdas()}
 
         {/* ── Por estágio ── */}
