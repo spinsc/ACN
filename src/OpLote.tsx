@@ -6,7 +6,9 @@
 // dois painéis para MUDAR O LOTE INTEIRO DE UMA VEZ — itens vendidos e dados do lote — em vez de editar carro a carro. A regra de verdade (só o alterado, nunca o que é de
 // cada carro, unidade faturada/cancelada não é mexida, BOM liberada trava o Comercial) mora em EdicaoDeLote.ts.
 //
-// 12e82 (26/11/2026): saíram os 13 `style` (classes `acn-lote-*` no design.css) e os avisos de leitura ganharam o "Tentar de novo". 7.x da mesma fatia: (1) a janela
+// Visual novo (etapa 2, 25/12/2026): JanelaVn e estilos `acn-jlo-*` (visual-novo-op.css).
+//
+// 12e82 (26/11/2026): os avisos de leitura ganharam o "Tentar de novo". 7.x da mesma fatia: (1) a janela
 // de um painel que falhava ao gravar (exceção no meio) ficava em "Salvando…" para sempre; (2) dois cliques no botão aplicavam duas vezes; (3) o painel fechava mesmo quando
 // a gravação falhava, e o que a pessoa tinha digitado se perdia; (4) leitura recusada aparecia com a frase crua do banco, sem saída; (5) lote sem nenhuma unidade
 // mostrava "Salvar nas 0 unidades".
@@ -15,7 +17,9 @@ import React, { useState, useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import Icone from './Icone';
 import { mdiLinkVariant, mdiPencilOutline } from '@mdi/js';
-import { Botao, BotaoFechar, Faixa } from './Interface';
+import { Botao } from './Interface';
+import { CartaoVn, FaixaVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
 import { DossieLote } from './OpDossieLote';
 import { ItensVendidosEditor } from './OpItens';
 import { itensPreenchidos } from './DemandaItens';
@@ -77,15 +81,11 @@ function useUnidadesDoLote(base: string) {
 /** O que o painel mostra antes do formulário: a leitura que falhou (com "Tentar de novo"), a espera ou o lote sem unidade. `null` = pode desenhar o formulário. */
 function SituacaoDoPainel({ unidades, erro, tentarDeNovo, base }: Livre) {
   if (erro) return (
-    <div className="acn-lote-situacao">
-      <Faixa tom="erro" acao={<Botao pequeno onClick={tentarDeNovo}>Tentar de novo</Botao>}>Não foi possível ler as unidades do lote ({erro})</Faixa>
-    </div>
+    <FaixaVn tom="ruim" titulo="Não foi possível ler as unidades do lote" acao={<Botao pequeno onClick={tentarDeNovo}>Tentar de novo</Botao>}>{erro}</FaixaVn>
   );
   if (!unidades) return <div className="acn-ajuda">Lendo as unidades do lote…</div>;
   if (!unidades.length) return (
-    <div className="acn-lote-situacao">
-      <Faixa tom="atencao">Não encontrei nenhuma unidade para o lote {base}. Nada para alterar aqui.</Faixa>
-    </div>
+    <FaixaVn tom="atencao" titulo={`Não encontrei nenhuma unidade para o lote ${base}`}>Nada para alterar aqui.</FaixaVn>
   );
   return null;
 }
@@ -126,15 +126,14 @@ function PainelItensDoLote({ base, usuario, aoFechar, aoSalvar }: Livre) {
     } finally { setSalvando(false); }
   };
   return (
-    <div className="acn-quadro acn-lote-painel" data-painel="itens">
-      <div className="acn-label acn-lote-titulo">Itens vendidos do lote inteiro — por carro, valem para as {unidades.length} unidades</div>
-      {!iguais && <div className="acn-opl-aviso acn-lote-diferentes">As unidades têm itens diferentes hoje. Ao salvar, todas passam a ter exatamente esta lista (a que está abaixo é a da primeira unidade).</div>}
+    <div data-painel="itens"><CartaoVn className="acn-jlo-painel" titulo={`Itens vendidos do lote inteiro — por carro, valem para as ${unidades.length} unidades`}>
+      {!iguais && <FaixaVn tom="atencao" titulo="As unidades têm itens diferentes hoje">Ao salvar, todas passam a ter exatamente esta lista (a que está abaixo é a da primeira unidade).</FaixaVn>}
       <ItensVendidosEditor itens={itens} onChange={setItens} unidades={unidades.length} />
       <div className="acn-opl-botoes">
         <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : `Salvar nas ${unidades.length} unidades`}</Botao>
         <Botao onClick={aoFechar} disabled={salvando}>Cancelar</Botao>
       </div>
-    </div>
+    </CartaoVn></div>
   );
 }
 
@@ -229,11 +228,10 @@ function PainelDadosDoLote({ base, usuario, aoFechar, aoSalvar }: Livre) {
     } finally { setSalvando(false); }
   };
   return (
-    <div className="acn-quadro acn-lote-painel" data-painel="dados">
-      <div className="acn-label acn-lote-titulo-dados">Dados do lote inteiro — valem para as {unidades.length} unidades</div>
-      <div className="acn-ajuda acn-lote-ajuda">Preencha só o que quer mudar: campo em branco não mexe em nada. Valores em R$ são por carro e ficam iguais em todas. Para esvaziar um campo, edite a unidade.</div>
+    <div data-painel="dados"><CartaoVn className="acn-jlo-painel" titulo={`Dados do lote inteiro — valem para as ${unidades.length} unidades`}>
+      <div className="acn-ajuda">Preencha só o que quer mudar: campo em branco não mexe em nada. Valores em R$ são por carro e ficam iguais em todas. Para esvaziar um campo, edite a unidade.</div>
       {fluxosDoLote.misto && (
-        <div className="acn-quadro tom-atencao acn-lote-misto" data-teste="alvo-do-fluxo">
+        <div className="acn-jlo-misto" data-teste="alvo-do-fluxo">
           <div className="acn-ajuda">Este lote tem fluxos diferentes ({fluxosDoLote.texto}). Prazo, responsável e descrição valem para todas as unidades; o <strong>frete, o destino e os valores de mão de obra</strong> valem só para as unidades do fluxo que você escolher aqui.</div>
           <label className="acn-label" htmlFor="lote-fluxo-alvo">Frete, destino e valores valem para</label>
           <select id="lote-fluxo-alvo" className="acn-input" value={fluxoAlvo} onChange={e => setFluxoAlvo(e.target.value)}>
@@ -242,9 +240,9 @@ function PainelDadosDoLote({ base, usuario, aoFechar, aoSalvar }: Livre) {
           </select>
         </div>
       )}
-      <div className="acn-lote-campos">
+      <div className="acn-jlo-campos">
         {campos.map(c => (
-          <div key={c.campo} className={`acn-lote-campo${c.tipo === 'area' ? ' largo' : ''}`}>
+          <div key={c.campo} data-largo={c.tipo === 'area' ? '' : undefined}>
             <label className="acn-label" htmlFor={`lote-${c.campo}`}>{c.rotulo}</label>
             {c.tipo === 'frete' ? (
               <select id={`lote-${c.campo}`} className="acn-input" value={v[c.campo] || ''} onChange={e => set(c.campo, e.target.value)}>
@@ -262,15 +260,15 @@ function PainelDadosDoLote({ base, usuario, aoFechar, aoSalvar }: Livre) {
               <input id={`lote-${c.campo}`} className="acn-input" type={c.tipo === 'data' ? 'date' : 'text'} value={v[c.campo] || ''}
                 placeholder={c.tipo === 'data' ? undefined : `hoje: ${hoje(c.campo)}`} onChange={e => set(c.campo, e.target.value)} />
             )}
-            {c.tipo === 'data' && <div className="acn-ajuda acn-lote-hoje">hoje: {hoje(c.campo)}</div>}
+            {c.tipo === 'data' && <div className="acn-ajuda">hoje: {hoje(c.campo)}</div>}
           </div>
         ))}
       </div>
-      <div className="acn-opl-botoes acn-lote-botoes">
+      <div className="acn-opl-botoes">
         <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : `Aplicar nas ${unidades.length} unidades`}</Botao>
         <Botao onClick={aoFechar} disabled={salvando}>Cancelar</Botao>
       </div>
-    </div>
+    </CartaoVn></div>
   );
 }
 
@@ -283,32 +281,18 @@ export function ModalLote({ base, currentUser, onClose }: { base: string; curren
   // `fechar` = false quando a gravação teve problema: o dossiê se atualiza (parte do lote pode ter mudado), mas o painel fica aberto com o que foi digitado
   const salvou = (fechar: boolean = true) => { if (fechar) setPainel(null); setVersao(n => n + 1); };
   return (
-    <div className="acn-opl-overlay acn-lote-fundo">
-      <div className="acn-opl" role="dialog" aria-label={`Lote ${base}`}>
-        <header className="acn-opl-cab">
-          <div className="acn-opl-cab-txt">
-            <div className="acn-opl-cab-sup">Lote de OPs</div>
-            <div className="acn-opl-cab-tit"><span>LOTE {base}</span></div>
-          </div>
-          <div className="acn-opl-cab-acoes">
-            {pode && (
-              <>
-                <Botao icone={mdiPencilOutline} variante={painel === 'itens' ? 'primario' : 'secundario'} onClick={() => setPainel(painel === 'itens' ? null : 'itens')}
-                  title="Mudar os itens vendidos das unidades do lote de uma vez">Editar itens do lote</Botao>
-                <Botao icone={mdiPencilOutline} variante={painel === 'dados' ? 'primario' : 'secundario'} onClick={() => setPainel(painel === 'dados' ? null : 'dados')}
-                  title="Mudar prazo, destino, frete, valores por carro… de todas as unidades de uma vez">Editar dados do lote</Botao>
-              </>
-            )}
-            {/* o X é a mesma peça do cabeçalho da janela da OP (BotaoFechar, em AcnTabShared) */}
-            <BotaoFechar onClick={onClose} />
-          </div>
-        </header>
-        <div className="acn-opl-corpo acn-lote-corpo">
-          {painel === 'itens' && <PainelItensDoLote base={base} usuario={usuario} aoFechar={() => setPainel(null)} aoSalvar={salvou} />}
-          {painel === 'dados' && <PainelDadosDoLote base={base} usuario={usuario} aoFechar={() => setPainel(null)} aoSalvar={salvou} />}
-          <DossieLote key={versao} base={base} semTitulo />
-        </div>
-      </div>
-    </div>
+    <JanelaVn nome={`Lote ${base}`} titulo={`Lote ${base}`} sub="Lote de OPs" classeFundo="acn-opl-overlay acn-lote-fundo" className="acn-opl acn-jlo" onFechar={onClose}
+      acoes={pode && (
+        <>
+          <Botao icone={mdiPencilOutline} variante={painel === 'itens' ? 'primario' : 'secundario'} aria-expanded={painel === 'itens'} onClick={() => setPainel(painel === 'itens' ? null : 'itens')}
+            title="Mudar os itens vendidos das unidades do lote de uma vez">Editar itens do lote</Botao>
+          <Botao icone={mdiPencilOutline} variante={painel === 'dados' ? 'primario' : 'secundario'} aria-expanded={painel === 'dados'} onClick={() => setPainel(painel === 'dados' ? null : 'dados')}
+            title="Mudar prazo, destino, frete, valores por carro… de todas as unidades de uma vez">Editar dados do lote</Botao>
+        </>
+      )}>
+      {painel === 'itens' && <PainelItensDoLote base={base} usuario={usuario} aoFechar={() => setPainel(null)} aoSalvar={salvou} />}
+      {painel === 'dados' && <PainelDadosDoLote base={base} usuario={usuario} aoFechar={() => setPainel(null)} aoSalvar={salvou} />}
+      <DossieLote key={versao} base={base} semTitulo />
+    </JanelaVn>
   );
 }

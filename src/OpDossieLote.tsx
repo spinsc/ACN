@@ -10,13 +10,15 @@
 // e por Relatórios) e a busca de Relatórios, que oferece o lote inteiro quando o número digitado casa com várias unidades.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect } from 'react';
+import { mdiArrowLeft, mdiDownload } from '@mdi/js';
 import { bancoOp as supabase } from './banco';
 import { pendenciasEmAberto, type Dossie as DossieLido } from './OpVinculos';
 import { carregarDossiesDoLote, baseDoLote } from './OpVinculosLote';
 import { etapaDaOp, desdeQuandoNaEtapa, diasDesde, textoDias } from './EtapasOp';
 import { fluxoLabel, fluxoEfetivo } from './FluxoEntrega';
 import { fluxoDaOp, ehUnidadeDeEnvio, resumoDosFluxosDoLote } from './FluxoMisto';
-import { diaBR, Faixa, Botao, Selo } from './Interface';
+import { diaBR, Botao } from './Interface';
+import { CartaoVn, FaixaVn, LinhaVn, SeloVn, TituloVn } from './VisualNovo';
 import { mostrarAviso } from './Feedback';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { podeVerValores } from './utils/permissoes';
@@ -232,13 +234,9 @@ export async function montarPdfDossieLote(dados: LoteLido, { comHistorico = true
 }
 
 // ── Tela ─────────────────────────────────────────────────────────────────────
-// 12e77 (25/11/2026): os 42 estilos pintados à mão viraram classes `acn-dlote-*` (design.css); as tabelas seguem com a regra global de tabela (cabeçalho, margens e letra), só a largura mínima é daqui.
-const Secao = ({ titulo, tom = undefined, children }: { titulo: React.ReactNode; tom?: string; children?: React.ReactNode }) => (
-  <div className="acn-dlote-sec" data-tom={tom}>
-    <div className="acn-dlote-sec-titulo">{titulo}</div>
-    {children}
-  </div>
-);
+// Visual novo (etapa 2, 25/12/2026): os estilos são `acn-doss-*`, os mesmos do dossiê da OP (visual-novo-op.css).
+/** A situação de um registro ligado: aberto pede atenção; o cancelado, descartado ou reprovado terminou, mas não é um "feito". */
+export const tomDoVinculo = (v: { aberto?: boolean; status?: string | null }) => v.aberto ? 'atencao' as const : /cancelad|descartad|reprovad/i.test(String(v.status || '')) ? 'neutro' as const : 'bom' as const;
 
 /** `semTitulo`: quando embutido na janela do lote (OpLote.tsx), que já tem o título; cada unidade da tabela abre o detalhe da sua OP. */
 export function DossieLote({ base, onVoltar = null, semTitulo = false }: { base?: string; onVoltar?: (() => void) | null; semTitulo?: boolean }) {
@@ -272,151 +270,139 @@ export function DossieLote({ base, onVoltar = null, semTitulo = false }: { base?
   };
 
   const tentarDeNovo = <Botao pequeno onClick={() => setTentativa(t => t + 1)}>Tentar de novo</Botao>;
-  if (erro) return <div className="acn-dlote-estado"><Faixa tom="erro" acao={tentarDeNovo}>{erro}</Faixa></div>;
-  if (!dados) return <div className="acn-dlote-estado">Montando o dossiê do lote{total ? ` — ${total} OPs` : ''}...</div>;
-  if (!dados.dossies.length) return <div className="acn-dlote-estado">Nenhuma OP encontrada para o lote {base}.</div>;
+  if (erro) return <FaixaVn tom="ruim" titulo={erro} acao={tentarDeNovo} />;
+  if (!dados) return <div className="acn-doss-estado" role="status">Montando o dossiê do lote{total ? ` — ${total} OPs` : ''}...</div>;
+  if (!dados.dossies.length) return <div className="acn-doss-estado">Nenhuma OP encontrada para o lote {base}.</div>;
 
   const r = resumirLote(dados);
   const o = r.primeira;
+  const apoio = `${o.cliente_nome || '—'} · ${r.n} unidade(s)`;
+  const botoes = (
+    <>
+      {onVoltar && <Botao icone={mdiArrowLeft} onClick={onVoltar}>voltar à OP</Botao>}
+      <Botao variante="primario" icone={mdiDownload} onClick={baixarPdf} disabled={gerando}>
+        {gerando ? 'Gerando...' : 'Baixar PDF para imprimir'}
+      </Botao>
+    </>
+  );
   return (
-    <div id="dossie-lote" className="acn-dlote">
-      <div className="acn-dlote-topo">
-        <div>
-          {!semTitulo && <div className="acn-dlote-titulo">📦 Lote {r.base}</div>}
-          <div className="acn-dlote-sub">{o.cliente_nome || '—'} · {r.n} unidade(s)</div>
-        </div>
-        <div className="acn-dlote-acoes">
-          <label className="acn-dlote-historico">
-            <input type="checkbox" checked={comHistorico} onChange={e => setComHistorico(e.target.checked)} />
-            Incluir o histórico completo de cada OP no PDF
-          </label>
-          <Botao variante="primario" pequeno onClick={baixarPdf} disabled={gerando}>
-            {gerando ? 'Gerando...' : '📄 Baixar PDF para imprimir'}
-          </Botao>
-          {onVoltar && <Botao pequeno onClick={onVoltar}>← voltar à OP</Botao>}
-        </div>
+    <div id="dossie-lote" className="acn-doss">
+      {semTitulo ? <div className="acn-doss-topo"><p>{apoio}</p><div>{botoes}</div></div> : <TituloVn sub={apoio} acoes={botoes}>Lote {r.base}</TituloVn>}
+      {/* opção do papel, não um dado do lote: mexer nela não faz a janela perguntar se quer salvar */}
+      <label className="acn-doss-historico" data-acn-nao-suja="">
+        <input type="checkbox" checked={comHistorico} onChange={e => setComHistorico(e.target.checked)} />
+        Incluir o histórico completo de cada OP no PDF
+      </label>
+
+      <div className="acn-jop-situacao">
+        {r.falhas.length > 0 && <FaixaVn tom="ruim" titulo={`Não foi possível ler: ${fraseDasFalhas(r.falhas, r.n)}`} acao={tentarDeNovo}>{AVISO_INCOMPLETO}</FaixaVn>}
+        <div className="acn-doss-selos">{r.porSituacao.map(([s, n]) => <SeloVn key={s} tom="info">{n} em {s}</SeloVn>)}</div>
+        {r.pendencias.length > 0 && (
+          <FaixaVn tom="atencao" titulo={`${r.pendencias.length} pendência(s) em aberto no lote`}>
+            <ul className="acn-doss-pend">{r.pendencias.map(p => <li key={`${p.tipo}:${p.id}`}>{`${p.setor || p.grupo}: ${p.titulo} (${textoUnidades(p.unidades!, r.n)})`}</li>)}</ul>
+          </FaixaVn>
+        )}
       </div>
 
-      {r.falhas.length > 0 && (
-        <div className="acn-dlote-faixa">
-          <Faixa tom="erro" acao={tentarDeNovo}>
-            Não foi possível ler: {fraseDasFalhas(r.falhas, r.n)}. {AVISO_INCOMPLETO}
-          </Faixa>
+      <div className="acn-doss-meio">
+        <div className="acn-doss-dupla">
+          <CartaoVn titulo="Resumo do lote">
+            {[
+              ['Cliente', o.cliente_nome], ['Pedido de venda', r.origem.oportunidade?.numero_pv], ['Tipo de projeto', o.tipo_projeto],
+              ['Fluxo de entrega', r.fluxos.misto ? 'Misto — ' + r.fluxos.texto : fluxoLabel(fluxoEfetivo(o.tipo_projeto, o.fluxo_entrega))], ['Unidades', r.n], ['Empresa', o.faturamento_empresa],
+              ['Comercial', o.responsavel_comercial || o.vendedor], ['Destino', r.destino],
+              ['Entrada', fmtD(o.data_entrada)], ['Prazo', r.prazoMin ? (r.prazoMin === r.prazoMax ? fmtD(r.prazoMin) : `${fmtD(r.prazoMin)} a ${fmtD(r.prazoMax)}`) : null],
+              ...(verValores ? [['Valor total do lote', valorDoLoteTexto(r, fmtR(r.valorTotal))], ['Valor por carro (médio)', valorDoLoteTexto(r, fmtR(r.n ? r.valorTotal / r.n : null))]] : []),
+            ].map(([rot, val]) => <LinhaVn key={rot} nome={rot}>{val || '—'}</LinhaVn>)}
+          </CartaoVn>
+
+          <CartaoVn titulo="Itens vendidos (por carro)" className="acn-doss-pilha">
+            {r.gruposDeItens.map((g, i) => (
+              <div key={i}>
+                {r.gruposDeItens.length > 1 && <p className="acn-doss-difere">Unidades {textoUnidades(g.unidades, r.n)} (os itens diferem entre as unidades):</p>}
+                {g.itens.length ? (
+                  <table className="acn-vn-tabela">
+                    <thead><tr><th>Item</th><th>Qt por carro</th><th>Descrição</th></tr></thead>
+                    <tbody>{g.itens.map((it, k) => (
+                      <tr key={k}><td>{it.nome || '—'}</td><td><strong>{it.quantidade ?? '—'}</strong></td><td>{it.descricao || ''}</td></tr>
+                    ))}</tbody>
+                  </table>
+                ) : <div className="acn-ajuda">Nenhum item vendido registrado.</div>}
+              </div>
+            ))}
+          </CartaoVn>
         </div>
-      )}
 
-      <Secao titulo="Resumo do lote">
-        <div className="acn-dlote-resumo">
-          {[
-            ['Cliente', o.cliente_nome], ['Pedido de venda', r.origem.oportunidade?.numero_pv], ['Tipo de projeto', o.tipo_projeto],
-            ['Fluxo de entrega', r.fluxos.misto ? 'Misto — ' + r.fluxos.texto : fluxoLabel(fluxoEfetivo(o.tipo_projeto, o.fluxo_entrega))], ['Unidades', r.n], ['Empresa', o.faturamento_empresa],
-            ['Comercial', o.responsavel_comercial || o.vendedor], ['Destino', r.destino],
-            ['Entrada', fmtD(o.data_entrada)], ['Prazo', r.prazoMin ? (r.prazoMin === r.prazoMax ? fmtD(r.prazoMin) : `${fmtD(r.prazoMin)} a ${fmtD(r.prazoMax)}`) : null],
-            ...(verValores ? [['Valor total do lote', valorDoLoteTexto(r, fmtR(r.valorTotal))], ['Valor por carro (médio)', valorDoLoteTexto(r, fmtR(r.n ? r.valorTotal / r.n : null))]] : []),
-          ].map(([rot, val]) => (
-            <div key={rot}>
-              <div className="acn-dlote-rot">{rot}</div>
-              <div className="acn-dlote-val">{val ?? '—'}</div>
-            </div>
-          ))}
-        </div>
-        <div className="acn-dlote-situacoes">
-          {r.porSituacao.map(([s, n]) => (
-            <Selo key={s} familia="info" ponto={false}>{n} em {s}</Selo>
-          ))}
-        </div>
-      </Secao>
+        {r.textos.length > 0 && (
+          <CartaoVn titulo="Descrição e observações" className="acn-jop-textos">
+            {r.textos.map(tx => tx.grupos.map((g, k) => {
+              const rotulo = `${tx.rotulo}${legendaDasUnidades(g, r.n) ? ` · ${legendaDasUnidades(g, r.n)}` : ''}`;
+              return tx.atencao
+                ? <FaixaVn key={tx.campo + k} tom="ruim" titulo={rotulo}>{g.texto}</FaixaVn>
+                : <div key={tx.campo + k}><div className="acn-opl-rot">{rotulo}</div><div className="acn-jop-texto">{g.texto}</div></div>;
+            }))}
+          </CartaoVn>
+        )}
 
-      {r.textos.length > 0 && (
-        <Secao titulo="Descrição e observações" tom="atencao">
-          {r.textos.map(tx => tx.grupos.map((g, k) => (
-            <div key={tx.campo + k} className="acn-dlote-obs">
-              <div className="acn-dlote-rot" data-atencao={tx.atencao ? '1' : undefined}>{tx.rotulo}{legendaDasUnidades(g, r.n) ? ` · ${legendaDasUnidades(g, r.n)}` : ''}</div>
-              <div className="acn-dlote-obs-texto">{g.texto}</div>
-            </div>
-          )))}
-        </Secao>
-      )}
-
-      <Secao titulo="Itens vendidos (por carro)" tom="info">
-        {r.gruposDeItens.map((g, i) => (
-          <div key={i} className="acn-dlote-grupo">
-            {r.gruposDeItens.length > 1 && <div className="acn-dlote-difere">Unidades {textoUnidades(g.unidades, r.n)} (os itens diferem entre as unidades):</div>}
-            {g.itens.length ? (
-              <table className="acn-dlote-tab">
-                <thead><tr><th>Item</th><th>Qt por carro</th><th>Descrição</th></tr></thead>
-                <tbody>{g.itens.map((it, k) => (
-                  <tr key={k}><td>{it.nome || '—'}</td><td><strong>{it.quantidade ?? '—'}</strong></td><td className="acn-dlote-mudo">{it.descricao || ''}</td></tr>
-                ))}</tbody>
-              </table>
-            ) : <div className="acn-dlote-vazio">Nenhum item vendido registrado.</div>}
-          </div>
-        ))}
-      </Secao>
-
-      <Secao titulo="Carro a carro" tom="marca">
-        <div className="acn-rolagem">
-          <table className="acn-dlote-tab larga">
-            <thead><tr><th>Unid.</th>{r.fluxos.misto && <th>Fluxo</th>}<th>Modelo</th><th>Chassi</th><th>Placa</th><th>Situação</th><th>Onde está</th><th>Há</th><th>Pend.</th></tr></thead>
-            <tbody>{r.unidades.map((u) => (
-              <tr key={u.id}>
-                <td><LinkOpl opl={u.opl as unknown as Opl} currentUser={usuario} /></td>{r.fluxos.misto && <td>{u.fluxo}</td>}<td>{u.modelo || '—'}</td>
-                {r.fluxos.misto && u.envio
-                  ? <td colSpan={2}><span className="acn-dlote-mudo">envio: sem chassi nem placa</span></td>
-                  : <><td>{u.chassi || '—'}</td><td>{u.placa || '—'}</td></>}
-                <td>{u.situacao}</td><td>{u.onde}</td><td>{u.desde}</td>
-                <td className={u.pendencias ? 'acn-txt-atencao' : undefined}>{u.pendencias || '—'}</td>
-              </tr>
-            ))}</tbody>
-          </table>
-        </div>
-      </Secao>
-
-      {r.pendencias.length > 0 && (
-        <div className="acn-dlote-faixa">
-          <Faixa tom="atencao">
-            <strong>{r.pendencias.length} pendência(s) em aberto no lote</strong>
-            <div>{r.pendencias.map(p => `${p.setor || p.grupo}: ${p.titulo} (${textoUnidades(p.unidades!, r.n)})`).join(' · ')}</div>
-          </Faixa>
-        </div>
-      )}
-
-      {ORDEM_GRUPOS.map(g => {
-        const itens = r.vinculos.filter(v => v.grupo === g);
-        if (!itens.length) return null;
-        return (
-          <Secao key={g} titulo={`${TITULO_GRUPO[g]} (${itens.length})`}>
-            <div className="acn-rolagem">
-              <table className="acn-dlote-tab media">
-                <thead><tr><th>Unid.</th><th>O quê</th><th>Setor</th><th>Situação</th><th>Responsável</th><th>Data</th>{verValores && <th className="acn-dir">Valor</th>}</tr></thead>
-                <tbody>{itens.map(v => (
-                  <tr key={`${v.tipo}:${v.id}`}>
-                    <td>{textoUnidades(v.unidades, r.n)}</td>
-                    <td><strong>{v.numero ? v.numero + ' · ' : ''}{v.titulo}</strong></td>
-                    <td>{v.setor || '—'}</td>
-                    <td><span className={v.aberto ? 'acn-txt-atencao' : 'acn-txt-ok'}>{v.status || '—'}</span></td>
-                    <td>{v.responsavel || '—'}</td><td>{fmtD(v.data)}</td>
-                    {verValores && <td className="acn-dir">{v.valor != null ? fmtR(v.valor) : '—'}</td>}
-                  </tr>
-                ))}</tbody>
-              </table>
-            </div>
-          </Secao>
-        );
-      })}
-
-      <Secao titulo="Histórico de cada OP">
-        {dados.dossies.map((d) => (
-          <details key={d.op.id} className="acn-dlote-det">
-            <summary>{d.op.opl} — {d.logs.length} evento(s)</summary>
-            <table className="acn-dlote-tab">
-              <tbody>{d.logs.map((l, k) => (
-                <tr key={k}><td className="acn-nowrap">{fmtDH(l.data_hora)}</td><td>{l.setor || '—'}</td><td>{l.usuario_nome || '—'}</td><td>{l.evento}</td></tr>
+        <CartaoVn titulo="Carro a carro">
+          <div className="acn-rolagem">
+            <table className="acn-vn-tabela acn-doss-carros">
+              <thead><tr><th>Unid.</th>{r.fluxos.misto && <th>Fluxo</th>}<th>Modelo</th><th>Chassi</th><th>Placa</th><th>Situação</th><th>Onde está</th><th>Há</th><th>Pend.</th></tr></thead>
+              <tbody>{r.unidades.map((u) => (
+                <tr key={u.id}>
+                  <td><LinkOpl opl={u.opl as unknown as Opl} currentUser={usuario} /></td>{r.fluxos.misto && <td>{u.fluxo}</td>}<td>{u.modelo || '—'}</td>
+                  {r.fluxos.misto && u.envio
+                    ? <td colSpan={2}><span className="acn-doss-mudo">envio: sem chassi nem placa</span></td>
+                    : <><td>{u.chassi || '—'}</td><td>{u.placa || '—'}</td></>}
+                  <td>{u.situacao}</td><td>{u.onde}</td><td>{u.desde}</td>
+                  <td>{u.pendencias ? <SeloVn tom="atencao" title={`${u.pendencias} pendência(s) em aberto`}>{u.pendencias}</SeloVn> : '—'}</td>
+                </tr>
               ))}</tbody>
             </table>
-          </details>
-        ))}
-      </Secao>
+          </div>
+        </CartaoVn>
+
+        {ORDEM_GRUPOS.map(g => {
+          const itens = r.vinculos.filter(v => v.grupo === g);
+          if (!itens.length) return null;
+          return (
+            <CartaoVn key={g} titulo={`${TITULO_GRUPO[g]} (${itens.length})`}>
+              <div className="acn-rolagem">
+                <table className="acn-vn-tabela acn-doss-tab">
+                  <thead><tr><th>Unid.</th><th>O quê</th><th>Setor</th><th>Situação</th><th>Responsável</th><th>Data</th>{verValores && <th className="acn-dir">Valor</th>}</tr></thead>
+                  <tbody>{itens.map(v => (
+                    <tr key={`${v.tipo}:${v.id}`}>
+                      <td>{textoUnidades(v.unidades, r.n)}</td>
+                      <td><b>{v.numero ? v.numero + ' · ' : ''}{v.titulo}</b></td>
+                      <td>{v.setor || '—'}</td>
+                      <td>{v.status ? <SeloVn tom={tomDoVinculo(v)}>{v.status}</SeloVn> : '—'}</td>
+                      <td>{v.responsavel || '—'}</td><td>{fmtD(v.data)}</td>
+                      {verValores && <td className="acn-dir">{v.valor != null ? fmtR(v.valor) : '—'}</td>}
+                    </tr>
+                  ))}</tbody>
+                </table>
+              </div>
+            </CartaoVn>
+          );
+        })}
+
+        <CartaoVn titulo="Histórico de cada OP">
+          {dados.dossies.map((d) => (
+            <details key={d.op.id} className="acn-doss-det">
+              <summary>{d.op.opl} — {d.logs.length} evento(s)</summary>
+              <ul className="acn-jop-hist acn-doss-hist">
+                {d.logs.map((l, k) => (
+                  <li key={k}>
+                    <span>{fmtDH(l.data_hora)}</span>
+                    <span><b>{l.setor || '—'}</b>{` · ${l.usuario_nome || '—'}`}</span>
+                    <p>{l.evento}</p>
+                  </li>
+                ))}
+              </ul>
+            </details>
+          ))}
+        </CartaoVn>
+      </div>
     </div>
   );
 }
