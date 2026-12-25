@@ -203,3 +203,9 @@ Cada entrada é um erro que já custou tempo e a regra que o impede de voltar. *
 - **Sintoma (achados de revisão):** cancelar um agendamento antigo devolvia a OP ao começo; uma janela esquecida trazia de volta OS cancelada ou regravava a BOM; salvar o card do CRM desfazia o que outra pessoa mudara. Folhas de impressão e textos formatados aceitavam código digitado.
 - **Causa Raiz:** gravação só pelo `id`, mandando todos os campos; HTML montado com o texto cru.
 - **Regra de Prevenção:** passagem de etapa usa `gravarOSSeNaEtapa` / `gravarOPSeNaEtapa` (`GravarSeNaEtapa.ts`); tela de edição grava só o que mudou (`SoOQueMudou.ts`); folha, e-mail ou `innerHTML` com texto digitado usa `escHtml`/`escDados` (`EscaparHtml.ts`), e texto formatado, `limparHtml`.
+
+### [25/12/2026] A janela de confirmação do banco vence sem chegar a quem vai clicar
+
+- **Sintoma:** `apply_migration` com comando que apaga (`drop`) voltou "expired" três vezes, a última com o usuário na frente do computador. Nada foi aplicado.
+- **Causa Raiz:** o conector do Supabase pede o clique numa janela que vence em 10 minutos; ela pode não aparecer onde a pessoa está olhando.
+- **Regra de Prevenção:** depois da segunda vez, não repetir: perguntar ao usuário o caminho e, se ele preferir o terminal, dar o comando `npx supabase@3.6.0 db query --remote=<projeto> -f <arquivo>` com o SQL entre `begin;` e `commit;` (ou entra tudo, ou nada), **para ele rodar**; nunca `--yes` e nunca reescrever o SQL só para fugir da confirmação. Conferir depois no banco o que entrou.
