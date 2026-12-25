@@ -20,6 +20,7 @@
 //     Comprado com prazo de entrega vencido e sem recebimento → Compras e
 //     Almoxarifado dão a posição (e recebem uma menção).
 // ─────────────────────────────────────────────────────────────────────────────
+import { ETAPAS_COMPRA, DESCARTADA } from './ComprasEtapas';
 import { CamposDoPagamento } from './CartoesPecas';   // 16/12/2026: cartões (C1)
 import { ehMercadoLivre } from './MercadoLivreRegras';
 import { formVazio, erroDoPagamento, type FormDoPagamento, type Cartao } from './CartoesRegras';
@@ -65,8 +66,7 @@ import { DEVOLVIDA, ETAPAS_ANTES_DA_COMPRA, itensDoPedido, solicitanteAindaCance
 // encerra a compra é o material chegar, e o nome antigo confundia com a
 // conclusão da aprovação. O valor gravado no banco também é "Recebido" — os
 // 15 pedidos antigos foram migrados, para não existirem dois nomes.
-export const ETAPAS_COMPRA = ['Pendente', 'Em Andamento', 'Aguardando Aprovação', 'Aprovado', 'Comprado', 'Recebido'];
-export const DESCARTADA = 'Descartada';
+export { ETAPAS_COMPRA, DESCARTADA };
 export const COR_ETAPA_COMPRA: Record<string, string> = {
   'Pendente': '#f59e0b', 'Em Andamento': '#3b82f6', 'Aguardando Aprovação': '#ea580c', 'Aprovado': '#0ea5e9',
   'Comprado': '#7c3aed', 'Recebido': '#22c55e', 'Descartada': '#64748b', 'Devolvida': '#b45309',

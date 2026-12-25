@@ -1,0 +1,49 @@
+/* VISUAL NOVO — COMPRAS (etapa 10, 25/12/2026): ComprasTab.tsx, ComprasDetalhe.tsx e ComprasJanelas.tsx. A barra, as faixas e o cartão usam `acn-pcp-*` e `acn-adp-*`. */
+.acn-cpr .acn-pcp-topo { margin: 0; }
+.acn-cpr .acn-pcp-topo .acn-vn-busca { flex: 0 1 260px; }
+html body .acn-cpr .acn-pcp-topo select.acn-input:not(#acn) { flex: 0 1 auto; width: auto; max-width: 230px; }
+.acn-cpr .acn-pcp-faixas { padding-bottom: 0; }
+.acn-cpr .acn-vn-quadro { padding-top: 10px; grid-auto-columns: minmax(205px, 1fr); }
+.acn-cpr-espera { display: contents; }
+.acn-cpr-espera[inert] > * { opacity: .55; }
+.acn-cpr .acn-cmp-card[draggable=true] { cursor: grab; }
+.acn-cpr .acn-cmp-card { padding: 9px 10px; font-size: 13px; box-shadow: none; }
+.acn-cpr .acn-cmp-card.arrastando { opacity: .5; }
+.acn-cpr-valor { color: var(--acn-vn-tinta); font-size: 13px; }
+.acn-cpr-campo { display: inline-flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-width: 0; }
+.acn-cpr-itens small { display: block; font-size: 12px; color: var(--acn-vn-apagado); }
+.acn-cpr-itens { margin-top: 6px; }
+.acn-cpr .acn-vn-linha .acn-cpr-campo { justify-content: flex-end; }
+html body .acn-vn .acn-cmp-origem:not(#acn) { margin: 0; min-height: 22px; border-radius: 6px; font-size: 12px; }
+html body .acn-vn .acn-b.acn-cmp-link:not(#acn), html body .acn-vn .acn-b.acn-cmp-vermais:not(#acn) { padding: 0 4px; border: 0; color: var(--acn-vn-link); font-size: 13px; font-weight: 600; }
+html body .acn-vn .acn-cmp-link-web:not(#acn) { min-height: 32px; font-size: 13px; color: var(--acn-vn-link); }
+.acn-vn :is(.acn-cmp-chip, .acn-cmp-oc) { font-size: 12px; }
+html body .acn-cpr :is(.acn-fraco, .acn-ajuda):not(#acn) { color: var(--acn-vn-apagado) !important; }
+.acn-cpr-tabela { margin-bottom: 18px; }
+/* a coluna de ações fica presa à direita: com o overflow do visual novo na própria tabela ela não prende */
+html body .acn-vn.acn-cpr .acn-cpr-tabela table:not(.acn-tab-cartoes):not(#acn) { overflow: visible; }
+.acn-cpr-tabela table:not(.acn-tab-cartoes) td:nth-child(2) { min-width: 130px; }
+.acn-cpr-tabela table:not(.acn-tab-cartoes) td:first-child { min-width: 140px; }
+html body .acn-vn .acn-cpr-tabela .acn-cmp-toggle:not(#acn) { max-width: 100%; white-space: normal; text-align: left; }
+html body .acn-cpr button.acn-vn-kc-codigo:not(#acn) { min-height: 32px; margin: -6px 0; padding: 6px 0; }
+@media (hover: none) and (pointer: coarse) { html body .acn-cpr button.acn-vn-kc-codigo:not(#acn) { min-height: 40px; margin: -9px 0; padding: 9px 0; } }
+/* o número dentro da etapa escolhida, no celular */
+.acn-cpr .acn-set-bt.acn-b-primario .acn-set-n { background: #0b4c61; color: #fff; }
+.acn-cpr-aprov { border: 2px solid var(--acn-vn-atencao-borda); border-radius: 10px; background: var(--acn-vn-atencao-claro); }
+.acn-cpr-aprov > .acn-vn-faixa { margin: 0; border: 0; background: transparent; }
+.acn-cpr-aprov .acn-cmp-aprov-item { padding: 8px 16px; }
+@media (pointer: coarse) { html body .acn-vn :is(.acn-b.acn-cmp-link, .acn-b.acn-cmp-vermais, .acn-cmp-link-web):not(#acn) { min-height: 40px; } }
+@media (max-width: 639.98px) {
+  .acn-cpr.acn-vn-rola:has(.acn-adp-celular) > .acn-vn-conteudo { padding: 0; }
+  html body .acn-cpr .acn-pcp-topo select.acn-input:not(#acn) { flex: 1 1 40%; min-width: 0; width: 40%; max-width: none; }
+  .acn-cpr .acn-pcp-topo .acn-vn-busca { flex: 1 1 100%; }
+}
+/* janelas */
+.acn-cpr-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.acn-vn .acn-cpr-form .form-group { margin: 0; }
+html body .acn-vn .acn-cpr-form .acn-input:not(#acn) { width: 100%; box-sizing: border-box; }
+.acn-vn :is(.acn-cmp-opres-item, .acn-cmp-centro) { min-height: 40px; font-size: 14px; }
+.acn-vn .acn-cmp-obs-hist { font-size: 14px; }
+.acn-vn .acn-cmp-recebidos-lista { max-height: none; border: 0; }
+.acn-cpr-recebidos-busca { margin-bottom: 12px; }
+.acn-vn .acn-cmp-col-linha { padding: 8px 0; font-size: 14px; }

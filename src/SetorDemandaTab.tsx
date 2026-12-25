@@ -17,6 +17,7 @@ import DemandaAvulsaPanel from './DemandaAvulsaPanel';
 import { confirmar, pedirTexto } from './Feedback';
 import { hojeISO, diaISO, Faixa, Botao, Chips, Abas, BotaoLink, MenuAcoes, Selo, type Familia } from './Interface';
 import Icone from './Icone';
+import { DemandasDoCompras, QuadrosDoCompras } from './ComprasQuadros';
 import { AbasVn, AcoesVn, BuscaVn, DadosVn, FaixaVn, LinhaVn, ParteVn, SeloVn, TelaVn, TituloVn, VisaoVn } from './VisualNovo';
 import { ItemVn, ListaDetalhe } from './VisualNovoLista';
 import { JanelaVn } from './VisualNovoJanela';
@@ -1106,15 +1107,16 @@ function TelaDoSetor({ currentUser, setor, cor, layoutUnico = false, slotRequisi
       {!layoutUnico && !telaEndereco && <Abas className="acn-set-abas" ativa={abaAtiva} onChange={setAbaAtiva} itens={abas} />}
 
       {layoutUnico ? (
-        /* Ordem pedida: relatório → requisições → análise → demandas → histórico */
-        <>
-          <RelatoriosSetor setor={setor} cor={cor} recolhido />
-          {slotRequisicoes}
-          {painelAnalise}
-          {cardDemandas}
-          <OplMovimentadas setor={setor} />
-          <DemandaFooter setor={setor} />
-        </>
+        /* a tela inteira é a do Compras (ComprasTab, TelaVn), que diz onde estes quadros aparecem: ver ComprasQuadros.tsx */
+        <DemandasDoCompras.Provider value={erroLeitura && !demandas.length ? null : pendentes + andamento}>
+          <QuadrosDoCompras.Provider value={<>
+            {painelAnalise}
+            {cardDemandas}
+            <RelatoriosSetor setor={setor} cor={cor} recolhido />
+            <OplMovimentadas setor={setor} />
+            <DemandaFooter setor={setor} />
+          </>}>{slotRequisicoes}</QuadrosDoCompras.Provider>
+        </DemandasDoCompras.Provider>
       ) : abaAtiva === 'relatorios' ? <RelatoriosSetor setor={setor} cor={cor} /> : (
         <>
           {cardDemandas}
@@ -1307,7 +1309,7 @@ function TelaDoSetor({ currentUser, setor, cor, layoutUnico = false, slotRequisi
       )}
     </>
   );
-  if (layoutUnico) return <div>{conteudo}</div>;
+  if (layoutUnico) return conteudo;
   if (!telaEndereco) return <div className="acn-setor">{conteudo}</div>;
   return <TelaVn rola className="acn-setor" abas={<AbasVn ativa={abaAtiva} onChange={setAbaAtiva} itens={abas} />}>{conteudo}</TelaVn>;
 }
