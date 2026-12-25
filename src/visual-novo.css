@@ -51,6 +51,8 @@ body.dark .acn-vn {
 
 /* ── A tela: ocupa a área de conteúdo inteira; lista, detalhe e colunas rolam por dentro ─────────────────────── */
 html body .acn-main:has(.acn-vn-tela):not(.acn-main-tv):not(#acn) { padding: 0 !important; }
+/* a tela nova diz o próprio nome no caminho do cabeçalho (e no topo do celular): o título antigo do DashboardTab sairia duas vezes */
+.acn-main:has(.acn-vn-tela) > .acn-tela-cab { display: none; }
 .acn-vn-tela { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--acn-vn-fundo); }
 .acn-vn-marca { display: contents; }
 .acn-vn-conteudo { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
@@ -69,6 +71,7 @@ html body .acn-vn .acn-vn-abas .acn-aba em { padding: 1px 8px; font-size: 12px; 
 .acn-vn-barra-dir { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 .acn-vn-busca { display: flex; align-items: center; gap: 8px; min-width: 0; height: var(--acn-vn-alvo); padding: 0 10px; border: 1px solid var(--acn-vn-borda); border-radius: 8px; background: var(--acn-vn-folha); color: var(--acn-vn-apagado); }
 .acn-vn-barra .acn-vn-busca { flex: 0 1 260px; }
+@media (pointer: coarse) { .acn-vn-busca { height: 42px; } }
 .acn-vn-busca:focus-within { border-color: var(--acn-vn-link); box-shadow: var(--acn-focus); }
 html body .acn-vn .acn-vn-busca input:not(#acn) { flex: 1; min-width: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0 !important; background: transparent !important; color: var(--acn-vn-tinta) !important; font-size: 14px; box-shadow: none; }
 .acn-vn-busca input::-webkit-search-cancel-button { display: none; }
@@ -85,6 +88,7 @@ html body .acn-vn .acn-chips > button.on:not(#acn) { border-color: var(--acn-vn-
 html body .acn-vn .acn-chips.acn-vn-visao { gap: 0; flex-wrap: nowrap; border: 1px solid var(--acn-vn-borda); border-radius: 8px; overflow: hidden; background: var(--acn-vn-folha); }
 html body .acn-vn .acn-chips.acn-vn-visao > button:not(#acn) { min-height: 38px; padding: 0 14px; border: 0; border-radius: 0; background: transparent; }
 html body .acn-vn .acn-chips.acn-vn-visao > button.on:not(#acn) { background: var(--acn-vn-acao); color: #fff; font-weight: 700; }
+@media (pointer: coarse) { html body .acn-vn .acn-chips.acn-vn-visao > button:not(#acn) { min-height: 40px; } }
 
 /* ── Botões ──────────────────────────────────────────────────────────────────────────────────────────────────── */
 html body .acn-vn .acn-b:not(#acn) { height: auto; min-height: var(--acn-vn-alvo); padding: 0 16px; border-width: 2px; border-radius: 8px; font-size: 14px; font-weight: 700; box-shadow: none; }
@@ -165,6 +169,8 @@ html body .acn-vn :is(.acn-vn-titulo, .acn-vn-janela-nome) h1 { margin: 0; font-
 .acn-vn-dados dt { font-size: 12px; color: var(--acn-vn-apagado); }
 .acn-vn-dados dd { margin: 0; font-size: 17px; font-weight: 700; color: var(--acn-vn-tinta); overflow-wrap: anywhere; font-variant-numeric: tabular-nums; }
 .acn-vn-dados > [data-tom=ruim] dd { color: var(--acn-vn-ruim); }
+.acn-vn-dados > [data-tom=atencao] { border-color: var(--acn-vn-atencao-borda); }
+.acn-vn-dados > [data-tom=atencao] dd { color: var(--acn-vn-atencao); }
 html body .acn-vn :is(.acn-vn-parte, .acn-vn-cartao) > h3 { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 14px 0 8px !important; font-size: 12px !important; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--acn-vn-apagado) !important; }
 .acn-vn-cartao { min-width: 0; padding: 14px 16px; border: 1px solid var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); }
 html body .acn-vn .acn-vn-cartao > h3 { margin-top: 0 !important; }

@@ -1,0 +1,96 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   VISUAL NOVO — ADAPTAÇÃO (etapa 5): ProducaoTab.tsx e as peças dela. A barra, as faixas, a linha da lista e o detalhe usam as classes `acn-pcp-*` do visual-novo-pcp.css.
+   ══════════════════════════════════════════════════════════════════════════ */
+/* a barra e as faixas ficam no alto da moldura, fora do miolo que tem margem */
+.acn-adp .acn-pcp-topo.acn-adp-topo { margin: 0; }
+.acn-adp .acn-pcp-faixas { grid-template-columns: repeat(auto-fit, minmax(min(100%, 400px), 1fr)); padding-bottom: 0; }
+.acn-adp-topo .acn-vn-busca { flex: 0 1 240px; }
+/* em cima a busca, os filtros e a visão; embaixo a fila e quantas OPs há */
+.acn-adp .acn-adp-topo .acn-filtros > .acn-chips { flex: 0 1 auto !important; }
+@container (max-width: 1180px) { .acn-adp .acn-adp-topo .acn-filtros > .acn-chips { flex: 1 1 100% !important; } }
+.acn-adp-topo [data-teste=resumo-da-fila] { order: 4; flex: 1 1 200px; }
+html body .acn-adp-topo .acn-input:not(#acn) { flex: 0 1 auto; }
+html body .acn-adp-topo .acn-prod-f-status:not(#acn) { width: 190px; }
+html body .acn-adp-topo .acn-prod-f-tecnico:not(#acn) { width: 170px; }
+.acn-adp-mais { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px; padding: 0 18px 10px; }
+.acn-adp-mais > label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--acn-vn-texto); }
+.acn-adp .acn-vn-quadro { padding-top: 10px; }
+.acn-adp-apoio { display: grid; grid-template-columns: minmax(0, 1fr); gap: 0; }
+.acn-adp-apoio[hidden] { display: none; }
+
+/* a coluna de ações fica presa à direita: com o `overflow` do visual novo na própria tabela ela não prende */
+html body .acn-vn.acn-adp .acn-prod-tabela table:not(.acn-tab-cartoes):not(#acn) { overflow: visible; }
+
+/* o cartão do quadro */
+.acn-adp-linhas { display: grid; gap: 3px; margin-top: 5px; font-size: 12px; color: var(--acn-vn-texto); }
+.acn-adp-linhas > span { overflow-wrap: anywhere; }
+.acn-adp-linhas > span > svg { display: inline-block !important; vertical-align: -2px; }
+.acn-adp-linhas > [data-tom=ruim] { color: var(--acn-vn-ruim); font-weight: 600; }
+.acn-adp-linhas > [data-tom=atencao] { color: var(--acn-vn-atencao); font-weight: 600; }
+.acn-adp-linhas > [data-tom=info] { color: var(--acn-vn-link); font-weight: 600; }
+.acn-adp-etapa { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; }
+.acn-adp-linhas > .acn-eng-selo-linha { min-width: 0; max-width: 100%; }
+html body .acn-vn .acn-adp-linhas .acn-eng-selo-linha > .acn-b:not(#acn) { max-width: 100%; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+html body .acn-adp .acn-adp-linhas .acn-tag:not(#acn) { max-width: 100%; height: auto; white-space: normal; line-height: 1.35; padding-block: 3px; }
+.acn-adp-pe { display: flex; align-items: center; flex-wrap: wrap; justify-content: space-between; gap: 6px; margin-top: 8px; }
+.acn-adp-filhos { display: grid; gap: 8px; padding-left: 8px; border-left: 3px solid var(--acn-vn-borda-forte); }
+.acn-adp-vazio { margin: 6px 4px; font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-adp-situacao { display: flex; align-items: center; align-content: flex-start; flex-wrap: wrap; gap: 8px 12px; }
+.acn-adp-celular { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.acn-adp-celular > .acn-set { flex: 0 0 auto; padding: 8px 12px 0; }
+.acn-adp-celular .acn-vn-quadro { grid-auto-columns: minmax(0, 1fr); }
+html body .acn-adp-celular > .acn-set:not(#acn) { flex-wrap: nowrap; }
+/* celular: uma faixa de aviso por vez, correndo de lado; o quadro rola com a página, como sempre foi */
+@media (max-width: 639.98px) {
+  .acn-adp .acn-pcp-faixas { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 100%; max-height: none; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding: 0 12px; }
+  .acn-adp .acn-pcp-faixas > * { scroll-snap-align: start; }
+  .acn-adp-topo .acn-vn-barra .acn-vn-busca { flex: 1 1 190px; }
+  .acn-adp-mais { padding: 0 12px 10px; }
+  .acn-adp-mais > .acn-input, .acn-adp-mais > label { flex: 1 1 100%; }
+  .acn-adp.acn-vn-rola:has(.acn-adp-celular) > .acn-vn-conteudo { padding: 0; }
+  .acn-adp-celular .acn-vn-coluna-corpo { overflow: visible; }
+}
+
+/* escolha da equipe */
+.acn-adp-equipes { display: grid; gap: 8px; }
+html body .acn-vn .acn-adp-equipes > button:not(#acn) { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 12px; width: 100%; min-height: 44px; padding: 8px 14px; border: 1px solid var(--acn-vn-borda); border-radius: 9px; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); font-size: 14px; text-align: left; white-space: normal; cursor: pointer; }
+html body .acn-vn .acn-adp-equipes > button[aria-pressed=true]:not(#acn) { border-color: var(--acn-vn-acao); box-shadow: inset 0 0 0 1px var(--acn-vn-acao); background: var(--acn-vn-escolhido); }
+.acn-adp-equipes span { font-size: 13px; color: var(--acn-vn-apagado); }
+
+/* dentro do Telecom (ainda no visual antigo em volta): um quadro com altura própria */
+.acn-adp-dentro { display: flex; flex-direction: column; border: 1px solid var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-fundo); overflow: hidden; }
+.acn-adp-dentro .acn-vn-quadro { grid-auto-columns: minmax(196px, 1fr); }
+.acn-adp-dentro:not(.acn-vn-rola) { height: max(520px, calc(100dvh - 230px)); }
+
+/* peças de sempre dentro da Adaptação: letra de 12 px ou mais e altura de clique (R14) */
+html body .acn-adp :is(.acn-tag, .acn-pausa-fora, td .acn-forte, td .acn-txt-atencao):not(#acn) { font-size: 12px !important; }
+html body .acn-adp td small:not(#acn) { font-size: 12px !important; }
+html body .acn-vn .acn-serial-acoes > button:not(#acn) { min-height: 32px; font-size: 13px; }
+html body .acn-adp .acn-set-bt[data-ativa="1"] .acn-set-n:not(#acn) { background: rgba(0, 0, 0, .28); color: #fff; }
+html body .acn-adp .acn-set-bt[data-ativa="0"] .acn-set-n:not(#acn) { background: var(--acn-vn-conta); color: var(--acn-vn-tinta); }
+@media not all and (pointer: coarse) { html body .acn-adp button.acn-vn-kc-codigo:not(#acn) { min-height: 32px; margin: -6px 0; padding: 6px 0; } }
+@media (pointer: coarse) { html body .acn-vn .acn-serial-acoes > button:not(#acn) { min-width: 44px; min-height: 40px; } }
+
+/* SAC veicular, agendamentos, voucher e equipes */
+.acn-adp-miolo { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 14px 18px var(--acn-folga-flutuantes); }
+.acn-adp .acn-pcp-faixas.acn-adp-faixas-dentro { padding-bottom: 10px; }
+.acn-adp-relato { margin-top: 16px; }
+.acn-vn .acn-prod-texto { font-size: 14px; }
+html body .acn-adp :is(.acn-prod-cal-chip, .acn-prod-cal-semana > div, .acn-prod-membro-tag, .acn-prod-tipo):not(#acn) { font-size: 12px; }
+html body .acn-adp .acn-prod-cal-chip.clicavel:not(#acn) { min-height: 32px; padding-block: 4px; }
+html body .acn-vn .acn-prod-itens .acn-input:not(#acn) { min-height: 36px; font-size: 14px; }
+html body .acn-vn .acn-ficha-linha:not(#acn) { font-size: 14px; }
+@media (pointer: coarse) { html body .acn-adp .acn-prod-cal-chip.clicavel:not(#acn) { min-height: 40px; } }
+@media (max-width: 639.98px) { .acn-adp-miolo { padding-inline: 12px; } }
+html body .acn-adp .acn-prod-ag-info .acn-ats-link:not(#acn) { display: inline-flex; align-items: center; min-height: 32px; }
+@media (pointer: coarse) { html body .acn-vn .acn-prod-itens .acn-input:not(#acn), html body .acn-adp .acn-prod-ag-info .acn-ats-link:not(#acn) { min-height: 40px; } }
+/* no celular a lista de itens corre de lado, com campos em que se consegue ler o que se digita */
+@media (max-width: 639.98px) { html body .acn-vn .acn-prod-itens:not(#acn) { min-width: 580px; } }
+html body .acn-vn .acn-prod-itens .acn-prod-it-qtd:not(#acn) { width: 92px; }
+html body .acn-vn .acn-prod-itens .acn-prod-it-val:not(#acn) { width: 124px; }
+/* no detalhe da OS o próximo passo vem primeiro */
+.acn-adp [data-teste=detalhe-os] .acn-vn-acoes > .acn-b-primario { order: -1; }
+/* as quatro visões não cabem em 360 px: correm de lado, sem empurrar a tela */
+.acn-adp-topo .acn-vn-barra-dir { min-width: 0; max-width: 100%; }
+html body .acn-adp-topo .acn-vn-visao:not(#acn) { max-width: 100%; overflow-x: auto; }
+html body .acn-adp-topo .acn-vn-visao > button:not(#acn) { flex: 0 0 auto; }

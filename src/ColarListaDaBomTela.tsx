@@ -58,7 +58,7 @@ export function ColarListaDaBom({ bomAtual, onJogar }: { bomAtual: { item_id?: u
           {lendo ? 'Conferindo…' : 'Conferir com o cadastro'}
         </Botao>
       </div>
-      {erro && <div className="acn-txt-erro" role="alert" data-teste="colar-erro">{erro}</div>}
+      {erro && <div className="acn-colar-erro acn-txt-erro" role="alert" data-teste="colar-erro">{erro}</div>}
       {vista && (
         <div data-teste="colar-resultado">
           <div className="acn-colar-resumo">{resumoDoColado(vista)}</div>

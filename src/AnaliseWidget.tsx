@@ -594,7 +594,7 @@ function LinhaDoSetor({ s, feito = s.status === 'analisado', children }: { s: Se
 // ─────────────────────────────────────────────────────────────────────────────
 // ANALISE WIDGET  (embutido nas abas de destino — Comercial, Engenharia, etc.)
 // ─────────────────────────────────────────────────────────────────────────────
-export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { setor: string; currentUser: UsuarioLogado; onAbrirOrigem?: (origem: string, origemId: string) => void }) {
+export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem, onContagem }: { setor: string; currentUser: UsuarioLogado; /** quantas análises esperam o setor (o número da aba) */ onContagem?: (n: number) => void; onAbrirOrigem?: (origem: string, origemId: string) => void }) {
   const [analises, setAnalises]     = useState<PendenciaDoSetor[]>([]);
   const [erro, setErro]             = useState('');
   const [erroAnexos, setErroAnexos] = useState(false);
@@ -609,6 +609,7 @@ export default function AnaliseWidget({ setor, currentUser, onAbrirOrigem }: { s
   // "Mais recente" = a data mais nova primeiro; "menos recente" = a mais antiga primeiro. A escolha fica lembrada neste computador.
   const [ordem, setOrdem] = useState(() => { try { return localStorage.getItem('acn-analise-ordem') || 'padrao'; } catch { return 'padrao'; } });
   const [disputas, setDisputas] = useState<Record<string, { quando: Date; texto: string }>>({});   // origem_id → { quando, texto }
+  useEffect(() => { onContagem?.(analises.length); }, [analises]);
 
   const load = useCallback(async (silent=false) => {
     if (!silent) setLoading(true);

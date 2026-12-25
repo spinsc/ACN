@@ -70,7 +70,7 @@ const clicar = (page, re, raiz = 'body') => page.evaluate((s, r) => { const b = 
   await page.type('.acn-sdv-desc', 'ZZ suporte novo');
   await page.click('.acn-sdv-parada input'); await page.select('#pcp-responsavel', ENG.id);
   if (pasta) await page.screenshot({ path: path.join(pasta, 'desenv_1_pedido.png') });
-  await clicar(page, '^ENVIAR PEDIDO À ENGENHARIA$', '.modal-overlay'); await espera(4000);
+  await clicar(page, '^Enviar pedido à Engenharia$', '.modal-overlay'); await espera(4000);
   const rpc = corpos(gravacoes, /rpc\/pcp_pedir_desenvolvimento/)[0] || '';
   confere('grava pela função, com prazo, prioridade, responsável, item e histórico', /"preciso_para":"2027-01-15"/.test(rpc) && /"prioridade":"OP parada"/.test(rpc) && rpc.includes(`"responsavel_pedido_id":"${ENG.id}"`) && /"descricao":"ZZ suporte novo"/.test(rpc) && /preciso para 15\/01\/2027/.test(rpc), rpc);
   confere('e nada de insert direto', corpos(gravacoes, /\/rest\/v1\/engenharia_desenvolvimento(\?|$)/).length === 0);

@@ -23,15 +23,17 @@ import { mudancaDesdeAFoto } from './BomDefasada';   // PCP 3.4: a estrutura mud
 import { fotografarEstrutura } from './SinaisDaEstruturaDados';
 import type { DiferencaDeMaterial } from './CalculoDaEstrutura';
 import { BomEditor, CopiarBomDeOutraOp, bomPreenchida, sugerirBom } from './OpItens';
-import { Faixa, Botao, Selo } from './Interface';
+import { Botao } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
+import { CartaoVn, FaixaVn, SeloVn } from './VisualNovo';
+import './visual-novo-config.css';
 import { SeriaisDaOp } from './SeriaisDaOp';
 import { TopoDaOpNaJanela } from './TopoDaOpTela';   // PCP 2.3: o topo fixo da janela
 import { ColarListaDaBom } from './ColarListaDaBomTela';   // PCP 2.4: colar código;quantidade
 import { recadoInicial, recadoParaGravar, recadoMudouNoBanco, recadoDaOp, recadosDasOps, numerosCurtos } from './RecadoDoPcp';   // PCP 2.5: o recado ao Almoxarifado
 import { gruposIguais, grupoDeAbertura, proximoGrupo, chaveDoGrupo, type GrupoIgual } from './LoteDoPcp';   // PCP 2.6: o lote por grupos iguais
 import { logChange } from './AuditSystem';
-import Icone from './Icone';
-import { mdiTrayArrowUp, mdiTagOutline, mdiWrenchOutline, mdiCogOutline } from '@mdi/js';
+import { mdiTrayArrowUp, mdiCogOutline } from '@mdi/js';
 import type { Livre } from './LivreTipos';
 import type { ItemDemanda } from './DemandaItens';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -90,7 +92,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
   const [obs, setObs] = useState(recadoDaAbertura);
   const [salvando, setSalvando] = useState(false);
   const [versaoRespostas, setVersaoRespostas] = useState(0);   // sobe quando as respostas mudam: refaz o aviso de respostas diferentes
-  const [solicitar, setSolicitar] = useState<Livre | null>(null);          // { itens }: a janela do pedido de desenvolvimento, por cima desta
+  const [solicitar, setSolicitar] = useState<{ itens: unknown[] } | null>(null);          // { itens }: a janela do pedido de desenvolvimento, por cima desta
   const emAcao = useRef(false);                                // clique duplo em "Salvar" gravava duas vezes (cuidado da 7.51/7.52)
   // 0.2 (Onda 0 do PCP): o que a janela viu ao abrir, para saber se há trabalho a perder (a BOM mexida) e se outra pessoa mexeu na BOM gravada
   const linhasRef = useRef<LinhaDaBom[]>([]);
@@ -130,7 +132,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
   // O Conjunto Elétrico é o gatilho da estrutura, não uma peça que a usa: não tem a caixa "Sem estrutura" (04/11/2026, OP A1749.2611 estava com ele marcado). Se a leitura falhar a caixa continua aparecendo e a marca no conjunto é ignorada pelo cálculo de qualquer jeito.
   const [idsConjunto, setIdsConjunto] = useState<string[]>([]);
   useEffect(() => { itensConjunto().then(l => setIdsConjunto(l.map((c: Livre) => String(c.id)))).catch(() => setIdsConjunto([])); }, []);
-  const refComMarcas = { ...ref, itens_vendidos: (ref?.itens_vendidos || []).map((v: Livre, i: number) => (i in marcas ? { ...v, sem_estrutura: marcas[i] ? true : undefined } : v)) };
+  const refComMarcas = { ...ref, itens_vendidos: (ref?.itens_vendidos || []).map((v: ItemDemanda, i: number) => (i in marcas ? { ...v, sem_estrutura: marcas[i] ? true : undefined } : v)) };
   const alternarSemEstrutura = async (i: number, valor: boolean) => {
     if (gravandoMarca) return;
     const linhaRef = (ref?.itens_vendidos || [])[i];
@@ -317,32 +319,67 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
   const grupos = lote ? gruposIguais(ops as Opl[]) : [];
   const grupoMarcado = (g: GrupoIgual<Opl>) => g.ops.length === selecionadas.length && g.ops.every((o) => marcadas[String(o.id)]);
 
-  return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-eng-bom" role="dialog" aria-label={lote ? 'Configurar OPs em lote' : 'Configurar OP'}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">
-            {lote ? <><Icone path={mdiTagOutline} size={16} /> Configurar em Lote — {base}</> : <>Configurar OP — {ops[0].opl}</>}
-          </span>
-        </div>
-        <TopoDaOpNaJanela ops={selecionadas.length ? selecionadas : ops} referencia={ref} lote={lote} currentUser={currentUser}>
-          {devolvidas.length > 0 && (
-            <div data-teste="faixa-devolvida"><Faixa tom="erro">
-              {devolvidas.slice(0, 5).map(({ opl, r }) => <div key={opl}><strong>{opl} — {seloDaDevolucao(r)}:</strong> {frasePcpVe(r)}</div>)}
-              {devolvidas.length > 5 && <div>…e mais {devolvidas.length - 5} unidade(s) devolvida(s).</div>}
-            </Faixa></div>
-          )}
-        </TopoDaOpNaJanela>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div className="acn-ajuda">
-            O PCP confere a estrutura do veículo, responde o que faltar das perguntas do carro e fecha a BOM (a lista de material).
-            Salvar não muda a etapa da OP: depois é só liberar o kiting.
+  const vendidas: ItemDemanda[] = refComMarcas.itens_vendidos;
+  const linhaDeFalta = !bomPronta ? null : bloqueios.length ? `Falta: ${bloqueios.map((b) => b.texto).join(' · ')}` : avisos.length ? `Em aberto (dá para salvar): ${avisos.join(' · ')}` : 'Tudo certo para salvar.';
+  // à direita, sempre à vista enquanto a BOM rola: a OP e o que foi vendido (no celular vêm antes da BOM e sobem com ela)
+  const lado = (
+    <div className="acn-cfg-lado">
+      <TopoDaOpNaJanela ops={selecionadas.length ? selecionadas : ops} referencia={ref} lote={lote} currentUser={currentUser}>
+        {devolvidas.length > 0 && (
+          <div data-teste="faixa-devolvida"><FaixaVn tom="ruim">
+            {devolvidas.slice(0, 5).map(({ opl, r }) => <div key={opl}><strong>{opl} — {seloDaDevolucao(r)}:</strong> {frasePcpVe(r)}</div>)}
+            {devolvidas.length > 5 && <div>…e mais {devolvidas.length - 5} unidade(s) devolvida(s).</div>}
+          </FaixaVn></div>
+        )}
+      </TopoDaOpNaJanela>
+      {vendidas.length > 0 && (
+        <CartaoVn className="acn-cfg-vendido" titulo={lote ? `Vendido na ${ref.opl}` : 'Vendido'}>
+          {/* 29/10/2026 (pedido do usuário, Pulse): quem decide se uma linha vendida usa ou não a estrutura do carro é o PCP, aqui, na hora de montar a BOM (não o vendedor) */}
+          <div className="acn-vendido-lista">
+            {vendidas.map((v, i) => (
+              <div key={i} className="acn-vendido-linha">
+                <span className="acn-kb-cresce">{Number(v.quantidade).toLocaleString('pt-BR')}× {v.nome}{v.descricao ? <span className="acn-ajuda"> — {v.descricao}</span> : null}</span>
+                {v.item_id && !idsConjunto.includes(String(v.item_id)) && (
+                  <label className="acn-vendido-semestr" title="Marque quando esta linha NÃO usa a estrutura de instalação do carro (ex.: Interled2 fixado com ventosa). Ela continua na venda e na BOM com o mesmo código, mas não recebe material de instalação.">
+                    <input type="checkbox" checked={!!v.sem_estrutura} disabled={gravandoMarca} aria-label={`Sem estrutura: ${v.nome}`}
+                      onChange={e => alternarSemEstrutura(i, e.target.checked)} /> Sem estrutura
+                  </label>
+                )}
+              </div>
+            ))}
           </div>
-          {lote && (
-            <>
-              {grupos.length > 1 && (
-                <div className="acn-quadro tom-info" data-teste="grupos-do-lote">
-                  <div><strong>Este lote tem {grupos.length} grupos diferentes</strong> (carro ou itens vendidos). Configure um de cada vez: ao salvar, a janela passa ao próximo sem BOM.</div>
+        </CartaoVn>
+      )}
+    </div>
+  );
+
+  return (
+    <>
+      <JanelaVn nome={lote ? 'Configurar OPs em lote' : 'Configurar OP'} className="acn-eng-bom acn-cfg" onFechar={salvando ? undefined : cancelar} lado={lado} ladoPrimeiro
+        titulo={lote ? `Configurar em lote: ${base}` : `Configurar OP ${ops[0].opl}`} selos={lote ? <SeloVn>{ops.length} OPs</SeloVn> : undefined}
+        rodape={<>
+          <Botao variante="primario" disabled={salvando || !bomPronta} onClick={salvar}>
+            {salvando ? 'Salvando...' : !bomPronta ? 'Montando a lista…' : lote ? `Salvar configuração de ${selecionadas.length} OPs` : 'Salvar configuração'}
+          </Botao>
+          <Botao icone={mdiCogOutline} disabled={salvando} onClick={() => setSolicitar({ itens: [] })}
+            title="Algo que nunca foi adaptado e precisa de projeto: pede à Engenharia, com esta OP anexada">
+            Solicitar desenvolvimento
+          </Botao>
+          <Botao disabled={salvando} onClick={cancelar}>Cancelar</Botao>
+          {linhaDeFalta && (
+            <span className={'acn-alm-falta-linha' + (bloqueios.length ? (tentouSalvar ? ' acn-txt-erro' : '') : avisos.length ? '' : ' acn-alm-falta-ok')} data-teste="falta-bom" data-bloqueios={bloqueios.length}>{linhaDeFalta}</span>
+          )}
+        </>}>
+        <p className="acn-ajuda">
+          O PCP confere a estrutura do veículo, responde o que faltar das perguntas do carro e fecha a BOM (a lista de material).
+          Salvar não muda a etapa da OP: depois é só liberar o kiting.
+        </p>
+        {lote && (
+          <>
+            {grupos.length > 1 && (
+              <div data-teste="grupos-do-lote">
+                <CartaoVn titulo="Grupos do lote">
+                  <p><strong>Este lote tem {grupos.length} grupos diferentes</strong> (carro ou itens vendidos). Configure um de cada vez: ao salvar, a janela passa ao próximo sem BOM.</p>
                   {grupos.map((g, i) => {
                     const semBom = g.ops.filter((o) => o.status_bom !== 'BOM Liberado').length;
                     return (
@@ -352,23 +389,20 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
                           <span className="acn-ajuda"> · {semBom ? `${semBom} sem BOM` : 'BOM já configurada'}</span>
                         </span>
                         {grupoMarcado(g)
-                          ? <Selo familia="ok" ponto={false}>na janela</Selo>
+                          ? <SeloVn tom="bom">na janela</SeloVn>
                           : <Botao pequeno disabled={!bomPronta || salvando} onClick={() => { void trocarDeGrupo(g); }}>Configurar este grupo</Botao>}
                       </div>
                     );
                   })}
-                </div>
-              )}
-              <div className="acn-ajuda">
+                </CartaoVn>
+              </div>
+            )}
+            <CartaoVn titulo="Unidades que recebem esta BOM" extra={<span className="acn-cfg-conta">{selecionadas.length} de {ops.length} marcadas</span>}>
+              <p className="acn-ajuda">
                 {ops.length} OPs deste número ainda na triagem. Desmarque as que não devem receber esta BOM
                 (ex.: alguma unidade com especificação diferente das demais).
-              </div>
-              <div className="acn-acoes-linha quebra">
-                <Botao pequeno disabled={selecionadas.length === ops.length} onClick={() => setMarcadas(Object.fromEntries(ops.map((o) => [o.id, true])))}>Marcar todas</Botao>
-                <Botao pequeno variante="discreto" disabled={!selecionadas.length} onClick={() => setMarcadas({})}>Desmarcar todas</Botao>
-                <span className="acn-ajuda">{selecionadas.length} de {ops.length} marcadas</span>
-              </div>
-              <div className="acn-quadro acn-eng-selecao">
+              </p>
+              <div className="acn-eng-selecao">
                 {ops.map((o) => (
                   <label key={o.id} className="acn-eng-selecao-linha">
                     <input type="checkbox" checked={!!marcadas[o.id]} onChange={e => setMarcadas((s) => ({ ...s, [o.id]: e.target.checked }))} />
@@ -377,102 +411,73 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
                   </label>
                 ))}
               </div>
-            </>
-          )}
-          {ops.map((o) => <SeriaisDaOp key={'serial-' + o.id} texto={o.seriais_equipamentos} rotulo={lote ? `Seriais da OP ${o.opl}` : 'Seriais dos equipamentos'} />)}
-          {!lote && isEnvioDireto(ops[0]) && (
-            <Faixa tom="atencao" icone={mdiTrayArrowUp}>
-              <strong>ENVIO DIRETO AO CLIENTE</strong>
-              <div>Este item não requer linha de produção. Depois da BOM, o PCP faz apenas a separação no Almoxarifado e o despacho direto.</div>
-            </Faixa>
-          )}
-          {(ref?.itens_vendidos || []).length > 0 && (
-            <div className="acn-quadro tom-info">
-              <div><strong>Vendido:</strong></div>
-              {/* 29/10/2026 (pedido do usuário, Pulse): quem decide se uma linha vendida usa ou não a estrutura do carro é o PCP, aqui, na hora de montar a BOM (não o vendedor) */}
-              <div className="acn-vendido-lista">
-                {refComMarcas.itens_vendidos.map((v: Livre, i: number) => (
-                  <div key={i} className="acn-vendido-linha">
-                    <span className="acn-kb-cresce">{Number(v.quantidade).toLocaleString('pt-BR')}× {v.nome}{v.descricao ? <span className="acn-ajuda"> — {v.descricao}</span> : null}</span>
-                    {v.item_id && !idsConjunto.includes(String(v.item_id)) && (
-                      <label className="acn-vendido-semestr" title="Marque quando esta linha NÃO usa a estrutura de instalação do carro (ex.: Interled2 fixado com ventosa). Ela continua na venda e na BOM com o mesmo código, mas não recebe material de instalação.">
-                        <input type="checkbox" checked={!!v.sem_estrutura} disabled={gravandoMarca} aria-label={`Sem estrutura: ${v.nome}`}
-                          onChange={e => alternarSemEstrutura(i, e.target.checked)} /> Sem estrutura
-                      </label>
-                    )}
-                  </div>
-                ))}
+              <div className="acn-acoes-linha quebra">
+                <Botao pequeno disabled={selecionadas.length === ops.length} onClick={() => setMarcadas(Object.fromEntries(ops.map((o) => [o.id, true])))}>Marcar todas</Botao>
+                <Botao pequeno variante="discreto" disabled={!selecionadas.length} onClick={() => setMarcadas({})}>Desmarcar todas</Botao>
               </div>
-            </div>
-          )}
-          {lote && selecionadas.length > 0 && !iguais && (
-            <Faixa tom="atencao">
-              As OPs marcadas <b>não têm o mesmo veículo e os mesmos itens vendidos</b>. O material calculado abaixo é o da <b>{ref.opl}</b>,
-              e a mesma BOM vai para todas — desmarque as diferentes e configure-as à parte.
-            </Faixa>
-          )}
-          {lote && selecionadas.length > 0 && <AvisoRespostasDiferentes ops={selecionadas} refOpl={ref.opl} versao={versaoRespostas} />}
-          {lote && <div className="acn-ajuda">Estrutura calculada com base na OP <b>{ref.opl}</b>.</div>}
-          {ref && (
-            // 3.4 (conserto do 2.6): outro carro ou outra venda = outro painel; senão ele comparava o grupo novo com o anterior. A marca "Sem estrutura" não muda a chave.
-            <PainelConferenciaEstrutura key={`${ref.veiculo_id || ''}|${(ref.itens_vendidos || []).map((v: { item_id?: string; nome?: string; quantidade?: unknown }) => `${v.item_id || v.nome}:${v.quantidade}`).join(',')}`} opl={refComMarcas} currentUser={currentUser} bomAtual={linhas} onEstado={setSituacao} linhasRecolhidas
-              opsParaResponder={lote ? selecionadas : undefined}
-              onRespondido={lote ? () => setVersaoRespostas(v => v + 1) : undefined}
-              onSolicitarDesenvolvimento={(itens: unknown[]) => setSolicitar({ itens })}
-              onUsar={(faltam: LinhaDaBom[], idsConj: string[] = []) => setLinhas(atuais => somarLinhas(atuais, faltam, idsConj))}   // 2.1: só chega o que falta, então somar não dobra
-              onAjustarBom={(dif: DiferencaDeMaterial[], nomeConj?: string) => {
-                // etapa 4 (15/10/2026): uma resposta mudou; entra na BOM desta janela só a diferença (o que foi ajustado à mão fica)
-                const r = aplicarDiferencaNaBom(linhas, dif, nomeConj);
-                setLinhas(r.bom);
-                const aviso = avisoDoQueNaoFoiTirado(r.naoAchou);
-                if (aviso) mostrarAviso(aviso, 'atencao');
-              }} />
-          )}
+            </CartaoVn>
+          </>
+        )}
+        {ops.map((o) => <SeriaisDaOp key={'serial-' + o.id} texto={o.seriais_equipamentos} rotulo={lote ? `Seriais da OP ${o.opl}` : 'Seriais dos equipamentos'} />)}
+        {!lote && isEnvioDireto(ops[0]) && (
+          <FaixaVn tom="atencao" icone={mdiTrayArrowUp} titulo="Envio direto ao cliente">
+            Este item não requer linha de produção. Depois da BOM, o PCP faz apenas a separação no Almoxarifado e o despacho direto.
+          </FaixaVn>
+        )}
+        {lote && selecionadas.length > 0 && !iguais && (
+          <FaixaVn tom="atencao">
+            As OPs marcadas <b>não têm o mesmo veículo e os mesmos itens vendidos</b>. O material calculado abaixo é o da <b>{ref.opl}</b>,
+            e a mesma BOM vai para todas — desmarque as diferentes e configure-as à parte.
+          </FaixaVn>
+        )}
+        {lote && selecionadas.length > 0 && <AvisoRespostasDiferentes ops={selecionadas} refOpl={ref.opl} versao={versaoRespostas} />}
+        {lote && <p className="acn-ajuda">Estrutura calculada com base na OP <b>{ref.opl}</b>.</p>}
+        {ref && (
+          // 3.4 (conserto do 2.6): outro carro ou outra venda = outro painel; senão ele comparava o grupo novo com o anterior. A marca "Sem estrutura" não muda a chave.
+          <PainelConferenciaEstrutura key={`${ref.veiculo_id || ''}|${(ref.itens_vendidos || []).map((v: { item_id?: string; nome?: string; quantidade?: unknown }) => `${v.item_id || v.nome}:${v.quantidade}`).join(',')}`} opl={refComMarcas} currentUser={currentUser} bomAtual={linhas} onEstado={setSituacao} linhasRecolhidas
+            opsParaResponder={lote ? selecionadas : undefined}
+            onRespondido={lote ? () => setVersaoRespostas(v => v + 1) : undefined}
+            onSolicitarDesenvolvimento={(itens: unknown[]) => setSolicitar({ itens })}
+            onUsar={(faltam: LinhaDaBom[], idsConj: string[] = []) => setLinhas(atuais => somarLinhas(atuais, faltam, idsConj))}   // 2.1: só chega o que falta, então somar não dobra
+            onAjustarBom={(dif: DiferencaDeMaterial[], nomeConj?: string) => {
+              // etapa 4 (15/10/2026): uma resposta mudou; entra na BOM desta janela só a diferença (o que foi ajustado à mão fica)
+              const r = aplicarDiferencaNaBom(linhas, dif, nomeConj);
+              setLinhas(r.bom);
+              const aviso = avisoDoQueNaoFoiTirado(r.naoAchou);
+              if (aviso) mostrarAviso(aviso, 'atencao');
+            }} />
+        )}
+        <div className="acn-cfg-trazer">
           {ref && (
             <CopiarBomDeOutraOp key={String(ref.id)} oplAtual={lote ? ref : ops[0]} onCopiar={(novas: LinhaDaBom[], modo: string) => { if (modo === 'substituir') setLinhas(novas); else somarNaBom(novas); }} />
           )}
           {bomPronta && <ColarListaDaBom bomAtual={linhas} onJogar={colarNaBom} />}
-          {veioPreenchida.current && (
-            <div data-teste="bom-veio-preenchida"><Faixa tom="info">Esta lista já veio preenchida (calculada na venda ou copiada de outra OP): confira antes de salvar.</Faixa></div>
-          )}
-          {!bomPronta && <div className="acn-ajuda" data-teste="montando-bom">Montando a lista com o que foi vendido…</div>}
-          <BomEditor linhas={linhas} onChange={setLinhas} vendidos={ref?.itens_vendidos || []} currentUser={currentUser} permiteLimpar />
-          {lote && <div className="acn-ajuda">A mesma BOM (por unidade) vai para todas as OPs selecionadas; ajuste uma unidade diferente depois, no detalhe dela.</div>}
-          <div className="form-group">
-            <label className="acn-label" htmlFor="pcp-obs-bom">Observações para o Almoxarifado{lote ? ' (aplicadas a todas as selecionadas)' : ''}</label>
-            <textarea id="pcp-obs-bom" className="acn-input" rows={4}
-              placeholder="Detalhes da BOM, itens especiais, pendências..."
-              value={obs} onChange={e => setObs(e.target.value)} />
-            <div className="acn-ajuda">O Almoxarifado lê este recado na fila e na janela do kit.</div>
-            {recadoDiferentes && (
-              <div className="acn-ajuda" data-teste="recados-diferentes">
-                As unidades têm recados diferentes: em branco, cada uma fica com o seu; o que você escrever vai para todas as marcadas.
-                {recadosDasOps(selecionadas).map((g) => <div key={g.texto}><strong>{numerosCurtos(g.opls)}:</strong> {g.texto}</div>)}
-              </div>
-            )}
-          </div>
         </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" disabled={salvando || !bomPronta} onClick={salvar}>
-            {salvando ? 'Salvando...' : !bomPronta ? 'Montando a lista…' : lote ? `SALVAR CONFIGURAÇÃO DE ${selecionadas.length} OPs` : 'SALVAR CONFIGURAÇÃO'}
-          </Botao>
-          <Botao icone={mdiCogOutline} disabled={salvando} onClick={() => setSolicitar({ itens: [] })}
-            title="Algo que nunca foi adaptado e precisa de projeto: pede à Engenharia, com esta OP anexada">
-            Solicitar desenvolvimento
-          </Botao>
-          <Botao disabled={salvando} onClick={cancelar}>Cancelar</Botao>
-          {bomPronta && (
-            <span className={'acn-alm-falta-linha' + (bloqueios.length ? (tentouSalvar ? ' acn-txt-erro' : '') : avisos.length ? '' : ' acn-alm-falta-ok')} data-teste="falta-bom" data-bloqueios={bloqueios.length}>
-              {bloqueios.length ? `Falta: ${bloqueios.map((b) => b.texto).join(' · ')}` : avisos.length ? `Em aberto (dá para salvar): ${avisos.join(' · ')}` : 'Tudo certo para salvar.'}
-            </span>
+        {veioPreenchida.current && (
+          <div data-teste="bom-veio-preenchida"><FaixaVn>Esta lista já veio preenchida (calculada na venda ou copiada de outra OP): confira antes de salvar.</FaixaVn></div>
+        )}
+        {!bomPronta && <p className="acn-ajuda" data-teste="montando-bom">Montando a lista com o que foi vendido…</p>}
+        <BomEditor linhas={linhas} onChange={setLinhas} vendidos={ref?.itens_vendidos || []} currentUser={currentUser} permiteLimpar />
+        {lote && <p className="acn-ajuda">A mesma BOM (por unidade) vai para todas as OPs selecionadas; ajuste uma unidade diferente depois, no detalhe dela.</p>}
+        <CartaoVn>
+          <label className="acn-label" htmlFor="pcp-obs-bom">Observações para o Almoxarifado{lote ? ' (aplicadas a todas as selecionadas)' : ''}</label>
+          <textarea id="pcp-obs-bom" className="acn-input" rows={4}
+            placeholder="Detalhes da BOM, itens especiais, pendências..."
+            value={obs} onChange={e => setObs(e.target.value)} />
+          <div className="acn-ajuda">O Almoxarifado lê este recado na fila e na janela do kit.</div>
+          {recadoDiferentes && (
+            <div className="acn-ajuda" data-teste="recados-diferentes">
+              As unidades têm recados diferentes: em branco, cada uma fica com o seu; o que você escrever vai para todas as marcadas.
+              {recadosDasOps(selecionadas).map((g) => <div key={g.texto}><strong>{numerosCurtos(g.opls)}:</strong> {g.texto}</div>)}
+            </div>
           )}
-        </div>
-      </div>
+        </CartaoVn>
+      </JanelaVn>
       {solicitar && (
         <ModalSolicitarDesenvolvimento ops={selecionadas.length ? selecionadas : ops} base={base} itensSugeridos={solicitar.itens} currentUser={currentUser}
           onClose={() => setSolicitar(null)} onEnviado={() => { setSolicitar(null); onPedido?.(); }} />
       )}
-    </div>
+    </>
   );
 }
 
@@ -483,7 +488,7 @@ export default function ModalConfigurarOp({ ops, base = null, currentUser, onClo
 // Usa a mesma tabela e a mesma tela de sempre (demandas_setoriais + SetorDemandaTab.tsx): `tipo_solicitacao = 'liberacao_parcial_bom'`
 // avisa a Serralheria de que precisa sincronizar `oples.serralheria_status` ao concluir. Não mexe no status geral da OP.
 // ─────────────────────────────────────────────────────────────────────────────
-export function ModalLiberacaoParcialSerralheria({ opl, currentUser, onClose, onFeito }: Livre) {
+export function ModalLiberacaoParcialSerralheria({ opl, currentUser, onClose, onFeito }: { opl: Opl; currentUser: UsuarioLogado; onClose: () => void; onFeito?: () => void }) {
   const [obs, setObs] = useState('');
   const [enviando, setEnviando] = useState(false);
   const emAcao = useRef(false);
@@ -521,28 +526,22 @@ export function ModalLiberacaoParcialSerralheria({ opl, currentUser, onClose, on
     }
   };
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-eng-jan" role="dialog" aria-label="Liberação parcial para a Serralheria">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiWrenchOutline} size={16} /> Liberar Parcial p/ Serralheria — {opl.opl}</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div className="acn-ajuda">
-            A Serralheria começa essa parte já; o PCP continua a configuração e libera o kiting normalmente quando terminar
-            (essa liberação parcial não interfere na liberação do kiting).
-          </div>
-          <div className="form-group">
-            <label className="acn-label" htmlFor="pcp-serr">O que a Serralheria precisa fazer *</label>
-            <textarea id="pcp-serr" className="acn-input" rows={4}
-              placeholder="Descreva a parte metálica/estrutural a ser feita..."
-              value={obs} onChange={e => setObs(e.target.value)} autoFocus />
-          </div>
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" disabled={enviando} onClick={enviar}>{enviando ? 'Enviando...' : 'ENVIAR PARA SERRALHERIA'}</Botao>
-          <Botao disabled={enviando} onClick={onClose}>Cancelar</Botao>
-        </div>
+    <JanelaVn nome="Liberação parcial para a Serralheria" tamanho="media" className="acn-jop-form" onFechar={enviando ? undefined : onClose}
+      titulo="Liberação parcial para a Serralheria" sub={[`OP ${opl.opl}`, opl.cliente_nome].filter(Boolean).join(' · ')}
+      rodape={<>
+        <Botao variante="primario" disabled={enviando} onClick={enviar}>{enviando ? 'Enviando...' : 'Enviar para a Serralheria'}</Botao>
+        <Botao disabled={enviando} onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <p className="acn-ajuda">
+        A Serralheria começa essa parte já; o PCP continua a configuração e libera o kiting normalmente quando terminar
+        (essa liberação parcial não interfere na liberação do kiting).
+      </p>
+      <div>
+        <label className="acn-label" htmlFor="pcp-serr">O que a Serralheria precisa fazer *</label>
+        <textarea id="pcp-serr" className="acn-input" rows={4}
+          placeholder="Descreva a parte metálica/estrutural a ser feita..."
+          value={obs} onChange={e => setObs(e.target.value)} autoFocus />
       </div>
-    </div>
+    </JanelaVn>
   );
 }

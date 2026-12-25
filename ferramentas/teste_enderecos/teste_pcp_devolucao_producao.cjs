@@ -57,7 +57,7 @@ const escritaSimulada = (url, metodo) => {
   const janela = () => page.evaluate(() => document.querySelector('.acn-dvo-jan')?.innerText || '');
   const abrirDevolucao = async (o) => { await abrirMenu(o); await clicar('Devolver ao PCP'); await espera(900); };
   const fechar = async () => { await clicar('Cancelar'); await espera(600); };
-  const devolver = async (categoria, motivo) => { await page.select('#dvo-categoria', categoria); await page.type('.acn-dvo-motivo', motivo); await espera(300); await clicar('CONFIRMAR DEVOLUÇÃO'); await espera(3000); };
+  const devolver = async (categoria, motivo) => { await page.select('#dvo-categoria', categoria); await page.type('.acn-dvo-motivo', motivo); await espera(300); await clicar('Confirmar devolução'); await espera(3000); };
   const corpo = (g) => JSON.parse(g.corpo || 'null');
   const escritas = (re, metodo) => gravacoes.filter((g) => re.test(g.url) && (!metodo || g.metodo === metodo));
 
@@ -104,7 +104,7 @@ const escritaSimulada = (url, metodo) => {
   await abrirTela('#/pcp', 'ZZ95');
   const linha = await page.evaluate(() => [...document.querySelectorAll('table tbody tr')].find((x) => x.innerText.includes('ZZ95'))?.innerText || '');
   confere('selo "Devolvida 1×" e o motivo na linha', /Devolvida 1×/.test(linha) && /O carro não chegou: ZZ o carro nao veio/.test(linha), linha);
-  confere('e o botão de liberar a produção', /LIBERAR PRODUÇÃO/.test(linha), linha);
+  confere('e o botão de liberar a produção', /Liberar produção/.test(linha), linha);
   if (pasta) await page.screenshot({ path: path.join(pasta, 'dev_prod_2_pcp.png') });
 
   confere('sem falha de página', falhasDePagina.length === 0, falhasDePagina.slice(0, 3));

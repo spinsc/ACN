@@ -6,7 +6,7 @@
 import React, { useId } from 'react';
 import { BotaoFechar } from './Interface';
 
-export function JanelaVn({ titulo, selos, sub, acoes, onFechar, rodape, lado, tamanho = 'grande', className, classeFundo, papel = 'dialog', naoFechaFora, nome, teste, caixa, children }: {
+export function JanelaVn({ titulo, selos, sub, acoes, onFechar, rodape, lado, ladoPrimeiro, tamanho = 'grande', className, classeFundo, papel = 'dialog', naoFechaFora, nome, teste, caixa, children }: {
   titulo: React.ReactNode; selos?: React.ReactNode; sub?: React.ReactNode;
   /** botões do cabeçalho, antes do X */
   acoes?: React.ReactNode;
@@ -14,6 +14,8 @@ export function JanelaVn({ titulo, selos, sub, acoes, onFechar, rodape, lado, ta
   rodape?: React.ReactNode;
   /** a coluna estreita da direita; em espaço estreito vai para baixo */
   lado?: React.ReactNode;
+  /** o Tab e o leitor de tela passam pela coluna da direita antes do meio (em espaço estreito ela também vem antes) */
+  ladoPrimeiro?: boolean;
   tamanho?: 'grande' | 'media' | 'pequena';
   className?: string;
   /** a camada de fundo com altura (z-index) própria, ou de dentro do chat */
@@ -41,8 +43,9 @@ export function JanelaVn({ titulo, selos, sub, acoes, onFechar, rodape, lado, ta
           <div className="acn-vn-janela-botoes">{acoes}{onFechar && <BotaoFechar onClick={onFechar} />}</div>
         </div>
         <div className="acn-modal-corpo acn-vn-janela-corpo" data-lado={lado ? '' : undefined}>
+          {lado && ladoPrimeiro && <aside className="acn-vn-janela-lado">{lado}</aside>}
           <div className="acn-vn-janela-meio">{children}</div>
-          {lado && <aside className="acn-vn-janela-lado">{lado}</aside>}
+          {lado && !ladoPrimeiro && <aside className="acn-vn-janela-lado">{lado}</aside>}
         </div>
         {rodape && <div className="acn-modal-rodape">{rodape}</div>}
       </div>

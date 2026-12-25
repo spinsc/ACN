@@ -25,6 +25,7 @@ import { bancoOp as supabase } from './banco';
 import { BuscaCadastro, ItensDemandaEditor, itemVazio, itensPreenchidos, estruturaParaDemanda, type ItemDemanda, type SugestaoDoCadastro } from './DemandaItens';
 import { depoisDaQuantidade, linhaIntocada } from './BomTeclado';
 import { SelectBusca, Botao, Selo } from './Interface';
+import './visual-novo-config.css';
 import { ehEnvioDeMaterial, ehFluxoDeAdaptacao, ehVendaComposta, setorDaLinha, setorPadraoDaVenda, partesEmbaladas, SETORES_DE_SEPARACAO, SETOR_TELECOM } from './SeparacaoEnvio';
 import { normalizarBusca } from './SearchUtils';
 import { completarItensPeloNome, itensInclusos } from './ConfigEstrutura';
@@ -476,6 +477,8 @@ export function BomEditor({ linhas, onChange, vendidos = [], currentUser, permit
         )}
       </div>
       <div className="acn-opit-linhas" ref={raiz}>
+        {/* os nomes das colunas só aparecem no visual novo, em janela larga (visual-novo-config.css) */}
+        <div className="acn-opit-colunas" aria-hidden="true"><span>Item</span><span>Código</span><span>Quantidade</span><span>Descrição</span></div>
         {ordemParaTela(lista).map(({ l, i, filha, cabecalho }) => cabecalho ? (
           <div key={cabecalho.chave} className="acn-opit-grupo" data-teste="bom-grupo">
             {cabecalho.nome || 'Item'} <span className="acn-ajuda">— o material abaixo instala este item</span>

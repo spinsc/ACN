@@ -107,7 +107,7 @@ async function abrirNoPcp(largura = 1600) {
 
     console.log('\n3) o selo não trava nada');
     const botoes = await page.evaluate(() => { const tr = [...document.querySelectorAll('#pcp-bloco-triagem tbody tr')].find(t => (t.querySelector('td')?.innerText || '').startsWith('ZZ41')); return [...(tr?.querySelectorAll('button') || [])].map(b => ({ t: b.innerText.trim(), off: b.disabled })); });
-    confere('a OP com o selo segue com os botões de sempre ligados (CONFIGURAR e LIBERAR KITING)', botoes.some(b => b.t === 'CONFIGURAR' && !b.off) && botoes.some(b => b.t === 'LIBERAR KITING' && !b.off), botoes);
+    confere('a OP com o selo segue com os botões de sempre ligados (CONFIGURAR e Liberar kiting)', botoes.some(b => b.t === 'Configurar' && !b.off) && botoes.some(b => b.t === 'Liberar kiting' && !b.off), botoes);
 
     console.log('\n4) nada foi gravado');
     confere('nenhuma gravação além da rotina do login', gravacoes.filter(g => !/ver_como_encerrar/.test(g.url)).length === 0, gravacoes.map(g => g.url));

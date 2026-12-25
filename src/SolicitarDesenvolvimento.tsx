@@ -15,9 +15,12 @@ import { bancoDesenvolvimento as supabase } from './banco';
 import { etapasIniciais } from './DesenvolvimentoPecasTab';
 import { TIPOS_DESENVOLVIMENTO, rotuloDoTipo } from './DesenvolvimentoTipos';
 import { logChange } from './AuditSystem';
-import { Botao, Faixa } from './Interface';
-import Icone from './Icone';
-import { mdiCogOutline, mdiPlus, mdiClose } from '@mdi/js';
+import { Botao } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
+import { CartaoVn, FaixaVn } from './VisualNovo';
+import './visual-novo-op.css';
+import './visual-novo-config.css';
+import { mdiPlus, mdiClose } from '@mdi/js';
 import type { Livre } from './LivreTipos';
 import { diaDoPrazo } from './PedidoDaFaltaDaOp';
 import { avisarEngenhariaDoPedido, lerPessoasDaEngenharia } from './PedidoDevAvisos';
@@ -106,76 +109,63 @@ export default function ModalSolicitarDesenvolvimento({ ops, base = null, itensS
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-eng-bom" role="dialog" aria-label="Solicitar desenvolvimento à Engenharia">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiCogOutline} size={16} /> Solicitar desenvolvimento — {numero}</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div className="acn-ajuda">
-            O pedido vai para a aba Desenvolvimento da Engenharia, com a OP anexada (todas as informações dela). A OP segue: o item vira pendência,
-            o kit sai "com pendência" e a Produção só conclui quando a Engenharia entregar.
-          </div>
-          <div className="acn-quadro tom-info">
-            <div>
-              <strong>{lote ? `${ops.length} OPs do lote ${numero}` : `OP ${ref.opl}`}</strong>
-              {ref.cliente_nome ? ` · ${ref.cliente_nome}` : ''}{ref.modelo ? ` · ${ref.modelo}` : ''}
-            </div>
-            {vendidos.length > 0 && (
-              <div><strong>Vendido:</strong> {vendidos.map((v: Livre) => `${Number(v.quantidade).toLocaleString('pt-BR')}× ${v.nome}`).join(' · ')}</div>
-            )}
-          </div>
-          <div className="acn-sdv-bloco">
-            <div className="acn-label">O que precisa ser desenvolvido *</div>
-            <div className="acn-sdv-linhas">
-              {linhas.map((l, i) => (
-                <div key={i} className="acn-sdv-linha">
-                  <select className="acn-input acn-sdv-tipo" aria-label="Tipo do item" value={l.tipo} onChange={e => set(i, { tipo: e.target.value })}>
-                    {TIPOS_DESENVOLVIMENTO.map(t => <option key={t.valor} value={t.valor}>{t.rotulo}</option>)}
-                  </select>
-                  <input className="acn-input acn-sdv-desc" aria-label="Descrição do item" placeholder="O que é e para quê (medidas, material, onde fixa...)"
-                    value={l.descricao} onChange={e => set(i, { descricao: e.target.value })} />
-                  <select className="acn-input acn-sdv-origem" aria-label="Item vendido de origem" value={l.origem} onChange={e => set(i, { origem: e.target.value })}>
-                    <option value="">— item vendido de origem —</option>
-                    {vendidos.map((v: Livre) => <option key={chaveVendido(v)} value={chaveVendido(v)}>{v.nome}</option>)}
-                  </select>
-                  <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Remover linha" title="Remover"
-                    onClick={() => setLinhas(ls => (ls.length > 1 ? ls.filter((_, j) => j !== i) : [linhaVazia()]))} />
-                </div>
-              ))}
-            </div>
-            <Botao pequeno icone={mdiPlus} onClick={() => setLinhas(ls => [...ls, linhaVazia()])}>+1 item</Botao>
-          </div>
-          <div className="acn-sdv-quando">
-            <div className="form-group">
-              <label className="acn-label" htmlFor="pcp-preciso">Preciso para</label>
-              <input id="pcp-preciso" type="date" className="acn-input" value={precisoPara} onChange={e => setPrecisoPara(e.target.value)} />
-            </div>
-            <div className="form-group">
-              <label className="acn-label" htmlFor="pcp-responsavel">Responsável na Engenharia</label>
-              <select id="pcp-responsavel" className="acn-input" value={responsavel} onChange={e => setResponsavel(e.target.value)}>
-                <option value="">— avisar toda a Engenharia —</option>
-                {pessoas.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+    <JanelaVn nome="Solicitar desenvolvimento à Engenharia" titulo="Solicitar desenvolvimento" tamanho="media" className="acn-jop-form acn-sdv-jan" onFechar={enviando ? undefined : onClose}
+      sub={[lote ? `${ops.length} OPs do lote ${numero}` : `OP ${ref.opl}`, ref.cliente_nome, ref.modelo].filter(Boolean).join(' · ')}
+      rodape={<>
+        <Botao variante="primario" disabled={enviando} onClick={enviar}>{enviando ? 'Enviando...' : 'Enviar pedido à Engenharia'}</Botao>
+        <Botao disabled={enviando} onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <p className="acn-ajuda">
+        O pedido vai para a aba Desenvolvimento da Engenharia, com a OP anexada (todas as informações dela). A OP segue: o item vira pendência,
+        o kit sai "com pendência" e a Produção só conclui quando a Engenharia entregar.
+      </p>
+      {vendidos.length > 0 && (
+        <CartaoVn titulo="Vendido">{vendidos.map((v: Livre) => `${Number(v.quantidade).toLocaleString('pt-BR')}× ${v.nome}`).join(' · ')}</CartaoVn>
+      )}
+      <CartaoVn titulo="O que precisa ser desenvolvido *">
+        <div className="acn-sdv-linhas">
+          {linhas.map((l, i) => (
+            <div key={i} className="acn-sdv-linha">
+              <select className="acn-input acn-sdv-tipo" aria-label="Tipo do item" value={l.tipo} onChange={e => set(i, { tipo: e.target.value })}>
+                {TIPOS_DESENVOLVIMENTO.map(t => <option key={t.valor} value={t.valor}>{t.rotulo}</option>)}
               </select>
-              {erroPessoas && <div className="acn-ajuda acn-txt-erro">Não foi possível ler a Engenharia ({erroPessoas}); o pedido avisa quem conseguir ler.</div>}
+              <input className="acn-input acn-sdv-desc" aria-label="Descrição do item" placeholder="O que é e para quê (medidas, material, onde fixa...)"
+                value={l.descricao} onChange={e => set(i, { descricao: e.target.value })} />
+              <select className="acn-input acn-sdv-origem" aria-label="Item vendido de origem" value={l.origem} onChange={e => set(i, { origem: e.target.value })}>
+                <option value="">— item vendido de origem —</option>
+                {vendidos.map((v: Livre) => <option key={chaveVendido(v)} value={chaveVendido(v)}>{v.nome}</option>)}
+              </select>
+              <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Remover linha" title="Remover"
+                onClick={() => setLinhas(ls => (ls.length > 1 ? ls.filter((_, j) => j !== i) : [linhaVazia()]))} />
             </div>
-            <label className="acn-sdv-parada"><input type="checkbox" checked={parada} onChange={e => setParada(e.target.checked)} /> OP parada esperando isto</label>
-          </div>
-          <div className="form-group">
-            <label className="acn-label" htmlFor="pcp-obs-desenv">Contexto para a Engenharia (opcional)</label>
-            <textarea id="pcp-obs-desenv" className="acn-input" rows={3}
-              placeholder="Referência de outro carro parecido, o que já foi tentado..."
-              value={obs} onChange={e => setObs(e.target.value)} />
-          </div>
-          {lote && (
-            <Faixa tom="info">Um pedido só para as {ops.length} unidades do lote: a pendência vale para todas e fecha junto.</Faixa>
-          )}
+          ))}
         </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" disabled={enviando} onClick={enviar}>{enviando ? 'Enviando...' : 'ENVIAR PEDIDO À ENGENHARIA'}</Botao>
-          <Botao disabled={enviando} onClick={onClose}>Cancelar</Botao>
+        <Botao pequeno icone={mdiPlus} className="acn-sdv-mais" onClick={() => setLinhas(ls => [...ls, linhaVazia()])}>Mais um item</Botao>
+      </CartaoVn>
+      <div className="acn-sdv-quando">
+        <div>
+          <label className="acn-label" htmlFor="pcp-preciso">Preciso para</label>
+          <input id="pcp-preciso" type="date" className="acn-input" value={precisoPara} onChange={e => setPrecisoPara(e.target.value)} />
         </div>
+        <div>
+          <label className="acn-label" htmlFor="pcp-responsavel">Responsável na Engenharia</label>
+          <select id="pcp-responsavel" className="acn-input" value={responsavel} onChange={e => setResponsavel(e.target.value)}>
+            <option value="">— avisar toda a Engenharia —</option>
+            {pessoas.map(p => <option key={p.id} value={p.id}>{p.nome}</option>)}
+          </select>
+          {erroPessoas && <div className="acn-ajuda acn-txt-erro">Não foi possível ler a Engenharia ({erroPessoas}); o pedido avisa quem conseguir ler.</div>}
+        </div>
+        <label className="acn-sdv-parada"><input type="checkbox" checked={parada} onChange={e => setParada(e.target.checked)} /> OP parada esperando isto</label>
       </div>
-    </div>
+      <div>
+        <label className="acn-label" htmlFor="pcp-obs-desenv">Contexto para a Engenharia (opcional)</label>
+        <textarea id="pcp-obs-desenv" className="acn-input" rows={3}
+          placeholder="Referência de outro carro parecido, o que já foi tentado..."
+          value={obs} onChange={e => setObs(e.target.value)} />
+      </div>
+      {lote && (
+        <FaixaVn>Um pedido só para as {ops.length} unidades do lote: a pendência vale para todas e fecha junto.</FaixaVn>
+      )}
+    </JanelaVn>
   );
 }

@@ -14,7 +14,7 @@ Desde 16/12/2026 não há mais Controle de Qualidade: ao concluir, a OP segue di
 
 ### Passo a passo
 
-1. Na linha da OP (ou no cartão do Kanban), clique em **Iniciar**. Abre a janela **Iniciar produção**. Quando o Almoxarifado informou os **seriais** dos equipamentos, eles aparecem no alto da janela (o botão **copiar** leva todos).
+1. Na linha da OP (ou no cartão do Quadro), clique em **Iniciar**. Abre a janela **Iniciar produção**. Quando o Almoxarifado informou os **seriais** dos equipamentos, eles aparecem no alto da janela (o botão **copiar** leva todos).
    ![A janela Iniciar produção, com o BOX ainda por escolher](img/17-iniciar-box-aberto.jpg)
 2. Escolha o **Modo de execução**:
    - **Individual:** um técnico. A caixa já vem com o seu nome; troque se for outra pessoa.
@@ -31,7 +31,7 @@ Desde 16/12/2026 não há mais Controle de Qualidade: ao concluir, a OP segue di
 
 **O que acontece:** a OP passa a **Em produção** e o cronômetro começa. O sistema registra no histórico da OP e no **Acompanhamento** "Produção iniciada. Responsável: …. BOX: …", e avisa quem acompanha a OP. Quem foi escolhido entra na lista da janela **Equipe** da OP.
 
-**Vai para:** coluna **Em produção** (e, no Kanban, o cartão fica no mesmo prazo).
+**Vai para:** coluna **Em produção** (e, no Quadro, o cartão fica no mesmo prazo).
 
 > **Dica:** se o BOX que você escolheu já tem outra OP, a janela mostra uma faixa vermelha ("BOX 03 já tem a OP D1051.2611. Confirme se é isso mesmo antes de salvar."). É só um aviso: o sistema deixa seguir, porque dois carros podem mesmo dividir um BOX por um tempo. O **BOX EXTRA** nunca é considerado ocupado.
 > ![Aviso de BOX que já tem outra OP](img/21-iniciar-box-ocupado.jpg)
@@ -111,7 +111,7 @@ Use quando **entra ou sai alguém no meio do trabalho**, sem mudar o modo. É es
 
 **Quem faz:** qualquer pessoa da Adaptação.
 
-1. Menu **⋯** > **Acompanhamento** (ou o ícone 💬 do cartão do Kanban).
+1. Menu **⋯** > **Acompanhamento** (ou o balão do cartão do Quadro).
 2. Clique num **recado rápido** (um clique registra e avisa) **ou** escreva no campo "Descreva o andamento, decisão ou pendência…".
 3. Para chamar alguém, escreva **@** e o nome.
 4. Clique em **Registrar**.
@@ -196,7 +196,7 @@ Na fila, a OP tem o botão **Viagem · \<etapa\>** (por exemplo, "Viagem · Prov
 2. Escolha a **Categoria**. **O carro não chegou** só aparece na OP que ainda não começou (adaptação na matriz); **Peça não instala** vale sempre.
 3. Se a categoria fala de item (**Quantidade errada**, **Item faltando na lista**, **Item a mais na lista**, **Chicote** ou **Peça não instala**), a janela pergunta **Quais itens?**. É **opcional**: marque os itens da lista da OP que estavam errados; o item que **faltava** na lista, procure no cadastro. Ajuda o PCP a corrigir a estrutura do veículo, e os itens vão ao lado do motivo.
 4. Escreva o **Motivo / Problema**. É o texto que o PCP lê.
-5. Clique em **CONFIRMAR DEVOLUÇÃO**.
+5. Clique em **Confirmar devolução**.
 
 ![A janela de devolver, com a categoria e o motivo](img/30-devolver-ao-pcp.jpg)
 

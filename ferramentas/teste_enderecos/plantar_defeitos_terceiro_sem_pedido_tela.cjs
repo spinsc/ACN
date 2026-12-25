@@ -14,7 +14,7 @@ const defeitos = [
   ['src/PCPTab.tsx', 'o selo vira vermelho (alerta que pede ação)', "<Selo familia=\"atencao\" ponto={false} title={TITULO_DO_SELO}>{TEXTO_DO_SELO}</Selo>", "<Selo familia=\"erro\" ponto={false} title={TITULO_DO_SELO}>{TEXTO_DO_SELO}</Selo>"],
   ['src/PCPTab.tsx', 'o selo perde a dica que diz que não trava', "<Selo familia=\"atencao\" ponto={false} title={TITULO_DO_SELO}>{TEXTO_DO_SELO}</Selo>", "<Selo familia=\"atencao\" ponto={false}>{TEXTO_DO_SELO}</Selo>"],
   ['src/PCPTab.tsx', 'o lote deixa de dizer quantas unidades levam o selo', "{unidadesSemPedido(irmaos, comTerceiro.ids) > 0 && <div className=\"acn-pcp-estrutura\" data-teste=\"terceiro-lote\">", "{unidadesSemPedido(irmaos, comTerceiro.ids) > 99 && <div className=\"acn-pcp-estrutura\" data-teste=\"terceiro-lote\">"],
-  ['src/PCPTab.tsx', 'a faixa de leitura recusada some', "{comTerceiro.erro && (\n        <div data-teste=\"erro-terceiro\">", "{false && (\n        <div data-teste=\"erro-terceiro\">"],
+  ['src/PCPTab.tsx', 'a faixa de leitura recusada some', "{comTerceiro.erro && (\n          <div data-teste=\"erro-terceiro\">", "{false && (\n          <div data-teste=\"erro-terceiro\">"],
   ['src/PCPTab.tsx', 'a leitura recusada vira "ninguém tem pedido" (selo em todas)', "setComTerceiro({ ids: r.comPedido, erro: r.erro || '' });", "setComTerceiro({ ids: r.comPedido || new Set<string>(), erro: r.erro || '' });"],
   ['src/PCPTab.tsx', 'o selo aparece em OP sem a marca (a conferência lê todas)', "const ids = opsParaConferir(opls);", "const ids = (opls as { id?: unknown }[]).map((o) => String(o.id));"],
   // a leitura

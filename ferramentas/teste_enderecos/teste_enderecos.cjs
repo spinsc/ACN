@@ -372,7 +372,7 @@ const FASE5B = [
     rotulos: { servico: 'Em Serviço', opls: 'OPs Geral', finalizadas: 'Finalizadas', porsetor: 'Por Setor', atrasadas: 'Atrasadas', paradas: 'Paradas', recebenv: 'Receb./Envios', avulsas: 'Dem. Avulsas', area: 'Por Área', producao: 'Produção', centrocusto: 'Centro Custo', comissoes: 'Comissões', markup: 'Markup Vendedor', dossie: 'Dossiê da OP', devolucoes: 'Devoluções', bomcerta: 'BOM certa', cargapcp: 'Carga do PCP', custohora: 'Custo da mão de obra' } },
   // o segundo nível: a visão de dentro de uma aba da tela (`pai` = a aba de fora, `paiRotulo` = o rótulo dela na barra de abas)
   { id: 'rh', pai: 'ponto', paiRotulo: 'Relógio Ponto', menu: 'RH', opcoes: { escritaSimulada: comPonto(true) }, alvo: { tipo: 'chips', grupo: 'Parte do relógio ponto' }, rotulos: { hoje: 'Hoje', tratar: 'A tratar', mes: 'Mês', extras: 'Horas extras', horas: 'Horas lançadas', vinculos: 'Vínculos' } },
-  { id: 'telecom', pai: 'vendas', paiRotulo: 'Vendas', menu: 'Telecom', alvo: { tipo: 'chips', grupo: 'Forma de ver' }, rotulos: { quadro: 'Quadro', lista: 'Lista', perdas: 'Perdas' } },
+  { id: 'telecom', pai: 'vendas', paiRotulo: 'Vendas', menu: 'Telecom', alvo: { tipo: 'chips', grupo: 'Forma de ver' }, rotulos: { quadro: 'Quadro', lista: 'Lista', tabela: 'Tabela', perdas: 'Perdas' } },
   { id: 'engenharia', pai: 'horas', paiRotulo: 'Horas/Tarefas', menu: 'Engenharia', alvo: { tipo: 'botoes' }, opcionais: ['gerencial'], rotulos: { tarefas: 'Tarefas', relatorio: 'Relatório por Período', extras: 'Horas extras', gerencial: 'Relatório gerencial' } },
 ];
 const quadroDaVisao = (D) => D.pai ? ROTAS.ABAS_DAS_TELAS[D.id].filhas[D.pai] : ROTAS.ABAS_DAS_TELAS[D.id];

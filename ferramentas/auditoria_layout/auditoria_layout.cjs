@@ -26,12 +26,15 @@ const jsonl = path.join(SAIDA, 'achados.jsonl');
 try { if (fs.existsSync(jsonl) && fs.statSync(jsonl).size > 0) fs.copyFileSync(jsonl, path.join(SAIDA, 'achados_anterior.jsonl')); } catch {}
 fs.writeFileSync(jsonl, '');
 const chave = (r) => crypto.createHash('md5').update(r.method() + ' ' + r.url() + ' ' + (r.headers()['accept'] || '') + ' ' + (r.headers()['range'] || '')).digest('hex');
+// 25/12/2026: DADOS=<módulo com simular(url, r)> audita com dados inventados, sem ler o banco (serve a qualquer hora)
+const DADOS = process.env.DADOS ? require(path.resolve(process.env.DADOS)) : null;
 const slug = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/gi, '-').replace(/^-|-$/g, '').toLowerCase().slice(0, 40);
 const LOG = (...a) => console.log(new Date().toLocaleTimeString('pt-BR'), ...a);
 
 (async () => {
   const simular = (url, r) => {
     if (!r) return null;
+    if (DADOS) return DADOS.simular(url, r) || (/\/rest\/v1\//.test(url) ? { status: 200, body: /pgrst\.object/.test(r.headers().accept || '') ? null : [] } : null);
     const f = path.join(CACHE, chave(r) + '.json');
     if (fs.existsSync(f)) { try { return { status: 200, body: JSON.parse(fs.readFileSync(f, 'utf8')) }; } catch { return null; } }
     return null;

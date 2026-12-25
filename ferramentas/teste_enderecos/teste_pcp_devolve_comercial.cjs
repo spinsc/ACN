@@ -59,11 +59,11 @@ const corpos = (gravacoes, re) => gravacoes.filter((g) => re.test(g.url) && g.me
   const opcoes = await page.evaluate(() => [...document.querySelectorAll('#dvo-categoria option')].map((o) => o.textContent));
   confere('a lista é a do Comercial', JSON.stringify(opcoes) === JSON.stringify(['Escolha…', 'Dado errado na venda', 'Falta o veículo', 'Falta prazo ou previsão do carro', 'Outro']), opcoes);
   await page.type('.acn-dvo-motivo', 'sem o carro no catalogo');
-  await clicar(page, 'CONFIRMAR DEVOLUÇÃO', '.acn-dvo-jan'); await espera(1500);
+  await clicar(page, 'Confirmar devolução', '.acn-dvo-jan'); await espera(1500);
   confere('sem categoria não grava', corpos(gravacoes, /\/rest\/v1\/(oples|op_devolucoes)/).length === 0 && (dialogos.join(' ') + await page.evaluate(() => document.body.innerText)).includes('categoria'));
   if (pasta) await page.screenshot({ path: path.join(pasta, 'comercial_1_lista.png') });
   await page.select('#dvo-categoria', 'falta_veiculo');
-  await clicar(page, 'CONFIRMAR DEVOLUÇÃO', '.acn-dvo-jan'); await espera(4000);
+  await clicar(page, 'Confirmar devolução', '.acn-dvo-jan'); await espera(4000);
   const reg = corpos(gravacoes, /\/rest\/v1\/op_devolucoes/)[0] || '';
   confere('registra a devolução com a categoria e o destino Comercial', /"categoria":"falta_veiculo"/.test(reg) && /"destino":"comercial"/.test(reg) && /"origem":"PCP"/.test(reg), reg);
   confere('a OP vai a "Devolvida Comercial" com o motivo e a categoria', /Devolvida Comercial/.test(corpos(gravacoes, /\/rest\/v1\/oples\?/)[0] || '') && /\[Falta o veículo\]/.test(corpos(gravacoes, /\/rest\/v1\/oples\?/)[0] || ''), corpos(gravacoes, /\/rest\/v1\/oples\?/));

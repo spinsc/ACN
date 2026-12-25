@@ -4,7 +4,9 @@ O Telecom também **atende e instala fora da fábrica**. As saídas se organizam
 
 ## O que a aba Campo mostra
 
-![A aba Campo: as viagens em curso e o que ainda está sem viagem](img/06-campo.jpg)
+![A aba Campo: à esquerda as viagens em curso e o que está sem viagem; à direita, o escolhido](img/06-campo.jpg)
+
+A lista tem dois grupos. **Clique num registro** e ele abre ao lado. O botão **Tabela** mostra os dois grupos com todas as colunas.
 
 **Viagens em curso do Telecom:** as viagens ainda **não finalizadas nem recusadas** que levam OP ou OS do Telecom **ou estão marcadas como atendimento do Telecom** (a visita avulsa), da que sai primeiro para a que sai por último. A viagem sem nenhuma OP nem OS ligada leva o selo **Visita avulsa**. **Abrir a viagem** abre a janela dela por cima da tela. **Abrir a tela Viagens** leva ao quadro.
 
@@ -21,7 +23,7 @@ O Telecom também **atende e instala fora da fábrica**. As saídas se organizam
 
 **Passo a passo:**
 
-1. Em **Sem viagem**, **marque** a caixinha de cada OP e OS que vai junto.
+1. Em **Sem viagem**, **marque** a caixinha de cada OP e OS que vai junto (ou abra o registro e clique em **Levar na viagem**).
 2. Clique em **Criar viagem com os N marcados**.
 3. O sistema abre a tela **Viagens** com a **Nova viagem** já preenchida: o título e as **ligações** com as OPs e as OS marcadas.
 4. Informe a **data de saída**, o **roteiro** e confira o orçamento. Clique em **Salvar viagem** (e depois **Enviar para aprovação**).

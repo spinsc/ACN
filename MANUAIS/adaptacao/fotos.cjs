@@ -167,8 +167,9 @@ const preparar = async (opcoes = {}) => {
   await ctx.page.evaluateOnNewDocument(() => { try { const u = JSON.parse(localStorage.getItem('user')); u.nome = 'Fábio Reis'; u.email = 'fabio.reis@exemplo.invalid'; localStorage.setItem('user', JSON.stringify(u)); } catch (e) {} });
   return ctx;
 };
-const irParaAdaptacao = async (page, aba) => {
-  await page.goto(BASE + '#/producao' + (aba ? '/' + aba : ''), { waitUntil: 'networkidle2' });
+// 25/12/2026 (visual novo): a tela abre no Quadro; as fotos das linhas são da Tabela, então o endereço já pede a visão
+const irParaAdaptacao = async (page, aba, ver = 'tabela') => {
+  await page.goto(BASE + '#/producao' + (aba ? '/' + aba : '') + (!aba || aba === 'veicular' ? '?ver=' + ver : ''), { waitUntil: 'networkidle2' });
   await page.waitForFunction(() => document.body.innerText.length > 300, { timeout: 40000 });
   await espera(2800);
 };
