@@ -11,24 +11,31 @@
 //   • aba "Dossiê" dentro do detalhe da OP (abre de qualquer tela pelo número);
 //   • aba "Dossiê da OP" em Relatórios, buscando por OPL ou por PV.
 //
-// 12e80 (25/11/2026): migrado para o design system (classes `acn-dos-*` no design.css; nenhum `style` solto, nenhum botão cru) e com a leitura recusada
+// Visual novo (etapa 2, 25/12/2026): peças de VisualNovo.tsx e estilos `acn-doss-*` (visual-novo-op.css).
+//
+// 12e80 (25/11/2026): a leitura recusada passou a ser
 // dita em voz alta: o que o banco não deixou ler (`falhas` do `carregarDossie`) aparece numa faixa vermelha com "Tentar de novo", no PDF e no "Onde está
 // agora"; antes a página mostrava "nenhuma compra" e "sem pendências" quando a leitura tinha falhado. Nenhuma regra de negócio mudou.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef } from 'react';
+import { mdiArrowLeft, mdiCalendarClock, mdiCartOutline, mdiCheckDecagramOutline, mdiClipboardListOutline, mdiDownload, mdiMagnify, mdiPackageVariantClosed, mdiPaperclip, mdiRulerSquare, mdiTruckOutline, mdiWrenchOutline } from '@mdi/js';
 import { tratarFalhaDeArquivoNovo } from './VersaoNova';
 import { carregarDossie, buscarOps } from './OpVinculos';
 import { QuadroItensOp, conferenciaInicial } from './OpItens';
 import { RespostasDaOp } from './RespostasDaOp';
 import { fluxoLabel, fluxoEfetivo, soTerceiros } from './FluxoEntrega';
 import { OplProgressBar } from './AcnTabShared';
-import { diaBR, Botao, Faixa, Selo } from './Interface';
+import { diaBR, Botao, Selo } from './Interface';
+import Icone from './Icone';
+import { CartaoVn, FaixaVn, LinhaVn, PassosVn, SeloVn, TituloVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
+import { passosDaOp } from './OpPassos';
 import { SeriaisDaOp } from './SeriaisDaOp';
 import { linhasDeSeriais } from './SeriaisDaOpRegras';
 import { mostrarAviso } from './Feedback';
 import { textosDasOps } from './TextosDaOp';
 import { OndeEstaAgora } from './OndeEstaAgora';
-import { DossieLote, baseDoLote } from './OpDossieLote';
+import { DossieLote, baseDoLote, tomDoVinculo } from './OpDossieLote';
 import { lotesDaBusca, type LoteDaBusca } from './OpVinculosLote';
 import { QuadroComprasLigadas, podePedirCompraDaOp, usuarioAtual } from './ComprasLigadas';
 import { QuadroServicosLigados } from './TerceirosLigados';
@@ -45,46 +52,27 @@ const fmtDH  = (d: string | null | undefined) => (d ? new Date(d).toLocaleString
 const fmtR   = (v: unknown) => (v == null || v === '' ? '—' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const fmtH   = (h: unknown) => `${Number(h || 0).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} h`;
 
-// `tom` escolhe a cor do título da seção por token do guia (antes cada grupo tinha o seu hexadecimal escrito à mão; o roxo virou a cor da marca)
 const GRUPOS = [
-  { id: 'demanda',     titulo: '🧰 Demandas dos setores', tom: 'marca' },
-  { id: 'compra',      titulo: '🛒 Compras',              tom: 'ok' },
-  { id: 'engenharia',  titulo: '📐 Engenharia',           tom: 'info' },
-  { id: 'ajuste',      titulo: '🔧 Ajustes',              tom: 'atencao' },
-  { id: 'qualidade',   titulo: '✅ Qualidade',            tom: 'ok' },
-  { id: 'frete',       titulo: '🚚 Frete',                tom: 'info' },
-  { id: 'agendamento', titulo: '📅 Agendamentos',         tom: 'info' },
-  { id: 'anexo',       titulo: '📎 Anexos',               tom: 'neutro' },
+  { id: 'demanda',     titulo: 'Demandas dos setores', icone: mdiClipboardListOutline },
+  { id: 'compra',      titulo: 'Compras',              icone: mdiCartOutline },
+  { id: 'engenharia',  titulo: 'Engenharia',           icone: mdiRulerSquare },
+  { id: 'ajuste',      titulo: 'Ajustes',              icone: mdiWrenchOutline },
+  { id: 'qualidade',   titulo: 'Qualidade',            icone: mdiCheckDecagramOutline },
+  { id: 'frete',       titulo: 'Frete',                icone: mdiTruckOutline },
+  { id: 'agendamento', titulo: 'Agendamentos',         icone: mdiCalendarClock },
+  { id: 'anexo',       titulo: 'Anexos',               icone: mdiPaperclip },
 ];
 
 /** O que a faixa e o PDF dizem quando o banco recusou alguma leitura. Leitura que falha não vale como "nenhum". */
 const AVISO_INCOMPLETO = 'Este dossiê pode estar incompleto: o que não foi lido não aparece aqui, e isso não quer dizer que não exista.';
 export const frasePorFalhas = (falhas: string[] | null | undefined) => `Não foi possível ler: ${(falhas || []).join(', ')}. ${AVISO_INCOMPLETO}`;
 
-const Secao = ({ titulo, tom = 'ink', children, vazio = undefined }: { titulo: React.ReactNode; tom?: string; children?: React.ReactNode; vazio?: React.ReactNode }) => (
-  <div className="acn-dos-sec" data-tom={tom}>
-    <div className="acn-dos-sec-titulo">{titulo}</div>
-    {children || <div className="acn-dos-nada">{vazio || 'Nada registrado.'}</div>}
-  </div>
-);
-
-const Campo = ({ rot, children }: { rot?: React.ReactNode; children?: React.ReactNode }) => (
-  <div>
-    <div className="acn-dos-rot">{rot}</div>
-    <div className="acn-dos-val">{children ?? '—'}</div>
-  </div>
-);
-
-const Grade = ({ children, min = 150 }: { children?: React.ReactNode; min?: number }) => (
-  <div className={'acn-dos-grade' + (min === 120 ? ' m120' : min === 160 ? ' m160' : '')}>{children}</div>
-);
-
 // ── Lista de vínculos de um grupo ────────────────────────────────────────────
 function ListaVinculos({ itens, valorNaoLido }: { itens: Dossie['vinculos']; valorNaoLido?: boolean }) {
   if (!itens.length) return null;
   return (
     <div className="acn-rolagem">
-      <table className="acn-dos-tab">
+      <table className="acn-vn-tabela acn-doss-tab">
         <thead><tr>
           <th>O quê</th><th>Setor</th><th>Situação</th>
           <th>Responsável</th><th>Aberto em</th><th className="acn-dir">Valor</th>
@@ -93,19 +81,14 @@ function ListaVinculos({ itens, valorNaoLido }: { itens: Dossie['vinculos']; val
           {itens.map((v) => (
             <tr key={`${v.tipo}:${v.id}`}>
               <td>
-                <div className="acn-dos-vinc-nome">
-                  {v.numero ? <span className="acn-dos-num">{v.numero} · </span> : null}
-                  {v.titulo}
-                </div>
-                {v.descricao && <div className="acn-dos-vinc-desc">{String(v.descricao).slice(0, 160)}</div>}
+                <b>{v.numero ? `${v.numero} · ` : ''}{v.titulo}</b>
+                {v.descricao && <small>{String(v.descricao).slice(0, 160)}</small>}
                 {v.porTexto && (
                   <Selo familia="atencao" ponto={false} title="Encontrado pelo número escrito no texto — não é um vínculo gravado">por menção</Selo>
                 )}
               </td>
               <td>{v.setor || '—'}</td>
-              <td>
-                <span className={v.aberto ? 'acn-txt-atencao' : 'acn-txt-ok'}>{v.status || '—'}</span>
-              </td>
+              <td>{v.status ? <SeloVn tom={tomDoVinculo(v)}>{v.status}</SeloVn> : '—'}</td>
               <td>{v.responsavel || '—'}</td>
               <td>{fmtD(v.data)}</td>
               {/* a leitura do valor das compras recusada: o campo diz "não lido" em vez de "—" (que significa "sem valor") */}
@@ -119,7 +102,8 @@ function ListaVinculos({ itens, valorNaoLido }: { itens: Dossie['vinculos']; val
 }
 
 // ── O dossiê ─────────────────────────────────────────────────────────────────
-export function DossieOp({ op, dossieCarregado = null }: { op?: Opl; dossieCarregado?: Dossie | null }) {
+/** `naJanela`: dentro da janela do Dossiê, que já traz o número no título. */
+export function DossieOp({ op, dossieCarregado = null, naJanela = false }: { op?: Opl; dossieCarregado?: Dossie | null; naJanela?: boolean }) {
   const [d, setD] = useState<Dossie | null>(dossieCarregado);
   const [carregando, setCarregando] = useState(!dossieCarregado);
   const [gerandoPdf, setGerandoPdf] = useState(false);
@@ -141,15 +125,16 @@ export function DossieOp({ op, dossieCarregado = null }: { op?: Opl; dossieCarre
   }, [op?.id, dossieCarregado, tentativa]);
 
   const tentarDeNovo = <Botao pequeno onClick={() => setTentativa(n => n + 1)}>Tentar de novo</Botao>;
-  if (carregando) return <div className="acn-dos-estado">Montando o dossiê...</div>;
-  if (erroMontagem && !d) return <div className="acn-dos-estado"><Faixa tom="erro" acao={tentarDeNovo}>{erroMontagem}</Faixa></div>;
-  if (!d) return <div className="acn-dos-estado">OP não encontrada.</div>;
+  if (carregando) return <div className="acn-doss-estado" role="status">Montando o dossiê...</div>;
+  if (erroMontagem && !d) return <FaixaVn tom="ruim" titulo={erroMontagem} acao={tentarDeNovo} />;
+  if (!d) return <div className="acn-doss-estado">OP não encontrada.</div>;
 
   const { op: o, origem, vinculos, logs, acompanhamentos, irmas, pendencias, tempos, marcos } = d;
   const falhas = d.falhas || [];
   const valorDaOpNaoLido = falhas.includes('valor da OP');
   const valorDasComprasNaoLido = falhas.includes('valor das compras');
   if (verLote) return <DossieLote base={baseDoLote(o.opl)} onVoltar={() => setVerLote(false)} />;
+  const passos = passosDaOp(o);
   const porGrupo = (g: string) => vinculos.filter((v) => v.grupo === g);
   const totalHoras = tempos.reduce((s: number, t) => s + t.horas, 0);
 
@@ -159,213 +144,185 @@ export function DossieOp({ op, dossieCarregado = null }: { op?: Opl; dossieCarre
     try { await gerarPdfDossie(d, setGerandoPdf); } finally { pdfOcupado.current = false; }
   };
 
+  const apoio = `${o.cliente_nome || '—'}${o.modelo ? ` · ${o.modelo}` : ''}${o.placa ? ` · ${o.placa}` : ''}`;
+  const descricaoDaOp = `${o.opl || ''} — ${o.cliente_nome || o.modelo || ''}`.replace(/ — $/, '');
+  const botoes = (
+    <>
+      {irmas.length > 0 && (
+        <Botao icone={mdiPackageVariantClosed} onClick={() => setVerLote(true)} title="O lote inteiro numa página só, com PDF para imprimir">
+          Dossiê do lote ({irmas.length + 1} unidades)
+        </Botao>
+      )}
+      <Botao variante="primario" icone={mdiDownload} onClick={baixarPdf} disabled={gerandoPdf}>
+        {gerandoPdf ? 'Gerando...' : 'Baixar PDF'}
+      </Botao>
+    </>
+  );
+
   return (
-    <div id="dossie-op" className="acn-dos">
-      {/* ── Cabeçalho ── */}
-      <div className="acn-dos-topo">
-        <div>
-          <div className="acn-dos-opl">{o.opl}</div>
-          <div className="acn-dos-sub">
-            {o.cliente_nome || '—'}{o.modelo ? ` · ${o.modelo}` : ''}{o.placa ? ` · ${o.placa}` : ''}
-          </div>
+    <div id="dossie-op" className="acn-doss">
+      {naJanela
+        ? <div className="acn-doss-topo"><p>{apoio}</p><div>{botoes}</div></div>
+        : <TituloVn sub={apoio} acoes={botoes}>{o.opl}</TituloVn>}
+
+      <div className="acn-jop-situacao">
+        {/* leitura recusada: o dossiê segue na tela com o que foi lido, e diz o que faltou */}
+        {falhas.length > 0 && <FaixaVn tom="ruim" titulo={`Não foi possível ler: ${falhas.join(', ')}`} acao={tentarDeNovo}>{AVISO_INCOMPLETO}</FaixaVn>}
+        {erroMontagem && <FaixaVn tom="ruim" titulo={erroMontagem} acao={tentarDeNovo}>O que está na tela pode estar desatualizado.</FaixaVn>}
+        <OndeEstaAgora op={o} vinculos={vinculos} logs={logs} falhas={falhas} />
+        <div className="acn-jop-andamento" data-passos={passos ? '' : undefined}>
+          {passos && <PassosVn etapas={passos.etapas} atual={passos.atual} />}
+          <OplProgressBar status={o.status_geral} op={o} />
         </div>
-        <div className="acn-dos-acoes">
-          {irmas.length > 0 && (
-            <Botao pequeno onClick={() => setVerLote(true)} title="O lote inteiro numa página só, com PDF para imprimir">
-              📦 Dossiê do lote ({irmas.length + 1} unidades)
-            </Botao>
-          )}
-          <Botao variante="primario" pequeno onClick={baixarPdf} disabled={gerandoPdf}>
-            {gerandoPdf ? 'Gerando...' : '📄 Baixar PDF'}
-          </Botao>
-        </div>
+        {/* ── Pendências em aberto: o que interessa de imediato ── */}
+        {pendencias.length > 0 && (
+          <FaixaVn tom="atencao" titulo={`${pendencias.length} pendência(s) em aberto nesta OP`}>
+            <ul className="acn-doss-pend">{pendencias.map((p) => <li key={`${p.tipo}:${p.id}`}>{`${p.setor || p.grupo}: ${p.titulo}`}</li>)}</ul>
+          </FaixaVn>
+        )}
       </div>
 
-      {/* leitura recusada: o dossiê segue na tela com o que foi lido, e diz o que faltou */}
-      {falhas.length > 0 && (
-        <div className="acn-dos-faixa">
-          <Faixa tom="erro" acao={tentarDeNovo}>{frasePorFalhas(falhas)}</Faixa>
-        </div>
-      )}
-      {erroMontagem && d && (
-        <div className="acn-dos-faixa"><Faixa tom="erro" acao={tentarDeNovo}>{erroMontagem} O que está na tela pode estar desatualizado.</Faixa></div>
-      )}
+      <div className="acn-doss-cols">
+        {/* ═════════ O que a OP é: em tela estreita vem antes do resto ═════════ */}
+        <aside className="acn-doss-lado">
+          <CartaoVn titulo="Identificação">
+            <LinhaVn nome="Situação">{o.status_geral ?? '—'}</LinhaVn>
+            <LinhaVn nome="Tipo de projeto">{o.tipo_projeto ?? '—'}</LinhaVn>
+            <LinhaVn nome="Fluxo de entrega">{fluxoLabel(fluxoEfetivo(o.tipo_projeto, o.fluxo_entrega)) ?? '—'}</LinhaVn>
+            <LinhaVn nome="Quantidade">{o.quantidade || 1}</LinhaVn>
+            <LinhaVn nome="Empresa">{o.faturamento_empresa ?? '—'}</LinhaVn>
+            <LinhaVn nome="Responsável comercial">{(o.responsavel_comercial || o.vendedor) ?? '—'}</LinhaVn>
+            <LinhaVn nome="Entrada">{fmtD(o.data_entrada)}</LinhaVn>
+            <LinhaVn nome="Prazo de entrega">{fmtD(o.prazo_entrega_comercial || o.data_prevista_entrega)}</LinhaVn>
+            <LinhaVn nome="Destino">{[o.destino_cidade, o.destino_uf].filter(Boolean).join('/') || '—'}</LinhaVn>
+            <LinhaVn nome="Chassi">{o.chassi ?? '—'}</LinhaVn>
+            <LinhaVn nome="NF-e">{(o.numero_nf || o.nfe) ?? '—'}</LinhaVn>
+            {o.numero_nf_servico && <LinhaVn nome="NFS-e (serviço)">{o.numero_nf_servico}</LinhaVn>}
+            <LinhaVn nome="Valor total">{valorDaOpNaoLido ? 'não lido' : fmtR(o.valor_total)}</LinhaVn>
+            {irmas.length > 0 && <p className="acn-doss-lote">Lote: mais {irmas.length} unidade(s) — {irmas.map((i) => i.opl).join(', ')}</p>}
+          </CartaoVn>
 
-      <OndeEstaAgora op={o} vinculos={vinculos} logs={logs} falhas={falhas} />
+          {/* ── Origem da venda ── */}
+          <CartaoVn titulo="Origem da venda">
+            {(origem.oportunidade || origem.licitacao || origem.formacoes.length) ? (
+              <>
+                {origem.oportunidade && <LinhaVn nome="Oportunidade (CRM)">{origem.oportunidade.titulo ?? '—'}</LinhaVn>}
+                {origem.oportunidade && <LinhaVn nome="Pedido de venda">{origem.oportunidade.numero_pv || '—'}</LinhaVn>}
+                {origem.oportunidade && <LinhaVn nome="Vendedor">{origem.oportunidade.responsavel_nome ?? '—'}</LinhaVn>}
+                {origem.licitacao && <LinhaVn nome="Licitação">{origem.licitacao.numero ?? '—'}</LinhaVn>}
+                {origem.licitacao && <LinhaVn nome="Órgão">{origem.licitacao.orgao ?? '—'}</LinhaVn>}
+                {origem.pedido && <LinhaVn nome="Empenho / pedido">{origem.pedido.documento || '—'}</LinhaVn>}
+                {origem.pedido && <LinhaVn nome="Qtd. do empenho">{origem.pedido.quantidade ?? '—'}</LinhaVn>}
+                {origem.pedido && <LinhaVn nome="Data do pedido">{fmtD(origem.pedido.data_pedido)}</LinhaVn>}
+                {origem.formacoes.length > 0 && (
+                  <LinhaVn nome="Formação de preços">
+                    {origem.formacoes.map((f) => `${f.nome || 'sem nome'} v${f.versao || 1}${f.vencedora ? ' (oficial)' : ''}`).join(' · ')}
+                  </LinhaVn>
+                )}
+              </>
+            ) : (
+              <div className="acn-ajuda">{falhas.some((f) => /card do CRM|pedido da licitação|licitação|formação/i.test(f))
+                ? 'Não foi possível ler a origem da venda agora (veja o aviso no alto).'
+                : 'Sem card do CRM nem empenho de licitação ligados — OP criada direto.'}</div>
+            )}
+          </CartaoVn>
 
-      <OplProgressBar status={o.status_geral} op={o} />
-
-      {/* ── Pendências em aberto: o que interessa de imediato ── */}
-      {pendencias.length > 0 && (
-        <div className="acn-dos-pend">
-          <div className="acn-dos-pend-tit">
-            ⚠️ {pendencias.length} pendência(s) em aberto nesta OP
-          </div>
-          <div className="acn-dos-pend-txt">
-            {pendencias.map((p) => `${p.setor || p.grupo}: ${p.titulo}`).join(' · ')}
-          </div>
-        </div>
-      )}
-
-      <div className="acn-dos-corpo">
-        <Secao titulo="Identificação">
-          <Grade>
-            <Campo rot="Situação">{o.status_geral}</Campo>
-            <Campo rot="Tipo de projeto">{o.tipo_projeto}</Campo>
-            <Campo rot="Fluxo de entrega">{fluxoLabel(fluxoEfetivo(o.tipo_projeto, o.fluxo_entrega))}</Campo>
-            <Campo rot="Quantidade">{o.quantidade || 1}</Campo>
-            <Campo rot="Empresa">{o.faturamento_empresa}</Campo>
-            <Campo rot="Responsável comercial">{o.responsavel_comercial || o.vendedor}</Campo>
-            <Campo rot="Entrada">{fmtD(o.data_entrada)}</Campo>
-            <Campo rot="Prazo de entrega">{fmtD(o.prazo_entrega_comercial || o.data_prevista_entrega)}</Campo>
-            <Campo rot="Destino">{[o.destino_cidade, o.destino_uf].filter(Boolean).join('/')}</Campo>
-            <Campo rot="Chassi">{o.chassi}</Campo>
-            <Campo rot="NF-e">{o.numero_nf || o.nfe}</Campo>
-            {o.numero_nf_servico && <Campo rot="NFS-e (serviço)">{o.numero_nf_servico}</Campo>}
-            <Campo rot="Valor total">{valorDaOpNaoLido ? 'não lido' : fmtR(o.valor_total)}</Campo>
-          </Grade>
-          {irmas.length > 0 && (
-            <div className="acn-dos-lote">
-              Lote: mais {irmas.length} unidade(s) — {irmas.map((i) => i.opl).join(', ')}
-            </div>
+          {/* ── Tempos ── */}
+          {tempos.length > 0 && (
+            <CartaoVn titulo={`Tempo por setor — ${fmtH(totalHoras)} no total`}>
+              {tempos.map((t) => <LinhaVn key={t.setor} nome={t.setor}>{fmtH(t.horas)}</LinhaVn>)}
+            </CartaoVn>
           )}
-        </Secao>
 
-        {/* ── Origem da venda ── */}
-        <Secao titulo="Origem da venda" tom="info"
-          vazio={falhas.some((f) => /card do CRM|pedido da licitação|licitação|formação/i.test(f))
-            ? 'Não foi possível ler a origem da venda agora (veja o aviso no alto).'
-            : 'Sem card do CRM nem empenho de licitação ligados — OP criada direto.'}>
-          {(origem.oportunidade || origem.licitacao || origem.formacoes.length) ? (
-            <>
-              <Grade>
-                {origem.oportunidade && <Campo rot="Oportunidade (CRM)">{origem.oportunidade.titulo}</Campo>}
-                {origem.oportunidade && <Campo rot="Pedido de venda">{origem.oportunidade.numero_pv || '—'}</Campo>}
-                {origem.oportunidade && <Campo rot="Vendedor">{origem.oportunidade.responsavel_nome}</Campo>}
-                {origem.licitacao && <Campo rot="Licitação">{origem.licitacao.numero}</Campo>}
-                {origem.licitacao && <Campo rot="Órgão">{origem.licitacao.orgao}</Campo>}
-                {origem.pedido && <Campo rot="Empenho / pedido">{origem.pedido.documento || '—'}</Campo>}
-                {origem.pedido && <Campo rot="Qtd. do empenho">{origem.pedido.quantidade}</Campo>}
-                {origem.pedido && <Campo rot="Data do pedido">{fmtD(origem.pedido.data_pedido)}</Campo>}
-              </Grade>
-              {origem.formacoes.length > 0 && (
-                <div className="acn-dos-formacao">
-                  <strong>Formação de preços:</strong>{' '}
-                  {origem.formacoes.map((f) => `${f.nome || 'sem nome'} v${f.versao || 1}${f.vencedora ? ' (oficial)' : ''}`).join(' · ')}
-                </div>
-              )}
-            </>
-          ) : null}
-        </Secao>
+          {/* ── Marcos ── */}
+          {marcos.length > 0 && (
+            <CartaoVn titulo="Marcos">
+              {marcos.map((m) => <LinhaVn key={m.etapa} nome={m.etapa}>{fmtDH(m.data)}</LinhaVn>)}
+            </CartaoVn>
+          )}
+        </aside>
 
-        {/* ── Nota fiscal (26/11/2026, preparação do módulo fiscal): sem nota, o que falta para a OP virar nota; com nota, a guardada no arquivo do Fiscal ── */}
-        {o.status_geral !== 'Cancelado' && (
-          <Secao titulo="Nota fiscal" tom="ok">
-            <QuadroFiscalDaOp op={o} currentUser={usuarioAtual()} />
-          </Secao>
-        )}
+        <div className="acn-doss-meio">
+          {/* ── Nota fiscal (26/11/2026, preparação do módulo fiscal): sem nota, o que falta para a OP virar nota; com nota, a guardada no arquivo do Fiscal ── */}
+          {o.status_geral !== 'Cancelado' && (
+            <CartaoVn titulo="Nota fiscal"><QuadroFiscalDaOp op={o} currentUser={usuarioAtual()} /></CartaoVn>
+          )}
 
-        {/* ── Seriais (16/12/2026): à vista no dossiê, não só na coluna da BOM ── */}
-        {linhasDeSeriais(o.seriais_equipamentos).length > 0 && (
-          <Secao titulo="Seriais dos equipamentos" tom="info">
-            <SeriaisDaOp texto={o.seriais_equipamentos} rotulo="Informados na separação" />
-          </Secao>
-        )}
+          {/* ── Seriais (16/12/2026): à vista no dossiê, não só na coluna da BOM ── */}
+          {linhasDeSeriais(o.seriais_equipamentos).length > 0 && (
+            <CartaoVn titulo="Seriais dos equipamentos" className="acn-doss-seriais">
+              <SeriaisDaOp texto={o.seriais_equipamentos} rotulo="Informados na separação" />
+            </CartaoVn>
+          )}
 
-        {/* ── Descrição e observações (22/10/2026: não apareciam no dossiê) ── */}
-        {textosDasOps([o]).length > 0 && (
-          <Secao titulo="Descrição e observações" tom="atencao">
-            {textosDasOps([o]).map(tx => (
-              <div key={tx.campo} className="acn-dos-obs">
-                <div className="acn-dos-rot" data-atencao={tx.atencao ? '1' : undefined}>{tx.rotulo}</div>
-                <div className="acn-dos-obs-texto">{tx.grupos[0].texto}</div>
-              </div>
-            ))}
-          </Secao>
-        )}
+          {/* ── Descrição e observações (22/10/2026: não apareciam no dossiê) ── */}
+          {textosDasOps([o]).length > 0 && (
+            <CartaoVn titulo="Descrição e observações" className="acn-jop-textos">
+              {textosDasOps([o]).map(tx => tx.atencao
+                ? <FaixaVn key={tx.campo} tom="ruim" titulo={tx.rotulo}>{tx.grupos[0].texto}</FaixaVn>
+                : <div key={tx.campo}><div className="acn-opl-rot">{tx.rotulo}</div><div className="acn-jop-texto">{tx.grupos[0].texto}</div></div>)}
+            </CartaoVn>
+          )}
 
-        {/* ── Vendido × BOM × Separado ── */}
-        <Secao titulo="O que foi vendido, o que a BOM pediu e o que saiu do estoque" tom="marca"
-          vazio="Esta OP não tem itens vendidos nem BOM estruturada (OPs anteriores a set/2026).">
-          {(o.itens_vendidos?.length || o.bom_itens?.length) ? (
-            <>
-              <QuadroItensOp opl={o} />
-              {/* etapa 4 (15/10/2026): as respostas sobre o carro e a troca delas enquanto a OP ainda não saiu do PCP */}
-              <RespostasDaOp op={o} />
-            </>
-          ) : null}
-        </Secao>
+          {/* ── Vendido × BOM × Separado ── */}
+          <CartaoVn titulo="O que foi vendido, o que a BOM pediu e o que saiu do estoque" className="acn-doss-pilha">
+            {(o.itens_vendidos?.length || o.bom_itens?.length) ? (
+              <>
+                <QuadroItensOp opl={o} />
+                {/* etapa 4 (15/10/2026): as respostas sobre o carro e a troca delas enquanto a OP ainda não saiu do PCP */}
+                <RespostasDaOp op={o} />
+              </>
+            ) : <div className="acn-ajuda">Esta OP não tem itens vendidos nem BOM estruturada (OPs anteriores a set/2026).</div>}
+          </CartaoVn>
 
-        {/* 26/10/2026: o SAC pede compra a partir da OP; a compra nasce ligada à OP e aparece no grupo "Compras" logo abaixo (a lista não se repete aqui) */}
-        {podePedirCompraDaOp(usuarioAtual()) && (
-          <QuadroComprasLigadas vinculoTipo="op" vinculoId={o.id} descricao={`${o.opl || ''} — ${o.cliente_nome || o.modelo || ''}`.replace(/ — $/, '')}
-            titulo="Pedir compra para esta OP" origemSetor="SAC" opl={o.opl} mostrarLista={false} />
-        )}
+          {/* 26/10/2026: o SAC pede compra a partir da OP; a compra nasce ligada à OP e aparece no grupo "Compras" logo abaixo (a lista não se repete aqui) */}
+          {podePedirCompraDaOp(usuarioAtual()) && (
+            <QuadroComprasLigadas vinculoTipo="op" vinculoId={o.id} descricao={descricaoDaOp}
+              titulo="Pedir compra para esta OP" origemSetor="SAC" opl={o.opl} mostrarLista={false} />
+          )}
 
-        {/* 23/11/2026 (T5 de Serviços de terceiros): o que já foi pedido a quem é de fora para esta OP (película, pintura, lavagem…), com a situação, e o botão de pedir mais; qualquer pessoa pede, como no menu "Mais ações da OP" */}
-        <QuadroServicosLigados ligacaoTipo="op" ligacaoId={o.id} descricao={`${o.opl || ''} — ${o.cliente_nome || o.modelo || ''}`.replace(/ — $/, '')}
-          podePedir={o.status_geral !== 'Cancelado'} titulo="Serviços de terceiros desta OP" exigeServico={soTerceiros(o.fluxo_entrega) && o.status_geral !== 'Cancelado'} marcada={o.servico_terceiro === true && o.status_geral !== 'Cancelado'} />
+          {/* 23/11/2026 (T5 de Serviços de terceiros): o que já foi pedido a quem é de fora para esta OP (película, pintura, lavagem…), com a situação, e o botão de pedir mais; qualquer pessoa pede, como no menu "Mais ações da OP" */}
+          <QuadroServicosLigados ligacaoTipo="op" ligacaoId={o.id} descricao={descricaoDaOp}
+            podePedir={o.status_geral !== 'Cancelado'} titulo="Serviços de terceiros desta OP" exigeServico={soTerceiros(o.fluxo_entrega) && o.status_geral !== 'Cancelado'} marcada={o.servico_terceiro === true && o.status_geral !== 'Cancelado'} />
 
-        {/* ── Grupos de vínculos ── */}
-        {GRUPOS.map(g => {
-          const itens = porGrupo(g.id);
-          if (!itens.length) return null;
-          return (
-            <Secao key={g.id} titulo={`${g.titulo} (${itens.length})`} tom={g.tom}>
-              <ListaVinculos itens={itens} valorNaoLido={valorDasComprasNaoLido} />
-            </Secao>
-          );
-        })}
+          {/* ── Grupos de vínculos ── */}
+          {GRUPOS.map(g => {
+            const itens = porGrupo(g.id);
+            if (!itens.length) return null;
+            return (
+              <CartaoVn key={g.id} titulo={<span className="acn-doss-grupo"><Icone path={g.icone} size={17} />{`${g.titulo} (${itens.length})`}</span>}>
+                <ListaVinculos itens={itens} valorNaoLido={valorDasComprasNaoLido} />
+              </CartaoVn>
+            );
+          })}
 
-        {/* ── Tempos ── */}
-        {tempos.length > 0 && (
-          <Secao titulo={`Tempo por setor — ${fmtH(totalHoras)} no total`} tom="marca">
-            <Grade min={120}>
-              {tempos.map((t) => <Campo key={t.setor} rot={t.setor}>{fmtH(t.horas)}</Campo>)}
-            </Grade>
-          </Secao>
-        )}
-
-        {/* ── Marcos ── */}
-        {marcos.length > 0 && (
-          <Secao titulo="Marcos" tom="info">
-            <Grade min={160}>
-              {marcos.map((m) => <Campo key={m.etapa} rot={m.etapa}>{fmtDH(m.data)}</Campo>)}
-            </Grade>
-          </Secao>
-        )}
-
-        {/* ── Acompanhamento do comercial ── */}
-        {acompanhamentos.length > 0 && (
-          <Secao titulo={`Acompanhamento (${acompanhamentos.length})`} tom="atencao">
-            {acompanhamentos.map((a) => (
-              <div key={a.id} className="acn-dos-nota">
-                <div className="acn-dos-meta">{fmtDH(a.criado_em)} · {a.usuario_nome || '—'}{a.setor ? ` · ${a.setor}` : ''}</div>
-                <div className="acn-dos-nota-texto">{a.texto}</div>
-              </div>
-            ))}
-          </Secao>
-        )}
-
-        {/* ── Linha do tempo ── */}
-        <Secao titulo={`Linha do tempo (${logs.length} evento(s))`}
-          vazio={falhas.includes('histórico') ? 'Não foi possível ler o histórico agora (veja o aviso no alto).' : 'Sem eventos registrados.'}>
-          {logs.length ? (
-            <div className="acn-dos-log">
-              {logs.map((l) => (
-                <div key={l.id} className="acn-dos-log-item">
-                  <div className="acn-dos-meta">
-                    {fmtDH(l.data_hora)} · <strong>{l.setor || '—'}</strong> · {l.usuario_nome || '—'}
-                  </div>
-                  <div className="acn-dos-log-evento">{l.evento}</div>
-                  {l.status_anterior !== l.status_novo && (
-                    <div className="acn-dos-meta">{l.status_anterior} → {l.status_novo}</div>
-                  )}
+          {/* ── Acompanhamento do comercial ── */}
+          {acompanhamentos.length > 0 && (
+            <CartaoVn titulo={`Acompanhamento (${acompanhamentos.length})`} className="acn-jop-textos">
+              {acompanhamentos.map((a) => (
+                <div key={a.id}>
+                  <div className="acn-opl-rot">{fmtDH(a.criado_em)} · {a.usuario_nome || '—'}{a.setor ? ` · ${a.setor}` : ''}</div>
+                  <div className="acn-jop-texto">{a.texto}</div>
                 </div>
               ))}
-            </div>
-          ) : null}
-        </Secao>
+            </CartaoVn>
+          )}
+
+          {/* ── Linha do tempo ── */}
+          <CartaoVn titulo={`Linha do tempo (${logs.length} evento(s))`}>
+            {logs.length ? (
+              <ul className="acn-jop-hist acn-doss-hist acn-doss-log" tabIndex={0} aria-label="Linha do tempo">
+                {logs.map((l) => (
+                  <li key={l.id}>
+                    <span>{fmtDH(l.data_hora)}</span>
+                    <span><b>{l.setor || '—'}</b>{` · ${l.usuario_nome || '—'}`}</span>
+                    <p>{l.evento}{l.status_anterior !== l.status_novo && <small>{l.status_anterior} → {l.status_novo}</small>}</p>
+                  </li>
+                ))}
+              </ul>
+            ) : <div className="acn-ajuda">{falhas.includes('histórico') ? 'Não foi possível ler o histórico agora (veja o aviso no alto).' : 'Sem eventos registrados.'}</div>}
+          </CartaoVn>
+        </div>
       </div>
     </div>
   );
@@ -462,7 +419,7 @@ async function gerarPdfDossie(d: Dossie, setGerando: (v: boolean) => void) {
     GRUPOS.forEach(g => {
       const itens = vinculos.filter((v) => v.grupo === g.id);
       if (!itens.length) return;
-      titulo(`${g.titulo.replace(/^[^ ]+ /, '').toUpperCase()} (${itens.length})`);
+      titulo(`${g.titulo.toUpperCase()} (${itens.length})`);
       tabela(['Nº', 'O quê', 'Setor', 'Situação', 'Responsável', 'Data', 'Valor'],
         itens.map((v) => [
           v.numero || '—', `${v.titulo}${v.porTexto ? ' [por menção]' : ''}`, v.setor || '—',
@@ -549,46 +506,44 @@ export function RelDossieOp() {
   };
 
   return (
-    <div>
-      <form onSubmit={buscar} className="acn-dos-busca">
-        <input value={termo} onChange={e => setTermo(e.target.value)} aria-label="Número da OP ou do pedido de venda" className="acn-input acn-dos-busca-campo"
+    <div className="acn-vn acn-doss-rel">
+      <form onSubmit={buscar} className="acn-doss-busca">
+        <input value={termo} onChange={e => setTermo(e.target.value)} aria-label="Número da OP ou do pedido de venda" className="acn-input"
           placeholder="Número da OP (ex.: A1530.2608) ou do pedido de venda (ex.: 1212)" />
-        <Botao type="submit" variante="primario" disabled={buscando}>
-          {buscando ? 'Buscando...' : '🔍 Buscar'}
+        <Botao type="submit" variante="primario" icone={mdiMagnify} disabled={buscando}>
+          {buscando ? 'Buscando...' : 'Buscar'}
         </Botao>
       </form>
 
-      {erro && <div className="acn-dos-faixa"><Faixa tom="erro">{erro}</Faixa></div>}
+      {erro && <FaixaVn tom="ruim" titulo={erro} />}
       {opcoes && opcoes.length === 0 && !erro && (
-        <div className="acn-dos-nenhuma">Nenhuma OP encontrada para "{termo}".</div>
+        <FaixaVn tom="atencao" titulo={`Nenhuma OP encontrada para "${termo}".`} />
       )}
       {lote && <DossieLote base={lote} onVoltar={() => setLote(null)} />}
       {opcoes && opcoes.length > 1 && !dossie && !lote && (
-        <div className="acn-dos-opcoes">
+        <div className="acn-doss-opcoes">
           {lotes.map(({ base, unidades }) => (
-            <Botao key={base} className="acn-dos-lote-btn" onClick={() => setLote(base)}>
-              📦 Dossiê do lote inteiro: {base}{unidades != null ? ` (${unidades} unidades)` : ''}
+            <Botao key={base} icone={mdiPackageVariantClosed} className="acn-doss-opcao acn-doss-opcao-lote" onClick={() => setLote(base)}>
+              Dossiê do lote inteiro: {base}{unidades != null ? ` (${unidades} unidades)` : ''}
             </Botao>
           ))}
           {achadas > opcoes.length && (
-            <div className="acn-dos-faixa"><Faixa tom="atencao">A busca achou <b>{achadas} OPs</b> e a lista mostra só as {opcoes.length} primeiras. Para achar outra, digite o número mais completo.</Faixa></div>
+            <FaixaVn tom="atencao" titulo={`A busca achou ${achadas} OPs`}>A lista mostra só as {opcoes.length} primeiras. Para achar outra, digite o número mais completo.</FaixaVn>
           )}
-          <div className="acn-dos-opcoes-tit">{achadas > opcoes.length ? `${opcoes.length} de ${achadas} OPs` : `${opcoes.length} OPs encontradas`} — escolha uma:</div>
-          <div className="acn-dos-opcoes-lista">
-            {opcoes.map((op: Opl) => (
-              <Botao key={op.id} className="acn-dos-opcao" onClick={() => abrir(op)}>
-                <strong>{op.opl}</strong> — {op.cliente_nome || '—'} · {op.status_geral}
-              </Botao>
-            ))}
-          </div>
+          <p>{achadas > opcoes.length ? `${opcoes.length} de ${achadas} OPs` : `${opcoes.length} OPs encontradas`} — escolha uma:</p>
+          {opcoes.map((op: Opl) => (
+            <Botao key={op.id} className="acn-doss-opcao" onClick={() => abrir(op)}>
+              <strong>{op.opl}</strong> — {op.cliente_nome || '—'} · {op.status_geral}
+            </Botao>
+          ))}
         </div>
       )}
-      {montando && <div className="acn-dos-montando">Montando o dossiê...</div>}
+      {montando && <div className="acn-doss-estado" role="status">Montando o dossiê...</div>}
       {dossie && (
         <>
           {(opcoes?.length as number) > 1 && (
-            <Botao pequeno className="acn-dos-volta" onClick={() => setDossie(null)}>
-              ← voltar à lista
+            <Botao variante="discreto" icone={mdiArrowLeft} className="acn-doss-volta" onClick={() => setDossie(null)}>
+              voltar à lista
             </Botao>
           )}
           <DossieOp op={dossie.op} dossieCarregado={dossie} />
@@ -601,15 +556,8 @@ export function RelDossieOp() {
 // ── Modal: o dossiê aberto por cima do detalhe da OP ─────────────────────────
 export function ModalDossieOp({ op, onClose }: { op?: Opl; onClose: () => void }) {
   return (
-    <div className="modal-overlay acn-dos-fundo"
-      onMouseDown={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-dos-jan">
-        <div className="acn-dos-jan-cab">
-          <div className="acn-dos-jan-titulo">📚 Dossiê da OP {op?.opl}</div>
-          <Botao variante="discreto" className="acn-dos-fechar" onClick={onClose} aria-label="Fechar o dossiê">✕</Botao>
-        </div>
-        <DossieOp op={op} />
-      </div>
-    </div>
+    <JanelaVn nome={`Dossiê da OP ${op?.opl}`} titulo={`Dossiê da OP ${op?.opl}`} classeFundo="acn-dos-fundo" className="acn-doss-jan" onFechar={onClose}>
+      <DossieOp op={op} naJanela />
+    </JanelaVn>
   );
 }
