@@ -7,7 +7,7 @@
 
 **Comercial, Onda 5, publicada em 25/12/2026 com o OK do Matheus** (`6c5d272a`, pelo push que leva este commit; só tela e Menções, nada no banco): "OPs em aberto" virou fila, com chips e contagem, abre nas vendas da pessoa, ordem por urgência, filtros no endereço, reenvio do lote com um aviso só e aviso ao vendedor quando o Almoxarifado espera o Comercial. Falta o uso real.
 
-**Financeiro › Por empresa (25/12/2026): construído e commitado, NÃO publicado** (nada no banco). Faturamento e gastos da ACN e da DETECH, mês a mês, lado a lado. Regras com 14 testes e 15 de 15 defeitos; tela 13 de 13 com dado inventado; banco real aceitou as consultas (a conta de teste não vê valores, então os totais reais não foram conferidos). **Falta o Matheus comparar um mês com o número que ele já conhece.**
+**Financeiro › Por empresa (25/12/2026): publicado, com o OK do Matheus** (commit `b89a1ad9`; nada no banco). Faturamento e gastos da ACN e da DETECH, mês a mês, lado a lado. Regras com 14 testes e 15 de 15 defeitos; tela 13 de 13 com dado inventado; banco real aceitou as consultas (a conta de teste não vê valores, então os totais reais não foram conferidos). **Falta o Matheus comparar um mês com o número que ele já conhece.**
 
 **Leituras de estoque acima de 1.000 linhas (25/12/2026): publicadas, com o OK do Matheus** (commit `cabf1a5f`; nada no banco). Painel, "Conferir mínimos", reservas, sinal da fila, prévia do kiting e troca de resposta; o painel passa a desenhar 300 linhas por vez; o estoque comparado passa a descontar o que já saiu da reserva.
 
