@@ -1,6 +1,6 @@
 // Testa a Engenharia no visual novo (etapa 9): a moldura, o Quadro (Quadro, Agenda, Lista, Tabela) e a Análise. Dados INVENTADOS e toda gravação bloqueada.
 // O arrastar, os filtros e a janela de iniciar a etapa estão em ../teste_enderecos/teste_engenharia_quadro.cjs.
-//   SEM_BANCO=1 BASE=http://localhost:5230/ACN/ NODE_PATH=<…> node ferramentas/visual_novo/teste_engenharia_vn.cjs      SO=lista|passos|operador|analise|falha|horas|tabela|minhas|extras|relatorios|layout|lh (layout de Horas/Tarefas)|dev|devgrava|ld (layout do Desenvolvimento)   FOTOS=<pasta fora do repositório>
+//   SEM_BANCO=1 BASE=http://localhost:5230/ACN/ NODE_PATH=<…> node ferramentas/visual_novo/teste_engenharia_vn.cjs      SO=lista|passos|operador|analise|falha|horas|tabela|minhas|extras|relatorios|layout|lh (layout de Horas/Tarefas)|dev|devgrava|devsalvo|ld (layout do Desenvolvimento)   FOTOS=<pasta fora do repositório>
 const fs = require('fs'), path = require('path');
 if (!process.env.SEM_BANCO) { console.error('rode com SEM_BANCO=1: este teste é só de dados inventados'); process.exit(2); }
 const { abrir, espera, esperarSistema, BASE } = require('../teste_enderecos/lib_enderecos.cjs');
@@ -231,6 +231,27 @@ async function devgrava() {
   const f = await abrirEm('/engenharia', { simular: (u, r) => (/engenharia_desenvolvimento\?/.test(u) ? { status: 500, body: { message: 'leitura de prova recusada' } } : dados.simular(u, r)) }); try { confere('demandas não lidas: diz, e não afirma que não há', /Não foi possível ler as demandas/.test(await texto(f.p, '.acn-dsv')) && !/cadastrada ainda/.test(await texto(f.p, '.acn-dsv')), await texto(f.p, '.acn-dsv')); } finally { await f.browser.close(); }
 }
 
+async function devsalvo() {   // cada parte da demanda grava sozinha: o que gravou não pergunta mais, e o que está digitado em outra parte continua perguntando
+  const t = await abrirEm('/engenharia?visao=lista', D), { p } = t, OBS = DET + 'textarea[aria-label="Nova observação"]', LIVRE = DET + '.acn-dev-livre textarea', pergunta = async () => (await p.$$('.acn-dialogo-rodape')).length > 0;
+  const titulo = () => texto(p, DET.trim()).then(x => x.slice(0, 120)), N = J('Nova demanda de desenvolvimento'), dicas = () => p.$$eval(DET + '.acn-vn-passos li', l => l.map(e => e.title));
+  try {
+    await clicar(p, ITEM, 'OP A902'); await p.type(LIVRE, 'primeira nota'); await clicar(p, DET + 'button', 'Salvar área livre', 1500);
+    await clicar(p, ITEM, 'Rack lateral', 900); confere('área livre salva: trocar de demanda não pergunta', !await pergunta() && /Rack lateral/.test(await titulo()), await titulo());
+    await clicar(p, ITEM, 'OP A902'); await p.type(LIVRE, 'nota esquecida'); await clicar(p, ITEM, 'Rack lateral', 900); confere('área livre por salvar: pergunta', await pergunta());
+    await clicar(p, DIALOGO, 'Continuar', 600); confere('continuar mantém o digitado', /nota esquecida/.test(await p.$eval(LIVRE, e => e.value)));
+    await clicar(p, DET + 'button', 'Abrir em janela', 900); confere('abrir na janela com algo por salvar pergunta antes', await pergunta() && !(await p.$(JD.trim()))); await clicar(p, DIALOGO, 'Continuar', 600);
+    confere('a demanda de prova tem etapa em andamento', !!(await p.$(OBS)));
+    await p.type(OBS, 'observação de prova'); await clicar(p, DET + 'button', 'Salvar observação', 1800);
+    await clicar(p, ITEM, 'Rack lateral', 900); confere('gravar a observação não cala o aviso da área livre digitada', await pergunta());
+    await clicar(p, DIALOGO, 'Fechar sem salvar', 900); confere('sem salvar: troca de demanda', /Rack lateral/.test(await titulo()), await titulo());
+    await clicar(p, ITEM, 'OP A902'); await p.type(OBS, 'segunda'); const n = t.gravacoes.length; await clicar(p, ITEM, 'Rack lateral', 900); confere('observação digitada: pergunta', await pergunta());
+    await clicar(p, DIALOGO, 'Salvar', 3500); confere('Salvar da pergunta grava a observação e troca', t.gravacoes.length > n && /Rack lateral/.test(await titulo()), [t.gravacoes.length - n, await titulo()]);
+    await clicar(p, '.acn-dsv-topo button', 'Nova demanda', 700); await p.type(N + 'textarea', 'texto por salvar'); await clicar(p, N + '.acn-fechar', '', 700); confere('o X da nova demanda pergunta antes de jogar fora', await pergunta() && !!(await p.$(N.trim())));
+    await clicar(p, DIALOGO, 'Continuar', 500); await clicar(p, N + 'button', 'Cancelar', 600);
+    await clicar(p, ITEM, 'OP A902'); const d = await dicas(); confere('os passos dizem a situação na dica', d.some(x => /: Concluída$/.test(x)) && d.some(x => /: Pendente$/.test(x)), d); semErro(t);
+  } finally { await t.browser.close(); }
+}
+
 const TAMANHOS = { computador: { largura: 1440, altura: 900 }, escuro: { largura: 1440, altura: 900, escuro: true }, notebook: { largura: 1180, altura: 720 }, deitado: { largura: 1024, altura: 768, toque: true }, tablet: { largura: 768, altura: 1024, toque: true, escuro: true }, celular: { largura: 390, altura: 780, toque: true }, 'celular-deitado': { largura: 780, altura: 390, toque: true }, pequeno: { largura: 340, altura: 660, toque: true, escuro: true } };
 const layout = Object.fromEntries(Object.entries(TAMANHOS).map(([nome, o]) => ['layout-' + nome, async () => {
   const t = await abrirEm('/engenharia/quadro', o), { p } = t, estreito = o.largura < 960;
@@ -270,7 +291,7 @@ const ld = Object.fromEntries(Object.entries(TAMANHOS).map(([nome, o]) => ['ld-'
 }]));
 
 (async () => {
-  const partes = { dev, devgrava, ...ld, horas, tabela, minhas, extras, falhaAnexos, relatorios, ...lh, lista, passos, filtrado, operador, analise, falha, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
+  const partes = { dev, devgrava, devsalvo, ...ld, horas, tabela, minhas, extras, falhaAnexos, relatorios, ...lh, lista, passos, filtrado, operador, analise, falha, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
   const trabalhar = async () => { for (let x; (x = fila.shift());) try { await x[1](); } catch (e) { erros.push(`${x[0]} parou: ${String(e && e.stack || e).slice(0, 500)}`); } };
   await Promise.all(Array.from({ length: 5 }, trabalhar));
   for (const e of erros) console.log('FALHA ' + e);

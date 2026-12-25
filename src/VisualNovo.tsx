@@ -100,11 +100,11 @@ export function DadosVn({ dados }: { dados: { rotulo: string; valor: React.React
 }
 
 /** As etapas por que o registro passa. `atual` é o índice da etapa de agora; as de antes ficam feitas. */
-export function PassosVn({ etapas, atual }: { etapas: string[]; atual: number }) {
+export function PassosVn({ etapas, atual, dicas }: { etapas: string[]; atual: number; /** o que aparece ao parar o mouse em cada passo */ dicas?: string[] }) {
   return (
     <ol className="acn-vn-passos">
       {etapas.map((e, i) => (
-        <li key={e} data-passo={i < atual ? 'feito' : i === atual ? 'agora' : undefined} aria-current={i === atual ? 'step' : undefined}>
+        <li key={e} title={dicas?.[i]} data-passo={i < atual ? 'feito' : i === atual ? 'agora' : undefined} aria-current={i === atual ? 'step' : undefined}>
           <i>{i < atual ? <Icone path={mdiCheck} size={16} title="feito" /> : i + 1}</i><span>{e}</span>
         </li>
       ))}

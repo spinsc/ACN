@@ -23,6 +23,7 @@ import Linkify from './Linkify';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import Icone from './Icone';
 import { confirmar } from './Feedback';
+import { marcarBlocoGravado, podeDescartarJanela, podeSairDoDetalhe } from './JanelaFecharFora';
 import { Botao, Chips, Faixa, ItemDeLista } from './Interface';
 import { BarraVn, BuscaVn, PassosVn, SeloVn, TituloVn, VisaoVn } from './VisualNovo';
 import { ItemVn, ListaDetalhe } from './VisualNovoLista';
@@ -179,6 +180,14 @@ function AreaLivreDev({ demanda, onAtualizado, currentUser }: PropsDaDemanda) {
   const [texto, setTexto] = useState(demanda.area_livre || '');
   const [salvando, setSalvando] = useState(false);
   const alterado = texto !== (demanda.area_livre || '');
+  const bloco = useRef<HTMLDivElement>(null);
+  // a mesma demanda pode estar ao lado da Lista e na janela: o texto salvo numa aparece na outra, se ali ninguém mexeu nele
+  const salvo = useRef(demanda.area_livre || '');
+  useEffect(() => {
+    const novo = demanda.area_livre || '', antes = salvo.current;
+    salvo.current = novo;
+    setTexto((t: string) => (t === antes ? novo : t));
+  }, [demanda.area_livre]);
 
   const salvar = async () => {
     if (salvando) return;
@@ -191,11 +200,12 @@ function AreaLivreDev({ demanda, onAtualizado, currentUser }: PropsDaDemanda) {
     await salvarMencoes({ texto, mencionanteId: String(currentUser?.id || ''), mencionanteNome: currentUser?.nome || currentUser?.email || 'Usuário',
       contexto: 'desenvolvimento', contextoId: String(demanda.id), contextoDescricao: 'Desenvolvimento: ' + (demanda.titulo || demanda.numero_opl || 'demanda'),
       campo: 'area_livre', abaDestino: 'engenharia' });
+    marcarBlocoGravado(bloco.current);
     onAtualizado();
   };
 
   return (
-    <div className="acn-dev-livre">
+    <div className="acn-dev-livre" ref={bloco}>
       <MencaoTextarea rows={3} ariaLabel="Área livre"
         placeholder="Área livre — anotações, links, referências... use @Nome para marcar alguém"
         value={texto} onChange={setTexto} />
@@ -364,12 +374,16 @@ function CabecaDaDemanda({ demanda, selos, menu, aoAbrirJanela }: { demanda: Dem
   );
 }
 
-function DemandaDevCard({ demanda, onAtualizado, currentUser, aoAbrirJanela }: PropsDoCorpo) {
+function DemandaDevCard({ demanda, onAtualizado: reler, currentUser, aoAbrirJanela }: PropsDoCorpo) {
+  // cada parte da demanda grava sozinha: depois da releitura, o que gravou deixa de contar como "não salvo", e o que está digitado em outra parte continua contando
+  const corpo = useRef<HTMLDivElement>(null), gravou = useRef(false);
+  const onAtualizado = () => { gravou.current = true; reler(); };
+  useEffect(() => { if (gravou.current) { gravou.current = false; marcarBlocoGravado(corpo.current, false); } }, [demanda]);
   // 18d (13/10/2026): o pedido que o PCP faz à Engenharia tem os itens como lista de verdade (PedidoDesenvolvimentoPcp.tsx, que fecha o pedido quando
   // todos estão entregues ou cancelados); as 8 etapas não aparecem para ele — dois andamentos para a mesma coisa só confundiriam
   if (demanda.origem === 'pcp') {
     return (
-      <div className="acn-dev-corpo" data-teste="corpo-da-demanda">
+      <div className="acn-dev-corpo" data-teste="corpo-da-demanda" ref={corpo}>
         <CabecaDaDemanda demanda={demanda} aoAbrirJanela={aoAbrirJanela} selos={demanda.concluida ? <SeloVn tom="bom">Concluída</SeloVn> : <SeloVn tom="atencao">Aguardando a Engenharia</SeloVn>} />
         {demanda.cliente_nome && <div className="acn-ajuda"><strong>Cliente:</strong> {demanda.cliente_nome}</div>}
         <PedidoDoPcp demanda={demanda} onAtualizado={onAtualizado} currentUser={currentUser} />
@@ -385,7 +399,7 @@ function DemandaDevCard({ demanda, onAtualizado, currentUser, aoAbrirJanela }: P
       </div>
     );
   }
-  return <DemandaComEtapas demanda={demanda} onAtualizado={onAtualizado} currentUser={currentUser} aoAbrirJanela={aoAbrirJanela} />;
+  return <DemandaComEtapas corpo={corpo} demanda={demanda} onAtualizado={onAtualizado} currentUser={currentUser} aoAbrirJanela={aoAbrirJanela} />;
 }
 
 // o motivo da última pausa/cancelamento, para a faixa da demanda
@@ -395,7 +409,7 @@ function ultimoMotivo(demanda: Livre, tipo: string) {
 }
 
 // (separado do cartão para os ganchos do React ficarem sempre na mesma ordem: o pedido do PCP sai antes, em DemandaDevCard)
-function DemandaComEtapas({ demanda, onAtualizado, currentUser, aoAbrirJanela }: PropsDoCorpo) {
+function DemandaComEtapas({ demanda, onAtualizado, currentUser, aoAbrirJanela, corpo }: PropsDoCorpo & { corpo: React.RefObject<HTMLDivElement | null> }) {
   const etapas = demanda.etapas || [];
   const concluidas = etapas.filter((e: Livre) => e.status === 'concluida').length;
   const pct = etapas.length ? Math.round((concluidas / etapas.length) * 100) : 0;
@@ -409,7 +423,7 @@ function DemandaComEtapas({ demanda, onAtualizado, currentUser, aoAbrirJanela }:
   const podeTrocarTipo = guiada && situacao !== 'cancelada' && (!etapas[0]?.porta?.concluida_em || ehGerenteDev(currentUser));
 
   return (
-    <div className="acn-dev-corpo" data-teste="corpo-da-demanda">
+    <div className="acn-dev-corpo" data-teste="corpo-da-demanda" ref={corpo}>
         <CabecaDaDemanda demanda={demanda} aoAbrirJanela={aoAbrirJanela}
           selos={<>
             {situacao === 'pausada' && <SeloVn tom="atencao">Pausada</SeloVn>}
@@ -428,10 +442,10 @@ function DemandaComEtapas({ demanda, onAtualizado, currentUser, aoAbrirJanela }:
         )}
 
         {/* As etapas: a de agora em destaque; a que espera a decisão da porta diz isso no nome */}
-        <PassosVn atual={finalizada ? etapas.length : idxAtiva} etapas={etapas.map((e: Livre) => e.nome + (e.porta?.pedida_em && e.status !== 'concluida' ? ' (aguarda decisão)' : ''))} />
+        <PassosVn atual={finalizada ? etapas.length : idxAtiva} dicas={etapas.map((e: Livre) => `${e.nome}: ${e.status === 'concluida' ? 'Concluída' : e.status === 'em_andamento' ? 'Em andamento' : 'Pendente'}`)} etapas={etapas.map((e: Livre) => e.nome + (e.porta?.pedida_em && e.status !== 'concluida' ? ' (aguarda decisão)' : ''))} />
 
         {situacao === 'pausada' && <Faixa tom="atencao">Demanda pausada: nada avança até um gerente retomar. {ultimoMotivo(demanda, 'pausou')}</Faixa>}
-        {situacao === 'cancelada' && <Faixa tom="erro">Demanda cancelada. {ultimoMotivo(demanda, 'cancelou')} Nada foi apagado; um gerente pode reabrir.</Faixa>}
+        {situacao === 'cancelada' && <Faixa tom="info">Demanda cancelada. {ultimoMotivo(demanda, 'cancelou')} Nada foi apagado; um gerente pode reabrir.</Faixa>}
 
         {(aDefinir || editandoTipo) && situacao !== 'cancelada' && (
           <FaixaDeTipo demanda={demanda} currentUser={currentUser} onAtualizado={onAtualizado} onFechar={editandoTipo ? () => setEditandoTipo(false) : null} />
@@ -481,6 +495,7 @@ function ModalNovaDemanda({ onClose, onCriado, currentUser }: { onClose: () => v
   const [opSelecionada, setOpSelecionada] = useState<Livre | null>(null);
   const [erroBusca, setErroBusca] = useState('');
   const [tipo, setTipo] = useState('');
+  const corpo = useRef<HTMLDivElement>(null);
   const [solicitante, setSolicitante] = useState(currentUser?.nome || '');   // quem pediu (aprova as portas); por padrão, quem está criando
   const [salvando, setSalvando] = useState(false);
   const trava = useRef(false);
@@ -530,12 +545,12 @@ function ModalNovaDemanda({ onClose, onCriado, currentUser }: { onClose: () => v
   };
 
   return (
-    <JanelaVn tamanho="pequena" nome="Nova demanda de desenvolvimento" titulo="Nova demanda de desenvolvimento" onFechar={onClose}
+    <JanelaVn tamanho="pequena" nome="Nova demanda de desenvolvimento" titulo="Nova demanda de desenvolvimento" onFechar={async () => { if (await podeDescartarJanela(corpo.current)) onClose(); }}
       rodape={<>
         <Botao variante="primario" disabled={salvando} onClick={criar}>{salvando ? 'Criando…' : 'Criar demanda'}</Botao>
         <Botao onClick={onClose}>Cancelar</Botao>
       </>}>
-        <div className="acn-dev-nova">
+        <div className="acn-dev-nova" ref={corpo}>
           <div className="form-group">
             <label className="acn-label">Vincular a uma OP/OS (opcional)</label>
             <input className="acn-input" placeholder="Buscar por número da OP..." value={opBusca} onChange={e => buscarOps(e.target.value)} />
@@ -623,6 +638,7 @@ export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: 
     fechar: () => setAbertaId(null),
   });
   useEffect(() => { if (!abertaId) setAvisoSolta(''); }, [abertaId]);   // o aviso do cartão solto vale só para a janela que ele abriu
+  const [vezes, setVezes] = useState(0);
   const aberta = abertaId ? ((demandas || []).find((x) => String(x.id) === abertaId) || (lida && String(lida.id) === abertaId ? lida : null)) : null;
 
   // Soltar um cartão noutra coluna NÃO grava (a etapa tem porta de decisão e entregáveis, que se cumprem na janela da demanda): abre a janela e a faixa diz por que a etapa não muda arrastando.
@@ -652,6 +668,8 @@ export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: 
 
   const semItens = alerta !== 'todos' ? <>Nenhuma demanda com esse alerta. <Botao pequeno variante="discreto" onClick={() => setAlerta('todos')}>Ver todas</Botao></>
     : busca.trim() ? 'Nenhuma demanda com essa busca.' : `Nenhuma demanda de desenvolvimento ${filtro !== 'todas' ? 'nesse filtro' : 'cadastrada ainda'}.`;
+  // o que ficou digitado ao lado da Lista é perguntado antes de abrir a mesma demanda na janela; o detalhe recomeça limpo (`vezes`)
+  const abrirDaLista = async (id: string) => { if (await podeSairDoDetalhe()) { setVezes(v => v + 1); setAbertaId(id); } };
   const fecharJanela = () => { setAvisoSolta(''); setAbertaId(null); };
   const alertasDe = (d: DemandaDev) => comAlertas.find(x => x.d === d)?.al ?? alertasDaDemanda(d, currentUser, hoje, agoraMs);
 
@@ -671,6 +689,7 @@ export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: 
                 { id: 'concluidas', rotulo: 'Concluídas', contagem: demandas ? nConcluidas : null },
                 { id: 'canceladas', rotulo: 'Canceladas', contagem: demandas ? nCanceladas : null },
               ]} />
+            {demandas !== null && alerta !== 'todos' && <span className="acn-ajuda" data-teste="total-filtrado">{filtradas.length} demanda(s) com esse alerta</span>}
           </div>
         </BarraVn>
         {demandas !== null && <PainelDaEngenharia itens={comAlertas.filter(({ d }) => !estaCancelada(d) && !estaFinalizada(d))} alerta={alerta} onAlerta={setAlerta} />}
@@ -697,11 +716,11 @@ export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: 
             linha={d => {
               const selos = selosDoCartao(d, alertasDe(d)), alertaDela = selos.find(s => s.familia === 'erro') ?? selos[0];
               return <ItemVn codigo={tituloDaDemanda(d)} sub={[d.cliente_nome, d.tipo_desenvolvimento && d.tipo_desenvolvimento !== 'a_definir' ? rotuloDoTipoDev(d.tipo_desenvolvimento) : ''].filter(Boolean).join(' · ') || undefined}
-                selo={alertaDela && <SeloVn tom={pedeAcao([alertaDela]) ? 'ruim' : alertaDela.familia === 'atencao' ? 'atencao' : alertaDela.familia === 'ok' ? 'bom' : alertaDela.familia === 'info' ? 'info' : 'neutro'} title={alertaDela.dica}>{alertaDela.texto}</SeloVn>} />;
+                selo={alertaDela && <SeloVn tom={pedeAcao([alertaDela]) ? 'ruim' : alertaDela.familia === 'atencao' ? 'atencao' : alertaDela.familia === 'ok' ? 'bom' : alertaDela.familia === 'info' ? 'info' : 'neutro'} title={selos.length > 1 ? selos.map(s => s.texto).join(' · ') : alertaDela.dica}>{alertaDela.texto}{selos.length > 1 && ` +${selos.length - 1}`}</SeloVn>} />;
             }}
             // a demanda gravada que saiu do filtro: o detalhe mostra a última leitura, nunca a cópia de antes
             detalhe={velha => { const d = lista.find(x => x.id === velha.id) || velha; return (
-              <div id={'dev-demanda-' + d.id}><DemandaDevCard demanda={d} onAtualizado={carregar} currentUser={currentUser} aoAbrirJanela={() => setAbertaId(String(d.id))} /></div>
+              <div id={'dev-demanda-' + d.id} key={d.id + '#' + vezes}><DemandaDevCard demanda={d} onAtualizado={carregar} currentUser={currentUser} aoAbrirJanela={() => abrirDaLista(String(d.id))} /></div>
             ); }} />
         )}
 
@@ -710,7 +729,7 @@ export default function DesenvolvimentoPecasTab({ currentUser }: { currentUser: 
           acoes={<Botao variante="discreto" pequeno icone={mdiLink} aria-label="Copiar o link desta demanda" title="Copiar o link desta demanda para colar numa mensagem ou e-mail" onClick={() => copiarLinkDoRegistroComAviso('engenharia', 'projeto', aberta.id, 'da demanda')} />}
           rodape={<Botao onClick={fecharJanela}>Fechar</Botao>}>
           {avisoSolta && <Faixa tom="info" acao={<Botao pequeno variante="discreto" onClick={() => setAvisoSolta('')}>Entendi</Botao>}>{avisoSolta}</Faixa>}
-          <DemandaDevCard demanda={aberta} onAtualizado={carregar} currentUser={currentUser} />
+          <DemandaDevCard key={aberta.id} demanda={aberta} onAtualizado={carregar} currentUser={currentUser} />
         </JanelaVn>
       )}
 
