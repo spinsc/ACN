@@ -1,11 +1,17 @@
-// O QUADRO DA ENGENHARIA (aba Engenharia › Quadro, 11/12/2026): tudo o que a Engenharia tem para fazer num lugar só, em três visões (Quadro, Agenda por pessoa e Lista), no molde de Serviços de
-// terceiros. Pedido da Engenharia: "tem muita coisa atropelando os prazos já definidos; a ideia é visualizar para planejar melhor o tempo".
+// O QUADRO DA ENGENHARIA (aba Engenharia › Quadro, 11/12/2026): tudo o que a Engenharia tem para fazer num lugar só, em quatro visões (Quadro, Agenda por pessoa, Lista e Tabela).
+// 25/12/2026 (etapa 9 do visual novo): a Lista passou a mostrar o item ao lado, com os mesmos passos que se fazem arrastando; a lista de antes, com todas as colunas, é a Tabela.
+// Pedido da Engenharia: "tem muita coisa atropelando os prazos já definidos; a ideia é visualizar para planejar melhor o tempo".
 // Esta tela desenha e chama: as regras estão em EngenhariaQuadro.ts, a leitura em EngenhariaQuadroDados.ts e as gravações de arrastar em EngenhariaQuadroAcoes.ts.
 // Abrir um item usa o endereço do próprio item (projeto e tarefa: `#/engenharia/projeto|tarefa/<código>`; a demanda abre por cima de qualquer tela), nunca uma janela nova daqui.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { mdiAccountOutline, mdiCalendarOutline, mdiChevronLeft, mdiChevronRight, mdiMagnify, mdiOpenInNew, mdiRefresh } from '@mdi/js';
+import { mdiAccountOutline, mdiCalendarOutline, mdiChevronLeft, mdiChevronRight, mdiInformationOutline, mdiOpenInNew, mdiRefresh } from '@mdi/js';
 import Icone from './Icone';
-import { Botao, Chips, Faixa, Selo, Tag, hojeISO } from './Interface';
+import { Botao, Chips, Faixa, hojeISO } from './Interface';
+import { AcoesVn, BarraVn, BuscaVn, DadosVn, SeloVn, TituloVn, VisaoVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { CartaoDoQuadroVn, ColunaVn, QuadroVn } from './VisualNovoQuadro';
+import { JanelaVn } from './VisualNovoJanela';
+import type { TomVn } from './VisualNovoRegras';
 import { ColaboradorSelect } from './ColaboradorSelect';
 import { DEPTOS } from './RhDepartamentos';
 import { intervaloVisivel } from './IntervaloVisivel';
@@ -21,19 +27,22 @@ import {
   COLUNAS_ENG, FOCOS_ENG, ROTULO_DO_TIPO, ROTULO_DA_ACAO, TIPOS_ENG, concluidaRecente, dataBR, diasEntre, itemPedeAcao, linhasDaAgenda, ordenarItens, passaNosFiltros, passoAte,
   pessoasDosItens, podeArrastarItem, resumoDoQuadro, selosDoItem, ITENS_NO_MESMO_DIA,
 } from './EngenhariaQuadro';
-import type { FiltrosEng, FocoEng, ItemEng, SituacaoEng, TipoEng } from './EngenhariaQuadro';
+import type { AcaoDoPasso, FamiliaSelo, FiltrosEng, FocoEng, ItemEng, SeloEng, SituacaoEng } from './EngenhariaQuadro';
 import { lerQuadroDaEngenharia } from './EngenhariaQuadroDados';
 import { executarAcao, iniciarEtapaDoProjeto } from './EngenhariaQuadroAcoes';
 import type { DemandaDev } from './DesenvolvimentoDominio';
 import type { UsuarioLogado } from './UsuarioLogado';
-import './terceiros.css';   // colunas, cartões e a Agenda reaproveitam as classes acn-terc-* (o mesmo desenho do quadro de Serviços de terceiros)
 import './engenhariaquadro.css';
 
-const VISOES = ['quadro', 'agenda', 'lista'] as const;
+const VISOES = ['quadro', 'agenda', 'lista', 'tabela'] as const;
 const TIPOS_VALIDOS = ['todos', 'projeto', 'tarefa', 'demanda'];
 const FOCOS_VALIDOS = FOCOS_ENG.map(f => f.id as string);
-const FAMILIA_DO_TIPO: Record<TipoEng, 'marca' | 'info' | 'neutro' | 'atencao'> = { projeto: 'marca', tarefa: 'info', demanda: 'neutro' };
+const TOM: Record<FamiliaSelo, TomVn> = { erro: 'ruim', atencao: 'atencao', info: 'info', ok: 'bom', neutro: 'neutro' };
+const tomDosSelos = (selos: SeloEng[]): TomVn => selos.some(s => s.familia === 'erro') ? 'ruim' : selos.some(s => s.familia === 'atencao') ? 'atencao' : 'neutro';
+const GRUPOS = COLUNAS_ENG.map(c => ({ id: c.id, rotulo: c.rotulo, fechado: c.id === 'concluida' }));
 const diaCurto = (iso: string) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
+const emDias = (hoje: string, prazo: string) => { const d = diasEntre(hoje, prazo); return d < 0 ? 'há ' + -d + ' d' : d === 0 ? 'hoje' : 'em ' + d + ' d'; };
+const textoDoPrazo = (it: ItemEng, hoje: string) => it.prazo ? `${dataBR(it.prazo)}${it.situacao !== 'concluida' ? ` (${emDias(hoje, it.prazo)})` : ''}` : '—';
 const plural = (n: number, s: string, p: string) => `${n} ${n === 1 ? s : p}`;
 
 type Props = {
@@ -47,31 +56,58 @@ function abrirItem(it: ItemEng) {
   else abrirDemandaPeloEndereco(it.id);
 }
 
+const SeloDoTipo = ({ it }: { it: ItemEng }) => <SeloVn>{ROTULO_DO_TIPO[it.tipo]}</SeloVn>;
+const SelosDoItem = ({ selos }: { selos: SeloEng[] }) => <>{selos.map(s => <SeloVn key={s.chave} tom={TOM[s.familia]} title={s.dica}>{s.texto}</SeloVn>)}</>;
+
 // ═══ o cartão ═════════════════════════════════════════════════════════════════════════════════════════════════════
 function CartaoEng({ it, hoje, aoAbrir, aoComecar, aoTerminar }: { it: ItemEng; hoje: string; aoAbrir: (it: ItemEng) => void; aoComecar: (it: ItemEng) => void; aoTerminar: () => void }) {
   const selos = selosDoItem(it, hoje);
-  const critico = selos.some(s => s.familia === 'erro');
+  const tom = tomDosSelos(selos);
   const arrasta = podeArrastarItem(it);
   return (
-    <div className={'acn-terc-card acn-eq-card' + (arrasta ? ' arrastavel' : '') + (critico ? ' critico' : '')}
-      data-item={it.chave} data-tipo={it.tipo} data-situacao={it.situacao} tabIndex={0} role="group" aria-label={`${ROTULO_DO_TIPO[it.tipo]}: ${it.titulo}`}
+    <CartaoDoQuadroVn className={'acn-eq-card' + (arrasta ? ' arrastavel' : '') + (tom === 'ruim' ? ' critico' : '')} tom={tom}
+      data-item={it.chave} data-tipo={it.tipo} data-situacao={it.situacao} role="group" aria-label={`${ROTULO_DO_TIPO[it.tipo]}: ${it.titulo}`}
       draggable={arrasta}
       onDragStart={e => { e.dataTransfer.setData('text/plain', it.chave); e.dataTransfer.effectAllowed = 'move'; aoComecar(it); }}
       onDragEnd={aoTerminar}
-      onClick={() => aoAbrir(it)}
-      onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) aoAbrir(it); }}>
-      <div className="acn-eq-card-topo">
-        <Selo familia={FAMILIA_DO_TIPO[it.tipo]} ponto={false}>{ROTULO_DO_TIPO[it.tipo]}</Selo>
-        {it.op && <Tag title="OP ligada">OP {it.op}</Tag>}
-      </div>
-      <strong className="acn-eq-titulo" title={it.titulo}>{it.titulo}</strong>
-      {it.detalhe && <span className="acn-eq-detalhe">{it.detalhe}</span>}
+      onAbrir={() => aoAbrir(it)}
+      codigo={<span className="acn-eq-titulo" title={it.titulo}>{it.titulo}</span>}
+      selo={<><SeloDoTipo it={it} />{it.op && <SeloVn title="OP ligada">OP {it.op}</SeloVn>}<SelosDoItem selos={selos} /></>}
+      sub={it.detalhe}>
       {it.porQuePausada && <span className="acn-eq-pausa">{it.porQuePausada}</span>}
-      <div className="acn-terc-card-meta">
-        {(it.responsavel || it.situacao !== 'concluida') && <span title="Responsável"><Icone path={mdiAccountOutline} size={13} />{it.responsavel || 'Sem responsável'}</span>}
-        {it.prazo && <span title={it.rotuloDoPrazo}><Icone path={mdiCalendarOutline} size={13} />{it.rotuloDoPrazo === 'Prazo' ? '' : it.rotuloDoPrazo + ' '}{dataBR(it.prazo)}</span>}
+      <div className="acn-eq-meta">
+        {(it.responsavel || it.situacao !== 'concluida') && <span title="Responsável"><Icone path={mdiAccountOutline} size={14} />{it.responsavel || 'Sem responsável'}</span>}
+        {it.prazo && <span title={it.rotuloDoPrazo}><Icone path={mdiCalendarOutline} size={14} />{it.rotuloDoPrazo === 'Prazo' ? '' : it.rotuloDoPrazo + ' '}{dataBR(it.prazo)}</span>}
       </div>
-      {selos.length > 0 && <div className="acn-terc-card-selos">{selos.map(s => <Selo key={s.chave} familia={s.familia} ponto={false} title={s.dica}>{s.texto}</Selo>)}</div>}
+    </CartaoDoQuadroVn>
+  );
+}
+
+// ═══ o item ao lado da lista: os mesmos passos que se fazem arrastando, em botões ════════════════════════════════
+const ORDEM_DOS_PASSOS: SituacaoEng[] = ['andamento', 'concluida', 'pausada', 'a_fazer'];
+const comMaiuscula = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function DetalheEng({ it, hoje, gerente, ocupado, aoAbrir, aoMover }: { it: ItemEng; hoje: string; gerente: boolean; ocupado: boolean; aoAbrir: (it: ItemEng) => void; aoMover: (it: ItemEng, para: SituacaoEng) => void }) {
+  const selos = selosDoItem(it, hoje);
+  const passos: { para: SituacaoEng; acao: AcaoDoPasso }[] = [];
+  for (const para of ORDEM_DOS_PASSOS) { const p = passoAte(it, para, gerente); if (p?.tipo === 'grava') passos.push({ para, acao: p.acao }); }
+  const dias = it.prazo && it.situacao !== 'concluida' ? diasEntre(hoje, it.prazo) : null;
+  return (
+    <div data-teste="detalhe-eng" data-item={it.chave}>
+      <TituloVn selos={<><SeloDoTipo it={it} /><SelosDoItem selos={selos} /></>} sub={it.detalhe}>{it.titulo}</TituloVn>
+      <DadosVn dados={[
+        { rotulo: 'Situação', valor: COLUNAS_ENG.find(c => c.id === it.situacao)?.rotulo },
+        { rotulo: 'Responsável', valor: it.responsavel || (it.situacao === 'concluida' ? '—' : 'Sem responsável'), tom: !it.responsavel && it.situacao !== 'concluida' ? 'atencao' : undefined },
+        { rotulo: it.rotuloDoPrazo, valor: textoDoPrazo(it, hoje), tom: dias !== null && dias <= 0 ? 'ruim' : undefined },
+        ...(it.op ? [{ rotulo: 'OP ligada', valor: it.op }] : []),
+        ...(it.concluidaEm ? [{ rotulo: 'Concluída em', valor: dataBR(it.concluidaEm) }] : []),
+      ]} />
+      {it.porQuePausada && <p className="acn-eq-parado"><b>Por que está parada:</b> {it.porQuePausada}.</p>}
+      <AcoesVn fim={passos.length > 0 ? <Botao icone={mdiOpenInNew} onClick={() => aoAbrir(it)}>Abrir</Botao> : undefined}>
+        {passos.map((p, i) => <Botao key={p.para} variante={i === 0 ? 'primario' : undefined} disabled={ocupado} onClick={() => aoMover(it, p.para)}>{comMaiuscula(ROTULO_DA_ACAO[p.acao])}</Botao>)}
+        {passos.length === 0 && <Botao variante="primario" icone={mdiOpenInNew} onClick={() => aoAbrir(it)}>Abrir</Botao>}
+      </AcoesVn>
+      <p className="acn-ajuda acn-eq-dica-detalhe">Os outros passos, as observações e os arquivos ficam dentro do item: use Abrir.</p>
     </div>
   );
 }
@@ -94,32 +130,29 @@ function ModalIniciarEtapa({ it, currentUser, onClose, onIniciou }: { it: ItemEn
     if (r.gravou) onIniciou();
   };
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-eq-modal" role="dialog" aria-label="Iniciar a etapa">
-        <div className="modal-title">Iniciar a etapa {idx + 1}. {NOMES_DAS_ETAPAS[idx] || etapa?.nome} — {it.titulo}</div>
-        <div className="acn-eq-modal-campos">
-          <label className="acn-terc-campo">
-            <span className="acn-label">Responsável *</span>
-            <ColaboradorSelect departamentos={DEPTOS.engenharia} value={responsavel} onChange={setResponsavel} incluirUsuariosDaAba="engenharia" placeholder="Selecione o responsável" />
+    <JanelaVn tamanho="pequena" className="acn-eq-modal" nome="Iniciar a etapa" titulo={`Iniciar a etapa ${idx + 1}. ${NOMES_DAS_ETAPAS[idx] || etapa?.nome}`} sub={it.titulo} onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" disabled={ocupado || !responsavel.trim() || (exigeQualidade && !qualidade.trim())} onClick={iniciar}>{ocupado ? 'Iniciando…' : 'Iniciar a etapa'}</Botao>
+        <Botao onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-eq-modal-campos">
+        <label>
+          <span className="acn-label">Responsável *</span>
+          <ColaboradorSelect departamentos={DEPTOS.engenharia} value={responsavel} onChange={setResponsavel} incluirUsuariosDaAba="engenharia" placeholder="Selecione o responsável" />
+        </label>
+        <label>
+          <span className="acn-label">Data prevista</span>
+          <input type="date" className="acn-input" value={dataPrevista} onChange={e => setDataPrevista(e.target.value)} />
+        </label>
+        {exigeQualidade && (
+          <label>
+            <span className="acn-label">Pessoa da Qualidade (dá o parecer) *</span>
+            <ColaboradorSelect value={qualidade} onChange={setQualidade} placeholder="Selecione quem dá o parecer" />
           </label>
-          <label className="acn-terc-campo">
-            <span className="acn-label">Data prevista</span>
-            <input type="date" className="acn-input" value={dataPrevista} onChange={e => setDataPrevista(e.target.value)} />
-          </label>
-          {exigeQualidade && (
-            <label className="acn-terc-campo">
-              <span className="acn-label">Pessoa da Qualidade (dá o parecer) *</span>
-              <ColaboradorSelect value={qualidade} onChange={setQualidade} placeholder="Selecione quem dá o parecer" />
-            </label>
-          )}
-        </div>
-        <p className="acn-terc-dica">Os entregáveis e a porta de decisão da etapa continuam dentro do projeto. A data prevista é a que o quadro e a Agenda mostram.</p>
-        <div className="acn-eq-modal-botoes">
-          <Botao variante="primario" disabled={ocupado || !responsavel.trim() || (exigeQualidade && !qualidade.trim())} onClick={iniciar}>{ocupado ? 'Iniciando…' : 'Iniciar a etapa'}</Botao>
-          <Botao onClick={onClose}>Cancelar</Botao>
-        </div>
+        )}
       </div>
-    </div>
+      <p className="acn-ajuda">Os entregáveis e a porta de decisão da etapa continuam dentro do projeto. A data prevista é a que o quadro e a Agenda mostram.</p>
+    </JanelaVn>
   );
 }
 
@@ -128,18 +161,17 @@ function AgendaEng({ itens, hoje, aoAbrir }: { itens: ItemEng[]; hoje: string; a
   const [periodo, setPeriodo] = useState<PeriodoDaAgenda>('semana');
   const [ancora, setAncora] = useState(hoje);
   const janela = useMemo(() => janelaDaAgenda(ancora, periodo), [ancora, periodo]);
-  const dias = periodo === 'semana' ? janela.dias : janela.dias;
-  const linhas = useMemo(() => linhasDaAgenda(itens, dias, hoje), [itens, dias, hoje]);
+  const linhas = useMemo(() => linhasDaAgenda(itens, janela.dias, hoje), [itens, janela, hoje]);
   const naJanela = linhas.reduce((s, l) => s + l.naJanela, 0);
   const sobrecargas = linhas.filter(l => l.sobrecarga);
   const marca = (d: string) => `${d === hoje ? ' hoje' : ''}${d < hoje ? ' passado' : ''}${[5, 6].includes(janela.dias.indexOf(d) % 7) ? ' fds' : ''}`;
   const chip = (it: ItemEng) => {
     const dica = `${ROTULO_DO_TIPO[it.tipo]} · ${it.titulo}${it.detalhe ? ' · ' + it.detalhe : ''}`;
     return (
-      <div key={it.chave} className={`acn-terc-visita acn-eq-visita t-${it.tipo}${itemPedeAcao(it, hoje) ? ' atrasada' : ''}${it.situacao === 'pausada' ? ' pausada' : ''}`}
+      <div key={it.chave} className={`acn-eq-visita t-${it.tipo}${itemPedeAcao(it, hoje) ? ' atrasada' : ''}${it.situacao === 'pausada' ? ' pausada' : ''}`}
         role="button" tabIndex={0} title={dica} aria-label={dica} data-item={it.chave}
         onClick={() => aoAbrir(it)} onKeyDown={e => { if ((e.key === 'Enter' || e.key === ' ') && e.target === e.currentTarget) { e.preventDefault(); aoAbrir(it); } }}>
-        <span className="acn-terc-visita-topo"><em>{ROTULO_DO_TIPO[it.tipo]}</em>{it.titulo}</span>
+        <em>{ROTULO_DO_TIPO[it.tipo]}</em><span>{it.titulo}</span>
       </div>
     );
   };
@@ -150,37 +182,35 @@ function AgendaEng({ itens, hoje, aoAbrir }: { itens: ItemEng[]; hoje: string; a
     return m;
   }, [linhas]);
   return (
-    <div className="acn-terc-agenda acn-eq-agenda">
-      <div className="acn-terc-ag-barra">
-        <div className="acn-terc-ag-nav">
+    <div className="acn-eq-agenda">
+      <div className="acn-eq-ag-barra">
+        <div className="acn-eq-ag-nav">
           <Botao pequeno icone={mdiChevronLeft} onClick={() => setAncora(andarNaAgenda(ancora, periodo, -1))}>{periodo === 'semana' ? 'Semana anterior' : 'Mês anterior'}</Botao>
           <Botao pequeno onClick={() => setAncora(hoje)}>{periodo === 'semana' ? 'Esta semana' : 'Este mês'}</Botao>
           <Botao pequeno icone={mdiChevronRight} onClick={() => setAncora(andarNaAgenda(ancora, periodo, 1))}>{periodo === 'semana' ? 'Próxima semana' : 'Próximo mês'}</Botao>
-          <strong className="acn-terc-ag-periodo">{rotuloDaJanela(ancora, periodo)}</strong>
+          <strong className="acn-eq-ag-periodo">{rotuloDaJanela(ancora, periodo)}</strong>
         </div>
-        <div className="acn-terc-ag-escolhas">
-          <Chips rotulo="Período" ativo={periodo} onChange={id => setPeriodo(id as PeriodoDaAgenda)} itens={[{ id: 'semana', rotulo: 'Semana' }, { id: 'mes', rotulo: 'Mês' }]} />
-        </div>
+        <Chips rotulo="Período" ativo={periodo} onChange={id => setPeriodo(id as PeriodoDaAgenda)} itens={[{ id: 'semana', rotulo: 'Semana' }, { id: 'mes', rotulo: 'Mês' }]} />
       </div>
       {sobrecargas.length > 0 && (
         <Faixa tom="erro">
           <strong>Prazos atropelando:</strong> {sobrecargas.map(l => l.pessoa).join(', ')} {sobrecargas.length === 1 ? 'tem' : 'têm'} {ITENS_NO_MESMO_DIA} ou mais prazos no mesmo dia neste período.
         </Faixa>
       )}
-      <p className="acn-terc-ag-resumo acn-ajuda">
+      <p className="acn-eq-ag-resumo acn-ajuda">
         {naJanela === 0 ? 'Nenhum prazo neste período.' : `${plural(naJanela, 'prazo', 'prazos')} neste período.`} A Agenda mostra cada item aberto no dia do prazo dele; o que não tem prazo aparece só no Quadro e na Lista (e a linha da pessoa diz quantos são).
       </p>
       {periodo === 'semana' ? (
         <div className="acn-rolagem">
-          <div className="acn-terc-ag-semana">
-            <div className="acn-terc-ag-cab">
-              <span className="acn-terc-ag-canto" />
-              {janela.dias.map((d, i) => <span key={d} className={'acn-terc-ag-dia' + marca(d)}>{DIAS_DA_SEMANA[i]}<em>{diaCurto(d)}</em></span>)}
+          <div className="acn-eq-ag-semana">
+            <div className="acn-eq-ag-cab">
+              <span className="acn-eq-ag-canto" />
+              {janela.dias.map((d, i) => <span key={d} className={'acn-eq-ag-dia' + marca(d)}>{DIAS_DA_SEMANA[i]}<em>{diaCurto(d)}</em></span>)}
             </div>
             {linhas.map(l => (
-              <div key={l.chave} className={'acn-terc-ag-linha' + (l.sobrecarga ? ' choque' : '')} data-linha={l.chave}>
-                <div className="acn-terc-ag-rot">
-                  <strong className={l.semResponsavel ? 'acn-terc-sem' : ''}>{l.pessoa}</strong>
+              <div key={l.chave} className={'acn-eq-ag-linha' + (l.sobrecarga ? ' choque' : '')} data-linha={l.chave}>
+                <div className="acn-eq-ag-rot">
+                  <strong className={l.semResponsavel ? 'acn-eq-sem' : ''}>{l.pessoa}</strong>
                   <span className="acn-ajuda">{plural(l.abertos, 'aberto', 'abertos')}{l.semPrazo ? ` · ${l.semPrazo} sem prazo` : ''}</span>
                   {l.atrasados > 0 && <span className="acn-txt-erro">{plural(l.atrasados, 'atrasado', 'atrasados')}</span>}
                 </div>
@@ -188,31 +218,31 @@ function AgendaEng({ itens, hoje, aoAbrir }: { itens: ItemEng[]; hoje: string; a
                   const doDia = l.porDia.get(d) || [];
                   return (
                     <div key={d} data-dia={d} data-rotulo={`${DIAS_DA_SEMANA[i]} ${diaCurto(d)}`}
-                      className={'acn-terc-ag-cel' + marca(d) + (doDia.length ? '' : ' vazia') + (doDia.length >= ITENS_NO_MESMO_DIA ? ' choque' : '')}>
+                      className={'acn-eq-ag-cel' + marca(d) + (doDia.length ? '' : ' vazia') + (doDia.length >= ITENS_NO_MESMO_DIA ? ' choque' : '')}>
                       {doDia.map(chip)}
                     </div>
                   );
                 })}
               </div>
             ))}
-            {linhas.length === 0 && <div className="acn-terc-ag-vazia">Nada aberto com os filtros escolhidos.</div>}
+            {linhas.length === 0 && <div className="acn-eq-ag-vazia">Nada aberto com os filtros escolhidos.</div>}
           </div>
         </div>
       ) : (
         <div className="acn-rolagem">
-          <div className="acn-terc-ag-mes">
-            <div className="acn-terc-ag-mes-cab">{DIAS_DA_SEMANA.map(d => <span key={d}>{d}</span>)}</div>
-            <div className="acn-terc-ag-mes-grade">
+          <div className="acn-eq-ag-mes">
+            <div className="acn-eq-ag-mes-cab">{DIAS_DA_SEMANA.map(d => <span key={d}>{d}</span>)}</div>
+            <div className="acn-eq-ag-mes-grade">
               {janela.dias.map((d, i) => {
                 const doDia = porDiaDoMes.get(d) || [];
                 const aparecem = doDia.slice(0, 3);
                 return (
                   <div key={d} data-dia={d} data-rotulo={`${DIAS_DA_SEMANA[i % 7]} ${diaCurto(d)}`}
-                    className={'acn-terc-ag-mdia' + marca(d) + (diaDeOutroMes(d, janela.mes) ? ' outro' : '') + (doDia.length ? '' : ' vazia')}>
-                    <span className="acn-terc-ag-mdia-num">{Number(d.slice(8))}</span>
+                    className={'acn-eq-ag-mdia' + marca(d) + (diaDeOutroMes(d, janela.mes) ? ' outro' : '') + (doDia.length ? '' : ' vazia')}>
+                    <span className="acn-eq-ag-mdia-num">{Number(d.slice(8))}</span>
                     {aparecem.map(chip)}
                     {doDia.length > aparecem.length && (
-                      <Botao pequeno variante="discreto" className="acn-terc-ag-mais" onClick={() => { setAncora(d); setPeriodo('semana'); }} title="Abrir a semana deste dia">mais {doDia.length - aparecem.length}</Botao>
+                      <Botao pequeno variante="discreto" className="acn-eq-ag-mais" onClick={() => { setAncora(d); setPeriodo('semana'); }} title="Abrir a semana deste dia">mais {doDia.length - aparecem.length}</Botao>
                     )}
                   </div>
                 );
@@ -243,6 +273,7 @@ export default function EngenhariaQuadroTela({ currentUser }: Props) {
   const [hoje, setHoje] = useState(hojeISO());
   const arrastando = useRef<ItemEng | null>(null);
   const [soltarEm, setSoltarEm] = useState<string | null>(null);
+  const [escolhido, setEscolhido] = useState<string | null>(null);   // o item aberto ao lado, na Lista
   const seq = useRef(0);
   const gerente = ehGerenteDev(currentUser);
 
@@ -292,99 +323,106 @@ export default function EngenhariaQuadroTela({ currentUser }: Props) {
   const naLista = ordenarItens(visiveis.filter(i => concluidaRecente(i, hoje)), hoje);
 
   return (
-    <div className="acn-terc acn-eq">
-      <div className="acn-eq-topo">
-        <Chips rotulo="Visão" ativo={visao} onChange={id => setVisao(id)} itens={[{ id: 'quadro', rotulo: 'Quadro' }, { id: 'agenda', rotulo: 'Agenda por pessoa' }, { id: 'lista', rotulo: 'Lista' }]} />
-        <Botao pequeno icone={mdiRefresh} disabled={carregando} onClick={() => ler()}>{carregando ? 'Lendo…' : 'Atualizar'}</Botao>
-      </div>
-
-      <div className="acn-eq-numeros" data-teste="numeros">
-        {[
-          { id: 'todos', rot: 'Abertos', n: resumo.abertos, fam: '' },
-          { id: 'atrasados', rot: 'Atrasados ou vencem hoje', n: resumo.atrasados + resumo.hoje, fam: resumo.atrasados + resumo.hoje > 0 ? 'erro' : '' },
-          { id: 'semana', rot: 'Vencem em 7 dias', n: resumo.semana, fam: resumo.semana > 0 ? 'atencao' : '' },
-          { id: 'sem_prazo', rot: 'Sem prazo', n: resumo.semPrazo, fam: '' },
-        ].map(c => (
-          <button key={c.id} type="button" className={'acn-eq-num' + (c.fam ? ' ' + c.fam : '') + (foco === c.id ? ' ativo' : '')} aria-pressed={foco === c.id}
-            onClick={() => setFoco(foco === c.id ? 'todos' : c.id)} data-foco={c.id}>
-            <strong>{lido ? c.n : '—'}</strong><span>{c.rot}</span>
-          </button>
-        ))}
-      </div>
-
-      <div className="acn-terc-filtros">
-        <div className="acn-cmp-busca-geral">
-          <Icone path={mdiMagnify} size={14} />
-          <input className="acn-input" type="search" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar no quadro da Engenharia" placeholder="Título, OP, responsável…" />
+    <div className="acn-eq" data-visao={visao}>
+      <div className="acn-eq-topo" data-aberta={visao === 'lista' && escolhido !== null ? '' : undefined}>
+        <BarraVn direita={<>
+          <VisaoVn rotulo="Visão" ativo={visao} onChange={id => setVisao(id)} itens={[{ id: 'quadro', rotulo: 'Quadro' }, { id: 'agenda', rotulo: 'Agenda por pessoa' }, { id: 'lista', rotulo: 'Lista' }, { id: 'tabela', rotulo: 'Tabela' }]} />
+          <Botao icone={mdiRefresh} disabled={carregando} onClick={() => ler()}>{carregando ? 'Lendo…' : 'Atualizar'}</Botao>
+        </>}>
+          <BuscaVn valor={busca} onChange={setBusca} dica="Título, OP, responsável…" aria-label="Buscar no quadro da Engenharia" />
+          <select className="acn-input" value={tipo} onChange={e => setTipo(e.target.value)} aria-label="Filtrar por tipo">
+            <option value="todos">Todos os tipos</option>
+            {TIPOS_ENG.map(t => <option key={t.id} value={t.id}>{t.plural}</option>)}
+          </select>
+          <select className="acn-input" value={pessoa} onChange={e => setPessoa(e.target.value)} aria-label="Filtrar por responsável">
+            <option value="">Responsável: todos</option>
+            <option value="__sem__">Sem responsável</option>
+            {pessoas.map(p => <option key={p} value={p}>{p}</option>)}
+          </select>
+        </BarraVn>
+        <div className="acn-eq-numeros" data-teste="numeros">
+          {[
+            { id: 'todos', rot: 'Abertos', n: resumo.abertos, fam: '' },
+            { id: 'atrasados', rot: 'Atrasados ou vencem hoje', n: resumo.atrasados + resumo.hoje, fam: resumo.atrasados + resumo.hoje > 0 ? 'erro' : '' },
+            { id: 'semana', rot: 'Vencem em 7 dias', n: resumo.semana, fam: resumo.semana > 0 ? 'atencao' : '' },
+            { id: 'sem_prazo', rot: 'Sem prazo', n: resumo.semPrazo, fam: '' },
+          ].map(c => (
+            <button key={c.id} type="button" className={'acn-eq-num' + (c.fam ? ' ' + c.fam : '') + (foco === c.id ? ' ativo' : '')} aria-pressed={foco === c.id}
+              onClick={() => setFoco(foco === c.id ? 'todos' : c.id)} data-foco={c.id}>
+              <span>{c.rot}</span><strong>{lido ? c.n : '—'}</strong>
+            </button>
+          ))}
+          {foco !== 'todos' && <Botao pequeno variante="discreto" onClick={() => setFoco('todos')}>Mostrar tudo ({FOCOS_ENG.find(f => f.id === foco)?.rotulo})</Botao>}
         </div>
-        <select className="acn-input acn-select-mini" value={tipo} onChange={e => setTipo(e.target.value)} aria-label="Filtrar por tipo">
-          <option value="todos">Todos os tipos</option>
-          {TIPOS_ENG.map(t => <option key={t.id} value={t.id}>{t.plural}</option>)}
-        </select>
-        <select className="acn-input acn-select-mini" value={pessoa} onChange={e => setPessoa(e.target.value)} aria-label="Filtrar por responsável">
-          <option value="">Responsável: todos</option>
-          <option value="__sem__">Sem responsável</option>
-          {pessoas.map(p => <option key={p} value={p}>{p}</option>)}
-        </select>
-        {foco !== 'todos' && <Botao pequeno variante="discreto" onClick={() => setFoco('todos')}>Mostrar tudo ({FOCOS_ENG.find(f => f.id === foco)?.rotulo})</Botao>}
       </div>
 
-      {falhas.length > 0 && (
-        <Faixa tom="erro" acao={<Botao pequeno onClick={() => ler()}>Tentar de novo</Botao>}>
-          Não foi possível ler {falhas.join(', ')}. O quadro mostra só o que foi lido: isso não quer dizer que não haja mais nada a fazer.
-        </Faixa>
+      {(falhas.length > 0 || soMinhas || aviso) && (
+        <div className="acn-eq-faixas">
+          {falhas.length > 0 && (
+            <Faixa tom="erro" acao={<Botao pequeno onClick={() => ler()}>Tentar de novo</Botao>}>
+              Não foi possível ler {falhas.join(', ')}. O quadro mostra só o que foi lido: isso não quer dizer que não haja mais nada a fazer.
+            </Faixa>
+          )}
+          {aviso && <Faixa tom={aviso.tom === 'erro' ? 'erro' : aviso.tom === 'ok' ? 'ok' : 'info'} acao={<Botao pequeno variante="discreto" onClick={() => setAviso(null)}>Fechar</Botao>}>{aviso.texto}</Faixa>}
+          {soMinhas && <Faixa tom="info">As tarefas de Horas/Tarefas aparecem só as suas (a mesma regra da aba Horas/Tarefas); quem é gerente vê as de toda a equipe.</Faixa>}
+        </div>
       )}
-      {soMinhas && <Faixa tom="info">As tarefas de Horas/Tarefas aparecem só as suas (a mesma regra da aba Horas/Tarefas); quem é gerente vê as de toda a equipe.</Faixa>}
-      {aviso && <Faixa tom={aviso.tom === 'erro' ? 'erro' : aviso.tom === 'ok' ? 'ok' : 'info'} acao={<Botao pequeno variante="discreto" onClick={() => setAviso(null)}>Fechar</Botao>}>{aviso.texto}</Faixa>}
 
-      {!lido ? <p className="acn-ajuda">Lendo o que a Engenharia tem para fazer…</p>
-        : visao === 'agenda' ? <AgendaEng itens={visiveis} hoje={hoje} aoAbrir={abrir} />
+      {!lido ? <p className="acn-vn-vazio">Lendo o que a Engenharia tem para fazer…</p>
+        : visao === 'agenda' ? <div className="acn-eq-rola"><AgendaEng itens={visiveis} hoje={hoje} aoAbrir={abrir} /></div>
         : visao === 'lista' ? (
-          <div className="acn-rolagem">
+          <ListaDetalhe itens={naLista} chave={it => it.chave} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista" grupos={GRUPOS} grupoDe={it => it.situacao}
+            linha={it => {
+              const selos = selosDoItem(it, hoje), alerta = selos.find(s => s.familia === 'erro') || selos.find(s => s.familia === 'atencao');
+              return <ItemVn codigo={it.titulo} selo={alerta && <SeloVn tom={TOM[alerta.familia]} title={alerta.dica}>{alerta.texto}</SeloVn>}
+                sub={<>{it.detalhe}{it.responsavel ? ` · ${it.responsavel}` : ''}{it.prazo && it.situacao !== 'concluida' ? ` · ${dataBR(it.prazo)}` : ''}</>} />;
+            }}
+            aviso={naLista.length === 0 ? <p className="acn-vn-vazio">Nada com os filtros escolhidos.</p> : undefined}
+            semEscolha="Escolha um item da lista para ver a situação, o prazo e os próximos passos."
+            detalhe={it => <DetalheEng it={it} hoje={hoje} gerente={gerente} ocupado={ocupado} aoAbrir={abrir} aoMover={soltar} />} />
+        ) : visao === 'tabela' ? (
+          <div className="acn-eq-rola">
             <table className="acn-tabela acn-eq-tabela">
               <thead><tr><th>Tipo</th><th>Item</th><th>Situação</th><th>Responsável</th><th>Prazo</th><th>Alertas</th><th>Ações</th></tr></thead>
               <tbody>
                 {naLista.map(it => {
-                  const selos = selosDoItem(it, hoje);
+                  const selos = selosDoItem(it, hoje).filter(s => s.chave !== 'semprazo');
                   return (
-                    <tr key={it.chave} data-item={it.chave}>
-                      <td><Selo familia={FAMILIA_DO_TIPO[it.tipo]} ponto={false}>{ROTULO_DO_TIPO[it.tipo]}</Selo></td>
-                      <td><strong>{it.titulo}</strong><div className="acn-ajuda">{it.detalhe}{it.porQuePausada ? ` · ${it.porQuePausada}` : ''}</div></td>
+                    <tr key={it.chave} data-item={it.chave} data-tom={tomDosSelos(selos) === 'ruim' ? 'ruim' : undefined}>
+                      <td><SeloDoTipo it={it} /></td>
+                      <td><strong>{it.titulo}</strong><small>{it.detalhe}{it.porQuePausada ? ` · ${it.porQuePausada}` : ''}</small></td>
                       <td>{COLUNAS_ENG.find(c => c.id === it.situacao)?.rotulo}</td>
-                      <td>{it.responsavel || <span className="acn-ajuda">—</span>}</td>
-                      <td>{it.prazo ? `${dataBR(it.prazo)}${it.situacao !== 'concluida' ? ` (${diasEntre(hoje, it.prazo) < 0 ? 'há ' + -diasEntre(hoje, it.prazo) + ' d' : diasEntre(hoje, it.prazo) === 0 ? 'hoje' : 'em ' + diasEntre(hoje, it.prazo) + ' d'})` : ''}` : <span className="acn-ajuda">—</span>}</td>
-                      <td>{selos.filter(s => s.chave !== 'semprazo').map(s => <Selo key={s.chave} familia={s.familia} ponto={false} title={s.dica}>{s.texto}</Selo>)}</td>
+                      <td>{it.responsavel || '—'}</td>
+                      <td>{textoDoPrazo(it, hoje)}</td>
+                      <td><span className="acn-eq-alertas"><SelosDoItem selos={selos} /></span></td>
                       <td><Botao pequeno icone={mdiOpenInNew} onClick={() => abrir(it)}>Abrir</Botao></td>
                     </tr>
                   );
                 })}
-                {naLista.length === 0 && <tr><td colSpan={7} className="acn-terc-vazio">Nada com os filtros escolhidos.</td></tr>}
+                {naLista.length === 0 && <tr><td colSpan={7} className="acn-vn-vazio">Nada com os filtros escolhidos.</td></tr>}
               </tbody>
             </table>
           </div>
         ) : (
           <>
-            <p className="acn-ajuda acn-eq-dica">Arraste o cartão para mudar a situação: tarefas e demandas iniciam, pausam, retomam e concluem; projeto inicia a etapa atual (pausar e retomar só gerente). O que não se faz arrastando abre o item e explica.</p>
-            <div className="acn-terc-quadro c4 acn-eq-quadro">
+            <p className="acn-ajuda acn-eq-dica">Arraste o cartão para mudar a situação: tarefas e demandas iniciam, pausam, retomam e concluem; projeto inicia a etapa atual (pausar e retomar só gerente). O que não se faz arrastando abre o item e explica. Os mesmos passos estão em botões na Lista.</p>
+            <QuadroVn rotulo="Quadro da Engenharia" className="acn-eq-quadro">
               {COLUNAS_ENG.map(col => {
                 const cartoes = ordenarItens(noQuadro.filter(i => i.situacao === col.id), hoje);
                 return (
-                  <section key={col.id} className={'acn-terc-col' + (soltarEm === col.id ? ' alvo' : '')} data-coluna={col.id} aria-label={col.rotulo}
+                  <ColunaVn key={col.id} titulo={col.rotulo} contagem={cartoes.length} alvo={soltarEm === col.id} className="acn-eq-col" data-coluna={col.id} extra={<span className="acn-eq-ajuda" title={col.ajuda.replace(/, $/, '.')}><Icone path={mdiInformationOutline} size={16} title={col.ajuda.replace(/, $/, '.')} /></span>}
                     onDragOver={e => { if (!arrastando.current) return; e.preventDefault(); if (soltarEm !== col.id) setSoltarEm(col.id); }}
                     onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setSoltarEm(null); }}
                     onDrop={e => soltarNaColuna(e, col.id)}>
-                    <header className="acn-terc-col-cab" title={col.ajuda}><span>{col.rotulo}</span><em data-contagem>{cartoes.length}</em></header>
-                    <div className="acn-terc-col-corpo">
-                      {cartoes.map(it => (
-                        <CartaoEng key={it.chave} it={it} hoje={hoje} aoAbrir={abrir}
-                          aoComecar={x => { arrastando.current = x; }} aoTerminar={() => { arrastando.current = null; setSoltarEm(null); }} />
-                      ))}
-                      {cartoes.length === 0 && <div className="acn-terc-col-vazia">{col.vazia}</div>}
-                    </div>
-                  </section>
+                    {cartoes.map(it => (
+                      <CartaoEng key={it.chave} it={it} hoje={hoje} aoAbrir={abrir}
+                        aoComecar={x => { arrastando.current = x; }} aoTerminar={() => { arrastando.current = null; setSoltarEm(null); }} />
+                    ))}
+                    {cartoes.length === 0 && <p className="acn-eq-vazia">{col.vazia}</p>}
+                  </ColunaVn>
                 );
               })}
-            </div>
+            </QuadroVn>
           </>
         )}
 

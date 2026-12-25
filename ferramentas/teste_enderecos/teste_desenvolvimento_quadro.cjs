@@ -171,7 +171,7 @@ DEMANDAS[2].etapas[2].data_prevista = dia(-4);   // a etapa em andamento passou 
 
     // ── 7. celular ──
     await page.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 2 });
-    await espera(800);
+    await espera(800); await page.waitForSelector('.acn-dq-card', { timeout: 30000 }); await espera(500);   // virar celular recarrega a página
     const m = await page.evaluate(() => {
       const q = document.querySelector('.acn-dq-quadro');
       const col = document.querySelector('.acn-dq-col');

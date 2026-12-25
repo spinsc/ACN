@@ -72,11 +72,11 @@ const DEMANDAS = [
       return null;
     },
   });
-  const colunas = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.acn-eq-quadro .acn-terc-col')].map(c => [c.getAttribute('data-coluna'), [...c.querySelectorAll('.acn-eq-card')].map(x => x.getAttribute('data-item'))])));
+  const colunas = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('.acn-eq-quadro .acn-eq-col')].map(c => [c.getAttribute('data-coluna'), [...c.querySelectorAll('.acn-eq-card')].map(x => x.getAttribute('data-item'))])));
   const arrastar = (chave, coluna) => page.evaluate((k, col) => {
     const dt = new DataTransfer();
     document.querySelector(`.acn-eq-card[data-item="${k}"]`).dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: dt }));
-    const alvo = document.querySelector(`.acn-eq-quadro .acn-terc-col[data-coluna="${col}"]`);
+    const alvo = document.querySelector(`.acn-eq-quadro .acn-eq-col[data-coluna="${col}"]`);
     alvo.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: dt }));
     alvo.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: dt }));
   }, chave, coluna);
@@ -96,7 +96,7 @@ const DEMANDAS = [
     await espera(800);
 
     // ── 1. a aba e as colunas ──
-    const abaAtiva = await page.evaluate(() => [...document.querySelectorAll('.acn-eng-abas [aria-selected="true"], .acn-eng-abas .ativa, .acn-eng-abas .ativo')].map(x => x.innerText.trim()).join('|'));
+    const abaAtiva = await page.evaluate(() => [...document.querySelectorAll('.acn-eng-abas-vn [aria-selected="true"], .acn-eng-abas-vn .ativa, .acn-eng-abas-vn .ativo')].map(x => x.innerText.trim()).join('|'));
     confere('a aba "Quadro" abre pelo endereço #/engenharia/quadro', /Quadro/.test(abaAtiva), abaAtiva);
     const c = await colunas();
     confere('quatro colunas: A fazer, Em andamento, Pausada ou aguardando, Concluída', JSON.stringify(Object.keys(c)) === JSON.stringify(['a_fazer', 'andamento', 'pausada', 'concluida']), JSON.stringify(Object.keys(c)));
@@ -172,7 +172,7 @@ const DEMANDAS = [
     gravacoes.length = 0;
     await arrastar('projeto:' + uuid(1), 'andamento');
     await page.waitForSelector('.acn-eq-modal', { timeout: 8000 });
-    const titulo = await page.evaluate(() => document.querySelector('.acn-eq-modal .modal-title').innerText);
+    const titulo = await page.evaluate(() => document.querySelector('.acn-eq-modal h1').innerText);
     confere('arrastar o projeto com etapa por iniciar abre a janela "Iniciar a etapa 1. Concepção"', /Iniciar a etapa 1\. Concepção/.test(titulo), titulo);
     await page.evaluate(() => { const i = document.querySelector('.acn-eq-modal input[type="date"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, '2026-12-30'); i.dispatchEvent(new Event('input', { bubbles: true })); });
     await page.evaluate(() => [...document.querySelectorAll('.acn-eq-modal button')].find(b => /Iniciar a etapa/.test(b.innerText)).click());
@@ -185,15 +185,15 @@ const DEMANDAS = [
     await page.waitForSelector('.acn-eq-agenda', { timeout: 8000 }); await espera(400);
     await page.evaluate(() => [...document.querySelectorAll('.acn-eq-agenda button')].find(b => /Próxima semana/.test(b.innerText)).click()); await espera(500);
     h = await page.evaluate(() => location.hash);
-    const ag = await page.evaluate(() => ({ linhas: [...document.querySelectorAll('.acn-eq-agenda .acn-terc-ag-linha')].map(l => l.querySelector('.acn-terc-ag-rot strong').innerText), faixa: (document.querySelector('.acn-eq-agenda .acn-faixa') || {}).innerText || '' }));
+    const ag = await page.evaluate(() => ({ linhas: [...document.querySelectorAll('.acn-eq-agenda .acn-eq-ag-linha')].map(l => l.querySelector('.acn-eq-ag-rot strong').innerText), faixa: (document.querySelector('.acn-eq-agenda .acn-faixa') || {}).innerText || '' }));
     confere('Agenda no endereço (?visao=agenda) e uma linha por pessoa', /visao=agenda/.test(h) && ag.linhas.includes('Ana Projetista') && ag.linhas.includes('Bruno Desenhista'), JSON.stringify({ h, ag }));
     confere('três prazos da Ana na quarta-feira da próxima semana = aviso vermelho de prazos atropelando', /Prazos atropelando/.test(ag.faixa) && /Ana Projetista/.test(ag.faixa), ag.faixa);
 
-    // ── 8. Lista ──
-    await page.evaluate(() => [...document.querySelectorAll('.acn-eq-topo button')].find(b => /^Lista$/.test(b.innerText.trim())).click());
+    // ── 8. Tabela (a Lista de antes; a Lista de hoje, com o item ao lado, está em teste_engenharia_vn.cjs) ──
+    await page.evaluate(() => [...document.querySelectorAll('.acn-eq-topo button')].find(b => /^Tabela$/.test(b.innerText.trim())).click());
     await page.waitForSelector('.acn-eq-tabela', { timeout: 8000 });
     const linhasLista = await page.evaluate(() => document.querySelectorAll('.acn-eq-tabela tbody tr[data-item]').length);
-    confere('Lista mostra todos os itens (10 abertos + 1 concluído)', linhasLista === 11, String(linhasLista));
+    confere('Tabela (a Lista de antes) mostra todos os itens (10 abertos + 1 concluído)', linhasLista === 11, String(linhasLista));
 
     // ── 9. o campo Prazo da tarefa (Horas/Tarefas) ──
     await page.goto(BASE + '#/engenharia/horas', { waitUntil: 'domcontentloaded' }); await esperarSistema(page); await espera(2500);

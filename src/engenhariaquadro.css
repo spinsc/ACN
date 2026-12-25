@@ -1,43 +1,115 @@
-/* Quadro da Engenharia (aba Engenharia › Quadro, 11/12/2026). As colunas, os cartões e a Agenda vêm das classes acn-terc-* (terceiros.css); aqui só o que é deste quadro.
-   Só cores e medidas do design system (--acn-*), então o modo escuro vem junto. Alerta é vermelho (--acn-bad), atenção é âmbar (--acn-warn). */
+/* Quadro da Engenharia (aba Engenharia › Quadro, 11/12/2026; visual novo em 25/12/2026). Colunas, cartões, lista e tabela são as peças do visual-novo.css; aqui só o que é deste quadro. */
+.acn-eq { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.acn-eq-topo { flex: 0 0 auto; border-bottom: 1px solid var(--acn-vn-linha); container-type: inline-size; }
+html body .acn-eq-topo .acn-input:not(#acn) { flex: 0 1 200px; width: auto; min-width: 0; }
+.acn-eq-topo .acn-vn-barra-dir { min-width: 0; max-width: 100%; }
+html body .acn-eq-topo .acn-vn-visao:not(#acn) { max-width: 100%; overflow-x: auto; }
+html body .acn-eq-topo .acn-vn-visao > button:not(#acn) { flex: 0 0 auto; }
+.acn-eq-faixas { flex: 0 0 auto; display: grid; gap: 8px; padding: 10px 18px 0; }
+.acn-eq-faixas .acn-faixa { margin: 0; }
+.acn-eq-rola { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 14px 18px var(--acn-folga-flutuantes); }
 
-.acn-eq-topo { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+/* os números do alto: cada um liga o filtro de foco */
+.acn-eq-numeros { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 0 18px 10px; }
+html body .acn-vn .acn-eq-num:not(#acn) { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 3px 12px; border: 1px solid var(--acn-vn-borda); border-radius: 18px; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); font: inherit; font-size: 13px; white-space: nowrap; cursor: pointer; }
+html body .acn-vn .acn-eq-num:hover:not(#acn) { border-color: var(--acn-vn-borda-forte); background: var(--acn-vn-folha-2); }
+.acn-eq-num strong { font-size: 15px; font-weight: 700; }
+html body .acn-vn .acn-eq-num.erro:not(#acn) { border-color: var(--acn-vn-ruim-borda); background: var(--acn-vn-ruim-fundo); color: var(--acn-vn-ruim); }
+html body .acn-vn .acn-eq-num.atencao:not(#acn) { border-color: var(--acn-vn-atencao-borda); background: var(--acn-vn-atencao-claro); color: var(--acn-vn-atencao); }
+html body .acn-vn .acn-eq-num.ativo:not(#acn) { border-color: var(--acn-vn-ligado); background: var(--acn-vn-ligado); color: var(--acn-vn-ligado-letra); }
 
-/* Os números do alto: clicáveis, cada um liga o filtro de foco. */
-.acn-eq-numeros { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr)); gap: 8px; }
-html body .acn-eq-num:not(#acn) { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 10px 12px; text-align: left; white-space: normal; height: auto;
-  background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r2); color: var(--acn-ink); cursor: pointer; font: inherit; }
-html body .acn-eq-num:not(#acn):hover { border-color: var(--acn-ink); }
-html body .acn-eq-num.ativo:not(#acn) { border-color: var(--acn-brand); box-shadow: 0 0 0 2px var(--acn-brand-soft); }
-.acn-eq-num strong { font-size: 22px; line-height: 1.1; }
-.acn-eq-num span { font-size: 12px; color: var(--acn-muted); }
-html body .acn-eq-num.erro:not(#acn) { border-color: var(--acn-bad); background: var(--acn-bad-soft); }
-.acn-eq-num.erro strong { color: var(--acn-bad); }
-html body .acn-eq-num.atencao:not(#acn) { border-color: var(--acn-warn); }
+/* o quadro e o cartão */
+.acn-vn .acn-eq-dica { flex: 0 0 auto; margin: 0; padding: 10px 18px; font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-eq-ajuda { display: grid; place-items: center; width: 24px; height: 24px; color: var(--acn-vn-apagado); cursor: help; }
+.acn-eq-vazia { margin: 6px 4px; font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-eq-card.arrastavel { cursor: grab; }
+@media not all and (pointer: coarse) { html body .acn-eq button.acn-vn-kc-codigo:not(#acn) { min-height: 32px; margin: -6px 0; padding: 6px 0; } }
+.acn-eq-titulo { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; overflow: hidden; }
+.acn-eq-pausa { display: block; margin-top: 3px; font-size: 12px; font-weight: 600; color: var(--acn-vn-atencao); overflow-wrap: anywhere; }
+.acn-eq-meta { display: flex; flex-wrap: wrap; gap: 2px 12px; margin-top: 5px; font-size: 12px; color: var(--acn-vn-texto); }
+.acn-eq-meta > span { min-width: 0; overflow-wrap: anywhere; }
+.acn-eq-meta svg { display: inline-block !important; margin-right: 4px; vertical-align: -2px; }
+.acn-eq-alertas { display: flex; flex-wrap: wrap; gap: 4px; }
+.acn-eq-parado { margin: 0; font-size: 14px; color: var(--acn-vn-texto); }
+.acn-vn .acn-eq-dica-detalhe { margin-top: 12px; }
 
-.acn-eq-dica { margin: 0; }
+/* a Agenda: cada item no dia do prazo; o vermelho é o atrasado ou o que vence hoje, e o dia com prazos demais */
+.acn-eq-agenda { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.acn-eq-agenda .acn-faixa { margin: 0; }
+.acn-eq-ag-barra { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 16px; }
+.acn-eq-ag-nav { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.acn-eq-ag-periodo { margin: 0 6px; font-size: 16px; color: var(--acn-vn-tinta); }
+.acn-vn .acn-eq-ag-resumo { margin: 0; }
+.acn-eq-ag-semana, .acn-eq-ag-mes { border: 1px solid var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); overflow: hidden; }
+.acn-eq-ag-semana { min-width: 940px; }
+.acn-eq-ag-mes { min-width: 860px; }
+.acn-eq-ag-cab, .acn-eq-ag-linha { display: grid; grid-template-columns: 170px repeat(7, minmax(108px, 1fr)); }
+.acn-eq-ag-cab, .acn-eq-ag-mes-cab { background: var(--acn-vn-folha-2); }
+.acn-eq-ag-dia { display: flex; flex-direction: column; align-items: center; padding: 6px 0; font-size: 12px; font-weight: 600; color: var(--acn-vn-apagado); }
+.acn-eq-ag-dia em { font-style: normal; font-size: 14px; font-weight: 700; color: var(--acn-vn-tinta); }
+.acn-eq-ag-dia.hoje { background: var(--acn-vn-escolhido); }
+.acn-eq-ag-dia.hoje em { color: var(--acn-vn-link); }
+.acn-eq-ag-linha { border-top: 1px solid var(--acn-vn-linha); }
+.acn-eq-ag-rot { min-width: 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; padding: 8px 12px; font-size: 14px; }
+.acn-eq-ag-rot strong { color: var(--acn-vn-tinta); overflow-wrap: anywhere; }
+.acn-eq-ag-rot strong.acn-eq-sem { color: var(--acn-vn-atencao); }
+html body .acn-vn .acn-eq-ag-rot > span:not(#acn) { font-size: 12px; }
+.acn-eq-ag-cel { min-width: 0; min-height: 52px; display: flex; flex-direction: column; gap: 4px; padding: 4px; border-left: 1px solid var(--acn-vn-linha-2); }
+:is(.acn-eq-ag-cel, .acn-eq-ag-mdia):is(.fds, .outro, .passado:not(.vazia)) { background: var(--acn-vn-folha-2); }
+:is(.acn-eq-ag-cel, .acn-eq-ag-mdia).hoje { background: var(--acn-vn-escolhido); }
+.acn-eq-ag-cel.choque { background: var(--acn-vn-ruim-linha); box-shadow: inset 0 0 0 2px var(--acn-vn-ruim-borda); }
+.acn-eq-ag-vazia { padding: 18px; border-top: 1px solid var(--acn-vn-linha); text-align: center; color: var(--acn-vn-apagado); }
+.acn-eq-visita { min-width: 0; min-height: 32px; box-sizing: border-box; padding: 5px 8px; border: 1px solid var(--acn-vn-borda); border-left: 4px solid var(--acn-vn-link); border-radius: 7px; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); font-size: 12px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; cursor: pointer; }
+.acn-eq-visita em { display: block; font-style: normal; font-weight: 500; color: var(--acn-vn-apagado); }
+.acn-eq-visita:hover { border-color: var(--acn-vn-borda-forte); }
+.acn-eq-visita:focus-visible { outline: none; box-shadow: var(--acn-focus); }
+.acn-eq-visita.t-tarefa { border-left-color: var(--acn-vn-borda-forte); }
+.acn-eq-visita.t-demanda { border-left-color: var(--acn-vn-atencao-borda); }
+.acn-eq-visita.pausada { border-style: dashed; border-left-style: solid; }
+.acn-eq-visita.atrasada, .acn-eq-visita.atrasada em { color: var(--acn-vn-ruim); }
+.acn-eq-visita.atrasada { border-color: var(--acn-vn-ruim-borda); background: var(--acn-vn-ruim-fundo); }
+.acn-eq-ag-mes-cab, .acn-eq-ag-mes-grade { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.acn-eq-ag-mes-cab span { padding: 7px 0; text-align: center; font-size: 12px; font-weight: 700; color: var(--acn-vn-apagado); }
+.acn-eq-ag-mdia { min-width: 0; min-height: 98px; display: flex; flex-direction: column; gap: 4px; padding: 5px; border-top: 1px solid var(--acn-vn-linha); border-left: 1px solid var(--acn-vn-linha-2); }
+.acn-eq-ag-mdia:nth-child(7n + 1) { border-left: 0; }
+.acn-eq-ag-mdia-num { font-size: 13px; font-weight: 700; color: var(--acn-vn-tinta); }
+.acn-eq-ag-mdia.outro .acn-eq-ag-mdia-num { font-weight: 500; color: var(--acn-vn-apagado); }
+.acn-eq-ag-mdia.hoje .acn-eq-ag-mdia-num { color: var(--acn-vn-link); }
+html body .acn-vn .acn-eq-ag-mais:not(#acn) { align-self: flex-start; }
 
-/* O cartão: a borda vermelha diz que alguém precisa agir (atrasado ou vence hoje). */
-.acn-eq-card.critico { box-shadow: 0 0 0 1px var(--acn-bad); border-color: var(--acn-bad); }
-.acn-eq-card-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; }
-.acn-eq-titulo { font-size: 13px; color: var(--acn-ink); overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
-.acn-eq-detalhe { font-size: 12px; color: var(--acn-muted); overflow-wrap: anywhere; }
-.acn-eq-pausa { font-size: 12px; color: var(--acn-warn); overflow-wrap: anywhere; }
-html body .acn-eq-card .acn-terc-card-selos .acn-selo:not(#acn), html body .acn-eq-card .acn-eq-card-topo .acn-selo:not(#acn), html body .acn-eq-card .acn-tag:not(#acn) { white-space: normal; overflow-wrap: anywhere; max-width: 100%; height: auto; line-height: 1.3; }
+/* a janela de iniciar a etapa */
+.acn-eq-modal-campos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-bottom: 12px; }
+.acn-eq-modal-campos > label { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+html body .acn-vn .acn-eq-modal-campos .acn-input:not(#acn) { width: 100%; box-sizing: border-box; }
 
-/* A Agenda: cada item no dia do prazo; o vermelho é o atrasado ou o que vence hoje. */
-.acn-eq-visita.atrasada { border-color: var(--acn-bad); background: var(--acn-bad-soft); }
-.acn-eq-visita.pausada { opacity: .8; border-style: dashed; }
-.acn-eq-agenda .acn-terc-ag-cel.passado:not(.vazia), .acn-eq-agenda .acn-terc-ag-mdia.passado:not(.vazia) { background: var(--acn-surface-2); }
-
-/* A janela de iniciar a etapa. */
-html body .modal-box.acn-eq-modal:not(#acn) { width: min(520px, 95vw); max-width: 520px; }
-.acn-eq-modal-campos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 8px 0; }
-.acn-eq-modal-botoes { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 10px; }
-
-/* Telas estreitas: as quatro colunas rolam de lado e cada uma cabe quase inteira. */
-@media (max-width: 720px) {
-  html body .acn-eq-num:not(#acn) { padding: 8px 10px; }
-  .acn-eq-num strong { font-size: 18px; }
-  html body .acn-eq-quadro.acn-terc-quadro:not(#acn) { grid-template-columns: repeat(4, 86vw); }
+@media (pointer: coarse) {
+  html body .acn-vn .acn-eq-num:not(#acn), .acn-eq-visita { min-height: 40px; }
 }
+/* onde a lista e o detalhe não cabem juntos, com um item aberto a barra sai do caminho; os números correm de lado */
+@container (max-width: 859px) {
+  .acn-eq-topo[data-aberta] > * { display: none; }
+  html body .acn-vn .acn-eq-numeros:not(#acn) { flex-wrap: nowrap; overflow-x: auto; }
+  .acn-eq-numeros > * { flex: 0 0 auto; }
+}
+/* tela estreita: a Agenda vira uma lista de dias, só os que têm prazo */
+@media (max-width: 899.98px) {
+  .acn-eq-ag-semana, .acn-eq-ag-mes { min-width: 0; }
+  .acn-eq-ag-cab, .acn-eq-ag-mes-cab, .acn-eq-ag-mdia-num, .acn-eq-ag-cel.vazia, .acn-eq-ag-mdia.vazia { display: none; }
+  .acn-eq-ag-linha, .acn-eq-ag-mes-grade { grid-template-columns: minmax(0, 1fr); }
+  .acn-eq-ag-rot { background: var(--acn-vn-folha-2); }
+  .acn-eq-ag-cel { border-left: 0; }
+  .acn-eq-ag-mdia { min-height: 0; border-left: 0; }
+  :is(.acn-eq-ag-cel, .acn-eq-ag-mdia)::before { content: attr(data-rotulo); font-size: 12px; font-weight: 700; color: var(--acn-vn-apagado); }
+}
+@media (max-width: 639.98px) {
+  .acn-eq-topo .acn-vn-barra { padding: 8px 12px; }
+  html body .acn-eq-topo .acn-input:not(#acn) { flex: 1 1 40%; }
+  .acn-eq-numeros { padding: 0 12px 8px; }
+  .acn-eq-faixas, .acn-vn .acn-eq-dica { padding-inline: 12px; }
+  .acn-eq-rola { padding-inline: 12px; }
+  /* no celular o quadro rola com a página (a barra ocuparia metade da altura); só as colunas correm de lado */
+  .acn-eq[data-visao=quadro] { overflow-y: auto; }
+  .acn-eq-quadro { flex: 0 0 auto; min-height: 60vh; }
+  .acn-eq-quadro .acn-vn-coluna-corpo { overflow: visible; }
+}
+@media print { .acn-eq-topo, .acn-eq-dica { display: none; } .acn-eq, .acn-eq-rola { display: block; overflow: visible; } }
