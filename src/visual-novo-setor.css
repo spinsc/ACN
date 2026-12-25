@@ -1,0 +1,123 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   VISUAL NOVO — QUADROS DE SETOR (etapa 2b): a agenda do setor (AgendaWidget.tsx, `acn-vag-*`) e as análises (AnaliseWidget.tsx, `acn-van-*`).
+   Aparecem dentro de telas que ainda podem estar no visual antigo: cada quadro leva o `acn-vn` nele mesmo.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── Agenda ──────────────────────────────────────────────────────────────── */
+html body .acn-vn.sec-card.acn-vag:not(#acn) { margin-bottom: 12px; border: 1px solid var(--acn-vn-linha) !important; border-radius: 12px; background: var(--acn-vn-folha) !important; color: var(--acn-vn-texto) !important; box-shadow: none; }
+html body .acn-vn > .sec-hdr.acn-vag-cab:not(#acn) { flex-wrap: wrap; gap: 8px 14px; padding: 8px 16px; border-bottom: 1px solid var(--acn-vn-linha) !important; background: var(--acn-vn-folha) !important; color: var(--acn-vn-tinta) !important; letter-spacing: 0; text-transform: none; cursor: pointer; }
+html body .acn-vn.sec-collapsed > .sec-hdr.acn-vag-cab:not(#acn), html body .acn-vn > .sec-hdr.acn-vag-cab:last-child:not(#acn) { border-bottom: 0 !important; }
+html body .acn-vn > .sec-hdr.acn-vag-cab::after { order: 2; margin-left: 0; font-size: 16px; opacity: 1; color: var(--acn-vn-apagado); }
+/* sem compromisso não há o que recolher */
+html body .acn-vn > .sec-hdr.acn-vag-cab:last-child::after { display: none; }
+.acn-vag-nome { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+html body .acn-vn :is(.acn-vag-cab, .acn-van-quadro-cab) h2:not(#acn) { margin: 0 !important; font-size: 16px !important; font-weight: 700; color: var(--acn-vn-tinta) !important; }
+.acn-vag-filtros { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; cursor: default; }
+html body .acn-vn .sec-body.acn-vag-corpo:not(#acn) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 16px; background: var(--acn-vn-fundo) !important; color: var(--acn-vn-texto) !important; border-radius: 0 0 12px 12px; }
+html body .acn-vn :is(.acn-vag-corpo, .acn-van-quadro-corpo) .acn-empty:not(#acn), html body .acn-vn.acn-van-painel .acn-empty:not(#acn) { padding: 14px 8px; color: var(--acn-vn-apagado) !important; }
+:is(.acn-vag-corpo, .acn-van-quadro-corpo, .acn-van-painel) > .acn-vn-faixa { margin: 0; }
+.acn-vag-lista { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; max-height: 320px; overflow-y: auto; }
+.acn-vag-card { display: flex; align-items: flex-start; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--acn-vn-linha); border-left: 5px solid var(--acn-vn-borda-forte); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-vag-card[data-tom=ruim] { border-left-color: var(--acn-vn-ruim-borda); }
+.acn-vag-card[data-tom=atencao] { border-left-color: var(--acn-vn-atencao-borda); }
+.acn-vag-card-corpo { flex: 1 1 auto; min-width: 0; }
+.acn-vag-card-topo { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+.acn-vag-card-topo > b { min-width: 0; font-size: 15px; font-weight: 700; color: var(--acn-vn-tinta); overflow-wrap: anywhere; }
+.acn-vag-card-topo > b[data-concluido] { color: var(--acn-vn-apagado); text-decoration: line-through; }
+.acn-vag-card p { margin: 3px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.acn-vag-card-pe { display: flex; flex-wrap: wrap; gap: 3px 16px; margin-top: 6px; font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-vag-card-pe > span { min-width: 0; overflow-wrap: anywhere; }
+.acn-vag-card-pe svg, .acn-vn :is(.acn-agan-nome, .acn-agan-ficha) svg { display: inline-block !important; margin-right: 5px; vertical-align: -3px; }
+.acn-vag-card-bts { flex: 0 0 auto; display: flex; gap: 6px; }
+
+.acn-vag-form { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px 16px; border: 1px solid var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); }
+html body .acn-vn .acn-vag-form > h3:not(#acn) { margin: 0 !important; font-size: 15px !important; font-weight: 700; color: var(--acn-vn-tinta) !important; }
+.acn-vag-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; }
+.acn-vag-campo { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 4px; }
+html body .acn-vn .acn-vag-form .acn-label:not(#acn) { margin: 0; font-size: 13px; font-weight: 700; color: var(--acn-vn-texto) !important; }
+html body .acn-vn .acn-vag-campo .acn-input:not(#acn) { width: 100%; min-width: 0; box-sizing: border-box; }
+.acn-vag-bts { display: flex; flex-wrap: wrap; gap: 10px; }
+.acn-vn .acn-agan-campo { margin: 0; }
+.acn-vn :is(.acn-agan-nome, .acn-agan-ficha) { font-size: 13px; }
+.acn-vn .acn-agan-lista { margin: 8px 0 0; }
+.acn-vn :is(.acn-agan-mini, .acn-agan-ficha) { border-color: var(--acn-vn-linha); border-radius: 8px; }
+.acn-vn .acn-agan-ficha { padding: 6px 10px; color: var(--acn-vn-link); }
+
+/* ── Análises: a janela de pedir ─────────────────────────────────────────── */
+html body .modal-overlay.acn-vn.acn-van-ov { z-index: 2000; }
+.acn-van-intro { margin: 0 0 14px; }
+.acn-van-grupo { min-width: 0; margin: 0 0 14px; padding: 0; border: 0; display: grid; gap: 6px; }
+.acn-van-grupo:last-child { margin-bottom: 0; }
+.acn-van-grupo > legend { margin-bottom: 6px; padding: 0; font-size: 12px; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--acn-vn-apagado); }
+.acn-van-op { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; min-height: 42px; box-sizing: border-box; padding: 6px 12px; border: 1px solid var(--acn-vn-borda); border-left: 5px solid var(--acn-setor, var(--acn-vn-borda-forte)); border-radius: 8px; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); cursor: pointer; }
+.acn-van-op:not([data-ja]):has(input:checked) { border-color: var(--acn-vn-link); border-left-color: var(--acn-setor, var(--acn-vn-link)); background: var(--acn-vn-escolhido); }
+.acn-van-op[data-ja] { cursor: not-allowed; background: var(--acn-vn-folha-2); color: var(--acn-vn-texto); }
+.acn-van-op > input { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; accent-color: var(--acn-vn-acao); }
+.acn-van-op > span:not(.acn-vn-selo) { flex: 1 1 140px; min-width: 0; font-weight: 700; }
+
+/* ── Análises: o painel do card e da licitação ───────────────────────────── */
+.acn-van-painel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.acn-van-painel small, .acn-van-quadro small { font-size: 13px; color: var(--acn-vn-apagado); overflow-wrap: anywhere; }
+.acn-van-painel .acn-vn-cartao b { font-size: 15px; font-weight: 700; color: var(--acn-vn-tinta); overflow-wrap: anywhere; }
+.acn-van-painel .acn-vn-cartao :is(header, .acn-van-pedir) small { display: block; }
+.acn-van-pedir { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 14px; }
+.acn-van-pedir > div { flex: 1 1 200px; min-width: 0; }
+.acn-van-pedir small { display: block; }
+.acn-van-sol > header { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+.acn-van-sol > header > div:first-child { flex: 1 1 200px; min-width: 0; }
+.acn-van-prog { display: grid; gap: 4px; min-width: 110px; font-size: 13px; color: var(--acn-vn-texto); }
+.acn-van-barra { height: 6px; border-radius: 3px; overflow: hidden; background: var(--acn-vn-conta); }
+.acn-van-barra > i { display: block; height: 100%; background: var(--acn-vn-link); }
+.acn-van-barra > i[data-cheio] { background: var(--acn-vn-bom-borda); }
+.acn-van-setor { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--acn-vn-linha-2); }
+.acn-van-setor-cab { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 10px; }
+.acn-van-parecer { margin: 6px 0 0; font-size: 15px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; color: var(--acn-vn-tinta); }
+.acn-van-sem { margin: 6px 0 0; color: var(--acn-vn-apagado); }
+.acn-van-obs { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; margin-top: 8px; }
+html body .acn-vn :is(.acn-van-obs, .acn-van-bloco) textarea.acn-input:not(#acn) { width: 100%; box-sizing: border-box; }
+.acn-van-det { display: grid; grid-template-columns: minmax(0, 1fr); }
+.acn-van-det > summary { min-height: 32px; display: flex; align-items: center; gap: 8px; border-radius: 6px; font-weight: 700; color: var(--acn-vn-texto); cursor: pointer; }
+.acn-van-det > summary::before { content: '▸'; color: var(--acn-vn-apagado); }
+.acn-van-det[open] > summary::before { content: '▾'; }
+.acn-van-det > summary::-webkit-details-marker { display: none; }
+.acn-van-det > summary:focus-visible { outline: none; box-shadow: var(--acn-focus); }
+.acn-van-det > section + section { margin-top: 8px; }
+.acn-van-selos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+
+/* ── Análises: o quadro do setor ─────────────────────────────────────────── */
+.acn-van-quadro { margin: 0 0 16px; border: 1px solid var(--acn-vn-linha); border-radius: 12px; overflow: hidden; background: var(--acn-vn-folha); }
+.acn-van-quadro-cab { display: flex; align-items: center; gap: 4px 10px; padding: 8px 10px 8px 16px; cursor: pointer; }
+.acn-van-quadro-cab > .acn-b { margin-left: auto; }
+.acn-van-quadro-corpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 16px; border-top: 1px solid var(--acn-vn-linha); background: var(--acn-vn-fundo); }
+.acn-van-ordenar { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+.acn-van-ordenar > label { font-size: 13px; font-weight: 700; }
+html body .acn-vn .acn-van-ordenar > .acn-input:not(#acn) { width: auto; max-width: 100%; min-width: 0; }
+.acn-van-item { min-width: 0; border: 1px solid var(--acn-vn-linha); border-left: 5px solid var(--acn-vn-atencao-borda); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-van-item-cab { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; padding: 9px 10px 9px 12px; cursor: pointer; }
+html body .acn-vn .acn-van-titulo:not(#acn) { flex: 1 1 220px; min-width: 0; font-size: 15px; font-weight: 700; line-height: 1.3; text-align: left; white-space: normal; overflow-wrap: anywhere; color: var(--acn-vn-tinta); }
+html body .acn-vn button.acn-van-titulo:not(#acn) { min-height: 32px; padding: 4px 0; border: 0; border-radius: 6px; background: none; color: var(--acn-vn-link); cursor: pointer; }
+html body .acn-vn button.acn-van-titulo:hover:not(#acn) { text-decoration: underline; }
+html body .acn-vn button.acn-van-titulo:focus-visible:not(#acn) { outline: none; box-shadow: var(--acn-focus); }
+.acn-van-numero { margin-right: 6px; color: var(--acn-vn-apagado); }
+.acn-van-item-dir { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; margin-left: auto; font-size: 13px; }
+.acn-van-item-dir > span { display: inline-flex; align-items: center; gap: 5px; font-weight: 700; color: var(--acn-vn-texto); }
+.acn-van-item-corpo { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 14px; padding: 12px 14px 14px; border-top: 1px solid var(--acn-vn-linha-2); }
+.acn-van-bloco { width: 100%; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 8px; }
+html body .acn-vn .acn-van-bloco > h3:not(#acn) { margin: 0 !important; font-size: 13px !important; font-weight: 700; color: var(--acn-vn-texto) !important; }
+.acn-van-arqs { display: flex; flex-wrap: wrap; gap: 6px 14px; }
+.acn-van-arq { min-width: 0; font-weight: 700; color: var(--acn-vn-link); overflow-wrap: anywhere; }
+.acn-van-arq > svg { display: inline-block !important; margin-right: 5px; vertical-align: -3px; }
+.acn-van-anexar { position: relative; cursor: pointer; }
+/* escondido só da vista: o teclado chega ao campo */
+.acn-van-anexar > input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
+.acn-van-anexar:focus-within { box-shadow: var(--acn-focus); }
+.acn-van-anexar[aria-disabled=true] { opacity: .6; cursor: default; }
+
+@media (hover: none) and (pointer: coarse) {
+  html body .acn-vn button.acn-van-titulo:not(#acn), .acn-van-det > summary, .acn-vn .acn-agan-ficha { min-height: 40px; box-sizing: border-box; }
+}
+@media (max-width: 639.98px) {
+  html body .acn-vn > .sec-hdr.acn-vag-cab:not(#acn), html body .acn-vn .sec-body.acn-vag-corpo:not(#acn), .acn-van-quadro-corpo { padding-inline: 12px; }
+  .acn-vag-nome { flex: 1 1 0; }
+  .acn-vag-filtros { order: 3; width: 100%; }
+}
