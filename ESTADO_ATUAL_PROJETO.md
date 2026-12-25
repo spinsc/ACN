@@ -135,6 +135,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 4. Alertas de banco / deploy
 
+- **`crm_historico` precisa continuar com UPDATE para quem entrou:** o gatilho `crm_historico_junta_etapa` (Comercial, Onda 6) faz um `update` nele. Se uma próxima onda de segurança o deixar só para inserir, o texto da mudança de etapa se perde sem erro; nesse caso o gatilho passa a `security definer`.
 - **Comercial, Onda 6 (25/12): `comercial_historico_de_etapa` APLICADA** (gatilho `crm_historico_junta_etapa` em `crm_historico` e `fn_crm_audit_estagio` com o autor certo; ensaio 6 de 6; custo igual antes e depois; nenhuma linha mudada). Desfazer: `supabase/sql/comercial_historico_de_etapa_reverter.sql`.
 - **Banco (25/12, segurança 6a e 6b): três migrações `etapa17_onda6*` APLICADAS** (só políticas e a função `renomear_opl`; nenhum dado nem coluna mexidos; `npm run tipos-banco` sem mudança). Só o Admin apaga onde nenhuma tela apaga, só ele altera o histórico e grava `configuracoes_sistema`. Se uma exclusão ou configuração "não salvar" para quem não é Admin, a causa é esta. Desfazer: os três `_reverter.sql`.
 - **Comercial, Onda 4 (25/12): `oples` ganhou `data_prometida` e `prometida_dias`, que o código publicado lê.** Desfazer: voltar o código primeiro e só então rodar `comercial_data_prometida_reverter.sql` (as colunas ficam).
