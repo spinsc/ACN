@@ -66,7 +66,8 @@ html body .acn-vtel-alto .acn-vtel-focos:not(#acn) { order: 3; flex: 0 1 auto; }
   .acn-tel-rola, .acn-vtel-rola { padding-inline: 12px; }
   .acn-tel-ld { height: calc(100dvh - 240px); min-height: 380px; }
   /* com o contato aberto a barra some, como nas outras telas novas */
-  .acn-vtel-alto[data-aberta] { display: none; }
+  .acn-vtel-alto[data-aberta] > .acn-vn-barra { display: none; }
+  .acn-vtel-alto[data-aberta]:not(:has(> .acn-faixa)) { border-bottom: 0; }
   html body .acn-vtel-alto .acn-vtel-focos:not(#acn) { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; }
   html body .acn-vtel-alto .acn-vtel-focos > button:not(#acn) { flex: 0 0 auto; white-space: nowrap; }
 }
@@ -89,3 +90,4 @@ html body .acn-vn.acn-tel td .acn-link-b:not(#acn), html body .acn-vn.acn-tel .a
 .acn-vn-janela[data-teste^=vtel-] .acn-vn-parte > .form-group { margin-top: 12px; }
 html body .acn-vn.acn-tel .acn-vtel-tabela td.acn-vtel-atrasado:not(#acn) { color: var(--acn-vn-ruim) !important; font-weight: 700; }
 @media (max-width: 639.98px) { .acn-tel-campo[data-aberta] > .acn-vn-barra { display: none; } }
+.acn-tel-dica { margin: 0; font-size: 13px; color: var(--acn-vn-texto); }

@@ -91,7 +91,7 @@ O quadro traz os arquivos principais; a lista inteira de cada tela sai do `arqui
 | 3 | PCP e Configurar OP (BOM) | `PCPTab.tsx`, `ConfigurarOp.tsx`, `OpItens.tsx` | feita (25/12/2026) |
 | 4 | Almoxarifado e Estoque | `AlmoxarifadoTab.tsx`, `Estoque.tsx` | a fazer |
 | 5 | Adaptação (kanban) | `ProducaoTab.tsx`, `ProducaoKanban.tsx` | feita (25/12/2026) |
-| 6 | Telecom (Vendas é kanban) | `TelecomTab.tsx`, `TelecomVisaoGeral.tsx`, `VendasTelecomTab.tsx`, `TelecomCampoTela.tsx` | a fazer |
+| 6 | Telecom (Vendas é kanban) | `TelecomTab.tsx`, `TelecomVisaoGeral.tsx`, `VendasTelecomTab.tsx`, `TelecomCampoTela.tsx` | feita (25/12/2026) |
 | 7 | Serralheria, Chicotes, Laboratório | `SetorDemandaTab.tsx` | a fazer |
 | 8 | Painel TV | `PainelProducaoTV.tsx` | a fazer |
 | 9 | Engenharia: Quadro e Desenvolvimento (kanbans), Análise, Horas/Tarefas, Estruturas | `EngenhariaTab.tsx`, `EngenhariaQuadroTela.tsx`, `DesenvolvimentoPecasTab.tsx`, `DesenvolvimentoQuadroTela.tsx`, `ConfigEstruturaTela.tsx`, `HorasTarefasTab.tsx`, `HorasExtras.tsx` | a fazer |
@@ -205,6 +205,11 @@ O quadro traz os arquivos principais; a lista inteira de cada tela sai do `arqui
 - 25/12 (etapa 5, Adaptação): o cartão que vence hoje é âmbar e só o atrasado ou reprovado é vermelho.
 - 25/12 (etapa 5, SAC veicular): abre em lista e detalhe, com o relato do cliente ao lado; a OS com revisão pendente fica no grupo Aguardando o SAC, com os mesmos botões.
 - 25/12 (etapa 5, Telecom): a Instalação já está no visual novo, dentro da tela do Telecom, que é a etapa 6.
+- 25/12 (etapa 6, Telecom): Visão geral e Campo abrem em Lista, com a Tabela no botão; as análises e demandas continuam embaixo da Visão geral, como o usuário pediu em 09/12.
+- 25/12 (etapa 6, Vendas): continua abrindo no Quadro; a visão Lista passou a ser lista e detalhe e a de antes chama-se Tabela (`#/telecom/vendas/tabela`).
+- 25/12 (etapa 6, Vendas): o lead quente ficou âmbar; o vermelho fica para o que pede ação (contato atrasado, parado, pedido sem OP).
+- 25/12 (etapa 6, Vendas): a ajuda da coluna Pedido fechado dizia que o Comercial abre a OP no CRM, o que deixou de valer em 03/11; agora diz para lançar a OP pelo menu.
+- 25/12 (etapa 6): Separação e envio (etapa 4) e a janela Nova OP (etapa 15) aparecem como são hoje; a Formação de Preços da cotação já fica no visual novo dentro da janela, sem mudar o arquivo dela.
 
 ## 8. Diário
 

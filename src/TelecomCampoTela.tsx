@@ -139,6 +139,7 @@ export default function TelecomCampoTela({ ops }: { ops: OpDoCampo[] }) {
       {ver === 'lista' ? (
         <ListaDetalhe<ItemDoCampo> itens={itens} chave={i => i.id} escolhido={escolhido} onEscolher={setEscolhido} linha={linha} ladoDaLinha={ladoDaLinha} detalhe={detalhe} aviso={semLista} rotulo="lista do campo"
           grupos={[{ id: 'viagem', rotulo: 'Viagens em curso' }, { id: 'sem', rotulo: 'Sem viagem', tom: 'atencao' }]} grupoDe={i => 'viagem' in i ? 'viagem' : 'sem'}
+          ferramentas={opsSemViagem.length + osSemViagem.length ? <p className="acn-tel-dica">Marque em Sem viagem o que vai junto na mesma saída e clique em Criar viagem.</p> : undefined}
           semEscolha={opsSemViagem.length + osSemViagem.length ? explica : 'Escolha uma viagem para ver o que ela leva.'} />
       ) : (
         <div className="acn-tel-rola">

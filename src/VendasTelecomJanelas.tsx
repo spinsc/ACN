@@ -18,9 +18,14 @@ import {
 } from './VendasTelecom';
 import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.crm';
 import { useCancelamentoDoCard } from './CancelamentoVendaTela';
-import type { CardCrm } from './CrmTipos';
+import type { CardCrm, EstagioCrm } from './CrmTipos';
+
+/** a etapa do funil, só com o que a aba lê */
+export type EstagioDaVenda = Pick<EstagioCrm, 'id' | 'nome' | 'tipo' | 'ordem'>;
+type LinhaDoHistorico = Database['public']['Tables']['crm_historico']['Row'];
+type ItemDoCadastro = { id: string; codigo: string | null; nome: string; unidade: string | null };
 
 /** a função `umaVez` do cartão: uma ação por vez em cada botão que grava */
 export type UmaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => (...args: A) => Promise<R | undefined>;
@@ -29,7 +34,7 @@ const agoraISO = () => new Date().toISOString();
 
 /** O andamento do contato: a mesma tabela de histórico do CRM. `versao` relê (o detalhe acompanha o que a janela gravou). */
 export function useHistoricoDoContato(card: CardCrm | null, versao?: unknown) {
-  const [historico, setHistorico] = useState<Livre[]>([]);
+  const [historico, setHistorico] = useState<LinhaDoHistorico[]>([]);
   const [erroHistorico, setErroHistorico] = useState('');
   const lerHistorico = useCallback(async () => {
     if (!card) return;
@@ -41,7 +46,7 @@ export function useHistoricoDoContato(card: CardCrm | null, versao?: unknown) {
   return { historico, erroHistorico, lerHistorico };
 }
 
-export function AndamentoDoContato({ historico, erroHistorico }: { historico: Livre[]; erroHistorico: string }) {
+export function AndamentoDoContato({ historico, erroHistorico }: { historico: LinhaDoHistorico[]; erroHistorico: string }) {
   return (
     <>
       {erroHistorico && <Faixa tom="erro">Não consegui ler o andamento ({erroHistorico}).</Faixa>}
@@ -59,8 +64,8 @@ export function AndamentoDoContato({ historico, erroHistorico }: { historico: Li
 }
 
 /** Campo de descrição do item com busca no Cadastro de itens (pedido do usuário em 04/11/2026): digitar livre continua valendo; ao digitar 2 letras ou mais aparecem os itens do cadastro (código ou nome, sem acento) e escolher um preenche a descrição com o nome dele. Só texto: o card guarda o mesmo texto de sempre. */
-function BuscaItemDoCadastro({ valor, rotulo, onTexto, onEscolher, onEnter }: { valor: string; rotulo: string; onTexto: (v: string) => void; onEscolher: (item: Livre) => void; onEnter: () => void }) {
-  const [sugestoes, setSugestoes] = useState<Livre[]>([]);
+function BuscaItemDoCadastro({ valor, rotulo, onTexto, onEscolher, onEnter }: { valor: string; rotulo: string; onTexto: (v: string) => void; onEscolher: (item: ItemDoCadastro) => void; onEnter: () => void }) {
+  const [sugestoes, setSugestoes] = useState<ItemDoCadastro[]>([]);
   const [aberto, setAberto] = useState(false);
   const [falhou, setFalhou] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -131,11 +136,12 @@ function ItensDoCliente({ valor, onChange }: { valor: string; onChange: (texto: 
 }
 
 // ── Contato novo ou aberto: dados do cliente, próximo contato e o andamento (a mesma tabela de histórico do CRM) ──
-export function JanelaDoContato({ card, encerrado, currentUser, umaVez, estagioLeadId, onFechar, onGravado }: { card: CardCrm | null; encerrado: boolean; currentUser: UsuarioLogado; umaVez: UmaVez; estagioLeadId?: string; onFechar: () => void; onGravado: () => unknown }) {
+export function JanelaDoContato({ card, encerrado, currentUser, umaVez, estagioLeadId, onFechar, onGravado }: { card: CardCrm | null; encerrado: boolean; currentUser: UsuarioLogado; umaVez: UmaVez; estagioLeadId?: string; /** `anotou`: gravou anotação nesta abertura, então a lista precisa reler */ onFechar: (anotou: boolean) => void; onGravado: () => unknown }) {
   const [form, setForm] = useState(card ? formDoCard(card) : { ...FORM_VAZIO });
   const [salvando, setSalvando] = useState(false);
   const { historico, erroHistorico, lerHistorico } = useHistoricoDoContato(card);
   const [nota, setNota] = useState('');
+  const [anotou, setAnotou] = useState(false);
   const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }));
 
   const gravar = umaVez('gravar-contato', async () => {
@@ -171,13 +177,13 @@ export function JanelaDoContato({ card, encerrado, currentUser, umaVez, estagioL
     });
     // a anotação conta como movimento do contato: ele deixa de aparecer como parado
     await supabase.from('crm_oportunidades').update({ atualizado_em: agoraISO() }).eq('id', card.id);
-    setNota(''); await lerHistorico();
+    setNota(''); setAnotou(true); await lerHistorico();
   });
 
   return (
-    <JanelaVn titulo={card ? card.orgao || 'Contato' : 'Novo contato'} sub={card?.titulo} nome={card ? 'Contato' : 'Novo contato'} teste="vtel-janela" tamanho={card ? 'grande' : 'media'} onFechar={() => { if (!salvando) onFechar(); }}
+    <JanelaVn titulo={card ? card.orgao || 'Contato' : 'Novo contato'} sub={card?.titulo} nome={card ? 'Contato' : 'Novo contato'} teste="vtel-janela" tamanho={card ? 'grande' : 'media'} onFechar={() => { if (!salvando) onFechar(anotou); }}
       rodape={<>
-        <Botao onClick={onFechar} disabled={salvando}>Fechar</Botao>
+        <Botao onClick={() => onFechar(anotou)} disabled={salvando}>Fechar</Botao>
         <Botao data-acn-salvar variante="primario" icone={mdiCheck} onClick={gravar} disabled={salvando}>{salvando ? 'Gravando…' : card ? 'Gravar' : 'Lançar contato'}</Botao>
       </>}
       lado={card ? (
@@ -307,7 +313,7 @@ export function JanelaDaCotacao({ card, currentUser, onFechar }: { card: CardCrm
 }
 
 // ── Pedido fechado: o card vai a "Empenhado" com a empresa que fatura (como a janela "Qual empresa venceu?" do CRM) e a OP é lançada em seguida ──
-export function JanelaPedidoFechado({ card, estagioGanho, currentUser, umaVez, onFechar, onGravado }: { card: CardCrm; estagioGanho?: Livre; currentUser: UsuarioLogado; umaVez: UmaVez; onFechar: () => void; onGravado: (c: CardCrm) => unknown }) {
+export function JanelaPedidoFechado({ card, estagioGanho, currentUser, umaVez, onFechar, onGravado }: { card: CardCrm; estagioGanho?: EstagioDaVenda; currentUser: UsuarioLogado; umaVez: UmaVez; onFechar: () => void; onGravado: (c: CardCrm) => unknown }) {
   const [empresa, setEmpresa] = useState(/detech/i.test(card.faturamento_empresa || '') ? 'DETECH' : 'ACN');
   const [salvando, setSalvando] = useState(false);
   const confirmar = umaVez('pedido-fechado', async () => {
@@ -342,7 +348,7 @@ export function JanelaPedidoFechado({ card, estagioGanho, currentUser, umaVez, o
 }
 
 // ── Perda ou desistência: o motivo é obrigatório e vai para o histórico do card ──
-export function JanelaDeEncerramento({ card, tipo, estagio, currentUser, umaVez, onFechar, onGravado }: { card: CardCrm; tipo: 'perda' | 'desistencia'; estagio?: Livre; currentUser: UsuarioLogado; umaVez: UmaVez; onFechar: () => unknown; onGravado: () => unknown }) {
+export function JanelaDeEncerramento({ card, tipo, estagio, currentUser, umaVez, onFechar, onGravado }: { card: CardCrm; tipo: 'perda' | 'desistencia'; estagio?: EstagioDaVenda; currentUser: UsuarioLogado; umaVez: UmaVez; onFechar: () => unknown; onGravado: () => unknown }) {
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);
   const perda = tipo === 'perda';

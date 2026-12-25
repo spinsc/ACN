@@ -2,10 +2,23 @@
 
 ## Vendas e Análises e demandas
 
-A **Vendas** ficou quase como era, e as **análises e demandas**, que eram uma aba, passaram para a **Visão geral** (logo abaixo da lista de OPs), com o mesmo painel de sempre:
+As **análises e demandas**, que eram uma aba, passaram para a **Visão geral** (logo abaixo da lista de OPs), com o mesmo painel de sempre:
 
 - **Vendas** é o comercial enxuto do operador de vendas do setor privado: contato, proposta, pedido fechado (com a OP lançada pela janela Nova OP) e acompanhamento, tudo nos mesmos cards do CRM.
 - **Análises e demandas** (na Visão geral) traz as demandas dos outros setores para o Telecom e as análises técnicas.
+
+### As quatro formas de ver as Vendas
+
+![O quadro das Vendas do Telecom, com os contatos por etapa](img/10-vendas-quadro.jpg)
+
+- **Quadro:** uma coluna por etapa (Lead, Proposta enviada, Pedido fechado, Faturado e Perdido). O clique no cartão abre o contato; o menu de três pontos tem todas as ações.
+- **Lista:** os contatos separados por etapa e, ao lado, o escolhido: o próximo passo em destaque (**Enviar proposta**, **Pedido fechado**, **Lançar OP** ou **Reativar contato**), os dados, o que o cliente precisa e o andamento. Para mudar os dados ou anotar a conversa, clique em **Abrir e anotar**.
+- **Tabela:** todas as colunas.
+- **Perdas:** o que se perdeu ou desistiu no período e os motivos.
+
+![O contato aberto ao lado da lista](img/11-vendas-lista.jpg)
+
+Os botões **Retornos de hoje**, **Contato atrasado** e **Parados há 7+ dias** filtram as três primeiras. **Vermelho** é o que pede ação: contato atrasado, parado ou pedido fechado **Sem OP**.
 
 > **Atenção:** se o contato tem OP andando e você registra a **perda** ou a **desistência**, a janela mostra as OPs e pede o motivo. A OP fica pausada e o cancelamento vai ao gerente, que confirma ou não. Se o cliente voltar e você reativar o contato, o pedido sai sozinho.
 

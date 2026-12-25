@@ -51,7 +51,10 @@ export default function TelecomVisaoGeral({ ops, erro, carregando, aoIrParaAba, 
     return aba ? <Botao pequeno={!principal} variante={principal ? 'primario' : 'secundario'} onClick={() => aoIrParaAba(aba)}>{aba === 'separacao' ? 'Ir para a separação' : 'Ir para a instalação'}</Botao> : null;
   };
 
-  const detalhe = ({ o, etapa }: Linha) => {
+  const detalhe = (linha: Linha) => {
+    // com um cartão filtrando, a OP aberta pode ter mudado de etapa: vale a última leitura
+    const etapaAgora = ETAPAS_DO_TELECOM.find(e => grupos.porEtapa[e.id].some(x => x.id === linha.o.id));
+    const { o, etapa } = etapaAgora ? { o: grupos.porEtapa[etapaAgora.id].find(x => x.id === linha.o.id)!, etapa: etapaAgora } : linha;
     const vendidos = (Array.isArray(o.itens_vendidos) ? o.itens_vendidos : []) as Vendido[];
     const dias = diasAteAEntrega(o.data_prevista_entrega, hoje);
     return (
@@ -68,7 +71,7 @@ export default function TelecomVisaoGeral({ ops, erro, carregando, aoIrParaAba, 
         ]} />
         <p className="acn-tel-ajuda">{etapa.ajuda}{!abaDaEtapa(etapa.id) && ' O Telecom só acompanha.'}</p>
         <ParteVn titulo="Itens vendidos">
-          {vendidos.length ? vendidos.map((v, i) => <LinhaVn key={i} nome={v.nome || '—'}>{v.quantidade || 1}{v.setor ? ` · separa: ${v.setor}` : ''}</LinhaVn>) : <p className="acn-tel-ajuda">Nenhum item lançado na OP.</p>}
+          {vendidos.length ? vendidos.map((v, i) => <LinhaVn key={i} nome={v.nome || '—'}>{v.quantidade ?? '—'}{v.setor ? ` · separa: ${v.setor}` : ''}</LinhaVn>) : <p className="acn-tel-ajuda">Nenhum item lançado na OP.</p>}
         </ParteVn>
       </div>
     );

@@ -1,6 +1,6 @@
 // Fotos das telas do Telecom para o manual (03/12/2026). Dados INVENTADOS (OPs, clientes, viagens e OS que não existem), toda gravação bloqueada: nada chega ao banco.
 //   NODE_PATH=<node_modules do puppeteer-core> BASE=http://localhost:5199/ACN/ node MANUAIS/telecom/fotos.cjs [parte]
-//   partes: visao, separacao, instalacao, campo, nova-os, avulsa (sem argumento, todas). O servidor de desenvolvimento tem de ser o DESTA pasta.
+//   partes: visao, vendas, separacao, instalacao, campo, nova-os, avulsa (sem argumento, todas). O servidor de desenvolvimento tem de ser o DESTA pasta.
 // O que não é inventado aqui vem do banco só em leitura, com a conta de teste (ver ferramentas/teste_enderecos/lib_enderecos.cjs); os contadores do topo e os botões flutuantes são escondidos
 // para nenhum número real entrar na foto. Saída: public/manuais/telecom/img (o manual cita as fotos por "img/NN-nome.jpg").
 const fs = require('fs');
@@ -57,7 +57,9 @@ const EXTERNAS = [
   op({ opl: 'A961.2612', cliente_nome: 'Defesa Civil de Exemplo/SC', modelo: 'Hilux', fluxo_entrega: 'adaptacao_externa', status_geral: 'Aguardando Inicio Producao', status_almox: 'Kit OK' }),
 ];
 
-const simular = (opsParaLer) => (url) => {
+const VENDAS = require('../../ferramentas/visual_novo/telecom_dados_inventados.cjs').simular;   // contatos inventados do teste do Telecom
+const simular = (opsParaLer) => (url, r) => {
+  if (/\/(crm_[a-z_]+|cotacoes_precos)\?/.test(url) || /crm_oportunidade_id=in/.test(url)) return VENDAS(url, r);
   if (/\/rest\/v1\/oples\?/.test(url) && /status_geral=in\./.test(url) && !/count/.test(url)) {
     // o banco de verdade já devolve só os status pedidos: a simulação faz o mesmo, senão a fila de cada tela mostraria OP que não é dela
     const pedidos = ((/status_geral=in\.\(([^)]*)\)/.exec(url) || [])[1] || '').split(',').map(x => x.replace(/^"|"$/g, '').trim());
@@ -102,11 +104,17 @@ async function foto(page, nome, { recorte } = {}) {
 }
 async function ir(page, hash, esperaMs = 7000) { await page.goto(L.BASE + hash, { waitUntil: 'domcontentloaded' }); await L.esperarSistema(page); await L.espera(esperaMs); }
 
+const escolher = async (page, nome) => { await page.evaluate(n => [...document.querySelectorAll('.acn-vn-item-abrir')].find(b => b.innerText.includes(n))?.click(), nome); await L.espera(800); };
+
 (async () => {
   const todas = [...OPS, MISTA, ...EXTERNAS];
   const { browser, page, gravacoes } = await L.abrir({ largura: 1280, altura: 820, simular: simular(todas), escritaSimulada: () => ({ body: [] }) });
   try {
-    if (quer('visao')) { await ir(page, '#/telecom'); await foto(page, '01-visao-geral.jpg'); }
+    if (quer('visao')) { await ir(page, '#/telecom'); await escolher(page, 'A903.2612'); await foto(page, '01-visao-geral.jpg'); }
+    if (quer('vendas')) {
+      await ir(page, '#/telecom/vendas'); await foto(page, '10-vendas-quadro.jpg');
+      await ir(page, '#/telecom/vendas/lista'); await escolher(page, 'Condomínio Atrasado'); await foto(page, '11-vendas-lista.jpg');
+    }
     if (quer('separacao')) { await ir(page, '#/telecom/separacao'); await foto(page, '02-separacao-e-envio.jpg'); }
     if (quer('instalacao')) {
       await ir(page, '#/telecom/instalacao');
@@ -121,7 +129,7 @@ async function ir(page, hash, esperaMs = 7000) { await page.goto(L.BASE + hash, 
       await ir(page, '#/telecom/campo');
       await page.evaluate(() => { for (const n of ['OS-9003', 'A960.2612']) { const c = document.querySelector('input[type=checkbox][aria-label*="' + n + '"]'); c && c.click(); } });
       await L.espera(600);
-      await foto(page, '06-campo.jpg');
+      await escolher(page, 'Instalação de rádios'); await foto(page, '06-campo.jpg');
       await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /Criar viagem com/.test(x.innerText)); b && b.click(); });
       await L.espera(5000);
       await foto(page, '07-nova-viagem-do-campo.jpg', { recorte: RECORTE_DA_JANELA });

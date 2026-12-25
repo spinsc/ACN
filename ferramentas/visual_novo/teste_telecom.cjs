@@ -127,6 +127,15 @@ async function gravar() {
     await item(p, await card('Hotel Proposta'), 'Pedido fechado'); await foto(p, 'fechar'); await clicar(p, J('Pedido fechado') + '.acn-chips button', 'Detech'); await clicar(p, J('Pedido fechado') + 'button', 'Fechar pedido', 3500); const fec = gravou(t, 'PATCH', /crm_oportunidades/)[5]; confere('pedido fechado grava a empresa e a etapa', fec?.corpo.empresa_vencedora === 'DETECH' && fec.corpo.estagio_id === est('ganho'), fec); await foto(p, 'nova-op'); confere('e abre a Nova OP já preenchida', /Hotel Proposta/.test(await p.evaluate(() => [...document.querySelectorAll('.acn-nop-ov input')].map(i => i.value).join('|') + document.querySelector('.acn-nop-ov')?.innerText)) && /1901/.test(await p.evaluate(() => [...document.querySelectorAll('.acn-nop-ov input')].map(i => i.value).join('|')))); confere('a Nova OP está fora da moldura nova', await p.evaluate(() => { const m = document.querySelector('.acn-nop-ov'); return !!m && !m.closest('.acn-vn'); })); semErro(t);
   } finally { await t.browser.close(); }
 }
+async function filtrado() {   // o contato aberto na Lista que sai do filtro: o detalhe tem de acompanhar a última leitura
+  const c = JSON.parse(JSON.stringify(CARDS)), alvo = c.find(x => x.orgao === 'Condomínio Atrasado'); let hist = [];
+  const t = await abrirEm('/telecom/vendas/lista', { simular: (u, r) => (/\/crm_oportunidades\?/.test(u) && /setor_venda=eq\.telecom/.test(u) ? { body: c } : /\/crm_historico\?/.test(u) ? { body: hist } : dados.simular(u, r)), escritaSimulada: (u, m, corpo, cab) => { const b = JSON.parse(corpo || 'null'); if (m === 'PATCH' && /crm_oportunidades/.test(u) && u.includes(alvo.id)) Object.assign(alvo, b); if (m === 'POST' && /crm_historico/.test(u)) hist = [{ id: 'h' + hist.length, criado_em: new Date().toISOString(), ...[].concat(b)[0] }, ...hist]; return ESCRITA(u, m, corpo, cab); } }), { p } = t;
+  try {
+    await clicar(p, '.acn-vtel-focos button', 'Contato atrasado (1)'); await clicar(p, ITEM, 'Condomínio Atrasado', 700); await clicar(p, DET + 'button', 'Enviar proposta'); await p.type('#vt-pv', '1977'); await por(p, '#vt-env-dia', dados.dia(8)); await espera(200); await clicar(p, J('Enviar proposta') + 'button', 'Confirmar envio', 2200);
+    const d = await texto(p, DET.trim()); confere('saiu do filtro: o detalhe mostra a etapa e a data novas', !(await textos(p, ITEM)).length && /Proposta enviada/.test(d) && /PV 1977/.test(d) && !/Contato atrasado:/.test(d) && (await textos(p, DET + '.acn-vn-acoes .acn-b'))[0] === 'Pedido fechado', d); await clicar(p, DET + 'button', 'Abrir e anotar'); confere('e a janela abre com a data nova, não com a antiga', await p.$eval('#vt-prox', e => e.value) === dados.dia(8), await p.$eval('#vt-prox', e => e.value));
+    await por(p, J('Contato') + 'textarea', 'liguei hoje'); await espera(200); await clicar(p, J('Contato') + 'button', 'Salvar anotação', 1200); await clicar(p, J('Contato') + '.acn-modal-rodape button', 'Fechar', 1800); confere('a anotação aparece no detalhe ao fechar', /liguei hoje/.test(await texto(p, DET.trim())), await texto(p, DET.trim())); semErro(t);
+  } finally { await t.browser.close(); }
+}
 async function lancar() {
   const { USUARIO_ADMIN } = require('../teste_enderecos/lib_enderecos.cjs');
   const t = await abrirEm('/telecom/vendas', { usuario: { ...USUARIO_ADMIN, abas_permitidas: [...(USUARIO_ADMIN.abas_permitidas || []), 'crm'] } }), { p } = t;
@@ -171,7 +180,7 @@ const layout = Object.fromEntries(Object.entries(TAMANHOS).map(([nome, o]) => ['
 }]));
 
 (async () => {
-  const partes = { visao, campo, campo2, quadro, lista, gravar, lancar, falha, abas, operador, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
+  const partes = { visao, campo, campo2, quadro, lista, gravar, filtrado, lancar, falha, abas, operador, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
   const trabalhar = async () => { for (let x; (x = fila.shift());) try { await x[1](); } catch (e) { erros.push(`${x[0]} parou: ${String(e && e.stack || e).slice(0, 500)}`); } };
   await Promise.all(Array.from({ length: 5 }, trabalhar));
   for (const e of erros) console.log('FALHA ' + e);

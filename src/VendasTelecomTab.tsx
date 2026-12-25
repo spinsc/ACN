@@ -30,13 +30,13 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import { retirarPedidos } from './CancelamentoVendaDados';
 import type { CardCrm } from './CrmTipos';
-import { AndamentoDoContato, JanelaDaCotacao, JanelaDeEncerramento, JanelaDoContato, JanelaEnvioDaProposta, JanelaPedidoFechado, useHistoricoDoContato } from './VendasTelecomJanelas';
+import { AndamentoDoContato, JanelaDaCotacao, JanelaDeEncerramento, JanelaDoContato, JanelaEnvioDaProposta, JanelaPedidoFechado, useHistoricoDoContato, type EstagioDaVenda } from './VendasTelecomJanelas';
 
 const reais = (v: unknown) => v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const agoraISO = () => new Date().toISOString();
 
 export default function VendasTelecomTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [estagios, setEstagios] = useState<Livre[]>([]);
+  const [estagios, setEstagios] = useState<EstagioDaVenda[]>([]);
   const [cards, setCards] = useState<CardCrm[]>([]);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
@@ -109,7 +109,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
   const estagioDoTipo = (tipo: string) => estagios.find(e => e.tipo === tipo);
   const buscados = useMemo(() => cards.filter(c => combinaBusca([c.titulo, c.orgao, c.nome_contato, c.objeto_principal, c.numero_pv], busca)), [cards, busca]);
   const visiveis = useMemo(() => buscados.filter(c => passaNoFoco(foco, c, hoje, tipoDe(c))), [buscados, foco, hoje, estagios]);
-  const doTipoColuna = (col: Livre) => visiveis.filter(c => col.tipos.includes(String(tipoDe(c) || '')) || (col.id === 'lead' && !estagioPorId.has(c.estagio_id!)));
+  const doTipoColuna = (col: ColunaVendas) => visiveis.filter(c => col.tipos.includes(String(tipoDe(c) || '')) || (col.id === 'lead' && !estagioPorId.has(c.estagio_id!)));
   const emAndamento = cards.filter(c => ['estimativa', 'lead', 'enviado', 'aguardando_empenho'].includes(String(tipoDe(c) || ''))).length;
   const atrasados = cards.filter(c => contatoAtrasado(c, hoje, tipoDe(c))).length;
   const contagemDoFoco = (id: string) => cards.filter(c => passaNoFoco(id, c, hoje, tipoDe(c))).length;
@@ -203,7 +203,9 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
   };
   const seloDaEtapa = (c: CardCrm) => { const tipo = tipoDe(c), col = colunaDoTipo(tipo); return <Selo familia={col.familia} ponto={false}>{String(tipo) === 'desistencia' ? 'Desistiu' : col.rotulo}</Selo>; };
 
-  const detalhe = (c: CardCrm) => {
+  const detalhe = (escolhidoNaLista: CardCrm) => {
+    // o filtro ou a busca podem esconder o contato aberto: vale sempre a última leitura dele, nunca a cópia de quando ele estava na lista
+    const c = cards.find(x => x.id === escolhidoNaLista.id) ?? escolhidoNaLista;
     const passo = proximoPasso(c), tipo = tipoDe(c), atrasado = contatoAtrasado(c, hoje, tipo);
     return (
       <div data-teste="vtel-detalhe">
@@ -293,7 +295,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
       {janela && (
         <JanelaDoContato card={janela.card} encerrado={janela.card ? ehEncerrado(tipoDe(janela.card)) : false} currentUser={currentUser} umaVez={umaVez}
           estagioLeadId={estagioDoTipo('lead')?.id}
-          onFechar={() => setJanela(null)} onGravado={async () => { setJanela(null); await carregar(true); }} />
+          onFechar={anotou => { setJanela(null); if (anotou) void carregar(true); }} onGravado={async () => { setJanela(null); await carregar(true); }} />
       )}
       {enviar && (
         <JanelaEnvioDaProposta card={enviar} currentUser={currentUser} umaVez={umaVez} estagioEnviadoId={estagioDoTipo('enviado')?.id} nomeEtapa={estagioDoTipo('enviado')?.nome}
@@ -311,7 +313,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
       {novaOp && createPortal(
         <NovaOpOsModal isOpen currentUser={currentUser} crmCard={novaOp} padroes={PADROES_DA_OP_TELECOM}
           onClose={() => { setNovaOp(null); carregar(true); }}
-          onSaved={(r) => { carregar(true); mostrarAviso(`OP ${r?.opl ? r.opl + ' ' : ''}lançada. Ela segue para o PCP e, em envio de material, cai na Separação e envio do Telecom.`, 'ok'); }} />, document.body)}
+          onSaved={(r) => { carregar(true); mostrarAviso(`OP ${r?.opl ? r.opl + ' ' : ''}lançada. Sem veículo e em envio de material, ela já está na Separação e envio; nos outros casos segue para o PCP.`, 'ok'); }} />, document.body)}
       {encerrar && (
         <JanelaDeEncerramento {...encerrar} currentUser={currentUser} umaVez={umaVez} estagio={estagioDoTipo(encerrar.tipo === 'perda' ? 'perdido' : 'desistencia')}
           onFechar={() => setEncerrar(null)} onGravado={async () => { setEncerrar(null); await carregar(true); }} />
