@@ -21,6 +21,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { decidirEndereco, enderecoEhDaTela, montarEndereco, montarEnderecoDoRegistroDaTela, registroDoRecado, type ContextoDoEndereco, type Decisao, type TipoDeRegistroDaTela } from './Rotas';
 import { aoMudarEndereco, enderecoAtual, irParaEndereco } from './EnderecoDoNavegador';
 import { guardarDicaDeAbertura } from './RegistroNoEndereco';
+import { detalheTemAlteracao, podeSairDoDetalhe } from './JanelaFecharFora';
 
 /** Por que nenhuma tela está aberta: o sistema ainda confere o acesso da pessoa, ou ela não tem a tela do link. */
 export type Bloqueio = { tipo: 'conferindo' | 'semAcesso'; tela: string };
@@ -50,6 +51,17 @@ function bloqueioDaDecisao(d: Decisao): Bloqueio | null {
   return d.tipo === 'conferindo' || d.tipo === 'semAcesso' ? { tipo: d.tipo, tela: d.tela } : null;
 }
 
+/** Visual novo, R15 (24/12/2026): com algo digitado e não salvo no detalhe ao lado da lista, sair pergunta antes. Devolve `false` quando ficou perguntando:
+ *  quem chamou não continua, e `seguir` faz a navegação se a pessoa quiser sair. Sem nada por salvar, devolve `true` na hora (o caminho de sempre). */
+function sairSemPerguntar(seguir: () => void): boolean {
+  if (!detalheTemAlteracao()) return true;
+  void podeSairDoDetalhe().then(pode => {
+    if (pode) seguir();
+    else (window as unknown as { __acnDeepLink?: unknown }).__acnDeepLink = null;   // ficou na tela: o recado de uso único não pode abrir nada depois
+  });
+  return false;
+}
+
 export function useNavegacao(entrada: EntradaDaNavegacao) {
   const [esperaAcabou, setEsperaAcabou] = useState(false);
   useEffect(() => {
@@ -72,6 +84,8 @@ export function useNavegacao(entrada: EntradaDaNavegacao) {
   const [bloqueio, setBloqueio] = useState<Bloqueio | null>(() => bloqueioDaDecisao(inicial.current as Decisao));
   const bloqueioRef = useRef(bloqueio);
   bloqueioRef.current = bloqueio;
+  const telaRef = useRef(tela);
+  telaRef.current = tela;
 
   /** Põe na tela o que a decisão manda (o endereço da barra NÃO ganha passo novo: o passo já foi dado pelo navegador). */
   const aplicar = useCallback((d: Decisao) => {
@@ -121,9 +135,10 @@ export function useNavegacao(entrada: EntradaDaNavegacao) {
   /**
    * Abre uma tela (o menu, o logo e todos os atalhos internos passam por aqui). Confere a permissão: sem ela, avisa e não troca nada
    * (e apaga o recado de uso único `__acnDeepLink`, que ninguém mais vai ler e poderia abrir um registro numa tela montada depois).
-   * Devolve se a tela abriu. `substituir` troca o endereço sem criar passo no histórico.
+   * Devolve se a tela abriu. `substituir` troca o endereço sem criar passo no histórico. `aoAbrir` roda quando a tela abre mesmo, também depois da
+   * pergunta de "não salvo" (enquanto ela está na tela, a função devolve `false`).
    */
-  const irParaTela = useCallback((id: string, opcoes: { substituir?: boolean } = {}): boolean => {
+  const irParaTela = useCallback((id: string, opcoes: { substituir?: boolean; aoAbrir?: () => void } = {}): boolean => {
     const atual = ctxRef.current;
     const recusar = (texto: string) => {
       (window as unknown as { __acnDeepLink?: unknown }).__acnDeepLink = null;
@@ -132,6 +147,8 @@ export function useNavegacao(entrada: EntradaDaNavegacao) {
     };
     if (!atual.ids.includes(id)) return recusar('Não encontrei a tela de destino.');
     if (!atual.podeVer(id)) return recusar(TEXTO_SEM_ACESSO);
+    const ficaOnde = id === telaRef.current && !registroDoRecado((window as unknown as { __acnDeepLink?: unknown }).__acnDeepLink, id);   // clicar na tela em que já se está não tira ninguém do detalhe
+    if (!ficaOnde && !sairSemPerguntar(() => { irParaTela(id, opcoes); })) return false;
     // Fase 3: o recado "abra este registro" (Menção, chat, aviso, vínculo) que é de um registro DESTA tela vira o endereço dele, num passo só; apaga-se o recado para a tela não
     // abrir o registro uma segunda vez (ela lê o endereço, ao montar ou já montada, pelo gancho `useRegistroNoEndereco`)
     const global = window as unknown as { __acnDeepLink?: unknown };
@@ -143,6 +160,7 @@ export function useNavegacao(entrada: EntradaDaNavegacao) {
     // Fase 4: o endereço de agora já é desta tela (a aba aberta, ou a janela de um registro dela): fica como está. Clicar no menu na tela em que se está nunca derrubou a aba nem fechou a janela
     // (a tela não é montada de novo), e o endereço não pode contradizer isso passando a mostrar a tela sem aba.
     else if (!enderecoEhDaTela(enderecoAtual(), id)) irParaEndereco(montarEndereco(id), { substituir: !!opcoes.substituir });
+    opcoes.aoAbrir?.();
     return true;
   }, []);
 
@@ -160,6 +178,7 @@ export function useNavegacao(entrada: EntradaDaNavegacao) {
     };
     if (!atual.ids.includes(tela)) return recusar('Não encontrei a tela de destino.');
     if (!atual.podeVer(tela)) return recusar(TEXTO_SEM_ACESSO);
+    if (!sairSemPerguntar(() => { irParaRegistro(tela, tipo, chave, opcoes); })) return false;
     if (opcoes.dica) guardarDicaDeAbertura(tela, tipo, chave, opcoes.dica);
     setTela(tela); setBloqueio(null);
     irParaEndereco(montarEnderecoDoRegistroDaTela(tela, tipo, chave), { substituir: !!opcoes.substituir });

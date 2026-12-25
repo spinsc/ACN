@@ -19,7 +19,7 @@ export function telaSobDemanda(importar: () => Promise<Livre>, pegar?: (modulo: 
 
 /** Enquanto o arquivo da tela vem, uma linha discreta (o menu e o cabeçalho já estão na tela). */
 export function CarregandoTela() {
-  return <div className="acn-carregando-tela" role="status" aria-live="polite">Carregando a tela…</div>;
+  return <div className="acn-vn acn-carregando-tela" role="status" aria-live="polite">Carregando a tela…</div>;
 }
 
 type Estado = { falhou: boolean };
@@ -37,9 +37,9 @@ export class LimiteDeTela extends React.Component<{ reiniciarEm?: unknown; child
   render() {
     if (!this.state.falhou) return this.props.children;
     return (
-      <Faixa tom="erro" acao={<Botao onClick={() => window.location.reload()}>Atualizar a página</Botao>}>
+      <div className="acn-vn"><Faixa tom="erro" acao={<Botao onClick={() => window.location.reload()}>Atualizar a página</Botao>}>
         Não foi possível abrir esta tela. Isso costuma acontecer quando o sistema foi atualizado com a página aberta, ou quando a conexão caiu. Atualize a página; o que ainda não foi salvo nesta tela será perdido.
-      </Faixa>
+      </Faixa></div>
     );
   }
 }
