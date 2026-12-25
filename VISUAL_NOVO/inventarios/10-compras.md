@@ -44,7 +44,7 @@
 | demandas do Compras: só tabela, INICIAR, OBS, CONCLUIR, PAUSAR, RESUMO | Lista ou Tabela, com busca, e os nomes dos outros setores; o número da OP abre a OP |
 | janelas da conferência das notas e da tolerância | mesmos campos e botões na janela nova; gravando a tolerância, o X não fecha |
 
-**Consultas, gravações e permissões da fatia 3:** as mesmas. `useFiltroNoEndereco` aparece mais vezes por causa da escolha Lista ou Tabela.
+**Consultas, gravações e permissões da fatia 3:** as mesmas. `ehVisaoDaAba(` é novo (0 para 1): só valida Lista ou Tabela no endereço, não é permissão.
 
 Feito sobre `origin/main` dc8929bb. Rascunho de `inventario.cjs`: conferir linha por linha, dizer a função em português e preencher o destino.
 
