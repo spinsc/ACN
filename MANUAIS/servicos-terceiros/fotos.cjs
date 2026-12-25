@@ -23,6 +23,9 @@ const clicarTexto = (page, sel, texto, exato = true) => page.evaluate((s, t, ex)
   if (!els.length) return false; els[0].click(); return true;
 }, sel, texto, exato);
 const aba = (page, nome) => clicarTexto(page, 'button[role=tab]', nome, false);
+// visual novo (25/12/2026): Quadro, Agenda, Lista e Tabela são visões, ao lado dos filtros
+const visao = (page, nome) => clicarTexto(page, '.acn-vn-visao button', nome);
+const abrirItem = (page, trecho) => page.evaluate(t => { const e = [...document.querySelectorAll('.acn-vn-item-abrir')].find(x => x.innerText.includes(t)); if (!e) throw new Error('sem a linha ' + t); e.click(); }, trecho);
 const preencher = (page, sel, valor) => page.$eval(sel, (el, v) => {
   const proto = el instanceof HTMLSelectElement ? HTMLSelectElement.prototype : el instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype;
   Object.getOwnPropertyDescriptor(proto, 'value').set.call(el, v);
@@ -151,7 +154,7 @@ const abrirDossie = async (page) => {
     await page.evaluateOnNewDocument(() => {
       window.__janelas = [];
       // os contadores do topo vêm do banco de verdade: nenhum número real entra numa foto
-      document.addEventListener('DOMContentLoaded', () => { const e = document.createElement('style'); e.textContent = '.acn-notif-contador, .acn-hamburger-aviso { display: none !important; }'; document.head.appendChild(e); });
+      document.addEventListener('DOMContentLoaded', () => { const e = document.createElement('style'); e.textContent = '.acn-notif-contador, .acn-hamburger-aviso, .acn-vn-trilho em, .sidebar-contador { display: none !important; }'; document.head.appendChild(e); });
       window.open = () => { const w = { escritos: [], document: { write: (h) => w.escritos.push(h), open() {}, close() {} }, focus() {}, print() {}, close() {} }; window.__janelas.push(w); return w; };
     });
   };
@@ -180,11 +183,13 @@ const abrirDossie = async (page) => {
       await fotoDaJanela(page, '03-grupo-de-carros');
       await fecharTudo(page);
       // a agenda (semana, por prestador)
-      await aba(page, 'Agenda'); await espera(900);
+      await visao(page, 'Agenda'); await espera(900);
       await salvar(page, '04-agenda-semana');
-      // a lista
-      await aba(page, 'Lista'); await espera(900);
+      // a lista, com um serviço aberto ao lado, e a tabela
+      await visao(page, 'Lista'); await espera(900); await abrirItem(page, b.S.fun.numero); await espera(700);
       await salvar(page, '05-lista');
+      await visao(page, 'Tabela'); await espera(900);
+      await salvar(page, '27-tabela');
     }
   });
 
@@ -196,7 +201,7 @@ const abrirDossie = async (page) => {
     // abre o prestador de Película (3 serviços: pago, pedido, sem valor a pagar...)
     await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-terc-rel button')].find(x => x.textContent.replace(/\s+/g, ' ').trim() === 'Auto Película Sul'); if (b) b.click(); });
     await espera(600);
-    await salvar(page, '07-relatorio-prestador', { el: '.acn-terc-rel .acn-quadro' });
+    await salvar(page, '07-relatorio-prestador', { el: '.acn-terc-rel .acn-vn-cartao' });
   });
 
   // ═════════════ PEDIR ═════════════
@@ -284,7 +289,7 @@ const abrirDossie = async (page) => {
   // ═════════════ ORDENS ═════════════
   if (quer('ordens')) await comTela(janelaAlta, async (page, b) => {
     await abrirTerceiros(page);
-    await aba(page, 'Ordens de pintura'); await page.waitForSelector('.acn-terc-modelo', { timeout: 15000 }); await espera(800);
+    await aba(page, 'Ordens de pintura'); await page.waitForSelector('.acn-vn-item', { timeout: 15000 }); await espera(800);
     await page.setViewport({ width: 1500, height: 880, deviceScaleFactor: 1.25 }); await espera(400);
     await salvar(page, '14-ordens-fila');
     await page.setViewport({ width: 1500, height: 1500, deviceScaleFactor: 1.25 }); await espera(400);
@@ -298,6 +303,7 @@ const abrirDossie = async (page) => {
     await espera(300);
     await fotoDaJanela(page, '15-montar-ordem');
     await fecharTudo(page);
+    await visao(page, 'Tabela'); await espera(500);
     // a ordem montada (aguardando a assinatura)
     await page.evaluate((n) => { const tr = [...document.querySelectorAll('tr[data-ordem]')].find(t => t.querySelector('td strong')?.textContent.trim() === n); if (tr) tr.click(); }, b.OM.numero);
     await espera(900);
@@ -339,7 +345,7 @@ const abrirDossie = async (page) => {
     if (htmlC) await fotografar(htmlC, '19-contrato'); else console.log('SEM folha do contrato');
     await fecharTudo(page);
     // a folha da ordem OT-00001
-    await aba(page, 'Ordens de pintura'); await page.waitForSelector('.acn-terc-modelo', { timeout: 15000 }); await espera(600);
+    await aba(page, 'Ordens de pintura'); await visao(page, 'Tabela'); await page.waitForSelector('tr[data-ordem]', { timeout: 15000 }); await espera(600);
     await page.evaluate((n) => { const tr = [...document.querySelectorAll('tr[data-ordem]')].find(t => t.querySelector('td strong')?.textContent.trim() === n); if (tr) tr.click(); }, b.OM.numero);
     await espera(900);
     await clicarTexto(page, '[role=dialog] button', 'Imprimir a ordem', true); await espera(700);
@@ -353,9 +359,9 @@ const abrirDossie = async (page) => {
     // o modelo como o Admin o encontra (ainda minuta), mas com os dados da ACN já preenchidos; o dado entra ANTES de abrir a tela, porque ela lê o modelo uma vez só
     b.config = { ...b.config, empresas: [{ ...b.config.empresas[0], razao_social: 'ACN Sinal Verde Ltda', cnpj: '00.111.222/0001-33', endereco: 'Rua Exemplo, 100, Distrito Industrial, Cidade Exemplo/SC', telefone: '(48) 3000-0000', email: 'contato@acn.exemplo.br' }, ...b.config.empresas.slice(1)] };
     await abrirTerceiros(page);
-    await aba(page, 'Prestadores'); await espera(900);
+    await aba(page, 'Prestadores'); await espera(900); await abrirItem(page, 'Auto Película Sul'); await espera(600);
     await salvar(page, '21-prestadores');
-    await aba(page, 'Tipos de serviço'); await espera(900);
+    await aba(page, 'Tipos de serviço'); await espera(900); await abrirItem(page, 'Pintura eletrostática'); await espera(600);
     await salvar(page, '22-tipos');
     // a janela fica mais alta só para esta foto, para o texto das cláusulas aparecer junto
     await page.setViewport({ width: 1500, height: 1480, deviceScaleFactor: 1.25 });

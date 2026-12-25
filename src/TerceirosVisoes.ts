@@ -55,8 +55,8 @@ export function itensDaLista(servicos: ServicoDeTerceiro[]): CartaoDoQuadro[] {
 }
 export const servicosDoItem = (c: CartaoDoQuadro): ServicoDeTerceiro[] => (c.tipo === 'grupo' ? c.servicos : [c.servico]);
 export const grupoDoItem = (c: CartaoDoQuadro): string => colunaDoQuadro(servicosDoItem(c)[0]);
-/** As etapas na ordem do Quadro; Pago e Cancelado começam recolhidos (não pedem ação), a não ser que a pessoa tenha filtrado só os cancelados. */
-export const gruposDaLista = (ver?: string): GrupoVn[] => [...COLUNAS_TERCEIROS, COLUNA_CANCELADO].map(c => ({ id: c.id, rotulo: c.rotulo, fechado: c.id === 'pago' || (c.id === 'cancelado' && ver !== 'cancelados') }));
+/** As etapas na ordem do Quadro; Pago e Cancelado começam recolhidos (não pedem ação), a não ser que a pessoa tenha filtrado só os cancelados ou esteja buscando. */
+export const gruposDaLista = (ver?: string, buscando = false): GrupoVn[] => [...COLUNAS_TERCEIROS, COLUNA_CANCELADO].map(c => ({ id: c.id, rotulo: c.rotulo, fechado: !buscando && (c.id === 'pago' || (c.id === 'cancelado' && ver !== 'cancelados')) }));
 
 /** O cartão que a pessoa abriu, na lista de agora. A chave do grupo muda quando o serviço anda: vale a mesma chave e, sem ela, o cartão em que o serviço está agora.
  *  Se um filtro o esconde, segue valendo a última chave mostrada (`mostrada`), para o detalhe aberto não se perder. */

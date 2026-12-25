@@ -43,7 +43,7 @@ describe('a Lista', () => {
   });
   it('Pago e Cancelado começam recolhidos; Cancelado abre no filtro dele', () => {
     const fechados = (ver?: string) => gruposDaLista(ver).filter(g => g.fechado).map(g => g.id);
-    expect(fechados()).toEqual(['pago', 'cancelado']); expect(fechados('cancelados')).toEqual(['pago']);
+    expect(fechados()).toEqual(['pago', 'cancelado']); expect(fechados('cancelados')).toEqual(['pago']); expect(gruposDaLista('', true).some(g => g.fechado)).toBe(false);
   });
   it('o serviço que andou continua escolhido, no cartão em que está agora', () => {
     const [grupo] = itensDaLista(todos), escolha = { chave: grupo.chave, ids: ['1', '2'] };

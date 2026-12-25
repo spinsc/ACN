@@ -143,6 +143,7 @@ export function TiposDeTerceiros({ tipos, prestadores, erro, onMudou, podeEditar
         <BarraVn direita={<>{troca}{podeEditar && <Botao variante="primario" icone={mdiPlus} onClick={() => setModal({})}>Cadastrar tipo</Botao>}</>}>
           <strong className="acn-tcv-nome-da-aba">Tipos de serviço</strong>
         </BarraVn>
+        {visao === 'lista' && ajuda}
       </div>
       {(erro || aviso) && (
         <div className="acn-pcp-faixas acn-tcv-faixas-dentro">
@@ -153,7 +154,7 @@ export function TiposDeTerceiros({ tipos, prestadores, erro, onMudou, podeEditar
       {visao === 'lista' ? (
         <ListaDetalhe<TipoDeServico> itens={tipos} chave={t => t.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de tipos" detalhe={ficha} avisoFora={erro ? null : undefined}
           linha={t => <ItemVn codigo={t.nome} selo={inativo(t)} titulo={`Marca a data: ${rotuloDeQuemMarca(t.quem_marca_data)}`} sub={[rotuloDoOnde(t.onde_padrao), t.usa_ordem_em_lote && 'ordem em lote'].filter(Boolean).join(' · ')} />}
-          aviso={tipos.length ? undefined : <div className="acn-empty">Nenhum tipo de serviço cadastrado.</div>} semEscolha={<>Escolha um tipo de serviço para ver as regras dele.{ajuda}</>} />
+          aviso={tipos.length ? undefined : <div className="acn-empty">Nenhum tipo de serviço cadastrado.</div>} semEscolha="Escolha um tipo de serviço para ver as regras dele." />
       ) : (
         <>
           {ajuda}

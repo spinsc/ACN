@@ -115,7 +115,7 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
             )}
     </div>
   );
-  const nenhuma = ordens.length === 0 ? 'Ainda não há ordem de serviço. Monte a primeira marcando serviços na fila acima.' : 'Nenhuma ordem nesta visão.';
+  const nenhuma = ordens.length === 0 ? 'Ainda não há ordem de serviço. Monte a primeira marcando serviços na fila.' : 'Nenhuma ordem nesta visão.';
   const estaAtrasada = (o: OrdemDeServico) => o.status === 'enviada' && !!o.previsao_retorno && o.previsao_retorno < hoje;
   const itens: ItemDaLista[] = [{ id: FILA, ordem: null }, ...lista.map(o => ({ id: o.id, ordem: o }))];
   const resumo = situacao === 'andamento' && lista.length > 0 && <p className="acn-terc-dica">{lista.length === 1 ? '1 ordem em andamento' : `${lista.length} ordens em andamento`}{n(lista, contagemPorOrdem)}.</p>;
@@ -126,7 +126,7 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
     return (
       <ItemVn codigo={o.numero} titulo={mapaPrestadores.get(o.prestador_id)?.nome || 'Prestador removido'}
         selo={estaAtrasada(o) ? <SeloVn tom="ruim" title={`A previsão de retorno era ${diaCompleto(o.previsao_retorno)}`}>Retorno atrasado</SeloVn> : <Selo familia={familiaDaOrdem(o.status)}>{rotuloDaOrdem(o.status)}</Selo>}
-        sub={[quantos ? `${quantos} serviço${quantos === 1 ? '' : 's'}` : '', `envio ${diaCompleto(o.data_envio_real || o.data_envio_prevista)}`, `retorno ${diaCompleto(o.data_retorno_real || o.previsao_retorno)}`].filter(Boolean).join(' · ')} />
+        sub={[quantos ? `${quantos} serviço${quantos === 1 ? '' : 's'}` : '', `envio ${diaCompleto(o.data_envio_real || o.data_envio_prevista)}${!o.data_envio_real && o.status === 'montada' ? ' (previsto)' : ''}`, `retorno ${diaCompleto(o.data_retorno_real || o.previsao_retorno)}${!o.data_retorno_real && o.previsao_retorno && o.status === 'enviada' ? ' (previsto)' : ''}`].filter(Boolean).join(' · ')} />
     );
   };
 
@@ -148,11 +148,11 @@ export function OrdensDeTerceiros({ ordens, erro, servicos, mapaTipos, mapaPrest
       {visao === 'lista' ? (
         <ListaDetalhe<ItemDaLista> itens={itens} chave={x => x.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista das ordens" linha={linha}
           avisoFora={erro ? null : undefined}
-          aviso={undefined}
+          aviso={<div className="acn-tcv-sem-ordem">{lista.length === 0 ? <p className="acn-terc-dica">{nenhuma}</p> : resumo}</div>}
           detalhe={({ id, ordem }) => (ordem
             ? <ModalDaOrdem {...daOrdem} modo="detalhe" ordemId={id} ordens={ordens} servicos={servicos} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} hoje={hoje} currentUser={currentUser}
                 onClose={() => setEscolhido(null)} aoAbrirServico={aoAbrirServico} aoRecarregar={aoRecarregar} />
-            : <><TituloVn>Serviços esperando uma ordem</TituloVn>{fila}{lista.length === 0 && <p className="acn-terc-dica acn-tcv-sem-ordem">{nenhuma}</p>}{resumo}</>)} />
+            : <><TituloVn>Serviços esperando uma ordem</TituloVn>{fila}</>)} />
       ) : (
         <div className="acn-tcv-pagina">
           <CartaoVn titulo="Serviços esperando uma ordem">

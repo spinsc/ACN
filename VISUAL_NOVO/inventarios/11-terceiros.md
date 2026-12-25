@@ -17,6 +17,10 @@
 | Ordens, Prestadores e Tipos: tabela | Lista com a ficha ao lado ou Tabela, lembrada por aba; nas Ordens a fila "Serviços esperando uma ordem" é o primeiro item da Lista |
 | editar o serviço na própria janela | igual; ao lado da Lista, "Editar dados" abre a janela já na edição |
 | janelas com os botões no fim do texto | X no cabeçalho e botões presos no pé, o principal primeiro |
+| ajuda dos prestadores e dos tipos sempre à vista | igual, embaixo da barra; no celular some enquanto uma ficha está aberta |
+| marcar carros ou serviços e clicar fora pergunta antes | igual nas janelas; no detalhe ao lado da Lista, marcar não conta como mudança |
+| Modelo do contrato: trocar de aba com mudança por salvar perdia o texto calado | pergunta antes; "Salvar" ali guarda sem aprovar |
+| clicar na linha da Lista antiga abria a janela, com o endereço do serviço | igual na Tabela e no Quadro; na Lista nova o serviço abre ao lado, sem endereço, com "Copiar o link" e "Abrir numa janela" |
 | Modelo do contrato aberto pelo link ou com F5 vinha vazio, dizendo que havia mudança por salvar (defeito antigo) | mostra o texto gravado |
 
 **Consultas e gravações:** as mesmas; nenhuma mudou.
@@ -96,7 +100,7 @@ Feito sobre `origin/main` a2fe1764, conferido em 25/12/2026.
 | tipo | função | arquivo:linha | condição em que aparece ou fica ligada | destino novo |
 |---|---|---|---|---|
 | aba ou filtro | Chips {[{ id: '', rotulo: 'Tudo' }, ...CONTADORES_DE_TERCEIROS.filter(c => !c.soValores \|\| verValor).map(c … | TerceirosFiltros.tsx:28 | sempre | TerceirosFiltros.tsx:45 |
-| campo | input "Número, descrição, OP, prestador, quem pediu…" | TerceirosFiltros.tsx:33 | sempre | TerceirosFiltros.tsx:38 |
+| campo | input "Número, descrição, OP, prestador, quem pediu…" | TerceirosFiltros.tsx:33 | sempre | TerceirosFiltros.tsx:33 |
 | campo | select "Filtrar por tipo de serviço" | TerceirosFiltros.tsx:36 | sempre | TerceirosFiltros.tsx:34 |
 | campo | select "Filtrar por prestador" | TerceirosFiltros.tsx:40 | sempre | TerceirosFiltros.tsx:38 |
 | campo | select "Filtrar por quem pediu" | TerceirosFiltros.tsx:44 | sempre | TerceirosFiltros.tsx:52 |
@@ -186,10 +190,10 @@ Feito sobre `origin/main` a2fe1764, conferido em 25/12/2026.
 | aviso ou selo | Aprovado Minuta | TerceirosModeloContrato.tsx:112 | sempre | TerceirosModeloContrato.tsx:114 |
 | campo | textarea "Texto das cláusulas do contrato" | TerceirosModeloContrato.tsx:115 | podeEditar E disabled={ocupado} | TerceirosModeloContrato.tsx:117 |
 | aviso ou selo | <Faixa tom="erro"> | TerceirosModeloContrato.tsx:120 | erro | TerceirosModeloContrato.tsx:122 |
-| botão ou clique | Botao: Imprimir um exemplo [onClick={imprimirExemplo}] | TerceirosModeloContrato.tsx:122 | sempre | TerceirosModeloContrato.tsx:124 |
-| botão ou clique | Botao: Descartar mudanças [onClick={descartar}] | TerceirosModeloContrato.tsx:125 | podeEditar E disabled={!sujo \|\| ocupado} | TerceirosModeloContrato.tsx:127 |
-| botão ou clique | Botao: Gravando… Salvar [onClick={() => salvar(false)}] | TerceirosModeloContrato.tsx:126 | podeEditar E disabled={!sujo \|\| ocupado} | TerceirosModeloContrato.tsx:128 |
-| botão ou clique | Botao: Salvar e aprovar o texto [onClick={() => salvar(true)}] | TerceirosModeloContrato.tsx:127 | podeEditar E disabled={ocupado \|\| (modelo.aprovada && !sujo)} | TerceirosModeloContrato.tsx:129 |
+| botão ou clique | Botao: Imprimir um exemplo [onClick={imprimirExemplo}] | TerceirosModeloContrato.tsx:122 | sempre | TerceirosModeloContrato.tsx:125 |
+| botão ou clique | Botao: Descartar mudanças [onClick={descartar}] | TerceirosModeloContrato.tsx:125 | podeEditar E disabled={!sujo \|\| ocupado} | TerceirosModeloContrato.tsx:128 |
+| botão ou clique | Botao: Gravando… Salvar [onClick={() => salvar(false)}] | TerceirosModeloContrato.tsx:126 | podeEditar E disabled={!sujo \|\| ocupado} | TerceirosModeloContrato.tsx:129 |
+| botão ou clique | Botao: Salvar e aprovar o texto [onClick={() => salvar(true)}] | TerceirosModeloContrato.tsx:127 | podeEditar E disabled={ocupado \|\| (modelo.aprovada && !sujo)} | TerceirosModeloContrato.tsx:130 |
 
 ## src/TerceirosOrdemModal.tsx (40)
 
@@ -214,7 +218,7 @@ Feito sobre `origin/main` a2fe1764, conferido em 25/12/2026.
 | link | (sem texto) | TerceirosOrdemModal.tsx:173 | (ordem.copias \|\| []).length > 0 | TerceirosOrdemModal.tsx:170 |
 | aviso ou selo | <Faixa tom="erro"> | TerceirosOrdemModal.tsx:201 | erro | TerceirosOrdemModal.tsx:198 |
 | campo | input "Marcar todos os serviços" | TerceirosOrdemModal.tsx:205 | podeMexer && montada | TerceirosOrdemModal.tsx:202 |
-| coluna | "Marcar" | TerceirosOrdemModal.tsx:212 | podeMexer && montada | TerceirosOrdemModal.tsx:216 |
+| coluna | "Marcar" | TerceirosOrdemModal.tsx:212 | podeMexer && montada | TerceirosOrdemModal.tsx:209 |
 | coluna | Nº | TerceirosOrdemModal.tsx:212 | sempre | TerceirosOrdemModal.tsx:209 |
 | coluna | Ligação | TerceirosOrdemModal.tsx:212 | sempre | TerceirosOrdemModal.tsx:209 |
 | coluna | Peças | TerceirosOrdemModal.tsx:212 | sempre | TerceirosOrdemModal.tsx:209 |
@@ -311,7 +315,7 @@ Feito sobre `origin/main` a2fe1764, conferido em 25/12/2026.
 | aviso ou selo | Nenhum tipo de serviço está marcado para a ordem em lote. O Admin marca o tipo (por exemplo, "Pintura eletros… | TerceirosOrdensTela.tsx:75 | !algumTipoComOrdem | TerceirosOrdensTela.tsx:74 |
 | campo | input "Marcar todos os serviços" | TerceirosOrdensTela.tsx:85 | NÃO (!algumTipoComOrdem) E NÃO (candidatos.length === 0) E podeMexer | TerceirosOrdensTela.tsx:84 |
 | botão ou clique | Botao: Montar ordem ` com ${escolhidos.length}` [onClick={() => aoMontar(escolhidos)}] | TerceirosOrdensTela.tsx:89 | NÃO (!algumTipoComOrdem) E NÃO (candidatos.length === 0) E podeMexer E disabled={escolhidos.length === 0} | TerceirosOrdensTela.tsx:88 |
-| coluna | "Marcar" | TerceirosOrdensTela.tsx:96 | NÃO (!algumTipoComOrdem) E NÃO (candidatos.length === 0) E podeMexer | TerceirosOrdensTela.tsx:101 |
+| coluna | "Marcar" | TerceirosOrdensTela.tsx:96 | NÃO (!algumTipoComOrdem) E NÃO (candidatos.length === 0) E podeMexer | TerceirosOrdensTela.tsx:95 |
 | coluna | Nº | TerceirosOrdensTela.tsx:96 | NÃO (!algumTipoComOrdem) E NÃO (candidatos.length === 0) | TerceirosOrdensTela.tsx:95 |
 | coluna | Ligação | TerceirosOrdensTela.tsx:96 | NÃO (!algumTipoComOrdem) E NÃO (candidatos.length === 0) | TerceirosOrdensTela.tsx:95 |
 | coluna | Peças | TerceirosOrdensTela.tsx:96 | NÃO (!algumTipoComOrdem) E NÃO (candidatos.length === 0) | TerceirosOrdensTela.tsx:95 |
@@ -367,7 +371,7 @@ Feito sobre `origin/main` a2fe1764, conferido em 25/12/2026.
 | campo | input "Combinado com o prestador…" | TerceirosPagamentoTela.tsx:144 | sempre | TerceirosPagamentoTela.tsx:144 |
 | aviso ou selo | <Faixa tom="erro"> | TerceirosPagamentoTela.tsx:146 | erro | TerceirosPagamentoTela.tsx:146 |
 | botão ou clique | Botao: Cancelar [onClick={onClose}] | TerceirosPagamentoTela.tsx:149 | sempre | TerceirosPagamentoTela.tsx:70 |
-| botão ou clique | Botao: Pedindo… Pedir ao Financeiro [onClick={gravar}] | TerceirosPagamentoTela.tsx:150 | disabled={ocupado} | TerceirosPagamentoTela.tsx:186 |
+| botão ou clique | Botao: Pedindo… Pedir ao Financeiro [onClick={gravar}] | TerceirosPagamentoTela.tsx:150 | disabled={ocupado} | TerceirosPagamentoTela.tsx:69 |
 | aviso ou selo | Pago | TerceirosPagamentoTela.tsx:178 | pagos.length > 0 | TerceirosPagamentoTela.tsx:174 |
 | aviso ou selo | Pagamento pedido | TerceirosPagamentoTela.tsx:179 | pedidos.length > 0 | TerceirosPagamentoTela.tsx:175 |
 | aviso ou selo | Pagamento pedido, situação não lida | TerceirosPagamentoTela.tsx:180 | duvida.length > 0 | TerceirosPagamentoTela.tsx:175 |
@@ -403,26 +407,26 @@ Feito sobre `origin/main` a2fe1764, conferido em 25/12/2026.
 | campo | textarea "Horário de atendimento, prazo costumeiro, quem atende, se busca o carro…" | TerceirosPrestadores.tsx:95 | sempre | TerceirosPrestadores.tsx:96 |
 | aviso ou selo | <Faixa tom="erro"> | TerceirosPrestadores.tsx:97 | erro | TerceirosPrestadores.tsx:98 |
 | botão ou clique | Botao: Cancelar [onClick={onClose}] | TerceirosPrestadores.tsx:100 | sempre | TerceirosPrestadores.tsx:60 |
-| botão ou clique | Botao: Salvando… Salvar Cadastrar [onClick={salvar}] | TerceirosPrestadores.tsx:101 | disabled={ocupado} | TerceirosPrestadores.tsx:164 |
+| botão ou clique | Botao: Salvando… Salvar Cadastrar [onClick={salvar}] | TerceirosPrestadores.tsx:101 | disabled={ocupado} | TerceirosPrestadores.tsx:59 |
 | pergunta | `Desativar o prestador "${p.nome}"?\n\nEle deixa de aparecer para escolher em serviços novos.${n ? (n === 1 ?… | TerceirosPrestadores.tsx:129 | !ativo | TerceirosPrestadores.tsx:125 |
-| botão ou clique | Botao: Cadastrar prestador [onClick={() => setModal({})}] | TerceirosPrestadores.tsx:144 | podeCadastrar | TerceirosPrestadores.tsx:164 |
+| botão ou clique | Botao: Cadastrar prestador [onClick={() => setModal({})}] | TerceirosPrestadores.tsx:144 | podeCadastrar | TerceirosPrestadores.tsx:180 |
 | campo | input "Nome, CNPJ, contato, cidade, serviço…" | TerceirosPrestadores.tsx:149 | sempre | TerceirosPrestadores.tsx:182 |
 | campo | select "Filtrar por tipo de serviço" | TerceirosPrestadores.tsx:151 | sempre | TerceirosPrestadores.tsx:182 |
 | aba ou filtro | Chips {[{ id: 'ativos', rotulo: 'Ativos' }, { id: 'inativos', rotulo: 'Inativos' }, { id: 'todos', rotulo: 'T… | TerceirosPrestadores.tsx:155 | sempre | TerceirosPrestadores.tsx:186 |
-| aviso ou selo | Não foi possível ler os prestadores ( ). A lista abaixo pode estar desatualizada ou incompleta. | TerceirosPrestadores.tsx:162 | erro | TerceirosPrestadores.tsx:191 |
-| aviso ou selo | <Faixa tom="erro"> | TerceirosPrestadores.tsx:163 | aviso | TerceirosPrestadores.tsx:191 |
-| coluna | Prestador | TerceirosPrestadores.tsx:166 | sempre | TerceirosPrestadores.tsx:204 |
-| coluna | CNPJ / CPF | TerceirosPrestadores.tsx:166 | sempre | TerceirosPrestadores.tsx:204 |
-| coluna | Contato | TerceirosPrestadores.tsx:166 | sempre | TerceirosPrestadores.tsx:204 |
-| coluna | Cidade | TerceirosPrestadores.tsx:166 | sempre | TerceirosPrestadores.tsx:204 |
-| coluna | Serviços que faz | TerceirosPrestadores.tsx:166 | sempre | TerceirosPrestadores.tsx:204 |
-| coluna | Pedidos | TerceirosPrestadores.tsx:166 | sempre | TerceirosPrestadores.tsx:204 |
-| coluna | Ações | TerceirosPrestadores.tsx:166 | podeCadastrar | TerceirosPrestadores.tsx:204 |
+| aviso ou selo | Não foi possível ler os prestadores ( ). A lista abaixo pode estar desatualizada ou incompleta. | TerceirosPrestadores.tsx:162 | erro | TerceirosPrestadores.tsx:192 |
+| aviso ou selo | <Faixa tom="erro"> | TerceirosPrestadores.tsx:163 | aviso | TerceirosPrestadores.tsx:193 |
+| coluna | Prestador | TerceirosPrestadores.tsx:166 | sempre | TerceirosPrestadores.tsx:205 |
+| coluna | CNPJ / CPF | TerceirosPrestadores.tsx:166 | sempre | TerceirosPrestadores.tsx:205 |
+| coluna | Contato | TerceirosPrestadores.tsx:166 | sempre | TerceirosPrestadores.tsx:205 |
+| coluna | Cidade | TerceirosPrestadores.tsx:166 | sempre | TerceirosPrestadores.tsx:205 |
+| coluna | Serviços que faz | TerceirosPrestadores.tsx:166 | sempre | TerceirosPrestadores.tsx:205 |
+| coluna | Pedidos | TerceirosPrestadores.tsx:166 | sempre | TerceirosPrestadores.tsx:205 |
+| coluna | Ações | TerceirosPrestadores.tsx:166 | podeCadastrar | TerceirosPrestadores.tsx:205 |
 | aviso ou selo | Inativo | TerceirosPrestadores.tsx:173 | !p.ativo | TerceirosPrestadores.tsx:136 |
-| botão ou clique | Botao: {`Editar ${p.nome}`} [onClick={() => setModal({ prestador: p })}] | TerceirosPrestadores.tsx:183 | podeCadastrar | TerceirosPrestadores.tsx:221 |
-| botão ou clique | Botao: {`Desativar ${p.nome}`} [onClick={() => mudarAtivo(p, false)}] | TerceirosPrestadores.tsx:185 | podeCadastrar E p.ativo | TerceirosPrestadores.tsx:223 |
-| botão ou clique | Botao: {`Reativar ${p.nome}`} [onClick={() => mudarAtivo(p, true)}] | TerceirosPrestadores.tsx:186 | podeCadastrar E NÃO (p.ativo) | TerceirosPrestadores.tsx:224 |
-| janela ou peça | ModalPrestador: [onClose={() => setModal(null)}] | TerceirosPrestadores.tsx:203 | modal | TerceirosPrestadores.tsx:242 |
+| botão ou clique | Botao: {`Editar ${p.nome}`} [onClick={() => setModal({ prestador: p })}] | TerceirosPrestadores.tsx:183 | podeCadastrar | TerceirosPrestadores.tsx:222 |
+| botão ou clique | Botao: {`Desativar ${p.nome}`} [onClick={() => mudarAtivo(p, false)}] | TerceirosPrestadores.tsx:185 | podeCadastrar E p.ativo | TerceirosPrestadores.tsx:224 |
+| botão ou clique | Botao: {`Reativar ${p.nome}`} [onClick={() => mudarAtivo(p, true)}] | TerceirosPrestadores.tsx:186 | podeCadastrar E NÃO (p.ativo) | TerceirosPrestadores.tsx:225 |
+| janela ou peça | ModalPrestador: [onClose={() => setModal(null)}] | TerceirosPrestadores.tsx:203 | modal | TerceirosPrestadores.tsx:243 |
 
 ## src/TerceirosQuadro.tsx (9)
 
@@ -430,10 +434,10 @@ Feito sobre `origin/main` a2fe1764, conferido em 25/12/2026.
 |---|---|---|---|---|
 | arrastar | div: : Sem prestador ` · ${s.solicitante_perfil}` [onDragStart={e => { e.dataTransfer.setData('text/plain', s… | TerceirosQuadro.tsx:44 | sempre | TerceirosQuadro.tsx:47 |
 | menu | {`Ações do serviço ${s.numero}`} | TerceirosQuadro.tsx:52 | sempre | TerceirosQuadro.tsx:55 |
-| aviso ou selo | <SelosDoServico selos={selos} /> | TerceirosQuadro.tsx:62 | selos.length > 0 | TerceirosQuadro.tsx:67 |
+| aviso ou selo | <SelosDoServico selos={selos} /> | TerceirosQuadro.tsx:62 | selos.length > 0 | TerceirosQuadro.tsx:57 |
 | arrastar | div: carros : `Ordem ${base.ordem_numero \|\| 'de serviço'}` `Venda ${base.venda_base}` Sem prestador `${base… | TerceirosQuadro.tsx:90 | sempre | TerceirosQuadro.tsx:93 |
 | menu | {`Ações dos ${servicos.length} serviços`} | TerceirosQuadro.tsx:98 | sempre | TerceirosQuadro.tsx:100 |
-| aviso ou selo | <SelosDoServico selos={selos} /> | TerceirosQuadro.tsx:109 | selos.length > 0 | TerceirosQuadro.tsx:113 |
+| aviso ou selo | <SelosDoServico selos={selos} /> | TerceirosQuadro.tsx:109 | selos.length > 0 | TerceirosQuadro.tsx:102 |
 | mensagem | barrado.porque \|\| 'Não dá para levar este cartão para essa coluna.' | TerceirosQuadro.tsx:139 | se barrado | TerceirosQuadro.tsx:143 |
 | mensagem | 'Os carros deste cartão não fazem o mesmo passo até essa coluna. Abra o cartão e mova os carros um a um.' | TerceirosQuadro.tsx:141 | se !caminhos.every(c => c.movimento!.acao === acao) | TerceirosQuadro.tsx:145 |
 | arrastar | section: grupo [onDragOver={e => { e.preventDefault(); if (soltarEm !== col.id) setSol… onDrop={e => soltar(e… | TerceirosQuadro.tsx:154 | sempre | TerceirosQuadro.tsx:158 |
@@ -504,76 +508,76 @@ Feito sobre `origin/main` a2fe1764, conferido em 25/12/2026.
 |---|---|---|---|---|
 | mensagem | 'Nada foi alterado.' | TerceirosServicoModal.tsx:138 | se !Object.keys(dados).length | TerceirosServicoModal.tsx:145 |
 | pergunta | `Tirar "${a.nome}" da lista de anexos do serviço ${s.numero}?\n\nO arquivo não é apagado do armazenamento: el… | TerceirosServicoModal.tsx:175 | sempre | TerceirosServicoModal.tsx:182 |
-| janela | "modal-overlay" | TerceirosServicoModal.tsx:189 | sempre | TerceirosServicoModal.tsx:355 |
+| janela | "modal-overlay" | TerceirosServicoModal.tsx:189 | sempre | TerceirosServicoModal.tsx:356 |
 | botão ou clique | Botao: "Copiar o link deste serviço" [onClick={() => copiarLinkDoRegistroComAviso('terceiros', 'servico',…] | TerceirosServicoModal.tsx:194 | sempre | TerceirosServicoModal.tsx:195 |
 | link e endereço | copiarLinkDoRegistroComAviso('terceiros', 'servico', s.id, 'do serviço') | TerceirosServicoModal.tsx:194 | sempre | TerceirosServicoModal.tsx:195 |
-| botão ou clique | Botao: "Fechar" [onClick={onClose}] | TerceirosServicoModal.tsx:195 | sempre | TerceirosServicoModal.tsx:355 |
-| aviso ou selo | <Selo familia={col.familia}> | TerceirosServicoModal.tsx:202 | !editando | TerceirosServicoModal.tsx:196 |
-| aviso ou selo | <SelosDoServico selos={selos} /> | TerceirosServicoModal.tsx:203 | !editando | TerceirosServicoModal.tsx:196 |
+| botão ou clique | Botao: "Fechar" [onClick={onClose}] | TerceirosServicoModal.tsx:195 | sempre | TerceirosServicoModal.tsx:356 |
+| aviso ou selo | <Selo familia={col.familia}> | TerceirosServicoModal.tsx:202 | !editando | TerceirosServicoModal.tsx:197 |
+| aviso ou selo | <SelosDoServico selos={selos} /> | TerceirosServicoModal.tsx:203 | !editando | TerceirosServicoModal.tsx:197 |
 | aviso ou selo | Este serviço está na ordem de serviço ( ). Enquanto a ordem andar, o prestador, o dia, as peças e o resto se … | TerceirosServicoModal.tsx:207 | !editando E emOrdem | TerceirosServicoModal.tsx:209 |
 | botão ou clique | Botao: Abrir a ordem [onClick={() => aoAbrirOrdem(s.ordem_id!)}] | TerceirosServicoModal.tsx:207 | !editando E emOrdem E aoAbrirOrdem && s.ordem_id | TerceirosServicoModal.tsx:209 |
 | botão ou clique | Botao: [onClick={() => aoMover(m, [s])}] | TerceirosServicoModal.tsx:215 | !editando E movs.length > 0 | TerceirosServicoModal.tsx:217 |
 | botão ou clique | Botao: Abrir op a OP a OS [onClick={irParaALigacao}] | TerceirosServicoModal.tsx:246 | !editando E s.ligacao_tipo E (s.ligacao_tipo === 'op' \|\| s.ligacao_tipo === 'os') && s.ligacao_id | TerceirosServicoModal.tsx:248 |
 | botão ou clique | Botao: Abrir a ordem [onClick={() => aoAbrirOrdem(s.ordem_id!)}] | TerceirosServicoModal.tsx:262 | !editando E s.ordem_id && !emOrdem E aoAbrirOrdem | TerceirosServicoModal.tsx:264 |
 | aviso ou selo | Motivo do cancelamento: | TerceirosServicoModal.tsx:285 | !editando E s.status === 'cancelado' && s.cancelado_motivo | TerceirosServicoModal.tsx:287 |
-| link | (sem texto) | TerceirosServicoModal.tsx:303 | !editando E (s.anexos \|\| []).length > 0 | TerceirosServicoModal.tsx:305 |
-| botão ou clique | Botao: {`Tirar o anexo ${a.nome}`} [onClick={() => tirarAnexo(a)}] | TerceirosServicoModal.tsx:305 | !editando E (s.anexos \|\| []).length > 0 E podeTirarAnexo(a) E disabled={ocupado} | TerceirosServicoModal.tsx:307 |
-| campo | input | TerceirosServicoModal.tsx:313 | !editando | TerceirosServicoModal.tsx:315 |
-| botão ou clique | Botao: Anexar arquivos [onClick={() => refArquivo.current?.click()}] | TerceirosServicoModal.tsx:314 | !editando E disabled={ocupado} | TerceirosServicoModal.tsx:316 |
-| botão ou clique | Botao: Esconder o histórico Ver o histórico [onClick={() => setHistorico((h) => ({ ...h, aberto: !h.aberto })… | TerceirosServicoModal.tsx:319 | !editando | TerceirosServicoModal.tsx:321 |
-| aviso ou selo | Não foi possível ler o histórico do serviço ( ). | TerceirosServicoModal.tsx:323 | !editando E historico.aberto E historico.erro | TerceirosServicoModal.tsx:325 |
-| campo | textarea "terc-e-desc" | TerceirosServicoModal.tsx:342 | NÃO (!editando) | TerceirosServicoModal.tsx:368 |
-| campo | select "terc-e-onde" | TerceirosServicoModal.tsx:345 | NÃO (!editando) | TerceirosServicoModal.tsx:371 |
-| campo | select "terc-e-prest" | TerceirosServicoModal.tsx:351 | NÃO (!editando) | TerceirosServicoModal.tsx:377 |
-| campo | input "terc-e-data" | TerceirosServicoModal.tsx:358 | NÃO (!editando) | TerceirosServicoModal.tsx:384 |
-| campo | input "0,00" | TerceirosServicoModal.tsx:363 | NÃO (!editando) E verValor | TerceirosServicoModal.tsx:389 |
-| campo | input "Peça" | TerceirosServicoModal.tsx:371 | NÃO (!editando) E form.pecas.length > 0 | TerceirosServicoModal.tsx:397 |
-| campo | input "Qtd" | TerceirosServicoModal.tsx:372 | NÃO (!editando) E form.pecas.length > 0 | TerceirosServicoModal.tsx:398 |
-| botão ou clique | Botao: {`Tirar a peça ${i + 1}`} [onClick={() => setForm((f) => ({ ...f, pecas: f.pecas.filter((_: un…] | TerceirosServicoModal.tsx:373 | NÃO (!editando) E form.pecas.length > 0 | TerceirosServicoModal.tsx:399 |
-| botão ou clique | Botao: Adicionar peça [onClick={() => setForm((f) => ({ ...f, pecas: [...f.pecas, { descri…] | TerceirosServicoModal.tsx:378 | NÃO (!editando) | TerceirosServicoModal.tsx:404 |
-| campo | textarea "terc-e-obs" | TerceirosServicoModal.tsx:381 | NÃO (!editando) | TerceirosServicoModal.tsx:407 |
-| aviso ou selo | <Faixa tom="erro"> | TerceirosServicoModal.tsx:386 | erro | TerceirosServicoModal.tsx:342 |
-| botão ou clique | Botao: Cancelar [onClick={() => { setEditando(false); setErro(''); }}] | TerceirosServicoModal.tsx:392 | editando | TerceirosServicoModal.tsx:360 |
-| botão ou clique | Botao: Gravando… Salvar alterações [onClick={salvar}] | TerceirosServicoModal.tsx:393 | editando E disabled={ocupado} | TerceirosServicoModal.tsx:359 |
+| link | (sem texto) | TerceirosServicoModal.tsx:303 | !editando E (s.anexos \|\| []).length > 0 | TerceirosServicoModal.tsx:306 |
+| botão ou clique | Botao: {`Tirar o anexo ${a.nome}`} [onClick={() => tirarAnexo(a)}] | TerceirosServicoModal.tsx:305 | !editando E (s.anexos \|\| []).length > 0 E podeTirarAnexo(a) E disabled={ocupado} | TerceirosServicoModal.tsx:308 |
+| campo | input | TerceirosServicoModal.tsx:313 | !editando | TerceirosServicoModal.tsx:316 |
+| botão ou clique | Botao: Anexar arquivos [onClick={() => refArquivo.current?.click()}] | TerceirosServicoModal.tsx:314 | !editando E disabled={ocupado} | TerceirosServicoModal.tsx:317 |
+| botão ou clique | Botao: Esconder o histórico Ver o histórico [onClick={() => setHistorico((h) => ({ ...h, aberto: !h.aberto })… | TerceirosServicoModal.tsx:319 | !editando | TerceirosServicoModal.tsx:322 |
+| aviso ou selo | Não foi possível ler o histórico do serviço ( ). | TerceirosServicoModal.tsx:323 | !editando E historico.aberto E historico.erro | TerceirosServicoModal.tsx:326 |
+| campo | textarea "terc-e-desc" | TerceirosServicoModal.tsx:342 | NÃO (!editando) | TerceirosServicoModal.tsx:369 |
+| campo | select "terc-e-onde" | TerceirosServicoModal.tsx:345 | NÃO (!editando) | TerceirosServicoModal.tsx:372 |
+| campo | select "terc-e-prest" | TerceirosServicoModal.tsx:351 | NÃO (!editando) | TerceirosServicoModal.tsx:378 |
+| campo | input "terc-e-data" | TerceirosServicoModal.tsx:358 | NÃO (!editando) | TerceirosServicoModal.tsx:385 |
+| campo | input "0,00" | TerceirosServicoModal.tsx:363 | NÃO (!editando) E verValor | TerceirosServicoModal.tsx:390 |
+| campo | input "Peça" | TerceirosServicoModal.tsx:371 | NÃO (!editando) E form.pecas.length > 0 | TerceirosServicoModal.tsx:398 |
+| campo | input "Qtd" | TerceirosServicoModal.tsx:372 | NÃO (!editando) E form.pecas.length > 0 | TerceirosServicoModal.tsx:399 |
+| botão ou clique | Botao: {`Tirar a peça ${i + 1}`} [onClick={() => setForm((f) => ({ ...f, pecas: f.pecas.filter((_: un…] | TerceirosServicoModal.tsx:373 | NÃO (!editando) E form.pecas.length > 0 | TerceirosServicoModal.tsx:400 |
+| botão ou clique | Botao: Adicionar peça [onClick={() => setForm((f) => ({ ...f, pecas: [...f.pecas, { descri…] | TerceirosServicoModal.tsx:378 | NÃO (!editando) | TerceirosServicoModal.tsx:405 |
+| campo | textarea "terc-e-obs" | TerceirosServicoModal.tsx:381 | NÃO (!editando) | TerceirosServicoModal.tsx:408 |
+| aviso ou selo | <Faixa tom="erro"> | TerceirosServicoModal.tsx:386 | erro | TerceirosServicoModal.tsx:343 |
+| botão ou clique | Botao: Cancelar [onClick={() => { setEditando(false); setErro(''); }}] | TerceirosServicoModal.tsx:392 | editando | TerceirosServicoModal.tsx:361 |
+| botão ou clique | Botao: Gravando… Salvar alterações [onClick={salvar}] | TerceirosServicoModal.tsx:393 | editando E disabled={ocupado} | TerceirosServicoModal.tsx:360 |
 | botão ou clique | Botao: Editar dados [onClick={abrirEdicao}] | TerceirosServicoModal.tsx:398 | NÃO (editando) E podeEditar E disabled={ocupado} | TerceirosServicoModal.tsx:201 |
 | botão ou clique | Botao: Montar ordem de serviço [onClick={() => aoMontarOrdem([s])}] | TerceirosServicoModal.tsx:399 | NÃO (editando) E podeMontarOrdem E disabled={ocupado} | TerceirosServicoModal.tsx:202 |
 | botão ou clique | Botao: Imprimir contrato [onClick={() => aoImprimir([s])}] | TerceirosServicoModal.tsx:400 | NÃO (editando) E aoImprimir && s.status !== 'cancelado' E disabled={ocupado} | TerceirosServicoModal.tsx:203 |
-| botão ou clique | Botao: Fechar [onClick={onClose}] | TerceirosServicoModal.tsx:401 | NÃO (editando) | TerceirosServicoModal.tsx:363 |
-| pergunta | `Aplicar esta mudança aos ${marcadas.length} carros marcados?\n\nÉ tudo ou nada: se um deles não puder recebe… | TerceirosServicoModal.tsx:469 | marcadas.length > 1 | TerceirosServicoModal.tsx:478 |
-| janela | "modal-overlay" | TerceirosServicoModal.tsx:480 | sempre | TerceirosServicoModal.tsx:602 |
-| botão ou clique | Botao: "Copiar o link deste grupo de serviços" [onClick={() => copiarLinkDoRegistroComAviso('terceiros', 'ser… | TerceirosServicoModal.tsx:485 | sempre | TerceirosServicoModal.tsx:490 |
-| link e endereço | copiarLinkDoRegistroComAviso('terceiros', 'servico', ids[0], 'do grupo de serviços') | TerceirosServicoModal.tsx:485 | sempre | TerceirosServicoModal.tsx:490 |
-| botão ou clique | Botao: "Fechar" [onClick={onClose}] | TerceirosServicoModal.tsx:486 | sempre | TerceirosServicoModal.tsx:602 |
-| aviso ou selo | Estes serviços estão na ordem de serviço : eles andam juntos, pela ordem. | TerceirosServicoModal.tsx:491 | naOrdem | TerceirosServicoModal.tsx:494 |
-| botão ou clique | Botao: Abrir a ordem [onClick={() => aoAbrirOrdem(naOrdem.ordem_id!)}] | TerceirosServicoModal.tsx:491 | naOrdem E aoAbrirOrdem | TerceirosServicoModal.tsx:494 |
-| campo | input | TerceirosServicoModal.tsx:499 | sempre | TerceirosServicoModal.tsx:502 |
-| botão ou clique | Botao: [onClick={() => aoMover(m, marcadas)}] | TerceirosServicoModal.tsx:504 | sempre | TerceirosServicoModal.tsx:507 |
-| botão ou clique | Botao: Fechar o ajuste Ajustar os marcados [onClick={() => { setAjustando(v => !v); setErro(''); }}] | TerceirosServicoModal.tsx:506 | podeAjustar | TerceirosServicoModal.tsx:509 |
-| botão ou clique | Botao: Montar ordem de serviço [onClick={() => aoMontarOrdem(marcadas)}] | TerceirosServicoModal.tsx:507 | podeMontarOrdem | TerceirosServicoModal.tsx:510 |
-| botão ou clique | Botao: Imprimir contrato [onClick={() => aoImprimir(marcadas)}] | TerceirosServicoModal.tsx:508 | aoImprimir && marcadas.some((s) => s.status !== 'cancelado') | TerceirosServicoModal.tsx:511 |
-| campo | select "terc-g-prest" | TerceirosServicoModal.tsx:528 | ajustando | TerceirosServicoModal.tsx:531 |
-| campo | select "terc-g-onde" | TerceirosServicoModal.tsx:534 | ajustando | TerceirosServicoModal.tsx:537 |
-| campo | input "terc-g-data" | TerceirosServicoModal.tsx:540 | ajustando | TerceirosServicoModal.tsx:543 |
-| campo | input "Não mexer" | TerceirosServicoModal.tsx:544 | ajustando E verValor | TerceirosServicoModal.tsx:547 |
-| campo | input "Não mexer" | TerceirosServicoModal.tsx:548 | ajustando | TerceirosServicoModal.tsx:551 |
-| botão ou clique | Botao: Gravando… `Aplicar a ${marcadas.length} carro${marcadas.length === 1 ? '' : 's'}` [onClick={aplicar}] | TerceirosServicoModal.tsx:552 | ajustando E disabled={ocupado} | TerceirosServicoModal.tsx:555 |
-| aviso ou selo | <Faixa tom="erro"> | TerceirosServicoModal.tsx:556 | erro | TerceirosServicoModal.tsx:559 |
-| coluna | "Marcar" | TerceirosServicoModal.tsx:561 | sempre | TerceirosServicoModal.tsx:575 |
-| coluna | Nº | TerceirosServicoModal.tsx:561 | sempre | TerceirosServicoModal.tsx:564 |
-| coluna | Carro | TerceirosServicoModal.tsx:561 | sempre | TerceirosServicoModal.tsx:564 |
-| coluna | Prestador | TerceirosServicoModal.tsx:561 | sempre | TerceirosServicoModal.tsx:564 |
-| coluna | Dia | TerceirosServicoModal.tsx:561 | sempre | TerceirosServicoModal.tsx:564 |
-| coluna | Situação | TerceirosServicoModal.tsx:561 | sempre | TerceirosServicoModal.tsx:564 |
-| coluna | Valor | TerceirosServicoModal.tsx:561 | verValor | TerceirosServicoModal.tsx:564 |
-| coluna | Ações | TerceirosServicoModal.tsx:561 | sempre | TerceirosServicoModal.tsx:564 |
-| botão ou clique | tr: Sem prestador [onClick={() => aoAbrir(s)}] | TerceirosServicoModal.tsx:571 | sempre | TerceirosServicoModal.tsx:574 |
-| botão ou clique | td: [onClick={e => e.stopPropagation()}] | TerceirosServicoModal.tsx:572 | sempre | TerceirosServicoModal.tsx:575 |
-| campo | input {`Marcar o serviço ${s.numero}`} | TerceirosServicoModal.tsx:572 | sempre | TerceirosServicoModal.tsx:575 |
-| aviso ou selo | <SelosDoServico selos={selos} /> | TerceirosServicoModal.tsx:577 | selos.length > 0 | TerceirosServicoModal.tsx:580 |
-| aviso ou selo | <Tag> | TerceirosServicoModal.tsx:577 | NÃO (selos.length > 0) | TerceirosServicoModal.tsx:580 |
-| botão ou clique | td: [onClick={e => e.stopPropagation()}] | TerceirosServicoModal.tsx:579 | sempre | TerceirosServicoModal.tsx:582 |
-| menu | {`Ações do serviço ${s.numero}`} | TerceirosServicoModal.tsx:580 | sempre | TerceirosServicoModal.tsx:583 |
-| botão ou clique | Botao: Fechar [onClick={onClose}] | TerceirosServicoModal.tsx:590 | sempre | TerceirosServicoModal.tsx:603 |
+| botão ou clique | Botao: Fechar [onClick={onClose}] | TerceirosServicoModal.tsx:401 | NÃO (editando) | TerceirosServicoModal.tsx:364 |
+| pergunta | `Aplicar esta mudança aos ${marcadas.length} carros marcados?\n\nÉ tudo ou nada: se um deles não puder recebe… | TerceirosServicoModal.tsx:469 | marcadas.length > 1 | TerceirosServicoModal.tsx:479 |
+| janela | "modal-overlay" | TerceirosServicoModal.tsx:480 | sempre | TerceirosServicoModal.tsx:603 |
+| botão ou clique | Botao: "Copiar o link deste grupo de serviços" [onClick={() => copiarLinkDoRegistroComAviso('terceiros', 'ser… | TerceirosServicoModal.tsx:485 | sempre | TerceirosServicoModal.tsx:491 |
+| link e endereço | copiarLinkDoRegistroComAviso('terceiros', 'servico', ids[0], 'do grupo de serviços') | TerceirosServicoModal.tsx:485 | sempre | TerceirosServicoModal.tsx:491 |
+| botão ou clique | Botao: "Fechar" [onClick={onClose}] | TerceirosServicoModal.tsx:486 | sempre | TerceirosServicoModal.tsx:603 |
+| aviso ou selo | Estes serviços estão na ordem de serviço : eles andam juntos, pela ordem. | TerceirosServicoModal.tsx:491 | naOrdem | TerceirosServicoModal.tsx:495 |
+| botão ou clique | Botao: Abrir a ordem [onClick={() => aoAbrirOrdem(naOrdem.ordem_id!)}] | TerceirosServicoModal.tsx:491 | naOrdem E aoAbrirOrdem | TerceirosServicoModal.tsx:495 |
+| campo | input | TerceirosServicoModal.tsx:499 | sempre | TerceirosServicoModal.tsx:503 |
+| botão ou clique | Botao: [onClick={() => aoMover(m, marcadas)}] | TerceirosServicoModal.tsx:504 | sempre | TerceirosServicoModal.tsx:508 |
+| botão ou clique | Botao: Fechar o ajuste Ajustar os marcados [onClick={() => { setAjustando(v => !v); setErro(''); }}] | TerceirosServicoModal.tsx:506 | podeAjustar | TerceirosServicoModal.tsx:510 |
+| botão ou clique | Botao: Montar ordem de serviço [onClick={() => aoMontarOrdem(marcadas)}] | TerceirosServicoModal.tsx:507 | podeMontarOrdem | TerceirosServicoModal.tsx:511 |
+| botão ou clique | Botao: Imprimir contrato [onClick={() => aoImprimir(marcadas)}] | TerceirosServicoModal.tsx:508 | aoImprimir && marcadas.some((s) => s.status !== 'cancelado') | TerceirosServicoModal.tsx:512 |
+| campo | select "terc-g-prest" | TerceirosServicoModal.tsx:528 | ajustando | TerceirosServicoModal.tsx:532 |
+| campo | select "terc-g-onde" | TerceirosServicoModal.tsx:534 | ajustando | TerceirosServicoModal.tsx:538 |
+| campo | input "terc-g-data" | TerceirosServicoModal.tsx:540 | ajustando | TerceirosServicoModal.tsx:544 |
+| campo | input "Não mexer" | TerceirosServicoModal.tsx:544 | ajustando E verValor | TerceirosServicoModal.tsx:548 |
+| campo | input "Não mexer" | TerceirosServicoModal.tsx:548 | ajustando | TerceirosServicoModal.tsx:552 |
+| botão ou clique | Botao: Gravando… `Aplicar a ${marcadas.length} carro${marcadas.length === 1 ? '' : 's'}` [onClick={aplicar}] | TerceirosServicoModal.tsx:552 | ajustando E disabled={ocupado} | TerceirosServicoModal.tsx:556 |
+| aviso ou selo | <Faixa tom="erro"> | TerceirosServicoModal.tsx:556 | erro | TerceirosServicoModal.tsx:560 |
+| coluna | "Marcar" | TerceirosServicoModal.tsx:561 | sempre | TerceirosServicoModal.tsx:565 |
+| coluna | Nº | TerceirosServicoModal.tsx:561 | sempre | TerceirosServicoModal.tsx:565 |
+| coluna | Carro | TerceirosServicoModal.tsx:561 | sempre | TerceirosServicoModal.tsx:565 |
+| coluna | Prestador | TerceirosServicoModal.tsx:561 | sempre | TerceirosServicoModal.tsx:565 |
+| coluna | Dia | TerceirosServicoModal.tsx:561 | sempre | TerceirosServicoModal.tsx:565 |
+| coluna | Situação | TerceirosServicoModal.tsx:561 | sempre | TerceirosServicoModal.tsx:565 |
+| coluna | Valor | TerceirosServicoModal.tsx:561 | verValor | TerceirosServicoModal.tsx:565 |
+| coluna | Ações | TerceirosServicoModal.tsx:561 | sempre | TerceirosServicoModal.tsx:565 |
+| botão ou clique | tr: Sem prestador [onClick={() => aoAbrir(s)}] | TerceirosServicoModal.tsx:571 | sempre | TerceirosServicoModal.tsx:575 |
+| botão ou clique | td: [onClick={e => e.stopPropagation()}] | TerceirosServicoModal.tsx:572 | sempre | TerceirosServicoModal.tsx:576 |
+| campo | input {`Marcar o serviço ${s.numero}`} | TerceirosServicoModal.tsx:572 | sempre | TerceirosServicoModal.tsx:576 |
+| aviso ou selo | <SelosDoServico selos={selos} /> | TerceirosServicoModal.tsx:577 | selos.length > 0 | TerceirosServicoModal.tsx:581 |
+| aviso ou selo | <Tag> | TerceirosServicoModal.tsx:577 | NÃO (selos.length > 0) | TerceirosServicoModal.tsx:581 |
+| botão ou clique | td: [onClick={e => e.stopPropagation()}] | TerceirosServicoModal.tsx:579 | sempre | TerceirosServicoModal.tsx:583 |
+| menu | {`Ações do serviço ${s.numero}`} | TerceirosServicoModal.tsx:580 | sempre | TerceirosServicoModal.tsx:584 |
+| botão ou clique | Botao: Fechar [onClick={onClose}] | TerceirosServicoModal.tsx:590 | sempre | TerceirosServicoModal.tsx:604 |
 
 ## src/TerceirosSolicitar.tsx (40)
 
@@ -633,38 +637,38 @@ Feito sobre `origin/main` a2fe1764, conferido em 25/12/2026.
 | mensagem | frase | TerceirosTab.tsx:325 | se frase | TerceirosTab.tsx:333 |
 | link e endereço | irParaRegistrarSaida(saidaPreenchida(escolhidos, prestador, tipoDoServico, currentUser)) | TerceirosTab.tsx:354 | sempre | TerceirosTab.tsx:363 |
 | mensagem | r.erro | TerceirosTab.tsx:370 | se !r.ok | TerceirosTab.tsx:379 |
-| chega de fora | (window as unknown as JanelaComRecado).__acnDeepLink \|\| (e as CustomEvent<RecadoDeAbrir> \| undefined)?.det… | TerceirosTab.tsx:386 | sempre | TerceirosTab.tsx:396 |
-| chega de fora | (window as unknown as JanelaComRecado).__acnDeepLink = null | TerceirosTab.tsx:388 | sempre | TerceirosTab.tsx:397 |
-| chega de fora | 'acn:abrir-registro' | TerceirosTab.tsx:392 | sempre | TerceirosTab.tsx:402 |
-| mensagem | servicos.erro ? 'Não foi possível abrir o serviço do aviso: a leitura dos serviços falhou. Atualize a tela e … | TerceirosTab.tsx:412 | sempre | TerceirosTab.tsx:423 |
-| link e endereço | useRegistroNoEndereco({ tela: 'terceiros', tipo: 'servico', rotulo: 'o serviço', aberto: detalheId \|\| (grup… | TerceirosTab.tsx:421 | sempre | TerceirosTab.tsx:430 |
-| botão ou clique | Botao: Fechar o mês [onClick={() => setFechando(true)}] | TerceirosTab.tsx:440 | veValores(currentUser) E disabled={!servicos.lido} | TerceirosTab.tsx:459 |
-| botão ou clique | Botao: Atualizar [onClick={() => { carregarCadastros(); carregarConfig(); reler(); }}] | TerceirosTab.tsx:441 | sempre | TerceirosTab.tsx:460 |
-| botão ou clique | Botao: Solicitar serviço [onClick={() => setSolicitando(true)}] | TerceirosTab.tsx:442 | disabled={!tipos.lido \|\| semTipos} | TerceirosTab.tsx:461 |
-| aba ou filtro | Abas {[ { id: 'quadro', rotulo: 'Quadro', contagem: servicos.lido ? abertos : null, titulo: 'Serviços em aber… | TerceirosTab.tsx:446 | sempre | TerceirosTab.tsx:484 |
-| aviso ou selo | Não foi possível ler os serviços ( ). A lista abaixo é a da última leitura que deu certo. Nada foi carregado … | TerceirosTab.tsx:460 | servicos.erro | TerceirosTab.tsx:496 |
-| botão ou clique | Botao: Tentar de novo [onClick={reler}] | TerceirosTab.tsx:460 | servicos.erro | TerceirosTab.tsx:496 |
-| aviso ou selo | Não foi possível ler os tipos de serviço os prestadores ( ). Os nomes podem aparecer incompletos até a próxim… | TerceirosTab.tsx:465 | (tipos.erro \|\| prestadores.erro) && mostraServicos | TerceirosTab.tsx:501 |
-| botão ou clique | Botao: Tentar de novo [onClick={carregarCadastros}] | TerceirosTab.tsx:465 | (tipos.erro \|\| prestadores.erro) && mostraServicos | TerceirosTab.tsx:501 |
-| aviso ou selo | Não foi possível conferir . Os serviços ligados a elas mostram "situação não lida" até a próxima leitura que … | TerceirosTab.tsx:470 | erroDaLeituraAuxiliar && mostraServicos | TerceirosTab.tsx:496 |
-| botão ou clique | Botao: Tentar de novo [onClick={reler}] | TerceirosTab.tsx:470 | erroDaLeituraAuxiliar && mostraServicos | TerceirosTab.tsx:496 |
-| aviso ou selo | Não foi possível ler os veículos das OPs e OS ( ). Os serviços sem o dado mostram "Veículo não lido" até a pr… | TerceirosTab.tsx:475 | veiculos.erro && mostraServicos | TerceirosTab.tsx:501 |
-| botão ou clique | Botao: Tentar de novo [onClick={reler}] | TerceirosTab.tsx:475 | veiculos.erro && mostraServicos | TerceirosTab.tsx:501 |
-| aviso ou selo | Ainda não há tipos de serviço cadastrados, e sem eles ninguém consegue pedir. Quem cadastra os tipos é o Admi… | TerceirosTab.tsx:480 | semTipos && mostraServicos && !tipos.erro | TerceirosTab.tsx:516 |
-| botão ou clique | Botao: Mostrar todos [onClick={() => verTodos(true)}] | TerceirosTab.tsx:494 | lido && mostraServicos E !todos && servicos.desde && (servicos.escondidos! > 0 \|\| servicos.escondidos === null) | TerceirosTab.tsx:473 |
-| botão ou clique | Botao: Voltar aos últimos dias [onClick={() => verTodos(false)}] | TerceirosTab.tsx:500 | lido && mostraServicos E todos | TerceirosTab.tsx:479 |
-| aviso ou selo | Ainda não há serviços de terceiros pedidos. Use "Solicitar serviço" aqui no alto ou o botão da própria OP, da… | TerceirosTab.tsx:504 | lido && mostraServicos E lista.length === 0 && !servicos.erro | TerceirosTab.tsx:520 |
-| janela ou peça | ModalSolicitar: [onClose={() => setSolicitando(false)}] | TerceirosTab.tsx:548 | solicitando | TerceirosTab.tsx:579 |
-| janela ou peça | ModalDaOrdem: [onClose={() => setOrdemAbertaId(null)}] | TerceirosTab.tsx:552 | ordemAbertaId | TerceirosTab.tsx:583 |
-| janela ou peça | ModalDoGrupo: [onClose={() => setGrupo(null)}] | TerceirosTab.tsx:557 | grupo | TerceirosTab.tsx:584 |
-| janela ou peça | ModalDoServico: [onClose={() => setDetalheId(null)}] | TerceirosTab.tsx:562 | detalhe | TerceirosTab.tsx:589 |
-| janela ou peça | ModalAgendar: [onClose={() => setAgendar(null)}] | TerceirosTab.tsx:567 | agendar | TerceirosTab.tsx:598 |
-| janela ou peça | ModalRealizar: [onClose={() => setRealizar(null)}] | TerceirosTab.tsx:571 | realizar | TerceirosTab.tsx:602 |
-| janela ou peça | ModalPedirPagamento: [onClose={() => setPagando(null)}] | TerceirosTab.tsx:575 | pagando | TerceirosTab.tsx:607 |
-| janela ou peça | JanelaDoFechamento: [onClose={() => setFechando(false)}] | TerceirosTab.tsx:579 | fechando | TerceirosTab.tsx:610 |
-| janela ou peça | ModalLigarSaida: [onClose={() => setLigandoSaida(null)}] | TerceirosTab.tsx:583 | ligandoSaida | TerceirosTab.tsx:614 |
-| janela ou peça | ModalMontarOrdem: [onClose={() => setMontando(null)}] | TerceirosTab.tsx:586 | montando | TerceirosTab.tsx:617 |
-| janela ou peça | ModalImprimir: [onClose={() => setImprimindo(null)}] | TerceirosTab.tsx:594 | imprimindo | TerceirosTab.tsx:626 |
+| chega de fora | (window as unknown as JanelaComRecado).__acnDeepLink \|\| (e as CustomEvent<RecadoDeAbrir> \| undefined)?.det… | TerceirosTab.tsx:386 | sempre | TerceirosTab.tsx:397 |
+| chega de fora | (window as unknown as JanelaComRecado).__acnDeepLink = null | TerceirosTab.tsx:388 | sempre | TerceirosTab.tsx:398 |
+| chega de fora | 'acn:abrir-registro' | TerceirosTab.tsx:392 | sempre | TerceirosTab.tsx:403 |
+| mensagem | servicos.erro ? 'Não foi possível abrir o serviço do aviso: a leitura dos serviços falhou. Atualize a tela e … | TerceirosTab.tsx:412 | sempre | TerceirosTab.tsx:424 |
+| link e endereço | useRegistroNoEndereco({ tela: 'terceiros', tipo: 'servico', rotulo: 'o serviço', aberto: detalheId \|\| (grup… | TerceirosTab.tsx:421 | sempre | TerceirosTab.tsx:431 |
+| botão ou clique | Botao: Fechar o mês [onClick={() => setFechando(true)}] | TerceirosTab.tsx:440 | veValores(currentUser) E disabled={!servicos.lido} | TerceirosTab.tsx:460 |
+| botão ou clique | Botao: Atualizar [onClick={() => { carregarCadastros(); carregarConfig(); reler(); }}] | TerceirosTab.tsx:441 | sempre | TerceirosTab.tsx:461 |
+| botão ou clique | Botao: Solicitar serviço [onClick={() => setSolicitando(true)}] | TerceirosTab.tsx:442 | disabled={!tipos.lido \|\| semTipos} | TerceirosTab.tsx:462 |
+| aba ou filtro | Abas {[ { id: 'quadro', rotulo: 'Quadro', contagem: servicos.lido ? abertos : null, titulo: 'Serviços em aber… | TerceirosTab.tsx:446 | sempre | TerceirosTab.tsx:451 |
+| aviso ou selo | Não foi possível ler os serviços ( ). A lista abaixo é a da última leitura que deu certo. Nada foi carregado … | TerceirosTab.tsx:460 | servicos.erro | TerceirosTab.tsx:497 |
+| botão ou clique | Botao: Tentar de novo [onClick={reler}] | TerceirosTab.tsx:460 | servicos.erro | TerceirosTab.tsx:497 |
+| aviso ou selo | Não foi possível ler os tipos de serviço os prestadores ( ). Os nomes podem aparecer incompletos até a próxim… | TerceirosTab.tsx:465 | (tipos.erro \|\| prestadores.erro) && mostraServicos | TerceirosTab.tsx:502 |
+| botão ou clique | Botao: Tentar de novo [onClick={carregarCadastros}] | TerceirosTab.tsx:465 | (tipos.erro \|\| prestadores.erro) && mostraServicos | TerceirosTab.tsx:502 |
+| aviso ou selo | Não foi possível conferir . Os serviços ligados a elas mostram "situação não lida" até a próxima leitura que … | TerceirosTab.tsx:470 | erroDaLeituraAuxiliar && mostraServicos | TerceirosTab.tsx:506 |
+| botão ou clique | Botao: Tentar de novo [onClick={reler}] | TerceirosTab.tsx:470 | erroDaLeituraAuxiliar && mostraServicos | TerceirosTab.tsx:506 |
+| aviso ou selo | Não foi possível ler os veículos das OPs e OS ( ). Os serviços sem o dado mostram "Veículo não lido" até a pr… | TerceirosTab.tsx:475 | veiculos.erro && mostraServicos | TerceirosTab.tsx:511 |
+| botão ou clique | Botao: Tentar de novo [onClick={reler}] | TerceirosTab.tsx:475 | veiculos.erro && mostraServicos | TerceirosTab.tsx:511 |
+| aviso ou selo | Ainda não há tipos de serviço cadastrados, e sem eles ninguém consegue pedir. Quem cadastra os tipos é o Admi… | TerceirosTab.tsx:480 | semTipos && mostraServicos && !tipos.erro | TerceirosTab.tsx:517 |
+| botão ou clique | Botao: Mostrar todos [onClick={() => verTodos(true)}] | TerceirosTab.tsx:494 | lido && mostraServicos E !todos && servicos.desde && (servicos.escondidos! > 0 \|\| servicos.escondidos === null) | TerceirosTab.tsx:474 |
+| botão ou clique | Botao: Voltar aos últimos dias [onClick={() => verTodos(false)}] | TerceirosTab.tsx:500 | lido && mostraServicos E todos | TerceirosTab.tsx:480 |
+| aviso ou selo | Ainda não há serviços de terceiros pedidos. Use "Solicitar serviço" aqui no alto ou o botão da própria OP, da… | TerceirosTab.tsx:504 | lido && mostraServicos E lista.length === 0 && !servicos.erro | TerceirosTab.tsx:521 |
+| janela ou peça | ModalSolicitar: [onClose={() => setSolicitando(false)}] | TerceirosTab.tsx:548 | solicitando | TerceirosTab.tsx:580 |
+| janela ou peça | ModalDaOrdem: [onClose={() => setOrdemAbertaId(null)}] | TerceirosTab.tsx:552 | ordemAbertaId | TerceirosTab.tsx:584 |
+| janela ou peça | ModalDoGrupo: [onClose={() => setGrupo(null)}] | TerceirosTab.tsx:557 | grupo | TerceirosTab.tsx:589 |
+| janela ou peça | ModalDoServico: [onClose={() => setDetalheId(null)}] | TerceirosTab.tsx:562 | detalhe | TerceirosTab.tsx:594 |
+| janela ou peça | ModalAgendar: [onClose={() => setAgendar(null)}] | TerceirosTab.tsx:567 | agendar | TerceirosTab.tsx:599 |
+| janela ou peça | ModalRealizar: [onClose={() => setRealizar(null)}] | TerceirosTab.tsx:571 | realizar | TerceirosTab.tsx:603 |
+| janela ou peça | ModalPedirPagamento: [onClose={() => setPagando(null)}] | TerceirosTab.tsx:575 | pagando | TerceirosTab.tsx:608 |
+| janela ou peça | JanelaDoFechamento: [onClose={() => setFechando(false)}] | TerceirosTab.tsx:579 | fechando | TerceirosTab.tsx:611 |
+| janela ou peça | ModalLigarSaida: [onClose={() => setLigandoSaida(null)}] | TerceirosTab.tsx:583 | ligandoSaida | TerceirosTab.tsx:615 |
+| janela ou peça | ModalMontarOrdem: [onClose={() => setMontando(null)}] | TerceirosTab.tsx:586 | montando | TerceirosTab.tsx:618 |
+| janela ou peça | ModalImprimir: [onClose={() => setImprimindo(null)}] | TerceirosTab.tsx:594 | imprimindo | TerceirosTab.tsx:627 |
 
 ## src/TerceirosTipos.tsx (27)
 
@@ -683,20 +687,20 @@ Feito sobre `origin/main` a2fe1764, conferido em 25/12/2026.
 | botão ou clique | Botao: Salvando… Salvar Cadastrar [onClick={salvar}] | TerceirosTipos.tsx:81 | disabled={ocupado} | TerceirosTipos.tsx:46 |
 | pergunta | `Desativar o tipo "${t.nome}"?\n\nEle deixa de aparecer para pedir serviços novos. Os serviços já pedidos des… | TerceirosTipos.tsx:101 | !ativo | TerceirosTipos.tsx:98 |
 | botão ou clique | Botao: Cadastrar tipo [onClick={() => setModal({})}] | TerceirosTipos.tsx:116 | podeEditar | TerceirosTipos.tsx:143 |
-| aviso ou selo | Não foi possível ler os tipos de serviço ( ). A lista abaixo pode estar desatualizada ou incompleta. | TerceirosTipos.tsx:123 | erro | TerceirosTipos.tsx:149 |
-| aviso ou selo | <Faixa tom="erro"> | TerceirosTipos.tsx:124 | aviso | TerceirosTipos.tsx:149 |
-| coluna | Tipo | TerceirosTipos.tsx:127 | sempre | TerceirosTipos.tsx:162 |
-| coluna | Quem marca a data | TerceirosTipos.tsx:127 | sempre | TerceirosTipos.tsx:162 |
-| coluna | Onde costuma ser feito | TerceirosTipos.tsx:127 | sempre | TerceirosTipos.tsx:162 |
-| coluna | Ordem em lote | TerceirosTipos.tsx:127 | sempre | TerceirosTipos.tsx:162 |
-| coluna | Prestadores | TerceirosTipos.tsx:127 | sempre | TerceirosTipos.tsx:162 |
-| coluna | Posição | TerceirosTipos.tsx:127 | podeEditar | TerceirosTipos.tsx:162 |
-| coluna | Ações | TerceirosTipos.tsx:127 | podeEditar | TerceirosTipos.tsx:162 |
+| aviso ou selo | Não foi possível ler os tipos de serviço ( ). A lista abaixo pode estar desatualizada ou incompleta. | TerceirosTipos.tsx:123 | erro | TerceirosTipos.tsx:150 |
+| aviso ou selo | <Faixa tom="erro"> | TerceirosTipos.tsx:124 | aviso | TerceirosTipos.tsx:150 |
+| coluna | Tipo | TerceirosTipos.tsx:127 | sempre | TerceirosTipos.tsx:163 |
+| coluna | Quem marca a data | TerceirosTipos.tsx:127 | sempre | TerceirosTipos.tsx:163 |
+| coluna | Onde costuma ser feito | TerceirosTipos.tsx:127 | sempre | TerceirosTipos.tsx:163 |
+| coluna | Ordem em lote | TerceirosTipos.tsx:127 | sempre | TerceirosTipos.tsx:163 |
+| coluna | Prestadores | TerceirosTipos.tsx:127 | sempre | TerceirosTipos.tsx:163 |
+| coluna | Posição | TerceirosTipos.tsx:127 | podeEditar | TerceirosTipos.tsx:163 |
+| coluna | Ações | TerceirosTipos.tsx:127 | podeEditar | TerceirosTipos.tsx:163 |
 | aviso ou selo | Inativo | TerceirosTipos.tsx:131 | !t.ativo | TerceirosTipos.tsx:109 |
-| botão ou clique | Botao: {`Editar ${t.nome}`} [onClick={() => setModal({ tipo: t })}] | TerceirosTipos.tsx:139 | podeEditar | TerceirosTipos.tsx:174 |
-| botão ou clique | Botao: {`Desativar ${t.nome}`} [onClick={() => mudarAtivo(t, false)}] | TerceirosTipos.tsx:141 | podeEditar E t.ativo | TerceirosTipos.tsx:176 |
-| botão ou clique | Botao: {`Reativar ${t.nome}`} [onClick={() => mudarAtivo(t, true)}] | TerceirosTipos.tsx:142 | podeEditar E NÃO (t.ativo) | TerceirosTipos.tsx:177 |
-| janela ou peça | ModalTipo: [onClose={() => setModal(null)}] | TerceirosTipos.tsx:154 | modal | TerceirosTipos.tsx:192 |
+| botão ou clique | Botao: {`Editar ${t.nome}`} [onClick={() => setModal({ tipo: t })}] | TerceirosTipos.tsx:139 | podeEditar | TerceirosTipos.tsx:175 |
+| botão ou clique | Botao: {`Desativar ${t.nome}`} [onClick={() => mudarAtivo(t, false)}] | TerceirosTipos.tsx:141 | podeEditar E t.ativo | TerceirosTipos.tsx:177 |
+| botão ou clique | Botao: {`Reativar ${t.nome}`} [onClick={() => mudarAtivo(t, true)}] | TerceirosTipos.tsx:142 | podeEditar E NÃO (t.ativo) | TerceirosTipos.tsx:178 |
+| janela ou peça | ModalTipo: [onClose={() => setModal(null)}] | TerceirosTipos.tsx:154 | modal | TerceirosTipos.tsx:193 |
 
 ## src/TerceirosVistoriaTela.tsx (14)
 

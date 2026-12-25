@@ -185,6 +185,7 @@ export function PrestadoresDeTerceiros({ prestadores, tipos, erro, onMudou, pode
           </select>
           <Chips rotulo="Situação" ativo={situacao} onChange={setSituacao} itens={[{ id: 'ativos', rotulo: 'Ativos' }, { id: 'inativos', rotulo: 'Inativos' }, { id: 'todos', rotulo: 'Todos' }]} />
         </BarraVn>
+        {visao === 'lista' && ajuda}
       </div>
       {(erro || aviso) && (
         <div className="acn-pcp-faixas acn-tcv-faixas-dentro">
@@ -195,7 +196,7 @@ export function PrestadoresDeTerceiros({ prestadores, tipos, erro, onMudou, pode
       {visao === 'lista' ? (
         <ListaDetalhe<PrestadorDeTerceiros> itens={lista} chave={p => p.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de prestadores" detalhe={ficha} avisoFora={erro ? null : undefined}
           linha={p => <ItemVn codigo={p.nome} selo={inativo(p)} titulo={servicosQueFaz(p)} sub={[p.contato_nome, p.telefone, [p.cidade, p.uf].filter(Boolean).join(' / ')].filter(Boolean).join(' · ') || 'sem contato'} />}
-          aviso={lista.length ? undefined : <div className="acn-empty">{vazio}</div>} semEscolha={<>Escolha um prestador para ver o cadastro.{ajuda}</>} />
+          aviso={lista.length ? undefined : <div className="acn-empty">{vazio}</div>} semEscolha="Escolha um prestador para ver o cadastro." />
       ) : (
         <>
           {ajuda}

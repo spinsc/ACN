@@ -27,7 +27,8 @@ html body .acn-tcv .acn-terc-data:not(#acn) { width: 150px; height: 38px; }
 .acn-tcv-pagina.acn-vn-detalhe { padding: 0; }
 .acn-tcv-pagina { display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
 .acn-tcv-ajuda { margin: 0 0 12px; max-width: 90ch; }
-.acn-vn-vazio .acn-tcv-ajuda { margin: 12px auto 0; }
+.acn-pcp-topo > .acn-tcv-ajuda { margin: 0; padding: 0 18px 10px; max-width: 130ch; }
+.acn-tcv-sem-ordem:not(:empty) { padding: 10px 14px; border-bottom: 1px solid var(--acn-vn-linha); }
 
 /* o cartão */
 html body .acn-tcv .acn-set-bt.acn-b-primario .acn-set-n:not(#acn) { background: #0b4c61; color: #fff; }

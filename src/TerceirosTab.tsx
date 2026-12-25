@@ -385,6 +385,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
     ? `${demandas.erro ? 'a situação dos pagamentos pedidos ao Financeiro' : ''}${demandas.erro && saidas.erro ? ' e ' : ''}${saidas.erro ? 'as saídas da vistoria de pátio' : ''} (${demandas.erro || saidas.erro})`
     : '';
 
+  useEffect(() => { if (!detalheId) setEditandoId(null); }, [detalheId]);   // fechada por qualquer caminho, a janela reabre na ficha, não na edição
   const detalhe = detalheId ? lista.find((s) => s.id === detalheId) : null;
   useEffect(() => { if (detalheId && servicos.lido && !detalhe) setDetalheId(null); }, [detalheId, detalhe, servicos.lido]);
 
@@ -412,7 +413,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       }
       const cartao = cartoesDaColuna(lista, s.status).find((c) => (c.tipo === 'grupo' ? c.servicos.some((y) => y.id === s.id) : c.servico.id === s.id));
       // uma janela só (achado no teste da Fase 5, 26/11/2026): trocar de um endereço de serviço para outro deixava a janela de antes aberta por baixo da nova
-      if (cartao?.tipo === 'grupo') { setDetalheId(null); abrirGrupo(cartao, s.id); } else { setGrupo(null); setDetalheId(s.id); }
+      if (cartao?.tipo === 'grupo') { setDetalheId(null); abrirGrupo(cartao, s.id); } else { setGrupo(null); setEditandoId(null); setDetalheId(s.id); }
       setPendente(null);
       return;
     }
@@ -420,7 +421,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
     if (!todosRef.current && !pendente.tentouTodos && !servicos.erro) { setPendente({ ...pendente, tentouTodos: true }); verTodos(true); return; }
     mostrarAviso(servicos.erro
       ? 'Não foi possível abrir o serviço do aviso: a leitura dos serviços falhou. Atualize a tela e tente de novo.'
-      : 'Não encontrei o serviço deste aviso. Confira na Lista, em "Todos" (ele pode ter sido cancelado).', 'atencao');
+      : 'Não encontrei o serviço deste aviso. Confira em "Mais filtros", "Todos" (ele pode ter sido cancelado).', 'atencao');
     setPendente(null);
     if (pendente.doEndereco) tirarEnderecoDoRegistro('terceiros');
   }, [pendente, servicos.lido, lista, servicos.erro, trocandoJanela, abrirGrupo, abrirOrdem]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -538,7 +539,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
             verValor={verValor} ver={filtros.ver} aoAbrir={abrirServico} aoAbrirGrupo={abrirGrupo} />
         )}
         {lido && aba === 'lista' && (
-          <ListaDosServicos servicos={visiveis} todos={lista} ver={filtros.ver} erro={servicos.erro} marcados={marcados} aoMarcar={marcarParaPagamento} escolha={escolha} aoEscolher={setEscolha}
+          <ListaDosServicos servicos={visiveis} todos={lista} ver={filtros.ver} buscando={!!filtros.busca.trim()} erro={servicos.erro} marcados={marcados} aoMarcar={marcarParaPagamento} escolha={escolha} aoEscolher={setEscolha}
             aoAbrirServico={abrirServico} aoEditarServico={editarServico} aoAbrirGrupo={abrirGrupo} ligacoes={{ ...ligacoes, aoIrParaRegistro: () => {} }} />
         )}
         {lido && aba === 'tabela' && (

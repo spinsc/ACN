@@ -43,9 +43,9 @@ const MAXIMO_DE_ANEXOS_NO_SERVICO = 30;   // o limite do banco (terceiros_limpar
 
 const numeroParaTexto = (v: unknown): string => (v == null || v === '' ? '' : String(v).replace('.', ','));
 
-function Item({ rotulo, children, largo = false }: { rotulo: string; children: React.ReactNode; largo?: boolean }) {
+function Item({ rotulo, children, largo = false, naoSuja = false }: { rotulo: string; children: React.ReactNode; largo?: boolean; naoSuja?: boolean }) {
   return (
-    <div className={'acn-terc-det-item' + (largo ? ' largo' : '')}>
+    <div className={'acn-terc-det-item' + (largo ? ' largo' : '')} data-acn-nao-suja={naoSuja ? '' : undefined}>
       <span className="acn-terc-det-rot">{rotulo}</span>
       <div className="acn-terc-det-val">{children}</div>
     </div>
@@ -295,7 +295,8 @@ export function ModalDoServico({ servico, mapaTipos, mapaPrestadores, prestadore
                 </Item>
               )}
 
-              <Item rotulo={`Anexos${(s.anexos || []).length ? ` (${s.anexos.length})` : ''}`} largo>
+              {/* o anexo grava na hora: não conta como mudança por salvar */}
+              <Item naoSuja rotulo={`Anexos${(s.anexos || []).length ? ` (${s.anexos.length})` : ''}`} largo>
                 {(s.anexos || []).length > 0 && (
                   <GrupoDeArquivos zip="Anexos do servico">
                   <ul className="acn-terc-anexos">
@@ -497,7 +498,7 @@ export function ModalDoGrupo({ ids, statusInicial, servicos, mapaTipos, mapaPres
           )}
           <p className="acn-terc-det-desc">{base.descricao}</p>
           {textoDasPecas(base) && <p className="acn-terc-dica"><strong>{rotuloDasPecas(tipoDe(base))}:</strong> {textoDasPecas(base)}</p>}
-          <div className="acn-terc-grupo-barra" data-acn-nao-suja="">
+          <div className="acn-terc-grupo-barra" data-acn-nao-suja={modo === 'detalhe' ? '' : undefined}>
             <label className="acn-terc-marca">
               <input type="checkbox" checked={todosMarcados} onChange={() => setMarcados(todosMarcados ? new Set() : new Set(linhas.map((l) => l.id)))} />
               <span>{marcadas.length} de {linhas.length} carros marcados</span>
@@ -558,7 +559,7 @@ export function ModalDoGrupo({ ids, statusInicial, servicos, mapaTipos, mapaPres
           )}
           {erro && <Faixa tom="erro">{erro}</Faixa>}
 
-          <div className="acn-rolagem" data-acn-nao-suja="">
+          <div className="acn-rolagem" data-acn-nao-suja={modo === 'detalhe' ? '' : undefined}>
             <table className="acn-tabela acn-densa">
               <thead>
                 <tr><th aria-label="Marcar"></th><th>Nº</th><th>Carro</th><th>Prestador</th><th>Dia</th><th>Situação</th>{verValor && <th>Valor</th>}<th>Ações</th></tr>

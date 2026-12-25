@@ -120,12 +120,13 @@ export function ModeloDoContrato({ config, podeEditar, aoSalvar, aoRecarregar, c
       </CartaoVn>
 
       {erro && <Faixa tom="erro">{erro}</Faixa>}
+      {/* data-acn-salvar: a pergunta ao sair com mudanças usa este botão, nunca o de aprovar */}
       <div className="acn-terc-modelo-botoes">
         <Botao variante="secundario" icone={mdiPrinterOutline} onClick={imprimirExemplo}>Imprimir um exemplo</Botao>
         {podeEditar && (
           <>
             <Botao variante="secundario" icone={mdiUndo} disabled={!sujo || ocupado} onClick={descartar}>Descartar mudanças</Botao>
-            <Botao variante="secundario" icone={mdiContentSave} disabled={!sujo || ocupado} onClick={() => salvar(false)}>{ocupado ? 'Gravando…' : 'Salvar'}</Botao>
+            <Botao variante="secundario" icone={mdiContentSave} data-acn-salvar="" disabled={!sujo || ocupado} onClick={() => salvar(false)}>{ocupado ? 'Gravando…' : 'Salvar'}</Botao>
             <Botao variante="primario" icone={mdiCheckBold} disabled={ocupado || (modelo.aprovada && !sujo)} onClick={() => salvar(true)}>Salvar e aprovar o texto</Botao>
           </>
         )}

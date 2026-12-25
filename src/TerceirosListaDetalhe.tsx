@@ -15,7 +15,7 @@ import type { CartaoDoQuadro, ServicoDeTerceiro } from './TerceirosFluxo';
 type DoServico = Omit<React.ComponentProps<typeof ModalDoServico>, 'servico' | 'onClose' | 'modo' | 'editarAoAbrir' | 'aoEditar' | 'aoAbrirJanela'>;
 type Props = {
   /** os que passam nos filtros (a lista) e todos os lidos (o detalhe mostra sempre a última leitura, mesmo do que o filtro esconde) */
-  servicos: ServicoDeTerceiro[]; todos: ServicoDeTerceiro[]; ver?: string; erro?: string | null;
+  servicos: ServicoDeTerceiro[]; todos: ServicoDeTerceiro[]; ver?: string; buscando?: boolean; erro?: string | null;
   marcados: Set<string>; aoMarcar: (servicos: ServicoDeTerceiro[], marcar: boolean) => void;
   escolha: EscolhaDaLista | null; aoEscolher: (e: EscolhaDaLista | null) => void;
   aoAbrirServico: (s: ServicoDeTerceiro) => void; aoEditarServico: (s: ServicoDeTerceiro) => void; aoAbrirGrupo: (c: { servicos: ServicoDeTerceiro[]; base: ServicoDeTerceiro }) => void;
@@ -25,10 +25,10 @@ type Props = {
 
 const ORDEM_DO_TOM = ['ruim', 'atencao', 'info', 'bom', 'neutro', 'prazo'];
 
-export function ListaDosServicos({ servicos, todos, ver, erro, marcados, aoMarcar, escolha, aoEscolher, aoAbrirServico, aoEditarServico, aoAbrirGrupo, ligacoes }: Props) {
+export function ListaDosServicos({ servicos, todos, ver, buscando, erro, marcados, aoMarcar, escolha, aoEscolher, aoAbrirServico, aoEditarServico, aoAbrirGrupo, ligacoes }: Props) {
   const { mapaTipos, mapaPrestadores, choques, hoje, verValor } = ligacoes;
   const itens = useMemo(() => itensDaLista(servicos), [servicos]);
-  const grupos = useMemo(() => gruposDaLista(ver), [ver]);
+  const grupos = useMemo(() => gruposDaLista(ver, buscando), [ver, buscando]);
   // com algo digitado no detalhe a releitura não o troca, mesmo que o cartão tenha mudado de chave (R15)
   const [fixo, setFixo] = useState<string | null>(null);
   const agora = escolhaAgora(escolha, itens, fixo);

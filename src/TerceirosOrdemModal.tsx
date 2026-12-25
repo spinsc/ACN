@@ -265,7 +265,7 @@ export function ModalDaOrdem({ ordemId, ordens, servicos, mapaTipos, mapaPrestad
         : (
           <JanelaVn nome={`Ordem de serviço ${ordem.numero}`} titulo={nome} selos={situacao} sub={apoio} tamanho="media" className="acn-tcv acn-tcv-larga" onFechar={onClose}
             rodape={<Botao variante="primario" onClick={onClose}>Fechar</Botao>}>
-            <div className="acn-form-cheio acn-tcv-corpo" data-acn-nao-suja="">{conteudo}</div>
+            <div className="acn-form-cheio acn-tcv-corpo">{conteudo}</div>
           </JanelaVn>
         )}
 

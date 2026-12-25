@@ -18,7 +18,7 @@
 
 **O que acontece:** o prestador passa a aparecer ao pedir e ao agendar. **Razão social, CNPJ e endereço saem no contrato**; o que faltar sai **em branco** para escrever à mão.
 
-Na lista, **Editar** (lápis) muda os dados e **Desativar** tira o prestador das listas de escolha. **Nada se apaga:** os serviços antigos continuam mostrando o nome, e **Reativar** traz o prestador de volta. O filtro **Situação** mostra **Ativos**, **Inativos** ou **Todos**, e a coluna de serviços mostra quantos o prestador já tem.
+A aba tem duas formas, à direita: **Lista**, com a ficha do prestador ao lado, e **Tabela**, com todos em linhas; o sistema lembra a sua escolha. Na ficha (ou na linha), **Editar** muda os dados e **Desativar** tira o prestador das listas de escolha. **Nada se apaga:** os serviços antigos continuam mostrando o nome, e **Reativar** traz o prestador de volta. O filtro **Situação** mostra **Ativos**, **Inativos** ou **Todos**, e **Pedidos** mostra quantos o prestador já tem.
 
 > **Dica:** se um prestador não aparece na hora de agendar, é um destes três: ele **não faz aquele tipo** (confira o campo **Que serviços faz**), está **inativo**, ou ainda não foi cadastrado.
 
@@ -32,7 +32,7 @@ Na lista, **Editar** (lápis) muda os dados e **Desativar** tira o prestador das
 
 **Passo a passo**
 
-1. Abra a aba **Tipos de serviço** e clique em **Cadastrar tipo** (ou em **Editar**, o lápis).
+1. Abra a aba **Tipos de serviço** e clique em **Cadastrar tipo** (ou escolha o tipo na lista e clique em **Editar**).
 2. Escreva o **Nome do tipo de serviço \***.
 3. Escolha **Quem marca a data \***:
 
@@ -98,4 +98,4 @@ Os valores vêm **como número** (o Excel soma e ordena). **Quem não vê valore
 
 > **Atenção:** se o navegador **barrar a janela**, a tela diz isso em vermelho e pede para liberar as janelas deste endereço. Libere e clique de novo.
 
-> **Dica:** o relatório lê os serviços **do mês escolhido**, não a janela de 120 dias da Lista: dá para abrir um mês antigo sem clicar em **Mostrar todos**.
+> **Dica:** o relatório lê os serviços **do mês escolhido**, não a janela de 120 dias da aba Serviços: dá para abrir um mês antigo sem clicar em **Mostrar todos**.
