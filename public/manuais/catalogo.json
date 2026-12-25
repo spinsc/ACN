@@ -392,6 +392,10 @@
     "mudancas": [
       {
         "data": "2026-12-25",
+        "texto": "Nova OP: diz tudo o que falta de uma vez, o ✕ e o Cancelar perguntam quando há algo digitado, o item sem código pode ser pedido aos administradores e os erros vêm em português. Sem foto nova."
+      },
+      {
+        "data": "2026-12-25",
         "texto": "Quando o motivo da espera é o Comercial ou o cliente, o vendedor da OP é avisado na caixa de Menções. Sem foto nova."
       },
       {
