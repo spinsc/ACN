@@ -209,3 +209,5 @@ Feito sobre `origin/main` 9c44f946. Rascunho de `inventario.cjs`: conferir linha
 ## Consultas, gravações e permissões
 
 Nenhuma mudou: as janelas saíram de `VendasTelecomTab.tsx` para `VendasTelecomJanelas.tsx` com o mesmo código de gravação (comparado linha a linha na revisão independente). O andamento do contato (`crm_historico`), que só a janela lia, também é lido ao escolher um contato na Lista: uma leitura por escolha.
+
+A trava acusa só uma contagem, que não é consulta nem gravação: `ehEncerrado` (+2, a mesma regra usada na linha e no detalhe da Lista).

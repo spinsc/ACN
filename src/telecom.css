@@ -91,3 +91,5 @@ html body .acn-vn.acn-tel td .acn-link-b:not(#acn), html body .acn-vn.acn-tel .a
 html body .acn-vn.acn-tel .acn-vtel-tabela td.acn-vtel-atrasado:not(#acn) { color: var(--acn-vn-ruim) !important; font-weight: 700; }
 @media (max-width: 639.98px) { .acn-tel-campo[data-aberta] > .acn-vn-barra { display: none; } }
 .acn-tel-dica { margin: 0; font-size: 13px; color: var(--acn-vn-texto); }
+/* o último cartão da coluna sobe acima do 📌 e do 💬 */
+.acn-tel .acn-vn-coluna-corpo { padding-bottom: var(--acn-folga-flutuantes); }
