@@ -5,7 +5,7 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Nota de serviço vira conta a pagar (P5 das contas a pagar, 24/12/2026): a tela foi publicada em 24/12 (`c9e6f2b8`, Deploy e Verificação verdes, conferida no site); o banco ainda NÃO foi aplicado** (a confirmação do conector venceu sem clique). Decisões do Matheus: a conta nasce sozinha ao guardar a nota, pelo valor líquido e com o retido escrito; prestador já pago por outro caminho segura a nota na visão "Notas de serviço" para ele ligar. Ensaio do banco 26 de 26 (tudo desfeito); regras 996; teste de tela 31 de 31 com dado inventado (e o das Contas a pagar, 232 de 232); 13 de 13 defeitos plantados.
+**Nota de serviço vira conta a pagar (P5 das contas a pagar, 24/12/2026): NO AR.** Tela publicada em 24/12 (`c9e6f2b8`, Deploy e Verificação verdes, conferida no site) e **banco aplicado em 25/12** (o Matheus rodou pelo terminal). Decisões dele: a conta nasce sozinha ao guardar a nota, pelo valor líquido e com o retido escrito; prestador já pago por outro caminho segura a nota na visão "Notas de serviço" para ele ligar. Conferido depois: regra de acesso, nenhuma função aberta à chave pública, leitura de Admin com os 263 títulos em 0,17 s, custo das telas igual ao de antes. Testes: ensaio do banco 26 de 26 (desfeito), regras 996, tela 31 de 31 e 232 de 232, 13 de 13 defeitos plantados. **Ninguém usou com nota real** (não há nenhuma guardada). **Não ensaiado:** o roteiro de desfazer e o estorno de um título de nota de serviço.
 
 **Comercial, Onda 2 (24/12/2026): o código foi publicado com o OK do Matheus pelo push que leva este commit** (`e86b08dc`; conferir com `gh run list`). **O gatilho dos avisos foi aplicado em 24/12** (com o OK dele), então a Onda 2 está completa no ar. No "Liberar Fiscal" o cliente sai do cadastro e pode valer para todas as OPs da venda; o Comercial e o Início mostram as vendas esperando a liberação; o vendedor é avisado quando a venda fica pronta e quando a nota sai. O ensaio da versão final do gatilho passou **16 de 16** (lote de 90 OPs: 147 ms entrando na etapa, 388 ms saindo; tudo desfeito); aplicado depois, na segunda confirmação (a primeira venceu sem clique). Testes: 954 de regra, 66 de 66 defeitos plantados, 40 conferências de tela na cena nova e 38, 39, 39 e 17 nas vizinhas, tudo com dado inventado e gravação bloqueada.
 
@@ -98,8 +98,6 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-**Nota de serviço (P5): a tela já está no ar e o Matheus já autorizou o banco (24/12, "Publicar e aplicar"). Falta, com ele na frente do computador para confirmar,** aplicar `supabase/sql/financeiro_titulos_nfse.sql` (migração `financeiro_titulos_nfse`), rodar `npm run tipos-banco`, `conferir` e o `/saude-banco`. Quem estiver com a aba aberta desde antes precisa atualizar a página.
-
 **Comercial, Onda 2:** publicada e com o gatilho no banco; nada a fazer no código. Ondas 3 a 8 só com pedido.
 
 **Antes de tudo, visual:** esperar o retorno do Matheus olhando o site. Se apontar uma tela, mexer nela (estilos em `src/design.css`; cores por setor em `src/DashboardTab.tsx`, `COR_DA_TELA`) e atualizar o manual do setor no mesmo commit.
@@ -115,7 +113,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 4. Alertas de banco / deploy
 
-- **24/12, P5: nada aplicado no banco (tela já publicada).** A migração `financeiro_titulos_nfse` (tabela `financeiro_notas_servico`, funções e remendos em quatro funções das contas a pagar) pode ser aplicada a qualquer momento, com o Matheus confirmando. Em 24/12 não havia nota de serviço guardada no banco.
+- **25/12, P5: `financeiro_titulos_nfse` APLICADA** (tabela `financeiro_notas_servico`, funções `financeiro_nfse_*` e remendos em quatro funções das contas a pagar; nenhum dado mexido). Foi aplicada por `supabase db query --remote -f` pelo Matheus (a janela do `apply_migration` venceu três vezes), então **não aparece na lista de migrações do Supabase**. Desfazer: `supabase/sql/financeiro_titulos_nfse_reverter.sql` (recusa se já houver título ou decisão).
 - **24/12: aplicadas `financeiro_carga_focco` e `financeiro_aviso_diario`** (só estruturas e funções novas; `calendario_alvos` por remendo de texto). **Aplicado também `emissor_recebidas_cte_nfse`** (CT-e/NFS-e: 4 colunas, 2 funções só do servidor, 6 funções remendadas, 2 políticas). Os ensaios gastaram números de TP e TR (os próximos saltam).
 - **Comercial, Onda 2:** migração `comercial_avisos_de_venda` **APLICADA em 24/12** (duas funções sem acesso de fora e o gatilho `oples_avisar_venda` em `oples`; conferido: corpo igual ao do repositório, nenhum aviso nem OP de teste criados, sem timeout). Desfazer: `supabase/sql/comercial_avisos_de_venda_reverter.sql`. Os tipos do banco não mudam com ela.
 - **Banco (24/12, fluxo de caixa): migrações `financeiro_fluxo_r4` e `financeiro_fluxo_r4_nota_de_ata` APLICADAS antes do push do código** (24/12): duas tabelas novas vazias (`financeiro_fluxo_saldos` e `financeiro_fluxo_config`, uma linha com o prazo de 30 dias) e as funções `financeiro_fluxo_ler`/`_gravar`; nada de dado existente mexido; saúde do banco normal depois. Desfazer: `supabase/sql/financeiro_fluxo_r4_reverter.sql` (para se houver saldo informado).
