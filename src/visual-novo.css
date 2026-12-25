@@ -51,6 +51,8 @@ body.dark .acn-vn {
 
 /* ── A tela: ocupa a área de conteúdo inteira; lista, detalhe e colunas rolam por dentro ─────────────────────── */
 html body .acn-main:has(.acn-vn-tela):not(.acn-main-tv):not(#acn) { padding: 0 !important; }
+/* a tela nova diz o próprio nome no caminho do cabeçalho (e no topo do celular): o título antigo do DashboardTab sairia duas vezes */
+.acn-main:has(.acn-vn-tela) > .acn-tela-cab { display: none; }
 .acn-vn-tela { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--acn-vn-fundo); }
 .acn-vn-marca { display: contents; }
 .acn-vn-conteudo { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
@@ -69,6 +71,7 @@ html body .acn-vn .acn-vn-abas .acn-aba em { padding: 1px 8px; font-size: 12px; 
 .acn-vn-barra-dir { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-left: auto; }
 .acn-vn-busca { display: flex; align-items: center; gap: 8px; min-width: 0; height: var(--acn-vn-alvo); padding: 0 10px; border: 1px solid var(--acn-vn-borda); border-radius: 8px; background: var(--acn-vn-folha); color: var(--acn-vn-apagado); }
 .acn-vn-barra .acn-vn-busca { flex: 0 1 260px; }
+@media (pointer: coarse) { .acn-vn-busca { height: 42px; } html body .acn-vn .acn-chips.acn-vn-visao > button:not(#acn) { min-height: 40px; } }
 .acn-vn-busca:focus-within { border-color: var(--acn-vn-link); box-shadow: var(--acn-focus); }
 html body .acn-vn .acn-vn-busca input:not(#acn) { flex: 1; min-width: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0 !important; background: transparent !important; color: var(--acn-vn-tinta) !important; font-size: 14px; box-shadow: none; }
 .acn-vn-busca input::-webkit-search-cancel-button { display: none; }

@@ -104,7 +104,7 @@ const escritaSimulada = (url, metodo) => {
   await abrirTela('#/pcp', 'ZZ95');
   const linha = await page.evaluate(() => [...document.querySelectorAll('table tbody tr')].find((x) => x.innerText.includes('ZZ95'))?.innerText || '');
   confere('selo "Devolvida 1×" e o motivo na linha', /Devolvida 1×/.test(linha) && /O carro não chegou: ZZ o carro nao veio/.test(linha), linha);
-  confere('e o botão de liberar a produção', /LIBERAR PRODUÇÃO/.test(linha), linha);
+  confere('e o botão de liberar a produção', /Liberar produção/.test(linha), linha);
   if (pasta) await page.screenshot({ path: path.join(pasta, 'dev_prod_2_pcp.png') });
 
   confere('sem falha de página', falhasDePagina.length === 0, falhasDePagina.slice(0, 3));

@@ -192,7 +192,7 @@ const tudoDe = (t, re) => gravadas(t, re).map(corpo).flatMap(c => (Array.isArray
     confere('a OP que nunca voltou não ganha nada', await page.evaluate(() => { const tr = [...document.querySelectorAll('tbody tr')].find(x => x.innerText.includes('A9798.2612') && x.getClientRects().length); return !!tr && !tr.querySelector('[data-teste="devolucao-da-op"]'); }));
     confere('no lote, a linha de cima conta quantas unidades já voltaram', await page.evaluate(() => /1 já devolvida\(s\)/.test(document.body.innerText)));
     await page.screenshot({ path: path.join(FOTOS, 'devolucao_pcp_triagem.png') });
-    const abriu = await page.evaluate(() => { const tr = [...document.querySelectorAll('tbody tr')].find(x => x.innerText.includes('A9796.2612') && x.getClientRects().length); const b = tr && [...tr.querySelectorAll('button')].find(x => /CONFIGURAR|REVER BOM/.test(x.innerText)); if (!b) return false; b.click(); return true; });
+    const abriu = await page.evaluate(() => { const tr = [...document.querySelectorAll('tbody tr')].find(x => x.innerText.includes('A9796.2612') && x.getClientRects().length); const b = tr && [...tr.querySelectorAll('button')].find(x => /Configurar|Rever BOM/.test(x.innerText)); if (!b) return false; b.click(); return true; });
     await espera(1500);
     const faixa = await page.evaluate(() => { const f = document.querySelector('[data-teste="faixa-devolvida"]'); return f ? f.innerText.replace(/\s+/g, ' ').trim() : null; });
     confere('a janela de configurar a OP mostra o que foi apontado, no topo', abriu && /A9796\.2612 — Devolvida 2×: Chicote: ZZ chicote 64 errado/.test(faixa || ''), faixa);
