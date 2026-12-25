@@ -148,7 +148,7 @@ export type ParametrosGravados = Partial<ParamsDaFormacao> & { usar_globais?: bo
 export type EdicaoDaFormacao = {
   nome: string; empresa: string; plataforma_id: string | null; params: ParametrosGravados; itens: Omit<ItemDaFormacao, '_id'>[]; desconto_maximo_pct: number;
 };
-export type RascunhoDaFormacao = { conteudo: EdicaoDaFormacao; salvoEm?: string; usuario?: string | null; id: string | null };
+export type RascunhoDaFormacao = { conteudo: EdicaoDaFormacao; salvoEm?: string; usuario?: string | null; id: string | null; plataformaPorCodigo?: boolean };
 
 /** O que se grava na linha da formação (`cotacoes_precos`) ao salvar, criar versão ou finalizar. */
 export type PayloadDaFormacao = Database['public']['Tables']['cotacoes_precos']['Insert'];
@@ -157,7 +157,7 @@ export type PayloadDaFormacao = Database['public']['Tables']['cotacoes_precos'][
 export type ConflitoDeEdicao = { payload: PayloadDaFormacao; dono: string; quando: string | null };
 
 /** Uma linha do resumo por composição: o rótulo, qual total mostrar e como formatar. */
-export type LinhaDeComposicao = { label: string; k: keyof Totais; fmt: (v: number) => string; hide: boolean; semUnitario?: boolean };
+export type LinhaDeComposicao = { label: string; k: keyof Totais; fmt: (v: number) => string; semUnitario?: boolean };
 
 /** Uma linha do histórico de alterações da formação (`cotacoes_precos_log`). */
 export type LogDaFormacao = Database['public']['Tables']['cotacoes_precos_log']['Row'];

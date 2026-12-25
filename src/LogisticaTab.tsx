@@ -31,6 +31,8 @@ import { avisoDoRecebimento, type Candidata } from './ComprasConferencia';
 import { CampoCep } from './CampoCep';
 import { CampoMoeda } from './CampoMoeda';
 import { useAbaNoEndereco } from './AbaNoEndereco';
+import { aoMudarEndereco, enderecoAtual } from './EnderecoDoNavegador';
+import { registroDaTelaNoEndereco } from './Rotas';
 import { itensDaEntrega, conferir, descricaoDoRecebido, erroDaConferencia, quantidadeBr, textoDoItem, type ListaDaEntrega } from './RecebimentoItens';
 import { lerLotes, gravarLote, encerrarLotes, marcarChegadasDoLote, enviarFotosDoRecebimento, erroDasFotos, nomesDoCnpj } from './RecebimentoLotesDados';
 import { lotesDaEntrega, listaComFalta, totalDosLotes, totalComLotes, nfsJuntas, textoDosLotes, erroDoParcial, erroDoParcialSemItens, itensDoLote, recebidoPorPosicao,
@@ -1121,7 +1123,14 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
   // na Menção não abria o frete (o recado ficava guardado, esperando). Quem chega com esse recado parte da aba Fretes (`inicial`: o endereço, se disser a aba, manda) e, com a tela
   // já aberta em outra aba, o efeito logo abaixo a troca. O recado NÃO é apagado aqui: quem o consome é o painel de Fretes, ao montar.
   const recadoDeFrete = () => (window as Livre).__acnDeepLink?.contexto === 'frete_aprovacao';
-  const [abaLog, setAbaLog] = useAbaNoEndereco({ tela: 'logistica', inicial: () => (recadoDeFrete() ? 'fretes' : null) });
+  const pedeUmFrete = () => registroDaTelaNoEndereco(enderecoAtual(), 'logistica')?.tipo === 'frete';
+  const [abaLog, setAbaLog] = useAbaNoEndereco({ tela: 'logistica', inicial: () => (recadoDeFrete() || pedeUmFrete() ? 'fretes' : null) });
+  // 24/12/2026: o pedido de frete tem endereço (`#/logistica/frete/<código>`) e mora na aba Fretes: com a tela já aberta noutra aba, o endereço de um frete (atalho da OP, link, Voltar) troca para ela
+  useEffect(() => {
+    const sincronizar = () => { if (pedeUmFrete()) setAbaLog('fretes'); };
+    sincronizar();
+    return aoMudarEndereco(sincronizar, { internas: true });
+  }, []);
   useEffect(() => {
     const irParaFretes = () => { if (recadoDeFrete()) setAbaLog('fretes'); };
     window.addEventListener('acn:abrir-registro', irParaFretes);

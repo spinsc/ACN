@@ -1620,9 +1620,6 @@ export type Database = {
       }
       oples: {
         Row: {
-          cancel_pedido_motivo: string | null
-          cancel_pedido_por_id: string | null
-          cancel_pedido_em: string | null
           almox_falta_material: string | null
           almox_horas_na_fila: number | null
           almox_motivo_espera: string | null
@@ -1640,6 +1637,9 @@ export type Database = {
           boxes: string[] | null
           boxes_historico: any
           canal_venda: string | null
+          cancel_pedido_em: string | null
+          cancel_pedido_motivo: string | null
+          cancel_pedido_por_id: string | null
           categoria_servico: string | null
           centro_custo: string | null
           chassi: string | null
@@ -1920,9 +1920,6 @@ export type Database = {
           | "op_saida_conjunta_motivo"
           | "op_valor_congelado"
         Insert: {
-          cancel_pedido_motivo?: string | null
-          cancel_pedido_por_id?: string | null
-          cancel_pedido_em?: string | null
           almox_falta_material?: string | null
           almox_horas_na_fila?: number | null
           almox_motivo_espera?: string | null
@@ -1940,6 +1937,9 @@ export type Database = {
           boxes?: string[] | null
           boxes_historico?: any
           canal_venda?: string | null
+          cancel_pedido_em?: string | null
+          cancel_pedido_motivo?: string | null
+          cancel_pedido_por_id?: string | null
           categoria_servico?: string | null
           centro_custo?: string | null
           chassi?: string | null
@@ -2207,9 +2207,6 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
-          cancel_pedido_motivo?: string | null
-          cancel_pedido_por_id?: string | null
-          cancel_pedido_em?: string | null
           almox_falta_material?: string | null
           almox_horas_na_fila?: number | null
           almox_motivo_espera?: string | null
@@ -2227,6 +2224,9 @@ export type Database = {
           boxes?: string[] | null
           boxes_historico?: any
           canal_venda?: string | null
+          cancel_pedido_em?: string | null
+          cancel_pedido_motivo?: string | null
+          cancel_pedido_por_id?: string | null
           categoria_servico?: string | null
           centro_custo?: string | null
           chassi?: string | null
@@ -2494,6 +2494,13 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Relationships: [
+          {
+            foreignKeyName: "oples_cancel_pedido_por_id_fkey"
+            columns: ["cancel_pedido_por_id"]
+            isOneToOne: false
+            referencedRelation: "auth_usuarios"
+            referencedColumns: ["id"]
+          },
           {
             foreignKeyName: "oples_cliente_id_fkey"
             columns: ["cliente_id"]
@@ -3625,12 +3632,16 @@ export type Database = {
           emissao_teste: boolean
           empresa: string
           receber: boolean
+          receber_cte: boolean
+          receber_nfse: boolean
           rodando_desde: string | null
           ultima_leitura_em: string | null
           ultima_leitura_erro: string | null
           ultima_leitura_ok: boolean | null
           ultima_leitura_resumo: string | null
+          versao_cte: number
           versao_lida: number
+          versao_nfse: number
         }
         ComputedFields: never
         Insert: {
@@ -3642,12 +3653,16 @@ export type Database = {
           emissao_teste?: boolean
           empresa: string
           receber?: boolean
+          receber_cte?: boolean
+          receber_nfse?: boolean
           rodando_desde?: string | null
           ultima_leitura_em?: string | null
           ultima_leitura_erro?: string | null
           ultima_leitura_ok?: boolean | null
           ultima_leitura_resumo?: string | null
+          versao_cte?: number
           versao_lida?: number
+          versao_nfse?: number
         }
         Update: {
           ambiente?: string
@@ -3658,12 +3673,16 @@ export type Database = {
           emissao_teste?: boolean
           empresa?: string
           receber?: boolean
+          receber_cte?: boolean
+          receber_nfse?: boolean
           rodando_desde?: string | null
           ultima_leitura_em?: string | null
           ultima_leitura_erro?: string | null
           ultima_leitura_ok?: boolean | null
           ultima_leitura_resumo?: string | null
+          versao_cte?: number
           versao_lida?: number
+          versao_nfse?: number
         }
         Relationships: [
           {

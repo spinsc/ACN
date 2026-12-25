@@ -183,7 +183,7 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 - **3.4** A pausa avisa o Compras quando há pedido aberto. [P]
 - **3.5** **Medir depois de 30 dias** se as devoluções pedidas pelo Comercial (7 de 18) caem; só então decidir se vale um botão "puxar a OP de volta". [P]
 
-**Onda 3, como ficou (24/12/2026; construída e testada com dado inventado; ainda não publicada):**
+**Onda 3, como ficou (construída em 24/12/2026 e testada com dado inventado; banco aplicado e tela publicada em 25/12/2026, com o OK do Matheus):**
 
 - **3.1** Editar a OP, os itens vendidos (janela da OP) e o lote: quem não é gerente não grava o que está travado depois do kit (D21) e ganha a faixa vermelha com **"Pedir mudança"** (vai a quem está com a OP e ao PCP, fica no histórico). O gerente escreve o motivo (D22). Toda mudança de venda de OP que já saiu do Comercial grava "de → para" e avisa o setor que está com ela (e o PCP se a lista já saiu; Fiscal se a nota está pendente). O fluxo trocado por ali obedece à troca de fluxo (sem remessa nem parte embalada).
 - **3.2** "Perdido" e "Desistência" (CRM e Vendas do Telecom) com OP viva mostram as OPs e exigem motivo; viram **pedido ao gerente**, que pausa a OP quando ela ainda pode ser pausada (D23). Faixa vermelha no Comercial para o gerente, que confirma (mostra o que sai sozinho e o que fica) ou não aceita. Quem cancela é o banco (`supabase/sql/comercial_cancelamento.sql`). O pedido é feito antes de o card sair do funil (se o banco recusar, nada muda); o card que volta retira o pedido; com o pedido pendente a OP não anda nos setores nem vai ao Fiscal. "Faturado" do card passou a ignorar OP cancelada.

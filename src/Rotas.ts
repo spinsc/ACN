@@ -58,7 +58,7 @@ export type TipoDeRegistro = 'op' | 'viagem' | 'demanda';
 const PALAVRA_DO_REGISTRO: Record<TipoDeRegistro, string> = { op: 'op', viagem: 'viagem', demanda: 'demanda' };
 
 /** Os registros que moram DENTRO de uma tela (Fase 3): a palavra de cada um no endereço, depois do nome da tela. */
-export type TipoDeRegistroDaTela = 'licitacao' | 'contrato' | 'card' | 'pedido' | 'os' | 'servico' | 'ficha' | 'tarefa' | 'ofi' | 'vistoria' | 'projeto' | 'preco';   // `preco` = o detalhe de uma formação em Preços Formados (Fase 6, 26/11/2026); `projeto` = a demanda do Desenvolvimento da Engenharia, numa janela própria (Fase 6, 26/11/2026); `vistoria` = a ficha (janela VER) da vistoria de pátio (Fase 6, 26/11/2026); `ofi` = a ordem de fabricação interna (Fase 6, 26/11/2026; mora nas filas de Serralheria, Chicotes e Laboratório); `tarefa` = a tarefa do Financeiro (Fase 6, 26/11/2026); `servico` = o serviço de terceiro (Fase 5, 26/11/2026); `ficha` = a ficha de atendimento em garantia (Fase 6, 26/11/2026)
+export type TipoDeRegistroDaTela = 'licitacao' | 'contrato' | 'card' | 'pedido' | 'os' | 'servico' | 'ficha' | 'tarefa' | 'ofi' | 'vistoria' | 'projeto' | 'preco' | 'frete';   // `frete` = o pedido de frete, na aba Fretes da Logística (24/12/2026); `preco` = o detalhe de uma formação em Preços Formados (Fase 6, 26/11/2026); `projeto` = a demanda do Desenvolvimento da Engenharia, numa janela própria (Fase 6, 26/11/2026); `vistoria` = a ficha (janela VER) da vistoria de pátio (Fase 6, 26/11/2026); `ofi` = a ordem de fabricação interna (Fase 6, 26/11/2026; mora nas filas de Serralheria, Chicotes e Laboratório); `tarefa` = a tarefa do Financeiro (Fase 6, 26/11/2026); `servico` = o serviço de terceiro (Fase 5, 26/11/2026); `ficha` = a ficha de atendimento em garantia (Fase 6, 26/11/2026)
 
 /** Quais registros cada tela conhece (id interno da tela → as palavras que valem depois do nome dela). Tela que não está aqui não tem endereço de registro. */
 export const REGISTROS_DAS_TELAS: Readonly<Record<string, readonly TipoDeRegistroDaTela[]>> = {
@@ -73,6 +73,7 @@ export const REGISTROS_DAS_TELAS: Readonly<Record<string, readonly TipoDeRegistr
   serralheria: ['ofi'],   // a OFI (ordem de fabricação interna) mora na fila de cada setor que fabrica: o endereço é o do setor DESTINO dela, e a palavra não colide com as abas (demandas, relatorios)
   chicotes: ['ofi'],
   laboratorio: ['ofi'],
+  logistica: ['frete'],   // a janela do pedido de frete mora na aba Fretes (a palavra é outra que a da aba, `fretes`)
   financeiro: ['tarefa'],   // a tarefa mora na aba Tarefas (`kanban`) do Financeiro; a palavra não colide com nenhuma aba da tela
 };
 

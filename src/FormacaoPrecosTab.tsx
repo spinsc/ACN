@@ -1,12 +1,12 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { confirmarRemocao } from './Feedback';
+import { confirmarRemocao, mostrarAviso } from './Feedback';
 import { bancoFormacao as supabase } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import Linkify from './Linkify';
 import { loteDe, grupoDe, subgrupoDe, chaveItem, chaveSub, qtdDoItem, qtdDoSubgrupo,
          somarResultados, estruturaFormacao, custoComImpostos, precoUnitario } from './FormacaoCalculo';
-import { temPoderDeGerente, perfilComPoderes, ehAdminOuGerente, podeCadastrarItens } from './utils/permissoes';
+import { temPoderDeGerente, ehAdminOuGerente, podeCadastrarItens } from './utils/permissoes';
 import { buscarPorPalavras, combinaBusca } from './SearchUtils';
 import { estruturaDoKitComValores } from './KitEstrutura';
 import { anexarValoresAosItens, gravarValoresDoItem } from './CadastroItensValores';
@@ -18,6 +18,7 @@ import { OrdensDeCompraDaFormacao } from './FormacaoOrdensCompra';
 import ExcluirFormacaoModal from './ExcluirFormacaoModal';
 import FormacoesExcluidas from './FormacoesExcluidas';
 import { podeExcluirFormacao, lerFamiliaDaFormacao } from './ExclusaoDeFormacao';
+import { plataformaEscolhida, plataformasParaEscolher, plataformaNaoMostrada, rotuloDaPlataforma, plataformaDoRascunho, motivoQueNaoGeraPdf } from './FormacaoPlataforma';
 import Icone from './Icone';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 6 do plano de endereços): o detalhe de uma formação em Preços Formados tem endereço próprio
@@ -932,7 +933,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: stri
 }
 
 // ─── LINHA DE ITEM ────────────────────────────────────────────────────────────
-function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGlobais, usarMarkupGlobal, params, isVendedor, onLiberarGlobais, onLiberarMarkup }: { item: ItemDaFormacao; result: ResultadoDoItem; onSet: (campo: keyof ItemDaFormacao, valor: string | number) => void; onFill: (dados: Partial<ItemDaFormacao>) => void; onExpand: (linhas: Partial<ItemDaFormacao>[]) => void; onRemove: () => void; usarParamsGlobais: boolean; usarMarkupGlobal: boolean; params: ParamsDaFormacao; isVendedor: boolean; onLiberarGlobais?: () => void; onLiberarMarkup?: () => void }) {
+function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGlobais, usarMarkupGlobal, params, onLiberarGlobais, onLiberarMarkup }: { item: ItemDaFormacao; result: ResultadoDoItem; onSet: (campo: keyof ItemDaFormacao, valor: string | number) => void; onFill: (dados: Partial<ItemDaFormacao>) => void; onExpand: (linhas: Partial<ItemDaFormacao>[]) => void; onRemove: () => void; usarParamsGlobais: boolean; usarMarkupGlobal: boolean; params: ParamsDaFormacao; onLiberarGlobais?: () => void; onLiberarMarkup?: () => void }) {
   const { custoUnitBrl, custoTotal, valorUnit, valorTotal, totalDifal, totalImposto, margem, lucroPct, validacao } = result;
   const modoTabela = item.tipo_calculo === 'TABELA';
   const lucroFam = lucroPct >= 10 ? 'ok' : lucroPct >= 5 ? 'atencao' : 'erro';
@@ -940,9 +941,6 @@ function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGl
 
   // campos de valor travados pelos parâmetros globais ficam cinza (só leitura)
   const classeGlobal = usarParamsGlobais ? ' acn-fp-travado' : '';
-
-  // Vendedor não vê custo/impostos — não há nada pra expandir (o markup fica no cabeçalho, à vista de todos).
-  const temDetalhe = !isVendedor;
 
   // Rótulo de seção reutilizável nas 3 seções do corpo expandido
   const secao = (icone: string, label: React.ReactNode) => (
@@ -997,15 +995,13 @@ function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGl
           {/* 16/11/2026 (pedido do usuário): a quantidade por unidade sobe para a linha principal, ao lado do produto — antes ficava escondida em "Custo/impostos".
               Vale para todos, inclusive o vendedor (que antes a via na linha de baixo). */}
           {campoQt}
-          {temDetalhe && (
-            <div className="acn-fp-ir-cu">
-              <div className="acn-fp-ir-rot" title="Custo unitário do produto, na moeda escolhida em Custo/impostos (sem IPI e ST)">
-                Custo unit.{item.moeda && item.moeda !== 'BRL' ? ` (${item.moeda})` : ''}
-              </div>
-              <CampoMoeda className="acn-input acn-fp-ir-campo acn-fp-num"
-                aria-label="Custo unitário do produto" value={item.custo_unit} onChange={reais =>onSet('custo_unit', reais)} casas={4} />
+          <div className="acn-fp-ir-cu">
+            <div className="acn-fp-ir-rot" title="Custo unitário do produto, na moeda escolhida em Custo/impostos (sem IPI e ST)">
+              Custo unit.{item.moeda && item.moeda !== 'BRL' ? ` (${item.moeda})` : ''}
             </div>
-          )}
+            <CampoMoeda className="acn-input acn-fp-ir-campo acn-fp-num"
+              aria-label="Custo unitário do produto" value={item.custo_unit} onChange={reais =>onSet('custo_unit', reais)} casas={4} />
+          </div>
           {/* Markup (ou desconto, no modo TABELA) deste produto — à vista e editável por todos os usuários. Com "Markup Global" ligado fica
               travado mostrando o valor global, como antes. */}
           <div className="acn-fp-ir-mk">
@@ -1022,17 +1018,15 @@ function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGl
               title={usarMarkupGlobal ? 'Vale o markup global. Clique para liberar a edição item a item.' : undefined}
               onClick={() => { if (usarMarkupGlobal) onLiberarMarkup?.(); }} />
           </div>
-          {temDetalhe && (
-            <div className="acn-fp-ir-df">
-              <div className="acn-fp-ir-rot">DIFAL %</div>
-              <input type="number" className={'acn-input acn-fp-ir-campo acn-fp-num' + classeGlobal}
-                aria-label="DIFAL % do produto" step="0.1" value={usarParamsGlobais ? params.difal_pct : item.difal_pct}
-                onChange={e=>{ if(!usarParamsGlobais) onSet('difal_pct', e.target.value); }}
-                readOnly={usarParamsGlobais}
-                title={usarParamsGlobais ? 'Vale o parâmetro global. Clique para liberar a edição item a item.' : undefined}
-                onClick={() => { if (usarParamsGlobais) onLiberarGlobais?.(); }} />
-            </div>
-          )}
+          <div className="acn-fp-ir-df">
+            <div className="acn-fp-ir-rot">DIFAL %</div>
+            <input type="number" className={'acn-input acn-fp-ir-campo acn-fp-num' + classeGlobal}
+              aria-label="DIFAL % do produto" step="0.1" value={usarParamsGlobais ? params.difal_pct : item.difal_pct}
+              onChange={e=>{ if(!usarParamsGlobais) onSet('difal_pct', e.target.value); }}
+              readOnly={usarParamsGlobais}
+              title={usarParamsGlobais ? 'Vale o parâmetro global. Clique para liberar a edição item a item.' : undefined}
+              onClick={() => { if (usarParamsGlobais) onLiberarGlobais?.(); }} />
+          </div>
           <div className="acn-fp-ir-uni">
             <div className="acn-fp-ir-rot">Valor Unit.</div>
             <div className="acn-fp-ir-vu" data-acn-familia="info">{fmtR(valorUnit)}</div>
@@ -1053,19 +1047,17 @@ function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGl
             </div>
           </div>
           <div className="acn-fp-ir-acoes">
-            {temDetalhe && (
-              <Botao variante="discreto" pequeno icone={aberto ? mdiChevronUp : mdiChevronDown}
-                onClick={() => setAberto(v => !v)} title="Moeda, IPI, ST, impostos e informações do produto">
-                {aberto ? 'Menos' : 'Custo/impostos'}
-              </Botao>
-            )}
+            <Botao variante="discreto" pequeno icone={aberto ? mdiChevronUp : mdiChevronDown}
+              onClick={() => setAberto(v => !v)} title="Moeda, IPI, ST, impostos e informações do produto">
+              {aberto ? 'Menos' : 'Custo/impostos'}
+            </Botao>
             <Botao variante="perigo-sec" pequeno icone={mdiClose} title="Remover item" aria-label="Remover item" onClick={onRemove} />
           </div>
         </div>
       </div>
 
       {/* ── Corpo expandido — reorganizado em 3 seções rotuladas ── */}
-      {aberto && temDetalhe && (
+      {aberto && (
         <div className="acn-fp-ir-corpo">
 
           {secao(mdiCashMultiple, 'Precificação')}
@@ -1191,7 +1183,7 @@ function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGl
 }
 
 // ─── ABA PREÇOS FORMADOS (Vendedores + Todos) ─────────────────────────────────
-function AbaPrecoFormados({ currentUser, isVendedor, onEditar, onClonar, abrirRegistro = null, onAbriu = null, pedirFechar = 0, onDetalhe = null }: { currentUser: UsuarioLogado; isVendedor: boolean; onEditar: (m: Formacao) => void; onClonar: (m: Formacao) => void; abrirRegistro?: Formacao | null; onAbriu?: (() => void) | null; pedirFechar?: number; onDetalhe?: ((id: string | null) => void) | null }) {
+function AbaPrecoFormados({ currentUser, onEditar, onClonar, abrirRegistro = null, onAbriu = null, pedirFechar = 0, onDetalhe = null }: { currentUser: UsuarioLogado; onEditar: (m: Formacao) => void; onClonar: (m: Formacao) => void; abrirRegistro?: Formacao | null; onAbriu?: (() => void) | null; pedirFechar?: number; onDetalhe?: ((id: string | null) => void) | null }) {
   const [cotacoes, setCotacoes]         = useState<Formacao[]>([]);
   const [carregando, setCarregando]     = useState(true);
   const [cotacaoAberta, setAberta]      = useState<Formacao | null>(null);
@@ -1316,13 +1308,13 @@ function AbaPrecoFormados({ currentUser, isVendedor, onEditar, onClonar, abrirRe
                 <th>Produto / Descrição</th>
                 <th className="centro"
                   title='Quantidade deste produto por unidade do Item — não confundir com "Quantidade do Item" (o lote inteiro)'>Qt/un.</th>
-                {!isVendedor && <th className="dir">Custo Unit.</th>}
-                {!isVendedor && <th className="dir">Custo Total</th>}
-                {!isVendedor && <th className="dir">DIFAL</th>}
+                <th className="dir">Custo Unit.</th>
+                <th className="dir">Custo Total</th>
+                <th className="dir">DIFAL</th>
                 <th className="dir">Valor Unit.</th>
                 <th className="dir">Valor Total</th>
                 <th className="dir">Imposto</th>
-                {!isVendedor && <th className="dir">Lucro%</th>}
+                <th className="dir">Lucro%</th>
               </tr>
             </thead>
             <tbody>
@@ -1335,13 +1327,13 @@ function AbaPrecoFormados({ currentUser, isVendedor, onEditar, onClonar, abrirRe
                       {item.produto || '—'}{item.marca ? <span className="acn-fraco"> ({item.marca})</span> : ''}
                     </td>
                     <td className="centro">{item.qt}</td>
-                    {!isVendedor && <td className="dir acn-txt-ok">{fmtR(r.custoUnitBrl)}</td>}
-                    {!isVendedor && <td className="dir acn-txt-ok">{fmtR(r.custoTotal)}</td>}
-                    {!isVendedor && <td className="dir acn-txt-atencao">{fmtR(r.totalDifal)}</td>}
+                    <td className="dir acn-txt-ok">{fmtR(r.custoUnitBrl)}</td>
+                    <td className="dir acn-txt-ok">{fmtR(r.custoTotal)}</td>
+                    <td className="dir acn-txt-atencao">{fmtR(r.totalDifal)}</td>
                     <td className="dir acn-txt-info">{fmtR(r.valorUnit)}</td>
                     <td className="dir acn-txt-info acn-forte">{fmtR(r.valorTotal)}</td>
                     <td className="dir acn-txt-erro">{fmtR(r.totalImposto)}</td>
-                    {!isVendedor && <td className={'dir acn-forte ' + lucroTxt}>{fmtPct(r.lucroPct)}</td>}
+                    <td className={'dir acn-forte ' + lucroTxt}>{fmtPct(r.lucroPct)}</td>
                   </tr>
                 );
               })}
@@ -1361,12 +1353,10 @@ function AbaPrecoFormados({ currentUser, isVendedor, onEditar, onClonar, abrirRe
               <div className="acn-fp-rot">Total Impostos</div>
               <div className="acn-fp-pf-v2" data-acn-familia="erro">{fmtR(totImposto)}</div>
             </div>
-            {!isVendedor && (
-              <div>
-                <div className="acn-fp-rot">Total DIFAL</div>
-                <div className="acn-fp-pf-v2" data-acn-familia="atencao">{fmtR(totDifal)}</div>
-              </div>
-            )}
+            <div>
+              <div className="acn-fp-rot">Total DIFAL</div>
+              <div className="acn-fp-pf-v2" data-acn-familia="atencao">{fmtR(totDifal)}</div>
+            </div>
             <div className="acn-fp-pf-desc">
               <div className="acn-fp-rot">
                 Desconto % &nbsp;
@@ -1482,10 +1472,10 @@ function AbaPrecoFormados({ currentUser, isVendedor, onEditar, onClonar, abrirRe
                 <div className="acn-fp-card-v" data-acn-familia="info">{fmtR(totVendas)}</div>
               </div>
               <div className="acn-fp-card-acoes">
-                {!isVendedor && onEditar && (
+                {onEditar && (
                   <Botao pequeno icone={mdiPencilOutline} onClick={() => onEditar(m)}>Editar</Botao>
                 )}
-                {!isVendedor && onClonar && (
+                {onClonar && (
                   <Botao pequeno icone={mdiContentCopy} onClick={() => onClonar(m)}>Clonar</Botao>
                 )}
                 {podeExcluirFormacao(currentUser, familiasDaLista.get(raizDaCotacao(m)) || [m], m.id) && (
@@ -1513,20 +1503,20 @@ function AbaPrecoFormados({ currentUser, isVendedor, onEditar, onClonar, abrirRe
 // os itens, e cada lote com TODOS os seus itens (não só o item selecionado).
 // A composição de cada item (custos, DIFAL, impostos, margem, lucro) fica
 // recolhida e abre só quando a pessoa quer ver. Clicar no nome leva ao item.
-function ResumoFormacaoTopo({ estrutura, isVendedor, multiplicador, plataforma, descontoPlatPct, retencaoPlatPct,
-  descontoPlat, retencaoPlat, totalLiquidoPlat, loteAtivo, grupoAtivo, onSelecionar }: { estrutura: EstruturaFormacao; isVendedor: boolean; multiplicador: number; plataforma: { nome: string } | null; descontoPlatPct: number; retencaoPlatPct: number; descontoPlat: number; retencaoPlat: number; totalLiquidoPlat: number; loteAtivo: string; grupoAtivo: string; onSelecionar: (lote: string, grupo: string) => void }) {
+function ResumoFormacaoTopo({ estrutura, multiplicador, plataforma, descontoPlatPct, retencaoPlatPct,
+  descontoPlat, retencaoPlat, totalLiquidoPlat, loteAtivo, grupoAtivo, onSelecionar }: { estrutura: EstruturaFormacao; multiplicador: number; plataforma: { nome: string } | null; descontoPlatPct: number; retencaoPlatPct: number; descontoPlat: number; retencaoPlat: number; totalLiquidoPlat: number; loteAtivo: string; grupoAtivo: string; onSelecionar: (lote: string, grupo: string) => void }) {
   const [abertos, setAbertos] = useState<Record<string, boolean>>({});
   const [recolhido, setRecolhido] = useState(false);
   const alternar = (k: string) => setAbertos(a => ({ ...a, [k]: !a[k] }));
   const g = estrutura.geral;
   const linhasComposicao = ([
-    { label: 'Vendas',   k: 'totVendas',  fmt: fmtR,   hide: false },
-    { label: 'Custos',   k: 'totCustos',  fmt: fmtR,   hide: isVendedor },
-    { label: 'DIFAL',    k: 'totDifal',   fmt: fmtR,   hide: isVendedor },
-    { label: 'Impostos', k: 'totImposto', fmt: fmtR,   hide: false },
-    { label: 'Margem',   k: 'totMargem',  fmt: fmtR,   hide: isVendedor },
-    { label: 'Lucro %',  k: 'lucroPct',   fmt: fmtPct, hide: isVendedor, semUnitario: true },
-  ] as LinhaDeComposicao[]).filter(x => !x.hide);
+    { label: 'Vendas',   k: 'totVendas',  fmt: fmtR },
+    { label: 'Custos',   k: 'totCustos',  fmt: fmtR },
+    { label: 'DIFAL',    k: 'totDifal',   fmt: fmtR },
+    { label: 'Impostos', k: 'totImposto', fmt: fmtR },
+    { label: 'Margem',   k: 'totMargem',  fmt: fmtR },
+    { label: 'Lucro %',  k: 'lucroPct',   fmt: fmtPct, semUnitario: true },
+  ] as LinhaDeComposicao[]);
   const th = (h: string, esquerda = false) => (
     <th key={h} className={esquerda ? 'esq' : 'dir'}>{h}</th>
   );
@@ -1551,18 +1541,18 @@ function ResumoFormacaoTopo({ estrutura, isVendedor, multiplicador, plataforma, 
         {/* Totais gerais */}
         <div className="acn-fp-rs-kpis">
           {[
-            { label:'Total de Vendas',   value: fmtR(g.totVendas),  fam:'info', hide: false },
-            { label:'Total de Custos',   value: fmtR(g.totCustos),  fam:'ok', hide: isVendedor },
-            { label:'Total DIFAL',       value: fmtR(g.totDifal),   fam:'atencao', hide: isVendedor },
-            { label:'Total Impostos',    value: fmtR(g.totImposto), fam:'erro', hide: false },
-            { label:'Margem Real Total', value: fmtR(g.totMargem),  fam: g.totMargem >= 0 ? 'ok' : 'erro', hide: isVendedor },
-            { label:'Lucro % Geral',     value: fmtPct(g.lucroPct), fam: g.lucroPct >= 10 ? 'ok' : g.lucroPct >= 5 ? 'atencao' : 'erro', hide: isVendedor },
+            { label:'Total de Vendas',   value: fmtR(g.totVendas),  fam:'info' },
+            { label:'Total de Custos',   value: fmtR(g.totCustos),  fam:'ok' },
+            { label:'Total DIFAL',       value: fmtR(g.totDifal),   fam:'atencao' },
+            { label:'Total Impostos',    value: fmtR(g.totImposto), fam:'erro' },
+            { label:'Margem Real Total', value: fmtR(g.totMargem),  fam: g.totMargem >= 0 ? 'ok' : 'erro' },
+            { label:'Lucro % Geral',     value: fmtPct(g.lucroPct), fam: g.lucroPct >= 10 ? 'ok' : g.lucroPct >= 5 ? 'atencao' : 'erro' },
             ...(plataforma ? [
-              { label:`Desconto ${plataforma.nome} (${descontoPlatPct}%)`, value: fmtR(descontoPlat),     fam:'info', hide: false },
-              { label:`Retenção ${plataforma.nome} (${retencaoPlatPct}%)`, value: fmtR(retencaoPlat),     fam:'neutro', hide: false },
-              { label:'Valor Líquido c/ Plataforma',                        value: fmtR(totalLiquidoPlat), fam:'marca', hide: false },
+              { label:`Desconto ${plataforma.nome} (${descontoPlatPct}%)`, value: fmtR(descontoPlat),     fam:'info' },
+              { label:`Retenção ${plataforma.nome} (${retencaoPlatPct}%)`, value: fmtR(retencaoPlat),     fam:'neutro' },
+              { label:'Valor Líquido c/ Plataforma',                        value: fmtR(totalLiquidoPlat), fam:'marca' },
             ] : []),
-          ].filter(x => !x.hide).map(({ label, value, fam }) => (
+          ].map(({ label, value, fam }) => (
             <div key={label} className="acn-kpi acn-fp-rs-kpi">
               <span className="rot"><i data-acn-familia={fam} />{label}</span>
               <span className="acn-num acn-fp-rs-kv" data-acn-familia={/^(Margem|Lucro)/.test(label) ? fam : undefined}>{value}</span>
@@ -1573,9 +1563,9 @@ function ResumoFormacaoTopo({ estrutura, isVendedor, multiplicador, plataforma, 
           <div className="acn-fp-rs-mult">
             <strong>× {multiplicador} (Multiplicador geral)</strong>
             <span>Vendas: <strong>{fmtR(g.totVendas * multiplicador)}</strong></span>
-            {!isVendedor && <span>Custos: <strong>{fmtR(g.totCustos * multiplicador)}</strong></span>}
-            {!isVendedor && <span>DIFAL: <strong>{fmtR(g.totDifal * multiplicador)}</strong></span>}
-            {!isVendedor && <span>Margem: <strong className={tomMargem(g.totMargem)}>{fmtR(g.totMargem * multiplicador)}</strong></span>}
+            <span>Custos: <strong>{fmtR(g.totCustos * multiplicador)}</strong></span>
+            <span>DIFAL: <strong>{fmtR(g.totDifal * multiplicador)}</strong></span>
+            <span>Margem: <strong className={tomMargem(g.totMargem)}>{fmtR(g.totMargem * multiplicador)}</strong></span>
           </div>
         )}
 
@@ -1585,7 +1575,7 @@ function ResumoFormacaoTopo({ estrutura, isVendedor, multiplicador, plataforma, 
             <thead>
               <tr>
                 {th('Lote / Item', true)}{th('Qtd.')}{th('Unitário')}{th('Total')}
-                {!isVendedor && th('Margem')}{!isVendedor && th('Lucro %')}
+                {th('Margem')}{th('Lucro %')}
               </tr>
             </thead>
             <tbody>
@@ -1596,8 +1586,8 @@ function ResumoFormacaoTopo({ estrutura, isVendedor, multiplicador, plataforma, 
                     <td className="dir acn-fraco">{lc.itens.length} {lc.itens.length === 1 ? 'item' : 'itens'}</td>
                     <td className="dir acn-forte" title={`Total do lote ÷ soma das quantidades dos itens (${lc.qtd})`}>{fmtR(lc.unit.totVendas)}</td>
                     <td className="dir acn-forte acn-txt-info">{fmtR(lc.total.totVendas)}</td>
-                    {!isVendedor && <td className={'dir acn-forte ' + tomMargem(lc.total.totMargem)}>{fmtR(lc.total.totMargem)}</td>}
-                    {!isVendedor && <td className="dir acn-forte">{fmtPct(lc.total.lucroPct)}</td>}
+                    <td className={'dir acn-forte ' + tomMargem(lc.total.totMargem)}>{fmtR(lc.total.totMargem)}</td>
+                    <td className="dir acn-forte">{fmtPct(lc.total.lucroPct)}</td>
                   </tr>
                   {lc.itens.map((ic) => {
                     const chave = `${lc.nome}::${ic.nome}`;
@@ -1617,12 +1607,12 @@ function ResumoFormacaoTopo({ estrutura, isVendedor, multiplicador, plataforma, 
                           <td className="dir">{ic.qtd}</td>
                           <td className="dir" title={ic.subgrupos.length ? 'Unitário médio (total ÷ quantidade)' : undefined}>{fmtR(ic.unit.totVendas)}</td>
                           <td className="dir acn-forte">{fmtR(ic.total.totVendas)}</td>
-                          {!isVendedor && <td className={'dir ' + tomMargem(ic.total.totMargem)}>{fmtR(ic.total.totMargem)}</td>}
-                          {!isVendedor && <td className="dir">{fmtPct(ic.total.lucroPct)}</td>}
+                          <td className={'dir ' + tomMargem(ic.total.totMargem)}>{fmtR(ic.total.totMargem)}</td>
+                          <td className="dir">{fmtPct(ic.total.lucroPct)}</td>
                         </tr>
                         {aberto && (
                           <tr className="acn-fp-rs-det-linha">
-                            <td colSpan={isVendedor ? 4 : 6} className="acn-fp-rs-det">
+                            <td colSpan={6} className="acn-fp-rs-det">
                               <table className="acn-fp-rs-mini">
                                 <thead>
                                   <tr>
@@ -1645,7 +1635,7 @@ function ResumoFormacaoTopo({ estrutura, isVendedor, multiplicador, plataforma, 
                                 <table className="acn-fp-rs-mini sub">
                                   <thead>
                                     <tr>
-                                      {['Subgrupo', 'Qtd.', 'Unitário', 'Total', ...(isVendedor ? [] : ['Margem'])].map(h => (
+                                      {['Subgrupo', 'Qtd.', 'Unitário', 'Total', 'Margem'].map(h => (
                                         <th key={h} className={h === 'Subgrupo' ? 'esq' : 'dir'}>{h}</th>
                                       ))}
                                     </tr>
@@ -1657,7 +1647,7 @@ function ResumoFormacaoTopo({ estrutura, isVendedor, multiplicador, plataforma, 
                                         <td className="dir">{sg.qtd}</td>
                                         <td className="dir">{fmtR(sg.unit.totVendas)}</td>
                                         <td className="dir acn-forte">{fmtR(sg.total.totVendas)}</td>
-                                        {!isVendedor && <td className={'dir ' + tomMargem(sg.total.totMargem)}>{fmtR(sg.total.totMargem)}</td>}
+                                        <td className={'dir ' + tomMargem(sg.total.totMargem)}>{fmtR(sg.total.totMargem)}</td>
                                       </tr>
                                     ))}
                                   </tbody>
@@ -1676,8 +1666,8 @@ function ResumoFormacaoTopo({ estrutura, isVendedor, multiplicador, plataforma, 
                 <td />
                 <td />
                 <td className="dir acn-txt-info">{fmtR(g.totVendas)}</td>
-                {!isVendedor && <td className={'dir ' + tomMargem(g.totMargem)}>{fmtR(g.totMargem)}</td>}
-                {!isVendedor && <td className="dir">{fmtPct(g.lucroPct)}</td>}
+                <td className={'dir ' + tomMargem(g.totMargem)}>{fmtR(g.totMargem)}</td>
+                <td className="dir">{fmtPct(g.lucroPct)}</td>
               </tr>
             </tbody>
           </table>
@@ -1693,9 +1683,9 @@ function ResumoFormacaoTopo({ estrutura, isVendedor, multiplicador, plataforma, 
 // Impressão pelo navegador ("Salvar como PDF").
 const escHtmlF = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' } as Record<string, string>)[c]);
 
-function ResumoFormacaoModal({ estrutura, isVendedor, titulo, categoria, versao, multiplicador, plataforma, onClose }: { estrutura: EstruturaFormacao; isVendedor: boolean; titulo: string; categoria: string; versao: number | null; multiplicador: number; plataforma: ResumoDePlataforma | null; onClose: () => void }) {
+function ResumoFormacaoModal({ estrutura, titulo, categoria, versao, multiplicador, plataforma, onClose }: { estrutura: EstruturaFormacao; titulo: string; categoria: string; versao: number | null; multiplicador: number; plataforma: ResumoDePlataforma | null; onClose: () => void }) {
   const g = estrutura.geral;
-  const cols = isVendedor ? ['Lote / Item', 'Qtd.', 'Unitário', 'Total'] : ['Lote / Item', 'Qtd.', 'Unitário', 'Total', 'Custos', 'Margem', 'Lucro %'];
+  const cols = ['Lote / Item', 'Qtd.', 'Unitário', 'Total', 'Custos', 'Margem', 'Lucro %'];
   const linhas: LinhaDoResumo[] = [];
   estrutura.lotes.forEach((lc) => {
     linhas.push({ tipo: 'lote', nome: lc.nome, qtd: `${lc.itens.length} ${lc.itens.length === 1 ? 'item' : 'itens'}`, unit: lc.unit, total: lc.total });
@@ -1704,9 +1694,8 @@ function ResumoFormacaoModal({ estrutura, isVendedor, titulo, categoria, versao,
       ic.subgrupos.forEach((sg) => linhas.push({ tipo: 'sub', nome: 'Subgrupo ' + sg.nome, qtd: sg.qtd, unit: sg.unit, total: sg.total }));
     });
   });
-  const celulas = (l: LinhaDoResumo) => isVendedor
-    ? [l.nome, l.qtd, fmtR(l.unit.totVendas), fmtR(l.total.totVendas)]
-    : [l.nome, l.qtd, fmtR(l.unit.totVendas), fmtR(l.total.totVendas), fmtR(l.total.totCustos), fmtR(l.total.totMargem), fmtPct(l.total.lucroPct)];
+  const celulas = (l: LinhaDoResumo) =>
+    [l.nome, l.qtd, fmtR(l.unit.totVendas), fmtR(l.total.totVendas), fmtR(l.total.totCustos), fmtR(l.total.totMargem), fmtPct(l.total.lucroPct)];
 
   const imprimir = () => {
     const w = window.open('', '_blank');
@@ -1718,7 +1707,7 @@ function ResumoFormacaoModal({ estrutura, isVendedor, titulo, categoria, versao,
     }).join('');
     const extras = [
       `Total geral: <b>${fmtR(g.totVendas)}</b>`, `Impostos: ${fmtR(g.totImposto)}`,
-      ...(isVendedor ? [] : [`DIFAL: ${fmtR(g.totDifal)}`, `Custos: ${fmtR(g.totCustos)}`, `Margem: ${fmtR(g.totMargem)}`, `Lucro: ${fmtPct(g.lucroPct)}`]),
+      `DIFAL: ${fmtR(g.totDifal)}`, `Custos: ${fmtR(g.totCustos)}`, `Margem: ${fmtR(g.totMargem)}`, `Lucro: ${fmtPct(g.lucroPct)}`,
       ...(multiplicador > 1 ? [`× Multiplicador geral ${multiplicador}: ${fmtR(g.totVendas * multiplicador)}`] : []),
       ...(plataforma ? [`Plataforma ${escHtmlF(plataforma.nome)}: desconto ${fmtR(plataforma.desconto)} · retenção ${fmtR(plataforma.retencao)} · líquido ${fmtR(plataforma.liquido)}`] : []),
     ];
@@ -1773,11 +1762,9 @@ function ResumoFormacaoModal({ estrutura, isVendedor, titulo, categoria, versao,
             {[
               { label:'Total geral', v: fmtR(g.totVendas), fam:'info' },
               { label:'Impostos', v: fmtR(g.totImposto), fam:'erro' },
-              ...(isVendedor ? [] : [
-                { label:'Custos', v: fmtR(g.totCustos), fam:'ok' },
-                { label:'Margem', v: fmtR(g.totMargem), fam: g.totMargem >= 0 ? 'ok' : 'erro' },
-                { label:'Lucro %', v: fmtPct(g.lucroPct), fam:'neutro' },
-              ]),
+              { label:'Custos', v: fmtR(g.totCustos), fam:'ok' },
+              { label:'Margem', v: fmtR(g.totMargem), fam: g.totMargem >= 0 ? 'ok' : 'erro' },
+              { label:'Lucro %', v: fmtPct(g.lucroPct), fam:'neutro' },
               ...(multiplicador > 1 ? [{ label:`× Multiplicador ${multiplicador}`, v: fmtR(g.totVendas * multiplicador), fam:'info' }] : []),
               ...(plataforma ? [{ label:`Líquido c/ ${plataforma.nome}`, v: fmtR(plataforma.liquido), fam:'marca' }] : []),
             ].map(x => (
@@ -1907,7 +1894,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   const [erroModelos, setErroModelos]       = useState('');
   const [erroVinculo, setErroVinculo]       = useState('');
   const [erroPlataformas, setErroPlataformas] = useState('');
-  const plataformaCarregadaRef = useRef<string | null>(null);   // a plataforma da formação aberta, para não apagá-la ao salvar se a lista não carregou
+  const [plataformaGravada, setPlataformaGravada] = useState<string | null>(null);   // a plataforma com que a formação foi aberta: mesmo desativada, continua na lista de escolha
   const [params, setParams]           = useState<ParamsDaFormacao>({ ...PARAMS_PADRAO });
   const [itens, setItens]             = useState([novoItem()]);
   const [grupoAtivo, setGrupoAtivo]   = useState('Item 1'); // aba ativa — "Item do edital"
@@ -1928,7 +1915,10 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   const [modalResumo, setModalResumo] = useState(false);
   const [empresa, setEmpresa]         = useState('ACN');
   const [plataformas, setPlataformas]                 = useState<PlataformaDaFormacao[]>([]);
-  const [plataformaSelecionada, setPlataformaSelecionada] = useState<PlataformaDaFormacao | null>(null);
+  // 24/12/2026: guarda-se o CÓDIGO da plataforma (é ele que se grava); o registro só serve para mostrar. Antes, plataforma fora da lista abria como "sem plataforma" e o Salvar a apagava
+  const [plataformaId, setPlataformaId] = useState<string | null>(null);
+  const [plataformasLidas, setPlataformasLidas] = useState(false);
+  const plataformaSelecionada = plataformaEscolhida(plataformas, plataformaId);
 
   // Novos estados
   // 26/11/2026 (Fase 4 do plano de endereços): as duas abas têm endereço (#/formacao-precos/precos-formados); Formação é a padrão. Embutida no CRM ou numa licitação a tela não tem
@@ -2042,7 +2032,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   const edicaoAtual = () => ({
     nome: nomeCotacao || '',
     empresa,
-    plataforma_id: plataformaSelecionada?.id || null,
+    plataforma_id: plataformaId,
     params: paramsParaGravar(),
     itens: itens.map(({ _id, ...rest }) => rest),
     desconto_maximo_pct: descontoMaximoPct || 0,
@@ -2077,12 +2067,13 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
           conteudo: JSON.parse(atual),
           salvoEm: new Date().toISOString(),
           usuario: currentUser?.nome || currentUser?.email || null,
+          plataformaPorCodigo: true,
         }));
       } catch { /* cota cheia / modo privado — rascunho é best-effort */ }
     }, 1200);
     return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [itens, params, nomeCotacao, empresa, plataformaSelecionada, descontoMaximoPct, editandoId, usarGlobais, usarMarkupGlobal]);
+  }, [itens, params, nomeCotacao, empresa, plataformaId, descontoMaximoPct, editandoId, usarGlobais, usarMarkupGlobal]);
 
   // Ao sair da formação (trocar de aba no card, minimizar, fechar) o atraso de
   // 1,2s acima era cancelado e a edição sumia sem rascunho nenhum. Grava na hora.
@@ -2092,7 +2083,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     try {
       localStorage.setItem(r.chave, JSON.stringify({
         conteudo: JSON.parse(r.atual), salvoEm: new Date().toISOString(),
-        usuario: currentUser?.nome || currentUser?.email || null,
+        usuario: currentUser?.nome || currentUser?.email || null, plataformaPorCodigo: true,
       }));
     } catch { /* best-effort */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -2151,7 +2142,9 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     setGrupoAtivo(grupoDe(itensRestaurados[0]) || 'Item 1');
     setNomeCotacao(c.nome || '');
     if (c.empresa) setEmpresa(c.empresa);
-    setPlataformaSelecionada(plataformas.find((x) => x.id === c.plataforma_id) || null);
+    const plat = plataformaDoRascunho(c.plataforma_id, !!rascunhoPendente?.plataformaPorCodigo, plataformaGravada);
+    setPlataformaId(plat.id);
+    if (plat.mantida) mostrarAviso('Este rascunho é antigo e não dizia a plataforma: ficou a que está gravada na formação. Confira antes de salvar.', 'atencao');
     setDescontoMax(Number(c.desconto_maximo_pct) || 0);
     setRascunhoPendente(null);
     // não mexe na geração: isto É uma alteração não salva, deve continuar marcada
@@ -2290,12 +2283,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     const restantes = formacoesVinculo.filter((x) => x.id !== editandoId);
     await carregarFormacoesVinculo();
     if (restantes.length) { carregarModelo(restantes[0]); setEditandoId(restantes[0].id); }
-    else {
-      setParams({ ...PARAMS_PADRAO }); setItens([novoItem()]); setGrupoAtivo('Item 1'); setLoteAtivo('Lote 1');
-      setNomeCotacao(''); setTipoCotacao(''); setEditandoId(null); setStatusCotacao('rascunho'); setVersaoAtual(1);
-      setVersaoRaizId(null); setVencedoraAtual(false); setTravaAtualizadoEm(null); setUltimaAlteracao(null);
-      geracaoRef.current += 1;
-    }
+    else limparEditor();   // 24/12/2026: zerava só uma parte; a empresa, a OP, a plataforma e o desconto máximo da desvinculada passavam para a próxima formação salva
     alert('Formação desvinculada deste processo.');
   });
 
@@ -2327,7 +2315,6 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [formacoesVinculo, vinculo?.id]);
 
-  const isVendedor = ['Comercial', 'Licitações', 'CRM'].includes(perfilComPoderes(currentUser));
   const setP = (k: keyof ParamsDaFormacao, v: number) => setParams(p => ({ ...p, [k]: v }));
 
   // ── Resize da tabela de itens ─────────────────────────────────────────────
@@ -2343,12 +2330,13 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   };
 
   useEffect(() => {
-    supabase.from('plataformas_licitacao').select('*').eq('ativo', true).order('nome')
+    // lê também as desativadas: a formação que usa uma delas continua mostrando o nome, o desconto e a retenção (a lista de escolha só oferece as ativas e a dela)
+    supabase.from('plataformas_licitacao').select('*').order('nome')
       .then(({ data, error }) => {
-        // 7.59: lista que não carrega fazia a formação abrir SEM a plataforma e o próximo "Salvar" apagava a plataforma gravada
         if (error) { setErroPlataformas(error.message); return; }
         setErroPlataformas('');
         setPlataformas(data || []);
+        setPlataformasLidas(true);
       });
   }, []);
 
@@ -2646,6 +2634,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
           conteudo: edicaoAtual(),
           salvoEm: new Date().toISOString(),
           usuario: currentUser?.nome || currentUser?.email || null,
+          plataformaPorCodigo: true,
         }));
       } catch { /* rascunho é best-effort */ }
     }
@@ -2659,7 +2648,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     if (temNaoSalvo) {
       if (!await confirmar('Esta formação tem alterações NÃO salvas.\n\nAbrir a outra mesmo assim? As alterações ficam no rascunho desta e são oferecidas de volta quando você abri-la de novo.')) return;
       try {
-        localStorage.setItem(chaveRascunho(editandoId), JSON.stringify({ conteudo: edicaoAtual(), salvoEm: new Date().toISOString(), usuario: currentUser?.nome || currentUser?.email || null }));
+        localStorage.setItem(chaveRascunho(editandoId), JSON.stringify({ conteudo: edicaoAtual(), salvoEm: new Date().toISOString(), usuario: currentUser?.nome || currentUser?.email || null, plataformaPorCodigo: true }));
       } catch { /* rascunho é best-effort */ }
     }
     const { data, error } = await supabase.from('cotacoes_precos').select('*').eq('id', id).maybeSingle();
@@ -2773,17 +2762,12 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   };
 
   const salvarModelo = umaVez('salvar', async (nome: string, tipo: string) => {
-    // 7.59: com a lista de plataformas sem carregar, a formação abre sem a plataforma e salvar a apagaria
-    if (erroPlataformas && !plataformaSelecionada && plataformaCarregadaRef.current) {
-      alert('Esta formação tem uma plataforma, mas a lista de plataformas não carregou (' + erroPlataformas + '). Recarregue a tela antes de salvar, senão a plataforma seria apagada.');
-      return;
-    }
     setSalvando(true);
     const payload: PayloadDaFormacao = {
       nome,
       tipo,
       empresa,
-      plataforma_id:       plataformaSelecionada?.id || null,
+      plataforma_id:       plataformaId,
       parametros_globais:  paramsParaGravar(),
       itens:               itensParaGravar(),
       opl_id:              oplVinculada?.id   || null,
@@ -2853,7 +2837,8 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   });
 
   const carregarModelo = (m: Formacao) => {
-    plataformaCarregadaRef.current = m.plataforma_id || null;
+    setPlataformaGravada(m.plataforma_id || null);
+    setPlataformaId(m.plataforma_id || null);
     // Merge com os padrões (não substitui cego pelo JSON salvo) — modelos
     // salvos antes de algum campo existir (ex: markup_pct) não têm essa
     // chave, e um valor `undefined` num input controlado dispara o warning
@@ -2870,11 +2855,6 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     setTipoCotacao(m.tipo || '');
     setSubgrupoAtivo(null);
     if (m.empresa) setEmpresa(m.empresa);
-    if (m.plataforma_id && plataformas.length > 0) {
-      setPlataformaSelecionada(plataformas.find(x => x.id === m.plataforma_id) || null);
-    } else {
-      setPlataformaSelecionada(null);
-    }
     // Restaurar campos novos
     setDescontoMax(Number(m.desconto_maximo_pct) || 0);
     setStatusCotacao(m.status || 'rascunho');
@@ -2954,7 +2934,8 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     setTipoCotacao('');
     setSubgrupoAtivo(null);
     setEmpresa('ACN');
-    setPlataformaSelecionada(null);
+    setPlataformaId(null);
+    setPlataformaGravada(null);
     setOplVinculada(null);
     setDescontoMax(0);
     setEditandoId(null);
@@ -3003,6 +2984,8 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   const finalizar = umaVez('finalizar', async () => {   // 7.59: clique duplo gerava e anexava o PDF duas vezes (o estado `finalizando` só muda depois da confirmação, tarde demais)
     if (!oplVinculada) { alert('Vincule uma OP/OS primeiro para gerar o PDF.'); return; }
     if (itens.length === 0) { alert('Adicione itens antes de finalizar.'); return; }
+    const semPdf = motivoQueNaoGeraPdf(plataformas, plataformaId, plataformasLidas);
+    if (semPdf) { alert(semPdf); return; }
     if (!await confirmar('Finalizar esta formação de preços e gerar o PDF?')) return;
     setFinalizando(true);
     try {
@@ -3031,13 +3014,11 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
       });
 
       // ── Tabelas de itens — uma seção por Item do edital, com subtotal ──
-      const head = [isVendedor
-        ? ['Produto / Descrição', 'Marca', 'Qt', 'Valor Unit.', 'Valor Total', 'Imposto']
-        : ['Produto / Descrição', 'Marca', 'Qt', 'Custo Unit.', 'Valor Unit.', 'Valor Total', 'DIFAL', 'Imposto', 'Lucro%']
+      const head = [
+        ['Produto / Descrição', 'Marca', 'Qt', 'Custo Unit.', 'Valor Unit.', 'Valor Total', 'DIFAL', 'Imposto', 'Lucro%']
       ];
-      const columnStyles: Record<number, { cellWidth?: number; halign?: 'right' }> = isVendedor
-        ? { 0: { cellWidth: 60 }, 4: { halign: 'right' }, 5: { halign: 'right' } }
-        : { 0: { cellWidth: 50 }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' }, 8: { halign: 'right' } };
+      const columnStyles: Record<number, { cellWidth?: number; halign?: 'right' }> =
+        { 0: { cellWidth: 50 }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' }, 8: { halign: 'right' } };
 
       let yCursor = y + 4;
       const variosLotes = estrutura.lotes.length > 1;
@@ -3067,7 +3048,6 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
             }
             const body = b.indices.map(i => {
               const item = itens[i], r = results[i];
-              if (isVendedor) return [item.produto || '—', item.marca || '—', item.qt, fmtR(r.valorUnit), fmtR(r.valorTotal), fmtR(r.totalImposto)];
               return [item.produto || '—', item.marca || '—', item.qt, fmtR(r.custoUnitBrl), fmtR(r.valorUnit), fmtR(r.valorTotal), fmtR(r.totalDifal), fmtR(r.totalImposto), fmtPct(r.lucroPct)];
             });
             autoTable(doc, {
@@ -3080,13 +3060,12 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
             if (b.titulo) linhaPdf(`${b.titulo}: unitário ${fmtR(b.calc.unit.totVendas)} × ${b.calc.qtd} = ${fmtR(b.calc.total.totVendas)}`, [107, 33, 168]);
           });
           const t = ic.total;
-          linhaPdf(isVendedor
-            ? `Subtotal ${nomeItem}: unitário${ic.subgrupos.length ? ' médio' : ''} ${fmtR(ic.unit.totVendas)} × ${ic.qtd} = ${fmtR(t.totVendas)} · Impostos ${fmtR(t.totImposto)}`
-            : `Subtotal ${nomeItem}: unitário${ic.subgrupos.length ? ' médio' : ''} ${fmtR(ic.unit.totVendas)} × ${ic.qtd} = ${fmtR(t.totVendas)} · Custos ${fmtR(t.totCustos)} · DIFAL ${fmtR(t.totDifal)} · Impostos ${fmtR(t.totImposto)} · Margem ${fmtR(t.totMargem)} · Lucro ${fmtPct(t.lucroPct)}`);
+          linhaPdf(
+            `Subtotal ${nomeItem}: unitário${ic.subgrupos.length ? ' médio' : ''} ${fmtR(ic.unit.totVendas)} × ${ic.qtd} = ${fmtR(t.totVendas)} · Custos ${fmtR(t.totCustos)} · DIFAL ${fmtR(t.totDifal)} · Impostos ${fmtR(t.totImposto)} · Margem ${fmtR(t.totMargem)} · Lucro ${fmtPct(t.lucroPct)}`);
           yCursor += 2;
         });
         if (variosLotes) {
-          linhaPdf(`TOTAL ${lc.nome}: unitário (total ÷ ${lc.qtd} un.) ${fmtR(lc.unit.totVendas)} · total ${fmtR(lc.total.totVendas)}${isVendedor ? '' : ` · margem ${fmtR(lc.total.totMargem)} · lucro ${fmtPct(lc.total.lucroPct)}`}`, [30, 58, 95]);
+          linhaPdf(`TOTAL ${lc.nome}: unitário (total ÷ ${lc.qtd} un.) ${fmtR(lc.unit.totVendas)} · total ${fmtR(lc.total.totVendas)} · margem ${fmtR(lc.total.totMargem)} · lucro ${fmtPct(lc.total.lucroPct)}`, [30, 58, 95]);
           yCursor += 3;
         }
       });
@@ -3102,11 +3081,9 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
       let ry = finalY + 6;
       doc.text(`Total de Vendas: ${fmtR(totVendas)}`, 14, ry); ry += 5;
       doc.text(`Total Impostos: ${fmtR(totImposto)}`, 14, ry); ry += 5;
-      if (!isVendedor) {
-        doc.text(`Total DIFAL: ${fmtR(totDifal)}`, 14, ry); ry += 5;
-        doc.text(`Margem Real: ${fmtR(totMargem)}`, 14, ry); ry += 5;
-        doc.text(`Lucro % Geral: ${fmtPct(lucroGeral)}`, 14, ry); ry += 5;
-      }
+      doc.text(`Total DIFAL: ${fmtR(totDifal)}`, 14, ry); ry += 5;
+      doc.text(`Margem Real: ${fmtR(totMargem)}`, 14, ry); ry += 5;
+      doc.text(`Lucro % Geral: ${fmtPct(lucroGeral)}`, 14, ry); ry += 5;
       if (plataformaSelecionada) {
         doc.text(`Desconto Plataforma (${descontoPlatPct}%): ${fmtR(descontoPlat)}`, 14, ry); ry += 5;
         doc.text(`Retenção Plataforma (${retencaoPlatPct}%): ${fmtR(retencaoPlat)}`, 14, ry); ry += 5;
@@ -3189,7 +3166,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     if (nomeFinal !== nomeCotacao) setNomeCotacao(nomeFinal);
     const payloadBase: PayloadDaFormacao = {
       nome: nomeFinal, empresa,
-      plataforma_id: plataformaSelecionada?.id || null,
+      plataforma_id: plataformaId,
       parametros_globais: paramsParaGravar(),
       itens: itensParaGravar(),
       opl_id: oplVinculada?.id || null,
@@ -3373,7 +3350,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
 
       {/* ── ABA PREÇOS FORMADOS ── */}
       {!embutido && abaAtiva === 'precos_formados' && (
-        <AbaPrecoFormados currentUser={currentUser} isVendedor={isVendedor} onEditar={editarCotacao} onClonar={clonarCotacao} abrirRegistro={abrirRegistro} onAbriu={() => setAbrirRegistro(null)} pedirFechar={pedirFechar} onDetalhe={setDetalheId} />
+        <AbaPrecoFormados currentUser={currentUser} onEditar={editarCotacao} onClonar={clonarCotacao} abrirRegistro={abrirRegistro} onAbriu={() => setAbrirRegistro(null)} pedirFechar={pedirFechar} onDetalhe={setDetalheId} />
       )}
 
       {/* ── ABA FORMAÇÃO DE PREÇOS ── */}
@@ -3387,7 +3364,12 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
           )}
           {erroPlataformas && (
             <Faixa tom="atencao">
-              Não foi possível ler a lista de plataformas ({erroPlataformas}). Uma formação que tenha plataforma abre sem ela e <strong>não pode ser salva</strong> até a lista carregar — recarregue a tela.
+              Não foi possível ler a lista de plataformas ({erroPlataformas}). {plataformaId ? 'A plataforma desta formação continua gravada e não se perde ao salvar, mas o' : 'O'} desconto e a retenção não aparecem até a lista carregar — recarregue a tela.
+            </Faixa>
+          )}
+          {plataformaNaoMostrada(plataformas, plataformaId, plataformasLidas) && (
+            <Faixa tom="erro">
+              A plataforma gravada nesta formação <strong>não existe mais no cadastro</strong>, então o desconto e a retenção dela não entram na conta. Escolha outra plataforma ou "Sem Plataforma".
             </Faixa>
           )}
 
@@ -3598,7 +3580,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
           )}
 
           {/* ── RESUMO — no topo, antes de toda a composição ── */}
-          <ResumoFormacaoTopo estrutura={estrutura} isVendedor={isVendedor} multiplicador={lote}
+          <ResumoFormacaoTopo estrutura={estrutura} multiplicador={lote}
             plataforma={plataformaSelecionada} descontoPlatPct={descontoPlatPct} retencaoPlatPct={retencaoPlatPct}
             descontoPlat={descontoPlat} retencaoPlat={retencaoPlat} totalLiquidoPlat={totalLiquidoPlat}
             loteAtivo={loteAtivoValido} grupoAtivo={grupoAtivoValido}
@@ -3621,18 +3603,16 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                   </div>
                 )}
               </div>
-              {!isVendedor && (
-                <div>
-                  <div className="acn-fp-bloco-rot"><Icone path={mdiLockOutline} size={13} /> Desconto Máx. (%)</div>
-                  <div className="acn-fp-desc-linha">
-                    <input type="number" className="acn-input acn-fp-in-80 acn-fp-num"
-                      min={0} max={100} step="0.5" value={descontoMaximoPct}
-                      onChange={e => setDescontoMax(parseFloat(e.target.value) || 0)} />
-                    <span className="acn-ajuda">%</span>
-                  </div>
-                  <div className="acn-ajuda">Limite para o vendedor negociar</div>
+              <div>
+                <div className="acn-fp-bloco-rot"><Icone path={mdiLockOutline} size={13} /> Desconto Máx. (%)</div>
+                <div className="acn-fp-desc-linha">
+                  <input type="number" className="acn-input acn-fp-in-80 acn-fp-num"
+                    min={0} max={100} step="0.5" value={descontoMaximoPct}
+                    onChange={e => setDescontoMax(parseFloat(e.target.value) || 0)} />
+                  <span className="acn-ajuda">%</span>
                 </div>
-              )}
+                <div className="acn-ajuda">Limite para o vendedor negociar</div>
+              </div>
             </div>
 
             <div className="acn-fp-bloco-linha com-divisor">
@@ -3643,13 +3623,12 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
               <div>
                 <div className="acn-fp-bloco-rot"><Icone path={mdiStorefrontOutline} size={13} /> Plataforma</div>
                 <select className="acn-input acn-fp-plat-campo"
-                  value={plataformaSelecionada?.id || ''}
-                  onChange={e => setPlataformaSelecionada(plataformas.find(x => x.id === e.target.value) || null)}>
+                  value={plataformaId || ''}
+                  onChange={e => setPlataformaId(e.target.value || null)}>
                   <option value="">— Sem Plataforma —</option>
-                  {plataformas.map(p => (
-                    <option key={p.id} value={p.id}>
-                      {p.nome}{p.desconto_pct ? ` (desc: ${p.desconto_pct}%)` : ''}{p.retencao_pct ? ` (ret: ${p.retencao_pct}%)` : ''}
-                    </option>
+                  {plataformaId && !plataformaSelecionada && <option value={plataformaId}>{plataformasLidas ? '(plataforma que não existe mais)' : '(plataforma gravada, lista não lida)'}</option>}
+                  {plataformasParaEscolher(plataformas, plataformaId, plataformaGravada).map(p => (
+                    <option key={p.id} value={p.id}>{rotuloDaPlataforma(p)}</option>
                   ))}
                 </select>
               </div>
@@ -3841,7 +3820,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                   onLiberarMarkup={liberarMarkup}
                   usarMarkupGlobal={usarMarkupGlobal}
                   params={params}
-                  isVendedor={isVendedor}
+                 
                 />
               ))}
             </div>{/* fim scroll */}
@@ -3901,7 +3880,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
           )}
           {modalResumo && (
             <ResumoFormacaoModal
-              estrutura={estrutura} isVendedor={isVendedor}
+              estrutura={estrutura}
               titulo={nomeCotacao || rotulo || 'Formação de Preços'} categoria={tipoCotacao}
               versao={editandoId ? versaoAtual : null} multiplicador={lote}
               plataforma={plataformaSelecionada ? { nome: plataformaSelecionada.nome, desconto: descontoPlat, retencao: retencaoPlat, liquido: totalLiquidoPlat } : null}
@@ -4107,7 +4086,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
           })()}
           {resumoVersao && (
             <ResumoFormacaoModal
-              estrutura={estruturaFormacao(resumoVersao.itens || [], resumoVersao.parametros_globais || {}, calcItem)} isVendedor={isVendedor}
+              estrutura={estruturaFormacao(resumoVersao.itens || [], resumoVersao.parametros_globais || {}, calcItem)}
               titulo={resumoVersao.nome || rotulo || 'Formação de Preços'} categoria={categoriaDe(resumoVersao) === SEM_CATEGORIA ? '' : categoriaDe(resumoVersao)}
               versao={resumoVersao.versao || 1} multiplicador={1} plataforma={null}
               onClose={() => setResumoVersao(null)}

@@ -3,7 +3,6 @@
 // detalhe dela, sem passar pelo "Editar" (que é para mexer no texto, nos itens e nos outros vínculos).
 // Vincular e tirar gravam NA HORA e deixam no Histórico da demanda quem fez e quando. Antes de gravar a demanda é lida de novo, para não apagar um vínculo que
 // outra pessoa acabou de pôr. O dado continua na mesma lista `vinculos` da demanda (tipo 'formacao'): nada mudou no banco.
-// Peça nova num componente à parte, no padrão do guia (classes, Botao), porque a DemandaAvulsaPanel ainda não foi migrada (ver o plano de UX, regra de dia e noite).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState } from 'react';
 import { bancoGeral as supabase } from './banco';
@@ -11,12 +10,14 @@ import { confirmarRemocao } from './Feedback';
 import { VinculoPicker, abrirVinculo } from './VinculoPicker';
 import { vinculosDaDemanda, camposDosVinculos } from './DemandaItens';
 import { Botao } from './Interface';
+import { CartaoVn } from './VisualNovo';
+import type { Demanda } from './DemandaTipos';
+import type { UsuarioLogado } from './UsuarioLogado';
 import Icone from './Icone';
 import { mdiLinkVariant, mdiPlus, mdiClose } from '@mdi/js';
-import type { Livre } from './LivreTipos';
 import type { VinculoValue } from './VinculoPicker';
 
-export function FormacaoDaDemanda({ demanda, currentUser, podeMexer, onMudou }: Livre) {
+export function FormacaoDaDemanda({ demanda, currentUser, podeMexer, onMudou }: { demanda: Demanda; currentUser: UsuarioLogado; podeMexer: boolean; onMudou?: () => void }) {
   const [vinculando, setVinculando] = useState(false);
   const [salvando, setSalvando] = useState(false);
   const formacoes = vinculosDaDemanda(demanda).filter(v => v.tipo === 'formacao');
@@ -51,7 +52,7 @@ export function FormacaoDaDemanda({ demanda, currentUser, podeMexer, onMudou }: 
     if (gravou) setVinculando(false);
   };
 
-  const tirar = async (v: Livre) => {
+  const tirar = async (v: VinculoValue) => {
     if (!await confirmarRemocao('o vínculo com a formação "' + v.descricao + '"')) return;
     await gravar(
       atuais => atuais.filter(x => !(x.tipo === 'formacao' && String(x.id) === String(v.id))),
@@ -59,13 +60,8 @@ export function FormacaoDaDemanda({ demanda, currentUser, podeMexer, onMudou }: 
   };
 
   return (
-    <div className="acn-quadro acn-fdd">
-      <div className="acn-fdd-cab">
-        <div className="acn-quadro-titulo">Formação de preço</div>
-        {podeMexer && !vinculando && (
-          <Botao pequeno icone={mdiPlus} onClick={() => setVinculando(true)} disabled={salvando}>Vincular formação de preço</Botao>
-        )}
-      </div>
+    <CartaoVn titulo="Formação de preço" className="acn-fdd"
+      extra={podeMexer && !vinculando && <Botao pequeno variante="discreto" icone={mdiPlus} aria-label="Vincular formação de preço" onClick={() => setVinculando(true)} disabled={salvando}>Vincular</Botao>}>
 
       {formacoes.length > 0 && (
         <div className="acn-dmi-chips">
@@ -91,6 +87,6 @@ export function FormacaoDaDemanda({ demanda, currentUser, podeMexer, onMudou }: 
           <Botao pequeno onClick={() => setVinculando(false)} disabled={salvando}>Cancelar</Botao>
         </div>
       )}
-    </div>
+    </CartaoVn>
   );
 }

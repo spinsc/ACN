@@ -4,8 +4,9 @@
   "titulo": "Manual das Viagens",
   "descricao": "Passo a passo completo das Viagens, com fotos: o quadro, como montar o roteiro e o orçamento, a aprovação, o que cada setor preenche em Provisionamento (com a liberação da verba pelo Financeiro e a fila de Pendências), o aviso de saída próxima e de conflito, a ficha da equipe, a volta, o custo real com comprovantes, a Agenda, o relatório de Custos, o Simulador de orçamento e a Frota com manutenção.",
   "ordem": 2,
-  "atualizadoEm": "2026-12-24",
+  "atualizadoEm": "2026-12-25",
   "mudancas": [
+    { "data": "2026-12-25", "texto": "A Nova Demanda ganhou o visual novo; a reserva do veículo por ela continua igual. Foto refeita." },
     { "data": "2026-12-24", "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor)." },
     { "data": "2026-12-14", "texto": "Clicar fora de uma janela agora a fecha. Se algo foi digitado ou mudado, o sistema pergunta antes: Salvar e fechar, Fechar sem salvar ou Continuar na janela. Nas janelas de ação (confirmar, enviar, aprovar, excluir) não há Salvar e fechar: um clique fora nunca executa a ação. Sem foto nova." },
     { "data": "2026-12-14", "texto": "Liberar a verba passou a criar um título nas Contas a pagar (vence no dia da saída, na empresa que paga a verba): a parte do Financeiro mostra o título e o botão Abrir nas Contas a pagar, e é lá que se programa, aprova e paga. A foto da parte do Financeiro foi refeita." },

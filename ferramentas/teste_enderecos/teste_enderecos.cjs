@@ -2282,7 +2282,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
   });
 
   // ═════════ a demanda geral (`#/demanda/<código>`, por cima de qualquer tela, como a OP e a viagem) ═════════
-  const JD = '.acn-dav-det-2';
+  const JD = '.acn-dem-jan';
   const TITULO_D = 'Demanda · ACN';
   const reDemanda = /^#\/demanda\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
   const MSG_D_NAO_ACHOU = 'Não foi possível abrir a demanda: não a encontrei, ou você não tem acesso a ela.';
@@ -2303,7 +2303,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
   const estadoD = (page) => page.evaluate((sel) => {
     const car = document.querySelector('.acn-op-endereco-carregando');
     const main = document.querySelector('.acn-main') || document.body;
-    const j = document.querySelector(sel + ' .acn-dav-det-4');
+    const j = document.querySelector(sel + ' h1');
     return {
       hash: location.hash, titulo: document.title, historico: history.length, marca: !!(history.state && history.state.acn === 1),
       janelas: document.querySelectorAll(sel).length, carregando: car ? car.innerText.trim() : null,
@@ -2317,8 +2317,8 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
   const fecharD = (page) => page.evaluate((s) => { const x = document.querySelector(s + ' button[aria-label="Fechar"]'); if (!x) throw new Error('não achei o X da demanda'); x.click(); }, JD);
   const esperarDesfechoD = (page, ms = 25000) => page.waitForFunction(() => !document.querySelector('.acn-op-endereco-carregando') && !/^#\/demanda\//i.test(location.hash), { timeout: ms }).catch(() => {});
   const clicarNoCartaoD = async (page, titulo) => {
-    await page.waitForFunction((t) => [...document.querySelectorAll('.acn-dav-card')].some(c => c.innerText.includes(t)), { timeout: 40000 }, titulo);
-    await page.evaluate((t) => [...document.querySelectorAll('.acn-dav-card')].find(c => c.innerText.includes(t)).click(), titulo);
+    await page.waitForFunction((t) => [...document.querySelectorAll('.acn-dem-card')].some(c => c.innerText.includes(t)), { timeout: 40000 }, titulo);
+    await page.evaluate((t) => [...document.querySelectorAll('.acn-dem-card')].find(c => c.innerText.includes(t)).click(), titulo);
   };
 
   // ───────────────────────────────────────────────────────────────────────────
@@ -2515,11 +2515,11 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     let e = await estadoD(page);
     confere('a primeira demanda abriu pelo cartão', e.hash === '#/demanda/' + D.a.id && e.janelas === 1 && e.tituloDaJanela === ta, JSON.stringify({ h: e.hash, j: e.janelas, t: e.tituloDaJanela }));
     await page.evaluate((h) => { location.hash = h; }, '#/demanda/' + D.b.id);
-    await page.waitForFunction((s, t) => { const j = document.querySelectorAll(s); return j.length === 1 && (j[0].querySelector('.acn-dav-det-4') || { innerText: '' }).innerText.replace(/\s+/g, ' ').trim() === t; }, { timeout: 40000 }, JD, tb);
+    await page.waitForFunction((s, t) => { const j = document.querySelectorAll(s); return j.length === 1 && (j[0].querySelector('h1') || { innerText: '' }).innerText.replace(/\s+/g, ' ').trim() === t; }, { timeout: 40000 }, JD, tb);
     await espera(900);
     e = await estadoD(page);
     confere('trocar o endereço deixa UMA janela, a da segunda demanda', e.janelas === 1 && e.tituloDaJanela === tb && e.hash === '#/demanda/' + D.b.id, JSON.stringify({ j: e.janelas, t: e.tituloDaJanela, h: e.hash }));
-    await page.goBack(); await page.waitForFunction((s, t) => { const j = document.querySelectorAll(s); return j.length === 1 && (j[0].querySelector('.acn-dav-det-4') || { innerText: '' }).innerText.replace(/\s+/g, ' ').trim() === t; }, { timeout: 40000 }, JD, ta);
+    await page.goBack(); await page.waitForFunction((s, t) => { const j = document.querySelectorAll(s); return j.length === 1 && (j[0].querySelector('h1') || { innerText: '' }).innerText.replace(/\s+/g, ' ').trim() === t; }, { timeout: 40000 }, JD, ta);
     await espera(700);
     e = await estadoD(page);
     confere('o Voltar leva à primeira demanda, uma janela só', e.janelas === 1 && e.tituloDaJanela === ta && e.hash === '#/demanda/' + D.a.id, JSON.stringify({ j: e.janelas, t: e.tituloDaJanela, h: e.hash }));
