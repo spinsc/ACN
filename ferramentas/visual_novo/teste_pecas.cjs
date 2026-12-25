@@ -132,10 +132,10 @@ async function duas(browser) {
 
   const q = await pagina(browser, 'notebook', '#lista');
   await q.evaluate(() => document.querySelector('.acn-vn-item-abrir').click()); await espera(100);
-  await q.type('#v-obs', 'abc');
+  await q.type('#v-obs', 'demora');
   await q.evaluate(() => window.__vitrine.reler(l => l.map(o => ({ ...o, cliente: 'Relido' })))); await espera(100);
   confere('por salvar: segura o registro que a pessoa abriu', !(await q.$eval('.acn-vn-titulo p', e => e.textContent)).includes('Relido'));
-  await q.evaluate(() => [...document.querySelectorAll('.acn-vn-acoes button')].find(b => b.textContent === 'Salvar e mandar').click()); await espera(300);
+  await q.evaluate(() => [...document.querySelectorAll('.acn-vn-acoes button')].find(b => b.textContent === 'Salvar e mandar').click()); await espera(600);
   confere('salvou: o detalhe mostra o registro de agora', (await q.$eval('.acn-vn-titulo p', e => e.textContent)).includes('Relido'));
 
   for (const perfil of ['notebook', 'celular']) {
@@ -184,6 +184,8 @@ async function quadroEGrupos(browser) {
   confere('o menu do cartão abre e não abre o cartão', !!(await q.$('.acn-menu')) && !(await q.$('.acn-vn-janela')));
   await q.evaluate(() => document.querySelector('.acn-menu-item').click()); await espera(100);
   confere('escolher no menu não abre o cartão', !(await q.$('.acn-vn-janela')));
+  await q.click('.acn-vn-kc-canto input'); await espera(100);
+  confere('marcar a caixinha não abre o cartão', !(await q.$('.acn-vn-janela')) && await q.$eval('.acn-vn-kc-canto input', e => e.checked));
   await q.click('.acn-vn-kc > b'); await espera(120);
   confere('clicar no cartão abre', !!(await q.$('.acn-vn-janela')));
   await q.click('.acn-vn-janela .acn-fechar'); await espera(120);

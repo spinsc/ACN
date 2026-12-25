@@ -12,10 +12,12 @@ const DEFEITOS = [
   ['a janela fecha e perde o detalhe de dentro', J, 'if (detalheTemAlteracao(janela)) {', 'if (false as boolean) {'],
   ['salvar que falha deixa sair', J, "terminar(r !== 'ficou')", 'terminar(true)'],
   ['no papel a lista escondida ocupa página', C, '.acn-vn-ld[data-estreito][data-mostra=detalhe] > .acn-vn-lista { display: none; }', '.acn-vn-nada { display: none; }'],
-  ['clicar no menu abre o cartão', Q, 'if (alvo && e.currentTarget.contains(alvo)) return;', ''],
+  ['marcar a caixinha abre o cartão', Q, 'if (alvo && e.currentTarget.contains(alvo)) return;', ''],
 ];
+const so = process.argv[2] ? new RegExp(process.argv[2]) : /./;   // só alguns, pelo nome
+const fila = DEFEITOS.filter(d => so.test(d[0]));
 let certos = 0;
-for (const [nome, arq, de, para] of DEFEITOS) {
+for (const [nome, arq, de, para] of fila) {
   const antes = fs.readFileSync(arq);
   const t = antes.toString('utf8');
   if (t.split(de).length !== 2) { console.log(`NÃO PLANTADO ${nome}`); continue; }
@@ -27,5 +29,5 @@ for (const [nome, arq, de, para] of DEFEITOS) {
     console.log(`${r.status ? 'pego      ' : 'NÃO PEGO  '}${nome}: ${linha}`);
   } finally { fs.writeFileSync(arq, antes); }
 }
-console.log(`${certos} de ${DEFEITOS.length} defeitos pegos`);
-process.exit(certos === DEFEITOS.length ? 0 : 1);
+console.log(`${certos} de ${fila.length} defeitos pegos`);
+process.exit(certos === fila.length ? 0 : 1);

@@ -60,7 +60,7 @@ function Detalhe({ op, gravar }: { op: Op; gravar: (obs: string) => void }) {
         <textarea className="acn-input" id="v-obs" aria-label="Recado" value={obs} onChange={e => setObs(e.target.value)} style={{ width: '100%' }} />
       </ParteVn>
       <AcoesVn fim={<><Botao>Devolver ao Comercial</Botao><MenuAcoes pequeno={false} itens={[{ rotulo: 'Motivo da espera', onClick: () => {} }, { rotulo: 'Excluir', perigo: true, onClick: () => {} }]} /></>}>
-        <Botao variante="primario" onClick={() => { if (obs === 'recusar') { mostrarAviso('Não foi possível salvar', 'erro'); return; } gravar(obs); mostrarAviso('Salvo', 'ok'); }}>Salvar e mandar</Botao>
+        <Botao variante="primario" onClick={() => { if (obs === 'recusar') { mostrarAviso('Não foi possível salvar', 'erro'); return; } gravar(obs); if (obs === 'demora') setTimeout(() => mostrarAviso('Salvo', 'ok'), 200); else mostrarAviso('Salvo', 'ok'); }}>Salvar e mandar</Botao>
         <Botao id="v-abrir" onClick={() => setJanela(true)}>Abrir a OP inteira</Botao>
       </AcoesVn>
       {janela && <Janela op={op} fechar={() => setJanela(false)} />}
@@ -127,7 +127,7 @@ function Vitrine() {
           return (
             <ColunaVn key={c} titulo={c} contagem={l.length} data-coluna={i} onDragOver={e => e.preventDefault()} onDrop={() => { if (arrastado) setColunas(x => ({ ...x, [arrastado]: String(i) })); setArrastado(null); }}>
               {l.map(o => <CartaoDoQuadroVn key={o.op} codigo={o.op} tom={tomDoPrazo(o.dias)} selo={<Prazo d={o.dias} />} titulo={o.cliente} sub={o.carro} onAbrir={() => setAberta(o.op)}
-                canto={<MenuAcoes itens={[{ rotulo: 'Mover para…', onClick: () => {} }]} />} draggable onDragStart={() => setArrastado(o.op)} />)}
+                canto={<><input type="checkbox" aria-label="Marcar" /><MenuAcoes itens={[{ rotulo: 'Mover para…', onClick: () => {} }]} /></>} draggable onDragStart={() => setArrastado(o.op)} />)}
             </ColunaVn>
           );
         })}

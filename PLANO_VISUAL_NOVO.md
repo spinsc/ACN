@@ -146,4 +146,4 @@ O quadro traz os arquivos principais; a lista inteira de cada tela sai do `arqui
 ## 8. Diário
 
 - 24/12/2026: plano escrito e, antes de publicar, revisado por quatro revisores independentes e ensaiado três vezes num repositório de brinquedo (uns 80 pontos corrigidos; `teste_estado.cjs` com 65 conferências). Nada migrado ainda.
-- 24/12/2026: **etapa 0 (base) feita.** Cores, 20 peças, lista e detalhe com a R15, quadro, janela, vitrine, inventário e fotos. Nenhuma tela mudou. Conferências das janelas: antes 48, depois 48; peças novas: 379 no navegador (sete tamanhos, claro e escuro, contraste medido) e 9 de regra.
+- 24/12/2026: **etapa 0 (base) feita.** Cores, 20 peças, lista e detalhe com a R15, quadro, janela, vitrine, inventário e fotos. Nenhuma tela mudou. Conferências das janelas: antes 48, depois 48; peças novas: 392 no navegador (sete tamanhos, claro e escuro, contraste medido) e 9 de regra; 10 defeitos plantados, todos pegos (`plantar_defeitos_pecas.cjs`). A revisão independente achou seis defeitos nas peças novas (nenhum nas janelas de hoje), corrigidos antes de publicar.
