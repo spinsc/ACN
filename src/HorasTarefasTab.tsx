@@ -31,6 +31,8 @@ import { ModalAnexosTarefa, contarAnexosDasTarefas } from './TarefaAnexos';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import type { Participante } from './Participantes';
+import type { Opl } from './OpTipo';
+import type { Database as BancoDem } from './banco/tipos.demandas';
 import {
   ehGestorEngenharia, mesmaPessoa, normNome, nomesDoUsuario, nomesDoUsuarioComErro, carregarContextoHorario, extrasAprovadas, horasExtrasDaPessoa,
   textoPeriodo, CONTEXTO_VAZIO, PainelHorasExtras, ModalHoraExtra, type ContextoHorario,
@@ -39,6 +41,12 @@ import {
   trechosDaTarefa, aplicarHorario, separarNormalExtra, segundosPorDia, unirIntervalos, intersecao, janelasPermitidas,
   janelaNoInstante, segundosContados, pausaAutomaticaPendente, somaMs, MOTIVO_PAUSA_AUTOMATICA, HORARIO_CONTAGEM_TEXTO,
 } from './HorarioContagem';
+
+/** Uma pausa da tarefa (coluna jsonb `pausas`). */
+export type PausaDaTarefa = { motivo: string; pausado_em: string; retomado_em: string | null; automatica?: boolean };
+/** A tarefa da Engenharia: a linha de `engenharia_horas_tarefas`, com quantos anexos ela tem. */
+export type TarefaEng = Omit<BancoDem['public']['Tables']['engenharia_horas_tarefas']['Row'], 'pausas'> & { pausas: PausaDaTarefa[] | null; _anexos?: number };
+type OpAchada = { id: string; opl: string | null; cliente_nome?: string | null };
 
 const STATUS_LABEL: Record<string, string> = {
   nao_iniciada: 'Não Iniciada', em_andamento: 'Em Andamento', pausada: 'Pausada', concluida: 'Concluída',
@@ -49,8 +57,8 @@ const DESENHO_STATUS: Record<string, string | undefined> = { em_andamento: mdiPl
 const SeloStatus = ({ status }: { status: string }) => <SeloVn tom={TOM_STATUS[status] || 'neutro'} icone={DESENHO_STATUS[status]}>{STATUS_LABEL[status] || status}</SeloVn>;
 const GRUPOS_DA_LISTA = ['em_andamento', 'pausada', 'nao_iniciada', 'concluida'];
 
-function fmtDtHr(d: string) { return d ? new Date(d).toLocaleString('pt-BR') : '—'; }
-function fmtDt(d: string) { return d ? new Date(d + (d.length <= 10 ? 'T00:00:00' : '')).toLocaleDateString('pt-BR') : '—'; }
+function fmtDtHr(d: string | null) { return d ? new Date(d).toLocaleString('pt-BR') : '—'; }
+function fmtDt(d: string | null) { return d ? new Date(d + (d.length <= 10 ? 'T00:00:00' : '')).toLocaleDateString('pt-BR') : '—'; }
 
 function fmtDuracao(segundos: number) {
   const s = Math.max(0, Math.floor(segundos || 0));
@@ -63,7 +71,7 @@ function fmtDuracao(segundos: number) {
 // tarefa não mudou desde que foi lida.
 // 7.x (23/10/2026): iniciar, retomar, pausar e concluir ignoravam o erro do banco e a tela seguia como se tivesse gravado; agora devolvem o motivo da falha ('' = gravou)
 // 11/12/2026: exportadas para o quadro da Engenharia (EngenhariaQuadroAcoes.ts), que muda a situação ao arrastar o cartão com as mesmas gravações daqui.
-export async function iniciarTarefa(tarefa: Livre): Promise<string> {
+export async function iniciarTarefa(tarefa: TarefaEng): Promise<string> {
   const agora = new Date().toISOString();
   const { data, error } = await supabase.from('engenharia_horas_tarefas').update({
     status: 'em_andamento', data_inicio: agora, atualizado_em: agora,
@@ -71,7 +79,7 @@ export async function iniciarTarefa(tarefa: Livre): Promise<string> {
   return error ? error.message : ((data || []).length ? '' : 'o banco não atualizou a tarefa (ela pode ter sido excluída)');
 }
 
-export async function retomarTarefa(tarefa: Livre): Promise<string> {
+export async function retomarTarefa(tarefa: TarefaEng): Promise<string> {
   const pausas = [...(tarefa.pausas || [])];
   const ultima = pausas[pausas.length - 1];
   let acumulado = tarefa.tempo_pausado_segundos || 0;
@@ -89,9 +97,9 @@ export async function retomarTarefa(tarefa: Livre): Promise<string> {
 // ─── Busca de OP/OS para vincular à tarefa ────────────────────────────────────
 // Se a pessoa digitar o número inteiro e não clicar na sugestão, a OP com esse
 // número exato é vinculada assim mesmo (antes ficava sem vínculo).
-function BuscaOplTarefa({ selecionada, onSelecionar }: { selecionada: Livre | null; onSelecionar: (o: Livre | null) => void }) {
+function BuscaOplTarefa({ selecionada, onSelecionar }: { selecionada: OpAchada | null; onSelecionar: (o: OpAchada | null) => void }) {
   const [busca, setBusca] = useState(selecionada?.opl || '');
-  const [resultados, setResultados] = useState<Livre[]>([]);
+  const [resultados, setResultados] = useState<OpAchada[]>([]);
   const [erroBusca, setErroBusca] = useState('');
   const seq = useRef(0);   // 7.x: a resposta de uma busca antiga não sobrescreve a da mais nova
   const buscar = async (q: string) => {
@@ -115,7 +123,7 @@ function BuscaOplTarefa({ selecionada, onSelecionar }: { selecionada: Livre | nu
       {resultados.length > 0 && !(selecionada && resultados.length === 1) && (
         <div className="acn-ht-achadas">
           {resultados.map(o => (
-            <button type="button" key={o.id} aria-pressed={selecionada?.id === o.id} onClick={() => { onSelecionar(o); setBusca(o.opl); setResultados([]); }}>
+            <button type="button" key={o.id} aria-pressed={selecionada?.id === o.id} onClick={() => { onSelecionar(o); setBusca(o.opl!); setResultados([]); }}>
               <strong>{o.opl}</strong> — {o.cliente_nome || '—'}
             </button>
           ))}
@@ -128,10 +136,10 @@ function BuscaOplTarefa({ selecionada, onSelecionar }: { selecionada: Livre | nu
 }
 
 // Vincular (ou trocar/tirar) a OP de uma tarefa já criada
-function ModalVincularOpl({ tarefa, onClose, onSalvo }: { tarefa: Livre; onClose: () => void; onSalvo: () => void }) {
-  const [op, setOp] = useState<Livre | null>(tarefa.opl_id ? { id: tarefa.opl_id, opl: tarefa.numero_opl } : null);
+function ModalVincularOpl({ tarefa, onClose, onSalvo }: { tarefa: TarefaEng; onClose: () => void; onSalvo: () => void }) {
+  const [op, setOp] = useState<OpAchada | null>(tarefa.opl_id ? { id: tarefa.opl_id, opl: tarefa.numero_opl } : null);
   const [salvando, setSalvando] = useState(false);
-  const salvar = async (alvo: Livre | null) => {
+  const salvar = async (alvo: OpAchada | null) => {
     setSalvando(true);
     const { error } = await supabase.from('engenharia_horas_tarefas')
       .update({ opl_id: alvo?.id || null, numero_opl: alvo?.opl || null }).eq('id', tarefa.id);
@@ -155,7 +163,7 @@ function ModalVincularOpl({ tarefa, onClose, onSalvo }: { tarefa: Livre; onClose
 function ModalNovaTarefa({ onClose, onCriado, currentUser }: { onClose: () => void; onCriado: () => void; currentUser: UsuarioLogado }) {
   const [titulo, setTitulo] = useState('');
   const [responsavel, setResponsavel] = useState(currentUser?.nome || '');
-  const [opSelecionada, setOpSelecionada] = useState<Livre | null>(null);
+  const [opSelecionada, setOpSelecionada] = useState<OpAchada | null>(null);
   const [participantes, setParticipantes] = useState<Participante[]>([]);   // pedido do usuário em 07/10/2026: quem mais participa
   const [prazo, setPrazo] = useState('');   // 11/12/2026: prazo opcional (quadro da Engenharia e Calendário)
   const [salvando, setSalvando] = useState(false);
@@ -218,7 +226,7 @@ function ModalNovaTarefa({ onClose, onCriado, currentUser }: { onClose: () => vo
 
 // ─── Modal do prazo (11/12/2026) ──────────────────────────────────────────────
 // O prazo é opcional: só serve para o quadro da Engenharia e o Calendário mostrarem a tarefa no dia certo. A gravação confere a linha devolvida.
-function ModalPrazo({ tarefa, onClose, onSalvo }: { tarefa: Livre; onClose: () => void; onSalvo: () => void }) {
+function ModalPrazo({ tarefa, onClose, onSalvo }: { tarefa: TarefaEng; onClose: () => void; onSalvo: () => void }) {
   const [prazo, setPrazo] = useState<string>(String(tarefa.prazo || '').slice(0, 10));
   const [salvando, setSalvando] = useState(false);
   const salvar = async (valor: string) => {
@@ -246,7 +254,7 @@ function ModalPrazo({ tarefa, onClose, onSalvo }: { tarefa: Livre; onClose: () =
 }
 
 // ─── Modal Pausar (motivo obrigatório) ────────────────────────────────────────
-function ModalPausar({ tarefa, onClose, onPausado }: { tarefa: Livre; onClose: () => void; onPausado: () => void }) {
+function ModalPausar({ tarefa, onClose, onPausado }: { tarefa: TarefaEng; onClose: () => void; onPausado: () => void }) {
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);
 
@@ -282,7 +290,7 @@ function ModalPausar({ tarefa, onClose, onPausado }: { tarefa: Livre; onClose: (
 // Texto livre da tarefa. Abre já com o que foi escrito, pronto para completar ou
 // corrigir. Não mexe em atualizado_em: a pausa automática usa esse campo para
 // não gravar por cima de outra alteração, e uma observação não muda o tempo.
-function ModalObs({ tarefa, onClose, onSalvo }: { tarefa: Livre; onClose: () => void; onSalvo: () => void }) {
+function ModalObs({ tarefa, onClose, onSalvo }: { tarefa: TarefaEng; onClose: () => void; onSalvo: () => void }) {
   const [texto, setTexto] = useState(tarefa.observacoes || '');
   const [salvando, setSalvando] = useState(false);
   const temAntes = !!String(tarefa.observacoes || '').trim();
@@ -313,7 +321,7 @@ function ModalObs({ tarefa, onClose, onSalvo }: { tarefa: Livre; onClose: () => 
 }
 
 // ─── Editar a descrição ───────────────────────────────────────────────────────
-function ModalDescricao({ tarefa, onClose, onSalvar }: { tarefa: Livre; onClose: () => void; onSalvar: (novo: string) => Promise<void> }) {
+function ModalDescricao({ tarefa, onClose, onSalvar }: { tarefa: TarefaEng; onClose: () => void; onSalvar: (novo: string) => Promise<void> }) {
   const [texto, setTexto] = useState<string>(tarefa.titulo || '');
   return (
     <JanelaVn tamanho="pequena" nome="Descrição da tarefa" titulo="Descrição da tarefa" onFechar={onClose}
@@ -327,8 +335,8 @@ function ModalDescricao({ tarefa, onClose, onSalvar }: { tarefa: Livre; onClose:
 
 // ─── O que se faz com uma tarefa ──────────────────────────────────────────────
 type PropsDaTarefa = {
-  tarefa: Livre; agora: number; onAtualizado: () => void; currentUser: UsuarioLogado; ctx: ContextoHorario;
-  onForaDoHorario: (tarefa: Livre, acao: 'iniciar' | 'retomar') => void; onAbrir: (tarefa: Livre) => void;
+  tarefa: TarefaEng; agora: number; onAtualizado: () => void; currentUser: UsuarioLogado; ctx: ContextoHorario;
+  onForaDoHorario: (tarefa: TarefaEng, acao: 'iniciar' | 'retomar') => void; onAbrir: (tarefa: TarefaEng) => void;
 };
 // 25/12/2026 (etapa 9 do visual novo): a linha da Tabela e o detalhe da Lista saem daqui, então os botões, o menu e as regras são os mesmos nas duas visões.
 function useTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHorario, onAbrir }: PropsDaTarefa) {
@@ -456,7 +464,7 @@ function useTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHora
         document.body,
       )}
       {modalParticipantes && createPortal(
-        <ModalEditarParticipantes titulo={tarefa.titulo} inicial={participantesDe(tarefa)} donoEmail={tarefa.criado_por}
+        <ModalEditarParticipantes titulo={tarefa.titulo} inicial={participantesDe(tarefa)} donoEmail={tarefa.criado_por!}
           onClose={() => setModalParticipantes(false)}
           onSalvar={async (lista) => {
             const { error } = await supabase.from('engenharia_horas_tarefas').update({ participantes: lista, atualizado_em: new Date().toISOString() }).eq('id', tarefa.id);
@@ -478,7 +486,7 @@ function useTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHora
   return { tempo: tarefa.data_inicio ? fmtDuracao(decorrido) : '—', atrasada, temObs, verLog, itensDoMenu, botoes, avisosDaSituacao, prazo, janelas, abrirObs: () => setModalObs(true) };
 }
 
-function PausasDaTarefa({ pausas }: { pausas: Livre[] }) {
+function PausasDaTarefa({ pausas }: { pausas: PausaDaTarefa[] }) {
   return (
     <div className="acn-ht-pausas">
       {pausas.map((p, i) => (
@@ -503,7 +511,7 @@ function LinhaTarefa(props: PropsDaTarefa) {
           {x.temObs && <Botao variante="discreto" pequeno icone={mdiNoteTextOutline} onClick={x.abrirObs} title="Tem observações — clique para ver" aria-label="Ver observações" />}
           {participantesDe(tarefa).length > 0 && <div className="acn-ht-apoio"><ListaParticipantes item={tarefa} usuario={currentUser} /></div>}
           {x.prazo && <div className="acn-ht-apoio">{x.prazo}</div>}
-          {tarefa.numero_opl && <div className="acn-ht-apoio">OP <LinkOpl opl={tarefa.numero_opl} currentUser={currentUser} discreto /></div>}
+          {tarefa.numero_opl && <div className="acn-ht-apoio">OP <LinkOpl opl={tarefa.numero_opl as unknown as Opl} currentUser={currentUser} discreto /></div>}
         </td>
         <td>{tarefa.responsavel_nome || '—'}</td>
         <td><div className="acn-ht-selos"><SeloStatus status={tarefa.status} />{x.avisosDaSituacao}</div></td>
@@ -524,10 +532,10 @@ function LinhaTarefa(props: PropsDaTarefa) {
 function DetalheTarefa(props: PropsDaTarefa) {
   const { tarefa, currentUser } = props;
   const x = useTarefa(props);
-  const pausas: Livre[] = tarefa.pausas || [];
+  const pausas: PausaDaTarefa[] = tarefa.pausas || [];
   return (
     <div data-teste="detalhe-tarefa" data-tarefa={tarefa.id}>
-      <TituloVn selos={<><SeloStatus status={tarefa.status} />{x.avisosDaSituacao}</>} sub={tarefa.numero_opl ? <>OP <LinkOpl opl={tarefa.numero_opl} currentUser={currentUser} discreto /></> : undefined}>{tarefa.titulo}</TituloVn>
+      <TituloVn selos={<><SeloStatus status={tarefa.status} />{x.avisosDaSituacao}</>} sub={tarefa.numero_opl ? <>OP <LinkOpl opl={tarefa.numero_opl as unknown as Opl} currentUser={currentUser} discreto /></> : undefined}>{tarefa.titulo}</TituloVn>
       <DadosVn dados={[
         { rotulo: 'Tempo', valor: x.tempo },
         { rotulo: 'Responsável', valor: tarefa.responsavel_nome || '—' },
@@ -558,7 +566,7 @@ const fmtHoras = (seg: number) => {
   const h = seg / 3600;
   return (h < 10 ? h.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : Math.round(h).toLocaleString('pt-BR')) + ' h';
 };
-const nomeResp = (t: Livre) => t.responsavel_nome || 'Sem responsável';
+const nomeResp = (t: TarefaEng) => t.responsavel_nome || 'Sem responsável';
 
 // Tarefas criadas no período ou em execução em algum momento dele (mesma seleção nos dois relatórios)
 async function buscarTarefasDoPeriodo(de: string, ate: string) {
@@ -572,7 +580,7 @@ async function buscarTarefasDoPeriodo(de: string, ate: string) {
 type Periodo = { de: string; ate: string };
 const noPeriodo = (d: string, periodo: Periodo) => !!d && d >= periodo.de && d <= periodo.ate;
 // Cada tarefa com o tempo contado (normal e hora extra) e as pausas no horário
-function horasDasTarefas(tarefas: Livre[], periodo: Periodo, agora: number, ctx: ContextoHorario) {
+function horasDasTarefas(tarefas: TarefaEng[], periodo: Periodo, agora: number, ctx: ContextoHorario) {
   return tarefas.map(t => {
     const extras = extrasAprovadas(ctx, t.responsavel_nome || '');
     const { rodando: trechos, pausada: pausasRegistradas } = trechosDaTarefa(t, agora);
@@ -589,7 +597,7 @@ function horasDasTarefas(tarefas: Livre[], periodo: Periodo, agora: number, ctx:
       concluidaNoPeriodo: t.status === 'concluida' && noPeriodo(diaISO(t.data_conclusao), periodo),
       seg: somaDias(trabalho, periodo.de, periodo.ate),
       total: somaDias(trabalho),
-      pausas: (t.pausas || []).filter((p: Livre) => noPeriodo(diaISO(p.pausado_em), periodo)),
+      pausas: (t.pausas || []).filter((p: PausaDaTarefa) => noPeriodo(diaISO(p.pausado_em), periodo)),
       aberta: t.status === 'em_andamento' || t.status === 'pausada',
     };
   });
@@ -613,7 +621,7 @@ function RelatorioGerencial() {
   const [ate, setAte] = useState(() => new Date().toLocaleDateString('sv-SE'));
   const [periodo, setPeriodo] = useState({ de: '', ate: '' });
   const [pessoa, setPessoa] = useState('');
-  const [dados, setDados] = useState<Livre[]>([]);
+  const [dados, setDados] = useState<TarefaEng[]>([]);
   const [clientes, setClientes] = useState<Record<string, string>>({});
   const [carregando, setCarregando] = useState(false);
   const [agora, setAgora] = useState(() => Date.now());
@@ -702,7 +710,7 @@ function RelatorioGerencial() {
   const fimPeriodo = periodo.ate ? new Date(periodo.ate + 'T00:00:00').getTime() + 86400000 : 0;
   const motivos = Object.values(itens.reduce((acc: Record<string, Livre>, x) => {
     const fimTarefa = x.t.status === 'concluida' && x.t.data_conclusao ? new Date(x.t.data_conclusao).getTime() : agora;
-    (x.t.pausas || []).forEach((p: Livre) => {
+    (x.t.pausas || []).forEach((p: PausaDaTarefa) => {
       if (!p.pausado_em) return;
       const k = String(p.motivo || '—').trim();
       if (!acc[k]) acc[k] = { motivo: k, vezes: 0, seg: 0 };
@@ -921,7 +929,7 @@ function RelatorioHoras({ currentUser }: { currentUser: UsuarioLogado }) {
   const [de, setDe] = useState(() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toLocaleDateString('sv-SE'); });
   const [ate, setAte] = useState(() => new Date().toLocaleDateString('sv-SE'));
   const [periodo, setPeriodo] = useState({ de: '', ate: '' });
-  const [doPeriodo, setDados] = useState<Livre[]>([]);
+  const [doPeriodo, setDados] = useState<TarefaEng[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [agora, setAgora] = useState(() => Date.now());
   const [ctx, setCtx] = useState<ContextoHorario>(CONTEXTO_VAZIO);
@@ -956,7 +964,7 @@ function RelatorioHoras({ currentUser }: { currentUser: UsuarioLogado }) {
     return { nome, total: xs.length, concluidas: xs.filter(x => x.concluidaNoPeriodo).length, seg: horasDoGrupo(xs, periodo), extra: horasDoGrupo(xs, periodo, 'extra') };
   }).sort((a, b) => b.seg - a.seg || a.nome.localeCompare(b.nome, 'pt-BR'));
   const motivosPausa: Record<string, number> = {};
-  itens.forEach(x => x.pausas.forEach((p: Livre) => { motivosPausa[p.motivo] = (motivosPausa[p.motivo] || 0) + 1; }));
+  itens.forEach(x => x.pausas.forEach((p: PausaDaTarefa) => { motivosPausa[p.motivo] = (motivosPausa[p.motivo] || 0) + 1; }));
 
   return (
     <div>
@@ -1025,7 +1033,7 @@ function RelatorioHoras({ currentUser }: { currentUser: UsuarioLogado }) {
 // Só mostra: o que muda a tarefa (iniciar, pausar, retomar, concluir, editar) continua na linha da lista. O tempo só aparece quando os feriados e as horas extras foram lidos
 // (sem eles a conta sai errada, e a lista já avisa isso numa faixa).
 function JanelaDaTarefa({ tarefa, agora, ctx, ctxPronto, currentUser, onFechar }: {
-  tarefa: Livre; agora: number; ctx: ContextoHorario; ctxPronto: boolean; currentUser: UsuarioLogado; onFechar: () => void;
+  tarefa: TarefaEng; agora: number; ctx: ContextoHorario; ctxPronto: boolean; currentUser: UsuarioLogado; onFechar: () => void;
 }) {
   const extras = extrasAprovadas(ctx, tarefa.responsavel_nome || '');
   const decorrido = ctxPronto && tarefa.data_inicio ? fmtDuracao(segundosContados(tarefa, agora, ctx.feriados, extras)) : null;
@@ -1041,7 +1049,7 @@ function JanelaDaTarefa({ tarefa, agora, ctx, ctxPronto, currentUser, onFechar }
         { rotulo: 'Tempo', valor: tarefa.data_inicio ? (decorrido ?? 'não foi possível calcular agora') : '—' },
         { rotulo: 'Início', valor: fmtDtHr(tarefa.data_inicio) },
         ...(tarefa.data_conclusao ? [{ rotulo: 'Concluída em', valor: fmtDtHr(tarefa.data_conclusao) }] : []),
-        ...(tarefa.numero_opl ? [{ rotulo: 'OP', valor: <LinkOpl opl={tarefa.numero_opl} currentUser={currentUser} discreto /> }] : []),
+        ...(tarefa.numero_opl ? [{ rotulo: 'OP', valor: <LinkOpl opl={tarefa.numero_opl as unknown as Opl} currentUser={currentUser} discreto /> }] : []),
         { rotulo: 'Anexos', valor: tarefa._anexos != null ? tarefa._anexos : '—' },
       ]} />
       {participantesDe(tarefa).length > 0 && <ParteVn titulo="Participantes"><ListaParticipantes item={tarefa} usuario={currentUser} /></ParteVn>}
@@ -1058,7 +1066,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
   const [aba, setAba] = useAbaNoEndereco({ tela: 'engenharia', nivel: 1, pai: 'horas', inicial: () => abaInicial, permitida: a => a !== 'gerencial' || ehGestorEngenharia(currentUser) });   // Tarefas, Relatório por Período, Horas extras e gerencial: #/engenharia/horas/extras (a Menção de hora extra continua pedindo `extras` por `abaInicial`)
   const gestor = ehGestorEngenharia(currentUser);
   const [operador, setOperador] = useState('');
-  const [tarefas, setTarefas] = useState<Livre[]>([]);
+  const [tarefas, setTarefas] = useState<TarefaEng[]>([]);
   const [loading, setLoading] = useState(false);
   const [ver, setVer] = useFiltroNoEndereco({ tela: 'engenharia', aba: 'horas', chave: 'ver', padrao: 'lista', validar: v => v === 'lista' || v === 'tabela' });
   const [escolhida, setEscolhida] = useState<string | null>(null);   // a tarefa ao lado, na Lista
@@ -1072,7 +1080,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
   const [ctxErro, setCtxErro] = useState('');   // 7.x: sem os feriados e as horas extras aprovadas lidos, a pausa automática NÃO grava (parava tarefa que estava em hora extra aprovada)
   const [erroLista, setErroLista] = useState('');
   const [tarefasLidas, setTarefasLidas] = useState(false);   // 7.x: a leitura recusada apagava a lista e valia como "nenhuma tarefa cadastrada ainda"
-  const [horaExtra, setHoraExtra] = useState<{ tarefa: Livre; acao: 'iniciar' | 'retomar' } | null>(null);
+  const [horaExtra, setHoraExtra] = useState<{ tarefa: TarefaEng; acao: 'iniciar' | 'retomar' } | null>(null);
   const tentativasPausa = useRef<Record<string, number>>({});
   // quem não é gerente/admin vê só as tarefas em que é o responsável
   const [meusNomes, setMeusNomes] = useState<string[] | null>(null);
@@ -1083,7 +1091,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
   // continuam só na linha da lista, onde mora a regra do relógio e das horas extras). Abre quem a lista já mostra (o gestor, ou o responsável pela tarefa): tarefa de outra pessoa responde como se não existisse
   // (uma só mensagem), a mesma escolha da tarefa do Financeiro. O botão "Abrir em janela" está no menu ⋯ da linha; a Menção e a data da tarefa no Calendário abrem a mesma janela.
   const [abertaId, setAbertaId] = useState<string | null>(null);
-  const [lida, setLida] = useState<Livre | null>(null);
+  const [lida, setLida] = useState<TarefaEng | null>(null);
   useRegistroNoEndereco({
     tela: 'engenharia', tipo: 'tarefa', rotulo: 'a tarefa da Engenharia',
     aberto: abertaId,
@@ -1155,7 +1163,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
   }, [tarefas, ctx, ctxPronto, ctxErro, minuto]);
 
   // Iniciar/retomar fora do horário: pede (ou registra) hora extra
-  const foraDoHorario = (tarefa: Livre, acao: 'iniciar' | 'retomar') => {
+  const foraDoHorario = (tarefa: TarefaEng, acao: 'iniciar' | 'retomar') => {
     const pendente = horasExtrasDaPessoa(ctx.extras, tarefa.responsavel_nome || '', 'pendente')
       .find((x) => new Date(x.fim).getTime() > Date.now());
     if (pendente && !gestor) {
@@ -1193,7 +1201,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
 
   const lendo = loading || (!gestor && !meusNomes);
   const semTarefa = lendo ? 'Carregando...' : filtradas.length ? '' : !tarefasLidas ? '' : `Nenhuma tarefa ${filtro !== 'todas' ? 'nesse filtro' : 'cadastrada ainda'}.`;
-  const props = (t: Livre): PropsDaTarefa => ({ tarefa: t, agora: tick, onAtualizado: () => carregar(true), currentUser, ctx, onForaDoHorario: foraDoHorario, onAbrir: (x) => setAbertaId(String(x.id)) });
+  const props = (t: TarefaEng): PropsDaTarefa => ({ tarefa: t, agora: tick, onAtualizado: () => carregar(true), currentUser, ctx, onForaDoHorario: foraDoHorario, onAbrir: (x) => setAbertaId(String(x.id)) });
   const naTarefas = aba !== 'extras' && aba !== 'relatorio' && !(aba === 'gerencial' && gestor);
 
   return (

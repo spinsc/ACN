@@ -2754,7 +2754,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     await abrirComoLinkColado(page, '#/relatorios/atrasadas'); await esperarSistema(page); await esperarVisoes(page, REL); await espera(1200);
     e = await estadoVisoes(page, REL);
     confere('Relatórios: um relatório que a pessoa pode ver abre normalmente pelo link', e.ativas[0] === 'Atrasadas' && e.hash === '#/relatorios/atrasadas', JSON.stringify({ a: e.ativas, h: e.hash }));
-    const HOR = { tipo: 'botoes' };
+    const HOR = { tipo: 'chips', grupo: 'Parte' };
     await abrirComoLinkColado(page, '#/engenharia/horas'); await esperarSistema(page); await esperarVisoes(page, HOR); await espera(1200);
     e = await estadoVisoes(page, HOR);
     confere('Engenharia: o Relatório gerencial não aparece para quem não é gestor', !e.rotulos.includes('Relatório gerencial') && e.rotulos.includes('Tarefas'), JSON.stringify(e.rotulos));
@@ -4507,7 +4507,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
       let al = await A(page);
       const msgs = al.filter(x => x.startsWith('Não foi possível abrir a tarefa da Engenharia'));
       confere('a tarefa de OUTRA pessoa: UMA mensagem de "não encontrei", sem janela', e.janelas === 0 && msgs.length === 1 && msgs[0] === MSG_TE_NAO_ACHOU, JSON.stringify({ j: e.janelas, h: e.hash, al }));
-      const naLista = await page.evaluate(() => [...document.querySelectorAll('tbody tr')].map(tr => tr.innerText));
+      const naLista = await page.evaluate(() => [...document.querySelectorAll('.acn-ht .acn-vn-item-abrir')].map(tr => tr.innerText));
       confere('a lista também não mostra a de outra pessoa (a regra da janela é a da lista)', naLista.some(t => t.includes(TE1.titulo)) && !naLista.some(t => t.includes(TE3.titulo)), JSON.stringify(naLista.map(t => t.slice(0, 30))));
       await LA(page);
       rhRecusado = true;
