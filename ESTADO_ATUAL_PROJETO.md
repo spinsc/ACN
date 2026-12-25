@@ -5,6 +5,8 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Comercial, Onda 7.1 e 7.3, construída, testada, revisada e commitada em 25/12, ainda NÃO publicada** (`PLANO_COMERCIAL.md`, D37 a D40; nada no banco): no quadro, "Retorno atrasado", "Sem próximo contato" e "Parados há 30+ dias"; botão "Passar cards e OPs" (Admin e Gerente Comercial). **Falta:** o OK para publicar e o uso real.
+
 **Comercial, Onda 6 (janelas), aplicada no banco e publicada em 25/12 com o OK do Matheus** (`8338c2e8`) (`PLANO_COMERCIAL.md`, D33 a D36): devolvida com motivo, o que falta e "Salvar e reenviar" (também pela janela da OP); Nova OP com a linha "Falta:" e pergunta ao fechar; erros em português; "Pedir cadastro do item". Falta o uso real.
 
 **Comercial, Onda 5, publicada em 25/12/2026 com o OK do Matheus** (`6c5d272a`, pelo push que leva este commit; só tela e Menções, nada no banco): "OPs em aberto" virou fila, com chips e contagem, abre nas vendas da pessoa, ordem por urgência, filtros no endereço, reenvio do lote com um aviso só e aviso ao vendedor quando o Almoxarifado espera o Comercial. Falta o uso real.

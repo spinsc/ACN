@@ -12,6 +12,7 @@ import { ehCodigoInterno } from './Rotas';
 import { mdiAt, mdiArrowRight, mdiRefresh, mdiCheck, mdiCheckAll, mdiReply, mdiSend, mdiUndoVariant } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Database } from './banco/tipos.mencoes';
+import { marcarCardMexido } from './GravarDoComercial';
 
 type Mencao = Database['public']['Tables']['mencoes']['Row'];
 
@@ -60,6 +61,7 @@ const CONTEXTO_LABEL: Record<string, string> = {
   viagem:           'Viagem (aprovação)',
   calendario:       'Data do calendário',
   item_cadastro:    'Cadastro de item',
+  carteira:         'Cards e OPs passados',
 };
 
 // Contextos sem "aprovação pendente" real — nesses a menção É o pedido de
@@ -71,7 +73,7 @@ const CONTEXTO_LABEL: Record<string, string> = {
 // 'calendario' (12/11/2026): aviso da rotina do banco (`calendario_avisar`) de que uma data do sistema vence hoje ou está atrasada; um aviso por item, que se renova a cada dia útil e some sozinho quando o item é resolvido; a resposta é fazer o que a data pede, na tela de origem.
 // avisos automáticos da venda (Onda 2 do PLANO_COMERCIAL): contexto 'op', que tem resposta, mas estes não
 const CAMPOS_SEM_RESPOSTA = new Set(['liberar_fiscal', 'nota_emitida']);
-const CONTEXTOS_SEM_RESPOSTA = new Set(['compra_aprovacao', 'frete_aprovacao', 'hora_extra', 'garantia', 'frete_entrega', 'viagem', 'calendario', 'estrutura', 'item_cadastro']);   // 'estrutura' (PCP D12, 16/12/2026): aviso à Engenharia de que o PCP mudou a estrutura de um veículo; o clique abre Engenharia › Estruturas   // 'viagem' (04/11/2026): aviso do banco de que a viagem gerada pela OP espera aprovação; resolve sozinho quando ela sai de Em aprovação
+const CONTEXTOS_SEM_RESPOSTA = new Set(['compra_aprovacao', 'frete_aprovacao', 'hora_extra', 'garantia', 'frete_entrega', 'viagem', 'calendario', 'estrutura', 'item_cadastro', 'carteira']);   // 'estrutura' (PCP D12, 16/12/2026): aviso à Engenharia de que o PCP mudou a estrutura de um veículo; o clique abre Engenharia › Estruturas   // 'viagem' (04/11/2026): aviso do banco de que a viagem gerada pela OP espera aprovação; resolve sozinho quando ela sai de Em aprovação
 
 // Responder uma menção — grava a resposta EXATAMENTE no mesmo lugar que a
 // tela de origem gravaria (então ela aparece lá também, não só aqui), e em
@@ -91,6 +93,9 @@ async function responderMencao(m: Mencao, texto: string, currentUser: UsuarioLog
       usuario_nome: nome, criado_em: agora,
     });
     if (error) return false;
+    // a resposta é uma anotação no card: conta como mexida (Onda 7.1). Falhar não desfaz a resposta
+    const { erro } = await marcarCardMexido(contextoId, agora);
+    if (erro) console.error('Card não marcado como mexido:', erro);
   } else if (m.contexto === 'licitacao') {
     const { error } = await supabase.from('licitacao_documentos').insert({
       licitacao_id: contextoId, categoria: 'andamento', nome: 'Andamento', conteudo: texto.trim(),

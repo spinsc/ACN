@@ -88,6 +88,9 @@ export function ehAdminOuGerente(usuarioAtual: UsuarioParcial): boolean {
  */
 export const podeCadastrarItens = (usuarioAtual: UsuarioParcial): boolean => String(usuarioAtual?.perfil || '').trim() === 'Admin';
 
+/** Passar os cards e as OPs de uma pessoa para outra (25/12/2026, PLANO_COMERCIAL D40): Admin e Gerente Comercial. Só regra de tela. */
+export const podePassarCarteira = (usuarioAtual: UsuarioParcial): boolean => ['Admin', 'Gerente Comercial'].includes(String(usuarioAtual?.perfil || '').trim());
+
 /** Copiar OP (24/11/2026): poder de gerente ou a caixa "Copiar OP" do cadastro. Só regra de tela. */
 export const podeCopiarOp = (usuarioAtual: UsuarioParcial): boolean => temPoderDeGerente(usuarioAtual) || usuarioAtual?.pode_copiar_op === true;
 

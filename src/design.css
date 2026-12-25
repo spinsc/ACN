@@ -8343,3 +8343,14 @@ html body .acn-arq-foto > .acn-b.acn-arq-baixar { position: absolute; right: 2px
 /* 6.2 (PLANO_COMERCIAL): o que falta na Nova OP, de uma vez, acima dos botões */
 .acn-nop-falta { padding: 8px 20px 0; font-size: 13px; color: var(--acn-muted, #5d6a78); overflow-wrap: anywhere; }
 .acn-nop-falta.acn-txt-erro { color: var(--acn-bad); }
+
+/* Passar cards e OPs para outra pessoa (Comercial, Onda 7.3) */
+.acn-carteira-pessoas { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 10px; }
+.acn-carteira-pessoas .form-group { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; }
+.acn-carteira-pessoas select { width: 100%; min-width: 0; box-sizing: border-box; }
+.acn-carteira-bloco { margin: 10px 0; }
+.acn-carteira-cab { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+.acn-carteira-lista { max-height: 30vh; overflow: auto; border: 1px solid var(--acn-line); border-radius: 8px; }
+.acn-carteira-item { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--acn-line); cursor: pointer; overflow-wrap: anywhere; }
+.acn-carteira-item:last-child { border-bottom: 0; }
+.acn-carteira-item input { margin: 0; }
