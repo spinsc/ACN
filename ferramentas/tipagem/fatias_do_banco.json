@@ -849,7 +849,7 @@
       "engenharia_horas_tarefas",
       "horas_extras"
     ],
-    "funcoes": [],
+    "funcoes": ["pessoa_id_por_texto", "pessoa_nome"],
     "jsonComoAny": true,
     "retornos": {}
   },

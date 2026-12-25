@@ -191,8 +191,8 @@ export function escopoDeDemandas(usuarioAtual: UsuarioParcial): { modo: 'todas' 
 
 // ── Avisos do sistema (02/10/2026, pedido do usuário) ───────────────────────────────────────────────────────────────────
 // Só Admin publica. Editar, pausar e excluir uma nota: só o AUTOR dela ou quem tem a marca DEV (auth_usuarios.eh_dev: Matheus e Luciano Spinelli, que são Admin e
-// DEV). A marca é do cadastro e não um nome escrito aqui: assim a regra aparece no banco e muda por lá. Como o resto do sistema, é regra de tela (a tabela não tem
-// como saber quem está logado: o login é próprio, não o do Supabase).
+// DEV). A marca é do cadastro e não um nome escrito aqui: assim a regra aparece no banco e muda por lá. Desde 24/12/2026 o banco confere a MESMA conta
+// (políticas etapa17_autor_* de avisos_sistema, supabase/sql/etapa17_onda4e_avisos_e_plataformas.sql): mudou aqui, mudar lá.
 export function podePublicarAviso(usuarioAtual: UsuarioParcial): boolean {
   return usuarioAtual?.perfil === 'Admin';
 }
@@ -239,6 +239,8 @@ const temAlgumaAba = (usuarioAtual: UsuarioParcial, ids: string[]): boolean => {
   const abas = usuarioAtual?.abas_permitidas;
   return !Array.isArray(abas) || abas.length === 0 || ids.some(id => abas.includes(id));
 };
+/** Abrir um pedido de frete pela janela da OP (24/12/2026): só quem tem a aba Logística; para os outros a faixa mostra a situação sem virar atalho. */
+export const podeAbrirFrete = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['logistica']);
 export const podeLerEntradaDeNotas = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras', 'logistica']);
 export const podeLancarEntradaDeNotas = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras']) && podeVerValores(usuarioAtual);
 /** E2 (03/12/2026): ligar o fornecedor de uma nota ao cadastro do Compras (e gravar o CNPJ nele). Não mexe em valores, então não pede "Ver valores"; o banco confere a mesma regra (`fiscal_entrada_fornecedor_ligar`). */

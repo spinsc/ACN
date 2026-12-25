@@ -51,7 +51,8 @@ import { ehEnvioDeMaterial, ehFluxoDeAdaptacao, setorPadraoDaVenda, ehRadioSemVe
 import { textoVeiculo } from './Veiculos';
 import { etapaDaOp } from './EtapasOp';
 import { OndeEstaAgoraAuto } from './OndeEstaAgora';
-import { podeAlterarNumeroOplPv, podeVerValores, temPoderDeGerente, podeCopiarOp, podePedirSaidaConjunta } from './utils/permissoes';
+import { podeAlterarNumeroOplPv, podeVerValores, temPoderDeGerente, podeCopiarOp, podePedirSaidaConjunta, podeAbrirFrete } from './utils/permissoes';
+import { abrirFretePeloEndereco } from './FreteNoEndereco';
 import { anexarValoresDasOps, anexarValoresDaOp } from './OpValores';
 import { useEnderecoDaOp, copiarLinkDaOpComAviso } from './OpNoEndereco';
 import CopiarOpModal from './CopiarOpModal';
@@ -1131,7 +1132,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
           <FaixaSaidaConjunta op={opl} currentUser={usuario} onMudou={() => { recarregarOpl(); recarregarLogs(); }} />
           {/* 11/12/2026: OP de garantia: quem abre precisa saber logo que não é venda */}
           {ehOpDeGarantia(opl) && <div className="acn-opl-aviso erro" data-teste="faixa-op-de-garantia"><strong>OP de GARANTIA:</strong> material enviado ao cliente sem cobrança (valor zero, não gera comissão). Depois do frete vai direto ao Fiscal, que emite a nota de remessa em garantia; não passa pela liberação do Comercial.</div>}
-          <OndeEstaAgoraAuto op={opl} onAbrirDossie={() => setVerDossie(true)} />
+          <OndeEstaAgoraAuto op={opl} onAbrirDossie={() => setVerDossie(true)} onAbrirFrete={podeAbrirFrete(usuario) ? abrirFretePeloEndereco : null} />
           {/* 16/12/2026: os seriais à vista logo no alto da janela, em qualquer etapa (antes ficavam no fim do cartão dos itens) */}
           <SeriaisDaOp texto={opl.seriais_equipamentos} />
           {opl.status_geral !== 'Cancelado' && <OplProgressBar status={opl.status_geral} op={opl} />}

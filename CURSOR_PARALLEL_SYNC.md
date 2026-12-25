@@ -34,7 +34,7 @@ plano ou comentário de código com data). Conversa não é registro.
 | # | Arquivo | O que é | Confiança |
 |---|---|---|---|
 | 1 | `CLAUDE.md` | **Contrato de trabalho**: regras que não se quebram, ambiente, banco, como escrever código, tabela de utilitários, testes e regras de negócio já decididas. É o arquivo mais atualizado. | **Máxima.** Manda sobre os demais. |
-| 2 | `PLANO_*.md` **na raiz** | Os planos **não concluídos**. Hoje: `PLANO_UX_FLUXO_TRABALHO.md`. É a fonte da verdade do que está em andamento e do que falta. | Alta, mas **meça de novo** antes de codar (o plano é uma foto de uma data; o código anda). |
+| 2 | `PLANO_*.md` **na raiz** | Os planos **não concluídos**. A lista de hoje está no `CLAUDE.md` (o `PLANO_UX_FLUXO_TRABALHO.md` foi encerrado em 24/12/2026). É a fonte da verdade do que está em andamento e do que falta. | Alta, mas **meça de novo** antes de codar (o plano é uma foto de uma data; o código anda). |
 | 3 | `CONTEXTO_PROJETO.md` | Briefing da arquitetura (stack, telas, tabelas). | **Média.** Última alteração em 02/10/2026. Pode estar defasado. |
 | 4 | `ESTADO_ATUAL_PROJETO.md` | **Passagem de turno da última sessão**, em 4 seções (concluído com hash, pendências, próximo passo exato, alertas de banco e deploy), reescrita ao fim de cada sessão pela skill `encerrar-sessao`. O texto antigo (até 26/11/2026) está em `PLANOS CONCLUIDOS/ESTADO_ATUAL_PROJETO_ate_20261126.md`, só histórico. | **Média.** É uma foto da data que está no topo dele: confira com o `git log` e com o `CLAUDE.md` (que manda). |
 | 5 | `PLANOS CONCLUIDOS/PLANO_*.md` | Planos terminados (Garantia, SAC, Telecom, Estoque automático etc.). Só para consulta e ajuste. | Alta para o que decidiram; nada ali está "pendente". |
@@ -62,8 +62,7 @@ porta que o `npm run dev` imprimir.)
    - alerta novo é **vermelho** (`--acn-bad`, tom de erro de `Botao`/`Selo`/`Faixa`); verde só para "deu certo"; âmbar para atenção leve;
    - não dê `.toISOString()` para obter o dia (devolve o dia de Londres): use `hojeISO`/`diaISO`;
    - edição grande de arquivo: **script no diretório temporário, com `assert` de ocorrência única**; evite heredoc de shell para gerar código (ele corrompe `\n` e `\u`);
-   - **tela que o `/ux-fluxo` ainda não migrou para o design system**: faça antes a fatia dela (achados 7.x e migração) e só então a mudança; nos quatro arquivos grandes
-     (Admin, `DemandaAvulsaPanel`, `CadastroProdutosTab`, `VeiculosNfcTab`) **pergunte ao dono** se vale construir só a peça nova no padrão.
+   - **visual da tela** (24/12/2026): vale a regra do `PLANO_VISUAL_NOVO.md` no `CLAUDE.md` (tela já `feita` nasce no formato novo; a que não foi segue no antigo, e ninguém faz antes a migração dela).
 
 ### 1.4 Preferências do dono que podem não estar no `CLAUDE.md`
 
@@ -82,7 +81,7 @@ dono deve passá-las para o `CLAUDE.md`**:
 
 ### 2.1 Máquinas e turnos são hábito, não regra
 
-O plano de UX registra um **modo de trabalho de hábito**: "de dia, os outros planos (Garantia, Etapa 17 etc.); de madrugada, o `/ux-fluxo`", e o dono usa um notebook e um
+O plano de UX (encerrado em 24/12/2026) registrava um **modo de trabalho de hábito**: "de dia, os outros planos (Garantia, Etapa 17 etc.); de madrugada, o `/ux-fluxo`", e o dono usa um notebook e um
 desktop. **Isso é só como as coisas costumam acontecer.** Valem estas consequências:
 
 - **Qualquer máquina, a qualquer hora, pode assumir uma tarefa pesada ou um pequeno ajuste.** Não espere "a vez" de ninguém nem recuse um pedido porque "isso é trabalho da
@@ -109,7 +108,7 @@ podendo escrever `/ux-fluxo` no chat: isso significa "abra o arquivo `.claude/sk
 
 | Comando | Arquivo | Para quê | Situação em 04/11/2026 |
 |---|---|---|---|
-| `/ux-fluxo` | `.claude/skills/ux-fluxo/SKILL.md` | Continuar o `PLANO_UX_FLUXO_TRABALHO.md`: fluxo do PV à entrega, polimento de UX, migração das telas para o design system, respostas a aplicar. Uma etapa por vez; o plano é atualizado no mesmo commit. Tem o **modo noite** (3.5). | **Em andamento** |
+| `/ux-fluxo` | `.claude/skills/ux-fluxo/SKILL.md` | Consultar ou ajustar o que veio do plano de UX e fluxo (`PLANOS CONCLUIDOS/PLANO_UX_FLUXO_TRABALHO.md`). | **Concluído** (24/12/2026) |
 | `/garantia` | `.claude/skills/garantia/SKILL.md` | Atendimento em garantia (G1 a G6). | Concluído (20/10/2026): só consulta ou ajuste |
 | `/estoque-auto` | `.claude/skills/estoque-auto/SKILL.md` | Estoque, reserva e automação da lista de material. | Concluído: só consulta |
 | `/envio-parcial` | `.claude/skills/envio-parcial/SKILL.md` | Envio parcial com kit incompleto e complemento. | Concluído (03/11/2026): só consulta ou ajuste |
@@ -175,7 +174,7 @@ Antes de pedir autorização para o push, **você mesmo verifica e conserta** o 
 
 ### 3.5 Modo noite (exceção de autorização)
 
-O skill `/ux-fluxo` descreve uma rotina automática: escolher o próximo passo do plano, implementar, build + teste, atualizar o plano, commitar, **dar push** e acompanhar o
+O skill `/ux-fluxo` (plano encerrado em 24/12/2026) descrevia uma rotina automática: escolher o próximo passo do plano, implementar, build + teste, atualizar o plano, commitar, **dar push** e acompanhar o
 deploy, e repetir sem parar para perguntar. **Ela só vale quando o dono liga o modo na própria sessão** ("o mesmo plano de toda noite", "tudo automático" ou equivalente).
 **A autorização de uma sessão antiga não passa para a sua.** Se ele não disse, você está no modo normal: pergunte antes do push. "Pare no próximo commit" interrompe o
 modo.

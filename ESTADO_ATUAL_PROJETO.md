@@ -1,9 +1,11 @@
 # ESTADO ATUAL DO PROJETO — ACN Sinal Verde
 
-> **Passagem de turno da última sessão. Atualizado em 24/12/2026.** Reescrito ao fim de cada sessão pela skill `encerrar-sessao`, sempre nestas 4 seções. É uma **foto da data acima**: se ela estiver velha, confira com `git log` e `git status`. Se este arquivo e o `CLAUDE.md` se contradisserem, **vale o `CLAUDE.md`**. O texto antigo (até 26/11/2026, com trechos hoje falsos) está arquivado em `PLANOS CONCLUIDOS/ESTADO_ATUAL_PROJETO_ate_20261126.md`.
+> **Passagem de turno da última sessão. Atualizado em 25/12/2026.** Reescrito ao fim de cada sessão pela skill `encerrar-sessao`, sempre nestas 4 seções. É uma **foto da data acima**: se ela estiver velha, confira com `git log` e `git status`. Se este arquivo e o `CLAUDE.md` se contradisserem, **vale o `CLAUDE.md`**. O texto antigo (até 26/11/2026, com trechos hoje falsos) está arquivado em `PLANOS CONCLUIDOS/ESTADO_ATUAL_PROJETO_ate_20261126.md`.
 > Antes de começar: `MAPA_SISTEMA.md` (onde está cada assunto) e `ARMADILHAS_E_SOLUCOES.md` (erros que já custaram tempo).
 
 ## 1. Concluído (com hash do commit)
+
+**Plano de UX e fluxo ENCERRADO (24/12/2026): publicado com o OK do Matheus pelo push que leva este commit** (`08c457c1` e `5965e0e4`; conferir com `gh run list`). Plataforma desativada não some mais da formação ao salvar; modo vendedor da Formação retirado (estava desligado); o selo do frete na OP abre o pedido na Logística, que ganhou endereço; botão Histórico na estrutura de instalação; hora extra das demandas por pessoa em Relatórios › Dem. Avulsas; aviso quando o histórico de uma alteração não grava. Testes: 1.025 de regra (já junto da P5), 43 de 43 defeitos, tela 46 de 46; revisão independente feita, com o que ela achou corrigido no commit seguinte. **Ninguém usou com dado real.** O plano está em `PLANOS CONCLUIDOS/`, seção "Encerramento", com a lista do que depende de pessoas.
 
 **Nota de serviço vira conta a pagar (P5 das contas a pagar, 24/12/2026): construído e commitado; NÃO publicado e o banco NÃO foi aplicado** (aparece em `git log`: "Nota de serviço vira conta a pagar"). Decisões do Matheus: a conta nasce sozinha ao guardar a nota, pelo valor líquido e com o retido escrito; prestador já pago por outro caminho segura a nota na visão "Notas de serviço" para ele ligar. Ensaio do banco 26 de 26 (tudo desfeito); regras 996; teste de tela 31 de 31 com dado inventado (e o das Contas a pagar, 232 de 232); 13 de 13 defeitos plantados.
 
@@ -94,7 +96,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 - **Almoxarifado:** 4.7 só se o pessoal confirmar a dor, 4.8 só a pedido; faltam 5.8, 5.9, 5.12 e 6.3, 6.5, 6.6 (condicionais); o 6.7 tem nove partes feitas.
 - **Uma sessão por vez no `PCPTab`, `OpPendencias*`, `ConfigurarOp`, `OpItens` e `AlmoxarifadoTab`** (há outra sessão no Almoxarifado, worktree `almox-onda2d`).
-- **UX** (`PLANO_UX_FLUXO_TRABALHO.md`): continua pelo `/ux-fluxo`, de madrugada. `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito**.
+- **UX: plano encerrado em 24/12** (`PLANOS CONCLUIDOS/PLANO_UX_FLUXO_TRABALHO.md`, seção "Encerramento"). A aparência é do `/visual-novo`; separar o banco por aba virou o `PLANO_SEGURANCA_BANCO.md`, que só começa com decisão do Matheus. `PLANO_LICITACOES_CONTRATOS.md` fica sem versionar **de propósito**.
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
@@ -114,6 +116,9 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 5. Limpar o worktree quando o Matheus confirmar que não há mais o que fazer nele: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
 
 ## 4. Alertas de banco / deploy
+
+- **Banco (24/12, 19h25): onda 4e APLICADA** (`etapa17_onda4e_avisos_e_plataformas`): `plataformas_licitacao` só o Admin grava; `avisos_sistema` segue no banco a regra da tela (`podePublicarAviso`, `podeMexerNoAviso`: mudou um lado, mudar o outro). Conferida com 130 conferências, 0 falha. Desfazer: `supabase/sql/etapa17_onda4e_avisos_e_plataformas_reverter.sql`.
+- **24/12: aplicadas `financeiro_carga_focco` e `financeiro_aviso_diario`** (só estruturas e funções novas; `calendario_alvos` por remendo de texto). **NÃO aplicado:** `emissor_recebidas_cte_nfse.sql` (CT-e/NFS-e). Os ensaios gastaram números de TP e TR (os próximos saltam).
 
 - **24/12, P5: nada aplicado.** A migração `financeiro_titulos_nfse` (tabela `financeiro_notas_servico`, funções e remendos em quatro funções das contas a pagar) só vai depois da publicação da tela. Em 24/12 não havia nota de serviço guardada no banco.
 - **24/12: aplicadas `financeiro_carga_focco` e `financeiro_aviso_diario`** (só estruturas e funções novas; `calendario_alvos` por remendo de texto). **Aplicado também `emissor_recebidas_cte_nfse`** (CT-e/NFS-e: 4 colunas, 2 funções só do servidor, 6 funções remendadas, 2 políticas). Os ensaios gastaram números de TP e TR (os próximos saltam).
