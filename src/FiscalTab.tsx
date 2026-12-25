@@ -46,6 +46,7 @@ const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').ma
 import { podeCorrigirDataDaNota } from './utils/permissoes';
 import { Abas } from './Interface';
 import { useAbaNoEndereco } from './AbaNoEndereco';
+import EstoquePorEmpresaTela from './EstoquePorEmpresaTela';
 import FiscalCadastrosTela from './FiscalCadastrosTela';
 import FiscalConferidorTela from './FiscalConferidorTela';
 import FiscalArquivoTela from './FiscalArquivoTela';
@@ -1097,6 +1098,7 @@ export default function FiscalTab({ currentUser }: { currentUser: UsuarioLogado 
         { id: 'veiculos', rotulo: 'Veículos', titulo: 'Os carros que chegaram com nota de remessa: o que já teve nota de retorno e o que falta' },
         { id: 'cadastros', rotulo: 'Cadastros fiscais', titulo: 'Empresas emitentes, transportadoras e o que falta nos clientes e nos itens para a nota sair' },
         { id: 'conferidor', rotulo: 'Conferidor de XML', titulo: 'Solte XMLs de notas emitidas e veja o que está errado (só leitura)' },
+        { id: 'estoque_empresa', rotulo: 'Estoque por empresa', titulo: 'Quando uma empresa usou o material que a outra comprou, e o que cada uma comprou e usou' },
       ]} />
       {aba === 'faturamento' && <FaturamentoDoFiscal currentUser={currentUser} aoIrAosCadastros={() => setAba('cadastros')} />}
       {aba === 'cadastros' && <FiscalCadastrosTela currentUser={currentUser} />}
@@ -1104,6 +1106,7 @@ export default function FiscalTab({ currentUser }: { currentUser: UsuarioLogado 
       {aba === 'entrada' && <FiscalEntradaTela currentUser={currentUser} />}
       {aba === 'veiculos' && <FiscalVeiculosTela currentUser={currentUser} tela="fiscal" />}
       {aba === 'conferidor' && <FiscalConferidorTela currentUser={currentUser} />}
+      {aba === 'estoque_empresa' && <EstoquePorEmpresaTela />}
     </div>
   );
 }

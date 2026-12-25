@@ -46,6 +46,8 @@ export type ItemDaFormacao = {
   origem_produto: string;
   icms_pct: number | string;
   iss_pct: number | string;
+  /** O item do cadastro, quando a linha veio do catálogo (25/12/2026): é o que permite comparar com o custo da última nota de entrada. Some se a descrição é digitada à mão. */
+  item_id?: string;
   /** Preenchidos quando a linha veio de um kit (produto composto) do catálogo. */
   kit_id?: string;
   kit_nome?: string;

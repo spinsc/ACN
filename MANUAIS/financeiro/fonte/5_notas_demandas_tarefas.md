@@ -24,6 +24,8 @@ As visões no alto: **Notas**, **Fretes (CT-e)**, **Serviços (NFS-e)** (só Fis
 
 Em **Pedidos**, a nota se liga ao pedido de compra: é o que confere o valor e é o que pode **travar** um título. Classificar o **tipo** da nota é do Fiscal e do Financeiro.
 
+**Frete cobrado × cotado:** em **Fretes (CT-e)**, cada conhecimento **pago por nós** tem o botão **Ligar a um frete**. O sistema sugere os fretes parecidos da Logística; você escolhe. Depois de ligado, aparece se o cobrado **bate com o cotado** (tolerância da conferência com o pedido, 2%) ou está **diferente**, em vermelho. É só aviso: não trava pagamento. Ligação errada se desfaz com o motivo.
+
 ## Veículos: remessa e retorno
 
 Cada carro que a concessionária manda para adaptar chega com uma **nota de remessa**, e tem de sair com a **nota de retorno**. A aba **Veículos** (no Financeiro e no Fiscal) mostra o que falta.
