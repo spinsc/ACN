@@ -1,0 +1,99 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   VISUAL NOVO — PCP (etapa 3): PCPTab.tsx e PcpDetalhe.tsx. As células da Tabela seguem com as classes `acn-pcp-*` do design.css.
+   ══════════════════════════════════════════════════════════════════════════ */
+.acn-pcp-aba { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.acn-pcp-aba[hidden] { display: none; }
+.acn-vn-rola .acn-pcp-aba:not([hidden]) { display: block; }
+
+.acn-pcp-faixas { flex: 0 0 auto; display: grid; gap: 8px; max-height: min(40vh, 260px); overflow-y: auto; padding: 10px 18px; }
+.acn-pcp-faixas .acn-faixa, .acn-pcp-novas .acn-faixa { margin: 0; }
+.acn-pcp-novas { flex: 0 0 auto; padding: 8px 18px; }
+.acn-pcp-trava { display: contents; }
+
+/* a barra: a consulta de contêiner fica só nela (na tela inteira prenderia as janelas) */
+.acn-pcp-topo { flex: 0 0 auto; container-type: inline-size; border-bottom: 1px solid var(--acn-vn-linha); }
+.acn-vn-rola .acn-pcp-topo { margin: -18px -26px 16px; }
+/* em cima a busca, a ordem e a visão; os filtros embaixo, na largura toda */
+.acn-pcp-topo .acn-vn-busca { flex: 0 1 400px; }
+.acn-pcp-topo .acn-filtros { display: contents; }
+.acn-pcp-topo .acn-filtros > .acn-chips:not(.acn-pcp-ordem) { order: 3; flex: 1 1 100%; min-width: 0; }
+.acn-pcp-topo .acn-pcp-pilula { margin: 0; align-self: center; }
+.acn-pcp-topo .acn-vn-barra > .acn-ajuda { align-self: center; min-width: 0; }
+@container (max-width: 1100px) { .acn-pcp-topo .acn-vn-busca { flex: 1 1 260px; } }
+/* onde a lista e o detalhe não cabem juntos: com uma OP aberta a barra sai do caminho; os filtros correm numa linha só */
+@container (max-width: 859px) {
+  .acn-pcp-topo[data-aberta] > * { display: none; }
+  .acn-pcp-topo .acn-filtros > .acn-chips:not(.acn-pcp-ordem) { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .acn-pcp-topo .acn-filtros .acn-chips > button { white-space: nowrap; flex: 0 0 auto; }
+}
+
+/* a linha da lista */
+.acn-pcp-unidade { padding-left: 14px; }
+.acn-pcp-unidade::before { content: '└'; margin: 0 6px 0 -12px; color: var(--acn-vn-apagado); font-weight: 400; }
+.acn-pcp-avisos { display: flex; flex-wrap: wrap; gap: 2px 10px; margin-top: 3px; font-size: 12px; }
+.acn-pcp-avisos > em { font-style: normal; font-weight: 600; color: var(--acn-vn-link); overflow-wrap: anywhere; }
+.acn-pcp-avisos > em[data-tom=ruim] { color: var(--acn-vn-ruim); }
+.acn-pcp-avisos > em[data-tom=atencao] { color: var(--acn-vn-atencao); }
+.acn-pcp-avisos svg { display: inline-block !important; vertical-align: -2px; }
+.acn-pcp .acn-vn-itens > .acn-faixa { margin: 12px; }
+.acn-pcp .acn-vn-itens > .acn-pcp-aviso { padding: 12px 16px; color: var(--acn-vn-apagado); font-size: 13px; }
+.acn-pcp-aviso .acn-faixa { margin: 8px 0 0; }
+.acn-pcp-inicio { max-width: 640px; margin: 0 auto; }
+
+/* o detalhe */
+.acn-pcp-duas { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 0 14px; align-items: stretch; }
+.acn-pcp-duas > .acn-vn-parte { min-width: 0; display: flex; flex-direction: column; }
+.acn-pcp-duas .acn-pcp-caixa { flex: 1 1 auto; }
+.acn-pcp-caixa { min-width: 0; padding: 12px 14px; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); overflow-wrap: anywhere; }
+.acn-pcp-caixa p { margin: 6px 0 0; }
+.acn-pcp-veiculo > div:first-child { font-size: 15px; font-weight: 700; color: var(--acn-vn-tinta); }
+.acn-pcp-caixa :is(.acn-pcp-bom, .acn-pcp-estrutura, .acn-pcp-obs, .acn-pcp-devolucao-motivo, .acn-pcp-voltou-motivo, .acn-pcp-carro) { font-size: 13px; }
+.acn-pcp-vazio { margin: 0; color: var(--acn-vn-apagado); }
+.acn-pcp-unidades { display: flex; flex-wrap: wrap; gap: 8px 16px; }
+.acn-pcp .acn-vn-detalhe .acn-alm-pend-corpo { background: transparent; }
+html body .acn-vn .acn-vn-titulo h1 .acn-pcp-numero:not(#acn) { min-height: 32px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; letter-spacing: inherit; text-align: left; white-space: normal; overflow-wrap: anywhere; }
+.acn-pcp .acn-vn-titulo h1 .acn-ats-link { color: inherit; font-weight: 700; }
+.acn-pcp .acn-ats-link { color: var(--acn-vn-link); }
+
+.acn-pcp .acn-vn-detalhe p.acn-ajuda { margin: 8px 0 12px; }
+.acn-pcp .acn-vn-titulo + .acn-selos { margin-top: 8px; }
+.acn-vn .acn-pcp-kiting-corpo .acn-quadro-titulo svg { display: inline-block !important; vertical-align: -2px; }
+
+/* a Tabela: cada assunto num bloco que se recolhe pelo título */
+.acn-pcp-bloco { margin: 0 0 16px; border: 1px solid var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); }
+.acn-pcp-bloco[data-tom=ruim] { border-left: 5px solid var(--acn-vn-ruim-borda); }
+.acn-pcp-bloco[data-tom=atencao] { border-left: 5px solid var(--acn-vn-atencao-borda); }
+html body .acn-vn .acn-pcp-bloco > h2:not(#acn) { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 12px; margin: 0 !important; padding: 4px 14px 4px 4px; font-size: 16px !important; }
+html body .acn-vn .acn-pcp-bloco > h2 > button:not(#acn) { display: inline-flex; align-items: center; gap: 8px; min-height: var(--acn-vn-alvo); padding: 4px 10px; border: 0; border-radius: 8px; background: transparent; color: var(--acn-vn-tinta); font: inherit; font-weight: 700; text-align: left; white-space: normal; cursor: pointer; }
+html body .acn-vn .acn-pcp-bloco > h2 > button:hover:not(#acn) { background: var(--acn-vn-folha-2); }
+.acn-pcp-bloco-corpo { padding: 4px 14px 14px; }
+.acn-pcp-bloco-corpo[hidden] { display: none; }
+.acn-pcp-bloco > h2 .acn-pcp-pilula { margin: 0; }
+.acn-pcp-solics { display: grid; gap: 8px; }
+.acn-vn .acn-pcp-solics > .acn-alm-solic { padding: 10px 12px; border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); font-size: 14px; flex-wrap: wrap; }
+.acn-vn .acn-pcp-solics .acn-alm-solic-texto { flex: 1 1 220px; }
+
+/* janelas do kiting e do motivo */
+.acn-pcp-kiting-corpo, .acn-pcp-campos { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.acn-vn :is(.acn-pcp-kiting-corpo, .acn-pcp-campos) .acn-label { display: block; margin: 0 0 4px; font-size: 13px; font-weight: 700; }
+html body .acn-vn .acn-pcp-campos .acn-input:not(#acn) { width: 100%; box-sizing: border-box; }
+.acn-vn .acn-pcp-kiting-corpo .acn-quadro { margin: 0; padding: 12px 14px; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-vn .acn-pcp-sugestao { min-height: 40px; font-size: 14px; border-top-color: var(--acn-vn-linha-2); }
+.acn-vn .acn-pcp-sugestao > input { width: 18px; height: 18px; accent-color: var(--acn-vn-acao); }
+
+@media print {
+  .acn-pcp-topo, .acn-pcp-faixas { display: none !important; }
+}
+
+/* peças de sempre dentro do PCP: o chassi e a placa legíveis, o número da OP com altura de clique */
+html body .acn-pcp :is(.acn-ats-apoio, .acn-fraco, .acn-ajuda):not(#acn) { color: var(--acn-vn-apagado) !important; }
+.acn-pcp td .acn-ats-link { display: inline-flex; align-items: center; min-height: 32px; }
+.acn-pcp-unidades .acn-ats-link { display: inline-flex; align-items: center; min-height: 32px; }
+@media (pointer: coarse) { .acn-pcp :is(td, .acn-pcp-unidades) .acn-ats-link { min-height: 40px; } }
+@media (pointer: coarse) {
+  html body .acn-vn .acn-vn-titulo h1 .acn-ats-link:not(#acn) { display: inline-flex; align-items: center; min-height: 40px; }
+}
+@media (max-width: 639.98px) { .acn-pcp-faixas { max-height: 30vh; padding: 8px 12px; } .acn-pcp-novas { padding: 8px 12px; } .acn-vn-rola .acn-pcp-topo { margin: -14px -14px 14px; } }
+/* no celular as ações do cartão ficam à esquerda, longe do 📌 e do 💬 */
+html body .acn-pcp table.acn-tab-cartoes .acn-acoes-linha:not(#acn) { justify-content: flex-start; }
+html body .acn-pcp table.acn-tab-cartoes > tbody > tr > td.acn-cel-acoes:not(#acn) { justify-content: flex-start !important; text-align: left !important; }

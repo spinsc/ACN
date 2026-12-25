@@ -61,7 +61,7 @@ import { ehEu } from './QuemFez';   // 24/11/2026 (plano pessoa por ID, U4): "é
 import { fluxoLabel, soEnvio, soTerceiros, STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, aguardaLiberacaoComercial } from './FluxoEntrega';
 import { nasceuDiretoNoTelecom } from './RadioSemVeiculo';   // Onda 2 do Almoxarifado, 15/12/2026
 import { destinoDoReenvio } from './Devolucao';
-import { avisarPcpDoReenvio } from './DevolucaoAviso';
+import { avisarPcpDoReenvio, avisarPcpDoReenvioDoLote } from './DevolucaoAviso';
 import { podeAlterarNumeroOplPv, perfilComPoderes, podeEditarAtualizacao } from './utils/permissoes';
 import { EdicaoDeAtualizacao, MarcaAtualizacaoEditada } from './AtualizacaoEditavel';
 import { ParticipantesPicker, participantesDe, novosParticipantes, notificarParticipantes } from './Participantes';
@@ -83,6 +83,13 @@ import { motivoDoGerente } from './MudancaDeVendaTela';
 import { depoisDaMudanca, motivoQueNaoTrocaOFluxo, registrarNoHistorico, type UnidadeMudada } from './MudancaDeVendaDados';
 import { CampoTelefone } from './CampoTelefone';
 import { OndeEstaCelula } from './OndeEstaAgora';
+import { SeloPrometida } from './DataPrometidaTela';
+import { cardsEmRisco, emRisco, textoDoCarroDaOp } from './DataPrometida';
+import { FILA, contarFila, passaNaFila, ordenarPorUrgencia, quemMostrar, resumoDoLote, ehChaveDaFila, ehEscolhaDeQuem, ETAPAS_DO_ALMOX, type OpDaFila } from './FilaDeOps';   // Onda 5: a lista vira fila
+import { textoDoMotivo } from './AlmoxFila';
+import { useFiltroNoEndereco } from './FiltroNoEndereco';
+import { explicarErroDoBanco } from './ErroDoBanco';
+import { dataBr } from './ChegadaDoVeiculo';
 import { useRegistroNoEndereco, lerPorCodigo, consumirDicaDeAbertura, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 3 do plano de endereços): o card aberto tem endereço próprio
 import ResumoLoteOpl from './ResumoLoteOpl';
 import { podeFaturarAntes, liberarFaturamentoAntecipado } from './FaturamentoAntecipado';
@@ -107,7 +114,7 @@ import { cardTemOpOuOs, vivasDoCard, avisarVendaSemOp, lerCardsComOpOuOs } from 
 import { lerVendasEsperando, type LeituraDasVendas } from './VendasEsperandoDados';
 import { lerPedidosDeCancelamento, retirarPedidos, type LeituraDosPedidos } from './CancelamentoVendaDados';
 import { CancelamentosEsperando, useCancelamentoDoCard } from './CancelamentoVendaTela';
-import { fraseDasVendas, ETAPAS_DA_LIBERACAO, ehMinhaVenda, veTodasAsVendas, type OpDaVenda } from './VendasEsperando';
+import { fraseDasVendas, ehMinhaVenda, type OpDaVenda } from './VendasEsperando';
 import { PADROES_DA_OP_TELECOM } from './VendasTelecom';
 import { motivoQueNaoDesmembra, numerosDasUnidades, valoresDasUnidades, ajusteDaUnidade, type ValoresDaOp } from './DesmembrarOp';
 import { gravarCardNoEstagio } from './GravarDoComercial';
@@ -365,8 +372,11 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // nunca mostra "0" no lugar de uma leitura que não deu certo).
   const [devolvidasComercial, setDevolvidasComercial] = useState<number | null>(null);
   const [oplsLoading, setOplsLoading]   = useState(false);
-  const [oplsFiltro, setOplsFiltro]     = useState<'todos'|'crm'|'sem_crm'>('todos');
-  const [filtStatusOpl, setFiltStatusOpl] = useState('');
+  // Onda 5 (PLANO_COMERCIAL 5.1): os filtros da fila moram no endereço (#/crm/opls?fila=liberar&de=minhas), para o F5 e o link voltarem ao mesmo lugar
+  const [oplsFiltro, setOplsFiltro]     = useFiltroNoEndereco({ tela: 'crm', aba: 'opls', chave: 'vinculo', padrao: 'todos', validar: v => ['todos', 'crm', 'sem_crm'].includes(v) });
+  const [filtStatusOpl, setFiltStatusOpl] = useFiltroNoEndereco({ tela: 'crm', aba: 'opls', chave: 'situacao', padrao: '' });
+  const [filaOpls, setFilaOpls]         = useFiltroNoEndereco({ tela: 'crm', aba: 'opls', chave: 'fila', padrao: '', validar: v => v === '' || v === 'semop' || ehChaveDaFila(v) });
+  const [deQuemOpls, setDeQuemOpls]     = useFiltroNoEndereco({ tela: 'crm', aba: 'opls', chave: 'de', padrao: 'auto', validar: ehEscolhaDeQuem });
   // "Onde está / desde quando" de cada OP em aberto (Etapa 6.2 do PLANO_UX_FLUXO_TRABALHO.md,
   // 29/09/2026): id da OP -> desde quando; e as pendências de fabricação/compra que ainda
   // seguram cada uma. A ordem "parada há mais tempo" usa o primeiro.
@@ -378,7 +388,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // Onda 3 (3.1): só na aba "OPs em aberto", para quem ainda não passou pelo PCP; é informação, não trava nada
   const [versaoSinais, setVersaoSinais] = useState(0);
   const { sinais: sinaisEstrutura, erro: erroSinais } = useSinaisDaEstrutura(abaInterna === 'opls' ? oplsEmAberto.filter(o => o.status_geral === 'Em Espera PCP' || o.status_geral === 'Devolvida PCP' || o.status_geral === 'Devolvida Comercial') : [], versaoSinais);
-  const [oplsOrdem, setOplsOrdem] = useState<'entrada'|'parada'>('entrada');
+  const [oplsOrdem, setOplsOrdem] = useFiltroNoEndereco({ tela: 'crm', aba: 'opls', chave: 'ordem', padrao: 'urgencia', validar: v => ['urgencia', 'entrada', 'parada'].includes(v) });
   // OPs desmembradas (mesmo numero base, sufixo /01../NN) agrupadas numa
   // linha de lote — mesmo padrao de EngenhariaTab.tsx / AlmoxarifadoTab.tsx.
   const [lotesExpandidosOpls, setLotesExpandidosOpls] = useState<Record<string,boolean>>({});
@@ -502,6 +512,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // Serve para o card mostrar que a OP já existe e o menu não oferecer "Lançar
   // OP" como se ainda não houvesse — achado A4 do PLANO_UX_FLUXO_TRABALHO.md.
   const [oplsPorCard, setOplsPorCard]       = useState<Record<string, string[]>>({});
+  const [prazoEmRisco, setPrazoEmRisco]     = useState<Set<string>>(new Set());
   // O mesmo, com o que o selo do card precisa para dizer "onde está": id, status e desde
   // quando (id do card -> OPs). Chega depois do selo simples, porque o "desde quando" vem de
   // uma função do banco (Etapa 6.3 do PLANO_UX_FLUXO_TRABALHO.md, 29/09/2026).
@@ -509,6 +520,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [cardsFob, setCardsFob] = useState<Record<string, boolean>>({});
   // cards com OP ou OS viva; nulo = não foi lido (aí o selo "Sem OP" não aparece: leitura que falha nunca vira "Sem OP")
   const [cardsComOp, setCardsComOp] = useState<Set<string> | null>(null);
+  const [erroCardsComOp, setErroCardsComOp] = useState('');
   // PLANO_COMERCIAL 2.2: quantas vendas esperam a liberação ao Fiscal (do vendedor; todas para gerente e Admin)
   const [vendasEsperando, setVendasEsperando] = useState<LeituraDasVendas | null>(null);
   const contarVendasEsperando = () => { lerVendasEsperando(currentUser).then(setVendasEsperando); };
@@ -516,7 +528,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [cancelamentos, setCancelamentos] = useState<LeituraDosPedidos>({ lista: [], erro: '' });
   const lerCancelamentos = () => { lerPedidosDeCancelamento().then(setCancelamentos); };
   const saidaDoCard = useCancelamentoDoCard(currentUser);   // as OPs vivas do card na janela de perda ou desistência
-  const [soLiberacao, setSoLiberacao] = useState(false);   // "Ver" da faixa: a lista só com o que a faixa contou
+  // 5.5: a lista só diz "Carregando" na primeira leitura; depois troca sem sumir. A leitura mais velha que termina depois é jogada fora.
+  const oplsJaLidas = useRef(false);
+  const leituraDeOpls = useRef(0);
 
   // ── modal ABRIR (split-screen CRM) ──
   const [modalAbrir, setModalAbrir]         = useState<CardCrm | null>(null);
@@ -625,8 +639,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     }
     // OPs já lançadas a partir de cada card (uma consulta só para a tela inteira)
     const { data: oplsDosCards, error: errOplsCards } = await supabase
-      .from('oples').select('id,opl,status_geral,tipo_projeto,fluxo_entrega,itens_vendidos,envio_partes,crm_oportunidade_id,frete_responsavel,veiculo_id,data_chegada_pcp,' + COLUNAS_MARCOS_OP).not('crm_oportunidade_id', 'is', null).order('opl');
-    if (errOplsCards) { recarregarMarkup(); if (!silent) setLoading(false); return; }   // mantém o selo de OP que já estava nos cards
+      .from('oples').select('id,opl,status_geral,tipo_projeto,fluxo_entrega,itens_vendidos,envio_partes,crm_oportunidade_id,frete_responsavel,veiculo_id,data_chegada_pcp,data_prometida,prometida_dias,data_prevista_entrega,data_chegada_veiculo,veiculo_chegou_em,' + COLUNAS_MARCOS_OP).not('crm_oportunidade_id', 'is', null).order('opl');
+    if (errOplsCards) { setErroCardsComOp(errOplsCards.message); recarregarMarkup(); if (!silent) setLoading(false); return; }   // mantém o selo de OP que já estava nos cards
     const opsDosCards = (oplsDosCards || []) as unknown as Opl[];   // o select tem as colunas de `COLUNAS_MARCOS_OP` somadas em texto: o tipo do banco não o lê
     const porCard: Record<string, string[]> = {};
     opsDosCards.forEach((o) => {
@@ -634,7 +648,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       (porCard[k] = porCard[k] || []).push(o.opl);
     });
     setOplsPorCard(porCard);
-    lerCardsComOpOuOs().then(r => setCardsComOp(r.erro ? null : r.chaves));
+    setPrazoEmRisco(cardsEmRisco(opsDosCards, hojeISO()));
+    lerCardsComOpOuOs().then(r => { setCardsComOp(r.erro ? null : r.chaves); setErroCardsComOp(r.erro || ''); });
     contarVendasEsperando();
     lerCancelamentos();
     // card cuja OP tem frete por conta do cliente (FOB): o selo aparece junto do número da OP (pedido do usuário em 15/10/2026)
@@ -729,6 +744,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const estagiosFunil  = estagios.filter(e => e.funil === 'venda_direta');
   const opsFunil       = ops.filter(o => o.funil === 'venda_direta');
   const respUnicos     = [...new Set(opsFunil.map(o => o.responsavel_nome).filter((r): r is string => !!r))].sort();
+  const respDasOpls    = [...new Set(oplsEmAberto.map(o => o.responsavel_comercial).filter((r): r is string => !!r))].sort();   // 5.3: na aba das OPs, os responsáveis vêm das OPs
   // Contatos agendados para hoje (qualquer funil)
   const hoje           = hojeISO();
   const contatosHoje   = ops.filter(o =>
@@ -1649,23 +1665,21 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   });
 
   // "Ver" da faixa (e o atalho do Início): a lista "OPs em aberto" só com as que esperam a liberação
-  const verLiberacoes = () => { setAbaCrm('opls'); setFiltStatusOpl(''); setOplsFiltro('todos'); setFiltResp(''); setBusca(''); setSoLiberacao(true); };
+  const verLiberacoes = () => { setAbaCrm('opls'); setFiltStatusOpl(''); setOplsFiltro('todos'); setFiltResp(''); setBusca(''); setDeQuemOpls('auto'); setFilaOpls('liberar'); };
 
   const fetchOplsEmAberto = async () => {
-    setOplsLoading(true);
+    const minha = ++leituraDeOpls.current;
+    if (!oplsJaLidas.current) setOplsLoading(true);
     const { data, error: errLista } = await supabase
       .from('oples')
-      .select('id,vendedor,vendedor_pessoa_id,responsavel_comercial_pessoa_id,criado_por,criado_por_nome,criado_por_nome_pessoa_id,pausa_comercial_em,pausa_comercial_motivo,pausa_comercial_por,saida_conjunta_id,saida_conjunta_pronta_em,opl,cliente_nome,modelo,chassi,placa,tipo_projeto,status_geral,data_entrada,data_prevista_entrega,faturamento_empresa,responsavel_comercial,crm_oportunidade_id,quantidade,cnpj_faturamento,razao_social_faturamento,centro_custo,observacoes_comercial,veiculo,fluxo_entrega,frete_responsavel,destino_cidade,destino_uf,destino_cep,prazo_garantia,obs_devolucao,pendencias_kit,veiculo_id,fat_antecipado_em,fat_antecipado_por,fat_antecipado_motivo,data_emissao_nf,data_chegada_pcp,' + COLUNAS_MARCOS_OP)
+      .select('id,vendedor,vendedor_pessoa_id,responsavel_comercial_pessoa_id,criado_por,criado_por_nome,criado_por_nome_pessoa_id,pausa_comercial_em,pausa_comercial_motivo,pausa_comercial_por,saida_conjunta_id,saida_conjunta_pronta_em,opl,cliente_nome,modelo,chassi,placa,tipo_projeto,status_geral,data_entrada,data_prevista_entrega,data_prometida,prometida_dias,data_chegada_veiculo,veiculo_chegou_em,faturamento_empresa,responsavel_comercial,crm_oportunidade_id,quantidade,cnpj_faturamento,razao_social_faturamento,centro_custo,observacoes_comercial,veiculo,fluxo_entrega,frete_responsavel,destino_cidade,destino_uf,destino_cep,prazo_garantia,obs_devolucao,pendencias_kit,veiculo_id,fat_antecipado_em,fat_antecipado_por,fat_antecipado_motivo,data_emissao_nf,data_chegada_pcp,almox_motivo_espera,almox_motivo_obs,' + COLUNAS_MARCOS_OP)
       .not('status_geral', 'in', '("Faturado","Cancelado")')
       .order('data_entrada', { ascending: false });
     // 7.62: a leitura que falhava virava "Nenhuma OP em aberto" — e sumia com a lista que já estava na tela
+    if (minha !== leituraDeOpls.current) return;
     if (errLista) { setErroOpls(errLista.message); setOplsLoading(false); return; }
-    setErroOpls('');
     lerOpsExcluidas().then(r => { setOplsExcluidas(r.lista); setErroExcluidas(r.erro || ''); });   // a leitura das excluídas falhar não esconde a lista de abertas
     const lista = (data || []) as unknown as Opl[];   // o select é longo demais para o tipo do banco o ler: vira `GenericStringError`
-    setOplsEmAberto(lista);
-    setVersaoSinais((v) => v + 1);   // a venda pode ter mudado na edição: o sinal da estrutura relê junto da lista
-    setDevolvidasComercial(lista.filter((o) => o.status_geral === 'Devolvida Comercial').length);
     // Onde está / desde quando (Etapa 6.2). O histórico tem mais de 1.000 linhas e o servidor
     // corta em 1.000 por leitura, então a data do evento vem de uma função do banco; onde ela
     // não achou evento, vale o último marco da própria OP (marcado como aproximado).
@@ -1675,7 +1689,6 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       // 26/11/2026: o erro inteiro (rede, exceção) também vira "não li as pendências", nunca um mapa vazio calado
       indicePendencias().catch((e) => { console.error('Pendências da lista de OPs:', e); const vazio = Object.assign(new Map<string, never>(), { falhas: ['pendências'] }); return vazio; }),
     ]);
-    setPendNaoLidasOpls(indice.falhas || []);
     const desdeDe: Record<string, ReturnType<typeof desdeQuandoDaLista>> = {};
     const pendDe: Record<string, ReturnType<typeof travaConclusaoProducao>> = {};
     lista.forEach((o) => {
@@ -1683,11 +1696,10 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       const seguram = travaConclusaoProducao(indice.get(String(o.id)), o);
       if (seguram.length) pendDe[o.id] = seguram;
     });
-    setDesdeOpls(desdeDe);
-    setPendenciasOpls(pendDe);
     // Para as OPs devolvidas ao Comercial, busca no log quem devolveu e quando
     // (a coluna obs_devolucao guarda só o motivo). Uma consulta para todas.
     const devolvidas = lista.filter((o) => o.status_geral === 'Devolvida Comercial').map((o) => o.id);
+    let devolucoes: Record<string, DevolucaoDaOp> | null = {};   // nulo = o histórico não foi lido: mantém o que havia (sem ele, "reenviar" iria para o lugar errado)
     if (devolvidas.length) {
       const { data: logs, error: errLogs } = await supabase.from('logs_movimentacao_opl')
         .select('opl_id,setor,usuario_nome,data_hora')
@@ -1695,10 +1707,18 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         .order('data_hora', { ascending: false });
       const porOpl: Record<string, DevolucaoDaOp> = {};
       (logs || []).forEach((l) => { if (!porOpl[l.opl_id]) porOpl[l.opl_id] = l; }); // a mais recente
-      if (!errLogs) setDevolucoesOpl(porOpl);   // 7.62: sem o log, "reenviar" iria sempre para a Engenharia — mantém o que havia
-    } else {
-      setDevolucoesOpl({});
+      devolucoes = errLogs ? null : porOpl;   // 7.62
     }
+    if (minha !== leituraDeOpls.current) return;
+    if (devolucoes) setDevolucoesOpl(devolucoes);
+    setErroOpls('');
+    setOplsEmAberto(lista);
+    setVersaoSinais((v) => v + 1);   // a venda pode ter mudado na edição: o sinal da estrutura relê junto da lista
+    setDevolvidasComercial(lista.filter((o) => o.status_geral === 'Devolvida Comercial').length);
+    setPendNaoLidasOpls(indice.falhas || []);
+    setDesdeOpls(desdeDe);
+    setPendenciasOpls(pendDe);
+    oplsJaLidas.current = true;
     setOplsLoading(false);
   };
 
@@ -2712,6 +2732,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         {cancelamentos.lista.some(p => String(p.crm_oportunidade_id) === String(op.id)) && (
           <div className="acn-kmeta"><Selo familia="erro" title="O cancelamento das OPs espera a resposta de um gerente">OP a cancelar</Selo></div>
         )}
+        {prazoEmRisco.has(String(op.id)) && (
+          <div className="acn-kmeta"><Selo familia="erro" title="Alguma OP deste card passou da data prometida ao cliente, ou a previsão da fábrica passa dela">Prazo em risco</Selo></div>
+        )}
         {semOp && (
           <div className="acn-kmeta">
             <Selo familia="erro" title="Venda ganha sem OP: clique para lançar" onClick={e => { e.stopPropagation(); lancarOp(); }}>Sem OP</Selo>
@@ -3343,10 +3366,10 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
       {/* ── Filtros (são do quadro de vendas: na aba Demandas não valem) ── */}
       {abaInterna !== 'demandas' && <div className={'acn-kmeta acn-crm-filtros' + (celular && !verFiltrosCel ? ' recolhidos' : '')}>
-        <input className="acn-input acn-crm-busca" placeholder="Título, órgão, edital, PV ou OP" aria-label="Buscar por título, órgão ou edital"
+        <input className="acn-input acn-crm-busca" placeholder={abaInterna === 'opls' ? 'OP, cliente, modelo, chassi ou placa' : 'Título, órgão, edital, PV ou OP'} aria-label={abaInterna === 'opls' ? 'Buscar por OP, cliente, modelo, chassi ou placa' : 'Buscar por título, órgão ou edital'}
           value={busca} onChange={e => setBusca(e.target.value)} />
         {celular && (() => {
-          const ligados = [filtResp, filtTipoNegocio, filtMarkup, filtTemp].filter(Boolean).length;
+          const ligados = (abaInterna === 'opls' ? [filtResp] : [filtResp, filtTipoNegocio, filtMarkup, filtTemp]).filter(Boolean).length;
           return (
             <Botao icone={mdiFilterVariant} className="acn-crm-filtros-bt" variante={ligados ? 'primario' : 'secundario'} aria-expanded={verFiltrosCel} onClick={() => setVerFiltrosCel(v => !v)}>
               Filtros{ligados ? ` (${ligados})` : ''}
@@ -3356,9 +3379,10 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         {/* Filtro por responsável */}
         <select className="acn-input acn-crm-sel170" value={filtResp} onChange={e => setFiltResp(e.target.value)} aria-label="Responsável">
           <option value="">Todos os responsáveis</option>
-          {respUnicos.map(r => <option key={r} value={r}>{r}</option>)}
+          {[...new Set([...(abaInterna === 'opls' ? respDasOpls : respUnicos), ...(filtResp ? [filtResp] : [])])].map(r => <option key={r} value={r}>{r}</option>)}
         </select>
         {filtResp && <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setFiltResp('')} title="Limpar responsável" aria-label="Limpar responsável" />}
+        {abaInterna !== 'opls' && <>
         {/* Filtro por tipo de negócio (Revenda/Venda/Pós-vendas) */}
         <select className="acn-input acn-crm-sel140" value={filtTipoNegocio} onChange={e => setFiltTipoNegocio(e.target.value)} aria-label="Tipo de negócio">
           <option value="">Todos os tipos</option>
@@ -3389,6 +3413,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           );
         })()}
         {filtTemp && <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setFiltTemp('')} title="Limpar temperatura" aria-label="Limpar temperatura" />}
+        </>}
       </div>}
 
       {/* ── Conteúdo ── */}
@@ -3476,6 +3501,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         // volta para o PCP, que agora configura a OP.
         // Onda 2 do Almoxarifado (15/12/2026, D5): a OP de Rádio que nasceu direto no Telecom e foi devolvida por ele ao Comercial VOLTA ao Telecom ("Aguardando Almox"), sem passar pelo
         // PCP; se o Comercial, ao corrigir, escolheu um veículo do catálogo, ela já não é direta e segue ao PCP como qualquer outra.
+        const COLUNAS_DO_REENVIO = 'id,status_geral,fluxo_entrega,tipo_projeto,origem_venda,itens_vendidos,frete_responsavel,somar_frete,veiculo_id,destino_cep,destino_cidade,destino_uf,destino_logradouro,destino_numero,destino_bairro,destino_complemento,destino_destinatario,destino_telefone';
         const destinoDaDevolucao = (o: Opl) => {
           const dev = devolucoesOpl[o.id];
           return { ...destinoDoReenvio(dev?.setor, nasceuDiretoNoTelecom(o)), registrado: !!dev };
@@ -3489,7 +3515,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           // acabado de completá-los em "Editar"). O Fiscal não passa por esta conferência: a OP dele já passou pelo PCP há tempos.
           if (d.setor === 'PCP' || d.setor === 'Telecom') {
             const { data: fresca, error: errFresca } = await supabase.from('oples')
-              .select('id,status_geral,fluxo_entrega,tipo_projeto,origem_venda,itens_vendidos,frete_responsavel,somar_frete,veiculo_id,destino_cep,destino_cidade,destino_uf,destino_logradouro,destino_numero,destino_bairro,destino_complemento,destino_destinatario,destino_telefone').eq('id', o.id).maybeSingle();
+              .select(COLUNAS_DO_REENVIO).eq('id', o.id).maybeSingle();
             if (errFresca || !fresca) { mostrarAviso(`Não deu para conferir os dados da OP ${o.opl} antes de reenviar\n${errFresca?.message || 'OP não encontrada'}`, 'erro'); return; }
             const faltam = await camposQueFaltam(fresca);
             if (faltam.length) {
@@ -3523,6 +3549,59 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           }
           fetchOplsEmAberto();
         };
+
+        // Onda 5 (5.2): reenviar as devolvidas de um lote de uma vez — uma confirmação, um aviso só ao PCP. As que o Fiscal devolveu seguem pela conferência do "Liberar Fiscal".
+        const reenviarDevolvidasDoLote = umaVez('reenviar-lote', async (devolvidas: Opl[]) => {
+          const pausadas = devolvidas.filter(o => o.pausa_comercial_em);
+          const comDestino = devolvidas.filter(o => !o.pausa_comercial_em).map(o => ({ o, d: destinoDaDevolucao(o) }));
+          const aoFiscal = comDestino.filter(x => x.d.setor === 'Fiscal').map(x => x.o);
+          const outras = comDestino.filter(x => x.d.setor !== 'Fiscal');
+          const prontas: typeof outras = [];
+          const deFora: string[] = pausadas.map(o => `${o.opl}: pausada`);
+          if (outras.length) {
+            const { data: frescas, error } = await supabase.from('oples').select(COLUNAS_DO_REENVIO).in('id', outras.map(x => x.o.id));
+            if (error || !frescas) { mostrarAviso(`Não deu para conferir os dados das OPs antes de reenviar\n${error?.message || 'nada foi lido'}`, 'erro'); return; }
+            for (const x of outras) {
+              const fresca = frescas.find(r => r.id === x.o.id);
+              if (!fresca) { deFora.push(`${x.o.opl}: não encontrada`); continue; }
+              const faltam = await camposQueFaltam(fresca);
+              if (faltam.length) deFora.push(`${x.o.opl}: falta ${listaEmTexto(faltam)}`); else prontas.push(x);
+            }
+          }
+          const motivoDe = (o: Opl) => String(o.obs_devolucao || '').trim() || '—';
+          if (!prontas.length && !aoFiscal.length) { mostrarAviso(`Nenhuma OP foi reenviada\n${deFora.join('\n')}\nComplete em "Editar" e tente de novo.`, 'atencao'); return; }
+          if (prontas.length) {
+            const pergunta = `Reenviar ${prontas.length} OP(s) devolvida(s)?\n\n${prontas.map(x => `${x.o.opl} → ${x.d.para}${x.d.registrado ? '' : ' (sem registro de quem devolveu)'} (${motivoDe(x.o)})`).join('\n')}`
+              + (deFora.length ? `\n\nFicam de fora:\n${deFora.join('\n')}` : '')
+              + (aoFiscal.length ? `\n\nAs ${aoFiscal.length} devolvidas pelo Fiscal abrem a conferência do "Liberar Fiscal" em seguida.` : '')
+              + '\n\nConfirme só depois de corrigir o que foi apontado.';
+            if (!await confirmar(pergunta)) return;
+            const agora = new Date().toISOString();
+            const feitas: typeof prontas = [];
+            const falhas: string[] = [];
+            for (const x of prontas) {
+              const novo: Database['public']['Tables']['oples']['Update'] = { status_geral: x.d.status };
+              if (x.d.setor === 'PCP') novo.data_chegada_pcp = agora;
+              const { data: mudou, error } = await supabase.from('oples').update(novo).eq('id', x.o.id).eq('status_geral', 'Devolvida Comercial').select('id');
+              if (error) { falhas.push(`${x.o.opl}: ${explicarErroDoBanco(error)}`); continue; }
+              if (!mudou?.length) { falhas.push(`${x.o.opl}: já tinha mudado de situação`); continue; }
+              const { error: errLog } = await supabase.from('logs_movimentacao_opl').insert([{
+                opl_id: x.o.id, numero_opl: x.o.opl, setor: 'Comercial', evento: `OP reenviada para ${x.d.para} após correção do Comercial.`,
+                status_anterior: 'Devolvida Comercial', status_novo: x.d.status, usuario_nome: (currentUser?.nome || null) as string, data_hora: agora,
+              }]);
+              if (errLog) falhas.push(`${x.o.opl}: reenviada, mas o histórico não foi gravado (${errLog.message})`);
+              logChange({ module: 'comercial', entityType: 'oples', entityId: x.o.id, changeType: 'UPDATE', oldRow: { status_geral: x.o.status_geral }, newRow: novo, user: currentUser });
+              feitas.push(x);
+            }
+            if (feitas.length) mostrarAviso(`${feitas.length} OP(s) reenviada(s).`, 'ok');
+            const aoPcp = feitas.filter(x => x.d.setor === 'PCP' && devolucoesOpl[x.o.id]?.setor === 'PCP');
+            const falhouAviso = await avisarPcpDoReenvioDoLote({ lista: aoPcp.map(x => ({ op: x.o, motivo: motivoDe(x.o) })), usuario: currentUser });
+            if (falhouAviso) falhas.push(`O PCP não foi avisado: ${falhouAviso}`);
+            if (falhas.length) mostrarAviso(`Atenção no reenvio\n${falhas.join('\n')}`, 'atencao');
+          } else if (deFora.length) mostrarAviso(`Ficaram de fora do reenvio\n${deFora.join('\n')}`, 'atencao');
+          fetchOplsEmAberto();
+          if (aoFiscal.length) { setReenvioAoFiscal(true); setLiberandoAoFiscal(aoFiscal.map(o => o.id)); }
+        });
 
         // Libera para o Fiscal todas as selecionadas de uma vez — mesma
         // regra do botão individual (só as que aguardam a liberação comercial;
@@ -3597,67 +3676,76 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         // novo que apareça no futuro).
         const statusOplDisponiveis = Array.from(new Set(oplsEmAberto.map(o => o.status_geral).filter(Boolean))).sort();
 
-        const oplsFiltradas = oplsEmAberto.filter(o => {
-          if (oplsFiltro === 'crm')     return !!o.crm_oportunidade_id;
-          if (oplsFiltro === 'sem_crm') return !o.crm_oportunidade_id;
-          return true;
-        }).filter(o => {
-          // Mesmos filtros "Responsável" e busca da barra de ferramentas
-          // compartilhada com o Kanban — antes só apareciam na tela sem
-          // nunca serem aplicados aqui.
+        // Onda 5: a fila. A base é o que os filtros deixam; cada chip conta e mostra o que há nela (o número bate com a lista).
+        const hojeDaFila = hojeISO();
+        const quemOpls = quemMostrar(deQuemOpls, currentUser, oplsEmAberto as unknown as OpDaFila[]);
+        const baseDaFila = oplsEmAberto.filter(o => {
+          if (oplsFiltro === 'crm' && !o.crm_oportunidade_id) return false;
+          if (oplsFiltro === 'sem_crm' && o.crm_oportunidade_id) return false;
           if (filtResp && o.responsavel_comercial !== filtResp) return false;
           if (filtStatusOpl && o.status_geral !== filtStatusOpl) return false;
-          if (soLiberacao && !(ETAPAS_DA_LIBERACAO.includes(String(o.status_geral)) && (veTodasAsVendas(currentUser) || ehMinhaVenda(currentUser, o as unknown as OpDaVenda)))) return false;
-          return combinaBusca([o.opl, o.cliente_nome, o.modelo], busca);
-        }).sort((a, b) => {
-          // "Parada há mais tempo": a data mais antiga primeiro; sem data vai para o fim. Na ordem
-          // normal devolve 0 e o sort estável mantém a ordem da consulta (entrada, mais nova antes).
-          if (oplsOrdem !== 'parada') return 0;
-          const ta = desdeOpls[a.id] ? new Date(desdeOpls[a.id]!.data).getTime() : NaN;
-          const tb = desdeOpls[b.id] ? new Date(desdeOpls[b.id]!.data).getTime() : NaN;
-          if (isNaN(ta) && isNaN(tb)) return 0;
-          if (isNaN(ta)) return 1;
-          if (isNaN(tb)) return -1;
-          return ta - tb;
-        });
+          if (quemOpls === 'minhas' && !ehMinhaVenda(currentUser, o as unknown as OpDaVenda)) return false;
+          return combinaBusca([o.opl, o.cliente_nome, o.modelo, o.chassi, o.placa], busca);
+        }) as unknown as (Opl & OpDaFila)[];
+        const contagemDaFila = contarFila(baseDaFila, hojeDaFila);
+        const naFila = baseDaFila.filter(o => passaNaFila(o, filaOpls, hojeDaFila));
+        const oplsFiltradas = oplsOrdem === 'urgencia' ? ordenarPorUrgencia(naFila, hojeDaFila, o => desdeOpls[o.id]?.data)
+          : oplsOrdem !== 'parada' ? naFila
+          : [...naFila].sort((a, b) => {
+              // "Parada há mais tempo": a data mais antiga primeiro; sem data vai para o fim.
+              const ta = desdeOpls[a.id] ? new Date(desdeOpls[a.id]!.data).getTime() : NaN;
+              const tb = desdeOpls[b.id] ? new Date(desdeOpls[b.id]!.data).getTime() : NaN;
+              if (isNaN(ta) && isNaN(tb)) return 0;
+              if (isNaN(ta)) return 1;
+              if (isNaN(tb)) return -1;
+              return ta - tb;
+            });
+        // Venda ganha sem OP é um card, não uma linha da tabela (D32). Sem a leitura das OPs dos cards não se afirma nada.
+        const semOpDaFila = cardsComOp === null ? null : ops.filter(o =>
+          mostraSemOp({ ganho: isGanho(getEst(o.estagio_id)), lidas: true, temOpOuOs: temOpNasChaves(cardsComOp, o) })
+          && (quemOpls !== 'minhas' || ehEu(currentUser, o, 'responsavel_nome'))
+          && (!filtResp || o.responsavel_nome === filtResp)
+          && combinaBusca([o.titulo, o.orgao, o.numero_pv ? `PV ${o.numero_pv}` : ''], busca));
         return (
           <div className="acn-crm-opls">
+            {/* Onda 5: o que pede ação (o número de cada chip é o número de linhas que ele mostra) */}
+            <div className="acn-crm-opl-fila" data-teste="fila-opls">
+              <Chips rotulo="O que pede ação" ativo={filaOpls} onChange={id => setFilaOpls(filaOpls === id ? '' : id)}
+                itens={[{ id: '', rotulo: 'Tudo', contagem: baseDaFila.length }, ...FILA.map(x => ({ id: x.id, rotulo: x.rotulo, contagem: contagemDaFila[x.id] })), { id: 'semop', rotulo: 'Sem OP', contagem: semOpDaFila?.length }]} />
+              <Chips rotulo="De quem" ativo={quemOpls} onChange={id => setDeQuemOpls(id)} itens={[{ id: 'minhas', rotulo: 'Minhas vendas' }, { id: 'todas', rotulo: 'De todos' }]} />
+            </div>
             {/* Filtros */}
             <div className="acn-crm-opl-filtros">
-              <Chips rotulo="Vínculo com o CRM" ativo={oplsFiltro} onChange={id => setOplsFiltro(id as typeof oplsFiltro)}
+              <Chips rotulo="Vínculo com o CRM" ativo={oplsFiltro} onChange={setOplsFiltro}
                 itens={[{ id:'todos', rotulo:'Todas' }, { id:'crm', rotulo:'Vinculadas ao CRM' }, { id:'sem_crm', rotulo:'Sem vínculo CRM' }]} />
               <select className={'acn-input acn-crm-opl-sel' + (filtStatusOpl ? ' ativo' : '')} value={filtStatusOpl} onChange={e => setFiltStatusOpl(e.target.value)}>
                 <option value="">Status: Todos</option>
                 {statusOplDisponiveis.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
-              {soLiberacao && (
-                <Botao pequeno icone={mdiClose} onClick={() => setSoLiberacao(false)} data-teste="so-liberacao">
-                  {veTodasAsVendas(currentUser) ? 'Só as que esperam a liberação' : 'Só as que esperam a sua liberação'}
-                </Botao>
-              )}
               {filtStatusOpl && (
                 <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setFiltStatusOpl('')} title="Limpar filtro de status" aria-label="Limpar filtro de status" />
               )}
-              <select className={'acn-input acn-crm-opl-sel' + (oplsOrdem === 'parada' ? ' ativo' : '')} value={oplsOrdem} onChange={e => setOplsOrdem(e.target.value as typeof oplsOrdem)}
+              <select className={'acn-input acn-crm-opl-sel' + (oplsOrdem !== 'urgencia' ? ' ativo' : '')} value={oplsOrdem} onChange={e => setOplsOrdem(e.target.value)}
                 title="Parada há mais tempo: a OP que entrou na etapa de hoje há mais dias vem primeiro; o lote fica junto, na posição da unidade mais parada">
+                <option value="urgencia">Ordem: urgência</option>
                 <option value="entrada">Ordem: entrada (mais recentes)</option>
                 <option value="parada">Ordem: parada há mais tempo</option>
               </select>
               <span className="acn-ajuda acn-crm-opl-conta">
-                {oplsFiltradas.length} OP{oplsFiltradas.length !== 1 ? 's' : ''}
+                {filaOpls === 'semop' ? `${semOpDaFila?.length ?? '?'} venda(s) sem OP` : `${oplsFiltradas.length} OP${oplsFiltradas.length !== 1 ? 's' : ''}`}
               </span>
               <Botao icone={mdiRefresh} onClick={fetchOplsEmAberto} title="Atualizar a lista" aria-label="Atualizar a lista" />
             </div>
 
             {/* R3 (13/10/2026): o contador no topo da lista — as devolvidas ao Comercial ficam à vista, com atalho para filtrar só elas */}
             {(() => {
-              const nDev = oplsEmAberto.filter((o) => o.status_geral === 'Devolvida Comercial').length;
+              const nDev = contagemDaFila.devolvidas;
               if (!nDev) return null;
               return (
                 <Faixa tom="atencao" icone={mdiUndoVariant}
-                  acao={filtStatusOpl === 'Devolvida Comercial'
-                    ? <Botao pequeno onClick={() => setFiltStatusOpl('')}>Ver todas</Botao>
-                    : <Botao pequeno onClick={() => setFiltStatusOpl('Devolvida Comercial')}>Ver só as devolvidas</Botao>}>
+                  acao={filaOpls === 'devolvidas'
+                    ? <Botao pequeno onClick={() => setFilaOpls('')}>Ver todas</Botao>
+                    : <Botao pequeno onClick={() => setFilaOpls('devolvidas')}>Ver só as devolvidas</Botao>}>
                   <b>{nDev} OP{nDev !== 1 ? 's' : ''} devolvida{nDev !== 1 ? 's' : ''} ao Comercial</b> — corrija o que foi apontado e reenvie.
                 </Faixa>
               );
@@ -3671,8 +3759,39 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             )}
             {oplsLoading ? (
               <div className="acn-empty acn-crm-vazio">Carregando...</div>
+            ) : filaOpls === 'semop' ? (
+              <div data-teste="fila-sem-op">
+                {semOpDaFila === null ? (erroCardsComOp || erroCarga
+                    ? <Faixa tom="erro" acao={<Botao pequeno onClick={() => { setErroCardsComOp(''); load(true); }}>Tentar de novo</Botao>}>Não foi possível conferir quais vendas ganhas têm OP. Isso não quer dizer que todas tenham.</Faixa>
+                    : <div className="acn-empty acn-crm-vazio">Conferindo as vendas ganhas...</div>)
+                  : semOpDaFila.length === 0 ? <div className="acn-empty acn-crm-vazio">Nenhuma venda ganha sem OP.</div>
+                  : (
+                    <div className="acn-crm-rolax">
+                      <table className="acn-tabela acn-densa">
+                        <thead><tr>{['Venda', 'PV', 'Responsável', 'Ações'].map(h => <th key={h} className="esq">{h}</th>)}</tr></thead>
+                        <tbody>
+                          {semOpDaFila.map(c => (
+                            <tr key={c.id}>
+                              <td>{c.titulo || c.orgao || '—'}</td>
+                              <td className="acn-lic-nowrap">{c.numero_pv || '—'}</td>
+                              <td>{c.responsavel_nome || '—'}</td>
+                              <td className="acn-lic-nowrap">
+                                <div className="acn-crm-opl-acoes">
+                                  <Botao pequeno variante="primario" onClick={() => lancarOpDoCard(c)}>Lançar OP</Botao>
+                                  <Botao pequeno onClick={() => { setFormOp(formOpFromOp(c)); setModalAbrir(c); setAbrirTabDir('andamento'); setAbrirNovoText(''); }}>Abrir o card</Botao>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+              </div>
             ) : oplsFiltradas.length === 0 ? (
-              erroOpls ? null : <div className="acn-empty acn-crm-vazio">Nenhuma OP em aberto.</div>
+              erroOpls ? null : quemOpls === 'minhas'
+                ? <div className="acn-empty acn-crm-vazio">Nenhuma OP nas suas vendas com estes filtros. <Botao pequeno onClick={() => setDeQuemOpls('todas')}>Ver de todos</Botao></div>
+                : <div className="acn-empty acn-crm-vazio">{filaOpls ? 'Nenhuma OP nesta fila.' : 'Nenhuma OP em aberto.'}</div>
             ) : (
               <div className="acn-crm-rolax">
                 <table className="acn-tabela acn-densa">
@@ -3757,6 +3876,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                             <td className="acn-crm-opl-onde">
                               <OndeEstaCelula op={o} desde={desdeOpls[o.id] || null} pendencias={pendenciasOpls[o.id] || []} pendenciasNaoLidas={pendNaoLidasOpls} />
                               <SeloDaEstrutura sinal={sinaisEstrutura.get(String(o.id))} />
+                              {o.almox_motivo_espera && ETAPAS_DO_ALMOX.includes(String(o.status_geral)) && (
+                                <div><Selo familia={o.almox_motivo_espera === 'comercial' ? 'erro' : 'atencao'} ponto={false}>Espera: {textoDoMotivo(o.almox_motivo_espera, o.almox_motivo_obs)}</Selo></div>
+                              )}
                             </td>
                             <td className="acn-fraco acn-lic-nowrap">
                               {o.data_entrada ? new Date(o.data_entrada+'T12:00').toLocaleDateString('pt-BR') : '—'}
@@ -3764,6 +3886,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                             <td className={'acn-lic-nowrap ' + (atrasada ? 'acn-txt-erro' : 'acn-fraco')}>
                               {o.data_prevista_entrega ? new Date(o.data_prevista_entrega+'T12:00').toLocaleDateString('pt-BR') : '—'}
                               {atrasada && ' ⚠️'}
+                              <div><SeloPrometida op={o} /></div>
+                              {textoDoCarroDaOp(o) && <div className="acn-ajuda">{textoDoCarroDaOp(o)}</div>}
                             </td>
                             <td className="acn-crm-opl-resp">
                               {o.responsavel_comercial||'—'}
@@ -3899,6 +4023,16 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                               <td colSpan={5} className="acn-ajuda">
                                 Ver unidades para detalhes individuais
                                 <SeloDaEstruturaDoLote sinais={irmaos.map((o) => sinaisEstrutura.get(String(o.id)))} />
+                                {irmaos.some((o) => emRisco(o, hojeISO())) && <Selo familia="erro" ponto={false}>{irmaos.filter((o) => emRisco(o, hojeISO())).length} com prazo em risco</Selo>}
+                                {(() => {
+                                  const r = resumoDoLote(irmaos as unknown as OpDaFila[], hojeISO());
+                                  return (
+                                    <span data-teste="resumo-do-lote">
+                                      {FILA.filter(x => r.contagem[x.id] > 0).map(x => <Selo key={x.id} familia={x.id === 'devolvidas' || x.id === 'prometida' || x.id === 'almox' ? 'erro' : 'atencao'} ponto={false}>{x.rotulo}: {r.contagem[x.id]}</Selo>)}
+                                      {r.menorPrazo && <span className="acn-ajuda"> · menor prazo {dataBr(r.menorPrazo)}</span>}
+                                    </span>
+                                  );
+                                })()}
                                 {maisParada && (
                                   <div className="acn-crm-opl-parada" title="A unidade deste lote que está há mais tempo na etapa em que se encontra">
                                     ⏱ a mais parada: {maisParada.fonte === 'marco' ? '≈ ' : ''}{textoDias(diasDesde(maisParada.data))}
@@ -3911,6 +4045,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                   <Botao pequeno variante="discreto" icone={expandido ? mdiChevronUp : mdiChevronDown} onClick={()=>setLotesExpandidosOpls(s=>({...s,[base]:!expandido}))}>
                                     {expandido ? 'Ocultar' : `Ver ${irmaos.length}`}
                                   </Botao>
+                                  {irmaos.some((o) => o.status_geral === 'Devolvida Comercial') && (() => {
+                                    const devolvidas = irmaos.filter((o) => o.status_geral === 'Devolvida Comercial');
+                                    return (
+                                      <Botao pequeno icone={mdiUndoVariant} title="Reenvia as devolvidas deste lote, com uma confirmação e um aviso só" onClick={() => reenviarDevolvidasDoLote(devolvidas)}>
+                                        {devolvidas.length === 1 ? 'Reenviar a devolvida' : `Reenviar as ${devolvidas.length} devolvidas`}
+                                      </Botao>
+                                    );
+                                  })()}
                                   {irmaos.some((o) => LIBERAVEIS_FISCAL.includes(o.status_geral)) && (
                                     <Botao pequeno variante="primario" icone={mdiSendOutline} disabled={aplicandoLoteOpls} title="Libera para o Fiscal as unidades do lote que aguardam a liberação comercial"
                                       onClick={()=>liberarFiscalEmLote(new Set(irmaos.map((o) => o.id)))}>
@@ -4748,7 +4890,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       {oplDoCardAberta && (
         // acima do card aberto (zIndex 1100) — o modal da OP sozinho fica em 1000
         <div className="acn-crm-opl-sobre">
-          <OplDetalheModal opl={oplDoCardAberta} onClose={() => setOplDoCardAberta(null)} currentUser={currentUser} />
+          <OplDetalheModal opl={oplDoCardAberta} onClose={() => { setOplDoCardAberta(null); load(true); }} currentUser={currentUser} />
         </div>
       )}
       {modalAbrir && !abrirMinimized && (
@@ -5340,7 +5482,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         currentUser={currentUser}
         crmCard={modalNovaOpOs.crmCard}
         padroes={modalNovaOpOs.crmCard?.setor_venda === 'telecom' ? PADROES_DA_OP_TELECOM : undefined}
-        onSaved={() => { setModalNovaOpOs(null); load(true); }}
+        onSaved={() => { setModalNovaOpOs(null); load(true); if (abaInterna === 'opls') fetchOplsEmAberto(); }}
       />
     )}
 

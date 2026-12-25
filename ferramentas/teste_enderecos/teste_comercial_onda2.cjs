@@ -101,7 +101,9 @@ const valorDe = async (page, rotulo) => (await campo(page, rotulo)).evaluate((e)
     confere(linhas.includes('A9932.2612') && !linhas.includes('A9934.2612'), 'N: "Ver" mostra só as que esperam a liberação', linhas.slice(0, 500));
     confere(!linhas.includes('A9933.2612'), 'N: "Ver" não traz a venda de outro vendedor', linhas.slice(0, 500));
     await page.screenshot({ path: path.join(FOTOS, 'onda2-N-lista.png') });
-    await clicar(page, 'Só as que esperam a sua liberação'); await espera(1000);
+    // Onda 5: o filtro é o chip "Liberar ao Fiscal" da fila; tirar o chip e ver as de todos volta a lista inteira
+    await page.evaluate(() => [...document.querySelectorAll('[data-teste="fila-opls"] button')].find((b) => b.innerText.trim().startsWith('Liberar ao Fiscal')).click()); await espera(500);
+    await page.evaluate(() => [...document.querySelectorAll('[data-teste="fila-opls"] button')].find((b) => b.innerText.trim() === 'De todos').click()); await espera(1000);
     const todas = await texto(page, 'table tbody');
     confere(todas.includes('A9933.2612') && todas.includes('A9934.2612'), 'N: o botão tira o filtro', todas.slice(0, 500));
   });

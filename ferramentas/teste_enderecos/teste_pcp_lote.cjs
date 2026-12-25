@@ -147,7 +147,7 @@ const semErros = (f) => confere('sem erro de página', !f.length, f);
     await responder(page, false);
     confere('"não" não abre nada', !(await page.$('.acn-pcp-kiting')) && !patches(t.gravacoes).length);
     await clicarNoLote(page, 'A9932.2612', '^kiting'); await espera(1000); await responder(page, true); await espera(2000);
-    const titulo = await page.evaluate(() => document.querySelector('.acn-pcp-kiting .modal-title')?.innerText || '');
+    const titulo = await page.evaluate(() => document.querySelector('.acn-pcp-kiting h1')?.innerText || '');
     confere('a janela abre com 2 OPs', /\(2 OPs\)/.test(titulo), titulo);
     await page.screenshot({ path: path.join(FOTOS, 'lote_3_kiting.png') });
     confere('libera', await clicarTexto(page, '^liberar kiting', '.acn-pcp-kiting .acn-modal-rodape')); await espera(3500);

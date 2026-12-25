@@ -83,13 +83,13 @@ const avisos = (page) => page.evaluate(() => [...document.querySelectorAll('[cla
   await porQtd(page, 'ZZ PARAFUSO', '0');
   confere('a linha de baixo diz o que falta', /Falta: quantidade em branco ou zero: ZZ PARAFUSO/.test(await textoDa(page, '[data-teste="falta-bom"]')), await textoDa(page, '[data-teste="falta-bom"]'));
   const n0 = patches(gravacoes).length;
-  await clicarTexto(page, 'SALVAR CONFIGURAÇÃO', '.acn-eng-bom'); await espera(2000);
+  await clicarTexto(page, 'Salvar configuração', '.acn-eng-bom'); await espera(2000);
   confere('com quantidade zero não grava nada', patches(gravacoes).length === n0, patches(gravacoes).map((g) => g.url));
   confere('e diz por quê, em vermelho', /Falta acertar/.test(await textoDa(page, 'body')));
   if (pasta) await page.screenshot({ path: path.join(pasta, 'porteira_2_zero.png') });
   await porQtd(page, 'ZZ PARAFUSO', '8');
   confere('mais que a estrutura pede: avisa', /Na BOM há mais do que a estrutura pede: ZZ PARAFUSO \(\+4\)/.test(await textoDa(page, '[data-teste="bom-a-mais"]')), await textoDa(page, '.acn-aep'));
-  await clicarTexto(page, 'SALVAR CONFIGURAÇÃO', '.acn-eng-bom'); await espera(2500);
+  await clicarTexto(page, 'Salvar configuração', '.acn-eng-bom'); await espera(2500);
   const p = patches(gravacoes).slice(n0);
   confere('com a lista certa, grava', p.length === 1 && JSON.parse(p[0].corpo).status_bom === 'BOM Liberado' && JSON.parse(p[0].corpo).bom_itens.length === 2, p.map((g) => g.corpo?.slice(0, 200)));
 
@@ -98,7 +98,7 @@ const avisos = (page) => page.evaluate(() => [...document.querySelectorAll('[cla
   await abrirConfig('ZZ52');
   confere('a linha acusa o desativado', /item desativado no cadastro: ZZ ITEM VELHO/.test(await textoDa(page, '[data-teste="falta-bom"]')), await textoDa(page, '[data-teste="falta-bom"]'));
   const n1 = patches(gravacoes).length;
-  await clicarTexto(page, 'SALVAR CONFIGURAÇÃO', '.acn-eng-bom'); await espera(2000);
+  await clicarTexto(page, 'Salvar configuração', '.acn-eng-bom'); await espera(2000);
   confere('e não grava', patches(gravacoes).length === n1);
   await page.click('.acn-eng-bom input[aria-label="Nome do item"]', { clickCount: 3 }); await page.keyboard.type('ZZ CA'); await espera(1500);
   confere('a busca de item não oferece desativado', pedidosDeItem.some((u) => /ativo=neq\.false/.test(u)), pedidosDeItem.slice(-1));

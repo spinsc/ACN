@@ -38,7 +38,7 @@
 
 **Quando falta material:** no menu **⋯** da linha, use **Falta material** ou **Liberar com pendência**, como no Almoxarifado. A janela mostra a **lista de itens** da OP que ainda faltam separar: **marque o que falta** (ou o que fica pendente), ajuste a **quantidade** de cada um e escreva o **motivo**, que é obrigatório. Ao confirmar, o **PCP e o Compras são avisados** na caixa de Menções, com os itens e as quantidades (no Compras, o responsável cadastrado ou, sem ele, as pessoas do perfil Compras); se o aviso não sair, a tela diz em vermelho. A OP sem lista de material (rádio sem veículo) segue só com o texto. O mesmo vale para **Falta material em lote** e **Liberar com pendência em lote**, que avisam uma vez só para o lote. **Devolver** (no mesmo menu) manda a OP de volta ao PCP e pede a **categoria** (quantidade errada, item faltando, chicote, regra do veículo, venda, e outras) e o motivo; o PCP é avisado e vê o motivo na triagem. A OP de rádio que **nasceu direto no Telecom** (sem veículo, sem passar pelo PCP) é devolvida ao **Comercial**, e quando ele a reenvia ela **volta ao Telecom**, sem passar pelo PCP. **Ver detalhes** abre a OP.
 
-**Motivo da espera:** quando o kit está parado, escolha no menu **⋯** (da linha ou do lote) **Motivo da espera**: falta de material, aguardando o PCP, o Comercial ou o cliente, o lote, o veículo, ou **Outro** (escrevendo). O motivo aparece na linha, fica no histórico da OP e some quando a OP volta a entrar na fila.
+**Motivo da espera:** quando o kit está parado, escolha no menu **⋯** (da linha ou do lote) **Motivo da espera**: falta de material, aguardando o PCP, o Comercial ou o cliente, o lote, o veículo, ou **Outro** (escrevendo). O motivo aparece na linha, fica no histórico da OP e some quando a OP volta a entrar na fila. Ao marcar **o Comercial ou o cliente**, o vendedor da OP recebe um aviso na caixa de Menções.
 
 **Quando a pendência chega:** o PCP clica em **Pendência sanada** e isso só avisa o setor: a OP ganha o selo vermelho **PCP: feche o kit**, e o kit só fecha quando o setor conferir. Se a OP já saiu da fila (está na instalação ou adiante), ela aparece no alto da tela, no quadro **Pendência sanada pelo PCP: fechar o kit**; ao conferir, a OP continua na etapa em que está.
 
@@ -69,13 +69,13 @@ Quando uma venda tem várias unidades (OP /01, /02…), o **Kiting 100% em lote*
 
 ### OP pausada pelo Comercial
 
-O Comercial pode **pausar** uma OP com justificativa (falta resposta do cliente, por exemplo) enquanto a instalação não começou e, na OP de envio, enquanto o frete não foi cotado. Ela aparece com o selo vermelho **PAUSADA** e **não anda**: não se separa, não se embala, não se envia e não se inicia até o Comercial retomar. Quem está com a OP recebe o aviso nas **Menções**; ao retomar, os dias parados são somados ao prazo de entrega.
+O Comercial pode **pausar** uma OP com justificativa (falta resposta do cliente, por exemplo) enquanto a instalação não começou e, na OP de envio, enquanto o frete não foi cotado. Ela aparece com o selo vermelho **PAUSADA** e **não anda**: não se separa, não se embala, não se envia e não se inicia até o Comercial retomar. Quem está com a OP recebe o aviso nas **Menções**; ao retomar, os dias parados são somados ao prazo de entrega, e quem retoma diz se somam também à **data prometida ao cliente** (a que se combinou com o cliente; só muda com motivo).
 
 ## Instalação
 
 ![A aba Instalação do Telecom, com as OPs de Rádio para instalar](img/03-instalacao-do-telecom.jpg)
 
-A aba **Instalação** é a **mesma tela de produção da Adaptação**, só com as OPs do Telecom. Tudo funciona igual: Tabela e Kanban, filtros, devolver ao PCP (com a categoria e o motivo; vale antes de começar e em produção; "O carro não chegou" devolve com o kit pronto).
+A aba **Instalação** é a **mesma tela de produção da Adaptação**, só com as OPs do Telecom. Tudo funciona igual: Quadro (como ela abre), Lista, Tabela e Demandas e histórico, filtros, devolver ao PCP (com a categoria e o motivo; vale antes de começar e em produção; "O carro não chegou" devolve com o kit pronto).
 
 Na OP de adaptação na matriz que ainda espera o início, a linha mostra quando o carro chega ou chegou ("Carro chega em 20/12", "Carro chegou em 15/12"; em vermelho quando a previsão passou).
 

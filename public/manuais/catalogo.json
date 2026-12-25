@@ -9,6 +9,10 @@
     "mudancas": [
       {
         "data": "2026-12-25",
+        "texto": "A janela Acompanhamentos da OS está no visual novo: o campo para escrever fica em cima e as notas embaixo, a mais nova primeiro. Os botões são os mesmos."
+      },
+      {
+        "data": "2026-12-25",
         "texto": "A Agenda do alto da tela está no visual novo: os mesmos filtros e botões, com o que vence em 15 minutos em vermelho e o que vence em 24 horas em amarelo. O filtro Todos (de quem) passou a se chamar De todos. Sem foto nova."
       },
       {
@@ -175,8 +179,12 @@
     "titulo": "Manual dos Serviços de terceiros",
     "descricao": "Passo a passo completo dos Serviços de terceiros (película, plotagem, pintura, lavagem, funilaria, mecânica, corte e dobra e pintura eletrostática), com fotos: pedir o serviço de qualquer tela, o Quadro, a Agenda e a Lista, agendar, dar como realizado, o pedido de pagamento ao Financeiro, a saída da Vistoria de pátio, a ordem de serviço em lote da pintura eletrostática, o contrato impresso, o relatório do mês por prestador (com planilha e folha para imprimir), os cadastros de prestadores e tipos, quem recebe cada aviso, quem pode o quê e as dúvidas comuns.",
     "ordem": 3,
-    "atualizadoEm": "2026-12-24",
+    "atualizadoEm": "2026-12-25",
     "mudancas": [
+      {
+        "data": "2026-12-25",
+        "texto": "O Dossiê da OP, onde fica o quadro Serviços de terceiros, ganhou o visual novo. Os botões e o que o quadro mostra são os mesmos. Foto do quadro refeita."
+      },
       {
         "data": "2026-12-24",
         "texto": "Botão novo Fechar o mês, no alto da tela: o prestador manda uma nota com os serviços do mês, o sistema reúne os realizados ainda sem pedido, confere a soma com o total da nota e só libera o pedido de pagamento quando os valores batem. Fotos refeitas."
@@ -264,10 +272,26 @@
     "id": "adaptacao",
     "setor": "Adaptação",
     "titulo": "Manual da Adaptação",
-    "descricao": "Passo a passo completo da tela Adaptação, com fotos: a fila de OPs e o Kanban por prazo, iniciar a produção com a equipe e o BOX do carro, pausar, trocar quem trabalha e a equipe da OP (comissão), os recados do Acompanhamento, a chegada do veículo, a viagem da OP externa, concluir com as pendências, retrabalho, devolver ao PCP, ações em lote e importação de técnicos; e as outras abas: SAC veicular (da data ao orçamento e à conclusão), Agendamentos, Voucher de serviços e Equipes.",
+    "descricao": "Passo a passo completo da tela Adaptação, com fotos: a fila de OPs e o Quadro por prazo, iniciar a produção com a equipe e o BOX do carro, pausar, trocar quem trabalha e a equipe da OP (comissão), os recados do Acompanhamento, a chegada do veículo, a viagem da OP externa, concluir com as pendências, retrabalho, devolver ao PCP, ações em lote e importação de técnicos; e as outras abas: SAC veicular (da data ao orçamento e à conclusão), Agendamentos, Voucher de serviços e Equipes.",
     "ordem": 4,
-    "atualizadoEm": "2026-12-24",
+    "atualizadoEm": "2026-12-25",
     "mudancas": [
+      {
+        "data": "2026-12-25",
+        "texto": "A tela ganhou o visual novo. Abre no Quadro por prazo (o antigo Kanban) e ganhou a Lista, com a OP aberta ao lado; a Tabela continua, e as análises, demandas e histórico têm um lugar próprio (Demandas e histórico). Os botões e o menu ⋯ são os mesmos nas três visões; a Prioridade no dia foi para o menu. O SAC veicular também ganhou a Lista. Fotos refeitas."
+      },
+      {
+        "data": "2026-12-25",
+        "texto": "A janela de devolver a OP ao PCP ganhou o visual novo; o botão passou a se chamar Confirmar devolução. Nada mudou no que ela pede. Foto refeita."
+      },
+      {
+        "data": "2026-12-25",
+        "texto": "Data prometida ao cliente: a janela da OP mostra o que foi combinado, separado da previsão da fábrica; ao retomar uma OP pausada, o sistema pergunta se os dias parados somam à data prometida. Sem foto nova."
+      },
+      {
+        "data": "2026-12-25",
+        "texto": "A janela da OP e a da equipe ganharam o visual novo: as etapas da OP em sequência, com a de agora marcada, e os dados em uma coluna à direita. Fotos refeitas."
+      },
       {
         "data": "2026-12-24",
         "texto": "Fotos refeitas com o visual novo do sistema (barra do alto escura e uma cor para cada setor)."
@@ -364,8 +388,32 @@
     "titulo": "Manual do Telecom",
     "descricao": "Como o Telecom trabalha no sistema, com fotos: a Visão geral do que está com o setor, a Separação e envio, a Instalação dos projetos de Rádio (iniciar, pausar, concluir, enviar ao controle de qualidade), a OP mista em que o Telecom e a Adaptação dividem a venda, o Campo (atendimentos e instalações fora da fábrica ligados às Viagens) e a marca \"o atendimento é do Telecom\" na OS do SAC.",
     "ordem": 6,
-    "atualizadoEm": "2026-12-24",
+    "atualizadoEm": "2026-12-25",
     "mudancas": [
+      {
+        "data": "2026-12-25",
+        "texto": "Quando o motivo da espera é o Comercial ou o cliente, o vendedor da OP é avisado na caixa de Menções. Sem foto nova."
+      },
+      {
+        "data": "2026-12-25",
+        "texto": "Na Visão geral, as demandas do setor, embaixo da lista de OPs, também abrem em Lista, com a demanda escolhida ao lado e os botões Iniciar, Observação, Concluir e Pausar; a Tabela continua. Sem foto nova."
+      },
+      {
+        "data": "2026-12-25",
+        "texto": "A tela inteira do Telecom ganhou o visual novo. Visão geral e Campo abrem em Lista, com o registro escolhido ao lado, e a Tabela continua no botão. Vendas segue no Quadro e ganhou a Lista com o contato ao lado; a lista de antes virou Tabela. Nada saiu. Fotos 01 a 07 e 09 refeitas, 10 e 11 novas."
+      },
+      {
+        "data": "2026-12-25",
+        "texto": "A aba Instalação ganhou o visual novo: abre no Quadro por prazo e ganhou a Lista, com a OP aberta ao lado; a Tabela continua. Foto refeita."
+      },
+      {
+        "data": "2026-12-25",
+        "texto": "A janela de devolver a OP ganhou o visual novo; o botão passou a se chamar Confirmar devolução. Nada mudou no que ela pede. Sem foto nova."
+      },
+      {
+        "data": "2026-12-25",
+        "texto": "Data prometida ao cliente: a janela da OP mostra o que foi combinado, separado da previsão da fábrica; ao retomar uma OP pausada, o sistema pergunta se os dias parados somam à data prometida. Sem foto nova."
+      },
       {
         "data": "2026-12-24",
         "texto": "Perder ou desistir de um contato que tem OP andando passou a mostrar as OPs e a pedir o motivo: a OP fica pausada e o cancelamento vai ao gerente. Sem foto nova."
@@ -497,10 +545,14 @@
     "id": "financeiro",
     "setor": "Financeiro",
     "titulo": "Manual do Financeiro",
-    "descricao": "Para quem cuida do Financeiro: contas a pagar (conta bancária, programar, aprovar, dar baixa com comprovante, conta sem nota, contas fixas e assinaturas, e previsão dos pedidos), contas a receber (prazo por cliente, borderô de antecipação e recebimento), fluxo de caixa previsto, pendências, pagamentos de terceiros, conciliação bancária, cartões de crédito (faturas e estornos esperados), Mercado Livre, centros de custo, notas de entrada, demandas e tarefas.",
+    "descricao": "Para quem cuida do Financeiro: contas a pagar (conta bancária, programar, aprovar, dar baixa com comprovante, conta sem nota, contas fixas e assinaturas, e previsão dos pedidos), contas a receber (prazo por cliente, borderô de antecipação e recebimento), fluxo de caixa previsto, faturamento e gastos por empresa, pendências, pagamentos de terceiros, conciliação bancária, cartões de crédito (faturas e estornos esperados), Mercado Livre, centros de custo, notas de entrada, demandas e tarefas.",
     "ordem": 7,
     "atualizadoEm": "2026-12-25",
     "mudancas": [
+      {
+        "data": "2026-12-25",
+        "texto": "Aba nova Por empresa: faturamento e gastos da ACN e da DETECH, mês a mês, lado a lado, com a origem de cada valor ao abrir o mês e o que está em aberto a pagar. Uma foto nova."
+      },
       {
         "data": "2026-12-25",
         "texto": "Aba Demandas com o visual novo: as vencidas em vermelho no alto, os filtros em uma linha e as ações da demanda no pé da janela. Nada mudou no que cada botão faz. Foto refeita."

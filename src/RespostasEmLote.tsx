@@ -27,8 +27,10 @@ import { createPortal } from 'react-dom';
 import { bancoOp as supabase } from './banco';
 import { confirmar } from './Feedback';
 import { Botao, Chips } from './Interface';
-import Icone from './Icone';
-import { mdiCarOutline, mdiAlertOutline } from '@mdi/js';
+import { JanelaVn } from './VisualNovoJanela';
+import { CartaoVn, FaixaVn, SeloVn } from './VisualNovo';
+import './visual-novo-op.css';
+import './visual-novo-config.css';
 import type { UsuarioLogado } from './UsuarioLogado';
 import {
   perguntasDaVenda, tipoDoVeiculo, donaDaPergunta, ehPerguntaDaOp, respostasAutomaticas, itensConjunto, vendaTemConjunto, completarItensPeloNome,
@@ -79,7 +81,7 @@ function ListaDePerguntas({ perguntas, efetivas, auto, onEscolher, resumo }: { p
             <div className="acn-rpl-texto">
               {p.texto}
               <span className="acn-rpl-item">({donaDaPergunta(p)})</span>
-              {ehAuto && <span className="acn-rpl-auto">o sistema já sabia</span>}
+              {ehAuto && <SeloVn tom="bom">o sistema já sabia</SeloVn>}
             </div>
             {ehQuantidade(p) && (
               <input className="acn-input acn-rpl-qtd" type="text" inputMode="numeric" aria-label={p.texto} placeholder="quantidade"
@@ -311,26 +313,28 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
   const total = aplicaveis.length;
 
   return createPortal(
-    <div className="modal-overlay acn-rpl-ov">
-      <div className="modal-box acn-modal-cadastro acn-rpl-jan" role="dialog" aria-label="Responder as perguntas sobre o carro">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiCarOutline} size={18} />Responder as perguntas sobre o carro</span>
-        </div>
-        <div className="acn-modal-corpo acn-rpl-corpo">
+    <JanelaVn nome="Responder as perguntas sobre o carro" titulo="Perguntas sobre o carro" sub={resumoOps(ops || [])} tamanho="media" classeFundo="acn-rpl-ov" className="acn-jop-form acn-rpl-jan" onFechar={salvando ? undefined : onClose}
+      rodape={<>
+        <Botao variante="primario" className="acn-rpl-salvar"
+          onClick={salvar} disabled={salvando || carregando || !total || !perguntas.length}>
+          {salvando ? 'Gravando…' : `Salvar as respostas em ${total} OP(s)`}
+        </Botao>
+        <Botao onClick={onClose} disabled={salvando}>Fechar</Botao>
+      </>}>
           <div className="acn-ajuda">
-            {resumoOps(ops || [])}. Estas respostas escolhem o material de instalação que a conferência da BOM calcula
+            Estas respostas escolhem o material de instalação que a conferência da BOM calcula
             para o carro. {aceitaSemVeiculo
               ? 'Responda de acordo com os itens vendidos; antes de a OP seguir ao PCP, o veículo do catálogo também precisa estar escolhido em "Editar".'
               : 'Quem responde é, normalmente, o vendedor na abertura da OP; esta tela serve para as OPs abertas antes de a pergunta existir.'}
           </div>
 
           {carregando && <div className="acn-rpl-info">Lendo as perguntas dos itens vendidos…</div>}
-          {falha && <div className="acn-rpl-erro">{falha}</div>}
+          {falha && <FaixaVn tom="ruim">{falha}</FaixaVn>}
 
           {!carregando && !falha && (
             <>
               {(ignoradas.semVeiculo > 0 || ignoradas.semConjunto > 0 || ignoradas.bloqueadas.length > 0) && (
-                <div className="acn-rpl-aviso">
+                <FaixaVn tom="atencao">
                   {ignoradas.semVeiculo > 0 && <div>{ignoradas.semVeiculo} OP(s) ficam de fora: sem veículo do catálogo.</div>}
                   {ignoradas.bloqueadas.length > 0 && (
                     <div>
@@ -339,7 +343,7 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
                     </div>
                   )}
                   {ignoradas.semConjunto > 0 && <div>{ignoradas.semConjunto} OP(s) ficam de fora: a venda não leva o Conjunto Elétrico (sem ele não há material a montar).</div>}
-                </div>
+                </FaixaVn>
               )}
 
               {!total && <div className="acn-rpl-info neutro">Nenhuma das OPs pode trocar resposta agora: precisa ter {aceitaSemVeiculo ? '' : 'veículo do catálogo, '}Conjunto Elétrico na venda e ainda não ter saído do PCP.</div>}
@@ -352,15 +356,12 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
 
               {total > 0 && perguntas.length > 0 && (
                 <>
-                  <div className="acn-rpl-padrao">
-                    <div className="acn-rpl-padrao-tit">
-                      PARA TODAS AS {total} OPs
-                    </div>
+                  <CartaoVn className="acn-rpl-padrao" titulo={`Para todas as ${total} OPs`}>
                     {/* só as perguntas que alguma destas OPs comporta: a condição "itens vendidos juntos" tira as demais (etapa 2) */}
                     <ListaDePerguntas perguntas={perguntas.filter(p => aplicaveis.some(o => perguntasDaOp(perguntas, o).some((x: PerguntaE) => x.id === p.id)))}
                       efetivas={efetivaPadrao} auto={autoComum}
                       onEscolher={escolherPadrao} resumo={resumoSalvo} />
-                  </div>
+                  </CartaoVn>
 
                   <details className="acn-rpl-detalhes" open={Object.keys(excecoes).length > 0}>
                     <summary className="acn-rpl-resumo">
@@ -394,18 +395,8 @@ export function RespostasEmLote({ ops, currentUser, onClose, onSalvo, aplicarNaB
             </>
           )}
 
-          {erro && <div className="acn-rpl-erro caixa">{erro}</div>}
-        </div>
-
-        <div className="acn-modal-rodape">
-          <Botao variante="primario" className="acn-rpl-salvar"
-            onClick={salvar} disabled={salvando || carregando || !total || !perguntas.length}>
-            {salvando ? 'Gravando…' : `Salvar as respostas em ${total} OP(s)`}
-          </Botao>
-          <Botao onClick={onClose} disabled={salvando}>Fechar</Botao>
-        </div>
-      </div>
-    </div>,
+          {erro && <FaixaVn tom="ruim">{erro}</FaixaVn>}
+    </JanelaVn>,
     document.body,
   );
 }
@@ -431,9 +422,9 @@ export function AvisoRespostasDiferentes({ ops, refOpl, versao = 0 }: { ops: Opl
   }, [chave]);
   if (grupos < 2) return null;
   return (
-    <div className="acn-rpl-aviso acn-rpl-aviso-lote">
-      <Icone path={mdiAlertOutline} size={14} /> As OPs marcadas têm <b>respostas diferentes sobre o carro</b> ({grupos} combinações). O material calculado abaixo é o da <b>{refOpl}</b>,
+    <FaixaVn tom="atencao">
+      As OPs marcadas têm <b>respostas diferentes sobre o carro</b> ({grupos} combinações). O material calculado abaixo é o da <b>{refOpl}</b>,
       e a mesma BOM vai para todas — desmarque as que respondem diferente e libere-as à parte.
-    </div>
+    </FaixaVn>
   );
 }

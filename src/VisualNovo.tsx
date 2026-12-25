@@ -91,7 +91,7 @@ export function TituloVn({ selos, sub, children, acoes }: { selos?: React.ReactN
 }
 
 /** Os números e datas que se olha primeiro, em cartões. */
-export function DadosVn({ dados }: { dados: { rotulo: string; valor: React.ReactNode; tom?: 'ruim'; titulo?: string }[] }) {
+export function DadosVn({ dados }: { dados: { rotulo: string; valor: React.ReactNode; tom?: 'ruim' | 'atencao'; titulo?: string }[] }) {
   return (
     <dl className="acn-vn-dados">
       {dados.map(d => <div key={d.rotulo} title={d.titulo} data-tom={d.tom}><dt>{d.rotulo}</dt><dd>{d.valor}</dd></div>)}

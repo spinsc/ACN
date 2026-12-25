@@ -30,13 +30,14 @@ import { useColaboradores } from './ColaboradorSelect';
 import { centroSugerido, faltaNaRetirada, nomeDeQuemRetirou, CODIGO_USO_GERAL, OUTRA_PESSOA } from './RetiradaDeBalcao';   // 14/12/2026
 import { ehAdminOuGerente } from './utils/permissoes';
 import { combinaBusca, buscarPorPalavras } from './SearchUtils';
+import { lerPorIds, lerTudo } from './LerPaginado';
 import { lerValorDigitado } from './LerValor';
 import { quantidadeDoPedidoDaOp, necessidadeDeReposicao } from './PedidoDaOp';
 export { necessidadeDeReposicao };
 import { COMPRA_ENCERRADA, dadosDaRequisicaoDaFalta } from './PedidoDaFaltaDaOp';
 import { confirmar, mostrarAviso } from './Feedback';
 import { criarRequisicaoCompra } from './ComprasFluxo';
-import { SelectBusca, MenuAcoes, Botao } from './Interface';
+import { SelectBusca, MenuAcoes, Botao, Faixa } from './Interface';
 import { itensAtivosDoCatalogo } from './ConfigEstrutura';
 import { centroDisponivel } from './CentroCustoShared';
 import { mdiPencilOutline, mdiCloseCircleOutline } from '@mdi/js';
@@ -373,11 +374,13 @@ export async function garantirRequisicaoReposicao({ item, quantidade, saldo, res
  */
 /** Campos do item que o caminho dos dois estados (pronta e bruta) precisa. A varredura e a reserva da OP não os liam: um item guardado nos dois
  *  estados caía no pedido de compra comum — a peça que a fábrica manda fazer era pedida a um fornecedor (regra de 28/09/2026, ver conferirDoisEstados). */
+const LINHAS_POR_VEZ = 300;   // linhas do painel do estoque desenhadas por vez
 const CAMPOS_DOIS_ESTADOS = 'estoque_atual,tem_inacabado,estoque_inacabado,inacabado_minimo,inacabado_ideal,servico_acabamento,servico_bruto';
 
 export async function varrerMinimos({ currentUser }: { currentUser?: UsuarioLogado | null }) {
   // Lê a view, que já entrega saldo, reservado e disponível prontos.
-  const { data, error: erroView } = await supabase.from('vw_estoque_disponivel').select('*').order('nome');
+  // em blocos de 1.000 (25/12/2026): com a contagem de 2027 todos os itens passam a ter controle, e uma leitura só deixaria os demais sem conferir
+  const { data, error: erroView } = await lerTudo(() => supabase.from('vw_estoque_disponivel').select('*').order('nome').order('item_id'));
   // 7.x (15/10/2026): leitura recusada virava "Nenhum item abaixo do mínimo. 0 item(ns) conferido(s)" — um "tudo certo" que ninguém conferiu
   if (erroView) return { erro: erroView.message };
   const itens = data || [];
@@ -459,9 +462,10 @@ export function textoDaVarredura(r: { erro?: string; olhados?: number; abaixo?: 
 /** Quanto de cada item está reservado agora. Mapa item_id → quantidade. */
 // 7.x (15/10/2026): leitura recusada devolvia um mapa vazio — "nada reservado" — e a conta de disponível ficava mais folgada do que é, sem aviso. As versões "ler…" devolvem também o erro.
 export async function lerReservadoPorItem(itemIds?: string[]) {
-  let q = supabase.from('estoque_reservas').select('item_id,quantidade').eq('situacao', 'reservada');
-  if (itemIds?.length) q = q.in('item_id', itemIds);
-  const { data, error } = await q;
+  const consulta = () => supabase.from('estoque_reservas').select('item_id,quantidade').eq('situacao', 'reservada');
+  const { data, error } = itemIds?.length
+    ? await lerPorIds(itemIds, bloco => consulta().in('item_id', bloco).order('id'))
+    : await lerTudo(() => consulta().order('id'));
   const mapa = new Map<string, number>();
   (data || []).forEach((r) => mapa.set(r.item_id, (mapa.get(r.item_id) || 0) + num(r.quantidade)));
   return { mapa, erro: error ? error.message : '' };
@@ -1162,10 +1166,10 @@ export function textoDaBaixa(resumo: { movimentados?: Livre[]; negativos?: Livre
  *  origem_producao e setor_fabricante vêm junto porque decidem por onde a
  *  reposição sai: compra lá fora ou bancada aqui dentro. */
 export async function lerItensControlados() {
-  const { data, error } = await supabase.from('cadastro_itens')
+  const { data, error } = await lerTudo(() => supabase.from('cadastro_itens')
     .select('id,codigo,nome,unidade,estoque_atual,estoque_minimo,estoque_ideal,ativo,origem_producao,setor_fabricante,'
       + 'tem_inacabado,estoque_inacabado,inacabado_minimo,inacabado_ideal,servico_acabamento,servico_bruto,categoria_estoque_id,local_estoque')
-    .eq('controla_estoque', true).order('nome');
+    .eq('controla_estoque', true).order('nome').order('id'));
   // 7.x (15/10/2026): leitura recusada virava lista vazia — o painel dizia "Nenhum item sob controle ainda" e a janela de retirada, "nenhum item"
   return { itens: (data || []) as unknown as ItemCadastro[], erro: error ? error.message : '' };
 }
@@ -2132,6 +2136,9 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
   const [itens, setItens] = useState<ItemCadastro[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [busca, setBusca] = useState('');
+  // 25/12/2026: com milhares de itens sob controle (contagem de 2027), desenhar todos travava a tela (4.700 linhas = ~1 s a cada letra digitada). A tabela mostra 300 por vez;
+  // a busca, as contagens, as listas e o "Conferir mínimos" continuam valendo para todos
+  const [linhasNaTela, setLinhasNaTela] = useState(LINHAS_POR_VEZ);
   const [contando, setContando] = useState<ItemCadastro | null>(null);   // item em contagem
   const [salvando, setSalvando] = useState(false);
   const [procurarNovo, setProcurarNovo] = useState('');
@@ -2276,6 +2283,8 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
     ...categorias.map(c => ({ id: c.id, nome: c.nome, itens: lista.filter(i => i.categoria_estoque_id === c.id) })),
     { id: 'sem', nome: 'Sem categoria', itens: lista.filter(i => !i.categoria_estoque_id || !nomeDaCategoria(i.categoria_estoque_id)) },
   ].filter(g => g.itens.length > 0);
+  let restam = linhasNaTela;
+  const gruposNaTela = grupos.map(g => { const mostrar = g.itens.slice(0, restam); restam -= mostrar.length; return { ...g, mostrar }; }).filter(g => g.mostrar.length > 0);
   const abaixo = itens.filter(i => ['abaixo', 'zerado', 'negativo'].includes(situacaoEstoque(i).chave));
 
   return (
@@ -2385,6 +2394,12 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
           <input className="acn-est-pe-filtra" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Filtrar por nome, código ou endereço..." />
         )}
 
+        {lista.length > linhasNaTela && (
+          <Faixa tom="atencao" acao={<Botao pequeno onClick={() => setLinhasNaTela(n => n + LINHAS_POR_VEZ)}>Mostrar mais {LINHAS_POR_VEZ}</Botao>}>
+            Mostrando {linhasNaTela} de {lista.length} itens. Para achar um item, use o filtro por nome, código ou endereço{categorias.length ? ', ou a categoria' : ''}.
+          </Faixa>
+        )}
+
         {carregando ? (
           <div className="acn-empty">Carregando...</div>
         ) : !itens.length ? (
@@ -2408,7 +2423,7 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
                 {grupos.length === 0 && (
                   <tr><td className="acn-est-pe-vazio-td" colSpan={11}>Nenhum item nesta categoria{busca.trim() ? ' com esse filtro' : ''}.</td></tr>
                 )}
-                {grupos.map(g => (<React.Fragment key={g.id || 'todos'}>
+                {gruposNaTela.map(g => (<React.Fragment key={g.id || 'todos'}>
                 {g.nome && (
                   <tr>
                     <td className="acn-est-pe-grupo" colSpan={11}>
@@ -2419,7 +2434,7 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
                     </td>
                   </tr>
                 )}
-                {g.itens.map(i => {
+                {g.mostrar.map(i => {
                   const s = situacaoEstoque(i);
                   return (
                     <tr className="acn-est-tr" key={i.id}>

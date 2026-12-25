@@ -67,7 +67,7 @@ const menuDaLinha = async (page, texto, item) => {
   await espera(300);
   return page.evaluate((i) => { const b = [...document.querySelectorAll('.acn-menu-item')].find(x => x.innerText.trim() === i); if (!b) return false; b.click(); return true; }, item);
 };
-const janela = (page) => page.evaluate(() => { const j = document.querySelector('.acn-dvo-jan'); return j ? { texto: j.innerText, categoria: !!j.querySelector('#dvo-categoria'), opcoes: [...j.querySelectorAll('.acn-dvo-opcao strong')].map(x => x.innerText), faixa: !!j.querySelector('.acn-faixa') } : null; });
+const janela = (page) => page.evaluate(() => { const j = document.querySelector('.acn-dvo-jan'); return j ? { texto: j.innerText, categoria: !!j.querySelector('#dvo-categoria'), opcoes: [...j.querySelectorAll('.acn-dvo-opcao strong')].map(x => x.innerText), faixa: !!j.querySelector('.acn-vn-faixa') } : null; });
 const confirmar = (page) => page.evaluate(() => { const b = document.querySelector('.acn-dvo-confirma'); if (!b) return false; b.click(); return true; });
 const gravadas = (t, re) => t.gravacoes.filter(g => re.test(g.url));
 const corpo = (g) => { try { return JSON.parse(g.corpo || '{}'); } catch (e) { return {}; } };
@@ -192,7 +192,7 @@ const tudoDe = (t, re) => gravadas(t, re).map(corpo).flatMap(c => (Array.isArray
     confere('a OP que nunca voltou não ganha nada', await page.evaluate(() => { const tr = [...document.querySelectorAll('tbody tr')].find(x => x.innerText.includes('A9798.2612') && x.getClientRects().length); return !!tr && !tr.querySelector('[data-teste="devolucao-da-op"]'); }));
     confere('no lote, a linha de cima conta quantas unidades já voltaram', await page.evaluate(() => /1 já devolvida\(s\)/.test(document.body.innerText)));
     await page.screenshot({ path: path.join(FOTOS, 'devolucao_pcp_triagem.png') });
-    const abriu = await page.evaluate(() => { const tr = [...document.querySelectorAll('tbody tr')].find(x => x.innerText.includes('A9796.2612') && x.getClientRects().length); const b = tr && [...tr.querySelectorAll('button')].find(x => /CONFIGURAR|REVER BOM/.test(x.innerText)); if (!b) return false; b.click(); return true; });
+    const abriu = await page.evaluate(() => { const tr = [...document.querySelectorAll('tbody tr')].find(x => x.innerText.includes('A9796.2612') && x.getClientRects().length); const b = tr && [...tr.querySelectorAll('button')].find(x => /Configurar|Rever BOM/.test(x.innerText)); if (!b) return false; b.click(); return true; });
     await espera(1500);
     const faixa = await page.evaluate(() => { const f = document.querySelector('[data-teste="faixa-devolvida"]'); return f ? f.innerText.replace(/\s+/g, ' ').trim() : null; });
     confere('a janela de configurar a OP mostra o que foi apontado, no topo', abriu && /A9796\.2612 — Devolvida 2×: Chicote: ZZ chicote 64 errado/.test(faixa || ''), faixa);

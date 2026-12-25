@@ -5,10 +5,10 @@ import { barradaPorPausa } from './PausaDaOp';
 import { intervaloVisivel } from './IntervaloVisivel';
 import ResumoLoteOpl, { lotePedidoIgual } from './ResumoLoteOpl';
 import React, { useState, useEffect, useRef } from 'react';
-import { OplMovimentadas, DemandaFooter, OplDetalheModal, LinkOpl, BuscaOplInput, filtrarOpls, VeiculoOuEnvio } from './AcnTabShared';
+import { OplMovimentadas, DemandaFooter, OplDetalheModal, LinkOpl, filtrarOpls, VeiculoOuEnvio } from './AcnTabShared';
 import { LinkLote } from './OpLote';
 import { SeloFluxosDoLote } from './FluxoMistoTela';
-import { soEnvio, fluxoLabel, fluxoEfetivo, SERRALHERIA_SANADO } from './FluxoEntrega';
+import { soEnvio, fluxoLabel, fluxoEfetivo, ehOpDeGarantia, SERRALHERIA_SANADO } from './FluxoEntrega';
 import { nomeDeQuemSepara, statusComQuemSepara, setoresDaSeparacao, SETOR_ALMOXARIFADO } from './SeparacaoEnvio';
 import { lerSinaisDeEstoque } from './SinalDeEstoqueDados';
 import { resumoDoSinalDeEstoque, type FaltaNoEstoque } from './SinalDeEstoque';
@@ -27,6 +27,7 @@ import {   // Onda 1 do PCP (15/12/2026): a fila por prazo, o tempo no PCP, o ca
 import { bomGravadaBarra } from './FaltasDaBomDados';   // Onda 2 (2.2): a porteira da BOM também no liberar kiting
 import { useSinaisDaEstrutura, SeloDaEstrutura, SeloDaEstruturaDoLote } from './SinaisDaEstruturaTela';   // Onda 3 (3.1, 16/12/2026)
 import { esquecerSinaisDaEstrutura } from './SinaisDaEstruturaDados';
+import { textosDoSinal } from './SinaisDaEstrutura';
 import { pontosDaOp, fraseDaConferencia } from './ConferenciaDaProducao';   // Onda 5 (5.1, 16/12/2026): a conferência à vista ao liberar
 import { lerFatosDaConferencia } from './ConferenciaDaProducaoDados';
 import { podePuxarDeVolta, erroDoMotivo, perguntaDoPedido } from './PuxarDeVolta';   // Onda 4 (4.1, 16/12/2026): o PCP puxa a OP de volta do Almoxarifado
@@ -53,10 +54,16 @@ import { criarTrava, rodarUmaVez } from './AlmoxarifadoSeguro';   // Onda 0 do P
 import { podeLiberarProducao, prontoParaEmbalagem as prontaParaEmbalagemDe, precisaDoPcp, desfechoDoKiting, fraseDaFalhaDeGravacao, fraseDoLoteQueParou } from './PcpSeguro';
 import { gravarSeAindaEstiver, gravarHistoricoDaOp, type RespostaDaGravacao, type LinhaDoHistorico } from './PcpSeguroDados';
 import { explicarErroDoBanco } from './ErroDoBanco';
-import { MenuAcoes, Botao, Faixa, Selo, Chips, Abas, diaBR, hojeISO, type Familia } from './Interface';
+import { MenuAcoes, Botao, Faixa, Selo, Chips, diaBR, hojeISO, type Familia } from './Interface';
+import { AbasVn, AcoesVn, BarraVn, BuscaVn, DadosVn, FaixaVn, ParteVn, SeloVn, TelaVn, TituloVn, VisaoVn } from './VisualNovo';   // visual novo (etapa 3, 25/12/2026)
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
+import { DetalheAcompanhada, DetalheDaOp, DetalheDireta, DetalheDoLote, DetalheNoComercial, SeloDoPrazoVn, TituloDaOp } from './PcpDetalhe';
+import { VISOES_DO_PCP, ehVisaoDoPcp, lembrarVisao, resumoDoLoteNaLista, resumoNaLista, visaoLembrada } from './PcpLista';
+import './visual-novo-pcp.css';
 import { useAbaNoEndereco } from './AbaNoEndereco';   // 1.8 (16/12/2026): a tela em abas
-import { naoPassaPeloPcp, soDaLiberacaoParcial, numeroDaAba } from './PcpAbas';
-import { TabelaAcompanhando } from './PcpAcompanhando';
+import { agruparAcompanhadas, naoPassaPeloPcp, soDaLiberacaoParcial, numeroDaAba, type GrupoAcompanhado } from './PcpAbas';
+import { AvisoDoAcompanhando, TabelaAcompanhando } from './PcpAcompanhando';
 import { lerLiberadasSemInicio } from './PcpAcompanhandoDados';
 import Icone from './Icone';
 import { PreviaDoKitingTela } from './PreviaDoKitingTela';
@@ -73,6 +80,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Livre, GrupoDeLote } from './PcpTipos';
 import type { VinculoValue } from './VinculoPicker';
+import type { Database as BancoDoPcp } from './banco/tipos.pcp';
 
 
 // setores que recebem demanda avulsa (cada um tem o seu painel)
@@ -92,6 +100,23 @@ function PilulaAcao({ acao, textoAcao, textoAcomp }: { acao: number; textoAcao: 
     </span>
   );
 }
+
+/** Um bloco da Tabela, que se recolhe pelo título. */
+function BlocoDoPcp({ id, tom, titulo, extra, aberto, onAlternar, children }: { aberto: boolean; onAlternar: () => void; id?: string; tom?: 'ruim' | 'atencao'; titulo: React.ReactNode; extra?: React.ReactNode; children: React.ReactNode }) {
+  return (
+    <section className="acn-pcp-bloco" id={id} data-tom={tom}>
+      <h2><button type="button" aria-expanded={aberto} onClick={onAlternar}><span>{titulo}</span><Icone path={aberto ? mdiChevronUp : mdiChevronDown} size={20} /></button>{extra}</h2>
+      <div className="acn-pcp-bloco-corpo" hidden={!aberto}>{children}</div>
+    </section>
+  );
+}
+
+const NADA_AO_LADO = 'Nada para mostrar aqui agora.';
+const AJUDA_DAS_PENDENCIAS = `Cada pendência fecha em três etapas: o setor conclui, o Almoxarifado confirma o recebimento e o PCP libera para a produção. O pedido de desenvolvimento fecha em duas: a Engenharia entrega e o PCP libera. A produção não conclui a OP enquanto faltar alguma.`;
+
+/** Uma linha da fila do PCP: OP (solta ou unidade de um lote aberto), lote, ou o que só se acompanha. */
+type ItemDoPcp = { tipo: 'op'; o: Opl; doLote?: string } | { tipo: 'lote'; base: string; irmaos: Opl[] } | { tipo: 'comercial'; o: OpNoComercial } | { tipo: 'acompanhada'; g: GrupoAcompanhado<Opl> } | { tipo: 'direta'; o: Opl };
+const idDoItem = (i: ItemDoPcp): string => i.tipo === 'lote' ? 'lote:' + i.base : i.tipo === 'acompanhada' ? 'acomp:' + i.g.base : `${i.tipo}:${i.o.id}`;
 
 type IdadeDoRetorno = ReturnType<typeof idadeDoRetorno>;
 /** "voltou há 3 dias úteis", na cor da régua do "No PCP". */
@@ -141,6 +166,10 @@ function QueVoltouNaLinha({ o, resumo }: { o: Opl; resumo?: ResumoDaDevolucao })
   );
 }
 
+/** Uma solicitação de reposição do Almoxarifado, como está no banco. */
+type Reposicao = BancoDoPcp['public']['Tables']['almoxarifado_solicitacoes_reposicao']['Row'] & { opl_id?: string | null };   // `opl_id` não é coluna da tabela: a leitura de sempre, que hoje vem vazia (PLANO_VISUAL_NOVO.md, seção 6)
+/** As OPs de uma janela e, no lote, o número base. */
+type OpsDaJanela = { ops: Opl[]; base?: string };
 /** A janela de liberar o kiting: as unidades que ela atende (uma, ou as do lote que ainda estão na triagem) e o lote de onde vieram. */
 type ModalDoKiting = { ops: Opl[]; grupo: GrupoDeLote | null };
 
@@ -153,6 +182,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [devolucoes, setDevolucoes] = useState<Map<string, ResumoDaDevolucao>>(new Map());
   // 1.4: começa carregando (antes a tela mostrava "Nenhuma OP" no instante antes da primeira leitura)
   const [loading, setLoading] = useState(true);
+  const [jaLeu, setJaLeu] = useState(false);   // visual novo: "Carregando" na lista só antes da primeira leitura; depois a fila fica e quem espera são os botões do detalhe
   const filaGuardada = useRef<Guardadas<Opl>>(new Map());   // as OPs da triagem já baixadas, com a impressão digital de cada uma
   const leituraAtual = useRef(0);                            // resposta que chega depois de uma leitura mais nova é jogada fora
   const idsNaTela = useRef<Set<string>>(new Set());
@@ -173,7 +203,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [modalVer, setModalVer] = useState<Opl | null>(null);
   // Etapa 18b (13/10/2026): o PCP passa a configurar a OP (estrutura, perguntas do carro e BOM) e a pedir a liberação parcial da Serralheria —
   // antes eram janelas da Engenharia (decisão do usuário em 12/10/2026: a OP cai direto no PCP)
-  const [modalConfig, setModalConfig] = useState<Livre | null>(null);   // { ops, base? }
+  const [modalConfig, setModalConfig] = useState<OpsDaJanela | null>(null);   // { ops, base? }
   const [modalSerralheria, setModalSerralheria] = useState<Opl | null>(null);
   // Onda 3 (3.1): o sinal da estrutura do carro nas OPs que ainda esperam a BOM; a versão sobe quando a configuração muda
   const [versaoSinais, setVersaoSinais] = useState(0);
@@ -214,7 +244,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
       setComTerceiro({ ids: r.comPedido, erro: r.erro || '' });
     }).catch((e: unknown) => { leituraDoTerceiro.current = { chave: '', em: 0 }; setComTerceiro({ ids: null, erro: explicarErroDoBanco(e) }); });
   }, [opls]);
-  const [modalDesenv, setModalDesenv] = useState<Livre | null>(null);   // pedido de desenvolvimento à Engenharia (Etapa 18c)
+  const [modalDesenv, setModalDesenv] = useState<OpsDaJanela | null>(null);   // pedido de desenvolvimento à Engenharia (Etapa 18c)
   const [resumoLote, setResumoLote] = useState<GrupoDeLote | null>(null);   // { base, irmaos }: cartão de resumo do lote como uma coisa só (08/10/2026)
   const [obsDevolver, setObsDevolver] = useState('');
   const [busca, setBusca] = useState('');
@@ -241,6 +271,12 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // 15/12/2026 (Onda 1.2): o filtro e a ordem da triagem moram no endereço (#/pcp?fila=…&ordem=…)
   const [filtroTriagem, setFiltroTriagem] = useFiltroNoEndereco({ tela: 'pcp', aba: 'triagem', chave: 'fila', padrao: 'todas', validar: ehFiltroDoPcp });
   const [ordemTriagem, setOrdemTriagem] = useFiltroNoEndereco({ tela: 'pcp', aba: 'triagem', chave: 'ordem', padrao: 'prazo', validar: ehOrdemDoPcp });
+  // Visual novo (25/12/2026): Lista, Tabela ou Movimentações, no endereço (?ver=tabela); sem nada no endereço, a que a pessoa usou por último neste navegador
+  const [ver, setVer] = useFiltroNoEndereco({ tela: 'pcp', chave: 'ver', padrao: useRef(visaoLembrada()).current, validar: ehVisaoDoPcp });
+  const verAqui = ver === 'historico' && aba !== 'triagem' ? visaoLembrada() : ver;
+  const [escolhidos, setEscolhidos] = useState<Record<string, string | null>>({});   // o registro aberto ao lado da lista, em cada aba
+  const [recolhidos, setRecolhidos] = useState<Set<string>>(new Set());   // os blocos da Tabela que a pessoa recolheu: trocar de visão não os reabre
+  const bloco = (b: string) => ({ aberto: !recolhidos.has(b), onAlternar: () => setRecolhidos(s => { const n = new Set(s); if (!n.delete(b)) n.add(b); return n; }) });
   // 15/12/2026 (Onda 1.6): a barra "/" leva o cursor à busca (a mesma regra da fila do Almoxarifado)
   useEffect(() => {
     const aoTeclar = (e: KeyboardEvent) => {
@@ -282,8 +318,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // Solicitações de reposição do Almoxarifado aguardando liberação do PCP —
   // ver AlmoxarifadoTab.tsx (onde são criadas) e a rota de liberarSolicitacaoAlmox
   // abaixo (roteia pra OFI se fabricação interna, senão pra Compras).
-  const [solicitacoesAlmox, setSolicitacoesAlmox] = useState<Livre[]>([]);
-  const [liberandoSolic, setLiberandoSolic] = useState(null);
+  const [solicitacoesAlmox, setSolicitacoesAlmox] = useState<Reposicao[]>([]);
+  const [liberandoSolic, setLiberandoSolic] = useState<string | null>(null);
 
   // 1.4 (15/12/2026): a cada 1 minuto (era 30 s: uma pessoa só opera o PCP e cada ação relê na hora) e só as OPs que mudaram; OP nova não empurra a lista (aparece o "N OPs novas")
   useEffect(() => { fetchAll(); const t = intervaloVisivel(()=>fetchAll(true, true),60000); return ()=>clearInterval(t); }, []);
@@ -334,19 +370,20 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     setCiclo(c => c + 1);
     if (!solicRes.error) setSolicitacoesAlmox(solicRes.data || []);
     if (!devolRes.error) setDevolucoes(resumoPorOp((devolRes.data || []) as LinhaDeDevolucao[]));
+    setJaLeu(true);
     setLoading(false);   // também na leitura silenciosa: ela pode ter passado na frente da primeira, que então saiu sem mexer na tela
   };
 
   // Libera a solicitação de reposição do Almoxarifado — roteia sozinho pra
   // uma OFI (se o item é fabricado internamente) ou pra Compras (senão),
   // reaproveitando o vínculo opcional que veio junto do pedido.
-  const liberarSolicitacaoAlmox = async (sol: Livre) => {
+  const liberarSolicitacaoAlmox = async (sol: Reposicao) => {
     if (sol.opl_id && await barradaPorPausa([{ id: String(sol.opl_id) }])) return;
     setLiberandoSolic(sol.id);
     const agora = new Date().toISOString();
     const nome = currentUser?.nome || currentUser?.email || 'PCP';
     const { data: itemRow, error: erroItem } = await supabase.from('cadastro_itens')
-      .select('origem_producao,setor_fabricante').eq('id', sol.item_id).maybeSingle();
+      .select('origem_producao,setor_fabricante').eq('id', sol.item_id!).maybeSingle();
     // 7.52: sem ler o cadastro do item a solicitação ia sempre para Compras, mesmo quando o item é fabricado aqui dentro (OFI)
     if (erroItem) { mostrarAviso('Não foi possível ler o cadastro do item (' + explicarErroDoBanco(erroItem) + '). A solicitação não foi liberada.', 'erro'); setLiberandoSolic(null); return; }
 
@@ -595,8 +632,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (semBom.length) {
       if (!grupo || !prontas.length) {
         mostrarAviso(ops.length === 1
-          ? 'Configure a OP antes de liberar o kiting: feche a BOM (estrutura, perguntas do carro e lista de material) no botão CONFIGURAR.'
-          : `Configure as OPs antes de liberar o kiting. Estas ainda não têm BOM:\n\n${semBom.slice(0, 10).map((o: Opl) => '• ' + o.opl).join('\n')}${semBom.length > 10 ? `\n… e mais ${semBom.length - 10}` : ''}\n\nUse CONFIGURAR EM LOTE.`, 'atencao');
+          ? 'Configure a OP antes de liberar o kiting: feche a BOM (estrutura, perguntas do carro e lista de material) no botão Configurar.'
+          : `Configure as OPs antes de liberar o kiting. Estas ainda não têm BOM:\n\n${semBom.slice(0, 10).map((o: Opl) => '• ' + o.opl).join('\n')}${semBom.length > 10 ? `\n… e mais ${semBom.length - 10}` : ''}\n\nUse o Configurar do lote.`, 'atencao');
         return;
       }
       if (!await confirmar(perguntaSoAsProntas(prontas, semBom))) return;
@@ -835,6 +872,10 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // 1.8: o que não passou pelo PCP (Rádio e garantia direto ao setor) sai da triagem e aparece em "Acompanhando"
   const naTriagem = opls.filter(o => !naoPassaPeloPcp(o));
   const diretas = opls.filter(naoPassaPeloPcp);
+  const temFaixa = !!(desenv.erro || doEstoque.erro || comTerceiro.erro || erroSinais || erroLeitura || avisosFixos.length);
+  // as que têm algo para o PCP liberar (ou sanar) agora vêm primeiro; dentro de cada grupo, a ordem de chegada
+  const pendenciasEmOrdem = [...oplsPendencia].sort((a, b) => Number(pcpLibera(b)) - Number(pcpLibera(a)));
+  const serralheriaEmOrdem = [...oplsSerralheria].sort((a, b) => Number(serralheriaPedeSanar(b)) - Number(serralheriaPedeSanar(a)));
   const semNada = (lido: boolean, frase: string) => <div className="acn-empty">{erroLeitura ? 'Não foi possível ler tudo: veja o aviso no alto.' : !lido ? 'Carregando...' : frase}</div>;
 
   // Os quatro recortes da triagem. "Faltam configurar" = BOM ainda não liberada (o botão CONFIGURAR é o próximo passo); "Liberados no kiting" = o PCP já liberou e o Almoxarifado está separando o material
@@ -863,6 +904,7 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const nAcompanhando = vendoAcompanhando && !acompanhadas.lendo && !acompanhadas.erro ? liberadasNaBusca.length + diretasNaBusca.length : nLiberadas === null ? null : nLiberadas + diretas.length;
   const nTriagem = (id: string) => id === 'comercial' ? comercialNaBusca.length : baseTriagem.filter(o => passaNoFiltroDoPcp(id, sinaisDaOp(o))).length;
   const hoje = hojeISO();
+  const nAtrasadas = naTriagem.filter(o => !o.pausa_comercial_em && situacaoDoPrazo(o.data_prevista_entrega, hoje).aviso.startsWith('atrasada')).length;
 
   /** A célula do prazo: a data e, se aperta, o aviso (vermelho vencida ou hoje; âmbar até 3 dias). */
   const CelulaDoPrazo = ({ prazo }: { prazo: string | null | undefined }) => {
@@ -896,14 +938,13 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     );
   };
   /** O carro da linha: modelo e identificação (sem "falta chassi/placa" antes de o carro dever ter chegado) e a data em que chega ou chegou. */
-  const CelulaDoVeiculo = ({ o }: { o: Opl }) => {
+  const ConteudoDoVeiculo = ({ o }: { o: Opl }) => {
     const carro = textoDoCarro(o, hoje);
     return (
-      <td className="acn-eng-veic">
+      <>
         <VeiculoOuEnvio o={o} semAlertaDeIdentificacao={!carroJaDeviaTerChegado(o, hoje)} />
         {carro && <div className={'acn-pcp-carro' + (carro.atrasado ? ' acn-txt-erro' : ' acn-fraco')} data-teste="carro">{carro.texto}</div>}
-        <div className="acn-pcp-estreito acn-fraco" data-teste="tipo-estreito">{o.tipo_projeto} · {o.quantidade||1} un.</div>
-      </td>
+      </>
     );
   };
 
@@ -919,37 +960,312 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
     {FAMILIA_STATUS_KIT[o.status_almox] && <Selo familia={FAMILIA_STATUS_KIT[o.status_almox]} ponto={false}>{ROTULO_STATUS_KIT[o.status_almox]}</Selo>}
   </>);
 
+  // ── Visual novo (etapa 3, 25/12/2026): a fila abre em Lista e detalhe; a Tabela continua com todas as colunas. As duas usam as MESMAS funções abaixo para a situação, os botões e o menu:
+  // uma condição só, então nenhuma ação existe numa visão e falta na outra.
+  const configurarOps = (ops: Opl[], base?: string) => setModalConfig(base ? { ops, base } : { ops });
+  const situacaoDaOp = (o: Opl) => (
+    <>
+      <div className="acn-selos">
+        <Selo familia={FAMILIA_STATUS_PCP[o.status_geral] || 'neutro'} ponto={false}>{statusComQuemSepara(o.status_geral, o)}</Selo>
+        {o.status_bom !== 'BOM Liberado' && (nasceuNoTelecom(o)
+          ? <Selo familia="neutro" ponto={false} title="Rádio sem veículo: foi direto ao Telecom, sem BOM e sem passar pelo PCP">Sem BOM (Telecom)</Selo>
+          : <Selo familia="atencao" ponto={false}>Aguard. BOM</Selo>)}
+        {o.status_almox && <SeloKit o={o} />}
+        {(() => {
+          const r = resumoDoDesenvolvimento(desenv.pedidos, desenv.itens, String(o.id), hojeISO());
+          if (r) return <span data-teste="desenv-pcp"><Selo familia={r.atrasado ? 'erro' : 'info'} ponto={false} title={r.title}>{r.texto}</Selo></span>;
+          return pendenciasDe(o).some((p: Livre) => p.tipo === 'engenharia_desenvolvimento' && p.aberto)
+            ? <Selo familia="info" ponto={false} title="Pedido de desenvolvimento aberto na Engenharia: a OP segue, o kit sai com pendência">Desenv. pedido</Selo> : null;
+        })()}
+      </div>
+      {textoDoMotivoDoPcp(o.pcp_motivo_espera, o.pcp_motivo_obs) && (
+        <div className="acn-pcp-motivo" data-teste="motivo"><Selo familia="atencao" ponto={false}>Espera: {textoDoMotivoDoPcp(o.pcp_motivo_espera, o.pcp_motivo_obs)}</Selo></div>
+      )}
+      {textoDaBom(o) && <div className="acn-pcp-bom acn-fraco" data-teste="bom-por">{textoDaBom(o)}</div>}
+      <SeloDaEstrutura sinal={sinais.get(String(o.id))} />
+      {semPedido(o, comTerceiro.ids) && <div data-teste="terceiro-sem-pedido"><Selo familia="atencao" ponto={false} title={TITULO_DO_SELO}>{TEXTO_DO_SELO}</Selo></div>}
+      {o.status_geral === 'Em Espera PCP' && doEstoque.sinais.get(String(o.id)) && (() => { const r = resumoDoSinalDeEstoque(doEstoque.sinais.get(String(o.id))!, 'Em Espera PCP'); return <div data-teste="sinal-estoque-pcp"><Selo familia="erro" ponto={false} title={r.title}>{r.texto}</Selo></div>; })()}
+      <QueVoltouNaLinha o={o} resumo={devolucoes.get(String(o.id))} />
+    </>
+  );
+  /** Os botões da OP. No detalhe o próximo passo vem primeiro; na Tabela fica a ordem de sempre. */
+  const acoesDaOp = (o: Opl, detalhe = false) => {
+    const comBom = o.status_bom === 'BOM Liberado';
+    const configurar = o.status_geral === 'Em Espera PCP' && (
+      <Botao key="configurar" variante={comBom ? 'secundario' : 'primario'} pequeno={!detalhe} title="Estrutura do veículo, perguntas do carro e BOM desta OP" onClick={() => configurarOps([o])}>
+        {comBom ? 'Rever BOM' : 'Configurar'}
+      </Botao>
+    );
+    const kiting = o.status_geral === 'Em Espera PCP' && (
+      <Botao key="kiting" variante={comBom ? 'primario' : 'secundario'} pequeno={!detalhe} title={comBom ? undefined : 'Configure a OP (BOM) antes de liberar o kiting'} onClick={() => abrirKiting([o])}>
+        Liberar kiting
+      </Botao>
+    );
+    return (
+      <>
+        {detalhe && comBom ? [kiting, configurar] : [configurar, kiting]}
+        {podeLiberar(o) && (
+          <Botao variante={o.status_almox === 'Kit OK' ? 'primario' : 'secundario'} pequeno={!detalhe} onClick={() => liberarProducaoUmaVez(o)}>
+            {o.status_almox === 'Kit OK' ? 'Liberar produção' : 'Liberar com pendência'}
+          </Botao>
+        )}
+        {prontoParaEmbalagem(o) && (
+          <Botao variante="primario" pequeno={!detalhe} icone={mdiPackageVariantClosed} title="OP de envio não passa por produção: vai para a embalagem no Almoxarifado" onClick={() => liberarEmbalagemUmaVez(o)}>
+            Liberar embalagem
+          </Botao>
+        )}
+        {o.status_geral === 'Aguardando Almox' && !o.status_almox && <Selo familia="neutro" ponto={false}>Aguardando kiting</Selo>}
+        {o.status_almox === 'Falta de Material' && <Selo familia="erro" ponto={false}><Icone path={mdiCancel} size={13} /> Falta material</Selo>}
+      </>
+    );
+  };
+  const novaDemandaPara = (o: Opl) => { setPendingVinculoOP({ tipo:'op', id:String(o.id), descricao:`${o.opl} — ${o.cliente_nome||o.modelo||''}`.replace(/ — $/, '') }); setAba('demandas'); };
+  const menuDaOp = (o: Opl, detalhe = false) => (
+    <MenuAcoes rotulo="Mais ações da OP" pequeno={!detalhe} itens={[
+      { rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) },
+      { rotulo: 'Motivo da espera', icone: mdiClockOutline, titulo: 'Por que a OP está parada no PCP (aparece na fila e no histórico)',
+        onClick: () => abrirMotivo([o], `OP ${o.opl}`), oculto: !podeMarcarMotivo(o) },
+      { rotulo: 'Nova demanda para esta OP', icone: mdiPlus, onClick: () => novaDemandaPara(o) },
+      { rotulo: 'Solicitar desenvolvimento à Engenharia', icone: mdiCogOutline, titulo: 'Item que nunca foi adaptado e precisa de projeto: pede à Engenharia, com esta OP anexada',
+        onClick: () => setModalDesenv({ ops: [o] }) },
+      { rotulo: 'Liberação parcial p/ Serralheria', icone: mdiWrenchOutline, titulo: 'Antecipar a parte metálica/estrutural sem esperar o resto',
+        onClick: () => setModalSerralheria(o), oculto: o.status_geral !== 'Em Espera PCP' || !!o.serralheria_status },
+      { rotulo: 'Puxar de volta para o PCP', icone: mdiTrayArrowUp, titulo: 'Enquanto o kit não começou, a OP volta para rever a BOM; se já começou, vira um pedido a quem está separando',
+        onClick: () => puxarUmaVez([o]), oculto: !podePuxarDeVolta(o, nasceuNoTelecom(o)) },
+      { rotulo: o.status_geral === 'Em Espera PCP' ? 'Devolver ao Comercial' : `Devolver ao ${nomeDeQuemSepara(o)}`, icone: mdiArrowULeftTop, perigo: true, onClick: () => { setModalDevolver(o); setObsDevolver(''); } },
+    ]} />
+  );
+  const contarLote = (irmaos: Opl[]) => {
+    const espera = irmaos.filter(o => o.status_geral === 'Em Espera PCP').length, almox = irmaos.filter(o => o.status_geral === 'Aguardando Almox').length;
+    const producao = irmaos.filter(o => podeLiberar(o)).length, embalagem = irmaos.filter(o => prontoParaEmbalagem(o)).length;
+    return { total: irmaos.length, espera, almox, producao, embalagem, outras: irmaos.length - espera - almox - producao - embalagem, devolvidas: irmaos.filter(o => devolucoes.has(String(o.id))).length };
+  };
+  const selosDoLote = (irmaos: Opl[]) => (
+    <>
+      <Selo familia="marca" ponto={false}>LOTE — {irmaos.length} unidades</Selo>
+      {lotePedidoIgual(irmaos)
+        ? <Selo familia="ok" ponto={false} title="Todas as unidades têm os mesmos itens vendidos: dá para tratar o lote como uma coisa só">carros iguais</Selo>
+        : <Selo familia="atencao" ponto={false} title="As unidades NÃO têm todas os mesmos itens vendidos — confira unidade por unidade">itens diferentes</Selo>}
+      <SeloFluxosDoLote unidades={irmaos} />
+    </>
+  );
+  const situacaoDoLote = (irmaos: Opl[]) => {
+    const n = contarLote(irmaos);
+    return (
+      <>
+        <div className="acn-selos">
+          {n.espera > 0 && <Selo familia="atencao" ponto={false}>{n.espera} aguard. BOM/kiting</Selo>}
+          {n.almox > 0 && <Selo familia="info" ponto={false}>{n.almox} no Almox</Selo>}
+          {n.producao > 0 && <Selo familia="ok" ponto={false}>{n.producao} prontas p/ Produção</Selo>}
+          {n.embalagem > 0 && <Selo familia="ok" ponto={false}>{n.embalagem} prontas p/ Embalagem</Selo>}
+          {n.outras > 0 && <Selo familia="erro" ponto={false}>{n.outras} devolvida/retrabalho</Selo>}
+          {n.devolvidas > 0 && <Selo familia="erro" ponto={false} title="Unidades que já voltaram ao PCP alguma vez: abra o lote para ver o motivo de cada uma">{n.devolvidas} já devolvida(s)</Selo>}
+          {irmaos.filter(o => o.pcp_motivo_espera).length > 0 && <Selo familia="atencao" ponto={false} title="Abra o lote para ver o motivo de cada uma">{irmaos.filter(o => o.pcp_motivo_espera).length} com motivo de espera</Selo>}
+        </div>
+        <SeloDaEstruturaDoLote sinais={irmaos.map(o => sinais.get(String(o.id)))} />
+        {unidadesSemPedido(irmaos, comTerceiro.ids) > 0 && <div className="acn-pcp-estrutura" data-teste="terceiro-lote"><span className="acn-txt-atencao" title={TITULO_DO_SELO}>{fraseDoLote(unidadesSemPedido(irmaos, comTerceiro.ids))} (abra o lote)</span></div>}
+      </>
+    );
+  };
+  /** Os botões do lote. Na Tabela os textos são curtos (16/11/2026, pedido do usuário: ganhar espaço); no detalhe vão por extenso. */
+  const acoesDoLote = (grupo: GrupoDeLote, detalhe = false) => {
+    const { base, irmaos } = grupo;
+    const n = contarLote(irmaos);
+    const daTriagem = irmaos.filter(x => x.status_geral === 'Em Espera PCP');
+    const tudoComBom = daTriagem.every(x => x.status_bom === 'BOM Liberado');
+    const configurar = n.espera > 0 && (
+      <Botao key="configurar" variante={detalhe && !tudoComBom ? 'primario' : 'secundario'} pequeno={!detalhe} icone={mdiClipboardTextOutline} disabled={processandoLote}
+        title="Em lote: estrutura do veículo, perguntas do carro e BOM das unidades que ainda estão na triagem" onClick={() => configurarOps(daTriagem, base)}>
+        {tudoComBom ? (detalhe ? 'Rever BOM' : 'Rever') : 'Configurar'} ({n.espera})
+      </Botao>
+    );
+    const kiting = n.espera > 0 && (
+      <Botao key="kiting" variante={detalhe && !tudoComBom ? 'secundario' : 'primario'} pequeno={!detalhe} icone={mdiPackageVariantClosed} disabled={processandoLote}
+        title="Libera o kiting de todas as unidades que ainda estão na triagem" onClick={() => abrirKiting(daTriagem, grupo)}>
+        {detalhe ? 'Liberar kiting' : 'Kiting'} ({n.espera})
+      </Botao>
+    );
+    return (
+      <>
+        {detalhe && tudoComBom ? [kiting, configurar] : [configurar, kiting]}
+        {n.producao > 0 && (
+          <Botao variante="primario" pequeno={!detalhe} icone={mdiFactory} disabled={processandoLote} title="Libera a produção de todas as unidades do lote que estão prontas" onClick={() => umaVez('lote-producao-' + base, liberarProducaoLote)(grupo)}>
+            {detalhe ? 'Liberar produção' : 'Produção'} ({n.producao})
+          </Botao>
+        )}
+        {n.embalagem > 0 && (
+          <Botao variante="primario" pequeno={!detalhe} icone={mdiPackageVariantClosed} disabled={processandoLote} title="Libera a embalagem de todas as unidades do lote que estão prontas" onClick={() => umaVez('lote-embalagem-' + base, liberarEmbalagemLote)(grupo)}>
+            {detalhe ? 'Liberar embalagem' : 'Embalagem'} ({n.embalagem})
+          </Botao>
+        )}
+      </>
+    );
+  };
+  const menuDoLote = ({ base, irmaos }: GrupoDeLote, detalhe = false) => {
+    const qtdEspera = contarLote(irmaos).espera;
+    return (
+      <MenuAcoes rotulo="Mais ações do lote" pequeno={!detalhe} itens={[
+        { rotulo: `Devolver ao Comercial (${qtdEspera})`, icone: mdiArrowULeftTop, perigo: true, titulo: 'As unidades que estão na triagem voltam ao Comercial com um motivo só',
+          onClick: () => setDevolverLote({ base, ops: irmaos.filter(x => x.status_geral === 'Em Espera PCP') }), oculto: !qtdEspera },
+        { rotulo: 'Motivo da espera', icone: mdiClockOutline, titulo: 'Por que as unidades que estão com o PCP estão paradas',
+          onClick: () => abrirMotivo(irmaos.filter(podeMarcarMotivo), `lote ${base}`), oculto: !irmaos.some(podeMarcarMotivo) },
+        { rotulo: 'Puxar de volta para o PCP', icone: mdiTrayArrowUp, titulo: 'As unidades que estão no Almoxarifado voltam para rever a BOM (as que já começaram viram um pedido)',
+          onClick: () => puxarUmaVez(irmaos.filter(x => podePuxarDeVolta(x, nasceuNoTelecom(x)))), oculto: !irmaos.some(x => podePuxarDeVolta(x, nasceuNoTelecom(x))) },
+        { rotulo: 'Resumo do lote', icone: mdiClipboardTextOutline, titulo: 'Resumo do lote como uma coisa só: etapas, valores e itens vendidos', onClick: () => setResumoLote({ base, irmaos }) },
+      ]} />
+    );
+  };
+  const acoesDaFalta = (o: Opl, detalhe = false) => foiAvisado(o) ? <Selo familia="atencao" ponto={false}>Almoxarifado avisado</Selo> : (
+    <Botao variante="primario" pequeno={!detalhe} title="Avisa o Almoxarifado, que confere e fecha o kit" onClick={() => sanarPendenciaPCPUmaVez(o)}>Pendência sanada</Botao>
+  );
+  const aguardandoPedido = (o: Opl) => { const ag = textoDoAguardando(doEstoque.aguardando.get(String(o.opl)) || []); return ag ? <div className="acn-pcp-aguardando" data-teste="aguardando-pc-pcp"><Selo familia={ag.atrasado ? 'erro' : 'info'} ponto={false} title={ag.title}>{ag.texto}</Selo></div> : null; };
+  const menuSoDetalhes = (o: Opl, detalhe = false) => <MenuAcoes rotulo="Mais ações da OP" pequeno={!detalhe} itens={[{ rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) }]} />;
+  const checklistDe = (o: Opl) => (
+    <ChecklistPendencias op={o} vinculos={(pendPorOp.get(String(o.id)) || []).map((p: Livre) => ({ ...p, grupo: 'demanda' }))}
+      modo="pcp" currentUser={currentUser} compacto onMudou={() => carregarPendenciasAbertas()} />
+  );
+  const botaoDaReposicao = (sol: Reposicao, detalhe = false) => (
+    <Botao variante="primario" pequeno={!detalhe} icone={liberandoSolic === sol.id ? undefined : mdiCheckCircleOutline}
+      onClick={() => umaVez('solicitacao-' + sol.id, liberarSolicitacaoAlmox)(sol)} disabled={liberandoSolic === sol.id}>
+      {liberandoSolic === sol.id ? '...' : 'Liberar'}
+    </Botao>
+  );
+  const seloDaSerralheria = (o: Opl) => (
+    <Selo familia={o.serralheria_status==='Concluido' ? 'ok' : 'marca'} ponto={false}>
+      {o.serralheria_status==='Concluido'
+        ? <><Icone path={mdiCheckCircleOutline} size={13} /> Concluída</>
+        : <><Icone path={mdiWrenchOutline} size={13} /> Em Serralheria</>}
+    </Selo>
+  );
+  const acoesDaSerralheria = (o: Opl, detalhe = false) => o.serralheria_status==='Concluido' ? (
+    <Botao variante="primario" pequeno={!detalhe} icone={sanandoSerralheria===o.id ? undefined : mdiCheckCircleOutline} disabled={sanandoSerralheria===o.id}
+      onClick={()=>umaVez('serralheria-' + o.id, sanarPendenciaSerralheria)(o)}>
+      {sanandoSerralheria===o.id ? '...' : 'Sanar pendência'}
+    </Botao>
+  ) : <span className="acn-ajuda">Aguardando Serralheria terminar</span>;
+  const acoesDoEnvio = (o: Opl, detalhe = false) => (
+    <>
+      {prontoParaEmbalagem(o) && (
+        <Botao variante="primario" pequeno={!detalhe} icone={mdiPackageVariantClosed}
+          title="Kit conferido: segue para o Almoxarifado pesar, medir, embalar e abrir a cotação de frete"
+          onClick={()=>liberarEmbalagemUmaVez(o)}>
+          Liberar embalagem
+        </Botao>
+      )}
+      {o.status_geral === 'Aguardando Almox' && (
+        <span className="acn-ajuda">{nomeDeQuemSepara(o)} {nomeDeQuemSepara(o).includes(' e ') ? 'separam' : 'separa'} e embala{nomeDeQuemSepara(o).includes(' e ') ? 'm' : ''}</span>
+      )}
+    </>
+  );
+  const menuDoEnvio = (o: Opl, detalhe = false) => <MenuAcoes rotulo="Mais ações da OP" pequeno={!detalhe} itens={[{ rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) }, { rotulo: 'Nova demanda para esta OP', icone: mdiPlus, onClick: () => novaDemandaPara(o) }]} />;
+
+  // Agrupa as OPs desmembradas (mesmo número base) num item "lote" — mesmo padrão da EngenhariaTab.tsx. 15/12/2026 (Onda 1.1): vencidas primeiro, depois por prazo (ou "mais antigas no PCP");
+  // no lote vale a unidade mais apertada; a pausada vai para o fim.
+  const itensDaTriagem = (() => {
+    const jaForam = new Set<string>();
+    const itens: ({ tipo: 'lote'; base: string; irmaos: Opl[] } | { tipo: 'op'; o: Opl })[] = [];
+    for (const o of listaTriagem) {
+      const base = baseOplDe(o.opl);
+      const irmaos = naTriagem.filter(x => baseOplDe(x.opl) === base);
+      if (irmaos.length <= 1) { itens.push({ tipo: 'op', o }); continue; }
+      if (jaForam.has(base)) continue;
+      jaForam.add(base);
+      itens.push({ tipo: 'lote', base, irmaos: [...irmaos].sort((a, b) => sufixoNum(a.opl) - sufixoNum(b.opl)) });
+    }
+    return ordenarTriagem(itens, (i) => (i.tipo === 'lote' ? i.irmaos : [i.o]), ordemTriagem);
+  })();
+  const naLista: ItemDoPcp[] = vendoComercial ? comercialNaBusca.map(o => ({ tipo: 'comercial', o }))
+    : vendoAcompanhando ? [...agruparAcompanhadas(liberadasNaBusca, hoje).map((g): ItemDoPcp => ({ tipo: 'acompanhada', g })), ...diretasNaBusca.map((o): ItemDoPcp => ({ tipo: 'direta', o }))]
+    : itensDaTriagem.flatMap((i): ItemDoPcp[] => i.tipo === 'op' ? [i] : [i, ...(lotesExpandidos[i.base] ? i.irmaos.map((o): ItemDoPcp => ({ tipo: 'op', o, doLote: i.base })) : [])]);
+  const semItens = `Nenhuma OP neste filtro${busca.trim() ? ' com essa busca' : ''}.`;
+  const escolher = (a: string) => (id: string | null) => setEscolhidos(e => ({ ...e, [a]: id }));
+  const resumoDaOp = (o: Opl) => {
+    const s = sinaisDaOp(o);
+    return resumoNaLista({ pausada: s.pausada, voltou: oQueVoltou(o, devolucoes.get(String(o.id)))[0]?.rotulo ?? null, motivo: textoDoMotivoDoPcp(o.pcp_motivo_espera, o.pcp_motivo_obs) || null,
+      bomLiberada: s.bomLiberada, statusGeral: s.statusGeral, etapa: statusComQuemSepara(o.status_geral, o), podeProducao: s.podeProducao, podeEmbalar: prontoParaEmbalagem(o) });
+  };
+  /** O que está em vermelho ou âmbar na coluna Situação e não cabe na linha da lista: só o nome do aviso, com o texto inteiro no detalhe. */
+  const avisosDaLinha = (ops: Opl[]): { tom?: 'ruim' | 'atencao'; texto: string }[] => {
+    const daEstrutura = ops.flatMap(o => textosDoSinal(sinais.get(String(o.id))));
+    return [
+      ...(daEstrutura.length ? [{ tom: daEstrutura.some(t => t.grave) ? 'ruim' as const : 'atencao' as const, texto: 'estrutura do carro' }] : []),
+      ...(ops.some(o => o.status_geral === 'Em Espera PCP' && doEstoque.sinais.get(String(o.id))) ? [{ tom: 'ruim' as const, texto: 'estoque não cobre' }] : []),
+      ...(unidadesSemPedido(ops, comTerceiro.ids) > 0 ? [{ tom: 'atencao' as const, texto: 'terceiro sem pedido' }] : []),
+      ...(ops.some(ehOpDeGarantia) ? [{ tom: 'ruim' as const, texto: 'garantia' }] : []),
+      ...(ops.some(o => o.saida_conjunta_id) ? [{ texto: 'saída conjunta' }] : []),
+      ...(ops.some(o => oplsNaoLidas.has(String(o.id))) ? [{ texto: 'alterada desde que você viu' }] : []),
+    ];
+  };
+  const AvisosNaLinha = ({ ops }: { ops: Opl[] }) => {
+    const avisos = avisosDaLinha(ops);
+    return avisos.length ? <span className="acn-pcp-avisos">{avisos.map(a => <em key={a.texto} data-tom={a.tom}>{a.tom && <Icone path={mdiAlertCircleOutline} size={13} />} {a.texto}</em>)}</span> : null;
+  };
+  /** Durante a releitura que vem depois de uma ação, os botões do detalhe ficam desligados: a lista na tela ainda é a de antes dela. */
+  const aoReler = (botoes: React.ReactNode) => botoes ? <fieldset className="acn-pcp-trava" disabled={loading}>{botoes}</fieldset> : null;
+  const linhaDoItem = (i: ItemDoPcp) => {
+    switch (i.tipo) {
+      case 'op': return <ItemVn codigo={<span className={i.doLote ? 'acn-pcp-unidade' : undefined}>{i.o.opl}</span>} selo={<SeloDoPrazoVn prazo={i.o.data_prevista_entrega} hoje={hoje} />}
+        titulo={i.o.cliente_nome || '—'} sub={`${isEnvioDireto(i.o) ? 'Envio direto' : i.o.modelo || 'sem modelo'} · ${resumoDaOp(i.o)}`} extra={<AvisosNaLinha ops={[i.o]} />} />;
+      case 'lote': return <ItemVn codigo={i.base} selo={<SeloDoPrazoVn prazo={prazoMaisApertado(i.irmaos)} hoje={hoje} />}
+        titulo={new Set(i.irmaos.map(o => o.cliente_nome || '')).size > 1 ? 'vários clientes' : i.irmaos[0].cliente_nome || '—'} sub={resumoDoLoteNaLista(contarLote(i.irmaos))} extra={<AvisosNaLinha ops={i.irmaos} />} />;
+      case 'comercial': return <ItemVn codigo={i.o.opl} selo={<SeloDoPrazoVn prazo={i.o.data_prevista_entrega} hoje={hoje} />} titulo={i.o.cliente_nome || '—'} sub={i.o.obs_devolucao || 'sem motivo escrito'} />;
+      case 'acompanhada': return <ItemVn codigo={i.g.base} selo={<SeloDoPrazoVn prazo={i.g.prazo} hoje={hoje} />} titulo={i.g.clientes} sub={`${i.g.unidades.length > 1 ? `${i.g.unidades.length} unidades · ` : ''}${i.g.situacao}`} />;
+      case 'direta': return <ItemVn codigo={i.o.opl} selo={<SeloDoPrazoVn prazo={i.o.data_prevista_entrega} hoje={hoje} />} titulo={i.o.cliente_nome || '—'} sub={statusComQuemSepara(i.o.status_geral, i.o)} />;
+    }
+  };
+  const detalheDoItem = (i: ItemDoPcp) => {
+    switch (i.tipo) {
+      case 'comercial': return <DetalheNoComercial o={i.o} hoje={hoje} onAbrir={() => setModalVer(i.o)} />;
+      case 'acompanhada': return <DetalheAcompanhada g={i.g} hoje={hoje} currentUser={currentUser} onAbrir={setModalVer} />;
+      case 'direta': return <DetalheDireta o={i.o} onde={statusComQuemSepara(i.o.status_geral, i.o)} hoje={hoje} onAbrir={() => setModalVer(i.o)} />;
+      // o filtro pode esconder o item escolhido: vale a linha de AGORA da triagem, e a OP que já saiu dela fica sem botão
+      case 'lote': {
+        const irmaos = naTriagem.filter(o => baseOplDe(o.opl) === i.base).sort((a, b) => sufixoNum(a.opl) - sufixoNum(b.opl));
+        const grupo: GrupoDeLote = { base: i.base, irmaos: irmaos.length ? irmaos : i.irmaos };
+        return <DetalheDoLote base={i.base} irmaos={grupo.irmaos} hoje={hoje} prazo={prazoMaisApertado(grupo.irmaos)} horas={maiorTempoNoPcp(grupo.irmaos)} currentUser={currentUser}
+          selos={selosDoLote(grupo.irmaos)} situacao={situacaoDoLote(grupo.irmaos)} acoes={aoReler(irmaos.length > 0 && acoesDoLote(grupo, true))} menu={aoReler(irmaos.length > 0 && menuDoLote(grupo, true))}
+          etapaDe={resumoDaOp} onUnidade={o => { setLotesExpandidos(s => ({ ...s, [i.base]: true })); escolher('triagem')('op:' + o.id); }} />;
+      }
+      case 'op': {
+        const agora = naTriagem.find(x => String(x.id) === String(i.o.id));
+        const o = agora || i.o;
+        const base = baseOplDe(o.opl);
+        const emLote = naTriagem.filter(x => baseOplDe(x.opl) === base).length > 1;
+        return <DetalheDaOp o={o} hoje={hoje} horas={horasNoPcp(o)} semBom={nasceuNoTelecom(o) ? 'Rádio sem veículo: vai direto ao Telecom, sem lista de material.' : undefined} situacao={situacaoDaOp(o)} carro={<ConteudoDoVeiculo o={o} />}
+          acoes={aoReler(agora && acoesDaOp(o, true))} menu={aoReler(agora && menuDaOp(o, true))} onAbrir={() => setModalVer(o)} aoVoltarAoLote={emLote ? () => escolher('triagem')('lote:' + base) : undefined} />;
+      }
+    }
+  };
+  const mudarVisao = (v: string) => { lembrarVisao(v); setVer(v); };
+  const visao = (ids: readonly string[]) => <VisaoVn itens={VISOES_DO_PCP.filter(v => ids.includes(v.id)).map(v => ({ id: v.id, rotulo: v.rotulo }))} ativo={verAqui} onChange={mudarVisao} />;
+  const linhaDaTabela = (o: Opl) => (
+    <tr key={o.id} className={isEnvioDireto(o) ? 'acn-linha-envio' : oplsNaoLidas.has(String(o.id)) ? 'acn-linha-nova' : undefined}>
+      <td>
+        <LinkOpl opl={o} currentUser={currentUser} />
+        <div className="acn-pcp-cliente" data-teste="cliente">{o.cliente_nome || '—'}</div>
+        <PrazoETempoEstreito prazo={o.data_prevista_entrega} horas={horasNoPcp(o)} />
+      </td>
+      <td className="acn-eng-veic">
+        <ConteudoDoVeiculo o={o} />
+        <div className="acn-pcp-estreito acn-fraco" data-teste="tipo-estreito">{o.tipo_projeto} · {o.quantidade||1} un.</div>
+      </td>
+      <td className="acn-pcp-larga"><span className={(o.quantidade||1)>1 ? 'acn-txt-info' : 'acn-ajuda'}>{o.quantidade||1}</span></td>
+      <td className="acn-eng-tipo acn-pcp-larga">{o.tipo_projeto}</td>
+      <td className="acn-pcp-situacao" data-teste="situacao">{situacaoDaOp(o)}</td>
+      <CelulaDoPrazo prazo={o.data_prevista_entrega} />
+      <CelulaNoPcp horas={horasNoPcp(o)} />
+      <td className="acn-eng-celula-acoes"><div className="acn-acoes-linha quebra">{acoesDaOp(o)}{menuDaOp(o)}</div></td>
+    </tr>
+  );
+  /** Nas outras abas a barra traz o que pede ação e a troca de visão. */
+  const barraDaAba = (qual: string, resumo: React.ReactNode) => (
+    <div className="acn-pcp-topo" data-aberta={verAqui === 'lista' && escolhidos[qual] ? '' : undefined}><BarraVn direita={visao(['lista', 'tabela'])}>{resumo}</BarraVn></div>
+  );
+
   return (
-    <div>
-      {desenv.erro && (
-        <div><Faixa tom="erro">Não foi possível ler os pedidos de desenvolvimento ({desenv.erro}). Sem a linha de itens e previsão isso não quer dizer que não haja pedido.</Faixa></div>
-      )}
-      {doEstoque.erro && (
-        <div><Faixa tom="erro">Não foi possível conferir o estoque e as compras das OPs ({doEstoque.erro}). Sem o aviso nas linhas isso não quer dizer que o estoque cubra ou que não haja pedido.</Faixa></div>
-      )}
-      {comTerceiro.erro && (
-        <div data-teste="erro-terceiro"><Faixa tom="erro">Não foi possível conferir se os serviços de terceiro foram pedidos ({comTerceiro.erro}). Sem o selo "{TEXTO_DO_SELO}" nas linhas isso não quer dizer que o serviço já tenha sido pedido.</Faixa></div>
-      )}
-      {erroSinais && (
-        <div className="acn-pcp-espaco" data-teste="erro-estrutura">
-          <Faixa tom="erro">Não foi possível conferir a estrutura do carro ({erroSinais}). Sem o aviso nas linhas isso não quer dizer que esteja tudo certo: confira ao configurar.</Faixa>
-        </div>
-      )}
-      {erroLeitura && (
-        <div className="acn-pcp-espaco">
-          <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAll()}>Tentar de novo</Botao>}>
-            Não foi possível ler tudo do PCP ({erroLeitura}). Isso não quer dizer que não haja OP em triagem, material em falta ou solicitação; os blocos abaixo mostram a última leitura que deu certo.
-          </Faixa>
-        </div>
-      )}
-      {avisosFixos.map(a => (
-        <div key={a.id} className="acn-pcp-espaco" data-teste="aviso-fixo">
-          <Faixa tom={a.tom} acao={<Botao pequeno onClick={() => setAvisosFixos(l => l.filter(x => x.id !== a.id))}>Entendi</Botao>}>
-            {a.texto.split('\n').map((linha, i) => <div key={i}>{linha || '\u00A0'}</div>)}
-          </Faixa>
-        </div>
-      ))}
-      <Abas className="acn-set-abas" ativa={aba} onChange={setAba} itens={[
+    <>
+    <TelaVn className="acn-pcp" rola={aba === 'demandas' || verAqui !== 'lista'}
+      abas={<AbasVn ativa={aba} onChange={setAba} itens={[
         { id: 'triagem', rotulo: 'Triagem', icone: mdiClipboardTextOutline, classe: 'acn-aba-alerta', contagem: loading ? null : numeroDaAba(nTriagemAgir, !!erroLeitura),
           titulo: `${naTriagem.length} OP(s) na triagem; ${nTriagemAgir} pedem ação sua` },
         { id: 'pendencias', rotulo: 'Falta e pendências', icone: mdiAlertCircleOutline, classe: 'acn-aba-alerta', contagem: loading ? null : numeroDaAba(nFaltaAvisar + nPendenciasLiberar, !!erroLeitura),
@@ -959,506 +1275,373 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
         { id: 'envio', rotulo: 'Envio direto', icone: mdiTrayArrowUp, classe: 'acn-aba-alerta', contagem: loading ? null : numeroDaAba(nEnvioEmbalar, !!erroLeitura),
           titulo: `${nEnvioEmbalar} OP(s) de envio prontas para embalar (${enviosDiretos.length} no total)` },
         { id: 'demandas', rotulo: 'Demandas', icone: mdiInboxArrowDownOutline, contagem: nDemandas || null },
-      ]} />
-
-      <div hidden={aba !== 'triagem'}>
-      {/* TRIAGEM OPLs — PRIMEIRA COISA DA TELA (28/09/2026)
-          É o trabalho do PCP: a fila de OPs esperando decisão. Ficava em sexto
-          lugar, depois de quatro blocos de alerta que só aparecem quando há
-          problema — em dia cheio de pendência era preciso rolar a tela para
-          chegar no que se faz o dia inteiro. Os alertas seguem logo abaixo. */}
-      <div className="sec-card" id="pcp-bloco-triagem">
-        <div className="sec-hdr"><span>Triagem de OPs — PCP ({vendoComercial ? comercialNaBusca.length : vendoAcompanhando ? (nAcompanhando ?? '…') : listaTriagem.length})
-          {!loading && naTriagem.length > 0 && <PilulaAcao acao={nTriagemAgir} textoAcao="pedem ação" textoAcomp="nada a liberar agora" />}</span></div>
-        <BuscaOplInput busca={busca} setBusca={setBusca} placeholder="Buscar por OP, chassi, cliente, projeto ou carro (nome ou modelo)..." />
-        {!loading && (opls.length > 0 || noComercial.linhas.length > 0 || !!noComercial.erro || vendoComercial || vendoAcompanhando || !!nLiberadas) && (
-          <div className="acn-filtros" data-filtros-triagem>
-            <Chips rotulo="Filtrar a triagem" ativo={filtroTriagem} onChange={setFiltroTriagem}
-              itens={FILTROS_DO_PCP.map(f => ({ id: f.id, rotulo: f.rotulo, titulo: f.titulo || undefined, contagem: f.id === 'todas' ? baseTriagem.length : f.id === 'acompanhando' ? nAcompanhando : nTriagem(f.id) }))} />
-            {!vendoComercial && !vendoAcompanhando && <Chips rotulo="Ordem da triagem" ativo={ordemTriagem} onChange={setOrdemTriagem} itens={ORDENS_DO_PCP.map(o => ({ id: o.id, rotulo: o.rotulo }))} />}
+      ]} />}
+      barra={temFaixa && <div className="acn-pcp-faixas">
+        {desenv.erro && (
+          <Faixa tom="erro">Não foi possível ler os pedidos de desenvolvimento ({desenv.erro}). Sem a linha de itens e previsão isso não quer dizer que não haja pedido.</Faixa>
+        )}
+        {doEstoque.erro && (
+          <Faixa tom="erro">Não foi possível conferir o estoque e as compras das OPs ({doEstoque.erro}). Sem o aviso nas linhas isso não quer dizer que o estoque cubra ou que não haja pedido.</Faixa>
+        )}
+        {comTerceiro.erro && (
+          <div data-teste="erro-terceiro"><Faixa tom="erro">Não foi possível conferir se os serviços de terceiro foram pedidos ({comTerceiro.erro}). Sem o selo "{TEXTO_DO_SELO}" nas linhas isso não quer dizer que o serviço já tenha sido pedido.</Faixa></div>
+        )}
+        {erroSinais && (
+          <div data-teste="erro-estrutura">
+            <Faixa tom="erro">Não foi possível conferir a estrutura do carro ({erroSinais}). Sem o aviso nas linhas isso não quer dizer que esteja tudo certo: confira ao configurar.</Faixa>
           </div>
         )}
-        {opsNovas.length > 0 && (
-          <div className="acn-pcp-espaco" data-teste="ops-novas">
-            <Faixa tom="info" acao={<Botao pequeno onClick={() => fetchAll(true)}>Atualizar a lista</Botao>}>
-              {opsNovas.length === 1 ? '1 OP nova na triagem' : `${opsNovas.length} OPs novas na triagem`} ({opsNovas.map(o => o.opl).slice(0, 4).join(', ')}{opsNovas.length > 4 ? '…' : ''}).
+        {erroLeitura && (
+          <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAll()}>Tentar de novo</Botao>}>
+            Não foi possível ler tudo do PCP ({erroLeitura}). Isso não quer dizer que não haja OP em triagem, material em falta ou solicitação; os blocos abaixo mostram a última leitura que deu certo.
+          </Faixa>
+        )}
+        {avisosFixos.map(a => (
+          <div key={a.id} data-teste="aviso-fixo">
+            <Faixa tom={a.tom} acao={<Botao pequeno onClick={() => setAvisosFixos(l => l.filter(x => x.id !== a.id))}>Entendi</Botao>}>
+              {a.texto.split('\n').map((linha, i) => <div key={i}>{linha || '\u00A0'}</div>)}
             </Faixa>
           </div>
-        )}
-        <div className="sec-body acn-rolagem acn-pcp-aperta">
-          {loading ? <div className="acn-empty">Carregando...</div> : vendoAcompanhando ? (
-            <TabelaAcompanhando liberadas={liberadasNaBusca} erro={acompanhadas.erro} lendo={acompanhadas.lendo} diretas={diretasNaBusca} hoje={hoje} currentUser={currentUser} />
-          ) : vendoComercial ? (
-            <TabelaAguardandoComercial linhas={comercialNaBusca} erro={noComercial.erro} currentUser={currentUser} />
-          ) : naTriagem.length === 0 ? (
-            <div className="acn-empty">Nenhuma OP em triagem PCP.</div>
-          ) : (
-            <table className="acn-tabela acn-densa">
-              <thead><tr>
-                <th>OP / Cliente</th><th>Veículo</th><th className="acn-pcp-larga">Qtd</th><th className="acn-pcp-larga">Tipo Projeto</th><th>Situação</th><th className="acn-pcp-larga">Prazo</th><th className="acn-pcp-larga">No PCP</th><th>Ações</th>
-              </tr></thead>
-              <tbody>
-                {(() => {
-                  // Agrupa OPs desmembradas (mesmo numero base) numa unica
-                  // linha "LOTE" colapsavel — mesmo padrao de EngenhariaTab.tsx.
-                  const listaFiltrada = listaTriagem;
-                  const basesJaRenderizadas = new Set();
-                  const itens = [];
-                  for (const o of listaFiltrada) {
-                    const base = baseOplDe(o.opl);
-                    const irmaos = naTriagem.filter(x => baseOplDe(x.opl) === base);
-                    if (irmaos.length > 1) {
-                      if (basesJaRenderizadas.has(base)) continue;
-                      basesJaRenderizadas.add(base);
-                      itens.push({ tipo: 'lote', base, irmaos: [...irmaos].sort((a,b) => sufixoNum(a.opl) - sufixoNum(b.opl)) });
-                    } else {
-                      itens.push({ tipo: 'single', row: o });
-                    }
-                  }
-                  if (!itens.length) return (<tr><td colSpan={8} className="acn-centro acn-fraco">Nenhuma OP neste filtro{busca.trim() ? ' com essa busca' : ''}.</td></tr>);
-                  // 15/12/2026 (Onda 1.1): vencidas primeiro, depois por prazo (ou "mais antigas no PCP"); no lote vale a unidade mais apertada; a pausada vai para o fim
-                  const ordenados = ordenarTriagem(itens, (i) => (i.tipo === 'lote' ? i.irmaos! : [i.row!]), ordemTriagem);
+        ))}
+      </div>}>
 
-                  const renderLinhaOpl = (o: Opl) => (
-                    <tr key={o.id} className={isEnvioDireto(o) ? 'acn-linha-envio' : oplsNaoLidas.has(String(o.id)) ? 'acn-linha-nova' : undefined}>
-                      <td>
-                        <LinkOpl opl={o} currentUser={currentUser} />
-                        <div className="acn-pcp-cliente" data-teste="cliente">{o.cliente_nome || '—'}</div>
-                        <PrazoETempoEstreito prazo={o.data_prevista_entrega} horas={horasNoPcp(o)} />
-                      </td>
-                      <CelulaDoVeiculo o={o} />
-                      <td className="acn-pcp-larga"><span className={(o.quantidade||1)>1 ? 'acn-txt-info' : 'acn-ajuda'}>{o.quantidade||1}</span></td>
-                      <td className="acn-eng-tipo acn-pcp-larga">{o.tipo_projeto}</td>
-                      <td className="acn-pcp-situacao" data-teste="situacao">
-                        <div className="acn-selos">
-                          <Selo familia={FAMILIA_STATUS_PCP[o.status_geral] || 'neutro'} ponto={false}>{statusComQuemSepara(o.status_geral, o)}</Selo>
-                          {o.status_bom !== 'BOM Liberado' && (nasceuNoTelecom(o)
-                            ? <Selo familia="neutro" ponto={false} title="Rádio sem veículo: foi direto ao Telecom, sem BOM e sem passar pelo PCP">Sem BOM (Telecom)</Selo>
-                            : <Selo familia="atencao" ponto={false}>Aguard. BOM</Selo>)}
-                          {o.status_almox && <SeloKit o={o} />}
-                          {(() => {
-                            const r = resumoDoDesenvolvimento(desenv.pedidos, desenv.itens, String(o.id), hojeISO());
-                            if (r) return <span data-teste="desenv-pcp"><Selo familia={r.atrasado ? 'erro' : 'info'} ponto={false} title={r.title}>{r.texto}</Selo></span>;
-                            return pendenciasDe(o).some((p: Livre) => p.tipo === 'engenharia_desenvolvimento' && p.aberto)
-                              ? <Selo familia="info" ponto={false} title="Pedido de desenvolvimento aberto na Engenharia: a OP segue, o kit sai com pendência">Desenv. pedido</Selo> : null;
-                          })()}
-                        </div>
-                        {textoDoMotivoDoPcp(o.pcp_motivo_espera, o.pcp_motivo_obs) && (
-                          <div className="acn-pcp-motivo" data-teste="motivo"><Selo familia="atencao" ponto={false}>Espera: {textoDoMotivoDoPcp(o.pcp_motivo_espera, o.pcp_motivo_obs)}</Selo></div>
-                        )}
-                        {textoDaBom(o) && <div className="acn-pcp-bom acn-fraco" data-teste="bom-por">{textoDaBom(o)}</div>}
-                        <SeloDaEstrutura sinal={sinais.get(String(o.id))} />
-                        {semPedido(o, comTerceiro.ids) && <div data-teste="terceiro-sem-pedido"><Selo familia="atencao" ponto={false} title={TITULO_DO_SELO}>{TEXTO_DO_SELO}</Selo></div>}
-                        {o.status_geral === 'Em Espera PCP' && doEstoque.sinais.get(String(o.id)) && (() => { const r = resumoDoSinalDeEstoque(doEstoque.sinais.get(String(o.id))!, 'Em Espera PCP'); return <div data-teste="sinal-estoque-pcp"><Selo familia="erro" ponto={false} title={r.title}>{r.texto}</Selo></div>; })()}
-                        <QueVoltouNaLinha o={o} resumo={devolucoes.get(String(o.id))} />
-                      </td>
-                      <CelulaDoPrazo prazo={o.data_prevista_entrega} />
-                      <CelulaNoPcp horas={horasNoPcp(o)} />
-                      <td className="acn-eng-celula-acoes">
-                        <div className="acn-acoes-linha quebra">
-                          {o.status_geral === 'Em Espera PCP' && (
-                            <Botao variante={o.status_bom === 'BOM Liberado' ? 'secundario' : 'primario'} pequeno
-                              title="Estrutura do veículo, perguntas do carro e BOM desta OP"
-                              onClick={()=>setModalConfig({ ops: [o] })}>
-                              {o.status_bom === 'BOM Liberado' ? 'REVER BOM' : 'CONFIGURAR'}
-                            </Botao>
-                          )}
-                          {o.status_geral === 'Em Espera PCP' && (
-                            <Botao variante={o.status_bom === 'BOM Liberado' ? 'primario' : 'secundario'} pequeno
-                              title={o.status_bom === 'BOM Liberado' ? undefined : 'Configure a OP (BOM) antes de liberar o kiting'} onClick={()=>abrirKiting([o])}>
-                              LIBERAR KITING
-                            </Botao>
-                          )}
-                          {podeLiberar(o) && (
-                            <Botao variante={o.status_almox==='Kit OK' ? 'primario' : 'secundario'} pequeno
-                              onClick={()=>liberarProducaoUmaVez(o)}>
-                              {o.status_almox==='Kit OK' ? 'LIBERAR PRODUÇÃO' : 'LIBERAR C/ PENDÊNCIA'}
-                            </Botao>
-                          )}
-                          {prontoParaEmbalagem(o) && (
-                            <Botao variante="primario" pequeno icone={mdiPackageVariantClosed}
-                              title="OP de envio não passa por produção: vai para a embalagem no Almoxarifado"
-                              onClick={()=>liberarEmbalagemUmaVez(o)}>
-                              LIBERAR EMBALAGEM
-                            </Botao>
-                          )}
-                          {o.status_geral === 'Aguardando Almox' && !o.status_almox && (
-                            <Selo familia="neutro" ponto={false}>AGUARD. KITING</Selo>
-                          )}
-                          {o.status_almox === 'Falta de Material' && (
-                            <Selo familia="erro" ponto={false}><Icone path={mdiCancel} size={13} /> FALTA MATERIAL</Selo>
-                          )}
-                          <MenuAcoes rotulo="Mais ações da OP" itens={[
-                            { rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) },
-                            { rotulo: 'Motivo da espera', icone: mdiClockOutline, titulo: 'Por que a OP está parada no PCP (aparece na fila e no histórico)',
-                              onClick: () => abrirMotivo([o], `OP ${o.opl}`), oculto: !podeMarcarMotivo(o) },
-                            { rotulo: 'Nova demanda para esta OP', icone: mdiPlus, onClick: () => { setPendingVinculoOP({ tipo:'op', id:String(o.id), descricao:`${o.opl} — ${o.cliente_nome||o.modelo||''}`.replace(/ — $/, '') }); setAba('demandas'); } },
-                            { rotulo: 'Solicitar desenvolvimento à Engenharia', icone: mdiCogOutline, titulo: 'Item que nunca foi adaptado e precisa de projeto: pede à Engenharia, com esta OP anexada',
-                              onClick: () => setModalDesenv({ ops: [o] }) },
-                            { rotulo: 'Liberação parcial p/ Serralheria', icone: mdiWrenchOutline, titulo: 'Antecipar a parte metálica/estrutural sem esperar o resto',
-                              onClick: () => setModalSerralheria(o), oculto: o.status_geral !== 'Em Espera PCP' || !!o.serralheria_status },
-                            { rotulo: 'Puxar de volta para o PCP', icone: mdiTrayArrowUp, titulo: 'Enquanto o kit não começou, a OP volta para rever a BOM; se já começou, vira um pedido a quem está separando',
-                              onClick: () => puxarUmaVez([o]), oculto: !podePuxarDeVolta(o, nasceuNoTelecom(o)) },
-                            { rotulo: o.status_geral === 'Em Espera PCP' ? 'Devolver ao Comercial' : `Devolver ao ${nomeDeQuemSepara(o)}`, icone: mdiArrowULeftTop, perigo: true, onClick: () => { setModalDevolver(o); setObsDevolver(''); } },
-                          ]} />
-                        </div>
-                      </td>
-                    </tr>
-                  );
-
-                  return ordenados.map(item => {
-                    if (item.tipo === 'single') return renderLinhaOpl(item.row!);
-
-                    const { base, irmaos } = item as GrupoDeLote;
-                    const expandido = !!lotesExpandidos[base];
-                    const rep = irmaos[0];
-                    const qtdEspera = irmaos.filter(o => o.status_geral === 'Em Espera PCP').length;
-                    const qtdAguardAlmox = irmaos.filter(o => o.status_geral === 'Aguardando Almox').length;
-                    const qtdProntoProducao = irmaos.filter(o => podeLiberar(o)).length;
-                    const qtdProntoEmbalagem = irmaos.filter(o => prontoParaEmbalagem(o)).length;
-                    const qtdOutros = irmaos.length - qtdEspera - qtdAguardAlmox - qtdProntoProducao - qtdProntoEmbalagem;
-                    const qtdDevolvidas = irmaos.filter(o => devolucoes.has(String(o.id))).length;
-                    return (
-                      <React.Fragment key={base}>
-                        <tr className="acn-linha-marca">
-                          <td>
-                            <LinkLote base={base} currentUser={currentUser} />
-                            <div className="acn-eng-selo-linha">
-                              <Selo familia="marca" ponto={false}>
-                                LOTE — {irmaos.length} unidades
-                              </Selo>
-                              {lotePedidoIgual(irmaos)
-                                ? <Selo familia="ok" ponto={false} title="Todas as unidades têm os mesmos itens vendidos: dá para tratar o lote como uma coisa só">carros iguais</Selo>
-                                : <Selo familia="atencao" ponto={false} title="As unidades NÃO têm todas os mesmos itens vendidos — confira unidade por unidade">itens diferentes</Selo>}
-                              <SeloFluxosDoLote unidades={irmaos} />
-                            </div>
-                            <div className="acn-pcp-cliente" data-teste="cliente">{new Set(irmaos.map(o => o.cliente_nome || '')).size > 1 ? 'vários clientes' : rep.cliente_nome || '—'}</div>
-                            <PrazoETempoEstreito prazo={prazoMaisApertado(irmaos)} horas={maiorTempoNoPcp(irmaos)} />
-                          </td>
-                          <td>—<div className="acn-pcp-estreito acn-fraco">{rep.tipo_projeto} · {irmaos.length} un.</div></td>
-                          <td className="acn-pcp-larga"><span className="acn-txt-info">{irmaos.length}</span></td>
-                          <td className="acn-eng-tipo acn-pcp-larga">{rep.tipo_projeto}</td>
-                          <td className="acn-pcp-situacao" data-teste="situacao">
-                            <div className="acn-selos">
-                              {qtdEspera > 0 && <Selo familia="atencao" ponto={false}>{qtdEspera} aguard. BOM/kiting</Selo>}
-                              {qtdAguardAlmox > 0 && <Selo familia="info" ponto={false}>{qtdAguardAlmox} no Almox</Selo>}
-                              {qtdProntoProducao > 0 && <Selo familia="ok" ponto={false}>{qtdProntoProducao} prontas p/ Produção</Selo>}
-                              {qtdProntoEmbalagem > 0 && <Selo familia="ok" ponto={false}>{qtdProntoEmbalagem} prontas p/ Embalagem</Selo>}
-                              {qtdOutros > 0 && <Selo familia="erro" ponto={false}>{qtdOutros} devolvida/retrabalho</Selo>}
-                              {qtdDevolvidas > 0 && <Selo familia="erro" ponto={false} title="Unidades que já voltaram ao PCP alguma vez: abra o lote para ver o motivo de cada uma">{qtdDevolvidas} já devolvida(s)</Selo>}
-                              {irmaos.filter(o => o.pcp_motivo_espera).length > 0 && <Selo familia="atencao" ponto={false} title="Abra o lote para ver o motivo de cada uma">{irmaos.filter(o => o.pcp_motivo_espera).length} com motivo de espera</Selo>}
-                            </div>
-                            <SeloDaEstruturaDoLote sinais={irmaos.map(o => sinais.get(String(o.id)))} />
-                            {unidadesSemPedido(irmaos, comTerceiro.ids) > 0 && <div className="acn-pcp-estrutura" data-teste="terceiro-lote"><span className="acn-txt-atencao" title={TITULO_DO_SELO}>{fraseDoLote(unidadesSemPedido(irmaos, comTerceiro.ids))} (abra o lote)</span></div>}
-                            {/* 16/11/2026 (pedido do usuário): "Ver N unidades" sai da coluna das Ações, que fica só com os botões de decisão, e fica sob os selos, que tinham espaço de sobra */}
-                            <div className="acn-pcp-lote-ver">
-                              <Botao variante="discreto" pequeno icone={expandido ? mdiChevronUp : mdiChevronDown} onClick={()=>setLotesExpandidos(s=>({...s,[base]:!expandido}))}>
-                                {expandido ? 'Ocultar unidades' : `Ver ${irmaos.length} unidades`}
-                              </Botao>
-                            </div>
-                          </td>
-                          <CelulaDoPrazo prazo={prazoMaisApertado(irmaos)} />
-                          <CelulaNoPcp horas={maiorTempoNoPcp(irmaos)} />
-                          <td className="acn-eng-celula-acoes">
-                            <div className="acn-acoes-linha quebra">
-                              {qtdEspera > 0 && (
-                                <Botao variante="secundario" pequeno icone={mdiClipboardTextOutline} disabled={processandoLote}
-                                  title="Em lote: estrutura do veículo, perguntas do carro e BOM das unidades que ainda estão na triagem"
-                                  onClick={()=>setModalConfig({ ops: irmaos.filter(x => x.status_geral === 'Em Espera PCP'), base })}>
-                                  {/* 16/11/2026: igual à linha avulsa (REVER BOM × CONFIGURAR): com a BOM de todas as unidades na triagem já liberada, o botão é "rever"; textos curtos a pedido do usuário, para ganhar espaço (o "em lote" fica no balão) */}
-                                  {irmaos.filter(x => x.status_geral === 'Em Espera PCP').every(x => x.status_bom === 'BOM Liberado') ? 'REVER' : 'CONFIGURAR'} ({qtdEspera})
-                                </Botao>
-                              )}
-                              {qtdEspera > 0 && (
-                                <Botao variante="primario" pequeno icone={mdiPackageVariantClosed} disabled={processandoLote} title="Libera o kiting de todas as unidades que ainda estão na triagem" onClick={()=>abrirKiting(irmaos.filter(x => x.status_geral === 'Em Espera PCP'), item as GrupoDeLote)}>
-                                  KITING ({qtdEspera})
-                                </Botao>
-                              )}
-                              {qtdProntoProducao > 0 && (
-                                <Botao variante="primario" pequeno icone={mdiFactory} disabled={processandoLote} title="Libera a produção de todas as unidades do lote que estão prontas" onClick={()=>umaVez('lote-producao-' + (item as GrupoDeLote).base, liberarProducaoLote)(item as GrupoDeLote)}>
-                                  PRODUÇÃO ({qtdProntoProducao})
-                                </Botao>
-                              )}
-                              {qtdProntoEmbalagem > 0 && (
-                                <Botao variante="primario" pequeno icone={mdiPackageVariantClosed} disabled={processandoLote} title="Libera a embalagem de todas as unidades do lote que estão prontas" onClick={()=>umaVez('lote-embalagem-' + (item as GrupoDeLote).base, liberarEmbalagemLote)(item as GrupoDeLote)}>
-                                  EMBALAGEM ({qtdProntoEmbalagem})
-                                </Botao>
-                              )}
-                              <MenuAcoes rotulo="Mais ações do lote" itens={[
-                                { rotulo: `Devolver ao Comercial (${qtdEspera})`, icone: mdiArrowULeftTop, perigo: true, titulo: 'As unidades que estão na triagem voltam ao Comercial com um motivo só',
-                                  onClick: () => setDevolverLote({ base, ops: irmaos.filter(x => x.status_geral === 'Em Espera PCP') }), oculto: !qtdEspera },
-                                { rotulo: 'Motivo da espera', icone: mdiClockOutline, titulo: 'Por que as unidades que estão com o PCP estão paradas',
-                                  onClick: () => abrirMotivo(irmaos.filter(podeMarcarMotivo), `lote ${base}`), oculto: !irmaos.some(podeMarcarMotivo) },
-                                { rotulo: 'Puxar de volta para o PCP', icone: mdiTrayArrowUp, titulo: 'As unidades que estão no Almoxarifado voltam para rever a BOM (as que já começaram viram um pedido)',
-                                  onClick: () => puxarUmaVez(irmaos.filter(x => podePuxarDeVolta(x, nasceuNoTelecom(x)))), oculto: !irmaos.some(x => podePuxarDeVolta(x, nasceuNoTelecom(x))) },
-                                { rotulo: 'Resumo do lote', icone: mdiClipboardTextOutline, titulo: 'Resumo do lote como uma coisa só: etapas, valores e itens vendidos', onClick: () => setResumoLote({ base, irmaos }) },
-                              ]} />
-                            </div>
-                          </td>
-                        </tr>
-                        {expandido && irmaos.map(o => renderLinhaOpl(o))}
-                      </React.Fragment>
-                    );
-                  });
-                })()}
-              </tbody>
-            </table>
+      {/* TRIAGEM: o trabalho do PCP, a fila de OPs esperando decisão (28/09/2026: é a primeira coisa da tela) */}
+      <div className="acn-pcp-aba" hidden={aba !== 'triagem'} id="pcp-bloco-triagem">
+        <div className="acn-pcp-topo" data-aberta={verAqui === 'lista' && escolhidos.triagem ? '' : undefined}>
+          <BarraVn direita={visao(['lista', 'tabela', 'historico'])}>
+            {verAqui !== 'historico' && <BuscaVn valor={busca} onChange={setBusca} data-busca-fila="" dica="Buscar por OP, chassi, cliente, projeto ou carro" title="O carro se acha pelo nome ou pelo modelo" />}
+            {verAqui !== 'historico' && !loading && (opls.length > 0 || noComercial.linhas.length > 0 || !!noComercial.erro || vendoComercial || vendoAcompanhando || !!nLiberadas) && (
+              <div className="acn-filtros" data-filtros-triagem>
+                <Chips rotulo="Filtrar a triagem" ativo={filtroTriagem} onChange={setFiltroTriagem}
+                  itens={FILTROS_DO_PCP.map(f => ({ id: f.id, rotulo: f.rotulo, titulo: f.titulo || undefined, contagem: f.id === 'todas' ? baseTriagem.length : f.id === 'acompanhando' ? nAcompanhando : nTriagem(f.id) }))} />
+                {!vendoComercial && !vendoAcompanhando && <Chips rotulo="Ordem da triagem" className="acn-pcp-ordem" ativo={ordemTriagem} onChange={setOrdemTriagem} itens={ORDENS_DO_PCP.map(o => ({ id: o.id, rotulo: o.rotulo }))} />}
+              </div>
+            )}
+          </BarraVn>
+        </div>
+          {opsNovas.length > 0 && verAqui !== 'historico' && (
+            <div className="acn-pcp-novas" data-teste="ops-novas">
+              <Faixa tom="info" acao={<Botao pequeno onClick={() => fetchAll(true)}>Atualizar a lista</Botao>}>
+                {opsNovas.length === 1 ? '1 OP nova na triagem' : `${opsNovas.length} OPs novas na triagem`} ({opsNovas.map(o => o.opl).slice(0, 4).join(', ')}{opsNovas.length > 4 ? '…' : ''}).
+              </Faixa>
+            </div>
           )}
-        </div>
-      </div>
-
-      <OplMovimentadas setor="PCP" />
-      </div>
-
-      <div hidden={aba !== 'pendencias'}>
-      {!oplsFalta.length && !oplsPendencia.length && semNada(!loading && pendenciasLidas, 'Nenhum material em falta e nenhuma pendência de fabricação ou compra.')}
-      {/* ALERTA: MATERIAIS EM FALTA / COM PENDENCIA */}
-      {oplsFalta.length > 0 && (
-        <div className="sec-card" id="pcp-bloco-falta">
-          <div className="sec-hdr acn-eng-hdr-erro">
-            <span className="acn-alm-titulo">Alertas Almoxarifado — Materiais em Falta / Com Pendência ({oplsFalta.length})
-              <PilulaAcao acao={oplsFalta.filter(o => !foiAvisado(o)).length} textoAcao="para avisar" textoAcomp="com o Almoxarifado" /></span>
-          </div>
-          <div className="sec-body acn-rolagem acn-pcp-aperta">
-            <table className="acn-tabela acn-densa">
-              <thead><tr>
-                <th>OP</th><th>Veículo</th><th className="acn-pcp-larga">Tipo Projeto</th><th>Situação</th>
-                <th>O que falta</th><th className="acn-pcp-larga">Resp. Almox</th><th className="acn-pcp-larga">Apontada em</th><th>Ação</th>
-              </tr></thead>
-              <tbody>
-                {oplsFalta.map(o => (
-                  <tr key={o.id} className={o.status_almox==='Falta de Material' ? 'acn-linha-alerta' : 'acn-linha-envio'}>
-                    <td><strong className="acn-txt-erro">{o.opl}</strong></td>
-                    <td className="acn-eng-veic">
-                      <VeiculoOuEnvio o={o} />
-                      <div className="acn-pcp-estreito acn-fraco">{o.tipo_projeto}</div>
-                    </td>
-                    <td className="acn-eng-tipo acn-pcp-larga">{o.tipo_projeto}</td>
-                    <td>
-                      <Selo familia={o.status_almox==='Falta de Material' ? 'erro' : 'atencao'} ponto={false}>
-                        {o.status_almox}
-                      </Selo>
-                    </td>
-                    <td className="acn-texto-medio"><span className="acn-txt-erro">{o.obs_almox || '—'}</span>
-                      {(() => { const ag = textoDoAguardando(doEstoque.aguardando.get(String(o.opl)) || []); return ag ? <div className="acn-pcp-aguardando" data-teste="aguardando-pc-pcp"><Selo familia={ag.atrasado ? 'erro' : 'info'} ponto={false} title={ag.title}>{ag.texto}</Selo></div> : null; })()}
-                      <div className="acn-pcp-estreito acn-fraco">Apontada em {fmtDtHr(o.data_kiting)} · Almox: {o.responsavel_almox || '—'}</div>
-                    </td>
-                    <td className="acn-pcp-larga">{o.responsavel_almox || '—'}</td>
-                    <td className="acn-pcp-larga">{fmtDtHr(o.data_kiting)}</td>
-                    <td>
-                      <div className="acn-acoes-linha">
-                        {foiAvisado(o) ? <Selo familia="atencao" ponto={false}>Almoxarifado avisado</Selo> : (
-                          <Botao variante="primario" pequeno title="Avisa o Almoxarifado, que confere e fecha o kit"
-                            onClick={()=>sanarPendenciaPCPUmaVez(o)}>
-                            PENDÊNCIA SANADA
-                          </Botao>
-                        )}
-                        <MenuAcoes rotulo="Mais ações da OP" itens={[{ rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) }]} />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {/* PENDÊNCIAS DE FABRICAÇÃO/COMPRA — checklist até 100%
-          o ▾/▸ e o mostra/esconde do corpo são só do collapse global (clique em
-          qualquer .sec-hdr, ver DashboardTab.tsx) — um estado próprio aqui
-          brigava com ele e o painel nunca aparecia, mesmo com dado carregado
-          (achado em 23/09/2026: o botão "Liberar" nunca esteve acessível). */}
-      {oplsPendencia.length > 0 && (
-        <div className="sec-card" id="pcp-bloco-pendencias">
-          <div className="sec-hdr acn-alm-hdr-atencao">
-            <span className="acn-alm-titulo"><Icone path={mdiToolboxOutline} size={16} /> Pendências de fabricação/compra ({oplsPendencia.length})
-              <PilulaAcao acao={nPendenciasLiberar} textoAcao="OP(s) para você liberar" textoAcomp="só aguardando os setores" /></span>
-          </div>
-          <div className="sec-body">
-            <div className="acn-ajuda acn-alm-espaco">
-              Cada pendência fecha em três etapas: o setor conclui, o Almoxarifado confirma o recebimento
-              e o PCP libera para a produção. O pedido de desenvolvimento fecha em duas: a Engenharia entrega e o PCP libera.
-              A produção não conclui a OP enquanto faltar alguma.
+        {verAqui === 'lista' && (
+          <ListaDetalhe<ItemDoPcp> itens={jaLeu ? naLista : []} chave={idDoItem} escolhido={escolhidos.triagem ?? null} onEscolher={escolher('triagem')} rotulo="fila"
+            grupos={vendoAcompanhando ? [{ id: 'acompanhada', rotulo: 'Liberadas, falta começar' }, { id: 'direta', rotulo: 'Foram direto, sem passar pelo PCP' }] : undefined} grupoDe={i => i.tipo}
+            linha={linhaDoItem} detalhe={detalheDoItem}
+            ladoDaLinha={i => i.tipo === 'lote' && (
+              <Botao variante="discreto" pequeno icone={lotesExpandidos[i.base] ? mdiChevronUp : mdiChevronDown} title={lotesExpandidos[i.base] ? 'Ocultar unidades' : `Ver ${i.irmaos.length} unidades`}
+                aria-label={lotesExpandidos[i.base] ? `Ocultar as unidades do lote ${i.base}` : `Ver as ${i.irmaos.length} unidades do lote ${i.base}`} aria-expanded={!!lotesExpandidos[i.base]}
+                onClick={() => setLotesExpandidos(s => ({ ...s, [i.base]: !s[i.base] }))} />
+            )}
+            aviso={!jaLeu ? <div className="acn-empty">Carregando...</div>
+              : vendoComercial ? (noComercial.erro ? <Faixa tom="erro">Não foi possível ler o que está com o Comercial ({noComercial.erro}). Isso não quer dizer que nada esteja lá.</Faixa> : !naLista.length && <div className="acn-empty">Nenhuma OP devolvida pelo PCP está com o Comercial.</div>)
+              : vendoAcompanhando ? <AvisoDoAcompanhando erro={acompanhadas.erro} lendo={acompanhadas.lendo} vazio={!naLista.length} semLiberadas={!liberadasNaBusca.length} />
+              : naTriagem.length === 0 ? <div className="acn-empty">{erroLeitura ? 'Não foi possível ler tudo: veja o aviso no alto.' : 'Nenhuma OP em triagem PCP.'}</div>
+              : !naLista.length && <div className="acn-empty">{semItens}</div>}
+            semEscolha={!jaLeu ? ' ' : !naLista.length ? NADA_AO_LADO : naTriagem.length > 0 && !vendoComercial && !vendoAcompanhando ? (
+              <div className="acn-pcp-inicio">
+                <p>Escolha uma OP da fila para ver a situação dela e o próximo passo.</p>
+                <DadosVn dados={[{ rotulo: 'Na triagem', valor: naTriagem.length }, { rotulo: 'Pedem ação sua', valor: nTriagemAgir },
+                  { rotulo: 'Atrasadas', valor: nAtrasadas, tom: nAtrasadas ? 'ruim' : undefined }, { rotulo: 'O que voltou', valor: naTriagem.filter(o => sinaisDaOp(o).voltou).length }]} />
+              </div>
+            ) : undefined} />
+        )}
+        {verAqui === 'historico' && <OplMovimentadas setor="PCP" aberto />}
+        {verAqui === 'tabela' && (<>
+          <BlocoDoPcp {...bloco('triagem')} titulo={<>Triagem de OPs — PCP ({vendoComercial ? comercialNaBusca.length : vendoAcompanhando ? (nAcompanhando ?? '…') : listaTriagem.length})</>}
+            extra={!loading && naTriagem.length > 0 && <PilulaAcao acao={nTriagemAgir} textoAcao="pedem ação" textoAcomp="nada a liberar agora" />}>
+            <div className="acn-rolagem acn-pcp-aperta">
+              {loading ? <div className="acn-empty">Carregando...</div> : vendoAcompanhando ? (
+                <TabelaAcompanhando liberadas={liberadasNaBusca} erro={acompanhadas.erro} lendo={acompanhadas.lendo} diretas={diretasNaBusca} hoje={hoje} currentUser={currentUser} />
+              ) : vendoComercial ? (
+                <TabelaAguardandoComercial linhas={comercialNaBusca} erro={noComercial.erro} currentUser={currentUser} />
+              ) : naTriagem.length === 0 ? (
+                <div className="acn-empty">Nenhuma OP em triagem PCP.</div>
+              ) : (
+                <table className="acn-tabela acn-densa">
+                  <thead><tr>
+                    <th>OP / Cliente</th><th>Veículo</th><th className="acn-pcp-larga">Qtd</th><th className="acn-pcp-larga">Tipo Projeto</th><th>Situação</th><th className="acn-pcp-larga">Prazo</th><th className="acn-pcp-larga">No PCP</th><th>Ações</th>
+                  </tr></thead>
+                  <tbody>
+                    {!itensDaTriagem.length && <tr><td colSpan={8} className="acn-centro acn-fraco">{semItens}</td></tr>}
+                    {itensDaTriagem.map(item => {
+                      if (item.tipo === 'op') return linhaDaTabela(item.o);
+                      const { base, irmaos } = item;
+                      const expandido = !!lotesExpandidos[base];
+                      const rep = irmaos[0];
+                      return (
+                        <React.Fragment key={base}>
+                          <tr className="acn-linha-marca">
+                            <td>
+                              <LinkLote base={base} currentUser={currentUser} />
+                              <div className="acn-eng-selo-linha">{selosDoLote(irmaos)}</div>
+                              <div className="acn-pcp-cliente" data-teste="cliente">{new Set(irmaos.map(o => o.cliente_nome || '')).size > 1 ? 'vários clientes' : rep.cliente_nome || '—'}</div>
+                              <PrazoETempoEstreito prazo={prazoMaisApertado(irmaos)} horas={maiorTempoNoPcp(irmaos)} />
+                            </td>
+                            <td>—<div className="acn-pcp-estreito acn-fraco">{rep.tipo_projeto} · {irmaos.length} un.</div></td>
+                            <td className="acn-pcp-larga"><span className="acn-txt-info">{irmaos.length}</span></td>
+                            <td className="acn-eng-tipo acn-pcp-larga">{rep.tipo_projeto}</td>
+                            <td className="acn-pcp-situacao" data-teste="situacao">
+                              {situacaoDoLote(irmaos)}
+                              {/* 16/11/2026 (pedido do usuário): "Ver N unidades" fica sob os selos; a coluna das Ações só com os botões de decisão */}
+                              <div className="acn-pcp-lote-ver">
+                                <Botao variante="discreto" pequeno icone={expandido ? mdiChevronUp : mdiChevronDown} onClick={()=>setLotesExpandidos(s=>({...s,[base]:!expandido}))}>
+                                  {expandido ? 'Ocultar unidades' : `Ver ${irmaos.length} unidades`}
+                                </Botao>
+                              </div>
+                            </td>
+                            <CelulaDoPrazo prazo={prazoMaisApertado(irmaos)} />
+                            <CelulaNoPcp horas={maiorTempoNoPcp(irmaos)} />
+                            <td className="acn-eng-celula-acoes"><div className="acn-acoes-linha quebra">{acoesDoLote(item)}{menuDoLote(item)}</div></td>
+                          </tr>
+                          {expandido && irmaos.map(o => linhaDaTabela(o))}
+                        </React.Fragment>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              )}
             </div>
-            {/* as OPs em que o PCP pode liberar algo agora vêm primeiro */}
-            {[...oplsPendencia].sort((a, b) => Number(pcpLibera(b)) - Number(pcpLibera(a))).map(o => (
-              <div key={o.id} className="acn-alm-pend">
-                <div className="acn-alm-pend-titulo">
-                  <LinkOpl opl={o} currentUser={currentUser} />
-                  <span className="acn-ajuda">{o.cliente_nome || '—'} · {statusComQuemSepara(o.status_geral, o)}</span>
-                </div>
-                <ChecklistPendencias op={o} vinculos={(pendPorOp.get(String(o.id)) || []).map((p: Livre) => ({ ...p, grupo: 'demanda' }))}
-                  modo="pcp" currentUser={currentUser} compacto
-                  onMudou={() => carregarPendenciasAbertas()} />
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
-
+          </BlocoDoPcp>
+          <OplMovimentadas setor="PCP" />
+        </>)}
       </div>
 
-      <div hidden={aba !== 'reposicao'}>
-      {!solicitacoesAlmox.length && !oplsSerralheria.length && semNada(!loading, 'Nenhuma reposição esperando a sua liberação e nenhuma liberação parcial de Serralheria em andamento.')}
-      {/* LIBERAÇÃO DE REPOSIÇÃO DO ALMOXARIFADO — vira OFI (fabricação interna)
-          ou pedido de Compras, conforme o item, assim que liberado aqui.
-          Subiu para logo abaixo do "material em falta" na Etapa 9 (30/09/2026): os dois são sempre
-          trabalho do PCP, e ficavam depois dos blocos que só acompanham. */}
-      {solicitacoesAlmox.length > 0 && (
-        <div className="sec-card" id="pcp-bloco-reposicao">
-          <div className="sec-hdr acn-alm-hdr-atencao">
-            <span className="acn-alm-titulo"><Icone path={mdiPackageVariantClosed} size={16} /> Reposição de Estoque — Aguardando Liberação PCP ({solicitacoesAlmox.length})
-              <PilulaAcao acao={solicitacoesAlmox.length} textoAcao="para liberar" textoAcomp="" /></span>
-          </div>
-          <div className="sec-body acn-alm-solic-corpo">
-            {solicitacoesAlmox.map((sol) => (
-              <div key={sol.id} className="acn-alm-solic">
-                <div className="acn-alm-solic-texto">
-                  <strong>{sol.item_nome}</strong> — {sol.quantidade}
-                  {sol.motivo && <div className="acn-ajuda">{sol.motivo}</div>}
-                  {sol.vinculo_descricao && <div className="acn-sub-info"><Icone path={mdiLinkVariant} size={12} /> {sol.vinculo_descricao}</div>}
-                  <div className="acn-ajuda">Solicitado por {sol.criado_por_nome || '—'}</div>
+      <div className="acn-pcp-aba" hidden={aba !== 'pendencias'}>
+        {barraDaAba('pendencias', <><PilulaAcao acao={nFaltaAvisar} textoAcao="para avisar o Almoxarifado" textoAcomp="nenhuma falta para avisar" /><PilulaAcao acao={nPendenciasLiberar} textoAcao="OP(s) para você liberar" textoAcomp="nenhuma pendência para liberar" /></>)}
+        {verAqui === 'lista' ? (
+          <ListaDetalhe<{ tipo: 'falta' | 'fabricacao'; o: Opl }> chave={i => `${i.tipo}:${i.o.id}`} escolhido={escolhidos.pendencias ?? null} onEscolher={escolher('pendencias')} rotulo="lista"
+            itens={[...oplsFalta.map(o => ({ tipo: 'falta' as const, o })), ...pendenciasEmOrdem.map(o => ({ tipo: 'fabricacao' as const, o }))]}
+            grupos={[{ id: 'falta', rotulo: 'Material em falta ou kit com pendência', tom: 'ruim' }, { id: 'fabricacao', rotulo: 'Pendências de fabricação e compra', tom: 'atencao' }]} grupoDe={i => i.tipo}
+            aviso={!oplsFalta.length && !oplsPendencia.length && semNada(!loading && pendenciasLidas, 'Nenhum material em falta e nenhuma pendência de fabricação ou compra.')}
+            linha={({ tipo, o }) => tipo === 'falta'
+              ? <ItemVn codigo={o.opl} selo={foiAvisado(o) ? <SeloVn tom="neutro">Avisado</SeloVn> : <SeloVn tom={o.status_almox === 'Falta de Material' ? 'ruim' : 'atencao'}>{o.status_almox === 'Falta de Material' ? 'Falta material' : 'Com pendência'}</SeloVn>} titulo={o.cliente_nome || o.modelo || '—'} sub={o.obs_almox || 'sem observação'} />
+              : <ItemVn codigo={o.opl} selo={pcpLibera(o) ? <SeloVn tom="atencao">Para liberar</SeloVn> : <SeloVn>Aguardando os setores</SeloVn>} titulo={o.cliente_nome || '—'} sub={statusComQuemSepara(o.status_geral, o)} />}
+            detalhe={({ tipo, o }) => tipo === 'falta' ? (() => {
+              const agora = oplsFalta.find(x => x.id === o.id);
+              return (
+                <div data-teste="detalhe-falta">
+                  <TituloDaOp o={o} onAbrir={() => setModalVer(o)} sub={[o.cliente_nome, o.tipo_projeto].filter(Boolean).join(' · ')} selos={<SeloVn tom={o.status_almox === 'Falta de Material' ? 'ruim' : 'atencao'}>{o.status_almox}</SeloVn>} />
+                  <FaixaVn tom={o.status_almox === 'Falta de Material' ? 'ruim' : 'atencao'} titulo="O que falta">{o.obs_almox || '—'}</FaixaVn>
+                  {aguardandoPedido(o)}
+                  <DadosVn dados={[{ rotulo: 'Quem apontou', valor: o.responsavel_almox || '—' }, { rotulo: 'Apontada em', valor: fmtDtHr(o.data_kiting) }]} />
+                  <ParteVn titulo="Veículo"><div className="acn-pcp-caixa acn-pcp-veiculo"><VeiculoOuEnvio o={o} /></div></ParteVn>
+                  <AcoesVn fim={menuSoDetalhes(o, true)}>{aoReler(agora && acoesDaFalta(o, true))}</AcoesVn>
                 </div>
-                <Botao variante="primario" pequeno icone={liberandoSolic === sol.id ? undefined : mdiCheckCircleOutline}
-                  onClick={() => umaVez('solicitacao-' + sol.id, liberarSolicitacaoAlmox)(sol)} disabled={liberandoSolic === sol.id}>
-                  {liberandoSolic === sol.id ? '...' : 'Liberar'}
-                </Botao>
+              );
+            })() : (() => {
+              const agora = oplsPendencia.find(x => x.id === o.id);
+              return (
+                <div data-teste="detalhe-pendencia">
+                  <TituloDaOp o={o} onAbrir={() => setModalVer(o)} sub={`${o.cliente_nome || '—'} · ${statusComQuemSepara((agora || o).status_geral, agora || o)}`} />
+                  {agora ? <><p className="acn-ajuda">{AJUDA_DAS_PENDENCIAS}</p>{checklistDe(agora)}</> : <FaixaVn tom="bom" titulo="Nada mais pendente nesta OP.">As pendências de fabricação e compra foram fechadas.</FaixaVn>}
+                </div>
+              );
+            })()} />
+        ) : (<>
+          {!oplsFalta.length && !oplsPendencia.length && semNada(!loading && pendenciasLidas, 'Nenhum material em falta e nenhuma pendência de fabricação ou compra.')}
+          {oplsFalta.length > 0 && (
+            <BlocoDoPcp {...bloco('falta')} id="pcp-bloco-falta" tom="ruim" titulo={`Alertas do Almoxarifado: material em falta ou com pendência (${oplsFalta.length})`}
+              extra={<PilulaAcao acao={nFaltaAvisar} textoAcao="para avisar" textoAcomp="com o Almoxarifado" />}>
+              <div className="acn-rolagem acn-pcp-aperta">
+                <table className="acn-tabela acn-densa">
+                  <thead><tr>
+                    <th>OP</th><th>Veículo</th><th className="acn-pcp-larga">Tipo Projeto</th><th>Situação</th>
+                    <th>O que falta</th><th className="acn-pcp-larga">Resp. Almox</th><th className="acn-pcp-larga">Apontada em</th><th>Ação</th>
+                  </tr></thead>
+                  <tbody>
+                    {oplsFalta.map(o => (
+                      <tr key={o.id} className={o.status_almox==='Falta de Material' ? 'acn-linha-alerta' : 'acn-linha-envio'}>
+                        <td><strong className="acn-txt-erro">{o.opl}</strong></td>
+                        <td className="acn-eng-veic">
+                          <VeiculoOuEnvio o={o} />
+                          <div className="acn-pcp-estreito acn-fraco">{o.tipo_projeto}</div>
+                        </td>
+                        <td className="acn-eng-tipo acn-pcp-larga">{o.tipo_projeto}</td>
+                        <td>
+                          <Selo familia={o.status_almox==='Falta de Material' ? 'erro' : 'atencao'} ponto={false}>
+                            {o.status_almox}
+                          </Selo>
+                        </td>
+                        <td className="acn-texto-medio"><span className="acn-txt-erro">{o.obs_almox || '—'}</span>
+                          {aguardandoPedido(o)}
+                          <div className="acn-pcp-estreito acn-fraco">Apontada em {fmtDtHr(o.data_kiting)} · Almox: {o.responsavel_almox || '—'}</div>
+                        </td>
+                        <td className="acn-pcp-larga">{o.responsavel_almox || '—'}</td>
+                        <td className="acn-pcp-larga">{fmtDtHr(o.data_kiting)}</td>
+                        <td><div className="acn-acoes-linha">{acoesDaFalta(o)}{menuSoDetalhes(o)}</div></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
               </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* CONTROLE DE LIBERAÇÃO PARCIAL — SERRALHERIA (Engenharia antecipa a
-          parte metálica/estrutural sem esperar o resto do BOM; aparece aqui
-          mesmo antes de "Em Espera PCP", trilha independente do status_geral) */}
-      {oplsSerralheria.length > 0 && (
-        <div className="sec-card" id="pcp-bloco-serralheria">
-          <div className="sec-hdr acn-pcp-hdr-marca">
-            <span className="acn-alm-titulo"><Icone path={mdiWrenchOutline} size={16} /> Controle de Serralheria — Liberação Parcial ({oplsSerralheria.length})
-              <PilulaAcao acao={nSerralheriaSanar} textoAcao="para sanar" textoAcomp="só aguardando a Serralheria terminar" /></span>
-          </div>
-          <div className="sec-body acn-rolagem">
-              <table className="acn-tabela acn-densa">
-                <thead><tr>
-                  <th>OP</th><th>Veículo</th><th>Cliente</th><th>Status Geral</th><th>Serralheria</th><th>Ação</th>
-                </tr></thead>
-                <tbody>
-                  {/* as que pedem "sanar" primeiro (a ordem de chegada se mantém dentro de cada grupo) */}
-                  {[...oplsSerralheria].sort((a, b) => Number(serralheriaPedeSanar(b)) - Number(serralheriaPedeSanar(a))).map(o => (
-                    <tr key={o.id} className={o.serralheria_status==='Concluido' ? undefined : 'acn-linha-marca'}>
-                      <td><strong className="acn-alm-lote">{o.opl}</strong></td>
-                      <td className="acn-eng-veic">
-                        <VeiculoOuEnvio o={o} semPlaca />
-                      </td>
-                      <td>{o.cliente_nome || '—'}</td>
-                      <td><span className="acn-ajuda">{statusComQuemSepara(o.status_geral, o)}</span></td>
-                      <td>
-                        <Selo familia={o.serralheria_status==='Concluido' ? 'ok' : 'marca'} ponto={false}>
-                          {o.serralheria_status==='Concluido'
-                            ? <><Icone path={mdiCheckCircleOutline} size={13} /> Concluída</>
-                            : <><Icone path={mdiWrenchOutline} size={13} /> Em Serralheria</>}
-                        </Selo>
-                      </td>
-                      <td>
-                        <div className="acn-acoes-linha">
-                          {o.serralheria_status==='Concluido' ? (
-                            <Botao variante="primario" pequeno icone={sanandoSerralheria===o.id ? undefined : mdiCheckCircleOutline} disabled={sanandoSerralheria===o.id}
-                              onClick={()=>umaVez('serralheria-' + o.id, sanarPendenciaSerralheria)(o)}>
-                              {sanandoSerralheria===o.id ? '...' : 'SANAR PENDÊNCIA'}
-                            </Botao>
-                          ) : (
-                            <span className="acn-ajuda">Aguardando Serralheria terminar</span>
-                          )}
-                          <MenuAcoes rotulo="Mais ações da OP" itens={[{ rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) }]} />
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-          </div>
-        </div>
-      )}
-
+            </BlocoDoPcp>
+          )}
+          {oplsPendencia.length > 0 && (
+            <BlocoDoPcp {...bloco('pendencias')} id="pcp-bloco-pendencias" tom="atencao" titulo={`Pendências de fabricação e compra (${oplsPendencia.length})`}
+              extra={<PilulaAcao acao={nPendenciasLiberar} textoAcao="OP(s) para você liberar" textoAcomp="só aguardando os setores" />}>
+              <p className="acn-ajuda">{AJUDA_DAS_PENDENCIAS}</p>
+              {pendenciasEmOrdem.map(o => (
+                <div key={o.id} className="acn-alm-pend">
+                  <div className="acn-alm-pend-titulo">
+                    <LinkOpl opl={o} currentUser={currentUser} />
+                    <span className="acn-ajuda">{o.cliente_nome || '—'} · {statusComQuemSepara(o.status_geral, o)}</span>
+                  </div>
+                  {checklistDe(o)}
+                </div>
+              ))}
+            </BlocoDoPcp>
+          )}
+        </>)}
       </div>
 
-      <div hidden={aba !== 'envio'}>
-      {!enviosDiretos.length && semNada(!loading, 'Nenhuma OP de envio direto na triagem.')}
-      {/* ENVIO DIRETO ALERT */}
-      {opls.filter(isEnvioDireto).length > 0 && (
-        <div className="sec-card" id="pcp-bloco-envio">
-          <div className="sec-hdr acn-alm-hdr-atencao">
-            <span className="acn-alm-titulo"><Icone path={mdiTrayArrowUp} size={16} /> Itens de Envio Direto — Sem Linha de Produção ({opls.filter(isEnvioDireto).length})
-              <PilulaAcao acao={nEnvioEmbalar} textoAcao="pronta(s) para embalar" textoAcomp="só aguardando o Almoxarifado" /></span>
-            <Selo familia="atencao" ponto={false}>
-              Apenas separação Almox + Chicotes / Serralheria / Lab se necessário
-            </Selo>
-          </div>
-          <div className="sec-body acn-rolagem acn-pcp-aperta">
-            <table className="acn-tabela acn-densa">
-              <thead><tr>
-                <th className="acn-pcp-larga">Data</th><th>OP</th><th>Cliente</th><th className="acn-pcp-larga">Tipo</th><th>Kit Almox</th><th>Pendência</th><th className="acn-pcp-larga">Prev. Entrega</th><th>Ações</th>
-              </tr></thead>
-              <tbody>
-                {opls.filter(isEnvioDireto).map(o => (
-                  <tr key={o.id} className="acn-linha-envio">
-                    <td className="acn-pcp-larga">{fmtDt(o.data_entrada)}</td>
-                    <td>
-                      <strong>{o.opl}</strong>
-                      <div><Selo familia="atencao" ponto={false}>ENVIO DIRETO</Selo></div>
-                      <div className="acn-pcp-estreito acn-fraco">Entrada {fmtDt(o.data_entrada)}</div>
-                    </td>
-                    <td>{o.cliente_nome || '—'}<div className="acn-pcp-estreito acn-fraco">{o.tipo_projeto} · Entrega prevista {fmtDt(o.data_prevista_entrega)}</div></td>
-                    <td className="acn-eng-tipo acn-pcp-larga">{o.tipo_projeto}</td>
-                    <td><SeloKit o={o} /></td>
-                    <td className="acn-texto-medio"><span className={o.obs_almox ? 'acn-txt-erro' : undefined}>{o.obs_almox || '—'}</span></td>
-                    <td className="acn-pcp-larga">{fmtDt(o.data_prevista_entrega)}</td>
-                    <td>
-                      <div className="acn-acoes-linha quebra">
-                        {prontoParaEmbalagem(o) && (
-                          <Botao variante="primario" pequeno icone={mdiPackageVariantClosed}
-                            title="Kit conferido: segue para o Almoxarifado pesar, medir, embalar e abrir a cotação de frete"
-                            onClick={()=>liberarEmbalagemUmaVez(o)}>
-                            LIBERAR EMBALAGEM
-                          </Botao>
-                        )}
-                        {o.status_geral === 'Aguardando Almox' && (
-                          <span className="acn-ajuda">{nomeDeQuemSepara(o)} {nomeDeQuemSepara(o).includes(' e ') ? 'separam' : 'separa'} e embala{nomeDeQuemSepara(o).includes(' e ') ? 'm' : ''}</span>
-                        )}
-                        <MenuAcoes rotulo="Mais ações da OP" itens={[{ rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) }, { rotulo: 'Nova demanda para esta OP', icone: mdiPlus, onClick: () => { setPendingVinculoOP({ tipo:'op', id:String(o.id), descricao:`${o.opl} — ${o.cliente_nome||o.modelo||''}`.replace(/ — $/, '') }); setAba('demandas'); } }]} />
-                      </div>
-                    </td>
-                  </tr>
+      <div className="acn-pcp-aba" hidden={aba !== 'reposicao'}>
+        {barraDaAba('reposicao', <><PilulaAcao acao={solicitacoesAlmox.length} textoAcao="reposição(ões) para liberar" textoAcomp="nenhuma reposição para liberar" /><PilulaAcao acao={nSerralheriaSanar} textoAcao="Serralheria(s) para sanar" textoAcomp="nenhuma Serralheria para sanar" /></>)}
+        {/* REPOSIÇÃO DO ALMOXARIFADO: vira OFI (fabricação interna) ou pedido de Compras, conforme o item, assim que liberada aqui.
+            SERRALHERIA: a liberação parcial antecipa a parte metálica/estrutural sem esperar o resto da BOM; aparece aqui mesmo antes de "Em Espera PCP" (trilha independente do status_geral). */}
+        {verAqui === 'lista' ? (
+          <ListaDetalhe<{ tipo: 'reposicao'; sol: Reposicao } | { tipo: 'serralheria'; o: Opl }> chave={i => i.tipo === 'reposicao' ? 'sol:' + i.sol.id : 'ser:' + i.o.id} escolhido={escolhidos.reposicao ?? null} onEscolher={escolher('reposicao')} rotulo="lista"
+            itens={[...solicitacoesAlmox.map(sol => ({ tipo: 'reposicao' as const, sol })), ...serralheriaEmOrdem.map(o => ({ tipo: 'serralheria' as const, o }))]}
+            grupos={[{ id: 'reposicao', rotulo: 'Reposição de estoque para liberar', tom: 'atencao' }, { id: 'serralheria', rotulo: 'Serralheria em liberação parcial' }]} grupoDe={i => i.tipo}
+            aviso={!solicitacoesAlmox.length && !oplsSerralheria.length && semNada(!loading, 'Nenhuma reposição esperando a sua liberação e nenhuma liberação parcial de Serralheria em andamento.')}
+            linha={i => i.tipo === 'reposicao'
+              ? <ItemVn codigo={i.sol.item_nome} selo={<SeloVn tom="atencao">Liberar</SeloVn>} titulo={`Quantidade ${i.sol.quantidade}`} sub={`Solicitado por ${i.sol.criado_por_nome || '—'}`} />
+              : <ItemVn codigo={i.o.opl} selo={serralheriaPedeSanar(i.o) ? <SeloVn tom="bom">Concluída</SeloVn> : <SeloVn>Em Serralheria</SeloVn>} titulo={i.o.cliente_nome || '—'} sub={i.o.modelo || i.o.tipo_projeto} />}
+            detalhe={i => i.tipo === 'reposicao' ? (
+              <div data-teste="detalhe-reposicao">
+                <TituloVn sub={`Solicitado por ${i.sol.criado_por_nome || '—'}`}>{i.sol.item_nome}</TituloVn>
+                <DadosVn dados={[{ rotulo: 'Quantidade', valor: i.sol.quantidade }]} />
+                {i.sol.motivo && <ParteVn titulo="Motivo"><p>{i.sol.motivo}</p></ParteVn>}
+                {i.sol.vinculo_descricao && <ParteVn titulo="Ligado a"><p><Icone path={mdiLinkVariant} size={15} /> {i.sol.vinculo_descricao}</p></ParteVn>}
+                <p className="acn-ajuda">Ao liberar, vira ordem de fabricação interna ou pedido de compra, conforme o cadastro do item.</p>
+                <AcoesVn>{aoReler(solicitacoesAlmox.some(s => s.id === i.sol.id) && botaoDaReposicao(i.sol, true))}</AcoesVn>
+              </div>
+            ) : (
+              <div data-teste="detalhe-serralheria">
+                <TituloDaOp o={i.o} onAbrir={() => setModalVer(i.o)} sub={`${i.o.cliente_nome || '—'} · ${statusComQuemSepara(i.o.status_geral, i.o)}`} selos={seloDaSerralheria(i.o)} />
+                <ParteVn titulo="Veículo"><div className="acn-pcp-caixa acn-pcp-veiculo"><VeiculoOuEnvio o={i.o} semPlaca /></div></ParteVn>
+                <AcoesVn fim={menuSoDetalhes(i.o, true)}>{aoReler(oplsSerralheria.some(x => x.id === i.o.id) && acoesDaSerralheria(i.o, true))}</AcoesVn>
+              </div>
+            )} />
+        ) : (<>
+          {!solicitacoesAlmox.length && !oplsSerralheria.length && semNada(!loading, 'Nenhuma reposição esperando a sua liberação e nenhuma liberação parcial de Serralheria em andamento.')}
+          {solicitacoesAlmox.length > 0 && (
+            <BlocoDoPcp {...bloco('reposicao')} id="pcp-bloco-reposicao" tom="atencao" titulo={`Reposição de estoque aguardando a liberação do PCP (${solicitacoesAlmox.length})`} extra={<PilulaAcao acao={solicitacoesAlmox.length} textoAcao="para liberar" textoAcomp="" />}>
+              <div className="acn-pcp-solics">
+                {solicitacoesAlmox.map((sol) => (
+                  <div key={sol.id} className="acn-alm-solic">
+                    <div className="acn-alm-solic-texto">
+                      <strong>{sol.item_nome}</strong> — {sol.quantidade}
+                      {sol.motivo && <div className="acn-ajuda">{sol.motivo}</div>}
+                      {sol.vinculo_descricao && <div className="acn-sub-info"><Icone path={mdiLinkVariant} size={12} /> {sol.vinculo_descricao}</div>}
+                      <div className="acn-ajuda">Solicitado por {sol.criado_por_nome || '—'}</div>
+                    </div>
+                    {botaoDaReposicao(sol)}
+                  </div>
                 ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
+              </div>
+            </BlocoDoPcp>
+          )}
+          {oplsSerralheria.length > 0 && (
+            <BlocoDoPcp {...bloco('serralheria')} id="pcp-bloco-serralheria" titulo={`Serralheria: liberação parcial (${oplsSerralheria.length})`} extra={<PilulaAcao acao={nSerralheriaSanar} textoAcao="para sanar" textoAcomp="só aguardando a Serralheria terminar" />}>
+              <div className="acn-rolagem">
+                <table className="acn-tabela acn-densa">
+                  <thead><tr>
+                    <th>OP</th><th>Veículo</th><th>Cliente</th><th>Status Geral</th><th>Serralheria</th><th>Ação</th>
+                  </tr></thead>
+                  <tbody>
+                    {serralheriaEmOrdem.map(o => (
+                      <tr key={o.id} className={o.serralheria_status==='Concluido' ? undefined : 'acn-linha-marca'}>
+                        <td><strong className="acn-alm-lote">{o.opl}</strong></td>
+                        <td className="acn-eng-veic"><VeiculoOuEnvio o={o} semPlaca /></td>
+                        <td>{o.cliente_nome || '—'}</td>
+                        <td><span className="acn-ajuda">{statusComQuemSepara(o.status_geral, o)}</span></td>
+                        <td>{seloDaSerralheria(o)}</td>
+                        <td><div className="acn-acoes-linha">{acoesDaSerralheria(o)}{menuSoDetalhes(o)}</div></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </BlocoDoPcp>
+          )}
+        </>)}
       </div>
 
-      <div hidden={aba !== 'demandas'}>
-      <DemandaAvulsaPanel currentUser={currentUser} setor="PCP" setoresDestino={['PCP', ...SETORES]}
-        abrirComVinculo={pendingVinculoOP} onAbrirComVinculoConsumido={() => setPendingVinculoOP(null)}
-        onContagem={setNDemandas} aoAbrirPorRecado={() => setAba('demandas')} />
-      <DemandaFooter setor="PCP" />
+      <div className="acn-pcp-aba" hidden={aba !== 'envio'}>
+        {barraDaAba('envio', <><PilulaAcao acao={nEnvioEmbalar} textoAcao="pronta(s) para embalar" textoAcomp="só aguardando o Almoxarifado" /><span className="acn-ajuda">Sem linha de produção: só a separação do Almoxarifado, mais Chicotes, Serralheria ou Laboratório se precisar.</span></>)}
+        {verAqui === 'lista' ? (
+          <ListaDetalhe<Opl> itens={enviosDiretos} chave={o => String(o.id)} escolhido={escolhidos.envio ?? null} onEscolher={escolher('envio')} rotulo="lista"
+            aviso={!enviosDiretos.length && semNada(!loading, 'Nenhuma OP de envio direto na triagem.')}
+            linha={o => <ItemVn codigo={o.opl} selo={prontoParaEmbalagem(o) ? <SeloVn tom="bom">Pronta para embalar</SeloVn> : <SeloDoPrazoVn prazo={o.data_prevista_entrega} hoje={hoje} />} titulo={o.cliente_nome || '—'} sub={`${o.tipo_projeto || '—'} · entrou em ${fmtDt(o.data_entrada)}`} />}
+            detalhe={antes => {
+              const agora = enviosDiretos.find(x => x.id === antes.id);
+              const o = agora || antes;
+              return <DetalheDaOp o={o} hoje={hoje} horas={horasNoPcp(o)} semBom="Sem lista de material." carro={<ConteudoDoVeiculo o={o} />} onAbrir={() => setModalVer(o)}
+                situacao={<>
+                  <div className="acn-selos"><Selo familia="atencao" ponto={false}>Envio direto</Selo><Selo familia={FAMILIA_STATUS_PCP[o.status_geral] || 'neutro'} ponto={false}>{statusComQuemSepara(o.status_geral, o)}</Selo></div>
+                  <p>Kit do Almoxarifado: <SeloKit o={o} /></p>
+                  {o.obs_almox && <p className="acn-txt-erro">Pendência: {o.obs_almox}</p>}
+                  <p className="acn-ajuda">Entrada em {fmtDt(o.data_entrada)}</p>
+                </>}
+                acoes={aoReler(agora && acoesDoEnvio(o, true))} menu={aoReler(agora && menuDoEnvio(o, true))} />;
+            }} />
+        ) : (<>
+          {!enviosDiretos.length && semNada(!loading, 'Nenhuma OP de envio direto na triagem.')}
+          {enviosDiretos.length > 0 && (
+            <BlocoDoPcp {...bloco('envio')} id="pcp-bloco-envio" tom="atencao" titulo={`Envio direto, sem linha de produção (${enviosDiretos.length})`} extra={<PilulaAcao acao={nEnvioEmbalar} textoAcao="pronta(s) para embalar" textoAcomp="só aguardando o Almoxarifado" />}>
+              <div className="acn-rolagem acn-pcp-aperta">
+                <table className="acn-tabela acn-densa">
+                  <thead><tr>
+                    <th className="acn-pcp-larga">Data</th><th>OP</th><th>Cliente</th><th className="acn-pcp-larga">Tipo</th><th>Kit Almox</th><th>Pendência</th><th className="acn-pcp-larga">Prev. Entrega</th><th>Ações</th>
+                  </tr></thead>
+                  <tbody>
+                    {enviosDiretos.map(o => (
+                      <tr key={o.id} className="acn-linha-envio">
+                        <td className="acn-pcp-larga">{fmtDt(o.data_entrada)}</td>
+                        <td>
+                          <strong>{o.opl}</strong>
+                          <div><Selo familia="atencao" ponto={false}>ENVIO DIRETO</Selo></div>
+                          <div className="acn-pcp-estreito acn-fraco">Entrada {fmtDt(o.data_entrada)}</div>
+                        </td>
+                        <td>{o.cliente_nome || '—'}<div className="acn-pcp-estreito acn-fraco">{o.tipo_projeto} · Entrega prevista {fmtDt(o.data_prevista_entrega)}</div></td>
+                        <td className="acn-eng-tipo acn-pcp-larga">{o.tipo_projeto}</td>
+                        <td><SeloKit o={o} /></td>
+                        <td className="acn-texto-medio"><span className={o.obs_almox ? 'acn-txt-erro' : undefined}>{o.obs_almox || '—'}</span></td>
+                        <td className="acn-pcp-larga">{fmtDt(o.data_prevista_entrega)}</td>
+                        <td><div className="acn-acoes-linha quebra">{acoesDoEnvio(o)}{menuDoEnvio(o)}</div></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </BlocoDoPcp>
+          )}
+        </>)}
       </div>
 
+      <div className="acn-pcp-aba" hidden={aba !== 'demandas'}>
+        <DemandaAvulsaPanel currentUser={currentUser} setor="PCP" setoresDestino={['PCP', ...SETORES]}
+          abrirComVinculo={pendingVinculoOP} onAbrirComVinculoConsumido={() => setPendingVinculoOP(null)}
+          onContagem={setNDemandas} aoAbrirPorRecado={() => setAba('demandas')} />
+        <DemandaFooter setor="PCP" />
+      </div>
+    </TelaVn>
+
+      {/* As janelas ficam fora da tela: as que ainda não migraram (fatia 2) não herdam as cores novas pela metade */}
       {modalKiting && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-pcp-kiting" role="dialog" aria-label="Liberar kiting">
-            <div className="acn-modal-cab">
-              <span className="modal-title">
-                Liberar kiting — {modalKiting.grupo ? `${modalKiting.grupo.base} (${modalKiting.ops.length} OPs)` : modalKiting.ops[0].opl}
-              </span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="acn-ajuda">
-                {modalKiting.ops.length > 1 ? `${modalKiting.ops.length} unidades vão` : 'A OP vai'} para o Almoxarifado separar o kit.
-              </div>
+        <JanelaVn nome="Liberar kiting" className="acn-pcp-kiting" onFechar={() => { if (!liberandoKiting) setModalKiting(null); }}
+          titulo={`Liberar kiting — ${modalKiting.grupo ? `${modalKiting.grupo.base} (${modalKiting.ops.length} OPs)` : modalKiting.ops[0].opl}`}
+          sub={`${modalKiting.ops.length > 1 ? `${modalKiting.ops.length} unidades vão` : 'A OP vai'} para o Almoxarifado separar o kit.`}
+          rodape={<>
+            <Botao variante="primario" disabled={liberandoKiting} onClick={confirmarKiting}>
+              {liberandoKiting ? 'Liberando...' : temFabricacao(fabKiting) ? 'Liberar kiting e abrir demandas' : 'Liberar kiting'}
+            </Botao>
+            <Botao disabled={liberandoKiting} onClick={()=>setModalKiting(null)}>Cancelar</Botao>
+          </>}>
+          <div className="acn-pcp-kiting-corpo">
               {previaKiting && <PreviaDoKitingTela previa={previaKiting} />}
               {procurandoFab && !sugestaoFab && <div className="acn-ajuda" data-teste="procurando-fabricacao">Procurando o que desta OP é fabricado aqui dentro…</div>}
               {sugestaoFab && (
@@ -1516,43 +1699,33 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
               )}
               <FabricacaoInternaEditor valor={fabKiting} onChange={setFabKiting} qtdOps={modalKiting.ops.length}
                 pinturaSlot={<PinturaCampos valor={pinturaKiting} onChange={(v: Livre) => setPinturaKiting(p => ({ ...p, ...v }))} />} />
-            </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" disabled={liberandoKiting} onClick={confirmarKiting}>
-                {liberandoKiting ? 'Liberando...' : temFabricacao(fabKiting) ? 'LIBERAR KITING E ABRIR DEMANDAS' : 'LIBERAR KITING'}
-              </Botao>
-              <Botao disabled={liberandoKiting} onClick={()=>setModalKiting(null)}>Cancelar</Botao>
-            </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {modalVer && <OplDetalheModal opl={modalVer} onClose={()=>setModalVer(null)} currentUser={currentUser} />}
       {modalMotivo && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro" role="dialog" aria-label="Motivo da espera">
-            <div className="acn-modal-cab"><span className="modal-title">Motivo da espera — {modalMotivo.titulo}</span></div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="form-group">
-                <label className="acn-label" htmlFor="pcp-motivo">Por que a OP está parada no PCP? *</label>
-                <select id="pcp-motivo" className="acn-input" value={motivoCod} onChange={e => setMotivoCod(e.target.value)}>
-                  <option value="">Escolha…</option>
-                  {MOTIVOS_DE_ESPERA_DO_PCP.map(m => <option key={m.id} value={m.id}>{m.rotulo}</option>)}
-                </select>
-              </div>
-              <div className="form-group">
-                <label className="acn-label" htmlFor="pcp-motivo-obs">{motivoCod === 'outro' ? 'O que está segurando a OP? *' : 'Detalhe (opcional)'}</label>
-                <input id="pcp-motivo-obs" className="acn-input" maxLength={200} value={motivoObs} onChange={e => setMotivoObs(e.target.value)} />
-              </div>
-              <p className="acn-ajuda">O motivo vale enquanto a OP está nesta etapa: ao seguir, ele sai sozinho.</p>
+        <JanelaVn nome="Motivo da espera" tamanho="pequena" titulo="Motivo da espera" sub={modalMotivo.titulo} onFechar={() => setModalMotivo(null)}
+          rodape={<>
+            <Botao variante="primario" onClick={() => { void salvarMotivo(motivoCod); }}>Salvar motivo</Botao>
+            {modalMotivo.ops.some(o => o.pcp_motivo_espera) && <Botao onClick={() => { void salvarMotivo(null); }}>Tirar o motivo</Botao>}
+            <Botao onClick={() => setModalMotivo(null)}>Cancelar</Botao>
+          </>}>
+          <div className="acn-pcp-campos">
+            <div>
+              <label className="acn-label" htmlFor="pcp-motivo">Por que a OP está parada no PCP? *</label>
+              <select id="pcp-motivo" className="acn-input" value={motivoCod} onChange={e => setMotivoCod(e.target.value)}>
+                <option value="">Escolha…</option>
+                {MOTIVOS_DE_ESPERA_DO_PCP.map(m => <option key={m.id} value={m.id}>{m.rotulo}</option>)}
+              </select>
             </div>
-            <div className="acn-modal-rodape">
-              <Botao variante="primario" onClick={() => { void salvarMotivo(motivoCod); }}>Salvar motivo</Botao>
-              {modalMotivo.ops.some(o => o.pcp_motivo_espera) && <Botao onClick={() => { void salvarMotivo(null); }}>Tirar o motivo</Botao>}
-              <Botao onClick={() => setModalMotivo(null)}>Cancelar</Botao>
+            <div>
+              <label className="acn-label" htmlFor="pcp-motivo-obs">{motivoCod === 'outro' ? 'O que está segurando a OP? *' : 'Detalhe (opcional)'}</label>
+              <input id="pcp-motivo-obs" className="acn-input" maxLength={200} value={motivoObs} onChange={e => setMotivoObs(e.target.value)} />
             </div>
+            <p className="acn-ajuda">O motivo vale enquanto a OP está nesta etapa: ao seguir, ele sai sozinho.</p>
           </div>
-        </div>
+        </JanelaVn>
       )}
       {resumoLote && <ResumoLoteOpl currentUser={currentUser} base={resumoLote.base} irmaos={opls.filter(x => baseOplDe(x.opl) === resumoLote.base)} onClose={() => setResumoLote(null)} onAbrirUnidade={(u: Opl) => { setResumoLote(null); setModalVer(u); }} />}
 
@@ -1584,6 +1757,6 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
           onClose={() => setModalSerralheria(null)}
           onFeito={() => { setModalSerralheria(null); fetchAll(); }} />
       )}
-    </div>
+    </>
   );
 }

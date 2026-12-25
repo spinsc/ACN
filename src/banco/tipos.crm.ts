@@ -1365,6 +1365,7 @@ export type Database = {
           data_nf: string | null
           data_pausa: string | null
           data_prevista_entrega: string | null
+          data_prometida: string | null
           data_qualidade: string | null
           data_recebimento_almox: string | null
           data_recebimento_engenharia: string | null
@@ -1476,6 +1477,7 @@ export type Database = {
           prazo_entrega_producao: string | null
           prazo_garantia: string | null
           prioridade_dia: number | null
+          prometida_dias: number | null
           proposta: string | null
           quantidade: number | null
           quantidade_ajustes_abertos: number | null
@@ -1665,6 +1667,7 @@ export type Database = {
           data_nf?: string | null
           data_pausa?: string | null
           data_prevista_entrega?: string | null
+          data_prometida?: string | null
           data_qualidade?: string | null
           data_recebimento_almox?: string | null
           data_recebimento_engenharia?: string | null
@@ -1776,6 +1779,7 @@ export type Database = {
           prazo_entrega_producao?: string | null
           prazo_garantia?: string | null
           prioridade_dia?: number | null
+          prometida_dias?: number | null
           proposta?: string | null
           quantidade?: number | null
           quantidade_ajustes_abertos?: number | null
@@ -1952,6 +1956,7 @@ export type Database = {
           data_nf?: string | null
           data_pausa?: string | null
           data_prevista_entrega?: string | null
+          data_prometida?: string | null
           data_qualidade?: string | null
           data_recebimento_almox?: string | null
           data_recebimento_engenharia?: string | null
@@ -2063,6 +2068,7 @@ export type Database = {
           prazo_entrega_producao?: string | null
           prazo_garantia?: string | null
           prioridade_dia?: number | null
+          prometida_dias?: number | null
           proposta?: string | null
           quantidade?: number | null
           quantidade_ajustes_abertos?: number | null

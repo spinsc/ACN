@@ -80,15 +80,15 @@ async function pcp() {
   try {
     await page.goto(BASE + '#/pcp', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
     await page.waitForSelector('#pcp-bloco-falta', { timeout: 30000 }); await espera(1500);
-    confere('a OP com falta tem o botão "Pendência sanada"', /PENDÊNCIA SANADA/i.test(await textoDaLinha(page, OP_FALTA.opl)), await textoDaLinha(page, OP_FALTA.opl));
-    confere('a já avisada mostra "Almoxarifado avisado", sem o botão', /Almoxarifado avisado/i.test(await textoDaLinha(page, OP_PRODUCAO.opl)) && !/PENDÊNCIA SANADA(?! \()/.test(await textoDaLinha(page, OP_PRODUCAO.opl)), await textoDaLinha(page, OP_PRODUCAO.opl));
+    confere('a OP com falta tem o botão "Pendência sanada"', /Pendência sanada/i.test(await textoDaLinha(page, OP_FALTA.opl)), await textoDaLinha(page, OP_FALTA.opl));
+    confere('a já avisada mostra "Almoxarifado avisado", sem o botão', /Almoxarifado avisado/i.test(await textoDaLinha(page, OP_PRODUCAO.opl)) && !/Pendência sanada(?! \()/.test(await textoDaLinha(page, OP_PRODUCAO.opl)), await textoDaLinha(page, OP_PRODUCAO.opl));
     gravacoes.length = 0;
-    await clicarNaLinha(page, OP_FALTA.opl, 'PENDÊNCIA SANADA');
+    await clicarNaLinha(page, OP_FALTA.opl, 'Pendência sanada');
     await page.waitForSelector('.acn-dialogo', { timeout: 8000 });
     confere('pergunta antes e explica que quem fecha é o Almoxarifado', /Almoxarifado conferir/.test(await page.evaluate(() => document.querySelector('.acn-dialogo').innerText)));
     await clicar(page, '.acn-dialogo', 'Cancelar'); await espera(500);
     confere('cancelar não grava', patches(gravacoes, 'oples').length === 0);
-    await clicarNaLinha(page, OP_FALTA.opl, 'PENDÊNCIA SANADA'); await sim(page); await espera(1500);
+    await clicarNaLinha(page, OP_FALTA.opl, 'Pendência sanada'); await sim(page); await espera(1500);
     const p = patches(gravacoes, 'oples');
     confere('grava só a observação (nem etapa, nem situação do kit)', p.length === 1 && Object.keys(p[0].corpo).join() === 'obs_almox', p);
     confere('o aviso guarda o que faltava', p[0]?.corpo.obs_almox.startsWith('PCP: pendência sanada (ZZTESTE') && /Faltava: FALTA CABO$/.test(p[0].corpo.obs_almox), p[0]?.corpo.obs_almox);

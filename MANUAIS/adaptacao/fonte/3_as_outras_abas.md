@@ -12,9 +12,11 @@ FLUXO: Em Provisionamento > Aguardando Aceite SAC > Provisionada > Verificação
 
 ![A aba SAC veicular com uma OS em cada etapa](img/33-sac-veicular-lista.jpg)
 
+Em **Lista**, as OS ficam à esquerda, separadas entre as que **pedem ação da Adaptação** e as que estão **aguardando o SAC**; a escolhida abre à direita, com o relato do cliente, os itens já orçados e os botões da etapa. Em **Tabela** aparecem todas de uma vez.
+
 A tabela mostra, por OS: o **número** e o tipo de avaliação, o **cliente**, o **veículo** (equipamento, modelo e chassi, com "sem modelo" ou "sem chassi" em vermelho quando falta), a **data provisionada**, o **status** (com o técnico, quando já há) e a **ação da Produção**. O botão **Atualizar** relê a lista (ela também se atualiza sozinha a cada 30 segundos).
 
-O botão **VER** de qualquer linha abre o **relato do cliente** (defeito reclamado), as observações e os itens já orçados.
+O botão **Ver o relato** de qualquer linha abre o **relato do cliente** (defeito reclamado), as observações e os itens já orçados.
 
 ![A janela de leitura da OS, com o relato do cliente](img/44-ver-os.jpg)
 
@@ -22,13 +24,13 @@ O botão **VER** de qualquer linha abre o **relato do cliente** (defeito reclama
 
 | Status da OS | Botão | O que a Produção faz |
 |---|---|---|
-| **Em Provisionamento** | **Definir Data** | Diz quando o carro pode ser recebido |
+| **Em Provisionamento** | **Definir data** | Diz quando o carro pode ser recebido |
 | **Aguardando Aceite SAC** | — (aparece "Aguardando SAC") | Nada: o SAC confirma a data com o cliente |
 | **Provisionada** | **Chegou** (e **Remarcar**, se atrasar) | Confirma que o carro chegou |
-| **Verificação e Orçamento** | **Inserir Materiais** | Lista as peças e o serviço e envia para aprovação |
+| **Verificação e Orçamento** | **Inserir materiais** | Lista as peças e o serviço e envia para aprovação |
 | **Aguardando Aprovação Cliente** | — ("Aguardando SAC") | Nada: o SAC negocia com o cliente |
 | **Aguardando Início** | **Iniciar** | Escolhe quem vai executar |
-| **Em Execução** | **Obs.**, **Itens**, **Concluir**, **EQUIPE** | Executa e conclui |
+| **Em Execução** | **Observação**, **Itens**, **Concluir**, **Equipe** | Executa e conclui |
 
 ![A linha de uma OS que espera a Produção definir a data](img/34-linha-definir-data.jpg)
 
@@ -76,20 +78,20 @@ O botão **VER** de qualquer linha abre o **relato do cliente** (defeito reclama
 
 ![A janela Iniciar Manutenção, no modo Equipe](img/37-iniciar-manutencao.jpg)
 
-**O que acontece:** a OS vai para **Em Execução** e o **KPI de manutenção** (o cronômetro da execução) começa a contar. As pessoas escolhidas entram na lista da janela **EQUIPE** da OS.
+**O que acontece:** a OS vai para **Em Execução** e o **KPI de manutenção** (o cronômetro da execução) começa a contar. As pessoas escolhidas entram na lista da janela **Equipe** da OS.
 
 ### Durante a execução
 
 Uma OS **Em Execução** tem quatro botões:
 
-![A linha de uma OS em execução, com os botões Obs., Itens, Concluir e EQUIPE](img/38-linha-em-execucao.jpg)
+![A linha de uma OS em execução, com os botões Observação, Itens, Concluir e Equipe](img/38-linha-em-execucao.jpg)
 
 | Botão | Para que serve |
 |---|---|
-| **Obs.** | Guarda uma observação **sem concluir** ("visível na impressão da OS"). |
+| **Observação** | Guarda uma observação **sem concluir** ("visível na impressão da OS"). |
 | **Itens** | **Conferência de itens:** revise os itens do orçamento, tire (×) o que não foi feito e acrescente os extras. O SAC enxerga as mudanças. Clique em **Salvar Itens**. |
 | **Concluir** | Conclui a manutenção. Veja abaixo. |
-| **EQUIPE** | Quem trabalhou: **responsáveis** (comissão pelo percentual deles) e **apoios** (0,1% fixo da mão de obra da OS). |
+| **Equipe** | Quem trabalhou: **responsáveis** (comissão pelo percentual deles) e **apoios** (0,1% fixo da mão de obra da OS). |
 
 ![A janela Observação de Produção](img/43-obs-producao.jpg)
 
@@ -124,7 +126,7 @@ Uma OS **Em Execução** tem quatro botões:
 
 ### Agendar uma OP
 
-1. No quadro âmbar **"N OP(s) de Manutenção aguardando agendamento"**, ache a OP (o número abre a OP) e clique em **AGENDAR**.
+1. No quadro âmbar **"N OP(s) de Manutenção aguardando agendamento"**, ache a OP (o número abre a OP) e clique em **Agendar**.
 2. Preencha a **Data de recebimento do carro** (obrigatória), o **Período** (**Manhã** ou **Tarde**) e as **Observações** (defeitos relatados, histórico…).
 3. Em **Quem mais participa**, escolha quem deve ver o agendamento na agenda dele (opcional).
 4. Clique em **Confirmar Agendamento**.

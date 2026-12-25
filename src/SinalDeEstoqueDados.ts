@@ -1,6 +1,7 @@
 // Sinal de falta de estoque na fila (Onda 2, item 2.4, 15/12/2026): a leitura em lote. Roda junto da atualização da fila (uma vez por ciclo, sem consulta própria por OP):
 // um pedido para os cadastros dos itens citados e um para o que cada OP já baixou do estoque. Leitura recusada devolve `erro` — a tela NÃO afirma "o estoque cobre" nesse caso.
 import { bancoAlmoxarifado as supabase } from './banco';
+import { lerTudo } from './LerPaginado';
 import { itensQueAsOpsPedem, sinaisDeEstoque, type EtapaDoSinal, type FaltaNoEstoque, type ItemControlado, type OpParaOSinal } from './SinalDeEstoque';
 
 const MOTIVO_KITING = 'kiting';   // o mesmo `MOTIVO.KITING` de Estoque.tsx (não se importa de lá para não puxar a tela do estoque para a fila)
@@ -22,8 +23,8 @@ export async function lerSinaisDeEstoque(ops: readonly OpParaOSinal[], doTelecom
   const baixado = new Map<string, Map<string, number>>();
   const idsOps = opsComControle.map(o => String(o.id));
   for (let i = 0; i < idsOps.length; i += LOTE) {
-    const { data, error } = await supabase.from('estoque_movimentos').select('item_id,tipo,quantidade,vinculo_id')
-      .eq('vinculo_tipo', 'op').eq('motivo', MOTIVO_KITING).in('vinculo_id', idsOps.slice(i, i + LOTE));
+    const { data, error } = await lerTudo(() => supabase.from('estoque_movimentos').select('item_id,tipo,quantidade,vinculo_id')
+      .eq('vinculo_tipo', 'op').eq('motivo', MOTIVO_KITING).in('vinculo_id', idsOps.slice(i, i + LOTE)).order('id'));
     if (error) return { mapa: new Map(), erro: error.message };
     for (const m of data || []) {
       const porItem = baixado.get(String(m.vinculo_id)) || new Map<string, number>();
@@ -43,7 +44,7 @@ export async function lerSinaisDeEstoque(ops: readonly OpParaOSinal[], doTelecom
       }
     }
     for (let i = 0; i < idsOps.length; i += LOTE) {
-      const { data, error } = await supabase.from('estoque_reservas').select('opl_id,item_id,quantidade').in('opl_id', idsOps.slice(i, i + LOTE)).eq('situacao', 'reservada');
+      const { data, error } = await lerTudo(() => supabase.from('estoque_reservas').select('opl_id,item_id,quantidade').in('opl_id', idsOps.slice(i, i + LOTE)).eq('situacao', 'reservada').order('id'));
       if (error) return { mapa: new Map(), erro: error.message };
       for (const r of data || []) {
         const porItem = baixado.get(String(r.opl_id)) || new Map<string, number>();

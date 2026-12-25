@@ -191,7 +191,7 @@ t('PCPTab: nenhuma gravação da OP sem conferir a linha, nenhum alert(), e as a
   assert.match(p, /\.in\('status_almox', PENDENCIAS_DO_KIT\)\.select\('id'\)/);
   for (const chave of ["'lote-producao-'", "'lote-embalagem-'", "'solicitacao-'", "'serralheria-'", "umaVez('kiting'"]) assert.ok(p.includes(chave), 'falta a trava: ' + chave);
   assert.ok(p.includes('podeLiberarProducao(o, ehEnvio(o))') && p.includes('prontaParaEmbalagemDe(o, ehEnvio(o))') && p.includes('precisaDoPcp(o, ehEnvio(o))'));
-  assert.ok(p.includes('[...ETAPAS_DA_TRIAGEM]'));
+  assert.ok(ler('FilaDoPcpDados.ts').includes('[...ETAPAS_DA_TRIAGEM]'));   // a leitura saiu da PCPTab em 23/12/2026 (7.3)
   assert.ok(p.includes('desfechoDoKiting(ops, liberadas, puladas)'));
   assert.ok(p.includes('ops: liberadas, origem:'), 'a demanda de fabricação só nasce para as unidades liberadas');
 });

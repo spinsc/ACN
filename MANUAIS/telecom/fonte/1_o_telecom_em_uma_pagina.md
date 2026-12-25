@@ -31,7 +31,7 @@ Uma venda pode ter, na mesma OP, itens de adaptação (do Almoxarifado e da Adap
 
 ## As cinco abas
 
-![A Visão geral do Telecom: um cartão por etapa e a lista das OPs](img/01-visao-geral.jpg)
+![A Visão geral do Telecom: um cartão por etapa, a lista das OPs e a OP escolhida ao lado](img/01-visao-geral.jpg)
 
 | Aba | Para que serve |
 |---|---|
@@ -45,6 +45,8 @@ Os números ao lado de **Separação e envio** e de **Instalação** contam as O
 
 ### A Visão geral
 
-Cada cartão colorido é uma etapa e mostra **quantas OPs** estão nela. Clicar num cartão **filtra a lista** pela etapa (clicar de novo tira o filtro). Na lista, o botão **Ir para a separação** ou **Ir para a instalação** leva à aba onde a OP se trabalha; nas etapas que o Telecom só acompanha (com o PCP, kit pronto) aparece **Acompanhando**. O número da OP é um link: abre a OP por cima da tela.
+Cada cartão colorido é uma etapa e mostra **quantas OPs** estão nela. Clicar num cartão **filtra a lista** pela etapa (clicar de novo tira o filtro). A lista vem separada por etapa, com o prazo de cada OP. **Clique numa OP** e ela abre ao lado, com a etapa, a entrega prevista e os itens vendidos: **Ir para a separação** ou **Ir para a instalação** leva à aba onde ela se trabalha, e **Abrir a OP** abre a OP inteira por cima da tela. Nas etapas que o Telecom só acompanha (com o PCP, kit pronto) só aparece **Abrir a OP**.
+
+O botão **Tabela** mostra todas as colunas de uma vez, com o número da OP como link. No celular aparece um de cada vez: a lista e, ao tocar, a OP, com **Voltar à lista de OPs**.
 
 > **Atenção:** se o sistema não conseguir ler as OPs, aparece uma **faixa vermelha** com o botão **Tentar de novo**. Isso **não quer dizer que não haja OP**: espere e tente de novo antes de concluir que a fila está vazia.

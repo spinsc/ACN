@@ -397,7 +397,7 @@ t('relatorios: as 18 visões, a padrão é "opls" e todas fazem ida e volta', ()
   q.abas.forEach(a => { const l = abaNoEndereco(montarEnderecoDaAba('relatorios', [a]), 'relatorios', 0); assert.equal(l.tipo === 'aba' ? (l.aba ?? q.padrao) : null, a); });
 });
 t('relatorios: o nome "recebenv" e o "centrocusto" (com junção) se leem de volta', () => { assert.equal(montarEnderecoDaAba('relatorios', ['recebenv']), '#/relatorios/recebenv'); assert.equal(abaNoEndereco('#/relatorios/centrocusto', 'relatorios', 0).aba, 'centrocusto'); });
-const FILHAS = { rh: ['ponto', 'hoje', ['hoje', 'tratar', 'mes', 'extras', 'horas', 'vinculos']], telecom: ['vendas', 'quadro', ['quadro', 'lista', 'perdas']], engenharia: ['horas', 'tarefas', ['tarefas', 'relatorio', 'extras', 'gerencial']] };
+const FILHAS = { rh: ['ponto', 'hoje', ['hoje', 'tratar', 'mes', 'extras', 'horas', 'vinculos']], telecom: ['vendas', 'quadro', ['quadro', 'lista', 'tabela', 'perdas']], engenharia: ['horas', 'tarefas', ['tarefas', 'relatorio', 'extras', 'gerencial']] };
 for (const [tela, [pai, padrao, abas]] of Object.entries(FILHAS)) {
   t(tela + '/' + pai + ': o quadro de dentro tem as visões e a padrão esperadas', () => { const q = ABAS_DAS_TELAS[tela].filhas[pai]; assert.deepEqual(q.abas, abas); assert.equal(q.padrao, padrao); });
   t(tela + '/' + pai + ': ida e volta das visões de dentro (a padrão de dentro não leva nome; a aba de fora leva sempre)', () => abas.forEach(a => {

@@ -6,7 +6,7 @@
 import React, { useId } from 'react';
 import { BotaoFechar } from './Interface';
 
-export function JanelaVn({ titulo, selos, sub, acoes, onFechar, rodape, lado, tamanho = 'grande', className, classeFundo, papel = 'dialog', naoFechaFora, children }: {
+export function JanelaVn({ titulo, selos, sub, acoes, onFechar, rodape, lado, ladoPrimeiro, tamanho = 'grande', className, classeFundo, papel = 'dialog', naoFechaFora, nome, teste, caixa, children }: {
   titulo: React.ReactNode; selos?: React.ReactNode; sub?: React.ReactNode;
   /** botões do cabeçalho, antes do X */
   acoes?: React.ReactNode;
@@ -14,6 +14,8 @@ export function JanelaVn({ titulo, selos, sub, acoes, onFechar, rodape, lado, ta
   rodape?: React.ReactNode;
   /** a coluna estreita da direita; em espaço estreito vai para baixo */
   lado?: React.ReactNode;
+  /** o Tab e o leitor de tela passam pela coluna da direita antes do meio (em espaço estreito ela também vem antes) */
+  ladoPrimeiro?: boolean;
   tamanho?: 'grande' | 'media' | 'pequena';
   className?: string;
   /** a camada de fundo com altura (z-index) própria, ou de dentro do chat */
@@ -21,12 +23,18 @@ export function JanelaVn({ titulo, selos, sub, acoes, onFechar, rodape, lado, ta
   papel?: 'dialog' | 'alertdialog';
   /** janela que pede resposta ("Entendi", pendência obrigatória): o clique fora não a fecha */
   naoFechaFora?: boolean;
+  /** o nome da janela para o leitor de tela e os testes (sem ele, vale o título) */
+  nome?: string;
+  /** data-teste da caixa */
+  teste?: string;
+  /** o que mais vai na caixa da janela: arrastar e soltar, data-acn-imediato… */
+  caixa?: React.HTMLAttributes<HTMLDivElement> & { [dado: `data-${string}`]: string | undefined };
   children: React.ReactNode;
 }) {
   const id = useId();
   return (
     <div className={'modal-overlay acn-vn' + (classeFundo ? ' ' + classeFundo : '')} data-acn-nao-fecha={naoFechaFora ? '' : undefined}>
-      <div className={`modal-box acn-vn-janela${className ? ' ' + className : ''}`} data-tamanho={tamanho} role={papel} aria-modal="true" aria-labelledby={id}>
+      <div {...caixa} className={`modal-box acn-vn-janela${className ? ' ' + className : ''}`} data-tamanho={tamanho} role={papel} aria-modal="true" aria-label={nome} aria-labelledby={nome ? undefined : id} data-teste={teste}>
         <div className="acn-modal-cab">
           <div className="acn-vn-janela-nome">
             <div className="acn-vn-titulo-linha"><h1 id={id}>{titulo}</h1>{selos}</div>
@@ -35,8 +43,9 @@ export function JanelaVn({ titulo, selos, sub, acoes, onFechar, rodape, lado, ta
           <div className="acn-vn-janela-botoes">{acoes}{onFechar && <BotaoFechar onClick={onFechar} />}</div>
         </div>
         <div className="acn-modal-corpo acn-vn-janela-corpo" data-lado={lado ? '' : undefined}>
+          {lado && ladoPrimeiro && <aside className="acn-vn-janela-lado">{lado}</aside>}
           <div className="acn-vn-janela-meio">{children}</div>
-          {lado && <aside className="acn-vn-janela-lado">{lado}</aside>}
+          {lado && !ladoPrimeiro && <aside className="acn-vn-janela-lado">{lado}</aside>}
         </div>
         {rodape && <div className="acn-modal-rodape">{rodape}</div>}
       </div>

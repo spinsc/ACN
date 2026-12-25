@@ -23,10 +23,12 @@
 import React, { useState, useEffect } from 'react';
 import { baseOplDe } from './BaseDoLote';
 import type { Database as BancoEquipe } from './banco/tipos.op';
-import { mdiTrashCanOutline, mdiPlus, mdiPencilOutline, mdiAccountGroupOutline } from '@mdi/js';
-import Icone from './Icone';
+import { mdiTrashCanOutline, mdiPlus, mdiPencilOutline } from '@mdi/js';
 import { bancoOp as supabase } from './banco';
-import { Botao, Faixa, Selo } from './Interface';
+import { Botao, Selo } from './Interface';
+import { CartaoVn, FaixaVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-op.css';
 import { confirmar } from './Feedback';
 import { ColaboradorSelect, useColaboradores } from './ColaboradorSelect';
 import { DEPTOS } from './RhDepartamentos';
@@ -203,76 +205,72 @@ export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }
   };
 
   return (
-    <div className="modal-overlay" onClick={() => !ocupado && aoFechar?.()}>
-      <div className="modal-box acn-modal-cadastro acn-eqp-jan" role="dialog" aria-label="Equipe da OP" data-acn-imediato onClick={e => e.stopPropagation()}>
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiAccountGroupOutline} size={18} />Equipe — OP {oplProp?.opl}</span>
-        </div>
-        <div className="acn-modal-corpo acn-eqp-corpo">
-        <div className="acn-equipe-ajuda">
-          Quem trabalhou nesta OP. A comissão de cada um sai daqui quando o Fiscal fatura.
-        </div>
-
+    <JanelaVn nome="Equipe da OP" tamanho="media" titulo={`Equipe — OP ${oplProp?.opl}`} className="acn-jop-form" onFechar={ocupado ? undefined : aoFechar}
+      sub="Quem trabalhou nesta OP. A comissão de cada um sai daqui quando o Fiscal fatura."
+      rodape={<Botao variante="secundario" onClick={aoFechar} disabled={ocupado}>Fechar</Botao>}>
+      {/* adicionar e remover gravam na hora: o clicar fora não pergunta por causa deles */}
+      <div className="acn-jop-pilha" data-acn-imediato="">
         {!op && <div className="acn-empty">Carregando...</div>}
         {op && travada && (
-          <Faixa tom="atencao">
+          <FaixaVn tom="atencao">
             Esta OP já foi faturada{op.data_emissao_nf ? ` em ${diaBR(op.data_emissao_nf)}` : ''}. A equipe ficou
             travada, porque a comissão é calculada em cima dela.
-          </Faixa>
+          </FaixaVn>
         )}
         {op && !temPermissao && !travada && (
-          <Faixa tom="info">Só Admin, gerentes e quem tem a aba Adaptação corrigem a equipe.</Faixa>
+          <FaixaVn tom="info">Só Admin, gerentes e quem tem a aba Adaptação corrigem a equipe.</FaixaVn>
         )}
         {op && !travada && falta.adaptacao && (
-          <Faixa tom="atencao">Esta OP tem mão de obra de adaptação lançada e nenhum responsável apontado. Sem isso não sai comissão.</Faixa>
+          <FaixaVn tom="atencao">Esta OP tem mão de obra de adaptação lançada e nenhum responsável apontado. Sem isso não sai comissão.</FaixaVn>
         )}
         {op && !travada && falta.serralheria && (
-          <Faixa tom="atencao">Esta OP tem mão de obra de serralheria lançada e ninguém apontado na serralheria. Sem isso não sai comissão.</Faixa>
+          <FaixaVn tom="atencao">Esta OP tem mão de obra de serralheria lançada e ninguém apontado na serralheria. Sem isso não sai comissão.</FaixaVn>
         )}
 
         {op && PAPEIS_EQUIPE.map(p => {
           const membros = linhas.filter(l => l.papel === p.papel);
           return (
             <div key={p.papel} data-equipe={p.papel}>
-              <div className="acn-equipe-titulo">{p.titulo}</div>
-              <div className="acn-equipe-ajuda">{p.ajuda}</div>
-              {membros.length === 0
-                ? <div className="acn-equipe-vazio">Ninguém apontado.</div>
-                : membros.map(m => {
-                    // apoio recebe 0,1% fixo, então o percentual do cadastro não importa para ele
-                    const semPercentual = p.papel !== 'apoio' && !(Number(cadastroRh[m.tecnico_id]?.percentual_comissao) > 0);
-                    return (
-                      <div key={m.id} className="acn-equipe-linha">
-                        <span>
-                          {m.tecnico_nome}{' '}
-                          {semPercentual && (
-                            <Selo familia="atencao" ponto={false}
-                              title="No cadastro do RH esta pessoa não tem percentual de comissão: a comissão dela sai zerada.">
-                              sem percentual no RH
-                            </Selo>
+              <CartaoVn titulo={p.titulo}>
+                <div className="acn-ajuda">{p.ajuda}</div>
+                {membros.length === 0
+                  ? <div className="acn-jop-ninguem">Ninguém apontado.</div>
+                  : membros.map(m => {
+                      // apoio recebe 0,1% fixo, então o percentual do cadastro não importa para ele
+                      const semPercentual = p.papel !== 'apoio' && !(Number(cadastroRh[m.tecnico_id]?.percentual_comissao) > 0);
+                      return (
+                        <div key={m.id} className="acn-equipe-linha acn-jop-pessoa">
+                          <span>
+                            {m.tecnico_nome}{' '}
+                            {semPercentual && (
+                              <Selo familia="atencao" ponto={false}
+                                title="No cadastro do RH esta pessoa não tem percentual de comissão: a comissão dela sai zerada.">
+                                sem percentual no RH
+                              </Selo>
+                            )}
+                          </span>
+                          {pode && (
+                            <Botao pequeno variante="discreto" icone={mdiTrashCanOutline} disabled={ocupado}
+                              aria-label={`Remover ${m.tecnico_nome}`} title="Remover" onClick={() => remover(m)} />
                           )}
-                        </span>
-                        {pode && (
-                          <Botao pequeno variante="discreto" icone={mdiTrashCanOutline} disabled={ocupado}
-                            aria-label={`Remover ${m.tecnico_nome}`} title="Remover" onClick={() => remover(m)} />
-                        )}
-                      </div>
-                    );
-                  })}
-              {pode && (
-                <div className="acn-equipe-add">
-                  <ColaboradorSelect value={novo[p.papel]} placeholder={p.placeholder} departamentos={p.departamentos} className="acn-input acn-eqp-sel"
-                    onChange={nome => setNovo(n => ({ ...n, [p.papel]: nome }))} />
-                  <Botao pequeno variante="secundario" icone={mdiPlus} disabled={ocupado || !novo[p.papel]}
-                    onClick={() => adicionar(p)}>Adicionar</Botao>
-                </div>
-              )}
+                        </div>
+                      );
+                    })}
+                {pode && (
+                  <div className="acn-equipe-add">
+                    <ColaboradorSelect value={novo[p.papel]} placeholder={p.placeholder} departamentos={p.departamentos} className="acn-input acn-eqp-sel"
+                      onChange={nome => setNovo(n => ({ ...n, [p.papel]: nome }))} />
+                    <Botao variante="secundario" icone={mdiPlus} disabled={ocupado || !novo[p.papel]}
+                      onClick={() => adicionar(p)}>Adicionar</Botao>
+                  </div>
+                )}
+              </CartaoVn>
             </div>
           );
         })}
 
         {pode && temLote && (
-          <label className="acn-equipe-lote">
+          <label className="acn-jop-marcar">
             <input type="checkbox" checked={valeParaLote} onChange={e => setValeParaLote(e.target.checked)} />
             <span>
               Valer para as <strong>{livresDoLote.length}</strong> unidades deste lote que ainda não foram faturadas
@@ -281,14 +279,8 @@ export function EquipeDaOpModal({ opl: oplProp, currentUser, aoFechar, aoMudar }
             </span>
           </label>
         )}
-
-        </div>
-
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" className="acn-eqp-fechar" onClick={aoFechar} disabled={ocupado}>Fechar</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 

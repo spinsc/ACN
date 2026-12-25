@@ -98,7 +98,7 @@ const patches = (gravacoes) => gravacoes.filter((g) => /\/rest\/v1\/oples\?/.tes
   confere('chassi e tipo', topo.includes('Tipo: Adaptação · Chassi: ZZCHASSI1'), topo);
   confere('atenção e observação comercial, com a atenção em vermelho', /⚠ Atenção: ZZ CUIDADO COM O PAINEL/.test(topo) && /Observações comerciais: ZZ Cliente quer a sirene/.test(topo) && await existe(page, '.acn-cfg-texto.acn-txt-erro'), topo);
   confere('a contagem de anexos', /Anexos \(2\)/.test(topo), topo);
-  confere('não repete o "Tipo | Chassi" no corpo', !(await textoDa(page, '.acn-eng-bom .acn-modal-corpo')).includes('Tipo:'));
+  confere('não repete o "Tipo | Chassi" no corpo', !(await textoDa(page, '.acn-eng-bom .acn-vn-janela-meio')).includes('Tipo:'));
   await foto(page, 'topo_2_topo');
 
   console.log('\n3) anexos e textos inteiros');
@@ -136,13 +136,13 @@ const patches = (gravacoes) => gravacoes.filter((g) => /\/rest\/v1\/oples\?/.tes
   const linhaFalta = await textoDa(page, '[data-teste="falta-bom"]');
   confere('a linha de baixo diz o que ficou fora', /material calculado fora da BOM \(1\): ZZ PARAFUSO/.test(linhaFalta), linhaFalta);
   const n0 = patches(gravacoes).length;
-  await clicarTexto(page, 'SALVAR CONFIGURAÇÃO', '.acn-eng-bom'); await espera(2000);
+  await clicarTexto(page, 'Salvar configuração', '.acn-eng-bom'); await espera(2000);
   const d = await dialogo(page);
   confere('pergunta antes', !!d && /material calculado fora da BOM/.test(d) && /Salvar mesmo assim\?/.test(d), d);
   await foto(page, 'topo_4_pergunta');
   await clicarNoDialogo(page, true); await espera(800);
   confere('"Cancelar" não grava', patches(gravacoes).length === n0);
-  await clicarTexto(page, 'SALVAR CONFIGURAÇÃO', '.acn-eng-bom'); await espera(1500);
+  await clicarTexto(page, 'Salvar configuração', '.acn-eng-bom'); await espera(1500);
   await clicarNoDialogo(page, false); await espera(3000);
   confere('confirmando, grava', patches(gravacoes).length === n0 + 1, patches(gravacoes).map((g) => g.url));
 

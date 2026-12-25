@@ -17,9 +17,16 @@ import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { kitFechado, saiuDoComercial } from './MudancaDeVenda';
 import { depoisDaMudanca, type UnidadeMudada } from './MudancaDeVendaDados';
 import { BotaoPedirMudanca, motivoDoGerente } from './MudancaDeVendaTela';
-import { diaBR, hojeISO, Botao, BotaoFechar, BotaoLink, MenuAcoes, Selo } from './Interface';
+import { diaBR, hojeISO, Botao, BotaoLink, Chips, MenuAcoes, Selo } from './Interface';
+import { mdiChevronDown, mdiChevronUp, mdiEyeOutline, mdiMagnify, mdiPause, mdiPlay, mdiPrinterOutline } from '@mdi/js';
 import { mdiBookOpenPageVariantOutline, mdiPencilOutline, mdiFormatListNumbered, mdiPencilBoxMultipleOutline, mdiLinkVariant, mdiLink, mdiContentCopy, mdiSwapHorizontal, mdiDeleteOutline, mdiMessageTextOutline, mdiAccountWrenchOutline, mdiCartOutline, mdiTruckFastOutline } from '@mdi/js';
 import Icone from './Icone';
+import { mdiAlertOutline, mdiLockOutline, mdiShieldCheckOutline, mdiFileDocumentOutline, mdiCurrencyUsd, mdiImageOutline, mdiClipboardCheckOutline, mdiPackageVariantClosed, mdiClipboardTextOutline } from '@mdi/js';
+import { CartaoVn, FaixaVn, LinhaVn, ParteVn, PassosVn, SeloVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
+import { textoDoPrazo } from './VisualNovoRegras';
+import { passosDaOp } from './OpPassos';
+import './visual-novo-op.css';   // visual novo, etapa 2 (25/12/2026): a janela da OP
 import React, { useState, useEffect, useMemo, useRef, Suspense, lazy } from 'react';
 import type { Opl } from './OpTipo';
 import type { Livre } from './AcnTabSharedTipos';
@@ -76,6 +83,8 @@ import { itensPreenchidos } from './DemandaItens';
 import { EquipeDaOpResumo } from './EquipeDaOp';
 import { lerValorDigitado } from './LerValor';
 import { ChegadaDoVeiculo } from './ChegadaDoVeiculoBotao';
+import { BlocoPrometida } from './DataPrometidaTela';
+import { ChegadaDoLote } from './ChegadaDoLoteTela';
 import { TelaSobDemanda } from './CarregarTela';
 import { diaEmBrasilia } from './ChegadaDoVeiculo';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -117,7 +126,7 @@ function AnexosOPSection({ oplId, semFotosDoEnvio }: { oplId: string; semFotosDo
   const [anexos, setAnexos] = useState<Livre[]>([]);
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
-  const TIPO_ICONE: Record<string, string> = { proposta:'📋', orcamento:'💰', documento:'📄', foto:'🖼️', checklist_entrega:'✅', foto_envio:'📦' };
+  const TIPO_ICONE: Record<string, string> = { proposta: mdiClipboardTextOutline, orcamento: mdiCurrencyUsd, documento: mdiFileDocumentOutline, foto: mdiImageOutline, checklist_entrega: mdiClipboardCheckOutline, foto_envio: mdiPackageVariantClosed };
 
   useEffect(() => {
     if (!oplId) return;
@@ -132,7 +141,7 @@ function AnexosOPSection({ oplId, semFotosDoEnvio }: { oplId: string; semFotosDo
   }, [oplId, semFotosDoEnvio]);
 
   if (loading) return <div className="acn-ats-anx-msg">Carregando documentos...</div>;
-  if (erro) return <div className="acn-opl-aviso erro">Não foi possível ler os documentos anexados ({erro}). Isso não quer dizer que não existam.</div>;
+  if (erro) return <FaixaVn tom="ruim" titulo={`Não foi possível ler os documentos anexados (${erro})`}>Isso não quer dizer que não existam.</FaixaVn>;
   if (anexos.length === 0) return <div className="acn-ats-anx-msg">Nenhum documento anexado.</div>;
 
   return (
@@ -140,7 +149,7 @@ function AnexosOPSection({ oplId, semFotosDoEnvio }: { oplId: string; semFotosDo
     <div className="acn-ats-anx">
       {anexos.map(a => (
         <div key={a.id} className="acn-ats-anx-item">
-          <span className="acn-ats-anx-ic">{TIPO_ICONE[a.tipo] || '📄'}</span>
+          <span className="acn-ats-anx-ic"><Icone path={TIPO_ICONE[a.tipo] || mdiFileDocumentOutline} size={18} /></span>
           <div className="acn-ats-anx-meio">
             {/* a cor do link vem do tipo do documento; tipo desconhecido usa a do "documento" */}
             <LinkDeArquivo nome={a.nome} valor={a.url} className="acn-ats-anx-lnk" data-tipo={TIPO_ICONE[a.tipo] ? a.tipo : 'documento'}>
@@ -183,70 +192,41 @@ export function BotaoPendencias({ opl, opl_id }: { opl: string; opl_id?: string 
 
   return (
     <>
-      <Botao className="acn-ats-b acn-ats-pend-bt" onClick={abrir} title="Ver pendências desta OP">
-        📋 Pendências
-      </Botao>
+      <Botao pequeno onClick={abrir} title="Ver pendências desta OP">Pendências</Botao>
 
       {open && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-ats-pend-box">
-            <div className="modal-title">Pendências — OP {opl}</div>
-            {loading ? (
-              <div className="acn-ats-pend-msg">Carregando...</div>
-            ) : erro ? (
-              <div>
-                <div className="acn-opl-aviso erro">Não foi possível ler as pendências desta OP ({erro}). Isso não quer dizer que não existam.</div>
-                <div className="acn-ats-pend-novo"><Botao pequeno onClick={buscar}>Tentar de novo</Botao></div>
-              </div>
-            ) : pendencias.length === 0 ? (
-              <div className="acn-ats-pend-ok">
-                ✓ Nenhuma pendência aberta para esta OP.
-              </div>
-            ) : (
-              <>
-                <div className="acn-ats-pend-sub">
-                  {pendencias.length} pendência(s) em aberto em {[...new Set(pendencias.map(p => p.setor_destino))].join(', ')}
-                </div>
-                <table className="acn-ats-pend-tab">
-                  <thead>
-                    <tr className="acn-ats-pend-cab">
-                      <th className="acn-ats-pend-th">Setor</th>
-                      <th className="acn-ats-pend-th">Descrição</th>
-                      <th className="acn-ats-pend-th">Status</th>
-                      <th className="acn-ats-pend-th">Responsável</th>
-                      <th className="acn-ats-pend-th">Abertura</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pendencias.map(p => {
-                      const isAjuste = p.descricao?.startsWith('[AJUSTE]');
-                      const desc = isAjuste ? p.descricao.replace('[AJUSTE] ', '') : (p.descricao || '—');
-                      return (
-                        <tr key={p.id} className={'acn-ats-pend-tr' + (isAjuste ? ' ajuste' : '')}>
-                          <td className="acn-ats-pend-td set">{p.setor_destino || '—'}</td>
-                          <td className="acn-ats-pend-td desc" title={desc}>
-                            {isAjuste && <span className="acn-ats-selo-ajuste">AJUSTE</span>}
-                            {desc}
-                          </td>
-                          <td className="acn-ats-pend-td">
-                            <span className="acn-ats-pend-st" data-status={p.status === 'Em Andamento' ? 'and' : 'pend'}>{p.status}</span>
-                          </td>
-                          <td className="acn-ats-pend-td resp">{p.responsavel_nome || '—'}</td>
-                          <td className="acn-ats-pend-td data">
-                            {p.data_abertura ? new Date(p.data_abertura).toLocaleDateString('pt-BR') : '—'}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </>
-            )}
-            <div className="acn-ats-pend-rod">
-              <Botao data-acn-fechar className="acn-ats-b acn-ats-mbt" onClick={() => setOpen(false)}>Fechar</Botao>
+        <JanelaVn nome="Pendências da OP" titulo={`Pendências — OP ${opl}`} tamanho="media" className="acn-jop-form" onFechar={() => setOpen(false)}
+          sub={!loading && !erro && pendencias.length > 0 && `${pendencias.length} pendência(s) em aberto em ${[...new Set(pendencias.map(p => p.setor_destino))].join(', ')}`}
+          rodape={<Botao onClick={() => setOpen(false)}>Fechar</Botao>}>
+          {loading ? (
+            <div className="acn-empty">Carregando...</div>
+          ) : erro ? (
+            <FaixaVn tom="ruim" acao={<Botao pequeno onClick={buscar}>Tentar de novo</Botao>}>Não foi possível ler as pendências desta OP ({erro}). Isso não quer dizer que não existam.</FaixaVn>
+          ) : pendencias.length === 0 ? (
+            <FaixaVn tom="bom">Nenhuma pendência aberta para esta OP.</FaixaVn>
+          ) : (
+            <div className="acn-rolagem">
+              <table className="acn-tabela">
+                <thead><tr><th>Setor</th><th>Descrição</th><th>Status</th><th>Responsável</th><th>Abertura</th></tr></thead>
+                <tbody>
+                  {pendencias.map(p => {
+                    const isAjuste = p.descricao?.startsWith('[AJUSTE]');
+                    const desc = isAjuste ? p.descricao.replace('[AJUSTE] ', '') : (p.descricao || '—');
+                    return (
+                      <tr key={p.id} data-ajuste={isAjuste ? '' : undefined}>
+                        <td><b>{p.setor_destino || '—'}</b></td>
+                        <td>{isAjuste && <SeloVn tom="atencao">Ajuste</SeloVn>} {desc}</td>
+                        <td><SeloVn tom={p.status === 'Em Andamento' ? 'info' : 'atencao'}>{p.status}</SeloVn></td>
+                        <td>{p.responsavel_nome || '—'}</td>
+                        <td>{p.data_abertura ? new Date(p.data_abertura).toLocaleDateString('pt-BR') : '—'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          </div>
-        </div>
+          )}
+        </JanelaVn>
       )}
     </>
   );
@@ -327,146 +307,97 @@ export function OplMovimentadas({ setor, aberto }: { setor: string; aberto?: boo
   const temFiltro = fOperador || fDataInicio || fDataFim;
 
   return (
-    <div className="acn-ats-mv">
-      <div className="opl-mov-hdr" onClick={() => setOpen(o => !o)}>
-        <span>📋 Histórico de Movimentações OP</span>
-        <span>{open ? '▲' : '▼'}</span>
-      </div>
+    <section className="acn-vn acn-mov">
+      <button type="button" className="acn-mov-cab" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        <span>Histórico de Movimentações OP</span>
+        <Icone path={open ? mdiChevronUp : mdiChevronDown} size={20} />
+      </button>
 
       {open && (
-        <div className="opl-mov-body">
-          {/* ── FILTROS ── */}
-          <div className="acn-ats-mv-fil">
-            <div>
-              <div className="acn-ats-mv-rot">Operador</div>
-              <select
-                value={fOperador} onChange={e => setFOperador(e.target.value)}
-                className="acn-ats-mv-campo sel">
+        <div className="acn-mov-corpo">
+          <div className="acn-mov-filtros">
+            <label>
+              <span>Operador</span>
+              <select className="acn-input" value={fOperador} onChange={e => setFOperador(e.target.value)}>
                 <option value="">Todos</option>
                 {operadores.map(op => <option key={op} value={op}>{op}</option>)}
               </select>
-            </div>
-            <div>
-              <div className="acn-ats-mv-rot">Data início</div>
-              <input type="date" value={fDataInicio} onChange={e => setFDataInicio(e.target.value)}
-                className="acn-ats-mv-campo" />
-            </div>
-            <div>
-              <div className="acn-ats-mv-rot">Data fim</div>
-              <input type="date" value={fDataFim} onChange={e => setFDataFim(e.target.value)}
-                className="acn-ats-mv-campo" />
-            </div>
-            <Botao className="acn-ats-b acn-ats-mv-buscar" onClick={() => fetchData()}>
-              🔍 Buscar
-            </Botao>
-            {temFiltro && (
-              <Botao className="acn-ats-b acn-ats-mv-limpar" onClick={() => { limparFiltros(); fetchData({ operador: '', ini: '', fim: '' }); }}>
-                ✕ Limpar
-              </Botao>
-            )}
-            <span className="acn-ats-mv-cont">
-              {loading ? 'Carregando...' : erroLogs ? '—' : `${logs.length} registro(s)`}
-            </span>
+            </label>
+            <label>
+              <span>Data início</span>
+              <input className="acn-input" type="date" value={fDataInicio} onChange={e => setFDataInicio(e.target.value)} />
+            </label>
+            <label>
+              <span>Data fim</span>
+              <input className="acn-input" type="date" value={fDataFim} onChange={e => setFDataFim(e.target.value)} />
+            </label>
+            <Botao variante="primario" icone={mdiMagnify} onClick={() => fetchData()}>Buscar</Botao>
+            {temFiltro && <Botao onClick={() => { limparFiltros(); fetchData({ operador: '', ini: '', fim: '' }); }}>Limpar</Botao>}
+            <span className="acn-mov-conta" role="status">{loading ? 'Carregando...' : erroLogs ? '—' : `${logs.length} registro(s)`}</span>
           </div>
-          {erroOperadores && <div className="acn-opl-aviso erro">Não foi possível ler a lista de operadores ({erroOperadores}); o filtro por operador pode estar incompleto.</div>}
+          {erroOperadores && <FaixaVn tom="ruim">Não foi possível ler a lista de operadores ({erroOperadores}); o filtro por operador pode estar incompleto.</FaixaVn>}
 
-          {/* ── ABAS ── */}
-          <div className="acn-ats-mv-abas">
-            {(['logs','processo'] as const).map(a => (
-              <Botao key={a} className={'acn-ats-b acn-ats-mv-aba' + (aba===a ? ' ativa' : '')} onClick={() => setAba(a)}>
-                {a === 'logs' ? '📝 Logs de Movimentação' : '⚙️ Em Processo'}
-              </Botao>
-            ))}
-          </div>
+          <Chips rotulo="O que mostrar" ativo={aba} onChange={v => setAba(v as 'logs' | 'processo')}
+            itens={[{ id: 'logs', rotulo: 'Logs de Movimentação' }, { id: 'processo', rotulo: 'Em Processo' }]} />
 
-          {/* ── ABA LOGS ── */}
-          {aba === 'logs' && (
-            <div className="acn-ats-mv-rol">
-              {loading ? (
-                <div className="acn-ats-mv-msg">Carregando...</div>
-              ) : erroLogs ? (
-                <div className="acn-opl-aviso erro">Não foi possível ler os registros de movimentação ({erroLogs}). Isso não quer dizer que não existam.</div>
-              ) : logs.length === 0 ? (
-                <div className="acn-ats-mv-msg">Nenhum registro encontrado.</div>
-              ) : (
-                <table className="acn-ats-mv-tab">
-                  <thead><tr className="acn-ats-mv-cab">
-                    <th className="acn-ats-mv-th">Data/Hora</th>
-                    <th className="acn-ats-mv-th">OP</th>
-                    <th className="acn-ats-mv-th">Setor</th>
-                    <th className="acn-ats-mv-th">Evento</th>
-                    <th className="acn-ats-mv-th">Operador</th>
-                    <th className="acn-ats-mv-th">Status anterior → novo</th>
-                  </tr></thead>
-                  <tbody>
-                    {logs.map((l, i) => (
-                      <tr key={l.id || i} className="acn-ats-mv-tr">
-                        <td className="acn-ats-mv-td data">{fmtDt(l.data_hora)}</td>
-                        <td className="acn-ats-mv-td"><strong className="acn-ats-mv-opnum">{l.numero_opl || '—'}</strong></td>
-                        <td className="acn-ats-mv-td setor">{l.setor || '—'}</td>
-                        <td className="acn-ats-mv-td evento" title={l.evento}>
-                          {l.evento || '—'}
-                        </td>
-                        <td className="acn-ats-mv-td">
-                          {l.usuario_nome
-                            ? <span className="acn-ats-mv-chip">{l.usuario_nome}</span>
-                            : <span className="acn-ats-mv-traco">—</span>}
-                        </td>
-                        <td className="acn-ats-mv-td status">
-                          {l.status_anterior && l.status_novo
-                            ? <>{l.status_anterior} <span className="acn-ats-mv-seta">→</span> {l.status_novo}</>
-                            : '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-              {!loading && !erroLogs && logs.length >= 200 && <div className="acn-ajuda acn-ats-mv-nota">Mostrando os 200 registros mais recentes; use os filtros para ver os mais antigos.</div>}
-            </div>
-          )}
-
-          {/* ── ABA EM PROCESSO ── */}
-          {aba === 'processo' && (
-            <div className="acn-ats-mv-rol">
-              {erroOpls && <div className="acn-opl-aviso erro">Não foi possível ler as OPs em processo ({erroOpls}). Isso não quer dizer que não existam.</div>}
-              <table className="acn-ats-mv-tab">
-                <thead><tr className="acn-ats-mv-cab">
-                  <th className="acn-ats-mv-th">OP</th>
-                  <th className="acn-ats-mv-th">Cliente</th>
-                  <th className="acn-ats-mv-th">Tipo</th>
-                  <th className="acn-ats-mv-th">Status</th>
-                  <th className="acn-ats-mv-th">Último Registro</th>
-                  <th className="acn-ats-mv-th">Pendências</th>
-                </tr></thead>
+          {aba === 'logs' && (loading ? (
+            <div className="acn-empty">Carregando...</div>
+          ) : erroLogs ? (
+            <FaixaVn tom="ruim">Não foi possível ler os registros de movimentação ({erroLogs}). Isso não quer dizer que não existam.</FaixaVn>
+          ) : logs.length === 0 ? (
+            <div className="acn-empty">Nenhum registro encontrado.</div>
+          ) : (
+            <div className="acn-rolagem">
+              <table className="acn-tabela acn-mov-tab">
+                <thead><tr><th>Data/Hora</th><th>OP</th><th>Setor</th><th>Evento</th><th>Operador</th><th>Status anterior → novo</th></tr></thead>
                 <tbody>
-                  {opls.length === 0 ? (
-                    <tr><td colSpan={6} className="acn-ats-mv-vazio">{erroOpls ? '—' : 'Nenhuma OP em processo.'}</td></tr>
-                  ) : opls.map((o, i) => {
-                    const ultimoLog = logs.find(l => l.opl_id === o.id);
-                    return (
-                      <tr key={o.id} className="acn-ats-mv-tr">
-                        <td className="acn-ats-mv-td"><strong className="acn-ats-mv-opnum">{o.opl}</strong></td>
-                        <td className="acn-ats-mv-td cli">{o.cliente_nome || '—'}</td>
-                        <td className="acn-ats-mv-td tipo">{o.tipo_projeto || '—'}</td>
-                        <td className="acn-ats-mv-td">
-                          <span className="acn-ats-mv-st">{o.status_geral}</span>
-                        </td>
-                        <td className="acn-ats-mv-td ult">
-                          {ultimoLog ? `${ultimoLog.evento} — ${fmtDt(ultimoLog.data_hora)}` : '—'}
-                        </td>
-                        <td className="acn-ats-mv-td"><BotaoPendencias opl={o.opl} opl_id={o.id} /></td>
-                      </tr>
-                    );
-                  })}
+                  {logs.map((l, i) => (
+                    <tr key={l.id || i}>
+                      <td className="acn-mov-hora">{fmtDt(l.data_hora)}</td>
+                      <td><b>{l.numero_opl || '—'}</b></td>
+                      <td>{l.setor || '—'}</td>
+                      <td className="acn-mov-evento" title={l.evento}>{l.evento || '—'}</td>
+                      <td>{l.usuario_nome || '—'}</td>
+                      <td>{l.status_anterior && l.status_novo ? <>{l.status_anterior} → <b>{l.status_novo}</b></> : '—'}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
-              {!erroOpls && opls.length >= 50 && <div className="acn-ajuda acn-ats-mv-nota">Mostrando as 50 OPs em processo mais recentes.</div>}
             </div>
+          ))}
+          {aba === 'logs' && !loading && !erroLogs && logs.length >= 200 && <div className="acn-ajuda">Mostrando os 200 registros mais recentes; use os filtros para ver os mais antigos.</div>}
+
+          {aba === 'processo' && (
+            <>
+              {erroOpls && <FaixaVn tom="ruim">Não foi possível ler as OPs em processo ({erroOpls}). Isso não quer dizer que não existam.</FaixaVn>}
+              <div className="acn-rolagem">
+                <table className="acn-tabela acn-mov-tab">
+                  <thead><tr><th>OP</th><th>Cliente</th><th>Tipo</th><th>Status</th><th>Último Registro</th><th>Pendências</th></tr></thead>
+                  <tbody>
+                    {opls.length === 0 ? (
+                      <tr><td colSpan={6}>{erroOpls ? '—' : 'Nenhuma OP em processo.'}</td></tr>
+                    ) : opls.map(o => {
+                      const ultimoLog = logs.find(l => l.opl_id === o.id);
+                      return (
+                        <tr key={o.id}>
+                          <td><b>{o.opl}</b></td>
+                          <td>{o.cliente_nome || '—'}</td>
+                          <td>{o.tipo_projeto || '—'}</td>
+                          <td><Selo status={o.status_geral} /></td>
+                          <td className="acn-mov-evento">{ultimoLog ? `${ultimoLog.evento} — ${fmtDt(ultimoLog.data_hora)}` : '—'}</td>
+                          <td><BotaoPendencias opl={o.opl} opl_id={o.id} /></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {!erroOpls && opls.length >= 50 && <div className="acn-ajuda">Mostrando as 50 OPs em processo mais recentes.</div>}
+            </>
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -648,77 +579,42 @@ export function ResumoLoteModal({ opl, onClose, verValores = true }: { opl: stri
   };
 
   return (
-    <div className="modal-overlay acn-ats-rl-ov">
-      <div className="modal-box acn-ats-rl-box">
-        <div className="acn-ats-rl-cab">
-          <div className="acn-ats-rl-tit">
-            <div className="acn-ats-rl-nome">📋 Resumo do lote — OP {base}</div>
-            {unidades && !erroLote && (
-              <div className="acn-ats-rl-sub">
-                {lista[0]?.cliente_nome || '—'} · {lista.length} unidade(s) · progresso médio {pctMedio}%{verValores && <> · valor total <b>{fmtBRL(total)}</b></>}
-              </div>
-            )}
+    <JanelaVn nome="Resumo do lote" titulo={`Resumo do lote — OP ${base}`} classeFundo="acn-ats-rl-ov" className="acn-jop-form" onFechar={onClose}
+      sub={unidades && !erroLote && <>{lista[0]?.cliente_nome || '—'} · {lista.length} unidade(s) · progresso médio {pctMedio}%{verValores && <> · valor total <b>{fmtBRL(total)}</b></>}</>}
+      acoes={<Botao icone={mdiPrinterOutline} onClick={imprimir} disabled={!lista.length}>Imprimir</Botao>}
+      rodape={<Botao onClick={onClose} title="Fechar resumo">Fechar</Botao>}>
+      {!unidades ? (
+        <div className="acn-empty">Carregando...</div>
+      ) : erroLote ? (
+        <FaixaVn tom="ruim" acao={<Botao pequeno onClick={() => setTentativaLote(n => n + 1)}>Tentar de novo</Botao>}>Não foi possível ler as unidades do lote ({erroLote}). Isso não quer dizer que não existam.</FaixaVn>
+      ) : (
+        <>
+          <div className="acn-doss-selos">{Object.entries(porStatus).map(([k, n]) => <SeloVn key={k}>{k}: {n}</SeloVn>)}</div>
+          <div className="acn-rolagem">
+            <table className="acn-tabela acn-rlo">
+              <thead><tr>{['Unidade', 'Status', 'Progresso', 'Veículo', 'Técnico', 'Serviços', 'Prazo', ...(verValores ? ['Valor'] : [])].map(h => <th key={h}>{h}</th>)}</tr></thead>
+              <tbody>
+                {lista.map(u => {
+                  const pr = progressoOpl(u.status_geral);
+                  return (
+                    <tr key={u.id} data-atual={u.opl === opl ? '' : undefined}>
+                      <td><b>{u.opl}</b></td>
+                      <td>{u.status_geral || '—'}</td>
+                      <td><progress className="acn-rlo-prog" data-tom={pr.retrabalho ? 'atencao' : pr.pct >= 100 ? 'bom' : undefined} value={pr.pct} max={100} aria-label={`Progresso de ${u.opl}`} /><small>{pr.pct}%</small></td>
+                      <td>{[u.modelo, u.chassi, u.placa].filter(Boolean).join(' · ') || '—'}</td>
+                      <td>{tecnico(u) || <span className="acn-rlo-sem">sem responsável</span>}</td>
+                      <td className="acn-rlo-serv">{u.resumo_servicos || '—'}</td>
+                      <td>{fmtDataCurta(u.data_prevista_entrega)}</td>
+                      {verValores && <td className="acn-rlo-val">{fmtBRL(u.valor_total)}</td>}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-          <Botao className="acn-ats-b acn-ats-rl-imp" onClick={imprimir} disabled={!lista.length}>
-            🖨️ Imprimir
-          </Botao>
-          <Botao className="acn-ats-b acn-ats-rl-fechar" onClick={onClose} title="Fechar resumo">
-            Fechar
-          </Botao>
-        </div>
-        {!unidades ? (
-          <div className="acn-ats-rl-msg">Carregando...</div>
-        ) : erroLote ? (
-          <div>
-            <div className="acn-opl-aviso erro">Não foi possível ler as unidades do lote ({erroLote}). Isso não quer dizer que não existam.</div>
-            <div className="acn-ats-pend-novo"><Botao pequeno onClick={() => setTentativaLote(n => n + 1)}>Tentar de novo</Botao></div>
-          </div>
-        ) : (
-          <>
-            <div className="acn-ats-rl-stats">
-              {Object.entries(porStatus).map(([k, n]) => (
-                <span key={k} className="acn-ats-rl-stat">
-                  {k}: {n}
-                </span>
-              ))}
-            </div>
-            <div className="acn-ats-rl-rol">
-              <table className="acn-ats-rl-tab">
-                <thead>
-                  <tr className="acn-ats-rl-cab-tr">
-                    {['Unidade', 'Status', 'Progresso', 'Veículo', 'Técnico', 'Serviços', 'Prazo', ...(verValores ? ['Valor'] : [])].map(h => (
-                      <th key={h} className={'acn-ats-rl-th' + (h === 'Valor' ? ' dir' : '')}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {lista.map(u => {
-                    const pr = progressoOpl(u.status_geral);
-                    return (
-                      <tr key={u.id} className={'acn-ats-rl-tr' + (u.opl === opl ? ' atual' : '')}>
-                        <td className="acn-ats-rl-td uni">{u.opl}</td>
-                        <td className="acn-ats-rl-td">{u.status_geral || '—'}</td>
-                        <td className="acn-ats-rl-td prog">
-                          <div className="acn-ats-rl-trilho">
-                            <div className={'acn-ats-rl-barra ' + (pr.retrabalho ? 'retrab' : pr.pct >= 100 ? 'ok' : 'and')} style={{ width: pr.pct + '%' }} />
-                          </div>
-                          <div className="acn-ats-rl-pct">{pr.pct}%</div>
-                        </td>
-                        <td className="acn-ats-rl-td">{[u.modelo, u.chassi, u.placa].filter(Boolean).join(' · ') || '—'}</td>
-                        <td className="acn-ats-rl-td">{tecnico(u) || <span className="acn-ats-rl-sem">sem responsável</span>}</td>
-                        <td className="acn-ats-rl-td serv">{u.resumo_servicos || '—'}</td>
-                        <td className="acn-ats-rl-td prazo">{fmtDataCurta(u.data_prevista_entrega)}</td>
-                        {verValores && <td className="acn-ats-rl-td val">{fmtBRL(u.valor_total)}</td>}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+        </>
+      )}
+    </JanelaVn>
   );
 }
 
@@ -823,7 +719,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
   // o destaque visual em todos eles de uma vez, sem duplicar por módulo. Cada
   // módulo ainda precisa chamar logChange() nos próprios pontos de gravação
   // (rollout em andamento) — aqui só cobre a gravação que este modal faz.
-  const { campoDestaque, marcarComoLido } = useFieldHighlight('oples', opl?.id, currentUser);
+  const { camposNaoLidos, marcarComoLido } = useFieldHighlight('oples', opl?.id, currentUser);
   const fecharEMarcarLido = () => { marcarComoLido(); onClose(); };
   // 25/11/2026 (plano de endereços e rotas, Fase 2): a janela da OP tem endereço próprio (`#/op/<número>`), passo no histórico (o Voltar do navegador a fecha), título da aba
   // e se fecha quando o endereço deixa de ser o dela. Fica aqui, e não em cada tela, porque 11 lugares do sistema abrem esta janela. Fechar pelo Voltar também marca como lido.
@@ -994,20 +890,16 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
     : '—';
   const fmtR$ = (v: unknown) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR', { minimumFractionDigits: 2 })}` : '—';
 
-  // Campo depende de campoDestaque (vem do hook useFieldHighlight), entao nao
-  // da pra subir pro escopo de modulo como o Sec. O useMemo resolve o mesmo
-  // problema: mantem a MESMA identidade de componente entre renders, senao o
-  // React trataria cada render como um tipo novo e remontaria os 30 campos do
-  // modal a cada mudanca de estado. campoDestaque ja e estavel (useCallback).
+  // Campo depende dos campos não lidos (hook useFieldHighlight), então não dá para subir ao escopo do módulo. O useMemo mantém a MESMA identidade de componente
+  // entre as renderizações, senão o React remontaria os 40 campos da janela a cada mudança de estado.
   const Campo = useMemo(() =>
-    ({ label, value, full = false, field }: { label: string; value: React.ReactNode; full?: boolean; field?: string }) =>
+    ({ label, value, full = false, field, tom }: { label: string; value: React.ReactNode; full?: boolean; field?: string; tom?: 'ruim' }) =>
       value != null && value !== '' && value !== false ? (
-        <div className={'acn-opl-campo' + (full ? ' cheio' : '')} style={field ? campoDestaque(field) : undefined}>
-          <div className="acn-opl-rot">{label}</div>
-          <div className="acn-opl-val">{String(value)}</div>
+        <div className="acn-vn-linha" data-cheio={full ? '' : undefined} data-tom={tom} data-novo={field && camposNaoLidos.has(field) ? '' : undefined} title={field && camposNaoLidos.has(field) ? 'Mudou desde a última vez que você abriu' : undefined}>
+          <span>{label}</span><span>{String(value)}</span>
         </div>
       ) : null,
-  [campoDestaque]);
+  [camposNaoLidos]);
 
   const temServTerceiro = !!opl.servico_terceiro;
   // Suporte a múltiplos tipos (novo) e fallback ao campo único (legado)
@@ -1030,20 +922,348 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
   const entregaAtrasada = !!previsaoEntrega && previsaoEntrega < hojeISO() && !['Faturado', 'Cancelado'].includes(opl.status_geral);
   const prazo = (label: string, valor: unknown, field: string, alerta = false) => {
     const v = fmtDt(valor);
-    if (!valor || v === '—') return null;
-    return (
-      <div className={'acn-opl-prazo' + (alerta ? ' atrasado' : '')} style={campoDestaque(field)}>
-        <span className="acn-opl-rot">{label}</span><span className="acn-opl-val">{v}{alerta ? ' · atrasada' : ''}</span>
-      </div>
-    );
+    return !valor || v === '—' ? null : <Campo label={label} value={v + (alerta ? ' · atrasada' : '')} field={field} tom={alerta ? 'ruim' : undefined} />;
   };
   const mostrarFinanceiro = opl.valor_total != null || opl.valor_mao_de_obra != null || opl.valor_mao_de_obra_serralheria != null;
   const mostrarFaturamento = !!(opl.cnpj_faturamento || opl.razao_social_faturamento || opl.centro_custo || opl.observacoes_faturamento);
   const logsVisiveis = historicoAberto ? logs : logs.slice(0, 5);
   const fatos = [opl.cliente_nome, opl.modelo || opl.veiculo, opl.quantidade ? `${opl.quantidade} ${soEnvio(opl.fluxo_entrega) ? 'un' : 'veíc.'}` : null].filter(Boolean);
 
+  const passos = passosDaOp(opl);
+  const andamento = progressoOpl(opl.status_geral, opl);
+  const diasParaEntrega = previsaoEntrega ? Math.round((Date.parse(previsaoEntrega) - Date.parse(hojeISO())) / 86400000) : null;
+  const saiEmbalada = terminaEmEnvio(opl.fluxo_entrega) || opl.tipo_projeto === TIPO_VENDA_ENVIO;
+  const recarregarTudo = () => { recarregarOpl(); recarregarLogs(); };
+
   return (
-    <div className="acn-opl-overlay">
+    <>
+      <JanelaVn nome={`OP ${opl.opl}`} titulo={`OP ${opl.opl}`} className="acn-opl acn-jop" classeFundo="acn-opl-overlay" onFechar={fecharEMarcarLido}
+        selos={<>
+          {entregaAtrasada && <SeloVn tom="ruim">{textoDoPrazo(diasParaEntrega)}</SeloVn>}
+          <Selo status={opl.status_geral || 'Sem status'} />
+          <OrigemVendaBadge origem={opl.origem_venda} />
+        </>}
+        sub={<>{[...fatos, opl.faturamento_empresa || 'ACN', opl.tipo_projeto || 'OP'].join(' · ')}{previsaoEntrega && <span className={entregaAtrasada ? 'acn-txt-erro' : undefined}> · entrega {fmtDt(opl.data_prevista_entrega)}{entregaAtrasada ? ' (atrasada)' : ''}</span>}</>}
+        acoes={<>
+          <Botao variante="primario" icone={mdiBookOpenPageVariantOutline} onClick={() => setVerDossie(true)}
+            title="Tudo que está ligado a esta OP: demandas, compras, frete, engenharia, qualidade e linha do tempo — com PDF">Dossiê</Botao>
+          <BotaoPausarOp op={opl} currentUser={usuario} onMudou={recarregarTudo} />
+          {/* o link desta OP, para colar numa mensagem ou e-mail (Fase 2 do plano de endereços, 25/11/2026): abre direto nesta janela, em qualquer tela */}
+          <Botao icone={mdiLink} onClick={() => copiarLinkDaOpComAviso(opl)} title="Copiar o link desta OP para colar numa mensagem ou e-mail" aria-label="Copiar o link desta OP"><span className="acn-jop-rot-link">Copiar link</span></Botao>
+          <MenuAcoes pequeno={false} rotulo="Mais ações da OP" itens={[
+            { rotulo: 'Editar OP', icone: mdiPencilOutline, onClick: () => setEditando(true), oculto: !podeEditarTudo },
+            { rotulo: 'Editar lote', icone: mdiPencilBoxMultipleOutline, onClick: abrirEdicaoLote, oculto: !(podeEditarTudo && qtdLote > 1) },
+            { rotulo: `Abrir o lote (${qtdLote})`, icone: mdiLinkVariant, onClick: () => setAbrirLote(true), oculto: qtdLote <= 1 },
+            { rotulo: `Resumo do lote (${qtdLote})`, icone: mdiFormatListNumbered, onClick: () => setVerResumoLote(true), oculto: qtdLote <= 1 },
+            { rotulo: 'Alterar o número da OP', icone: mdiPencilOutline, onClick: trocarNumero, oculto: !podeTrocarNumero },
+            // quem abre OP (Admin, gerentes e a equipe de Comercial/CRM e Licitações, que valem como gerente do setor); a cópia nasce como OP nova, no PCP
+            { rotulo: 'Copiar OP', icone: mdiContentCopy, onClick: () => setCopiando(true), oculto: !podeCopiarOp(usuario) },
+            // saída conjunta (11/12/2026): o Comercial pede que esta OP de envio saia no mesmo dia que outras (cada uma com o seu frete); quem já está num grupo vê o grupo
+            { rotulo: opl?.saida_conjunta_id ? 'Ver a saída conjunta' : 'Sair no mesmo dia com outras OPs', icone: mdiTruckFastOutline, onClick: () => setVendoSaidaConjunta(true),
+              oculto: !podeAbrirSaidaConjunta(opl) || (!opl?.saida_conjunta_id && !podePedirSaidaConjunta(usuario)) },
+            // só a unidade de um lote (o fluxo misto nasce no lote) e quem tem poder de gerente; a janela confere a etapa e explica quando não dá
+            { rotulo: 'Trocar o fluxo desta unidade', icone: mdiSwapHorizontal, onClick: () => setTrocandoFluxo(true), oculto: !(temPoderDeGerente(usuario) && qtdLote > 1 && ehUnidadeDeLote(opl?.opl)) },
+            // qualquer pessoa pede (decidido em 22/11/2026): película, plotagem, pintura, lavagem e afins feitos por quem é de fora; o quadro está em Serviços de terceiros
+            { rotulo: 'Solicitar serviço de terceiro', icone: mdiAccountWrenchOutline, onClick: () => setPedindoTerceiro(true), oculto: !podePedirTerceiro },
+            // só Admin e gerentes de verdade (a equipe do Comercial, que vale como gerente do setor, não exclui); o banco confere o perfil de novo
+            { rotulo: 'Excluir OP', icone: mdiDeleteOutline, onClick: excluirEstaOp, perigo: true, oculto: !podeExcluirOp(usuario) },
+          ]} />
+        </>}
+        lado={<>
+          {/* ═════════ Coluna estreita: quem, quando, onde e quanto ═════════ */}
+          <CartaoVn titulo="Identificação">
+            <Campo label="Número OP" value={opl.opl} />
+            <div className="acn-vn-linha"><span>Origem da venda</span><span>
+              {podeEditarOrigem(usuario) ? (
+                <select aria-label="Origem da venda" className={'acn-input acn-jop-origem' + (opl.origem_venda ? '' : ' pendente')} value={opl.origem_venda || ''} onChange={e => trocarOrigem(e.target.value)}>
+                  {!opl.origem_venda && <option value="">— informar —</option>}
+                  {ORIGENS.map(o => <option key={o.valor} value={o.valor}>{o.label}</option>)}
+                </select>
+              ) : <OrigemVendaBadge origem={opl.origem_venda} />}
+            </span></div>
+            <Campo label="Empresa" value={opl.faturamento_empresa} />
+            <Campo label="Tipo de projeto" value={opl.tipo_projeto} />
+            <Campo label="Cliente" value={opl.cliente_nome} />
+            <Campo label="CPF/CNPJ do cliente" value={formatarDocumento(opl.cliente_documento)} field="cliente_documento" />
+            <Campo label="Cliente final" value={opl.cliente_final} field="cliente_final" />
+            <Campo label="Vendedor" value={opl.vendedor} field="vendedor" />
+            <Campo label="Canal de venda" value={opl.canal_venda} field="canal_venda" />
+            <Campo label="Edital" value={opl.edital} field="edital" />
+            <Campo label="Nº da proposta" value={opl.proposta} field="proposta" />
+            {opl.crm_oportunidade_id && (
+              <div className="acn-vn-linha"><span>Proposta</span><span>
+                <BotaoLink onClick={() => abrirVinculo({ tipo: 'pv', id: opl.crm_oportunidade_id, descricao: opl.opl })}>Proposta CRM</BotaoLink>
+              </span></div>
+            )}
+            <Campo label="NF-e (material)" value={opl.numero_nf} />
+            <Campo label="NFS-e (serviço)" value={opl.numero_nf_servico} />
+            <Campo label="Criado por" value={opl.criado_por_nome || opl.criado_por} />
+            {/* a coluna é data_criacao; "criado_em" não existe em oples e o campo saía sempre vazio (29/09/2026) */}
+            <Campo label="Cadastrado em" value={fmtDtH(opl.data_criacao || opl.criado_em)} />
+          </CartaoVn>
+
+          <CartaoVn titulo="Prazos">
+            {prazo('Data de entrada', opl.data_entrada, 'data_entrada')}
+            {prazo('Previsão de chegada do veículo', opl.data_chegada_veiculo, 'data_chegada_veiculo')}
+            {/* 24/11/2026: a chegada de verdade (botão "Veículo chegou à matriz") e o prazo em dias que o Comercial deu na abertura; a entrega é chegada + dias */}
+            {prazo('Chegada do veículo à matriz', opl.veiculo_chegou_em ? diaEmBrasilia(opl.veiculo_chegou_em) : null, 'veiculo_chegou_em')}
+            <Campo label="Prazo após a chegada" value={opl.prazo_dias_apos_chegada != null ? `${opl.prazo_dias_apos_chegada} dia(s)` : null} field="prazo_dias_apos_chegada" />
+            {prazo('Aceite do cliente', opl.data_aceite_cliente, 'data_aceite_cliente')}
+            {prazo('Prazo entrega produção', opl.prazo_entrega_producao, 'prazo_entrega_producao')}
+            {prazo('Prazo entrega comercial', opl.prazo_entrega_comercial, 'prazo_entrega_comercial')}
+            {prazo('Previsão de entrega', opl.data_prevista_entrega, 'data_prevista_entrega', entregaAtrasada)}
+            {!opl.data_entrada && !opl.data_chegada_veiculo && !opl.data_aceite_cliente && !opl.prazo_entrega_producao && !opl.prazo_entrega_comercial && !opl.data_prevista_entrega && (
+              <div className="acn-ajuda">Nenhum prazo registrado.</div>
+            )}
+            <Campo label="Prazo de garantia" value={opl.prazo_garantia} field="prazo_garantia" />
+          </CartaoVn>
+
+          <CartaoVn titulo={soEnvio(opl.fluxo_entrega) ? 'Envio' : 'Veículo e entrega'} className="acn-jop-pilha">
+            {/* 24/11/2026: o SAC (ou o PCP, a Adaptação e o Comercial) registra aqui que o carro entrou no pátio; ver ChegadaDoVeiculo.ts */}
+            <ChegadaDoVeiculo opl={opl} usuario={usuario} aoRegistrar={() => { recarregarTudo(); recarregarAcomps(); }} />
+            <ChegadaDoLote opl={opl} usuario={usuario} aoRegistrar={() => { recarregarTudo(); recarregarAcomps(); }} />
+            {/* Comercial, Onda 4: a data prometida ao cliente, separada da previsão da fábrica */}
+            <BlocoPrometida opl={opl} usuario={usuario} aoMudar={() => { recarregarTudo(); }} />
+            <TelaSobDemanda chave={opl.id}><QuadroRemessaDaOp key={opl.id} opl={opl} currentUser={usuario} /></TelaSobDemanda>
+            {/* quem paga o frete só aparece em OP que sai daqui embalada */}
+            {saiEmbalada && <div><SeloFrete o={opl} /></div>}
+            <div>
+              <Campo label="Veículo (catálogo)" value={fichaVeiculo ? textoVeiculo(fichaVeiculo) : null} field="veiculo_id" />
+              <Campo label="Modelo" value={opl.modelo} field="modelo" />
+              <Campo label="Chassi" value={opl.chassi} field="chassi" />
+              <Campo label="Placa" value={opl.placa} field="placa" />
+              <Campo label="Equipamento / veículo" value={opl.veiculo} field="veiculo" />
+              <Campo label="Local de instalação" value={opl.local_instalacao} field="local_instalacao" />
+              <Campo label={soEnvio(opl.fluxo_entrega) ? 'Quantidade' : 'Qtd. de veículos'} value={opl.quantidade} field="quantidade" />
+              {/* Rota da entrega: fluxo, destino e frete (cadastrados na criação e na edição) */}
+              <Campo label="Fluxo de entrega" value={opl.fluxo_entrega ? fluxoLabel(opl.fluxo_entrega) : null} field="fluxo_entrega" />
+              <Campo label="Cidade / UF de entrega" value={[opl.destino_cidade, opl.destino_uf].filter(Boolean).join(' / ') || null} field="destino_cidade" />
+              <Campo label="CEP de entrega" value={opl.destino_cep} field="destino_cep" />
+              <Campo label="Frete (CIF/FOB)" value={opl.frete_responsavel} field="frete_responsavel" />
+              <Campo label="Observações do envio" value={opl.envio_obs} field="envio_obs" full />
+            </div>
+          </CartaoVn>
+
+          <CartaoVn titulo="Responsáveis e situação por setor" className="acn-jop-pilha">
+            <div>
+              <Campo label="Comercial" value={opl.responsavel_comercial || opl.criado_por_nome} field="responsavel_comercial" />
+              <Campo label="Engenharia" value={opl.responsavel_engenharia} field="responsavel_engenharia" />
+              <Campo label="Almoxarifado" value={opl.responsavel_almox} field="responsavel_almox" />
+              <Campo label="Produção" value={opl.responsavel_producao} field="responsavel_producao" />
+              <Campo label="Fiscal" value={opl.responsavel_fiscal} field="responsavel_fiscal" />
+              <Campo label="Qualidade" value={opl.responsavel_qualidade} field="responsavel_qualidade" />
+              <Campo label="Situação geral" value={opl.status_geral} field="status_geral" />
+              <Campo label="Situação da BOM" value={opl.status_bom} field="status_bom" />
+              <Campo label="Situação no Almoxarifado" value={opl.status_almox} field="status_almox" />
+            </div>
+            {/* Quem trabalhou na adaptação e na serralheria (30/09/2026): é o apontamento em que a comissão dos técnicos se apoia; pode ser corrigido daqui até o Fiscal faturar (ver EquipeDaOp.tsx). */}
+            <div><div className="acn-opl-rot">Quem trabalhou na OP</div><EquipeDaOpResumo opl={opl} currentUser={usuario} /></div>
+            {/* BOX da Adaptação (16/11/2026): onde o carro está e por onde já passou; some quando a OP nunca teve BOX informado */}
+            {Array.isArray(opl.boxes_historico) && opl.boxes_historico.length > 0 && <ResumoDosBoxes opl={opl} />}
+          </CartaoVn>
+
+          {(mostrarFinanceiro || mostrarFaturamento) && (
+            <CartaoVn titulo="Financeiro e faturamento">
+              {mostrarFinanceiro && (currentUser?.ver_valores === false ? (
+                <div className="acn-ajuda acn-jop-restrito"><Icone path={mdiLockOutline} size={16} /> Valores financeiros restritos — sem permissão de visualização.</div>
+              ) : (
+                <>
+                  <Campo label="Valor total" value={opl.valor_total != null ? fmtR$(opl.valor_total) : null} field="valor_total" />
+                  <Campo label="Valor M.O." value={opl.valor_mao_de_obra != null ? fmtR$(opl.valor_mao_de_obra) : null} field="valor_mao_de_obra" />
+                  <Campo label="Valor M.O. Serralheria" value={opl.valor_mao_de_obra_serralheria != null ? fmtR$(opl.valor_mao_de_obra_serralheria) : null} field="valor_mao_de_obra_serralheria" />
+                  <Campo label="Faturamento" value={opl.faturamento_empresa} field="faturamento_empresa" />
+                </>
+              ))}
+              {mostrarFaturamento && (
+                <>
+                  <Campo label="CNPJ / CPF de faturamento" value={opl.cnpj_faturamento} field="cnpj_faturamento" />
+                  <Campo label="Razão social de faturamento" value={opl.razao_social_faturamento} field="razao_social_faturamento" />
+                  <Campo label="Centro de custo" value={opl.centro_custo} field="centro_custo" />
+                  <Campo label="Observações de faturamento" value={opl.observacoes_faturamento} field="observacoes_faturamento" full />
+                </>
+              )}
+            </CartaoVn>
+          )}
+        </>}>
+
+        {/* ═════════ Situação: onde está agora, o andamento e o que pede ação ═════════ */}
+        <div className="acn-jop-situacao">
+          {erroOpl && <FaixaVn tom="ruim" titulo="Não foi possível atualizar os dados desta OP">{erroOpl}. Estão aparecendo os da lista, que podem estar desatualizados.</FaixaVn>}
+          <FaixaOpPausada op={opl} currentUser={usuario} onMudou={recarregarTudo} />
+          <FaixaSaidaConjunta op={opl} currentUser={usuario} onMudou={recarregarTudo} />
+          {/* 11/12/2026: OP de garantia: quem abre precisa saber logo que não é venda */}
+          {ehOpDeGarantia(opl) && <div data-teste="faixa-op-de-garantia"><FaixaVn tom="ruim" icone={mdiShieldCheckOutline} titulo="OP de GARANTIA">Material enviado ao cliente sem cobrança (valor zero, não gera comissão). Depois do frete vai direto ao Fiscal, que emite a nota de remessa em garantia; não passa pela liberação do Comercial.</FaixaVn></div>}
+          <OndeEstaAgoraAuto op={opl} onAbrirDossie={() => setVerDossie(true)} onAbrirFrete={podeAbrirFrete(usuario) ? abrirFretePeloEndereco : null} />
+          {/* 16/12/2026: os seriais à vista logo no alto da janela, em qualquer etapa (antes ficavam no fim do cartão dos itens) */}
+          <SeriaisDaOp texto={opl.seriais_equipamentos} />
+          {opl.status_geral !== 'Cancelado' && (
+            <div className="acn-jop-andamento">
+              {passos && <PassosVn etapas={passos.etapas} atual={passos.atual} />}
+              <p data-tom={andamento.retrabalho ? 'atencao' : undefined}>{andamento.retrabalho && <Icone path={mdiAlertOutline} size={15} />}Progresso — {andamento.label} · <b>{andamento.pct}%</b></p>
+            </div>
+          )}
+
+          {/* LIBERAR PARA FISCAL (aparece automaticamente quando aguardando) */}
+          {aguardaLiberacaoComercial(opl.status_geral) && (
+            <FaixaVn tom="bom" titulo={<>{opl.resultado_cq === 'Aprovado' ? 'Aprovado pelo CQ. ' : ''}Aguardando liberação comercial</>}
+              acao={<Botao variante="primario" onClick={confirmarLiberarParaFiscal} disabled={liberando}>{liberando ? 'Liberando...' : 'Liberar para Fiscal'}</Botao>}>
+              Esta OP está pronta. Libere para o Fiscal emitir a nota fiscal.
+              {!opl.seriais_equipamentos && <div className="acn-jop-sem-serial"><Icone path={mdiAlertOutline} size={15} /> Números de série ainda não informados pelo Almoxarifado no kiting.</div>}
+            </FaixaVn>
+          )}
+
+          {/* a caixinha só avisa que a OP precisa; o botão abre o pedido já ligado a ela (T2 de Serviços de terceiros, 23/11/2026) */}
+          {temServTerceiro && (
+            <FaixaVn tom="atencao" icone={mdiAccountWrenchOutline} titulo="Necessita serviço de terceiro"
+              acao={podePedirTerceiro ? <Botao pequeno variante="secundario" onClick={() => setPedindoTerceiro(true)}>Solicitar o serviço</Botao> : undefined}>
+              {tiposServ.join(' · ')}{obsServTerceiro && <div>Obs: {obsServTerceiro}</div>}
+            </FaixaVn>
+          )}
+        </div>
+
+        {/* ═════════ O que é e o que tem que ser feito ═════════ */}
+        <ParteVn titulo="Itens da OP: vendido × BOM × separado no kit">
+          {editandoVendido ? (
+            <div className="acn-jop-pilha">
+              <SeletorEscopo opl={opl.opl} tamanho={qtdLote} valor={escopoVendido} onChange={setEscopoVendido} />
+              <ItensVendidosEditor itens={editandoVendido} onChange={setEditandoVendido} crmId={opl.crm_oportunidade_id || null} unidades={qtdLote > 1 ? qtdLote : 1}
+                comSetor={ehEnvioDeMaterial(opl) || ehFluxoDeAdaptacao(opl)} setorPadrao={setorPadraoDaVenda(opl)} />
+              <div className="acn-opl-botoes">
+                <Botao data-acn-parte variante="primario" onClick={salvarVendido}>{escopoVendido === 'lote' && qtdLote > 1 ? `Salvar nas ${qtdLote} unidades` : 'Salvar itens vendidos'}</Botao>
+                <Botao onClick={() => { setEscopoVendido('unidade'); setEditandoVendido(null); }}>Cancelar</Botao>
+              </div>
+            </div>
+          ) : (
+            <div className="acn-jop-pilha">
+              {/* Como o carro chegou — tirado na abertura da OP. É o que resolve discussão de avaria no fim do serviço (28/09/2026). */}
+              {(opl.fotos_veiculo || []).length > 0 && (
+                <CartaoVn titulo={`Como o carro chegou (${opl.fotos_veiculo.length})`}><FotosVeiculoVer fotos={opl.fotos_veiculo} tamanho={72} /></CartaoVn>
+              )}
+              <QuadroItensOp opl={opl} />
+              {!(opl.itens_vendidos || []).length && !(opl.bom_itens || []).length && (
+                <div className="acn-ajuda">Sem itens vendidos nem BOM registrados.</div>
+              )}
+              {/* as respostas sobre o carro e a linha de botões: "Editar itens vendidos" e, ao lado, responder ou corrigir as respostas (07/12/2026) */}
+              <RespostasDaOp op={opl} resumo acoes={podeEditarVendido ? (
+                <Botao pequeno icone={mdiPencilOutline} onClick={() => { itensLidosRef.current = opl.itens_vendidos; setEditandoVendido((opl.itens_vendidos || []).length ? opl.itens_vendidos : []); }}>
+                  {(opl.itens_vendidos || []).length ? 'Editar itens vendidos' : 'Informar itens vendidos'}
+                </Botao>
+              ) : podePedirMudanca ? <BotaoPedirMudanca op={opl} currentUser={usuario} /> : undefined} />
+            </div>
+          )}
+
+          {/* Seriais dos itens instalados (informados pelo CQ na auditoria aprovada) */}
+          {erroSeriaisCq && <FaixaVn tom="ruim">Não foi possível ler os seriais do CQ ({erroSeriaisCq}).</FaixaVn>}
+          {seriaisCq && Array.isArray(seriaisCq.seriais_instalados) && seriaisCq.seriais_instalados.length > 0 && (
+            <ParteVn titulo={`Seriais dos itens instalados (CQ · ${seriaisCq.auditor_nome || '—'} · ${fmtDtH(seriaisCq.data_auditoria)})`}>
+              <div className="acn-rolagem"><table className="acn-vn-tabela">
+                <thead><tr><th>Item</th><th>Qtd</th><th>Seriais</th></tr></thead>
+                <tbody>
+                  {seriaisCq.seriais_instalados.map((s: Livre, k: number) => (
+                    <tr key={k}>
+                      <td>{s.item}</td><td>{s.quantidade}</td>
+                      <td>{s.sem_serial ? <span className="acn-fraco">sem serial — {s.motivo || 'sem motivo'}</span> : (s.seriais || []).join(', ')}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table></div>
+            </ParteVn>
+          )}
+        </ParteVn>
+
+        {/* ── Compras ligadas a esta OP: material que vai chegar. A parte aparece sempre: é onde mora o botão de pedir compra (OP cancelada só consulta) ── */}
+        <ParteVn titulo={`Compras vinculadas (${comprasVinculadas.length})`} extra={opl.status_geral !== 'Cancelado' && (
+          <Botao pequeno variante="secundario" icone={mdiCartOutline} onClick={() => { setAvisoCompra(''); setPedindoCompra(true); }}
+            title="Pedir ao Compras um material para esta OP: o pedido fica ligado a ela">Solicitar compra</Botao>
+        )}>
+          {erroCompras && <FaixaVn tom="ruim" titulo={`Não foi possível ler as compras vinculadas (${erroCompras})`}>Isso não quer dizer que não existam.</FaixaVn>}
+          {erroEntregasCompras && <FaixaVn tom="ruim" titulo={`Não foi possível ler a data de cada fornecedor (${erroEntregasCompras})`}>Nas compras de vários fornecedores a data mostrada é a mais distante.</FaixaVn>}
+          {avisoCompra && <FaixaVn tom="bom">{avisoCompra}</FaixaVn>}
+          {!comprasVinculadas.length && !erroCompras && <div className="acn-ajuda">Nenhuma compra pedida para esta OP ainda.</div>}
+          {comprasVinculadas.length > 0 && <div className="acn-jop-compras">
+            {comprasVinculadas.map(c => (
+              <button key={c.id} type="button" className="acn-jop-compra" onClick={() => abrirVinculo({ tipo: 'compra', id: c.id, descricao: c.numero_pedido! })}>
+                <span className="acn-jop-compra-nome"><b>{c.numero_pedido}</b> {nomeDoPedido(c)}</span>
+                <span className="acn-jop-compra-meta">
+                  {currentUser?.ver_valores !== false && c.valor_compra != null && <span>{fmtR$(c.valor_compra)}</span>}
+                  {(() => {
+                    // Recebida ou descartada não tem mais "chegada" a esperar; nas demais, a previsão vira data (vermelha se já passou) ou "sem previsão"
+                    const encerrada = c.status_compra === 'Recebido' || c.status_compra === 'Descartada';
+                    if (encerrada) return null;
+                    // E4: compra com mais de um fornecedor mostra a data (e o que já chegou) de cada um; uma só, como sempre foi
+                    if (temEntrega(c) && !erroEntregasCompras && chegadaDoPedido(c, linhasEntregasCompras, hojeISO()).varias) {
+                      return <span title="Previsão de chegada de cada fornecedor"><span className="acn-fraco">Chega</span> <PrevisaoDoPedido pedido={c} linhas={linhasEntregasCompras} /></span>;
+                    }
+                    const prev = c.data_prevista_recebimento ? String(c.data_prevista_recebimento).slice(0, 10) : '';
+                    const atrasada = !!prev && prev < hojeISO();
+                    return (
+                      <span title="Previsão de chegada da mercadoria" className={!prev ? 'acn-fraco' : atrasada ? 'acn-txt-erro' : undefined}>
+                        {prev ? `Chega ${prev.split('-').reverse().join('/')}${atrasada ? ' (atrasada)' : ''}` : 'sem previsão'}
+                      </span>
+                    );
+                  })()}
+                  <Selo status={c.status_compra} />
+                </span>
+              </button>
+            ))}
+          </div>}
+        </ParteVn>
+
+        <div className="acn-jop-dupla">
+          {/* ── O que fazer e como: serviços, especificações e observações ── */}
+          {(opl.resumo_servicos || opl.especificacoes || opl.observacoes_comercial || opl.observacoes || opl.observacoes_atencao) && (
+            <CartaoVn titulo="Serviços, especificações e observações" className="acn-jop-textos">
+              {opl.observacoes_atencao && <FaixaVn tom="ruim" titulo="Atenção"><Linkify text={opl.observacoes_atencao} /></FaixaVn>}
+              {([['Resumo dos serviços a serem executados', opl.resumo_servicos], ['Especificações', opl.especificacoes], ['Observações comerciais', opl.observacoes_comercial], ['Observações gerais', opl.observacoes]] as const)
+                .map(([nome, texto]) => texto && <div key={nome}><div className="acn-opl-rot">{nome}</div><div className="acn-jop-texto"><Linkify text={texto} /></div></div>)}
+            </CartaoVn>
+          )}
+          <CartaoVn titulo="Documentos anexados"><AnexosOPSection oplId={opl.id} semFotosDoEnvio={saiEmbalada} /></CartaoVn>
+          {/* ── Fotos da mercadoria enviada (07/12/2026): só na OP que termina em envio ── */}
+          {saiEmbalada && <CartaoVn titulo="Fotos do envio"><FotosDoEnvioDaOp opl={opl} usuario={usuario} /></CartaoVn>}
+          {/* ── Atualizações do andamento: observação sobre a OP, com @menção; a última à vista e a janela completa no botão ── */}
+          <CartaoVn titulo={`Atualizações do andamento${acomps.total ? ` (${acomps.total})` : ''}`}>
+            {acomps.erro ? (
+              <FaixaVn tom="ruim" titulo={`Não foi possível ler as atualizações do andamento (${acomps.erro})`}>Isso não quer dizer que não existam.</FaixaVn>
+            ) : !acomps.ultima ? (
+              <div className="acn-ajuda">Nenhuma atualização registrada. Use o botão abaixo para anotar o andamento e marcar pessoas com @.</div>
+            ) : (
+              <>
+                <div className="acn-opl-rot">Última · {fmtDtH(acomps.ultima.criado_em)}{acomps.ultima.usuario_nome ? ` · ${acomps.ultima.usuario_nome}` : ''}{acomps.ultima.setor ? ` (${acomps.ultima.setor})` : ''}</div>
+                <div className="acn-jop-texto"><Linkify text={acomps.ultima.texto} /></div>
+              </>
+            )}
+            <div className="acn-jop-pe"><Botao pequeno variante="secundario" icone={mdiMessageTextOutline} onClick={() => setAtualizando(true)}
+              title="Registrar uma observação ou atualização sobre a OP, marcar pessoas com @ e ler as anteriores">
+              {acomps.total ? 'Ver todas e registrar' : 'Registrar atualização'}
+            </Botao></div>
+          </CartaoVn>
+        </div>
+
+        {/* ── Histórico de movimentações: as 5 últimas à vista, o resto sob demanda ── */}
+        <ParteVn titulo={`Histórico de movimentações${logs.length ? ` (${logs.length})` : ''}`}
+          extra={logs.length > 5 && <Botao pequeno variante="discreto" onClick={() => setHistoricoAberto(v => !v)}>{historicoAberto ? 'Mostrar só as últimas 5' : `Ver todas (${logs.length})`}</Botao>}>
+          {loading ? (
+            <div className="acn-ajuda">Carregando...</div>
+          ) : erroLogs ? (
+            <FaixaVn tom="ruim" titulo={`Não foi possível ler o histórico de movimentações (${erroLogs})`}>Isso não quer dizer que não exista.</FaixaVn>
+          ) : logs.length === 0 ? (
+            <div className="acn-ajuda">Nenhum registro de movimentação.</div>
+          ) : (
+            <ul className="acn-jop-hist">
+              {logsVisiveis.map((l, k) => (
+                <li key={l.id || k}>
+                  <span>{fmtDtH(l.data_hora)}</span>
+                  <span><b>{l.setor || '—'}</b>{` · ${l.usuario_nome || '—'}`}</span>
+                  <p title={l.evento}>{l.evento || '—'}</p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </ParteVn>
+      </JanelaVn>
+      {/* as janelas abertas daqui ficam por cima, presas na altura da janela da OP: o que elas abrem direto na página (as respostas sobre o carro, a partir do Dossiê) tem de ficar por cima delas */}
+      <div className="acn-jop-filhas">
       {abrirLote && (
         <Suspense fallback={null}>
           <ModalLote base={baseDoLote(opl.opl)} currentUser={usuario} onClose={() => setAbrirLote(false)} />
@@ -1108,435 +1328,8 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
           <ModalDossieOp op={opl} onClose={() => setVerDossie(false)} />
         </Suspense>
       )}
-      <div className="acn-opl" role="dialog" aria-label={`OP ${opl.opl}`}>
-
-        {/* ── Cabeçalho: quem é a OP, o essencial em uma linha, o status e as ações agrupadas ── */}
-        <header className="acn-opl-cab acn-opl-cab-op">
-          <div className="acn-opl-cab-txt">
-            <div className="acn-opl-cab-sup">{opl.faturamento_empresa || 'ACN'} · {opl.tipo_projeto || 'OP'}</div>
-            <div className="acn-opl-cab-tit">
-              <span>OP {opl.opl}</span>
-              <OrigemVendaBadge origem={opl.origem_venda} />
-              <Selo status={opl.status_geral || 'Sem status'} />
-            </div>
-            {fatos.length > 0 && <div className="acn-opl-cab-fatos">{fatos.join(' · ')}{previsaoEntrega && <span className={entregaAtrasada ? 'acn-txt-erro' : undefined}> · entrega {fmtDt(opl.data_prevista_entrega)}{entregaAtrasada ? ' (atrasada)' : ''}</span>}</div>}
-          </div>
-          <div className="acn-opl-cab-acoes">
-            <Botao variante="primario" icone={mdiBookOpenPageVariantOutline} onClick={() => setVerDossie(true)}
-              title="Tudo que está ligado a esta OP: demandas, compras, frete, engenharia, qualidade e linha do tempo — com PDF">Dossiê</Botao>
-            <BotaoPausarOp op={opl} currentUser={usuario} onMudou={() => { recarregarOpl(); recarregarLogs(); }} />
-            {/* o link desta OP, para colar numa mensagem ou e-mail (Fase 2 do plano de endereços, 25/11/2026): abre direto nesta janela, em qualquer tela */}
-            <Botao variante="discreto" icone={mdiLink} onClick={() => copiarLinkDaOpComAviso(opl)} title="Copiar o link desta OP para colar numa mensagem ou e-mail" aria-label="Copiar o link desta OP"><span className="acn-opl-cab-rot">Copiar link</span></Botao>
-            <MenuAcoes rotulo="Mais ações da OP" itens={[
-              { rotulo: 'Editar OP', icone: mdiPencilOutline, onClick: () => setEditando(true), oculto: !podeEditarTudo },
-              { rotulo: 'Editar lote', icone: mdiPencilBoxMultipleOutline, onClick: abrirEdicaoLote, oculto: !(podeEditarTudo && qtdLote > 1) },
-              { rotulo: `Abrir o lote (${qtdLote})`, icone: mdiLinkVariant, onClick: () => setAbrirLote(true), oculto: qtdLote <= 1 },
-              { rotulo: `Resumo do lote (${qtdLote})`, icone: mdiFormatListNumbered, onClick: () => setVerResumoLote(true), oculto: qtdLote <= 1 },
-              { rotulo: 'Alterar o número da OP', icone: mdiPencilOutline, onClick: trocarNumero, oculto: !podeTrocarNumero },
-              // quem abre OP (Admin, gerentes e a equipe de Comercial/CRM e Licitações, que valem como gerente do setor); a cópia nasce como OP nova, no PCP
-              { rotulo: 'Copiar OP', icone: mdiContentCopy, onClick: () => setCopiando(true), oculto: !podeCopiarOp(usuario) },
-              // só a unidade de um lote (o fluxo misto nasce no lote) e quem tem poder de gerente; a janela confere a etapa e explica quando não dá
-              // saída conjunta (11/12/2026): o Comercial pede que esta OP de envio saia no mesmo dia que outras (cada uma com o seu frete); quem já está num grupo vê o grupo
-              { rotulo: opl?.saida_conjunta_id ? 'Ver a saída conjunta' : 'Sair no mesmo dia com outras OPs', icone: mdiTruckFastOutline, onClick: () => setVendoSaidaConjunta(true),
-                oculto: !podeAbrirSaidaConjunta(opl) || (!opl?.saida_conjunta_id && !podePedirSaidaConjunta(usuario)) },
-              { rotulo: 'Trocar o fluxo desta unidade', icone: mdiSwapHorizontal, onClick: () => setTrocandoFluxo(true), oculto: !(temPoderDeGerente(usuario) && qtdLote > 1 && ehUnidadeDeLote(opl?.opl)) },
-              // qualquer pessoa pede (decidido em 22/11/2026): película, plotagem, pintura, lavagem e afins feitos por quem é de fora; o quadro está em Serviços de terceiros
-              { rotulo: 'Solicitar serviço de terceiro', icone: mdiAccountWrenchOutline, onClick: () => setPedindoTerceiro(true), oculto: !podePedirTerceiro },
-              // só Admin e gerentes de verdade (a equipe do Comercial, que vale como gerente do setor, não exclui); o banco confere o perfil de novo
-              { rotulo: 'Excluir OP', icone: mdiDeleteOutline, onClick: excluirEstaOp, perigo: true, oculto: !podeExcluirOp(usuario) },
-            ]} />
-            <BotaoFechar onClick={fecharEMarcarLido} />
-          </div>
-        </header>
-
-        <div className="acn-opl-corpo">
-        {/* ── Situação: onde está agora, o andamento e o que pede ação (rola junto com o resto; o cabeçalho é que fica fixo) ── */}
-        <div className="acn-opl-situacao">
-          {erroOpl && <div className="acn-opl-aviso erro">Não foi possível atualizar os dados desta OP ({erroOpl}). Estão aparecendo os da lista, que podem estar desatualizados.</div>}
-          <FaixaOpPausada op={opl} currentUser={usuario} onMudou={() => { recarregarOpl(); recarregarLogs(); }} />
-          <FaixaSaidaConjunta op={opl} currentUser={usuario} onMudou={() => { recarregarOpl(); recarregarLogs(); }} />
-          {/* 11/12/2026: OP de garantia: quem abre precisa saber logo que não é venda */}
-          {ehOpDeGarantia(opl) && <div className="acn-opl-aviso erro" data-teste="faixa-op-de-garantia"><strong>OP de GARANTIA:</strong> material enviado ao cliente sem cobrança (valor zero, não gera comissão). Depois do frete vai direto ao Fiscal, que emite a nota de remessa em garantia; não passa pela liberação do Comercial.</div>}
-          <OndeEstaAgoraAuto op={opl} onAbrirDossie={() => setVerDossie(true)} onAbrirFrete={podeAbrirFrete(usuario) ? abrirFretePeloEndereco : null} />
-          {/* 16/12/2026: os seriais à vista logo no alto da janela, em qualquer etapa (antes ficavam no fim do cartão dos itens) */}
-          <SeriaisDaOp texto={opl.seriais_equipamentos} />
-          {opl.status_geral !== 'Cancelado' && <OplProgressBar status={opl.status_geral} op={opl} />}
-
-          {/* LIBERAR PARA FISCAL (aparece automaticamente quando aguardando) */}
-          {aguardaLiberacaoComercial(opl.status_geral) && (
-            <div className="acn-opl-aviso ok">
-              <div className="acn-opl-aviso-txt">
-                {/* "Aprovado pelo CQ" só quando passou pelo CQ: OP de envio não passa (Etapa 5.1, 29/09/2026) */}
-                <strong>✅ {opl.resultado_cq === 'Aprovado' ? 'APROVADO PELO CQ — ' : ''}AGUARDANDO LIBERAÇÃO COMERCIAL</strong>
-                <span>Esta OP está pronta. Libere para o Fiscal emitir a Nota Fiscal.</span>
-                {!opl.seriais_equipamentos && <span className="acn-txt-atencao">⚠️ Números de série ainda não informados pelo Almoxarifado no kiting.</span>}
-              </div>
-              <Botao variante="primario" onClick={confirmarLiberarParaFiscal} disabled={liberando}>{liberando ? 'Liberando...' : '🟡 LIBERAR PARA FISCAL'}</Botao>
-            </div>
-          )}
-
-          {/* Alerta serviço de terceiro */}
-          {temServTerceiro && (
-            <div className="acn-opl-aviso atencao">
-              <span className="acn-opl-aviso-ico">⚠️</span>
-              <div className="acn-opl-aviso-txt">
-                <strong>NECESSITA SERVIÇO DE TERCEIRO</strong>
-                <span className="acn-opl-chips">{tiposServ.map(t => <span key={t} className="acn-opl-chip">{t}</span>)}</span>
-                {obsServTerceiro && <span>Obs: {obsServTerceiro}</span>}
-              </div>
-              {/* a caixinha só avisa que a OP precisa; o botão abre o pedido já ligado a ela (T2 de Serviços de terceiros, 23/11/2026) */}
-              {podePedirTerceiro && <Botao pequeno variante="secundario" icone={mdiAccountWrenchOutline} onClick={() => setPedindoTerceiro(true)}>Solicitar o serviço</Botao>}
-            </div>
-          )}
-        </div>
-
-          {/* ═════════ Coluna principal: o que é e o que tem que ser feito ═════════ */}
-          <div className="acn-opl-col">
-
-            {/* ── Itens: vendido × BOM × separado, fotos de chegada e seriais ── */}
-            <section className="acn-opl-card">
-              <header className="acn-opl-card-cab"><span>📦 Itens da OP — vendido × BOM × separado no kit</span></header>
-              <div className="acn-opl-card-corpo">
-                {editandoVendido ? (
-                  <div>
-                    <SeletorEscopo opl={opl.opl} tamanho={qtdLote} valor={escopoVendido} onChange={setEscopoVendido} />
-                    <ItensVendidosEditor itens={editandoVendido} onChange={setEditandoVendido} crmId={opl.crm_oportunidade_id || null} unidades={qtdLote > 1 ? qtdLote : 1}
-                      comSetor={ehEnvioDeMaterial(opl) || ehFluxoDeAdaptacao(opl)} setorPadrao={setorPadraoDaVenda(opl)} />
-                    <div className="acn-opl-botoes">
-                      <Botao data-acn-parte variante="primario" onClick={salvarVendido}>{escopoVendido === 'lote' && qtdLote > 1 ? `Salvar nas ${qtdLote} unidades` : 'Salvar itens vendidos'}</Botao>
-                      <Botao onClick={() => { setEscopoVendido('unidade'); setEditandoVendido(null); }}>Cancelar</Botao>
-                    </div>
-                  </div>
-                ) : (
-                  <>
-                    {/* Como o carro chegou — tirado na abertura da OP. É o que resolve discussão de avaria no fim do serviço (28/09/2026). */}
-                    {(opl.fotos_veiculo || []).length > 0 && (
-                      <div className="acn-opl-bloco">
-                        <div className="acn-opl-rot">📷 Como o carro chegou ({opl.fotos_veiculo.length})</div>
-                        <FotosVeiculoVer fotos={opl.fotos_veiculo} tamanho={72} />
-                      </div>
-                    )}
-                    <QuadroItensOp opl={opl} />
-                    {!(opl.itens_vendidos || []).length && !(opl.bom_itens || []).length && (
-                      <div className="acn-ajuda">Sem itens vendidos nem BOM registrados.</div>
-                    )}
-                    {/* as respostas sobre o carro e a linha de botões: "Editar itens vendidos" e, ao lado, responder ou corrigir as respostas (07/12/2026) */}
-                    <RespostasDaOp op={opl} resumo acoes={podeEditarVendido ? (
-                      <Botao pequeno icone={mdiPencilOutline} onClick={() => { itensLidosRef.current = opl.itens_vendidos; setEditandoVendido((opl.itens_vendidos || []).length ? opl.itens_vendidos : []); }}>
-                        {(opl.itens_vendidos || []).length ? 'Editar itens vendidos' : 'Informar itens vendidos'}
-                      </Botao>
-                    ) : podePedirMudanca ? <BotaoPedirMudanca op={opl} currentUser={usuario} /> : undefined} />
-                  </>
-                )}
-
-                {/* Seriais dos itens instalados (informados pelo CQ na auditoria aprovada) */}
-                {erroSeriaisCq && <div className="acn-opl-aviso erro">Não foi possível ler os seriais do CQ ({erroSeriaisCq}).</div>}
-                {seriaisCq && Array.isArray(seriaisCq.seriais_instalados) && seriaisCq.seriais_instalados.length > 0 && (
-                  <div className="acn-opl-bloco">
-                    <div className="acn-opl-rot">🔎 Seriais dos itens instalados (CQ · {seriaisCq.auditor_nome || '—'} · {fmtDtH(seriaisCq.data_auditoria)})</div>
-                    <table className="acn-opl-tab">
-                      <thead><tr><th>Item</th><th>Qtd</th><th>Seriais</th></tr></thead>
-                      <tbody>
-                        {seriaisCq.seriais_instalados.map((s: Livre, k: number) => (
-                          <tr key={k}>
-                            <td>{s.item}</td><td>{s.quantidade}</td>
-                            <td>{s.sem_serial ? <span className="acn-fraco">sem serial — {s.motivo || 'sem motivo'}</span> : (s.seriais || []).join(', ')}</td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-              </div>
-            </section>
-
-            {/* ── Compras ligadas a esta OP: material que vai chegar ── */}
-            {erroCompras && <div className="acn-opl-aviso erro">Não foi possível ler as compras vinculadas ({erroCompras}). Isso não quer dizer que não existam.</div>}
-            {erroEntregasCompras && <div className="acn-opl-aviso erro">Não foi possível ler a data de cada fornecedor ({erroEntregasCompras}). Nas compras de vários fornecedores a data mostrada é a mais distante.</div>}
-            {/* o cartão aparece sempre: é onde mora o botão de pedir compra (OP cancelada só consulta) */}
-            {(
-              <section className="acn-opl-card">
-                <header className="acn-opl-card-cab">
-                  <span>🛒 Compras vinculadas ({comprasVinculadas.length})</span>
-                  {opl.status_geral !== 'Cancelado' && (
-                    <Botao pequeno variante="secundario" icone={mdiCartOutline} onClick={() => { setAvisoCompra(''); setPedindoCompra(true); }}
-                      title="Pedir ao Compras um material para esta OP: o pedido fica ligado a ela">Solicitar compra</Botao>
-                  )}
-                </header>
-                {avisoCompra && <div className="acn-opl-aviso ok">{avisoCompra}</div>}
-                {!comprasVinculadas.length && !erroCompras && <div className="acn-opl-card-corpo"><div className="acn-ajuda acn-centro">Nenhuma compra pedida para esta OP ainda.</div></div>}
-                {comprasVinculadas.length > 0 && <div className="acn-opl-card-corpo acn-opl-compras">
-                  {comprasVinculadas.map(c => (
-                    <button key={c.id} type="button" className="acn-opl-compra" onClick={() => abrirVinculo({ tipo: 'compra', id: c.id, descricao: c.numero_pedido! })}>
-                      <span className="acn-opl-compra-nome">🔗 {c.numero_pedido} — {nomeDoPedido(c)}</span>
-                      <span className="acn-opl-compra-meta">
-                        {currentUser?.ver_valores !== false && c.valor_compra != null && <span className="acn-txt-ok">{fmtR$(c.valor_compra)}</span>}
-                        {(() => {
-                          // Recebida ou descartada não tem mais "chegada" a esperar; nas demais, a previsão vira data (vermelha se já passou) ou "sem previsão"
-                          const encerrada = c.status_compra === 'Recebido' || c.status_compra === 'Descartada';
-                          if (encerrada) return null;
-                          // E4: compra com mais de um fornecedor mostra a data (e o que já chegou) de cada um; uma só, como sempre foi
-                          if (temEntrega(c) && !erroEntregasCompras && chegadaDoPedido(c, linhasEntregasCompras, hojeISO()).varias) {
-                            return <span className="acn-opl-compra-forn" title="Previsão de chegada de cada fornecedor"><span className="acn-fraco">Chega</span> <PrevisaoDoPedido pedido={c} linhas={linhasEntregasCompras} /></span>;
-                          }
-                          const prev = c.data_prevista_recebimento ? String(c.data_prevista_recebimento).slice(0, 10) : '';
-                          const atrasada = !!prev && prev < hojeISO();
-                          return (
-                            <span title="Previsão de chegada da mercadoria" className={!prev ? 'acn-fraco' : atrasada ? 'acn-txt-erro' : undefined}>
-                              {prev ? `Chega ${prev.split('-').reverse().join('/')}${atrasada ? ' (atrasada)' : ''}` : 'sem previsão'}
-                            </span>
-                          );
-                        })()}
-                        <Selo status={c.status_compra} />
-                      </span>
-                    </button>
-                  ))}
-                </div>}
-              </section>
-            )}
-
-            {/* ── O que fazer e como: serviços, especificações e observações ── */}
-            {(opl.resumo_servicos || opl.especificacoes || opl.observacoes_comercial || opl.observacoes || opl.observacoes_atencao) && (
-              <section className="acn-opl-card">
-                <header className="acn-opl-card-cab"><span>🔧 Serviços, especificações e observações</span></header>
-                <div className="acn-opl-card-corpo">
-                  {opl.observacoes_atencao && (
-                    <div className="acn-opl-bloco"><div className="acn-opl-rot acn-txt-erro">⚠️ Atenção</div><div className="acn-opl-texto vermelho"><Linkify text={opl.observacoes_atencao} /></div></div>
-                  )}
-                  {opl.resumo_servicos && (
-                    <div className="acn-opl-bloco"><div className="acn-opl-rot">🔧 Resumo dos serviços a serem executados</div><div className="acn-opl-texto verde"><Linkify text={opl.resumo_servicos} /></div></div>
-                  )}
-                  {opl.especificacoes && (
-                    <div className="acn-opl-bloco"><div className="acn-opl-rot">📐 Especificações</div><div className="acn-opl-texto"><Linkify text={opl.especificacoes} /></div></div>
-                  )}
-                  {opl.observacoes_comercial && (
-                    <div className="acn-opl-bloco"><div className="acn-opl-rot">Observações comerciais</div><div className="acn-opl-texto"><Linkify text={opl.observacoes_comercial} /></div></div>
-                  )}
-                  {opl.observacoes && (
-                    <div className="acn-opl-bloco"><div className="acn-opl-rot">Observações gerais</div><div className="acn-opl-texto"><Linkify text={opl.observacoes} /></div></div>
-                  )}
-                </div>
-              </section>
-            )}
-
-            {/* ── Documentos anexados ── */}
-            <section className="acn-opl-card">
-              <header className="acn-opl-card-cab"><span>📎 Documentos anexados</span></header>
-              <div className="acn-opl-card-corpo"><AnexosOPSection oplId={opl.id} semFotosDoEnvio={terminaEmEnvio(opl.fluxo_entrega) || opl.tipo_projeto === TIPO_VENDA_ENVIO} /></div>
-            </section>
-
-            {/* ── Fotos da mercadoria enviada (07/12/2026): só na OP que termina em envio ── */}
-            {(terminaEmEnvio(opl.fluxo_entrega) || opl.tipo_projeto === TIPO_VENDA_ENVIO) && (
-              <section className="acn-opl-card">
-                <header className="acn-opl-card-cab"><span>📦 Fotos do envio</span></header>
-                <div className="acn-opl-card-corpo"><FotosDoEnvioDaOp opl={opl} usuario={usuario} /></div>
-              </section>
-            )}
-
-            {/* ── Atualizações do andamento: observação sobre a OP, com @menção; a última à vista e a janela completa no botão ── */}
-            <section className="acn-opl-card">
-              <header className="acn-opl-card-cab">
-                <span>💬 Atualizações do andamento{acomps.total ? ` (${acomps.total})` : ''}</span>
-                <Botao pequeno variante="secundario" icone={mdiMessageTextOutline} onClick={() => setAtualizando(true)}
-                  title="Registrar uma observação ou atualização sobre a OP, marcar pessoas com @ e ler as anteriores">
-                  {acomps.total ? 'Ver todas e registrar' : 'Registrar atualização'}
-                </Botao>
-              </header>
-              <div className="acn-opl-card-corpo">
-                {acomps.erro ? (
-                  <div className="acn-opl-aviso erro">Não foi possível ler as atualizações do andamento ({acomps.erro}). Isso não quer dizer que não existam.</div>
-                ) : !acomps.ultima ? (
-                  <div className="acn-ajuda acn-centro">Nenhuma atualização registrada. Use o botão acima para anotar o andamento e marcar pessoas com @.</div>
-                ) : (
-                  <div className="acn-opl-bloco">
-                    <div className="acn-opl-rot">Última · {fmtDtH(acomps.ultima.criado_em)}{acomps.ultima.usuario_nome ? ` · ${acomps.ultima.usuario_nome}` : ''}{acomps.ultima.setor ? ` (${acomps.ultima.setor})` : ''}</div>
-                    <div className="acn-opl-texto"><Linkify text={acomps.ultima.texto} /></div>
-                  </div>
-                )}
-              </div>
-            </section>
-
-            {/* ── Histórico de movimentações: as 5 últimas à vista, o resto sob demanda ── */}
-            <section className="acn-opl-card">
-              <header className="acn-opl-card-cab">
-                <span>📋 Histórico de movimentações{logs.length ? ` (${logs.length})` : ''}</span>
-                {logs.length > 5 && <Botao pequeno variante="discreto" onClick={() => setHistoricoAberto(v => !v)}>{historicoAberto ? 'Mostrar só as últimas 5' : `Ver todas (${logs.length})`}</Botao>}
-              </header>
-              <div className="acn-opl-card-corpo">
-                {loading ? (
-                  <div className="acn-ajuda acn-centro">Carregando...</div>
-                ) : erroLogs ? (
-                  <div className="acn-opl-aviso erro">Não foi possível ler o histórico de movimentações ({erroLogs}). Isso não quer dizer que não exista.</div>
-                ) : logs.length === 0 ? (
-                  <div className="acn-ajuda acn-centro">Nenhum registro de movimentação.</div>
-                ) : (
-                  <table className="acn-opl-tab">
-                    <thead><tr><th>Data/Hora</th><th>Setor</th><th>Evento</th><th>Operador</th></tr></thead>
-                    <tbody>
-                      {logsVisiveis.map((l, k) => (
-                        <tr key={l.id || k}>
-                          <td className="acn-opl-nowrap">{fmtDtH(l.data_hora)}</td>
-                          <td>{l.setor || '—'}</td>
-                          <td title={l.evento}>{l.evento || '—'}</td>
-                          <td>{l.usuario_nome ? <span className="acn-opl-chip claro">{l.usuario_nome}</span> : <span className="acn-fraco">—</span>}</td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                )}
-              </div>
-            </section>
-          </div>
-
-          {/* ═════════ Coluna lateral: quem, quando, onde e quanto ═════════ */}
-          <aside className="acn-opl-col lateral">
-
-            {/* ── Identificação ── */}
-            <section className="acn-opl-card">
-              <header className="acn-opl-card-cab"><span>🔍 Identificação</span></header>
-              <div className="acn-opl-card-corpo acn-opl-campos">
-                <Campo label="Número OP"         value={opl.opl} />
-                <div className="acn-opl-campo">
-                  <div className="acn-opl-rot">Origem da venda</div>
-                  {podeEditarOrigem(usuario) ? (
-                    <select className={'acn-input acn-opl-sel' + (opl.origem_venda ? '' : ' pendente')} value={opl.origem_venda || ''} onChange={e => trocarOrigem(e.target.value)}>
-                      {!opl.origem_venda && <option value="">— informar —</option>}
-                      {ORIGENS.map(o => <option key={o.valor} value={o.valor}>{o.emoji} {o.label}</option>)}
-                    </select>
-                  ) : (
-                    <OrigemVendaBadge origem={opl.origem_venda} />
-                  )}
-                </div>
-                <Campo label="Empresa"           value={opl.faturamento_empresa} />
-                <Campo label="Tipo de Projeto"   value={opl.tipo_projeto} />
-                <Campo label="Cliente"           value={opl.cliente_nome} full />
-                <Campo label="CPF/CNPJ do cliente" value={formatarDocumento(opl.cliente_documento)} field="cliente_documento" />
-                <Campo label="Cliente final"     value={opl.cliente_final} field="cliente_final" />
-                <Campo label="Vendedor"          value={opl.vendedor} field="vendedor" />
-                <Campo label="Canal de venda"    value={opl.canal_venda} field="canal_venda" />
-                <Campo label="Edital"            value={opl.edital} field="edital" />
-                <Campo label="Nº da proposta"    value={opl.proposta} field="proposta" />
-                {opl.crm_oportunidade_id && (
-                  <div className="acn-opl-campo">
-                    <div className="acn-opl-rot">Proposta</div>
-                    <BotaoLink onClick={() => abrirVinculo({ tipo: 'pv', id: opl.crm_oportunidade_id, descricao: opl.opl })}>🔗 Proposta CRM</BotaoLink>
-                  </div>
-                )}
-                <Campo label="NF-e (material)"   value={opl.numero_nf} />
-                {opl.numero_nf_servico && <Campo label="NFS-e (serviço)" value={opl.numero_nf_servico} />}
-                <Campo label="Criado por"        value={opl.criado_por_nome || opl.criado_por} />
-                {/* a coluna é data_criacao; "criado_em" não existe em oples e o campo saía sempre vazio (29/09/2026) */}
-                <Campo label="Cadastrado em"     value={fmtDtH(opl.data_criacao || opl.criado_em)} />
-              </div>
-            </section>
-
-            {/* ── Prazos ── */}
-            <section className="acn-opl-card">
-              <header className="acn-opl-card-cab"><span>📅 Prazos</span></header>
-              <div className="acn-opl-card-corpo acn-opl-prazos">
-                {prazo('Data de entrada', opl.data_entrada, 'data_entrada')}
-                {prazo('Previsão de chegada do veículo', opl.data_chegada_veiculo, 'data_chegada_veiculo')}
-                {/* 24/11/2026: a chegada de verdade (botão "Veículo chegou à matriz") e o prazo em dias que o Comercial deu na abertura; a entrega é chegada + dias */}
-                {prazo('Chegada do veículo à matriz', opl.veiculo_chegou_em ? diaEmBrasilia(opl.veiculo_chegou_em) : null, 'veiculo_chegou_em')}
-                {opl.prazo_dias_apos_chegada != null && (
-                  <div className="acn-opl-prazo" style={campoDestaque('prazo_dias_apos_chegada')}>
-                    <span className="acn-opl-rot">Prazo após a chegada</span><span className="acn-opl-val">{opl.prazo_dias_apos_chegada} dia(s)</span>
-                  </div>
-                )}
-                {prazo('Aceite do cliente', opl.data_aceite_cliente, 'data_aceite_cliente')}
-                {prazo('Prazo entrega produção', opl.prazo_entrega_producao, 'prazo_entrega_producao')}
-                {prazo('Prazo entrega comercial', opl.prazo_entrega_comercial, 'prazo_entrega_comercial')}
-                {prazo('Previsão de entrega', opl.data_prevista_entrega, 'data_prevista_entrega', entregaAtrasada)}
-                {!opl.data_entrada && !opl.data_chegada_veiculo && !opl.data_aceite_cliente && !opl.prazo_entrega_producao && !opl.prazo_entrega_comercial && !opl.data_prevista_entrega && (
-                  <div className="acn-ajuda">Nenhum prazo registrado.</div>
-                )}
-                <Campo label="🛡️ Prazo de Garantia" value={opl.prazo_garantia} field="prazo_garantia" />
-              </div>
-            </section>
-
-            {/* ── Veículo (ou envio) e rota da entrega ── */}
-            <section className="acn-opl-card">
-              <header className="acn-opl-card-cab"><span>{soEnvio(opl.fluxo_entrega) ? '📦 Envio' : '🚗 Veículo e entrega'}</span></header>
-              <div className="acn-opl-card-corpo">
-                {/* 24/11/2026: o SAC (ou o PCP, a Adaptação e o Comercial) registra aqui que o carro entrou no pátio; ver ChegadaDoVeiculo.ts */}
-                <ChegadaDoVeiculo opl={opl} usuario={usuario} aoRegistrar={() => { recarregarOpl(); recarregarLogs(); recarregarAcomps(); }} />
-                <TelaSobDemanda chave={opl.id}><QuadroRemessaDaOp key={opl.id} opl={opl} currentUser={usuario} /></TelaSobDemanda>
-                {/* quem paga o frete só aparece em OP que sai daqui embalada */}
-                {(terminaEmEnvio(opl.fluxo_entrega) || opl.tipo_projeto === TIPO_VENDA_ENVIO) && (
-                  <div className="acn-opl-bloco"><SeloFrete o={opl} /></div>
-                )}
-                <div className="acn-opl-campos">
-                  <Campo label="Veículo (catálogo)"        value={fichaVeiculo ? textoVeiculo(fichaVeiculo) : null} field="veiculo_id" full />
-                  <Campo label="Modelo"                    value={opl.modelo} field="modelo" />
-                  <Campo label="Chassi"                    value={opl.chassi} field="chassi" />
-                  <Campo label="Placa"                     value={opl.placa} field="placa" />
-                  <Campo label="Equipamento / Veículo"     value={opl.veiculo} field="veiculo" />
-                  <Campo label="Local de instalação"       value={opl.local_instalacao} field="local_instalacao" />
-                  <Campo label={soEnvio(opl.fluxo_entrega) ? "Quantidade" : "Qtd. Veículos"} value={opl.quantidade} field="quantidade" />
-                  {/* Rota da entrega: fluxo, destino e frete (cadastrados na criação e na edição) */}
-                  <Campo label="🚦 Fluxo de entrega"       value={opl.fluxo_entrega ? fluxoLabel(opl.fluxo_entrega) : null} field="fluxo_entrega" />
-                  <Campo label="Cidade / UF de entrega"    value={[opl.destino_cidade, opl.destino_uf].filter(Boolean).join(' / ') || null} field="destino_cidade" />
-                  <Campo label="CEP de entrega"            value={opl.destino_cep} field="destino_cep" />
-                  <Campo label="🚚 Frete (CIF/FOB)"        value={opl.frete_responsavel} field="frete_responsavel" />
-                  <Campo label="Observações do envio"      value={opl.envio_obs} field="envio_obs" full />
-                </div>
-              </div>
-            </section>
-
-            {/* ── Quem cuida: responsáveis, equipe e status por setor ── */}
-            <section className="acn-opl-card">
-              <header className="acn-opl-card-cab"><span>👥 Responsáveis e situação por setor</span></header>
-              <div className="acn-opl-card-corpo">
-                <div className="acn-opl-campos">
-                  <Campo label="Comercial"    value={opl.responsavel_comercial || opl.criado_por_nome} field="responsavel_comercial" />
-                  <Campo label="Engenharia"   value={opl.responsavel_engenharia} field="responsavel_engenharia" />
-                  <Campo label="Almoxarifado" value={opl.responsavel_almox} field="responsavel_almox" />
-                  <Campo label="Produção"     value={opl.responsavel_producao} field="responsavel_producao" />
-                  <Campo label="Fiscal"       value={opl.responsavel_fiscal} field="responsavel_fiscal" />
-                  <Campo label="Qualidade"    value={opl.responsavel_qualidade} field="responsavel_qualidade" />
-                </div>
-                <div className="acn-opl-campos acn-opl-status-setor">
-                  <Campo label="Status geral" value={opl.status_geral} field="status_geral" />
-                  <Campo label="Status BOM"   value={opl.status_bom} field="status_bom" />
-                  <Campo label="Status Almox" value={opl.status_almox} field="status_almox" />
-                </div>
-                {/* Quem trabalhou na adaptação e na serralheria (30/09/2026): é o apontamento em que a comissão dos técnicos se apoia; pode ser corrigido daqui até o Fiscal faturar (ver EquipeDaOp.tsx). */}
-                <div className="acn-opl-bloco"><div className="acn-opl-rot">🛠 Quem trabalhou na OP</div><EquipeDaOpResumo opl={opl} currentUser={usuario} /></div>
-                {/* BOX da Adaptação (16/11/2026): onde o carro está e por onde já passou; some quando a OP nunca teve BOX informado */}
-                {Array.isArray(opl.boxes_historico) && opl.boxes_historico.length > 0 && <div className="acn-opl-bloco"><ResumoDosBoxes opl={opl} /></div>}
-              </div>
-            </section>
-
-            {/* ── Dinheiro: valores e faturamento ── */}
-            {(mostrarFinanceiro || mostrarFaturamento) && (
-              <section className="acn-opl-card">
-                <header className="acn-opl-card-cab"><span>💰 Financeiro e faturamento</span></header>
-                <div className="acn-opl-card-corpo">
-                  {mostrarFinanceiro && (currentUser?.ver_valores === false ? (
-                    <div className="acn-opl-aviso neutro">🔒 Valores financeiros restritos — sem permissão de visualização.</div>
-                  ) : (
-                    <div className="acn-opl-campos">
-                      <Campo label="Valor Total"            value={opl.valor_total != null ? fmtR$(opl.valor_total) : null} field="valor_total" />
-                      <Campo label="Valor M.O."             value={opl.valor_mao_de_obra != null ? fmtR$(opl.valor_mao_de_obra) : null} field="valor_mao_de_obra" />
-                      <Campo label="Valor M.O. Serralheria" value={opl.valor_mao_de_obra_serralheria != null ? fmtR$(opl.valor_mao_de_obra_serralheria) : null} field="valor_mao_de_obra_serralheria" />
-                      <Campo label="Faturamento"            value={opl.faturamento_empresa} field="faturamento_empresa" />
-                    </div>
-                  ))}
-                  {mostrarFaturamento && (
-                    <div className="acn-opl-campos">
-                      <Campo label="CNPJ / CPF de faturamento"   value={opl.cnpj_faturamento} field="cnpj_faturamento" />
-                      <Campo label="Razão social de faturamento" value={opl.razao_social_faturamento} field="razao_social_faturamento" />
-                      <Campo label="🏷️ Centro de custo"          value={opl.centro_custo} field="centro_custo" />
-                      <Campo label="Observações de faturamento"  value={opl.observacoes_faturamento} field="observacoes_faturamento" full />
-                    </div>
-                  )}
-                </div>
-              </section>
-            )}
-          </aside>
-        </div>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -1838,21 +1631,17 @@ export function DemandasSetorWidget({ setor, cor, currentUser, onContagem, aoAbr
   if (demandas.length === 0 && !erroDemandas) return null;
 
   return (
-    <div className="sec-card acn-ats-dm">
-      <div className="sec-hdr acn-cab-ponto" style={{ ['--acn-cab-cor' as string]: cor || '#1e293b' }}>   {/* a cor do setor é dado da tela: vai só na variável e o cabeçalho é branco com um ponto dessa cor (13a, 03/12/2026: antes o TonsVisuais lia o fundo escrito aqui) */}
-        <span>Demandas / Ajustes para {setor} ({demandas.length})</span>
-        {fora && (
-          <span className="acn-ats-dm-fora">
-            ⏸ Fora do horário comercial — timers pausados
-          </span>
-        )}
-      </div>
-      {erroDemandas && <div className="acn-opl-aviso erro">Não foi possível atualizar as demandas de {setor} ({erroDemandas}).{demandas.length > 0 ? ' Está aparecendo a última lista lida.' : ''}</div>}
-      <div className="sec-body acn-ats-dm-rol">
-        <table>
+    <section className="acn-vn acn-dse">
+      <header className="acn-dse-cab" style={{ ['--acn-cab-cor' as string]: cor || '#1e293b' }}>   {/* a cor do setor é dado da tela: vai só na variável, no ponto ao lado do nome */}
+        <h3>Demandas / Ajustes para {setor} ({demandas.length})</h3>
+        {fora && <SeloVn tom="atencao" icone={mdiPause}>Fora do horário comercial — timers pausados</SeloVn>}
+      </header>
+      {erroDemandas && <FaixaVn tom="ruim">Não foi possível atualizar as demandas de {setor} ({erroDemandas}).{demandas.length > 0 ? ' Está aparecendo a última lista lida.' : ''}</FaixaVn>}
+      <div className="acn-rolagem">
+        <table className="acn-tabela acn-dse-tab">
           <thead><tr>
-            <th>Data</th><th>OP</th><th>Descricao</th><th>Status</th>
-            <th>Responsavel</th><th>Tempo Útil</th><th>Acoes</th>
+            <th>Data</th><th>OP</th><th>Descrição</th><th>Status</th>
+            <th>Responsável</th><th>Tempo Útil</th><th>Ações</th>
           </tr></thead>
           <tbody>
             {demandas.map(d => {
@@ -1863,59 +1652,27 @@ export function DemandasSetorWidget({ setor, cor, currentUser, onContagem, aoAbr
               const seg = emAndamento && d.data_inicio
                 ? bhElapsed(d.data_inicio, d.segundos_pausados || 0, (d.pausado || fora) ? (d.data_pausa || new Date().toISOString()) : null)
                 : 0;
-              // Dos botões "de destaque" da linha (ver, acompanhar, iniciar, pausar/retomar, concluir) só o ÚLTIMO fica no tom principal (verde-água); os outros ficam no tom neutro — era o que o
-              // ajuste de cores do sistema fazia ao ler as cores soltas de cada botão. O OBS é sempre neutro.
-              const destaques = ['ver', d.numero_opl && 'acomp', d.status === 'Pendente' && 'iniciar', emAndamento && !fora && (!d.pausado ? 'pausar' : 'retomar'), emAndamento && !fora && !d.pausado && 'concluir'].filter(Boolean);
-              const principal = destaques[destaques.length - 1];
-              const cls = (k: string) => 'acn-ats-b acn-ats-dm-bt' + (k === principal ? ' pri' : '');
               return (
-                <tr key={d.id} className={isAjuste ? 'acn-ats-dm-tr ajuste' : 'acn-ats-dm-tr'}>
+                <tr key={d.id} data-demanda={d.id} data-ajuste={isAjuste ? '' : undefined}>
                   <td>{d.data_abertura ? new Date(d.data_abertura).toLocaleDateString('pt-BR') : '—'}</td>
-                  <td>{d.numero_opl || '—'}</td>
-                  <td className="acn-ats-dm-desc" title={desc}>
-                    {isAjuste && <span className="acn-ats-selo-ajuste dm">AJUSTE</span>}
-                    {desc}
-                  </td>
-                  <td><span className={'acn-badge acn-ats-dm-st ' + (emAndamento ? (pausado ? 'paus' : 'and') : 'pend')}>
-                    {emAndamento && pausado ? 'PAUSADO' : d.status}
-                  </span></td>
+                  <td><b>{d.numero_opl || '—'}</b></td>
+                  <td className="acn-dse-desc" title={desc}>{isAjuste && <SeloVn tom="atencao">Ajuste</SeloVn>} {desc}</td>
+                  <td><SeloVn tom={emAndamento && !pausado ? 'info' : 'atencao'} icone={emAndamento ? (pausado ? mdiPause : mdiPlay) : undefined}>{emAndamento && pausado ? 'Pausado' : d.status}</SeloVn></td>
                   <td>{d.responsavel_nome || '—'}</td>
+                  <td>{emAndamento && d.data_inicio ? <span className="acn-dse-tempo" data-pausado={pausado ? '' : undefined}>{fmtHMS(seg)}</span> : '—'}</td>
                   <td>
-                    {emAndamento && d.data_inicio ? (
-                      <span className={'acn-ats-dm-tempo' + (pausado ? ' paus' : '')}>
-                        {pausado ? '⏸ ' : ''}{fmtHMS(seg)}
-                      </span>
-                    ) : '—'}
-                  </td>
-                  <td>
-                    <div className="acn-ats-dm-acoes">
-                      <Botao className={cls('ver')} onClick={() => setModalVer(d)}>👁 VER</Botao>
-                      {/* Botão de acompanhamento — sempre visível se a demanda tem OP vinculada */}
-                      {d.numero_opl && (
-                        <Botao className={cls('acomp')} onClick={() => setModalAcomp(d)}>💬 ACOMP.</Botao>
-                      )}
-                      {/* OBS — visível para qualquer status (Pendente ou Em Andamento) */}
-                      <Botao className="acn-ats-b acn-ats-dm-bt"
-                        onClick={() => { setModalObs(d); setObsTexto(''); }}>OBS</Botao>
+                    <div className="acn-dse-fazer">
+                      {/* o próximo passo é o botão cheio; ver, acompanhar e observação valem em qualquer situação */}
                       {d.status === 'Pendente' && (
-                        <Botao className={cls('iniciar')}
-                          onClick={() => { setModalIniciar(d); setResponsavel(currentUser?.nome || ''); }}>INICIAR</Botao>
+                        <Botao pequeno variante="primario" icone={mdiPlay} onClick={() => { setModalIniciar(d); setResponsavel(currentUser?.nome || ''); }}>Iniciar</Botao>
                       )}
-                      {emAndamento && !fora && (
-                        <>
-                          {!d.pausado ? (
-                            <Botao className={cls('pausar')} onClick={() => pausar(d)}>⏸ PAUSAR</Botao>
-                          ) : (
-                            <Botao className={cls('retomar')} onClick={() => retomar(d)}>▶ RETOMAR</Botao>
-                          )}
-                          {!d.pausado && (
-                            <Botao className={cls('concluir')} onClick={() => concluir(d)}>CONCLUIR</Botao>
-                          )}
-                        </>
-                      )}
-                      {emAndamento && fora && (
-                        <span className="acn-ats-dm-aguard">Aguard. horário</span>
-                      )}
+                      {emAndamento && !fora && !d.pausado && <Botao pequeno variante="primario" onClick={() => concluir(d)}>Concluir</Botao>}
+                      {emAndamento && !fora && !d.pausado && <Botao pequeno icone={mdiPause} onClick={() => pausar(d)}>Pausar</Botao>}
+                      {emAndamento && !fora && d.pausado && <Botao pequeno variante="primario" icone={mdiPlay} onClick={() => retomar(d)}>Retomar</Botao>}
+                      {emAndamento && fora && <span className="acn-dse-espera">Aguardando o horário</span>}
+                      <Botao pequeno icone={mdiEyeOutline} onClick={() => setModalVer(d)}>Ver</Botao>
+                      {d.numero_opl && <Botao pequeno onClick={() => setModalAcomp(d)}>Acompanhar</Botao>}
+                      <Botao pequeno onClick={() => { setModalObs(d); setObsTexto(''); }}>Observação</Botao>
                     </div>
                   </td>
                 </tr>
@@ -1926,42 +1683,37 @@ export function DemandasSetorWidget({ setor, cor, currentUser, onContagem, aoAbr
       </div>
 
       {modalIniciar && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-ats-dm-m1">
-            <div className="modal-title">Iniciar — {modalIniciar.descricao?.replace('[AJUSTE] ', '')}</div>
+        <JanelaVn nome="Iniciar a demanda" titulo="Iniciar a demanda" sub={modalIniciar.descricao?.replace('[AJUSTE] ', '')} tamanho="pequena" className="acn-jop-form" onFechar={() => setModalIniciar(null)}
+          rodape={<>
+            <Botao variante="primario" onClick={iniciar}>Iniciar</Botao>
+            <Botao onClick={() => setModalIniciar(null)}>Cancelar</Botao>
+          </>}>
+          <div>
             <label className="acn-label">Responsável *</label>
             <ColaboradorSelect departamentos={departamentosDoSetor(setor)}
               value={responsavel} onChange={setResponsavel}
               placeholder="Selecione o responsável"
-              className="acn-input acn-ats-dm-resp"
+              className="acn-input"
               autoFocus onKeyDown={e => e.key === 'Enter' && iniciar()} />
-            <div className="acn-ats-dm-mrod">
-              <Botao className="acn-ats-b acn-ats-mbt pri grande" onClick={iniciar}>INICIAR</Botao>
-              <Botao data-acn-fechar className="acn-ats-b acn-ats-mbt" onClick={() => setModalIniciar(null)}>Cancelar</Botao>
-            </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {modalObs && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-ats-dm-m2">
-            <div className="modal-title">Observação — {modalObs.descricao?.replace('[AJUSTE] ', '')}</div>
-            <div className="acn-ats-dm-dica">
-              Use @Nome para mencionar um colega
-            </div>
+        <JanelaVn nome="Observação da demanda" titulo="Observação" sub={modalObs.descricao?.replace('[AJUSTE] ', '')} tamanho="pequena" className="acn-jop-form" onFechar={() => setModalObs(null)}
+          rodape={<>
+            <Botao data-acn-salvar="" variante="primario" onClick={salvarObs}>Salvar</Botao>
+            <Botao onClick={() => setModalObs(null)}>Fechar</Botao>
+          </>}>
+          <div>
             <MencaoTextarea
               value={obsTexto} onChange={setObsTexto} rows={3}
               placeholder="Adicione uma observação... @Nome para mencionar" />
-            <div className="acn-ats-dm-mrod obs">
-              <Botao data-acn-salvar className="acn-ats-b acn-ats-mbt pri grande" onClick={salvarObs}>SALVAR</Botao>
-              <Botao data-acn-fechar className="acn-ats-b acn-ats-mbt" onClick={() => setModalObs(null)}>Fechar</Botao>
-            </div>
+            <div className="acn-ajuda">Use @Nome para mencionar um colega</div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
-      {/* MODAL ACOMPANHAMENTO DA OP */}
       {modalAcomp && (
         <OplAcompModal
           referenciaId={modalAcomp.numero_opl || String(modalAcomp.id)}
@@ -1973,7 +1725,6 @@ export function DemandasSetorWidget({ setor, cor, currentUser, onContagem, aoAbr
         />
       )}
 
-      {/* MODAL VER DETALHES */}
       {modalVer && (() => {
         const d = modalVer;
         const isAjuste = d.descricao?.startsWith('[AJUSTE]');
@@ -1986,69 +1737,39 @@ export function DemandasSetorWidget({ setor, cor, currentUser, onContagem, aoAbr
           ? bhElapsed(d.data_inicio, d.segundos_pausados || 0, (d.pausado || fora) ? (d.data_pausa || new Date().toISOString()) : null)
           : 0;
         return (
-          <div className="modal-overlay">
-            <div className="modal-box acn-ats-dm-m3">
-              <div className="modal-title">
-                👁 Detalhes da Demanda
-                {isAjuste && <span className="acn-ats-dm-tit-ajuste">AJUSTE</span>}
-              </div>
-
-              {/* Info principal */}
-              <div className="acn-ats-dm-grade">
-                {[
-                  ['Descrição', desc],
-                  ['Status', d.status + (emAndamento && pausado ? ' (Pausado)' : '')],
-                  ['OP', d.numero_opl || '—'],
-                  ['Setor', d.setor_destino || '—'],
-                  ['Responsável', d.responsavel_nome || 'Não iniciado'],
-                  ['Tempo útil', emAndamento && d.data_inicio ? fmtHMS(seg) : d.tempo_execucao_horas ? `${Number(d.tempo_execucao_horas).toFixed(2)}h` : '—'],
-                  ['Aberta em', fmt(d.data_abertura)],
-                  ['Iniciada em', fmt(d.data_inicio)],
-                  ['Concluída em', fmt(d.data_conclusao)],
-                  ['Aberto por', d.aberto_por || '—'],
-                ].map(([label, value]) => (
-                  <div key={label}>
-                    <div className="acn-ats-dm-rot">{label}</div>
-                    <div className="acn-ats-dm-val">{value}</div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Observações */}
-              {d.observacoes_execucao && (
-                <div className="acn-ats-dm-obs">
-                  <div className="acn-ats-dm-obs-rot">Observações</div>
-                  <div className="acn-ats-dm-obs-txt"><Linkify text={d.observacoes_execucao} /></div>
-                </div>
-              )}
-
-              {/* Logs / histórico */}
-              {logs.length > 0 && (
-                <div>
-                  <div className="acn-ats-dm-hist-rot">Histórico de Ações</div>
-                  <div className="acn-ats-dm-hist">
-                    {logs.map((l, i: number) => (
-                      <div key={i} className="acn-ats-dm-hist-it">
-                        <div className="acn-ats-dm-hist-hora">
-                          {l.hora ? new Date(l.hora).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '—'}
-                        </div>
-                        <div className="acn-ats-dm-hist-corpo">
-                          <span className="acn-ats-dm-hist-txt">{l.texto}</span>
-                          {l.usuario && <span className="acn-ats-dm-hist-usu">— {l.usuario}</span>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="acn-ats-dm-ver-rod">
-                <Botao data-acn-fechar className="acn-ats-b acn-ats-mbt larga" onClick={() => setModalVer(null)}>Fechar</Botao>
-              </div>
-            </div>
-          </div>
+          <JanelaVn nome="Detalhes da Demanda" titulo="Detalhes da Demanda" selos={isAjuste && <SeloVn tom="atencao">Ajuste</SeloVn>} tamanho="media" className="acn-jop-form" onFechar={() => setModalVer(null)}
+            rodape={<Botao onClick={() => setModalVer(null)}>Fechar</Botao>}>
+            <CartaoVn titulo="Descrição"><div className="acn-jop-texto">{desc}</div></CartaoVn>
+            <CartaoVn className="acn-dse-dados">
+              {[
+                ['Status', d.status + (emAndamento && pausado ? ' (Pausado)' : '')],
+                ['OP', d.numero_opl || '—'],
+                ['Setor', d.setor_destino || '—'],
+                ['Responsável', d.responsavel_nome || 'Não iniciado'],
+                ['Tempo útil', emAndamento && d.data_inicio ? fmtHMS(seg) : d.tempo_execucao_horas ? `${Number(d.tempo_execucao_horas).toFixed(2)}h` : '—'],
+                ['Aberta em', fmt(d.data_abertura)],
+                ['Iniciada em', fmt(d.data_inicio)],
+                ['Concluída em', fmt(d.data_conclusao)],
+                ['Aberto por', d.aberto_por || '—'],
+              ].map(([label, value]) => <LinhaVn key={label} nome={label}>{value}</LinhaVn>)}
+            </CartaoVn>
+            {d.observacoes_execucao && <CartaoVn titulo="Observações"><div className="acn-jop-texto"><Linkify text={d.observacoes_execucao} /></div></CartaoVn>}
+            {logs.length > 0 && (
+              <CartaoVn titulo="Histórico de Ações">
+                <ul className="acn-jop-hist acn-doss-hist">
+                  {logs.map((l, i: number) => (
+                    <li key={i}>
+                      <span>{l.hora ? new Date(l.hora).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '—'}</span>
+                      <span><b>{l.usuario || '—'}</b></span>
+                      <p>{l.texto}</p>
+                    </li>
+                  ))}
+                </ul>
+              </CartaoVn>
+            )}
+          </JanelaVn>
         );
       })()}
-    </div>
+    </section>
   );
 }

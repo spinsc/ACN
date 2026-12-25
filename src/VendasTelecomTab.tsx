@@ -6,122 +6,45 @@
 // envia a proposta (com o PV, como no CRM), registra perda ou desistência, FECHA O PEDIDO (empresa que fatura) e LANÇA A OP pela janela Nova OP já preenchida
 // (rádio em envio de material, que cai na Separação e envio do Telecom; Fatia 2, 03/11/2026). O faturamento segue no Fiscal; a cotação é a Formação de Preços aberta do card (04/11/2026) e o acompanhamento (retornos de hoje, parados, perdas e @menção no andamento) é a Fatia 3 (04/11/2026).
 // ─────────────────────────────────────────────────────────────────────────────
+// 25/12/2026 (etapa 6 do visual novo): Quadro (a de partida), Lista com o contato ao lado, Tabela (todas as colunas) e Perdas olham a mesma leitura; as janelas estão em VendasTelecomJanelas.tsx.
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { bancoCrm as supabase } from './banco';
 import { useAbaNoEndereco } from './AbaNoEndereco';   // 26/11/2026 (Fase 5, parte 2): a visão tem endereço (#/<tela>/<visão>)
 import { lerPaginado } from './LerPaginado';
 import { logChange } from './AuditSystem';
-import { mostrarAviso, confirmar, type Tom } from './Feedback';
-import { CampoTelefone } from './CampoTelefone';
+import { mostrarAviso, confirmar } from './Feedback';
 import NovaOpOsModal from './NovaOpOsModal';
-import FormacaoPrecosTab from './FormacaoPrecosTab';
 import { Botao, Chips, Faixa, Selo, MenuAcoes, hojeISO, diaBR } from './Interface';
-import Icone from './Icone';
-import { combinaBusca, buscarPorPalavras } from './SearchUtils';
+import { AcoesVn, BarraVn, BuscaVn, DadosVn, FaixaVn, ParteVn, SeloVn, TituloVn, VisaoVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { CartaoDoQuadroVn, ColunaVn, QuadroVn } from './VisualNovoQuadro';
+import { combinaBusca } from './SearchUtils';
 import { conferirContatoDoCard, mensagemContatoDoCard } from './ContatoObrigatorio';
-import { podeAlterarNumeroOplPv } from './utils/permissoes';
-import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
-import { mdiPlus, mdiMagnify, mdiSendOutline, mdiOpenInNew, mdiCheck, mdiRefresh, mdiUndoVariant, mdiCloseCircleOutline, mdiAccountOffOutline, mdiCheckCircleOutline, mdiClipboardTextOutline, mdiCurrencyUsd, mdiTrashCanOutline } from '@mdi/js';
+import { mdiPlus, mdiSendOutline, mdiOpenInNew, mdiRefresh, mdiUndoVariant, mdiCloseCircleOutline, mdiAccountOffOutline, mdiCheckCircleOutline, mdiClipboardTextOutline, mdiCurrencyUsd, mdiPencilOutline } from '@mdi/js';
 import {
-  COLUNAS_VENDAS, TEMPERATURAS, FORM_VAZIO, formDoCard, erroDoCard, camposDoCard, payloadDoCardNovo, colunaDoTipo, ehEncerrado, movimentosDoTipo,
-  pvDe, erroDoEnvioDaProposta, contatoAtrasado, textoDoHistorico, PADROES_DA_OP_TELECOM, EMPRESAS_DA_VENDA, erroDoPedidoFechado,
-  FOCOS, passaNoFoco, cardParado, diasSemMovimento, resumoDasPerdas, itensDoTexto, textoDosItens,
+  COLUNAS_VENDAS, TEMPERATURAS, colunaDoTipo, ehEncerrado, movimentosDoTipo, contatoAtrasado, PADROES_DA_OP_TELECOM,
+  FOCOS, passaNoFoco, cardParado, diasSemMovimento, resumoDasPerdas, motivoDoEncerramento, type ColunaVendas,
 } from './VendasTelecom';
-import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
-import { useCancelamentoDoCard } from './CancelamentoVendaTela';
 import { retirarPedidos } from './CancelamentoVendaDados';
-import type { ItemDoCliente } from './VendasTelecom';
-import type { CardCrm, EstagioCrm } from './CrmTipos';
-
-/** Campo de descrição do item com busca no Cadastro de itens (pedido do usuário em 04/11/2026): digitar livre continua valendo; ao digitar 2 letras ou mais aparecem os itens do cadastro (código ou nome, sem acento) e escolher um preenche a descrição com o nome dele. Só texto: o card guarda o mesmo texto de sempre. */
-/** a função `umaVez` do cartão: uma ação por vez em cada botão que grava */
-type UmaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => (...args: A) => Promise<R | undefined>;
-
-function BuscaItemDoCadastro({ valor, rotulo, onTexto, onEscolher, onEnter }: { valor: string; rotulo: string; onTexto: (v: string) => void; onEscolher: (item: Livre) => void; onEnter: () => void }) {
-  const [sugestoes, setSugestoes] = useState<Livre[]>([]);
-  const [aberto, setAberto] = useState(false);
-  const [falhou, setFalhou] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const seq = useRef(0);
-  const caixa = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const fora = (e: MouseEvent) => { if (caixa.current && !caixa.current.contains(e.target as Node)) setAberto(false); };
-    document.addEventListener('mousedown', fora);
-    return () => { document.removeEventListener('mousedown', fora); clearTimeout(timer.current!); };
-  }, []);
-  const buscar = async (q: string) => {
-    const minha = ++seq.current;
-    if (q.trim().length < 2) { setSugestoes([]); setAberto(false); setFalhou(false); return; }
-    const { data, error } = await buscarPorPalavras(supabase.from('cadastro_itens').select('id,codigo,nome,unidade'), ['nome_norm', 'codigo_norm'], q).order('nome').limit(8);
-    if (minha !== seq.current) return;   // chegou uma resposta de uma digitação mais antiga
-    // leitura recusada não vira "nenhum item": a pessoa continua podendo digitar livre e é avisada
-    setFalhou(!!error);
-    setSugestoes(error ? [] : (data || []));
-    setAberto(true);
-  };
-  const digitou = (v: string) => { onTexto(v); clearTimeout(timer.current!); timer.current = setTimeout(() => buscar(v), 300); };
-  return (
-    <div ref={caixa} className="acn-dmi-busca">
-      <input className="acn-input" value={valor} placeholder="Digite ou busque no cadastro de itens" aria-label={rotulo} autoComplete="off"
-        onChange={e => digitou(e.target.value)}
-        onFocus={() => (sugestoes.length || falhou) && setAberto(true)}
-        onKeyDown={e => { if (e.key === 'Escape') setAberto(false); if (e.key === 'Enter') { e.preventDefault(); setAberto(false); onEnter(); } }} />
-      {aberto && (sugestoes.length > 0 || falhou) && (
-        <div className="acn-dmi-sugestoes" data-teste="vtel-sugestoes">
-          {falhou && <div className="acn-dmi-sug">Não foi possível buscar no cadastro agora; pode digitar o item à mão.</div>}
-          {sugestoes.map(s => (
-            <div key={s.id} className="acn-dmi-sug" onMouseDown={() => { clearTimeout(timer.current!); seq.current++; setAberto(false); setSugestoes([]); onEscolher(s); }}>
-              <span className="acn-dmi-tipo item">ITEM</span>
-              {s.codigo && <span className="acn-dmi-cod">{s.codigo}</span>}
-              <span className="acn-dmi-nome">{s.nome}</span>
-            </div>
-          ))}
-        </div>
-      )}
-    </div>
-  );
-}
-
-/** "O que o cliente precisa": uma linha por item (quantidade e descrição), em vez de uma caixa de texto. Guarda o mesmo texto de antes (VendasTelecom.ts, itensDoTexto). */
-function ItensDoCliente({ valor, onChange }: { valor: string; onChange: (texto: string) => void }) {
-  const [linhas, setLinhas] = useState(() => { const l = itensDoTexto(valor); return l.length ? l : [{ qtd: '', descricao: '' }]; });
-  const [foco, setFoco] = useState<number | null>(null);
-  const refs = useRef<(HTMLInputElement | null)[]>([]);
-  useEffect(() => { if (foco != null) { refs.current[foco]?.focus(); setFoco(null); } }, [foco, linhas.length]);
-  const mudar = (novas: ItemDoCliente[]) => { setLinhas(novas); onChange(textoDosItens(novas)); };
-  const trocar = (i: number, campo: string, v: string) => mudar(linhas.map((l, j) => j === i ? { ...l, [campo]: campo === 'qtd' ? v.replace(/\D/g, '').slice(0, 5) : v } : l));
-  const acrescentar = () => { mudar([...linhas, { qtd: '', descricao: '' }]); setFoco(linhas.length); };
-  const tirar = (i: number) => mudar(linhas.length > 1 ? linhas.filter((_, j) => j !== i) : [{ qtd: '', descricao: '' }]);
-  return (
-    <div className="acn-vtel-itens" role="group" aria-labelledby="vt-obj-rot">
-      <div className="acn-label" id="vt-obj-rot">O que o cliente precisa (itens de telecom)</div>
-      {linhas.map((l, i) => (
-        <div key={i} className="acn-vtel-item">
-          <input ref={el => { refs.current[i] = el; }} className="acn-input" inputMode="numeric" value={l.qtd} placeholder="Qtd" aria-label={`Quantidade do item ${i + 1}`} onChange={e => trocar(i, 'qtd', e.target.value)} />
-          <BuscaItemDoCadastro valor={l.descricao} rotulo={`Descrição do item ${i + 1}`} onTexto={v => trocar(i, 'descricao', v)} onEnter={() => { if (l.descricao.trim()) acrescentar(); }}
-            onEscolher={it => mudar(linhas.map((x, j) => j === i ? { ...x, descricao: it.nome, qtd: x.qtd || '1' } : x))} />
-          <Botao pequeno variante="discreto" icone={mdiTrashCanOutline} title="Tirar este item" aria-label={`Tirar o item ${i + 1}`} onClick={() => tirar(i)} />
-        </div>
-      ))}
-      <div><Botao pequeno icone={mdiPlus} onClick={acrescentar}>Adicionar item</Botao></div>
-    </div>
-  );
-}
+import type { CardCrm } from './CrmTipos';
+import { AndamentoDoContato, JanelaDaCotacao, JanelaDeEncerramento, JanelaDoContato, JanelaEnvioDaProposta, JanelaPedidoFechado, useHistoricoDoContato, type EstagioDaVenda } from './VendasTelecomJanelas';
 
 const reais = (v: unknown) => v == null || v === '' ? '' : Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const agoraISO = () => new Date().toISOString();
 
 export default function VendasTelecomTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [estagios, setEstagios] = useState<Livre[]>([]);
+  const [estagios, setEstagios] = useState<EstagioDaVenda[]>([]);
   const [cards, setCards] = useState<CardCrm[]>([]);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
-  const [visao, setVisao] = useAbaNoEndereco({ tela: 'telecom', nivel: 1, pai: 'vendas' });   // Quadro, Lista e Perdas: #/telecom/vendas/lista (este componente só existe com a aba Vendas aberta)
+  const [visao, setVisao] = useAbaNoEndereco({ tela: 'telecom', nivel: 1, pai: 'vendas' });   // Quadro, Lista, Tabela e Perdas: #/telecom/vendas/lista (este componente só existe com a aba Vendas aberta)
   const [busca, setBusca] = useState('');
   const [foco, setFoco] = useState('todos');          // Fatia 3: todos, retornos de hoje, contato atrasado ou parados
   const [periodoPerdas, setPeriodoPerdas] = useState('90');
+  const [escolhido, setEscolhido] = useState<string | null>(null);   // o contato aberto ao lado da lista
   const [janela, setJanela] = useState<{ card: CardCrm | null } | null>(null);      // { card } — card null = contato novo
   const [enviar, setEnviar] = useState<CardCrm | null>(null);      // card que vai receber a proposta
   const [encerrar, setEncerrar] = useState<{ card: CardCrm; tipo: 'perda' | 'desistencia' } | null>(null);  // { card, tipo: 'perda' | 'desistencia' }
@@ -186,7 +109,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
   const estagioDoTipo = (tipo: string) => estagios.find(e => e.tipo === tipo);
   const buscados = useMemo(() => cards.filter(c => combinaBusca([c.titulo, c.orgao, c.nome_contato, c.objeto_principal, c.numero_pv], busca)), [cards, busca]);
   const visiveis = useMemo(() => buscados.filter(c => passaNoFoco(foco, c, hoje, tipoDe(c))), [buscados, foco, hoje, estagios]);
-  const doTipoColuna = (col: Livre) => visiveis.filter(c => col.tipos.includes(String(tipoDe(c) || '')) || (col.id === 'lead' && !estagioPorId.has(c.estagio_id!)));
+  const doTipoColuna = (col: ColunaVendas) => visiveis.filter(c => col.tipos.includes(String(tipoDe(c) || '')) || (col.id === 'lead' && !estagioPorId.has(c.estagio_id!)));
   const emAndamento = cards.filter(c => ['estimativa', 'lead', 'enviado', 'aguardando_empenho'].includes(String(tipoDe(c) || ''))).length;
   const atrasados = cards.filter(c => contatoAtrasado(c, hoje, tipoDe(c))).length;
   const contagemDoFoco = (id: string) => cards.filter(c => passaNoFoco(id, c, hoje, tipoDe(c))).length;
@@ -240,93 +163,122 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
     ];
   };
 
+  /** o próximo passo do contato, o mesmo do menu; vira o botão principal do detalhe */
+  const proximoPasso = (c: CardCrm) => {
+    const mov = movimentosDoTipo(tipoDe(c));
+    if (mov.includes('enviar_proposta')) return { rotulo: 'Enviar proposta', icone: mdiSendOutline, agir: () => comecarEnvio(c) };
+    if (mov.includes('pedido_fechado')) return { rotulo: 'Pedido fechado', icone: mdiCheckCircleOutline, agir: () => setFechar(c) };
+    if (mov.includes('lancar_op') && opsLidas && !(opsPorCard[c.id] || []).length) return { rotulo: 'Lançar OP', icone: mdiClipboardTextOutline, agir: () => { void lancarOp(c); } };
+    if (mov.includes('reativar')) return { rotulo: 'Reativar contato', icone: mdiUndoVariant, agir: () => { void reativar(c); } };
+    return null;
+  };
+
+  /** os selos do contato, iguais no cartão, na lista e no detalhe */
+  const selosDoContato = (c: CardCrm) => {
+    const tipo = tipoDe(c), ops = opsPorCard[c.id] || [], cots = cotacoesPorCard[c.id] || 0;
+    return (
+      <>
+        {c.numero_pv && <Selo familia="neutro" ponto={false}>PV {c.numero_pv}</Selo>}
+        {cots > 0 && !ehEncerrado(tipo) && <Selo familia="info" ponto={false} title="Este contato já tem formação de preços: clique para abrir a cotação" onClick={e => { e.stopPropagation(); setCotar(c); }}>Cotação{cots > 1 ? ` (${cots} versões)` : ''}</Selo>}
+        {ops.map(o => <Selo key={o} familia="ok" ponto={false} title="OP lançada a partir deste contato">OP {o}</Selo>)}
+        {String(tipo) === 'ganho' && opsLidas && !ops.length && <Selo familia="erro" ponto={false} title="O pedido está fechado, mas nenhuma OP foi lançada ainda: use Lançar OP no menu">Sem OP</Selo>}
+        {cardParado(c, hoje, tipo) && <Selo familia="erro" ponto={false} title="Ninguém mexeu neste contato e não há retorno marcado: ligue para o cliente ou registre a perda">Parado há {diasSemMovimento(c, hoje)} dias</Selo>}
+        {c.temperatura && <Selo familia={c.temperatura === 'morno' || c.temperatura === 'quente' ? 'atencao' : 'info'} ponto={false} title="Temperatura do lead">{TEMPERATURAS.find(t => t.id === c.temperatura)?.rotulo || c.temperatura}</Selo>}
+        {String(tipo) === 'desistencia' && <Selo familia="neutro" ponto={false}>Desistiu</Selo>}
+      </>
+    );
+  };
+  const textoDoProximo = (c: CardCrm) => c.prox_contato ? `${contatoAtrasado(c, hoje, tipoDe(c)) ? 'Contato atrasado: ' : 'Próximo contato: '}${diaBR(c.prox_contato)}${c.hora_prox_contato ? ' às ' + String(c.hora_prox_contato).slice(0, 5) : ''}` : '';
+
   // função, não componente: declarado aqui dentro, um componente era recriado a cada atualização e fechava o menu aberto
   const cartao = (c: CardCrm) => {
-    const tipo = tipoDe(c);
-    const atrasado = contatoAtrasado(c, hoje, tipo);
-    const parado = cardParado(c, hoje, tipo);
+    const atrasado = contatoAtrasado(c, hoje, tipoDe(c)), alerta = atrasado || cardParado(c, hoje, tipoDe(c));
     return (
-      <div key={c.id} className="acn-vtel-card" data-teste="vtel-card" onClick={() => setJanela({ card: c })} role="button" tabIndex={0}
-        onKeyDown={e => { if (e.key === 'Enter') setJanela({ card: c }); }}>
-        <div className="acn-vtel-card-topo">
-          <span className="acn-vtel-card-nome">{c.orgao || '—'}</span>
-          <span onClick={e => e.stopPropagation()}><MenuAcoes itens={itensDoMenu(c)} /></span>
-        </div>
-        <div className="acn-vtel-card-assunto">{c.titulo}</div>
-        <div className="acn-vtel-card-meta">
-          {c.nome_contato && <span>{c.nome_contato}</span>}
-          {c.valor_registrado != null && <strong>{reais(c.valor_registrado)}</strong>}
-          {c.numero_pv && <Selo familia="neutro" ponto={false}>PV {c.numero_pv}</Selo>}
-          {(cotacoesPorCard[c.id] || 0) > 0 && !ehEncerrado(tipo) && <Selo familia="info" ponto={false} title="Este contato já tem formação de preços: clique para abrir a cotação" onClick={e => { e.stopPropagation(); setCotar(c); }}>Cotação{cotacoesPorCard[c.id] > 1 ? ` (${cotacoesPorCard[c.id]} versões)` : ''}</Selo>}
-          {(opsPorCard[c.id] || []).map(o => <Selo key={o} familia="ok" ponto={false} title="OP lançada a partir deste contato">OP {o}</Selo>)}
-          {String(tipo) === 'ganho' && opsLidas && !(opsPorCard[c.id] || []).length && <Selo familia="erro" ponto={false} title="O pedido está fechado, mas nenhuma OP foi lançada ainda: use Lançar OP no menu">Sem OP</Selo>}
-          {parado && <Selo familia="erro" ponto={false} title="Ninguém mexeu neste contato e não há retorno marcado: ligue para o cliente ou registre a perda">Parado há {diasSemMovimento(c, hoje)} dias</Selo>}
-          {c.temperatura && <Selo familia={c.temperatura === 'quente' ? 'erro' : c.temperatura === 'morno' ? 'atencao' : 'info'} ponto={false}>{TEMPERATURAS.find(t => t.id === c.temperatura)?.rotulo || c.temperatura}</Selo>}
-          {String(tipo) === 'desistencia' && <Selo familia="neutro" ponto={false}>Desistiu</Selo>}
-        </div>
-        {c.prox_contato && (
-          <div className={'acn-vtel-card-prox' + (atrasado ? ' atrasado' : '')}>
-            {atrasado ? 'Contato atrasado: ' : 'Próximo contato: '}{diaBR(c.prox_contato)}{c.hora_prox_contato ? ' às ' + String(c.hora_prox_contato).slice(0, 5) : ''}
-          </div>
-        )}
+      <CartaoDoQuadroVn key={c.id} className="acn-vtel-kc" data-teste="vtel-card" codigo={c.orgao || '—'} tom={alerta ? 'ruim' : 'neutro'} titulo={c.titulo} sub={c.nome_contato || undefined}
+        selo={selosDoContato(c)} canto={<MenuAcoes itens={itensDoMenu(c)} />} onAbrir={() => setJanela({ card: c })}>
+        {c.valor_registrado != null && <strong className="acn-vtel-valor acn-num">{reais(c.valor_registrado)}</strong>}
+        {c.prox_contato && <div className={'acn-vtel-card-prox' + (atrasado ? ' atrasado' : '')}>{textoDoProximo(c)}</div>}
+      </CartaoDoQuadroVn>
+    );
+  };
+  const seloDaEtapa = (c: CardCrm) => { const tipo = tipoDe(c), col = colunaDoTipo(tipo); return <Selo familia={col.familia} ponto={false}>{String(tipo) === 'desistencia' ? 'Desistiu' : col.rotulo}</Selo>; };
+
+  const detalhe = (escolhidoNaLista: CardCrm) => {
+    // o filtro ou a busca podem esconder o contato aberto: vale sempre a última leitura dele, nunca a cópia de quando ele estava na lista
+    const c = cards.find(x => x.id === escolhidoNaLista.id) ?? escolhidoNaLista;
+    const passo = proximoPasso(c), tipo = tipoDe(c), atrasado = contatoAtrasado(c, hoje, tipo);
+    return (
+      <div data-teste="vtel-detalhe">
+        <TituloVn selos={seloDaEtapa(c)} sub={c.titulo}>{c.orgao || '—'}</TituloVn>
+        <div className="acn-vtel-selos">{selosDoContato(c)}</div>
+        {atrasado && <FaixaVn tom="ruim" titulo={textoDoProximo(c)}>Fale com o cliente e marque o próximo contato em "Abrir e anotar".</FaixaVn>}
+        {ehEncerrado(tipo) && <FaixaVn tom="info" titulo={String(tipo) === 'desistencia' ? 'O cliente desistiu.' : 'Venda perdida.'}>{motivoDoEncerramento(c, tipo) || 'Sem motivo informado'}</FaixaVn>}
+        <AcoesVn fim={<MenuAcoes itens={itensDoMenu(c)} />}>
+          {passo && <Botao variante="primario" icone={passo.icone} onClick={passo.agir}>{passo.rotulo}</Botao>}
+          <Botao variante="secundario" icone={mdiPencilOutline} onClick={() => setJanela({ card: c })}>Abrir e anotar</Botao>
+        </AcoesVn>
+        <DadosVn dados={[
+          { rotulo: 'Valor estimado', valor: reais(c.valor_registrado) || '—' },
+          { rotulo: 'Próximo contato', valor: c.prox_contato ? diaBR(c.prox_contato) + (c.hora_prox_contato ? ' às ' + String(c.hora_prox_contato).slice(0, 5) : '') : 'não marcado', tom: atrasado ? 'ruim' : undefined },
+          { rotulo: 'Contato', valor: <>{c.nome_contato || '—'}{c.contato && <><br /><a href={`tel:${String(c.contato).replace(/[^\d+]/g, '')}`}>{c.contato}</a></>}{c.contato_email && <><br /><a href={`mailto:${c.contato_email}`}>{c.contato_email}</a></>}</> },
+          { rotulo: 'Responsável', valor: c.responsavel_nome || '—' },
+        ]} />
+        <ParteVn titulo="O que o cliente precisa"><p className="acn-vtel-precisa">{c.objeto_principal || 'Nenhum item anotado.'}</p></ParteVn>
+        <ParteVn titulo="Andamento"><AndamentoLido card={c} /></ParteVn>
       </div>
     );
   };
 
+  const semLinhas = carregando ? 'Carregando…' : erro && !cards.length ? 'Não foi possível ler: veja o aviso no alto.' : `Nenhum contato${busca ? ' com essa busca' : ''}${foco !== 'todos' ? ' neste filtro' : ''}.`;
+  const vazia = !carregando && !erro && cards.length === 0;
   return (
-    <div className="acn-vtel" data-teste="vendas-telecom">
-      <div className="acn-vtel-topo">
-        <p className="acn-vtel-resumo">{carregando ? 'Carregando…' : `${emAndamento} contato(s) em andamento${atrasados ? ` · ${atrasados} com o contato atrasado` : ''}${contagemDoFoco('parados') ? ` · ${contagemDoFoco('parados')} parado(s)` : ''}`}</p>
-        <div className="acn-vtel-acoes">
+    <div className="acn-vtel" data-teste="vendas-telecom" data-visao={visao}>
+      <div className="acn-vtel-alto" data-aberta={visao === 'lista' && escolhido ? '' : undefined}>
+        <BarraVn direita={<>
+          <VisaoVn ativo={visao} onChange={setVisao} rotulo="Forma de ver" itens={[{ id: 'quadro', rotulo: 'Quadro' }, { id: 'lista', rotulo: 'Lista' }, { id: 'tabela', rotulo: 'Tabela' }, { id: 'perdas', rotulo: 'Perdas' }]} />
           <Botao icone={mdiRefresh} onClick={() => carregar()} title="Ler de novo do banco">Atualizar</Botao>
           <Botao variante="primario" icone={mdiPlus} onClick={() => setJanela({ card: null })}>Novo contato</Botao>
-        </div>
+        </>}>
+          <BuscaVn valor={busca} onChange={setBusca} dica="Buscar cliente, assunto ou contato" />
+          {visao !== 'perdas' && <Chips className="acn-vtel-focos" ativo={foco} onChange={setFoco} rotulo="Acompanhar" itens={FOCOS.map(f => ({ id: f.id, rotulo: f.id === 'todos' ? f.rotulo : `${f.rotulo} (${contagemDoFoco(f.id)})` }))} />}
+          <span className="acn-ajuda acn-vtel-resumo">{carregando ? 'Carregando…' : `${emAndamento} contato(s) em andamento${atrasados ? ` · ${atrasados} com o contato atrasado` : ''}${contagemDoFoco('parados') ? ` · ${contagemDoFoco('parados')} parado(s)` : ''}`}</span>
+        </BarraVn>
+        {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={() => carregar()}>Tentar de novo</Botao>}>Não consegui ler os contatos ({erro}). {cards.length ? 'A lista abaixo é a da última leitura.' : ''}</Faixa>}
+        {vazia && <div className="acn-vtel-vazio">Nenhum contato ainda. Use <strong>Novo contato</strong> para lançar o primeiro cliente do setor privado.</div>}
       </div>
-
-      {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={() => carregar()}>Tentar de novo</Botao>}>Não consegui ler os contatos ({erro}). {cards.length ? 'A lista abaixo é a da última leitura.' : ''}</Faixa>}
-
-      <div className="acn-vtel-barra">
-        <Chips ativo={visao} onChange={setVisao} rotulo="Forma de ver" itens={[{ id: 'quadro', rotulo: 'Quadro' }, { id: 'lista', rotulo: 'Lista' }, { id: 'perdas', rotulo: 'Perdas' }]} />
-        {visao !== 'perdas' && <Chips ativo={foco} onChange={setFoco} rotulo="Acompanhar" itens={FOCOS.map(f => ({ id: f.id, rotulo: f.id === 'todos' ? f.rotulo : `${f.rotulo} (${contagemDoFoco(f.id)})` }))} />}
-        <label className="acn-vtel-busca">
-          <Icone path={mdiMagnify} size={16} />
-          <input className="acn-input" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Buscar cliente, assunto ou contato" aria-label="Buscar contato" />
-        </label>
-      </div>
-
-      {!carregando && !erro && cards.length === 0 && (
-        <div className="acn-vtel-vazio">Nenhum contato ainda. Use <strong>Novo contato</strong> para lançar o primeiro cliente do setor privado.</div>
-      )}
 
       {visao === 'perdas' ? (
-        <RelatorioDePerdas resumo={perdas} periodo={periodoPerdas} onPeriodo={setPeriodoPerdas} onAbrir={(c: CardCrm) => setJanela({ card: c })} />
+        <div className="acn-vtel-rola"><RelatorioDePerdas resumo={perdas} periodo={periodoPerdas} onPeriodo={setPeriodoPerdas} onAbrir={(c: CardCrm) => setJanela({ card: c })} /></div>
       ) : visao === 'quadro' ? (
-        <div className="acn-vtel-quadro">
+        <QuadroVn rotulo="Contatos por etapa">
           {COLUNAS_VENDAS.map(col => {
             const lista = doTipoColuna(col);
             return (
-              <section key={col.id} className="acn-vtel-col" data-coluna={col.id}>
-                <header className="acn-vtel-col-cab" title={col.ajuda}><span>{col.rotulo}</span><em>{lista.length}</em></header>
-                <div className="acn-vtel-col-corpo">
-                  {lista.length === 0 ? <div className="acn-vtel-col-vazia">Nenhum</div> : lista.map(cartao)}
-                </div>
-              </section>
+              <ColunaVn key={col.id} data-coluna={col.id} titulo={col.rotulo} contagem={lista.length} extra={<span className="acn-vtel-col-ajuda">{col.ajuda}</span>}>
+                {lista.length === 0 ? <div className="acn-vtel-col-vazia">Nenhum</div> : lista.map(cartao)}
+              </ColunaVn>
             );
           })}
-        </div>
+        </QuadroVn>
+      ) : visao === 'lista' ? (
+        <ListaDetalhe<CardCrm> itens={visiveis} chave={c => c.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de contatos" semEscolha="Escolha um contato para ver o andamento e o próximo passo."
+          grupos={COLUNAS_VENDAS.map(col => ({ id: col.id, rotulo: col.rotulo, fechado: col.id === 'faturado' || col.id === 'perdido' }))} grupoDe={c => colunaDoTipo(tipoDe(c)).id}
+          linha={c => <ItemVn codigo={c.orgao || '—'} titulo={c.titulo} sub={[c.nome_contato, reais(c.valor_registrado)].filter(Boolean).join(' · ')}
+            selo={contatoAtrasado(c, hoje, tipoDe(c)) ? <SeloVn tom="ruim">Contato atrasado</SeloVn> : cardParado(c, hoje, tipoDe(c)) ? <SeloVn tom="ruim">Parado há {diasSemMovimento(c, hoje)} dias</SeloVn> : String(tipoDe(c)) === 'ganho' && opsLidas && !(opsPorCard[c.id] || []).length ? <SeloVn tom="ruim">Sem OP</SeloVn> : c.prox_contato && !ehEncerrado(tipoDe(c)) ? <SeloVn tom={c.prox_contato === hoje ? 'atencao' : 'neutro'}>{c.prox_contato === hoje ? 'Retorno hoje' : 'Retorno ' + diaBR(c.prox_contato)}</SeloVn> : undefined} />}
+          ladoDaLinha={c => <MenuAcoes itens={itensDoMenu(c)} />} detalhe={detalhe} aviso={visiveis.length ? undefined : <div className="acn-vtel-col-vazia">{semLinhas}</div>} />
       ) : (
-        <div className="acn-vtel-tabela-caixa">
+        <div className="acn-vtel-rola"><div className="acn-vtel-tabela-caixa">
           <table className="acn-vtel-tabela">
-            <thead><tr><th>Cliente</th><th>Assunto</th><th>Contato</th><th>Etapa</th><th>Valor</th><th>Próximo contato</th><th>Responsável</th><th /></tr></thead>
+            <thead><tr><th>Cliente</th><th>Assunto</th><th>Contato</th><th>Etapa</th><th>Valor</th><th>Próximo contato</th><th>Responsável</th><th>Ações</th></tr></thead>
             <tbody>
               {visiveis.map(c => {
-                const tipo = tipoDe(c); const col = colunaDoTipo(tipo);
+                const tipo = tipoDe(c);
                 return (
                   <tr key={c.id} onClick={() => setJanela({ card: c })}>
                     <td><strong>{c.orgao || '—'}</strong></td>
                     <td>{c.titulo}</td>
                     <td>{c.nome_contato || '—'}</td>
-                    <td><Selo familia={col.familia} ponto={false}>{String(tipo) === 'desistencia' ? 'Desistiu' : col.rotulo}</Selo></td>
+                    <td>{seloDaEtapa(c)}</td>
                     <td>{reais(c.valor_registrado) || '—'}</td>
                     <td className={contatoAtrasado(c, hoje, tipo) ? 'acn-vtel-atrasado' : ''}>{c.prox_contato ? diaBR(c.prox_contato) : '—'}</td>
                     <td>{c.responsavel_nome || '—'}</td>
@@ -334,16 +286,16 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
                   </tr>
                 );
               })}
-              {!visiveis.length && <tr><td colSpan={8} className="acn-vtel-col-vazia">Nenhum contato{busca ? ' com essa busca' : ''}{foco !== 'todos' ? ' neste filtro' : ''}.</td></tr>}
+              {!visiveis.length && <tr><td colSpan={8} className="acn-vtel-col-vazia">{semLinhas}</td></tr>}
             </tbody>
           </table>
-        </div>
+        </div></div>
       )}
 
       {janela && (
         <JanelaDoContato card={janela.card} encerrado={janela.card ? ehEncerrado(tipoDe(janela.card)) : false} currentUser={currentUser} umaVez={umaVez}
           estagioLeadId={estagioDoTipo('lead')?.id}
-          onFechar={() => setJanela(null)} onGravado={async () => { setJanela(null); await carregar(true); }} />
+          onFechar={anotou => { setJanela(null); if (anotou) void carregar(true); }} onGravado={async () => { setJanela(null); await carregar(true); }} />
       )}
       {enviar && (
         <JanelaEnvioDaProposta card={enviar} currentUser={currentUser} umaVez={umaVez} estagioEnviadoId={estagioDoTipo('enviado')?.id} nomeEtapa={estagioDoTipo('enviado')?.nome}
@@ -357,11 +309,11 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
           onFechar={() => setFechar(null)}
           onGravado={async (cardAtualizado: CardCrm) => { setFechar(null); await carregar(true); setNovaOp(cardAtualizado); }} />
       )}
-      {novaOp && (
+      {/* a Nova OP ainda tem o visual dela (etapa 15): sai de dentro da tela nova para não misturar os dois */}
+      {novaOp && createPortal(
         <NovaOpOsModal isOpen currentUser={currentUser} crmCard={novaOp} padroes={PADROES_DA_OP_TELECOM}
           onClose={() => { setNovaOp(null); carregar(true); }}
-          onSaved={(r) => { carregar(true); mostrarAviso(`OP ${r?.opl ? r.opl + ' ' : ''}lançada. Ela segue para o PCP e, em envio de material, cai na Separação e envio do Telecom.`, 'ok'); }} />
-      )}
+          onSaved={(r) => { carregar(true); mostrarAviso(`OP ${r?.opl ? r.opl + ' ' : ''}lançada. Sem veículo e em envio de material, ela já está na Separação e envio; nos outros casos segue para o PCP.`, 'ok'); }} />, document.body)}
       {encerrar && (
         <JanelaDeEncerramento {...encerrar} currentUser={currentUser} umaVez={umaVez} estagio={estagioDoTipo(encerrar.tipo === 'perda' ? 'perdido' : 'desistencia')}
           onFechar={() => setEncerrar(null)} onGravado={async () => { setEncerrar(null); await carregar(true); }} />
@@ -370,118 +322,10 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
   );
 }
 
-// ── Contato novo ou aberto: dados do cliente, próximo contato e o andamento (a mesma tabela de histórico do CRM) ──
-function JanelaDoContato({ card, encerrado, currentUser, umaVez, estagioLeadId, onFechar, onGravado }: { card: CardCrm | null; encerrado: boolean; currentUser: UsuarioLogado; umaVez: UmaVez; estagioLeadId?: string; onFechar: () => void; onGravado: () => unknown }) {
-  const [form, setForm] = useState(card ? formDoCard(card) : { ...FORM_VAZIO });
-  const [salvando, setSalvando] = useState(false);
-  const [historico, setHistorico] = useState<Livre[]>([]);
-  const [erroHistorico, setErroHistorico] = useState('');
-  const [nota, setNota] = useState('');
-  const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }));
-
-  const lerHistorico = useCallback(async () => {
-    if (!card) return;
-    const { data, error } = await supabase.from('crm_historico').select('*').eq('oportunidade_id', card.id).order('criado_em', { ascending: false }).limit(100);
-    if (error) { setErroHistorico(error.message); return; }
-    setErroHistorico(''); setHistorico(data || []);
-  }, [card?.id]);
-  useEffect(() => { lerHistorico(); }, [lerHistorico]);
-
-  const gravar = umaVez('gravar-contato', async () => {
-    const msg = erroDoCard(form, { encerrado }); if (msg) { mostrarAviso(msg, 'atencao'); return; }
-    if (!card && !estagioLeadId) { mostrarAviso('Não encontrei a etapa Lead do funil. Feche e abra a aba de novo.', 'erro'); return; }
-    setSalvando(true);
-    if (!card) {
-      const p = payloadDoCardNovo(form, estagioLeadId!, currentUser);
-      const { data, error } = await supabase.from('crm_oportunidades').insert(p as any).select('id').single(); // any-ok: payload montado em tempo de execução
-      setSalvando(false);
-      if (error || !data?.id) { mostrarAviso('Não foi possível gravar o contato: ' + (error?.message || 'sem resposta') + '. Nada foi lançado; tente de novo.', 'erro'); return; }
-      logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: data.id, changeType: 'CREATE', newRow: p, user: currentUser });
-      mostrarAviso('Contato lançado em Lead.', 'ok');
-    } else {
-      const campos = camposDoCard(form);
-      const { data, error } = await supabase.from('crm_oportunidades').update({ ...campos, atualizado_em: agoraISO() } as any).eq('id', card.id).select('id'); // any-ok: campos montados em tempo de execução (só as colunas editadas)
-      setSalvando(false);
-      if (error || !data?.length) { mostrarAviso('Não foi possível gravar o contato: ' + (error?.message || 'o registro não foi encontrado') + '.', 'erro'); return; }
-      logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: card.id, changeType: 'UPDATE', oldRow: card, newRow: campos, user: currentUser });
-    }
-    await onGravado();
-  });
-
-  const anotar = umaVez('anotar-contato', async () => {
-    const texto = nota.trim(); if (!texto || !card) return;
-    const { error } = await supabase.from('crm_historico').insert({
-      oportunidade_id: card.id, tipo: 'observacao', texto, usuario_nome: currentUser?.nome || currentUser?.email || 'Usuário', criado_em: agoraISO(),
-    });
-    if (error) { mostrarAviso('Não foi possível gravar a anotação: ' + error.message + '. O texto continua na caixa.', 'erro'); return; }
-    await salvarMencoes({
-      texto, mencionanteId: String(currentUser?.id || ''), mencionanteNome: currentUser?.nome || 'Sistema', contexto: 'crm', contextoId: String(card.id),
-      contextoDescricao: `Vendas do Telecom: ${card.orgao || card.titulo || '—'}`, campo: 'andamento_crm', abaDestino: 'crm',
-    });
-    // a anotação conta como movimento do contato: ele deixa de aparecer como parado
-    await supabase.from('crm_oportunidades').update({ atualizado_em: agoraISO() }).eq('id', card.id);
-    setNota(''); await lerHistorico();
-  });
-
-  return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onFechar(); }}>
-      <div className="modal-box acn-modal-cadastro acn-vtel-janela" role="dialog" aria-label={card ? 'Contato' : 'Novo contato'} data-teste="vtel-janela">
-        <div className="acn-modal-cab"><span className="modal-title">{card ? card.orgao || 'Contato' : 'Novo contato'}</span></div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div className="acn-vtel-linha2">
-            <div className="form-group"><label className="acn-label" htmlFor="vt-orgao">Cliente *</label>
-              <input id="vt-orgao" className="acn-input" value={form.orgao} placeholder="Shopping, condomínio, empresa…" onChange={e => set('orgao', e.target.value)} autoFocus={!card} /></div>
-            <div className="form-group"><label className="acn-label" htmlFor="vt-titulo">Assunto *</label>
-              <input id="vt-titulo" className="acn-input" value={form.titulo} placeholder="Ex.: rádios para a equipe de segurança" onChange={e => set('titulo', e.target.value)} /></div>
-          </div>
-          <ItensDoCliente key={card?.id || 'novo'} valor={form.objeto_principal} onChange={t => set('objeto_principal', t)} />
-          <div className="acn-quadro">
-            <div className="acn-quadro-titulo">Contato do cliente (nome e telefone ou e-mail)</div>
-            <div className="acn-vtel-linha3">
-              <div className="form-group"><label className="acn-label" htmlFor="vt-nome">Nome{encerrado ? '' : ' *'}</label>
-                <input id="vt-nome" className="acn-input" value={form.nome_contato} onChange={e => set('nome_contato', e.target.value)} /></div>
-              <div className="form-group"><label className="acn-label" htmlFor="vt-tel">Telefone</label>
-                <CampoTelefone id="vt-tel" valor={form.contato} onChange={v => set('contato', v)} /></div>
-              <div className="form-group"><label className="acn-label" htmlFor="vt-mail">E-mail</label>
-                <input id="vt-mail" className="acn-input" type="email" value={form.contato_email} onChange={e => set('contato_email', e.target.value)} /></div>
-            </div>
-          </div>
-          <div className="acn-vtel-linha3">
-            <div className="form-group"><label className="acn-label" htmlFor="vt-valor">Valor estimado (R$)</label>
-              <CampoMoeda id="vt-valor" className="acn-input" value={form.valor} placeholder="0,00" onChange={reais => set('valor', reais)} /></div>
-            <div className="form-group"><label className="acn-label" htmlFor="vt-prox">Próximo contato</label>
-              <input id="vt-prox" className="acn-input" type="date" value={form.prox_contato} onChange={e => set('prox_contato', e.target.value)} /></div>
-            <div className="form-group"><label className="acn-label" htmlFor="vt-hora">Horário</label>
-              <input id="vt-hora" className="acn-input" type="time" value={form.hora_prox_contato} onChange={e => set('hora_prox_contato', e.target.value)} /></div>
-          </div>
-          <div className="form-group"><span className="acn-label">Temperatura</span>
-            <Chips ativo={form.temperatura} onChange={v => set('temperatura', form.temperatura === v ? '' : v)} rotulo="Temperatura do lead" itens={TEMPERATURAS.map(t => ({ id: t.id, rotulo: t.rotulo }))} /></div>
-
-          {card && (
-            <div className="acn-quadro" data-teste="vtel-andamento">
-              <div className="acn-quadro-titulo">Andamento</div>
-              <MencaoTextarea rows={2} value={nota} placeholder="Anote a conversa, o que o cliente pediu, o que ficou combinado… Use @ para chamar alguém." onChange={setNota} />
-              <Botao pequeno icone={mdiCheck} disabled={!nota.trim()} onClick={anotar}>Salvar anotação</Botao>
-              {erroHistorico && <Faixa tom="erro">Não consegui ler o andamento ({erroHistorico}).</Faixa>}
-              <div className="acn-vtel-historico">
-                {historico.map(h => (
-                  <div key={h.id} className={'acn-vtel-hist-linha' + (h.tipo === 'status_change' ? ' etapa' : '')}>
-                    <div className="acn-vtel-hist-quem">{h.usuario_nome || '—'} · {h.criado_em ? new Date(h.criado_em).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : ''}</div>
-                    <div>{textoDoHistorico(h)}</div>
-                  </div>
-                ))}
-                {!historico.length && !erroHistorico && <div className="acn-vtel-col-vazia">Nenhuma anotação ainda.</div>}
-              </div>
-            </div>
-          )}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onFechar} disabled={salvando}>Fechar</Botao>
-          <Botao data-acn-salvar variante="primario" icone={mdiCheck} onClick={gravar} disabled={salvando}>{salvando ? 'Gravando…' : card ? 'Gravar' : 'Lançar contato'}</Botao>
-        </div>
-      </div>
-    </div>
-  );
+/** o andamento dentro do detalhe, só para ler (anotar é na janela do contato) */
+function AndamentoLido({ card }: { card: CardCrm }) {
+  const { historico, erroHistorico } = useHistoricoDoContato(card, card.atualizado_em);
+  return <AndamentoDoContato historico={historico} erroHistorico={erroHistorico} />;
 }
 
 // ── Relatório de perdas: por que os contatos foram perdidos ou desistiram, no período escolhido ──
@@ -515,182 +359,6 @@ function RelatorioDePerdas({ resumo, periodo, onPeriodo, onAbrir }: { resumo: Li
           </div>
         </>
       )}
-    </div>
-  );
-}
-
-// ── Enviar a proposta: o CRM exige PV de 4 dígitos, temperatura e o próximo contato; a agenda e o histórico acompanham ──
-function JanelaEnvioDaProposta({ card, currentUser, umaVez, estagioEnviadoId, nomeEtapa, onFechar, onGravado }: { card: CardCrm; currentUser: UsuarioLogado; umaVez: UmaVez; estagioEnviadoId?: string; nomeEtapa?: string; onFechar: () => void; onGravado: () => unknown }) {
-  const [pv, setPv] = useState(card.numero_pv || '');
-  const [temp, setTemp] = useState(card.temperatura || '');
-  const [dia, setDia] = useState(card.prox_contato && card.prox_contato >= hojeISO() ? card.prox_contato : '');
-  const [hora, setHora] = useState(card.hora_prox_contato ? String(card.hora_prox_contato).slice(0, 5) : '');
-  const [salvando, setSalvando] = useState(false);
-  // PV já atribuído: só quem tem poder de gerente troca (a mesma regra do CRM; o banco é conferido de novo ao gravar)
-  const pvTravado = !!String(card.numero_pv || '').trim() && !podeAlterarNumeroOplPv(currentUser);
-
-  const confirmar = umaVez('enviar-proposta', async () => {
-    const msg = erroDoEnvioDaProposta({ pv, temperatura: temp, data: dia }); if (msg) { mostrarAviso(msg, 'atencao'); return; }
-    if (!estagioEnviadoId) { mostrarAviso('Não encontrei a etapa Enviado do funil. Feche e abra a aba de novo.', 'erro'); return; }
-    const numero = pvDe(pv);
-    setSalvando(true);
-    const parar = (m: string, tom: Tom = 'erro') => { setSalvando(false); mostrarAviso(m, tom); };
-    if (!podeAlterarNumeroOplPv(currentUser)) {
-      const { data: gravado, error } = await supabase.from('crm_oportunidades').select('numero_pv').eq('id', card.id).maybeSingle();
-      if (error) return parar('Não foi possível conferir o PV gravado: ' + error.message);
-      const salvo = String(gravado?.numero_pv || '').trim();
-      if (salvo && salvo !== numero) return parar(`O PV ${salvo} já foi atribuído a este contato. Só administradores e gerentes podem alterar o número do PV.`, 'atencao');
-    }
-    const { data: dup, error: errDup } = await supabase.from('crm_oportunidades').select('id,titulo').eq('numero_pv', numero).neq('id', card.id).maybeSingle();
-    if (errDup) return parar('Não foi possível conferir se o PV já existe: ' + errDup.message);
-    if (dup) return parar(`O PV ${numero} já está em uso em "${dup.titulo}". Informe outro número.`, 'atencao');
-
-    const campos = { estagio_id: estagioEnviadoId, numero_pv: numero, temperatura: temp, prox_contato: dia, hora_prox_contato: hora || null, atualizado_em: agoraISO() };
-    // só grava se o contato ainda está na etapa em que a tela o mostrou (outra pessoa pode tê-lo movido)
-    const { data: ok, error: errCard } = await supabase.from('crm_oportunidades').update(campos).eq('id', card.id).eq('estagio_id', card.estagio_id!).select('id');
-    if (errCard || !ok?.length) return parar('Não foi possível enviar a proposta: ' + (errCard?.message || 'o contato mudou de etapa enquanto a janela estava aberta; atualize a tela') + '.');
-    logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: card.id, changeType: 'UPDATE', oldRow: card, newRow: campos, user: currentUser });
-
-    const faltou: string[] = [];
-    const { error: errAgenda } = await supabase.from('agenda_compromissos').insert([{
-      setor: 'comercial', usuario_email: currentUser?.email, usuario_nome: card.responsavel_nome || currentUser?.nome,
-      titulo: `Contato — ${card.titulo}`, descricao: `PV ${numero} · Temperatura: ${temp}`,
-      data_hora: new Date(`${dia}T${hora || '09:00'}:00`).toISOString(),
-    }]);
-    if (errAgenda) faltou.push(`o compromisso na agenda não foi criado (${errAgenda.message})`);
-    const { error: errHist } = await supabase.from('crm_historico').insert({
-      oportunidade_id: card.id, tipo: 'status_change', estagio_novo: nomeEtapa,
-      conteudo: `PV ${numero} atribuído · Temperatura: ${temp} · Próximo contato: ${dia}${hora ? ' ' + hora : ''}`, usuario_nome: currentUser?.nome,
-    });
-    if (errHist) faltou.push(`o registro no histórico não foi gravado (${errHist.message})`);
-    setSalvando(false);
-    if (faltou.length) mostrarAviso(`A proposta foi enviada, mas ${faltou.join(' e ')}.`, 'atencao');
-    await onGravado();
-  });
-
-  return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onFechar(); }}>
-      <div className="modal-box acn-modal-cadastro acn-vtel-janela-estreita" role="dialog" aria-label="Enviar proposta" data-teste="vtel-enviar">
-        <div className="acn-modal-cab"><span className="modal-title"><Icone path={mdiSendOutline} size={16} /> Enviar proposta</span></div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div><strong>{card.orgao}</strong> — {card.titulo}</div>
-          <div className="form-group"><label className="acn-label" htmlFor="vt-pv">Número do PV (4 dígitos) *</label>
-            <input id="vt-pv" className="acn-input" value={pv} placeholder="0000" maxLength={4} disabled={pvTravado} autoFocus={!pvTravado}
-              title={pvTravado ? 'PV já atribuído. Só administradores e gerentes podem alterar o número.' : undefined} onChange={e => setPv(e.target.value.replace(/\D/g, '').slice(0, 4))} /></div>
-          <div className="form-group"><span className="acn-label">Temperatura do lead *</span>
-            <Chips ativo={temp} onChange={setTemp} rotulo="Temperatura do lead" itens={TEMPERATURAS.map(t => ({ id: t.id, rotulo: t.rotulo }))} /></div>
-          <div className="acn-vtel-linha2">
-            <div className="form-group"><label className="acn-label" htmlFor="vt-env-dia">Próximo contato *</label>
-              <input id="vt-env-dia" className="acn-input" type="date" min={hojeISO()} value={dia} onChange={e => setDia(e.target.value)} /></div>
-            <div className="form-group"><label className="acn-label" htmlFor="vt-env-hora">Horário</label>
-              <input id="vt-env-hora" className="acn-input" type="time" value={hora} onChange={e => setHora(e.target.value)} /></div>
-          </div>
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onFechar} disabled={salvando}>Cancelar</Botao>
-          <Botao variante="primario" icone={mdiCheck} onClick={confirmar} disabled={salvando}>{salvando ? 'Gravando…' : 'Confirmar envio'}</Botao>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ── Cotação: a mesma Formação de Preços do card do CRM, embutida e ligada ao card (a conta de preço é a oficial do sistema; markup, custo e DIFAL são da formação) ──
-// Só fecha pelo botão: o clique fora da janela perderia uma formação ainda não salva. O catálogo é o inteiro (não há marca de "item de telecom" nos itens).
-function JanelaDaCotacao({ card, currentUser, onFechar }: { card: CardCrm; currentUser: UsuarioLogado; onFechar: () => void }) {
-  return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-vtel-janela-larga" role="dialog" aria-label="Cotação" data-teste="vtel-cotacao">
-        <div className="acn-modal-cab"><span className="modal-title"><Icone path={mdiCurrencyUsd} size={16} /> Cotação — {card.orgao}</span></div>
-        <div className="acn-modal-corpo">
-          <FormacaoPrecosTab key={card.id} currentUser={currentUser} vinculo={{ tipo: 'crm', id: card.id }} rotulo={card.titulo || ''} embutido />
-        </div>
-        <div className="acn-modal-rodape"><Botao onClick={onFechar}>Fechar</Botao></div>
-      </div>
-    </div>
-  );
-}
-
-// ── Pedido fechado: o card vai a "Empenhado" com a empresa que fatura (como a janela "Qual empresa venceu?" do CRM) e a OP é lançada em seguida ──
-function JanelaPedidoFechado({ card, estagioGanho, currentUser, umaVez, onFechar, onGravado }: { card: CardCrm; estagioGanho?: Livre; currentUser: UsuarioLogado; umaVez: UmaVez; onFechar: () => void; onGravado: (c: CardCrm) => unknown }) {
-  const [empresa, setEmpresa] = useState(/detech/i.test(card.faturamento_empresa || '') ? 'DETECH' : 'ACN');
-  const [salvando, setSalvando] = useState(false);
-  const confirmar = umaVez('pedido-fechado', async () => {
-    const msg = erroDoPedidoFechado({ numero_pv: card.numero_pv, empresa }); if (msg) { mostrarAviso(msg, 'atencao'); return; }
-    if (!estagioGanho) { mostrarAviso('Não encontrei a etapa do pedido fechado no funil. Feche e abra a aba de novo.', 'erro'); return; }
-    setSalvando(true);
-    const campos = { estagio_id: estagioGanho.id, empresa_vencedora: empresa, atualizado_em: agoraISO() };
-    // só grava se o contato ainda está na etapa em que a tela o mostrou
-    const { data, error } = await supabase.from('crm_oportunidades').update(campos).eq('id', card.id).eq('estagio_id', card.estagio_id!).select('id');
-    if (error || !data?.length) { setSalvando(false); mostrarAviso('Não foi possível fechar o pedido: ' + (error?.message || 'o contato mudou de etapa enquanto a janela estava aberta; atualize a tela') + '.', 'erro'); return; }
-    logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: card.id, changeType: 'UPDATE', oldRow: card, newRow: campos, user: currentUser });
-    const { error: errHist } = await supabase.from('crm_historico').insert({
-      oportunidade_id: card.id, tipo: 'status_change', estagio_novo: estagioGanho.nome, conteudo: `Pedido fechado · Empresa que fatura: ${empresa === 'DETECH' ? 'Detech' : 'ACN'}`, usuario_nome: currentUser?.nome,
-    });
-    setSalvando(false);
-    if (errHist) mostrarAviso(`O pedido foi fechado, mas o histórico não foi gravado (${errHist.message}).`, 'atencao');
-    await onGravado({ ...card, ...campos });
-  });
-  return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onFechar(); }}>
-      <div className="modal-box acn-modal-cadastro acn-vtel-janela-estreita" role="dialog" aria-label="Pedido fechado" data-teste="vtel-fechar">
-        <div className="acn-modal-cab"><span className="modal-title"><Icone path={mdiCheckCircleOutline} size={16} /> Pedido fechado</span></div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div><strong>{card.orgao}</strong> — {card.titulo}{card.numero_pv ? ` (PV ${card.numero_pv})` : ''}</div>
-          <div className="form-group"><span className="acn-label">Empresa que vai faturar *</span>
-            <Chips ativo={empresa} onChange={setEmpresa} rotulo="Empresa que fatura" itens={EMPRESAS_DA_VENDA.map(e => ({ id: e.id, rotulo: e.rotulo }))} /></div>
-          <div className="acn-ajuda">Ao confirmar, o contato vai para Pedido fechado e abre a janela da OP já preenchida: rádio em envio de material, com o PV e os itens da Formação de Preços. Se você fechar a janela da OP sem salvar, o contato fica com o selo "Sem OP" e o menu oferece "Lançar OP".</div>
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onFechar} disabled={salvando}>Cancelar</Botao>
-          <Botao variante="primario" icone={mdiCheck} onClick={confirmar} disabled={salvando}>{salvando ? 'Gravando…' : 'Fechar pedido e lançar a OP'}</Botao>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ── Perda ou desistência: o motivo é obrigatório e vai para o histórico do card ──
-function JanelaDeEncerramento({ card, tipo, estagio, currentUser, umaVez, onFechar, onGravado }: { card: CardCrm; tipo: 'perda' | 'desistencia'; estagio?: Livre; currentUser: UsuarioLogado; umaVez: UmaVez; onFechar: () => unknown; onGravado: () => unknown }) {
-  const [motivo, setMotivo] = useState('');
-  const [salvando, setSalvando] = useState(false);
-  const perda = tipo === 'perda';
-  const saida = useCancelamentoDoCard(currentUser);   // Onda 3 do Comercial: perder com OP andando vira pedido de cancelamento ao gerente
-  useEffect(() => { saida.conferir(card); }, [card.id]);
-  const confirmar = umaVez('encerrar-contato', async () => {
-    const texto = motivo.trim();
-    if (!texto) { mostrarAviso(perda ? 'Diga por que a venda foi perdida.' : 'Diga por que o cliente desistiu.', 'atencao'); return; }
-    if (!estagio) { mostrarAviso('Não encontrei a etapa no funil. Feche e abra a aba de novo.', 'erro'); return; }
-    if (!saida.podeSair(texto)) return;
-    setSalvando(true);
-    if (!await saida.pedir(card, texto)) { setSalvando(false); return; }
-    const campos = { estagio_id: estagio.id, atualizado_em: agoraISO(), ...(perda ? { motivo_perda: texto } : { motivo_desistencia: texto }) };
-    const { data, error } = await supabase.from('crm_oportunidades').update(campos).eq('id', card.id).eq('estagio_id', card.estagio_id!).select('id');
-    if (error || !data?.length) { setSalvando(false); mostrarAviso(`Não foi possível registrar ${perda ? 'a perda' : 'a desistência'}: ` + (error?.message || 'o contato mudou de etapa enquanto a janela estava aberta; atualize a tela') + '.', 'erro'); return; }
-    logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: card.id, changeType: 'UPDATE', oldRow: card, newRow: campos, user: currentUser });
-    const { error: errHist } = await supabase.from('crm_historico').insert({
-      oportunidade_id: card.id, tipo: 'status_change', estagio_novo: estagio.nome, conteudo: perda ? texto : `Desistência: ${texto}`, usuario_nome: currentUser?.nome,
-    });
-    setSalvando(false);
-    if (errHist) mostrarAviso(`${perda ? 'A perda' : 'A desistência'} foi registrada, mas o histórico não foi gravado (${errHist.message}).`, 'atencao');
-    await onGravado();
-  });
-  return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onFechar(); }}>
-      <div className="modal-box acn-modal-cadastro acn-vtel-janela-estreita" role="dialog" aria-label={perda ? 'Registrar perda' : 'O cliente desistiu'} data-teste="vtel-encerrar">
-        <div className="acn-modal-cab"><span className="modal-title">{perda ? 'Registrar perda' : 'O cliente desistiu'}</span></div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div><strong>{card.orgao}</strong> — {card.titulo}</div>
-          <Faixa tom="erro">{perda ? 'O contato vai para Perdido.' : 'O contato vai para Perdido como desistência; dá para reativá-lo depois.'}</Faixa>
-          <div className="form-group"><label className="acn-label" htmlFor="vt-motivo">Motivo *</label>
-            <textarea id="vt-motivo" className="acn-input" rows={3} value={motivo} autoFocus onChange={e => setMotivo(e.target.value)} /></div>
-          {saida.aviso}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onFechar} disabled={salvando}>Cancelar</Botao>
-          <Botao variante="perigo" icone={mdiCheck} onClick={confirmar} disabled={salvando}>{salvando ? 'Gravando…' : 'Confirmar'}</Botao>
-        </div>
-      </div>
     </div>
   );
 }

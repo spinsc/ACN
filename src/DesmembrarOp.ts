@@ -33,7 +33,7 @@ export function valoresDasUnidades(valores: ValoresDaOp, quantidade: number): Va
 
 export type OriginalDoDesmembramento = {
   status_geral?: string | null; data_entrada?: string | null; data_chegada_veiculo?: string | null; data_chegada_pcp?: string | null;
-  obs_devolucao?: string | null; obs_devolucao_pcp?: string | null;
+  obs_devolucao?: string | null; obs_devolucao_pcp?: string | null; data_prometida?: string | null; prometida_dias?: number | null;
 };
 
 /** O que a unidade nova recebe por cima da cópia: quantidade 1, sem chassi e placa, o valor dela e a situação da original. `faltam` = os obrigatórios que faltam (vai ao Comercial). */
@@ -47,6 +47,9 @@ export function ajusteDaUnidade({ original, valores, faltam, motivoFaltam, agora
     chassi: null as string | null,
     placa: null as string | null,
     ...valores,
+    // a data prometida ao cliente é da venda: as unidades levam a da original (em dias, sem a data: cada carro tem a sua chegada). Sem ela, o banco decide como numa OP nova.
+    ...(original.prometida_dias != null ? { prometida_dias: original.prometida_dias, data_prometida: null as string | null }
+      : original.data_prometida ? { data_prometida: original.data_prometida } : {}),
     data_entrada: original.data_entrada ?? undefined,   // obrigatória no banco: sem ela vale a da cópia
     data_chegada_veiculo: original.data_chegada_veiculo ?? null,
     status_geral: status,

@@ -31,8 +31,7 @@ const URL_BASE = (process.env.BASE || 'http://localhost:5199/ACN/').replace(/\/?
 // id, o que o defeito faz (em português de processo), o cenário que deve pegá-lo e a troca. `de` precisa aparecer UMA vez no arquivo.
 const DEFEITOS = [
   { id: 'a', nome: 'CSS do cabeçalho da janela da OP no celular removido (o título volta a ficar espremido sob o botão Dossiê)', cenarios: '^C29', trocas: [
-    { arquivo: 'src/design.css', de: '.acn-opl-cab.acn-opl-cab-op .acn-opl-cab-acoes { order: -1; flex: 0 0 100%; justify-content: flex-end; }', para: '.acn-opl-cab.acn-opl-cab-op .acn-opl-cab-acoes { justify-content: flex-end; }' },
-    { arquivo: 'src/design.css', de: '.acn-opl-cab.acn-opl-cab-op .acn-opl-cab-txt { flex: 1 1 100%; }', para: '.acn-opl-cab.acn-opl-cab-op .acn-opl-cab-txt { }' },
+    { arquivo: 'src/visual-novo.css', de: '.acn-vn-janela-nome { flex: 1 1 100%; padding-right: 48px; }', para: '.acn-vn-janela-nome { flex: 0 0 90px; }' },
   ] },
   { id: 'b', nome: 'a janela fechada deixa de tirar o endereço da OP da barra (o X não volta um passo)', cenarios: '^C16', trocas: [
     { arquivo: 'src/OpNoEndereco.ts', de: 'if (c !== null && janelaEhDe(j, c)) tirarEnderecoDaOp();', para: 'if (false && c !== null && janelaEhDe(j, c)) tirarEnderecoDaOp();' },

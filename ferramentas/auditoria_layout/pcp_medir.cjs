@@ -133,7 +133,7 @@ const rolarCorpo = (page, sel) => page.evaluate((s) => { const c = document.quer
     });
 
     await cena('conferencia', '#/pcp', '#pcp-bloco-triagem tbody tr td', async (page, medir) => {
-      if (!(await naLinha(page, 'A9003.2612', 'LIBERAR PRODU|LIBERAR C/'))) throw new Error('sem o botão de liberar produção na A9003');
+      if (!(await naLinha(page, 'A9003.2612', 'LIBERAR PRODU|LIBERAR C'))) throw new Error('sem o botão de liberar produção na A9003');
       await espera(3000); await medir('pergunta');
     });
 

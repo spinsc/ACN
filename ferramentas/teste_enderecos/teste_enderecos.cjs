@@ -315,7 +315,7 @@ const instalarClipboardDeTeste = (page) => page.evaluateOnNewDocument(() => {
 // cada uma no endereço) vem do PRÓPRIO `Rotas.ts`, lido do código: se uma tela entra no quadro e não aqui, ou o rótulo mudou, o teste pega.
 let ROTAS = null;
 const FASE4 = [
-  { id: 'compras', menu: 'Compras', rotulos: { pedidos: 'Requisições', fornecedores: 'Fornecedores', entrada: 'Notas de entrada', mercado_livre: 'Mercado Livre' } },
+  { id: 'compras', menu: 'Compras', rotulos: { pedidos: 'Requisições', fornecedores: 'Fornecedores', entrada: 'Notas de entrada', mercado_livre: 'Mercado Livre', estoque: 'Estoque comparado' } },
   { id: 'minhas_solicitacoes', menu: 'Minhas solicitações', rotulos: { solicitacoes: 'Solicitações', devolvidas: 'Devolvidas' } },
   { id: 'licitacoes', menu: 'Licitações', rotulos: { processos: 'Processos', contratos_atas: 'Contratos e Atas', relatorio: 'Relatório', recentes: 'Últimas visualizadas' } },   // L1 (30/11/2026): Relatório e Últimas visualizadas eram botões; L2 (30/11/2026): a aba Contratos e Atas
   { id: 'sac', menu: 'SAC', rotulos: { os: 'Ordens de Serviço', chamados_nfc: 'Chamados NFC', garantia: 'Garantia', cadastros: 'Cadastros' } },
@@ -329,7 +329,7 @@ const FASE4 = [
   { id: 'chicotes', menu: 'Chicotes', rotulos: { demandas: 'Demandas Ativas', relatorios: 'Relatórios' } },
   { id: 'laboratorio', menu: 'Laboratório', rotulos: { demandas: 'Demandas Ativas', relatorios: 'Relatórios' } },
   { id: 'engenharia', menu: 'Engenharia', rotulos: { quadro: 'Quadro', analise: 'Análise', desenvolvimento: 'Desenvolvimento', estruturas: 'Estruturas', horas: 'Horas/Tarefas' } },
-  { id: 'financeiro', menu: 'Financeiro', rotulos: { pendencias: 'Pendências', contas_a_pagar: 'Contas a pagar', contas_a_receber: 'Contas a receber', fluxo_de_caixa: 'Fluxo de caixa', pagamentos: 'Pagamentos de terceiros', centros: 'Centros de custo', conciliacao: 'Conciliação bancária', kanban: 'Tarefas', custoop: 'Custo por OP', entrada: 'Notas de entrada', demandas: 'Demandas', veiculos: 'Veículos', cartoes: 'Cartões', mercado_livre: 'Mercado Livre' } },
+  { id: 'financeiro', menu: 'Financeiro', rotulos: { pendencias: 'Pendências', contas_a_pagar: 'Contas a pagar', contas_a_receber: 'Contas a receber', fluxo_de_caixa: 'Fluxo de caixa', por_empresa: 'Por empresa', pagamentos: 'Pagamentos de terceiros', centros: 'Centros de custo', conciliacao: 'Conciliação bancária', kanban: 'Tarefas', custoop: 'Custo por OP', entrada: 'Notas de entrada', demandas: 'Demandas', veiculos: 'Veículos', cartoes: 'Cartões', mercado_livre: 'Mercado Livre' } },
   { id: 'marketing', menu: 'Marketing', rotulos: { opls: 'OPs Liberadas para Divulgação', pedidos: 'Pedidos de Registro' } },
   // Telecom (03/12/2026): a tela abre na Visão geral e não abre mais sozinha na separação; a aba Instalação é a produção do Rádio em adaptação
   { id: 'telecom', menu: 'Telecom', rotulos: { visao: 'Visão geral', vendas: 'Vendas', separacao: 'Separação e envio', instalacao: 'Instalação', campo: 'Campo' } },
@@ -372,7 +372,7 @@ const FASE5B = [
     rotulos: { servico: 'Em Serviço', opls: 'OPs Geral', finalizadas: 'Finalizadas', porsetor: 'Por Setor', atrasadas: 'Atrasadas', paradas: 'Paradas', recebenv: 'Receb./Envios', avulsas: 'Dem. Avulsas', area: 'Por Área', producao: 'Produção', centrocusto: 'Centro Custo', comissoes: 'Comissões', markup: 'Markup Vendedor', dossie: 'Dossiê da OP', devolucoes: 'Devoluções', bomcerta: 'BOM certa', cargapcp: 'Carga do PCP', custohora: 'Custo da mão de obra' } },
   // o segundo nível: a visão de dentro de uma aba da tela (`pai` = a aba de fora, `paiRotulo` = o rótulo dela na barra de abas)
   { id: 'rh', pai: 'ponto', paiRotulo: 'Relógio Ponto', menu: 'RH', opcoes: { escritaSimulada: comPonto(true) }, alvo: { tipo: 'chips', grupo: 'Parte do relógio ponto' }, rotulos: { hoje: 'Hoje', tratar: 'A tratar', mes: 'Mês', extras: 'Horas extras', horas: 'Horas lançadas', vinculos: 'Vínculos' } },
-  { id: 'telecom', pai: 'vendas', paiRotulo: 'Vendas', menu: 'Telecom', alvo: { tipo: 'chips', grupo: 'Forma de ver' }, rotulos: { quadro: 'Quadro', lista: 'Lista', perdas: 'Perdas' } },
+  { id: 'telecom', pai: 'vendas', paiRotulo: 'Vendas', menu: 'Telecom', alvo: { tipo: 'chips', grupo: 'Forma de ver' }, rotulos: { quadro: 'Quadro', lista: 'Lista', tabela: 'Tabela', perdas: 'Perdas' } },
   { id: 'engenharia', pai: 'horas', paiRotulo: 'Horas/Tarefas', menu: 'Engenharia', alvo: { tipo: 'botoes' }, opcionais: ['gerencial'], rotulos: { tarefas: 'Tarefas', relatorio: 'Relatório por Período', extras: 'Horas extras', gerencial: 'Relatório gerencial' } },
 ];
 const quadroDaVisao = (D) => D.pai ? ROTAS.ABAS_DAS_TELAS[D.id].filhas[D.pai] : ROTAS.ABAS_DAS_TELAS[D.id];
@@ -902,10 +902,10 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     });
     await page.goto(BASE + end, { waitUntil: 'domcontentloaded' });
     await esperarSistema(page); await esperarJanelaOp(page, rot); await espera(800);
-    const botao = await page.evaluate(() => { const b = document.querySelector('.acn-opl-cab-acoes button[aria-label="Copiar o link desta OP"]'); return b ? b.innerText.trim() : null; });
+    const botao = await page.evaluate(() => { const b = document.querySelector('.acn-jop .acn-vn-janela-botoes button[aria-label="Copiar o link desta OP"]'); return b ? b.innerText.trim() : null; });
     confere('a janela tem o botão "Copiar link"', botao === 'Copiar link', String(botao));
     const completo = BASE + end;
-    const clicar = async () => { await page.evaluate(() => document.querySelector('.acn-opl-cab-acoes button[aria-label="Copiar o link desta OP"]').click()); await espera(900); };
+    const clicar = async () => { await page.evaluate(() => document.querySelector('.acn-jop .acn-vn-janela-botoes button[aria-label="Copiar o link desta OP"]').click()); await espera(900); };
     await LA(page); await clicar();
     let al = await A(page);
     let copiado = await page.evaluate(() => window.__copiado);
@@ -1121,17 +1121,17 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
       await page.screenshot({ path: FOTOS + '/op_copiar_link_' + rotulo.replace(/\s+/g, '_') + '.png' });   // para olhar com os olhos o cabeçalho com o botão novo
       const m = await page.evaluate(() => {
         const rect = (el) => { const r = el.getBoundingClientRect(); return { esq: Math.round(r.left), dir: Math.round(r.right), alt: Math.round(r.height), larg: Math.round(r.width) }; };
-        const b = document.querySelector('.acn-opl-cab-acoes button[aria-label="Copiar o link desta OP"]');
+        const b = document.querySelector('.acn-jop .acn-vn-janela-botoes button[aria-label="Copiar o link desta OP"]');
         const x = document.querySelector('.acn-fechar');
         const largura = window.innerWidth;
         // só os controles de ação do cabeçalho (o botão novo, o menu e o X): o título longo e o resto do cabeçalho já existiam e não são deste teste
-        const passam = [...document.querySelectorAll('.acn-opl-cab-acoes *, .acn-fechar')].filter(el => { const q = el.getBoundingClientRect(); return q.width > 0 && (q.right > largura + 1 || q.left < -1); }).length;
+        const passam = [...document.querySelectorAll('.acn-jop .acn-vn-janela-botoes *, .acn-fechar')].filter(el => { const q = el.getBoundingClientRect(); return q.width > 0 && (q.right > largura + 1 || q.left < -1); }).length;
         // o texto do cabeçalho (quem é a OP) e a barra de ações não podem se cobrir: foi o defeito que a foto do celular mostrou ("Dossiê" por cima do texto)
-        const txt = document.querySelector('.acn-opl-cab-txt').getBoundingClientRect();
-        const acoes = document.querySelector('.acn-opl-cab-acoes').getBoundingClientRect();
+        const txt = document.querySelector('.acn-jop .acn-vn-janela-nome').getBoundingClientRect();
+        const acoes = document.querySelector('.acn-jop .acn-vn-janela-botoes').getBoundingClientRect();
         const seCobrem = !(txt.right <= acoes.left + 1 || acoes.right <= txt.left + 1 || txt.bottom <= acoes.top + 1 || acoes.bottom <= txt.top + 1);
         // a palavra mais comprida da linha de cima ("TRANSFORMAÇÃO") tem de caber na coluna do texto, senão ela passa por baixo dos botões
-        const sup = document.querySelector('.acn-opl-cab-sup');
+        const sup = document.querySelector('.acn-jop .acn-vn-janela-nome > p');
         const ruler = document.createElement('span');
         ruler.style.cssText = 'position:absolute;visibility:hidden;white-space:nowrap;font:' + getComputedStyle(sup).font + ';letter-spacing:' + getComputedStyle(sup).letterSpacing + ';text-transform:uppercase';
         document.body.appendChild(ruler);

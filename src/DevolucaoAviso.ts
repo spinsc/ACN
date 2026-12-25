@@ -6,6 +6,7 @@ import { textoDaDevolucaoDoLote } from './LoteDoPcp';
 import { quemCorrigeOEndereco } from './EnderecoDoComercial';
 import { alvosDoPcp, mencionarNaOp, type ResultadoDaMencao } from './MencaoDaOp';
 import { quemAvisarDaVolta } from './VoltaAoComercial';
+import { textoDoReenvioEmLote } from './FilaDeOps';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 
@@ -68,6 +69,16 @@ export async function avisarDevolucaoDoLote({ ops, categoria, motivo, usuario }:
     else if (r.semHistorico) falhas.push(`O aviso saiu, mas o andamento da OP não foi gravado (${r.semHistorico}).`);
   }
   return falhas;
+}
+
+/** Onda 5 (5.2): o lote reenviado de uma vez avisa o PCP UMA vez só, na primeira OP. Devolve a frase do que não saiu, ou ''. */
+export async function avisarPcpDoReenvioDoLote({ lista, usuario }: { lista: { op: Opl; motivo: string }[]; usuario: UsuarioLogado }): Promise<string> {
+  if (!lista.length) return '';
+  const { alvos, erro } = await alvosDoPcp(usuario);
+  if (erro) return erro;
+  const r = await mencionarNaOp({ op: lista[0].op, alvos, texto: textoDoReenvioEmLote(lista.map(x => ({ opl: String(x.op?.opl || ''), motivo: x.motivo }))), usuario, setorOrigem: 'Comercial' });
+  if (r.erro) return r.erro;
+  return r.semHistorico ? `O aviso saiu, mas o andamento da OP não foi gravado (${r.semHistorico}).` : '';
 }
 
 /** 4.3 (D8): o Comercial corrigiu e reenviou a OP que o PCP tinha devolvido. Devolve a frase do que não saiu, ou ''. */

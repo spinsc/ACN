@@ -33,9 +33,12 @@ module.exports = {
   async tela(H) {
     const { browser, page } = await H.preparar();
     try {
-      await H.irParaAdaptacao(page);
+      await H.irParaAdaptacao(page, undefined, 'quadro');
       await H.salvar(page, '01-tela-inicial');
-      await H.salvar(page, '02-alto-da-tela', { clip: { x: 0, y: 60, width: 1500, height: 320 } });
+      await fotoDaRegiao(H, page, '02-alto-da-tela', ['.acn-vn-abas', '.acn-pcp-faixas', '.acn-adp-topo'], 0);
+      await H.irParaAdaptacao(page, undefined, 'lista');
+      await page.evaluate(() => [...document.querySelectorAll('.acn-vn-item-abrir')].find(b => /D1051/.test(b.innerText))?.click()); await H.espera(900);
+      await H.salvar(page, '55-lista-e-detalhe');
     } finally { await browser.close(); }
   },
 
@@ -46,8 +49,8 @@ module.exports = {
       await H.irParaAdaptacao(page);
       await H.clicaTexto(page, 'button', '^Mais filtros$');
       await H.espera(500);
-      await fotoDaRegiao(H, page, '03-filtros', ['.sec-card .acn-filtros'], 6);
-      await fotoDaRegiao(H, page, '04-filas', ['.acn-filtros-dir'], 10);
+      await fotoDaRegiao(H, page, '03-filtros', ['.acn-adp-topo'], 0);
+      await fotoDaRegiao(H, page, '04-filas', ['.acn-adp-topo .acn-filtros > .acn-chips'], 8);
     } finally { await browser.close(); }
   },
 
@@ -60,7 +63,7 @@ module.exports = {
       await fotoDaLinha(H, page, 'D1051.2611', '06-linha-em-producao');
       await fotoDaLinha(H, page, 'A1832.2611', '07-linha-pausada');
       await fotoDaLinha(H, page, 'D1039.2611', '08-linha-atrasada-sem-box');
-      await H.clicaTexto(page, '.acn-filtros-dir button', '^Adaptação');
+      await H.clicaTexto(page, '.acn-adp-topo .acn-filtros button', '^Adaptação');
       await H.espera(300);
       await fotoDaLinha(H, page, 'A1850.2611', '09-linha-adaptacao-externa');
     } finally { await browser.close(); }
@@ -85,11 +88,10 @@ module.exports = {
   async kanban(H) {
     const { browser, page } = await H.preparar({ largura: 1760, altura: 1000 });
     try {
-      await H.irParaAdaptacao(page);
-      await H.clicaTexto(page, '.acn-chips button', '^Kanban');
+      await H.irParaAdaptacao(page, undefined, 'quadro');
       await H.espera(900);
-      await H.salvar(page, '12-kanban', { clip: { x: 0, y: 56, width: 1760, height: 700 } });
-      await page.evaluate(() => { const c = [...document.querySelectorAll('.acn-kcard')].find(k => k.innerText.includes('D1051.2611')); if (c) c.setAttribute('data-foto-alvo', '1'); });
+      await H.salvar(page, '12-kanban', { clip: { x: 92, y: 56, width: 1668, height: 900 } });
+      await page.evaluate(() => { const c = [...document.querySelectorAll('.acn-vn-kc')].find(k => k.innerText.includes('D1051.2611')); if (c) c.setAttribute('data-foto-alvo', '1'); });
       await H.salvar(page, '13-cartao-kanban', { el: '[data-foto-alvo="1"]' });
     } finally { await browser.close(); }
   },
@@ -128,7 +130,7 @@ module.exports = {
       await H.clicaTexto(page, '.modal-box .acn-chips button', '^Dupla$'); await H.espera(500);
       await H.fotoDaJanela(page, '19-iniciar-dupla');
       await H.clicaTexto(page, '.modal-box .acn-chips button', '^Equipe$'); await H.espera(500);
-      await page.evaluate(() => { const e = [...document.querySelectorAll('.acn-prod-equipe')].find(x => x.innerText.includes('Equipe Beta')); if (e) e.click(); }); await H.espera(300);
+      await page.evaluate(() => { const e = [...document.querySelectorAll('.acn-adp-equipes > button')].find(x => x.innerText.includes('Equipe Beta')); if (e) e.click(); }); await H.espera(300);
       await H.fotoDaJanela(page, '20-iniciar-equipe');
       // BOX que já tem outra OP: avisa em vermelho, mas deixa seguir
       await H.clicaTexto(page, '.modal-box .acn-chips button', '^Individual$'); await H.espera(300);
@@ -166,7 +168,7 @@ module.exports = {
       const ok = await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-opl button')].find(x => /Veículo chegou à matriz/.test(x.innerText)); if (!b) return false; b.scrollIntoView({ block: 'center' }); b.setAttribute('data-foto-alvo', '1'); return true; });
       console.log('botão da chegada:', ok);
       await H.espera(400);
-      if (ok) await page.evaluate(() => { const b = document.querySelector('[data-foto-alvo="1"]'); let c = b.closest('.acn-opl-bloco') || b.parentElement; while (c.parentElement && !/VEÍCULO E ENTREGA/i.test(c.innerText.slice(0, 60)) && c.parentElement.className !== 'acn-opl-corpo') c = c.parentElement; c.setAttribute('data-foto-card', '1'); });
+      if (ok) await page.evaluate(() => { const b = document.querySelector('[data-foto-alvo="1"]'); const c = b.closest('.acn-vn-cartao'); c.setAttribute('data-foto-card', '1'); });
       if (ok) await H.salvar(page, '28-veiculo-chegou', { el: '[data-foto-card="1"]' });
     } finally { await browser.close(); }
   },
@@ -178,6 +180,7 @@ module.exports = {
       await H.irParaAdaptacao(page);
       await H.clicaTexto(page, 'table button', '^Ver unidades$'); await H.espera(500);
       await H.botaoDaLinha(page, 'A1844.2611/01', 'Concluir');
+      await H.clicaTexto(page, '.acn-dialogo button', '^Confirmar');   // concluir pergunta antes (23/12/2026)
       await H.espera(2200);
       console.log('alertas:', JSON.stringify(alertas));
       await H.salvar(page, '29-concluir-com-pendencia');
@@ -206,7 +209,7 @@ module.exports = {
       await H.clicaTexto(page, 'table button', '^Ver unidades$'); await H.espera(500);
       for (const t of ['A1844.2611/02', 'A1844.2611/03', 'D1060.2611']) await page.evaluate((x) => { const l = [...document.querySelectorAll('table tbody tr')].find(r => r.innerText.includes(x)); l?.querySelector('input[type=checkbox]')?.click(); }, t);
       await H.espera(500);
-      await H.salvar(page, '31-selecao-em-lote', { clip: { x: 0, y: 380, width: 1500, height: 520 } });
+      await H.salvar(page, '31-selecao-em-lote', { clip: { x: 92, y: 380, width: 1408, height: 520 } });
       await H.clicaTexto(page, '.acn-barra-selecao button', 'Atribuir técnicos'); await H.espera(900);
       await page.evaluate(() => { const t = document.querySelector('.modal-box textarea'); if (!t) return; const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(t, '9BG1234EXEMPLO0012\tPedro Alves\n9BG1234EXEMPLO0013\tEquipe Beta\n9BD1234EXEMPLO0001\tJoão Matos + Lucas Nunes'); t.dispatchEvent(new Event('input', { bubbles: true })); });
       await H.espera(900);
@@ -218,9 +221,11 @@ module.exports = {
   async veicular(H) {
     const { browser, page } = await H.preparar({ largura: 1500, altura: 1000 });
     try {
-      await H.irParaAdaptacao(page, 'veicular');
+      await H.irParaAdaptacao(page, 'veicular', 'lista');
+      await page.evaluate(() => [...document.querySelectorAll('.acn-vn-item-abrir')].find(b => /OS-2611-003/.test(b.innerText))?.click()); await H.espera(900);
       await H.salvar(page, '33-sac-veicular-lista');
-      await H.salvar(page, '54-faixa-veiculo-atrasado', { clip: { x: 0, y: 60, width: 1500, height: 270 } });
+      await fotoDaRegiao(H, page, '54-faixa-veiculo-atrasado', ['.acn-pcp-faixas'], 0);
+      await H.clicaTexto(page, '.acn-vn-visao button', '^Tabela'); await H.espera(700);
       await fotoDaLinha(H, page, 'OS-2611-009', '53-linha-veiculo-atrasado');
       await fotoDaLinha(H, page, 'OS-2611-014', '34-linha-definir-data');
       await fotoDaLinha(H, page, 'OS-2611-003', '38-linha-em-execucao');
@@ -233,24 +238,24 @@ module.exports = {
         await H.fecha(page);
         await H.espera(300);
       };
-      await abrirE('OS-2611-014', 'VER', '44-ver-os');
-      await abrirE('OS-2611-014', 'Definir Data', '34-definir-data', async () => {
+      await abrirE('OS-2611-014', 'Ver o relato', '44-ver-os');
+      await abrirE('OS-2611-014', 'Definir data', '34-definir-data', async () => {
         await page.evaluate(() => { const i = document.querySelector('.modal-box input[type=date]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; const d = new Date(); d.setDate(d.getDate() + 3); set.call(i, d.toISOString().slice(0, 10)); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); });
         await H.espera(300);
       });
       await abrirE('OS-2611-012', 'Chegou', '35-confirmar-chegada');
-      await abrirE('OS-2611-011', 'Inserir Materiais', '36-verificacao-orcamento');
+      await abrirE('OS-2611-011', 'Inserir materiais', '36-verificacao-orcamento');
       await abrirE('OS-2611-005', 'Iniciar', '37-iniciar-manutencao', async () => {
         await H.clicaTexto(page, '.modal-box .acn-chips button', '^Equipe$');
         await H.espera(400);
       });
-      await abrirE('OS-2611-003', 'Obs.', '43-obs-producao', async () => {
+      await abrirE('OS-2611-003', 'Observação', '43-obs-producao', async () => {
         await page.evaluate(() => { const t = document.querySelector('.modal-box textarea'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(t, 'Sirene trocada e barra religada. Falta apertar os suportes e testar o comando.'); t.dispatchEvent(new Event('input', { bubbles: true })); });
         await H.espera(300);
       });
       await abrirE('OS-2611-003', 'Itens', '39-conferencia-de-itens');
       await abrirE('OS-2611-003', 'Concluir', '40-concluir-manutencao');
-      await abrirE('OS-2611-003', 'EQUIPE', '41-equipe-da-os');
+      await abrirE('OS-2611-003', 'Equipe', '41-equipe-da-os');
     } finally { await browser.close(); }
   },
 
@@ -260,7 +265,7 @@ module.exports = {
     try {
       await H.irParaAdaptacao(page, 'agenda');
       await H.salvar(page, '45-agendamentos');
-      await H.clicaTexto(page, 'button', '^AGENDAR$');
+      await H.clicaTexto(page, 'button', '^Agendar$');
       await H.espera(800);
       await page.evaluate(() => { const i = document.querySelector('.modal-box input[type=date]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; const d = new Date(); d.setDate(d.getDate() + 6); set.call(i, d.toISOString().slice(0, 10)); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); const t = document.querySelector('.modal-box textarea'); const st = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; st.call(t, 'Barra sinalizadora sem comando. O cliente deixa o carro de manhã.'); t.dispatchEvent(new Event('input', { bubbles: true })); });
       await H.espera(400);

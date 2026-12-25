@@ -63,8 +63,8 @@ const textoDa = (page, sel) => page.evaluate((s) => document.querySelector(s)?.i
   const { browser, page, gravacoes, falhasDePagina } = await abrir({ simular, escritaSimulada, largura: 1500, altura: 950 });
   const abrirJanela = async () => {
     await page.goto(BASE + '#/pcp', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page);
-    await page.waitForFunction(() => [...document.querySelectorAll('#pcp-bloco-triagem tbody button')].some((b) => b.innerText.trim() === 'LIBERAR KITING'), { timeout: 30000 }); await espera(1000);
-    await page.evaluate(() => [...document.querySelectorAll('#pcp-bloco-triagem tbody button')].find((b) => b.innerText.trim() === 'LIBERAR KITING').click());
+    await page.waitForFunction(() => [...document.querySelectorAll('#pcp-bloco-triagem tbody button')].some((b) => b.innerText.trim() === 'Liberar kiting'), { timeout: 30000 }); await espera(1000);
+    await page.evaluate(() => [...document.querySelectorAll('#pcp-bloco-triagem tbody button')].find((b) => b.innerText.trim() === 'Liberar kiting').click());
     await page.waitForSelector('.acn-pcp-kiting', { timeout: 20000 }); await espera(3000);
   };
 
@@ -87,7 +87,7 @@ const textoDa = (page, sel) => page.evaluate((s) => document.querySelector(s)?.i
   const txt = await textoDa(page, '.acn-pcp-kiting');
   confere('diz que não conseguiu conferir', /Não foi possível conferir o que o kiting vai pedir sozinho \(ZZ leitura recusada\)/.test(txt), txt);
   confere('e não diz que nada vai ser pedido', !(await page.$('[data-teste="previa-do-kiting"]')));
-  confere('o botão de liberar segue ligado', await page.evaluate(() => [...document.querySelectorAll('.acn-pcp-kiting button')].some((b) => b.innerText.includes('LIBERAR KITING') && !b.disabled)));
+  confere('o botão de liberar segue ligado', await page.evaluate(() => [...document.querySelectorAll('.acn-pcp-kiting button')].some((b) => b.innerText.includes('Liberar kiting') && !b.disabled)));
   if (pasta) await page.screenshot({ path: path.join(pasta, 'previa_2_erro.png') });
 
   console.log('\n3) ao liberar: o pedido automático leva a OP e o prazo; a demanda marcada sai com prazo e prioridade');
@@ -95,7 +95,7 @@ const textoDa = (page, sel) => page.evaluate((s) => document.querySelector(s)?.i
   await abrirJanela();
   await page.evaluate(() => [...document.querySelectorAll('.acn-pcp-kiting button')].find((b) => /Todos de Chicotes/.test(b.innerText)).click()); await espera(600);
   const antes = gravacoes.length;
-  await page.evaluate(() => [...document.querySelectorAll('.acn-pcp-kiting button')].find((b) => /LIBERAR KITING E ABRIR DEMANDAS/.test(b.innerText)).click()); await espera(5000);
+  await page.evaluate(() => [...document.querySelectorAll('.acn-pcp-kiting button')].find((b) => /Liberar kiting e abrir demandas/.test(b.innerText)).click()); await espera(5000);
   const feitas = gravacoes.slice(antes).filter((g) => g.metodo === 'POST');
   const corpo = (re) => feitas.filter((g) => re.test(g.url)).map((g) => String(g.corpo || g.body || ''));
   const compra = corpo(/pcp_pedidos_compra(\?|$)/)[0] || '';

@@ -1,7 +1,7 @@
 // A Onda 0 do PCP na tela (plano de 15/12/2026), com OPs INVENTADAS e toda gravação simulada (nada chega ao banco; com SEM_BANCO=1 nenhuma leitura vai ao banco):
-// 1) LIBERAR PRODUÇÃO: clique duplo grava UMA vez, só vale se a OP ainda está na etapa da tela (o PATCH leva a conferência), a OP já movida ("0 linhas") não diz "liberada" e avisa em vermelho;
+// 1) Liberar produção: clique duplo grava UMA vez, só vale se a OP ainda está na etapa da tela (o PATCH leva a conferência), a OP já movida ("0 linhas") não diz "liberada" e avisa em vermelho;
 //    a OP devolvida ao PCP que guardava a marca "Liberado com Pendencia" NÃO ganha o botão de liberar;
-// 2) LIBERAR KITING (uma OP): a OP movida não é reservada nem vira histórico e a janela FICA aberta; depois, clique duplo grava uma vez e a janela fecha;
+// 2) Liberar kiting (uma OP): a OP movida não é reservada nem vira histórico e a janela FICA aberta; depois, clique duplo grava uma vez e a janela fecha;
 // 3) KITING EM LOTE: o lote que para no meio (erro do banco na 2ª unidade) deixa a janela aberta só com a unidade que falta; a unidade já movida por outra pessoa é PULADA e as outras seguem;
 // 4) CONFIGURAR OP: Cancelar intacto fecha sem perguntar; com a observação digitada pergunta antes; salvar com a OP movida avisa e a janela fica; com a BOM mudada no banco pergunta antes de substituir.
 // BASE=http://localhost:5173/ACN/ SEM_BANCO=1 NODE_PATH=<node_modules com puppeteer-core> node ferramentas/teste_enderecos/teste_pcp_onda0.cjs [pasta das fotos]    (SO=1,2,3,4 roda só alguns)
@@ -108,21 +108,21 @@ async function producao() {
   const t = await abrirPcp([OP_KIT, OP_DEV]);
   const { page, gravacoes, browser } = t;
   try {
-    confere('a OP com o kit 100% fechado oferece LIBERAR PRODUÇÃO', await botaoNaLinha(page, OP_KIT.opl, 'LIBERAR PRODUÇÃO'), await botoesDaLinha(page, OP_KIT.opl));
+    confere('a OP com o kit 100% fechado oferece Liberar produção', await botaoNaLinha(page, OP_KIT.opl, 'Liberar produção'), await botoesDaLinha(page, OP_KIT.opl));
     const bd = await botoesDaLinha(page, OP_DEV.opl);
     confere('a OP devolvida ao PCP com a marca "Liberado com Pendencia" NÃO oferece liberar a produção', Array.isArray(bd) && !bd.some(b => /LIBERAR/i.test(b)), bd);
     gravacoes.length = 0;
-    confere('o clique duplo achou o botão', await cliqueDuploNaLinha(page, OP_KIT.opl, 'LIBERAR PRODUÇÃO'));
+    confere('o clique duplo achou o botão', await cliqueDuploNaLinha(page, OP_KIT.opl, 'Liberar produção'));
     await espera(2500);
     const p = patchesDaOp(gravacoes);
-    confere('clique duplo em LIBERAR PRODUÇÃO grava UMA vez só', p.length === 1, p.length);
+    confere('clique duplo em Liberar produção grava UMA vez só', p.length === 1, p.length);
     confere('grava a etapa nova e o responsável', p.length === 1 && corpo(p[0]).status_geral === 'Aguardando Inicio Producao' && corpo(p[0]).liberado_producao_por === 'ZZTESTE', p.map(corpo));
     confere('a gravação só vale se a OP ainda está na etapa que a tela mostrava (conferência no próprio PATCH)', p.length === 1 && /status_geral=eq\.Kit OK - Aguardando PCP/.test(urlDe(p[0])), p.map(urlDe));
     confere('e deixa UMA linha de histórico', logs(gravacoes).length === 1, logs(gravacoes).length);
 
     // a OP já foi movida por outra pessoa: o banco responde "ok, 0 linhas"
     estado.patchVazio = true; gravacoes.length = 0; await fecharAvisos(page);
-    await clicarNaLinha(page, OP_KIT.opl, 'LIBERAR PRODUÇÃO'); await espera(2200);
+    await clicarNaLinha(page, OP_KIT.opl, 'Liberar produção'); await espera(2200);
     const av = await avisos(page);
     confere('OP movida (0 linhas): avisa em vermelho que NADA foi gravado', av.some(a => a.tom === 'tom-erro' && /mudou de etapa/.test(a.texto) && /Nada foi gravado/.test(a.texto)), av);
     confere('e não grava histórico', logs(gravacoes).length === 0, logs(gravacoes).length);
@@ -135,18 +135,18 @@ async function kitingUma() {
   const t = await abrirPcp([OP_NOVA]);
   const { page, gravacoes, browser } = t;
   try {
-    confere('a OP nova oferece LIBERAR KITING', await clicarNaLinha(page, OP_NOVA.opl, 'LIBERAR KITING'));
+    confere('a OP nova oferece Liberar kiting', await clicarNaLinha(page, OP_NOVA.opl, 'Liberar kiting'));
     await page.waitForSelector('.acn-pcp-kiting', { timeout: 15000 }); await espera(800);
     // a OP foi movida por outra pessoa enquanto a janela estava aberta
     estado.patchVazio = true; gravacoes.length = 0;
-    await clicarEm(page, '.acn-pcp-kiting', 'LIBERAR KITING'); await espera(2500);
+    await clicarEm(page, '.acn-pcp-kiting', 'Liberar kiting'); await espera(2500);
     const av = await avisos(page);
     confere('OP movida (0 linhas): aviso vermelho de que nada foi gravado', av.some(a => a.tom === 'tom-erro' && /mudou de etapa/.test(a.texto) && /Nada foi gravado/.test(a.texto)), av);
     confere('a janela do kiting FICA aberta (não perde o que foi marcado)', !!(await page.$('.acn-pcp-kiting')));
     confere('nada é reservado, pedido ou aberto e não há histórico', reservas(gravacoes).length === 0 && logs(gravacoes).length === 0, gravacoes.map(g => g.metodo + ' ' + g.url.slice(0, 90)));
     // agora a OP está onde a tela a mostrava: clique duplo grava uma vez e a janela fecha
     estado.patchVazio = false; gravacoes.length = 0; await fecharAvisos(page);
-    confere('o clique duplo achou o botão', await cliqueDuplo(page, '.acn-pcp-kiting', 'LIBERAR KITING'));
+    confere('o clique duplo achou o botão', await cliqueDuplo(page, '.acn-pcp-kiting', 'Liberar kiting'));
     await espera(3500);
     const p = patchesDaOp(gravacoes);
     confere('clique duplo grava UMA vez só, com a conferência da etapa', p.length === 1 && /status_geral=eq\.Em Espera PCP/.test(urlDe(p[0])) && corpo(p[0]).status_geral === 'Aguardando Almox', p.map(g => urlDe(g) + ' ' + g.corpo));
@@ -160,21 +160,21 @@ async function kitingLote() {
   const t = await abrirPcp([OP_L1, OP_L2]);
   const { page, gravacoes, browser } = t;
   try {
-    confere('o lote oferece KITING (2)', await clicarNaLinha(page, 'A9945.2612', 'KITING ('));
+    confere('o lote oferece KITING (2)', await clicarNaLinha(page, 'A9945.2612', 'Kiting ('));
     await page.waitForSelector('.acn-pcp-kiting', { timeout: 15000 }); await espera(800);
-    confere('a janela fala em 2 OPs', /\(2 OPs\)/.test(await page.evaluate(() => document.querySelector('.acn-pcp-kiting .modal-title').innerText)));
+    confere('a janela fala em 2 OPs', /\(2 OPs\)/.test(await page.evaluate(() => document.querySelector('.acn-pcp-kiting h1').innerText)));
     // o banco recusa a 2ª unidade
     estado.erroPara = new Set([OP_L2.id]); gravacoes.length = 0;
-    await clicarEm(page, '.acn-pcp-kiting', 'LIBERAR KITING'); await espera(3500);
+    await clicarEm(page, '.acn-pcp-kiting', 'Liberar kiting'); await espera(3500);
     const p = patchesDaOp(gravacoes);
     confere('liberou a 1ª e parou na 2ª (duas tentativas, nenhuma depois)', p.length === 2 && p[0].url.includes(OP_L1.id) && p[1].url.includes(OP_L2.id), p.map(urlDe));
     const av = await avisos(page);
     confere('o aviso vermelho diz onde o lote parou e que o resto continua como estava', av.some(a => a.tom === 'tom-erro' && /parou na OP A9945\.2612\/02/.test(a.texto) && /1 unidade\(s\) foram liberadas para o Kiting/.test(a.texto) && /continuam como estavam/.test(a.texto)), av);
     confere('o histórico é só da unidade que saiu', logs(gravacoes).length === 1 && corpo(logs(gravacoes)[0]).length === 1 && corpo(logs(gravacoes)[0])[0].numero_opl === OP_L1.opl, logs(gravacoes).map(g => g.corpo));
-    confere('a janela FICA aberta, só com a unidade que falta', !!(await page.$('.acn-pcp-kiting')) && /\(1 OPs\)/.test(await page.evaluate(() => document.querySelector('.acn-pcp-kiting .modal-title').innerText)));
+    confere('a janela FICA aberta, só com a unidade que falta', !!(await page.$('.acn-pcp-kiting')) && /\(1 OPs\)/.test(await page.evaluate(() => document.querySelector('.acn-pcp-kiting h1').innerText)));
     // repete: só a que faltou grava
     estado.erroPara = new Set(); gravacoes.length = 0; await fecharAvisos(page);
-    await clicarEm(page, '.acn-pcp-kiting', 'LIBERAR KITING'); await espera(3000);
+    await clicarEm(page, '.acn-pcp-kiting', 'Liberar kiting'); await espera(3000);
     const p2 = patchesDaOp(gravacoes);
     confere('repetir libera só a que faltou e a janela fecha', p2.length === 1 && p2[0].url.includes(OP_L2.id) && !(await page.$('.acn-pcp-kiting')), p2.map(urlDe));
     confere('sem erro de página', t.falhasDePagina.length === 0, t.falhasDePagina);
@@ -183,10 +183,10 @@ async function kitingLote() {
   console.log('3b) Kiting em lote: uma unidade já movida por outra pessoa');
   const u = await abrirPcp([OP_L1, OP_L2]);
   try {
-    await clicarNaLinha(u.page, 'A9945.2612', 'KITING (');
+    await clicarNaLinha(u.page, 'A9945.2612', 'Kiting (');
     await u.page.waitForSelector('.acn-pcp-kiting', { timeout: 15000 }); await espera(800);
     estado.vazioPara = new Set([OP_L2.id]); u.gravacoes.length = 0;
-    await clicarEm(u.page, '.acn-pcp-kiting', 'LIBERAR KITING'); await espera(3500);
+    await clicarEm(u.page, '.acn-pcp-kiting', 'Liberar kiting'); await espera(3500);
     const av = await avisos(u.page);
     confere('a unidade movida é PULADA, a outra sai e o aviso é vermelho', patchesDaOp(u.gravacoes).length === 2 && av.some(a => a.tom === 'tom-erro' && /Não foi possível liberar 1 unidade\(s\)/.test(a.texto) && /A9945\.2612\/02/.test(a.texto)), av);
     confere('a janela fecha (não sobra o que fazer)', !(await u.page.$('.acn-pcp-kiting')));
@@ -199,7 +199,7 @@ async function configurar() {
   console.log('4) Configurar OP');
   const t = await abrirPcp([OP_CONF]);
   const { page, gravacoes, browser } = t;
-  const abrirJanela = async () => { await clicarNaLinha(page, OP_CONF.opl, 'CONFIGURAR'); await page.waitForSelector('#pcp-obs-bom', { timeout: 15000 }); await espera(1500); };
+  const abrirJanela = async () => { await clicarNaLinha(page, OP_CONF.opl, 'Configurar'); await page.waitForSelector('#pcp-obs-bom', { timeout: 15000 }); await espera(1500); };
   try {
     await abrirJanela();
     await clicarEm(page, '.acn-eng-bom', 'Cancelar'); await espera(600);
@@ -219,7 +219,7 @@ async function configurar() {
     // salvar com a OP já movida por outra pessoa
     await abrirJanela();
     estado.patchVazio = true; gravacoes.length = 0; await fecharAvisos(page);
-    confere('achou o botão de salvar', await clicarEm(page, '.acn-eng-bom', 'SALVAR CONFIGURA')); await espera(2500);
+    confere('achou o botão de salvar', await clicarEm(page, '.acn-eng-bom', 'Salvar configura')); await espera(2500);
     const av = await avisos(page);
     confere('OP movida (0 linhas): aviso vermelho de que nada foi gravado', av.some(a => a.tom === 'tom-erro' && /mudou de etapa/.test(a.texto) && /Nada foi gravado/.test(a.texto)), av);
     const p = patchesDaOp(gravacoes);
@@ -228,12 +228,12 @@ async function configurar() {
 
     // a BOM gravada mudou desde que a janela abriu: pergunta antes de substituir
     estado.patchVazio = false; estado.bomNoBanco = { [OP_CONF.id]: [{ ...BOM[0], quantidade: 9 }] }; gravacoes.length = 0; await fecharAvisos(page);
-    await clicarEm(page, '.acn-eng-bom', 'SALVAR CONFIGURA'); await espera(2000);
+    await clicarEm(page, '.acn-eng-bom', 'Salvar configura'); await espera(2000);
     const d2 = await dialogo(page);
     confere('com a BOM mudada no banco PERGUNTA antes de substituir (e nada foi gravado ainda)', !!d2 && /foi alterada por outra pessoa/.test(d2) && /SUBSTITUI/.test(d2) && patchesDaOp(gravacoes).length === 0, d2);
     await clicarNoDialogo(page, true); await espera(600);
     confere('responder "Cancelar" não grava', patchesDaOp(gravacoes).length === 0 && !!(await page.$('#pcp-obs-bom')));
-    await clicarEm(page, '.acn-eng-bom', 'SALVAR CONFIGURA'); await espera(1500);
+    await clicarEm(page, '.acn-eng-bom', 'Salvar configura'); await espera(1500);
     await clicarNoDialogo(page, false); await espera(3000);
     const p2 = patchesDaOp(gravacoes);
     confere('confirmar grava UMA vez, com a conferência, deixa o histórico e fecha a janela', p2.length === 1 && logs(gravacoes).length === 1 && !(await page.$('#pcp-obs-bom')), { patches: p2.length, logs: logs(gravacoes).length });
