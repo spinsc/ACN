@@ -5,7 +5,7 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Estoque comparado (25/12/2026): construído e commitado, NÃO publicado** (nada no banco). Compras › Estoque comparado e Almoxarifado › Estoque › Comparado. Decisões do Matheus: as duas telas; só pedido comprado conta como "vai chegar"; vermelho no mínimo ou abaixo; itens com controle e os sem controle com reserva ou compra. Testes: regras 24, 15 de 15 defeitos plantados, tela 19 de 19 com dado inventado, e uma leitura real só de olhar (24 itens, 2 vão faltar). **Depois de publicar:** `node ferramentas/visual_novo/estado.cjs liberar financeiro-fiscal`.
+**Estoque comparado (25/12/2026): publicado, com o OK do Matheus** (commit `cfe8630c`; nada no banco). Falta o uso real. Compras › Estoque comparado e Almoxarifado › Estoque › Comparado. Decisões do Matheus: as duas telas; só pedido comprado conta como "vai chegar"; vermelho no mínimo ou abaixo; itens com controle e os sem controle com reserva ou compra. Testes: regras 24, 15 de 15 defeitos plantados, tela 19 de 19 com dado inventado, e uma leitura real só de olhar (24 itens, 2 vão faltar).
 
 **Nota de serviço vira conta a pagar (P5 das contas a pagar, 24/12/2026): NO AR.** Tela publicada em 24/12 (`c9e6f2b8`, Deploy e Verificação verdes, conferida no site) e **banco aplicado em 25/12** (o Matheus rodou pelo terminal). Decisões dele: a conta nasce sozinha ao guardar a nota, pelo valor líquido e com o retido escrito; prestador já pago por outro caminho segura a nota na visão "Notas de serviço" para ele ligar. Conferido depois: regra de acesso, nenhuma função aberta à chave pública, leitura de Admin com os 263 títulos em 0,17 s, custo das telas igual ao de antes. Testes: ensaio do banco 26 de 26 (desfeito), regras 996, tela 31 de 31 e 232 de 232, 13 de 13 defeitos plantados. **Ninguém usou com nota real** (não há nenhuma guardada). **Não ensaiado:** o roteiro de desfazer e o estorno de um título de nota de serviço.
 
@@ -106,7 +106,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
-**Estoque comparado:** pedir o OK do Matheus para publicar. **Achado à parte:** as telas de estoque antigas leem sem blocos e cortam em 1.000 linhas (vale a partir da contagem de janeiro); ainda NÃO corrigido (`lerItensControlados`, `varrerMinimos` e `lerReservadoPorItem`, em `Estoque.tsx`): decidir com o Matheus antes da contagem.
+**Estoque comparado:** no uso real, confirmar as duas suposições (fabricação em aberto ou pronta conta como "vai chegar"; sem mínimo só é vermelho se não cobrir as reservas). **Achado à parte:** as telas de estoque antigas leem sem blocos e cortam em 1.000 linhas (vale a partir da contagem de janeiro); ainda NÃO corrigido (`lerItensControlados`, `varrerMinimos` e `lerReservadoPorItem`, em `Estoque.tsx`): decidir com o Matheus antes da contagem.
 
 **Comercial: Onda 4 (data prometida ao cliente), pedida pelo Matheus em 25/12.** Começa pela entrevista (regra 9 do `CLAUDE.md`; decisão D4 já tomada, D6 aberta); nada é construído antes das respostas. Ondas 5 a 8 só com pedido.
 
