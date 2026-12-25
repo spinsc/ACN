@@ -1,0 +1,151 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   VISUAL NOVO — JANELAS DO KIT E DA EMBALAGEM (etapa 4, fatia 2)
+     1. o que é comum   2. a separação (ConferenciaKit)   3. embalar: passos, volumes, remessa, destino   4. seriais e o kit em lote   5. fotos
+   As classes são as de sempre (design.css): fora de `.acn-vn` nada muda. O kit e a embalagem não têm coluna ao lado: a tabela da separação precisa da largura.
+   ══════════════════════════════════════════════════════════════════════════ */
+
+/* ── 1. Comum ────────────────────────────────────────────────────────────── */
+html body .modal-box.acn-vn-janela.acn-alm-kiting:not(#acn) { height: auto; }
+html body .modal-box.acn-vn-janela.acn-alm-emb[data-tamanho=grande]:not(#acn) { width: min(1120px, calc(100vw - 40px)); }
+html body .modal-box.acn-vn-janela.acn-klt-jan:not(#acn) { width: min(1040px, calc(100vw - 40px)); height: auto; }
+.acn-alm-corpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
+.acn-alm-corpo > *, .acn-alm-corpo .acn-vn-faixa, .acn-vn .acn-alm-corpo .acn-quadro { margin: 0; }
+.acn-alm-corpo > .acn-ajuda { font-size: 14px; }
+.acn-alm-campo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
+html body .acn-vn .acn-alm-corpo .acn-label:not(#acn) { display: block; margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--acn-vn-texto) !important; }
+html body .acn-vn .acn-alm-corpo :is(input:not([type=checkbox]), select, textarea).acn-input:not(#acn) { box-sizing: border-box; min-height: 38px; height: auto; padding: 6px 10px; font-size: 14px; }
+html body .acn-vn .acn-alm-corpo .acn-input.acn-alm-mono:not(#acn) { font-size: 14px; }
+.acn-vn .acn-serial-repetido { font-size: 13px; }
+.acn-vn .acn-alm-corpo .acn-quadro-titulo svg { display: inline-block !important; vertical-align: -2px; }
+.acn-vn .acn-alm-corpo .acn-quadro-titulo > .acn-txt-erro { letter-spacing: 0; text-transform: none; }
+
+/* ── 2. A separação ──────────────────────────────────────────────────────── */
+.acn-vn .acn-opit-quadro > .acn-ajuda { font-size: 13px; }
+.acn-vn .acn-opit-tabela { font-size: 14px; color: var(--acn-vn-tinta); }
+html body .acn-vn table.acn-opit-tabela th:not(#acn) { padding: 6px 8px !important; font-size: 12px !important; letter-spacing: .05em; color: var(--acn-vn-apagado) !important; }
+html body .acn-vn table.acn-opit-tabela td:not(#acn) { padding: 7px 8px !important; font-size: 14px !important; overflow-wrap: anywhere; }
+html body .acn-vn table.acn-opit-tabela tr > td:not(#acn) { border-top-color: var(--acn-vn-linha-2); color: var(--acn-vn-tinta); }
+.acn-vn .acn-opit-tabela td.sem-quebra { overflow-wrap: normal; font-variant-numeric: tabular-nums; }
+.acn-vn .acn-opit-chk { accent-color: var(--acn-vn-acao); }
+.acn-vn .acn-opit-tabela tr.difere { background: var(--acn-vn-atencao-claro); }
+.acn-vn .acn-opit-tabela tr.travado { background: var(--acn-vn-ruim-linha); }
+.acn-vn .acn-opit-tabela :is(.acn-opit-peq, .acn-opit-semsaldo, .acn-opit-pedido, .acn-opit-obrig, .acn-opit-semnum) { font-size: 13px; }
+.acn-vn .acn-opit-peq { color: var(--acn-vn-apagado); }
+.acn-vn .acn-opit-peq.aviso { color: var(--acn-vn-atencao); }
+.acn-vn .acn-opit-peq.erro, .acn-vn .acn-opit-semsaldo { color: var(--acn-vn-ruim); }
+.acn-vn :is(.acn-opit-pedido, .acn-opit-obrig) { color: var(--acn-vn-link); }
+.acn-vn .acn-opit-semnum { gap: 8px; min-height: 32px; color: var(--acn-vn-texto); }
+.acn-vn .acn-opit-semnum > input, .acn-vn .acn-alm-serial-sem label > input { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; accent-color: var(--acn-vn-acao); }
+html body .acn-vn .acn-opit-tabela .acn-input.acn-opit-serial:not(#acn) { color: var(--acn-vn-tinta); }
+html body .acn-vn .acn-opit-tabela .acn-input.acn-opit-sep:not(#acn) { width: 84px; font-weight: 700; }
+html body .acn-vn .acn-opit-tabela .acn-input.acn-opit-sep.difere:not(#acn) { border-color: var(--acn-vn-atencao-borda) !important; }
+.acn-vn .acn-opit-tabela td > div > .acn-b { margin-top: 4px; }
+
+/* ── 3. Embalar ──────────────────────────────────────────────────────────── */
+/* a faixa dos passos fica presa no alto da janela enquanto o resto rola */
+.acn-vn .acn-alm-passos { top: -12px; z-index: 4; gap: 8px; margin: -12px -22px 0; padding: 10px 22px; border-bottom-color: var(--acn-vn-linha); background: var(--acn-vn-folha); }
+html body .acn-vn .acn-alm-passo:not(#acn) { min-height: 44px; gap: 9px; padding: 5px 12px; border: 2px solid var(--acn-vn-borda); border-radius: 9px; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); font-size: 14px; font-weight: 700; }
+html body .acn-vn .acn-alm-passo:hover:not(#acn) { border-color: var(--acn-vn-link); }
+.acn-vn .acn-alm-passo-num { width: 24px; height: 24px; background: var(--acn-vn-neutro-fundo); color: var(--acn-vn-tinta); font-size: 13px; }
+.acn-vn .acn-alm-passo-info { font-size: 12px; color: var(--acn-vn-apagado); }
+html body .acn-vn .acn-alm-passo[data-estado=pronto]:not(#acn) { border-color: var(--acn-vn-bom-borda); background: var(--acn-vn-bom-fundo); }
+.acn-vn .acn-alm-passo[data-estado=pronto] :is(.acn-alm-passo-num, .acn-alm-passo-info) { color: var(--acn-vn-bom); }
+html body .acn-vn .acn-alm-passo[data-falta=sim]:not(#acn) { border-color: var(--acn-vn-ruim-borda); background: var(--acn-vn-ruim-fundo); }
+.acn-vn .acn-alm-passo[data-falta=sim] .acn-alm-passo-num { background: #9c1b18; color: #fff; }
+.acn-vn .acn-alm-passo[data-falta=sim] .acn-alm-passo-info { color: var(--acn-vn-ruim); }
+/* cada passo é um cartão */
+.acn-vn .acn-alm-etapa { min-width: 0; padding: 14px 18px 18px; border: 1px solid var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); }
+.acn-vn .acn-alm-etapa .acn-quadro { background: var(--acn-vn-folha-2); }
+.acn-vn .acn-alm-etapa .acn-quadro.tom-erro { border-color: var(--acn-vn-ruim-borda); }
+.acn-vn .acn-alm-etapa .acn-quadro.tom-atencao { border-color: var(--acn-vn-atencao-borda); }
+.acn-vn .acn-alm-etapa .acn-quadro.acn-opit-quadro { padding: 0; border: 0; background: none; }
+.acn-vn .acn-alm-secao { padding: 0; border: 0; color: var(--acn-vn-tinta); }
+.acn-vn .acn-alm-passo-cab { font-size: 16px; letter-spacing: 0; text-transform: none; color: var(--acn-vn-tinta); }
+.acn-vn .acn-alm-num { width: 26px; height: 26px; background: var(--acn-vn-acao); font-size: 14px; }
+.acn-vn .acn-alm-num[data-estado=pronto] { background: #135c32; }
+.acn-vn .acn-alm-passo-compl { font-size: 14px; color: var(--acn-vn-apagado); }
+html body .acn-vn .acn-alm-passo-alterna:not(#acn) { min-height: 32px; padding: 0 8px; border-radius: 6px; color: var(--acn-vn-link); font-size: 14px; font-weight: 700; }
+html body .acn-vn .acn-alm-passo-alterna:hover:not(#acn) { background: var(--acn-vn-escolhido); }
+.acn-vn .acn-quadro-titulo.acn-alm-secao:not(.acn-alm-passo-cab) { font-size: 12px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-alm-repetir { margin: 0; }
+.acn-vn .acn-alm-volumes-rodape { margin: 0; }
+.acn-vn .acn-alm-volumes-rodape > .acn-ajuda { font-size: 14px; font-weight: 700; color: var(--acn-vn-tinta); }
+.acn-vn .acn-alm-grade5 { gap: 10px; }
+.acn-vn .acn-alm-remessa-linha { padding: 8px 0; font-size: 14px; }
+.acn-vn .acn-alm-faltam { color: var(--acn-vn-ruim); }
+.acn-vn .acn-alm-faltando-linha { gap: 8px; }
+.acn-vn #alm-quadro-faltando { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.acn-vn .acn-alm-remessa-datas { align-items: flex-start; gap: 12px; }
+/* o destino, só para consulta */
+.acn-vn :is(.acn-alm-grade-cep, .acn-alm-grade-end) { gap: 10px 14px; }
+.acn-vn .acn-alm-dado > .acn-label { margin: 0; }
+.acn-vn .acn-alm-dado-valor { min-height: 38px; padding: 8px 10px; border-color: var(--acn-vn-linha); border-radius: 7px; background: var(--acn-vn-folha-2); color: var(--acn-vn-tinta); font-size: 14px; }
+.acn-vn .acn-alm-dado-vazio { color: var(--acn-vn-apagado); }
+.acn-vn .acn-alm-dado-falta { border-color: var(--acn-vn-ruim-borda); background: var(--acn-vn-ruim-fundo); color: var(--acn-vn-ruim); }
+.acn-vn .acn-alm-aviso-endereco { margin: 0; padding: 12px 16px; border: 2px solid var(--acn-vn-ruim-borda); border-radius: 10px; background: var(--acn-vn-ruim-fundo); color: var(--acn-vn-ruim); font-size: 14px; }
+.acn-vn .acn-alm-aviso-leitura { margin: 0; }
+.acn-vn .acn-alm-destino-resumo { padding: 10px 14px; border-color: var(--acn-vn-linha); border-radius: 8px; background: var(--acn-vn-folha-2); color: var(--acn-vn-tinta); font-size: 14px; }
+.acn-vn .acn-alm-destino-resumo > svg { color: var(--acn-vn-bom); }
+.acn-vn .acn-ret-fob { margin: 0; }
+.acn-vn .acn-ret-fob .acn-terc-grade { gap: 12px; margin: 0; }
+/* a linha "Falta: …" do rodapé */
+.acn-vn .acn-alm-falta-linha { margin: 0; font-size: 14px; color: var(--acn-vn-texto); max-height: 4.6em; overflow-y: auto; }
+.acn-vn .acn-alm-falta-ok { color: var(--acn-vn-bom); }
+html body .acn-vn .acn-alm-falta-linha.acn-txt-erro { color: var(--acn-vn-ruim); font-weight: 600; }
+html body .acn-vn .acn-alm-falta-item:not(#acn) { min-width: 32px; min-height: 32px; }
+
+/* ── 4. Seriais por produto e o kit em lote ──────────────────────────────── */
+.acn-vn .acn-alm-bloco > .acn-label > .acn-ajuda { font-size: 13px; }
+.acn-vn .acn-alm-seriais { gap: 8px; max-height: 320px; padding: 10px; border-color: var(--acn-vn-linha); border-radius: 8px; }
+.acn-vn .acn-alm-serial-linha { gap: 6px 8px; }
+.acn-vn .acn-alm-serial-sem { font-size: 13px; color: var(--acn-vn-texto); }
+.acn-vn .acn-alm-serial-sem label { min-height: 32px; gap: 8px; }
+html body .acn-vn .acn-input.acn-alm-produto-fixo:not(#acn) { background: var(--acn-vn-folha-2) !important; color: var(--acn-vn-tinta); }
+.acn-vn .acn-alm-corpo :is(.acn-txt-ok, .acn-txt-atencao) { font-size: 13px; font-weight: 700; }
+.acn-vn .acn-alm-corpo .acn-txt-ok { color: var(--acn-vn-bom); }
+.acn-vn .acn-alm-corpo .acn-txt-atencao { color: var(--acn-vn-atencao); }
+.acn-vn .acn-klt-barra { gap: 10px; }
+.acn-vn .acn-klt-cont { font-size: 14px; }
+.acn-vn .acn-klt-cont.ok { color: var(--acn-vn-bom); }
+.acn-vn .acn-klt-cont.falta { color: var(--acn-vn-atencao); }
+.acn-vn .acn-klt-tabela { overflow: visible; border: 0; }
+.acn-vn .acn-klt-op { color: var(--acn-vn-apagado); opacity: 1; }
+.acn-vn .acn-klt-op.nova { color: var(--acn-vn-tinta); }
+html body .acn-vn .acn-input.acn-klt-campo.vazio:not(#acn) { border-color: var(--acn-vn-ruim-borda) !important; }
+.acn-vn .acn-klt-tabela .acn-alm-serial-sem { margin-top: 4px; }
+
+/* ── 5. Fotos ────────────────────────────────────────────────────────────── */
+.acn-vn .acn-fenv { gap: 8px; margin: 0; }
+.acn-vn .acn-fenv-mini { border-color: var(--acn-vn-linha); border-radius: 8px; }
+.acn-vn .acn-fenv-item figcaption { font-size: 12px; color: var(--acn-vn-apagado); }
+
+@media (hover: none) and (pointer: coarse) {
+  html body .acn-vn .acn-alm-corpo :is(input:not([type=checkbox]), select, textarea).acn-input:not(#acn) { min-height: 42px; }
+  .acn-vn :is(.acn-opit-semnum, .acn-alm-serial-sem label) { min-height: 40px; }
+  html body .acn-vn :is(.acn-alm-passo-alterna, .acn-alm-falta-item):not(#acn) { min-width: 40px; min-height: 40px; }
+  .acn-vn .acn-alm-falta-linha { max-height: 82px; }
+}
+@media (max-width: 639.98px) {
+  .acn-vn .acn-alm-passos { gap: 5px; margin: -12px -14px 0; padding: 8px 10px; }
+  html body .acn-vn .acn-alm-passo:not(#acn) { min-height: 46px; padding: 4px 6px; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "num info" "rot rot"; align-content: start; }
+  .acn-vn .acn-alm-passo-info { justify-self: end; text-align: right; line-height: 1.1; }
+  .acn-vn .acn-alm-passo-num { width: 20px; height: 20px; font-size: 12px; }
+  .acn-vn .acn-alm-passo-rot { font-size: 12px; }
+  .acn-vn .acn-alm-etapa { padding: 12px 12px 14px; }
+  .acn-vn .acn-alm-passo-cab { flex-wrap: wrap; }
+  /* a separação e o kit em lote viram cartões: uma peça embaixo da outra */
+  html body .acn-vn table.acn-opit-tabela.com-serial tr > td:not(#acn) { height: auto !important; padding: 0 !important; border: 0 !important; }
+  .acn-vn .acn-opit-tabela.com-serial tr { gap: 8px 10px; padding: 12px 0; border-top-color: var(--acn-vn-linha); }
+  .acn-vn .acn-opit-tabela.com-serial td[data-rot]::before { font-size: 12px; color: var(--acn-vn-apagado); }
+  html body .acn-vn .acn-klt-tabela table:not(#acn), .acn-vn .acn-klt-tabela tbody { display: block; }
+  .acn-vn .acn-klt-tabela thead { display: none; }
+  html body .acn-vn .acn-klt-tabela tr:not(#acn) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px; }
+  html body .acn-vn .acn-klt-tabela tr + tr:not(#acn) { border-top: 1px solid var(--acn-vn-linha); }
+  html body .acn-vn .acn-klt-tabela tr > td:not(#acn) { min-width: 0; height: auto !important; padding: 0 !important; border: 0 !important; }
+  html body .acn-vn :is(.acn-alm-emb, .acn-alm-kiting, .acn-klt-jan) > .acn-modal-rodape > .acn-b:not(#acn) { flex: 1 1 auto; height: auto; white-space: normal; }
+  html body .acn-vn .acn-opit-tabela.com-serial .acn-input.acn-opit-sep:not(#acn) { width: 100%; }
+}
+@media (max-width: 379.98px) {
+  html body .acn-vn .acn-alm-passo:not(#acn) { grid-template-columns: minmax(0, 1fr); grid-template-areas: "num" "rot" "info"; }
+  .acn-vn .acn-alm-passo-info { justify-self: start; text-align: left; }
+}

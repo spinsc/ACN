@@ -14,8 +14,9 @@ import { seriaisRepetidos, estaRepetido } from './AlmoxFila';
 import './almoxfila.css';
 import { Botao } from './Interface';
 import { RecadoNaJanela } from './RecadoDoPcpTela';   // PCP 2.5
-import Icone from './Icone';
-import { mdiPackageVariantClosed, mdiCheckCircleOutline } from '@mdi/js';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-kit.css';
+import { mdiCheckCircleOutline } from '@mdi/js';
 import { linhasDeSerial, type ModeloSerial } from './SerialDosItens';
 import { linhaDeSerialGuardada, motivoValido, temSerialOuMotivo, type ItemSerial } from './SerialObrigatorio';
 import type { Livre } from './LivreTipos';
@@ -91,12 +92,14 @@ export function ModalKitingLoteEnvio({ base, ops, modelos, onClose, onConfirmar,
   // 12e53 (09/10/2026): só aparência — a janela passou para o molde do guia (cabeçalho, corpo que rola e rodapé); o campo vazio ganha o contorno
   // vermelho por classe (antes a cor era escolhida dentro do JSX). Colar do Excel, a conta de preenchidas e as duas conferências não mudaram.
   return (
-    <div className="modal-overlay">
-      <div ref={janela} className="modal-box acn-modal-cadastro acn-klt-jan" role="dialog" aria-label={`Kiting 100% em lote ${base}`}>
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiPackageVariantClosed} size={18} />Kiting 100% em lote — {base}</span>
-        </div>
-        <div className="acn-modal-corpo acn-klt-corpo">
+    <JanelaVn nome={`Kiting 100% em lote ${base}`} className="acn-klt-jan" titulo={`Kiting 100% em lote — ${base}`} sub={`${ops.length} unidades`} onFechar={salvando ? undefined : onClose}
+      rodape={<>
+        <Botao variante="primario" icone={salvando ? undefined : mdiCheckCircleOutline} disabled={salvando} onClick={confirmar}>
+          {salvando ? 'Aplicando...' : `Kit 100% nas ${ops.length} unidades`}
+        </Botao>
+        <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
+      </>}>
+        <div ref={janela} className="acn-klt-corpo acn-alm-corpo">
           <RecadoNaJanela ops={ops} />
           <div className="acn-ajuda">
             {soModelo
@@ -157,13 +160,6 @@ export function ModalKitingLoteEnvio({ base, ops, modelos, onClose, onConfirmar,
             </table>
           </div>
         </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="primario" className="acn-klt-ok" icone={salvando ? undefined : mdiCheckCircleOutline} disabled={salvando} onClick={confirmar}>
-            {salvando ? 'Aplicando...' : `Kit 100% nas ${ops.length} unidades`}
-          </Botao>
-          <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

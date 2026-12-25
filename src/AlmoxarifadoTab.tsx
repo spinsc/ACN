@@ -96,11 +96,12 @@ import { DetalheDaOp, DetalheDoLote, MolduraDoAlmoxarifado, PainelHoje, Separaca
 import { VISOES_DO_ALMOX, agruparAFila, ehVisaoDoAlmox, idDoItem, lembrarVisao, linhasDaSeparacao, resumoDoLoteNaFila, resumoNaFila, unidadesDoItem, unidadesDoLote, visaoLembrada, type ItemDaFila } from './AlmoxLista';
 import { conferenciaPorItem } from './ItensAgrupados';
 import './visual-novo-almox.css';
+import './visual-novo-kit.css';
 import { useAbaNoEndereco } from './AbaNoEndereco';   // 14/12/2026: a tela em abas
 import Icone from './Icone';
 import {
   mdiToolboxOutline, mdiPackageVariantClosed, mdiArrowULeftTop, mdiEyeOutline, mdiLinkVariant, mdiTrayArrowDown,
-  mdiCloseCircleOutline, mdiAlertOutline, mdiChevronUp, mdiChevronDown, mdiTruckOutline, mdiClose, mdiNumeric,
+  mdiCloseCircleOutline, mdiAlertOutline, mdiChevronUp, mdiChevronDown, mdiTruckOutline, mdiClose,
   mdiContentSaveOutline, mdiCheckCircleOutline, mdiPlus, mdiDeleteOutline, mdiAccountWrenchOutline,
   mdiBellOutline, mdiClipboardCheckOutline, mdiFormatListChecks, mdiWarehouse, mdiInboxArrowDownOutline, mdiHistory, mdiContentCopy, mdiPrinterOutline, mdiTagOutline,
 } from '@mdi/js';
@@ -1960,35 +1961,51 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       {/* Modal de embalagem — para OP de fluxo "envio" (que nem passa por
           produção) e para OP que voltou da produção só para ser embalada. */}
       {modalEmbalagem && (
-        <div className="modal-overlay">{/* clicar fora: fecha se intacta e, com peso, medidas ou seriais digitados, pergunta antes (JanelaFecharFora.ts, 14/12/2026) */}
-          <div className="modal-box acn-modal-cadastro acn-alm-emb" role="dialog" aria-label="Embalar e enviar">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiPackageVariantClosed} size={16} /> Embalar e enviar — OP {modalEmbalagem.opl}</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="acn-ajuda">
-                {modalEmbalagem.cliente_nome} · {fluxoLabel(modalEmbalagem.fluxo_entrega)} ·{' '}
-                {modalEmbalagem.status_geral === STATUS_EMBALAGEM ? 'produção concluída' : 'não passa por produção'}
-              </div>
+        // clicar fora: fecha se intacta e, com peso, medidas ou seriais digitados, pergunta antes (JanelaFecharFora.ts, 14/12/2026)
+        <JanelaVn nome="Embalar e enviar" className="acn-alm-emb" titulo={`Embalar e enviar — OP ${modalEmbalagem.opl}`} onFechar={gravandoEmb ? undefined : fecharEmbalagem}
+          sub={<>{modalEmbalagem.cliente_nome} · {fluxoLabel(modalEmbalagem.fluxo_entrega)} · {modalEmbalagem.status_geral === STATUS_EMBALAGEM ? 'produção concluída' : 'não passa por produção'}</>}
+          rodape={<>
+              <Botao variante="primario" icone={mdiPackageVariantClosed} disabled={gravandoEmb} onClick={confirmarEmbalagem}>
+                {/* o botão dizia sempre "solicitar frete", inclusive em OP FOB,
+                    onde nenhum frete é solicitado (24/09/2026) */}
+                {(() => {
+                  // venda composta (T3): o primeiro setor só registra a parte dele; o frete único abre quando o último terminar
+                  if (ehVendaComposta(modalEmbalagem) && !parteConcluida(modalEmbalagem, outroSetor(setor))) {
+                    return gravandoEmb ? 'Salvando...' : `Registrar a minha parte (o frete único abre quando o ${outroSetor(setor)} terminar)`;
+                  }
+                  // remessa parcial (fatia 5): a OP não anda; só nasce a remessa (e o frete dela, se CIF)
+                  const n = Math.floor(Number(embForm.unidades));
+                  const parcialBtn = ehVendaEnvioOp(modalEmbalagem) && ((n >= 1 && n < Math.max(1, saldoDeUnidades(modalEmbalagem, remessasDaOp))) || (embForm.faltando || []).some((l: ItemE) => porKitDigitado(l.por_kit) > 0));
+                  return gravandoEmb ? 'Salvando...'
+                    : parcialBtn ? (embForm.frete_responsavel === 'FOB' ? 'Registrar remessa (frete do cliente)' : 'Registrar remessa e solicitar frete')
+                    : embForm.frete_responsavel === 'FOB' && modalEmbalagem.saida_conjunta_id ? 'Finalizar (espera a saída conjunta)'
+                    : embForm.frete_responsavel === 'FOB' ? 'Finalizar e liberar para o Comercial'
+                    : 'Finalizar e solicitar frete';
+                })()}
+              </Botao>
+              <Botao onClick={fecharEmbalagem} disabled={gravandoEmb}>Cancelar</Botao>
+              <LinhaDeFaltas faltas={faltasEmb} tentou={tentouConfirmar} onIr={f => irParaPasso(f.bloco, f.alvo)} />
+          </>}>
+            <div className="acn-form-cheio acn-alm-corpo">
               <RecadoNaJanela ops={[modalEmbalagem]} />
 
               {/* Saída conjunta (11/12/2026): a OP sai no mesmo dia que outras; embala inteira */}
               {modalEmbalagem.saida_conjunta_id && (
-                <Faixa tom="info">
+                <FaixaVn>
                   <strong>Saída conjunta:</strong> esta OP sai no mesmo dia que outras OPs (cada uma com a sua embalagem e o seu frete). Embale tudo de uma vez, sem remessa parcial.{' '}
                   {embForm.frete_responsavel === 'FOB'
                     ? 'Com o frete do cliente, ela fica embalada esperando o grupo e segue junto com as outras.'
                     : 'O pedido de frete abre como sempre; quando a Logística escolher a transportadora, o frete fica "pronto para sair" e sai junto com os das outras OPs.'}
-                </Faixa>
+                </FaixaVn>
               )}
               {/* Venda composta (T3, 22/10/2026): cada setor embala só as linhas dele; o frete é um só */}
               {ehVendaComposta(modalEmbalagem) && (
-                <Faixa tom="info">
+                <FaixaVn>
                   <strong>Venda composta.</strong> Aqui o {setor} separa e embala: {linhasDoSetor(modalEmbalagem, setor).map(l => `${l.quantidade}× ${l.nome}`).join('; ')}.{' '}
                   {parteConcluida(modalEmbalagem, outroSetor(setor))
                     ? `O ${outroSetor(setor)} já embalou a parte dele: ao concluir, nasce o pedido de frete único (peso e volumes somados, as medidas de cada caixa descritas).`
                     : `O ${outroSetor(setor)} ainda não embalou a parte dele: ao concluir, esta OP sai da sua fila e espera; o frete único abre quando ele terminar.`}
-                </Faixa>
+                </FaixaVn>
               )}
 
               <PassosDaEmbalagem passos={passosEmb} tentou={tentouConfirmar} onIr={id => irParaPasso(id)} />
@@ -2005,7 +2022,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                   return (
                     <div id="alm-quadro-remessa" className={'acn-quadro' + (parcial ? ' tom-atencao' : '')} data-teste="quadro-remessa">
                       <div className="acn-quadro-titulo"><Icone path={mdiTruckOutline} size={14} /> Remessa {proximoNumeroDeRemessa(remessasDaOp)}</div>
-                      {erroRemessas && <Faixa tom="erro">Não consegui ler as remessas desta OP ({erroRemessas}). Sem isso não dá para saber o que já foi enviado: feche a janela e tente de novo.</Faixa>}
+                      {erroRemessas && <FaixaVn tom="ruim">Não consegui ler as remessas desta OP ({erroRemessas}). Sem isso não dá para saber o que já foi enviado: feche a janela e tente de novo.</FaixaVn>}
                       <div className="acn-ajuda">
                         {ativas.length ? resumoDeRemessas(modalEmbalagem, remessasDaOp) + '.' : `Esta OP tem ${unidadesDaOp(modalEmbalagem)} unidades.`}
                       </div>
@@ -2071,7 +2088,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                           );
                         })()}
                         {!itensEscolhiveisDaBom(modalEmbalagem).length && <div className="acn-ajuda">Esta OP ainda não tem BOM liberada pelo PCP: use "Outro item" e digite o nome.</div>}
-                        {(embForm.faltando || []).some((l: ItemE) => porKitDigitado(l.por_kit) > 0) && <Faixa tom="erro">Com item faltando, a OP <strong>continua no {setor}</strong> até o complemento ser registrado, mesmo saindo todas as unidades.</Faixa>}
+                        {(embForm.faltando || []).some((l: ItemE) => porKitDigitado(l.por_kit) > 0) && <FaixaVn tom="ruim">Com item faltando, a OP <strong>continua no {setor}</strong> até o complemento ser registrado, mesmo saindo todas as unidades.</FaixaVn>}
                       </div>
                     </div>
                   );
@@ -2143,7 +2160,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                   <div id="alm-bloco-separacao">
                     <ConferenciaKit linhas={conferencia} onChange={setConferencia} saldos={saldosKit} semEstoque={!cap.temEstoque} comSerial={!ehVendaEnvioOp(modalEmbalagem)} opl={modalEmbalagem} setor={setor} mostrarFaltas={tentouConfirmar}
                       onContar={podeContar ? linha => setContandoNoKit({ linha, opl: modalEmbalagem! }) : undefined} exigeSerial={serialExigido.ids} />
-                    {serialExigido.erro && <Faixa tom="erro">Não foi possível conferir quais itens exigem número de série ({serialExigido.erro}). Ao finalizar, o sistema confere de novo.</Faixa>}
+                    {serialExigido.erro && <FaixaVn tom="ruim">Não foi possível conferir quais itens exigem número de série ({serialExigido.erro}). Ao finalizar, o sistema confere de novo.</FaixaVn>}
                   </div>
                 )}
                 {/* o serial de cada item vai na linha dele (coluna Serial da separação, logo acima); esta caixa é só para serial de algo que NÃO está na lista (e guarda o texto de OPs antigas) */}
@@ -2320,31 +2337,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
 
               </section>
             </div>
-
-            <div className="acn-modal-rodape">
-              <LinhaDeFaltas faltas={faltasEmb} tentou={tentouConfirmar} onIr={f => irParaPasso(f.bloco, f.alvo)} />
-              <Botao onClick={fecharEmbalagem} disabled={gravandoEmb}>Cancelar</Botao>
-              <Botao variante="primario" icone={mdiPackageVariantClosed} disabled={gravandoEmb} onClick={confirmarEmbalagem}>
-                {/* o botão dizia sempre "solicitar frete", inclusive em OP FOB,
-                    onde nenhum frete é solicitado (24/09/2026) */}
-                {(() => {
-                  // venda composta (T3): o primeiro setor só registra a parte dele; o frete único abre quando o último terminar
-                  if (ehVendaComposta(modalEmbalagem) && !parteConcluida(modalEmbalagem, outroSetor(setor))) {
-                    return gravandoEmb ? 'Salvando...' : `Registrar a minha parte (o frete único abre quando o ${outroSetor(setor)} terminar)`;
-                  }
-                  // remessa parcial (fatia 5): a OP não anda; só nasce a remessa (e o frete dela, se CIF)
-                  const n = Math.floor(Number(embForm.unidades));
-                  const parcialBtn = ehVendaEnvioOp(modalEmbalagem) && ((n >= 1 && n < Math.max(1, saldoDeUnidades(modalEmbalagem, remessasDaOp))) || (embForm.faltando || []).some((l: ItemE) => porKitDigitado(l.por_kit) > 0));
-                  return gravandoEmb ? 'Salvando...'
-                    : parcialBtn ? (embForm.frete_responsavel === 'FOB' ? 'Registrar remessa (frete do cliente)' : 'Registrar remessa e solicitar frete')
-                    : embForm.frete_responsavel === 'FOB' && modalEmbalagem.saida_conjunta_id ? 'Finalizar (espera a saída conjunta)'
-                    : embForm.frete_responsavel === 'FOB' ? 'Finalizar e liberar para o Comercial'
-                    : 'Finalizar e solicitar frete';
-                })()}
-              </Botao>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {modalComplemento && (
@@ -2354,12 +2347,22 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       )}
 
       {modalSeriais && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-alm-kiting" role="dialog" aria-label="Kiting">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiNumeric} size={16} /> {cap.nomeDaSeparacao} — OP {modalSeriais.opl}</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
+        <JanelaVn nome="Kiting" className="acn-alm-kiting" titulo={`${cap.nomeDaSeparacao} — OP ${modalSeriais.opl}`} sub={modalSeriais.cliente_nome} onFechar={ocupado('kit') || ocupado('separacao') ? undefined : fecharKit}
+          rodape={<>
+              <Botao variante="primario" disabled={ocupado('kit')} onClick={confirmarKitOkComSeriais}>
+                {ocupado('kit') ? 'Confirmando...' : divergencias(conferencia).length ? 'Confirmar kit com pendência' : terminaNoComercialSemFrete(modalSeriais) ? 'Confirmar e liberar ao Comercial' : 'Confirmar kiting 100%'}
+              </Botao>
+              {/* separar o que tem hoje e continuar amanhã: a OP fica onde está */}
+              {conferencia.length > 0 && (
+                <Botao icone={mdiContentSaveOutline} disabled={salvandoSeparacao || ocupado('separacao')}
+                  title={cap.dicaDeSalvarSeparacao}
+                  onClick={salvarSeparacaoParcial}>
+                  {salvandoSeparacao || ocupado('separacao') ? 'Salvando...' : 'Salvar separação'}
+                </Botao>
+              )}
+              <Botao onClick={fecharKit} disabled={ocupado('kit') || ocupado('separacao')}>Cancelar</Botao>
+          </>}>
+            <div className="acn-form-cheio acn-alm-corpo">
               {terminaNoComercialSemFrete(modalSeriais) ? (
                 // 01/12/2026: Rádio sem veículo em adaptação: o Telecom separa e a OP segue para o Comercial liberar (não passa pelo PCP nem pela Adaptação, e não abre frete)
                 <div className="acn-ajuda" data-teste="telecom-segue-ao-comercial">
@@ -2378,7 +2381,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                 onPedir={!cap.temEstoque ? undefined : (linha) => setPedindoNoKit({ linha, opl: modalSeriais! })}
                 pedidoDaLinha={pedidosDoKit && pedidosDoKit.opId === String(modalSeriais.id) ? (l) => pedidoAbertoDoItem(l, { pedidos: pedidosDoKit.pedidos, demandas: pedidosDoKit.demandas, opId: pedidosDoKit.opId, opl: String(modalSeriais!.opl || '') }) : undefined}
                 exigeSerial={serialExigido.ids} />
-              {serialExigido.erro && <Faixa tom="erro">Não foi possível conferir quais itens exigem número de série ({serialExigido.erro}). Ao confirmar, o sistema confere de novo.</Faixa>}
+              {serialExigido.erro && <FaixaVn tom="ruim">Não foi possível conferir quais itens exigem número de série ({serialExigido.erro}). Ao confirmar, o sistema confere de novo.</FaixaVn>}
               {cap.temEstoque && pedidosDoKit?.opId === String(modalSeriais.id) && pedidosDoKit.erro && (
                 <div className="acn-ajuda">Não foi possível conferir o que já foi pedido desta OP ({pedidosDoKit.erro}). Ao pedir, o sistema confere de novo.</div>
               )}
@@ -2393,22 +2396,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
                   value={seriaisKitForm} onChange={e=>setSeriaisKitForm(e.target.value)} />
               </div>
             </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" disabled={ocupado('kit')} onClick={confirmarKitOkComSeriais}>
-                {ocupado('kit') ? 'Confirmando...' : divergencias(conferencia).length ? 'CONFIRMAR KIT COM PENDÊNCIA' : terminaNoComercialSemFrete(modalSeriais) ? 'CONFIRMAR E LIBERAR AO COMERCIAL' : 'CONFIRMAR KITING 100%'}
-              </Botao>
-              {/* separar o que tem hoje e continuar amanhã: a OP fica onde está */}
-              {conferencia.length > 0 && (
-                <Botao icone={mdiContentSaveOutline} disabled={salvandoSeparacao || ocupado('separacao')}
-                  title={cap.dicaDeSalvarSeparacao}
-                  onClick={salvarSeparacaoParcial}>
-                  {salvandoSeparacao || ocupado('separacao') ? 'Salvando...' : 'SALVAR SEPARAÇÃO'}
-                </Botao>
-              )}
-              <Botao onClick={fecharKit} disabled={ocupado('kit') || ocupado('separacao')}>Cancelar</Botao>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {pedindoNoKit && (

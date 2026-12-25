@@ -1,6 +1,9 @@
 // A janela do "Pedir este item" (Almoxarifado, plano 2.1, 16/12/2026): quantidade (já vem o que falta), motivo obrigatório e para onde o pedido vai. Grava por PedirItemDoKitDados.ts.
 import { useEffect, useRef, useState } from 'react';
-import { Botao, Faixa } from './Interface';
+import { Botao } from './Interface';
+import { FaixaVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-kit.css';
 import { erroDoPedidoDoItem, faltaDaLinha, fmtQtdDoPedido, type LinhaDoKit } from './PedirItemDoKit';
 import { lerItemDoPedido, pedirItemDoKit, type ResultadoDoPedido } from './PedirItemDoKitDados';
 import { ehFabricacaoInterna } from './Estoque';
@@ -41,30 +44,33 @@ export function JanelaDePedirItem({ op, linha, usuario, onFechar, onPedido }: { 
   const prazo = diaDoPrazo(op.data_prevista_entrega);
   const unidade = String(linha.unidade ?? '');
   return (
-    <div className="modal-overlay acn-est-sobre">
-      <div className="modal-box acn-est-pe-modal acn-alm-pedir" data-teste="pedir-item">
-        <div className="modal-title">Pedir este item — {String(linha.nome ?? '')}</div>
-        <div className="acn-est-dica">
+    <JanelaVn nome="Pedir este item" teste="pedir-item" className="acn-alm-pedir" classeFundo="acn-est-sobre" tamanho="pequena" titulo={`Pedir este item — ${String(linha.nome ?? '')}`} sub={`OP ${String(op.opl ?? '')}`} onFechar={enviando ? undefined : onFechar}
+      rodape={<>
+        <Botao variante="primario" disabled={enviando} onClick={pedir}>{enviando ? 'Pedindo...' : 'Pedir'}</Botao>
+        <Botao disabled={enviando} onClick={onFechar}>Cancelar</Botao>
+      </>}>
+      <div className="acn-alm-corpo">
+        <div>
           OP {String(op.opl ?? '')}. Faltam {fmtQtdDoPedido(faltaDaLinha(linha))} {unidade} para fechar o kit.
           O PCP e o Compras são avisados, e a OP passa a esperar este material.
         </div>
         {destino.lido && !destino.erro && (
-          <div className="acn-est-dica" data-teste="pedir-destino">
+          <div data-teste="pedir-destino">
             <b>{destino.setor ? `Vai ao setor ${destino.setor}, que fabrica este item.` : 'Vai ao Compras, com a prioridade "OP parada".'}</b>
             {!destino.setor && (prazo ? ` Prazo: ${prazo.split('-').reverse().join('/')} (entrega da OP).` : ' Sem prazo: a OP ainda não tem data de entrega.')}
           </div>
         )}
+        <div className="acn-alm-campo">
         <label className="acn-label" htmlFor="alm-pedir-qtd">Quantidade a pedir{unidade ? ` (${unidade})` : ''} *</label>
-        <input id="alm-pedir-qtd" className="acn-input acn-est-pe-obs-campo" inputMode="decimal" value={quantidade} onChange={(e) => { setQuantidade(e.target.value); setErro(''); }} />
+        <input id="alm-pedir-qtd" className="acn-input" inputMode="decimal" value={quantidade} onChange={(e) => { setQuantidade(e.target.value); setErro(''); }} />
+        </div>
+        <div className="acn-alm-campo">
         <label className="acn-label" htmlFor="alm-pedir-motivo">Motivo *</label>
         <textarea id="alm-pedir-motivo" className="acn-input" rows={2} autoFocus value={motivo} onChange={(e) => { setMotivo(e.target.value); setErro(''); }}
           placeholder="Ex.: acabou na prateleira; a caixa veio com menos" />
-        {erro && <Faixa tom="erro">{erro}</Faixa>}
-        <div className="acn-est-botoes">
-          <Botao className="acn-est-b acn-est-bt verde cresce" disabled={enviando} onClick={pedir}>{enviando ? 'Pedindo...' : 'Pedir'}</Botao>
-          <Botao className="acn-est-b acn-est-bt cinza" disabled={enviando} onClick={onFechar}>Cancelar</Botao>
         </div>
+        {erro && <FaixaVn tom="ruim">{erro}</FaixaVn>}
       </div>
-    </div>
+    </JanelaVn>
   );
 }
