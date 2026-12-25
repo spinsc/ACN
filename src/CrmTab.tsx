@@ -59,9 +59,9 @@ import { mdiUpdate, mdiFolderOpenOutline, mdiClipboardTextOutline, mdiWrenchOutl
 import { normalizarBusca, combinaBusca } from './SearchUtils';
 import { ehEu } from './QuemFez';   // 24/11/2026 (plano pessoa por ID, U4): "é meu" olha o ID da pessoa, não o nome
 import { fluxoLabel, soEnvio, soTerceiros, STATUS_AGUARDANDO_LIBERACAO_COMERCIAL, aguardaLiberacaoComercial } from './FluxoEntrega';
-import { nasceuDiretoNoTelecom } from './RadioSemVeiculo';   // Onda 2 do Almoxarifado, 15/12/2026
-import { destinoDoReenvio } from './Devolucao';
-import { avisarPcpDoReenvio, avisarPcpDoReenvioDoLote } from './DevolucaoAviso';
+import { destinoDaDevolucao, motivoDaDevolucao } from './ReenvioRegras';
+import type { DevolucaoDaOp } from './ReenvioRegras';
+import { lerDevolucoes, reenviarDevolvida as reenviarDevolvidaDaOp, reenviarDevolvidasDoLote as reenviarDevolvidasDoLoteDaOp } from './ReenvioDaDevolvida';   // Onda 2 do Almoxarifado, 15/12/2026
 import { podeAlterarNumeroOplPv, perfilComPoderes, podeEditarAtualizacao } from './utils/permissoes';
 import { EdicaoDeAtualizacao, MarcaAtualizacaoEditada } from './AtualizacaoEditavel';
 import { ParticipantesPicker, participantesDe, novosParticipantes, notificarParticipantes } from './Participantes';
@@ -140,7 +140,6 @@ type CampoDeTexto = { label: string; key: string; placeholder: string; type?: st
 type HistoricoCrm = Database['public']['Tables']['crm_historico']['Row'];
 type DocumentoDeLicitacao = Database['public']['Tables']['licitacao_documentos']['Row'];
 /** Quem devolveu a OP ao Comercial e quando (a linha mais recente do log). */
-type DevolucaoDaOp = { opl_id: string; setor: string | null; usuario_nome: string | null; data_hora: string | null };
 const VAZIO_OP: FormDoCard = {
   funil: 'venda_direta',
   tipo_licitacao: 'ordinaria',
@@ -414,7 +413,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [editarLoteOpls, setEditarLoteOpls] = useState<Opl[] | null>(null);
   const abrirEditarLoteOpls = async () => {
     const { data, error } = await supabase.from('oples').select('*').in('id', [...oplsSelecionadas]);
-    if (error) { alert('Não foi possível carregar as OPs: ' + error.message); return; }
+    if (error) { alert('Não foi possível carregar as OPs: ' + explicarErroDoBanco(error)); return; }
     setEditarLoteOpls([...(data || [])].sort((a, b) => String(a.opl).localeCompare(String(b.opl), 'pt-BR', { numeric: true })));
   };
   const toggleOplSelecionada = (id: string) => setOplsSelecionadas(prev => {
@@ -619,7 +618,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // 7.62: a leitura que falhava virava lista vazia — o quadro aparecia sem cartão nenhum, como se não houvesse oportunidade. Agora a lista que
     // já estava na tela fica, e a faixa diz o motivo.
     const falhou = [r1, r2, r3, r4, r5].find(r => r.error);
-    if (falhou) { setErroCarga(falhou.error!.message); if (!silent) setLoading(false); return; }
+    if (falhou) { setErroCarga(explicarErroDoBanco(falhou.error)); if (!silent) setLoading(false); return; }
     setErroCarga('');
     setEstagios(r1.data || []);
     setOps(r2.data || []);
@@ -640,7 +639,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // OPs já lançadas a partir de cada card (uma consulta só para a tela inteira)
     const { data: oplsDosCards, error: errOplsCards } = await supabase
       .from('oples').select('id,opl,status_geral,tipo_projeto,fluxo_entrega,itens_vendidos,envio_partes,crm_oportunidade_id,frete_responsavel,veiculo_id,data_chegada_pcp,data_prometida,prometida_dias,data_prevista_entrega,data_chegada_veiculo,veiculo_chegou_em,' + COLUNAS_MARCOS_OP).not('crm_oportunidade_id', 'is', null).order('opl');
-    if (errOplsCards) { setErroCardsComOp(errOplsCards.message); recarregarMarkup(); if (!silent) setLoading(false); return; }   // mantém o selo de OP que já estava nos cards
+    if (errOplsCards) { setErroCardsComOp(explicarErroDoBanco(errOplsCards)); recarregarMarkup(); if (!silent) setLoading(false); return; }   // mantém o selo de OP que já estava nos cards
     const opsDosCards = (oplsDosCards || []) as unknown as Opl[];   // o select tem as colunas de `COLUNAS_MARCOS_OP` somadas em texto: o tipo do banco não o lê
     const porCard: Record<string, string[]> = {};
     opsDosCards.forEach((o) => {
@@ -716,6 +715,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       // 03/11/2026: demanda avulsa que tem o Comercial como destino (Menções): só abre a aba Demandas; o painel dela lê o recado (não o apago aqui) ao montar e abre a demanda
       if (pend?.contexto === 'demanda_avulsa') { setAbaCrm('demandas'); return; }
       if (pend?.contexto === 'crm_liberacao') { window.__acnDeepLink = null; verLiberacoes(); return; }   // vindo do Início
+      // 6.1: da janela da OP devolvida ("Editar e reenviar"): abre "OPs em aberto" já com a janela de edição desta OP
+      if (pend?.contexto === 'crm_editar_op') { window.__acnDeepLink = null; setAbaCrm('opls'); void abrirEdicaoOpl({ id: pend.contextoId } as Opl); return; }
       if (!pend || pend.contexto !== 'crm') return;
       window.__acnDeepLink = null;
       supabase.from('crm_oportunidades').select('*').eq('id', pend.contextoId).maybeSingle()
@@ -819,7 +820,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
     // a nova ordem numa chamada só, que mexe apenas nos cartões cuja posição mudou (antes: uma gravação por cartão da coluna, e um aviso em tempo real para cada uma)
     const { error: falhaOrdem } = await supabase.rpc('crm_reordenar_cards', { p_ids: reordered.map(c => c.id) });
-    if (falhaOrdem) mostrarAviso(`Não foi possível gravar a nova ordem dos cards\n${falhaOrdem.message}`, 'erro');   // 7.62: o erro era ignorado
+    if (falhaOrdem) mostrarAviso(`Não foi possível gravar a nova ordem dos cards\n${explicarErroDoBanco(falhaOrdem)}`, 'erro');   // 7.62: o erro era ignorado
     await load(true);
   };
 
@@ -858,7 +859,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     }
     if (porta === 'faturado') {
       const { data: oplsVinc, error: errVinc } = await supabase.from('oples').select('opl,status_geral').eq('crm_oportunidade_id', op.id);
-      if (errVinc) { mostrarAviso(`Não foi possível conferir as OPs deste card\n${errVinc.message}`, 'erro'); return; }   // 7.62: lia como "nenhuma OP vinculada" e mostrava o aviso errado
+      if (errVinc) { mostrarAviso(`Não foi possível conferir as OPs deste card\n${explicarErroDoBanco(errVinc)}`, 'erro'); return; }   // 7.62: lia como "nenhuma OP vinculada" e mostrava o aviso errado
       const vivas = (oplsVinc || []).filter(o => o.status_geral !== 'Cancelado');   // Onda 3 (3.2): OP cancelada não segura nem conta
       const semOpl = !vivas.length;
       const pendentes = vivas.filter(o => o.status_geral !== 'Faturado');
@@ -908,7 +909,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         estagio_novo: getEst(estagioId)?.nome,
         usuario_nome: currentUser?.nome || 'Sistema',
       });
-      if (errH) mostrarAviso(`O card foi movido, mas o registro no histórico não foi gravado\n${errH.message}`, 'atencao');
+      if (errH) mostrarAviso(`O card foi movido, mas o registro no histórico não foi gravado\n${explicarErroDoBanco(errH)}`, 'atencao');
       if (voltouAoFunil(card.estagio_id, estagioId)) await devolverAoFunil(card);
       await load(true);   // 08/12/2026: sem o "Carregando CRM...", que desmontava o quadro e devolvia a tela e as colunas ao topo a cada card movido
       return true;
@@ -930,7 +931,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       // criado_em pode não existir ainda — rodar SQL: ALTER TABLE crm_historico ADD COLUMN IF NOT EXISTS criado_em timestamptz DEFAULT now()
       const { data: d2, error: e2 } = await supabase.from('crm_historico').select('*').eq('oportunidade_id', opId).eq('tipo', 'observacao');
       // 7.62: se a segunda leitura também falha, a janela dizia "Nenhuma atualização registrada ainda" — agora diz o motivo e mantém o que já estava
-      if (e2) { setErroAndamentoModal(e2.message); return; }
+      if (e2) { setErroAndamentoModal(explicarErroDoBanco(e2)); return; }
       setErroAndamentoModal('');
       setAndamentoHistorico(d2 || []);
     } else {
@@ -957,7 +958,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const opId = modalAndamento?.id || modalAbrir?.id;
     const { error } = await supabase.from('crm_historico')
       .update({ texto, editado_em: new Date().toISOString(), editado_por: currentUser?.nome || currentUser?.email || 'Usuário' }).eq('id', id);
-    if (error) { mostrarAviso(`Não foi possível salvar a edição\n${error.message}`, 'erro'); return; }
+    if (error) { mostrarAviso(`Não foi possível salvar a edição\n${explicarErroDoBanco(error)}`, 'erro'); return; }
     await salvarMencoes({
       texto, mencionanteId: String(currentUser?.id || ''), mencionanteNome: currentUser?.nome || 'Sistema',
       contexto: 'crm', contextoId: String(opId), contextoDescricao: `CRM: ${(modalAndamento || modalAbrir)?.titulo || '—'}`,
@@ -979,7 +980,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         usuario_nome: currentUser?.nome || currentUser?.email || 'Usuário',
         criado_em: new Date().toISOString(),
       });
-      if (error) { alert('Erro ao salvar: ' + error.message); }
+      if (error) { alert('Erro ao salvar: ' + explicarErroDoBanco(error)); }
       else {
         // Salva @menções do andamento
         await salvarMencoes({
@@ -1015,7 +1016,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         usuario_nome: currentUser?.nome || 'Sistema',
         criado_em: new Date().toISOString(),
       });
-      if (errNota) mostrarAviso(`O pedido foi criado, mas a anotação no histórico do card não foi gravada\n${errNota.message}`, 'atencao');   // 7.62: o erro era ignorado
+      if (errNota) mostrarAviso(`O pedido foi criado, mas a anotação no histórico do card não foi gravada\n${explicarErroDoBanco(errNota)}`, 'atencao');   // 7.62: o erro era ignorado
     }
     alert(`Pedido ${r.numero_pedido} criado! Acompanhe na aba Compras.`);
     setModalCompras(null);
@@ -1097,7 +1098,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     setSalvando(false);
     if (saveError) {
       console.error('[CRM] Erro ao salvar oportunidade:', saveError);
-      alert('Erro ao salvar: ' + (saveError.message || JSON.stringify(saveError)));
+      alert('Erro ao salvar: ' + (explicarErroDoBanco(saveError)));
       return;
     }
     if (idSalvo) await avisarParticipantesDoCard(idSalvo, modalOp, formOp, p.titulo);
@@ -1105,7 +1106,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     await load();
     if (portaDepois && idSalvo) {
       const { data: novo, error: erroNovo } = await supabase.from('crm_oportunidades').select('*').eq('id', idSalvo).maybeSingle();
-      if (erroNovo || !novo) { mostrarAviso(`O card foi criado, mas não deu para abrir a etapa escolhida\n${erroNovo?.message || 'card não encontrado'}. Arraste-o para lá.`, 'atencao'); return; }
+      if (erroNovo || !novo) { mostrarAviso(`O card foi criado, mas não deu para abrir a etapa escolhida\n${erroNovo ? explicarErroDoBanco(erroNovo) : 'card não encontrado'}. Arraste-o para lá.`, 'atencao'); return; }
       await passarPelasPortas(novo as unknown as CardCrm, portaDepois, (formOp.empresa_vencedora || undefined) as 'ACN'|'DETECH'|undefined);
     }
   });
@@ -1167,7 +1168,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       .select('registro_id, visualizado_em')
       .eq('usuario_id', currentUser.id).eq('tipo', 'crm')
       .order('visualizado_em', { ascending: false }).limit(20);
-    if (error) { setErroRecentes(error.message); setRecentesCrmLoading(false); return; }   // 7.62: lia como "nenhuma oportunidade visualizada"
+    if (error) { setErroRecentes(explicarErroDoBanco(error)); setRecentesCrmLoading(false); return; }   // 7.62: lia como "nenhuma oportunidade visualizada"
     setErroRecentes('');
     setRecentesCrm(data || []);
     setRecentesCrmLoading(false);
@@ -1206,7 +1207,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const { data: lidaEdicao, error } = await supabase.from('oples').select('*').eq('id', o.id).maybeSingle();
     const completa = lidaEdicao ? (await anexarValoresDaOp(lidaEdicao)).op : lidaEdicao;
     if (error || !completa) {
-      mostrarAviso(`Não foi possível abrir a edição\n${error?.message || 'A OP não foi encontrada — pode ter sido excluída. Atualize a tela.'}`, 'erro');
+      mostrarAviso(`Não foi possível abrir a edição\n${error ? explicarErroDoBanco(error) : 'A OP não foi encontrada — pode ter sido excluída. Atualize a tela.'}`, 'erro');
       return;
     }
     const soData = (v: unknown) => (v ? String(v).slice(0, 10) : '');
@@ -1231,7 +1232,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const { data: lida, error } = await supabase.from('oples')
       .select('id,opl,status_geral,tipo_projeto,itens_vendidos,veiculo_id,bom_itens').eq('id', id).maybeSingle();
     if (error || !lida) {
-      if (!soSeHouver) mostrarAviso(`Não foi possível abrir as perguntas\n${error?.message || 'A OP não foi encontrada: atualize a tela.'}`, 'erro');
+      if (!soSeHouver) mostrarAviso(`Não foi possível abrir as perguntas\n${error ? explicarErroDoBanco(error) : 'A OP não foi encontrada: atualize a tela.'}`, 'erro');
       return;
     }
     if (soSeHouver) {
@@ -1243,7 +1244,55 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     setOplPerguntas(lida as unknown as Opl);
   };
 
-  const salvarOplEdit = umaVez('salvar-opl-edit', async () => {
+  // 6.1 (25/12/2026): "Salvar e reenviar". Já confirmado no botão; o que ainda falta reabre a janela, com o que falta no alto (decisão do Matheus: salva e não reenvia).
+  const reenviarDepoisDeSalvar = async (o: Opl, noLote: boolean, naoAtualizadas: string[] = []) => {
+    setOplSalvando(true);
+    let faltouNesta = false;
+    let abriuFiscal = false;
+    try {
+      if (noLote) {
+        const outras = await lerOutrasUnidadesDoLote(o);
+        if (outras.erro) { mostrarAviso(`As mudanças foram salvas, mas não li as outras unidades do lote: ${outras.erro}. Nada foi reenviado.`, 'erro'); return; }
+        const todas = [o, ...(outras.lista as Opl[])].filter((x) => x.status_geral === 'Devolvida Comercial');
+        const devolvidas = todas.filter((x) => !naoAtualizadas.includes(String(x.opl)));   // a que a edição do lote não alcançou não volta com o dado antigo
+        const semEdicao = todas.filter((x) => naoAtualizadas.includes(String(x.opl))).map((x) => `${x.opl}: a edição do lote não a atualizou`);
+        const dev = await lerDevolucoes(devolvidas.map((x) => x.id));
+        if (!dev.porOp) { mostrarAviso(`As mudanças foram salvas, mas não li quem devolveu: ${dev.erro}. Nada foi reenviado.`, 'erro'); return; }
+        // motivos diferentes entre as unidades: mostra um por um antes de reenviar (a edição pode ter resolvido só o desta)
+        const perguntar = devolvidas.some((x) => motivoDaDevolucao(x) !== motivoDaDevolucao(o));
+        const r = await reenviarDevolvidasDoLoteDaOp({ ops: devolvidas, devolucoes: dev.porOp, usuario: currentUser, perguntar });
+        if (r.erro) { mostrarAviso(`As mudanças foram salvas, mas ${r.erro}`, 'erro'); return; }
+        if (r.parou) { mostrarAviso('As mudanças foram salvas. Nada foi reenviado.', 'atencao'); return; }
+        const ficam = [...semEdicao, ...r.deFora];
+        const linhas = [r.feitas ? `${r.feitas} OP(s) reenviada(s).` : 'Nenhuma OP foi reenviada.', ...(ficam.length ? ['Ficam devolvidas:', ...ficam] : []), ...r.falhas];
+        mostrarAviso(linhas.join('\n'), ficam.length || r.falhas.length || !r.feitas ? 'atencao' : 'ok');
+        if (r.aoFiscal.length) { abriuFiscal = true; setReenvioAoFiscal(true); setLiberandoAoFiscal(r.aoFiscal.map((x) => x.id)); }
+        faltouNesta = r.deFora.some((x) => x.startsWith(`${o.opl}:`));
+        return;
+      }
+      const dev = await lerDevolucoes([o.id]);
+      if (!dev.porOp) { mostrarAviso(`As mudanças foram salvas, mas não li quem devolveu: ${dev.erro}. A OP não foi reenviada.`, 'erro'); return; }
+      const r = await reenviarDevolvidaDaOp({ op: o, devolucao: dev.porOp[o.id], usuario: currentUser, perguntar: false });
+      if (r.tipo === 'fiscal') { setReenvioAoFiscal(true); setLiberandoAoFiscal([o.id]); }
+      else if (r.tipo === 'faltando') { mostrarAviso(`Salvo. A OP ${o.opl} continua devolvida: falta ${listaEmTexto(r.faltam)}.`, 'atencao'); faltouNesta = true; }
+      else if (r.tipo === 'erro') mostrarAviso(`Salvo, mas a OP não foi reenviada: ${r.frase}`, 'erro');
+      else if (r.tipo === 'mudou') mostrarAviso('Salvo. A OP já tinha mudado de situação e não foi reenviada.', 'atencao');
+      else if (r.tipo === 'feito') {
+        mostrarAviso(`OP ${o.opl} salva e reenviada para ${r.para}.`, 'ok');
+        if (r.avisos.length) mostrarAviso(`A OP foi reenviada, mas ${r.avisos.join(' e ')}.`, 'atencao');
+      }
+    } finally {
+      setOplSalvando(false);
+      setOplEditando(null);
+      await fetchOplsEmAberto();
+      if (faltouNesta && !abriuFiscal) {
+        await abrirEdicaoOpl(o);
+        if (noLote) setOplFormEdit((f) => ({ ...f, __escopo: 'lote' }));   // reabre no mesmo escopo em que a pessoa estava
+      }
+    }
+  };
+
+  const salvarOplEdit = umaVez('salvar-opl-edit', async (reenviar?: boolean) => {
     if (!oplEditando) return;
     // R17 (13/10/2026): o CEP de entrega que a pessoa mexeu precisa ser válido (a conferência da embalagem); o que já estava gravado e não mudou não trava a edição
     const recusaCep = await conferirCepAntesDeSalvar(oplFormEdit.destino_cep, 'CEP de entrega', oplEditando.destino_cep);
@@ -1408,7 +1457,10 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       valores = valoresDasUnidades(valorCheio, qtdNova);
       Object.assign(mudados, { quantidade: 1, ...valores[0] });
     }
-    if (!Object.keys(mudados).length) { setOplSalvando(false); setOplEditando(null); return; }
+    if (!Object.keys(mudados).length) {
+      if (reenviar) { await reenviarDepoisDeSalvar(oplEditando, oplFormEdit.__escopo === 'lote'); return; }
+      setOplSalvando(false); setOplEditando(null); return;
+    }
     // Onda 3 (D21/D22 do PLANO_COMERCIAL): depois do kit, o que refaz só muda por pedido; o gerente muda com motivo
     const gerente = podeEditarOplCompleta(currentUser);
     const trava = motivoDaTrava(oplEditando, mudados, gerente);
@@ -1435,22 +1487,26 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (motivoMudanca == null) { setOplSalvando(false); return; }
     // 0.7: a edição só vale se a OP ainda está na etapa que a janela mostrou (senão passaria por cima de quem mexeu depois)
     const { error } = await gravarOPSeNaEtapa(oplEditando, { ...mudados, data_atualizacao: new Date().toISOString() } as Database['public']['Tables']['oples']['Update']);
-    if (error) { setOplSalvando(false); alert('Erro ao salvar: ' + error.message); return; }
+    if (error) { setOplSalvando(false); alert('Erro ao salvar: ' + explicarErroDoBanco(error)); return; }
     logChange({ module: 'comercial', entityType: 'oples', entityId: oplEditando.id, changeType: 'UPDATE',
       oldRow: Object.fromEntries(Object.keys(mudados).map(k => [k, oplEditando[k]])), newRow: mudados, user: currentUser });
     if (desmembrar) {
       // a quantidade 1 vem do próprio desmembrar: não é mudança de venda para ninguém
       const recados = await depoisDaMudanca({ antes: oplEditando, mudados: Object.fromEntries(Object.entries(mudados).filter(([k]) => k !== 'quantidade')), usuario: currentUser, motivo: motivoMudanca });
       if (recados.length) mostrarAviso(recados.join(' '), 'atencao');
-      await criarUnidades(oplEditando, mudados, baseOpl, qtdNova, valores, valorCheio); return;
+      await criarUnidades(oplEditando, mudados, baseOpl, qtdNova, valores, valorCheio);
+      if (reenviar) mostrarAviso('A OP foi desmembrada. Reenvie as unidades pela lista, no botão "Reenviar as devolvidas".', 'atencao');
+      return;
     }
     let outrasUnidades: UnidadeMudada[] = [];
+    let naoAtualizadas: string[] = [];
     if (noLote) {
       if (!camposLote.length) {
         mostrarAviso('Salvo só nesta unidade: os campos alterados (chassi, placa, veículo, status ou NF) são de cada carro e não vão para o lote.', 'atencao');
       } else {
         const r = await aplicarNoLote({ op: oplEditando, mudados, usuario: currentUser, ehGerente: gerente, origem: 'Edição do Comercial (vale para o lote inteiro)', motivo: motivoMudanca, semAviso: true });
         outrasUnidades = r.unidades;
+        naoAtualizadas = [...r.puladas.map((p) => p.opl), ...r.falhas.map((f) => f.split(':')[0]), ...(r.erroLeitura ? irmasDoLote.map((x) => String(x.opl)) : [])];
         const totalOutras = r.erroLeitura ? 0 : (r.atualizadas.length + r.iguais + r.puladas.length + r.falhas.length);
         mostrarAviso(textoDoResultadoLote(r, totalOutras), loteComProblema(r) ? 'erro' : (r.puladas.length || r.avisos.length ? 'atencao' : 'ok'));
       }
@@ -1459,6 +1515,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const avisos = await depoisDaMudanca({ antes: oplEditando, mudados, outras: outrasUnidades, usuario: currentUser, motivo: motivoMudanca });
     setOplSalvando(false);
     if (avisos.length) mostrarAviso(avisos.join(' '), 'atencao');
+    if (reenviar) { await reenviarDepoisDeSalvar({ ...oplEditando, ...mudados } as Opl, noLote, naoAtualizadas); return; }
     setOplEditando(null);
     fetchOplsEmAberto();
   });
@@ -1612,7 +1669,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     let motivoTroca = '';
     if (trocas.length) {
       const { data: atuais, error: erroAtuais } = await supabase.from('oples').select('id,opl,status_geral,status_bom,envio_partes,veiculo_id,modelo,tipo_projeto,fluxo_entrega,itens_vendidos,data_chegada_pcp,cliente_nome').in('id', trocas.map(t => t.id));
-      if (erroAtuais) { setLoteSalvando(false); mostrarAviso(`Não foi possível conferir as unidades (${erroAtuais.message}). Nada foi salvo.`, 'erro'); return; }
+      if (erroAtuais) { setLoteSalvando(false); mostrarAviso(`Não foi possível conferir as unidades (${explicarErroDoBanco(erroAtuais)}). Nada foi salvo.`, 'erro'); return; }
       unidadesTrocadas = trocas.flatMap(t => { const antes = (atuais || []).find(a => String(a.id) === t.id); return antes ? [{ antes: antes as unknown as Opl, mudados: t.mudados }] : []; });
       const gerente = podeEditarOplCompleta(currentUser);
       const barradas = unidadesTrocadas.flatMap(u => { const m = motivoDaTrava(u.antes, u.mudados, gerente); return m ? [`${u.antes.opl}: ${m}`] : []; });
@@ -1641,7 +1698,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       }
       // 0.7: só grava se a OP ainda está na etapa que a janela mostrou
       const { error } = await gravarOPSeNaEtapa(o, upd);
-      if (error) { falhas.push(`${o.opl}: ${error.message}`); continue; }
+      if (error) { falhas.push(`${o.opl}: ${explicarErroDoBanco(error)}`); continue; }
       if (trocouVeiculo) {
         logChange({ module: 'comercial', entityType: 'oples', entityId: o.id, changeType: 'UPDATE',
           oldRow: { veiculo_id: o.veiculo_id, modelo: o.modelo }, newRow: { veiculo_id: upd.veiculo_id, modelo: upd.modelo ?? o.modelo }, user: currentUser });
@@ -1677,7 +1734,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       .order('data_entrada', { ascending: false });
     // 7.62: a leitura que falhava virava "Nenhuma OP em aberto" — e sumia com a lista que já estava na tela
     if (minha !== leituraDeOpls.current) return;
-    if (errLista) { setErroOpls(errLista.message); setOplsLoading(false); return; }
+    if (errLista) { setErroOpls(explicarErroDoBanco(errLista)); setOplsLoading(false); return; }
     lerOpsExcluidas().then(r => { setOplsExcluidas(r.lista); setErroExcluidas(r.erro || ''); });   // a leitura das excluídas falhar não esconde a lista de abertas
     const lista = (data || []) as unknown as Opl[];   // o select é longo demais para o tipo do banco o ler: vira `GenericStringError`
     // Onde está / desde quando (Etapa 6.2). O histórico tem mais de 1.000 linhas e o servidor
@@ -1699,16 +1756,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // Para as OPs devolvidas ao Comercial, busca no log quem devolveu e quando
     // (a coluna obs_devolucao guarda só o motivo). Uma consulta para todas.
     const devolvidas = lista.filter((o) => o.status_geral === 'Devolvida Comercial').map((o) => o.id);
-    let devolucoes: Record<string, DevolucaoDaOp> | null = {};   // nulo = o histórico não foi lido: mantém o que havia (sem ele, "reenviar" iria para o lugar errado)
-    if (devolvidas.length) {
-      const { data: logs, error: errLogs } = await supabase.from('logs_movimentacao_opl')
-        .select('opl_id,setor,usuario_nome,data_hora')
-        .in('opl_id', devolvidas).eq('status_novo', 'Devolvida Comercial')
-        .order('data_hora', { ascending: false });
-      const porOpl: Record<string, DevolucaoDaOp> = {};
-      (logs || []).forEach((l) => { if (!porOpl[l.opl_id]) porOpl[l.opl_id] = l; }); // a mais recente
-      devolucoes = errLogs ? null : porOpl;   // 7.62
-    }
+    const devolucoes = (await lerDevolucoes(devolvidas)).porOp;   // nulo = o histórico não foi lido: mantém o que havia (sem ele, "reenviar" iria para o lugar errado) (7.62)
     if (minha !== leituraDeOpls.current) return;
     if (devolucoes) setDevolucoesOpl(devolucoes);
     setErroOpls('');
@@ -1747,14 +1795,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       const { data, error } = await supabase.from('crm_historico')
         .select('*').eq('oportunidade_id', op.id).eq('tipo', 'observacao')
         .order('criado_em', { ascending: false });
-      if (error) { setErroAbrir(error.message); return; }
+      if (error) { setErroAbrir(explicarErroDoBanco(error)); return; }
       setErroAbrir('');
       setAbrirAndamentoHist(data || []);
     } else {
       const { data, error } = await supabase.from('licitacao_documentos')
         .select('*').eq('licitacao_id', op.id).eq('categoria', tab)
         .order('criado_em', { ascending: false });
-      if (error) { setErroAbrir(error.message); return; }
+      if (error) { setErroAbrir(explicarErroDoBanco(error)); return; }
       setErroAbrir('');
       setAbrirDocs(data || []);
     }
@@ -1773,7 +1821,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         criado_em: agora,
       }]).select('id').single();
       // 7.62: o erro era ignorado — as @menções e o histórico de alterações saíam como se o andamento existisse
-      if (error) { mostrarAviso(`Não foi possível registrar o andamento\n${error.message}`, 'erro'); return; }
+      if (error) { mostrarAviso(`Não foi possível registrar o andamento\n${explicarErroDoBanco(error)}`, 'erro'); return; }
       await salvarMencoes({
         texto: abrirNovoText,
         mencionanteId: String(currentUser?.id || ''),
@@ -1826,7 +1874,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         criado_em: agora,
       }]).select('id').single();
       // 7.62: o erro era ignorado — o histórico de alterações dizia que o documento existia e o campo era limpo, perdendo a legenda digitada
-      if (errDoc) { mostrarAviso(`Não foi possível registrar o documento\n${errDoc.message}`, 'erro'); return; }
+      if (errDoc) { mostrarAviso(`Não foi possível registrar o documento\n${explicarErroDoBanco(errDoc)}`, 'erro'); return; }
       logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: modalAbrir.id, changeType: 'UPDATE',
         oldRow: { [abrirTabDir]: null }, newRow: { [abrirTabDir]: nome || abrirUploadDesc.slice(0, 80) }, user: currentUser,
         formatters: { [abrirTabDir]: (v: string) => v ? `📎 ${v}` : '—' }, metadata: { ref_id: novoDoc?.id } });
@@ -1848,7 +1896,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     await umaVez('excluir-' + id, async () => {
       const { data: apagados, error } = await supabase.from(tabela as 'crm_historico' | 'licitacao_documentos').delete().eq('id', id).select('id');   // as duas tabelas que a tela apaga
       // 7.62: o erro era ignorado — a lista era relida e o registro continuava lá, sem dizer por quê
-      if (error || !apagados?.length) { mostrarAviso(`Não foi possível excluir\n${error?.message || 'o registro não foi excluído (sem permissão, ou já tinha saído)'}`, 'erro'); return; }
+      if (error || !apagados?.length) { mostrarAviso(`Não foi possível excluir\n${error ? explicarErroDoBanco(error) : 'o registro não foi excluído (sem permissão, ou já tinha saído)'}`, 'erro'); return; }
       await fetchAbrirTabContent(modalAbrir!, abrirTabDir);
     })();
   };
@@ -1861,7 +1909,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       .order('criado_em', { ascending: false }).limit(1)
       .maybeSingle();
     // 7.62: a leitura que falhava deixava o editor vazio — e salvar APAGAVA a nota que existia. Agora o editor avisa e o salvar fica travado.
-    if (error) { setErroNota(error.message); return; }
+    if (error) { setErroNota(explicarErroDoBanco(error)); return; }
     setErroNota('');
     const html = limparHtml(data?.conteudo || '');
     if (abrirNotaRef.current) { abrirNotaRef.current.innerHTML = html; hidratarImagens(abrirNotaRef.current); }   // B4b: a nota guarda só a marca da imagem; o endereço assinado entra agora, só para mostrar
@@ -1878,7 +1926,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       const cat = 'nota__' + abrirTabDir;
       const { data: antigas, error: errLer } = await supabase.from('licitacao_documentos').select('id')
         .eq('licitacao_id', modalAbrir.id).eq('categoria', cat).eq('nome', '__nota_livre__');
-      if (errLer) { mostrarAviso(`Não foi possível salvar a nota\n${errLer.message}`, 'erro'); return; }
+      if (errLer) { mostrarAviso(`Não foi possível salvar a nota\n${explicarErroDoBanco(errLer)}`, 'erro'); return; }
       const idsAntigos = (antigas || []).map((r) => r.id);
       const temTexto = !!(html && html.replace(/<br\s*\/?>/gi,'').trim());
       if (temTexto) {
@@ -1887,11 +1935,11 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           conteudo: html, criado_por: currentUser?.email, criado_por_nome: currentUser?.nome,
           criado_em: new Date().toISOString(),
         }]);
-        if (errNova) { mostrarAviso(`A nota NÃO foi salva — a que existia continua como estava\n${errNova.message}`, 'erro'); return; }
+        if (errNova) { mostrarAviso(`A nota NÃO foi salva — a que existia continua como estava\n${explicarErroDoBanco(errNova)}`, 'erro'); return; }
       }
       if (idsAntigos.length) {
         const { error: errDel } = await supabase.from('licitacao_documentos').delete().in('id', idsAntigos);
-        if (errDel) mostrarAviso(temTexto ? `A nota foi salva, mas a versão anterior não foi removida\n${errDel.message}` : `Não foi possível apagar a nota\n${errDel.message}`, temTexto ? 'atencao' : 'erro');
+        if (errDel) mostrarAviso(temTexto ? `A nota foi salva, mas a versão anterior não foi removida\n${explicarErroDoBanco(errDel)}` : `Não foi possível apagar a nota\n${explicarErroDoBanco(errDel)}`, temTexto ? 'atencao' : 'erro');
         if (errDel && !temTexto) return;
       }
       if (temTexto) {
@@ -1952,7 +2000,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       const { data: dupPv, error: errDupPv } = await supabase.from('crm_oportunidades').select('id')
         .eq('numero_pv', pv).neq('id', modalAbrir.id).maybeSingle();
       // 7.62: sem conseguir conferir se o PV já existe, não grava às cegas
-      if (errDupPv) { mostrarAviso(`Não foi possível conferir se o PV já existe\n${errDupPv.message}`, 'erro'); return; }
+      if (errDupPv) { mostrarAviso(`Não foi possível conferir se o PV já existe\n${explicarErroDoBanco(errDupPv)}`, 'erro'); return; }
       if (dupPv) {
         alert('Já existe outra oportunidade com esse número de PV.');
         return;
@@ -1964,7 +2012,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // estar desatualizado (outra pessoa pode ter atribuído o PV nesse meio-tempo).
     if (mexeuNoPv && !podeAlterarNumeroOplPv(currentUser)) {
       const { data: pvBanco, error: errPvBanco } = await supabase.from('crm_oportunidades').select('numero_pv').eq('id', modalAbrir.id).maybeSingle();
-      if (errPvBanco) { mostrarAviso(`Não foi possível conferir o PV gravado\n${errPvBanco.message}`, 'erro'); return; }
+      if (errPvBanco) { mostrarAviso(`Não foi possível conferir o PV gravado\n${explicarErroDoBanco(errPvBanco)}`, 'erro'); return; }
       const salvo = String(pvBanco?.numero_pv || '').trim();
       if (salvo && salvo !== (numeroPvFinal || '')) {
         alert(`O PV ${salvo} já foi atribuído a esta oportunidade.\n\nSó administradores e gerentes podem alterar o número do PV.`);
@@ -2033,7 +2081,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // sempre que estagio_id muda, então nenhum insert manual é necessário aqui.
     const { data: gravadas, error: errSalvar } = await supabase.from('crm_oportunidades').update({ ...p, atualizado_em: new Date().toISOString() }).eq('id', modalAbrir.id).select('id');
     // 7.62: o erro era ignorado — o histórico de alterações registrava a mudança sem o card ter gravado
-    if (errSalvar) { setSalvando(false); mostrarAviso(`Não foi possível salvar as alterações\n${errSalvar.message}`, 'erro'); return; }
+    if (errSalvar) { setSalvando(false); mostrarAviso(`Não foi possível salvar as alterações\n${explicarErroDoBanco(errSalvar)}`, 'erro'); return; }
     if (!gravadas?.length) { setSalvando(false); mostrarAviso('Não foi possível salvar as alterações\nO card não foi alterado: ele pode ter sido excluído ou você não pode mais alterá-lo.', 'erro'); return; }
     // Auditoria/colaboração (POC — ver AuditSystem.tsx): grava o diff campo a campo.
     logChange({
@@ -2067,16 +2115,16 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           concluido_por: currentUser?.nome,
           concluido_em: !atual ? new Date().toISOString() : null,
         }).eq('id', ex.id).select('id');
-        if (error || !gravado?.length) { mostrarAviso(`Não foi possível gravar o item do checklist\n${error?.message || 'o item não foi alterado'}`, 'erro'); return; }
+        if (error || !gravado?.length) { mostrarAviso(`Não foi possível gravar o item do checklist\n${error ? explicarErroDoBanco(error) : 'o item não foi alterado'}`, 'erro'); return; }
       } else {
         const { error } = await supabase.from('crm_checklist_progresso').insert({
           oportunidade_id: opId, item_id: itemId, concluido: true,
           concluido_por: currentUser?.nome, concluido_em: new Date().toISOString(),
         });
-        if (error) { mostrarAviso(`Não foi possível gravar o item do checklist\n${error.message}`, 'erro'); return; }
+        if (error) { mostrarAviso(`Não foi possível gravar o item do checklist\n${explicarErroDoBanco(error)}`, 'erro'); return; }
       }
       const { data, error: errLer } = await supabase.from('crm_checklist_progresso').select('*').eq('oportunidade_id', opId);
-      if (errLer) { mostrarAviso(`O item foi gravado, mas não deu para reler o checklist\n${errLer.message}`, 'atencao'); return; }
+      if (errLer) { mostrarAviso(`O item foi gravado, mas não deu para reler o checklist\n${explicarErroDoBanco(errLer)}`, 'atencao'); return; }
       setProgresso(prev => [...prev.filter(p => p.oportunidade_id !== opId), ...(data || [])]);
       if (modalGate?.op?.id === opId) {
         setModalGate((g) => g ? { ...g, prog: data || [] } : null);
@@ -2128,7 +2176,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         setSalvando(false);
         return;
     } catch (e) {
-      alert('Erro ao criar: ' + ((e as Error | undefined)?.message || 'Verifique o console.'));
+      alert('Erro ao criar: ' + (explicarErroDoBanco(e)));
     }
     setSalvando(false);
     await load();
@@ -2151,7 +2199,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // PV já atribuído: só Admin e gerentes trocam (mesma regra do painel do card)
     if (!podeAlterarNumeroOplPv(currentUser)) {
       const { data: pvBanco, error: errPvBanco } = await supabase.from('crm_oportunidades').select('numero_pv').eq('id', op.id).maybeSingle();
-      if (errPvBanco) { mostrarAviso(`Não foi possível conferir o PV gravado\n${errPvBanco.message}`, 'erro'); setSalvandoEnviado(false); return; }
+      if (errPvBanco) { mostrarAviso(`Não foi possível conferir o PV gravado\n${explicarErroDoBanco(errPvBanco)}`, 'erro'); setSalvandoEnviado(false); return; }
       const salvo = String(pvBanco?.numero_pv || '').trim();
       if (salvo && salvo !== pv) {
         alert(`O PV ${salvo} já foi atribuído a esta oportunidade.\n\nSó administradores e gerentes podem alterar o número do PV.`);
@@ -2161,7 +2209,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     }
 
     const { data: dup, error: errDup } = await supabase.from('crm_oportunidades').select('id,titulo').eq('numero_pv', pv).neq('id', op.id).maybeSingle();
-    if (errDup) { mostrarAviso(`Não foi possível conferir se o PV já existe\n${errDup.message}`, 'erro'); setSalvandoEnviado(false); return; }
+    if (errDup) { mostrarAviso(`Não foi possível conferir se o PV já existe\n${explicarErroDoBanco(errDup)}`, 'erro'); setSalvandoEnviado(false); return; }
     if (dup) {
       alert(`PV ${pv} já está em uso em "${dup.titulo}". Informe outro número.`);
       setSalvandoEnviado(false);
@@ -2207,8 +2255,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     setPvTexto(''); setTemperaturaSel(''); setEnviadoContatoData(''); setEnviadoContatoHora('');
     await load();
     const faltou: string[] = [];
-    if (errAgenda) faltou.push(`o compromisso na agenda não foi criado (${errAgenda.message})`);
-    if (errHist) faltou.push(`o registro no histórico não foi gravado (${errHist.message})`);
+    if (errAgenda) faltou.push(`o compromisso na agenda não foi criado (${explicarErroDoBanco(errAgenda)})`);
+    if (errHist) faltou.push(`o registro no histórico não foi gravado (${explicarErroDoBanco(errHist)})`);
     if (faltou.length) mostrarAviso(`A proposta foi enviada, mas ${faltou.join(' e ')}`, 'atencao');
   });
 
@@ -2236,10 +2284,10 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       if (falta) { mostrarAviso(falta, 'erro'); return; }
       pvNovo = pvParaGravar(pvVenda);
       const { data: agora, error: errAgora } = await supabase.from('crm_oportunidades').select('numero_pv').eq('id', op.id).maybeSingle();
-      if (errAgora) { mostrarAviso(`Não foi possível conferir o PV deste card\n${errAgora.message}`, 'erro'); return; }
+      if (errAgora) { mostrarAviso(`Não foi possível conferir o PV deste card\n${explicarErroDoBanco(errAgora)}`, 'erro'); return; }
       if (temPvValido(agora?.numero_pv) && agora!.numero_pv !== pvNovo) { mostrarAviso(`Este card já tem o PV ${agora!.numero_pv} (preenchido agora há pouco). Feche e mova o card de novo.`, 'erro'); load(true); return; }
       const { data: dup, error: errDup } = await supabase.from('crm_oportunidades').select('titulo').eq('numero_pv', pvNovo).neq('id', op.id).limit(1);
-      if (errDup) { mostrarAviso(`Não foi possível conferir se o PV já existe\n${errDup.message}`, 'erro'); return; }
+      if (errDup) { mostrarAviso(`Não foi possível conferir se o PV já existe\n${explicarErroDoBanco(errDup)}`, 'erro'); return; }
       if (dup?.length) { mostrarAviso(`PV ${pvNovo} já está em uso em "${dup[0].titulo}". Informe outro número.`, 'erro'); return; }
     }
     const moveu = await ganharCard(op, estagioDestId, emp, pvNovo);
@@ -2294,17 +2342,17 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       atualizado_em: agora,
     }]).select().single();
     setSalvando(false);
-    if (error) { alert('Erro: ' + error.message); return; }
+    if (error) { alert('Erro: ' + explicarErroDoBanco(error)); return; }
     if (novaLic) {
       const { error: errLig } = await supabase.from('crm_oportunidades').update({ licitacao_processo_id: novaLic.id }).eq('id', op.id);
-      if (errLig) mostrarAviso(`A licitação foi criada, mas não foi ligada a este card\n${errLig.message}`, 'atencao');   // 7.62: o erro era ignorado
+      if (errLig) mostrarAviso(`A licitação foi criada, mas não foi ligada a este card\n${explicarErroDoBanco(errLig)}`, 'atencao');   // 7.62: o erro era ignorado
       // 26/10/2026: o contato do cliente é obrigatório na licitação também; o card já o tem (nome e telefone ou e-mail), então vai junto para "Contatos do processo"
       const contatoDoCard = { nome: op.nome_contato, email: op.contato_email, telefones: op.contato ? [{ numero: op.contato, tipo: 'Celular' }] : [] };
       if (conferirContatoDeLicitacao(contatoDoCard).ok) {
         const { error: errContato } = await supabase.from('licitacao_contatos').insert([{
           licitacao_id: novaLic.id, nome: contatoDoCard.nome, tipo_contato: '', email: contatoDoCard.email || '', observacao: 'Contato do card do CRM', telefones: contatoDoCard.telefones, criado_em: agora,
         }]);
-        if (errContato) mostrarAviso(`A licitação foi criada, mas o contato do card não foi copiado para ela\n${errContato.message}\nCadastre em "Contatos do processo".`, 'atencao');
+        if (errContato) mostrarAviso(`A licitação foi criada, mas o contato do card não foi copiado para ela\n${explicarErroDoBanco(errContato)}\nCadastre em "Contatos do processo".`, 'atencao');
       }
     }
     setModalConverterLicit(null);
@@ -2316,7 +2364,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const ligarProcesso = umaVez('ligar-processo', async (licitacaoId: string | null) => {
     if (!modalVincularLicit) return;
     const { error } = await supabase.from('crm_oportunidades').update({ licitacao_processo_id: licitacaoId }).eq('id', modalVincularLicit.id);
-    if (error) { mostrarAviso(`Não foi possível ${licitacaoId ? 'vincular' : 'desvincular'} o processo\n${error.message}`, 'erro'); return; }
+    if (error) { mostrarAviso(`Não foi possível ${licitacaoId ? 'vincular' : 'desvincular'} o processo\n${explicarErroDoBanco(error)}`, 'erro'); return; }
     setModalVincularLicit(null);
     await load();
   });
@@ -2328,7 +2376,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       temperatura: tempEditSel, atualizado_em: new Date().toISOString(),
     }).eq('id', modalEditarTemp.id).select('id');
     // 7.62: o erro era ignorado — a janela fechava e o histórico dizia "Temperatura alterada" sem ter alterado
-    if (error) { setSalvandoTempEdit(false); mostrarAviso(`Não foi possível salvar a temperatura\n${error.message}`, 'erro'); return; }
+    if (error) { setSalvandoTempEdit(false); mostrarAviso(`Não foi possível salvar a temperatura\n${explicarErroDoBanco(error)}`, 'erro'); return; }
     // 12e102 (7.x): "ok, 0 linhas" (card removido ou sem permissão) fechava a janela e escrevia "Temperatura alterada" no histórico de um card que não mudou
     if (!gravadas?.length) { setSalvandoTempEdit(false); mostrarAviso('Não foi possível salvar a temperatura\nO card não foi alterado: ele pode ter sido removido ou você não pode mais alterá-lo.', 'erro'); return; }
     const { error: errHist } = await supabase.from('crm_historico').insert({
@@ -2339,7 +2387,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     setModalEditarTemp(null);
     setTempEditSel('');
     await load();
-    if (errHist) mostrarAviso(`A temperatura foi salva, mas o registro no histórico não foi gravado\n${errHist.message}`, 'atencao');
+    if (errHist) mostrarAviso(`A temperatura foi salva, mas o registro no histórico não foi gravado\n${explicarErroDoBanco(errHist)}`, 'atencao');
   });
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -2356,7 +2404,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // 7.62: o erro era ignorado — o card mostrava o tipo novo até a próxima leitura trazer o de antes de volta
     if (error) {
       setOps(prev => prev.map(o => o.id === op.id ? { ...o, tipo_negocio: op.tipo_negocio } : o));
-      mostrarAviso(`Não foi possível salvar o tipo de negócio\n${error.message}`, 'erro');
+      mostrarAviso(`Não foi possível salvar o tipo de negócio\n${explicarErroDoBanco(error)}`, 'erro');
       return;
     }
     if (novoTipo !== op.tipo_negocio) {
@@ -2377,14 +2425,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const { error } = await supabase.from('crm_oportunidades').update({ carros_previstos: novo, atualizado_em: new Date().toISOString() }).eq('id', op.id);
     if (error) {
       setOps(prev => prev.map(o => o.id === op.id ? { ...o, carros_previstos: op.carros_previstos ?? null } : o));
-      mostrarAviso(`Não foi possível salvar os carros previstos\n${error.message}`, 'erro');
+      mostrarAviso(`Não foi possível salvar os carros previstos\n${explicarErroDoBanco(error)}`, 'erro');
       return;
     }
     const { error: errHist } = await supabase.from('crm_historico').insert({
       oportunidade_id: op.id, tipo: 'observacao',
       conteudo: `Carros previstos para o empenho: ${novo === null ? '(sem previsão)' : novo}`, usuario_nome: currentUser?.nome,
     });
-    if (errHist) mostrarAviso(`Os carros previstos foram salvos, mas o registro no histórico não foi gravado\n${errHist.message}`, 'atencao');
+    if (errHist) mostrarAviso(`Os carros previstos foram salvos, mas o registro no histórico não foi gravado\n${explicarErroDoBanco(errHist)}`, 'atencao');
   };
 
   // ─────────────────────────────────────────────────────────────────────────
@@ -2408,7 +2456,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     lerCancelamentos();
     setModalMotivo(null);
     await load();
-    if (errHist) mostrarAviso(`A perda foi registrada, mas o histórico não foi gravado\n${errHist.message}`, 'atencao');
+    if (errHist) mostrarAviso(`A perda foi registrada, mas o histórico não foi gravado\n${explicarErroDoBanco(errHist)}`, 'atencao');
   });
 
   const confirmarDesistencia = umaVez('confirmar-desistencia', async () => {
@@ -2428,7 +2476,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     lerCancelamentos();
     setModalDesist(null);
     await load();
-    if (errHist) mostrarAviso(`A desistência foi registrada, mas o histórico não foi gravado\n${errHist.message}`, 'atencao');
+    if (errHist) mostrarAviso(`A desistência foi registrada, mas o histórico não foi gravado\n${explicarErroDoBanco(errHist)}`, 'atencao');
   });
 
   /** Onda 3: card que volta de Perdido ou Desistência leva junto o pedido de cancelamento que ele gerou. */
@@ -2482,7 +2530,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const { data: vendaGravada, error: errVenda } = modalVenda.venda?.id
       ? await supabase.from('crm_vendas').update(p).eq('id', modalVenda.venda.id).select('id')
       : await supabase.from('crm_vendas').insert(p).select('id');
-    if (errVenda || !vendaGravada?.length) { setSalvando(false); mostrarAviso(`Não foi possível salvar a venda\n${errVenda?.message || 'a venda não foi alterada: ela pode ter sido excluída'}`, 'erro'); return; }
+    if (errVenda || !vendaGravada?.length) { setSalvando(false); mostrarAviso(`Não foi possível salvar a venda\n${errVenda ? explicarErroDoBanco(errVenda) : 'a venda não foi alterada: ela pode ter sido excluída'}`, 'erro'); return; }
     // Salva @menções das observações da venda
     if (formVenda.observacoes?.trim()) {
       await salvarMencoes({
@@ -2523,7 +2571,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (!await confirmar(`Excluir "${op.titulo}"? Esta ação não pode ser desfeita.`)) return;
     const { data: excluidos, error } = await supabase.from('crm_oportunidades').delete().eq('id', op.id).select('id');
     // 7.62: o erro era ignorado — o card seguia no quadro sem dizer por quê
-    if (error || !excluidos?.length) { mostrarAviso(`Não foi possível excluir\n${error?.message || 'o card não foi excluído (sem permissão, ou já tinha saído)'}`, 'erro'); await load(); return; }
+    if (error || !excluidos?.length) { mostrarAviso(`Não foi possível excluir\n${error ? explicarErroDoBanco(error) : 'o card não foi excluído (sem permissão, ou já tinha saído)'}`, 'erro'); await load(); return; }
     await load();
   };
 
@@ -3001,7 +3049,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     if (atual && (atual.sub_status || 'andamento') === novoStatus) return;
     await umaVez('sub-status-' + opId, async () => {
       const { data, error } = await supabase.from('crm_oportunidades').update({ sub_status: novoStatus }).eq('id', opId).select('id');
-      if (error) { mostrarAviso(`Não foi possível trocar a sub-etapa\n${error.message}`, 'erro'); return; }   // 7.62: o erro era ignorado
+      if (error) { mostrarAviso(`Não foi possível trocar a sub-etapa\n${explicarErroDoBanco(error)}`, 'erro'); return; }   // 7.62: o erro era ignorado
       if (!data?.length) { mostrarAviso('Não foi possível trocar a sub-etapa\nO card não foi alterado: ele pode ter sido removido ou você não pode mais alterá-lo.', 'erro'); await load(); return; }
       await load();
     })();
@@ -3501,106 +3549,32 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         // volta para o PCP, que agora configura a OP.
         // Onda 2 do Almoxarifado (15/12/2026, D5): a OP de Rádio que nasceu direto no Telecom e foi devolvida por ele ao Comercial VOLTA ao Telecom ("Aguardando Almox"), sem passar pelo
         // PCP; se o Comercial, ao corrigir, escolheu um veículo do catálogo, ela já não é direta e segue ao PCP como qualquer outra.
-        const COLUNAS_DO_REENVIO = 'id,status_geral,fluxo_entrega,tipo_projeto,origem_venda,itens_vendidos,frete_responsavel,somar_frete,veiculo_id,destino_cep,destino_cidade,destino_uf,destino_logradouro,destino_numero,destino_bairro,destino_complemento,destino_destinatario,destino_telefone';
-        const destinoDaDevolucao = (o: Opl) => {
-          const dev = devolucoesOpl[o.id];
-          return { ...destinoDoReenvio(dev?.setor, nasceuDiretoNoTelecom(o)), registrado: !!dev };
-        };
+        // As regras e a gravação do reenvio moram em ReenvioDaDevolvida.ts (6.1): a janela "Editar a OP" e a janela da OP usam as mesmas.
+        const destinoDe = (o: Opl) => destinoDaDevolucao(o, devolucoesOpl[o.id]);
         const reenviarDevolvida = async (o: Opl) => {
-          const d = destinoDaDevolucao(o);
+          const r = await reenviarDevolvidaDaOp({ op: o, devolucao: devolucoesOpl[o.id], usuario: currentUser });
           // 0.5: ao Fiscal a OP volta pela mesma conferência do "Liberar Fiscal" (que corrige, libera e avisa o Fiscal por e-mail)
-          if (d.setor === 'Fiscal') { setReenvioAoFiscal(true); setLiberandoAoFiscal([o.id]); return; }
-          const motivo = String(o.obs_devolucao || '').trim() || '—';
-          // R1 (13/10/2026): para o PCP a OP só segue com os campos obrigatórios preenchidos. Lê a OP do banco agora (a lista não traz esses campos, e o Comercial pode ter
-          // acabado de completá-los em "Editar"). O Fiscal não passa por esta conferência: a OP dele já passou pelo PCP há tempos.
-          if (d.setor === 'PCP' || d.setor === 'Telecom') {
-            const { data: fresca, error: errFresca } = await supabase.from('oples')
-              .select(COLUNAS_DO_REENVIO).eq('id', o.id).maybeSingle();
-            if (errFresca || !fresca) { mostrarAviso(`Não deu para conferir os dados da OP ${o.opl} antes de reenviar\n${errFresca?.message || 'OP não encontrada'}`, 'erro'); return; }
-            const faltam = await camposQueFaltam(fresca);
-            if (faltam.length) {
-              mostrarAviso(`A OP ${o.opl} ainda não pode seguir para ${d.para}\nFaltam: ${listaEmTexto(faltam)}. Complete em "Editar" (os itens vendidos ficam no detalhe da OP) e reenvie.`, 'atencao');
-              return;
-            }
-          }
-          if (!await confirmar(`Reenviar a OP ${o.opl} para ${d.para}?\n\nMotivo apontado: ${motivo}\n\nConfirme só depois de corrigir o que foi apontado.${d.registrado ? '' : '\n\nNão há registro de quem devolveu esta OP; ela vai para o PCP.'}`)) return;
-          const agora = new Date().toISOString();
-          const novo: Database['public']['Tables']['oples']['Update'] = { status_geral: d.status };
-          if (d.setor === 'PCP') novo.data_chegada_pcp = agora;   // o relógio do PCP recomeça quando a OP volta para ele
-          // O .eq('status_geral', ...) vai junto: se outra pessoa já moveu a OP, não sobrescreve.
-          const { data: mudou, error } = await supabase.from('oples').update(novo)
-            .eq('id', o.id).eq('status_geral', 'Devolvida Comercial').select('id');
-          if (error) { alert('Erro ao reenviar: ' + error.message); return; }
-          if (!mudou?.length) { alert('Esta OP já mudou de status. A lista foi atualizada.'); fetchOplsEmAberto(); return; }
-          const { error: errLogReenvio } = await supabase.from('logs_movimentacao_opl').insert([{
-            opl_id: o.id, numero_opl: o.opl, setor: 'Comercial',
-            evento: `OP reenviada para ${d.para} após correção do Comercial.`,
-            status_anterior: 'Devolvida Comercial', status_novo: d.status,
-            usuario_nome: (currentUser?.nome || null) as string, data_hora: agora,
-          }]);
-          if (errLogReenvio) mostrarAviso(`A OP foi reenviada, mas o registro no histórico dela não foi gravado\n${errLogReenvio.message}`, 'atencao');   // 7.62: o erro era ignorado
-          logChange({ module: 'comercial', entityType: 'oples', entityId: o.id, changeType: 'UPDATE',
-            oldRow: { status_geral: o.status_geral }, newRow: novo, user: currentUser });
-          mostrarAviso(`OP ${o.opl} reenviada para ${d.para}.`, 'ok');
-          // 4.3 (D8): quando foi o PCP quem devolveu, ele é avisado da volta
-          if (d.setor === 'PCP' && devolucoesOpl[o.id]?.setor === 'PCP') {
-            const falhou = await avisarPcpDoReenvio({ op: o, motivo, usuario: currentUser });
-            if (falhou) mostrarAviso(`A OP foi reenviada, mas o PCP não foi avisado\n${falhou}`, 'atencao');
-          }
+          if (r.tipo === 'fiscal') { setReenvioAoFiscal(true); setLiberandoAoFiscal([o.id]); return; }
+          if (r.tipo === 'faltando') { mostrarAviso(`A OP ${o.opl} ainda não pode seguir para ${r.para}\nFaltam: ${listaEmTexto(r.faltam)}. Complete em "Editar" (os itens vendidos ficam no detalhe da OP) e reenvie.`, 'atencao'); return; }
+          if (r.tipo === 'desistiu') return;
+          if (r.tipo === 'erro') { mostrarAviso(r.frase, 'erro'); return; }
+          if (r.tipo === 'mudou') { mostrarAviso('Esta OP já mudou de situação. A lista foi atualizada.', 'atencao'); fetchOplsEmAberto(); return; }
+          mostrarAviso(`OP ${o.opl} reenviada para ${r.para}.`, 'ok');
+          if (r.avisos.length) mostrarAviso(`A OP foi reenviada, mas ${r.avisos.join(' e ')}.`, 'atencao');
           fetchOplsEmAberto();
         };
 
         // Onda 5 (5.2): reenviar as devolvidas de um lote de uma vez — uma confirmação, um aviso só ao PCP. As que o Fiscal devolveu seguem pela conferência do "Liberar Fiscal".
         const reenviarDevolvidasDoLote = umaVez('reenviar-lote', async (devolvidas: Opl[]) => {
-          const pausadas = devolvidas.filter(o => o.pausa_comercial_em);
-          const comDestino = devolvidas.filter(o => !o.pausa_comercial_em).map(o => ({ o, d: destinoDaDevolucao(o) }));
-          const aoFiscal = comDestino.filter(x => x.d.setor === 'Fiscal').map(x => x.o);
-          const outras = comDestino.filter(x => x.d.setor !== 'Fiscal');
-          const prontas: typeof outras = [];
-          const deFora: string[] = pausadas.map(o => `${o.opl}: pausada`);
-          if (outras.length) {
-            const { data: frescas, error } = await supabase.from('oples').select(COLUNAS_DO_REENVIO).in('id', outras.map(x => x.o.id));
-            if (error || !frescas) { mostrarAviso(`Não deu para conferir os dados das OPs antes de reenviar\n${error?.message || 'nada foi lido'}`, 'erro'); return; }
-            for (const x of outras) {
-              const fresca = frescas.find(r => r.id === x.o.id);
-              if (!fresca) { deFora.push(`${x.o.opl}: não encontrada`); continue; }
-              const faltam = await camposQueFaltam(fresca);
-              if (faltam.length) deFora.push(`${x.o.opl}: falta ${listaEmTexto(faltam)}`); else prontas.push(x);
-            }
-          }
-          const motivoDe = (o: Opl) => String(o.obs_devolucao || '').trim() || '—';
-          if (!prontas.length && !aoFiscal.length) { mostrarAviso(`Nenhuma OP foi reenviada\n${deFora.join('\n')}\nComplete em "Editar" e tente de novo.`, 'atencao'); return; }
-          if (prontas.length) {
-            const pergunta = `Reenviar ${prontas.length} OP(s) devolvida(s)?\n\n${prontas.map(x => `${x.o.opl} → ${x.d.para}${x.d.registrado ? '' : ' (sem registro de quem devolveu)'} (${motivoDe(x.o)})`).join('\n')}`
-              + (deFora.length ? `\n\nFicam de fora:\n${deFora.join('\n')}` : '')
-              + (aoFiscal.length ? `\n\nAs ${aoFiscal.length} devolvidas pelo Fiscal abrem a conferência do "Liberar Fiscal" em seguida.` : '')
-              + '\n\nConfirme só depois de corrigir o que foi apontado.';
-            if (!await confirmar(pergunta)) return;
-            const agora = new Date().toISOString();
-            const feitas: typeof prontas = [];
-            const falhas: string[] = [];
-            for (const x of prontas) {
-              const novo: Database['public']['Tables']['oples']['Update'] = { status_geral: x.d.status };
-              if (x.d.setor === 'PCP') novo.data_chegada_pcp = agora;
-              const { data: mudou, error } = await supabase.from('oples').update(novo).eq('id', x.o.id).eq('status_geral', 'Devolvida Comercial').select('id');
-              if (error) { falhas.push(`${x.o.opl}: ${explicarErroDoBanco(error)}`); continue; }
-              if (!mudou?.length) { falhas.push(`${x.o.opl}: já tinha mudado de situação`); continue; }
-              const { error: errLog } = await supabase.from('logs_movimentacao_opl').insert([{
-                opl_id: x.o.id, numero_opl: x.o.opl, setor: 'Comercial', evento: `OP reenviada para ${x.d.para} após correção do Comercial.`,
-                status_anterior: 'Devolvida Comercial', status_novo: x.d.status, usuario_nome: (currentUser?.nome || null) as string, data_hora: agora,
-              }]);
-              if (errLog) falhas.push(`${x.o.opl}: reenviada, mas o histórico não foi gravado (${errLog.message})`);
-              logChange({ module: 'comercial', entityType: 'oples', entityId: x.o.id, changeType: 'UPDATE', oldRow: { status_geral: x.o.status_geral }, newRow: novo, user: currentUser });
-              feitas.push(x);
-            }
-            if (feitas.length) mostrarAviso(`${feitas.length} OP(s) reenviada(s).`, 'ok');
-            const aoPcp = feitas.filter(x => x.d.setor === 'PCP' && devolucoesOpl[x.o.id]?.setor === 'PCP');
-            const falhouAviso = await avisarPcpDoReenvioDoLote({ lista: aoPcp.map(x => ({ op: x.o, motivo: motivoDe(x.o) })), usuario: currentUser });
-            if (falhouAviso) falhas.push(`O PCP não foi avisado: ${falhouAviso}`);
-            if (falhas.length) mostrarAviso(`Atenção no reenvio\n${falhas.join('\n')}`, 'atencao');
-          } else if (deFora.length) mostrarAviso(`Ficaram de fora do reenvio\n${deFora.join('\n')}`, 'atencao');
+          const r = await reenviarDevolvidasDoLoteDaOp({ ops: devolvidas, devolucoes: devolucoesOpl, usuario: currentUser });
+          if (r.erro) { mostrarAviso(r.erro, 'erro'); return; }
+          if (r.parou) return;
+          if (!r.feitas && !r.aoFiscal.length && !r.falhas.length) { mostrarAviso(`Nenhuma OP foi reenviada\n${r.deFora.join('\n')}\nComplete em "Editar" e tente de novo.`, 'atencao'); return; }
+          if (r.feitas) mostrarAviso(`${r.feitas} OP(s) reenviada(s).`, 'ok');
+          else if (r.deFora.length) mostrarAviso(`Ficaram de fora do reenvio\n${r.deFora.join('\n')}`, 'atencao');
+          if (r.falhas.length) mostrarAviso(`Atenção no reenvio\n${r.falhas.join('\n')}`, 'atencao');
           fetchOplsEmAberto();
-          if (aoFiscal.length) { setReenvioAoFiscal(true); setLiberandoAoFiscal(aoFiscal.map(o => o.id)); }
+          if (r.aoFiscal.length) { setReenvioAoFiscal(true); setLiberandoAoFiscal(r.aoFiscal.map(o => o.id)); }
         });
 
         // Libera para o Fiscal todas as selecionadas de uma vez — mesma
@@ -3654,14 +3628,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             const { error: errEntrega } = await gravarOPSeNaEtapa(o, {
               status_geral: 'Faturado', cliente_recebeu_nome: nomeRecebeuLote.trim(), data_entrega: agora,
             });
-            if (errEntrega) { falhasEntrega.push(`${o.opl}: ${errEntrega.message}`); continue; }
+            if (errEntrega) { falhasEntrega.push(`${o.opl}: ${explicarErroDoBanco(errEntrega)}`); continue; }
             const { error: errLogEntrega } = await supabase.from('logs_movimentacao_opl').insert([{
               opl_id: o.id, numero_opl: o.opl, setor: 'Comercial',
               evento: `Equipamento entregue. Recebeu: ${nomeRecebeuLote.trim()}`,
               status_anterior: o.status_geral, status_novo: 'Faturado',
               usuario_nome: (currentUser?.nome || null) as string, data_hora: agora,
             }]);
-            if (errLogEntrega) semHistoricoEntrega.push(`${o.opl}: ${errLogEntrega.message}`);
+            if (errLogEntrega) semHistoricoEntrega.push(`${o.opl}: ${explicarErroDoBanco(errLogEntrega)}`);
           }
           setAplicandoLoteOpls(false);
           setModalEntregaLote(null); setNomeRecebeuLote('');
@@ -3925,7 +3899,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                       </Botao>
                                     )}
                                     {devolvida && (() => {
-                                      const d = destinoDaDevolucao(o);
+                                      const d = destinoDe(o);
                                       return (
                                         <Botao pequeno icone={mdiUndoVariant} onClick={() => reenviarDevolvida(o)}
                                           title={`Corrija o que foi apontado e reenvie para ${d.para}`}>
@@ -4702,7 +4676,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                     .select('id,numero,nome_projeto,orgao,status')
                     .or(`numero.ilike.%${v}%,nome_projeto.ilike.%${v}%,orgao.ilike.%${v}%`)
                     .limit(20);
-                  if (error) { setErroVincular(error.message); setResultVincularLicit([]); return; }   // 7.62: lia como "Nenhum processo encontrado"
+                  if (error) { setErroVincular(explicarErroDoBanco(error)); setResultVincularLicit([]); return; }   // 7.62: lia como "Nenhum processo encontrado"
                   setErroVincular('');
                   setResultVincularLicit(data || []);
                 }}
@@ -5443,7 +5417,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         centrosCusto={centrosCusto}
         tiposProjeto={TIPOS_PROJETO_OPL}
         salvando={oplSalvando}
-        onSalvar={salvarOplEdit}
+        onSalvar={() => salvarOplEdit(false)}
+        onSalvarEReenviar={() => salvarOplEdit(true)}
         onCancelar={() => setOplEditando(null)}
         onAlterarNumero={podeAlterarNumeroOplPv(currentUser) ? async () => {
           const novo = await renomearOpl(oplEditando, currentUser);

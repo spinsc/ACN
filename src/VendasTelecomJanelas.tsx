@@ -1,4 +1,5 @@
 // Janelas da aba Vendas do Telecom (separadas da tela em 25/12/2026, etapa 6 do visual novo): contato e andamento, enviar proposta, cotação, pedido fechado e perda ou desistência.
+import { explicarErroDoBanco } from './ErroDoBanco';
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { bancoCrm as supabase } from './banco';
 import { logChange } from './AuditSystem';
@@ -39,7 +40,7 @@ export function useHistoricoDoContato(card: CardCrm | null, versao?: unknown) {
   const lerHistorico = useCallback(async () => {
     if (!card) return;
     const { data, error } = await supabase.from('crm_historico').select('*').eq('oportunidade_id', card.id).order('criado_em', { ascending: false }).limit(100);
-    if (error) { setErroHistorico(error.message); return; }
+    if (error) { setErroHistorico(explicarErroDoBanco(error)); return; }
     setErroHistorico(''); setHistorico(data || []);
   }, [card?.id]);
   useEffect(() => { lerHistorico(); }, [lerHistorico, versao]);
@@ -152,14 +153,14 @@ export function JanelaDoContato({ card, encerrado, currentUser, umaVez, estagioL
       const p = payloadDoCardNovo(form, estagioLeadId!, currentUser);
       const { data, error } = await supabase.from('crm_oportunidades').insert(p as any).select('id').single(); // any-ok: payload montado em tempo de execução
       setSalvando(false);
-      if (error || !data?.id) { mostrarAviso('Não foi possível gravar o contato: ' + (error?.message || 'sem resposta') + '. Nada foi lançado; tente de novo.', 'erro'); return; }
+      if (error || !data?.id) { mostrarAviso('Não foi possível gravar o contato: ' + (error ? explicarErroDoBanco(error) : 'sem resposta') + ' Nada foi lançado; tente de novo.', 'erro'); return; }
       logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: data.id, changeType: 'CREATE', newRow: p, user: currentUser });
       mostrarAviso('Contato lançado em Lead.', 'ok');
     } else {
       const campos = camposDoCard(form);
       const { data, error } = await supabase.from('crm_oportunidades').update({ ...campos, atualizado_em: agoraISO() } as any).eq('id', card.id).select('id'); // any-ok: campos montados em tempo de execução (só as colunas editadas)
       setSalvando(false);
-      if (error || !data?.length) { mostrarAviso('Não foi possível gravar o contato: ' + (error?.message || 'o registro não foi encontrado') + '.', 'erro'); return; }
+      if (error || !data?.length) { mostrarAviso('Não foi possível gravar o contato: ' + (error ? explicarErroDoBanco(error) : 'o registro não foi encontrado.'), 'erro'); return; }
       logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: card.id, changeType: 'UPDATE', oldRow: card, newRow: campos, user: currentUser });
     }
     await onGravado();
@@ -170,7 +171,7 @@ export function JanelaDoContato({ card, encerrado, currentUser, umaVez, estagioL
     const { error } = await supabase.from('crm_historico').insert({
       oportunidade_id: card.id, tipo: 'observacao', texto, usuario_nome: currentUser?.nome || currentUser?.email || 'Usuário', criado_em: agoraISO(),
     });
-    if (error) { mostrarAviso('Não foi possível gravar a anotação: ' + error.message + '. O texto continua na caixa.', 'erro'); return; }
+    if (error) { mostrarAviso('Não foi possível gravar a anotação: ' + explicarErroDoBanco(error) + ' O texto continua na caixa.', 'erro'); return; }
     await salvarMencoes({
       texto, mencionanteId: String(currentUser?.id || ''), mencionanteNome: currentUser?.nome || 'Sistema', contexto: 'crm', contextoId: String(card.id),
       contextoDescricao: `Vendas do Telecom: ${card.orgao || card.titulo || '—'}`, campo: 'andamento_crm', abaDestino: 'crm',
@@ -248,18 +249,18 @@ export function JanelaEnvioDaProposta({ card, currentUser, umaVez, estagioEnviad
     const parar = (m: string, tom: Tom = 'erro') => { setSalvando(false); mostrarAviso(m, tom); };
     if (!podeAlterarNumeroOplPv(currentUser)) {
       const { data: gravado, error } = await supabase.from('crm_oportunidades').select('numero_pv').eq('id', card.id).maybeSingle();
-      if (error) return parar('Não foi possível conferir o PV gravado: ' + error.message);
+      if (error) return parar('Não foi possível conferir o PV gravado: ' + explicarErroDoBanco(error));
       const salvo = String(gravado?.numero_pv || '').trim();
       if (salvo && salvo !== numero) return parar(`O PV ${salvo} já foi atribuído a este contato. Só administradores e gerentes podem alterar o número do PV.`, 'atencao');
     }
     const { data: dup, error: errDup } = await supabase.from('crm_oportunidades').select('id,titulo').eq('numero_pv', numero).neq('id', card.id).maybeSingle();
-    if (errDup) return parar('Não foi possível conferir se o PV já existe: ' + errDup.message);
+    if (errDup) return parar('Não foi possível conferir se o PV já existe: ' + explicarErroDoBanco(errDup));
     if (dup) return parar(`O PV ${numero} já está em uso em "${dup.titulo}". Informe outro número.`, 'atencao');
 
     const campos = { estagio_id: estagioEnviadoId, numero_pv: numero, temperatura: temp, prox_contato: dia, hora_prox_contato: hora || null, atualizado_em: agoraISO() };
     // só grava se o contato ainda está na etapa em que a tela o mostrou (outra pessoa pode tê-lo movido)
     const { data: ok, error: errCard } = await supabase.from('crm_oportunidades').update(campos).eq('id', card.id).eq('estagio_id', card.estagio_id!).select('id');
-    if (errCard || !ok?.length) return parar('Não foi possível enviar a proposta: ' + (errCard?.message || 'o contato mudou de etapa enquanto a janela estava aberta; atualize a tela') + '.');
+    if (errCard || !ok?.length) return parar('Não foi possível enviar a proposta: ' + (errCard ? explicarErroDoBanco(errCard) : 'o contato mudou de etapa enquanto a janela estava aberta; atualize a tela.'));
     logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: card.id, changeType: 'UPDATE', oldRow: card, newRow: campos, user: currentUser });
 
     const faltou: string[] = [];
@@ -268,12 +269,12 @@ export function JanelaEnvioDaProposta({ card, currentUser, umaVez, estagioEnviad
       titulo: `Contato — ${card.titulo}`, descricao: `PV ${numero} · Temperatura: ${temp}`,
       data_hora: new Date(`${dia}T${hora || '09:00'}:00`).toISOString(),
     }]);
-    if (errAgenda) faltou.push(`o compromisso na agenda não foi criado (${errAgenda.message})`);
+    if (errAgenda) faltou.push(`o compromisso na agenda não foi criado (${explicarErroDoBanco(errAgenda)})`);
     const { error: errHist } = await supabase.from('crm_historico').insert({
       oportunidade_id: card.id, tipo: 'status_change', estagio_novo: nomeEtapa,
       conteudo: `PV ${numero} atribuído · Temperatura: ${temp} · Próximo contato: ${dia}${hora ? ' ' + hora : ''}`, usuario_nome: currentUser?.nome,
     });
-    if (errHist) faltou.push(`o registro no histórico não foi gravado (${errHist.message})`);
+    if (errHist) faltou.push(`o registro no histórico não foi gravado (${explicarErroDoBanco(errHist)})`);
     setSalvando(false);
     if (faltou.length) mostrarAviso(`A proposta foi enviada, mas ${faltou.join(' e ')}.`, 'atencao');
     await onGravado();
@@ -323,13 +324,13 @@ export function JanelaPedidoFechado({ card, estagioGanho, currentUser, umaVez, o
     const campos = { estagio_id: estagioGanho.id, empresa_vencedora: empresa, atualizado_em: agoraISO() };
     // só grava se o contato ainda está na etapa em que a tela o mostrou
     const { data, error } = await supabase.from('crm_oportunidades').update(campos).eq('id', card.id).eq('estagio_id', card.estagio_id!).select('id');
-    if (error || !data?.length) { setSalvando(false); mostrarAviso('Não foi possível fechar o pedido: ' + (error?.message || 'o contato mudou de etapa enquanto a janela estava aberta; atualize a tela') + '.', 'erro'); return; }
+    if (error || !data?.length) { setSalvando(false); mostrarAviso('Não foi possível fechar o pedido: ' + (error ? explicarErroDoBanco(error) : 'o contato mudou de etapa enquanto a janela estava aberta; atualize a tela.'), 'erro'); return; }
     logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: card.id, changeType: 'UPDATE', oldRow: card, newRow: campos, user: currentUser });
     const { error: errHist } = await supabase.from('crm_historico').insert({
       oportunidade_id: card.id, tipo: 'status_change', estagio_novo: estagioGanho.nome, conteudo: `Pedido fechado · Empresa que fatura: ${empresa === 'DETECH' ? 'Detech' : 'ACN'}`, usuario_nome: currentUser?.nome,
     });
     setSalvando(false);
-    if (errHist) mostrarAviso(`O pedido foi fechado, mas o histórico não foi gravado (${errHist.message}).`, 'atencao');
+    if (errHist) mostrarAviso(`O pedido foi fechado, mas o histórico não foi gravado (${explicarErroDoBanco(errHist)}).`, 'atencao');
     await onGravado({ ...card, ...campos });
   });
   return (
@@ -363,13 +364,13 @@ export function JanelaDeEncerramento({ card, tipo, estagio, currentUser, umaVez,
     if (!await saida.pedir(card, texto)) { setSalvando(false); return; }
     const campos = { estagio_id: estagio.id, atualizado_em: agoraISO(), ...(perda ? { motivo_perda: texto } : { motivo_desistencia: texto }) };
     const { data, error } = await supabase.from('crm_oportunidades').update(campos).eq('id', card.id).eq('estagio_id', card.estagio_id!).select('id');
-    if (error || !data?.length) { setSalvando(false); mostrarAviso(`Não foi possível registrar ${perda ? 'a perda' : 'a desistência'}: ` + (error?.message || 'o contato mudou de etapa enquanto a janela estava aberta; atualize a tela') + '.', 'erro'); return; }
+    if (error || !data?.length) { setSalvando(false); mostrarAviso(`Não foi possível registrar ${perda ? 'a perda' : 'a desistência'}: ` + (error ? explicarErroDoBanco(error) : 'o contato mudou de etapa enquanto a janela estava aberta; atualize a tela.'), 'erro'); return; }
     logChange({ module: 'crm', entityType: 'crm_oportunidades', entityId: card.id, changeType: 'UPDATE', oldRow: card, newRow: campos, user: currentUser });
     const { error: errHist } = await supabase.from('crm_historico').insert({
       oportunidade_id: card.id, tipo: 'status_change', estagio_novo: estagio.nome, conteudo: perda ? texto : `Desistência: ${texto}`, usuario_nome: currentUser?.nome,
     });
     setSalvando(false);
-    if (errHist) mostrarAviso(`${perda ? 'A perda' : 'A desistência'} foi registrada, mas o histórico não foi gravado (${errHist.message}).`, 'atencao');
+    if (errHist) mostrarAviso(`${perda ? 'A perda' : 'A desistência'} foi registrada, mas o histórico não foi gravado (${explicarErroDoBanco(errHist)}).`, 'atencao');
     await onGravado();
   });
   return (

@@ -1,3 +1,4 @@
+import { explicarErroDoBanco } from './ErroDoBanco';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { BotaoBaixarArquivo } from './ArquivoPrivadoTela';
 import { bancoCadastros as supabase } from './banco';
@@ -195,7 +196,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
       }
     } finally { salvandoRef.current = false; setSalvando(false); }
     // 7.x (13/10/2026): gravação recusada não fecha a janela como se tivesse salvo (antes o erro era ignorado e o contato "sumia" na leitura seguinte)
-    if (erro) { mostrarAviso('Não foi possível salvar o contato: ' + erro.message + '.', 'erro'); return; }
+    if (erro) { mostrarAviso('Não foi possível salvar o contato: ' + explicarErroDoBanco(erro), 'erro'); return; }
     setModalContato(null);
     await load();
   };
@@ -209,7 +210,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
     const junto = nInt ? `O histórico de ${nInt} interaç${nInt !== 1 ? 'ões' : 'ão'} dele também será apagado.` : '';
     if (!await confirmar(`Excluir "${c.nome}"?` + (junto ? '\n\n' + junto : ''))) return;
     const { error } = await supabase.from('crm_contatos').delete().eq('id', c.id);
-    if (error) { mostrarAviso('Não foi possível excluir o contato: ' + error.message + '.', 'erro'); return; }   // 7.x: antes o erro era ignorado e o contato só "voltava" na leitura seguinte
+    if (error) { mostrarAviso('Não foi possível excluir o contato: ' + explicarErroDoBanco(error), 'erro'); return; }   // 7.x: antes o erro era ignorado e o contato só "voltava" na leitura seguinte
     if (contatoSel?.id === c.id) setContatoSel(null);
     await load();
   };
@@ -232,7 +233,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
       erro = r.error;
     } finally { salvandoRef.current = false; setSalvando(false); }
     // 7.x (13/10/2026): gravação recusada não fecha a janela nem apaga o que foi escrito (antes o erro era ignorado e a interação se perdia)
-    if (erro) { mostrarAviso('Não foi possível salvar a interação: ' + erro.message + '.', 'erro'); return; }
+    if (erro) { mostrarAviso('Não foi possível salvar a interação: ' + explicarErroDoBanco(erro), 'erro'); return; }
     setModalInteracao(null);
     setFormI(interacaoVazia());
     if (audioRef.current) audioRef.current.value = '';
@@ -267,7 +268,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
       setFormI((f: Livre) => ({ ...f, transcricao: data.transcricao, descricao: f.descricao || data.transcricao }));
     // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) {
-      alert('Erro na transcrição: ' + (e?.message || 'Verifique a Edge Function e a chave OpenAI.'));
+      alert('Erro na transcrição: ' + (e ? explicarErroDoBanco(e) : 'Verifique a Edge Function e a chave OpenAI.'));
     }
     setTranscrevendo(false);
   };

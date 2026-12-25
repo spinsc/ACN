@@ -466,3 +466,6 @@ html body .acn-vn table.acn-tabela tr[data-atual] > td:not(#acn) { background: v
   .acn-mov-filtros > label { flex: 1 1 100%; }
   .acn-mov-conta { margin-left: 0; }
 }
+
+/* 6.1 (PLANO_COMERCIAL): os botões da faixa da OP devolvida quebram de linha no celular */
+.acn-jop-devolvida-acoes { display: flex; flex-wrap: wrap; gap: 8px; }

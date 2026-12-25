@@ -11,6 +11,7 @@
 // outros processos. O primeiro também vai para vinculo_tipo/id/descricao, que é
 // onde as telas antigas procuram.
 // ─────────────────────────────────────────────────────────────────────────────
+import { BotaoPedirCadastro } from './PedirCadastroDoItem';
 import React, { useState, useEffect, useRef } from 'react';
 import { baseOplDe } from './BaseDoLote';
 import { confirmarRemocao } from './Feedback';
@@ -281,7 +282,8 @@ export function ItensDemandaEditor({ itens, onChange, titulo = 'Itens', categori
             {/* 03/12/2026 (pedido do usuário): na OP o item vendido precisa de código no cadastro; a linha só com o nome digitado é marcada em vermelho (alerta é vermelho) até alguém escolher o item da lista */}
             {exigirCodigo && String(it.nome || '').trim() && !it.item_id && !it.produto_id && (
               <div className="acn-dmi-sem-codigo" role="alert" data-teste="item-sem-codigo">
-                Sem código no cadastro: escolha o item na lista que aparece ao digitar (por nome ou código). Ao criar a OP, o nome digitado é procurado no cadastro; se não achar, a OP não é criada.
+                Sem código no cadastro: escolha o item na lista que aparece ao digitar (por nome ou código). Ao criar a OP, o nome digitado é procurado no cadastro; se não achar, a OP não é criada.{' '}
+                <BotaoPedirCadastro nome={String(it.nome)} />
               </div>
             )}
             {(it.produto_codigo || it.estrutura?.length! > 0) && (
