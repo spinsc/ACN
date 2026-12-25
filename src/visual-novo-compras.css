@@ -34,6 +34,9 @@ html body .acn-cpr button.acn-vn-kc-codigo:not(#acn) { min-height: 32px; margin:
 .acn-cpr-aprov .acn-cmp-aprov-item { padding: 8px 16px; }
 @media (pointer: coarse) { html body .acn-vn :is(.acn-b.acn-cmp-link, .acn-b.acn-cmp-vermais, .acn-cmp-link-web):not(#acn) { min-height: 40px; } }
 @media (max-width: 639.98px) {
+  .acn-cpr .acn-vn-barra-dir { min-width: 0; max-width: 100%; }
+  html body .acn-vn.acn-cpr .acn-chips.acn-vn-visao:not(#acn) { max-width: 100%; overflow-x: auto; }
+  html body .acn-vn.acn-cpr .acn-chips.acn-vn-visao > button:not(#acn) { flex: 0 0 auto; padding: 0 9px; white-space: nowrap; }
   .acn-cpr.acn-vn-rola:has(.acn-adp-celular) > .acn-vn-conteudo { padding: 0; }
   html body .acn-cpr .acn-pcp-topo select.acn-input:not(#acn) { flex: 1 1 40%; min-width: 0; width: 40%; max-width: none; }
   .acn-cpr .acn-pcp-topo .acn-vn-busca { flex: 1 1 100%; }

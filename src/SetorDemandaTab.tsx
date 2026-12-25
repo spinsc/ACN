@@ -1022,6 +1022,9 @@ function TelaDoSetor({ currentUser, setor, cor, layoutUnico = false, slotRequisi
       </div>
     );
   };
+  // o número ao lado de "Demandas e histórico" (Compras) é o de todas, e não o do filtro escolhido no quadro das demandas
+  const esperandoOCompras = useRef<number | null>(null);
+  if (layoutUnico && filtro === 'Todos' && filtroLido === 'Todos' && !loading) esperandoOCompras.current = erroLeitura && !demandas.length ? null : pendentes + andamento;
   const trocandoFiltro = loading && filtroLido !== filtro;   // a lista ainda é a do filtro de antes
   const vazia = `Nenhuma demanda ${filtro !== 'Todos' ? `com status "${filtro}"` : ''}${busca.trim() ? ' com essa busca' : ''}.`;
 
@@ -1108,7 +1111,7 @@ function TelaDoSetor({ currentUser, setor, cor, layoutUnico = false, slotRequisi
 
       {layoutUnico ? (
         /* a tela inteira é a do Compras (ComprasTab, TelaVn), que diz onde estes quadros aparecem: ver ComprasQuadros.tsx */
-        <DemandasDoCompras.Provider value={erroLeitura && !demandas.length ? null : pendentes + andamento}>
+        <DemandasDoCompras.Provider value={esperandoOCompras.current}>
           <QuadrosDoCompras.Provider value={<>
             {painelAnalise}
             {cardDemandas}

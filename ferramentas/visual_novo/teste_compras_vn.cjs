@@ -1,5 +1,5 @@
 // Testa o Compras no visual novo (etapa 10): Quadro, Lista, Tabela, Demandas e histórico, filtros e as janelas pequenas. Dados INVENTADOS e toda gravação bloqueada.
-//   SEM_BANCO=1 BASE=http://localhost:5230/ACN/ NODE_PATH=<…> node ferramentas/visual_novo/teste_compras_vn.cjs      SO=quadro|lista|tabela|janelas|gravar|falha|filtros|operador|abas|layout   FOTOS=<pasta fora do repositório>
+//   SEM_BANCO=1 BASE=http://localhost:5230/ACN/ NODE_PATH=<…> node ferramentas/visual_novo/teste_compras_vn.cjs      SO=quadro|lista|tabela|janelas|gravar|falha|corrida|releitura|filtros|operador|abas|layout   FOTOS=<pasta fora do repositório>
 const fs = require('fs'), path = require('path');
 if (!process.env.SEM_BANCO) { console.error('rode com SEM_BANCO=1: este teste é só de dados inventados'); process.exit(2); }
 const { abrir, espera, esperarSistema, lerAlertas, BASE, USUARIO_ADMIN } = require('../teste_enderecos/lib_enderecos.cjs');
@@ -152,10 +152,26 @@ async function abas() {
     await clicar(p, ABA, 'Requisições', 900); confere('volta às requisições', (await p.$$('.acn-cmp-card')).length === 21); await clicar(p, VISAO, 'Lista', 500); await p.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(p); await p.waitForSelector('.acn-vn-item', { timeout: 40000 }); confere('o F5 fica na mesma visão', /ver=lista/.test(await p.evaluate(() => location.hash)) || !!(await p.$('.acn-vn-ld'))); semErro(t);
   } finally { await t.browser.close(); }
 }
+async function corrida() {
+  // a leitura de todos sai lenta; a pessoa escolhe Pendente antes de ela voltar: a resposta atrasada não pode trocar a lista
+  let lenta = false; const t = await abrirEm('/compras?ver=lista', { simular: (u, r) => { const x = dados.simular(u, r); return lenta && /\/pcp_pedidos_compra\?select=\*/.test(u) && !/status_compra=eq/.test(u) ? new Promise(ok => setTimeout(() => ok(x), 2500)) : x; } }), { p } = t;
+  try {
+    lenta = true; await por(p, 'select[aria-label=Status]', 'Pendente'); await espera(900); await por(p, 'select[aria-label=Status]', ''); await espera(200); await por(p, 'select[aria-label=Status]', 'Pendente'); await espera(900); confere('corrida: a escolha nova aparece', (await textos(p, ITEM)).length === 2, await textos(p, ITEM));
+    await espera(2800); confere('corrida: a resposta atrasada não apaga a lista', (await textos(p, ITEM)).length === 2 && !/Carregando/.test(await texto(p, '.acn-cpr .acn-vn-itens')), await texto(p, '.acn-cpr .acn-vn-itens')); semErro(t);
+  } finally { await t.browser.close(); }
+}
+async function releitura() {
+  let falhar = false; const t = await abrirEm('/compras?ver=lista', { simular: (u, r) => falhar && /\/pcp_pedidos_compra\?select=\*/.test(u) && r.method() !== 'HEAD' ? { status: 500, body: { message: 'ZZ caiu' } } : /entidades_com_alteracao_nao_vista/.test(u) ? { body: [PEDIDOS[0].id] } : dados.simular(u, r) }), { p } = t;
+  try {
+    const linha = await p.evaluate(id => document.querySelector(`.acn-vn-item-abrir[data-id="${id}"]`).innerText, PEDIDOS[0].id); confere('a linha diz que mudou desde que a pessoa viu', /Alterada desde que você viu/.test(linha), linha);
+    await abrirItem(p, 0); falhar = true; await pelo(p, DET + '.acn-vn-acoes ', 'Departamento'); await por(p, J('Departamento') + 'select', dados.DEPARTAMENTOS[0].id); await clicar(p, J('Departamento') + 'button', 'Salvar', 1500);
+    const d = await texto(p, '.acn-vn-detalhe'); confere('releitura que falha: o detalhe diz a verdade e fica sem botões', /Não foi possível reler este pedido/.test(d) && !/mudou de situação/.test(d) && !(await p.$(DET + '.acn-vn-acoes')), d); semErro(t);
+  } finally { await t.browser.close(); }
+}
 const TAMANHOS = { computador: { largura: 1440, altura: 900 }, escuro: { largura: 1440, altura: 900, escuro: true }, notebook: { largura: 1180, altura: 720 }, deitado: { largura: 1024, altura: 768, toque: true }, tablet: { largura: 768, altura: 1024, toque: true, escuro: true }, celular: { largura: 390, altura: 780, toque: true }, pequeno: { largura: 340, altura: 660, toque: true, escuro: true } };
 const layout = Object.fromEntries(Object.entries(TAMANHOS).map(([nome, o]) => ['layout-' + nome, async () => {
   const t = await abrirEm('/compras', { ...o, usuario: APROVADOR }), { p } = t, estreito = o.largura < 900;
-  const mede = async (parte, raiz) => { await foto(p, `${nome}-${parte}`); const r = await medir(p, raiz); confere(`${nome}: ${parte} sem problema de leitura ou corte`, !r.length, r.slice(0, 8)); };
+  const mede = async (parte, raiz) => { await foto(p, `${nome}-${parte}`); const r = await medir(p, raiz), sobra = await p.$eval('.acn-main', e => e.scrollWidth - e.clientWidth); if (sobra > 1) r.push('a área rola para o lado: ' + sobra); confere(`${nome}: ${parte} sem problema de leitura ou corte`, !r.length, r.slice(0, 8)); };
   try {
     await mede('quadro', '.acn-cpr'); if (o.largura < 640) { confere(`${nome}: mover pelo seletor`, !!(await p.$('.acn-cmp-mover'))); await por(p, '.acn-cmp-mover', 'Em Andamento'); await espera(500); confere(`${nome}: o seletor abre a janela do passo`, /comprador/i.test(await texto(p, '.modal-overlay'))); await clicar(p, '.modal-overlay button', 'Cancelar'); }
     await clicar(p, '[data-teste=cmp-aprovacao] button', 'Ver e decidir'); await mede('aprovacao', '[data-teste=cmp-aprovacao]'); await clicar(p, '[data-teste=cmp-aprovacao] button', 'Recolher');
@@ -165,7 +181,7 @@ const layout = Object.fromEntries(Object.entries(TAMANHOS).map(([nome, o]) => ['
 }]));
 
 (async () => {
-  const partes = { quadro, lista, tabela, filtros, janelas, gravar, falha, operador, abas, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
+  const partes = { quadro, lista, tabela, filtros, janelas, gravar, falha, operador, abas, corrida, releitura, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
   const trabalhar = async () => { for (let x; (x = fila.shift());) try { await x[1](); } catch (e) { erros.push(`${x[0]} parou: ${String(e && e.stack || e).slice(0, 400)}`); } };
   await Promise.all(Array.from({ length: 5 }, trabalhar));
   for (const e of erros) console.log('FALHA ' + e);

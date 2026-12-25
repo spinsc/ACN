@@ -76,6 +76,8 @@ async function abrir({ largura = 1500, altura = 900, toque = false, usuario = US
     if (externo && metodo === 'POST' && /\/rest\/v1\/rpc\/almox_fila_marcas/.test(url)) return responder(simular(url, r) || { body: null });
     // Sobra de OP (5.11, 16/12/2026): só lê; sem simulação responde "nenhuma" (um [] genérico viraria faixa de erro na aba A conferir de todo teste). `estoque_sobra_decidir` NÃO está aqui: é gravação.
     if (externo && metodo === 'POST' && /\/rest\/v1\/rpc\/estoque_sobras_de_op/.test(url)) return responder(simular(url, r) || { body: { ok: true, ops: [] } });
+    // A marca de alteração não vista só lê; o teste que a inventa recebe a resposta dele, os outros seguem como antes (visual novo, etapa 10, 25/12/2026)
+    if (externo && metodo === 'POST' && /\/rest\/v1\/rpc\/entidades_com_alteracao_nao_vista/.test(url)) { const x = simular(url, r); if (x && typeof x.then !== 'function') return responder(x); }
     // Seis itens (25/12/2026): `financeiro_fornecedores_das_notas` e `fiscal_cte_fretes_ler` só LÊEM; `financeiro_centro_do_fornecedor_gravar` e `fiscal_cte_frete_gravar` NÃO estão aqui: são gravação.
     // Fase 5, parte 4 (26/11/2026): as datas do Calendário podem ser simuladas (a leitura é POST e nunca passava pela simulação)
     // L3a (30/11/2026): o mesmo vale para as duas leituras da ata ou do contrato (itens e empenhos de uma ata; o resumo de saldo da lista): são POST, só leem, e os testes as simulam

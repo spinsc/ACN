@@ -1190,7 +1190,10 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       .sort((a, b) => String(a._desde).localeCompare(String(b._desde))) as unknown as PedidoCompra[]);
   };
 
+  // só a leitura pedida por último vale: a resposta atrasada do status de antes trocava a lista de quem já tinha escolhido outro
+  const ultimaLeitura = useRef(0);
   const load = async (silent=false) => {
+    const estaLeitura = ++ultimaLeitura.current, superada = () => estaLeitura !== ultimaLeitura.current;
     carregarEsperando();
     // quantas coletas esperam o comprador (o número do botão "Coletas")
     supabase.from('pcp_pedidos_compra').select('id', { count: 'exact', head: true }).eq('status_compra', 'Comprado').eq('forma_recebimento', 'coleta').is('coletado_em', null)
@@ -1200,12 +1203,14 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     let q = supabase.from('pcp_pedidos_compra').select('*').order('data_criacao', {ascending:false});
     if (filtro) q = q.eq('status_compra', filtro);
     const { data, error } = await q;
+    if (superada()) return;
     // 7.57: a releitura de 30 s que falhava esvaziava a lista (parecia "nenhuma requisição"); agora a lista fica. Numa leitura
     // pedida (troca de filtro, recarregar) segue vazia, porque a lista antiga seria de outro filtro.
-    if (error) { setQueryError(error.message); if (!silent) { setLoading(false); setPedidos([]); setFiltroLido(filtro); } return; }
+    if (error) { setQueryError(error.message); setLoading(false); if (!silent) { setPedidos([]); setFiltroLido(filtro); } return; }
     // V3b (24/11/2026): valor da compra, valor de cada vencedora e preço de cada item moram em `pcp_pedidos_compra_valores`; leitura recusada avisa e a lista de antes fica
     const comValor = await anexarValoresDosPedidos(data || [], true);
-    if (comValor.erro) { setQueryError('Não foi possível ler os valores das compras: ' + comValor.erro); if (!silent) { setLoading(false); setPedidos([]); setFiltroLido(filtro); } return; }
+    if (superada()) return;
+    if (comValor.erro) { setQueryError('Não foi possível ler os valores das compras: ' + comValor.erro); setLoading(false); if (!silent) { setPedidos([]); setFiltroLido(filtro); } return; }
     setPedidos(comValor.pedidos); setFiltroLido(filtro);
     // As entregas dos comprados: a releitura silenciosa (30 s) refaz só os "Comprado" (os recebidos não mudam sozinhos). Leitura recusada mantém as de antes e AVISA:
     // sem elas o pedido de vários fornecedores cairia, calado, numa data só.
@@ -1244,7 +1249,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       });
       setInline(init);
     }
-    if (!silent) setLoading(false);
+    setLoading(false);
   };
 
   const setInlineField = (id: string, field: string, val: string) =>
@@ -2507,7 +2512,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
         <ColunaVn key={st} data-coluna={st} titulo={st} contagem={jaLeu ? st === RECEBIDO ? recebidosOrdenados.length : itens.length : '…'} alvo={colunaAlvo === st && !!arrastando}
           onDragOver={e => { if (!arrastando) return; e.preventDefault(); if (colunaAlvo !== st) setColunaAlvo(st); }}
           onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setColunaAlvo(c => c === st ? null : c); }}
-          onDrop={e => { e.preventDefault(); const p = pedidos.find((x) => x.id === arrastando); setArrastando(null); setColunaAlvo(null); if (p && !loading) moverPara(p, st); }}>
+          onDrop={e => { e.preventDefault(); const p = pedidos.find((x) => x.id === arrastando); setArrastando(null); setColunaAlvo(null); if (p && loading) { mostrarAviso('A lista está sendo relida. Solte o cartão de novo em um instante.', 'atencao'); return; } if (p) moverPara(p, st); }}>
           {/* no alto, e não no pé: embaixo o botão ficava atrás do chat */}
           {st === RECEBIDO && recebidosOrdenados.length > 0 && (
             <Botao pequeno icone={mdiClipboardTextOutline} className="acn-cmp-recebidos-btn" onClick={() => setModalRecebidos(recebidosOrdenados)}>
@@ -2582,11 +2587,12 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
         {visao === 'quadro' && quadro()}
         {visao === 'lista' && (
           <ListaDetalhe<PedidoCompra> itens={pedidosVista} chave={p => p.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de requisições"
-            grupos={gruposDaLista(filtro)} grupoDe={p => p.status_compra ?? ''} linha={p => <LinhaDoPedido p={p} ctx={ctx} />}
+            grupos={gruposDaLista(filtro)} grupoDe={p => p.status_compra ?? ''} linha={p => <LinhaDoPedido p={p} ctx={ctx} naoLida={pedidosNaoLidos.has(String(p.id))} />}
+            avisoFora={jaLeu && !queryError ? undefined : null}
             detalhe={daLista => {
               // vale sempre a última leitura; a busca pode esconder o pedido, mas com um status escolhido a leitura vem só dele, e o que se tem é cópia antiga: fica sem botões
               const agora = pedidos.find(x => x.id === daLista.id);
-              return <DetalheDoPedido p={agora ?? daLista} ctx={ctx} ativo={!!agora} naoLida={pedidosNaoLidos.has(String(daLista.id))} verTodas={() => setFiltro('')} />;
+              return <DetalheDoPedido p={agora ?? daLista} ctx={ctx} ativo={!!agora} relendo={!jaLeu} falhou={!!queryError} naoLida={pedidosNaoLidos.has(String(daLista.id))} verTodas={filtro ? () => setFiltro('') : undefined} />;
             }}
             aviso={pedidosVista.length ? undefined : <div className="acn-empty">{semPedidos}</div>}
             semEscolha={pedidosVista.length ? 'Escolha uma requisição para ver o que comprar e o próximo passo.' : ' '} />

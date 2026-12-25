@@ -61,7 +61,7 @@ export function CartaoDoPedido({ p, ctx, naoLida, children, ...arrastar }: { p: 
   const passo = ctx.passo(p), motivo = motivoDaParada(p);
   return (
     <CartaoDoQuadroVn {...arrastar} className={'acn-cmp-card' + (arrastar.className ? ' ' + arrastar.className : '')} data-pedido={p.numero_pedido || p.id} codigo={p.numero_pedido || '—'} tom={tomDoPedido(p, ctx.linhas, ctx.hoje)}
-      onAbrir={() => ctx.resumo(p)} canto={<Espera lendo={ctx.lendo}><MenuAcoes itens={ctx.menu(p)} rotulo="Etapa, edição e descarte" /></Espera>} selo={<SelosDoPedido p={p} ctx={ctx} />}
+      onAbrir={() => { if (!ctx.lendo) ctx.resumo(p); }} canto={<Espera lendo={ctx.lendo}><MenuAcoes itens={ctx.menu(p)} rotulo="Etapa, edição e descarte" /></Espera>} selo={<SelosDoPedido p={p} ctx={ctx} />}
       titulo={<DescricaoCompacta texto={nomeDoPedido(p)} />} sub={['Qtd ' + (p.quantidade || 1), p.fornecedor, p.opl && 'OP ' + p.opl, p.numero_oc].filter(Boolean).join(' · ')}>
       <div className="acn-adp-linhas">
         <VinculoLinkCompra p={p} compacto />
@@ -76,17 +76,18 @@ export function CartaoDoPedido({ p, ctx, naoLida, children, ...arrastar }: { p: 
   );
 }
 
-export function LinhaDoPedido({ p, ctx }: { p: PedidoCompra; ctx: ContextoDoCompras }) {
+export function LinhaDoPedido({ p, ctx, naoLida }: { p: PedidoCompra; ctx: ContextoDoCompras; naoLida: boolean }) {
   const s = seloDoPedido(p, ctx.linhas, ctx.hoje);
   return (
     <ItemVn codigo={p.numero_pedido || '—'} titulo={<span className="acn-set-item-desc">{nomeDoPedido(p) || 'Sem descrição'}</span>}
       selo={s ? <SeloVn tom={s.tom} title={s.titulo}>{s.texto}</SeloVn> : temMarcaDeCorrigido(p) ? <SeloVn tom="bom">Corrigido</SeloVn> : p.reprocessos > 0 ? <SeloVn tom="atencao">Reprocesso</SeloVn> : undefined}
-      sub={[p.opl && 'OP ' + p.opl, p.fornecedor, ctx.canVerValor && p.valor_compra ? ctx.valor(p.valor_compra) : `Qtd ${p.quantidade || 1}`, p.criado_por_nome && 'pedido por ' + p.criado_por_nome].filter(Boolean).join(' · ')} />
+      sub={[p.opl && 'OP ' + p.opl, p.fornecedor, ctx.canVerValor && p.valor_compra ? ctx.valor(p.valor_compra) : `Qtd ${p.quantidade || 1}`, p.criado_por_nome && 'pedido por ' + p.criado_por_nome].filter(Boolean).join(' · ')}
+      extra={naoLida && <span className="acn-pcp-avisos"><em>Alterada desde que você viu</em></span>} />
   );
 }
 
-/** `ativo` = o pedido ainda está na leitura de agora; a cópia antiga fica sem botões. */
-export function DetalheDoPedido({ p, ctx, ativo, naoLida, verTodas }: { p: PedidoCompra; ctx: ContextoDoCompras; ativo: boolean; naoLida: boolean; verTodas: () => void }) {
+/** `ativo` = o pedido ainda está na leitura de agora; a cópia antiga fica sem botões, e a faixa diz por quê (mudou de situação, ou a leitura falhou). */
+export function DetalheDoPedido({ p, ctx, ativo, relendo, falhou, naoLida, verTodas }: { p: PedidoCompra; ctx: ContextoDoCompras; ativo: boolean; relendo: boolean; falhou: boolean; naoLida: boolean; verTodas?: () => void }) {
   const status = p.status_compra ?? '', etapa = ETAPAS_COMPRA.indexOf(status), passo = ctx.passo(p), motivo = motivoDaParada(p), espera = esperaDaLogistica(p);
   const itens: ItemDoPedido[] = Array.isArray(p.itens) ? p.itens.filter((i: ItemDoPedido) => String(i?.nome || '').trim()) : [];
   const dep = ctx.departamentos.find(d => d.id === p.departamento_id), obs = observacoesSemPrioridade(p.observacoes_compra), prioridade = prioridadeDoPedido(p.observacoes_compra);
@@ -96,7 +97,7 @@ export function DetalheDoPedido({ p, ctx, ativo, naoLida, verTodas }: { p: Pedid
       <TituloVn selos={<><Selo familia={FAMILIA_COMPRA[status] || 'neutro'}>{status || '—'}</Selo>{naoLida && <SeloVn tom="info">Alterada desde que você viu</SeloVn>}</>}
         sub={[p.numero_oc, 'Qtd ' + (p.quantidade || 1), p.criado_por_nome && `pedido por ${p.criado_por_nome}`].filter(Boolean).join(' · ')}>{p.numero_pedido || '—'}</TituloVn>
       <div className="acn-selos acn-set-det-selos"><SelosDoPedido p={p} ctx={ctx} />{prioridade && prioridade !== 'OP parada' && <SeloVn>Prioridade {prioridade}</SeloVn>}<SeloDaEmpresa empresa={p.empresa} prefixo="Quem compra:" /></div>
-      {!ativo && <FaixaVn tom="info" titulo="Este pedido mudou de situação." acao={<Botao pequeno onClick={verTodas}>Ver todas</Botao>}>O que aparece aqui é a leitura de antes.</FaixaVn>}
+      {!ativo && !relendo && <FaixaVn tom={falhou ? 'ruim' : 'info'} titulo={falhou ? 'Não foi possível reler este pedido.' : 'Este pedido mudou de situação.'} acao={!falhou && verTodas && <Botao pequeno onClick={verTodas}>Ver todas</Botao>}>O que aparece aqui é a leitura de antes.</FaixaVn>}
       {motivo && <FaixaVn tom="atencao" titulo={status === DEVOLVIDA ? 'Devolvida ao solicitante para corrigir.' : 'Solicitação descartada.'}>{motivo}</FaixaVn>}
       {etapa >= 0 && <PassosVn etapas={ETAPAS_COMPRA} atual={etapa} />}
       {espera && <FaixaVn tom="info" icone={mdiPackageVariantClosed} titulo={espera}>O recebimento, com a nota e a conferência, é registrado na aba Logística.</FaixaVn>}
