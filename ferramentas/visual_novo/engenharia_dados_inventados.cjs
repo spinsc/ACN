@@ -1,6 +1,7 @@
 // Dados INVENTADOS da Engenharia (etapa 9 do visual novo): projetos, tarefas, demandas e OS veiculares. Nenhum nome, OP ou OS existe.
 const dia = d => { const x = new Date(); x.setDate(x.getDate() + d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`; };
 const instante = d => { const x = new Date(); x.setTime(x.getTime() + d * 86400000); return x.toISOString(); };
+const ler = u => { try { return decodeURIComponent(u); } catch { return u; } };   // a busca por parte do texto leva % solto
 const uuid = n => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const NOMES = ['Concepção', 'Criação', 'Desenvolvimento', 'Prototipagem', 'Validação', 'Produção', 'Acabamento', 'Entrega'];
 // quarta-feira da semana que vem: três prazos da mesma pessoa no mesmo dia (prazos atropelando)
@@ -35,8 +36,32 @@ const OSS = [
   os(1, { logs_acompanhamento_eng: [{ texto: 'Conferir o suporte antes de instalar.', usuario: 'Ana Projetista', hora: instante(-2) }] }),
   os(2, { modelo: '', chassi: null, status: 'Aguardando Aprovação Cliente', tipo_avaliacao: null }),
 ];
+const hora = (d, h, m = 0) => { const x = new Date(); x.setDate(x.getDate() + d); x.setHours(h, m, 0, 0); return x.toISOString(); };
+const extra = (n, extra) => ({ id: uuid(400 + n), setor: 'Engenharia', pessoa_nome: 'Ana Projetista', usuario_id: null, inicio: hora(1, 20), fim: hora(1, 22), motivo: 'Terminar o desenho de exemplo', tarefa_id: null, status: 'pendente', registro_direto: false, solicitado_por_nome: 'Ana Projetista', solicitado_por_email: 'ana@exemplo.invalid', aprovador_id: null, aprovador_nome: 'Gerente Exemplo', decidido_por_nome: null, decidido_em: null, resposta: null, criado_em: instante(-1), ...extra });
+const EXTRAS = [
+  extra(1), extra(2, { pessoa_nome: 'Bruno Desenhista', solicitado_por_nome: 'Bruno Desenhista', solicitado_por_email: 'bruno@exemplo.invalid', inicio: hora(2, 6), fim: hora(2, 7) }),
+  extra(3, { status: 'aprovada', inicio: hora(-3, 20), fim: hora(-3, 21), registro_direto: true, decidido_por_nome: 'Gerente Exemplo', decidido_em: instante(-3) }),
+  extra(4, { status: 'recusada', inicio: hora(-5, 20), fim: hora(-5, 21), decidido_por_nome: 'Gerente Exemplo', decidido_em: instante(-5), resposta: 'Fica para segunda.' }),
+];
+const HORAS = [
+  tarefa(11, { titulo: 'Desenho em andamento', status: 'em_andamento', data_inicio: hora(-2, 9), observacoes: 'Medida do teto: 1,20 m.', numero_opl: 'A901.2612', opl_id: uuid(701), pausas: [{ motivo: 'reunião', pausado_em: hora(-2, 10), retomado_em: hora(-2, 11) }], tempo_pausado_segundos: 3600, atualizado_em: instante(-2) }),
+  tarefa(12, { titulo: 'Desenho pausado e atrasado', status: 'pausada', prazo: dia(-3), data_inicio: hora(-3, 9), pausas: [{ motivo: 'Fim do horário', pausado_em: hora(-3, 19, 45), retomado_em: null, automatica: true }], participantes: [{ id: uuid(800), nome: 'Carla Participante', email: 'carla@exemplo.invalid' }] }),
+  tarefa(13, { titulo: 'Tarefa por iniciar', prazo: dia(4), responsavel_nome: 'Bruno Desenhista' }),
+  tarefa(14, { titulo: 'Tarefa concluída', status: 'concluida', data_inicio: hora(-4, 9), data_conclusao: hora(-4, 12), tempo_total_segundos: 10800, numero_opl: 'A901.2612', opl_id: uuid(701) }),
+];
+/** Só para Horas/Tarefas: outras tarefas, as horas extras e o cliente da OP. */
+const simularHoras = (u, r) => {
+  if (!/\/rest\/v1\//.test(u)) return null;
+  const url = ler(u), id = (/[?&]id=eq\.([0-9a-f-]+)/.exec(url) || [])[1];
+  if (/\/rest\/v1\/engenharia_horas_tarefas\?/.test(url)) return { body: id ? HORAS.filter(x => x.id === id) : HORAS };
+  if (/\/rest\/v1\/horas_extras\?/.test(url)) return { body: /status=in/.test(url) ? EXTRAS.filter(x => ['pendente', 'aprovada'].includes(x.status)) : EXTRAS };
+  if (/\/rest\/v1\/oples\?/.test(url)) return { body: [{ id: uuid(701), opl: 'A901.2612', cliente_nome: 'Prefeitura Exemplo' }] };
+  if (/\/rest\/v1\/engenharia_tarefas_anexos\?/.test(url)) return { body: [{ id: uuid(601), tarefa_id: HORAS[0].id, nome: 'desenho-de-exemplo.pdf', url: 'privado:engenharia-tarefas/x/desenho.pdf', tipo: 'application/pdf', tamanho: 20480, criado_por: 'ana@exemplo.invalid', criado_por_nome: 'Ana Projetista', criado_em: instante(-2) }] };
+  return simular(u, r);
+};
 const simular = (u, r) => {
-  const url = decodeURIComponent(u), id = (/[?&]id=eq\.([0-9a-f-]+)/.exec(url) || [])[1], lista = l => (id ? l.filter(x => x.id === id) : l);
+  if (!/\/rest\/v1\//.test(u)) return null;
+  const url = ler(u), id = (/[?&]id=eq\.([0-9a-f-]+)/.exec(url) || [])[1], lista = l => (id ? l.filter(x => x.id === id) : l);
   const um = /object\+json/.test(((r && r.headers && r.headers()) || {}).accept || '');
   const dar = l => ({ body: um ? (lista(l)[0] || null) : lista(l) });
   if (/\/rest\/v1\/engenharia_desenvolvimento\?/.test(url)) return dar(PROJETOS);
@@ -45,4 +70,4 @@ const simular = (u, r) => {
   if (/\/rest\/v1\/sac_ordens_servico\?/.test(url)) return dar(OSS);
   return null;
 };
-module.exports = { PROJETOS, TAREFAS, DEMANDAS, OSS, simular, dia, uuid, quarta };
+module.exports = { PROJETOS, TAREFAS, DEMANDAS, OSS, HORAS, EXTRAS, simular, simularHoras, dia, uuid, quarta };

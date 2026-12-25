@@ -24,8 +24,10 @@ import { contentTypeUpload } from './FormatosArquivo';
 import { confirmar } from './Feedback';
 import { ehGestorEngenharia } from './HorasExtras';
 import { Botao } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
 import Icone from './Icone';
-import { mdiPaperclip, mdiPlus, mdiFileDocumentOutline } from '@mdi/js';
+import './horastarefas.css';
+import { mdiPlus, mdiFileDocumentOutline } from '@mdi/js';
 import type { Livre } from './LivreTipos';
 
 const fmtDT = (v: string) =>
@@ -133,19 +135,10 @@ export function ModalAnexosTarefa({ tarefa, currentUser, onClose, onMudou }: Liv
   // 12e50 (09/10/2026): a janela passou para o molde das janelas do guia; a zona de soltar arquivo ganhou papel de botão e
   // teclado (Enter/Espaço), que antes só existiam para quem usa o mouse. O que a janela grava, pergunta e devolve não mudou.
   return (
-    <div className="modal-overlay acn-tan-ov"
-      onClick={e => { if (e.target === e.currentTarget && !subindo) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-tan-jan" role="dialog" aria-label="Anexos da tarefa">
-        <div className="acn-modal-cab">
-          <div className="acn-tan-cab-txt">
-            <span className="modal-title"><Icone path={mdiPaperclip} size={18} />Anexos — {tarefa.titulo}</span>
-            <div className="acn-ajuda">
-              Desenho, foto de referência, documento do que foi feito. Remover é de quem anexou
-              ou do gestor da Engenharia.
-            </div>
-          </div>
-        </div>
-
+    // enquanto um arquivo sobe a janela não fecha (sem o X, o clique fora também não)
+    <JanelaVn tamanho="media" className="acn-tan-jan" classeFundo="acn-tan-ov" nome="Anexos da tarefa" titulo="Anexos" sub={tarefa.titulo} onFechar={subindo ? undefined : onClose}
+      rodape={<Botao disabled={!!subindo} onClick={onClose}>Fechar</Botao>}>
+        <p className="acn-ajuda">Desenho, foto de referência, documento do que foi feito. Remover é de quem anexou ou do gestor da Engenharia.</p>
         <div className="acn-tan-topo">
           <div
             className={'acn-tan-zona' + (arrastando ? ' arrastando' : '') + (subindo ? ' ocupado' : '')}
@@ -167,7 +160,7 @@ export function ModalAnexosTarefa({ tarefa, currentUser, onClose, onMudou }: Liv
         </div>
 
         <GrupoDeArquivos zip="Arquivos da tarefa">
-        <div className="acn-modal-corpo acn-tan-lista">
+        <div className="acn-tan-lista">
           {carregando ? (
             <div className="acn-empty">Carregando...</div>
           ) : !anexos.length ? (
@@ -197,11 +190,6 @@ export function ModalAnexosTarefa({ tarefa, currentUser, onClose, onMudou }: Liv
           ))}
         </div>
         </GrupoDeArquivos>
-
-        <div className="acn-modal-rodape">
-          <Botao disabled={!!subindo} onClick={onClose}>Fechar</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

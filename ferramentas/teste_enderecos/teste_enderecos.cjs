@@ -373,7 +373,7 @@ const FASE5B = [
   // o segundo nível: a visão de dentro de uma aba da tela (`pai` = a aba de fora, `paiRotulo` = o rótulo dela na barra de abas)
   { id: 'rh', pai: 'ponto', paiRotulo: 'Relógio Ponto', menu: 'RH', opcoes: { escritaSimulada: comPonto(true) }, alvo: { tipo: 'chips', grupo: 'Parte do relógio ponto' }, rotulos: { hoje: 'Hoje', tratar: 'A tratar', mes: 'Mês', extras: 'Horas extras', horas: 'Horas lançadas', vinculos: 'Vínculos' } },
   { id: 'telecom', pai: 'vendas', paiRotulo: 'Vendas', menu: 'Telecom', alvo: { tipo: 'chips', grupo: 'Forma de ver' }, rotulos: { quadro: 'Quadro', lista: 'Lista', tabela: 'Tabela', perdas: 'Perdas' } },
-  { id: 'engenharia', pai: 'horas', paiRotulo: 'Horas/Tarefas', menu: 'Engenharia', alvo: { tipo: 'botoes' }, opcionais: ['gerencial'], rotulos: { tarefas: 'Tarefas', relatorio: 'Relatório por Período', extras: 'Horas extras', gerencial: 'Relatório gerencial' } },
+  { id: 'engenharia', pai: 'horas', paiRotulo: 'Horas/Tarefas', menu: 'Engenharia', alvo: { tipo: 'chips', grupo: 'Parte' }, opcionais: ['gerencial'], rotulos: { tarefas: 'Tarefas', relatorio: 'Relatório por Período', extras: 'Horas extras', gerencial: 'Relatório gerencial' } },
 ];
 const quadroDaVisao = (D) => D.pai ? ROTAS.ABAS_DAS_TELAS[D.id].filhas[D.pai] : ROTAS.ABAS_DAS_TELAS[D.id];
 /** Lê as visões do alvo: o rótulo de cada uma (sem o "(12)" nem o emoji), qual está marcada, o endereço e quantos passos o histórico tem. */
@@ -4318,7 +4318,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     const j = document.querySelector(jt);
     return {
       hash: location.hash, titulo: document.title, historico: history.length, marca: !!(history.state && history.state.acn === 1),
-      janelas: document.querySelectorAll(jt).length, tarefa: j ? (j.querySelector('.modal-title') || { innerText: null }).innerText : null, texto: j ? j.innerText : '',
+      janelas: document.querySelectorAll(jt).length, tarefa: j ? (j.querySelector('h1') || { innerText: null }).innerText : null, texto: j ? j.innerText : '',
       abaAtiva: aba ? aba.innerText.replace(/\s+\d+$/, '').trim() : '', origem: location.origin + location.pathname,
     };
   }, JTE);
@@ -4326,10 +4326,13 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
   const esperarSemTE = (page, ms = 15000) => page.waitForFunction((s) => !document.querySelector(s), { timeout: ms }, JTE);
   const fecharTE = (page) => page.evaluate((s) => { const b = [...document.querySelectorAll(s + ' .acn-modal-rodape button')].find(x => x.innerText.trim() === 'Fechar'); if (!b) throw new Error('não achei o botão Fechar da tarefa'); b.click(); }, JTE);
   const esperarDesfechoTE = (page, ms = 25000) => page.waitForFunction(() => !/^#\/engenharia\/tarefa\//i.test(location.hash), { timeout: ms }).catch(() => {});
-  const esperarListaTE = (page, titulo) => page.waitForFunction((t) => [...document.querySelectorAll('tbody tr')].some(tr => tr.innerText.includes(t)), { timeout: 40000 }, titulo);
+  // 25/12/2026 (visual novo): Horas/Tarefas abre em Lista, com a tarefa ao lado; as concluídas ficam num grupo recolhido
+  const esperarListaTE = (page, titulo) => page.waitForFunction((t) => [...document.querySelectorAll('.acn-ht .acn-vn-item-abrir')].some(b => b.innerText.includes(t)), { timeout: 40000 }, titulo);
   /** Abre a janela da tarefa pelo menu ⋯ da linha (o botão "Abrir em janela"). */
   const abrirTePeloMenu = async (page, titulo) => {
-    await page.evaluate((t) => { const tr = [...document.querySelectorAll('tbody tr')].find(x => x.innerText.includes(t)); tr.querySelector('button[aria-label="Mais ações da tarefa"]').click(); }, titulo);
+    await page.evaluate(() => document.querySelectorAll('.acn-ht .acn-vn-grupo[aria-expanded=false]').forEach(b => b.click())); await espera(300);
+    await page.evaluate((t) => { [...document.querySelectorAll('.acn-ht .acn-vn-item-abrir')].find(x => x.innerText.includes(t)).click(); }, titulo); await espera(300);
+    await page.evaluate(() => { document.querySelector('.acn-ht .acn-vn-detalhe button[aria-label="Mais ações da tarefa"]').click(); });
     await page.waitForSelector('[role="menuitem"]', { timeout: 10000 });
     await page.evaluate(() => { const b = [...document.querySelectorAll('[role="menuitem"]')].find(x => /Abrir em janela/.test(x.innerText)); if (!b) throw new Error('não achei o item "Abrir em janela" do menu'); b.click(); });
   };
@@ -4345,7 +4348,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     await esperarTE(page); await espera(900);
     let e = await estadoTE(page);
     confere('o clique escreve o endereço da tarefa aberta, um passo novo no histórico, e a janela é uma só', e.hash === '#/engenharia/tarefa/' + TE2.id && e.janelas === 1 && e.historico === antes.historico + 1 && e.marca === true, JSON.stringify({ h: e.hash, j: e.janelas, hist: e.historico, antes: antes.historico }));
-    confere('a janela mostra a tarefa (título, observação, pausa e a explicação de onde se muda a tarefa)', e.tarefa === TE2.titulo && /observação simulada/.test(e.texto) && /motivo simulado da pausa/.test(e.texto) && /use os botões da linha/.test(e.texto), JSON.stringify({ t: e.tarefa, x: e.texto.slice(0, 200) }));
+    confere('a janela mostra a tarefa (título, observação, pausa e a explicação de onde se muda a tarefa)', e.tarefa === TE2.titulo && /observação simulada/.test(e.texto) && /motivo simulado da pausa/.test(e.texto) && /use os botões dela na lista/.test(e.texto), JSON.stringify({ t: e.tarefa, x: e.texto.slice(0, 200) }));
     await page.goBack(); await esperarSemTE(page); await espera(900);
     e = await estadoTE(page);
     confere('o Voltar fecha a janela e volta a #/engenharia/horas', e.janelas === 0 && e.hash === ENDERECO_DAS_TAREFAS_ENG, JSON.stringify({ j: e.janelas, h: e.hash }));
