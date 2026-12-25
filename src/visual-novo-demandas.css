@@ -48,6 +48,7 @@ html body .acn-vn.acn-dem-ov .acn-dem-jan .acn-vn-parte > h3:not(#acn) { margin:
 .acn-dem-jan .acn-vn-cartao > .acn-vn-parte + .acn-vn-parte { margin-top: 14px; }
 .acn-dem-jan .acn-vn-parte > h3 > :last-child:not(:first-child), .acn-dem-form > h3 > :last-child:not(:first-child) { letter-spacing: 0; text-transform: none; font-size: 13px; font-weight: 400; text-align: right; }
 .acn-dem-jan :is(.acn-vn-cartao, .acn-vn-parte) p { margin: 0; }
+.acn-dem-jan .acn-vn-cartao > h3 > .acn-b { margin: -8px -11px -8px 0; }
 .acn-dem-jan small { font-size: 13px; color: var(--acn-vn-apagado); overflow-wrap: anywhere; }
 .acn-dem-jan .acn-vn-linha > :first-child { color: var(--acn-vn-apagado); }
 html body .acn-vn .acn-dem-jan > .acn-modal-rodape .acn-dem-cancelar:not(#acn) { margin-left: auto; }
@@ -58,8 +59,8 @@ html body .acn-vn .acn-dem-form > h4:not(#acn) { font-size: 15px; font-weight: 7
 .acn-dem-etapa > .acn-dem-form { gap: 10px; margin: 10px 0; padding: 12px; border-radius: 8px; background: var(--acn-vn-folha-2); }
 .acn-dem-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 12px; align-items: end; }
 .acn-dem-campo { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; }
-html body .acn-vn .acn-dem-campo > .acn-label:not(#acn) { margin: 0; font-size: 13px; font-weight: 700; color: var(--acn-vn-texto) !important; }
-html body .acn-vn :is(.acn-dem-campo, .acn-dem-form) :is(input:not([type=checkbox]):not([type=file]), select, textarea).acn-input:not(#acn), html body .acn-vn .acn-dem-cheio:not(#acn) { width: 100%; min-width: 0; box-sizing: border-box; }
+html body .acn-vn .acn-dem-form .acn-label:not(#acn) { margin: 0; font-size: 13px; font-weight: 700; color: var(--acn-vn-texto) !important; }
+html body .acn-vn .acn-dem-campo > .acn-input:not(#acn), html body .acn-vn .acn-dem-cheio:not(#acn) { width: 100%; min-width: 0; box-sizing: border-box; }
 .acn-dem-bts { display: flex; flex-wrap: wrap; gap: 10px; }
 .acn-dem-qtd { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .acn-dem-qtd > strong { min-width: 28px; font-size: 20px; text-align: center; color: var(--acn-vn-tinta); }
