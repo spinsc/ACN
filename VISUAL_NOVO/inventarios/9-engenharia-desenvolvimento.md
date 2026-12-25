@@ -148,3 +148,8 @@ Proteção do que foi digitado: cada parte da demanda grava sozinha. A que gravo
 | botão ou clique | Botao: Cancelar [onClick={onClose}] | DesenvolvimentoEspera.tsx:228 | disabled={salvando} | DesenvolvimentoEspera.tsx:185 |
 | botão ou clique | Botao: Gravando… `Esperar ${links.length \|\| ''} ${links.length === 1 ? 'item' : 'itens'}` [onClick={salvar}] | DesenvolvimentoEspera.tsx:229 | disabled={salvando \|\| !links.length} | DesenvolvimentoEspera.tsx:184 |
 
+
+## Diferenças apontadas pelas travas
+
+- `.delete(` de 146 para 149: são três retiradas de listas na memória do navegador, em `marcarBlocoGravado` (`JanelaFecharFora.ts`). Nenhuma é do banco.
+- `podeDescartarJanela(`, `podeSairDoDetalhe(` e `temAlteracao(`: perguntas a mais antes de perder o que foi digitado (o X da Nova demanda, o "Abrir em janela" e o Salvar da pergunta).
