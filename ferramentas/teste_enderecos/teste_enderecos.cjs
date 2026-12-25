@@ -356,6 +356,9 @@ const clicarNaAba = (page, rotulo, n = 0) => page.evaluate((r, n) => {
   const l = [...document.querySelectorAll('.acn-main [role="tablist"]')][n];
   const visao = l && l.closest('.acn-tcv-topo') && [...document.querySelectorAll('.acn-terc .acn-vn-visao[aria-label="Como mostrar"] button')].find(x => x.innerText.trim() === r);
   if (visao) { visao.click(); return; }
+  // vindo de outra aba, "Serviços" abre na visão usada por último: a que se quer passa a ser ela, e a troca continua sendo UM clique e UM passo
+  const daVisao = l && l.closest('.acn-tcv-topo') && { Quadro: 'quadro', Agenda: 'agenda', Lista: 'lista', Tabela: 'tabela' }[r];
+  if (daVisao) { localStorage.setItem('acn_terceiros_visao_nova', daVisao); l.querySelector('[role="tab"]').click(); return; }
   const b = l && [...l.querySelectorAll('[role="tab"]')].find(x => ((x.querySelector('span') || x).innerText || '').replace(/\s*\([^)]*\)\s*$/, '').trim() === r);   // o "(12)" no fim do rótulo (Marketing) muda com os dados: não conta
   if (!b) throw new Error('aba não achada: ' + r);
   b.click();
@@ -1714,7 +1717,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
       // o endereço e a aba marcada SEMPRE contam a mesma história (a regra central da Fase 4)
       const acorda = (e) => e.ativas.length === 1 && enderecoDaAba(idDoRotulo(e.ativas[0])) === e.hash;
       const ver = async () => estadoAbas(page, lista);
-      const aguardar = async (esperado) => { try { await page.waitForFunction((n, r) => { const l = [...document.querySelectorAll('.acn-main [role="tablist"]')][n]; const b = l && l.querySelector('[role="tab"][aria-selected="true"]'); return !!b && ((b.querySelector('span') || b).innerText || '').trim() === r; }, { timeout: 8000 }, lista, esperado); } catch (e) { /* a conferência seguinte reprova e mostra o estado */ } await espera(250); };
+      const aguardar = async (esperado) => { try { await page.waitForFunction((n, r) => { const l = [...document.querySelectorAll('.acn-main [role="tablist"]')][n]; const b = l && l.querySelector('[role="tab"][aria-selected="true"]'); if (l && l.closest('.acn-tcv-topo') && [...document.querySelectorAll('.acn-terc .acn-vn-visao[aria-label="Como mostrar"] button[aria-pressed="true"]')].some(x => x.innerText.trim() === r)) return true; return !!b && ((b.querySelector('span') || b).innerText || '').trim() === r; }, { timeout: 8000 }, lista, esperado); } catch (e) { /* a conferência seguinte reprova e mostra o estado */ } await espera(250); };
 
       await page.goto(BASE + `#/${nome}`, { waitUntil: 'domcontentloaded' });
       await esperarSistema(page); await esperarAbas(page, lista); await espera(900);

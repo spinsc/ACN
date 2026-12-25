@@ -9,7 +9,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mdiPlus, mdiRefresh, mdiFileDocumentCheckOutline } from '@mdi/js';
 import { Botao, Faixa, hojeISO } from './Interface';
-import { AbasVn, TelaVn, VisaoVn } from './VisualNovo';   // visual novo (etapa 11, 25/12/2026)
+import { AbasVn, BarraVn, TelaVn, VisaoVn } from './VisualNovo';   // visual novo (etapa 11, 25/12/2026)
 import { useCelular } from './Celular';
 import { mostrarAviso } from './Feedback';
 import { intervaloVisivel } from './IntervaloVisivel';
@@ -481,10 +481,12 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       )}
     </>
   );
-  const barra = lido && mostraServicos && (
-    <div className="acn-pcp-topo" data-aberta={aba === 'lista' && escolha ? '' : undefined}>
-      <BarraDeFiltros filtros={filtros} mudar={mudarFiltros} contagens={contagens} tipos={tipos.lista} prestadores={prestadores.lista} servicos={servicos.lista} verValor={verValor}
-        nota={nota} visao={<VisaoVn ativo={aba} onChange={mudarAba} itens={VISOES_DOS_SERVICOS} />} />
+  const visao = <VisaoVn ativo={aba} onChange={mudarAba} itens={VISOES_DOS_SERVICOS} />;
+  // enquanto lê já dá para trocar de visão; os filtros esperam, para as contagens não dizerem zero
+  const barra = mostraServicos && (
+    <div className="acn-pcp-topo" data-aberta={lido && aba === 'lista' && escolha ? '' : undefined}>
+      {!lido ? <BarraVn direita={visao}>{null}</BarraVn> : <BarraDeFiltros filtros={filtros} mudar={mudarFiltros} contagens={contagens} tipos={tipos.lista} prestadores={prestadores.lista} servicos={servicos.lista} verValor={verValor}
+        nota={nota} visao={visao} />}
     </div>
   );
   const temFaixas = !!servicos.erro || (mostraServicos && (!!tipos.erro || !!prestadores.erro || !!erroDaLeituraAuxiliar || !!veiculos.erro || (semTipos && !tipos.erro) || (lido && lista.length === 0)));
