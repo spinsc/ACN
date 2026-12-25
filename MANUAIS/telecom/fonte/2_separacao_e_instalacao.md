@@ -69,7 +69,7 @@ Quando uma venda tem várias unidades (OP /01, /02…), o **Kiting 100% em lote*
 
 ### OP pausada pelo Comercial
 
-O Comercial pode **pausar** uma OP com justificativa (falta resposta do cliente, por exemplo) enquanto a instalação não começou e, na OP de envio, enquanto o frete não foi cotado. Ela aparece com o selo vermelho **PAUSADA** e **não anda**: não se separa, não se embala, não se envia e não se inicia até o Comercial retomar. Quem está com a OP recebe o aviso nas **Menções**; ao retomar, os dias parados são somados ao prazo de entrega.
+O Comercial pode **pausar** uma OP com justificativa (falta resposta do cliente, por exemplo) enquanto a instalação não começou e, na OP de envio, enquanto o frete não foi cotado. Ela aparece com o selo vermelho **PAUSADA** e **não anda**: não se separa, não se embala, não se envia e não se inicia até o Comercial retomar. Quem está com a OP recebe o aviso nas **Menções**; ao retomar, os dias parados são somados ao prazo de entrega, e quem retoma diz se somam também à **data prometida ao cliente** (a que se combinou com o cliente; só muda com motivo).
 
 ## Instalação
 

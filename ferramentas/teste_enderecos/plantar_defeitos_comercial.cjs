@@ -1,6 +1,6 @@
-// Planta defeitos nas regras das Ondas 0 a 3 do PLANO_COMERCIAL.md (portas do funil, venda ganha, desmembrar, devolução do Fiscal, avisos, e-mail e gravações conferidas), um de cada vez,
+// Planta defeitos nas regras das Ondas 0 a 4 do PLANO_COMERCIAL.md (portas do funil, venda ganha, desmembrar, devolução do Fiscal, avisos, e-mail e gravações conferidas), um de cada vez,
 // roda o teste de regra (Vitest) e confere que cada um é pego. Os arquivos voltam ao normal no fim, aconteça o que acontecer.
-// Da raiz do projeto: node ferramentas/teste_enderecos/plantar_defeitos_comercial.cjs
+// Da raiz do projeto: node ferramentas/teste_enderecos/plantar_defeitos_comercial.cjs [parte do nome do arquivo, para rodar só ele]
 const fs = require('fs');
 const path = require('path');
 const { spawnSync } = require('child_process');
@@ -118,10 +118,29 @@ const casos = [
     ['os itens se regravam sem conferir', "if (!itensIguais(atual.itens_vendidos, antes)) return { erro: FRASE_ITENS_MUDARAM };", ""],
     ['leitura recusada grava assim mesmo', "if (erroLer) return { erro:", "if (false) return { erro:"],
   ]],
+  ['src/DataPrometida.ts', 'data_prometida', [
+    ['vence no próprio dia', "data < hoje ? 'vencida'", "data <= hoje ? 'vencida'"],
+    ['previsão igual avisa', "previsao && previsao > data ?", "previsao && previsao >= data ?"],
+    ['entregue continua em risco', "encerrada ? null : data < hoje", "false ? null : data < hoje"],
+    ['referência passada avisa', "referencia > hoje && previsao > referencia", "previsao > referencia"],
+    ['carro que chegou ainda usa a previsão', "op.veiculo_chegou_em ? null : diaDe(op.data_chegada_veiculo)", "diaDe(op.data_chegada_veiculo)"],
+    ['o vendedor não muda', " || ehEu(usuario, op, 'vendedor')", ""],
+    ['dias onde não há carro', "op.tipo_projeto !== TIPO_VENDA_ENVIO && !soEnvio(op.fluxo_entrega || '');", "true;"],
+    ['motivo de uma letra passa', "f.motivo.trim().length < 5", "f.motivo.trim().length < 1"],
+    ['grava a mesma data', "if (igual) return 'Essa já é a data prometida da OP.';", ""],
+    ['não manda o que a tela viu', "p_data_vista: (diaDe(op.data_prometida) as unknown) as string,", "p_data_vista: null as unknown as string,"],
+    ['dias pelo fuso errado', "{ timeZone: 'America/Sao_Paulo' }", "{ timeZone: 'UTC' }"],
+    ['pergunta sem dia parado', "temPrometida(o) && diasParados(o.pausa_comercial_em, hoje) > 0", "temPrometida(o)"],
+    ['card sem risco vira risco', "o.crm_oportunidade_id && emRisco(o, hoje)", "o.crm_oportunidade_id"],
+    ['fábrica pronta continua em risco', "!pronta && previsao && previsao > data", "previsao && previsao > data"],
+    ['a pergunta diz só o maior número', "? String(parados[0]) :", "? String(Math.max(...parados)) : String(Math.max(...parados)) ||"],
+    ['lote traz quem já chegou', "return (lista || []).filter(u => motivoQueNaoAciona(u) === null);", "return lista || [];"],
+  ]],
 ];
 
+const SO = process.argv[2] || '';
 let pegos = 0, semAlvo = 0, total = 0;
-for (const [arquivo, teste, lista] of casos) {
+for (const [arquivo, teste, lista] of casos.filter(c => c[0].includes(SO))) {
   const alvo = path.join(raiz, arquivo);
   const guardado = fs.readFileSync(alvo);
   const limpo = guardado.toString('utf8').replace(/\r\n/g, '\n');

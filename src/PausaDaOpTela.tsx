@@ -2,10 +2,11 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { mdiPauseCircleOutline, mdiPlayCircleOutline } from '@mdi/js';
 import Icone from './Icone';
-import { Botao, Faixa, Selo } from './Interface';
+import { Botao, Faixa, Selo, hojeISO } from './Interface';
 import { FaixaVn } from './VisualNovo';
 import { JanelaVn } from './VisualNovoJanela';
-import { confirmar, mostrarAviso } from './Feedback';
+import { confirmar, escolher, mostrarAviso } from './Feedback';
+import { perguntaDaRetomada } from './DataPrometida';
 import { temPoderDeGerente } from './utils/permissoes';
 import { descricaoDaPausa, erroDaJustificativa, estaPausada, motivoQueNaoPausa, type OpPausavel } from './PausaDaOpRegras';
 import { lerUnidadesDoLoteParaPausa, pausarOps, retomarOps } from './PausaDaOp';
@@ -58,7 +59,7 @@ function ModalPausar({ op, currentUser, onClose, onFeito }: { op: Livre; current
         <Botao variante="perigo" icone={mdiPauseCircleOutline} disabled={!pronto} onClick={pausar}>{salvando ? 'Pausando...' : alvos.length > 1 ? `Pausar ${alvos.length} OPs` : 'Pausar OP'}</Botao>
         <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
       </>}>
-      <p>Enquanto pausada, a OP não anda: nenhum setor muda a etapa, separa, inicia o serviço ou envia. Ao retomar, os dias parados são somados ao prazo de entrega.</p>
+      <p>Enquanto pausada, a OP não anda: nenhum setor muda a etapa, separa, inicia o serviço ou envia. Ao retomar, os dias parados são somados ao prazo de entrega, e você decide se somam também à data prometida ao cliente.</p>
       {!unidades.pronto && <div className="acn-ajuda">Conferindo a OP...</div>}
       {unidades.erro && <FaixaVn tom="ruim">Não foi possível conferir a OP ({unidades.erro}). Feche e tente de novo.</FaixaVn>}
       {porque && !loteInteiro && <FaixaVn tom="ruim">Esta OP não pode ser pausada: {porque}.</FaixaVn>}
@@ -105,7 +106,14 @@ export function FaixaOpPausada({ op, currentUser, onMudou }: { op: Livre; curren
       if (pausadas.length > 1 && await confirmar(`O lote tem ${pausadas.length} unidades pausadas. Retomar TODAS?\n\nEm "Cancelar" você decide sobre só esta unidade.`)) alvos = pausadas;
       else if (!await confirmar(`Retomar a OP ${op.opl}? Os dias parados serão somados ao prazo de entrega.`)) return;
       if (!alvos.length) { mostrarAviso('Esta OP já foi retomada por outra pessoa.', 'atencao'); onMudou(); return; }
-      const r = await retomarOps(alvos, currentUser);
+      let somar = false;
+      const pergunta = perguntaDaRetomada(alvos, hojeISO());
+      if (pergunta) {
+        const resposta = await escolher(pergunta, [{ id: 'somar', rotulo: 'Somar à data prometida' }, { id: 'manter', rotulo: 'Manter a data prometida', principal: true }]);
+        if (!resposta) return;
+        somar = resposta === 'somar';
+      }
+      const r = await retomarOps(alvos, currentUser, somar);
       if (r.erro) { mostrarAviso(`Não foi possível retomar: ${r.erro}`, 'erro'); return; }
       mostrarAviso(`${alvos.length === 1 ? 'OP ' + alvos[0].opl + ' retomada' : alvos.length + ' OPs retomadas'}.${r.semAviso ? ' ' + r.semAviso : ''}`, r.semAviso ? 'atencao' : 'ok');
       onMudou();

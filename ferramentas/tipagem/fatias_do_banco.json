@@ -293,6 +293,7 @@
       "op_retirada_cancelar",
       "op_retirada_combinar",
       "op_retirada_registrar",
+      "op_prometida_gravar",
       "op_retomar",
       "op_saidas_conjuntas_ler",
       "op_saida_conjunta_candidatas",

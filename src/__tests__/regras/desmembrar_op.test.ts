@@ -28,6 +28,12 @@ describe('desmembrar uma OP', () => {
   const original = { status_geral: 'Em Espera PCP', data_entrada: '2026-12-01', data_chegada_veiculo: '2027-01-10', data_chegada_pcp: '2026-12-02T12:00:00Z', obs_devolucao: null, obs_devolucao_pcp: null };
   const unidade = (o: typeof original | Record<string, unknown>, faltam: string[] = []) =>
     ajusteDaUnidade({ original: o as typeof original, valores: { valor_total: 50 }, faltam, motivoFaltam: 'faltam dados', agora: '2026-12-24T12:00:00Z' });
+  it('leva a data prometida ao cliente: em dias sem a data, e nada quando a original não tem', () => {
+    const base = { original: { status_geral: 'Em Espera PCP' }, valores: {}, faltam: [], motivoFaltam: '', agora: '2026-12-24T12:00:00Z' };
+    expect(ajusteDaUnidade({ ...base, original: { ...base.original, data_prometida: '2027-02-20' } })).toMatchObject({ data_prometida: '2027-02-20' });
+    expect(ajusteDaUnidade({ ...base, original: { ...base.original, data_prometida: '2027-02-20', prometida_dias: 30 } })).toMatchObject({ prometida_dias: 30, data_prometida: null });
+    expect('data_prometida' in ajusteDaUnidade(base)).toBe(false);
+  });
   it('a unidade nova fica na situação da original, sem chassi nem placa', () => {
     const u = unidade(original);
     expect(u).toMatchObject({ quantidade: 1, chassi: null, placa: null, valor_total: 50, status_geral: 'Em Espera PCP', data_chegada_pcp: '2026-12-24T12:00:00Z', data_entrada: '2026-12-01', data_chegada_veiculo: '2027-01-10' });

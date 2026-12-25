@@ -82,6 +82,8 @@ import { itensPreenchidos } from './DemandaItens';
 import { EquipeDaOpResumo } from './EquipeDaOp';
 import { lerValorDigitado } from './LerValor';
 import { ChegadaDoVeiculo } from './ChegadaDoVeiculoBotao';
+import { BlocoPrometida } from './DataPrometidaTela';
+import { ChegadaDoLote } from './ChegadaDoLoteTela';
 import { TelaSobDemanda } from './CarregarTela';
 import { diaEmBrasilia } from './ChegadaDoVeiculo';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -1131,6 +1133,9 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
           <CartaoVn titulo={soEnvio(opl.fluxo_entrega) ? 'Envio' : 'Veículo e entrega'} className="acn-jop-pilha">
             {/* 24/11/2026: o SAC (ou o PCP, a Adaptação e o Comercial) registra aqui que o carro entrou no pátio; ver ChegadaDoVeiculo.ts */}
             <ChegadaDoVeiculo opl={opl} usuario={usuario} aoRegistrar={() => { recarregarTudo(); recarregarAcomps(); }} />
+            <ChegadaDoLote opl={opl} usuario={usuario} aoRegistrar={() => { recarregarTudo(); recarregarAcomps(); }} />
+            {/* Comercial, Onda 4: a data prometida ao cliente, separada da previsão da fábrica */}
+            <BlocoPrometida opl={opl} usuario={usuario} aoMudar={() => { recarregarTudo(); }} />
             <TelaSobDemanda chave={opl.id}><QuadroRemessaDaOp key={opl.id} opl={opl} currentUser={usuario} /></TelaSobDemanda>
             {/* quem paga o frete só aparece em OP que sai daqui embalada */}
             {saiEmbalada && <div><SeloFrete o={opl} /></div>}

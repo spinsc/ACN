@@ -110,7 +110,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 **Estoque comparado:** no uso real, confirmar as duas suposições (fabricação em aberto ou pronta conta como "vai chegar"; sem mínimo só é vermelho se não cobrir as reservas). **Leituras de estoque acima de 1.000:** corrigidas (linha da seção 1). Observação sem mexer: a coluna "Reservado" do painel do estoque soma a reserva inteira, sem descontar o que a separação salva pela metade já tirou (o "Conferir mínimos" e o estoque comparado descontam).
 
-**Comercial: Onda 4 (data prometida ao cliente), pedida pelo Matheus em 25/12.** Começa pela entrevista (regra 9 do `CLAUDE.md`; decisão D4 já tomada, D6 aberta); nada é construído antes das respostas. Ondas 5 a 8 só com pedido.
+**Comercial, Onda 4 (data prometida ao cliente): SQL aplicado e tela publicada em 25/12** (ensaio 22 de 22; custo igual antes e depois). Falta o uso real e o Matheus confirmar os quatro pontos do "Onda 4, como ficou" no `PLANO_COMERCIAL.md`. Decisões D25 a D28 na seção 7. Ondas 5 a 8 só com pedido.
 
 **Antes de tudo, visual:** esperar o retorno do Matheus olhando o site. Se apontar uma tela, mexer nela (estilos em `src/design.css`; cores por setor em `src/DashboardTab.tsx`, `COR_DA_TELA`) e atualizar o manual do setor no mesmo commit.
 0000. **Emissor: funções no ar (24/12), rotina sem agendar.** Falta o Matheus: conta no emissor, certificado no painel dele, segredos no Supabase (URLs terminando em `/v2`), ligar recebimento e ciência; depois agendar (`cron.schedule` comentado nos `_rotina.sql`). CT-e e NFS-e recebidas construídas e aplicadas no banco (seção 2).
@@ -125,6 +125,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 4. Alertas de banco / deploy
 
+- **Comercial, Onda 4 (25/12): `oples` ganhou `data_prometida` e `prometida_dias`, que o código publicado lê.** Desfazer: voltar o código primeiro e só então rodar `comercial_data_prometida_reverter.sql` (as colunas ficam).
 - **25/12, P5: `financeiro_titulos_nfse` APLICADA** (tabela `financeiro_notas_servico`, funções `financeiro_nfse_*` e remendos em quatro funções das contas a pagar; nenhum dado mexido). Foi aplicada por `supabase db query --remote -f` pelo Matheus (a janela do `apply_migration` venceu três vezes), então **não aparece na lista de migrações do Supabase**. Desfazer: `supabase/sql/financeiro_titulos_nfse_reverter.sql` (recusa se já houver título ou decisão).
 - **Banco (24/12, 19h25): onda 4e APLICADA** (`etapa17_onda4e_avisos_e_plataformas`): `plataformas_licitacao` só o Admin grava; `avisos_sistema` segue no banco a regra da tela (`podePublicarAviso`, `podeMexerNoAviso`: mudou um lado, mudar o outro). Conferida com 130 conferências, 0 falha. Desfazer: `supabase/sql/etapa17_onda4e_avisos_e_plataformas_reverter.sql`.
 - **Banco (25/12, Comercial Onda 3): migração `comercial_cancelamento` APLICADA antes do push** (três colunas nulas em `oples`, nove funções e o gatilho `oples_cancel_pendente_nao_fatura`; nenhuma OP mexida; corpos conferidos com o repositório). Desfazer: voltar o código e **só então** `supabase/sql/comercial_cancelamento_reverter.sql`.

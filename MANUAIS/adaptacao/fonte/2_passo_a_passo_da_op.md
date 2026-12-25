@@ -69,7 +69,7 @@ Desde 16/12/2026 não há mais Controle de Qualidade: ao concluir, a OP segue di
 - A OP leva o selo vermelho **PAUSADA** na fila e, aberta, uma faixa vermelha com o dia, quem pausou e a **justificativa**.
 - Enquanto pausada, **não dá para iniciar** nem mudar a etapa: o sistema avisa e não grava.
 - Quem está com a OP recebe o aviso nas **Menções**, na pausa e na retomada.
-- Só o Comercial, os gerentes e o Admin retomam (botão **Retomar OP** na faixa). Ao retomar, os dias parados são **somados ao prazo de entrega**.
+- Só o Comercial, os gerentes e o Admin retomam (botão **Retomar OP** na faixa). Ao retomar, os dias parados são **somados ao prazo de entrega** e a tela pergunta se somam também à **data prometida ao cliente**.
 
 ## Mudar quem trabalha na OP
 
