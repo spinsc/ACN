@@ -167,4 +167,4 @@ Feito sobre `origin/main` da1566e7. Linhas da versão no ar.
 
 ## Diferenças que a trava aponta
 
-@@
+Nenhuma: consultas, gravações e permissões iguais às da versão no ar.

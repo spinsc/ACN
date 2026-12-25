@@ -194,9 +194,10 @@ html body .acn-vn .acn-input { min-height: 38px; border-width: 1px; border-color
 html body .acn-vn .acn-input:focus { border-color: var(--acn-vn-link); }
 html body .acn-vn .acn-label { font-size: 12px; letter-spacing: 0; text-transform: none; }
 html body .acn-vn table:is(.acn-tabela, .acn-vn-tabela):not(.acn-tab-cartoes) { width: 100%; border: 1px solid var(--acn-vn-linha); border-radius: 10px; border-collapse: separate; border-spacing: 0; overflow: hidden; background: var(--acn-vn-folha); }
-html body .acn-vn table:is(.acn-tabela, .acn-vn-tabela):not(.acn-tab-cartoes) > :is(thead, tbody, tfoot) > tr > th { height: 34px; padding: 6px 14px !important; font-size: 12px !important; font-weight: 700 !important; letter-spacing: .05em; text-transform: uppercase; background: var(--acn-vn-folha-2) !important; color: var(--acn-vn-apagado) !important; border-bottom: 1px solid var(--acn-vn-linha) !important; }
-html body .acn-vn table:is(.acn-tabela, .acn-vn-tabela):not(.acn-tab-cartoes) > :is(thead, tbody, tfoot) > tr > td { padding: 8px 14px !important; font-size: 14px !important; border-bottom: 1px solid var(--acn-vn-linha-2) !important; }
-html body .acn-vn table:is(.acn-tabela, .acn-vn-tabela) > :is(thead, tbody, tfoot) > tr:last-child > td { border-bottom: 0 !important; }
+/* `:not(#acn)`: as regras gerais de tabela do design.css (`.acn-main table.acn-tabela…`) pesam mais quando a janela abre de dentro de uma tela */
+html body .acn-vn table:is(.acn-tabela, .acn-vn-tabela):not(.acn-tab-cartoes) > :is(thead, tbody, tfoot) > tr > th:not(#acn) { height: 34px; padding: 6px 14px !important; font-size: 12px !important; font-weight: 700 !important; letter-spacing: .05em; text-transform: uppercase; background: var(--acn-vn-folha-2) !important; color: var(--acn-vn-apagado) !important; border-bottom: 1px solid var(--acn-vn-linha) !important; }
+html body .acn-vn table:is(.acn-tabela, .acn-vn-tabela):not(.acn-tab-cartoes) > :is(thead, tbody, tfoot) > tr > td:not(#acn) { padding: 8px 14px !important; font-size: 14px !important; border-bottom: 1px solid var(--acn-vn-linha-2) !important; }
+html body .acn-vn table:is(.acn-tabela, .acn-vn-tabela) > :is(thead, tbody, tfoot) > tr:last-child > td:not(#acn) { border-bottom: 0 !important; }
 html body .acn-vn table:is(.acn-tabela, .acn-vn-tabela) > :is(thead, tbody, tfoot) > tr > td > small { display: block; font-size: 12px; color: var(--acn-vn-apagado); }
 html body .acn-vn table:is(.acn-tabela, .acn-vn-tabela) > :is(thead, tbody, tfoot) > tr[data-tom=ruim] > td:not(#acn) { background: var(--acn-vn-ruim-linha) !important; }
 html body .acn-vn table:is(.acn-tabela, .acn-vn-tabela) > :is(thead, tbody, tfoot) > tr[data-tom=bom] > td:not(#acn) { background: var(--acn-vn-bom-linha) !important; }
