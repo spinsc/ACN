@@ -150,7 +150,7 @@ function ModalVincularOpl({ tarefa, onClose, onSalvo }: { tarefa: TarefaEng; onC
   return (
     <JanelaVn tamanho="pequena" nome="OP da tarefa" titulo="OP da tarefa" sub={tarefa.titulo} onFechar={onClose}
       rodape={<>
-        <Botao data-acn-salvar variante="primario" disabled={salvando || !op} onClick={() => salvar(op)}>{salvando ? 'Salvando...' : 'Vincular'}</Botao>
+        <Botao variante="primario" disabled={salvando || !op} onClick={() => salvar(op)}>{salvando ? 'Salvando...' : 'Vincular'}</Botao>
         {tarefa.opl_id && <Botao variante="perigo-sec" disabled={salvando} onClick={() => salvar(null)}>Tirar vínculo</Botao>}
         <Botao onClick={onClose}>Fechar</Botao>
       </>}>
@@ -323,11 +323,18 @@ function ModalObs({ tarefa, onClose, onSalvo }: { tarefa: TarefaEng; onClose: ()
 // ─── Editar a descrição ───────────────────────────────────────────────────────
 function ModalDescricao({ tarefa, onClose, onSalvar }: { tarefa: TarefaEng; onClose: () => void; onSalvar: (novo: string) => Promise<void> }) {
   const [texto, setTexto] = useState<string>(tarefa.titulo || '');
+  const [salvando, setSalvando] = useState(false);
+  const trava = useRef(false);
+  const salvar = async () => {
+    if (trava.current) return;
+    trava.current = true; setSalvando(true);
+    try { await onSalvar(texto); } finally { trava.current = false; setSalvando(false); }
+  };
   return (
     <JanelaVn tamanho="pequena" nome="Descrição da tarefa" titulo="Descrição da tarefa" onFechar={onClose}
-      rodape={<><Botao variante="primario" onClick={() => onSalvar(texto)}>Salvar</Botao><Botao onClick={onClose}>Cancelar</Botao></>}>
+      rodape={<><Botao variante="primario" disabled={salvando} onClick={salvar}>{salvando ? 'Salvando...' : 'Salvar'}</Botao><Botao onClick={onClose}>Cancelar</Botao></>}>
       <div className="acn-ht-campos">
-        <input className="acn-input" autoFocus value={texto} onChange={e => setTexto(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void onSalvar(texto); }} aria-label="Descrição da tarefa" />
+        <input className="acn-input" autoFocus value={texto} onChange={e => setTexto(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void salvar(); if (e.key === 'Escape') onClose(); }} aria-label="Descrição da tarefa" />
       </div>
     </JanelaVn>
   );
@@ -728,7 +735,7 @@ function RelatorioGerencial() {
     const w = window.open('', '_blank');
     if (!w) { alert('O navegador bloqueou a janela de impressão. Libere pop-ups para este site e tente de novo.'); return; }
     const esc = (v: unknown) => String(v ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' } as Record<string, string>)[c]);
-    const tabela = (cab: string[], linhas: unknown[][]) => `<table className="acn-tabela"><thead><tr>${cab.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${linhas.map(l => `<tr>${l.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    const tabela = (cab: string[], linhas: unknown[][]) => `<table><thead><tr>${cab.map(c => `<th>${esc(c)}</th>`).join('')}</tr></thead><tbody>${linhas.map(l => `<tr>${l.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
     w.document.write(`<!DOCTYPE html><html><head><meta charset="utf-8"><title>Relatório gerencial da Engenharia</title>
       <style>body{font:12px Arial,sans-serif;color:#17212b;margin:24px}h1{font-size:18px;margin:0 0 4px}h2{font-size:13px;margin:18px 0 6px}
       .sub{color:#6b7886}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #dee4ea;padding:4px 6px;text-align:left;vertical-align:top}
@@ -1199,7 +1206,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
     return true;
   });
 
-  const lendo = loading || (!gestor && !meusNomes);
+  const lendo = (loading && !tarefasLidas) || (!gestor && !meusNomes);   // reler não esvazia a lista: a tarefa aberta ao lado continuaria ali, com o aviso errado de que saiu dela
   const semTarefa = lendo ? 'Carregando...' : filtradas.length ? '' : !tarefasLidas ? '' : `Nenhuma tarefa ${filtro !== 'todas' ? 'nesse filtro' : 'cadastrada ainda'}.`;
   const props = (t: TarefaEng): PropsDaTarefa => ({ tarefa: t, agora: tick, onAtualizado: () => carregar(true), currentUser, ctx, onForaDoHorario: foraDoHorario, onAbrir: (x) => setAbertaId(String(x.id)) });
   const naTarefas = aba !== 'extras' && aba !== 'relatorio' && !(aba === 'gerencial' && gestor);
@@ -1267,7 +1274,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
             </div>
           ) : (
             <ListaDetalhe itens={lendo ? [] : filtradas} chave={t => String(t.id)} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista"
-              grupos={GRUPOS_DA_LISTA.map(id => ({ id, rotulo: STATUS_LABEL[id], fechado: id === 'concluida' && filtro !== 'concluida' }))} grupoDe={t => t.status}
+              grupos={GRUPOS_DA_LISTA.map(id => ({ id, rotulo: STATUS_LABEL[id], fechado: id === 'concluida' && filtro !== 'concluida' && !busca.trim() }))} grupoDe={t => t.status}
               aviso={semTarefa ? <p className="acn-vn-vazio">{semTarefa}</p> : undefined}
               semEscolha="Escolha uma tarefa da lista para ver o tempo, as pausas e as ações."
               linha={t => {

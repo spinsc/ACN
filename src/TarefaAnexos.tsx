@@ -23,7 +23,7 @@ import { registrarFalhaDeEnvio, motivoDoUltimoEnvio } from './ErroDeArquivo';
 import { contentTypeUpload } from './FormatosArquivo';
 import { confirmar } from './Feedback';
 import { ehGestorEngenharia } from './HorasExtras';
-import { Botao } from './Interface';
+import { Botao, Faixa } from './Interface';
 import { JanelaVn } from './VisualNovoJanela';
 import Icone from './Icone';
 import './horastarefas.css';
@@ -78,15 +78,17 @@ export async function contarAnexosDasTarefas(ids: string[]) {
 export function ModalAnexosTarefa({ tarefa, currentUser, onClose, onMudou }: Livre) {
   const [anexos, setAnexos] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(true);
+  const [erroLer, setErroLer] = useState('');   // leitura recusada não vale como "nenhum arquivo"
   const [subindo, setSubindo] = useState(0);      // quantos faltam subir
   const [arrastando, setArrastando] = useState(false);
   const refArquivo = useRef<HTMLInputElement>(null);
 
   const recarregar = useCallback(async () => {
     setCarregando(true);
-    const { data } = await supabase.from('engenharia_tarefas_anexos')
+    const { data, error } = await supabase.from('engenharia_tarefas_anexos')
       .select('*').eq('tarefa_id', tarefa.id).order('criado_em', { ascending: false });
-    setAnexos(data || []);
+    setErroLer(error ? error.message : '');
+    if (!error) setAnexos(data || []);
     setCarregando(false);
   }, [tarefa.id]);
 
@@ -163,6 +165,8 @@ export function ModalAnexosTarefa({ tarefa, currentUser, onClose, onMudou }: Liv
         <div className="acn-tan-lista">
           {carregando ? (
             <div className="acn-empty">Carregando...</div>
+          ) : erroLer ? (
+            <Faixa tom="erro" acao={<Botao pequeno onClick={recarregar}>Tentar de novo</Botao>}>Não foi possível ler os arquivos ({erroLer}). Isso não quer dizer que não haja nenhum.</Faixa>
           ) : !anexos.length ? (
             <div className="acn-empty">Nenhum arquivo anexado ainda.</div>
           ) : anexos.map(a => (

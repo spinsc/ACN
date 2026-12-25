@@ -1,6 +1,12 @@
-# Inventário
+# Inventário: etapa 9, fatia 2 (Horas/Tarefas e horas extras)
 
-Feito sobre `origin/main` 7c704a90. Rascunho de `inventario.cjs`: conferir linha por linha, dizer a função em português e preencher o destino.
+**Só desta tela:** `HorasTarefasTab.tsx`, `HorasExtras.tsx`, `PontoDoPedido.tsx`, `TarefaAnexos.tsx`, `horastarefas.css` (novo); `EngenhariaTab.tsx` só deixou de tratar a aba como antiga.
+**Compartilhados que ela edita:** nenhum.
+**Telas em que aparece:** só Engenharia › Horas/Tarefas. As contas e gravações de `HorasExtras.tsx` também são usadas pelo Quadro da Engenharia e não mudaram.
+
+Feito sobre `origin/main` 7c704a90.
+
+O que mudou de lugar: a tela abre em **Lista**, por situação, com a tarefa ao lado (tempo, prazo, observações e pausas à vista); a **Tabela** é a de antes (`?ver=tabela`). As duas tiram botões, menu e regras do mesmo lugar (`useTarefa`). Editar a descrição virou uma janelinha (Enter salva, como antes; Esc e clique fora são os das outras janelas). "Ver pausas" fica só no menu da Tabela. As horas extras abrem em Lista, com a Tabela no botão, e o quadro "Aguardando sua aprovação" continua em cima. As duas partes de relatório têm os mesmos quadros, agora recolhíveis. A janela de anexos segue sem fechar enquanto um arquivo sobe. O relatório impresso não mudou.
 
 ## src/HorasTarefasTab.tsx (161)
 

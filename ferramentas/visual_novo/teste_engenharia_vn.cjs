@@ -134,7 +134,7 @@ async function horas() {
     await doMenu(p, DET, 'Participantes'); confere('participantes abre', !!(await p.$('.modal-overlay'))); await p.goto('about:blank'); await p.goto(BASE + '#/engenharia/horas', { waitUntil: 'domcontentloaded' }); await esperarSistema(p); await p.waitForSelector(ITEM); await espera(1200);
     await clicar(p, ITEM, 'Desenho pausado'); confere('pausada: retomar primeiro, pausa automática à vista', (await textos(p, ACAO)).filter(x => !/Mais/.test(x)).join('|') === 'Retomar|Concluir' && /automática · fim do horário/.test(await texto(p, DET.trim())) && /Carla Participante/.test(await texto(p, DET.trim())), await textos(p, ACAO));
     await clicar(p, '.acn-vn-grupo', 'Concluída'); await clicar(p, ITEM, 'Tarefa concluída'); confere('concluída: sem editar nem prazo', (await menuDe(p, DET)).join('|') === 'Abrir em janela (com link)|Adicionar observação|Trocar OP vinculada|Anexar arquivo|Participantes', await menuDe(p, DET));
-    await clicar(p, '.acn-ht-topo .acn-chips:not(.acn-vn-visao) button', 'Não Iniciada'); confere('o filtro de situação', (await textos(p, ITEM)).length === 1 && /não está mais na lista/.test(await texto(p, DET.trim())), await textos(p, ITEM)); await clicar(p, '.acn-ht-topo .acn-chips:not(.acn-vn-visao) button', 'Todas'); await p.select('[aria-label=Operador]', 'Bruno Desenhista'); await espera(300); confere('o operador', (await textos(p, ITEM)).length === 1); await p.select('[aria-label=Operador]', ''); await p.type('.acn-vn-busca input', 'a901'); await espera(300); confere('a busca acha pela OP', /\(2\)/.test(await texto(p, '.acn-ht-titulo')), await texto(p, '.acn-ht-titulo'));
+    await clicar(p, '.acn-ht-topo .acn-chips:not(.acn-vn-visao) button', 'Não Iniciada'); confere('o filtro de situação', (await textos(p, ITEM)).length === 1 && /não está mais na lista/.test(await texto(p, DET.trim())), await textos(p, ITEM)); await clicar(p, '.acn-ht-topo .acn-chips:not(.acn-vn-visao) button', 'Todas'); await p.select('[aria-label=Operador]', 'Bruno Desenhista'); await espera(300); confere('o operador', (await textos(p, ITEM)).length === 1); await p.select('[aria-label=Operador]', ''); await p.type('.acn-vn-busca input', 'a901'); await espera(300); confere('a busca acha pela OP, também a concluída', /\(2\)/.test(await texto(p, '.acn-ht-titulo')) && (await textos(p, ITEM)).length === 2, await textos(p, ITEM));
     await clicar(p, '.acn-vn-barra button', 'Nova Tarefa'); await foto(p, 'nova'); await clicar(p, J('Nova Tarefa') + 'button', 'Criar'); confere('sem título não cria', !gravou(t, 'POST', /engenharia_horas_tarefas/).length); await p.type(J('Nova Tarefa') + 'textarea', 'Tarefa nova'); await clicar(p, J('Nova Tarefa') + 'button', 'Criar', 1500); g = gravou(t, 'POST', /engenharia_horas_tarefas/)[0]; confere('cria a tarefa', g && [].concat(g.corpo)[0].titulo === 'Tarefa nova' && [].concat(g.corpo)[0].status === 'nao_iniciada', g); semErro(t);
   } finally { await t.browser.close(); }
 }
@@ -179,6 +179,11 @@ async function extras() {
   const f = await abrirEm('/engenharia/horas', { simular: (u, r) => (/engenharia_horas_tarefas\?/.test(u) ? erro : dados.simularHoras(u, r)) }); try { confere('tarefas não lidas: diz, e não afirma que não há', /Não foi possível ler as tarefas.*não quer dizer que não haja tarefas/.test(await texto(f.p, '.acn-ht-faixas')) && !/cadastrada ainda/.test(await texto(f.p, '.acn-ht')), await texto(f.p, '.acn-ht-faixas')); } finally { await f.browser.close(); }
 }
 
+async function falhaAnexos() {
+  const t = await abrirEm('/engenharia/horas', { simular: (u, r) => (/engenharia_tarefas_anexos\?/.test(u) ? { status: 500, body: { message: 'leitura de prova recusada' } } : dados.simularHoras(u, r)) }), { p } = t;
+  try { await clicar(p, ITEM, 'Desenho em andamento'); await doMenu(p, DET, 'Anexar arquivo'); await espera(500); const x = await texto(p, J('Anexos da tarefa').trim()); confere('anexos não lidos: diz, e não afirma que não há', /Não foi possível ler os arquivos/.test(x) && !/Nenhum arquivo/.test(x), x); await clicar(p, J('Anexos da tarefa') + '.acn-modal-rodape button', 'Fechar'); await doMenu(p, DET, 'Editar descrição'); await p.focus(J('Descrição da tarefa') + 'input'); await p.keyboard.press('Escape'); await espera(400); confere('Esc cancela a descrição', !(await p.$(J('Descrição da tarefa').trim()))); } finally { await t.browser.close(); }
+}
+
 async function relatorios() {
   const t = await abrirEm('/engenharia/horas/gerencial', H), { p } = t;
   try {
@@ -220,7 +225,7 @@ const lh = Object.fromEntries(Object.entries(TAMANHOS).map(([nome, o]) => ['lh-'
 }]));
 
 (async () => {
-  const partes = { horas, tabela, minhas, extras, relatorios, ...lh, lista, passos, filtrado, operador, analise, falha, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
+  const partes = { horas, tabela, minhas, extras, falhaAnexos, relatorios, ...lh, lista, passos, filtrado, operador, analise, falha, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
   const trabalhar = async () => { for (let x; (x = fila.shift());) try { await x[1](); } catch (e) { erros.push(`${x[0]} parou: ${String(e && e.stack || e).slice(0, 500)}`); } };
   await Promise.all(Array.from({ length: 5 }, trabalhar));
   for (const e of erros) console.log('FALHA ' + e);

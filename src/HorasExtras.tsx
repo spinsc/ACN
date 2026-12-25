@@ -470,6 +470,8 @@ const TOM_STATUS: Record<string, TomVn> = { pendente: 'atencao', aprovada: 'bom'
 const ROTULO_STATUS: Record<string, string> = { pendente: 'Aguardando aprovação', aprovada: 'Aprovada', recusada: 'Recusada', cancelada: 'Cancelada' };
 const dataHora = (v: Instante | null | undefined) => v ? new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
 
+const Situacao = ({ x }: { x: HoraExtra }) => <SeloVn tom={TOM_STATUS[x.status] || 'neutro'}>{ROTULO_STATUS[x.status] || x.status}</SeloVn>;
+
 export function PainelHorasExtras({ currentUser, onAtualizado }: { currentUser: UsuarioLogado; onAtualizado?: () => void }) {
   const gestor = ehGestorEngenharia(currentUser);
   const admin = currentUser?.perfil === 'Admin';
@@ -535,14 +537,14 @@ export function PainelHorasExtras({ currentUser, onAtualizado }: { currentUser: 
 
   const tentarDeNovo = <Botao pequeno onClick={carregar}>Tentar de novo</Botao>;
 
-  const Situacao = ({ x }: { x: HoraExtra }) => <SeloVn tom={TOM_STATUS[x.status] || 'neutro'}>{ROTULO_STATUS[x.status] || x.status}</SeloVn>;
+  // enquanto relê, os botões esperam: a linha pode já ter sido respondida
   // os mesmos botões na Lista, na Tabela e no quadro de quem aprova
   const botoes = (x: HoraExtra, pequeno: boolean) => (
     <>
-      {podeDecidir(x) && <Botao variante="primario" pequeno={pequeno} onClick={() => setDecisao({ registro: x, aprovar: true })}>Aprovar</Botao>}
-      {podeDecidir(x) && <Botao variante="perigo-sec" pequeno={pequeno} onClick={() => setDecisao({ registro: x, aprovar: false })}>Recusar</Botao>}
+      {podeDecidir(x) && <Botao variante="primario" pequeno={pequeno} disabled={carregando} onClick={() => setDecisao({ registro: x, aprovar: true })}>Aprovar</Botao>}
+      {podeDecidir(x) && <Botao variante="perigo-sec" pequeno={pequeno} disabled={carregando} onClick={() => setDecisao({ registro: x, aprovar: false })}>Recusar</Botao>}
       {x.status === 'pendente' && minha(x) && !podeDecidir(x) && (
-        <Botao variante={pequeno ? 'discreto' : undefined} pequeno={pequeno} disabled={cancelando === String(x.id)} onClick={() => cancelar(x)}>
+        <Botao variante={pequeno ? 'discreto' : undefined} pequeno={pequeno} disabled={carregando || cancelando === String(x.id)} onClick={() => cancelar(x)}>
           {cancelando === String(x.id) ? 'Cancelando…' : 'Cancelar pedido'}
         </Botao>
       )}
