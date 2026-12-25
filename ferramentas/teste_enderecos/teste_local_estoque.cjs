@@ -54,7 +54,7 @@ const clicar = (page, dentro, texto) => page.evaluate((d, t) => {
   b.click(); return true;
 }, dentro, texto);
 const linhaDoEstoque = (page, nome) => page.evaluate((n) => {
-  const tr = [...document.querySelectorAll('.acn-est-pe-tab tbody tr.acn-est-tr')].find(x => x.innerText.includes(n));
+  const tr = [...document.querySelectorAll('[data-teste=tabela-estoque] tbody tr[data-item]')].find(x => x.innerText.includes(n));
   return tr ? tr.cells[2].innerText.trim() : null;
 }, nome);
 
@@ -85,11 +85,11 @@ async function estoque() {
   const t = await abrir({ largura: 1366, altura: 900, simular, escritaSimulada });
   const { page, gravacoes, browser } = t;
   try {
-    await page.goto(BASE + '#/almoxarifado/estoque', { waitUntil: 'domcontentloaded' }); await esperarSistema(page); await page.waitForSelector('.acn-est-pe-tab', { timeout: 20000 }); await espera(1500);
-    confere('a tabela tem a coluna Local', await page.evaluate(() => [...document.querySelectorAll('.acn-est-pe-tab thead th')].map(th => th.innerText.trim().toUpperCase())[2] === 'LOCAL'));
+    await page.goto(BASE + '#/almoxarifado/estoque', { waitUntil: 'domcontentloaded' }); await esperarSistema(page); await page.waitForSelector('[data-teste=tabela-estoque]', { timeout: 20000 }); await espera(1500);
+    confere('a tabela tem a coluna Local', await page.evaluate(() => [...document.querySelectorAll('[data-teste=tabela-estoque] thead th')].map(th => th.innerText.trim().toUpperCase())[2] === 'LOCAL'));
     confere('mostra o que está anotado', (await linhaDoEstoque(page, 'ZZ PARAFUSO')) === 'A-10' && (await linhaDoEstoque(page, 'ZZ CHICOTE')) === 'anotar', [await linhaDoEstoque(page, 'ZZ PARAFUSO'), await linhaDoEstoque(page, 'ZZ CHICOTE')]);
 
-    const abrirCampo = (nome) => page.evaluate((n) => [...document.querySelectorAll('.acn-est-pe-tab tbody tr.acn-est-tr')].find(x => x.innerText.includes(n)).cells[2].querySelector('button').click(), nome);
+    const abrirCampo = (nome) => page.evaluate((n) => [...document.querySelectorAll('[data-teste=tabela-estoque] tbody tr[data-item]')].find(x => x.innerText.includes(n)).cells[2].querySelector('button').click(), nome);
     gravacoes.length = 0;
     await abrirCampo('ZZ CHICOTE'); await page.waitForSelector('.acn-local-inp', { timeout: 5000 });
     await page.type('.acn-local-inp', 'b-7'); await page.keyboard.press('Enter'); await espera(1500);
@@ -107,8 +107,8 @@ async function estoque() {
     await page.evaluate(() => document.querySelector('.acn-local-inp').blur()); await espera(800);
     confere('sair do campo sem mudar não grava nada', patches(gravacoes).length === 0, patches(gravacoes));
 
-    await page.type('.acn-est-pe-filtra', 'b-7'); await espera(500);
-    confere('filtrar pelo endereço lista a prateleira', await page.evaluate(() => [...document.querySelectorAll('.acn-est-pe-tab tbody tr.acn-est-tr')].map(r => r.cells[1].innerText.trim()).join() === 'ZZ CHICOTE'));
+    await page.type('[data-busca-estoque]', 'b-7'); await espera(500);
+    confere('filtrar pelo endereço lista a prateleira', await page.evaluate(() => [...document.querySelectorAll('[data-teste=tabela-estoque] tbody tr[data-item]')].map(r => r.cells[1].innerText.trim()).join() === 'ZZ CHICOTE'));
     await page.screenshot({ path: path.join(FOTOS, 'local-2-estoque.png') });
     confere('sem erro de página', t.falhasDePagina.length === 0, t.falhasDePagina);
   } finally { await browser.close(); }

@@ -1,7 +1,9 @@
 // Janela "Reservas" do painel do estoque (Almoxarifado 5.6, 14/12/2026): o que cada OP está segurando e, no alto, as reservas presas (com "Soltar", que pede o motivo).
 import { useEffect, useState } from 'react';
 import { bancoAlmoxarifado as supabase } from './banco';
-import { Botao, BotaoFechar, Faixa, Selo } from './Interface';
+import { Botao, Faixa } from './Interface';
+import { SeloVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
 import { pedirTexto } from './Feedback';
 import { lerPaginado } from './LerPaginado';
 import { montarReservas, mudancaAoSoltar, type ItemDaReserva, type LinhaDeReserva, type OpDaReserva, type ReservaLida } from './ReservasAbertas';
@@ -61,13 +63,10 @@ export function ModalReservas({ currentUser, pode, onClose, onMudou }: { current
   const presas = (linhas || []).filter(l => l.presa).length;
 
   return (
-    <div className="modal-overlay acn-est-sobre">
-      <div className="modal-box acn-modal-cadastro acn-carga-jan" role="dialog" aria-label="Reservas abertas">
-        <div className="acn-modal-cab">
-          <span className="modal-title">Reservas abertas</span>
-          <BotaoFechar onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo">
+    <JanelaVn nome="Reservas abertas" titulo="Reservas abertas" tamanho="media" className="acn-carga-jan" onFechar={onClose} rodape={<>
+          <Botao onClick={onClose}>Fechar</Botao>
+      </>}>
+      <div className="acn-pcp-campos">
           {erro && <Faixa tom="erro">{erro}</Faixa>}
           <p className="acn-carga-texto">
             A reserva separa o material para uma OP sem tirar do saldo. Ela fecha sozinha quando o kit é fechado, quando a OP é faturada ou cancelada e quando a lista de material muda.
@@ -90,7 +89,7 @@ export function ModalReservas({ currentUser, pode, onClose, onMudou }: { current
                           <td>{numero(l.aberta)} {l.unidade}</td>
                           <td>{l.opl}</td>
                           <td>{l.etapa}</td>
-                          <td>{l.presa ? <Selo familia="erro" ponto={false}>Presa: {l.presa}</Selo> : 'esperando o kit'}</td>
+                          <td>{l.presa ? <SeloVn tom="ruim">Presa: {l.presa}</SeloVn> : 'esperando o kit'}</td>
                           <td>{l.presa && pode && <Botao pequeno disabled={ocupado} onClick={() => soltar(l)}>Soltar</Botao>}</td>
                         </tr>
                       ))}
@@ -100,11 +99,7 @@ export function ModalReservas({ currentUser, pode, onClose, onMudou }: { current
               )}
             </>
           )}
-        </div>
-        <div className="acn-modal-rodape acn-carga-rodape">
-          <Botao onClick={onClose}>Fechar</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }

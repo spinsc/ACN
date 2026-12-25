@@ -130,7 +130,7 @@ async function principal() {
     await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-dialogo button')].find((x) => /Fechar sem salvar/.test(x.innerText)); if (b) b.click(); }); await espera(600);
     await abrirTela(page, '#/almoxarifado/estoque');
     await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => /Últimos movimentos/i.test(x.innerText)); if (b) b.click(); }); await espera(700);
-    const ext = await page.evaluate(() => { const tb = document.querySelector('.acn-est-pe-extrato-tab'); return tb ? tb.innerText.replace(/\s+/g, ' ') : null; });
+    const ext = await page.evaluate(() => { const tb = document.querySelector('[data-teste=extrato] table'); return tb ? tb.innerText.replace(/\s+/g, ' ') : null; });
     confere('o extrato chama a entrada de "voltou do kit"', /voltou do kit — OP A9901\.2612/.test(ext || '') && !/kiting —/.test(ext), ext);
     confere('sem erro de página', t.falhasDePagina.length === 0, t.falhasDePagina);
   } finally { await browser.close(); }

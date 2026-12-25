@@ -37,10 +37,15 @@ export { necessidadeDeReposicao };
 import { COMPRA_ENCERRADA, dadosDaRequisicaoDaFalta } from './PedidoDaFaltaDaOp';
 import { confirmar, mostrarAviso } from './Feedback';
 import { criarRequisicaoCompra } from './ComprasFluxo';
-import { SelectBusca, MenuAcoes, Botao, Faixa } from './Interface';
+import { SelectBusca, MenuAcoes, Botao, Chips, Faixa } from './Interface';
 import { itensAtivosDoCatalogo } from './ConfigEstrutura';
 import { centroDisponivel } from './CentroCustoShared';
-import { mdiHammerWrench, mdiPencilOutline, mdiCloseCircleOutline } from '@mdi/js';
+import { mdiHammerWrench, mdiPencilOutline, mdiCloseCircleOutline, mdiArrowDown, mdiArrowUp, mdiBookmarkOutline, mdiChartBar, mdiClipboardCheckOutline, mdiClose, mdiHistory, mdiMagnifyScan, mdiPlus, mdiPrinterOutline, mdiShapeOutline, mdiTrayArrowUp, mdiUploadOutline, mdiWrenchOutline } from '@mdi/js';
+import Icone from './Icone';
+import { AcoesVn, BarraVn, BuscaVn, CartaoVn, DadosVn, FaixaVn, SeloVn, TituloVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { cortarGrupos, pedeReposicao, rotuloDoGrupo, tomDaSituacao, type VisaoDoEstoque } from './EstoqueLista';
+import './visual-novo-estoque.css';
 import { JanelaVn } from './VisualNovoJanela';
 import { BlocoVn } from './VisualNovoBloco';
 import type { ItemCadastro } from './DominioTipos';
@@ -1605,79 +1610,70 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: { currentUser?:
     onClose();
   };
 
-  return (
-    <div className="modal-overlay acn-est-sobre">
-      <div className="modal-box acn-est-mr-caixa">
-        <div className="modal-title">📤 Registrar retirada de material</div>
-        <div className="acn-est-dica">
-          Só aparecem itens sob controle de estoque. O que não está sob controle sai como sempre, sem registro.
-        </div>
-
-        <label className="acn-label">Quem retirou *</label>
-        {!semLista && (
-          <div className="acn-est-mr-bloco">
+  return (<>
+    <JanelaVn nome="Registrar retirada de material" teste="retirada" tamanho="media" titulo="Registrar retirada de material" onFechar={salvando ? undefined : onClose}
+      sub="Só aparecem itens sob controle de estoque. O que não está sob controle sai como sempre, sem registro."
+      rodape={<>
+        <Botao variante="primario" disabled={salvando} onClick={revisar}>
+          {salvando ? 'Registrando...' : `Conferir e registrar (${preenchidas.length} ${preenchidas.length === 1 ? 'item' : 'itens'})`}
+        </Botao>
+        <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-pcp-campos">
+        <div data-bloco="pessoa">
+          <label className="acn-label">Quem retirou *</label>
+          {!semLista && (
             <SelectBusca valor={pessoa} onChange={setPessoa} autoFocus placeholder={listaLida ? '— procure a pessoa —' : 'Lendo a lista do RH…'} vazio="— ninguém —"
               opcoes={[...colaboradores.map(c => ({ valor: String(c.nome), rotulo: String(c.nome), detalhe: (c.departamentos || []).join(', ') || c.cargo || '', busca: [c.nome] })),
                 { valor: OUTRA_PESSOA, rotulo: 'Outra pessoa (de fora)', busca: ['outra pessoa de fora'] }]} />
-          </div>
-        )}
-        {semLista && <div className="acn-est-mr-erro">A lista do RH não veio: digite o nome de quem levou.</div>}
-        {(semLista || pessoa === OUTRA_PESSOA) && (
-          <input className="acn-input acn-est-mr-campo" value={nomeDeFora} aria-label="Nome de quem levou"
-            onChange={e => setNomeDeFora(e.target.value)} placeholder="Nome de quem levou o material" />
-        )}
-
-        <label className="acn-label">Para onde foi *</label>
-        <div className="acn-est-mr-chips">
-          {[{ v: 'centro', r: 'Centro de custo' }, { v: 'op', r: 'Uma OP' }].map(o => (
-            <Botao key={o.v} type="button" onClick={() => setDestino(o.v as typeof destino)}
-              className={'acn-est-b ' + ('acn-est-mr-chip' + (destino === o.v ? ' on' : ''))}>
-              {o.r}
-            </Botao>
-          ))}
+          )}
+          {semLista && <Faixa tom="erro">A lista do RH não veio: digite o nome de quem levou.</Faixa>}
+          {(semLista || pessoa === OUTRA_PESSOA) && (
+            <input className="acn-input acn-estq-abaixo" value={nomeDeFora} aria-label="Nome de quem levou"
+              onChange={e => setNomeDeFora(e.target.value)} placeholder="Nome de quem levou o material" />
+          )}
         </div>
-        {destino === 'op' && (
-          <div className="acn-est-mr-bloco">
-            <SelectBusca valor={oplId} onChange={setOplId} placeholder="— procure a OP —" vazio="— nenhuma OP —"
-              opcoes={opls.map(o => ({ valor: o.id, rotulo: `OP ${o.opl}`,
-                detalhe: o.cliente_nome || '', busca: [o.opl, o.cliente_nome] }))} />
-          </div>
-        )}
-        {destino === 'centro' && (
-          <div className="acn-est-mr-bloco">
-            <SelectBusca valor={centroId} onChange={v => { setCentroId(v); setCentroNaMao(!!v); }} placeholder="— procure o centro de custo —" vazio="— nenhum —"
-              opcoes={centros.map(c => ({ valor: c.id, rotulo: `${c.codigo ? c.codigo + ' · ' : ''}${c.nome}`,
-                busca: [c.codigo, c.nome] }))} />
-            <div className="acn-ajuda">
-              {!quemRetirou ? 'Escolha quem retirou: o centro de custo vem pelo setor.'
-                : centroNaMao || !sugerido ? 'O destino fica registrado no extrato do item.'
-                : sugerido.codigo === CODIGO_USO_GERAL ? 'Quem retirou não tem setor com centro próprio: vai em uso geral. Troque se precisar.'
-                : 'Sugerido pelo setor de quem retirou. Troque se o material foi para outro lugar.'}
+
+        <div data-bloco="destino">
+          <label className="acn-label">Para onde foi *</label>
+          <Chips rotulo="Para onde foi" ativo={destino} onChange={v => setDestino(v as typeof destino)} itens={[{ id: 'centro', rotulo: 'Centro de custo' }, { id: 'op', rotulo: 'Uma OP' }]} />
+          {destino === 'op' && (
+            <div className="acn-estq-abaixo">
+              <SelectBusca valor={oplId} onChange={setOplId} placeholder="— procure a OP —" vazio="— nenhuma OP —"
+                opcoes={opls.map(o => ({ valor: o.id, rotulo: `OP ${o.opl}`,
+                  detalhe: o.cliente_nome || '', busca: [o.opl, o.cliente_nome] }))} />
             </div>
-          </div>
-        )}
-        {erroDestino && (
-          <div className="acn-est-mr-erro">
-            {erroDestino}{' '}
-            <Botao className="acn-est-b acn-est-erro-bt" type="button" onClick={() => carregarDestino(destino)}>Tentar de novo</Botao>
-          </div>
-        )}
+          )}
+          {destino === 'centro' && (
+            <div className="acn-estq-abaixo">
+              <SelectBusca valor={centroId} onChange={v => { setCentroId(v); setCentroNaMao(!!v); }} placeholder="— procure o centro de custo —" vazio="— nenhum —"
+                opcoes={centros.map(c => ({ valor: c.id, rotulo: `${c.codigo ? c.codigo + ' · ' : ''}${c.nome}`,
+                  busca: [c.codigo, c.nome] }))} />
+              <div className="acn-ajuda">
+                {!quemRetirou ? 'Escolha quem retirou: o centro de custo vem pelo setor.'
+                  : centroNaMao || !sugerido ? 'O destino fica registrado no extrato do item.'
+                  : sugerido.codigo === CODIGO_USO_GERAL ? 'Quem retirou não tem setor com centro próprio: vai em uso geral. Troque se precisar.'
+                  : 'Sugerido pelo setor de quem retirou. Troque se o material foi para outro lugar.'}
+              </div>
+            </div>
+          )}
+          {erroDestino && <Faixa tom="erro" acao={<Botao pequeno type="button" onClick={() => carregarDestino(destino)}>Tentar de novo</Botao>}>{erroDestino}</Faixa>}
+        </div>
 
-        {erroItens && (
-          <div className="acn-est-erro">
-            Não foi possível ler os itens sob controle ({erroItens}). {disponiveis.length ? 'A lista de itens e os saldos podem estar desatualizados.' : 'Sem a lista não dá para escolher o item.'}{' '}
-            <Botao className="acn-est-b acn-est-erro-bt" type="button" onClick={carregarItens}>Tentar de novo</Botao>
-          </div>
-        )}
-
-        <div className="acn-est-mr-rolagem">
+        <div data-bloco="itens">
+          <label className="acn-label">O que saiu *</label>
+          {erroItens && (
+            <Faixa tom="erro" acao={<Botao pequeno type="button" onClick={carregarItens}>Tentar de novo</Botao>}>
+              Não foi possível ler os itens sob controle ({erroItens}). {disponiveis.length ? 'A lista de itens e os saldos podem estar desatualizados.' : 'Sem a lista não dá para escolher o item.'}
+            </Faixa>
+          )}
           {linhas.map((l, i) => {
             const saldo = l.item ? num(l.item.estoque_atual) : null;
             const pedido = num(l.quantidade);
             const passaDoSaldo = l.item && pedido > saldo!;
             return (
-              <div className="acn-est-mr-linha" key={l.chave}>
-                <div className="acn-est-mr-item">
+              <div className="acn-estq-linha" data-linha-retirada key={l.chave}>
+                <div className="acn-estq-linha-item">
                   {/* select com busca: hoje são poucos itens sob controle, mas o
                       cadastro tem 4.436 e a lista vai crescer — rolar não serve,
                       tem que dar para digitar (pedido de 24/09/2026) */}
@@ -1691,116 +1687,81 @@ export function ModalRetirada({ currentUser, onClose, onFeito }: { currentUser?:
                       detalhe: `saldo ${fmtQtd(d.estoque_atual)} ${d.unidade || 'UN'}`,
                       busca: [d.codigo, d.nome],
                     }))} />
-                  {passaDoSaldo && (
-                    <div className="acn-est-mr-aviso-saldo">
-                      Pedido maior que o saldo ({fmtQtd(saldo)}): o saldo vai ficar negativo.
-                    </div>
-                  )}
+                  {passaDoSaldo && <p className="acn-estq-atencao">Pedido maior que o saldo ({fmtQtd(saldo)}): o saldo vai ficar negativo.</p>}
                 </div>
-                <div className="acn-est-cresce">
-                  <input type="number" min={0} step="any" className="acn-est-mr-inp" value={l.quantidade}
-                    onChange={e => set(i, { quantidade: e.target.value })} placeholder="Qtd" />
-                </div>
-                <Botao className="acn-est-b acn-est-mr-remover" onClick={async () => { if (!await confirmarRemocao('esta linha da retirada')) return; setLinhas(ls => ls.length > 1 ? ls.filter((_, j) => j !== i) : [linhaRetiradaVazia()]); }}
-                  title="Remover linha">✕</Botao>
+                <input type="number" min={0} step="any" className="acn-input acn-estq-qtd" value={l.quantidade} aria-label={`Quantidade da linha ${i + 1}`}
+                  onChange={e => set(i, { quantidade: e.target.value })} placeholder="Qtd" />
+                <Botao variante="discreto" icone={mdiClose} title="Remover linha" aria-label={`Remover a linha ${i + 1}`}
+                  onClick={async () => { if (!await confirmarRemocao('esta linha da retirada')) return; setLinhas(ls => ls.length > 1 ? ls.filter((_, j) => j !== i) : [linhaRetiradaVazia()]); }} />
               </div>
             );
           })}
-          <Botao className="acn-est-b acn-est-mr-mais" onClick={() => setLinhas(ls => [...ls, linhaRetiradaVazia()])}>
-            ＋ Mais um item
-          </Botao>
+          <Botao pequeno icone={mdiPlus} onClick={() => setLinhas(ls => [...ls, linhaRetiradaVazia()])}>Mais um item</Botao>
         </div>
 
-        <label className="acn-label acn-est-mr-obs">Observação</label>
-        <input className="acn-input acn-est-mr-campo" value={observacoes}
-          onChange={e => setObservacoes(e.target.value)} placeholder="Ex.: para a manutenção da prensa" />
-
-        <div className="acn-est-botoes">
-          <Botao className={'acn-est-b ' + ('acn-est-bt teal cresce' + (salvando ? ' ocupado' : ''))}
-            disabled={salvando} onClick={revisar}>
-            {salvando ? 'Registrando...' : `Conferir e registrar (${preenchidas.length} ${preenchidas.length === 1 ? 'item' : 'itens'})`}
-          </Botao>
-          <Botao className="acn-est-b acn-est-bt cinza" disabled={salvando} onClick={onClose}>Cancelar</Botao>
+        <div>
+          <label className="acn-label" htmlFor="est-ret-obs">Observação</label>
+          <input id="est-ret-obs" className="acn-input" value={observacoes}
+            onChange={e => setObservacoes(e.target.value)} placeholder="Ex.: para a manutenção da prensa" />
         </div>
       </div>
+    </JanelaVn>
 
       {/* Conferência antes da baixa. Fica por cima do formulário, que continua
           intacto atrás: dizer "não" é só fechar isto e voltar a ajustar. */}
       {conferindo && (
-        <div className="modal-overlay acn-est-mr-sobre2">
-          <div className="modal-box acn-est-mr-caixa-conf">
-            <div className="modal-title">Confirmar a baixa no estoque</div>
-            <div className="acn-est-mr-resumo">
-              Retirado por <b className="acn-est-mr-forte">{quemRetirou}</b>
-              {' · para '}<b className="acn-est-mr-forte">{vinculoDaRetirada()?.descricao}</b>
-              {observacoes.trim() ? <> · {observacoes.trim()}</> : null}
-            </div>
-
-            <div className="acn-est-mr-rolagem">
-              <table className="acn-est-mr-tab">
-                <thead>
-                  <tr className="acn-est-tr-cab">
-                    {['Item', 'Sai', 'Saldo hoje', 'Fica com'].map(h => (
-                      <th key={h}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {preenchidas.map((l, i) => {
-                    const saldo = num(l.item!.estoque_atual);
-                    const sai = num(l.quantidade);
-                    const fica = saldo - sai;
-                    const minimo = l.item!.estoque_minimo == null ? null : num(l.item!.estoque_minimo);
-                    return (
-                      <tr className="acn-est-tr" key={i}>
-                        <td>
-                          {l.item!.codigo ? <b>{l.item!.codigo}</b> : null} {l.item!.nome}
-                        </td>
-                        <td className="acn-est-td-forte">
-                          −{fmtQtd(sai)} {l.item!.unidade || 'UN'}
-                        </td>
-                        <td className="acn-est-mr-td-saldo">{fmtQtd(saldo)}</td>
-                        <td className={'acn-est-mr-fica ' + (fica < 0 ? 'neg' : (minimo != null && fica <= minimo) ? 'min' : 'ok')}>
-                          {fmtQtd(fica)}
-                          {fica < 0 ? ' · negativo' : (minimo != null && fica <= minimo) ? ' · no mínimo' : ''}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-
-              {preenchidas.some(l => num(l.item!.estoque_atual) - num(l.quantidade) < 0) && (
-                <div className="acn-est-mr-aviso-neg">
-                  Algum saldo vai ficar negativo. Isso é permitido — só quer dizer que a prateleira
-                  tinha mais do que o sistema achava. Vale fazer uma contagem depois.
-                </div>
-              )}
-              {preenchidas.some(l => { const m = l.item!.estoque_minimo; return m != null && num(l.item!.estoque_atual) - num(l.quantidade) <= num(m); }) && (
-                <div className="acn-est-mr-aviso-min">
-                  Item chegando no mínimo: a reposição vai ser pedida ao Compras sozinha ao confirmar.
-                </div>
-              )}
-            </div>
-
-            <div className="acn-est-mr-nota">
-              Baixa não tem desfazer: o saldo muda e fica registrado no extrato. Se algo estiver errado,
-              volte e ajuste a lista.
-            </div>
-            <div className="acn-est-botoes">
-              <Botao className={'acn-est-b ' + ('acn-est-bt teal cresce' + (salvando ? ' ocupado' : ''))}
-                disabled={salvando} onClick={gravar}>
-                {salvando ? 'Registrando...' : 'Confirmar baixa'}
-              </Botao>
-              <Botao data-acn-fechar className="acn-est-b acn-est-bt cinza" disabled={salvando}
-                onClick={() => setConferindo(false)}>Voltar e ajustar</Botao>
-            </div>
+        <JanelaVn nome="Confirmar a baixa no estoque" teste="retirada-conferir" tamanho="media" classeFundo="acn-est-mr-sobre2" titulo="Confirmar a baixa no estoque" onFechar={salvando ? undefined : () => setConferindo(false)}
+          rodape={<>
+            <Botao variante="primario" disabled={salvando} onClick={gravar}>{salvando ? 'Registrando...' : 'Confirmar baixa'}</Botao>
+            <Botao data-acn-fechar disabled={salvando} onClick={() => setConferindo(false)}>Voltar e ajustar</Botao>
+          </>}>
+          <p className="acn-estq-resumo" data-teste="retirada-resumo">
+            Retirado por <b>{quemRetirou}</b>
+            {' · para '}<b>{vinculoDaRetirada()?.descricao}</b>
+            {observacoes.trim() ? <> · {observacoes.trim()}</> : null}
+          </p>
+          <div className="acn-rolagem">
+            <table className="acn-tabela">
+              <thead><tr><th>Item</th><th className="acn-dir">Sai</th><th className="acn-dir">Saldo hoje</th><th className="acn-dir">Fica com</th></tr></thead>
+              <tbody>
+                {preenchidas.map((l) => {
+                  const saldo = num(l.item!.estoque_atual);
+                  const sai = num(l.quantidade);
+                  const fica = saldo - sai;
+                  const minimo = l.item!.estoque_minimo == null ? null : num(l.item!.estoque_minimo);
+                  return (
+                    <tr key={l.chave}>
+                      <td>{l.item!.codigo ? <b>{l.item!.codigo}</b> : null} {l.item!.nome}</td>
+                      <td className="acn-dir acn-nowrap"><b>−{fmtQtd(sai)} {l.item!.unidade || 'UN'}</b></td>
+                      <td className="acn-dir acn-nowrap">{fmtQtd(saldo)}</td>
+                      <td className="acn-dir acn-nowrap"><b className={fica < 0 ? 'acn-estq-ruim' : (minimo != null && fica <= minimo) ? 'acn-estq-atencao' : undefined}>
+                        {fmtQtd(fica)}
+                        {fica < 0 ? ' · negativo' : (minimo != null && fica <= minimo) ? ' · no mínimo' : ''}
+                      </b></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-        </div>
+          {preenchidas.some(l => num(l.item!.estoque_atual) - num(l.quantidade) < 0) && (
+            <FaixaVn tom="ruim">
+              Algum saldo vai ficar negativo. Isso é permitido — só quer dizer que a prateleira
+              tinha mais do que o sistema achava. Vale fazer uma contagem depois.
+            </FaixaVn>
+          )}
+          {preenchidas.some(l => { const m = l.item!.estoque_minimo; return m != null && num(l.item!.estoque_atual) - num(l.quantidade) <= num(m); }) && (
+            <FaixaVn tom="atencao">Item chegando no mínimo: a reposição vai ser pedida ao Compras sozinha ao confirmar.</FaixaVn>
+          )}
+          <p className="acn-ajuda">
+            Baixa não tem desfazer: o saldo muda e fica registrado no extrato. Se algo estiver errado,
+            volte e ajuste a lista.
+          </p>
+        </JanelaVn>
       )}
-    </div>
-  );
+  </>);
 }
+
 
 // ─────────────────────────────────────────────────────────────────────────────
 // PAINEL DO ALMOXARIFADO — os itens sob controle e a contagem
@@ -1992,41 +1953,36 @@ function ModalCategoriasEstoque({ categorias, itens, currentUser, onClose, onMud
   };
 
   return (
-    <div className="modal-overlay acn-est-sobre" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-est-mc-caixa" role="dialog" aria-label="Categorias do estoque">
-        <div className="modal-title">🗂️ Categorias do estoque</div>
-        <div className="acn-est-dica">
-          Só para organizar a lista de itens sob controle (não é a categoria fiscal do cadastro de itens). A categoria de cada item é escolhida na própria lista.
-        </div>
+    <JanelaVn nome="Categorias do estoque" tamanho="pequena" titulo="Categorias do estoque" onFechar={onClose} caixa={{ 'data-acn-imediato': '' }}
+      sub="Só para organizar a lista de itens sob controle (não é a categoria fiscal do cadastro de itens). A categoria de cada item é escolhida na própria lista."
+      rodape={<Botao onClick={onClose}>Fechar</Botao>}>
         {categorias.length === 0 && <div className="acn-empty">Nenhuma categoria ainda. Crie a primeira abaixo.</div>}
         {categorias.map((c, idx: number) => (
-          <div className="acn-est-mc-linha" key={c.id}>
+          <div className="acn-estq-cat" key={c.id}>
             {editando?.id === c.id ? (<>
-              <input className="acn-input acn-est-cresce" autoFocus value={editando!.nome} onChange={e => setEditando({ id: c.id, nome: e.target.value })}
+              <input className="acn-input" autoFocus value={editando!.nome} aria-label={'Novo nome de ' + c.nome} onChange={e => setEditando({ id: c.id, nome: e.target.value })}
                 onKeyDown={e => { if (e.key === 'Enter') renomear(); }} />
-              <Botao className="acn-est-b acn-est-bt verde" disabled={ocupado} onClick={renomear}>Salvar</Botao>
-              <Botao className="acn-est-b acn-est-bt cinza" onClick={() => setEditando(null)}>Cancelar</Botao>
+              <Botao variante="primario" data-acn-parte disabled={ocupado} onClick={renomear}>Salvar</Botao>
+              <Botao onClick={() => setEditando(null)}>Cancelar</Botao>
             </>) : (<>
-              <span className="acn-est-mc-nome">{c.nome} <span className="acn-est-mc-qtd">· {itens.filter((i) => i.categoria_estoque_id === c.id).length} itens</span></span>
-              <Botao className="acn-est-b acn-est-mc-icone" title="Subir" aria-label={'Subir ' + c.nome} disabled={ocupado || idx === 0} onClick={() => mover(idx, -1)}>▲</Botao>
-              <Botao className="acn-est-b acn-est-mc-icone" title="Descer" aria-label={'Descer ' + c.nome} disabled={ocupado || idx === categorias.length - 1} onClick={() => mover(idx, 1)}>▼</Botao>
-              <Botao className="acn-est-b acn-est-mc-icone" title="Renomear" aria-label={'Renomear ' + c.nome} onClick={() => setEditando({ id: c.id, nome: c.nome })}>✎</Botao>
-              <Botao className="acn-est-b acn-est-mc-apagar" title="Apagar" aria-label={'Apagar ' + c.nome} disabled={ocupado} onClick={() => apagar(c)}>✕</Botao>
+              <span className="acn-estq-cat-nome"><b>{c.nome}</b> <span className="acn-ajuda">· {itens.filter((i) => i.categoria_estoque_id === c.id).length} itens</span></span>
+              <Botao variante="discreto" icone={mdiArrowUp} title="Subir" aria-label={'Subir ' + c.nome} disabled={ocupado || idx === 0} onClick={() => mover(idx, -1)} />
+              <Botao variante="discreto" icone={mdiArrowDown} title="Descer" aria-label={'Descer ' + c.nome} disabled={ocupado || idx === categorias.length - 1} onClick={() => mover(idx, 1)} />
+              <Botao variante="discreto" icone={mdiPencilOutline} title="Renomear" aria-label={'Renomear ' + c.nome} onClick={() => setEditando({ id: c.id, nome: c.nome })} />
+              <Botao variante="discreto" icone={mdiClose} title="Apagar" aria-label={'Apagar ' + c.nome} disabled={ocupado} onClick={() => apagar(c)} />
             </>)}
           </div>
         ))}
-        <div className="acn-est-mc-nova">
-          <input className="acn-input acn-est-cresce" placeholder="Nova categoria (ex.: Parafusos)" value={novo} onChange={e => setNovo(e.target.value)}
+        <div className="acn-estq-cat nova">
+          <input className="acn-input" aria-label="Nova categoria" placeholder="Nova categoria (ex.: Parafusos)" value={novo} onChange={e => setNovo(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') criar(); }} />
-          <Botao className="acn-est-b acn-est-bt verde" disabled={ocupado || !novo.trim()} onClick={criar}>Criar</Botao>
+          <Botao variante="primario" data-acn-parte disabled={ocupado || !novo.trim()} onClick={criar}>Criar</Botao>
         </div>
-        <div className="acn-est-mc-fecha">
-          <Botao className="acn-est-b acn-est-bt cinza" onClick={onClose}>Fechar</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
+
+
 /**
  * A janela de contagem de um item: cega (não mostra o saldo do sistema); só depois de digitar compara com o saldo de agora e, se diferir, manda conferir de novo.
  * Usada na aba Estoque e no "Contar agora" da linha do kit (Almoxarifado 5.5, 14/12/2026).
@@ -2078,38 +2034,38 @@ export function ModalContagem({ item, currentUser, onClose, onGravado, dica, mar
   };
 
   return (
-    <div className="modal-overlay acn-est-sobre">
-      <div className="modal-box acn-est-pe-modal" role="dialog" aria-modal="true" aria-label="Contagem">
-        <div className="modal-title">📦 Contagem — {item.nome}</div>
-        <div className="acn-est-dica">
+    <JanelaVn nome="Contagem" tamanho="pequena" titulo="Contagem" sub={item.nome} onFechar={salvando ? undefined : onClose}
+      rodape={<>
+        <Botao variante="primario" disabled={salvando} onClick={gravar}>{salvando ? 'Gravando...' : 'Gravar contagem'}</Botao>
+        <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-pcp-campos">
+        <p className="acn-ajuda">
           O saldo passa a ser exatamente o que você contar. A diferença fica registrada no extrato,
           com o saldo de antes e o de depois — nada é apagado.
+        </p>
+        {dica && <Faixa tom="info">{dica}</Faixa>}
+        <div>
+          <label className="acn-label" htmlFor="est-contagem">Quantidade contada na prateleira *</label>
+          <input id="est-contagem" type="number" min={0} step="any" autoFocus className="acn-input"
+            value={valor} onChange={e => setValor(e.target.value)} />
+          <p className="acn-ajuda">Em {item.unidade || 'UN'}. Se a contagem não bater com o sistema, a tela avisa antes de gravar.</p>
         </div>
-        {dica && <div className="acn-est-dica"><b>{dica}</b></div>}
-        <label className="acn-label">Quantidade contada na prateleira *</label>
-        <input type="number" min={0} step="any" autoFocus className="acn-input acn-est-pe-obs-campo"
-          value={valor} onChange={e => setValor(e.target.value)} />
-        <div className="acn-est-pe-contagem-nota">
-          Em {item.unidade || 'UN'}. Se a contagem não bater com o sistema, a tela avisa antes de gravar.
-        </div>
-        <label className="acn-label">Observação</label>
-        <input className="acn-input acn-est-pe-obs" value={obs}
-          onChange={e => setObs(e.target.value)} placeholder="Ex.: sobrou caixa fechada no fundo" />
-        <div className="acn-est-botoes">
-          <Botao className={'acn-est-b ' + ('acn-est-bt verde cresce' + (salvando ? ' ocupado' : ''))}
-            disabled={salvando} onClick={gravar}>
-            {salvando ? 'Gravando...' : 'Gravar contagem'}
-          </Botao>
-          <Botao className="acn-est-b acn-est-bt cinza" disabled={salvando}
-            onClick={onClose}>Cancelar</Botao>
+        <div>
+          <label className="acn-label" htmlFor="est-contagem-obs">Observação</label>
+          <input id="est-contagem-obs" className="acn-input" value={obs}
+            onChange={e => setObs(e.target.value)} placeholder="Ex.: sobrou caixa fechada no fundo" />
         </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
 
-export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | null }) {
+/** Os itens sob controle: em Lista (o item ao lado), em Tabela ou só os movimentos. `reposicao` é o quadro das solicitações, que mora na AlmoxarifadoTab. */
+export function PainelEstoque({ currentUser, visao, escolhido, onEscolher, reposicao }: {
+  currentUser?: UsuarioLogado | null; visao: VisaoDoEstoque; escolhido: string | null; onEscolher: (id: string | null) => void; reposicao: React.ReactNode;
+}) {
   const [itens, setItens] = useState<ItemCadastro[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [busca, setBusca] = useState('');
@@ -2129,7 +2085,9 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
   const [definindo, setDefinindo] = useState<ItemCadastro | null>(null);   // item ajustando mínimo/ideal
   const [formLimites, setFormLimites] = useState({ minimo: '', ideal: '' });
   const [movimentos, setMovimentos] = useState<MovimentoEstoque[]>([]);
-  const [verExtrato, setVerExtrato] = useState(false);
+  const [colocando, setColocando] = useState(false);   // janela "Colocar item sob controle"
+  const [soReposicao, setSoReposicao] = useState(false);   // filtro "Precisam de reposição"
+  const [jaLeu, setJaLeu] = useState(false);   // depois da primeira leitura a lista fica na tela enquanto relê; quem espera são os botões
   const [reservas, setReservas] = useState<Map<string, number>>(new Map());
   // Categorias do estoque (pedido do usuário em 07/10/2026): lista própria do Almoxarifado, separada da categoria fiscal do cadastro de itens.
   const [categorias, setCategorias] = useState<CategoriaEstoque[]>([]);
@@ -2158,6 +2116,7 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
     if (errMov) falhou.extrato = errMov.message; else setMovimentos((data || []) as unknown as MovimentoEstoque[]);
     setErroLeitura(falhou);
     setCarregando(false);
+    setJaLeu(true);
   };
   useEffect(() => { recarregar(); }, []);
 
@@ -2253,276 +2212,227 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
   };
 
   const filtradaPorBusca = itens.filter(i => combinaBusca([i.nome, i.codigo, i.local_estoque], busca));   // digitar o endereço ("A-03") lista a prateleira
-  const lista = filtradaPorBusca.filter(i => !filtroCat || (filtroCat === 'sem' ? !i.categoria_estoque_id : i.categoria_estoque_id === filtroCat));
+  const daCategoria = filtradaPorBusca.filter(i => !filtroCat || (filtroCat === 'sem' ? !i.categoria_estoque_id : i.categoria_estoque_id === filtroCat));
+  const precisa = (i: ItemCadastro) => pedeReposicao(situacaoEstoque(i).chave);
+  const lista = soReposicao ? daCategoria.filter(precisa) : daCategoria;
   // grupos da tabela: cada categoria na ordem escolhida pelo Almoxarifado, e "Sem categoria" por último; sem nenhuma categoria criada, a tabela segue sem cabeçalhos de grupo como antes
   const nomeDaCategoria = (id: string) => categorias.find(c => c.id === id)?.nome;
   const grupos = categorias.length === 0 ? [{ id: '', nome: '', itens: lista }] : [
     ...categorias.map(c => ({ id: c.id, nome: c.nome, itens: lista.filter(i => i.categoria_estoque_id === c.id) })),
     { id: 'sem', nome: 'Sem categoria', itens: lista.filter(i => !i.categoria_estoque_id || !nomeDaCategoria(i.categoria_estoque_id)) },
   ].filter(g => g.itens.length > 0);
-  let restam = linhasNaTela;
-  const gruposNaTela = grupos.map(g => { const mostrar = g.itens.slice(0, restam); restam -= mostrar.length; return { ...g, mostrar }; }).filter(g => g.mostrar.length > 0);
-  const abaixo = itens.filter(i => ['abaixo', 'zerado', 'negativo'].includes(situacaoEstoque(i).chave));
+  const gruposNaTela = cortarGrupos(grupos, linhasNaTela);
+  const naTela = gruposNaTela.flatMap(g => g.mostrar);
 
-  return (
-    <div className="sec-card acn-est-pe-cartao">
-      <div className="sec-hdr acn-est-pe-cab">
-        <span className="acn-est-pe-tit">📦 Estoque sob controle ({itens.length})</span>
-        <div className="acn-est-pe-acoes">
-          {abaixo.length > 0 && (
-            <span className="acn-est-pe-selo-baixo">
-              {abaixo.length} precisando de reposição
-            </span>
-          )}
-          {pode && itens.length > 0 && (
-            <Botao onClick={e => { e.stopPropagation(); rodarVarredura(); }} disabled={varrendo}
-              title="Conferir todos os itens controlados e abrir o que estiver faltando"
-              className={'acn-est-b ' + ('acn-est-pe-varre' + (varrendo ? ' espera' : ''))}>
-              {varrendo ? 'Conferindo…' : '🔎 Conferir mínimos'}
-            </Botao>
-          )}
-          {pode && (
-            <Botao className="acn-est-b acn-est-pe-categorias" onClick={e => { e.stopPropagation(); setGerindoCats(true); }}
-              title="Criar, renomear, ordenar e apagar as categorias do estoque">
-              🗂️ Categorias
-            </Botao>
-          )}
-          <Botao className="acn-est-b acn-est-pe-categorias" onClick={e => { e.stopPropagation(); setVendoReservas(true); }}
-            title="O que cada OP está segurando, e as reservas presas">
-            📌 Reservas
-          </Botao>
-          <Botao className="acn-est-b acn-est-pe-categorias" onClick={e => { e.stopPropagation(); setVendoRetiradas(true); }}
-            title="O que saiu no balcão, somado por centro de custo e por item">
-            📊 Retiradas por setor
-          </Botao>
-          {pode && (
-            <Botao className="acn-est-b acn-est-pe-categorias" onClick={e => { e.stopPropagation(); setListandoContagem(true); }}
-              title="Imprimir ou baixar a lista para contar a prateleira, sem o saldo do sistema">
-              🖨️ Lista de contagem
-            </Botao>
-          )}
-          {pode && (
-            <Botao className="acn-est-b acn-est-pe-categorias" onClick={e => { e.stopPropagation(); setCarregandoPlanilha(true); }}
-              title="Gravar de uma vez o saldo contado, por planilha, com conferência antes">
-              📥 Carregar planilha
-            </Botao>
-          )}
-          {pode && itens.length > 0 && (
-            <Botao className="acn-est-b acn-est-pe-retirada" onClick={e => { e.stopPropagation(); setRetirando(true); }}
-              title="Registrar o que alguém veio buscar no balcão">
-              📤 Registrar retirada
-            </Botao>
-          )}
+  // As condições moram aqui uma vez só: a Tabela e o detalhe usam os MESMOS selos, botões e menu.
+  const reservado = (i: ItemCadastro) => num(reservas.get(i.id));
+  const disponivel = (i: ItemCadastro) => num(i.estoque_atual) - reservado(i);
+  const botaoContar = (i: ItemCadastro, pequeno = false) => pode && <Botao variante="primario" pequeno={pequeno} data-acao="contar" disabled={carregando} onClick={() => setContando(i)}>Contar</Botao>;
+  const menuDo = (i: ItemCadastro) => pode && (
+    <MenuAcoes rotulo={`Mais ações de ${i.nome}`} itens={[
+      { rotulo: 'Definir mínimo e ideal', icone: mdiPencilOutline, desativado: carregando, onClick: () => abrirLimites(i) },
+      { rotulo: 'Tirar do controle de estoque', icone: mdiCloseCircleOutline, perigo: true, desativado: carregando,
+        onClick: () => desabilitarControle(i) },
+    ]} />
+  );
+  const localDo = (i: ItemCadastro) => (
+    <CelulaDoLocal item={{ id: i.id, nome: i.nome, local_estoque: i.local_estoque }} pode={!!pode}
+      onGravado={local => setItens(antes => antes.map(x => x.id === i.id ? { ...x, local_estoque: local } : x))} />
+  );
+  const podeCategoria = pode && categorias.length > 0;
+  const categoriaDo = (i: ItemCadastro) => (
+    <select className="acn-input acn-estq-cat-sel" value={i.categoria_estoque_id || ''} onChange={e => trocarCategoria(i, e.target.value)} aria-label={'Categoria de ' + i.nome}>
+      <option value="">— sem categoria —</option>
+      {categorias.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
+    </select>
+  );
+  const seloDo = (i: ItemCadastro) => { const s = situacaoEstoque(i); return <SeloVn tom={tomDaSituacao(s.chave)}>{s.texto}</SeloVn>; };
+  // peça guardada em dois estados: a bruta espera o acabamento e não serve para a produção ainda
+  const brutaNoMinimo = (i: ItemCadastro) => num(i.inacabado_minimo) > 0 && num(i.estoque_inacabado) <= num(i.inacabado_minimo);
+  const textoDaBruta = (i: ItemCadastro) => `${fmtQtd(i.estoque_inacabado)} sem acabamento${i.inacabado_minimo != null ? ` (mín. ${fmtQtd(i.inacabado_minimo)})` : ''}`;
+
+  const linhaDoItem = (i: ItemCadastro) => (
+    <ItemVn codigo={i.codigo || 'sem código'} selo={seloDo(i)} titulo={i.nome}
+      sub={[`saldo ${fmtQtd(i.estoque_atual)} ${i.unidade || 'UN'}`, reservado(i) > 0 ? `${fmtQtd(reservado(i))} reservado` : '', i.local_estoque].filter(Boolean).join(' · ')}
+      extra={i.tem_inacabado && <small className={brutaNoMinimo(i) ? 'acn-estq-atencao' : undefined}>{textoDaBruta(i)}{brutaNoMinimo(i) && ' · no mínimo'}</small>} />
+  );
+  const detalheDoItem = (i: ItemCadastro) => {
+    // tirou do controle (ou saiu da lista): sem botão que gravaria por cima
+    const saiu = jaLeu && !itens.some(x => x.id === i.id);
+    return (
+      // o endereço e a categoria gravam na hora: não há o que salvar ao sair do detalhe
+      <div data-teste="detalhe-item" data-item={i.codigo || i.id} data-acn-nao-suja>
+        <TituloVn selos={seloDo(i)} sub={[i.codigo ? `código ${i.codigo}` : 'sem código', `em ${i.unidade || 'UN'}`, i.categoria_estoque_id ? nomeDaCategoria(i.categoria_estoque_id) : ''].filter(Boolean).join(' · ')}>{i.nome}</TituloVn>
+        {saiu && <FaixaVn tom="info" titulo="Este item saiu do controle de estoque.">O que aparece aqui é a última leitura.</FaixaVn>}
+        <DadosVn dados={[
+          { rotulo: 'Saldo', valor: `${fmtQtd(i.estoque_atual)} ${i.unidade || 'UN'}`, tom: num(i.estoque_atual) <= 0 ? 'ruim' : undefined, titulo: 'O que está na prateleira' },
+          { rotulo: 'Reservado', valor: reservado(i) > 0 ? fmtQtd(reservado(i)) : '—', titulo: 'O que as OPs já separaram no papel' },
+          { rotulo: 'Disponível', valor: fmtQtd(disponivel(i)), tom: disponivel(i) < 0 ? 'ruim' : undefined, titulo: 'O saldo menos o reservado' },
+          { rotulo: 'Mínimo', valor: i.estoque_minimo == null ? '—' : fmtQtd(i.estoque_minimo), titulo: 'Onde a reposição dispara' },
+          { rotulo: 'Ideal', valor: i.estoque_ideal == null ? '—' : fmtQtd(i.estoque_ideal), titulo: 'Até onde repor' },
+        ]} />
+        {i.tem_inacabado && (
+          <FaixaVn tom={brutaNoMinimo(i) ? 'atencao' : 'info'} icone={mdiWrenchOutline} titulo={textoDaBruta(i) + (brutaNoMinimo(i) ? ' · no mínimo' : '')}>
+            A peça bruta espera o acabamento e ainda não serve para a produção.
+          </FaixaVn>
+        )}
+        {!saiu && <AcoesVn fim={menuDo(i)}>
+          {botaoContar(i)}
+          {pode && <Botao disabled={carregando} onClick={() => abrirLimites(i)}>Definir mínimo e ideal</Botao>}
+        </AcoesVn>}
+        <div className="acn-pcp-duas acn-estq-onde">
+          <CartaoVn titulo="Endereço na prateleira">{saiu ? i.local_estoque || '—' : localDo(i)}</CartaoVn>
+          {podeCategoria && !saiu && <CartaoVn titulo="Categoria">{categoriaDo(i)}</CartaoVn>}
         </div>
       </div>
-      <div className="sec-body">
-        <div className="acn-est-pe-intro">
-          Só os itens desta lista têm controle. Os demais circulam normalmente, sem baixa e sem travar nada —
-          é assim que dá para contar a prateleira aos poucos, começando pelos itens mais usados.
+    );
+  };
+
+  const vazio = !jaLeu ? 'Carregando...'
+    : !itens.length ? (erroLeitura.itens ? 'Não foi possível ler os itens: veja o aviso no alto.' : 'Nenhum item sob controle ainda. Comece pelos que mais saem — um ou dois já bastam para testar o caminho inteiro.')
+    : !lista.length ? (soReposicao && daCategoria.length ? 'Nenhum item deste filtro precisa de reposição.' : `Nenhum item ${filtroCat ? 'nesta categoria' : 'encontrado'}${busca.trim() ? ' com esse filtro' : ''}.`)
+    : '';
+  const faltaMostrar = lista.length > linhasNaTela && (
+    <Faixa tom="atencao" acao={<Botao pequeno onClick={() => setLinhasNaTela(n => n + LINHAS_POR_VEZ)}>Mostrar mais {LINHAS_POR_VEZ}</Botao>}>
+      Mostrando {linhasNaTela} de {lista.length} itens. Para achar um item, use o filtro por nome, código ou endereço{categorias.length ? ', ou a categoria' : ''}.
+    </Faixa>
+  );
+
+  // extrato recente: é o que dá confiança de que o saldo não muda sozinho
+  const extrato = (
+    <BlocoVn icone={mdiHistory} titulo={`Últimos movimentos (${movimentos.length})`} teste="extrato">
+      {!movimentos.length ? <p className="acn-ajuda">{!jaLeu ? 'Carregando...' : erroLeitura.extrato ? 'Não foi possível ler o extrato: veja o aviso no alto.' : 'Nenhum movimento registrado.'}</p> : (
+        <div className="acn-rolagem">
+          <table className="acn-tabela">
+            <thead><tr><th>Data</th><th>Item</th><th className="acn-dir">Quantidade</th><th className="acn-dir">Saldo depois</th><th>Motivo</th></tr></thead>
+            <tbody>
+              {movimentos.map(m => (
+                <tr key={m.id}>
+                  <td className="acn-nowrap">{new Date(m.criado_em).toLocaleDateString('pt-BR')}</td>
+                  <td>{m.item_nome}</td>
+                  <td className="acn-dir acn-nowrap"><b>{m.tipo === 'saida' ? '−' : m.tipo === 'entrada' ? '+' : '='}{fmtQtd(m.quantidade)}</b></td>
+                  <td className="acn-dir acn-nowrap">{fmtQtd(m.saldo_depois)}</td>
+                  <td>
+                    {/* o destino da retirada entra no extrato: é ele que
+                        diz para qual OP ou setor o material foi */}
+                    {m.motivo === MOTIVO.RETIRADA && m.retirado_por_nome
+                      ? `retirada — ${m.retirado_por_nome}${m.vinculo_descricao ? ` → ${m.vinculo_descricao}` : ''}`
+                      : m.motivo === MOTIVO.KITING ? `${m.tipo === 'entrada' ? 'voltou do kit' : 'kiting'} — ${m.vinculo_descricao || ''}`
+                      : m.motivo === MOTIVO.CONTAGEM ? `contagem — ${m.criado_por_nome || ''}`
+                      : m.motivo || ''}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
+      )}
+    </BlocoVn>
+  );
 
-        {pode && (
-          <div className="acn-est-pe-novo">
-            <div className="acn-est-pe-novo-tit">
-              ＋ Colocar mais um item sob controle
-            </div>
-            <input className="acn-est-pe-busca" value={procurarNovo} onChange={e => setProcurarNovo(e.target.value)}
-              placeholder="Procure pelo nome ou código do item (3 letras ou mais)" />
-            {achados.map(a => (
-              <div className="acn-est-pe-achado" key={a.id}>
-                <span className="acn-est-pe-achado-nome">
-                  {a.codigo ? <b>{a.codigo}</b> : null} {a.nome}
-                </span>
-                <Botao className="acn-est-b acn-est-pe-controlar" onClick={() => ligarControle(a)}>
-                  Controlar
-                </Botao>
-              </div>
-            ))}
-            {erroBusca && <div className="acn-est-pe-busca-erro">Não foi possível procurar ({erroBusca}).</div>}
-            {buscou && !achados.length && <div className="acn-est-pe-busca-vazia">Nenhum item encontrado entre os que ainda não estão sob controle.</div>}
-          </div>
-        )}
-
-        {(erroLeitura.itens || erroLeitura.reservas || erroLeitura.extrato) && (
-          <div className="acn-est-erro">
-            Não foi possível ler {[erroLeitura.itens && `a lista de itens (${erroLeitura.itens})`, erroLeitura.reservas && `as reservas (${erroLeitura.reservas})`, erroLeitura.extrato && `o extrato (${erroLeitura.extrato})`].filter(Boolean).join(', ')}.
-            {erroLeitura.reservas ? ' As colunas Reservado e Disponível podem estar erradas.' : ''}{erroLeitura.itens && itens.length ? ' A tabela mostra a última lista lida.' : ''}{' '}
-            <Botao className="acn-est-b acn-est-erro-bt" type="button" onClick={recarregar}>Tentar de novo</Botao>
-          </div>
-        )}
-        {erroCategorias && (
-          <div className="acn-est-erro">
-            Não foi possível ler as categorias do estoque ({erroCategorias}). A lista abaixo aparece sem separação por categoria.{' '}
-            <Botao className="acn-est-b acn-est-erro-bt" onClick={recarregar}>Tentar de novo</Botao>
-          </div>
-        )}
-        {categorias.length > 0 && itens.length > 0 && (
-          <div className="acn-est-pe-filtro">
-            <span className="acn-est-pe-filtro-rot">Categoria</span>
-            <select className="acn-est-pe-filtro-sel" value={filtroCat} onChange={e => setFiltroCat(e.target.value)} aria-label="Filtrar por categoria">
-              <option value="">Todas ({filtradaPorBusca.length})</option>
+  const nReposicao = daCategoria.filter(precisa).length;
+  return (<>
+    <div className="acn-pcp-topo acn-estq-barra" data-aberta={visao === 'lista' && escolhido ? '' : undefined}>
+      {visao !== 'movimentos' && (
+        <BarraVn>
+          <BuscaVn valor={busca} onChange={setBusca} data-busca-estoque="" dica="Filtrar por nome, código ou endereço" />
+          {categorias.length > 0 && itens.length > 0 && (
+            <select className="acn-input acn-estq-filtro-cat" value={filtroCat} onChange={e => setFiltroCat(e.target.value)} aria-label="Filtrar por categoria">
+              <option value="">Todas as categorias ({filtradaPorBusca.length})</option>
               {categorias.map(c => <option key={c.id} value={c.id}>{c.nome} ({filtradaPorBusca.filter(i => i.categoria_estoque_id === c.id).length})</option>)}
               {filtradaPorBusca.some(i => !i.categoria_estoque_id) && <option value="sem">Sem categoria ({filtradaPorBusca.filter(i => !i.categoria_estoque_id).length})</option>}
             </select>
-            {filtroCat && <Botao className="acn-est-b acn-est-pe-limpar" onClick={() => setFiltroCat('')}>✕ limpar</Botao>}
-          </div>
-        )}
-        {itens.length > 6 && (
-          <input className="acn-est-pe-filtra" value={busca} onChange={e => setBusca(e.target.value)} placeholder="Filtrar por nome, código ou endereço..." />
-        )}
-
-        {lista.length > linhasNaTela && (
-          <Faixa tom="atencao" acao={<Botao pequeno onClick={() => setLinhasNaTela(n => n + LINHAS_POR_VEZ)}>Mostrar mais {LINHAS_POR_VEZ}</Botao>}>
-            Mostrando {linhasNaTela} de {lista.length} itens. Para achar um item, use o filtro por nome, código ou endereço{categorias.length ? ', ou a categoria' : ''}.
+          )}
+          <Chips rotulo="Mostrar" ativo={soReposicao ? 'reposicao' : 'todos'} onChange={v => setSoReposicao(v === 'reposicao')} itens={[
+            { id: 'todos', rotulo: 'Todos', contagem: jaLeu && !erroLeitura.itens ? daCategoria.length : null },
+            { id: 'reposicao', rotulo: 'Precisam de reposição', contagem: jaLeu && !erroLeitura.itens ? nReposicao : null },
+          ]} />
+        </BarraVn>
+      )}
+      <div className="acn-estq-acoes" role="group" aria-label="Ações do estoque">
+        {pode && itens.length > 0 && <Botao pequeno variante="primario" icone={mdiTrayArrowUp} onClick={() => setRetirando(true)} title="Registrar o que alguém veio buscar no balcão">Registrar retirada</Botao>}
+        {pode && itens.length > 0 && <Botao pequeno icone={mdiMagnifyScan} onClick={rodarVarredura} disabled={varrendo} title="Conferir todos os itens controlados e abrir o que estiver faltando">{varrendo ? 'Conferindo…' : 'Conferir mínimos'}</Botao>}
+        {pode && <Botao pequeno icone={mdiPlus} onClick={() => setColocando(true)} title="Procurar no cadastro um item que ainda não tem controle">Colocar item sob controle</Botao>}
+        <Botao pequeno icone={mdiBookmarkOutline} onClick={() => setVendoReservas(true)} title="O que cada OP está segurando, e as reservas presas">Reservas</Botao>
+        <Botao pequeno icone={mdiChartBar} onClick={() => setVendoRetiradas(true)} title="O que saiu no balcão, somado por centro de custo e por item">Retiradas por setor</Botao>
+        {pode && <Botao pequeno icone={mdiPrinterOutline} onClick={() => setListandoContagem(true)} title="Imprimir ou baixar a lista para contar a prateleira, sem o saldo do sistema">Lista de contagem</Botao>}
+        {pode && <Botao pequeno icone={mdiUploadOutline} onClick={() => setCarregandoPlanilha(true)} title="Gravar de uma vez o saldo contado, por planilha, com conferência antes">Carregar planilha</Botao>}
+        {pode && <Botao pequeno icone={mdiShapeOutline} onClick={() => setGerindoCats(true)} title="Criar, renomear, ordenar e apagar as categorias do estoque">Categorias</Botao>}
+      </div>
+    </div>
+    {(erroLeitura.itens || erroLeitura.reservas || erroLeitura.extrato || erroCategorias) && (
+      <div className="acn-pcp-faixas">
+        {(erroLeitura.itens || erroLeitura.reservas || erroLeitura.extrato) && (
+          <Faixa tom="erro" acao={<Botao pequeno onClick={recarregar}>Tentar de novo</Botao>}>
+            Não foi possível ler {[erroLeitura.itens && `a lista de itens (${erroLeitura.itens})`, erroLeitura.reservas && `as reservas (${erroLeitura.reservas})`, erroLeitura.extrato && `o extrato (${erroLeitura.extrato})`].filter(Boolean).join(', ')}.
+            {erroLeitura.reservas ? ' As colunas Reservado e Disponível podem estar erradas.' : ''}{erroLeitura.itens && itens.length ? ' A lista mostra a última leitura.' : ''}
           </Faixa>
         )}
-
-        {carregando ? (
-          <div className="acn-empty">Carregando...</div>
-        ) : !itens.length ? (
-          !erroLeitura.itens && (
-            <div className="acn-empty">
-              Nenhum item sob controle ainda. Comece pelos que mais saem — um ou dois já bastam para testar o caminho inteiro.
-            </div>
-          )
-        ) : (
-          /* 18/11/2026 (plano de layout, L2): o cartão do estoque (.sec-card) corta o que passa da borda; no tablet em pé a coluna dos botões "Contar" e "Conferir" sumia sem barra de rolagem */
-          <div className="acn-rolagem">
-            <table className="acn-est-pe-tab">
-              <thead>
-                <tr className="acn-est-tr-cab">
-                  {['Código', 'Item', 'Local', ...(pode && categorias.length ? ['Categoria'] : []), 'Saldo', 'Reservado', 'Disponível', 'Mínimo', 'Ideal', 'Situação', ''].map(h => (
-                    <th key={h}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {grupos.length === 0 && (
-                  <tr><td className="acn-est-pe-vazio-td" colSpan={11}>Nenhum item nesta categoria{busca.trim() ? ' com esse filtro' : ''}.</td></tr>
-                )}
-                {gruposNaTela.map(g => (<React.Fragment key={g.id || 'todos'}>
-                {g.nome && (
-                  <tr>
-                    <td className="acn-est-pe-grupo" colSpan={11}>
-                      {g.nome} <span className="acn-est-pe-grupo-n">· {g.itens.length} {g.itens.length === 1 ? 'item' : 'itens'}
-                        {g.itens.filter(x => ['abaixo', 'zerado', 'negativo'].includes(situacaoEstoque(x).chave)).length > 0
-                          && <b className="acn-est-pe-grupo-rep"> · {g.itens.filter(x => ['abaixo', 'zerado', 'negativo'].includes(situacaoEstoque(x).chave)).length} precisando de reposição</b>}
-                      </span>
-                    </td>
-                  </tr>
-                )}
-                {g.mostrar.map(i => {
-                  const s = situacaoEstoque(i);
-                  return (
-                    <tr className="acn-est-tr" key={i.id}>
-                      <td className="acn-est-pe-cod">{i.codigo || '—'}</td>
-                      <td>
-                        {i.nome}
-                        {/* peça guardada em dois estados: a bruta espera o
-                            acabamento e não serve para a produção ainda */}
-                        {i.tem_inacabado && (
-                          <div className="acn-est-pe-inacab">
-                            🔧 {fmtQtd(i.estoque_inacabado)} sem acabamento
-                            {i.inacabado_minimo != null && ` (mín. ${fmtQtd(i.inacabado_minimo)})`}
-                            {num(i.inacabado_minimo) > 0 && num(i.estoque_inacabado) <= num(i.inacabado_minimo)
-                              && <b> · no mínimo</b>}
-                          </div>
-                        )}
-                      </td>
-                      {/* endereço de prateleira (14/12/2026): anota-se aqui mesmo */}
-                      <td>
-                        <CelulaDoLocal item={{ id: i.id, nome: i.nome, local_estoque: i.local_estoque }} pode={!!pode}
-                          onGravado={local => setItens(lista => lista.map(x => x.id === i.id ? { ...x, local_estoque: local } : x))} />
-                      </td>
-                      {pode && categorias.length > 0 && (
-                        <td>
-                          <select className="acn-est-pe-cat-sel" value={i.categoria_estoque_id || ''} onChange={e => trocarCategoria(i, e.target.value)} aria-label={'Categoria de ' + i.nome}>
-                            <option value="">— sem categoria —</option>
-                            {categorias.map(c => <option key={c.id} value={c.id}>{c.nome}</option>)}
-                          </select>
-                        </td>
-                      )}
-                      <td className="acn-est-td-forte">{fmtQtd(i.estoque_atual)} {i.unidade || 'UN'}</td>
-                      {/* saldo é o que está na prateleira; disponível é o que ainda
-                          não tem dono. A diferença é o que outra OP já levou no papel. */}
-                      <td className={'acn-est-pe-reserv' + (num(reservas.get(i.id)) > 0 ? ' tem' : '')}>
-                        {num(reservas.get(i.id)) > 0 ? fmtQtd(reservas.get(i.id)) : '—'}
-                      </td>
-                      <td className={'acn-est-pe-disp' + (num(i.estoque_atual) - num(reservas.get(i.id)) < 0 ? ' neg' : '')}>
-                        {fmtQtd(num(i.estoque_atual) - num(reservas.get(i.id)))}
-                      </td>
-                      <td className="acn-est-pe-td-dim">{i.estoque_minimo == null ? '—' : fmtQtd(i.estoque_minimo)}</td>
-                      <td className="acn-est-pe-td-dim">{i.estoque_ideal == null ? '—' : fmtQtd(i.estoque_ideal)}</td>
-                      <td>
-                        <span className={'acn-est-pe-sit ' + s.chave}>
-                          {s.texto}
-                        </span>
-                      </td>
-                      <td className="acn-est-pe-td-dir">
-                        {pode && (
-                          <div className="acn-est-pe-acoes-linha">
-                            <Botao className="acn-est-b acn-est-pe-contar" onClick={() => setContando(i)}>
-                              Contar
-                            </Botao>
-                            <MenuAcoes itens={[
-                              { rotulo: 'Definir mínimo e ideal', icone: mdiPencilOutline, onClick: () => abrirLimites(i) },
-                              { rotulo: 'Tirar do controle de estoque', icone: mdiCloseCircleOutline, perigo: true,
-                                onClick: () => desabilitarControle(i) },
-                            ]} />
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-                </React.Fragment>))}
-              </tbody>
-            </table>
-          </div>
-        )}
-
-        {/* extrato recente: é o que dá confiança de que o saldo não muda sozinho */}
-        {movimentos.length > 0 && (
-          <div className="acn-est-pe-extrato">
-            <Botao className="acn-est-b acn-est-pe-extrato-bt" onClick={() => setVerExtrato(v => !v)}>
-              {verExtrato ? '▾' : '▸'} Últimos movimentos ({movimentos.length})
-            </Botao>
-            {verExtrato && (
-              <table className="acn-est-pe-extrato-tab">
-                <tbody>
-                  {movimentos.map(m => {
-                    const sinal = m.tipo === 'saida' ? '−' : m.tipo === 'entrada' ? '+' : '=';
-                    const tom = m.tipo === 'saida' ? 'saida' : m.tipo === 'entrada' ? 'entrada' : 'outro';
-                    return (
-                      <tr className="acn-est-tr" key={m.id}>
-                        <td className="acn-est-pe-mov-data">
-                          {new Date(m.criado_em).toLocaleDateString('pt-BR')}
-                        </td>
-                        <td>{m.item_nome}</td>
-                        <td className={'acn-est-pe-mov-q ' + tom}>
-                          {sinal}{fmtQtd(m.quantidade)}
-                        </td>
-                        <td className="acn-est-pe-mov-saldo">
-                          saldo {fmtQtd(m.saldo_depois)}
-                        </td>
-                        <td className="acn-est-pe-mov-motivo">
-                          {/* o destino da retirada entra no extrato: é ele que
-                              diz para qual OP ou setor o material foi */}
-                          {m.motivo === MOTIVO.RETIRADA && m.retirado_por_nome
-                            ? `retirada — ${m.retirado_por_nome}${m.vinculo_descricao ? ` → ${m.vinculo_descricao}` : ''}`
-                            : m.motivo === MOTIVO.KITING ? `${m.tipo === 'entrada' ? 'voltou do kit' : 'kiting'} — ${m.vinculo_descricao || ''}`
-                            : m.motivo === MOTIVO.CONTAGEM ? `contagem — ${m.criado_por_nome || ''}`
-                            : m.motivo || ''}
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            )}
-          </div>
+        {erroCategorias && (
+          <Faixa tom="erro" acao={<Botao pequeno onClick={recarregar}>Tentar de novo</Botao>}>
+            Não foi possível ler as categorias do estoque ({erroCategorias}). A lista abaixo aparece sem separação por categoria.
+          </Faixa>
         )}
       </div>
+    )}
+
+    {visao === 'lista' && (
+      <ListaDetalhe<ItemCadastro> itens={naTela} chave={i => i.id} escolhido={escolhido} onEscolher={onEscolher} rotulo="lista" linha={linhaDoItem} detalhe={detalheDoItem}
+        grupos={categorias.length ? gruposNaTela.map(g => ({ id: g.id, rotulo: rotuloDoGrupo(g, g.itens.filter(precisa).length) })) : undefined}
+        grupoDe={i => (i.categoria_estoque_id && nomeDaCategoria(i.categoria_estoque_id) ? i.categoria_estoque_id : 'sem')}
+        aviso={vazio ? <div className="acn-empty">{vazio}</div> : faltaMostrar}
+        semEscolha={itens.length > 0 && <>
+          Escolha um item da lista para ver o saldo, contar e definir o mínimo.
+          <p className="acn-ajuda">Só os itens desta lista têm controle. Os demais circulam normalmente, sem baixa e sem travar nada — é assim que dá para contar a prateleira aos poucos, começando pelos itens mais usados.</p>
+        </>} />
+    )}
+
+    {visao === 'tabela' && (<>
+      <p className="acn-ajuda">
+        Só os itens desta lista têm controle. Os demais circulam normalmente, sem baixa e sem travar nada —
+        é assim que dá para contar a prateleira aos poucos, começando pelos itens mais usados.
+      </p>
+      {faltaMostrar}
+      {vazio ? <div className="acn-empty">{vazio}</div> : (
+        <div className="acn-rolagem">
+          <table className="acn-tabela acn-estq-tabela" data-teste="tabela-estoque">
+            <thead>
+              <tr>
+                <th>Código</th><th>Item</th><th>Local</th>{podeCategoria && <th>Categoria</th>}
+                <th className="acn-dir">Saldo</th><th className="acn-dir">Reservado</th><th className="acn-dir">Disponível</th><th className="acn-dir">Mínimo</th><th className="acn-dir">Ideal</th><th>Situação</th>{pode && <th>Ações</th>}
+              </tr>
+            </thead>
+            <tbody>
+              {gruposNaTela.map(g => (<React.Fragment key={g.id || 'todos'}>
+                {g.nome && <tr className="acn-estq-grupo"><td colSpan={9 + (podeCategoria ? 1 : 0) + (pode ? 1 : 0)}>{g.nome} · {g.itens.length} {g.itens.length === 1 ? 'item' : 'itens'}{g.itens.some(precisa) && <b> · {g.itens.filter(precisa).length} precisando de reposição</b>}</td></tr>}
+                {g.mostrar.map(i => (
+                  <tr key={i.id} data-item={i.codigo || i.id}>
+                    <td className="acn-nowrap"><b>{i.codigo || '—'}</b></td>
+                    <td>
+                      {i.nome}
+                      {i.tem_inacabado && <small className={brutaNoMinimo(i) ? 'acn-estq-atencao' : undefined}><Icone path={mdiWrenchOutline} size={13} /> {textoDaBruta(i)}{brutaNoMinimo(i) && <b> · no mínimo</b>}</small>}
+                    </td>
+                    {/* endereço de prateleira (14/12/2026): anota-se aqui mesmo */}
+                    <td>{localDo(i)}</td>
+                    {podeCategoria && <td>{categoriaDo(i)}</td>}
+                    <td className="acn-dir acn-nowrap"><b>{fmtQtd(i.estoque_atual)} {i.unidade || 'UN'}</b></td>
+                    {/* saldo é o que está na prateleira; disponível é o que ainda
+                        não tem dono. A diferença é o que outra OP já levou no papel. */}
+                    <td className="acn-dir">{reservado(i) > 0 ? fmtQtd(reservado(i)) : '—'}</td>
+                    <td className="acn-dir"><b className={disponivel(i) < 0 ? 'acn-estq-ruim' : undefined}>{fmtQtd(disponivel(i))}</b></td>
+                    <td className="acn-dir">{i.estoque_minimo == null ? '—' : fmtQtd(i.estoque_minimo)}</td>
+                    <td className="acn-dir">{i.estoque_ideal == null ? '—' : fmtQtd(i.estoque_ideal)}</td>
+                    <td>{seloDo(i)}</td>
+                    {pode && <td><div className="acn-acoes-linha">{botaoContar(i, true)}{menuDo(i)}</div></td>}
+                  </tr>
+                ))}
+              </React.Fragment>))}
+            </tbody>
+          </table>
+        </div>
+      )}
+    </>)}
+    {visao !== 'lista' && <div className="acn-estq-embaixo">{reposicao}{extrato}</div>}
 
       {vendoRetiradas && <ModalRetiradasPorSetor onClose={() => setVendoRetiradas(false)} />}
       {vendoReservas && (
@@ -2543,47 +2453,62 @@ export function PainelEstoque({ currentUser }: { currentUser?: UsuarioLogado | n
           onClose={() => setGerindoCats(false)} onMudou={recarregar} />
       )}
 
+      {colocando && (
+        <JanelaVn nome="Colocar item sob controle" tamanho="pequena" titulo="Colocar item sob controle" onFechar={() => setColocando(false)} caixa={{ 'data-acn-nao-suja': '' }}
+          sub="O item começa com saldo zero: conte a prateleira logo em seguida."
+          rodape={<Botao onClick={() => setColocando(false)}>Fechar</Botao>}>
+          <input className="acn-input acn-estq-procura" autoFocus value={procurarNovo} onChange={e => setProcurarNovo(e.target.value)} aria-label="Procurar item no cadastro"
+            placeholder="Procure pelo nome ou código do item (3 letras ou mais)" />
+          {achados.map(a => (
+            <div className="acn-estq-achado" key={a.id}>
+              <span>{a.codigo ? <b>{a.codigo}</b> : null} {a.nome}</span>
+              <Botao pequeno onClick={() => ligarControle(a)}>Controlar</Botao>
+            </div>
+          ))}
+          {erroBusca && <Faixa tom="erro">Não foi possível procurar ({erroBusca}).</Faixa>}
+          {buscou && !achados.length && <p className="acn-ajuda">Nenhum item encontrado entre os que ainda não estão sob controle.</p>}
+        </JanelaVn>
+      )}
+
       {definindo && (
-        <div className="modal-overlay acn-est-sobre">
-          <div className="modal-box acn-est-pe-modal">
-            <div className="modal-title">🎯 Mínimo e ideal — {definindo.nome}</div>
-            <div className="acn-est-dica">
+        <JanelaVn nome="Mínimo e ideal" tamanho="pequena" titulo="Mínimo e ideal" sub={definindo.nome} onFechar={() => setDefinindo(null)}
+          rodape={<>
+            <Botao variante="primario" onClick={gravarLimites}>Salvar</Botao>
+            <Botao onClick={() => setDefinindo(null)}>Cancelar</Botao>
+          </>}>
+          <div className="acn-pcp-campos">
+            <p className="acn-ajuda">
               O mínimo é onde a compra dispara. O ideal é até onde repor: o pedido é a diferença entre
               o saldo e o ideal, para não pedir de novo na semana seguinte.
-            </div>
-            <div className="acn-est-pe-limites-grade">
+            </p>
+            <div className="acn-estq-dois">
               <div>
-                <label className="acn-label">Estoque mínimo</label>
-                <input type="number" min={0} step="any" autoFocus className="acn-input acn-est-pe-largo"
+                <label className="acn-label" htmlFor="est-minimo">Estoque mínimo</label>
+                <input id="est-minimo" type="number" min={0} step="any" autoFocus className="acn-input"
                   value={formLimites.minimo} onChange={e => setFormLimites(f => ({ ...f, minimo: e.target.value }))}
                   placeholder="ex.: 10" />
               </div>
               <div>
-                <label className="acn-label">Estoque ideal</label>
-                <input type="number" min={0} step="any" className="acn-input acn-est-pe-largo"
+                <label className="acn-label" htmlFor="est-ideal">Estoque ideal</label>
+                <input id="est-ideal" type="number" min={0} step="any" className="acn-input"
                   value={formLimites.ideal} onChange={e => setFormLimites(f => ({ ...f, ideal: e.target.value }))}
                   placeholder="ex.: 50" />
               </div>
             </div>
-            <div className="acn-est-pe-saldo-hoje">
+            <p className="acn-ajuda">
               Saldo de hoje: <b>{fmtQtd(definindo.estoque_atual)} {definindo.unidade || 'UN'}</b>.
               {formLimites.minimo !== '' && formLimites.ideal !== '' && num(formLimites.ideal) > num(formLimites.minimo) && (
                 <> Batendo o mínimo, o pedido sairia com {fmtQtd(Math.max(num(formLimites.ideal) - num(formLimites.minimo), 0))} ou mais.</>
               )}
               {formLimites.minimo === '' && <> Sem mínimo, este item não pede compra sozinho.</>}
-            </div>
-            <div className="acn-est-botoes">
-              <Botao className="acn-est-b acn-est-bt verde cresce" onClick={gravarLimites}>Salvar</Botao>
-              <Botao className="acn-est-b acn-est-bt cinza" onClick={() => setDefinindo(null)}>Cancelar</Botao>
-            </div>
+            </p>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {contando && (
         <ModalContagem item={contando} currentUser={currentUser} onClose={() => setContando(null)}
           onGravado={() => { setContando(null); recarregar(); }} />
       )}
-    </div>
-  );
+  </>);
 }

@@ -86,7 +86,7 @@ import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
 import './almoxfila.css';
 // Visual novo (etapa 4, 25/12/2026): a fila em lista e detalhe
-import { AbasVn, BarraVn, BuscaVn, FaixaVn, VisaoVn } from './VisualNovo';
+import { AbasVn, BarraVn, BuscaVn, FaixaVn, SeloVn, VisaoVn } from './VisualNovo';
 import { ItemVn, ListaDetalhe } from './VisualNovoLista';
 import { JanelaVn } from './VisualNovoJanela';
 import { BlocoVn } from './VisualNovoBloco';
@@ -95,6 +95,7 @@ import { SeloDoPrazoVn } from './PcpDetalhe';
 import { DetalheDaOp, DetalheDoLote, MolduraDoAlmoxarifado, PainelHoje, Separacao } from './AlmoxDetalhe';
 import { VISOES_DO_ALMOX, agruparAFila, ehVisaoDoAlmox, idDoItem, lembrarVisao, linhasDaSeparacao, resumoDoLoteNaFila, resumoNaFila, unidadesDoItem, unidadesDoLote, visaoLembrada, type ItemDaFila } from './AlmoxLista';
 import { conferenciaPorItem } from './ItensAgrupados';
+import { VISOES_DO_ESTOQUE, ehVisaoDoEstoque, lembrarVisaoDoEstoque, visaoDoComparado, visaoLembradaDoEstoque, type VisaoDoEstoque } from './EstoqueLista';
 import './visual-novo-almox.css';
 import './visual-novo-kit.css';
 import { useAbaNoEndereco } from './AbaNoEndereco';   // 14/12/2026: a tela em abas
@@ -138,6 +139,14 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   const [viuEstoque, setViuEstoque] = useState(false);
   if (aba === 'estoque' && !viuEstoque) setViuEstoque(true);
   const [verEstoque, setVerEstoque] = useFiltroNoEndereco({ tela: cap.telaNoEndereco, aba: 'estoque', chave: 'ver', padrao: 'saldos', validar: v => v === 'saldos' || v === 'comparado' });
+  // Visual novo (etapa 4, 25/12/2026): os saldos e o comparado em Lista (o item ao lado) ou Tabela; a visão é a mesma para os dois e a tela lembra dela neste navegador
+  const [visaoEstoque, setVisaoEstoqueNoEndereco] = useFiltroNoEndereco({ tela: cap.telaNoEndereco, aba: 'estoque', chave: 'visao', padrao: useRef(visaoLembradaDoEstoque()).current, validar: ehVisaoDoEstoque });
+  const setVisaoEstoque = (v: string) => { lembrarVisaoDoEstoque(v); setVisaoEstoqueNoEndereco(v); };
+  const visaoDosSaldos: VisaoDoEstoque = ehVisaoDoEstoque(visaoEstoque) ? visaoEstoque : 'lista';
+  const comparando = verEstoque === 'comparado';
+  const visaoNoEstoque = comparando ? visaoDoComparado(visaoDosSaldos) : visaoDosSaldos;
+  const [itemDoEstoque, setItemDoEstoque] = useState<string | null>(null);
+  const [itemComparado, setItemComparado] = useState<string | null>(null);
   const [pedindoTerceiro, setPedindoTerceiro] = useState(false);   // janela "Solicitar serviço de terceiro" (só no Almoxarifado, T2 de Serviços de terceiros, 23/11/2026)
   // Onda 0 (11/12/2026), item 0.1: uma ação por vez. Um clique duplo em "CONFIRMAR KITING 100%" gravava duas vezes (duas linhas de histórico, dois recados, duas baixas), porque o botão
   // não desligava no 1º clique e a ação tem várias esperas antes de mudar a OP. A trava é por ação; `emCurso` só serve para desligar o botão e mudar o texto dele.
@@ -1601,7 +1610,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       aoVoltarAoLote={unidadesDoLote(opls, base).length > 1 ? () => verNaLista('lote:' + base, base) : undefined} />;
   };
 
-  const emLista = aba === 'fila' && visao === 'lista';
+  const emLista = (aba === 'fila' && visao === 'lista') || (aba === 'estoque' && visaoNoEstoque === 'lista');
   const jaFechei = (aberto: boolean) => (<>
     {/* Venda composta (T3, 22/10/2026): a parte deste setor já está embalada e a OP espera o outro; enquanto ele não terminar dá para refazer a parte */}
     {aguardandoOutro.length > 0 && (
@@ -1750,7 +1759,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
 
   return (
     <>
-    <MolduraDoAlmoxarifado telecom={cap.telecom} rola={!emLista} antigo={aba === 'estoque'} faixas={faixas}
+    <MolduraDoAlmoxarifado telecom={cap.telecom} rola={!emLista} faixas={faixas}
       abas={cap.temAbas && (
         <AbasVn ativa={aba} onChange={setAba} itens={[
           { id: 'fila', rotulo: 'Fila', icone: mdiFormatListChecks, contagem: loading || (erroLeitura && !opls.length) ? null : opls.length },
@@ -1855,26 +1864,19 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       {cap.temAbas && (<>
       {/* ── Aba Estoque: a lista dos itens que já têm saldo contado (Estoque.tsx) e a reposição ── */}
       {viuEstoque && (
-      <div hidden={aba !== 'estoque'}>
-      {/* 25/12/2026: a mesma tela do Compras, com o que ainda vai chegar e se vai faltar */}
-      <div className="acn-fcad-barra">
-        <Chips rotulo="Ver o estoque" ativo={verEstoque} onChange={setVerEstoque} itens={[{ id: 'saldos', rotulo: 'Saldos e contagem' }, { id: 'comparado', rotulo: 'Comparado com o que vai chegar' }]} />
+      <div className="acn-pcp-aba" hidden={aba !== 'estoque'}>
+      <div className="acn-pcp-topo acn-estq-topo" data-aberta={visaoNoEstoque === 'lista' && (comparando ? itemComparado : itemDoEstoque) ? '' : undefined}>
+        <BarraVn direita={<VisaoVn ativo={visaoNoEstoque} onChange={setVisaoEstoque} itens={VISOES_DO_ESTOQUE.filter(v => !comparando || v.id !== 'movimentos').map(v => ({ id: v.id, rotulo: v.rotulo }))} />}>
+          <Chips rotulo="Ver o estoque" ativo={verEstoque} onChange={setVerEstoque} itens={[{ id: 'saldos', rotulo: 'Saldos e contagem' }, { id: 'comparado', rotulo: 'Comparado com o que vai chegar' }]} />
+        </BarraVn>
       </div>
-      {verEstoque === 'comparado' && aba === 'estoque' && <TelaSobDemanda><EstoqueComparadoTela tela="almoxarifado" /></TelaSobDemanda>}
-      <div hidden={verEstoque !== 'saldos'}>
-      <PainelEstoque currentUser={currentUser} />
-
-      {/* SOLICITAÇÃO DE REPOSIÇÃO DE ESTOQUE — pede fabricação interna (OFI) ao
-          setor que fabrica aquele item, ou Compras quando não é fabricação
-          interna. Passa por liberação do PCP antes de cair na fila certa. */}
-      <div className="sec-card acn-alm-reposicao">
-        <div className="sec-hdr">
-          <span className="acn-alm-titulo"><Icone path={mdiPackageVariantClosed} size={16} /> Solicitar Reposição de Estoque</span>
-          <Botao pequeno onClick={() => setModalReposicao(true)}>
-            + Nova Solicitação
-          </Botao>
-        </div>
-        <div className="sec-body acn-alm-solic-corpo">
+      {/* 25/12/2026: a mesma tela do Compras, com o que ainda vai chegar e se vai faltar */}
+      {comparando && aba === 'estoque' && <TelaSobDemanda><EstoqueComparadoTela tela="almoxarifado" lista={visaoNoEstoque === 'lista' ? { escolhido: itemComparado, onEscolher: setItemComparado } : null} /></TelaSobDemanda>}
+      <div className="acn-pcp-aba" hidden={comparando}>
+      <PainelEstoque currentUser={currentUser} visao={visaoDosSaldos} escolhido={itemDoEstoque} onEscolher={setItemDoEstoque} reposicao={
+        /* SOLICITAÇÃO DE REPOSIÇÃO DE ESTOQUE — pede fabricação interna (OFI) ao setor que fabrica aquele item, ou Compras quando não é fabricação interna.
+           Passa por liberação do PCP antes de cair na fila certa. */
+        <BlocoVn icone={mdiPackageVariantClosed} titulo="Solicitar Reposição de Estoque" teste="reposicao" extra={<span><Botao pequeno icone={mdiPlus} onClick={() => setModalReposicao(true)}>Nova Solicitação</Botao></span>}>
           {erroSolicitacoes && (
             <Faixa tom="erro" acao={<Botao pequeno onClick={fetchSolicitacoes}>Tentar de novo</Botao>}>
               Não foi possível ler as solicitações ({erroSolicitacoes}).
@@ -1883,20 +1885,20 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
           {minhasSolicitacoes.length === 0 && !erroSolicitacoes ? (
             <div className="acn-empty">Nenhuma solicitação de reposição ainda.</div>
           ) : (
-            minhasSolicitacoes.map((s) => (
-              <div key={s.id} className="acn-alm-solic">
-                <span className="acn-alm-solic-texto">
-                  <strong>{s.item_nome}</strong> — {s.quantidade}
-                  {s.vinculo_descricao && <span className="acn-sub-info"> · <Icone path={mdiLinkVariant} size={12} /> {s.vinculo_descricao}</span>}
-                </span>
-                <Selo ponto={false} familia={s.status === 'Aguardando Liberação PCP' ? 'atencao' : s.status.startsWith('Roteado') ? 'ok' : 'erro'}>
-                  {s.status}
-                </Selo>
-              </div>
-            ))
+            <div className="acn-pcp-solics">
+              {minhasSolicitacoes.map((s) => (
+                <div key={s.id} className="acn-alm-solic">
+                  <span className="acn-alm-solic-texto">
+                    <strong>{s.item_nome}</strong> — {s.quantidade}
+                    {s.vinculo_descricao && <span className="acn-sub-info"> · <Icone path={mdiLinkVariant} size={12} /> {s.vinculo_descricao}</span>}
+                  </span>
+                  <SeloVn tom={s.status === 'Aguardando Liberação PCP' ? 'atencao' : s.status.startsWith('Roteado') ? 'bom' : 'ruim'}>{s.status}</SeloVn>
+                </div>
+              ))}
+            </div>
           )}
-        </div>
-      </div>
+        </BlocoVn>
+      } />
       </div>
       {modalReposicao && (
         <JanelaDeReposicao currentUser={currentUser}
