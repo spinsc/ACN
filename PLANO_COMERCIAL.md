@@ -198,7 +198,7 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 - **4.2** Lista e card mostram prometida × previsão e "carro chega/chegou"; "carros chegaram" marcando várias unidades de uma vez. [P/M]
 - **4.3** O aviso de "entrega" ao Comercial passa a sair quando a prometida está em risco (hoje são 289 em 90 dias, a maior parte sem efeito). Vizinho: Calendário. [P]
 
-**Onda 4, como ficou (25/12/2026; construída e testada com dado inventado; falta ensaiar e aplicar o SQL e publicar):**
+**Onda 4, como ficou (25/12/2026; SQL ensaiado (22 de 22) e aplicado, tela publicada no mesmo dia; falta o uso real):**
 
 - **4.1** A **data prometida** nasce com a OP, copiada do que a Nova OP já pede (D25): a data ou "N dias depois da chegada do carro" (vira data quando o carro chega). Vale para Nova OP, cópia, lote e desmembrar; OP de garantia fica de fora; **nenhuma OP que já existia foi preenchida**. Depois só muda pela janela **Data prometida** (janela da OP), com motivo e histórico, por quem vendeu, pelos gerentes ou pelo Admin (D26); a previsão da fábrica segue ao lado. Na retomada de uma OP pausada o sistema **pergunta** se os dias parados somam à prometida (D27). A Nova OP avisa que a data digitada é a prometida.
 - **4.2** A lista "OPs em aberto" mostra prometida (vermelha em risco) e carro previsto ou chegado; o card ganha **Prazo em risco**; o lote diz quantas unidades estão em risco; **"Chegaram outros carros do lote…"** grava as chegadas de uma vez com um aviso por pessoa.
