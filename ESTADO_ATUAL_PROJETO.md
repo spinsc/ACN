@@ -5,7 +5,7 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Leituras de estoque acima de 1.000 linhas (25/12/2026): corrigidas e commitadas, NÃO publicadas** (nada no banco). Painel, "Conferir mínimos", reservas, sinal da fila, prévia do kiting e troca de resposta; o painel passa a desenhar 300 linhas por vez; o estoque comparado passa a descontar o que já saiu da reserva.
+**Leituras de estoque acima de 1.000 linhas (25/12/2026): publicadas, com o OK do Matheus** (commit `cabf1a5f`; nada no banco). Painel, "Conferir mínimos", reservas, sinal da fila, prévia do kiting e troca de resposta; o painel passa a desenhar 300 linhas por vez; o estoque comparado passa a descontar o que já saiu da reserva.
 
 **Estoque comparado (25/12/2026): publicado, com o OK do Matheus** (commit `cfe8630c`; nada no banco). Falta o uso real. Compras › Estoque comparado e Almoxarifado › Estoque › Comparado. Decisões do Matheus: as duas telas; só pedido comprado conta como "vai chegar"; vermelho no mínimo ou abaixo; itens com controle e os sem controle com reserva ou compra. Testes: regras 24, 15 de 15 defeitos plantados, tela 19 de 19 com dado inventado, e uma leitura real só de olhar (24 itens, 2 vão faltar).
 
