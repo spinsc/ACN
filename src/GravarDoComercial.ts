@@ -3,6 +3,7 @@
 // vendidos só é regravada se ninguém a mudou desde a leitura. Testado nos dois sentidos em src/__tests__/regras/gravar_do_comercial.test.ts.
 import { bancoCrm, bancoOp } from './banco';
 import { kitFechado } from './MudancaDeVenda';
+import { emAberto } from './FocoDoQuadro';
 import type { Database as BancoDoCrm } from './banco/tipos.crm';
 import type { Database as BancoDaOp } from './banco/tipos.op';
 
@@ -18,6 +19,19 @@ export async function gravarCardNoEstagio(card: { id: string; estagio_id?: strin
   const { data, error } = await consulta.select('id');
   if (error) return { erro: error.message };
   return { erro: data?.length ? '' : FRASE_CARD_MUDOU };
+}
+
+/**
+ * A anotação no card conta como movimento (Onda 7.1): renova o `atualizado_em`, só do card ainda em aberto (no encerrado essa data é a do "Mês do pipeline"). `erro` vazio =
+ * marcou ou não havia o que marcar; `marcou` diz se a linha mudou.
+ */
+export async function marcarCardMexido(cardId: string, quando = new Date().toISOString()): Promise<{ erro: string; marcou: boolean }> {
+  const { data: etapas, error } = await bancoCrm.from('crm_estagios_funil').select('id,tipo');
+  if (error) return { erro: error.message, marcou: false };
+  const abertas = (etapas || []).filter(e => emAberto(e.tipo)).map(e => e.id);
+  const { data, error: erroMarcar } = await bancoCrm.from('crm_oportunidades').update({ atualizado_em: quando }).eq('id', cardId).in('estagio_id', abertas).select('id');
+  if (erroMarcar) return { erro: erroMarcar.message, marcou: false };
+  return { erro: '', marcou: !!data?.length };
 }
 
 /** Mesmos itens, na mesma ordem (chave ausente e `undefined` são a mesma coisa; a ordem das chaves não conta). */

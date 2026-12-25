@@ -239,6 +239,10 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 - **7.4** Indicadores: conversão, dias por etapa, dias esperando liberação, % entregue na data prometida (depois da Onda 4). [M/G]
 - **7.5** Os 31 cards antigos em etapa do funil errado: arrumar só com o OK do Matheus, com a lista na mão. [P]
 
+**7.1 e 7.3, como ficaram (publicadas em 25/12/2026; só tela, nada no banco; antecipadas à conversa com o pessoal por pedido do Matheus):**
+- **7.1** No quadro, três botões "Acompanhar": **Retorno atrasado**, **Sem próximo contato** e **Parados há 30+ dias**, cada um com a contagem; clicar no ligado desliga. Os botões valem só no quadro: os números do funil e o Relatório continuam inteiros. Anotar no card (andamento pelas duas janelas, resposta pela caixa de Menções e a nota do pedido de compra) passou a contar como mexida, só em card aberto. No dia da construção o quadro tinha 89 cards em aberto: 30 atrasados, 58 sem próximo contato e 73 parados.
+- **7.3** Botão **"Passar cards e OPs"** (Admin e Gerente Comercial): escolhe de quem e para quem, com o que vai marcado de partida. O responsável muda (e o vendedor da OP, quando é a pessoa); só muda o que continua aberto e no nome de quem a janela mostrava. O histórico do card e da OP (dizendo se mudou o responsável, o vendedor ou os dois) e a auditoria guardam a passagem, e quem recebeu ganha um aviso. Continuam com a pessoa antiga o compromisso "Contato —" que a proposta criou na agenda e os avisos que já estavam abertos (liberar ao Fiscal, nota emitida, sem OP). A conta de mexida do card não muda. Card preso em etapa de outro funil vai junto, marcado "(não aparece no quadro)".
+
 ### Onda 8 — Código (corre junto)
 - **8.1** Separar o `CrmTab` em partes (lista de OPs, janela do card, quadro), **só depois das ondas 0 e 1**, uma parte por vez, sem mudar comportamento. [G]
 - **Não** fazer: reescrever o CRM, trocar o vocabulário de etapas, criar funil ou tabela novos.
@@ -300,6 +304,10 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 | D34 | "Editar e reenviar" e "Reenviar" na janela da OP devolvida: **quem tem a aba Comercial** (25/12) | 6.1 |
 | D35 | Lote com "o lote inteiro": **reenvia todas as devolvidas** que ficarem completas (25/12) | 6.1 |
 | D36 | O pedido de cadastro de item vai aos **Admins** (25/12) | 6.4 |
+| D37 | Card **parado = 30 dias ou mais sem mexer**, sem retorno marcado de hoje em diante (25/12) | 7.1 |
+| D38 | Na passagem vão os **cards em aberto e as OPs ainda não entregues**; o ganho, perdido ou concluído fica com quem fez (25/12) | 7.3 |
+| D39 | A passagem é **definitiva**: marca-se card a card e, para devolver, passa-se de novo; sem mudança no banco (25/12) | 7.3 |
+| D40 | Quem passa: **Admin e Gerente Comercial** (25/12) | 7.3 |
 
 **Ressalva:** os detalhes abaixo não foram perguntados e são propostas minhas a confirmar: "kit fechado" é o mesmo ponto da troca de fluxo (Almoxarifado fecha o kit; na venda de envio, a embalagem); o que o cancelamento desliga; a data prometida poder ser data ou "dias após o carro chegar"; o selo "Sem OP".
 
