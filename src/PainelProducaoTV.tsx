@@ -9,12 +9,18 @@
 // DECISÃO DE PROJETO: a lista NÃO mostra tudo. Hoje há ~70 OPs atrasadas, e 70
 // linhas numa TV ninguém lê. Mostra as mais urgentes que cabem e diz quantas
 // ficaram de fora — senão o painel vira parede de texto e perde a função.
+//
+// 25/12/2026 (etapa 8 do visual novo): as cores e tamanhos saíram do código para visual-novo-tv.css; a letra cresce com a tela e as linhas ocupam a altura
+// toda. A leitura que falha passou a dizer que falhou (antes a lista aparecia vazia, como se não houvesse OP).
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { bancoGeral as supabase } from './banco';
 import { OrigemVendaBadge } from './OrigemVenda';
 import { temSerralheria } from './FluxoEntrega';
-import { hojeISO, diaISO } from './Interface';
+import { hojeISO, diaISO, rotuloStatus } from './Interface';
+import Icone from './Icone';
+import { mdiAccount, mdiAlertOutline, mdiFactory, mdiFullscreen, mdiPause, mdiPlay, mdiWeatherSunny, mdiWrenchOutline } from '@mdi/js';
+import './visual-novo-tv.css';
 import type { Livre } from './LivreTipos';
 
 const STATUS_PRODUCAO = ['Aguardando Inicio Producao', 'Em Producao', 'Retrabalho', 'Em Retrabalho'];
@@ -23,9 +29,9 @@ const SEG_ROTACAO = 30;
 const SEG_REFRESH = 120;
 
 const LISTAS = [
-  { id: 'atrasados', titulo: 'ATRASADOS',      cor: '#ef4444', fundo: '#450a0a' },
-  { id: 'hoje',      titulo: 'VENCEM HOJE',    cor: '#f59e0b', fundo: '#451a03' },
-  { id: 'amanha',    titulo: 'VENCEM AMANHÃ',  cor: '#38bdf8', fundo: '#082f49' },
+  { id: 'atrasados', titulo: 'Atrasados' },
+  { id: 'hoje',      titulo: 'Vencem hoje' },
+  { id: 'amanha',    titulo: 'Vencem amanhã' },
 ];
 
 const amanhaISO = () => { const d = new Date(); d.setDate(d.getDate() + 1); return diaISO(d); };
@@ -39,7 +45,8 @@ export default function PainelProducaoTV() {
   const [ativa, setAtiva]               = useState('atrasados');
   const [rodando, setRodando]           = useState(false);
   const [restante, setRestante]         = useState(SEG_ROTACAO);
-  const [atualizadoEm, setAtualizadoEm] = useState<Livre | null>(null);
+  const [atualizadoEm, setAtualizadoEm] = useState<Date | null>(null);
+  const [erro, setErro]                 = useState('');
 
   // ── TELA CHEIA ─────────────────────────────────────────────────────────
   // Usa a API de tela cheia do NAVEGADOR no próprio painel, e não um overlay
@@ -73,7 +80,7 @@ export default function PainelProducaoTV() {
     };
   }, []);
 
-  const entrarTelaCheia = async (e: Livre) => {
+  const entrarTelaCheia = async (e: React.MouseEvent) => {
     e.stopPropagation();   // o mesmo clique não pode chegar no "clique para sair"
     try {
       await raizRef.current!.requestFullscreen({ navigationUI: 'hide' });
@@ -139,10 +146,12 @@ export default function PainelProducaoTV() {
   }, []);
 
   const carregar = useCallback(async () => {
-    const { data } = await supabase.from('oples')
+    const { data, error } = await supabase.from('oples')
       .select('id,opl,cliente_nome,modelo,status_geral,data_prevista_entrega,fluxo_entrega,tipo_projeto,tem_mo_serralheria,serralheria_status,responsavel_producao,equipe_nome,modo_execucao,origem_venda')
       .in('status_geral', STATUS_PRODUCAO)
       .order('data_prevista_entrega', { ascending: true });
+    if (error) { setErro(error.message); setCarregando(false); return; }   // fica a última leitura que deu certo
+    setErro('');
     setOpls(data || []);
     setAtualizadoEm(new Date());
     setCarregando(false);
@@ -195,148 +204,87 @@ export default function PainelProducaoTV() {
   const ocultos   = itens.length - mostrados.length;
   const responsavelDe = (o: Livre) => (o.modo_execucao === 'equipe' ? o.equipe_nome : o.responsavel_producao) || null;
 
-  return (
-    <div ref={raizRef} onClick={telaCheia ? sairTelaCheia : undefined}
-      title={telaCheia ? 'Clique para sair da tela cheia' : undefined}
-      style={{ background: '#0f172a', minHeight: '100vh', color: '#f8fafc', padding: '18px 22px',
-        fontFamily: "'ACN Icones', 'IBM Plex Sans', system-ui, sans-serif", boxSizing: 'border-box', overflowY: 'auto',
-        cursor: telaCheia ? (cursorOculto ? 'none' : 'pointer') : undefined }}>
+  const aba = (l: (typeof LISTAS)[number]) => <>{l.titulo} <b className="acn-num">{separar(l.id).length}</b></>;
 
-      <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', marginBottom: 14 }}>
-        <div style={{ fontSize: 26, fontWeight: 900 }}>🏭 Painel de Produção</div>
+  return (
+    <div ref={raizRef} className="acn-tv" data-lista={ativa} data-cheia={telaCheia || undefined} data-sem-cursor={(telaCheia && cursorOculto) || undefined}
+      onClick={telaCheia ? sairTelaCheia : undefined} title={telaCheia ? 'Clique para sair da tela cheia' : undefined}>
+      <header className="acn-tv-alto">
+        <h1><Icone path={mdiFactory} size={30} /> Painel de Produção</h1>
         {telaCheia ? (
           // Em tela cheia qualquer clique sai — então aqui nada é botão, senão
           // escolher uma lista tiraria a TV da tela cheia sem querer. Mostra
           // só em que lista está e quanto falta para a próxima.
-          <div style={{ display: 'flex', gap: 6, marginLeft: 'auto', flexWrap: 'wrap', alignItems: 'center' }}>
-            {LISTAS.map(l => (
-              <span key={l.id}
-                style={{ fontSize: 13, fontWeight: 800, padding: '6px 14px', borderRadius: 20,
-                  border: '2px solid ' + l.cor,
-                  background: ativa === l.id ? l.cor : 'transparent',
-                  color: ativa === l.id ? '#0f172a' : l.cor }}>
-                {l.titulo} ({separar(l.id).length})
-              </span>
-            ))}
-            {rodando && (
-              <span style={{ fontSize: 13, fontWeight: 800, color: '#22c55e', marginLeft: 4 }}>
-                próxima em {restante}s
-              </span>
-            )}
+          <div className="acn-tv-abas">
+            {LISTAS.map(l => <span key={l.id} className="acn-tv-aba" data-id={l.id} data-ativa={ativa === l.id || undefined}>{aba(l)}</span>)}
+            {rodando && <span className="acn-tv-proxima">próxima em {restante}s</span>}
           </div>
         ) : (
-          <div style={{ display: 'flex', gap: 6, marginLeft: 'auto', flexWrap: 'wrap' }}>
+          <div className="acn-tv-abas" role="group" aria-label="Lista do painel">
             {LISTAS.map(l => (
-              <button key={l.id} onClick={() => { setAtiva(l.id); setRodando(false); }}
-                style={{ fontSize: 13, fontWeight: 800, padding: '6px 14px', borderRadius: 20, cursor: 'pointer',
-                  border: '2px solid ' + l.cor,
-                  background: ativa === l.id ? l.cor : 'transparent',
-                  color: ativa === l.id ? '#0f172a' : l.cor }}>
-                {l.titulo} ({separar(l.id).length})
-              </button>
+              <button key={l.id} type="button" className="acn-tv-aba" data-id={l.id} data-ativa={ativa === l.id || undefined} aria-pressed={ativa === l.id} onClick={() => { setAtiva(l.id); setRodando(false); }}>{aba(l)}</button>
             ))}
-            <button onClick={() => setRodando(r => !r)}
-              style={{ fontSize: 13, fontWeight: 800, padding: '6px 14px', borderRadius: 20, cursor: 'pointer',
-                border: '2px solid #22c55e',
-                background: rodando ? '#22c55e' : 'transparent',
-                color: rodando ? '#0f172a' : '#22c55e' }}>
-              {rodando ? '⏸ Alternando (' + restante + 's)' : '▶ Alternar a cada 30s'}
+            <button type="button" className="acn-tv-aba" data-id="alternar" data-ativa={rodando || undefined} aria-pressed={rodando} onClick={() => setRodando(r => !r)}>
+              <Icone path={rodando ? mdiPause : mdiPlay} size={18} /> {rodando ? 'Alternando (' + restante + 's)' : 'Alternar a cada 30s'}
             </button>
-            <button onClick={entrarTelaCheia}
-              title="Mostra só o painel, sem menu nem abas. Para sair, clique em qualquer lugar dele."
-              style={{ fontSize: 13, fontWeight: 800, padding: '6px 14px', borderRadius: 20, cursor: 'pointer',
-                border: '2px solid #e2e8f0', background: 'transparent', color: '#e2e8f0' }}>
-              ⛶ Tela cheia
+            <button type="button" className="acn-tv-aba" data-id="cheia" onClick={entrarTelaCheia} title="Mostra só o painel, sem menu nem abas. Para sair, clique em qualquer lugar dele.">
+              <Icone path={mdiFullscreen} size={18} /> Tela cheia
             </button>
             {telaLigada && (
-              <span title={telaLigada === 'ativa'
-                  ? 'Enquanto este painel estiver aberto e visível, a tela não apaga nem entra em descanso.'
-                  : 'Este navegador não deixou manter a tela ligada. Use Chrome ou Edge atualizados, ou desative o descanso de tela no computador da TV.'}
-                style={{ fontSize: 11, fontWeight: 700, color: telaLigada === 'ativa' ? '#86efac' : '#fca5a5' }}>
-                {telaLigada === 'ativa' ? '🔆 Tela sempre ligada' : '⚠️ Descanso de tela não bloqueado'}
+              <span className="acn-tv-ligada" data-ok={telaLigada === 'ativa' || undefined} title={telaLigada === 'ativa'
+                ? 'Enquanto este painel estiver aberto e visível, a tela não apaga nem entra em descanso.'
+                : 'Este navegador não deixou manter a tela ligada. Use Chrome ou Edge atualizados, ou desative o descanso de tela no computador da TV.'}>
+                <Icone path={telaLigada === 'ativa' ? mdiWeatherSunny : mdiAlertOutline} size={16} /> {telaLigada === 'ativa' ? 'Tela sempre ligada' : 'Descanso de tela não bloqueado'}
               </span>
             )}
           </div>
         )}
-      </div>
+      </header>
 
-      <div style={{ background: lista.fundo, border: '3px solid ' + lista.cor, borderRadius: 12, overflow: 'hidden' }}>
-        <div style={{ background: lista.cor, color: '#0f172a', padding: '8px 18px', display: 'flex',
-          alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 10 }}>
-          <span style={{ fontSize: 24, fontWeight: 900 }}>{lista.titulo}</span>
-          <span style={{ fontSize: 20, fontWeight: 900 }}>{itens.length} OP{itens.length !== 1 ? 's' : ''}</span>
-        </div>
+      {erro && (
+        <div className="acn-tv-erro" role="alert"><Icone path={mdiAlertOutline} size={24} /> Não foi possível ler as OPs ({erro}). {opls.length ? 'A lista é a da última leitura que deu certo.' : 'Isso não quer dizer que não haja OP.'} Tenta de novo sozinho.</div>
+      )}
 
-        {carregando ? (
-          <div style={{ padding: 40, textAlign: 'center', fontSize: 20, color: '#94a3b8' }}>Carregando...</div>
-        ) : itens.length === 0 ? (
-          <div style={{ padding: 48, textAlign: 'center', fontSize: 26, fontWeight: 800, color: '#4ade80' }}>
-            Nada nesta lista
-          </div>
-        ) : (
-          <div>
-            {mostrados.map((o, i) => (
-              <div key={o.id} style={{ display: 'flex', alignItems: 'center', gap: 14, padding: '9px 18px',
-                borderTop: i === 0 ? 'none' : '1px solid #ffffff18',
-                background: i % 2 ? '#ffffff08' : 'transparent' }}>
-                <div style={{ fontSize: 20, fontWeight: 900, minWidth: 150, color: lista.cor }}>{o.opl}</div>
-                {/* Origem com o maior destaque da linha depois do número: prazo
-                    de licitação é contratual. OP antiga sem origem fica em
-                    branco aqui (na TV "origem ?" em quase toda linha só polui);
-                    o aviso para completar aparece no Kanban e no detalhe. */}
-                <div style={{ minWidth: 190 }}><OrigemVendaBadge origem={o.origem_venda} tamanho="tv" ocultarSemOrigem /></div>
-                <div style={{ flex: 1, minWidth: 0 }}>
-                  <div style={{ fontSize: 17, fontWeight: 700, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {o.cliente_nome || '—'}
-                  </div>
-                  <div style={{ fontSize: 13, color: '#94a3b8', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
-                    {(o.modelo || '—') + ' · ' + o.status_geral
-                      + (temSerralheria(o) ? ' · 🔩 ' + (o.serralheria_status || 'Serralheria pendente') : '')}
-                  </div>
-                </div>
-                {/* "Ninguém pegou" x "alguém está tocando" é o sinal mais
-                    acionável do painel: a primeira é decisão pendente do
-                    gerente, a segunda é acompanhamento. Antes as duas
-                    apareciam iguais, com um traço. */}
-                <div style={{ minWidth: 150, textAlign: 'right' }}>
-                  {responsavelDe(o) ? (
-                    <div style={{ fontSize: 15, fontWeight: 700, color: '#cbd5e1' }}>👤 {responsavelDe(o)}</div>
-                  ) : (
-                    <div style={{ fontSize: 14, fontWeight: 800, color: '#fdba74',
-                      border: '1px dashed #fdba74', borderRadius: 6, padding: '2px 8px', display: 'inline-block' }}>
-                      SEM RESPONSÁVEL
-                    </div>
-                  )}
-                </div>
-                <div style={{ minWidth: 118, textAlign: 'right' }}>
-                  <div style={{ fontSize: 17, fontWeight: 900 }}>{fmt(o.data_prevista_entrega)}</div>
-                  {ativa === 'atrasados' && (
-                    <div style={{ fontSize: 13, fontWeight: 800, color: lista.cor }}>
-                      {diasAtraso(o.data_prevista_entrega)} dias
-                    </div>
-                  )}
-                </div>
-              </div>
-            ))}
-            {ocultos > 0 && (
-              <div style={{ padding: '10px 18px', borderTop: '1px solid #ffffff18', textAlign: 'center',
-                fontSize: 15, fontWeight: 700, color: '#94a3b8' }}>
-                {'+ ' + ocultos + ' nesta lista — mostrando as ' + MAX_LINHAS + ' mais urgentes'}
-              </div>
-            )}
-          </div>
-        )}
-      </div>
+      <section className="acn-tv-lista" aria-label={lista.titulo}>
+        <div className="acn-tv-titulo"><h2>{lista.titulo}</h2><span className="acn-num">{itens.length} OP{itens.length !== 1 ? 's' : ''}</span></div>
+        {carregando ? <div className="acn-tv-vazia">Carregando...</div>
+          : itens.length === 0 ? <div className="acn-tv-vazia" data-bom={!erro || undefined}>{erro && !opls.length ? 'Sem leitura das OPs' : 'Nada nesta lista'}</div>
+          : (
+            <ol className="acn-tv-linhas">
+              {mostrados.map(o => (
+                <li key={o.id}>
+                  <strong className="acn-tv-op">{o.opl}</strong>
+                  {/* Origem com o maior destaque da linha depois do número: prazo
+                      de licitação é contratual. OP antiga sem origem fica em
+                      branco aqui (na TV "origem ?" em quase toda linha só polui);
+                      o aviso para completar aparece no Kanban e no detalhe. */}
+                  <span className="acn-tv-origem"><OrigemVendaBadge origem={o.origem_venda} tamanho="tv" ocultarSemOrigem /></span>
+                  <span className="acn-tv-quem">
+                    <b>{o.cliente_nome || '—'}</b>
+                    <small>{o.modelo || '—'} · {rotuloStatus(o.status_geral)}{temSerralheria(o) && <> · <Icone path={mdiWrenchOutline} size={15} /> {o.serralheria_status || 'Serralheria pendente'}</>}</small>
+                  </span>
+                  {/* "Ninguém pegou" x "alguém está tocando" é o sinal mais
+                      acionável do painel: a primeira é decisão pendente do
+                      gerente, a segunda é acompanhamento. Antes as duas
+                      apareciam iguais, com um traço. */}
+                  <span className="acn-tv-resp">{responsavelDe(o) ? <><Icone path={mdiAccount} size={18} /> {responsavelDe(o)}</> : <em>Sem responsável</em>}</span>
+                  <span className="acn-tv-prazo acn-num"><b>{fmt(o.data_prevista_entrega)}</b>{ativa === 'atrasados' && <small>{diasAtraso(o.data_prevista_entrega)} {diasAtraso(o.data_prevista_entrega) === 1 ? 'dia' : 'dias'}</small>}</span>
+                </li>
+              ))}
+            </ol>
+          )}
+        {ocultos > 0 && <div className="acn-tv-mais">{'+ ' + ocultos + ' nesta lista — mostrando as ' + MAX_LINHAS + ' mais urgentes'}</div>}
+      </section>
 
-      <div style={{ marginTop: 10, fontSize: 12, color: '#64748b', display: 'flex', gap: 14, flexWrap: 'wrap' }}>
+      <footer className="acn-tv-pe">
         <span>{telaCheia
           ? 'Adaptação e Serralheria · clique em qualquer lugar para sair da tela cheia'
           : 'Adaptação e Serralheria · somente leitura'}</span>
-        <span style={{ marginLeft: 'auto' }}>
+        <span>
           {'Atualiza sozinho a cada ' + (SEG_REFRESH / 60) + ' min'
             + (atualizadoEm ? ' · última: ' + atualizadoEm.toLocaleTimeString('pt-BR') : '')}
         </span>
-      </div>
+      </footer>
     </div>
   );
 }
