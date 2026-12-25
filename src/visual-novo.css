@@ -52,6 +52,7 @@ body.dark .acn-vn {
 /* ── A tela: ocupa a área de conteúdo inteira; lista, detalhe e colunas rolam por dentro ─────────────────────── */
 html body .acn-main:has(.acn-vn-tela):not(.acn-main-tv):not(#acn) { padding: 0 !important; }
 .acn-vn-tela { display: flex; flex-direction: column; height: 100%; min-height: 0; background: var(--acn-vn-fundo); }
+.acn-vn-marca { display: contents; }
 .acn-vn-conteudo { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 .acn-vn-tela.acn-vn-rola { height: auto; min-height: 100%; }
 .acn-vn-rola > .acn-vn-conteudo { display: block; padding: 18px 26px var(--acn-folga-flutuantes); }
@@ -119,7 +120,7 @@ html body .acn-vn .acn-vn-acoes-fim > .acn-b-secundario:not(#acn) { border-color
 .acn-vn-ld { flex: 1 1 auto; min-height: 0; height: 100%; display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .acn-vn-lista { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--acn-vn-folha); border-right: 1px solid var(--acn-vn-linha); }
 .acn-vn-ferramentas { flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--acn-vn-linha-2); }
-.acn-vn-ferramentas > .acn-chips { align-self: flex-start; }
+.acn-vn-ferramentas .acn-chips { align-self: flex-start; }
 .acn-vn-itens { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-bottom: 24px; }
 .acn-vn-itens ul { list-style: none; margin: 0; padding: 0; }
 .acn-vn-item { position: relative; display: flex; align-items: stretch; border-bottom: 1px solid var(--acn-vn-linha-2); border-left: 5px solid transparent; }
@@ -278,6 +279,9 @@ html body .acn-vn .acn-fechar:not(#acn) { width: var(--acn-vn-alvo); height: var
 
 /* ── Papel: a tela inteira sai, sem rolagem por dentro ───────────────────────────────────────────────────────── */
 @media print {
+  /* a casca tem a altura da janela e rola por dentro: no papel, só a primeira página sairia */
+  html:has(.acn-vn-tela), html body:has(.acn-vn-tela), html body .acn-app:has(.acn-vn-tela), html body .acn-coluna:has(.acn-vn-tela), html body .acn-main:has(.acn-vn-tela) { display: block; height: auto; overflow: visible; }
+  .acn-vn-ld[data-estreito][data-mostra=lista] > .acn-vn-painel, .acn-vn-ld[data-estreito][data-mostra=detalhe] > .acn-vn-lista { display: none; }
   .acn-vn-tela, .acn-vn-conteudo, .acn-vn-ld, .acn-vn-painel, .acn-vn-itens, .acn-vn-lista, .acn-vn-quadro, .acn-vn-coluna, .acn-vn-coluna-corpo { display: block; height: auto; max-height: none; overflow: visible; }
   .acn-vn-abas, .acn-vn-barra, .acn-vn-ferramentas, .acn-vn-voltar, .acn-vn-acoes { display: none !important; }
   .acn-vn-kc, .acn-vn-item, .acn-vn-cartao { break-inside: avoid; }

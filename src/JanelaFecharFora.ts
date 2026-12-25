@@ -96,6 +96,8 @@ function temAlteracao(janela: Element): boolean {
 function zerar(janela: Element) {
   const est = estados.get(janela);
   if (est) { est.originais.clear(); est.mexidos.clear(); est.escolhas.clear(); est.estrutura = false; est.buscou = false; est.salvouEm = 0; }
+  // o detalhe segurava o registro que a pessoa abriu enquanto havia algo por salvar: agora pode mostrar o de agora (ListaDetalhe)
+  if (janela.matches(SELETOR_DE_DETALHE)) janela.dispatchEvent(new CustomEvent('acn:detalhe-limpo'));
 }
 
 // ── os botões da janela ──────────────────────────────────────────────────────
@@ -208,21 +210,33 @@ async function perguntar(janela: HTMLElement, fundo: HTMLElement) {
 }
 
 // ── o detalhe ao lado da lista (visual novo, R15) ────────────────────────────
-const detalhesNaTela = () => Array.from(document.querySelectorAll<HTMLElement>(SELETOR_DE_DETALHE));
+/** Os detalhes de um pedaço da tela (o de dentro primeiro). Sem `onde`, os da página: pode haver um na tela e outro na janela por cima dela. */
+const detalhesEm = (onde?: Element | null) => Array.from((onde ?? document).querySelectorAll<HTMLElement>(SELETOR_DE_DETALHE)).reverse();
 
 /** Há algo digitado e não salvo no detalhe aberto? (a releitura da lista usa isto para não trocar o registro debaixo de quem digita) */
-export function detalheTemAlteracao(): boolean {
-  return detalhesNaTela().some(temAlteracao);
+export function detalheTemAlteracao(onde?: Element | null): boolean {
+  return detalhesEm(onde).some(temAlteracao);
 }
 
 /** A tela gravou por um caminho que não é o botão Salvar (uma ação, um atalho): o que está no detalhe passa a ser o gravado. */
-export function marcarDetalheGravado() {
-  detalhesNaTela().forEach(zerar);
+export function marcarDetalheGravado(onde?: Element | null) {
+  detalhesEm(onde).forEach(zerar);
 }
 
-/** Pergunta antes de trocar de item, de aba ou de tela com algo por salvar no detalhe. `true` = pode sair. A mesma pergunta das janelas. */
-export async function podeSairDoDetalhe(): Promise<boolean> {
-  const detalhe = detalhesNaTela().find(temAlteracao);
+/** Salva o detalhe e diz se dá para sair. Se a pessoa voltar a mexer enquanto se espera a resposta, desiste de sair: ela é quem manda agora. */
+function salvarDetalhe(detalhe: HTMLElement): Promise<boolean> {
+  return new Promise(ok => {
+    const desistir = () => terminar(false);
+    const terminar = (pode: boolean) => { ['pointerdown', 'keydown'].forEach(t => document.removeEventListener(t, desistir, true)); ok(pode); };
+    salvarPeloBotao(detalhe, r => terminar(r !== 'ficou'));
+    ['pointerdown', 'keydown'].forEach(t => document.addEventListener(t, desistir, true));
+  });
+}
+
+/** Pergunta antes de trocar de item, de aba ou de tela com algo por salvar no detalhe. `true` = pode sair. A mesma pergunta das janelas.
+ *  `onde` = o pedaço da tela de que se está saindo (a lista, a janela); sem ele, a página inteira. */
+export async function podeSairDoDetalhe(onde?: Element | null): Promise<boolean> {
+  const detalhe = detalhesEm(onde).find(temAlteracao);
   if (!detalhe) return true;
   if (perguntando || ocupada(detalhe)) return false;   // já perguntando, ou gravando agora: fica onde está
   perguntando = true;
@@ -231,10 +245,10 @@ export async function podeSairDoDetalhe(): Promise<boolean> {
     const parte = salvar ? parteComBotaoProprio(detalhe, salvar) : '';
     const resposta = await perguntarSaida({ podeSalvar: !!salvar && !parte, salvarDesligado: !!salvar?.disabled, parte });
     if (resposta === 'continuar') return false;
-    if (resposta === 'salvar' && detalhe.isConnected && !await new Promise<boolean>(ok => salvarPeloBotao(detalhe, r => ok(r !== 'ficou')))) return false;
+    if (resposta === 'salvar' && detalhe.isConnected && !await salvarDetalhe(detalhe)) return false;
     zerar(detalhe);
-    return true;
   } finally { perguntando = false; }
+  return podeSairDoDetalhe(onde);   // pode haver outro por salvar
 }
 
 // ── os ouvintes ──────────────────────────────────────────────────────────────
@@ -279,6 +293,14 @@ function aoClicar(e: MouseEvent) {
     return;   // sem botão de fechar, segue a regra da própria janela (se ela tiver)
   }
   barrar();
+  // lista e detalhe dentro da janela: o Salvar da janela não grava o detalhe, então ele é perguntado antes, à parte
+  if (detalheTemAlteracao(janela)) {
+    void podeSairDoDetalhe(janela).then(pode => {
+      if (!pode || !janela.isConnected) return;
+      if (temAlteracao(janela)) void perguntar(janela, alvo); else fechar(janela, alvo, false);
+    });
+    return;
+  }
   void perguntar(janela, alvo);
 }
 

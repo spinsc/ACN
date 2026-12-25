@@ -59,12 +59,22 @@ export function ListaDetalhe<T>({ itens, chave, escolhido, onEscolher, linha, la
     return () => ro?.disconnect();
   }, []);
 
-  const { item, naLista } = itemDoDetalhe({ escolhido, itens, chave, guardado: guardado.current, sujo: detalheTemAlteracao() });
+  // salvou (ou descartou): o detalhe volta a acompanhar a lista, mesmo que ela já tenha sido relida
+  const [, redesenhar] = useState(0);
+  useEffect(() => {
+    const el = caixaDoDetalhe.current;
+    if (!el) return;
+    const f = () => redesenhar(n => n + 1);
+    el.addEventListener('acn:detalhe-limpo', f);
+    return () => el.removeEventListener('acn:detalhe-limpo', f);
+  }, [escolhido]);
+
+  const { item, naLista } = itemDoDetalhe({ escolhido, itens, chave, guardado: guardado.current, sujo: raiz.current !== null && detalheTemAlteracao(raiz.current) });
   useLayoutEffect(() => { guardado.current = escolhido !== null && item !== null ? { id: escolhido, item } : null; });
 
   const trocar = (id: string | null) => {
     if (id === escolhido) return;
-    void podeSairDoDetalhe().then(pode => { if (pode) onEscolher(id); });
+    void podeSairDoDetalhe(raiz.current).then(pode => { if (pode) onEscolher(id); });
   };
 
   // Em espaço estreito a tela troca: o foco acompanha (o leitor de tela e o teclado não ficam numa parte escondida)

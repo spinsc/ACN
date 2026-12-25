@@ -104,6 +104,49 @@ async function comportamento(browser) {
 }
 const ate = (p, f) => p.waitForFunction(f, { timeout: 4000 }).catch(() => {});
 
+// lista e detalhe na tela e outra na janela por cima; e o salvar que não responde (achados da revisão de 24/12/2026)
+async function duas(browser) {
+  const p = await pagina(browser, 'notebook', '#duas');
+  const pergunta = () => p.evaluate(() => !!document.querySelector('.acn-dialogo-saida'));
+  const responder = async t => { await p.evaluate(x => [...document.querySelectorAll('.acn-dialogo button')].find(b => b.textContent.trim() === x).click(), t); await espera(150); };
+  const item = async (onde, n) => { await p.evaluate((o, i) => document.querySelector(o).querySelector(`[data-id="${i}"]`).click(), onde, n); await espera(150); };
+  const J = '.acn-vn-janela', T = '.acn-vn-conteudo';
+  const por = (id, v) => p.evaluate((i, x) => { const e = document.querySelector(i); e.focus(); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, x); e.dispatchEvent(new Event('input', { bubbles: true })); }, id, v);
+  await por('#v-fora', 'de fora'); await item(J, '2');
+  confere('duas listas: o digitado na de fora não faz a de dentro perguntar', !(await pergunta()));
+  await por('#v-dentro', 'de dentro'); await item(J, '1');
+  confere('duas listas: a de dentro pergunta por ela', await pergunta()); await responder('Continuar na janela');
+  await p.mouse.click(8, 400); await espera(150);
+  confere('clicar fora da janela com o detalhe de dentro por salvar pergunta', await pergunta()); await responder('Salvar e fechar');
+  await ate(p, () => !document.querySelector('.acn-vn-janela'));
+  confere('salvou o detalhe pelo botão dele e a janela fechou', !(await p.$(J)) && await p.evaluate(() => [...document.querySelectorAll('.acn-aviso')].some(a => a.textContent.includes('Salvo'))));
+  await item(T, '2');
+  confere('o detalhe de fora continua protegido', await pergunta()); await responder('Fechar sem salvar');
+
+  await por('#v-fora', 'mudo'); await item(T, '1'); await responder('Salvar e fechar');
+  confere('salvar sem resposta não troca o registro', await p.$eval('#v-fora', e => e.value) === 'mudo');
+  await p.click('#v-fora'); await espera(50); await p.keyboard.type('x');
+  await p.evaluate(() => [...document.querySelectorAll('.acn-vn-acoes button')].find(b => b.textContent === 'Salvar item').click()); await espera(500);
+  confere('quem volta a mexer e salva à mão fica no registro', await p.$eval('#v-fora', e => e.value.includes('x')) && await p.$eval('.acn-vn-item[data-escolhido] strong', e => e.textContent) === 'fora 2');
+  confere('duas: sem erro na página', !p.falhas.length, p.falhas);
+
+  const q = await pagina(browser, 'notebook', '#lista');
+  await q.evaluate(() => document.querySelector('.acn-vn-item-abrir').click()); await espera(100);
+  await q.type('#v-obs', 'abc');
+  await q.evaluate(() => window.__vitrine.reler(l => l.map(o => ({ ...o, cliente: 'Relido' })))); await espera(100);
+  confere('por salvar: segura o registro que a pessoa abriu', !(await q.$eval('.acn-vn-titulo p', e => e.textContent)).includes('Relido'));
+  await q.evaluate(() => [...document.querySelectorAll('.acn-vn-acoes button')].find(b => b.textContent === 'Salvar e mandar').click()); await espera(300);
+  confere('salvou: o detalhe mostra o registro de agora', (await q.$eval('.acn-vn-titulo p', e => e.textContent)).includes('Relido'));
+
+  for (const perfil of ['notebook', 'celular']) {
+    const r = await pagina(browser, perfil, '#lista');
+    await r.evaluate(() => document.querySelector('.acn-vn-item-abrir').click()); await espera(150);
+    await r.emulateMediaType('print'); await espera(150);
+    const m = await r.evaluate(() => { const x = document.querySelector('.acn-main'); return { rola: x.scrollHeight - x.clientHeight, app: getComputedStyle(document.querySelector('.acn-app')).height, corpo: getComputedStyle(document.body).overflowY, lista: getComputedStyle(document.querySelector('.acn-vn-lista')).display, fim: document.querySelector('.acn-vn-detalhe').getBoundingClientRect().bottom <= document.documentElement.scrollHeight + 1 }; });
+    confere('papel, ' + perfil + ': nada fica preso na altura da tela' + (perfil === 'celular' ? ' e a lista escondida não sai em branco' : ''), m.rola <= 1 && m.corpo === 'visible' && m.fim && (perfil !== 'celular' || m.lista === 'none'), m);
+  }
+}
+
 async function estreito(browser) {
   const p = await pagina(browser, 'celular', '#lista');
   const visivel = s => p.evaluate(x => { const e = document.querySelector(x); return !!e && getComputedStyle(e).visibility === 'visible'; }, s);
@@ -195,7 +238,7 @@ async function layout(browser, perfil) {
   const so = process.env.SO, falhou = nome => e => erros.push(`${nome} parou: ${String(e.stack || e).slice(0, 400)}`);
   try {
     await (await pagina(browser, 'notebook', '#lista')).browserContext().close();   // o servidor compila a vitrine uma vez, antes das páginas em paralelo
-    if (so !== 'layout') await Promise.all([[comportamento, 'comportamento'], [estreito, 'estreito'], [quadroEGrupos, 'quadro']].map(([f, n]) => f(browser).catch(falhou(n))));
+    if (so !== 'layout') await Promise.all([[comportamento, 'comportamento'], [duas, 'duas'], [estreito, 'estreito'], [quadroEGrupos, 'quadro']].map(([f, n]) => f(browser).catch(falhou(n))));
     if (so !== 'comportamento') { const fila = Object.keys(PERFIS); await Promise.all([1, 2, 3].map(async () => { for (let x; (x = fila.shift());) await layout(browser, x).catch(falhou(x)); })); }
   } finally { await browser.close(); }
   for (const e of erros) console.log('ERRO ' + e);

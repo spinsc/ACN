@@ -44,6 +44,22 @@ O passo a passo está em [.claude/skills/visual-novo/SKILL.md](.claude/skills/vi
 
 **Peça comum.** (1) O visual novo entra com nomes novos: `src/visual-novo.css` (importado no `main.tsx` entre `design.css` e `responsivo.css`), classes e tokens `acn-vn-*`, peças em `src/VisualNovo*.tsx`. O que já existe em `design.css`, `index.css`, `responsivo.css`, `Interface.tsx` e `Feedback.tsx` **não muda até a etapa 31**: 334 arquivos dependem delas, e tela não migrada não pode mudar sozinha. (2) Arquivo que aparece em mais de uma tela: ver a segunda tabela da seção 5.
 
+**As peças (etapa 0).** Exemplo de uso de cada uma: `ferramentas/visual_novo/vitrine/vitrine.tsx`.
+
+| Preciso de | Uso |
+|---|---|
+| A tela inteira | `TelaVn` com `abas={<AbasVn/>}` e `barra={<BarraVn/>}`; `rola` para página comum |
+| Fila e o registro ao lado (R4, R15) | `ListaDetalhe` + `ItemVn`; `grupos` para fila grande; em espaço estreito mostra um de cada vez sozinha |
+| Kanban (R3) | `QuadroVn` > `ColunaVn` > `CartaoDoQuadroVn`; o arrastar continua na tela |
+| Quadro, Lista, Tabela | `VisaoVn` |
+| Janela | `JanelaVn` (`lado` é a coluna estreita; `tamanho`) |
+| Dentro do detalhe | `TituloVn`, `FaixaVn`, `DadosVn`, `PassosVn`, `ParteVn`, `CartaoVn`, `LinhaVn`, `AcoesVn`, `SeloVn` |
+| Botão, filtro, campo, tabela, menu ⋯ | as peças de sempre: dentro de `.acn-vn` já saem com o visual novo, e o teste antigo continua achando-as |
+
+**R15 na prática.** Quem tira a pessoa do detalhe por outro caminho (trocar de tela, abrir outro registro por código) chama antes `podeSairDoDetalhe()` (`JanelaFecharFora.ts`); ação que grava sem o botão Salvar chama `marcarDetalheGravado()`. `ListaDetalhe`, `AbasVn` e `VisaoVn` já perguntam. **Etapa 1:** ligar `podeSairDoDetalhe` ao `irParaTela`, ao menu e à busca geral, antes da primeira tela com detalhe.
+
+**Ferramentas de tela:** `inventario.cjs <arquivos>` tira do código o rascunho do inventário; `fotos.cjs <nome> <tela>` fotografa com dados inventados (computador, tablet, celular, claro e escuro, PDF); `teste_pecas.cjs` testa as peças na vitrine: rode-o ao mexer nelas.
+
 **Janela nova** mantém a classe `modal-overlay` (com `acn-modal-cab` e `acn-modal-rodape`). Classe própria de fundo só depois da etapa 31, e só se entrar em `SELETOR_DE_JANELA` (`JanelaFecharForaRegras.ts`) e nas duas listas do `responsivo.css` que escondem o 📌 e o 💬; sem isso a janela perde o clicar fora e a pergunta de salvar, e a auditoria de janelas não acusa.
 
 **Impressão pela própria página** (`window.print()`): a regra `@media print` do `DashboardTab.tsx` tem de valer para as classes novas (menu, cabeçalho e barra do celular não saem no papel), e no papel sai sempre a tabela completa.
@@ -62,7 +78,7 @@ O quadro traz os arquivos principais; a lista inteira de cada tela sai do `arqui
 
 | # | Etapa ou tela | Arquivos principais (em `src/`) | Situação |
 |---|---|---|---|
-| 0 | Base: cores, tipos e peças **novas** (lista e detalhe já com a R15, quadro, janela), ferramenta de inventário e fotos. Nenhuma tela muda. Teste de navegador da peça: digitar no detalhe, clicar em outro item e conferir a pergunta; a lista relê sem apagar o digitado | `visual-novo.css`, `VisualNovo*.tsx` (novos), `main.tsx` | a fazer |
+| 0 | Base: cores, tipos e peças **novas** (lista e detalhe já com a R15, quadro, janela), ferramenta de inventário e fotos. Nenhuma tela muda. Teste de navegador da peça: digitar no detalhe, clicar em outro item e conferir a pergunta; a lista relê sem apagar o digitado | `visual-novo.css`, `VisualNovo*.tsx` (novos), `main.tsx` | feita (24/12/2026) |
 | 1 | Casca: menu lateral, cabeçalho, barra do celular, busca geral, faixa Ver como, janela Trocar senha, faixas de sem acesso, sem conexão e falha ao abrir a tela, aviso de erro inesperado | `DashboardTab.tsx` (só a casca), `AvisoDeEndereco.tsx`, `FaixaDeConexao.tsx`, `CarregarTela.tsx`, `index.html` (raiz) | a fazer |
 | 1b | Painéis da casca: Menções, Avisos, avisos de compras e janela de paradas, Análises, chat, recados (📌), alertas de contato | `MencoesInboxPanel.tsx`, `AvisosOpPanel.tsx`, `AnaliseInboxPanel.tsx`, `ChatWidget.tsx`, `AvisoSistemaWidget.tsx`, `ContatoAlertWidget.tsx`, `ContatoComercialAlertWidget.tsx`, `ComprasFluxo.tsx` (só esses avisos) | a fazer |
 | 2 | Janela da OP, Dossiê, lote e janelas de ação da OP | `AcnTabShared.tsx`, `OpDossie.tsx`, `OpDossieLote.tsx`, `OpDoEndereco.tsx`, `OplEdicao.tsx`, `OpLote.tsx`, `CopiarOpModal.tsx`, `TrocarFluxoModal.tsx`, `LiberarFiscalModal.tsx`, `OplAcompModal.tsx`, `OplAnexosWidget.tsx`, `OndeEstaAgora.tsx`, `EquipeDaOp.tsx`, `OpPendencias.tsx`, `SaidaConjuntaTela.tsx` | a fazer |
@@ -123,7 +139,11 @@ O quadro traz os arquivos principais; a lista inteira de cada tela sai do `arqui
 - 24/12: enquanto o plano estiver ligado, o `/ux-fluxo` da madrugada não roda (os dois mexeriam nas mesmas telas).
 - 24/12: se outra sessão reservar a tela que o plano está migrando, quem cede é o plano.
 - 24/12: função, gatilho, índice e tudo de dinheiro, fiscal ou dado de pessoa no banco ficam fora do que ele faz sozinho.
+- 24/12 (etapa 0): a pergunta ao sair do detalhe é a mesma das janelas, então ainda diz "Continuar na janela" e "Fechar sem salvar"; o texto mora no `Feedback.tsx`, que só muda na etapa 31.
+- 24/12 (etapa 0): no celular as etapas da OP ficam uma embaixo da outra (seis lado a lado não cabem legíveis).
+- 24/12 (etapa 0): registro que sai da lista com o detalhe aberto continua aberto, com um aviso azul dizendo que ele não está mais na fila.
 
 ## 8. Diário
 
 - 24/12/2026: plano escrito e, antes de publicar, revisado por quatro revisores independentes e ensaiado três vezes num repositório de brinquedo (uns 80 pontos corrigidos; `teste_estado.cjs` com 65 conferências). Nada migrado ainda.
+- 24/12/2026: **etapa 0 (base) feita.** Cores, 20 peças, lista e detalhe com a R15, quadro, janela, vitrine, inventário e fotos. Nenhuma tela mudou. Conferências das janelas: antes 48, depois 48; peças novas: 379 no navegador (sete tamanhos, claro e escuro, contraste medido) e 9 de regra.

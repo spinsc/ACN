@@ -85,6 +85,21 @@ const ABAS = [{ id: 'triagem', rotulo: 'Triagem', contagem: 24 }, { id: 'falta',
 const FILTROS = [{ id: 'todas', rotulo: 'Todas', contagem: 24 }, { id: 'atrasadas', rotulo: 'Atrasadas', contagem: 7 }, { id: 'voltou', rotulo: 'O que voltou', contagem: 1 }];
 type Controle = { reler: (f: (l: Op[]) => Op[]) => void };
 
+function Duas({ nome }: { nome: string }) {
+  const [qual, setQual] = useState<string | null>('1');
+  const [gravado, setGravado] = useState<Record<string, string>>({});
+  return <ListaDetalhe itens={['1', '2']} chave={x => x} escolhido={qual} onEscolher={setQual} linha={x => <ItemVn codigo={`${nome} ${x}`} sub={gravado[x]} />}
+    detalhe={x => <Campo key={x} id={`v-${nome}`} gravar={v => { setGravado(g => ({ ...g, [x]: v })); mostrarAviso('Salvo', 'ok'); }} />} />;
+}
+function Campo({ id, gravar }: { id: string; gravar: (v: string) => void }) {
+  const [v, setV] = useState('');
+  return <><input id={id} className="acn-input" aria-label="Texto" value={v} onChange={e => setV(e.target.value)} /><AcoesVn><Botao onClick={() => { if (v !== 'mudo') gravar(v); }}>Salvar item</Botao></AcoesVn></>;
+}
+function JanelaDuas() {
+  const [aberta, setAberta] = useState(true);
+  return aberta && <JanelaVn titulo="Janela" onFechar={() => setAberta(false)} rodape={<Botao variante="primario" onClick={() => setAberta(false)}>Salvar</Botao>}><div style={{ height: 400 }}><Duas nome="dentro" /></div></JanelaVn>;
+}
+
 function Vitrine() {
   const [cena, setCena] = useState(location.hash.slice(1) || 'lista');
   const [ops, setOps] = useState(OPS);
@@ -127,6 +142,13 @@ function Vitrine() {
       <CartaoVn titulo="Situações">{(['ruim', 'atencao', 'bom', 'prazo', 'neutro', 'info'] as const).map(t => <LinhaVn key={t} nome={t}><SeloVn tom={t}>{t}</SeloVn></LinhaVn>)}</CartaoVn>
       {(['ruim', 'atencao', 'bom', 'info'] as const).map(t => <FaixaVn key={t} tom={t} titulo={`Faixa ${t}.`}>O que fazer agora.</FaixaVn>)}
       <AcoesVn><Botao variante="primario">Primário</Botao><Botao>Secundário</Botao><Botao variante="discreto">Discreto</Botao><Botao variante="perigo">Perigo</Botao><Botao variante="perigo-sec">Perigo leve</Botao><Botao disabled>Desligado</Botao></AcoesVn>
+    </TelaVn>
+  );
+  // lista e detalhe na tela, e outra por cima, dentro de uma janela que tem o próprio Salvar
+  if (cena === 'duas') return (
+    <TelaVn abas={abas}>
+      <Duas nome="fora" />
+      <JanelaDuas />
     </TelaVn>
   );
   if (cena === 'janela') return <TelaVn abas={abas} rola><p>Tela de trás</p><Janela op={ops[0]} fechar={() => { location.hash = 'pagina'; }} /></TelaVn>;

@@ -7,7 +7,7 @@
 //   <TelaVn abas={…} rola> … </TelaVn>                                      página comum, que rola inteira
 // Dentro de `acn-vn` as peças de sempre (Botao, Chips, Selo, Faixa, tabela, campo) já saem com o visual novo: não é preciso trocá-las.
 // ─────────────────────────────────────────────────────────────────────────────
-import React from 'react';
+import React, { useRef } from 'react';
 import { mdiAlertOutline, mdiCheck, mdiClockOutline, mdiInformationOutline, mdiMagnify } from '@mdi/js';
 import Icone from './Icone';
 import { Abas, Chips } from './Interface';
@@ -27,16 +27,23 @@ export function TelaVn({ abas, barra, rola, className, children }: { abas?: Reac
   );
 }
 
-/** As abas da tela. Trocar de aba com algo por salvar no detalhe pergunta antes (R15). */
+/** Troca que tira a pessoa do detalhe: pergunta antes se há algo por salvar NESTA tela ou janela (R15). */
+function useTrocaComPergunta(ativo: string, onChange: (id: string) => void) {
+  const ref = useRef<HTMLDivElement>(null);
+  const trocar = (id: string) => { if (id !== ativo) void podeSairDoDetalhe(ref.current?.closest('.acn-vn')).then(pode => { if (pode) onChange(id); }); };
+  return { ref, trocar };
+}
+
+/** As abas da tela. Trocar de aba com algo por salvar no detalhe pergunta antes. */
 export function AbasVn({ onChange, className, ...resto }: React.ComponentProps<typeof Abas>) {
-  return <Abas {...resto} className={juntar('acn-vn-abas', className)}
-    onChange={id => { if (id !== resto.ativa) void podeSairDoDetalhe().then(pode => { if (pode) onChange(id); }); }} />;
+  const { ref, trocar } = useTrocaComPergunta(resto.ativa, onChange);
+  return <div ref={ref} className="acn-vn-marca"><Abas {...resto} className={juntar('acn-vn-abas', className)} onChange={trocar} /></div>;
 }
 
 /** Quadro | Lista | Tabela. Também sai do detalhe, então também pergunta (R15). */
 export function VisaoVn({ onChange, className, rotulo = 'Como mostrar', ...resto }: React.ComponentProps<typeof Chips>) {
-  return <Chips {...resto} rotulo={rotulo} className={juntar('acn-vn-visao', className)}
-    onChange={id => { if (id !== resto.ativo) void podeSairDoDetalhe().then(pode => { if (pode) onChange(id); }); }} />;
+  const { ref, trocar } = useTrocaComPergunta(resto.ativo, onChange);
+  return <div ref={ref} className="acn-vn-marca"><Chips {...resto} rotulo={rotulo} className={juntar('acn-vn-visao', className)} onChange={trocar} /></div>;
 }
 
 /** Busca, filtros e, à direita, a troca de visão e o botão principal. */
