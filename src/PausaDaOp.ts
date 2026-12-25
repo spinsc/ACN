@@ -24,7 +24,7 @@ export async function barradaPorPausa(ops: { id: string; opl?: string | null }[]
 /** As unidades do mesmo lote (A1.2612/01, /02…); a própria OP quando não é de lote. Leitura que falha devolve o erro. */
 export async function lerUnidadesDoLoteParaPausa(opl: string, id: string): Promise<{ lista: Livre[]; erro: string }> {
   const base = String(opl || '').split('/')[0];
-  const consulta = supabase.from('oples').select('id,opl,status_geral,data_inicio_producao,partes_adaptacao,pausa_comercial_em,pausa_comercial_motivo,pausa_comercial_por,excluida_em,tipo_projeto,fluxo_entrega,itens_vendidos,envio_partes,veiculo_id,data_chegada_pcp,cliente_nome');
+  const consulta = supabase.from('oples').select('id,opl,status_geral,data_inicio_producao,partes_adaptacao,pausa_comercial_em,pausa_comercial_motivo,pausa_comercial_por,excluida_em,tipo_projeto,fluxo_entrega,itens_vendidos,envio_partes,veiculo_id,data_chegada_pcp,cliente_nome,data_prometida,prometida_dias');
   const { data, error } = await (String(opl || '').includes('/') ? consulta.like('opl', `${base}/%`) : consulta.eq('id', id)).order('opl');
   if (error) return { lista: [], erro: explicarErroDoBanco(error) };
   return { lista: data || [], erro: '' };
@@ -113,8 +113,9 @@ export async function pausarOps(ops: Livre[], motivo: string, usuario: UsuarioLo
   return { erro: '', semAviso: falhas.filter(Boolean).join(' ') };
 }
 
-export async function retomarOps(ops: Livre[], usuario: UsuarioLogado): Promise<{ erro: string; semAviso: string }> {
-  const { error } = await supabase.rpc('op_retomar', { p_ids: ops.map(o => o.id) });
+export async function retomarOps(ops: Livre[], usuario: UsuarioLogado, somarNaPrometida = false): Promise<{ erro: string; semAviso: string }> {
+  // D27: os dias parados só entram na data prometida ao cliente quando quem retoma diz que sim (a função de antes não tinha esse parâmetro)
+  const { error } = await supabase.rpc('op_retomar', somarNaPrometida ? { p_ids: ops.map(o => o.id), p_somar_prometida: true } : { p_ids: ops.map(o => o.id) });
   if (error) return { erro: explicarErroDoBanco(error), semAviso: '' };
   const falhas = [await avisarSetor(ops, 'OP RETOMADA pelo Comercial — pode seguir.', usuario), await avisarCompras(ops, 'OP RETOMADA pelo Comercial — pode comprar.', usuario)];
   return { erro: '', semAviso: falhas.filter(Boolean).join(' ') };

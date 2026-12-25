@@ -108,6 +108,8 @@ export function diasAteODia(hoje: string, dia: string): number | null {
 export function situacaoDoAvisoDoCalendario(chave: string | null | undefined, hoje: string): SituacaoDoAviso {
   const fonte = String(chave || '').split(':')[0];
   if (fonte === 'contrato_pagamento') return { texto: 'Pagamento atrasado', tom: 'erro' };
+  // Comercial, Onda 4: a previsão da fábrica passou da data prometida ao cliente (a chave é `op_entrega:<op>#risco:<prometida>`)
+  if (String(chave).includes('#risco:')) return { texto: 'Entrega em risco', tom: 'erro' };
   if (fonte === 'pcp_espera') return { texto: 'OPs paradas', tom: 'erro' };   // PCP 1.5: só sai quando há OP parada acima da tolerância
   // Resumo do dia do Financeiro (24/12/2026): a chave diz se há conta vencida ou saldo que fica negativo ('alerta') ou só o que vence ('dia')
   if (fonte === 'financeiro_resumo') return String(chave).split(':')[1] === 'alerta' ? { texto: 'Vencidas ou saldo negativo', tom: 'erro' } : { texto: 'Contas a vencer', tom: 'atencao' };

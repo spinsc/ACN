@@ -1705,6 +1705,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                 <div className="acn-nop-rot">{ehFluxoMisto ? 'Prazo de Entrega das unidades de envio *' : 'Prazo de Entrega *'}</div>
                 <input type="date" className="acn-input acn-nop-w"
                   value={form.prazo_entrega} onChange={e => setF('prazo_entrega', e.target.value)} />
+                {form.tipo === 'OP' && <div className="acn-ajuda">É a data prometida ao cliente: depois só muda com motivo.</div>}
               </div>
             )}
             {temUnidadeDeAdaptacao && (
@@ -1716,7 +1717,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   {(() => {
                     const dias = diasParaGravar(form.prazo_dias_apos_chegada);
                     const previsao = somarDias(form.data_chegada_veiculo, dias);
-                    if (dias === null) return 'Quantos dias a fábrica leva da chegada do veículo até a conclusão. Só números inteiros: 1, 2, 10, 30, 60…';
+                    if (dias === null) return 'Quantos dias a fábrica leva da chegada do veículo até a conclusão; é também o que fica prometido ao cliente. Só números inteiros: 1, 2, 10, 30, 60…';
                     if (previsao) return `Entrega prevista: ${dataBr(previsao)} (previsão de chegada + ${dias} dia(s)). Recalcula quando o veículo chegar à matriz.`;
                     return `A data de entrega sai da chegada do veículo + ${dias} dia(s). Informe a previsão de chegada para já ter uma data, ou o SAC registra a chegada na OP.`;
                   })()}

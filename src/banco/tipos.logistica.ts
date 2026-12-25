@@ -961,6 +961,8 @@ export type Database = {
       }
       oples: {
         Row: {
+          prometida_dias: number | null
+          data_prometida: string | null
           almox_falta_material: string | null
           almox_horas_na_fila: number | null
           almox_motivo_espera: string | null
@@ -1261,6 +1263,8 @@ export type Database = {
           | "op_saida_conjunta_motivo"
           | "op_valor_congelado"
         Insert: {
+          prometida_dias?: number | null
+          data_prometida?: string | null
           almox_falta_material?: string | null
           almox_horas_na_fila?: number | null
           almox_motivo_espera?: string | null
@@ -1548,6 +1552,8 @@ export type Database = {
           vendedor_pessoa_id?: string | null
         }
         Update: {
+          prometida_dias?: number | null
+          data_prometida?: string | null
           almox_falta_material?: string | null
           almox_horas_na_fila?: number | null
           almox_motivo_espera?: string | null
@@ -2791,7 +2797,8 @@ export type Database = {
       }
       op_retirada_combinar: { Args: { p: Json }; Returns: Json }
       op_retirada_registrar: { Args: { p: Json }; Returns: Json }
-      op_retomar: { Args: { p_ids: string[]; p_obs?: string }; Returns: number }
+      op_prometida_gravar: { Args: { p_id: string; p_data: string; p_dias: number; p_motivo: string; p_data_vista?: string; p_dias_vistos?: number }; Returns: Json }
+      op_retomar: { Args: { p_ids: string[]; p_obs?: string; p_somar_prometida?: boolean }; Returns: number }
       op_saidas_conjuntas_ler: {
         Args: { p_ids?: string[]; p_op?: string }
         Returns: Json

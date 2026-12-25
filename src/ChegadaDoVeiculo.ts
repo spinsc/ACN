@@ -156,14 +156,14 @@ export function quemMencionar({ op, usuarios, responsaveis = [], autorId = null 
 
 // ── gravação ─────────────────────────────────────────────────────────────────
 
-export type ResultadoChegada = { ok: boolean; erro?: string; entrega?: string | null; avisados?: number; semHistorico?: string; semAviso?: string };
+export type ResultadoChegada = { ok: boolean; erro?: string; entrega?: string | null; avisados?: number; semHistorico?: string; semAviso?: string; nova?: Opl };
 
 /**
  * Registra que o veículo chegou. Só grava se a OP ainda não tinha a chegada marcada (duas pessoas não marcam a mesma OP), recalcula a entrega
  * (o banco faz a conta), escreve no histórico e no andamento da OP e menciona PCP, Adaptação e vendedor. Falha no histórico ou no aviso NÃO
  * desfaz a chegada: ela é dita no resultado, para a tela mostrar em vermelho.
  */
-export async function registrarChegadaDoVeiculo({ op, usuario, agora = new Date() }: { op: Opl; usuario: UsuarioLogado; agora?: Date }): Promise<ResultadoChegada> {
+export async function registrarChegadaDoVeiculo({ op, usuario, agora = new Date(), semMencao = false }: { op: Opl; usuario: UsuarioLogado; agora?: Date; semMencao?: boolean }): Promise<ResultadoChegada> {
   const motivo = motivoQueNaoAciona(op);
   if (motivo) return { ok: false, erro: motivo };
   if (!podeAcionarChegada(usuario)) return { ok: false, erro: 'Seu perfil não registra a chegada do veículo.' };
@@ -201,6 +201,9 @@ export async function registrarChegadaDoVeiculo({ op, usuario, agora = new Date(
   // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (e: any) { r.semHistorico = r.semHistorico || String(e?.message || e); }
 
+  // várias chegadas de uma vez avisam uma vez só, no fim (avisarChegadaDeVarias)
+  if (semMencao) return { ...r, nova: nova as unknown as Opl };
+
   try {
     const [{ data: usuarios, error: erroUsu }, { data: responsaveis }] = await Promise.all([
       supabase.from('auth_usuarios').select('id,nome,email,perfil,abas_permitidas,ativo').eq('ativo', true),
@@ -223,4 +226,32 @@ export async function registrarChegadaDoVeiculo({ op, usuario, agora = new Date(
     r.semAviso = String(e?.message || e);
   }
   return r;
+}
+
+/** Os carros de várias unidades chegaram de uma vez (Comercial, Onda 4.2): uma Menção por pessoa, com todas as OPs dela, em vez de uma por carro. */
+export async function avisarChegadaDeVarias(ops: Opl[], usuario: UsuarioLogado, agora = new Date()): Promise<{ avisados: number; erro: string }> {
+  if (!ops.length) return { avisados: 0, erro: '' };
+  const [{ data: usuarios, error: erroUsu }, { data: responsaveis, error: erroResp }] = await Promise.all([
+    supabase.from('auth_usuarios').select('id,nome,email,perfil,abas_permitidas,ativo').eq('ativo', true),
+    supabase.from('notificacoes_responsaveis').select('perfil, usuario_id').in('perfil', ['PCP', 'Produção']),
+  ]);
+  if (erroUsu || erroResp) return { avisados: 0, erro: (erroUsu || erroResp)!.message };
+  const porPessoa = new Map<string, { a: Destinatario; ops: string[] }>();
+  for (const op of ops) {
+    for (const a of quemMencionar({ op, usuarios: usuarios || [], responsaveis: responsaveis || [], autorId: usuario?.id })) {
+      const atual = porPessoa.get(a.id);
+      if (atual) atual.ops.push(String(op.opl)); else porPessoa.set(a.id, { a, ops: [String(op.opl)] });
+    }
+  }
+  if (!porPessoa.size) return { avisados: 0, erro: 'ninguém para avisar (PCP, Adaptação e vendedor não foram encontrados no cadastro)' };
+  const quando = agora.toISOString();
+  const quem = usuario?.nome || 'Sistema';
+  const linhas = [...porPessoa.values()].map(({ a, ops: dele }) => ({
+    mencionado_id: a.id, mencionado_nome: a.nome, mencionante_id: String(usuario?.id || ''), mencionante_nome: quem,
+    contexto: 'op', contexto_id: dele[0], contexto_descricao: `OP ${dele[0]}`, campo: 'acompanhamento', aba_destino: a.aba, lida: false, criado_em: quando,
+    texto_trecho: `${dele.length === 1 ? 'Veículo chegou' : dele.length + ' veículos chegaram'} à matriz: OP ${dele.join(', ')}. Registrado em ${dataBr(diaEmBrasilia(quando))} por ${quem}.`,
+  }));
+  const { error } = await supabase.from('mencoes').insert(linhas);
+  if (error) return { avisados: 0, erro: error.message };
+  return { avisados: linhas.length, erro: '' };
 }

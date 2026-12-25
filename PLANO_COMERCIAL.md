@@ -198,6 +198,14 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 - **4.2** Lista e card mostram prometida × previsão e "carro chega/chegou"; "carros chegaram" marcando várias unidades de uma vez. [P/M]
 - **4.3** O aviso de "entrega" ao Comercial passa a sair quando a prometida está em risco (hoje são 289 em 90 dias, a maior parte sem efeito). Vizinho: Calendário. [P]
 
+**Onda 4, como ficou (25/12/2026; construída e testada com dado inventado; falta ensaiar e aplicar o SQL e publicar):**
+
+- **4.1** A **data prometida** nasce com a OP, copiada do que a Nova OP já pede (D25): a data ou "N dias depois da chegada do carro" (vira data quando o carro chega). Vale para Nova OP, cópia, lote e desmembrar; OP de garantia fica de fora; **nenhuma OP que já existia foi preenchida**. Depois só muda pela janela **Data prometida** (janela da OP), com motivo e histórico, por quem vendeu, pelos gerentes ou pelo Admin (D26); a previsão da fábrica segue ao lado. Na retomada de uma OP pausada o sistema **pergunta** se os dias parados somam à prometida (D27). A Nova OP avisa que a data digitada é a prometida.
+- **4.2** A lista "OPs em aberto" mostra prometida (vermelha em risco) e carro previsto ou chegado; o card ganha **Prazo em risco**; o lote diz quantas unidades estão em risco; **"Chegaram outros carros do lote…"** grava as chegadas de uma vez com um aviso por pessoa.
+- **4.3** No Calendário e nos avisos (D28), a entrega com data prometida vale pela prometida; previsão da fábrica depois dela avisa antes ("Entrega em risco", um aviso por venda e pessoa, só enquanto a fábrica ainda produz); promessa em dias sem a chegada registrada segue avisando pela previsão (a chegada quase nunca é registrada); sem data prometida, como antes.
+- **Revisão independente (25/12), corrigida antes de publicar:** a adaptação sem chegada registrada perdia o aviso de entrega; a OP trocada para envio nunca mais avisava (agora a promessa em dias vira a data da previsão); desmembrar e copiar não levavam a promessa; o aviso de risco sairia um por unidade e com a fábrica pronta; uma data já passada não vira promessa; a unidade 01 de um lote desmembrado ficava fora de "Chegaram outros carros".
+- **A confirmar com o Matheus:** OP já existente não ganha data sozinha (informa-se à mão, com motivo); garantia sem data prometida; o aviso "Entrega em risco" volta a cada dia útil até a data prometida ou até "Já cuidei"; negar ou retirar um pedido de cancelamento retoma a OP sem perguntar pela data prometida (ela fica como está).
+
 ### Onda 5 — "OPs em aberto" vira fila
 - **5.1** Chips "pede ação" com contagem (Devolvidas, Liberar ao Fiscal, Confirmar entrega, Sem OP, Passou da prometida, Pausadas, PCP ou Almoxarifado esperando o Comercial), ordem por urgência, "Minhas" e filtros no endereço. Prova: cada número bate com a lista. [M]
 - **5.2** Linha do lote com a pior situação, o menor prazo e as devolvidas; **"Reenviar as N devolvidas"** com uma confirmação e um aviso só ao PCP. Vizinho: PCP. [M]
@@ -267,6 +275,10 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 | D22 | **Gerente e Admin mudam mesmo assim**, com motivo escrito; quem está com a OP e o PCP são avisados e o histórico guarda o antes e o depois | 3.1 |
 | D23 | Na desistência, **o card vai a Perdido e a OP fica pausada** com o selo "OP a cancelar"; o gerente confirma ou devolve | 3.2 |
 | D24 | Cancelar só é barrado **por nota emitida ou carga que já saiu**; compra recebida e material baixado só são avisados | 3.2 |
+| D25 | A data prometida é **copiada do que a Nova OP já pede** (data, ou dias depois da chegada do carro), sem campo novo; depois só muda com motivo (25/12) | 4.1 |
+| D26 | Muda a data prometida **o responsável ou vendedor da OP, os gerentes e o Admin**, sempre com motivo (25/12) | 4.1 |
+| D27 | Na retomada de uma OP pausada, **o sistema pergunta** se os dias parados somam à data prometida (25/12) | 4.1 |
+| D28 | O aviso de entrega ao Comercial sai **só quando a prometida está em risco**; OP sem data prometida continua como hoje (25/12) | 4.3 |
 
 **Ressalva:** os detalhes abaixo não foram perguntados e são propostas minhas a confirmar: "kit fechado" é o mesmo ponto da troca de fluxo (Almoxarifado fecha o kit; na venda de envio, a embalagem); o que o cancelamento desliga; a data prometida poder ser data ou "dias após o carro chegar"; o selo "Sem OP".
 
