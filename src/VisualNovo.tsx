@@ -8,7 +8,7 @@
 // Dentro de `acn-vn` as peças de sempre (Botao, Chips, Selo, Faixa, tabela, campo) já saem com o visual novo: não é preciso trocá-las.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useRef } from 'react';
-import { mdiAlertOutline, mdiCheck, mdiClockOutline, mdiInformationOutline, mdiMagnify } from '@mdi/js';
+import { mdiAlertOutline, mdiCheck, mdiClockOutline, mdiClose, mdiInformationOutline, mdiMagnify } from '@mdi/js';
 import Icone from './Icone';
 import { Abas, Chips } from './Interface';
 import { podeSairDoDetalhe } from './JanelaFecharFora';
@@ -56,6 +56,7 @@ export function BuscaVn({ valor, onChange, dica, className, ...resto }: { valor:
     <label className={juntar('acn-vn-busca', className)}>
       <Icone path={mdiMagnify} size={17} />
       <input {...resto} type="search" value={valor} placeholder={dica} aria-label={dica} onChange={e => onChange(e.target.value)} />
+      {valor && <button type="button" className="acn-vn-busca-limpar" title="Limpar a busca" aria-label="Limpar a busca" onClick={() => onChange('')}><Icone path={mdiClose} size={16} /></button>}
     </label>
   );
 }

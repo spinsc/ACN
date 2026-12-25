@@ -220,7 +220,7 @@ html body .acn-vn .acn-b.acn-chat-enviar:disabled:not(#acn) { opacity: .45; }
 /* aviso de mensagem nova */
 html body .acn-vn .acn-chat-aviso:not(#acn) { width: 320px; max-width: calc(100vw - 36px); gap: 0; padding: 0; overflow: hidden; border: 2px solid var(--acn-vn-link); border-radius: 12px; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); cursor: default; box-shadow: 0 12px 34px rgba(16, 32, 40, .28); }
 html body .acn-vn .acn-chat-aviso-topo:not(#acn) { gap: 2px; padding: 4px 4px 4px 14px; background: var(--acn-vn-escolhido); }
-html body .acn-vn .acn-chat-aviso-sala:not(#acn) { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--acn-vn-link); overflow-wrap: anywhere; }
+html body .acn-vn .acn-chat-aviso-sala:not(#acn) { flex: 1; min-width: 0; display: flex; align-items: center; gap: 7px; font-size: 13px; letter-spacing: 0; text-transform: none; color: var(--acn-vn-link); overflow-wrap: anywhere; cursor: pointer; }
 .acn-chat-aviso-abrir { padding: 8px 14px 11px; cursor: pointer; }
 .acn-chat-aviso-abrir:hover { background: var(--acn-vn-folha-2); }
 .acn-chat-aviso-abrir:focus-visible { outline: none; box-shadow: inset 0 0 0 3px var(--acn-vn-link); }
@@ -253,7 +253,7 @@ html body .acn-vn .acn-chat-fab-n:not(#acn) { top: -5px; right: -5px; display: b
   html body .acn-vn .acn-input.acn-chat-msg-in:not(#acn) { font-size: 16px; }
 }
 @media (max-width: 639.98px) {
-  .acn-vn .acn-gav-cab { padding: 12px 14px; }
+  html body .acn-vn .acn-gav-cab:not(#acn) { padding: 12px 14px; }
   .acn-vn .acn-gav-lista { padding: 12px 14px 24px; }
   .acn-vn .acn-gav-rodape { padding: 10px 14px; }
   html body .acn-vn .acn-input.acn-gav-sel:not(#acn) { margin-left: 0; }
@@ -264,5 +264,3 @@ html body .acn-vn .acn-chat-fab-n:not(#acn) { top: -5px; right: -5px; display: b
 
 /* com a gaveta aberta, o que flutua no canto sai de cima do rodapé dela (no toque, o responsivo.css já tirava) */
 html body:has(.acn-gav) :is(.aviso-widget, .acn-cta-pilha, .acn-chat-fab):not(#acn) { display: none !important; }
-/* o 📌 recolhido aparecia por trás da borda do chat aberto */
-html body:has(.acn-chat-painel) .aviso-widget.aviso-min:not(#acn) { display: none !important; }

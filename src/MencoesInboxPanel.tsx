@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { bancoMencoes as supabase } from './banco';
 import { resolverMencoesRespondidas } from './MencaoTextarea';
 import { Botao, Chips, Faixa } from './Interface';
-import { FaixaVn, SeloVn } from './VisualNovo';
+import { SeloVn } from './VisualNovo';
 import { GavetaVn, comoBotao } from './VisualNovoPaineis';
 import Icone from './Icone';
 import { permissoesDaViagem } from './ViagemFluxo';

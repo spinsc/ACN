@@ -168,7 +168,8 @@ async function chat() {
     await p.type('.acn-chat-busca input', 'zzz'); await espera(200); confere('Chat: busca sem resultado', /Nenhum usuário encontrado/.test((await textos(p, '.acn-chat-rolagem')).join()));
     const limpar = async () => { await p.focus('.acn-chat-busca input'); await p.keyboard.down('Control'); await p.keyboard.press('a'); await p.keyboard.up('Control'); await p.keyboard.press('Backspace'); };
     await limpar(); await p.type('.acn-chat-busca input', 'producao'); await espera(200); confere('Chat: busca sem acento', (await textos(p, '.acn-chat-linha')).length === 1);
-    await limpar(); await espera(200);
+    await clicar(p, '.acn-chat-busca .acn-vn-busca-limpar'); confere('Chat: limpar a busca', (await textos(p, '.acn-chat-linha')).length === 2 && !await ver(p, '.acn-vn-busca-limpar'));
+    confere('Chat: aberto, não conta como janela (o "/" e o Esc das telas de baixo continuam valendo)', !await p.evaluate(() => !!document.querySelector('[role="dialog"], [role="alertdialog"]')));
     await clicar(p, '.acn-chat-cab .acn-chat-som'); confere('Chat: silenciar fica guardado', await p.evaluate(() => localStorage.getItem('acn_chat_muted')) === '1' && await ver(p, '.acn-chat-som[title="Ativar som"]'));
     await clicar(p, '.acn-chat-lixeira', 'Apagar conversa'); confere('Chat: apagar pergunta na linha', /Apagar esta conversa e todas as mensagens\? Sim Não/.test((await textos(p, '.acn-chat-confirma')).join()), await textos(p, '.acn-chat-confirma')); await foto(p, 'chat-confirma');
     await clicar(p, '.acn-chat-confirma button', 'Não'); await clicar(p, '.acn-chat-lixeira', 'Sair do grupo'); confere('Chat: no grupo, a pergunta é de sair', /Sair deste grupo\?/.test((await textos(p, '.acn-chat-confirma')).join())); await clicar(p, '.acn-chat-confirma button', 'Não');

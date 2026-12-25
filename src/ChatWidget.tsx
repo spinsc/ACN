@@ -787,7 +787,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
       {toast && (
         <div className="acn-chat-aviso" role="status">
           <div className="acn-chat-aviso-topo">
-            <span className="acn-chat-aviso-sala"><Icone path={mdiMessageTextOutline} size={16} /> {nomeSala(toast.sala)}</span>
+            <span className="acn-chat-aviso-sala" onClick={() => abrirViaToast(toast)}><Icone path={mdiMessageTextOutline} size={16} /> {nomeSala(toast.sala)}</span>
             {botaoDoSom}
             <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar o aviso" title="Fechar o aviso" onClick={() => setToast(null)} />
           </div>
@@ -801,7 +801,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
 
       {/* ── Painel principal ── */}
       {aberto && (
-        <div className="acn-chat-painel" role="dialog" aria-label="Chat">
+        <div className="acn-chat-painel" role="region" aria-label="Chat">{/* não é "dialog": o "/" da busca e o Esc das janelas de baixo continuam valendo com o chat aberto */}
 
           <div className="acn-chat-cab">
             {view === 'sala' ? (
