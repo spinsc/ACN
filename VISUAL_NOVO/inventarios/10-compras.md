@@ -36,6 +36,8 @@
 
 Feito sobre `origin/main` dc8929bb. Rascunho de `inventario.cjs`: conferir linha por linha, dizer a função em português e preencher o destino.
 
+**Travas, fatia 2 (a única diferença de quantidade):** `podeDescartarJanela(` passou de 3 para 4 porque o X, que as janelas do fluxo não tinham, faz a mesma pergunta do clique fora antes de jogar fora o que foi digitado. Nenhuma consulta, gravação ou permissão mudou.
+
 ## src/ComprasTab.tsx (317)
 
 | tipo | função | arquivo:linha | condição em que aparece ou fica ligada | destino novo |
