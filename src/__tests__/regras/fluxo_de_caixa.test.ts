@@ -22,7 +22,7 @@ const titulo = (x: Partial<Titulo>): Titulo => ({
   aprovado_limite: null, travado: false, trava: null, pago_em: null, pago_conta_id: null, pago_conta: null, valor_pago: null, juros: null, multa: null, desconto: null, comprovante: null,
   comprovante_nome: null, baixa_em: null, baixa_por: null, pago_fora: null, descricao: null, categoria_id: null, categoria: null, competencia: null, rateio: null, referente_tipo: null,
   referente_id: null, referente_descricao: null, conta_fixa_id: null, conta_fixa_numero: null, valor_a_confirmar: false, anexo: null, anexo_nome: null, criado_por: null,
-  pedido_terceiro: null, cte: null, viagem: null, ...x,
+  pedido_terceiro: null, cte: null, viagem: null, servico: null, ...x,
 });
 const receber = (x: Partial<ContaReceber>): ContaReceber => ({
   id: 'r', numero: 'TR-00001', empresa: 'ACN', origem: 'nota_parcela', chave: 'k', parcela_n: 1, parcela_numero: '001', parcelas_total: 1, cliente_id: null, cliente_nome: 'CLIENTE', cliente_doc: '99999999000191',

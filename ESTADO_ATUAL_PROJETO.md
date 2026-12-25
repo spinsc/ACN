@@ -5,6 +5,8 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Nota de serviço vira conta a pagar (P5 das contas a pagar, 24/12/2026): construído e commitado; NÃO publicado e o banco NÃO foi aplicado** (aparece em `git log`: "Nota de serviço vira conta a pagar"). Decisões do Matheus: a conta nasce sozinha ao guardar a nota, pelo valor líquido e com o retido escrito; prestador já pago por outro caminho segura a nota na visão "Notas de serviço" para ele ligar. Ensaio do banco 26 de 26 (tudo desfeito); regras 996; teste de tela 31 de 31 com dado inventado (e o das Contas a pagar, 232 de 232); 13 de 13 defeitos plantados.
+
 **Comercial, Onda 2 (24/12/2026): o código foi publicado com o OK do Matheus pelo push que leva este commit** (`e86b08dc`; conferir com `gh run list`). **O gatilho dos avisos foi aplicado em 24/12** (com o OK dele), então a Onda 2 está completa no ar. No "Liberar Fiscal" o cliente sai do cadastro e pode valer para todas as OPs da venda; o Comercial e o Início mostram as vendas esperando a liberação; o vendedor é avisado quando a venda fica pronta e quando a nota sai. O ensaio da versão final do gatilho passou **16 de 16** (lote de 90 OPs: 147 ms entrando na etapa, 388 ms saindo; tudo desfeito); aplicado depois, na segunda confirmação (a primeira venceu sem clique). Testes: 954 de regra, 66 de 66 defeitos plantados, 40 conferências de tela na cena nova e 38, 39, 39 e 17 nas vizinhas, tudo com dado inventado e gravação bloqueada.
 
 **Comercial, Onda 1 (24/12/2026): publicada com o OK do Matheus pelo push que leva este commit** (`44d2d8a5` e `0e8d68dd`; conferir com `gh run list`). Ganhar a venda abre a Nova OP preenchida (a OP não nasce mais sozinha); PV obrigatório para Empenhado; fechar sem salvar avisa vendedor e gerente e o card fica "Sem OP"; itens da formação divididos por carro quando dá inteiro. Uma revisão independente achou um defeito que dobraria a divisão e outros seis importantes, corrigidos no segundo commit. **Nada mudou no banco.** Testes: 941 de regra, 43 de 43 defeitos plantados e os testes de tela das Ondas 0 e 1 com dados inventados (gravação bloqueada). **Ninguém usou com dado real.**
@@ -42,7 +44,7 @@ Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verd
 1. **Carga do Focco** (`CargaDoFocco*.ts(x)`, `supabase/sql/financeiro_carga_focco.sql`): ensaio 46/46, tela 26/26, 32/32 defeitos. **SQL aplicado em 24/12** (impressão digital das funções conferida com o arquivo).
 2. **Resumo diário do Financeiro** (`supabase/sql/financeiro_aviso_diario.sql`, `CalendarioAviso.ts`, `AdminTab`): ensaio 13/13. **SQL aplicado em 24/12**; o primeiro aviso sai em 25/12 às 8h (a rotina não pula feriado).
 3. **Fechar o mês de um prestador** (`TerceirosFechamento*`): pronto e testado (7 passos na tela, computador e celular). Não depende do banco.
-4. **Frete e nota de serviço pelo emissor** (`supabase/functions/emissor-recebidas`, `supabase/sql/emissor_recebidas_cte_nfse.sql` e `_teste`, telas): testes 119, 91/91 e 45/45 defeitos, painel 57/57. **Falta o ensaio no banco** (a confirmação expirou DUAS vezes sem clique), aplicar o SQL e **depois** publicar a função. O código da função já está no repositório: **não publicar antes do SQL**.
+4. **Frete e nota de serviço pelo emissor** (`supabase/functions/emissor-recebidas`, `supabase/sql/emissor_recebidas_cte_nfse.sql` e `_teste`, telas): testes 119, 91/91 e 45/45 defeitos, painel 57/57. **Ensaio 28 de 28 e SQL aplicado em 24/12 à noite** (0 documentos, 0 empresas ligadas). **Função `emissor-recebidas` publicada (versão 2) com a confirmação do Matheus no terminal**; sobe e recusa a chave pública (403).
 
 Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conferir` (963 testes) e `vite build` verdes com tudo junto.
 
@@ -66,6 +68,10 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 **Do Matheus (decidir ou testar), do que foi feito hoje:**
 
+- **Aviso combinado em 24/12:** quando não houver mais nada de código e só restar o que é dele, dizer: **"tudo da minha parte terminou, só faltam as suas pendências"**, com a lista.
+- **Emissor:** quando estiver pronto, ele manda **`/configurar-emissor`** (conta, certificado no painel do emissor, segredos no painel do Supabase, ligar o recebimento, agendar).
+- **Fiscal e financeiro, para começar a valer (24/12: tudo zerado):** carga do Focco, lançar os fretes e as notas de serviço de novembro, cadastrar os cartões, informar o saldo das duas contas, ligar os produtos das notas aos itens e guardar os XMLs das notas emitidas.
+
 - **Fluxo de caixa (24/12), do Matheus:** informar o saldo das duas contas e conferir os números com o Financeiro. Suposição a confirmar: nota de compra que chegou e ainda não foi **ligada ao pedido** pode aparecer duas vezes (a conta a pagar e a previsão). Dizer se apaga a tabela vazia `financeiro_saldos_informados`.
 - **7.4:** publicado em 24/12 (`a7f43456`); falta olhar no site a Engenharia e o Quadro sem a fila antiga. Detalhe no `PLANO_PCP.md`.
 - **Olhar no site (publicado em 23/12):** a triagem do PCP com uma OP marcada "Necessita serviço de terceiro" sem pedido (5.5); mudar uma estrutura como PCP e ver a Menção da Engenharia chegar (D12); marcar duas pendências da mesma OP em telas diferentes (0.6); Relatórios › Carga do PCP (6.4); a triagem com o chip "O que voltou" (4.4) e uma compra de OP chegando na Logística (4.5, a Menção "Pendência pronta para liberar").
@@ -80,7 +86,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 - **PCP já no ar:** olhar no site 2.3, 2.5, 2.6, 3.4, 3.5, 4.2 e a Onda 1 (as escolhas de cada uma estão no `PLANO_PCP.md`); decisões tomadas sem ele nas Ondas 2 a 5 e os motivos de espera da Onda 1 também estão listados lá.
 - **Cadastro de itens, carga do Focco de 18/12:** conferir no Focco o NCM do 5276 (veio com `73181500`, de parafuso) e completar o 5103.
-- **Financeiro:** cadastrar os cartões e conferir a primeira fatura (regra "no dia do fechamento ou depois cai na seguinte"); cadastrar uma assinatura no cartão e anotar um estorno de verdade; avisar a Bruna e conferir com ela a primeira baixa em vários títulos; falta o emissor (Focus) e a conferência com o arquivo do banco (C3, meta 04/01).
+- **Financeiro:** cadastrar os cartões e conferir a primeira fatura (regra "no dia do fechamento ou depois cai na seguinte"); cadastrar uma assinatura no cartão e anotar um estorno de verdade; avisar a Bruna e conferir com ela a primeira baixa em vários títulos; falta o emissor (`/configurar-emissor`) e a conferência com o arquivo do banco (C3, meta 04/01).
 - **Mercado Livre, Veículos, Serial obrigatório, Almoxarifado (pedir no kit, retiradas):** uso real e as suposições listadas nos planos.
 - **Blindagem:** testar um pedido sem cotação; decidir quando apagar as 28 cópias de segurança. **Licitações:** perguntas 9 a 12 da gerente sem resposta. **Bucket privado:** confirmar se as cópias `--fatia=b1` a `b4b` rodaram. **Responsáveis da Logística:** nenhum cadastrado.
 
@@ -92,11 +98,13 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 3. Próximo passo exato (arquivo ou comando)
 
+**Nota de serviço (P5): pedir o OK do Matheus e, nesta ordem,** (1) publicar a tela (`git fetch`, juntar, `git push`); só depois (2) aplicar `supabase/sql/financeiro_titulos_nfse.sql` (migração `financeiro_titulos_nfse`), rodar `npm run tipos-banco`, `conferir` e o `/saude-banco`. **Nunca aplicar antes de publicar:** a tela antiga não conhece a origem nova e a leitura das contas a pagar falharia inteira.
+
 **Comercial, Onda 2:** publicada e com o gatilho no banco; nada a fazer no código. Ondas 3 a 8 só com pedido.
 
 **Antes de tudo, visual:** esperar o retorno do Matheus olhando o site. Se apontar uma tela, mexer nela (estilos em `src/design.css`; cores por setor em `src/DashboardTab.tsx`, `COR_DA_TELA`) e atualizar o manual do setor no mesmo commit.
-0000. **Emissor: funções no ar (24/12), rotina sem agendar.** Falta o Matheus: conta no emissor, certificado no painel dele, segredos no Supabase (URLs terminando em `/v2`), ligar recebimento e ciência; depois agendar (`cron.schedule` comentado nos `_rotina.sql`). CT-e e NFS-e recebidas construídas, ainda não aplicadas (seção 2).
-000. **Primeiro passo ao voltar:** com o Matheus na tela, ensaiar `emissor_recebidas_cte_nfse.sql` + `_teste` (execute_sql, pede a confirmação dele); aplicar; `npm run tipos-banco` e `conferir`; publicar a função `emissor-recebidas`. Push só com OK dele. Os relatórios do Focco vão para `MODULO_FISCAL/CARGA_FOCCO/`.
+0000. **Emissor: funções no ar (24/12), rotina sem agendar.** Falta o Matheus: conta no emissor, certificado no painel dele, segredos no Supabase (URLs terminando em `/v2`), ligar recebimento e ciência; depois agendar (`cron.schedule` comentado nos `_rotina.sql`). CT-e e NFS-e recebidas construídas e aplicadas no banco (seção 2).
+000. **Primeiro passo ao voltar:** nada pendente do emissor do nosso lado; no primeiro contato real, conferir os campos de CT-e e NFS-e (foram construídos pela documentação). Push só com OK dele. Os relatórios do Focco vão para `MODULO_FISCAL/CARGA_FOCCO/`.
 00. **Fluxo de caixa (R4) publicado:** falta o uso real (informar o saldo das duas contas e conferir os números com o Financeiro). Não há próxima fatia do financeiro aprovada.
 0. **Fiscal/emissor:** as telas e o banco já estão no ar (push de 24/12). Quando a conta do emissor existir: criar os segredos, publicar as duas funções, ligar UMA empresa em teste e mandar o corpo de exemplo da documentação do emissor pela tela Emissão de teste (é o primeiro contato real: o contrato de resposta do emissor foi montado pela documentação pública, ainda não foi visto de verdade). A seguir, com as respostas da Audicon, montar o corpo a partir de uma OP (próxima fatia da F3).
 1. O que as sessões commitaram está publicado (push de 24/12). Se `gh run list --branch main --limit 3` mostrar Deploy ou Verificação **vermelhos**, ver o erro com `gh run view <id> --log-failed` antes de qualquer coisa; a próxima publicação continua precisando do OK do Matheus (regra 2).
@@ -107,7 +115,8 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 4. Alertas de banco / deploy
 
-- **24/12: aplicadas `financeiro_carga_focco` e `financeiro_aviso_diario`** (só estruturas e funções novas; `calendario_alvos` por remendo de texto). **NÃO aplicado:** `emissor_recebidas_cte_nfse.sql` (CT-e/NFS-e). Os ensaios gastaram números de TP e TR (os próximos saltam).
+- **24/12, P5: nada aplicado.** A migração `financeiro_titulos_nfse` (tabela `financeiro_notas_servico`, funções e remendos em quatro funções das contas a pagar) só vai depois da publicação da tela. Em 24/12 não havia nota de serviço guardada no banco.
+- **24/12: aplicadas `financeiro_carga_focco` e `financeiro_aviso_diario`** (só estruturas e funções novas; `calendario_alvos` por remendo de texto). **Aplicado também `emissor_recebidas_cte_nfse`** (CT-e/NFS-e: 4 colunas, 2 funções só do servidor, 6 funções remendadas, 2 políticas). Os ensaios gastaram números de TP e TR (os próximos saltam).
 - **Comercial, Onda 2:** migração `comercial_avisos_de_venda` **APLICADA em 24/12** (duas funções sem acesso de fora e o gatilho `oples_avisar_venda` em `oples`; conferido: corpo igual ao do repositório, nenhum aviso nem OP de teste criados, sem timeout). Desfazer: `supabase/sql/comercial_avisos_de_venda_reverter.sql`. Os tipos do banco não mudam com ela.
 - **Banco (24/12, fluxo de caixa): migrações `financeiro_fluxo_r4` e `financeiro_fluxo_r4_nota_de_ata` APLICADAS antes do push do código** (24/12): duas tabelas novas vazias (`financeiro_fluxo_saldos` e `financeiro_fluxo_config`, uma linha com o prazo de 30 dias) e as funções `financeiro_fluxo_ler`/`_gravar`; nada de dado existente mexido; saúde do banco normal depois. Desfazer: `supabase/sql/financeiro_fluxo_r4_reverter.sql` (para se houver saldo informado).
 - **Banco (24/12, borderô): migração `financeiro_receber_r3_bordero` APLICADA antes do push** (tabelas `financeiro_borderos` e `financeiro_bordero_itens`, coluna `financeiro_receber.bordero_id`, funções `financeiro_bordero_ler`/`_gravar`, e as funções `financeiro_receber_ler`/`_gravar` ganharam o borderô). Desfazer: `supabase/sql/financeiro_receber_r3_reverter.sql`, só antes de o Financeiro usar.

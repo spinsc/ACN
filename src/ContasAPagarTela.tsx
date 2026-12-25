@@ -47,6 +47,10 @@ import {
 import { ArquivosDoPedido, EscolhaDoComprovante, FaixaDosArquivosNaoLidos, comprovanteParaGravar, useArquivosDosPedidos } from './ContasAPagarComprovantes';
 import { QuadroDaFaturaNoTitulo, EstaNoCartao } from './CartoesNoTitulo';   // cartões (C2)
 import { PrevisaoDosPedidos } from './PrevisaoDePagamentoTela';
+import { NotasDeServicoAPagarTela } from './NotasDeServicoTela';
+import { resumoDaFila } from './NotasDeServicoAPagar';
+import { lerFilaDeServicos, type LeituraDaFila } from './ContasAPagarDados';
+import { outrasContasDoServico } from './ContasAPagar';
 import { abrirViagemPeloEndereco } from './ViagemNoEndereco';
 import { abrirComoLink } from './EnderecoDoNavegador';
 import { montarEnderecoDaAba } from './Rotas';
@@ -517,8 +521,8 @@ function JanelaDaAlcada({ currentUser, onClose, onMudou }: { currentUser: Usuari
 
 // ═══ A janela do título ═══════════════════════════════════════════════════════════════════
 type AcaoComMotivo = 'cancelar' | 'reabrir' | 'desprogramar' | 'desaprovar' | 'liberar' | 'estornar';
-function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose, onMudou, onAbrir, baixarJuntos, registrarJuntos, onVarios }: {
-  titulo: Titulo; irmaos: Titulo[]; hoje: string; eu: PoderNasContas | null; contas: ContasLidas | null; currentUser: UsuarioLogado;
+function JanelaDoTitulo({ titulo, repetidas, irmaos, hoje, eu, contas, currentUser, onClose, onMudou, onAbrir, baixarJuntos, registrarJuntos, onVarios }: {
+  titulo: Titulo; repetidas: Titulo[]; irmaos: Titulo[]; hoje: string; eu: PoderNasContas | null; contas: ContasLidas | null; currentUser: UsuarioLogado;
   onClose: () => void; onMudou: (texto: string, tom?: Tom) => void; onAbrir: (id: string) => void;
   /** Os marcados na lista, quando este é um deles (o botão da janela leva todos). */
   baixarJuntos: string[]; registrarJuntos: string[]; onVarios: (modo: 'pagar' | 'ja_pago', ids: string[]) => void;
@@ -595,7 +599,7 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
   const historico = detalhe?.lidos?.titulos[0]?.historico ?? null;
   const nota = detalhe?.lidos?.titulos[0]?.nota ?? null;
   const pedidoT = detalhe?.lidos?.titulos[0]?.pedido_terceiro ?? t.pedido_terceiro;
-  const ROTULO_DO_CREDOR: Record<FamiliaDaOrigem, string> = { nota: 'Fornecedor', conta: 'Fornecedor', terceiro: 'Favorecido', cte: 'Transportadora', viagem: 'Equipe', cartao: 'Cartão', focco: 'Fornecedor' };
+  const ROTULO_DO_CREDOR: Record<FamiliaDaOrigem, string> = { nota: 'Fornecedor', conta: 'Fornecedor', terceiro: 'Favorecido', cte: 'Transportadora', viagem: 'Equipe', cartao: 'Cartão', focco: 'Fornecedor', servico: 'Prestador' };
   const motivoAprovar = etapa === 'programado' ? motivoQueNaoAprova(t, eu) : '';
   const motivoProgramar = t.situacao === 'aberto' && !t.aprovado_em ? motivoQueNaoPrograma(t) : '';
   return (
@@ -603,6 +607,7 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
       <Janela titulo={`Título ${t.numero}`} onClose={onClose} larga rodape={<Botao onClick={onClose}>Fechar</Botao>}>
         {erro && <Faixa tom="erro" acao={reler ? <Botao pequeno onClick={() => onMudou('', 'info')}>Fechar e ler de novo</Botao> : undefined}>{erro}</Faixa>}
         {t.situacao === 'cancelado' && <Faixa tom="erro">{textoDoCancelamento(t)}</Faixa>}
+        {repetidas.length > 0 && <Faixa tom="erro">Há outra conta deste prestador ({repetidas.map(o => o.numero).join(', ')}). Confira antes de pagar, para não pagar duas vezes o mesmo serviço.</Faixa>}
         <dl className="acn-fcad-dados">
           <div><dt>{ROTULO_DO_CREDOR[familia]}</dt><dd><strong>{t.credor_nome}</strong>{t.credor_doc ? ` · ${formatarDoc(t.credor_doc)}` : ''}{t.entre_empresas ? ' · nota da outra empresa do grupo' : ''}</dd></div>
           <div><dt>Quem deve</dt><dd>{rotuloDaEmpresa(t.empresa)}</dd></div>
@@ -611,9 +616,23 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
           {daNota && <div><dt>Nota</dt><dd>{nomeDaNota(t)} · emitida em {dataBR(t.emissao_dia)}{nota?.valor_nf != null ? ` · ${dinheiro(nota.valor_nf)}` : ''}{nota?.so_pdf ? ' · registrada só pelo PDF' : ''}<div className="acn-fraco">{textoDaParcela(t)} · {rotuloDoTipoDaNota(t.tipo_nota)}</div></dd></div>}
           {familia === 'focco' && <div><dt>Do Focco</dt><dd>{nomeDoDocumento(t)} · {textoDaParcela(t)}<div className="acn-fraco">Veio pela carga do Focco. Quando o XML da nota chegar, a conta que nasce dele substitui esta.</div></dd></div>}
           {daNota && nota?.natureza && <div><dt>Natureza da operação</dt><dd>{nota.natureza}</dd></div>}
+          {familia === 'servico' && <div><dt>Nota de serviço</dt><dd>{nomeDoDocumento(t)} · emitida em {dataBR(t.emissao_dia)}<div className="acn-fraco">{textoDaParcela(t)}</div></dd></div>}
           {familia === 'cte' && <div><dt>Conhecimento de frete</dt><dd>{nomeDoDocumento(t)} · emitido em {dataBR(t.emissao_dia)}{t.cte?.valor_prestacao != null ? ` · frete ${dinheiro(t.cte.valor_prestacao)}` : ''}{t.cte?.so_pdf ? ' · registrado só pelo PDF' : ''}<div className="acn-fraco">{textoDaParcela(t)}</div></dd></div>}
         </dl>
         {avulsa && <QuadroDaConta t={t} />}
+        {t.servico && (
+          <div className="acn-quadro" data-origem-do-titulo="servico">
+            <div className="acn-quadro-titulo">{familia === 'servico' ? 'A nota de serviço' : 'Nota de serviço ligada a esta conta'} (NFS-e {t.servico.numero ?? '—'})</div>
+            {t.servico.cancelada && <Faixa tom="erro">Esta nota de serviço foi cancelada.</Faixa>}
+            <dl className="acn-fcad-dados">
+              <div><dt>Valor do serviço</dt><dd>{dinheiro(t.servico.valor_servico)}{t.servico.desconto ? ` · desconto ${dinheiro(t.servico.desconto)}` : ''}</dd></div>
+              {!!t.servico.total_retencoes && <div><dt>Imposto retido</dt><dd>{dinheiro(t.servico.total_retencoes)}<div className="acn-fraco">{[t.servico.ret_iss ? `ISS ${dinheiro(t.servico.ret_iss)}` : '', t.servico.ret_irrf ? `IRRF ${dinheiro(t.servico.ret_irrf)}` : '', t.servico.ret_inss ? `INSS ${dinheiro(t.servico.ret_inss)}` : '', t.servico.ret_sociais ? `PIS, COFINS e CSLL ${dinheiro(t.servico.ret_sociais)}` : ''].filter(Boolean).join(' · ')} (a guia se lança à parte)</div></dd></div>}
+              <div><dt>Líquido ao prestador</dt><dd><strong>{dinheiro(t.servico.valor_liquido)}</strong></dd></div>
+              {t.servico.descricao && <div><dt>Serviço</dt><dd>{t.servico.descricao}</dd></div>}
+              {t.servico.municipio && <div><dt>Município</dt><dd>{t.servico.municipio}</dd></div>}
+            </dl>
+          </div>
+        )}
         {familia === 'cartao' && <QuadroDaFaturaNoTitulo chave={t.chave} />}
         {daNota && <EstaNoCartao titulo={t} irmaos={irmaos.length ? irmaos : [t]} currentUser={currentUser} onFeito={texto => onMudou(texto)} />}
         {familia === 'terceiro' && (
@@ -707,7 +726,7 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
 
         {irmaos.length > 1 && (
           <div className="acn-quadro" data-irmaos-do-titulo="1">
-            <div className="acn-quadro-titulo">{avulsa ? 'As parcelas desta conta' : familia === 'cte' ? 'Os títulos deste conhecimento de frete' : familia === 'viagem' ? 'Os títulos desta verba' : 'Os títulos desta nota'}</div>
+            <div className="acn-quadro-titulo">{avulsa ? 'As parcelas desta conta' : familia === 'servico' ? 'Os títulos desta nota de serviço' : familia === 'cte' ? 'Os títulos deste conhecimento de frete' : familia === 'viagem' ? 'Os títulos desta verba' : 'Os títulos desta nota'}</div>
             <ul className="acn-cap-irmaos">
               {irmaos.map(o => (
                 <li key={o.id} className={o.id === t.id ? 'acn-cap-este' : undefined}>
@@ -764,7 +783,7 @@ function JanelaDoTitulo({ titulo, irmaos, hoje, eu, contas, currentUser, onClose
 
 // ═══ A aba ═════════════════════════════════════════════════════════════════════════════════
 /** P4: o selo da origem na lista (a nota e a conta sem nota já se mostram pelo documento). */
-const SELO_DA_ORIGEM: Partial<Record<FamiliaDaOrigem, string>> = { terceiro: 'Terceiro', cte: 'Frete', viagem: 'Viagem', cartao: 'Cartão', focco: 'Focco' };
+const SELO_DA_ORIGEM: Partial<Record<FamiliaDaOrigem, string>> = { terceiro: 'Terceiro', cte: 'Frete', viagem: 'Viagem', cartao: 'Cartão', focco: 'Focco', servico: 'Serviço' };
 const ROTULO_DO_MOSTRAR: Record<Mostrar, string> = {
   abertos: 'Em aberto', vencidos: 'Vencidos', hoje: 'Vencem hoje', semana: 'Próximos 7 dias', mes: 'Próximos 30 dias', confirmar: 'A confirmar',
   a_aprovar: 'A aprovar', aprovados: 'Aprovados', travados: 'Travados', pagos: 'Pagos', antes: 'Antes do início', cancelados: 'Cancelados', todos: 'Todos',
@@ -774,7 +793,8 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
   const [lida, setLida] = useState<LeituraDosTitulos | null>(null);
   const [contas, setContas] = useState<ContasLidas | null>(null);
   const [previsoes, setPrevisoes] = useState<LeituraDasPrevisoes | null>(null);
-  const [visaoTxt, setVisao] = useFiltroNoEndereco({ tela: 'financeiro', aba: 'contas_a_pagar', chave: 'visao', padrao: 'titulos', validar: v => v === 'titulos' || v === 'previsao' });
+  const [fila, setFila] = useState<LeituraDaFila | null>(null);
+  const [visaoTxt, setVisao] = useFiltroNoEndereco({ tela: 'financeiro', aba: 'contas_a_pagar', chave: 'visao', padrao: 'titulos', validar: v => v === 'titulos' || v === 'previsao' || v === 'servicos' });
   const [carregando, setCarregando] = useState(true);
   const [mostrarTxt, setMostrar] = useFiltroNoEndereco({ tela: 'financeiro', aba: 'contas_a_pagar', chave: 'mostrar', padrao: 'abertos', validar: v => (MOSTRAR as string[]).includes(v) });
   const [empresaTxt, setEmpresa] = useFiltroNoEndereco({ tela: 'financeiro', aba: 'contas_a_pagar', chave: 'empresa', padrao: TODAS_AS_EMPRESAS, validar: v => filtroDeEmpresaValido(v) });
@@ -802,8 +822,8 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
 
   const carregar = useCallback(async () => {
     setCarregando(true);
-    const [l, c, pv] = await Promise.all([lerTitulosDoBanco(), lerContasParaPagar(), lerPrevisoesDoBanco()]);
-    setLida(l); setContas(c); setPrevisoes(pv); setCarregando(false);
+    const [l, c, pv, fl] = await Promise.all([lerTitulosDoBanco(), lerContasParaPagar(), lerPrevisoesDoBanco(), lerFilaDeServicos()]);
+    setLida(l); setContas(c); setPrevisoes(pv); setFila(fl); setCarregando(false);
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -841,7 +861,10 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
   const marcaveisNaTela = naTela.filter(marcavel);
   const todosNaTelaMarcados = marcaveisNaTela.length > 0 && marcaveisNaTela.every(t => marcados.includes(t.id));
   const colunas = temCaixas ? 9 : 8;
-  const visao = visaoTxt === 'previsao' ? 'previsao' : 'titulos';
+  // o banco sem a novidade (antes de aplicar): a visão nem aparece
+  const temFila = !!fila && !fila.ausente;
+  const visao = visaoTxt === 'previsao' ? 'previsao' : visaoTxt === 'servicos' && !fila?.ausente ? 'servicos' : 'titulos';
+  const esperando = fila?.lida ? resumoDaFila(fila.lida.notas).esperando : 0;
   const periodoAberto = maisFiltros || !!de || !!ate;
   // 24/12/2026 (identidade visual, etapa 2): o número é também o filtro; clicar de novo volta ao que está em aberto. O "previsto" leva à visão dos pedidos.
   const numero = (chave: string, filtroDele: Mostrar | null, rotulo: string, familia: string | null, valor: React.ReactNode, detalhe: string, alerta = false) => {
@@ -883,8 +906,8 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
     setConferindo(false);
     if (!r.ok) { setAviso({ tom: 'erro', texto: `Não foi possível conferir com as notas: ${r.erro}` }); return; }
     setAviso({ tom: 'ok', texto: r.criados || r.cancelados || r.reabertos
-      ? `${r.notas} nota(s), ${r.ctes} conhecimento(s) de frete e ${r.viagens} verba(s) de viagem conferidos: ${r.criados} título(s) criado(s), ${r.cancelados} cancelado(s) e ${r.reabertos} reaberto(s).`
-      : `${r.notas} nota(s), ${r.ctes} conhecimento(s) de frete e ${r.viagens} verba(s) de viagem conferidos: os títulos já estavam de acordo.` });
+      ? `${r.notas} nota(s), ${r.servicos ? `${r.servicos} nota(s) de serviço, ` : ''}${r.ctes} conhecimento(s) de frete e ${r.viagens} verba(s) de viagem conferidos: ${r.criados} título(s) criado(s), ${r.cancelados} cancelado(s) e ${r.reabertos} reaberto(s).`
+      : `${r.notas} nota(s), ${r.servicos ? `${r.servicos} nota(s) de serviço, ` : ''}${r.ctes} conhecimento(s) de frete e ${r.viagens} verba(s) de viagem conferidos: os títulos já estavam de acordo.` });
     await carregar();
   };
 
@@ -907,6 +930,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
         <Chips rotulo="Visão" ativo={visao} onChange={v => { setAviso(null); setVisao(v); }} itens={[
           { id: 'titulos', rotulo: 'Títulos a pagar' },
           { id: 'previsao', rotulo: 'Previsão dos pedidos', contagem: resumoPrev ? resumoPrev.pedidos || null : null },
+          ...(temFila ? [{ id: 'servicos', rotulo: 'Notas de serviço', contagem: esperando || null }] : []),
         ]} />
         <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
         {visao === 'titulos' && (
@@ -925,10 +949,17 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
           <PrevisaoDosPedidos lida={previsoes} carregando={carregando} empresa={empresa} setEmpresa={setEmpresa} currentUser={currentUser}
             onMudou={(texto, tom = 'ok') => { setAviso(texto ? { tom, texto } : null); void carregar(); }} onReler={() => { void carregar(); }} />
         </>
+      ) : visao === 'servicos' ? (
+        <>
+          {aviso && aviso.texto && <Faixa tom={aviso.tom}>{aviso.texto}</Faixa>}
+          <NotasDeServicoAPagarTela lida={fila} carregando={carregando} empresa={empresa} setEmpresa={setEmpresa} currentUser={currentUser}
+            onMudou={(texto, tom = 'ok') => { setAviso(texto ? { tom, texto } : null); void carregar(); }} onReler={() => { void carregar(); }} onAbrirTitulo={id => setAberto(id)} />
+        </>
       ) : (<>
+      {temFila && esperando > 0 && <Faixa tom="atencao" acao={<Botao pequeno onClick={() => { setAviso(null); setVisao('servicos'); }}>Ver</Botao>}>{esperando} nota(s) de serviço esperando você: são de prestador já pago por outro caminho.</Faixa>}
       <details className="acn-cap-como">
         <summary>Como funciona</summary>
-        <div className="acn-ajuda">Os títulos nascem sozinhos das <strong>notas de entrada</strong>: cada parcela escrita no XML vira um título; a nota sem parcela gera um título com o vencimento <strong>a confirmar</strong> (o dia da emissão, até alguém confirmar ou dividir). Remessa de cliente e nota cancelada não geram título. Também nascem sozinhos o título do <strong>pedido de pagamento de terceiro</strong> que o Financeiro aceita no quadro, o do <strong>conhecimento de frete</strong> pago por nós e o da <strong>verba de viagem</strong> liberada. O que vence antes de {dataBR(INICIO_DAS_CONTAS)} fica em <strong>Antes do início</strong>, fora dos totais (quem pagava era o Focco). Para pagar: <strong>programe</strong> o dia e a conta, a <strong>aprovação</strong> (pela alçada) libera e a <strong>baixa</strong> registra o pagamento com o comprovante. Para dar baixa em vários de uma vez, marque-os na lista. A nota que foge do pedido mais que a tolerância <strong>trava</strong> o pagamento até ser liberada. O que ainda vamos pagar pelos pedidos sem nota fica na visão <strong>Previsão dos pedidos</strong>, fora destes números. A conta <strong>sem nota</strong> (aluguel, imposto, tarifa) se lança à mão, com o centro de custo, e o que se repete todo mês vai em <strong>Contas fixas</strong>: paga, ela vira sozinha a despesa do centro.{atalhoValendo && <> O que <strong>já foi pago fora do sistema</strong> se marca na lista e se registra em <strong>Registrar como já pago</strong>, sem programar nem aprovar (vale até {dataBR(eu?.pagos_fora_ate)}).</>}</div>
+        <div className="acn-ajuda">Os títulos nascem sozinhos das <strong>notas de entrada</strong>: cada parcela escrita no XML vira um título; a nota sem parcela gera um título com o vencimento <strong>a confirmar</strong> (o dia da emissão, até alguém confirmar ou dividir). Remessa de cliente e nota cancelada não geram título. A <strong>nota de serviço</strong> recebida vira título pelo valor líquido (a de prestador já pago por outro caminho espera na visão <strong>Notas de serviço</strong>). Também nascem sozinhos o título do <strong>pedido de pagamento de terceiro</strong> que o Financeiro aceita no quadro, o do <strong>conhecimento de frete</strong> pago por nós e o da <strong>verba de viagem</strong> liberada. O que vence antes de {dataBR(INICIO_DAS_CONTAS)} fica em <strong>Antes do início</strong>, fora dos totais (quem pagava era o Focco). Para pagar: <strong>programe</strong> o dia e a conta, a <strong>aprovação</strong> (pela alçada) libera e a <strong>baixa</strong> registra o pagamento com o comprovante. Para dar baixa em vários de uma vez, marque-os na lista. A nota que foge do pedido mais que a tolerância <strong>trava</strong> o pagamento até ser liberada. O que ainda vamos pagar pelos pedidos sem nota fica na visão <strong>Previsão dos pedidos</strong>, fora destes números. A conta <strong>sem nota</strong> (aluguel, imposto, tarifa) se lança à mão, com o centro de custo, e o que se repete todo mês vai em <strong>Contas fixas</strong>: paga, ela vira sozinha a despesa do centro.{atalhoValendo && <> O que <strong>já foi pago fora do sistema</strong> se marca na lista e se registra em <strong>Registrar como já pago</strong>, sem programar nem aprovar (vale até {dataBR(eu?.pagos_fora_ate)}).</>}</div>
       </details>
       {lida?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as contas a pagar ({lida.erro}).</Faixa>}
       {aviso && aviso.texto && <Faixa tom={aviso.tom}>{aviso.texto}</Faixa>}
@@ -1029,7 +1060,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
 
       </>)}
       {abertoTitulo && <JanelaDoTitulo key={abertoTitulo.id + abertoTitulo.atualizado_em} titulo={abertoTitulo} hoje={hoje} eu={eu} contas={contas} currentUser={currentUser}
-        irmaos={ordenarTitulos(todos.filter(o => o.chave === abertoTitulo.chave))}
+        irmaos={ordenarTitulos(todos.filter(o => o.chave === abertoTitulo.chave))} repetidas={outrasContasDoServico(abertoTitulo, todos)}
         onClose={fecharTitulo} onAbrir={id => setAberto(id)}
         baixarJuntos={paraBaixar.some(x => x.id === abertoTitulo.id) ? paraBaixar.map(x => x.id) : []}
         registrarJuntos={paraRegistrar.some(x => x.id === abertoTitulo.id) ? paraRegistrar.map(x => x.id) : []}
