@@ -1,0 +1,14 @@
+/* Financeiro › Por empresa (25/12/2026) */
+.acn-vpe { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.acn-vpe-topo { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; justify-content: space-between; }
+.acn-vpe-topo .acn-ajuda { flex: 1 1 320px; margin: 0; }
+.acn-vpe-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+/* a primeira coluna fica presa: no celular a tabela rola para o lado sem perder o mês */
+html body .acn-main table.acn-vpe-tabela th:first-child,
+html body .acn-main table.acn-vpe-tabela td:first-child { position: sticky; left: 0; z-index: 1; background: var(--acn-surface); white-space: nowrap; }
+html body .acn-main table.acn-vpe-tabela td.acn-num { white-space: nowrap; }
+html body .acn-main table.acn-vpe-tabela th.acn-vpe-grupo { border-left: 1px solid var(--acn-line); }
+html body .acn-main table.acn-vpe-tabela tr.acn-vpe-origem > td { background: var(--acn-surface-2); font-size: 12px; }
+html body .acn-main table.acn-vpe-tabela tr.acn-vpe-origem > td:first-child { padding-left: 28px; white-space: normal; min-width: 150px; }
+html body button.acn-vpe-abrir:not(#acn) { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; margin-right: 8px; cursor: pointer; color: inherit; font: inherit; min-height: 32px; height: auto; }
+html body button.acn-vpe-abrir:not(#acn):disabled { cursor: default; opacity: .7; }

@@ -2,7 +2,7 @@
 // TODA leitura de tabela e de função do Financeiro é SIMULADA aqui: o que não está na lista vem VAZIO, para nenhum dado real aparecer numa foto. O crachá é o da conta de teste (precisa do
 // arquivo %USERPROFILE%\.acn-teste\zzteste.json, ver o CLAUDE.md). As fotos são só do miolo da tela (ou da janela), sem o cabeçalho (que tem contadores do banco de verdade).
 //   BASE=http://localhost:5173/ACN/ NODE_PATH=<node_modules com puppeteer-core> node MANUAIS/financeiro/fotos.cjs [parte]
-//   (o servidor de desenvolvimento tem de ser o DESTA pasta) partes: contas, pendencias, terceiros, conciliacao, centros, notas, demandas, tarefas, receber   (sem argumento: todas)
+//   (o servidor de desenvolvimento tem de ser o DESTA pasta) partes: contas, pendencias, terceiros, conciliacao, centros, notas, demandas, tarefas, receber, empresa   (sem argumento: todas)
 // Saída: public/manuais/financeiro/img (o manual cita as fotos por "img/NN-nome.jpg").
 const fs = require('fs');
 const os = require('os');
@@ -147,6 +147,11 @@ const LANCAMENTOS = [
 ];
 const OPS_FATURADAS = [{ id: 'op-1', opl: 'A0000.2612', cliente_nome: 'CLIENTE EXEMPLO', numero_nf: '900', numero_nf_servico: null, data_emissao_nf: '2026-12-10T12:00:00Z', data_nf: null, status_geral: 'Faturado' }];
 
+// o que a aba "Por empresa" soma de faturamento (tudo inventado)
+const opE = (id, empresa, dia, valor) => ({ id, opl: 'A' + id, status_geral: 'Faturado', tipo_projeto: 'Sinalização', fluxo_entrega: null, faturamento_empresa: empresa, data_emissao_nf: dia + 'T12:00:00Z', cliente_documento: null, _valor: valor });
+const OPS_POR_EMPRESA = [opE('e1', 'ACN', '2026-12-04', 48500), opE('e2', 'ACN', '2026-12-11', 27300), opE('e3', 'DETECH', '2026-12-09', 12800), opE('e4', 'ACN', '2026-11-12', 39900), opE('e5', 'DETECH', '2026-11-20', 8700)];
+const OS_POR_EMPRESA = [{ status: 'Entregue', empresa: 'DETECH', valor_total: 950, data_faturamento: '2026-12-08', cpf_cnpj: null, cnpj_faturamento: null }];
+
 const TAREFAS = [
   { id: 't1', titulo: 'Conferir os boletos da semana', descricao: null, etapa: 'A Fazer', data_vencimento: '2026-12-15', responsavel_nome: 'Marina Exemplo', responsavel_email: 'zzteste@teste.local', tipo_id: 'tp1', recorrencia: 'semanal', participantes: [], criado_em: '2026-12-07T10:00:00Z' },
   { id: 't2', titulo: 'Guia de imposto do mês', descricao: null, etapa: 'A Fazer', data_vencimento: '2026-12-18', responsavel_nome: 'Carlos Exemplo', responsavel_email: 'carlos@exemplo.invalid', tipo_id: 'tp2', recorrencia: 'mensal', participantes: [], criado_em: '2026-12-01T10:00:00Z' },
@@ -229,8 +234,9 @@ const simular = (url, req) => {
     case 'terceiros_pagamento_anexos': { const m = /pagamento_id=eq\.([\w-]+)/.exec(url); return lista(m ? ANEXOS.filter(a => a.pagamento_id === m[1]) : ANEXOS); }
     case 'conciliacao_lancamentos': return lista(/status=eq\.conciliado/.test(url) ? LANCAMENTOS.filter(l => l.status === 'conciliado') : LANCAMENTOS);
     case 'conciliacao_extratos': return lista([{ conta: 'Banco do Exemplo ACN' }]);
-    case 'oples': return lista(OPS_FATURADAS);
-    case 'oples_valores': return lista([{ opl_id: 'op-1', valor_total: 18500 }]);
+    case 'oples': return lista(/faturamento_empresa/.test(url) ? OPS_POR_EMPRESA : OPS_FATURADAS);
+    case 'oples_valores': return lista([{ opl_id: 'op-1', valor_total: 18500 }, ...OPS_POR_EMPRESA.map(o => ({ op_id: o.id, valor_total: o._valor }))]);
+    case 'sac_ordens_servico': return lista(/data_faturamento/.test(url) ? OS_POR_EMPRESA : []);
     case 'financeiro_tarefas': return lista(TAREFAS);
     case 'financeiro_tipos_tarefa': return lista(TIPOS);
     case 'demandas_avulsas': return lista(DEMANDAS);
@@ -456,6 +462,15 @@ const abrirTitulo = async (page, nome) => { const ok = await page.evaluate((n) =
       await page.evaluate(() => { document.querySelectorAll('[data-fora-do-saldo] details').forEach(d => { d.open = true; }); document.querySelector('[data-fora-do-saldo]').scrollIntoView({ block: 'start' }); }); await espera(700);
       await salvar(page, '33-fora-do-saldo', { el: '[data-fora-do-saldo]' });
       await page.setViewport({ width: 1366, height: 900 }); await espera(400);
+    }
+
+    if (quer('empresa')) {
+      await ir(page, '#/financeiro/por-empresa');
+      await page.waitForSelector('[data-visao-por-empresa] tr[data-mes-vpe]', { timeout: 30000 }); await espera(900);
+      await page.setViewport({ width: 1366, height: 1200 }); await espera(400);
+      await page.evaluate(() => document.querySelector('[data-visao-por-empresa] button.acn-vpe-abrir').click()); await espera(600);
+      await salvar(page, '36-por-empresa', { el: '[data-visao-por-empresa]' });
+      await page.setViewport({ width: 1366, height: 900 }); await espera(300);
     }
 
     if (quer('pendencias')) {

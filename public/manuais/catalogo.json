@@ -545,10 +545,14 @@
     "id": "financeiro",
     "setor": "Financeiro",
     "titulo": "Manual do Financeiro",
-    "descricao": "Para quem cuida do Financeiro: contas a pagar (conta bancária, programar, aprovar, dar baixa com comprovante, conta sem nota, contas fixas e assinaturas, e previsão dos pedidos), contas a receber (prazo por cliente, borderô de antecipação e recebimento), fluxo de caixa previsto, pendências, pagamentos de terceiros, conciliação bancária, cartões de crédito (faturas e estornos esperados), Mercado Livre, centros de custo, notas de entrada, demandas e tarefas.",
+    "descricao": "Para quem cuida do Financeiro: contas a pagar (conta bancária, programar, aprovar, dar baixa com comprovante, conta sem nota, contas fixas e assinaturas, e previsão dos pedidos), contas a receber (prazo por cliente, borderô de antecipação e recebimento), fluxo de caixa previsto, faturamento e gastos por empresa, pendências, pagamentos de terceiros, conciliação bancária, cartões de crédito (faturas e estornos esperados), Mercado Livre, centros de custo, notas de entrada, demandas e tarefas.",
     "ordem": 7,
     "atualizadoEm": "2026-12-25",
     "mudancas": [
+      {
+        "data": "2026-12-25",
+        "texto": "Aba nova Por empresa: faturamento e gastos da ACN e da DETECH, mês a mês, lado a lado, com a origem de cada valor ao abrir o mês e o que está em aberto a pagar. Uma foto nova."
+      },
       {
         "data": "2026-12-25",
         "texto": "Aba Demandas com o visual novo: as vencidas em vermelho no alto, os filtros em uma linha e as ações da demanda no pé da janela. Nada mudou no que cada botão faz. Foto refeita."
