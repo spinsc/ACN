@@ -17,11 +17,12 @@ import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { kitFechado, saiuDoComercial } from './MudancaDeVenda';
 import { depoisDaMudanca, type UnidadeMudada } from './MudancaDeVendaDados';
 import { BotaoPedirMudanca, motivoDoGerente } from './MudancaDeVendaTela';
-import { diaBR, hojeISO, Botao, BotaoLink, MenuAcoes, Selo } from './Interface';
+import { diaBR, hojeISO, Botao, BotaoLink, Chips, MenuAcoes, Selo } from './Interface';
+import { mdiChevronDown, mdiChevronUp, mdiEyeOutline, mdiMagnify, mdiPause, mdiPlay, mdiPrinterOutline } from '@mdi/js';
 import { mdiBookOpenPageVariantOutline, mdiPencilOutline, mdiFormatListNumbered, mdiPencilBoxMultipleOutline, mdiLinkVariant, mdiLink, mdiContentCopy, mdiSwapHorizontal, mdiDeleteOutline, mdiMessageTextOutline, mdiAccountWrenchOutline, mdiCartOutline, mdiTruckFastOutline } from '@mdi/js';
 import Icone from './Icone';
 import { mdiAlertOutline, mdiLockOutline, mdiShieldCheckOutline, mdiFileDocumentOutline, mdiCurrencyUsd, mdiImageOutline, mdiClipboardCheckOutline, mdiPackageVariantClosed, mdiClipboardTextOutline } from '@mdi/js';
-import { CartaoVn, FaixaVn, ParteVn, PassosVn, SeloVn } from './VisualNovo';
+import { CartaoVn, FaixaVn, LinhaVn, ParteVn, PassosVn, SeloVn } from './VisualNovo';
 import { JanelaVn } from './VisualNovoJanela';
 import { textoDoPrazo } from './VisualNovoRegras';
 import { passosDaOp } from './OpPassos';
@@ -191,70 +192,41 @@ export function BotaoPendencias({ opl, opl_id }: { opl: string; opl_id?: string 
 
   return (
     <>
-      <Botao className="acn-ats-b acn-ats-pend-bt" onClick={abrir} title="Ver pendências desta OP">
-        📋 Pendências
-      </Botao>
+      <Botao pequeno onClick={abrir} title="Ver pendências desta OP">Pendências</Botao>
 
       {open && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-ats-pend-box">
-            <div className="modal-title">Pendências — OP {opl}</div>
-            {loading ? (
-              <div className="acn-ats-pend-msg">Carregando...</div>
-            ) : erro ? (
-              <div>
-                <div className="acn-opl-aviso erro">Não foi possível ler as pendências desta OP ({erro}). Isso não quer dizer que não existam.</div>
-                <div className="acn-ats-pend-novo"><Botao pequeno onClick={buscar}>Tentar de novo</Botao></div>
-              </div>
-            ) : pendencias.length === 0 ? (
-              <div className="acn-ats-pend-ok">
-                ✓ Nenhuma pendência aberta para esta OP.
-              </div>
-            ) : (
-              <>
-                <div className="acn-ats-pend-sub">
-                  {pendencias.length} pendência(s) em aberto em {[...new Set(pendencias.map(p => p.setor_destino))].join(', ')}
-                </div>
-                <table className="acn-ats-pend-tab">
-                  <thead>
-                    <tr className="acn-ats-pend-cab">
-                      <th className="acn-ats-pend-th">Setor</th>
-                      <th className="acn-ats-pend-th">Descrição</th>
-                      <th className="acn-ats-pend-th">Status</th>
-                      <th className="acn-ats-pend-th">Responsável</th>
-                      <th className="acn-ats-pend-th">Abertura</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {pendencias.map(p => {
-                      const isAjuste = p.descricao?.startsWith('[AJUSTE]');
-                      const desc = isAjuste ? p.descricao.replace('[AJUSTE] ', '') : (p.descricao || '—');
-                      return (
-                        <tr key={p.id} className={'acn-ats-pend-tr' + (isAjuste ? ' ajuste' : '')}>
-                          <td className="acn-ats-pend-td set">{p.setor_destino || '—'}</td>
-                          <td className="acn-ats-pend-td desc" title={desc}>
-                            {isAjuste && <span className="acn-ats-selo-ajuste">AJUSTE</span>}
-                            {desc}
-                          </td>
-                          <td className="acn-ats-pend-td">
-                            <span className="acn-ats-pend-st" data-status={p.status === 'Em Andamento' ? 'and' : 'pend'}>{p.status}</span>
-                          </td>
-                          <td className="acn-ats-pend-td resp">{p.responsavel_nome || '—'}</td>
-                          <td className="acn-ats-pend-td data">
-                            {p.data_abertura ? new Date(p.data_abertura).toLocaleDateString('pt-BR') : '—'}
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </>
-            )}
-            <div className="acn-ats-pend-rod">
-              <Botao data-acn-fechar className="acn-ats-b acn-ats-mbt" onClick={() => setOpen(false)}>Fechar</Botao>
+        <JanelaVn nome="Pendências da OP" titulo={`Pendências — OP ${opl}`} tamanho="media" className="acn-jop-form" onFechar={() => setOpen(false)}
+          sub={!loading && !erro && pendencias.length > 0 && `${pendencias.length} pendência(s) em aberto em ${[...new Set(pendencias.map(p => p.setor_destino))].join(', ')}`}
+          rodape={<Botao onClick={() => setOpen(false)}>Fechar</Botao>}>
+          {loading ? (
+            <div className="acn-empty">Carregando...</div>
+          ) : erro ? (
+            <FaixaVn tom="ruim" acao={<Botao pequeno onClick={buscar}>Tentar de novo</Botao>}>Não foi possível ler as pendências desta OP ({erro}). Isso não quer dizer que não existam.</FaixaVn>
+          ) : pendencias.length === 0 ? (
+            <FaixaVn tom="bom">Nenhuma pendência aberta para esta OP.</FaixaVn>
+          ) : (
+            <div className="acn-rolagem">
+              <table className="acn-tabela">
+                <thead><tr><th>Setor</th><th>Descrição</th><th>Status</th><th>Responsável</th><th>Abertura</th></tr></thead>
+                <tbody>
+                  {pendencias.map(p => {
+                    const isAjuste = p.descricao?.startsWith('[AJUSTE]');
+                    const desc = isAjuste ? p.descricao.replace('[AJUSTE] ', '') : (p.descricao || '—');
+                    return (
+                      <tr key={p.id} data-ajuste={isAjuste ? '' : undefined}>
+                        <td><b>{p.setor_destino || '—'}</b></td>
+                        <td>{isAjuste && <SeloVn tom="atencao">Ajuste</SeloVn>} {desc}</td>
+                        <td><SeloVn tom={p.status === 'Em Andamento' ? 'info' : 'atencao'}>{p.status}</SeloVn></td>
+                        <td>{p.responsavel_nome || '—'}</td>
+                        <td>{p.data_abertura ? new Date(p.data_abertura).toLocaleDateString('pt-BR') : '—'}</td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
-          </div>
-        </div>
+          )}
+        </JanelaVn>
       )}
     </>
   );
@@ -335,146 +307,97 @@ export function OplMovimentadas({ setor, aberto }: { setor: string; aberto?: boo
   const temFiltro = fOperador || fDataInicio || fDataFim;
 
   return (
-    <div className="acn-ats-mv">
-      <div className="opl-mov-hdr" onClick={() => setOpen(o => !o)}>
-        <span>📋 Histórico de Movimentações OP</span>
-        <span>{open ? '▲' : '▼'}</span>
-      </div>
+    <section className="acn-vn acn-mov">
+      <button type="button" className="acn-mov-cab" aria-expanded={open} onClick={() => setOpen(o => !o)}>
+        <span>Histórico de Movimentações OP</span>
+        <Icone path={open ? mdiChevronUp : mdiChevronDown} size={20} />
+      </button>
 
       {open && (
-        <div className="opl-mov-body">
-          {/* ── FILTROS ── */}
-          <div className="acn-ats-mv-fil">
-            <div>
-              <div className="acn-ats-mv-rot">Operador</div>
-              <select
-                value={fOperador} onChange={e => setFOperador(e.target.value)}
-                className="acn-ats-mv-campo sel">
+        <div className="acn-mov-corpo">
+          <div className="acn-mov-filtros">
+            <label>
+              <span>Operador</span>
+              <select className="acn-input" value={fOperador} onChange={e => setFOperador(e.target.value)}>
                 <option value="">Todos</option>
                 {operadores.map(op => <option key={op} value={op}>{op}</option>)}
               </select>
-            </div>
-            <div>
-              <div className="acn-ats-mv-rot">Data início</div>
-              <input type="date" value={fDataInicio} onChange={e => setFDataInicio(e.target.value)}
-                className="acn-ats-mv-campo" />
-            </div>
-            <div>
-              <div className="acn-ats-mv-rot">Data fim</div>
-              <input type="date" value={fDataFim} onChange={e => setFDataFim(e.target.value)}
-                className="acn-ats-mv-campo" />
-            </div>
-            <Botao className="acn-ats-b acn-ats-mv-buscar" onClick={() => fetchData()}>
-              🔍 Buscar
-            </Botao>
-            {temFiltro && (
-              <Botao className="acn-ats-b acn-ats-mv-limpar" onClick={() => { limparFiltros(); fetchData({ operador: '', ini: '', fim: '' }); }}>
-                ✕ Limpar
-              </Botao>
-            )}
-            <span className="acn-ats-mv-cont">
-              {loading ? 'Carregando...' : erroLogs ? '—' : `${logs.length} registro(s)`}
-            </span>
+            </label>
+            <label>
+              <span>Data início</span>
+              <input className="acn-input" type="date" value={fDataInicio} onChange={e => setFDataInicio(e.target.value)} />
+            </label>
+            <label>
+              <span>Data fim</span>
+              <input className="acn-input" type="date" value={fDataFim} onChange={e => setFDataFim(e.target.value)} />
+            </label>
+            <Botao variante="primario" icone={mdiMagnify} onClick={() => fetchData()}>Buscar</Botao>
+            {temFiltro && <Botao onClick={() => { limparFiltros(); fetchData({ operador: '', ini: '', fim: '' }); }}>Limpar</Botao>}
+            <span className="acn-mov-conta" role="status">{loading ? 'Carregando...' : erroLogs ? '—' : `${logs.length} registro(s)`}</span>
           </div>
-          {erroOperadores && <div className="acn-opl-aviso erro">Não foi possível ler a lista de operadores ({erroOperadores}); o filtro por operador pode estar incompleto.</div>}
+          {erroOperadores && <FaixaVn tom="ruim">Não foi possível ler a lista de operadores ({erroOperadores}); o filtro por operador pode estar incompleto.</FaixaVn>}
 
-          {/* ── ABAS ── */}
-          <div className="acn-ats-mv-abas">
-            {(['logs','processo'] as const).map(a => (
-              <Botao key={a} className={'acn-ats-b acn-ats-mv-aba' + (aba===a ? ' ativa' : '')} onClick={() => setAba(a)}>
-                {a === 'logs' ? '📝 Logs de Movimentação' : '⚙️ Em Processo'}
-              </Botao>
-            ))}
-          </div>
+          <Chips rotulo="O que mostrar" ativo={aba} onChange={v => setAba(v as 'logs' | 'processo')}
+            itens={[{ id: 'logs', rotulo: 'Logs de Movimentação' }, { id: 'processo', rotulo: 'Em Processo' }]} />
 
-          {/* ── ABA LOGS ── */}
-          {aba === 'logs' && (
-            <div className="acn-ats-mv-rol">
-              {loading ? (
-                <div className="acn-ats-mv-msg">Carregando...</div>
-              ) : erroLogs ? (
-                <div className="acn-opl-aviso erro">Não foi possível ler os registros de movimentação ({erroLogs}). Isso não quer dizer que não existam.</div>
-              ) : logs.length === 0 ? (
-                <div className="acn-ats-mv-msg">Nenhum registro encontrado.</div>
-              ) : (
-                <table className="acn-ats-mv-tab">
-                  <thead><tr className="acn-ats-mv-cab">
-                    <th className="acn-ats-mv-th">Data/Hora</th>
-                    <th className="acn-ats-mv-th">OP</th>
-                    <th className="acn-ats-mv-th">Setor</th>
-                    <th className="acn-ats-mv-th">Evento</th>
-                    <th className="acn-ats-mv-th">Operador</th>
-                    <th className="acn-ats-mv-th">Status anterior → novo</th>
-                  </tr></thead>
-                  <tbody>
-                    {logs.map((l, i) => (
-                      <tr key={l.id || i} className="acn-ats-mv-tr">
-                        <td className="acn-ats-mv-td data">{fmtDt(l.data_hora)}</td>
-                        <td className="acn-ats-mv-td"><strong className="acn-ats-mv-opnum">{l.numero_opl || '—'}</strong></td>
-                        <td className="acn-ats-mv-td setor">{l.setor || '—'}</td>
-                        <td className="acn-ats-mv-td evento" title={l.evento}>
-                          {l.evento || '—'}
-                        </td>
-                        <td className="acn-ats-mv-td">
-                          {l.usuario_nome
-                            ? <span className="acn-ats-mv-chip">{l.usuario_nome}</span>
-                            : <span className="acn-ats-mv-traco">—</span>}
-                        </td>
-                        <td className="acn-ats-mv-td status">
-                          {l.status_anterior && l.status_novo
-                            ? <>{l.status_anterior} <span className="acn-ats-mv-seta">→</span> {l.status_novo}</>
-                            : '—'}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              )}
-              {!loading && !erroLogs && logs.length >= 200 && <div className="acn-ajuda acn-ats-mv-nota">Mostrando os 200 registros mais recentes; use os filtros para ver os mais antigos.</div>}
-            </div>
-          )}
-
-          {/* ── ABA EM PROCESSO ── */}
-          {aba === 'processo' && (
-            <div className="acn-ats-mv-rol">
-              {erroOpls && <div className="acn-opl-aviso erro">Não foi possível ler as OPs em processo ({erroOpls}). Isso não quer dizer que não existam.</div>}
-              <table className="acn-ats-mv-tab">
-                <thead><tr className="acn-ats-mv-cab">
-                  <th className="acn-ats-mv-th">OP</th>
-                  <th className="acn-ats-mv-th">Cliente</th>
-                  <th className="acn-ats-mv-th">Tipo</th>
-                  <th className="acn-ats-mv-th">Status</th>
-                  <th className="acn-ats-mv-th">Último Registro</th>
-                  <th className="acn-ats-mv-th">Pendências</th>
-                </tr></thead>
+          {aba === 'logs' && (loading ? (
+            <div className="acn-empty">Carregando...</div>
+          ) : erroLogs ? (
+            <FaixaVn tom="ruim">Não foi possível ler os registros de movimentação ({erroLogs}). Isso não quer dizer que não existam.</FaixaVn>
+          ) : logs.length === 0 ? (
+            <div className="acn-empty">Nenhum registro encontrado.</div>
+          ) : (
+            <div className="acn-rolagem">
+              <table className="acn-tabela acn-mov-tab">
+                <thead><tr><th>Data/Hora</th><th>OP</th><th>Setor</th><th>Evento</th><th>Operador</th><th>Status anterior → novo</th></tr></thead>
                 <tbody>
-                  {opls.length === 0 ? (
-                    <tr><td colSpan={6} className="acn-ats-mv-vazio">{erroOpls ? '—' : 'Nenhuma OP em processo.'}</td></tr>
-                  ) : opls.map((o, i) => {
-                    const ultimoLog = logs.find(l => l.opl_id === o.id);
-                    return (
-                      <tr key={o.id} className="acn-ats-mv-tr">
-                        <td className="acn-ats-mv-td"><strong className="acn-ats-mv-opnum">{o.opl}</strong></td>
-                        <td className="acn-ats-mv-td cli">{o.cliente_nome || '—'}</td>
-                        <td className="acn-ats-mv-td tipo">{o.tipo_projeto || '—'}</td>
-                        <td className="acn-ats-mv-td">
-                          <span className="acn-ats-mv-st">{o.status_geral}</span>
-                        </td>
-                        <td className="acn-ats-mv-td ult">
-                          {ultimoLog ? `${ultimoLog.evento} — ${fmtDt(ultimoLog.data_hora)}` : '—'}
-                        </td>
-                        <td className="acn-ats-mv-td"><BotaoPendencias opl={o.opl} opl_id={o.id} /></td>
-                      </tr>
-                    );
-                  })}
+                  {logs.map((l, i) => (
+                    <tr key={l.id || i}>
+                      <td className="acn-mov-hora">{fmtDt(l.data_hora)}</td>
+                      <td><b>{l.numero_opl || '—'}</b></td>
+                      <td>{l.setor || '—'}</td>
+                      <td className="acn-mov-evento" title={l.evento}>{l.evento || '—'}</td>
+                      <td>{l.usuario_nome || '—'}</td>
+                      <td>{l.status_anterior && l.status_novo ? <>{l.status_anterior} → <b>{l.status_novo}</b></> : '—'}</td>
+                    </tr>
+                  ))}
                 </tbody>
               </table>
-              {!erroOpls && opls.length >= 50 && <div className="acn-ajuda acn-ats-mv-nota">Mostrando as 50 OPs em processo mais recentes.</div>}
             </div>
+          ))}
+          {aba === 'logs' && !loading && !erroLogs && logs.length >= 200 && <div className="acn-ajuda">Mostrando os 200 registros mais recentes; use os filtros para ver os mais antigos.</div>}
+
+          {aba === 'processo' && (
+            <>
+              {erroOpls && <FaixaVn tom="ruim">Não foi possível ler as OPs em processo ({erroOpls}). Isso não quer dizer que não existam.</FaixaVn>}
+              <div className="acn-rolagem">
+                <table className="acn-tabela acn-mov-tab">
+                  <thead><tr><th>OP</th><th>Cliente</th><th>Tipo</th><th>Status</th><th>Último Registro</th><th>Pendências</th></tr></thead>
+                  <tbody>
+                    {opls.length === 0 ? (
+                      <tr><td colSpan={6}>{erroOpls ? '—' : 'Nenhuma OP em processo.'}</td></tr>
+                    ) : opls.map(o => {
+                      const ultimoLog = logs.find(l => l.opl_id === o.id);
+                      return (
+                        <tr key={o.id}>
+                          <td><b>{o.opl}</b></td>
+                          <td>{o.cliente_nome || '—'}</td>
+                          <td>{o.tipo_projeto || '—'}</td>
+                          <td><Selo status={o.status_geral} /></td>
+                          <td className="acn-mov-evento">{ultimoLog ? `${ultimoLog.evento} — ${fmtDt(ultimoLog.data_hora)}` : '—'}</td>
+                          <td><BotaoPendencias opl={o.opl} opl_id={o.id} /></td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+              {!erroOpls && opls.length >= 50 && <div className="acn-ajuda">Mostrando as 50 OPs em processo mais recentes.</div>}
+            </>
           )}
         </div>
       )}
-    </div>
+    </section>
   );
 }
 
@@ -656,77 +579,42 @@ export function ResumoLoteModal({ opl, onClose, verValores = true }: { opl: stri
   };
 
   return (
-    <div className="modal-overlay acn-ats-rl-ov">
-      <div className="modal-box acn-ats-rl-box">
-        <div className="acn-ats-rl-cab">
-          <div className="acn-ats-rl-tit">
-            <div className="acn-ats-rl-nome">📋 Resumo do lote — OP {base}</div>
-            {unidades && !erroLote && (
-              <div className="acn-ats-rl-sub">
-                {lista[0]?.cliente_nome || '—'} · {lista.length} unidade(s) · progresso médio {pctMedio}%{verValores && <> · valor total <b>{fmtBRL(total)}</b></>}
-              </div>
-            )}
+    <JanelaVn nome="Resumo do lote" titulo={`Resumo do lote — OP ${base}`} classeFundo="acn-ats-rl-ov" className="acn-jop-form" onFechar={onClose}
+      sub={unidades && !erroLote && <>{lista[0]?.cliente_nome || '—'} · {lista.length} unidade(s) · progresso médio {pctMedio}%{verValores && <> · valor total <b>{fmtBRL(total)}</b></>}</>}
+      acoes={<Botao icone={mdiPrinterOutline} onClick={imprimir} disabled={!lista.length}>Imprimir</Botao>}
+      rodape={<Botao onClick={onClose} title="Fechar resumo">Fechar</Botao>}>
+      {!unidades ? (
+        <div className="acn-empty">Carregando...</div>
+      ) : erroLote ? (
+        <FaixaVn tom="ruim" acao={<Botao pequeno onClick={() => setTentativaLote(n => n + 1)}>Tentar de novo</Botao>}>Não foi possível ler as unidades do lote ({erroLote}). Isso não quer dizer que não existam.</FaixaVn>
+      ) : (
+        <>
+          <div className="acn-doss-selos">{Object.entries(porStatus).map(([k, n]) => <SeloVn key={k}>{k}: {n}</SeloVn>)}</div>
+          <div className="acn-rolagem">
+            <table className="acn-tabela acn-rlo">
+              <thead><tr>{['Unidade', 'Status', 'Progresso', 'Veículo', 'Técnico', 'Serviços', 'Prazo', ...(verValores ? ['Valor'] : [])].map(h => <th key={h}>{h}</th>)}</tr></thead>
+              <tbody>
+                {lista.map(u => {
+                  const pr = progressoOpl(u.status_geral);
+                  return (
+                    <tr key={u.id} data-atual={u.opl === opl ? '' : undefined}>
+                      <td><b>{u.opl}</b></td>
+                      <td>{u.status_geral || '—'}</td>
+                      <td><progress className="acn-rlo-prog" data-tom={pr.retrabalho ? 'atencao' : pr.pct >= 100 ? 'bom' : undefined} value={pr.pct} max={100} aria-label={`Progresso de ${u.opl}`} /><small>{pr.pct}%</small></td>
+                      <td>{[u.modelo, u.chassi, u.placa].filter(Boolean).join(' · ') || '—'}</td>
+                      <td>{tecnico(u) || <span className="acn-rlo-sem">sem responsável</span>}</td>
+                      <td className="acn-rlo-serv">{u.resumo_servicos || '—'}</td>
+                      <td>{fmtDataCurta(u.data_prevista_entrega)}</td>
+                      {verValores && <td className="acn-rlo-val">{fmtBRL(u.valor_total)}</td>}
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
           </div>
-          <Botao className="acn-ats-b acn-ats-rl-imp" onClick={imprimir} disabled={!lista.length}>
-            🖨️ Imprimir
-          </Botao>
-          <Botao className="acn-ats-b acn-ats-rl-fechar" onClick={onClose} title="Fechar resumo">
-            Fechar
-          </Botao>
-        </div>
-        {!unidades ? (
-          <div className="acn-ats-rl-msg">Carregando...</div>
-        ) : erroLote ? (
-          <div>
-            <div className="acn-opl-aviso erro">Não foi possível ler as unidades do lote ({erroLote}). Isso não quer dizer que não existam.</div>
-            <div className="acn-ats-pend-novo"><Botao pequeno onClick={() => setTentativaLote(n => n + 1)}>Tentar de novo</Botao></div>
-          </div>
-        ) : (
-          <>
-            <div className="acn-ats-rl-stats">
-              {Object.entries(porStatus).map(([k, n]) => (
-                <span key={k} className="acn-ats-rl-stat">
-                  {k}: {n}
-                </span>
-              ))}
-            </div>
-            <div className="acn-ats-rl-rol">
-              <table className="acn-ats-rl-tab">
-                <thead>
-                  <tr className="acn-ats-rl-cab-tr">
-                    {['Unidade', 'Status', 'Progresso', 'Veículo', 'Técnico', 'Serviços', 'Prazo', ...(verValores ? ['Valor'] : [])].map(h => (
-                      <th key={h} className={'acn-ats-rl-th' + (h === 'Valor' ? ' dir' : '')}>{h}</th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
-                  {lista.map(u => {
-                    const pr = progressoOpl(u.status_geral);
-                    return (
-                      <tr key={u.id} className={'acn-ats-rl-tr' + (u.opl === opl ? ' atual' : '')}>
-                        <td className="acn-ats-rl-td uni">{u.opl}</td>
-                        <td className="acn-ats-rl-td">{u.status_geral || '—'}</td>
-                        <td className="acn-ats-rl-td prog">
-                          <div className="acn-ats-rl-trilho">
-                            <div className={'acn-ats-rl-barra ' + (pr.retrabalho ? 'retrab' : pr.pct >= 100 ? 'ok' : 'and')} style={{ width: pr.pct + '%' }} />
-                          </div>
-                          <div className="acn-ats-rl-pct">{pr.pct}%</div>
-                        </td>
-                        <td className="acn-ats-rl-td">{[u.modelo, u.chassi, u.placa].filter(Boolean).join(' · ') || '—'}</td>
-                        <td className="acn-ats-rl-td">{tecnico(u) || <span className="acn-ats-rl-sem">sem responsável</span>}</td>
-                        <td className="acn-ats-rl-td serv">{u.resumo_servicos || '—'}</td>
-                        <td className="acn-ats-rl-td prazo">{fmtDataCurta(u.data_prevista_entrega)}</td>
-                        {verValores && <td className="acn-ats-rl-td val">{fmtBRL(u.valor_total)}</td>}
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
-    </div>
+        </>
+      )}
+    </JanelaVn>
   );
 }
 
@@ -1743,21 +1631,17 @@ export function DemandasSetorWidget({ setor, cor, currentUser, onContagem, aoAbr
   if (demandas.length === 0 && !erroDemandas) return null;
 
   return (
-    <div className="sec-card acn-ats-dm">
-      <div className="sec-hdr acn-cab-ponto" style={{ ['--acn-cab-cor' as string]: cor || '#1e293b' }}>   {/* a cor do setor é dado da tela: vai só na variável e o cabeçalho é branco com um ponto dessa cor (13a, 03/12/2026: antes o TonsVisuais lia o fundo escrito aqui) */}
-        <span>Demandas / Ajustes para {setor} ({demandas.length})</span>
-        {fora && (
-          <span className="acn-ats-dm-fora">
-            ⏸ Fora do horário comercial — timers pausados
-          </span>
-        )}
-      </div>
-      {erroDemandas && <div className="acn-opl-aviso erro">Não foi possível atualizar as demandas de {setor} ({erroDemandas}).{demandas.length > 0 ? ' Está aparecendo a última lista lida.' : ''}</div>}
-      <div className="sec-body acn-ats-dm-rol">
-        <table>
+    <section className="acn-vn acn-dse">
+      <header className="acn-dse-cab" style={{ ['--acn-cab-cor' as string]: cor || '#1e293b' }}>   {/* a cor do setor é dado da tela: vai só na variável, no ponto ao lado do nome */}
+        <h3>Demandas / Ajustes para {setor} ({demandas.length})</h3>
+        {fora && <SeloVn tom="atencao" icone={mdiPause}>Fora do horário comercial — timers pausados</SeloVn>}
+      </header>
+      {erroDemandas && <FaixaVn tom="ruim">Não foi possível atualizar as demandas de {setor} ({erroDemandas}).{demandas.length > 0 ? ' Está aparecendo a última lista lida.' : ''}</FaixaVn>}
+      <div className="acn-rolagem">
+        <table className="acn-tabela acn-dse-tab">
           <thead><tr>
-            <th>Data</th><th>OP</th><th>Descricao</th><th>Status</th>
-            <th>Responsavel</th><th>Tempo Útil</th><th>Acoes</th>
+            <th>Data</th><th>OP</th><th>Descrição</th><th>Status</th>
+            <th>Responsável</th><th>Tempo Útil</th><th>Ações</th>
           </tr></thead>
           <tbody>
             {demandas.map(d => {
@@ -1768,59 +1652,27 @@ export function DemandasSetorWidget({ setor, cor, currentUser, onContagem, aoAbr
               const seg = emAndamento && d.data_inicio
                 ? bhElapsed(d.data_inicio, d.segundos_pausados || 0, (d.pausado || fora) ? (d.data_pausa || new Date().toISOString()) : null)
                 : 0;
-              // Dos botões "de destaque" da linha (ver, acompanhar, iniciar, pausar/retomar, concluir) só o ÚLTIMO fica no tom principal (verde-água); os outros ficam no tom neutro — era o que o
-              // ajuste de cores do sistema fazia ao ler as cores soltas de cada botão. O OBS é sempre neutro.
-              const destaques = ['ver', d.numero_opl && 'acomp', d.status === 'Pendente' && 'iniciar', emAndamento && !fora && (!d.pausado ? 'pausar' : 'retomar'), emAndamento && !fora && !d.pausado && 'concluir'].filter(Boolean);
-              const principal = destaques[destaques.length - 1];
-              const cls = (k: string) => 'acn-ats-b acn-ats-dm-bt' + (k === principal ? ' pri' : '');
               return (
-                <tr key={d.id} className={isAjuste ? 'acn-ats-dm-tr ajuste' : 'acn-ats-dm-tr'}>
+                <tr key={d.id} data-demanda={d.id} data-ajuste={isAjuste ? '' : undefined}>
                   <td>{d.data_abertura ? new Date(d.data_abertura).toLocaleDateString('pt-BR') : '—'}</td>
-                  <td>{d.numero_opl || '—'}</td>
-                  <td className="acn-ats-dm-desc" title={desc}>
-                    {isAjuste && <span className="acn-ats-selo-ajuste dm">AJUSTE</span>}
-                    {desc}
-                  </td>
-                  <td><span className={'acn-badge acn-ats-dm-st ' + (emAndamento ? (pausado ? 'paus' : 'and') : 'pend')}>
-                    {emAndamento && pausado ? 'PAUSADO' : d.status}
-                  </span></td>
+                  <td><b>{d.numero_opl || '—'}</b></td>
+                  <td className="acn-dse-desc" title={desc}>{isAjuste && <SeloVn tom="atencao">Ajuste</SeloVn>} {desc}</td>
+                  <td><SeloVn tom={emAndamento && !pausado ? 'info' : 'atencao'} icone={emAndamento ? (pausado ? mdiPause : mdiPlay) : undefined}>{emAndamento && pausado ? 'Pausado' : d.status}</SeloVn></td>
                   <td>{d.responsavel_nome || '—'}</td>
+                  <td>{emAndamento && d.data_inicio ? <span className="acn-dse-tempo" data-pausado={pausado ? '' : undefined}>{fmtHMS(seg)}</span> : '—'}</td>
                   <td>
-                    {emAndamento && d.data_inicio ? (
-                      <span className={'acn-ats-dm-tempo' + (pausado ? ' paus' : '')}>
-                        {pausado ? '⏸ ' : ''}{fmtHMS(seg)}
-                      </span>
-                    ) : '—'}
-                  </td>
-                  <td>
-                    <div className="acn-ats-dm-acoes">
-                      <Botao className={cls('ver')} onClick={() => setModalVer(d)}>👁 VER</Botao>
-                      {/* Botão de acompanhamento — sempre visível se a demanda tem OP vinculada */}
-                      {d.numero_opl && (
-                        <Botao className={cls('acomp')} onClick={() => setModalAcomp(d)}>💬 ACOMP.</Botao>
-                      )}
-                      {/* OBS — visível para qualquer status (Pendente ou Em Andamento) */}
-                      <Botao className="acn-ats-b acn-ats-dm-bt"
-                        onClick={() => { setModalObs(d); setObsTexto(''); }}>OBS</Botao>
+                    <div className="acn-dse-fazer">
+                      {/* o próximo passo é o botão cheio; ver, acompanhar e observação valem em qualquer situação */}
                       {d.status === 'Pendente' && (
-                        <Botao className={cls('iniciar')}
-                          onClick={() => { setModalIniciar(d); setResponsavel(currentUser?.nome || ''); }}>INICIAR</Botao>
+                        <Botao pequeno variante="primario" icone={mdiPlay} onClick={() => { setModalIniciar(d); setResponsavel(currentUser?.nome || ''); }}>Iniciar</Botao>
                       )}
-                      {emAndamento && !fora && (
-                        <>
-                          {!d.pausado ? (
-                            <Botao className={cls('pausar')} onClick={() => pausar(d)}>⏸ PAUSAR</Botao>
-                          ) : (
-                            <Botao className={cls('retomar')} onClick={() => retomar(d)}>▶ RETOMAR</Botao>
-                          )}
-                          {!d.pausado && (
-                            <Botao className={cls('concluir')} onClick={() => concluir(d)}>CONCLUIR</Botao>
-                          )}
-                        </>
-                      )}
-                      {emAndamento && fora && (
-                        <span className="acn-ats-dm-aguard">Aguard. horário</span>
-                      )}
+                      {emAndamento && !fora && !d.pausado && <Botao pequeno variante="primario" onClick={() => concluir(d)}>Concluir</Botao>}
+                      {emAndamento && !fora && !d.pausado && <Botao pequeno icone={mdiPause} onClick={() => pausar(d)}>Pausar</Botao>}
+                      {emAndamento && !fora && d.pausado && <Botao pequeno variante="primario" icone={mdiPlay} onClick={() => retomar(d)}>Retomar</Botao>}
+                      {emAndamento && fora && <span className="acn-dse-espera">Aguardando o horário</span>}
+                      <Botao pequeno icone={mdiEyeOutline} onClick={() => setModalVer(d)}>Ver</Botao>
+                      {d.numero_opl && <Botao pequeno onClick={() => setModalAcomp(d)}>Acompanhar</Botao>}
+                      <Botao pequeno onClick={() => { setModalObs(d); setObsTexto(''); }}>Observação</Botao>
                     </div>
                   </td>
                 </tr>
@@ -1831,42 +1683,37 @@ export function DemandasSetorWidget({ setor, cor, currentUser, onContagem, aoAbr
       </div>
 
       {modalIniciar && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-ats-dm-m1">
-            <div className="modal-title">Iniciar — {modalIniciar.descricao?.replace('[AJUSTE] ', '')}</div>
+        <JanelaVn nome="Iniciar a demanda" titulo="Iniciar a demanda" sub={modalIniciar.descricao?.replace('[AJUSTE] ', '')} tamanho="pequena" className="acn-jop-form" onFechar={() => setModalIniciar(null)}
+          rodape={<>
+            <Botao variante="primario" onClick={iniciar}>Iniciar</Botao>
+            <Botao onClick={() => setModalIniciar(null)}>Cancelar</Botao>
+          </>}>
+          <div>
             <label className="acn-label">Responsável *</label>
             <ColaboradorSelect departamentos={departamentosDoSetor(setor)}
               value={responsavel} onChange={setResponsavel}
               placeholder="Selecione o responsável"
-              className="acn-input acn-ats-dm-resp"
+              className="acn-input"
               autoFocus onKeyDown={e => e.key === 'Enter' && iniciar()} />
-            <div className="acn-ats-dm-mrod">
-              <Botao className="acn-ats-b acn-ats-mbt pri grande" onClick={iniciar}>INICIAR</Botao>
-              <Botao data-acn-fechar className="acn-ats-b acn-ats-mbt" onClick={() => setModalIniciar(null)}>Cancelar</Botao>
-            </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {modalObs && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-ats-dm-m2">
-            <div className="modal-title">Observação — {modalObs.descricao?.replace('[AJUSTE] ', '')}</div>
-            <div className="acn-ats-dm-dica">
-              Use @Nome para mencionar um colega
-            </div>
+        <JanelaVn nome="Observação da demanda" titulo="Observação" sub={modalObs.descricao?.replace('[AJUSTE] ', '')} tamanho="pequena" className="acn-jop-form" onFechar={() => setModalObs(null)}
+          rodape={<>
+            <Botao data-acn-salvar="" variante="primario" onClick={salvarObs}>Salvar</Botao>
+            <Botao onClick={() => setModalObs(null)}>Fechar</Botao>
+          </>}>
+          <div>
             <MencaoTextarea
               value={obsTexto} onChange={setObsTexto} rows={3}
               placeholder="Adicione uma observação... @Nome para mencionar" />
-            <div className="acn-ats-dm-mrod obs">
-              <Botao data-acn-salvar className="acn-ats-b acn-ats-mbt pri grande" onClick={salvarObs}>SALVAR</Botao>
-              <Botao data-acn-fechar className="acn-ats-b acn-ats-mbt" onClick={() => setModalObs(null)}>Fechar</Botao>
-            </div>
+            <div className="acn-ajuda">Use @Nome para mencionar um colega</div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
-      {/* MODAL ACOMPANHAMENTO DA OP */}
       {modalAcomp && (
         <OplAcompModal
           referenciaId={modalAcomp.numero_opl || String(modalAcomp.id)}
@@ -1878,7 +1725,6 @@ export function DemandasSetorWidget({ setor, cor, currentUser, onContagem, aoAbr
         />
       )}
 
-      {/* MODAL VER DETALHES */}
       {modalVer && (() => {
         const d = modalVer;
         const isAjuste = d.descricao?.startsWith('[AJUSTE]');
@@ -1891,69 +1737,39 @@ export function DemandasSetorWidget({ setor, cor, currentUser, onContagem, aoAbr
           ? bhElapsed(d.data_inicio, d.segundos_pausados || 0, (d.pausado || fora) ? (d.data_pausa || new Date().toISOString()) : null)
           : 0;
         return (
-          <div className="modal-overlay">
-            <div className="modal-box acn-ats-dm-m3">
-              <div className="modal-title">
-                👁 Detalhes da Demanda
-                {isAjuste && <span className="acn-ats-dm-tit-ajuste">AJUSTE</span>}
-              </div>
-
-              {/* Info principal */}
-              <div className="acn-ats-dm-grade">
-                {[
-                  ['Descrição', desc],
-                  ['Status', d.status + (emAndamento && pausado ? ' (Pausado)' : '')],
-                  ['OP', d.numero_opl || '—'],
-                  ['Setor', d.setor_destino || '—'],
-                  ['Responsável', d.responsavel_nome || 'Não iniciado'],
-                  ['Tempo útil', emAndamento && d.data_inicio ? fmtHMS(seg) : d.tempo_execucao_horas ? `${Number(d.tempo_execucao_horas).toFixed(2)}h` : '—'],
-                  ['Aberta em', fmt(d.data_abertura)],
-                  ['Iniciada em', fmt(d.data_inicio)],
-                  ['Concluída em', fmt(d.data_conclusao)],
-                  ['Aberto por', d.aberto_por || '—'],
-                ].map(([label, value]) => (
-                  <div key={label}>
-                    <div className="acn-ats-dm-rot">{label}</div>
-                    <div className="acn-ats-dm-val">{value}</div>
-                  </div>
-                ))}
-              </div>
-
-              {/* Observações */}
-              {d.observacoes_execucao && (
-                <div className="acn-ats-dm-obs">
-                  <div className="acn-ats-dm-obs-rot">Observações</div>
-                  <div className="acn-ats-dm-obs-txt"><Linkify text={d.observacoes_execucao} /></div>
-                </div>
-              )}
-
-              {/* Logs / histórico */}
-              {logs.length > 0 && (
-                <div>
-                  <div className="acn-ats-dm-hist-rot">Histórico de Ações</div>
-                  <div className="acn-ats-dm-hist">
-                    {logs.map((l, i: number) => (
-                      <div key={i} className="acn-ats-dm-hist-it">
-                        <div className="acn-ats-dm-hist-hora">
-                          {l.hora ? new Date(l.hora).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '—'}
-                        </div>
-                        <div className="acn-ats-dm-hist-corpo">
-                          <span className="acn-ats-dm-hist-txt">{l.texto}</span>
-                          {l.usuario && <span className="acn-ats-dm-hist-usu">— {l.usuario}</span>}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              <div className="acn-ats-dm-ver-rod">
-                <Botao data-acn-fechar className="acn-ats-b acn-ats-mbt larga" onClick={() => setModalVer(null)}>Fechar</Botao>
-              </div>
-            </div>
-          </div>
+          <JanelaVn nome="Detalhes da Demanda" titulo="Detalhes da Demanda" selos={isAjuste && <SeloVn tom="atencao">Ajuste</SeloVn>} tamanho="media" className="acn-jop-form" onFechar={() => setModalVer(null)}
+            rodape={<Botao onClick={() => setModalVer(null)}>Fechar</Botao>}>
+            <CartaoVn titulo="Descrição"><div className="acn-jop-texto">{desc}</div></CartaoVn>
+            <CartaoVn className="acn-dse-dados">
+              {[
+                ['Status', d.status + (emAndamento && pausado ? ' (Pausado)' : '')],
+                ['OP', d.numero_opl || '—'],
+                ['Setor', d.setor_destino || '—'],
+                ['Responsável', d.responsavel_nome || 'Não iniciado'],
+                ['Tempo útil', emAndamento && d.data_inicio ? fmtHMS(seg) : d.tempo_execucao_horas ? `${Number(d.tempo_execucao_horas).toFixed(2)}h` : '—'],
+                ['Aberta em', fmt(d.data_abertura)],
+                ['Iniciada em', fmt(d.data_inicio)],
+                ['Concluída em', fmt(d.data_conclusao)],
+                ['Aberto por', d.aberto_por || '—'],
+              ].map(([label, value]) => <LinhaVn key={label} nome={label}>{value}</LinhaVn>)}
+            </CartaoVn>
+            {d.observacoes_execucao && <CartaoVn titulo="Observações"><div className="acn-jop-texto"><Linkify text={d.observacoes_execucao} /></div></CartaoVn>}
+            {logs.length > 0 && (
+              <CartaoVn titulo="Histórico de Ações">
+                <ul className="acn-jop-hist acn-doss-hist">
+                  {logs.map((l, i: number) => (
+                    <li key={i}>
+                      <span>{l.hora ? new Date(l.hora).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' }) : '—'}</span>
+                      <span><b>{l.usuario || '—'}</b></span>
+                      <p>{l.texto}</p>
+                    </li>
+                  ))}
+                </ul>
+              </CartaoVn>
+            )}
+          </JanelaVn>
         );
       })()}
-    </div>
+    </section>
   );
 }
