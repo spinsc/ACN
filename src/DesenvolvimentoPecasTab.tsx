@@ -442,7 +442,7 @@ function DemandaComEtapas({ demanda, onAtualizado, currentUser, aoAbrirJanela, c
         )}
 
         {/* As etapas: a de agora em destaque; a que espera a decisão da porta diz isso no nome */}
-        <PassosVn atual={finalizada ? etapas.length : idxAtiva} dicas={etapas.map((e: Livre) => `${e.nome}: ${e.status === 'concluida' ? 'Concluída' : e.status === 'em_andamento' ? 'Em andamento' : 'Pendente'}`)} etapas={etapas.map((e: Livre) => e.nome + (e.porta?.pedida_em && e.status !== 'concluida' ? ' (aguarda decisão)' : ''))} />
+        <PassosVn atual={finalizada ? etapas.length : idxAtiva} dicas={etapas.map((e: { nome: string; status: string }) => `${e.nome}: ${e.status === 'concluida' ? 'Concluída' : e.status === 'em_andamento' ? 'Em andamento' : 'Pendente'}`)} etapas={etapas.map((e: Livre) => e.nome + (e.porta?.pedida_em && e.status !== 'concluida' ? ' (aguarda decisão)' : ''))} />
 
         {situacao === 'pausada' && <Faixa tom="atencao">Demanda pausada: nada avança até um gerente retomar. {ultimoMotivo(demanda, 'pausou')}</Faixa>}
         {situacao === 'cancelada' && <Faixa tom="info">Demanda cancelada. {ultimoMotivo(demanda, 'cancelou')} Nada foi apagado; um gerente pode reabrir.</Faixa>}
