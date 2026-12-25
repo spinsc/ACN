@@ -1,7 +1,7 @@
 // A tela do estoque comparado (Compras e Almoxarifado; 25/12/2026, decisões do Matheus Spinelli). Só mostra: o pedido continua pelo botão "Conferir mínimos" e pelo Compras.
-// Visual novo: no Almoxarifado (etapa 4) abre em Lista, com o item ao lado, ou em Tabela; no Compras segue só a tabela, no visual antigo, até a etapa 10.
+// Visual novo: abre em Lista, com o item ao lado, ou em Tabela (Almoxarifado, etapa 4; Compras, etapa 10). Quem chama diz qual das duas.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { mdiAlertOutline, mdiChevronDown, mdiChevronUp, mdiDownload, mdiMagnify, mdiRefresh } from '@mdi/js';
+import { mdiAlertOutline, mdiChevronDown, mdiChevronUp, mdiDownload, mdiRefresh } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Chips, Faixa, Selo, type Familia } from './Interface';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
@@ -43,8 +43,8 @@ function Detalhe({ l }: { l: LinhaDoComparado }) {
   );
 }
 
-/** `lista`: mostra em lista e detalhe (o item escolhido mora em quem chama); sem ela, a tabela. */
-export function EstoqueComparadoTela({ tela, lista }: { tela: 'compras' | 'almoxarifado'; lista?: { escolhido: string | null; onEscolher: (id: string | null) => void } | null }) {
+/** `lista`: mostra em lista e detalhe (o item escolhido mora em quem chama); sem ela, a tabela. `troca`: o seletor Lista ou Tabela, quando quem chama não tem barra própria para ele. */
+export function EstoqueComparadoTela({ tela, lista, troca }: { tela: 'compras' | 'almoxarifado'; troca?: React.ReactNode; lista?: { escolhido: string | null; onEscolher: (id: string | null) => void } | null }) {
   const [lido, setLido] = useState<ComparadoLido | null>(null);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
@@ -87,6 +87,7 @@ export function EstoqueComparadoTela({ tela, lista }: { tela: 'compras' | 'almox
   };
 
   const botoes = (<>
+          {troca}
           <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>{carregando ? 'Lendo…' : 'Atualizar'}</Botao>
           <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={semLeitura || !filtradas.length}>Baixar planilha</Botao>
   </>);
@@ -152,7 +153,7 @@ export function EstoqueComparadoTela({ tela, lista }: { tela: 'compras' | 'almox
       </div>
 
       <div className="acn-fcad-barra">
-        <div className="acn-cmp-busca-geral"><Icone path={mdiMagnify} size={14} /><input className="acn-input" type="search" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar item" placeholder="Código ou nome do item…" /></div>
+        <BuscaVn valor={busca} onChange={setBusca} dica="Código ou nome do item" aria-label="Buscar item" />
         {chips}
       </div>
 

@@ -47,6 +47,7 @@ import type { CodigoDeEmpresa, PerfilDaEmpresa } from './Empresas';
 import { lerPerfisDasEmpresas } from './EmpresasDados';
 import { SeloDaEmpresa } from './EscolhaDeEmpresa';
 import { FornecedoresCompras, ModalFornecedor } from './FornecedoresCompras';
+import { AbaEstoqueComparado } from './ComprasAbas';
 import { lerFornecedores, type FornecedorCompras } from './ComprasFornecedores';
 import Icone from './Icone';
 import { mdiClose, mdiPencilOutline, mdiUndoVariant, mdiCloseCircleOutline, mdiRestore, mdiArrowRight, mdiCartOutline,
@@ -67,7 +68,6 @@ import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
 // 03/12/2026: a aba de notas de entrada é a mesma peça do Fiscal (`FiscalEntradaTela`); só baixa o arquivo quando a aba abre.
 const FiscalEntradaTela = telaSobDemanda(() => import('./FiscalEntradaTela'));
 const MercadoLivreTela = telaSobDemanda(() => import('./MercadoLivreTela'));   // 17/12/2026: a mesma aba do Financeiro
-const EstoqueComparadoTela = telaSobDemanda(() => import('./EstoqueComparadoTela'), m => m.EstoqueComparadoTela);   // 25/12/2026: a mesma do Almoxarifado
 import { listarEsperandoAprovacao, rotuloDaAlcada } from './AprovacaoCompras';
 import { CampoMoeda } from './CampoMoeda';
 import { numeroOuNulo } from './LerValor';
@@ -2416,13 +2416,13 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   const abasDoCompras = (
     <AbasVn ativa={secao} onChange={(id) => setSecao(id)} itens={[{ id: 'pedidos', rotulo: 'Requisições' }, { id: 'fornecedores', rotulo: 'Fornecedores', contagem: fornecedores.filter((x) => x.ativo).length }, { id: 'entrada', rotulo: 'Notas de entrada' }, { id: 'mercado_livre', rotulo: 'Mercado Livre' }, { id: 'estoque', rotulo: 'Estoque comparado' }]} />
   );
+  if (secao === 'estoque') return <AbaEstoqueComparado abas={abasDoCompras} />;
+  if (secao === 'fornecedores') return <FornecedoresCompras abas={abasDoCompras} fornecedores={fornecedores} erro={erroFornecedores} onMudou={carregarFornecedores} currentUser={currentUser} />;
   if (secao !== 'pedidos') {
     return (
       <TelaVn rola className="acn-cpr" abas={abasDoCompras}>
-        {secao === 'estoque' && <TelaSobDemanda><EstoqueComparadoTela tela="compras" /></TelaSobDemanda>}
         {secao === 'mercado_livre' && <TelaSobDemanda><MercadoLivreTela currentUser={currentUser} tela="compras" /></TelaSobDemanda>}
         {secao === 'entrada' && <TelaSobDemanda><FiscalEntradaTela currentUser={currentUser} /></TelaSobDemanda>}
-        {secao === 'fornecedores' && <FornecedoresCompras fornecedores={fornecedores} erro={erroFornecedores} onMudou={carregarFornecedores} currentUser={currentUser} />}
       </TelaVn>
     );
   }

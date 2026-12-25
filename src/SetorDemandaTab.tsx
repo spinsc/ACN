@@ -39,7 +39,7 @@ import type { Livre } from './LivreTipos';
 import type { Database as BancoDem } from './banco/tipos.demandas';
 
 // 25/12/2026 (etapa 7 do visual novo): tela inteira em Serralheria, Chicotes e Laboratório (TelaVn, Lista com a demanda ao lado ou Tabela); a mesma peça mora na Visão geral do Telecom. No Compras
-// (`layoutUnico`, etapa 10) a tabela e o relatório seguem como eram; só as janelas, que são as mesmas, já estão no visual novo.
+// (`layoutUnico`, etapa 10) é igual, sem as abas: os quadros aparecem na visão "Demandas e histórico" da tela dele.
 // 23/12/2026: etapas em que o trabalho do setor já não mexe na OS (cancelada, entregue ou no Fiscal)
 const OS_FORA_DA_EXECUCAO = '("Cancelada","Entregue","Aguardando Emissão NF","Faturada - Aguardando Entrega")';
 const OS_NAO_MEXIDA = 'a OS foi cancelada, entregue ou já está no Fiscal, e continua como está. Avise o SAC.';
@@ -384,14 +384,12 @@ function TelaDoSetor({ currentUser, setor, cor, layoutUnico = false, slotRequisi
   const [loading, setLoading]         = useState(false);
   const [filtro, setFiltro]           = useState('Todos');
   const [mostrarConcluidas, setMostrarConcluidas] = useState(false);
-  // etapa 7 do visual novo (25/12/2026): Lista (com a demanda ao lado) ou Tabela. No Compras (`layoutUnico`, etapa 10) é sempre a Tabela, com os nomes de hoje.
-  const [verNoEndereco, setVerNoEndereco] = useFiltroNoEndereco({ tela: telaEndereco || (setor === 'Telecom' ? 'telecom' : '__sem_endereco__'), aba: telaEndereco ? 'demandas' : 'visao', chave: telaEndereco ? 'ver' : 'demandas', padrao: useRef(visaoLembrada()).current, validar: ehVisao });
-  const ver = layoutUnico ? 'tabela' : verNoEndereco;
+  // etapa 7 do visual novo (25/12/2026): Lista (com a demanda ao lado) ou Tabela.
+  const [ver, setVerNoEndereco] = useFiltroNoEndereco({ tela: telaEndereco || (layoutUnico ? 'compras' : setor === 'Telecom' ? 'telecom' : '__sem_endereco__'), aba: telaEndereco ? 'demandas' : layoutUnico ? 'pedidos' : 'visao', chave: telaEndereco ? 'ver' : 'demandas', padrao: useRef(visaoLembrada()).current, validar: ehVisao });
   const setVer = (v: string) => { lembrarVisao(v); setVerNoEndereco(v); };
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const [busca, setBusca] = useState('');
   const [filtroLido, setFiltroLido] = useState('Todos');
-  const rot = (novo: string, noCompras: string) => (layoutUnico ? noCompras : novo);
   const [abaAtiva, setAbaAtiva]       = useAbaNoEndereco({ tela: telaEndereco, inicial: () => (telaEndereco && registroDaTelaNoEndereco(enderecoAtual(), telaEndereco)?.tipo === 'ofi' ? 'demandas' : null) });
   // Fase 6 (26/11/2026): a OFI mora na fila da aba Demandas; com a tela já aberta (na aba Relatórios, por exemplo), um endereço de OFI troca para ela, que lê o endereço e abre a janela.
   useEffect(() => {
@@ -866,8 +864,8 @@ function TelaDoSetor({ currentUser, setor, cor, layoutUnico = false, slotRequisi
   // ── Ações por linha ───────────────────────────────────────────────────────
   const abrirObs = (d: Livre) => { setModalObs(d); setObsTexto(''); };
   const botaoPausa = (d: Livre) => d.pausado
-    ? <Botao key="ret" pequeno icone={mdiPlay} onClick={()=>retomar(d)}>{rot('Retomar', 'RETOMAR')}</Botao>
-    : <Botao key="pau" pequeno icone={mdiPause} onClick={()=>pausar(d)}>{rot('Pausar', 'PAUSAR')}</Botao>;
+    ? <Botao key="ret" pequeno icone={mdiPlay} onClick={()=>retomar(d)}>Retomar</Botao>
+    : <Botao key="pau" pequeno icone={mdiPause} onClick={()=>pausar(d)}>Pausar</Botao>;
   const renderAcoes = (d: Livre) => {
     const isAjuste = d.descricao?.startsWith('[AJUSTE]');
     const os = sacOs(d);
@@ -875,53 +873,56 @@ function TelaDoSetor({ currentUser, setor, cor, layoutUnico = false, slotRequisi
     // SAC diagnóstico
     if (d.sac_os_id && d.sac_fase === 'diagnostico') {
       if (d.status === 'Pendente')
-        return [<Botao key="ini" variante="primario" pequeno onClick={()=>abrirIniciar(d)}>{rot('Iniciar diagnóstico', 'INICIAR DIAGNÓSTICO')}</Botao>];
+        return [<Botao key="ini" variante="primario" pequeno onClick={()=>abrirIniciar(d)}>Iniciar diagnóstico</Botao>];
       if (d.status === 'Em Andamento')
         return [
-          <Botao key="obs" pequeno onClick={()=>abrirObs(d)}>{rot('Observação', 'OBS')}</Botao>,
-          <Botao key="orc" variante="primario" pequeno onClick={()=>{setModalFinalizarOrc(d);setFinalizarOrcForm({observacoes:d.observacoes_execucao||'',valor:'',condicoes:''});}}>{rot('Finalizar orçamento', 'FINALIZAR ORÇAMENTO')}</Botao>,
+          <Botao key="obs" pequeno onClick={()=>abrirObs(d)}>Observação</Botao>,
+          <Botao key="orc" variante="primario" pequeno onClick={()=>{setModalFinalizarOrc(d);setFinalizarOrcForm({observacoes:d.observacoes_execucao||'',valor:'',condicoes:''});}}>Finalizar orçamento</Botao>,
           botaoPausa(d),
         ];
       if (d.status === 'Concluido')
-        return [<Botao key="log" variante="discreto" pequeno onClick={()=>abrirObs(d)}>{rot('Ver o histórico', 'VER LOG')}</Botao>];
+        return [<Botao key="log" variante="discreto" pequeno onClick={()=>abrirObs(d)}>Ver o histórico</Botao>];
     }
 
     // SAC execução
     if (d.sac_os_id && d.sac_fase === 'execucao') {
       if (d.status === 'Pendente' && os?.status !== 'Reprovado')
-        return [<Botao key="ini" variante="primario" pequeno onClick={()=>abrirIniciar(d)}>{rot('Iniciar reparo', 'INICIAR REPARO')}</Botao>];
+        return [<Botao key="ini" variante="primario" pequeno onClick={()=>abrirIniciar(d)}>Iniciar reparo</Botao>];
       if (d.status === 'Em Andamento')
         return [
-          <Botao key="obs" pequeno onClick={()=>abrirObs(d)}>{rot('Observação', 'OBS')}</Botao>,
-          <Botao key="conc" variante="primario" pequeno onClick={()=>concluir(d)}>{rot('Concluir reparo', 'CONCLUIR REPARO')}</Botao>,
+          <Botao key="obs" pequeno onClick={()=>abrirObs(d)}>Observação</Botao>,
+          <Botao key="conc" variante="primario" pequeno onClick={()=>concluir(d)}>Concluir reparo</Botao>,
           botaoPausa(d),
         ];
       if (d.status === 'Concluido')
-        return [<Botao key="log" variante="discreto" pequeno onClick={()=>abrirObs(d)}>{rot('Ver o histórico', 'VER LOG')}</Botao>];
+        return [<Botao key="log" variante="discreto" pequeno onClick={()=>abrirObs(d)}>Ver o histórico</Botao>];
       // Reprovado
       if (os?.status === 'Reprovado')
-        return [<Botao key="log" variante="discreto" pequeno onClick={()=>abrirObs(d)}>{rot('Ver o histórico', 'VER LOG')}</Botao>];
+        return [<Botao key="log" variante="discreto" pequeno onClick={()=>abrirObs(d)}>Ver o histórico</Botao>];
     }
 
     // Demanda regular
     if (d.status === 'Pendente')
-      return [<Botao key="ini" variante={isAjuste ? 'secundario' : 'primario'} pequeno onClick={()=>abrirIniciar(d)}>{rot('Iniciar', 'INICIAR')}</Botao>];
+      return [<Botao key="ini" variante={isAjuste ? 'secundario' : 'primario'} pequeno onClick={()=>abrirIniciar(d)}>Iniciar</Botao>];
     if (d.status === 'Em Andamento')
       return [
-        <Botao key="obs" pequeno onClick={()=>abrirObs(d)}>{rot('Observação', 'OBS')}</Botao>,
+        <Botao key="obs" pequeno onClick={()=>abrirObs(d)}>Observação</Botao>,
         <Botao key="conc" variante="primario" pequeno onClick={()=>{
           if (setor === 'Compras') abrirConcluirCompra(d);
           else concluir(d);
-        }}>{rot('Concluir', 'CONCLUIR')}</Botao>,
+        }}>Concluir</Botao>,
         botaoPausa(d),
       ];
     if (d.status === 'Concluido')
-      return [<Botao key="log" variante="discreto" pequeno onClick={()=>abrirObs(d)}>{rot('Ver o histórico', 'VER LOG')}</Botao>];
+      return [<Botao key="log" variante="discreto" pequeno onClick={()=>abrirObs(d)}>Ver o histórico</Botao>];
     return [];
   };
 
-  // o número da OP abre a OP por cima da tela (no Compras, que ainda não migrou, segue texto)
-  const linkDaOp = (d: DemandaDaTela) => (!layoutUnico && ehNumeroDeOp(d.numero_opl) ? <BotaoLink title="Abrir a OP" onClick={() => abrirOpPeloEndereco(String(d.numero_opl))}>{d.numero_opl}</BotaoLink> : d.numero_opl || '—');
+  const seloDoPedidoAoCompras = (d: DemandaDaTela) => setor === 'Compras' && d.tipo_solicitacao && (
+    <Selo familia={d.tipo_solicitacao === 'cotacao' ? 'marca' : 'info'} ponto={false}>{d.tipo_solicitacao === 'cotacao' ? 'COTAÇÃO' : 'COMPRA'}</Selo>
+  );
+  // o número da OP abre a OP por cima da tela
+  const linkDaOp = (d: DemandaDaTela) => (ehNumeroDeOp(d.numero_opl) ? <BotaoLink title="Abrir a OP" onClick={() => abrirOpPeloEndereco(String(d.numero_opl))}>{d.numero_opl}</BotaoLink> : d.numero_opl || '—');
   const renderDemandaRow = (d: Livre) => {
     const isAjuste = d.descricao?.startsWith('[AJUSTE]');
     const descExibida = isAjuste
@@ -935,11 +936,7 @@ function TelaDoSetor({ currentUser, setor, cor, layoutUnico = false, slotRequisi
         <td className="acn-set-desc-cel">
           <div className="acn-selos">
             {isAjuste && <Selo familia="atencao" ponto={false}>AJUSTE</Selo>}
-            {setor === 'Compras' && d.tipo_solicitacao && (
-              <Selo familia={d.tipo_solicitacao==='cotacao' ? 'marca' : 'info'} ponto={false}>
-                {d.tipo_solicitacao==='cotacao' ? 'COTAÇÃO' : 'COMPRA'}
-              </Selo>
-            )}
+            {seloDoPedidoAoCompras(d)}
             {setor === 'Serralheria' && d.tipo_solicitacao === 'liberacao_parcial_bom' && (
               <Selo familia="marca" ponto={false}><Icone path={mdiWrenchOutline} size={12} /> LIB. PARCIAL BOM</Selo>
             )}
@@ -952,7 +949,7 @@ function TelaDoSetor({ currentUser, setor, cor, layoutUnico = false, slotRequisi
               Resumo (e no título, ao passar o mouse). */}
           <span title={descExibida} className="acn-set-desc">{descExibida}</span>
           <Botao variante="discreto" pequeno icone={mdiMagnify} onClick={() => abrirResumo(d)} title="Resumo da demanda: descrição completa, origem, OP, prazos, valores e observações">
-            {rot('Resumo', 'RESUMO')}
+            Resumo
           </Botao>
         </td>
         <td><Selo familia={statusFam[d.status]||'neutro'} ponto={false}>{d.status}</Selo></td>
@@ -983,6 +980,7 @@ function TelaDoSetor({ currentUser, setor, cor, layoutUnico = false, slotRequisi
   const rotulosDaDemanda = (d: DemandaLida) => (
     <>
       {d.descricao?.startsWith('[AJUSTE]') && <Selo familia="atencao" ponto={false}>AJUSTE</Selo>}
+      {seloDoPedidoAoCompras(d)}
       {setor === 'Serralheria' && d.tipo_solicitacao === 'liberacao_parcial_bom' && <Selo familia="marca" ponto={false}><Icone path={mdiWrenchOutline} size={12} /> LIB. PARCIAL BOM</Selo>}
       {sacBadge(d)}
       {sacFlagBadge(d)}
@@ -1040,7 +1038,7 @@ function TelaDoSetor({ currentUser, setor, cor, layoutUnico = false, slotRequisi
               {pendentes} pend. | {andamento} em and. {mediaT?`| média: ${fmtH(mediaT)}`:''}
             </span>
             <Chips ativo={filtro} onChange={setFiltro} itens={['Pendente','Em Andamento','Concluido','Todos'].map(s => ({ id: s, rotulo: s }))} />
-            {!layoutUnico && <VisaoVn ativo={ver} onChange={setVer} itens={[{ id: 'lista', rotulo: 'Lista' }, { id: 'tabela', rotulo: 'Tabela' }]} />}
+            <VisaoVn ativo={ver} onChange={setVer} itens={[{ id: 'lista', rotulo: 'Lista' }, { id: 'tabela', rotulo: 'Tabela' }]} />
           </div>
         </div>
 
@@ -1064,7 +1062,7 @@ function TelaDoSetor({ currentUser, setor, cor, layoutUnico = false, slotRequisi
               semEscolha="Escolha uma demanda para ver o que fazer." />
           </div>
         ) : <div className="sec-body acn-rolagem">
-          {!layoutUnico && <div className="acn-set-busca"><BuscaVn valor={busca} onChange={setBusca} dica="OP, descrição ou responsável" /></div>}
+          <div className="acn-set-busca"><BuscaVn valor={busca} onChange={setBusca} dica="OP, descrição ou responsável" /></div>
           {loading ? <div className="acn-empty">Carregando...</div> : visiveis.length===0 ? (
             <div className="acn-empty">{vazia}</div>
           ) : (

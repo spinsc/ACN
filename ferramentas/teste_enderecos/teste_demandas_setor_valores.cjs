@@ -47,7 +47,7 @@ const temModal = (page) => page.evaluate(() => (document.querySelector('.modal-b
     const lidasNaAbertura = lidas;   // em desenvolvimento o React abre a tela duas vezes, então conta a partir daqui
     confere('a lista aparece e NÃO lê o valor de ninguém', /Demanda inventada 1/.test(await page.evaluate(() => document.body.innerText)) && lidasValor.length === 0, lidasValor.length + ' leituras');
 
-    await linha(page, 'Demanda inventada 1', 'RESUMO');
+    await linha(page, 'Demanda inventada 1', 'Resumo');
     await page.waitForFunction(() => /1\.234,50/.test(document.body.innerText), { timeout: 10000 }).catch(() => {});
     let t = await temModal(page);
     confere('abrir o Resumo lê o valor UMA vez e mostra', /R\$\s*1\.234,50/.test(t) && lidasValor.length === 1, lidasValor.length + ' | ' + t.slice(0, 300));
@@ -55,7 +55,7 @@ const temModal = (page) => page.evaluate(() => (document.querySelector('.modal-b
     await fechar(page, 'Fechar');
     await espera(500);
 
-    await linha(page, 'Demanda inventada 1', 'CONCLUIR');
+    await linha(page, 'Demanda inventada 1', 'Concluir');
     await page.waitForSelector('#cc-valor', { timeout: 10000 }).catch(() => {});
     const valorNaJanela = await page.evaluate(() => (document.querySelector('#cc-valor') || {}).value || '');
     confere('concluir a compra lê o valor uma vez e já vem preenchido', /1\.234,50/.test(valorNaJanela) && lidasValor.length === 2, valorNaJanela + ' | ' + lidasValor.length);
@@ -71,7 +71,7 @@ const temModal = (page) => page.evaluate(() => (document.querySelector('.modal-b
 
     modo = 'erro';
     await limparAlertas(page);
-    await linha(page, 'Demanda inventada 1', 'RESUMO');
+    await linha(page, 'Demanda inventada 1', 'Resumo');
     await espera(1500);
     const avisos = (await lerAlertas(page)).join(' | ');
     confere('leitura recusada avisa e não finge que não há valor', /Não foi possível ler o valor da compra/.test(avisos), avisos);

@@ -5,7 +5,7 @@
 **Dentro dela, de outras etapas:** Notas de entrada (21) e Mercado Livre (20) seguem como são hoje; a janela de receber é da Logística (12).
 **Telas em que aparece:** Compras; as janelas de `ComprasFluxo.tsx` também em Minhas solicitações; `ComprasConferenciaTela.tsx` também em Notas de entrada, Logística e Contas a pagar.
 
-**Fatias:** (1) requisições em Quadro, Lista e Tabela, a moldura com as abas e as janelas pequenas; (2) Mesa de Cotações, comparativo, senha, Resumo e as janelas do fluxo; (3) Fornecedores, conferência das notas, estoque comparado e as demandas do Compras. O destino do que é da fatia 3 ainda é o lugar de hoje.
+**Fatias:** (1) requisições em Quadro, Lista e Tabela, a moldura com as abas e as janelas pequenas; (2) Mesa de Cotações, comparativo, senha, Resumo e as janelas do fluxo; (3) Fornecedores, conferência das notas, estoque comparado e as demandas do Compras. As três estão feitas; na fatia 3 cada botão, campo e coluna segue na mesma aba, na Tabela, e aparece também na ficha da Lista.
 
 **Mudou de forma na fatia 1 (mesma condição):**
 
@@ -33,6 +33,18 @@
 | Resumo: tudo numa coluna, Imprimir e Fechar em cima | dados do pedido ao lado, Imprimir e Fechar no pé |
 | Mesa com uma correção de cotação aberta: clicar fora fechava só a correção | clicar fora fecha a Mesa, perguntando se há algo digitado |
 | prazo de entrega: descrição inteira do pedido | número e título (regra de 16/11/2026); os itens estão no Resumo |
+
+**Mudou de forma na fatia 3 (mesma condição):**
+
+| antes | agora |
+|---|---|
+| Fornecedores: tabela com lápis, desativar e reativar | a mesma na Tabela; na Lista, a ficha com o cadastro inteiro e os mesmos botões |
+| "Nenhum fornecedor cadastrado ainda" também quando a leitura falhava | "Não foi possível ler: veja o aviso no alto" |
+| Estoque comparado: só tabela, com quatro cartões que filtram | a mesma na Tabela; na Lista, os filtros com a contagem e o item ao lado |
+| demandas do Compras: só tabela, INICIAR, OBS, CONCLUIR, PAUSAR, RESUMO | Lista ou Tabela, com busca, e os nomes dos outros setores; o número da OP abre a OP |
+| janelas da conferência das notas e da tolerância | mesmos campos e botões na janela nova; gravando a tolerância, o X não fecha |
+
+**Consultas, gravações e permissões da fatia 3:** as mesmas. `useFiltroNoEndereco` aparece mais vezes por causa da escolha Lista ou Tabela.
 
 Feito sobre `origin/main` dc8929bb. Rascunho de `inventario.cjs`: conferir linha por linha, dizer a função em português e preencher o destino.
 

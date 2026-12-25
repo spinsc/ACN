@@ -21,14 +21,14 @@ const USUARIO_ADMIN = { id: ID_ZZTESTE, nome: 'ZZTESTE', email: 'zzteste@teste.l
 let crachaReal = null;
 const comCracha = (r) => { const h = { ...r.headers() }; if (crachaReal && /FAKE/.test(h.authorization || '')) { h.authorization = 'Bearer ' + crachaReal; return { headers: h }; } return {}; };
 
-async function abrir({ largura = 1500, altura = 900, toque = false, usuario = USUARIO_ADMIN, injetar = true, simular = () => null, escritaSimulada = () => null, preflightLocal = null, visaoDoPcp = 'tabela', visaoDaProducao = 'tabela', visaoDoSetor = 'tabela', visaoDoCompras = 'tabela', visaoDoAlmox = 'tabela', visaoDoEstoque = 'tabela' } = {}) {
+async function abrir({ largura = 1500, altura = 900, toque = false, usuario = USUARIO_ADMIN, injetar = true, simular = () => null, escritaSimulada = () => null, preflightLocal = null, visaoDoPcp = 'tabela', visaoDaProducao = 'tabela', visaoDoSetor = 'tabela', visaoDoCompras = 'tabela', visaoDasAbasDoCompras = 'tabela', visaoDoAlmox = 'tabela', visaoDoEstoque = 'tabela' } = {}) {
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox'] });
   const page = await browser.newPage();
   await page.setViewport({ width: largura, height: altura, isMobile: toque, hasTouch: toque, deviceScaleFactor: toque ? 2 : 1 });
   const sessao = await crachaDeTeste();
   crachaReal = sessao.access_token;
   if (injetar) {
-    await page.evaluateOnNewDocument((s, u, visao, daProducao, doSetor, doAlmox, doEstoque, doCompras) => {
+    await page.evaluateOnNewDocument((s, u, visao, daProducao, doSetor, doAlmox, doEstoque, doCompras, dasAbasDoCompras) => {
       localStorage.setItem('acn_sessao_banco', JSON.stringify({ access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at }));
       localStorage.setItem('user', JSON.stringify(u));
       // visual novo (etapa 3, 25/12/2026): o PCP abre em Lista; estes testes conferem a Tabela, que a tela lembra por navegador (`visaoDoPcp: 'lista'` testa a lista)
@@ -38,7 +38,8 @@ async function abrir({ largura = 1500, altura = 900, toque = false, usuario = US
       for (const c of ['acn_almox_visao', 'acn_telecom_separacao_visao']) if (!localStorage.getItem(c)) localStorage.setItem(c, doAlmox);   // etapa 4: a fila do Almoxarifado e do Telecom abre na Lista
       if (!localStorage.getItem('acn_estoque_visao')) localStorage.setItem('acn_estoque_visao', doEstoque);   // etapa 4: a aba Estoque também
       if (!localStorage.getItem('acn:compras-visao')) localStorage.setItem('acn:compras-visao', doCompras);   // etapa 10: o Compras abre no Quadro
-    }, sessao, usuario, visaoDoPcp, visaoDaProducao, visaoDoSetor, visaoDoAlmox, visaoDoEstoque, visaoDoCompras);
+      for (const c of ['acn:compras-fornecedores', 'acn:compras-estoque']) if (!localStorage.getItem(c)) localStorage.setItem(c, dasAbasDoCompras);   // etapa 10: estas duas abas abrem na Lista
+    }, sessao, usuario, visaoDoPcp, visaoDaProducao, visaoDoSetor, visaoDoAlmox, visaoDoEstoque, visaoDoCompras, visaoDasAbasDoCompras);
   }
   // O sistema troca window.alert por um aviso no canto da tela (main.tsx), então o evento "dialog" do navegador nunca vê os avisos. Este ouvinte fica ANTES do sistema:
   // guarda cada texto em sessionStorage (sobrevive ao F5) e repassa para a função que estiver valendo.

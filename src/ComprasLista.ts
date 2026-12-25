@@ -18,6 +18,17 @@ export function lembrarVisao(v: string): void {
   try { localStorage.setItem(CHAVE, v); } catch { /* sem armazenamento: abre no quadro */ }
 }
 
+export const VISOES_DAS_ABAS = [{ id: 'lista', rotulo: 'Lista' }, { id: 'tabela', rotulo: 'Tabela' }] as const;
+export const ehVisaoDaAba = (v: string): boolean => VISOES_DAS_ABAS.some(x => x.id === v);
+type AbaComVisao = 'fornecedores' | 'estoque';
+export function visaoLembradaDaAba(aba: AbaComVisao): string {
+  try { return localStorage.getItem(`acn:compras-${aba}`) === 'tabela' ? 'tabela' : 'lista'; } catch { return 'lista'; }
+}
+export function lembrarVisaoDaAba(aba: AbaComVisao, v: string): void {
+  if (!ehVisaoDaAba(v)) return;
+  try { localStorage.setItem(`acn:compras-${aba}`, v); } catch { /* sem armazenamento: abre na lista */ }
+}
+
 /** Compra feita com alguma entrega em aberto cuja data já passou. */
 export const compraAtrasada = (p: PedidoCompra, linhas: LinhaDeEntrega[], hoje: string): boolean =>
   p.status_compra === 'Comprado' && entregasDoPedido(p, linhas).some(e => estaAtrasada(e, hoje));
