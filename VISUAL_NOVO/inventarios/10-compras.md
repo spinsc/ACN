@@ -22,6 +22,8 @@
 
 **Consultas e gravações:** as mesmas; vínculo, recebidos e coletas só mudaram de arquivo (ComprasJanelas.tsx). A leitura das requisições ganhou um número de ordem: a resposta atrasada de outro status é descartada.
 
+**Diferenças que a trava conta (fatia 1), todas só de mostrar:** `ehColeta`, `temEntrega` e `ehPedidoDeFaltaDeOp` aparecem mais vezes por causa do cartão, do detalhe e dos selos novos; `podeGerirCompras` aparece mais duas vezes, no contexto do detalhe e no item de menu do prazo de entrega, com a mesma condição do lápis da Tabela (quem gere o Compras e só em Comprado); `ehVisaoDoCompras` valida a visão que vem do endereço. Nenhuma consulta, gravação ou permissão mudou.
+
 Feito sobre `origin/main` dc8929bb. Rascunho de `inventario.cjs`: conferir linha por linha, dizer a função em português e preencher o destino.
 
 ## src/ComprasTab.tsx (317)
