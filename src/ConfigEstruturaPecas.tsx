@@ -7,7 +7,7 @@
 //   CoberturaDasRegras                toda combinação de respostas tem regra? (usa o mesmo cálculo da OP)
 //   SimuladorDaEstrutura              "o que uma OP recebe com estas respostas" (usa o mesmo cálculo da OP; só leitura)
 //
-// Só componentes do guia (Interface.tsx) e classes `acn-cet-*` do design.css: nenhum estilo solto.
+// Só componentes do guia (Interface.tsx) e classes `acn-cet-*` do estruturas.css: nenhum estilo solto.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useMemo } from 'react';
 import type { ItemE, PerguntaE, OpcaoE } from './EstruturaDominio';
@@ -141,7 +141,7 @@ export function FraseDaRegra({ condicoes, saidas, textoCondicao, rotuloMaterial 
       <span className="acn-cet-pal">ENTÃO</span>
       {(saidas || []).length === 0 && <span className="acn-ajuda">(ainda sem material)</span>}
       {(saidas || []).map((s, i) => (
-        <Selo key={i} familia={s.acao === 'remover' ? 'erro' : 'ok'} ponto={false}>
+        <Selo key={i} familia={s.acao === 'remover' ? 'atencao' : 'ok'} ponto={false}>
           {s.acao === 'remover' ? 'tira' : 'usa'} {s.quantidade} · {rotuloMaterial(s)}
         </Selo>
       ))}
@@ -265,7 +265,7 @@ export function SimuladorDaEstrutura({ veiculo, itens, combinacao, sinal }: { ve
       <div className="acn-ajuda">
         Simula uma OP de <b>{veiculo.nome || 'este veículo'}</b> com o Conjunto Elétrico. Marque os itens vendidos junto (se houver) e responda as perguntas: o resultado é o que a OP receberia (1 unidade de cada item). Nada é gravado.
       </div>
-      <label className="acn-label">ITENS VENDIDOS JUNTO</label>
+      <label className="acn-label">Itens vendidos junto</label>
       <ItensEscolhidos ids={vendidos} itens={(itens || []).filter((i) => !i.eh_conjunto_instalacao)} aoMudar={setVendidos} placeholder="Acrescentar item vendido (nome ou código)" />
       {erro && <Faixa tom="erro">Não foi possível montar a simulação ({erro}).</Faixa>}
       {lendo && !base && <div className="acn-ajuda">Lendo…</div>}
@@ -273,7 +273,7 @@ export function SimuladorDaEstrutura({ veiculo, itens, combinacao, sinal }: { ve
       {calc && (
         <>
           {visiveis.length === 0 && <div className="acn-ajuda">Este veículo e estes itens não têm perguntas.</div>}
-          {visiveis.length > 0 && <div className="acn-cet-sec espaco">RESPOSTAS</div>}
+          {visiveis.length > 0 && <h4 className="acn-cet-sec espaco">Respostas</h4>}
           {visiveis.map((p: PerguntaE) => {
             const ehAuto = !!auto[p.id] && calc.respostas[p.id] === auto[p.id] && !respostas[p.id];
             return (
@@ -291,7 +291,7 @@ export function SimuladorDaEstrutura({ veiculo, itens, combinacao, sinal }: { ve
             );
           })}
 
-          <div className="acn-cet-sec espaco">O QUE ENTRA NA LISTA DE MATERIAL ({calc.linhas.length})</div>
+          <h4 className="acn-cet-sec espaco">O que entra na lista de material ({calc.linhas.length})</h4>
           {!calc.linhas.length && <div className="acn-ajuda">Nada entra com estas respostas.</div>}
           {calc.linhas.map((l, i) => (
             <div key={i} className="acn-cet-linha">

@@ -29,9 +29,8 @@ import {
 // 24/12/2026 (PLANO_PCP 7.4, com o OK do Matheus): saiu a fila antiga de OPs da Engenharia ("Em Espera / Em Análise / Devolvida para
 // Engenharia" e as janelas "Liberar BOM"). Desde a Etapa 18e (13/10/2026) a OP nasce no PCP, que monta a lista de material; a Engenharia
 // recebe pedidos de desenvolvimento. A aba Análise ficou com a agenda, as demandas e o acompanhamento das OS veiculares do SAC.
-// 25/12/2026 (etapa 9 do visual novo): a moldura, o Quadro e a Análise. Estruturas segue no visual antigo até a fatia dela (ABAS_ANTIGAS).
+// 25/12/2026 (etapa 9 do visual novo): a moldura, o Quadro e a Análise.
 const semDado = (v: unknown) => !v || !String(v).trim();
-const ABAS_ANTIGAS = ['estruturas'];
 type NotaDaOs = { texto?: string; usuario?: string; hora?: string };
 type EstruturaPedida = { item_id?: string; veiculo_id?: string };
 const TOM_DA_OS: Record<string, TomVn> = {
@@ -135,13 +134,12 @@ export default function EngenhariaTab({ currentUser }: { currentUser: UsuarioLog
   const botaoObs = (os: OrdemSac, inteiro: boolean) => (
     <Botao variante="primario" pequeno={!inteiro} icone={mdiNoteTextOutline} onClick={() => { setModalObsAcomp(os); setNovaObsAcomp(''); }}>{inteiro ? 'Escrever observação' : 'Obs.'}</Botao>
   );
-  const antiga = ABAS_ANTIGAS.includes(abaEng);
 
   return (
-    <div className={'acn-vn-tela acn-eng' + (abaEng !== 'analise' && !ABAS_ANTIGAS.includes(abaEng) ? '' : ' acn-vn-rola') + (antiga ? '' : ' acn-vn')} data-aba={abaEng}>
+    <div className={'acn-vn-tela acn-eng' + (abaEng === 'analise' || abaEng === 'estruturas' ? ' acn-vn-rola' : '') + ' acn-vn'} data-aba={abaEng}>
       {/* Análises pedidas à Engenharia ficam no botão "Análise" do topo (cada
           pessoa vê as do seu setor) — o quadro daqui saiu a pedido. */}
-      <div className={antiga ? 'acn-vn' : undefined}>
+      <div>
         <AbasVn className="acn-eng-abas-vn" ativa={abaEng} onChange={trocarAba} itens={[
           { id: 'quadro', rotulo: 'Quadro', icone: mdiViewColumnOutline },
           { id: 'analise', rotulo: 'Análise', icone: mdiRulerSquareCompass },
