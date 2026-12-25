@@ -10,11 +10,12 @@
 //   • "Campo": as viagens que levam OP do Telecom e as OPs de instalação externa sem viagem (TelecomCampoTela.tsx; a viagem se organiza na tela Viagens);
 // 09/12/2026 (pedido do usuário): a aba "Análises e demandas" deixou de existir; o mesmo painel (SetorDemandaTab, sem mudar nada) passou para baixo da lista da Visão geral. O endereço antigo #/telecom/demandas abre a Visão geral.
 // Quem é de quem vem de SeparacaoEnvio.ts (`estaNaFilaDe`, `instalaNoTelecom`). Uma leitura só, a cada minuto com a aba à vista, alimenta a Visão geral e os números das abas.
+// 25/12/2026 (etapa 6 do visual novo): a tela inteira no visual novo. Só a aba Separação e envio (AlmoxarifadoTab, etapa 4) continua fora da moldura `acn-vn`, para não mudar antes da vez dela.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { bancoGeral as supabase } from './banco';
-import { Abas } from './Interface';
+import { AbasVn } from './VisualNovo';
 import SetorDemandaTab from './SetorDemandaTab';
 import AlmoxarifadoTab from './AlmoxarifadoTab';
 import VendasTelecomTab from './VendasTelecomTab';
@@ -67,9 +68,12 @@ export default function TelecomTab({ currentUser }: { currentUser: UsuarioLogado
   const paraSeparar = contagem.separar + contagem.embalar;
   const paraInstalar = contagem.instalar + contagem.instalando + contagem.retrabalho;
 
+  const antiga = aba === 'separacao';
+  const rola = antiga || aba === 'visao';   // página comum; as outras abas ocupam a altura da janela e rolam por dentro
   return (
-    <div>
-      <Abas className="acn-set-abas" ativa={aba} onChange={setAba}
+    <div className={'acn-vn-tela acn-tel' + (rola ? ' acn-vn-rola' : '') + (antiga ? '' : ' acn-vn')} data-aba={aba}>
+      <div className={antiga ? 'acn-vn' : undefined}>
+      <AbasVn className="acn-set-abas" ativa={aba} onChange={setAba}
         itens={[
           { id: 'visao', rotulo: 'Visão geral', titulo: 'Onde está cada OP do Telecom, do PCP ao controle de qualidade' },
           { id: 'vendas', rotulo: 'Vendas', titulo: 'Contatos e propostas para o setor privado (shoppings, condomínios, empresas): os mesmos cards do CRM' },
@@ -77,6 +81,8 @@ export default function TelecomTab({ currentUser }: { currentUser: UsuarioLogado
           { id: 'instalacao', rotulo: 'Instalação', contagem: sabe ? paraInstalar : undefined, titulo: 'OPs de rádio em adaptação: o Telecom instala (iniciar, pausar e concluir)' },
           { id: 'campo', rotulo: 'Campo', titulo: 'Atendimentos e instalações fora da fábrica: as viagens que levam OP do Telecom (organizadas na tela Viagens)' },
         ]} />
+      </div>
+      <div className="acn-vn-conteudo">
       {aba === 'visao'
         ? <>
             <TelecomVisaoGeral ops={ops} erro={erro} carregando={carregando} aoIrParaAba={setAba} aoAtualizar={ler} />
@@ -92,6 +98,7 @@ export default function TelecomTab({ currentUser }: { currentUser: UsuarioLogado
               : aba === 'campo'
                 ? <TelecomCampoTela ops={ops} />
                 : null}
+      </div>
     </div>
   );
 }

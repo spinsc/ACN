@@ -23,7 +23,7 @@ export type ColunaVendas = { id: string; rotulo: string; tipos: string[]; famili
 export const COLUNAS_VENDAS: ColunaVendas[] = [
   { id: 'lead',      rotulo: 'Lead',             tipos: ['estimativa', 'lead'],              familia: 'info',    ajuda: 'Contato aberto, ainda sem proposta enviada' },
   { id: 'proposta',  rotulo: 'Proposta enviada', tipos: ['enviado', 'aguardando_empenho'],   familia: 'atencao', ajuda: 'Proposta com o cliente, esperando resposta ou pedido' },
-  { id: 'pedido',    rotulo: 'Pedido fechado',   tipos: ['ganho'],                           familia: 'ok',      ajuda: 'O cliente fechou: a OP é aberta pelo Comercial no CRM' },
+  { id: 'pedido',    rotulo: 'Pedido fechado',   tipos: ['ganho'],                           familia: 'ok',      ajuda: 'O cliente fechou: lance a OP pelo menu do contato' },
   { id: 'faturado',  rotulo: 'Faturado',         tipos: ['faturado'],                        familia: 'ok',      ajuda: 'Venda faturada' },
   { id: 'perdido',   rotulo: 'Perdido',          tipos: ['perdido', 'desistencia'],          familia: 'erro',    ajuda: 'Perdida ou desistida' },
 ];
