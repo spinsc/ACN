@@ -21,14 +21,14 @@ const USUARIO_ADMIN = { id: ID_ZZTESTE, nome: 'ZZTESTE', email: 'zzteste@teste.l
 let crachaReal = null;
 const comCracha = (r) => { const h = { ...r.headers() }; if (crachaReal && /FAKE/.test(h.authorization || '')) { h.authorization = 'Bearer ' + crachaReal; return { headers: h }; } return {}; };
 
-async function abrir({ largura = 1500, altura = 900, toque = false, usuario = USUARIO_ADMIN, injetar = true, simular = () => null, escritaSimulada = () => null, preflightLocal = null, visaoDoPcp = 'tabela', visaoDaProducao = 'tabela', visaoDoSetor = 'tabela', visaoDoAlmox = 'tabela' } = {}) {
+async function abrir({ largura = 1500, altura = 900, toque = false, usuario = USUARIO_ADMIN, injetar = true, simular = () => null, escritaSimulada = () => null, preflightLocal = null, visaoDoPcp = 'tabela', visaoDaProducao = 'tabela', visaoDoSetor = 'tabela', visaoDoAlmox = 'tabela', visaoDoEstoque = 'tabela' } = {}) {
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox'] });
   const page = await browser.newPage();
   await page.setViewport({ width: largura, height: altura, isMobile: toque, hasTouch: toque, deviceScaleFactor: toque ? 2 : 1 });
   const sessao = await crachaDeTeste();
   crachaReal = sessao.access_token;
   if (injetar) {
-    await page.evaluateOnNewDocument((s, u, visao, daProducao, doSetor, doAlmox) => {
+    await page.evaluateOnNewDocument((s, u, visao, daProducao, doSetor, doAlmox, doEstoque) => {
       localStorage.setItem('acn_sessao_banco', JSON.stringify({ access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at }));
       localStorage.setItem('user', JSON.stringify(u));
       // visual novo (etapa 3, 25/12/2026): o PCP abre em Lista; estes testes conferem a Tabela, que a tela lembra por navegador (`visaoDoPcp: 'lista'` testa a lista)
@@ -36,7 +36,8 @@ async function abrir({ largura = 1500, altura = 900, toque = false, usuario = US
       if (!localStorage.getItem('acn_producao_visao')) localStorage.setItem('acn_producao_visao', daProducao);   // etapa 5: a Adaptação abre no Quadro
       if (!localStorage.getItem('acn_setor_visao')) localStorage.setItem('acn_setor_visao', doSetor);   // etapa 7: Serralheria, Chicotes e Laboratório abrem na Lista
       for (const c of ['acn_almox_visao', 'acn_telecom_separacao_visao']) if (!localStorage.getItem(c)) localStorage.setItem(c, doAlmox);   // etapa 4: a fila do Almoxarifado e do Telecom abre na Lista
-    }, sessao, usuario, visaoDoPcp, visaoDaProducao, visaoDoSetor, visaoDoAlmox);
+      if (!localStorage.getItem('acn_estoque_visao')) localStorage.setItem('acn_estoque_visao', doEstoque);   // etapa 4: a aba Estoque também
+    }, sessao, usuario, visaoDoPcp, visaoDaProducao, visaoDoSetor, visaoDoAlmox, visaoDoEstoque);
   }
   // O sistema troca window.alert por um aviso no canto da tela (main.tsx), então o evento "dialog" do navegador nunca vê os avisos. Este ouvinte fica ANTES do sistema:
   // guarda cada texto em sessionStorage (sobrevive ao F5) e repassa para a função que estiver valendo.
@@ -74,6 +75,7 @@ async function abrir({ largura = 1500, altura = 900, toque = false, usuario = US
     if (externo && metodo === 'POST' && /\/rest\/v1\/rpc\/almox_fila_marcas/.test(url)) return responder(simular(url, r) || { body: null });
     // Sobra de OP (5.11, 16/12/2026): só lê; sem simulação responde "nenhuma" (um [] genérico viraria faixa de erro na aba A conferir de todo teste). `estoque_sobra_decidir` NÃO está aqui: é gravação.
     if (externo && metodo === 'POST' && /\/rest\/v1\/rpc\/estoque_sobras_de_op/.test(url)) return responder(simular(url, r) || { body: { ok: true, ops: [] } });
+    // Seis itens (25/12/2026): `financeiro_fornecedores_das_notas` e `fiscal_cte_fretes_ler` só LÊEM; `financeiro_centro_do_fornecedor_gravar` e `fiscal_cte_frete_gravar` NÃO estão aqui: são gravação.
     // Fase 5, parte 4 (26/11/2026): as datas do Calendário podem ser simuladas (a leitura é POST e nunca passava pela simulação)
     // L3a (30/11/2026): o mesmo vale para as duas leituras da ata ou do contrato (itens e empenhos de uma ata; o resumo de saldo da lista): são POST, só leem, e os testes as simulam
     // (as tabelas são novas e estão vazias no banco). Sem simulação elas seguem para o banco, como as outras leituras por função, e nunca contam como gravação.
@@ -89,13 +91,13 @@ async function abrir({ largura = 1500, altura = 900, toque = false, usuario = US
     // Veículos (16/12/2026): `fiscal_veiculos_ler` só LÊ; `fiscal_veiculo_registrar` e `fiscal_veiculo_cancelar` NÃO estão aqui de propósito: são gravação.
     // Saída conjunta (11/12/2026): `op_saidas_conjuntas_ler` e `op_saida_conjunta_candidatas` só LEEM; `op_saida_conjunta_criar`, `_incluir`, `_tirar`, `_desfazer`, `_embalada` e `_registrar` NÃO estão aqui de propósito: são gravação.
     // L5 (01/12/2026): `licitacao_alertas_config_ler` (os dias dos avisos das atas e dos contratos, no cartão do fim da aba Contratos e Atas) também só LÊ; a gravação (`..._gravar`) NÃO está aqui de propósito: é gravação.
-    if (externo && metodo === 'POST' && /\/rest\/v1\/rpc\/(desde_quando_na_etapa|calendario_eventos|viagem_titulos_da_verba|licitacao_instrumento_detalhe|licitacao_instrumentos_saldos|licitacao_alertas_config_ler|fiscal_entradas_cfops|fiscal_produtos_das_notas|fiscal_custo_das_entradas|fiscal_custo_aplicacoes_do_item|fiscal_item_em_ops_com_nota|compras_conferencia|compras_notas_candidatas|compras_tolerancia_ler|financeiro_titulos_ler|financeiro_alcada_ler|financeiro_previsoes_ler|financeiro_notas_servico_ler|financeiro_receber_ler|financeiro_bordero_ler|financeiro_fluxo_ler|financeiro_contas_fixas_ler|centro_custo_contas_a_pagar|op_saidas_conjuntas_ler|op_saida_conjunta_candidatas|fiscal_veiculos_ler|ml_ler|ml_notas_candidatas|pessoa_id_por_texto|pessoa_nome)(\?|$)/.test(url)) {
+    if (externo && metodo === 'POST' && /\/rest\/v1\/rpc\/(desde_quando_na_etapa|calendario_eventos|viagem_titulos_da_verba|licitacao_instrumento_detalhe|financeiro_fornecedores_das_notas|fiscal_cte_fretes_ler|fiscal_custo_das_entradas|licitacao_instrumentos_saldos|licitacao_alertas_config_ler|fiscal_entradas_cfops|fiscal_produtos_das_notas|fiscal_custo_das_entradas|fiscal_custo_aplicacoes_do_item|fiscal_item_em_ops_com_nota|compras_conferencia|compras_notas_candidatas|compras_tolerancia_ler|financeiro_titulos_ler|financeiro_alcada_ler|financeiro_previsoes_ler|financeiro_notas_servico_ler|financeiro_receber_ler|financeiro_bordero_ler|financeiro_fluxo_ler|financeiro_contas_fixas_ler|centro_custo_contas_a_pagar|op_saidas_conjuntas_ler|op_saida_conjunta_candidatas|fiscal_veiculos_ler|ml_ler|ml_notas_candidatas|pessoa_id_por_texto|pessoa_nome)(\?|$)/.test(url)) {
       const resp = simular(url, r);
       if (resp && typeof resp.then === 'function') return resp.then(x => (x ? responder(x) : seguirParaOBanco()));
       if (resp) return responder(resp);
     }
     // leituras do banco que só LEEM (funções): passam para o banco real
-    if (externo && metodo === 'POST' && /\/rest\/v1\/rpc\/(entidades_com_alteracao_nao_vista|viagem_titulos_da_verba|desde_quando_na_etapa|calendario_eventos|inicio_aniversariantes_do_mes|inicio_aniversariantes_cobertura|ponto_meu_rh_id|licitacao_instrumento_detalhe|licitacao_instrumentos_saldos|licitacao_alertas_config_ler|fiscal_entradas_cfops|fiscal_produtos_das_notas|fiscal_custo_das_entradas|fiscal_custo_aplicacoes_do_item|fiscal_item_em_ops_com_nota|compras_conferencia|compras_notas_candidatas|compras_tolerancia_ler|financeiro_titulos_ler|financeiro_alcada_ler|financeiro_previsoes_ler|financeiro_notas_servico_ler|financeiro_receber_ler|financeiro_bordero_ler|financeiro_fluxo_ler|financeiro_contas_fixas_ler|centro_custo_contas_a_pagar|op_saidas_conjuntas_ler|op_saida_conjunta_candidatas|fiscal_veiculos_ler|ml_ler|ml_notas_candidatas|pessoa_id_por_texto|pessoa_nome)/.test(url)) {
+    if (externo && metodo === 'POST' && /\/rest\/v1\/rpc\/(entidades_com_alteracao_nao_vista|viagem_titulos_da_verba|desde_quando_na_etapa|financeiro_fornecedores_das_notas|fiscal_cte_fretes_ler|fiscal_custo_das_entradas|calendario_eventos|inicio_aniversariantes_do_mes|inicio_aniversariantes_cobertura|ponto_meu_rh_id|licitacao_instrumento_detalhe|licitacao_instrumentos_saldos|licitacao_alertas_config_ler|fiscal_entradas_cfops|fiscal_produtos_das_notas|fiscal_custo_das_entradas|fiscal_custo_aplicacoes_do_item|fiscal_item_em_ops_com_nota|compras_conferencia|compras_notas_candidatas|compras_tolerancia_ler|financeiro_titulos_ler|financeiro_alcada_ler|financeiro_previsoes_ler|financeiro_notas_servico_ler|financeiro_receber_ler|financeiro_bordero_ler|financeiro_fluxo_ler|financeiro_contas_fixas_ler|centro_custo_contas_a_pagar|op_saidas_conjuntas_ler|op_saida_conjunta_candidatas|fiscal_veiculos_ler|ml_ler|ml_notas_candidatas|pessoa_id_por_texto|pessoa_nome)/.test(url)) {
       return seguirParaOBanco();
     }
     if (externo && !['GET', 'HEAD', 'OPTIONS'].includes(metodo)) {

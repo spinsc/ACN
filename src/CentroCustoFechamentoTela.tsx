@@ -62,7 +62,7 @@ export default function ModalFechamentoMes({ currentUser, onClose, onMudou }: Li
         + `${semCentro ? `\nATENÇÃO: ${semCentro} compra(s) deste mês estão SEM centro de custo. Depois de fechado, não dá para dar centro a elas sem o Admin reabrir o mês.\n` : ''}`
         + `${ano === anoAtual && m === mesAtual ? '\nO mês ainda não terminou: o que for lançado nele daqui para frente será barrado.\n' : ''}`
         // (sem as palavras "excluir"/"apagar": o diálogo as lê como ação perigosa e pinta o botão de vermelho; aqui é uma rotina, não um perigo)
-        + `\nDepois de fechado, ficam travados neste mês: qualquer mudança em despesas avulsas (lançar, editar, medição, recorrentes) e a correção de compras criadas nele (valor, centro e data). Só o Admin reabre, com motivo.`;
+        + `\nDepois de fechado, ficam travados neste mês: qualquer mudança em despesas avulsas (lançar, editar, medição, recorrentes), a correção de compras criadas nele (valor, centro e data), as contas a pagar e a receber do mês e as baixas e recebimentos com data dentro dele. Só o Admin reabre, com motivo.`;
       if (!await confirmar(texto)) return;
       const novo = { ano, mes: m, fechado_por_email: currentUser?.email || null, fechado_por_nome: currentUser?.nome || null };
       const { data, error } = await supabase.from('centro_custo_fechamentos').insert([novo]).select('id').single();
@@ -100,8 +100,9 @@ export default function ModalFechamentoMes({ currentUser, onClose, onMudou }: Li
         <div className="acn-modal-cab"><span className="modal-title">Fechamento do mês</span></div>
         <div className="acn-modal-corpo">
           <div className="acn-ajuda">
-            Fechar o mês <strong>trava</strong>, no Financeiro, as despesas avulsas (criar, editar, excluir, medição e recorrentes) com competência nele e a correção das compras criadas nele
-            (valor, centro e data). A tela do Compras e o pagamento das compras seguem livres. <strong>Admin e gerentes fecham; só o Admin reabre</strong>, e pede o motivo.
+            Fechar o mês <strong>trava</strong>, no Financeiro: as despesas avulsas (criar, editar, excluir, medição e recorrentes) com competência nele; a correção das compras criadas nele
+            (valor, centro e data); e as <strong>contas a pagar e a receber do mês</strong> (não se lança, muda, cancela ou reabre) e toda baixa, recebimento ou estorno <strong>com data dentro dele</strong>.
+            Pagar ou receber hoje uma conta antiga continua valendo, e a nota que chega atrasada entra, marcada em vermelho. <strong>Admin e gerentes fecham; só o Admin reabre</strong>, e pede o motivo.
           </div>
           {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler os fechamentos: {erro}.</Faixa>}
           {!pFecha && <Faixa tom="info">Só Admin e gerentes fecham o mês; você pode olhar a situação de cada um.</Faixa>}

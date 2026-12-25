@@ -1,5 +1,6 @@
 // A tela do estoque comparado (Compras e Almoxarifado; 25/12/2026, decisões do Matheus Spinelli). Só mostra: o pedido continua pelo botão "Conferir mínimos" e pelo Compras.
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+// Visual novo: no Almoxarifado (etapa 4) abre em Lista, com o item ao lado, ou em Tabela; no Compras segue só a tabela, no visual antigo, até a etapa 10.
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mdiAlertOutline, mdiChevronDown, mdiChevronUp, mdiDownload, mdiMagnify, mdiRefresh } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Chips, Faixa, Selo, type Familia } from './Interface';
@@ -10,10 +11,15 @@ import { dataBr } from './ComprasEntregas';
 import { fmtQtd } from './Estoque';
 import { lerEstoqueComparado, type ComparadoLido } from './EstoqueComparadoDados';
 import { contarFiltros, FILTROS_DO_COMPARADO, passaNoFiltro, ROTULO_DO_FILTRO, textoDaSituacao, type FiltroDoComparado, type LinhaDoComparado, type Situacao } from './EstoqueComparado';
+import { BarraVn, BuscaVn, DadosVn, FaixaVn, SeloVn, TituloVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import type { TomVn } from './VisualNovoRegras';
 import './estoquecomparado.css';
+import './visual-novo-estoque.css';
 
 const LIMITE_NA_TELA = 300;
 const SELO: Record<Situacao, Familia> = { falta: 'erro', coberto: 'atencao', ok: 'ok', sem_saldo: 'neutro' };
+const TOM: Record<Situacao, TomVn> = { falta: 'ruim', coberto: 'atencao', ok: 'bom', sem_saldo: 'neutro' };
 const semAcento = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 const q = (n: number | null, unidade?: string | null) => (n == null ? '—' : `${fmtQtd(n)}${unidade ? ` ${unidade}` : ''}`);
 
@@ -37,7 +43,8 @@ function Detalhe({ l }: { l: LinhaDoComparado }) {
   );
 }
 
-export function EstoqueComparadoTela({ tela }: { tela: 'compras' | 'almoxarifado' }) {
+/** `lista`: mostra em lista e detalhe (o item escolhido mora em quem chama); sem ela, a tabela. */
+export function EstoqueComparadoTela({ tela, lista }: { tela: 'compras' | 'almoxarifado'; lista?: { escolhido: string | null; onEscolher: (id: string | null) => void } | null }) {
   const [lido, setLido] = useState<ComparadoLido | null>(null);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
@@ -55,6 +62,10 @@ export function EstoqueComparadoTela({ tela }: { tela: 'compras' | 'almoxarifado
     setErro(''); setLido(r.lido);
   }, []);
   useEffect(() => { carregar(); }, [carregar]);
+  // sair da aba desmonta e a volta lê de novo: sem isto o detalhe abriria dizendo que o item não está na lista enquanto lê
+  const soltarEscolha = useRef(lista?.onEscolher);
+  useEffect(() => { soltarEscolha.current = lista?.onEscolher; });
+  useEffect(() => () => { soltarEscolha.current?.(null); }, []);
 
   const linhas = useMemo(() => lido?.linhas ?? [], [lido]);
   const contagem = useMemo(() => contarFiltros(linhas), [linhas]);
@@ -75,16 +86,61 @@ export function EstoqueComparadoTela({ tela }: { tela: 'compras' | 'almoxarifado
     }]);
   };
 
+  const botoes = (<>
+          <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>{carregando ? 'Lendo…' : 'Atualizar'}</Botao>
+          <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={semLeitura || !filtradas.length}>Baixar planilha</Botao>
+  </>);
+  const chips = <Chips rotulo="Mostrar" ativo={filtro} onChange={v => setFiltro(v)} itens={FILTROS_DO_COMPARADO.map(f => ({ id: f, rotulo: ROTULO_DO_FILTRO[f], contagem: semLeitura || f === 'todos' ? null : contagem[f] || null }))} />;
+  const faixaDoErro = erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível montar o estoque comparado ({erro}).{lido ? ' O que está abaixo é da última leitura que funcionou.' : ''}</Faixa>;
+  const faixaSemLigacao = !!lido?.semLigacao.length && <Faixa tom="atencao" acao={<Botao pequeno onClick={() => setVerSemLigacao(v => !v)}>{verSemLigacao ? 'Esconder' : 'Ver quais'}</Botao>}>
+        {lido.semLigacao.length} linha(s) de pedido em aberto não dizem qual é o item do cadastro e não entram na conta.
+        {verSemLigacao && <ul className="acn-ecp-lista">{lido.semLigacao.map((s, i) => <li key={s.pedidoId + i}><LinkDoPedido id={s.pedidoId} numero={s.numero} /> · {s.status} · {fmtQtd(s.quantidade)} × {s.nome}</li>)}</ul>}
+      </Faixa>;
+  const faixaDoLimite = filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando as {LIMITE_NA_TELA} primeiras de {filtradas.length}. Use a busca.</Faixa>;
+  const ajuda = <>Para cada item: o que há, o que está reservado, o que ainda vai chegar e se vai faltar. <strong>Vai chegar</strong> conta só o pedido <strong>comprado</strong> e a fabricação em aberto ou pronta; o que está em cotação ou aprovação aparece à parte. <strong>Vermelho:</strong> mesmo contando o que vai chegar, fica no mínimo ou abaixo (a mesma conta do "Conferir mínimos").</>;
+  const vazio = carregando && !lido ? 'Lendo o estoque, as compras e a fabricação…' : semLeitura ? 'Nada foi montado.' : 'Nenhum item com esse filtro.';
+
+  if (lista) return (<>
+    <div className="acn-pcp-topo acn-estq-barra" data-estoque-comparado="1" data-aberta={lista.escolhido ? '' : undefined}>
+      <BarraVn direita={botoes}>
+        <BuscaVn valor={busca} onChange={setBusca} dica="Código ou nome do item" />
+        {chips}
+      </BarraVn>
+    </div>
+    {(faixaDoErro || faixaSemLigacao) && <div className="acn-pcp-faixas">{faixaDoErro}{faixaSemLigacao}</div>}
+    <ListaDetalhe<LinhaDoComparado> itens={filtradas.slice(0, LIMITE_NA_TELA)} chave={l => l.item.id} escolhido={lista.escolhido} onEscolher={lista.onEscolher} rotulo="lista"
+      linha={l => <ItemVn codigo={l.item.codigo || 'sem código'} selo={<SeloVn tom={TOM[l.situacao]}>{textoDaSituacao(l)}</SeloVn>} titulo={l.item.nome}
+        sub={[l.item.controla ? `saldo ${q(l.item.saldo, l.item.unidade)}` : 'sem saldo', l.reservado ? `${fmtQtd(l.reservado)} reservado` : '', l.compra || l.fabricacao ? `${fmtQtd(l.compra + l.fabricacao)} a chegar${l.proxima ? ` em ${dataBr(l.proxima)}` : ''}` : ''].filter(Boolean).join(' · ')} />}
+      detalhe={l => (
+        <div data-teste="detalhe-comparado" data-item={l.item.codigo || l.item.id}>
+          <TituloVn selos={<SeloVn tom={TOM[l.situacao]}>{textoDaSituacao(l)}</SeloVn>} sub={[l.item.codigo ? `código ${l.item.codigo}` : 'sem código', l.item.unidade ? `em ${l.item.unidade}` : ''].filter(Boolean).join(' · ')}>{l.item.nome}</TituloVn>
+          {l.atrasada && <FaixaVn tom="ruim" titulo="Há compra atrasada para este item." />}
+          <DadosVn dados={[
+            { rotulo: 'Saldo', valor: l.item.controla ? fmtQtd(l.item.saldo) : 'sem saldo' },
+            { rotulo: 'Reservado', valor: l.reservado ? fmtQtd(l.reservado) : '—' },
+            { rotulo: 'Disponível', valor: l.disponivel == null ? '—' : fmtQtd(l.disponivel), tom: l.disponivel != null && l.disponivel < 0 ? 'ruim' : undefined },
+            { rotulo: 'A chegar', valor: l.compra || l.fabricacao ? fmtQtd(l.compra + l.fabricacao) : '—', titulo: 'Comprado e em fabricação' },
+            { rotulo: 'Próxima chegada', valor: l.proxima ? dataBr(l.proxima) : l.fabricacao ? 'fabricação' : l.compra ? 'sem data' : '—', tom: l.proxima && l.atrasada ? 'ruim' : undefined },
+            { rotulo: 'Não comprado', valor: l.emPedido ? fmtQtd(l.emPedido) : '—', titulo: 'Em cotação ou aprovação: não entra na conta' },
+            { rotulo: 'Mínimo', valor: l.item.controla && l.item.minimo != null ? fmtQtd(l.item.minimo) : '—' },
+            { rotulo: 'Ideal', valor: l.item.controla && l.item.ideal != null ? fmtQtd(l.item.ideal) : '—' },
+          ]} />
+          <Detalhe l={l} />
+        </div>
+      )}
+      aviso={!filtradas.length ? <div className="acn-empty">{vazio}</div> : faixaDoLimite}
+      semEscolha={<>Escolha um item da lista para ver de onde vem cada número.<p className="acn-ajuda">{ajuda}</p></>} />
+  </>);
+
   return (
     <div className="acn-ecp" data-estoque-comparado="1">
       <div className="acn-ecp-topo">
-        <div className="acn-ajuda">Para cada item: o que há, o que está reservado, o que ainda vai chegar e se vai faltar. <strong>Vai chegar</strong> conta só o pedido <strong>comprado</strong> e a fabricação em aberto ou pronta; o que está em cotação ou aprovação aparece à parte. <strong>Vermelho:</strong> mesmo contando o que vai chegar, fica no mínimo ou abaixo (a mesma conta do "Conferir mínimos").</div>
+        <div className="acn-ajuda">{ajuda}</div>
         <div className="acn-ecp-acoes">
-          <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>{carregando ? 'Lendo…' : 'Atualizar'}</Botao>
-          <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={semLeitura || !filtradas.length}>Baixar planilha</Botao>
+          {botoes}
         </div>
       </div>
-      {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível montar o estoque comparado ({erro}).{lido ? ' O que está abaixo é da última leitura que funcionou.' : ''}</Faixa>}
+      {faixaDoErro}
 
       <div className="acn-kpis">
         {(['falta', 'coberto', 'chegando', 'sem_controle'] as const).map(f => (
@@ -97,14 +153,11 @@ export function EstoqueComparadoTela({ tela }: { tela: 'compras' | 'almoxarifado
 
       <div className="acn-fcad-barra">
         <div className="acn-cmp-busca-geral"><Icone path={mdiMagnify} size={14} /><input className="acn-input" type="search" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar item" placeholder="Código ou nome do item…" /></div>
-        <Chips rotulo="Mostrar" ativo={filtro} onChange={v => setFiltro(v)} itens={FILTROS_DO_COMPARADO.map(f => ({ id: f, rotulo: ROTULO_DO_FILTRO[f], contagem: semLeitura || f === 'todos' ? null : contagem[f] || null }))} />
+        {chips}
       </div>
 
-      {!!lido?.semLigacao.length && <Faixa tom="atencao" acao={<Botao pequeno onClick={() => setVerSemLigacao(v => !v)}>{verSemLigacao ? 'Esconder' : 'Ver quais'}</Botao>}>
-        {lido.semLigacao.length} linha(s) de pedido em aberto não dizem qual é o item do cadastro e não entram na conta.
-        {verSemLigacao && <ul className="acn-ecp-lista">{lido.semLigacao.map((s, i) => <li key={s.pedidoId + i}><LinkDoPedido id={s.pedidoId} numero={s.numero} /> · {s.status} · {fmtQtd(s.quantidade)} × {s.nome}</li>)}</ul>}
-      </Faixa>}
-      {filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando as {LIMITE_NA_TELA} primeiras de {filtradas.length}. Use a busca.</Faixa>}
+      {faixaSemLigacao}
+      {faixaDoLimite}
 
       <div className="acn-rolagem">
         <table className="acn-tabela acn-densa acn-ecp-tabela">
@@ -130,7 +183,7 @@ export function EstoqueComparadoTela({ tela }: { tela: 'compras' | 'almoxarifado
                 </React.Fragment>
               );
             })}
-            {!filtradas.length && <tr><td colSpan={9} className="acn-centro acn-fraco">{carregando && !lido ? 'Lendo o estoque, as compras e a fabricação…' : semLeitura ? 'Nada foi montado.' : 'Nenhum item com esse filtro.'}</td></tr>}
+            {!filtradas.length && <tr><td colSpan={9} className="acn-centro acn-fraco">{vazio}</td></tr>}
           </tbody>
         </table>
       </div>

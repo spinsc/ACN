@@ -13,10 +13,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import {
   mdiMagnify, mdiRefresh, mdiDownload, mdiCalendarCheck, mdiCallSplit, mdiClose, mdiCancel, mdiUndo, mdiFileDocumentCheckOutline,
   mdiCalendarClock, mdiCheckDecagram, mdiLockOpenVariantOutline, mdiCashCheck, mdiCashRefund, mdiCalendarRemove, mdiCloseCircleOutline, mdiScaleBalance,
-  mdiPlus, mdiCalendarSync, mdiPencil, mdiCheckAll, mdiUpload,
+  mdiPlus, mdiCalendarSync, mdiPencil, mdiCheckAll, mdiUpload, mdiSitemapOutline,
 } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Chips, Faixa, Selo, hojeISO, type Tom } from './Interface';
+import { lerFechamentos, type Fechamento } from './CentroCustoFechamento';
+import { fraseDoMesFechado, mesDoTituloAPagar, noMesFechado, SELO_CHEGOU_DEPOIS, type NoFechamento } from './FechamentoDoFinanceiro';
 import { CampoMoeda } from './CampoMoeda';
 import { confirmar, pedirTexto } from './Feedback';
 import { baixarPlanilha } from './ExportarPlanilha';
@@ -55,6 +57,7 @@ import { abrirViagemPeloEndereco } from './ViagemNoEndereco';
 import { abrirComoLink } from './EnderecoDoNavegador';
 import { montarEnderecoDaAba } from './Rotas';
 import { JanelaDaConta, JanelaDasContasFixas, QuadroDaConta } from './ContasAPagarAvulsoTela';
+import { JanelaDosCentrosPorFornecedor, QuadroDoCentroDoFornecedor } from './CentroDoFornecedorTela';
 import { resumoDaPrevisao } from './PrevisaoDePagamento';
 import { lerPrevisoesDoBanco, type LeituraDasPrevisoes } from './ContasAPagarDados';
 import { JanelaDaCargaDoFocco } from './CargaDoFoccoTela';
@@ -521,8 +524,8 @@ function JanelaDaAlcada({ currentUser, onClose, onMudou }: { currentUser: Usuari
 
 // ═══ A janela do título ═══════════════════════════════════════════════════════════════════
 type AcaoComMotivo = 'cancelar' | 'reabrir' | 'desprogramar' | 'desaprovar' | 'liberar' | 'estornar';
-function JanelaDoTitulo({ titulo, repetidas, irmaos, hoje, eu, contas, currentUser, onClose, onMudou, onAbrir, baixarJuntos, registrarJuntos, onVarios }: {
-  titulo: Titulo; repetidas: Titulo[]; irmaos: Titulo[]; hoje: string; eu: PoderNasContas | null; contas: ContasLidas | null; currentUser: UsuarioLogado;
+function JanelaDoTitulo({ titulo, repetidas, irmaos, noFechado, hoje, eu, contas, currentUser, onClose, onMudou, onCentroMarcado, onAbrir, baixarJuntos, registrarJuntos, onVarios }: {
+  titulo: Titulo; noFechado: NoFechamento | null; onCentroMarcado: () => void; repetidas: Titulo[]; irmaos: Titulo[]; hoje: string; eu: PoderNasContas | null; contas: ContasLidas | null; currentUser: UsuarioLogado;
   onClose: () => void; onMudou: (texto: string, tom?: Tom) => void; onAbrir: (id: string) => void;
   /** Os marcados na lista, quando este é um deles (o botão da janela leva todos). */
   baixarJuntos: string[]; registrarJuntos: string[]; onVarios: (modo: 'pagar' | 'ja_pago', ids: string[]) => void;
@@ -607,6 +610,7 @@ function JanelaDoTitulo({ titulo, repetidas, irmaos, hoje, eu, contas, currentUs
       <Janela titulo={`Título ${t.numero}`} onClose={onClose} larga rodape={<Botao onClick={onClose}>Fechar</Botao>}>
         {erro && <Faixa tom="erro" acao={reler ? <Botao pequeno onClick={() => onMudou('', 'info')}>Fechar e ler de novo</Botao> : undefined}>{erro}</Faixa>}
         {t.situacao === 'cancelado' && <Faixa tom="erro">{textoDoCancelamento(t)}</Faixa>}
+        {noFechado && <Faixa tom={noFechado.chegouDepois && t.situacao !== 'cancelado' ? 'erro' : 'info'}>{fraseDoMesFechado(noFechado, 'pagar')}</Faixa>}
         {repetidas.length > 0 && <Faixa tom="erro">Há outra conta deste prestador ({repetidas.map(o => o.numero).join(', ')}). Confira antes de pagar, para não pagar duas vezes o mesmo serviço.</Faixa>}
         <dl className="acn-fcad-dados">
           <div><dt>{ROTULO_DO_CREDOR[familia]}</dt><dd><strong>{t.credor_nome}</strong>{t.credor_doc ? ` · ${formatarDoc(t.credor_doc)}` : ''}{t.entre_empresas ? ' · nota da outra empresa do grupo' : ''}</dd></div>
@@ -620,6 +624,7 @@ function JanelaDoTitulo({ titulo, repetidas, irmaos, hoje, eu, contas, currentUs
           {familia === 'cte' && <div><dt>Conhecimento de frete</dt><dd>{nomeDoDocumento(t)} · emitido em {dataBR(t.emissao_dia)}{t.cte?.valor_prestacao != null ? ` · frete ${dinheiro(t.cte.valor_prestacao)}` : ''}{t.cte?.so_pdf ? ' · registrado só pelo PDF' : ''}<div className="acn-fraco">{textoDaParcela(t)}</div></dd></div>}
         </dl>
         {avulsa && <QuadroDaConta t={t} />}
+        {daNota && t.credor_doc && <QuadroDoCentroDoFornecedor documentoDoCredor={t.credor_doc} currentUser={currentUser} onMudou={onCentroMarcado} />}
         {t.servico && (
           <div className="acn-quadro" data-origem-do-titulo="servico">
             <div className="acn-quadro-titulo">{familia === 'servico' ? 'A nota de serviço' : 'Nota de serviço ligada a esta conta'} (NFS-e {t.servico.numero ?? '—'})</div>
@@ -813,8 +818,10 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
   const [vendoAlcada, setVendoAlcada] = useState(false);
   const [lancando, setLancando] = useState(false);
   const [vendoFixas, setVendoFixas] = useState(false);
+  const [vendoCentros, setVendoCentros] = useState(false);
   const [carregandoFocco, setCarregandoFocco] = useState(false);
   const [registrando, setRegistrando] = useState<string[] | null>(null);
+  const [fechamentos, setFechamentos] = useState<{ lista: Fechamento[]; erro: boolean }>({ lista: [], erro: false });
   const [baixando, setBaixando] = useState<string[] | null>(null);
   const mostrar = mostrarTxt as Mostrar;
   const empresa = empresaTxt as FiltroDeEmpresa;
@@ -822,8 +829,9 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
 
   const carregar = useCallback(async () => {
     setCarregando(true);
-    const [l, c, pv, fl] = await Promise.all([lerTitulosDoBanco(), lerContasParaPagar(), lerPrevisoesDoBanco(), lerFilaDeServicos()]);
-    setLida(l); setContas(c); setPrevisoes(pv); setFila(fl); setCarregando(false);
+    const [l, c, pv, fl, fc] = await Promise.all([lerTitulosDoBanco(), lerContasParaPagar(), lerPrevisoesDoBanco(), lerFilaDeServicos(),
+      lerFechamentos().then(lista => ({ lista, erro: false }), () => ({ lista: [] as Fechamento[], erro: true }))]);
+    setLida(l); setContas(c); setPrevisoes(pv); setFila(fl); setFechamentos(fc); setCarregando(false);
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -938,6 +946,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
             <Botao pequeno icone={mdiFileDocumentCheckOutline} onClick={conferir} disabled={conferindo || carregando} title="Refaz os títulos a partir de todas as notas de entrada guardadas">{conferindo ? 'Conferindo…' : 'Conferir com as notas'}</Botao>
             <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtrados.length}>Baixar planilha</Botao>
             <Botao pequeno icone={mdiCalendarSync} onClick={() => { setAviso(null); setVendoFixas(true); }} disabled={semLeitura}>Contas fixas</Botao>
+            <Botao pequeno icone={mdiSitemapOutline} onClick={() => { setAviso(null); setVendoCentros(true); }} disabled={semLeitura}>Centros por fornecedor</Botao>
             <Botao pequeno icone={mdiUpload} onClick={() => { setAviso(null); setCarregandoFocco(true); }} disabled={semLeitura}>Carregar do Focco</Botao>
             <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => { setAviso(null); setLancando(true); }} disabled={semLeitura}>Lançar conta a pagar</Botao>
           </div>
@@ -963,6 +972,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
       </details>
       {lida?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as contas a pagar ({lida.erro}).</Faixa>}
       {aviso && aviso.texto && <Faixa tom={aviso.tom}>{aviso.texto}</Faixa>}
+      {fechamentos.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível conferir os meses fechados: a marca de mês fechado não aparece (a trava continua valendo ao gravar).</Faixa>}
 
       <div className="acn-cap-numeros">
         {numero('vencidos', 'vencidos', 'Vencidos', 'erro', semLeitura ? '—' : formatarReais(resumo.vencidos.centavos), semLeitura ? 'sem leitura' : `${resumo.vencidos.qtd} título(s)`, resumo.vencidos.qtd > 0)}
@@ -1046,7 +1056,8 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
                   <td className="acn-fpro-desc">{nomeDoDocumento(t)}{ehContaAvulsa(t) && <> <Selo familia="neutro" ponto={false}>{t.origem === 'conta_fixa' ? 'Conta fixa' : 'Sem nota'}</Selo></>}{SELO_DA_ORIGEM[familiaDaOrigem(t.origem)] && <> <Selo familia="neutro" ponto={false}>{SELO_DA_ORIGEM[familiaDaOrigem(t.origem)]}</Selo></>}<div className="acn-fraco">{textoDaParcela(t)} · {tipoDoDocumento(t)}</div></td>
                   <td>{rotuloDaEmpresa(t.empresa)}</td>
                   <td className="acn-nowrap">{dataBR(t.vencimento)}</td>
-                  <td><div><SeloDoTitulo t={t} hoje={hoje} /></div><div><SeloDaEtapa t={t} /></div></td>
+                  <td><div><SeloDoTitulo t={t} hoje={hoje} /></div><div><SeloDaEtapa t={t} /></div>
+                    {t.situacao !== 'cancelado' && noMesFechado(mesDoTituloAPagar(t), t.criado_em, fechamentos.lista)?.chegouDepois && <div><Selo familia="erro" ponto={false}>{SELO_CHEGOU_DEPOIS}</Selo></div>}</td>
                   <td className="acn-dir acn-num acn-nowrap">{dinheiro(t.valor)}{t.situacao === 'pago' && t.valor_pago != null && centavos(t.valor_pago) !== centavos(t.valor) ? <div className="acn-fraco">pago {dinheiro(t.valor_pago)}</div> : null}</td>
                   <td><div className="acn-fcad-acoes"><Botao pequeno variante={t.vencimento_a_confirmar && t.situacao === 'aberto' && !t.antes_do_inicio ? 'primario' : 'secundario'} onClick={() => { setAviso(null); setAberto(t.id); }}>{t.vencimento_a_confirmar && t.situacao === 'aberto' ? 'Confirmar…' : 'Abrir…'}</Botao></div></td>
                 </tr>
@@ -1061,6 +1072,8 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
       </>)}
       {abertoTitulo && <JanelaDoTitulo key={abertoTitulo.id + abertoTitulo.atualizado_em} titulo={abertoTitulo} hoje={hoje} eu={eu} contas={contas} currentUser={currentUser}
         irmaos={ordenarTitulos(todos.filter(o => o.chave === abertoTitulo.chave))} repetidas={outrasContasDoServico(abertoTitulo, todos)}
+        noFechado={noMesFechado(mesDoTituloAPagar(abertoTitulo), abertoTitulo.criado_em, fechamentos.lista)}
+        onCentroMarcado={() => void carregar()}
         onClose={fecharTitulo} onAbrir={id => setAberto(id)}
         baixarJuntos={paraBaixar.some(x => x.id === abertoTitulo.id) ? paraBaixar.map(x => x.id) : []}
         registrarJuntos={paraRegistrar.some(x => x.id === abertoTitulo.id) ? paraRegistrar.map(x => x.id) : []}
@@ -1069,6 +1082,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
       {lancando && <JanelaDaConta original={null} hoje={hoje} currentUser={currentUser} onClose={() => setLancando(false)} onReler={() => { setLancando(false); void carregar(); }}
         onGravado={texto => { setLancando(false); setAviso({ tom: 'ok', texto }); void carregar(); }} />}
       {carregandoFocco && <JanelaDaCargaDoFocco tipo="pagar" currentUser={currentUser} onClose={() => setCarregandoFocco(false)} onFeito={() => { void carregar(); }} />}
+      {vendoCentros && <JanelaDosCentrosPorFornecedor currentUser={currentUser} onClose={() => { setVendoCentros(false); void carregar(); }} onMudou={() => { /* a lista relê ao fechar */ }} />}
       {vendoFixas && <JanelaDasContasFixas hoje={hoje} currentUser={currentUser} onClose={() => { setVendoFixas(false); void carregar(); }} onMudou={() => { /* a lista relê ao fechar */ }} />}
       {registrando && <JanelaDosJaPagos titulos={ordenarTitulos(todos.filter(t => registrando.includes(t.id) && podeRegistrarPago(t, eu, hoje)))} hoje={hoje} eu={eu} contas={contas} currentUser={currentUser}
         onClose={() => setRegistrando(null)} onReler={() => { setRegistrando(null); void carregar(); }}

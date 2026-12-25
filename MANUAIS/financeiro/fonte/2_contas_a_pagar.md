@@ -253,6 +253,17 @@ Na janela do título aberto:
 - **Cancelar o título** (antes de programar; pede o motivo). Cancelar o de um serviço de terceiro **devolve o pedido** a quem pediu. O título de **verba de viagem** não se cancela aqui: a mudança é na viagem.
 - **Reabrir:** só o que uma **pessoa** cancelou (o de serviço de terceiro não se reabre: o pedido voltou a quem pediu). O que o sistema cancelou porque a nota mudou volta sozinho se a nota voltar a valer.
 
+## Centro de custo das notas, por fornecedor
+
+**Quando usar:** uma vez para cada fornecedor, para as notas dele somarem no centro certo.
+
+1. Clique em **Centros por fornecedor** (ou abra uma conta de nota: a marca do fornecedor dela aparece na janela).
+2. Se as compras desse fornecedor **passam pelo Compras**, marque a caixa: elas já entram nos centros pelos pedidos.
+3. Se **não passam**, escolha o centro de custo.
+4. **Gravar**.
+
+**O que acontece:** as contas de nota do fornecedor nos meses abertos passam a somar no centro, e as que chegarem depois também. Mês fechado fica como estava. Nota já ligada a um pedido de compra nunca soma duas vezes.
+
 ## Conta sem nota
 
 **Quando usar:** aluguel, imposto, tarifa do banco, taxa, qualquer conta que não tem nota de entrada.

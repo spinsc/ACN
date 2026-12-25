@@ -237,7 +237,7 @@ t('o Telecom não confere nem baixa estoque ao fechar o kit', () => {
 });
 t('a fila do Telecom mostra o botão e o aviso da rota até o Comercial', () => {
   const f = fonte('AlmoxarifadoTab.tsx');
-  for (const trecho of ['SEPARAR E LIBERAR', 'CONFIRMAR E LIBERAR AO COMERCIAL', 'data-teste="telecom-segue-ao-comercial"']) assert.ok(f.includes(trecho), `AlmoxarifadoTab.tsx perdeu ${trecho}`);
+  for (const trecho of ['Separar e liberar', 'Confirmar e liberar ao Comercial', 'data-teste="telecom-segue-ao-comercial"']) assert.ok(f.includes(trecho), `AlmoxarifadoTab.tsx perdeu ${trecho}`);
 });
 t('as telas que contam ou rotulam a OP da fila leem o veículo e o relógio do PCP (sem eles a OP do Almoxarifado seria contada ou chamada de Telecom)', () => {
   assert.ok(/const COLUNAS = '[^']*veiculo_id[^']*data_chegada_pcp[^']*'/.test(fonte('TelecomTab.tsx')), 'a leitura da tela do Telecom não lê veiculo_id e data_chegada_pcp');

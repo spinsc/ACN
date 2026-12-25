@@ -55,7 +55,7 @@ async function computador() {
   const { page, gravacoes, browser } = t;
   try {
     await page.goto(BASE + '#/almoxarifado/estoque', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
-    await page.waitForSelector('.acn-est-pe-tab', { timeout: 30000 }); await espera(1500);
+    await page.waitForSelector('[data-teste=tabela-estoque]', { timeout: 30000 }); await espera(1500);
 
     console.log('1) A lista');
     confere('o painel tem o botão "Lista de contagem"', await clicar(page, '.acn-main', 'Lista de contagem'));
@@ -106,38 +106,38 @@ async function computador() {
 
     console.log('3) Contar (recontagem cega)');
     const abrirContar = async () => {
-      await page.evaluate(() => [...document.querySelectorAll('.acn-est-pe-tab tbody tr.acn-est-tr')].find(x => x.innerText.includes('ZZ ITEM 1')).querySelector('.acn-est-pe-contar').click());
-      await page.waitForSelector('.acn-est-pe-modal', { timeout: 8000 }); await espera(200);
+      await page.evaluate(() => [...document.querySelectorAll('[data-teste=tabela-estoque] tbody tr[data-item]')].find(x => x.innerText.includes('ZZ ITEM 1')).querySelector('[data-acao=contar]').click());
+      await page.waitForSelector('[role=dialog][aria-label=Contagem]', { timeout: 8000 }); await espera(200);
     };
-    const campo = '.acn-est-pe-modal input[type=number]';
-    const textoModal = () => page.evaluate(() => document.querySelector('.acn-est-pe-modal')?.innerText || '');
+    const campo = '[role=dialog][aria-label=Contagem] input[type=number]';
+    const textoModal = () => page.evaluate(() => document.querySelector('[role=dialog][aria-label=Contagem]')?.innerText || '');
     const temDialogo = () => page.evaluate(() => !!document.querySelector('.acn-dialogo'));
     await abrirContar();
     confere('a janela abre vazia e sem o saldo do sistema', (await page.$eval(campo, e => e.value)) === '' && !/4321|4\.321|Sistema diz/.test(await textoModal()), await textoModal());
 
     gravacoes.length = 0; await limparAlertas(page);
-    await escrever(page, campo, '9'); await clicar(page, '.acn-est-pe-modal', 'Gravar contagem');
+    await escrever(page, campo, '9'); await clicar(page, '[role=dialog][aria-label=Contagem]', 'Gravar contagem');
     await page.waitForSelector('.acn-dialogo', { timeout: 8000 });
     const pergunta = await page.evaluate(() => document.querySelector('.acn-dialogo').innerText);
     confere('diferente: mostra o saldo de AGORA (7, não o da lista), o contado e a diferença', /tinha 7 UN/.test(pergunta) && /contou 9/.test(pergunta) && /\+2/.test(pergunta) && !/4321|4\.321/.test(pergunta), pergunta);
     await clicar(page, '.acn-dialogo', 'Cancelar'); await espera(600);
-    confere('cancelar não grava e deixa a janela aberta para recontar', contagens(gravacoes).length === 0 && !!(await page.$('.acn-est-pe-modal')), contagens(gravacoes));
+    confere('cancelar não grava e deixa a janela aberta para recontar', contagens(gravacoes).length === 0 && !!(await page.$('[role=dialog][aria-label=Contagem]')), contagens(gravacoes));
 
-    await clicar(page, '.acn-est-pe-modal', 'Gravar contagem'); await page.waitForSelector('.acn-dialogo', { timeout: 8000 });
+    await clicar(page, '[role=dialog][aria-label=Contagem]', 'Gravar contagem'); await page.waitForSelector('.acn-dialogo', { timeout: 8000 });
     await page.evaluate(() => document.querySelector('.acn-dialogo-btn.primario').click()); await espera(1500);
     let c = contagens(gravacoes);
     confere('confirmar grava uma contagem de 9', c.length === 1 && c[0].p_tipo === 'contagem' && c[0].p_quantidade === 9, c);
-    confere('e fecha a janela', !(await page.$('.acn-est-pe-modal')));
+    confere('e fecha a janela', !(await page.$('[role=dialog][aria-label=Contagem]')));
 
     saldoAgora = 9; gravacoes.length = 0;
-    await abrirContar(); await escrever(page, campo, '9'); await clicar(page, '.acn-est-pe-modal', 'Gravar contagem'); await espera(1500);
+    await abrirContar(); await escrever(page, campo, '9'); await clicar(page, '[role=dialog][aria-label=Contagem]', 'Gravar contagem'); await espera(1500);
     c = contagens(gravacoes);
     confere('bateu com o sistema: grava direto, sem perguntar', !(await temDialogo()) && c.length === 1 && c[0].p_quantidade === 9, c);
 
     saldoFalha = true; gravacoes.length = 0; await limparAlertas(page);
-    await abrirContar(); await escrever(page, campo, '3'); await clicar(page, '.acn-est-pe-modal', 'Gravar contagem'); await espera(3500);
+    await abrirContar(); await escrever(page, campo, '3'); await clicar(page, '[role=dialog][aria-label=Contagem]', 'Gravar contagem'); await espera(3500);
     const avisos = (await lerAlertas(page)).join(' | ');
-    confere('sem conseguir conferir o saldo, não grava e avisa', contagens(gravacoes).length === 0 && /não foi gravada/.test(avisos) && !!(await page.$('.acn-est-pe-modal')), avisos);
+    confere('sem conseguir conferir o saldo, não grava e avisa', contagens(gravacoes).length === 0 && /não foi gravada/.test(avisos) && !!(await page.$('[role=dialog][aria-label=Contagem]')), avisos);
     saldoFalha = false;
     await page.screenshot({ path: path.join(FOTOS, 'contagem-2-contar.png') });
     confere('sem erro de página', t.falhasDePagina.length === 0, t.falhasDePagina);
@@ -150,7 +150,7 @@ async function celular() {
   const { page, browser } = t;
   try {
     await page.goto(BASE + '#/almoxarifado/estoque', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
-    await page.waitForSelector('.acn-est-pe-tab', { timeout: 30000 }); await espera(1500);
+    await page.waitForSelector('[data-teste=tabela-estoque]', { timeout: 30000 }); await espera(1500);
     await clicar(page, '.acn-main', 'Lista de contagem'); await page.waitForSelector('.acn-contagem-jan', { timeout: 8000 }); await espera(500);
     const m = await page.evaluate(() => {
       const j = document.querySelector('.acn-contagem-jan'), r = j.getBoundingClientRect(), c = j.querySelector('.acn-modal-corpo');

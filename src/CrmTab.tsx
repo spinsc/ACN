@@ -115,9 +115,12 @@ import { lerVendasEsperando, type LeituraDasVendas } from './VendasEsperandoDado
 import { lerPedidosDeCancelamento, retirarPedidos, type LeituraDosPedidos } from './CancelamentoVendaDados';
 import { CancelamentosEsperando, useCancelamentoDoCard } from './CancelamentoVendaTela';
 import { fraseDasVendas, ehMinhaVenda, type OpDaVenda } from './VendasEsperando';
-import { PADROES_DA_OP_TELECOM } from './VendasTelecom';
+import { PADROES_DA_OP_TELECOM, resumoDasPerdas, motivoDoEncerramento } from './VendasTelecom';
 import { FOCOS_DO_QUADRO, passaNoFocoDoQuadro } from './FocoDoQuadro';
 import PassarCarteiraTela from './PassarCarteiraTela';
+import CamposDoMotivo from './CamposDoMotivo';
+import IndicadoresDoComercialTela from './IndicadoresDoComercialTela';
+import { erroDaSaida, arrumarMotivo, categoriaDoMotivo, MOTIVO_POR_ENGANO } from './MotivosDePerda';
 import { motivoQueNaoDesmembra, numerosDasUnidades, valoresDasUnidades, ajusteDaUnidade, type ValoresDaOp } from './DesmembrarOp';
 import { gravarCardNoEstagio, marcarCardMexido } from './GravarDoComercial';
 import { copiarOp } from './CopiarOpOs';
@@ -502,8 +505,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [filtResp, setFiltResp]             = useState('');
   const [filtTemp, setFiltTemp]             = useState<''|'frio'|'morno'|'quente'>('');
   const [filtTipoNegocio, setFiltTipoNegocio] = useState('');
-  const [filtFoco, setFiltFoco]             = useState('');   // Onda 7.1: retorno atrasado, sem próximo contato ou parado
+  const [filtFoco, setFiltFoco]             = useFiltroNoEndereco({ tela: 'crm', aba: 'kanban', chave: 'foco', padrao: '', validar: v => v === '' || FOCOS_DO_QUADRO.some(f => f.id === v) });   // Onda 7.1
   const [passandoCarteira, setPassandoCarteira] = useState(false);   // Onda 7.3: passar cards e OPs de uma pessoa para outra
+  const [periodoRel, setPeriodoRel]   = useFiltroNoEndereco({ tela: 'crm', aba: 'relatorio', chave: 'periodo', padrao: '90', validar: v => ['90', '365', '0'].includes(v) });   // Onda 7.2 e 7.4: período do Relatório em dias; '0' = tudo
   const [filtMarkup, setFiltMarkup] = useState('');   // faixa de markup (07/10/2026)
   // Filtro de mês dos cartões de pipeline (Em Negociação/Perdidas/Ganhas/
   // Aguardando Faturamento) — formato 'YYYY-MM', vazio = todos os meses.
@@ -1084,7 +1088,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       estagio_id:        limpar(formOp.estagio_id),
       responsavel_id:    limpar(formOp.responsavel_id),
       responsavel_nome:  limpar(formOp.responsavel_nome),
-      motivo_perda:      limpar(formOp.motivo_perda),
+      motivo_perda:      limpar(arrumarMotivo(formOp.motivo_perda)),
       nome_contato:      limpar(formOp.nome_contato),
       contato:           limpar(formOp.contato),
       contato_email:     limpar(formOp.contato_email),
@@ -2001,6 +2005,11 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       const contato = conferirContatoDoCard(formOp);
       if (!contato.ok) { alert(mensagemContatoDoCard(contato)); return; }
     }
+    // Onda 7.2: num card já perdido, quem MUDA o motivo escolhe na lista (sem mudança salva como está, para o card antigo continuar salvando)
+    if (isPerdido(estDestino) && isPerdido(getEst(modalAbrir.estagio_id)) && arrumarMotivo(formOp.motivo_perda) !== arrumarMotivo(modalAbrir.motivo_perda)) {
+      const falta = erroDaSaida(arrumarMotivo(formOp.motivo_perda));
+      if (falta) { alert(falta); return; }
+    }
     if (isGanho(getEst(formOp.estagio_id)) && !formOp.empresa_vencedora) {
       alert('Selecione a empresa vencedora.');
       return;
@@ -2061,7 +2070,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       estagio_id:        limpar(formOp.estagio_id),
       responsavel_id:    limpar(formOp.responsavel_id),
       responsavel_nome:  limpar(formOp.responsavel_nome),
-      motivo_perda:      limpar(formOp.motivo_perda),
+      motivo_perda:      limpar(arrumarMotivo(formOp.motivo_perda)),
       nome_contato:      limpar(formOp.nome_contato),
       contato:           limpar(formOp.contato),
       contato_email:     limpar(formOp.contato_email),
@@ -2460,11 +2469,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // MOTIVO PERDA
   // ─────────────────────────────────────────────────────────────────────────
   const confirmarPerda = umaVez('confirmar-perda', async () => {
-    if (!modalMotivo || !saidaDoCard.podeSair(motivoTexto)) return;
+    if (!modalMotivo) return;
+    const falta = erroDaSaida(motivoTexto);
+    if (falta) { mostrarAviso(falta, 'atencao'); return; }
+    if (!saidaDoCard.podeSair(motivoTexto)) return;
     if (!await saidaDoCard.pedir(modalMotivo.op, motivoTexto)) return;
     const { erro } = await gravarCardNoEstagio(modalMotivo.op, {
       estagio_id: modalMotivo.estagioDestId,
-      motivo_perda: motivoTexto,
+      motivo_perda: arrumarMotivo(motivoTexto),
       atualizado_em: new Date().toISOString(),
     });
     // 7.62: o erro era ignorado — a janela fechava como se o card tivesse ido para Perdido
@@ -2481,11 +2493,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   });
 
   const confirmarDesistencia = umaVez('confirmar-desistencia', async () => {
-    if (!modalDesist || !saidaDoCard.podeSair(desistTexto)) return;
+    if (!modalDesist) return;
+    const falta = erroDaSaida(desistTexto);
+    if (falta) { mostrarAviso(falta, 'atencao'); return; }
+    if (!saidaDoCard.podeSair(desistTexto)) return;
     if (!await saidaDoCard.pedir(modalDesist.op, desistTexto)) return;
     const { erro } = await gravarCardNoEstagio(modalDesist.op, {
       estagio_id:          modalDesist.estagioDestId,
-      motivo_desistencia:  desistTexto,
+      motivo_desistencia:  arrumarMotivo(desistTexto),
       atualizado_em:       new Date().toISOString(),
     });
     if (erro) { mostrarAviso(`Não foi possível registrar a desistência\n${erro}`, 'erro'); return; }
@@ -2897,8 +2912,12 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // excluído daqui por engano, contando como se ainda estivesse em
     // negociação.
     const opsAtivas      = opsFiltradas.filter(o => !isPerdido(getEst(o.estagio_id)) && !isGanho(getEst(o.estagio_id)) && !isFaturado(getEst(o.estagio_id)) && !isDesistencia(getEst(o.estagio_id)) && noMes(o));
-    const opsPerdidas    = opsFiltradas.filter(o => isPerdido(getEst(o.estagio_id)) && noMes(o));
-    const opsDesistencias = opsFiltradas.filter(o => isDesistencia(getEst(o.estagio_id)) && noMes(o));
+    // o "lançado por engano ou repetido" não é venda perdida (Onda 7.2, D43): fica fora destes números e é dito ao lado
+    const porEngano = (o: CardCrm) => categoriaDoMotivo(motivoDoEncerramento(o, getEst(o.estagio_id)?.tipo)) === MOTIVO_POR_ENGANO;
+    const encerradasDoMes = opsFiltradas.filter(o => (isPerdido(getEst(o.estagio_id)) || isDesistencia(getEst(o.estagio_id))) && noMes(o));
+    const opsPerdidas    = encerradasDoMes.filter(o => isPerdido(getEst(o.estagio_id)) && !porEngano(o));
+    const opsDesistencias = encerradasDoMes.filter(o => isDesistencia(getEst(o.estagio_id)) && !porEngano(o));
+    const nPorEngano     = encerradasDoMes.filter(porEngano).length;
     // Ganhas = todo negócio já vencido, faturado ou não. Aguardando
     // Faturamento = só quem está em "Vencido" e ainda não passou pra
     // "Faturado" (é o que "Ganhas" sozinho representava antes desta mudança).
@@ -2913,7 +2932,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // barra de ferramentas (filtResp) — opsFiltradas já vem filtrado por ele.
     const recorteLabel = filtResp || 'Total (todos os vendedores)';
 
-    const totalMes = opsFiltradas.filter(noMes).length;
+    const totalMes = opsFiltradas.filter(noMes).length - nPorEngano;
     const dist = [
       { rot: 'Negociação', n: opsAtivas.length, fam: 'info' },
       { rot: 'Ganhas', n: opsGanhas.length, fam: 'ok' },
@@ -2959,7 +2978,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           <div>
             <span className="rot">Perdidas</span>
             <span className="val acn-num acn-txt-erro">{podeVer ? fmtMoeda(totalPerdido) : opsPerdidas.length}</span>
-            <span className="sub"><span className="acn-num">{opsPerdidas.length}</span> perdidas · {opsDesistencias.length} desistência{opsDesistencias.length !== 1 ? 's' : ''}</span>
+            <span className="sub"><span className="acn-num">{opsPerdidas.length}</span> perdidas · {opsDesistencias.length} desistência{opsDesistencias.length !== 1 ? 's' : ''}{nPorEngano > 0 && <> · {nPorEngano} por engano fora</>}</span>
           </div>
           <div>
             <span className="rot">Distribuição · <span className="acn-num">{totalMes}</span> registros</span>
@@ -2974,10 +2993,46 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     );
   };
 
+  // Onda 7.2: os cards perdidos e desistidos agrupados pelo motivo da lista (os filtros de responsável, tipo e temperatura valem; "lançado por engano" fica fora)
+  const renderPerdas = () => {
+    const r = resumoDasPerdas(opsFiltradas, c => getEst(c.estagio_id)?.tipo, hoje, Number(periodoRel));
+    return (
+      <div className="sec-card acn-crm-rel-bloco" data-teste="crm-perdas">
+        <div className="acn-kcab acn-crm-rel-cab">
+          <i data-acn-familia="erro" />
+          <span>Por que perdemos</span>
+          <em>{r.total}</em>
+          {podeVer && r.valor > 0 && <span className="acn-crm-rel-tot"><span className="acn-num acn-crm-rel-valor">{fmtMoeda(r.valor)}</span></span>}
+        </div>
+        <div className="acn-crm-perdas-corpo">
+          {!r.porMotivo.length ? <div className="acn-ajuda">Nenhuma perda ou desistência neste período.</div> : (
+            <div className="acn-rolagem">
+              <table className="acn-crm-perdas">
+                <thead><tr><th>Motivo</th><th>Perdidas</th><th>Desistências</th>{podeVer && <th>Valor</th>}</tr></thead>
+                <tbody>
+                  {r.porMotivo.map(m => (
+                    <tr key={m.motivo}><td>{m.motivo}</td><td className="acn-num">{m.perdidas}</td><td className="acn-num">{m.desistencias}</td>{podeVer && <td className="acn-num">{fmtMoeda(m.valor)}</td>}</tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {r.porEngano > 0 && <div className="acn-ajuda">{r.porEngano} card(s) "{MOTIVO_POR_ENGANO}" fora desta conta.</div>}
+          <div className="acn-ajuda">O período conta pelo dia em que o card foi mexido pela última vez.</div>
+        </div>
+      </div>
+    );
+  };
+
   const renderRelatorio = () => {
     return (
       <div className="acn-crm-rel">
         {renderResumoCards()}
+        {/* Onda 7.4: um período só para os indicadores e as perdas */}
+        <Chips ativo={periodoRel} onChange={setPeriodoRel} rotulo="Período do relatório" className="acn-crm-periodo"
+          itens={[{ id: '90', rotulo: 'Últimos 90 dias' }, { id: '365', rotulo: 'Últimos 12 meses' }, { id: '0', rotulo: 'Tudo' }]} />
+        <IndicadoresDoComercialTela cards={opsFiltradas} etapas={estagiosFunil} periodo={Number(periodoRel)} responsavel={filtResp} />
+        {renderPerdas()}
 
         {/* ── Por estágio ── */}
         {estagiosFunil.map(est => {
@@ -4523,10 +4578,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
             </div>
             <div className="acn-modal-corpo acn-form-cheio">
               <div>
-                Informe o motivo para <strong>"{modalMotivo.op.titulo}"</strong>:
+                Por que perdemos <strong>"{modalMotivo.op.titulo}"</strong>?
               </div>
-              <textarea className="acn-input acn-crm-motivo-txt" value={motivoTexto} onChange={e => setMotivoTexto(e.target.value)}
-                placeholder="Ex: Preço acima do mercado, prazo incompatível, concorrência..." />
+              <CamposDoMotivo id="crm-motivo-perda" valor={motivoTexto} onChange={setMotivoTexto} autoFocus />
               {saidaDoCard.aviso}
             </div>
             <div className="acn-modal-rodape">
@@ -4548,9 +4602,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               <div>
                 Motivo da desistência em <strong>"{modalDesist.op.titulo}"</strong>:
               </div>
-              <textarea className="acn-input acn-crm-motivo-txt" value={desistTexto} onChange={e => setDesistTexto(e.target.value)}
-                placeholder="Ex: Edital desfavorável, fora do escopo, capacidade técnica insuficiente, decisão estratégica..."
-                autoFocus />
+              <CamposDoMotivo id="crm-motivo-desist" valor={desistTexto} onChange={setDesistTexto} autoFocus />
               {saidaDoCard.aviso}
             </div>
             <div className="acn-modal-rodape">
@@ -5045,9 +5097,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
                 {isPerdido(getEst(formOp.estagio_id)) && (
                   <div className="acn-crm-ab-campo" style={campoDestaque('motivo_perda')}>
-                    <div className="acn-label">Motivo da Perda</div>
-                    <textarea className="acn-input" value={formOp.motivo_perda||''} onChange={e => setFormOp((f) => ({...f, motivo_perda: e.target.value}))}
-                      rows={2} placeholder="Descreva o motivo..." />
+                    <CamposDoMotivo id="crm-motivo-edicao" valor={formOp.motivo_perda||''} onChange={v => setFormOp((f) => ({...f, motivo_perda: v}))} obrigatorio={false} />
                   </div>
                 )}
 

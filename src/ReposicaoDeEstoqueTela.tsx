@@ -1,10 +1,10 @@
 // A janela "Solicitar reposição de estoque" (plano do Almoxarifado, 6.7, nona parte, 23/12/2026): item + quantidade + motivo + vínculo opcional. Antes era uma função no fim de
 // AlmoxarifadoTab.tsx; o desenho e o que a pessoa vê são os mesmos. A busca e a gravação moram em ReposicaoDeEstoqueDados.ts.
 import { useRef, useState } from 'react';
-import { mdiClose, mdiPackageVariantClosed, mdiSendOutline } from '@mdi/js';
+import { mdiClose, mdiSendOutline } from '@mdi/js';
 import { buscarItensParaReposicao, solicitarReposicao, type ItemDaReposicao } from './ReposicaoDeEstoqueDados';
 import { Botao } from './Interface';
-import Icone from './Icone';
+import { JanelaVn } from './VisualNovoJanela';
 import { VinculoPicker } from './VinculoPicker';
 import type { VinculoValue } from './VinculoPicker';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -48,13 +48,15 @@ export function JanelaDeReposicao({ currentUser, onClose, onSaved }: { currentUs
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-alm-jan" role="dialog" aria-label="Solicitar reposição de estoque">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiPackageVariantClosed} size={16} /> Solicitar Reposição de Estoque</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div className="form-group">
+    <JanelaVn nome="Solicitar reposição de estoque" tamanho="pequena" titulo="Solicitar Reposição de Estoque" onFechar={salvando ? undefined : onClose}
+      rodape={<>
+          <Botao variante="primario" icone={mdiSendOutline} onClick={salvar} disabled={salvando}>
+            {salvando ? 'Enviando...' : 'Solicitar'}
+          </Botao>
+          <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
+        <div className="acn-pcp-campos">
+          <div>
             <label className="acn-label" htmlFor="alm-rep-item">Item *</label>
             {item ? (
               <div className="acn-quadro tom-ok acn-alm-item-escolhido">
@@ -84,30 +86,23 @@ export function JanelaDeReposicao({ currentUser, onClose, onSaved }: { currentUs
             )}
           </div>
 
-          <div className="form-group">
+          <div>
             <label className="acn-label" htmlFor="alm-rep-qtd">Quantidade *</label>
             <input id="alm-rep-qtd" className="acn-input" type="number" min="0"
               value={quantidade} onChange={e=>setQuantidade(e.target.value)} />
           </div>
 
-          <div className="form-group">
+          <div>
             <label className="acn-label" htmlFor="alm-rep-motivo">Motivo</label>
             <textarea id="alm-rep-motivo" className="acn-input" rows={2}
               placeholder="ex: estoque mínimo atingido" value={motivo} onChange={e=>setMotivo(e.target.value)} />
           </div>
 
-          <div className="form-group">
+          <div>
             <label className="acn-label">Vincular a um processo (opcional)</label>
             <VinculoPicker value={vinculo} onSelect={setVinculo} onClear={() => setVinculo(null)} />
           </div>
         </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" icone={mdiSendOutline} onClick={salvar} disabled={salvando}>
-            {salvando ? 'Enviando...' : 'Solicitar'}
-          </Botao>
-          <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
