@@ -2754,6 +2754,9 @@ html body .modal-box.acn-modal-cadastro.acn-crm-jan.acn-crm-op { width: min(540p
 .acn-crm-excluidas { margin-top: 16px; padding-top: 8px; border-top: 1px solid var(--acn-bad); }
 html body .acn-main table.acn-tabela tr.acn-crm-opl-excluida > td { background: var(--acn-bad-soft) !important; }
 .acn-crm-opl-filtros { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 10px; }
+/* Onda 5 do Comercial (25/12/2026): a fila de cima de OPs em aberto */
+.acn-crm-opl-fila { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 14px; margin-bottom: 8px; }
+.acn-crm-opl-fila .acn-chips { flex-wrap: wrap; }
 html body select.acn-input.acn-crm-opl-sel { width: auto; height: 32px; font-size: 12px; font-weight: 700; }
 html body select.acn-input.acn-crm-opl-sel.ativo { background: var(--acn-brand); border-color: var(--acn-brand); color: #fff; }
 .acn-crm-opl-conta { margin-left: auto; }

@@ -79,6 +79,7 @@ import { criarTrava, rodarUmaVez, comMarcaDaBaixa, baixaFalhou, avisoDaBaixa, ba
 import { diaBR, hojeISO, Faixa, Botao, Chips, Selo, Abas, MenuAcoes, type Familia, type ItemMenu } from './Interface';
 import FretesSemPedido from './FreteSemPedidoTela';   // 16/12/2026: OP esperando frete sem pedido aberto
 import type { PedidoQueFaltava } from './FreteSemPedido';
+import { avisarComercialQueEspera } from './EsperaDoComercialAviso';
 import { FILTROS_DA_FILA, ORDENS_DA_FILA, ehFiltroDaFila, ehOrdemDaFila, ordenarFila, passaNoFiltro, situacaoDoPrazo, textoNaFila, seriaisRepetidos, estaRepetido, MOTIVOS_DE_ESPERA, textoDoMotivo, erroDoMotivo, camposDoMotivo, eventoDoMotivo, resumoDaFila, type SinaisDaOp } from './AlmoxFila';   // Onda 1, 14/12/2026
 import { aoEnterNoCampo } from './LeitorDeSerial';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
@@ -1309,16 +1310,25 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const obs = motivoObs.trim();
     if (codigo !== null) { const erro = erroDoMotivo(codigo, obs); if (erro) { alert(erro); return; } }
     const texto = textoDoMotivo(codigo, obs);
+    // Comercial, Onda 5 (5.4): a espera pelo Comercial avisa o vendedor (só a OP que passou a esperar agora)
+    const passaramAEsperar: Opl[] = [];
+    const avisarQueEspera = async () => {
+      if (!passaramAEsperar.length) return;
+      (await avisarComercialQueEspera({ ops: passaramAEsperar.splice(0), detalhe: obs, setor, usuario: currentUser })).forEach(f => mostrarAviso(f, 'atencao'));
+    };
     for (const o of ops) {
       const novo = camposDoMotivo(codigo, obs);
       const falha = await gravarMotivoNaOp(o, novo);
-      if (falha?.motivo === 'erro') { alert(falha.frase); return; }
-      if (falha) { mostrarAviso(falha.frase, 'erro'); setModalMotivo(null); fetchAll(true); return; }
+      if (falha?.motivo === 'erro') { alert(falha.frase); await avisarQueEspera(); return; }
+      if (falha) { mostrarAviso(falha.frase, 'erro'); setModalMotivo(null); await avisarQueEspera(); fetchAll(true); return; }
+      if (codigo === 'comercial' && o.almox_motivo_espera !== 'comercial') passaramAEsperar.push(o);
+      setModalMotivo(m => (m ? { ...m, ops: m.ops.map(x => (x.id === o.id ? { ...x, ...novo } : x)) } : m));   // tentar de novo na mesma janela não avisa duas vezes
       logChange({ module: modulo, entityType: 'oples', entityId: o.id, changeType: 'UPDATE',
         oldRow: { almox_motivo_espera: o.almox_motivo_espera, almox_motivo_obs: o.almox_motivo_obs }, newRow: novo, user: currentUser });
       const { error: erroLog } = await registrarMovimentoDaOp({ op: o, setor, evento: eventoDoMotivo(codigo, texto), usuario: currentUser });
       if (erroLog) mostrarAviso(`O motivo da OP ${o.opl} foi gravado, mas o histórico não: ${explicarErroDoBanco(erroLog)}`, 'atencao');
     }
+    await avisarQueEspera();
     setModalMotivo(null);
     fetchAll(true);
   });

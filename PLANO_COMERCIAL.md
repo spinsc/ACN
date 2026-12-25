@@ -213,6 +213,13 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 - **5.4** Motivo da espera do PCP e do Almoxarifado na coluna "Onde está", e Menção quando for "aguardando o Comercial". [P]
 - **5.5** Releitura silenciosa em toda ação (a lista só mostra "Carregando" na primeira vez). [P]
 
+**Onda 5, como ficou (25/12/2026; só tela e Menções, nada no banco):**
+- **A fila** (chips com contagem, D29 a D32): Tudo, Devolvidas, Passou da prometida, Almoxarifado esperando, Liberar ao Fiscal, Confirmar entrega, Pausadas e Sem OP; ao lado, "Minhas vendas" ou "De todos". Cada número é o número de linhas. A ordem de partida é "urgência" (a mesma dos chips; no empate, a parada há mais tempo). Filtros no endereço (`#/crm/opls?fila=liberar&de=todas`). OP pausada só conta em Pausadas (e na prometida, se venceu).
+- **Lote:** a linha diz quantas unidades pedem cada coisa e o menor prazo; **"Reenviar as N devolvidas"** com uma confirmação e um aviso só ao PCP (as devolvidas pelo Fiscal seguem pela janela "Liberar Fiscal").
+- **Busca** por chassi e placa; na aba das OPs só o filtro de responsável (tirado das OPs) fica: tipo, markup e temperatura somem.
+- **Motivo da espera do Almoxarifado** aparece na linha; quando ele marca "Aguardando Comercial ou cliente", o vendedor recebe uma Menção (Almoxarifado e Telecom).
+- **A lista não pisca mais**: "Carregando" só na primeira leitura.
+
 ### Onda 6 — Janelas
 - **6.1** "Editar a OP" mostra no alto **por que voltou e o que falta**, com "Salvar e reenviar"; a janela aberta pela Menção ganha as ações do Comercial. [M]
 - **6.2** Nova OP: linha "Falta: …" com tudo de uma vez (o molde da embalagem, `FaltasDaEmbalagem`); ✕ e Cancelar perguntam quando há algo digitado. [M]
@@ -279,6 +286,10 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 | D26 | Muda a data prometida **o responsável ou vendedor da OP, os gerentes e o Admin**, sempre com motivo (25/12) | 4.1 |
 | D27 | Na retomada de uma OP pausada, **o sistema pergunta** se os dias parados somam à data prometida (25/12) | 4.1 |
 | D28 | O aviso de entrega ao Comercial sai **só quando a prometida está em risco**; OP sem data prometida continua como hoje (25/12) | 4.3 |
+| D29 | Na fila, **confirmar entrega** só pede ação do Comercial quando a nota tem **mais de 7 dias** (25/12) | 5.1 |
+| D30 | **"Passou da prometida" é só a data prometida**; a previsão da fábrica vencida não conta (25/12) | 5.1 |
+| D31 | A lista **abre nas vendas da própria pessoa** (responsável ou vendedor); gerentes e Admin, e quem não tem nenhuma, abrem em todas (25/12) | 5.1 |
+| D32 | Venda ganha sem OP entra como **chip "Sem OP"**, que lista os cards com "Lançar OP" (25/12) | 5.1 |
 
 **Ressalva:** os detalhes abaixo não foram perguntados e são propostas minhas a confirmar: "kit fechado" é o mesmo ponto da troca de fluxo (Almoxarifado fecha o kit; na venda de envio, a embalagem); o que o cancelamento desliga; a data prometida poder ser data ou "dias após o carro chegar"; o selo "Sem OP".
 

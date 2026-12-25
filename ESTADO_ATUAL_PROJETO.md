@@ -108,6 +108,8 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 **Estoque comparado:** no uso real, confirmar as duas suposições (fabricação em aberto ou pronta conta como "vai chegar"; sem mínimo só é vermelho se não cobrir as reservas). **Achado à parte:** as telas de estoque antigas leem sem blocos e cortam em 1.000 linhas (vale a partir da contagem de janeiro); ainda NÃO corrigido (`lerItensControlados`, `varrerMinimos` e `lerReservadoPorItem`, em `Estoque.tsx`): decidir com o Matheus antes da contagem.
 
+**Comercial, Onda 5 ("OPs em aberto" vira fila), construída e testada em 25/12, commitada; falta o OK do Matheus para publicar** (só tela e Menções, nada no banco; decisões D29 a D32 no `PLANO_COMERCIAL.md`). A próxima é a Onda 6 (janelas).
+
 **Comercial, Onda 4 (data prometida ao cliente): SQL aplicado e tela publicada em 25/12** (ensaio 22 de 22; custo igual antes e depois). Falta o uso real e o Matheus confirmar os quatro pontos do "Onda 4, como ficou" no `PLANO_COMERCIAL.md`. Decisões D25 a D28 na seção 7. Ondas 5 a 8 só com pedido.
 
 **Antes de tudo, visual:** esperar o retorno do Matheus olhando o site. Se apontar uma tela, mexer nela (estilos em `src/design.css`; cores por setor em `src/DashboardTab.tsx`, `COR_DA_TELA`) e atualizar o manual do setor no mesmo commit.

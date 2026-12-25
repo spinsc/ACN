@@ -380,6 +380,10 @@
     "mudancas": [
       {
         "data": "2026-12-25",
+        "texto": "Quando o motivo da espera é o Comercial ou o cliente, o vendedor da OP é avisado na caixa de Menções. Sem foto nova."
+      },
+      {
+        "data": "2026-12-25",
         "texto": "Data prometida ao cliente: a janela da OP mostra o que foi combinado, separado da previsão da fábrica; ao retomar uma OP pausada, o sistema pergunta se os dias parados somam à data prometida. Sem foto nova."
       },
       {
