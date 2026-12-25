@@ -8,8 +8,8 @@
 /* no Telecom a aba ocupa o espaço da tela dele */
 .acn-almx.acn-almx-dentro { flex: 1 1 auto; height: auto; min-height: 0; }
 .acn-almx.acn-almx-dentro.acn-vn-rola { overflow: auto; }
-.acn-almx-dentro .acn-alm-conferir:has(> *) { padding: 12px 18px 0; }
-.acn-almx-dentro.acn-vn-rola .acn-alm-conferir:has(> *) { padding: 0; }
+.acn-almx-dentro .acn-alm-conferir:has(> *) { flex: 0 0 auto; max-height: min(34vh, 260px); overflow-y: auto; padding: 12px 18px 0; }
+.acn-almx-dentro.acn-vn-rola .acn-alm-conferir:has(> *) { max-height: none; overflow: visible; padding: 0; }
 
 /* os números do dia: uma faixa fina embaixo dos filtros */
 .acn-vn .acn-alm-topo { background: var(--acn-vn-folha); }
@@ -48,12 +48,18 @@
 .acn-vn .acn-alm-fabricada { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px 18px; }
 .acn-est-pf-lista { margin: 6px 0 0; padding-left: 18px; }
 
+html body .acn-vn .acn-alm-pend-titulo :is(.acn-ats-link, .acn-link-b, .acn-btlink):not(#acn), html body .acn-almx.acn-vn td .acn-ats-link:not(#acn) { display: inline-flex; align-items: center; min-height: 32px; }
+@media (pointer: coarse) { html body .acn-vn .acn-alm-pend-titulo :is(.acn-ats-link, .acn-link-b, .acn-btlink):not(#acn), html body .acn-almx.acn-vn td .acn-ats-link:not(#acn) { min-height: 40px; } }
+
 /* janelas pequenas */
 .acn-vn .acn-alm-sanada-tit { display: inline-flex; align-items: center; gap: 8px; color: var(--acn-vn-ruim); }
 .acn-vn .acn-alm-lote-tabela { max-height: 220px; }
 .acn-vn .acn-sobra-qtd { width: 110px; }
 
 @media (max-width: 639.98px) {
+  /* no celular o pedido de serviço de terceiro fica só com o desenho, ao lado da busca (o nome continua para o leitor de tela) */
+  .acn-alm-so-largo { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .acn-alm-topo .acn-vn-barra .acn-vn-busca { flex: 1 1 220px; }
   .acn-vn .acn-alm-hoje { flex-wrap: nowrap; gap: 20px; overflow-x: auto; padding: 0 14px 8px; }
   .acn-vn .acn-alm-hoje .acn-kpi { flex: 0 0 auto; }
   .acn-vn .acn-alm-fabricada { grid-template-columns: minmax(0, 1fr); }

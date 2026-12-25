@@ -42,7 +42,7 @@ export function agruparAFila(filtradas: readonly Opl[], fila: readonly Opl[]): I
 
 /** O que a tela já calculou de cada OP. */
 export type SituacaoNaFila = {
-  pausada: boolean; esperaOGrupo: boolean; soComplemento: boolean; embalar: boolean; envio: boolean;
+  pausada: boolean; esperaOGrupo: boolean; /** kit fechado e parte de uma saída conjunta: falta o aviso ao grupo */ naSaidaConjunta: boolean; soComplemento: boolean; embalar: boolean; envio: boolean;
   statusAlmox: string | null | undefined; motivo: string; esperandoMaterial: boolean; semBom: boolean;
   /** itens da lista já marcados e o total (0 = ninguém começou) */
   separados: number; itens: number;
@@ -54,6 +54,7 @@ export function resumoNaFila(s: SituacaoNaFila): string {
   if (s.esperaOGrupo) return 'embalada, espera o grupo';
   if (s.soComplemento) return 'falta enviar o complemento';
   if (s.embalar) return 'a embalar';
+  if (s.statusAlmox === 'Kit OK') return s.naSaidaConjunta ? 'falta concluir na saída conjunta' : 'kit pronto';
   if (s.statusAlmox === 'Falta de Material') return 'falta material';
   if (s.statusAlmox === 'Liberado com Pendencia') return 'com pendência';
   if (s.motivo) return `espera: ${s.motivo.charAt(0).toLowerCase()}${s.motivo.slice(1)}`;

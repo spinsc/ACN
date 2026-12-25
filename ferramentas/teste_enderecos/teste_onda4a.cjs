@@ -228,7 +228,7 @@ async function cenaC() {
     confere('a barra que levou à busca NÃO entra no texto', (await foco()).valor === 'abc', await foco());
     await page.keyboard.press('/'); await espera(200);
     confere('digitando na busca, a barra é texto como qualquer outro', (await foco()).valor === 'abc/', await foco());
-    await page.click('.acn-ats-busca-x'); await espera(300);
+    await page.click('[aria-label="Limpar a busca"]'); await espera(300);
     await page.evaluate(() => document.activeElement && document.activeElement.blur());
     // com Ctrl não faz nada
     await page.keyboard.down('Control'); await page.keyboard.press('/'); await page.keyboard.up('Control'); await espera(200);

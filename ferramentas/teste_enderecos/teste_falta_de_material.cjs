@@ -92,20 +92,20 @@ const fechar = (page) => page.evaluate(() => { const b = [...document.querySelec
     await page.screenshot({ path: path.join(FOTOS, 'falta_janela_desktop.png') });
     await limparAvisos(page);
     const g0 = t.gravacoes.length;
-    await clicarBotao(page, 'CONFIRMAR FALTA'); await espera(500);
+    await clicarBotao(page, 'Confirmar falta'); await espera(500);
     confere('sem marcar item não grava', /Marque o que está faltando/.test((await avisos(page))) && t.gravacoes.length === g0, await avisos(page));
     await marcar(page, 'CABO 70MM'); await espera(200);
     await digitarQtd(page, 'CABO 70MM', '');
     await limparAvisos(page);
-    await clicarBotao(page, 'CONFIRMAR FALTA'); await espera(500);
+    await clicarBotao(page, 'Confirmar falta'); await espera(500);
     confere('quantidade vazia não grava', /quantidade que falta de CABO 70MM/.test((await avisos(page))) && t.gravacoes.length === g0, await avisos(page));
     await digitarQtd(page, 'CABO 70MM', '3.5');
     await limparAvisos(page);
-    await clicarBotao(page, 'CONFIRMAR FALTA'); await espera(500);
+    await clicarBotao(page, 'Confirmar falta'); await espera(500);
     confere('sem motivo não grava', /motivo da falta/.test((await avisos(page))) && t.gravacoes.length === g0, await avisos(page));
     await marcar(page, 'PARAFUSO M10'); await espera(200);
     await page.type('#alm-falta', '  o fornecedor atrasou, chega na quinta  ');
-    await clicarBotao(page, 'CONFIRMAR FALTA'); await espera(3000);
+    await clicarBotao(page, 'Confirmar falta'); await espera(3000);
     const p = patches(t).map(corpo);
     confere('grava na OP: etapa "Falta de Material" e o texto com as quantidades digitadas', p.length === 1 && p[0].status_almox === 'Falta de Material' && p[0].obs_almox === '3,5 m CABO 70MM (cód 123); 6,5 un PARAFUSO M10 (cód 789) — o fornecedor atrasou, chega na quinta', p);
     const men = tudoDe(t, /\/rest\/v1\/mencoes/);
@@ -122,11 +122,11 @@ const fechar = (page) => page.evaluate(() => { const b = [...document.querySelec
     j = await janela(page);
     confere('a janela é a da pendência', j && /Liberar com Pendencia/.test(j.texto) && j.linhas.length === 2 && /Quantidade que fica pendente/i.test(j.texto), j && j.texto.slice(0, 200));
     await limparAvisos(page);
-    await clicarBotao(page, 'LIBERAR COM PENDENCIA'); await espera(500);
+    await clicarBotao(page, 'Liberar com pendência'); await espera(500);
     confere('sem marcar item não libera', /Marque os itens que ficam pendentes/.test((await avisos(page))) && t.gravacoes.length === 0, await avisos(page));
     await page.evaluate(() => document.querySelector('.acn-alm-falta input[aria-label="Marcar todos os itens"]').click()); await espera(200);
     await page.type('#alm-pend', 'só falta o que está marcado');
-    await clicarBotao(page, 'LIBERAR COM PENDENCIA'); await espera(3000);
+    await clicarBotao(page, 'Liberar com pendência'); await espera(3000);
     const pp = patches(t).map(corpo);
     confere('grava "Liberado com Pendencia" com os dois itens na quantidade que falta', pp.length === 1 && pp[0].status_almox === 'Liberado com Pendencia' && pp[0].obs_almox === '5 m CABO 70MM (cód 123); 6,5 un PARAFUSO M10 (cód 789) — só falta o que está marcado', pp);
     confere('o aviso diz "liberada com pendência"', tudoDe(t, /\/rest\/v1\/mencoes/).length === 3 && tudoDe(t, /\/rest\/v1\/mencoes/).every(m => /liberada com pendência \(Almoxarifado\)/.test(m.texto_trecho)));
@@ -137,10 +137,10 @@ const fechar = (page) => page.evaluate(() => { const b = [...document.querySelec
     j = await janela(page);
     confere('sem lista de material: só o texto, com o recado', j && j.semLista && j.linhas.length === 0 && /não tem lista de material/.test(j.texto), j && j.texto.slice(0, 200));
     await limparAvisos(page);
-    await clicarBotao(page, 'CONFIRMAR FALTA'); await espera(500);
+    await clicarBotao(page, 'Confirmar falta'); await espera(500);
     confere('sem texto não grava', /motivo da falta/.test((await avisos(page))) && t.gravacoes.length === 0, await avisos(page));
     await page.type('#alm-falta', 'faltou o cabo de 70mm — 5 m');
-    await clicarBotao(page, 'CONFIRMAR FALTA'); await espera(3000);
+    await clicarBotao(page, 'Confirmar falta'); await espera(3000);
     confere('com o texto, grava e avisa', patches(t).length === 1 && corpo(patches(t)[0]).obs_almox === 'faltou o cabo de 70mm — 5 m' && tudoDe(t, /\/rest\/v1\/mencoes/).length === 3);
 
     // ── D. o aviso que não sai fica em vermelho ──
@@ -148,7 +148,7 @@ const fechar = (page) => page.evaluate(() => { const b = [...document.querySelec
     await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page); await espera(5000);
     await menuDaLinha(page, 'A9812.2612', 'Falta material'); await espera(600);
     await page.type('#alm-falta', 'sem aviso'); await limparAvisos(page);
-    await clicarBotao(page, 'CONFIRMAR FALTA'); await espera(3000);
+    await clicarBotao(page, 'Confirmar falta'); await espera(3000);
     const corpoTela = await page.evaluate(() => document.body.innerText);
     confere('a OP foi gravada e o aviso que não saiu aparece em vermelho, sem dizer que deu tudo certo', patches(t).length === 1 && /NÃO saiu/.test(corpoTela) && /falha simulada/.test(corpoTela) && tudoDe(t, /\/rest\/v1\/mencoes/).length === 0, corpoTela.slice(0, 300));
     estado.semUsuarios = false;

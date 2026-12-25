@@ -92,7 +92,7 @@ import { JanelaVn } from './VisualNovoJanela';
 import { BlocoVn } from './VisualNovoBloco';
 import { AvisosDaLinha } from './ProducaoPecas';
 import { SeloDoPrazoVn } from './PcpDetalhe';
-import { DetalheDaOp, DetalheDoLote, MolduraDoAlmoxarifado, PainelHoje } from './AlmoxDetalhe';
+import { DetalheDaOp, DetalheDoLote, MolduraDoAlmoxarifado, PainelHoje, Separacao } from './AlmoxDetalhe';
 import { VISOES_DO_ALMOX, agruparAFila, ehVisaoDoAlmox, idDoItem, lembrarVisao, linhasDaSeparacao, resumoDoLoteNaFila, resumoNaFila, unidadesDoItem, unidadesDoLote, visaoLembrada, type ItemDaFila } from './AlmoxLista';
 import { conferenciaPorItem } from './ItensAgrupados';
 import './visual-novo-almox.css';
@@ -1539,10 +1539,12 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   };
 
   // ── a linha da lista e o detalhe ──
+  /** A lista de material é deste setor? Na venda composta e na OP mista ela é do Almoxarifado: o Telecom não a separa. */
+  const separaALista = (o: Opl) => cap.cuidaDoMaterial || (!ehVendaComposta(o) && setorConfereMaterial(o, cap.cuidaDoMaterial));
   const resumoDaOp = (o: Opl) => {
     const s = sinaisDa(o);
-    const linhas = linhasDaSeparacao(conferenciaPorItem(o));
-    return resumoNaFila({ pausada: s.pausada, esperaOGrupo: !!o.saida_conjunta_pronta_em, soComplemento: soComplemento(o), embalar: o.status_geral === STATUS_EMBALAGEM, envio: s.envio, statusAlmox: o.status_almox,
+    const linhas = separaALista(o) ? linhasDaSeparacao(conferenciaPorItem(o)) : [];
+    return resumoNaFila({ pausada: s.pausada, esperaOGrupo: !!o.saida_conjunta_pronta_em, naSaidaConjunta: !!o.saida_conjunta_id, soComplemento: soComplemento(o), embalar: o.status_geral === STATUS_EMBALAGEM, envio: s.envio, statusAlmox: o.status_almox,
       motivo: textoDoMotivo(o.almox_motivo_espera, o.almox_motivo_obs), esperandoMaterial: s.esperandoMaterial, semBom: s.semBom, separados: linhas.filter(l => l.situacao !== 'a_separar').length, itens: linhas.length });
   };
   /** O que está em vermelho ou âmbar na Tabela e não cabe na linha: só o nome do aviso, com o texto inteiro no detalhe. */
@@ -1553,6 +1555,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       ops.some(o => faltandoNaLinha(o).length > 0) && { texto: 'falta chegar', tom: 'ruim' },
       ops.some(o => sinaisEstoque.has(String(o.id))) && { texto: 'estoque não cobre', tom: 'ruim' },
       ops.some(o => pendenteDe(o).length > 0) && { texto: 'falta enviar', tom: 'ruim' },
+      ops.some(o => (remessasPorOp.get(String(o.id)) || []).length > 0) && { texto: 'envio parcial', tom: 'atencao' },
       ops.some(o => (aguardandoPorOp.get(String(o.opl)) || []).length > 0) && { texto: 'compra a caminho' },
       ops.some(ehOpDeGarantia) && { texto: 'garantia', tom: 'ruim' },
       ops.some(o => o.saida_conjunta_id) && { texto: 'saída conjunta' },
@@ -1570,6 +1573,12 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
   };
   /** Durante a releitura que vem depois de uma ação, os botões do detalhe ficam desligados: a lista na tela ainda é a de antes dela. */
   const aoReler = (botoes: React.ReactNode) => (botoes ? <fieldset className="acn-pcp-trava" disabled={loading}>{botoes}</fieldset> : null);
+  /** Do lote para a unidade e de volta. Se a busca ou o filtro esconde o lote, eles saem: o detalhe só mostra o que está na lista. */
+  const verNaLista = (id: string, base: string) => {
+    if (!itensDaFila.some(x => x.tipo === 'lote' && x.base === base)) { setBusca(''); setFiltroFila('todas'); }
+    if (id.startsWith('op:')) setLotesExpandidos(s => ({ ...s, [base]: true }));
+    setEscolhido(id);
+  };
   const detalheDoItem = (i: ItemDaFila) => {
     // o filtro pode esconder o item escolhido: vale a linha de AGORA da fila, e a OP que já saiu dela fica sem botão
     if (i.tipo === 'lote') {
@@ -1578,7 +1587,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
       return <DetalheDoLote base={i.base} irmaos={irmaos} hoje={hoje} prazo={prazoDoLote(irmaos)} naFilaHa={naFilaDoLote(irmaos)} currentUser={currentUser} saiu={!agora.length} recado={<RecadoNaJanela ops={irmaos} />}
         selos={<><Selo familia="marca" ponto={false}>Lote — {irmaos.length} unidades</Selo><SeloFluxosDoLote unidades={irmaos} /></>} situacao={situacaoDoLote(irmaos)}
         acoes={agora.length > 0 && aoReler(acoesDoLote(i.base, irmaos, true))} menu={agora.length > 0 && aoReler(menuDoLote(i.base, irmaos, true))}
-        resumoDe={resumoDaOp} onUnidade={o => { setLotesExpandidos(s => ({ ...s, [i.base]: true })); setEscolhido('op:' + o.id); }} />;
+        resumoDe={resumoDaOp} onUnidade={o => verNaLista('op:' + o.id, i.base)} />;
     }
     const agora = opls.find(x => String(x.id) === String(i.o.id));
     const o = agora || i.o;
@@ -1586,9 +1595,9 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     const porque = porqueDaOp(o);
     return <DetalheDaOp o={o} hoje={hoje} naFilaHa={textoNaFila(o, hoje)} recado={<RecadoNaJanela ops={[o]} />} bom={seloDaBom(o)} situacao={situacaoDaOp(o, true)}
       porque={porque && <FaixaVn tom="ruim" titulo={porque.texto}>{porque.linhas.map(l => <div key={l}>{l}</div>)}</FaixaVn>}
-      semBom={vaiDiretoAoTelecom(o) ? 'Rádio sem veículo: não passa pelo PCP e não tem lista de material.' : 'O PCP ainda não mandou a lista de material desta OP.'}
+      separacao={separaALista(o) && <Separacao o={o} vazio={vaiDiretoAoTelecom(o) ? 'Rádio sem veículo: não passa pelo PCP e não tem lista de material.' : o.status_bom === 'BOM Liberado' ? 'Esta OP não tem itens na lista de material.' : 'O PCP ainda não mandou a lista de material desta OP.'} />}
       acoes={agora && aoReler(<>{acoesDaOp(o, true)}{aVista(o, 'Falta material')}{aVista(o, 'Imprimir lista')}</>)} menu={agora && aoReler(menuDaOp(o, true))} onAbrir={() => setModalVer(o)}
-      aoVoltarAoLote={unidadesDoLote(opls, base).length > 1 ? () => setEscolhido('lote:' + base) : undefined} />;
+      aoVoltarAoLote={unidadesDoLote(opls, base).length > 1 ? () => verNaLista('lote:' + base, base) : undefined} />;
   };
 
   const emLista = aba === 'fila' && visao === 'lista';
@@ -1646,11 +1655,11 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
     );
   };
   const tabelaDaFila = (
-    <div className="acn-rolagem acn-alm-tabela">
+    <div className="acn-rolagem acn-alm-tabela" role="region" aria-label={cap.tituloDaFila}>
       {loading ? <div className="acn-empty">Carregando...</div> : opls.length === 0 ? (
         <div className="acn-empty">Nenhuma OP aguardando {cap.aFila}.</div>
       ) : (
-        <table className="acn-tabela" aria-label={cap.tituloDaFila}>
+        <table className="acn-tabela">
           <thead><tr>
             {cap.imprimeDaFila && <th className="acn-alm-col-marcar">{marcadorDe(filtradas, 'Marcar todas as OPs desta lista')}</th>}
             <th title="Prazo de entrega">Prazo</th><th>Na fila há</th><th>OP e cliente</th><th>Veículo</th><th>Qtd</th><th>Tipo Projeto</th><th>BOM</th><th>Ações</th>
@@ -1794,7 +1803,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
           <BarraVn direita={<VisaoVn ativo={visao} onChange={setVisao} itens={VISOES_DO_ALMOX.map(v => ({ id: v.id, rotulo: v.rotulo, contagem: v.id === 'fechados' ? aguardandoOutro.length || undefined : undefined }))} />}>
             {visao !== 'fechados' && <BuscaVn valor={busca} onChange={setBusca} data-busca-fila="" dica="Buscar por OP, chassi, cliente ou projeto" />}
             {/* qualquer pessoa pede (decidido em 22/11/2026): película, pintura, lavagem… feitos por quem é de fora; o quadro está em Serviços de terceiros */}
-            {cap.pedeServicoDeTerceiro && <Botao icone={mdiAccountWrenchOutline} onClick={() => setPedindoTerceiro(true)}>Solicitar serviço de terceiro</Botao>}
+            {cap.pedeServicoDeTerceiro && <Botao icone={mdiAccountWrenchOutline} title="Solicitar serviço de terceiro" onClick={() => setPedindoTerceiro(true)}><span className="acn-alm-so-largo">Solicitar serviço de terceiro</span></Botao>}
             {visao !== 'fechados' && (
               <div className="acn-filtros acn-alm-filtros">
                 <Chips rotulo="Mostrar" ativo={filtroFila} onChange={setFiltroFila}
@@ -1805,7 +1814,7 @@ export default function AlmoxarifadoTab({ currentUser, setor = SETOR_ALMOXARIFAD
           </BarraVn>
           {cap.temPainelDoDia && visao !== 'fechados' && !loading && opls.length > 0 && <PainelHoje r={resumoDaFila(opls, hoje)} kit={kitEmHoras} />}
         </div>
-        {opsNovas.length > 0 && visao !== 'fechados' && (
+        {opsNovas.length > 0 && (
           <div className="acn-pcp-novas">
             <Faixa tom="info" acao={<Botao pequeno variante="primario" onClick={mostrarOpsNovas}>Atualizar a lista</Botao>}>
               {opsNovas.length === 1 ? `Chegou 1 OP nova na fila (${opsNovas[0].opl}).` : `Chegaram ${opsNovas.length} OPs novas na fila.`}

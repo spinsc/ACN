@@ -8,6 +8,8 @@
 
 **Quem faz:** o Telecom.
 
+**Lista ou Tabela:** a tela abre em **Lista**: clique numa OP e, ao lado, aparecem a situação, o recado do PCP, o que já foi separado e os botões do próximo passo. O botão **Tabela** mostra a fila inteira em colunas, com os mesmos botões e o mesmo menu **⋯**. O sistema lembra, neste navegador, qual das duas você usa. Em **Já fechei** ficam as OPs em que a sua parte já está pronta e espera o Almoxarifado, e os kits que você pode reabrir.
+
 **Como a fila se organiza:** por **prazo de entrega**, a vencida primeiro; o botão **Mais antigas na fila** mostra quem espera há mais tempo. Cada linha diz o **prazo** (vermelho quando venceu ou vence hoje, âmbar quando faltam até 3 dias), **há quantos dias** a OP está na fila e o cliente; situação, observação e responsável aparecem só quando preenchidos. Os botões **Todas**, **Posso fechar agora**, **Esperando material**, **Com falta**, **Envio** e **Adaptação** filtram a lista. A OP **pausada** vai para o fim.
 
 **Recado do PCP:** quando o PCP escreve uma observação ao configurar a lista de material, a linha da OP mostra o selo vermelho **Recado do PCP** com o texto, e a janela do kit, a de embalar e a do lote o repetem no alto. Leia antes de separar. Na OP de garantia o selo é **Recado do SAC**. No lote em que só algumas unidades têm recado, a linha diz quantas: clique em **Ver unidades** para ler cada um.
@@ -16,7 +18,7 @@
 
 **Passo a passo (OP de rádio com veículo ou em adaptação):**
 
-1. Na aba **Separação e envio**, ache a OP e clique em **KITING 100%**.
+1. Na aba **Separação e envio**, ache a OP e clique em **Kiting 100%**.
 2. Na janela, confira cada item da lista e preencha o **número de série** de pelo menos um item (ou em **Outros números de série**).
 3. Confirme.
 
@@ -34,7 +36,7 @@
 
 **O que acontece:** o kit fecha e a OP segue para o PCP liberar a produção. **O Telecom não tem estoque por enquanto:** nada é conferido nem dá baixa na prateleira.
 
-**Errei o kit, e agora?** Fechou o kit e viu um erro (item trocado, série errada)? Enquanto o PCP e a instalação ainda não pegaram a OP, ela volta para a sua fila **sem pedir nada ao PCP**: no fim da aba **Separação e envio**, clique em **Reabrir um kit que já fechei**, ache a OP e use **Reabrir meu kit**. O sistema pede o **motivo** (obrigatório), a OP volta para a fila com a separação **como estava** (itens, quantidades e séries) e o **PCP é avisado** na caixa de Menções. A lista mostra os kits fechados nos últimos 7 dias; **Mostrar todos** traz os mais antigos. Não reabre a OP que já está em instalação, a pausada pelo Comercial, a que está numa saída conjunta e a OP mista (dividida entre os setores): para essas, use **Devolver** ao PCP. Na janela de devolver, se a categoria fala de item (quantidade, item faltando ou a mais, chicote, peça não instala), o sistema pergunta, sem obrigar, **Quais itens?**: marque os da lista que estavam errados (o que faltava, procure no cadastro). Ajuda o PCP a corrigir a estrutura do veículo.
+**Errei o kit, e agora?** Fechou o kit e viu um erro (item trocado, série errada)? Enquanto o PCP e a instalação ainda não pegaram a OP, ela volta para a sua fila **sem pedir nada ao PCP**: na aba **Separação e envio**, clique em **Já fechei** (na Tabela, **Reabrir um kit que já fechei**, no fim da página), ache a OP e use **Reabrir meu kit**. O sistema pede o **motivo** (obrigatório), a OP volta para a fila com a separação **como estava** (itens, quantidades e séries) e o **PCP é avisado** na caixa de Menções. A lista mostra os kits fechados nos últimos 7 dias; **Mostrar todos** traz os mais antigos. Não reabre a OP que já está em instalação, a pausada pelo Comercial, a que está numa saída conjunta e a OP mista (dividida entre os setores): para essas, use **Devolver** ao PCP. Na janela de devolver, se a categoria fala de item (quantidade, item faltando ou a mais, chicote, peça não instala), o sistema pergunta, sem obrigar, **Quais itens?**: marque os da lista que estavam errados (o que faltava, procure no cadastro). Ajuda o PCP a corrigir a estrutura do veículo.
 
 **Quando falta material:** no menu **⋯** da linha, use **Falta material** ou **Liberar com pendência**, como no Almoxarifado. A janela mostra a **lista de itens** da OP que ainda faltam separar: **marque o que falta** (ou o que fica pendente), ajuste a **quantidade** de cada um e escreva o **motivo**, que é obrigatório. Ao confirmar, o **PCP e o Compras são avisados** na caixa de Menções, com os itens e as quantidades (no Compras, o responsável cadastrado ou, sem ele, as pessoas do perfil Compras); se o aviso não sair, a tela diz em vermelho. A OP sem lista de material (rádio sem veículo) segue só com o texto. O mesmo vale para **Falta material em lote** e **Liberar com pendência em lote**, que avisam uma vez só para o lote. **Devolver** (no mesmo menu) manda a OP de volta ao PCP e pede a **categoria** (quantidade errada, item faltando, chicote, regra do veículo, venda, e outras) e o motivo; o PCP é avisado e vê o motivo na triagem. A OP de rádio que **nasceu direto no Telecom** (sem veículo, sem passar pelo PCP) é devolvida ao **Comercial**, e quando ele a reenvia ela **volta ao Telecom**, sem passar pelo PCP. **Ver detalhes** abre a OP.
 
@@ -48,7 +50,7 @@
 
 **Passo a passo (OP de envio de material):**
 
-1. Clique em **EMBALAR E ENVIAR**. A janela tem **quatro passos**, numa faixa que fica presa no alto enquanto você rola: **1 Separar**, **2 Embalar**, **3 Fotos** e **4 Destino e frete**. Cada passo mostra **ok** quando está completo ou **quantas coisas faltam**; clique num passo para ir até ele.
+1. Clique em **Embalar e enviar**. A janela tem **quatro passos**, numa faixa que fica presa no alto enquanto você rola: **1 Separar**, **2 Embalar**, **3 Fotos** e **4 Destino e frete**. Cada passo mostra **ok** quando está completo ou **quantas coisas faltam**; clique num passo para ir até ele.
 2. **Separar:** confira a lista de separação (quando há) e informe o **número de série** de pelo menos um item da lista, ou em **Outros números de série**; nos itens com **serial obrigatório**, um por unidade (ou **sem número** com o motivo).
 3. **Embalar:** informe volumes, peso e medidas de cada volume e, se quiser, as observações.
 4. **Fotos** (opcional, até 10): clique em **Anexar fotos**; elas ficam guardadas na OP.

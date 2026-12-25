@@ -22,7 +22,7 @@ const SELO_DO_ITEM: Record<LinhaSeparada['situacao'], React.ReactNode> = {
 };
 
 /** O que já foi salvo da separação, só para ler: marcar item continua na janela do kit. */
-function Separacao({ o, vazio }: { o: Opl; vazio: string }) {
+export function Separacao({ o, vazio }: { o: Opl; vazio: string }) {
   const linhas = linhasDaSeparacao(conferenciaPorItem(o));
   return (
     <ParteVn titulo={linhas.length ? `Separação · ${quantosSeparados(linhas)} de ${linhas.length} ${linhas.length === 1 ? 'item' : 'itens'}` : 'Lista de material'}>
@@ -46,11 +46,11 @@ function Separacao({ o, vazio }: { o: Opl; vazio: string }) {
 }
 
 /** Uma OP da fila. `acoes` e `menu` nulos = a OP já saiu da fila (o detalhe mostra o que se via, sem botão velho). */
-export function DetalheDaOp({ o, hoje, naFilaHa, recado, situacao, bom, porque, acoes, menu, marcar, semBom, onAbrir, aoVoltarAoLote }: {
+export function DetalheDaOp({ o, hoje, naFilaHa, recado, situacao, bom, porque, acoes, menu, marcar, separacao, onAbrir, aoVoltarAoLote }: {
   o: Opl; hoje: string; naFilaHa: string;
   recado: React.ReactNode; situacao: React.ReactNode; bom: React.ReactNode; porque: React.ReactNode; acoes: React.ReactNode; menu: React.ReactNode; marcar?: React.ReactNode;
-  /** o que dizer quando não há lista de material */
-  semBom: string;
+  /** o quadro da separação; nulo quando a lista de material é do outro setor */
+  separacao: React.ReactNode;
   onAbrir: () => void; aoVoltarAoLote?: () => void;
 }) {
   const prazo = seloDoPrazo(o.data_prevista_entrega, hoje);
@@ -72,7 +72,7 @@ export function DetalheDaOp({ o, hoje, naFilaHa, recado, situacao, bom, porque, 
       </div>
       {porque}
       <AcoesVn fim={<><Botao icone={mdiOpenInNew} onClick={onAbrir}>Abrir a OP inteira</Botao>{menu}</>}>{acoes}</AcoesVn>
-      <Separacao o={o} vazio={semBom} />
+      {separacao}
       <Material titulo="Itens vendidos" itens={o.itens_vendidos} teste="detalhe-vendidos" vazio="Nenhum item vendido lançado nesta OP." />
     </div>
   );

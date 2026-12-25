@@ -17,7 +17,7 @@ const OPS = [
   OP(4, { status_geral: 'Aguardando Embalagem', status_almox: 'Kit OK', fluxo_entrega: 'envio_adaptacao_terceiro', data_prevista_entrega: dia(6) }),
   OP(5, { status_almox: 'Falta de Material', obs_almox: '2 un Sirene de exemplo — o fornecedor atrasou', responsavel_almox: 'Pessoa Exemplo', almox_motivo_espera: 'material', almox_motivo_obs: 'chega na quinta', data_prevista_entrega: dia(2) }),
   OP(6, { pausa_comercial_em: dia(-2) + 'T12:00:00Z', pausa_comercial_motivo: 'cliente pediu', data_prevista_entrega: dia(-1) }),
-  OP(8, { status_almox: 'Liberado com Pendencia', obs_almox: 'Pendência sanada pelo PCP: peça entregue', data_prevista_entrega: dia(9) }),
+  OP(8, { status_almox: 'Liberado com Pendencia', obs_almox: 'PCP: pendência sanada: peça entregue', data_prevista_entrega: dia(9) }),
   OP(9, { status_bom: null, bom_itens: [], data_prevista_entrega: null }),
   ...[1, 2, 3].map(k => OP(70 + k, { opl: `A907.2612/0${k}`, opl_norm: `a907.2612/0${k}`, cliente_nome: 'Consórcio de Exemplo', data_prevista_entrega: dia(7 + k), status_almox: k === 2 ? 'Falta de Material' : null })),
 ];

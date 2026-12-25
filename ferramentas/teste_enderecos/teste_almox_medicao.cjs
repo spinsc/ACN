@@ -71,7 +71,7 @@ const historico = (t) => t.gravacoes.filter(g => /logs_movimentacao_opl/.test(g.
     confere('grava o motivo na OP e no histórico, sem mudar a etapa', g.length === 1 && g[0].almox_motivo_espera === 'outro' && g[0].almox_motivo_obs === 'ZZ esperando pintura' && !('status_geral' in g[0]) && h.length === 1 && /Motivo da espera do kit: ZZ esperando pintura/.test(h[0].evento) && h[0].status_anterior === h[0].status_novo, { g, h });
     confere('a janela fecha e a linha mostra a espera', await page.evaluate(() => !document.querySelector('[aria-label="Motivo da espera"]') && /Espera: ZZ esperando pintura/.test(document.body.innerText)));
 
-    confere('no lote, o motivo vale para as unidades', await menuDaLinha(page, 'LOTE', 'Motivo da espera do lote'));
+    confere('no lote, o motivo vale para as unidades', await menuDaLinha(page, 'Lote —', 'Motivo da espera do lote'));
     await espera(500); await page.select('#alm-motivo', 'material');
     await botaoDaJanela(page, 'Salvar motivo'); await espera(1800);
     confere('grava nas duas unidades', gravadas(t).length === 3 && gravadas(t).slice(1).every(x => x.almox_motivo_espera === 'material' && x.almox_motivo_obs === null), gravadas(t));

@@ -84,8 +84,9 @@ async function lote() {
     await clicar(p, ITEM, 'A907'); await foto(p, 'lote'); const naLista = { b: await principal(p, DET), m: await menuDe(p, DET) }; confere('o lote: seriais em lote e o menu dele', naLista.b === 'Importar seriais em lote (3)' && naLista.m.join('|') === 'Falta material em lote|Com pendência em lote|Motivo da espera do lote', naLista);
     await clicar(p, DET + '[data-teste=unidades-do-lote] button', 'A907.2612/02'); confere('a unidade abre ao lado, na lista também, com a volta', /A907\.2612\/02/.test(await texto(p, DET + 'h1')) && (await textos(p, ITEM)).filter(x => /A907\.2612\//.test(x)).length === 3 && (await textos(p, DET + 'button')).includes('Ver o lote'));
     await clicar(p, T + '[aria-label^="Ocultar as unidades"]', ''); confere('recolher leva ao lote', (await textos(p, ITEM)).filter(x => /A907\.2612\//.test(x)).length === 0 && !!(await p.$(DET + '[data-teste=detalhe-lote]')));
+    await p.type('input[data-busca-fila]', 'exemplo 5'); await espera(400); await clicar(p, DET + '[data-teste=unidades-do-lote] button', 'A907.2612/01', 700); confere('com a busca escondendo o lote, a unidade abre mesmo assim', /A907\.2612\/01/.test(await texto(p, DET + 'h1')) && (await textos(p, ITEM)).length > 9, await texto(p, DET.trim())); await clicar(p, DET + 'button', 'Ver o lote');
     await item(p, DET, 'Falta material em lote'); await foto(p, 'lote-falta'); await por(p, '#alm-lote-obs', 'falta de prova'); await clicar(p, J('Ação em lote') + 'button', 'Confirmar em lote', 2500); confere('falta em lote grava só em quem ainda não estava assim', ops().length === 2 && ops().every(g => g.corpo.status_almox === 'Falta de Material' && g.corpo.obs_almox === 'falta de prova'), ops());
-    await clicar(p, VISAO, 'Tabela', 700); const r = await marcarLinha(p, 'Lote — 3 unidades'); confere('Tabela e Lista iguais no lote', await principal(p, r) === naLista.b && JSON.stringify(await menuDe(p, r)) === JSON.stringify(naLista.m)); await clicar(p, r + 'button', 'Ver 3 unidades'); confere('a Tabela abre as unidades', (await textos(p, LINHA)).filter(x => /A907\.2612\//.test(x)).length === 3);
+    await clicar(p, VISAO, 'Tabela', 700); const r = await marcarLinha(p, 'Lote — 3 unidades'); confere('Tabela e Lista iguais no lote', await principal(p, r) === naLista.b && JSON.stringify(await menuDe(p, r)) === JSON.stringify(naLista.m)); await clicar(p, r + 'button', 'Ocultar unidades'); confere('a Tabela fecha as unidades', !(await textos(p, LINHA)).some(x => /A907\.2612\//.test(x))); await clicar(p, r + 'button', 'Ver 3 unidades'); confere('a Tabela abre as unidades', (await textos(p, LINHA)).filter(x => /A907\.2612\//.test(x)).length === 3);
     await clicar(p, r + 'button', 'Importar seriais em lote', 1500); await foto(p, 'lote-seriais'); confere('a janela dos seriais abre', !!(await p.$('[role=dialog]')), await textos(p, '[role=dialog]')); semErro(t);
   } finally { await t.browser.close(); }
 }
@@ -114,6 +115,11 @@ async function telecom() {
     await clicar(p, VISAO, 'Já fechei', 1500); confere('a parte já embalada espera o Almoxarifado', /Minha parte já embalada — aguardando o Almoxarifado \(1\)/.test(await texto(p, '[data-teste=aguardando-outro-setor]')) && /2 volume\(s\), 7 kg/.test(await texto(p, '[data-teste=aguardando-outro-setor]')), await texto(p, T.trim())); await foto(p, 'telecom-fechei');
     await clicar(p, VISAO, 'Tabela', 700); await foto(p, 'telecom-tabela'); confere('a Tabela tem os dois blocos embaixo', (await textos(p, LINHA)).length === 2 && !!(await p.$('[data-teste=aguardando-outro-setor]')) && /Reabrir um kit/.test(await texto(p, '[data-teste=kits-fechados]'))); semErro(t);
   } finally { await t.browser.close(); }
+}
+async function sanadas() {   // Telecom com várias pendências sanadas: o bloco não espreme a fila
+  const lista = [1, 2, 3, 4, 5].map(k => ({ ...dados.RADIO[0], id: dados.RADIO[0].id.replace(/..$/, '6' + k), opl: `A96${k}.2612`, status_geral: 'Em Producao', status_almox: 'Liberado com Pendencia', obs_almox: 'PCP: pendência sanada: peça entregue' }));
+  const t = await abrirEm('/telecom/separacao', { simular: dados.simularCom(undefined, u => (/obs_almox=like\./.test(u) ? { body: lista } : null)) }), { p } = t;
+  try { await foto(p, 'telecom-sanadas'); confere('sanadas no alto e a fila com altura para trabalhar', /fechar o kit \(5\)/.test(await texto(p, T + '.acn-alm-conferir')) && await p.$eval(T + '.acn-vn-ld', e => e.getBoundingClientRect().height > 280), await texto(p, T + '.acn-alm-conferir')); semErro(t); } finally { await t.browser.close(); }
 }
 async function falha() {
   const t = await abrirEm('/almoxarifado', { simular: dados.simularCom(undefined, u => (/\/oples\?/.test(u) && /status_geral=in\./.test(u) && /select=\*/.test(u) && !/status_almox=in/.test(u) ? { status: 500, body: { message: 'leitura de prova recusada' } } : null)) }), { p } = t;
@@ -144,7 +150,7 @@ const layout = Object.fromEntries(Object.entries(TAMANHOS).map(([nome, o]) => ['
 }]));
 
 (async () => {
-  const partes = { iguais, acoes, lote, conferir, fechei, telecom, falha, vazio, mudou, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
+  const partes = { iguais, acoes, lote, conferir, fechei, telecom, sanadas, falha, vazio, mudou, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
   const trabalhar = async () => { for (let x; (x = fila.shift());) try { await x[1](); } catch (e) { erros.push(`${x[0]} parou: ${String(e && e.stack || e).slice(0, 500)}`); } };
   await Promise.all(Array.from({ length: Number(process.env.JUNTOS) || 3 }, trabalhar));
   for (const e of erros) console.log('FALHA ' + e);

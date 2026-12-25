@@ -55,8 +55,8 @@ async function computador() {
     confere('a atrasada diz há quantos dias e mostra o cliente; a espera conta da entrada desta vez', /atrasada 17 dias/i.test(a.texto) && /ZZCLIENTE 1/.test(a.texto) && / 2 dias /.test(a.texto), a.texto);
     confere('vence hoje, observação e responsável aparecem porque estão preenchidos', /vence hoje/i.test(h.texto) && /ZZ observacao do kit/.test(h.texto) && /Responsável: ZZ PESSOA/.test(h.texto) && / 9 dias /.test(h.texto), h.texto);
     confere('sem data do PCP, a espera conta da entrada da OP', / 30 dias /.test(f.texto), f.texto);
-    confere('a linha tem uma ação e o menu', f.botoes.filter(b => !/A977|Copiar|Pausar/i.test(b)).join(',').startsWith('KITING 100%') && f.botoes.some(b => /Mais ações da OP/.test(b)) && !f.botoes.some(b => /FALTA|DEVOLVER|PENDENCIA/i.test(b)), f.botoes);
-    confere('o botão desligado diz o motivo na própria linha', /FALTA CHEGAR/.test(h.porque) && /ZZ CHICOTE PRINCIPAL/.test(h.porque) && h.botoes.some(b => /KITING 100% \(1 p\/ chegar\)/.test(b)), h);
+    confere('a linha tem uma ação e o menu', f.botoes.filter(b => !/A977|Copiar|Pausar/i.test(b)).join(',').startsWith('Kiting 100%') && f.botoes.some(b => /Mais ações da OP/.test(b)) && !f.botoes.some(b => /FALTA|DEVOLVER|PENDENCIA/i.test(b)), f.botoes);
+    confere('o botão desligado diz o motivo na própria linha', /FALTA CHEGAR/.test(h.porque) && /ZZ CHICOTE PRINCIPAL/.test(h.porque) && h.botoes.some(b => /Kiting 100% \(1 p\/ chegar\)/.test(b)), h);
     await page.screenshot({ path: path.join(FOTOS, 'fila_computador.png') });
     await page.evaluate(() => [...document.querySelectorAll('tbody tr')].find(x => x.innerText.includes('A9773')).querySelector('button[aria-label^="Mais ações"]').click()); await espera(300);
     const itensMenu = await page.evaluate(() => [...document.querySelectorAll('.acn-menu-item')].map(x => x.innerText.trim()));

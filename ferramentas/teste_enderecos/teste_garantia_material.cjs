@@ -152,7 +152,7 @@ async function selo() {
     await esperarSistema(page);
     await page.waitForFunction(() => document.body.innerText.includes('A1562.2610-G0002'), { timeout: 40000 });
     confere('o selo GARANTIA aparece ao lado do número na fila', !!(await page.$('[data-teste="selo-garantia"]')));
-    confere('a fila oferece EMBALAR E ENVIAR (sem PCP, sem kiting)', /EMBALAR E ENVIAR/.test(await page.evaluate(() => document.body.innerText)));
+    confere('a fila oferece EMBALAR E ENVIAR (sem PCP, sem kiting)', /Embalar e enviar/.test(await page.evaluate(() => document.body.innerText)));
     await page.evaluate(() => { const l = [...document.querySelectorAll('.acn-ats-link')].find(x => x.innerText.includes('A1562.2610-G0002')); l && l.click(); });
     await page.waitForSelector('[data-teste="faixa-op-de-garantia"]', { timeout: 20000 }).catch(() => null);
     const faixa = await texto(page, '[data-teste="faixa-op-de-garantia"]');

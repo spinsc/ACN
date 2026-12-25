@@ -124,7 +124,7 @@ async function faltaEPendencia() {
     await noMenuDaLinha(page, OP_FALTA.opl, 'Liberar com pendência');
     await page.waitForSelector('#alm-pend', { timeout: 15000 });
     await page.type('#alm-pend', 'Falta parafuso M10');
-    await clicarEm(page, '.modal-box', 'LIBERAR COM PENDENCIA'); await espera(2500);
+    await clicarEm(page, '.modal-box', 'Liberar com pendência'); await espera(2500);
     const av = await avisos(page);
     confere('OP mudada (0 linhas): avisa em vermelho que NADA foi gravado', av.some(a => a.tom === 'tom-erro' && /mudou de etapa/.test(a.texto) && /Nada foi gravado/.test(a.texto)), av);
     confere('a janela fica aberta e não grava histórico', !!(await page.$('#alm-pend')) && logs(gravacoes).length === 0, logs(gravacoes).length);
