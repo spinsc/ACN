@@ -137,7 +137,8 @@ async function formularios() {
     await campo(p, 'Nova data *', '2030-04-10'); await campo(p, 'Motivo', 'o cliente pediu'); await clicar(p, J + '.acn-dem-form button', 'Confirmar', 900);
     confere('reprogramar grava a data e o histórico', d.prazo.startsWith('2030-04-10') && /05\/03\/2030 → 10\/04\/2030 — Motivo: o cliente pediu/.test(JSON.stringify(d.informacoes)), d.informacoes.slice(-1));
     // editar
-    await clicar(p, RODAPE, 'Editar', 700); await foto(p, 'editar');
+    await p.evaluate(() => { const c = document.querySelector('.acn-vn-janela-corpo'); c.scrollTop = c.scrollHeight; }); await clicar(p, RODAPE, 'Editar', 700); await foto(p, 'editar');
+    confere('editar com a janela rolada mostra o começo do formulário', await p.evaluate(() => { const f = document.querySelector('.acn-dem-forms > *').getBoundingClientRect(), c = document.querySelector('.acn-vn-janela-corpo').getBoundingClientRect(); return f.top >= c.top - 1 && f.top < c.bottom - 40; }));
     confere('editar esconde os dados e mostra os campos', !await ver(p, LADO + '.acn-fdd') && (await textos(p, J + '.acn-dem-form .acn-label')).join().includes('Título,Descrição,Prioridade'), await textos(p, J + '.acn-dem-form .acn-label'));
     await campo(p, 'Título', ' '); await clicar(p, J + '.acn-dem-form > .acn-dem-bts button', 'Salvar'); confere('título vazio avisa', (await lerAlertas(p)).includes('Informe o título!'));
     await campo(p, 'Título', 'Suporte novo'); await clicar(p, J + '.acn-dem-form .acn-chips button', 'Baixa');
@@ -166,6 +167,7 @@ async function etapas() {
   try {
     await abrirDemanda(p, 'Protótipo do rack'); await foto(p, 'etapas');
     confere('etapas: resumo', /Serralheria · 1\/3 etapas concluídas/.test(await texto(p, J + '.acn-modal-cab')) && /33%/.test(await texto(p, J + '.acn-vn-parte > h3')) && /trabalhadas nas etapas/.test(await texto(p, J + '.acn-vn-parte > h3')), await texto(p, J + '.acn-vn-parte > h3'));
+    confere('etapas: sem prazo da demanda, a linha Prazo não aparece', !/Prazo/.test(await texto(p, LADO)), await texto(p, LADO));
     confere('etapas: a demanda com etapas não se inicia nem designa pelo topo', (await textos(p, RODAPE)).join() === 'Reprogramar,Editar,Cancelar demanda', await textos(p, RODAPE));
     const e = await textos(p, '.acn-dem-etapa');
     confere('etapa concluída: só leitura', /Etapa 1 de 3 Concluída/.test(e[0]) && /Desenho aprovado/.test(e[0]) && !(await textos(p, '.acn-dem-etapa:nth-of-type(1) .acn-dem-etapa-bts button')).length, e[0]);
@@ -282,6 +284,7 @@ async function permissoes() {
 }
 
 async function falhas() {
+  { const u = await sistema('serralheria'); try { await abrirDemanda(u.p, 'Suporte da sirene'); const c = await u.p.evaluate(() => { const e = document.createElement('div'); e.className = 'acn-ajuda acn-txt-erro'; document.querySelector('.acn-dem-jan .acn-vn-janela-meio').append(e); const x = getComputedStyle(e).color; e.remove(); return x; }); const [r, g, b] = c.match(/[\d.]+/g).map(Number); confere('mensagem de erro miúda continua vermelha', r > 2 * g && r > 2 * b, c); } finally { await u.browser.close(); } }
   let t = await sistema('serralheria', { falha: /\/demandas_avulsas\?select=\*&setor/ });
   try { confere('lista não lida: faixa vermelha, nunca "nenhuma demanda"', /Não foi possível ler as demandas/.test(await texto(t.p, '.acn-dem-lista')) && !/Nenhuma demanda/.test(await texto(t.p, '.acn-dem-lista')), await texto(t.p, '.acn-dem-lista')); await foto(t.p, 'lista-nao-lida'); } finally { await t.browser.close(); }
   t = await sistema('serralheria', { falha: /\/demanda_avulsa_anexos/, falhaGravar: /\/demandas_avulsas/ });

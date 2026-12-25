@@ -3,7 +3,9 @@
    Aparecem em muitas telas: valem SÓ dentro de `.acn-vn`. Na tela ainda não migrada elas seguem como estão (design.css).
    ══════════════════════════════════════════════════════════════════════════ */
 .acn-vn { --acn-info: var(--acn-vn-link); --acn-info-soft: var(--acn-vn-escolhido); --acn-surface: var(--acn-vn-folha); }
-.acn-vn .acn-ajuda { font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-ajuda { font-size: 13px; }
+.acn-vn .acn-txt-erro { color: var(--acn-vn-ruim); }
+.acn-vn .acn-ajuda:not(.acn-txt-erro, .atencao, [data-acn-familia]) { color: var(--acn-vn-apagado); }
 html body .acn-vn .acn-input.falta:not(#acn) { border-color: var(--acn-vn-ruim-borda) !important; }
 html body .acn-vn textarea.acn-input:not(#acn) { padding: 8px 10px; font-size: 14px; line-height: 1.45; resize: vertical; }
 html body .acn-vn .acn-input.acn-cols:not(#acn) { min-height: 38px; padding: 6px 10px; border-radius: 7px; font-size: 14px; }

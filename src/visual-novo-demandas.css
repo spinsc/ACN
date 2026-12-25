@@ -31,7 +31,7 @@ html body .acn-vn .acn-dem-lista .acn-empty:not(#acn) { color: var(--acn-vn-apag
 .acn-dem-card-topo { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 4px 12px; }
 .acn-dem-card-topo > b { flex: 1 1 220px; min-width: 0; font-size: 15px; font-weight: 700; color: var(--acn-vn-tinta); overflow-wrap: anywhere; }
 .acn-dem-selos { display: flex; flex-wrap: wrap; gap: 5px; }
-.acn-dem-card > p { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; margin: 3px 0 0; font-size: 14px; overflow-wrap: anywhere; }
+.acn-dem-card > p { margin: 3px 0 0; font-size: 14px; overflow-wrap: anywhere; }
 .acn-dem-card-pe { display: flex; flex-wrap: wrap; gap: 3px 16px; margin-top: 7px; font-size: 13px; color: var(--acn-vn-apagado); }
 .acn-dem-card-pe > span { display: inline-flex; align-items: center; gap: 5px; min-width: 0; overflow-wrap: anywhere; }
 .acn-dem-card-pe > span > svg { flex: 0 0 auto; }
@@ -52,7 +52,8 @@ html body .acn-vn.acn-dem-ov .acn-dem-jan .acn-vn-parte > h3:not(#acn) { margin:
 .acn-dem-jan small { font-size: 13px; color: var(--acn-vn-apagado); overflow-wrap: anywhere; }
 .acn-dem-jan .acn-vn-linha > :first-child { color: var(--acn-vn-apagado); }
 html body .acn-vn .acn-dem-jan > .acn-modal-rodape .acn-dem-cancelar:not(#acn) { margin-left: auto; }
-.acn-dem-forms { display: flex; flex-direction: column; gap: 12px; scroll-margin: 12px; }
+.acn-dem-forms { display: flex; flex-direction: column; gap: 12px; }
+.acn-dem-forms > * { scroll-margin: 12px; }
 .acn-dem-form { display: flex; flex-direction: column; gap: 14px; }
 html body .acn-vn .acn-dem-form > :is(h3, h4):not(#acn) { margin: 0 !important; }
 html body .acn-vn .acn-dem-form > h4:not(#acn) { font-size: 15px; font-weight: 700; color: var(--acn-vn-tinta); }
@@ -66,7 +67,7 @@ html body .acn-vn .acn-dem-campo > .acn-input:not(#acn), html body .acn-vn .acn-
 .acn-dem-qtd > strong { min-width: 28px; font-size: 20px; text-align: center; color: var(--acn-vn-tinta); }
 .acn-dem-nova .form-group { margin: 0; }
 .acn-dem-nota { display: flex; flex-direction: column; gap: 10px; }
-.acn-dem-anexar { cursor: pointer; }
+.acn-dem-anexar { position: relative; cursor: pointer; }
 /* escondido só da vista: o teclado chega ao campo */
 .acn-dem-anexar > input { position: absolute; width: 1px; height: 1px; opacity: 0; overflow: hidden; }
 .acn-dem-anexar:focus-within { box-shadow: var(--acn-focus); }

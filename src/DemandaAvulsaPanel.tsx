@@ -773,7 +773,13 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
   // quem abre um formulário pelo rodapé o vê, mesmo com a janela rolada
   const formularios = [mostrarReabrir && 'reabrir', mostrarCancelar && 'cancelar', mostrarDesignar && !temEtapas && 'designar', mostrarReprogramar && 'reprogramar', editando && 'editar'].filter(Boolean).join();
   const caixaDosFormularios = useRef<HTMLDivElement>(null);
-  useEffect(() => { if (formularios) caixaDosFormularios.current?.scrollIntoView({ block: 'nearest' }); }, [formularios]);
+  const formulariosAntes = useRef('');
+  useEffect(() => {
+    const antes = formulariosAntes.current.split(','), agora = formularios.split(',');
+    formulariosAntes.current = formularios;
+    const aberto = agora.findIndex(f => f && !antes.includes(f));   // fechar um com outro aberto não rola nada
+    if (aberto >= 0) caixaDosFormularios.current?.children[aberto]?.scrollIntoView({ block: 'start' });
+  }, [formularios]);
 
   const comprador = ehComprador(currentUser, d);
   const podeGerarPedido = camposSetor.valorItens && !d.pedido_compra_id && comprador && !ENCERRADA(d.status);
@@ -812,7 +818,7 @@ export function ModalDetalhe({ demanda: initial, currentUser, onClose, onRefresh
     <>
       {!editando && (
         <CartaoVn titulo="Dados">
-          <LinhaVn nome="Prazo" tom={alerta === 'vencida' ? 'ruim' : undefined}>{fmtDate(d.prazo)}</LinhaVn>
+          {(!temEtapas || d.prazo) && <LinhaVn nome="Prazo" tom={alerta === 'vencida' ? 'ruim' : undefined}>{fmtDate(d.prazo)}</LinhaVn>}
           <LinhaVn nome="Prioridade">{d.prioridade}</LinhaVn>
           <LinhaVn nome="Início da execução">{fmtDT(d.data_inicio)}</LinhaVn>
           <LinhaVn nome="Conclusão">{fmtDT(d.data_fim)}</LinhaVn>
