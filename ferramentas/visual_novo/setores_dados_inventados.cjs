@@ -14,11 +14,11 @@ const SERRALHERIA = [
 ];
 const OSS = [['Diagnóstico', 1], ['Aprovado', 2], ['Reprovado', 3], ['Em Execução', 4]].map(([status, k]) => ({ id: id('a100', k), numero_os: 'OS-950' + k + '/2026', status, data_abertura: ha(100), observacoes_lab: null, valor_orcamento: null }));
 const LABORATORIO = [
-  D({ setor_destino: 'Laboratorio', setor_origem: 'SAC', numero_opl: null, sac_os_id: OSS[0].id, sac_fase: 'diagnostico', descricao: '[SAC-DIAG] Rádio sem áudio' }),
-  D({ setor_destino: 'Laboratorio', setor_origem: 'SAC', numero_opl: null, sac_os_id: OSS[0].id, sac_fase: 'diagnostico', descricao: '[SAC-DIAG] Sirene fraca', status: 'Em Andamento', data_inicio: ha(25), responsavel_nome: 'Técnico Exemplo' }),
-  D({ setor_destino: 'Laboratorio', setor_origem: 'SAC', numero_opl: null, sac_os_id: OSS[1].id, sac_fase: 'execucao', descricao: '[SAC-EXEC] Trocar alto-falante' }),
-  D({ setor_destino: 'Laboratorio', setor_origem: 'SAC', numero_opl: null, sac_os_id: OSS[2].id, sac_fase: 'execucao', descricao: '[SAC-EXEC] Trocar placa' }),
-  D({ setor_destino: 'Laboratorio', setor_origem: 'SAC', numero_opl: null, sac_os_id: OSS[3].id, sac_fase: 'execucao', descricao: '[SAC-EXEC] Revisar fonte', status: 'Em Andamento', data_inicio: ha(25), responsavel_nome: 'Técnico Exemplo' }),
+  D({ setor_destino: 'Laboratorio', setor_origem: 'SAC', numero_opl: OSS[0].numero_os, sac_os_id: OSS[0].id, sac_fase: 'diagnostico', descricao: '[SAC-DIAG] Rádio sem áudio' }),
+  D({ setor_destino: 'Laboratorio', setor_origem: 'SAC', numero_opl: OSS[0].numero_os, sac_os_id: OSS[0].id, sac_fase: 'diagnostico', descricao: '[SAC-DIAG] Sirene fraca', status: 'Em Andamento', data_inicio: ha(25), responsavel_nome: 'Técnico Exemplo' }),
+  D({ setor_destino: 'Laboratorio', setor_origem: 'SAC', numero_opl: OSS[1].numero_os, sac_os_id: OSS[1].id, sac_fase: 'execucao', descricao: '[SAC-EXEC] Trocar alto-falante' }),
+  D({ setor_destino: 'Laboratorio', setor_origem: 'SAC', numero_opl: OSS[2].numero_os, sac_os_id: OSS[2].id, sac_fase: 'execucao', descricao: '[SAC-EXEC] Trocar placa' }),
+  D({ setor_destino: 'Laboratorio', setor_origem: 'SAC', numero_opl: OSS[3].numero_os, sac_os_id: OSS[3].id, sac_fase: 'execucao', descricao: '[SAC-EXEC] Revisar fonte', status: 'Em Andamento', data_inicio: ha(25), responsavel_nome: 'Técnico Exemplo' }),
 ];
 const COMPRAS = [D({ setor_destino: 'Compras', tipo_solicitacao: 'cotacao', status: 'Em Andamento', data_inicio: ha(25), responsavel_nome: 'Compradora Exemplo', descricao: 'Cotar chapa de exemplo' })];
 const TELECOM = [D({ setor_destino: 'Telecom', descricao: 'Programar rádio de exemplo' })];

@@ -20,7 +20,7 @@ import Icone from './Icone';
 import { AbasVn, AcoesVn, BuscaVn, DadosVn, FaixaVn, LinhaVn, ParteVn, SeloVn, TelaVn, TituloVn, VisaoVn } from './VisualNovo';
 import { ItemVn, ListaDetalhe } from './VisualNovoLista';
 import { JanelaVn } from './VisualNovoJanela';
-import { LinhasDaDemanda, LogsDaDemanda, TextosDaDemanda, descricaoLimpa } from './SetorDemandaPecas';
+import { LinhasDaDemanda, LogsDaDemanda, TextosDaDemanda, descricaoLimpa, type DemandaDaTela } from './SetorDemandaPecas';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { abrirOpPeloEndereco } from './OpNoEndereco';
 import { combinaBusca } from './SearchUtils';
@@ -43,12 +43,16 @@ import type { Database as BancoDem } from './banco/tipos.demandas';
 const OS_FORA_DA_EXECUCAO = '("Cancelada","Entregue","Aguardando Emissão NF","Faturada - Aguardando Entrega")';
 const OS_NAO_MEXIDA = 'a OS foi cancelada, entregue ou já está no Fiscal, e continua como está. Avise o SAC.';
 
+// a demanda do SAC guarda neste campo o número da OS, que não é uma OP
+const ehNumeroDeOp = (n: string | null | undefined) => /^[AD]?\d/i.test(n || '');
 const ehVisao = (v: string) => v === 'lista' || v === 'tabela';
 // a pessoa que prefere a Tabela a encontra de novo neste navegador
 const visaoLembrada = () => { try { return localStorage.getItem('acn_setor_visao') === 'tabela' ? 'tabela' : 'lista'; } catch { return 'lista'; } };
 const lembrarVisao = (v: string) => { try { localStorage.setItem('acn_setor_visao', v); } catch { /* sem armazenamento: abre na Lista */ } };
 
 type UmaVez = <A extends unknown[], R>(chave: string, fn: (...a: A) => Promise<R>) => (...args: A) => Promise<R | undefined>;
+/** a demanda na lista e no detalhe */
+type DemandaLida = DemandaDaTela & { id: string };
 type DemandaDoSetor = Partial<BancoDem['public']['Tables']['demandas_setoriais']['Row']>;
 type LogDaDemanda = { texto?: string; usuario?: string; hora?: string };
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, aberta pelo botão da Serralheria (importação preguiçosa que não divide o pacote: ver o comentário do AcnTabShared)
@@ -367,7 +371,13 @@ function RelatoriosSetor({ setor, cor, recolhido = false }: { setor: string; cor
 // com as duas abas de sempre.
 // 26/11/2026 (Fase 4 do plano de endereços): `telaEndereco` é o id da tela quando este componente É a tela inteira (Serralheria, Chicotes, Laboratório): aí as abas Demandas e
 // Relatórios ganham endereço. Dentro de outra tela (a aba do Telecom, por exemplo) ele não passa nada e as abas ficam só locais, como antes.
-export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico = false, slotRequisicoes = null, telaEndereco = '' }: { currentUser: UsuarioLogado; setor: string; cor?: string; layoutUnico?: boolean; slotRequisicoes?: React.ReactNode; telaEndereco?: string }) {
+type PropsDaTela = { currentUser: UsuarioLogado; setor: string; cor?: string; layoutUnico?: boolean; slotRequisicoes?: React.ReactNode; telaEndereco?: string };
+// Serralheria, Chicotes, Laboratório e Compras são o mesmo componente no mesmo lugar da casca: sem a chave, a busca, o filtro e a demanda aberta de um setor passavam para o outro
+export default function SetorDemandaTab(props: PropsDaTela) {
+  return <TelaDoSetor key={props.setor} {...props} />;
+}
+
+function TelaDoSetor({ currentUser, setor, cor, layoutUnico = false, slotRequisicoes = null, telaEndereco = '' }: PropsDaTela) {
   const [demandas, setDemandas]       = useState<Livre[]>([]);
   const [sacOrdensMap, setSacOrdensMap] = useState<Record<string, Livre>>({});
   const [loading, setLoading]         = useState(false);
@@ -379,6 +389,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   const setVer = (v: string) => { lembrarVisao(v); setVerNoEndereco(v); };
   const [escolhida, setEscolhida] = useState<string | null>(null);
   const [busca, setBusca] = useState('');
+  const [filtroLido, setFiltroLido] = useState('Todos');
   const rot = (novo: string, noCompras: string) => (layoutUnico ? noCompras : novo);
   const [abaAtiva, setAbaAtiva]       = useAbaNoEndereco({ tela: telaEndereco, inicial: () => (telaEndereco && registroDaTelaNoEndereco(enderecoAtual(), telaEndereco)?.tipo === 'ofi' ? 'demandas' : null) });
   // Fase 6 (26/11/2026): a OFI mora na fila da aba Demandas; com a tela já aberta (na aba Relatórios, por exemplo), um endereço de OFI troca para ela, que lê o endereço e abre a janela.
@@ -480,7 +491,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
     if (filtro !== 'Todos') q = q.eq('status', filtro);
     const { data: lista, error: erroLista } = await q;
     if (erroLista) { setErroLeitura(erroLista.message); if (!silent) setLoading(false); return; }   // 7.53: fica a lista que já estava na tela
-    setErroLeitura('');
+    setErroLeitura(''); setFiltroLido(filtro);
     setDemandas(lista || []);   // o valor da compra não é lido aqui: só ao abrir, concluir ou imprimir uma demanda (lerValorDaCompra)
 
     // Para Laboratório: buscar OS SAC vinculadas
@@ -909,7 +920,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   };
 
   // o número da OP abre a OP por cima da tela (no Compras, que ainda não migrou, segue texto)
-  const linkDaOp = (d: Livre) => (d.numero_opl && !layoutUnico && /^[AD]?\d/i.test(d.numero_opl) ? <BotaoLink title="Abrir a OP" onClick={() => abrirOpPeloEndereco(String(d.numero_opl))}>{d.numero_opl}</BotaoLink> : d.numero_opl || '—');
+  const linkDaOp = (d: DemandaDaTela) => (!layoutUnico && ehNumeroDeOp(d.numero_opl) ? <BotaoLink title="Abrir a OP" onClick={() => abrirOpPeloEndereco(String(d.numero_opl))}>{d.numero_opl}</BotaoLink> : d.numero_opl || '—');
   const renderDemandaRow = (d: Livre) => {
     const isAjuste = d.descricao?.startsWith('[AJUSTE]');
     const descExibida = isAjuste
@@ -966,9 +977,9 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
   const demandasConcluidas = agruparPorStatusDemanda ? visiveis.filter((d) => d.status === 'Concluido') : [];
 
   // ── Lista e detalhe (etapa 7) ──
-  const tempoDa = (d: Livre) => timerUteis(d) || (d.status === 'Concluido' ? fmtH(d.tempo_execucao_horas) : '—');
-  const grupoDa = (d: Livre) => (d.status === 'Concluido' ? 'concluidas' : d.status === 'Em Andamento' ? (d.pausado ? 'pausadas' : 'andamento') : 'pendentes');
-  const rotulosDaDemanda = (d: Livre) => (
+  const tempoDa = (d: DemandaLida) => timerUteis(d) || (d.status === 'Concluido' ? fmtH(d.tempo_execucao_horas) : '—');
+  const grupoDa = (d: DemandaLida) => (d.status === 'Concluido' ? 'concluidas' : d.status === 'Em Andamento' ? (d.pausado ? 'pausadas' : 'andamento') : 'pendentes');
+  const rotulosDaDemanda = (d: DemandaLida) => (
     <>
       {d.descricao?.startsWith('[AJUSTE]') && <Selo familia="atencao" ponto={false}>AJUSTE</Selo>}
       {setor === 'Serralheria' && d.tipo_solicitacao === 'liberacao_parcial_bom' && <Selo familia="marca" ponto={false}><Icone path={mdiWrenchOutline} size={12} /> LIB. PARCIAL BOM</Selo>}
@@ -976,25 +987,28 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
       {sacFlagBadge(d)}
     </>
   );
-  const linhaDaLista = (d: Livre) => (
+  const linhaDaLista = (d: DemandaLida) => (
     <ItemVn codigo={d.numero_opl || d.numero_demanda || 'Sem OP'} titulo={<span className="acn-set-item-desc">{descricaoLimpa(d)}</span>}
-      selo={d.pausado && d.status === 'Em Andamento' ? <SeloVn tom="atencao" icone={mdiPause}>Pausada</SeloVn> : d.status === 'Em Andamento' ? <SeloVn tom="info" icone={mdiPlay}><span className="acn-num">{timerUteis(d)}</span></SeloVn> : d.status === 'Concluido' ? <SeloVn tom="bom">Concluída</SeloVn> : <SeloVn>Pendente</SeloVn>}
+      selo={d.pausado && d.status === 'Em Andamento' ? <SeloVn tom="atencao" icone={mdiPause}>Pausada <span className="acn-num">{timerUteis(d)}</span></SeloVn> : d.status === 'Em Andamento' ? <SeloVn tom="info" icone={mdiPlay}><span className="acn-num">{timerUteis(d)}</span></SeloVn> : d.status === 'Concluido' ? <SeloVn tom="bom">Concluída</SeloVn> : <SeloVn>Pendente</SeloVn>}
       sub={`Aberta em ${d.data_abertura ? new Date(d.data_abertura).toLocaleDateString('pt-BR') : '—'} · ${d.responsavel_nome || 'sem responsável'}`} extra={<span className="acn-selos">{rotulosDaDemanda(d)}</span>} />
   );
-  const detalheDaLista = (daLista: Livre) => {
-    // o filtro pode esconder a demanda aberta: vale sempre a última leitura dela
-    const d = demandas.find(x => x.id === daLista.id) ?? daLista;
+  const detalheDaLista = (daLista: DemandaLida) => {
+    // a busca esconde a demanda, mas ela continua lida: vale a última leitura. O filtro de situação é feito no banco: a que mudou de situação não veio nesta leitura,
+    // o que se tem é cópia antiga, e por isso ela fica sem botão (gravar de novo por cima regravaria início, conclusão ou o orçamento da OS)
+    const agora = demandas.find(x => x.id === daLista.id) as DemandaLida | undefined;
+    const d = agora ?? daLista;
     const os = sacOs(d);
     return (
       <div data-teste="set-detalhe">
-        <TituloVn selos={<><Selo familia={statusFam[d.status] || 'neutro'} ponto={false}>{d.status}</Selo>{d.pausado && <SeloVn tom="atencao" icone={mdiPause}>Pausada</SeloVn>}</>} sub={[d.numero_opl && d.numero_demanda, d.setor_origem && 'pedida por ' + d.setor_origem].filter(Boolean).join(' · ') || undefined}>{d.numero_opl || d.numero_demanda || 'Demanda sem OP'}</TituloVn>
+        <TituloVn selos={<><Selo familia={statusFam[d.status || ''] || 'neutro'} ponto={false}>{d.status}</Selo>{d.pausado && <SeloVn tom="atencao" icone={mdiPause}>Pausada</SeloVn>}</>} sub={[d.numero_opl && d.numero_demanda, d.setor_origem && 'pedida por ' + d.setor_origem].filter(Boolean).join(' · ') || undefined}>{d.numero_opl || d.numero_demanda || 'Demanda sem OP'}</TituloVn>
         <div className="acn-selos acn-set-det-selos">{rotulosDaDemanda(d)}</div>
         {os?.status === 'Reprovado' && <FaixaVn tom="ruim" titulo={`${os.numero_os} reprovada pelo cliente.`}>O reparo não vai ser feito.</FaixaVn>}
+        {!agora && <FaixaVn tom="info" titulo="Esta demanda mudou de situação." acao={filtro !== 'Todos' && <Botao pequeno onClick={() => setFiltro('Todos')}>Ver todas</Botao>}>O que aparece aqui é a leitura de antes.</FaixaVn>}
         <AcoesVn fim={<MenuAcoes itens={[
-          { rotulo: 'Abrir a OP', onClick: () => abrirOpPeloEndereco(String(d.numero_opl)), oculto: !d.numero_opl },
+          { rotulo: 'Abrir a OP', onClick: () => abrirOpPeloEndereco(String(d.numero_opl)), oculto: !ehNumeroDeOp(d.numero_opl) },
           { rotulo: 'Resumo da demanda', icone: mdiMagnify, onClick: () => abrirResumo(d) },
           { rotulo: 'Imprimir demanda', icone: mdiPrinterOutline, onClick: () => imprimirDemanda(d) },
-        ]} />}>{renderAcoes(d)}</AcoesVn>
+        ]} />}>{agora && renderAcoes(agora)}</AcoesVn>
         <DadosVn dados={[
           { rotulo: 'Aberta em', valor: fmtDt(d.data_abertura) },
           { rotulo: 'Responsável', valor: d.responsavel_nome || 'Sem responsável', tom: d.responsavel_nome ? undefined : 'atencao' },
@@ -1007,6 +1021,7 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
       </div>
     );
   };
+  const trocandoFiltro = loading && filtroLido !== filtro;   // a lista ainda é a do filtro de antes
   const vazia = `Nenhuma demanda ${filtro !== 'Todos' ? `com status "${filtro}"` : ''}${busca.trim() ? ' com essa busca' : ''}.`;
 
   // Usados nas duas disposições (setor comum e tela única do Compras)
@@ -1037,11 +1052,11 @@ export default function SetorDemandaTab({ currentUser, setor, cor, layoutUnico =
           </Faixa>
         )}
         {ver === 'lista' ? (
-          <div className="acn-set-ld" data-tamanho={escolhida ? undefined : visiveis.every(d => d.status === 'Concluido') ? 'nada' : visiveis.length < 4 ? 'poucas' : undefined}>
-            <ListaDetalhe<Livre> itens={visiveis} chave={d => d.id} escolhido={escolhida} onEscolher={setEscolhida} linha={linhaDaLista} detalhe={detalheDaLista} rotulo="lista de demandas"
+          <div className="acn-set-ld" data-tamanho={escolhida ? undefined : !visiveis.length ? 'nada' : filtro === 'Todos' && !demandasAtivas.length ? 'so-concluidas' : visiveis.length < 4 ? 'poucas' : undefined}>
+            <ListaDetalhe<DemandaLida> itens={trocandoFiltro ? [] : (visiveis as DemandaLida[])} chave={d => d.id} escolhido={escolhida} onEscolher={setEscolhida} linha={linhaDaLista} detalhe={detalheDaLista} rotulo="lista de demandas"
               ferramentas={<BuscaVn valor={busca} onChange={setBusca} dica="OP, descrição ou responsável" />}
               grupos={[{ id: 'andamento', rotulo: 'Em andamento' }, { id: 'pausadas', rotulo: 'Pausadas' }, { id: 'pendentes', rotulo: 'Pendentes' }, { id: 'concluidas', rotulo: 'Concluídas', fechado: filtro === 'Todos' }]} grupoDe={grupoDa}
-              aviso={visiveis.length ? undefined : <div className="acn-empty">{loading ? 'Carregando...' : erroLeitura && !demandas.length ? 'Não foi possível ler: veja o aviso acima.' : vazia}</div>}
+              aviso={visiveis.length && !trocandoFiltro ? undefined : <div className="acn-empty">{loading ? 'Carregando...' : erroLeitura && !demandas.length ? 'Não foi possível ler: veja o aviso acima.' : vazia}</div>}
               semEscolha="Escolha uma demanda para ver o que fazer." />
           </div>
         ) : <div className="sec-body acn-rolagem">
