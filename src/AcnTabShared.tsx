@@ -1085,7 +1085,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
             <Campo label="Número OP" value={opl.opl} />
             <div className="acn-vn-linha"><span>Origem da venda</span><span>
               {podeEditarOrigem(usuario) ? (
-                <select aria-label="Origem da venda" className={'acn-input acn-jop-origem' + (opl.origem_venda ? '' : ' falta')} value={opl.origem_venda || ''} onChange={e => trocarOrigem(e.target.value)}>
+                <select aria-label="Origem da venda" className={'acn-input acn-jop-origem' + (opl.origem_venda ? '' : ' pendente')} value={opl.origem_venda || ''} onChange={e => trocarOrigem(e.target.value)}>
                   {!opl.origem_venda && <option value="">— informar —</option>}
                   {ORIGENS.map(o => <option key={o.valor} value={o.valor}>{o.label}</option>)}
                 </select>
@@ -1361,7 +1361,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
               {logsVisiveis.map((l, k) => (
                 <li key={l.id || k}>
                   <span>{fmtDtH(l.data_hora)}</span>
-                  <span><b>{l.setor || '—'}</b>{l.usuario_nome ? ` · ${l.usuario_nome}` : ''}</span>
+                  <span><b>{l.setor || '—'}</b>{` · ${l.usuario_nome || '—'}`}</span>
                   <p title={l.evento}>{l.evento || '—'}</p>
                 </li>
               ))}
@@ -1369,7 +1369,8 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
           )}
         </ParteVn>
       </JanelaVn>
-      {/* as janelas abertas daqui ficam por cima: mesma altura, desenhadas depois */}
+      {/* as janelas abertas daqui ficam por cima, presas na altura da janela da OP: o que elas abrem direto na página (as respostas sobre o carro, a partir do Dossiê) tem de ficar por cima delas */}
+      <div className="acn-jop-filhas">
       {abrirLote && (
         <Suspense fallback={null}>
           <ModalLote base={baseDoLote(opl.opl)} currentUser={usuario} onClose={() => setAbrirLote(false)} />
@@ -1434,6 +1435,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
           <ModalDossieOp op={opl} onClose={() => setVerDossie(false)} />
         </Suspense>
       )}
+      </div>
     </>
   );
 }

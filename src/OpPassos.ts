@@ -2,6 +2,7 @@
 // continua vindo de EtapasOp.ts ("Onde está agora"). O caminho sai do tipo, do fluxo e das linhas vendidas, com as mesmas funções das filas (FluxoEntrega.ts, SeparacaoEnvio.ts).
 import { STATUS_AGUARDANDO_TERCEIRO, STATUS_EMBALAGEM, STATUS_COTACAO_FRETE, aguardaLiberacaoComercial, ehOpDeGarantia, filaDe, fluxoEfetivo, soTerceiros } from './FluxoEntrega';
 import { SETOR_TELECOM, ehRadioSemVeiculoEmAdaptacao, setoresDaInstalacao, setoresDaSeparacao } from './SeparacaoEnvio';
+import { ehEnvioDiretoDoTipo } from './EnvioDireto';
 import { nasceuDiretoNoTelecom } from './RadioSemVeiculo';
 import type { Opl } from './OpTipo';
 
@@ -26,7 +27,8 @@ export function passosDaOp(op: Opl | null | undefined): { etapas: string[]; atua
   if (!op || !status || status === 'Cancelado') return null;
   const tem = new Set<Passo>(['fiscal', 'entrega']);
   const garantia = ehOpDeGarantia(op);
-  const fila = filaDe(fluxoEfetivo(op.tipo_projeto, op.fluxo_entrega));
+  // OP antiga sem fluxo, mas de um tipo que só se envia: não passa pela Adaptação
+  const fila = !op.fluxo_entrega && ehEnvioDiretoDoTipo(op) ? 'envio' : filaDe(fluxoEfetivo(op.tipo_projeto, op.fluxo_entrega));
   if (!garantia) tem.add('comercial');
   if (!garantia && !op.fat_antecipado_em) tem.add('liberacao');
   if (soTerceiros(op.fluxo_entrega)) tem.add('terceiro');
@@ -46,7 +48,7 @@ export function passosDaOp(op: Opl | null | undefined): { etapas: string[]; atua
   const instala = setoresDaInstalacao(op);
   const NOME: Record<Passo, string> = {
     comercial: 'Comercial', engenharia: 'Engenharia', pcp: 'PCP', terceiro: 'Serviço de terceiro',
-    kit: setoresDaSeparacao(op).join(' e ') || 'Almoxarifado',
+    kit: (setoresDaSeparacao(op).join(' e ') || 'Almoxarifado') + (status === 'Kit OK - Aguardando PCP' ? ': kit pronto' : ''),   // quem está com a OP é o PCP; o passo diz que a separação acabou
     instalacao: instala.length === 1 && instala[0] === SETOR_TELECOM ? 'Instalação' : instala.join(' e '),
     embalagem: 'Embalagem', frete: 'Frete', liberacao: 'Liberação', fiscal: 'Fiscal', entrega: 'Entrega',
   };

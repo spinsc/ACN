@@ -9,7 +9,7 @@ const ver = (extra: Record<string, unknown>) => { const r = passosDaOp(op(extra)
 describe('passos da OP', () => {
   it('adaptação na matriz', () => {
     expect(ver({ status_geral: 'Em Espera PCP' })).toBe('Comercial > [PCP] > Almoxarifado > Adaptação > Liberação > Fiscal > Entrega');
-    expect(ver({ status_geral: 'Kit OK - Aguardando PCP' })).toContain('[Almoxarifado]');
+    expect(ver({ status_geral: 'Kit OK - Aguardando PCP' })).toContain('[Almoxarifado: kit pronto]');
     expect(ver({ status_geral: 'Em Producao' })).toContain('[Adaptação]');
     expect(ver({ status_geral: 'Devolvida Comercial' })).toContain('[Comercial]');
   });
@@ -17,6 +17,9 @@ describe('passos da OP', () => {
     expect(ver({ fluxo_entrega: 'envio_material', status_geral: 'Aguardando Embalagem' })).toBe('Comercial > PCP > [Almoxarifado] > Frete > Liberação > Fiscal > Entrega');
     expect(ver({ fluxo_entrega: 'envio_material', frete_responsavel: 'FOB', status_geral: 'Aguardando Almox' })).toBe('Comercial > PCP > [Almoxarifado] > Liberação > Fiscal > Entrega');
     expect(ver({ tipo_projeto: 'Venda para Envio', fluxo_entrega: null, status_geral: 'Aguardando Cotacao Frete' })).toBe('Comercial > PCP > Almoxarifado > [Frete] > Liberação > Fiscal > Entrega');
+  });
+  it('OP antiga sem fluxo, de um tipo que só se envia, não mostra a Adaptação', () => {
+    expect(ver({ tipo_projeto: 'Envio de Produto Vendido', fluxo_entrega: null, status_geral: 'Aguardando Almox' })).toBe('Comercial > PCP > [Almoxarifado] > Frete > Liberação > Fiscal > Entrega');
   });
   it('fabricação da serralheria passa pela adaptação, embala e tem frete', () => {
     expect(ver({ fluxo_entrega: 'fabricacao_serralheria_envio', status_geral: 'Aguardando Embalagem' })).toBe('Comercial > PCP > Almoxarifado > Adaptação > [Embalagem] > Frete > Liberação > Fiscal > Entrega');

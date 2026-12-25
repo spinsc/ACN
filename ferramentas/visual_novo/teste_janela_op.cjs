@@ -71,7 +71,7 @@ async function situacoes() {
     await foto(p, 'liberacao');
     let s = await texto(p, J + '.acn-jop-situacao');
     confere('liberação: aprovado, sem serial e o botão', /Aprovado pelo CQ\. Aguardando liberação comercial.*Números de série ainda não informados.*Liberar para Fiscal/.test(s), s);
-    confere('origem não informada pede resposta', await p.evaluate(() => { const e = document.querySelector('.acn-jop-origem'); return e.classList.contains('falta') && e.value === ''; }));
+    confere('origem não informada pede resposta', await p.evaluate(() => { const e = document.querySelector('.acn-jop-origem'); return e.classList.contains('pendente') && e.value === ''; }));
     confere('sem itens nem BOM; sem compra; sem andamento; sem histórico; sem prazo além da entrada', /Sem itens vendidos nem BOM registrados.*Nenhuma compra pedida.*Nenhum documento anexado.*Nenhuma atualização registrada.*Nenhum registro de movimentação/.test(await texto(p, J + '.acn-vn-janela-meio')), await texto(p, J + '.acn-vn-janela-meio'));
     await clicar(p, J + 'button', 'Liberar para Fiscal', 1500); confere('Liberar para Fiscal abre a conferência por cima', await p.evaluate(() => { const j = [...document.querySelectorAll('[role=dialog]')].filter(d => d.getClientRects().length); const c = j[j.length - 1].getBoundingClientRect(); const e = document.elementFromPoint(c.left + c.width / 2, c.top + 20); return j.length === 2 && j[1].contains(e); }));
     await ir(p, 'A9003.2612'); await foto(p, 'garantia'); s = await texto(p, J + '.acn-jop-situacao');
@@ -117,6 +117,10 @@ async function acoes() {
       await ir(p, 'A9001.2612');
     }
     for (const it of ['Editar OP', 'Copiar OP']) { await clicar(p, CAB + 'button', 'Mais ações da OP', 300); await clicar(p, '.acn-menu [role=menuitem]', it, 1300); confere('menu: ' + it + ' abre por cima', await porCima()); await ir(p, 'A9001.2612'); }
+    // as respostas sobre o carro abrem direto na página, a partir do Dossiê: têm de ficar por cima dele
+    await clicar(p, CAB + 'button', 'Dossiê', 1600);
+    confere('janela aberta pelo Dossiê fica por cima dele', await p.evaluate(() => { const d = document.createElement('div'); d.className = 'modal-overlay acn-rpl-ov'; document.body.appendChild(d); const e = document.elementFromPoint(innerWidth / 2, innerHeight / 2); d.remove(); return e === d && !!document.querySelector('.acn-dos-fundo'); }));
+    await ir(p, 'A9001.2612');
     // itens vendidos: a edição fica na janela; clicar fora com algo mudado pergunta
     await clicar(p, J + 'button', 'Editar itens vendidos', 700);
     confere('editar itens: campos, salvar e cancelar', /Salvar itens vendidos.*Cancelar/.test(await texto(p, J + '.acn-opl-botoes')), await texto(p, J + '.acn-opl-botoes'));
