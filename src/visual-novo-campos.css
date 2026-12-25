@@ -1,0 +1,77 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   VISUAL NOVO — PEÇAS DE CAMPO (etapa 2b): itens com busca no cadastro, vínculo, menção, participantes, descrição de anexo, pintura e quadro.
+   Aparecem em muitas telas: valem SÓ dentro de `.acn-vn`. Na tela ainda não migrada elas seguem como estão (design.css).
+   ══════════════════════════════════════════════════════════════════════════ */
+.acn-vn { --acn-info: var(--acn-vn-link); --acn-info-soft: var(--acn-vn-escolhido); --acn-surface: var(--acn-vn-folha); }
+.acn-vn .acn-ajuda { font-size: 13px; color: var(--acn-vn-apagado); }
+html body .acn-vn .acn-input.falta:not(#acn) { border-color: var(--acn-vn-ruim-borda) !important; }
+html body .acn-vn textarea.acn-input:not(#acn) { padding: 8px 10px; font-size: 14px; line-height: 1.45; resize: vertical; }
+html body .acn-vn .acn-input.acn-cols:not(#acn) { min-height: 38px; padding: 6px 10px; border-radius: 7px; font-size: 14px; }
+
+/* itens */
+.acn-vn .acn-dmi-lista { gap: 8px; }
+.acn-vn .acn-dmi-item { padding: 8px; border-color: var(--acn-vn-linha); border-radius: 8px; background: var(--acn-vn-folha-2); }
+html body .acn-vn :is(.acn-dmi-item, .acn-dmi-view) .acn-input:not(#acn) { min-height: 38px; padding: 5px 10px; font-size: 14px; }
+.acn-vn :is(.acn-dmi-meta, .acn-dmi-sem-codigo, .acn-dmi-estr, .acn-dmi-estr th, .acn-dmi-view-cod, .acn-dmi-valor) { font-size: 13px; }
+.acn-vn .acn-dmi-tipo { font-size: 12px; }
+.acn-vn .acn-dmi-sugestoes { border-color: var(--acn-vn-borda); border-radius: 8px; background: var(--acn-vn-folha); box-shadow: 0 10px 28px rgba(16, 32, 40, .22); }
+.acn-vn .acn-dmi-sug { min-height: 38px; padding: 6px 12px; font-size: 14px; border-bottom-color: var(--acn-vn-linha-2); }
+.acn-vn .acn-dmi-sug:is(:hover, .marcado) { background: var(--acn-vn-escolhido); }
+.acn-vn .acn-dmi-view { border-color: var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); }
+.acn-vn .acn-dmi-view-cab { min-height: 44px; padding: 6px 16px; border-bottom-color: var(--acn-vn-linha); background: var(--acn-vn-folha-2); }
+.acn-vn .acn-dmi-view-tit { font-size: 14px; color: var(--acn-vn-tinta); }
+.acn-vn .acn-dmi-view-item { padding: 9px 16px; font-size: 14px; }
+.acn-vn .acn-dmi-view-item + .acn-dmi-view-item { border-top-color: var(--acn-vn-linha-2); }
+.acn-vn .acn-dmi-view-linha { flex-wrap: wrap; }
+.acn-vn .acn-dmi-view-nome { min-width: 140px; overflow-wrap: anywhere; color: var(--acn-vn-tinta); }
+.acn-vn .acn-dmi-view-forn { overflow-wrap: anywhere; }
+
+/* vínculos, participantes e outros "chips" com nome */
+.acn-vn :is(.acn-dmi-chip, .acn-participante-chip) { min-width: 0; max-width: 100%; min-height: 30px; padding: 3px 10px; border: 1px solid var(--acn-vn-borda); border-radius: 8px; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); font-size: 13px; font-weight: 600; box-sizing: border-box; overflow-wrap: anywhere; }
+.acn-vn .acn-dmi-chip.link { background: var(--acn-vn-escolhido); border-color: transparent; color: var(--acn-vn-link); }
+.acn-vn .acn-dmi-chip.link:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--acn-vn-link); }
+.acn-vn .acn-dmi-chip strong { color: var(--acn-vn-link); }
+.acn-vn .acn-dmi-chip svg { flex: 0 0 auto; }
+.acn-vn .acn-dmi-chip-desc { min-width: 0; }
+.acn-vn :is(.acn-dmi-chips, .acn-participantes-chips) { gap: 6px; }
+html body .acn-vn .acn-b:is(.acn-dmi-chip-x, .acn-ptp-x):not(#acn) { flex: 0 0 auto; width: 26px; min-width: 26px; height: 26px; min-height: 26px; margin-right: -6px; padding: 0; opacity: 1; color: inherit; }
+.acn-vn .acn-participantes { gap: 6px; }
+.acn-vn .acn-vcp-escolhido { min-height: 40px; padding: 4px 6px 4px 12px; border-color: transparent; border-radius: 8px; background: var(--acn-vn-escolhido); font-size: 14px; }
+.acn-vn .acn-vcp-lista { border-color: var(--acn-vn-borda); border-radius: 8px; background: var(--acn-vn-folha); box-shadow: 0 10px 28px rgba(16, 32, 40, .22); }
+.acn-vn .acn-vcp-item { min-height: 24px; padding: 8px 12px; font-size: 14px; color: var(--acn-vn-tinta); border-bottom-color: var(--acn-vn-linha-2); }
+.acn-vn .acn-vcp-item:hover { background: var(--acn-vn-escolhido); }
+.acn-vn .acn-vcp-msg { font-size: 13px; color: var(--acn-vn-apagado); }
+
+/* descrição do anexo */
+.acn-vn .acn-dex-desc-linha { flex-wrap: wrap; font-size: 13px; color: var(--acn-vn-texto); }
+html body .acn-vn .acn-b.acn-dex-link:not(#acn) { min-height: 28px; padding: 0; font-size: 13px; font-weight: 400; color: var(--acn-vn-link); }
+.acn-vn .acn-dex-edita { flex-wrap: wrap; gap: 6px; }
+.acn-vn .acn-dex-edita-campo { flex: 1 1 160px; min-width: 0; }
+
+/* lista de quem mencionar: fica presa ao corpo da página, por isso leva o acn-vn nela mesma */
+.acn-sug.acn-vn { border: 1px solid var(--acn-vn-borda); background: var(--acn-vn-folha); box-shadow: 0 10px 28px rgba(16, 32, 40, .24); }
+.acn-sug.acn-vn .acn-sug-tit { font-size: 12px; color: var(--acn-vn-apagado); background: var(--acn-vn-folha-2); border-bottom-color: var(--acn-vn-linha); }
+.acn-sug.acn-vn .acn-sug-item { min-height: 40px; box-sizing: border-box; font-size: 14px; color: var(--acn-vn-tinta); background: var(--acn-vn-folha); border-bottom-color: var(--acn-vn-linha-2); }
+.acn-sug.acn-vn .acn-sug-item:hover { background: var(--acn-vn-escolhido); }
+.acn-sug.acn-vn .acn-sug-av { background: var(--acn-vn-acao); }
+
+/* quadro e pintura */
+.acn-vn .acn-quadro { padding: 14px 16px; border-color: var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); }
+.acn-vn .acn-quadro-titulo { font-size: 12px; letter-spacing: .07em; color: var(--acn-vn-apagado); }
+.acn-vn .acn-pin { --acn-pin-cor: var(--acn-vn-atencao); padding: 12px 14px; border: 1px solid var(--acn-vn-atencao-borda); border-radius: 10px; background: var(--acn-vn-atencao-claro); }
+.acn-vn .acn-pin-marca span { font-size: 14px; font-weight: 700; }
+.acn-vn :is(.acn-pin-rot, .acn-pin-ajuda) { font-size: 13px; text-transform: none; }
+
+@media (hover: none) and (pointer: coarse) {
+  html body .acn-vn :is(.acn-input, .acn-input.acn-cols, textarea.acn-input):not(#acn) { font-size: 16px !important; }
+  html body .acn-vn :is(.acn-dmi-item, .acn-dmi-view) .acn-input:not(#acn), html body .acn-vn .acn-input:not(textarea):not(#acn) { min-height: 40px; }
+  .acn-vn :is(.acn-dmi-sug, .acn-vcp-item) { min-height: 40px; box-sizing: border-box; }
+  html body .acn-vn .acn-b:is(.acn-dmi-chip-x, .acn-ptp-x):not(#acn) { width: 40px; min-width: 40px; height: 40px; min-height: 40px; }
+  html body .acn-vn .acn-b.acn-dex-link:not(#acn) { min-height: 40px; }
+  .acn-vn .acn-dmi-chip.link { min-height: 40px; }
+}
+@media (max-width: 639.98px) {
+  .acn-vn .acn-dmi-linha { flex-wrap: wrap; }
+  .acn-vn .acn-dmi-linha > .acn-dmi-busca { flex: 1 1 100%; }
+  .acn-vn .acn-dmi-view-linha > .acn-dmi-valor { flex-basis: 100%; white-space: normal; }
+}

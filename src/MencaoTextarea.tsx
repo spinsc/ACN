@@ -329,7 +329,7 @@ export default function MencaoTextarea({ value, onChange, rows = 3, placeholder,
       {showDrop && sugestoes.length > 0 && typeof document !== 'undefined' &&
         (() => {
           const el = (
-            <div ref={dropRef} className="acn-sug" style={dropStyle}>
+            <div ref={dropRef} className={'acn-sug' + (taRef.current?.closest('.acn-vn') ? ' acn-vn' : '')} style={dropStyle}>
               <div className="acn-sug-tit">
                 <Icone path={mdiAccountOutline} size={12} /> MENCIONAR USUÁRIO
               </div>
