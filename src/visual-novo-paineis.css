@@ -12,6 +12,7 @@ html body .acn-vn .acn-gav-painel:not(#acn) { width: min(520px, 100vw); max-widt
 html body .acn-vn .acn-gav-cab:not(#acn) { display: grid; gap: 12px; padding: 14px 20px; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); border-bottom: 1px solid var(--acn-vn-linha); }
 .acn-vn .acn-gav-cab-linha { align-items: flex-start; gap: 12px; }
 .acn-gav-nome { min-width: 0; }
+.acn-gav-cab-linha > .acn-fechar { flex: 0 0 auto; }
 html body .acn-vn .acn-gav-tit:not(#acn) { display: flex; align-items: center; gap: 10px; margin: 0; font-size: 21px; font-weight: 700; line-height: 1.25; color: var(--acn-vn-tinta); }
 .acn-gav-tit > svg { color: var(--acn-vn-link); }
 .acn-vn .acn-gav-sub { margin: 3px 0 0; font-size: 14px; color: var(--acn-vn-apagado); opacity: 1; }
@@ -50,6 +51,8 @@ html body .acn-vn .acn-avo-item[data-tom=atencao]:not(#acn), html body .acn-vn .
 .acn-vn :is(.acn-avo-cab, .acn-flx-alerta-topo) { gap: 6px 10px; font-size: 14px; }
 .acn-vn :is(.acn-avo-desc, .acn-flx-alerta-topo > strong) { flex: 1 1 auto; min-width: 0; font-size: 14px; font-weight: 700; color: var(--acn-vn-tinta); overflow-wrap: anywhere; }
 .acn-vn .acn-avo-texto { margin-top: 4px; font-size: 14px; color: var(--acn-vn-texto); overflow-wrap: anywhere; }
+.acn-vn .acn-avo-cab { flex-wrap: nowrap; align-items: flex-start; }
+.acn-avo-cab > :not(.acn-avo-desc) { flex: 0 0 auto; }
 .acn-vn .acn-avo-pe { flex-wrap: wrap; }
 .acn-vn .acn-avo-pe > .acn-avo-quando { flex: 1 1 auto; margin: 0; }
 html body .acn-vn .acn-avo-pe > .acn-avo-abrir:not(#acn) { margin-left: 0; }
@@ -115,7 +118,7 @@ html body .acn-vn .acn-b.acn-avs-pino:hover:not(:disabled):not(#acn) { backgroun
 html body .acn-vn .acn-avs-pino > .acn-avs-n:not(#acn) { top: -7px; right: -7px; width: auto; min-width: 22px; height: 20px; padding: 0 6px; border: 0; border-radius: 10px; background: var(--acn-vn-conta); color: var(--acn-vn-tinta); font: 700 12px/20px var(--acn-font); display: block; text-align: center; }
 html body .acn-vn .acn-avs-pino[data-crit=media] > .acn-avs-n:not(#acn) { background: #ffe4a3; color: #4a3200; }
 html body .acn-vn .acn-avs-pino[data-crit=alta] > .acn-avs-n:not(#acn) { background: #b3221f; color: #fff; }
-html body .acn-vn .acn-avs-caixa:not(#acn) { width: 360px; max-width: calc(100vw - 16px); border: 1px solid var(--acn-vn-borda); border-radius: 12px; background: var(--acn-vn-folha); box-shadow: 0 18px 48px rgba(16, 32, 40, .26); }
+html body .acn-vn .acn-avs-caixa:not(#acn) { display: flex; flex-direction: column; max-height: calc(100dvh - 160px - var(--acn-vn-pe-alt, 0px)); width: 360px; max-width: calc(100vw - 16px); border: 1px solid var(--acn-vn-borda); border-radius: 12px; background: var(--acn-vn-folha); box-shadow: 0 18px 48px rgba(16, 32, 40, .26); }
 html body .acn-vn .acn-avs-cab:not(#acn) { padding: 8px 8px 8px 14px; background: var(--acn-vn-trilho); color: #fff; }
 .acn-vn .acn-avs-tit { display: flex; align-items: center; gap: 8px; font-size: 15px; letter-spacing: 0; }
 html body .acn-vn .acn-avs-cont:not(#acn) { min-width: 22px; padding: 0 7px; border-radius: 10px; background: #ffffff30; color: #fff; font: 700 12px/20px var(--acn-font); text-align: center; }
@@ -130,7 +133,8 @@ html body .acn-vn .acn-avs-perm:not(#acn) { min-height: 32px; font-size: 14px; c
 .acn-vn .acn-avs-perm input { accent-color: var(--acn-vn-acao); width: 18px; height: 18px; }
 html body .acn-vn .acn-b.acn-avs-publicar:not(#acn) { width: 100%; }
 .acn-vn .acn-avs-caixa > .acn-faixa { margin: 10px 12px; }
-.acn-vn .acn-avs-lista { max-height: min(420px, calc(100dvh - 240px)); }
+.acn-vn .acn-avs-caixa > :not(.acn-avs-lista) { flex: 0 0 auto; }
+.acn-vn .acn-avs-lista { flex: 1 1 auto; min-height: 90px; max-height: 420px; }
 html body .acn-vn .acn-avs-vazio:not(#acn) { padding: 28px 16px; background: none; color: var(--acn-vn-apagado); font-size: 14px; }
 html body .acn-vn .acn-avs-item:not(#acn) { padding: 12px 14px; border-left: 5px solid var(--acn-vn-borda-forte); border-bottom: 1px solid var(--acn-vn-linha-2); background: var(--acn-vn-folha); }
 html body .acn-vn .acn-avs-item[data-crit=media]:not(#acn) { border-left-color: var(--acn-vn-atencao-borda); }
@@ -241,10 +245,11 @@ html body .acn-vn .acn-chat-fab-n:not(#acn) { top: -5px; right: -5px; display: b
 
 /* ── Toque e celular ─────────────────────────────────────────────────────── */
 @media (hover: none) and (pointer: coarse) {
-  html body .acn-vn :is(.acn-chat-cab, .acn-avs-cab) .acn-b:not(#acn), html body .acn-vn .acn-b.acn-chat-lixeira:not(#acn) { min-width: 40px; min-height: 40px; }
+  html body .acn-vn :is(.acn-chat-cab, .acn-avs-cab, .acn-chat-sala) .acn-b.acn-b-icone:not(#acn) { min-width: 40px; min-height: 40px; }
+  html body .acn-vn .acn-chat-cab .acn-b.acn-chat-cab-novo:not(#acn), html body .acn-vn .acn-ain-sol-tit:not(#acn), html body .acn-vn .acn-avs-campos .acn-input:not(#acn) { min-height: 40px; }
   html body .acn-vn .acn-chat-apagar:not(#acn) { min-height: 40px; padding: 0 6px; }
   html body .acn-vn .acn-input.acn-gav-sel:not(#acn) { min-height: 40px; }
-  html body .acn-vn .acn-men-desc.link:not(#acn) { display: inline-block; padding: 9px 0; }
+  html body .acn-vn .acn-men-desc.link:not(#acn) { display: inline-block; padding: 11px 0; }
   html body .acn-vn .acn-input.acn-chat-msg-in:not(#acn) { font-size: 16px; }
 }
 @media (max-width: 639.98px) {
@@ -256,3 +261,8 @@ html body .acn-vn .acn-chat-fab-n:not(#acn) { top: -5px; right: -5px; display: b
 }
 @media (prefers-reduced-motion: reduce) { .acn-vn :is(.aviso-pulse, .acn-chat-fab) { animation: none; } }
 @media print { .acn-gav, .acn-cta-pilha, .acn-chat-raiz, .aviso-widget { display: none !important; } }
+
+/* com a gaveta aberta, o que flutua no canto sai de cima do rodapé dela (no toque, o responsivo.css já tirava) */
+html body:has(.acn-gav) :is(.aviso-widget, .acn-cta-pilha, .acn-chat-fab):not(#acn) { display: none !important; }
+/* o 📌 recolhido aparecia por trás da borda do chat aberto */
+html body:has(.acn-chat-painel) .aviso-widget.aviso-min:not(#acn) { display: none !important; }
