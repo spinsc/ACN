@@ -6,9 +6,15 @@ import { ImagemPrivada, LinkDeArquivo, GrupoDeArquivos, BotaoBaixarArquivo } fro
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { nomeSeguroDeArquivo } from './FormatosArquivo';
 import { Botao, Faixa } from './Interface';
+import { mdiClose, mdiImageOutline, mdiPaperclip, mdiVideoOutline } from '@mdi/js';
+import Icone from './Icone';
 import { ACEITA_NO_CAMPO, MAXIMO_DE_ANEXOS, conferirEscolha, especieDoAnexo, lerAnexos, tamanhoBR, temMiniatura, type AnexoDaAgenda } from './AgendaAnexosRegras';
 
-const marca = (a: { nome?: string; tipo?: string }) => especieDoAnexo(a) === 'video' ? '🎬' : '🖼️';
+// `vn`: desenhos no lugar das figurinhas, para a tela no visual novo. O Calendário ainda não migrou e segue como estava (PLANO_VISUAL_NOVO.md, etapa 25).
+const marca = (a: { nome?: string; tipo?: string }, vn?: boolean) => {
+  const video = especieDoAnexo(a) === 'video';
+  return vn ? <Icone path={video ? mdiVideoOutline : mdiImageOutline} size={15} /> : video ? '🎬' : '🖼️';
+};
 
 /**
  * Envia os arquivos escolhidos, um de cada vez, e para no primeiro que falhar. Devolve o que já subiu e o que sobrou, para quem chama guardar os dois:
@@ -27,9 +33,9 @@ export async function enviarAnexosDaAgenda(novos: File[]): Promise<{ enviados: A
 }
 
 /** O campo do formulário: `anexos` já estão guardados; `novos` sobem na hora de salvar. */
-export function CampoDeAnexos({ anexos, novos, onAnexos, onNovos, desativado }: {
+export function CampoDeAnexos({ anexos, novos, onAnexos, onNovos, desativado, vn }: {
   anexos: AnexoDaAgenda[]; novos: File[];
-  onAnexos: (lista: AnexoDaAgenda[]) => void; onNovos: (lista: File[]) => void; desativado?: boolean;
+  onAnexos: (lista: AnexoDaAgenda[]) => void; onNovos: (lista: File[]) => void; desativado?: boolean; vn?: boolean;
 }) {
   const campo = useRef<HTMLInputElement>(null);
   const [recusas, setRecusas] = useState<string[]>([]);
@@ -50,17 +56,17 @@ export function CampoDeAnexos({ anexos, novos, onAnexos, onNovos, desativado }: 
   return (
     <div className="acn-agan-campo">
       <input ref={campo} type="file" accept={ACEITA_NO_CAMPO} multiple hidden onChange={escolher} aria-label="Fotos e vídeos do compromisso" />
-      <Botao pequeno onClick={() => campo.current?.click()} disabled={desativado || linhas.length >= MAXIMO_DE_ANEXOS}>📎 Anexar fotos ou vídeos</Botao>
+      <Botao pequeno icone={vn ? mdiPaperclip : undefined} onClick={() => campo.current?.click()} disabled={desativado || linhas.length >= MAXIMO_DE_ANEXOS}>{vn ? '' : '📎 '}Anexar fotos ou vídeos</Botao>
       <div className="acn-ajuda">Até {MAXIMO_DE_ANEXOS} arquivos, de 50 MB cada.</div>
       {recusas.length > 0 && <Faixa tom="erro">{recusas.map(r => <div key={r}>{r}</div>)}</Faixa>}
       {linhas.length > 0 && (
         <ul className="acn-agan-escolhidos">
           {linhas.map(l => (
             <li key={l.chave}>
-              <span className="acn-agan-nome">{marca(l)} {l.nome}</span>
+              <span className="acn-agan-nome">{marca(l, vn)}{vn ? '' : ' '}{l.nome}</span>
               <span className="acn-ajuda">{l.tamanho ? tamanhoBR(l.tamanho) : ''}</span>
               <BotaoBaixarArquivo valor={l.guardado} nome={l.nome} />
-              <Botao pequeno variante="perigo-sec" onClick={l.tirar} disabled={desativado} title={'Tirar ' + l.nome} aria-label={'Tirar ' + l.nome}>✕</Botao>
+              <Botao pequeno variante="perigo-sec" onClick={l.tirar} disabled={desativado} title={'Tirar ' + l.nome} aria-label={'Tirar ' + l.nome} icone={vn ? mdiClose : undefined}>{vn ? undefined : '✕'}</Botao>
             </li>
           ))}
         </ul>
@@ -70,7 +76,7 @@ export function CampoDeAnexos({ anexos, novos, onAnexos, onNovos, desativado }: 
 }
 
 /** Os anexos de um compromisso já salvo: foto vira miniatura; vídeo (e foto que o navegador não desenha) aparece pelo nome. O clique abre em outra aba. */
-export function AnexosDoCompromisso({ valor }: { valor: unknown }) {
+export function AnexosDoCompromisso({ valor, vn }: { valor: unknown; vn?: boolean }) {
   const anexos = lerAnexos(valor);
   if (!anexos.length) return null;
   return (
@@ -78,7 +84,7 @@ export function AnexosDoCompromisso({ valor }: { valor: unknown }) {
     <div className="acn-agan-lista">
       {anexos.map(a => (
         <LinkDeArquivo nome={a.nome} foto={temMiniatura(a)} key={a.arquivo} valor={a.arquivo} className={temMiniatura(a) ? 'acn-agan-mini' : 'acn-agan-ficha'} title={'Abrir ' + a.nome}>
-          {temMiniatura(a) ? <ImagemPrivada valor={a.arquivo} alt={a.nome} /> : <>{marca(a)} {a.nome}</>}
+          {temMiniatura(a) ? <ImagemPrivada valor={a.arquivo} alt={a.nome} /> : <>{marca(a, vn)}{vn ? '' : ' '}{a.nome}</>}
         </LinkDeArquivo>
       ))}
     </div>

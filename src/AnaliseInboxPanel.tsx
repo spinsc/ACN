@@ -6,9 +6,8 @@ import { SeloVn } from './VisualNovo';
 import { GavetaVn } from './VisualNovoPaineis';
 import Icone from './Icone';
 import { mdiClipboardTextSearchOutline, mdiRefresh, mdiCheckCircleOutline, mdiTimerSand, mdiCancel, mdiBriefcaseOutline, mdiGavel, mdiNoteTextOutline, mdiChevronUp, mdiChevronDown } from '@mdi/js';
-import { SETOR_LABEL, concluirAnaliseSetor, reabrirAnaliseSetor, podeCancelarAnalise, cancelarSolicitacaoAnalise, MarcaEditada, ParecerEditavel, autoriaDoParecer } from './AnaliseWidget';
+import { SETOR_LABEL, concluirAnaliseSetor, reabrirAnaliseSetor, podeCancelarAnalise, cancelarSolicitacaoAnalise, MarcaEditada, ParecerEditavel, autoriaDoParecer, type SetorDaAnalise, type SolicitacaoComSetores } from './AnaliseWidget';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Livre } from './LivreTipos';
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Painel Inbox de Análises Orçamentárias
@@ -18,7 +17,7 @@ import type { Livre } from './LivreTipos';
 
 // A cor de cada setor vem do design.css ([data-setor] define --acn-setor); a gaveta é a GavetaVn, a mesma das Menções e dos Avisos.
 
-const fmtDT = (v: string) => {
+const fmtDT = (v: string | null) => {
   if (!v) return '—';
   try { return new Date(v).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }); } catch { return v; }
 };
@@ -73,7 +72,7 @@ interface Props {
 }
 
 export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange, onNavigate }: Props) {
-  const [analises, setAnalises]     = useState<Livre[]>([]);
+  const [analises, setAnalises]     = useState<SolicitacaoComSetores[]>([]);
   const [loading, setLoading]       = useState(true);
   const [erro, setErro]             = useState('');   // leitura recusada nunca vale como "nenhuma análise pendente"
   const [salvando, setSalvando]     = useState<Record<string, boolean>>({});
@@ -97,10 +96,10 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
   const analisesFiltradas = React.useMemo(() => {
     // só solicitações que pedem análise de algum setor desta pessoa
     // (em "Pendentes", quem não é Admin só vê o que o seu setor ainda não analisou)
-    const minhas = analises.filter(sol => (sol.analise_setores || []).some((s: Livre) =>
+    const minhas = analises.filter(sol => (sol.analise_setores || []).some(s =>
       setorOpcoes.includes(s.setor) && (veTodosSetores || filtro !== 'pendente' || s.status === 'pendente')));
     if (setorFiltro === 'todos') return minhas;
-    return minhas.filter(sol => (sol.analise_setores || []).some((s: Livre) => s.setor === setorFiltro));
+    return minhas.filter(sol => (sol.analise_setores || []).some(s => s.setor === setorFiltro));
   }, [analises, setorFiltro, setorOpcoes, filtro, veTodosSetores]);
 
   const load = useCallback(async () => {
@@ -130,8 +129,8 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
   useEffect(() => { load(); }, [load]);
   useEffect(() => { refreshCount(); }, [refreshCount]);
 
-  const concluirSetor = async (solicitacao: Livre, setor: Livre) => {
-    if (!await confirmar(`Concluir a análise do setor ${setor?.setor || setor?.nome || ''}?`)) return;
+  const concluirSetor = async (solicitacao: SolicitacaoComSetores, setor: SetorDaAnalise) => {
+    if (!await confirmar(`Concluir a análise do setor ${setor?.setor || ''}?`)) return;
     const key = setor.id;
     setSalvando(prev => ({ ...prev, [key]: true }));
     try {
@@ -145,7 +144,7 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
     setSalvando(prev => ({ ...prev, [key]: false }));
   };
 
-  const reabrirSetor = async (setor: Livre) => {
+  const reabrirSetor = async (setor: SetorDaAnalise) => {
     await reabrirAnaliseSetor(setor);
     await load();
     await refreshCount();
@@ -188,7 +187,7 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
           )}
 
           {analisesFiltradas.map(sol => {
-            const setores: Livre[] = sol.analise_setores || [];
+            const setores = sol.analise_setores || [];
             const pendentes = setores.filter(s => s.status !== 'analisado').length;
             const exp = expandido[sol.id] !== false; // padrão expandido
             const origem = sol.origem === 'licitacao' ? 'Licitação' : sol.origem === 'crm' ? 'CRM' : sol.origem;

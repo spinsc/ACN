@@ -115,16 +115,16 @@ async function widget() {
   const { page, gravacoes, browser } = t;
   try {
     await page.goto(BASE + '#/sac', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
-    await page.waitForSelector('.acn-agw-card', { timeout: 30000 }); await espera(1500);
-    confere('o cartão da agenda mostra a foto e o vídeo', await page.evaluate(() => !!document.querySelector('.acn-agw-card .acn-agan-mini img') && !!document.querySelector('.acn-agw-card .acn-agan-ficha')));
-    await clicar(page, '.acn-agw', '+ Novo'); await espera(600);
-    const campo = await page.$('.acn-agw-form input[type=file]');
+    await page.waitForSelector('.acn-vag-card', { timeout: 30000 }); await espera(1500);
+    confere('o cartão da agenda mostra a foto e o vídeo', await page.evaluate(() => !!document.querySelector('.acn-vag-card .acn-agan-mini img') && !!document.querySelector('.acn-vag-card .acn-agan-ficha')));
+    await clicar(page, '.acn-vag', 'Novo'); await espera(600);
+    const campo = await page.$('.acn-vag-form input[type=file]');
     confere('o formulário da agenda do topo tem o campo', !!campo);
     await campo.uploadFile(FOTO); await espera(500);
-    await page.type('.acn-agw-form .acn-agw-campo', 'ZZTESTE topo');
-    await page.$eval('.acn-agw-form input[type=datetime-local]', (e) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '2027-01-07T09:00'); e.dispatchEvent(new Event('input', { bubbles: true })); });
-    await (await page.$('.acn-agw')).screenshot({ path: path.join(fotos, 'agenda_topo.png') });
-    await clicar(page, '.acn-agw-form', 'Salvar'); await espera(2000);
+    await page.type('.acn-vag-form input.acn-input', 'ZZTESTE topo');
+    await page.$eval('.acn-vag-form input[type=datetime-local]', (e) => { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(e, '2027-01-07T09:00'); e.dispatchEvent(new Event('input', { bubbles: true })); });
+    await (await page.$('.acn-vag')).screenshot({ path: path.join(fotos, 'agenda_topo.png') });
+    await clicar(page, '.acn-vag-form', 'Salvar'); await espera(2000);
     const g = gravados(gravacoes);
     confere('grava o compromisso com o anexo', envios(gravacoes).length === 1 && g.length === 1 && JSON.parse(g[0].corpo)[0].anexos.length === 1, g.length ? g[0].corpo : 'sem gravação');
     confere('nenhuma falha de página', t.falhasDePagina.length === 0, t.falhasDePagina.join(' | '));
