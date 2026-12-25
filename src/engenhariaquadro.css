@@ -56,8 +56,8 @@ html body .acn-vn .acn-eq-num.ativo:not(#acn) { border-color: var(--acn-vn-ligad
 html body .acn-vn .acn-eq-ag-rot > span:not(#acn) { font-size: 12px; }
 .acn-eq-ag-cel { min-width: 0; min-height: 52px; display: flex; flex-direction: column; gap: 4px; padding: 4px; border-left: 1px solid var(--acn-vn-linha-2); }
 :is(.acn-eq-ag-cel, .acn-eq-ag-mdia):is(.fds, .outro, .passado:not(.vazia)) { background: var(--acn-vn-folha-2); }
-:is(.acn-eq-ag-cel, .acn-eq-ag-mdia).hoje { background: var(--acn-vn-escolhido); }
-.acn-eq-ag-cel.choque { background: var(--acn-vn-ruim-linha); box-shadow: inset 0 0 0 2px var(--acn-vn-ruim-borda); }
+.acn-vn .acn-eq-agenda :is(.acn-eq-ag-cel, .acn-eq-ag-mdia).hoje { background: var(--acn-vn-escolhido); }
+.acn-vn .acn-eq-agenda .acn-eq-ag-cel.choque { background: var(--acn-vn-ruim-linha); box-shadow: inset 0 0 0 2px var(--acn-vn-ruim-borda); }
 .acn-eq-ag-vazia { padding: 18px; border-top: 1px solid var(--acn-vn-linha); text-align: center; color: var(--acn-vn-apagado); }
 .acn-eq-visita { min-width: 0; min-height: 32px; box-sizing: border-box; padding: 5px 8px; border: 1px solid var(--acn-vn-borda); border-left: 4px solid var(--acn-vn-link); border-radius: 7px; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); font-size: 12px; font-weight: 600; line-height: 1.3; overflow-wrap: anywhere; cursor: pointer; }
 .acn-eq-visita em { display: block; font-style: normal; font-weight: 500; color: var(--acn-vn-apagado); }
@@ -107,7 +107,9 @@ html body .acn-vn .acn-eq-modal-campos .acn-input:not(#acn) { width: 100%; box-s
   .acn-eq-numeros { padding: 0 12px 8px; }
   .acn-eq-faixas, .acn-vn .acn-eq-dica { padding-inline: 12px; }
   .acn-eq-rola { padding-inline: 12px; }
-  /* no celular o quadro rola com a página (a barra ocuparia metade da altura); só as colunas correm de lado */
+}
+/* no celular, também deitado, o quadro rola com a página (a barra ocuparia metade da altura); só as colunas correm de lado */
+@media (max-width: 639.98px), (max-height: 520px) {
   .acn-eq[data-visao=quadro] { overflow-y: auto; }
   .acn-eq-quadro { flex: 0 0 auto; min-height: 60vh; }
   .acn-eq-quadro .acn-vn-coluna-corpo { overflow: visible; }

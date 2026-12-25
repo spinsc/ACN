@@ -30,6 +30,11 @@ const clicar = async (p, s, t, ms = 500) => {
 const foto = (p, n) => (FOTOS ? p.screenshot({ path: path.join(FOTOS, 'eng-' + n + '.png') }) : null);
 const DET = '.acn-eng .acn-vn-detalhe ', ITEM = '.acn-eng .acn-vn-item-abrir', VISAO = '.acn-eng .acn-vn-visao button', ABA = '.acn-eng .acn-vn-abas [role=tab]', ACAO = DET + '.acn-vn-acoes .acn-b', DIALOGO = '.acn-dialogo-rodape .acn-dialogo-btn';
 const hash = p => p.evaluate(() => location.hash);
+async function filtrado() {   // o item gravado que sai do filtro: o detalhe acompanha a última leitura e não oferece o passo de novo
+  const d = JSON.parse(JSON.stringify(dados.DEMANDAS)), alvo = d.find(x => x.titulo === 'Medir o carro do cliente');
+  const t = await abrirEm('/engenharia/quadro?visao=lista&foco=atrasados', { simular: (u, r) => (/\/demandas_avulsas\?/.test(u) ? { body: /object\+json/.test(r.headers().accept || '') ? d.find(x => u.includes(x.id)) || null : u.includes('id=eq.') ? d.filter(x => u.includes(x.id)) : d } : dados.simular(u, r)), escritaSimulada: (u, m, c, cab) => { if (m === 'PATCH' && u.includes(alvo.id)) Object.assign(alvo, JSON.parse(c)); return ESCRITA(u, m, c, cab); } }), { p } = t;
+  try { await clicar(p, ITEM, 'Medir o carro'); await clicar(p, ACAO, 'Concluir', 700); await clicar(p, DIALOGO + ':not(.secundario)', '', 2200); const x = await texto(p, DET.trim()); confere('saiu do filtro: o detalhe diz Concluída e não oferece Concluir de novo', (await textos(p, ITEM)).length === 1 && /Concluída em/.test(x) && (await textos(p, ACAO)).join('|') === 'Abrir', [x, await textos(p, ACAO)]); confere('a busca tem o nome de sempre', !!(await p.$('[aria-label="Buscar no quadro da Engenharia"]'))); semErro(t); } finally { await t.browser.close(); }
+}
 const semErro = t => confere('sem erro de página', !t.falhasDePagina.filter(x => !/SecurityError.*localStorage/.test(x)).length, t.falhasDePagina);
 const gravou = (t, m, r) => t.gravacoes.filter(g => g.metodo === m && r.test(g.url)).map(g => ({ url: decodeURIComponent(g.url), corpo: JSON.parse(g.corpo || 'null') }));
 
@@ -101,7 +106,7 @@ async function falha() {
   const a = await abrirEm('/engenharia/analise', { simular: quando(/sac_ordens_servico\?/) }); try { confere('análise: diz que não leu as OS', /Não foi possível ler o acompanhamento/.test(await texto(a.p, '.acn-eng .acn-faixa')) && !(await a.p.$('[data-teste=os-veiculares]'))); } finally { await a.browser.close(); }
 }
 
-const TAMANHOS = { computador: { largura: 1440, altura: 900 }, escuro: { largura: 1440, altura: 900, escuro: true }, notebook: { largura: 1180, altura: 720 }, deitado: { largura: 1024, altura: 768, toque: true }, tablet: { largura: 768, altura: 1024, toque: true, escuro: true }, celular: { largura: 390, altura: 780, toque: true }, pequeno: { largura: 340, altura: 660, toque: true, escuro: true } };
+const TAMANHOS = { computador: { largura: 1440, altura: 900 }, escuro: { largura: 1440, altura: 900, escuro: true }, notebook: { largura: 1180, altura: 720 }, deitado: { largura: 1024, altura: 768, toque: true }, tablet: { largura: 768, altura: 1024, toque: true, escuro: true }, celular: { largura: 390, altura: 780, toque: true }, 'celular-deitado': { largura: 780, altura: 390, toque: true }, pequeno: { largura: 340, altura: 660, toque: true, escuro: true } };
 const layout = Object.fromEntries(Object.entries(TAMANHOS).map(([nome, o]) => ['layout-' + nome, async () => {
   const t = await abrirEm('/engenharia/quadro', o), { p } = t, estreito = o.largura < 960;
   const mede = async (parte, raiz) => { await foto(p, `${nome}-${parte}`); const r = await medir(p, raiz); confere(`${nome}: ${parte} sem problema de leitura ou corte`, !r.length, r.slice(0, 8)); };
@@ -117,7 +122,7 @@ const layout = Object.fromEntries(Object.entries(TAMANHOS).map(([nome, o]) => ['
 }]));
 
 (async () => {
-  const partes = { lista, passos, operador, analise, falha, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
+  const partes = { lista, passos, filtrado, operador, analise, falha, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
   const trabalhar = async () => { for (let x; (x = fila.shift());) try { await x[1](); } catch (e) { erros.push(`${x[0]} parou: ${String(e && e.stack || e).slice(0, 500)}`); } };
   await Promise.all(Array.from({ length: 5 }, trabalhar));
   for (const e of erros) console.log('FALHA ' + e);

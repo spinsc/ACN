@@ -55,7 +55,7 @@ export function BuscaVn({ valor, onChange, dica, className, ...resto }: { valor:
   return (
     <label className={juntar('acn-vn-busca', className)}>
       <Icone path={mdiMagnify} size={17} />
-      <input {...resto} type="search" value={valor} placeholder={dica} aria-label={dica} onChange={e => onChange(e.target.value)} />
+      <input {...resto} type="search" value={valor} placeholder={dica} aria-label={resto['aria-label'] ?? dica} onChange={e => onChange(e.target.value)} />
       {valor && <button type="button" className="acn-vn-busca-limpar" title="Limpar a busca" aria-label="Limpar a busca" onClick={() => onChange('')}><Icone path={mdiClose} size={16} /></button>}
     </label>
   );

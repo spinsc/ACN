@@ -379,7 +379,8 @@ export default function EngenhariaQuadroTela({ currentUser }: Props) {
             }}
             aviso={naLista.length === 0 ? <p className="acn-vn-vazio">Nada com os filtros escolhidos.</p> : undefined}
             semEscolha="Escolha um item da lista para ver a situação, o prazo e os próximos passos."
-            detalhe={it => <DetalheEng it={it} hoje={hoje} gerente={gerente} ocupado={ocupado} aoAbrir={abrir} aoMover={soltar} />} />
+            // o item que saiu do filtro ao ser gravado: o detalhe mostra a última leitura, nunca a cópia de antes
+            detalhe={it => <DetalheEng it={itens.find(x => x.chave === it.chave) || it} hoje={hoje} gerente={gerente} ocupado={ocupado} aoAbrir={abrir} aoMover={soltar} />} />
         ) : visao === 'tabela' ? (
           <div className="acn-eq-rola">
             <table className="acn-tabela acn-eq-tabela">
