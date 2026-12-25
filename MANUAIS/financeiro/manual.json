@@ -6,6 +6,7 @@
   "ordem": 7,
   "atualizadoEm": "2026-12-24",
   "mudancas": [
+    { "data": "2026-12-24", "texto": "Menu novo do sistema: o Financeiro fica em Adm., no menu verde da esquerda; no celular, no Menu da barra de baixo. As fotos ainda mostram o menu antigo." },
     { "data": "2026-12-24", "texto": "Contas a pagar: a nota de serviço recebida vira título sozinha, pelo valor líquido; a de prestador já pago por outro caminho espera na visão nova Notas de serviço, para ligar à conta que existe, criar o título ou dispensar. Uma foto nova." },
     { "data": "2026-12-24", "texto": "Carregar do Focco (contas a pagar e a receber em aberto, com conferência linha a linha e desfazer), aviso diário do Financeiro no painel Avisos (vencimentos e saldo negativo, sem valores) e, no painel do emissor, também os conhecimentos de frete e as notas de serviço. Uma foto nova." },
     { "data": "2026-12-24", "texto": "Contas a pagar: Registrar como já pago passa a valer até 31/01/2027." },

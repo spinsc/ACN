@@ -37,7 +37,7 @@ html body .acn-vn.acn-sidebar .sidebar-item:hover:not(#acn) { background: var(--
 html body .acn-vn.acn-sidebar .sidebar-item.active:not(#acn) { background: var(--acn-vn-acao); color: #fff; font-weight: 700; }
 html body .acn-vn.acn-sidebar button:focus-visible:not(#acn) { outline: 3px solid var(--acn-vn-link); outline-offset: -3px; box-shadow: none; }
 html body .acn-vn.acn-sidebar .sidebar-item.active:focus-visible:not(#acn) { outline-color: #fff; }
-.acn-sidebar .sidebar-icone { flex: 0 0 auto; color: var(--acn-vn-apagado); }
+.acn-sidebar .sidebar-icone { flex: 0 0 auto; color: var(--acn-cor, var(--acn-vn-apagado)); }
 .acn-sidebar .sidebar-item.active .sidebar-icone { color: #fff; }
 .sidebar-rotulo { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 html body .acn-sidebar .sidebar-contador:not(#acn) { flex: 0 0 auto; min-width: 22px; height: 20px; padding: 0 7px; border-radius: 10px; background: #ffe4a3; color: #4a3200; font: 700 12px/20px var(--acn-font); text-align: center; }
@@ -115,7 +115,8 @@ html body .acn-senha-jan .acn-senha-campo input:not(#acn) { width: 100%; min-wid
 .acn-vn.acn-vn-pe { display: none; }
 
 @media (min-width: 1024px) {
-  .acn-sidebar .sidebar-section { display: none; }
+  /* o título fechado só aparece aqui se a pessoa o recolheu na tela estreita e alargou a janela */
+  .acn-sidebar .sidebar-section[aria-expanded=true] { display: none; }
   .acn-sidebar .acn-vn-menu-grupo:not([data-escolhido]) { display: none; }
   html body .acn-mob-overlay:not(#acn) { left: var(--acn-vn-trilho-larg); }
 }
@@ -134,8 +135,8 @@ html body .acn-senha-jan .acn-senha-campo input:not(#acn) { width: 100%; min-wid
   /* o que fica preso ao pé da tela sobe a altura da barra */
   html body.acn-vn-com-pe :is(.acn-avisos, .acn-barra-selecao, .acn-crm-lote-barra, .acn-lic-undo, .acn-lic-min, .acn-crm-ab-min, .acn-cta-banner, .acn-soltar-dica):not(#acn) { margin-bottom: var(--acn-vn-pe-alt); }
   html body.acn-vn-com-pe .acn-chat-raiz:not(:has(> .acn-chat-painel)):not(#acn) { margin-bottom: var(--acn-vn-pe-alt); }
-  /* o 📌 é posto pelo lado de cima (mouse) ou pelo de baixo (toque) */
-  html body.acn-vn-com-pe .aviso-widget.aviso-min:not(#acn) { margin-top: calc(-1 * var(--acn-vn-pe-alt)); margin-bottom: var(--acn-vn-pe-alt); }
+  /* o 📌: no toque é preso pelo pé (responsivo.css) e sobe aqui; com o mouse a posição já conta a barra (AvisoSistemaWidget.tsx) */
+  html body.acn-vn-com-pe .aviso-widget.aviso-min:not(#acn) { margin-bottom: var(--acn-vn-pe-alt); }
 
   html body.acn-vn-menu-aberto :is(.aviso-widget, .acn-chat-raiz):not(#acn) { display: none !important; }
 
@@ -154,6 +155,7 @@ html body .acn-senha-jan .acn-senha-campo input:not(#acn) { width: 100%; min-wid
   html body .acn-header :is(button, .acn-notif):focus-visible:not(#acn) { outline-color: #7fdcc6; }
   html body .acn-header .acn-user-menu:not(#acn) { top: 56px; right: 8px; }
   .acn-busca { flex: 0 1 380px; }
+  html body .acn-header .acn-busca-resultados:not(#acn) { max-height: min(520px, calc(100dvh - 130px)); }
 
   /* menu: ocupa a área entre o cabeçalho e a barra; cada tela é um cartão */
   html body .acn-vn.acn-sidebar:not(#acn) { top: 52px; bottom: var(--acn-vn-pe-alt); left: 0; right: 0; width: auto; border: 0; background: var(--acn-vn-fundo); box-shadow: none; transition: none; }
@@ -180,5 +182,11 @@ html body .acn-senha-jan .acn-senha-campo input:not(#acn) { width: 100%; min-wid
   html body .acn-header .acn-busca-campo input:not(#acn) { font-size: 16px !important; }
   html body .acn-header .acn-busca-resultados:not(#acn) { left: 8px !important; right: 8px !important; max-height: calc(100dvh - 196px) !important; }
 }
+
+/* Com os 92 px do trilho, a coluna do quadro do SAC no tablet deitado ficou menor que o texto do cartão (a mesma correção que o cartão de lote já tem no design.css) */
+html body .acn-kb-card.abrivel { grid-template-columns: minmax(0, 1fr); }
+html body .acn-kb-card.abrivel > * { min-width: 0; max-width: 100%; overflow-wrap: break-word; }
+html body .acn-kb-card.abrivel > .acn-kb-topo { flex-wrap: wrap; }
+html body .acn-kb-card.abrivel > .acn-acoes-linha .acn-b:not(#acn) { max-width: 100%; height: auto; white-space: normal; text-align: left; }
 
 @media print { .acn-vn.acn-vn-trilho, .acn-vn.acn-vn-pe, .acn-vn.acn-sidebar, .acn-mob-overlay { display: none !important; } html body .acn-vn.acn-header:not(#acn) { display: none !important; } }

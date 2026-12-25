@@ -86,6 +86,12 @@ async function larga() {
     confere('atalho interno também pergunta, e o recado espera', await pergunta() && await p.evaluate(() => window.__veio) === 0);
     await responder('Fechar sem salvar'); await espera(500); confere('sair sem salvar: abre a tela e manda o recado uma vez', (await hash(p)).startsWith('#/pcp') && await p.evaluate(() => window.__veio) === 1, [await hash(p), await p.evaluate(() => window.__veio)]);
 
+    // o recado de uso único acompanha a navegação dele, mesmo que outra seja tentada com a pergunta na tela
+    await sujar(); await p.click('#vn-prova'); await p.keyboard.type('x');
+    await p.evaluate(() => { const ir = aba => window.dispatchEvent(new CustomEvent('acn:trocar-aba', { detail: { aba } })); window.__acnDeepLink = { prova: 1 }; ir('marketing'); window.__acnDeepLink = null; ir('clientes'); }); await espera(400);
+    confere('duas navegações: uma pergunta, e o recado guardado', await pergunta() && await p.evaluate(() => window.__acnDeepLink) === null);
+    await responder('Fechar sem salvar'); confere('segue a primeira', (await hash(p)).startsWith('#/marketing'), await hash(p)); await irPeloMenu('Controle', 'PCP');
+
     // botões do cabeçalho, menu da pessoa, senha, escuro
     const botoes = await p.evaluate(() => [...document.querySelectorAll('.acn-notif')].map(x => x.textContent.trim().replace(/\d+$/, '')));
     confere('Menções, Avisos e Análise', botoes.join() === 'Menções,Avisos,Análise', botoes);
@@ -93,6 +99,7 @@ async function larga() {
     const menu = await naVista(p, '.acn-user-menu button');
     confere('menu da pessoa', menu.join() === 'Administração,Modo escuro,Trocar senha,Sair', menu);
     await clicar(p, '.acn-user-menu button', 'Modo escuro'); confere('modo escuro liga', await p.evaluate(() => document.body.classList.contains('dark')));
+    await clicar(p, '.acn-user-btn'); await clicar(p, '.acn-vn-trilho-grupo', 'Comercial'); confere('abrir o menu fecha o da pessoa', !await ver(p, '.acn-user-menu') && await ver(p, '#acn-menu-principal')); await p.keyboard.press('Escape'); await espera(300);
     await clicar(p, '.acn-user-btn'); await clicar(p, '.acn-user-menu button', 'Modo claro'); confere('modo claro volta', await p.evaluate(() => !document.body.classList.contains('dark')));
     await clicar(p, '.acn-user-btn'); await clicar(p, '.acn-user-menu button', 'Trocar senha'); await foto(p, 'larga-senha');
     confere('senha: três campos e os dois botões', await p.evaluate(() => document.querySelectorAll('.acn-senha-jan input[type=password]').length === 3 && [...document.querySelectorAll('.acn-senha-jan .acn-modal-rodape button')].map(x => x.textContent.trim()).join() === 'Salvar senha,Cancelar'));

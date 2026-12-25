@@ -119,10 +119,13 @@ export default function AvisoSistemaWidget({ currentUser }: Livre) {
   const MARGEM = 18;       // mesma margem que o chat usa
   const ENTRE = 10;        // respiro entre os dois botões
 
+  // 24/12/2026 (visual novo): em tela estreita há uma barra no pé, e o pin e o painel ficam acima dela (0 quando a barra não aparece)
+  const PE = () => (document.querySelector('.acn-vn-pe') as HTMLElement | null)?.offsetHeight || 0;
+
   const POS_MINIMIZADO = () => ({
     // centralizado sobre o botão do chat, que é um pouco maior
     x: Math.max(8, window.innerWidth - MARGEM - CHAT + (CHAT - PIN) / 2),
-    y: Math.max(8, window.innerHeight - MARGEM - CHAT - ENTRE - PIN),
+    y: Math.max(8, window.innerHeight - PE() - MARGEM - CHAT - ENTRE - PIN),
   });
 
   // Expandido: sobe a partir do canto, para o painel abrir perto de onde foi
@@ -130,7 +133,7 @@ export default function AvisoSistemaWidget({ currentUser }: Livre) {
   // posição razoável e o efeito abaixo ajusta a altura real.
   const POS_EXPANDIDO = () => ({
     x: Math.max(8, window.innerWidth - 320 - MARGEM),
-    y: Math.max(72, window.innerHeight - MARGEM - CHAT - ENTRE - 360),
+    y: Math.max(72, window.innerHeight - PE() - MARGEM - CHAT - ENTRE - 360),
   });
 
   // posição inicial — já nasce na âncora do estado minimizado (padrão atual)
@@ -149,7 +152,7 @@ export default function AvisoSistemaWidget({ currentUser }: Livre) {
     if (minimizado || !caixaRef.current || dragMoved.current) return;
     const h = caixaRef.current.getBoundingClientRect().height;
     if (!h) return;
-    const y = Math.max(72, window.innerHeight - MARGEM - CHAT - ENTRE - h);
+    const y = Math.max(72, window.innerHeight - PE() - MARGEM - CHAT - ENTRE - h);
     setPos(p => (p && Math.abs(p.y - y) < 2 ? p : { x: POS_EXPANDIDO().x, y }));
   }, [minimizado, avisos.length, mostraForm]);
 

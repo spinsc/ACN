@@ -750,7 +750,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
       if ((e.ctrlKey || e.metaKey) && (e.key === 'k' || e.key === 'K')) {
         e.preventDefault();
         const campo = globalBarRef.current?.querySelector('input');
-        if (campo) { setBuscaMobile(true); setTimeout(() => campo.focus(), 30); }
+        if (campo) { setSidebarOpen(false); setBuscaMobile(true); setTimeout(() => campo.focus(), 30); }
       }
     };
     window.addEventListener('keydown', h);
@@ -1360,13 +1360,13 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
   const abrirGrupo = (secao: string | null) => {
     setGrupoDoMenu(secao);
     setSectionsCollapsed(recolherOutros(gruposVisiveis, secao || grupoDaTela(gruposVisiveis, activeTab) || gruposVisiveis[0]?.section || ''));
-    setBuscaMobile(false); setSidebarOpen(true);
+    setBuscaMobile(false); setMenuUsuario(false); setSidebarOpen(true);
   };
-  const irPeloMenu = (id: string) => { irParaTela(id); setSidebarOpen(false); setBuscaMobile(false); };
+  const irPeloMenu = (id: string) => { irParaTela(id); setSidebarOpen(false); setBuscaMobile(false); setMenuUsuario(false); };
   // o logo e o Início (pedido do usuário em 02/10/2026): a tela inicial; sem acesso a ela, a primeira tela liberada no menu da pessoa (utils/telaInicial.ts)
   const irAoInicio = () => irPeloMenu(telaInicialDoUsuario(SIDEBAR_GROUPS, isVisible));
   const abrirBusca = () => {
-    setSidebarOpen(false);
+    setSidebarOpen(false); setMenuUsuario(false);
     setBuscaMobile(b => !b);
     if (!buscaMobile) setTimeout(() => globalBarRef.current?.querySelector('input')?.focus(), 50);
   };
@@ -1540,7 +1540,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
             )}
             {/* Iniciais do usuário abrem o menu (tema, senha, sair) */}
             <button className="acn-user-btn" data-acn-cor-livre="" aria-haspopup="menu" aria-expanded={menuUsuario}
-              title={currentUser?.nome || 'Usuário'} onClick={() => setMenuUsuario(m => !m)}>
+              title={currentUser?.nome || 'Usuário'} onClick={() => { setSidebarOpen(false); setMenuUsuario(m => !m); }}>
               {String(currentUser?.nome || 'U').trim().split(/\s+/).filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase()}
             </button>
           </div>
@@ -1575,7 +1575,7 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
         {sessaoOriginalAdmin && (
           <div className="acn-vn acn-faixa-vercomo">
             <span><Icone path={mdiEyeOutline} size={20} /><span>Visualizando o sistema como <strong>{currentUser?.nome}</strong> ({currentUser?.perfil || '—'})</span></span>
-            <button onClick={voltarParaAdmin}>← Voltar ao Admin</button>
+            <button onClick={() => { void podeSairDoDetalhe().then(pode => { if (pode) void voltarParaAdmin(); }); }}>← Voltar ao Admin</button>
           </div>
         )}
 

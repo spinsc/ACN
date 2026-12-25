@@ -487,6 +487,10 @@
     "mudancas": [
       {
         "data": "2026-12-24",
+        "texto": "Menu novo do sistema: o Financeiro fica em Adm., no menu verde da esquerda; no celular, no Menu da barra de baixo. As fotos ainda mostram o menu antigo."
+      },
+      {
+        "data": "2026-12-24",
         "texto": "Contas a pagar: a nota de serviço recebida vira título sozinha, pelo valor líquido; a de prestador já pago por outro caminho espera na visão nova Notas de serviço, para ligar à conta que existe, criar o título ou dispensar. Uma foto nova."
       },
       {

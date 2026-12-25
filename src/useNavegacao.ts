@@ -55,10 +55,11 @@ function bloqueioDaDecisao(d: Decisao): Bloqueio | null {
  *  quem chamou não continua, e `seguir` faz a navegação se a pessoa quiser sair. Sem nada por salvar, devolve `true` na hora (o caminho de sempre). */
 function sairSemPerguntar(seguir: () => void): boolean {
   if (!detalheTemAlteracao()) return true;
-  void podeSairDoDetalhe().then(pode => {
-    if (pode) seguir();
-    else (window as unknown as { __acnDeepLink?: unknown }).__acnDeepLink = null;   // ficou na tela: o recado de uso único não pode abrir nada depois
-  });
+  // o recado de uso único é desta navegação: sai do global (ficando na tela, ele não pode abrir nada depois) e volta só se a pessoa quiser seguir
+  const global = window as unknown as { __acnDeepLink?: unknown };
+  const recado = global.__acnDeepLink;
+  global.__acnDeepLink = null;
+  void podeSairDoDetalhe().then(pode => { if (pode) { global.__acnDeepLink = recado; seguir(); } });
   return false;
 }
 
