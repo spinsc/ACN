@@ -46,7 +46,7 @@ export function JanelaDeFalta({ tipo, opl, ocupado, onConfirmar, onClose }: { ti
   };
 
   return (
-    <JanelaVn nome={t.aria} tamanho="media" titulo={`${t.titulo} — OP ${opl.opl}`} onFechar={onClose}
+    <JanelaVn nome={t.aria} className="acn-alm-falta" tamanho="media" titulo={`${t.titulo} — OP ${opl.opl}`} onFechar={onClose}
       rodape={<>
         <Botao variante={tipo === 'falta' ? 'perigo' : 'primario'} disabled={ocupado} onClick={confirmar}>{ocupado ? t.ocupado : t.botao}</Botao>
         <Botao onClick={onClose}>Cancelar</Botao>

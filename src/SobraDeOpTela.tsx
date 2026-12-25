@@ -102,7 +102,7 @@ function JanelaDaSobra({ op, usuario, onFechar, onFeito, onMudouDeEtapa }: {
   };
 
   return (
-    <JanelaVn nome={`O que voltou da OP ${op.opl}`} tamanho="media" classeFundo="acn-est-sobre" titulo={`O que voltou — OP ${op.opl}`} onFechar={onFechar}
+    <JanelaVn nome={`O que voltou da OP ${op.opl}`} className="acn-sobra-jan" tamanho="media" classeFundo="acn-est-sobre" titulo={`O que voltou — OP ${op.opl}`} onFechar={onFechar}
       rodape={<>
         <Botao variante="primario" disabled={gravando} onClick={devolver}>{gravando ? 'Gravando...' : 'Devolver ao estoque'}</Botao>
         <Botao disabled={gravando} onClick={() => { setErro(''); void gravar([], perguntaSemDevolver(op)); }}>{podeFicarGuardado(op) ? 'Fica guardado com a OP' : 'Nada voltou'}</Botao>

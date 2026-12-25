@@ -2,6 +2,9 @@
 // NovaOpOsModal — criação centralizada de OP (Ordem de Produção) ou OS
 // Pode ser chamado de qualquer aba: Comercial/CRM, card CRM, SAC, etc.
 // ─────────────────────────────────────────────────────────────────────────────
+import { OndeDoPedido } from './PedirCadastroDoItem';
+import { faltasDaNovaOp, linhaDeFaltasDaNovaOp } from './FaltasDaNovaOp';
+import { podeDescartarJanela } from './JanelaFecharFora';
 import React, { useState, useEffect, useRef } from 'react';
 import { bancoOp as supabase, bancoCrm } from './banco';
 import { enviarArquivoPrivado } from './ArquivoPrivado';   // 26/11/2026 (plano do bucket privado, B2)
@@ -294,6 +297,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
   const itensDaVendaRef = useRef<ItemDemanda[] | null>(null);   // 03/12/2026: os itens vendidos já ligados ao cadastro pela conferência de código, para a OP gravar o vínculo
   const salvandoRef = useRef(false);   // 7.x (14/10/2026): trava o clique duplo em "Criar" — a conferência do CEP e a do número demoram, e o botão só desabilita depois delas
   const [erro, setErro]       = useState('');
+  const [tentou, setTentou]   = useState(false);   // 6.2: a linha "Falta:" fica vermelha depois do primeiro clique em Criar
   // Pedido de venda: com PV, a OP se liga à oportunidade do CRM com aquele número
   // (e libera carregar os itens da formação oficial); sem PV, o número da OP é digitado.
   const [semPv, setSemPv]         = useState(false);
@@ -374,7 +378,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
     const nome = novoModeloReboque.trim();
     if (!nome) return;
     const { error } = await supabase.from('oples_reboque_modelos').insert([{ nome }]);
-    if (error && !/duplicate/i.test(error.message)) { alert('Erro ao salvar modelo: ' + error.message); return; }
+    if (error && !/duplicate/i.test(error.message)) { alert('Erro ao salvar modelo: ' + explicarErroDoBanco(error)); return; }
     setF('modelo', nome);
     setNovoModeloReboque('');
     setMostrandoNovoModelo(false);
@@ -445,7 +449,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
       setForm({ ...VAZIO, data_entrada: hojeISO(), ...(pre || {}) });
     }
     setSemPv(false); setPvAchados(null); setPvCard(null); setPvErro(null);
-    setErro('');
+    setErro(''); setTentou(false);
   }, [isOpen, crmCard?.id]);
 
   useEffect(() => {
@@ -473,7 +477,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
     let vivo = true;
     supabase.from('crm_oportunidades_basico').select('id,titulo,numero_pv').eq('licitacao_processo_id', form.licitacao_id).limit(2).then(({ data, error }) => {
       if (!vivo) return;
-      if (error) { mostrarAviso(`Não deu para achar o card da licitação (${error.message}): a OP sairia sem ligação com o Comercial.`, 'atencao'); return; }
+      if (error) { mostrarAviso(`Não deu para achar o card da licitação (${explicarErroDoBanco(error)}): a OP sairia sem ligação com o Comercial.`, 'atencao'); return; }
       if (data?.length !== 1) return;
       const card = { id: String(data[0].id), titulo: data[0].titulo, numero_pv: data[0].numero_pv };
       setCardDaLicitacao(card);
@@ -538,6 +542,51 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
     return next;
   });
 
+  // 6.2 (PLANO_COMERCIAL): o que falta, de uma vez (FaltasDaNovaOp.ts). O que só o banco sabe continua sendo conferido ao salvar.
+  const faltas = (() => {
+    const op = form.tipo === 'OP';
+    const fluxosLidos = fluxosDosGrupos.split(',').filter(Boolean);
+    const mistoVeiculo = op && ehFluxoMisto && !ehRadio;
+    const conferindoMisto = mistoVeiculo && fluxosLidos.some(f => !modosPorFluxo[f]);
+    const falhou = mistoVeiculo && !conferindoMisto ? fluxosLidos.map(f => modosPorFluxo[f]).find(m => m.erro) : undefined;
+    const semNoMisto = mistoVeiculo && !conferindoMisto && !falhou
+      ? unidadesDosGrupos(grupos).map((u, i) => ({ i, g: grupos[u.grupo] }))
+          .filter(({ i, g }) => modosPorFluxo[g.fluxo!]?.modo === 'obrigatorio' && !((form.veiculos || [])[i]?.veiculo_id || form.veiculo_id)).map(x => String(x.i + 1).padStart(2, '0'))
+      : [];
+    let faltaNoCarro: 'nao' | 'cabecalho' | 'unidade' = 'nao';
+    if (op && veiculoObrigatorio && !ehVendaEnvio) {
+      const qtdVeic = Math.max(1, parseInt(String(form.quantidade)) || 1);
+      const unidades: (Livre | undefined)[] = qtdVeic > 1 && !soEnvio(fluxoEf) ? Array.from({ length: qtdVeic }, (_, i) => (form.veiculos || [])[i]) : [undefined];
+      const faltaEmAlguma = unidades.some(u => !(u?.veiculo_id || form.veiculo_id));
+      faltaNoCarro = !faltaEmAlguma ? 'nao' : !form.veiculo_id ? 'cabecalho' : 'unidade';
+    }
+    const valoresDaTela: [string, unknown][] = [['Valor Total', form.valor_total]];
+    if (!ehVendaEnvio) valoresDaTela.push(['Valor M.O.', form.valor_mao_de_obra], ['Valor M.O. Serralheria', form.valor_mao_de_obra_serralheria]);
+    const conferirPv = op && !semPv && !crmCard && String(form.pedido_venda || '').length === 4;
+    return faltasDaNovaOp({
+      tipo: form.tipo, empresa: form.empresa, cliente: form.cliente_nome,
+      faltaDocumento: erroDoDocumentoDoCliente(form.cliente_documento, pedeDocumentoDoCliente),
+      numeroDaOp: form.opl, semPv,
+      descricaoDoProblema: form.descricao_problema,
+      valorTotalInvalido: form.tipo === 'OS' && lerValorDigitado(form.valor_total).invalido ? String(form.valor_total) : null,
+      erroDosDias: temUnidadeDeAdaptacao ? erroDosDias(form.prazo_dias_apos_chegada) : null,
+      faltaPrazoDeEnvio: !!temUnidadeDeEnvio && !form.prazo_entrega, fluxoMisto: !!ehFluxoMisto,
+      erroDoServico: soServicoDeTerceiro ? erroDoServicoDaOp({ tipos: form.tipos_servico_terceiro || [], obs: form.obs_servico_terceiro }) : null,
+      responsavel: form.responsavel, fluxo: fluxoEf,
+      erroDosGrupos: op && ehFluxoMisto ? validarFluxosDosGrupos(grupos, parseInt(String(form.quantidade)) || 1) : null,
+      origemDaVenda: form.origem_venda,
+      veiculo: { erroAoConferir: op ? modoErroEf || '' : '', conferindo: op && !modoPronto, radio: !!ehRadio, conferindoMisto, erroNoMisto: falhou?.erro || '', semNoMisto, faltaNoCarro },
+      quantidade: String(form.quantidade),
+      valoresInvalidos: op ? valoresDaTela.filter(([, t]) => lerValorDigitado(t).invalido).map(([r, t]) => [r, String(t)] as [string, string]) : [],
+      pv: { erro: conferirPv ? pvErro || '' : '', conferindo: conferirPv && pvAchados === null },
+      faltaQuemPagaOFrete: !!precisaFrete && !form.frete_responsavel,
+      faltaSomarFrete: op && !!perguntaFrete && form.somar_frete == null,
+      faltaNoEndereco: op && exigeEnderecoCompleto(form.tipo_projeto, fluxoEf, form.frete_responsavel) ? enderecoQueFalta(form) : [],
+      semItens: op && !loteEhMisto && itensPreenchidos(form.itens_vendidos || []).length === 0,
+    });
+  })();
+  const linhaDoQueFalta = linhaDeFaltasDaNovaOp(faltas);
+
   // 7.x (14/10/2026): o clique duplo em "Criar" gravava duas vezes quando a conferência do CEP demorava (o banco barra o número repetido, mas a pessoa via um erro de "chave duplicada" com a OP já criada)
   const salvar = async () => {
     if (salvandoRef.current) return;
@@ -547,90 +596,12 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
 
   const executarSalvar = async () => {
     setErro('');
-    if (!form.empresa) { setErro('Escolha a empresa (ACN ou Detech).'); return; }
-    if (!form.cliente_nome.trim()) { setErro('Informe o cliente.'); return; }
-    // 27/11/2026: envio de material pede o CPF/CNPJ do cliente já na abertura (o Financeiro cota o frete com ele); no fluxo misto vale se algum grupo é de envio de material
-    { const faltaDoc = erroDoDocumentoDoCliente(form.cliente_documento, pedeDocumentoDoCliente); if (faltaDoc) { setErro(faltaDoc); return; } }
-    if (form.tipo === 'OP' && !form.opl.trim()) {
-      setErro(semPv ? 'Informe o número da OP.' : 'Informe o pedido de venda (4 dígitos) ou marque "OP sem pedido de venda".'); return;
-    }
-    if (form.tipo === 'OS' && !form.descricao_problema.trim()) { setErro('Descreva o problema/serviço.'); return; }
-    // S3 (29/10/2026): o valor da OS vendida vai para a OS (é o que o Fiscal fatura); valor ilegível não vira vazio em silêncio
-    if (form.tipo === 'OS' && lerValorDigitado(form.valor_total).invalido) { setErro(`Valor Total inválido: "${String(form.valor_total).trim()}". Use só números, por exemplo 450 ou 1.450,50.`); return; }
-    if (temUnidadeDeAdaptacao) {
-      const faltaDias = erroDosDias(form.prazo_dias_apos_chegada);
-      if (faltaDias) { setErro(faltaDias); return; }
-    }
-    if (temUnidadeDeEnvio && !form.prazo_entrega) { setErro(ehFluxoMisto ? 'Informe o prazo de entrega (data) das unidades de envio.' : 'Informe o prazo de entrega.'); return; }
-    if (soServicoDeTerceiro) {
-      const faltaServico = erroDoServicoDaOp({ tipos: form.tipos_servico_terceiro || [], obs: form.obs_servico_terceiro });
-      if (faltaServico) { setErro(faltaServico); return; }
-    }
-    if (!form.responsavel.trim()) { setErro('Informe o responsável.'); return; }
-    // Sem fluxo de entrega a OP não tem como ser roteada e acabaria caindo na
-    // Adaptação por omissão — que é justamente o problema que isto resolve.
-    if (form.tipo === 'OP' && !fluxoEf && !ehFluxoMisto) { setErro('Selecione o Fluxo de Entrega.'); return; }
-    // Fluxo misto (26/10/2026): 2 ou mais unidades, e cada grupo com o seu fluxo (e frete/endereço dos grupos de envio) — a regra está em FluxoMisto.ts
-    if (form.tipo === 'OP' && ehFluxoMisto) {
-      const errFluxos = validarFluxosDosGrupos(grupos, parseInt(String(form.quantidade)) || 1);
-      if (errFluxos) { setErro(errFluxos); return; }
-    }
-    if (form.tipo === 'OP' && !form.origem_venda) { setErro('Informe a origem da venda: Licitação ou Venda direta.'); return; }
-    // Veículo obrigatório é por tipo de venda, configurado na Administração:
-    // adaptação precisa saber qual carro; envio de material nem sempre.
-    // 01/12/2026: no tipo Rádio o veículo nunca é obrigatório, então nada disto se aplica (a regra da Administração nem é consultada)
-    if (form.tipo === 'OP' && modoErroEf) { setErro(`Não foi possível conferir se este tipo de venda exige o veículo (${modoErroEf}). Toque em "Tentar de novo" antes de criar a OP.`); return; }
-    if (form.tipo === 'OP' && !ehRadio && !modoPronto) { setErro('Aguarde um instante: conferindo se este tipo de venda exige o veículo.'); return; }
-    // Fluxo misto: o veículo obrigatório é por fluxo, então cada unidade confere o do fluxo do seu grupo (a leitura que falha barra e tenta de novo)
-    if (form.tipo === 'OP' && ehFluxoMisto && !ehRadio) {
-      const fluxosLidos = fluxosDosGrupos.split(',').filter(Boolean);
-      if (fluxosLidos.some(f => !modosPorFluxo[f])) { setErro('Aguarde um instante: conferindo se este tipo de venda exige o veículo.'); return; }
-      const falhou = fluxosLidos.map(f => modosPorFluxo[f]).find(m => m.erro);
-      if (falhou) { setTentativaModo(n => n + 1); setErro(`Não foi possível conferir se este tipo de venda exige o veículo (${falhou.erro}). Tente de novo em instantes.`); return; }
-      const semVeiculoMisto = unidadesDosGrupos(grupos)
-        .map((u, i) => ({ i, g: grupos[u.grupo] }))
-        .filter(({ i, g }) => modosPorFluxo[g.fluxo!]?.modo === 'obrigatorio' && !((form.veiculos || [])[i]?.veiculo_id || form.veiculo_id));
-      if (semVeiculoMisto.length) { setErro(`Este tipo de venda exige o veículo. Falta escolher o veículo da(s) unidade(s): ${semVeiculoMisto.map(x => String(x.i + 1).padStart(2, '0')).join(', ')}.`); return; }
-    }
-    // 7.x (14/10/2026): a lista de unidades (form.veiculos) só existe quando a quantidade passa de 1 — com UM veículo ela vinha vazia, "faltaEmAlguma" dava falso e o veículo obrigatório nunca barrava (desde 28/09/2026, 7 OPs de Adaptação na matriz saíram sem veículo).
-    // Agora a conferência olha uma unidade por veículo do lote, e só o cabeçalho quando não há lote. Venda para Envio não tem veículo neste formulário e não é conferida.
-    if (form.tipo === 'OP' && veiculoObrigatorio && !ehVendaEnvio) {
-      const faltaNoCabecalho = !form.veiculo_id;
-      const qtdVeic = Math.max(1, parseInt(String(form.quantidade)) || 1);
-      const unidades: (Livre | undefined)[] = qtdVeic > 1 && !soEnvio(fluxoEf) ? Array.from({ length: qtdVeic }, (_, i) => (form.veiculos || [])[i]) : [undefined];
-      const faltaEmAlguma = unidades.some(u => !(u?.veiculo_id || form.veiculo_id));
-      if (faltaNoCabecalho && faltaEmAlguma) {
-        setErro('Este tipo de venda exige o veículo. Escolha o veículo do catálogo (ou cadastre no "+ Novo").');
-        return;
-      }
-      if (faltaEmAlguma) { setErro('Há unidade do lote sem veículo. Escolha o veículo de cada carro.'); return; }
-    }
-    // 7.x (14/10/2026): quantidade e valores precisam ser números de verdade (antes "0", vazio e "2,5" viravam 1 sem aviso e valor ilegível virava vazio)
-    if (form.tipo === 'OP') {
-      if (!/^\d+$/.test(String(form.quantidade).trim()) || parseInt(String(form.quantidade)) < 1) { setErro('Informe a quantidade: um número inteiro, de 1 em diante.'); return; }
-      const camposValor: [string, unknown][] = [['Valor Total', form.valor_total]];
-      if (!ehVendaEnvio) camposValor.push(['Valor M.O.', form.valor_mao_de_obra], ['Valor M.O. Serralheria', form.valor_mao_de_obra_serralheria]);
-      for (const [rotulo, texto] of camposValor) {
-        if (lerValorDigitado(texto).invalido) { setErro(`${rotulo} inválido: "${String(texto).trim()}". Use só números, por exemplo 45000 ou 45.000,50.`); return; }
-      }
-      // PV digitado: a conferência no CRM precisa ter terminado e dado certo (antes, leitura com erro ou ainda em andamento criava a OP sem vínculo, em silêncio)
-      if (!semPv && !crmCard && String(form.pedido_venda || '').length === 4) {
-        if (pvErro) { setErro(`Não foi possível conferir o pedido de venda no CRM (${pvErro}). Toque em "Tentar de novo" antes de criar a OP.`); return; }
-        if (pvAchados === null) { setErro('Aguarde um instante: conferindo o pedido de venda no CRM.'); return; }
-      }
-    }
-    if (precisaFrete && !form.frete_responsavel) { setErro('Informe quem paga o frete: CIF (empresa) ou FOB (cliente).'); return; }
-    if (form.tipo === 'OP' && perguntaFrete && form.somar_frete == null) { setErro('Responda se o frete cotado soma ao valor cobrado do cliente (Sim ou Não).'); return; }
-    // Pedido do usuário em 15/10/2026: Venda para Envio com frete por conta da empresa — o vendedor é o responsável por informar o endereço completo certo,
-    // e é ele que a Logística vê na cotação do frete.
-    if (form.tipo === 'OP' && exigeEnderecoCompleto(form.tipo_projeto, fluxoEf, form.frete_responsavel)) {
-      const faltaEnd = enderecoQueFalta(form);
-      if (faltaEnd.length) { setErro(`Frete por conta da empresa: informe o endereço de entrega, é com ele que a Logística cota o frete. Falta: ${listaEmTexto(faltaEnd)}.`); return; }
-    }
-    // Lote misto: cada grupo tem seus próprios itens (validado em validarGrupos,
-    // mais abaixo) — a lista única daqui não vale nesse caso.
-    if (form.tipo === 'OP' && !loteEhMisto && itensPreenchidos(form.itens_vendidos || []).length === 0) {
-      setErro('Informe pelo menos 1 item vendido (o que o PCP vai receber para esta OP).'); return;
+    setTentou(true);
+    // 6.2: a lista inteira fica na linha "Falta:" do rodapé; aqui a primeira é dita por extenso
+    if (faltas.length) {
+      if (faltas.some(f => f.releiaOVeiculo)) setTentativaModo(n => n + 1);
+      setErro(faltas[0].mensagem);
+      return;
     }
     // 03/12/2026 (pedido do usuário): a formação de preços aceita item sem cadastro, a OP não — todo item vendido precisa de código (ItensComCodigo.ts). O nome é procurado no cadastro
     // antes de recusar (um único item ativo com aquele nome vale e já vai ligado na OP); o que sobra sem código o comercial aponta. No lote misto vale para os itens de cada grupo.
@@ -643,7 +614,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
         if (nomesSem.length) { setErro(fraseItensSemCodigo(nomesSem)); return; }
         if (!loteEhMisto) itensDaVendaRef.current = conferidas[0].itens;
       } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
-        setErro(`Não foi possível conferir se os itens vendidos têm código no cadastro (${e?.message || e}). Tente de novo.`); return;
+        setErro(`Não foi possível conferir se os itens vendidos têm código no cadastro (${explicarErroDoBanco(e)}). Tente de novo.`); return;
       }
     }
     // Pedido do usuário em 16/10/2026: item que parece o TOTAL do lote (80 num lote de 20 carros) avisa e pede confirmação, porque aqui o item vale por carro
@@ -707,7 +678,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
         const numeros = desmembrar ? Array.from({ length: qty }, (_, i) => `${baseOpl}/${String(i + 1).padStart(2, '0')}`) : [baseOpl];
         const { data: existentes, error: errExistentes } = await supabase.from('oples').select('opl').in('opl', numeros);
         // 7.x: leitura que falha pulava a conferência do número repetido em silêncio — num lote, a gravação parava no meio ao bater num número existente
-        if (errExistentes) { setErro(`Não foi possível conferir se o número da OP já existe (${errExistentes.message}). Tente de novo.`); setSalvando(false); return; }
+        if (errExistentes) { setErro(`Não foi possível conferir se o número da OP já existe (${explicarErroDoBanco(errExistentes)}). Tente de novo.`); setSalvando(false); return; }
         if (existentes?.length) {
           setErro(`Já existe OP com este número: ${existentes.map((e) => e.opl).join(', ')}. Use um número diferente.`);
           setSalvando(false);
@@ -789,7 +760,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           if (!cardId || !opls.length) return;
           const texto = opls.length === 1 ? `OP ${opls[0]} lançada` : `${opls.length} OPs lançadas (${opls[0]} a ${opls[opls.length - 1]})`;
           const { error } = await bancoCrm.from('crm_historico').insert({ oportunidade_id: String(cardId), tipo: 'conversao_op', conteudo: `${texto} pela janela Nova OP`, usuario_nome: (currentUser?.nome || null) as string });
-          if (error) mostrarAviso(`A OP foi criada, mas não entrou no histórico do card (${error.message}).`, 'atencao');
+          if (error) mostrarAviso(`A OP foi criada, mas não entrou no histórico do card (${explicarErroDoBanco(error)}).`, 'atencao');
           const erroDoAviso = await resolverAvisoSemOp(String(cardId), currentUser?.nome);
           if (erroDoAviso) mostrarAviso(`A OP foi criada, mas o aviso "venda sem OP" não foi encerrado (${erroDoAviso}).`, 'atencao');
         };
@@ -946,7 +917,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           const { error: errDem } = await supabase.from('demandas_setoriais').insert([demandaDeExecucaoDaOsDoCrm({
             numero: data.numero_os, equipamento: form.equipamento || form.tipo_servico, defeito: form.descricao_problema, usuario: currentUser, agora: new Date().toISOString(), osId: data.id,
           })]);
-          if (errDem) mostrarAviso(`A OS ${data.numero_os} foi aberta, mas não foi possível criar a demanda de execução para o Laboratório (${errDem.message}). Avise o PCP ou a TI: a OS existe e precisa dessa demanda para seguir.`, 'erro');
+          if (errDem) mostrarAviso(`A OS ${data.numero_os} foi aberta, mas não foi possível criar a demanda de execução para o Laboratório (${explicarErroDoBanco(errDem)}). Avise o PCP ou a TI: a OS existe e precisa dessa demanda para seguir.`, 'erro');
         }
         if (crmCard?.id) await resolverAvisoSemOp(String(crmCard.id), currentUser?.nome);   // a venda ganha virou OS: o aviso "sem OP" deixa de valer
         onSaved?.(data as Opl, 'os');
@@ -995,8 +966,11 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
   }
 
   const isOP = form.tipo === 'OP';
+  // 6.2: ✕ e Cancelar não jogam fora o que foi digitado sem perguntar
+  const fecharPerguntando = async (e: React.MouseEvent) => { if (await podeDescartarJanela(e.currentTarget)) onClose(); };
 
   return (
+    <OndeDoPedido.Provider value={[form.opl ? `a OP ${form.opl}` : 'uma OP nova', form.cliente_nome].filter(Boolean).join(' — ')}>
     <div className="acn-nop-ov">
       <div className="acn-nop-modal acn-nop-modal-1">
 
@@ -1009,7 +983,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
             </div>
             <div className="acn-nop-cab-tit">Nova {isOP ? 'Ordem de Produção (OP)' : 'Ordem de Serviço (OS)'}</div>
           </div>
-          <Botao className="acn-nop-b acn-nop-fechar" onClick={onClose} disabled={salvando}>✕</Botao>
+          <Botao className="acn-nop-b acn-nop-fechar" data-acn-fechar onClick={fecharPerguntando} disabled={salvando}>✕</Botao>
         </div>
 
         {/* Body */}
@@ -1766,8 +1740,13 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
         </div>
 
         {/* Footer */}
+        {linhaDoQueFalta.total > 0 && (
+          <div className={'acn-nop-falta' + (tentou ? ' acn-txt-erro' : '')} data-teste="falta-nova-op" data-total={linhaDoQueFalta.total} role={tentou ? 'alert' : undefined}>
+            Falta: {linhaDoQueFalta.mostradas.join(' · ')}{linhaDoQueFalta.restantes > 0 && ` e mais ${linhaDoQueFalta.restantes}`}
+          </div>
+        )}
         <div className="acn-nop-rodape">
-          <Botao variante="secundario" className="acn-nop-b-rod" onClick={onClose} disabled={salvando}>
+          <Botao variante="secundario" className="acn-nop-b-rod" onClick={fecharPerguntando} disabled={salvando}>
             Cancelar
           </Botao>
           <Botao variante="primario" className="acn-nop-b-rod acn-nop-b-rod-p" onClick={salvar} disabled={salvando}>
@@ -1776,5 +1755,6 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
         </div>
       </div>
     </div>
+    </OndeDoPedido.Provider>
   );
 }

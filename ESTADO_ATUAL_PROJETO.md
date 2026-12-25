@@ -5,6 +5,8 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Comercial, Onda 6 (janelas), aplicada no banco e publicada em 25/12 com o OK do Matheus** (`8338c2e8`) (`PLANO_COMERCIAL.md`, D33 a D36): devolvida com motivo, o que falta e "Salvar e reenviar" (também pela janela da OP); Nova OP com a linha "Falta:" e pergunta ao fechar; erros em português; "Pedir cadastro do item". Falta o uso real.
+
 **Comercial, Onda 5, publicada em 25/12/2026 com o OK do Matheus** (`6c5d272a`, pelo push que leva este commit; só tela e Menções, nada no banco): "OPs em aberto" virou fila, com chips e contagem, abre nas vendas da pessoa, ordem por urgência, filtros no endereço, reenvio do lote com um aviso só e aviso ao vendedor quando o Almoxarifado espera o Comercial. Falta o uso real.
 
 **Financeiro › Por empresa (25/12/2026): publicado, com o OK do Matheus** (commit `b89a1ad9`; nada no banco). Faturamento e gastos da ACN e da DETECH, mês a mês, lado a lado. Regras com 14 testes e 15 de 15 defeitos; tela 13 de 13 com dado inventado; banco real aceitou as consultas (a conta de teste não vê valores, então os totais reais não foram conferidos). **Falta o Matheus comparar um mês com o número que ele já conhece.**
@@ -130,6 +132,8 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 5. Limpar o worktree quando o Matheus confirmar que não há mais o que fazer nele: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
 
 ## 4. Alertas de banco / deploy
+
+- **Comercial, Onda 6 (25/12): `comercial_historico_de_etapa` APLICADA** (gatilho `crm_historico_junta_etapa` em `crm_historico` e `fn_crm_audit_estagio` com o autor certo; ensaio 6 de 6; custo igual antes e depois; nenhuma linha mudada). Desfazer: `supabase/sql/comercial_historico_de_etapa_reverter.sql`.
 
 - **Comercial, Onda 4 (25/12): `oples` ganhou `data_prometida` e `prometida_dias`, que o código publicado lê.** Desfazer: voltar o código primeiro e só então rodar `comercial_data_prometida_reverter.sql` (as colunas ficam).
 - **25/12, P5: `financeiro_titulos_nfse` APLICADA** (tabela `financeiro_notas_servico`, funções `financeiro_nfse_*` e remendos em quatro funções das contas a pagar; nenhum dado mexido). Foi aplicada por `supabase db query --remote -f` pelo Matheus (a janela do `apply_migration` venceu três vezes), então **não aparece na lista de migrações do Supabase**. Desfazer: `supabase/sql/financeiro_titulos_nfse_reverter.sql` (recusa se já houver título ou decisão).

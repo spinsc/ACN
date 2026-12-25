@@ -1,6 +1,8 @@
+import { OndeDoPedido } from './PedirCadastroDoItem';
 import { nomeDoPedido } from './NomeDoPedido';
 import { baseOplDe } from './BaseDoLote';
 import { BotaoPausarOp, FaixaOpPausada, SeloPausa } from './PausaDaOpTela';
+import { DevolucaoNaOp } from './DevolucaoNaOp';
 // 11/12/2026: saída conjunta (OPs de envio que saem no mesmo dia): o selo, a faixa e a janela do Comercial
 import { FaixaSaidaConjunta, JanelaDaSaidaConjunta, SeloSaidaConjunta } from './SaidaConjuntaTela';
 import { podeAbrirSaidaConjunta } from './SaidaConjunta';
@@ -638,6 +640,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
   const liberandoRef = useRef(false);
   // 09/12/2026 (pedido do Matheus): o LIBERAR PARA FISCAL abre a conferência dos dados de faturamento (LiberarFiscalModal.tsx), que libera; o e-mail ao Fiscal sai depois
   const [conferindoFiscal, setConferindoFiscal] = useState(false);
+  const [reenviandoAoFiscal, setReenviandoAoFiscal] = useState(false);   // 6.1: a OP que o Fiscal devolveu volta pela mesma conferência
   // Seriais dos itens instalados, registrados pelo CQ na auditoria aprovada mais recente (pedido do usuário em 07/10/2026) — migração cq_seriais_dos_itens_instalados
   const [seriaisCq, setSeriaisCq] = useState<Livre | null>(null);
   const [erroSeriaisCq, setErroSeriaisCq] = useState('');
@@ -1090,6 +1093,7 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
         <div className="acn-jop-situacao">
           {erroOpl && <FaixaVn tom="ruim" titulo="Não foi possível atualizar os dados desta OP">{erroOpl}. Estão aparecendo os da lista, que podem estar desatualizados.</FaixaVn>}
           <FaixaOpPausada op={opl} currentUser={usuario} onMudou={recarregarTudo} />
+          <DevolucaoNaOp op={opl} currentUser={usuario} onMudou={recarregarTudo} onAoFiscal={() => setReenviandoAoFiscal(true)} />
           <FaixaSaidaConjunta op={opl} currentUser={usuario} onMudou={recarregarTudo} />
           {/* 11/12/2026: OP de garantia: quem abre precisa saber logo que não é venda */}
           {ehOpDeGarantia(opl) && <div data-teste="faixa-op-de-garantia"><FaixaVn tom="ruim" icone={mdiShieldCheckOutline} titulo="OP de GARANTIA">Material enviado ao cliente sem cobrança (valor zero, não gera comissão). Depois do frete vai direto ao Fiscal, que emite a nota de remessa em garantia; não passa pela liberação do Comercial.</FaixaVn></div>}
@@ -1126,8 +1130,10 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
           {editandoVendido ? (
             <div className="acn-jop-pilha">
               <SeletorEscopo opl={opl.opl} tamanho={qtdLote} valor={escopoVendido} onChange={setEscopoVendido} />
-              <ItensVendidosEditor itens={editandoVendido} onChange={setEditandoVendido} crmId={opl.crm_oportunidade_id || null} unidades={qtdLote > 1 ? qtdLote : 1}
-                comSetor={ehEnvioDeMaterial(opl) || ehFluxoDeAdaptacao(opl)} setorPadrao={setorPadraoDaVenda(opl)} />
+              <OndeDoPedido.Provider value={`a OP ${opl.opl}${opl.cliente_nome ? ' — ' + opl.cliente_nome : ''}`}>
+                <ItensVendidosEditor itens={editandoVendido} onChange={setEditandoVendido} crmId={opl.crm_oportunidade_id || null} unidades={qtdLote > 1 ? qtdLote : 1}
+                  comSetor={ehEnvioDeMaterial(opl) || ehFluxoDeAdaptacao(opl)} setorPadrao={setorPadraoDaVenda(opl)} />
+              </OndeDoPedido.Provider>
               <div className="acn-opl-botoes">
                 <Botao data-acn-parte variante="primario" onClick={salvarVendido}>{escopoVendido === 'lote' && qtdLote > 1 ? `Salvar nas ${qtdLote} unidades` : 'Salvar itens vendidos'}</Botao>
                 <Botao onClick={() => { setEscopoVendido('unidade'); setEditandoVendido(null); }}>Cancelar</Botao>
@@ -1272,6 +1278,11 @@ export function OplDetalheModal({ opl: oplProp, onClose, currentUser }: { opl: O
       {conferindoFiscal && (
         <Suspense fallback={null}>
           <LiberarFiscalModal ids={[opl.id]} currentUser={usuario} onClose={() => setConferindoFiscal(false)} onLiberadas={() => { void depoisDeLiberarAoFiscal(); }} />
+        </Suspense>
+      )}
+      {reenviandoAoFiscal && (
+        <Suspense fallback={null}>
+          <LiberarFiscalModal ids={[opl.id]} reenvio currentUser={usuario} onClose={() => setReenviandoAoFiscal(false)} onLiberadas={() => { void depoisDeLiberarAoFiscal(); }} />
         </Suspense>
       )}
       {verResumoLote && <ResumoLoteModal opl={opl.opl} onClose={() => setVerResumoLote(false)} verValores={podeVerValores(usuario)} />}
