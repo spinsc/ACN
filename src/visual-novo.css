@@ -40,7 +40,7 @@ body.dark .acn-vn {
   --acn-vn-tinta: #f1f5f9; --acn-vn-texto: #cbd5e1; --acn-vn-apagado: #9fb0c3;
   --acn-vn-linha: #334155; --acn-vn-linha-2: #2a374b; --acn-vn-borda: #475569; --acn-vn-borda-forte: #64748b;
   --acn-vn-link: #7ecbe2; --acn-vn-escolhido: #17364a; --acn-vn-halo: #17465a; --acn-vn-conta: #334155;
-  --acn-vn-ligado: #e2e8f0; --acn-vn-ligado-letra: #14222b;
+  --acn-vn-ligado: #0f5f78; --acn-vn-ligado-letra: #ffffff;
   --acn-vn-ruim: #fbb4ae; --acn-vn-ruim-fundo: #4a1c1f; --acn-vn-ruim-borda: #d9544d; --acn-vn-ruim-linha: #35202a;
   --acn-vn-atencao: #f8d58a; --acn-vn-atencao-fundo: #47350f; --acn-vn-atencao-claro: #3a2d12; --acn-vn-atencao-borda: #c98a0c;
   --acn-vn-bom: #9be0b6; --acn-vn-bom-fundo: #173d2a; --acn-vn-bom-borda: #3aa56b; --acn-vn-bom-linha: #1b3330;
@@ -72,13 +72,13 @@ html body .acn-vn .acn-vn-abas .acn-aba em { padding: 1px 8px; font-size: 12px; 
 html body .acn-vn .acn-vn-busca input:not(#acn) { flex: 1; min-width: 0; width: 100%; height: 100%; min-height: 0; padding: 0; border: 0 !important; background: transparent !important; color: var(--acn-vn-tinta) !important; font-size: 14px; box-shadow: none; }
 .acn-vn-busca input::placeholder { color: var(--acn-vn-apagado); opacity: 1; }
 
-.acn-vn .acn-chips { padding: 0; gap: 6px; background: transparent; }
+html body .acn-vn .acn-chips { padding: 0; gap: 6px; background: transparent; }
 html body .acn-vn .acn-chips > button:not(#acn) { min-height: 32px; padding: 3px 12px; border: 1px solid var(--acn-vn-borda); border-radius: 16px; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); font-size: 13px; font-weight: 400; box-shadow: none; }
 html body .acn-vn .acn-chips > button:hover:not(#acn) { border-color: var(--acn-vn-borda-forte); background: var(--acn-vn-folha-2); }
 html body .acn-vn .acn-chips > button.on:not(#acn) { border-color: var(--acn-vn-ligado); background: var(--acn-vn-ligado); color: var(--acn-vn-ligado-letra); }
 .acn-vn .acn-chips > button em, .acn-vn .acn-chips > button.on em { color: inherit; font-size: 13px; }
 /* Quadro | Lista | Tabela: um botão só, dividido */
-.acn-vn .acn-chips.acn-vn-visao { gap: 0; flex-wrap: nowrap; border: 1px solid var(--acn-vn-borda); border-radius: 8px; overflow: hidden; background: var(--acn-vn-folha); }
+html body .acn-vn .acn-chips.acn-vn-visao { gap: 0; flex-wrap: nowrap; border: 1px solid var(--acn-vn-borda); border-radius: 8px; overflow: hidden; background: var(--acn-vn-folha); }
 html body .acn-vn .acn-chips.acn-vn-visao > button:not(#acn) { min-height: 38px; padding: 0 14px; border: 0; border-radius: 0; background: transparent; }
 html body .acn-vn .acn-chips.acn-vn-visao > button.on:not(#acn) { background: var(--acn-vn-acao); color: #fff; font-weight: 700; }
 
@@ -119,6 +119,7 @@ html body .acn-vn .acn-vn-acoes-fim > .acn-b-secundario:not(#acn) { border-color
 .acn-vn-ld { flex: 1 1 auto; min-height: 0; height: 100%; display: grid; grid-template-columns: minmax(300px, 400px) minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); }
 .acn-vn-lista { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--acn-vn-folha); border-right: 1px solid var(--acn-vn-linha); }
 .acn-vn-ferramentas { flex: 0 0 auto; display: flex; flex-direction: column; gap: 8px; padding: 10px 14px; border-bottom: 1px solid var(--acn-vn-linha-2); }
+.acn-vn-ferramentas > .acn-chips { align-self: flex-start; }
 .acn-vn-itens { flex: 1 1 auto; min-height: 0; overflow-y: auto; padding-bottom: 24px; }
 .acn-vn-itens ul { list-style: none; margin: 0; padding: 0; }
 .acn-vn-item { position: relative; display: flex; align-items: stretch; border-bottom: 1px solid var(--acn-vn-linha-2); border-left: 5px solid transparent; }
@@ -167,7 +168,7 @@ html body .acn-vn .acn-vn-cartao > h3 { margin-top: 0 !important; }
 .acn-vn-linha:last-child { border-bottom: 0; padding-bottom: 0; }
 .acn-vn-linha > * { min-width: 0; overflow-wrap: anywhere; }
 .acn-vn-linha > :last-child { text-align: right; color: var(--acn-vn-tinta); }
-.acn-vn-linha[data-tom=ruim] > :last-child { color: var(--acn-vn-ruim); font-weight: 700; }
+html body .acn-vn .acn-vn-linha[data-tom=ruim] > :last-child:not(#acn) { color: var(--acn-vn-ruim) !important; font-weight: 700; }
 .acn-vn-acoes { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
 .acn-vn-acoes-fim { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-left: auto; }
 html body .acn-vn .acn-vn-acoes .acn-b:not(.acn-b-p):not(#acn) { min-height: 46px; padding-inline: 22px; font-size: 15px; }
@@ -243,7 +244,7 @@ html body .acn-vn .acn-fechar:not(#acn) { width: var(--acn-vn-alvo); height: var
 /* ── Toque: alvo de 40 px ou mais (R14) ──────────────────────────────────────────────────────────────────────── */
 @media (hover: none) and (pointer: coarse) {
   html body .acn-vn .acn-b.acn-b-p:not(#acn), html body .acn-vn .acn-chips > button:not(#acn), html body .acn-vn .acn-vn-grupo:not(#acn) { min-height: 40px; }
-  html body .acn-vn .acn-b.acn-b-icone:not(#acn) { min-width: 40px; }
+  html body .acn-vn .acn-b.acn-b-icone:not(#acn), html body .acn-vn .acn-b.acn-b-p.acn-b-icone:not(#acn) { min-width: 40px; }
   html body .acn-vn .acn-vn-kc-codigo:is(button):not(#acn) { min-height: 40px; margin: -9px 0; padding: 9px 0; }
   html body .acn-vn .acn-vn-busca input:not(#acn) { font-size: 16px !important; }
 }
@@ -267,6 +268,10 @@ html body .acn-vn .acn-fechar:not(#acn) { width: var(--acn-vn-alvo); height: var
   .acn-vn-coluna { scroll-snap-align: center; }
   html body .modal-box.acn-vn-janela:not(#acn) { width: 100%; height: 100%; max-height: 100%; border-radius: 0; padding: 0 !important; overflow: hidden !important; }
   .acn-vn-janela > .acn-modal-cab { flex-wrap: wrap; padding: 10px 14px; }
+  .acn-vn-janela-nome { flex: 1 1 100%; padding-right: 48px; }
+  .acn-vn-janela-botoes { justify-content: flex-start; }
+  .acn-vn-janela > .acn-modal-cab { position: relative; }
+  html body .acn-vn .acn-vn-janela-botoes > .acn-fechar:not(#acn) { position: absolute; top: 10px; right: 14px; }
   .acn-vn-janela > .acn-vn-janela-corpo { padding: 12px 14px 22px; }
   .acn-vn-janela > .acn-modal-rodape { padding: 10px 14px; }
 }
