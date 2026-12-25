@@ -5,13 +5,14 @@ const path = require('path');
 const { abrir, espera, esperarSistema, BASE, USUARIO_ADMIN } = require('./lib_enderecos.cjs');
 
 const FOTOS = process.argv[2] || os.tmpdir();
-const SO = (process.argv[3] || 'A,B,C,D,E,F').split(',');
+const SO = (process.argv[3] || 'A,B,C,D,E,F,G,H,I,J').split(',');
 let ok = 0, falhas = 0;
 const confere = (cond, nome, extra) => { if (cond) ok++; else { falhas++; console.log('FALHA', nome, extra !== undefined ? JSON.stringify(extra).slice(0, 700) : ''); } };
 
 const id = (n) => `aaaaaaaa-0000-4000-8000-${String(n).padStart(12, '0')}`;
 const etapa = (n, nome, tipo, ordem) => ({ id: id(n), funil: 'venda_direta', nome, tipo, ordem, cor: '#888', is_final: ['ganho', 'faturado', 'perdido'].includes(tipo) });
 const LEAD = etapa(2, 'Lead', 'lead', 2), ENVIADO = etapa(3, 'Proposta enviada', 'enviado', 3), GANHO = etapa(4, 'Empenhado', 'ganho', 4);
+const PERDIDO = etapa(5, 'Perdido', 'perdido', 5), DESISTIU = etapa(6, 'Desistência', 'desistencia', 6);
 const decodificar = (u) => { try { return decodeURIComponent(u.replace(/\+/g, ' ')); } catch { return u; } };
 const dia = (soma) => { const d = new Date(); d.setDate(d.getDate() + soma); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const card = (n, titulo, estagio, extra = {}) => ({ id: id(n), titulo, estagio_id: estagio.id, funil: 'venda_direta', tipo_licitacao: 'ordinaria', orgao: 'ZZTESTE Órgão', valor_registrado: 1000, nome_contato: 'ZZTESTE Contato', contato: '(48) 99999-0000',
@@ -22,6 +23,8 @@ const CARDS = [
   card(113, 'ZZTESTE Parado', ENVIADO, { atualizado_em: `${dia(-40)}T12:00:00Z` }),
   card(114, 'ZZTESTE Em dia', LEAD, { prox_contato: dia(7) }),
   card(115, 'ZZTESTE Ganho', GANHO, { atualizado_em: `${dia(-60)}T12:00:00Z` }),
+  card(116, 'ZZTESTE Perdido no preço', PERDIDO, { motivo_perda: 'Preço — caro' }),
+  card(117, 'ZZTESTE Era engano', DESISTIU, { motivo_desistencia: 'Lançado por engano, não é venda. Pode excluir.' }),
 ];
 const op = (n, opl, extra = {}) => ({ id: id(n), opl, status_geral: 'Em Producao', cliente_nome: 'ZZTESTE Cliente', responsavel_comercial: 'Vendedor Inventado', vendedor: null, tipo_projeto: 'Sinalização', fluxo_entrega: 'adaptacao_matriz', quantidade: 1, itens_vendidos: [], data_entrada: '2026-12-01', pausa_comercial_em: null, cancel_pedido_em: null, envio_partes: null, excluida_em: null, numero_nf: null, ...extra });
 const OPS = [op(401, 'A7001.2612'), op(402, 'A7002.2612', { responsavel_comercial: 'Outra Pessoa', vendedor: 'Vendedor Inventado' }), op(403, 'A7003.2612', { responsavel_comercial: 'Outra Pessoa' })];
@@ -37,7 +40,7 @@ function simular(url, req) {
   const obj = /pgrst\.object/.test(String(req.headers().accept || ''));
   const resp = (lista) => ({ body: obj ? lista[0] || null : lista });
   const u = decodificar(url);
-  if (url.includes('/rest/v1/crm_estagios_funil')) return { body: [LEAD, ENVIADO, GANHO] };
+  if (url.includes('/rest/v1/crm_estagios_funil')) return { body: [LEAD, ENVIADO, GANHO, PERDIDO, DESISTIU] };
   if (url.includes('/rest/v1/crm_oportunidades?')) return url.includes('numero_pv=eq') ? { body: [] } : resp(CARDS);
   if (url.includes('/rest/v1/auth_usuarios') && /(id|auth_id|email)=eq\./.test(url)) return { body: obj ? null : [] };
   if (url.includes('/rest/v1/auth_usuarios')) return resp(USUARIOS);
@@ -175,6 +178,56 @@ const abrirJanela = async (page) => {
     const p = gravadas(gravacoes, 'crm_oportunidades', 'PATCH');
     confere(p.length === 1 && Object.keys(p[0].corpo).join() === 'atualizado_em' && p[0].url.includes('estagio_id=in.'), 'F: marca o card como mexido, só se em aberto', p);
     confere(/Parados há 30\+ dias\s*0/.test(await texto(page, '.acn-crm-filtros')), 'F: sai dos parados', await texto(page, '.acn-crm-filtros'));
+  });
+
+  // G — perder pede o motivo da lista; "Outro" pede o que aconteceu
+  if (SO.includes('G')) await cena('G', USUARIO_ADMIN, {}, async ({ page, gravacoes }) => {
+    await page.evaluate(() => { const c = [...document.querySelectorAll('.acn-crm-card')].find((x) => x.innerText.includes('ZZTESTE Sem contato')); c.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: new DataTransfer() })); });
+    await espera(300);
+    await page.evaluate(() => { const col = [...document.querySelectorAll('.acn-crm-col')].find((c) => c.querySelector('.acn-crm-cab-l1')?.innerText.toLowerCase().includes('perdido')); const alvo = col.querySelector('.acn-crm-zona') || col; for (const t of ['dragover', 'drop']) alvo.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() })); });
+    await page.waitForSelector('#crm-motivo-perda', { timeout: 30000 }); await espera(1500);
+    const opcoes = await page.$$eval('#crm-motivo-perda option', (o) => o.map((x) => x.textContent));
+    confere(opcoes.length === 9 && opcoes[1] === 'Preço' && opcoes[8] === 'Outro', 'G: a lista de motivos', opcoes);
+    gravacoes.length = 0;
+    await botao(page, 'Confirmar Perda'); await espera(800);
+    confere(!gravadas(gravacoes, 'crm_oportunidades', 'PATCH').length, 'G: sem motivo não grava');
+    confere(await page.$eval('#crm-motivo-perda-detalhe', (e) => e.disabled), 'G: o detalhe espera a escolha');
+    await page.select('#crm-motivo-perda', 'Outro'); await botao(page, 'Confirmar Perda'); await espera(800);
+    confere(!gravadas(gravacoes, 'crm_oportunidades', 'PATCH').length, 'G: "Outro" sem texto não grava');
+    await page.type('#crm-motivo-perda-detalhe', 'mudou o projeto \n'); await espera(300);
+    await page.screenshot({ path: path.join(FOTOS, 'onda7-G.png') });
+    await botao(page, 'Confirmar Perda'); await espera(3000);
+    const p = gravadas(gravacoes, 'crm_oportunidades', 'PATCH');
+    confere(p.length === 1 && p[0].corpo.motivo_perda === 'Outro — mudou o projeto' && p[0].corpo.estagio_id === PERDIDO.id, 'G: grava o motivo e o detalhe', p);
+  });
+
+  // H — o Relatório agrupa por motivo e deixa o lançado por engano fora
+  if (SO.includes('H')) await cena('H', USUARIO_ADMIN, {}, async ({ page }) => {
+    await botao(page, 'Relatório'); await page.waitForSelector('[data-teste="crm-perdas"]', { timeout: 30000 }); await espera(800);
+    const t = await texto(page, '[data-teste="crm-perdas"]');
+    confere(/Por que perdemos\s*1\b/.test(t) && /Preço\s+1\s+0\s+R\$\s*1\.000/.test(t), 'H: o motivo, a contagem e o valor', t);
+    confere(/1 card\(s\) "Lançado por engano ou repetido" fora desta conta/.test(t), 'H: o engano fica fora', t);
+    const topo = await texto(page, '.acn-crm-resumo');
+    confere(/1 perdidas · 0 desistências · 1 por engano fora/.test(topo), 'H: os números do funil também deixam o engano fora', topo);
+    await page.screenshot({ path: path.join(FOTOS, 'onda7-H.png') });
+  });
+
+  // I — celular: os campos do motivo não esticam a janela
+  if (SO.includes('I')) await cena('I', USUARIO_ADMIN, { largura: 390, altura: 800 }, async ({ page }) => {
+    await page.waitForSelector('select.acn-crm-mover', { timeout: 30000 });
+    await page.evaluate((destino) => { const c = [...document.querySelectorAll('select.acn-crm-mover')].find((s) => s.parentElement.innerText.includes('ZZTESTE Sem contato')); Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(c, destino); c.dispatchEvent(new Event('change', { bubbles: true })); }, PERDIDO.id);
+    await page.waitForSelector('#crm-motivo-perda', { timeout: 30000 }); await espera(1000);
+    const alturas = await page.$$eval('.acn-crm-motivo .form-group', (g) => g.map((e) => Math.round(e.getBoundingClientRect().height)));
+    await page.screenshot({ path: path.join(FOTOS, 'onda7-I.png') });
+    confere(alturas.length === 2 && alturas.every((h) => h < 120), 'I: campos sem vão', alturas);
+  });
+
+  // J — o filtro do quadro mora no endereço (link colado e troca)
+  if (SO.includes('J')) await cena('J', USUARIO_ADMIN, {}, async ({ page }) => {
+    await page.goto(BASE + '#/crm?foco=parados', { waitUntil: 'domcontentloaded' }); await esperarSistema(page); await espera(2500);
+    confere(JSON.stringify(await titulos(page)) === JSON.stringify(['Parado']), 'J: o link abre filtrado', await titulos(page));
+    await botao(page, 'Retorno atrasado'); await espera(800);
+    confere((await page.evaluate(() => location.hash)).includes('foco=atrasados'), 'J: a troca vai para o endereço', await page.evaluate(() => location.hash));
   });
 
   console.log(`Onda 7 (tela): ${ok} certas, ${falhas} falhas`);

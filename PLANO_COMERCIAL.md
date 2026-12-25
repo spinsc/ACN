@@ -243,6 +243,8 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 - **7.1** No quadro, três botões "Acompanhar": **Retorno atrasado**, **Sem próximo contato** e **Parados há 30+ dias**, cada um com a contagem; clicar no ligado desliga. Os botões valem só no quadro: os números do funil e o Relatório continuam inteiros. Anotar no card (andamento pelas duas janelas, resposta pela caixa de Menções e a nota do pedido de compra) passou a contar como mexida, só em card aberto. No dia da construção o quadro tinha 89 cards em aberto: 30 atrasados, 58 sem próximo contato e 73 parados.
 - **7.3** Botão **"Passar cards e OPs"** (Admin e Gerente Comercial): escolhe de quem e para quem, com o que vai marcado de partida. O responsável muda (e o vendedor da OP, quando é a pessoa); só muda o que continua aberto e no nome de quem a janela mostrava. O histórico do card e da OP (dizendo se mudou o responsável, o vendedor ou os dois) e a auditoria guardam a passagem, e quem recebeu ganha um aviso. Continuam com a pessoa antiga o compromisso "Contato —" que a proposta criou na agenda e os avisos que já estavam abertos (liberar ao Fiscal, nota emitida, sem OP). A conta de mexida do card não muda. Card preso em etapa de outro funil vai junto, marcado "(não aparece no quadro)".
 
+**7.2, como ficou (25/12/2026; só tela, nada no banco):** ao perder ou desistir (CRM e Vendas do Telecom) a pessoa escolhe o motivo na lista; o card guarda "Motivo — detalhe" no mesmo campo de antes. O Relatório do CRM ganhou o quadro **"Por que perdemos"** (90 dias, 12 meses ou tudo; perdidas, desistências e valor por motivo) e a aba Perdas do Telecom soma pelos mesmos motivos. O que foi escrito antes da lista entra como "Escrito sem a lista" (não é adivinhado); os cards antigos que terminam em "Pode excluir" entram como lançados por engano. O período conta pelo dia em que o card foi mexido pela última vez (salvar um card antigo o traz para os últimos 90 dias). O lançado por engano fica fora também dos números de Perdidas e Desistência do funil. O detalhe só se digita depois de escolher o motivo, e quem muda o motivo de um card já perdido escolhe na lista. O filtro do quadro (7.1) e o período das perdas ficam no endereço.
+
 ### Onda 8 — Código (corre junto)
 - **8.1** Separar o `CrmTab` em partes (lista de OPs, janela do card, quadro), **só depois das ondas 0 e 1**, uma parte por vez, sem mudar comportamento. [G]
 - **Não** fazer: reescrever o CRM, trocar o vocabulário de etapas, criar funil ou tabela novos.
@@ -308,6 +310,10 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 | D38 | Na passagem vão os **cards em aberto e as OPs ainda não entregues**; o ganho, perdido ou concluído fica com quem fez (25/12) | 7.3 |
 | D39 | A passagem é **definitiva**: marca-se card a card e, para devolver, passa-se de novo; sem mudança no banco (25/12) | 7.3 |
 | D40 | Quem passa: **Admin e Gerente Comercial** (25/12) | 7.3 |
+| D41 | Motivo de perda e desistência numa **lista completa**: preço, prazo, fechou com outro, cliente desistiu ou sem verba, sem retorno, não atendemos, lançado por engano ou repetido, outro (25/12; resolve a D10) | 7.2 |
+| D42 | O detalhe escrito é **opcional e só obrigatório em "Outro"** (25/12) | 7.2 |
+| D43 | No relatório, o **lançado por engano ou repetido fica à parte**, fora do total e do valor (25/12) | 7.2 |
+| D44 | A lista é **fixa no sistema**, muda a pedido; sem mudança no banco (25/12) | 7.2 |
 
 **Ressalva:** os detalhes abaixo não foram perguntados e são propostas minhas a confirmar: "kit fechado" é o mesmo ponto da troca de fluxo (Almoxarifado fecha o kit; na venda de envio, a embalagem); o que o cancelamento desliga; a data prometida poder ser data ou "dias após o carro chegar"; o selo "Sem OP".
 
