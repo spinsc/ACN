@@ -5,6 +5,8 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Seis itens do financeiro e do fiscal, aplicados no banco e publicados em 25/12 com o OK do Matheus** (`2c520d54`, no ar pelo push `24d681af`): mês fechado trava também contas a pagar e a receber (a nota atrasada entra marcada); centro de custo por fornecedor (botão **Centros por fornecedor** nas Contas a pagar); conhecimento de frete ligado ao frete da Logística, só avisa a diferença; aviso na Formação quando o item está abaixo da última nota; Fiscal › **Estoque por empresa**; Financeiro › Custo por OP › **Custo e margem** (sem mão de obra, com as horas). Testes: 1.236 de regra, 15 de 15 no navegador com dado inventado, e no banco ao vivo (desfeito) 15, 10 e 8 conferências, sem falha e sem resíduo. **Ninguém usou com dado real.**
+
 **Comercial, Onda 7.1 e 7.3, publicada em 25/12 com o OK do Matheus** (`135b797e`) (`PLANO_COMERCIAL.md`, D37 a D40; nada no banco): no quadro, "Retorno atrasado", "Sem próximo contato" e "Parados há 30+ dias"; botão "Passar cards e OPs" (Admin e Gerente Comercial). Falta o uso real.
 
 **Comercial, Onda 6 (janelas), aplicada no banco e publicada em 25/12 com o OK do Matheus** (`8338c2e8`) (`PLANO_COMERCIAL.md`, D33 a D36): devolvida com motivo, o que falta e "Salvar e reenviar" (também pela janela da OP); Nova OP com a linha "Falta:" e pergunta ao fechar; erros em português; "Pedir cadastro do item". Falta o uso real.
@@ -102,6 +104,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 **Do Matheus, de outras frentes (continuam valendo):**
 
+- **Seis itens (25/12), uso real:** marcar os fornecedores em "Centros por fornecedor" (enquanto ninguém marca, nenhum painel de centro muda); ligar o primeiro conhecimento de frete; fechar um mês. Confirmar as suposições: a nota atrasada entra no mês fechado só marcada; liga o frete quem é do Fiscal, Financeiro, Compras ou Logística, com tolerância de 2%; a margem não tem mão de obra; o estoque sem dono é usado antes do da outra empresa; o aviso de custo só vale para itens escolhidos do catálogo de agora em diante; nota de antes de 12/2026 marcada com centro também soma no painel.
 - **PCP já no ar:** olhar no site 2.3, 2.5, 2.6, 3.4, 3.5, 4.2 e a Onda 1 (as escolhas de cada uma estão no `PLANO_PCP.md`); decisões tomadas sem ele nas Ondas 2 a 5 e os motivos de espera da Onda 1 também estão listados lá.
 - **Cadastro de itens, carga do Focco de 18/12:** conferir no Focco o NCM do 5276 (veio com `73181500`, de parafuso) e completar o 5103.
 - **Financeiro:** cadastrar os cartões e conferir a primeira fatura (regra "no dia do fechamento ou depois cai na seguinte"); cadastrar uma assinatura no cartão e anotar um estorno de verdade; avisar a Bruna e conferir com ela a primeira baixa em vários títulos; falta o emissor (`/configurar-emissor`) e a conferência com o arquivo do banco (C3, meta 04/01).
@@ -135,6 +138,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 4. Alertas de banco / deploy
 
+- **Banco (25/12, seis itens): três migrações APLICADAS antes do push** (`financeiro_fechamento_do_mes`, `financeiro_centro_do_fornecedor`, `fiscal_cte_frete`): gatilhos do mês fechado, tabelas vazias `financeiro_fornecedor_centros` e `fiscal_cte_fretes`, e o painel e o aviso de saldo dos centros passaram a contar a conta de nota com centro (`centro_aviso_saldo` por remendo de texto: nunca recriar do zero). Nenhum dado mexido. Se "não deixa mudar uma conta" (códigos FM), o mês está fechado. Desfazer: os `_reverter.sql` (o do fechamento e os dois novos).
 - **`crm_historico` precisa continuar com UPDATE para quem entrou:** o gatilho `crm_historico_junta_etapa` (Comercial, Onda 6) faz um `update` nele. Se uma próxima onda de segurança o deixar só para inserir, o texto da mudança de etapa se perde sem erro; nesse caso o gatilho passa a `security definer`.
 - **Comercial, Onda 6 (25/12): `comercial_historico_de_etapa` APLICADA** (gatilho `crm_historico_junta_etapa` em `crm_historico` e `fn_crm_audit_estagio` com o autor certo; ensaio 6 de 6; custo igual antes e depois; nenhuma linha mudada). Desfazer: `supabase/sql/comercial_historico_de_etapa_reverter.sql`.
 - **Banco (25/12, segurança 6a e 6b): três migrações `etapa17_onda6*` APLICADAS** (só políticas e a função `renomear_opl`; nenhum dado nem coluna mexidos; `npm run tipos-banco` sem mudança). Só o Admin apaga onde nenhuma tela apaga, só ele altera o histórico e grava `configuracoes_sistema`. Se uma exclusão ou configuração "não salvar" para quem não é Admin, a causa é esta. Desfazer: os três `_reverter.sql`.
