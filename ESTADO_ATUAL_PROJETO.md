@@ -5,6 +5,8 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Comercial, Onda 5, publicada em 25/12/2026 com o OK do Matheus** (`6c5d272a`, pelo push que leva este commit; só tela e Menções, nada no banco): "OPs em aberto" virou fila, com chips e contagem, abre nas vendas da pessoa, ordem por urgência, filtros no endereço, reenvio do lote com um aviso só e aviso ao vendedor quando o Almoxarifado espera o Comercial. Falta o uso real.
+
 **Leituras de estoque acima de 1.000 linhas (25/12/2026): publicadas, com o OK do Matheus** (commit `cabf1a5f`; nada no banco). Painel, "Conferir mínimos", reservas, sinal da fila, prévia do kiting e troca de resposta; o painel passa a desenhar 300 linhas por vez; o estoque comparado passa a descontar o que já saiu da reserva.
 
 **Estoque comparado (25/12/2026): publicado, com o OK do Matheus** (commit `cfe8630c`; nada no banco). Falta o uso real. Compras › Estoque comparado e Almoxarifado › Estoque › Comparado. Decisões do Matheus: as duas telas; só pedido comprado conta como "vai chegar"; vermelho no mínimo ou abaixo; itens com controle e os sem controle com reserva ou compra. Testes: regras 24, 15 de 15 defeitos plantados, tela 19 de 19 com dado inventado, e uma leitura real só de olhar (24 itens, 2 vão faltar).
@@ -110,7 +112,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 **Estoque comparado:** no uso real, confirmar as duas suposições (fabricação em aberto ou pronta conta como "vai chegar"; sem mínimo só é vermelho se não cobrir as reservas). **Leituras de estoque acima de 1.000:** corrigidas (linha da seção 1). Observação sem mexer: a coluna "Reservado" do painel do estoque soma a reserva inteira, sem descontar o que a separação salva pela metade já tirou (o "Conferir mínimos" e o estoque comparado descontam).
 
-**Comercial, Onda 5 ("OPs em aberto" vira fila), construída e testada em 25/12, commitada; falta o OK do Matheus para publicar** (só tela e Menções, nada no banco; decisões D29 a D32 no `PLANO_COMERCIAL.md`). A próxima é a Onda 6 (janelas).
+**Comercial, Onda 5 ("OPs em aberto" vira fila), construída, testada e publicada em 25/12** (só tela e Menções, nada no banco; decisões D29 a D32 no `PLANO_COMERCIAL.md`). A próxima é a Onda 6 (janelas).
 
 **Comercial, Onda 4 (data prometida ao cliente): SQL aplicado e tela publicada em 25/12** (ensaio 22 de 22; custo igual antes e depois). Falta o uso real e o Matheus confirmar os quatro pontos do "Onda 4, como ficou" no `PLANO_COMERCIAL.md`. Decisões D25 a D28 na seção 7. Ondas 5 a 8 só com pedido.
 

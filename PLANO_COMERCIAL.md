@@ -213,7 +213,7 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 - **5.4** Motivo da espera do PCP e do Almoxarifado na coluna "Onde está", e Menção quando for "aguardando o Comercial". [P]
 - **5.5** Releitura silenciosa em toda ação (a lista só mostra "Carregando" na primeira vez). [P]
 
-**Onda 5, como ficou (25/12/2026; só tela e Menções, nada no banco):**
+**Onda 5, como ficou (publicada em 25/12/2026; só tela e Menções, nada no banco):**
 - **A fila** (chips com contagem, D29 a D32): Tudo, Devolvidas, Passou da prometida, Almoxarifado esperando, Liberar ao Fiscal, Confirmar entrega, Pausadas e Sem OP; ao lado, "Minhas vendas" ou "De todos". Cada número é o número de linhas. A ordem de partida é "urgência" (a mesma dos chips; no empate, a parada há mais tempo). Filtros no endereço (`#/crm/opls?fila=liberar&de=todas`). OP pausada só conta em Pausadas (e na prometida, se venceu).
 - **Lote:** a linha diz quantas unidades pedem cada coisa e o menor prazo; **"Reenviar as N devolvidas"** com uma confirmação e um aviso só ao PCP (as devolvidas pelo Fiscal seguem pela janela "Liberar Fiscal").
 - **Busca** por chassi e placa; na aba das OPs só o filtro de responsável (tirado das OPs) fica: tipo, markup e temperatura somem.
