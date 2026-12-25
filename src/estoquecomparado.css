@@ -1,0 +1,18 @@
+/* Estoque comparado (Compras e Almoxarifado) */
+.acn-ecp { display: flex; flex-direction: column; gap: 12px; }
+.acn-ecp-topo { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; justify-content: space-between; }
+.acn-ecp-topo .acn-ajuda { flex: 1 1 320px; margin: 0; }
+.acn-ecp-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
+html body button.acn-ecp-kpi:not(#acn) { text-align: left; cursor: pointer; font: inherit; white-space: normal; height: auto; min-height: 0; display: flex; flex-direction: column; align-items: flex-start; }
+html body button.acn-ecp-kpi.ligado:not(#acn) { outline: 2px solid var(--acn-brand); outline-offset: -2px; }
+.acn-ecp-nome { min-width: 200px; overflow-wrap: anywhere; }
+.acn-ecp-atraso { color: var(--acn-bad); }
+.acn-ecp-chega { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.acn-ecp-chega svg { display: inline-block; flex: 0 0 auto; }
+html body .acn-main table.acn-tabela tr.acn-ecp-linha-detalhe > td { background: var(--acn-surface-2); }
+html body table.acn-tab-cartoes > tbody > tr.acn-ecp-linha-detalhe > td { padding-left: 8px !important; }   /* no celular o detalhe ocupa o cartão todo */
+.acn-ecp-detalhe { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); font-size: 13px; }
+.acn-ecp-detalhe h4 { margin: 0 0 4px; font-size: 12px; font-weight: 600; color: var(--acn-muted); }
+.acn-ecp-detalhe ul, .acn-ecp-lista { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; overflow-wrap: anywhere; }
+.acn-ecp-lista { margin-top: 8px; }
+html body button.acn-ecp-link:not(#acn) { background: none; border: 0; padding: 0; color: var(--acn-brand); font-weight: 600; cursor: pointer; text-decoration: underline; min-height: 0; height: auto; }
