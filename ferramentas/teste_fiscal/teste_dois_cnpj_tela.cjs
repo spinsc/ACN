@@ -186,7 +186,7 @@ async function cenaCompras() {
     // ── confirmar a compra sem OP: nada vem marcado e sem a empresa não grava ──
     const abriu1 = await botaoDoPedido('PC-9901', (b) => /^Confirmar/.test(b.innerText.trim()));
     await page.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.innerText.trim() === 'Confirmar compra'), { timeout: 10000 }).catch(() => {});
-    const area = await page.evaluate(() => { const e = document.querySelector('[data-escolha-empresa]'); if (!e) return null; let p = e; while (p && !/modal/.test(p.className || '')) p = p.parentElement; if (p) p.setAttribute('data-area-teste', '1'); return !!p; });
+    const area = await page.evaluate(() => { const e = document.querySelector('[data-escolha-empresa]'); if (!e) return null; let p = e; while (p && !/modal-box/.test(p.className || '')) p = p.parentElement; if (p) p.setAttribute('data-area-teste', '1'); return !!p; });
     const c1 = await escolha(page, '[data-area-teste]');
     confere('a janela "Confirmar compra" pede a empresa que compra; sem OP nada vem marcado nem sugerido', abriu1 && !!area && !!c1 && /Empresa que compra \*/i.test(c1.rotulo) && c1.valor === '' && !/A OP ligada/.test(c1.texto), JSON.stringify({ abriu1, area, c1 }));
     await page.evaluate(() => { const i = document.querySelector('[data-area-teste] input[type="date"]'); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, '2030-01-15'); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); });
@@ -201,7 +201,7 @@ async function cenaCompras() {
     // ── pedido de OP: a empresa da OP vem só como dica; quem compra confirma (e pode ser a outra) ──
     await botaoDoPedido('PC-9902', (b) => /^Confirmar/.test(b.innerText.trim()));
     await page.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.innerText.trim() === 'Confirmar compra'), { timeout: 10000 }).catch(() => {});
-    await page.evaluate(() => { const e = document.querySelector('[data-escolha-empresa]'); let p = e; while (p && !/modal/.test(p.className || '')) p = p.parentElement; if (p) p.setAttribute('data-area-teste', '1'); });
+    await page.evaluate(() => { const e = document.querySelector('[data-escolha-empresa]'); let p = e; while (p && !/modal-box/.test(p.className || '')) p = p.parentElement; if (p) p.setAttribute('data-area-teste', '1'); });
     const c2 = await escolha(page, '[data-area-teste]');
     confere('pedido ligado a uma OP da DETECH: a dica diz a empresa da OP, mas nada vem marcado', !!c2 && c2.valor === '' && /A OP ligada é da DETECH/.test(c2.texto), JSON.stringify(c2));
     await escolherEmpresa(page, '[data-area-teste]', 'ACN');

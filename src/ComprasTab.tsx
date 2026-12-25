@@ -693,7 +693,7 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
     <JanelaVn nome="Resumo da solicitação" className="acn-cmp-j680" onFechar={onClose} ladoPrimeiro
       titulo={<>Resumo — {p.numero_pedido}{p.codigo_antigo ? <span className="acn-fraco"> (antes {p.codigo_antigo})</span> : null}</>}
       selos={<><Selo familia={FAMILIA_COMPRA[p.status_compra ?? ''] || 'neutro'}>{p.status_compra || '—'}</Selo>{p.numero_oc && <span className="acn-cmp-oc acn-prod-ic"><Icone path={mdiClipboardTextOutline} size={13} /> {p.numero_oc}</span>}<SeloOrigemCompra p={p} grande /></>}
-      rodape={<><Botao onClick={onClose}>Fechar</Botao><Botao icone={mdiPrinterOutline} onClick={() => imprimirSolicitacao(p)}>Imprimir</Botao></>}
+      rodape={<><Botao icone={mdiPrinterOutline} onClick={() => imprimirSolicitacao(p)}>Imprimir</Botao><Botao onClick={onClose}>Fechar</Botao></>}
       lado={<CartaoVn titulo="Dados do pedido">
             <Linha k="Tipo" v={origemDaRequisicao(p).label} />
             <Linha k="Quantidade" v={p.quantidade} />

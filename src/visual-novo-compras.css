@@ -1,5 +1,5 @@
 /* VISUAL NOVO — COMPRAS (etapa 10, 25/12/2026): ComprasTab.tsx, ComprasDetalhe.tsx e ComprasJanelas.tsx. A barra, as faixas e o cartão usam `acn-pcp-*` e `acn-adp-*`. */
-.acn-cpr .acn-pcp-topo { margin: 0; }
+.acn-vn.acn-cpr .acn-pcp-topo { margin: 0; }
 .acn-cpr .acn-pcp-topo .acn-vn-busca { flex: 0 1 260px; }
 html body .acn-cpr .acn-pcp-topo select.acn-input:not(#acn) { flex: 0 1 auto; width: auto; max-width: 230px; }
 .acn-cpr .acn-pcp-faixas { padding-bottom: 0; }
@@ -18,7 +18,7 @@ html body .acn-vn .acn-cmp-origem:not(#acn) { margin: 0; min-height: 22px; borde
 html body .acn-vn .acn-b.acn-cmp-link:not(#acn), html body .acn-vn .acn-b.acn-cmp-vermais:not(#acn) { padding: 0 4px; border: 0; color: var(--acn-vn-link); font-size: 13px; font-weight: 600; }
 html body .acn-vn .acn-cmp-link-web:not(#acn) { min-height: 32px; font-size: 13px; color: var(--acn-vn-link); }
 .acn-vn :is(.acn-cmp-chip, .acn-cmp-oc) { font-size: 12px; }
-html body .acn-cpr :is(.acn-fraco, .acn-ajuda):not(#acn) { color: var(--acn-vn-apagado) !important; }
+html body .acn-cpr :is(.acn-fraco, .acn-ajuda):not(.acn-txt-erro, .acn-txt-atencao, .acn-txt-ok, .atencao, .erro, .ok, .acn-cep-msg, [data-acn-familia]):not(#acn) { color: var(--acn-vn-apagado) !important; }
 .acn-cpr-tabela { margin-bottom: 18px; }
 /* a coluna de ações fica presa à direita: com o overflow do visual novo na própria tabela ela não prende */
 html body .acn-vn.acn-cpr .acn-cpr-tabela table:not(.acn-tab-cartoes):not(#acn) { overflow: visible; }
@@ -51,7 +51,7 @@ html body .acn-vn .acn-cpr-form .acn-input:not(#acn) { width: 100%; box-sizing: 
 .acn-cpr-recebidos-busca { margin-bottom: 12px; }
 .acn-vn .acn-cmp-col-linha { padding: 8px 0; font-size: 14px; }
 /* janelas do fluxo, Mesa de Cotações, Resumo e comparativo (fatia 2) */
-.acn-flx-vn .acn-flx-corpo { font-size: 14px; }
+.acn-flx-vn .acn-flx-corpo { font-size: 14px; overflow: visible; }
 .acn-vn .acn-flx-rotulo { margin: 14px 0 4px; font-size: 13px; font-weight: 700; }
 .acn-vn .acn-flx-resumo { margin: 0 0 12px; padding: 12px 14px; font-size: 14px; border-radius: 10px; background: var(--acn-vn-folha); border-color: var(--acn-vn-linha); }
 .acn-vn :is(.acn-flx-item-nome, .acn-flx-forn, .acn-flx-entrega-forn, .acn-flx-anexo, .acn-flx-arquivo, .acn-flx-hist-item) { font-size: 14px; }
@@ -77,8 +77,10 @@ html body .acn-vn .acn-cpr-form .acn-input:not(#acn) { width: 100%; box-sizing: 
 .acn-vn .acn-cmp-res-cot { flex-wrap: wrap; }
 .acn-vn .acn-cmp-res-cot.venc { background: var(--acn-vn-bom-linha); }
 .acn-vn .acn-vn-janela-lado .acn-cmp-ficha { grid-template-columns: minmax(0, 120px) minmax(0, 1fr); font-size: 14px; }
-html body .acn-vn.modal-overlay :is(.acn-fraco, .acn-ajuda):not(#acn) { color: var(--acn-vn-apagado) !important; }
-.acn-vn .acn-cmpq-rolagem { max-height: none; }
+/* só nas janelas do Compras, e nunca em cima de erro, atenção ou família de cor */
+html body .acn-vn .acn-vn-janela:is(.acn-flx-vn, .acn-cmp-j640, .acn-cmp-j680) :is(.acn-fraco, .acn-ajuda):not(.acn-txt-erro, .acn-txt-atencao, .acn-txt-ok, .atencao, .erro, .ok, .acn-cep-msg, [data-acn-familia]):not(#acn) { color: var(--acn-vn-apagado) !important; }
+/* a caixa rola por dentro, para o nome de cada fornecedor ficar preso no alto */
+.acn-vn .acn-cmpq-rolagem { max-height: max(300px, calc(100dvh - 330px)); }
 html body .acn-vn table.acn-cmpq :is(th, td):not(#acn) { font-size: 14px !important; }
 html body .acn-vn table.acn-cmpq small:not(#acn) { font-size: 12px !important; }
 @media (pointer: coarse) { html body .acn-vn .acn-cmp-area-barra .acn-b:not(#acn) { min-width: 40px; } }

@@ -99,17 +99,26 @@ async function confirmar() {
     await clicar(p, C + '.acn-modal-rodape button', 'Confirmar', 700); const a = await lerAlertas(p); confere('sem data nem empresa não confirma', a.length > 0 && !gravou(t, 'PATCH', /pcp_pedidos_compra\?/).length, a); await clicar(p, C + '[data-forma] button', 'Coleta'); confere('coleta troca o rótulo da data', /Dia da coleta de cada fornecedor/i.test(await texto(p, C))); await p.evaluate(s => { document.querySelector(s).scrollTop = 9999; }, C + '.acn-modal-corpo'); await foto(p, 'confirmar-fim'); semErro(t);
   } finally { await t.browser.close(); }
 }
+async function gravando() {
+  const t = await abrirEm({ escritaSimulada: (u, m, c, h) => new Promise(ok => setTimeout(() => ok(ESCRITA(u, m, c, h)), 1800)) }), { p } = t, D = J('Descartar requisição de compra');
+  try {
+    await mover(p, 0, 'Descartar'); await por(p, D + 'textarea', 'Motivo de exemplo'); await clicar(p, D + '.acn-modal-rodape button', 'Descartar', 300); await clicar(p, D + '.acn-fechar', '', 300); confere('gravando, o X não fecha', !!(await p.$(D.trim())) && /Salvando/.test(await texto(p, D))); await p.waitForFunction(s => !document.querySelector(s), { timeout: 15000 }, D.trim()); confere('gravou e fechou sozinha', gravou(t, 'PATCH', /pcp_pedidos_compra\?/).some(g => g.corpo.status_compra === 'Descartada'));
+    await clicar(p, CARTAO(2) + 'button', 'Cotações', 1300); await clicar(p, MESA + 'button', 'Cadastrar fornecedor', 500); const F = J('Cadastrar fornecedor'); await p.focus(F + 'input[type=tel]'); await p.keyboard.type('4899'); await p.keyboard.press('Tab'); await espera(500);
+    const cor = await p.evaluate(s => { const e = [...document.querySelectorAll(s + '*')].find(x => !x.children.length && /incompleto/i.test(x.textContent)); return e ? getComputedStyle(e).color : 'sem aviso'; }, F); confere('o aviso de telefone incompleto é vermelho', /^rgb\(1[3-9]\d, \d{1,2}, \d{1,2}\)/.test(cor), cor); semErro(t);
+  } finally { await t.browser.close(); }
+}
 async function editar() {
   const t = await abrirEm(), { p } = t, E = `[role=dialog][aria-label^="Editar solicitação"] `;
   try {
     await mover(p, 1, 'Editar solicitação'); await foto(p, 'editar'); const x = await texto(p, E); confere('Editar: todos os campos', [/Descrição do material/i, /Itens a comprar/i, /Quantidade/i, /Centro de custo/i, /Vincular a um processo/i, /Observações/i, /Anexos/i].every(r => r.test(x)) && await nova(p), x); await por(p, E + 'textarea', 'Descrição nova de exemplo'); await clicar(p, E + '.acn-modal-rodape button', 'Salvar', 1500); confere('Editar grava só o que mudou no histórico', gravou(t, 'PATCH', /pcp_pedidos_compra\?/).some(g => /Descrição nova de exemplo/.test(g.corpo.descricao_material || '')), gravou(t, 'PATCH', /pcp_pedidos/));
-    await mover(p, 1, 'Editar solicitação'); await por(p, E + 'textarea', 'Outra'); await espera(300); await p.mouse.click(8, 8); await espera(700); confere('clicar fora com algo digitado pergunta', /salvar/i.test(await texto(p, 'body')) && !!(await p.$(E.trim())) && /Fechar sem salvar/.test(await texto(p, 'body'))); semErro(t);
+    await mover(p, 1, 'Editar solicitação'); await por(p, E + 'textarea', 'Outra'); await espera(300); await p.mouse.click(8, 8); await espera(700); confere('clicar fora pergunta uma vez só', (await p.$$eval('button', l => l.filter(b => /^Fechar sem salvar/.test(b.innerText.trim())).length)) === 1); confere('clicar fora com algo digitado pergunta', /salvar/i.test(await texto(p, 'body')) && !!(await p.$(E.trim())) && /Fechar sem salvar/.test(await texto(p, 'body'))); await clicar(p, 'button', 'Fechar sem salvar', 700); confere('fechar sem salvar fecha, sem perguntar de novo', !(await p.$(E.trim())) && !/Fechar sem salvar/.test(await texto(p, 'body')));
+    await mover(p, 1, 'Editar solicitação'); await por(p, E + 'textarea', 'Mais uma'); await espera(200); await clicar(p, E + '.acn-fechar', '', 600); confere('o X também pergunta antes de jogar fora', !!(await p.$(E.trim())) && /Fechar sem salvar/.test(await texto(p, 'body'))); await clicar(p, 'button', 'Continuar na janela', 500); confere('e continuar mantém o digitado', await p.$eval(E + 'textarea', e => e.value) === 'Mais uma'); semErro(t);
   } finally { await t.browser.close(); }
 }
 async function falha() {
   const t = await abrirEm({ simular: (u, r) => /pcp_aprovacoes|pcp_pedidos_compra_historico|pcp_cotacoes_fornecedores\?select=\*/.test(u) && r.method() === 'GET' ? { status: 500, body: { message: 'ZZ fora' } } : simular(u, r) }), { p } = t;
   try {
-    await clicar(p, CARTAO(2) + 'button', 'Cotações', 1500); await foto(p, 'falha'); const x = await texto(p, MESA); confere('Mesa: leitura recusada avisa e trava', /Não foi possível ler as cotações/.test(x) && !/Nenhuma cotação registrada/.test(x), x); await clicar(p, MESA + '.acn-fechar', '', 600); await clicar(p, CARTAO(5) + '.acn-vn-kc-codigo', '', 1500); confere('Resumo: diz o que não leu', /Não foi possível ler as cotações/.test(await texto(p, RES)) && /Isso não quer dizer que não haja/.test(await texto(p, RES)), await texto(p, RES)); semErro(t);
+    await clicar(p, CARTAO(2) + 'button', 'Cotações', 1500); await foto(p, 'falha'); const x = await texto(p, MESA); confere('Mesa: leitura recusada avisa e trava', /Não foi possível ler as cotações/.test(x) && !/Nenhuma cotação registrada/.test(x), x); await clicar(p, MESA + '.acn-fechar', '', 600); await clicar(p, CARTAO(5) + '.acn-vn-kc-codigo', '', 1500); confere('Resumo: diz o que não leu', /Não foi possível ler .*as cotações \(ZZ fora\)/.test(await texto(p, RES)) && /Isso não quer dizer que não haja/.test(await texto(p, RES)), await texto(p, RES)); semErro(t);
   } finally { await t.browser.close(); }
 }
 async function operador() {
@@ -129,7 +138,7 @@ const layout = Object.fromEntries(Object.entries(TAMANHOS).map(([nome, o]) => ['
 }]));
 
 (async () => {
-  const partes = { mesa, aprovar, resumo, fluxo, confirmar, editar, falha, operador, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
+  const partes = { mesa, aprovar, resumo, fluxo, confirmar, gravando, editar, falha, operador, ...layout }; const fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
   const trabalhar = async () => { for (let x; (x = fila.shift());) try { await x[1](); } catch (e) { erros.push(`${x[0]} parou: ${String(e && e.stack || e).slice(0, 400)}`); } };
   await Promise.all(Array.from({ length: 5 }, trabalhar));
   for (const e of erros) console.log('FALHA ' + e);

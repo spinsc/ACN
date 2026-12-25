@@ -2,7 +2,7 @@
 // A janela de cadastro também abre pela própria cotação ("Cadastrar fornecedor"), para o comprador não perder o que já preencheu.
 import React, { useEffect, useMemo, useState } from 'react';
 import type { FornecedorCompras } from './ComprasFornecedores';
-import { mdiClose, mdiPlus, mdiMagnify, mdiPencilOutline, mdiCancel, mdiRestore } from '@mdi/js';
+import { mdiPlus, mdiMagnify, mdiPencilOutline, mdiCancel, mdiRestore } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Faixa, Selo, SelectMultiplo, Chips } from './Interface';
 import { confirmar } from './Feedback';
