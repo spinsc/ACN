@@ -70,3 +70,23 @@ html body .acn-adp .acn-set-bt[data-ativa="1"] .acn-set-n:not(#acn) { background
 html body .acn-adp .acn-set-bt[data-ativa="0"] .acn-set-n:not(#acn) { background: var(--acn-vn-conta); color: var(--acn-vn-tinta); }
 @media not all and (pointer: coarse) { html body .acn-adp button.acn-vn-kc-codigo:not(#acn) { min-height: 32px; margin: -6px 0; padding: 6px 0; } }
 @media (pointer: coarse) { html body .acn-vn .acn-serial-acoes > button:not(#acn) { min-width: 44px; min-height: 40px; } }
+
+/* SAC veicular, agendamentos, voucher e equipes */
+.acn-adp-miolo { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 14px 18px var(--acn-folga-flutuantes); }
+.acn-adp .acn-pcp-faixas.acn-adp-faixas-dentro { padding-bottom: 10px; }
+.acn-adp-relato { margin-top: 16px; }
+.acn-vn .acn-prod-texto { font-size: 14px; }
+html body .acn-adp :is(.acn-prod-cal-chip, .acn-prod-cal-semana > div, .acn-prod-membro-tag, .acn-prod-tipo):not(#acn) { font-size: 12px; }
+html body .acn-adp .acn-prod-cal-chip.clicavel:not(#acn) { min-height: 32px; padding-block: 4px; }
+html body .acn-vn .acn-prod-itens .acn-input:not(#acn) { min-height: 36px; font-size: 14px; }
+html body .acn-vn .acn-ficha-linha:not(#acn) { font-size: 14px; }
+@media (pointer: coarse) { html body .acn-adp .acn-prod-cal-chip.clicavel:not(#acn) { min-height: 40px; } }
+@media (max-width: 639.98px) { .acn-adp-miolo { padding-inline: 12px; } }
+html body .acn-adp .acn-prod-ag-info .acn-ats-link:not(#acn) { display: inline-flex; align-items: center; min-height: 32px; }
+@media (pointer: coarse) { html body .acn-vn .acn-prod-itens .acn-input:not(#acn), html body .acn-adp .acn-prod-ag-info .acn-ats-link:not(#acn) { min-height: 40px; } }
+/* no celular a lista de itens corre de lado, com campos em que se consegue ler o que se digita */
+@media (max-width: 639.98px) { html body .acn-vn .acn-prod-itens:not(#acn) { min-width: 580px; } }
+html body .acn-vn .acn-prod-itens .acn-prod-it-qtd:not(#acn) { width: 92px; }
+html body .acn-vn .acn-prod-itens .acn-prod-it-val:not(#acn) { width: 124px; }
+/* no detalhe da OS o próximo passo vem primeiro */
+.acn-adp [data-teste=detalhe-os] .acn-vn-acoes > .acn-b-primario { order: -1; }

@@ -9,14 +9,15 @@ import type { Opl } from './OpTipo';
 
 export const VISOES_DA_PRODUCAO = [{ id: 'quadro', rotulo: 'Quadro' }, { id: 'lista', rotulo: 'Lista' }, { id: 'tabela', rotulo: 'Tabela' }, { id: 'demandas', rotulo: 'Demandas e histórico' }] as const;
 export const ehVisaoDaProducao = (v: string): boolean => VISOES_DA_PRODUCAO.some((x) => x.id === v);
-const CHAVE = 'acn_producao_visao';
+/** a Adaptação e a Instalação do Telecom lembram cada uma a sua */
+const chaveDa = (doTelecom: boolean) => 'acn_producao_visao' + (doTelecom ? '_telecom' : '');
 /** A visão com que a pessoa ficou da última vez, neste navegador (demandas e histórico é consulta de passagem: não se lembra). */
-export function visaoLembrada(): string {
-  try { const v = localStorage.getItem(CHAVE); return v === 'lista' || v === 'tabela' ? v : 'quadro'; } catch { return 'quadro'; }
+export function visaoLembrada(doTelecom = false): string {
+  try { const v = localStorage.getItem(chaveDa(doTelecom)); return v === 'lista' || v === 'tabela' ? v : 'quadro'; } catch { return 'quadro'; }
 }
-export function lembrarVisao(v: string): void {
+export function lembrarVisao(v: string, doTelecom = false): void {
   if (v === 'demandas' || !ehVisaoDaProducao(v)) return;
-  try { localStorage.setItem(CHAVE, v); } catch { /* sem armazenamento: abre no quadro */ }
+  try { localStorage.setItem(chaveDa(doTelecom), v); } catch { /* sem armazenamento: abre no quadro */ }
 }
 
 export const COLUNAS: (GrupoVn & { cor: string })[] = [

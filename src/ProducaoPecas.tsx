@@ -28,21 +28,23 @@ export function AvisosDaLinha({ avisos }: { avisos: (Aviso | false)[] }) {
 
 export type EquipeEscolhida = Pick<EquipeProducao, 'id' | 'nome' | 'head_line_nome'> & { head_line_id?: string | null };
 
-export function QuemExecuta({ modo, onModo, nome1, onNome1, nome2, onNome2, equipe, onEquipe, colaboradores, equipes, erroEquipes, relerEquipes, focar, rotulos }: {
+export function QuemExecuta({ modo, onModo, nome1, onNome1, nome2, onNome2, equipe, onEquipe, colaboradores, equipes, erroEquipes, relerEquipes, focar, aoEnter, rotulos }: {
   modo: string; onModo: (m: string) => void;
   nome1: string; onNome1: (nome: string, id: string | null) => void;
   nome2: string; onNome2: (nome: string, id: string | null) => void;
   equipe: EquipeEscolhida | null; onEquipe: (e: EquipeEscolhida) => void;
   colaboradores: { id: string; nome: string }[]; equipes: EquipeProducao[]; erroEquipes: string; relerEquipes: () => void;
   focar?: boolean;
+  /** Enter no campo do técnico individual */
+  aoEnter?: () => void;
   /** como a tela chama cada técnico */
   rotulos?: { um: string; dupla1: string; dupla2: string };
 }) {
   const r = rotulos || { um: 'Técnico responsável', dupla1: 'Técnico 1', dupla2: 'Técnico 2' };
-  const tecnico = (rotulo: string, dica: string, valor: string, mudar: (nome: string, id: string | null) => void, foco = false) => (
+  const tecnico = (rotulo: string, dica: string, valor: string, mudar: (nome: string, id: string | null) => void, foco = false, enter?: () => void) => (
     <div>
       <label className="acn-label">{rotulo}</label>
-      <ColaboradorSelect departamentos={DEPTOS.producao} value={valor} onChange={nome => mudar(nome, colaboradores.find(c => c.nome === nome)?.id || null)} placeholder={dica} className="acn-input" autoFocus={foco} />
+      <ColaboradorSelect departamentos={DEPTOS.producao} value={valor} onChange={nome => mudar(nome, colaboradores.find(c => c.nome === nome)?.id || null)} placeholder={dica} className="acn-input" autoFocus={foco} onKeyDown={enter && (e => e.key === 'Enter' && enter())} />
     </div>
   );
   return (
@@ -51,7 +53,7 @@ export function QuemExecuta({ modo, onModo, nome1, onNome1, nome2, onNome2, equi
         <label className="acn-label">Modo de execução</label>
         <Chips rotulo="Modo de execução" ativo={modo} onChange={onModo} itens={MODOS_EXECUCAO} />
       </div>
-      {modo === 'individual' && tecnico(r.um, 'Selecione o técnico', nome1, onNome1, focar)}
+      {modo === 'individual' && tecnico(r.um, 'Selecione o técnico', nome1, onNome1, focar, aoEnter)}
       {modo === 'dupla' && <>{tecnico(r.dupla1, 'Selecione o 1º técnico', nome1, onNome1)}{tecnico(r.dupla2, 'Selecione o 2º técnico', nome2, onNome2)}</>}
       {modo === 'equipe' && (
         <div>

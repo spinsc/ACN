@@ -177,25 +177,26 @@ export function DetalheDaProducao({ o, ctx, hoje, naFila, naoLida, aoVoltarAoLot
 }
 
 /** Um lote da fila: as unidades numa tabela, e cada número abre a unidade aqui ao lado. */
-export function DetalheDoLoteDaProducao({ base, irmaos, hoje, lendo, todasMarcadas, onUnidade, onImportar, onMarcar }: {
-  base: string; irmaos: Opl[]; hoje: string; lendo: boolean; todasMarcadas: boolean; onUnidade: (o: Opl) => void; onImportar: () => void; onMarcar: () => void;
+export function DetalheDoLoteDaProducao({ base, irmaos, hoje, naFila, lendo, todasMarcadas, onUnidade, onImportar, onMarcar }: {
+  base: string; irmaos: Opl[]; hoje: string; naFila: boolean; lendo: boolean; todasMarcadas: boolean; onUnidade: (o: Opl) => void; onImportar: () => void; onMarcar: () => void;
 }) {
   const prazo = irmaos.map(o => o.data_prevista_entrega).filter(Boolean).sort()[0] || null;
   const n = contarLote(irmaos);
   return (
     <div data-teste="detalhe-lote" data-lote={base}>
       <TituloVn selos={<SeloDaEntrega prazo={prazo} hoje={hoje} />} sub={`${irmaos[0]?.cliente_nome || '—'} · ${irmaos[0]?.modelo || irmaos[0]?.tipo_projeto || '—'} · lote de ${irmaos.length} unidades`}>{base}</TituloVn>
+      {!naFila && <FaixaVn tom="info" titulo="Este lote saiu da fila.">O que aparece aqui é a última leitura: abra uma unidade para ver onde ela está agora.</FaixaVn>}
       <DadosVn dados={[
         { rotulo: 'Entrega mais próxima', valor: prazo ? diaBR(prazo) : 'sem prazo', tom: tomDoPrazo(diasAteAEntrega(prazo, hoje)) === 'ruim' ? 'ruim' : undefined },
         { rotulo: 'Aguardando início', valor: n.aguardando }, { rotulo: 'Em produção', valor: n.emProducao },
         { rotulo: 'Em retrabalho', valor: n.retrabalho, tom: n.retrabalho ? 'ruim' : undefined }, { rotulo: 'Sem responsável', valor: n.semDono, tom: n.semDono ? 'atencao' : undefined },
       ]} />
-      <AcoesVn>
+      {naFila && <AcoesVn>
         <Trava lendo={lendo}>
           <Botao variante="primario" icone={mdiTrayArrowDown} onClick={onImportar}>Importar técnicos/equipes</Botao>
           <Botao onClick={onMarcar} title="Marca as unidades para iniciar, concluir ou atribuir técnicos a todas de uma vez, na barra que aparece embaixo">{todasMarcadas ? 'Desmarcar as unidades' : `Marcar as ${irmaos.length} unidades`}</Botao>
         </Trava>
-      </AcoesVn>
+      </AcoesVn>}
       <ParteVn titulo={`As ${irmaos.length} unidades`}>
         <table className="acn-tabela" data-teste="unidades-do-lote">
           <thead><tr><th>OP</th><th>Veículo</th><th>Etapa</th><th>Responsável</th><th>Prazo</th></tr></thead>
