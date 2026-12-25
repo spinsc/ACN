@@ -3,6 +3,7 @@
 -- O que as telas já deixam excluir (documento, anexo, viagem, compromisso, cadastros) NÃO está nestas listas. Tela nova com botão de excluir numa destas tabelas precisa de regra nova aqui:
 --   sem isso o banco responde "ok, 0 linhas".
 -- PARTE 2 de 2: cadastros e apontamentos. Ensaio: etapa17_ensaio_onda6b2.sql. Desfazer: etapa17_onda6b2_apagar_reverter.sql.
+-- APLICADA em produção em 25/12/2026, com o OK do Matheus (ensaio de 26 pessoas, 0 falhas).
 
 set local lock_timeout = '3s';
 

@@ -5,6 +5,7 @@
 -- As tabelas da lista não são lidas nem gravadas por tela, função de servidor ou portal (conferido em 25/12/2026); só o Painel de dados do Admin mostra uma delas.
 -- Custo: configurações têm poucas linhas; as conferências são uma por consulta, com (select ...).
 -- Ensaio: etapa17_ensaio_onda6a.sql. Desfazer: etapa17_onda6a_configuracoes_e_sem_uso_reverter.sql.
+-- APLICADA em produção em 25/12/2026, com o OK do Matheus (ensaio de 26 pessoas, 0 falhas).
 
 set local lock_timeout = '3s';
 

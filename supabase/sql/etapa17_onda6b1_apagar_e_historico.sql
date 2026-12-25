@@ -5,6 +5,7 @@
 -- PARTE 1 de 2: tabelas de trabalho e histórico, mais a troca do número da OP (renomear_opl), que alterava o histórico com o direito de quem chama e passaria a falhar CALADA:
 --   agora roda com o poder do dono e acha a pessoa pelo crachá. Quem pode trocar o número não mudou (Admin, gerentes, Comercial, CRM, Licitações e quem tem a permissão).
 -- Aplicar fora do horário: a troca da regra trava cada tabela por um instante. Ensaio: etapa17_ensaio_onda6b1.sql. Desfazer: etapa17_onda6b1_apagar_e_historico_reverter.sql.
+-- APLICADA em produção em 25/12/2026, com o OK do Matheus (ensaio de 26 pessoas, 0 falhas).
 
 set local lock_timeout = '3s';
 
