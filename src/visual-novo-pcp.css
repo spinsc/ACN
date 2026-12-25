@@ -94,3 +94,6 @@ html body .acn-pcp :is(.acn-ats-apoio, .acn-fraco, .acn-ajuda):not(#acn) { color
   html body .acn-vn .acn-vn-titulo h1 .acn-ats-link:not(#acn) { display: inline-flex; align-items: center; min-height: 40px; }
 }
 @media (max-width: 639.98px) { .acn-pcp-faixas { max-height: 30vh; padding: 8px 12px; } .acn-pcp-novas { padding: 8px 12px; } .acn-vn-rola .acn-pcp-topo { margin: -14px -14px 14px; } }
+/* no celular as ações do cartão ficam à esquerda, longe do 📌 e do 💬 */
+html body .acn-pcp table.acn-tab-cartoes .acn-acoes-linha:not(#acn) { justify-content: flex-start; }
+html body .acn-pcp table.acn-tab-cartoes > tbody > tr > td.acn-cel-acoes:not(#acn) { justify-content: flex-start !important; text-align: left !important; }
