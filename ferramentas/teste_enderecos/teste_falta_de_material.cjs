@@ -157,7 +157,7 @@ const fechar = (page) => page.evaluate(() => { const b = [...document.querySelec
     estado.fila = [op(3, 'A9813.2612/1'), op(4, 'A9813.2612/2')];
     t.gravacoes.length = 0;
     await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page); await espera(5000);
-    const abriuLote = await menuDaLinha(page, 'LOTE', 'Falta material em lote');
+    const abriuLote = await menuDaLinha(page, 'Lote —', 'Falta material em lote');
     await espera(600);
     confere('o menu do lote tem "Falta material em lote"', abriuLote);
     await page.evaluate(() => { const ta = document.querySelector('.modal-box textarea'); if (ta) { ta.focus(); } });
