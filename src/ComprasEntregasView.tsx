@@ -6,8 +6,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState } from 'react';
 import { Botao, Selo } from './Interface';
-import Icone from './Icone';
-import { mdiCalendarOutline, mdiCheck } from '@mdi/js';
+import { mdiCheck } from '@mdi/js';
+import { JanelaVn } from './VisualNovoJanela';
+import { nomeDoPedido } from './NomeDoPedido';
+import './visual-novo-compras.css';
 import { entregasDoPedido, abertasDoPedido, estaAtrasada, dataBr, dataCurta, chaveDaEntrega, itensComPosicao } from './ComprasEntregas';
 import type { Livre } from './LivreTipos';
 
@@ -87,13 +89,9 @@ export function ModalPrazoDeEntrega({ pedido, linhas, coleta = false, onSalvar, 
     if (ok) onClose();
   };
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cmp-j420" role="dialog" aria-label={varias ? 'Datas de entrega por fornecedor' : 'Prazo de entrega'}>
-        <div className="acn-modal-cab">
-          <span className="modal-title acn-prod-ic"><Icone path={mdiCalendarOutline} size={16} /> {varias ? 'Datas de entrega' : coleta ? 'Dia da coleta' : 'Prazo de entrega'} — {pedido.numero_pedido}</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div className="acn-ajuda">{pedido.descricao_material}</div>
+    <JanelaVn nome={varias ? 'Datas de entrega por fornecedor' : 'Prazo de entrega'} tamanho="pequena" titulo={`${varias ? 'Datas de entrega' : coleta ? 'Dia da coleta' : 'Prazo de entrega'} — ${pedido.numero_pedido}`} sub={nomeDoPedido(pedido)} onFechar={() => { if (!salvando) onClose(); }}
+      rodape={<><Botao variante="primario" icone={mdiCheck} onClick={salvar} disabled={salvando || abertas.length === 0}>{salvando ? 'Salvando…' : varias ? 'Salvar datas' : 'Salvar prazo'}</Botao><Botao onClick={onClose} disabled={salvando}>Cancelar</Botao></>}>
+      <div className="acn-cpr-form">
           {abertas.length === 0 && <div className="acn-ajuda">Todas as entregas deste pedido já foram recebidas.</div>}
           {abertas.map((e) => {
             const chave = chaveDaEntrega(e);
@@ -110,12 +108,7 @@ export function ModalPrazoDeEntrega({ pedido, linhas, coleta = false, onSalvar, 
             <input className="acn-input" placeholder="Ex.: fornecedor adiou o envio" value={motivo} onChange={e => setMotivo(e.target.value)} />
           </div>
           <div className="acn-ajuda">A alteração fica no histórico do pedido, com a data anterior de cada fornecedor.</div>
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" icone={mdiCheck} onClick={salvar} disabled={salvando || abertas.length === 0}>{salvando ? 'Salvando…' : varias ? 'Salvar datas' : 'Salvar prazo'}</Botao>
-          <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }

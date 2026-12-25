@@ -12,6 +12,7 @@ import { CampoTelefone } from './CampoTelefone';
 import { CampoCep } from './CampoCep';
 import { conferirCepAntesDeSalvar } from './Cep';
 import type { UsuarioLogado } from './UsuarioLogado';
+import { JanelaVn } from './VisualNovoJanela';
 import {
   CATEGORIAS_DE_FORNECEDOR, FORM_VAZIO_FORNECEDOR, formDoFornecedor, formatarDocumento, salvarFornecedor, mudarAtivoDoFornecedor, contarCotacoesDosFornecedores,
 } from './ComprasFornecedores';
@@ -40,13 +41,8 @@ export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-forn-box" role="dialog" aria-label={fornecedor ? 'Editar fornecedor' : 'Cadastrar fornecedor'}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">{fornecedor ? 'Editar fornecedor' : 'Cadastrar fornecedor'}</span>
-          <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn titulo={fornecedor ? 'Editar fornecedor' : 'Cadastrar fornecedor'} nome={fornecedor ? 'Editar fornecedor' : 'Cadastrar fornecedor'} tamanho="media" onFechar={onClose}
+      rodape={<><Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : (fornecedor ? 'Salvar' : 'Cadastrar')}</Botao><Botao variante="secundario" onClick={onClose}>Cancelar</Botao></>}>
           <div className="acn-forn-grade">
             <div className="acn-forn-campo acn-forn-largo"><label className="acn-label">Nome do fornecedor *</label>
               <input className="acn-input" value={form.nome} autoFocus onChange={e => set('nome', e.target.value)} placeholder="Como o comprador o conhece (aparece na cotação)" /></div>
@@ -84,13 +80,7 @@ export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '
               <textarea className="acn-input" rows={3} value={form.observacao} onChange={e => set('observacao', e.target.value)} placeholder="Prazo de entrega costumeiro, pedido mínimo, quem atende…" /></div>
           </div>
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : (fornecedor ? 'Salvar' : 'Cadastrar')}</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
 

@@ -26,7 +26,7 @@ import ComparativoDeCotacoesTela from './ComparativoDeCotacoesTela';
 import { useCelular, SeletorEtapas, etapaInicial } from './Celular';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { Botao, MenuAcoes, Selo, Faixa, Chips, SelectBusca, hojeISO, type ItemMenu } from './Interface';
-import { AbasVn, BarraVn, BuscaVn, FaixaVn, TelaVn, VisaoVn } from './VisualNovo';   // visual novo (etapa 10, 25/12/2026)
+import { AbasVn, BarraVn, BuscaVn, CartaoVn, FaixaVn, LinhaVn, TelaVn, VisaoVn } from './VisualNovo';   // visual novo (etapa 10, 25/12/2026)
 import { ListaDetalhe } from './VisualNovoLista';
 import { ColunaVn, QuadroVn } from './VisualNovoQuadro';
 import { JanelaVn } from './VisualNovoJanela';
@@ -687,33 +687,14 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
     </Botao>
   );
   const Linha = ({ k, v }: { k?: React.ReactNode; v?: React.ReactNode }) => (v === null || v === undefined || v === '' ? null : (
-    <div className="acn-ficha-linha acn-cmp-ficha">
-      <span>{k}</span><span>{v}</span>
-    </div>
+    <LinhaVn nome={k}>{v}</LinhaVn>
   ));
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cmp-j680" role="dialog" aria-label="Resumo da solicitação">
-        <div className="acn-modal-cab acn-cmp-resumo-cab">
-          <div className="acn-cmp-resumo-tit">
-            <span className="modal-title acn-prod-ic"><Icone path={mdiMagnify} size={16} /> Resumo — {p.numero_pedido}{p.codigo_antigo ? <span className="acn-fraco"> (antes {p.codigo_antigo})</span> : null}</span>
-            <div className="acn-cmp-resumo-selos">
-              <Selo familia={FAMILIA_COMPRA[p.status_compra ?? ''] || 'neutro'}>{p.status_compra || '—'}</Selo>
-              {p.numero_oc && <span className="acn-cmp-oc acn-prod-ic"><Icone path={mdiClipboardTextOutline} size={11} /> {p.numero_oc}</span>}
-              <SeloOrigemCompra p={p} grande />
-            </div>
-          </div>
-          <Botao icone={mdiPrinterOutline} onClick={() => imprimirSolicitacao(p)}>Imprimir</Botao>
-          <Botao onClick={onClose}>Fechar</Botao>
-        </div>
-        <div className="acn-modal-corpo">
-          <QuadroDaSolicitacao p={p} canVerValor={canVerValor} currentUser={currentUser} mostrarSolicitante={false} podeEditarAnexos={podeEditarSolicitacao(p, currentUser)} />
-          {entregasResumo.length > 1 && <QuadroDeEntregas pedido={p} linhas={linhasEntregas} coleta={ehColeta(p)} />}
-          {entregasResumo.length > 1 && botaoDoPrazo && <div className="acn-acoes-linha quebra">{botaoDoPrazo}</div>}
-          {/* E7 (09/12/2026): a nota de entrada ligada a cada fornecedor e se o valor está dentro da tolerância (só avisa) */}
-          <ConferenciaDaNotaNoPedido pedidoId={p.id} status={p.status_compra ?? ''} currentUser={currentUser} verValores={!!canVerValor} />
-          <PagamentoDoResumo key={p.id} pedido={p} currentUser={currentUser} />
-          <div>
+    <JanelaVn nome="Resumo da solicitação" className="acn-cmp-j680" onFechar={onClose} ladoPrimeiro
+      titulo={<>Resumo — {p.numero_pedido}{p.codigo_antigo ? <span className="acn-fraco"> (antes {p.codigo_antigo})</span> : null}</>}
+      selos={<><Selo familia={FAMILIA_COMPRA[p.status_compra ?? ''] || 'neutro'}>{p.status_compra || '—'}</Selo>{p.numero_oc && <span className="acn-cmp-oc acn-prod-ic"><Icone path={mdiClipboardTextOutline} size={13} /> {p.numero_oc}</span>}<SeloOrigemCompra p={p} grande /></>}
+      rodape={<><Botao onClick={onClose}>Fechar</Botao><Botao icone={mdiPrinterOutline} onClick={() => imprimirSolicitacao(p)}>Imprimir</Botao></>}
+      lado={<CartaoVn titulo="Dados do pedido">
             <Linha k="Tipo" v={origemDaRequisicao(p).label} />
             <Linha k="Quantidade" v={p.quantidade} />
             <Linha k="OP" v={p.opl} />
@@ -732,7 +713,14 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
             <Linha k="Reprocessos" v={p.reprocessos > 0 ? `${p.reprocessos} (ver histórico)` : null} />
             <Linha k="Devolução" v={p.status_compra === DEVOLVIDA ? (p.motivo_devolucao || '—') : null} />
             <Linha k="Descarte" v={p.status_compra === 'Descartada' ? `${p.motivo_descarte || '—'}${p.descartado_por_nome ? ` — ${p.descartado_por_nome}` : ''}` : null} />
-          </div>
+      </CartaoVn>}>
+        <div className="acn-cpr-resumo">
+          <QuadroDaSolicitacao p={p} canVerValor={canVerValor} currentUser={currentUser} mostrarSolicitante={false} podeEditarAnexos={podeEditarSolicitacao(p, currentUser)} />
+          {entregasResumo.length > 1 && <QuadroDeEntregas pedido={p} linhas={linhasEntregas} coleta={ehColeta(p)} />}
+          {entregasResumo.length > 1 && botaoDoPrazo && <div className="acn-acoes-linha quebra">{botaoDoPrazo}</div>}
+          {/* E7 (09/12/2026): a nota de entrada ligada a cada fornecedor e se o valor está dentro da tolerância (só avisa) */}
+          <ConferenciaDaNotaNoPedido pedidoId={p.id} status={p.status_compra ?? ''} currentUser={currentUser} verValores={!!canVerValor} />
+          <PagamentoDoResumo key={p.id} pedido={p} currentUser={currentUser} />
           {errosLeitura.length > 0 && (
             <Faixa tom="erro" acao={<Botao pequeno onClick={() => setTentativa(n => n + 1)}>Tentar de novo</Botao>}>
               Não foi possível ler {errosLeitura.join('; ')}. Isso não quer dizer que não haja.
@@ -777,8 +765,7 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
             </>
           )}
         </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -2777,14 +2764,12 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
 
       {/* MODAL MESA DE COTAÇÕES */}
       {modalCotacoes && (
-        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setModalCotacoes(null);}}>
-          <div className="modal-box acn-modal-cadastro acn-cmp-j640" role="dialog" aria-label="Mesa de cotações">
-            <div className="acn-modal-cab">
-              <span className="modal-title acn-prod-ic"><Icone path={mdiTagOutline} size={16} /> Mesa de Cotações — {modalCotacoes.numero_pedido}</span>
-              <Botao variante="discreto" pequeno icone={mdiLink} title="Copiar o link deste pedido para colar numa mensagem ou e-mail" aria-label="Copiar o link deste pedido" onClick={() => copiarLinkDoRegistroComAviso('compras', 'pedido', modalCotacoes.id, 'do pedido')} />
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <QuadroDaSolicitacao p={modalCotacoes} canVerValor={canVerValor} currentUser={currentUser} />
+        <JanelaVn nome="Mesa de cotações" titulo={`Mesa de Cotações — ${modalCotacoes.numero_pedido}`} className="acn-cmp-j640" onFechar={() => setModalCotacoes(null)} ladoPrimeiro
+          selos={<Selo familia={FAMILIA_COMPRA[modalCotacoes.status_compra ?? ''] || 'neutro'}>{modalCotacoes.status_compra || '—'}</Selo>}
+          acoes={<Botao variante="discreto" pequeno icone={mdiLink} title="Copiar o link deste pedido para colar numa mensagem ou e-mail" aria-label="Copiar o link deste pedido" onClick={() => copiarLinkDoRegistroComAviso('compras', 'pedido', modalCotacoes.id, 'do pedido')} />}
+          lado={<QuadroDaSolicitacao p={modalCotacoes} canVerValor={canVerValor} currentUser={currentUser} />}
+          rodape={<Botao onClick={()=>setModalCotacoes(null)}>Fechar</Botao>}>
+            <div className="acn-cpr-mesa acn-form-cheio">
               <div className="acn-ajuda">Recomendado 3 cotações, mas pode aprovar com menos quando não houver 3 fornecedores disponíveis.</div>
               {cotacoes.length > 1 && (
                 <Botao variante="secundario" icone={mdiScaleBalance} className="acn-cmp-largo" onClick={() => setComparando(true)}>Comparar preços item a item</Botao>
@@ -2819,7 +2804,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                       souAprovador ? (
                         <div className="acn-cmp-mesa-linha">
                           <div className="acn-ajuda acn-cmp-mesa-dica">
-                            Aprove clicando em "✅ Aprovar" na cotação vencedora, abaixo.
+                            Aprove clicando em "Aprovar" na cotação vencedora, abaixo.
                           </div>
                           <Botao variante="perigo" icone={mdiUndoVariant} onClick={rejeitarNivelAtivo} disabled={respondendoAprovacao}>
                             Não aprovar (devolver para refazer)
@@ -2845,7 +2830,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                       <div className="acn-cmp-mesa-hist">
                         {historico.map(a => (
                           <div key={a.id} className="acn-ajuda">
-                            {a.tipo==='departamento' ? `Departamento ${a.nivel_nome}` : `Nível ${a.nivel} (${a.nivel_nome})`}: {a.status==='aprovado'?'✅ Aprovado':a.status==='rejeitado'?'❌ Rejeitado':'Cancelado'}
+                            {a.tipo==='departamento' ? `Departamento ${a.nivel_nome}` : `Nível ${a.nivel} (${a.nivel_nome})`}: {a.status==='aprovado'?'Aprovado':a.status==='rejeitado'?'Rejeitado':'Cancelado'}
                             {a.respondido_por_nome ? ` por ${a.respondido_por_nome}` : ''}
                             {a.resposta ? ` — "${a.resposta}"` : ''}
                           </div>
@@ -2991,16 +2976,12 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
 
               {cotacoes.length >= 1 && (
                 <div className="acn-ajuda">
-                  Escreva na área livre de cada cotação e clique em "✅ Aprovar" na vencedora, acima.
+                  Escreva na área livre de cada cotação e clique em "Aprovar" na vencedora, acima.
                 </div>
               )}
               </>)}
             </div>
-            <div className="acn-modal-rodape">
-              <Botao onClick={()=>setModalCotacoes(null)}>Fechar</Botao>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {comparando && modalCotacoes && (
@@ -3013,12 +2994,26 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
 
       {/* MODAL CONFIRMAR SENHA — reconfirma identidade antes de aprovar uma cotação */}
       {modalConfirmarSenha && (
-        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setModalConfirmarSenha(null);}}>
-          <div className="modal-box acn-modal-cadastro acn-cmp-j380" role="dialog" aria-label="Confirmar aprovação">
-            <div className="acn-modal-cab">
-              <span className="modal-title acn-prod-ic"><Icone path={mdiLockOutline} size={16} /> Confirmar Aprovação</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
+        <JanelaVn nome="Confirmar aprovação" titulo="Confirmar Aprovação" tamanho="media" onFechar={() => setModalConfirmarSenha(null)}
+          rodape={<>
+              {situacaoDaDivisao({ pedido: modalCotacoes!, cotacoes, vencedoras, escolhidos: itensEscolhidos, cotacaoId: modalConfirmarSenha.id, vencedoraId }).pode && (
+                <Botao variante="primario" icone={mdiCheck} disabled={verificandoSenha}
+                  onClick={async () => {
+                    const sit = situacaoDaDivisao({ pedido: modalCotacoes!, cotacoes, vencedoras, escolhidos: itensEscolhidos, cotacaoId: modalConfirmarSenha.id, vencedoraId });
+                    if (!senhaConfirmacao) { setErroSenha('Digite sua senha.'); return; }
+                    if (!(await confirmar(`Aprovar o que tem cotação e abrir um pedido novo com ${sit.fora.length} item(ns) sem cotação (${sit.fora.map((i) => i.nome).join(', ')})?`))) return;
+                    separarOrestoRef.current = true;
+                    confirmarAprovacaoComSenha();
+                  }}>
+                  Aprovar e separar o resto
+                </Botao>
+              )}
+              <Botao variante={situacaoDaDivisao({ pedido: modalCotacoes!, cotacoes, vencedoras, escolhidos: itensEscolhidos, cotacaoId: modalConfirmarSenha.id, vencedoraId }).pode ? undefined : 'primario'} icone={mdiCheck} onClick={confirmarAprovacaoComSenha} disabled={verificandoSenha}>
+                {verificandoSenha?'Verificando...':'Confirmar'}
+              </Botao>
+              <Botao onClick={()=>setModalConfirmarSenha(null)}>Cancelar</Botao>
+          </>}>
+            <div className="acn-cpr-form acn-form-cheio">
               <div className="acn-ajuda">
                 Confirme sua senha para aprovar <strong>{modalConfirmarSenha.fornecedor_nome}</strong> como
                 cotação vencedora ({fmt(modalConfirmarSenha.valor)}).
@@ -3067,26 +3062,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
               </div>
               {erroSenha && <div className="acn-txt-erro">{erroSenha}</div>}
             </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              {situacaoDaDivisao({ pedido: modalCotacoes!, cotacoes, vencedoras, escolhidos: itensEscolhidos, cotacaoId: modalConfirmarSenha.id, vencedoraId }).pode && (
-                <Botao variante="primario" icone={mdiCheck} disabled={verificandoSenha}
-                  onClick={async () => {
-                    const sit = situacaoDaDivisao({ pedido: modalCotacoes!, cotacoes, vencedoras, escolhidos: itensEscolhidos, cotacaoId: modalConfirmarSenha.id, vencedoraId });
-                    if (!senhaConfirmacao) { setErroSenha('Digite sua senha.'); return; }
-                    if (!(await confirmar(`Aprovar o que tem cotação e abrir um pedido novo com ${sit.fora.length} item(ns) sem cotação (${sit.fora.map((i) => i.nome).join(', ')})?`))) return;
-                    separarOrestoRef.current = true;
-                    confirmarAprovacaoComSenha();
-                  }}>
-                  Aprovar e separar o resto
-                </Botao>
-              )}
-              <Botao variante={situacaoDaDivisao({ pedido: modalCotacoes!, cotacoes, vencedoras, escolhidos: itensEscolhidos, cotacaoId: modalConfirmarSenha.id, vencedoraId }).pode ? undefined : 'primario'} icone={mdiCheck} onClick={confirmarAprovacaoComSenha} disabled={verificandoSenha}>
-                {verificandoSenha?'Verificando...':'Confirmar'}
-              </Botao>
-              <Botao onClick={()=>setModalConfirmarSenha(null)}>Cancelar</Botao>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* MODAL ACOMPANHAMENTO (timeline/chat) */}
