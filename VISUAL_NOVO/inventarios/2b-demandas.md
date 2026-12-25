@@ -371,3 +371,9 @@ Feito sobre `origin/main` 2db744cc. Linhas da versão no ar.
 - A janela Participantes ganhou o X e não fecha enquanto salva; ela também abre em Horas/Tarefas da Engenharia.
 - O prazo perto é dito pelo dia ("Vence hoje", "Vence amanhã", "Venceu ontem"). Quem conta como vencida ou urgente é a regra de antes.
 - O campo de anexar, o cartão, o vínculo da etapa, o pedido de compra e a reserva são alcançados pelo teclado.
+
+## Contagens que as travas acusam
+
+- `.from('demandas_avulsas'`: 40 para 41. A gravação dos envolvidos (`MembrosDaDemanda`) usava o nome da tabela numa variável que valia sempre esta; agora está escrito. A gravação é a mesma.
+- `ehComprador(`: 5 para 1. O resultado é calculado uma vez na janela (`comprador`) e usado nos mesmos pontos.
+- `podeCancelar(`: 3 para 2. Saiu a chamada que só contava quantos botões a barra antiga tinha.
