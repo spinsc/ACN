@@ -3,6 +3,7 @@
      1. a janela da OP (`acn-jop`, OplDetalheModal em AcnTabShared.tsx)
      2. as peças que aparecem dentro dela e em telas ainda não migradas: valem SÓ dentro de `.acn-vn`
      3. as janelas pequenas (`acn-jop-form`): pausar, equipe
+     4. o Dossiê da OP e do lote (`acn-doss`) e a janela do lote (`acn-jlo`)
    A janela mantém as classes `acn-opl` e `acn-opl-overlay`: a janela do lote e o resumo da OS do SAC ainda usam o desenho antigo delas (design.css).
    ══════════════════════════════════════════════════════════════════════════ */
 
@@ -155,10 +156,10 @@ html body .acn-vn .acn-jop-form textarea.acn-input:not(#acn) { width: 100%; box-
 }
 /* tela estreita: o nome da OP ocupa a linha toda, com o X no canto, e as ações ficam embaixo (ao lado, espremiam o título numa coluna de 270 px no tablet) */
 @media (max-width: 1000px) {
-  .acn-jop > .acn-modal-cab { position: relative; flex-wrap: wrap; }
-  .acn-jop > .acn-modal-cab > .acn-vn-janela-nome { flex: 1 1 100%; padding-right: 52px; box-sizing: border-box; }
-  .acn-jop > .acn-modal-cab > .acn-vn-janela-botoes { max-width: 100%; justify-content: flex-start; }
-  html body .acn-vn .acn-jop > .acn-modal-cab .acn-fechar:not(#acn) { position: absolute; top: 12px; right: 14px; }
+  :is(.acn-jop, .acn-jlo) > .acn-modal-cab { position: relative; flex-wrap: wrap; }
+  :is(.acn-jop, .acn-jlo) > .acn-modal-cab > .acn-vn-janela-nome { flex: 1 1 100%; padding-right: 52px; box-sizing: border-box; }
+  :is(.acn-jop, .acn-jlo) > .acn-modal-cab > .acn-vn-janela-botoes { max-width: 100%; justify-content: flex-start; }
+  html body .acn-vn :is(.acn-jop, .acn-jlo) > .acn-modal-cab .acn-fechar:not(#acn) { position: absolute; top: 12px; right: 14px; }
 }
 @media (max-width: 639.98px) {
   .acn-jop-rot-link { display: none; }
@@ -167,4 +168,95 @@ html body .acn-vn .acn-jop-form textarea.acn-input:not(#acn) { width: 100%; box-
   .acn-jop-situacao .acn-vn-faixa { flex-wrap: wrap; }
   .acn-jop-situacao .acn-vn-faixa > .acn-vn-faixa-texto { flex: 1 1 calc(100% - 40px); }
   .acn-jop-situacao .acn-vn-faixa > .acn-b { width: 100%; }
+}
+
+/* ── 4. O Dossiê da OP, o Dossiê do lote e a janela do lote ──────────────── */
+.acn-doss { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; font-size: 14px; }
+.acn-doss-estado { padding: 28px 4px; font-size: 15px; color: var(--acn-vn-apagado); }
+.acn-doss-topo { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px 16px; }
+.acn-doss-topo > p { margin: 0; font-size: 16px; font-weight: 600; color: var(--acn-vn-tinta); overflow-wrap: anywhere; }
+.acn-doss-topo > div, .acn-doss .acn-vn-titulo-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.acn-doss-cols { display: grid; grid-template-columns: minmax(0, 1fr) 340px; gap: 14px; align-items: start; }
+.acn-doss-cols > .acn-doss-lado { order: 2; }
+.acn-doss-lado, .acn-doss-meio, .acn-doss-pilha { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.acn-doss-meio > .acn-quadro { margin: 0; }
+.acn-vn .acn-vn-cartao.acn-doss-pilha > h3 { margin-bottom: 0 !important; }
+.acn-doss-dupla { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 12px; align-items: start; }
+.acn-doss :is(.acn-doss-lado, .acn-doss-dupla) .acn-vn-linha > :first-child { flex: 0 1 auto; color: var(--acn-vn-apagado); }
+.acn-doss :is(.acn-doss-lado, .acn-doss-dupla) .acn-vn-linha > :last-child { flex: 0 1 auto; font-weight: 600; text-align: right; }
+.acn-doss-lote { margin: 10px 0 0; font-size: 13px; color: var(--acn-vn-apagado); overflow-wrap: anywhere; }
+.acn-doss-pend { margin: 4px 0 0; padding-left: 18px; }
+.acn-doss-pend > li { overflow-wrap: anywhere; }
+.acn-doss-grupo { display: inline-flex; align-items: center; gap: 7px; }
+.acn-doss-selos { display: flex; flex-wrap: wrap; gap: 6px; }
+html body .acn-vn .acn-doss .acn-serial button:not(#acn) { min-width: 40px; min-height: 32px; font-size: 13px; }
+.acn-doss-seriais .acn-serial { padding: 0; border: 0; }
+.acn-doss-difere { margin: 0 0 6px; font-weight: 700; color: var(--acn-vn-atencao); }
+.acn-doss-mudo { color: var(--acn-vn-apagado); }
+.acn-doss-historico { display: flex; align-items: center; gap: 8px; width: fit-content; min-height: 32px; cursor: pointer; }
+.acn-doss-historico > input { flex: 0 0 auto; width: 18px; height: 18px; margin: 0; }
+/* a barra só aparece quando a OP não tem os passos desenhados */
+.acn-doss .acn-ats-prog { margin: 0; }
+.acn-doss .acn-ats-prog-lin { justify-content: center; gap: 6px; margin: 0 0 3px; }
+html body .acn-vn .acn-doss :is(.acn-ats-prog-rot, .acn-ats-prog-pct):not(#acn) { font-size: 13px; font-weight: 400; color: var(--acn-vn-apagado); }
+html body .acn-vn .acn-doss .acn-ats-prog-pct:not(#acn) { font-weight: 700; color: var(--acn-vn-tinta); }
+.acn-doss [data-passos] .acn-ats-prog-trilho { display: none; }
+/* tabelas */
+.acn-doss-tab:not(.acn-tab-cartoes) { min-width: 640px; }
+.acn-doss-tab:not(.acn-tab-cartoes) td { vertical-align: top; }
+.acn-doss-tab td :is(b, small) { overflow-wrap: anywhere; }
+.acn-doss-tab:not(.acn-tab-cartoes) td:nth-last-child(-n+2) { white-space: nowrap; }
+.acn-doss-tab td > .acn-selo { display: flex; width: fit-content; margin-top: 4px; }
+.acn-doss .acn-ats-link { display: inline-flex; align-items: center; min-height: 32px; color: var(--acn-vn-link); }
+/* linha do tempo */
+.acn-doss .acn-jop-hist > li { grid-template-columns: 146px minmax(0, 1fr); }
+.acn-doss .acn-jop-hist { padding: 0; border: 0; background: none; }
+.acn-doss .acn-doss-log { max-height: 420px; overflow-y: auto; padding-right: 8px; }
+.acn-doss-log:focus-visible { outline: none; box-shadow: 0 0 0 3px var(--acn-vn-link); border-radius: 6px; }
+.acn-doss .acn-jop-hist small { display: block; font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-doss-det + .acn-doss-det { border-top: 1px solid var(--acn-vn-linha-2); }
+.acn-doss-det > summary { display: flex; align-items: center; gap: 8px; min-height: 40px; cursor: pointer; font-weight: 700; color: var(--acn-vn-tinta); }
+.acn-doss-det > summary::before { content: '▸'; color: var(--acn-vn-link); }
+.acn-doss-det[open] > summary::before { content: '▾'; }
+.acn-doss-det > .acn-jop-hist { padding-left: 18px; }
+/* nota fiscal (peça do Fiscal) */
+.acn-doss .acn-fcad-secao-sem-linha { margin: 0; padding: 0; }
+.acn-doss :is(.acn-dos-nada, .acn-fcad-dica) { font-size: 13px; color: var(--acn-vn-apagado); }
+/* busca em Relatórios */
+.acn-doss-rel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.acn-doss-rel .acn-vn-faixa { margin: 0; }
+.acn-doss-busca { display: flex; flex-wrap: wrap; gap: 8px; }
+.acn-doss-busca > .acn-input { flex: 1 1 240px; min-width: 0; }
+.acn-doss-opcoes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.acn-doss-opcoes > p { margin: 6px 0 0; color: var(--acn-vn-apagado); }
+html body .acn-vn .acn-b.acn-doss-opcao:not(#acn) { display: flex; justify-content: flex-start; gap: 6px; width: 100%; max-width: 100%; height: auto; min-height: 44px; padding: 8px 14px; text-align: left; white-space: normal; overflow-wrap: anywhere; font-weight: 400; border-color: var(--acn-vn-linha); color: var(--acn-vn-tinta); }
+html body .acn-vn .acn-b.acn-doss-opcao-lote:not(#acn) { font-weight: 700; border: 2px solid var(--acn-vn-link); background: var(--acn-vn-escolhido); color: var(--acn-vn-link); }
+.acn-doss-volta { justify-self: start; }
+/* a janela do lote: os dois painéis de mudar tudo de uma vez */
+.acn-jlo [data-painel] { margin-bottom: 14px; }
+.acn-jlo-painel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; border: 2px solid var(--acn-vn-link); }
+.acn-vn .acn-vn-cartao.acn-jlo-painel > h3 { margin-bottom: 0 !important; }
+.acn-jlo-painel > .acn-vn-faixa { margin: 0; }
+.acn-jlo-misto { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--acn-vn-atencao-borda); border-radius: 10px; background: var(--acn-vn-atencao-claro); }
+.acn-vn .acn-jlo-misto .acn-ajuda:not(#acn) { color: var(--acn-vn-atencao); }
+.acn-jlo-campos { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 12px; }
+.acn-jlo-campos > div { min-width: 0; }
+.acn-jlo-campos > [data-largo] { grid-column: 1 / -1; }
+html body .acn-vn .acn-jlo-painel .acn-label:not(#acn) { display: block; margin: 0 0 4px; font-size: 13px; font-weight: 700; color: var(--acn-vn-texto) !important; }
+html body .acn-vn .acn-jlo-painel :is(.acn-jlo-campos, .acn-jlo-misto) .acn-input:not(#acn) { width: 100%; min-width: 0; box-sizing: border-box; }
+
+@media (hover: none) and (pointer: coarse) {
+  .acn-doss-historico, .acn-doss .acn-ats-link { min-height: 40px; }
+  .acn-doss .acn-ats-link { min-width: 40px; }
+  html body .acn-vn .acn-doss .acn-serial button:not(#acn) { min-height: 40px; }
+}
+@media (max-width: 1000px) {
+  .acn-doss-cols { grid-template-columns: minmax(0, 1fr); }
+  .acn-doss-cols > .acn-doss-lado { order: 0; }
+  html body .acn-vn table.acn-doss-carros:not(.acn-tab-cartoes) :is(th, td):not(#acn) { padding-inline: 5px !important; font-size: 12px !important; letter-spacing: 0 !important; }
+}
+@media (max-width: 639.98px) {
+  .acn-doss .acn-jop-hist > li { grid-template-columns: minmax(0, 1fr); }
+  .acn-doss-topo > div, .acn-doss .acn-vn-titulo-acoes { width: 100%; }
+  .acn-doss-topo > div > .acn-b, .acn-doss .acn-vn-titulo-acoes > .acn-b { flex: 1 1 auto; }
 }

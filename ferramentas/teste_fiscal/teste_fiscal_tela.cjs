@@ -412,9 +412,9 @@ const confirmaDialogo = async (page) => { await page.waitForSelector('.acn-dialo
       await page.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.innerText.trim() === 'Dossiê'), { timeout: 15000 });
       await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.innerText.trim() === 'Dossiê').click());
       await page.waitForSelector('#dossie-op', { timeout: 30000 });
-      await page.waitForFunction(() => [...document.querySelectorAll('.acn-dos-sec-titulo')].some(x => /nota fiscal/i.test(x.innerText)), { timeout: 30000 });
-      await page.waitForFunction(() => { const s = [...document.querySelectorAll('.acn-dos-sec')].find(x => /nota fiscal/i.test(x.querySelector('.acn-dos-sec-titulo').innerText)); return s && !/Conferindo|Procurando/.test(s.innerText); }, { timeout: 20000 }).catch(() => {});   // se não terminar, o texto que ficou na tela é o que o confere mostra
-      return page.evaluate(() => [...document.querySelectorAll('.acn-dos-sec')].find(x => /nota fiscal/i.test(x.querySelector('.acn-dos-sec-titulo').innerText)).innerText.replace(/\s+/g, ' '));
+      await page.waitForFunction(() => [...document.querySelectorAll('#dossie-op .acn-vn-cartao > h3')].some(x => /nota fiscal/i.test(x.innerText)), { timeout: 30000 });
+      await page.waitForFunction(() => { const s = [...document.querySelectorAll('#dossie-op .acn-vn-cartao')].find(x => /nota fiscal/i.test((x.querySelector('h3')?.innerText || ''))); return s && !/Conferindo|Procurando/.test(s.innerText); }, { timeout: 20000 }).catch(() => {});   // se não terminar, o texto que ficou na tela é o que o confere mostra
+      return page.evaluate(() => [...document.querySelectorAll('#dossie-op .acn-vn-cartao')].find(x => /nota fiscal/i.test((x.querySelector('h3')?.innerText || ''))).innerText.replace(/\s+/g, ' '));
     };
     const fecharTudo = async () => { await page.keyboard.press('Escape'); await page.evaluate(() => document.querySelectorAll('button[aria-label="Fechar"], .modal-close, .acn-fechar').forEach(b => b.click())); await espera(400); };
     t = await abrirDossie('A100.2611');
