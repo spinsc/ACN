@@ -502,7 +502,7 @@ export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos
     for (const it of calc.itens) {
       const gasto = it.realizado + it.comprometido;
       if (!gasto) continue;
-      const nome = it.tipo === 'compra' ? 'Compras (pedidos)' : (categorias.find((c: Livre) => c.id === it.categoriaId)?.nome || 'Despesas sem categoria');
+      const nome = it.tipo === 'compra' ? 'Compras (pedidos)' : it.tipo === 'nota' ? 'Notas de entrada' : (categorias.find((c: Livre) => c.id === it.categoriaId)?.nome || 'Despesas sem categoria');
       (m[nome] ||= { nome, total: 0 }).total += gasto;
     }
     return Object.values(m).map(x => ({ ...x, total: r2(x.total) })).sort((a, b) => b.total - a.total);

@@ -103,6 +103,8 @@ Se a compra foi no cartão, o título da nota sai das Contas a pagar sozinho. Se
 
 O botão **Gerenciar Centros** (cadastro dos centros, tipos, categorias e orçamento) aparece para quem tem perfil Admin, Gerente ou Compras.
 
+**As notas de entrada também somam no centro**, quando o fornecedor foi marcado com um centro em **Contas a pagar › Centros por fornecedor**. A nota de fornecedor que passa pelo Compras não soma de novo: ela já entra pelo pedido.
+
 **Lançar uma despesa** direto no centro é para o que **já foi pago por fora** das contas a pagar (cartão, caixa). O que ainda vai ser pago entra pela conta sem nota. Se a despesa se repete todo mês, use **Contas fixas**.
 
 > **Atenção:** a despesa que veio de uma conta paga tem o selo **Conta paga** e não se edita nem se apaga no centro: o conserto é nas Contas a pagar (estornar a baixa).
@@ -115,7 +117,12 @@ O botão **Gerenciar Centros** (cadastro dos centros, tipos, categorias e orçam
 2. Confira o total do mês e o aviso das compras **sem centro**.
 3. Feche. **O Admin e os gerentes fecham; só o Admin reabre, com o motivo.**
 
-Mês fechado não aceita despesa nova, medição nem correção de compra daquele mês.
+Com o mês fechado:
+
+- não se aceita despesa nova, medição nem correção de compra daquele mês;
+- as **contas a pagar e a receber do mês** (pela data da nota) não são lançadas, mudadas, canceladas nem reabertas;
+- **não se dá baixa, recebimento nem estorno com data dentro do mês fechado**. Pagar ou receber hoje uma conta antiga continua valendo;
+- a nota que chega atrasada **entra assim mesmo** e aparece na lista com o selo vermelho **Chegou com o mês fechado**: confira se o mês precisa ser reaberto.
 
 ## Compras sem centro
 
@@ -123,4 +130,9 @@ A contagem **Sem Centro**, no alto, abre a lista das compras que ninguém ligou 
 
 ## Custo por OP
 
-A aba **Custo por OP** soma as compras **ligadas** a cada OP: o realizado, o comprometido e o previsto. **Abrir OP** leva à OP; a planilha sai pelo botão de exportar. Compra sem ligação com a OP não entra.
+A aba **Custo por OP** tem duas visões, escolhidas nos botões do alto:
+
+- **Compras ligadas:** soma as compras **ligadas** a cada OP: o realizado, o comprometido e o previsto. **Abrir OP** leva à OP; a planilha sai pelo botão de exportar. Compra sem ligação com a OP não entra.
+- **Custo e margem** (só para quem vê valores): as OPs **com nota** no período, com o faturamento, o custo e a margem. Entram no custo: compras ligadas, material do kit que saiu do estoque, serviços de terceiros realizados, frete, viagem (dividida entre as OPs dela) e contas sem nota da OP. **A mão de obra não entra**; as horas de produção vão ao lado.
+
+> **Atenção:** item sem custo no cadastro não entra na conta, e a margem fica maior do que a real. A tela diz quantas OPs estão assim, em vermelho.

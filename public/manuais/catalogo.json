@@ -551,6 +551,10 @@
     "mudancas": [
       {
         "data": "2026-12-25",
+        "texto": "Fechamento do mês passa a travar também as contas a pagar e a receber (e a conta que chega atrasada é marcada em vermelho); Centros por fornecedor nas Contas a pagar; Custo por OP com a visão Custo e margem; e, nas notas de entrada, o conhecimento de frete ligado ao frete da Logística para comparar com o cotado. Sem foto nova."
+      },
+      {
+        "data": "2026-12-25",
         "texto": "Aba nova Por empresa: faturamento e gastos da ACN e da DETECH, mês a mês, lado a lado, com a origem de cada valor ao abrir o mês e o que está em aberto a pagar. Uma foto nova."
       },
       {

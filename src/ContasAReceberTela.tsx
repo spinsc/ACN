@@ -12,6 +12,8 @@ import {
 } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Chips, Faixa, Selo, hojeISO, type Tom } from './Interface';
+import { lerFechamentos, type Fechamento } from './CentroCustoFechamento';
+import { fraseDoMesFechado, mesDaContaAReceber, noMesFechado, SELO_CHEGOU_DEPOIS, type NoFechamento } from './FechamentoDoFinanceiro';
 import { CampoMoeda } from './CampoMoeda';
 import { confirmar, pedirTexto } from './Feedback';
 import { LinkDeArquivo } from './ArquivoPrivadoTela';
@@ -367,8 +369,8 @@ function JanelaSemXml({ lido, onClose }: { lido: ReceberLido; onClose: () => voi
 // ═══ A conta aberta ═══════════════════════════════════════════════════════════════════════
 type Passo = 'receber' | 'vencimento' | 'valor' | 'onde' | 'prazo' | 'aceite' | 'liquidacao' | null;
 
-function JanelaDaConta({ t, hoje, contas, prazos, medias, apelidos, currentUser, onClose, onMudou, onAbrirBordero }: {
-  onAbrirBordero: (id: string) => void; t: ContaReceber; hoje: string; contas: Contas; prazos: PrazoDoCliente[]; medias: MediaDoCliente[]; apelidos: Record<string, string>; currentUser: UsuarioLogado; onClose: () => void; onMudou: (texto: string, tom?: Tom) => void;
+function JanelaDaConta({ t, noFechado, hoje, contas, prazos, medias, apelidos, currentUser, onClose, onMudou, onAbrirBordero }: {
+  onAbrirBordero: (id: string) => void; t: ContaReceber; noFechado: NoFechamento | null; hoje: string; contas: Contas; prazos: PrazoDoCliente[]; medias: MediaDoCliente[]; apelidos: Record<string, string>; currentUser: UsuarioLogado; onClose: () => void; onMudou: (texto: string, tom?: Tom) => void;
 }) {
   const [detalhe, setDetalhe] = useState<{ t: ContaReceber | null; erro: string } | null>(null);
   const [passo, setPasso] = useState<Passo>(null);
@@ -402,6 +404,7 @@ function JanelaDaConta({ t, hoje, contas, prazos, medias, apelidos, currentUser,
     <>
       <Janela titulo={`${t.numero} — ${t.cliente_nome}`} onClose={onClose} larga rodape={<Botao onClick={onClose}>Fechar</Botao>}>
         {t.nota_cancelada_com_recebimento && <Faixa tom="erro">A nota desta conta foi cancelada na Fazenda, mas há dinheiro recebido ou antecipado. Confira e resolva.</Faixa>}
+        {noFechado && <Faixa tom={noFechado.chegouDepois && t.situacao !== 'cancelado' ? 'erro' : 'info'}>{fraseDoMesFechado(noFechado, 'receber')}</Faixa>}
         {t.xml_guardado && aberta(t) && <Faixa tom="atencao">O XML desta nota já está guardado e o sistema não criou outra conta. Se o valor ou as parcelas forem outros, cancele esta conta e use <strong>Conferir com as notas</strong>.</Faixa>}
         {reservada && <Faixa tom="atencao" acao={<Botao pequeno onClick={() => onAbrirBordero(t.bordero_id!)}>Abrir o {t.bordero}</Botao>}>Esta conta está no borderô <strong>{t.bordero}</strong>, ainda não creditado: para receber, cancelar, mudar o valor ou o lugar, tire-a do borderô antes.</Faixa>}
         {(erro || g.erro) && <Faixa tom="erro" acao={g.reler ? <Botao pequeno onClick={() => onMudou('', 'info')}>Ler de novo</Botao> : undefined}>{erro || g.erro}</Faixa>}
@@ -498,11 +501,13 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
   const [bordero, setBordero] = useState<PassoDoBordero | null>(null);
   const [prazoEmEdicao, setPrazoEmEdicao] = useState<PrazoEmEdicao | null>(null);
   const [conferindo, setConferindo] = useState(false);
+  const [fechamentos, setFechamentos] = useState<{ lista: Fechamento[]; erro: boolean }>({ lista: [], erro: false });
 
   const carregar = useCallback(async () => {
     setCarregando(true);
-    const [l, c] = await Promise.all([lerReceberDoBanco(), lerContasDoReceber()]);
-    setLida(l); setContas(c); setCarregando(false);
+    const [l, c, fc] = await Promise.all([lerReceberDoBanco(), lerContasDoReceber(),
+      lerFechamentos().then(lista => ({ lista, erro: false }), () => ({ lista: [] as Fechamento[], erro: true }))]);
+    setLida(l); setContas(c); setFechamentos(fc); setCarregando(false);
   }, []);
   useEffect(() => { void carregar(); }, [carregar]);
 
@@ -606,6 +611,7 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
       )}
       {filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando as {LIMITE_NA_TELA} primeiras de {filtradas.length}. Use a busca; a planilha leva todas.</Faixa>}
 
+      {fechamentos.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível conferir os meses fechados: a marca de mês fechado não aparece (a trava continua valendo ao gravar).</Faixa>}
       <div className="acn-rolagem">
         <table className="acn-tabela acn-densa acn-cap-tabela">
           <thead><tr><th>Conta</th><th>Cliente</th><th>Nota</th><th>Empresa</th><th>Vencimento</th><th>Situação</th><th className="acn-dir">Falta receber</th><th>Ações</th></tr></thead>
@@ -617,7 +623,7 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
                 <td className="acn-nowrap">{textoDaNota(t)}{t.xml_guardado && aberta(t) ? <div><Selo familia="atencao" ponto={false}>XML guardado</Selo></div> : null}</td>
                 <td>{rotuloDaEmpresa(t.empresa)}</td>
                 <td className="acn-nowrap">{t.vencimento ? dataBR(t.vencimento) : '—'}</td>
-                <td><Selo familia={seloDaConta(t, hoje).familia} ponto={false}>{seloDaConta(t, hoje).texto}</Selo>{passoNoOrgao(t) ? <div className="acn-fraco">{passoNoOrgao(t)}</div> : null}{reservadaNoBordero(t) ? <div className="acn-fraco">No borderô {t.bordero}</div> : null}{t.onde !== 'carteira' ? <div className="acn-fraco">{t.onde === 'antecipado' ? apelidos[t.conta_id || ''] || 'banco' : textoDoOnde(t, apelidos)}</div> : null}</td>
+                <td><Selo familia={seloDaConta(t, hoje).familia} ponto={false}>{seloDaConta(t, hoje).texto}</Selo>{passoNoOrgao(t) ? <div className="acn-fraco">{passoNoOrgao(t)}</div> : null}{t.situacao !== 'cancelado' && noMesFechado(mesDaContaAReceber(t), t.criado_em, fechamentos.lista)?.chegouDepois && <div><Selo familia="erro" ponto={false}>{SELO_CHEGOU_DEPOIS}</Selo></div>}{reservadaNoBordero(t) ? <div className="acn-fraco">No borderô {t.bordero}</div> : null}{t.onde !== 'carteira' ? <div className="acn-fraco">{t.onde === 'antecipado' ? apelidos[t.conta_id || ''] || 'banco' : textoDoOnde(t, apelidos)}</div> : null}</td>
                 <td className="acn-dir acn-num acn-nowrap">{formatarReais(saldoEmCentavos(t))}{temParcial(t) ? <div className="acn-fraco">de {reais(t.valor)}</div> : null}</td>
                 <td><div className="acn-fcad-acoes"><Botao pequeno variante={t.vencimento_a_confirmar && aberta(t) && !t.antes_do_inicio ? 'primario' : 'secundario'} onClick={() => { setAviso(null); setAberto(t.id); }}>Abrir…</Botao></div></td>
               </tr>
@@ -628,7 +634,7 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
         </table>
       </div>
 
-      {contaAberta && <JanelaDaConta key={contaAberta.id + contaAberta.atualizado_em} t={contaAberta} hoje={hoje} contas={contas} prazos={lido?.prazos ?? []} medias={lido?.medias ?? []} apelidos={apelidos} currentUser={currentUser} onClose={() => setAberto(null)} onMudou={mudou} onAbrirBordero={id => { setAberto(null); setBordero({ modo: 'ver', id }); }} />}
+      {contaAberta && <JanelaDaConta key={contaAberta.id + contaAberta.atualizado_em} t={contaAberta} noFechado={noMesFechado(mesDaContaAReceber(contaAberta), contaAberta.criado_em, fechamentos.lista)} hoje={hoje} contas={contas} prazos={lido?.prazos ?? []} medias={lido?.medias ?? []} apelidos={apelidos} currentUser={currentUser} onClose={() => setAberto(null)} onMudou={mudou} onAbrirBordero={id => { setAberto(null); setBordero({ modo: 'ver', id }); }} />}
       {bordero && <BorderosTela passo={bordero} titulos={todos} contas={contas} apelidos={apelidos} hoje={hoje} currentUser={currentUser} onPasso={setBordero} onMudou={mudouNoBordero} />}
       {janela === 'lancar' && <JanelaDeLancar currentUser={currentUser} onClose={() => setJanela(null)} onGravou={mudou} />}
       {janela === 'prazos' && !prazoEmEdicao && <JanelaDosPrazos prazos={lido?.prazos ?? []} medias={lido?.medias ?? []} onClose={() => setJanela(null)} onEditar={l => setPrazoEmEdicao({ documento: l?.documento ?? '', cliente_nome: l?.cliente_nome ?? '', prazo: l?.prazo ?? null })} />}

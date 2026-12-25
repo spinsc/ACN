@@ -333,7 +333,7 @@ const FASE4 = [
   { id: 'marketing', menu: 'Marketing', rotulos: { opls: 'OPs Liberadas para Divulgação', pedidos: 'Pedidos de Registro' } },
   // Telecom (03/12/2026): a tela abre na Visão geral e não abre mais sozinha na separação; a aba Instalação é a produção do Rádio em adaptação
   { id: 'telecom', menu: 'Telecom', rotulos: { visao: 'Visão geral', vendas: 'Vendas', separacao: 'Separação e envio', instalacao: 'Instalação', campo: 'Campo' } },
-  { id: 'fiscal', menu: 'Fiscal', rotulos: { faturamento: 'Faturamento', arquivo: 'Notas emitidas', entrada: 'Notas de entrada', veiculos: 'Veículos', cadastros: 'Cadastros fiscais', conferidor: 'Conferidor de XML' } },
+  { id: 'fiscal', menu: 'Fiscal', rotulos: { faturamento: 'Faturamento', arquivo: 'Notas emitidas', entrada: 'Notas de entrada', veiculos: 'Veículos', cadastros: 'Cadastros fiscais', conferidor: 'Conferidor de XML', estoque_empresa: 'Estoque por empresa' } },
   { id: 'logistica', menu: 'Logística In/Out', rotulos: { recebimento: 'Aguardando Recebimento', historico: 'Histórico / Novo Registro', relatorio: 'Relatório IN/OUT', fretes: 'Fretes' } },
   { id: 'terceiros', menu: 'Serviços de terceiros', lembra: 'lista', rotulos: { quadro: 'Quadro', agenda: 'Agenda', lista: 'Lista', relatorio: 'Relatório do mês', ordens: 'Ordens de pintura', prestadores: 'Prestadores', tipos: 'Tipos de serviço', modelo: 'Modelo do contrato' } },
 ];
