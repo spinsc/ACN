@@ -5,7 +5,7 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Comercial, Onda 7.2 (motivo de perda), construída, testada, revisada e commitada em 25/12, ainda NÃO publicada** (`PLANO_COMERCIAL.md`, D41 a D44; nada no banco): lista de motivos ao perder ou desistir e quadro "Por que perdemos" no Relatório. **Falta:** o OK para publicar e o uso real.
+**Comercial, Onda 7.2 (motivo de perda), publicada em 25/12 com o OK do Matheus** (`aa03a715`) (`PLANO_COMERCIAL.md`, D41 a D44; nada no banco): lista de motivos ao perder ou desistir e quadro "Por que perdemos" no Relatório. Falta o uso real.
 
 **Comercial, Onda 7.1 e 7.3, publicada em 25/12 com o OK do Matheus** (`135b797e`) (`PLANO_COMERCIAL.md`, D37 a D40; nada no banco): no quadro, "Retorno atrasado", "Sem próximo contato" e "Parados há 30+ dias"; botão "Passar cards e OPs" (Admin e Gerente Comercial). Falta o uso real.
 
