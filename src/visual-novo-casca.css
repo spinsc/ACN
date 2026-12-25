@@ -133,7 +133,7 @@ html body .acn-senha-jan .acn-senha-campo input:not(#acn) { width: 100%; min-wid
   .acn-vn-pe em { position: absolute; top: 3px; left: calc(50% + 7px); min-width: 19px; height: 17px; padding: 0 5px; border-radius: 9px; background: #ffe4a3; color: #4a3200; font: 700 11px/17px var(--acn-font); text-align: center; }
 
   /* o que fica preso ao pé da tela sobe a altura da barra */
-  html body.acn-vn-com-pe :is(.acn-avisos, .acn-barra-selecao, .acn-crm-lote-barra, .acn-lic-undo, .acn-lic-min, .acn-crm-ab-min, .acn-cta-banner, .acn-soltar-dica):not(#acn) { margin-bottom: var(--acn-vn-pe-alt); }
+  html body.acn-vn-com-pe :is(.acn-avisos, .acn-barra-selecao, .acn-crm-lote-barra, .acn-lic-undo, .acn-lic-min, .acn-crm-ab-min, .acn-cta-pilha, .acn-soltar-dica):not(#acn) { margin-bottom: var(--acn-vn-pe-alt); }
   html body.acn-vn-com-pe .acn-chat-raiz:not(:has(> .acn-chat-painel)):not(#acn) { margin-bottom: var(--acn-vn-pe-alt); }
   /* o 📌: no toque é preso pelo pé (responsivo.css) e sobe aqui; com o mouse a posição já conta a barra (AvisoSistemaWidget.tsx) */
   html body.acn-vn-com-pe .aviso-widget.aviso-min:not(#acn) { margin-bottom: var(--acn-vn-pe-alt); }

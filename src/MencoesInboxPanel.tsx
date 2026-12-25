@@ -1,15 +1,19 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { bancoMencoes as supabase } from './banco';
 import { resolverMencoesRespondidas } from './MencaoTextarea';
-import { Botao, Chips, Tag } from './Interface';
+import { Botao, Chips, Faixa } from './Interface';
+import { FaixaVn, SeloVn } from './VisualNovo';
+import { GavetaVn, comoBotao } from './VisualNovoPaineis';
 import Icone from './Icone';
 import { permissoesDaViagem } from './ViagemFluxo';
 import { abrirOpPeloEndereco } from './OpNoEndereco';
 import { abrirDemandaPeloEndereco } from './DemandaNoEndereco';
 import { ehCodigoInterno } from './Rotas';
-import { mdiMessageTextOutline, mdiRefresh, mdiClose, mdiCheck, mdiCheckAll, mdiReply, mdiSend, mdiUndoVariant } from '@mdi/js';
+import { mdiAt, mdiArrowRight, mdiRefresh, mdiCheck, mdiCheckAll, mdiReply, mdiSend, mdiUndoVariant } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.mencoes';
+
+type Mencao = Database['public']['Tables']['mencoes']['Row'];
 
 // ─────────────────────────────────────────────────────────────────────────────
 // Painel Inbox de Menções (@usuário)
@@ -73,7 +77,7 @@ const CONTEXTOS_SEM_RESPOSTA = new Set(['compra_aprovacao', 'frete_aprovacao', '
 // pendente(s) do autor naquele registro como resolvidas. Um `null` de
 // retorno sinaliza "sem alvo conhecido pra esse contexto" — o chamador cai
 // pro botão manual de "Marcar como resolvida" nesse caso.
-async function responderMencao(m: Livre, texto: string, currentUser: UsuarioLogado): Promise<boolean> {
+async function responderMencao(m: Mencao, texto: string, currentUser: UsuarioLogado): Promise<boolean> {
   const contextoId = m.contexto_id;
   const nome = currentUser?.nome || currentUser?.email || 'Usuário';
   const agora = new Date().toISOString();
@@ -132,7 +136,7 @@ async function responderMencao(m: Livre, texto: string, currentUser: UsuarioLoga
       .update({ logs_demanda: logs, observacoes_execucao: texto.trim() }).eq('id', contextoId);
     if (error) return false;
   } else if (['op', 'os', 'compra'].includes(m.contexto) && m.campo === 'acompanhamento') {
-    const setorLabel = ABA_LABEL[m.aba_destino] || 'Sistema';
+    const setorLabel = ABA_LABEL[m.aba_destino || ''] || 'Sistema';
     const { error } = await supabase.from('op_acompanhamentos').insert({
       referencia_id: contextoId, referencia_tipo: m.contexto, referencia_desc: m.contexto_descricao,
       setor: setorLabel, texto: texto.trim(),
@@ -149,7 +153,7 @@ async function responderMencao(m: Livre, texto: string, currentUser: UsuarioLoga
   return true;
 }
 
-const fmtDT = (v: string) => {
+const fmtDT = (v: string | null) => {
   if (!v) return '—';
   try {
     return new Date(v).toLocaleString('pt-BR', {
@@ -167,8 +171,9 @@ interface Props {
 }
 
 export default function MencoesInboxPanel({ currentUser, onClose, onCountChange, onNavigate }: Props) {
-  const [mencoes, setMencoes]   = useState<Livre[]>([]);
+  const [mencoes, setMencoes]   = useState<Mencao[]>([]);
   const [loading, setLoading]   = useState(true);
+  const [erro, setErro]         = useState('');   // leitura recusada nunca vale como "tudo resolvido"
   const [filtro, setFiltro]     = useState<'pendentes' | 'resolvidas' | 'todas'>('pendentes');
   const [setorFiltro, setSetorFiltro] = useState('todos'); // aba_destino selecionado, ou 'todos'
   const [pendentesGlobal, setPendentesGlobal] = useState(0); // total real, independe dos filtros da tela
@@ -209,9 +214,11 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
       if (error) {
         console.error('[MencoesInbox] erro ao carregar:', error.message);
       }
+      setErro(error ? error.message || 'falha ao ler' : '');
       setMencoes(data || []);
     } catch (e) {
       console.error('[MencoesInbox] exceção:', e);
+      setErro('falha ao ler');
     }
     setLoading(false);
   }, [currentUser?.id, currentUser?.nome, filtro, setorFiltro]);
@@ -235,7 +242,7 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
   useEffect(() => { load(); }, [load]);
   useEffect(() => { refreshBadgeCount(); }, [refreshBadgeCount]);
 
-  const marcarLida = async (m: Livre) => {
+  const marcarLida = async (m: Mencao) => {
     setMarcando(prev => ({ ...prev, [m.id]: true }));
     await supabase.from('mencoes').update({ lida: true }).eq('id', m.id);
     await load();
@@ -254,7 +261,7 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
   // "Resolvida" é o estado que de fato tira a menção do caminho do usuário —
   // marcar resolvida também marca como lida (resolver implica ter visto).
   // Nunca apaga nada — só muda o status, sempre reversível via "Reabrir".
-  const marcarResolvida = async (m: Livre) => {
+  const marcarResolvida = async (m: Mencao) => {
     setMarcando(prev => ({ ...prev, [m.id]: true }));
     await supabase.from('mencoes').update({
       resolvida: true, resolvida_em: new Date().toISOString(),
@@ -266,7 +273,7 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
     setMarcando(prev => ({ ...prev, [m.id]: false }));
   };
 
-  const reabrirMencao = async (m: Livre) => {
+  const reabrirMencao = async (m: Mencao) => {
     setMarcando(prev => ({ ...prev, [m.id]: true }));
     await supabase.from('mencoes').update({
       resolvida: false, resolvida_em: null, resolvida_por: null,
@@ -294,7 +301,7 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
   // resolverMencoesRespondidas() (chamado dentro de responderMencao) já marca
   // a menção como resolvida. Se o contexto não tiver um alvo de resposta
   // conhecido, avisa e deixa o botão manual de "Marcar como resolvida" cuidar.
-  const enviarResposta = async (m: Livre) => {
+  const enviarResposta = async (m: Mencao) => {
     const texto = (textosResposta[m.id] || '').trim();
     if (!texto) return;
     setEnviando(prev => ({ ...prev, [m.id]: true }));
@@ -314,13 +321,13 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
   // a aba genérica). Guarda num global além de disparar o evento porque, se a aba
   // ainda não estiver montada, o listener do componente de destino só existe DEPOIS
   // que ele montar — o global é lido no mount pra cobrir esse caso.
-  const abrirRegistro = (m: Livre) => {
+  const abrirRegistro = (m: Mencao) => {
     if (!m.lida) marcarLida(m);
     // 25/11/2026 (plano de endereços e rotas, Fase 2): a menção de OP abre a janela da OP pelo endereço (`#/op/<número>`), por cima da tela em que a pessoa está, em qualquer
     // setor (antes só a tela da Produção a abria; nas outras o clique só trocava de aba). O painel fecha, como ao trocar de tela nas outras menções.
     if (m.contexto === 'op' && m.contexto_id) { abrirOpPeloEndereco(m.contexto_id); onClose?.(); return; }
     // 26/11/2026 (Fase 5): a menção de demanda geral também abre a janela pelo endereço (`#/demanda/<código>`), por cima da tela em que a pessoa está, mesmo sem ter a tela do setor da demanda
-    if (m.contexto === 'demanda_avulsa' && ehCodigoInterno(m.contexto_id)) { abrirDemandaPeloEndereco(m.contexto_id); onClose?.(); return; }
+    if (m.contexto === 'demanda_avulsa' && m.contexto_id && ehCodigoInterno(m.contexto_id)) { abrirDemandaPeloEndereco(m.contexto_id); onClose?.(); return; }
     if (m.contexto_id) {
       // CRM/Licitação já têm um mecanismo de deep-link próprio e testado
       // (analise:abrir-origem, ouvido em DashboardTab.tsx — já troca a aba E
@@ -339,72 +346,38 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
     if (m.aba_destino && onNavigate && !viagemSemAba) onNavigate(m.aba_destino === 'comercial' ? 'crm' : m.aba_destino);
   };
 
-  // 12e47 (09/10/2026): só a aparência — a gaveta usa as classes acn-gav-* (comuns às Análises) e acn-men-*
   return (
-    <div className="acn-gav acn-gav-mencao"
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-
-      {/* Backdrop */}
-      <div className="acn-gav-fundo" onClick={onClose} />
-
-      {/* Painel lateral direito */}
-      <div className="acn-gav-painel" role="dialog" aria-label="Minhas menções">
-
-        {/* Cabeçalho */}
-        <div className="acn-gav-cab">
-          <div className="acn-gav-cab-linha">
-            <div>
-              <div className="acn-gav-tit"><Icone path={mdiMessageTextOutline} size={18} />Minhas Menções</div>
-              <div className="acn-gav-sub">
-                {pendentesGlobal > 0
-                  ? `${pendentesGlobal} pendente(s) — ainda não resolvida(s)`
-                  : 'Nenhuma menção pendente'}
-              </div>
-            </div>
-            <Botao variante="discreto" pequeno icone={mdiClose} className="acn-gav-x" aria-label="Fechar" title="Fechar" onClick={onClose} />
-          </div>
-
-          {/* Ações em massa */}
-          {(naoLidasCount > 0 || pendentesCount > 0) && (
-            <div className="acn-gav-massa">
-              {pendentesCount > 0 && (
-                <Botao pequeno variante="primario" icone={mdiCheck} onClick={marcarTodasResolvidas}>Marcar todas como resolvidas</Botao>
-              )}
-              {naoLidasCount > 0 && (
-                <Botao pequeno icone={mdiCheckAll} onClick={marcarTodasLidas}>Todas lidas</Botao>
-              )}
-            </div>
+    <GavetaVn titulo="Minhas menções" icone={mdiAt} className="acn-gav-mencao" onFechar={onClose}
+      sub={pendentesGlobal > 0 ? `${pendentesGlobal} pendente(s) — ainda não resolvida(s)` : 'Nenhuma menção pendente'}
+      acoes={(naoLidasCount > 0 || pendentesCount > 0) && (
+        <>
+          {pendentesCount > 0 && <Botao pequeno icone={mdiCheck} onClick={marcarTodasResolvidas}>Marcar todas como resolvidas</Botao>}
+          {naoLidasCount > 0 && <Botao pequeno variante="discreto" icone={mdiCheckAll} onClick={marcarTodasLidas}>Todas lidas</Botao>}
+        </>
+      )}
+      filtros={(
+        <>
+          <Chips ativo={filtro} onChange={id => setFiltro(id as typeof filtro)} rotulo="Situação das menções"
+            itens={[{ id: 'pendentes', rotulo: 'Pendentes' }, { id: 'resolvidas', rotulo: 'Resolvidas' }, { id: 'todas', rotulo: 'Todas' }]} />
+          {setorOpcoes.length > 1 && (
+            <select value={setorFiltro} onChange={e => setSetorFiltro(e.target.value)} className="acn-input acn-gav-sel" aria-label="Setor">
+              <option value="todos">Todos os setores</option>
+              {setorOpcoes.map(k => <option key={k} value={k}>{ABA_LABEL[k]}</option>)}
+            </select>
           )}
-
-          {/* Filtro */}
-          <div className="acn-gav-filtros">
-            <Chips ativo={filtro} onChange={id => setFiltro(id as typeof filtro)} rotulo="Situação das menções"
-              itens={[{ id: 'pendentes', rotulo: 'Pendentes' }, { id: 'resolvidas', rotulo: 'Resolvidas' }, { id: 'todas', rotulo: 'Todas' }]} />
-            {setorOpcoes.length > 1 && (
-              <select value={setorFiltro} onChange={e => setSetorFiltro(e.target.value)} className="acn-input acn-gav-sel">
-                {/* O popup de opções é renderizado pelo navegador/SO com fundo
-                    claro, não pelo nosso CSS — sem cor própria aqui, herdaria o
-                    branco do <select> fechado e ficaria ilegível (texto branco
-                    em fundo claro). O design.css fixa escuro-sobre-claro nas
-                    próprias <option> (.acn-gav-sel option), independente da
-                    cor do controle fechado. */}
-                <option value="todos">Todos os setores</option>
-                {setorOpcoes.map(k => (
-                  <option key={k} value={k}>{ABA_LABEL[k]}</option>
-                ))}
-              </select>
-            )}
-          </div>
-        </div>
-
-        {/* Lista */}
-        <div className="acn-gav-lista">
-          {loading && (
-            <div className="acn-empty">Carregando...</div>
-          )}
-          {!loading && mencoes.length === 0 && (
-            <div className="acn-empty acn-gav-vazio">
-              <Icone path={mdiMessageTextOutline} size={32} />
+        </>
+      )}
+      rodape={(
+        <>
+          <span>{mencoes.length} menção(ões) exibida(s)</span>
+          <Botao pequeno icone={mdiRefresh} onClick={load}>Atualizar</Botao>
+        </>
+      )}>
+          {loading && <div className="acn-empty">Carregando...</div>}
+          {!loading && erro && <Faixa tom="erro" acao={<Botao pequeno onClick={load}>Tentar de novo</Botao>}>Não foi possível ler as menções ({erro}). Isso não quer dizer que não haja nenhuma.</Faixa>}
+          {!loading && !erro && mencoes.length === 0 && (
+            <div className="acn-gav-vazio">
+              <Icone path={mdiAt} size={32} />
               <div>
                 {filtro === 'pendentes' ? 'Nenhuma menção pendente — tudo resolvido!'
                   : filtro === 'resolvidas' ? 'Nenhuma menção resolvida ainda.'
@@ -414,46 +387,30 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
           )}
 
           {mencoes.map(m => {
-            const abaLabel = ABA_LABEL[m.aba_destino] || m.aba_destino || '—';
+            const abaLabel = ABA_LABEL[m.aba_destino || ''] || m.aba_destino || '—';
             const ctxLabel = CONTEXTO_LABEL[m.contexto] || m.contexto || '—';
             const isMarcando = marcando[m.id];
 
             return (
               <div key={m.id} className={'acn-men-card ' + (m.resolvida ? 'resolvida' : m.lida ? 'lida' : 'nova')}>
-                {/* Linha 1: quem mencionou + quando */}
                 <div className="acn-men-l1">
+                  <span className="acn-men-avatar" aria-hidden="true">{(m.mencionante_nome || '?')[0]}</span>
                   <div className="acn-men-quem">
-                    <span className="acn-men-avatar">
-                      {(m.mencionante_nome || '?')[0]}
-                    </span>
-                    <span className="acn-men-voce">
-                      @você
-                    </span>
-                    <span className="acn-ajuda">
-                      por <strong>{m.mencionante_nome || '—'}</strong>
-                    </span>
+                    <span>por <strong>{m.mencionante_nome || '—'}</strong></span>
+                    <small>{fmtDT(m.criado_em)}</small>
                   </div>
-                  <span className="acn-ajuda">{fmtDT(m.criado_em)}</span>
+                  <SeloVn>{ctxLabel}</SeloVn>
                 </div>
 
-                {/* Linha 2: contexto + descrição */}
-                <div className="acn-men-l2">
-                  <Tag>{ctxLabel}</Tag>
-                  {m.contexto_descricao && (
-                    m.contexto_id ? (
-                      <span onClick={() => abrirRegistro(m)} className="acn-men-desc link">
-                        {m.contexto_descricao}
-                      </span>
-                    ) : (
-                      <span className="acn-men-desc">{m.contexto_descricao}</span>
-                    )
-                  )}
-                  {m.campo && (
-                    <span className="acn-ajuda">campo: {m.campo}</span>
-                  )}
-                </div>
+                {(m.contexto_descricao || m.campo) && (
+                  <div className="acn-men-l2">
+                    {m.contexto_descricao && (m.contexto_id
+                      ? <span {...comoBotao(() => abrirRegistro(m))} className="acn-men-desc link">{m.contexto_descricao}</span>
+                      : <span className="acn-men-desc">{m.contexto_descricao}</span>)}
+                    {m.campo && <small>campo: {m.campo}</small>}
+                  </div>
+                )}
 
-                {/* Trecho do texto */}
                 {m.texto_trecho && (
                   <div className="acn-men-trecho">
                     {m.texto_trecho.length > 200 ? m.texto_trecho.slice(0, 200) + '…' : m.texto_trecho}
@@ -464,7 +421,8 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
                 <div className="acn-men-acoes">
                   {m.aba_destino && onNavigate && (
                     <Botao pequeno variante="primario" onClick={() => abrirRegistro(m)}>
-                      {abaLabel} →
+                      {abaLabel}
+                      <Icone path={mdiArrowRight} size={15} />
                     </Botao>
                   )}
                   {!m.lida && !m.resolvida && (
@@ -473,22 +431,20 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
                     </Botao>
                   )}
                   {m.lida && !m.resolvida && (
-                    <span className="acn-ajuda acn-men-lida"><Icone path={mdiCheck} size={12} /> Lida</span>
+                    <SeloVn tom="prazo">Lida</SeloVn>
                   )}
-                  {!m.resolvida && !CONTEXTOS_SEM_RESPOSTA.has(m.contexto) && !CAMPOS_SEM_RESPOSTA.has(m.campo) && (
+                  {!m.resolvida && !CONTEXTOS_SEM_RESPOSTA.has(m.contexto) && !CAMPOS_SEM_RESPOSTA.has(m.campo || '') && (
                     <Botao pequeno icone={mdiReply} onClick={() => setRespondendoId(id => id === m.id ? null : m.id)}>
                       {respondendoId===m.id ? 'Cancelar resposta' : 'Responder'}
                     </Botao>
                   )}
                   {!m.resolvida ? (
-                    <Botao pequeno variante="primario" icone={isMarcando ? undefined : mdiCheck} onClick={() => marcarResolvida(m)} disabled={isMarcando}>
+                    <Botao pequeno icone={isMarcando ? undefined : mdiCheck} onClick={() => marcarResolvida(m)} disabled={isMarcando}>
                       {isMarcando ? '...' : 'Marcar como resolvida'}
                     </Botao>
                   ) : (
                     <>
-                      <span className="acn-men-resolvida">
-                        <Icone path={mdiCheck} size={12} /> Resolvida{m.resolvida_por ? ` por ${m.resolvida_por}` : ''}
-                      </span>
+                      <SeloVn tom="bom">Resolvida{m.resolvida_por ? ` por ${m.resolvida_por}` : ''}</SeloVn>
                       <Botao pequeno variante="discreto" icone={isMarcando ? undefined : mdiUndoVariant} onClick={() => reabrirMencao(m)} disabled={isMarcando}>
                         {isMarcando ? '...' : 'Reabrir'}
                       </Botao>
@@ -504,7 +460,7 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
                       autoFocus
                       value={textosResposta[m.id] || ''}
                       onChange={e => setTextosResposta(prev => ({ ...prev, [m.id]: e.target.value }))}
-                      placeholder="Escreva sua resposta... ela vai aparecer direto na tela de origem"
+                      placeholder="Escreva sua resposta... ela vai aparecer direto na tela de origem" aria-label="Resposta"
                       rows={2}
                     />
                     <div>
@@ -519,16 +475,6 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
               </div>
             );
           })}
-        </div>
-
-        {/* Rodapé */}
-        <div className="acn-gav-rodape">
-          <span className="acn-ajuda">
-            {mencoes.length} menção(ões) exibida(s)
-          </span>
-          <Botao variante="primario" pequeno icone={mdiRefresh} onClick={load}>Atualizar</Botao>
-        </div>
-      </div>
-    </div>
+    </GavetaVn>
   );
 }

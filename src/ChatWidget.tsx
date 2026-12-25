@@ -9,8 +9,29 @@ import Linkify from './Linkify';
 import { normalizarBusca, combinaBusca, buscarPorPalavras } from './SearchUtils';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Faixa } from './Interface';
+import { BuscaVn, ParteVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
+import { comoBotao } from './VisualNovoPaineis';
+import Icone from './Icone';
+import {
+  mdiAccountGroupOutline, mdiAccountMultiplePlusOutline, mdiArrowLeft, mdiArrowRight, mdiBellOffOutline, mdiBellOutline, mdiBriefcaseOutline, mdiCancel, mdiClose,
+  mdiFileDocumentOutline, mdiGavel, mdiLinkVariant, mdiLogout, mdiMessageTextOutline, mdiPaperclip, mdiSend, mdiTrashCanOutline,
+} from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.chat';
+
+type Membro = { id: string; nome?: string };
+type Sala = Pick<Database['public']['Tables']['chat_salas']['Row'], 'id' | 'nome' | 'tipo' | 'membros'> & Partial<Database['public']['Tables']['chat_salas']['Row']>;
+/** `_temp` = a bolha de quem está enviando, antes de o banco confirmar */
+type Mensagem = Partial<Database['public']['Tables']['chat_mensagens']['Row']> & { id: string; _temp?: boolean };
+/** o que a leitura do selo traz: toda mensagem gravada tem sala e hora */
+type MensagemLida = Mensagem & { sala_id: string; criado_em: string };
+type Pessoa = { id: string; nome: string; email: string | null; perfil: string | null };
+type AvisoDeMensagem = { sala: Sala; remetente_nome: string | null | undefined; texto: string };
+/** o recado do canal ao vivo: só números, a mensagem se lê no banco */
+type AvisoAoVivo = { msg_id: string; sender_id: string; membros?: Membro[] };
+/** um card do CRM ou uma licitação achada para compartilhar */
+type RegistroAchado = { id: string; numero?: string | null; nome_projeto?: string | null; orgao?: string | null; titulo?: string | null };
 
 const BROADCAST_CH = 'acn-chat-v1';
 
@@ -18,9 +39,10 @@ const BROADCAST_CH = 'acn-chat-v1';
 // que dá pra compartilhar via chat com abertura direta no processo.
 // 7.x (13/10/2026): a busca passou a usar as colunas "_norm" (sem acento) e o utilitário do projeto, que também tira os caracteres que quebram o filtro do banco.
 const REF_TIPOS = [
-  { contexto: 'licitacao', aba: 'licitacoes', tabela: 'licitacoes',        campos: 'id,numero,nome_projeto,orgao', colunasBusca: ['nome_projeto_norm', 'orgao_norm'], label: (r: Livre) => `${r.numero || '—'} — ${r.nome_projeto || r.orgao || ''}`, icone: '🏛️' },
-  { contexto: 'crm',       aba: 'crm',        tabela: 'crm_oportunidades', campos: 'id,titulo,orgao',              colunasBusca: ['titulo_norm', 'orgao_norm'],       label: (r: Livre) => r.titulo || r.orgao || '—', icone: '💼' },
+  { contexto: 'licitacao', aba: 'licitacoes', tabela: 'licitacoes',        campos: 'id,numero,nome_projeto,orgao', colunasBusca: ['nome_projeto_norm', 'orgao_norm'], label: (r: RegistroAchado) => `${r.numero || '—'} — ${r.nome_projeto || r.orgao || ''}`, icone: mdiGavel },
+  { contexto: 'crm',       aba: 'crm',        tabela: 'crm_oportunidades', campos: 'id,titulo,orgao',              colunasBusca: ['titulo_norm', 'orgao_norm'],       label: (r: RegistroAchado) => r.titulo || r.orgao || '—', icone: mdiBriefcaseOutline },
 ];
+type Resultado = RegistroAchado & { _tipo: (typeof REF_TIPOS)[number] };
 
 // 12e62 (13/10/2026): o tamanho e o tom saem por atributo (data-t, data-tom) e o desenho fica no design.css — antes eram estilos soltos aqui dentro.
 function Avatar({ nome, size = 26, tom }: { nome?: string; size?: number; tom?: string }) {
@@ -28,7 +50,7 @@ function Avatar({ nome, size = 26, tom }: { nome?: string; size?: number; tom?: 
 }
 
 function GroupIcon({ size = 26 }: { size?: number }) {
-  return <span className="acn-chat-gi" data-t={size}>👥</span>;
+  return <span className="acn-chat-gi" data-t={size}><Icone path={mdiAccountGroupOutline} size={Math.round(size * .6)} /></span>;
 }
 
 // Imagem do anexo: o endereço assinado chega depois do primeiro desenho da tela (o arquivo é privado); o clique pede um endereço novo.
@@ -50,17 +72,17 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
   // ── State ─────────────────────────────────────────────────────────────────
   const [aberto, setAberto]       = useState(false);
   const [view, setView]           = useState<'lista' | 'sala'>('lista');
-  const [salas, setSalas]         = useState<Livre[]>([]); // diretos + grupos, unificado
-  const [usuarios, setUsuarios]   = useState<Livre[]>([]);
+  const [salas, setSalas]         = useState<Sala[]>([]); // diretos + grupos, unificado
+  const [usuarios, setUsuarios]   = useState<Pessoa[]>([]);
   const [ausentesNomes, setAusentesNomes] = useState<Set<string>>(new Set());
-  const [salaAtiva, setSalaAtiva] = useState<Livre | null>(null);
-  const [mensagens, setMensagens] = useState<Livre[]>([]);
-  const [ultimasMsg, setUltimasMsg] = useState<Record<string, Livre>>({});
+  const [salaAtiva, setSalaAtiva] = useState<Sala | null>(null);
+  const [mensagens, setMensagens] = useState<Mensagem[]>([]);
+  const [ultimasMsg, setUltimasMsg] = useState<Record<string, Mensagem>>({});
   const [texto, setTexto]         = useState('');
   const [naoLidas, setNaoLidas]   = useState(0);
   const [naoLidasPorSala, setNaoLidasPorSala] = useState<Record<string, number>>({});
   const [enviando, setEnviando]   = useState(false);
-  const [toast, setToast]         = useState<Livre | null>(null);
+  const [toast, setToast]         = useState<AvisoDeMensagem | null>(null);
   const [confirmDelete, setConfirmDelete] = useState<string | null>(null);
   const [mutado, setMutado]       = useState(() => localStorage.getItem('acn_chat_muted') === '1');
   const [busca, setBusca]         = useState('');
@@ -79,7 +101,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
   // Fase 5 — compartilhar processo
   const [modalCompartilhar, setModalCompartilhar] = useState(false);
   const [compartilharBusca, setCompartilharBusca] = useState('');
-  const [compartilharResultados, setCompartilharResultados] = useState<Livre[]>([]);
+  const [compartilharResultados, setCompartilharResultados] = useState<Resultado[]>([]);
   const [compartilharBuscando, setCompartilharBuscando] = useState(false);
   const [compartilharErro, setCompartilharErro] = useState<string | null>(null);
 
@@ -97,9 +119,9 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
   const buscaSeqRef       = useRef(0);                     // descarta a resposta de uma busca que já foi superada por outra
   const endRef       = useRef<HTMLDivElement>(null);
   const inputRef     = useRef<HTMLInputElement>(null);
-  const salaAtivaRef = useRef<Livre | null>(null);
-  const salasRef      = useRef<Livre[]>([]);
-  const broadcastRef = useRef<Livre | null>(null);
+  const salaAtivaRef = useRef<Sala | null>(null);
+  const salasRef      = useRef<Sala[]>([]);
+  const broadcastRef = useRef<ReturnType<typeof supabase.channel> | null>(null);
   const prevCountRef = useRef(-1);
   const mutadoRef    = useRef(mutado);
 
@@ -116,14 +138,14 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
     localStorage.setItem(lrKey(salaId), ts);
   };
 
-  const nomeDireto = (sala: Livre) => {
+  const nomeDireto = (sala: Sala) => {
     const membros = sala?.membros || [];
-    const outros  = membros.filter((m: Livre) => String(m.id) !== uid);
+    const outros  = membros.filter((m: Membro) => String(m.id) !== uid);
     if (outros.length > 0) return outros[0].nome || 'Conversa';
-    return membros.map((m: Livre) => m.nome).join(' ↔ ') || 'Conversa';
+    return membros.map((m: Membro) => m.nome).join(' ↔ ') || 'Conversa';
   };
-  const nomeSala  = (sala: Livre) => sala?.tipo === 'grupo' ? (sala.nome || 'Grupo') : nomeDireto(sala);
-  const souAdmin  = (sala: Livre) => sala?.tipo === 'grupo' && String(sala.criado_por) === uid;
+  const nomeSala  = (sala: Sala) => sala?.tipo === 'grupo' ? (sala.nome || 'Grupo') : nomeDireto(sala);
+  const souAdmin  = (sala: Sala) => sala?.tipo === 'grupo' && String(sala.criado_por) === uid;
 
   const fmtHora = (d: unknown) =>
     d ? new Date(d as string).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
@@ -149,7 +171,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
   };
 
   const agrupar = () => {
-    const g: { data: string; msgs: Livre[] }[] = [];
+    const g: { data: string; msgs: Mensagem[] }[] = [];
     mensagens.forEach(m => {
       const d = fmtData(m.criado_em);
       const u = g[g.length - 1];
@@ -162,9 +184,9 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
   // Apagar "para todos" (pedido do usuário em 05/10/2026, como o WhatsApp): só quem enviou, e só enquanto a mensagem é recente (48 h).
   // A mensagem não sai do banco — fica marcada (apagada_em / anexo_apagado_em) e a tela mostra "mensagem apagada" para todos.
   const JANELA_APAGAR_MS = 48 * 60 * 60 * 1000;
-  const podeApagar = (m: Livre) => !m._temp && !m.apagada_em && String(m.remetente_id) === uid
-    && (Date.now() - new Date(m.criado_em).getTime()) <= JANELA_APAGAR_MS;
-  const apagarMensagem = async (m: Livre, soAnexo = false) => {
+  const podeApagar = (m: Mensagem) => !m._temp && !m.apagada_em && String(m.remetente_id) === uid
+    && (Date.now() - new Date(m.criado_em ?? 0).getTime()) <= JANELA_APAGAR_MS;
+  const apagarMensagem = async (m: Mensagem, soAnexo = false) => {
     if (!podeApagar(m)) { mostrarAviso('Só dá para apagar a sua mensagem em até 2 dias depois de enviada.', 'atencao'); return; }
     const pergunta = soAnexo
       ? `Apagar só o anexo "${m.anexo_nome || ''}" para todos?\n\nO texto da mensagem continua.`
@@ -180,12 +202,12 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
 
   // Texto de prévia da última mensagem (estilo WhatsApp: "Você: ...", anexo/
   // referência viram um rótulo curto em vez do texto cru).
-  const previewMsg = (m: Livre) => {
+  const previewMsg = (m: Mensagem) => {
     if (!m) return '';
     const prefixo = String(m.remetente_id) === uid ? 'Você: ' : '';
-    if (m.apagada_em) return `${prefixo}🚫 Mensagem apagada`;
-    if (m.ref_desc) return `${prefixo}🔗 ${m.ref_desc}`;
-    if (m.anexo_nome) return `${prefixo}📎 ${m.anexo_nome}`;
+    if (m.apagada_em) return `${prefixo}Mensagem apagada`;
+    if (m.ref_desc) return `${prefixo}Processo: ${m.ref_desc}`;
+    if (m.anexo_nome) return `${prefixo}Anexo: ${m.anexo_nome}`;
     return `${prefixo}${m.texto || ''}`;
   };
 
@@ -206,7 +228,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
   // IDs de usuários que já têm DM ativa com o usuário atual
   const idsComDM = new Set(
     salas.filter(s => s.tipo === 'direto').flatMap(d =>
-      (d.membros || []).map((m: Livre) => String(m.id)).filter((id: string) => id !== uid)
+      (d.membros || []).map((m: Membro) => String(m.id)).filter((id: string) => id !== uid)
     )
   );
 
@@ -229,7 +251,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
   const playAlerta = useCallback(() => {
     if (mutadoRef.current) return;
     try {
-      const ctx  = new (window.AudioContext || (window as Livre).webkitAudioContext)();
+      const ctx  = new (window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext)();
       const osc  = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.connect(gain);
@@ -270,7 +292,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
   // minha (antes buscava chat_mensagens inteiro sem filtro de sala — qualquer
   // conversa nunca aberta, inclusive de outras pessoas, contava como "não
   // lida" e o bullet nunca zerava de verdade).
-  const atualizarContadorEPreview = useCallback(async (lista?: Livre[]) => {
+  const atualizarContadorEPreview = useCallback(async (lista?: Mensagem[]) => {
     const idsMinhasSalas = salasRef.current.map((s) => s.id);
     if (idsMinhasSalas.length === 0) { setNaoLidas(0); setNaoLidasPorSala({}); setUltimasMsg({}); return 0; }
     let data = lista;
@@ -285,9 +307,9 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
       data = res.data;
     }
     const porSala: Record<string, number> = {};
-    const previews: Record<string, Livre> = {};
+    const previews: Record<string, Mensagem> = {};
     let total = 0;
-    for (const m of data as Livre[]) {
+    for (const m of data as MensagemLida[]) {
       if (!previews[m.sala_id]) previews[m.sala_id] = m; // primeira ocorrência = mais recente (desc)
       if (String(m.remetente_id) === uid) continue;
       if (m.criado_em > getLastRead(m.sala_id)) {
@@ -306,7 +328,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
     // 7.x (13/10/2026): se a lista de conversas ou de pessoas falhou ao carregar, tenta de novo a cada volta (antes ficava vazia até recarregar a página).
     if (erroSalasRef.current) fetchSalas();
     if (erroUsuariosRef.current) fetchUsuarios();
-    const idsMinhasSalas = salasRef.current.map((s: Livre) => s.id);
+    const idsMinhasSalas = salasRef.current.map(s => s.id);
     if (idsMinhasSalas.length === 0) { setNaoLidas(0); setNaoLidasPorSala({}); prevCountRef.current = 0; return; }
     const { data, error } = await supabase.from('chat_mensagens')
       .select('id,sala_id,remetente_id,remetente_nome,texto,anexo_nome,ref_desc,criado_em,apagada_em')
@@ -315,12 +337,12 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
       .limit(500);
     if (error || !data) return;   // 7.x: leitura que falha mantém o contador que já estava (ver atualizarContadorEPreview)
 
-    const todas = data;
-    const previews: Record<string, Livre> = {};
+    const todas = data as MensagemLida[];
+    const previews: Record<string, Mensagem> = {};
     for (const m of todas) if (!previews[m.sala_id!]) previews[m.sala_id!] = m;
     setUltimasMsg(prev => ({ ...prev, ...previews }));
 
-    const naoLidasList = todas.filter((m: Livre) =>
+    const naoLidasList = todas.filter(m =>
       String(m.remetente_id) !== uid &&
       m.criado_em > getLastRead(m.sala_id)
     );
@@ -361,10 +383,10 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
     init();
 
     broadcastRef.current = supabase.channel(BROADCAST_CH)
-      .on('broadcast', { event: 'nova_msg' }, async ({ payload }: { payload: Livre }) => {
+      .on('broadcast', { event: 'nova_msg' }, async ({ payload }: { payload: AvisoAoVivo }) => {
         if (String(payload.sender_id) === uid) return;
 
-        const membro = (payload.membros || []).some((m: Livre) => String(m.id) === uid);
+        const membro = (payload.membros || []).some((m: Membro) => String(m.id) === uid);
         if (!membro) return; // não é uma conversa minha — ignora completamente
         // 26/11/2026 (pacote de segurança S6): o aviso não traz mais o conteúdo (o canal é alcançável com a chave pública, que está no site);
         // a mensagem é lida no banco pelo número, e o banco exige ter entrado no sistema. O aviso de quem ainda está com a versão antiga
@@ -384,7 +406,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
         }
 
         const sala = salasRef.current.find((s) => s.id === msg.sala_id)
-          || { id: msg.sala_id, nome: null, tipo: 'direto', membros: payload.membros || [] };
+          || { id: msg.sala_id!, nome: null, tipo: 'direto', membros: payload.membros || [] };
 
         setToast({ sala, remetente_nome: msg.remetente_nome, texto: msg.texto || msg.anexo_nome || msg.ref_desc || '' });
         playAlerta();
@@ -415,7 +437,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
       setMensagens(prev => {
         const real = prev.filter((m) => !m._temp);
         // Assinatura: quantas mensagens e quantas apagadas (mensagem ou anexo). Apagar não muda a contagem, então só ela não bastava (05/10/2026).
-        const assinatura = (l: Livre[]) => l.length + ':' + l.filter((m) => m.apagada_em || m.anexo_apagado_em).length;
+        const assinatura = (l: Mensagem[]) => l.length + ':' + l.filter((m) => m.apagada_em || m.anexo_apagado_em).length;
         if (assinatura(data) === assinatura(real) || data.length < real.length) return prev;
         const ultima = data.at(-1);
         if (data.length > real.length) markRead(salaId, ultima?.criado_em as string | undefined);
@@ -429,19 +451,19 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
   // ── Fetches ───────────────────────────────────────────────────────────────
   // Sempre filtra pelas conversas que o usuário realmente participa — mesmo
   // Admin só vê as próprias, nunca as DMs/grupos alheios.
-  const fetchSalas = async (): Promise<Livre[]> => {
+  const fetchSalas = async (): Promise<Sala[]> => {
     const { data, error } = await supabase.from('chat_salas').select('*').in('tipo', ['direto', 'grupo']);
     // 7.x (13/10/2026): leitura que falha não esvazia a lista (antes a tela mostrava "nenhuma conversa" e o selo de não lidas zerava, sem aviso): mantém o que já estava e mostra a faixa com "Tentar de novo".
     if (error || !data) { erroSalasRef.current = error?.message || 'sem resposta'; setErroSalas(erroSalasRef.current); return salasRef.current; }
     erroSalasRef.current = null; setErroSalas(null);
-    const minhas = data.filter(s => (s.membros || []).some((m: Livre) => String(m.id) === uid));
+    const minhas = data.filter(s => (s.membros || []).some((m: Membro) => String(m.id) === uid));
 
     // DMs duplicadas (mesmo par de usuários) — fica só a mais recente.
-    const seen = new Map<string, Livre>();
-    const grupos: Livre[] = [];
+    const seen = new Map<string, Sala>();
+    const grupos: Sala[] = [];
     for (const s of minhas) {
       if (s.tipo === 'grupo') { grupos.push(s); continue; }
-      const outroId = String((s.membros || []).find((m: Livre) => String(m.id) !== uid)?.id || s.id);
+      const outroId = String((s.membros || []).find((m: Membro) => String(m.id) !== uid)?.id || s.id);
       const atual = seen.get(outroId);
       if (!atual || (s.criado_em || '') > (atual.criado_em || '')) seen.set(outroId, s);
     }
@@ -455,7 +477,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
   };
 
   const fetchUsuarios = async () => {
-    let all: Livre[] = [];
+    let all: Pessoa[] = [];
     const PAGE = 100;
     let from = 0;
     while (true) {
@@ -496,7 +518,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
   };
 
   // ── Abrir sala ────────────────────────────────────────────────────────────
-  const abrirSala = async (sala: Livre) => {
+  const abrirSala = async (sala: Sala) => {
     setSalaAtiva(sala);
     salaAtivaRef.current = sala;
     setMensagens([]);
@@ -516,7 +538,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
     setModalInfoGrupo(false);
   };
 
-  const abrirDireto = async (usuario: Livre) => {
+  const abrirDireto = async (usuario: Pessoa) => {
     // 7.x (13/10/2026): clique duplo na mesma pessoa criava duas conversas (a lista só mostra a mais recente, e as mensagens se dividiam).
     if (abrindoConversaRef.current) return;
     abrindoConversaRef.current = true;
@@ -527,7 +549,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
       // 7.x: se a leitura falha não dá para saber se a conversa já existe — antes criava uma duplicada (e o histórico antigo sumia da lista).
       if (erroLer || !todas) { mostrarAviso('Não foi possível abrir a conversa: ' + (erroLer?.message || 'sem resposta do servidor') + '.', 'erro'); return; }
       const existente = todas.find(s => {
-        const ids = (s.membros || []).map((m: Livre) => String(m.id));
+        const ids = (s.membros || []).map((m: Membro) => String(m.id));
         return ids.includes(uid) && ids.includes(outroId);
       });
       if (existente) { await abrirSala(existente); return; }
@@ -542,7 +564,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
     }
   };
 
-  const abrirViaToast = (t: Livre) => {
+  const abrirViaToast = (t: AvisoDeMensagem) => {
     setAberto(true);
     abrirSala(t.sala);
   };
@@ -576,7 +598,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
     await fetchSalas(); await abrirSala(novo);
   };
 
-  const atualizarMembrosGrupo = async (novosMembros: Livre[]) => {
+  const atualizarMembrosGrupo = async (novosMembros: Membro[]) => {
     if (!salaAtiva) return;
     const { data, error } = await supabase.from('chat_salas')
       .update({ membros: novosMembros }).eq('id', salaAtiva.id).select().single();
@@ -586,24 +608,24 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
   };
 
   const removerMembroGrupo = async (id: string) => {
-    const quem = (salaAtiva!.membros || []).find((m: Livre) => String(m.id) === String(id));
+    const quem = (salaAtiva!.membros || []).find((m: Membro) => String(m.id) === String(id));
     if (!await confirmarRemocao((quem?.nome ? '"' + quem.nome + '"' : 'este membro') + ' do grupo')) return;
-    const novos = (salaAtiva!.membros || []).filter((m: Livre) => String(m.id) !== String(id));
+    const novos = (salaAtiva!.membros || []).filter((m: Membro) => String(m.id) !== String(id));
     atualizarMembrosGrupo(novos);
   };
 
-  const adicionarMembroGrupo = (u: Livre) => {
+  const adicionarMembroGrupo = (u: Pessoa) => {
     const id = String(u.id || u.email);
-    if ((salaAtiva!.membros || []).some((m: Livre) => String(m.id) === id)) return;
+    if ((salaAtiva!.membros || []).some((m: Membro) => String(m.id) === id)) return;
     atualizarMembrosGrupo([...(salaAtiva!.membros || []), { id, nome: u.nome || u.email }]);
   };
 
   // 7.x (13/10/2026): a sala vai como argumento. A lista chamava esta função logo depois de "ativar" a sala, mas a função ainda enxergava a sala nula e saía sem fazer nada — a pessoa tinha de clicar "Sim" duas vezes, e entre os dois cliques a sala ficava "ativa" por baixo
   // (a leitura de 2 em 2 s corria, o aviso e o som do grupo ficavam mudos e as mensagens novas entravam como lidas). "jaConfirmado": o "Sim" da lista já é a confirmação, então não pergunta de novo.
-  const sairDoGrupo = async (sala: Livre = salaAtiva!, jaConfirmado = false) => {
+  const sairDoGrupo = async (sala: Sala = salaAtiva!, jaConfirmado = false) => {
     if (!sala) return;
     if (!jaConfirmado && !await confirmar(`Sair do grupo "${nomeSala(sala)}"?`)) return;
-    const novos = (sala.membros || []).filter((m: Livre) => String(m.id) !== uid);
+    const novos = (sala.membros || []).filter((m: Membro) => String(m.id) !== uid);
     const { error } = await supabase.from('chat_salas').update({ membros: novos }).eq('id', sala.id);
     if (error) { mostrarAviso('Não foi possível sair do grupo: ' + error.message + '.', 'erro'); return; }   // antes a tela agia como se tivesse saído
     setModalInfoGrupo(false);
@@ -613,7 +635,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
   };
 
   // ── Enviar mensagem (texto / anexo / referência) ────────────────────────
-  const inserirEEnviar = async (extra: Livre, textoTemp?: string) => {
+  const inserirEEnviar = async (extra: Partial<Mensagem>, textoTemp?: string) => {
     if (!salaAtiva) return null;
     if (enviando) { mostrarAviso('Aguarde a mensagem anterior terminar de enviar e tente de novo.', 'atencao'); return null; }
     setEnviando(true);
@@ -649,7 +671,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
         // 26/11/2026 (pacote de segurança S6): só os números (mensagem, sala, quem mandou e os membros, sem nome); quem recebe lê o resto no banco.
         payload: {
           msg_id: inserido.id, sala_id: salaAtiva.id, sender_id: uid,
-          membros: (salaAtiva.membros || []).map((m: Livre) => ({ id: m.id })),
+          membros: (salaAtiva.membros || []).map((m: Membro) => ({ id: m.id })),
         },
       });
     }
@@ -692,13 +714,13 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
     if (texto.trim().length < 2) { setCompartilharResultados([]); setCompartilharErro(null); setCompartilharBuscando(false); return; }
     setCompartilharBuscando(true);
     setCompartilharErro(null);
-    const todos: Livre[] = [];
+    const todos: Resultado[] = [];
     let erro: string | null = null;
     for (const rt of REF_TIPOS) {
       const { data, error } = await buscarPorPalavras((supabase as any).from(rt.tabela)  // any-ok: tabela escolhida em tempo de execução
        .select(rt.campos), rt.colunasBusca, texto).limit(6);
       if (error) { erro = error.message; continue; }
-      (data || []).forEach((r: Livre) => todos.push({ ...r, _tipo: rt }));
+      (data || []).forEach((r: RegistroAchado) => todos.push({ ...r, _tipo: rt }));
     }
     if (minha !== buscaSeqRef.current) return;   // a pessoa já digitou outra coisa: esta resposta é velha
     setCompartilharResultados(todos);
@@ -706,7 +728,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
     setCompartilharBuscando(false);
   };
 
-  const compartilharRegistro = async (r: Livre) => {
+  const compartilharRegistro = async (r: Resultado) => {
     const rt = r._tipo;
     await inserirEEnviar({
       ref_contexto: rt.contexto, ref_contexto_id: String(r.id), ref_desc: rt.label(r),
@@ -716,11 +738,11 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
     setCompartilharResultados([]);
   };
 
-  const abrirReferencia = (m: Livre) => {
+  const abrirReferencia = (m: Mensagem) => {
     if (!m.ref_contexto || !m.ref_contexto_id) return;
     const rt = REF_TIPOS.find(r => r.contexto === m.ref_contexto);
-    (window as Livre).__acnDeepLink = { contexto: m.ref_contexto, contextoId: m.ref_contexto_id };
-    window.dispatchEvent(new CustomEvent('acn:abrir-registro', { detail: (window as Livre).__acnDeepLink }));
+    window.__acnDeepLink = { contexto: m.ref_contexto, contextoId: m.ref_contexto_id };
+    window.dispatchEvent(new CustomEvent('acn:abrir-registro', { detail: window.__acnDeepLink }));
     if (rt && onNavigate) { onNavigate(rt.aba); setAberto(false); }
   };
 
@@ -753,92 +775,61 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
   /* ══════════════════════════════════════════════════════════════════════════
      RENDER
   ══════════════════════════════════════════════════════════════════════════ */
+  const fecharNovoGrupo = () => { setModalNovoGrupo(false); setNovoGrupoNome(''); setNovoGrupoMembros(new Set()); };
+  const fecharCompartilhar = () => { setModalCompartilhar(false); setCompartilharBusca(''); setCompartilharResultados([]); };
+  const botaoDoSom = <Botao variante="discreto" pequeno icone={mutado ? mdiBellOffOutline : mdiBellOutline} className="acn-chat-som"
+    onClick={toggleMudo} title={mutado ? 'Ativar som' : 'Silenciar'} aria-label={mutado ? 'Ativar som' : 'Silenciar'} />;
+
   return (
-    <div className="acn-chat-raiz">
+    <div className="acn-vn acn-chat-raiz">
 
       {/* ── Aviso de mensagem nova ── */}
       {toast && (
-        <div className="acn-chat-aviso" onClick={() => abrirViaToast(toast)}>
+        <div className="acn-chat-aviso" role="status">
           <div className="acn-chat-aviso-topo">
-            <span className="acn-chat-aviso-sala">
-              🔔 {nomeSala(toast.sala)}
-            </span>
-            <div className="acn-chat-aviso-acoes">
-              <Botao variante="discreto" pequeno className="acn-chat-b acn-chat-mini acn-chat-aviso-sino" data-mudo={mutado ? '1' : undefined}
-                onClick={e => { e.stopPropagation(); toggleMudo(); }}
-                title={mutado ? 'Ativar som' : 'Silenciar'}>
-                {mutado ? '🔕' : '🔔'}
-              </Botao>
-              <Botao variante="discreto" pequeno className="acn-chat-b acn-chat-mini acn-chat-aviso-x"
-                onClick={e => { e.stopPropagation(); setToast(null); }}>✕</Botao>
-            </div>
+            <span className="acn-chat-aviso-sala"><Icone path={mdiMessageTextOutline} size={16} /> {nomeSala(toast.sala)}</span>
+            {botaoDoSom}
+            <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar o aviso" title="Fechar o aviso" onClick={() => setToast(null)} />
           </div>
-          <div className="acn-chat-aviso-nome">{toast.remetente_nome}</div>
-          <div className="acn-chat-aviso-texto">
-            {toast.texto}
+          <div {...comoBotao(() => abrirViaToast(toast))} className="acn-chat-aviso-abrir" title="Abrir a conversa">
+            <b>{toast.remetente_nome}</b>
+            <div className="acn-chat-aviso-texto">{toast.texto}</div>
+            <small>Clique para abrir a conversa</small>
           </div>
-          <div className="acn-chat-aviso-dica">Clique para abrir a conversa</div>
         </div>
       )}
 
       {/* ── Painel principal ── */}
       {aberto && (
-        <div className="acn-chat-painel">
+        <div className="acn-chat-painel" role="dialog" aria-label="Chat">
 
-          {/* Header */}
           <div className="acn-chat-cab">
             {view === 'sala' ? (
               <>
-                <Botao variante="discreto" className="acn-chat-b acn-chat-cab-bt acn-chat-cab-voltar" onClick={voltarLista}>←</Botao>
-                {salaAtiva?.tipo === 'grupo' ? <GroupIcon size={24} /> : <Avatar nome={nomeDireto(salaAtiva!)} size={24} tom="azul" />}
-                <div className="acn-chat-cab-info" data-grupo={salaAtiva?.tipo === 'grupo' ? '1' : undefined}
-                  onClick={() => salaAtiva?.tipo === 'grupo' && setModalInfoGrupo(true)}>
-                  <div className="acn-chat-cab-nome">
-                    {nomeSala(salaAtiva!)}
-                  </div>
-                  {salaAtiva?.tipo === 'grupo' && (
-                    <div className="acn-chat-cab-sub">{(salaAtiva.membros || []).length} participantes · toque para ver</div>
-                  )}
-                </div>
+                <Botao variante="discreto" pequeno icone={mdiArrowLeft} className="acn-chat-cab-voltar" onClick={voltarLista} title="Voltar às conversas" aria-label="Voltar às conversas" />
+                {salaAtiva?.tipo === 'grupo' ? <GroupIcon size={32} /> : <Avatar nome={nomeDireto(salaAtiva!)} size={32} tom="azul" />}
+                {salaAtiva?.tipo === 'grupo' ? (
+                  <button type="button" className="acn-chat-cab-info" onClick={() => setModalInfoGrupo(true)} title="Ver o grupo">
+                    <b>{nomeSala(salaAtiva)}</b>
+                    <small>{(salaAtiva.membros || []).length} participantes · toque para ver</small>
+                  </button>
+                ) : <div className="acn-chat-cab-info"><b>{nomeSala(salaAtiva!)}</b></div>}
               </>
             ) : (
               <>
-                <span className="acn-chat-cab-titulo">💬 Chat ACN</span>
-                <Botao variante="secundario" className="acn-chat-cab-novo" onClick={() => setModalNovoGrupo(true)} title="Novo grupo">
-                  👥+
-                </Botao>
+                <h2 className="acn-chat-cab-titulo"><Icone path={mdiMessageTextOutline} size={20} /> Chat ACN</h2>
+                <Botao pequeno icone={mdiAccountMultiplePlusOutline} className="acn-chat-cab-novo" onClick={() => setModalNovoGrupo(true)} title="Novo grupo">Novo grupo</Botao>
               </>
             )}
-            <Botao variante="discreto" className="acn-chat-b acn-chat-cab-bt acn-chat-cab-sino" data-mudo={mutado ? '1' : undefined}
-              onClick={toggleMudo} title={mutado ? 'Ativar som' : 'Silenciar'}>
-              {mutado ? '🔕' : '🔔'}
-            </Botao>
-            <Botao variante="discreto" className="acn-chat-b acn-chat-cab-bt acn-chat-cab-x" onClick={() => setAberto(false)}>✕</Botao>
+            {botaoDoSom}
+            <Botao variante="discreto" pequeno icone={mdiClose} className="acn-chat-cab-x" onClick={() => setAberto(false)} title="Fechar o chat" aria-label="Fechar o chat" />
           </div>
 
           {/* ── LISTA ── */}
           {view === 'lista' && (
             <div className="acn-chat-lista">
+              <div className="acn-chat-busca"><BuscaVn valor={busca} onChange={setBusca} dica="Buscar conversa ou usuário..." /></div>
 
-              {/* Campo de busca */}
-              <div className="acn-chat-busca">
-                <div className="acn-chat-busca-in">
-                  <span className="acn-chat-busca-lupa">🔍</span>
-                  <input
-                    className="acn-chat-busca-campo"
-                    value={busca}
-                    onChange={e => setBusca(e.target.value)}
-                    placeholder="Buscar conversa ou usuário..."
-                  />
-                  {busca && (
-                    <Botao variante="discreto" pequeno className="acn-chat-b acn-chat-busca-limpa" onClick={() => setBusca('')}>
-                      ✕
-                    </Botao>
-                  )}
-                </div>
-              </div>
-
-              {/* Conteúdo scrollável */}
               <div className="acn-chat-rolagem">
                 {/* 7.x (13/10/2026): leitura que falhou aparece como erro, não como "lista vazia" */}
                 {(erroSalas || erroUsuarios) && (
@@ -851,59 +842,37 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
                 {/* Conversas + grupos, ordenados por atividade recente */}
                 {salasOrdenadas.length > 0 && (
                   <>
-                    <div className="acn-chat-secao">
-                      Conversas
-                    </div>
+                    <div className="acn-chat-secao">Conversas</div>
                     {salasOrdenadas.map(s => {
                       const unread    = naoLidasPorSala[s.id] || 0;
                       const ultima    = ultimasMsg[s.id];
                       const ehGrupo   = s.tipo === 'grupo';
-                      const nova      = unread > 0 ? '1' : undefined;
+                      const apagar    = ehGrupo ? 'Sair do grupo' : 'Apagar conversa';
                       return (
                         <div key={s.id} className="acn-chat-sala">
-                          <div
-                            className="acn-chat-linha dm-item-row"
-                            data-estado={confirmDelete === s.id ? 'confirma' : unread > 0 ? 'nova' : undefined}
-                          >
-                            <div className="acn-chat-linha-abrir" onClick={() => abrirSala(s)}>
-                              {ehGrupo ? <GroupIcon size={32} /> : <Avatar nome={nomeDireto(s)} size={32} tom="azul" />}
-                              <div className="acn-chat-linha-corpo">
-                                <div className="acn-chat-linha-topo">
-                                  <span className="acn-chat-linha-nome" data-nova={nova}>
-                                    {nomeSala(s)}
-                                  </span>
-                                  {ultima && (
-                                    <span className="acn-chat-linha-hora" data-nova={nova}>
-                                      {fmtHoraLista(ultima.criado_em)}
-                                    </span>
-                                  )}
-                                </div>
-                                <div className="acn-chat-linha-previa" data-nova={nova}>
-                                  {ultima ? previewMsg(ultima) : (ehGrupo ? 'Grupo criado' : 'Nenhuma mensagem ainda')}
-                                </div>
-                              </div>
-                              {unread > 0 && (
-                                <span className="acn-chat-linha-n">{unread}</span>
-                              )}
-                            </div>
-                            <Botao variante="discreto" pequeno
-                              className="acn-chat-b dm-del-btn acn-chat-lixeira"
-                              data-confirma={confirmDelete === s.id ? '1' : undefined}
-                              onClick={e => { e.stopPropagation(); setConfirmDelete(confirmDelete === s.id ? null : s.id); }}
-                              title={ehGrupo ? 'Sair do grupo' : 'Apagar conversa'}>
-                              🗑️
-                            </Botao>
+                          <div className="acn-chat-linha dm-item-row" data-estado={confirmDelete === s.id ? 'confirma' : unread > 0 ? 'nova' : undefined}>
+                            <button type="button" className="acn-chat-linha-abrir" onClick={() => abrirSala(s)}>
+                              {ehGrupo ? <GroupIcon size={36} /> : <Avatar nome={nomeDireto(s)} size={36} tom="azul" />}
+                              <span className="acn-chat-linha-corpo">
+                                <span className="acn-chat-linha-topo">
+                                  <b>{nomeSala(s)}</b>
+                                  {ultima && <small>{fmtHoraLista(ultima.criado_em)}</small>}
+                                </span>
+                                <span className="acn-chat-linha-previa">
+                                  <span>{ultima ? previewMsg(ultima) : (ehGrupo ? 'Grupo criado' : 'Nenhuma mensagem ainda')}</span>
+                                  {unread > 0 && <em title={`${unread} não lida(s)`}>{unread}</em>}
+                                </span>
+                              </span>
+                            </button>
+                            <Botao variante="discreto" pequeno icone={mdiTrashCanOutline} className="acn-chat-lixeira"
+                              onClick={() => setConfirmDelete(confirmDelete === s.id ? null : s.id)} title={apagar} aria-label={apagar} />
                           </div>
 
                           {confirmDelete === s.id && (
                             <div className="acn-chat-confirma">
-                              <span className="acn-chat-confirma-txt">
-                                {ehGrupo ? 'Sair deste grupo?' : 'Apagar esta conversa e todas as mensagens?'}
-                              </span>
-                              <Botao variante="perigo" pequeno className="acn-chat-confirma-bt"
-                                onClick={() => { if (ehGrupo) sairDoGrupo(s, true); else deletarSala(s.id); }}>Sim</Botao>
-                              <Botao variante="secundario" pequeno className="acn-chat-confirma-bt nao"
-                                onClick={() => setConfirmDelete(null)}>Não</Botao>
+                              <span>{ehGrupo ? 'Sair deste grupo?' : 'Apagar esta conversa e todas as mensagens?'}</span>
+                              <Botao variante="perigo" pequeno onClick={() => { if (ehGrupo) sairDoGrupo(s, true); else deletarSala(s.id); }}>Sim</Botao>
+                              <Botao pequeno onClick={() => setConfirmDelete(null)}>Não</Botao>
                             </div>
                           )}
                         </div>
@@ -915,22 +884,15 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
                 {/* Nova conversa — usuários sem DM */}
                 {(usuariosParaNovaDM.length > 0 || (busca && salasOrdenadas.length === 0)) && (
                   <>
-                    <div className="acn-chat-secao" data-sep={salasOrdenadas.length > 0 ? '1' : undefined}>
-                      ✉ Nova conversa
-                    </div>
+                    <div className="acn-chat-secao">Nova conversa</div>
                     {usuariosParaNovaDM.length === 0 && busca ? (
-                      <div className="acn-chat-vazio curto">
-                        Nenhum usuário encontrado
-                      </div>
+                      <div className="acn-chat-vazio">Nenhum usuário encontrado</div>
                     ) : (
                       usuariosParaNovaDM.map(u => (
-                        <div key={u.id || u.email} onClick={() => abrirDireto(u)} className="acn-chat-pessoa">
-                          <Avatar nome={u.nome} size={30} />
-                          <div>
-                            <div className="acn-chat-pessoa-nome">{u.nome}</div>
-                            <div className="acn-chat-pessoa-perfil">{u.perfil}</div>
-                          </div>
-                        </div>
+                        <button type="button" key={u.id || u.email} onClick={() => abrirDireto(u)} className="acn-chat-pessoa">
+                          <Avatar nome={u.nome} size={32} />
+                          <span><b>{u.nome}</b><small>{u.perfil}</small></span>
+                        </button>
                       ))
                     )}
                   </>
@@ -938,14 +900,10 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
 
                 {/* Estado vazio total */}
                 {salas.length === 0 && usuariosVisiveis.length === 0 && !busca && !erroSalas && !erroUsuarios && (
-                  <div className="acn-chat-vazio">
-                    Nenhum usuário disponível
-                  </div>
+                  <div className="acn-chat-vazio">Nenhum usuário disponível</div>
                 )}
                 {salas.length === 0 && usuariosParaNovaDM.length === 0 && !busca && usuariosVisiveis.length > 0 && !erroSalas && (
-                  <div className="acn-chat-vazio">
-                    Todas as conversas iniciadas!
-                  </div>
+                  <div className="acn-chat-vazio">Todas as conversas iniciadas!</div>
                 )}
               </div>
             </div>
@@ -961,17 +919,11 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
                   </Faixa>
                 )}
                 {mensagens.length === 0 && !erroMensagens && (
-                  <div className="acn-chat-vazio sala">
-                    👋 Nenhuma mensagem ainda. Diga olá!
-                  </div>
+                  <div className="acn-chat-vazio">Nenhuma mensagem ainda. Diga olá!</div>
                 )}
                 {agrupar().map(grupo => (
                   <div key={grupo.data}>
-                    <div className="acn-chat-dia">
-                      <span className="acn-chat-dia-linha" />
-                      {grupo.data}
-                      <span className="acn-chat-dia-linha" />
-                    </div>
+                    <div className="acn-chat-dia"><span>{grupo.data}</span></div>
                     {grupo.msgs.map((m, i) => {
                       const proprio   = String(m.remetente_id) === uid;
                       const mesmaPess = i > 0 && grupo.msgs[i - 1].remetente_id === m.remetente_id;
@@ -983,80 +935,58 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
                             : <Avatar nome={m.remetente_nome} size={28} />
                           )}
                           <div className="acn-chat-m-col">
-                            {!proprio && !mesmaPess && (
-                              <div className="acn-chat-m-nome">
-                                {m.remetente_nome}
-                              </div>
-                            )}
+                            {!proprio && !mesmaPess && <b className="acn-chat-m-nome">{m.remetente_nome}</b>}
 
                             {/* Mensagem apagada pelo autor (para todos) */}
                             {m.apagada_em && (
-                              <div className="acn-chat-apagada">
-                                🚫 {proprio ? 'Você apagou esta mensagem' : 'Esta mensagem foi apagada'}
-                              </div>
+                              <div className="acn-chat-apagada"><Icone path={mdiCancel} size={16} /> {proprio ? 'Você apagou esta mensagem' : 'Esta mensagem foi apagada'}</div>
                             )}
 
-                            {/* Referência a processo/demanda — cartão clicável */}
+                            {/* Referência a processo/demanda — cartão que abre o registro */}
                             {!m.apagada_em && m.ref_contexto_id && (
-                              <div className="acn-chat-ref" data-proprio={meu} onClick={() => abrirReferencia(m)}>
-                                <span className="acn-chat-ref-icone">{REF_TIPOS.find(r => r.contexto === m.ref_contexto)?.icone || '🔗'}</span>
-                                <div className="acn-chat-ref-corpo">
-                                  <div className="acn-chat-ref-tipo">
-                                    {m.ref_contexto === 'licitacao' ? 'Licitação' : 'CRM'}
-                                  </div>
-                                  <div className="acn-chat-ref-desc">
-                                    {m.ref_desc}
-                                  </div>
-                                </div>
-                                <span className="acn-chat-ref-abrir">Abrir →</span>
-                              </div>
+                              <button type="button" className="acn-chat-ref" onClick={() => abrirReferencia(m)}>
+                                <Icone path={REF_TIPOS.find(r => r.contexto === m.ref_contexto)?.icone || mdiLinkVariant} size={22} />
+                                <span>
+                                  <small>{m.ref_contexto === 'licitacao' ? 'Licitação' : 'CRM'}</small>
+                                  <b>{m.ref_desc}</b>
+                                  <span className="acn-chat-ref-abrir">Abrir <Icone path={mdiArrowRight} size={15} /></span>
+                                </span>
+                              </button>
                             )}
 
                             {/* Anexo apagado (só o anexo; o texto continua) */}
                             {!m.apagada_em && m.anexo_url && m.anexo_apagado_em && (
-                              <div className="acn-chat-apagada anexo">
-                                🚫 Anexo apagado
-                              </div>
+                              <div className="acn-chat-apagada"><Icone path={mdiCancel} size={16} /> Anexo apagado</div>
                             )}
 
                             {/* Anexo */}
                             {!m.apagada_em && m.anexo_url && !m.anexo_apagado_em && (
-                              ehImagem(m.anexo_tipo) ? (
-                                <ImagemDoChat valor={m.anexo_url} nome={m.anexo_nome} />
+                              ehImagem(m.anexo_tipo || '') ? (
+                                <ImagemDoChat valor={m.anexo_url} nome={m.anexo_nome || undefined} />
                               ) : (
                                 <span className="acn-arq">
-                                <a className="acn-chat-arq" data-proprio={meu} href="#" onClick={(e) => { e.preventDefault(); abrirArquivo(m.anexo_url); }}>
-                                  <span className="acn-chat-arq-icone">📄</span>
-                                  <span className="acn-chat-arq-nome">
-                                    {m.anexo_nome}
-                                  </span>
-                                </a>
-                                <BotaoBaixarArquivo valor={m.anexo_url} nome={m.anexo_nome} />
+                                  <a className="acn-chat-arq" href="#" onClick={(e) => { e.preventDefault(); abrirArquivo(m.anexo_url); }}>
+                                    <Icone path={mdiFileDocumentOutline} size={20} />
+                                    <span>{m.anexo_nome}</span>
+                                  </a>
+                                  <BotaoBaixarArquivo valor={m.anexo_url} nome={m.anexo_nome || undefined} />
                                 </span>
                               )
                             )}
 
                             {/* Texto (se houver) */}
                             {!m.apagada_em && m.texto && (
-                              <div className="acn-chat-balao" data-proprio={meu} data-temp={m._temp ? '1' : undefined}>
+                              <div className="acn-chat-balao" data-temp={m._temp ? '1' : undefined}>
                                 <Linkify text={m.texto} />
                               </div>
                             )}
-                            <div className="acn-chat-hora" data-proprio={meu}>
-                              {m._temp ? '⏳ enviando…' : fmtHora(m.criado_em)}
+                            <div className="acn-chat-hora">
+                              {m._temp ? 'enviando…' : fmtHora(m.criado_em)}
                               {podeApagar(m) && (
                                 <>
-                                  {' · '}
-                                  <span role="button" tabIndex={0} aria-label="Apagar mensagem" title="Apagar para todos (até 2 dias depois de enviada)"
-                                    className="acn-chat-apagar"
-                                    onClick={() => apagarMensagem(m)} onKeyDown={e => { if (e.key === 'Enter') apagarMensagem(m); }}>Apagar</span>
+                                  <button type="button" className="acn-chat-apagar" aria-label="Apagar mensagem" title="Apagar para todos (até 2 dias depois de enviada)" onClick={() => apagarMensagem(m)}>Apagar</button>
                                   {m.anexo_url && !m.anexo_apagado_em && m.texto && (
-                                    <>
-                                      {' · '}
-                                      <span role="button" tabIndex={0} aria-label="Apagar só o anexo" title="Apagar só o anexo para todos"
-                                        className="acn-chat-apagar"
-                                        onClick={() => apagarMensagem(m, true)} onKeyDown={e => { if (e.key === 'Enter') apagarMensagem(m, true); }}>Apagar só o anexo</span>
-                                    </>
+                                    <button type="button" className="acn-chat-apagar" aria-label="Apagar só o anexo" title="Apagar só o anexo para todos" onClick={() => apagarMensagem(m, true)}>Apagar só o anexo</button>
                                   )}
                                 </>
                               )}
@@ -1070,178 +1000,127 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
                 <div ref={endRef} />
               </div>
 
-              {/* Input */}
+              {/* Escrever */}
               <div className="acn-chat-entrada">
-                <input ref={anexoInputRef} type="file" className="acn-chat-arquivo"
+                <input ref={anexoInputRef} type="file" className="acn-chat-arquivo" aria-label="Anexar arquivo"
                   onChange={e => { const f = e.target.files?.[0]; if (f) enviarAnexo(f); }} />
-                <Botao variante="discreto" className="acn-chat-b acn-chat-ic" onClick={() => anexoInputRef.current?.click()} disabled={enviandoAnexo} title="Anexar arquivo">
-                  📎
-                </Botao>
-                <Botao variante="discreto" className="acn-chat-b acn-chat-ic compart" onClick={() => setModalCompartilhar(true)} title="Compartilhar processo/licitação">
-                  🔗
-                </Botao>
-                <input ref={inputRef}
-                  className="acn-chat-msg-in"
+                <Botao variante="discreto" pequeno icone={mdiPaperclip} onClick={() => anexoInputRef.current?.click()} disabled={enviandoAnexo} title="Anexar arquivo" aria-label="Anexar arquivo" />
+                <Botao variante="discreto" pequeno icone={mdiLinkVariant} onClick={() => setModalCompartilhar(true)} title="Compartilhar processo/licitação" aria-label="Compartilhar processo ou licitação" />
+                <input ref={inputRef} className="acn-input acn-chat-msg-in" aria-label="Mensagem"
                   placeholder={enviandoAnexo ? 'Enviando anexo…' : 'Mensagem… (Enter para enviar)'}
                   value={texto}
                   disabled={enviandoAnexo}
                   onChange={e => setTexto(e.target.value)}
                   onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); enviar(); } }}
                 />
-                <Botao variante={texto.trim() ? 'primario' : 'secundario'} className="acn-chat-enviar" data-pronto={texto.trim() ? '1' : undefined}
-                  onClick={enviar} disabled={!texto.trim() || enviando}>
-                  ➤
-                </Botao>
+                <Botao variante="primario" icone={mdiSend} className="acn-chat-enviar" onClick={enviar} disabled={!texto.trim() || enviando} title="Enviar" aria-label="Enviar" />
               </div>
             </div>
           )}
         </div>
       )}
 
-      {/* ── MODAL: Novo Grupo ── */}
+      {/* ── JANELA: Novo grupo ── */}
       {modalNovoGrupo && (
-        <div className="modal-overlay acn-chat-ov"
-          onClick={e => { if (e.target === e.currentTarget) setModalNovoGrupo(false); }}>
-          <div className="acn-chat-caixa">
-            <div className="acn-chat-caixa-tit">👥 Novo Grupo</div>
-            <div className="acn-chat-caixa-campo">
-              <label className="acn-chat-rotulo">Nome do grupo</label>
-              <input className="acn-chat-in" value={novoGrupoNome} onChange={e => setNovoGrupoNome(e.target.value)} placeholder="Ex: Equipe Produção" autoFocus />
-            </div>
-            <div className="acn-chat-subtit">
-              Participantes ({novoGrupoMembros.size} selecionado{novoGrupoMembros.size !== 1 ? 's' : ''})
-            </div>
+        <JanelaVn classeFundo="acn-chat-ov" tamanho="pequena" titulo="Novo grupo" onFechar={fecharNovoGrupo}
+          rodape={(
+            <>
+              <Botao variante="primario" onClick={criarGrupo} disabled={!novoGrupoNome.trim() || novoGrupoMembros.size === 0 || criandoGrupo}>Criar Grupo</Botao>
+              <Botao onClick={fecharNovoGrupo}>Cancelar</Botao>
+            </>
+          )}>
+          <label className="acn-label" htmlFor="acn-chat-grupo-nome">Nome do grupo</label>
+          <input id="acn-chat-grupo-nome" className="acn-input acn-chat-in" value={novoGrupoNome} onChange={e => setNovoGrupoNome(e.target.value)} placeholder="Ex: Equipe Produção" autoFocus />
+          <ParteVn titulo={`Participantes (${novoGrupoMembros.size} selecionado${novoGrupoMembros.size !== 1 ? 's' : ''})`}>
             <div className="acn-chat-membros">
               {usuariosVisiveis.map(u => {
                 const id = String(u.id || u.email);
                 const sel = novoGrupoMembros.has(id);
                 return (
-                  <div key={id} onClick={() => toggleNovoGrupoMembro(id)} className="acn-chat-membro" data-sel={sel ? '1' : undefined}>
-                    <input type="checkbox" checked={sel} onChange={() => {}} className="acn-chat-membro-cx" />
-                    <Avatar nome={u.nome} size={26} />
-                    <span className="acn-chat-membro-nome" data-sel={sel ? '1' : undefined}>{u.nome}</span>
-                  </div>
+                  <label key={id} className="acn-chat-membro" data-sel={sel ? '1' : undefined}>
+                    <input type="checkbox" checked={sel} onChange={() => toggleNovoGrupoMembro(id)} />
+                    <Avatar nome={u.nome} size={28} />
+                    <span>{u.nome}</span>
+                  </label>
                 );
               })}
             </div>
-            <div className="acn-chat-caixa-rodape">
-              <Botao variante={(!novoGrupoNome.trim() || novoGrupoMembros.size === 0) ? 'secundario' : 'primario'} className="acn-chat-caixa-bt acn-chat-criar" data-vazio={(!novoGrupoNome.trim() || novoGrupoMembros.size === 0) ? '1' : undefined}
-                onClick={criarGrupo} disabled={!novoGrupoNome.trim() || novoGrupoMembros.size === 0 || criandoGrupo}>
-                Criar Grupo
-              </Botao>
-              <Botao variante="secundario" className="acn-chat-caixa-bt acn-chat-cancelar"
-                onClick={() => { setModalNovoGrupo(false); setNovoGrupoNome(''); setNovoGrupoMembros(new Set()); }}>
-                Cancelar
-              </Botao>
-            </div>
-          </div>
-        </div>
+          </ParteVn>
+        </JanelaVn>
       )}
 
-      {/* ── MODAL: Info do Grupo ── */}
+      {/* ── JANELA: o grupo ── */}
       {modalInfoGrupo && salaAtiva?.tipo === 'grupo' && (
-        <div className="acn-chat-ov"
-          onClick={e => { if (e.target === e.currentTarget) setModalInfoGrupo(false); }}>
-          <div className="acn-chat-caixa" data-acn-imediato>
-            <div className="acn-chat-info-cab">
-              <GroupIcon size={36} />
-              <div className="acn-chat-info-quem">
-                <div className="acn-chat-info-nome">{nomeSala(salaAtiva)}</div>
-                <div className="acn-chat-info-por">Criado por {salaAtiva.criado_por_nome || '—'}</div>
+        <JanelaVn classeFundo="acn-chat-ov" tamanho="pequena" titulo={nomeSala(salaAtiva)} sub={`Criado por ${salaAtiva.criado_por_nome || '—'}`} onFechar={() => setModalInfoGrupo(false)}
+          rodape={(
+            <>
+              <Botao variante="perigo-sec" icone={mdiLogout} onClick={() => sairDoGrupo()}>Sair do grupo</Botao>
+              <Botao onClick={() => setModalInfoGrupo(false)}>Fechar</Botao>
+            </>
+          )}>
+          {/* adicionar e remover gravam na hora: não há o que salvar ao fechar */}
+          <div data-acn-imediato="">
+            <ParteVn titulo={`${(salaAtiva.membros || []).length} participantes`}>
+              <div className="acn-chat-membros">
+                {(salaAtiva.membros || []).map((m: Membro) => (
+                  <div key={m.id} className="acn-chat-membro">
+                    <Avatar nome={m.nome} size={28} />
+                    <span>{m.nome}{String(m.id) === String(salaAtiva.criado_por) && <b> · admin</b>}</span>
+                    {souAdmin(salaAtiva) && String(m.id) !== uid && (
+                      <Botao variante="discreto" pequeno icone={mdiTrashCanOutline} onClick={() => removerMembroGrupo(m.id)} title="Remover do grupo" aria-label={'Remover ' + m.nome + ' do grupo'} />
+                    )}
+                  </div>
+                ))}
               </div>
-            </div>
-            <div className="acn-chat-subtit info">
-              {(salaAtiva.membros || []).length} participantes
-            </div>
-            <div className="acn-chat-info-lista">
-              {(salaAtiva.membros || []).map((m: Livre) => (
-                <div key={m.id} className="acn-chat-info-membro">
-                  <Avatar nome={m.nome} size={28} />
-                  <span className="acn-chat-info-membro-nome">
-                    {m.nome}{String(m.id) === String(salaAtiva.criado_por) && <span className="acn-chat-info-admin"> · admin</span>}
-                  </span>
-                  {souAdmin(salaAtiva) && String(m.id) !== uid && (
-                    <Botao variante="discreto" pequeno className="acn-chat-b acn-chat-info-remover" onClick={() => removerMembroGrupo(m.id)} title="Remover do grupo">🗑️</Botao>
-                  )}
-                </div>
-              ))}
-            </div>
+            </ParteVn>
             {souAdmin(salaAtiva) && (
-              <div className="acn-chat-info-add">
-                <input className="acn-chat-in menor" value={addMembroBusca} onChange={e => setAddMembroBusca(e.target.value)} placeholder="+ Adicionar participante..." />
+              <div className="acn-chat-info-add" data-acn-nao-suja="">
+                <BuscaVn valor={addMembroBusca} onChange={setAddMembroBusca} dica="Adicionar participante..." />
                 {addMembroBusca.trim().length > 0 && usuariosVisiveis
-                  .filter(u => !(salaAtiva.membros || []).some((m: Livre) => String(m.id) === String(u.id || u.email)))
+                  .filter(u => !(salaAtiva.membros || []).some((m: Membro) => String(m.id) === String(u.id || u.email)))
                   .filter(u => combinaBusca(u.nome, addMembroBusca))
                   .slice(0, 5)
                   .map(u => (
-                    <div key={u.id || u.email} onClick={() => { adicionarMembroGrupo(u); setAddMembroBusca(''); }}
-                      className="acn-chat-info-opcao">
-                      <Avatar nome={u.nome} size={22} />
-                      <span className="acn-chat-info-opcao-nome">{u.nome}</span>
-                    </div>
+                    <button type="button" key={u.id || u.email} onClick={() => { adicionarMembroGrupo(u); setAddMembroBusca(''); }} className="acn-chat-pessoa">
+                      <Avatar nome={u.nome} size={28} />
+                      <span><b>{u.nome}</b></span>
+                    </button>
                   ))}
               </div>
             )}
-            <div className="acn-chat-caixa-rodape">
-              <Botao variante="perigo-sec" className="acn-chat-caixa-bt acn-chat-sair" onClick={() => sairDoGrupo()}>
-                🚪 Sair do grupo
-              </Botao>
-              <Botao variante="secundario" className="acn-chat-caixa-bt acn-chat-cancelar" onClick={() => setModalInfoGrupo(false)}>
-                Fechar
-              </Botao>
-            </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
-      {/* ── MODAL: Compartilhar processo ── */}
+      {/* ── JANELA: Compartilhar processo ── */}
       {modalCompartilhar && (
-        <div className="acn-chat-ov"
-          onClick={e => { if (e.target === e.currentTarget) { setModalCompartilhar(false); setCompartilharBusca(''); setCompartilharResultados([]); } }}>
-          <div className="acn-chat-caixa compart">
-            <div className="acn-chat-caixa-tit">🔗 Compartilhar Processo</div>
-            <div className="acn-chat-caixa-campo">
-              <input className="acn-chat-in" value={compartilharBusca} onChange={e => buscarParaCompartilhar(e.target.value)}
-                placeholder="Buscar licitação ou oportunidade CRM..." autoFocus />
-              <div className="acn-chat-dica">Busca em Licitações e Comercial/CRM</div>
-            </div>
-            <div className="acn-chat-res">
-              {compartilharBuscando && <div className="acn-chat-vazio res">Buscando...</div>}
-              {!compartilharBuscando && compartilharErro && (
-                <Faixa tom="erro">{compartilharResultados.length ? 'A busca falhou em uma das listas' : 'Não foi possível buscar'} ({compartilharErro}).</Faixa>
-              )}
-              {!compartilharBuscando && !compartilharErro && compartilharBusca.trim().length >= 2 && compartilharResultados.length === 0 && (
-                <div className="acn-chat-vazio res">Nada encontrado</div>
-              )}
-              {compartilharResultados.map((r, i) => (
-                <div key={i} onClick={() => compartilharRegistro(r)} className="acn-chat-res-item">
-                  <span className="acn-chat-res-icone">{r._tipo.icone}</span>
-                  <div className="acn-chat-res-corpo">
-                    <div className="acn-chat-res-tipo">{r._tipo.contexto === 'licitacao' ? 'Licitação' : 'CRM'}</div>
-                    <div className="acn-chat-res-nome">{r._tipo.label(r)}</div>
-                  </div>
-                </div>
-              ))}
-            </div>
-            <div className="acn-chat-caixa-rodape">
-              <Botao variante="secundario" className="acn-chat-caixa-bt acn-chat-cancelar largo"
-                onClick={() => { setModalCompartilhar(false); setCompartilharBusca(''); setCompartilharResultados([]); }}>
-                Cancelar
-              </Botao>
-            </div>
+        <JanelaVn classeFundo="acn-chat-ov" tamanho="pequena" titulo="Compartilhar processo" sub="Busca em Licitações e Comercial/CRM" onFechar={fecharCompartilhar}
+          rodape={<Botao onClick={fecharCompartilhar}>Cancelar</Botao>}>
+          <BuscaVn valor={compartilharBusca} onChange={buscarParaCompartilhar} dica="Buscar licitação ou oportunidade CRM..." autoFocus />
+          <div className="acn-chat-res">
+            {compartilharBuscando && <div className="acn-chat-vazio">Buscando...</div>}
+            {!compartilharBuscando && compartilharErro && (
+              <Faixa tom="erro">{compartilharResultados.length ? 'A busca falhou em uma das listas' : 'Não foi possível buscar'} ({compartilharErro}).</Faixa>
+            )}
+            {!compartilharBuscando && !compartilharErro && compartilharBusca.trim().length >= 2 && compartilharResultados.length === 0 && (
+              <div className="acn-chat-vazio">Nada encontrado</div>
+            )}
+            {compartilharResultados.map((r, i) => (
+              <button type="button" key={i} onClick={() => compartilharRegistro(r)} className="acn-chat-pessoa">
+                <Icone path={r._tipo.icone} size={22} />
+                <span><small>{r._tipo.contexto === 'licitacao' ? 'Licitação' : 'CRM'}</small><b>{r._tipo.label(r)}</b></span>
+              </button>
+            ))}
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ── Botão flutuante ── */}
       <Botao variante="primario" className="acn-chat-fab" data-aberto={aberto ? '1' : undefined} data-novas={temNaoLidas && !aberto ? '1' : undefined}
+        title={aberto ? 'Fechar o chat' : 'Abrir o chat'} aria-label={(aberto ? 'Fechar o chat' : 'Abrir o chat') + (naoLidas > 0 ? ` (${naoLidas} não lidas)` : '')} aria-expanded={aberto}
         onClick={() => setAberto(a => !a)}>
-        {aberto ? '✕' : '💬'}
-        {naoLidas > 0 && (
-          <span className="acn-chat-fab-n">
-            {naoLidas > 99 ? '99+' : naoLidas}
-          </span>
-        )}
+        <Icone path={aberto ? mdiClose : mdiMessageTextOutline} size={24} />
+        {naoLidas > 0 && <span className="acn-chat-fab-n">{naoLidas > 99 ? '99+' : naoLidas}</span>}
       </Botao>
     </div>
   );

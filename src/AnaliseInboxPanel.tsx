@@ -1,9 +1,11 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { bancoMencoes as supabase } from './banco';
 import { confirmar } from './Feedback';
-import { Botao, Chips, Tag, Selo } from './Interface';
+import { Botao, Chips, Faixa } from './Interface';
+import { SeloVn } from './VisualNovo';
+import { GavetaVn } from './VisualNovoPaineis';
 import Icone from './Icone';
-import { mdiBellOutline, mdiRefresh, mdiClose, mdiCheck, mdiCheckCircleOutline, mdiTimerSand, mdiCancel, mdiBriefcaseOutline, mdiGavel, mdiNoteTextOutline, mdiChevronUp, mdiChevronDown } from '@mdi/js';
+import { mdiClipboardTextSearchOutline, mdiRefresh, mdiCheckCircleOutline, mdiTimerSand, mdiCancel, mdiBriefcaseOutline, mdiGavel, mdiNoteTextOutline, mdiChevronUp, mdiChevronDown } from '@mdi/js';
 import { SETOR_LABEL, concluirAnaliseSetor, reabrirAnaliseSetor, podeCancelarAnalise, cancelarSolicitacaoAnalise, MarcaEditada, ParecerEditavel, autoriaDoParecer } from './AnaliseWidget';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
@@ -14,7 +16,7 @@ import type { Livre } from './LivreTipos';
 // Permite que o analista finalize setores individualmente
 // ─────────────────────────────────────────────────────────────────────────────
 
-// 12e47 (09/10/2026): a cor de cada setor vem do design.css ([data-setor] define --acn-setor, criado na 12e46); a gaveta usa as classes acn-gav-* (comuns às Menções) e acn-ain-*
+// A cor de cada setor vem do design.css ([data-setor] define --acn-setor); a gaveta é a GavetaVn, a mesma das Menções e dos Avisos.
 
 const fmtDT = (v: string) => {
   if (!v) return '—';
@@ -73,6 +75,7 @@ interface Props {
 export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange, onNavigate }: Props) {
   const [analises, setAnalises]     = useState<Livre[]>([]);
   const [loading, setLoading]       = useState(true);
+  const [erro, setErro]             = useState('');   // leitura recusada nunca vale como "nenhuma análise pendente"
   const [salvando, setSalvando]     = useState<Record<string, boolean>>({});
   const [notas, setNotas]           = useState<Record<string, string>>({});   // setorId → nota
   const [expandido, setExpandido]   = useState<Record<string, boolean>>({});  // solicitacaoId → bool
@@ -109,7 +112,8 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
     if (filtro === 'pendente') q.eq('status', 'em_andamento');
     if (filtro === 'concluidas') q.eq('status', 'finalizada');
 
-    const { data } = await q;
+    const { data, error } = await q;
+    setErro(error ? error.message || 'falha ao ler' : '');
     const lista = data || [];
     setAnalises(lista);
     setLoading(false);
@@ -149,56 +153,30 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
 
 
   return (
-    <div className="acn-gav acn-gav-analise"
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-
-      {/* Backdrop semitransparente */}
-      <div className="acn-gav-fundo" onClick={onClose} />
-
-      {/* Painel lateral direito */}
-      <div className="acn-gav-painel" role="dialog" aria-label="Análises">
-
-        {/* Cabeçalho */}
-        <div className="acn-gav-cab">
-          <div className="acn-gav-cab-linha">
-            <div>
-              <div className="acn-gav-tit"><Icone path={mdiBellOutline} size={18} />Análises</div>
-              <div className="acn-gav-sub">
-                {pendentesGlobal > 0
-                  ? `${pendentesGlobal} solicitação(ões) aguardando análise`
-                  : 'Nenhuma pendência no momento'}
-              </div>
-            </div>
-            <Botao variante="discreto" pequeno icone={mdiClose} className="acn-gav-x" aria-label="Fechar" title="Fechar" onClick={onClose} />
-          </div>
-
-          {/* Filtro */}
-          <div className="acn-gav-filtros">
-            <Chips ativo={filtro} onChange={id => setFiltro(id as typeof filtro)} rotulo="Situação das análises"
-              itens={[{ id: 'pendente', rotulo: 'Pendentes' }, { id: 'concluidas', rotulo: 'Concluídas' }, { id: 'tudo', rotulo: 'Todas' }]} />
-            {setorOpcoes.length > 1 && (
-              <select value={setorFiltro} onChange={e => setSetorFiltro(e.target.value)} className="acn-input acn-gav-sel">
-                {/* Popup de opções é renderizado pelo SO com fundo claro, não
-                    pelo nosso CSS — sem cor própria aqui herdaria o branco do
-                    <select> fechado e ficaria ilegível. O design.css fixa
-                    escuro-sobre-claro nas próprias <option> (.acn-gav-sel option),
-                    independente da cor do controle fechado. */}
-                <option value="todos">Todos os setores</option>
-                {setorOpcoes.map(s => (
-                  <option key={s} value={s}>{SETOR_LABEL[s] || s}</option>
-                ))}
-              </select>
-            )}
-          </div>
-        </div>
-
-        {/* Lista */}
-        <div className="acn-gav-lista">
-          {loading && (
-            <div className="acn-empty">Carregando...</div>
+    <GavetaVn titulo="Análises" icone={mdiClipboardTextSearchOutline} className="acn-gav-analise" onFechar={onClose}
+      sub={pendentesGlobal > 0 ? `${pendentesGlobal} solicitação(ões) aguardando análise` : 'Nenhuma pendência no momento'}
+      filtros={(
+        <>
+          <Chips ativo={filtro} onChange={id => setFiltro(id as typeof filtro)} rotulo="Situação das análises"
+            itens={[{ id: 'pendente', rotulo: 'Pendentes' }, { id: 'concluidas', rotulo: 'Concluídas' }, { id: 'tudo', rotulo: 'Todas' }]} />
+          {setorOpcoes.length > 1 && (
+            <select value={setorFiltro} onChange={e => setSetorFiltro(e.target.value)} className="acn-input acn-gav-sel" aria-label="Setor">
+              <option value="todos">Todos os setores</option>
+              {setorOpcoes.map(s => <option key={s} value={s}>{SETOR_LABEL[s] || s}</option>)}
+            </select>
           )}
-          {!loading && analisesFiltradas.length === 0 && (
-            <div className="acn-empty acn-gav-vazio">
+        </>
+      )}
+      rodape={(
+        <>
+          <span>{analisesFiltradas.length} registro(s) exibido(s)</span>
+          <Botao pequeno icone={mdiRefresh} onClick={load}>Atualizar</Botao>
+        </>
+      )}>
+          {loading && <div className="acn-empty">Carregando...</div>}
+          {!loading && erro && <Faixa tom="erro" acao={<Botao pequeno onClick={load}>Tentar de novo</Botao>}>Não foi possível ler as análises ({erro}). Isso não quer dizer que não haja nenhuma.</Faixa>}
+          {!loading && !erro && analisesFiltradas.length === 0 && (
+            <div className="acn-gav-vazio">
               <Icone path={mdiCheckCircleOutline} size={32} />
               <div>
                 {setorFiltro !== 'todos' ? `Nenhuma análise de ${SETOR_LABEL[setorFiltro] || setorFiltro} aqui.`
@@ -220,30 +198,23 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
             return (
               <div key={sol.id} className={'acn-ain-sol ' + (solCancelada ? 'cancelada' : solConcluida ? 'concluida' : 'andamento')}>
 
-                {/* Cabeçalho do card */}
-                <div className="acn-ain-sol-cab"
-                  onClick={() => setExpandido(prev => ({ ...prev, [sol.id]: !exp }))}>
+                {/* Cabeçalho do card: o título abre e recolhe os setores */}
+                <div className="acn-ain-sol-cab">
                   <div className="acn-ain-sol-corpo">
                     <div className="acn-ain-sol-tags">
-                      <Tag><Icone path={sol.origem === 'licitacao' ? mdiGavel : mdiBriefcaseOutline} size={11} /> {origem}</Tag>
-                      {sol.origem_numero && (
-                        <span className="acn-ajuda">#{sol.origem_numero}</span>
-                      )}
-                      <Selo familia={solCancelada ? 'erro' : solConcluida ? 'ok' : 'atencao'} ponto={false}>
-                        <Icone path={solCancelada ? mdiCancel : solConcluida ? mdiCheckCircleOutline : mdiTimerSand} size={11} />{solCancelada ? 'Cancelada' : solConcluida ? 'Concluída' : `${pendentes} pendente(s)`}
-                      </Selo>
+                      <SeloVn icone={sol.origem === 'licitacao' ? mdiGavel : mdiBriefcaseOutline}>{origem}{sol.origem_numero ? ` #${sol.origem_numero}` : ''}</SeloVn>
+                      <SeloVn tom={solCancelada ? 'neutro' : solConcluida ? 'bom' : 'atencao'} icone={solCancelada ? mdiCancel : undefined}>{solCancelada ? 'Cancelada' : solConcluida ? 'Concluída' : `${pendentes} pendente(s)`}</SeloVn>
                     </div>
-                    <div className="acn-ain-sol-tit">
-                      {sol.origem_titulo || '(sem título)'}
-                    </div>
+                    <button type="button" className="acn-ain-sol-tit" aria-expanded={exp} title={exp ? 'Recolher os setores' : 'Mostrar os setores'}
+                      onClick={() => setExpandido(prev => ({ ...prev, [sol.id]: !exp }))}>
+                      <span>{sol.origem_titulo || '(sem título)'}</span>
+                      <Icone path={exp ? mdiChevronUp : mdiChevronDown} size={20} />
+                    </button>
+                    <small>Solicitado em {fmtDT(sol.criado_em)} por {sol.criado_por || '—'}</small>
                     <div className="acn-ain-sol-acoes">
-                      <span className="acn-ajuda">
-                        Solicitado em {fmtDT(sol.criado_em)} por {sol.criado_por || '—'}
-                      </span>
                       {onNavigate && (
                         <Botao pequeno icone={sol.origem === 'crm' ? mdiBriefcaseOutline : mdiGavel}
-                          onClick={e => {
-                            e.stopPropagation();
+                          onClick={() => {
                             // Deep-link — mesmo mecanismo usado em Menções e no
                             // AnaliseWidget embutido: troca a aba E já abre o
                             // card específico (não só a aba genérica).
@@ -257,8 +228,7 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
                       )}
                       {podeCancelarAnalise(sol, currentUser) && (
                         <Botao pequeno variante="perigo-sec" icone={mdiCancel}
-                          onClick={async e => {
-                            e.stopPropagation();
+                          onClick={async () => {
                             if (await cancelarSolicitacaoAnalise(sol, currentUser)) { await load(); await refreshCount(); }
                           }}
                           title="Cancelar esta solicitação (pede o motivo)">
@@ -273,14 +243,13 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
                       </div>
                     )}
                   </div>
-                  <span className="acn-ain-seta"><Icone path={exp ? mdiChevronUp : mdiChevronDown} size={16} /></span>
                 </div>
 
                 {/* Setores */}
                 {exp && (
                   <div className="acn-ain-setores">
                     {setores.length === 0 && (
-                      <div className="acn-ajuda">Nenhum setor cadastrado para esta análise.</div>
+                      <small>Nenhum setor cadastrado para esta análise.</small>
                     )}
                     {setores.filter(s => veTodosSetores || setorOpcoes.includes(s.setor)).map(setor => {
                       const concluido = setor.status === 'analisado';
@@ -292,10 +261,10 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
                         <div key={setor.id} data-setor={setor.setor} className={'acn-ain-setor' + (concluido ? ' feito' : '')}>
                           <div className="acn-ain-setor-cab">
                             <span className="acn-ain-setor-nome">
-                              <Icone path={concluido ? mdiCheckCircleOutline : cancelado ? mdiCancel : mdiTimerSand} size={13} /> {label}{cancelado ? ' (cancelado)' : ''}
+                              <Icone path={concluido ? mdiCheckCircleOutline : cancelado ? mdiCancel : mdiTimerSand} size={16} /> {label}{cancelado ? ' (cancelado)' : ''}
                             </span>
                             {concluido && setor.analisado_por && (
-                              <span className="acn-ajuda">
+                              <span className="acn-ain-quem">
                                 por {autoriaDoParecer(setor).quem} · {fmtDT(autoriaDoParecer(setor).quando)}
                               </span>
                             )}
@@ -312,7 +281,7 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
                             <ParecerEditavel setor={setor} solicitacao={sol} currentUser={currentUser} onSaved={() => load()}>
                               {setor.notas && (
                                 <div className="acn-ain-parecer">
-                                  <Icone path={mdiNoteTextOutline} size={13} /> {setor.notas}
+                                  <Icone path={mdiNoteTextOutline} size={15} /> {setor.notas}
                                 </div>
                               )}
                             </ParecerEditavel>
@@ -324,7 +293,7 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
                               <textarea className="acn-input"
                                 value={notas[setor.id] || ''}
                                 onChange={e => setNotas(prev => ({ ...prev, [setor.id]: e.target.value }))}
-                                placeholder="Observação / resultado da análise (opcional)..."
+                                placeholder="Observação / resultado da análise (opcional)..." aria-label={'Observação da análise de ' + label}
                                 rows={4}
                               />
                               <Botao variante="primario" pequeno icone={salvandoSetor ? mdiTimerSand : mdiCheckCircleOutline}
@@ -342,16 +311,6 @@ export default function AnaliseInboxPanel({ currentUser, onClose, onCountChange,
               </div>
             );
           })}
-        </div>
-
-        {/* Rodapé */}
-        <div className="acn-gav-rodape">
-          <span className="acn-ajuda">
-            {analisesFiltradas.length} registro(s) exibido(s)
-          </span>
-          <Botao variante="primario" pequeno icone={mdiRefresh} onClick={load}>Atualizar</Botao>
-        </div>
-      </div>
-    </div>
+    </GavetaVn>
   );
 }

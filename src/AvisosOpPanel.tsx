@@ -13,12 +13,16 @@ import { bancoCompras as supabase } from './banco';
 import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Selo, Faixa, hojeISO } from './Interface';
+import { ParteVn } from './VisualNovo';
+import { GavetaVn } from './VisualNovoPaineis';
 import Icone from './Icone';
 import { abrirRegistroDoAviso, rotuloDoAvisoDoCalendario, situacaoDoAvisoDoCalendario } from './CalendarioAviso';
-import { mdiBullhornOutline, mdiTrashCanOutline, mdiClose, mdiWrenchOutline, mdiOpenInNew, mdiCheck } from '@mdi/js';
+import { mdiBellOutline, mdiTrashCanOutline, mdiClose, mdiWrenchOutline, mdiOpenInNew, mdiCheck } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.compras';
 import type { Opl } from './OpTipo';
+
+type Aviso = Database['public']['Tables']['mencoes']['Row'];
 
 // a janela da OP puxa as peças das telas de OP: só é baixada quando alguém abre uma (23/12/2026)
 const OplDetalheModal = telaSobDemanda(() => import('./AcnTabShared'), (m) => m.OplDetalheModal);
@@ -52,15 +56,18 @@ export async function contarAvisosCalendario(currentUser: UsuarioLogado): Promis
   return count || 0;
 }
 
-const fmtDT = (v: string) => {
+const fmtDT = (v: string | null) => {
   if (!v) return '';
   try { return new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }); } catch { return v; }
 };
 
-export default function AvisosOpPanel({ currentUser, onClose, onCountChange, onCountChangeCalendario, onNavigate }: Livre) {
-  const [avisos, setAvisos] = useState<Livre[]>([]);
-  const [datas, setDatas] = useState<Livre[]>([]);          // avisos de data do calendário ainda não dispensados
+export default function AvisosOpPanel({ currentUser, onClose, onCountChange, onCountChangeCalendario, onNavigate }: {
+  currentUser: UsuarioLogado; onClose: () => void; onCountChange?: (n: number) => void; onCountChangeCalendario?: (n: number) => void; onNavigate?: (aba: string) => void;
+}) {
+  const [avisos, setAvisos] = useState<Aviso[]>([]);
+  const [datas, setDatas] = useState<Aviso[]>([]);          // avisos de data do calendário ainda não dispensados
   const [erroDatas, setErroDatas] = useState('');         // leitura recusada nunca pode parecer "nenhuma data para cuidar"
+  const [erroOps, setErroOps] = useState('');             // o mesmo para o andamento das OPs
   const [loading, setLoading] = useState(true);
   const [limpando, setLimpando] = useState(false);
   const [dispensando, setDispensando] = useState(false);
@@ -81,6 +88,7 @@ export default function AvisosOpPanel({ currentUser, onClose, onCountChange, onC
         .order('criado_em', { ascending: false })
         .limit(300),
     ]);
+    setErroOps(ops.error ? ops.error.message || 'falha ao ler' : '');
     setAvisos(ops.data || []);
     onCountChange?.((ops.data || []).length);
     if (cal.error) { setErroDatas(cal.error.message || 'falha ao ler'); }
@@ -104,7 +112,7 @@ export default function AvisosOpPanel({ currentUser, onClose, onCountChange, onC
     return true;
   };
 
-  const dispensarUm = async (a: Livre) => {
+  const dispensarUm = async (a: Aviso) => {
     setDatas(prev => prev.filter(x => x.id !== a.id));
     await gravarDispensa([a.id]);
     load();
@@ -119,12 +127,12 @@ export default function AvisosOpPanel({ currentUser, onClose, onCountChange, onC
     load();
   };
 
-  const abrirData = (a: Livre) => {
+  const abrirData = (a: Aviso) => {
     // a demanda abre por cima da tela de agora (endereço próprio): não há aba para trocar, então o painel se fecha aqui (Fase 5, parte 4, 26/11/2026)
     if (abrirRegistroDoAviso(a, onNavigate ? (aba: string) => onNavigate(aba) : undefined)) onClose?.();
   };
 
-  const limparUm = async (a: Livre) => {
+  const limparUm = async (a: Aviso) => {
     setAvisos(prev => prev.filter(x => x.id !== a.id));
     await supabase.from('mencoes').delete().eq('id', a.id).eq('contexto', CONTEXTO_AVISO_OP);
     load();
@@ -141,85 +149,70 @@ export default function AvisosOpPanel({ currentUser, onClose, onCountChange, onC
     load();
   };
 
-  const abrirOp = async (a: Livre) => {
+  const abrirOp = async (a: Aviso) => {
     if (!a.contexto_id) return;
     const { data } = await supabase.from('oples').select('*').eq('id', a.contexto_id).maybeSingle();
     if (data) setOpAberta(data);
     else alert('Esta OP não foi encontrada (pode ter sido excluída).');
   };
 
-  // 12e48 (09/10/2026): só a aparência — a gaveta usa as classes acn-gav-* (as mesmas das Análises e Menções, 12e47) e acn-avo-*
   return (
-    <div className="acn-gav acn-gav-avisos"
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="acn-gav-fundo" onClick={onClose} />
-
-      <div className="acn-gav-painel" role="dialog" aria-label="Avisos">
-
-        <div className="acn-gav-cab">
-          <div className="acn-gav-cab-linha">
-            <div>
-              <div className="acn-gav-tit"><Icone path={mdiBullhornOutline} size={18} />Avisos</div>
-              <div className="acn-gav-sub">
-                {datas.length || avisos.length
-                  ? [datas.length ? `${datas.length} data(s) para cuidar` : '', avisos.length ? `${avisos.length} aviso(s) de andamento das OPs` : ''].filter(Boolean).join(' · ')
-                  : 'Nenhum aviso no momento'}
-              </div>
-            </div>
-            <div className="acn-avo-botoes">
-              {datas.length > 0 && (
-                <Botao pequeno icone={mdiCheck} onClick={dispensarTodas} disabled={dispensando}>
-                  {dispensando ? 'Gravando…' : 'Já cuidei de todas'}
-                </Botao>
-              )}
-              {avisos.length > 0 && (
-                <Botao pequeno icone={mdiTrashCanOutline} onClick={limparTodos} disabled={limpando}>
-                  {limpando ? 'Limpando…' : 'Limpar avisos de OP'}
-                </Botao>
-              )}
-              <Botao variante="discreto" pequeno icone={mdiClose} className="acn-gav-x" aria-label="Fechar" title="Fechar" onClick={onClose} />
-            </div>
-          </div>
-        </div>
-
-        <div className="acn-gav-lista">
+    <>
+    <GavetaVn titulo="Avisos" icone={mdiBellOutline} className="acn-gav-avisos" onFechar={onClose}
+      sub={datas.length || avisos.length
+        ? [datas.length ? `${datas.length} data(s) para cuidar` : '', avisos.length ? `${avisos.length} aviso(s) de andamento das OPs` : ''].filter(Boolean).join(' · ')
+        : 'Nenhum aviso no momento'}
+      acoes={(datas.length > 0 || avisos.length > 0) && (
+        <>
+          {datas.length > 0 && (
+            <Botao pequeno icone={mdiCheck} onClick={dispensarTodas} disabled={dispensando}>
+              {dispensando ? 'Gravando…' : 'Já cuidei de todas'}
+            </Botao>
+          )}
+          {avisos.length > 0 && (
+            <Botao pequeno variante="discreto" icone={mdiTrashCanOutline} onClick={limparTodos} disabled={limpando}>
+              {limpando ? 'Limpando…' : 'Limpar avisos de OP'}
+            </Botao>
+          )}
+        </>
+      )}>
           {loading && <div className="acn-empty">Carregando...</div>}
           {erroDatas && <Faixa tom="erro" acao={<Botao pequeno onClick={load}>Tentar de novo</Botao>}>Não foi possível ler as datas para cuidar ({erroDatas}). Isso não quer dizer que não haja nenhuma.</Faixa>}
-          {!loading && !erroDatas && avisos.length === 0 && datas.length === 0 && (
-            <div className="acn-empty acn-gav-vazio">
-              <Icone path={mdiBullhornOutline} size={30} />
+          {erroOps && <Faixa tom="erro" acao={<Botao pequeno onClick={load}>Tentar de novo</Botao>}>Não foi possível ler o andamento das OPs ({erroOps}). Isso não quer dizer que não haja nenhum aviso.</Faixa>}
+          {!loading && !erroDatas && !erroOps && avisos.length === 0 && datas.length === 0 && (
+            <div className="acn-gav-vazio">
+              <Icone path={mdiBellOutline} size={32} />
               <div>Aqui aparecem as datas vencidas ou de hoje dos seus processos (licitações, compras, entregas…) e o andamento das OPs que envolvem você (início, conclusão, retrabalho, recados da adaptação).</div>
             </div>
           )}
-          {datas.length > 0 && <div className="acn-label">Datas para cuidar</div>}
+          {datas.length > 0 && <ParteVn titulo={<>Datas para cuidar</>} />}
           {datas.map(a => {
             const situacao = situacaoDoAvisoDoCalendario(a.contexto_id, hojeISO());   // L5: o aviso de ata ou contrato chega antes da data ("Vence em 45 dias")
             return (
-              <div key={a.id} className="acn-avo-item">
+              <div key={a.id} className="acn-avo-item" data-tom={situacao.tom === 'erro' ? 'ruim' : 'atencao'}>
                 <div className="acn-avo-cab">
                   <span className="acn-avo-desc">{rotuloDoAvisoDoCalendario(a.contexto_id)}</span>
                   <Selo familia={situacao.tom} ponto={false}>{situacao.texto}</Selo>
-                  <span className="acn-ajuda acn-avo-quando">{fmtDT(a.criado_em)}</span>
                 </div>
                 <div className="acn-avo-texto">{a.texto_trecho}</div>
                 <div className="acn-avo-pe">
+                  <small className="acn-avo-quando">{fmtDT(a.criado_em)}</small>
                   <Botao pequeno icone={mdiCheck} onClick={() => dispensarUm(a)} title="Já cuidei: este aviso some e não volta. Só aparece de novo se a data do item mudar ou se chegar a próxima etapa do aviso (vigência e entrega de ata ou contrato)">Já cuidei</Botao>
-                  <Botao pequeno icone={mdiOpenInNew} className="acn-avo-abrir" onClick={() => abrirData(a)}>Abrir</Botao>
+                  <Botao pequeno variante="primario" icone={mdiOpenInNew} className="acn-avo-abrir" onClick={() => abrirData(a)}>Abrir</Botao>
                 </div>
               </div>
             );
           })}
-          {avisos.length > 0 && datas.length > 0 && <div className="acn-label">Andamento das OPs</div>}
+          {avisos.length > 0 && datas.length > 0 && <ParteVn titulo={<>Andamento das OPs</>} />}
           {avisos.map(a => (
             <div key={a.id} className="acn-avo-item">
               <div className="acn-avo-cab">
                 <span className="acn-avo-desc">{a.contexto_descricao || 'OP'}</span>
-                <span className="acn-ajuda acn-avo-quando">{fmtDT(a.criado_em)}</span>
-                <Botao variante="discreto" pequeno icone={mdiClose} onClick={() => limparUm(a)} title="Limpar este aviso" />
+                <Botao variante="discreto" pequeno icone={mdiClose} onClick={() => limparUm(a)} title="Limpar este aviso" aria-label="Limpar este aviso" />
               </div>
               <div className="acn-avo-texto">{a.texto_trecho}</div>
               <div className="acn-avo-pe">
-                <span className="acn-ajuda">por {a.mencionante_nome || 'Sistema'}</span>
+                <small className="acn-avo-quando">por {a.mencionante_nome || 'Sistema'} · {fmtDT(a.criado_em)}</small>
                 {a.contexto_id && (
                   <Botao pequeno icone={mdiWrenchOutline} className="acn-avo-abrir" onClick={() => abrirOp(a)}>
                     Abrir OP
@@ -228,14 +221,13 @@ export default function AvisosOpPanel({ currentUser, onClose, onCountChange, onC
               </div>
             </div>
           ))}
-        </div>
-      </div>
+    </GavetaVn>
 
-      {opAberta && (
-        <div className="acn-avo-sobre">
-          <TelaSobDemanda><OplDetalheModal opl={opAberta} onClose={() => setOpAberta(null)} currentUser={currentUser} /></TelaSobDemanda>
-        </div>
-      )}
-    </div>
+    {opAberta && (
+      <div className="acn-avo-sobre">
+        <TelaSobDemanda><OplDetalheModal opl={opAberta} onClose={() => setOpAberta(null)} currentUser={currentUser} /></TelaSobDemanda>
+      </div>
+    )}
+    </>
   );
 }

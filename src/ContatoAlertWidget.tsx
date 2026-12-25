@@ -1,11 +1,19 @@
 import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { bancoGeral as supabase } from './banco';
+import { createPortal } from 'react-dom';
 import { hojeISO, diaISO, diaBR, Botao } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-paineis.css';
 import Icone from './Icone';
 import { mdiBellRingOutline, mdiCalendarOutline, mdiClockOutline, mdiAccountOutline, mdiCellphone, mdiDomain, mdiCheck, mdiClose } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Livre } from './LivreTipos';
+
+/** O contato agendado de um card, como a leitura o traz. */
+type ContatoAgendado = {
+  id: string | null; titulo: string | null; orgao: string | null; responsavel_nome: string | null;
+  prox_contato: string | null; hora_prox_contato: string | null; nome_contato: string | null; contato: string | null;
+};
 
 // ─── HELPERS ─────────────────────────────────────────────────────────────────
 function hojeStr() {
@@ -29,7 +37,7 @@ function horaParaMinutos(hora: string) {
   return h * 60 + m;
 }
 
-function fmtHora(hora: string) {
+function fmtHora(hora: string | null) {
   return hora ? hora.slice(0, 5) : '';
 }
 
@@ -47,67 +55,46 @@ function dismiss(id: string, tipo: string) {
 }
 
 // ─── POPUP 15 MINUTOS ─────────────────────────────────────────────────────────
-// 12e48 (09/10/2026): só a aparência (classes acn-cta-* em design.css); a janela de 15 minutos e o banner de 2 dias dizem e fazem o mesmo de antes
-function Popup15Min({ contatos, onClose }: { contatos: Livre; onClose: () => void }) {
-  return (
-    <div className="modal-overlay acn-cta-ov" data-acn-nao-fecha>
-      <div className="modal-box acn-modal-cadastro acn-cta-jan" role="alertdialog" aria-label="Contato em 15 minutos">
-        {/* Header */}
-        <div className="acn-cta-cab">
-          <Icone path={mdiBellRingOutline} size={30} />
-          <div>
-            <div className="acn-cta-tit">CONTATO EM 15 MINUTOS!</div>
-            <div className="acn-cta-sub">Você tem {contatos.length} contato{contatos.length > 1 ? 's' : ''} agendado{contatos.length > 1 ? 's' : ''} agora</div>
-          </div>
-        </div>
-
-        {/* Lista */}
-        <div className="acn-modal-corpo acn-cta-lista">
-          {contatos.map((c: Livre) => (
-            <div key={c.id} className="acn-cta-item">
-              <div className="acn-cta-item-tit">{c.titulo}</div>
-              <div className="acn-cta-quando">
-                <Icone path={mdiClockOutline} size={12} /> {fmtHora(c.hora_prox_contato)} — {diaBR(c.prox_contato)}
-              </div>
-              {c.nome_contato && (
-                <div className="acn-cta-linha">
-                  <Icone path={mdiAccountOutline} size={12} /> {c.nome_contato}
-                  {c.contato && <span> · <Icone path={mdiCellphone} size={12} /> {c.contato}</span>}
-                </div>
-              )}
-              {c.orgao && <div className="acn-cta-linha"><Icone path={mdiDomain} size={12} /> {c.orgao}</div>}
+// A janela vai direto no corpo da página: os avisos do canto moram numa pilha própria (.acn-cta-pilha), que ficaria por baixo do chat.
+function Popup15Min({ contatos, onClose }: { contatos: ContatoAgendado[]; onClose: () => void }) {
+  return createPortal(
+    <JanelaVn classeFundo="acn-cta-ov" className="acn-cta-jan" tamanho="pequena" papel="alertdialog" naoFechaFora
+      titulo={<><Icone path={mdiBellRingOutline} size={24} /> Contato em 15 minutos!</>}
+      sub={`Você tem ${contatos.length} contato${contatos.length > 1 ? 's' : ''} agendado${contatos.length > 1 ? 's' : ''} agora`}
+      rodape={<Botao variante="primario" icone={mdiCheck} onClick={onClose}>Entendido</Botao>}>
+      {contatos.map(c => (
+        <div key={c.id} className="acn-cta-item">
+          <b>{c.titulo}</b>
+          <div className="acn-cta-quando"><Icone path={mdiClockOutline} size={15} /> {fmtHora(c.hora_prox_contato)} — {diaBR(c.prox_contato)}</div>
+          {c.nome_contato && (
+            <div className="acn-cta-linha">
+              <Icone path={mdiAccountOutline} size={15} /> {c.nome_contato}
+              {c.contato && <span> · <Icone path={mdiCellphone} size={15} /> {c.contato}</span>}
             </div>
-          ))}
+          )}
+          {c.orgao && <div className="acn-cta-linha"><Icone path={mdiDomain} size={15} /> {c.orgao}</div>}
         </div>
-
-        {/* Footer */}
-        <div className="acn-modal-rodape">
-          <Botao variante="perigo" icone={mdiCheck} onClick={onClose}>Entendido</Botao>
-        </div>
-      </div>
-    </div>
-  );
+      ))}
+    </JanelaVn>, document.body);
 }
 
 // ─── BANNER 2 DIAS ────────────────────────────────────────────────────────────
-function Banner2Dias({ contatos, onClose }: { contatos: Livre; onClose: () => void }) {
+function Banner2Dias({ contatos, onClose }: { contatos: ContatoAgendado[]; onClose: () => void }) {
   return (
-    <div className="acn-cta-banner atencao">
+    <div className="acn-vn acn-cta-banner atencao" role="status">
       <div className="acn-cta-banner-cab">
-        <div className="acn-cta-banner-tit">
-          <Icone path={mdiCalendarOutline} size={14} /> {contatos.length} contato{contatos.length > 1 ? 's' : ''} em 2 dias
-        </div>
+        <div className="acn-cta-banner-tit"><Icone path={mdiCalendarOutline} size={18} /> {contatos.length} contato{contatos.length > 1 ? 's' : ''} em 2 dias</div>
         <Botao variante="discreto" pequeno icone={mdiClose} className="acn-cta-banner-x" aria-label="Fechar" title="Fechar" onClick={onClose} />
       </div>
       <div className="acn-cta-banner-corpo">
-        {contatos.map((c: Livre) => (
+        {contatos.map(c => (
           <div key={c.id} className="acn-cta-banner-item">
-            <div className="acn-cta-banner-nome">{c.titulo}</div>
-            <div className="acn-cta-banner-quando">
-              <Icone path={mdiCalendarOutline} size={12} /> {diaBR(c.prox_contato)}
-              {c.hora_prox_contato && <span> <Icone path={mdiClockOutline} size={12} /> {fmtHora(c.hora_prox_contato)}</span>}
+            <b>{c.titulo}</b>
+            <div className="acn-cta-quando">
+              <Icone path={mdiCalendarOutline} size={15} /> {diaBR(c.prox_contato)}
+              {c.hora_prox_contato && <span> <Icone path={mdiClockOutline} size={15} /> {fmtHora(c.hora_prox_contato)}</span>}
             </div>
-            {c.nome_contato && <div className="acn-cta-banner-det"><Icone path={mdiAccountOutline} size={12} /> {c.nome_contato}{c.contato ? ` · ${c.contato}` : ''}</div>}
+            {c.nome_contato && <div className="acn-cta-linha"><Icone path={mdiAccountOutline} size={15} /> {c.nome_contato}{c.contato ? ` · ${c.contato}` : ''}</div>}
           </div>
         ))}
       </div>
@@ -117,8 +104,8 @@ function Banner2Dias({ contatos, onClose }: { contatos: Livre; onClose: () => vo
 
 // ─── COMPONENTE PRINCIPAL ─────────────────────────────────────────────────────
 export default function ContatoAlertWidget({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [alertas15, setAlertas15]   = useState<Livre[]>([]);
-  const [alertas2d, setAlertas2d]   = useState<Livre[]>([]);
+  const [alertas15, setAlertas15]   = useState<ContatoAgendado[]>([]);
+  const [alertas2d, setAlertas2d]   = useState<ContatoAgendado[]>([]);
   const [popup15, setPopup15]       = useState(false);
   const [banner2d, setBanner2d]     = useState(false);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(null!);
@@ -168,13 +155,13 @@ export default function ContatoAlertWidget({ currentUser }: { currentUser: Usuar
   }, [verificar]);
 
   const fecharPopup15 = () => {
-    alertas15.forEach(c => dismiss(c.id, '15min'));
+    alertas15.forEach(c => dismiss(c.id!, '15min'));
     setPopup15(false);
     setAlertas15([]);
   };
 
   const fecharBanner2d = () => {
-    alertas2d.forEach(c => dismiss(c.id, '2dias'));
+    alertas2d.forEach(c => dismiss(c.id!, '2dias'));
     setBanner2d(false);
     setAlertas2d([]);
   };

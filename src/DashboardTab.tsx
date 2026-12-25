@@ -1773,8 +1773,11 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
       )}
 
       <AvisoSistemaWidget currentUser={currentUser} />
-      <ContatoAlertWidget currentUser={currentUser} />
-      <ContatoComercialAlertWidget currentUser={currentUser} />
+      {/* os avisos de contato do canto ficam empilhados: antes o de 2 dias e o do dia abriam um em cima do outro */}
+      <div className="acn-cta-pilha">
+        <ContatoAlertWidget currentUser={currentUser} />
+        <ContatoComercialAlertWidget currentUser={currentUser} />
+      </div>
       <ChatWidget currentUser={currentUser} onNavigate={(tab: string) => { irParaTela(tab); }} />
       {/* 04/11/2026: a viagem aberta pela Menção para quem não tem a aba Viagens (Adaptação, Financeiro, Comercial preenchem a sua parte). 26/11/2026 (Fase 5): agora é a janela da viagem aberta pelo
           endereço (#/viagem/<código>), para qualquer pessoa, também depois de um F5 e em link colado */}
