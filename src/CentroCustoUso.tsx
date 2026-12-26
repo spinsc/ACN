@@ -24,6 +24,7 @@ import { lerFechamentos, fechamentoVigente, conferirMesesAbertos, mesDaCompra } 
 import { mdiMagnify, mdiRefresh } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import { JanelaDoCentro } from './CentroCustoJanela';   // visual novo (etapa 20, 26/12/2026)
 import type { Fechamento } from './CentroCustoFechamento';
 
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
@@ -237,10 +238,11 @@ export function ModalComprasSemCentro({ currentUser, onClose, onGravou }: Livre)
   };
 
   return (
-    <div className="modal-overlay acn-cc-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cc-sem" role="dialog" aria-label="Compras sem centro de custo">
-        <div className="acn-modal-cab"><span className="modal-title">Compras sem centro de custo</span></div>
-        <div className="acn-modal-corpo">
+    <JanelaDoCentro classeFundo="acn-cc-overlay" className="acn-cc-sem" titulo="Compras sem centro de custo" nome="Compras sem centro de custo" ocupada={salvando} onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" onClick={gravar} disabled={salvando || !podeGravar || comEscolha.length === 0}>{salvando ? 'Gravando…' : `Conferir e gravar (${comEscolha.length})`}</Botao>
+        <Botao onClick={onClose} disabled={salvando}>Fechar</Botao>
+      </>}>
           <div className="acn-ajuda">
             Compras que não estão ligadas a nenhum centro (as descartadas ficam de fora). Escolha o centro de cada uma — ou marque várias e use
             <strong> Aplicar às marcadas</strong> — e depois <strong>Conferir e gravar</strong>: você vê o que vai ser gravado antes. Quando o código do centro
@@ -299,12 +301,6 @@ export function ModalComprasSemCentro({ currentUser, onClose, onGravou }: Livre)
               </div>
               <div className="acn-ajuda">{compras.length} compra(s) sem centro · {comEscolha.length} com centro escolhido para gravar.</div>
             </>)}
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" onClick={gravar} disabled={salvando || !podeGravar || comEscolha.length === 0}>{salvando ? 'Gravando…' : `Conferir e gravar (${comEscolha.length})`}</Botao>
-          <Botao onClick={onClose} disabled={salvando}>Fechar</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaDoCentro>
   );
 }

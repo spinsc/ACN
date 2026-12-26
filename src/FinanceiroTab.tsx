@@ -1,7 +1,7 @@
 import { nomeDoPedido } from './NomeDoPedido';
 import type { Fechamento } from './CentroCustoFechamento';
 import type { PedidoCompra } from './PedidoCompraTipo';
-import React, { useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { bancoFinanceiro as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { anexarValoresDoFaturamento } from './FreteValores';
@@ -12,13 +12,20 @@ import { labelHierarquico, ModalLancarMedicao,
   ModalEditarLancamento, ModalEditarPedidoCompra, podeEditarLancamento } from './CentroCustoShared';
 import { CentrosCustoManager } from './CentroCustoFicha';
 import { ModalComprasSemCentro, FAMILIA_COMPRA } from './CentroCustoUso';
-import { PainelCentroCusto, carregarOrcamentoDoAno, normalizarMovimentos, avaliarAlertasDeConsumo } from './CentroCustoPainel';
+import { PainelCentroCusto, DetalheDoCentro, type CentroDeCusto, carregarMovimentosCentros, carregarOrcamentoDoAno, normalizarMovimentos, avaliarAlertasDeConsumo } from './CentroCustoPainel';
 import { lerContasAPagarDosCentros } from './ContasAPagarAvulsoDados';
 import { useUnreadMap, useMarkAsRead } from './AuditSystem';
 import ConciliacaoBancaria from './ConciliacaoBancaria';
 import FinanceiroKanban from './FinanceiroKanban';
-import { hojeISO, diaBR, Abas, Botao, Faixa, Selo, type Familia } from './Interface';
+import { hojeISO, diaBR, Botao, Chips, Faixa, Selo, type Familia } from './Interface';
 import Icone from './Icone';
+import { AbasVn, BarraVn, CartaoVn, DadosVn, FaixaVn, ParteVn, SeloVn, TelaVn, TituloVn } from './VisualNovo';   // visual novo (etapa 20, 26/12/2026)
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
+import { BlocoVn } from './VisualNovoBloco';
+import { comoBotao } from './VisualNovoPaineis';
+import { useListaOuTabela } from './VisualNovoUso';
+import './visual-novo-financeiro.css';
 import CustoPorOp from './CustoEMargemPorOpTela';
 import PendenciasDoFinanceiro from './PendenciasFinanceiroTela';
 import PagamentosTerceirosTab from './PagamentosTerceirosTab';   // 02/12/2026: o quadro dos pagamentos de serviços de terceiros
@@ -28,9 +35,7 @@ import { lerPendenciasDoFinanceiro, EVENTO_PENDENCIAS } from './PendenciasFinanc
 import ModalFechamentoMes from './CentroCustoFechamentoTela';
 import { lerFechamentos, fechamentoVigente, nomeDoMes } from './CentroCustoFechamento';
 import { baixarPlanilha } from './ExportarPlanilha';
-import { mdiCashPlus, mdiFileExcelOutline, mdiLockOutline, mdiTagOutline, mdiBankOutline, mdiFormatListChecks, mdiReceiptTextOutline,
-  mdiCashMultiple, mdiRefresh, mdiChartBar, mdiFolderOutline, mdiFileDocumentOutline, mdiCartOutline, mdiPencilOutline,
-  mdiPrinterOutline, mdiAlertOutline, mdiClipboardCheckOutline, mdiCreditCardOutline, mdiCarOutline, mdiClipboardTextOutline, mdiCashClock, mdiChartTimelineVariant, mdiDomain } from '@mdi/js';
+import { mdiFileExcelOutline, mdiLockOutline, mdiTagOutline, mdiRefresh, mdiPencilOutline, mdiPrinterOutline, mdiAlertOutline } from '@mdi/js';
 import { podeVerContasAPagar, podeVerSaldos } from './utils/permissoes';
 import { contarVencidos } from './ContasAPagarDados';
 import { contarVencidasAReceber } from './ContasAReceberDados';
@@ -57,7 +62,7 @@ import type { Livre } from './LivreTipos';
 // Abas do Financeiro: centros de custo (o que já existia), conciliação bancária, o kanban de tarefas e (Etapa 15e) o custo por OP.
 // Etapa 12e9 (05/10/2026): o seletor escuro escrito à mão virou as abas do guia (`Abas`); os nomes e a ordem são os de antes.
 // 04/11/2026: a aba "Pendências" (viagens que esperam o Financeiro) vem primeiro e mostra a contagem; fica em vermelho quando algo é urgente. A tela inicial continua sendo a de centros de custo.
-function AbasFinanceiro({ aba, setAba, currentUser }: Livre) {
+function AbasFinanceiro({ aba, setAba, currentUser }: { aba: string; setAba: (aba: string) => void; currentUser: UsuarioLogado }) {
   const [pend, setPend] = useState<Livre | null>(null);
   const verContas = podeVerContasAPagar(currentUser);
   const [vencidos, setVencidos] = useState<number | null>(null);   // títulos a pagar já vencidos (dentro do período): o número vermelho da aba
@@ -86,22 +91,22 @@ function AbasFinanceiro({ aba, setAba, currentUser }: Livre) {
     return () => { parar(); window.removeEventListener(EVENTO_PENDENCIAS, ouvir); };
   }, []);
   return (
-    <Abas ativa={aba} onChange={setAba} itens={[
-      { id: 'pendencias', rotulo: 'Pendências', icone: mdiClipboardCheckOutline, contagem: pend?.total || null, classe: pend?.urgentes ? 'alerta' : '' },
-      ...(verContas ? [{ id: 'contas_a_pagar', rotulo: 'Contas a pagar', icone: mdiCashClock, contagem: vencidos || null, classe: vencidos ? 'alerta' : '' }] : []),   // 10/12/2026: o número é o de títulos vencidos
-      ...(verContas ? [{ id: 'contas_a_receber', rotulo: 'Contas a receber', icone: mdiCashPlus, contagem: aReceberVencidas || null, classe: aReceberVencidas ? 'alerta' : '' }] : []),   // 24/12/2026
-      ...(verContas ? [{ id: 'fluxo_de_caixa', rotulo: 'Fluxo de caixa', icone: mdiChartTimelineVariant }] : []),   // 24/12/2026 (R4)
-      ...(verContas ? [{ id: 'por_empresa', rotulo: 'Por empresa', icone: mdiDomain }] : []),   // 25/12/2026
-      { id: 'pagamentos', rotulo: 'Pagamentos de terceiros', icone: mdiCashMultiple, contagem: novosPagamentos || null },   // 02/12/2026: o número é o de pedidos novos (Solicitado)
-      { id: 'centros', rotulo: 'Centros de custo', icone: mdiTagOutline },
-      ...(podeVerSaldos(currentUser) ? [{ id: 'conciliacao', rotulo: 'Conciliação bancária', icone: mdiBankOutline }] : []),   // 26/12/2026: "Ver saldos e extratos"
-      { id: 'cartoes', rotulo: 'Cartões', icone: mdiCreditCardOutline },   // 16/12/2026: faturas e cadastro dos cartões
-      { id: 'mercado_livre', rotulo: 'Mercado Livre', icone: mdiCartOutline },   // 17/12/2026
-      { id: 'kanban', rotulo: 'Tarefas', icone: mdiFormatListChecks },
-      { id: 'custoop', rotulo: 'Custo por OP', icone: mdiReceiptTextOutline },
-      { id: 'entrada', rotulo: 'Notas de entrada', icone: mdiReceiptTextOutline },   // 03/12/2026: notas dos fornecedores contra a ACN e a DETECH (mesma peça do Fiscal)
-      { id: 'veiculos', rotulo: 'Veículos', icone: mdiCarOutline },   // 16/12/2026: notas de remessa e retorno dos carros
-      { id: 'demandas', rotulo: 'Demandas', icone: mdiClipboardTextOutline },   // 05/11/2026: demandas gerais do Financeiro (desde 02/12/2026 o pedido de pagamento de terceiros mora na aba Pagamentos de terceiros)
+    <AbasVn ativa={aba} onChange={setAba} itens={[
+      { id: 'pendencias', rotulo: 'Pendências', contagem: pend?.total || null, classe: pend?.urgentes ? 'alerta' : '' },
+      ...(verContas ? [{ id: 'contas_a_pagar', rotulo: 'Contas a pagar', contagem: vencidos || null, classe: vencidos ? 'alerta' : '' }] : []),   // 10/12/2026: o número é o de títulos vencidos
+      ...(verContas ? [{ id: 'contas_a_receber', rotulo: 'Contas a receber', contagem: aReceberVencidas || null, classe: aReceberVencidas ? 'alerta' : '' }] : []),   // 24/12/2026
+      ...(verContas ? [{ id: 'fluxo_de_caixa', rotulo: 'Fluxo de caixa' }] : []),   // 24/12/2026 (R4)
+      ...(verContas ? [{ id: 'por_empresa', rotulo: 'Por empresa' }] : []),   // 25/12/2026
+      { id: 'pagamentos', rotulo: 'Pagamentos de terceiros', contagem: novosPagamentos || null },   // 02/12/2026: o número é o de pedidos novos (Solicitado)
+      { id: 'centros', rotulo: 'Centros de custo' },
+      ...(podeVerSaldos(currentUser) ? [{ id: 'conciliacao', rotulo: 'Conciliação bancária' }] : []),   // 26/12/2026: "Ver saldos e extratos"
+      { id: 'cartoes', rotulo: 'Cartões' },   // 16/12/2026: faturas e cadastro dos cartões
+      { id: 'mercado_livre', rotulo: 'Mercado Livre' },   // 17/12/2026
+      { id: 'kanban', rotulo: 'Tarefas' },
+      { id: 'custoop', rotulo: 'Custo por OP' },
+      { id: 'entrada', rotulo: 'Notas de entrada' },   // 03/12/2026: notas dos fornecedores contra a ACN e a DETECH (mesma peça do Fiscal)
+      { id: 'veiculos', rotulo: 'Veículos' },   // 16/12/2026: notas de remessa e retorno dos carros
+      { id: 'demandas', rotulo: 'Demandas' },   // 05/11/2026: demandas gerais do Financeiro (desde 02/12/2026 o pedido de pagamento de terceiros mora na aba Pagamentos de terceiros)
     ]} />
   );
 }
@@ -128,30 +133,23 @@ const fmtDt = (d: string) => diaBR(d);
 // (CentroCustoUso), a mesma da tela "Compras sem centro".
 
 // ─── Modal CRUD de Centros de Custo ──────────────────────────────────────────
-function ModalCentros({ onClose, onAtualizar, currentUser }: Livre) {
+function ModalCentros({ onClose, onAtualizar, currentUser }: { onClose: () => void; onAtualizar: () => void; currentUser: UsuarioLogado }) {
   const fechar = () => { onAtualizar(); onClose(); };
   return (
-    <div className="modal-overlay acn-fin-sobre-centros" onClick={e => { if (e.target === e.currentTarget) fechar(); }}>
-      {/* 1080, não 560: a lista de centros tem código, nome, hierarquia e ações
-          na mesma linha, e em 560 tudo se amassava (28/09/2026). */}
-      <div className="modal-box acn-modal-cadastro acn-fin-centros" role="dialog" aria-label="Gerenciar Centros de Custo">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiTagOutline} size={16} /> Gerenciar Centros de Custo</span>
-        </div>
-        <div className="acn-modal-corpo">
-          <CentrosCustoManager embutido currentUser={currentUser} />
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao onClick={fechar}>Fechar</Botao>
-        </div>
-      </div>
-    </div>
+    <JanelaVn classeFundo="acn-fin-sobre-centros" className="acn-fin-centros" titulo="Gerenciar Centros de Custo" nome="Gerenciar Centros de Custo" onFechar={fechar} rodape={<Botao onClick={fechar}>Fechar</Botao>}>
+      <div className="acn-fin-corpo"><CentrosCustoManager embutido currentUser={currentUser} /></div>
+    </JanelaVn>
   );
 }
 
-// ─── Modal: compras de um centro de custo ─────────────────────────────────────
-function ModalComprasCentro({ centro, compras, todasDespesas, onClose, currentUser, onAtualizar }: Livre) {
-  const total = compras.reduce((s: number, p: Livre) => s + (Number(p.despesaAvulsa ? p.valor : p.valor_compra) || 0), 0);
+// ─── As compras e despesas de um centro ───────────────────────────────────────
+const totalDosLancamentos = (compras: Livre[]) => compras.reduce((s: number, p) => s + (Number(p.despesaAvulsa ? p.valor : p.valor_compra) || 0), 0);
+
+/** A tabela com as correções. A janela "Compras" e a ficha ao lado da lista mostram a mesma; `aoGravar` relê a tela (e a janela se fecha: o valor ou o centro podem ter mudado). */
+function LancamentosDoCentro({ compras, todasDespesas, currentUser, aoGravar, parada }: { compras: Livre[]; todasDespesas: Livre[]; currentUser: UsuarioLogado; aoGravar: () => void;
+  /** relendo, ou a última leitura falhou: o que está à vista pode ser o de antes, então não se corrige por cima */
+  parada?: boolean }) {
+  const total = totalDosLancamentos(compras);
   const [modalMedicao, setModalMedicao] = useState<Livre | null>(null); // contrato "Parcelado" selecionado
   const [modalEditar, setModalEditar] = useState<Livre | null>(null);   // lançamento sendo corrigido
   const [modalPedido, setModalPedido] = useState<Livre | null>(null);   // pedido de compra sendo corrigido
@@ -167,18 +165,7 @@ function ModalComprasCentro({ centro, compras, todasDespesas, onClose, currentUs
       medicoesPorContrato[p.despesa_pai_id] = (medicoesPorContrato[p.despesa_pai_id] || 0) + 1;
     }
   });
-  return (
-    <div className="modal-overlay acn-fin-sobre-compras" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      {/* 1180, não 700: são 8 colunas e em 700 a tabela rolava na horizontal
-          (28/09/2026). */}
-      <div className="modal-box acn-modal-cadastro acn-fin-compras" role="dialog" aria-label="Compras do centro de custo">
-        <div className="acn-modal-cab">
-          <div>
-            <span className="modal-title"><Icone path={mdiCartOutline} size={16} /> Compras — {centro.nome || centro}</span>
-            <div className="acn-ajuda">{compras.length} lançamento(s) · Total: {fmtR(total)}</div>
-          </div>
-        </div>
-        <div className="acn-modal-corpo">
+  return (<>
           {compras.length === 0 ? (
             <div className="acn-empty">Nenhuma compra neste centro de custo.</div>
           ) : (
@@ -248,12 +235,12 @@ function ModalComprasCentro({ centro, compras, todasDespesas, onClose, currentUs
                       <td>
                         <div className="acn-acoes-linha">
                           {p.parcelado && (
-                            <Botao pequeno variante="primario" onClick={() => setModalMedicao(p)}>+ Medição</Botao>
+                            <Botao pequeno variante="primario" disabled={parada} onClick={() => setModalMedicao(p)}>+ Medição</Botao>
                           )}
                           {/* corrigir valor, descrição, data ou centro errado —
                               só Admin e gerente, e tudo vai para a auditoria */}
                           {podeEditarLancamento(currentUser) && !p.titulo_id && (
-                            <Botao pequeno icone={mdiPencilOutline} onClick={() => setModalEditar(p)} title="Editar ou excluir este lançamento">Editar</Botao>
+                            <Botao pequeno icone={mdiPencilOutline} disabled={parada} onClick={() => setModalEditar(p)} title="Editar ou excluir este lançamento">Editar</Botao>
                           )}
                           {p.titulo_id && <span className="acn-fraco" title="Para corrigir, estorne a baixa da conta em Contas a pagar">pela conta a pagar</span>}
                         </div>
@@ -287,7 +274,7 @@ function ModalComprasCentro({ centro, compras, todasDespesas, onClose, currentUs
                       <td>
                         {podeEditarLancamento(currentUser) && (
                           <div className="acn-acoes-linha">
-                            <Botao pequeno icone={mdiPencilOutline} onClick={() => setModalPedido(p)} title="Corrigir centro, valor, descrição ou data">Editar</Botao>
+                            <Botao pequeno icone={mdiPencilOutline} disabled={parada} onClick={() => setModalPedido(p)} title="Corrigir centro, valor, descrição ou data">Editar</Botao>
                           </div>
                         )}
                       </td>
@@ -307,15 +294,10 @@ function ModalComprasCentro({ centro, compras, todasDespesas, onClose, currentUs
               </table>
             </div>
           )}
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao onClick={onClose}>Fechar</Botao>
-        </div>
-      </div>
       {modalMedicao && (
         <ModalLancarMedicao contrato={modalMedicao} currentUser={currentUser}
           onClose={() => setModalMedicao(null)}
-          onSaved={() => { setModalMedicao(null); onAtualizar?.(); onClose(); }} />
+          onSaved={() => { setModalMedicao(null); aoGravar(); }} />
       )}
       {modalEditar && (
         <ModalEditarLancamento lancamento={modalEditar} currentUser={currentUser}
@@ -323,14 +305,22 @@ function ModalComprasCentro({ centro, compras, todasDespesas, onClose, currentUs
           onClose={() => setModalEditar(null)}
           // fecha a lista junto: o valor ou o centro podem ter mudado, e a
           // lista aberta mostraria número velho até alguém reabrir
-          onSalvo={() => { setModalEditar(null); onAtualizar?.(); onClose(); }} />
+          onSalvo={() => { setModalEditar(null); aoGravar(); }} />
       )}
       {modalPedido && (
         <ModalEditarPedidoCompra pedido={modalPedido} currentUser={currentUser}
           onClose={() => setModalPedido(null)}
-          onSalvo={() => { setModalPedido(null); onAtualizar?.(); onClose(); }} />
+          onSalvo={() => { setModalPedido(null); aoGravar(); }} />
       )}
-    </div>
+  </>);
+}
+
+function ModalComprasCentro({ centro, compras, todasDespesas, onClose, currentUser, onAtualizar }: { centro: string; compras: Livre[]; todasDespesas: Livre[]; onClose: () => void; currentUser: UsuarioLogado; onAtualizar: () => void }) {
+  return (
+    <JanelaVn classeFundo="acn-fin-sobre-compras" className="acn-fin-compras" nome="Compras do centro de custo" titulo={`Compras — ${centro}`} sub={`${compras.length} lançamento(s) · Total: ${fmtR(totalDosLancamentos(compras))}`}
+      onFechar={onClose} rodape={<Botao onClick={onClose}>Fechar</Botao>}>
+      <div className="acn-fin-corpo"><LancamentosDoCentro compras={compras} todasDespesas={todasDespesas} currentUser={currentUser} aoGravar={() => { onAtualizar(); onClose(); }} /></div>
+    </JanelaVn>
   );
 }
 
@@ -376,25 +366,24 @@ function LinhaFaturamento({ f, currentUser, naoLido, marcarLidoLocal }: Livre) {
   );
 }
 
-function SecaoFaturamentoCompras({ faturamentos, currentUser, aoAbrirContas }: Livre) {
+function SecaoFaturamentoCompras({ faturamentos, currentUser, aoAbrirContas }: { faturamentos: Livre[]; currentUser: UsuarioLogado; aoAbrirContas?: () => void }) {
   const [filtro, setFiltro] = useState('');
   const { naoLidoSet, marcarLidoLocal } = useUnreadMap('pcp_pedidos_faturamento', faturamentos.map((f: Livre) => f.id), currentUser);
   const filtrados = filtro ? faturamentos.filter((f: Livre) => f.status_faturamento === filtro) : faturamentos;
 
   return (
-    <div className="sec-card" data-faturamento-compras="consulta">
+    <BlocoVn painel="faturamento-compras" titulo="Faturamento de Compras — NF do Fornecedor" extra={
+      <select className="acn-input acn-select-mini" value={filtro} onChange={e => setFiltro(e.target.value)} aria-label="Situação do faturamento">
+        <option value="">Todos os status</option>
+        <option value="aguardando_recebimento">Aguardando recebimento</option>
+        <option value="liberado">Liberado p/ pagamento</option>
+        <option value="pago">Pago</option>
+      </select>
+    }>
+     <div data-faturamento-compras="consulta">
       <Faixa tom="info" acao={aoAbrirContas ? <Botao pequeno onClick={aoAbrirContas}>Abrir as Contas a pagar</Botao> : undefined}>
         Esta lista ficou só para consulta: a compra se paga pelos títulos das notas de entrada, nas Contas a pagar, e passa a "Pago" sozinha quando todos os títulos das notas ligadas ao pedido são pagos.
       </Faixa>
-      <div className="sec-hdr no-collapse">
-        <span className="acn-cab-titulo"><Icone path={mdiFileDocumentOutline} size={16} /> Faturamento de Compras — NF do Fornecedor</span>
-        <select className="acn-input acn-select-mini" value={filtro} onChange={e => setFiltro(e.target.value)} aria-label="Situação do faturamento">
-          <option value="">Todos os status</option>
-          <option value="aguardando_recebimento">Aguardando recebimento</option>
-          <option value="liberado">Liberado p/ pagamento</option>
-          <option value="pago">Pago</option>
-        </select>
-      </div>
       {filtrados.length === 0 ? (
         <div className="acn-empty">Nenhum registro de faturamento.</div>
       ) : (
@@ -414,19 +403,37 @@ function SecaoFaturamentoCompras({ faturamentos, currentUser, aoAbrirContas }: L
           </table>
         </div>
       )}
-    </div>
+     </div>
+    </BlocoVn>
   );
 }
 
+type LinhaDeCentro = { key: string; nome: string; total: number; count: number; compras: Livre[]; centroId?: string };
+
 // ─── Componente principal ─────────────────────────────────────────────────────
 export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [centros,  setCentros]  = useState<Livre[]>([]);
+  const [centros,  setCentros]  = useState<CentroDeCusto[]>([]);
   const [compras,  setCompras]  = useState<Livre[]>([]);
   const [despesas, setDespesas] = useState<Livre[]>([]);
   const [faturamentos, setFaturamentos] = useState<Livre[]>([]);
   const [loading,  setLoading]  = useState(true);
   const [modalCentros, setModalCentros] = useState(false);
-  const [modalCompras, setModalCompras] = useState<Livre | null>(null);
+  const [modalCompras, setModalCompras] = useState<{ centro: string; compras: Livre[] } | null>(null);
+  // visual novo (26/12/2026): Lista (o centro ao lado) ou Tabela; na Lista, o pagamento das compras é uma visão à parte
+  const [ver, visao] = useListaOuTabela('financeiro', 'centros');
+  const [mostrar, setMostrar] = useState('centros');
+  const [escolhido, setEscolhido] = useState<string | null>(null);
+  // os lançamentos que as fichas usam: uma leitura para a lista inteira, refeita quando a tela relê ou quando a pessoa pede de novo
+  const movimentos = useRef<ReturnType<typeof carregarMovimentosCentros> | null>(null);
+  const [versao, setVersao] = useState(0);
+  const lerMovimentos = useCallback((deNovo: boolean) => {
+    if (deNovo || !movimentos.current) {
+      const lendo = carregarMovimentosCentros();
+      movimentos.current = lendo;
+      lendo.catch(() => { if (movimentos.current === lendo) movimentos.current = null; });
+    }
+    return movimentos.current!;
+  }, []);
   // 26/11/2026 (Fase 4 do plano de endereços): a aba tem endereço (#/financeiro/pendencias…); Centros de custo é a padrão e fica sem nome na barra
   const [abaFin, setAbaFin] = useAbaNoEndereco({ tela: 'financeiro', permitida: a => (a === 'conciliacao' ? podeVerSaldos(currentUser) : (a !== 'contas_a_pagar' && a !== 'contas_a_receber' && a !== 'fluxo_de_caixa' && a !== 'por_empresa') || podeVerContasAPagar(currentUser)),inicial: () => registroDaTelaNoEndereco(enderecoAtual(), 'financeiro')?.tipo === 'tarefa' ? 'kanban' : null });
   // Fase 6 (26/11/2026): a tarefa do Financeiro (`#/financeiro/tarefa/<código>`) mora na aba Tarefas: com a tela já aberta, um endereço de tarefa (Voltar, Avançar, link ou aviso) troca para essa aba, que lê o endereço e abre a tarefa.
@@ -478,24 +485,25 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
     }
     const [{ data: cData }, { data: pData }, { data: fData }, { data: dData }] = leituras;
     setErroCarga('');
-    setCarregouUmaVez(true);
-    setCentros(cData || []);
     const comValor = await anexarValoresDosPedidos(pData || [], true);   // V3b: o valor da compra mora em `pcp_pedidos_compra_valores`
     if (comValor.erro) { setErroCarga('Não foi possível ler os valores das compras: ' + comValor.erro); setLoading(false); return; }
     // V4b (26/11/2026): idem o valor de cada pagamento (`pcp_pedidos_faturamento_valores`)
     const fatComValor = await anexarValoresDoFaturamento<Livre>(fData || [], true);
     if (fatComValor.erro) { setErroCarga('Não foi possível ler os valores dos pagamentos: ' + fatComValor.erro); setLoading(false); return; }
+    setCarregouUmaVez(true);   // só depois dos valores: antes disso a tela mostraria zeros
+    setCentros(cData || []);
     setCompras(comValor.pedidos);
     setFaturamentos(fatComValor.faturamentos);
     setDespesas(dData || []);
     setLoading(false);
+    movimentos.current = null; setVersao(v => v + 1);
     // Etapa 15e-2: a faixa "mês fechado" — se a leitura falhar, só não mostra a faixa (a trava é conferida no banco ao gravar)
     lerFechamentos().then(setFechamentos).catch(() => setFechamentos([]));
     // Etapa 15b (05/10/2026): centro com responsável e orçamento no mês, a partir de 80% / 100% → menção, uma vez por faixa e mês.
     // Só avisa. Falha aqui não pode atrapalhar a tela: o aviso tenta de novo na próxima vez que o Financeiro abrir.
     try {
       const hoje = new Date();
-      if ((cData || []).some((c: Livre) => c.ativo && c.responsavel_email)) {
+      if ((cData || []).some((c: CentroDeCusto) => c.ativo && c.responsavel_email)) {
         const orcLinhas = await carregarOrcamentoDoAno(hoje.getFullYear());
         // 26/11/2026: o aviso lia `pData`/`fData` (sem o dinheiro, que saiu das colunas antigas na V3d) e subestimava o consumo do orçamento; lê as listas com os valores recolocados
         const contas = await lerContasAPagarDosCentros();   // P3b: a conta a pagar em aberto é comprometido do centro
@@ -539,16 +547,16 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   // pedidos de compra quanto despesas avulsas, e propaga cada valor também
   // para todos os ANCESTRAIS do centro (um pedido/despesa de um centro
   // filho conta também no total do pai, do avô, etc — até a raiz).
-  const centrosPorId = Object.fromEntries(centros.map((c: Livre) => [c.id, c]));
+  const centrosPorId = Object.fromEntries(centros.map(c => [c.id, c]));
   const ancestraisEDe = (centroId: string) => {
-    const cadeia: Livre[] = [];
-    let atual = centrosPorId[centroId];
+    const cadeia: CentroDeCusto[] = [];
+    let atual: CentroDeCusto | null = centrosPorId[centroId];
     let guarda = 0;
     while (atual && guarda++ < 10) { cadeia.push(atual); atual = atual.parent_id ? centrosPorId[atual.parent_id] : null; }
     return cadeia;
   };
   const porCentro: Record<string, { nome: string; total: number; count: number; compras: Livre[]; centroId?: string }> = {};
-  const addAoCentro = (centro: Livre, valor: number, item: Livre) => {
+  const addAoCentro = (centro: CentroDeCusto, valor: number, item: Livre) => {
     const key = labelHierarquico(centro, centros) + ' — ' + centro.nome;
     if (!porCentro[key]) porCentro[key] = { nome: key, total: 0, count: 0, compras: [], centroId: centro.id };
     porCentro[key].total += valor;
@@ -597,131 +605,32 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
 
   const anos = Array.from({ length: 5 }, (_, i) => String(now.getFullYear() - i));
 
-  if (abaFin === 'pendencias') {
-    return (
-      <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
-        <PendenciasDoFinanceiro currentUser={currentUser} />
-      </div>
-    );
-  }
+  const abas = <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />;
 
-  if (abaFin === 'contas_a_pagar') {
+  // As outras abas entram no visual novo nas próximas fatias da etapa 20: por ora, só a moldura e as cores.
+  if (abaFin !== 'centros') {
     return (
-      <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
-        <TelaSobDemanda><ContasAPagarTela currentUser={currentUser} /></TelaSobDemanda>
-      </div>
-    );
-  }
-
-  if (abaFin === 'por_empresa') {
-    return (
-      <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
-        <TelaSobDemanda><VisaoPorEmpresaTela currentUser={currentUser} /></TelaSobDemanda>
-      </div>
-    );
-  }
-
-  if (abaFin === 'fluxo_de_caixa') {
-    return (
-      <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
-        <TelaSobDemanda><FluxoDeCaixaTela currentUser={currentUser} /></TelaSobDemanda>
-      </div>
-    );
-  }
-  if (abaFin === 'contas_a_receber') {
-    return (
-      <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
-        <TelaSobDemanda><ContasAReceberTela currentUser={currentUser} /></TelaSobDemanda>
-      </div>
-    );
-  }
-
-  if (abaFin === 'pagamentos') {
-    return (
-      <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
-        <PagamentosTerceirosTab currentUser={currentUser} />
-      </div>
-    );
-  }
-
-  if (abaFin === 'entrada') {
-    return (
-      <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
-        <TelaSobDemanda><FiscalEntradaTela currentUser={currentUser} /></TelaSobDemanda>
-      </div>
-    );
-  }
-
-  if (abaFin === 'cartoes') {
-    return (
-      <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
-        <TelaSobDemanda><CartoesTela currentUser={currentUser} /></TelaSobDemanda>
-      </div>
-    );
-  }
-
-  if (abaFin === 'mercado_livre') {
-    return (
-      <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
-        <TelaSobDemanda><MercadoLivreTela currentUser={currentUser} tela="financeiro" /></TelaSobDemanda>
-      </div>
-    );
-  }
-
-  if (abaFin === 'veiculos') {
-    return (
-      <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
-        <TelaSobDemanda><FiscalVeiculosTela currentUser={currentUser} tela="financeiro" /></TelaSobDemanda>
-      </div>
-    );
-  }
-
-  if (abaFin === 'conciliacao') {
-    return (
-      <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
-        <ConciliacaoBancaria currentUser={currentUser} />
-      </div>
-    );
-  }
-
-  if (abaFin === 'kanban') {
-    return (
-      <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
-        <FinanceiroKanban currentUser={currentUser} />
-      </div>
-    );
-  }
-
-  if (abaFin === 'demandas') {
-    return (
-      <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
-        <Faixa tom="info" acao={<Botao pequeno onClick={() => setAbaFin('pagamentos')}>Abrir Pagamentos de terceiros</Botao>}>
-          O pedido de pagamento de serviço de terceiro não nasce mais aqui: ele chega como cartão na aba Pagamentos de terceiros, com a nota fiscal anexada.
-        </Faixa>
-        <DemandaAvulsaPanel currentUser={currentUser} setor="Financeiro" />
-      </div>
-    );
-  }
-
-  if (abaFin === 'custoop') {
-    return (
-      <div className="acn-fin">
-        <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
-        <CustoPorOp currentUser={currentUser} />
-      </div>
+      <TelaVn rola className="acn-fin acn-finv" abas={abas}>
+        {abaFin === 'pendencias' && <PendenciasDoFinanceiro currentUser={currentUser} />}
+        {abaFin === 'contas_a_pagar' && <TelaSobDemanda><ContasAPagarTela currentUser={currentUser} /></TelaSobDemanda>}
+        {abaFin === 'por_empresa' && <TelaSobDemanda><VisaoPorEmpresaTela currentUser={currentUser} /></TelaSobDemanda>}
+        {abaFin === 'fluxo_de_caixa' && <TelaSobDemanda><FluxoDeCaixaTela currentUser={currentUser} /></TelaSobDemanda>}
+        {abaFin === 'contas_a_receber' && <TelaSobDemanda><ContasAReceberTela currentUser={currentUser} /></TelaSobDemanda>}
+        {abaFin === 'pagamentos' && <PagamentosTerceirosTab currentUser={currentUser} />}
+        {abaFin === 'entrada' && <TelaSobDemanda><FiscalEntradaTela currentUser={currentUser} /></TelaSobDemanda>}
+        {abaFin === 'cartoes' && <TelaSobDemanda><CartoesTela currentUser={currentUser} /></TelaSobDemanda>}
+        {abaFin === 'mercado_livre' && <TelaSobDemanda><MercadoLivreTela currentUser={currentUser} tela="financeiro" /></TelaSobDemanda>}
+        {abaFin === 'veiculos' && <TelaSobDemanda><FiscalVeiculosTela currentUser={currentUser} tela="financeiro" /></TelaSobDemanda>}
+        {abaFin === 'conciliacao' && <ConciliacaoBancaria currentUser={currentUser} />}
+        {abaFin === 'kanban' && <FinanceiroKanban currentUser={currentUser} />}
+        {abaFin === 'demandas' && (<>
+          <Faixa tom="info" acao={<Botao pequeno onClick={() => setAbaFin('pagamentos')}>Abrir Pagamentos de terceiros</Botao>}>
+            O pedido de pagamento de serviço de terceiro não nasce mais aqui: ele chega como cartão na aba Pagamentos de terceiros, com a nota fiscal anexada.
+          </Faixa>
+          <DemandaAvulsaPanel currentUser={currentUser} setor="Financeiro" />
+        </>)}
+        {abaFin === 'custoop' && <CustoPorOp currentUser={currentUser} />}
+      </TelaVn>
     );
   }
 
@@ -740,49 +649,69 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
     } catch (e: any) { alert('Não foi possível gerar a planilha: ' + (e?.message || e)); }
   };
 
-  const kpis = [
-    { label: 'Total Gasto', value: fmtR(totalGasto), sub: 'no período filtrado', tom: 'ok' },
-    { label: 'Centros Ativos', value: String(centros.filter(c => c.ativo).length), sub: 'centros de custo', tom: 'info' },
-    { label: 'Recebidas', value: String(totalRecebidas), sub: 'compras recebidas', tom: 'ok' },
-    { label: 'Pendentes', value: String(totalPendentes), sub: 'aguardando', tom: 'atencao' },
-    { label: 'Sem Centro', value: String(totalSemCentro), sub: 'sem centro vinculado — clique para corrigir', tom: 'erro', onClick: () => setSemCentroAberto(true) },
-  ];
-
-  return (
-    <div className="acn-fin">
-      <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />
-
-      {/* Header */}
-      <div className="sec-card">
-        <div className="sec-hdr no-collapse">
-          <div>
-            <span className="acn-cab-titulo"><Icone path={mdiCashMultiple} size={16} /> Financeiro — Centro de Custos</span>
-            <div className="acn-ajuda">Controle de despesas de compras por centro de custo</div>
+  const numeros = [
+    { rotulo: 'Total gasto', valor: fmtR(totalGasto), sub: 'no período filtrado' },
+    { rotulo: 'Centros ativos', valor: String(centros.filter(c => c.ativo).length), sub: 'centros de custo' },
+    { rotulo: 'Recebidas', valor: String(totalRecebidas), sub: 'compras recebidas' },
+    { rotulo: 'Pendentes', valor: String(totalPendentes), sub: 'aguardando', tom: totalPendentes ? 'atencao' as const : undefined },
+    { rotulo: 'Sem centro', valor: String(totalSemCentro), sub: 'em qualquer período', tom: totalSemCentro ? 'ruim' as const : undefined },
+  ].map(({ sub, valor, ...d }) => ({ ...d, valor: <>{valor}<small>{sub}</small></> }));
+  const faixaSemCentro = totalSemCentro > 0 && (
+    <FaixaVn tom="ruim" titulo={`${totalSemCentro} compra(s) sem centro de custo`} acao={<Botao pequeno onClick={() => setSemCentroAberto(true)}>Corrigir</Botao>}>Elas ficam fora do painel e dos totais de cada centro.</FaixaVn>
+  );
+  const grafico = (
+    <div className="acn-fin-barras">
+      {listacentros.slice(0, 10).map(c => (
+        <div key={c.key} className="acn-fin-barra">
+          <div className="acn-fin-barra-nome">{c.nome}</div>
+          <div className="acn-fin-barra-trilho">
+            <i className={c.total > 0 ? 'tem' : ''} style={{ width: `${maxBarVal > 0 ? (c.total / maxBarVal * 100) : 0}%` }} />
           </div>
-          <div className="acn-cab-filtros">
-            {isAdmin && (
-              <Botao pequeno variante="primario" icone={mdiTagOutline} onClick={() => setModalCentros(true)}>Gerenciar Centros</Botao>
-            )}
-            <Botao pequeno icone={mdiLockOutline} onClick={() => setModalFechamento(true)} title="Fechar o mês (trava despesas e a correção de compras) ou ver o que já foi fechado">Fechamento do mês</Botao>
-            <Botao pequeno icone={mdiRefresh} onClick={carregar} title="Atualizar" aria-label="Atualizar" />
-          </div>
+          <div className="acn-fin-barra-valor acn-num">{fmtR(c.total)}</div>
+          <div className="acn-fin-barra-qtd">{c.count}pc</div>
         </div>
-      </div>
-
-      {/* Etapa 15e-2: o mês que o filtro mostra está fechado? */}
-      {(() => {
+      ))}
+    </div>
+  );
+  const resumoDosCentros = (<>
+    <DadosVn dados={numeros} />
+    {listacentros.length > 0 ? <CartaoVn titulo="Despesas por centro de custo" extra={<Botao pequeno icone={mdiFileExcelOutline} onClick={exportarConsolidado}>Exportar para Excel</Botao>}>{grafico}</CartaoVn> : <div className="acn-empty">Nenhuma compra encontrada no período.</div>}
+  </>);
+  const semLeitura = !!erroCarga && !carregouUmaVez;
+  const naLista = ver === 'lista';
+  const centrosNaTela = naLista && mostrar === 'centros';
+  const mesFechado = (() => {
         const f = filtroMes && filtroAno ? fechamentoVigente(fechamentos, { ano: Number(filtroAno), mes: Number(filtroMes) }) : null;
         return f ? (
-          <div className="acn-fin-espaco">
             <Faixa tom="info">{nomeDoMes({ ano: f.ano, mes: f.mes })} está <strong>fechado</strong>{f.fechado_por_nome ? ` (por ${f.fechado_por_nome}, em ${new Date(f.fechado_em).toLocaleDateString('pt-BR')})` : ''}: despesas avulsas, a correção das compras criadas nele, as contas a pagar e a receber do mês e as baixas com data dentro dele estão travadas. Só o Admin reabre (Fechamento do mês).</Faixa>
-          </div>
         ) : null;
-      })()}
+  })();
+  const recebidasDe = (c: LinhaDeCentro) => c.compras.filter(p => p.status_compra === 'Recebido').length;
+  const pendentesDe = (c: LinhaDeCentro) => c.compras.filter(p => p.status_compra === 'Pendente').length;
+  const chaveDoCentro = (id: string) => { const c = centrosPorId[id]; return c ? labelHierarquico(c, centros) + ' — ' + c.nome : ''; };
+  const periodo = [filtroMes && new Date(2000, Number(filtroMes) - 1, 1).toLocaleString('pt-BR', { month: 'long' }), filtroAno].filter(Boolean).join(' de ') || 'todo o período';
+  const lancamentos = (lista: Livre[]) => (
+    <ParteVn titulo={`Compras e despesas de ${periodo}${filtroStatus ? ` · ${filtroStatus}` : ''}`} extra={<span className="acn-fraco" role="status">{loading ? 'Atualizando… · ' : ''}{lista.length} lançamento(s) · {fmtR(totalDosLancamentos(lista))}</span>}>
+      <LancamentosDoCentro compras={lista} todasDespesas={despesas} currentUser={currentUser} aoGravar={carregar} parada={loading || !!erroCarga} />
+    </ParteVn>
+  );
+  const semCentroNoNome = <SeloVn tom="ruim">Sem centro</SeloVn>;
 
-      {/* Filtros */}
-      <div className="sec-card">
-        <div className="acn-filtros">
-          <span className="acn-label">Filtrar por:</span>
+  return (
+    <TelaVn className="acn-fin acn-finv acn-pcp" abas={abas} rola={!centrosNaTela} barra={<>
+      <div className="acn-pcp-topo" data-aberta={centrosNaTela && escolhido ? '' : undefined}>
+        <BarraVn direita={<>
+          {isAdmin && <Botao pequeno icone={mdiTagOutline} onClick={() => setModalCentros(true)}>Gerenciar Centros</Botao>}
+          <Botao pequeno icone={mdiLockOutline} onClick={() => setModalFechamento(true)} title="Fechar o mês (trava despesas e a correção de compras) ou ver o que já foi fechado">Fechamento do mês</Botao>
+          <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={loading} title={loading ? 'Atualizando…' : 'Atualizar'} aria-label="Atualizar" />
+          {visao}
+        </>}>
+          {naLista && <Chips rotulo="O que mostrar" ativo={mostrar} onChange={setMostrar} itens={[
+            { id: 'centros', rotulo: 'Centros', titulo: 'Quanto cada centro gastou no período' },
+            { id: 'numeros', rotulo: 'Números', titulo: 'O total do período, o gráfico por centro e a planilha' },
+            { id: 'pagamento', rotulo: 'Pagamento das compras', titulo: 'A situação do pagamento de cada compra, só para consulta' },
+          ]} />}
+          {!(naLista && mostrar === 'pagamento') && (<>
           <select className="acn-input acn-select-mini" value={filtroMes} onChange={e => setFiltroMes(e.target.value)} aria-label="Mês">
             <option value="">Todos os meses</option>
             {['01','02','03','04','05','06','07','08','09','10','11','12'].map(m => (
@@ -802,74 +731,51 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
             ))}
           </select>
           {/* Etapa 7.46: sem nenhuma leitura boa, "0 compra(s)" seria mentira */}
-          {!(erroCarga && !carregouUmaVez) && (
-            <span className="acn-ajuda acn-filtros-dir">
-              {comprasFiltradas.length} compra(s) no período
-            </span>
-          )}
-        </div>
+          {!semLeitura && <span className="acn-ajuda">{comprasFiltradas.length} compra(s) no período</span>}
+          </>)}
+        </BarraVn>
       </div>
-
-      {/* Etapa 7.46: a leitura falhou — avisa em vez de mostrar zeros */}
-      {erroCarga && (
-        <div className="acn-fin-espaco">
+      <div className="acn-pcp-faixas">
+        {/* Etapa 7.46: a leitura falhou — avisa em vez de mostrar zeros */}
+        {erroCarga && (
           <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>
             Não foi possível ler o Financeiro ({erroCarga}). Isso não quer dizer que não haja compras ou despesas.{carregouUmaVez ? ' Os números abaixo são os da última leitura que deu certo.' : ''}
           </Faixa>
-        </div>
+        )}
+        {/* Etapa 15e-2: o mês que o filtro mostra está fechado? */}
+        {!(naLista && mostrar === 'pagamento') && mesFechado}
+        {centrosNaTela && !semLeitura && carregouUmaVez && faixaSemCentro}
+      </div>
+    </>}>
+      {centrosNaTela && (
+        <ListaDetalhe<LinhaDeCentro> itens={semLeitura ? [] : listacentros} chave={c => c.centroId ?? c.key} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de centros" avisoFora={erroCarga ? null : <>Este centro não tem mais compra nem despesa no período escolhido.</>}
+          linha={c => { const centro = c.centroId ? centrosPorId[c.centroId] : null; const rec = recebidasDe(c), pend = pendentesDe(c); return (
+            <ItemVn codigo={centro ? labelHierarquico(centro, centros) : c.nome} selo={c.centroId ? <b className="acn-num">{fmtR(c.total)}</b> : semCentroNoNome} titulo={centro ? centro.nome : fmtR(c.total)}
+              sub={[`${c.count} lançamento(s)`, rec && `${rec} recebida(s)`, pend && `${pend} pendente(s)`].filter(Boolean).join(' · ')} />
+          ); }}
+          aviso={loading && !carregouUmaVez ? <div className="acn-empty">Carregando...</div> : semLeitura ? <div className="acn-empty">Não foi possível ler os centros agora.</div> : !listacentros.length && <div className="acn-empty">Nenhuma compra encontrada no período.</div>}
+          detalhe={c => c.centroId
+            ? <DetalheDoCentro centroId={c.centroId} centros={centros} currentUser={currentUser} lerMovimentos={lerMovimentos} versao={versao} anoInicial={Number(filtroAno) || undefined} mesInicial={Number(filtroMes) || undefined}
+                lancamentos={id => lancamentos(porCentro[chaveDoCentro(id)]?.compras || [])} />
+            : <div className="acn-fin-corpo">
+                <TituloVn selos={semCentroNoNome} sub="Estas compras têm só o texto do centro, sem a ligação: não entram no painel de nenhum centro.">{c.nome}</TituloVn>
+                {lancamentos(porCentro[c.key]?.compras || [])}
+              </div>}
+          semEscolha={semLeitura || !carregouUmaVez ? undefined : (
+            <div className="acn-pcp-inicio">
+              <p>Escolha um centro para ver o orçado, o realizado, o comprometido e os lançamentos dele.</p>
+              {resumoDosCentros}
+            </div>
+          )} />
       )}
 
-      {loading ? (
-        <div className="acn-empty">Carregando...</div>
-      ) : (erroCarga && !carregouUmaVez) ? null : (
-        <>
-          {/* KPI Cards */}
-          <div className="acn-kpis">
-            {kpis.map((k) => (
-              <div key={k.label} className={'acn-kpi' + (k.onClick ? ' clicavel' : '')}
-                {...(k.onClick ? { onClick: k.onClick, role: 'button', tabIndex: 0, 'aria-label': `${k.label}: ${k.value}. ${k.sub}`, onKeyDown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); k.onClick(); } } } : {})}>
-                <span className="rot"><i data-acn-familia={k.tom} />{k.label}</span>
-                <span className="val acn-num">{k.value}</span>
-                <span className="sub">{k.sub}</span>
-              </div>
-            ))}
-          </div>
-
-          {/* Gráfico de barras */}
-          {listacentros.length > 0 && (
-            <div className="sec-card">
-              <div className="sec-hdr no-collapse">
-                <span className="acn-cab-titulo"><Icone path={mdiChartBar} size={16} /> Despesas por Centro de Custo</span>
-              </div>
-              <div className="sec-body">
-                <div className="acn-fin-barras">
-                  {listacentros.slice(0, 10).map(c => (
-                    <div key={c.key} className="acn-fin-barra">
-                      <div className="acn-fin-barra-nome">{c.nome}</div>
-                      <div className="acn-fin-barra-trilho">
-                        <i className={c.total > 0 ? 'tem' : ''} style={{ width: `${maxBarVal > 0 ? (c.total / maxBarVal * 100) : 0}%` }} />
-                      </div>
-                      <div className="acn-fin-barra-valor acn-num">{fmtR(c.total)}</div>
-                      <div className="acn-fin-barra-qtd">{c.count}pc</div>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            </div>
-          )}
-
-          {/* Tabela de centros */}
-          <div className="sec-card">
-            <div className="sec-hdr no-collapse">
-              <span className="acn-cab-titulo"><Icone path={mdiFolderOutline} size={16} /> Consolidado por Centro de Custo</span>
-              <div className="acn-cab-filtros">
-                <span className="acn-ajuda">
-                  Clique em um centro para ver o painel (orçado × realizado × comprometido); "Ver" abre as compras
-                </span>
-                <Botao pequeno icone={mdiFileExcelOutline} onClick={exportarConsolidado} disabled={listacentros.length === 0}>Exportar para Excel</Botao>
-              </div>
-            </div>
-
+      {!centrosNaTela && (loading && !carregouUmaVez ? <div className="acn-empty">Carregando...</div> : semLeitura ? null : (<>
+        {!naLista && (<>
+          <DadosVn dados={numeros} />
+          {faixaSemCentro}
+          {listacentros.length > 0 && <BlocoVn titulo="Despesas por Centro de Custo">{grafico}</BlocoVn>}
+          <BlocoVn titulo="Consolidado por Centro de Custo" extra={<Botao pequeno icone={mdiFileExcelOutline} onClick={exportarConsolidado} disabled={listacentros.length === 0}>Exportar para Excel</Botao>}>
+            <p className="acn-ajuda">Clique em um centro para ver o painel (orçado × realizado × comprometido); "Ver" abre as compras.</p>
             {listacentros.length === 0 ? (
               <div className="acn-empty">Nenhuma compra encontrada no período.</div>
             ) : (
@@ -884,13 +790,12 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
                   </thead>
                   <tbody>
                     {listacentros.map(c => {
-                      const recebidas = c.compras.filter(p => p.status_compra === 'Recebido').length;
-                      const pend  = c.compras.filter(p => p.status_compra === 'Pendente').length;
+                      const recebidas = recebidasDe(c), pend = pendentesDe(c);
                       const semCC = c.key === '(Sem Centro)';
                       return (
                         <tr key={c.key} className="acn-fin-linha"
                           title={c.centroId ? 'Abrir o painel deste centro' : undefined}
-                          onClick={() => (c.centroId ? setPainelCentro(c.centroId) : setModalCompras({ centro: { nome: c.nome }, compras: c.compras }))}>
+                          {...comoBotao(() => (c.centroId ? setPainelCentro(c.centroId) : setModalCompras({ centro: c.nome, compras: c.compras })))} role={undefined} aria-label={`Abrir ${c.nome}`}>
                           <td>
                             <div className="acn-fin-centro">
                               {semCC && <span className="acn-txt-erro"><Icone path={mdiAlertOutline} size={16} /></span>}
@@ -911,7 +816,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
                             {pend > 0 && <Selo familia="atencao" ponto={false}>{pend}</Selo>}
                           </td>
                           <td className="acn-fin-c">
-                            <Botao pequeno onClick={e => { e.stopPropagation(); setModalCompras({ centro: { nome: c.nome }, compras: c.compras }); }}>Ver</Botao>
+                            <Botao pequeno onClick={e => { e.stopPropagation(); setModalCompras({ centro: c.nome, compras: c.compras }); }}>Ver</Botao>
                           </td>
                         </tr>
                       );
@@ -928,11 +833,11 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
                 </table>
               </div>
             )}
-          </div>
-
-          <SecaoFaturamentoCompras faturamentos={faturamentos} currentUser={currentUser} aoAbrirContas={podeVerContasAPagar(currentUser) ? () => setAbaFin('contas_a_pagar') : undefined} />
-        </>
-      )}
+          </BlocoVn>
+        </>)}
+        {naLista && mostrar === 'numeros' && <>{faixaSemCentro}{resumoDosCentros}</>}
+        {!(naLista && mostrar === 'numeros') && <SecaoFaturamentoCompras faturamentos={faturamentos} currentUser={currentUser} aoAbrirContas={podeVerContasAPagar(currentUser) ? () => setAbaFin('contas_a_pagar') : undefined} />}
+      </>))}
 
       {/* Modais */}
       {modalCentros && (
@@ -949,11 +854,10 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
 
       {painelCentro && (
         <PainelCentroCusto centroId={painelCentro} centros={centros} currentUser={currentUser} onClose={() => setPainelCentro(null)}
-          onVerLancamentos={(centro: Livre) => {
-            const chave = labelHierarquico(centro, centros) + ' — ' + centro.nome;
-            const linha = porCentro[chave];
+          onVerLancamentos={centro => {
+            const chave = chaveDoCentro(centro.id);
             setPainelCentro(null);
-            setModalCompras({ centro: { nome: chave }, compras: linha?.compras || [] });
+            setModalCompras({ centro: chave, compras: porCentro[chave]?.compras || [] });
           }} />
       )}
 
@@ -967,6 +871,6 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
           onClose={() => setModalCompras(null)}
         />
       )}
-    </div>
+    </TelaVn>
   );
 }

@@ -15,12 +15,12 @@ import { ehAdminOuGerente } from './utils/permissoes';
 import { logChange } from './AuditSystem';
 import { confirmar } from './Feedback';
 import { hojeISO, diaISO, Faixa, Botao, Chips } from './Interface';
-import Icone from './Icone';
-import { mdiReceiptTextOutline, mdiPencilOutline, mdiCartOutline, mdiContentSaveOutline } from '@mdi/js';
+import { mdiContentSaveOutline } from '@mdi/js';
 import { AnexosDespesa } from './DespesaAnexos';
 import { conferirMesesAbertos, mesDe, mesDoLancamento, mesDaCompra } from './CentroCustoFechamento';
 import { CampoMoeda } from './CampoMoeda';
 import type { Livre } from './LivreTipos';
+import { JanelaDoCentro } from './CentroCustoJanela';   // visual novo (etapa 20, 26/12/2026)
 import type { Database as BancoFin } from './banco/tipos.financeiro';
 
 export async function fetchCentrosCusto(incluirInativos = false) {
@@ -303,15 +303,15 @@ export function ModalLancarMedicao({ contrato, currentUser, onClose, onSaved }: 
     onSaved?.();
   };
 
-  // Etapa 12e10 (05/10/2026): na moldura das janelas do sistema (título, corpo, rodapé com o botão principal à direita).
-  // Sem z-index próprio, de propósito: ela abre DENTRO da janela "Compras — centro" e fica por cima dela pela ordem no documento.
+  // Abre de dentro da janela "Compras" do centro ou da ficha dele; a camada é a mesma das janelas de correção, acima das duas.
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cc-medicao" role="dialog" aria-label="Lançar medição">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiReceiptTextOutline} size={16} /> Lançar Medição — {contrato.descricao}</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaDoCentro classeFundo="acn-fin-sobre-edicao" className="acn-cc-medicao" tamanho="pequena" nome="Lançar medição" titulo="Lançar medição" sub={contrato.descricao} ocupada={salvando} onFechar={onClose}
+      rodape={<>
+        <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando || !!erroLeitura}>
+          {salvando ? 'Salvando...' : 'Lançar Medição'}
+        </Botao>
+        <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
           <div className="acn-ajuda">
             Total negociado: <strong>R$ {totalNegociado.toLocaleString('pt-BR',{minimumFractionDigits:2})}</strong>
             {' · '}Já pago: <strong>{jaPago == null ? '...' : `R$ ${jaPago.toLocaleString('pt-BR',{minimumFractionDigits:2})}`}</strong>
@@ -346,15 +346,7 @@ export function ModalLancarMedicao({ contrato, currentUser, onClose, onSaved }: 
             <label className="acn-label" htmlFor="mm-data">Data</label>
             <input id="mm-data" type="date" className="acn-input" value={data} onChange={e => setData(e.target.value)} />
           </div>
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando || !!erroLeitura}>
-            {salvando ? 'Salvando...' : 'Lançar Medição'}
-          </Botao>
-          <Botao onClick={onClose}>Cancelar</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaDoCentro>
   );
 }
 
@@ -541,18 +533,19 @@ export function ModalEditarLancamento({ lancamento, jaPago = 0, medicoes = 0, cu
     onClose();
   };
 
-  // Etapa 12e10 (05/10/2026): na moldura das janelas do sistema. O z-index (2300) é o de antes, por classe: fica acima da lista de
-  // compras do centro (2100), que é de onde esta janela abre, e abaixo da ficha do centro (2600).
+  // O z-index (2300) é o de antes, por classe: fica acima da lista de compras do centro (2100), que é de onde esta janela abre, e abaixo da ficha do centro (2600).
   return (
-    <div className="modal-overlay acn-fin-sobre-edicao"
-      onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cc-edit" role="dialog" aria-label="Editar lançamento">
-        <div className="acn-modal-cab">
-          <span className="modal-title">
-            <Icone path={mdiPencilOutline} size={16} /> Editar lançamento{eraContrato ? ' — contrato parcelado' : ehMedicao ? ' — medição' : ''}
-          </span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaDoCentro classeFundo="acn-fin-sobre-edicao" className="acn-cc-edit" tamanho="media" nome="Editar lançamento" titulo={`Editar lançamento${eraContrato ? ' — contrato parcelado' : ehMedicao ? ' — medição' : ''}`} ocupada={salvando} onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" disabled={salvando || mesFechado} onClick={salvar}>{salvando ? 'Salvando...' : 'Salvar'}</Botao>
+        <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
+        <span className="acn-fin-fim">
+          {lancamento?.rateio_grupo_id && (
+            <Botao variante="perigo-sec" disabled={salvando || mesFechado || !irmaosLidos} onClick={excluirRateio} title="Apaga todas as partes do rateio">Excluir o rateio todo</Botao>
+          )}
+          <Botao variante="perigo-sec" disabled={salvando || mesFechado} onClick={excluir}>Excluir</Botao>
+        </span>
+      </>}>
           <div className="acn-ajuda">
             Lançado por {lancamento.criado_por_nome || '—'}
             {lancamento.criado_em ? ` em ${new Date(lancamento.criado_em).toLocaleDateString('pt-BR')}` : ''}.
@@ -653,18 +646,7 @@ export function ModalEditarLancamento({ lancamento, jaPago = 0, medicoes = 0, cu
             <label className="acn-label">Comprovante</label>
             <AnexosDespesa despesaId={lancamento.id} currentUser={currentUser} podeEditar />
           </div>
-        </div>
-        <div className="acn-modal-rodape acn-fin-rodape-editar">
-          <Botao variante="perigo" disabled={salvando || mesFechado} onClick={excluir}>Excluir</Botao>
-          {lancamento?.rateio_grupo_id && (
-            <Botao variante="perigo-sec" disabled={salvando || mesFechado || !irmaosLidos} onClick={excluirRateio} title="Apaga todas as partes do rateio">Excluir o rateio todo</Botao>
-          )}
-          <span className="cresce" />
-          <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" disabled={salvando || mesFechado} onClick={salvar}>{salvando ? 'Salvando...' : 'Salvar'}</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaDoCentro>
   );
 }
 
@@ -729,15 +711,12 @@ export function ModalEditarPedidoCompra({ pedido, currentUser, onClose, onSalvo 
     onClose();
   };
 
-  // Etapa 12e10 (05/10/2026): na moldura das janelas do sistema; o z-index (2300) é o de antes, por classe
   return (
-    <div className="modal-overlay acn-fin-sobre-edicao"
-      onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cc-edit" role="dialog" aria-label="Editar pedido de compra">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiCartOutline} size={16} /> Editar pedido de compra — {pedido.numero_pedido || '—'}</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaDoCentro classeFundo="acn-fin-sobre-edicao" className="acn-cc-edit" tamanho="media" nome="Editar pedido de compra" titulo={`Editar pedido de compra — ${pedido.numero_pedido || '—'}`} ocupada={salvando} onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" disabled={salvando || mesFechado} onClick={salvar}>{salvando ? 'Salvando...' : 'Salvar'}</Botao>
+        <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
+      </>}>
           <div className="acn-ajuda">
             Fornecedor {pedido.fornecedor || '—'} · status {pedido.status_compra || '—'}
             {pedido.numero_oc ? ` · OC ${pedido.numero_oc}` : ''}.
@@ -775,12 +754,6 @@ export function ModalEditarPedidoCompra({ pedido, currentUser, onClose, onSalvo 
               onde cada um tem o seu fluxo e o seu histórico.
             </div>
           </div>
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" disabled={salvando || mesFechado} onClick={salvar}>{salvando ? 'Salvando...' : 'Salvar'}</Botao>
-          <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaDoCentro>
   );
 }

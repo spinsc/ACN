@@ -94,14 +94,19 @@ Se a compra foi no cartão, o título da nota sai das Contas a pagar sozinho. Se
 
 ![A tela de Centros de custo](img/17-centros.jpg)
 
+A tela abre em **Lista**: os centros à esquerda, do que mais gastou para o que menos gastou, e o centro escolhido ao lado, com o painel e as compras e despesas dele. O botão **Tabela** mostra tudo numa página só, com o total. O sistema lembra a sua escolha neste computador.
+
 | O que há na tela | Para que serve |
 |---|---|
+| **Centros**, **Números** e **Pagamento das compras** | Na Lista, trocam o que aparece. Na Tabela, está tudo na mesma página |
 | **Filtros** de mês, ano e etapa | Escolher o período |
-| Os números do alto | Total gasto, centros ativos, compras recebidas, pendentes e **Sem centro** |
-| O gráfico | Despesas por centro |
-| **Consolidado por Centro de Custo** | Uma linha por centro. Clique na linha para abrir o **painel** do centro; **Ver** lista as compras |
-| **Exportar para Excel** | A planilha |
-| **Faturamento de Compras** | Só consulta: quais compras esperam recebimento, estão liberadas ou foram **pagas pelos títulos**. O pagamento é nas Contas a pagar |
+| Os números | Total gasto, centros ativos, compras recebidas e pendentes |
+| A faixa vermelha **compras sem centro** | Quantas compras ninguém ligou a um centro. **Corrigir** abre a lista delas |
+| O gráfico **Despesas por centro** | Em **Números**, e ao lado enquanto nenhum centro está escolhido |
+| **Exportar para Excel** | A planilha com todos os centros. Com um centro aberto, a planilha dele |
+| **Pagamento das compras** | Só consulta: quais compras esperam recebimento, estão liberadas ou foram **pagas pelos títulos**. O pagamento é nas Contas a pagar |
+
+Na Tabela, clique na linha para abrir o **painel** do centro numa janela; **Ver** lista as compras.
 
 **No painel do centro** aparecem o **Orçado**, o **Realizado** (o que já foi pago ou lançado), o **Comprometido** (aprovado e ainda não pago, inclusive as contas em aberto) e o **Saldo**, do mês e do ano. Com 80% do orçamento o painel fica amarelo e com 100%, vermelho (avisa, não impede).
 
@@ -130,7 +135,7 @@ Com o mês fechado:
 
 ## Compras sem centro
 
-A contagem **Sem Centro**, no alto, abre a lista das compras que ninguém ligou a um centro. Escolha o centro em cada linha (ou marque várias e use **Aplicar às marcadas**) e **Conferir e gravar**. Só o Admin e os gerentes gravam.
+A faixa vermelha **compras sem centro**, no alto, abre em **Corrigir** a lista das compras que ninguém ligou a um centro. Escolha o centro em cada linha (ou marque várias e use **Aplicar às marcadas**) e **Conferir e gravar**. Só o Admin e os gerentes gravam.
 
 ## Custo por OP
 

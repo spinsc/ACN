@@ -1,0 +1,76 @@
+/* VISUAL NOVO — FINANCEIRO (etapa 20 do PLANO_VISUAL_NOVO.md, 26/12/2026). A barra, as faixas e os blocos são os do PCP (visual-novo-pcp.css). */
+
+/* o corpo das janelas e da ficha: os assuntos um embaixo do outro */
+.acn-fin-corpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
+.acn-fin-corpo > * { min-width: 0; margin: 0; }
+.acn-fin-corpo .form-group { margin: 0; }
+.acn-fin-corpo .acn-ajuda { margin: 0; }
+html body .acn-vn .acn-fin-corpo .acn-label:not(#acn) { display: block; margin: 0 0 4px; font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--acn-vn-texto) !important; }
+html body .acn-vn .acn-fin-corpo .form-group > .acn-input:not(#acn) { width: 100%; box-sizing: border-box; }
+html body .acn-vn :is(.acn-fin-corpo, .acn-finv) :is(.acn-fraco, .acn-ajuda):not(.acn-txt-erro, .acn-txt-atencao, .acn-txt-ok, .atencao, [data-acn-familia]):not(#acn) { color: var(--acn-vn-apagado) !important; }
+.acn-vn .acn-fin-corpo .acn-quadro { margin: 0; gap: 10px; }
+.acn-fin-fim { display: flex; flex-wrap: wrap; gap: 10px; margin-left: auto; }
+
+/* os números: orçado, realizado, comprometido e saldo */
+.acn-vn .acn-cc-kpi { padding: 9px 12px; border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha-2); }
+.acn-vn .acn-cc-kpi span { font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--acn-vn-apagado); }
+.acn-vn .acn-cc-kpi strong { font-size: 17px; color: var(--acn-vn-tinta); font-variant-numeric: tabular-nums; }
+.acn-vn .acn-cc-kpi em { font-size: 12px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-cc-kpi.negativo { border-color: var(--acn-vn-ruim-borda); background: var(--acn-vn-ruim-fundo); }
+.acn-vn .acn-cc-kpi.negativo :is(span, strong) { color: var(--acn-vn-ruim); }
+.acn-vn .acn-cc-codigo { color: var(--acn-vn-link); }
+.acn-vn .acn-cc-orc label { font-size: 12px; letter-spacing: 0; text-transform: none; color: var(--acn-vn-texto); }
+html body .acn-vn table.acn-tabela tr.acn-cc-mes-atual > td:not(#acn) { background: var(--acn-vn-escolhido) !important; }
+.acn-vn .acn-cc-forn-linha { font-size: 14px; }
+.acn-finv .acn-vn-dados dd > small { display: block; font-size: 12px; font-weight: 400; color: var(--acn-vn-apagado); }
+.acn-finv .acn-pcp-faixas:empty { display: none; }
+.acn-finv .acn-pcp-inicio .acn-vn-cartao { margin-top: 14px; text-align: left; }
+
+/* o gráfico */
+.acn-finv .acn-fin-barra-nome { width: 190px; font-size: 13px; color: var(--acn-vn-texto); }
+.acn-finv .acn-fin-barra-trilho { height: 16px; background: var(--acn-vn-conta); }
+.acn-finv .acn-fin-barra-trilho > i { background: var(--acn-vn-acao); }
+.acn-finv .acn-fin-barra-valor { font-size: 13px; color: var(--acn-vn-tinta); }
+.acn-finv .acn-fin-barra-qtd { font-size: 12px; color: var(--acn-vn-apagado); }
+
+/* a barra */
+html body .acn-finv .acn-pcp-topo select.acn-input:not(#acn) { flex: 0 1 auto; width: auto; max-width: 190px; min-height: 40px; }
+html body .acn-vn .acn-finv .acn-pcp-bloco > h2 select.acn-input:not(#acn), html body .acn-finv .acn-pcp-bloco > h2 select.acn-input:not(#acn) { width: auto; min-height: 40px; margin-left: auto; font-size: 14px; }
+/* a coluna de ações fica presa à direita: com o overflow do visual novo na própria tabela ela não prende */
+html body .acn-vn .acn-fin-corpo .acn-rolagem table:not(.acn-tab-cartoes):not(#acn), html body .acn-vn.acn-finv .acn-rolagem table:not(.acn-tab-cartoes):not(#acn) { overflow: visible; }
+
+@media (max-width: 639.98px) {
+  .acn-finv .acn-fin-barra-nome { width: 100%; }
+  html body .acn-finv .acn-pcp-topo select.acn-input:not(#acn) { flex: 1 1 28%; min-width: 0; }
+  .acn-fin-fim { margin-left: 0; }
+}
+.acn-vn.acn-finv .acn-pcp-topo { margin: 0; }
+/* a folga antiga em volta da tela saiu: a moldura vai de ponta a ponta */
+.acn-vn.acn-fin { padding: 0; }
+html body .acn-finv .acn-pcp-topo select[aria-label="Mês"]:not(#acn) { max-width: 125px; }
+html body .acn-finv .acn-pcp-topo select[aria-label="Ano"]:not(#acn) { max-width: 100px; }
+html body .acn-finv .acn-pcp-topo select[aria-label="Etapa da compra"]:not(#acn) { max-width: 160px; }
+/* o nome inteiro, sem quebrar no meio da palavra */
+.acn-vn .acn-fin-corpo table:not(.acn-tab-cartoes) td.acn-texto-longo { min-width: 170px; overflow-wrap: break-word; }
+/* com um centro aberto em tela estreita, a faixa das compras sem centro também sai do caminho */
+@media (max-width: 951.98px) { .acn-finv .acn-pcp-topo[data-aberta] + .acn-pcp-faixas > .acn-vn-faixa { display: none; } }
+@media (max-width: 639.98px) { html body .acn-finv .acn-pcp-topo select.acn-input:not(#acn) { max-width: none !important; } }
+@media (max-width: 639.98px) {
+  /* celular: os botões correm de lado numa linha, com Lista e Tabela primeiro, para a lista não sumir embaixo da barra */
+  .acn-finv .acn-pcp-topo .acn-vn-barra { gap: 6px; padding-block: 6px; }
+  .acn-finv .acn-pcp-topo .acn-vn-barra > .acn-ajuda { display: none; }
+  .acn-finv .acn-vn-barra > .acn-vn-barra-dir { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; min-width: 0; margin: 0; padding-bottom: 4px; }
+  .acn-finv .acn-vn-barra-dir > * { flex: 0 0 auto; }
+  .acn-finv .acn-vn-barra-dir .acn-vn-visao { order: -1; flex: 0 0 auto; }
+  .acn-finv .acn-pcp-topo .acn-chips:not(.acn-vn-visao) { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; }
+  .acn-finv .acn-pcp-topo .acn-chips:not(.acn-vn-visao) > button { flex: 0 0 auto; white-space: nowrap; }
+  .acn-finv .acn-pcp-faixas > .acn-vn-faixa { gap: 8px; padding: 6px 10px; }
+  .acn-finv:not(.acn-vn-rola) .acn-pcp-faixas > .acn-vn-faixa .acn-vn-faixa-texto > div { display: none; }
+}
+/* dividir em parcelas (janela das Contas a pagar), no celular: os campos maiores do visual novo cabem na largura */
+@media (max-width: 639.98px) {
+  html body .acn-vn table.acn-cap-parcelas:not(#acn) { table-layout: fixed; width: 100%; min-width: 0; }
+  html body .acn-vn .acn-cap-parcelas :is(td, th):not(#acn) { padding-inline: 5px; }
+  .acn-vn .acn-cap-parcelas :is(td, th):first-child { width: 58px; }
+  html body .acn-vn .acn-cap-parcelas .acn-input:not(#acn) { padding-inline: 6px; }
+}
