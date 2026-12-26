@@ -11,6 +11,12 @@ import { buscarPorPalavras, combinaBusca } from './SearchUtils';
 import { estruturaDoKitComValores } from './KitEstrutura';
 import { avisoDoCustoDaNota, type EntradaParaAviso } from './AvisoDoCustoDaNota';
 import { lerCustoDosItens } from './FiscalCustoDados';
+import { podeSairDoDetalhe } from './JanelaFecharFora';
+import { TelaVn, AbasVn, BuscaVn, SeloVn, TituloVn, DadosVn, CartaoVn, AcoesVn } from './VisualNovo';
+import { ListaDetalhe, ItemVn } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
+import { comoBotao } from './VisualNovoPaineis';
+import './visual-novo-formacao.css';
 import { custosDoItem } from './FiscalCusto';
 import { anexarValoresAosItens, gravarValoresDoItem } from './CadastroItensValores';
 import { confirmar, pedirTexto } from './Feedback';
@@ -26,7 +32,7 @@ import Icone from './Icone';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 6 do plano de endereços): o detalhe de uma formação em Preços Formados tem endereço próprio
 import { enderecoAtual, irParaEndereco } from './EnderecoDoNavegador';
-import { montarEnderecoDaAba, registroDaTelaNoEndereco } from './Rotas';
+import { montarEnderecoDaAba, montarEnderecoDoRegistroDaTela, registroDaTelaNoEndereco } from './Rotas';
 import { numeroOuNulo } from './LerValor';
 import { CampoMoeda } from './CampoMoeda';
 import { mdiClose, mdiPlus, mdiPencilOutline, mdiTagOutline, mdiContentSaveOutline, mdiCogOutline, mdiFolderOpenOutline,
@@ -161,6 +167,7 @@ function OplAutocomplete({ value, onSelect }: { value?: OpDaBusca | null; onSele
   const [buscando, setBuscando] = useState(false);
   const [aberto, setAberto]     = useState(false);
   const timerRef                = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const [erro, setErro]         = useState('');
 
   useEffect(() => {
     if (value) setQuery(value.opl);
@@ -173,10 +180,11 @@ function OplAutocomplete({ value, onSelect }: { value?: OpDaBusca | null; onSele
     if (!texto || texto.length < 2) { setRes([]); setAberto(false); return; }
     timerRef.current = setTimeout(async () => {
       setBuscando(true);
-      const { data } = await supabase.from('oples')
+      const { data, error } = await supabase.from('oples')
         .select('id, opl, cliente_nome, status_geral')
         .or(`opl.ilike.%${texto}%,cliente_nome.ilike.%${texto}%`)
         .limit(8);
+      setErro(error ? error.message : '');   // busca que falha não pode parecer "não existe"
       setRes(data || []);
       setBuscando(false);
       setAberto(true);
@@ -207,10 +215,11 @@ function OplAutocomplete({ value, onSelect }: { value?: OpDaBusca | null; onSele
           onFocus={() => resultados.length > 0 && setAberto(true)}
           onBlur={() => setTimeout(() => setAberto(false), 180)} />
         {value && (
-          <Botao variante="perigo-sec" pequeno icone={mdiClose} title="Limpar a OP/OS" aria-label="Limpar a OP/OS" onClick={limpar} />
+          <Botao variante="discreto" pequeno icone={mdiClose} title="Limpar a OP/OS" aria-label="Limpar a OP/OS" onClick={limpar} />
         )}
         {buscando && <span className="acn-ajuda">...</span>}
       </div>
+      {erro && <div className="acn-fp-erro">Não foi possível buscar a OP ({erro}). Digite de novo para tentar outra vez.</div>}
       {aberto && resultados.length > 0 && (
         <div className="acn-fp-sug">
           {resultados.map(op => (
@@ -248,7 +257,7 @@ function agruparPorCategoria<T extends { tipo?: string | null }>(lista: T[]) {
 function FiltroCategoria({ lista, valor, onChange }: { lista: { tipo?: string | null }[]; valor: string; onChange: (v: string) => void }) {
   const nomes = ([...new Set(lista.map(categoriaDe))] as string[]).sort((a, b) => a.localeCompare(b, 'pt-BR'));
   return (
-    <select className="acn-input acn-fp-filtro" value={valor} onChange={e => onChange(e.target.value)}>
+    <select className="acn-input acn-fp-filtro" aria-label="Categoria" value={valor} onChange={e => onChange(e.target.value)}>
       <option value="">Todas as categorias ({lista.length})</option>
       {nomes.map(n => <option key={n} value={n}>{n} ({lista.filter((m) => categoriaDe(m) === n).length})</option>)}
     </select>
@@ -263,7 +272,8 @@ const TituloCategoria = ({ nome, qtd }: { nome: string; qtd: number }) => (
 
 function GerenciarCategorias({ onMudou }: { onMudou?: () => void }) {
   const [cats, setCats] = useState<CategoriaDaFormacao[]>([]);
-  const carregar = () => supabase.from('formacao_precos_tipos').select('id,nome,ativo').order('nome').then(({ data }) => setCats(data || []));
+  const [erroCats, setErroCats] = useState('');
+  const carregar = () => supabase.from('formacao_precos_tipos').select('id,nome,ativo').order('nome').then(({ data, error }) => { setErroCats(error ? error.message : ''); if (!error) setCats(data || []); });
   useEffect(() => { carregar(); }, []);
   const criar = async () => {
     const nome = await pedirTexto('Nome da nova categoria:');
@@ -291,9 +301,10 @@ function GerenciarCategorias({ onMudou }: { onMudou?: () => void }) {
   return (
     <div className="acn-fp-cats">
       <div className="acn-fp-cats-topo">
-        <span className="acn-fp-cats-tit">CATEGORIAS (Gerentes e Admins)</span>
+        <span className="acn-fp-cats-tit">Categorias (Gerentes e Admins)</span>
         <Botao pequeno icone={mdiPlus} onClick={criar}>Nova</Botao>
       </div>
+      {erroCats && <Faixa tom="erro" acao={<Botao pequeno onClick={() => { carregar(); }}>Tentar de novo</Botao>}>Não foi possível ler as categorias ({erroCats}). Isso não quer dizer que não haja nenhuma.</Faixa>}
       {cats.map(c => (
         <div key={c.id} className={'acn-fp-cats-linha' + (c.ativo ? '' : ' inativa')}>
           <span className="acn-fp-cats-nome">{c.nome}{!c.ativo && ' (desativada)'}</span>
@@ -313,6 +324,7 @@ function ModalSalvar({ onSalvar, onClose, salvando, nomeInicial, tipoInicial, ed
   const [tipos, setTipos] = useState<{ id: string; nome: string }[]>([]);
   const [carregandoTipos, setCarregandoTipos] = useState(true);
   const [gerindo, setGerindo] = useState(false);
+  const [erroTipos, setErroTipos] = useState('');
 
   const carregarTipos = () => {
     supabase.from('formacao_precos_tipos').select('id,nome').eq('ativo', true).order('nome')
@@ -320,7 +332,8 @@ function ModalSalvar({ onSalvar, onClose, salvando, nomeInicial, tipoInicial, ed
   };
   useEffect(() => {
     supabase.from('formacao_precos_tipos').select('id,nome').eq('ativo', true).order('nome')
-      .then(({ data }) => {
+      .then(({ data, error }) => {
+        setErroTipos(error ? error.message : '');
         setTipos(data || []);
         setCarregandoTipos(false);
         if (!tipoInicial && (data || []).length > 0) setTipo(data![0].nome);
@@ -331,50 +344,43 @@ function ModalSalvar({ onSalvar, onClose, salvando, nomeInicial, tipoInicial, ed
   const opcoes = tipo && !tipos.some((t) => t.nome === tipo) ? [{ id: '_atual', nome: tipo }, ...tipos] : tipos;
 
   return (
-    <div className="modal-overlay acn-fp-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro menor acn-fp-jan" role="dialog" aria-label={editando ? 'Atualizar Cotação' : 'Salvar Modelo de Cotação'}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">
-            <Icone path={editando ? mdiPencilOutline : mdiContentSaveOutline} size={18} />
-            {editando ? 'Atualizar Cotação' : 'Salvar Modelo de Cotação'}
-          </span>
+    <JanelaVn tamanho="pequena" className="acn-fp-jan" classeFundo="acn-fp-overlay" onFechar={onClose} titulo={editando ? 'Atualizar Cotação' : 'Salvar Modelo de Cotação'}
+      rodape={<>
+        <Botao data-acn-salvar variante="primario" disabled={salvando}
+          onClick={() => { if (!nome.trim()) { alert('Informe o nome.'); return; } if (!tipo) { alert('Selecione a categoria.'); return; } onSalvar(nome.trim(), tipo); }}>
+          {salvando ? 'Salvando...' : editando ? 'Atualizar' : 'Salvar'}
+        </Botao>
+        <Botao onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-fp-form">
+        <div>
+          <label className="acn-label" htmlFor="fp-nome">Nome do Modelo *</label>
+          <input id="fp-nome" className="acn-input" placeholder="Ex: PMSC Lote 3 – Nov/2026"
+            value={nome} onChange={e => setNome(e.target.value)} autoFocus />
         </div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div>
-            <div className="acn-label">Nome do Modelo *</div>
-            <input className="acn-input" placeholder="Ex: PMSC Lote 3 – Nov/2026"
-              value={nome} onChange={e => setNome(e.target.value)} autoFocus />
-          </div>
-          <div>
-            <div className="acn-fp-rot-linha">
-              <span className="acn-label">Categoria *</span>
-              {podeGerirCategorias && (
-                <Botao variante="discreto" pequeno icone={mdiCogOutline} onClick={() => setGerindo(g => !g)}>
-                  {gerindo ? 'Fechar' : 'Gerenciar categorias'}
-                </Botao>
-              )}
-            </div>
-            <select className="acn-input" value={tipo} disabled={carregandoTipos}
-              onChange={e => setTipo(e.target.value)}>
-              {carregandoTipos && <option>Carregando...</option>}
-              {!carregandoTipos && !tipo && <option value="">— escolha —</option>}
-              {opcoes.map((t) => <option key={t.id} value={t.nome}>{t.nome}</option>)}
-            </select>
-            {!podeGerirCategorias && (
-              <div className="acn-ajuda">Precisa de uma categoria nova? Peça a um gerente ou administrador.</div>
+        <div>
+          <div className="acn-fp-rot-linha">
+            <label className="acn-label" htmlFor="fp-categoria">Categoria *</label>
+            {podeGerirCategorias && (
+              <Botao variante="discreto" pequeno icone={mdiCogOutline} onClick={() => setGerindo(g => !g)}>
+                {gerindo ? 'Fechar' : 'Gerenciar categorias'}
+              </Botao>
             )}
-            {gerindo && <GerenciarCategorias onMudou={carregarTipos} />}
           </div>
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao data-acn-salvar variante="primario" disabled={salvando}
-            onClick={() => { if (!nome.trim()) { alert('Informe o nome.'); return; } if (!tipo) { alert('Selecione a categoria.'); return; } onSalvar(nome.trim(), tipo); }}>
-            {salvando ? 'Salvando...' : editando ? 'ATUALIZAR' : 'SALVAR'}
-          </Botao>
-          <Botao onClick={onClose}>Cancelar</Botao>
+          <select id="fp-categoria" className="acn-input" value={tipo} disabled={carregandoTipos}
+            onChange={e => setTipo(e.target.value)}>
+            {carregandoTipos && <option>Carregando...</option>}
+            {!carregandoTipos && !tipo && <option value="">— escolha —</option>}
+            {opcoes.map((t) => <option key={t.id} value={t.nome}>{t.nome}</option>)}
+          </select>
+          {erroTipos && <div className="acn-fp-erro">Não foi possível ler as categorias ({erroTipos}). Feche e abra de novo.</div>}
+          {!podeGerirCategorias && (
+            <div className="acn-ajuda">Precisa de uma categoria nova? Peça a um gerente ou administrador.</div>
+          )}
+          {gerindo && <GerenciarCategorias onMudou={carregarTipos} />}
         </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -383,44 +389,35 @@ function ModalCarregar({ modelos, carregando, onCarregar, onExcluir, onClose, er
   const [cat, setCat] = useState('');
   const lista = modelos.filter((m) => !cat || categoriaDe(m) === cat);
   return (
-    <div className="modal-overlay acn-fp-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-fp-jan acn-fp-lista-jan" role="dialog" aria-label="Modelos Salvos">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiFolderOpenOutline} size={18} />Modelos Salvos</span>
-          <FiltroCategoria lista={modelos} valor={cat} onChange={setCat} />
-        </div>
-        <div className="acn-modal-corpo">
-          {erro && <Faixa tom="erro">Não foi possível ler os modelos ({erro}). Isso não quer dizer que não haja modelo salvo.</Faixa>}
-          {carregando && <div className="acn-fp-vazio">Carregando...</div>}
-          {!carregando && lista.length === 0 && !erro && (
-            <div className="acn-fp-vazio">Nenhuma formação sua ou do seu setor.</div>
-          )}
-          {!carregando && agruparPorCategoria(lista).map(g => (
-            <div key={g.nome}>
-              <TituloCategoria nome={g.nome} qtd={g.itens.length} />
-              {g.itens.map(m => (
-                <div key={m.id} className="acn-fp-modelo">
-                  <div className="acn-fp-modelo-txt">
-                    <div className="acn-fp-modelo-nome">{m.nome}</div>
-                    <div className="acn-ajuda">
-                      {m.itens?.length || 0} itens · por {m.criado_por} · {new Date(m.criado_em ?? 0).toLocaleDateString('pt-BR')}
-                      {m.opl_numero ? ` · OP: ${m.opl_numero}` : ''}
-                      {(m.desconto_maximo_pct ?? 0) > 0 ? ` · Desc.máx: ${m.desconto_maximo_pct}%` : ''}
-                    </div>
-                  </div>
-                  <Botao variante="primario" pequeno onClick={() => onCarregar(m)}>Carregar</Botao>
-                  {/* 17/11/2026: excluir deixou de apagar na hora; abre a janela que pede o motivo e deixa a formação guardada. Só aparece para quem pode (Admin, gerentes e quem criou). */}
-                  {podeExcluirLinha(m) && <Botao variante="perigo-sec" pequeno icone={mdiTrashCanOutline} title="Excluir formação (pede o motivo; fica guardada)" aria-label="Excluir formação" onClick={() => onExcluir(m)} />}
+    <JanelaVn tamanho="media" className="acn-fp-jan" classeFundo="acn-fp-overlay" onFechar={onClose} titulo="Modelos Salvos"
+      acoes={<FiltroCategoria lista={modelos} valor={cat} onChange={setCat} />} caixa={{ 'data-acn-nao-suja': '' }}
+      rodape={<Botao onClick={onClose}>Fechar</Botao>}>
+      {erro && <Faixa tom="erro">Não foi possível ler os modelos ({erro}). Isso não quer dizer que não haja modelo salvo.</Faixa>}
+      {carregando && <div className="acn-fp-vazio">Carregando...</div>}
+      {!carregando && lista.length === 0 && !erro && (
+        <div className="acn-fp-vazio">Nenhuma formação sua ou do seu setor.</div>
+      )}
+      {!carregando && agruparPorCategoria(lista).map(g => (
+        <div key={g.nome}>
+          <TituloCategoria nome={g.nome} qtd={g.itens.length} />
+          {g.itens.map(m => (
+            <div key={m.id} className="acn-fp-modelo">
+              <div className="acn-fp-modelo-txt">
+                <div className="acn-fp-modelo-nome">{m.nome}</div>
+                <div className="acn-ajuda">
+                  {m.itens?.length || 0} itens · por {m.criado_por} · {new Date(m.criado_em ?? 0).toLocaleDateString('pt-BR')}
+                  {m.opl_numero ? ` · OP: ${m.opl_numero}` : ''}
+                  {(m.desconto_maximo_pct ?? 0) > 0 ? ` · Desc.máx: ${m.desconto_maximo_pct}%` : ''}
                 </div>
-              ))}
+              </div>
+              <Botao variante="primario" pequeno onClick={() => onCarregar(m)}>Carregar</Botao>
+              {/* 17/11/2026: excluir deixou de apagar na hora; abre a janela que pede o motivo e deixa a formação guardada. Só aparece para quem pode (Admin, gerentes e quem criou). */}
+              {podeExcluirLinha(m) && <Botao variante="discreto" pequeno icone={mdiTrashCanOutline} title="Excluir formação (pede o motivo; fica guardada)" aria-label="Excluir formação" onClick={() => onExcluir(m)} />}
             </div>
           ))}
         </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose}>Fechar</Botao>
-        </div>
-      </div>
-    </div>
+      ))}
+    </JanelaVn>
   );
 }
 
@@ -445,59 +442,52 @@ function ModalImportar({ modelos, carregando, vinculo, vinculoLabels, vinculosPo
     setImportando(false);
   };
   return (
-    <div className="modal-overlay acn-fp-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-fp-jan acn-fp-lista-jan" role="dialog" aria-label="Importar Formação Existente">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiDownloadOutline} size={18} />Importar Formação Existente</span>
-          <FiltroCategoria lista={disponiveis} valor={cat} onChange={setCat} />
-        </div>
-        <div className="acn-modal-corpo">
-          <div className="acn-ajuda">
-            Marque uma ou mais formações. Elas passam a ficar ligadas a este processo (aparecem no seletor de versões) —
-            o registro continua existindo em "Formação de Preços", sem cópia.
-          </div>
-          {erro && <Faixa tom="erro">Não foi possível ler as formações ({erro}). Isso não quer dizer que não haja formação para importar.</Faixa>}   {/* 7.59 */}
-          {carregando && <div className="acn-fp-vazio">Carregando...</div>}
-          {!carregando && listaFiltrada.length === 0 && !erro && (
-            <div className="acn-fp-vazio">Nenhuma formação disponível.</div>
-          )}
-          {!carregando && agruparPorCategoria(listaFiltrada).map(g => (
-            <div key={g.nome}>
-              <TituloCategoria nome={g.nome} qtd={g.itens.length} />
-              {g.itens.map((m) => {
-                const vinculosAtuais = (vinculosPorCotacao[m.id] || [])
-                  .map((v) => vinculoLabels[(v.tipo === 'crm' ? 'crm:' : 'lic:') + v.processo_id])
-                  .filter(Boolean);
-                const marcada = selecionadas.includes(m.id);
-                return (
-                  <label key={m.id} className={'acn-fp-modelo marcavel' + (marcada ? ' marcada' : '')}>
-                    <input type="checkbox" checked={marcada} onChange={() => alternar(m.id)} />
-                    <div className="acn-fp-modelo-txt">
-                      <div className="acn-fp-modelo-nome">{m.nome || <em>sem nome</em>}{m.versao ? ` · v${m.versao}` : ''}</div>
-                      <div className="acn-ajuda">
-                        {m.itens?.length || 0} itens · por {m.criado_por} · {new Date(m.criado_em ?? 0).toLocaleDateString('pt-BR')}
-                      </div>
-                      {vinculosAtuais.length > 0 && (
-                        <div className="acn-ajuda atencao">
-                          <Icone path={mdiLinkVariant} size={13} /> já atende: {vinculosAtuais.join(' · ')}
-                        </div>
-                      )}
-                    </div>
-                  </label>
-                );
-              })}
-            </div>
-          ))}
-        </div>
-        <div className="acn-modal-rodape acn-fp-rodape-contagem">
-          <span className="acn-ajuda">{selecionadas.length} selecionada(s)</span>
-          <Botao variante="primario" icone={mdiDownloadOutline} disabled={!selecionadas.length || importando} onClick={importar}>
-            {importando ? 'Vinculando...' : `Vincular ${selecionadas.length || ''} selecionada(s)`}
-          </Botao>
-          <Botao onClick={onClose}>Fechar</Botao>
-        </div>
+    <JanelaVn tamanho="media" className="acn-fp-jan" classeFundo="acn-fp-overlay" onFechar={onClose} titulo="Importar Formação Existente"
+      acoes={<div data-acn-nao-suja=""><FiltroCategoria lista={disponiveis} valor={cat} onChange={setCat} /></div>}
+      rodape={<>
+        <Botao variante="primario" icone={mdiDownloadOutline} disabled={!selecionadas.length || importando} onClick={importar}>
+          {importando ? 'Vinculando...' : `Vincular ${selecionadas.length || ''} selecionada(s)`}
+        </Botao>
+        <Botao onClick={onClose}>Fechar</Botao>
+        <span className="acn-ajuda">{selecionadas.length} selecionada(s)</span>
+      </>}>
+      <div className="acn-ajuda">
+        Marque uma ou mais formações. Elas passam a ficar ligadas a este processo (aparecem no seletor de versões) —
+        o registro continua existindo em "Formação de Preços", sem cópia.
       </div>
-    </div>
+      {erro && <Faixa tom="erro">Não foi possível ler as formações ({erro}). Isso não quer dizer que não haja formação para importar.</Faixa>}
+      {carregando && <div className="acn-fp-vazio">Carregando...</div>}
+      {!carregando && listaFiltrada.length === 0 && !erro && (
+        <div className="acn-fp-vazio">Nenhuma formação disponível.</div>
+      )}
+      {!carregando && agruparPorCategoria(listaFiltrada).map(g => (
+        <div key={g.nome}>
+          <TituloCategoria nome={g.nome} qtd={g.itens.length} />
+          {g.itens.map((m) => {
+            const vinculosAtuais = (vinculosPorCotacao[m.id] || [])
+              .map((v) => vinculoLabels[(v.tipo === 'crm' ? 'crm:' : 'lic:') + v.processo_id])
+              .filter(Boolean);
+            const marcada = selecionadas.includes(m.id);
+            return (
+              <label key={m.id} className={'acn-fp-modelo marcavel' + (marcada ? ' marcada' : '')}>
+                <input type="checkbox" checked={marcada} onChange={() => alternar(m.id)} />
+                <div className="acn-fp-modelo-txt">
+                  <div className="acn-fp-modelo-nome">{m.nome || <em>sem nome</em>}{m.versao ? ` · v${m.versao}` : ''}</div>
+                  <div className="acn-ajuda">
+                    {m.itens?.length || 0} itens · por {m.criado_por} · {new Date(m.criado_em ?? 0).toLocaleDateString('pt-BR')}
+                  </div>
+                  {vinculosAtuais.length > 0 && (
+                    <div className="acn-ajuda atencao">
+                      <Icone path={mdiLinkVariant} size={13} /> já atende: {vinculosAtuais.join(' · ')}
+                    </div>
+                  )}
+                </div>
+              </label>
+            );
+          })}
+        </div>
+      ))}
+    </JanelaVn>
   );
 }
 
@@ -558,7 +548,7 @@ function CalcMarkupReverso() {
 
   return (
     <div className="acn-fp-calc">
-      <div className="acn-fp-calc-tit" data-acn-familia="info"><Icone path={mdiRefresh} size={15} /> Markup Reverso</div>
+      <div className="acn-fp-calc-tit"><Icone path={mdiRefresh} size={15} /> Markup Reverso</div>
       <div className="acn-fp-calc-linha">
         <div>
           <div className="acn-fp-rot">Preço de Venda (R$)</div>
@@ -570,11 +560,11 @@ function CalcMarkupReverso() {
         </div>
         <div>
           <div className="acn-fp-rot">DIFAL %</div>
-          <input className="acn-input acn-fp-in-70" value={difal} onChange={e=>setDifal(e.target.value)} />
+          <input className="acn-input acn-fp-in-70" aria-label="DIFAL % da calculadora" value={difal} onChange={e=>setDifal(e.target.value)} />
         </div>
-        <Botao variante="primario" onClick={calcular}>Calcular</Botao>
+        <Botao onClick={calcular}>Calcular</Botao>
         {resultado != null && (
-          <div className="acn-fp-calc-res" data-acn-familia={resultado >= 0 ? 'ok' : 'erro'}>
+          <div className="acn-fp-calc-res" data-acn-familia={resultado >= 0 ? 'neutro' : 'erro'}>
             Markup = {resultado.toFixed(4).replace('.', ',')}%
           </div>
         )}
@@ -600,7 +590,7 @@ function CalcImpostoReverso() {
 
   return (
     <div className="acn-fp-calc">
-      <div className="acn-fp-calc-tit" data-acn-familia="neutro"><Icone path={mdiCalculatorVariantOutline} size={15} /> Imposto Reverso</div>
+      <div className="acn-fp-calc-tit"><Icone path={mdiCalculatorVariantOutline} size={15} /> Imposto Reverso</div>
       <div className="acn-fp-calc-linha">
         <div>
           <div className="acn-fp-rot">Preço com Imposto (R$)</div>
@@ -608,9 +598,9 @@ function CalcImpostoReverso() {
         </div>
         <div>
           <div className="acn-fp-rot">Imposto %</div>
-          <input className="acn-input acn-fp-in-70" value={imposto} onChange={e=>setImposto(e.target.value)} />
+          <input className="acn-input acn-fp-in-70" aria-label="Imposto % da calculadora" value={imposto} onChange={e=>setImposto(e.target.value)} />
         </div>
-        <Botao variante="primario" onClick={calcular}>Calcular</Botao>
+        <Botao onClick={calcular}>Calcular</Botao>
         {resultado != null && (
           <div className="acn-fp-calc-res" data-acn-familia="neutro">
             Sem imposto: <strong>{fmtR(resultado.semImposto)}</strong> &nbsp;|&nbsp; Imposto: <strong>{fmtR(resultado.valorImposto)}</strong>
@@ -657,50 +647,44 @@ function CriarItemModal({ nomeInicial, onSalvo, onClose }: { nomeInicial?: strin
   };
 
   return (
-    <div className="modal-overlay acn-fp-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-fp-jan" role="dialog" aria-label="Novo Item no Catálogo">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiPlus} size={18} />Novo Item no Catálogo</span>
-          <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div className="acn-fp-grade2">
-            <div className="acn-fp-larga">
-              <span className="acn-label">Nome / Produto *</span>
-              <input className={'acn-input' + (!form.nome ? ' acn-fp-obrigatorio' : '')}
-                value={form.nome} onChange={e => set('nome', e.target.value)} placeholder="Nome do item" autoFocus />
-            </div>
-            <div><span className="acn-label">Marca</span><input className="acn-input" value={form.marca} onChange={e=>set('marca',e.target.value)} placeholder="Ex: Schneider" /></div>
-            <div><span className="acn-label">Fornecedor</span><input className="acn-input" value={form.fornecedor} onChange={e=>set('fornecedor',e.target.value)} placeholder="Fornecedor" /></div>
-            <div>
-              <span className="acn-label">Moeda</span>
-              <select className="acn-input" value={form.moeda} onChange={e=>set('moeda',e.target.value)}>
-                {['REAL','DOLAR','EURO'].map(m=><option key={m}>{m}</option>)}
-              </select>
-            </div>
-            <div><span className="acn-label">Custo Unitário</span><CampoMoeda className="acn-input" value={form.custo_unit} onChange={reais =>set('custo_unit',reais)} casas={4} /></div>
-            <div>
-              <span className="acn-label">Tipo Cálculo</span>
-              <select className="acn-input" value={form.tipo_calculo} onChange={e=>set('tipo_calculo',e.target.value)}>
-                <option value="CUSTO">CUSTO (markup)</option>
-                <option value="TABELA">TABELA (desconto)</option>
-              </select>
-            </div>
+    <JanelaVn tamanho="media" className="acn-fp-jan" classeFundo="acn-fp-overlay" onFechar={onClose} titulo="Novo Item no Catálogo"
+      rodape={<>
+        <Botao variante="primario" icone={mdiCheck} onClick={salvar} disabled={salvando || !form.nome?.trim()}>
+          {salvando ? 'Salvando...' : 'Salvar e Usar'}
+        </Botao>
+        <Botao onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-fp-form">
+        <div className="acn-fp-grade2">
+          <div className="acn-fp-larga">
+            <label className="acn-label" htmlFor="fp-item-nome">Nome / Produto *</label>
+            <input id="fp-item-nome" className={'acn-input' + (!form.nome ? ' acn-fp-obrigatorio' : '')}
+              value={form.nome} onChange={e => set('nome', e.target.value)} placeholder="Nome do item" autoFocus />
           </div>
-          <div className="acn-fp-grade5">
-            {([['IPI%','ipi_pct'],['ST%','st_pct'],[form.tipo_calculo==='TABELA'?'Desconto%':'Markup%','markup_pct'],['DIFAL%','difal_pct'],['Imposto%','imposto_pct']] as [string, 'ipi_pct' | 'st_pct' | 'markup_pct' | 'difal_pct' | 'imposto_pct'][]).map(([l,k])=>(
-              <div key={k}><span className="acn-label">{l}</span><input className="acn-input" type="number" min={0} step="0.5" value={form[k]} onChange={e=>set(k,e.target.value)} /></div>
-            ))}
+          <div><label className="acn-label" htmlFor="fp-item-marca">Marca</label><input id="fp-item-marca" className="acn-input" value={form.marca} onChange={e=>set('marca',e.target.value)} placeholder="Ex: Schneider" /></div>
+          <div><label className="acn-label" htmlFor="fp-item-forn">Fornecedor</label><input id="fp-item-forn" className="acn-input" value={form.fornecedor} onChange={e=>set('fornecedor',e.target.value)} placeholder="Fornecedor" /></div>
+          <div>
+            <label className="acn-label" htmlFor="fp-item-moeda">Moeda</label>
+            <select id="fp-item-moeda" className="acn-input" value={form.moeda} onChange={e=>set('moeda',e.target.value)}>
+              {['REAL','DOLAR','EURO'].map(m=><option key={m}>{m}</option>)}
+            </select>
+          </div>
+          <div><span className="acn-label">Custo Unitário</span><CampoMoeda className="acn-input" aria-label="Custo unitário do item novo" value={form.custo_unit} onChange={reais =>set('custo_unit',reais)} casas={4} /></div>
+          <div>
+            <label className="acn-label" htmlFor="fp-item-calculo">Tipo Cálculo</label>
+            <select id="fp-item-calculo" className="acn-input" value={form.tipo_calculo} onChange={e=>set('tipo_calculo',e.target.value)}>
+              <option value="CUSTO">CUSTO (markup)</option>
+              <option value="TABELA">TABELA (desconto)</option>
+            </select>
           </div>
         </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" icone={mdiCheck} onClick={salvar} disabled={salvando || !form.nome?.trim()}>
-            {salvando ? 'Salvando...' : 'Salvar e Usar'}
-          </Botao>
+        <div className="acn-fp-grade5">
+          {([['IPI%','ipi_pct'],['ST%','st_pct'],[form.tipo_calculo==='TABELA'?'Desconto%':'Markup%','markup_pct'],['DIFAL%','difal_pct'],['Imposto%','imposto_pct']] as [string, 'ipi_pct' | 'st_pct' | 'markup_pct' | 'difal_pct' | 'imposto_pct'][]).map(([l,k])=>(
+            <div key={k}><label className="acn-label" htmlFor={'fp-item-' + k}>{l}</label><input id={'fp-item-' + k} className="acn-input" type="number" min={0} step="0.5" value={form[k]} onChange={e=>set(k,e.target.value)} /></div>
+          ))}
         </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -827,11 +811,11 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: stri
           {/* ── Itens do catálogo ── */}
           {res.itens.length > 0 && (
             <>
-              <div className="acn-fp-ac-tit" data-acn-familia="marca">
+              <div className="acn-fp-ac-tit">
                 <Icone path={mdiPackageVariantClosed} size={13} /> Itens do Catálogo
               </div>
               {res.itens.map((it) => (
-                <div key={it.id} className="acn-fp-ac-item" onClick={() => selecionarItem(it)}>
+                <div key={it.id} className="acn-fp-ac-item" {...comoBotao(() => selecionarItem(it))}>
                   <div>
                     <div className="acn-fp-ac-nome">{it.nome}</div>
                     <div className="acn-fp-ac-apoio">
@@ -839,7 +823,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: stri
                     </div>
                   </div>
                   <div className="acn-fp-ac-preco">
-                    <div className="acn-fp-ac-valor" data-acn-familia="marca">
+                    <div className="acn-fp-ac-valor">
                       R$ {Number(it.custo_unit||0).toLocaleString('pt-BR',{minimumFractionDigits:2})}
                     </div>
                     <div className="acn-fp-ac-apoio">{it.moeda} · {it.unidade}</div>
@@ -859,7 +843,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: stri
           {/* ── Produtos compostos ── */}
           {res.produtos.length > 0 && (
             <>
-              <div className="acn-fp-ac-tit" data-acn-familia="info">
+              <div className="acn-fp-ac-tit">
                 <Icone path={mdiFactory} size={13} /> Produtos Compostos (BOM)
               </div>
               {res.produtos.map((p) => (
@@ -871,7 +855,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: stri
                     </div>
                     <div className="acn-fp-ac-preco">
                       {(p.preco_venda ?? 0) > 0 && (
-                        <div className="acn-fp-ac-valor" data-acn-familia="info">
+                        <div className="acn-fp-ac-valor">
                           R$ {Number(p.preco_venda||0).toLocaleString('pt-BR',{minimumFractionDigits:2})}
                         </div>
                       )}
@@ -914,7 +898,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: stri
             </div>
           )}
           {!erroBusca && podeCriarItem && (
-            <div className="acn-fp-ac-criar" onClick={() => { setOpen(false); setCriando(true); }}>
+            <div className="acn-fp-ac-criar" {...comoBotao(() => { setOpen(false); setCriando(true); })}>
               <Icone path={mdiPlus} size={14} />
               <span>
                 Criar "{q.trim() || 'novo item'}" no catálogo
@@ -940,7 +924,7 @@ function ProdutoAutocomplete({ value, onFill, onExpand, params }: { value?: stri
 function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGlobais, usarMarkupGlobal, params, onLiberarGlobais, onLiberarMarkup, entradasDaNota }: { entradasDaNota?: EntradaParaAviso[]; item: ItemDaFormacao; result: ResultadoDoItem; onSet: (campo: keyof ItemDaFormacao, valor: string | number) => void; onFill: (dados: Partial<ItemDaFormacao>) => void; onExpand: (linhas: Partial<ItemDaFormacao>[]) => void; onRemove: () => void; usarParamsGlobais: boolean; usarMarkupGlobal: boolean; params: ParamsDaFormacao; onLiberarGlobais?: () => void; onLiberarMarkup?: () => void }) {
   const { custoUnitBrl, custoTotal, valorUnit, valorTotal, totalDifal, totalImposto, margem, lucroPct, validacao } = result;
   const modoTabela = item.tipo_calculo === 'TABELA';
-  const lucroFam = lucroPct >= 10 ? 'ok' : lucroPct >= 5 ? 'atencao' : 'erro';
+  const lucroFam = lucroPct >= 10 ? 'ok' : lucroPct >= 5 ? 'atencao' : 'erro';   // a cor diz o lucro; custo e imposto não são alerta e ficam sem cor
   const [aberto, setAberto] = useState(false);
 
   // campos de valor travados pelos parâmetros globais ficam cinza (só leitura)
@@ -1033,11 +1017,11 @@ function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGl
           </div>
           <div className="acn-fp-ir-uni">
             <div className="acn-fp-ir-rot">Valor Unit.</div>
-            <div className="acn-fp-ir-vu" data-acn-familia="info">{fmtR(valorUnit)}</div>
+            <div className="acn-fp-ir-vu">{fmtR(valorUnit)}</div>
           </div>
           <div className="acn-fp-ir-tot">
             <div className="acn-fp-ir-rot">Valor Total</div>
-            <div className="acn-fp-ir-vt" data-acn-familia="info">{fmtR(valorTotal)}</div>
+            <div className="acn-fp-ir-vt">{fmtR(valorTotal)}</div>
           </div>
         </div>
         {(() => {
@@ -1064,7 +1048,7 @@ function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGl
               onClick={() => setAberto(v => !v)} title="Moeda, IPI, ST, impostos e informações do produto">
               {aberto ? 'Menos' : 'Custo/impostos'}
             </Botao>
-            <Botao variante="perigo-sec" pequeno icone={mdiClose} title="Remover item" aria-label="Remover item" onClick={onRemove} />
+            <Botao variante="discreto" pequeno icone={mdiClose} title="Remover item" aria-label="Remover item" onClick={onRemove} />
           </div>
         </div>
       </div>
@@ -1130,10 +1114,10 @@ function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGl
                 title={usarParamsGlobais ? 'Vale o parâmetro global. Clique para liberar a edição item a item.' : undefined}
                 onClick={() => { if (usarParamsGlobais) onLiberarGlobais?.(); }} />
             </div>
-            {valor('Custo c/Imp. Unit', 'marca', fmtR(custoUnitBrl))}
-            {valor('Custo Total', 'marca', fmtR(custoTotal))}
-            {valor('DIFAL Total', 'atencao', fmtR(totalDifal))}
-            {valor('Imposto Total', 'erro', fmtR(totalImposto))}
+            {valor('Custo c/Imp. Unit', 'neutro', fmtR(custoUnitBrl))}
+            {valor('Custo Total', 'neutro', fmtR(custoTotal))}
+            {valor('DIFAL Total', 'neutro', fmtR(totalDifal))}
+            {valor('Imposto Total', 'neutro', fmtR(totalImposto))}
             {valor('Lucro%', lucroFam, fmtPct(lucroPct))}
             <div>
               <div className="acn-fp-ir-rot2">
@@ -1196,15 +1180,193 @@ function ItemRow({ item, result, onSet, onFill, onExpand, onRemove, usarParamsGl
 }
 
 // ─── ABA PREÇOS FORMADOS (Vendedores + Todos) ─────────────────────────────────
-function AbaPrecoFormados({ currentUser, onEditar, onClonar, abrirRegistro = null, onAbriu = null, pedirFechar = 0, onDetalhe = null }: { currentUser: UsuarioLogado; onEditar: (m: Formacao) => void; onClonar: (m: Formacao) => void; abrirRegistro?: Formacao | null; onAbriu?: (() => void) | null; pedirFechar?: number; onDetalhe?: ((id: string | null) => void) | null }) {
-  const [cotacoes, setCotacoes]         = useState<Formacao[]>([]);
-  const [carregando, setCarregando]     = useState(true);
-  const [cotacaoAberta, setAberta]      = useState<Formacao | null>(null);
+// Visual novo (etapa 18, 26/12/2026): a lista das formações, por categoria, com a formação ao lado (os itens, os totais, a simulação de desconto e as propostas). Antes o detalhe tomava o lugar da
+// lista, e Editar, Clonar e Excluir ficavam em cada cartão; agora ficam no detalhe.
+function DetalheDaFormacao({ cotacao, currentUser, podeExcluir, onEditar, onClonar, onExcluir, onFechar }: { cotacao: Formacao; currentUser: UsuarioLogado; podeExcluir: boolean; onEditar: () => void; onClonar: () => void; onExcluir: () => void; onFechar: () => void }) {
   const [desconto, setDesconto]         = useState(0);
   const [obs, setObs]                   = useState('');
   const [salvando, setSalvando]         = useState(false);
   const salvandoPropostaRef = useRef(false);
   const [propostas, setPropostas]       = useState<PropostaDaFormacao[]>([]);
+  const [erroPropostas, setErroPropostas] = useState('');
+
+  const lerPropostas = useCallback(async (vale: () => boolean = () => true) => {
+    const { data, error } = await supabase.from('cotacoes_propostas')
+      .select('*').eq('cotacao_id', cotacao.id).order('criado_em', { ascending: false });
+    if (!vale()) return;
+    setErroPropostas(error ? error.message : '');   // 7.59: leitura que falha não pode parecer "nenhuma proposta"
+    if (!error) setPropostas(data || []);
+  }, [cotacao.id]);
+  useEffect(() => { let vivo = true; void lerPropostas(() => vivo); return () => { vivo = false; }; }, [lerPropostas]);
+
+  const prms  = cotacao.parametros_globais || {};
+  const items = (cotacao.itens || []) as ItemDaFormacao[];
+  const estr     = estruturaFormacao(items, prms, calcItem);   // totais já × quantidades do item/subgrupo
+  const results  = estr.results;
+  const { totVendas, totImposto, totDifal } = estr.geral;
+  const maxDesc    = Number(cotacao.desconto_maximo_pct) || 0;
+  const descontoValor    = totVendas * desconto / 100;
+  const valorComDesconto = totVendas * (1 - desconto / 100);
+
+  const salvarProposta = async () => {
+    if (salvando || salvandoPropostaRef.current) return;   // 7.59: clique duplo gravava a proposta duas vezes (o estado `salvando` só muda no desenho seguinte; o ref vale na hora)
+    if (desconto > maxDesc) { alert(`Desconto máximo permitido é ${maxDesc}%.`); return; }
+    salvandoPropostaRef.current = true;
+    setSalvando(true);
+    const { error } = await supabase.from('cotacoes_propostas').insert([{
+      cotacao_id:          cotacao.id,
+      cotacao_nome:        cotacao.nome,
+      opl_numero:          cotacao.opl_numero || null,
+      desconto_pct:        desconto,
+      valor_total:         totVendas,
+      valor_com_desconto:  valorComDesconto,
+      criado_por:          currentUser?.nome,
+      observacoes:         obs,
+    }]);
+    if (error) { alert('Erro: ' + error.message); }
+    else {
+      alert('Proposta salva!');
+      await lerPropostas();
+    }
+    salvandoPropostaRef.current = false;
+    setSalvando(false);
+  };
+
+  return (
+    <>
+      <TituloVn selos={<>
+        {cotacao.status === 'finalizada' && <SeloVn tom="bom">Finalizada v{cotacao.versao || 1}</SeloVn>}
+        {cotacao.vencedora && <SeloVn tom="info" icone={mdiTrophyOutline}>Vencedora</SeloVn>}
+        {maxDesc > 0 && <SeloVn>Desc.máx: {maxDesc}%</SeloVn>}
+      </>} sub={<>
+        {cotacao.tipo} · {cotacao.empresa}
+        {cotacao.opl_numero ? ` · OP: ${cotacao.opl_numero}` : ''}
+        {' '}· por {cotacao.criado_por} · {new Date(cotacao.criado_em ?? 0).toLocaleDateString('pt-BR')}
+      </>}><span className="acn-fp-pf-nome">{cotacao.nome}</span></TituloVn>
+      <DadosVn dados={[
+        { rotulo: 'Total de Vendas', valor: fmtR(totVendas) },
+        { rotulo: 'Total Impostos', valor: fmtR(totImposto) },
+        { rotulo: 'Total DIFAL', valor: fmtR(totDifal) },
+      ]} />
+      <AcoesVn fim={<>
+        <Botao icone={mdiLinkVariant} aria-label="Copiar o link desta formação" title="Copiar o link desta formação para colar numa mensagem ou e-mail"
+          onClick={() => copiarLinkDoRegistroComAviso('formacao_precos', 'preco', cotacao.id, 'da formação')} />
+        {podeExcluir && <Botao icone={mdiTrashCanOutline} title="Excluir (pede o motivo; fica guardada)" aria-label={'Excluir ' + (cotacao.nome || 'formação sem nome')} onClick={onExcluir} />}
+        <Botao icone={mdiClose} title="Fechar a formação e voltar à lista" aria-label="Fechar a formação e voltar à lista" onClick={onFechar} />
+      </>}>
+        <Botao variante="primario" icone={mdiPencilOutline} onClick={onEditar}>Editar</Botao>
+        <Botao icone={mdiContentCopy} onClick={onClonar}>Clonar</Botao>
+      </AcoesVn>
+
+      <h3 className="acn-fp-parte">Itens ({items.length})</h3>
+      <div className="acn-rolagem">
+        <table className="acn-tabela acn-densa acn-fp-tab">
+          <thead>
+            <tr>
+              <th>Produto / Descrição</th>
+              <th className="centro"
+                title='Quantidade deste produto por unidade do Item — não confundir com "Quantidade do Item" (o lote inteiro)'>Qt/un.</th>
+              <th className="dir">Custo Unit.</th>
+              <th className="dir">Custo Total</th>
+              <th className="dir">DIFAL</th>
+              <th className="dir">Valor Unit.</th>
+              <th className="dir">Valor Total</th>
+              <th className="dir">Imposto</th>
+              <th className="dir">Lucro%</th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.map((item, idx) => {
+              const r = results[idx];
+              const lucroTxt = r.lucroPct >= 10 ? 'acn-txt-ok' : r.lucroPct >= 5 ? 'acn-txt-atencao' : 'acn-txt-erro';
+              return (
+                <tr key={idx}>
+                  <td>
+                    {item.produto || '—'}{item.marca ? <span className="acn-fraco"> ({item.marca})</span> : ''}
+                  </td>
+                  <td className="centro">{item.qt}</td>
+                  <td className="dir">{fmtR(r.custoUnitBrl)}</td>
+                  <td className="dir">{fmtR(r.custoTotal)}</td>
+                  <td className="dir">{fmtR(r.totalDifal)}</td>
+                  <td className="dir">{fmtR(r.valorUnit)}</td>
+                  <td className="dir acn-forte">{fmtR(r.valorTotal)}</td>
+                  <td className="dir">{fmtR(r.totalImposto)}</td>
+                  <td className={'dir acn-forte ' + lucroTxt}>{fmtPct(r.lucroPct)}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="acn-fp-pf-partes">
+        <CartaoVn titulo="Simulação de Desconto">
+          <div className="acn-fp-pf-sim-linha">
+            <div>
+              <label className="acn-fp-rot" htmlFor="fp-desconto">
+                Desconto % {maxDesc > 0
+                  ? <span>(máx autorizado: <strong>{maxDesc}%</strong>)</span>
+                  : <span>(sem desconto definido)</span>}
+              </label>
+              <div className="acn-fp-pf-desc-campo">
+                <input id="fp-desconto" type="number" className="acn-input acn-fp-in-80 acn-fp-num"
+                  min={0} max={maxDesc > 0 ? maxDesc : 100} step="0.1" value={desconto}
+                  onChange={e => {
+                    const v = parseFloat(e.target.value) || 0;
+                    setDesconto(maxDesc > 0 ? Math.min(v, maxDesc) : v);
+                  }} />
+                <span className="acn-ajuda">%</span>
+              </div>
+            </div>
+            {desconto > 0 && (
+              <>
+                <div>
+                  <div className="acn-fp-rot">Desconto (R$)</div>
+                  <div className="acn-fp-pf-v2">- {fmtR(descontoValor)}</div>
+                </div>
+                <div>
+                  <div className="acn-fp-rot">Total c/ Desconto</div>
+                  <div className="acn-fp-pf-v1">{fmtR(valorComDesconto)}</div>
+                </div>
+              </>
+            )}
+          </div>
+          <label className="acn-fp-rot" htmlFor="fp-obs-proposta">Observações da proposta</label>
+          <textarea id="fp-obs-proposta" className="acn-input acn-fp-pf-obs"
+            placeholder="Condições especiais, validade da proposta, notas..."
+            value={obs} onChange={e => setObs(e.target.value)} />
+          <div className="acn-fp-pf-acoes">
+            <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={salvarProposta} disabled={salvando}>
+              {salvando ? 'Salvando...' : 'Salvar Proposta'}
+            </Botao>
+          </div>
+        </CartaoVn>
+
+        <CartaoVn titulo={`Propostas Salvas (${propostas.length})`}>
+          {erroPropostas && <Faixa tom="erro" acao={<Botao pequeno onClick={() => { void lerPropostas(); }}>Tentar de novo</Botao>}>Não foi possível ler as propostas desta formação ({erroPropostas}). A lista pode estar incompleta.</Faixa>}
+          {!erroPropostas && !propostas.length && <div className="acn-ajuda">Nenhuma proposta salva.</div>}
+          {propostas.map(p => (
+            <div key={p.id} className="acn-fp-prop">
+              <span className="acn-ajuda">{new Date(p.criado_em ?? 0).toLocaleDateString('pt-BR')}</span>
+              <span>Desc.: <strong>{p.desconto_pct}%</strong></span>
+              <span>Total: <strong>{fmtR(p.valor_total)}</strong></span>
+              <span>c/ Desc.: <strong>{fmtR(p.valor_com_desconto)}</strong></span>
+              <span className="acn-ajuda">por {p.criado_por}</span>
+              {p.observacoes && <span className="acn-fp-prop-obs"><Linkify text={p.observacoes} /></span>}
+            </div>
+          ))}
+        </CartaoVn>
+      </div>
+    </>
+  );
+}
+
+const FORA_DO_FILTRO = '_aberta';   // o grupo da formação aberta que a busca, a categoria ou a leitura em andamento não mostram
+
+function AbaPrecoFormados({ currentUser, onEditar, onClonar, abrirRegistro = null, onAbriu = null, pedirFechar = 0, onDetalhe = null, prepararTroca }: { currentUser: UsuarioLogado; onEditar: (m: Formacao) => void; onClonar: (m: Formacao) => void; abrirRegistro?: Formacao | null; onAbriu?: (() => void) | null; pedirFechar?: number; onDetalhe?: ((id: string | null) => void) | null; prepararTroca: (m: Formacao) => void }) {
+  const [cotacoes, setCotacoes]         = useState<Formacao[]>([]);
+  const [carregando, setCarregando]     = useState(true);
+  const [cotacaoAberta, setAberta]      = useState<Formacao | null>(null);
   const [filtroCat, setFiltroCat]       = useState('');
   // Pedido do usuário em 07/10/2026: pesquisar por texto dentro dos preços formados (nome, empresa, OP, autor, categoria e os nomes dos itens).
   const [buscaPF, setBuscaPF]               = useState('');
@@ -1212,7 +1374,6 @@ function AbaPrecoFormados({ currentUser, onEditar, onClonar, abrirRegistro = nul
   // Excluir formação (17/11/2026): a janela que pede o motivo; a lista das excluídas é só de Admin e gerentes.
   const [excluindo, setExcluindo]       = useState<Formacao | null>(null);
   const [verExcluidas, setVerExcluidas] = useState(false);
-  const [recarregarExcluidas, setRecarregarExcluidas] = useState(0);
   const familiasDaLista = React.useMemo(() => {
     const mp = new Map<string, Formacao[]>();
     cotacoes.forEach((c) => { const k = raizDaCotacao(c); mp.set(k, [...(mp.get(k) || []), c]); });
@@ -1232,282 +1393,100 @@ function AbaPrecoFormados({ currentUser, onEditar, onClonar, abrirRegistro = nul
 
   useEffect(() => { carregarCotacoes(); }, [carregarCotacoes]);
 
-  const abrirCotacao = async (m: Formacao) => {
-    setAberta(m);
-    setDesconto(0);
-    setObs('');
-    const { data, error } = await supabase.from('cotacoes_propostas')
-      .select('*').eq('cotacao_id', m.id).order('criado_em', { ascending: false });
-    if (error) alert('Não foi possível ler as propostas desta formação: ' + error.message + '\n\nA lista de propostas abaixo pode estar incompleta.');   // 7.59
-    setPropostas(data || []);
-  };
-
   // 26/11/2026 (Fase 6): o detalhe tem endereço próprio (`#/formacao-precos/preco/<código>`). Quem manda abrir é o gancho do componente de fora (que lê a formação pelo código, sem esperar a lista),
   // quem manda fechar também (Voltar do navegador), e este componente avisa para fora qual detalhe está aberto, para o endereço acompanhar (o vínculo de demanda, o link colado e o F5 passam por aqui).
   useEffect(() => {
     if (!abrirRegistro) return;
     onAbriu?.();
-    abrirCotacao(abrirRegistro);
+    setAberta(abrirRegistro);
   }, [abrirRegistro]);
   const fecharVisto = useRef(pedirFechar);
   useEffect(() => { if (pedirFechar !== fecharVisto.current) { fecharVisto.current = pedirFechar; setAberta(null); } }, [pedirFechar]);
   useEffect(() => { onDetalhe?.(cotacaoAberta ? String(cotacaoAberta.id) : null); }, [cotacaoAberta?.id]);
   useEffect(() => () => { onDetalhe?.(null); }, []);
 
-  const salvarProposta = async () => {
-    if (!cotacaoAberta || salvando || salvandoPropostaRef.current) return;   // 7.59: clique duplo gravava a proposta duas vezes (o estado `salvando` só muda no desenho seguinte; o ref vale na hora)
-    const maxDesc = Number(cotacaoAberta.desconto_maximo_pct) || 0;
-    if (desconto > maxDesc) { alert(`Desconto máximo permitido é ${maxDesc}%.`); return; }
-    salvandoPropostaRef.current = true;
-    setSalvando(true);
-    const prms  = cotacaoAberta.parametros_globais || {};
-    const items = (cotacaoAberta.itens || []);
-    const totVendas = estruturaFormacao(items, prms, calcItem).geral.totVendas;   // já × quantidades
-    const valorComDesconto = totVendas * (1 - desconto / 100);
-    const { error } = await supabase.from('cotacoes_propostas').insert([{
-      cotacao_id:          cotacaoAberta.id,
-      cotacao_nome:        cotacaoAberta.nome,
-      opl_numero:          cotacaoAberta.opl_numero || null,
-      desconto_pct:        desconto,
-      valor_total:         totVendas,
-      valor_com_desconto:  valorComDesconto,
-      criado_por:          currentUser?.nome,
-      observacoes:         obs,
-    }]);
-    if (error) { alert('Erro: ' + error.message); }
-    else {
-      alert('Proposta salva!');
-      const { data } = await supabase.from('cotacoes_propostas')
-        .select('*').eq('cotacao_id', cotacaoAberta.id).order('criado_em', { ascending: false });
-      setPropostas(data || []);
-    }
-    salvandoPropostaRef.current = false;
-    setSalvando(false);
+  const totais = React.useMemo(() => new Map(cotacoes.map(m => [m.id, estruturaFormacao(m.itens || [], m.parametros_globais || {}, calcItem).geral.totVendas])), [cotacoes]);
+  const cotacoesFiltradas = React.useMemo(() => cotacoes.filter(m => (!filtroCat || categoriaDe(m) === filtroCat)
+    && combinaBusca([m.nome, m.empresa, m.opl_numero, m.criado_por, categoriaDe(m), ...(m.itens || []).map((i: { produto?: string; nome?: string }) => i.produto || i.nome)], buscaPF)), [cotacoes, filtroCat, buscaPF]);
+  const idAberta = cotacaoAberta ? String(cotacaoAberta.id) : null;
+  const foraDaLista = !!cotacaoAberta && !cotacoesFiltradas.some(c => String(c.id) === idAberta);
+  const naLista = foraDaLista ? [cotacoes.find(c => String(c.id) === idAberta) || cotacaoAberta, ...cotacoesFiltradas] : cotacoesFiltradas;
+  const grupos = [
+    ...(foraDaLista ? [{ id: FORA_DO_FILTRO, rotulo: 'Aberta agora' }] : []),
+    ...agruparPorCategoria(cotacoesFiltradas).map(g => ({ id: 'cat:' + g.nome, rotulo: g.nome })),
+  ];
+
+  // Com uma formação já aberta, escolher outra troca o endereço do MESMO passo: o Voltar do navegador fecha o detalhe, em vez de repassar uma por uma as que a pessoa olhou.
+  const escolher = (id: string | null) => {
+    if (id === null) { setAberta(null); return; }
+    const m = naLista.find(c => String(c.id) === id);
+    if (!m) return;
+    if (cotacaoAberta) { prepararTroca(m); irParaEndereco(montarEnderecoDoRegistroDaTela('formacao_precos', 'preco', id), { substituir: true }); return; }
+    setAberta(m);
   };
 
-  // ── Detalhe de cotação aberta ──
-  if (cotacaoAberta) {
-    const prms  = cotacaoAberta.parametros_globais || {};
-    const items: ItemDaFormacao[] = (cotacaoAberta.itens || []).map((it: Partial<ItemDaFormacao>) => ({ ...it, _id: Math.random().toString(36).slice(2) }));
-    const estr     = estruturaFormacao(items, prms, calcItem);   // totais já × quantidades do item/subgrupo
-    const results  = estr.results;
-    const { totVendas, totImposto, totDifal } = estr.geral;
-    const maxDesc    = Number(cotacaoAberta.desconto_maximo_pct) || 0;
-    const descontoValor    = totVendas * desconto / 100;
-    const valorComDesconto = totVendas * (1 - desconto / 100);
-
-    return (
-      <div className="acn-fp-pf">
-        <div className="acn-fp-pf-cab">
-          <Botao icone={mdiArrowLeft} onClick={() => setAberta(null)}>Voltar</Botao>
-          <div>
-            <div className="acn-fp-pf-nome">{cotacaoAberta.nome}</div>
-            <div className="acn-ajuda">
-              {cotacaoAberta.tipo} · {cotacaoAberta.empresa}
-              {cotacaoAberta.opl_numero ? ` · OP: ${cotacaoAberta.opl_numero}` : ''}
-              {' '}· por {cotacaoAberta.criado_por}
-              {maxDesc > 0 ? <span className="acn-fp-pf-max">Desc.máx: {maxDesc}%</span> : ''}
-            </div>
-          </div>
-          <Botao variante="discreto" pequeno icone={mdiLinkVariant} aria-label="Copiar o link desta formação" title="Copiar o link desta formação para colar numa mensagem ou e-mail"
-            onClick={() => copiarLinkDoRegistroComAviso('formacao_precos', 'preco', cotacaoAberta.id, 'da formação')} />
-        </div>
-
-        {/* Tabela de itens */}
-        <div className="acn-fp-pf-tabela">
-          <table className="acn-tabela acn-densa">
-            <thead>
-              <tr>
-                <th>Produto / Descrição</th>
-                <th className="centro"
-                  title='Quantidade deste produto por unidade do Item — não confundir com "Quantidade do Item" (o lote inteiro)'>Qt/un.</th>
-                <th className="dir">Custo Unit.</th>
-                <th className="dir">Custo Total</th>
-                <th className="dir">DIFAL</th>
-                <th className="dir">Valor Unit.</th>
-                <th className="dir">Valor Total</th>
-                <th className="dir">Imposto</th>
-                <th className="dir">Lucro%</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((item, idx) => {
-                const r = results[idx];
-                const lucroTxt = r.lucroPct >= 10 ? 'acn-txt-ok' : r.lucroPct >= 5 ? 'acn-txt-atencao' : 'acn-txt-erro';
-                return (
-                  <tr key={item._id}>
-                    <td>
-                      {item.produto || '—'}{item.marca ? <span className="acn-fraco"> ({item.marca})</span> : ''}
-                    </td>
-                    <td className="centro">{item.qt}</td>
-                    <td className="dir acn-txt-ok">{fmtR(r.custoUnitBrl)}</td>
-                    <td className="dir acn-txt-ok">{fmtR(r.custoTotal)}</td>
-                    <td className="dir acn-txt-atencao">{fmtR(r.totalDifal)}</td>
-                    <td className="dir acn-txt-info">{fmtR(r.valorUnit)}</td>
-                    <td className="dir acn-txt-info acn-forte">{fmtR(r.valorTotal)}</td>
-                    <td className="dir acn-txt-erro">{fmtR(r.totalImposto)}</td>
-                    <td className={'dir acn-forte ' + lucroTxt}>{fmtPct(r.lucroPct)}</td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-
-        {/* Totais + simulação de desconto */}
-        <div className="acn-fp-pf-sim">
-          <div className="acn-quadro-titulo"><Icone path={mdiCashMultiple} size={14} /> Simulação de Desconto</div>
-          <div className="acn-fp-pf-sim-linha">
-            <div>
-              <div className="acn-fp-rot">Total de Vendas</div>
-              <div className="acn-fp-pf-v1" data-acn-familia="info">{fmtR(totVendas)}</div>
-            </div>
-            <div>
-              <div className="acn-fp-rot">Total Impostos</div>
-              <div className="acn-fp-pf-v2" data-acn-familia="erro">{fmtR(totImposto)}</div>
-            </div>
-            <div>
-              <div className="acn-fp-rot">Total DIFAL</div>
-              <div className="acn-fp-pf-v2" data-acn-familia="atencao">{fmtR(totDifal)}</div>
-            </div>
-            <div className="acn-fp-pf-desc">
-              <div className="acn-fp-rot">
-                Desconto % &nbsp;
-                {maxDesc > 0
-                  ? <span>(máx autorizado: <strong className="acn-txt-erro">{maxDesc}%</strong>)</span>
-                  : <span className="acn-fraco">(sem desconto definido)</span>}
-              </div>
-              <div className="acn-fp-pf-desc-campo">
-                <input type="number" className="acn-input acn-fp-in-80 acn-fp-num"
-                  min={0} max={maxDesc > 0 ? maxDesc : 100} step="0.1" value={desconto}
-                  onChange={e => {
-                    const v = parseFloat(e.target.value) || 0;
-                    setDesconto(maxDesc > 0 ? Math.min(v, maxDesc) : v);
-                  }} />
-                <span className="acn-ajuda">%</span>
-              </div>
-            </div>
-            {desconto > 0 && (
-              <>
-                <div>
-                  <div className="acn-fp-rot">Desconto (R$)</div>
-                  <div className="acn-fp-pf-v2" data-acn-familia="erro">- {fmtR(descontoValor)}</div>
-                </div>
-                <div className="acn-fp-pf-liq" data-acn-familia="ok">
-                  <div className="acn-fp-rot">Total c/ Desconto</div>
-                  <div className="acn-fp-pf-v1">{fmtR(valorComDesconto)}</div>
-                </div>
-              </>
-            )}
-          </div>
-          <div>
-            <div className="acn-fp-rot">Observações da proposta</div>
-            <textarea className="acn-input acn-fp-pf-obs"
-              placeholder="Condições especiais, validade da proposta, notas..."
-              value={obs} onChange={e => setObs(e.target.value)} />
-          </div>
-          <div>
-            <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarProposta} disabled={salvando}>
-              {salvando ? 'Salvando...' : 'Salvar Proposta'}
-            </Botao>
-          </div>
-        </div>
-
-        {/* Histórico de propostas */}
-        {propostas.length > 0 && (
-          <div className="acn-fp-pf-sim">
-            <div className="acn-quadro-titulo"><Icone path={mdiFileDocumentOutline} size={14} /> Propostas Salvas</div>
-            {propostas.map(p => (
-              <div key={p.id} className="acn-fp-prop">
-                <span className="acn-ajuda">{new Date(p.criado_em ?? 0).toLocaleDateString('pt-BR')}</span>
-                <span>Desc.: <strong>{p.desconto_pct}%</strong></span>
-                <span>Total: <strong className="acn-txt-info">{fmtR(p.valor_total)}</strong></span>
-                <span>c/ Desc.: <strong className="acn-txt-ok">{fmtR(p.valor_com_desconto)}</strong></span>
-                <span className="acn-ajuda">por {p.criado_por}</span>
-                {p.observacoes && <span className="acn-fp-prop-obs"><Linkify text={p.observacoes} /></span>}
-              </div>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-  }
-
-  // ── Lista de cotações ──
-  const cotacoesFiltradas = cotacoes.filter(m => (!filtroCat || categoriaDe(m) === filtroCat)
-    && combinaBusca([m.nome, m.empresa, m.opl_numero, m.criado_por, categoriaDe(m), ...(m.itens || []).map((i: { produto?: string; nome?: string }) => i.produto || i.nome)], buscaPF));
   return (
-    <div className="acn-fp-pf">
-      <div className="acn-fp-pf-lista-cab">
-        <div className="acn-fp-pf-tit"><Icone path={mdiFileMultipleOutline} size={18} /> Preços Formados</div>
-        <FiltroCategoria lista={cotacoes} valor={filtroCat} onChange={setFiltroCat} />
-        <input className="acn-input acn-fp-pf-busca" type="search" value={buscaPF} onChange={e => setBuscaPF(e.target.value)}
-          placeholder="Buscar preço formado (nome, empresa, OP, autor, item)…" aria-label="Buscar preço formado" />
-        {buscaPF.trim() && !carregando && <span className="acn-ajuda">{cotacoesFiltradas.length} de {cotacoes.length}</span>}
-        {temPoderDeGerente(currentUser) && (
-          <Botao icone={mdiCogOutline} onClick={() => setGerindoCat(g => !g)}>Categorias</Botao>
-        )}
-        {ehAdminOuGerente(currentUser) && (
-          <Botao icone={mdiTrashCanOutline} onClick={() => setVerExcluidas(v => !v)} title="As formações excluídas com motivo (só consulta)">Excluídas</Botao>
-        )}
-      </div>
-      {gerindoCat && <div className="acn-fp-pf-cats"><GerenciarCategorias onMudou={carregarCotacoes} /></div>}
-      {verExcluidas && ehAdminOuGerente(currentUser) && <FormacoesExcluidas recarregar={recarregarExcluidas} />}
-      {erroLeitura && <Faixa tom="erro" acao={<Botao pequeno onClick={carregarCotacoes}>Tentar de novo</Botao>}>Não foi possível ler as formações ({erroLeitura}). Isso não quer dizer que não haja formação salva{cotacoes.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.</Faixa>}
-      {carregando && <div className="acn-fp-vazio">Carregando...</div>}
-      {!carregando && cotacoes.length === 0 && !erroLeitura && (
-        <div className="acn-fp-vazio">Nenhuma formação sua ou do seu setor.</div>
+    <>
+      <ListaDetalhe rotulo="lista de preços formados" itens={naLista} chave={m => String(m.id)} escolhido={idAberta} onEscolher={escolher}
+        grupos={grupos} grupoDe={m => (foraDaLista && String(m.id) === idAberta ? FORA_DO_FILTRO : 'cat:' + categoriaDe(m))}
+        ferramentas={<>
+          <BuscaVn valor={buscaPF} onChange={setBuscaPF} dica="Buscar preço formado (nome, empresa, OP, autor, item)…" aria-label="Buscar preço formado" className="acn-fp-pf-busca" />
+          <div className="acn-fp-pf-ferramentas">
+            <FiltroCategoria lista={cotacoes} valor={filtroCat} onChange={setFiltroCat} />
+            {temPoderDeGerente(currentUser) && (
+              <Botao pequeno icone={mdiCogOutline} onClick={() => setGerindoCat(true)}>Categorias</Botao>
+            )}
+            {ehAdminOuGerente(currentUser) && (
+              <Botao pequeno icone={mdiTrashCanOutline} onClick={() => setVerExcluidas(true)} title="As formações excluídas com motivo (só consulta)">Excluídas</Botao>
+            )}
+            {buscaPF.trim() && !carregando && <span className="acn-ajuda">{cotacoesFiltradas.length} de {cotacoes.length}</span>}
+          </div>
+        </>}
+        aviso={<>
+          {erroLeitura && <Faixa tom="erro" acao={<Botao pequeno onClick={carregarCotacoes}>Tentar de novo</Botao>}>Não foi possível ler as formações ({erroLeitura}). Isso não quer dizer que não haja formação salva{cotacoes.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.</Faixa>}
+          {carregando && !cotacoes.length && <div className="acn-fp-vazio">Carregando...</div>}
+          {!carregando && cotacoes.length === 0 && !erroLeitura && (
+            <div className="acn-fp-vazio">Nenhuma formação sua ou do seu setor.</div>
+          )}
+          {!carregando && cotacoes.length > 0 && cotacoesFiltradas.length === 0 && (
+            <div className="acn-fp-vazio">{'Nenhum preço formado encontrado' + (buscaPF.trim() ? ' para "' + buscaPF.trim() + '"' : '')}.</div>
+          )}
+        </>}
+        semEscolha="Escolha uma formação da lista para ver os itens, simular desconto e salvar a proposta."
+        linha={m => {
+          const nItens = (m.itens || []).length;
+          return <ItemVn codigo={m.nome || 'Formação sem nome'} selo={<span className="acn-fp-pf-total">{fmtR(totais.get(m.id) ?? estruturaFormacao(m.itens || [], m.parametros_globais || {}, calcItem).geral.totVendas)}</span>}
+            sub={<>
+              {m.empresa} · {nItens} {nItens === 1 ? 'item' : 'itens'} · v{m.versao || 1}
+              {m.opl_numero ? ` · OP: ${m.opl_numero}` : ''}
+              {(m.desconto_maximo_pct ?? 0) > 0 ? ` · Desc.máx: ${m.desconto_maximo_pct}%` : ''}
+              {' '}· por {m.criado_por} · {new Date(m.criado_em ?? 0).toLocaleDateString('pt-BR')}
+            </>} />;
+        }}
+        detalhe={m => <DetalheDaFormacao cotacao={m} currentUser={currentUser}
+          podeExcluir={podeExcluirFormacao(currentUser, familiasDaLista.get(raizDaCotacao(m)) || [m], m.id)}
+          onEditar={() => { void podeSairDoDetalhe().then(pode => { if (pode) onEditar(m); }); }}
+          onClonar={() => { void podeSairDoDetalhe().then(pode => { if (pode) onClonar(m); }); }}
+          onExcluir={() => setExcluindo(m)}
+          onFechar={() => { void podeSairDoDetalhe().then(pode => { if (pode) escolher(null); }); }} />} />
+      {gerindoCat && (
+        <JanelaVn tamanho="pequena" className="acn-fp-jan" classeFundo="acn-fp-overlay" titulo="Categorias" onFechar={() => setGerindoCat(false)} caixa={{ 'data-acn-imediato': '' }}
+          rodape={<Botao onClick={() => setGerindoCat(false)}>Fechar</Botao>}>
+          <GerenciarCategorias onMudou={carregarCotacoes} />
+        </JanelaVn>
       )}
-      {!carregando && cotacoes.length > 0 && cotacoesFiltradas.length === 0 && (
-        <div className="acn-fp-vazio">{'Nenhum preço formado encontrado' + (buscaPF.trim() ? ' para "' + buscaPF.trim() + '"' : '')}.</div>
+      {verExcluidas && ehAdminOuGerente(currentUser) && (
+        <JanelaVn className="acn-fp-jan acn-fp-jan-larga" classeFundo="acn-fp-overlay" titulo="Formações excluídas" onFechar={() => setVerExcluidas(false)}
+          rodape={<Botao onClick={() => setVerExcluidas(false)}>Fechar</Botao>}>
+          <FormacoesExcluidas />
+        </JanelaVn>
       )}
-      <div className="acn-fp-pf-lista">
-        {agruparPorCategoria(cotacoesFiltradas).map(g => (
-          <React.Fragment key={g.nome}>
-          <TituloCategoria nome={g.nome} qtd={g.itens.length} />
-        {g.itens.map(m => {
-          const prms    = m.parametros_globais || {};
-          const items   = m.itens || [];
-          const totVendas = estruturaFormacao(items, prms, calcItem).geral.totVendas;
-          return (
-            <div key={m.id} className="acn-fp-card" data-teste="formacao-card" data-formacao-id={m.id}>
-              <div className="acn-fp-card-txt">
-                <div className="acn-fp-card-nome">{m.nome}</div>
-                <div className="acn-ajuda">
-                  {m.empresa} · {items.length} {items.length === 1 ? 'item' : 'itens'}
-                  {m.opl_numero ? ` · OP: ${m.opl_numero}` : ''}
-                  {(m.desconto_maximo_pct ?? 0) > 0 ? ` · Desc.máx: ${m.desconto_maximo_pct}%` : ''}
-                  {' '}· por {m.criado_por} · {new Date(m.criado_em ?? 0).toLocaleDateString('pt-BR')}
-                </div>
-              </div>
-              <div className="acn-fp-card-tot">
-                <div className="acn-ajuda">Total de Vendas</div>
-                <div className="acn-fp-card-v" data-acn-familia="info">{fmtR(totVendas)}</div>
-              </div>
-              <div className="acn-fp-card-acoes">
-                {onEditar && (
-                  <Botao pequeno icone={mdiPencilOutline} onClick={() => onEditar(m)}>Editar</Botao>
-                )}
-                {onClonar && (
-                  <Botao pequeno icone={mdiContentCopy} onClick={() => onClonar(m)}>Clonar</Botao>
-                )}
-                {podeExcluirFormacao(currentUser, familiasDaLista.get(raizDaCotacao(m)) || [m], m.id) && (
-                  <Botao variante="perigo-sec" pequeno icone={mdiTrashCanOutline} title="Excluir (pede o motivo; fica guardada)" aria-label={'Excluir ' + (m.nome || 'formação sem nome')} onClick={() => setExcluindo(m)} />
-                )}
-                <Botao variante="primario" pequeno icone={mdiEyeOutline} onClick={() => abrirCotacao(m)}>Abrir</Botao>
-              </div>
-            </div>
-          );
-        })}
-          </React.Fragment>
-        ))}
-      </div>
       {excluindo && (
         <ExcluirFormacaoModal id={excluindo.id} raizId={excluindo.versao_raiz_id || null} nome={excluindo.nome} atualizadoEm={excluindo.atualizado_em || null} currentUser={currentUser}
           onClose={() => setExcluindo(null)}
-          onExcluida={() => { carregarCotacoes(); setRecarregarExcluidas(n => n + 1); }} />
+          onExcluida={({ ids }) => { if (idAberta && ids.map(String).includes(idAberta)) setAberta(null); carregarCotacoes(); }} />
       )}
-    </div>
+    </>
   );
 }
 
@@ -1540,10 +1519,10 @@ function ResumoFormacaoTopo({ estrutura, multiplicador, plataforma, descontoPlat
   return (
     <div className="acn-fp-rs">
       <div className={'acn-fp-rs-cab' + (recolhido ? ' recolhido' : '')}>
-        <div className="acn-fp-rs-tit"><Icone path={mdiReceiptTextOutline} size={16} /> Resumo da formação</div>
+        <div className="acn-fp-rs-tit">Resumo da formação</div>
         <div className="acn-fp-rs-total">
           <span className="acn-ajuda">Valor total de todos os itens</span>
-          <span className="acn-fp-rs-total-v" data-acn-familia="info">{fmtR(g.totVendas)}</span>
+          <span className="acn-fp-rs-total-v">{fmtR(g.totVendas)}</span>
         </div>
         <Botao pequeno icone={recolhido ? mdiChevronDown : mdiChevronUp} onClick={() => setRecolhido(r => !r)}>
           {recolhido ? 'Mostrar resumo' : 'Recolher'}
@@ -1551,27 +1530,20 @@ function ResumoFormacaoTopo({ estrutura, multiplicador, plataforma, descontoPlat
       </div>
 
       {!recolhido && (<>
-        {/* Totais gerais */}
-        <div className="acn-fp-rs-kpis">
-          {[
-            { label:'Total de Vendas',   value: fmtR(g.totVendas),  fam:'info' },
-            { label:'Total de Custos',   value: fmtR(g.totCustos),  fam:'ok' },
-            { label:'Total DIFAL',       value: fmtR(g.totDifal),   fam:'atencao' },
-            { label:'Total Impostos',    value: fmtR(g.totImposto), fam:'erro' },
-            { label:'Margem Real Total', value: fmtR(g.totMargem),  fam: g.totMargem >= 0 ? 'ok' : 'erro' },
-            { label:'Lucro % Geral',     value: fmtPct(g.lucroPct), fam: g.lucroPct >= 10 ? 'ok' : g.lucroPct >= 5 ? 'atencao' : 'erro' },
-            ...(plataforma ? [
-              { label:`Desconto ${plataforma.nome} (${descontoPlatPct}%)`, value: fmtR(descontoPlat),     fam:'info' },
-              { label:`Retenção ${plataforma.nome} (${retencaoPlatPct}%)`, value: fmtR(retencaoPlat),     fam:'neutro' },
-              { label:'Valor Líquido c/ Plataforma',                        value: fmtR(totalLiquidoPlat), fam:'marca' },
-            ] : []),
-          ].map(({ label, value, fam }) => (
-            <div key={label} className="acn-kpi acn-fp-rs-kpi">
-              <span className="rot"><i data-acn-familia={fam} />{label}</span>
-              <span className="acn-num acn-fp-rs-kv" data-acn-familia={/^(Margem|Lucro)/.test(label) ? fam : undefined}>{value}</span>
-            </div>
-          ))}
-        </div>
+        {/* Totais gerais: a cor fica para o que pede olhar (margem negativa, lucro baixo) */}
+        <DadosVn dados={([
+          { rotulo:'Total de Vendas',   valor: fmtR(g.totVendas) },
+          { rotulo:'Total de Custos',   valor: fmtR(g.totCustos) },
+          { rotulo:'Total DIFAL',       valor: fmtR(g.totDifal) },
+          { rotulo:'Total Impostos',    valor: fmtR(g.totImposto) },
+          { rotulo:'Margem Real Total', valor: fmtR(g.totMargem),  tom: g.totMargem >= 0 ? undefined : 'ruim' },
+          { rotulo:'Lucro % Geral',     valor: fmtPct(g.lucroPct), tom: g.lucroPct >= 10 ? undefined : g.lucroPct >= 5 ? 'atencao' : 'ruim' },
+          ...(plataforma ? [
+            { rotulo:`Desconto ${plataforma.nome} (${descontoPlatPct}%)`, valor: fmtR(descontoPlat) },
+            { rotulo:`Retenção ${plataforma.nome} (${retencaoPlatPct}%)`, valor: fmtR(retencaoPlat) },
+            { rotulo:'Valor Líquido c/ Plataforma',                        valor: fmtR(totalLiquidoPlat) },
+          ] : []),
+        ] as { rotulo: string; valor: string; tom?: 'ruim' | 'atencao' }[])} />
         {multiplicador > 1 && (
           <div className="acn-fp-rs-mult">
             <strong>× {multiplicador} (Multiplicador geral)</strong>
@@ -1613,7 +1585,7 @@ function ResumoFormacaoTopo({ estrutura, multiplicador, plataforma, descontoPlat
                             <Botao variante="discreto" pequeno icone={aberto ? mdiChevronDown : mdiChevronRight} onClick={() => alternar(chave)}
                               title={aberto ? 'Esconder composição' : 'Ver composição (custos, impostos, margem)'}
                               aria-label={aberto ? 'Esconder composição' : 'Ver composição (custos, impostos, margem)'} />
-                            <span onClick={() => onSelecionar(lc.nome, ic.nome)} className={'acn-fp-rs-nome' + (ativo ? ' ativo' : '')}
+                            <span {...comoBotao(() => onSelecionar(lc.nome, ic.nome))} className={'acn-fp-rs-nome' + (ativo ? ' ativo' : '')}
                               title="Ir para este item na composição">{ic.nome}</span>
                             {ic.subgrupos.length ? <span className="acn-fp-rs-sub"> · {ic.subgrupos.length} subgrupos</span> : ''}
                           </td>
@@ -1626,7 +1598,7 @@ function ResumoFormacaoTopo({ estrutura, multiplicador, plataforma, descontoPlat
                         {aberto && (
                           <tr className="acn-fp-rs-det-linha">
                             <td colSpan={6} className="acn-fp-rs-det">
-                              <table className="acn-fp-rs-mini">
+                              <table className="acn-fp-rs-mini acn-tab-livre">
                                 <thead>
                                   <tr>
                                     <th className="esq" />
@@ -1645,7 +1617,7 @@ function ResumoFormacaoTopo({ estrutura, multiplicador, plataforma, descontoPlat
                                 </tbody>
                               </table>
                               {ic.subgrupos.length > 0 && (
-                                <table className="acn-fp-rs-mini sub">
+                                <table className="acn-fp-rs-mini sub acn-tab-livre">
                                   <thead>
                                     <tr>
                                       {['Subgrupo', 'Qtd.', 'Unitário', 'Total', 'Margem'].map(h => (
@@ -1738,19 +1710,13 @@ function ResumoFormacaoModal({ estrutura, titulo, categoria, versao, multiplicad
   };
 
   return (
-    <div className="modal-overlay acn-fp-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-fp-jan acn-fp-rs-jan" role="dialog" aria-label="Resumo da formação">
-        <div className="acn-modal-cab">
-          <div className="acn-fp-rs-jan-tit">
-            <span className="modal-title"><Icone path={mdiReceiptTextOutline} size={18} />Resumo da formação</span>
-            <div className="acn-ajuda">{titulo}{categoria ? ` · ${categoria}` : ''}{versao ? ` · v${versao}` : ''}</div>
-          </div>
-          <div className="acn-fp-rs-jan-acoes">
-            <Botao variante="primario" icone={mdiPrinterOutline} onClick={imprimir}>Imprimir / PDF</Botao>
-            <Botao onClick={onClose}>Fechar</Botao>
-          </div>
-        </div>
-        <div className="acn-modal-corpo">
+    <JanelaVn className="acn-fp-jan acn-fp-jan-larga" classeFundo="acn-fp-overlay" onFechar={onClose} titulo="Resumo da formação"
+      sub={<>{titulo}{categoria ? ` · ${categoria}` : ''}{versao ? ` · v${versao}` : ''}</>}
+      rodape={<>
+        <Botao variante="primario" icone={mdiPrinterOutline} onClick={imprimir}>Imprimir / PDF</Botao>
+        <Botao onClick={onClose}>Fechar</Botao>
+      </>}>
+      <>
           <div className="acn-fp-rs-tabela">
             <table className="acn-tabela acn-densa">
               <thead>
@@ -1771,25 +1737,17 @@ function ResumoFormacaoModal({ estrutura, titulo, categoria, versao, multiplicad
               </tbody>
             </table>
           </div>
-          <div className="acn-fp-rs-cards">
-            {[
-              { label:'Total geral', v: fmtR(g.totVendas), fam:'info' },
-              { label:'Impostos', v: fmtR(g.totImposto), fam:'erro' },
-              { label:'Custos', v: fmtR(g.totCustos), fam:'ok' },
-              { label:'Margem', v: fmtR(g.totMargem), fam: g.totMargem >= 0 ? 'ok' : 'erro' },
-              { label:'Lucro %', v: fmtPct(g.lucroPct), fam:'neutro' },
-              ...(multiplicador > 1 ? [{ label:`× Multiplicador ${multiplicador}`, v: fmtR(g.totVendas * multiplicador), fam:'info' }] : []),
-              ...(plataforma ? [{ label:`Líquido c/ ${plataforma.nome}`, v: fmtR(plataforma.liquido), fam:'marca' }] : []),
-            ].map(x => (
-              <div key={x.label} className="acn-fp-rs-card" data-acn-familia={x.fam}>
-                <div className="acn-fp-rs-card-rot">{x.label}</div>
-                <div className="acn-fp-rs-card-v">{x.v}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </div>
+          <DadosVn dados={([
+              { rotulo:'Total geral', valor: fmtR(g.totVendas) },
+              { rotulo:'Impostos', valor: fmtR(g.totImposto) },
+              { rotulo:'Custos', valor: fmtR(g.totCustos) },
+              { rotulo:'Margem', valor: fmtR(g.totMargem), tom: g.totMargem >= 0 ? undefined : 'ruim' },
+              { rotulo:'Lucro %', valor: fmtPct(g.lucroPct) },
+              ...(multiplicador > 1 ? [{ rotulo:`× Multiplicador ${multiplicador}`, valor: fmtR(g.totVendas * multiplicador) }] : []),
+              ...(plataforma ? [{ rotulo:`Líquido c/ ${plataforma.nome}`, valor: fmtR(plataforma.liquido) }] : []),
+            ] as { rotulo: string; valor: string; tom?: 'ruim' }[])} />
+      </>
+    </JanelaVn>
   );
 }
 
@@ -1963,10 +1921,17 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   const [abrirRegistro, setAbrirRegistro] = useState<Formacao | null>(null);
   const [pedirFechar, setPedirFechar] = useState(0);
   const [detalheId, setDetalheId] = useState<string | null>(null);
+  // trocar de formação com o detalhe aberto: a lista já tem a formação na mão, então o endereço novo a abre sem reler o banco (uso único; F5, link, Voltar e Avançar leem do banco, como sempre)
+  const trocaDaLista = useRef<Formacao | null>(null);
   useRegistroNoEndereco({
     tela: embutido ? '' : 'formacao_precos', tipo: 'preco', rotulo: 'a formação de preços',
     aberto: embutido ? null : detalheId,
-    ler: (chave) => lerPorCodigo(supabase.from('cotacoes_precos').select('*').eq('id', chave).maybeSingle()),
+    ler: async (chave) => {
+      const daLista = trocaDaLista.current;
+      trocaDaLista.current = null;
+      if (daLista && String(daLista.id) === chave) return { registro: daLista, erro: '' };
+      return lerPorCodigo(supabase.from('cotacoes_precos').select('*').eq('id', chave).maybeSingle());
+    },
     mostrar: (c) => { setAbaAtiva('precos_formados'); setAbrirRegistro(c); },
     fechar: () => { setAbrirRegistro(null); setPedirFechar(n => n + 1); },
   });
@@ -2200,7 +2165,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
       dt || null,
       m.criado_por || null,
     ].filter(Boolean);
-    return `${partes.join(' · ')}${m.status === 'finalizada' ? ' 🔒' : ''}${m.vencedora ? ' 🏆' : ''}`;
+    return `${partes.join(' · ')}${m.status === 'finalizada' ? ' · finalizada' : ''}${m.vencedora ? ' · vencedora' : ''}`;
   };
 
   // Pedido do usuário em 07/10/2026: com a formação aberta só a VERSÃO FINAL fica à vista; as demais versões ficam num botão "Versões" (lista, resumo e troca da final). "Versão final" = a
@@ -2356,15 +2321,17 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   const setP = (k: keyof ParamsDaFormacao, v: number) => setParams(p => ({ ...p, [k]: v }));
 
   // ── Resize da tabela de itens ─────────────────────────────────────────────
-  const [tableHeight, setTableHeight] = useState(320);
-  const startResize = (e: React.MouseEvent) => {
+  const [tableHeight, setTableHeight] = useState(440);
+  // ponteiro (mouse, caneta ou dedo): antes a alça só respondia ao mouse
+  const startResize = (e: React.PointerEvent) => {
     e.preventDefault();
     const startY = e.clientY;
     const startH = tableHeight;
-    const onMove = (me: MouseEvent) => setTableHeight(Math.max(160, startH + me.clientY - startY));
-    const onUp   = () => { document.removeEventListener('mousemove', onMove); document.removeEventListener('mouseup', onUp); };
-    document.addEventListener('mousemove', onMove);
-    document.addEventListener('mouseup', onUp);
+    const onMove = (me: PointerEvent) => setTableHeight(Math.max(160, startH + me.clientY - startY));
+    const onUp   = () => { document.removeEventListener('pointermove', onMove); document.removeEventListener('pointerup', onUp); document.removeEventListener('pointercancel', onUp); };
+    document.addEventListener('pointermove', onMove);
+    document.addEventListener('pointerup', onUp);
+    document.addEventListener('pointercancel', onUp);
   };
 
   useEffect(() => {
@@ -2993,7 +2960,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   const editarCotacao = (m: Formacao) => {
     carregarModelo(m);
     setEditandoId(m.id);
-    setAbaAtiva('formacao');
+    trocarDeAba('formacao');   // o detalhe aberto tem endereço próprio: troca a aba e o endereço juntos
   };
 
   // Clona cotação: salva nova cópia no banco (sem OP vinculada) e abre para edição
@@ -3014,7 +2981,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     // Carrega o clone no formulário para edição imediata
     carregarModelo({ ...m, nome: novoNome, id: data.id });
     setEditandoId(data.id);
-    setAbaAtiva('formacao');
+    trocarDeAba('formacao');   // o detalhe aberto tem endereço próprio: troca a aba e o endereço juntos
     carregarModelos();
   });
 
@@ -3346,25 +3313,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   };
 
   // ─── RENDER ────────────────────────────────────────────────────────────────
-  return (
-    <div className={'acn-fp' + (embutido ? ' embutido' : '')}>
-
-      {/* ── NAVEGAÇÃO DE ABAS — some no modo embutido, só a edição importa ── */}
-      {!embutido && (
-        <Abas ativa={abaAtiva} onChange={trocarDeAba}
-          itens={[
-            { id: 'formacao', rotulo: 'Formação de Preços', icone: mdiChartBar },
-            { id: 'precos_formados', rotulo: 'Preços Formados', icone: mdiFileMultipleOutline },
-          ]} />
-      )}
-
-      {/* ── ABA PREÇOS FORMADOS ── */}
-      {!embutido && abaAtiva === 'precos_formados' && (
-        <AbaPrecoFormados currentUser={currentUser} onEditar={editarCotacao} onClonar={clonarCotacao} abrirRegistro={abrirRegistro} onAbriu={() => setAbrirRegistro(null)} pedirFechar={pedirFechar} onDetalhe={setDetalheId} />
-      )}
-
-      {/* ── ABA FORMAÇÃO DE PREÇOS ── */}
-      {(embutido || abaAtiva === 'formacao') && (
+  const editor = (
         <div className={'acn-fp-corpo' + (embutido ? ' embutido' : '')}>
 
           {erroVinculo && (
@@ -3394,41 +3343,32 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
               Nada foi sobrescrito: o trabalho local continua na tela e o
               usuário escolhe o que fazer com ele. */}
           {conflito && (
-            <div className="modal-overlay acn-fp-overlay acn-fp-conf-overlay">
-              <div className="modal-box acn-modal-cadastro acn-fp-jan" role="alertdialog" aria-label="Alguém salvou esta formação enquanto você editava">
-                <div className="acn-modal-cab">
-                  <span className="modal-title acn-fp-conf-tit">
-                    <Icone path={mdiAlertOutline} size={18} />
-                    Alguém salvou esta formação enquanto você editava
-                  </span>
-                </div>
-                <div className="acn-modal-corpo">
-                  <div className="acn-fp-conf-txt">
-                    <strong>{conflito.dono}</strong>
-                    {conflito.quando ? ` salvou uma alteração às ${conflito.quando}` : ' salvou uma alteração'},
-                    depois que esta tela foi aberta.
-                    <br /><br />
-                    <strong>Nada foi perdido</strong> — o seu trabalho continua aqui na tela e a
-                    versão dele continua salva. Escolha como seguir:
-                  </div>
-                  <div className="acn-fp-conf-acoes">
-                    <Botao variante="primario" icone={mdiCheck} className="acn-fp-conf-btn" disabled={resolvendoConflito}
-                      onClick={() => gravarComoNovaVersao(conflito.payload)}>
-                      Gravar o meu como uma NOVA versão
-                      <span className="acn-fp-conf-sub">
-                        Preserva os dois trabalhos. Recomendado.
-                      </span>
-                    </Botao>
-                    <Botao icone={mdiUndo} className="acn-fp-conf-btn" disabled={resolvendoConflito} onClick={descartarERecarregar}>
-                      Descartar o meu e abrir a versão de {conflito.dono}
-                    </Botao>
-                    <Botao data-acn-fechar variante="discreto" disabled={resolvendoConflito} onClick={() => setConflito(null)}>
-                      Cancelar e continuar editando
-                    </Botao>
-                  </div>
-                </div>
+            <JanelaVn tamanho="media" className="acn-fp-jan" classeFundo="acn-fp-overlay acn-fp-conf-overlay" papel="alertdialog" titulo="Alguém salvou esta formação enquanto você editava">
+              <div className="acn-fp-conf-txt">
+                <strong>{conflito.dono}</strong>
+                {conflito.quando ? ` salvou uma alteração às ${conflito.quando}` : ' salvou uma alteração'},
+                depois que esta tela foi aberta.
+                <br /><br />
+                <strong>Nada foi perdido</strong> — o seu trabalho continua aqui na tela e a
+                versão dele continua salva. Escolha como seguir:
               </div>
-            </div>
+              <div className="acn-fp-conf-acoes">
+                <Botao variante="primario" icone={mdiCheck} className="acn-fp-conf-btn" disabled={resolvendoConflito}
+                  onClick={() => gravarComoNovaVersao(conflito.payload)}>
+                  <span>Gravar o meu como uma NOVA versão
+                    <span className="acn-fp-conf-sub">
+                      Preserva os dois trabalhos. Recomendado.
+                    </span>
+                  </span>
+                </Botao>
+                <Botao icone={mdiUndo} className="acn-fp-conf-btn" disabled={resolvendoConflito} onClick={descartarERecarregar}>
+                  Descartar o meu e abrir a versão de {conflito.dono}
+                </Botao>
+                <Botao data-acn-fechar variante="discreto" disabled={resolvendoConflito} onClick={() => setConflito(null)}>
+                  Cancelar e continuar editando
+                </Botao>
+              </div>
+            </JanelaVn>
           )}
 
           {/* ── RASCUNHO NÃO SALVO ENCONTRADO ──
@@ -3481,7 +3421,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                     </>);
                   })()}
                   {editandoId && formacoesVinculo.some((m) => m.id === editandoId) && temPoderDeGerente(currentUser) && (
-                    <Botao variante="perigo-sec" pequeno icone={mdiLinkVariantOff} onClick={desvincularFormacao}
+                    <Botao pequeno icone={mdiLinkVariantOff} onClick={desvincularFormacao}
                       title="Tira esta formação deste processo (não apaga a formação) — Gerentes e Admins">
                       Desvincular
                     </Botao>
@@ -3495,82 +3435,29 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
             </div>
           )}
 
-          {/* formações vinculadas entre si (22/10/2026) — só com a formação já salva */}
-          {editandoId && <FormacoesVinculadasEntreSi key={editandoId} cotacaoId={editandoId} currentUser={currentUser} aoAbrir={abrirFormacaoVinculada} />}
-          {/* ordens de compra do Compras ligadas a esta formação (26/10/2026) — também só com a formação já salva */}
-          {editandoId && <OrdensDeCompraDaFormacao key={'oc-' + editandoId} cotacaoId={editandoId} currentUser={currentUser} />}
-
-          {/* ── HEADER ── */}
+          {/* ── CABEÇALHO: o nome, a situação e as ações ── */}
           <div className="acn-fp-cab">
-            <div>
-              <div className="acn-fp-tela-tit"><Icone path={mdiChartBar} size={20} /> Formação de Preços</div>
-              {/* Antes esta faixa inteira só aparecia se a formação tivesse
-                  nome — então justamente as salvas sem nome (as do incidente
-                  de 08/09) ficavam sem NENHUM indicador: nem "editando", nem
-                  "finalizada v3", nem última alteração. Agora aparece sempre
-                  que há uma formação carregada; o nome é que é opcional. */}
-              {(nomeCotacao || editandoId || temNaoSalvo) && (
-                <div className="acn-fp-cab-estado">
-                  {editandoId
-                    ? <Selo familia="atencao" ponto={false}><Icone path={mdiPencilOutline} size={12} /> EDITANDO</Selo>
-                    : null}
-                  {nomeCotacao ? <>Modelo: <strong>{nomeCotacao}</strong></> : <em className="acn-fraco">sem nome</em>}
-                  {statusCotacao === 'finalizada' && (
-                    <Selo familia="ok" ponto={false}>
-                      <Icone path={mdiLockOutline} size={12} /> Finalizada v{versaoAtual}{finalizadaPorNome ? ` · ${finalizadaPorNome}` : ''}
-                    </Selo>
-                  )}
-                  {vencedoraAtual && (
-                    <Selo familia="atencao" ponto={false}>
-                      <Icone path={mdiTrophyOutline} size={12} /> Versão Vencedora
-                    </Selo>
-                  )}
-                  {temNaoSalvo && (
-                    <Selo familia="erro">
-                      Alterações não salvas
-                    </Selo>
-                  )}
-                  {ultimaAlteracao?.em && (
-                    <Tag>
-                      <Icone path={mdiClockOutline} size={12} /> Última alteração: {new Date(ultimaAlteracao.em).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })}
-                      {ultimaAlteracao.por ? ` · ${ultimaAlteracao.por}` : ''}
-                    </Tag>
-                  )}
-                </div>
+            {/* A situação aparece sempre que há uma formação carregada; o nome é que é opcional (as salvas sem nome, do incidente de 08/09, ficavam sem NENHUM indicador). */}
+            <TituloVn selos={<>
+              {editandoId && <SeloVn tom="info" icone={mdiPencilOutline}>Editando</SeloVn>}
+              {statusCotacao === 'finalizada' && (
+                <SeloVn tom="bom" icone={mdiLockOutline}>Finalizada v{versaoAtual}{finalizadaPorNome ? ` · ${finalizadaPorNome}` : ''}</SeloVn>
               )}
-            </div>
+              {vencedoraAtual && <SeloVn tom="info" icone={mdiTrophyOutline}>Versão Vencedora</SeloVn>}
+              {temNaoSalvo && <SeloVn tom="ruim">Alterações não salvas</SeloVn>}
+            </>} sub={ultimaAlteracao?.em && <>
+              Última alteração: {new Date(ultimaAlteracao.em).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })}
+              {ultimaAlteracao.por ? ` · ${ultimaAlteracao.por}` : ''}
+            </>}>{nomeCotacao || (editandoId || temNaoSalvo ? 'Formação sem nome' : 'Nova formação de preços')}</TituloVn>
             <div className="acn-fp-cab-acoes">
-              <Botao icone={mdiFolderOpenOutline} onClick={() => { setModalCarregar(true); carregarModelos(); }}>
-                Carregar Modelo
-              </Botao>
               <Botao variante="primario" icone={editandoId ? mdiPencilOutline : mdiContentSaveOutline} onClick={() => setModalSalvar(true)}>
                 {editandoId ? 'Atualizar Cotação' : 'Salvar Modelo'}
               </Botao>
-              <Botao icone={mdiFileDocumentOutline} onClick={novaQuotacao}>
-                Nova Cotação
-              </Botao>
-              {itens.length > 0 && (
-                <Botao icone={mdiReceiptTextOutline} onClick={() => setModalResumo(true)}
-                  title="Resumo por lote e item: quantidades, unitários, totais e margem — com impressão/PDF">
-                  Resumo
-                </Botao>
-              )}
               {itens.length > 0 && (
                 <Botao icone={mdiLockOutline}
                   onClick={() => { setSenhaConfirm(''); setErroSenha(''); setModalSenha(true); }}
                   title="Exige confirmação de senha -- grava seu nome e data como responsável pela versão">
                   {statusCotacao === 'finalizada' ? 'Registrar Nova Versão Final' : 'Registrar Versão Final'}
-                </Botao>
-              )}
-              {editandoId && (
-                <Botao icone={mdiHistory} onClick={abrirHistorico}>
-                  Histórico
-                </Botao>
-              )}
-              {editandoId && podeExcluirAberta && (
-                <Botao variante="perigo-sec" icone={mdiTrashCanOutline} onClick={pedirExclusaoDaAberta}
-                  title="Excluir esta formação (pede o motivo; fica guardada, não é apagada)">
-                  Excluir formação
                 </Botao>
               )}
               {statusCotacao === 'finalizada' && !vencedoraAtual && (
@@ -3585,6 +3472,31 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                   {finalizando ? 'Gerando PDF...' : 'Finalizar & Anexar PDF'}
                 </Botao>
               )}
+              {itens.length > 0 && (
+                <Botao icone={mdiReceiptTextOutline} onClick={() => setModalResumo(true)}
+                  title="Resumo por lote e item: quantidades, unitários, totais e margem — com impressão/PDF">
+                  Resumo
+                </Botao>
+              )}
+              {editandoId && (
+                <Botao icone={mdiHistory} onClick={abrirHistorico}>
+                  Histórico
+                </Botao>
+              )}
+              <div className="acn-fp-cab-fim">
+                <Botao variante="discreto" icone={mdiFolderOpenOutline} onClick={() => { setModalCarregar(true); carregarModelos(); }}>
+                  Carregar Modelo
+                </Botao>
+                <Botao variante="discreto" icone={mdiFileDocumentOutline} onClick={novaQuotacao}>
+                  Nova Cotação
+                </Botao>
+                {editandoId && podeExcluirAberta && (
+                  <Botao variante="discreto" icone={mdiTrashCanOutline} onClick={pedirExclusaoDaAberta}
+                    title="Excluir esta formação (pede o motivo; fica guardada, não é apagada)">
+                    Excluir formação
+                  </Botao>
+                )}
+              </div>
             </div>
           </div>
           {statusCotacao === 'finalizada' && (
@@ -3602,9 +3514,10 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
             onSelecionar={(l, gr) => { setLoteAtivo(l); setGrupoAtivo(gr); setSubgrupoAtivo(null); }} />
 
           {/* ── IDENTIFICAÇÃO: OP/OS, Desconto Máx., Empresa, Plataforma ──
-              Um card só (antes eram 2 caixas separadas) — mesmo assunto,
-              "quem é esta cotação", com uma linha divisória entre os 2 blocos. */}
+              Um card só (antes eram 2 caixas separadas); ao lado, os parâmetros. */}
+          <div className="acn-fp-duas">
           <div className="acn-fp-bloco">
+            <div className="acn-fp-bloco-tit"><Icone path={mdiTagOutline} size={14} /> Identificação</div>
             {/* alinhado pelo topo (não pela base) — o bloco Desconto tem uma 3ª
                 linha de legenda que o de OP/OS não tem; alinhar pela base
                 fazia os rótulos ficarem em alturas diferentes */}
@@ -3613,7 +3526,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                 <div className="acn-fp-bloco-rot"><Icone path={mdiLinkVariant} size={13} /> OP/OS Vinculada</div>
                 <OplAutocomplete value={oplVinculada} onSelect={setOplVinculada} />
                 {oplVinculada && (
-                  <div className="acn-fp-opl-ok" data-acn-familia="ok">
+                  <div className="acn-fp-opl-ok">
                     <Icone path={mdiCheck} size={13} /> {oplVinculada.opl} — {oplVinculada.cliente_nome}
                   </div>
                 )}
@@ -3621,7 +3534,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
               <div>
                 <div className="acn-fp-bloco-rot"><Icone path={mdiLockOutline} size={13} /> Desconto Máx. (%)</div>
                 <div className="acn-fp-desc-linha">
-                  <input type="number" className="acn-input acn-fp-in-80 acn-fp-num"
+                  <input type="number" className="acn-input acn-fp-in-80 acn-fp-num" aria-label="Desconto máximo (%)"
                     min={0} max={100} step="0.5" value={descontoMaximoPct}
                     onChange={e => setDescontoMax(parseFloat(e.target.value) || 0)} />
                   <span className="acn-ajuda">%</span>
@@ -3637,7 +3550,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
               </div>
               <div>
                 <div className="acn-fp-bloco-rot"><Icone path={mdiStorefrontOutline} size={13} /> Plataforma</div>
-                <select className="acn-input acn-fp-plat-campo"
+                <select className="acn-input acn-fp-plat-campo" aria-label="Plataforma"
                   value={plataformaId || ''}
                   onChange={e => setPlataformaId(e.target.value || null)}>
                   <option value="">— Sem Plataforma —</option>
@@ -3649,9 +3562,9 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
               </div>
               {plataformaSelecionada && (
                 <div className="acn-fp-plat-info">
-                  <span data-acn-familia="ok">Desconto: {descontoPlatPct}% = {fmtR(descontoPlat)}</span>
-                  <span data-acn-familia="erro">Retenção: {retencaoPlatPct}% = {fmtR(retencaoPlat)}</span>
-                  <span data-acn-familia="marca" className="liquido">Líquido: {fmtR(totalLiquidoPlat)}</span>
+                  <span>Desconto: {descontoPlatPct}% = {fmtR(descontoPlat)}</span>
+                  <span>Retenção: {retencaoPlatPct}% = {fmtR(retencaoPlat)}</span>
+                  <span className="liquido">Líquido: {fmtR(totalLiquidoPlat)}</span>
                 </div>
               )}
             </div>
@@ -3675,8 +3588,8 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                 { label:'Multiplicador geral', k:'lote_qtd',  step:'1' },
               ] as { label: string; k: Exclude<keyof ParamsDaFormacao, 'lote_por_grupo' | 'qtd_subgrupo'>; step: string }[]).map(({ label, k, step }) => (
                 <div key={k}>
-                  <div className="acn-fp-rot">{label}</div>
-                  <input type="number" className="acn-input acn-fp-num acn-fp-campo-cheio"
+                  <label className="acn-fp-rot" htmlFor={'fp-par-' + k}>{label}</label>
+                  <input id={'fp-par-' + k} type="number" className="acn-input acn-fp-num acn-fp-campo-cheio"
                     step={step} value={params[k]}
                     onChange={e => setP(k, parseFloat(e.target.value) || 0)} />
                 </div>
@@ -3693,15 +3606,18 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                   Markup Global (sem impostos)
                 </span>
               </label>
-              <Botao variante="primario" pequeno icone={mdiSync}
+              <Botao pequeno icone={mdiSync}
                 onClick={copiarGlobaisParaLinhas}
                 title="Copia os globais para cada linha e desbloqueia edição individual">
                 Copiar globais → linhas
               </Botao>
             </div>
           </div>
+          </div>{/* fim das duas colunas */}
 
           {/* ── LOTES DO EDITAL — nível acima dos itens ── */}
+          <section className="acn-fp-comp" aria-label="Composição">
+          <h3 className="acn-fp-parte">Composição</h3>
           <div className="acn-fp-faixa">
             <span className="acn-fp-faixa-rot">Lotes</span>
             {lotesNomes.map(nome => {
@@ -3714,8 +3630,10 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                     onDoubleClick={() => renomearLote(nome)} title="Duplo-clique para renomear">
                     {nome} <span className="acn-fp-aba-n">({nItens} {nItens === 1 ? 'item' : 'itens'})</span>
                   </Botao>
+                  {ativo && <Botao variante="discreto" pequeno icone={mdiPencilOutline} onClick={() => renomearLote(nome)}
+                    title={`Renomear ${nome}`} aria-label={`Renomear ${nome}`} />}
                   {lotesNomes.length > 1 && (
-                    <Botao variante="perigo-sec" pequeno icone={mdiTrashCanOutline} onClick={() => removerLote(nome)}
+                    <Botao variante="discreto" pequeno icone={mdiTrashCanOutline} onClick={() => removerLote(nome)}
                       title={`Remover ${nome}`} aria-label={`Remover ${nome}`} />
                   )}
                 </div>
@@ -3726,6 +3644,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
 
           {/* ── ITENS DO EDITAL (abas) — do lote ativo ── */}
           <div className="acn-fp-faixa acn-fp-faixa-itens">
+            <span className="acn-fp-faixa-rot">Itens</span>
             {gruposNomes.map(nome => {
               const qtd = itens.filter(x => loteDe(x) === loteAtivoValido && grupoDe(x) === nome).length;
               const ativo = nome === grupoAtivoValido;
@@ -3736,8 +3655,10 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                     title="Duplo-clique para renomear">
                     {nome} <span className="acn-fp-aba-n">({qtd})</span>
                   </Botao>
+                  {ativo && <Botao variante="discreto" pequeno icone={mdiPencilOutline} onClick={() => renomearGrupoItem(nome)}
+                    title={`Renomear ${nome}`} aria-label={`Renomear ${nome}`} />}
                   {gruposNomes.length > 1 && (
-                    <Botao variante="perigo-sec" pequeno icone={mdiTrashCanOutline} onClick={() => removerGrupoItem(nome)}
+                    <Botao variante="discreto" pequeno icone={mdiTrashCanOutline} onClick={() => removerGrupoItem(nome)}
                       title={`Remover ${nome}`} aria-label={`Remover ${nome}`} />
                   )}
                 </div>
@@ -3759,10 +3680,12 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                       title="Duplo-clique para renomear">
                       {sub}
                     </Botao>
-                    <input type="number" min={1} value={q} title={`Unidades no subgrupo ${sub}`}
+                    <input type="number" min={1} value={q} title={`Unidades no subgrupo ${sub}`} aria-label={`Unidades no subgrupo ${sub}`}
                       onChange={e => setQtdSub(sub, e.target.value)}
                       className="acn-input acn-fp-sub-qtd acn-fp-num" />
                     <span className="acn-ajuda">un.</span>
+                    {ativo && <Botao variante="discreto" pequeno icone={mdiPencilOutline} onClick={() => renomearSubgrupo(sub)}
+                      title={`Renomear o subgrupo ${sub}`} aria-label={`Renomear o subgrupo ${sub}`} />}
                   </div>
                 );
               })}
@@ -3770,7 +3693,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
               <Botao pequeno icone={mdiContentCopy} onClick={() => novoSubgrupo(subAtivoValido)} title={`Novo subgrupo começando com os produtos de "${subAtivoValido}"`}>
                 Duplicar "{subAtivoValido}"
               </Botao>
-              <Botao variante="perigo-sec" pequeno icone={mdiTrashCanOutline} onClick={() => removerSubgrupo(subAtivoValido!)}
+              <Botao variante="discreto" pequeno icone={mdiTrashCanOutline} onClick={() => removerSubgrupo(subAtivoValido!)}
                 title={`Remover o subgrupo "${subAtivoValido}"`} aria-label={`Remover o subgrupo "${subAtivoValido}"`} />
             </div>
           )}
@@ -3790,7 +3713,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                 <span className="acn-fp-divisor-txt forte">
                   Dividir "{grupoAtivoValido}" por <span className="acn-fp-divisor-ex">(ex.: comprado em par e vendido por unidade → 2)</span>
                 </span>
-                <input type="number" className="acn-input acn-fp-in-60 acn-fp-num"
+                <input type="number" className="acn-input acn-fp-in-60 acn-fp-num" aria-label={`Dividir ${grupoAtivoValido} por`}
                   min={1} value={loteGrupo}
                   onChange={e => setParams(p => {
                     const m = { ...(p.lote_por_grupo || {}) };
@@ -3843,7 +3766,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
             </div>{/* fim scroll */}
 
             {/* ── Alça de resize ── */}
-            <div className="acn-fp-alca" onMouseDown={startResize} title="Arraste para redimensionar">
+            <div className="acn-fp-alca" onPointerDown={startResize} title="Arraste para redimensionar">
               <div className="acn-fp-alca-marcas">
                 {[0,1,2,3,4].map(i => (
                   <div key={i} />
@@ -3854,7 +3777,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
             {/* Contador + botão add abaixo da alça */}
             <div className="acn-fp-lista-rodape">
               <span className="acn-ajuda">
-                {itensDoGrupo.length} item{itensDoGrupo.length !== 1 ? 'ns' : ''} em "{grupoAtivoValido}"{temSubgrupos ? ` › ${subAtivoValido}` : ''} · quantidades por 1 unidade · arraste a barra cinza para redimensionar
+                {itensDoGrupo.length} {itensDoGrupo.length !== 1 ? 'itens' : 'item'} em "{grupoAtivoValido}"{temSubgrupos ? ` › ${subAtivoValido}` : ''} · quantidades por 1 unidade · arraste a barra cinza para redimensionar
               </span>
               {/* O botao de adicionar item fica AQUI, colado na lista, e nao
                   la em cima junto dos botoes que agem sobre a formacao
@@ -3867,6 +3790,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
               </Botao>
             </div>
           </div>{/* fim wrapper resize */}
+          </section>
 
           {/* ── CALCULADORAS ── */}
           <div className="acn-fp-calcs">
@@ -3879,9 +3803,17 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
             <div className="acn-fp-bloco-tit">
               <Icone path={mdiNotebookEditOutline} size={14} /> Observações da Cotação
             </div>
-            <textarea className="acn-input acn-fp-obs"
+            <textarea className="acn-input acn-fp-obs" aria-label="Observações da Cotação"
               placeholder="Condições comerciais, validade da proposta, notas sobre o lote..." />
           </div>
+
+          {/* ── LIGAÇÕES — só com a formação já salva: formações vinculadas entre si (22/10/2026) e ordens de compra do Compras (26/10/2026) ── */}
+          {editandoId && (
+            <div className="acn-fp-duas">
+              <FormacoesVinculadasEntreSi key={editandoId} cotacaoId={editandoId} currentUser={currentUser} aoAbrir={abrirFormacaoVinculada} />
+              <OrdensDeCompraDaFormacao key={'oc-' + editandoId} cotacaoId={editandoId} currentUser={currentUser} />
+            </div>
+          )}
 
           {/* ── MODAIS ── */}
           {modalSalvar && (
@@ -3935,42 +3867,33 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
           )}
 
           {modalSenha && (
-            <div className="modal-overlay acn-fp-overlay" onClick={e => { if (e.target === e.currentTarget) setModalSenha(false); }}>
-              <div className="modal-box acn-modal-cadastro menor acn-fp-jan" role="dialog" aria-label="Confirmar Senha">
-                <div className="acn-modal-cab">
-                  <span className="modal-title"><Icone path={mdiLockOutline} size={18} />Confirmar Senha</span>
-                </div>
-                <div className="acn-modal-corpo acn-form-cheio">
-                  <p className="acn-ajuda">
-                    {statusCotacao === 'finalizada'
-                      ? `Isso cria uma nova versão (v${versaoAtual + 1}) registrada em seu nome, mantendo a v${versaoAtual} intacta no histórico.`
-                      : 'Isso registra esta formação como Versão 1 (final), com seu nome e a data/hora gravados para rastreabilidade.'}
-                  </p>
-                  <div>
-                    <label className="acn-label">Sua senha *</label>
-                    <input type="password" className="acn-input"
-                      value={senhaConfirm} onChange={e => setSenhaConfirm(e.target.value)} autoFocus
-                      onKeyDown={e => { if (e.key === 'Enter') confirmarSenhaERegistrar(); }} />
-                    {erroSenha && <div className="acn-fp-erro">{erroSenha}</div>}
-                  </div>
-                </div>
-                <div className="acn-modal-rodape acn-sac-rodape">
-                  <Botao variante="primario" icone={mdiCheck} disabled={registrandoVersao} onClick={confirmarSenhaERegistrar}>
-                    {registrandoVersao ? 'Registrando...' : 'Confirmar'}
-                  </Botao>
-                  <Botao onClick={() => setModalSenha(false)}>Cancelar</Botao>
+            <JanelaVn tamanho="pequena" className="acn-fp-jan" classeFundo="acn-fp-overlay" titulo="Confirmar Senha" onFechar={() => setModalSenha(false)}
+              rodape={<>
+                <Botao variante="primario" icone={mdiCheck} disabled={registrandoVersao} onClick={confirmarSenhaERegistrar}>
+                  {registrandoVersao ? 'Registrando...' : 'Confirmar'}
+                </Botao>
+                <Botao onClick={() => setModalSenha(false)}>Cancelar</Botao>
+              </>}>
+              <div className="acn-fp-form">
+                <p className="acn-ajuda">
+                  {statusCotacao === 'finalizada'
+                    ? `Isso cria uma nova versão (v${versaoAtual + 1}) registrada em seu nome, mantendo a v${versaoAtual} intacta no histórico.`
+                    : 'Isso registra esta formação como Versão 1 (final), com seu nome e a data/hora gravados para rastreabilidade.'}
+                </p>
+                <div>
+                  <label className="acn-label" htmlFor="fp-senha">Sua senha *</label>
+                  <input id="fp-senha" type="password" className="acn-input"
+                    value={senhaConfirm} onChange={e => setSenhaConfirm(e.target.value)} autoFocus
+                    onKeyDown={e => { if (e.key === 'Enter') confirmarSenhaERegistrar(); }} />
+                  {erroSenha && <div className="acn-fp-erro">{erroSenha}</div>}
                 </div>
               </div>
-            </div>
+            </JanelaVn>
           )}
 
           {modalHistorico && (
-            <div className="modal-overlay acn-fp-overlay" onClick={e => { if (e.target === e.currentTarget) setModalHistorico(false); }}>
-              <div className="modal-box acn-modal-cadastro acn-fp-jan acn-fp-hist-jan" role="dialog" aria-label="Histórico">
-                <div className="acn-modal-cab">
-                  <span className="modal-title"><Icone path={mdiHistory} size={18} />Histórico — {nomeCotacao}</span>
-                </div>
-                <div className="acn-modal-corpo">
+            <JanelaVn className="acn-fp-jan acn-fp-jan-larga" classeFundo="acn-fp-overlay" titulo="Histórico" sub={nomeCotacao} onFechar={() => setModalHistorico(false)}
+              rodape={<Botao onClick={() => setModalHistorico(false)}>Fechar</Botao>}>
                   {carregandoHistorico ? (
                     <div className="acn-fp-vazio">Carregando...</div>
                   ) : (
@@ -4032,12 +3955,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                       )}
                     </>
                   )}
-                </div>
-                <div className="acn-modal-rodape">
-                  <Botao onClick={() => setModalHistorico(false)}>Fechar</Botao>
-                </div>
-              </div>
-            </div>
+            </JanelaVn>
           )}
 
           {modalVersoes && (() => {
@@ -4048,12 +3966,8 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
               .map(g => [...g].sort((a, b) => (b.versao || 1) - (a.versao || 1)))
               .sort((a, b) => String(b[0]?.criado_em).localeCompare(String(a[0]?.criado_em)));
             return (
-              <div className="modal-overlay acn-fp-overlay" onClick={e => { if (e.target === e.currentTarget) setModalVersoes(false); }}>
-                <div className="modal-box acn-modal-cadastro acn-fp-jan acn-fp-hist-jan" role="dialog" aria-label="Versões da formação">
-                  <div className="acn-modal-cab">
-                    <span className="modal-title"><Icone path={mdiHistory} size={18} />Versões da formação</span>
-                  </div>
-                  <div className="acn-modal-corpo">
+              <JanelaVn className="acn-fp-jan acn-fp-jan-larga" classeFundo="acn-fp-overlay" titulo="Versões da formação" onFechar={() => setModalVersoes(false)}
+                rodape={<Botao onClick={() => setModalVersoes(false)}>Fechar</Botao>}>
                     <div className="acn-ajuda">A versão final é a que abre primeiro e vale para o preço formado do card. Para trocar, use "Tornar final" na versão desejada (só versões finalizadas).</div>
                     {ordenados.map((g) => {
                       const final = versaoFinalDe(g);
@@ -4076,8 +3990,8 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                                     <td>{m.criado_por || '—'}</td>
                                     <td>{m.criado_em ? new Date(m.criado_em).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit' }) : '—'}</td>
                                     <td>
-                                      {ehFinal && <Selo familia="atencao" ponto={false}><Icone path={mdiTrophyOutline} size={12} /> Final</Selo>}{' '}
-                                      <Selo familia={m.status === 'finalizada' ? 'ok' : 'neutro'} ponto={false}>{m.status === 'finalizada' ? 'Finalizada' : 'Rascunho'}</Selo>
+                                      {ehFinal && <SeloVn tom="info" icone={mdiTrophyOutline}>Final</SeloVn>}{' '}
+                                      <SeloVn tom={m.status === 'finalizada' ? 'bom' : 'neutro'}>{m.status === 'finalizada' ? 'Finalizada' : 'Rascunho'}</SeloVn>
                                     </td>
                                     <td className="dir acn-num">{fmtR(tot)}</td>
                                     <td className="dir">
@@ -4093,12 +4007,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
                         </div>
                       );
                     })}
-                  </div>
-                  <div className="acn-modal-rodape">
-                    <Botao onClick={() => setModalVersoes(false)}>Fechar</Botao>
-                  </div>
-                </div>
-              </div>
+              </JanelaVn>
             );
           })()}
           {resumoVersao && (
@@ -4110,7 +4019,19 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
             />
           )}
         </div>
-      )}
-    </div>
+  );
+  // embutida (card do Comercial, licitação, cotação do Telecom): só a edição, sem as abas
+  if (embutido) return <div className="acn-vn acn-fp embutido">{editor}</div>;
+  const formados = abaAtiva === 'precos_formados';
+  return (
+    <TelaVn className="acn-fp" rola={!formados} abas={
+      <AbasVn ativa={abaAtiva} onChange={trocarDeAba}
+        itens={[
+          { id: 'formacao', rotulo: 'Formação de Preços', icone: mdiChartBar },
+          { id: 'precos_formados', rotulo: 'Preços Formados', icone: mdiFileMultipleOutline },
+        ]} />}>
+      {formados && <AbaPrecoFormados currentUser={currentUser} onEditar={editarCotacao} onClonar={clonarCotacao} abrirRegistro={abrirRegistro} onAbriu={() => setAbrirRegistro(null)} pedirFechar={pedirFechar} onDetalhe={setDetalheId} prepararTroca={(m) => { trocaDaLista.current = m; }} />}
+      {abaAtiva === 'formacao' && editor}
+    </TelaVn>
   );
 }

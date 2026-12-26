@@ -7,9 +7,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { mdiTrashCanOutline } from '@mdi/js';
-import Icone from './Icone';
 import { Botao, Faixa } from './Interface';
 import { confirmar, mostrarAviso } from './Feedback';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-formacao.css';
 import { logChange } from './AuditSystem';
 import { escoposPermitidos, lerFamiliaDaFormacao, conferirExclusaoDeFormacao, excluirFormacao, motivoValido, frasePorExtenso } from './ExclusaoDeFormacao';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -89,12 +90,14 @@ export default function ExcluirFormacaoModal({ id, raizId = null, nome = '', atu
   const lerLista = (xs: string[]) => <ul className="acn-fp-pontos">{xs.map((x, i) => <li key={i}>{x}</li>)}</ul>;
 
   return (
-    <div className="modal-overlay acn-fp-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-fp-jan" role="dialog" aria-label="Excluir formação de preços" data-teste="excluir-formacao">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiTrashCanOutline} size={16} /> Excluir formação de preços</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn tamanho="pequena" className="acn-fp-jan" classeFundo="acn-fp-overlay" titulo="Excluir formação de preços" teste="excluir-formacao" onFechar={salvando ? undefined : onClose}
+      rodape={<>
+        {podeAlgo && <Botao variante="perigo" icone={mdiTrashCanOutline} disabled={!pronto} onClick={excluir} data-teste="botao-excluir-formacao">
+          {salvando ? 'Excluindo...' : escopo === 'versao' ? 'Excluir a versão' : varias ? 'Excluir a formação inteira' : 'Excluir a formação'}
+        </Botao>}
+        <Botao onClick={onClose} disabled={salvando}>{podeAlgo ? 'Cancelar' : 'Fechar'}</Botao>
+      </>}>
+      <div className="acn-fp-form">
           {!familia.pronta && <div className="acn-ajuda">Conferindo a formação...</div>}
           {familia.pronta && familia.erro && <Faixa tom="erro">Não foi possível ler as versões desta formação ({familia.erro}). Por segurança, nada foi excluído. Feche e tente de novo.</Faixa>}
 
@@ -144,14 +147,7 @@ export default function ExcluirFormacaoModal({ id, raizId = null, nome = '', atu
             </>
           )}
           {familia.pronta && !familia.erro && !eu && <Faixa tom="erro">Não encontrei esta formação: ela pode já ter sido excluída. Feche e atualize a tela.</Faixa>}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose} disabled={salvando}>{podeAlgo ? 'Cancelar' : 'Fechar'}</Botao>
-          {podeAlgo && <Botao variante="perigo" icone={mdiTrashCanOutline} disabled={!pronto} onClick={excluir} data-teste="botao-excluir-formacao">
-            {salvando ? 'Excluindo...' : escopo === 'versao' ? 'Excluir a versão' : varias ? 'Excluir a formação inteira' : 'Excluir a formação'}
-          </Botao>}
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }

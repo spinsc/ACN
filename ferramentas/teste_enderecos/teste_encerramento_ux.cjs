@@ -54,8 +54,8 @@ async function abrirFormacao(plataforma, listaDePlataformas, antes) {
   if (antes) await antes(t);
   await t.page.goto(BASE + '#/formacao-precos/precos-formados', { waitUntil: 'domcontentloaded' });
   await esperarSistema(t.page);
-  await t.page.waitForSelector('.acn-fp-card', { timeout: 30000 });
-  await clicar(t.page, 'Editar', '.acn-fp-card');
+  await t.page.waitForSelector('.acn-vn-item-abrir', { timeout: 30000 }); await t.page.click('.acn-vn-item-abrir'); await t.page.waitForSelector('.acn-vn-detalhe', { timeout: 10000 });
+  await clicar(t.page, 'Editar', '.acn-vn-detalhe');
   await t.page.waitForSelector('.acn-fp-plat-campo', { timeout: 20000 });
   return t;
 }
