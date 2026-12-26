@@ -2,24 +2,31 @@ import React, { useState, useEffect, useRef, useCallback, useId } from 'react';
 import { useJanelaDialogo } from './JanelaDialogo';   // L1 (30/11/2026)
 import { CampoRotulado } from './CampoRotulado';      // L1 (30/11/2026)
 import './licitacoes.css';                            // L1 (30/11/2026): o que é novo das Licitações (diálogo, abas, cartão) mora aqui, fora do design.css compartilhado
+// visual novo (etapa 16, 26/12/2026)
+import { AbasVn, BarraVn, BuscaVn, SeloVn, TelaVn, VisaoVn } from './VisualNovo';
+import { ListaDetalhe } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
+import type { GrupoVn } from './VisualNovoRegras';
+import { DetalheDaLicitacao, LinhaDaLicitacao, TabelaDeLicitacoes } from './LicitacoesVn';
+import { VISOES_DAS_RECENTES, VISOES_DE_PROCESSOS, filtrosLigados, lembrarVisao, tomDoStatus, visaoLembrada } from './LicitacoesLista';
+import './visual-novo-pcp.css';
+import './visual-novo-licitacoes.css';
 import { useFiltroNoEndereco } from './FiltroNoEndereco'; // 26/11/2026 (Fase 5, parte 3): o filtro tem endereço (#/<tela>?filtro=valor)
 import { bancoLicitacoes as supabase } from './banco';
 import { useLicitacoes } from './useLicitacoes';   // L0b (30/11/2026): a lista de licitações e o que depende dela
-import { FaixaDoMarkup, MarkupBadge, MarkupBarraDistribuicao, OPCOES_FAIXA_MARKUP, faixaDoProcesso } from './MarkupTermometro';
+import { FaixaDoMarkup, MarkupBarraDistribuicao, OPCOES_FAIXA_MARKUP, faixaDoProcesso } from './MarkupTermometro';
 import AgendaWidget from './AgendaWidget';
-import { UnreadBadge } from './useUnread';
 import { useUnreadMap } from './AuditSystem';
 import { confirmar, mostrarAviso } from './Feedback';
 import { CampoTelefone } from './CampoTelefone';
 import { conferirContatoDeLicitacao, mensagemContatoDaLicitacao } from './ContatoObrigatorio';
 import { podeExcluirLicitacao, bloqueiosDeExclusao } from './ExclusaoDeCard';
-import { CabecalhoTela, Abas, Botao, Chips, Selo, Faixa, SelectMultiplo, hojeISO } from './Interface';
-import Icone from './Icone';
+import { Botao, Chips, Faixa, SelectMultiplo, hojeISO } from './Interface';
 import { useRegistroNoEndereco, lerPorCodigo } from './RegistroNoEndereco'; // 26/11/2026 (Fase 3 do plano de endereços): a licitação aberta tem endereço próprio
 import { useAbaNoEndereco } from './AbaNoEndereco';   // L1 (30/11/2026): Processos, Relatório e Últimas visualizadas são abas com endereço
 import { combinaBusca } from './SearchUtils';
-import { mdiPlus, mdiClose, mdiUpdate } from '@mdi/js';
-import { COLUNAS_LISTA_LICITACOES, FAMILIA_MARCADOR, FAMILIA_STATUS_LICIT, FATURAMENTO_OPTIONS, FORMA_DISPUTA_OPCOES, JULGAMENTO_OPCOES, LICIT_VAZIO, SORT_OPTIONS, STATUS_LIST, TEMPERATURAS, UndoToast, bucketPeriodo, diasRestantes, excluirComUndo, fmtDT, fmtMoedaBR, infoTemp, inputBRParaUtc, isDiaDisputa, maskMoedaBR } from './LicitacoesComum';
+import { mdiPlus, mdiClose, mdiFilterVariant } from '@mdi/js';
+import { FATURAMENTO_OPTIONS, FORMA_DISPUTA_OPCOES, JULGAMENTO_OPCOES, LICIT_VAZIO, SORT_OPTIONS, STATUS_LIST, TEMPERATURAS, UndoToast, bucketPeriodo, excluirComUndo, fmtMoedaBR, inputBRParaUtc, maskMoedaBR } from './LicitacoesComum';
 import { LicitacaoModal } from './LicitacaoJanela';
 import type { UsuarioLogado } from './UsuarioLogado';
 import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
@@ -124,14 +131,15 @@ function ModalNova({ currentUser, onClose, onSaved }: { currentUser: UsuarioLoga
   } });
 
   return (
-    <div className="modal-overlay acn-lic-overlay acn-lic-ov-nova">
-      <div ref={caixaRef} className="modal-box acn-modal-cadastro acn-lic-jan acn-lic-nova" role="dialog" aria-modal="true" aria-label="Nova Licitação" tabIndex={-1}>
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiPlus} size={18} />Nova Licitação</span>
-          <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={onClose} />
-        </div>
-
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn className="acn-lic-nova" classeFundo="acn-lic-ov-nova" tamanho="media" nome="Nova Licitação" titulo="Nova licitação" onFechar={onClose} caixa={{ tabIndex: -1 }}
+      rodape={<>
+        <Botao variante="primario" icone={mdiPlus} onClick={salvar} disabled={salvando}>
+          {salvando ? 'Salvando...' : 'Criar Licitação'}
+        </Botao>
+        <Botao onClick={onClose}>Cancelar</Botao>
+      </>}>
+        {/* o diálogo (foco, Tab, Esc) é a caixa inteira da janela, não só o miolo */}
+        <div className="acn-form-cheio acn-licv-form" ref={el => { caixaRef.current = el?.closest<HTMLDivElement>('.modal-box') ?? null; }}>
 
           {/* ACN / Detech */}
           <div>
@@ -194,7 +202,7 @@ function ModalNova({ currentUser, onClose, onSaved }: { currentUser: UsuarioLoga
           </div>
 
           <div className="acn-quadro">
-            <div className="acn-quadro-titulo">CONTATO DO CLIENTE *</div>
+            <div className="acn-quadro-titulo">Contato do cliente *</div>
             <div className="acn-ajuda">Obrigatório: o nome e o telefone ou o e-mail. Fica em "Contatos do processo", onde dá para cadastrar mais.</div>
             <ModalNovaInput label="Nome do contato" field="nome" value={contato.nome} onChange={setC} required />
             <div className="acn-grade-2">
@@ -204,7 +212,7 @@ function ModalNova({ currentUser, onClose, onSaved }: { currentUser: UsuarioLoga
           </div>
 
           <div className="acn-quadro">
-            <div className="acn-quadro-titulo">PRAZOS</div>
+            <div className="acn-quadro-titulo">Prazos</div>
             <div className="acn-grade-2">
               <ModalNovaInput label="Limite Cadastro da Proposta" field="data_limite_proposta" value={form.data_limite_proposta} onChange={set} type="datetime-local" />
               <ModalNovaInput label="Data/Hora de Disputa" field="data_disputa" value={form.data_disputa} onChange={set} type="datetime-local" />
@@ -212,70 +220,7 @@ function ModalNova({ currentUser, onClose, onSaved }: { currentUser: UsuarioLoga
           </div>
         </div>
 
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" icone={mdiPlus} onClick={salvar} disabled={salvando}>
-            {salvando ? 'Salvando...' : 'Criar Licitação'}
-          </Botao>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-function LicitCard({ l, onClick, unread = false, markup = undefined }: { l: Licitacao; onClick?: () => void; unread?: boolean; markup?: Livre }) {
-  const dias = diasRestantes(l.data_disputa!);
-  const urgente = isDiaDisputa(l.data_disputa!);
-  const vencidoDisputa = dias !== null && dias < 0 && ['Aberta','Em Andamento'].includes(l.status);
-  const orgaoEhLink = !!l.orgao && /^https?:\/\//i.test(l.orgao.trim());
-
-  const familia = FAMILIA_STATUS_LICIT[l.status] || 'neutro';
-
-  // L1 (30/11/2026): o cartão inteiro era um `role="button"` com um link e outro botão DENTRO (controle dentro de controle: o leitor de tela lia tudo como um botão só, o Espaço não abria e o Enter
-  // nos controles de dentro abria a janela também). Agora o título é o botão de verdade (Enter e Espaço) e o resto do cartão é só texto; o clique em qualquer ponto do cartão continua abrindo,
-  // porque o título estica a área clicável por CSS (`.acn-licit-titulo::after`, licitacoes.css), por baixo do link do portal e do botão Atualizar.
-  return (
-    <div className={'acn-licit' + (unread ? ' nova' : '')} role="listitem">
-      <div className="acn-licit-corpo">
-        {/* Identificação: os marcadores que estão ligados + o nome do projeto.
-            O órgão saiu daqui a pedido do usuário. Atenção aos nomes de coluna,
-            que são antigos e enganam: `numero` é o que a tela chama de "Nome do
-            Projeto", e `nome_projeto` é o "Nome completo do Órgão" — por isso o
-            título usa `numero`, e não `nome_projeto`. */}
-        <h6>
-          {(Array.isArray(l.marcadores) ? l.marcadores : []).map((m: string) => (
-            <Selo key={m} familia={FAMILIA_MARCADOR[m] || 'erro'} ponto={false}>{m}</Selo>
-          ))}
-          {l.epp && <Selo familia="neutro" ponto={false}>EPP</Selo>}
-          {l.classificacao && <Selo familia="neutro" ponto={false}>{l.classificacao}</Selo>}
-          {infoTemp(l.temperatura!) && (
-            <span title={`Temperatura: ${infoTemp(l.temperatura!)!.label}`} className="acn-lic-temp-emoji">{infoTemp(l.temperatura!)!.emoji}</span>
-          )}
-          <button type="button" className="acn-licit-titulo" onClick={onClick}>{l.numero || '—'}</button>
-        </h6>
-        <div className="acn-kmeta">
-          {unread && <UnreadBadge show />}
-          <Selo familia={familia}>{l.status}</Selo>
-          {l.data_limite_proposta && <span className="acn-num">Proposta: {fmtDT(l.data_limite_proposta)}</span>}
-          {l.data_disputa && (
-            <span className={'acn-num acn-lic-disputa' + (vencidoDisputa ? ' vencida' : urgente ? ' urgente' : '')}>
-              Disputa: {fmtDT(l.data_disputa)}{dias!==null&&dias>=0?` · ${dias} d`:''}{vencidoDisputa ? ' · passou' : ''}
-            </span>
-          )}
-          {l.orgao ? (
-            orgaoEhLink ? (
-              <a href={l.orgao} target="_blank" rel="noreferrer" className="acn-lic-orgao-link">
-                {l.orgao}
-              </a>
-            ) : <span>{l.orgao}</span>
-          ) : null}
-        </div>
-      </div>
-      <div className="acn-licit-acoes">
-        <MarkupBadge pct={markup?.pct} min={markup?.min} max={markup?.max} outroSetor={markup?.outroSetor} />
-        <Botao pequeno variante="secundario" icone={mdiUpdate} onClick={onClick} aria-label={`Atualizar ${l.numero || 'licitação'}`}>Atualizar</Botao>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -292,7 +237,7 @@ const GRUPOS_RELATORIO = [
   { rot:'Vencidas',        key:'Vencida',      familia:'ok' },
   { rot:'Finalizadas',     key:'Finalizada',   familia:'ok' },
   { rot:'Adesões a ATA',   key:'__adesao',     familia:'info' },
-  { rot:'Perdidas',        key:'Perdida',      familia:'erro' },
+  { rot:'Perdidas',        key:'Perdida',      familia:'neutro' },
   { rot:'Descartadas',     key:'Descartada',   familia:'neutro' },
   { rot:'Suspensas',       key:'Suspenso',     familia:'atencao' },
 ];
@@ -321,7 +266,7 @@ function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}
       {/* Filtro de ano */}
       <div className="acn-lic-rel-filtro">
         <span className="acn-forte">Filtrar por ano:</span>
-        <select className="acn-input acn-lic-auto" value={anoFiltro} onChange={e=>setAnoFiltro(e.target.value)}>
+        <select className="acn-input acn-lic-auto" aria-label="Filtrar por ano" value={anoFiltro} onChange={e=>setAnoFiltro(e.target.value)}>
           <option value="">Todos os anos</option>
           {anos.map(a => <option key={a} value={a}>{a}</option>)}
         </select>
@@ -389,7 +334,7 @@ function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}
                         {fmtValRel(l.valor_proposta || l.valor_estimado)}
                       </td>}
                       <td className="acn-lic-nowrap">{fmtDtRel(l.data_disputa)}</td>
-                      <td><Selo familia={FAMILIA_STATUS_LICIT[l.status] || 'neutro'}>{l.status}</Selo></td>
+                      <td><SeloVn tom={tomDoStatus(l.status)}>{l.status}</SeloVn></td>
                       <td className="centro">
                         <Botao pequeno onClick={e => { e.stopPropagation(); onOpenLicit(l); }}>Ver</Botao>
                       </td>
@@ -458,7 +403,7 @@ function PipelineCardsLicitacoes({ licitacoes, total = null, verValores = true, 
   const cartoes = [
     { rot: 'Em negociação', n: emNegociacao.length, total: totalNegociacao, cor: '',                sub: 'licitações abertas ou em andamento' },
     { rot: 'Ganhas',        n: ganhas.length,       total: totalGanhas,     cor: 'acn-txt-ok',      sub: 'vencidas' },
-    { rot: 'Perdidas',      n: perdidas.length,     total: totalPerdidas,   cor: 'acn-txt-erro',    sub: 'perdidas' },
+    { rot: 'Perdidas',      n: perdidas.length,     total: totalPerdidas,   cor: '',                sub: 'perdidas' },
   ];
   return (
     <div className="acn-lic-pipe-bloco">
@@ -516,6 +461,12 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
 
   const isAdmin = true;
   const isAnalista = true;
+
+  // visual novo (etapa 16): Lista (a licitação ao lado), Tabela ou, em Processos, a agenda com os números do pipeline
+  const [visao, setVisao] = useState(visaoLembrada);
+  const trocarVisao = (v: string) => { lembrarVisao(v); setVisao(v); };
+  const [escolhida, setEscolhida] = useState<string | null>(null);
+  const [erroRecentes, setErroRecentes] = useState('');
 
   // Rastreamento de não lidos — mesmo sistema de auditoria/colaboração usado no
   // CRM (AuditSystem.tsx), substitui o antigo useUnread (baseado só em
@@ -613,11 +564,12 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
   const carregarRecentesLicit = useCallback(async () => {
     if (!currentUser?.id) return;
     setRecentesLicitLoading(true);
-    const { data } = await supabase.from('visualizacoes_recentes')
+    const { data, error } = await supabase.from('visualizacoes_recentes')
       .select('registro_id, visualizado_em')
       .eq('usuario_id', currentUser.id).eq('tipo', 'licitacao')
       .order('visualizado_em', { ascending: false }).limit(20);
-    setRecentesLicit(data || []);
+    setErroRecentes(error ? error.message : '');   // leitura recusada nunca vale como "nenhuma visualizada"
+    if (!error) setRecentesLicit(data || []);
     setRecentesLicitLoading(false);
   }, [currentUser?.id]);
   useEffect(() => { if (modoRecentes) carregarRecentesLicit(); }, [modoRecentes, carregarRecentesLicit]);
@@ -732,93 +684,60 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
   const conts: Record<string,number> = {};
   licitacoes.forEach(l => { conts[l.status] = (conts[l.status]||0) + 1; });
 
-  return (
-    <div className="acn-lic-tela">
-      <UndoToast onRestaurado={fetchLicit} />
-
-      <CabecalhoTela
-        titulo="Licitações"
-        // `role="status"`: o leitor de tela avisa quando o número de licitações exibidas muda (filtro, busca)
-        subtitulo={<span role="status">{aba === 'processos'
-          ? <><span className="acn-num">{licitacoes.length}</span> no total · {lista.length} exibindo</>
-          : aba === 'recentes' ? <>{lista.length} {lista.length === 1 ? 'licitação aberta' : 'licitações abertas'} por você, da mais recente para a mais antiga</>
-          : <><span className="acn-num">{licitacoes.length}</span> no total</>}</span>}
-        acoes={isAnalista && <Botao variante="primario" icone={mdiPlus} onClick={() => setModalNova(true)}>Nova licitação</Botao>}
-        abas={<Abas ativa={contratoAberto ? 'contratos_atas' : aba} onChange={trocarAba} itens={[
-          { id: 'processos', rotulo: 'Processos' },
-          { id: 'contratos_atas', rotulo: 'Contratos e Atas', contagem: vencendoInstr || undefined, titulo: vencendoInstr ? `${vencendoInstr} ata(s) ou contrato(s) vencido(s) ou vencendo em até 30 dias` : undefined },
-          { id: 'relatorio', rotulo: 'Relatório' },
-          { id: 'recentes', rotulo: 'Últimas visualizadas' },
-        ]} />}
-      />
-
-      {aba === 'processos' && !contratoAberto && <>
+  // ── a barra: a busca, a situação e a ordem à vista; o resto em "Mais filtros", que diz quantos estão ligados ──
+  const naTelaDeListas = !contratoAberto && (aba === 'processos' || modoRecentes);
+  const visaoAgora = modoRecentes && visao === 'numeros' ? visaoLembrada() : visao;
+  const naLista = naTelaDeListas && visaoAgora === 'lista';
+  const ligados = filtrosLigados({ temp: filtroTemp, markup: filtroMarkup, analise: filtroAnaliseSetor, de: filtroPeriodoDe, ate: filtroPeriodoAte, agrupar: agrupamentoPeriodo });
+  const [maisFiltros, setMaisFiltros] = useState(ligados > 0);
+  const contTemp: Record<string, number> = { frio: 0, morno: 0, quente: 0 };
+  licitacoes.filter(l => filtroStatus === 'todas' || l.status === filtroStatus).forEach(l => { if (contTemp[l.temperatura!] !== undefined) contTemp[l.temperatura!]++; });
+  const numeros = (
+    <div className="acn-licv-numeros">
+      {/* PIPELINE: segue tipo, temperatura, setor de análise e período — só não segue o status, que é o eixo dos próprios cartões (ver baseSemStatus). */}
+      <PipelineCardsLicitacoes licitacoes={baseSemStatus} total={licitacoes.length} verValores={verValores} aoVerGanhas={() => setAba('contratos_atas')} />
       {/* AGENDA — sem nenhum compromisso no período vira só a barra do cabeçalho */}
-      <div className="acn-lic-agenda">
-        <AgendaWidget setor="licitacoes" currentUser={currentUser} compactoSeVazio />
-      </div>
-
-      {/* PIPELINE — mesma faixa do Comercial/CRM */}
-      <div className="acn-lic-fixo">
-        {/* Segue tipo, temperatura, setor de análise e período — só não segue
-            o status, que é o eixo dos próprios cartões (ver baseSemStatus). */}
-        <PipelineCardsLicitacoes licitacoes={baseSemStatus} total={licitacoes.length} verValores={verValores} aoVerGanhas={() => setAba('contratos_atas')} />
-      </div>
-
-      <div className="sec-card acn-lic-filtros-card">
-        {/* STATUS */}
-        <div className="acn-filtros">
-          <Chips rotulo="Status" ativo={filtroStatus} onChange={setFiltroStatus}
-            itens={[{ id:'todas', rotulo:'Todas', contagem: licitacoes.length }, ...STATUS_LIST.map(st => ({ id: st, rotulo: st, contagem: conts[st] || 0 }))]} />
-          {/* Temperatura das propostas — mini gráfico de barras clicável (mesmo do CRM) */}
-          {(() => {
-            const base = licitacoes.filter(l => filtroStatus === 'todas' || l.status === filtroStatus);
-            const cont: Record<string, number> = { frio: 0, morno: 0, quente: 0 };
-            base.forEach(l => { if (cont[l.temperatura!] !== undefined) cont[l.temperatura!]++; });
-            const max = Math.max(1, cont.frio, cont.morno, cont.quente);
-            return (
-              <div title="Temperatura das propostas — clique numa barra para filtrar" className="acn-temp-barras">
-                {TEMPERATURAS.map(t => {
-                  const n = cont[t.v];
-                  const ativo = filtroTemp === t.v;
-                  return (
-                    <div key={t.v} role="button" tabIndex={0} aria-pressed={ativo} aria-label={`${t.label}: ${n}`}
-                      onClick={() => setFiltroTemp(ativo ? '' : t.v)} onKeyDown={e => { if (e.key === 'Enter') setFiltroTemp(ativo ? '' : t.v); }}
-                      title={`${t.emoji} ${t.label}: ${n}`}
-                      className="acn-lic-temp-col">
-                      <div className={'acn-lic-temp-barra' + (ativo || !filtroTemp ? '' : ' apagada')} data-temp={t.v} style={{ height: Math.max(3, Math.round((n / max) * 18)) }} />
-                    </div>
-                  );
-                })}
-              </div>
-            );
-          })()}
-          {filtroTemp && (
-            <Botao pequeno variante="discreto" onClick={() => setFiltroTemp('')} title="Limpar filtro de temperatura">
-              {infoTemp(filtroTemp)?.emoji} {infoTemp(filtroTemp)?.label} ✕
+      <AgendaWidget setor="licitacoes" currentUser={currentUser} compactoSeVazio />
+    </div>
+  );
+  // `role="status"`: o leitor de tela avisa quando o número de licitações exibidas muda (filtro, busca)
+  const contagem = <span role="status" className="acn-ajuda acn-licv-conta">{aba === 'processos'
+    ? <><span className="acn-num">{licitacoes.length}</span> no total · {lista.length} exibindo</>
+    : modoRecentes ? <>{lista.length} {lista.length === 1 ? 'licitação aberta' : 'licitações abertas'} por você, da mais recente para a mais antiga</>
+    : <><span className="acn-num">{licitacoes.length}</span> no total</>}</span>;
+  const barra = !contratoAberto && (
+    <div className="acn-pcp-topo acn-licv-topo" data-aberta={naLista && escolhida ? '' : undefined}>
+      <BarraVn direita={<>
+        {naTelaDeListas && <VisaoVn ativo={visaoAgora} onChange={trocarVisao} rotulo="Forma de ver as licitações" itens={modoRecentes ? VISOES_DAS_RECENTES : VISOES_DE_PROCESSOS} />}
+        {isAnalista && <Botao variante="primario" icone={mdiPlus} onClick={() => setModalNova(true)}>Nova licitação</Botao>}
+      </>}>
+        {aba === 'processos' && <>
+          <BuscaVn valor={busca} onChange={setBusca} dica="Projeto, órgão, portal…" aria-label="Buscar licitação" autoComplete="off" />
+          <select className="acn-input" aria-label="Ordenar por" value={sortBy} onChange={e => setSortBy(e.target.value)}>
+            {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
+          </select>
+          <select className="acn-input" aria-label="Tipo" value={filtroTipo} onChange={e => setFiltroTipo(e.target.value)}>
+            <option value="todos">Todos os tipos</option>
+            <option>Direta</option><option>Parceiro</option><option>Adesão a ATA</option>
+          </select>
+          <Botao icone={mdiFilterVariant} className="acn-licv-mais" variante={ligados ? 'primario' : 'secundario'} aria-expanded={maisFiltros} onClick={() => setMaisFiltros(v => !v)}>Mais filtros{ligados ? ` (${ligados})` : ''}</Botao>
+          {(filtroTipo !== 'Direta' || ligados > 0 || busca) && (
+            <Botao variante="discreto" icone={mdiClose} title="Volta ao tipo Direta e desliga a busca e os outros filtros; a situação fica"
+              onClick={() => { setFiltroTipo('Direta'); setFiltroTemp(''); setFiltroAnaliseSetor('todas'); setFiltroMarkup(''); setFiltroPeriodoDe(''); setFiltroPeriodoAte(''); setAgrupamentoPeriodo(''); setBusca(''); }}>
+              Limpar filtros
             </Botao>
           )}
-        </div>
-
-        {/* FILTROS */}
-        <div className="acn-filtros acn-lic-filtros-fim" role="group" aria-label="Filtros da lista de licitações">
-          <CampoRotulado rotulo="Buscar">{id => (
-            <input id={id} type="search" className="acn-input acn-lic-busca" value={busca} onChange={e => setBusca(e.target.value)}
-              placeholder="Projeto, órgão, portal…" autoComplete="off" />
-          )}</CampoRotulado>
-          <CampoRotulado rotulo="Ordenar por">{id => (
-            <select id={id} className="acn-input acn-lic-auto" value={sortBy} onChange={e=>setSortBy(e.target.value)}>
-              {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </select>
-          )}</CampoRotulado>
-          <CampoRotulado rotulo="Tipo">{id => (
-            <select id={id} className="acn-input acn-lic-auto" value={filtroTipo} onChange={e=>setFiltroTipo(e.target.value)}>
-              <option value="todos">Todos</option>
-              <option>Direta</option><option>Parceiro</option><option>Adesão a ATA</option>
-            </select>
-          )}</CampoRotulado>
+        </>}
+        {contagem}
+        {aba === 'processos' && <Chips rotulo="Status" className="acn-licv-status" ativo={filtroStatus} onChange={setFiltroStatus}
+          itens={[{ id:'todas', rotulo:'Todas', contagem: licitacoes.length }, ...STATUS_LIST.map(st => ({ id: st, rotulo: st, contagem: conts[st] || 0 }))]} />}
+        {/* escondido, e não tirado: o que está ligado continua valendo e o número no botão diz quantos são */}
+        {aba === 'processos' && <div className="acn-licv-filtros" role="group" aria-label="Mais filtros da lista de licitações" hidden={!maisFiltros}>
+          {/* temperatura das propostas: clicar no botão ligado desliga */}
+          <Chips rotulo="Temperatura das propostas" ativo={filtroTemp} onChange={v => setFiltroTemp(filtroTemp === v ? '' : v)}
+            itens={TEMPERATURAS.map(t => ({ id: t.v, rotulo: `${t.emoji} ${t.label}`, contagem: contTemp[t.v] }))} />
           <CampoRotulado rotulo="Markup">{id => (
-            <select id={id} className="acn-input acn-lic-auto" value={filtroMarkup} onChange={e=>setFiltroMarkup(e.target.value)}>
+            <select id={id} className="acn-input" value={filtroMarkup} onChange={e => setFiltroMarkup(e.target.value)}>
               <option value="">Todas as faixas</option>
               {OPCOES_FAIXA_MARKUP.filter(f => f.id !== 'sem_regua').map(f => {
                 const n = qtdPorFaixaMarkup(f.id);
@@ -827,7 +746,7 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
             </select>
           )}</CampoRotulado>
           <CampoRotulado rotulo="Análise">{id => (
-            <select id={id} className="acn-input acn-lic-auto" value={filtroAnaliseSetor} onChange={e=>setFiltroAnaliseSetor(e.target.value)}>
+            <select id={id} className="acn-input" value={filtroAnaliseSetor} onChange={e => setFiltroAnaliseSetor(e.target.value)}>
               <option value="todas">Todas</option>
               <option value="Orcamento">Orçamentária</option>
               <option value="Telecom">Telecom</option>
@@ -836,13 +755,13 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
             </select>
           )}</CampoRotulado>
           <CampoRotulado rotulo="Disputa de">{id => (
-            <input id={id} className="acn-input acn-lic-auto" type="date" value={filtroPeriodoDe} onChange={e=>setFiltroPeriodoDe(e.target.value)} />
+            <input id={id} className="acn-input" type="date" value={filtroPeriodoDe} onChange={e => setFiltroPeriodoDe(e.target.value)} />
           )}</CampoRotulado>
           <CampoRotulado rotulo="Até">{id => (
-            <input id={id} className="acn-input acn-lic-auto" type="date" value={filtroPeriodoAte} onChange={e=>setFiltroPeriodoAte(e.target.value)} />
+            <input id={id} className="acn-input" type="date" value={filtroPeriodoAte} onChange={e => setFiltroPeriodoAte(e.target.value)} />
           )}</CampoRotulado>
           <CampoRotulado rotulo="Agrupar por período">{id => (
-            <select id={id} className="acn-input acn-lic-auto" value={agrupamentoPeriodo} onChange={e=>setAgrupamentoPeriodo(e.target.value as typeof agrupamentoPeriodo)}>
+            <select id={id} className="acn-input" value={agrupamentoPeriodo} onChange={e => setAgrupamentoPeriodo(e.target.value as typeof agrupamentoPeriodo)}>
               <option value="">Não agrupar</option>
               <option value="semana">Semana</option>
               <option value="mes">Mês</option>
@@ -851,22 +770,43 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
               <option value="semestre">Semestre</option>
             </select>
           )}</CampoRotulado>
-          {(filtroTipo!=='Direta'||filtroAnaliseSetor!=='todas'||filtroMarkup||filtroPeriodoDe||filtroPeriodoAte||agrupamentoPeriodo||busca) && (
-            <Botao pequeno variante="discreto" icone={mdiClose}
-              onClick={() => { setFiltroTipo('Direta'); setFiltroAnaliseSetor('todas'); setFiltroMarkup(''); setFiltroPeriodoDe(''); setFiltroPeriodoAte(''); setAgrupamentoPeriodo(''); setBusca(''); }}>
-              Limpar filtros
-            </Botao>
-          )}
-        </div>
-      </div>
-      </>}
-
+        </div>}
+      </BarraVn>
+    </div>
+  );
+  const faixas = (
+    <div className="acn-pcp-faixas acn-licv-faixas">
       {erroLista && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={fetchLicit}>Tentar de novo</Botao>}>Não foi possível ler as licitações ({erroLista}). Isso não quer dizer que não haja licitação{licitacoes.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.</Faixa>
       )}
+      {modoRecentes && erroRecentes && (
+        <Faixa tom="erro" acao={<Botao pequeno onClick={carregarRecentesLicit}>Tentar de novo</Botao>}>Não foi possível ler as últimas visualizadas ({erroRecentes}). Isso não quer dizer que você não tenha aberto nenhuma.</Faixa>
+      )}
       <FaixaDoMarkup erro={erroMarkup} temSelos={Object.keys(markupPorLicit).length > 0} onTentar={recarregarMarkup} />
+    </div>
+  );
+  // o que se vê no lugar das linhas; a releitura não apaga a lista que já está na tela
+  const vazio = lista.length ? null
+    : loading || (modoRecentes && recentesLicitLoading) ? <div className="acn-empty">Carregando...</div>
+    : erroLista || (modoRecentes && erroRecentes) ? null
+    : <div className="acn-empty">{modoRecentes ? 'Nenhuma licitação visualizada ainda.'
+      : busca.trim() ? `Nenhuma licitação encontrada para "${busca.trim()}" com os filtros de agora.`
+      : filtroStatus !== 'todas' ? `Nenhuma licitação com status "${filtroStatus}".` : 'Nenhuma licitação cadastrada.'}</div>;
+  const comStatus = modoRecentes || filtroStatus === 'todas';
+  const gruposDaLista: GrupoVn[] | undefined = gruposPeriodo?.map((g, i) => ({ id: String(i), rotulo: g.label }));
+  const grupoDaLicitacao = new Map((gruposPeriodo ?? []).flatMap((g, i) => g.itens.map(l => [l.id, String(i)] as const)));
 
-      {/* LISTA ou RELATÓRIO */}
+  return (
+    <>
+      <UndoToast onRestaurado={fetchLicit} />
+      <TelaVn className="acn-licv" rola={!naLista} abas={
+        <AbasVn ativa={contratoAberto ? 'contratos_atas' : aba} onChange={trocarAba} itens={[
+          { id: 'processos', rotulo: 'Processos' },
+          { id: 'contratos_atas', rotulo: 'Contratos e Atas', contagem: vencendoInstr || undefined, titulo: vencendoInstr ? `${vencendoInstr} ata(s) ou contrato(s) vencido(s) ou vencendo em até 30 dias` : undefined },
+          { id: 'relatorio', rotulo: 'Relatório' },
+          { id: 'recentes', rotulo: 'Últimas visualizadas' },
+        ]} />} barra={<>{barra}{faixas}</>}>
+
       {contratoAberto || aba === 'contratos_atas' ? (
         <TelaSobDemanda chave={contratoAberto?.id || 'aba'}>
           {contratoAberto ? (
@@ -893,35 +833,29 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
           )}
         </TelaSobDemanda>
       ) : vistaRelatorio ? (
-        <RelatorioStatus licitacoes={licitacoes} loading={loading} onOpenLicit={setSelected} markupPorLicit={markupPorLicit} verValores={verValores} />
-      ) : (
-        <div className="acn-lic-lista">
-          {loading || (modoRecentes && recentesLicitLoading) ? (
-            <div className="acn-empty acn-lic-vazio">Carregando...</div>
-          ) : !lista.length ? (
-            erroLista ? null : <div className="acn-empty acn-lic-vazio">
-              {modoRecentes ? 'Nenhuma licitação visualizada ainda.'
-                : busca.trim() ? `Nenhuma licitação encontrada para "${busca.trim()}" com os filtros de agora.`
-                : filtroStatus !== 'todas' ? `Nenhuma licitação com status "${filtroStatus}".` : 'Nenhuma licitação cadastrada.'}
-            </div>
-          ) : gruposPeriodo ? (
-            gruposPeriodo.map((g, i) => (
-              <div key={i} className="acn-lic-grupo">
-                <div className="acn-kcab acn-lic-grupo-cab">
-                  <span>{g.label}</span><em>{g.itens.length}</em>
-                </div>
-                <div role="list" aria-label={g.label}>
-                  {g.itens.map((l) => <LicitCard key={l.id} l={l} unread={licitacoesNaoLidas.has(String(l.id))} onClick={() => setSelected(l)} markup={markupPorLicit[l.id]} />)}
-                </div>
-              </div>
-            ))
-          ) : (
-            <div role="list" aria-label="Licitações">
-              {lista.map(l => <LicitCard key={l.id} l={l} unread={licitacoesNaoLidas.has(String(l.id))} onClick={() => setSelected(l)} markup={markupPorLicit[l.id]} />)}
-            </div>
-          )}
-        </div>
+        <RelatorioStatus licitacoes={licitacoes} loading={loading && !licitacoes.length} onOpenLicit={setSelected} markupPorLicit={markupPorLicit} verValores={verValores} />
+      ) : naLista ? (
+        <ListaDetalhe<Licitacao> itens={lista} chave={l => l.id} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista de licitações" aviso={vazio ?? undefined}
+          grupos={gruposDaLista} grupoDe={gruposDaLista && (l => grupoDaLicitacao.get(l.id) ?? '')} avisoFora={loading || erroLista ? null : undefined}
+          linha={l => <LinhaDaLicitacao l={l} naoLida={licitacoesNaoLidas.has(String(l.id))} markup={markupPorLicit[l.id]} comStatus={comStatus} />}
+          semEscolha={modoRecentes ? 'Escolha uma licitação da lista para ver os dados.' : <div className="acn-licv-inicio"><p>Escolha uma licitação da lista para ver os dados.</p>{numeros}</div>}
+          // a licitação de agora, mesmo que o filtro a esconda: a que acabou de mudar de situação não pode aparecer com a antiga
+          detalhe={l0 => { const l = licitacoes.find(x => x.id === l0.id) ?? l0; return (
+            <DetalheDaLicitacao l={l} naoLida={licitacoesNaoLidas.has(String(l.id))} markup={markupPorLicit[l.id]} analises={analisesPendentesPorLicit[l.id] ?? []} verValores={verValores}
+              instrumentos={instrumentosDaLicitacao(instrumentos, l.id)} erroInstrumentos={erroInstr} aoAbrir={() => setSelected(l)} aoAbrirInstrumento={setContratoAberto} />
+          ); }} />
+      ) : visaoAgora === 'numeros' ? numeros : (
+        <>
+          {aba === 'processos' && numeros}
+          {vazio ?? (gruposPeriodo ? gruposPeriodo.map((g, i) => (
+            <section key={i} className="acn-licv-grupo">
+              <h3><span>{g.label}</span><em>{g.itens.length}</em></h3>
+              <TabelaDeLicitacoes licitacoes={g.itens} naoLidas={licitacoesNaoLidas} markup={markupPorLicit} aoAbrir={setSelected} rotulo={g.label} />
+            </section>
+          )) : <TabelaDeLicitacoes licitacoes={lista} naoLidas={licitacoesNaoLidas} markup={markupPorLicit} aoAbrir={setSelected} rotulo="Licitações" />)}
+        </>
       )}
+      </TelaVn>
 
       {/* MODAIS */}
       {modalNova && (
@@ -949,6 +883,6 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
           onRefresh={() => atualizarUma(selected.id)}
         />
       )}
-    </div>
+    </>
   );
 }
