@@ -19,8 +19,8 @@ const diaBr = (d: string) => /^\d{4}-\d{2}-\d{2}/.test(d) ? `${d.slice(8, 10)}/$
 const JANELA_BLOQUEADA = 'O navegador bloqueou a janela de impressão. Permita janelas deste site e tente de novo.';
 
 export function RecebidosDoDia({ versao, esperas, onVerPedido, aoContar }: {
-  /** quantos registros há no dia, para o botão da visão (`null` = ainda não lido, ou a leitura falhou) */
-  aoContar: (n: number | null, hoje: boolean) => void;
+  /** quantos registros há no dia, para o botão da visão (`null` = ainda não lido, ou a leitura falhou: `falhou`) */
+  aoContar: (n: number | null, hoje: boolean, falhou: boolean) => void;
   versao: number;
   /** As demandas da Engenharia que esperam item de cada pedido (a etiqueta avisa para separar o item). */
   esperas: Map<string, { demanda: { titulo?: unknown }; item: { nome?: unknown } }[]>;
@@ -50,7 +50,8 @@ export function RecebidosDoDia({ versao, esperas, onVerPedido, aoContar }: {
   const r = resumoDoDia(lista);
   const ehHoje = dia === hoje;
   const contagem = lido && lido.dia === dia && !lido.erro ? lista.length : null;
-  useEffect(() => { aoContar(contagem, ehHoje); }, [contagem, ehHoje, aoContar]);
+  const falhou = !!lido && lido.dia === dia && !!lido.erro;
+  useEffect(() => { aoContar(contagem, ehHoje, falhou); }, [contagem, ehHoje, falhou, aoContar]);
 
   const etiquetaDe = (x: Recebido) => {
     const p = x.pedidoId ? lido?.pedidos.get(x.pedidoId) : undefined;
@@ -70,7 +71,7 @@ export function RecebidosDoDia({ versao, esperas, onVerPedido, aoContar }: {
   return (
     <div className="acn-rec-dia" data-recebidos-do-dia>
       <BlocoVn titulo={`${ehHoje ? 'Recebidos hoje' : `Recebidos em ${diaBr(dia)}`} (${lista.length})`}>
-        <div className="acn-rec-barra">
+        <div className="acn-rec-dia-barra">
           <div className="acn-rec-dias" role="group" aria-label="Dia">
             <Botao pequeno variante={ehHoje ? 'primario' : undefined} onClick={() => setDiaFiltro('hoje')}>Hoje</Botao>
             <Botao pequeno variante={dia === diaAnterior(hoje) ? 'primario' : undefined} onClick={() => setDiaFiltro(diaAnterior(hoje))}>Ontem</Botao>

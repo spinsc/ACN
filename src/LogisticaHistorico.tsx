@@ -98,7 +98,10 @@ export function HistoricoDaLogistica({ registros, filtro, lendo, erro, visao, es
         )} />
     );
   }
-  return vazio ?? (
+  if (vazio && !(erro && visiveis.length)) return vazio;
+  return (
+    <>
+    {vazio /* a releitura falhou: o aviso, com a lista de antes embaixo */}
     <div className="acn-rolagem">
       <table className="acn-tabela acn-densa">
         <thead><tr><th>Data</th><th>Tipo</th><th>Remetente</th><th>Destinatario</th><th>Mercadoria</th><th>Qtd</th><th>NF Ref.</th><th>Placa</th><th>Fotos</th><th>Obs.</th><th>Acao</th></tr></thead>
@@ -126,5 +129,6 @@ export function HistoricoDaLogistica({ registros, filtro, lendo, erro, visao, es
         </tbody>
       </table>
     </div>
+    </>
   );
 }

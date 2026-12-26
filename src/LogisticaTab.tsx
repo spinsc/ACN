@@ -152,11 +152,11 @@ function RelatorioLogistica() {
 
       <BlocoVn titulo="Totais do Período">
           <DadosVn dados={[
-            { rotulo: 'Recebimentos (IN)', valor: <Total carregando={carregando} v={recebimentos.length} sub={`${somaQtd(recebimentos)} un. · ${somaPeso(recebimentos).toFixed(1)} kg`} /> },
-            { rotulo: 'Envios (OUT)', valor: <Total carregando={carregando} v={envios.length} sub={`${somaQtd(envios)} un. · ${somaPeso(envios).toFixed(1)} kg`} /> },
-            { rotulo: 'Transferências', valor: <Total carregando={carregando} v={transferencias.length} sub={`${somaQtd(transferencias)} un.`} /> },
-            { rotulo: 'Saldo (IN − OUT)', valor: <Total carregando={carregando} v={`${saldoQtd >= 0 ? '+' : ''}${saldoQtd}`} sub="unidades" />, tom: !carregando && saldoQtd < 0 ? 'ruim' : undefined },
-            { rotulo: 'Total de Movimentos', valor: <Total carregando={carregando} v={dados.length} sub={`${de.split('-').reverse().join('/')} a ${ate.split('-').reverse().join('/')}`} /> },
+            { rotulo: 'Recebimentos (IN)', valor: <Total carregando={carregando} erro={!!erro} v={recebimentos.length} sub={`${somaQtd(recebimentos)} un. · ${somaPeso(recebimentos).toFixed(1)} kg`} /> },
+            { rotulo: 'Envios (OUT)', valor: <Total carregando={carregando} erro={!!erro} v={envios.length} sub={`${somaQtd(envios)} un. · ${somaPeso(envios).toFixed(1)} kg`} /> },
+            { rotulo: 'Transferências', valor: <Total carregando={carregando} erro={!!erro} v={transferencias.length} sub={`${somaQtd(transferencias)} un.`} /> },
+            { rotulo: 'Saldo (IN − OUT)', valor: <Total carregando={carregando} erro={!!erro} v={`${saldoQtd >= 0 ? '+' : ''}${saldoQtd}`} sub="unidades" />, tom: !carregando && !erro && saldoQtd < 0 ? 'ruim' : undefined },
+            { rotulo: 'Total de Movimentos', valor: <Total carregando={carregando} erro={!!erro} v={dados.length} sub={`${de.split('-').reverse().join('/')} a ${ate.split('-').reverse().join('/')}`} /> },
           ]} />
       </BlocoVn>
 
@@ -184,7 +184,7 @@ function RelatorioLogistica() {
         </div>
       </BlocoVn>
 
-      <BlocoVn titulo={`Movimentos do Período (${dados.length})`}>
+      <BlocoVn titulo={erro ? 'Movimentos do Período' : `Movimentos do Período (${dados.length})`}>
         <div className="acn-rolagem">
           {carregando ? <div className="acn-empty">Carregando...</div> : erro ? null : dados.length === 0 ? (
             <div className="acn-empty">Nenhuma movimentação no período.</div>
@@ -210,7 +210,7 @@ function RelatorioLogistica() {
     </div>
   );
 }
-const Total = ({ v, sub, carregando }: { v: number | string; sub: string; carregando: boolean }) => <>{carregando ? '...' : v}<small className="acn-log-sub">{sub}</small></>;
+const Total = ({ v, sub, carregando, erro }: { v: number | string; sub: string; carregando: boolean; erro: boolean }) => <>{carregando ? '...' : erro ? '—' : v}<small className="acn-log-sub">{erro && !carregando ? 'não lido' : sub}</small></>;
 
 // ─── Recebimento de Compras — pedidos com status_compra='Comprado' aguardando
 // chegada física. O comprador já preencheu fornecedor/valor/prazo lá em
@@ -802,9 +802,11 @@ function PainelRecebimento({ currentUser, onRegistrarSemPedido, rodape }: { /** 
   // visual novo (25/12/2026): Lista (com a entrega ao lado), Tabela (com os recebidos do dia e o pátio embaixo, como era), Recebidos do dia e Pátio
   const [visao, setVisao] = useState<VisaoDoRecebimento>(() => visaoDoRecebimento(enderecoAtual()));
   const [aberta, setAberta] = useState<string | null>(null);   // a entrega aberta ao lado, na Lista
-  const [noDia, setNoDia] = useState<{ n: number | null; hoje: boolean }>({ n: null, hoje: true });
+  const [noDia, setNoDia] = useState<{ n: number | null; hoje: boolean; falhou: boolean }>({ n: null, hoje: true, falhou: false });
   const [noPatio, setNoPatio] = useState<{ total: number; atrasadas: number } | null>(null);
-  const contarDia = useCallback((n: number | null, hoje: boolean) => setNoDia({ n, hoje }), []);
+  const [patioFalhou, setPatioFalhou] = useState(false);
+  const contarDia = useCallback((n: number | null, hoje: boolean, falhou: boolean) => setNoDia({ n, hoje, falhou }), []);
+  const contarPatio = useCallback((n: { total: number; atrasadas: number } | null, falhou: boolean) => { setNoPatio(n); setPatioFalhou(falhou); }, []);
 
   // `silencioso`: a atualização de cada minuto e a de depois de receber não trocam a tabela por "Carregando…" (a pessoa não perde o lugar na lista).
   // Uma leitura que termina depois de outra mais nova é jogada fora (a resposta velha não apaga a nova).
@@ -1063,11 +1065,11 @@ function PainelRecebimento({ currentUser, onRegistrarSemPedido, rodape }: { /** 
   const trocaDeVisao = (
     <VisaoVn ativo={visao} onChange={(v) => { setVisao(v as VisaoDoRecebimento); guardarVisaoDoRecebimento(v); }} itens={[
       { id: 'lista', rotulo: 'Lista', titulo: 'Uma entrega por vez, com os itens e para onde levar ao lado' }, { id: 'tabela', rotulo: 'Tabela', titulo: 'Todas as colunas, com os recebidos do dia e as saídas do pátio embaixo' },
-      { id: 'dia', rotulo: noDia.hoje ? 'Recebidos hoje' : 'Recebidos no dia', contagem: noDia.n ?? undefined, titulo: 'O que foi registrado no dia, para conferir o maço de notas' },
-      { id: 'patio', rotulo: 'Volta do pátio', contagem: noPatio?.total, icone: noPatio?.atrasadas ? mdiAlertOutline : undefined, titulo: noPatio?.atrasadas ? `${noPatio.atrasadas} atrasada(s): o que saiu da vistoria de pátio e ainda não voltou` : 'O que saiu da vistoria de pátio e ainda não voltou' },
+      { id: 'dia', rotulo: noDia.hoje ? 'Recebidos hoje' : 'Recebidos no dia', contagem: noDia.n ?? undefined, icone: noDia.falhou ? mdiAlertOutline : undefined, titulo: 'O que foi registrado no dia, para conferir o maço de notas' },
+      { id: 'patio', rotulo: 'Volta do pátio', contagem: noPatio?.total, icone: noPatio?.atrasadas || patioFalhou ? mdiAlertOutline : undefined, titulo: noPatio?.atrasadas ? `${noPatio.atrasadas} atrasada(s): o que saiu da vistoria de pátio e ainda não voltou` : 'O que saiu da vistoria de pátio e ainda não voltou' },
     ]} />
   );
-  const temFaixas = !!erroPedidos || !!erroEntregas || !!erroLotes || !!setoresOps.erro || (visao !== 'patio' && visao !== 'tabela' && !!noPatio?.atrasadas);
+  const temFaixas = !!erroPedidos || !!erroEntregas || !!erroLotes || !!setoresOps.erro || (visao !== 'patio' && visao !== 'tabela' && (!!noPatio?.atrasadas || patioFalhou)) || (visao !== 'dia' && visao !== 'tabela' && noDia.falhou);
   const barra = (
     <>
       {temFaixas && <div className="acn-pcp-faixas">
@@ -1087,6 +1089,8 @@ function PainelRecebimento({ currentUser, onRegistrarSemPedido, rodape }: { /** 
           </Faixa>
         )}
         {setoresOps.erro && <Faixa tom="erro">Não foi possível ler as OPs dos pedidos ({setoresOps.erro}): "Levar para" das compras de OP diz "Quem separa a OP — confira".</Faixa>}
+        {visao !== 'patio' && visao !== 'tabela' && patioFalhou && <Faixa tom="erro" acao={<Botao pequeno onClick={() => setVisao('patio')}>Ver</Botao>}>Não foi possível ler as saídas do pátio: pode haver retorno atrasado.</Faixa>}
+        {visao !== 'dia' && visao !== 'tabela' && noDia.falhou && <Faixa tom="erro" acao={<Botao pequeno onClick={() => setVisao('dia')}>Ver</Botao>}>Não foi possível ler os recebidos do dia.</Faixa>}
         {visao !== 'patio' && visao !== 'tabela' && !!noPatio?.atrasadas && <Faixa tom="erro" acao={<Botao pequeno onClick={() => setVisao('patio')}>Ver quais</Botao>}><strong>{noPatio.atrasadas} saída{noPatio.atrasadas === 1 ? '' : 's'} do pátio com o retorno atrasado.</strong></Faixa>}
       </div>}
       <div className="acn-pcp-topo" data-aberta={visao === 'lista' && aberta ? '' : undefined}>
@@ -1172,8 +1176,8 @@ function PainelRecebimento({ currentUser, onRegistrarSemPedido, rodape }: { /** 
         <RecebidosDoDia versao={versaoDoDia} esperas={esperas as Map<string, EsperaDoPedido[]>} aoContar={contarDia}
           onVerPedido={(id, numero) => setModalVer({ pedido: { id, numero_pedido: numero } as PedidoCompra, entrega: null, soLeitura: true })} />
       </div>
-      <div hidden={visao !== 'patio' && visao !== 'tabela'}><QuadroRetornosDePatio aoContar={setNoPatio} /></div>
-      {visao === 'tabela' && rodape}
+      <div hidden={visao !== 'patio' && visao !== 'tabela'}><QuadroRetornosDePatio aoContar={contarPatio} /></div>
+      {visao !== 'lista' && rodape}
     </TelaVn>
 
       {modalVer && (
@@ -1556,9 +1560,9 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
             )}
 
         {abaLog === 'historico' && showForm && (
-          <JanelaVn className="acn-log-novo" tamanho="media" titulo="Novo registro" sub="Envio, recebimento ou transferência de mercadorias" onFechar={() => { if (!uploading) fecharForm(); }}
+          <JanelaVn className="acn-log-novo" tamanho="media" naoFechaFora /* era formulário na página; o rascunho da nota lida não pode se perder num clique fora */ titulo="Novo registro" sub="Envio, recebimento ou transferência de mercadorias" onFechar={() => { if (!uploading) fecharForm(); }}
             rodape={<>
-              <Botao data-acn-salvar variante="primario" onClick={salvar} disabled={uploading}>{uploading ? 'Salvando...' : 'Registrar'}</Botao>
+              <Botao variante="primario" onClick={salvar} disabled={uploading}>{uploading ? 'Salvando...' : 'Registrar'}</Botao>
               <Botao variante="secundario" onClick={fecharForm} disabled={uploading}>Cancelar</Botao>
             </>}>
           <div className="acn-rec-corpo acn-form-cheio">

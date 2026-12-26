@@ -24,9 +24,11 @@ html body .acn-vn .acn-rec-filtros > .acn-rec-ordem:not(#acn) { width: auto; }
 html body .modal-box.acn-vn-janela.acn-rec-modal[data-tamanho=media]:not(#acn) { width: min(980px, calc(100vw - 40px)); }
 html body .modal-box.acn-vn-janela.acn-rec-jan[data-tamanho=media]:not(#acn), html body .modal-box.acn-vn-janela.acn-log-novo[data-tamanho=media]:not(#acn) { width: min(900px, calc(100vw - 40px)); }
 .acn-rec-corpo { min-width: 0; }
-html body .acn-vn .acn-rec-corpo :is(.acn-fraco, .acn-ajuda):not(#acn) { font-size: 13px; color: var(--acn-vn-apagado) !important; }
+html body .acn-vn .acn-rec-corpo :is(.acn-fraco, .acn-ajuda):not(.acn-rec-serie-aviso):not(#acn) { font-size: 13px; color: var(--acn-vn-apagado) !important; }
 .acn-rec-corpo .acn-quadro { padding: 14px 16px; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
 .acn-rec-corpo .acn-quadro-titulo { font-size: 14px; color: var(--acn-vn-tinta); text-transform: none; letter-spacing: 0; }
+
+.acn-rec-dia-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
 
 /* o relatório do período */
 .acn-log-relatorio > .acn-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-start; gap: 10px 14px; margin-bottom: 14px; }

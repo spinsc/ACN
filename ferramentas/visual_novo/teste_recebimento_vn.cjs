@@ -69,7 +69,7 @@ async function tabela() {
     confere('as colunas de sempre', (await textos(p, '.acn-rec-card thead th')).join('|').toUpperCase() === 'MESMA NF|PEDIDO / OC|O QUE DEVE CHEGAR|FORNECEDOR|QTD|VALOR|PREVISÃO|AÇÃO', await textos(p, '.acn-rec-card thead th'));
     for (const k of TODOS) { const l = `.acn-rec-card tr[data-recebimento-pedido="${b.P[k].numero_pedido}"]`; const la = await p.evaluate(s => [...document.querySelector(s).querySelectorAll('td:last-child button')].map(x => x.innerText.trim()).filter(Boolean).sort().join('|'), l); confere('os mesmos botões na Lista e na Tabela: ' + k, la + ' ⋯ ' + await menuDe(p, l) === naLista[k], [la, naLista[k]]); }
     confere('embaixo, como antes: os recebidos do dia e o pátio', (await textos(p, '[data-recebidos-do-dia]')).length === 1 && (await textos(p, '.acn-rec-patio')).length === 1);
-    await p.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(p); await espera(1500); confere('a Tabela fica lembrada', (await textos(p, '.acn-rec-card table')).length === 1);
+    await p.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(p); await p.waitForSelector('.acn-rec-card table', { timeout: 20000 }).catch(() => {}); confere('a Tabela fica lembrada', (await textos(p, '.acn-rec-card table')).length === 1);
     semErro(t);
   } finally { await t.browser.close(); }
 }
@@ -116,8 +116,10 @@ async function falha() {
   const um = async (nome, rota, antes, sim, nao) => { const t = await abrirEm(rota, { antes }); try { const x = await texto(t.p, '.acn-log'); confere(nome, sim.test(x) && !nao.test(x), x.slice(0, 500)); semErro(t); } finally { await t.browser.close(); } };
   await um('pedidos não lidos: avisa e não diz que não há', 'recebimento', b => { b.falha.pedidos = true; }, /Não (foi possível|consegui)/i, /Nenhum pedido comprado/);
   await um('entregas não lidas: avisa e desliga o Receber', 'recebimento', b => { b.falha.entregas = true; }, /entregas/i, /Nenhum pedido comprado/);
+  await um('pátio não lido: a Lista avisa', 'recebimento', b => { b.falha.patio = true; }, /Não foi possível ler as saídas do pátio/, /Nenhum pedido comprado/);
+  await um('recebidos do dia não lidos: a Lista avisa', 'recebimento', b => { b.falha.manifestos = true; }, /Não foi possível ler os recebidos do dia/, /Nenhum pedido comprado/);
   await um('histórico não lido', 'historico', b => { b.falha.manifestos = true; }, /Não foi possível ler o histórico/, /Nenhum manifesto/);
-  await um('relatório não lido', 'relatorio', b => { b.falha.manifestos = true; }, /Não foi possível ler as movimentações/, /Nenhum moviment/i);
+  await um('relatório não lido', 'relatorio', b => { b.falha.manifestos = true; }, /Não foi possível ler as movimentações/, /Nenhum moviment|Período \(0\)/i);
 }
 const TAM = { pc: { largura: 1440, altura: 900 }, note: { largura: 1280, altura: 720, escuro: true }, meia: { largura: 960, altura: 900 }, tabdeitado: { largura: 1180, altura: 820, toque: true }, tablet: { largura: 820, altura: 1180, toque: true, escuro: true }, celular: { largura: 390, altura: 844, toque: true }, pequeno: { largura: 340, altura: 700, toque: true, escuro: true } };
 const layout = Object.fromEntries(Object.entries(TAM).flatMap(([n, o]) => ['fila', 'janelas', 'historico'].map(q => [`layout-${n}-${q}`, async () => {

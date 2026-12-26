@@ -25,7 +25,7 @@ export function irParaRetornoNaVistoria(id: string) {
   window.dispatchEvent(new CustomEvent('acn:ir-para-aba', { detail: { aba: 'vistorias' } }));
 }
 
-export default function QuadroRetornosDePatio({ aoContar }: { /** quantas saídas e quantas atrasadas, para o botão da visão (`null` = não lido) */ aoContar: (n: { total: number; atrasadas: number } | null) => void }) {
+export default function QuadroRetornosDePatio({ aoContar }: { /** quantas saídas e quantas atrasadas, para o botão da visão (`null` = não lido; `falhou` = a leitura foi recusada) */ aoContar: (n: { total: number; atrasadas: number } | null, falhou: boolean) => void }) {
   const [lista, setLista] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
@@ -42,7 +42,8 @@ export default function QuadroRetornosDePatio({ aoContar }: { /** quantas saída
 
   const hoje = hojeISO();
   const total = carregando && !lista.length || erro ? null : lista.length, atrasadas = lista.filter(v => retornoAtrasado(v, hoje)).length;
-  useEffect(() => { aoContar(total === null ? null : { total, atrasadas }); }, [total, atrasadas, aoContar]);
+  const falhou = !!erro;
+  useEffect(() => { aoContar(total === null ? null : { total, atrasadas }, falhou); }, [total, atrasadas, falhou, aoContar]);
   return (
     <div className="acn-rec-patio">
       <BlocoVn titulo={`Saídas da vistoria de pátio aguardando retorno${erro && lista.length === 0 ? '' : ` (${lista.length})`}`}>
