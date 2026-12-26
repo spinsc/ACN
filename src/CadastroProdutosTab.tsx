@@ -840,10 +840,12 @@ function EstruturaDoProduto({ produto }: { produto: Produto }) {
   const [loading, setLoading] = useState(true);
   const [erro, setErro] = useState('');
   const [custosKit, setCustosKit] = useState<Record<string, number>>({});
+  const [tentativa, setTentativa] = useState(0);
 
   // 7.x (23/10/2026): a leitura recusada dizia "Nenhum item na estrutura" e a linha de kit vinculado valia zero no total (o item vem do outro kit e a linha não tem item do catálogo)
   useEffect(() => {
     let vivo = true;
+    setLoading(true); setErro('');
     (async () => {
       const { linhas: lidas, erro: e } = await linhasDoKitComErro(produto.id, true);
       if (!vivo) return;
@@ -860,7 +862,7 @@ function EstruturaDoProduto({ produto }: { produto: Produto }) {
       setCustosKit(custos); setLinhas(salvas); setLoading(false);
     })();
     return () => { vivo = false; };
-  }, [produto.id]);
+  }, [produto.id, tentativa]);
 
   const custoLinha = (l: LinhaDoKit) => {
     if (l.produto_filho_id) return custosKit[l.produto_filho_id] || 0;
@@ -872,7 +874,7 @@ function EstruturaDoProduto({ produto }: { produto: Produto }) {
   return (
     <>
       <ParteVn titulo={`Estrutura${linhas.length ? ` · ${linhas.length} ${linhas.length === 1 ? 'item' : 'itens'}` : ''}`}>
-        {erro && <Faixa tom="erro">Não foi possível ler a estrutura ({erro}). {linhas.length ? 'O custo total abaixo está incompleto.' : 'Isso não quer dizer que o produto não tenha itens.'}</Faixa>}
+        {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={() => setTentativa(n => n + 1)}>Tentar de novo</Botao>}>Não foi possível ler a estrutura ({erro}). {linhas.length ? 'O custo total abaixo está incompleto.' : 'Isso não quer dizer que o produto não tenha itens.'}</Faixa>}
         {loading ? <div className="acn-empty">Carregando...</div> : linhas.length === 0 ? (erro ? null : <div className="acn-empty">Nenhum item na estrutura.</div>) : (
           <div className="acn-rolagem">
             <table className="acn-tabela acn-densa acn-pdt-bom">
@@ -1026,7 +1028,9 @@ export default function CadastroProdutosTab({ currentUser }: { currentUser: Usua
 
   const precoDe = (p: Produto) => (p.preco_venda ? fmtR(p.preco_venda) : '—');
   // relendo: a lista de antes fica à vista, mas não se mexe nela (editar o que está na tela gravaria por cima do que mudou)
+  const sumiu = (id: string | null) => id !== null && !loading && !erroLista && !produtos.some(p => p.id === id);   // outra pessoa o excluiu
   const detalhe = (daLista: Produto) => {
+    if (sumiu(daLista.id)) return <Faixa tom="erro">O produto "{daLista.nome}" não está mais no cadastro: foi excluído por outra pessoa.</Faixa>;
     const p = produtos.find(x => x.id === daLista.id) ?? daLista;   // o de agora, mesmo que o filtro o esconda
     return (
       <div className="acn-cit-ficha" data-teste="detalhe-do-produto">
@@ -1075,7 +1079,7 @@ export default function CadastroProdutosTab({ currentUser }: { currentUser: Usua
       </>}>
         {ver === 'lista' ? (
           <ListaDetalhe<Produto> itens={filtrados} chave={p => p.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de produtos"
-            aviso={vazio ? <div className="acn-empty">{vazio}</div> : undefined} avisoFora={loading || erroLista ? null : undefined} detalhe={detalhe}
+            aviso={vazio ? <div className="acn-empty">{vazio}</div> : undefined} avisoFora={loading || erroLista || sumiu(escolhido) ? null : undefined} detalhe={detalhe}
             semEscolha="Escolha um produto da lista para ver a estrutura, o preço e os arquivos."
             linha={p => <ItemVn codigo={p.codigo || 'sem código'} selo={p.ativo ? undefined : <SeloVn icone={mdiCancel}>Inativo</SeloVn>} titulo={p.nome}
               sub={[p.categoria, p.unidade, p.preco_venda ? `${precoDe(p)}${p.preco_manual ? ' (manual)' : ''}` : 'sem preço'].filter(Boolean).join(' · ')} />} />

@@ -57,6 +57,15 @@ html body .acn-vn .acn-b.acn-dex-link:not(#acn) { min-height: 28px; padding: 0; 
 .acn-sug.acn-vn .acn-sug-item:hover { background: var(--acn-vn-escolhido); }
 .acn-sug.acn-vn .acn-sug-av { background: var(--acn-vn-acao); }
 
+/* arquivos de projeto do produto (também na estrutura do item vendido, DemandaItens) */
+html body .acn-vn .acn-par:not(#acn) { --acn-par-cor: var(--acn-vn-link); margin-top: 14px; }
+html body .acn-vn .acn-par.compacto:not(#acn) { margin-top: 4px; }
+.acn-vn .acn-par-tit { font-size: 12px; font-weight: 700; color: var(--acn-vn-apagado); }
+.acn-vn .acn-par-item { flex-wrap: wrap; font-size: 14px; }
+.acn-vn .acn-par-nome { min-width: 0; overflow-wrap: anywhere; word-break: normal; }
+.acn-vn .acn-par-quem { font-size: 12px; }
+.acn-vn .acn-par-anexar { min-height: 44px; box-sizing: border-box; padding: 6px 14px; font-size: 14px; font-weight: 600; }
+
 /* quadro e pintura */
 .acn-vn .acn-quadro { padding: 14px 16px; border-color: var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); }
 .acn-vn .acn-quadro-titulo { font-size: 12px; letter-spacing: .07em; color: var(--acn-vn-apagado); }

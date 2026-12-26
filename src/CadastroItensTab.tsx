@@ -628,7 +628,8 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
 
   const total = filtrados.length;
   const paginas = Math.ceil(total / POR_PAG);
-  const visiveis = filtrados.slice(pagina * POR_PAG, (pagina + 1) * POR_PAG);
+  const aPagina = Math.min(pagina, Math.max(0, paginas - 1));   // desativar ou excluir o último item da última página não pode deixar a tela numa página que não existe mais
+  const visiveis = filtrados.slice(aPagina * POR_PAG, (aPagina + 1) * POR_PAG);
 
   // ── CRUD ────────────────────────────────────────────────────────────────────
   // O banco recusa com mensagem clara o que fere as regras do catálogo (um Conjunto Elétrico só, o 1687; ver a migração
@@ -803,7 +804,9 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
       : erroLeitura && itens.length === 0 ? 'Os itens não foram lidos.'   // 7.x: com a leitura recusada e nenhuma lista anterior, não se diz "Nenhum item cadastrado" (a faixa explica)
         : itens.length === 0 ? 'Nenhum item cadastrado. Clique em "Novo Item" para começar.' : 'Nenhum item encontrado para os filtros aplicados.';
 
+  const sumiu = (id: string | null) => id !== null && !loading && !erroLeitura && !itens.some(i => i.id === id);   // outra pessoa o excluiu
   const detalhe = (daLista: ItemCadastro) => {
+    if (sumiu(daLista.id)) return <Faixa tom="erro">O item "{daLista.nome}" não está mais no cadastro: foi excluído por outra pessoa.</Faixa>;
     const it = itens.find(i => i.id === daLista.id) ?? daLista;   // o item de agora, mesmo que o filtro ou a página o esconda
     return (
       <div className="acn-cit-ficha" data-teste="detalhe-do-item">
@@ -821,7 +824,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
       </div>
     );
   };
-  const paginacao = <Paginas pagina={pagina} paginas={paginas} total={total} onIr={setPagina} />;
+  const paginacao = <Paginas pagina={aPagina} paginas={paginas} total={total} onIr={setPagina} />;
 
   return (
     <>
@@ -880,7 +883,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
         {ver === 'lista' ? (
           <ListaDetalhe<ItemCadastro> itens={visiveis} chave={i => i.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de itens"
             ferramentas={paginas > 1 ? paginacao : undefined} aviso={vazio ? <div className="acn-empty">{vazio}</div> : undefined} detalhe={detalhe}
-            avisoFora={loading || erroLeitura ? null : <>Este item não aparece na lista ao lado: está em outra página ou o filtro o esconde.</>}
+            avisoFora={loading || erroLeitura || sumiu(escolhido) ? null : <>Este item não aparece na lista ao lado: está em outra página ou o filtro o esconde.</>}
             semEscolha="Escolha um item da lista para ver custo, impostos, origem e estoque."
             linha={i => <ItemVn codigo={i.codigo || 'sem código'} selo={i.ativo ? undefined : <SeloVn icone={mdiCancel}>Inativo</SeloVn>} titulo={i.nome}
               sub={[i.categoria, i.marca, i.fornecedor, `${custoNaTela(i)} / ${i.unidade || 'UN'}`].filter(Boolean).join(' · ')} />} />
