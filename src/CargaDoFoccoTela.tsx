@@ -1,7 +1,7 @@
 // A janela "Carregar do Focco" das contas a pagar e a receber (24/12/2026): escolher a empresa e o arquivo, dizer em que coluna está cada coisa, CONFERIR
 // (o banco diz o que já existe, sem gravar nada) e só então carregar. Cargas anteriores podem ser desfeitas. Regras em CargaDoFocco.ts.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { mdiClose, mdiCheck, mdiMagnify, mdiUndo } from '@mdi/js';
+import { mdiCheck, mdiMagnify, mdiUndo } from '@mdi/js';
 import { Botao, Faixa, Selo, hojeISO, type Tom } from './Interface';
 import { confirmar, pedirTexto } from './Feedback';
 import { EscolhaDeEmpresa } from './EscolhaDeEmpresa';
@@ -13,6 +13,7 @@ import {
 } from './CargaDoFocco';
 import { carregarContas, conferirCarga, desfazerCarga, lerCargas, type Carga } from './CargaDoFoccoDados';
 import type { UsuarioLogado } from './UsuarioLogado';
+import { JanelaVn } from './VisualNovoJanela';   // visual novo (etapa 20, 26/12/2026)
 import './cargafocco.css';
 
 const LINHAS_A_VISTA = 300;
@@ -193,10 +194,12 @@ export function JanelaDaCargaDoFocco({ tipo, currentUser, onClose, onFeito }: { 
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-cfoc-jan" role="dialog" aria-label={`Carregar ${nomeDoTipo} do Focco`}>
-        <div className="acn-modal-cab"><span className="modal-title">Carregar do Focco — {nomeDoTipo}</span><Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} /></div>
-        <div className="acn-modal-corpo acn-form-cheio" data-carga-do-focco={tipo}>
+    <JanelaVn titulo={`Carregar do Focco — ${nomeDoTipo}`} nome={`Carregar ${nomeDoTipo} do Focco`} className="acn-cfoc-jan" onFechar={onClose} rodape={<>
+      {celulas && !conferido && <Botao variante="primario" icone={mdiMagnify} onClick={() => { void conferir(); }} disabled={ocupado}>{ocupado ? 'Conferindo…' : 'Conferir'}</Botao>}
+      {conferido && <Botao variante="primario" icone={mdiCheck} onClick={() => { void carregar(); }} disabled={ocupado || !conferido.criadas}>{ocupado ? 'Carregando…' : conferido.criadas ? `Carregar ${conferido.criadas} conta(s)` : 'Nada novo para carregar'}</Botao>}
+      <Botao onClick={onClose}>Fechar</Botao>
+    </>}>
+        <div className="acn-cfoc-corpo" data-carga-do-focco={tipo}>
           <p className="acn-ajuda">Exporte do Focco o relatório das <strong>{nomeDoTipo} em aberto</strong> (Excel ou CSV), uma empresa por vez. Só entra o que vence de {dia(INICIO_DA_CARGA)} em diante, e a conta que já está no sistema não se repete. Nada é gravado antes de "Carregar".</p>
           <EscolhaDeEmpresa rotulo="De que empresa é este relatório?" valor={empresa} onChange={v => { setEmpresa(v); setConferido(null); setAviso(null); }} desabilitado={ocupado} />
           <div className="acn-fcad-campo">
@@ -243,12 +246,6 @@ export function JanelaDaCargaDoFocco({ tipo, currentUser, onClose, onFeito }: { 
 
           <CargasAnteriores cargas={cargas.cargas} erro={cargas.erro} desfazer={c => { void desfazer(c); }} ocupado={ocupado} />
         </div>
-        <div className="acn-modal-rodape acn-cfoc-rodape">
-          <Botao onClick={onClose}>Fechar</Botao>
-          {celulas && !conferido && <Botao variante="primario" icone={mdiMagnify} onClick={() => { void conferir(); }} disabled={ocupado}>{ocupado ? 'Conferindo…' : 'Conferir'}</Botao>}
-          {conferido && <Botao variante="primario" icone={mdiCheck} onClick={() => { void carregar(); }} disabled={ocupado || !conferido.criadas}>{ocupado ? 'Carregando…' : conferido.criadas ? `Carregar ${conferido.criadas} conta(s)` : 'Nada novo para carregar'}</Botao>}
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

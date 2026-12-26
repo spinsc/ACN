@@ -608,11 +608,12 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   const abas = <AbasFinanceiro aba={abaFin} setAba={setAbaFin} currentUser={currentUser} />;
 
   // As outras abas entram no visual novo nas próximas fatias da etapa 20: por ora, só a moldura e as cores.
+  // Contas a pagar já tem a tela inteira dela: a lista com o título ao lado ocupa a altura toda.
+  if (abaFin === 'contas_a_pagar') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><TelaSobDemanda><ContasAPagarTela currentUser={currentUser} /></TelaSobDemanda></TelaVn>;
   if (abaFin !== 'centros') {
     return (
       <TelaVn rola className="acn-fin acn-finv" abas={abas}>
         {abaFin === 'pendencias' && <PendenciasDoFinanceiro currentUser={currentUser} />}
-        {abaFin === 'contas_a_pagar' && <TelaSobDemanda><ContasAPagarTela currentUser={currentUser} /></TelaSobDemanda>}
         {abaFin === 'por_empresa' && <TelaSobDemanda><VisaoPorEmpresaTela currentUser={currentUser} /></TelaSobDemanda>}
         {abaFin === 'fluxo_de_caixa' && <TelaSobDemanda><FluxoDeCaixaTela currentUser={currentUser} /></TelaSobDemanda>}
         {abaFin === 'contas_a_receber' && <TelaSobDemanda><ContasAReceberTela currentUser={currentUser} /></TelaSobDemanda>}
