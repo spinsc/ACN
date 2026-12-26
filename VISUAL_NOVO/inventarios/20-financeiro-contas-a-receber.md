@@ -22,7 +22,7 @@ Feito sobre `origin/main` b7db784b, antes de mexer. Testes de antes: contas a re
 | histórico com a leitura recusada dizia "Sem registros" | diz que não foi lido |
 | nada parava os botões enquanto relia | ao lado da lista, os botões esperam a releitura (na leitura que falhou também) |
 
-Consultas e gravações: nenhuma mudou (mesmas funções, mesmos campos; só trocaram de arquivo).
+Consultas e gravações: nenhuma mudou (mesmas funções, mesmos campos; só trocaram de arquivo). A regra `temParcial` aparece uma vez a mais porque a linha da Lista também diz "de R$ …" na conta recebida em parte.
 
 ## src/ContasAReceberTela.tsx (161)
 
