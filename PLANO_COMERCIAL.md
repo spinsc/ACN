@@ -247,9 +247,13 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 
 **7.4, como ficou (publicada em 25/12/2026; só tela, nada no banco):** três quadros no alto do Relatório do CRM, com um período só (90 dias, 12 meses ou tudo, no endereço) que vale também para "Por que perdemos". **Propostas que viraram venda:** vendas sobre vendas mais perdas, com a proposta aberta à parte. **Tempo em cada etapa:** a mediana de quem já saiu da etapa no período (o histórico começa em 15/07/2026). **Espera pela liberação ao Fiscal:** mediana e "9 em cada 10", em dias corridos, e quantas esperam agora. Vale também a saída de "Enviado" e de "Aguardando empenho"; a espera junta o nome antigo da etapa (em 30/10 houve uma limpeza de 108 OPs de uma vez, que pesa nos períodos longos) e só conta como liberação a ida ao Fiscal; passagem de menos de 1 hora fica fora do tempo por etapa. **Ficou para depois:** a entrega na data prometida (nenhuma OP tinha a data no dia da construção). **A confirmar:** 5 das 12 vendas que saíram direto de "Enviado" ficaram menos de 1 hora ali (lançadas e movidas na hora); elas contam na conversão.
 
+**7.5, em andamento (25/12/2026):** os 31 foram listados (planilha entregue ao Matheus, fora do repositório). Com o OK dele, **3 repetidos de cards já faturados foram para Desistência** como "Lançado por engano ou repetido" (ids `35f40a97`, `e23b1e49`, `64881675`; para desfazer: voltar à etapa "Identificada" do funil de licitação e esvaziar `motivo_desistencia`). **Faltam 28**, que esperam a decisão de cada responsável. Achado à parte: 5 cards com valor abaixo de R$ 100, três deles entre os 31 (milhar lido como decimal); nada foi corrigido.
+
 ### Onda 8 — Código (corre junto)
 - **8.1** Separar o `CrmTab` em partes (lista de OPs, janela do card, quadro), **só depois das ondas 0 e 1**, uma parte por vez, sem mudar comportamento. [G]
 - **Não** fazer: reescrever o CRM, trocar o vocabulário de etapas, criar funil ou tabela novos.
+
+**8.1, primeira parte, publicada em 26/12/2026 (`3959477c`): a lista de OPs** saiu para `CrmListaDeOps.tsx` (`montarPainelDasOps`, chamada a cada desenho como o bloco que era; o estado e as leituras continuam no `CrmTab`, por isso nada se perde ao trocar de aba). O código gerado do bloco e do resto do `CrmTab` é idêntico ao de antes. **Faltam a janela do card e o quadro**, uma de cada vez.
 
 ---
 

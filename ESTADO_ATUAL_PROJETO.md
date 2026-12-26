@@ -5,6 +5,8 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Comercial, 8.1, primeira parte, publicada em 26/12 com o OK do Matheus** (`3959477c`) (`PLANO_COMERCIAL.md`; nada muda na tela nem no banco): a lista "OPs em aberto" saiu do `CrmTab` para `CrmListaDeOps.tsx`. Faltam a janela do card e o quadro. No mesmo push vai o registro do 7.5 (3 cards repetidos marcados; faltam 28).
+
 **Segurança do banco, onda 6e (formação de preços por pessoa e setor), aplicada e publicada em 25/12 com o OK do Matheus** (`7fed0edb`) (`PLANO_SEGURANCA_BANCO.md`): cada um vê as suas e as do setor, Admin e gerentes veem todas, quem não vê sabe que existe, sem preço; o PDF da OP sai sem custo nem margem. É a última onda do plano. Falta o uso real.
 
 **Comercial, Onda 7.4 (indicadores), publicada em 25/12 com o OK do Matheus** (`55d5d1e0`) (`PLANO_COMERCIAL.md`, D45 a D48; nada no banco): três quadros no Relatório do CRM. Falta o uso real.
@@ -141,6 +143,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 4. Alertas de banco / deploy
 
+- **Dado alterado em 25/12 com o OK do Matheus:** 3 cards repetidos (ids `35f40a97`, `e23b1e49`, `64881675`) saíram da etapa de licitação para Desistência (Comercial 7.5; como desfazer no `PLANO_COMERCIAL.md`). Faltam 28 cards na etapa errada, esperando a decisão dele.
 - **`crm_historico` precisa continuar com UPDATE para CRM e Telecom:** o gatilho `crm_historico_junta_etapa` (Comercial, Onda 6) faz um `update` nele com o direito de quem grava. Aba nova que mude a etapa de um card entra nessa regra (onda 6d), senão o texto da mudança vira uma segunda linha, sem erro. Não o passe a `security definer`: quem não tem a aba escreveria por ele.
 - **Comercial, Onda 6 (25/12): `comercial_historico_de_etapa` APLICADA** (gatilho `crm_historico_junta_etapa` em `crm_historico` e `fn_crm_audit_estagio` com o autor certo; ensaio 6 de 6; custo igual antes e depois; nenhuma linha mudada). Desfazer: `supabase/sql/comercial_historico_de_etapa_reverter.sql`.
 - **Banco (25/12, segurança 6a e 6b): três migrações `etapa17_onda6*` APLICADAS** (só políticas e a função `renomear_opl`; nenhum dado nem coluna mexidos; `npm run tipos-banco` sem mudança). Só o Admin apaga onde nenhuma tela apaga, só ele altera o histórico e grava `configuracoes_sistema`. Se uma exclusão ou configuração "não salvar" para quem não é Admin, a causa é esta. Desfazer: os três `_reverter.sql`.
