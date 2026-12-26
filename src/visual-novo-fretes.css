@@ -98,6 +98,7 @@ html body .acn-vn .acn-fre-jan :is(.acn-fraco, .acn-ajuda):not(#acn) { font-size
 .acn-fre-jan .acn-quadro.tom-info { border-color: var(--acn-vn-link); }
 .acn-fre-jan .acn-quadro.tom-ok { border-color: var(--acn-vn-bom-borda); }
 .acn-fre-jan .acn-quadro-titulo { font-size: 14px; color: var(--acn-vn-tinta); text-transform: none; letter-spacing: 0; }
+html body .acn-vn .acn-fre-jan :is(input:not([type=radio], [type=checkbox], [type=file]), select, textarea).acn-input:not(.acn-fre-prev-campo):not(#acn) { width: 100%; min-width: 0; box-sizing: border-box; }
 .acn-fre-jan .acn-label { font-size: 13px; font-weight: 700; }
 .acn-fre-jan .acn-cotacoes { max-height: none; gap: 8px; margin: 0; overflow: visible; }
 .acn-fre-jan .acn-cotacao { gap: 12px; padding: 12px 14px; border: 1px solid var(--acn-vn-borda); border-radius: 10px; background: var(--acn-vn-folha); }
@@ -137,7 +138,7 @@ html body .acn-vn .acn-log-doc-campo:not(#acn) { max-width: 100%; }
 }
 @media (max-width: 720px) {
   /* no celular os números viram uma faixa que rola de lado (em grade ocupavam metade da tela antes do primeiro frete) */
-  .acn-fre-kpis { display: flex; overflow-x: auto; padding: 0 12px 8px; scroll-snap-type: x proximity; }
+  .acn-fre-kpis { display: flex; overflow-x: auto; padding: 0 12px 8px; scroll-padding: 0 12px; scroll-snap-type: x proximity; }
   html body .acn-main .acn-fre-kpis:not(#acn) { flex-wrap: nowrap; }
   html body .acn-vn .acn-fre-kpi:not(#acn) { flex: 0 0 218px; scroll-snap-align: start; }
 }
@@ -151,7 +152,7 @@ html body .acn-vn .acn-log-doc-campo:not(#acn) { max-width: 100%; }
   html body .acn-vn.acn-fre .acn-chips.acn-vn-visao:not(#acn) { max-width: 100%; overflow-x: auto; }
   html body .acn-vn.acn-fre .acn-chips.acn-vn-visao > button:not(#acn) { flex: 0 0 auto; }
   .acn-fre.acn-vn-rola:has(.acn-adp-celular) > .acn-vn-conteudo { padding: 0 0 var(--acn-folga-flutuantes); }
-  .acn-fre .acn-pcp-faixas { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 100%; max-height: none; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; }
+  .acn-fre .acn-pcp-faixas { grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 100%; max-height: none; overflow-x: auto; overflow-y: hidden; scroll-snap-type: x mandatory; scroll-padding: 0 12px; }
   .acn-fre .acn-pcp-faixas > * { scroll-snap-align: start; }
   .acn-ret-barra { padding: 8px 12px; }
   .acn-ret-barra[data-aberta] { display: none; }

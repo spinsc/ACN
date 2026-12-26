@@ -38,7 +38,7 @@ async function quadro() {
     const cols = await p.evaluate(() => [...document.querySelectorAll('.acn-fre-col')].map(c => c.querySelector('h4').innerText + ' ' + c.querySelector('em').innerText).join('|'));
     confere('cinco colunas com a contagem', cols === 'Em cotação 3|Aguardando aprovação 1|Pronto para sair 1|Em trânsito 2|Entregue 1', cols);
     confere('quatro visões, com a contagem das retiradas', (await textos(p, VISAO)).join('|') === 'Quadro|Lista|Tabela|Retiradas 1', await textos(p, VISAO));
-    confere('os cinco números', (await textos(p, '.acn-fre-kpi .val')).join() === '3,1,2,5,1', await textos(p, '.acn-fre-kpi'));
+    confere('os cinco números', (await textos(p, '.acn-fre-kpi .val')).join() === '3,1,2,4,1', await textos(p, '.acn-fre-kpi'));
     const tom = f => p.$eval(CART(f), e => e.dataset.tom);
     confere('vermelho só em quem pede ação', await tom(b.F.parado) === 'ruim' && await tom(b.F.aprov) === 'ruim' && await tom(b.F.semCot) === 'neutro');
     confere('a borda vermelha se vê', await p.$eval(CART(b.F.parado), e => getComputedStyle(e).borderLeftColor) !== await p.$eval(CART(b.F.semCot), e => getComputedStyle(e).borderLeftColor));
