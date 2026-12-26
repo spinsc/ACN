@@ -41,7 +41,7 @@ import { useModoSplit, estilosSplit, SeletorModoSplit } from './ModoSplit';
 import AgendaWidget from './AgendaWidget';
 import { abrirVinculo, VinculoPicker } from './VinculoPicker';
 import { ModalSolicitarCompra } from './SolicitacaoCompra';
-import { useMarkupDaTela, FaixaDoMarkup, MarkupBadge, MarkupBarraDistribuicao, OPCOES_FAIXA_MARKUP, idFaixaMarkup, TIPOS_NEGOCIO_CRM, BANDA_MARKUP_PADRAO } from './MarkupTermometro';
+import { useMarkupDaTela, FaixaDoMarkup, MarkupBadge, MarkupBarraDistribuicao, OPCOES_FAIXA_MARKUP, faixaDoProcesso, TIPOS_NEGOCIO_CRM, BANDA_MARKUP_PADRAO } from './MarkupTermometro';
 import { CabecalhoTela, Abas, Chips, Botao, MenuAcoes, Faixa, Selo, Tag, hojeISO, type Familia } from './Interface';
 import { lerEntregasDosPedidos, chegadaDoPedido, frasePorFornecedor, dataCurta } from './ComprasEntregas';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
@@ -762,7 +762,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     ehEu(currentUser, o, 'responsavel_nome')
   );
   // faixa de markup do card (a mesma do selo: corte do tipo de negócio dele; sem preço formado = "neutro")
-  const faixaDoCard = (o: CardCrm) => idFaixaMarkup(markupPorOp[o.id]?.pct, o.tipo_negocio ? bandasMarkup[o.tipo_negocio] : undefined);
+  const faixaDoCard = (o: CardCrm) => faixaDoProcesso(markupPorOp[o.id], o.tipo_negocio ? bandasMarkup[o.tipo_negocio] : undefined);
   const passaSemMarkup = (o: CardCrm) => {
     if (filtResp && o.responsavel_nome !== filtResp) return false;
     if (filtTemp && o.temperatura !== filtTemp) return false;
@@ -2721,7 +2721,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           <span className="dir-auto acn-crm-dir">
             {markupPorOp[op.id] !== undefined && (
               <MarkupBadge pct={markupPorOp[op.id].pct} min={markupPorOp[op.id].min}
-                max={markupPorOp[op.id].max}
+                max={markupPorOp[op.id].max} outroSetor={markupPorOp[op.id].outroSetor}
                 bandaCfg={op.tipo_negocio ? bandasMarkup[op.tipo_negocio] : undefined} />
             )}
             {op.responsavel_nome && (
@@ -3194,7 +3194,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   const comFormacao = cards.filter(o => (markupPorOp[o.id]?.total || 0) > 0);
                   const total = comFormacao.reduce((s, o) => s + (markupPorOp[o.id]?.total || 0), 0);
                   return total > 0 ? (
-                    <span className="acn-num acn-crm-col-valor" title={`Preços formados somados: ${fmtMoeda(total)} (${comFormacao.length} de ${cards.length} cards têm formação de preços)`}>
+                    <span className="acn-num acn-crm-col-valor" title={`Preços formados somados: ${fmtMoeda(total)} (${comFormacao.length} de ${cards.length} cards com formação de preços que você vê)`}>
                       {fmtCompacto(total)}
                     </span>
                   ) : null;

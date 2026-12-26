@@ -49,6 +49,7 @@ export type Database = {
           parametros_globais: any
           plataforma_id: string | null
           setor: string | null
+          setor_origem: string | null
           status: string | null
           tipo: string | null
           vencedora: boolean | null
@@ -88,6 +89,7 @@ export type Database = {
           parametros_globais?: any
           plataforma_id?: string | null
           setor?: string | null
+          setor_origem?: string | null
           status?: string | null
           tipo?: string | null
           vencedora?: boolean | null
@@ -126,6 +128,7 @@ export type Database = {
           parametros_globais?: any
           plataforma_id?: string | null
           setor?: string | null
+          setor_origem?: string | null
           status?: string | null
           tipo?: string | null
           vencedora?: boolean | null
@@ -2725,6 +2728,10 @@ export type Database = {
       licitacao_nota_gravar: {
         Args: { p_atualizado_em?: string; p_dados: Json; p_id: string }
         Returns: Record<string, any>
+      }
+      formacao_itens_da_venda: {
+        Args: { p_crm?: string; p_licitacao?: string }
+        Returns: any
       }
     }
     Enums: {

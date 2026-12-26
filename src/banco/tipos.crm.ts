@@ -2724,6 +2724,7 @@ export type Database = {
           parametros_globais: any
           plataforma_id: string | null
           setor: string | null
+          setor_origem: string | null
           status: string | null
           tipo: string | null
           vencedora: boolean | null
@@ -2763,6 +2764,7 @@ export type Database = {
           parametros_globais?: any
           plataforma_id?: string | null
           setor?: string | null
+          setor_origem?: string | null
           status?: string | null
           tipo?: string | null
           vencedora?: boolean | null
@@ -2801,6 +2803,7 @@ export type Database = {
           parametros_globais?: any
           plataforma_id?: string | null
           setor?: string | null
+          setor_origem?: string | null
           status?: string | null
           tipo?: string | null
           vencedora?: boolean | null
@@ -2839,6 +2842,42 @@ export type Database = {
           {
             foreignKeyName: "cotacoes_precos_versao_raiz_id_fkey"
             columns: ["versao_raiz_id"]
+            isOneToOne: false
+            referencedRelation: "cotacoes_precos"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      cotacoes_precos_vinculos: {
+        Row: {
+          cotacao_excluida: boolean
+          cotacao_id: string
+          criado_em: string | null
+          id: string
+          processo_id: string
+          tipo: string
+        }
+        ComputedFields: never
+        Insert: {
+          cotacao_excluida?: boolean
+          cotacao_id: string
+          criado_em?: string | null
+          id?: string
+          processo_id: string
+          tipo: string
+        }
+        Update: {
+          cotacao_excluida?: boolean
+          cotacao_id?: string
+          criado_em?: string | null
+          id?: string
+          processo_id?: string
+          tipo?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "cotacoes_precos_vinculos_cotacao_id_fkey"
+            columns: ["cotacao_id"]
             isOneToOne: false
             referencedRelation: "cotacoes_precos"
             referencedColumns: ["id"]

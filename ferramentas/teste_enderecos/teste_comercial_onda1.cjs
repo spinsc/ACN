@@ -43,12 +43,12 @@ function simulador(cards) {
     if (url.includes('/rest/v1/auth_usuarios') && /(id|auth_id|email)=eq\./.test(url)) return { body: obj ? null : [] };
     if (url.includes('/rest/v1/auth_usuarios')) return resp(USUARIOS);
     if (url.includes('/rest/v1/clientes?') && url.includes(NOVA_VENDA.cliente_id)) return resp([{ id: NOVA_VENDA.cliente_id, nome: 'ZZTESTE Cliente do Cadastro', documento: '11222333000181' }]);
-    if (url.includes('/rest/v1/cotacoes_precos_vinculos') && url.includes(NOVA_VENDA.id)) return { body: [{ cotacao_id: FORMACAO.id }] };
-    if (url.includes('/rest/v1/cotacoes_precos?') && url.includes(FORMACAO.id)) return resp([FORMACAO]);
-    if (url.includes('/rest/v1/cotacoes_precos_vinculos') && url.includes(GANHA_SEM_OP.id)) return { body: [{ cotacao_id: id(501) }] };
-    if (url.includes('/rest/v1/cotacoes_precos?') && url.includes(id(501))) return resp([{ ...FORMACAO, id: id(501), itens: [{ produto: 'ZZTESTE Item', qt: 1, item_id: id(301) }] }]);
-    if (url.includes('/rest/v1/cotacoes_precos_vinculos') && url.includes(DOIS_CARROS.id)) return { body: [{ cotacao_id: id(502) }] };
-    if (url.includes('/rest/v1/cotacoes_precos?') && url.includes(id(502))) return resp([{ ...FORMACAO, id: id(502), itens: [{ produto: 'ZZTESTE Item', qt: 4, item_id: id(301) }] }]);
+    // onda 6e (25/12/2026): os itens vêm pela função sem preço; a achada só pela coluna antiga (por_vinculo falso) não entra na OP
+    if (url.includes('/rpc/formacao_itens_da_venda')) {
+      const p = JSON.parse(req.postData() || '{}'); const f = (n, qt) => ({ ...FORMACAO, id: id(n), itens: [{ produto: 'ZZTESTE Item', qt, item_id: id(301) }] });
+      const l = p.p_crm === NOVA_VENDA.id ? [FORMACAO] : p.p_crm === GANHA_SEM_OP.id ? [f(501, 1)] : p.p_crm === DOIS_CARROS.id ? [f(502, 4)] : [];
+      return { body: [...l.map(x => ({ ...x, por_vinculo: true })), ...(l.length ? [{ ...f(599, 99), versao: 9, por_vinculo: false }] : [])] };
+    }
     if (url.includes('/rest/v1/oples?')) {
       if (url.includes('opl=in.') || url.includes('opl=eq.')) return resp([]);
       if (url.includes('crm_oportunidade_id=eq.')) return resp(url.includes(GANHA_COM_OP.id) ? [OP_EXISTENTE] : []);

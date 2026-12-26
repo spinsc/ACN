@@ -10,6 +10,7 @@
 import { bancoCotacoes as supabase } from './banco';
 import { anexarValoresAoItemEmbutido, anexarValoresAosItens } from './CadastroItensValores';
 import type { Livre } from './LivreTipos';
+import type { FichaDaFormacao } from './FormacaoTipos';
 
 export type LinhaKit = {
   item: Livre;          // registro de cadastro_itens
@@ -109,12 +110,13 @@ export async function kitsQueUsam(produtoId: string) {
   return [...porId.values()];
 }
 
+export type FormacaoDoKit = Pick<FichaDaFormacao, 'id' | 'nome' | 'numero_cotacao' | 'status'>;
+
 /** Formações de preço feitas a partir deste kit (o vínculo fica na linha da formação) */
 export async function formacoesQueUsam(produtoId: string) {
-  const { data } = await supabase.from('cotacoes_precos')
-    .select('id, nome, numero_cotacao, status')
-    .contains('itens', JSON.stringify([{ kit_id: produtoId }]));
-  return data || [];
+  // onda 6e: pela função do banco, que conta TODAS as formações (cada um só vê as do seu setor, e um kit em uso não pode parecer livre)
+  const { data } = await supabase.rpc('formacao_que_usam_kit', { p_kit: produtoId });
+  return (data || []) as FormacaoDoKit[];
 }
 
 /** Igual a `usosDoKit`, mas diz quando a leitura falhou: sem saber se o produto está em uso ele não pode ser apagado (a ligação com a formação de preço fica dentro do texto da formação,
@@ -122,12 +124,12 @@ export async function formacoesQueUsam(produtoId: string) {
 export async function usosDoKitComErro(produtoId: string) {
   const [a, b] = await Promise.all([
     supabase.from('cadastro_produtos_itens').select('pai:cadastro_produtos!produto_id(id, codigo, nome)').eq('produto_filho_id', produtoId),
-    supabase.from('cotacoes_precos').select('id, nome, numero_cotacao, status').contains('itens', JSON.stringify([{ kit_id: produtoId }])),
+    supabase.rpc('formacao_que_usam_kit', { p_kit: produtoId }),
   ]);
   const porId = new Map<string, Livre>();
   (a.data || []).forEach((l) => { if (l.pai) porId.set(l.pai.id, l.pai); });
   const kits = [...porId.values()];
-  const formacoes = b.data || [];
+  const formacoes = (b.data || []) as FormacaoDoKit[];
   return { kits, formacoes, bloqueado: kits.length > 0 || formacoes.length > 0, erro: a.error?.message || b.error?.message || '' };
 }
 
