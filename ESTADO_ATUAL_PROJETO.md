@@ -5,6 +5,8 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Comercial, D7: trava depois da nota, feita em 26/12, ainda não publicada** (`PLANO_COMERCIAL.md`): com a nota emitida, o Comercial vê mas não muda o valor nem o número da nota; gerente e Admin mudam. Só tela, nada no banco. Achado junto e não corrigido: o campo NFS-e da janela do Comercial não grava.
+
 **Comercial, 8.1, terceira parte, publicada em 26/12 com o OK do Matheus** (`638eea32`) (`PLANO_COMERCIAL.md`; nada muda na tela nem no banco): o quadro saiu do `CrmTab` para `CrmQuadro.tsx`. A separação do `CrmTab` está completa; falta o 7.5.
 
 **Seis itens do financeiro e do fiscal, aplicados no banco e publicados em 25/12 com o OK do Matheus** (`2c520d54`, no ar pelo push `24d681af`): mês fechado trava também contas a pagar e a receber (a nota atrasada entra marcada); centro de custo por fornecedor (botão **Centros por fornecedor** nas Contas a pagar); conhecimento de frete ligado ao frete da Logística, só avisa a diferença; aviso na Formação quando o item está abaixo da última nota; Fiscal › **Estoque por empresa**; Financeiro › Custo por OP › **Custo e margem** (sem mão de obra, com as horas). Testes: 1.236 de regra, 15 de 15 no navegador com dado inventado, e no banco ao vivo (desfeito) 15, 10 e 8 conferências, sem falha e sem resíduo. **Ninguém usou com dado real.**

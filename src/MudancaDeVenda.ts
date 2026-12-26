@@ -3,6 +3,7 @@
 import { setorComAOp, type SetorComAOp } from './PausaDaOpRegras.ts';
 import { formatarCep } from './Cep.ts';
 import { enderecoEmLinha } from './EnderecoEntrega.ts';
+import { temNota } from './Retiradas.ts';
 
 /** Depois do kit fechado só mudam por pedido (D21): é o que refaz o que já foi separado. Chassi, placa, datas, cliente, endereço e observações seguem livres. */
 export const TRAVADOS_NO_KIT: readonly string[] = ['itens_vendidos', 'veiculo_id', 'modelo', 'veiculo', 'fluxo_entrega', 'quantidade', 'tipo_projeto', 'frete_responsavel'];
@@ -38,7 +39,7 @@ const ROTULOS: Record<string, string> = {
   tipo_projeto: 'Tipo de projeto', frete_responsavel: 'Frete (CIF/FOB)', destino_cep: 'CEP de entrega', destino_cidade: 'Cidade de entrega', destino_uf: 'UF de entrega',
   destino_logradouro: 'Rua de entrega', destino_numero: 'Número', destino_bairro: 'Bairro', destino_complemento: 'Complemento', destino_destinatario: 'Quem recebe',
   destino_telefone: 'Telefone de quem recebe', data_prevista_entrega: 'Previsão de entrega', prazo_entrega_comercial: 'Prazo comercial', prazo_entrega_producao: 'Prazo de produção',
-  prazo_dias_apos_chegada: 'Prazo após a chegada (dias)',
+  prazo_dias_apos_chegada: 'Prazo após a chegada (dias)', valor_total: 'Valor total', numero_nf: 'NF-e', numero_nf_servico: 'NFS-e',
 };
 export const rotuloDaMudanca = (campo: string): string => ROTULOS[campo] || campo;
 
@@ -52,6 +53,24 @@ export function motivoDaTrava(op: OpDaMudanca, mudados: object, ehGerente: boole
 /** Gerente e Admin mudam mesmo depois do kit, com um motivo escrito (D22). */
 export const pedeMotivo = (op: OpDaMudanca, mudados: object, ehGerente: boolean): boolean => ehGerente && camposTravados(mudados).length > 0 && kitFechado(op);
 export const erroDoMotivo = (motivo: unknown): string => (String(motivo ?? '').trim().length >= 5 ? '' : 'Escreva o motivo (pelo menos 5 letras).');
+
+// D7 do Comercial (decisão do Matheus em 26/12/2026): com a nota emitida, o Comercial vê mas não muda o valor nem o número da nota; quem tem a edição completa (gerentes e Admin) corrige.
+export const TRAVADOS_NA_NOTA: readonly string[] = ['valor_total', 'numero_nf', 'numero_nf_servico'];
+const ETAPAS_FATURADAS: readonly string[] = ['Faturado', 'Faturado e Disponivel para Entrega'];
+export type OpDaNota = { id?: unknown; numero_nf?: unknown; numero_nf_servico?: unknown; data_emissao_nf?: unknown; status_geral?: unknown };
+
+/** A nota já saiu: há número (zeros e traços não valem), dia de emissão (vale o faturamento antecipado) ou a OP já está faturada. */
+export const notaEmitida = (op: OpDaNota): boolean =>
+  temNota(op.numero_nf) || temNota(op.numero_nf_servico) || !!op.data_emissao_nf || ETAPAS_FATURADAS.includes(String(op.status_geral || ''));
+
+export const camposDaNotaMudados = (mudados: object): string[] => TRAVADOS_NA_NOTA.filter(k => k in mudados);
+
+/** Vazio = pode gravar. */
+export function motivoDaNota(op: OpDaNota, mudados: object, ehGerente: boolean): string {
+  const travados = camposDaNotaMudados(mudados);
+  if (ehGerente || !travados.length || !notaEmitida(op)) return '';
+  return `A nota desta OP já saiu: ${travados.map(rotuloDaMudanca).join(', ')} só muda com um gerente ou o Admin. Nada foi gravado.`;
+}
 
 /** Já saiu do Comercial e não terminou: a mudança de venda tem de chegar a quem está com ela. */
 export function saiuDoComercial(op: OpDaMudanca): boolean {
