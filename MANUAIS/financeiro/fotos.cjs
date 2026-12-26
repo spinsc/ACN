@@ -329,7 +329,7 @@ const fecharJanelas = async (page) => { for (let i = 0; i < 4; i++) { const f = 
 const abrirTitulo = async (page, nome) => { const ok = await page.evaluate((n) => { const tr = [...document.querySelectorAll('.acn-cap-tabela tbody tr[data-titulo]')].find(x => x.innerText.includes(n)); const b = tr && tr.querySelector('button'); if (b) b.click(); return !!b; }, nome); if (!ok) throw new Error('título não achado: ' + nome); await espera(900); };
 
 (async () => {
-  const ctx = await abrir({ largura: 1366, altura: 900, usuario: EU, simular: simularComContagem });
+  const ctx = await abrir({ largura: 1366, altura: 900, usuario: EU, simular: simularComContagem, visaoDosCadastros: 'lista' });
   const { page, gravacoes, falhasDePagina } = ctx;
   try {
     if (quer('contas')) {

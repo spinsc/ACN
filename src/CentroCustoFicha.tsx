@@ -26,7 +26,7 @@ import {
 import { ModalLancarDespesa } from './CentroCustoLancamento';
 import { ListaConfiguravelModal } from './ListaConfiguravel';
 import { lerCentroObrigatorio, gravarCentroObrigatorio, contarComprasSemCentro, ModalComprasSemCentro } from './CentroCustoUso';
-import { PainelCentroCusto, carregarMovimentosCentros, normalizarMovimentos, calcularCentro, somarPeriodo, faixaDoConsumo } from './CentroCustoPainel';
+import { PainelCentroCusto, type CentroDeCusto, carregarMovimentosCentros, normalizarMovimentos, calcularCentro, somarPeriodo, faixaDoConsumo } from './CentroCustoPainel';
 import { mdiTagOutline, mdiPlus, mdiPencilOutline, mdiCashPlus, mdiMagnify, mdiShapeOutline, mdiRefresh, mdiContentCopy, mdiChartBoxOutline } from '@mdi/js';
 import { CampoMoeda } from './CampoMoeda';
 import type { Livre } from './LivreTipos';
@@ -43,7 +43,7 @@ const vazio12 = () => Array(12).fill('');
 // `embutido` — sem o cartão de página inteira (uso dentro de um modal de Compras/Financeiro).
 export function CentrosCustoManager({ embutido = false, currentUser }: Livre = {}) {
   const anoAtual = new Date().getFullYear();
-  const [centros, setCentros] = useState<Livre[]>([]);
+  const [centros, setCentros] = useState<CentroDeCusto[]>([]);
   const [tipos, setTipos] = useState<Livre[]>([]);
   const [orc, setOrc] = useState<Livre[]>([]);            // linhas de orçamento do ano mostrado na lista
   const [ano, setAno] = useState(anoAtual);

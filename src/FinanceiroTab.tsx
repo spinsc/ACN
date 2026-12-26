@@ -12,7 +12,7 @@ import { labelHierarquico, ModalLancarMedicao,
   ModalEditarLancamento, ModalEditarPedidoCompra, podeEditarLancamento } from './CentroCustoShared';
 import { CentrosCustoManager } from './CentroCustoFicha';
 import { ModalComprasSemCentro, FAMILIA_COMPRA } from './CentroCustoUso';
-import { PainelCentroCusto, DetalheDoCentro, carregarMovimentosCentros, carregarOrcamentoDoAno, normalizarMovimentos, avaliarAlertasDeConsumo } from './CentroCustoPainel';
+import { PainelCentroCusto, DetalheDoCentro, type CentroDeCusto, carregarMovimentosCentros, carregarOrcamentoDoAno, normalizarMovimentos, avaliarAlertasDeConsumo } from './CentroCustoPainel';
 import { lerContasAPagarDosCentros } from './ContasAPagarAvulsoDados';
 import { useUnreadMap, useMarkAsRead } from './AuditSystem';
 import ConciliacaoBancaria from './ConciliacaoBancaria';
@@ -410,7 +410,7 @@ type LinhaDeCentro = { key: string; nome: string; total: number; count: number; 
 
 // ─── Componente principal ─────────────────────────────────────────────────────
 export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [centros,  setCentros]  = useState<Livre[]>([]);
+  const [centros,  setCentros]  = useState<CentroDeCusto[]>([]);
   const [compras,  setCompras]  = useState<Livre[]>([]);
   const [despesas, setDespesas] = useState<Livre[]>([]);
   const [faturamentos, setFaturamentos] = useState<Livre[]>([]);
@@ -501,7 +501,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
     // Só avisa. Falha aqui não pode atrapalhar a tela: o aviso tenta de novo na próxima vez que o Financeiro abrir.
     try {
       const hoje = new Date();
-      if ((cData || []).some((c: Livre) => c.ativo && c.responsavel_email)) {
+      if ((cData || []).some((c: CentroDeCusto) => c.ativo && c.responsavel_email)) {
         const orcLinhas = await carregarOrcamentoDoAno(hoje.getFullYear());
         // 26/11/2026: o aviso lia `pData`/`fData` (sem o dinheiro, que saiu das colunas antigas na V3d) e subestimava o consumo do orçamento; lê as listas com os valores recolocados
         const contas = await lerContasAPagarDosCentros();   // P3b: a conta a pagar em aberto é comprometido do centro
@@ -545,16 +545,16 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   // pedidos de compra quanto despesas avulsas, e propaga cada valor também
   // para todos os ANCESTRAIS do centro (um pedido/despesa de um centro
   // filho conta também no total do pai, do avô, etc — até a raiz).
-  const centrosPorId = Object.fromEntries(centros.map((c: Livre) => [c.id, c]));
+  const centrosPorId = Object.fromEntries(centros.map(c => [c.id, c]));
   const ancestraisEDe = (centroId: string) => {
-    const cadeia: Livre[] = [];
-    let atual = centrosPorId[centroId];
+    const cadeia: CentroDeCusto[] = [];
+    let atual: CentroDeCusto | null = centrosPorId[centroId];
     let guarda = 0;
     while (atual && guarda++ < 10) { cadeia.push(atual); atual = atual.parent_id ? centrosPorId[atual.parent_id] : null; }
     return cadeia;
   };
   const porCentro: Record<string, { nome: string; total: number; count: number; compras: Livre[]; centroId?: string }> = {};
-  const addAoCentro = (centro: Livre, valor: number, item: Livre) => {
+  const addAoCentro = (centro: CentroDeCusto, valor: number, item: Livre) => {
     const key = labelHierarquico(centro, centros) + ' — ' + centro.nome;
     if (!porCentro[key]) porCentro[key] = { nome: key, total: 0, count: 0, compras: [], centroId: centro.id };
     porCentro[key].total += valor;

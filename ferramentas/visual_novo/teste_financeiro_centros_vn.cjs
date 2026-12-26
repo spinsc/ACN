@@ -123,7 +123,7 @@ const gerenciar = () => cena('financeiro', {}, async (p, b) => {
   await clicarNaUltima(p, 'Abrir o painel do centro ADM-001', 1000); confere('gerenciar: o painel do centro', /Mês a mês/i.test(await texto(p, J))); await clicarNaUltima(p, 'Fechar'); await clicarNaUltima(p, 'Fechar', 900); confere('gerenciar: fechou', await janelas(p) === 0);
 });
 const fechamento = () => cena('financeiro', { dados: { fechado: true } }, async (p, b) => {
-  confere('mês fechado: a faixa diz quem fechou', /está fechado \(por Pessoa que Fechou/.test(await texto(p, '.acn-pcp-faixas')), await texto(p, '.acn-pcp-faixas'));
+  confere('mês fechado: a faixa diz quem fechou', await ate(async () => /está fechado \(por Pessoa que Fechou/.test(await texto(p, '.acn-pcp-faixas'))), await texto(p, '.acn-pcp-faixas'));
   await item(p, 'PRODUCAO'); await ate(async () => /Mês fechado/i.test(await texto(p, DET))); confere('mês fechado: o selo na ficha', /Mês fechado/i.test(await texto(p, DET)));
   await p.evaluate(() => [...document.querySelectorAll('.acn-vn-detalhe tr')].find(r => /Lona inventada/.test(r.innerText)).querySelector('button').click()); await espera(900); confere('mês fechado: Salvar e Excluir desligados', await p.$$eval(J + '.acn-modal-rodape button', l => l.filter(b => b.disabled).map(b => b.innerText.trim()).join('|')) === 'Salvar|Excluir'); await clicarNaUltima(p, 'Cancelar');
   await clicar(p, TOPO + 'button', 'Fechamento do mês', 800); let t = await texto(p, J); await foto(p, 'fechamento'); confere('fechamento: os doze meses e a reabertura', (await p.$$(J + 'tbody tr')).length === 13 && /faltou uma despesa inventada/.test(t) && /reaberto 1 vez/.test(t), t.slice(0, 500));

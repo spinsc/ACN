@@ -30,6 +30,7 @@ import Icone from './Icone';
 import { Botao, Selo, Faixa, diaBR, diaISO, type Familia } from './Interface';
 import type { Livre } from './LivreTipos';
 import type { UsuarioLogado } from './UsuarioLogado';
+import type { Database as BancoFin } from './banco/tipos.financeiro';
 import { idsComDescendentes, orcamentoDoCentro, foraDaVigencia, ordenarArvore } from './CentroCustoShared';
 import { abrirVinculo } from './VinculoPicker';
 import { baixarPlanilha, type FolhaPlanilha } from './ExportarPlanilha';
@@ -408,7 +409,8 @@ export async function avaliarAlertasDeConsumo({ centros, itens, orcLinhas, ano, 
 }
 
 // ─── PEÇAS ────────────────────────────────────────────────────────────────────
-function Barra({ s, rotulo }: Livre) {
+type Periodo = ReturnType<typeof somarPeriodo>;
+function Barra({ s, rotulo }: { s: Periodo; rotulo: string }) {
   const faixa = faixaDoConsumo(s.usado, s.orcado);
   const pct = s.pct == null ? 0 : s.pct;
   return (
@@ -426,7 +428,7 @@ function Barra({ s, rotulo }: Livre) {
   );
 }
 
-function Quatro({ titulo, s }: Livre) {
+function Quatro({ titulo, s }: { titulo: string; s: Periodo }) {
   return (
     <div className="acn-quadro acn-cc-periodo">
       <div className="acn-quadro-titulo">{titulo}</div>
@@ -443,10 +445,11 @@ function Quatro({ titulo, s }: Livre) {
 }
 
 // ─── O PAINEL ─────────────────────────────────────────────────────────────────
+export type CentroDeCusto = BancoFin['public']['Tables']['centros_custo']['Row'];
 type PropsDoPainel = {
   centroId: string;
   /** todos os centros (com os campos da ficha) */
-  centros: Livre[];
+  centros: CentroDeCusto[];
   anoInicial?: number; mesInicial?: number;
   currentUser?: UsuarioLogado;
   /** a lista de centros do Financeiro lê os lançamentos uma vez e os empresta às fichas; sem ela, o painel lê os seus */
@@ -484,15 +487,15 @@ function usePainelDoCentro({ centroId, centros, anoInicial, mesInicial, currentU
     return () => { vivo = false; };
   }, [ano, tentativa, versao]);
 
-  const centro = centros.find((c: Livre) => c.id === atualId);
+  const centro = centros.find(c => c.id === atualId);
   const itens = useMemo(() => (mov ? normalizarMovimentos(mov) : []), [mov]);
   const calc = useMemo(() => (centro && mov ? calcularCentro({ centro, centros, itens, orcLinhas: orc, ano }) : null), [centro, centros, itens, orc, ano, mov]);
-  const filhos = useMemo(() => ordenarArvore(centros.filter((c: Livre) => c.parent_id === atualId)), [centros, atualId]);
+  const filhos = useMemo(() => ordenarArvore(centros.filter(c => c.parent_id === atualId)), [centros, atualId]);
   const doFilho = (f: Livre) => somarPeriodo(calcularCentro({ centro: f, centros, itens, orcLinhas: orc, ano }).meses, 0);
 
   const sMes = calc ? somarPeriodo(calc.meses, mes) : null;
   const sAno = calc ? somarPeriodo(calc.meses, 0) : null;
-  const pai = centro?.parent_id ? centros.find((c: Livre) => c.id === centro.parent_id) : null;
+  const pai = centro?.parent_id ? centros.find(c => c.id === centro.parent_id) : null;
   const faixaMes = sMes ? faixaDoConsumo(sMes.usado, sMes.orcado) : 'sem';
   const faixaAno = sAno ? faixaDoConsumo(sAno.usado, sAno.orcado) : 'sem';
 
@@ -531,7 +534,7 @@ function usePainelDoCentro({ centroId, centros, anoInicial, mesInicial, currentU
   const porOp = useMemo(() => opsTodas.slice(0, 10), [opsTodas]);
   const nenhumPagamento = !!calc && calc.itens.some((i: Livre) => i.tipo === 'compra' && i.comprometido > 0) && !calc.itens.some((i: Livre) => i.tipo === 'compra' && i.realizado > 0);
   const anos = Array.from(new Set([agora.getFullYear() - 1, agora.getFullYear(), agora.getFullYear() + 1, ano])).sort();
-  const codigoDe = (id: string) => centros.find((c: Livre) => c.id === id)?.codigo || '';
+  const codigoDe = (id: string) => centros.find(c => c.id === id)?.codigo || '';
   const maxFornecedor = Math.max(1, ...porFornecedor.map(f => f.total));
   const maxCategoria = Math.max(1, ...porCategoria.map(f => f.total));
 
@@ -794,7 +797,7 @@ function usePainelDoCentro({ centroId, centros, anoInicial, mesInicial, currentU
 }
 
 /** O painel numa janela. `onVerLancamentos(centro)` é opcional: quando vem, aparece o botão que abre as compras e despesas dele. */
-export function PainelCentroCusto({ onClose, onVerLancamentos, ...resto }: PropsDoPainel & { onClose: () => void; onVerLancamentos?: (centro: Livre) => void }) {
+export function PainelCentroCusto({ onClose, onVerLancamentos, ...resto }: PropsDoPainel & { onClose: () => void; onVerLancamentos?: (centro: CentroDeCusto) => void }) {
   const p = usePainelDoCentro(resto);
   if (!p) return null;
   return (

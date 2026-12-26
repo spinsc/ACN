@@ -45,3 +45,25 @@ html body .acn-vn .acn-fin-corpo .acn-rolagem table:not(.acn-tab-cartoes):not(#a
   .acn-fin-fim { margin-left: 0; }
 }
 .acn-vn.acn-finv .acn-pcp-topo { margin: 0; }
+/* a folga antiga em volta da tela saiu: a moldura vai de ponta a ponta */
+.acn-vn.acn-fin { padding: 0; }
+html body .acn-finv .acn-pcp-topo select[aria-label="Mês"]:not(#acn) { max-width: 125px; }
+html body .acn-finv .acn-pcp-topo select[aria-label="Ano"]:not(#acn) { max-width: 100px; }
+html body .acn-finv .acn-pcp-topo select[aria-label="Etapa da compra"]:not(#acn) { max-width: 160px; }
+/* o nome inteiro, sem quebrar no meio da palavra */
+.acn-vn .acn-fin-corpo table:not(.acn-tab-cartoes) td.acn-texto-longo { min-width: 170px; overflow-wrap: break-word; }
+/* com um centro aberto em tela estreita, a faixa das compras sem centro também sai do caminho */
+@media (max-width: 951.98px) { .acn-finv .acn-pcp-topo[data-aberta] + .acn-pcp-faixas > .acn-vn-faixa { display: none; } }
+@media (max-width: 639.98px) { html body .acn-finv .acn-pcp-topo select.acn-input:not(#acn) { max-width: none !important; } }
+@media (max-width: 639.98px) {
+  /* celular: os botões correm de lado numa linha, com Lista e Tabela primeiro, para a lista não sumir embaixo da barra */
+  .acn-finv .acn-pcp-topo .acn-vn-barra { gap: 6px; padding-block: 6px; }
+  .acn-finv .acn-pcp-topo .acn-vn-barra > .acn-ajuda { display: none; }
+  .acn-finv .acn-vn-barra > .acn-vn-barra-dir { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; min-width: 0; margin: 0; padding-bottom: 4px; }
+  .acn-finv .acn-vn-barra-dir > * { flex: 0 0 auto; }
+  .acn-finv .acn-vn-barra-dir .acn-vn-visao { order: -1; flex: 0 0 auto; }
+  .acn-finv .acn-pcp-topo .acn-chips:not(.acn-vn-visao) { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; }
+  .acn-finv .acn-pcp-topo .acn-chips:not(.acn-vn-visao) > button { flex: 0 0 auto; white-space: nowrap; }
+  .acn-finv .acn-pcp-faixas > .acn-vn-faixa { gap: 8px; padding: 6px 10px; }
+  .acn-finv:not(.acn-vn-rola) .acn-pcp-faixas > .acn-vn-faixa .acn-vn-faixa-texto > div { display: none; }
+}

@@ -135,7 +135,7 @@ export default function ModalFechamentoMes({ currentUser, onClose, onMudou }: Li
                           <div className="acn-acoes-linha">
                             {f
                               ? <Botao pequeno icone={mdiLockOpenVariantOutline} onClick={() => reabrir(f)} disabled={!pReabre || ocupado != null} title={pReabre ? 'Reabrir este mês (pede o motivo)' : 'Só o Admin reabre'} aria-label={`Reabrir ${nomeDoMes(ref)}`}>Reabrir o mês</Botao>
-                              : <Botao pequeno variante="primario" icone={mdiLockOutline} onClick={() => fechar(m)} disabled={!pFecha || aindaNaoComecou(m) || ocupado != null} title={aindaNaoComecou(m) ? 'Este mês ainda não começou' : pFecha ? 'Conferir e fechar este mês' : 'Só Admin e gerentes fecham'} aria-label={`Fechar ${nomeDoMes(ref)}`}>{ocupado === m ? 'Conferindo…' : 'Fechar o mês'}</Botao>}
+                              : <Botao pequeno icone={mdiLockOutline} onClick={() => fechar(m)} disabled={!pFecha || aindaNaoComecou(m) || ocupado != null} title={aindaNaoComecou(m) ? 'Este mês ainda não começou' : pFecha ? 'Conferir e fechar este mês' : 'Só Admin e gerentes fecham'} aria-label={`Fechar ${nomeDoMes(ref)}`}>{ocupado === m ? 'Conferindo…' : 'Fechar o mês'}</Botao>}
                           </div>
                         </td>
                       </tr>
