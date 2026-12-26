@@ -288,7 +288,7 @@ async function abrirPelaLista(page, F) {
     await page.evaluate((re) => [...document.querySelectorAll('.acn-main button')].find(x => new RegExp(re).test(x.innerText.trim())).click(), BOTAO);
     return;
   }
-  const CARTAO = { licitacao: '.acn-licit .acn-licit-titulo', card: '.acn-crm-card .acn-vn-kc-codigo', os: '.acn-kb-card.abrivel' }[F.tipo];
+  const CARTAO = { licitacao: '.acn-licv-linha .acn-licv-titulo', card: '.acn-crm-card .acn-vn-kc-codigo', os: '.acn-kb-card.abrivel' }[F.tipo];
   await page.waitForSelector(CARTAO, { timeout: 30000 });
   await page.evaluate((s) => document.querySelector(s).click(), CARTAO);
 }
@@ -2960,7 +2960,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
   const SETOR_CAL = { tipo: 'chips', grupo: 'Setor' };
   const STATUS_LIC = { tipo: 'chips', grupo: 'Status' };
   const lerLic = (page) => page.evaluate(() => { const sels = [...document.querySelectorAll('.acn-main select')]; const tipo = sels.find(s => [...s.options].some(o => o.text === 'Adesão a ATA'));
-    const dts = [...document.querySelectorAll('.acn-main input[type="date"].acn-lic-auto')];
+    const dts = [...document.querySelectorAll('.acn-licv-filtros input[type="date"]')];
     return { tipo: tipo && tipo.value, de: dts[0] && dts[0].value, ate: dts[1] && dts[1].value, hash: location.hash, historico: history.length, h0: window.__h0 }; });
   await cenario('C73 Calendário e Licitações: o setor, o status, o tipo e o período vão ao endereço, sem passo, e valem no F5 e no link colado', {}, async ({ page }) => {
     await marcarHistoricoInicial(page);
@@ -3058,7 +3058,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     await clicarNaAba(page, 'Relatório', 0); await espera(1200);
     let e = await estadoAbas(page, 0);
     confere('Relatório: a barra diz #/licitacoes/relatorio e leva o filtro, sem esconder a aba', e.ativas[0] === 'Relatório' && e.hash === '#/licitacoes/relatorio?tipo=todos', JSON.stringify({ a: e.ativas, h: e.hash }));
-    const noRel = await page.evaluate(() => ({ filtros: !!document.querySelector('.acn-lic-filtros-card'), pipeline: !!document.querySelector('.acn-lic-pipe3'), agenda: !!document.querySelector('.acn-lic-agenda'), relatorio: !!document.querySelector('.acn-lic-rel') }));
+    const noRel = await page.evaluate(() => ({ filtros: !!document.querySelector('.acn-licv-status'), pipeline: !!document.querySelector('.acn-lic-pipe3'), agenda: !!document.querySelector('.acn-licv-numeros'), relatorio: !!document.querySelector('.acn-lic-rel') }));
     confere('Relatório: mostra o relatório e esconde filtros, pipeline e agenda da lista', noRel.relatorio && !noRel.filtros && !noRel.pipeline && !noRel.agenda, JSON.stringify(noRel));
     await clicarNaAba(page, 'Últimas visualizadas', 0); await espera(1500);
     e = await estadoAbas(page, 0);
@@ -3067,10 +3067,10 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     e = await estadoAbas(page, 0); let l = await lerLic(page);
     confere('Processos: volta ao endereço curto com o filtro e a lista segue filtrada', e.ativas[0] === 'Processos' && e.hash === '#/licitacoes?tipo=todos' && l.tipo === 'todos', JSON.stringify({ a: e.ativas, h: e.hash, tipo: l.tipo }));
     // o cartão: um botão de verdade no título, nenhum botão dentro de botão
-    const cartao = await page.evaluate(() => ({ itens: document.querySelectorAll('.acn-licit[role=listitem]').length, titulos: document.querySelectorAll('.acn-licit button.acn-licit-titulo').length, botaoDentro: document.querySelectorAll('.acn-licit [role=button]').length }));
+    const cartao = await page.evaluate(() => ({ itens: document.querySelectorAll('.acn-licv-linha').length, titulos: document.querySelectorAll('.acn-licv-linha button.acn-licv-titulo').length, botaoDentro: document.querySelectorAll('.acn-licv-linha [role=button]').length }));
     confere('cartão: um botão por título e nenhum "role=button" envolvendo controles', cartao.itens > 0 && cartao.titulos === cartao.itens && cartao.botaoDentro === 0, JSON.stringify(cartao));
     // abrir com o teclado (foco no título + Enter): a janela é um diálogo e o foco entra nela
-    await page.evaluate(() => document.querySelector('.acn-licit button.acn-licit-titulo').focus());
+    await page.evaluate(() => document.querySelector('.acn-licv-linha button.acn-licv-titulo').focus());
     await page.keyboard.press('Enter'); await page.waitForSelector(F.janela, { timeout: 30000 }); await espera(1200);
     let j = await lerJanela();
     confere('janela: role=dialog, aria-modal, nome com "Licitação" e o foco dentro dela', j.aberta && j.role === 'dialog' && j.modal === 'true' && /^Licitação /.test(j.nome || '') && j.foco, JSON.stringify(j));
@@ -3091,9 +3091,9 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     // Esc sem alteração fecha; o foco volta ao título que abriu; o endereço volta ao da lista
     await page.keyboard.press('Escape'); await esperarSemJanela3(page, F); await espera(900);
     j = await lerJanela();
-    confere('Esc sem alteração: fecha, o endereço volta ao da lista e o foco volta ao título do cartão', !j.aberta && j.hash === '#/licitacoes?tipo=todos' && /acn-licit-titulo/.test(j.focoClasse), JSON.stringify(j));
+    confere('Esc sem alteração: fecha, o endereço volta ao da lista e o foco volta ao título do cartão', !j.aberta && j.hash === '#/licitacoes?tipo=todos' && /acn-licv-titulo/.test(j.focoClasse), JSON.stringify(j));
     // com alteração por salvar o Esc pergunta; Esc na pergunta mantém a janela; "Fechar mesmo assim" fecha
-    await page.evaluate(() => document.querySelector('.acn-licit button.acn-licit-titulo').click()); await page.waitForSelector(F.janela, { timeout: 30000 }); await espera(1500);
+    await page.evaluate(() => document.querySelector('.acn-licv-linha button.acn-licv-titulo').click()); await page.waitForSelector(F.janela, { timeout: 30000 }); await espera(1500);
     await page.evaluate(() => { const i = document.querySelector('.acn-lic-form input[type=text], .acn-lic-form input:not([type])'); i.focus(); const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; set.call(i, (i.value || '') + ' X'); i.dispatchEvent(new Event('input', { bubbles: true })); });
     await espera(300);
     await page.keyboard.press('Escape'); await espera(800);

@@ -1,0 +1,82 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   VISUAL NOVO — LICITAÇÕES (etapa 16, 26/12/2026): LicitacoesTab.tsx e LicitacoesVn.tsx. A barra, as faixas e o detalhe usam `acn-pcp-*` (visual-novo-pcp.css).
+   As classes `acn-lic-*` antigas (design.css, licitacoes.css) continuam só como disposição.
+   ══════════════════════════════════════════════════════════════════════════ */
+.acn-vn-tela.acn-licv > .acn-pcp-topo { margin: 0; }   /* a barra fica fora da área que rola */
+.acn-licv > .acn-licv-faixas { padding-bottom: 0; }
+.acn-licv > .acn-licv-faixas:empty { display: none; }
+.acn-pcp-topo.acn-licv-topo .acn-vn-busca { flex: 1 1 200px; max-width: 280px; }
+html body .acn-licv-topo .acn-vn-barra > select.acn-input:not(#acn) { flex: 0 1 auto; width: auto; min-width: 0; max-width: 210px; }
+.acn-licv-topo .acn-licv-status { order: 3; flex: 1 1 100%; min-width: 0; }
+.acn-licv-conta { align-self: center; }
+.acn-licv-filtros { order: 4; flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: flex-end; gap: 8px 12px; padding-top: 8px; border-top: 1px solid var(--acn-vn-linha-2); }
+.acn-licv-filtros[hidden] { display: none; }
+.acn-licv-filtros .acn-label { display: block; margin: 0 0 3px; }
+html body .acn-licv-filtros .acn-input:not(#acn) { width: auto; max-width: 220px; }
+.acn-licv-filtros .acn-chips { align-self: flex-end; padding-bottom: 3px; }
+
+/* os números do pipeline e a agenda */
+.acn-vn .acn-licv-numeros.acn-vn-detalhe { display: grid; gap: 16px; margin-bottom: 16px; padding: 0; text-align: left; }
+.acn-licv-numeros > * { min-width: 0; }
+.acn-licv .acn-lic-pipe-bloco { margin: 0; }
+html body .acn-licv .sec-card.acn-pipe:not(#acn) { margin: 0 !important; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); box-shadow: none; }
+.acn-licv .acn-pipe > div { border-right-color: var(--acn-vn-linha-2); }
+.acn-licv .acn-pipe :is(.rot, .sub) { color: var(--acn-vn-apagado); }
+.acn-licv .acn-pipe .val { color: var(--acn-vn-tinta); overflow-wrap: anywhere; }
+.acn-licv .acn-pipe .val.acn-txt-ok { color: var(--acn-vn-bom); }
+.acn-licv .acn-lic-pipe-mes { margin: 8px 2px 0; font-size: 13px; color: var(--acn-vn-apagado); }
+html body .acn-licv .acn-input.acn-lic-mes:not(#acn) { width: auto; height: 38px; }
+.acn-licv-inicio { max-width: 860px; margin: 0 auto; }
+.acn-licv .acn-vn-painel > .acn-vn-vazio:has(.acn-licv-inicio) { padding-top: 20px; }
+
+/* o detalhe */
+.acn-licv-detalhe .acn-vn-titulo h1 { font-size: 24px !important; }
+.acn-licv-detalhe .acn-selos { margin-top: 8px; }
+.acn-licv-detalhe .acn-vn-linha > :first-child { flex: 0 1 auto; max-width: 60%; color: var(--acn-vn-apagado); }
+.acn-licv-detalhe .acn-vn-linha > :first-child b { color: var(--acn-vn-tinta); }
+.acn-licv-detalhe .acn-vn-linha > :last-child { font-weight: 600; }
+.acn-licv-obs { display: block; font-size: 12px; white-space: pre-wrap; }
+.acn-licv-portal { color: var(--acn-vn-link); overflow-wrap: anywhere; }
+
+/* a Tabela */
+html body .acn-vn.acn-licv table.acn-licv-tabela:not(.acn-tab-cartoes):not(#acn) { overflow: visible; }   /* a coluna Ações fica presa à direita */
+.acn-licv-linha { cursor: pointer; }
+html body .acn-licv table.acn-tabela tr.acn-licv-linha:hover > td:not(#acn) { background: var(--acn-vn-folha-2) !important; }
+html body .acn-licv table.acn-tabela tr.acn-licv-linha[data-nova] > td:first-child:not(#acn) { box-shadow: inset 4px 0 0 var(--acn-vn-atencao-borda); }
+html body .acn-licv button.acn-licv-titulo:not(#acn) { min-height: 32px; padding: 0; border: 0; background: none; color: var(--acn-vn-link); font-size: 14px; font-weight: 700; line-height: 1.35; text-align: left; white-space: normal; overflow-wrap: anywhere; cursor: pointer; }
+html body .acn-licv button.acn-licv-titulo:hover:not(#acn) { text-decoration: underline; }
+@media (pointer: coarse) { html body .acn-licv button.acn-licv-titulo:not(#acn) { min-height: 40px; } }
+.acn-licv-projeto { min-width: 220px; }
+.acn-licv-orgao { min-width: 200px; max-width: 360px; overflow-wrap: anywhere; }
+.acn-licv table .acn-num .acn-vn-selo { margin-top: 2px; }
+.acn-licv .acn-licv-nova { color: var(--acn-vn-atencao); font-weight: 600; }
+.acn-licv-grupo { margin-bottom: 18px; }
+html body .acn-licv .acn-licv-grupo > h3:not(#acn) { display: flex; align-items: center; gap: 8px; margin: 0 0 8px !important; font-size: 15px !important; font-weight: 700; color: var(--acn-vn-tinta) !important; }
+.acn-licv-grupo > h3 > em { padding: 0 8px; border-radius: 9px; background: var(--acn-vn-conta); font-style: normal; font-size: 13px; }
+
+/* o Relatório */
+.acn-licv .acn-lic-rel { overflow: visible; padding: 0; }
+.acn-licv .acn-kpi { border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); box-shadow: none; }
+.acn-licv .acn-kpi .val { overflow-wrap: anywhere; }
+.acn-licv .acn-lic-rel-grupo-tit { font-size: 15px; font-weight: 700; color: var(--acn-vn-tinta); }
+html body .acn-licv .sec-card.acn-lic-rel-tabela:not(#acn) { border: 0; border-radius: 10px; background: transparent; box-shadow: none; }
+html body .acn-licv table.acn-tabela tr.acn-lic-linha:hover > td:not(#acn) { background: var(--acn-vn-folha-2) !important; }
+.acn-licv .acn-txt-ok { color: var(--acn-vn-bom); }
+
+/* Nova licitação */
+html body .modal-box.acn-vn-janela.acn-lic-nova[data-tamanho=media]:not(#acn) { width: min(720px, calc(100vw - 40px)); }
+.acn-licv-form { display: grid; gap: 14px; }
+.acn-licv-form .acn-label { display: block; margin: 0 0 4px; font-size: 13px; font-weight: 700; }
+.acn-vn .acn-licv-form .acn-quadro { margin: 0; padding: 12px 14px; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
+
+@media (max-width: 639.98px) {
+  html body .modal-box.acn-vn-janela.acn-lic-nova[data-tamanho=media]:not(#acn) { width: 100%; }
+  html body .acn-licv-topo .acn-vn-barra > select.acn-input:not(#acn) { flex: 1 1 40%; max-width: none; }
+  .acn-pcp-topo.acn-licv-topo .acn-vn-busca { max-width: none; }
+  .acn-licv-topo .acn-licv-status { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  html body .acn-licv-topo .acn-licv-status > button:not(#acn) { flex: 0 0 auto; white-space: nowrap; }
+  .acn-licv-filtros > div:not(.acn-chips) { flex: 1 1 45%; }
+  html body .acn-licv-filtros .acn-input:not(#acn) { width: 100%; max-width: none; box-sizing: border-box; }
+}
+.acn-licv .acn-pipe .acn-b { justify-self: start; margin-left: -11px; }
+.acn-licv-inicio > p { margin: 0 0 14px; }
