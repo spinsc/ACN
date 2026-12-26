@@ -21,6 +21,8 @@ Feito sobre `origin/main` f3306a9b, em 25/12/2026. Testes de antes: endereços 5
 | leitura das reservas recusada, no quadro | não dizia nada; agora avisa que "Falta para sair" não as conta |
 | nenhuma viagem lida, em Custos | dizia que não havia custo lançado; agora diz que não leu |
 
+**Travas (contagem que mudou, sem mudar regra):** `temProvisionamento` 4 → 5, porque o detalhe da Lista mostra a linha Verba só a partir de Provisionamento, como a janela; `temValor` 20 → 23, uma função local que só decide se há orçamento para mostrar (não é permissão).
+
 **O que o rascunho não pega:** arrastar para uma coluna sem passo explica por quê e não grava; passar de coluna só grava se a viagem ainda está na coluna vista; a saída confere as reservas do carro na hora; corrigir a verba, o pedágio, o hotel ou o custo real já preenchido pede motivo; clicar fora fecha as janelas e pergunta se algo mudou; a busca olha título, vínculo, quem criou e cidades, e refaz a contagem dos filtros; com o filtro no endereço, trocar de visão o mantém; aberta pelas Pendências do Financeiro, só a parte dele edita; a tela não relê sozinha; no celular, uma etapa por vez, com a contagem de cada uma; imprime orçamento, ficha da equipe e OS em folha própria, não a página.
 
 # Inventário

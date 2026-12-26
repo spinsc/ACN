@@ -90,4 +90,5 @@ const semValores = { nome: 'Pessoa da Adaptação Inventada', perfil: 'Produçã
 const OPERADOR = { ...semValores, abas_permitidas: ['viagens', 'producao'] };   // tem a aba Viagens e a Adaptação; não aprova
 const SO_ADAPTACAO = { ...semValores, abas_permitidas: ['inicio', 'producao'] };   // sem a aba Viagens: a janela abre pelo endereço
 const COMERCIAL = { nome: 'Pessoa do Comercial Inventada', perfil: 'Comercial', abas_permitidas: ['inicio', 'crm'], ver_valores: false };   // só o Simulador
-module.exports = { criar, OPERADOR, SO_ADAPTACAO, COMERCIAL, emDias, ID };
+const simular = criar().ler;   // para a auditoria de layout (DADOS=…)
+module.exports = { criar, simular, OPERADOR, SO_ADAPTACAO, COMERCIAL, emDias, ID };
