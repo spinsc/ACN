@@ -11,7 +11,8 @@ import { ORIGENS_DE_NOTA } from './FiscalTiposDeNota';
 import { levantar, propostasDoHistorico, coberturaDosMaiores, ROTULO_DO_DESTINO, ROTULO_DA_IE } from './FiscalLevantamento';
 import { gravarPropostasNoRascunho } from './FiscalRegrasDados';
 import type { UsuarioLogado } from './UsuarioLogado';
-import './fiscal.css';
+import { DadosVn } from './VisualNovo';
+import { BlocoVn } from './VisualNovoBloco';
 import type { FiscalEmitente } from './FiscalRegras';
 import type { Livre } from './LivreTipos';
 
@@ -61,18 +62,18 @@ export default function FiscalLevantamentoTela({ notas, emitentes, canceladas, c
 
   return (
     <div>
-      <div className="acn-ajuda">O que as notas já emitidas <strong>mostram</strong> que foi feito, agrupado por empresa, destino, inscrição do cliente e natureza da operação. Serve para levar à contabilidade uma lista concreta (&ldquo;estas situações existem; qual o tratamento certo de cada?&rdquo;). <strong>É o histórico, não a regra:</strong> nota antiga pode ter erro, e nada daqui vale para emitir. Nada é gravado enquanto você não pedir o rascunho.</div>
+      <p className="acn-ajuda">O que as notas já emitidas <strong>mostram</strong> que foi feito, agrupado por empresa, destino, inscrição do cliente e natureza da operação. Serve para levar à contabilidade uma lista concreta (&ldquo;estas situações existem; qual o tratamento certo de cada?&rdquo;). <strong>É o histórico, não a regra:</strong> nota antiga pode ter erro, e nada daqui vale para emitir. Nada é gravado enquanto você não pedir o rascunho.</p>
 
-      <div className="acn-kpis">
-        <div className="acn-kpi"><span className="rot">Notas levantadas</span><span className="val acn-num">{lev.consideradas}</span><span className="sub">{lev.canceladas} cancelada(s) e {lev.naoAutorizadas} não autorizada(s) ficaram de fora</span></div>
-        <div className="acn-kpi"><span className="rot">Itens</span><span className="val acn-num">{lev.itens}</span><span className="sub">cada item pesa uma vez</span></div>
-        <div className="acn-kpi"><span className="rot">Operações distintas</span><span className="val acn-num">{lev.grupos.length}</span><span className="sub">as 5 maiores cobrem {pct(coberturaDosMaiores(lev, 5))} dos itens</span></div>
-        <div className="acn-kpi"><span className="rot"><i data-acn-familia="atencao" />Casos que variaram</span><span className="val acn-num">{lev.variacoes.length}</span><span className="sub">o mesmo caso saiu de jeitos diferentes</span></div>
-      </div>
+      <DadosVn dados={[
+        { rotulo: 'Notas levantadas', valor: <>{lev.consideradas}<small>{lev.canceladas} cancelada(s) e {lev.naoAutorizadas} não autorizada(s) ficaram de fora</small></> },
+        { rotulo: 'Itens', valor: <>{lev.itens}<small>cada item pesa uma vez</small></> },
+        { rotulo: 'Operações distintas', valor: <>{lev.grupos.length}<small>as 5 maiores cobrem {pct(coberturaDosMaiores(lev, 5))} dos itens</small></> },
+        { rotulo: 'Casos que variaram', tom: lev.variacoes.length ? 'atencao' : undefined, valor: <>{lev.variacoes.length}<small>o mesmo caso saiu de jeitos diferentes</small></> },
+      ]} />
 
       {lev.semEmitenteCadastrado > 0 && <Faixa tom="atencao">{lev.semEmitenteCadastrado} nota(s) são de empresa que não está no cadastro de emitentes: entram no levantamento, mas não viram proposta de regra.</Faixa>}
 
-      <h3 className="acn-fcad-secao-tit">1. Naturezas de operação encontradas</h3>
+      <BlocoVn titulo="1. Naturezas de operação encontradas">
       <p className="acn-fcad-dica">A natureza vem escrita à mão pelo Fiscal, então a mesma coisa aparece de várias formas (as grafias foram juntadas sem acento nem pontuação). Para cada uma, diga <strong>qual operação do sistema ela é</strong>: sem isso o sistema não propõe regra, porque a regra se liga à operação, não ao texto.</p>
       <div className="acn-rolagem">
         <table className="acn-tabela acn-densa">
@@ -97,7 +98,9 @@ export default function FiscalLevantamentoTela({ notas, emitentes, canceladas, c
         </table>
       </div>
 
-      <h3 className="acn-fcad-secao-tit">2. Operações que existem de fato</h3>
+      </BlocoVn>
+
+      <BlocoVn titulo="2. Operações que existem de fato">
       <div className="acn-fcad-barra">
         <Chips rotulo="Mostrar" ativo={mostrar} onChange={setMostrar} itens={[
           { id: 'todos', rotulo: 'Todas', contagem: lev.grupos.length },
@@ -127,7 +130,9 @@ export default function FiscalLevantamentoTela({ notas, emitentes, canceladas, c
         </table>
       </div>
 
-      <h3 className="acn-fcad-secao-tit">3. Mesmo caso, tratamentos diferentes</h3>
+      </BlocoVn>
+
+      <BlocoVn titulo="3. Mesmo caso, tratamentos diferentes">
       {!lev.variacoes.length ? <Faixa tom="ok">Nenhum caso saiu de jeitos diferentes: cada situação teve sempre o mesmo tratamento.</Faixa> : (
         <>
           <p className="acn-fcad-dica">Aqui está a pergunta mais valiosa para a contabilidade: em cada caso abaixo houve mais de um tratamento. Pode ser erro de nota, mudança de regra ao longo do tempo ou uma condição que o sistema ainda não conhece (o NCM, o tipo de órgão…).</p>
@@ -144,13 +149,15 @@ export default function FiscalLevantamentoTela({ notas, emitentes, canceladas, c
         </>
       )}
 
-      <h3 className="acn-fcad-secao-tit">4. Propostas de regra a partir do histórico</h3>
+      </BlocoVn>
+
+      <BlocoVn titulo="4. Propostas de regra a partir do histórico">
       {!escolhidas ? <Faixa tom="info">Escolha, na tabela 1, a operação do sistema de cada natureza para o sistema propor regras. Só propõe onde todas as notas do caso tiveram o mesmo tratamento.</Faixa> : (
         <>
-          <div className="acn-kpis">
-            <div className="acn-kpi"><span className="rot">Propostas</span><span className="val acn-num">{prop.propostas.length}</span><span className="sub">o histórico foi sempre igual nestes casos</span></div>
-            <div className="acn-kpi"><span className="rot"><i data-acn-familia="atencao" />Casos ambíguos</span><span className="val acn-num">{prop.ambiguas.length}</span><span className="sub">não viram proposta: falta uma condição</span></div>
-          </div>
+          <DadosVn dados={[
+            { rotulo: 'Propostas', valor: <>{prop.propostas.length}<small>o histórico foi sempre igual nestes casos</small></> },
+            { rotulo: 'Casos ambíguos', tom: prop.ambiguas.length ? 'atencao' : undefined, valor: <>{prop.ambiguas.length}<small>não viram proposta: falta uma condição</small></> },
+          ]} />
           {prop.propostas.length > 0 && (
             <div className="acn-rolagem">
               <table className="acn-tabela acn-densa">
@@ -182,6 +189,7 @@ export default function FiscalLevantamentoTela({ notas, emitentes, canceladas, c
           {!podeCriar && <Faixa tom="info">Só quem tem a aba Fiscal monta o rascunho. Você pode ver o levantamento e baixar a planilha.</Faixa>}
         </>
       )}
+      </BlocoVn>
     </div>
   );
 }

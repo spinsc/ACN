@@ -4,6 +4,7 @@ import { bancoFiscal as supabase } from './banco';
 import { confirmar } from './Feedback';
 import { logChange } from './AuditSystem';
 import { Botao, Selo, Faixa } from './Interface';
+import { BlocoVn } from './VisualNovoBloco';
 import { LinkOpl } from './AcnTabShared';
 import { STATUS_AGUARDANDO_LIBERACAO_COMERCIAL } from './FluxoEntrega';
 import CampoDataDaNota from './CampoDataDaNota';
@@ -12,6 +13,7 @@ import { anexarPdfsDasNotas } from './FiscalNotaPdfDados';
 import { faltaDePdf, notasDaOpComPdf, notasInformadas, nomeDaNotaComNumero, chaveDoPdf } from './FiscalNotaPdf';
 import { podeVerValores } from './utils/permissoes';
 import { resolverDataDaNota, avisoDaDataRetroativa, textoDaDataNoHistorico, instanteDaNota, lerFechamentosAprovadosDoMes } from './DataDaNota';
+import { explicarErroDoBanco } from './ErroDoBanco';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import type { Opl } from './OpTipo';
@@ -57,8 +59,8 @@ export async function liberarFaturamentoAntecipado(ops: Livre[], motivo: string,
 
 const dia = (d: string) => d ? new Date(d).toLocaleDateString('pt-BR') : '—';
 
-/** Quadro do Fiscal: OPs com faturamento antecipado liberado e a adaptação ainda em andamento. */
-export function FiscalAntecipadas({ currentUser }: Livre) {
+/** Quadro do Fiscal: OPs com faturamento antecipado liberado e a adaptação ainda em andamento. `escondido` = segue lendo e guardando o que foi digitado, sem aparecer. */
+export function FiscalAntecipadas({ currentUser, escondido = false, dizerVazio = false, aoMudar }: { currentUser: UsuarioLogado; escondido?: boolean; dizerVazio?: boolean; aoMudar?: (m: { quantas: number; erro: string; digitado: boolean }) => void }) {
   const [lista, setLista] = useState<Opl[]>([]);
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [nf, setNf] = useState('');
@@ -69,13 +71,17 @@ export function FiscalAntecipadas({ currentUser }: Livre) {
   const [pdfNfse, setPdfNfse] = useState<File | null>(null);
   const pdfs = usePdfsDasNotas(lista.filter(o => o.data_emissao_nf).map(o => String(o.id)));
 
+  const [erroDeLeitura, setErroDeLeitura] = useState('');
   const carregar = async () => {
-    const { data } = await supabase.from('oples').select('*')
+    const { data, error } = await supabase.from('oples').select('*')
       .not('fat_antecipado_em', 'is', null)
       .not('status_geral', 'in', '("Aguarda Emissao NF","Faturado e Disponivel para Entrega","Faturado","Cancelado")')
       .order('fat_antecipado_em', { ascending: true });
-    setLista(data || []);
+    setErroDeLeitura(error ? explicarErroDoBanco(error) : '');
+    if (!error) setLista(data || []);   // leitura recusada mantém o que já estava e avisa; antes a lista sumia
   };
+  const digitado = !!nf.trim() || !!nfServ.trim() || !!pdfNfe || !!pdfNfse;
+  useEffect(() => { aoMudar?.({ quantas: lista.length, erro: erroDeLeitura, digitado }); }, [lista.length, erroDeLeitura, digitado]);
   useEffect(() => { carregar(); const t = intervaloVisivel(carregar, 30000); return () => clearInterval(t); }, []);
 
   const semNota = lista.filter(o => !o.data_emissao_nf);
@@ -117,20 +123,19 @@ export function FiscalAntecipadas({ currentUser }: Livre) {
     carregar();
   };
 
-  if (lista.length === 0) return null;
+  if (escondido) return null;
+  const faixaDeErro = erroDeLeitura && <Faixa tom="erro" acao={<Botao pequeno variante="secundario" onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler o faturamento antecipado agora ({erroDeLeitura}){lista.length ? '; o que está na tela pode estar desatualizado' : ''}.</Faixa>;
+  if (lista.length === 0) return faixaDeErro || (dizerVazio ? <div className="acn-empty">Nenhuma OP com faturamento antecipado liberado.</div> : null);
   // 12e57 (09/10/2026): só aparência — a margem de cima da barra e a largura dos campos de nota saíram do style inline e foram para o design.css (a margem de baixo do cartão já é a do guia)
   return (
-    <div className="sec-card">
-      <div className="sec-hdr no-collapse">
-        <span className="acn-cab-titulo">Faturamento antecipado — adaptação em andamento <Selo familia="atencao" ponto={false}>{lista.length}</Selo></span>
-      </div>
-      <div className="sec-body">
+    <BlocoVn tom="atencao" titulo={<>Faturamento antecipado, adaptação em andamento ({lista.length})</>}>
+        {faixaDeErro}
         <Faixa tom="info">
           O Comercial liberou estas OPs para faturar <strong>antes de terminar a adaptação</strong>. Registre a nota aqui: a OP continua na produção e, ao concluir, segue direto para a entrega.
         </Faixa>
         <div className="acn-rolagem">
-          <table className="acn-tabela acn-compacta">
-            <thead><tr><th /><th>OP</th><th>Cliente</th><th>Etapa atual</th><th>Liberada por</th><th>Justificativa</th><th>Nota</th></tr></thead>
+          <table className="acn-tabela acn-densa">
+            <thead><tr><th aria-label="Marcar" /><th>OP</th><th>Cliente</th><th>Etapa atual</th><th>Liberada por</th><th>Justificativa</th><th>Nota</th></tr></thead>
             <tbody>
               {lista.map(o => (
                 <tr key={o.id}>
@@ -151,9 +156,9 @@ export function FiscalAntecipadas({ currentUser }: Livre) {
         </div>
         {semNota.length > 0 && (
           <div className="acn-com-barra acn-fta-barra">
-            <input className="acn-input acn-fta-nf" placeholder="NF-e (material)" value={nf} onChange={e => setNf(e.target.value)} />
+            <input className="acn-input acn-fta-nf" placeholder="NF-e (material)" aria-label="NF-e (material) do faturamento antecipado" value={nf} onChange={e => setNf(e.target.value)} />
             <CampoPdfDaNota tipo="nfe" numero={nf} arquivo={pdfNfe} onChange={setPdfNfe} desativado={gravando} />
-            <input className="acn-input acn-fta-nf" placeholder="NFS-e (serviço)" value={nfServ} onChange={e => setNfServ(e.target.value)} />
+            <input className="acn-input acn-fta-nf" placeholder="NFS-e (serviço)" aria-label="NFS-e (serviço) do faturamento antecipado" value={nfServ} onChange={e => setNfServ(e.target.value)} />
             <CampoPdfDaNota tipo="nfse" numero={nfServ} arquivo={pdfNfse} onChange={setPdfNfse} desativado={gravando} />
             <CampoDataDaNota valor={dataNota} onChange={setDataNota} />
             <Botao variante="primario" disabled={gravando || marcadas.size === 0} onClick={registrar}>
@@ -162,7 +167,6 @@ export function FiscalAntecipadas({ currentUser }: Livre) {
             <Botao pequeno variante="discreto" onClick={() => setMarcadas(new Set(semNota.map(o => o.id)))}>Marcar todas sem nota</Botao>
           </div>
         )}
-      </div>
-    </div>
+    </BlocoVn>
   );
 }

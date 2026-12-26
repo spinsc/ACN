@@ -346,7 +346,7 @@ const confirmaDialogo = async (page) => { await page.waitForSelector('.acn-dialo
     // abrir a nota 102: o XML guardado é lido e a conferência é refeita ao vivo
     await page.evaluate(() => { const tr = [...document.querySelectorAll('.acn-main table tbody tr')].find(x => /^102 /.test(x.innerText.replace(/\s+/g, ' '))); [...tr.querySelectorAll('button')].find(b => b.innerText.trim() === 'Abrir').click(); });
     await page.waitForSelector('.acn-fcad-box', { timeout: 8000 });
-    await page.waitForFunction(() => /Conferência/.test(document.querySelector('.acn-fcad-box').innerText) && !/Lendo o XML/.test(document.querySelector('.acn-fcad-box').innerText), { timeout: 8000 });
+    await page.waitForFunction(() => /Conferência/i.test(document.querySelector('.acn-fcad-box').innerText) && !/Lendo o XML/.test(document.querySelector('.acn-fcad-box').innerText), { timeout: 8000 });
     t = await page.evaluate(() => document.querySelector('.acn-fcad-box').innerText.replace(/\s+/g, ' '));
     confere('arquivo: a janela da nota mostra a chave, o cliente e o achado do CFOP refeito sobre o XML', t.includes(chaveDe(ACN, 3, 102)) && /CLIENTE INVENTADO/.test(t) && /CFOP/i.test(t), t.slice(0, 600));
     confere('arquivo: a janela oferece baixar o XML', /Baixar o XML/.test(t));
@@ -381,10 +381,10 @@ const confirmaDialogo = async (page) => { await page.waitForSelector('.acn-dialo
     confere('prontidão: as duas OPs já faturadas NÃO ganham selo de prontidão', (await linhasDe('A200\\.2611|A201\\.2611')).every(x => !/Pronta para a nota|Faltam dados fiscais/.test(x)));
     // o detalhe de uma OP incompleta
     await page.evaluate(() => { const tr = [...document.querySelectorAll('.acn-main table tbody tr')].find(x => /A101\.2611/.test(x.innerText)); [...tr.querySelectorAll('.acn-selo')].find(b => /Faltam dados fiscais/.test(b.innerText)).click(); });
-    await page.waitForSelector('.acn-fcad-box-p', { timeout: 5000 });
-    t = await page.evaluate(() => document.querySelector('.acn-fcad-box-p').innerText.replace(/\s+/g, ' '));
+    await page.waitForSelector('.acn-vn-janela', { timeout: 5000 });
+    t = await page.evaluate(() => document.querySelector('.acn-vn-janela').innerText.replace(/\s+/g, ' '));
     confere('prontidão: a janela diz o que falta, com o nome do cliente da OP', /Cliente "Cliente Sumido"/.test(t) && /não achei no cadastro de clientes/.test(t), t.slice(0, 400));
-    await clicarTexto(page, '.acn-fcad-box-p button', 'Abrir Cadastros fiscais');
+    await clicarTexto(page, '.acn-vn-janela button', 'Abrir Cadastros fiscais');
     await espera(600);
     confere('prontidão: "Abrir Cadastros fiscais" leva à aba de cadastros (#/fiscal/cadastros)', (await page.evaluate(() => location.hash)) === '#/fiscal/cadastros', await page.evaluate(() => location.hash));
     confere('prontidão: NENHUMA gravação em toda a conferência', gravacoes.length === antesP, JSON.stringify(gravacoes.slice(antesP).map(x => x.url)));
@@ -442,8 +442,8 @@ const confirmaDialogo = async (page) => { await page.waitForSelector('.acn-dialo
     await page.waitForFunction(() => [...document.querySelectorAll('.acn-main table .acn-selo')].some(x => /Faltam dados fiscais/.test(x.innerText)), { timeout: 30000 });
     confere('celular 390: o Faturamento com os selos de prontidão não estoura a largura da página', await semRolagemLateral(page), String(await page.evaluate(() => document.documentElement.scrollWidth)));
     await page.evaluate(() => [...document.querySelectorAll('.acn-main table .acn-selo')].find(x => /Faltam dados fiscais/.test(x.innerText)).click());
-    await page.waitForSelector('.acn-fcad-box-p', { timeout: 5000 });
-    confere('celular 390: a janela do detalhe cabe na tela', await page.evaluate(() => { const r = document.querySelector('.acn-fcad-box-p').getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1; }));
+    await page.waitForSelector('.acn-vn-janela', { timeout: 5000 });
+    confere('celular 390: a janela do detalhe cabe na tela', await page.evaluate(() => { const r = document.querySelector('.acn-vn-janela').getBoundingClientRect(); return r.left >= 0 && r.right <= window.innerWidth + 1; }));
     await page.setViewport({ width: 1500, height: 900 });
     modoProntidao = false;
 

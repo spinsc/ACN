@@ -1,7 +1,8 @@
 // A parte "Frete da Logística" dos conhecimentos de frete: a célula da lista, o quadro da janela do CT-e e a janela de ligar.
 import { useState } from 'react';
 import { Botao, Faixa, Selo } from './Interface';
-import { Janela } from './FiscalCadastrosTela';
+import { JanelaFis } from './FiscalPecasVn';
+import { ParteVn } from './VisualNovo';
 import { pedirTexto } from './Feedback';
 import { dinheiro, dataCurta } from './FiscalEntradaComum';
 import { gravarLigacaoDeFrete, type LidoDoFrete } from './FreteCteDados';
@@ -33,6 +34,15 @@ export function CelulaDoFrete({ cte, todos, canceladas, leitura, pagoPorNos, ver
   return <Botao pequeno onClick={onLigar}>Ligar a um frete</Botao>;
 }
 
+/** Na Lista, só o selo: ligar é na ficha ao lado. */
+export function SeloDoFreteNaLista({ cte, todos, canceladas, leitura, pagoPorNos, verValores }: { cte: CteParaFrete; todos: CteParaFrete[]; canceladas: Set<string>; leitura: LidoDoFrete | null; pagoPorNos: boolean; verValores: boolean }) {
+  if (!leitura) return null;
+  if (!leitura.lido) return <Selo familia="neutro" ponto={false}>Frete não conferido</Selo>;
+  const achado = freteDo(leitura, cte.chave);
+  if (achado) return <SeloDaComparacao c={comparacaoDoFrete(achado.lig.frete_id, leitura.lido, todos, canceladas)} verValores={verValores} />;
+  return pagoPorNos && !canceladas.has(cte.chave) ? <Selo familia="atencao" ponto={false}>Sem frete ligado</Selo> : null;
+}
+
 /** Na janela do CT-e. */
 export function QuadroDoFrete({ cte, todos, canceladas, leitura, pagoPorNos, verValores, onLigar, onMudou }: {
   cte: CteParaFrete; todos: CteParaFrete[]; canceladas: Set<string>; leitura: LidoDoFrete | null; pagoPorNos: boolean; verValores: boolean; onLigar: () => void; onMudou: () => void;
@@ -51,8 +61,7 @@ export function QuadroDoFrete({ cte, todos, canceladas, leitura, pagoPorNos, ver
     onMudou();
   };
   return (
-    <div className="acn-fcad-resultado" data-frete-da-logistica="1">
-      <h3 className="acn-fcad-secao-tit">Frete da Logística</h3>
+    <div data-frete-da-logistica="1"><ParteVn titulo="Frete da Logística"><div className="acn-fcad-resultado">
       {leitura?.erro && <Faixa tom="erro">Não foi possível ler os fretes ({leitura.erro}).</Faixa>}
       {erro && <Faixa tom="erro">{erro}</Faixa>}
       {!leitura ? <p className="acn-fcad-dica">Lendo…</p>
@@ -68,7 +77,7 @@ export function QuadroDoFrete({ cte, todos, canceladas, leitura, pagoPorNos, ver
         : !pagoPorNos ? <p className="acn-fcad-dica">Este frete não é pago por nós: não se compara.</p>
         : canceladas.has(cte.chave) ? <p className="acn-fcad-dica">Conhecimento cancelado.</p>
         : <Botao pequeno variante="primario" onClick={onLigar}>Ligar a um frete da Logística</Botao>}
-    </div>
+    </div></ParteVn></div>
   );
 }
 
@@ -95,14 +104,14 @@ export function JanelaDeLigarFrete({ cte, leitura, onClose, onLigou }: { cte: Ct
     </div>
   );
   return (
-    <Janela titulo={`Ligar o CT-e ${cte.numero} a um frete`} onClose={onClose} rodape={<Botao onClick={onClose}>Fechar</Botao>}>
+    <JanelaFis titulo={`Ligar o CT-e ${cte.numero} a um frete`} onClose={onClose} rodape={<Botao onClick={onClose}>Fechar</Botao>}>
       <p className="acn-fcad-dica">{cte.emitente_nome || '—'} · {dataCurta(cte.emissao_dia)}{cte.destino ? ` · destino ${cte.destino}` : ''}</p>
       {erro && <Faixa tom="erro">{erro}</Faixa>}
-      <div className="acn-fcad-resultado"><h3 className="acn-fcad-secao-tit">Parecidos</h3>
+      <ParteVn titulo="Parecidos"><div className="acn-fcad-resultado">
         {sugeridos.length ? sugeridos.map(s => linha(s.frete, s.motivos)) : <p className="acn-fcad-dica">Nenhum frete parecido. Procure abaixo.</p>}
-      </div>
-      <input className="acn-input" type="search" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar frete" placeholder="Transportadora, destino, OP…" />
+      </div></ParteVn>
+      <input className="acn-input acn-fis-larga" type="search" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar frete" placeholder="Transportadora, destino, OP…" />
       {q ? <div className="acn-fcad-resultado">{resto.length ? resto.map(f => linha(f)) : <p className="acn-fcad-dica">Nenhum frete com “{busca}”.</p>}</div> : null}
-    </Janela>
+    </JanelaFis>
   );
 }

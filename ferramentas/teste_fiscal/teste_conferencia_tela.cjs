@@ -65,7 +65,7 @@ const rpcGravadas = (gravacoes, desde, nome) => gravacoes.slice(desde).filter(g 
 const semRolagemLateral = (page) => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1);
 const foto = async (page, nome) => { if (FOTOS) await page.screenshot({ path: path.join(FOTOS, nome + '.png') }); };
 const esperarPergunta = async (page) => { await page.waitForSelector('.acn-dialogo', { timeout: 10000 }); await espera(400); };
-const chip = (page, rotulo) => page.evaluate((r) => { const b = [...document.querySelectorAll('.acn-main .acn-fcad-barra button')].find(x => (x.innerText || '').trim().startsWith(r)); if (b) b.click(); return !!b; }, rotulo);
+const chip = (page, rotulo) => page.evaluate((r) => { const b = [...document.querySelectorAll('.acn-main .acn-vn-barra .acn-chips button')].find(x => (x.innerText || '').trim().startsWith(r)); if (b) b.click(); return !!b; }, rotulo);
 
 const abrirPedidos = async (page) => {
   await page.goto(BASE + '#/fiscal/entrada', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page);

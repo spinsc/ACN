@@ -1,9 +1,12 @@
 // Cadastros fiscais › Regras (módulo fiscal, Etapa 3, 27/11/2026): as regras fiscais versionadas (CFOP, CST, alíquota por situação), a aprovação e o simulador.
+// Visual novo na etapa 21 (26/12/2026): página com as versões, a versão aberta e o simulador.
 // As regras estão em FiscalMotor.ts, a leitura e a gravação em FiscalRegrasDados.ts e as tabelas em supabase/sql/fiscal_regras.sql. NADA aqui emite nota: a tabela nasce vazia e o que a
 // contabilidade não confirmou fica marcado "a confirmar" e não vale para emitir. Decidido com o usuário em 27/11/2026: versão aprovada fica congelada; aprovam Admin e gerentes, e quem editou por último não aprova.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { mdiClose, mdiPlus, mdiPencilOutline, mdiDelete, mdiRefresh } from '@mdi/js';
 import { Botao, Faixa, Selo } from './Interface';
+import { BlocoVn } from './VisualNovoBloco';
+import { AbaFis, JanelaFis } from './FiscalPecasVn';
 import type { Familia, Tom } from './Interface';
 import { confirmar, pedirTexto } from './Feedback';
 import { podeEditarCadastroFiscal, ehAdminOuGerente } from './utils/permissoes';
@@ -15,7 +18,6 @@ import {
 import { ORIGENS_DE_NOTA } from './FiscalTiposDeNota';
 import { OPCOES_TIPO_ORGAO, OPCOES_INDICADOR_IE, ORIGENS_FISCAIS } from './FiscalRegras';
 import type { UsuarioLogado } from './UsuarioLogado';
-import './fiscal.css';
 import type { Livre } from './LivreTipos';
 import type { ReactNode } from 'react';
 
@@ -28,18 +30,6 @@ const Campo = ({ id, rotulo, largo = false, dica = undefined, children }: { id: 
     <label className="acn-label" htmlFor={id}>{rotulo}</label>{children}{dica && <p className="acn-fcad-dica">{dica}</p>}
   </div>
 );
-/** A moldura de janela (a mesma do resto dos cadastros; copiada aqui para esta tela não depender da tela que a hospeda). */
-function Janela({ titulo, onClose, children, rodape }: { titulo?: string; onClose: () => void; children: ReactNode; rodape?: ReactNode }) {
-  return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-fcad-box" role="dialog" aria-label={titulo}>
-        <div className="acn-modal-cab"><span className="modal-title">{titulo}</span><Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} /></div>
-        <div className="acn-modal-corpo acn-form-cheio">{children}</div>
-        {rodape && <div className="acn-modal-rodape">{rodape}</div>}
-      </div>
-    </div>
-  );
-}
 
 // ═══ A janela de uma regra ═══════════════════════════════════════════════════════════════════
 function ModalRegra({ regra, versao, emitentes, currentUser, onClose, aoSalvar }: { regra: Livre; versao: Livre; emitentes: Livre; currentUser: UsuarioLogado; onClose: () => void; aoSalvar?: (linha: unknown) => void }) {
@@ -57,18 +47,18 @@ function ModalRegra({ regra, versao, emitentes, currentUser, onClose, aoSalvar }
   };
   const faltaAlgo = erroDaRegra(form);
   return (
-    <Janela titulo={regra ? 'Editar regra' : 'Nova regra'} onClose={onClose} rodape={
+    <JanelaFis titulo={regra ? 'Editar regra' : 'Nova regra'} onClose={onClose} rodape={
       <div className="acn-fcad-rodape">
         <Botao variante="primario" onClick={salvar} disabled={ocupado}>{ocupado ? 'Salvando…' : 'Salvar regra'}</Botao>
         <Botao onClick={onClose}>Cancelar</Botao>
         {faltaAlgo && <span className="acn-fraco">Falta: {faltaAlgo}</span>}
       </div>}>
       {erro && <Faixa tom="erro">{erro}</Faixa>}
-      <div className="acn-ajuda">Escreva a <strong>situação</strong> (o que for deixado em branco vale para qualquer caso) e o que o sistema deve <strong>mandar</strong> nela. Quando duas regras servem ao mesmo tempo, vale a que tem mais condições.</div>
+      <p className="acn-ajuda">Escreva a <strong>situação</strong> (o que for deixado em branco vale para qualquer caso) e o que o sistema deve <strong>mandar</strong> nela. Quando duas regras servem ao mesmo tempo, vale a que tem mais condições.</p>
       <div className="acn-fcad-grade">
         <Campo id="rg-rotulo" rotulo="Nome da regra *" largo><input id="rg-rotulo" className="acn-input" value={form.rotulo} onChange={e => set('rotulo', e.target.value)} placeholder="Ex.: Venda de mercadoria dentro do estado" /></Campo>
       </div>
-      <h4 className="acn-fcad-secao-tit">Quando vale (situação)</h4>
+      <h3 className="acn-fcad-secao-tit">Quando vale (situação)</h3>
       <div className="acn-fcad-grade">
         <Campo id="rg-emit" rotulo={ROTULO_DO_CAMPO.emitente}>
           <select id="rg-emit" className="acn-input" value={form.emitente} onChange={e => set('emitente', e.target.value)}><option value="">Qualquer empresa</option>{emitentes.map((e: Livre) => <option key={e.codigo} value={e.codigo}>{e.codigo}{e.razao_social ? ` — ${e.razao_social}` : ''}</option>)}</select>
@@ -93,7 +83,7 @@ function ModalRegra({ regra, versao, emitentes, currentUser, onClose, aoSalvar }
           <select id="rg-mono" className="acn-input" value={form.monofasico} onChange={e => set('monofasico', e.target.value)}><option value="">Tanto faz</option><option value="sim">Só monofásico</option><option value="nao">Só não monofásico</option></select>
         </Campo>
       </div>
-      <h4 className="acn-fcad-secao-tit">O que o sistema manda</h4>
+      <h3 className="acn-fcad-secao-tit">O que o sistema manda</h3>
       <div className="acn-fcad-grade">
         <Campo id="rg-cfop" rotulo="CFOP *"><input id="rg-cfop" className="acn-input acn-fcad-mono" inputMode="numeric" value={form.cfop} onChange={e => set('cfop', e.target.value.replace(/\D/g, '').slice(0, 4))} placeholder="4 números" /></Campo>
         <Campo id="rg-cst" rotulo="CST ou CSOSN *" dica="2 números (regime normal) ou 3 (Simples)."><input id="rg-cst" className="acn-input acn-fcad-mono" inputMode="numeric" value={form.cst_csosn} onChange={e => set('cst_csosn', e.target.value.replace(/\D/g, '').slice(0, 3))} /></Campo>
@@ -102,13 +92,13 @@ function ModalRegra({ regra, versao, emitentes, currentUser, onClose, aoSalvar }
         <Campo id="rg-info" rotulo="Informação complementar da nota" largo><textarea id="rg-info" className="acn-input" rows={2} value={form.informacao_complementar} onChange={e => set('informacao_complementar', e.target.value)} /></Campo>
         <label className="acn-fcad-marca acn-fcad-largo"><input type="checkbox" checked={form.exige_nota_referenciada} onChange={e => set('exige_nota_referenciada', e.target.checked)} /> Exige a chave da nota de origem (devolução, retorno)</label>
       </div>
-      <h4 className="acn-fcad-secao-tit">Confirmação da contabilidade</h4>
+      <h3 className="acn-fcad-secao-tit">Confirmação da contabilidade</h3>
       <div className="acn-fcad-grade">
         <label className="acn-fcad-marca acn-fcad-largo"><input type="checkbox" checked={form.confirmada} onChange={e => set('confirmada', e.target.checked)} /> A contabilidade confirmou esta regra</label>
         <Campo id="rg-fonte" rotulo={form.confirmada ? 'Fonte *' : 'Fonte'} largo dica="Quem confirmou e onde está escrito (e-mail, parecer, data). Sem fonte a regra não vale."><input id="rg-fonte" className="acn-input" value={form.fonte} onChange={e => set('fonte', e.target.value)} /></Campo>
         <Campo id="rg-obs" rotulo="Observação" largo><textarea id="rg-obs" className="acn-input" rows={2} value={form.observacao} onChange={e => set('observacao', e.target.value)} /></Campo>
       </div>
-    </Janela>
+    </JanelaFis>
   );
 }
 
@@ -122,8 +112,7 @@ function Simulador({ regras, emitentes, versao }: { regras: Livre[]; emitentes: 
   const familia = { achou: escolha.confirmada ? 'ok' : 'atencao', sem_regra: 'neutro', conflito: 'erro', faltam_dados: 'atencao' }[escolha.situacao] as Familia;
   const rotulo = { achou: escolha.confirmada ? 'Achou a regra' : 'Achou, mas a confirmar', sem_regra: 'Sem regra', conflito: 'Regras que se contradizem', faltam_dados: 'Faltam dados' }[escolha.situacao];
   return (
-    <div>
-      <h3 className="acn-fcad-secao-tit">Simulador</h3>
+    <BlocoVn titulo="Simulador">
       <p className="acn-fcad-dica">Diga a situação e veja qual regra da versão {versao.numero} valeria. Campo em branco quer dizer "não sei": o simulador avisa quando isso muda a resposta. <strong>Só simula: nada é emitido.</strong></p>
       <div className="acn-fcad-grade">
         <Campo id="sm-emit" rotulo="Empresa que emite"><select id="sm-emit" className="acn-input" value={ctx.emitente} onChange={e => set('emitente', e.target.value)}><option value="">Não sei</option>{emitentes.map((e: Livre) => <option key={e.codigo} value={e.codigo}>{e.codigo}</option>)}</select></Campo>
@@ -149,12 +138,12 @@ function Simulador({ regras, emitentes, versao }: { regras: Livre[]; emitentes: 
           </dl>
         )}
       </div>
-    </div>
+    </BlocoVn>
   );
 }
 
 // ═══ A tela ══════════════════════════════════════════════════════════════════════════════════
-export default function FiscalRegrasTela({ currentUser }: { currentUser: UsuarioLogado }) {
+export default function FiscalRegrasTela({ currentUser, visoes }: { currentUser: UsuarioLogado; visoes?: ReactNode }) {
   const podeEditar = podeEditarCadastroFiscal(currentUser);
   const podeAprovar = ehAdminOuGerente(currentUser);
   const [v, setV] = useState<Livre>({ lido: false, versoes: [], erro: '' });
@@ -233,12 +222,14 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
   const depoisDeSalvar = async () => { setJanela(null); await lerVersoes(versao.id); await lerRegras(versao); ok('Regra gravada.'); };
 
   return (
-    <div>
-      <div className="acn-ajuda">Aqui ficam as <strong>regras fiscais</strong>: para cada situação (empresa, tipo de operação, destino, cliente, NCM…), o CFOP, o CST e a alíquota que o sistema usará. <strong>Nada é emitido e nada trava o Fiscal.</strong> A tabela nasce vazia: nenhuma regra vale até a contabilidade confirmar e a versão ser aprovada. A versão aprovada fica congelada; para mudar, abre-se uma versão nova.</div>
-      {aviso && <Faixa tom={aviso.tom} acao={<Botao pequeno variante="discreto" aria-label="Fechar aviso" icone={mdiClose} onClick={() => setAviso(null)} />}>{aviso.texto}</Faixa>}
-      {v.erro && <Faixa tom="erro" acao={<Botao pequeno icone={mdiRefresh} onClick={() => lerVersoes()}>Tentar de novo</Botao>}>Não foi possível ler as versões das regras ({v.erro}). Não dá para dizer que não existe nenhuma.</Faixa>}
+    <AbaFis visoes={visoes} rola
+      faixas={<>
+        {aviso && <Faixa tom={aviso.tom} acao={<Botao pequeno variante="discreto" aria-label="Fechar aviso" icone={mdiClose} onClick={() => setAviso(null)} />}>{aviso.texto}</Faixa>}
+        {v.erro && <Faixa tom="erro" acao={<Botao pequeno icone={mdiRefresh} onClick={() => lerVersoes()}>Tentar de novo</Botao>}>Não foi possível ler as versões das regras ({v.erro}). Não dá para dizer que não existe nenhuma.</Faixa>}
+      </>}>
+      <p className="acn-ajuda">Aqui ficam as <strong>regras fiscais</strong>: para cada situação (empresa, tipo de operação, destino, cliente, NCM…), o CFOP, o CST e a alíquota que o sistema usará. <strong>Nada é emitido e nada trava o Fiscal.</strong> A tabela nasce vazia: nenhuma regra vale até a contabilidade confirmar e a versão ser aprovada. A versão aprovada fica congelada; para mudar, abre-se uma versão nova.</p>
 
-      <h3 className="acn-fcad-secao-tit">Versões</h3>
+      <BlocoVn titulo="Versões">
       <div className="acn-fcad-barra">
         {podeEditar && !rascunho && v.lido && !v.erro && <Botao pequeno variante="primario" icone={mdiPlus} onClick={novaVersao} disabled={ocupado}>Nova versão</Botao>}
         {podeEditar && rascunho && <span className="acn-fraco">Já existe um rascunho (versão {rascunho.numero}): só um por vez.</span>}
@@ -261,10 +252,11 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
           </tbody>
         </table>
       </div>
+      </BlocoVn>
 
       {versao && (
         <>
-          <h3 className="acn-fcad-secao-tit">Versão {versao.numero} <Selo familia={SITUACAO[versao.situacao].familia} ponto={false}>{SITUACAO[versao.situacao].rotulo}</Selo></h3>
+          <BlocoVn titulo={<>Versão {versao.numero}</>} extra={<Selo familia={SITUACAO[versao.situacao].familia} ponto={false}>{SITUACAO[versao.situacao].rotulo}</Selo>}>
           <div className="acn-fcad-barra">
             {editavel && <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => setJanela({ regra: null })} disabled={ocupado}>Nova regra</Botao>}
             {versao.situacao === 'rascunho' && podeAprovar && <Botao pequeno onClick={aprovar} disabled={ocupado || problemas.length > 0 || !!rg.erro || rg.lendo} title={problemas.length ? 'Resolva o que está em vermelho abaixo antes de aprovar.' : ''}>Aprovar esta versão</Botao>}
@@ -301,7 +293,7 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
 
           {mudancas.length > 0 && (
             <>
-              <h4 className="acn-fcad-secao-tit">O que mudou em relação à versão de partida</h4>
+              <h3 className="acn-fcad-secao-tit">O que mudou em relação à versão de partida</h3>
               <ul className="acn-freg-lista">
                 {mudancas.map(m => (
                   <li key={m.regra.id}><Selo familia={m.tipo === 'nova' ? 'ok' : m.tipo === 'tirada' ? 'erro' : 'atencao'} ponto={false}>{m.tipo === 'nova' ? 'Nova' : m.tipo === 'tirada' ? 'Tirada' : 'Mudou'}</Selo> <strong>{m.regra.rotulo}</strong>{m.campos ? ` — mudou: ${m.campos.join(', ')}` : ''}</li>
@@ -310,11 +302,13 @@ export default function FiscalRegrasTela({ currentUser }: { currentUser: Usuario
             </>
           )}
 
+          </BlocoVn>
+
           {!rg.erro && <Simulador regras={regras} emitentes={emitentes} versao={versao} />}
         </>
       )}
 
       {janela && versao && <ModalRegra regra={janela.regra} versao={versao} emitentes={emitentes} currentUser={currentUser} onClose={() => setJanela(null)} aoSalvar={depoisDeSalvar} />}
-    </div>
+    </AbaFis>
   );
 }
