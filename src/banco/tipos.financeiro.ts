@@ -357,7 +357,6 @@ export type Database = {
       }
       auth_usuarios: {
         Row: {
-          ver_saldos: boolean
           abas_permitidas: any
           ativo: boolean | null
           auth_id: string | null
@@ -386,12 +385,12 @@ export type Database = {
           recebe_alerta_analise: boolean | null
           ultimo_login: string | null
           ve_todas_tarefas_financeiro: boolean
+          ver_saldos: boolean
           ver_valores: boolean | null
           whatsapp: string | null
         }
         ComputedFields: never
         Insert: {
-          ver_saldos?: boolean
           abas_permitidas?: any
           ativo?: boolean | null
           auth_id?: string | null
@@ -420,11 +419,11 @@ export type Database = {
           recebe_alerta_analise?: boolean | null
           ultimo_login?: string | null
           ve_todas_tarefas_financeiro?: boolean
+          ver_saldos?: boolean
           ver_valores?: boolean | null
           whatsapp?: string | null
         }
         Update: {
-          ver_saldos?: boolean
           abas_permitidas?: any
           ativo?: boolean | null
           auth_id?: string | null
@@ -453,6 +452,7 @@ export type Database = {
           recebe_alerta_analise?: boolean | null
           ultimo_login?: string | null
           ve_todas_tarefas_financeiro?: boolean
+          ver_saldos?: boolean
           ver_valores?: boolean | null
           whatsapp?: string | null
         }
@@ -980,7 +980,6 @@ export type Database = {
       }
       conciliacao_lancamentos: {
         Row: {
-          gerou_baixa: boolean
           centro_custo_id: string | null
           chave: string
           conciliado_em: string | null
@@ -993,6 +992,7 @@ export type Database = {
           descricao: string | null
           documento: string | null
           extrato_id: string | null
+          gerou_baixa: boolean
           id: string
           observacao: string | null
           status: string
@@ -1003,7 +1003,6 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
-          gerou_baixa?: boolean
           centro_custo_id?: string | null
           chave: string
           conciliado_em?: string | null
@@ -1016,6 +1015,7 @@ export type Database = {
           descricao?: string | null
           documento?: string | null
           extrato_id?: string | null
+          gerou_baixa?: boolean
           id?: string
           observacao?: string | null
           status?: string
@@ -1025,7 +1025,6 @@ export type Database = {
           vinculo_tipo?: string | null
         }
         Update: {
-          gerou_baixa?: boolean
           centro_custo_id?: string | null
           chave?: string
           conciliado_em?: string | null
@@ -1038,6 +1037,7 @@ export type Database = {
           descricao?: string | null
           documento?: string | null
           extrato_id?: string | null
+          gerou_baixa?: boolean
           id?: string
           observacao?: string | null
           status?: string
@@ -1209,6 +1209,8 @@ export type Database = {
           pago_conta_id: string | null
           pago_em: string | null
           pago_fora_motivo: string | null
+          pago_pelo_extrato: boolean
+          pago_sem_aprovacao: boolean
           parcela_n: number
           parcela_numero: string | null
           parcelas_total: number | null
@@ -1277,6 +1279,8 @@ export type Database = {
           pago_conta_id?: string | null
           pago_em?: string | null
           pago_fora_motivo?: string | null
+          pago_pelo_extrato?: boolean
+          pago_sem_aprovacao?: boolean
           parcela_n?: number
           parcela_numero?: string | null
           parcelas_total?: number | null
@@ -1344,6 +1348,8 @@ export type Database = {
           pago_conta_id?: string | null
           pago_em?: string | null
           pago_fora_motivo?: string | null
+          pago_pelo_extrato?: boolean
+          pago_sem_aprovacao?: boolean
           parcela_n?: number
           parcela_numero?: string | null
           parcelas_total?: number | null
@@ -3497,9 +3503,6 @@ export type Database = {
         Returns: any
       }
       financeiro_titulo_gravar: { Args: { p: Json }; Returns: any }
-      financeiro_conciliar: { Args: { p: Json }; Returns: any }
-      financeiro_folha_prevista: { Args: Record<PropertyKey, never>; Returns: any }
-      financeiro_folha_gravar: { Args: { p: Json }; Returns: any }
       financeiro_titulos_ler: { Args: { p_ids?: string[] }; Returns: any }
       financeiro_titulos_refazer: {
         Args: Record<PropertyKey, never>
@@ -3513,6 +3516,12 @@ export type Database = {
       financeiro_titulos_travas: { Args: { p_chaves: string[] }; Returns: any }
       financeiro_titulos_pagar_lote: { Args: { p: Json }; Returns: any }
       financeiro_titulos_registrar_pagos: { Args: { p: Json }; Returns: any }
+      financeiro_conciliar: { Args: { p: Json }; Returns: any }
+      financeiro_folha_prevista: {
+        Args: Record<PropertyKey, never>
+        Returns: any
+      }
+      financeiro_folha_gravar: { Args: { p: Json }; Returns: any }
       financeiro_meu_poder: { Args: Record<PropertyKey, never>; Returns: any }
       financeiro_alcada_ler: { Args: Record<PropertyKey, never>; Returns: any }
       financeiro_alcada_gravar: { Args: { p: Json }; Returns: any }

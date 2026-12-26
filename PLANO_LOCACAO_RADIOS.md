@@ -1,6 +1,6 @@
 # Plano — Locação de rádios
 
-**Situação:** proposto em 26/12/2026 e aprovado no mesmo dia ("Pode começar"). **Fatia L1 construída em 26/12, ainda não aplicada no banco nem publicada** (falta o OK dele). L2 a L4 não começaram.
+**Situação:** proposto em 26/12/2026 e aprovado no mesmo dia ("Pode começar"). **Fatia L1 construída, aplicada no banco e publicada em 26/12 com o OK do Matheus** (ensaio completo no banco real, 49 de 49, tudo desfeito); falta o uso real. L2 a L4 não começaram.
 
 ## 1. O que é
 

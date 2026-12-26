@@ -21,10 +21,10 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
-      locacao_contrato_gravar: { Args: { p: Json }; Returns: Json }
       locacao_ler: { Args: { p_contrato?: string }; Returns: Json }
-      locacao_movimento_gravar: { Args: { p: Json }; Returns: Json }
       locacao_radio_gravar: { Args: { p: Json }; Returns: Json }
+      locacao_contrato_gravar: { Args: { p: Json }; Returns: Json }
+      locacao_movimento_gravar: { Args: { p: Json }; Returns: Json }
     }
     Enums: {
       [_ in never]: never
