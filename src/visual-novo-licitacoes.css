@@ -295,7 +295,7 @@ body.dark .acn-vn .acn-ct-rolagem-linhas thead th { background: var(--acn-vn-fol
 .acn-licv .acn-ct-inicio .acn-kpi .val { font-size: 19px; overflow-wrap: normal; }
 .acn-vn .acn-ct-form > .acn-modal-rodape { justify-content: flex-start; }
 .acn-licv [data-teste=detalhe-do-instrumento] .acn-vn-linha > span:first-child { flex: 0 0 auto; max-width: 50%; }
-html body .acn-licv .acn-ct-titulo h2:not(#acn) { font-size: 26px; font-weight: 700; }
+html body .acn-licv .acn-ct-titulo h2:not(#acn) { font-size: 26px !important; font-weight: 700; }
 html body .acn-licv .acn-ct-pagina > .acn-abas .acn-aba em:not(#acn) { font-size: 12px; }
 .acn-licv .acn-ct-filtros .acn-filtros > * { min-width: 0; max-width: 100%; }
 .acn-licv .acn-ct-aba-lista > .acn-ct-avisos-topo { flex: 0 0 auto; max-height: min(40vh, 260px); overflow-y: auto; }
@@ -308,4 +308,8 @@ html body .acn-licv .acn-ct-pagina > .acn-abas .acn-aba em:not(#acn) { font-size
   .acn-licv .acn-ct-aba-lista .acn-vn-lista { overflow-y: auto; }
   .acn-licv .acn-ct-aba-lista .acn-vn-itens { flex: 0 0 auto; overflow: visible; }
 }
-@media (max-width: 639.98px) { .acn-licv .acn-ct-filtros .acn-filtros > div:has(> select) { flex: 1 1 100%; } html body .acn-licv .acn-ct-filtros .acn-input.acn-lic-auto:not(#acn) { width: 100%; min-width: 0; } }
+@media (max-width: 639.98px) { .acn-licv .acn-ct-filtros .acn-filtros > div:has(> select) { flex: 1 1 100%; } html body .acn-licv .acn-ct-filtros select.acn-input:not(#acn) { width: 100%; min-width: 0; max-width: 100%; } }
+.acn-licv [data-teste=detalhe-do-instrumento] .acn-vn-dados { grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); }
+@media (max-width: 639.98px) { html body .modal-overlay.acn-vn.acn-ct-ov:not(#acn) { padding: 0; } }
+/* a prévia do aditivo ("Depois") tem de caber à vista no tablet */
+@media (max-width: 1023.98px) { html body .acn-vn table.acn-ct-tab-aditivo:not(.acn-tab-cartoes) > :is(thead, tbody) > tr > :is(th, td):not(#acn):not(#acn) { padding-left: 6px !important; padding-right: 6px !important; letter-spacing: 0; } .acn-vn .acn-ct-form .acn-ct-grupo:has(.acn-ct-tab-aditivo) { padding-left: 10px; padding-right: 10px; } }

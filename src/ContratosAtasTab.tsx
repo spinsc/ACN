@@ -116,6 +116,7 @@ export function ContratosAtasTab(p: Props) {
   const escolhido = p.escolhido === null || esperandoEntregas ? null
     : naFila ? (fila.some(l => l.id === p.escolhido) ? p.escolhido : null)
     : lista.some(i => i.id === p.escolhido) || (vista === p.escolhido && instrumentos.some(i => i.id === p.escolhido)) ? p.escolhido : null;
+  if (escolhido !== null && vista !== escolhido) setVista(escolhido);   // ao voltar da página, a ata que está na lista vale como escolhida nesta visita
   const esquecer = p.escolhido !== null && escolhido === null && !esperandoEntregas && !(naFila ? carregandoLicitacoes : carregando);
   const { onEscolher } = p;
   useEffect(() => { if (esquecer) onEscolher(null); }, [esquecer, onEscolher]);

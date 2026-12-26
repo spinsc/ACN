@@ -188,7 +188,7 @@ async function rodar(K) {
         const o = { largura, altura, toque, escuro }, nome = `${largura}${escuro ? ' escuro' : ''}`; let t = await em(LISTA, o), p = t.p;
         const mede = async (oque, raiz) => { const r = await medir(p, raiz); await foto(p, `${largura}${escuro ? '-escuro' : ''}-${oque.replace(/ /g, '-')}`); confere(`${nome}: ${oque}`, !r.length, r); };
         try {
-          await mede('lista', '.acn-licv'); await clicar(p, ITEM, 'Ata', 500); await mede('detalhe', '.acn-licv'); await clicar(p, VISAO, 'Tabela', 600); await mede('tabela', '.acn-licv'); await clicar(p, VISAO, 'Números', 600); await mede('números', '.acn-licv');
+          await mede('lista', '.acn-licv'); await clicar(p, ITEM, 'Ata', 500); await mede('detalhe', '.acn-licv'); if (await p.$('.acn-vn-voltar')) await clicar(p, '.acn-vn-voltar', '', 500); await clicar(p, VISAO, 'Tabela', 600); await mede('tabela', '.acn-licv'); await clicar(p, VISAO, 'Números', 600); await mede('números', '.acn-licv');
           await clicar(p, '.acn-ct-aba button', 'Ajustar os avisos', 700); await mede('janela dos avisos', '.modal-overlay'); await fechar(p);
           await p.evaluate(h => { location.hash = h; }, PAG + K.ATA); await p.waitForSelector('.acn-ct-pagina', { timeout: 30000 }); await K.esperarPainel(p); await clicar(p, '.acn-ct-cab-acoes button', 'Editar', 900); await mede('janela do cadastro', '.modal-overlay'); await fechar(p);
           for (const [a, b] of [['Itens e saldo', 'Colar lista'], ['Documentos', 'Anexar documento'], ['Empenhos e entregas', 'Registrar empenho'], ['Notas fiscais', 'Lançar nota'], ['Histórico', 'Registrar aditivo']]) {
