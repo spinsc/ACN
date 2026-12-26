@@ -61,7 +61,7 @@ const formVazio = (): Record<string, unknown> => ({
   nome: '', email: '', senha: '', perfil: 'Comercial', whatsapp: '', gestor_id: null, abas_permitidas: ['dashboard'],
   pode_autorizar_rh: false, permissoes_crm: [], permissoes_rh: [], permissoes_terceiros: [], recebe_alerta_analise: false, pode_aprovar_compra: false, ve_todas_tarefas_financeiro: false,
   pode_deletar_anexos: false, pode_postar_inicio: false, pode_gerir_terceiros: false, pode_excluir_op: false, pode_alterar_numero_op: false, pode_excluir_formacao: false,
-  pode_copiar_op: false, pode_excluir_registros: false, pode_corrigir_data_nota: false, ver_valores: true,
+  pode_copiar_op: false, pode_excluir_registros: false, pode_corrigir_data_nota: false, ver_valores: true, ver_saldos: false,
 });
 
 const formDoUsuario = (u: Usuario): Record<string, unknown> => ({
@@ -75,13 +75,14 @@ const formDoUsuario = (u: Usuario): Record<string, unknown> => ({
   pode_postar_inicio: u.pode_postar_inicio === true, pode_gerir_terceiros: u.pode_gerir_terceiros === true, pode_excluir_op: u.pode_excluir_op === true,
   pode_alterar_numero_op: u.pode_alterar_numero_op === true, pode_excluir_formacao: u.pode_excluir_formacao === true, pode_copiar_op: u.pode_copiar_op === true,
   pode_excluir_registros: u.pode_excluir_registros === true, pode_corrigir_data_nota: u.pode_corrigir_data_nota === true, ver_valores: u.ver_valores !== false,
+  ver_saldos: u.ver_saldos === true,
 });
 
 // o que se grava da pessoa (menos nome, e-mail, whatsapp e gestor, que cada gravação trata do seu jeito)
 const CAMPOS_DE_PERMISSAO = [
   'perfil', 'abas_permitidas', 'pode_autorizar_rh', 'pode_aprovar_compra', 've_todas_tarefas_financeiro', 'pode_deletar_anexos', 'pode_postar_inicio', 'pode_gerir_terceiros',
   'pode_excluir_op', 'pode_alterar_numero_op', 'pode_excluir_formacao', 'pode_copiar_op', 'pode_excluir_registros', 'pode_corrigir_data_nota', 'permissoes_crm', 'permissoes_rh', 'permissoes_terceiros',
-  'recebe_alerta_analise', 'ver_valores',
+  'recebe_alerta_analise', 'ver_valores', 'ver_saldos',
 ];
 const permissoesDoForm = (f: Record<string, Livre>): Record<string, Livre> => Object.fromEntries(CAMPOS_DE_PERMISSAO.map(c => [c, f[c]]));
 
@@ -195,6 +196,12 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
       : `O e-mail ${email} já é de "${outro.nome}". Use outro e-mail.`;
   };
 
+  // se o código for ao ar antes da coluna no banco, a marca nova não é enviada: senão NENHUM usuário salvaria
+  const semMarcaNova = <T extends Record<string, unknown>>(o: T): T => {
+    if (usuarios.length && !('ver_saldos' in usuarios[0])) delete (o as Record<string, unknown>).ver_saldos;
+    return o;
+  };
+
   const salvar = () => comTrava(async () => {
     if (!modal) return false;
     const novo = modal.mode === 'novo';
@@ -221,7 +228,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
       // a senha nunca vai para a tabela de usuários (16d: a coluna deixou de existir): o usuário nasce sem senha e ela é definida pela função do servidor, que guarda só o resumo
       const { senha: _senhaDigitada, gestor_id: _semGestor, ...dadosDoUsuario } = form;
       let r: Livre;
-      try { r = await supabase.from('auth_usuarios').insert([{ ...dadosDoUsuario, nome, email, whatsapp: whatsappParaGravar(form.whatsapp) || null, ativo: true }]).select('id').single(); } catch (e: unknown) { r = { error: e }; }
+      try { r = await supabase.from('auth_usuarios').insert([semMarcaNova({ ...dadosDoUsuario, nome, email, whatsapp: whatsappParaGravar(form.whatsapp) || null, ativo: true })]).select('id').single(); } catch (e: unknown) { r = { error: e }; }
       if (r.error || !r.data?.id) { mostrarAviso(`Não foi possível criar o usuário: ${r.error ? explicarErroDoBanco(r.error) : 'o banco não devolveu o cadastro criado'}.`, 'erro'); return; }
       const semSenha = await definirSenha(r.data.id, senha);
       if (semSenha) mostrarAviso(`O usuário "${nome}" foi criado, mas ficou SEM senha definida (${semSenha}). Abra "Editar" nele e defina a senha.`, 'erro');
@@ -244,7 +251,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
       const m = await definirSenha(u.id, senha);
       if (m) { mostrarAviso(`Não foi possível definir a senha: ${m}`, 'erro'); return false; }   // a janela fica aberta, com o que foi digitado
     }
-    const updates = { nome, email, whatsapp: whatsappParaGravar(form.whatsapp) || null, gestor_id: form.gestor_id || null, ...permissoesDoForm(form) };
+    const updates = semMarcaNova({ nome, email, whatsapp: whatsappParaGravar(form.whatsapp) || null, gestor_id: form.gestor_id || null, ...permissoesDoForm(form) });
     const renomeou = nome !== String(u.nome || '').trim();
     let r: Livre;
     try { r = await supabase.from('auth_usuarios').update(updates).eq('id', u.id).select('id'); } catch (e: unknown) { r = { error: e }; }
@@ -288,6 +295,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
         pode_aprovar_compra: u.pode_aprovar_compra || false,
         eh_dev: u.eh_dev || false,
         ver_valores: u.ver_valores !== false,                      // R7 (13/10/2026): como o login monta (vazio vale "vê")
+        ver_saldos: u.ver_saldos === true,
         pode_deletar_anexos: u.pode_deletar_anexos === true,
         pode_postar_inicio: u.pode_postar_inicio === true,
         pode_gerir_terceiros: u.pode_gerir_terceiros === true,

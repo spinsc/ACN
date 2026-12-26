@@ -849,11 +849,11 @@ export function AnexosCompra({ pedido, currentUser, podeEditar }: { pedido: Pedi
 // ── Histórico ────────────────────────────────────────────────────────────────
 const TIPO_HIST: Record<string, string> = {
   avanco: 'Avançou', retorno: 'Reprocesso', descarte: 'Descartada', reativacao: 'Reativada', devolucao: 'Devolvida ao solicitante', correcao: 'Corrigida e devolvida ao Compras', cancelamento_item: 'Item cancelado',
-  parado: 'Justificativa (parada)', posicao_entrega: 'Posição da entrega', edicao: 'Solicitação editada', anexo: 'Anexos', coleta: 'Coleta', divisao: 'Itens separados',
+  parado: 'Justificativa (parada)', posicao_entrega: 'Posição da entrega', edicao: 'Solicitação editada', anexo: 'Anexos', coleta: 'Coleta', divisao: 'Itens separados', envio_fornecedor: 'Pedido ao fornecedor',
   // 10/12/2026: o recebimento de um fornecedor quando outros ainda faltam, e o recebimento com divergência (RecebimentoNoHistorico.ts); o que fecha o pedido segue como 'avanco'
   recebimento: 'Recebimento', recebimento_divergencia: 'Recebimento com divergência',
 };
-const FAMILIA_HIST: Record<string, string> = { retorno: 'atencao', descarte: 'erro', devolucao: 'atencao', correcao: 'ok', cancelamento_item: 'erro', parado: 'atencao', posicao_entrega: 'info', coleta: 'info', divisao: 'info', avanco: 'ok', reativacao: 'ok', recebimento: 'ok', recebimento_divergencia: 'erro' };
+const FAMILIA_HIST: Record<string, string> = { retorno: 'atencao', descarte: 'erro', devolucao: 'atencao', correcao: 'ok', cancelamento_item: 'erro', parado: 'atencao', posicao_entrega: 'info', coleta: 'info', divisao: 'info', envio_fornecedor: 'info', avanco: 'ok', reativacao: 'ok', recebimento: 'ok', recebimento_divergencia: 'erro' };
 
 export function HistoricoCompra({ pedidoId, recarregar = 0 }: { pedidoId: string; recarregar?: number }) {
   const [itens, setItens] = useState<Livre[] | null>(null);

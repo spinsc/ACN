@@ -47,9 +47,10 @@ As bolinhas com número nas abas dizem quanta coisa está esperando: pendências
 |---|---|
 | A aba **Contas a pagar** | Quem tem a aba Financeiro **e** a permissão **Ver valores** (e o Admin) |
 | Os valores em reais das outras abas | Quem tem a permissão **Ver valores** |
+| A aba **Conciliação bancária** e o saldo no **Fluxo de caixa** | O Admin e quem tem a permissão **Ver saldos e extratos dos bancos** |
 | As outras abas | Quem tem a aba Financeiro |
 
-Se a aba **Contas a pagar** não aparece para você, peça ao Admin a permissão **Ver valores**.
+Se a aba **Contas a pagar** não aparece para você, peça ao Admin a permissão **Ver valores**. Para o extrato e os saldos, o Admin marca **Ver saldos e extratos dos bancos** em Admin › Usuários: ter a aba Financeiro não basta.
 
 > **Atenção:** existem **duas empresas** (ACN e DETECH). Todo pagamento é de **uma** delas: a conta bancária, o título e a despesa dizem qual é. Se o sistema pede "Empresa que paga" e não há resposta certa, pergunte antes de escolher.
 

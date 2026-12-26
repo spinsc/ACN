@@ -95,7 +95,8 @@ describe('quem lê a formação inteira', () => {
   const PODEM = ['AdminPainelPlataformas.tsx', 'CotacoesTab.tsx', 'ExclusaoDeCard.ts', 'ExclusaoDeFormacao.ts', 'FormacaoOrdensCompra.tsx', 'FormacaoPrecosTab.tsx', 'LicitacaoJanela.tsx', 'MarkupTermometro.tsx', 'RelatoriosTab.tsx'];
   it('só as telas conhecidas leem a tabela', () => {
     const fontes = import.meta.glob('../../**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
-    const achados = Object.entries(fontes).filter(([arq, fonte]) => !/__tests__|\/banco\//.test(arq) && /from\(\s*'cotacoes_precos'\s*\)/.test(fonte)).map(([arq]) => arq.split('/').pop());
+    // rascunho (`__Nome.tsx`, fora do git) não é tela do sistema: não derruba a conferência de ninguém
+    const achados = Object.entries(fontes).filter(([arq, fonte]) => !/__tests__|\/banco\/|\/__[^/]*$/.test(arq) && /from\(\s*'cotacoes_precos'\s*\)/.test(fonte)).map(([arq]) => arq.split('/').pop());
     expect(achados.sort()).toEqual(PODEM);
   });
 });

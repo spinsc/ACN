@@ -60,6 +60,9 @@ export function ModalFornecedor({ fornecedor = null, existentes, nomeInicial = '
               <CampoTelefone valor={form.telefone} onChange={v => set('telefone', v)} /></div>
             <div className="acn-forn-campo acn-forn-largo"><label className="acn-label">E-mail</label>
               <input className="acn-input" type="email" value={form.email} onChange={e => set('email', e.target.value)} placeholder="compras@empresa.com.br" /></div>
+            <div className="acn-forn-campo acn-forn-largo"><label className="acn-forn-marca">
+              <input type="checkbox" checked={form.recebe_pedido_automatico} onChange={e => set('recebe_pedido_automatico', e.target.checked)} /> Enviar o pedido de compra por e-mail</label>
+              <div className="acn-ajuda">Ao confirmar a compra, o pedido (só os itens deste fornecedor) sai sozinho para o e-mail acima.</div></div>
             <div className="acn-forn-campo"><label className="acn-label">CEP</label>
               <CampoCep valor={form.cep} onChange={v => set('cep', v)}
                 onResultado={(r) => { if (r?.status === 'ok') setForm(f => ({ ...f, cidade: r.cidade || f.cidade, uf: r.uf || f.uf, logradouro: f.logradouro || r.logradouro || '', bairro: f.bairro || r.bairro || '' })); }} /></div>
@@ -132,6 +135,7 @@ export function FornecedoresCompras({ abas, fornecedores, erro, onMudou, current
       ['Pessoa de contato', f.contato_nome], ['Telefone', f.telefone], ['E-mail', f.email],
       ['Endereço', [[f.logradouro, f.numero].filter(Boolean).join(', '), f.complemento, f.bairro, cidade(f), f.cep].filter(Boolean).join(' · ')],
       ['Condição de pagamento', f.condicao_pagamento], ['Costuma fornecer', (f.categorias || []).join(', ')], ['Observação', f.observacao],
+      ['Pedido por e-mail', f.recebe_pedido_automatico ? 'Sim, sai sozinho na confirmação da compra' : 'Não'],
     ];
     return (
       <div data-teste="detalhe-fornecedor">

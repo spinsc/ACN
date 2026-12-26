@@ -38,6 +38,8 @@ export type FluxoLido = {
   hoje: string; inicio: string; prazoPadrao: number; prazoMudadoPor: string | null;
   contas: ContaDoFluxo[]; saldos: SaldoInformado[]; extratos: SaldoDoExtrato[]; movimentos: MovimentoDaConta[];
   notas_licitacao: NotaDeLicitacao[]; empenhos: EmpenhoDoFluxo[]; ops: OpDoFluxo[];
+  /** 26/12/2026, "Ver saldos e extratos": falso = o banco não mandou saldo, extrato nem movimento de conta (ausente = o banco ainda não diz, vale como antes) */
+  verSaldos?: boolean;
 };
 
 type Bruto = Record<string, unknown>;
@@ -75,7 +77,7 @@ export function lerFluxo(b: unknown): FluxoLido | null {
         frete_cobrado: numero(o.frete_cobrado), notas: o.notas.filter(ehObjeto).map(n => ({ num: numero(n.num) ?? 0, servico: n.servico === true, coberta: n.coberta === true })) } : null));
   if (!contas || !saldos || !extratos || !movimentos || !notas || !empenhos || !ops) return null;
   return { hoje: dia(b.hoje) as string, inicio: dia(b.inicio) || INICIO_DO_FLUXO, prazoPadrao: numero(b.config.prazo_padrao_dias) as number, prazoMudadoPor: texto(b.config.atualizado_por),
-    contas, saldos, extratos, movimentos, notas_licitacao: notas, empenhos, ops };
+    contas, saldos, extratos, movimentos, notas_licitacao: notas, empenhos, ops, verSaldos: b.ver_saldos !== false };
 }
 
 // ── Datas (texto AAAA-MM-DD, nunca o fuso do computador) ──────────────────────────────────
@@ -88,10 +90,10 @@ const ultimoDiaDoMes = (m: string) => somarDias(mesSeguinte(m), -1);
 const diaDoMes = (m: string, d: number) => { const u = Number(ultimoDiaDoMes(m).slice(8, 10)); return `${m.slice(0, 8)}${String(Math.min(d, u)).padStart(2, '0')}`; };
 
 // ── Os movimentos ─────────────────────────────────────────────────────────────────────────
-export type Fonte = 'pagar' | 'cartao' | 'compras' | 'fixas' | 'receber' | 'licitacao' | 'ops' | 'sem_xml' | 'empenhos';
+export type Fonte = 'pagar' | 'cartao' | 'compras' | 'fixas' | 'receber' | 'licitacao' | 'ops' | 'sem_xml' | 'empenhos' | 'folha';
 export const ROTULO_DA_FONTE: Record<Fonte, string> = {
   pagar: 'Conta a pagar', cartao: 'Cartão', compras: 'Pedido sem nota', fixas: 'Conta fixa', receber: 'Conta a receber', licitacao: 'Nota de licitação',
-  ops: 'Venda sem nota', sem_xml: 'Nota sem XML', empenhos: 'Empenho sem nota',
+  ops: 'Venda sem nota', sem_xml: 'Nota sem XML', empenhos: 'Empenho sem nota', folha: 'Folha (CLT)',
 };
 export type Fora = 'vencido' | 'atrasado' | 'sem_data' | 'sem_empresa' | 'sem_valor' | 'tem_op';
 export const ROTULO_DO_FORA: Record<Fora, string> = {
@@ -405,4 +407,31 @@ export function erroDoSaldo(contaId: string, dia_: string, valor: string, hoje: 
 export function erroDoPrazoPadrao(dias: string): string {
   const n = Number(dias);
   return String(dias).trim() !== '' && Number.isInteger(n) && n >= 0 && n <= 365 ? '' : 'Informe o prazo em dias, de 0 a 365.';
+}
+
+// ── A folha (CLT) na previsão (26/12/2026): o banco só manda o total por empresa e o dia, e só a quem tem o Financeiro, "Ver valores" e o RH ──
+export type PagamentoDaFolha = { dia: string; empresa: string; total: number; pessoas: number; mes: string };
+export type FolhaLida = { pode: true; diaUtil: number; encargos: number | null; mudadoPor: string | null; semSalario: number; pessoas: number; pagamentos: PagamentoDaFolha[] } | { pode: false };
+
+/** Resposta fora do formato = nulo (a tela diz que não leu), nunca "sem folha". */
+export function lerFolha(b: unknown): FolhaLida | null {
+  if (!ehObjeto(b)) return null;
+  if (b.pode === false) return { pode: false };
+  if (b.pode !== true || !Array.isArray(b.pagamentos) || numero(b.dia_util) == null) return null;
+  const pagamentos: PagamentoDaFolha[] = [];
+  for (const x of b.pagamentos) {
+    if (!ehObjeto(x) || !dia(x.dia) || numero(x.total) == null) return null;
+    pagamentos.push({ dia: dia(x.dia) as string, empresa: String(x.empresa ?? ''), total: numero(x.total) as number, pessoas: numero(x.pessoas) ?? 0, mes: String(x.mes ?? '') });
+  }
+  return { pode: true, diaUtil: numero(b.dia_util) as number, encargos: numero(b.encargos_pct), mudadoPor: texto(b.atualizado_por), semSalario: numero(b.sem_salario) ?? 0, pessoas: numero(b.pessoas) ?? 0, pagamentos };
+}
+
+/** Uma saída prevista por empresa e por pagamento. A pessoa sem salário na ficha não entra (a tela avisa quantas). */
+export function movimentosDaFolha(f: FolhaLida | null): Movimento[] {
+  if (!f || !f.pode) return [];
+  return f.pagamentos.filter(x => x.total > 0).map(x => ({
+    chave: `folha:${x.dia}:${x.empresa || 'sem'}`, fonte: 'folha' as const, certeza: 'previsto' as const, dia: x.dia, centavos: -centavos(x.total), empresa: x.empresa, entreEmpresas: false,
+    nome: 'Folha (CLT)', detalhe: `salários de ${x.mes.slice(5, 7)}/${x.mes.slice(0, 4)} · ${x.pessoas} pessoa(s)${f.encargos == null ? ' · sem encargos' : ` · com ${String(f.encargos).replace('.', ',')}% de encargos`}`,
+    fora: null, abrir: null,
+  }));
 }

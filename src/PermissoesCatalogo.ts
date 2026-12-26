@@ -91,6 +91,7 @@ export const GRUPOS_DE_EXTRAS: GrupoDeExtras[] = [
     { chave: 'aprova_compra', campo: 'pode_aprovar_compra', rotulo: 'Aprovar compra', ajuda: 'Vale para os dois caminhos: alçada por valor e aprovação do departamento.' },
     { chave: 'tarefas_fin', campo: 've_todas_tarefas_financeiro', rotulo: 'Ver todas as tarefas do Financeiro', ajuda: 'Desmarcado, a pessoa vê só as tarefas de que é responsável.' },
     { chave: 'ver_valores', campo: 'ver_valores', ligadaPorPadrao: true, rotulo: 'Ver valores financeiros (valor total, mão de obra etc.)', ajuda: 'Desmarcado, a pessoa não vê valores em reais nas telas.' },
+    { chave: 'ver_saldos', campo: 'ver_saldos', rotulo: 'Ver saldos e extratos dos bancos', ajuda: 'Conciliação bancária e o saldo no Fluxo de caixa. Ter a aba Financeiro não basta; o Admin sempre vê.' },
   ] },
   { titulo: 'RH', extras: [
     { chave: 'autorizar_rh', campo: 'pode_autorizar_rh', rotulo: 'Emitir autorizações (RH)' },

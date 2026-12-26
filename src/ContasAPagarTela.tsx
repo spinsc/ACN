@@ -696,6 +696,8 @@ function JanelaDoTitulo({ titulo, repetidas, irmaos, noFechado, hoje, eu, contas
         {t.situacao !== 'cancelado' && (
           <div className="acn-quadro" data-pagamento-do-titulo="1">
             <div className="acn-quadro-titulo">Pagamento</div>
+            {t.situacao === 'pago' && t.pago_sem_aprovacao && <Faixa tom="erro">Pago <strong>sem aprovação</strong>: a baixa foi confirmada pelo extrato do banco.</Faixa>}
+            {t.situacao === 'pago' && t.pago_pelo_extrato && !t.pago_sem_aprovacao && <Faixa tom="info">Baixa confirmada pelo <strong>extrato do banco</strong> (sem comprovante anexado: o extrato é a prova).</Faixa>}
             {t.situacao === 'pago' && t.pago_fora && <Faixa tom="atencao">Registrado como <strong>já pago fora do sistema</strong>, sem programação nem aprovação.{observacaoDoPagoFora(t) ? ` Observação: ${observacaoDoPagoFora(t)}` : ''}</Faixa>}
             {t.travado && <Faixa tom="erro">Pagamento travado: {textoDaTrava(t)}. Só se aprova e paga depois de o Admin ou o gerente liberar, com motivo.</Faixa>}
             {!t.travado && t.trava?.liberada && <Faixa tom="atencao">Trava liberada por {t.trava.liberada_por || '—'} em {quando(t.trava.liberada_em)}: {t.trava.liberada_motivo || '—'} ({textoDaTrava(t)}).</Faixa>}

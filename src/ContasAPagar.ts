@@ -62,6 +62,8 @@ export type Titulo = {
   comprovante: string | null; comprovante_nome: string | null; baixa_em: string | null; baixa_por: string | null;
   /** O motivo, quando o título foi registrado como já pago fora do sistema (nulo = baixa normal ou não pago). */
   pago_fora: string | null;
+  // 26/12/2026, conciliação: a baixa confirmada pelo extrato (sem comprovante) e a de título que não tinha aprovação
+  pago_pelo_extrato?: boolean; pago_sem_aprovacao?: boolean;
   // P3b: a conta lançada à mão e a de conta fixa (no título de nota tudo vem nulo)
   descricao: string | null; categoria_id: string | null; categoria: string | null; competencia: string | null; rateio: ParteDoRateioLida[] | null;
   referente_tipo: string | null; referente_id: string | null; referente_descricao: string | null; conta_fixa_id: string | null; conta_fixa_numero: string | null;
@@ -161,6 +163,7 @@ export function lerTitulo(b: unknown): Titulo | null {
     pago_em: dia(b.pago_em), pago_conta_id: texto(b.pago_conta_id), pago_conta: texto(b.pago_conta), valor_pago: numero(b.valor_pago), juros: numero(b.juros), multa: numero(b.multa),
     desconto: numero(b.desconto), comprovante: texto(b.comprovante), comprovante_nome: texto(b.comprovante_nome), baixa_em: texto(b.baixa_em), baixa_por: texto(b.baixa_por),
     pago_fora: texto(b.pago_fora),
+    pago_pelo_extrato: b.pago_pelo_extrato === true, pago_sem_aprovacao: b.pago_sem_aprovacao === true,
     descricao: texto(b.descricao), categoria_id: texto(b.categoria_id), categoria: texto(b.categoria), competencia: dia(b.competencia),
     rateio: Array.isArray(b.rateio) ? b.rateio.filter(ehObjeto).map(r => ({ centro_custo_id: String(r.centro_custo_id ?? ''), percentual: numero(r.percentual) ?? 0,
       codigo: texto(r.codigo), nome: texto(r.nome) })).filter(r => r.centro_custo_id) : null,
@@ -495,6 +498,8 @@ export function textoDaTrava(t: Pick<Titulo, 'trava'>): string {
 
 /** O selo da etapa (ao lado do vencimento). Vermelho = travado. */
 export function seloDaEtapa(t: Titulo): { texto: string; familia: FamiliaDoSelo } | null {
+  if (t.situacao === 'pago' && t.pago_sem_aprovacao) return { texto: 'Pago sem aprovação', familia: 'erro' };
+  if (t.situacao === 'pago' && t.pago_pelo_extrato) return { texto: 'Baixa pelo extrato', familia: 'info' };
   if (t.situacao === 'pago' && t.pago_fora) return { texto: 'Pago fora do sistema', familia: 'info' };
   if (t.situacao !== 'aberto') return null;
   if (t.travado) return { texto: 'Travado: nota × pedido', familia: 'erro' };

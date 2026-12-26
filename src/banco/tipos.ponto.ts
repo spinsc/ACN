@@ -152,6 +152,7 @@ export type Database = {
       }
       auth_usuarios: {
         Row: {
+          ver_saldos: boolean
           abas_permitidas: any
           ativo: boolean | null
           auth_id: string | null
@@ -185,6 +186,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ver_saldos?: boolean
           abas_permitidas?: any
           ativo?: boolean | null
           auth_id?: string | null
@@ -217,6 +219,7 @@ export type Database = {
           whatsapp?: string | null
         }
         Update: {
+          ver_saldos?: boolean
           abas_permitidas?: any
           ativo?: boolean | null
           auth_id?: string | null
