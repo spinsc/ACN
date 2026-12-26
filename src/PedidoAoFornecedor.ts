@@ -88,15 +88,19 @@ export function enviosDoPedido(
   return { envios, semEmail, semItens };
 }
 
-export const assuntoDoPedido = (p: PedidoParaEnviar): string =>
-  `Pedido de compra ${p.numero_oc || p.numero_pedido || ''} — ${rotuloDaEmpresa(p.empresa)}`.replace(/\s+/g, ' ').trim();
+export const assuntoDoPedido = (p: PedidoParaEnviar, substitui = false): string =>
+  `${substitui ? 'ATUALIZAÇÃO — ' : ''}Pedido de compra ${p.numero_oc || p.numero_pedido || ''} — ${rotuloDaEmpresa(p.empresa)}`.replace(/\s+/g, ' ').trim();
+
+/** O texto que o histórico do pedido guarda quando o e-mail sai. É por ele que se sabe que o fornecedor já recebeu este pedido antes. */
+export const textoDoEnvio = (nome: string, email: string): string => `Pedido enviado por e-mail a ${nome} (${email}).`;
+export const jaEnviadoA = (historico: { motivo?: string | null }[], nome: string): boolean => historico.some(h => String(h.motivo || '').startsWith(`Pedido enviado por e-mail a ${nome} (`));
 
 const esc = (v: unknown): string => String(v ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 const reais = (v: number): string => v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBR = (d: string): string => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d); return m ? `${m[3]}/${m[2]}/${m[1]}` : d; };
 
 /** O que o fornecedor lê. Os preços são os do próprio fornecedor; sem preço por item, o e-mail diz "conforme a cotação". */
-export function corpoDoPedido(p: PedidoParaEnviar, e: Envio, perfil: PerfilDaEmpresa | null, quem: { nome?: string | null; email?: string | null }): string {
+export function corpoDoPedido(p: PedidoParaEnviar, e: Envio, perfil: PerfilDaEmpresa | null, quem: { nome?: string | null; email?: string | null }, substitui = false): string {
   const temValor = e.linhas.every(l => l.valorUnitario != null);
   const soma = temValor ? e.linhas.reduce((s, l) => s + (l.valorUnitario as number) * l.quantidade, 0) : 0;
   const extras: [string, number][] = [];
@@ -117,6 +121,7 @@ export function corpoDoPedido(p: PedidoParaEnviar, e: Envio, perfil: PerfilDaEmp
   return `<div style="font-family:Arial,sans-serif;font-size:14px;color:#111">
 <p>Prezados,</p>
 <p>Segue o nosso <strong>pedido de compra ${esc(p.numero_oc || p.numero_pedido)}</strong>.</p>
+${substitui ? '<p><strong>Atenção: este pedido substitui o que foi enviado antes com o mesmo número.</strong> Vale só esta versão.</p>' : ''}
 ${comprador.length ? `<p><strong>Comprador (faturar para)</strong><br>${comprador.map(esc).join('<br>')}</p>` : ''}
 <table style="border-collapse:collapse;width:100%">
 <tr style="background:#f1f5f9"><th style="padding:6px 8px;text-align:left">Item</th><th style="padding:6px 8px;text-align:right">Quantidade</th>${temValor ? '<th style="padding:6px 8px;text-align:right">Valor unitário</th><th style="padding:6px 8px;text-align:right">Total</th>' : ''}</tr>

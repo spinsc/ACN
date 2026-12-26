@@ -2,16 +2,18 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 // O disparo do e-mail na confirmação da compra (26/12/2026), com o banco e o envio simulados. Dados inventados.
 
-const estado: { pedido: unknown; cotacoes: unknown; fornecedores: unknown; erroFornecedor: unknown; envio: unknown } = { pedido: null, cotacoes: null, fornecedores: null, erroFornecedor: null, envio: null };
+const estado: { pedido: unknown; cotacoes: unknown; fornecedores: unknown; erroFornecedor: unknown; envio: unknown; antes: unknown } = { pedido: null, cotacoes: null, fornecedores: null, erroFornecedor: null, envio: null, antes: [] };
 const enviados: { to: string; subject: string; html: string }[] = [];
 
 vi.mock('../../banco', () => {
   const consulta = (tabela: string) => {
-    const resposta = () => tabela === 'pcp_pedidos_compra' ? { data: estado.pedido, error: null }
+    const resposta = () => tabela === 'pcp_pedidos_compra_historico' ? { data: estado.antes, error: null }
+      : tabela === 'pcp_pedidos_compra' ? { data: estado.pedido, error: null }
       : tabela === 'pcp_cotacoes_fornecedores' ? { data: estado.cotacoes, error: null }
         : { data: estado.fornecedores, error: estado.erroFornecedor };
     const q: Record<string, unknown> = {};
     q.select = () => q; q.eq = () => q; q.single = async () => resposta();
+    q.then = (ok: (v: unknown) => unknown) => Promise.resolve(resposta()).then(ok);   // a consulta que termina no filtro
     q.in = async () => resposta();
     return q;
   };
@@ -30,6 +32,7 @@ beforeEach(() => {
   estado.cotacoes = [{ id: 'c1', fornecedor_id: 'f1', itens: [{ indice: 0, valor_unitario: 10 }] }];
   estado.fornecedores = [{ id: 'f1', nome: 'Fornecedor Um', email: 'um@exemplo.com.br', recebe_pedido_automatico: true }];
   estado.erroFornecedor = null;
+  estado.antes = [];
   estado.envio = { data: { ok: true }, error: null };
 });
 
@@ -46,6 +49,12 @@ describe('envio do pedido ao confirmar a compra', () => {
     expect(r.enviados).toEqual([]);
     expect(r.falhas[0]).toContain('o e-mail NÃO saiu (SMTP não configurado)');
     expect(historico[0]).toContain('FALHA');
+  });
+  it('quem já tinha recebido é avisado de que a nova versão substitui a anterior', async () => {
+    estado.antes = [{ motivo: 'Pedido enviado por e-mail a Fornecedor Um (um@exemplo.com.br).' }];
+    await mandar();
+    expect(enviados[0].subject).toBe('ATUALIZAÇÃO — Pedido de compra OC-2030-0001 — ACN');
+    expect(enviados[0].html).toContain('substitui o que foi enviado antes');
   });
   it('não marcado: nada sai e nada é dito', async () => {
     estado.fornecedores = [{ id: 'f1', nome: 'Fornecedor Um', email: 'um@exemplo.com.br', recebe_pedido_automatico: false }];

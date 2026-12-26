@@ -4,7 +4,7 @@ import { bancoCompras as supabase } from './banco';
 import { lerPerfisDasEmpresas } from './EmpresasDados';
 import { perfilDaEmpresa } from './Empresas';
 import {
-  assuntoDoPedido, corpoDoPedido, enviosDoPedido, vencedorasParaEnviar, type CotacaoVencedora, type DataCombinada, type FornecedorParaEnviar,
+  assuntoDoPedido, corpoDoPedido, enviosDoPedido, jaEnviadoA, textoDoEnvio, vencedorasParaEnviar, type CotacaoVencedora, type DataCombinada, type FornecedorParaEnviar,
 } from './PedidoAoFornecedor';
 
 export type ResultadoDoEnvio = { enviados: string[]; falhas: string[] };
@@ -35,16 +35,20 @@ export async function enviarPedidoAosFornecedores({ pedidoId, datas, quem, regis
     const perfis = await lerPerfisDasEmpresas();
     const perfil = perfilDaEmpresa(pedido.empresa, perfis.perfis);
     if (!perfil) { r.falhas.push(`Não foi possível ler os dados da empresa que compra${perfis.erro ? ` (${perfis.erro})` : ''}: nenhum pedido foi enviado.`); return r; }
+    // o fornecedor que já recebeu este pedido (compra desfeita e confirmada de novo) é avisado de que esta versão substitui a anterior
+    const { data: antes, error: e3 } = await supabase.from('pcp_pedidos_compra_historico').select('motivo').eq('pedido_id', pedidoId).eq('tipo', 'envio_fornecedor');
+    if (e3) { r.falhas.push(`Não foi possível conferir se o pedido já tinha sido enviado (${e3.message}): nenhum pedido foi enviado por e-mail.`); return r; }
     for (const e of envios) {
+      const substitui = jaEnviadoA(antes || [], e.fornecedor.nome);
       let erro = '';
       try {
-        const { data, error } = await supabase.functions.invoke('send-email', { body: { to: e.email, subject: assuntoDoPedido(pedido), html: corpoDoPedido(pedido, e, perfil, quem) } });
+        const { data, error } = await supabase.functions.invoke('send-email', { body: { to: e.email, subject: assuntoDoPedido(pedido, substitui), html: corpoDoPedido(pedido, e, perfil, quem, substitui) } });
         if (error || data?.error) erro = String(data?.error || error?.message);
       // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
       } catch (x: any) { erro = String(x?.message || x); }
       if (erro) r.falhas.push(`${e.fornecedor.nome}: o e-mail NÃO saiu (${erro}).`);
       else r.enviados.push(`${e.fornecedor.nome} (${e.email})`);
-      await registrar(erro ? `FALHA ao enviar o pedido por e-mail a ${e.fornecedor.nome} (${e.email}): ${erro}` : `Pedido enviado por e-mail a ${e.fornecedor.nome} (${e.email}).`);
+      await registrar(erro ? `FALHA ao enviar o pedido por e-mail a ${e.fornecedor.nome} (${e.email}): ${erro}` : textoDoEnvio(e.fornecedor.nome, e.email));
     }
   // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
   } catch (x: any) {
