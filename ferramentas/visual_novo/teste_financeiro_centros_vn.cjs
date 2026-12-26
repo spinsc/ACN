@@ -22,7 +22,7 @@ const foto = (p, n) => (FOTOS ? p.screenshot({ path: path.join(FOTOS, 'fin-' + n
 async function abrirEm(rota, o = {}) {
   const b = D.criar(o.dados); if (o.antes) o.antes(b);
   const t = await entrar({ largura: 1440, altura: 900, visaoDosCadastros: 'lista', simular: b.ler, escritaSimulada: b.gravar, ...o, usuario: { ...USUARIO_ADMIN, ...(o.usuario || {}) } }), p = t.page;
-  await p.goto(BASE + '#/' + rota, { waitUntil: 'domcontentloaded' }); await esperarSistema(p); await p.waitForSelector('.acn-fin .acn-vn-item, .acn-fin table, .acn-fin .acn-faixa, .acn-fin .acn-empty', { timeout: 60000 }); await espera(700);
+  await p.goto(BASE + '#/' + rota, { waitUntil: 'domcontentloaded' }); await esperarSistema(p); await p.waitForSelector('.acn-fin .acn-vn-item, .acn-fin table, .acn-fin .acn-faixa, .acn-fin .acn-empty', { timeout: 60000 }); await ate(async () => !/^Carregando/.test(await texto(p, '.acn-fin .acn-vn-conteudo .acn-empty')), 20000); await espera(700);
   if (o.escuro) { await p.evaluate(() => document.body.classList.add('dark')); await espera(400); }
   return { ...t, p, b };
 }

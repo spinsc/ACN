@@ -21,7 +21,7 @@ Feito sobre `origin/main` 05e70c61, antes de mexer. Testes de antes: seis itens 
 | Cancelar era o único jeito de sair das janelas de digitar | ganharam o X, que pergunta se há algo por salvar e não fecha durante a gravação |
 | as outras catorze abas | iguais por dentro; só a moldura mudou |
 
-**Consultas e gravações:** nenhuma nova nem mudada.
+**Consultas e gravações:** nenhuma nova nem mudada. A trava aponta `podeDescartarJanela` uma vez a mais: não é permissão, é a pergunta de "não salvo" do X das janelas dos centros (`CentroCustoJanela.tsx`).
 
 ## src/FinanceiroTab.tsx (58)
 
