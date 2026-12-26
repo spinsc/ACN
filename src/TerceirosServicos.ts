@@ -138,7 +138,7 @@ export async function pedirServicos(p: PedidoDeServicos): Promise<RespostaDoBanc
 }
 
 /** Altera os dados de UM serviço (descrição, prestador, valor combinado, local, dia desejado, observação, peças e anexos); só vale se ele ainda está em `statusEsperado`. */
-export async function atualizarServico(id: string, dados: Record<string, Livre>, statusEsperado: string): Promise<RespostaDoBanco<ServicoDeTerceiro>> {
+export async function atualizarServico(id: string, dados: Record<string, unknown>, statusEsperado: string): Promise<RespostaDoBanco<ServicoDeTerceiro>> {
   const r = await chamar<unknown>('terceiros_atualizar', { p_id: id, p_dados: dados, p_status_esperado: statusEsperado });
   if (!r.ok) return falhou<ServicoDeTerceiro>(r.erro, r.codigo);
   const c = conferirLinhas(r.dados, [id]);
@@ -158,7 +158,7 @@ export async function alterarAnexos(id: string, anexos: AnexoDoServico[]): Promi
 }
 
 /** O mesmo ajuste em vários serviços (prestador, valor combinado, local, dia desejado, observação): tudo ou nada. */
-export async function atualizarVarios(ids: string[], dados: Record<string, string>, statusEsperado: string): Promise<RespostaDoBanco<ServicoDeTerceiro[]>> {
+export async function atualizarVarios(ids: string[], dados: Record<string, unknown>, statusEsperado: string): Promise<RespostaDoBanco<ServicoDeTerceiro[]>> {
   const r = await chamar<unknown>('terceiros_atualizar_varios', { p_ids: ids, p_dados: dados, p_status_esperado: statusEsperado });
   return r.ok ? conferirLinhas(r.dados, ids) : falhou<ServicoDeTerceiro[]>(r.erro, r.codigo);
 }

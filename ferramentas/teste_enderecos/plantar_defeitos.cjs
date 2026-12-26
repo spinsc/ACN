@@ -380,7 +380,7 @@ const DEFEITOS = [
     { arquivo: 'src/VistoriasPatio.tsx', de: "aberto: modalVer?.id ? String(modalVer.id) : null,", para: "aberto: null," },
   ] },
   { id: 'vc', nome: 'a janela da ficha perde o botão "Copiar link"', cenarios: '^C100', trocas: [
-    { arquivo: 'src/VistoriasPatio.tsx', de: "<Botao variante=\"discreto\" pequeno icone={mdiLink} aria-label=\"Copiar o link desta vistoria\"", para: "<Botao style={{ display: 'none' }} aria-label=\"x\" data-defeito=\"1\"" },
+    { arquivo: 'src/VistoriasVn.tsx', de: "<Botao variante=\"discreto\" pequeno icone={mdiLink} aria-label=\"Copiar o link desta vistoria\"", para: "<Botao style={{ display: 'none' }} aria-label=\"x\" data-defeito=\"1\"" },
   ] },
   { id: 'vd', nome: 'a ficha não se fecha quando o endereço deixa de ser o dela (o Voltar não a fecha)', cenarios: '^C97', trocas: [
     { arquivo: 'src/VistoriasPatio.tsx', de: "fechar: () => setModalVer(null),", para: "fechar: () => {}," },

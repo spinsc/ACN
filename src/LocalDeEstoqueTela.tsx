@@ -33,7 +33,7 @@ export function CelulaDoLocal({ item, pode, onGravado }: { item: { id: string; n
     const r = await gravarLocal(item.id, valor);
     setGravando(false);
     if (r.erro) {
-      mostrarAviso(`Não foi possível gravar o endereço de "${item.nome}": ${r.erro}`, 'erro');
+      mostrarAviso(`Não foi possível gravar o endereço "${valor.trim().toUpperCase()}" de "${item.nome}": ${r.erro}`, 'erro');
       fechado.current = false;   // o que foi digitado fica no campo para tentar de novo
       return;
     }

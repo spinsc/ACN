@@ -1,13 +1,14 @@
 // A janela "Fechar o mês" de um prestador (24/12/2026): reúne os serviços realizados e ainda sem pedido, confere com o número e o total da nota e só então abre o pedido de
 // pagamento de sempre, já preenchido. Quando a soma não bate, a diferença aparece em vermelho e o botão fica desligado ("corrigir antes", decisão do Matheus). Regras em TerceirosFechamento.ts.
 import React, { useMemo, useState } from 'react';
-import { mdiCashMultiple, mdiClose } from '@mdi/js';
+import { mdiCashMultiple } from '@mdi/js';
 import { Botao, Faixa } from './Interface';
 import { CampoMoeda } from './CampoMoeda';
 import { reaisDoServico, type ServicoDeTerceiro } from './TerceirosFluxo';
 import { motivoQueNaoPedePagamento } from './TerceirosPagamento';
 import { contaDoFechamento, erroDoFechamento, mesDoServico, mesesComPendencia, prestadoresDoMes, rotuloDoMes, servicosDoFechamento, textoDaDiferenca } from './TerceirosFechamento';
 import type { PrestadorDeTerceiros, TipoDeServico } from './TerceirosModelo';
+import { JanelaVn } from './VisualNovoJanela';
 import type { UsuarioLogado } from './UsuarioLogado';
 
 const diaBR = (d: string | null): string => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}` : '—');
@@ -48,10 +49,13 @@ export function JanelaDoFechamento({ servicos, prestadores, tipos, currentUser, 
   );
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-terc-fech-box" role="dialog" aria-label="Fechar o mês de um prestador">
-        <div className="acn-modal-cab"><span className="modal-title">Fechar o mês de um prestador</span><Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} /></div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn nome="Fechar o mês de um prestador" titulo="Fechar o mês de um prestador" tamanho="media" className="acn-tcv acn-terc-fech-box" onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" icone={mdiCashMultiple} disabled={!prestador || !!impedimento} title={impedimento || 'Abre o pedido de pagamento com os serviços marcados e a nota'}
+            onClick={() => aoPedir(marcados, numero.trim(), total as number)}>Pedir pagamento da nota</Botao>
+        <Botao onClick={onClose}>Fechar</Botao>
+      </>}>
+      <div className="acn-form-cheio acn-tcv-corpo">
           {!meses.length && <Faixa tom="info">Não há serviço realizado, com valor e sem pedido de pagamento. Os de mais de 120 dias aparecem depois de "Mostrar todos" na Lista.</Faixa>}
           {!!meses.length && (
             <>
@@ -99,13 +103,7 @@ export function JanelaDoFechamento({ servicos, prestadores, tipos, currentUser, 
               )}
             </>
           )}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose}>Fechar</Botao>
-          <Botao variante="primario" icone={mdiCashMultiple} disabled={!prestador || !!impedimento} title={impedimento || 'Abre o pedido de pagamento com os serviços marcados e a nota'}
-            onClick={() => aoPedir(marcados, numero.trim(), total as number)}>Pedir pagamento da nota</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }

@@ -1,6 +1,6 @@
 /* Quadro comparativo de cotações (08/12/2026). A primeira coluna fica parada e o resto rola de lado quando há muitos fornecedores.
    html body: a regra geral de tabelas e de .modal-box pesa mais que a classe sozinha. */
-html body .modal-box.acn-modal-cadastro.acn-cmpq-jan .acn-modal-corpo { display: flex; flex-direction: column; gap: 12px; }
+.acn-cmpq-corpo { display: flex; flex-direction: column; gap: 12px; }
 .acn-cmpq-resumo { display: flex; flex-wrap: wrap; gap: 10px; }
 .acn-cmpq-resumo > div { flex: 1 1 240px; display: grid; gap: 2px; padding: 10px 14px; border: 1px solid var(--acn-line); border-radius: 10px; background: var(--acn-surface-2); }
 .acn-cmpq-resumo span, .acn-cmpq-resumo em { font-size: 12px; font-style: normal; color: var(--acn-muted); }

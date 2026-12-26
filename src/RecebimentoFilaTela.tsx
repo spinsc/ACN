@@ -1,7 +1,9 @@
 // Peças de tela das melhorias da aba "Aguardando Recebimento" (11/12/2026, pedido do Matheus): a barra da fila (busca, chave da DANFE, filtros,
 // ordem e imprimir), o aviso da chave lida, o campo de fotos da janela de receber e a montagem da folha de conferência.
 // As regras estão em RecebimentoFila.ts, RecebimentoLotes.ts e RecebimentoImpressao.ts.
+import type React from 'react';
 import { Botao, Faixa, Chips } from './Interface';
+import { BarraVn, BuscaVn } from './VisualNovo';   // visual novo (etapa 12, 25/12/2026)
 import { mdiPrinterOutline, mdiTrayArrowDown, mdiPlus } from '@mdi/js';
 import { FILTROS_DA_FILA, ORDENS_DA_FILA, textoDaSequencia, type ChaveDaNfe, type FiltroDaFila } from './RecebimentoFila';
 import { FOTOS_DO_RECEBIMENTO, erroDasFotos } from './RecebimentoLotesDados';
@@ -14,15 +16,18 @@ import { nomeDoPedido } from './NomeDoPedido';
 import type { PedidoCompra } from './PedidoCompraTipo';
 
 /** A barra do alto da fila: o campo que busca e lê a chave da DANFE (o leitor de código de barras "digita" e aperta Enter), os filtros com a contagem, a ordem e imprimir. */
-export function BarraDaFila({ busca, onBusca, onEnter, filtro, onFiltro, contagem, ordem, onOrdem, visiveis, onImprimir }: {
+export function BarraDaFila({ busca, onBusca, onEnter, filtro, onFiltro, contagem, ordem, onOrdem, visiveis, onImprimir, visao }: {
+  /** Lista, Tabela, Recebidos e Pátio, à direita */
+  visao: React.ReactNode;
   busca: string; onBusca: (v: string) => void; onEnter: () => void;
   filtro: string; onFiltro: (v: string) => void; contagem: Record<FiltroDaFila, number>;
   ordem: string; onOrdem: (v: string) => void; visiveis: number; onImprimir: () => void;
 }) {
   return (
-    <div className="acn-rec-barra" data-barra-fila>
-      <input className="acn-input acn-rec-busca" value={busca} onChange={(e) => onBusca(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') onEnter(); }}
-        placeholder="Buscar ou ler a chave da DANFE" title="Busca por pedido, OC, fornecedor, item ou para quem; também lê a chave da DANFE (44 dígitos) do leitor de código de barras" aria-label="Buscar na fila ou ler a chave da DANFE" data-busca-fila />
+    <BarraVn direita={visao}>
+      <div className="acn-rec-filtros" data-barra-fila>
+      <BuscaVn className="acn-rec-busca" valor={busca} onChange={onBusca} onKeyDown={(e) => { if (e.key === 'Enter') onEnter(); }}
+        dica="Buscar ou ler a chave da DANFE" title="Busca por pedido, OC, fornecedor, item ou para quem; também lê a chave da DANFE (44 dígitos) do leitor de código de barras" aria-label="Buscar na fila ou ler a chave da DANFE" data-busca-fila="" />
       <select className="acn-input acn-rec-ordem" value={ordem} onChange={(e) => onOrdem(e.target.value)} aria-label="Ordem da fila">
         {ORDENS_DA_FILA.map((o) => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
       </select>
@@ -32,7 +37,8 @@ export function BarraDaFila({ busca, onBusca, onEnter, filtro, onFiltro, contage
       </Botao>
       <Chips rotulo="Mostrar" ativo={filtro} onChange={onFiltro}
         itens={FILTROS_DA_FILA.map((f) => ({ id: f.id, rotulo: `${f.rotulo} (${contagem[f.id] ?? 0})` }))} />
-    </div>
+      </div>
+    </BarraVn>
   );
 }
 

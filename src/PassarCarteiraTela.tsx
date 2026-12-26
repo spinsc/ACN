@@ -1,6 +1,9 @@
 // A janela "Passar cards e OPs" (Onda 7.3 do PLANO_COMERCIAL.md; D38 a D40). Escolhe de quem e para quem, marca o que vai (tudo marcado de partida) e confirma.
 import React, { useEffect, useState } from 'react';
-import { Botao, BotaoFechar, Faixa } from './Interface';
+import { Botao, Faixa } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-op.css';
+import './visual-novo-comercial.css';
 import { confirmar, mostrarAviso } from './Feedback';
 import { lerCarteira, passarCarteira, type Carteira } from './PassarCarteiraDados';
 import { cardsDaPessoa, opsDaPessoa, pessoasComCarteira, motivoQueNaoPassa, perguntaDaPassagem, oQueVai, foraDoQuadro, chaveDaPessoa, SEM_RESPONSAVEL } from './PassarCarteira';
@@ -76,22 +79,26 @@ export default function PassarCarteiraTela({ currentUser, onFechar, onFeito }: {
   );
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box" data-teste="janela-carteira">
-        <div className="modal-title">Passar cards e OPs para outra pessoa <BotaoFechar onClick={() => { if (!passando) onFechar(); }} /></div>
+    <JanelaVn titulo="Passar cards e OPs para outra pessoa" teste="janela-carteira" tamanho="media" className="acn-jop-form acn-crm-carteira" onFechar={() => { if (!passando) onFechar(); }}
+      rodape={<>
+          <Botao variante="primario" disabled={!!motivo || passando} title={motivo} onClick={() => { void passar(); }}>
+            {passando ? 'Passando…' : motivo ? 'Passar' : `Passar ${oQueVai(cards.length, ops.length)}`}
+          </Botao>
+          <Botao disabled={passando} onClick={onFechar}>Cancelar</Botao>
+      </>}>
         {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>{erro}</Faixa>}
         {!carteira && !erro && <div className="acn-ajuda">Lendo os cards e as OPs…</div>}
         {carteira && (<>
           <div className="acn-carteira-pessoas">
             <div className="form-group">
-              <label htmlFor="carteira-de">De quem</label>
+              <label className="acn-label" htmlFor="carteira-de">De quem</label>
               <select id="carteira-de" className="acn-input" value={de} onChange={e => { setDe(e.target.value); setFora(new Set()); }}>
                 <option value="">Escolha…</option>
                 {pessoas.map(p => <option key={p.chave} value={p.chave}>{p.nome} — {oQueVai(p.cards, p.ops)}</option>)}
               </select>
             </div>
             <div className="form-group">
-              <label htmlFor="carteira-para">Para quem</label>
+              <label className="acn-label" htmlFor="carteira-para">Para quem</label>
               <select id="carteira-para" className="acn-input" value={para} onChange={e => setPara(e.target.value)}>
                 <option value="">Escolha…</option>
                 {carteira.destinos.filter(d => chaveDaPessoa(d.nome) !== de).map(d => <option key={d.id} value={d.id}>{d.nome}</option>)}
@@ -103,13 +110,6 @@ export default function PassarCarteiraTela({ currentUser, onFechar, onFeito }: {
           {lista('OPs não entregues', minhasOps.map(o => ({ id: o.id, texto: o.opl, detalhe: [o.cliente_nome || '', o.status_geral || ''].filter(Boolean).join(' · ') })))}
           {de && !meusCards.length && !minhasOps.length && <div className="acn-ajuda">Não há o que passar.</div>}
         </>)}
-        <div className="acn-opl-botoes">
-          <Botao disabled={passando} onClick={onFechar}>Cancelar</Botao>
-          <Botao variante="primario" disabled={!!motivo || passando} title={motivo} onClick={() => { void passar(); }}>
-            {passando ? 'Passando…' : motivo ? 'Passar' : `Passar ${oQueVai(cards.length, ops.length)}`}
-          </Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

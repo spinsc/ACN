@@ -5,9 +5,10 @@
 //    fornecedores do pedido, para quem é, quem pediu, as observações e os anexos. Funciona para quem não tem a aba Compras.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useEffect, useState } from 'react';
-import { Botao, Faixa, Selo, BotaoFechar } from './Interface';
-import Icone from './Icone';
-import { mdiTrayArrowDown, mdiClipboardListOutline, mdiRestore } from '@mdi/js';
+import { Botao, Faixa, Selo } from './Interface';
+import { LinhaVn, ParteVn } from './VisualNovo';   // visual novo (etapa 12, 25/12/2026)
+import { JanelaVn } from './VisualNovoJanela';
+import { mdiTrayArrowDown, mdiRestore } from '@mdi/js';
 import { itensDaEntrega, quantidadeBr, resumoDosItens, posicoesParaPessoa, type Conferencia, type ItemParaReceber, type ListaDaEntrega, type LinhaConferida } from './RecebimentoItens';
 import { lerPedidoInteiro, lerUnidades, idsDosItens } from './RecebimentoItensDados';
 import { lerEntregas, entregasDoPedido, chaveDaEntrega, dataBr, type Entrega } from './ComprasEntregas';
@@ -141,7 +142,7 @@ export function paraQuemE(p: PedidoCompra | null | undefined): string {
   return p.opl ? `OP ${p.opl}` : '';
 }
 
-const Linha = ({ k, v }: { k: string; v?: React.ReactNode }) => (v ? <div className="acn-ficha-linha"><span>{k}</span><span>{v}</span></div> : null);
+const Linha = ({ k, v }: { k: string; v?: React.ReactNode }) => (v ? <LinhaVn nome={k}>{v}</LinhaVn> : null);
 const diaBrDoTexto = (d: unknown) => (String(d || '').slice(0, 10).match(/^\d{4}-\d{2}-\d{2}$/) ? dataBr(d) : '');
 
 /**
@@ -179,23 +180,26 @@ export function ModalVerPedido({ pedido: pedidoDaLinha, entrega, currentUser, on
   const jaRecebida = atual?.situacao === 'recebida';
 
   return (
-    <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-rec-jan" role="dialog" aria-label={`Pedido ${p.numero_pedido || ''}: o que deve chegar`} data-teste="ver-pedido-recebimento">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiClipboardListOutline} size={16} /> Pedido {p.numero_pedido || p.numero_oc || '—'}{varias ? ` · ${fornecedor}` : ''}</span>
-          <BotaoFechar onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo">
-          <div className="acn-modal-sub">
-            {nomeDoPedido(p) || '—'}{p.numero_oc ? ` · ${p.numero_oc}` : ''} · Fornecedor: {fornecedor}
-            {' · '}{p.coletado_em ? `coletado em ${dataBr(p.coletado_em)}` : `${p.forma_recebimento === 'coleta' ? 'coleta' : 'previsão'} ${dataBr((atual || entrega)?.data_prevista ?? p.data_prevista_recebimento)}`}
-          </div>
+    <JanelaVn className="acn-rec-jan" tamanho="media" teste="ver-pedido-recebimento" nome={`Pedido ${p.numero_pedido || ''}: o que deve chegar`} onFechar={onClose}
+      titulo={`Pedido ${p.numero_pedido || p.numero_oc || '—'}${varias ? ` · ${fornecedor}` : ''}`}
+      sub={<>
+        {nomeDoPedido(p) || '—'}{p.numero_oc ? ` · ${p.numero_oc}` : ''} · Fornecedor: {fornecedor}
+        {' · '}{p.coletado_em ? `coletado em ${dataBr(p.coletado_em)}` : `${p.forma_recebimento === 'coleta' ? 'coleta' : 'previsão'} ${dataBr((atual || entrega)?.data_prevista ?? p.data_prevista_recebimento)}`}
+      </>}
+      rodape={<>
+        {onReceber && !jaRecebida && (
+          <Botao variante="primario" icone={mdiTrayArrowDown} disabled={receberDesligado || !lido || !!lido.erro} onClick={() => onReceber(p, atual || entrega)}>
+            Receber {varias ? 'esta entrega' : 'este pedido'}
+          </Botao>
+        )}
+        <Botao onClick={onClose}>Fechar</Botao>
+      </>}>
+        <div className="acn-rec-corpo">
           {!lido && <div className="acn-ajuda">Lendo o pedido…</div>}
           {lido?.erro && <Faixa tom="erro">Não foi possível ler o pedido inteiro ({lido.erro}). O que aparece abaixo é só o que a fila já tinha; feche e abra de novo.</Faixa>}
           {jaRecebida && <Faixa tom="info">Esta entrega já foi recebida{atual?.data_recebimento_real ? ` em ${dataBr(atual.data_recebimento_real)}` : ''}. Atualize a fila.</Faixa>}
 
-          <div className="acn-quadro" data-itens-da-entrega>
-            <div className="acn-quadro-titulo">{varias ? `O que deve chegar de ${fornecedor}` : 'O que deve chegar'}</div>
+          <div data-itens-da-entrega><ParteVn titulo={varias ? `O que deve chegar de ${fornecedor}` : 'O que deve chegar'}>
             <AvisosDaLista lista={lista} />
             {lista.itens.length === 0
               ? <div className="acn-ajuda">{lido ? 'O pedido não tem lista de itens: o que chega é o descrito no pedido.' : 'Lendo…'}</div>
@@ -217,11 +221,10 @@ export function ModalVerPedido({ pedido: pedidoDaLinha, entrega, currentUser, on
                 </div>
               )}
             {lido?.erroUnidades && <div className="acn-ajuda">Não foi possível ler a unidade dos itens no cadastro ({lido.erroUnidades}).</div>}
-          </div>
+          </ParteVn></div>
 
           {outras.length > 0 && (
-            <div className="acn-quadro" data-outros-fornecedores>
-              <div className="acn-quadro-titulo">Outros fornecedores deste pedido (chegam separados)</div>
+            <div data-outros-fornecedores><ParteVn titulo="Outros fornecedores deste pedido (chegam separados)"><div className="acn-pcp-caixa">
               {outras.map((e) => {
                 const dela = itensDaEntrega(p, e, true, lido?.unidades);
                 return (
@@ -236,11 +239,10 @@ export function ModalVerPedido({ pedido: pedidoDaLinha, entrega, currentUser, on
                   </div>
                 );
               })}
-            </div>
+            </div></ParteVn></div>
           )}
 
-          <div className="acn-quadro">
-            <div className="acn-quadro-titulo">Para quem é</div>
+          <ParteVn titulo="Para quem é"><div className="acn-pcp-caixa">
             <div>
               <Linha k="Para" v={paraQuemE(p) || 'Uso geral (sem vínculo)'} />
               <Linha k="Solicitado por" v={solicitante} />
@@ -248,24 +250,12 @@ export function ModalVerPedido({ pedido: pedidoDaLinha, entrega, currentUser, on
               <Linha k="Centro de custo" v={p.centro_custo} />
               <Linha k="Prazo desejado" v={diaBrDoTexto(p.prazo_entrega)} />
             </div>
-            {obsCompra && <div><div className="acn-quadro-titulo">Observações da compra</div><div className="acn-prod-texto">{obsCompra}</div></div>}
-            {p.observacoes && <div><div className="acn-quadro-titulo">Observações</div><div className="acn-prod-texto">{String(p.observacoes)}</div></div>}
-          </div>
+            {obsCompra && <div><strong>Observações da compra</strong><div className="acn-prod-texto">{obsCompra}</div></div>}
+            {p.observacoes && <div><strong>Observações</strong><div className="acn-prod-texto">{String(p.observacoes)}</div></div>}
+          </div></ParteVn>
 
-          <div className="acn-quadro">
-            <div className="acn-quadro-titulo">Anexos do pedido</div>
-            <AnexosCompra pedido={p} currentUser={currentUser} podeEditar={false} />
-          </div>
+          <ParteVn titulo="Anexos do pedido"><AnexosCompra pedido={p} currentUser={currentUser} podeEditar={false} /></ParteVn>
         </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose}>Fechar</Botao>
-          {onReceber && !jaRecebida && (
-            <Botao variante="primario" icone={mdiTrayArrowDown} disabled={receberDesligado || !lido || !!lido.erro} onClick={() => onReceber(p, atual || entrega)}>
-              Receber {varias ? 'esta entrega' : 'este pedido'}
-            </Botao>
-          )}
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

@@ -15,6 +15,7 @@ import { abrirOpPeloEndereco } from './OpNoEndereco';
 import { ehCodigoInterno } from './Rotas';
 import { mdiLinkVariant, mdiClose } from '@mdi/js';
 import type { Livre } from './LivreTipos';
+import type { FichaDaFormacao } from './FormacaoTipos';
 
 export interface VinculoValue { tipo: string; id: string; descricao: string; }
 
@@ -134,11 +135,9 @@ async function buscarPorTipo(tipo: string, q: string): Promise<{ id: string; des
       // o texto digitado vira parte do filtro do banco: vírgula, parênteses e curingas quebram o filtro (e a lista dizia "nada encontrado"), então saem
       const limpo = q.replace(/[,()*%\\]/g, ' ').trim();
       if (limpo.length < 2) return [];
-      const lk = `%${limpo}%`;
-      const { data } = await supabase.from('cotacoes_precos').select('id,nome,numero_cotacao,versao')
-        .or(`nome.ilike.${lk},numero_cotacao.ilike.${lk},empresa.ilike.${lk},orgao_cliente.ilike.${lk}`)
-        .order('criado_em', { ascending: false }).limit(8);
-      return (data || []).map((r) => ({ id: String(r.id), descricao: `${r.numero_cotacao || 'sem nº'} — ${r.nome || 'sem nome'}${Number(r.versao) > 1 ? ' · v' + r.versao : ''}` }));
+      // onda 6e: ligar uma demanda a uma formação só precisa do número e do nome (o banco não entrega preço a quem não é do setor)
+      const { data } = await supabase.rpc('formacao_buscar', { p_termo: limpo });
+      return ((data || []) as Pick<FichaDaFormacao, 'id' | 'nome' | 'numero_cotacao' | 'versao'>[]).map((r) => ({ id: String(r.id), descricao: `${r.numero_cotacao || 'sem nº'} — ${r.nome || 'sem nome'}${Number(r.versao) > 1 ? ' · v' + r.versao : ''}` }));
     }
   } catch (_) { /* tabela pode não existir em algum ambiente antigo — falha silenciosa */ }
   return [];

@@ -8,7 +8,9 @@
 // Esta tela só orquestra: lê, filtra, abre as janelas e junta à lista o que o banco confirmou. As regras estão em TerceirosFluxo.ts (e, da Agenda, em TerceirosAgenda.ts) e a leitura e a gravação em TerceirosServicos.ts.
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mdiPlus, mdiRefresh, mdiFileDocumentCheckOutline } from '@mdi/js';
-import { CabecalhoTela, Abas, Botao, Faixa, hojeISO } from './Interface';
+import { Botao, Faixa, hojeISO } from './Interface';
+import { AbasVn, BarraVn, TelaVn, VisaoVn } from './VisualNovo';   // visual novo (etapa 11, 25/12/2026)
+import { useCelular } from './Celular';
 import { mostrarAviso } from './Feedback';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { useAbaNoEndereco } from './AbaNoEndereco';
@@ -23,6 +25,9 @@ import { lerServicos, auditarServicos, cancelarServicos, voltarServicos, descrev
 import { BarraDeFiltros } from './TerceirosFiltros';
 import { QuadroDeTerceiros } from './TerceirosQuadro';
 import { ListaDeTerceiros } from './TerceirosLista';
+import { ListaDosServicos } from './TerceirosListaDetalhe';
+import { VISOES_DOS_SERVICOS, ehVisaoDosServicos, guardarVisao, guardarVisaoDoCadastro, visaoDoCadastro, visaoGuardada, VISOES_DOS_CADASTROS } from './TerceirosVisoes';
+import type { AbaComLista, EscolhaDaLista } from './TerceirosVisoes';
 import { AgendaDeTerceiros } from './TerceirosAgendaTela';
 import { ModalAgendar, ModalRealizar, pedirMotivoValido } from './TerceirosAcoes';
 import { ModalSolicitar } from './TerceirosSolicitar';
@@ -63,14 +68,15 @@ type RecadoDeAbrir = { contexto?: string; contextoId?: string | number; [campo: 
 type JanelaComRecado = { __acnDeepLink?: RecadoDeAbrir | null };
 type VeiculosLidos = { mapa: Record<string, VeiculoDaLigacao>; erro: string | null; lido: boolean };
 import './terceiros.css';
+import './visual-novo-pcp.css';
+import './visual-novo-adaptacao.css';
+import './visual-novo-terceiros.css';
 
 const VAZIO = { lista: [] as never[], erro: null as string | null, lido: false };
 const SERVICOS_VAZIOS: ServicosLidos = { lista: [], erro: null as string | null, lido: false, escondidos: 0, desde: null as string | null };
 const CONFIG_VAZIA: { config: ConfigDoContrato | null; erro: string | null; lido: boolean } = { config: null, erro: null as string | null, lido: false };
-const CHAVE_DA_VISAO = 'acn_terceiros_visao';
 const UM_MINUTO = 60000;   // a regra do custo do banco: uma consulta por minuto por tela, no máximo (CLAUDE.md, "Custo do banco")
 
-const VISOES_DOS_SERVICOS = ['quadro', 'agenda', 'lista'];   // as três visões dos serviços (as outras abas são cadastros)
 const LEITURA_VAZIA = { mapa: new Map<string, never>(), erro: null as string | null, lido: false };   // o que se sabe das demandas de pagamento e das saídas da vistoria ligadas aos serviços (T5)
 
 /**
@@ -93,13 +99,6 @@ const mesclarLeitura = <V,>(antes: MapaLido<V>, lida: { mapa: Map<string, V>; er
 /** Nada a ler desta vez: a leitura completa zera o que se sabia; a de minuto em minuto só tira o erro de antes (o que está guardado já é o último estado de cada um). */
 const semNadaParaLer = <V,>(antes: MapaLido<V>, tudo: boolean): MapaLido<V> => (tudo ? { mapa: new Map<string, V>(), erro: null, lido: true } : (antes.erro || !antes.lido ? { ...antes, erro: null, lido: true } : antes));
 
-/** A última visão que a pessoa usou (Quadro, Agenda ou Lista); o módulo abre sempre no Quadro quando não há nada guardado. O armazenamento pode falhar: aí vale o Quadro. */
-function visaoGuardada(): string {
-  try { const v = localStorage.getItem(CHAVE_DA_VISAO) || ''; return VISOES_DOS_SERVICOS.includes(v) ? v : 'quadro'; } catch { return 'quadro'; }
-}
-function guardarVisao(v: string) {
-  try { localStorage.setItem(CHAVE_DA_VISAO, v); } catch { /* sem armazenamento: na próxima vez abre no Quadro */ }
-}
 
 const fraseDoAgendamento = (linhas: ServicoDeTerceiro[], statusAntes: string): string => {
   const d = linhas[0];
@@ -121,6 +120,15 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
   const [filtros, setFiltros] = useState<FiltrosDeTerceiros>({ ...FILTROS_VAZIOS });
   const [solicitando, setSolicitando] = useState(false);
   const [detalheId, setDetalheId] = useState<string | null>(null);
+  const [editandoId, setEditandoId] = useState<string | null>(null);   // a janela do serviço aberta já na edição (o "Editar dados" do detalhe da Lista)
+  const [escolha, setEscolha] = useState<EscolhaDaLista | null>(null);   // o cartão aberto ao lado, na Lista
+  const celular = useCelular();
+  const [, redesenhar] = useState(0);
+  /** Lista ou Tabela das abas Ordens, Prestadores e Tipos: a escolha fica guardada no navegador, uma por aba */
+  const visaoDaAba = (id: AbaComLista) => ({
+    visao: visaoDoCadastro(id),
+    troca: <VisaoVn ativo={visaoDoCadastro(id)} onChange={v => { guardarVisaoDoCadastro(id, v); redesenhar(n => n + 1); }} itens={VISOES_DOS_CADASTROS} />,
+  });
   const [grupo, setGrupo] = useState<{ ids: string[]; status: string; chave: string } | null>(null);
   const [agendar, setAgendar] = useState<{ servicos: ServicoDeTerceiro[]; statusAtual: string } | null>(null);
   const [realizar, setRealizar] = useState<{ servicos: ServicoDeTerceiro[]; statusAtual: string } | null>(null);
@@ -264,7 +272,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
     setMarcadosPag((a) => { const n = new Set(a); for (const s of alvos) { if (marcar) n.add(s.id); else n.delete(s.id); } return n; });
   }, []);
   const mudarFiltros = useCallback((parte: Partial<FiltrosDeTerceiros>) => setFiltros((f) => ({ ...f, ...parte })), []);
-  const mudarAba = (id: string) => { setAba(id); if (VISOES_DOS_SERVICOS.includes(id)) guardarVisao(id); };
+  const mudarAba = (id: string) => { setAba(id); if (ehVisaoDosServicos(id)) guardarVisao(id); };
   const verTodos = (valor: boolean) => {
     todosRef.current = valor; setTodos(valor); setTrocandoJanela(true);
     carregarServicos(valor, true).finally(() => { if (montada.current) setTrocandoJanela(false); });
@@ -325,7 +333,8 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
     if (frase) mostrarAviso(frase, 'ok');
   }, [currentUser, gravou]);
 
-  const abrirServico = useCallback((s: ServicoDeTerceiro) => setDetalheId(s.id), []);
+  const abrirServico = useCallback((s: ServicoDeTerceiro) => { setEditandoId(null); setDetalheId(s.id); }, []);
+  const editarServico = useCallback((s: ServicoDeTerceiro) => { setEditandoId(s.id); setDetalheId(s.id); }, []);
   // a janela da ordem fica POR BAIXO da do serviço e da do grupo (desenhadas depois): quem abre a ordem a partir delas as fecha, e quem abre um serviço de dentro da ordem o vê por cima dela
   const abrirOrdem = useCallback((id: string) => { setDetalheId(null); setGrupo(null); setOrdemAbertaId(id); }, []);
   const comecarOrdem = useCallback((escolhidos: ServicoDeTerceiro[]) => setMontando(escolhidos), []);
@@ -376,6 +385,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
     ? `${demandas.erro ? 'a situação dos pagamentos pedidos ao Financeiro' : ''}${demandas.erro && saidas.erro ? ' e ' : ''}${saidas.erro ? 'as saídas da vistoria de pátio' : ''} (${demandas.erro || saidas.erro})`
     : '';
 
+  useEffect(() => { if (!detalheId) setEditandoId(null); }, [detalheId]);   // fechada por qualquer caminho, a janela reabre na ficha, não na edição
   const detalhe = detalheId ? lista.find((s) => s.id === detalheId) : null;
   useEffect(() => { if (detalheId && servicos.lido && !detalhe) setDetalheId(null); }, [detalheId, detalhe, servicos.lido]);
 
@@ -403,7 +413,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       }
       const cartao = cartoesDaColuna(lista, s.status).find((c) => (c.tipo === 'grupo' ? c.servicos.some((y) => y.id === s.id) : c.servico.id === s.id));
       // uma janela só (achado no teste da Fase 5, 26/11/2026): trocar de um endereço de serviço para outro deixava a janela de antes aberta por baixo da nova
-      if (cartao?.tipo === 'grupo') { setDetalheId(null); abrirGrupo(cartao, s.id); } else { setGrupo(null); setDetalheId(s.id); }
+      if (cartao?.tipo === 'grupo') { setDetalheId(null); abrirGrupo(cartao, s.id); } else { setGrupo(null); setEditandoId(null); setDetalheId(s.id); }
       setPendente(null);
       return;
     }
@@ -411,7 +421,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
     if (!todosRef.current && !pendente.tentouTodos && !servicos.erro) { setPendente({ ...pendente, tentouTodos: true }); verTodos(true); return; }
     mostrarAviso(servicos.erro
       ? 'Não foi possível abrir o serviço do aviso: a leitura dos serviços falhou. Atualize a tela e tente de novo.'
-      : 'Não encontrei o serviço deste aviso. Confira na Lista, em "Todos" (ele pode ter sido cancelado).', 'atencao');
+      : 'Não encontrei o serviço deste aviso. Confira em "Mais filtros", "Todos" (ele pode ter sido cancelado).', 'atencao');
     setPendente(null);
     if (pendente.doEndereco) tirarEnderecoDoRegistro('terceiros');
   }, [pendente, servicos.lido, lista, servicos.erro, trocandoJanela, abrirGrupo, abrirOrdem]);   // eslint-disable-line react-hooks/exhaustive-deps
@@ -428,120 +438,142 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
 
   const lido = tipos.lido && prestadores.lido && servicos.lido;
   const semTipos = tipos.lido && tipos.lista.length === 0;
-  const mostraServicos = VISOES_DOS_SERVICOS.includes(aba);
+  const mostraServicos = ehVisaoDosServicos(aba);
+  /** o que as janelas do serviço e do grupo, e o detalhe da Lista, recebem da tela */
+  const ligacoes = {
+    mapaTipos, mapaPrestadores, prestadores: prestadores.lista, choques, hoje, currentUser, verValor, aoMover: mover, aoMudou: gravou, aoRecarregar: reler,
+    aoAbrirOrdem: abrirOrdem, aoImprimir: imprimirContrato, aoMontarOrdem: comecarOrdem, ...aoPagamentoESaida,
+  };
+
+  // as abas são os assuntos; Quadro, Agenda, Lista e Tabela são visões da aba Serviços. O endereço continua um só para tudo (#/terceiros/agenda, #/terceiros/ordens)
+  const topo = (
+    <div className="acn-tcv-topo">
+      <AbasVn ativa={mostraServicos ? 'servicos' : aba} onChange={id => mudarAba(id === 'servicos' ? visaoGuardada() : id)} itens={[
+        { id: 'servicos', rotulo: 'Serviços', contagem: servicos.lido ? abertos : null, titulo: 'Película, plotagem, pintura, lavagem e os outros serviços feitos por quem é de fora. Todo mundo pede e todo mundo vê; cada um mexe no que é seu. O número é o dos serviços em aberto: A definir e Agendado' },
+        { id: 'relatorio', rotulo: 'Relatório do mês', titulo: 'Por prestador, no mês: quantos serviços fez, quanto estava combinado, quanto cobrou e o que falta pedir ao Financeiro' },
+        { id: 'ordens', rotulo: 'Ordens de pintura', contagem: ordens.lido ? ordensAndando : null, titulo: 'Ordens de serviço em lote da pintura eletrostática: montar, enviar as peças e registrar o retorno' },
+        { id: 'prestadores', rotulo: 'Prestadores', contagem: prestadores.lido ? prestadores.lista.filter((p) => p.ativo).length : null },
+        { id: 'tipos', rotulo: 'Tipos de serviço', contagem: tipos.lido ? tipos.lista.filter((t) => t.ativo).length : null },
+        { id: 'modelo', rotulo: 'Modelo do contrato', titulo: 'O texto e os dados das empresas que saem no contrato e na ordem de serviço impressos' },
+      ]} />
+      <div className="acn-tcv-topo-acoes">
+        {veValores(currentUser) && <Botao variante="secundario" icone={mdiFileDocumentCheckOutline} disabled={!servicos.lido} title="Conferir a nota do mês de um prestador com os serviços feitos e pedir o pagamento de todos de uma vez" onClick={() => setFechando(true)}>Fechar o mês</Botao>}
+        <Botao variante="secundario" icone={mdiRefresh} title="Atualizar" aria-label="Atualizar" onClick={() => { carregarCadastros(); carregarConfig(); reler(); }} />
+        <Botao variante="primario" icone={mdiPlus} disabled={!tipos.lido || semTipos} onClick={() => setSolicitando(true)}>Solicitar serviço</Botao>
+      </div>
+    </div>
+  );
+  const nota = (
+    <>
+      {!todos && servicos.desde && (servicos.escondidos! > 0 || servicos.escondidos === null) && (
+        <p className="acn-terc-janela acn-ajuda">
+          Mostrando o que está em aberto e o que terminou nos últimos {DIAS_DA_JANELA_DE_LEITURA} dias.{' '}
+          {servicos.escondidos! > 0
+            ? (servicos.escondidos === 1 ? '1 serviço mais antigo fica de fora.' : `${servicos.escondidos} serviços mais antigos ficam de fora.`)
+            : 'Não deu para contar os mais antigos.'}{' '}
+          <Botao pequeno variante="discreto" className="acn-cmp-link" onClick={() => verTodos(true)}>Mostrar todos</Botao>
+        </p>
+      )}
+      {todos && (
+        <p className="acn-terc-janela acn-ajuda">
+          Mostrando todos os serviços, de qualquer data.{' '}
+          <Botao pequeno variante="discreto" className="acn-cmp-link" onClick={() => verTodos(false)}>Voltar aos últimos {DIAS_DA_JANELA_DE_LEITURA} dias</Botao>
+        </p>
+      )}
+    </>
+  );
+  const visao = <VisaoVn ativo={aba} onChange={mudarAba} itens={VISOES_DOS_SERVICOS} />;
+  // enquanto lê já dá para trocar de visão; os filtros esperam, para as contagens não dizerem zero
+  const barra = mostraServicos && (
+    <div className="acn-pcp-topo" data-aberta={lido && aba === 'lista' && escolha ? '' : undefined}>
+      {!lido ? <BarraVn direita={visao}>{null}</BarraVn> : <BarraDeFiltros filtros={filtros} mudar={mudarFiltros} contagens={contagens} tipos={tipos.lista} prestadores={prestadores.lista} servicos={servicos.lista} verValor={verValor}
+        nota={nota} visao={visao} />}
+    </div>
+  );
+  const temFaixas = !!servicos.erro || (mostraServicos && (!!tipos.erro || !!prestadores.erro || !!erroDaLeituraAuxiliar || !!veiculos.erro || (semTipos && !tipos.erro) || (lido && lista.length === 0)));
+  const faixas = temFaixas && (
+    <div className="acn-pcp-faixas">
+        {servicos.erro && (
+          <Faixa tom="erro" acao={<Botao pequeno variante="secundario" onClick={reler}>Tentar de novo</Botao>}>
+            Não foi possível ler os serviços ({servicos.erro}). {servicos.lista.length > 0 ? 'A lista abaixo é a da última leitura que deu certo.' : 'Nada foi carregado ainda.'}
+          </Faixa>
+        )}
+        {(tipos.erro || prestadores.erro) && mostraServicos && (
+          <Faixa tom="erro" acao={<Botao pequeno variante="secundario" onClick={carregarCadastros}>Tentar de novo</Botao>}>
+            Não foi possível ler {tipos.erro ? 'os tipos de serviço' : 'os prestadores'} ({tipos.erro || prestadores.erro}). Os nomes podem aparecer incompletos até a próxima leitura.
+          </Faixa>
+        )}
+        {erroDaLeituraAuxiliar && mostraServicos && (
+          <Faixa tom="erro" acao={<Botao pequeno variante="secundario" onClick={reler}>Tentar de novo</Botao>}>
+            Não foi possível conferir {erroDaLeituraAuxiliar}. Os serviços ligados a elas mostram "situação não lida" até a próxima leitura que der certo.
+          </Faixa>
+        )}
+        {veiculos.erro && mostraServicos && (
+          <Faixa tom="erro" acao={<Botao pequeno variante="secundario" onClick={reler}>Tentar de novo</Botao>}>
+            Não foi possível ler os veículos das OPs e OS ({veiculos.erro}). Os serviços sem o dado mostram "Veículo não lido" até a próxima leitura que der certo.
+          </Faixa>
+        )}
+        {semTipos && mostraServicos && !tipos.erro && (
+          <Faixa tom="atencao">Ainda não há tipos de serviço cadastrados, e sem eles ninguém consegue pedir. Quem cadastra os tipos é o Admin, na aba "Tipos de serviço".</Faixa>
+        )}
+
+      {lido && mostraServicos && lista.length === 0 && !servicos.erro && (
+        <Faixa tom="info">Ainda não há serviços de terceiros pedidos. Use "Solicitar serviço" aqui no alto ou o botão da própria OP, da OS, da Engenharia, da Serralheria e do Almoxarifado.</Faixa>
+      )}
+    </div>
+  );
+  // Quadro e Lista ocupam a altura da tela e rolam por dentro; no celular o Quadro rola com a página
+  const rola = !(aba === 'lista' || (aba === 'quadro' && !celular) || (['ordens', 'prestadores', 'tipos'].includes(aba) && visaoDoCadastro(aba as AbaComLista) === 'lista'));
 
   return (
-    <div className="acn-terc">
-      <CabecalhoTela
-        titulo="Serviços de terceiros"
-        subtitulo="Película, plotagem, pintura, lavagem e os outros serviços feitos por quem é de fora: peça, agende e confira aqui. Todo mundo pede e todo mundo vê; cada um mexe no que é seu."
-        acoes={(
-          <>
-            {veValores(currentUser) && <Botao variante="secundario" icone={mdiFileDocumentCheckOutline} disabled={!servicos.lido} title="Conferir a nota do mês de um prestador com os serviços feitos e pedir o pagamento de todos de uma vez" onClick={() => setFechando(true)}>Fechar o mês</Botao>}
-            <Botao variante="secundario" icone={mdiRefresh} onClick={() => { carregarCadastros(); carregarConfig(); reler(); }}>Atualizar</Botao>
-            <Botao variante="primario" icone={mdiPlus} disabled={!tipos.lido || semTipos} onClick={() => setSolicitando(true)}>Solicitar serviço</Botao>
-          </>
+    <>
+      <TelaVn className="acn-terc acn-tcv" abas={topo} barra={<>{faixas}{barra}</>} rola={rola}>
+        {!lido && !servicos.erro && !tipos.erro && !prestadores.erro && <div className="acn-vn-vazio">Carregando…</div>}
+
+        {lido && aba === 'quadro' && (
+          <QuadroDeTerceiros servicos={visiveis} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} choques={choques} hoje={hoje} currentUser={currentUser}
+            verValor={verValor} ver={filtros.ver} aoAbrir={abrirServico} aoAbrirGrupo={abrirGrupo} aoAbrirOrdem={abrirOrdem} aoImprimir={imprimirContrato} aoMover={mover} marcados={marcados} aoMarcar={marcarParaPagamento} />
         )}
-        abas={(
-          <Abas ativa={aba} onChange={mudarAba} itens={[
-            { id: 'quadro', rotulo: 'Quadro', contagem: servicos.lido ? abertos : null, titulo: 'Serviços em aberto: A definir e Agendado' },
-            { id: 'agenda', rotulo: 'Agenda', titulo: 'Quem está onde em cada dia: a semana e o mês, por prestador ou por tipo' },
-            { id: 'lista', rotulo: 'Lista' },
-            { id: 'relatorio', rotulo: 'Relatório do mês', titulo: 'Por prestador, no mês: quantos serviços fez, quanto estava combinado, quanto cobrou e o que falta pedir ao Financeiro' },
-            { id: 'ordens', rotulo: 'Ordens de pintura', contagem: ordens.lido ? ordensAndando : null, titulo: 'Ordens de serviço em lote da pintura eletrostática: montar, enviar as peças e registrar o retorno' },
-            { id: 'prestadores', rotulo: 'Prestadores', contagem: prestadores.lido ? prestadores.lista.filter((p) => p.ativo).length : null },
-            { id: 'tipos', rotulo: 'Tipos de serviço', contagem: tipos.lido ? tipos.lista.filter((t) => t.ativo).length : null },
-            { id: 'modelo', rotulo: 'Modelo do contrato', titulo: 'O texto e os dados das empresas que saem no contrato e na ordem de serviço impressos' },
-          ]} />
+        {lido && aba === 'agenda' && (
+          <AgendaDeTerceiros servicos={visiveis} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} choques={choques} hoje={hoje}
+            verValor={verValor} ver={filtros.ver} aoAbrir={abrirServico} aoAbrirGrupo={abrirGrupo} />
         )}
-      />
-
-      {servicos.erro && (
-        <Faixa tom="erro" acao={<Botao pequeno variante="secundario" onClick={reler}>Tentar de novo</Botao>}>
-          Não foi possível ler os serviços ({servicos.erro}). {servicos.lista.length > 0 ? 'A lista abaixo é a da última leitura que deu certo.' : 'Nada foi carregado ainda.'}
-        </Faixa>
-      )}
-      {(tipos.erro || prestadores.erro) && mostraServicos && (
-        <Faixa tom="erro" acao={<Botao pequeno variante="secundario" onClick={carregarCadastros}>Tentar de novo</Botao>}>
-          Não foi possível ler {tipos.erro ? 'os tipos de serviço' : 'os prestadores'} ({tipos.erro || prestadores.erro}). Os nomes podem aparecer incompletos até a próxima leitura.
-        </Faixa>
-      )}
-      {erroDaLeituraAuxiliar && mostraServicos && (
-        <Faixa tom="erro" acao={<Botao pequeno variante="secundario" onClick={reler}>Tentar de novo</Botao>}>
-          Não foi possível conferir {erroDaLeituraAuxiliar}. Os serviços ligados a elas mostram "situação não lida" até a próxima leitura que der certo.
-        </Faixa>
-      )}
-      {veiculos.erro && mostraServicos && (
-        <Faixa tom="erro" acao={<Botao pequeno variante="secundario" onClick={reler}>Tentar de novo</Botao>}>
-          Não foi possível ler os veículos das OPs e OS ({veiculos.erro}). Os serviços sem o dado mostram "Veículo não lido" até a próxima leitura que der certo.
-        </Faixa>
-      )}
-      {semTipos && mostraServicos && !tipos.erro && (
-        <Faixa tom="atencao">Ainda não há tipos de serviço cadastrados, e sem eles ninguém consegue pedir. Quem cadastra os tipos é o Admin, na aba "Tipos de serviço".</Faixa>
-      )}
-
-      {!lido && !servicos.erro && !tipos.erro && !prestadores.erro && <div className="acn-ajuda">Carregando…</div>}
-
-      {lido && mostraServicos && (
-        <>
-          <BarraDeFiltros filtros={filtros} mudar={mudarFiltros} contagens={contagens} tipos={tipos.lista} prestadores={prestadores.lista} servicos={servicos.lista} verValor={verValor} />
-          {!todos && servicos.desde && (servicos.escondidos! > 0 || servicos.escondidos === null) && (
-            <p className="acn-terc-janela acn-ajuda">
-              Mostrando o que está em aberto e o que terminou nos últimos {DIAS_DA_JANELA_DE_LEITURA} dias.{' '}
-              {servicos.escondidos! > 0
-                ? (servicos.escondidos === 1 ? '1 serviço mais antigo fica de fora.' : `${servicos.escondidos} serviços mais antigos ficam de fora.`)
-                : 'Não deu para contar os mais antigos.'}{' '}
-              <Botao pequeno variante="discreto" className="acn-cmp-link" onClick={() => verTodos(true)}>Mostrar todos</Botao>
-            </p>
-          )}
-          {todos && (
-            <p className="acn-terc-janela acn-ajuda">
-              Mostrando todos os serviços, de qualquer data.{' '}
-              <Botao pequeno variante="discreto" className="acn-cmp-link" onClick={() => verTodos(false)}>Voltar aos últimos {DIAS_DA_JANELA_DE_LEITURA} dias</Botao>
-            </p>
-          )}
-          {lista.length === 0 && !servicos.erro && (
-            <Faixa tom="info">Ainda não há serviços de terceiros pedidos. Use "Solicitar serviço" aqui no alto ou o botão da própria OP, da OS, da Engenharia, da Serralheria e do Almoxarifado.</Faixa>
-          )}
-          {(aba === 'quadro' || aba === 'lista') && (
+        {lido && aba === 'lista' && (
+          <ListaDosServicos servicos={visiveis} todos={lista} ver={filtros.ver} buscando={!!filtros.busca.trim()} erro={servicos.erro} marcados={marcados} aoMarcar={marcarParaPagamento} escolha={escolha} aoEscolher={setEscolha}
+            aoAbrirServico={abrirServico} aoEditarServico={editarServico} aoAbrirGrupo={abrirGrupo} ligacoes={{ ...ligacoes, aoIrParaRegistro: () => {} }} />
+        )}
+        {lido && aba === 'tabela' && (
+          <ListaDeTerceiros servicos={visiveis} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} choques={choques} hoje={hoje} currentUser={currentUser}
+            verValor={verValor} aoAbrir={abrirServico} aoAbrirOrdem={abrirOrdem} aoImprimir={imprimirContrato} aoMover={mover} marcados={marcados} aoMarcar={marcarParaPagamento} />
+        )}
+        {lido && mostraServicos && aba !== 'agenda' && (
             <BarraDoPagamentoEmLote marcados={servicosMarcados} currentUser={currentUser} tipoDe={(s) => mapaTipos.get(s.tipo_id)} verValor={verValor}
               nomeDoPrestador={(id) => (id ? mapaPrestadores.get(id)?.nome || 'Prestador removido' : '')} aoPedir={pedirPagamentoDe} aoLimpar={() => setMarcadosPag(new Set())} />
-          )}
-          {aba === 'quadro' && (
-            <QuadroDeTerceiros servicos={visiveis} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} choques={choques} hoje={hoje} currentUser={currentUser}
-              verValor={verValor} ver={filtros.ver} aoAbrir={abrirServico} aoAbrirGrupo={abrirGrupo} aoAbrirOrdem={abrirOrdem} aoImprimir={imprimirContrato} aoMover={mover} marcados={marcados} aoMarcar={marcarParaPagamento} />
-          )}
-          {aba === 'agenda' && (
-            <AgendaDeTerceiros servicos={visiveis} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} choques={choques} hoje={hoje}
-              verValor={verValor} ver={filtros.ver} aoAbrir={abrirServico} aoAbrirGrupo={abrirGrupo} />
-          )}
-          {aba === 'lista' && (
-            <ListaDeTerceiros servicos={visiveis} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} choques={choques} hoje={hoje} currentUser={currentUser}
-              verValor={verValor} aoAbrir={abrirServico} aoAbrirOrdem={abrirOrdem} aoImprimir={imprimirContrato} aoMover={mover} marcados={marcados} aoMarcar={marcarParaPagamento} />
-          )}
-        </>
-      )}
+        )}
 
-      {/* T6 (23/11/2026): o relatório lê sozinho o mês escolhido (não depende da janela de 120 dias da lista); o "Abrir" de um serviço usa o mesmo caminho do aviso do Calendário, que lê todos os dias se preciso */}
-      {lido && aba === 'relatorio' && (
-        <RelatorioDeTerceiros mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} verValor={verValor} currentUser={currentUser} hoje={hoje}
-          aoAbrirServico={(id: string) => setPendente({ id: String(id), tentouTodos: false })} />
-      )}
-      {lido && aba === 'ordens' && (
-        <OrdensDeTerceiros ordens={ordens.lista} erro={ordens.erro} servicos={lista} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} hoje={hoje} currentUser={currentUser}
-          aoAbrirOrdem={abrirOrdem} aoAbrirServico={abrirServico} aoMontar={comecarOrdem} aoRecarregar={reler} />
-      )}
-      {aba === 'modelo' && (
-        <ModeloDoContrato config={config} podeEditar={podeEditarModeloDoContrato(currentUser)} currentUser={currentUser}
-          aoSalvar={(dados: unknown) => setConfig({ config: dados as ConfigDoContrato, erro: null, lido: true })} aoRecarregar={carregarConfig} />
-      )}
-      {lido && aba === 'tipos' && (
-        <TiposDeTerceiros tipos={tipos.lista} prestadores={prestadores.lista} erro={tipos.erro} onMudou={carregarCadastros} podeEditar={podeEditarTiposDeTerceiros(currentUser)} currentUser={currentUser} />
-      )}
-      {lido && aba === 'prestadores' && (
-        <PrestadoresDeTerceiros prestadores={prestadores.lista} tipos={tipos.lista} erro={prestadores.erro || tipos.erro} onMudou={carregarCadastros}
-          podeCadastrar={podeGerirPrestadoresDeTerceiros(currentUser)} currentUser={currentUser} />
-      )}
+        {/* T6 (23/11/2026): o relatório lê sozinho o mês escolhido (não depende da janela de 120 dias da lista); o "Abrir" de um serviço usa o mesmo caminho do aviso do Calendário, que lê todos os dias se preciso */}
+        {lido && aba === 'relatorio' && (
+          <RelatorioDeTerceiros mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} verValor={verValor} currentUser={currentUser} hoje={hoje}
+            aoAbrirServico={(id: string) => setPendente({ id: String(id), tentouTodos: false })} />
+        )}
+        {lido && aba === 'ordens' && (
+          <OrdensDeTerceiros {...visaoDaAba('ordens')} ordens={ordens.lista} erro={ordens.erro} servicos={lista} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} hoje={hoje} currentUser={currentUser}
+            aoAbrirOrdem={abrirOrdem} aoAbrirServico={abrirServico} aoMontar={comecarOrdem} aoRecarregar={reler}
+            daOrdem={{ prestadores: prestadores.lista, verValor, aoImprimir: imprimirDaOrdem, aoMudou: gravouOrdem, ...aoPagamentoESaida }} />
+        )}
+        {aba === 'modelo' && (
+          <ModeloDoContrato key={config.config ? 'lido' : 'lendo'} config={config} podeEditar={podeEditarModeloDoContrato(currentUser)} currentUser={currentUser}
+            aoSalvar={(dados: unknown) => setConfig({ config: dados as ConfigDoContrato, erro: null, lido: true })} aoRecarregar={carregarConfig} />
+        )}
+        {lido && aba === 'tipos' && (
+          <TiposDeTerceiros {...visaoDaAba('tipos')} tipos={tipos.lista} prestadores={prestadores.lista} erro={tipos.erro} onMudou={carregarCadastros} podeEditar={podeEditarTiposDeTerceiros(currentUser)} currentUser={currentUser} />
+        )}
+        {lido && aba === 'prestadores' && (
+          <PrestadoresDeTerceiros {...visaoDaAba('prestadores')} prestadores={prestadores.lista} tipos={tipos.lista} erro={prestadores.erro || tipos.erro} onMudou={carregarCadastros}
+            podeCadastrar={podeGerirPrestadoresDeTerceiros(currentUser)} currentUser={currentUser} />
+        )}
+
+      </TelaVn>
 
       {/* as janelas: as de ação vêm depois (ficam por cima da janela do serviço e da do grupo, que ficam abertas por baixo) */}
       {solicitando && (
@@ -560,7 +592,7 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
       )}
       {detalhe && (
         <ModalDoServico servico={detalhe} mapaTipos={mapaTipos} mapaPrestadores={mapaPrestadores} prestadores={prestadores.lista} choques={choques} hoje={hoje} currentUser={currentUser}
-          verValor={verValor} onClose={() => setDetalheId(null)} aoMover={mover} aoMudou={gravou} aoRecarregar={reler} aoIrParaRegistro={() => { setDetalheId(null); setGrupo(null); }}
+          key={detalhe.id} editarAoAbrir={editandoId === detalhe.id} verValor={verValor} onClose={() => { setDetalheId(null); setEditandoId(null); }} aoMover={mover} aoMudou={gravou} aoRecarregar={reler} aoIrParaRegistro={() => { setDetalheId(null); setGrupo(null); }}
           aoAbrirOrdem={abrirOrdem} aoImprimir={imprimirContrato} aoMontarOrdem={comecarOrdem} {...aoPagamentoESaida} />
       )}
       {agendar && (
@@ -594,6 +626,6 @@ export default function TerceirosTab({ currentUser }: { currentUser: UsuarioLoga
         <ModalImprimir tipo={imprimindo.tipo} servicos={imprimindo.servicos} ordem={imprimindo.ordem} config={config} tipos={tipos.lista} prestadores={prestadores.lista}
           currentUser={currentUser} onClose={() => setImprimindo(null)} />
       )}
-    </div>
+    </>
   );
 }

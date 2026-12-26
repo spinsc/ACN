@@ -6,6 +6,7 @@ import { Botao, Selo, SelectBusca } from './Interface';
 import Icone from './Icone';
 import { podeVerValores } from './utils/permissoes';
 import { raizDaCotacao, familiasDe } from './FormacaoFamilia';
+import type { FichaDaFormacao } from './FormacaoTipos';
 import { mdiLinkVariant, mdiLinkVariantOff, mdiPlus, mdiOpenInNew } from '@mdi/js';
 import type { Livre } from './LivreTipos';
 
@@ -111,8 +112,8 @@ export function OrdensDeCompraDaFormacao({ cotacaoId, currentUser }: Livre) {
 }
 
 // ─── NO COMPRAS: a(s) formação(ões) ligada(s) a este pedido (resumo da requisição e Mesa de Cotações) ─
-export function FormacoesDoPedidoDeCompra({ pedidoId }: Livre) {
-  const [formacoes, setFormacoes] = useState<Livre[]>([]);
+export function FormacoesDoPedidoDeCompra({ pedidoId }: { pedidoId?: string }) {
+  const [formacoes, setFormacoes] = useState<{ raiz: string; cot: FichaDaFormacao }[]>([]);
   const [erro, setErro] = useState('');
   useEffect(() => {
     let vivo = true;
@@ -123,11 +124,11 @@ export function FormacoesDoPedidoDeCompra({ pedidoId }: Livre) {
       if (erroLig) { setErro(erroLig.message); return; }
       const raizes = [...new Set((lig || []).map((l) => l.raiz_id))];
       if (!raizes.length) { setErro(''); setFormacoes([]); return; }
-      const lista = raizes.join(',');
-      const { data: cots, error: erroCots } = await supabase.from('cotacoes_precos').select('id,nome,versao,versao_raiz_id,criado_em,orgao_cliente').or(`id.in.(${lista}),versao_raiz_id.in.(${lista})`);
+      // onda 6e: o Compras vê QUAL formação está ligada ao pedido (nome, versão e órgão), sem preço
+      const { data: cots, error: erroCots } = await supabase.rpc('formacao_fichas', { p_ids: raizes, p_com_versoes: true });
       if (!vivo) return;
       if (erroCots) { setErro(erroCots.message); return; }
-      setErro(''); setFormacoes(familiasDe(cots || []));
+      setErro(''); setFormacoes(familiasDe((cots || []) as FichaDaFormacao[]));
     })();
     return () => { vivo = false; };
   }, [pedidoId]);
@@ -137,7 +138,7 @@ export function FormacoesDoPedidoDeCompra({ pedidoId }: Livre) {
     <div className="acn-ficha-linha acn-cmp-ficha" data-teste="formacao-do-pedido">
       <span>Formação de preço</span>
       <span>{erro ? <span className="acn-txt-erro">não foi possível ler ({erro})</span>
-        : formacoes.map(({ raiz, cot }: Livre) => <div key={raiz}>{cot.nome || 'Formação sem nome'} · v{cot.versao || 1}{cot.orgao_cliente ? ' · ' + cot.orgao_cliente : ''}</div>)}</span>
+        : formacoes.map(({ raiz, cot }) => <div key={raiz}>{cot.nome || 'Formação sem nome'} · v{cot.versao || 1}{cot.orgao_cliente ? ' · ' + cot.orgao_cliente : ''}</div>)}</span>
     </div>
   );
 }

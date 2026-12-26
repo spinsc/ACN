@@ -5,20 +5,21 @@
 import React, { useState, useEffect } from 'react';
 import { Botao, ItemDeLista, Faixa } from './Interface';
 import Icone from './Icone';
-import { buscarEndereco, buscarVariosEnderecos, linhasDeEnderecos, nomeCurto } from './ViagemRota';
+import { buscarEndereco, buscarVariosEnderecos, linhasDeEnderecos, nomeCurto, type PernaDaRota, type Ponto } from './ViagemRota';
 import { fmtKm, fmtHoras, textoDoOrcamento, textoDoRoteiro } from './ViagemCalculo';
 import { CampoNumero } from './ViagemCampos';
 import { montarRoteiro } from './ViagemRoteiro';
 import type { Livre } from './LivreTipos';
-import type { ResultadoViagem } from './ViagemCalculo';
+import type { LinhaDeCusto, ResultadoViagem } from './ViagemCalculo';
+import type { Parada } from './ViagemTipos';
 import { mdiPlus, mdiClose, mdiMagnify, mdiMapMarker } from '@mdi/js';
 
 const novoId = () => Math.random().toString(36).slice(2, 8);
 
 /** Procura um endereço ou cidade e deixa escolher entre os candidatos. */
-export function BuscaDeEndereco({ rotulo, placeholder, onEscolher, semente }: { rotulo: string; placeholder?: string; onEscolher: (p: Livre) => unknown; semente?: Livre | null }) {
+export function BuscaDeEndereco({ rotulo, placeholder, onEscolher, semente }: { rotulo: string; placeholder?: string; onEscolher: (p: Parada) => unknown; semente?: { texto: string; n: number } | null }) {
   const [q, setQ] = useState('');
-  const [lista, setLista] = useState<Livre[] | null>(null);
+  const [lista, setLista] = useState<Ponto[] | null>(null);
   const [erro, setErro] = useState('');
   const [buscando, setBuscando] = useState(false);
   const buscar = async (texto?: unknown) => {
@@ -59,10 +60,10 @@ export function BuscaDeEndereco({ rotulo, placeholder, onEscolher, semente }: { 
  * Cola vários endereços de uma vez (um por linha): cada linha é procurada, a pessoa confere o resultado escolhido (pode trocar entre os candidatos) e acrescenta todos às paradas.
  * As linhas que não foram achadas voltam para a caixa, para corrigir e buscar de novo sem perder as que já deram certo.
  */
-export function ColarEnderecos({ onAdicionar }: { onAdicionar: (lista: Livre[]) => unknown }) {
+export function ColarEnderecos({ onAdicionar }: { onAdicionar: (lista: Parada[]) => unknown }) {
   const [aberto, setAberto] = useState(false);
   const [texto, setTexto] = useState('');
-  const [achados, setAchados] = useState<Livre[]>([]);   // { linha, candidatos, idx }
+  const [achados, setAchados] = useState<{ linha: string; candidatos: Ponto[]; idx: number }[]>([]);
   const [falhas, setFalhas] = useState<string[]>([]);
   const [progresso, setProgresso] = useState<{ feitos: number; total: number } | null>(null);
   const cancelar = React.useRef(false);
@@ -103,7 +104,7 @@ export function ColarEnderecos({ onAdicionar }: { onAdicionar: (lista: Livre[]) 
             <div key={i} className="acn-vg-colar-it">
               <span className="acn-vg-colar-linha" title={a.linha}>{a.linha}</span>
               <select className="acn-input" aria-label={`Local escolhido para "${a.linha}"`} value={a.idx} onChange={e => setAchados(l => l.map((x, j) => (j === i ? { ...x, idx: Number(e.target.value) } : x)))}>
-                {a.candidatos.map((c: Livre, k: number) => <option key={k} value={k}>{c.texto}</option>)}
+                {a.candidatos.map((c, k) => <option key={k} value={k}>{c.texto}</option>)}
               </select>
               <Botao variante="discreto" pequeno icone={mdiClose} aria-label={`Tirar "${a.linha}"`} title="Tirar" onClick={() => setAchados(l => l.filter((_, j) => j !== i))} />
             </div>
@@ -117,17 +118,17 @@ export function ColarEnderecos({ onAdicionar }: { onAdicionar: (lista: Livre[]) 
 }
 
 /** Lista de linhas "descrição + valor" (pedágios, outros custos). */
-export function ListaDeLinhas({ titulo, linhas, onChange, placeholder, ajuda }: { titulo: string; linhas: Livre[]; onChange: (l: Livre[]) => unknown; placeholder?: string; ajuda?: React.ReactNode }) {
-  const mudar = (id: string, campo: string, v: unknown) => onChange(linhas.map((l: Livre) => (l.id === id ? { ...l, [campo]: v } : l)));
+export function ListaDeLinhas({ titulo, linhas, onChange, placeholder, ajuda }: { titulo: string; linhas: LinhaDeCusto[]; onChange: (l: LinhaDeCusto[]) => unknown; placeholder?: string; ajuda?: React.ReactNode }) {
+  const mudar = (id: string, campo: string, v: unknown) => onChange(linhas.map(l => (l.id === id ? { ...l, [campo]: v } : l)));
   return (
     <div className="acn-vg-linhas">
       <div className="acn-quadro-titulo">{titulo}</div>
       {ajuda && <div className="acn-ajuda">{ajuda}</div>}
-      {linhas.map((l: Livre) => (
+      {linhas.map(l => (
         <div key={l.id} className="acn-vg-linha">
           <input className="acn-input" aria-label={`${titulo}: descrição`} placeholder={placeholder} value={l.descricao} onChange={e => mudar(l.id, 'descricao', e.target.value)} />
           <CampoNumero rotulo="" valor={l.valor} sufixo="R$" onChange={(n: number) => mudar(l.id, 'valor', n)} />
-          <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Tirar esta linha" title="Tirar" onClick={() => onChange(linhas.filter((x: Livre) => x.id !== l.id))} />
+          <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Tirar esta linha" title="Tirar" onClick={() => onChange(linhas.filter(x => x.id !== l.id))} />
         </div>
       ))}
       <div><Botao pequeno icone={mdiPlus} onClick={() => onChange([...linhas, { id: novoId(), descricao: '', valor: 0 }])}>Adicionar linha</Botao></div>
@@ -141,7 +142,7 @@ export function abrirImpressao(v: Livre, r: ResultadoViagem, opcoes: { titulo?: 
   const titulo = opcoes.titulo || 'Orçamento de viagem';
   const texto = esc(opcoes.texto ?? textoDoOrcamento(v, r)).replace(/\n/g, '<br>');
   const roteiroTexto = esc(textoDoRoteiro(v, montarRoteiro(v))).replace(/\n/g, '<br>').replace(/ {2}/g, '&nbsp;&nbsp;');
-  const pernas = (v.rota?.pernas || []).map((p: Livre) => `<tr><td>${esc(nomeCurto(p.de))}</td><td>${esc(nomeCurto(p.para))}</td><td style="text-align:right">${fmtKm(p.km)}</td><td style="text-align:right">${fmtHoras(p.horas)}</td></tr>`).join('');
+  const pernas = (v.rota?.pernas || []).map((p: PernaDaRota) => `<tr><td>${esc(nomeCurto(p.de))}</td><td>${esc(nomeCurto(p.para))}</td><td style="text-align:right">${fmtKm(p.km)}</td><td style="text-align:right">${fmtHoras(p.horas)}</td></tr>`).join('');
   const html = `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>${esc(titulo)}</title>
     <style>body{font-family:Arial,sans-serif;font-size:13px;color:#111;margin:24px}h2{margin:0 0 12px}table{border-collapse:collapse;width:100%;margin:12px 0}td,th{border:1px solid #ccc;padding:5px 8px;text-align:left}th{background:#f1f5f9}</style></head>
     <body><h2>${esc(titulo)}</h2><div>${texto}</div>${roteiroTexto ? `<h3>Roteiro dia a dia</h3><div>${roteiroTexto}</div>` : ''}${pernas ? `<h3>Trechos</h3><table><thead><tr><th>De</th><th>Para</th><th>Distância</th><th>Tempo</th></tr></thead><tbody>${pernas}</tbody></table>` : ''}

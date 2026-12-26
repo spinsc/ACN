@@ -2417,6 +2417,7 @@ export type Database = {
           parametros_globais: any
           plataforma_id: string | null
           setor: string | null
+          setor_origem: string | null
           status: string | null
           tipo: string | null
           vencedora: boolean | null
@@ -2456,6 +2457,7 @@ export type Database = {
           parametros_globais?: any
           plataforma_id?: string | null
           setor?: string | null
+          setor_origem?: string | null
           status?: string | null
           tipo?: string | null
           vencedora?: boolean | null
@@ -2494,6 +2496,7 @@ export type Database = {
           parametros_globais?: any
           plataforma_id?: string | null
           setor?: string | null
+          setor_origem?: string | null
           status?: string | null
           tipo?: string | null
           vencedora?: boolean | null
@@ -4856,6 +4859,15 @@ export type Database = {
           p_pendencia: string
           p_por?: string
         }
+        Returns: any
+      }
+      formacao_buscar: { Args: { p_termo: string }; Returns: any }
+      formacao_fichas: {
+        Args: { p_com_versoes?: boolean; p_ids: string[] }
+        Returns: any
+      }
+      formacao_itens_da_venda: {
+        Args: { p_crm?: string; p_licitacao?: string }
         Returns: any
       }
     }

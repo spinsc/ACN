@@ -6,6 +6,9 @@ import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { contentTypeUpload } from './FormatosArquivo';
 import { confirmar } from './Feedback';
 import { Botao, Chips } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-op.css';
+import './visual-novo-comercial.css';
 import Icone from './Icone';
 import { mdiPaperclip, mdiClose, mdiClipboardTextOutline, mdiBriefcaseOutline, mdiNoteTextOutline, mdiHandshakeOutline, mdiImageOutline, mdiFileDocumentOutline } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -144,21 +147,9 @@ function ModalAnexos({ op, currentUser, onClose }: { op: Livre; currentUser: Usu
   const anexosFiltrados = filtroTipo === 'todos' ? anexos : anexos.filter(a => a.tipo === filtroTipo);
 
   return (
-    <div className="modal-overlay acn-anx-ov"
-      onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className={'modal-box acn-modal-cadastro acn-anx-jan' + (arrastando ? ' arrastando' : '')} role="dialog" aria-label="Documentos e imagens"
-        onDragEnter={aoEntrar} onDragOver={aoPassar} onDragLeave={aoSair} onDrop={aoSoltar}>
-
-        {/* Header */}
-        <div className="acn-modal-cab">
-          <div className="acn-anx-cab-txt">
-            <span className="modal-title"><Icone path={mdiPaperclip} size={18} />Documentos e Imagens</span>
-            <div className="acn-ajuda">
-              {op.titulo} {op.numero_edital ? `· ${op.numero_edital}` : ''}
-            </div>
-          </div>
-          <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" onClick={onClose} />
-        </div>
+    <JanelaVn nome="Documentos e imagens" titulo="Documentos e Imagens" sub={<>{op.titulo} {op.numero_edital ? `· ${op.numero_edital}` : ''}</>} tamanho="media" classeFundo="acn-anx-ov" onFechar={onClose}
+      className={'acn-jop-form acn-anx-vn acn-crm-anx' + (arrastando ? ' arrastando' : '')} caixa={{ onDragEnter: aoEntrar, onDragOver: aoPassar, onDragLeave: aoSair, onDrop: aoSoltar }}
+      rodape={<><Botao onClick={onClose}>Fechar</Botao><span className="acn-ajuda">{anexos.length} arquivo{anexos.length !== 1 ? 's' : ''}</span></>}>
 
         {/* Upload */}
         <div className="acn-anx-upload">
@@ -189,7 +180,7 @@ function ModalAnexos({ op, currentUser, onClose }: { op: Livre; currentUser: Usu
         )}
 
         {/* Lista */}
-        <div className="acn-modal-corpo acn-anx-lista">
+        <div className="acn-anx-lista">
           {loading ? (
             <div className="acn-empty">Carregando...</div>
           ) : anexosFiltrados.length === 0 ? (
@@ -238,14 +229,7 @@ function ModalAnexos({ op, currentUser, onClose }: { op: Livre; currentUser: Usu
             </GrupoDeArquivos>
           )}
         </div>
-
-        {/* Footer */}
-        <div className="acn-modal-rodape acn-anx-rodape">
-          <span className="acn-ajuda">{anexos.length} arquivo{anexos.length !== 1 ? 's' : ''}</span>
-          <Botao onClick={onClose}>Fechar</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
 

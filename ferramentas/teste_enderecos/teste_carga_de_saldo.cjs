@@ -71,7 +71,7 @@ async function computador() {
   const { page, gravacoes, browser } = t;
   try {
     await page.goto(BASE + '#/almoxarifado/estoque', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
-    await page.waitForSelector('.acn-est-pe-tab', { timeout: 30000 }); await espera(1500);
+    await page.waitForSelector('[data-teste=tabela-estoque]', { timeout: 30000 }); await espera(1500);
     await capturarDownload(page);
 
     console.log('1) Modelo');
@@ -182,7 +182,7 @@ async function celular() {
   const { page, browser } = t;
   try {
     await page.goto(BASE + '#/almoxarifado/estoque', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
-    await page.waitForSelector('.acn-est-pe-tab', { timeout: 30000 }); await espera(1500);
+    await page.waitForSelector('[data-teste=tabela-estoque]', { timeout: 30000 }); await espera(1500);
     await abrirJanela(page);
     await colar(page, COLADO); await page.waitForSelector('.acn-carga-resumo', { timeout: 10000 }); await espera(800);
     const m = await page.evaluate(() => {

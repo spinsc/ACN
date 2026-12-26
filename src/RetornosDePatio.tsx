@@ -1,6 +1,7 @@
 import React, { useState, useEffect, useCallback } from 'react';
 import { bancoGeral as supabase } from './banco';
 import { Botao, Selo, Faixa, hojeISO } from './Interface';
+import { BlocoVn } from './VisualNovoBloco';   // visual novo (etapa 12, 25/12/2026)
 import { mdiCarArrowRight } from '@mdi/js';
 import type { Livre } from './LivreTipos';
 import './recebimento.css';
@@ -24,7 +25,7 @@ export function irParaRetornoNaVistoria(id: string) {
   window.dispatchEvent(new CustomEvent('acn:ir-para-aba', { detail: { aba: 'vistorias' } }));
 }
 
-export default function QuadroRetornosDePatio() {
+export default function QuadroRetornosDePatio({ aoContar }: { /** quantas saídas e quantas atrasadas, para o botão da visão (`null` = não lido; `falhou` = a leitura foi recusada) */ aoContar: (n: { total: number; atrasadas: number } | null, falhou: boolean) => void }) {
   const [lista, setLista] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
@@ -40,10 +41,12 @@ export default function QuadroRetornosDePatio() {
   useEffect(() => { ler(); }, [ler]);
 
   const hoje = hojeISO();
+  const total = carregando && !lista.length || erro ? null : lista.length, atrasadas = lista.filter(v => retornoAtrasado(v, hoje)).length;
+  const falhou = !!erro;
+  useEffect(() => { aoContar(total === null ? null : { total, atrasadas }, falhou); }, [total, atrasadas, falhou, aoContar]);
   return (
-    <div className="sec-card acn-rec-patio">
-      <div className="sec-hdr"><span>Saídas da vistoria de pátio aguardando retorno{erro && lista.length === 0 ? '' : ` (${lista.length})`}</span></div>
-      <div className="sec-body acn-rolagem">
+    <div className="acn-rec-patio">
+      <BlocoVn titulo={`Saídas da vistoria de pátio aguardando retorno${erro && lista.length === 0 ? '' : ` (${lista.length})`}`}>
         {erro && (
           <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>
             Não foi possível ler as saídas da vistoria ({erro}). Isso não quer dizer que não haja nada em campo.
@@ -52,7 +55,7 @@ export default function QuadroRetornosDePatio() {
         {carregando && lista.length === 0 ? <div className="acn-empty">Carregando...</div>
           : !erro && lista.length === 0 ? <div className="acn-empty">Nada em campo: tudo que saiu da vistoria já voltou.</div>
           : lista.length > 0 && (
-            <table className="acn-tabela">
+            <div className="acn-rolagem"><table className="acn-tabela">
               <thead><tr><th>Placa / modelo</th><th>Serviço</th><th>Documento</th><th>Destino</th><th>Saída</th><th>Previsão de retorno</th><th>Ação</th></tr></thead>
               <tbody>
                 {lista.map(v => (
@@ -72,9 +75,9 @@ export default function QuadroRetornosDePatio() {
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </table></div>
           )}
-      </div>
+      </BlocoVn>
     </div>
   );
 }

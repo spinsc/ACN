@@ -77,8 +77,10 @@ export async function gravarMarcaDeSerial(item: { id: string; nome?: string }, t
   if (erroLeitura) return erroLeitura.message;
   if (!atual) return 'o item não foi encontrado no cadastro';
   if (atual.eh_conjunto_instalacao) return 'o Conjunto Elétrico nunca tem número de série';
-  const { error } = await supabase.from('cadastro_itens').update({ tem_serial: !!tem }).eq('id', item.id);
+  // confere a linha devolvida (25/12/2026): sem permissão o banco responde "ok, 0 linhas", e a caixa aparecia marcada sem estar
+  const { data: gravadas, error } = await supabase.from('cadastro_itens').update({ tem_serial: !!tem }).eq('id', item.id).select('id');
   if (error) return error.message;
+  if (!gravadas?.length) return 'o banco não aplicou a mudança. Peça ao PCP ou ao Admin para marcar';
   logChange({ module: 'cadastro_itens', entityType: 'cadastro_itens', entityId: item.id, changeType: 'UPDATE', oldRow: { tem_serial: !!atual.tem_serial }, newRow: { tem_serial: !!tem }, user });
   return null;
 }

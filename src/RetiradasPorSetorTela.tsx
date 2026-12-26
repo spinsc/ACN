@@ -2,7 +2,10 @@
 // Só leitura; só quantidades, nunca valor em reais.
 import { useEffect, useMemo, useState } from 'react';
 import { bancoAlmoxarifado as supabase } from './banco';
-import { Botao, BotaoFechar, Chips, Faixa, hojeISO } from './Interface';
+import { mdiChevronDown, mdiChevronRight } from '@mdi/js';
+import Icone from './Icone';
+import { Botao, Chips, Faixa, hojeISO } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
 import { lerPaginado } from './LerPaginado';
 import { baixarPlanilha } from './ExportarPlanilha';
 import {
@@ -84,13 +87,11 @@ export function ModalRetiradasPorSetor({ onClose }: { onClose: () => void }) {
   const alternar = (c: string) => setAbertos((a) => (a.includes(c) ? a.filter((x) => x !== c) : [...a, c]));
 
   return (
-    <div className="modal-overlay acn-est-sobre">
-      <div className="modal-box acn-modal-cadastro acn-carga-jan" role="dialog" aria-label="Retiradas por setor">
-        <div className="acn-modal-cab">
-          <span className="modal-title">Retiradas por setor</span>
-          <BotaoFechar onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo">
+    <JanelaVn nome="Retiradas por setor" titulo="Retiradas por setor" tamanho="media" className="acn-carga-jan" onFechar={onClose} rodape={<>
+          <Botao disabled={!atual || !atual.movs.length || baixando} onClick={baixar}>{baixando ? 'Gerando…' : 'Baixar planilha'}</Botao>
+          <Botao onClick={onClose}>Fechar</Botao>
+      </>}>
+      <div className="acn-pcp-campos">
           <p className="acn-carga-texto">
             O que saiu no balcão, somado por centro de custo (o setor de quem retirou) e por item. Aqui são só quantidades, sem valor em reais.
           </p>
@@ -118,13 +119,8 @@ export function ModalRetiradasPorSetor({ onClose }: { onClose: () => void }) {
               {destinos.map((d) => <BlocoDoDestino key={d.chave} destino={d} aberto={abertos.includes(d.chave)} aoAlternar={() => alternar(d.chave)} />)}
             </>
           )}
-        </div>
-        <div className="acn-modal-rodape acn-carga-rodape">
-          <Botao disabled={!atual || !atual.movs.length || baixando} onClick={baixar}>{baixando ? 'Gerando…' : 'Baixar planilha'}</Botao>
-          <Botao onClick={onClose}>Fechar</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -132,7 +128,7 @@ function BlocoDoDestino({ destino: d, aberto, aoAlternar }: { destino: Destino; 
   return (
     <section className={'acn-ret-destino' + (d.tipo === 'sem' ? ' sem' : '')}>
       <button type="button" className="acn-ret-cab" aria-expanded={aberto} onClick={aoAlternar} data-acn-nao-suja>
-        <span className="acn-ret-seta" aria-hidden="true">{aberto ? '▾' : '▸'}</span>
+        <Icone path={aberto ? mdiChevronDown : mdiChevronRight} size={18} />
         <span className="acn-ret-rotulo">{d.rotulo}</span>
         <span className="acn-ret-conta">
           {d.itens.length} {d.itens.length === 1 ? 'item' : 'itens'} · {d.lancamentos} {d.lancamentos === 1 ? 'lançamento' : 'lançamentos'} · última em {diaDoLancamento(d.ultima)}

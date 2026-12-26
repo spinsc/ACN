@@ -1,0 +1,81 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   VISUAL NOVO — Almoxarifado › Estoque (etapa 4, fatia 3): Estoque.tsx, EstoqueComparadoTela.tsx e as janelas dele. A barra, as faixas, o bloco e os campos de janela são os do PCP
+   (visual-novo-pcp.css). Vale só dentro de `.acn-vn`: no Cadastro de itens e no Compras as peças do Estoque seguem como estão.
+   ══════════════════════════════════════════════════════════════════════════ */
+.acn-pcp-aba > .acn-pcp-aba[hidden] { display: none; }
+.acn-vn .acn-estq-topo { border-bottom: 0; }
+.acn-vn-rola .acn-estq-topo { margin-bottom: 0; }
+.acn-vn-rola .acn-estq-barra { margin-top: 0; }
+.acn-estq-topo .acn-vn-barra { padding-bottom: 4px; }
+.acn-pcp-topo .acn-estq-acoes { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 18px 10px; }
+.acn-vn-rola .acn-estq-barra > .acn-estq-acoes:first-child { padding-top: 6px; }
+html body .acn-vn .acn-estq-filtro-cat:not(#acn) { width: auto; max-width: 260px; min-height: var(--acn-vn-alvo); }
+.acn-vn .acn-estq-embaixo { margin-top: 16px; }
+
+.acn-vn .acn-estq-atencao { color: var(--acn-vn-atencao); }
+.acn-vn .acn-estq-ruim { color: var(--acn-vn-ruim); }
+html body .acn-vn table td :is(.acn-estq-atencao, small.acn-estq-atencao):not(#acn) { color: var(--acn-vn-atencao) !important; }
+html body .acn-vn table td .acn-estq-ruim:not(#acn) { color: var(--acn-vn-ruim) !important; }
+.acn-vn p.acn-estq-atencao { margin: 4px 0 0; font-size: 13px; }
+
+/* detalhe */
+.acn-vn .acn-estq-onde { margin-top: 16px; gap: 14px; }
+html body .acn-vn .acn-estq-cat-sel:not(#acn) { width: 100%; max-width: 320px; }
+
+/* Tabela */
+html body .acn-vn .acn-estq-tabela .acn-estq-cat-sel:not(#acn) { min-width: 130px; max-width: 190px; min-height: 32px; padding: 2px 6px; font-size: 13px; }
+.acn-vn .acn-estq-tabela td > small svg { display: inline-block !important; vertical-align: -2px; }
+html body .acn-vn .acn-estq-tabela tr.acn-estq-grupo > td:not(#acn) { background: var(--acn-vn-folha-2) !important; color: var(--acn-vn-tinta) !important; font-weight: 700; }
+html body .acn-vn .acn-estq-tabela tr.acn-estq-grupo > td b:not(#acn) { color: var(--acn-vn-atencao) !important; }
+html body .acn-vn .acn-local-inp:not(#acn) { width: 14ch; }
+
+.acn-vn .acn-estq-tabela .acn-vn-selo { white-space: nowrap; }
+.acn-vn-rola .acn-estq-barra ~ p.acn-ajuda { margin: 0 0 12px; }
+.acn-vn .acn-estq-embaixo .acn-sub-info svg { display: inline-block !important; vertical-align: -2px; }
+.acn-vn .acn-estq-embaixo .acn-sub-info { font-size: 13px; color: var(--acn-vn-link); }
+@media (pointer: coarse) { html body .acn-vn .acn-estq-tabela .acn-estq-cat-sel:not(#acn) { min-height: 40px; } }
+
+html body .acn-vn table.acn-tab-cartoes > tbody > tr.acn-estq-grupo > td:not(#acn) { padding-left: 10px !important; }   /* no celular o nome do grupo ocupa a largura toda */
+.acn-vn .acn-vn-vazio > p { max-width: 620px; margin: 10px auto 0; }
+
+/* janelas */
+.acn-vn .acn-sugestao .acn-sub-info { font-size: 12px; }
+.acn-vn .acn-estq-abaixo { margin-top: 8px; }
+.acn-vn .acn-estq-linha { display: flex; align-items: flex-start; gap: 8px; margin-bottom: 8px; }
+.acn-vn .acn-estq-linha-item { flex: 1 1 auto; min-width: 0; }
+html body .acn-vn .acn-estq-linha .acn-estq-qtd:not(#acn) { flex: 0 0 110px; width: 110px; }
+.acn-vn .acn-estq-resumo { margin: 0 0 12px; color: var(--acn-vn-tinta); overflow-wrap: anywhere; }
+.acn-vn .acn-estq-cat { display: flex; align-items: center; gap: 4px; min-height: 48px; border-bottom: 1px solid var(--acn-vn-linha-2); }
+.acn-vn .acn-estq-cat.nova { gap: 8px; margin-top: 12px; border-bottom: 0; }
+.acn-vn .acn-estq-cat-nome { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+html body .acn-vn .acn-estq-cat .acn-input:not(#acn) { flex: 1 1 auto; min-width: 0; }
+.acn-vn .acn-estq-achado { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--acn-vn-linha-2); }
+.acn-vn .acn-estq-achado > span { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+html body .acn-vn .acn-estq-procura:not(#acn) { width: 100%; box-sizing: border-box; }
+.acn-vn .acn-estq-dois { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+html body .modal-box.acn-vn-janela.acn-carga-jan[data-tamanho=media]:not(#acn) { width: min(980px, calc(100vw - 40px)); }
+html body .modal-box.acn-vn-janela.acn-carga-jan.acn-contagem-jan[data-tamanho=media]:not(#acn) { width: min(640px, calc(100vw - 40px)); }
+.acn-vn :is(.acn-carga-texto, .acn-carga-resumo) { font-size: 14px; color: var(--acn-vn-texto); }
+.acn-vn .acn-carga-ruim { color: var(--acn-vn-ruim); }
+.acn-vn .acn-ret-destino { border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-vn .acn-ret-destino.sem { border-color: var(--acn-vn-ruim-borda); }
+html body .acn-vn .acn-ret-cab:not(#acn) { align-items: center; min-height: 44px; font-size: 14px; }
+.acn-vn :is(.acn-ret-conta, .acn-ret-pessoas) { font-size: 13px; color: var(--acn-vn-apagado); }
+
+/* Comparado */
+.acn-vn .acn-ecp-detalhe { font-size: 14px; margin-top: 12px; gap: 14px; }
+.acn-vn .acn-vn-detalhe .acn-ecp-detalhe > div:not(.acn-fraco) { padding: 12px 14px; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
+html body .acn-vn .acn-ecp-detalhe h4 { color: var(--acn-vn-apagado); }
+.acn-vn .acn-ecp-atraso { color: var(--acn-vn-ruim); }
+html body .acn-vn button.acn-ecp-link:not(#acn) { display: inline-flex; align-items: center; min-height: 32px; color: var(--acn-vn-link); }
+@media (pointer: coarse) { html body .acn-vn button.acn-ecp-link:not(#acn) { min-height: 40px; } }
+
+@container (max-width: 859px) {
+  .acn-pcp-topo .acn-estq-acoes { flex-wrap: nowrap; overflow-x: auto; }
+  .acn-pcp-topo .acn-estq-acoes > * { flex: 0 0 auto; }
+}
+@media (max-width: 639.98px) {
+  html body .acn-vn .acn-estq-filtro-cat:not(#acn) { flex: 1 1 200px; max-width: none; }
+  .acn-pcp-topo .acn-estq-acoes { padding-inline: 14px; }
+  html body .acn-vn .acn-estq-linha .acn-estq-qtd:not(#acn) { flex-basis: 84px; width: 84px; }
+}

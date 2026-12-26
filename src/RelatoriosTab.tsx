@@ -24,7 +24,7 @@ import BomCertaDePrimeiraTela from './BomCertaDePrimeiraTela';   // PCP 3.5 (23/
 import HorasExtrasDasDemandas from './HorasExtrasDasDemandasTela';   // 24/12/2026: total de hora extra marcada nas demandas, por pessoa
 import CargaDoPcpTela from './CargaDoPcpTela';   // PCP 6.4 (23/12/2026)
 import { temAbaDe } from './ViagemFluxo';
-import { podeVerValores } from './utils/permissoes';
+import { podeVerValores, ehAdminOuGerente } from './utils/permissoes';
 import { lerEntregasDosPedidos, entregasDoPedido, estaAtrasada, esperadoDaEntrega, itensComPosicao, chaveDaEntrega } from './ComprasEntregas';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './RelatoriosTipos';
@@ -1851,7 +1851,7 @@ function RelOpsOssEmServico() {
 
 export default function RelatoriosTab({ currentUser }: { currentUser: UsuarioLogado }) {
   // o relatório aberto tem endereço (#/relatorios/atrasadas); o Custo da mão de obra só abre para quem tem a aba RH e vê valores (a mesma regra da lista abaixo)
-  const [aba, setAba] = useAbaNoEndereco({ tela: 'relatorios', permitida: a => a !== 'custohora' || (temAbaDe(currentUser, 'rh') && podeVerValores(currentUser)) });
+  const [aba, setAba] = useAbaNoEndereco({ tela: 'relatorios', permitida: a => a === 'markup' ? ehAdminOuGerente(currentUser) : a !== 'custohora' || (temAbaDe(currentUser, 'rh') && podeVerValores(currentUser)) });
   const ABAS = [
     {id:'servico',    label:'Em Serviço'},
     {id:'opls',       label:'OPs Geral'},
@@ -1865,7 +1865,7 @@ export default function RelatoriosTab({ currentUser }: { currentUser: UsuarioLog
     {id:'producao',   label:'Produção'},
     {id:'centrocusto',label:'Centro Custo'},
     {id:'comissoes',  label:'Comissões'},
-    {id:'markup',     label:'Markup Vendedor'},
+    ...(ehAdminOuGerente(currentUser) ? [{id:'markup', label:'Markup Vendedor'}] : []),   // onda 6e (25/12/2026): só quem vê todas as formações tem a conta inteira
     {id:'dossie',     label:'Dossiê da OP'},
     {id:'devolucoes', label:'Devoluções'},   // Onda 2 do Almoxarifado (15/12/2026): onde a OP volta ao PCP, por veículo e categoria
     {id:'cargapcp',   label:'Carga do PCP'},   // PCP 6.4 (23/12/2026): quantas OPs chegam ao PCP e saem dele por semana, por tipo (só contagem)
@@ -1892,7 +1892,7 @@ export default function RelatoriosTab({ currentUser }: { currentUser: UsuarioLog
       {aba==='producao'    && <RelProducao />}
       {aba==='centrocusto' && <RelCentroCusto />}
       {aba==='comissoes'   && <RelComissoes />}
-      {aba==='markup'      && <RelMarkupVendedor />}
+      {aba==='markup'      && ehAdminOuGerente(currentUser) && <RelMarkupVendedor />}
       {aba==='dossie'      && <RelDossieOp />}
       {aba==='devolucoes'  && <DevolucoesPorVeiculoTela />}
       {aba==='bomcerta'    && <BomCertaDePrimeiraTela />}

@@ -16,7 +16,7 @@ import { anexarValoresDosPedidos } from './PedidoValores';
 import { anexarValoresDasOps } from './OpValores';
 import { anexarValoresDosFretes } from './FreteValores';
 import {
-  COLUNAS_CRM, COLUNAS_PEDIDO_LICITACAO, COLUNAS_LICITACAO, COLUNAS_FORMACAO,
+  COLUNAS_CRM, COLUNAS_PEDIDO_LICITACAO, COLUNAS_LICITACAO,
   montarOrigem, montarVinculos, montarDossie, type Dossie,
 } from './OpVinculos';
 import type { Opl } from './OpTipo';
@@ -171,7 +171,7 @@ export async function carregarDossiesDoLote(base: string, ops: Opl[], sufixadas:
   ]);
   const formacaoIdsDe = (a: Alvo) => unicos(vinculosFormacao.de(a).map((v) => v.cotacao_id));
   const formacoes = await porOp(alvos.filter((a) => formacaoIdsDe(a).length), OPS_POR_PEDIDO,
-    (b) => supabase.from('cotacoes_precos').select(COLUNAS_FORMACAO).in('id', unicos(b.flatMap(formacaoIdsDe))),
+    (b) => supabase.rpc('formacao_fichas', { p_ids: unicos(b.flatMap(formacaoIdsDe)) }),
     (l, a) => formacaoIdsDe(a).includes(String(l.id)));
 
   // ── o dinheiro das compras e dos fretes, que mora em tabelas à parte ──

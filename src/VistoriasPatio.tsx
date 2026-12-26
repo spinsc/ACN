@@ -1,26 +1,26 @@
 import { bancoVistoria as supabase } from './banco';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado, urlDoArquivo } from './ArquivoPrivado';   // 26/11/2026 (Etapa 17, onda 5b): as assinaturas moram no bucket PRIVADO
-import { ImagemPrivada, LinkDeArquivo, GrupoDeArquivos, BotaoBaixarArquivo } from './ArquivoPrivadoTela';
 import { confirmarRemocao } from './Feedback';
 import React, { useState, useEffect, useRef } from 'react';
 import { DemandaFooter } from './AcnTabShared';
-import { logChange, useFieldHighlight, useUnreadMap } from './AuditSystem';
-import { hojeISO, diaISO, Faixa, Botao, BotaoTirarFoto, Selo, type Familia } from './Interface';
+import { logChange, useUnreadMap } from './AuditSystem';
+import { hojeISO, diaISO, Faixa, Botao, BotaoTirarFoto, Chips } from './Interface';
 import { confirmar } from './Feedback';
-import Icone from './Icone';
-import { mdiCarSearchOutline, mdiMapMarkerPath, mdiHistory, mdiFilePdfBox, mdiLink } from '@mdi/js';
-import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 6 do plano de endereços): a ficha da vistoria aberta tem endereço próprio
+import { mdiImagePlusOutline, mdiPlus } from '@mdi/js';
+import { useRegistroNoEndereco, lerPorCodigo } from './RegistroNoEndereco';   // 26/11/2026 (Fase 6 do plano de endereços): a ficha da vistoria aberta tem endereço próprio
 import { ligarSaida } from './TerceirosVistoria';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Livre } from './LivreTipos';
-
-// Etapa 12e8 (05/10/2026): a parte visual desta tela passou para as peças do design system (Botao, Selo, a janela do sistema, o
-// quadro e as classes acn-tabela / acn-vis-*), no lugar do estilo pintado à mão em cada elemento. Só aparência: os campos, os
-// textos, as consultas, as gravações e as regras são os da Etapa 7.41.
-// Cor do estado: "Saiu" (em campo) pede atenção; "Retornou" está resolvido.
-const FAMILIA_STATUS: Record<string, Familia> = { Saiu: 'atencao', Retornou: 'ok' };
-
+// visual novo (etapa 13, 25/12/2026)
+import { BarraVn, BuscaVn, TelaVn, VisaoVn } from './VisualNovo';
+import { ListaDetalhe } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
+import { podeDescartarJanela } from './JanelaFecharFora';
+import { useFiltroNoEndereco } from './FiltroNoEndereco';
+import { DetalheDaVistoria, JanelaDaVistoria, LinhaDaVistoria, TabelasDeVistorias, fmtDia, fmtDt } from './VistoriasVn';
+import { FILTROS_DA_VISTORIA, ehFiltroDaVistoria, grupoNaLista, gruposDaLista, lembrarVisao, ordenarDaLista, passaNaBusca, passaNoFiltro, visaoLembrada, type Vistoria } from './VistoriasRegras';
+import './visual-novo-pcp.css';
+import './visual-novo-vistorias.css';
 
 const TIPOS_SERVICO = [
   'Mecanica','Eletrica','Funilaria/Pintura','Lavagem','Plotagem','Servico Externo (Terceiro)','Pecas para Pintura','Outros'
@@ -41,12 +41,9 @@ const formVazio = (usuario: UsuarioLogado) => ({
   previsao_retorno: '', observacoes: '',
 });
 
-// A previsão de retorno é coluna "date" (AAAA-MM-DD). new Date('2026-09-30') é meia-noite de Londres, que no
-// Brasil ainda é 29/09: a lista, a janela e o PDF mostravam o dia anterior (R16, decidida em 01/10/2026: o dia
-// sai direto do texto, nunca de new Date(texto)).
-const fmtDia = (d: unknown) => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
 const AVISO_ASSINATURA = 'Há uma assinatura desenhada que ainda não foi salva (botão "Salvar" logo abaixo do quadro). Registrar mesmo assim, sem ela?';
 
+type EventoDeDesenho = React.MouseEvent<HTMLCanvasElement> | React.TouchEvent<HTMLCanvasElement>;
 function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: string; onSave?: (url: string) => void; savedUrl?: string | null; onRascunho: (v: boolean) => void }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const drawing = useRef(false);
@@ -62,15 +59,15 @@ function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: stri
   useEffect(() => { onRascunho?.(has && !savedUrl); }, [has, savedUrl]);
   useEffect(() => () => onRascunho?.(false), []);
 
-  const getXY = (e: Livre) => {
+  const getXY = (e: EventoDeDesenho) => {
     const r = ref.current!.getBoundingClientRect();
     // escala: no celular o canvas encolhe para caber na tela (no computador clientWidth = width, escala 1)
     const sx = ref.current!.width / (ref.current!.clientWidth || ref.current!.width), sy = ref.current!.height / (ref.current!.clientHeight || ref.current!.height);
-    if (e.touches) return { x: (e.touches[0].clientX - r.left) * sx, y: (e.touches[0].clientY - r.top) * sy };
+    if ('touches' in e) return { x: (e.touches[0].clientX - r.left) * sx, y: (e.touches[0].clientY - r.top) * sy };
     return { x: (e.clientX - r.left) * sx, y: (e.clientY - r.top) * sy };
   };
-  const start = (e: Livre) => { e.preventDefault(); drawing.current=true; const {x,y}=getXY(e); ref.current!.getContext('2d')!.beginPath(); ref.current!.getContext('2d')!.moveTo(x,y); };
-  const move = (e: Livre) => { e.preventDefault(); if(!drawing.current)return; const{x,y}=getXY(e); const ctx=ref.current!.getContext('2d'); ctx!.lineTo(x,y); ctx!.stroke(); setHas(true); };
+  const start = (e: EventoDeDesenho) => { e.preventDefault(); drawing.current=true; const {x,y}=getXY(e); ref.current!.getContext('2d')!.beginPath(); ref.current!.getContext('2d')!.moveTo(x,y); };
+  const move = (e: EventoDeDesenho) => { e.preventDefault(); if(!drawing.current)return; const{x,y}=getXY(e); const ctx=ref.current!.getContext('2d'); ctx!.lineTo(x,y); ctx!.stroke(); setHas(true); };
   const end = () => { drawing.current=false; };
   const clear = () => { ref.current!.getContext('2d')!.clearRect(0,0,ref.current!.width,ref.current!.height); setHas(false); };
   const save = () => { if(has) onSave!(ref.current!.toDataURL('image/png')); };
@@ -92,110 +89,14 @@ function SignatureCanvas({ label, onSave, savedUrl, onRascunho }: { label?: stri
         onTouchStart={start} onTouchMove={move} onTouchEnd={end} />
       <div className="acn-vis-sig-acoes">
         <Botao pequeno onClick={clear}>Limpar</Botao>
-        <Botao pequeno variante="primario" onClick={save} disabled={!has}>Salvar</Botao>
-      </div>
-    </div>
-  );
-}
-
-// ─────────────────────────────────────────────────────────────────────────────
-// MODAL VER — extraído em componente próprio (era inline em VistoriasPatio)
-// pra poder usar useFieldHighlight aqui dentro: cada linha da tabela ganha
-// destaque quando o campo mudou e ainda não foi visto por este usuário,
-// mesma receita do CRM/Licitações/RH.
-// ─────────────────────────────────────────────────────────────────────────────
-function ModalVerVistoria({ vistoria: v, onClose, currentUser, fmtDt, gerarPDF }: { vistoria: Livre; onClose: () => void; currentUser: UsuarioLogado; fmtDt: (d: string) => string; gerarPDF: (v: Livre) => Promise<void> }) {
-  const { campoDestaque, marcarComoLido } = useFieldHighlight('vistorias_patio', v?.id, currentUser);
-  const fechar = () => { marcarComoLido(); onClose(); };
-
-  const linhas = [
-    ['tipo_servico', 'Tipo de Servico', v.tipo_servico],
-    ['veiculo_placa', 'Placa', v.veiculo_placa],
-    ['veiculo_modelo', 'Modelo', v.veiculo_modelo||'—'],
-    ['km_saida', 'KM Saida', v.km_saida||'—'],
-    ['numero_documento', v.tipo_documento||'Documento', v.numero_documento||'—'],
-    ['solicitante', 'Solicitante', v.solicitante||'—'],
-    ['destino', 'Destino', v.destino||'—'],
-    ['responsavel_envio', 'Resp. Envio', v.responsavel_envio||'—'],
-    ['data_saida', 'Data Saida', fmtDt(v.data_saida)],
-    ['previsao_retorno', 'Prev. Retorno', fmtDia(v.previsao_retorno)],
-    ['status', 'Status', v.status],
-    ...(v.status==='Retornou' ? [
-      ['data_retorno', 'Data Retorno', fmtDt(v.data_retorno)],
-      ['km_retorno', 'KM Retorno', v.km_retorno||'—'],
-      ['responsavel_recebimento', 'Resp. Recebimento', v.responsavel_recebimento||'—'],
-      ['obs_retorno', 'Obs. Retorno', v.obs_retorno||'—'],
-    ] : []),
-    ['observacoes', 'Observacoes', v.observacoes||'—'],
-  ];
-
-  return (
-    <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)fechar();}}>
-      <div className="modal-box acn-modal-cadastro acn-vis-jan">
-        <div className="acn-modal-cab">
-          <span className="modal-title">Vistoria — {v.veiculo_placa}</span>
-          <Botao variante="discreto" pequeno icone={mdiLink} aria-label="Copiar o link desta vistoria" title="Copiar o link desta vistoria para colar numa mensagem ou e-mail" onClick={() => copiarLinkDoRegistroComAviso('vistorias', 'vistoria', v.id, 'da vistoria')} />
-        </div>
-        <div className="acn-modal-corpo">
-          {/* o realce vindo da auditoria (campo alterado e ainda não visto) é dinâmico: continua como estilo da linha */}
-          <table className="acn-tabela acn-compacta acn-vis-ficha">
-            <tbody>
-              {linhas.map(([campo,k,val],i) => (
-                <tr key={i} style={campoDestaque(campo)}>
-                  <td className="acn-vis-chave">{k}</td>
-                  <td>{val}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-          {/* Fotos */}
-          {Array.isArray(v.fotos_saida) && v.fotos_saida.length > 0 && (
-            <div>
-              <div className="acn-forte acn-vis-rotulo">Fotos de Saida:</div>
-              <GrupoDeArquivos zip="Fotos da saida">
-              <div className="acn-vis-fotos">
-                {v.fotos_saida.map((url: string,i: number) => (
-                  <LinkDeArquivo key={i} valor={url} nome={`foto ${Number(i) + 1}`} foto>
-                    <ImagemPrivada valor={url} alt="foto" className="acn-vis-foto" />
-                  </LinkDeArquivo>
-                ))}
-              </div>
-              </GrupoDeArquivos>
-            </div>
-          )}
-          {/* Assinaturas */}
-          {(v.assinatura_envio_url || v.assinatura_recebimento_url || v.assinatura_retorno_url) && <div className="acn-vis-sigs">
-            {v.assinatura_envio_url && (
-              <div>
-                <div className="acn-ajuda">Assinatura Envio: <BotaoBaixarArquivo valor={v.assinatura_envio_url} nome="Assinatura envio" /></div>
-                <ImagemPrivada valor={v.assinatura_envio_url} alt="sig envio" className="acn-vis-sig-ver" />
-              </div>
-            )}
-            {v.assinatura_recebimento_url && (
-              <div>
-                <div className="acn-ajuda">Assinatura Recebimento: <BotaoBaixarArquivo valor={v.assinatura_recebimento_url} nome="Assinatura recebimento" /></div>
-                <ImagemPrivada valor={v.assinatura_recebimento_url} alt="sig receb" className="acn-vis-sig-ver" />
-              </div>
-            )}
-            {v.assinatura_retorno_url && (
-              <div>
-                <div className="acn-ajuda">Assinatura Retorno: <BotaoBaixarArquivo valor={v.assinatura_retorno_url} nome="Assinatura retorno" /></div>
-                <ImagemPrivada valor={v.assinatura_retorno_url} alt="sig retorno" className="acn-vis-sig-ver" />
-              </div>
-            )}
-          </div>}
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" icone={mdiFilePdfBox} onClick={()=>gerarPDF(v)}>Gerar PDF</Botao>
-          <Botao onClick={fechar}>Fechar</Botao>
-        </div>
+        <Botao pequeno variante="primario" data-acn-parte="" /* salva só a assinatura, nunca a janela */ onClick={save} disabled={!has}>Salvar</Botao>
       </div>
     </div>
   );
 }
 
 export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [vistorias, setVistorias] = useState<Livre[]>([]);
+  const [vistorias, setVistorias] = useState<Vistoria[]>([]);
   // começa "carregando": sem isso o primeiro desenho da tela dizia "Nenhuma vistoria registrada" antes de a leitura começar
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
@@ -204,8 +105,8 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
   const [sigEnvio, setSigEnvio] = useState<string | null>(null);
   const [sigRecebimento, setSigRecebimento] = useState<string | null>(null);
   const [uploading, setUploading] = useState(false);
-  const [modalVer, setModalVer] = useState<Livre | null>(null);
-  const [modalRetorno, setModalRetorno] = useState<Livre | null>(null);
+  const [modalVer, setModalVer] = useState<Vistoria | null>(null);
+  const [modalRetorno, setModalRetorno] = useState<Vistoria | null>(null);
   const [retornoForm, setRetornoForm] = useState({ km_retorno:'', obs_retorno:'', responsavel_recebimento:'' });
   const [sigRet, setSigRet] = useState<string | null>(null);
   const [retornando, setRetornando] = useState(false);
@@ -219,7 +120,14 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
   const retornandoRef = useRef(false);
   const fileRef = useRef<HTMLInputElement>(null);
   // 23/11/2026 (Serviços de terceiros, T5): a saída que está sendo registrada a partir de um serviço de terceiros (ids e números dos serviços); ao salvar, a saída é ligada a eles.
-  const [terceiroLigado, setTerceiroLigado] = useState<Livre | null>(null);
+  const [terceiroLigado, setTerceiroLigado] = useState<{ ids: string[]; numeros: string } | null>(null);
+  // visual novo (etapa 13): Lista (com a vistoria ao lado) ou Tabela, lembrada neste navegador; a situação vai ao endereço
+  const [visao, setVisao] = useState(visaoLembrada);
+  const [fichasFechadas, setFichasFechadas] = useState(0);   // fechar a ficha conta como visto: o detalhe atrás relê o realce
+  const [escolhida, setEscolhida] = useState<string | null>(null);
+  const [busca, setBusca] = useState('');
+  const [filtro, setFiltro] = useFiltroNoEndereco({ tela: 'vistorias', chave: 'situacao', padrao: 'todas', validar: ehFiltroDaVistoria });
+  const corpoDoForm = useRef<HTMLDivElement>(null), corpoDoRetorno = useRef<HTMLDivElement>(null);
 
   useEffect(() => { fetchAll(); }, []);
   // 26/11/2026 (plano de endereços e rotas, Fase 6): a ficha da vistoria (janela VER) tem endereço próprio, `#/vistorias/vistoria/<código>` (F5, Voltar, Avançar e link colado abrem a mesma ficha).
@@ -249,7 +157,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
     setShowForm(true);
   }, []);
 
-  const abrirRetorno = (v: Livre) => { setModalRetorno(v); setRetornoForm({ km_retorno: '', obs_retorno: '', responsavel_recebimento: currentUser?.nome || '' }); setSigRet(null); };
+  const abrirRetorno = (v: Vistoria) => { setModalRetorno(v); setRetornoForm({ km_retorno: '', obs_retorno: '', responsavel_recebimento: currentUser?.nome || '' }); setSigRet(null); };
   // 26/10/2026: a Logística (aba "Aguardando Recebimento") lista as saídas que ainda não voltaram e o botão "Registrar retorno" de lá chega aqui com o id da saída em
   // window.__acnDeepLink (a aba monta depois do clique, então o recado fica no global e é lido quando a lista já carregou, como nas outras abas).
   useEffect(() => {
@@ -381,7 +289,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
     document.head.appendChild(s);
   });
 
-  const gerarPDF = async (v: Livre) => {
+  const gerarPDF = async (v: Vistoria) => {
     try {
       await carregarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
       await carregarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js');
@@ -389,7 +297,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
 
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    const fmtD = (d: string) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+    const fmtD = (d: string | null) => d ? new Date(d).toLocaleString('pt-BR') : '—';
     const fmtData = fmtDia;
 
     // Cabecalho
@@ -443,7 +351,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
     doc.text('ASSINATURAS', 14, y); y += 4;
     doc.setFont('helvetica', 'normal');
 
-    const addSig = async (url: string, label: unknown, x: number, yPos: string) => {
+    const addSig = async (url: string | null, label: unknown, x: number, yPos: string) => {
       doc.setFontSize(8); doc.text(label, x, yPos);
       if (url) {
         try {
@@ -504,54 +412,92 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
     doc.save(`Vistoria_${v.veiculo_placa||'patio'}_${hojeISO()}.pdf`);
   };
 
-  const fmtDt = (d: string) => d ? new Date(d).toLocaleString('pt-BR') : '—';
-  const pendentes = vistorias.filter(v => v.status !== 'Retornou');
-  const concluidas = vistorias.filter(v => v.status === 'Retornou');
   const { naoLidoSet: vistoriasNaoLidas } = useUnreadMap('vistorias_patio', vistorias.map(v => v.id), currentUser);
 
-  return (
-    <div>
-      <div className="sec-card">
-        <div className="sec-hdr">
-          <span className="acn-cab-titulo"><Icone path={mdiCarSearchOutline} size={16} /> Vistoria de Patio — Envio/Retorno de Veiculos e Servicos</span>
-          {!showForm && (
-            <div className="acn-cab-filtros">
-              <Botao variante="primario" pequeno onClick={()=>{setForm(formVazio(currentUser));setFotos([]);setSigEnvio(null);setSigRecebimento(null);setShowForm(true);}}>
-                + Novo Envio
-              </Botao>
-            </div>
-          )}
-        </div>
+  const hoje = hojeISO();
+  const procurando = !!busca.trim() || filtro === 'retornadas';
+  const visiveis = vistorias.filter(v => passaNoFiltro(v, filtro, hoje) && passaNaBusca(v, busca));
+  const acoes = { relendo: loading, aoVer: setModalVer, aoRetornar: abrirRetorno, aoGerarPDF: gerarPDF };
+  const abrirForm = () => { setForm(formVazio(currentUser)); setFotos([]); setSigEnvio(null); setSigRecebimento(null); setShowForm(true); };
+  const fecharForm = () => { setShowForm(false); setFotos([]); setTerceiroLigado(null); };
+  // o que se vê no lugar das linhas. Leitura recusada nunca vale como "nenhuma vistoria": a faixa vermelha diz o motivo e a lista de antes fica.
+  const vazio = loading && vistorias.length === 0 ? <div className="acn-empty">Carregando...</div>
+    : erroLista && vistorias.length === 0 ? null
+      : vistorias.length === 0 ? <div className="acn-empty">Nenhuma vistoria registrada ainda.</div>
+        : visiveis.length === 0 ? <div className="acn-empty">Nenhuma vistoria com esta busca e este filtro.</div> : null;
 
-        {showForm && (
-          <div className="sec-body acn-form-cheio acn-vis-form acn-vis-campos">
+  return (
+    <>
+      <TelaVn className="acn-vis" rola={visao === 'tabela'} barra={<>
+        <div className="acn-pcp-topo" data-aberta={visao === 'lista' && escolhida ? '' : undefined}>
+          <BarraVn direita={<>
+            <VisaoVn ativo={visao} onChange={v => { lembrarVisao(v); setVisao(v === 'tabela' ? 'tabela' : 'lista'); }} itens={[{ id: 'lista', rotulo: 'Lista' }, { id: 'tabela', rotulo: 'Tabela' }]} />
+            <Botao variante="primario" icone={mdiPlus} onClick={abrirForm}>Novo envio</Botao>
+          </>}>
+            <BuscaVn valor={busca} onChange={setBusca} dica="Placa, modelo, destino, solicitante…" aria-label="Buscar vistoria" />
+            <Chips rotulo="Situação" ativo={filtro} onChange={setFiltro} itens={FILTROS_DA_VISTORIA.map(f => ({ ...f, contagem: vistorias.filter(v => passaNoFiltro(v, f.id, hoje)).length }))} />
+          </BarraVn>
+        </div>
+        {erroLista && (
+          <div className="acn-pcp-faixas">
+            <Faixa tom="erro" acao={<Botao pequeno onClick={fetchAll}>Tentar de novo</Botao>}>
+              Não foi possível ler as vistorias ({erroLista}). Isso não quer dizer que não haja veículos em campo.
+            </Faixa>
+          </div>
+        )}
+      </>}>
+        {visao === 'lista' ? (
+          <ListaDetalhe<Vistoria> itens={ordenarDaLista(visiveis)} chave={v => v.id} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista de vistorias"
+            grupos={gruposDaLista(procurando)} grupoDe={v => grupoNaLista(v, hoje, procurando)} aviso={vazio ?? undefined}
+            semEscolha="Escolha uma vistoria da lista para ver os dados, as fotos e registrar o retorno."
+            linha={v => <LinhaDaVistoria v={v} naoLida={vistoriasNaoLidas.has(v.id)} />}
+            // o registro de agora, mesmo que o filtro o esconda: a saída que acabou de voltar não pode continuar oferecendo o retorno
+            detalhe={v => <DetalheDaVistoria key={fichasFechadas} v={vistorias.find(x => x.id === v.id) ?? v} currentUser={currentUser} {...acoes} />} />
+        ) : (
+          <>
+            {vazio ?? <TabelasDeVistorias vistorias={visiveis} naoLidas={vistoriasNaoLidas} {...acoes} />}
+            <DemandaFooter setor="Vistorias de Patio" />
+          </>
+        )}
+      </TelaVn>
+
+      {modalVer && <JanelaDaVistoria v={modalVer} onFechar={() => { setModalVer(null); setFichasFechadas(n => n + 1); }} currentUser={currentUser} aoGerarPDF={gerarPDF} />}
+
+      {showForm && (
+        <JanelaVn className="acn-vis-novo" tamanho="media" naoFechaFora /* era formulário na página: fotos e assinaturas não podem se perder num clique fora */
+          titulo="Novo envio" sub="Saída de veículo ou de serviço da vistoria de pátio" onFechar={async () => { if (!uploading && await podeDescartarJanela(corpoDoForm.current)) fecharForm(); }}
+          rodape={<>
+            <Botao variante="primario" onClick={salvar} disabled={uploading}>{uploading ? 'Salvando...' : 'Registrar saída'}</Botao>
+            <Botao onClick={fecharForm}>Cancelar</Botao>
+          </>}>
+          <div ref={corpoDoForm} className="acn-form-cheio acn-vis-form acn-vis-campos">
             {terceiroLigado && (
               <Faixa tom="info">Esta saída será ligada ao serviço de terceiros {terceiroLigado.numeros}: o retorno que você registrar aqui aparece lá sozinho. Confira os dados, informe a placa e o responsável.</Faixa>
             )}
             <div className="form-row">
               <div className="form-group">
-                <label className="acn-label">Tipo de Servico</label>
-                <select className="acn-input" value={form.tipo_servico} onChange={e=>setForm({...form,tipo_servico:e.target.value})}>
+                <label className="acn-label" htmlFor="vis-tipo">Tipo de serviço</label>
+                <select id="vis-tipo" className="acn-input" value={form.tipo_servico} onChange={e=>setForm({...form,tipo_servico:e.target.value})}>
                   {TIPOS_SERVICO.map(t=><option key={t}>{t}</option>)}
                 </select>
               </div>
               <div className="form-group">
-                <label className="acn-label">Placa *</label>
-                <input className="acn-input" placeholder="ABC-1234" value={form.veiculo_placa} onChange={e=>setForm({...form,veiculo_placa:e.target.value.toUpperCase()})} />
+                <label className="acn-label" htmlFor="vis-placa">Placa *</label>
+                <input id="vis-placa" className="acn-input" placeholder="ABC-1234" value={form.veiculo_placa} onChange={e=>setForm({...form,veiculo_placa:e.target.value.toUpperCase()})} />
               </div>
               <div className="form-group">
-                <label className="acn-label">Modelo/Descricao</label>
-                <input className="acn-input" value={form.veiculo_modelo} onChange={e=>setForm({...form,veiculo_modelo:e.target.value})} />
+                <label className="acn-label" htmlFor="vis-modelo">Modelo/Descrição</label>
+                <input id="vis-modelo" className="acn-input" value={form.veiculo_modelo} onChange={e=>setForm({...form,veiculo_modelo:e.target.value})} />
               </div>
               <div className="form-group">
-                <label className="acn-label">KM Saida</label>
-                <input type="number" className="acn-input" value={form.km_saida} onChange={e=>setForm({...form,km_saida:e.target.value})} />
+                <label className="acn-label" htmlFor="vis-km">KM na saída</label>
+                <input id="vis-km" type="number" className="acn-input" value={form.km_saida} onChange={e=>setForm({...form,km_saida:e.target.value})} />
               </div>
             </div>
             <div className="form-row">
               <div className="form-group">
-                <label className="acn-label">Tipo de Documento</label>
-                <select className="acn-input" value={form.tipo_documento} onChange={e=>setForm({...form,tipo_documento:e.target.value})}>
+                <label className="acn-label" htmlFor="vis-tipo-doc">Tipo de documento</label>
+                <select id="vis-tipo-doc" className="acn-input" value={form.tipo_documento} onChange={e=>setForm({...form,tipo_documento:e.target.value})}>
                   <option>OPL</option>
                   <option>OPD</option>
                   <option>PV</option>
@@ -559,40 +505,42 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
                 </select>
               </div>
               <div className="form-group">
-                <label className="acn-label">Nº OPL / OPD / PV</label>
-                <input className="acn-input" placeholder="Ex: 1230" value={form.numero_documento} onChange={e=>setForm({...form,numero_documento:e.target.value.toUpperCase()})} />
+                <label className="acn-label" htmlFor="vis-doc">Nº OPL / OPD / PV</label>
+                <input id="vis-doc" className="acn-input" placeholder="Ex: 1230" value={form.numero_documento} onChange={e=>setForm({...form,numero_documento:e.target.value.toUpperCase()})} />
               </div>
               <div className="form-group acn-vis-dobro">
-                <label className="acn-label">Solicitante do Envio</label>
-                <input className="acn-input" placeholder="Nome do solicitante..." value={form.solicitante} onChange={e=>setForm({...form,solicitante:e.target.value})} />
+                <label className="acn-label" htmlFor="vis-solicitante">Solicitante do envio</label>
+                <input id="vis-solicitante" className="acn-input" placeholder="Nome do solicitante..." value={form.solicitante} onChange={e=>setForm({...form,solicitante:e.target.value})} />
               </div>
             </div>
             <div className="form-row">
               <div className="form-group acn-vis-dobro">
-                <label className="acn-label">Destino / Oficina</label>
-                <input className="acn-input" value={form.destino} onChange={e=>setForm({...form,destino:e.target.value})} />
+                <label className="acn-label" htmlFor="vis-destino">Destino / Oficina</label>
+                <input id="vis-destino" className="acn-input" value={form.destino} onChange={e=>setForm({...form,destino:e.target.value})} />
               </div>
-              <div className="form-group">
-                <label className="acn-label">Responsavel pelo Envio *</label>
-                <input className="acn-input" value={form.responsavel_envio} onChange={e=>setForm({...form,responsavel_envio:e.target.value})} />
+              <div className="form-group acn-vis-dobro">
+                <label className="acn-label" htmlFor="vis-resp">Responsável pelo envio *</label>
+                <input id="vis-resp" className="acn-input" value={form.responsavel_envio} onChange={e=>setForm({...form,responsavel_envio:e.target.value})} />
+              </div>
+            </div>
+            <div className="form-row">
+              <div className="form-group acn-vis-data">
+                <label className="acn-label" htmlFor="vis-saida">Data/Hora da saída</label>
+                <input id="vis-saida" type="datetime-local" className="acn-input" value={form.data_saida} onChange={e=>setForm({...form,data_saida:e.target.value})} />
               </div>
               <div className="form-group acn-vis-data">
-                <label className="acn-label">Data/Hora Saida</label>
-                <input type="datetime-local" className="acn-input" value={form.data_saida} onChange={e=>setForm({...form,data_saida:e.target.value})} />
-              </div>
-              <div className="form-group">
-                <label className="acn-label">Previsao de Retorno *</label>
-                <input type="date" className="acn-input" value={form.previsao_retorno} onChange={e=>setForm({...form,previsao_retorno:e.target.value})} />
+                <label className="acn-label" htmlFor="vis-previsao">Previsão de retorno *</label>
+                <input id="vis-previsao" type="date" className="acn-input" value={form.previsao_retorno} onChange={e=>setForm({...form,previsao_retorno:e.target.value})} />
               </div>
             </div>
             <div>
-              <label className="acn-label">Observacoes</label>
-              <input className="acn-input" value={form.observacoes} onChange={e=>setForm({...form,observacoes:e.target.value})} />
+              <label className="acn-label" htmlFor="vis-obs">Observações</label>
+              <input id="vis-obs" className="acn-input" value={form.observacoes} onChange={e=>setForm({...form,observacoes:e.target.value})} />
             </div>
 
             {/* FOTOS */}
             <div>
-              <label className="acn-label">Fotos de Saida (max 6)</label>
+              <div className="acn-label">Fotos de saída (máx. 6)</div>
               <div className="acn-vis-miniaturas">
                 {fotos.map((f,i) => (
                   <div key={i} className="acn-vis-miniatura">
@@ -601,7 +549,7 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
                   </div>
                 ))}
                 {fotos.length < 6 && (
-                  <Botao className="acn-vis-add-foto" onClick={()=>fileRef.current?.click()}>+ Foto</Botao>
+                  <Botao className="acn-vis-add-foto" icone={mdiImagePlusOutline} onClick={()=>fileRef.current?.click()}>Foto</Botao>
                 )}
                 <input ref={fileRef} type="file" accept="image/*" multiple hidden onChange={e=>setFotos(p=>[...p,...Array.from(e.target.files||[])].slice(0,6))} />
               </div>
@@ -609,155 +557,44 @@ export default function VistoriasPatio({ currentUser }: { currentUser: UsuarioLo
 
             {/* ASSINATURAS */}
             <div className="acn-vis-sigs">
-              <SignatureCanvas label="Assinatura — Responsavel pelo Envio" onSave={setSigEnvio} savedUrl={sigEnvio} onRascunho={marcaRascunho('envio')} />
-              <SignatureCanvas label="Assinatura — Responsavel pelo Recebimento (Destino)" onSave={setSigRecebimento} savedUrl={sigRecebimento} onRascunho={marcaRascunho('receb')} />
-            </div>
-
-            <div className="acn-vis-acoes">
-              <Botao variante="primario" onClick={salvar} disabled={uploading}>
-                {uploading ? 'Salvando...' : 'Registrar Saida'}
-              </Botao>
-              <Botao onClick={()=>{setShowForm(false);setFotos([]);setTerceiroLigado(null);}}>Cancelar</Botao>
+              <SignatureCanvas label="Assinatura — Responsável pelo envio" onSave={setSigEnvio} savedUrl={sigEnvio} onRascunho={marcaRascunho('envio')} />
+              <SignatureCanvas label="Assinatura — Responsável pelo recebimento (destino)" onSave={setSigRecebimento} savedUrl={sigRecebimento} onRascunho={marcaRascunho('receb')} />
             </div>
           </div>
-        )}
-      </div>
-
-      {erroLista && (
-        <Faixa tom="erro" acao={<Botao pequeno onClick={fetchAll}>Tentar de novo</Botao>}>
-          Não foi possível ler as vistorias ({erroLista}). Isso não quer dizer que não haja veículos em campo.
-        </Faixa>
-      )}
-      {loading && vistorias.length === 0 && <div className="acn-empty">Carregando...</div>}
-      {!loading && !erroLista && vistorias.length === 0 && <div className="acn-empty">Nenhuma vistoria registrada ainda.</div>}
-
-      {/* PENDENTES */}
-      {pendentes.length > 0 && (
-        <div className="sec-card">
-          <div className="sec-hdr">
-            <span className="acn-cab-titulo"><Icone path={mdiMapMarkerPath} size={16} /> Veiculos/Servicos em Campo ({pendentes.length})</span>
-          </div>
-          <div className="sec-body acn-rolagem">
-            <table className="acn-tabela acn-compacta">
-              <thead><tr>
-                <th>Tipo Servico</th><th>Documento</th><th>Solicitante</th><th>Placa</th><th>Modelo</th><th>Destino</th><th>Saida</th>
-                <th>Prev. Retorno</th><th>Status</th><th>Acoes</th>
-              </tr></thead>
-              <tbody>
-                {pendentes.map(v => (
-                  <tr key={v.id} className={vistoriasNaoLidas.has(String(v.id)) ? 'acn-linha-nova' : undefined}>
-                    <td>{v.tipo_servico}</td>
-                    <td className="acn-nowrap">{v.tipo_documento}: <strong className="acn-forte">{v.numero_documento||'—'}</strong></td>
-                    <td>{v.solicitante||'—'}</td>
-                    <td className="acn-nowrap"><strong className="acn-forte">{v.veiculo_placa}</strong></td>
-                    <td>{v.veiculo_modelo||'—'}</td>
-                    <td>{v.destino||'—'}</td>
-                    <td>{fmtDt(v.data_saida)}</td>
-                    {/* atrasado = o dia previsto já passou; o próprio dia previsto ainda está no prazo (antes ficava vermelho o dia todo) */}
-                    {/* a cor vai num span: a regra geral das tabelas pinta o próprio td por cima de qualquer classe */}
-                    <td className="acn-nowrap">
-                      <span className={v.previsao_retorno && String(v.previsao_retorno).slice(0,10) < hojeISO() ? 'acn-txt-erro' : undefined}>{fmtDia(v.previsao_retorno)}</span>
-                    </td>
-                    <td><Selo familia={FAMILIA_STATUS[v.status] || 'neutro'}>{v.status}</Selo></td>
-                    <td>
-                      <div className="acn-acoes-linha">
-                        <Botao pequeno onClick={()=>setModalVer(v)}>VER</Botao>
-                        <Botao pequeno variante="primario" onClick={()=>abrirRetorno(v)}>RETORNO</Botao>
-                        <Botao pequeno onClick={()=>gerarPDF(v)}>PDF</Botao>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
-      {/* HISTORICO */}
-      {concluidas.length > 0 && (
-        <div className="sec-card">
-          <div className="sec-hdr">
-            <span className="acn-cab-titulo"><Icone path={mdiHistory} size={16} /> Historico — Retornados ({concluidas.length})</span>
-          </div>
-          <div className="sec-body acn-rolagem">
-            <table className="acn-tabela acn-compacta">
-              <thead><tr>
-                <th>Tipo Servico</th><th>Placa</th><th>Modelo</th><th>Destino</th><th>Saida</th><th>Retorno</th><th>Resp. Retorno</th><th>Acoes</th>
-              </tr></thead>
-              <tbody>
-                {concluidas.slice(0,30).map(v => (
-                  <tr key={v.id} className={vistoriasNaoLidas.has(String(v.id)) ? 'acn-linha-nova' : 'acn-vis-lida'}>
-                    <td>{v.tipo_servico}</td>
-                    <td><strong className="acn-forte">{v.veiculo_placa}</strong></td>
-                    <td>{v.veiculo_modelo||'—'}</td>
-                    <td>{v.destino||'—'}</td>
-                    <td>{fmtDt(v.data_saida)}</td>
-                    <td>{fmtDt(v.data_retorno)}</td>
-                    <td>{v.responsavel_recebimento||'—'}</td>
-                    <td>
-                      <div className="acn-acoes-linha">
-                        <Botao pequeno onClick={()=>setModalVer(v)}>VER</Botao>
-                        <Botao pequeno onClick={()=>gerarPDF(v)}>PDF</Botao>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {concluidas.length > 30 && (
-              <div className="acn-ajuda acn-vis-nota">Mostrando os 30 retornos mais recentes de {concluidas.length}.</div>
-            )}
-          </div>
-        </div>
-      )}
-
-      <DemandaFooter setor="Vistorias de Patio" />
-
-      {/* MODAL VER */}
-      {modalVer && <ModalVerVistoria vistoria={modalVer} onClose={()=>setModalVer(null)} currentUser={currentUser} fmtDt={fmtDt} gerarPDF={gerarPDF} />}
-
-      {/* MODAL RETORNO */}
       {modalRetorno && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro">
-            <div className="acn-modal-cab">
-              <span className="modal-title">Registrar Retorno — {modalRetorno.veiculo_placa}</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio acn-vis-campos">
-              <div className="acn-quadro acn-ajuda">
-                Saiu: {fmtDt(modalRetorno.data_saida)} | Destino: {modalRetorno.destino||'—'}
+        <JanelaVn className="acn-vis-retorno" tamanho="pequena" titulo={`Registrar retorno — ${modalRetorno.veiculo_placa || '—'}`} sub={`Saiu: ${fmtDt(modalRetorno.data_saida)} · Destino: ${modalRetorno.destino || '—'}`}
+          onFechar={async () => { if (!retornando && await podeDescartarJanela(corpoDoRetorno.current)) setModalRetorno(null); }}
+          rodape={<>
+            <Botao variante="primario" onClick={registrarRetorno} disabled={retornando}>{retornando ? 'Registrando...' : 'Confirmar retorno'}</Botao>
+            <Botao onClick={()=>setModalRetorno(null)}>Cancelar</Botao>
+          </>}>
+          <div ref={corpoDoRetorno} className="acn-form-cheio acn-vis-form acn-vis-campos">
+            <div className="form-row">
+              <div className="form-group">
+                <label className="acn-label" htmlFor="vis-km-ret">KM no retorno</label>
+                <input id="vis-km-ret" type="number" className="acn-input" value={retornoForm.km_retorno}
+                  onChange={e=>setRetornoForm({...retornoForm,km_retorno:e.target.value})} />
               </div>
-              <div className="form-row">
-                <div className="form-group">
-                  <label className="acn-label">KM Retorno</label>
-                  <input type="number" className="acn-input" value={retornoForm.km_retorno}
-                    onChange={e=>setRetornoForm({...retornoForm,km_retorno:e.target.value})} />
-                </div>
-                <div className="form-group acn-vis-dobro">
-                  <label className="acn-label">Responsavel pelo Recebimento *</label>
-                  <input className="acn-input" value={retornoForm.responsavel_recebimento}
-                    onChange={e=>setRetornoForm({...retornoForm,responsavel_recebimento:e.target.value})} />
-                </div>
-              </div>
-              <div>
-                <label className="acn-label">Observacoes de Retorno</label>
-                <textarea className="acn-input" rows={2}
-                  value={retornoForm.obs_retorno} onChange={e=>setRetornoForm({...retornoForm,obs_retorno:e.target.value})} />
-              </div>
-              <div className="acn-vis-sigs">
-                <SignatureCanvas label="Assinatura de Retorno" onSave={setSigRet} savedUrl={sigRet} onRascunho={marcaRascunho('ret')} />
+              <div className="form-group acn-vis-dobro">
+                <label className="acn-label" htmlFor="vis-resp-ret">Responsável pelo recebimento *</label>
+                <input id="vis-resp-ret" className="acn-input" value={retornoForm.responsavel_recebimento}
+                  onChange={e=>setRetornoForm({...retornoForm,responsavel_recebimento:e.target.value})} />
               </div>
             </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" onClick={registrarRetorno} disabled={retornando}>
-                {retornando ? 'Registrando...' : 'CONFIRMAR RETORNO'}
-              </Botao>
-              <Botao onClick={()=>setModalRetorno(null)}>Cancelar</Botao>
+            <div>
+              <label className="acn-label" htmlFor="vis-obs-ret">Observações do retorno</label>
+              <textarea id="vis-obs-ret" className="acn-input" rows={2}
+                value={retornoForm.obs_retorno} onChange={e=>setRetornoForm({...retornoForm,obs_retorno:e.target.value})} />
+            </div>
+            <div className="acn-vis-sigs">
+              <SignatureCanvas label="Assinatura de retorno" onSave={setSigRet} savedUrl={sigRet} onRascunho={marcaRascunho('ret')} />
             </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
-    </div>
+    </>
   );
 }

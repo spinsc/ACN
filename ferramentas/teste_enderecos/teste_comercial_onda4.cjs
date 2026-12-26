@@ -90,7 +90,7 @@ async function cena(nome, ops, usuario, fn) {
 }
 
 const irParaLista = async (page, op) => {
-  await page.goto(BASE + '#/crm/opls', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
+  await page.goto(BASE + '#/crm/opls?ver=tabela', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
   await page.waitForFunction((n) => document.body.innerText.includes(n), { timeout: 60000 }, op); await espera(1500);
 };
 const clicarNaOp = async (page, opl) => {

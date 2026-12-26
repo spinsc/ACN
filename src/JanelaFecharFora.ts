@@ -184,7 +184,8 @@ function salvarPeloBotao(janela: HTMLElement, depois: (r: 'salvou' | 'sumiu' | '
     // fechou sozinha, ou o salvar não passou (a pessoa fica na janela com o aviso), ou demorou demais
     if (!janela.isConnected) { parar(); depois('sumiu'); return; }
     if (resposta === 'erro' || resposta === 'atencao' || Date.now() - inicio > 30000) { parar(); depois('ficou'); return; }
-    if (resposta === 'ok' && !ocupada(janela)) { parar(); depois('salvou'); return; }
+    // o aviso verde, ou a parte que grava sem aviso e deixa de ter o que salvar (uma observação que some da caixa ao gravar)
+    if ((resposta === 'ok' || !temAlteracao(janela)) && !ocupada(janela)) { parar(); depois('salvou'); return; }
     setTimeout(olhar, 150);
   };
   setTimeout(olhar, 150);
@@ -222,6 +223,18 @@ export function detalheTemAlteracao(onde?: Element | null): boolean {
 /** A tela gravou por um caminho que não é o botão Salvar (uma ação, um atalho): o que está no detalhe passa a ser o gravado. */
 export function marcarDetalheGravado(onde?: Element | null) {
   detalhesEm(onde).forEach(zerar);
+}
+
+/** Um pedaço do detalhe (ou da janela) gravou sozinho: só ele deixa de contar como mudado. `bloco` = o pedaço gravado; os campos que saíram da tela depois da gravação também deixam
+ *  de contar, mas o que está digitado em outro pedaço continua por salvar. */
+export function marcarBlocoGravado(bloco: Element | null, tudoDentro = true) {
+  const janela = janelaDe(bloco), est = janela && estados.get(janela);
+  if (!bloco || !janela || !est) return;
+  const gravado = (el: Element) => !el.isConnected || (tudoDentro && bloco.contains(el));
+  est.mexidos.forEach(el => { if (gravado(el)) { est.mexidos.delete(el); est.originais.delete(el); } });
+  est.escolhas.forEach((_, el) => { if (gravado(el)) est.escolhas.delete(el); });
+  est.estrutura = false;
+  if (!temAlteracao(janela) && janela.matches(SELETOR_DE_DETALHE)) janela.dispatchEvent(new CustomEvent('acn:detalhe-limpo'));
 }
 
 /** Salva o detalhe e diz se dá para sair. Se a pessoa voltar a mexer enquanto se espera a resposta, desiste de sair: ela é quem manda agora. */

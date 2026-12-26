@@ -1,10 +1,9 @@
 // Quadro comparativo da Mesa de Cotações: cada item × cada cotação (pedido do diretor em 08/12/2026: o total engana quando um fornecedor
 // cota um item a mais). Só consulta: a escolha continua nos cartões das cotações.
-import { Botao, BotaoFechar } from './Interface';
-import { mdiScaleBalance } from '@mdi/js';
-import Icone from './Icone';
+import { Botao } from './Interface';
 import { montarComparativo, type ItemDoComparativo } from './ComparativoDeCotacoes';
 import type { CotacaoDoPedido, VencedoraDoPedido } from './ComprasTipos';
+import { JanelaVn } from './VisualNovoJanela';
 import './comparativo.css';
 
 const moeda = (v: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(v);
@@ -23,13 +22,8 @@ export default function ComparativoDeCotacoesTela({ numero, itens, cotacoes, ven
     </tr>
   );
   return (
-    <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) onFechar(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cmp-j640 acn-cmpq-jan" role="dialog" aria-label="Comparativo de preços">
-        <div className="acn-modal-cab">
-          <span className="modal-title acn-prod-ic"><Icone path={mdiScaleBalance} size={16} /> Comparativo de preços — {numero}</span>
-          <BotaoFechar onClick={onFechar} />
-        </div>
-        <div className="acn-modal-corpo">
+    <JanelaVn nome="Comparativo de preços" titulo={`Comparativo de preços — ${numero}`} onFechar={onFechar} rodape={<Botao onClick={onFechar}>Voltar à mesa</Botao>}>
+      <div className="acn-cmpq-corpo">
           <div className="acn-cmpq-resumo">
             <div><span>Menor preço item a item</span><strong>{moeda(q.menorPreco.total)}</strong><em>{q.menorPreco.itens} de {itens.length} item(ns) com preço · sem frete e taxas</em></div>
             {q.escolha.itens > 0 && (
@@ -86,11 +80,7 @@ export default function ComparativoDeCotacoesTela({ numero, itens, cotacoes, ven
             </table>
           </div>
           <div className="acn-ajuda">O destaque verde é o menor preço unitário de cada item. Frete, serviços, taxas e desconto valem para a cotação inteira e por isso aparecem só no rodapé.</div>
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onFechar}>Voltar à mesa</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }

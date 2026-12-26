@@ -100,6 +100,10 @@
     "mudancas": [
       {
         "data": "2026-12-25",
+        "texto": "A tela de Viagens ganhou o visual novo. A Lista agora mostra a viagem escolhida ao lado, com o próximo passo; a lista de antes, com todas as colunas, chama-se Tabela (#/viagens/tabela). Na janela da viagem, o orçamento e o histórico ficam à direita, à vista enquanto o resto rola. A Agenda ganhou a legenda das cores. Nenhum botão saiu. Fotos refeitas."
+      },
+      {
+        "data": "2026-12-25",
         "texto": "A Nova Demanda ganhou o visual novo; a reserva do veículo por ela continua igual. Foto refeita."
       },
       {
@@ -177,10 +181,14 @@
     "id": "servicos-terceiros",
     "setor": "Serviços de terceiros",
     "titulo": "Manual dos Serviços de terceiros",
-    "descricao": "Passo a passo completo dos Serviços de terceiros (película, plotagem, pintura, lavagem, funilaria, mecânica, corte e dobra e pintura eletrostática), com fotos: pedir o serviço de qualquer tela, o Quadro, a Agenda e a Lista, agendar, dar como realizado, o pedido de pagamento ao Financeiro, a saída da Vistoria de pátio, a ordem de serviço em lote da pintura eletrostática, o contrato impresso, o relatório do mês por prestador (com planilha e folha para imprimir), os cadastros de prestadores e tipos, quem recebe cada aviso, quem pode o quê e as dúvidas comuns.",
+    "descricao": "Passo a passo completo dos Serviços de terceiros (película, plotagem, pintura, lavagem, funilaria, mecânica, corte e dobra e pintura eletrostática), com fotos: pedir o serviço de qualquer tela, o Quadro, a Agenda, a Lista e a Tabela, agendar, dar como realizado, o pedido de pagamento ao Financeiro, a saída da Vistoria de pátio, a ordem de serviço em lote da pintura eletrostática, o contrato impresso, o relatório do mês por prestador (com planilha e folha para imprimir), os cadastros de prestadores e tipos, quem recebe cada aviso, quem pode o quê e as dúvidas comuns.",
     "ordem": 3,
     "atualizadoEm": "2026-12-25",
     "mudancas": [
+      {
+        "data": "2026-12-25",
+        "texto": "A tela ganhou o visual novo. Quadro, Agenda, Lista e Tabela agora ficam dentro da aba Serviços. A Lista antiga passou a se chamar Tabela, e a Lista nova mostra o serviço inteiro ao lado, com os botões do próximo passo. Ordens, prestadores e tipos também têm Lista e Tabela, e os filtros menos usados ficam em Mais filtros. Nenhum botão nem regra saiu. Fotos refeitas."
+      },
       {
         "data": "2026-12-25",
         "texto": "O Dossiê da OP, onde fica o quadro Serviços de terceiros, ganhou o visual novo. Os botões e o que o quadro mostra são os mesmos. Foto do quadro refeita."
@@ -390,6 +398,14 @@
     "ordem": 6,
     "atualizadoEm": "2026-12-25",
     "mudancas": [
+      {
+        "data": "2026-12-25",
+        "texto": "As janelas do kit, de embalar, do complemento de remessa e do kit em lote ganharam o visual novo: os quatro passos da embalagem em cartões, o ✕ no alto (faz o mesmo que o Cancelar) e, no celular, uma peça embaixo da outra. Os botões deixaram de ser em maiúsculas. Nada saiu. Sem foto nova."
+      },
+      {
+        "data": "2026-12-25",
+        "texto": "Vendas: a perda e a desistência pedem o motivo numa lista (detalhe opcional, obrigatório em Outro) e a aba Perdas soma por motivo. Sem foto nova."
+      },
       {
         "data": "2026-12-25",
         "texto": "A aba Separação e envio ganhou o visual novo: abre em Lista, com a OP ao lado, o que já foi separado e os próximos passos; a Tabela continua no botão e Já fechei reúne as partes prontas e os kits que dá para reabrir. Os botões deixaram de ser em maiúsculas. Nada saiu. Foto refeita."

@@ -142,12 +142,11 @@ export function PainelHoje({ r, kit }: { r: ResumoDaFila; kit: { mediana: number
   );
 }
 
-/** A moldura da tela: no Almoxarifado é a tela inteira; no Telecom, a aba "Separação e envio" dele. `antigo` = a aba Estoque, que ainda não migrou (fatia 3), fica fora do visual novo.
- *  A árvore é a mesma nos dois casos: trocar de aba não pode remontar os quadros que ficam sempre lendo. */
-export function MolduraDoAlmoxarifado({ telecom, rola, antigo, abas, faixas, children }: { telecom: boolean; rola: boolean; antigo: boolean; abas: React.ReactNode; faixas: React.ReactNode; children: React.ReactNode }) {
+/** A moldura da tela: no Almoxarifado é a tela inteira; no Telecom, a aba "Separação e envio" dele. Trocar de aba não remonta os quadros que ficam sempre lendo. */
+export function MolduraDoAlmoxarifado({ telecom, rola, abas, faixas, children }: { telecom: boolean; rola: boolean; abas: React.ReactNode; faixas: React.ReactNode; children: React.ReactNode }) {
   return (
-    <div className={['acn-vn-tela acn-pcp acn-almx', telecom && 'acn-almx-dentro', rola && 'acn-vn-rola', !antigo && 'acn-vn'].filter(Boolean).join(' ')}>
-      <div className="acn-vn acn-almx-alto">{abas}{faixas}</div>
+    <div className={['acn-vn-tela acn-pcp acn-almx', telecom && 'acn-almx-dentro', rola && 'acn-vn-rola', 'acn-vn'].filter(Boolean).join(' ')}>
+      <div className="acn-almx-alto">{abas}{faixas}</div>
       <div className="acn-vn-conteudo">{children}</div>
     </div>
   );

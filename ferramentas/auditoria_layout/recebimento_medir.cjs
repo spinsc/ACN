@@ -64,7 +64,7 @@ const PEDIDO_VELHO = { ...BASE_PEDIDO, id: PID_VELHO, numero_pedido: 'PC-ZZB00',
 // 30 itens (o "pedido real grande" que faltava testar): nomes de tamanhos variados, um deles com número de série
 const PID_T = 'cccccccc-0000-4000-8000-000000000c04';
 const NOMES_30 = ['ZZ PARAFUSO SEXTAVADO INOX M6 X 20', 'ZZ PORCA AUTOTRAVANTE M6', 'ZZ ARRUELA LISA M6', 'ZZ CONECTOR SUPERSEAL 2 VIAS MACHO', 'ZZ CHICOTE DE ALIMENTAÇÃO COM PORTA-FUSÍVEL 5 M'];
-const PEDIDO_30 = { ...BASE_PEDIDO, id: PID_T, numero_pedido: 'PC-ZZB30', numero_oc: 'OC-ZZ-B30', descricao_material: 'ZZ MATERIAL DE MONTAGEM', fornecedor: 'ZZ FORNECEDOR W', quantidade: 300, quantidade_comprada: 300,
+const PEDIDO_30 = { ...BASE_PEDIDO, id: PID_T, numero_pedido: 'PC-ZZB30', numero_oc: 'OC-ZZ-B30', descricao_material: 'ZZ MATERIAL DE MONTAGEM', fornecedor: 'ZZ FORNECEDOR T', quantidade: 300, quantidade_comprada: 300,
   data_prevista_recebimento: diaMais(3), itens: Array.from({ length: 30 }, (_, i) => item(`${NOMES_30[i % NOMES_30.length]} (${String(i + 1).padStart(2, '0')})`, 10, ID(i === 0 ? 1 : 20 + i))) };
 const TODOS = [PEDIDO_S, PEDIDO_L, PEDIDO_30, PEDIDO_VELHO];
 // as saídas da vistoria de pátio ainda na rua (o quadro embaixo da fila): texto comprido, uma atrasada e uma sem previsão
@@ -229,11 +229,11 @@ const MEDIDAS_DA_JANELA = () => {
       console.log('  largura da fila', perfil, JSON.stringify(larguras));
       // o quadro das saídas da vistoria, embaixo da fila: quanto passa da largura (em cartões, no celular, não há o que medir)
       console.log('  largura das saídas', perfil, JSON.stringify(await page.evaluate(() => {
-        const t = [...document.querySelectorAll('.acn-main .sec-card')].find((c) => /Saídas da vistoria/.test(c.innerText))?.querySelector('table'); if (!t) return null;
+        const t = [...document.querySelectorAll('.acn-main .acn-rec-patio')].find((c) => /Saídas da vistoria/.test(c.innerText))?.querySelector('table'); if (!t) return null;
         if (getComputedStyle(t.querySelector('tbody tr')).display !== 'table-row') return { cartoes: true };
         const caixa = t.parentElement; return { sobra: Math.max(0, caixa.scrollWidth - caixa.clientWidth), caixa: caixa.clientWidth, colunas: [...t.querySelectorAll('thead th')].map((th) => th.innerText.trim() + ':' + Math.round(th.getBoundingClientRect().width)).join(' ') };
       })));
-      await page.evaluate(() => [...document.querySelectorAll('.acn-main .sec-card')].find((c) => /Saídas da vistoria/.test(c.innerText))?.scrollIntoView({ block: 'start' }));
+      await page.evaluate(() => [...document.querySelectorAll('.acn-main .acn-rec-patio')].find((c) => /Saídas da vistoria/.test(c.innerText))?.scrollIntoView({ block: 'start' }));
       await medir('saidas');
       await page.evaluate(() => document.querySelector('.acn-main')?.scrollTo(0, 0));
       // o menu ⋯ da linha (imprimir a lista e etiquetas): rola até ele antes de clicar, porque rolar fecha o menu

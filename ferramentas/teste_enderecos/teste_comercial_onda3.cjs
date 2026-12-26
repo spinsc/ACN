@@ -94,7 +94,7 @@ async function cena(nome, op, usuario, fn, escritaDaCena = escrita) {
 }
 
 async function abrirEdicao(page) {
-  await page.goto(BASE + '#/crm/opls', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
+  await page.goto(BASE + '#/crm/opls?ver=tabela', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
   await page.waitForFunction((n) => document.body.innerText.includes(n), { timeout: 60000 }, OP.opl); await espera(1500);
   await page.evaluate(() => document.querySelector('button[aria-label="Mais ações desta OP"]').click()); await espera(500);
   if (!(await clicar(page, 'Editar a OP', '.acn-menu'))) await clicar(page, 'Editar a OP');
@@ -110,9 +110,9 @@ const arrastarParaPerdido = async (page) => {
   if (!pegou) return false;
   await espera(300);   // a tela precisa registrar qual card está no arrasto
   return page.evaluate(() => {
-    const col = [...document.querySelectorAll('.acn-crm-col')].find((c) => c.querySelector('.acn-crm-cab-l1')?.innerText.toLowerCase().includes('perdido'));
+    const col = [...document.querySelectorAll('.acn-crm-col')].find((c) => c.querySelector('header')?.innerText.toLowerCase().includes('perdido'));
     if (!col) return false;
-    const alvo = col.querySelector('.acn-crm-zona') || col;
+    const alvo = col;
     alvo.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }));
     alvo.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() })); return true;
   });
@@ -168,10 +168,10 @@ const arrastarParaPerdido = async (page) => {
     await preencher(page, '.acn-crm-motivo-txt', 'ab'); await espera(300);
     await clicar(page, 'Confirmar Perda'); await espera(1200);
     confere(gravadas(gravacoes, 'crm_oportunidades', 'PATCH').length === 0, 'W: motivo curto não grava nada', gravadas(gravacoes, 'crm_oportunidades', 'PATCH'));
-    await preencher(page, '.acn-crm-motivo-txt', 'Cliente desistiu da compra'); await espera(300);
+    await preencher(page, '#crm-motivo-perda', 'Cliente desistiu ou sem verba'); await preencher(page, '.acn-crm-motivo-txt', ''); await espera(300);
     await clicar(page, 'Confirmar Perda'); await espera(5000);
     const pedido = rpcs(gravacoes, 'op_pedir_cancelamento')[0];
-    confere(pedido && pedido.p_ids.join() === OP.id && pedido.p_motivo === 'Cliente desistiu da compra', 'W: pede o cancelamento da OP', pedido);
+    confere(pedido && pedido.p_ids.join() === OP.id && pedido.p_motivo === 'Cliente desistiu ou sem verba', 'W: pede o cancelamento da OP', pedido);
     const iPedido = gravacoes.findIndex((x) => x.url.includes('/rpc/op_pedir_cancelamento')), iCard = gravacoes.findIndex((x) => x.metodo === 'PATCH' && x.url.includes('crm_oportunidades?'));
     confere(iPedido >= 0 && iCard > iPedido, 'W: o pedido vai ao banco antes de o card sair', [iPedido, iCard]);
     const mencoes = gravadas(gravacoes, 'mencoes', 'POST').map((g) => g.corpo).join(' ');
@@ -212,7 +212,7 @@ const arrastarParaPerdido = async (page) => {
     await page.waitForFunction((tt) => document.body.innerText.includes(tt), { timeout: 40000 }, CARD.titulo); await espera(1500);
     confere(await arrastarParaPerdido(page), 'Z: arrasta para Perdido'); await espera(3000);
     gravacoes.length = 0;
-    await preencher(page, '.acn-crm-motivo-txt', 'Cliente desistiu da compra'); await espera(300);
+    await preencher(page, '#crm-motivo-perda', 'Cliente desistiu ou sem verba'); await preencher(page, '.acn-crm-motivo-txt', ''); await espera(300);
     await clicar(page, 'Confirmar Perda'); await espera(3000);
     confere(gravadas(gravacoes, 'crm_oportunidades', 'PATCH').length === 0, 'Z: o card não muda de etapa', gravadas(gravacoes, 'crm_oportunidades', 'PATCH'));
     confere(!!(await page.$('.acn-crm-motivo')), 'Z: a janela fica aberta');

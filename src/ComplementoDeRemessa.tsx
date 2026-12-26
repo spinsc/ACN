@@ -10,8 +10,10 @@ import { bancoLogistica as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { mostrarAviso, pedirTexto } from './Feedback';
 import { notificarEnvolvidosOp } from './NotificarEnvolvidos';
-import { Botao, Faixa, diaBR, hojeISO } from './Interface';
-import Icone from './Icone';
+import { Botao, diaBR, hojeISO } from './Interface';
+import { FaixaVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-kit.css';
 import { mdiClose, mdiTruckOutline } from '@mdi/js';
 import { lerComplementos, pendenteDaRemessa, pendenteDaOp, chaveDoItemFaltando, erroDoComplemento, itensDoComplemento, erroDaDataDeEnvio, dataDaRemessa, saldoDeUnidades, textoDoQueFalta } from './Remessas';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -117,14 +119,14 @@ export default function ComplementoDeRemessa({ opl, remessas, setor, currentUser
 
   const doRemessa = complementos.filter(c => remessa && c.remessa_id === remessa.id);
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onFechar(); }}>
-      <div className="modal-box acn-modal-cadastro acn-alm-emb" role="dialog" aria-label="Registrar complemento" data-teste="modal-complemento">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiTruckOutline} size={16} /> Complemento de remessa — OP {opl.opl}</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          {erroLeitura && <Faixa tom="erro">Não consegui ler os complementos desta OP ({erroLeitura}). Feche a janela e tente de novo.</Faixa>}
-          {!carregando && !erroLeitura && !comPendencia.length && <Faixa tom="ok">Não falta enviar nenhum item desta OP.</Faixa>}
+    <JanelaVn nome="Registrar complemento" teste="modal-complemento" className="acn-alm-emb" tamanho="media" titulo={`Complemento de remessa — OP ${opl.opl}`} onFechar={onFechar}
+      rodape={<>
+        <Botao variante="primario" icone={mdiTruckOutline} disabled={salvando || !remessa || !pendente.length || !!erroLeitura} onClick={gravar}>Registrar complemento</Botao>
+        <Botao onClick={onFechar}>Fechar</Botao>
+      </>}>
+        <div className="acn-form-cheio acn-alm-corpo">
+          {erroLeitura && <FaixaVn tom="ruim">Não consegui ler os complementos desta OP ({erroLeitura}). Feche a janela e tente de novo.</FaixaVn>}
+          {!carregando && !erroLeitura && !comPendencia.length && <FaixaVn tom="bom">Não falta enviar nenhum item desta OP.</FaixaVn>}
 
           {selecionaveis.length > 1 && (
             <div className="form-group">
@@ -183,11 +185,6 @@ export default function ComplementoDeRemessa({ opl, remessas, setor, currentUser
             </div>
           )}
         </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onFechar}>Fechar</Botao>
-          <Botao variante="primario" icone={mdiTruckOutline} disabled={salvando || !remessa || !pendente.length || !!erroLeitura} onClick={gravar}>Registrar complemento</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

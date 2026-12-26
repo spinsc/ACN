@@ -2,7 +2,8 @@
 // Só leitura. Leitura recusada mostra o erro, nunca "nenhuma mudança". Lê quando abre e no "Ver mais antigas": sem consulta periódica.
 import React, { useEffect, useMemo, useState } from 'react';
 import { bancoGeral as supabase } from './banco';
-import { Botao, BotaoFechar, Chips, Faixa, Selo } from './Interface';
+import { Botao, Chips, Faixa, Selo } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
 import type { Familia } from './Interface';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { agruparMudancas, filtrarMudancas, semVeiculo, type LinhaDoHistorico, type MudancaDaEstrutura } from './EstruturaHistorico';
@@ -41,13 +42,12 @@ export default function EstruturaHistoricoTela({ veiculoId, veiculoNome, onClose
   const deFora = soDoVeiculo ? semVeiculo(mudancas) : 0;
 
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cet-hist" role="dialog" aria-label="Histórico da estrutura" data-teste="historico-da-estrutura">
-        <div className="acn-modal-cab">
-          <span className="modal-title">Histórico da estrutura</span>
-          <BotaoFechar onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo" data-acn-nao-suja>
+    <JanelaVn className="acn-cet-hist" nome="Histórico da estrutura" titulo="Histórico da estrutura" teste="historico-da-estrutura" onFechar={onClose}
+      rodape={<>
+        {haMais && <Botao onClick={() => setPagina(p => p + 1)}>Ver mais antigas</Botao>}
+        <Botao onClick={onClose}>Fechar</Botao>
+      </>}>
+        <div data-acn-nao-suja>
           <div className="acn-ajuda">Quem mudou perguntas, respostas, regras e materiais da estrutura, e quando. O registro começou em 22/10/2026.</div>
           <div className="acn-filtros">
             {veiculoId && <Chips rotulo="Mostrar" ativo={alcance} onChange={setAlcance} itens={[{ id: 'veiculo', rotulo: veiculoNome || 'Este veículo' }, { id: 'todos', rotulo: 'Todos os veículos' }]} />}
@@ -81,11 +81,6 @@ export default function EstruturaHistoricoTela({ veiculoId, veiculoNome, onClose
             </>
           )}
         </div>
-        <div className="acn-modal-rodape">
-          {haMais && <Botao onClick={() => setPagina(p => p + 1)}>Ver mais antigas</Botao>}
-          <Botao onClick={onClose}>Fechar</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

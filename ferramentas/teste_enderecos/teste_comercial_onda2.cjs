@@ -72,13 +72,13 @@ async function cena(nome, ops, usuario, fn) {
 const TODAS = [MINHA1, MINHA2, COM_NF, MINHA3, DE_OUTRO, EM_PRODUCAO];
 
 async function abrirLiberar(page, numero) {
-  await page.goto(BASE + '#/crm/opls', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
+  await page.goto(BASE + '#/crm/opls?ver=tabela', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
   await page.waitForFunction((n) => document.body.innerText.includes(n.split('/')[0]), { timeout: 60000 }, numero); await espera(1500);
   // a unidade de lote fica recolhida: abre o grupo antes de procurar o botão
   await page.evaluate(() => [...document.querySelectorAll('button')].filter((b) => /^\s*ver \d+/i.test(b.innerText)).forEach((b) => b.click())); await espera(800);
   const clicou = await page.evaluate((n) => {
-    const linha = [...document.querySelectorAll('tr')].find((el) => el.innerText.includes(n) && [...el.querySelectorAll('button')].some((b) => b.innerText.includes('LIBERAR FISCAL')));
-    const b = linha && [...linha.querySelectorAll('button')].find((x) => x.innerText.includes('LIBERAR FISCAL'));
+    const linha = [...document.querySelectorAll('tr')].find((el) => el.innerText.includes(n) && [...el.querySelectorAll('button')].some((b) => b.innerText.includes('Liberar Fiscal')));
+    const b = linha && [...linha.querySelectorAll('button')].find((x) => x.innerText.includes('Liberar Fiscal'));
     if (b) b.click(); return !!b;
   }, numero);
   if (!clicou) { if (process.env.DEBUG) console.log('DEBUG', (await page.evaluate(() => document.querySelector('table tbody')?.innerText || document.body.innerText.slice(0, 500))).replace(/\s+/g, ' ').slice(0, 900)); return false; }
@@ -97,14 +97,14 @@ const valorDe = async (page, rotulo) => (await campo(page, rotulo)).evaluate((e)
     confere(/2 vendas suas esperando a liberação ao Fiscal \(2 OPs\), a mais antiga há \d+ dias úteis\./.test(frase), 'N: conta só as vendas do vendedor', frase);
     await page.screenshot({ path: path.join(FOTOS, 'onda2-N-faixa.png') });
     await clicar(page, 'Ver', '.acn-faixa'); await espera(3000);
-    const linhas = await texto(page, 'table tbody');
+    const linhas = await texto(page, '.acn-vn-itens, table tbody');
     confere(linhas.includes('A9932.2612') && !linhas.includes('A9934.2612'), 'N: "Ver" mostra só as que esperam a liberação', linhas.slice(0, 500));
     confere(!linhas.includes('A9933.2612'), 'N: "Ver" não traz a venda de outro vendedor', linhas.slice(0, 500));
     await page.screenshot({ path: path.join(FOTOS, 'onda2-N-lista.png') });
     // Onda 5: o filtro é o chip "Liberar ao Fiscal" da fila; tirar o chip e ver as de todos volta a lista inteira
     await page.evaluate(() => [...document.querySelectorAll('[data-teste="fila-opls"] button')].find((b) => b.innerText.trim().startsWith('Liberar ao Fiscal')).click()); await espera(500);
     await page.evaluate(() => [...document.querySelectorAll('[data-teste="fila-opls"] button')].find((b) => b.innerText.trim() === 'De todos').click()); await espera(1000);
-    const todas = await texto(page, 'table tbody');
+    const todas = await texto(page, '.acn-vn-itens, table tbody');
     confere(todas.includes('A9933.2612') && todas.includes('A9934.2612'), 'N: o botão tira o filtro', todas.slice(0, 500));
   });
 
@@ -117,7 +117,7 @@ const valorDe = async (page, rotulo) => (await campo(page, rotulo)).evaluate((e)
     await page.screenshot({ path: path.join(FOTOS, 'onda2-O-inicio.png') });
     await page.evaluate(() => [...document.querySelectorAll('.acn-ini-linha-botao')].find((b) => b.innerText.includes('Liberar ao Fiscal'))?.click()); await espera(4000);
     confere(page.url().includes('#/crm/opls'), 'O: leva à lista de OPs', page.url());
-    const linhas = await texto(page, 'table tbody');
+    const linhas = await texto(page, '.acn-vn-itens, table tbody');
     confere(linhas.includes('A9932.2612') && !linhas.includes('A9934.2612'), 'O: já filtrada', linhas.slice(0, 400));
   });
 
@@ -162,7 +162,7 @@ const valorDe = async (page, rotulo) => (await campo(page, rotulo)).evaluate((e)
   // R — duas unidades na janela: marcar leva o cliente à outra, desmarcar devolve o que ela tinha
   const DOIS = [MINHA1, { ...MINHA2, status_geral: LIB, cliente_nome: 'ZZTESTE Outro Nome' }];
   if (SO.includes('R')) await cena('R', DOIS, USUARIO_ADMIN, async ({ page, gravacoes }) => {
-    await page.goto(BASE + '#/crm/opls', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
+    await page.goto(BASE + '#/crm/opls?ver=tabela', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
     await page.waitForFunction(() => document.body.innerText.includes('A9931.2612'), { timeout: 60000 }); await espera(1500);
     await page.evaluate(() => document.querySelector('input[title^="Selecionar todas as unidades"]').click()); await espera(600);
     await clicar(page, 'Liberar Fiscal em Lote', '.acn-crm-lote-barra');

@@ -1,7 +1,8 @@
 // PCP 2.5 (17/12/2026): o recado do PCP à vista de quem separa: na linha da fila e no alto das janelas do kit e de embalar.
 // Vermelho porque é um aviso que precisa ser lido antes de separar (regra "alerta é vermelho"). Regras em RecadoDoPcp.ts.
 
-import { Faixa, Selo } from './Interface';
+import { Selo } from './Interface';
+import { FaixaVn } from './VisualNovo';
 import { numerosCurtos, recadosDasOps, type OpComRecado } from './RecadoDoPcp';
 
 /** Linha da fila: uma OP, ou as unidades de um lote (recados diferentes ficam para quem abrir as unidades). */
@@ -25,13 +26,13 @@ export function RecadoNaJanela({ ops }: { ops: (OpComRecado | null | undefined)[
   const variasOps = ops.length > 1;
   return (
     <div data-teste="recado-na-janela">
-      <Faixa tom="erro">
+      <FaixaVn tom="ruim">
         {grupos.map((g) => (
           <div key={`${g.rotulo}|${g.texto}`}>
             <strong>{g.rotulo}{variasOps && g.opls.length < ops.length ? ` (${numerosCurtos(g.opls)})` : ''}:</strong> {g.texto}
           </div>
         ))}
-      </Faixa>
+      </FaixaVn>
     </div>
   );
 }

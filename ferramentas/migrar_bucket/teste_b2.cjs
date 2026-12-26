@@ -34,13 +34,13 @@ for (const f of ['AnaliseWidget.tsx', 'OplAnexosWidget.tsx', 'NovaOpOsModal.tsx'
 }
 // toda leitura de anexo da B2 passa pelo link ou pela imagem do ajudante
 for (const f of ['AnaliseWidget.tsx', 'OplAnexosWidget.tsx', 'NovaOpOsModal.tsx', 'SetorDemandaTab.tsx', 'TarefaAnexos.tsx', 'ProdutoArquivos.tsx', 'FotosVeiculo.tsx', 'DemandaAvulsaPanel.tsx',
-  'DesenvolvimentoPecasTab.tsx', 'DesenvolvimentoPorta.tsx', 'DesenvolvimentoFormularios.tsx', 'VistoriasPatio.tsx', 'SacTab.tsx', 'SacResumoOS.tsx', 'AcnTabShared.tsx']) {
+  'DesenvolvimentoPecasTab.tsx', 'DesenvolvimentoPorta.tsx', 'DesenvolvimentoFormularios.tsx', 'VistoriasVn.tsx', 'SacTab.tsx', 'SacResumoOS.tsx', 'AcnTabShared.tsx']) {
   ok(/LinkDeArquivo|ImagemPrivada/.test(lerSrc(f)), f + ' abre anexo pelo ajudante');
 }
 // nenhum <a href={x.url}> nem <img src={x.url}> direto nos arquivos da B2
 const direto = [];
 for (const f of ['AnaliseWidget.tsx', 'OplAnexosWidget.tsx', 'NovaOpOsModal.tsx', 'SetorDemandaTab.tsx', 'TarefaAnexos.tsx', 'FotosVeiculo.tsx', 'DemandaAvulsaPanel.tsx', 'DesenvolvimentoPecasTab.tsx',
-  'DesenvolvimentoPorta.tsx', 'DesenvolvimentoFormularios.tsx', 'VistoriasPatio.tsx', 'SacTab.tsx', 'SacResumoOS.tsx', 'AcnTabShared.tsx']) {
+  'DesenvolvimentoPorta.tsx', 'DesenvolvimentoFormularios.tsx', 'VistoriasPatio.tsx', 'VistoriasVn.tsx', 'SacTab.tsx', 'SacResumoOS.tsx', 'AcnTabShared.tsx']) {
   lerSrc(f).split('\n').forEach((l, i) => {
     if (/(href|src)=\{[a-z]+\.url\}/.test(l) && !/data:|URL\.createObjectURL/.test(l) && !(f === 'SacTab.tsx' && /assinatura/.test(l))) direto.push(f + ':' + (i + 1));
   });
@@ -56,7 +56,7 @@ ok(/from\('acn-media'\)\.upload\(path, file, \{ upsert: (false|true) \}\)/.test(
 // ── 2) navegador ──
 const puppeteer = require('puppeteer-core');
 const CHROME = 'C:/Program Files/Google/Chrome/Application/chrome.exe';
-const BASE = 'http://localhost:5173/ACN/';
+const BASE = process.env.BASE || 'http://localhost:5173/ACN/';
 const CORS = { 'access-control-allow-origin': '*', 'access-control-allow-headers': '*', 'access-control-allow-methods': '*' };
 const PUBLICO = 'https://qgemelnuqdilnggxmrdw.supabase.co/storage/v1/object/public/acn-media/';
 const MONTAR = path.join(SRC, 'zz_teste_b2_montar.tsx');   // peça provisória, apagada no fim (não vai para o commit)

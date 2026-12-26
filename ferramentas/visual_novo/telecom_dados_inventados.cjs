@@ -56,7 +56,7 @@ const simular = (url, r) => {
   if (/\/rest\/v1\/crm_oportunidades\?/.test(u) && /setor_venda=eq\.telecom/.test(u)) return { body: CARDS };
   { const m = /\/rest\/v1\/crm_oportunidades(_basico)?\?/.test(u) && u.match(/[?&]id=eq\.([^&]*)/); if (m) return um(CARDS.filter(x => x.id === m[1])); }
   if (/\/rest\/v1\/crm_historico\?/.test(u)) return { body: HIST.filter(h => (lista(u, 'oportunidade_id') || []).includes(h.oportunidade_id)) };
-  if (/\/rest\/v1\/cotacoes_precos\?/.test(u) && /crm_oportunidade_id=in/.test(u)) return { body: [{ id: 'f1', crm_oportunidade_id: CARDS[3].id }, { id: 'f2', crm_oportunidade_id: CARDS[3].id }] };
+  if (/\/rest\/v1\/cotacoes_precos_vinculos\?/.test(u) && /processo_id=in/.test(u)) return { body: [{ cotacao_id: 'f1', processo_id: CARDS[3].id }, { cotacao_id: 'f2', processo_id: CARDS[3].id }] };
   if (/\/rest\/v1\/cadastro_itens\?/.test(u) && /nome_norm/.test(u)) return { body: [{ id: 'i1', codigo: '9001', nome: 'RÁDIO PORTÁTIL DE EXEMPLO', unidade: 'un' }] };
   return null;
 };

@@ -84,7 +84,9 @@ function consulta(tabela) {
   };
   return q;
 }
-globalThis.__banco = { from: consulta };
+// onda 6e (25/12/2026): a ficha da formação vem por função; o banco falso responde o mesmo que `formacao_fichas` e conta como leitura de `cotacoes_precos`
+const FICHA = 'id,nome,versao,versao_raiz_id,status,vencedora,criado_em,criado_por,numero_cotacao,orgao_cliente';
+globalThis.__banco = { from: consulta, rpc: (nome, p) => { if (nome !== 'formacao_fichas') throw new Error('função que o banco falso não conhece: ' + nome); return consulta('cotacoes_precos').select(FICHA).in('id', p.p_ids); } };
 
 const { carregarDossie, buscarOps } = await import('../../src/OpVinculos.ts');
 const { carregarDossiesDoLote, lotesDaBusca } = await import(process.env.LOTE || '../../src/OpVinculosLote.ts');   // LOTE: cópia com defeito plantado

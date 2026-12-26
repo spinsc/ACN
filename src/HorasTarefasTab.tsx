@@ -14,15 +14,25 @@ import { DEPTOS } from './RhDepartamentos';
 import { confirmar } from './Feedback';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import { ParticipantesPicker, ModalEditarParticipantes, ListaParticipantes, participantesDe, novosParticipantes, notificarParticipantes } from './Participantes';
-import { Faixa, MenuAcoes, Botao, hojeISO as diaDeHoje } from './Interface';
+import { Faixa, MenuAcoes, Botao, Chips, hojeISO as diaDeHoje, type ItemMenu } from './Interface';
+import Icone from './Icone';
+import { AcoesVn, BarraVn, BuscaVn, DadosVn, ParteVn, SeloVn, TituloVn, VisaoVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { BlocoVn } from './VisualNovoBloco';
+import { JanelaVn } from './VisualNovoJanela';
+import type { TomVn } from './VisualNovoRegras';
+import { useFiltroNoEndereco } from './FiltroNoEndereco';
+import './horastarefas.css';
 import { erroDoPrazoDaTarefa, dataBR as diaBRCurto } from './EngenhariaQuadro';
 import { gravarPrazoDaTarefa } from './EngenhariaQuadroDados';
-import { mdiLink } from '@mdi/js';
+import { mdiAccountMultipleOutline, mdiCalendarOutline, mdiCheck, mdiLink, mdiNoteTextOutline, mdiOpenInNew, mdiPaperclip, mdiPause, mdiPencilOutline, mdiPlay, mdiPlus, mdiTimerOutline } from '@mdi/js';
 import { LinkOpl } from './AcnTabShared';
 import { ModalAnexosTarefa, contarAnexosDasTarefas } from './TarefaAnexos';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import type { Participante } from './Participantes';
+import type { Opl } from './OpTipo';
+import type { Database as BancoDem } from './banco/tipos.demandas';
 import {
   ehGestorEngenharia, mesmaPessoa, normNome, nomesDoUsuario, nomesDoUsuarioComErro, carregarContextoHorario, extrasAprovadas, horasExtrasDaPessoa,
   textoPeriodo, CONTEXTO_VAZIO, PainelHorasExtras, ModalHoraExtra, type ContextoHorario,
@@ -32,12 +42,23 @@ import {
   janelaNoInstante, segundosContados, pausaAutomaticaPendente, somaMs, MOTIVO_PAUSA_AUTOMATICA, HORARIO_CONTAGEM_TEXTO,
 } from './HorarioContagem';
 
+/** Uma pausa da tarefa (coluna jsonb `pausas`). */
+export type PausaDaTarefa = { motivo: string; pausado_em: string; retomado_em: string | null; automatica?: boolean };
+/** A tarefa da Engenharia: a linha de `engenharia_horas_tarefas`, com quantos anexos ela tem. */
+export type TarefaEng = Omit<BancoDem['public']['Tables']['engenharia_horas_tarefas']['Row'], 'pausas'> & { pausas: PausaDaTarefa[] | null; _anexos?: number };
+type OpAchada = { id: string; opl: string | null; cliente_nome?: string | null };
+
 const STATUS_LABEL: Record<string, string> = {
   nao_iniciada: 'Não Iniciada', em_andamento: 'Em Andamento', pausada: 'Pausada', concluida: 'Concluída',
 };
 
-function fmtDtHr(d: string) { return d ? new Date(d).toLocaleString('pt-BR') : '—'; }
-function fmtDt(d: string) { return d ? new Date(d + (d.length <= 10 ? 'T00:00:00' : '')).toLocaleDateString('pt-BR') : '—'; }
+const TOM_STATUS: Record<string, TomVn> = { nao_iniciada: 'neutro', em_andamento: 'info', pausada: 'atencao', concluida: 'bom' };
+const DESENHO_STATUS: Record<string, string | undefined> = { em_andamento: mdiPlay, pausada: mdiPause };
+const SeloStatus = ({ status }: { status: string }) => <SeloVn tom={TOM_STATUS[status] || 'neutro'} icone={DESENHO_STATUS[status]}>{STATUS_LABEL[status] || status}</SeloVn>;
+const GRUPOS_DA_LISTA = ['em_andamento', 'pausada', 'nao_iniciada', 'concluida'];
+
+function fmtDtHr(d: string | null) { return d ? new Date(d).toLocaleString('pt-BR') : '—'; }
+function fmtDt(d: string | null) { return d ? new Date(d + (d.length <= 10 ? 'T00:00:00' : '')).toLocaleDateString('pt-BR') : '—'; }
 
 function fmtDuracao(segundos: number) {
   const s = Math.max(0, Math.floor(segundos || 0));
@@ -50,7 +71,7 @@ function fmtDuracao(segundos: number) {
 // tarefa não mudou desde que foi lida.
 // 7.x (23/10/2026): iniciar, retomar, pausar e concluir ignoravam o erro do banco e a tela seguia como se tivesse gravado; agora devolvem o motivo da falha ('' = gravou)
 // 11/12/2026: exportadas para o quadro da Engenharia (EngenhariaQuadroAcoes.ts), que muda a situação ao arrastar o cartão com as mesmas gravações daqui.
-export async function iniciarTarefa(tarefa: Livre): Promise<string> {
+export async function iniciarTarefa(tarefa: TarefaEng): Promise<string> {
   const agora = new Date().toISOString();
   const { data, error } = await supabase.from('engenharia_horas_tarefas').update({
     status: 'em_andamento', data_inicio: agora, atualizado_em: agora,
@@ -58,7 +79,7 @@ export async function iniciarTarefa(tarefa: Livre): Promise<string> {
   return error ? error.message : ((data || []).length ? '' : 'o banco não atualizou a tarefa (ela pode ter sido excluída)');
 }
 
-export async function retomarTarefa(tarefa: Livre): Promise<string> {
+export async function retomarTarefa(tarefa: TarefaEng): Promise<string> {
   const pausas = [...(tarefa.pausas || [])];
   const ultima = pausas[pausas.length - 1];
   let acumulado = tarefa.tempo_pausado_segundos || 0;
@@ -76,9 +97,9 @@ export async function retomarTarefa(tarefa: Livre): Promise<string> {
 // ─── Busca de OP/OS para vincular à tarefa ────────────────────────────────────
 // Se a pessoa digitar o número inteiro e não clicar na sugestão, a OP com esse
 // número exato é vinculada assim mesmo (antes ficava sem vínculo).
-function BuscaOplTarefa({ selecionada, onSelecionar }: { selecionada: Livre | null; onSelecionar: (o: Livre | null) => void }) {
+function BuscaOplTarefa({ selecionada, onSelecionar }: { selecionada: OpAchada | null; onSelecionar: (o: OpAchada | null) => void }) {
   const [busca, setBusca] = useState(selecionada?.opl || '');
-  const [resultados, setResultados] = useState<Livre[]>([]);
+  const [resultados, setResultados] = useState<OpAchada[]>([]);
   const [erroBusca, setErroBusca] = useState('');
   const seq = useRef(0);   // 7.x: a resposta de uma busca antiga não sobrescreve a da mais nova
   const buscar = async (q: string) => {
@@ -97,29 +118,28 @@ function BuscaOplTarefa({ selecionada, onSelecionar }: { selecionada: Livre | nu
   };
   return (
     <>
-      <input className="acn-input acn-ht-inp91" aria-label="Buscar OP"
+      <input className="acn-input" aria-label="Buscar OP"
         placeholder="Buscar por número da OP..." value={busca} onChange={e => buscar(e.target.value)} />
       {resultados.length > 0 && !(selecionada && resultados.length === 1) && (
-        <div className="acn-ht-c94">
+        <div className="acn-ht-achadas">
           {resultados.map(o => (
-            <div key={o.id} onClick={() => { onSelecionar(o); setBusca(o.opl); setResultados([]); }}
- className={(selecionada?.id === o.id ? 'acn-ht-opsel' : '') + ' acn-ht-c97'}>
+            <button type="button" key={o.id} aria-pressed={selecionada?.id === o.id} onClick={() => { onSelecionar(o); setBusca(o.opl!); setResultados([]); }}>
               <strong>{o.opl}</strong> — {o.cliente_nome || '—'}
-            </div>
+            </button>
           ))}
         </div>
       )}
-      {erroBusca && <div className="acn-ht-c104">Não foi possível buscar as OPs ({erroBusca}). Isso não quer dizer que a OP não exista.</div>}
-      {selecionada && <div className="acn-ht-c105">✅ Vinculado a {selecionada.opl}</div>}
+      {erroBusca && <div className="acn-ht-erro">Não foi possível buscar as OPs ({erroBusca}). Isso não quer dizer que a OP não exista.</div>}
+      {selecionada && <div className="acn-ht-certo"><Icone path={mdiCheck} size={15} /> Vinculado a {selecionada.opl}</div>}
     </>
   );
 }
 
 // Vincular (ou trocar/tirar) a OP de uma tarefa já criada
-function ModalVincularOpl({ tarefa, onClose, onSalvo }: { tarefa: Livre; onClose: () => void; onSalvo: () => void }) {
-  const [op, setOp] = useState<Livre | null>(tarefa.opl_id ? { id: tarefa.opl_id, opl: tarefa.numero_opl } : null);
+function ModalVincularOpl({ tarefa, onClose, onSalvo }: { tarefa: TarefaEng; onClose: () => void; onSalvo: () => void }) {
+  const [op, setOp] = useState<OpAchada | null>(tarefa.opl_id ? { id: tarefa.opl_id, opl: tarefa.numero_opl } : null);
   const [salvando, setSalvando] = useState(false);
-  const salvar = async (alvo: Livre | null) => {
+  const salvar = async (alvo: OpAchada | null) => {
     setSalvando(true);
     const { error } = await supabase.from('engenharia_horas_tarefas')
       .update({ opl_id: alvo?.id || null, numero_opl: alvo?.opl || null }).eq('id', tarefa.id);
@@ -128,23 +148,14 @@ function ModalVincularOpl({ tarefa, onClose, onSalvo }: { tarefa: Livre; onClose
     onSalvo();
   };
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-ht-c124">
-        <div className="modal-title">🔗 OP da tarefa — {tarefa.titulo}</div>
-        <BuscaOplTarefa selecionada={op} onSelecionar={setOp} />
-        <div className="acn-ht-c127">
-          <Botao className="acn-ht-bt acn-ht-b128" disabled={salvando || !op} onClick={() => salvar(op)}>
-            {salvando ? 'Salvando...' : 'Vincular'}
-          </Botao>
-          {tarefa.opl_id && (
-            <Botao className="acn-ht-bt acn-ht-b132" disabled={salvando} onClick={() => salvar(null)}>
-              Tirar vínculo
-            </Botao>
-          )}
-          <Botao className="acn-ht-bt acn-ht-b136" onClick={onClose}>Fechar</Botao>
-        </div>
-      </div>
-    </div>
+    <JanelaVn tamanho="pequena" nome="OP da tarefa" titulo="OP da tarefa" sub={tarefa.titulo} onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" disabled={salvando || !op} onClick={() => salvar(op)}>{salvando ? 'Salvando...' : 'Vincular'}</Botao>
+        {tarefa.opl_id && <Botao variante="perigo-sec" disabled={salvando} onClick={() => salvar(null)}>Tirar vínculo</Botao>}
+        <Botao onClick={onClose}>Fechar</Botao>
+      </>}>
+      <div className="acn-ht-campos"><div><label className="acn-label">Número da OP</label><BuscaOplTarefa selecionada={op} onSelecionar={setOp} /></div></div>
+    </JanelaVn>
   );
 }
 
@@ -152,7 +163,7 @@ function ModalVincularOpl({ tarefa, onClose, onSalvo }: { tarefa: Livre; onClose
 function ModalNovaTarefa({ onClose, onCriado, currentUser }: { onClose: () => void; onCriado: () => void; currentUser: UsuarioLogado }) {
   const [titulo, setTitulo] = useState('');
   const [responsavel, setResponsavel] = useState(currentUser?.nome || '');
-  const [opSelecionada, setOpSelecionada] = useState<Livre | null>(null);
+  const [opSelecionada, setOpSelecionada] = useState<OpAchada | null>(null);
   const [participantes, setParticipantes] = useState<Participante[]>([]);   // pedido do usuário em 07/10/2026: quem mais participa
   const [prazo, setPrazo] = useState('');   // 11/12/2026: prazo opcional (quadro da Engenharia e Calendário)
   const [salvando, setSalvando] = useState(false);
@@ -185,40 +196,37 @@ function ModalNovaTarefa({ onClose, onCriado, currentUser }: { onClose: () => vo
   };
 
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-ht-c177">
-        <div className="modal-title">+ Nova Tarefa</div>
-
-        <label className="acn-label">Título da Tarefa *</label>
-        <MencaoTextarea value={titulo} onChange={v => setTitulo(v.replace(/\n/g, ' '))} rows={1} placeholder="Ex: Revisão de desenho técnico — @Nome para mencionar alguém" className="acn-ht-x181" />
-
-        <label className="acn-label">Responsável</label>
-        <div className="acn-ht-c184">
+    <JanelaVn tamanho="pequena" className="acn-ht-nova" nome="Nova Tarefa" titulo="Nova Tarefa" onFechar={onClose}
+      rodape={<>
+        <Botao data-acn-salvar variante="primario" disabled={salvando} onClick={criar}>{salvando ? 'Criando...' : 'Criar Tarefa'}</Botao>
+        <Botao onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-ht-campos">
+        <div>
+          <label className="acn-label">Título da Tarefa *</label>
+          <MencaoTextarea value={titulo} onChange={v => setTitulo(v.replace(/\n/g, ' '))} rows={1} placeholder="Ex: Revisão de desenho técnico — @Nome para mencionar alguém" />
+        </div>
+        <div>
+          <label className="acn-label">Responsável</label>
           <ColaboradorSelect departamentos={DEPTOS.engenharia} value={responsavel} onChange={setResponsavel} incluirUsuariosDaAba="engenharia" placeholder="Selecione o responsável" />
         </div>
-
-        <label className="acn-label" htmlFor="acn-ht-prazo-nova">Prazo (opcional)</label>
-        <input id="acn-ht-prazo-nova" type="date" className="acn-input acn-ht-prazo" value={prazo} onChange={e => setPrazo(e.target.value)} />
-
-        <label className="acn-label">Vincular a uma OP/OS (opcional)</label>
-        <BuscaOplTarefa selecionada={opSelecionada} onSelecionar={setOpSelecionada} />
-
-        <ParticipantesPicker value={participantes} onChange={setParticipantes} donoEmail={currentUser?.email} />
-
-        <div className="acn-ht-c193">
-          <Botao data-acn-salvar className="acn-ht-bt acn-ht-b194" disabled={salvando} onClick={criar}>
-            {salvando ? 'Criando...' : '✅ Criar Tarefa'}
-          </Botao>
-          <Botao className="acn-ht-bt acn-ht-b136" onClick={onClose}>Cancelar</Botao>
+        <div>
+          <label className="acn-label" htmlFor="acn-ht-prazo-nova">Prazo (opcional)</label>
+          <input id="acn-ht-prazo-nova" type="date" className="acn-input" value={prazo} onChange={e => setPrazo(e.target.value)} />
         </div>
+        <div>
+          <label className="acn-label">Vincular a uma OP/OS (opcional)</label>
+          <BuscaOplTarefa selecionada={opSelecionada} onSelecionar={setOpSelecionada} />
+        </div>
+        <ParticipantesPicker value={participantes} onChange={setParticipantes} donoEmail={currentUser?.email} />
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
 // ─── Modal do prazo (11/12/2026) ──────────────────────────────────────────────
 // O prazo é opcional: só serve para o quadro da Engenharia e o Calendário mostrarem a tarefa no dia certo. A gravação confere a linha devolvida.
-function ModalPrazo({ tarefa, onClose, onSalvo }: { tarefa: Livre; onClose: () => void; onSalvo: () => void }) {
+function ModalPrazo({ tarefa, onClose, onSalvo }: { tarefa: TarefaEng; onClose: () => void; onSalvo: () => void }) {
   const [prazo, setPrazo] = useState<string>(String(tarefa.prazo || '').slice(0, 10));
   const [salvando, setSalvando] = useState(false);
   const salvar = async (valor: string) => {
@@ -231,23 +239,22 @@ function ModalPrazo({ tarefa, onClose, onSalvo }: { tarefa: Livre; onClose: () =
     onSalvo();
   };
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-ht-c223">
-        <div className="modal-title">📅 Prazo da tarefa — {tarefa.titulo}</div>
+    <JanelaVn tamanho="pequena" nome="Prazo da tarefa" titulo="Prazo da tarefa" sub={tarefa.titulo} onFechar={onClose}
+      rodape={<>
+        <Botao data-acn-salvar variante="primario" disabled={salvando || !prazo} onClick={() => salvar(prazo)}>{salvando ? 'Salvando...' : 'Salvar prazo'}</Botao>
+        {tarefa.prazo && <Botao variante="perigo-sec" disabled={salvando} onClick={() => salvar('')}>Tirar o prazo</Botao>}
+        <Botao onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-ht-campos"><div>
         <label className="acn-label" htmlFor="acn-ht-prazo-edit">Prazo</label>
-        <input id="acn-ht-prazo-edit" type="date" className="acn-input acn-ht-prazo" value={prazo} onChange={e => setPrazo(e.target.value)} autoFocus />
-        <div className="acn-ht-c229">
-          <Botao data-acn-salvar className="acn-ht-bt acn-ht-b230" disabled={salvando || !prazo} onClick={() => salvar(prazo)}>{salvando ? 'Salvando...' : 'Salvar prazo'}</Botao>
-          {tarefa.prazo && <Botao className="acn-ht-bt acn-ht-b132" disabled={salvando} onClick={() => salvar('')}>Tirar o prazo</Botao>}
-          <Botao className="acn-ht-bt acn-ht-b136" onClick={onClose}>Cancelar</Botao>
-        </div>
-      </div>
-    </div>
+        <input id="acn-ht-prazo-edit" type="date" className="acn-input" value={prazo} onChange={e => setPrazo(e.target.value)} autoFocus />
+      </div></div>
+    </JanelaVn>
   );
 }
 
 // ─── Modal Pausar (motivo obrigatório) ────────────────────────────────────────
-function ModalPausar({ tarefa, onClose, onPausado }: { tarefa: Livre; onClose: () => void; onPausado: () => void }) {
+function ModalPausar({ tarefa, onClose, onPausado }: { tarefa: TarefaEng; onClose: () => void; onPausado: () => void }) {
   const [motivo, setMotivo] = useState('');
   const [salvando, setSalvando] = useState(false);
 
@@ -264,21 +271,18 @@ function ModalPausar({ tarefa, onClose, onPausado }: { tarefa: Livre; onClose: (
   };
 
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-ht-c223">
-        <div className="modal-title">⏸ Pausar Tarefa — {tarefa.titulo}</div>
-        <label className="acn-label">Motivo da Pausa *</label>
-        <textarea className="acn-input acn-ht-ta226" rows={3}
+    <JanelaVn tamanho="pequena" nome="Pausar Tarefa" titulo="Pausar Tarefa" sub={tarefa.titulo} onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" icone={mdiPause} disabled={salvando} onClick={confirmar}>{salvando ? 'Salvando...' : 'Confirmar Pausa'}</Botao>
+        <Botao onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-ht-campos"><div>
+        <label className="acn-label" htmlFor="acn-ht-motivo">Motivo da Pausa *</label>
+        <textarea id="acn-ht-motivo" className="acn-input" rows={3}
           placeholder="Ex: Aguardando material, reunião, fim do expediente..."
           value={motivo} onChange={e => setMotivo(e.target.value)} autoFocus />
-        <div className="acn-ht-c229">
-          <Botao className="acn-ht-bt acn-ht-b230" disabled={salvando} onClick={confirmar}>
-            {salvando ? 'Salvando...' : '⏸ Confirmar Pausa'}
-          </Botao>
-          <Botao className="acn-ht-bt acn-ht-b136" onClick={onClose}>Cancelar</Botao>
-        </div>
-      </div>
-    </div>
+      </div></div>
+    </JanelaVn>
   );
 }
 
@@ -286,7 +290,7 @@ function ModalPausar({ tarefa, onClose, onPausado }: { tarefa: Livre; onClose: (
 // Texto livre da tarefa. Abre já com o que foi escrito, pronto para completar ou
 // corrigir. Não mexe em atualizado_em: a pausa automática usa esse campo para
 // não gravar por cima de outra alteração, e uma observação não muda o tempo.
-function ModalObs({ tarefa, onClose, onSalvo }: { tarefa: Livre; onClose: () => void; onSalvo: () => void }) {
+function ModalObs({ tarefa, onClose, onSalvo }: { tarefa: TarefaEng; onClose: () => void; onSalvo: () => void }) {
   const [texto, setTexto] = useState(tarefa.observacoes || '');
   const [salvando, setSalvando] = useState(false);
   const temAntes = !!String(tarefa.observacoes || '').trim();
@@ -299,32 +303,53 @@ function ModalObs({ tarefa, onClose, onSalvo }: { tarefa: Livre; onClose: () => 
     onSalvo();
   };
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-ht-c258">
-        <div className="modal-title">📝 Observações — {tarefa.titulo}</div>
-        <textarea className="acn-input acn-ht-ta226" rows={7}
+    <JanelaVn tamanho="pequena" nome="Observações da tarefa" titulo="Observações" sub={tarefa.titulo} onFechar={onClose}
+      rodape={<>
+        <Botao data-acn-salvar variante="primario" disabled={salvando || texto === (tarefa.observacoes || '')} onClick={salvar}>
+          {salvando ? 'Salvando...' : temAntes ? 'Salvar alterações' : 'Salvar observação'}
+        </Botao>
+        <Botao onClick={onClose}>Fechar</Botao>
+      </>}>
+      <div className="acn-ht-campos">
+        <textarea className="acn-input" rows={7}
           placeholder="Anote informações desta tarefa: medidas, pendências, contatos, decisões..."
           aria-label="Observações da tarefa" value={texto} onChange={e => setTexto(e.target.value)} autoFocus
           onFocus={e => { const n = e.target.value.length; e.target.setSelectionRange(n, n); }} />
-        <div className="acn-ht-c229">
-          <Botao data-acn-salvar className="acn-ht-bt acn-ht-b265" disabled={salvando || texto === (tarefa.observacoes || '')} onClick={salvar}>
-            {salvando ? 'Salvando...' : temAntes ? 'Salvar alterações' : 'Salvar observação'}
-          </Botao>
-          <Botao className="acn-ht-bt acn-ht-b136" onClick={onClose}>Fechar</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
-// ─── Linha de tarefa ──────────────────────────────────────────────────────────
-function LinhaTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHorario, onAbrir }: {
-  tarefa: Livre; agora: number; onAtualizado: () => void; currentUser: UsuarioLogado; ctx: ContextoHorario;
-  onForaDoHorario: (tarefa: Livre, acao: 'iniciar' | 'retomar') => void; onAbrir: (tarefa: Livre) => void;
-}) {
+// ─── Editar a descrição ───────────────────────────────────────────────────────
+function ModalDescricao({ tarefa, onClose, onSalvar }: { tarefa: TarefaEng; onClose: () => void; onSalvar: (novo: string) => Promise<void> }) {
+  const [texto, setTexto] = useState<string>(tarefa.titulo || '');
+  const [salvando, setSalvando] = useState(false);
+  const trava = useRef(false);
+  const salvar = async () => {
+    if (trava.current) return;
+    trava.current = true; setSalvando(true);
+    try { await onSalvar(texto); } finally { trava.current = false; setSalvando(false); }
+  };
+  return (
+    <JanelaVn tamanho="pequena" nome="Descrição da tarefa" titulo="Descrição da tarefa" onFechar={onClose}
+      rodape={<><Botao variante="primario" disabled={salvando} onClick={salvar}>{salvando ? 'Salvando...' : 'Salvar'}</Botao><Botao onClick={onClose}>Cancelar</Botao></>}>
+      <div className="acn-ht-campos">
+        <input className="acn-input" autoFocus value={texto} onChange={e => setTexto(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') void salvar(); if (e.key === 'Escape') onClose(); }} aria-label="Descrição da tarefa" />
+      </div>
+    </JanelaVn>
+  );
+}
+
+// ─── O que se faz com uma tarefa ──────────────────────────────────────────────
+type PropsDaTarefa = {
+  tarefa: TarefaEng; agora: number; onAtualizado: () => void; currentUser: UsuarioLogado; ctx: ContextoHorario;
+  onForaDoHorario: (tarefa: TarefaEng, acao: 'iniciar' | 'retomar') => void; onAbrir: (tarefa: TarefaEng) => void;
+};
+// 25/12/2026 (etapa 9 do visual novo): a linha da Tabela e o detalhe da Lista saem daqui, então os botões, o menu e as regras são os mesmos nas duas visões.
+function useTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHorario, onAbrir }: PropsDaTarefa) {
   const [modalPausar, setModalPausar] = useState(false);
   const [verLog, setVerLog] = useState(false);
-  const [editTitulo, setEditTitulo] = useState<string | null>(null);
+  const [editTitulo, setEditTitulo] = useState(false);
   const [modalObs, setModalObs] = useState(false);
   const [modalOpl, setModalOpl] = useState(false);
   const [modalAnexos, setModalAnexos] = useState(false);
@@ -334,15 +359,15 @@ function LinhaTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHo
   const temObs = !!String(tarefa.observacoes || '').trim();
   // contagem vem da lista (uma consulta para todas as tarefas, não uma por linha)
   const qtdAnexos = tarefa._anexos || 0;
-  const salvarTitulo = async () => {
-    const novo = (editTitulo || '').trim();
+  const salvarTitulo = async (texto: string) => {
+    const novo = texto.trim();
     if (!novo) { alert('A descrição da tarefa não pode ficar em branco.'); return; }
     if (novo !== tarefa.titulo) {
       const { error } = await supabase.from('engenharia_horas_tarefas')
         .update({ titulo: novo, atualizado_em: new Date().toISOString() }).eq('id', tarefa.id);
       if (error) { alert('Não foi possível salvar a descrição: ' + error.message); return; }
     }
-    setEditTitulo(null);
+    setEditTitulo(false);
     onAtualizado();
   };
 
@@ -389,100 +414,42 @@ function LinhaTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHo
     onAtualizado();
   };
 
-  return (
+  const atrasada = !!tarefa.prazo && tarefa.status !== 'concluida' && String(tarefa.prazo).slice(0, 10) < diaDeHoje();
+  const itensDoMenu = (naTabela: boolean): ItemMenu[] => [
+    { rotulo: 'Abrir em janela (com link)', icone: mdiOpenInNew, onClick: () => onAbrir && onAbrir(tarefa), oculto: !onAbrir },
+    { rotulo: temObs ? 'Ver observações' : 'Adicionar observação', icone: mdiNoteTextOutline, onClick: () => setModalObs(true) },
+    // na Lista as pausas já estão à vista, embaixo do tempo
+    { rotulo: `${verLog ? 'Ocultar' : 'Ver'} pausas (${(tarefa.pausas || []).length})`, icone: mdiPause, onClick: () => setVerLog(v => !v), oculto: !naTabela || !(tarefa.pausas || []).length },
+    { rotulo: 'Editar descrição', icone: mdiPencilOutline, onClick: () => setEditTitulo(true), oculto: tarefa.status === 'concluida' },
+    { rotulo: tarefa.prazo ? 'Mudar o prazo' : 'Definir prazo', icone: mdiCalendarOutline, onClick: () => setModalPrazo(true), oculto: tarefa.status === 'concluida' },
+    { rotulo: tarefa.numero_opl ? 'Trocar OP vinculada' : 'Vincular a uma OP', icone: mdiLink, onClick: () => setModalOpl(true) },
+    // tarefa concluída também anexa: desenho e foto do resultado
+    // costumam aparecer depois que ela fecha (24/09/2026)
+    { rotulo: qtdAnexos ? `Anexos (${qtdAnexos})` : 'Anexar arquivo', icone: mdiPaperclip, onClick: () => setModalAnexos(true) },
+    { rotulo: participantesDe(tarefa).length ? `Participantes (${participantesDe(tarefa).length})` : 'Participantes', icone: mdiAccountMultipleOutline, onClick: () => setModalParticipantes(true) },
+  ];
+  const botoes = (pequeno: boolean) => (
     <>
-      <tr>
-        <td>
-          {editTitulo != null ? (
-            <div className="acn-ht-c348">
-              <input className="acn-input acn-ht-inp351" autoFocus value={editTitulo} onChange={e => setEditTitulo(e.target.value)}
-                onKeyDown={e => { if (e.key === 'Enter') salvarTitulo(); if (e.key === 'Escape') setEditTitulo(null); }}
-                aria-label="Descrição da tarefa" />
-              <Botao className="acn-ht-bt acn-ht-b352" onClick={salvarTitulo}>Salvar</Botao>
-              <Botao className="acn-ht-bt acn-ht-b353" onClick={() => setEditTitulo(null)}>Cancelar</Botao>
-            </div>
-          ) : (
-            <>
-              {tarefa.titulo}
-              {temObs && (
-                <Botao onClick={() => setModalObs(true)} title="Tem observações — clique para ver" aria-label="Ver observações"
-                  className="acn-ht-bt acn-ht-b360">📝</Botao>
-              )}
-            </>
-          )}
-          {participantesDe(tarefa).length > 0 && (
-            <div className="acn-ht-c365"><ListaParticipantes item={tarefa} usuario={currentUser} /></div>
-          )}
-          {tarefa.prazo && (
-            <div className={'acn-ht-c365' + (tarefa.status !== 'concluida' && String(tarefa.prazo).slice(0, 10) < diaDeHoje() ? ' acn-txt-erro' : '')} data-teste="prazo-tarefa">
-              📅 Prazo {diaBRCurto(tarefa.prazo)}{tarefa.status !== 'concluida' && String(tarefa.prazo).slice(0, 10) < diaDeHoje() ? ' · atrasada' : ''}
-            </div>
-          )}
-          {tarefa.numero_opl && (
-            <div className="acn-ht-c365">
-              🔗 <LinkOpl opl={tarefa.numero_opl} currentUser={currentUser} color="#94a3b8" discreto />
-            </div>
-          )}
-        </td>
-        <td>{tarefa.responsavel_nome || '—'}</td>
-        <td>
-          <span className={'acn-badge acn-ht-st-' + tarefa.status}>{STATUS_LABEL[tarefa.status]}</span>
-          {pausaAutomatica && <div className="acn-ht-c376">automática · fim do horário</div>}
-          {tarefa.status !== 'concluida' && extraAgora && (
-            <div className="acn-ht-c378">
-              hora extra até {new Date(extraAgora[1]).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}
-            </div>
-          )}
-          {tarefa.status !== 'concluida' && !extraAgora && pedidoPendente && (
-            <div className="acn-ht-c383">hora extra aguardando aprovação</div>
-          )}
-        </td>
-        <td className={'acn-ht-td386' + (tarefa.status === 'pausada' ? ' acn-ht-td386-2' : ' acn-ht-td386-3')}>
-          {tarefa.data_inicio ? fmtDuracao(decorrido) : '—'}
-        </td>
-        <td className="acn-ht-td389">{fmtDtHr(tarefa.data_inicio)}</td>
-        <td>
-          <div className="acn-ht-c391">
-            {tarefa.status === 'nao_iniciada' && (
-              <Botao className="acn-ht-bt acn-ht-b393" onClick={iniciar}>▶ Iniciar</Botao>
-            )}
-            {tarefa.status === 'em_andamento' && (
-              <Botao className="acn-ht-bt acn-ht-b396" onClick={() => setModalPausar(true)}>⏸ Pausar</Botao>
-            )}
-            {tarefa.status === 'pausada' && (
-              <Botao className="acn-ht-bt acn-ht-b399" onClick={retomar}>▶ Retomar</Botao>
-            )}
-            {(tarefa.status === 'em_andamento' || tarefa.status === 'pausada') && (
-              <Botao className="acn-ht-bt acn-ht-b402" onClick={concluir}>✅ Concluir</Botao>
-            )}
-            {/* Só as ações rápidas ficam à vista; o resto vai para o ⋯ */}
-            <MenuAcoes rotulo="Mais ações da tarefa" itens={[
-              { rotulo: '🔎 Abrir em janela (com link)', onClick: () => onAbrir && onAbrir(tarefa), oculto: !onAbrir },
-              { rotulo: temObs ? '📝 Ver observações' : '📝 Adicionar observação', onClick: () => setModalObs(true) },
-              { rotulo: `📋 ${verLog ? 'Ocultar' : 'Ver'} pausas (${(tarefa.pausas || []).length})`, onClick: () => setVerLog(v => !v), oculto: !(tarefa.pausas || []).length },
-              { rotulo: '✏️ Editar descrição', onClick: () => setEditTitulo(tarefa.titulo || ''), oculto: tarefa.status === 'concluida' },
-              { rotulo: tarefa.prazo ? '📅 Mudar o prazo' : '📅 Definir prazo', onClick: () => setModalPrazo(true), oculto: tarefa.status === 'concluida' },
-              { rotulo: tarefa.numero_opl ? '🔗 Trocar OP vinculada' : '🔗 Vincular a uma OP', onClick: () => setModalOpl(true) },
-              // tarefa concluída também anexa: desenho e foto do resultado
-              // costumam aparecer depois que ela fecha (24/09/2026)
-              { rotulo: qtdAnexos ? `📎 Anexos (${qtdAnexos})` : '📎 Anexar arquivo', onClick: () => setModalAnexos(true) },
-              { rotulo: participantesDe(tarefa).length ? `👥 Participantes (${participantesDe(tarefa).length})` : '👥 Participantes', onClick: () => setModalParticipantes(true) },
-            ]} />
-          </div>
-        </td>
-      </tr>
-      {verLog && (
-        <tr>
-          <td colSpan={6} className="acn-ht-td420">
-            {(tarefa.pausas || []).map((p: Livre, i: number) => (
-              <div key={i} className="acn-ht-c422">
-                <strong>{fmtDtHr(p.pausado_em)}</strong>{p.retomado_em ? ` → ${fmtDtHr(p.retomado_em)}` : ' (pausa ativa)'}
-                <div className="acn-ht-c424">Motivo: {p.motivo}</div>
-              </div>
-            ))}
-          </td>
-        </tr>
-      )}
+      {tarefa.status === 'nao_iniciada' && <Botao variante="primario" pequeno={pequeno} icone={mdiPlay} onClick={iniciar}>Iniciar</Botao>}
+      {tarefa.status === 'pausada' && <Botao variante="primario" pequeno={pequeno} icone={mdiPlay} onClick={retomar}>Retomar</Botao>}
+      {tarefa.status === 'em_andamento' && <Botao pequeno={pequeno} icone={mdiPause} onClick={() => setModalPausar(true)}>Pausar</Botao>}
+      {(tarefa.status === 'em_andamento' || tarefa.status === 'pausada') && <Botao variante={tarefa.status === 'em_andamento' ? 'primario' : undefined} pequeno={pequeno} icone={mdiCheck} onClick={concluir}>Concluir</Botao>}
+    </>
+  );
+  /** automática, hora extra em curso, hora extra esperando: o que se lê junto da situação */
+  const avisosDaSituacao = (
+    <>
+      {pausaAutomatica && <SeloVn>automática · fim do horário</SeloVn>}
+      {tarefa.status !== 'concluida' && extraAgora && <SeloVn tom="info">hora extra até {new Date(extraAgora[1]).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}</SeloVn>}
+      {tarefa.status !== 'concluida' && !extraAgora && pedidoPendente && <SeloVn tom="atencao">hora extra aguardando aprovação</SeloVn>}
+    </>
+  );
+  const prazo = tarefa.prazo && (
+    <span className={'acn-ht-prazo-txt' + (atrasada ? ' acn-txt-erro' : '')} data-teste="prazo-tarefa">Prazo {diaBRCurto(tarefa.prazo)}{atrasada ? ' · atrasada' : ''}</span>
+  );
+  const janelas = (
+    <>
+      {editTitulo && createPortal(<ModalDescricao tarefa={tarefa} onClose={() => setEditTitulo(false)} onSalvar={salvarTitulo} />, document.body)}
       {modalPrazo && createPortal(
         <ModalPrazo tarefa={tarefa} onClose={() => setModalPrazo(false)}
           onSalvo={() => { setModalPrazo(false); onAtualizado(); }} />,
@@ -504,7 +471,7 @@ function LinhaTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHo
         document.body,
       )}
       {modalParticipantes && createPortal(
-        <ModalEditarParticipantes titulo={tarefa.titulo} inicial={participantesDe(tarefa)} donoEmail={tarefa.criado_por}
+        <ModalEditarParticipantes titulo={tarefa.titulo} inicial={participantesDe(tarefa)} donoEmail={tarefa.criado_por!}
           onClose={() => setModalParticipantes(false)}
           onSalvar={async (lista) => {
             const { error } = await supabase.from('engenharia_horas_tarefas').update({ participantes: lista, atualizado_em: new Date().toISOString() }).eq('id', tarefa.id);
@@ -523,6 +490,73 @@ function LinhaTarefa({ tarefa, agora, onAtualizado, currentUser, ctx, onForaDoHo
       )}
     </>
   );
+  return { tempo: tarefa.data_inicio ? fmtDuracao(decorrido) : '—', atrasada, temObs, verLog, itensDoMenu, botoes, avisosDaSituacao, prazo, janelas, abrirObs: () => setModalObs(true) };
+}
+
+function PausasDaTarefa({ pausas }: { pausas: PausaDaTarefa[] }) {
+  return (
+    <div className="acn-ht-pausas">
+      {pausas.map((p, i) => (
+        <div key={i}>
+          <strong>{fmtDtHr(p.pausado_em)}</strong>{p.retomado_em ? ` → ${fmtDtHr(p.retomado_em)}` : ' (pausa ativa)'}
+          <p>Motivo: {p.motivo}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+// ─── A linha da Tabela ────────────────────────────────────────────────────────
+function LinhaTarefa(props: PropsDaTarefa) {
+  const { tarefa, currentUser } = props;
+  const x = useTarefa(props);
+  return (
+    <>
+      <tr data-tarefa={tarefa.id}>
+        <td>
+          <span className="acn-ht-nome">{tarefa.titulo}</span>
+          {x.temObs && <Botao variante="discreto" pequeno icone={mdiNoteTextOutline} onClick={x.abrirObs} title="Tem observações — clique para ver" aria-label="Ver observações" />}
+          {participantesDe(tarefa).length > 0 && <div className="acn-ht-apoio"><ListaParticipantes item={tarefa} usuario={currentUser} /></div>}
+          {x.prazo && <div className="acn-ht-apoio">{x.prazo}</div>}
+          {tarefa.numero_opl && <div className="acn-ht-apoio">OP <LinkOpl opl={tarefa.numero_opl as unknown as Opl} currentUser={currentUser} discreto /></div>}
+        </td>
+        <td>{tarefa.responsavel_nome || '—'}</td>
+        <td><div className="acn-ht-selos"><SeloStatus status={tarefa.status} />{x.avisosDaSituacao}</div></td>
+        <td className="acn-ht-tempo" data-pausada={tarefa.status === 'pausada' || undefined}>{x.tempo}</td>
+        <td>{fmtDtHr(tarefa.data_inicio)}</td>
+        <td>
+          {/* Só as ações rápidas ficam à vista; o resto vai para o ⋯ */}
+          <div className="acn-ht-acoes">{x.botoes(true)}<MenuAcoes rotulo="Mais ações da tarefa" itens={x.itensDoMenu(true)} /></div>
+        </td>
+      </tr>
+      {x.verLog && <tr><td colSpan={6}><PausasDaTarefa pausas={tarefa.pausas || []} /></td></tr>}
+      {x.janelas}
+    </>
+  );
+}
+
+// ─── A tarefa ao lado da Lista ────────────────────────────────────────────────
+function DetalheTarefa(props: PropsDaTarefa) {
+  const { tarefa, currentUser } = props;
+  const x = useTarefa(props);
+  const pausas: PausaDaTarefa[] = tarefa.pausas || [];
+  return (
+    <div data-teste="detalhe-tarefa" data-tarefa={tarefa.id}>
+      <TituloVn selos={<><SeloStatus status={tarefa.status} />{x.avisosDaSituacao}</>} sub={tarefa.numero_opl ? <>OP <LinkOpl opl={tarefa.numero_opl as unknown as Opl} currentUser={currentUser} discreto /></> : undefined}>{tarefa.titulo}</TituloVn>
+      <DadosVn dados={[
+        { rotulo: 'Tempo', valor: x.tempo },
+        { rotulo: 'Responsável', valor: tarefa.responsavel_nome || '—' },
+        { rotulo: 'Prazo', valor: tarefa.prazo ? <>{diaBRCurto(tarefa.prazo)}{x.atrasada ? ' · atrasada' : ''}</> : '—', tom: x.atrasada ? 'ruim' : undefined },
+        { rotulo: 'Início', valor: fmtDtHr(tarefa.data_inicio) },
+        ...(tarefa.data_conclusao ? [{ rotulo: 'Concluída em', valor: fmtDtHr(tarefa.data_conclusao) }] : []),
+      ]} />
+      <AcoesVn fim={<MenuAcoes rotulo="Mais ações da tarefa" itens={x.itensDoMenu(false)} />}>{x.botoes(false)}</AcoesVn>
+      {participantesDe(tarefa).length > 0 && <ParteVn titulo="Participantes"><ListaParticipantes item={tarefa} usuario={currentUser} /></ParteVn>}
+      {x.temObs && <ParteVn titulo="Observações"><p className="acn-ht-texto">{tarefa.observacoes}</p></ParteVn>}
+      {pausas.length > 0 && <ParteVn titulo={`Pausas (${pausas.length})`}><PausasDaTarefa pausas={pausas} /></ParteVn>}
+      {x.janelas}
+    </div>
+  );
 }
 
 // ─── Horas das tarefas nos relatórios ──────────────────────────────────────────
@@ -539,7 +573,7 @@ const fmtHoras = (seg: number) => {
   const h = seg / 3600;
   return (h < 10 ? h.toLocaleString('pt-BR', { maximumFractionDigits: 1 }) : Math.round(h).toLocaleString('pt-BR')) + ' h';
 };
-const nomeResp = (t: Livre) => t.responsavel_nome || 'Sem responsável';
+const nomeResp = (t: TarefaEng) => t.responsavel_nome || 'Sem responsável';
 
 // Tarefas criadas no período ou em execução em algum momento dele (mesma seleção nos dois relatórios)
 async function buscarTarefasDoPeriodo(de: string, ate: string) {
@@ -553,7 +587,7 @@ async function buscarTarefasDoPeriodo(de: string, ate: string) {
 type Periodo = { de: string; ate: string };
 const noPeriodo = (d: string, periodo: Periodo) => !!d && d >= periodo.de && d <= periodo.ate;
 // Cada tarefa com o tempo contado (normal e hora extra) e as pausas no horário
-function horasDasTarefas(tarefas: Livre[], periodo: Periodo, agora: number, ctx: ContextoHorario) {
+function horasDasTarefas(tarefas: TarefaEng[], periodo: Periodo, agora: number, ctx: ContextoHorario) {
   return tarefas.map(t => {
     const extras = extrasAprovadas(ctx, t.responsavel_nome || '');
     const { rodando: trechos, pausada: pausasRegistradas } = trechosDaTarefa(t, agora);
@@ -570,7 +604,7 @@ function horasDasTarefas(tarefas: Livre[], periodo: Periodo, agora: number, ctx:
       concluidaNoPeriodo: t.status === 'concluida' && noPeriodo(diaISO(t.data_conclusao), periodo),
       seg: somaDias(trabalho, periodo.de, periodo.ate),
       total: somaDias(trabalho),
-      pausas: (t.pausas || []).filter((p: Livre) => noPeriodo(diaISO(p.pausado_em), periodo)),
+      pausas: (t.pausas || []).filter((p: PausaDaTarefa) => noPeriodo(diaISO(p.pausado_em), periodo)),
       aberta: t.status === 'em_andamento' || t.status === 'pausada',
     };
   });
@@ -594,7 +628,7 @@ function RelatorioGerencial() {
   const [ate, setAte] = useState(() => new Date().toLocaleDateString('sv-SE'));
   const [periodo, setPeriodo] = useState({ de: '', ate: '' });
   const [pessoa, setPessoa] = useState('');
-  const [dados, setDados] = useState<Livre[]>([]);
+  const [dados, setDados] = useState<TarefaEng[]>([]);
   const [clientes, setClientes] = useState<Record<string, string>>({});
   const [carregando, setCarregando] = useState(false);
   const [agora, setAgora] = useState(() => Date.now());
@@ -683,7 +717,7 @@ function RelatorioGerencial() {
   const fimPeriodo = periodo.ate ? new Date(periodo.ate + 'T00:00:00').getTime() + 86400000 : 0;
   const motivos = Object.values(itens.reduce((acc: Record<string, Livre>, x) => {
     const fimTarefa = x.t.status === 'concluida' && x.t.data_conclusao ? new Date(x.t.data_conclusao).getTime() : agora;
-    (x.t.pausas || []).forEach((p: Livre) => {
+    (x.t.pausas || []).forEach((p: PausaDaTarefa) => {
       if (!p.pausado_em) return;
       const k = String(p.motivo || '—').trim();
       if (!acc[k]) acc[k] = { motivo: k, vezes: 0, seg: 0 };
@@ -718,19 +752,12 @@ function RelatorioGerencial() {
     w.document.close(); w.focus(); setTimeout(() => w.print(), 300);
   };
 
-  const kpi = (rot: string, val: React.ReactNode, sub: string, cor: string) => (
-    <div key={rot} className="acn-kpi">
-      <span className="rot"><i className={'acn-ht-kpi-' + cor} />{rot}</span>
-      <span className="val acn-num">{carregando ? '…' : val}</span>
-      <span className="sub">{sub}</span>
-    </div>
-  );
+  const numero = (val: React.ReactNode, sub: string) => <>{carregando ? '…' : val}<small className="acn-ht-num-sub">{sub}</small></>;
   const vazio = <div className="acn-empty">Nenhuma tarefa com atividade no período.</div>;
 
   return (
     <div>
-      <div className="sec-card">
-        <div className="acn-filtros acn-ht-c672">
+      <div className="acn-ht-filtros">
           <div><label className="acn-label">De</label><input type="date" className="acn-input" value={de} onChange={e => setDe(e.target.value)} /></div>
           <div><label className="acn-label">Até</label><input type="date" className="acn-input" value={ate} onChange={e => setAte(e.target.value)} /></div>
           <div><label className="acn-label">Pessoa</label>
@@ -740,85 +767,76 @@ function RelatorioGerencial() {
             </select>
           </div>
           <Botao variante="primario" onClick={buscar} disabled={carregando}>{carregando ? 'Carregando…' : 'Atualizar'}</Botao>
-          <Botao variante="secundario" className="acn-filtros-dir" onClick={imprimir} disabled={carregando || !itens.length}>Imprimir</Botao>
-        </div>
-        <div className="sec-body acn-fraco acn-ht-c684">
-          O tempo conta {HORARIO_CONTAGEM_TEXTO}, sem as pausas; fora disso, só com hora extra aprovada. Entram as tarefas criadas no período ou em execução em algum momento dele.
-        </div>
+          <Botao className="acn-ht-direita" onClick={imprimir} disabled={carregando || !itens.length}>Imprimir</Botao>
       </div>
+      <p className="acn-ajuda acn-ht-regra">O tempo conta {HORARIO_CONTAGEM_TEXTO}, sem as pausas; fora disso, só com hora extra aprovada. Entram as tarefas criadas no período ou em execução em algum momento dele.</p>
 
-      {incompleto && <div className="acn-ht-c689"><Faixa tom="atencao">Não foi possível ler {incompleto}. O relatório está incompleto: as horas podem sair diferentes do real.</Faixa></div>}
+      {incompleto && <div className="acn-ht-aviso"><Faixa tom="atencao">Não foi possível ler {incompleto}. O relatório está incompleto: as horas podem sair diferentes do real.</Faixa></div>}
 
-      <div className="acn-kpis">
-        {kpi('Horas trabalhadas', fmtHoras(totalSeg), totalExtra ? `${fmtHoras(totalExtra)} de hora extra` : 'no período, sem hora extra', 'brand')}
-        {kpi('Tarefas', itens.length, `${concluidas.length} concluídas · ${itens.filter(x => x.aberta).length} em aberto`, 'info')}
-        {kpi('Média por tarefa', fmtHoras(media(concluidas)), 'das concluídas no período', 'ok')}
-        {kpi('Tempo em pausa', fmtHoras(totalPausado), `${nPausas} pausa(s) no período`, 'warn')}
-      </div>
+      <DadosVn dados={[
+        { rotulo: 'Horas trabalhadas', valor: numero(fmtHoras(totalSeg), totalExtra ? `${fmtHoras(totalExtra)} de hora extra` : 'no período, sem hora extra') },
+        { rotulo: 'Tarefas', valor: numero(itens.length, `${concluidas.length} concluídas · ${itens.filter(x => x.aberta).length} em aberto`) },
+        { rotulo: 'Média por tarefa', valor: numero(fmtHoras(media(concluidas)), 'das concluídas no período') },
+        { rotulo: 'Tempo em pausa', valor: numero(fmtHoras(totalPausado), `${nPausas} pausa(s) no período`) },
+      ]} />
 
-      <div className="sec-card">
-        <div className="sec-hdr"><span>Por pessoa</span></div>
-        <div className="sec-body acn-ht-c700">
+      <BlocoVn titulo={<>Por pessoa</>}>
+        <div className="acn-rolagem">
           {porPessoa.length === 0 ? vazio : (
             <table className="acn-tabela">
-              <thead><tr><th>Pessoa</th><th className="acn-ht-cel703">Tarefas</th><th className="acn-ht-cel703">Concluídas</th><th className="acn-ht-cel703">Em aberto</th><th className="acn-ht-cel703">Não iniciadas</th><th className="acn-ht-cel703">Horas</th><th className="acn-ht-cel703">Hora extra</th><th className="acn-ht-cel703">Média/tarefa</th><th className="acn-ht-cel703">Em pausa</th></tr></thead>
+              <thead><tr><th>Pessoa</th><th className="acn-ht-n">Tarefas</th><th className="acn-ht-n">Concluídas</th><th className="acn-ht-n">Em aberto</th><th className="acn-ht-n">Não iniciadas</th><th className="acn-ht-n">Horas</th><th className="acn-ht-n">Hora extra</th><th className="acn-ht-n">Média/tarefa</th><th className="acn-ht-n">Em pausa</th></tr></thead>
               <tbody>
                 {porPessoa.map(p => (
                   <tr key={p.nome}>
                     <td className="acn-forte">{p.nome}</td>
-                    <td className="acn-num acn-ht-td708">{p.tarefas}</td>
-                    <td className="acn-num acn-ht-td708">{p.concluidas}</td>
-                    <td className="acn-num acn-ht-td708">{p.abertas}</td>
-                    <td className="acn-num acn-ht-td708">{p.naoIniciadas}</td>
-                    <td className="acn-num acn-forte acn-ht-td708">{fmtHoras(p.seg)}</td>
-                    <td className="acn-num acn-ht-td708">{fmtHoras(p.extra)}</td>
-                    <td className="acn-num acn-ht-td708">{fmtHoras(p.media)}</td>
-                    <td className="acn-num acn-ht-td708">{fmtHoras(p.pausado)}{p.pausas ? ` (${p.pausas})` : ''}</td>
+                    <td className="acn-num acn-ht-n">{p.tarefas}</td>
+                    <td className="acn-num acn-ht-n">{p.concluidas}</td>
+                    <td className="acn-num acn-ht-n">{p.abertas}</td>
+                    <td className="acn-num acn-ht-n">{p.naoIniciadas}</td>
+                    <td className="acn-num acn-forte acn-ht-n">{fmtHoras(p.seg)}</td>
+                    <td className="acn-num acn-ht-n">{fmtHoras(p.extra)}</td>
+                    <td className="acn-num acn-ht-n">{fmtHoras(p.media)}</td>
+                    <td className="acn-num acn-ht-n">{fmtHoras(p.pausado)}{p.pausas ? ` (${p.pausas})` : ''}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
         </div>
-      </div>
+      </BlocoVn>
 
       {porDia.length > 0 && (
-        <div className="sec-card">
-          <div className="sec-hdr"><span>Horas por dia</span></div>
-          <div className="sec-body acn-ht-c700">
+        <BlocoVn titulo={<>Horas por dia</>}>
+          <div className="acn-rolagem">
             <table className="acn-tabela">
-              <thead><tr><th>Dia</th>{porPessoa.map(p => <th key={p.nome} className="acn-ht-cel703">{p.nome}</th>)}<th className="acn-ht-cel703">Hora extra</th><th className="acn-ht-cel703">Total</th></tr></thead>
+              <thead><tr><th>Dia</th>{porPessoa.map(p => <th key={p.nome} className="acn-ht-n">{p.nome}</th>)}<th className="acn-ht-n">Hora extra</th><th className="acn-ht-n">Total</th></tr></thead>
               <tbody>
                 {porDia.map(l => (
                   <tr key={l.dia}>
                     <td className="acn-num">{new Date(l.dia + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' })}</td>
-                    {porPessoa.map(p => <td key={p.nome} className="acn-num acn-ht-td708">{fmtHoras(l[p.nome])}</td>)}
-                    <td className="acn-num acn-ht-td708">{fmtHoras(l.extra)}</td>
-                    <td className="acn-num acn-forte acn-ht-td708">{fmtHoras(l.total)}</td>
+                    {porPessoa.map(p => <td key={p.nome} className="acn-num acn-ht-n">{fmtHoras(l[p.nome])}</td>)}
+                    <td className="acn-num acn-ht-n">{fmtHoras(l.extra)}</td>
+                    <td className="acn-num acn-forte acn-ht-n">{fmtHoras(l.total)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </BlocoVn>
       )}
 
-      <div className="sec-card">
-        <div className="sec-hdr">
-          <span>Horas por OP</span>
-          {opsComHoras.length > 0 && <span className="acn-fraco acn-ht-s748">média de {fmtHoras(mediaPorOp)} por OP</span>}
-        </div>
-        <div className="sec-body acn-ht-c700">
+      <BlocoVn titulo={<>Horas por OP{opsComHoras.length > 0 ? ` · média de ${fmtHoras(mediaPorOp)} por OP` : ''}</>}>
+        <div className="acn-rolagem">
           {porOp.length === 0 ? vazio : (
             <table className="acn-tabela">
-              <thead><tr><th>OP</th><th>Cliente</th><th className="acn-ht-cel703">Tarefas</th><th className="acn-ht-cel703">Horas</th><th>Pessoas</th></tr></thead>
+              <thead><tr><th>OP</th><th>Cliente</th><th className="acn-ht-n">Tarefas</th><th className="acn-ht-n">Horas</th><th>Pessoas</th></tr></thead>
               <tbody>
                 {porOp.map(o => (
                   <tr key={o.nome}>
                     <td className="acn-mono acn-forte">{o.nome}</td>
                     <td>{o.cliente}</td>
-                    <td className="acn-num acn-ht-td708">{o.tarefas}</td>
-                    <td className="acn-num acn-forte acn-ht-td708">{fmtHoras(o.seg)}</td>
+                    <td className="acn-num acn-ht-n">{o.tarefas}</td>
+                    <td className="acn-num acn-forte acn-ht-n">{fmtHoras(o.seg)}</td>
                     <td className="acn-fraco">{[...o.pessoas].join(', ')}</td>
                   </tr>
                 ))}
@@ -826,90 +844,86 @@ function RelatorioGerencial() {
             </table>
           )}
         </div>
-      </div>
+      </BlocoVn>
 
       {porCliente.length > 0 && (
-        <div className="sec-card">
-          <div className="sec-hdr"><span>Horas por cliente</span></div>
-          <div className="sec-body acn-ht-c700">
+        <BlocoVn titulo={<>Horas por cliente</>}>
+          <div className="acn-rolagem">
             <table className="acn-tabela">
-              <thead><tr><th>Cliente</th><th className="acn-ht-cel703">OPs</th><th className="acn-ht-cel703">Tarefas</th><th className="acn-ht-cel703">Horas</th></tr></thead>
+              <thead><tr><th>Cliente</th><th className="acn-ht-n">OPs</th><th className="acn-ht-n">Tarefas</th><th className="acn-ht-n">Horas</th></tr></thead>
               <tbody>
                 {porCliente.map(c => (
                   <tr key={c.nome}>
                     <td className="acn-forte">{c.nome}</td>
-                    <td className="acn-num acn-ht-td708">{c.ops.size}</td>
-                    <td className="acn-num acn-ht-td708">{c.tarefas}</td>
-                    <td className="acn-num acn-forte acn-ht-td708">{fmtHoras(c.seg)}</td>
+                    <td className="acn-num acn-ht-n">{c.ops.size}</td>
+                    <td className="acn-num acn-ht-n">{c.tarefas}</td>
+                    <td className="acn-num acn-forte acn-ht-n">{fmtHoras(c.seg)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </BlocoVn>
       )}
 
       {motivos.length > 0 && (
-        <div className="sec-card">
-          <div className="sec-hdr"><span>Motivos de pausa</span></div>
-          <div className="sec-body acn-ht-c700">
+        <BlocoVn titulo={<>Motivos de pausa</>}>
+          <div className="acn-rolagem">
             <table className="acn-tabela">
-              <thead><tr><th>Motivo</th><th className="acn-ht-cel703">Vezes</th><th className="acn-ht-cel703">Horas em pausa</th></tr></thead>
-              <tbody>{motivos.map(m => <tr key={m.motivo}><td className="acn-ht-td797">{m.motivo}</td><td className="acn-num acn-ht-td708">{m.vezes}</td><td className="acn-num acn-ht-td708">{fmtHoras(m.seg)}</td></tr>)}</tbody>
+              <thead><tr><th>Motivo</th><th className="acn-ht-n">Vezes</th><th className="acn-ht-n">Horas em pausa</th></tr></thead>
+              <tbody>{motivos.map(m => <tr key={m.motivo}><td className="acn-ht-largo">{m.motivo}</td><td className="acn-num acn-ht-n">{m.vezes}</td><td className="acn-num acn-ht-n">{fmtHoras(m.seg)}</td></tr>)}</tbody>
             </table>
           </div>
-        </div>
+        </BlocoVn>
       )}
 
       {pedidosVisiveis.length > 0 && (
-        <div className="sec-card">
-          <div className="sec-hdr"><span>Pedidos de hora extra ({pedidosVisiveis.length})</span></div>
-          <div className="sec-body acn-ht-c700">
+        <BlocoVn titulo={<>Pedidos de hora extra ({pedidosVisiveis.length})</>}>
+          <div className="acn-rolagem">
             <table className="acn-tabela">
               <thead><tr><th>Pessoa</th><th>Quando</th><th>Motivo</th><th>Situação</th><th>Decidido por</th></tr></thead>
               <tbody>
                 {pedidosVisiveis.map(x => (
                   <tr key={x.id}>
                     <td className="acn-forte">{x.pessoa_nome}</td>
-                    <td className="acn-num acn-ht-td813">{textoPeriodo(x.inicio, x.fim)}</td>
-                    <td className="acn-ht-td814">{x.motivo}</td>
+                    <td className="acn-num">{textoPeriodo(x.inicio, x.fim)}</td>
+                    <td className="acn-ht-largo">{x.motivo}</td>
                     <td>{SITUACAO_EXTRA[x.status] || x.status}{x.registro_direto ? ' (direto)' : ''}</td>
                     <td>
                       {x.decidido_por_nome || (x.status === 'pendente' ? `com ${x.aprovador_nome || '—'}` : '—')}
-                      {x.resposta && <div className="acn-fraco acn-ht-c684">{x.resposta}</div>}
+                      {x.resposta && <div className="acn-fraco">{x.resposta}</div>}
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </BlocoVn>
       )}
 
-      <div className="sec-card">
-        <div className="sec-hdr"><span>Atividades do período ({itens.length})</span></div>
-        <div className="sec-body acn-ht-c700">
+      <BlocoVn titulo={<>Atividades do período ({itens.length})</>}>
+        <div className="acn-rolagem">
           {itens.length === 0 ? vazio : (
             <table className="acn-tabela">
-              <thead><tr><th>Tarefa</th><th>Pessoa</th><th>OP</th><th>Status</th><th>Início</th><th>Conclusão</th><th className="acn-ht-cel703">No período</th><th className="acn-ht-cel703">Total</th></tr></thead>
+              <thead><tr><th>Tarefa</th><th>Pessoa</th><th>OP</th><th>Status</th><th>Início</th><th>Conclusão</th><th className="acn-ht-n">No período</th><th className="acn-ht-n">Total</th></tr></thead>
               <tbody>
                 {itens.map(({ t, seg, total }) => (
                   <tr key={t.id}>
-                    <td className="acn-ht-td837">{t.titulo}</td>
+                    <td className="acn-ht-largo">{t.titulo}</td>
                     <td>{nomeResp(t)}</td>
                     <td className="acn-mono">{t.numero_opl || '—'}</td>
                     <td>{STATUS_LABEL[t.status] || t.status}</td>
                     <td className="acn-num">{fmtDtHr(t.data_inicio)}</td>
                     <td className="acn-num">{fmtDtHr(t.data_conclusao)}</td>
-                    <td className="acn-num acn-forte acn-ht-td708">{fmtHoras(seg)}</td>
-                    <td className="acn-num acn-ht-td708">{fmtHoras(total)}</td>
+                    <td className="acn-num acn-forte acn-ht-n">{fmtHoras(seg)}</td>
+                    <td className="acn-num acn-ht-n">{fmtHoras(total)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           )}
         </div>
-      </div>
+      </BlocoVn>
     </div>
   );
 }
@@ -922,7 +936,7 @@ function RelatorioHoras({ currentUser }: { currentUser: UsuarioLogado }) {
   const [de, setDe] = useState(() => { const d = new Date(); d.setDate(d.getDate() - 30); return d.toLocaleDateString('sv-SE'); });
   const [ate, setAte] = useState(() => new Date().toLocaleDateString('sv-SE'));
   const [periodo, setPeriodo] = useState({ de: '', ate: '' });
-  const [doPeriodo, setDados] = useState<Livre[]>([]);
+  const [doPeriodo, setDados] = useState<TarefaEng[]>([]);
   const [carregando, setCarregando] = useState(false);
   const [agora, setAgora] = useState(() => Date.now());
   const [ctx, setCtx] = useState<ContextoHorario>(CONTEXTO_VAZIO);
@@ -957,68 +971,40 @@ function RelatorioHoras({ currentUser }: { currentUser: UsuarioLogado }) {
     return { nome, total: xs.length, concluidas: xs.filter(x => x.concluidaNoPeriodo).length, seg: horasDoGrupo(xs, periodo), extra: horasDoGrupo(xs, periodo, 'extra') };
   }).sort((a, b) => b.seg - a.seg || a.nome.localeCompare(b.nome, 'pt-BR'));
   const motivosPausa: Record<string, number> = {};
-  itens.forEach(x => x.pausas.forEach((p: Livre) => { motivosPausa[p.motivo] = (motivosPausa[p.motivo] || 0) + 1; }));
+  itens.forEach(x => x.pausas.forEach((p: PausaDaTarefa) => { motivosPausa[p.motivo] = (motivosPausa[p.motivo] || 0) + 1; }));
 
   return (
     <div>
-      <div className="sec-card">
-        <div className="sec-hdr"><span>{gestor ? 'Filtros do Relatório' : `Suas horas — ${currentUser?.nome || ''}`}</span></div>
-        <div className="sec-body">
-          <div className="form-row">
-            <div className="form-group">
-              <label className="acn-label">De</label>
-              <input type="date" className="acn-input acn-ht-inp909" value={de} onChange={e => setDe(e.target.value)} />
-            </div>
-            <div className="form-group">
-              <label className="acn-label">Até</label>
-              <input type="date" className="acn-input acn-ht-inp909" value={ate} onChange={e => setAte(e.target.value)} />
-            </div>
-            {gestor && (
-              <div className="form-group">
-                <label className="acn-label">Pessoa</label>
-                <select className="acn-input acn-ht-sel918" value={pessoa} onChange={e => setPessoa(e.target.value)}>
-                  <option value="">Equipe inteira</option>
-                  {pessoasRel.map(p => <option key={p} value={p}>{p}</option>)}
-                </select>
-              </div>
-            )}
-            <div className="acn-ht-c924">
-              <Botao className="acn-ht-bt acn-ht-b925" onClick={buscar}>Filtrar</Botao>
-            </div>
+      {!gestor && <h2 className="acn-ht-dono">Suas horas — {currentUser?.nome || ''}</h2>}
+      <div className="acn-ht-filtros">
+        <div><label className="acn-label">De</label><input type="date" className="acn-input" value={de} onChange={e => setDe(e.target.value)} /></div>
+        <div><label className="acn-label">Até</label><input type="date" className="acn-input" value={ate} onChange={e => setAte(e.target.value)} /></div>
+        {gestor && (
+          <div><label className="acn-label">Pessoa</label>
+            <select className="acn-input" value={pessoa} onChange={e => setPessoa(e.target.value)}>
+              <option value="">Equipe inteira</option>
+              {pessoasRel.map(p => <option key={p} value={p}>{p}</option>)}
+            </select>
           </div>
-          <div className="acn-fraco acn-ht-c928">
-            O tempo conta {HORARIO_CONTAGEM_TEXTO}, sem as pausas; fora disso, só com hora extra aprovada. Entram as tarefas criadas no período ou em execução em algum momento dele.
-          </div>
-        </div>
+        )}
+        <Botao variante="primario" onClick={buscar}>Filtrar</Botao>
       </div>
+      <p className="acn-ajuda acn-ht-regra">O tempo conta {HORARIO_CONTAGEM_TEXTO}, sem as pausas; fora disso, só com hora extra aprovada. Entram as tarefas criadas no período ou em execução em algum momento dele.</p>
 
-      {incompleto && <div className="acn-ht-c689"><Faixa tom="atencao">Não foi possível ler {incompleto}. O relatório está incompleto: as horas podem sair diferentes do real.</Faixa></div>}
+      {incompleto && <div className="acn-ht-aviso"><Faixa tom="atencao">Não foi possível ler {incompleto}. O relatório está incompleto: as horas podem sair diferentes do real.</Faixa></div>}
 
-      <div className="sec-card">
-        <div className="sec-hdr"><span>Totais do Período</span></div>
-        <div className="sec-body">
-          <div className="acn-ht-c939">
-            {[
-              { label: 'Tarefas no Período', val: itens.length, cor: 'escuro' },
-              { label: 'Concluídas no Período', val: concluidas.length, cor: 'verde' },
-              { label: 'Em Andamento/Pausadas', val: itens.filter(x => x.aberta).length, cor: 'azul' },
-              { label: 'Horas Trabalhadas', val: fmtHoras(tempoTotal), cor: 'roxo' },
-              { label: 'Horas Extras', val: fmtHoras(tempoExtra), cor: 'ambar' },
-            ].map(c => (
-              <div key={c.label} className={('acn-ht-tot acn-ht-tot-' + c.cor) + ' acn-ht-c947'}>
-                <div className="acn-ht-c948">{c.label}</div>
-                <div className={('acn-ht-totv-' + c.cor) + ' acn-ht-c949'}>{carregando ? '...' : c.val}</div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+      <DadosVn dados={[
+        { rotulo: 'Tarefas no Período', valor: carregando ? '...' : itens.length },
+        { rotulo: 'Concluídas no Período', valor: carregando ? '...' : concluidas.length },
+        { rotulo: 'Em Andamento/Pausadas', valor: carregando ? '...' : itens.filter(x => x.aberta).length },
+        { rotulo: 'Horas Trabalhadas', valor: carregando ? '...' : fmtHoras(tempoTotal) },
+        { rotulo: 'Horas Extras', valor: carregando ? '...' : fmtHoras(tempoExtra) },
+      ]} />
 
-      <div className="sec-card">
-        <div className="sec-hdr"><span>Por Responsável</span></div>
-        <div className="sec-body acn-ht-c958">
+      <BlocoVn titulo={<>Por Responsável</>}>
+        <div className="acn-rolagem">
           {porResponsavel.length === 0 ? <div className="acn-empty">Nenhuma tarefa no período.</div> : (
-            <table>
+            <table className="acn-tabela">
               <thead><tr><th>Responsável</th><th>Tarefas</th><th>Concluídas</th><th>Horas</th><th>Hora extra</th></tr></thead>
               <tbody>
                 {porResponsavel.map(v => (
@@ -1030,13 +1016,12 @@ function RelatorioHoras({ currentUser }: { currentUser: UsuarioLogado }) {
             </table>
           )}
         </div>
-      </div>
+      </BlocoVn>
 
       {Object.keys(motivosPausa).length > 0 && (
-        <div className="sec-card">
-          <div className="sec-hdr"><span>Motivos de Pausa Mais Frequentes</span></div>
-          <div className="sec-body acn-ht-c958">
-            <table>
+        <BlocoVn titulo={<>Motivos de Pausa Mais Frequentes</>}>
+          <div className="acn-rolagem">
+            <table className="acn-tabela">
               <thead><tr><th>Motivo</th><th>Ocorrências</th></tr></thead>
               <tbody>
                 {Object.entries(motivosPausa).sort((a, b) => b[1] - a[1]).map(([motivo, n]) => (
@@ -1045,7 +1030,7 @@ function RelatorioHoras({ currentUser }: { currentUser: UsuarioLogado }) {
               </tbody>
             </table>
           </div>
-        </div>
+        </BlocoVn>
       )}
     </div>
   );
@@ -1055,50 +1040,30 @@ function RelatorioHoras({ currentUser }: { currentUser: UsuarioLogado }) {
 // Só mostra: o que muda a tarefa (iniciar, pausar, retomar, concluir, editar) continua na linha da lista. O tempo só aparece quando os feriados e as horas extras foram lidos
 // (sem eles a conta sai errada, e a lista já avisa isso numa faixa).
 function JanelaDaTarefa({ tarefa, agora, ctx, ctxPronto, currentUser, onFechar }: {
-  tarefa: Livre; agora: number; ctx: ContextoHorario; ctxPronto: boolean; currentUser: UsuarioLogado; onFechar: () => void;
+  tarefa: TarefaEng; agora: number; ctx: ContextoHorario; ctxPronto: boolean; currentUser: UsuarioLogado; onFechar: () => void;
 }) {
   const extras = extrasAprovadas(ctx, tarefa.responsavel_nome || '');
   const decorrido = ctxPronto && tarefa.data_inicio ? fmtDuracao(segundosContados(tarefa, agora, ctx.feriados, extras)) : null;
   const pausas = tarefa.pausas || [];
   const obs = String(tarefa.observacoes || '').trim();
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onFechar(); }}>
-      <div className="modal-box acn-modal-cadastro acn-ht-jan" role="dialog" aria-label="Tarefa da Engenharia">
-        <div className="acn-modal-cab">
-          <span className="modal-title">{tarefa.titulo}</span>
-          <Botao variante="discreto" pequeno icone={mdiLink} aria-label="Copiar o link desta tarefa" title="Copiar o link desta tarefa para colar numa mensagem ou e-mail"
-            onClick={() => copiarLinkDoRegistroComAviso('engenharia', 'tarefa', tarefa.id, 'da tarefa')} />
-        </div>
-        <div className="acn-modal-corpo">
-          <dl className="acn-ht-ficha">
-            <dt className="acn-fraco">Responsável</dt><dd>{tarefa.responsavel_nome || '—'}</dd>
-            <dt className="acn-fraco">Situação</dt><dd><span className={'acn-badge acn-ht-st-' + tarefa.status}>{STATUS_LABEL[tarefa.status] || tarefa.status}</span></dd>
-            <dt className="acn-fraco">Tempo</dt><dd>{tarefa.data_inicio ? (decorrido ?? 'não foi possível calcular agora') : '—'}</dd>
-            <dt className="acn-fraco">Início</dt><dd>{fmtDtHr(tarefa.data_inicio)}</dd>
-            {tarefa.data_conclusao && (<><dt className="acn-fraco">Concluída em</dt><dd>{fmtDtHr(tarefa.data_conclusao)}</dd></>)}
-            {tarefa.numero_opl && (<><dt className="acn-fraco">OP</dt><dd><LinkOpl opl={tarefa.numero_opl} currentUser={currentUser} discreto /></dd></>)}
-            {participantesDe(tarefa).length > 0 && (<><dt className="acn-fraco">Participantes</dt><dd><ListaParticipantes item={tarefa} usuario={currentUser} /></dd></>)}
-            <dt className="acn-fraco">Anexos</dt><dd>{tarefa._anexos != null ? tarefa._anexos : '—'}</dd>
-          </dl>
-          {obs && (<><div className="acn-fraco acn-ht-ficha-tit">Observações</div><div className="acn-ht-ficha-obs">{obs}</div></>)}
-          {pausas.length > 0 && (
-            <>
-              <div className="acn-fraco acn-ht-ficha-tit">Pausas ({pausas.length})</div>
-              {pausas.map((p: Livre, i: number) => (
-                <div key={i} className="acn-ht-ficha-pausa">
-                  <strong>{fmtDtHr(p.pausado_em)}</strong>{p.retomado_em ? ` → ${fmtDtHr(p.retomado_em)}` : ' (pausa ativa)'}
-                  <div className="acn-fraco">Motivo: {p.motivo}</div>
-                </div>
-              ))}
-            </>
-          )}
-          <p className="acn-ajuda">Para iniciar, pausar, retomar ou concluir a tarefa, use os botões da linha dela na lista.</p>
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onFechar}>Fechar</Botao>
-        </div>
-      </div>
-    </div>
+    <JanelaVn tamanho="media" className="acn-ht-jan" nome="Tarefa da Engenharia" titulo={tarefa.titulo} selos={<SeloStatus status={tarefa.status} />} onFechar={onFechar}
+      acoes={<Botao variante="discreto" pequeno icone={mdiLink} aria-label="Copiar o link desta tarefa" title="Copiar o link desta tarefa para colar numa mensagem ou e-mail"
+        onClick={() => copiarLinkDoRegistroComAviso('engenharia', 'tarefa', tarefa.id, 'da tarefa')} />}
+      rodape={<Botao onClick={onFechar}>Fechar</Botao>}>
+      <DadosVn dados={[
+        { rotulo: 'Responsável', valor: tarefa.responsavel_nome || '—' },
+        { rotulo: 'Tempo', valor: tarefa.data_inicio ? (decorrido ?? 'não foi possível calcular agora') : '—' },
+        { rotulo: 'Início', valor: fmtDtHr(tarefa.data_inicio) },
+        ...(tarefa.data_conclusao ? [{ rotulo: 'Concluída em', valor: fmtDtHr(tarefa.data_conclusao) }] : []),
+        ...(tarefa.numero_opl ? [{ rotulo: 'OP', valor: <LinkOpl opl={tarefa.numero_opl as unknown as Opl} currentUser={currentUser} discreto /> }] : []),
+        { rotulo: 'Anexos', valor: tarefa._anexos != null ? tarefa._anexos : '—' },
+      ]} />
+      {participantesDe(tarefa).length > 0 && <ParteVn titulo="Participantes"><ListaParticipantes item={tarefa} usuario={currentUser} /></ParteVn>}
+      {obs && <ParteVn titulo="Observações"><p className="acn-ht-texto">{obs}</p></ParteVn>}
+      {pausas.length > 0 && <ParteVn titulo={`Pausas (${pausas.length})`}><PausasDaTarefa pausas={pausas} /></ParteVn>}
+      <p className="acn-ajuda">Para iniciar, pausar, retomar ou concluir a tarefa, use os botões dela na lista.</p>
+    </JanelaVn>
   );
 }
 
@@ -1108,8 +1073,10 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
   const [aba, setAba] = useAbaNoEndereco({ tela: 'engenharia', nivel: 1, pai: 'horas', inicial: () => abaInicial, permitida: a => a !== 'gerencial' || ehGestorEngenharia(currentUser) });   // Tarefas, Relatório por Período, Horas extras e gerencial: #/engenharia/horas/extras (a Menção de hora extra continua pedindo `extras` por `abaInicial`)
   const gestor = ehGestorEngenharia(currentUser);
   const [operador, setOperador] = useState('');
-  const [tarefas, setTarefas] = useState<Livre[]>([]);
+  const [tarefas, setTarefas] = useState<TarefaEng[]>([]);
   const [loading, setLoading] = useState(false);
+  const [ver, setVer] = useFiltroNoEndereco({ tela: 'engenharia', aba: 'horas', chave: 'ver', padrao: 'lista', validar: v => v === 'lista' || v === 'tabela' });
+  const [escolhida, setEscolhida] = useState<string | null>(null);   // a tarefa ao lado, na Lista
   const [filtro, setFiltro] = useState<'todas' | 'nao_iniciada' | 'em_andamento' | 'pausada' | 'concluida'>('todas');
   const [busca, setBusca] = useState('');
   const [modalNova, setModalNova] = useState(false);
@@ -1120,7 +1087,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
   const [ctxErro, setCtxErro] = useState('');   // 7.x: sem os feriados e as horas extras aprovadas lidos, a pausa automática NÃO grava (parava tarefa que estava em hora extra aprovada)
   const [erroLista, setErroLista] = useState('');
   const [tarefasLidas, setTarefasLidas] = useState(false);   // 7.x: a leitura recusada apagava a lista e valia como "nenhuma tarefa cadastrada ainda"
-  const [horaExtra, setHoraExtra] = useState<{ tarefa: Livre; acao: 'iniciar' | 'retomar' } | null>(null);
+  const [horaExtra, setHoraExtra] = useState<{ tarefa: TarefaEng; acao: 'iniciar' | 'retomar' } | null>(null);
   const tentativasPausa = useRef<Record<string, number>>({});
   // quem não é gerente/admin vê só as tarefas em que é o responsável
   const [meusNomes, setMeusNomes] = useState<string[] | null>(null);
@@ -1131,7 +1098,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
   // continuam só na linha da lista, onde mora a regra do relógio e das horas extras). Abre quem a lista já mostra (o gestor, ou o responsável pela tarefa): tarefa de outra pessoa responde como se não existisse
   // (uma só mensagem), a mesma escolha da tarefa do Financeiro. O botão "Abrir em janela" está no menu ⋯ da linha; a Menção e a data da tarefa no Calendário abrem a mesma janela.
   const [abertaId, setAbertaId] = useState<string | null>(null);
-  const [lida, setLida] = useState<Livre | null>(null);
+  const [lida, setLida] = useState<TarefaEng | null>(null);
   useRegistroNoEndereco({
     tela: 'engenharia', tipo: 'tarefa', rotulo: 'a tarefa da Engenharia',
     aberto: abertaId,
@@ -1203,7 +1170,7 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
   }, [tarefas, ctx, ctxPronto, ctxErro, minuto]);
 
   // Iniciar/retomar fora do horário: pede (ou registra) hora extra
-  const foraDoHorario = (tarefa: Livre, acao: 'iniciar' | 'retomar') => {
+  const foraDoHorario = (tarefa: TarefaEng, acao: 'iniciar' | 'retomar') => {
     const pendente = horasExtrasDaPessoa(ctx.extras, tarefa.responsavel_nome || '', 'pendente')
       .find((x) => new Date(x.fim).getTime() > Date.now());
     if (pendente && !gestor) {
@@ -1239,84 +1206,85 @@ export default function HorasTarefasTab({ currentUser, abaInicial }: { currentUs
     return true;
   });
 
+  const lendo = (loading && !tarefasLidas) || (!gestor && !meusNomes);   // reler não esvazia a lista: a tarefa aberta ao lado continuaria ali, com o aviso errado de que saiu dela
+  const semTarefa = lendo ? 'Carregando...' : filtradas.length ? '' : !tarefasLidas ? '' : `Nenhuma tarefa ${filtro !== 'todas' ? 'nesse filtro' : 'cadastrada ainda'}.`;
+  const props = (t: TarefaEng): PropsDaTarefa => ({ tarefa: t, agora: tick, onAtualizado: () => carregar(true), currentUser, ctx, onForaDoHorario: foraDoHorario, onAbrir: (x) => setAbertaId(String(x.id)) });
+  const naTarefas = aba !== 'extras' && aba !== 'relatorio' && !(aba === 'gerencial' && gestor);
+
   return (
-    <div>
-      <div className="acn-ht-c1111">
-        <Botao className={'acn-ht-bt acn-ht-b1112' + (aba === 'tarefas' ? ' acn-ht-b1112-2' : ' acn-ht-b1112-3')}
-          onClick={() => setAba('tarefas')}>⏱️ Tarefas</Botao>
-        <Botao className={'acn-ht-bt acn-ht-b1112' + (aba === 'relatorio' ? ' acn-ht-b1112-2' : ' acn-ht-b1112-3')}
-          onClick={() => setAba('relatorio')}>📊 Relatório por Período</Botao>
-        <Botao className={'acn-ht-bt acn-ht-b1112' + (aba === 'extras' ? ' acn-ht-b1112-2' : ' acn-ht-b1112-3')}
-          onClick={() => setAba('extras')}>🕒 Horas extras{aguardandoMinhaAprovacao ? ` (${aguardandoMinhaAprovacao})` : ''}</Botao>
-        {gestor && (
-          <Botao className={'acn-ht-bt acn-ht-b1112' + (aba === 'gerencial' ? ' acn-ht-b1112-2' : ' acn-ht-b1112-3')}
-            onClick={() => setAba('gerencial')}>📈 Relatório gerencial</Botao>
+    <div className="acn-ht">
+      <div className="acn-ht-topo" data-aberta={naTarefas && ver === 'lista' && escolhida !== null ? '' : undefined}>
+        <BarraVn direita={naTarefas && <>
+          <VisaoVn ativo={ver} onChange={setVer} itens={[{ id: 'lista', rotulo: 'Lista' }, { id: 'tabela', rotulo: 'Tabela' }]} />
+          <Botao variante="primario" icone={mdiPlus} onClick={() => setModalNova(true)}>Nova Tarefa</Botao>
+        </>}>
+          <VisaoVn rotulo="Parte" className="acn-ht-partes" ativo={naTarefas ? 'tarefas' : aba} onChange={setAba} itens={[
+            { id: 'tarefas', rotulo: 'Tarefas' }, { id: 'relatorio', rotulo: 'Relatório por Período' },
+            { id: 'extras', rotulo: 'Horas extras', contagem: aguardandoMinhaAprovacao || undefined },
+            ...(gestor ? [{ id: 'gerencial', rotulo: 'Relatório gerencial' }] : []),
+          ]} />
+        </BarraVn>
+        {naTarefas && (
+          <BarraVn>
+            <BuscaVn valor={busca} onChange={setBusca} dica="Buscar por título, OP ou responsável..." />
+            {gestor && (
+              <select className="acn-input" value={operador} onChange={e => setOperador(e.target.value)} aria-label="Operador">
+                <option value="">Operador: todos</option>
+                {operadores.map(o => <option key={o} value={o}>{o}</option>)}
+              </select>
+            )}
+            <Chips rotulo="Situação" ativo={filtro} onChange={id => setFiltro(id as typeof filtro)}
+              itens={(['todas', 'nao_iniciada', 'em_andamento', 'pausada', 'concluida'] as const).map(f => ({ id: f, rotulo: f === 'todas' ? 'Todas' : STATUS_LABEL[f] }))} />
+            <span className="acn-ht-titulo">{gestor ? 'Controle de Horas/Tarefas' : 'Minhas tarefas'} ({filtradas.length})</span>
+          </BarraVn>
         )}
       </div>
 
-      {aba === 'extras' ? <PainelHorasExtras currentUser={currentUser} onAtualizado={() => carregar(true)} />
-        : aba === 'gerencial' && gestor ? <RelatorioGerencial /> : aba === 'relatorio' ? <RelatorioHoras currentUser={currentUser} /> : (
+      {!naTarefas ? (
+        <div className="acn-ht-rola">
+          {aba === 'extras' ? <PainelHorasExtras currentUser={currentUser} onAtualizado={() => carregar(true)} />
+            : aba === 'gerencial' ? <RelatorioGerencial /> : <RelatorioHoras currentUser={currentUser} />}
+        </div>
+      ) : (
         <>
-          {aguardandoMinhaAprovacao > 0 && (
-            <div className="acn-ht-c689">
-              <Faixa tom="atencao" acao={<Botao variante="secundario" pequeno onClick={() => setAba('extras')}>Ver pedidos</Botao>}>
-                {aguardandoMinhaAprovacao === 1 ? '1 pedido de hora extra aguarda' : `${aguardandoMinhaAprovacao} pedidos de hora extra aguardam`} sua aprovação.
-              </Faixa>
-            </div>
-          )}
-          {erroLista && (
-            <div className="acn-ht-c689">
-              <Faixa tom="erro" acao={<Botao variante="secundario" pequeno onClick={() => carregar()}>Tentar de novo</Botao>}>
-                Não foi possível ler as tarefas ({erroLista}). {tarefasLidas ? 'A lista abaixo é a última que foi lida.' : 'Isso não quer dizer que não haja tarefas.'}
-              </Faixa>
-            </div>
-          )}
-          {ctxErro && (
-            <div className="acn-ht-c689">
-              <Faixa tom="atencao">Não foi possível ler {ctxErro}. Enquanto isso o tempo pode aparecer diferente do real e a pausa automática fica suspensa.</Faixa>
-            </div>
-          )}
-          <div className="sec-card">
-            <div className="sec-hdr">
-              <span>⏱️ {gestor ? 'Controle de Horas/Tarefas' : 'Minhas tarefas'} ({filtradas.length})</span>
-              <Botao className="acn-ht-bt acn-ht-b1149" onClick={() => setModalNova(true)}>+ Nova Tarefa</Botao>
-            </div>
-            <div className="sec-body acn-ht-c1151">
-              {(['todas', 'nao_iniciada', 'em_andamento', 'pausada', 'concluida'] as const).map(f => (
-                <Botao key={f}
-                  className={'acn-ht-bt acn-ht-b1154' + (filtro === f ? ' acn-ht-b1154-2' : ' acn-ht-b1154-3')}
-                  onClick={() => setFiltro(f)}>
-                  {f === 'todas' ? 'Todas' : STATUS_LABEL[f]}
-                </Botao>
-              ))}
-              <input placeholder="🔍 Buscar por título, OP ou responsável..." value={busca} onChange={e => setBusca(e.target.value)}
-                className="acn-ht-inp1160" />
-              <span className="acn-fraco acn-ht-s1161">
-                O tempo conta {HORARIO_CONTAGEM_TEXTO}. Às 19:45 a tarefa pausa sozinha; fora do horário, só com hora extra.
-              </span>
-              {gestor && (
-                <select className="acn-input acn-ht-sel1165" value={operador} onChange={e => setOperador(e.target.value)} aria-label="Operador">
-                  <option value="">Operador: todos</option>
-                  {operadores.map(o => <option key={o} value={o}>{o}</option>)}
-                </select>
+          {(aguardandoMinhaAprovacao > 0 || erroLista || ctxErro) && (
+            <div className="acn-ht-faixas">
+              {erroLista && (
+                <Faixa tom="erro" acao={<Botao pequeno onClick={() => carregar()}>Tentar de novo</Botao>}>
+                  Não foi possível ler as tarefas ({erroLista}). {tarefasLidas ? 'A lista abaixo é a última que foi lida.' : 'Isso não quer dizer que não haja tarefas.'}
+                </Faixa>
+              )}
+              {ctxErro && <Faixa tom="atencao">Não foi possível ler {ctxErro}. Enquanto isso o tempo pode aparecer diferente do real e a pausa automática fica suspensa.</Faixa>}
+              {aguardandoMinhaAprovacao > 0 && (
+                <Faixa tom="atencao" acao={<Botao pequeno onClick={() => setAba('extras')}>Ver pedidos</Botao>}>
+                  {aguardandoMinhaAprovacao === 1 ? '1 pedido de hora extra aguarda' : `${aguardandoMinhaAprovacao} pedidos de hora extra aguardam`} sua aprovação.
+                </Faixa>
               )}
             </div>
-            <div className="sec-body acn-ht-c1171">
-              {loading || (!gestor && !meusNomes) ? <div className="acn-empty">Carregando...</div> : filtradas.length === 0 ? (
-                !tarefasLidas ? null : <div className="acn-empty">Nenhuma tarefa {filtro !== 'todas' ? 'nesse filtro' : 'cadastrada ainda'}.</div>
-              ) : (
-                <table>
+          )}
+          <p className="acn-ajuda acn-ht-regra acn-ht-regra-topo">O tempo conta {HORARIO_CONTAGEM_TEXTO}. Às 19:45 a tarefa pausa sozinha; fora do horário, só com hora extra.</p>
+          {ver === 'tabela' ? (
+            <div className="acn-ht-rola">
+              {semTarefa ? <div className="acn-empty">{semTarefa}</div> : filtradas.length > 0 && (
+                <table className="acn-tabela acn-ht-tabela">
                   <thead><tr><th>Tarefa</th><th>Responsável</th><th>Status</th><th>Tempo</th><th>Início</th><th>Ações</th></tr></thead>
-                  <tbody>
-                    {filtradas.map(t => (
-                      <LinhaTarefa key={t.id} tarefa={t} agora={tick} onAtualizado={() => carregar(true)} currentUser={currentUser}
-                        ctx={ctx} onForaDoHorario={foraDoHorario} onAbrir={(t) => setAbertaId(String(t.id))} />
-                    ))}
-                  </tbody>
+                  <tbody>{filtradas.map(t => <LinhaTarefa key={t.id} {...props(t)} />)}</tbody>
                 </table>
               )}
             </div>
-          </div>
+          ) : (
+            <ListaDetalhe itens={lendo ? [] : filtradas} chave={t => String(t.id)} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista"
+              grupos={GRUPOS_DA_LISTA.map(id => ({ id, rotulo: STATUS_LABEL[id], fechado: id === 'concluida' && filtro !== 'concluida' && !busca.trim() }))} grupoDe={t => t.status}
+              aviso={semTarefa ? <p className="acn-vn-vazio">{semTarefa}</p> : undefined}
+              semEscolha="Escolha uma tarefa da lista para ver o tempo, as pausas e as ações."
+              linha={t => {
+                const atrasada = !!t.prazo && t.status !== 'concluida' && String(t.prazo).slice(0, 10) < diaDeHoje();
+                return <ItemVn codigo={t.titulo} selo={atrasada ? <SeloVn tom="ruim">Atrasada</SeloVn> : <SeloStatus status={t.status} />}
+                  sub={<>{t.responsavel_nome || 'Sem responsável'}{t.prazo && <> · <span data-teste="prazo-tarefa">Prazo {diaBRCurto(t.prazo)}{atrasada ? ' · atrasada' : ''}</span></>}{t.numero_opl ? ` · OP ${t.numero_opl}` : ''}</>} />;
+              }}
+              // a tarefa que saiu do filtro ao ser gravada: o detalhe mostra a última leitura, nunca a cópia de antes
+              detalhe={t => <DetalheTarefa {...props(tarefas.find(x => x.id === t.id) || t)} />} />
+          )}
         </>
       )}
 

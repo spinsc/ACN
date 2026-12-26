@@ -20,7 +20,7 @@ O módulo avisa de duas formas: pelo **Calendário** e pelo painel **Avisos** (b
 | Ação | Quem pode |
 |---|---|
 | Pedir um serviço | Qualquer usuário |
-| Ver o Quadro, a Agenda, a Lista e as ordens | Qualquer usuário |
+| Ver o Quadro, a Agenda, a Lista, a Tabela e as ordens | Qualquer usuário |
 | Imprimir o contrato | Qualquer usuário |
 | Editar o serviço, agendar (tipos comuns), dar como realizado, voltar, cancelar, pedir pagamento, ligar a saída da vistoria | Quem pediu (e a Adaptação, nos tipos dela), gerentes e Admin |
 | **Marcar o dia** de película, plotagem e pintura | **Adaptação**, gerentes e Admin (quem pediu só diz o dia desejado) |
@@ -67,7 +67,7 @@ A caixa antiga **Pode gerir serviços de terceiros** continua valendo (prestador
 
 ## Quando a tela não consegue ler
 
-A regra do módulo é **nunca dizer "não tem nada" quando, na verdade, não conseguiu ler**. Se uma leitura falhar, você vê uma **faixa vermelha** dizendo que **não foi possível ler**, com **Tentar de novo**. Isso vale para o Quadro, a Agenda, a Lista, as ordens, o relatório e o quadro **Serviços de terceiros** da OP e da OS. Quando o que falhou foi só a situação do pagamento ou da saída da vistoria, o serviço aparece com um selo neutro (**Pagamento pedido, situação não lida** ou **Saída ligada**), sem afirmar o que não foi lido.
+A regra do módulo é **nunca dizer "não tem nada" quando, na verdade, não conseguiu ler**. Se uma leitura falhar, você vê uma **faixa vermelha** dizendo que **não foi possível ler**, com **Tentar de novo**. Isso vale para o Quadro, a Agenda, a Lista, a Tabela, as ordens, o relatório e o quadro **Serviços de terceiros** da OP e da OS. Quando o que falhou foi só a situação do pagamento ou da saída da vistoria, o serviço aparece com um selo neutro (**Pagamento pedido, situação não lida** ou **Saída ligada**), sem afirmar o que não foi lido.
 
 ## Os serviços que já nasceram da caixinha da OP
 
@@ -95,7 +95,7 @@ Em **23/11/2026**, as OPs que estavam no PCP, no Almoxarifado e na Adaptação c
 
 **Quero pedir de novo um serviço que o sistema diz que já existe.** O aviso vermelho mostra o número do serviço aberto do mesmo tipo para aquele carro. Se for mesmo outro serviço, marque **Pedir mesmo assim**.
 
-**O relatório não bate com a Lista.** A Lista mostra o que está em aberto e o que terminou nos **últimos 120 dias**; o relatório lê **o mês escolhido inteiro**, pelo dia em que o serviço foi **realizado**. Serviço **agendado em mês anterior e sem baixa** não entra nas contas (aparece só na faixa âmbar).
+**O relatório não bate com a aba Serviços.** A aba Serviços mostra o que está em aberto e o que terminou nos **últimos 120 dias**; o relatório lê **o mês escolhido inteiro**, pelo dia em que o serviço foi **realizado**. Serviço **agendado em mês anterior e sem baixa** não entra nas contas (aparece só na faixa âmbar).
 
 **O contador "A pagar" não aparece.** Ele só aparece para quem **vê valores**. O mesmo vale para o cartão **A pedir ao Financeiro** do relatório.
 

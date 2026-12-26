@@ -181,14 +181,14 @@ const rotulos = (d) => (d ? d.botoes.map(b => b.t + (b.off ? ' (desligado)' : ''
     await page.evaluate(() => { location.hash = '#/terceiros/prestadores'; });
     await page.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.textContent.includes('Cadastrar prestador')), { timeout: 20000 });
     await page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.includes('Cadastrar prestador')).click());
-    await page.waitForSelector('.acn-terc-box input', { timeout: 10000 }); await espera(600);
-    const nome = await page.evaluateHandle(() => [...document.querySelectorAll('.acn-terc-box input')].find(i => i.type === 'text' || !i.type));
+    await page.waitForSelector('.acn-tcv[role=dialog] input', { timeout: 10000 }); await espera(600);
+    const nome = await page.evaluateHandle(() => [...document.querySelectorAll('.acn-tcv[role=dialog] input')].find(i => i.type === 'text' || !i.type));
     await nome.click(); await page.keyboard.type('ZZTESTE prestador'); await clicarFora(page, '.modal-overlay'); d = await dialogo(page);
     confere('a janela que não fechava no clique fora agora pergunta', !!d && /Salvar e fechar/.test(rotulos(d)), rotulos(d));
     const antes = gravacoes.length;
     await responder(page, 'Salvar e fechar'); await espera(1500);
     confere('"Salvar e fechar" chama o salvar da tela (a gravação foi bloqueada)', gravacoes.slice(antes).some(g => /terceiros_prestadores/.test(g.url) && /ZZTESTE prestador/.test(g.corpo || '')), JSON.stringify(gravacoes.slice(antes).map(g => g.url)));
-    confere('como o salvar não passou, a janela fica aberta', await existe(page, '.acn-terc-box'));
+    confere('como o salvar não passou, a janela fica aberta', await existe(page, '.acn-tcv[role=dialog]'));
 
     console.log('11. Sem erro de página');
     confere('nenhum erro de página', falhasDePagina.length === 0, falhasDePagina.join(' | '));

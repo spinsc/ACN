@@ -59,7 +59,7 @@ const EXTERNAS = [
 
 const VENDAS = require('../../ferramentas/visual_novo/telecom_dados_inventados.cjs').simular;   // contatos inventados do teste do Telecom
 const simular = (opsParaLer) => (url, r) => {
-  if (/\/(crm_[a-z_]+|cotacoes_precos)\?/.test(url) || /crm_oportunidade_id=in/.test(url)) return VENDAS(url, r);
+  if (/\/(crm_[a-z_]+|cotacoes_precos_vinculos)\?/.test(url) || /crm_oportunidade_id=in/.test(url)) return VENDAS(url, r);
   if (/\/rest\/v1\/oples\?/.test(url) && /status_geral=in\./.test(url) && !/count/.test(url)) {
     // o banco de verdade já devolve só os status pedidos: a simulação faz o mesmo, senão a fila de cada tela mostraria OP que não é dela
     const pedidos = ((/status_geral=in\.\(([^)]*)\)/.exec(url) || [])[1] || '').split(',').map(x => x.replace(/^"|"$/g, '').trim());

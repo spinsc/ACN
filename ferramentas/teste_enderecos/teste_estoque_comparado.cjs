@@ -82,8 +82,8 @@ const abrirEm = async (page, hash) => {
 
     await abrirEm(page, '#/almoxarifado/estoque?ver=comparado');
     confere('S5: no Almoxarifado, a mesma tela pelo endereço', JSON.stringify(await itens(page)) === JSON.stringify(['100', '200', '300', '400']), JSON.stringify(await itens(page)));
-    await clicar(page, '.acn-main .acn-fcad-barra button', 'Saldos e contagem'); await espera(1200);
-    confere('S5: voltar para os saldos tira o comparado e mostra a tabela de sempre', await page.evaluate(() => !document.querySelector('[data-estoque-comparado]') && !!document.querySelector('.acn-est-pe-tab') && !/ver=/.test(location.hash)));
+    await clicar(page, '.acn-main .acn-estq-topo button', 'Saldos e contagem'); await espera(1200);
+    confere('S5: voltar para os saldos tira o comparado e mostra a tabela de sempre', await page.evaluate(() => !document.querySelector('[data-estoque-comparado]') && !!document.querySelector('[data-teste=tabela-estoque]') && !/ver=/.test(location.hash)));
 
     modo = 'erro';
     await page.goto(BASE + '#/compras/estoque', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page); await espera(2500);

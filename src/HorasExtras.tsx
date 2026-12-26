@@ -13,7 +13,12 @@ import { normalizarBusca } from './SearchUtils';
 import { conjuntoDeDias } from './FeriadosPeriodo';
 import { HORARIO_CONTAGEM_TEXTO, diaChave, type Intervalo } from './HorarioContagem';
 import { ColaboradorSelect } from './ColaboradorSelect';
-import { Faixa, Selo, Chips, Botao, type Familia } from './Interface';
+import { Faixa, Chips, Botao } from './Interface';
+import { AcoesVn, DadosVn, ParteVn, SeloVn, TituloVn, VisaoVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
+import type { TomVn } from './VisualNovoRegras';
+import './horastarefas.css';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import PontoDoPedido, { usePontoParaAprovar } from './PontoDoPedido';
 import type { UsuarioLogado, UsuarioParcial } from './UsuarioLogado';
@@ -283,6 +288,16 @@ function periodoDoFormulario(dia: string, das: string, ate: string) {
   return { inicio, fim };
 }
 
+function CamposDoPeriodo({ dia, setDia, das, setDas, ate, setAte }: { dia: string; setDia: (v: string) => void; das: string; setDas: (v: string) => void; ate: string; setAte: (v: string) => void }) {
+  return (
+    <div className="acn-hx-trio">
+      <label><span className="acn-label">Dia</span><input type="date" className="acn-input" value={dia} onChange={e => setDia(e.target.value)} /></label>
+      <label><span className="acn-label">Das</span><input type="time" className="acn-input" value={das} onChange={e => setDas(e.target.value)} /></label>
+      <label><span className="acn-label">Às</span><input type="time" className="acn-input" value={ate} onChange={e => setAte(e.target.value)} /></label>
+    </div>
+  );
+}
+
 export function ModalHoraExtra({ currentUser, pessoaNome, tarefa, acao, onClose, onFeito }: { currentUser: UsuarioLogado; pessoaNome?: string | null; tarefa?: { id?: string | null; titulo?: string | null } | null; acao?: string | null; onClose: () => void; onFeito?: (registro: HoraExtra) => void }) {
   const direto = ehGestorEngenharia(currentUser);
   const escolhePessoa = direto && !tarefa;                    // gerente/admin sem tarefa escolhe a pessoa na lista
@@ -351,57 +366,48 @@ export function ModalHoraExtra({ currentUser, pessoaNome, tarefa, acao, onClose,
   };
 
   return createPortal(
-    <div className="modal-overlay acn-hx-sobre" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-hx-caixa">
-        <div className="modal-title">{direto ? 'Registrar hora extra' : 'Solicitar hora extra'}</div>
-        <div className="acn-hx-grade">
-          <Faixa tom={acao ? 'atencao' : 'info'}>
-            {acao
-              ? <>Fora do horário de contagem ({HORARIO_CONTAGEM_TEXTO}). Para {acao === 'iniciar' ? 'iniciar' : 'retomar'} a tarefa agora, {direto ? 'registre a hora extra.' : 'peça a hora extra ao seu gestor.'}</>
-              : <>O tempo das tarefas conta {HORARIO_CONTAGEM_TEXTO}. Fora disso, só com hora extra.</>}
-          </Faixa>
-          {tarefa && <div className="acn-hx-t13"><span className="acn-fraco">Tarefa:</span> <strong>{tarefa.titulo}</strong></div>}
-          <div>
-            <label className="acn-label">Pessoa</label>
-            {escolhePessoa
-              ? <ColaboradorSelect value={pessoa} onChange={setPessoa} placeholder="Selecione a pessoa" />
-              : <div className="acn-forte acn-hx-t13">{pessoa || '…'}</div>}
-          </div>
-          {nomeDerivado && erroNome && (
-            <Faixa tom="erro" acao={<Botao pequeno onClick={() => setTentativaNome(n => n + 1)}>Tentar de novo</Botao>}>
-              Não foi possível ler o seu cadastro no RH: {erroNome}. Sem ele o pedido poderia sair com um nome diferente do das tarefas.
-            </Faixa>
-          )}
-          <div className="acn-hx-trio">
-            <div><label className="acn-label">Dia</label><input type="date" className="acn-input acn-hx-campo" value={dia} onChange={e => setDia(e.target.value)} /></div>
-            <div><label className="acn-label">Das</label><input type="time" className="acn-input acn-hx-campo" value={das} onChange={e => setDas(e.target.value)} /></div>
-            <div><label className="acn-label">Às</label><input type="time" className="acn-input acn-hx-campo" value={ateHora} onChange={e => setAteHora(e.target.value)} /></div>
-          </div>
-          {das && ateHora && <div className="acn-fraco acn-hx-t12">{textoPeriodo(inicio, fim)}</div>}
-          <div>
-            <label className="acn-label">Motivo *</label>
-            <textarea className="acn-input acn-hx-area" rows={3} value={motivo}
-              onChange={e => setMotivo(e.target.value)} placeholder="Ex.: terminar o projeto da OP 1630 para liberar a produção amanhã" />
-          </div>
-          {!direto && erroAprovador && (
-            <Faixa tom="erro">Não foi possível conferir quem aprova este pedido: {erroAprovador}. Ao enviar, o sistema tenta de novo.</Faixa>
-          )}
-          {(direto || !erroAprovador) && (
-            <div className="acn-fraco acn-hx-t12">
-              {direto
-                ? 'Como gerente ou admin, a hora extra fica registrada na hora, sem aprovação.'
-                : `O pedido vai para ${aprovador || '…'}, com aviso em Menções.`}
-            </div>
-          )}
-          <div className="acn-hx-botoes">
-            <Botao onClick={onClose}>Cancelar</Botao>
-            <Botao variante="primario" disabled={salvando} onClick={salvar}>
-              {salvando ? 'Enviando…' : direto ? 'Registrar hora extra' : 'Enviar pedido'}
-            </Botao>
-          </div>
+    <JanelaVn classeFundo="acn-hx-sobre" tamanho="pequena" nome={direto ? 'Registrar hora extra' : 'Solicitar hora extra'} titulo={direto ? 'Registrar hora extra' : 'Solicitar hora extra'} onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" disabled={salvando} onClick={salvar}>{salvando ? 'Enviando…' : direto ? 'Registrar hora extra' : 'Enviar pedido'}</Botao>
+        <Botao onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-ht-campos">
+        <Faixa tom={acao ? 'atencao' : 'info'}>
+          {acao
+            ? <>Fora do horário de contagem ({HORARIO_CONTAGEM_TEXTO}). Para {acao === 'iniciar' ? 'iniciar' : 'retomar'} a tarefa agora, {direto ? 'registre a hora extra.' : 'peça a hora extra ao seu gestor.'}</>
+            : <>O tempo das tarefas conta {HORARIO_CONTAGEM_TEXTO}. Fora disso, só com hora extra.</>}
+        </Faixa>
+        {tarefa && <div>Tarefa: <strong>{tarefa.titulo}</strong></div>}
+        <div>
+          <label className="acn-label">Pessoa</label>
+          {escolhePessoa
+            ? <ColaboradorSelect value={pessoa} onChange={setPessoa} placeholder="Selecione a pessoa" />
+            : <strong>{pessoa || '…'}</strong>}
         </div>
+        {nomeDerivado && erroNome && (
+          <Faixa tom="erro" acao={<Botao pequeno onClick={() => setTentativaNome(n => n + 1)}>Tentar de novo</Botao>}>
+            Não foi possível ler o seu cadastro no RH: {erroNome}. Sem ele o pedido poderia sair com um nome diferente do das tarefas.
+          </Faixa>
+        )}
+        <CamposDoPeriodo dia={dia} setDia={setDia} das={das} setDas={setDas} ate={ateHora} setAte={setAteHora} />
+        {das && ateHora && <div className="acn-ajuda">{textoPeriodo(inicio, fim)}</div>}
+        <div>
+          <label className="acn-label">Motivo *</label>
+          <textarea className="acn-input" rows={3} value={motivo}
+            onChange={e => setMotivo(e.target.value)} placeholder="Ex.: terminar o projeto da OP 1630 para liberar a produção amanhã" />
+        </div>
+        {!direto && erroAprovador && (
+          <Faixa tom="erro">Não foi possível conferir quem aprova este pedido: {erroAprovador}. Ao enviar, o sistema tenta de novo.</Faixa>
+        )}
+        {(direto || !erroAprovador) && (
+          <div className="acn-ajuda">
+            {direto
+              ? 'Como gerente ou admin, a hora extra fica registrada na hora, sem aprovação.'
+              : `O pedido vai para ${aprovador || '…'}, com aviso em Menções.`}
+          </div>
+        )}
       </div>
-    </div>,
+    </JanelaVn>,
     document.body,
   );
 }
@@ -437,44 +443,34 @@ function ModalDecidir({ registro, aprovar, currentUser, onClose, onFeito, ponto 
   };
 
   return createPortal(
-    <div className="modal-overlay acn-hx-sobre" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-hx-caixa-dec">
-        <div className="modal-title">{aprovar ? 'Aprovar hora extra' : 'Recusar hora extra'}</div>
-        <div className="acn-hx-grade">
-          <div className="acn-hx-t13">
-            <strong>{registro.pessoa_nome}</strong> · {textoPeriodo(registro.inicio, registro.fim)}
-            <div className="acn-fraco acn-hx-mt2">Motivo: {registro.motivo}</div>
-            {/* P3 (25/11/2026): o ponto da Secullum no dia do pedido, só para ler; nunca decide nada */}
-            {ponto && <div className="acn-hx-mt2"><PontoDoPedido pedido={registro} ponto={ponto} /></div>}
-          </div>
-          {aprovar && (
-            <div className="acn-hx-trio">
-              <div><label className="acn-label">Dia</label><input type="date" className="acn-input acn-hx-campo" value={dia} onChange={e => setDia(e.target.value)} /></div>
-              <div><label className="acn-label">Das</label><input type="time" className="acn-input acn-hx-campo" value={das} onChange={e => setDas(e.target.value)} /></div>
-              <div><label className="acn-label">Às</label><input type="time" className="acn-input acn-hx-campo" value={ateHora} onChange={e => setAteHora(e.target.value)} /></div>
-            </div>
-          )}
-          <div>
-            <label className="acn-label">{aprovar ? 'Observação (opcional)' : 'Motivo da recusa *'}</label>
-            <textarea className="acn-input acn-hx-area" rows={2} value={resposta} onChange={e => setResposta(e.target.value)} />
-          </div>
-          <div className="acn-hx-botoes">
-            <Botao onClick={onClose}>Cancelar</Botao>
-            <Botao variante={aprovar ? 'primario' : 'perigo'} disabled={salvando} onClick={confirmar}>
-              {salvando ? 'Salvando…' : aprovar ? 'Aprovar' : 'Recusar'}
-            </Botao>
-          </div>
+    <JanelaVn classeFundo="acn-hx-sobre" tamanho="pequena" nome={aprovar ? 'Aprovar hora extra' : 'Recusar hora extra'} titulo={aprovar ? 'Aprovar hora extra' : 'Recusar hora extra'} onFechar={onClose}
+      sub={<><strong>{registro.pessoa_nome}</strong> · {textoPeriodo(registro.inicio, registro.fim)}</>}
+      rodape={<>
+        <Botao variante={aprovar ? 'primario' : 'perigo'} disabled={salvando} onClick={confirmar}>{salvando ? 'Salvando…' : aprovar ? 'Aprovar' : 'Recusar'}</Botao>
+        <Botao onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-ht-campos">
+        <div>Motivo: {registro.motivo}</div>
+        {/* P3 (25/11/2026): o ponto da Secullum no dia do pedido, só para ler; nunca decide nada */}
+        {ponto && <PontoDoPedido pedido={registro} ponto={ponto} />}
+        {aprovar && <CamposDoPeriodo dia={dia} setDia={setDia} das={das} setDas={setDas} ate={ateHora} setAte={setAteHora} />}
+        <div>
+          <label className="acn-label">{aprovar ? 'Observação (opcional)' : 'Motivo da recusa *'}</label>
+          <textarea className="acn-input" rows={2} value={resposta} onChange={e => setResposta(e.target.value)} />
         </div>
       </div>
-    </div>,
+    </JanelaVn>,
     document.body,
   );
 }
 
 // ─── Aba "Horas extras" ────────────────────────────────────────────────────────
-const FAMILIA_STATUS: Record<string, Familia> = { pendente: 'atencao', aprovada: 'ok', recusada: 'erro', cancelada: 'neutro' };
+// recusada não pede ação de ninguém: cinza, com o nome por extenso (vermelho só para alerta)
+const TOM_STATUS: Record<string, TomVn> = { pendente: 'atencao', aprovada: 'bom', recusada: 'neutro', cancelada: 'neutro' };
 const ROTULO_STATUS: Record<string, string> = { pendente: 'Aguardando aprovação', aprovada: 'Aprovada', recusada: 'Recusada', cancelada: 'Cancelada' };
 const dataHora = (v: Instante | null | undefined) => v ? new Date(v).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '—';
+
+const Situacao = ({ x }: { x: HoraExtra }) => <SeloVn tom={TOM_STATUS[x.status] || 'neutro'}>{ROTULO_STATUS[x.status] || x.status}</SeloVn>;
 
 export function PainelHorasExtras({ currentUser, onAtualizado }: { currentUser: UsuarioLogado; onAtualizado?: () => void }) {
   const gestor = ehGestorEngenharia(currentUser);
@@ -482,6 +478,8 @@ export function PainelHorasExtras({ currentUser, onAtualizado }: { currentUser: 
   const [lista, setLista] = useState<HoraExtra[]>([]);
   const [meusNomes, setMeusNomes] = useState<string[]>([]);
   const [filtro, setFiltro] = useState('todos');
+  const [ver, setVer] = useState('lista');
+  const [escolhida, setEscolhida] = useState<string | null>(null);
   const [carregando, setCarregando] = useState(true);
   const [novo, setNovo] = useState(false);
   const [decisao, setDecisao] = useState<{ registro: HoraExtra; aprovar: boolean } | null>(null);
@@ -539,109 +537,117 @@ export function PainelHorasExtras({ currentUser, onAtualizado }: { currentUser: 
 
   const tentarDeNovo = <Botao pequeno onClick={carregar}>Tentar de novo</Botao>;
 
-  return (
-    <div>
-      <div className="sec-card">
-        <div className="sec-hdr">
-          <span>Horas extras</span>
-          <Botao variante="primario" pequeno onClick={() => setNovo(true)}>{gestor ? 'Registrar hora extra' : 'Solicitar hora extra'}</Botao>
-        </div>
-        <div className="sec-body acn-fraco acn-hx-t12">
-          O tempo das tarefas conta {HORARIO_CONTAGEM_TEXTO}. Fora disso, a tarefa só roda com hora extra aprovada pelo gestor;
-          gerentes e admins registram direto. Às 19:45, ou quando a hora extra acaba, a tarefa pausa sozinha.
-        </div>
-      </div>
+  // enquanto relê, os botões esperam: a linha pode já ter sido respondida
+  // os mesmos botões na Lista, na Tabela e no quadro de quem aprova
+  const botoes = (x: HoraExtra, pequeno: boolean) => (
+    <>
+      {podeDecidir(x) && <Botao variante="primario" pequeno={pequeno} disabled={carregando} onClick={() => setDecisao({ registro: x, aprovar: true })}>Aprovar</Botao>}
+      {podeDecidir(x) && <Botao variante="perigo-sec" pequeno={pequeno} disabled={carregando} onClick={() => setDecisao({ registro: x, aprovar: false })}>Recusar</Botao>}
+      {x.status === 'pendente' && minha(x) && !podeDecidir(x) && (
+        <Botao variante={pequeno ? 'discreto' : undefined} pequeno={pequeno} disabled={carregando || cancelando === String(x.id)} onClick={() => cancelar(x)}>
+          {cancelando === String(x.id) ? 'Cancelando…' : 'Cancelar pedido'}
+        </Botao>
+      )}
+    </>
+  );
+  // leitura recusada e nada lido ainda: o aviso de cima já diz o que houve — "nenhuma hora extra" seria mentira
+  const vazio = carregando && !jaLeu ? 'Carregando…' : visiveis.length || (erros.lista && !jaLeu) ? '' : `Nenhuma hora extra ${filtro === 'todos' ? 'nos últimos 90 dias' : 'nessa situação'}.`;
 
-      {(erros.lista || erros.rh) && (
-        <div className="sec-card">
-          <div className="sec-body acn-hx-pilha">
-            {erros.lista && (
-              <Faixa tom="erro" acao={tentarDeNovo}>
-                Não foi possível ler as horas extras: {erros.lista}.{jaLeu ? ' A lista abaixo pode estar desatualizada.' : ''}
-              </Faixa>
-            )}
-            {erros.rh && (
-              <Faixa tom="erro" acao={erros.lista ? undefined : tentarDeNovo}>
-                Não foi possível ler o seu cadastro no RH: {erros.rh}. As horas extras registradas com o nome do RH podem não aparecer na sua lista.
-              </Faixa>
-            )}
-          </div>
-        </div>
+  return (
+    <div className="acn-hx">
+      <p className="acn-ajuda acn-ht-regra">
+        O tempo das tarefas conta {HORARIO_CONTAGEM_TEXTO}. Fora disso, a tarefa só roda com hora extra aprovada pelo gestor;
+        gerentes e admins registram direto. Às 19:45, ou quando a hora extra acaba, a tarefa pausa sozinha.
+      </p>
+
+      {erros.lista && (
+        <Faixa tom="erro" acao={tentarDeNovo}>
+          Não foi possível ler as horas extras: {erros.lista}.{jaLeu ? ' A lista abaixo pode estar desatualizada.' : ''}
+        </Faixa>
+      )}
+      {erros.rh && (
+        <Faixa tom="erro" acao={erros.lista ? undefined : tentarDeNovo}>
+          Não foi possível ler o seu cadastro no RH: {erros.rh}. As horas extras registradas com o nome do RH podem não aparecer na sua lista.
+        </Faixa>
       )}
 
       {aguardando.length > 0 && (
-        <div className="sec-card">
-          <div className="sec-hdr"><span>Aguardando sua aprovação ({aguardando.length})</span></div>
-          <div className="sec-body acn-hx-pilha">
-            {aguardando.map(x => (
-              <div key={x.id} className="acn-hx-linha">
-                <div className="acn-hx-corpo">
-                  <div className="acn-hx-t13"><strong>{x.pessoa_nome}</strong> · {textoPeriodo(x.inicio, x.fim)}</div>
-                  <div className="acn-hx-motivo">{x.motivo}</div>
-                  <div className="acn-fraco acn-hx-t12 acn-hx-mt2">Pedido por {x.solicitado_por_nome || '—'} em {dataHora(x.criado_em)}</div>
-                  <div className="acn-hx-mt2"><PontoDoPedido pedido={x} ponto={ponto} /></div>
-                </div>
-                <div className="acn-hx-acoes">
-                  <Botao variante="primario" pequeno onClick={() => setDecisao({ registro: x, aprovar: true })}>Aprovar</Botao>
-                  <Botao variante="perigo-sec" pequeno onClick={() => setDecisao({ registro: x, aprovar: false })}>Recusar</Botao>
-                </div>
+        <section className="acn-hx-aguardando" data-teste="hx-aguardando">
+          <h2>Aguardando sua aprovação ({aguardando.length})</h2>
+          {aguardando.map(x => (
+            <div key={x.id}>
+              <div>
+                <strong>{x.pessoa_nome}</strong> · {textoPeriodo(x.inicio, x.fim)}
+                <p>{x.motivo}</p>
+                <small>Pedido por {x.solicitado_por_nome || '—'} em {dataHora(x.criado_em)}</small>
+                <PontoDoPedido pedido={x} ponto={ponto} />
               </div>
-            ))}
-          </div>
-        </div>
+              <div className="acn-ht-acoes">{botoes(x, false)}</div>
+            </div>
+          ))}
+        </section>
       )}
 
-      <div className="sec-card">
-        <div className="acn-filtros">
-          <Chips rotulo="Situação" ativo={filtro} onChange={setFiltro} itens={[
-            { id: 'todos', rotulo: 'Todas', contagem: contagem('todos') },
-            { id: 'pendente', rotulo: 'Aguardando', contagem: contagem('pendente') },
-            { id: 'aprovada', rotulo: 'Aprovadas', contagem: contagem('aprovada') },
-            { id: 'recusada', rotulo: 'Recusadas', contagem: contagem('recusada') },
-            { id: 'cancelada', rotulo: 'Canceladas', contagem: contagem('cancelada') },
-          ]} />
-          <span className="acn-fraco acn-filtros-dir acn-hx-t12">{gestor ? 'Equipe inteira' : 'Suas horas extras'} · últimos 90 dias</span>
-        </div>
-        <div className="sec-body acn-hx-rolagem">
-          {carregando ? <div className="acn-empty">Carregando…</div> : visiveis.length === 0 ? (
-            // leitura recusada e nada lido ainda: o aviso de cima já diz o que houve — "nenhuma hora extra" seria mentira
-            erros.lista && !jaLeu ? null : <div className="acn-empty">Nenhuma hora extra {filtro === 'todos' ? 'nos últimos 90 dias' : 'nessa situação'}.</div>
-          ) : (
-            <table className="acn-tabela">
-              <thead><tr><th>Pessoa</th><th>Quando</th><th>Motivo</th><th>Situação</th><th>Resposta</th><th>Ações</th></tr></thead>
-              <tbody>
-                {visiveis.map(x => (
-                  <tr key={x.id}>
-                    <td className="acn-forte">{x.pessoa_nome}</td>
-                    <td className="acn-num acn-hx-nowrap">{textoPeriodo(x.inicio, x.fim)}</td>
-                    <td className="acn-hx-td-motivo">{x.motivo}</td>
-                    <td>
-                      <Selo familia={FAMILIA_STATUS[x.status] || 'neutro'}>{ROTULO_STATUS[x.status] || x.status}</Selo>
-                      {x.registro_direto && <div className="acn-fraco acn-hx-t12 acn-hx-mt2">registro direto</div>}
-                    </td>
-                    <td className="acn-hx-td-resposta">
-                      {x.decidido_por_nome
-                        ? <><div>{x.decidido_por_nome} · {dataHora(x.decidido_em)}</div>{x.resposta && <div className="acn-fraco acn-hx-t12">{x.resposta}</div>}</>
-                        : <span className="acn-fraco">{x.status === 'pendente' ? `Com ${x.aprovador_nome || '—'}` : '—'}</span>}
-                    </td>
-                    <td>
-                      <div className="acn-hx-acoes acn-hx-quebra">
-                        {podeDecidir(x) && <Botao variante="primario" pequeno onClick={() => setDecisao({ registro: x, aprovar: true })}>Aprovar</Botao>}
-                        {podeDecidir(x) && <Botao variante="perigo-sec" pequeno onClick={() => setDecisao({ registro: x, aprovar: false })}>Recusar</Botao>}
-                        {x.status === 'pendente' && minha(x) && !podeDecidir(x) && (
-                          <Botao variante="discreto" pequeno disabled={cancelando === String(x.id)} onClick={() => cancelar(x)}>
-                            {cancelando === String(x.id) ? 'Cancelando…' : 'Cancelar pedido'}
-                          </Botao>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+      <div className="acn-hx-barra">
+        <Chips rotulo="Situação" ativo={filtro} onChange={setFiltro} itens={[
+          { id: 'todos', rotulo: 'Todas', contagem: contagem('todos') },
+          { id: 'pendente', rotulo: 'Aguardando', contagem: contagem('pendente') },
+          { id: 'aprovada', rotulo: 'Aprovadas', contagem: contagem('aprovada') },
+          { id: 'recusada', rotulo: 'Recusadas', contagem: contagem('recusada') },
+          { id: 'cancelada', rotulo: 'Canceladas', contagem: contagem('cancelada') },
+        ]} />
+        <span className="acn-ajuda">{gestor ? 'Equipe inteira' : 'Suas horas extras'} · últimos 90 dias</span>
+        <div>
+          <VisaoVn ativo={ver} onChange={setVer} itens={[{ id: 'lista', rotulo: 'Lista' }, { id: 'tabela', rotulo: 'Tabela' }]} />
+          <Botao variante="primario" onClick={() => setNovo(true)}>{gestor ? 'Registrar hora extra' : 'Solicitar hora extra'}</Botao>
         </div>
       </div>
+      {ver === 'tabela' ? (vazio ? <div className="acn-empty">{vazio}</div> : visiveis.length > 0 && (
+        <div className="acn-rolagem">
+          <table className="acn-tabela">
+            <thead><tr><th>Pessoa</th><th>Quando</th><th>Motivo</th><th>Situação</th><th>Resposta</th><th>Ações</th></tr></thead>
+            <tbody>
+              {visiveis.map(x => (
+                <tr key={x.id}>
+                  <td className="acn-forte">{x.pessoa_nome}</td>
+                  <td>{textoPeriodo(x.inicio, x.fim)}</td>
+                  <td className="acn-ht-largo">{x.motivo}</td>
+                  <td><Situacao x={x} />{x.registro_direto && <small>registro direto</small>}</td>
+                  <td className="acn-ht-largo">
+                    {x.decidido_por_nome
+                      ? <>{x.decidido_por_nome} · {dataHora(x.decidido_em)}{x.resposta && <small>{x.resposta}</small>}</>
+                      : x.status === 'pendente' ? `Com ${x.aprovador_nome || '—'}` : '—'}
+                  </td>
+                  <td><div className="acn-ht-acoes">{botoes(x, true)}</div></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )) : (
+        <div className="acn-hx-ld" data-poucas={visiveis.length < 5 ? '' : undefined}>
+          <ListaDetalhe itens={visiveis} chave={x => String(x.id)} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista"
+            aviso={vazio ? <p className="acn-vn-vazio">{vazio}</p> : undefined}
+            semEscolha="Escolha uma hora extra da lista para ver o motivo e a resposta."
+            linha={x => <ItemVn codigo={x.pessoa_nome} selo={<Situacao x={x} />} sub={textoPeriodo(x.inicio, x.fim)} />}
+            detalhe={velha => {
+              const x = lista.find(y => y.id === velha.id) || velha;   // o pedido respondido sai do filtro: vale a última leitura
+              return (
+                <div data-teste="detalhe-hora-extra">
+                  <TituloVn selos={<><Situacao x={x} />{x.registro_direto && <SeloVn>registro direto</SeloVn>}</>} sub={textoPeriodo(x.inicio, x.fim)}>{x.pessoa_nome}</TituloVn>
+                  <DadosVn dados={[
+                    { rotulo: 'Pedido por', valor: x.solicitado_por_nome || '—' },
+                    { rotulo: 'Pedido em', valor: dataHora(x.criado_em) },
+                    x.decidido_por_nome ? { rotulo: 'Respondido por', valor: `${x.decidido_por_nome} · ${dataHora(x.decidido_em)}` } : { rotulo: 'Resposta', valor: x.status === 'pendente' ? `Com ${x.aprovador_nome || '—'}` : '—' },
+                  ]} />
+                  <ParteVn titulo="Motivo"><p className="acn-ht-texto">{x.motivo}</p></ParteVn>
+                  {x.resposta && <ParteVn titulo="Resposta"><p className="acn-ht-texto">{x.resposta}</p></ParteVn>}
+                  {(podeDecidir(x) || (x.status === 'pendente' && minha(x))) && <AcoesVn>{botoes(x, false)}</AcoesVn>}
+                </div>
+              );
+            }} />
+        </div>
+      )}
 
       {novo && <ModalHoraExtra currentUser={currentUser} onClose={() => setNovo(false)} onFeito={() => { setNovo(false); atualizar(); }} />}
       {decisao && <ModalDecidir registro={decisao.registro} aprovar={decisao.aprovar} currentUser={currentUser}

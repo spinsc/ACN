@@ -8,13 +8,14 @@ import { createPortal } from 'react-dom';
 import { bancoGeral as supabase } from './banco';
 import { mostrarAviso, confirmar, pedirTexto } from './Feedback';
 import { Botao, Faixa, hojeISO } from './Interface';
-import Icone from './Icone';
 import { lerFrota, placaParaMostrar } from './ViagemProvisionamento';
 import { permissoesDaViagem } from './ViagemFluxo';
 import { periodoDaViagem } from './ViagemConflitos';
 import { MOTIVOS_DE_USO, lerReservas, gravarReserva, cancelarReserva, erroDaReserva, rotuloDaReserva, viagensQueConflitam, reservasQueSeSobrepoem } from './ViagemReservas';
 import { textoDoPeriodo } from './ViagemConflitos';
-import { mdiClose, mdiContentSaveOutline, mdiCarClock } from '@mdi/js';
+import { mdiContentSaveOutline } from '@mdi/js';
+import { JanelaVn } from './VisualNovoJanela';   // visual novo (etapa 14, 25/12/2026)
+import './visual-novo-viagens.css';
 import type { Livre } from './LivreTipos';
 
 const em = (iso: string) => new Date(String(iso).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR');
@@ -129,25 +130,19 @@ export default function ReservaDeVeiculoModal({ reserva, demanda, veiculoInicial
   };
 
   return createPortal(
-    <div className="modal-overlay acn-vg-ov">
-      <div className="modal-box acn-modal-cadastro acn-vg-reserva" role="dialog" aria-label="Reserva do veículo">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiCarClock} size={18} />{nova ? 'Reservar veículo' : cancelada ? 'Reserva cancelada' : 'Reserva do veículo'}</span>
-          <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" title="Fechar" onClick={aoFechar} />
-        </div>
-        <div className="acn-modal-corpo acn-vg-corpo">
+    <JanelaVn tamanho="media" nome="Reserva do veículo" titulo={nova ? 'Reservar veículo' : cancelada ? 'Reserva cancelada' : 'Reserva do veículo'} onFechar={aoFechar}
+      rodape={<>
+        {pode && !cancelada && <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} disabled={salvando} onClick={salvar}>{salvando ? 'Salvando…' : nova ? 'Reservar veículo' : 'Salvar reserva'}</Botao>}
+        {pode && !nova && !cancelada && <Botao variante="perigo-sec" disabled={salvando} onClick={cancelar}>Cancelar a reserva</Botao>}
+        <Botao onClick={aoFechar}>Fechar</Botao>
+      </>}>
+        <div className="acn-vgn-corpo">
           <div className="acn-ajuda">O veículo fica ocupado nesses dias, mesmo sem viagem: aparece na Agenda das Viagens e a Adaptação vê o choque com as viagens para remanejar.{demanda ? ` Ligada à demanda «${demanda.titulo}».` : ''}</div>
           {cancelada && <Faixa tom="info">Cancelada por {reserva.cancelada_por_nome || '—'}{reserva.cancelada_em ? ' em ' + em(reserva.cancelada_em) : ''}{reserva.motivo_cancelamento ? ': ' + reserva.motivo_cancelamento : ''}</Faixa>}
           {!nova && !pode && !cancelada && <Faixa tom="info">Só quem fez a reserva, quem tem a aba Viagens e a direção podem mudar ou cancelar.</Faixa>}
           <CamposDaReserva f={f} setF={setF} desabilitado={!pode || cancelada} aoConflitar={(frases: string[]) => setFrasesDoConflito(frases)} />
         </div>
-        <div className="acn-modal-rodape">
-          {pode && !cancelada && <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} disabled={salvando} onClick={salvar}>{salvando ? 'Salvando…' : nova ? 'Reservar veículo' : 'Salvar reserva'}</Botao>}
-          {pode && !nova && !cancelada && <Botao variante="perigo-sec" disabled={salvando} onClick={cancelar}>Cancelar a reserva</Botao>}
-          <Botao onClick={aoFechar}>Fechar</Botao>
-        </div>
-      </div>
-    </div>,
+    </JanelaVn>,
     document.body,
   );
 }

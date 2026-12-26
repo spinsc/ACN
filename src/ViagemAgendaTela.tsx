@@ -3,6 +3,7 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useMemo, useEffect } from 'react';
 import { Botao, Faixa, hojeISO } from './Interface';
+import { CartaoVn } from './VisualNovo';   // visual novo (etapa 14, 25/12/2026)
 import { lerFrota } from './ViagemProvisionamento';
 import { montarAgenda, segundaDaSemana, somarDias } from './ViagemAgenda';
 import { rotuloDoStatus, statusDaViagem } from './ViagemFluxo';
@@ -12,15 +13,15 @@ import { mdiChevronLeft, mdiCarClock } from '@mdi/js';
 import type { Livre } from './LivreTipos';
 
 const DIAS = 14;
+const NA_AGENDA = ['aberta', 'em_aprovacao', 'provisionamento', 'andamento'];   // as etapas que ocupam o carro e a equipe
 const SEMANA = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 
 function Bloco({ titulo, linhas, dias, hoje, aoAbrir, aoAbrirReserva }: Livre) {
   return (
-    <div className="acn-quadro">
-      <div className="acn-quadro-titulo">{titulo}</div>
+    <CartaoVn titulo={<>{titulo}</>}>
       {!linhas.length && <div className="acn-ajuda">Ninguém aparece em viagem neste período.</div>}
       <div className="acn-vg-ag">
-        <div className="acn-vg-ag-cab" style={{ gridTemplateColumns: `150px repeat(${dias.length}, minmax(34px, 1fr))` }}>
+        <div className="acn-vg-ag-cab" style={{ gridTemplateColumns: `150px repeat(${dias.length}, minmax(44px, 1fr))` }}>
           <span />
           {dias.map((d: string) => {
             const dow = new Date(d + 'T12:00:00').getDay();
@@ -28,7 +29,7 @@ function Bloco({ titulo, linhas, dias, hoje, aoAbrir, aoAbrirReserva }: Livre) {
           })}
         </div>
         {linhas.map((l: Livre) => (
-          <div key={l.chave} className={'acn-vg-ag-linha' + (l.conflito ? ' acn-vg-ag-conflito' : '')} style={{ gridTemplateColumns: `150px repeat(${dias.length}, minmax(34px, 1fr))` }}>
+          <div key={l.chave} className={'acn-vg-ag-linha' + (l.conflito ? ' acn-vg-ag-conflito' : '')} style={{ gridTemplateColumns: `150px repeat(${dias.length}, minmax(44px, 1fr))` }}>
             <div className="acn-vg-ag-rot" style={{ gridRow: `1 / span ${l.faixas}` }} title={l.conflito ? 'Duas viagens ao mesmo tempo' : undefined}>
               <strong>{l.rotulo}</strong>{l.sub ? <span className="acn-ajuda">{l.sub}</span> : null}{l.conflito ? <span className="acn-txt-erro">conflito</span> : null}
             </div>
@@ -51,7 +52,7 @@ function Bloco({ titulo, linhas, dias, hoje, aoAbrir, aoAbrirReserva }: Livre) {
           </div>
         ))}
       </div>
-    </div>
+    </CartaoVn>
   );
 }
 
@@ -68,13 +69,16 @@ export default function AgendaDasViagens({ viagens, aoAbrir, reservas = [], erro
   const conflitos = [...ag.veiculos, ...ag.pessoas].filter(l => l.conflito);
   return (
     <div className="acn-vg-agenda">
-      <div className="acn-vg-barra">
+      <div className="acn-vgn-linha-de-botoes">
         <Botao pequeno icone={mdiChevronLeft} aria-label="Semana anterior" onClick={() => setInicio(somarDias(inicio, -7))}>Semana anterior</Botao>
         <Botao pequeno onClick={() => setInicio(segundaDaSemana(hoje))}>Esta semana</Botao>
         <Botao pequeno onClick={() => setInicio(somarDias(inicio, 7))}>Próxima semana</Botao>
         <strong className="acn-vg-ag-periodo">{dia(inicio)} a {dia(fim)}</strong>
         <Botao pequeno variante="primario" icone={mdiCarClock} onClick={() => setReservando({})}>Reservar veículo</Botao>
-        <span className="acn-ajuda">Viagens de Aberta até Andamento e o veículo reservado para uso interno (barra hachurada). Clique numa barra para abrir.</span>
+        </div>
+      <div className="acn-vgn-legenda" role="group" aria-label="O que cada cor quer dizer">
+        {NA_AGENDA.map(st => <span key={st}><i className={'st-' + st} />{rotuloDoStatus(st)}</span>)}<span><i className="reserva" />Uso interno</span>
+        <span className="acn-ajuda">Clique numa barra para abrir.</span>
       </div>
       {erroReservas && <Faixa tom="erro">Não foi possível ler as reservas de veículo ({erroReservas}); só aparecem as viagens.</Faixa>}
       {erroFrota && <Faixa tom="erro">Não foi possível ler a frota ({erroFrota}); só aparecem os veículos que estão em viagens.</Faixa>}

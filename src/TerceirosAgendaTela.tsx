@@ -35,9 +35,9 @@ function guardarEscolha(periodo: PeriodoDaAgenda, agrupar: AgrupamentoDaAgenda) 
 /** Uma visita: o período, o nome (o do que NÃO é a linha: na semana por prestador, o tipo), os carros e os alertas. Clicar abre o serviço, ou os carros do grupo. */
 function VisitaNaAgenda({ v, principal, mapas, hoje, verValor, aoAbrir, aoAbrirGrupo }: { v: VisitaDaAgenda; principal?: string; mapas: MapasDaAgenda; hoje: string; verValor?: boolean; aoAbrir: (s: ServicoDeTerceiro) => void; aoAbrirGrupo: (g: { servicos: ServicoDeTerceiro[]; base: ServicoDeTerceiro }) => void }) {
   const abrir = () => (v.carros > 1 ? aoAbrirGrupo({ servicos: v.servicos, base: v.base }) : aoAbrir(v.servicos[0]));
-  const selos = v.servicos.flatMap((s: ServicoDeTerceiro) => selosDoServico(s, hoje, mapas.tipos.get(s.tipo_id), mapas.choques, verValor)).filter((s: Livre) => s.id === 'choque' || s.id === 'atrasado');
-  const choque = selos.find((s: Livre) => s.id === 'choque');
-  const atraso = selos.find((s: Livre) => s.id === 'atrasado');
+  const selos = v.servicos.flatMap((s: ServicoDeTerceiro) => selosDoServico(s, hoje, mapas.tipos.get(s.tipo_id), mapas.choques, verValor)).filter((s) => s.id === 'choque' || s.id === 'atrasado');
+  const choque = selos.find((s) => s.id === 'choque');
+  const atraso = selos.find((s) => s.id === 'atrasado');
   const quando = textoDoPeriodoDaVisita(v);
   const veiculoEPecas = veiculoEPecasDaVisita(v);   // 26/11/2026: o carro e o que será feito nele aparecem na própria visita
   const dica = [nomeDoTipoDaVisita(v, mapas), nomeDoPrestadorDaVisita(v, mapas), quando, detalheDaVisita(v), veiculoEPecas, choque?.title, atraso?.title].filter(Boolean).join(' · ');

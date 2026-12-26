@@ -1,7 +1,8 @@
 // Janela "Lista de contagem" do painel do estoque (Almoxarifado, 5.4, 14/12/2026): escolher os itens e imprimir (sem o saldo) ou baixar a planilha. Não grava nada.
 import { useState } from 'react';
 import { mdiDownload, mdiMagnify, mdiPrinterOutline } from '@mdi/js';
-import { Botao, BotaoFechar, Chips, Faixa } from './Interface';
+import { Botao, Chips, Faixa } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
 import { baixarPlanilha } from './ExportarPlanilha';
 import { lerItensDaCarga } from './CargaDeSaldoDados';
 import { COLUNAS_DA_CONTAGEM, codigosColados, escolherItens, imprimirListaDeContagem, itensDosCodigos, linhasDaPlanilhaDeContagem, type ItemDaContagem } from './ListaDeContagem';
@@ -42,13 +43,12 @@ export function ModalListaDeContagem({ controlados, grupos, onClose }: {
   const baixar = () => baixarPlanilha('Lista de contagem', [{ nome: 'Contagem', colunas: COLUNAS_DA_CONTAGEM, linhas: linhasDaPlanilhaDeContagem(itens) }]);
 
   return (
-    <div className="modal-overlay acn-est-sobre">
-      <div className="modal-box acn-modal-cadastro acn-carga-jan acn-contagem-jan" role="dialog" aria-label="Lista de contagem">
-        <div className="acn-modal-cab">
-          <span className="modal-title">Lista de contagem</span>
-          <BotaoFechar onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo">
+    <JanelaVn nome="Lista de contagem" titulo="Lista de contagem" tamanho="media" className="acn-carga-jan acn-contagem-jan" onFechar={onClose} rodape={<>
+          <Botao variante="primario" icone={mdiPrinterOutline} disabled={!itens.length} onClick={imprimir}>Imprimir</Botao>
+          <Botao icone={mdiDownload} disabled={!itens.length} onClick={baixar}>Baixar planilha</Botao>
+          <Botao onClick={onClose}>Fechar</Botao>
+      </>}>
+      <div className="acn-pcp-campos">
           {erro && <Faixa tom="erro">{erro}</Faixa>}
           <p className="acn-carga-texto">
             A folha <b>não mostra o saldo do sistema</b>, para a contagem sair da prateleira e não da tela. Ela vem na ordem dos endereços, com espaço para o que for
@@ -94,13 +94,7 @@ export function ModalListaDeContagem({ controlados, grupos, onClose }: {
           <div className="acn-carga-resumo" aria-live="polite">
             <span><b>{itens.length}</b> {itens.length === 1 ? 'item vai' : 'itens vão'} para a lista</span>
           </div>
-        </div>
-        <div className="acn-modal-rodape acn-carga-rodape">
-          <Botao icone={mdiDownload} disabled={!itens.length} onClick={baixar}>Baixar planilha</Botao>
-          <Botao variante="primario" icone={mdiPrinterOutline} disabled={!itens.length} onClick={imprimir}>Imprimir</Botao>
-          <Botao onClick={onClose}>Fechar</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }

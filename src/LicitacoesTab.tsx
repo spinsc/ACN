@@ -5,7 +5,7 @@ import './licitacoes.css';                            // L1 (30/11/2026): o que 
 import { useFiltroNoEndereco } from './FiltroNoEndereco'; // 26/11/2026 (Fase 5, parte 3): o filtro tem endereço (#/<tela>?filtro=valor)
 import { bancoLicitacoes as supabase } from './banco';
 import { useLicitacoes } from './useLicitacoes';   // L0b (30/11/2026): a lista de licitações e o que depende dela
-import { FaixaDoMarkup, MarkupBadge, MarkupBarraDistribuicao, OPCOES_FAIXA_MARKUP, idFaixaMarkup } from './MarkupTermometro';
+import { FaixaDoMarkup, MarkupBadge, MarkupBarraDistribuicao, OPCOES_FAIXA_MARKUP, faixaDoProcesso } from './MarkupTermometro';
 import AgendaWidget from './AgendaWidget';
 import { UnreadBadge } from './useUnread';
 import { useUnreadMap } from './AuditSystem';
@@ -272,7 +272,7 @@ function LicitCard({ l, onClick, unread = false, markup = undefined }: { l: Lici
         </div>
       </div>
       <div className="acn-licit-acoes">
-        <MarkupBadge pct={markup?.pct} min={markup?.min} max={markup?.max} />
+        <MarkupBadge pct={markup?.pct} min={markup?.min} max={markup?.max} outroSetor={markup?.outroSetor} />
         <Botao pequeno variante="secundario" icone={mdiUpdate} onClick={onClick} aria-label={`Atualizar ${l.numero || 'licitação'}`}>Atualizar</Botao>
       </div>
     </div>
@@ -675,12 +675,12 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
       return true;
     });
   const baseSemStatus = baseSemStatusSemMarkup
-    .filter(l => !filtroMarkup || idFaixaMarkup(markupPorLicit[l.id]?.pct) === filtroMarkup);
+    .filter(l => !filtroMarkup || faixaDoProcesso(markupPorLicit[l.id]) === filtroMarkup);
   // 08/10/2026: o número entre parênteses de cada faixa de markup contava TODAS as licitações, ignorando os outros filtros (status, tipo, temperatura, análise,
   // período) — não batia com o que a lista mostrava ao escolher a faixa. Agora conta o que a lista mostraria: todos os filtros, menos o próprio markup.
   const qtdPorFaixaMarkup = (id: string) => baseSemStatusSemMarkup
     .filter(l => filtroStatus === 'todas' || l.status === filtroStatus)
-    .filter(l => idFaixaMarkup(markupPorLicit[l.id]?.pct) === id).length;
+    .filter(l => faixaDoProcesso(markupPorLicit[l.id]) === id).length;
 
   const lista = listaRecentes || baseSemStatus
     .filter(l => filtroStatus === 'todas' || l.status === filtroStatus)

@@ -2,7 +2,8 @@
 // As regras estão em PontoHoraExtra.ts. A peça lê uma vez a ficha do RH da pessoa e a linha do dia em `ponto_dias`; leitura recusada diz isso e nunca vale como "sem ponto".
 import React, { useEffect, useState } from 'react';
 import { bancoPonto as supabase } from './banco';
-import { hojeISO, Selo } from './Interface';
+import { hojeISO } from './Interface';
+import { SeloVn } from './VisualNovo';
 import { lerDiasDaPessoa, lerPermissoes, primeiroDiaDoMes } from './PontoSecullum';
 import { fichaDoPedido, diaDoPedido, compararComOPedido } from './PontoHoraExtra';
 import { explicarErroDoBanco } from './ErroDoBanco';
@@ -48,13 +49,13 @@ export default function PontoDoPedido({ pedido, ponto }: { pedido: Livre; ponto:
 
   if (!ponto.pronto || !ponto.verTodos) return null;
   if (!ficha) return null;
-  if (leitura.carregando) return <div className="acn-fraco acn-hx-t12">Lendo o ponto da Secullum…</div>;
-  if (leitura.erro) return <div className="acn-fraco acn-hx-t12">Não foi possível ler o ponto deste dia ({leitura.erro}).</div>;
+  if (leitura.carregando) return <div className="acn-hx-ponto">Lendo o ponto da Secullum…</div>;
+  if (leitura.erro) return <div className="acn-hx-ponto">Não foi possível ler o ponto deste dia ({leitura.erro}).</div>;
   const minutos = Math.round((new Date(pedido.fim).getTime() - new Date(pedido.inicio).getTime()) / 60000);
   const c = compararComOPedido(leitura.valores, dia, hoje, minutos);
   return (
-    <div className="acn-hx-t12" data-teste="hx-ponto">
-      <Selo familia={c.tom === 'atencao' ? 'atencao' : 'neutro'}>Ponto</Selo> <span className={c.tom === 'atencao' ? undefined : 'acn-fraco'}>{c.frase}</span>
+    <div className="acn-hx-ponto" data-teste="hx-ponto">
+      <SeloVn tom={c.tom === 'atencao' ? 'atencao' : 'neutro'}>Ponto</SeloVn> <span>{c.frase}</span>
     </div>
   );
 }

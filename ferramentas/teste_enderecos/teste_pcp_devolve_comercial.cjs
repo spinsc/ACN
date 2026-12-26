@@ -80,10 +80,10 @@ const corpos = (gravacoes, re) => gravacoes.filter((g) => re.test(g.url) && g.me
   if (pasta) await page.screenshot({ path: path.join(pasta, 'comercial_2_chip.png') });
 
   console.log('\n3) o Comercial reenvia: o PCP é avisado');
-  await page.goto(BASE + '#/crm/opls', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page);
-  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /REENVIAR P\/ PCP/.test(b.innerText)), { timeout: 30000 }); await espera(1500);
+  await page.goto(BASE + '#/crm/opls?ver=tabela', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page);
+  await page.waitForFunction(() => [...document.querySelectorAll('button')].some((b) => /Reenviar ao PCP/.test(b.innerText)), { timeout: 30000 }); await espera(1500);
   const antes = gravacoes.length;
-  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /REENVIAR P\/ PCP/.test(b.innerText)).click()); await espera(1500);
+  await page.evaluate(() => [...document.querySelectorAll('button')].find((b) => /Reenviar ao PCP/.test(b.innerText)).click()); await espera(1500);
   await page.evaluate(() => [...document.querySelectorAll('.modal-overlay button, [role="dialog"] button, [role="alertdialog"] button')].find((b) => /^(confirmar|sim|ok|reenviar)/i.test(b.innerText.trim()))?.click()); await espera(5000);
   const feitas = gravacoes.slice(antes);
   confere('a OP voltou a "Em Espera PCP"', corpos(feitas, /\/rest\/v1\/oples\?/).some((c) => /Em Espera PCP/.test(c)), feitas.map((g) => g.metodo + ' ' + g.url.split('/rest/v1/')[1]));

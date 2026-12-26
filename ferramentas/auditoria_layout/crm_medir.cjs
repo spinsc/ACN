@@ -71,8 +71,8 @@ const EXTRAS = () => {
         await medir(aba || 'kanban');
         if (!aba) { await fecharAviso(); await medir('kanban-sem-aviso', true); }
         // posições de referência da tela inicial: quanto da altura vai embora antes do quadro
-        if (!aba) achados.push({ tela: 'alturas', v: await page.evaluate(() => Object.fromEntries(['.acn-crm-filtros', '.acn-crm-resumo', '.acn-crm-kanban', '.acn-kcol', '.acn-kcard'].map(s => { const el = document.querySelector(s); if (!el) return [s, null]; const r = el.getBoundingClientRect(); return [s, { topo: Math.round(r.top), alt: Math.round(r.height), larg: Math.round(r.width) }]; }))) });
-        if (!aba) { await page.evaluate(() => { const q = document.querySelector('.acn-crm-kanban, .acn-kcol'); q && q.scrollIntoView(); }); await medir('kanban-rolado'); await page.evaluate(() => { const r = document.querySelector('.acn-crm-rolax'); if (r) r.scrollLeft = 1e5; }); await medir('kanban-fim-direita'); }
+        if (!aba) achados.push({ tela: 'alturas', v: await page.evaluate(() => Object.fromEntries(['.acn-crm-filtros', '.acn-crm-resumo', '.acn-vn-quadro', '.acn-crm-col', '.acn-crm-card'].map(s => { const el = document.querySelector(s); if (!el) return [s, null]; const r = el.getBoundingClientRect(); return [s, { topo: Math.round(r.top), alt: Math.round(r.height), larg: Math.round(r.width) }]; }))) });
+        if (!aba) { await page.evaluate(() => { const q = document.querySelector('.acn-crm-col'); q && q.scrollIntoView(); }); await medir('kanban-rolado'); await page.evaluate(() => { const r = document.querySelector('.acn-crm-rolax'); if (r) r.scrollLeft = 1e5; }); await medir('kanban-fim-direita'); }
       }
       // janelas
       const clicarTexto = (t) => page.evaluate((t) => { const b = [...document.querySelectorAll('button')].find(x => (x.innerText || '').replace(/\s+/g, ' ').trim() === t && x.getBoundingClientRect().width); if (b) b.click(); return !!b; }, t);
@@ -85,7 +85,7 @@ const EXTRAS = () => {
       await ir('');
       await page.evaluate(() => document.querySelector('.acn-crm-temp-btn')?.click()); await espera(500); await medir('janela-temperatura');
       await ir('');
-      await page.evaluate(() => document.querySelector('.acn-crm-titulo[role=button]')?.click()); await espera(2000);
+      await page.evaluate(() => document.querySelector('.acn-crm-card button.acn-vn-kc-codigo')?.click()); await espera(2000);
       await medir('card-aberto');
       // janela estreita: um lado por vez — passa para as abas antes de percorrê-las
       await page.evaluate(() => [...document.querySelectorAll('.acn-msp.estreita button')].find(b => b.innerText.trim() === 'Abas')?.click()); await espera(600);

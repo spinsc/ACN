@@ -32,7 +32,7 @@ const escritaSimulada = (url, metodo) => {
   return null;
 };
 
-const CAIXA = '.acn-est-mr-caixa';
+const CAIXA = '[data-teste=retirada]';
 const clicar = (page, dentro, texto) => page.evaluate((d, t) => {
   const b = [...document.querySelectorAll(d + ' button')].find(x => x.innerText.trim().toUpperCase().includes(t.toUpperCase()) && x.getClientRects().length);
   if (!b || b.disabled) return false;
@@ -42,7 +42,7 @@ const clicar = (page, dentro, texto) => page.evaluate((d, t) => {
 async function escolher(page, rotuloDoCampo, texto) {
   const aberto = await page.evaluate((c, r) => {
     const botoes = [...document.querySelectorAll(c + ' .acn-selbusca-btn')];
-    const alvo = botoes.find(b => (b.closest('.acn-est-mr-linha') ? 'item' : (b.closest('.acn-est-mr-bloco').querySelector('.acn-ajuda') ? 'destino' : 'pessoa')) === r);
+    const alvo = botoes.find(b => (b.closest('[data-linha-retirada]') ? 'item' : (b.closest('[data-bloco]').querySelector('.acn-ajuda') ? 'destino' : 'pessoa')) === r);
     if (!alvo) return false;
     alvo.click(); return true;
   }, CAIXA, rotuloDoCampo);
@@ -54,8 +54,8 @@ async function escolher(page, rotuloDoCampo, texto) {
 }
 const campos = (page) => page.evaluate((c) => ({
   textos: [...document.querySelectorAll(c + ' .acn-selbusca-btn')].map(b => b.innerText.trim()),
-  ajuda: document.querySelector(c + ' .acn-est-mr-bloco .acn-ajuda')?.innerText || '',
-  chips: [...document.querySelectorAll(c + ' .acn-est-mr-chips button')].map(b => b.innerText.trim() + (b.className.includes(' on') ? '*' : '')),
+  ajuda: document.querySelector(c + ' [data-bloco=destino] .acn-ajuda')?.innerText || '',
+  chips: [...document.querySelectorAll(c + ' [data-bloco=destino] .acn-chips button')].map(b => b.innerText.trim() + (b.getAttribute('aria-pressed') === 'true' ? '*' : '')),
 }), CAIXA);
 const movimentos = (g) => g.filter(x => /rpc\/estoque_movimentar/.test(x.url)).map(x => JSON.parse(x.corpo));
 const abrirJanela = async (t) => {
@@ -84,17 +84,17 @@ async function principal() {
     c = await campos(page);
     confere('o centro escolhido à mão não é trocado quando muda a pessoa', c.textos.some(x => x.includes('PROD-006')), c);
     await escolher(page, 'item', 'ZZ FITA');
-    await page.type(CAIXA + ' .acn-est-mr-inp', '2');
+    await page.type(CAIXA + ' .acn-estq-qtd', '2');
     await page.screenshot({ path: path.join(FOTOS, 'retirada-1.png') });
     // 14/12/2026: "clicar fora fecha toda janela" (JanelaFecharFora.ts): com algo preenchido, tem de perguntar antes
     await page.mouse.click(5, 5); await espera(700);
     confere('clicar fora com a retirada preenchida pergunta antes e não perde nada', !!(await page.$(CAIXA)) && /sem salvar/i.test(await page.evaluate(() => document.querySelector('.acn-dialogo')?.innerText || '')));
     await clicar(page, '.acn-dialogo', 'Continuar na janela'); await espera(500);
-    await clicar(page, CAIXA, 'Conferir e registrar'); await page.waitForSelector('.acn-est-mr-caixa-conf', { timeout: 8000 });
-    const conf = await page.evaluate(() => document.querySelector('.acn-est-mr-caixa-conf .acn-est-mr-resumo').innerText.replace(/\s+/g, ' '));
+    await clicar(page, CAIXA, 'Conferir e registrar'); await page.waitForSelector('[data-teste=retirada-conferir]', { timeout: 8000 });
+    const conf = await page.evaluate(() => document.querySelector('[data-teste=retirada-resumo]').innerText.replace(/\s+/g, ' '));
     confere('a confirmação diz quem e para onde', /ZZ SERRALHEIRO · para PROD-006 · ZZ TELECOM/.test(conf), conf);
     confere('nada é gravado antes de confirmar', movimentos(gravacoes).length === 0);
-    await clicar(page, '.acn-est-mr-caixa-conf', 'Confirmar baixa'); await espera(2000);
+    await clicar(page, '[data-teste=retirada-conferir]', 'Confirmar baixa'); await espera(2000);
     const m = movimentos(gravacoes);
     confere('grava a retirada com o nome da lista e o centro de custo', m.length === 1 && m[0].p_retirado_por_nome === 'ZZ SERRALHEIRO' && m[0].p_vinculo_tipo === 'centro_custo' && m[0].p_vinculo_id === CENTROS[0].id && m[0].p_quantidade === 2 && /PROD-006/.test(m[0].p_vinculo_descricao), m);
     confere('a janela fecha', !(await page.$(CAIXA)));
@@ -108,15 +108,15 @@ async function principal() {
     c = await campos(page);
     confere('"Outra pessoa" abre o campo do nome e sugere uso geral', c.textos.some(x => x.includes('PROD-008.05')), c);
     await escolher(page, 'item', 'ZZ FITA');
-    await page.type(CAIXA + ' .acn-est-mr-inp', '1');
-    await clicar(page, CAIXA + ' .acn-est-mr-chips', 'Uma OP'); await espera(800);
+    await page.type(CAIXA + ' .acn-estq-qtd', '1');
+    await clicar(page, CAIXA + ' [data-bloco=destino] .acn-chips', 'Uma OP'); await espera(800);
     await limparAlertas(page);
     await clicar(page, CAIXA, 'Conferir e registrar'); await espera(900);
     const alertas = await page.evaluate(() => sessionStorage.getItem('__alertas') || '');
-    confere('destino "Uma OP" sem escolher a OP não passa', /Escolha a OP/.test(alertas) && !(await page.$('.acn-est-mr-caixa-conf')), alertas);
-    await clicar(page, CAIXA + ' .acn-est-mr-chips', 'Centro de custo'); await espera(500);
-    await clicar(page, CAIXA, 'Conferir e registrar'); await page.waitForSelector('.acn-est-mr-caixa-conf', { timeout: 8000 });
-    await clicar(page, '.acn-est-mr-caixa-conf', 'Confirmar baixa'); await espera(2000);
+    confere('destino "Uma OP" sem escolher a OP não passa', /Escolha a OP/.test(alertas) && !(await page.$('[data-teste=retirada-conferir]')), alertas);
+    await clicar(page, CAIXA + ' [data-bloco=destino] .acn-chips', 'Centro de custo'); await espera(500);
+    await clicar(page, CAIXA, 'Conferir e registrar'); await page.waitForSelector('[data-teste=retirada-conferir]', { timeout: 8000 });
+    await clicar(page, '[data-teste=retirada-conferir]', 'Confirmar baixa'); await espera(2000);
     const m2 = movimentos(gravacoes);
     confere('grava o nome digitado, sem os espaços das pontas', m2.length === 1 && m2[0].p_retirado_por_nome === 'ZZ Motorista' && m2[0].p_vinculo_id === CENTROS[2].id, m2);
     confere('sem erro de página', t.falhasDePagina.length === 0, t.falhasDePagina);

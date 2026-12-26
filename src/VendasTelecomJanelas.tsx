@@ -21,6 +21,8 @@ import { CampoMoeda } from './CampoMoeda';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Database } from './banco/tipos.crm';
 import { useCancelamentoDoCard } from './CancelamentoVendaTela';
+import CamposDoMotivo from './CamposDoMotivo';
+import { erroDaSaida, arrumarMotivo } from './MotivosDePerda';
 import type { CardCrm, EstagioCrm } from './CrmTipos';
 
 /** a etapa do funil, só com o que a aba lê */
@@ -356,8 +358,9 @@ export function JanelaDeEncerramento({ card, tipo, estagio, currentUser, umaVez,
   const saida = useCancelamentoDoCard(currentUser);   // Onda 3 do Comercial: perder com OP andando vira pedido de cancelamento ao gerente
   useEffect(() => { saida.conferir(card); }, [card.id]);
   const confirmar = umaVez('encerrar-contato', async () => {
-    const texto = motivo.trim();
-    if (!texto) { mostrarAviso(perda ? 'Diga por que a venda foi perdida.' : 'Diga por que o cliente desistiu.', 'atencao'); return; }
+    const texto = arrumarMotivo(motivo);
+    const falta = erroDaSaida(texto);
+    if (falta) { mostrarAviso(falta, 'atencao'); return; }
     if (!estagio) { mostrarAviso('Não encontrei a etapa no funil. Feche e abra a aba de novo.', 'erro'); return; }
     if (!saida.podeSair(texto)) return;
     setSalvando(true);
@@ -381,8 +384,7 @@ export function JanelaDeEncerramento({ card, tipo, estagio, currentUser, umaVez,
       </>}>
       <div className="acn-form-cheio">
         <Faixa tom="erro">{perda ? 'O contato vai para Perdido.' : 'O contato vai para Perdido como desistência; dá para reativá-lo depois.'}</Faixa>
-        <div className="form-group"><label className="acn-label" htmlFor="vt-motivo">Motivo *</label>
-          <textarea id="vt-motivo" className="acn-input" rows={3} value={motivo} autoFocus onChange={e => setMotivo(e.target.value)} /></div>
+        <CamposDoMotivo id="vt-motivo" valor={motivo} onChange={setMotivo} autoFocus />
         {saida.aviso}
       </div>
     </JanelaVn>

@@ -1,0 +1,19 @@
+/* VISUAL NOVO — Vistorias de pátio (etapa 13, 25/12/2026). As assinaturas, as miniaturas e as linhas de campos seguem nas classes acn-vis-* do design.css. */
+.acn-vn-tela.acn-vis > .acn-pcp-topo { margin: 0; }   /* a barra fica fora da área que rola */
+.acn-vis-detalhe .acn-vn-linha > :first-child, .acn-vis-jan .acn-vn-linha > :first-child { flex: 0 0 auto; max-width: 55%; color: var(--acn-vn-apagado); }
+.acn-vis-detalhe .acn-vn-linha > :last-child, .acn-vis-jan .acn-vn-linha > :last-child { font-weight: 600; }
+/* o que outra pessoa mudou desde a última vez que se abriu */
+:is(.acn-vis-detalhe, .acn-vis-jan) .acn-vn-linha[data-novo] { margin: 2px -8px; padding: 6px 7px; border: 1px solid var(--acn-vn-atencao-borda); border-radius: 6px; background: var(--acn-vn-atencao-claro); }
+:is(.acn-vis-detalhe, .acn-vis-jan) .acn-vn-linha[data-novo] > :first-child { color: var(--acn-vn-atencao); }
+.acn-vn .acn-vis-novidade { color: var(--acn-vn-atencao); font-weight: 600; }
+.acn-vn .acn-vis-form { border-bottom: 0; }
+.acn-vn .acn-vis-sigs .acn-ajuda { display: flex; align-items: center; gap: 4px; min-height: 32px; }
+html body .modal-box.acn-vn-janela.acn-vis-jan[data-tamanho=media]:not(#acn), html body .modal-box.acn-vn-janela.acn-vis-novo[data-tamanho=media]:not(#acn) { width: min(900px, calc(100vw - 40px)); }
+@media (max-width: 639.98px) {
+  html body .modal-box.acn-vn-janela:is(.acn-vis-jan, .acn-vis-novo)[data-tamanho=media]:not(#acn) { width: 100%; }
+}
+/* as dez colunas cabem no computador; em tela menor a coluna de ações fica presa à direita */
+html body .acn-vn.acn-vis .acn-rolagem table:not(.acn-tab-cartoes):not(#acn) { overflow: visible; }
+html body .acn-vn.acn-vis .acn-rolagem table:not(.acn-tab-cartoes):not(#acn) :is(th, td) { padding-left: 9px !important; padding-right: 9px !important; }
+/* no tablet deitado os três botões lado a lado cobriam a previsão de retorno */
+@media (min-width: 640px) and (max-width: 1300px) { .acn-vis [data-teste=vistorias-em-campo] .acn-acoes-linha { flex-wrap: wrap; width: 116px; } }

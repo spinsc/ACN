@@ -37,6 +37,7 @@ function banco({ falha, semLigados } = {}) {
   return (url, r) => {
     if (r.method() !== 'GET' && !/\/rpc\//.test(url)) return null;
     if (falha && falha.test(url)) return { status: 500, body: { message: 'falha de prova' } };
+    if (/\/rpc\/formacao_fichas/.test(url)) { const ids = JSON.parse(r.postData() || '{}').p_ids || []; return { body: semLigados ? [] : T.cotacoes_precos.filter(x => ids.includes(x.id)) }; }   // onda 6e
     const u = (() => { try { return decodeURIComponent(url.replace(/\+/g, ' ')); } catch { return url; } })();
     const tabela = (u.match(/\/rest\/v1\/([a-z_]+)\?/) || [])[1]; if (!tabela) return deBaixo(url, r);
     const q = Object.fromEntries([...u.slice(u.indexOf('?') + 1).matchAll(/([a-z_]+)=((?:eq|in|like|ilike|is|cs|not)\.[^&]*|\([^&]*\))/g)].map(m => [m[1], m[2]]));

@@ -117,9 +117,9 @@ function novoServidor({ veValores = true } = {}) {
         pagamento_ativo: true, pagamento_tolerancia_dias: 0, atualizado_por_nome: null, atualizado_em: STAMP_V } },
     leiturasDosAvisos: 0, respostaDaProximaGravacaoDosAvisos: null, aoGravarAvisos: null, mencoes: [], simularMencoes: false,
     /** 01/12/2026: o botão "Puxar da formação de preço" lê a formação ligada à licitação da ata (duas leituras REST: os vínculos e as formações, a mais recente primeiro, como o banco devolve).
-     *  `lista` = as formações (linhas como o banco as devolve), `semVinculos` = a licitação só está ligada pela coluna `licitacao_id` da formação, `falharVinculos` e `falharCotacoes` = a leitura devolve erro,
+     *  `lista` = as formações (linhas como o banco as devolve), `semVinculos` = a licitação só está ligada pela coluna `licitacao_id` da formação, `falharCotacoes` = a leitura devolve erro,
      *  `pedidos` = o endereço de cada leitura (já decodificado) e `leituras` = quantas vezes cada uma foi feita */
-    formacao: { lista: [], semVinculos: false, falharVinculos: false, falharCotacoes: false, pedidos: [], leituras: { vinculos: 0, cotacoes: 0 } },
+    formacao: { lista: [], semVinculos: false, falharCotacoes: false, pedidos: [], leituras: { cotacoes: 0 } },
     instrumentos: [
       { ...base, id: ATA, licitacao_id: V[0].id, tipo: 'ata_srp', numero: '001/2026', orgao_gerenciador: 'Órgão Alfa Teste', empresa: 'ACN', vigencia_fim: dia(200), situacao: 'em_vigor',
         aceita_adesao: true, limite_adesao_pct: 50, limite_adesoes_total_x: 2, historico: [{ em: STAMP0, por: 'Fulano', acao: 'criado' }] },
@@ -244,18 +244,11 @@ function novoServidor({ veValores = true } = {}) {
       return { body: S.detalheDe((JSON.parse(r.postData() || '{}')).p_id) };
     }
     if (/\/rest\/v1\/rpc\/licitacao_instrumentos_saldos/.test(url)) return S.falharSaldos ? erro500 : { body: S.saldos() };
-    // 01/12/2026: as duas leituras do botão "Puxar da formação de preço". Só estas duas FORMAS de pedido contam e são respondidas: a página também lê vínculos e formações por conta própria ao abrir
-    // (a lista de licitações e o valor da formação), e essas seguem para o banco como sempre foi; o botão filtra os vínculos pela licitação (`processo_id=eq.`) e lê a formação com o nome e o dia
-    // em que foi criada (`criado_em`).
-    if (r.method() === 'GET' && /\/rest\/v1\/cotacoes_precos_vinculos\?/.test(url) && /processo_id=eq\./.test(url)) {
-      S.formacao.pedidos.push(decodeURIComponent(url.replace(/\+/g, ' '))); S.formacao.leituras.vinculos++;
-      if (S.formacao.falharVinculos) return erro500;
-      return { body: S.formacao.semVinculos || !S.formacao.lista.length ? [] : [{ cotacao_id: S.formacao.lista[0].id }] };
-    }
-    if (r.method() === 'GET' && /\/rest\/v1\/cotacoes_precos\?/.test(url) && /parametros_globais/.test(url) && /criado_em/.test(url)) {
-      S.formacao.pedidos.push(decodeURIComponent(url.replace(/\+/g, ' '))); S.formacao.leituras.cotacoes++;
+    // A leitura do botão "Puxar da formação de preço" (desde a onda 6e, 25/12/2026, uma só: a função do banco que traz os itens sem preço). O que a página lê por conta própria ao abrir segue para o banco.
+    if (/\/rest\/v1\/rpc\/formacao_itens_da_venda/.test(url)) {
+      S.formacao.pedidos.push(JSON.parse(r.postData() || '{}')); S.formacao.leituras.cotacoes++;
       // a mensagem é outra de propósito: o aviso vermelho com o MESMO texto não vira um segundo aviso, e o cenário P3 precisa distinguir as duas falhas
-      return S.formacao.falharCotacoes ? { status: 500, body: { ...erro500.body, message: 'falha simulada da leitura das formações' } } : { body: S.formacao.lista };
+      return S.formacao.falharCotacoes ? { status: 500, body: { ...erro500.body, message: 'falha simulada da leitura das formações' } } : { body: S.formacao.lista.map(f => ({ ...f, por_vinculo: !S.formacao.semVinculos })) };
     }
     const unico = /pgrst\.object/.test(r.headers().accept || '');
     if (/\/rest\/v1\/licitacao_instrumentos_valores\?/.test(url)) {
@@ -1518,8 +1511,8 @@ const semearDocumentos = (S) => {
       confere('a conferência diz "3 linhas prontas" e cada linha diz "Pronta" (sem repetida e sem erro)', !!j && j.status === '3 linhas prontas' && j.linhas.length === 3 && j.linhas.every(l => l.c[l.c.length - 1] === 'Pronta'), JSON.stringify(j && { s: j.status, l: j.linhas }));
       confere('a tabela mostra Nº, descrição, unidade e quantidade de cada item', !!j && JSON.stringify(j.linhas.map(l => l.c.slice(1, 5))) === JSON.stringify([['1', 'Item 1 — Barra sinalizadora, Sirene', 'un', '10'], ['2', 'Item 2 — Rádio VHF', 'un', '1.250'], ['3', 'Item 3 — Kit de fixação', 'un', '2,5']]), JSON.stringify(j && j.linhas));
       confere('o botão diz "Adicionar 3 itens" e está ligado', !!j && j.botoes.some(b => b.t === 'Adicionar 3 itens' && !b.off), JSON.stringify(j && j.botoes));
-      confere('leu a formação UMA vez (vínculos e formações), pela licitação da ata, e a oficial ganhou do rascunho (mais recente) e da antiga',
-        S.formacao.leituras.vinculos === 1 && S.formacao.leituras.cotacoes === 1 && S.formacao.pedidos.length === 2 && /tipo=eq\.licitacao/.test(S.formacao.pedidos[0]) && S.formacao.pedidos.every(u => u.includes(V[0].id)) && !!j && !/rascunho|antiga/.test(j.origem), JSON.stringify(S.formacao.pedidos));
+      confere('leu a formação UMA vez, pela licitação da ata, e a oficial ganhou do rascunho (mais recente) e da antiga',
+        S.formacao.leituras.cotacoes === 1 && S.formacao.pedidos[0].p_licitacao === V[0].id && !S.formacao.pedidos[0].p_crm && !!j && !/rascunho|antiga/.test(j.origem), JSON.stringify(S.formacao.pedidos));
       confere('nada foi gravado antes de a pessoa conferir', gravadas(gravacoes).length === 0 && chamadas(S, 'itens').length === 0, JSON.stringify(gravadas(gravacoes).map(g => g.url)));
       await foto(page, 'puxar_formacao');
       await page.keyboard.press('Escape'); await esperarSumir(page, JANELA_PUXAR); await espera(300);
@@ -1537,7 +1530,7 @@ const semearDocumentos = (S) => {
       await clicarAbaDeDentro(page, 'Itens e saldo'); await espera(400);
       await clicarBotao(page, 'Puxar da formação de preço', '.acn-ct-painel');
       await page.waitForSelector(JANELA_PUXAR, { timeout: 20000 }); await espera(300);
-      confere('sem linha nos vínculos a formação vem pela coluna da licitação (a leitura das formações pede `licitacao_id` e não o `id.in`)', S.formacao.leituras.cotacoes === 1 && /licitacao_id=eq\./.test(S.formacao.pedidos[1]) && !/id\.in/.test(S.formacao.pedidos[1]), JSON.stringify(S.formacao.pedidos));
+      confere('sem linha nos vínculos a formação vem pela coluna da licitação', S.formacao.leituras.cotacoes === 1, JSON.stringify(S.formacao.pedidos));
       // a pessoa corrige a quantidade do item 2 (1.250 → 1.300) e estraga a do item 3
       await colar(page, `${JANELA_PUXAR} textarea`, ['1\tItem 1 — Barra sinalizadora, Sirene\tun\t10', '2\tItem 2 — Rádio VHF\tun\t1.300', '3\tItem 3 — Kit de fixação\tun\tabc'].join('\n')); await espera(400);
       const antes = await lerJanelaPuxar(page);
@@ -1585,16 +1578,11 @@ const semearDocumentos = (S) => {
       S.formacao.lista = [formacaoDeMentira({ itens: [] })];
       await tenta();
       confere('formação sem itens: o mesmo aviso, sem janela', (await toasts(page)).filter(t => /não tem Formação de Preço com itens/.test(t)).length >= 1 && !(await page.$(JANELA_PUXAR)));
-      // a leitura dos vínculos é recusada
-      S.formacao.lista = [formacaoDeMentira()]; S.formacao.falharVinculos = true;
+      // a leitura é recusada
+      S.formacao.lista = [formacaoDeMentira()]; S.formacao.falharCotacoes = true;
       await tenta();
-      confere('leitura recusada (vínculos): o aviso diz "Não foi possível ler a Formação de Preço" e NÃO diz que a licitação não tem formação; nenhuma janela abre',
+      confere('leitura recusada: o aviso diz "Não foi possível ler a Formação de Preço" e NÃO diz que a licitação não tem formação; nenhuma janela abre',
         (await toasts(page)).some(t => /^Não foi possível ler a Formação de Preço: /.test(t)) && !(await page.$(JANELA_PUXAR)), JSON.stringify(await toasts(page)));
-      // a leitura das formações é recusada
-      S.formacao.falharVinculos = false; S.formacao.falharCotacoes = true;
-      const antes = (await toasts(page)).filter(t => /^Não foi possível ler a Formação de Preço: /.test(t)).length;
-      await tenta();
-      confere('leitura recusada (formações): o mesmo aviso de leitura, sem janela', (await toasts(page)).filter(t => /^Não foi possível ler a Formação de Preço: /.test(t)).length > antes && !(await page.$(JANELA_PUXAR)), JSON.stringify(await toasts(page)));
       confere('depois de cada falha o botão volta a ficar ligado', await botaoVoltou());
       // tudo certo de novo: a mesma tela abre a janela
       S.formacao.falharCotacoes = false;
@@ -1640,7 +1628,7 @@ const semearDocumentos = (S) => {
       await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-ct-painel .acn-ct-barra-acoes button')].find(x => x.innerText.trim() === 'Puxar da formação de preço'); b.click(); b.click(); });
       await page.waitForSelector(JANELA_PUXAR, { timeout: 20000 }); await espera(800);
       const janelas = await page.$$eval('[role=dialog]', ds => ds.length);
-      confere('dois cliques no mesmo instante: uma leitura de vínculos, uma das formações e uma janela só', S.formacao.leituras.vinculos === 1 && S.formacao.leituras.cotacoes === 1 && janelas === 1, JSON.stringify({ leituras: S.formacao.leituras, janelas }));
+      confere('dois cliques no mesmo instante: uma leitura e uma janela só', S.formacao.leituras.cotacoes === 1 && janelas === 1, JSON.stringify({ leituras: S.formacao.leituras, janelas }));
     });
   }
 

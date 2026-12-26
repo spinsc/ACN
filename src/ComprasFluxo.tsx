@@ -20,6 +20,8 @@
 //     Comprado com prazo de entrega vencido e sem recebimento → Compras e
 //     Almoxarifado dão a posição (e recebem uma menção).
 // ─────────────────────────────────────────────────────────────────────────────
+import { ETAPAS_COMPRA, DESCARTADA } from './ComprasEtapas';
+import './visual-novo-compras.css';
 import { CamposDoPagamento } from './CartoesPecas';   // 16/12/2026: cartões (C1)
 import { ehMercadoLivre } from './MercadoLivreRegras';
 import { formVazio, erroDoPagamento, type FormDoPagamento, type Cartao } from './CartoesRegras';
@@ -43,6 +45,7 @@ import { Botao, Selo, Faixa, hojeISO } from './Interface';
 import Icone from './Icone';
 import { ParteVn, SeloVn } from './VisualNovo';
 import { JanelaVn } from './VisualNovoJanela';
+import { podeDescartarJanela } from './JanelaFecharFora';
 import { GavetaVn } from './VisualNovoPaineis';
 import { confirmar } from './Feedback';
 import { ItensDemandaEditor, ItensDemandaView, itemVazio, itensPreenchidos, enderecoDoLink } from './DemandaItens';
@@ -65,8 +68,7 @@ import { DEVOLVIDA, ETAPAS_ANTES_DA_COMPRA, itensDoPedido, solicitanteAindaCance
 // encerra a compra é o material chegar, e o nome antigo confundia com a
 // conclusão da aprovação. O valor gravado no banco também é "Recebido" — os
 // 15 pedidos antigos foram migrados, para não existirem dois nomes.
-export const ETAPAS_COMPRA = ['Pendente', 'Em Andamento', 'Aguardando Aprovação', 'Aprovado', 'Comprado', 'Recebido'];
-export const DESCARTADA = 'Descartada';
+export { ETAPAS_COMPRA, DESCARTADA };
 export const COR_ETAPA_COMPRA: Record<string, string> = {
   'Pendente': '#f59e0b', 'Em Andamento': '#3b82f6', 'Aguardando Aprovação': '#ea580c', 'Aprovado': '#0ea5e9',
   'Comprado': '#7c3aed', 'Recebido': '#22c55e', 'Descartada': '#64748b', 'Devolvida': '#b45309',
@@ -177,26 +179,18 @@ export async function mencionarPerfis(perfis: string[], pedido: PedidoCompra, te
 }
 
 // ── Janela padrão ────────────────────────────────────────────────────────────
-function Janela({ titulo, subtitulo, children, onClose, largura = 520 }: { titulo: React.ReactNode; subtitulo?: React.ReactNode; children?: React.ReactNode; onClose?: () => void; largura?: number }) {
+// 25/12/2026 (etapa 10 do visual novo): a janela é a JanelaVn. `acn-flx-overlay` fica: é a altura (z-index) que a põe por cima da Mesa e do Resumo.
+function Janela({ titulo, subtitulo, children, onClose, tamanho = 'media', rodape, gravando }: { /** gravando: nem o X fecha, para a pessoa não achar que desistiu */ gravando: boolean; titulo: string; subtitulo?: React.ReactNode; children?: React.ReactNode; onClose?: () => void; tamanho?: 'grande' | 'media' | 'pequena'; rodape: React.ReactNode }) {
+  const corpo = useRef<HTMLDivElement>(null);
   return (
-    <div className="modal-overlay acn-flx-overlay"
-      onClick={e => { if (e.target === e.currentTarget) onClose?.(); }}>
-      <div className="modal-box acn-modal-cadastro acn-flx-jan" role="dialog" aria-label={typeof titulo === 'string' ? titulo : undefined} style={{ ['--acn-flx-larg' as string]: largura + 'px' }}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">{titulo}</span>
-          {subtitulo && <div className="acn-ajuda">{subtitulo}</div>}
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio acn-flx-corpo">
-          {children}
-        </div>
-      </div>
-    </div>
+    <JanelaVn titulo={titulo} nome={titulo} sub={subtitulo} onFechar={onClose && (async () => { if (!gravando && await podeDescartarJanela(corpo.current)) onClose(); })} tamanho={tamanho} classeFundo="acn-flx-overlay" className="acn-flx-vn" rodape={rodape}>
+      <div ref={corpo} className="acn-flx-corpo">{children}</div>
+    </JanelaVn>
   );
 }
 
 const Rotulo = ({ children }: { children?: React.ReactNode }) => <label className="acn-label acn-flx-rotulo">{children}</label>;
 const Texto = (props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) => <textarea className="acn-input acn-flx-texto" rows={3} {...props} />;
-const Rodape = ({ children }: { children?: React.ReactNode }) => <div className="acn-flx-rodape">{children}</div>;
 
 function ResumoPedido({ p }: { p: PedidoCompra }) {
   return (
@@ -333,7 +327,11 @@ export function ModalVoltarEtapa({ pedido, currentUser, onClose, onFeito }: { pe
   });
 
   return (
-    <Janela titulo={`Voltar para "${destino}"`} subtitulo="Isto conta como reprocesso. Nada é apagado: cotações, aprovações e valores ficam no histórico." onClose={onClose}>
+    <Janela titulo={`Voltar para "${destino}"`} subtitulo="Isto conta como reprocesso. Nada é apagado: cotações, aprovações e valores ficam no histórico." onClose={onClose} gravando={salvando}
+      rodape={<>
+        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : `Voltar para ${destino}`}</Botao>
+        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
       <ResumoPedido p={pedido} />
       {pedido.status_compra === 'Recebido' && <Faixa tom="atencao">A entrega volta para a fila de recebimento da Logística e o pagamento ao fornecedor volta a "aguardando recebimento" no Financeiro.</Faixa>}
       <Rotulo>Por que está voltando? *</Rotulo>
@@ -341,10 +339,6 @@ export function ModalVoltarEtapa({ pedido, currentUser, onClose, onFeito }: { pe
       <div className="acn-flx-esp" />
       <Rotulo>O que precisa ser refeito? *</Rotulo>
       <Texto value={refazer} onChange={e => setRefazer(e.target.value)} placeholder="Ex.: cotar novamente com 2 fornecedores e reenviar para aprovação" />
-      <Rodape>
-        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
-        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : `Voltar para ${destino}`}</Botao>
-      </Rodape>
     </Janela>
   );
 }
@@ -393,14 +387,14 @@ export function ModalDescartar({ pedido, currentUser, onClose, onFeito }: { pedi
     onFeito?.();
   });
   return (
-    <Janela titulo={gestor ? 'Descartar requisição de compra' : 'Cancelar solicitação de compra'} subtitulo={gestor ? 'A requisição sai do fluxo mas não é apagada: fica em Descartadas e pode ser reativada.' : 'A solicitação inteira sai do fluxo do Compras (nada é apagado). Para tirar só um item da lista, use "Cancelar um item".'} onClose={onClose}>
+    <Janela titulo={gestor ? 'Descartar requisição de compra' : 'Cancelar solicitação de compra'} subtitulo={gestor ? 'A requisição sai do fluxo mas não é apagada: fica em Descartadas e pode ser reativada.' : 'A solicitação inteira sai do fluxo do Compras (nada é apagado). Para tirar só um item da lista, use "Cancelar um item".'} onClose={onClose} gravando={salvando}
+      rodape={<>
+        <Botao variante="perigo" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : gestor ? 'Descartar' : 'Cancelar solicitação'}</Botao>
+        <Botao variante="secundario" onClick={onClose} disabled={salvando}>{gestor ? 'Cancelar' : 'Voltar'}</Botao>
+      </>}>
       <ResumoPedido p={pedido} />
       <Rotulo>{gestor ? 'Motivo do descarte *' : 'Motivo do cancelamento *'}</Rotulo>
       <Texto value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ex.: compra não é mais necessária, item conseguido no estoque" autoFocus />
-      <Rodape>
-        <Botao variante="secundario" onClick={onClose} disabled={salvando}>{gestor ? 'Cancelar' : 'Voltar'}</Botao>
-        <Botao variante="perigo" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : gestor ? 'Descartar' : 'Cancelar solicitação'}</Botao>
-      </Rodape>
     </Janela>
   );
 }
@@ -421,15 +415,15 @@ export function ModalReativar({ pedido, currentUser, onClose, onFeito }: { pedid
     onFeito?.();
   });
   return (
-    <Janela titulo={`Reativar requisição (volta para "${destino}")`} onClose={onClose}>
+    <Janela titulo={`Reativar requisição (volta para "${destino}")`} onClose={onClose} gravando={salvando}
+      rodape={<>
+        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Reativar'}</Botao>
+        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
       <ResumoPedido p={pedido} />
       {pedido.motivo_descarte && <Faixa tom="info">Descartada{pedido.descartado_por_nome ? ` por ${pedido.descartado_por_nome}` : ''}: {pedido.motivo_descarte}</Faixa>}
       <Rotulo>Por que está reativando? *</Rotulo>
       <Texto value={motivo} onChange={e => setMotivo(e.target.value)} autoFocus />
-      <Rodape>
-        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
-        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Reativar'}</Botao>
-      </Rodape>
     </Janela>
   );
 }
@@ -451,15 +445,15 @@ export function ModalDevolver({ pedido, currentUser, onClose, onFeito }: { pedid
     onFeito?.();
   });
   return (
-    <Janela titulo="Devolver ao solicitante" subtitulo={`O pedido vai para a aba "Devolvidas" de Minhas solicitações de ${pedido.criado_por_nome || 'quem pediu'}, que corrige e devolve ao Compras.`} onClose={onClose}>
+    <Janela titulo="Devolver ao solicitante" subtitulo={`O pedido vai para a aba "Devolvidas" de Minhas solicitações de ${pedido.criado_por_nome || 'quem pediu'}, que corrige e devolve ao Compras.`} onClose={onClose} gravando={salvando}
+      rodape={<>
+        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Devolvendo…' : 'Devolver ao solicitante'}</Botao>
+        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
       <ResumoPedido p={pedido} />
       <Rotulo>O que está errado ou falta? *</Rotulo>
       <Texto value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ex.: a quantidade do item 2 está errada; falta o código do fornecedor" autoFocus />
       <div className="acn-ajuda">As cotações já lançadas ficam. {desfaz ? 'A escolha da cotação e as aprovações pendentes são desfeitas (foram feitas sobre os dados que vão ser corrigidos). ' : ''}Quando o solicitante devolver, o pedido volta para {pedido.status_compra === 'Pendente' ? '"Pendente"' : '"Em Andamento"'} com a marca "Corrigido pelo solicitante".</div>
-      <Rodape>
-        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
-        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Devolvendo…' : 'Devolver ao solicitante'}</Botao>
-      </Rodape>
     </Janela>
   );
 }
@@ -482,16 +476,16 @@ export function ModalCorrigirDevolucao({ pedido, currentUser, onClose, onFeito }
     onFeito?.();
   });
   return (
-    <Janela titulo={doSolicitante ? 'Devolver ao Compras' : 'Retomar sem correção'} subtitulo={`O pedido volta para "${destino}", com as cotações que já existem.`} onClose={onClose}>
+    <Janela titulo={doSolicitante ? 'Devolver ao Compras' : 'Retomar sem correção'} subtitulo={`O pedido volta para "${destino}", com as cotações que já existem.`} onClose={onClose} gravando={salvando}
+      rodape={<>
+        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Devolvendo…' : doSolicitante ? 'Devolver ao Compras' : 'Retomar o pedido'}</Botao>
+        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
       <ResumoPedido p={pedido} />
       {pedido.motivo_devolucao && <Faixa tom="erro">Devolvida pelo Compras: {pedido.motivo_devolucao}</Faixa>}
       <Rotulo>{doSolicitante ? 'O que você corrigiu? *' : 'Por que está retomando sem correção? *'}</Rotulo>
       <Texto value={resumo} onChange={e => setResumo(e.target.value)} placeholder={doSolicitante ? 'Ex.: corrigi a quantidade do item 2 para 10' : 'Ex.: o solicitante confirmou por telefone que está certo'} autoFocus />
       {doSolicitante && <div className="acn-ajuda">Corrija o pedido antes, em "Editar solicitação". O Compras vê o que você alterou no histórico do pedido.</div>}
-      <Rodape>
-        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
-        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Devolvendo…' : doSolicitante ? 'Devolver ao Compras' : 'Retomar o pedido'}</Botao>
-      </Rodape>
     </Janela>
   );
 }
@@ -518,7 +512,11 @@ export function ModalCancelarItem({ pedido, currentUser, onClose, onFeito }: { p
     onFeito?.(r.dados);
   });
   return (
-    <Janela titulo="Cancelar um item" subtitulo="O item sai da lista e das cotações. O pedido continua com os outros itens." onClose={onClose}>
+    <Janela titulo="Cancelar um item" subtitulo="O item sai da lista e das cotações. O pedido continua com os outros itens." onClose={onClose} gravando={salvando}
+      rodape={<>
+        <Botao variante="perigo" onClick={salvar} disabled={salvando}>{salvando ? 'Cancelando…' : 'Cancelar o item'}</Botao>
+        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Voltar</Botao>
+      </>}>
       <ResumoPedido p={pedido} />
       <Rotulo>Qual item? *</Rotulo>
       <div className="acn-flx-itens">
@@ -533,10 +531,6 @@ export function ModalCancelarItem({ pedido, currentUser, onClose, onFeito }: { p
       {desfaz && <Faixa tom="atencao">Este pedido já tem cotação escolhida. Ao tirar o item, a escolha e a aprovação são desfeitas e o pedido volta para "Em Andamento", para o Compras escolher e aprovar de novo.</Faixa>}
       <Rotulo>Motivo do cancelamento *</Rotulo>
       <Texto value={motivo} onChange={e => setMotivo(e.target.value)} placeholder="Ex.: o item foi conseguido no estoque" />
-      <Rodape>
-        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Voltar</Botao>
-        <Botao variante="perigo" onClick={salvar} disabled={salvando}>{salvando ? 'Cancelando…' : 'Cancelar o item'}</Botao>
-      </Rodape>
     </Janela>
   );
 }
@@ -573,7 +567,11 @@ export function ModalIniciarCotacao({ pedido, currentUser, onClose, onFeito }: {
     onFeito?.();
   });
   return (
-    <Janela titulo="Iniciar cotação" subtitulo="A requisição vai para Em Andamento." onClose={onClose}>
+    <Janela titulo="Iniciar cotação" subtitulo="A requisição vai para Em Andamento." onClose={onClose} gravando={salvando}
+      rodape={<>
+        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Iniciar cotação'}</Botao>
+        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
       <ResumoPedido p={pedido} />
       {erroCompradores && <Faixa tom="erro">Não foi possível ler a lista de compradores ({erroCompradores}). Feche e abra a janela de novo.</Faixa>}
       <Rotulo>Comprador responsável *</Rotulo>
@@ -584,10 +582,6 @@ export function ModalIniciarCotacao({ pedido, currentUser, onClose, onFeito }: {
       <div className="acn-flx-esp" />
       <Rotulo>Observação (opcional)</Rotulo>
       <Texto value={obs} onChange={e => setObs(e.target.value)} rows={2} />
-      <Rodape>
-        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
-        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Iniciar cotação'}</Botao>
-      </Rodape>
     </Janela>
   );
 }
@@ -667,7 +661,11 @@ export function ModalConfirmarCompra({ pedido, onClose, onConfirmar, verValores 
   });
 
   return (
-    <Janela titulo="Confirmar compra" subtitulo="Gera a Ordem de Compra e envia para o acompanhamento de recebimento." onClose={onClose}>
+    <Janela titulo="Confirmar compra" subtitulo="Gera a Ordem de Compra e envia para o acompanhamento de recebimento." onClose={onClose} gravando={salvando}
+      rodape={<>
+        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Confirmando…' : 'Confirmar compra'}</Botao>
+        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
       <ResumoPedido p={pedido} />
       {!varias && <div className="acn-flx-forn">Fornecedor: <strong>{pedido.fornecedor || '—'}</strong></div>}
 
@@ -742,10 +740,6 @@ export function ModalConfirmarCompra({ pedido, onClose, onConfirmar, verValores 
         ? 'O Compras busca a mercadoria neste dia (a compra aparece na lista de Coletas). Se a coleta não for registrada até a data, Compras e Almoxarifado recebem um alerta. Depois de coletada, a compra segue para a conferência do recebimento na Logística.'
         : varias ? 'Se o recebimento de um fornecedor não for registrado até a data dele, Compras e Almoxarifado recebem um alerta.'
         : 'Se o recebimento não for registrado até esta data, Compras e Almoxarifado recebem um alerta.'}</div>
-      <Rodape>
-        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
-        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Confirmando…' : 'Confirmar compra'}</Botao>
-      </Rodape>
     </Janela>
   );
 }
@@ -974,7 +968,11 @@ export function ModalEditarSolicitacao({ pedido, currentUser, onClose, onFeito, 
   });
 
   return (
-    <Janela titulo={`Editar solicitação — ${pedido.numero_pedido}`} subtitulo="As alterações ficam registradas no histórico da requisição." onClose={onClose} largura={620}>
+    <Janela titulo={`Editar solicitação — ${pedido.numero_pedido}`} subtitulo="As alterações ficam registradas no histórico da requisição." onClose={onClose} gravando={salvando} tamanho="grande"
+      rodape={<>
+        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar alterações'}</Botao>
+        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
       {temCotacaoOuCompra && Number(form.quantidade) !== Number(pedido.quantidade) && (
         <Faixa tom="atencao">A compra já tem cotação escolhida: mudar a quantidade pode exigir voltar a etapa e cotar de novo.</Faixa>
       )}
@@ -1016,10 +1014,6 @@ export function ModalEditarSolicitacao({ pedido, currentUser, onClose, onFeito, 
         <Rotulo>Anexos</Rotulo>
         <AnexosCompra pedido={pedido} currentUser={currentUser} podeEditar />
       </div>
-      <Rodape>
-        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
-        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar alterações'}</Botao>
-      </Rodape>
     </Janela>
   );
 }

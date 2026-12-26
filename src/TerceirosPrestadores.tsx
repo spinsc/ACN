@@ -2,9 +2,11 @@
 // Mesmo desenho do cadastro de fornecedores do Compras (lista, busca, situação, cadastrar, editar, desativar e reativar), com uma diferença: o prestador marca QUE serviços faz.
 // Na janela de pedir (fatia T2) só aparecem os prestadores que fazem o tipo escolhido; quem não marcou nenhum aparece para qualquer tipo.
 import React, { useEffect, useMemo, useState } from 'react';
-import { mdiClose, mdiPlus, mdiMagnify, mdiPencilOutline, mdiCancel, mdiRestore } from '@mdi/js';
-import Icone from './Icone';
-import { Botao, Faixa, Selo, SelectMultiplo, Chips } from './Interface';
+import { mdiPlus, mdiPencilOutline, mdiCancel, mdiRestore } from '@mdi/js';
+import { Botao, Faixa, SelectMultiplo, Chips } from './Interface';
+import { AcoesVn, BarraVn, BuscaVn, DadosVn, LinhaVn, ParteVn, SeloVn, TituloVn } from './VisualNovo';   // visual novo (etapa 11, 25/12/2026)
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
 import { confirmar } from './Feedback';
 import { logChange } from './AuditSystem';
 import { combinaBusca } from './SearchUtils';
@@ -20,7 +22,7 @@ import type { TipoDeServico } from './TerceirosModelo';
 import type { PrestadorDeTerceiros } from './TerceirosModelo';
 
 /** Janela de cadastro/edição. `aoSalvar(prestador)` recebe o registro gravado (a janela de pedir, na T2, a usa para já escolher o prestador recém-cadastrado). */
-export function ModalPrestador({ prestador = null, existentes, tipos, onClose, aoSalvar, currentUser }: { prestador?: Livre | null; existentes: PrestadorDeTerceiros[]; tipos: Livre; onClose: () => void; aoSalvar?: (prestador: Livre) => void; currentUser: UsuarioLogado }) {
+export function ModalPrestador({ prestador = null, existentes, tipos, onClose, aoSalvar, currentUser }: { prestador?: Livre | null; existentes: PrestadorDeTerceiros[]; tipos: TipoDeServico[]; onClose: () => void; aoSalvar?: (prestador: Livre) => void; currentUser: UsuarioLogado }) {
   const [form, setForm] = useState(() => formDoPrestador(prestador));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -28,9 +30,9 @@ export function ModalPrestador({ prestador = null, existentes, tipos, onClose, a
 
   // um tipo desativado depois de o prestador marcá-lo continua na lista dele: senão salvar sem querer o tiraria sem ninguém pedir
   const opcoesDeTipos = useMemo(() => tipos
-    .filter((t: Livre) => t.ativo || (prestador?.tipos_ids || []).includes(t.id))
-    .map((t: Livre) => ({ valor: t.id, rotulo: t.ativo ? t.nome : `${t.nome} (inativo)` })), [tipos, prestador]);
-  const nomeDoTipo = useMemo(() => Object.fromEntries(tipos.map((t: Livre) => [t.id, t.nome])), [tipos]);
+    .filter((t) => t.ativo || (prestador?.tipos_ids || []).includes(t.id))
+    .map((t) => ({ valor: t.id, rotulo: t.ativo ? t.nome : `${t.nome} (inativo)` })), [tipos, prestador]);
+  const nomeDoTipo = useMemo(() => Object.fromEntries(tipos.map((t) => [t.id, t.nome])), [tipos]);
 
   const salvar = async () => {
     if (ocupado) return;
@@ -52,13 +54,12 @@ export function ModalPrestador({ prestador = null, existentes, tipos, onClose, a
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-terc-box" role="dialog" aria-label={prestador ? 'Editar prestador' : 'Cadastrar prestador'}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">{prestador ? 'Editar prestador' : 'Cadastrar prestador'}</span>
-          <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn nome={prestador ? 'Editar prestador' : 'Cadastrar prestador'} titulo={prestador ? 'Editar prestador' : 'Cadastrar prestador'} tamanho="media" className="acn-tcv" onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : (prestador ? 'Salvar' : 'Cadastrar')}</Botao>
+        <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-form-cheio acn-tcv-corpo">
           <div className="acn-terc-grade">
             <div className="acn-terc-campo acn-terc-largo"><label className="acn-label" htmlFor="terc-p-nome">Nome do prestador *</label>
               <input id="terc-p-nome" className="acn-input" value={form.nome} autoFocus onChange={e => set('nome', e.target.value)} placeholder="Como o pessoal o conhece" />
@@ -95,18 +96,13 @@ export function ModalPrestador({ prestador = null, existentes, tipos, onClose, a
               <textarea id="terc-p-obs" className="acn-input" rows={3} value={form.observacao} onChange={e => set('observacao', e.target.value)} placeholder="Horário de atendimento, prazo costumeiro, quem atende, se busca o carro…" /></div>
           </div>
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : (prestador ? 'Salvar' : 'Cadastrar')}</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
 /** A aba "Prestadores": lista, busca, filtro por situação e por tipo, cadastrar, editar, desativar e reativar. Quem não cadastra só lê. */
-export function PrestadoresDeTerceiros({ prestadores, tipos, erro, onMudou, podeCadastrar, currentUser }: { prestadores: PrestadorDeTerceiros[]; tipos: TipoDeServico[]; erro?: string | null; onMudou: () => void; podeCadastrar?: boolean; currentUser: UsuarioLogado }) {
+export function PrestadoresDeTerceiros({ prestadores, tipos, erro, onMudou, podeCadastrar, currentUser, visao, troca }: { /** Lista ou Tabela, e os botões que trocam */ visao: string; troca: React.ReactNode; prestadores: PrestadorDeTerceiros[]; tipos: TipoDeServico[]; erro?: string | null; onMudou: () => void; podeCadastrar?: boolean; currentUser: UsuarioLogado }) {
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState('ativos');
   const [tipoId, setTipoId] = useState('');
@@ -135,74 +131,117 @@ export function PrestadoresDeTerceiros({ prestadores, tipos, erro, onMudou, pode
   };
 
   const colunas = podeCadastrar ? 7 : 6;
+  const [escolhido, setEscolhido] = useState<string | null>(null);
+
+  const inativo = (p: PrestadorDeTerceiros) => !p.ativo && <SeloVn>Inativo</SeloVn>;
+  const pedidos = (p: PrestadorDeTerceiros) => (usos ? (usos[p.id] || 0) : '…');
+  const servicosQueFaz = (p: PrestadorDeTerceiros) => nomesDosTiposDoPrestador(p, tipos).join(', ') || 'Qualquer serviço';
+  const vazio = prestadores.length === 0
+    ? (podeCadastrar ? 'Nenhum prestador cadastrado ainda. Cadastre o primeiro no botão acima.' : 'Nenhum prestador cadastrado ainda. Quem cadastra: Admin, gerentes, a Adaptação e quem o Admin autorizou.')
+    : 'Nenhum prestador encontrado com esse filtro.';
+  const ajuda = (
+    <p className="acn-ajuda acn-tcv-ajuda">
+      Prestadores são as empresas e os profissionais de fora que fazem os serviços (película, pintura, lavagem…). Este cadastro é só dos Serviços de terceiros: não é o de fornecedores do Compras.
+      Nada se apaga: quem parou de atender fica inativo.{!podeCadastrar && ' Quem cadastra e corrige: Admin, gerentes, a Adaptação e quem o Admin autorizou.'}
+    </p>
+  );
+
+  const ficha = (daLista: PrestadorDeTerceiros) => {
+    // quem saiu da lista pelo filtro continua lido: vale o cadastro de agora, senão Editar abriria os dados de antes da correção
+    const p = prestadores.find(x => x.id === daLista.id) ?? daLista;
+    const linhas: [string, React.ReactNode][] = [
+      ['Pessoa de contato', p.contato_nome], ['Telefone', p.telefone], ['E-mail', p.email], ['Razão social', p.razao_social],
+      ['Endereço', [[p.logradouro, p.numero].filter(Boolean).join(', '), p.complemento, p.bairro, [p.cidade, p.uf].filter(Boolean).join(' / '), p.cep].filter(Boolean).join(' · ')],
+      ['Observação', p.observacao],
+    ];
+    return (
+      <div data-teste="detalhe-prestador">
+        <TituloVn selos={inativo(p)} sub={servicosQueFaz(p)}>{p.nome}</TituloVn>
+        {podeCadastrar && (
+          <AcoesVn fim={p.ativo
+            ? <Botao variante="discreto" icone={mdiCancel} onClick={() => mudarAtivo(p, false)}>Desativar</Botao>
+            : <Botao icone={mdiRestore} onClick={() => mudarAtivo(p, true)}>Reativar</Botao>}>
+            <Botao variante="primario" icone={mdiPencilOutline} onClick={() => setModal({ prestador: p })}>Editar</Botao>
+          </AcoesVn>
+        )}
+        <DadosVn dados={[
+          { rotulo: 'CNPJ / CPF', valor: formatarDocumento(p.cnpj_cpf) || '—' },
+          { rotulo: 'Pedidos', valor: pedidos(p), titulo: 'Quantos serviços já foram pedidos com ele' },
+          { rotulo: 'Cidade', valor: [p.cidade, p.uf].filter(Boolean).join(' / ') || '—' },
+        ]} />
+        <ParteVn titulo="Cadastro"><div className="acn-pcp-caixa">{linhas.map(([nome, valor]) => <LinhaVn key={nome} nome={nome}>{valor || '—'}</LinhaVn>)}</div></ParteVn>
+      </div>
+    );
+  };
 
   return (
-    <div className="acn-terc">
-      <div className="acn-cmp-cab">
-        <div className="acn-cmp-cab-esq">
-          <h2 className="acn-cmp-titulo">Prestadores cadastrados</h2>
-          {podeCadastrar && <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => setModal({})}>Cadastrar prestador</Botao>}
-        </div>
-        <div className="acn-cmp-filtros">
-          <div className="acn-cmp-busca-geral">
-            <Icone path={mdiMagnify} size={14} />
-            <input className="acn-input" type="search" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar prestador" placeholder="Nome, CNPJ, contato, cidade, serviço…" />
-          </div>
-          <select className="acn-input acn-select-mini" value={tipoId} onChange={e => setTipoId(e.target.value)} aria-label="Filtrar por tipo de serviço">
+    <>
+      <div className="acn-pcp-topo" data-aberta={visao === 'lista' && escolhido ? '' : undefined}>
+        <BarraVn direita={<>{troca}{podeCadastrar && <Botao variante="primario" icone={mdiPlus} onClick={() => setModal({})}>Cadastrar prestador</Botao>}</>}>
+          <BuscaVn valor={busca} onChange={setBusca} dica="Nome, CNPJ, contato, cidade, serviço…" aria-label="Buscar prestador" />
+          <select className="acn-input" value={tipoId} onChange={e => setTipoId(e.target.value)} aria-label="Filtrar por tipo de serviço">
             <option value="">Todos os serviços</option>
-            {tipos.filter((t: Livre) => t.ativo).map((t: Livre) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+            {tipos.filter(t => t.ativo).map(t => <option key={t.id} value={t.id}>{t.nome}</option>)}
           </select>
           <Chips rotulo="Situação" ativo={situacao} onChange={setSituacao} itens={[{ id: 'ativos', rotulo: 'Ativos' }, { id: 'inativos', rotulo: 'Inativos' }, { id: 'todos', rotulo: 'Todos' }]} />
+        </BarraVn>
+        {visao === 'lista' && ajuda}
+      </div>
+      {(erro || aviso) && (
+        <div className="acn-pcp-faixas acn-tcv-faixas-dentro">
+          {erro && <Faixa tom="erro">Não foi possível ler os prestadores ({erro}). A lista abaixo pode estar desatualizada ou incompleta.</Faixa>}
+          {aviso && <Faixa tom="erro">{aviso}</Faixa>}
         </div>
-      </div>
-      <div className="acn-ajuda">
-        Prestadores são as empresas e os profissionais de fora que fazem os serviços (película, pintura, lavagem…). Este cadastro é só dos Serviços de terceiros: não é o de fornecedores do Compras.
-        Nada se apaga: quem parou de atender fica inativo.{!podeCadastrar && ' Quem cadastra e corrige: Admin, gerentes, a Adaptação e quem o Admin autorizou.'}
-      </div>
-      {erro && <Faixa tom="erro">Não foi possível ler os prestadores ({erro}). A lista abaixo pode estar desatualizada ou incompleta.</Faixa>}
-      {aviso && <Faixa tom="erro">{aviso}</Faixa>}
-      <div className="acn-rolagem">
-        <table className="acn-tabela acn-densa">
-          <thead><tr><th>Prestador</th><th>CNPJ / CPF</th><th>Contato</th><th>Cidade</th><th>Serviços que faz</th><th>Pedidos</th>{podeCadastrar && <th>Ações</th>}</tr></thead>
-          <tbody>
-            {lista.map((p) => {
-              const faz = nomesDosTiposDoPrestador(p, tipos);
-              return (
-                <tr key={p.id} className={p.ativo ? '' : 'acn-terc-inativo'}>
-                  <td>
-                    <strong>{p.nome}</strong>{!p.ativo && <> <Selo familia="neutro" ponto={false}>Inativo</Selo></>}
-                    {p.razao_social && p.razao_social !== p.nome && <div className="acn-fraco">{p.razao_social}</div>}
-                  </td>
-                  <td className="acn-num">{formatarDocumento(p.cnpj_cpf) || '—'}</td>
-                  <td>{p.contato_nome || '—'}{p.telefone && <div className="acn-fraco">{p.telefone}</div>}{p.email && <div className="acn-fraco">{p.email}</div>}</td>
-                  <td>{[p.cidade, p.uf].filter(Boolean).join(' / ') || '—'}</td>
-                  <td className="acn-terc-fazem">{faz.length ? faz.join(', ') : <span className="acn-terc-vazio">Qualquer serviço</span>}</td>
-                  <td className="acn-num">{usos ? (usos[p.id] || 0) : '…'}</td>
-                  {podeCadastrar && (
-                    <td className="acn-dir acn-terc-acoes">
-                      <Botao pequeno variante="discreto" icone={mdiPencilOutline} aria-label={`Editar ${p.nome}`} title="Editar" onClick={() => setModal({ prestador: p })} />
-                      {p.ativo
-                        ? <Botao pequeno variante="discreto" icone={mdiCancel} aria-label={`Desativar ${p.nome}`} title="Desativar" onClick={() => mudarAtivo(p, false)} />
-                        : <Botao pequeno variante="discreto" icone={mdiRestore} aria-label={`Reativar ${p.nome}`} title="Reativar" onClick={() => mudarAtivo(p, true)} />}
-                    </td>
-                  )}
-                </tr>
-              );
-            })}
-            {lista.length === 0 && (
-              <tr><td colSpan={colunas} className="acn-centro acn-fraco">
-                {prestadores.length === 0
-                  ? (podeCadastrar ? 'Nenhum prestador cadastrado ainda. Cadastre o primeiro no botão acima.' : 'Nenhum prestador cadastrado ainda. Quem cadastra: Admin, gerentes, a Adaptação e quem o Admin autorizou.')
-                  : 'Nenhum prestador encontrado com esse filtro.'}
-              </td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+      )}
+      {visao === 'lista' ? (
+        <ListaDetalhe<PrestadorDeTerceiros> itens={lista} chave={p => p.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de prestadores" detalhe={ficha} avisoFora={erro ? null : undefined}
+          linha={p => <ItemVn codigo={p.nome} selo={inativo(p)} titulo={servicosQueFaz(p)} sub={[p.contato_nome, p.telefone, [p.cidade, p.uf].filter(Boolean).join(' / ')].filter(Boolean).join(' · ') || 'sem contato'} />}
+          aviso={lista.length ? undefined : <div className="acn-empty">{vazio}</div>} semEscolha="Escolha um prestador para ver o cadastro." />
+      ) : (
+        <>
+          {ajuda}
+          <div className="acn-rolagem acn-tcv-tabela">
+            <table className="acn-tabela acn-densa">
+              <thead><tr><th>Prestador</th><th>CNPJ / CPF</th><th>Contato</th><th>Cidade</th><th>Serviços que faz</th><th>Pedidos</th>{podeCadastrar && <th>Ações</th>}</tr></thead>
+              <tbody>
+                {lista.map((p) => {
+                  const faz = nomesDosTiposDoPrestador(p, tipos);
+                  return (
+                    <tr key={p.id} className={p.ativo ? '' : 'acn-terc-inativo'}>
+                      <td>
+                        <strong>{p.nome}</strong> {inativo(p)}
+                        {p.razao_social && p.razao_social !== p.nome && <div className="acn-fraco">{p.razao_social}</div>}
+                      </td>
+                      <td className="acn-num">{formatarDocumento(p.cnpj_cpf) || '—'}</td>
+                      <td>{p.contato_nome || '—'}{p.telefone && <div className="acn-fraco">{p.telefone}</div>}{p.email && <div className="acn-fraco">{p.email}</div>}</td>
+                      <td>{[p.cidade, p.uf].filter(Boolean).join(' / ') || '—'}</td>
+                      <td className="acn-terc-fazem">{faz.length ? faz.join(', ') : <span className="acn-terc-vazio">Qualquer serviço</span>}</td>
+                      <td className="acn-num">{pedidos(p)}</td>
+                      {podeCadastrar && (
+                        <td className="acn-dir acn-terc-acoes">
+                          <Botao pequeno variante="discreto" icone={mdiPencilOutline} aria-label={`Editar ${p.nome}`} title="Editar" onClick={() => setModal({ prestador: p })} />
+                          {p.ativo
+                            ? <Botao pequeno variante="discreto" icone={mdiCancel} aria-label={`Desativar ${p.nome}`} title="Desativar" onClick={() => mudarAtivo(p, false)} />
+                            : <Botao pequeno variante="discreto" icone={mdiRestore} aria-label={`Reativar ${p.nome}`} title="Reativar" onClick={() => mudarAtivo(p, true)} />}
+                        </td>
+                      )}
+                    </tr>
+                  );
+                })}
+                {lista.length === 0 && (
+                  <tr><td colSpan={colunas} className="acn-centro acn-fraco">
+                    {vazio}
+                  </td></tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
       {modal && (
         <ModalPrestador prestador={modal.prestador || null} existentes={prestadores} tipos={tipos} currentUser={currentUser}
           onClose={() => setModal(null)} aoSalvar={() => { setModal(null); onMudou(); }} />
       )}
-    </div>
+    </>
   );
 }

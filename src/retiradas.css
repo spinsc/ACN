@@ -1,7 +1,5 @@
 /* Coleta combinada e carga retirada (Onda 4 do Almoxarifado, item 4.6, 15/12/2026): a visão "Retiradas" da aba Fretes, o quadro da janela do frete e os campos do FOB na embalagem.
    Reaproveita as classes do quadro de fretes (`acn-fre-*`) e do módulo de serviços de terceiros (`acn-terc-*`). */
-html body .modal-box.acn-modal-cadastro.acn-ret-jan { width: min(560px, 96vw); max-width: 560px; max-height: 92vh; }
-.acn-ret-jan .acn-modal-corpo > * { flex-shrink: 0; }
 
 /* os dois campos da janela de embalar (FOB) */
 .acn-ret-fob { margin-top: 10px; }

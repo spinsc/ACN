@@ -2,9 +2,12 @@
 // Só desenha e avisa o que foi feito (abrir, soltar): quem lê o banco e quem grava é `DesenvolvimentoPecasTab.tsx`, e as regras (coluna, selos, ordem, colunas visíveis) são de `DesenvolvimentoQuadro.ts`.
 // Soltar um cartão noutra coluna NÃO grava: a etapa tem porta de decisão e entregáveis, que se cumprem na janela da demanda; então abrimos a janela e a faixa de cima explica o porquê.
 import React, { useRef, useState } from 'react';
-import { mdiAccountOutline, mdiCalendarOutline, mdiCogOutline, mdiLinkVariant } from '@mdi/js';
+import { mdiAccountOutline, mdiCalendarOutline, mdiInformationOutline } from '@mdi/js';
 import Icone from './Icone';
-import { Botao, Selo, Tag } from './Interface';
+import { Botao } from './Interface';
+import { SeloVn } from './VisualNovo';
+import { CartaoDoQuadroVn, ColunaVn, QuadroVn } from './VisualNovoQuadro';
+import type { TomVn } from './VisualNovoRegras';
 import { rotuloDoTipoDev } from './DesenvolvimentoModelo';
 import type { DemandaDev } from './DesenvolvimentoDominio';
 import {
@@ -12,9 +15,9 @@ import {
   responsavelDaEtapaAtiva, selosDoCartao,
 } from './DesenvolvimentoQuadro';
 import type { AlertasDev, ColunaDev, FiltroDeSituacao } from './DesenvolvimentoQuadro';
-import './terceiros.css';   // as colunas e os cartões do quadro vêm das classes acn-terc-* (o mesmo desenho de Fretes e Pagamentos)
 import './desenvolvimento.css';
 
+const TOM: Record<string, TomVn> = { erro: 'ruim', atencao: 'atencao', info: 'info', ok: 'bom' };
 export type ItemDoQuadro = { d: DemandaDev; al: AlertasDev };
 
 // ═══ O CARTÃO ════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
@@ -33,43 +36,39 @@ function CartaoDaDemanda({ item, agoraMs, aoAbrir, aoComecar, aoTerminar }: {
   const titulo = (d.numero_opl ? 'OP ' + d.numero_opl + ' — ' : '') + (d.titulo || '(sem título)');
   const guiada = !!d.tipo_desenvolvimento && d.tipo_desenvolvimento !== 'a_definir';
   return (
-    <div className={'acn-terc-card acn-dq-card' + (arrasta ? ' arrastavel' : '') + (critico ? ' critico' : '') + (cancelada ? ' cancelada' : '')}
-      data-demanda={d.id} data-coluna={colunaDaDemanda(d)} tabIndex={0} role="group" aria-label={`Demanda ${titulo}`}
+    <CartaoDoQuadroVn className={'acn-dq-card' + (arrasta ? ' arrastavel' : '') + (critico ? ' critico' : '') + (cancelada ? ' cancelada' : '')}
+      tom={critico ? 'ruim' : selos.some(s => s.familia === 'atencao') ? 'atencao' : 'neutro'}
+      data-demanda={d.id} data-coluna={colunaDaDemanda(d)} role="group" aria-label={`Demanda ${titulo}`}
       draggable={arrasta}
       onDragStart={e => { e.dataTransfer.setData('text/plain', String(d.id)); e.dataTransfer.effectAllowed = 'move'; aoComecar(d); }}
       onDragEnd={aoTerminar}
-      onClick={() => aoAbrir(d)}
-      onKeyDown={e => { if (e.key === 'Enter' && e.target === e.currentTarget) aoAbrir(d); }}>
-      <strong className="acn-dq-titulo" title={titulo}>{titulo}</strong>
+      onAbrir={() => aoAbrir(d)}
+      codigo={<span className="acn-dq-titulo" title={titulo}>{titulo}</span>}
+      selo={selos.length > 0 && selos.map(x => <SeloVn key={x.chave} tom={TOM[x.familia] || 'neutro'} title={x.dica}>{x.texto}</SeloVn>)}
+      titulo={d.cliente_nome}>
       {(guiada || pcp || d.origem === 'automatico') && (
-        <div className="acn-terc-card-selos">
-          {pcp && <Tag title="Pedido que o PCP fez à Engenharia">Pedido do PCP</Tag>}
-          {guiada && <Tag title="Tipo de desenvolvimento: decide o que é obrigatório em cada etapa">{rotuloDoTipoDev(d.tipo_desenvolvimento!)}</Tag>}
-          {d.origem === 'automatico' && <Tag title="Criada sozinha quando a Engenharia marcou “Precisa de Desenvolvimento”">Automática</Tag>}
-        </div>
+        <small>
+          {pcp && <span title="Pedido que o PCP fez à Engenharia">Pedido do PCP</span>}
+          {guiada && <span title="Tipo de desenvolvimento: decide o que é obrigatório em cada etapa">{rotuloDoTipoDev(d.tipo_desenvolvimento!)}</span>}
+          {d.origem === 'automatico' && <span title="Criada sozinha quando a Engenharia marcou “Precisa de Desenvolvimento”">Automática</span>}
+        </small>
       )}
-      {d.cliente_nome && <div className="acn-terc-card-lig" title={d.cliente_nome}><Icone path={mdiLinkVariant} size={13} />{d.cliente_nome}</div>}
       {prog && (
-        <div className="acn-dev-andamento acn-dq-prog" title={`${prog.feitas} de ${prog.total} etapas concluídas`}>
-          <div className="acn-dev-trilho" role="progressbar" aria-valuenow={prog.pct} aria-valuemin={0} aria-valuemax={100}><i className={prog.pct === 100 ? 'ok' : ''} style={{ width: `${prog.pct}%` }} /></div>
-          <span className="acn-ajuda">{prog.feitas}/{prog.total}</span>
+        <div className="acn-dq-prog" title={`${prog.feitas} de ${prog.total} etapas concluídas`}>
+          <div role="progressbar" aria-valuenow={prog.pct} aria-valuemin={0} aria-valuemax={100}><i data-cheio={prog.pct === 100 || undefined} style={{ width: `${prog.pct}%` }} /></div>
+          <span>{prog.feitas}/{prog.total}</span>
         </div>
       )}
-      {resp && (
-        <div className="acn-terc-card-meta">
-          <span title={resp.iniciada ? 'Responsável pela etapa que está em andamento' : 'Responsável escolhido para a etapa'}><Icone path={mdiAccountOutline} size={13} />{resp.nome || 'Sem responsável'}</span>
-          {resp.previsao && <span title="Data prevista da etapa"><Icone path={mdiCalendarOutline} size={13} />Prev. {dataBR(resp.previsao)}</span>}
-        </div>
-      )}
-      {!resp && d.solicitante_nome && !pcp && (
-        <div className="acn-terc-card-meta"><span title="Quem pediu e aprova as portas"><Icone path={mdiAccountOutline} size={13} />Pediu: {d.solicitante_nome}</span></div>
-      )}
-      {selos.length > 0 && <div className="acn-terc-card-selos">{selos.map(x => <Selo key={x.chave} familia={x.familia} ponto={false} title={x.dica}>{x.texto}</Selo>)}</div>}
-      <div className="acn-terc-card-pe">
-        <span title={d.criado_por_nome ? `Aberta por ${d.criado_por_nome}` : undefined}>{parado === null ? '' : parado === 0 ? 'mexida hoje' : `mexida há ${parado} ${parado === 1 ? 'dia' : 'dias'}`}</span>
-        <Botao pequeno variante={critico ? 'primario' : 'secundario'} icone={mdiCogOutline} onClick={e => { e.stopPropagation(); aoAbrir(d); }}>Abrir</Botao>
+      <div className="acn-dq-meta">
+        {resp && <span title={resp.iniciada ? 'Responsável pela etapa que está em andamento' : 'Responsável escolhido para a etapa'}><Icone path={mdiAccountOutline} size={14} />{resp.nome || 'Sem responsável'}</span>}
+        {resp?.previsao && <span title="Data prevista da etapa"><Icone path={mdiCalendarOutline} size={14} />Prev. {dataBR(resp.previsao)}</span>}
+        {!resp && d.solicitante_nome && !pcp && <span title="Quem pediu e aprova as portas"><Icone path={mdiAccountOutline} size={14} />Pediu: {d.solicitante_nome}</span>}
       </div>
-    </div>
+      <div className="acn-dq-pe">
+        <span title={d.criado_por_nome ? `Aberta por ${d.criado_por_nome}` : undefined}>{parado === null ? '' : parado === 0 ? 'mexida hoje' : `mexida há ${parado} ${parado === 1 ? 'dia' : 'dias'}`}</span>
+        <Botao pequeno variante={critico ? 'primario' : 'secundario'} onClick={() => aoAbrir(d)}>Abrir</Botao>
+      </div>
+    </CartaoDoQuadroVn>
   );
 }
 
@@ -97,29 +96,24 @@ export function QuadroDeDesenvolvimento({ itens, filtro, agoraMs, aoAbrir, aoSol
       {(antigas > 0 || mostrarAntigas) && colunas.some(c => c.id === 'concluida') && (
         <label className="acn-dq-tudo"><input type="checkbox" checked={mostrarAntigas} onChange={e => setMostrarAntigas(e.target.checked)} /> Mostrar concluídas há mais de {DIAS_DAS_CONCLUIDAS_NO_QUADRO} dias{antigas > 0 && !mostrarAntigas ? ` (${antigas})` : ''}</label>
       )}
-      <div className="acn-dq-quadro" data-colunas={colunas.length}>
+      <QuadroVn rotulo="Quadro do Desenvolvimento" className="acn-dq-quadro" data-colunas={colunas.length}>
         {colunas.map(col => {
           const cartoes = ordenarDaColuna(noQuadro.filter(({ d }) => colunaDaDemanda(d) === col.id));
           return (
-            <section key={col.id} className={'acn-terc-col acn-dq-col' + (soltarEm === col.id ? ' alvo' : '')} data-coluna={col.id} aria-label={col.rotulo}
+            <ColunaVn key={col.id} titulo={col.rotulo} contagem={cartoes.length} alvo={soltarEm === col.id} className="acn-dq-col" data-coluna={col.id}
+              extra={<span className="acn-dq-ajuda" title={col.ajuda}><Icone path={mdiInformationOutline} size={16} title={col.ajuda} /></span>}
               onDragOver={e => { if (!arrastando.current) return; e.preventDefault(); if (soltarEm !== col.id) setSoltarEm(col.id); }}
               onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setSoltarEm(null); }}
               onDrop={e => soltar(e, col.id)}>
-              <header className="acn-terc-col-cab" title={col.ajuda}>
-                <span>{col.rotulo}</span>
-                <em data-contagem>{cartoes.length}</em>
-              </header>
-              <div className="acn-terc-col-corpo">
-                {cartoes.map(it => (
-                  <CartaoDaDemanda key={it.d.id} item={it} agoraMs={agoraMs} aoAbrir={aoAbrir}
-                    aoComecar={x => { arrastando.current = x; }} aoTerminar={() => { arrastando.current = null; setSoltarEm(null); }} />
-                ))}
-                {cartoes.length === 0 && <div className="acn-terc-col-vazia">{col.vazia}</div>}
-              </div>
-            </section>
+              {cartoes.map(it => (
+                <CartaoDaDemanda key={it.d.id} item={it} agoraMs={agoraMs} aoAbrir={aoAbrir}
+                  aoComecar={x => { arrastando.current = x; }} aoTerminar={() => { arrastando.current = null; setSoltarEm(null); }} />
+              ))}
+              {cartoes.length === 0 && <p className="acn-dq-vazia">{col.vazia}</p>}
+            </ColunaVn>
           );
         })}
-      </div>
+      </QuadroVn>
     </div>
   );
 }

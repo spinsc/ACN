@@ -160,6 +160,7 @@ const abrirPedidos = async (page) => {
     j = await janela(page);
     confere('S5: a recusa do banco aparece na janela, que continua aberta, com o botão de ler de novo', /Esta nota já está ligada a este fornecedor do pedido/.test(j) && (await botaoDaJanela(page, 'Fechar e ler de novo')).existe, j.slice(0, 500));
     modoGravacao = 'ok';
+    confere('S5: os blocos da janela têm espaço entre si', await page.evaluate(() => { const l = [...document.querySelector('.acn-fcad-box .acn-vn-janela-meio').children].filter(e => e.offsetHeight).map(e => e.getBoundingClientRect()); return l.length > 2 && l.slice(1).every((r, i) => r.top - l[i].bottom >= 10); }));
     await clicar(page, 'Fechar', '.acn-fcad-box'); await espera(300);
 
     // ═══ S6: "Ligar as que batem" ═══

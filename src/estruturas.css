@@ -1,0 +1,131 @@
+/* Estrutura de instalação no visual novo (etapa 9, 25/12/2026): Engenharia › Estruturas e Admin › Estruturas. Só esta tela usa. */
+.acn-cet { display: flex; flex-direction: column; gap: 14px; }
+.acn-cet > section[hidden] { display: none; }
+.acn-cet .acn-ajuda { font-size: 13px; line-height: 1.5; max-width: 110ch; }
+.acn-cet .acn-label { display: flex; align-items: center; gap: 5px; margin: 0 0 5px; font-size: 13px; font-weight: 600; }
+.acn-cet-intro { margin-bottom: 12px; }
+.acn-cet-partes { align-self: flex-start; max-width: 100%; }
+/* os títulos das partes ficam maiores que os de dentro e sem caixa alta (a regra geral do cartão usa !important) */
+html body .acn-vn.acn-cet .acn-vn-cartao > h3:not(#acn) { margin: 0 0 6px !important; font-size: 16px !important; letter-spacing: 0; text-transform: none; color: var(--acn-ink) !important; }
+html body .acn-vn.acn-cet .acn-vn-cartao > h3.espaco:not(#acn) { margin-top: 30px !important; }
+.acn-cet-sec, .acn-cet h4.acn-cet-sec { margin: 0 0 6px; font-size: 14px; font-weight: 700; color: var(--acn-ink); }
+.acn-cet .acn-cet-sec.espaco { margin-top: 18px; }
+.acn-cet .acn-vn-parte { margin-top: 22px; }
+:is(.acn-cet-perg-txt, .acn-cet-opcao-txt, .acn-cet-alerta, .acn-cet-aviso-tit) svg { display: inline-block !important; vertical-align: -2px; flex: none; }
+.acn-cet .acn-selbusca + .acn-ajuda { margin-top: 6px; }
+
+/* o aviso do Conjunto Elétrico */
+.acn-cet-aviso { margin-top: 12px; padding: 12px 14px; background: var(--acn-warn-soft); border-radius: 10px; color: var(--acn-ink); }
+.acn-cet-aviso-tit { font-size: 14px; }
+.acn-cet-aviso-txt { margin-top: 4px; font-size: 13px; line-height: 1.5; }
+.acn-cet-alerta { margin: 6px 0; font-size: 13px; color: var(--acn-warn); }
+
+/* perguntas: uma por linha, a filha recuada debaixo da resposta que a abre */
+.acn-cet-perguntas { margin-top: 18px; }
+section[data-parte="op"] > .acn-cet-perguntas { margin-top: 0; }
+.acn-cet-todas { display: flex; gap: 6px; margin: 6px 0; }
+.acn-cet-perg { padding: 6px 0; border-bottom: 1px solid var(--acn-vn-linha); }
+.acn-cet-perg.filha { padding-left: 10px; border-left: 3px solid var(--acn-vn-borda); }
+.acn-cet-perg[data-nivel="1"] { margin-left: 20px; }
+.acn-cet-perg[data-nivel="2"] { margin-left: 40px; }
+.acn-cet-perg[data-nivel="3"] { margin-left: 60px; }
+.acn-cet-perg[data-nivel="4"] { margin-left: 80px; }
+.acn-cet-perg:is([data-nivel="5"], [data-nivel="6"], [data-nivel="7"], [data-nivel="8"], [data-nivel="9"]) { margin-left: 100px; }
+.acn-cet-perg-cab, .acn-cet-opcao, .acn-cet-regra-cab { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.acn-cet-perg-txt { flex: 1 1 16rem; min-width: 0; font-size: 14px; font-weight: 600; color: var(--acn-ink); cursor: pointer; overflow-wrap: anywhere; }
+.acn-cet-opcao { margin: 2px 0 2px 34px; }
+.acn-cet-opcao-txt { flex: 1 1 14rem; min-width: 0; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; font-size: 14px; color: var(--acn-ink); }
+.acn-cet-resumo { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0 4px 40px; }
+.acn-cet-nova { margin: 12px 6px 0 0; }
+html body .acn-cet .acn-selo { white-space: normal; max-width: 100%; overflow-wrap: anywhere; text-align: left; font-size: 12.5px; height: auto; line-height: 1.35; }
+.acn-cet-perg-txt .acn-selo { margin-left: 6px; }
+html body .acn-cet .acn-b.acn-cet-x { color: var(--acn-vn-apagado); }
+
+/* escolher itens e os editores que abrem debaixo da pergunta */
+.acn-cet-itens { display: flex; flex-direction: column; gap: 8px; }
+.acn-cet-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.acn-cet-chip { display: inline-flex; align-items: center; gap: 2px; max-width: 100%; }
+.acn-cet-editor { display: flex; flex-direction: column; gap: 10px; margin: 8px 0 10px 34px; padding: 14px; border: 1px solid var(--acn-vn-borda); border-radius: 12px; background: var(--acn-vn-folha); }
+.acn-cet-editor-tit { font-size: 14px; font-weight: 700; color: var(--acn-ink); }
+.acn-cet-editor-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* uma linha de material ou de condição */
+.acn-cet-linha { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 3px 0; border-bottom: 1px solid var(--acn-vn-linha); font-size: 14px; }
+.acn-cet-acao { flex: none; min-width: 70px; font-weight: 700; color: var(--acn-ok); }
+.acn-cet-acao.remover { color: var(--acn-warn); }
+.acn-cet-mat-nome { flex: 1; min-width: 0; display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; color: var(--acn-ink); overflow-wrap: anywhere; }
+.acn-cet-rot { margin-top: 10px; font-size: 13px; font-weight: 600; color: var(--acn-vn-apagado); }
+.acn-cet-ind { margin-left: 14px; }
+
+/* formulários */
+.acn-cet-form { scroll-margin-top: 70px; margin-top: 16px; padding: 14px; border: 1px solid var(--acn-vn-borda); border-radius: 12px; }
+.acn-cet-form .acn-input { width: 100%; min-width: 0; max-width: 100%; box-sizing: border-box; }
+.acn-cet-grade { display: grid; grid-template-columns: minmax(0, 2fr) 90px 140px minmax(0, 1.6fr) auto; gap: 8px; align-items: center; margin: 8px 0; }
+.acn-cet-grade-regra { display: grid; grid-template-columns: 190px minmax(0, 1fr) 90px auto; gap: 8px; align-items: center; margin-top: 8px; }
+.acn-cet-grade > *, .acn-cet-grade-regra > * { min-width: 0; }
+.acn-cet :is(.acn-cet-grade, .acn-cet-grade-regra) > span:empty { display: none; }
+.acn-cet-previa { margin-top: 14px; padding: 12px; border-radius: 10px; background: var(--acn-surface-2); }
+.acn-cet-previa .acn-cet-sec.espaco { margin-top: 0; }
+.acn-cet-regra-salvar { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.acn-cet-copiar { margin-top: 22px; }
+.acn-cet-copiar-opcoes { display: flex; flex-direction: column; gap: 4px; margin-top: 10px; font-size: 14px; color: var(--acn-ink); }
+.acn-cet-copiar-opcoes label { display: flex; align-items: center; gap: 8px; min-height: 40px; }
+.acn-cet-copiar-opcoes .acn-input { max-width: 420px; margin-bottom: 8px; }
+
+/* regras: a lista à esquerda e o formulário à direita */
+.acn-cet-duas { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 26px; align-items: start; }
+.acn-cet-duas.uma { grid-template-columns: minmax(0, 1fr); }
+.acn-cet-duas .acn-cet-grade-regra { grid-template-columns: minmax(0, 1fr) 90px; }
+.acn-cet-duas .acn-cet-grade-regra > :first-child, .acn-cet-duas .acn-cet-grade-regra > .acn-b { grid-column: 1 / -1; justify-self: start; }
+.acn-cet-duas .acn-cet-grade-regra:has(> span:empty) > :nth-child(2) { grid-column: 1 / -1; }   /* sem o campo de número, a resposta ocupa a linha */
+.acn-cet-form > .acn-ajuda { margin-bottom: 8px; }
+.acn-cet-duas .acn-cet-grade { grid-template-columns: 90px minmax(0, 1fr); }
+.acn-cet-duas .acn-cet-grade > :first-child, .acn-cet-duas .acn-cet-grade > .acn-b { grid-column: 1 / -1; }
+.acn-cet-duas .acn-cet-grade > .acn-b { justify-self: start; }
+.acn-cet-regra { padding: 10px 0; border-bottom: 1px solid var(--acn-vn-linha); }
+.acn-cet-regra.editando { padding: 10px 12px; border: 2px solid var(--acn-warn); border-radius: 10px; }
+.acn-cet-regra-nome { flex: 1 1 12rem; min-width: 0; font-size: 14px; color: var(--acn-ink); overflow-wrap: anywhere; }
+.acn-cet-frase { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 4px; }
+.acn-cet-pal { font-size: 12.5px; font-weight: 700; color: var(--acn-vn-apagado); }
+
+/* cobertura: uma linha por combinação */
+.acn-cet-cob { display: flex; flex-direction: column; margin-top: 8px; gap: 8px; }
+.acn-cet-cob-linha { display: grid; gap: 10px; align-items: center; min-height: 44px; padding: 5px 8px; margin-top: -8px; border-bottom: 1px solid var(--acn-vn-linha); font-size: 14px; color: var(--acn-ink); }
+.acn-cet-cob-linha.cab { margin-top: 0; font-size: 13px; font-weight: 600; color: var(--acn-vn-apagado); }
+.acn-cet-cob-linha[data-estado="definir"] { background: var(--acn-warn-soft); }
+.acn-cet-cob-acoes { display: inline-flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+.acn-cet-cob-linha[data-colunas="1"] { grid-template-columns: repeat(1, minmax(0, 1fr)) minmax(0, 1.3fr) 230px; }
+.acn-cet-cob-linha[data-colunas="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.3fr) 230px; }
+.acn-cet-cob-linha[data-colunas="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr) 230px; }
+.acn-cet-cob-linha[data-colunas="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.3fr) 230px; }
+.acn-cet-cob-linha[data-colunas="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.3fr) 230px; }
+.acn-cet-cob-linha[data-colunas="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(0, 1.3fr) 230px; }
+
+/* simulador */
+.acn-cet-sim { display: flex; flex-direction: column; gap: 8px; max-width: 1000px; }
+.acn-cet-sim-linha { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) auto; gap: 10px; align-items: center; font-size: 14px; }
+.acn-cet-sim-linha .acn-input { width: 100%; min-width: 0; box-sizing: border-box; }
+.acn-cet-sim-perg { min-width: 0; color: var(--acn-ink); overflow-wrap: anywhere; }
+
+/* histórico */
+.acn-cet-hist .acn-filtros { margin: 12px 0; }
+.acn-cet-hist .acn-filtros .acn-input { flex: 1 1 260px; min-width: 0; }
+.acn-cet-hist-q { white-space: nowrap; }
+.acn-cet-hist .acn-texto-longo { max-width: none; }
+
+@media (max-width: 1100px) { .acn-cet-duas { grid-template-columns: minmax(0, 1fr); gap: 0; } }
+@media (max-width: 900px) {
+  .acn-cet-grade, .acn-cet-grade-regra, .acn-cet-duas .acn-cet-grade, .acn-cet-duas .acn-cet-grade-regra, .acn-cet-sim-linha, .acn-cet-cob-linha[data-colunas] { grid-template-columns: minmax(0, 1fr); }
+  .acn-cet-cob-linha.cab { display: none; }
+  .acn-cet-cob-acoes { justify-content: flex-start; }
+  .acn-cet-cob-linha { margin-top: 0; padding: 10px; }
+}
+@media (max-width: 760px) {
+  .acn-cet-editor, .acn-cet-opcao, .acn-cet-resumo { margin-left: 0; }
+  .acn-cet-perg.filha { margin-left: 10px; }
+}
+/* as quatro partes não cabem numa linha do celular: duas por linha, todas à vista */
+@media (max-width: 700px) {
+  html body .acn-cet .acn-cet-partes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); width: 100%; overflow: visible; }
+  html body .acn-cet .acn-cet-partes > button:not(#acn) { white-space: normal; justify-content: center; }
+}

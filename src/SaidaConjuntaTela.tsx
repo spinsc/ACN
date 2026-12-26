@@ -351,9 +351,9 @@ export function SaidasConjuntasNaLogistica({ saidas, erro, currentUser, aoMudar 
     try { if (await registrarSaidaComPergunta(s)) aoMudar(); } finally { setOcupado(null); }
   };
   return (
-    <div className="sec-card acn-sc-logistica" data-teste="saidas-conjuntas">
-      <div className="sec-hdr"><span className="acn-aprov-titulo-cab"><Icone path={mdiTruckFastOutline} size={16} /> Saídas conjuntas abertas{saidas.length ? ` — ${saidas.length}` : ''}</span></div>
-      <div className="sec-body acn-sc-grupos">
+    <section className="acn-vn-cartao acn-sc-logistica" data-teste="saidas-conjuntas">
+      <h3><span><Icone path={mdiTruckFastOutline} size={16} /> Saídas conjuntas abertas{saidas.length ? ` — ${saidas.length}` : ''}</span></h3>
+      <div className="acn-sc-grupos">
         {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={aoMudar}>Tentar de novo</Botao>}>Não foi possível ler as saídas conjuntas ({erro}). Os fretes de OPs que saem juntas podem estar sem o selo: confira antes de liberar.</Faixa>}
         {saidas.map(s => {
           const p = prontidaoDaSaida(s);
@@ -380,6 +380,6 @@ export function SaidasConjuntasNaLogistica({ saidas, erro, currentUser, aoMudar 
         })}
       </div>
       {verGrupo && <JanelaDaSaidaConjunta grupoId={verGrupo} currentUser={currentUser} onClose={() => setVerGrupo(null)} onMudou={aoMudar} />}
-    </div>
+    </section>
   );
 }

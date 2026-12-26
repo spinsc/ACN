@@ -103,7 +103,7 @@ function estender(b, T) {
       const total = Math.round(ss.reduce((t, s) => t + Number(s.valor_final), 0) * 100) / 100;
       const d = b.novaDemanda({ status: 'Pendente', valor: total, pagamento_terceiro: { ...p, valor: total } });
       for (const s of ss) { s.pagamento_demanda_id = d.id; s.pagamento_pedido_em = agoraISO(0); s.pagamento_pedido_por = ator().nome; carimbar(s); registrar(s, 'pagamento_pedido', `demanda ${d.id.slice(-4)} · total ${total}`); }
-      return { status: 200, body: { demanda_id: d.id, total, quantidade: ss.length, servicos: ss.map(sem) } };
+      return { status: 200, body: { demanda_id: d.id, pagamento_id: d.id, numero: 'PT-00001', total, quantidade: ss.length, servicos: ss.map(sem) } };
     }
 
     if (nome === 'terceiros_vistoria_ligar' || nome === 'terceiros_vistoria_desligar') {

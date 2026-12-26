@@ -12,6 +12,7 @@ import React from 'react';
 import { bancoFiscal as supabase } from './banco';
 import { Botao, BotaoLink, Selo, Faixa, type Familia } from './Interface';
 import Icone from './Icone';
+import { CartaoVn } from './VisualNovo';   // visual novo (etapa 14, 25/12/2026)
 import { gerarPdfDaOS } from './SacImpressaoOS';
 import { htmlDaFicha } from './ViagemFicha';
 import { mdiPrinter, mdiPlus, mdiOpenInNew, mdiClipboardTextOutline } from '@mdi/js';
@@ -109,8 +110,7 @@ const SELO_FAMILIA: Record<string, Familia> = { 'Concluído': 'ok', 'Entregue': 
 export function OsDaViagem({ v, currentUser, podeGerar, aoGerar, aoAbrir, osLida, erroLeitura, carregando }: Livre) {
   const semAbaSac = !temAba(currentUser, 'sac');
   return (
-    <div className="acn-quadro" data-teste="viagem-os">
-      <div className="acn-quadro-titulo">OS DE ATENDIMENTO</div>
+    <div data-teste="viagem-os"><CartaoVn titulo="OS de atendimento">
       <div className="acn-ajuda">A OS que o técnico leva impressa: ele preenche e o cliente assina. Chassi que a OP ou a OS ainda não tem sai como linha em branco na folha.</div>
       {erroLeitura && <Faixa tom="erro">Não foi possível ler as OS desta viagem ({erroLeitura}).</Faixa>}
       {!erroLeitura && !carregando && osLida.length === 0 && (
@@ -135,7 +135,7 @@ export function OsDaViagem({ v, currentUser, podeGerar, aoGerar, aoAbrir, osLida
           {semAbaSac && <span className="acn-ajuda">Você não tem a aba SAC.</span>}
         </div>
       )}
-    </div>
+    </CartaoVn></div>
   );
 }
 

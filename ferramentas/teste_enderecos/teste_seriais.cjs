@@ -91,7 +91,7 @@ function oples(url, r) {
     const j1 = (await textoDe('.acn-fre-jan ' + CHIPS))[0] || '';
     confere('a janela do frete (onde se cota) traz todos os seriais da OP', /Seriais dos equipamentos/.test(j1) && j1.includes('SN005') && j1.includes('X9'), j1);
     await page.screenshot({ path: path.join(SAIDA, 'seriais_frete_janela.png') });
-    await ir('/logistica/fretes?visao=lista');
+    await ir('/logistica/fretes?visao=tabela');
     await page.waitForSelector('.acn-fre-lista', { timeout: 40000 });
     await semChips('lista de fretes');
     await page.evaluate((id) => document.querySelector(`.acn-fre-lista tr[data-frete="${id}"] button`).click(), uuid(105));
@@ -148,11 +148,11 @@ function oples(url, r) {
     confere('a janela Iniciar produção mostra os seriais', ini.includes('PRODUCAO-555'), ini);
 
     // ── 7. Comercial: a lista não mostra; Liberar ao Fiscal (OP aberta na conferência) mostra ──
-    await ir('/crm/opls');
+    await ir('/crm/opls?ver=tabela');
     await espera(2000);
     await semChips('lista "OPs em aberto" do Comercial');
     await page.screenshot({ path: path.join(SAIDA, 'seriais_comercial.png') });
-    confere('achei o botão LIBERAR FISCAL', await clicar('Liberar Fiscal'));
+    confere('achei o botão Liberar Fiscal', await clicar('Liberar Fiscal'));
     await page.waitForSelector('[data-teste="lfi-op"] ' + CHIPS, { timeout: 30000 });
     const lfi = await textoDe('[data-teste="lfi-op"] .acn-lfi-corpo ' + CHIPS);
     confere('a conferência de Liberar ao Fiscal mostra os seriais dentro da OP aberta', lfi.some(t => t.includes('999')), JSON.stringify(lfi));

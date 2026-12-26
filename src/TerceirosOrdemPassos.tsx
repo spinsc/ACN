@@ -7,7 +7,7 @@
 // A cópia assinada sobe para o armazenamento ANTES de a ordem ser gravada; se o banco recusa, os arquivos recém-enviados são retirados (nada fica solto).
 import { LinkDeArquivo } from './ArquivoPrivadoTela';
 import React, { useMemo, useRef, useState } from 'react';
-import { mdiClose, mdiPlus, mdiTrashCanOutline, mdiPaperclip } from '@mdi/js';
+import { mdiPlus, mdiTrashCanOutline, mdiPaperclip } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Faixa, hojeISO } from './Interface';
 import { confirmar } from './Feedback';
@@ -21,6 +21,7 @@ import { enviarAnexos, retirarArquivosSoltos, enderecoDoAnexo, tamanhoLegivel, d
 import { juntarPecas, textoDasPecas } from './TerceirosContrato';
 import { lerValorDigitado } from './LerValor';
 import { diaCompleto } from './TerceirosPecas';
+import { JanelaVn } from './VisualNovoJanela';
 import type { UsuarioLogado } from './UsuarioLogado';
 
 const comum = (servicos: ServicoDeTerceiro[], campo: keyof ServicoDeTerceiro): string => {
@@ -34,13 +35,6 @@ function opcoesDoPrestadorDaOrdem(prestadores: PrestadorDeTerceiros[], servicos:
   return prestadores.filter(p => (p.ativo && tiposIds.every(t => prestadorFazOTipo(p, t))) || p.id === atualId)
     .map(p => ({ id: p.id, rotulo: p.ativo ? p.nome : `${p.nome} (inativo)` }));
 }
-
-const CabecalhoDaJanela = ({ titulo, onClose }: { titulo?: React.ReactNode; onClose: () => void }) => (
-  <div className="acn-modal-cab">
-    <span className="modal-title">{titulo}</span>
-    <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} />
-  </div>
-);
 
 /** A escolha de arquivos da cópia assinada: lista o que foi escolhido, com o botão de tirar cada um. */
 function EscolhaDeArquivos({ arquivos, setArquivos, desabilitado, id }: { arquivos: File[]; setArquivos: React.Dispatch<React.SetStateAction<File[]>>; desabilitado?: boolean; id?: string }) {
@@ -111,10 +105,12 @@ export function ModalMontarOrdem({ servicos, tipos, prestadores, onClose, aoGrav
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-terc-box" role="dialog" aria-label="Montar ordem de serviço">
-        <CabecalhoDaJanela titulo="Montar ordem de serviço" onClose={onClose} />
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn nome="Montar ordem de serviço" titulo="Montar ordem de serviço" tamanho="media" className="acn-tcv" onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" disabled={ocupado} onClick={gravar}>{ocupado ? 'Montando…' : 'Montar a ordem'}</Botao>
+        <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-form-cheio acn-tcv-corpo">
           <div className="acn-terc-resumo">{descreverNumeros(servicos)}{servicos.length > 1 ? ` · ${servicos.length} carros` : ''}</div>
           <p className="acn-terc-dica">A ordem junta estes serviços numa só ida ao prestador. O prestador e o dia da ordem valem para todos, e os serviços passam a andar juntos até as peças voltarem.</p>
           <div className="acn-terc-grade">
@@ -140,13 +136,8 @@ export function ModalMontarOrdem({ servicos, tipos, prestadores, onClose, aoGrav
           {semPecas > 0 && <Faixa tom="atencao">{semPecas === 1 ? '1 serviço não tem' : `${semPecas} serviços não têm`} peças listadas: a relação impressa sai com a linha "(sem peças listadas)" e as peças se conferem à mão. Dá para listá-las depois, antes de enviar a ordem (abra o serviço e edite os dados) — depois de montada, a lista de peças fica travada.</Faixa>}
           {jaAgendados.length > 0 && <Faixa tom="info">{jaAgendados.length === 1 ? '1 serviço já estava agendado' : `${jaAgendados.length} serviços já estavam agendados`}: entram na ordem com o prestador e o dia da ordem. O dia de antes fica no histórico.</Faixa>}
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" disabled={ocupado} onClick={gravar}>{ocupado ? 'Montando…' : 'Montar a ordem'}</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -183,10 +174,12 @@ export function ModalEnviarOrdem({ ordem, servicos, onClose, aoGravar, aoRecarre
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-terc-box" role="dialog" aria-label="Enviar as peças ao prestador">
-        <CabecalhoDaJanela titulo={`Enviar as peças · ${ordem.numero}`} onClose={onClose} />
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn nome="Enviar as peças ao prestador" titulo={`Enviar as peças · ${ordem.numero}`} tamanho="media" className="acn-tcv" onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" disabled={ocupado} onClick={gravar}>{ocupado ? 'Enviando…' : 'Enviar as peças'}</Botao>
+        <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-form-cheio acn-tcv-corpo">
           <p className="acn-terc-dica">Imprima a ordem, leve-a ao prestador para assinar e anexe aqui a cópia assinada. Só com ela a ordem passa a "Enviada" e os {servicos.length} serviços passam a esperar o retorno das peças.</p>
           <div className="acn-terc-campo"><span className="acn-label">Cópia assinada pelo prestador *</span>
             <EscolhaDeArquivos arquivos={arquivos} setArquivos={setArquivos} desabilitado={ocupado} id="terc-en-arq" />
@@ -202,13 +195,8 @@ export function ModalEnviarOrdem({ ordem, servicos, onClose, aoGravar, aoRecarre
             </div>
           </div>
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" disabled={ocupado} onClick={gravar}>{ocupado ? 'Enviando…' : 'Enviar as peças'}</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -246,10 +234,12 @@ export function ModalRetornoDaOrdem({ ordem, servicos, currentUser, onClose, aoG
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-terc-box-g" role="dialog" aria-label="Registrar o retorno das peças">
-        <CabecalhoDaJanela titulo={`Retorno das peças · ${ordem.numero}`} onClose={onClose} />
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn nome="Registrar o retorno das peças" titulo={`Retorno das peças · ${ordem.numero}`} tamanho="media" className="acn-tcv" onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" disabled={ocupado} onClick={gravar}>{ocupado ? 'Fechando…' : 'Fechar a ordem'}</Botao>
+        <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-form-cheio acn-tcv-corpo">
           <p className="acn-terc-dica">Confira as peças que voltaram e informe o valor final cobrado em cada serviço. Ao confirmar, a ordem fecha e todos os {servicos.length} serviços viram "Realizado".</p>
           <div className="acn-terc-grade">
             <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-rt-dia">Dia em que as peças voltaram *</label>
@@ -282,13 +272,8 @@ export function ModalRetornoDaOrdem({ ordem, servicos, currentUser, onClose, aoG
             <input id="terc-rt-obs" className="acn-input" value={observacao} onChange={e => setObservacao(e.target.value)} placeholder="Ex.: 2 peças voltaram com bolha, o prestador refaz" />
           </div>
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" disabled={ocupado} onClick={gravar}>{ocupado ? 'Fechando…' : 'Fechar a ordem'}</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -346,10 +331,12 @@ export function ModalEditarOrdem({ ordem, servicos, prestadores, onClose, aoGrav
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-terc-box" role="dialog" aria-label="Alterar a ordem de serviço">
-        <CabecalhoDaJanela titulo={`Alterar a ordem ${ordem.numero}`} onClose={onClose} />
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn nome="Alterar a ordem de serviço" titulo={`Alterar a ordem ${ordem.numero}`} tamanho="media" className="acn-tcv" onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" disabled={ocupado} onClick={gravar}>{ocupado ? 'Gravando…' : 'Salvar'}</Botao>
+        <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-form-cheio acn-tcv-corpo">
           <div className="acn-terc-grade">
             <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-ed-prest">Prestador</label>
               <select id="terc-ed-prest" className="acn-input" value={prestadorId} disabled={!montada} onChange={e => setPrestadorId(e.target.value)}>
@@ -382,13 +369,8 @@ export function ModalEditarOrdem({ ordem, servicos, prestadores, onClose, aoGrav
             </div>
           )}
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" disabled={ocupado} onClick={gravar}>{ocupado ? 'Gravando…' : 'Salvar'}</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -415,10 +397,12 @@ export function ModalIncluirNaOrdem({ ordem, todos, mapaTipos, prestador, onClos
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-terc-box" role="dialog" aria-label="Incluir serviços na ordem">
-        <CabecalhoDaJanela titulo={`Incluir serviços na ordem ${ordem.numero}`} onClose={onClose} />
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn nome="Incluir serviços na ordem" titulo={`Incluir serviços na ordem ${ordem.numero}`} tamanho="media" className="acn-tcv" onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" disabled={ocupado || candidatos.length === 0} onClick={gravar}>{ocupado ? 'Incluindo…' : `Incluir ${marcados.size || ''} na ordem`.replace('  ', ' ')}</Botao>
+        <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-form-cheio acn-tcv-corpo">
           <p className="acn-terc-dica">Os serviços marcados entram com o prestador e o dia desta ordem. Só aparecem os serviços "A definir" ou "Agendados" dos tipos que a ordem em lote aceita e que o prestador faz.</p>
           {candidatos.length === 0
             ? <Faixa tom="info">Não há outro serviço esperando uma ordem para este prestador.</Faixa>
@@ -441,12 +425,7 @@ export function ModalIncluirNaOrdem({ ordem, todos, mapaTipos, prestador, onClos
               </div>
             )}
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" disabled={ocupado || candidatos.length === 0} onClick={gravar}>{ocupado ? 'Incluindo…' : `Incluir ${marcados.size || ''} na ordem`.replace('  ', ' ')}</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }

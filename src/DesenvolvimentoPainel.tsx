@@ -8,6 +8,7 @@ import React from 'react';
 import { Selo, type Familia } from './Interface';
 import { DIAS_PARADA, alertasDaDemanda, dadosDoEntregavel, custoEstimado, modeloGuiado } from './DesenvolvimentoModelo';
 import type { Livre } from './LivreTipos';
+import type { DemandaDev } from './DesenvolvimentoDominio';
 
 const brl = (v: unknown) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
@@ -24,7 +25,7 @@ export const ALERTAS: { id: string; rotulo: string; tom: string; vale: (a: Retur
 ];
 export const passaNoAlerta = (al: ReturnType<typeof alertasDaDemanda>, alerta: string) => alerta === 'todos' || !!ALERTAS.find(a => a.id === alerta)?.vale(al);
 
-const SUB: Record<string, (n: number, itens: Livre[]) => string> = {
+const SUB: Record<string, (n: number, itens: { al: ReturnType<typeof alertasDaDemanda> }[]) => string> = {
   material: (n) => (n ? 'falta iniciar o desenvolvimento' : 'nenhum esperando início'),
   espera: (n) => (n ? 'esperam chegar uma compra' : 'nenhum esperando compra'),
   minha: (n, itens) => (n ? 'esperam você decidir' : 'nada esperando você'),
@@ -35,22 +36,19 @@ const SUB: Record<string, (n: number, itens: Livre[]) => string> = {
   ressalva: (n, itens) => (n ? `${itens.reduce((s, i) => s + i.al.ressalvas, 0)} ressalva(s) no total` : 'nenhuma em aberto'),
 };
 
-export function PainelDaEngenharia({ itens, alerta, onAlerta }: Livre) {
+type ComAlertas = { d: DemandaDev; al: ReturnType<typeof alertasDaDemanda> };
+export function PainelDaEngenharia({ itens, alerta, onAlerta }: { itens: ComAlertas[]; alerta: string; onAlerta: (id: string) => void }) {
   if (!itens.length) return null;
   return (
-    <div className="acn-kpis acn-dev-painel-kpis" data-painel>
+    <div className="acn-dev-painel-kpis" data-painel>
       {ALERTAS.map(a => {
-        const n = itens.filter((i: Livre) => a.vale(i.al)).length;
+        const n = itens.filter(i => a.vale(i.al)).length;
         const ativo = alerta === a.id;
-        const alternar = () => onAlerta(ativo ? 'todos' : a.id);
         return (
-          <div key={a.id} role="button" tabIndex={0} aria-pressed={ativo} data-alerta={a.id}
-            className={'acn-kpi clicavel' + (ativo ? ' ativo' : '') + (n === 0 && !ativo ? ' apagado' : '')}
-            onClick={alternar} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); alternar(); } }}>
-            <span className="rot"><i data-acn-familia={a.tom} />{a.rotulo}</span>
-            <span className="val acn-num">{n}</span>
-            <span className="sub">{SUB[a.id](n, itens.filter((i: Livre) => a.vale(i.al)))}</span>
-          </div>
+          <button key={a.id} type="button" aria-pressed={ativo} data-alerta={a.id} data-tom={n > 0 ? a.tom : undefined} title={SUB[a.id](n, itens.filter(i => a.vale(i.al)))}
+            className={'acn-dev-alerta' + (ativo ? ' ativo' : '') + (n === 0 && !ativo ? ' apagado' : '')} onClick={() => onAlerta(ativo ? 'todos' : a.id)}>
+            <span>{a.rotulo}</span><strong className="val">{n}</strong>
+          </button>
         );
       })}
     </div>
@@ -76,7 +74,7 @@ export function SelosDeAlerta({ al }: Livre) {
 }
 
 /** Meta × estimado × real, uma linha por demanda que já tenha algum desses números. */
-export function TabelaDeCustos({ itens }: Livre) {
+export function TabelaDeCustos({ itens }: { itens: ComAlertas[] }) {
   const linhas = itens.filter((i: Livre) => modeloGuiado(i.d)).map((i: Livre) => {
     const meta = Number(dadosDoEntregavel(i.d, 'meta_custo')?.custo_alvo) || 0;
     const bom = dadosDoEntregavel(i.d, 'bom_prelim');
@@ -89,7 +87,7 @@ export function TabelaDeCustos({ itens }: Livre) {
   return (
     <details className="acn-dev-historico acn-dev-custos">
       <summary>Custo estimado × meta por demanda ({linhas.length})</summary>
-      <table className="acn-tabela acn-densa">
+      <div className="acn-rolagem"><table className="acn-tabela acn-densa">
         <thead><tr><th>Demanda</th><th>Meta</th><th>Estimado</th><th>Real</th></tr></thead>
         <tbody>
           {linhas.map((l: Livre) => (
@@ -101,7 +99,7 @@ export function TabelaDeCustos({ itens }: Livre) {
             </tr>
           ))}
         </tbody>
-      </table>
+      </table></div>
     </details>
   );
 }

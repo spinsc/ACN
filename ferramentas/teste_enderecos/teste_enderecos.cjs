@@ -288,7 +288,7 @@ async function abrirPelaLista(page, F) {
     await page.evaluate((re) => [...document.querySelectorAll('.acn-main button')].find(x => new RegExp(re).test(x.innerText.trim())).click(), BOTAO);
     return;
   }
-  const CARTAO = { licitacao: '.acn-licit .acn-licit-titulo', card: '.acn-crm-card.abrivel', os: '.acn-kb-card.abrivel' }[F.tipo];
+  const CARTAO = { licitacao: '.acn-licit .acn-licit-titulo', card: '.acn-crm-card .acn-vn-kc-codigo', os: '.acn-kb-card.abrivel' }[F.tipo];
   await page.waitForSelector(CARTAO, { timeout: 30000 });
   await page.evaluate((s) => document.querySelector(s).click(), CARTAO);
 }
@@ -335,17 +335,30 @@ const FASE4 = [
   { id: 'telecom', menu: 'Telecom', rotulos: { visao: 'Visão geral', vendas: 'Vendas', separacao: 'Separação e envio', instalacao: 'Instalação', campo: 'Campo' } },
   { id: 'fiscal', menu: 'Fiscal', rotulos: { faturamento: 'Faturamento', arquivo: 'Notas emitidas', entrada: 'Notas de entrada', veiculos: 'Veículos', cadastros: 'Cadastros fiscais', conferidor: 'Conferidor de XML', estoque_empresa: 'Estoque por empresa' } },
   { id: 'logistica', menu: 'Logística In/Out', rotulos: { recebimento: 'Aguardando Recebimento', historico: 'Histórico / Novo Registro', relatorio: 'Relatório IN/OUT', fretes: 'Fretes' } },
-  { id: 'terceiros', menu: 'Serviços de terceiros', lembra: 'lista', rotulos: { quadro: 'Quadro', agenda: 'Agenda', lista: 'Lista', relatorio: 'Relatório do mês', ordens: 'Ordens de pintura', prestadores: 'Prestadores', tipos: 'Tipos de serviço', modelo: 'Modelo do contrato' } },
+  { id: 'terceiros', menu: 'Serviços de terceiros', lembra: 'lista', rotulos: { quadro: 'Quadro', agenda: 'Agenda', lista: 'Lista', tabela: 'Tabela', relatorio: 'Relatório do mês', ordens: 'Ordens de pintura', prestadores: 'Prestadores', tipos: 'Tipos de serviço', modelo: 'Modelo do contrato' } },
 ];
 /** As abas da barra de abas número `n` da tela aberta (na ordem em que aparecem), qual está marcada, o endereço e quantos passos o histórico tem. */
 const estadoAbas = (page, n = 0) => page.evaluate((n) => {
   const listas = [...document.querySelectorAll('.acn-main [role="tablist"]')];
   const l = listas[n];
+  // visual novo (etapa 11, 25/12/2026): em Serviços de terceiros, Quadro, Agenda, Lista e Tabela são a visão da aba Serviços, com o mesmo endereço de antes
+  const terc = l && l.closest('.acn-tcv-topo');
+  if (terc) {
+    const [servicos, ...resto] = [...l.querySelectorAll('[role="tab"]')].map(b => ({ rotulo: (b.querySelector('span') || b).innerText.trim(), ativa: b.getAttribute('aria-selected') === 'true' }));
+    const daVisao = servicos.ativa ? [...document.querySelectorAll('.acn-terc .acn-vn-visao[aria-label="Como mostrar"] button')].map(b => ({ rotulo: b.innerText.trim(), ativa: b.getAttribute('aria-pressed') === 'true' })) : ['Quadro', 'Agenda', 'Lista', 'Tabela'].map(rotulo => ({ rotulo, ativa: false }));
+    const todas = [...daVisao, ...resto];
+    return { hash: location.hash, historico: history.length, abas: todas, rotulos: todas.map(a => a.rotulo), ativas: todas.filter(a => a.ativa).map(a => a.rotulo), listas: listas.length };
+  }
   const abas = l ? [...l.querySelectorAll('[role="tab"]')].map(b => ({ rotulo: ((b.querySelector('span') || b).innerText || '').replace(/\s*\([^)]*\)\s*$/, '').trim(), ativa: b.getAttribute('aria-selected') === 'true' })) : [];
   return { hash: location.hash, historico: history.length, abas, rotulos: abas.map(a => a.rotulo), ativas: abas.filter(a => a.ativa).map(a => a.rotulo), listas: listas.length };
 }, n);
 const clicarNaAba = (page, rotulo, n = 0) => page.evaluate((r, n) => {
   const l = [...document.querySelectorAll('.acn-main [role="tablist"]')][n];
+  const visao = l && l.closest('.acn-tcv-topo') && [...document.querySelectorAll('.acn-terc .acn-vn-visao[aria-label="Como mostrar"] button')].find(x => x.innerText.trim() === r);
+  if (visao) { visao.click(); return; }
+  // vindo de outra aba, "Serviços" abre na visão usada por último: a que se quer passa a ser ela, e a troca continua sendo UM clique e UM passo
+  const daVisao = l && l.closest('.acn-tcv-topo') && { Quadro: 'quadro', Agenda: 'agenda', Lista: 'lista', Tabela: 'tabela' }[r];
+  if (daVisao) { localStorage.setItem('acn_terceiros_visao_nova', daVisao); l.querySelector('[role="tab"]').click(); return; }
   const b = l && [...l.querySelectorAll('[role="tab"]')].find(x => ((x.querySelector('span') || x).innerText || '').replace(/\s*\([^)]*\)\s*$/, '').trim() === r);   // o "(12)" no fim do rótulo (Marketing) muda com os dados: não conta
   if (!b) throw new Error('aba não achada: ' + r);
   b.click();
@@ -367,13 +380,13 @@ const comPonto = (verTodos, ehRh = verTodos) => (url) => {
 };
 const FASE5B = [
   { id: 'cotacoes', menu: 'Cotações', alvo: { tipo: 'abas', n: 0 }, rotulos: { todas: 'Todas', avulsas: 'Avulsas' } },
-  { id: 'viagens', menu: 'Viagens', alvo: { tipo: 'chips', grupo: 'Forma de ver' }, rotulos: { quadro: 'Quadro', lista: 'Lista', agenda: 'Agenda', custos: 'Custos', simulador: 'Simulador' } },
+  { id: 'viagens', menu: 'Viagens', alvo: { tipo: 'chips', grupo: 'Forma de ver' }, rotulos: { quadro: 'Quadro', lista: 'Lista', tabela: 'Tabela', agenda: 'Agenda', custos: 'Custos', simulador: 'Simulador' } },
   { id: 'relatorios', menu: 'Relatórios', alvo: { tipo: 'chips', grupo: 'Relatório' }, opcionais: ['custohora'],
     rotulos: { servico: 'Em Serviço', opls: 'OPs Geral', finalizadas: 'Finalizadas', porsetor: 'Por Setor', atrasadas: 'Atrasadas', paradas: 'Paradas', recebenv: 'Receb./Envios', avulsas: 'Dem. Avulsas', area: 'Por Área', producao: 'Produção', centrocusto: 'Centro Custo', comissoes: 'Comissões', markup: 'Markup Vendedor', dossie: 'Dossiê da OP', devolucoes: 'Devoluções', bomcerta: 'BOM certa', cargapcp: 'Carga do PCP', custohora: 'Custo da mão de obra' } },
   // o segundo nível: a visão de dentro de uma aba da tela (`pai` = a aba de fora, `paiRotulo` = o rótulo dela na barra de abas)
   { id: 'rh', pai: 'ponto', paiRotulo: 'Relógio Ponto', menu: 'RH', opcoes: { escritaSimulada: comPonto(true) }, alvo: { tipo: 'chips', grupo: 'Parte do relógio ponto' }, rotulos: { hoje: 'Hoje', tratar: 'A tratar', mes: 'Mês', extras: 'Horas extras', horas: 'Horas lançadas', vinculos: 'Vínculos' } },
   { id: 'telecom', pai: 'vendas', paiRotulo: 'Vendas', menu: 'Telecom', alvo: { tipo: 'chips', grupo: 'Forma de ver' }, rotulos: { quadro: 'Quadro', lista: 'Lista', tabela: 'Tabela', perdas: 'Perdas' } },
-  { id: 'engenharia', pai: 'horas', paiRotulo: 'Horas/Tarefas', menu: 'Engenharia', alvo: { tipo: 'botoes' }, opcionais: ['gerencial'], rotulos: { tarefas: 'Tarefas', relatorio: 'Relatório por Período', extras: 'Horas extras', gerencial: 'Relatório gerencial' } },
+  { id: 'engenharia', pai: 'horas', paiRotulo: 'Horas/Tarefas', menu: 'Engenharia', alvo: { tipo: 'chips', grupo: 'Parte' }, opcionais: ['gerencial'], rotulos: { tarefas: 'Tarefas', relatorio: 'Relatório por Período', extras: 'Horas extras', gerencial: 'Relatório gerencial' } },
 ];
 const quadroDaVisao = (D) => D.pai ? ROTAS.ABAS_DAS_TELAS[D.id].filhas[D.pai] : ROTAS.ABAS_DAS_TELAS[D.id];
 /** Lê as visões do alvo: o rótulo de cada uma (sem o "(12)" nem o emoji), qual está marcada, o endereço e quantos passos o histórico tem. */
@@ -1704,7 +1717,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
       // o endereço e a aba marcada SEMPRE contam a mesma história (a regra central da Fase 4)
       const acorda = (e) => e.ativas.length === 1 && enderecoDaAba(idDoRotulo(e.ativas[0])) === e.hash;
       const ver = async () => estadoAbas(page, lista);
-      const aguardar = async (esperado) => { try { await page.waitForFunction((n, r) => { const l = [...document.querySelectorAll('.acn-main [role="tablist"]')][n]; const b = l && l.querySelector('[role="tab"][aria-selected="true"]'); return !!b && ((b.querySelector('span') || b).innerText || '').trim() === r; }, { timeout: 8000 }, lista, esperado); } catch (e) { /* a conferência seguinte reprova e mostra o estado */ } await espera(250); };
+      const aguardar = async (esperado) => { try { await page.waitForFunction((n, r) => { const l = [...document.querySelectorAll('.acn-main [role="tablist"]')][n]; const b = l && l.querySelector('[role="tab"][aria-selected="true"]'); if (l && l.closest('.acn-tcv-topo') && [...document.querySelectorAll('.acn-terc .acn-vn-visao[aria-label="Como mostrar"] button[aria-pressed="true"]')].some(x => x.innerText.trim() === r)) return true; return !!b && ((b.querySelector('span') || b).innerText || '').trim() === r; }, { timeout: 8000 }, lista, esperado); } catch (e) { /* a conferência seguinte reprova e mostra o estado */ } await espera(250); };
 
       await page.goto(BASE + `#/${nome}`, { waitUntil: 'domcontentloaded' });
       await esperarSistema(page); await esperarAbas(page, lista); await espera(900);
@@ -1925,8 +1938,8 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     await clicarNoMenu(page, 'Viagens'); await espera(2000);
     const antes = await estadoV(page);
     confere('o menu abre a tela Viagens (#/viagens)', antes.hash === '#/viagens' && antes.titulo === 'Viagens · ACN', JSON.stringify({ h: antes.hash, t: antes.titulo }));
-    await page.waitForSelector('.acn-vg-kcard', { timeout: 30000 });
-    await page.evaluate(() => document.querySelector('.acn-vg-kcard').click());
+    await page.waitForSelector('.acn-vgn .acn-vn-kc', { timeout: 30000 });
+    await page.evaluate(() => document.querySelector('.acn-vgn .acn-vn-kc').click());
     await esperarV(page); await espera(900);
     let e = await estadoV(page);
     const id = (e.hash.match(reViagem) || [])[1];
@@ -2076,7 +2089,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     const h1 = (await estadoV(page)).historico;
     await page.evaluate(() => [...document.querySelectorAll('.acn-main button')].find(x => x.innerText.trim() === 'Nova viagem').click());
     await page.waitForSelector('[role="dialog"][aria-label="Viagem"]', { timeout: 15000 }); await espera(700);
-    const n = await page.evaluate((s) => ({ botao: !!document.querySelector(s), titulo: (document.querySelector('[role="dialog"][aria-label="Viagem"] .modal-title') || { innerText: '' }).innerText.trim(), hash: location.hash }), SEL);
+    const n = await page.evaluate((s) => ({ botao: !!document.querySelector(s), titulo: (document.querySelector('[role="dialog"][aria-label="Viagem"] h1') || { innerText: '' }).innerText.trim(), hash: location.hash }), SEL);
     confere('a "Nova viagem" não tem o botão "Copiar link" e não escreve endereço de viagem', n.botao === false && n.titulo === 'Nova viagem' && !/^#\/viagem\//.test(n.hash), JSON.stringify(n));
     confere('abrir a "Nova viagem" não criou passo no histórico', (await estadoV(page)).historico === h1);
   });
@@ -2106,7 +2119,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     servico: document.querySelectorAll(js).length, grupo: document.querySelectorAll(jg).length,
     rotulo: (document.querySelector(js) || document.querySelector(jg) || { getAttribute: () => null }).getAttribute('aria-label'),
     origem: location.origin + location.pathname,
-    abaAtiva: (document.querySelector('.acn-terc [role="tab"][aria-selected="true"]') || { innerText: '' }).innerText.replace(/\s+\d+$/, '').trim(),
+    abaAtiva: (document.querySelector('.acn-terc .acn-vn-visao[aria-label="Como mostrar"] button[aria-pressed="true"]') || document.querySelector('.acn-terc [role="tab"][aria-selected="true"]') || { innerText: '' }).innerText.replace(/\s+\d+$/, '').trim(),
   }), JS_, JG_);
   const esperarJanelaS = (page, ms = 40000) => page.waitForFunction((a, b) => !!document.querySelector(a) || !!document.querySelector(b), { timeout: ms }, JS_, JG_);
   const esperarSemJanelaS = (page, ms = 15000) => page.waitForFunction((a, b) => !document.querySelector(a) && !document.querySelector(b), { timeout: ms }, JS_, JG_);
@@ -2120,8 +2133,8 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     await clicarNoMenu(page, 'Serviços de terceiros'); await espera(2500);
     const antes = await estadoS(page);
     confere('o menu abre a tela (#/terceiros) com o título dela', antes.hash === '#/terceiros' && antes.titulo === TITULO_T, JSON.stringify({ h: antes.hash, t: antes.titulo }));
-    await page.waitForSelector('.acn-terc-card-cab', { timeout: 40000 });
-    await page.evaluate(() => document.querySelector('.acn-terc-card-cab').click());
+    await page.waitForSelector('.acn-terc-card .acn-vn-kc-codigo', { timeout: 40000 });
+    await page.evaluate(() => document.querySelector('.acn-terc-card .acn-vn-kc-codigo').click());
     await esperarJanelaS(page); await espera(900);
     let e = await estadoS(page);
     const id = (e.hash.match(reServico) || [])[1];
@@ -2754,7 +2767,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     await abrirComoLinkColado(page, '#/relatorios/atrasadas'); await esperarSistema(page); await esperarVisoes(page, REL); await espera(1200);
     e = await estadoVisoes(page, REL);
     confere('Relatórios: um relatório que a pessoa pode ver abre normalmente pelo link', e.ativas[0] === 'Atrasadas' && e.hash === '#/relatorios/atrasadas', JSON.stringify({ a: e.ativas, h: e.hash }));
-    const HOR = { tipo: 'botoes' };
+    const HOR = { tipo: 'chips', grupo: 'Parte' };
     await abrirComoLinkColado(page, '#/engenharia/horas'); await esperarSistema(page); await esperarVisoes(page, HOR); await espera(1200);
     e = await estadoVisoes(page, HOR);
     confere('Engenharia: o Relatório gerencial não aparece para quem não é gestor', !e.rotulos.includes('Relatório gerencial') && e.rotulos.includes('Tarefas'), JSON.stringify(e.rotulos));
@@ -3978,8 +3991,8 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     const j = document.querySelector(jv);
     return {
       hash: location.hash, titulo: document.title, historico: history.length, marca: !!(history.state && history.state.acn === 1),
-      janelas: document.querySelectorAll(jv).length, vistoria: j ? (j.querySelector('.modal-title') || { innerText: null }).innerText : null,
-      retorno: [...document.querySelectorAll('.modal-title')].some(x => /Registrar Retorno/.test(x.innerText)), origem: location.origin + location.pathname,
+      janelas: document.querySelectorAll(jv).length, vistoria: j ? (j.querySelector('.acn-modal-cab h1') || { innerText: null }).innerText : null,
+      retorno: [...document.querySelectorAll('.acn-modal-cab h1')].some(x => /Registrar retorno/.test(x.innerText)), origem: location.origin + location.pathname,
     };
   }, JVP);
   const esperarVistoriaP = (page, ms = 40000) => page.waitForSelector(JVP, { timeout: ms });
@@ -3993,7 +4006,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     await esperarSistema(page); await page.waitForSelector('.acn-acoes-linha', { timeout: 40000 }); await espera(900);
     const antes = await estadoVP(page);
     confere('a tela abre sem janela e sem endereço de registro', antes.janelas === 0 && antes.hash === '#/vistorias', JSON.stringify({ j: antes.janelas, h: antes.hash }));
-    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-acoes-linha button')].find(x => x.innerText.trim() === 'VER'); b.click(); });
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-acoes-linha button')].find(x => x.innerText.trim() === 'Ver'); b.click(); });
     await esperarVistoriaP(page); await espera(900);
     let e = await estadoVP(page);
     const id = (e.hash.match(/^#\/vistorias\/vistoria\/(.+)$/) || [])[1];
@@ -4094,7 +4107,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     await page.goto(BASE, { waitUntil: 'domcontentloaded' });
     await esperarSistema(page); await espera(2000);
     await page.evaluate((id) => { window.__acnDeepLink = { vistoriaRetorno: id }; window.dispatchEvent(new CustomEvent('acn:ir-para-aba', { detail: { aba: 'vistorias' } })); }, V_EM_CAMPOP.id);
-    await page.waitForFunction(() => [...document.querySelectorAll('.modal-title')].some(x => /Registrar Retorno/.test(x.innerText)), { timeout: 40000 });
+    await page.waitForFunction(() => [...document.querySelectorAll('.acn-modal-cab h1')].some(x => /Registrar retorno/.test(x.innerText)), { timeout: 40000 });
     await espera(600);
     const e = await estadoVP(page);
     confere('a janela de retorno abre na tela das vistorias, sem janela de ficha e sem endereço de registro', e.retorno === true && e.janelas === 0 && e.hash === '#/vistorias', JSON.stringify({ r: e.retorno, j: e.janelas, h: e.hash }));
@@ -4111,7 +4124,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     const j = document.querySelector(jd);
     return {
       hash: location.hash, titulo: document.title, historico: history.length, marca: !!(history.state && history.state.acn === 1),
-      janelas: document.querySelectorAll(jd).length, demanda: j ? (j.querySelector('.modal-title') || { innerText: null }).innerText : null,
+      janelas: document.querySelectorAll(jd).length, demanda: j ? (j.querySelector('h1') || { innerText: null }).innerText : null,
       abaAtiva: aba ? aba.innerText.replace(/\s+\d+$/, '').trim() : '', origem: location.origin + location.pathname,
     };
   }, JDD);
@@ -4119,20 +4132,22 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
   const esperarSemDD = (page, ms = 15000) => page.waitForFunction((s) => !document.querySelector(s), { timeout: ms }, JDD);
   const fecharDD = (page) => page.evaluate((s) => { const b = [...document.querySelectorAll(s + ' .acn-modal-rodape button')].find(x => x.innerText.trim() === 'Fechar'); if (!b) throw new Error('não achei o botão Fechar da demanda'); b.click(); }, JDD);
   const esperarDesfechoDD = (page, ms = 25000) => page.waitForFunction(() => !/^#\/engenharia\/projeto\//i.test(location.hash), { timeout: ms }).catch(() => {});
-  /** Abre a aba Desenvolvimento e devolve os códigos das demandas que a lista mostra (dado real, só leitura). */
+  // 25/12/2026 (visual novo): as demandas passaram a ser inventadas, porque a aba abre no quadro e o cenário não precisa do banco
+  const simDD = require('../visual_novo/engenharia_dados_inventados.cjs').simular;
+  /** Abre a aba Desenvolvimento e devolve os códigos das demandas que o quadro mostra. */
   const idsDasDemandas = async (page) => {
     await page.goto(BASE + '#/engenharia', { waitUntil: 'domcontentloaded' });
-    await esperarSistema(page); await page.waitForSelector('[id^="dev-demanda-"]', { timeout: 40000 }); await espera(900);
-    return page.evaluate(() => [...document.querySelectorAll('[id^="dev-demanda-"]')].map(x => x.id.replace('dev-demanda-', '')));
+    await esperarSistema(page); await page.waitForSelector('.acn-dq-card', { timeout: 40000 }); await espera(900);
+    return page.evaluate(() => [...document.querySelectorAll('.acn-dq-card')].map(x => x.getAttribute('data-demanda')));
   };
 
   // ───────────────────────────────────────────────────────────────────────────
-  await cenario('C102 Demanda do Desenvolvimento: o botão "Abrir em janela" escreve o endereço; Voltar fecha, Avançar reabre e o Fechar volta um passo', {}, async ({ page }) => {
+  await cenario('C102 Demanda do Desenvolvimento: o botão "Abrir em janela" escreve o endereço; Voltar fecha, Avançar reabre e o Fechar volta um passo', { simular: simDD }, async ({ page }) => {
     const ids = await idsDasDemandas(page);
-    confere('a lista do Desenvolvimento tem demandas (dado real)', ids.length > 0, String(ids.length));
+    confere('o Desenvolvimento tem demandas', ids.length > 0, String(ids.length));
     const antes = await estadoDD(page);
     confere('a lista abre sem janela e sem endereço de registro', antes.janelas === 0 && antes.hash === '#/engenharia', JSON.stringify({ j: antes.janelas, h: antes.hash }));
-    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-dev-abrir button')].find(x => /Abrir em janela/.test(x.innerText)); b.click(); });
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-dq-card button')].find(x => /^Abrir$/.test(x.innerText.trim())); b.click(); });
     await esperarDD(page); await espera(900);
     let e = await estadoDD(page);
     const id = (e.hash.match(/^#\/engenharia\/projeto\/(.+)$/) || [])[1];
@@ -4151,7 +4166,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
   });
 
   // ───────────────────────────────────────────────────────────────────────────
-  await cenario('C103 Demanda do Desenvolvimento: link colado (primeira página) abre a janela; F5 reabre; o Fechar nunca sai do sistema', {}, async ({ page }) => {
+  await cenario('C103 Demanda do Desenvolvimento: link colado (primeira página) abre a janela; F5 reabre; o Fechar nunca sai do sistema', { simular: simDD }, async ({ page }) => {
     const ids = await idsDasDemandas(page);
     const end = '#/engenharia/projeto/' + ids[0];
     await abrirComoLinkColado(page, end);
@@ -4176,9 +4191,9 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     const lidas = [];
     await cenario('C104 Demanda que não existe, que não é código e com a leitura recusada: UMA mensagem, sem janela, endereço limpo', {
       simular: (url, r) => {
-        if (r.method() !== 'GET' || !url.includes('/rest/v1/engenharia_desenvolvimento?') || !url.includes('id=eq.')) return null;
+        if (r.method() !== 'GET' || !url.includes('/rest/v1/engenharia_desenvolvimento?') || !url.includes('id=eq.')) return simDD(url, r);
         lidas.push(1);
-        return modo === 'recusa' ? { status: 500, body: { message: 'erro simulado do banco' } } : null;
+        return modo === 'recusa' ? { status: 500, body: { message: 'erro simulado do banco' } } : simDD(url, r);
       },
     }, async ({ page }) => {
       const ids = await idsDasDemandas(page);
@@ -4208,7 +4223,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
   }
 
   // ───────────────────────────────────────────────────────────────────────────
-  await cenario('C105 Demanda do Desenvolvimento: "Copiar link"; aberta com outra aba da Engenharia aberta troca para o Desenvolvimento; Voltar e Avançar', {}, async ({ page }) => {
+  await cenario('C105 Demanda do Desenvolvimento: "Copiar link"; aberta com outra aba da Engenharia aberta troca para o Desenvolvimento; Voltar e Avançar', { simular: simDD }, async ({ page }) => {
     await instalarClipboardDeTeste(page);
     const ids = await idsDasDemandas(page);
     await page.goto(BASE + '#/engenharia/projeto/' + ids[0], { waitUntil: 'domcontentloaded' });
@@ -4256,7 +4271,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
   // ───────────────────────────────────────────────────────────────────────────
   // os atalhos de dentro do sistema: a Menção da área livre e o "Abrir o projeto" da Garantia (recado interno) e a data de uma etapa no Calendário (botão "Abrir")
   await cenario('C106 Demanda do Desenvolvimento: a Menção (recado) e o botão "Abrir" do Calendário abrem a janela pelo endereço, em UM passo', {
-    simular: (url, r) => (r.method() === 'POST' && /\/rpc\/calendario_eventos/.test(url) ? { status: 200, body: EVENTOS_CAL.lista } : null),
+    simular: (url, r) => (r.method() === 'POST' && /\/rpc\/calendario_eventos/.test(url) ? { status: 200, body: EVENTOS_CAL.lista } : simDD(url, r)),
   }, async ({ page }) => {
     const ids = await idsDasDemandas(page);
     await page.goto(BASE, { waitUntil: 'domcontentloaded' });
@@ -4318,7 +4333,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     const j = document.querySelector(jt);
     return {
       hash: location.hash, titulo: document.title, historico: history.length, marca: !!(history.state && history.state.acn === 1),
-      janelas: document.querySelectorAll(jt).length, tarefa: j ? (j.querySelector('.modal-title') || { innerText: null }).innerText : null, texto: j ? j.innerText : '',
+      janelas: document.querySelectorAll(jt).length, tarefa: j ? (j.querySelector('h1') || { innerText: null }).innerText : null, texto: j ? j.innerText : '',
       abaAtiva: aba ? aba.innerText.replace(/\s+\d+$/, '').trim() : '', origem: location.origin + location.pathname,
     };
   }, JTE);
@@ -4326,10 +4341,13 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
   const esperarSemTE = (page, ms = 15000) => page.waitForFunction((s) => !document.querySelector(s), { timeout: ms }, JTE);
   const fecharTE = (page) => page.evaluate((s) => { const b = [...document.querySelectorAll(s + ' .acn-modal-rodape button')].find(x => x.innerText.trim() === 'Fechar'); if (!b) throw new Error('não achei o botão Fechar da tarefa'); b.click(); }, JTE);
   const esperarDesfechoTE = (page, ms = 25000) => page.waitForFunction(() => !/^#\/engenharia\/tarefa\//i.test(location.hash), { timeout: ms }).catch(() => {});
-  const esperarListaTE = (page, titulo) => page.waitForFunction((t) => [...document.querySelectorAll('tbody tr')].some(tr => tr.innerText.includes(t)), { timeout: 40000 }, titulo);
+  // 25/12/2026 (visual novo): Horas/Tarefas abre em Lista, com a tarefa ao lado; as concluídas ficam num grupo recolhido
+  const esperarListaTE = (page, titulo) => page.waitForFunction((t) => [...document.querySelectorAll('.acn-ht .acn-vn-item-abrir')].some(b => b.innerText.includes(t)), { timeout: 40000 }, titulo);
   /** Abre a janela da tarefa pelo menu ⋯ da linha (o botão "Abrir em janela"). */
   const abrirTePeloMenu = async (page, titulo) => {
-    await page.evaluate((t) => { const tr = [...document.querySelectorAll('tbody tr')].find(x => x.innerText.includes(t)); tr.querySelector('button[aria-label="Mais ações da tarefa"]').click(); }, titulo);
+    await page.evaluate(() => document.querySelectorAll('.acn-ht .acn-vn-grupo[aria-expanded=false]').forEach(b => b.click())); await espera(300);
+    await page.evaluate((t) => { [...document.querySelectorAll('.acn-ht .acn-vn-item-abrir')].find(x => x.innerText.includes(t)).click(); }, titulo); await espera(300);
+    await page.evaluate(() => { document.querySelector('.acn-ht .acn-vn-detalhe button[aria-label="Mais ações da tarefa"]').click(); });
     await page.waitForSelector('[role="menuitem"]', { timeout: 10000 });
     await page.evaluate(() => { const b = [...document.querySelectorAll('[role="menuitem"]')].find(x => /Abrir em janela/.test(x.innerText)); if (!b) throw new Error('não achei o item "Abrir em janela" do menu'); b.click(); });
   };
@@ -4345,7 +4363,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     await esperarTE(page); await espera(900);
     let e = await estadoTE(page);
     confere('o clique escreve o endereço da tarefa aberta, um passo novo no histórico, e a janela é uma só', e.hash === '#/engenharia/tarefa/' + TE2.id && e.janelas === 1 && e.historico === antes.historico + 1 && e.marca === true, JSON.stringify({ h: e.hash, j: e.janelas, hist: e.historico, antes: antes.historico }));
-    confere('a janela mostra a tarefa (título, observação, pausa e a explicação de onde se muda a tarefa)', e.tarefa === TE2.titulo && /observação simulada/.test(e.texto) && /motivo simulado da pausa/.test(e.texto) && /use os botões da linha/.test(e.texto), JSON.stringify({ t: e.tarefa, x: e.texto.slice(0, 200) }));
+    confere('a janela mostra a tarefa (título, observação, pausa e a explicação de onde se muda a tarefa)', e.tarefa === TE2.titulo && /observação simulada/.test(e.texto) && /motivo simulado da pausa/.test(e.texto) && /use os botões dela na lista/.test(e.texto), JSON.stringify({ t: e.tarefa, x: e.texto.slice(0, 200) }));
     await page.goBack(); await esperarSemTE(page); await espera(900);
     e = await estadoTE(page);
     confere('o Voltar fecha a janela e volta a #/engenharia/horas', e.janelas === 0 && e.hash === ENDERECO_DAS_TAREFAS_ENG, JSON.stringify({ j: e.janelas, h: e.hash }));
@@ -4504,7 +4522,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
       let al = await A(page);
       const msgs = al.filter(x => x.startsWith('Não foi possível abrir a tarefa da Engenharia'));
       confere('a tarefa de OUTRA pessoa: UMA mensagem de "não encontrei", sem janela', e.janelas === 0 && msgs.length === 1 && msgs[0] === MSG_TE_NAO_ACHOU, JSON.stringify({ j: e.janelas, h: e.hash, al }));
-      const naLista = await page.evaluate(() => [...document.querySelectorAll('tbody tr')].map(tr => tr.innerText));
+      const naLista = await page.evaluate(() => [...document.querySelectorAll('.acn-ht .acn-vn-item-abrir')].map(tr => tr.innerText));
       confere('a lista também não mostra a de outra pessoa (a regra da janela é a da lista)', naLista.some(t => t.includes(TE1.titulo)) && !naLista.some(t => t.includes(TE3.titulo)), JSON.stringify(naLista.map(t => t.slice(0, 30))));
       await LA(page);
       rhRecusado = true;

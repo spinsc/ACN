@@ -2,7 +2,8 @@
 // Nada é gravado antes do botão "Gravar"; as regras estão em CargaDeSaldo.ts.
 import { useState } from 'react';
 import { mdiDownload, mdiMagnify, mdiCheck } from '@mdi/js';
-import { Botao, BotaoFechar, Faixa } from './Interface';
+import { Botao, Faixa } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
 import { confirmar } from './Feedback';
 import { baixarPlanilha } from './ExportarPlanilha';
 import { COLUNAS_DA_CONTAGEM, emOrdemDeContagem, linhasDaPlanilhaDeContagem } from './ListaDeContagem';
@@ -92,13 +93,17 @@ export function ModalCargaDeSaldo({ currentUser, controlados, onClose, onFeito }
   const resumo = conferencia ? resumoDaConferencia(conferencia) : null;
 
   return (
-    <div className="modal-overlay acn-est-sobre">
-      <div className="modal-box acn-modal-cadastro acn-carga-jan" role="dialog" aria-label="Carregar o saldo por planilha">
-        <div className="acn-modal-cab">
-          <span className="modal-title">Carregar o saldo por planilha</span>
-          {!ocupado && <BotaoFechar onClick={onClose} />}
-        </div>
-        <div className="acn-modal-corpo">
+    <JanelaVn nome="Carregar o saldo por planilha" titulo="Carregar o saldo por planilha" tamanho="media" className="acn-carga-jan" onFechar={ocupado ? undefined : onClose} rodape={<>
+          {conferencia && !resultado && (
+            <Botao variante="primario" icone={mdiCheck} disabled={ocupado || !conferencia.prontas.length} onClick={gravar}>
+              {ocupado ? 'Gravando…' : `Gravar ${conferencia.prontas.length === 1 ? '1 item' : conferencia.prontas.length + ' itens'}`}
+            </Botao>
+          )}
+          {conferencia && <Botao icone={mdiDownload} disabled={ocupado} onClick={baixarConferencia}>{resultado ? 'Baixar o relatório' : 'Baixar a conferência'}</Botao>}
+          {conferencia && !resultado && <Botao disabled={ocupado} onClick={() => { setConferencia(null); setErro(''); }}>Trocar a planilha</Botao>}
+          {(!conferencia || resultado) && <Botao disabled={ocupado} onClick={onClose}>Fechar</Botao>}
+      </>}>
+      <div className="acn-pcp-campos">
           {erro && <Faixa tom="erro">{erro}</Faixa>}
 
           {!conferencia && (
@@ -175,18 +180,7 @@ export function ModalCargaDeSaldo({ currentUser, controlados, onClose, onFeito }
               )}
             </>
           )}
-        </div>
-        <div className="acn-modal-rodape acn-carga-rodape">
-          {conferencia && <Botao icone={mdiDownload} disabled={ocupado} onClick={baixarConferencia}>{resultado ? 'Baixar o relatório' : 'Baixar a conferência'}</Botao>}
-          {conferencia && !resultado && <Botao disabled={ocupado} onClick={() => { setConferencia(null); setErro(''); }}>Trocar a planilha</Botao>}
-          {conferencia && !resultado && (
-            <Botao variante="primario" icone={mdiCheck} disabled={ocupado || !conferencia.prontas.length} onClick={gravar}>
-              {ocupado ? 'Gravando…' : `Gravar ${conferencia.prontas.length === 1 ? '1 item' : conferencia.prontas.length + ' itens'}`}
-            </Botao>
-          )}
-          {(!conferencia || resultado) && <Botao disabled={ocupado} onClick={onClose}>Fechar</Botao>}
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }

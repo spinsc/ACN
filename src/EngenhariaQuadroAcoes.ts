@@ -6,7 +6,7 @@
 // A resposta diz se gravou; `abrir` = em vez de gravar, a tela abre o item (o caso do horário da tarefa).
 import { bancoOp as supabase } from './banco';
 import { confirmar, pedirTexto } from './Feedback';
-import { iniciarTarefa, retomarTarefa } from './HorasTarefasTab';
+import { iniciarTarefa, retomarTarefa, type TarefaEng } from './HorasTarefasTab';
 import { carregarContextoHorario, extrasAprovadas } from './HorasExtras';
 import { janelaNoInstante, segundosContados } from './HorarioContagem';
 import { abrirTrecho, fecharTrecho, situacaoDoRelogio, dentroDoExpediente } from './HorarioDemanda';
@@ -44,7 +44,7 @@ async function acaoDaTarefa(it: ItemEng, acao: AcaoDoPasso): Promise<ResultadoDa
     if (acao !== 'concluir' && !janelaNoInstante(Date.now(), ctx.feriados, extras))
       return { gravou: false, abrir: `Agora está fora do horário de contagem (segunda a sexta, no expediente) e a pessoa não tem hora extra aprovada: ${acao === 'iniciar' ? 'iniciar' : 'retomar'} fica para o horário, ou peça a hora extra pela tarefa em Horas/Tarefas.` };
     if (acao === 'iniciar' || acao === 'retomar') {
-      const erro = acao === 'iniciar' ? await iniciarTarefa(t) : await retomarTarefa(t);
+      const erro = acao === 'iniciar' ? await iniciarTarefa(t as TarefaEng) : await retomarTarefa(t as TarefaEng);
       return erro ? { gravou: false, erro: `Não foi possível ${acao} a tarefa: ${erro}.` } : { gravou: true };
     }
     if (!await confirmar(`Concluir a tarefa "${t.titulo}"?`)) return NADA;

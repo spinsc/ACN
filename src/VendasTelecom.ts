@@ -12,6 +12,7 @@ import { conferirContatoDoCard } from './ContatoObrigatorio';
 import { lerValorDigitado } from './LerValor';
 import { TIPO_RADIO } from './SeparacaoEnvio';
 import { diaISO } from './Interface';
+import { categoriaDoMotivo, MOTIVO_POR_ENGANO, SEM_MOTIVO } from './MotivosDePerda';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { CardCrm } from './DominioTipos';
 import type { Livre } from './LivreTipos';
@@ -201,15 +202,27 @@ export function passaNoFoco(foco: string, card: Livre, hoje: string, tipo: unkno
 /** O motivo que o operador escreveu ao perder ou ao o cliente desistir (o card guarda em colunas diferentes). */
 export const motivoDoEncerramento = (card: Livre, tipo: unknown) => String((String(tipo) === 'desistencia' ? card?.motivo_desistencia : card?.motivo_perda) ?? '').trim();
 
-/** Relatório de perdas: as linhas do período (pelo dia em que o card foi encerrado), o valor que se deixou de vender e o total por motivo (mesmo texto, sem diferença de caixa). `dias` 0 = sem limite. */
+/**
+ * Relatório de perdas: as linhas do período (pelo dia em que o card foi encerrado), o valor que se deixou de vender e o total por motivo da lista (perdidas e desistências).
+ * O "lançado por engano ou repetido" aparece nas linhas, mas fica fora do total, do valor e dos motivos (`porEngano` diz quantos são). `dias` 0 = sem limite.
+ */
 export function resumoDasPerdas(cards: CardCrm[], tipoDe: (c: CardCrm) => unknown, hoje: string, dias: number) {
   const corte = dias > 0 ? emDias(hoje) - dias : null;
   const linhas = cards.filter(c => ehEncerrado(tipoDe(c))).filter(c => {
     if (corte == null) return true;
     const d = diaDaData(c.atualizado_em || c.criado_em); return !!d && emDias(d) >= corte;
-  }).map(c => ({ card: c, tipo: tipoDe(c), motivo: motivoDoEncerramento(c, tipoDe(c)) || 'Sem motivo informado', quando: diaDaData(c.atualizado_em || c.criado_em), valor: Number(c.valor_registrado) || 0 }))
+  }).map(c => ({ card: c, tipo: tipoDe(c), motivo: motivoDoEncerramento(c, tipoDe(c)) || SEM_MOTIVO, quando: diaDaData(c.atualizado_em || c.criado_em), valor: Number(c.valor_registrado) || 0 }))
     .sort((a, b) => b.quando.localeCompare(a.quando));
-  const grupos = new Map<string, { motivo: string; qtd: number; valor: number }>();
-  linhas.forEach(l => { const k = l.motivo.toLowerCase(); const g = grupos.get(k) || { motivo: l.motivo, qtd: 0, valor: 0 }; g.qtd++; g.valor += l.valor; grupos.set(k, g); });
-  return { linhas, total: linhas.length, valor: linhas.reduce((s, l) => s + l.valor, 0), porMotivo: [...grupos.values()].sort((a, b) => b.qtd - a.qtd || b.valor - a.valor) };
+  const grupos = new Map<string, { motivo: string; qtd: number; valor: number; perdidas: number; desistencias: number }>();
+  const contam: typeof linhas = [];
+  linhas.forEach(l => {
+    const k = categoriaDoMotivo(motivoDoEncerramento(l.card, l.tipo));
+    if (k === MOTIVO_POR_ENGANO) return;
+    contam.push(l);
+    const g = grupos.get(k) || { motivo: k, qtd: 0, valor: 0, perdidas: 0, desistencias: 0 };
+    g.qtd++; g.valor += l.valor;
+    if (String(l.tipo) === 'desistencia') g.desistencias++; else g.perdidas++;
+    grupos.set(k, g);
+  });
+  return { linhas, total: contam.length, valor: contam.reduce((s, l) => s + l.valor, 0), porEngano: linhas.length - contam.length, porMotivo: [...grupos.values()].sort((a, b) => b.qtd - a.qtd || b.valor - a.valor) };
 }

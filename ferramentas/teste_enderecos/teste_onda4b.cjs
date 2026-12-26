@@ -270,7 +270,7 @@ async function cenaD(nome, opcoes) {
   try {
     let v = await vazamentos(page);
     confere('recém-aberta: faixa de passos, linha "Falta:" e rodapé cabem, sem rolagem lateral', v.fora.length === 0 && !v.lateralNaPagina && !v.lateralNoCorpo, v);
-    const linhaAcima = await page.evaluate(() => { const l = document.querySelector('.acn-alm-falta-linha').getBoundingClientRect(), b = [...document.querySelectorAll('.acn-alm-emb .acn-modal-rodape button')].pop().getBoundingClientRect(); return { linhaTop: Math.round(l.top), botaoTop: Math.round(b.top), larg: Math.round(l.width) }; });
+    const linhaAcima = await page.evaluate(() => { const l = document.querySelector('.acn-alm-falta-linha').getBoundingClientRect(), b = [...document.querySelectorAll('.acn-alm-emb .acn-modal-rodape > .acn-b')].pop().getBoundingClientRect(); return { linhaTop: Math.round(l.top), botaoTop: Math.round(b.top), larg: Math.round(l.width) }; });
     if (opcoes.largura < 640) confere('no celular a linha "Falta:" fica numa fileira própria, acima dos botões, com a largura toda', linhaAcima.linhaTop < linhaAcima.botaoTop && linhaAcima.larg > opcoes.largura * 0.6, linhaAcima);
     await page.screenshot({ path: path.join(FOTOS, `onda4b-D-${nome}-aberta.png`) });
     await page.type('#alm-seriais', 'ZZSERIAL1');

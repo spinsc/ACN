@@ -1,8 +1,5 @@
 /* O que deve chegar em cada linha do recebimento (Logística › Aguardando Recebimento; pedido do Matheus em 11/12/2026). */
 
-/* a janela "Ver pedido": larga o bastante para a lista de itens com código, quantidade e unidade */
-html body .modal-box.acn-modal-cadastro.acn-rec-jan { width: min(860px, 95vw); max-width: 860px; }
-
 /* a conferência item a item dentro da janela de receber */
 .acn-rec-conf-topo { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
 .acn-rec-qtd { width: 100%; max-width: 96px; min-width: 64px; box-sizing: border-box; }
@@ -20,10 +17,7 @@ html body .modal-box.acn-modal-cadastro.acn-rec-jan { width: min(860px, 95vw); m
 .acn-rec-qtdun { white-space: nowrap; }
 
 /* 11/12/2026 (melhorias de alta prioridade da aba): a barra da fila (busca, chave da DANFE, filtros, ordem, imprimir) */
-.acn-rec-barra { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; margin-bottom: 10px; }
-.acn-rec-busca { flex: 1 1 320px; min-width: 0; box-sizing: border-box; }
 .acn-rec-ordem { flex: 0 1 300px; min-width: 0; box-sizing: border-box; }   /* 300: no tablet (letra de 16 px) o texto "Previsão: a mais antiga primeiro" saía cortado em 260 */
-.acn-rec-barra .acn-chips { flex-basis: 100%; }
 
 /* as fotos escolhidas na janela de receber */
 .acn-rec-fotos { list-style: none; margin: 6px 0 0; padding: 0; display: grid; gap: 4px; }
@@ -35,7 +29,6 @@ th.acn-rec-marca, td.acn-rec-marca { width: 56px; text-align: center; }
 th.acn-rec-marca { font-size: 11px; white-space: normal; line-height: 1.2; }
 .acn-rec-levar { margin-top: 2px; font-size: 12px; }
 .acn-rec-atualizada { margin-left: 8px; font-size: 12px; font-weight: normal; }
-.acn-rec-dia { margin-top: 14px; }
 .acn-rec-dias { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .acn-rec-dia-campo { width: auto; max-width: 170px; min-width: 0; box-sizing: border-box; }
 .acn-rec-dia-resumo { margin-bottom: 8px; font-size: 13px; }
@@ -51,20 +44,20 @@ body.dark .acn-rec-serie-aviso { color: #f3c178; }   /* o âmbar do modo escuro 
 .acn-rec-card .acn-faixa, [data-faixa-chave] .acn-faixa, .acn-rec-dia .acn-faixa { flex-wrap: wrap; }
 .acn-rec-card .acn-faixa-texto, [data-faixa-chave] .acn-faixa-texto, .acn-rec-dia .acn-faixa-texto { flex: 1 1 240px; }
 /* campo e botão da mesma linha têm a mesma altura em qualquer largura (o campo é 32 px no computador e 38 px abaixo de ~900 px; o botão pequeno é sempre 32): a linha estica os dois */
-.acn-rec-barra, .acn-rec-dias { align-items: stretch; }
-.acn-rec-barra > .acn-b.acn-b-p, .acn-rec-dias > .acn-b.acn-b-p { height: auto; }   /* o botão pequeno tem altura fixa (28 px) e não esticaria */
+.acn-rec-dias { align-items: stretch; }
+.acn-rec-dias > .acn-b.acn-b-p { height: auto; }   /* o botão pequeno tem altura fixa (28 px) e não esticaria */
 .acn-rec-dias > .acn-fraco { align-self: center; }
 @media (max-width: 640px) { .acn-rec-ordem { flex: 1 1 100%; } }
 
 /* 11/12/2026 (espaço entre os campos da janela de receber): o .form-group fora de um .form-row não tem margem embaixo, então o rótulo do campo seguinte (Outros números de série, Fotos) ficava colado no campo de cima, e a conferência colada na dica das fotos */
-.acn-rec-modal > .form-group { margin-bottom: 12px; }
+.acn-rec-corpo > .form-group { margin-bottom: 12px; }
 /* 14/12/2026: no celular as três opções da conferência saíam empilhadas com larguras diferentes (só a marcada tinha caixa, do tamanho do texto) */
 @media (max-width: 640px) {
   .acn-rec-modal .acn-chips { display: flex; flex-direction: column; }
   .acn-rec-modal .acn-chips button { width: 100%; justify-content: center; }
 }
-.acn-rec-modal > .acn-ajuda { margin-bottom: 8px; }   /* o texto das notas do fornecedor ficava colado no rótulo do número da NF */
-.acn-rec-modal > .acn-quadro { margin-bottom: 10px; }
+.acn-rec-corpo > .acn-ajuda { margin-bottom: 8px; }   /* o texto das notas do fornecedor ficava colado no rótulo do número da NF */
+.acn-rec-corpo > .acn-quadro { margin-bottom: 10px; }
 
 /* 14/12/2026: no tablet em pé a fila passava 49 px da largura e a coluna fixa "Ação" cobria a "Previsão" (o menu ⋯ sozinho não bastou). Só nessa faixa: menos espaço dos lados das células e "Mesma NF" em duas linhas */
 @media (min-width: 640px) and (max-width: 900px) {

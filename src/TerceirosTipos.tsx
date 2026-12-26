@@ -2,8 +2,11 @@
 // Cada tipo carrega duas regras que o Admin muda sem mexer em código: QUEM MARCA A DATA (película, plotagem e pintura: a Adaptação; os outros: quem pediu) e ONDE costuma ser feito.
 // Só o Admin cadastra e corrige (o banco recusa os outros); os demais só leem. Nada se apaga: o tipo se desativa, porque os serviços já pedidos apontam para ele.
 import React, { useMemo, useState } from 'react';
-import { mdiClose, mdiPlus, mdiPencilOutline, mdiCancel, mdiRestore } from '@mdi/js';
-import { Botao, Faixa, Selo } from './Interface';
+import { mdiPlus, mdiPencilOutline, mdiCancel, mdiRestore } from '@mdi/js';
+import { Botao, Faixa } from './Interface';
+import { AcoesVn, BarraVn, DadosVn, LinhaVn, ParteVn, SeloVn, TituloVn } from './VisualNovo';   // visual novo (etapa 11, 25/12/2026)
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
 import { confirmar } from './Feedback';
 import { logChange } from './AuditSystem';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -38,13 +41,12 @@ export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-terc-box" role="dialog" aria-label={tipo ? 'Editar tipo de serviço' : 'Cadastrar tipo de serviço'}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">{tipo ? 'Editar tipo de serviço' : 'Cadastrar tipo de serviço'}</span>
-          <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn nome={tipo ? 'Editar tipo de serviço' : 'Cadastrar tipo de serviço'} titulo={tipo ? 'Editar tipo de serviço' : 'Cadastrar tipo de serviço'} tamanho="media" className="acn-tcv" onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : (tipo ? 'Salvar' : 'Cadastrar')}</Botao>
+        <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-form-cheio acn-tcv-corpo">
           <div className="acn-terc-grade">
             <div className="acn-terc-campo acn-terc-largo"><label className="acn-label" htmlFor="terc-t-nome">Nome do tipo de serviço *</label>
               <input id="terc-t-nome" className="acn-input" value={form.nome} autoFocus onChange={e => set('nome', e.target.value)} placeholder="Ex.: Película, Lavagem, Pintura eletrostática" /></div>
@@ -75,18 +77,13 @@ export function ModalTipo({ tipo = null, tipos, onClose, aoSalvar, currentUser }
             </div>
           </div>
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : (tipo ? 'Salvar' : 'Cadastrar')}</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
 /** A aba "Tipos de serviço": a lista com as regras de cada um; cadastrar, editar, desativar e reativar (o Admin e quem ele autorizou). */
-export function TiposDeTerceiros({ tipos, prestadores, erro, onMudou, podeEditar, currentUser }: { tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; erro?: string | null; onMudou: () => void; podeEditar?: boolean; currentUser: UsuarioLogado }) {
+export function TiposDeTerceiros({ tipos, prestadores, erro, onMudou, podeEditar, currentUser, visao, troca }: { /** Lista ou Tabela, e os botões que trocam */ visao: string; troca: React.ReactNode; tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; erro?: string | null; onMudou: () => void; podeEditar?: boolean; currentUser: UsuarioLogado }) {
   const [modal, setModal] = useState<Livre | null>(null);       // { tipo } | {}
   const [aviso, setAviso] = useState('');
 
@@ -107,53 +104,94 @@ export function TiposDeTerceiros({ tipos, prestadores, erro, onMudou, podeEditar
   };
 
   const colunas = podeEditar ? 7 : 5;
+  const [escolhido, setEscolhido] = useState<string | null>(null);
+
+  const inativo = (t: TipoDeServico) => !t.ativo && <SeloVn>Inativo</SeloVn>;
+  const ajuda = (
+    <p className="acn-ajuda acn-tcv-ajuda">
+      Cada tipo diz quem marca a data e onde o serviço costuma ser feito. Nos serviços da Adaptação (película, plotagem e pintura) quem pede só diz a data que gostaria e a Adaptação marca o dia;
+      nos demais, quem pediu marca. {podeEditar ? 'Nada se apaga: um tipo que não se usa mais fica inativo.' : 'Só o Admin e quem ele autorizou mudam os tipos.'}
+    </p>
+  );
+
+  const ficha = (daLista: TipoDeServico) => {
+    const t = tipos.find(x => x.id === daLista.id) ?? daLista;
+    return (
+      <div data-teste="detalhe-tipo">
+        <TituloVn selos={inativo(t)}>{t.nome}</TituloVn>
+        {podeEditar && (
+          <AcoesVn fim={t.ativo
+            ? <Botao variante="discreto" icone={mdiCancel} onClick={() => mudarAtivo(t, false)}>Desativar</Botao>
+            : <Botao icone={mdiRestore} onClick={() => mudarAtivo(t, true)}>Reativar</Botao>}>
+            <Botao variante="primario" icone={mdiPencilOutline} onClick={() => setModal({ tipo: t })}>Editar</Botao>
+          </AcoesVn>
+        )}
+        <DadosVn dados={[
+          { rotulo: 'Quem marca a data', valor: rotuloDeQuemMarca(t.quem_marca_data) },
+          { rotulo: 'Onde costuma ser feito', valor: rotuloDoOnde(t.onde_padrao) },
+          { rotulo: 'Ordem em lote', valor: t.usa_ordem_em_lote ? 'Sim' : 'Não', titulo: 'Usa ordem de serviço em lote: vários carros ou peças vão juntos numa só ordem, assinada pelo prestador' },
+          { rotulo: 'Prestadores', valor: prestadoresPorTipo[t.id] || 0, titulo: 'Prestadores ativos que marcaram este serviço' },
+          ...(podeEditar ? [{ rotulo: 'Posição', valor: t.ordem }] : []),
+        ]} />
+      </div>
+    );
+  };
 
   return (
-    <div className="acn-terc">
-      <div className="acn-cmp-cab">
-        <div className="acn-cmp-cab-esq">
-          <h2 className="acn-cmp-titulo">Tipos de serviço</h2>
-          {podeEditar && <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => setModal({})}>Cadastrar tipo</Botao>}
+    <>
+      <div className="acn-pcp-topo" data-aberta={visao === 'lista' && escolhido ? '' : undefined}>
+        <BarraVn direita={<>{troca}{podeEditar && <Botao variante="primario" icone={mdiPlus} onClick={() => setModal({})}>Cadastrar tipo</Botao>}</>}>
+          <strong className="acn-tcv-nome-da-aba">Tipos de serviço</strong>
+        </BarraVn>
+        {visao === 'lista' && ajuda}
+      </div>
+      {(erro || aviso) && (
+        <div className="acn-pcp-faixas acn-tcv-faixas-dentro">
+          {erro && <Faixa tom="erro">Não foi possível ler os tipos de serviço ({erro}). A lista abaixo pode estar desatualizada ou incompleta.</Faixa>}
+          {aviso && <Faixa tom="erro">{aviso}</Faixa>}
         </div>
-      </div>
-      <div className="acn-ajuda">
-        Cada tipo diz quem marca a data e onde o serviço costuma ser feito. Nos serviços da Adaptação (película, plotagem e pintura) quem pede só diz a data que gostaria e a Adaptação marca o dia;
-        nos demais, quem pediu marca. {podeEditar ? 'Nada se apaga: um tipo que não se usa mais fica inativo.' : 'Só o Admin e quem ele autorizou mudam os tipos.'}
-      </div>
-      {erro && <Faixa tom="erro">Não foi possível ler os tipos de serviço ({erro}). A lista abaixo pode estar desatualizada ou incompleta.</Faixa>}
-      {aviso && <Faixa tom="erro">{aviso}</Faixa>}
-      <div className="acn-rolagem">
-        <table className="acn-tabela acn-densa">
-          <thead><tr><th>Tipo</th><th>Quem marca a data</th><th>Onde costuma ser feito</th><th title="Usa ordem de serviço em lote: vários carros ou peças vão juntos numa só ordem, assinada pelo prestador">Ordem em lote</th><th>Prestadores</th>{podeEditar && <th>Posição</th>}{podeEditar && <th>Ações</th>}</tr></thead>
-          <tbody>
-            {tipos.map(t => (
-              <tr key={t.id} className={t.ativo ? '' : 'acn-terc-inativo'}>
-                <td><strong>{t.nome}</strong>{!t.ativo && <> <Selo familia="neutro" ponto={false}>Inativo</Selo></>}</td>
-                <td>{rotuloDeQuemMarca(t.quem_marca_data)}</td>
-                <td>{rotuloDoOnde(t.onde_padrao)}</td>
-                <td>{t.usa_ordem_em_lote ? 'Sim' : '—'}</td>
-                <td className="acn-num" title="Prestadores ativos que marcaram este serviço">{prestadoresPorTipo[t.id] || 0}</td>
-                {podeEditar && <td className="acn-num">{t.ordem}</td>}
-                {podeEditar && (
-                  <td className="acn-dir acn-terc-acoes">
-                    <Botao pequeno variante="discreto" icone={mdiPencilOutline} aria-label={`Editar ${t.nome}`} title="Editar" onClick={() => setModal({ tipo: t })} />
-                    {t.ativo
-                      ? <Botao pequeno variante="discreto" icone={mdiCancel} aria-label={`Desativar ${t.nome}`} title="Desativar" onClick={() => mudarAtivo(t, false)} />
-                      : <Botao pequeno variante="discreto" icone={mdiRestore} aria-label={`Reativar ${t.nome}`} title="Reativar" onClick={() => mudarAtivo(t, true)} />}
-                  </td>
+      )}
+      {visao === 'lista' ? (
+        <ListaDetalhe<TipoDeServico> itens={tipos} chave={t => t.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de tipos" detalhe={ficha} avisoFora={erro ? null : undefined}
+          linha={t => <ItemVn codigo={t.nome} selo={inativo(t)} titulo={`Marca a data: ${rotuloDeQuemMarca(t.quem_marca_data)}`} sub={[rotuloDoOnde(t.onde_padrao), t.usa_ordem_em_lote && 'ordem em lote'].filter(Boolean).join(' · ')} />}
+          aviso={tipos.length ? undefined : <div className="acn-empty">Nenhum tipo de serviço cadastrado.</div>} semEscolha="Escolha um tipo de serviço para ver as regras dele." />
+      ) : (
+        <>
+          {ajuda}
+          <div className="acn-rolagem acn-tcv-tabela">
+            <table className="acn-tabela acn-densa">
+              <thead><tr><th>Tipo</th><th>Quem marca a data</th><th>Onde costuma ser feito</th><th title="Usa ordem de serviço em lote: vários carros ou peças vão juntos numa só ordem, assinada pelo prestador">Ordem em lote</th><th>Prestadores</th>{podeEditar && <th>Posição</th>}{podeEditar && <th>Ações</th>}</tr></thead>
+              <tbody>
+                {tipos.map(t => (
+                  <tr key={t.id} className={t.ativo ? '' : 'acn-terc-inativo'}>
+                    <td><strong>{t.nome}</strong> {inativo(t)}</td>
+                    <td>{rotuloDeQuemMarca(t.quem_marca_data)}</td>
+                    <td>{rotuloDoOnde(t.onde_padrao)}</td>
+                    <td>{t.usa_ordem_em_lote ? 'Sim' : '—'}</td>
+                    <td className="acn-num" title="Prestadores ativos que marcaram este serviço">{prestadoresPorTipo[t.id] || 0}</td>
+                    {podeEditar && <td className="acn-num">{t.ordem}</td>}
+                    {podeEditar && (
+                      <td className="acn-dir acn-terc-acoes">
+                        <Botao pequeno variante="discreto" icone={mdiPencilOutline} aria-label={`Editar ${t.nome}`} title="Editar" onClick={() => setModal({ tipo: t })} />
+                        {t.ativo
+                          ? <Botao pequeno variante="discreto" icone={mdiCancel} aria-label={`Desativar ${t.nome}`} title="Desativar" onClick={() => mudarAtivo(t, false)} />
+                          : <Botao pequeno variante="discreto" icone={mdiRestore} aria-label={`Reativar ${t.nome}`} title="Reativar" onClick={() => mudarAtivo(t, true)} />}
+                      </td>
+                    )}
+                  </tr>
+                ))}
+                {tipos.length === 0 && (
+                  <tr><td colSpan={colunas} className="acn-centro acn-fraco">Nenhum tipo de serviço cadastrado.</td></tr>
                 )}
-              </tr>
-            ))}
-            {tipos.length === 0 && (
-              <tr><td colSpan={colunas} className="acn-centro acn-fraco">Nenhum tipo de serviço cadastrado.</td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
       {modal && (
         <ModalTipo tipo={modal.tipo || null} tipos={tipos} currentUser={currentUser}
           onClose={() => setModal(null)} aoSalvar={() => { setModal(null); onMudou(); }} />
       )}
-    </div>
+    </>
   );
 }

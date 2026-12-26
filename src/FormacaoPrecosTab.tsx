@@ -16,7 +16,7 @@ import { anexarValoresAosItens, gravarValoresDoItem } from './CadastroItensValor
 import { confirmar, pedirTexto } from './Feedback';
 import { tratarFalhaDeArquivoNovo } from './VersaoNova';
 import { Faixa, Botao, Selo, Chips, Abas, Tag, SelectBusca } from './Interface';
-import { raizDaCotacao, ultimaVersaoDe } from './FormacaoFamilia';
+import { raizDaCotacao, ultimaVersaoDe, idsQueNaoVieram, TEXTO_DE_OUTRO_SETOR } from './FormacaoFamilia';
 import { OrdensDeCompraDaFormacao } from './FormacaoOrdensCompra';
 import ExcluirFormacaoModal from './ExcluirFormacaoModal';
 import FormacoesExcluidas from './FormacoesExcluidas';
@@ -38,7 +38,7 @@ import { mdiClose, mdiPlus, mdiPencilOutline, mdiTagOutline, mdiContentSaveOutli
 import type { Formacao } from './DominioTipos';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { EstruturaFormacao } from './FormacaoCalculo';
-import type { ParamsDaFormacao, ItemDaFormacao, ResultadoDoItem, ItemDoCatalogo, ProdutoDoCatalogo, CategoriaDaFormacao, OpDaBusca, UltimaAlteracao, VinculoDaFormacao, VinculoDeCotacao, FormDoItemNovo, FormacaoVinculada, PropostaDaFormacao, PlataformaDaFormacao, ResumoDePlataforma, LinhaDoResumo, RascunhoDaFormacao, PayloadDaFormacao, ConflitoDeEdicao, LinhaDeComposicao, LogDaFormacao, VersaoDoHistorico, FormacaoParaExcluir } from './FormacaoTipos';
+import type { ParamsDaFormacao, FichaDaFormacao, ItemDaFormacao, ResultadoDoItem, ItemDoCatalogo, ProdutoDoCatalogo, CategoriaDaFormacao, OpDaBusca, UltimaAlteracao, VinculoDaFormacao, VinculoDeCotacao, FormDoItemNovo, FormacaoVinculada, PropostaDaFormacao, PlataformaDaFormacao, ResumoDePlataforma, LinhaDoResumo, RascunhoDaFormacao, PayloadDaFormacao, ConflitoDeEdicao, LinhaDeComposicao, LogDaFormacao, VersaoDoHistorico, FormacaoParaExcluir } from './FormacaoTipos';
 
 // ─── CONSTANTS ───────────────────────────────────────────────────────────────
 const MOEDAS = ['REAL', 'DOLAR', 'EURO'];
@@ -279,7 +279,7 @@ function GerenciarCategorias({ onMudou }: { onMudou?: () => void }) {
     if (error) { alert('Erro ao renomear: ' + error.message); return; }
     // a formação guarda o NOME da categoria: renomear leva junto as formações dela
     // Etapa 7.59 (07/10/2026): este segundo passo ignorava o erro — a categoria mudava de nome e as formações ficavam com o nome antigo
-    const { error: erroFormacoes } = await supabase.from('cotacoes_precos').update({ tipo: nome.trim() }).eq('tipo', c.nome);
+    const { error: erroFormacoes } = await supabase.rpc('formacao_renomear_categoria', { p_de: c.nome, p_para: nome.trim() });   // onda 6e: leva também as que a pessoa não vê
     if (erroFormacoes) alert('A categoria foi renomeada, mas as formações dela NÃO acompanharam o novo nome (' + erroFormacoes.message + '). Renomeie de novo para tentar outra vez ou avise o suporte.');
     carregar(); onMudou?.();
   };
@@ -393,7 +393,7 @@ function ModalCarregar({ modelos, carregando, onCarregar, onExcluir, onClose, er
           {erro && <Faixa tom="erro">Não foi possível ler os modelos ({erro}). Isso não quer dizer que não haja modelo salvo.</Faixa>}
           {carregando && <div className="acn-fp-vazio">Carregando...</div>}
           {!carregando && lista.length === 0 && !erro && (
-            <div className="acn-fp-vazio">Nenhum modelo salvo.</div>
+            <div className="acn-fp-vazio">Nenhuma formação sua ou do seu setor.</div>
           )}
           {!carregando && agruparPorCategoria(lista).map(g => (
             <div key={g.nome}>
@@ -1456,7 +1456,7 @@ function AbaPrecoFormados({ currentUser, onEditar, onClonar, abrirRegistro = nul
       {erroLeitura && <Faixa tom="erro" acao={<Botao pequeno onClick={carregarCotacoes}>Tentar de novo</Botao>}>Não foi possível ler as formações ({erroLeitura}). Isso não quer dizer que não haja formação salva{cotacoes.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.</Faixa>}
       {carregando && <div className="acn-fp-vazio">Carregando...</div>}
       {!carregando && cotacoes.length === 0 && !erroLeitura && (
-        <div className="acn-fp-vazio">Nenhuma cotação salva.</div>
+        <div className="acn-fp-vazio">Nenhuma formação sua ou do seu setor.</div>
       )}
       {!carregando && cotacoes.length > 0 && cotacoesFiltradas.length === 0 && (
         <div className="acn-fp-vazio">{'Nenhum preço formado encontrado' + (buscaPF.trim() ? ' para "' + buscaPF.trim() + '"' : '')}.</div>
@@ -1801,6 +1801,7 @@ function ResumoFormacaoModal({ estrutura, titulo, categoria, versao, multiplicad
 function FormacoesVinculadasEntreSi({ cotacaoId, currentUser, aoAbrir }: { cotacaoId: string | null; currentUser: UsuarioLogado; aoAbrir: (id: string) => void }) {
   const [raiz, setRaiz] = useState<string | null>(null);
   const [vinculadas, setVinculadas] = useState<{ raiz: string; cot: FormacaoVinculada }[]>([]);
+  const [deOutroSetor, setDeOutroSetor] = useState(0);   // onda 6e: vinculadas que a pessoa não vê
   const [erro, setErro] = useState('');
   const [adicionando, setAdicionando] = useState(false);
   const [candidatas, setCandidatas] = useState<{ raiz: string; cot: FormacaoVinculada }[]>([]);
@@ -1817,7 +1818,7 @@ function FormacoesVinculadasEntreSi({ cotacaoId, currentUser, aoAbrir }: { cotac
       .or(`raiz_id.eq.${minha},raiz_relacionada_id.eq.${minha}`);
     if (erroLig) { setErro(erroLig.message); return; }
     const outras = [...new Set((ligacoes || []).map((l) => (l.raiz_id === minha ? l.raiz_relacionada_id : l.raiz_id)))];
-    if (!outras.length) { setErro(''); setVinculadas([]); return; }
+    if (!outras.length) { setErro(''); setVinculadas([]); setDeOutroSetor(0); return; }
     const lista = outras.join(',');
     const { data: cots, error: erroCots } = await supabase.from('cotacoes_precos')
       .select('id,nome,versao,versao_raiz_id,criado_em,itens,parametros_globais,status,orgao_cliente').or(`id.in.(${lista}),versao_raiz_id.in.(${lista})`);
@@ -1826,6 +1827,7 @@ function FormacoesVinculadasEntreSi({ cotacaoId, currentUser, aoAbrir }: { cotac
     const porFamilia = new Map<string, FormacaoVinculada[]>();
     (cots || []).forEach((c) => { const k = raizDaCotacao(c); porFamilia.set(k, [...(porFamilia.get(k) || []), c]); });
     setVinculadas([...porFamilia.entries()].map(([r, l]) => ({ raiz: r, cot: ultimaVersaoDe(l) })));
+    setDeOutroSetor(outras.filter(r => !porFamilia.has(r)).length);
   }, [cotacaoId]);
   useEffect(() => { carregar(); }, [carregar]);
 
@@ -1864,7 +1866,8 @@ function FormacoesVinculadasEntreSi({ cotacaoId, currentUser, aoAbrir }: { cotac
         {!adicionando && <Botao pequeno icone={mdiPlus} onClick={abrirEscolha}>Vincular outra formação</Botao>}
       </div>
       {erro && <div className="acn-fp-relac-erro">Não foi possível ler as formações vinculadas ({erro}).</div>}
-      {!erro && !vinculadas.length && !adicionando && <div className="acn-ajuda">Nenhuma. Vincule quando uma formação depender ou se relacionar com outra (por exemplo, a de um parceiro).</div>}
+      {!erro && deOutroSetor > 0 && <div className="acn-ajuda">Mais {deOutroSetor} de outro setor: só quem é do setor dela, os gerentes e o Admin a abrem.</div>}
+      {!erro && !vinculadas.length && !deOutroSetor && !adicionando && <div className="acn-ajuda">Nenhuma. Vincule quando uma formação depender ou se relacionar com outra (por exemplo, a de um parceiro).</div>}
       {vinculadas.map((v) => {
         const total = estruturaFormacao(v.cot.itens || [], v.cot.parametros_globais || {}, calcItem).geral.totVendas;
         return (
@@ -1906,6 +1909,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   };
   const [erroModelos, setErroModelos]       = useState('');
   const [erroVinculo, setErroVinculo]       = useState('');
+  const [vinculoDeOutroSetor, setVinculoDeOutroSetor] = useState<FichaDaFormacao[]>([]);   // onda 6e: formações deste processo que a pessoa não vê
   const [erroPlataformas, setErroPlataformas] = useState('');
   const [plataformaGravada, setPlataformaGravada] = useState<string | null>(null);   // a plataforma com que a formação foi aberta: mesmo desativada, continua na lista de escolha
   const [params, setParams]           = useState<ParamsDaFormacao>({ ...PARAMS_PADRAO });
@@ -2216,10 +2220,15 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
       .select('cotacao_id').eq('tipo', vinculo.tipo).eq('processo_id', vinculo.id);
     if (erroVinc) { setErroVinculo(erroVinc.message); setCarregandoVinculo(false); return; }   // 7.59: lia como "nenhuma formação neste processo" (a tela abria vazia e dava para criar uma duplicada)
     const ids = [...new Set((vinc || []).map((v) => v.cotacao_id))];
-    if (!ids.length) { setErroVinculo(''); setFormacoesVinculo([]); setCarregandoVinculo(false); return; }
+    if (!ids.length) { setErroVinculo(''); setFormacoesVinculo([]); setVinculoDeOutroSetor([]); setCarregandoVinculo(false); return; }
     const { data, error: erroForm } = await supabase.from('cotacoes_precos').select('*').in('id', ids).order('criado_em', { ascending: false });
     if (erroForm) { setErroVinculo(erroForm.message); setCarregandoVinculo(false); return; }
+    // Etapa 17, onda 6e: a ligada que o banco não entregou é de outro setor. Diz qual é e de quem (sem preço), senão a pessoa acha que não há e cria outra.
+    const faltam = idsQueNaoVieram(ids, data || []);
+    const { data: fichas, error: erroFichas } = faltam.length ? await supabase.rpc('formacao_fichas', { p_ids: faltam }) : { data: [], error: null };
+    if (erroFichas) { setErroVinculo(erroFichas.message); setCarregandoVinculo(false); return; }
     setErroVinculo('');
+    setVinculoDeOutroSetor((fichas || []) as FichaDaFormacao[]);
     setFormacoesVinculo(data || []);
     setCarregandoVinculo(false);
   }, [vinculo?.tipo, vinculo?.id]);
@@ -2293,21 +2302,22 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     if (!atual) return;
     if (temNaoSalvo && !await confirmar('Há alterações não salvas nesta formação. Desvincular mesmo assim? (as alterações ficam só no rascunho)')) return;
     if (!await confirmar(`Desvincular "${atual.nome || 'formação sem nome'}" (v${atual.versao || 1}) deste processo?\n\n` +
-      'A formação NÃO é apagada: continua em Formação de Preços e nos outros processos a que estiver ligada.')) return;
-    const { error } = await supabase.from('cotacoes_precos_vinculos').delete()
-      .eq('cotacao_id', editandoId).eq('tipo', vinculo.tipo).eq('processo_id', vinculo.id);
-    if (error) { alert('Erro ao desvincular: ' + error.message); return; }
-    // a coluna antiga (crm_oportunidade_id / licitacao_id) também apontava para cá
-    const coluna = vinculo.tipo === 'crm' ? 'crm_oportunidade_id' : 'licitacao_id';
-    // 7.59: estes dois passos ignoravam o erro; a coluna antiga que sobrava fazia a formação continuar aparecendo neste processo
-    const { error: erroColuna } = await supabase.from('cotacoes_precos').update({ [coluna]: null } as any).eq('id', editandoId).eq(coluna, vinculo.id);   // any-ok: coluna escolhida em tempo de execução (crm_oportunidade_id ou licitacao_id)
-    if (erroColuna) alert('Desvinculada, mas a ligação antiga da formação com este processo NÃO foi limpa (' + erroColuna.message + '): ela pode continuar aparecendo aqui.');
+      'A formação NÃO é apagada: continua em Formação de Preços e nos outros processos a que estiver ligada. Se ela for de outro setor e você a via só por este processo, deixa de vê-la.')) return;
+    // onda 6e: o histórico entra ANTES. Quem via a formação só pela ligação perde o acesso ao desligar, e a linha seria recusada.
     const { error: erroLogDes } = await supabase.from('cotacoes_precos_log').insert([{
       cotacao_id: editandoId, tipo: 'desvinculada',
       descricao: `Desvinculada de ${vinculo.tipo === 'crm' ? 'oportunidade do CRM' : 'licitação'}${rotulo ? ' "' + rotulo + '"' : ''}.`,
       usuario_id: currentUser?.id || null, usuario_nome: currentUser?.nome || currentUser?.email || 'Sistema',
     }]);
-    if (erroLogDes) console.warn('Falha ao registrar a desvinculação no histórico:', erroLogDes.message);
+    if (erroLogDes) { alert('Não foi possível desvincular: o histórico da formação não aceitou o registro (' + erroLogDes.message + ').'); return; }
+    // a coluna antiga (crm_oportunidade_id / licitacao_id) também aponta para cá; é limpa antes do vínculo pelo mesmo motivo
+    const coluna = vinculo.tipo === 'crm' ? 'crm_oportunidade_id' : 'licitacao_id';
+    // 7.59: estes dois passos ignoravam o erro; a coluna antiga que sobrava fazia a formação continuar aparecendo neste processo
+    const { error: erroColuna } = await supabase.from('cotacoes_precos').update({ [coluna]: null } as any).eq('id', editandoId).eq(coluna, vinculo.id);   // any-ok: coluna escolhida em tempo de execução (crm_oportunidade_id ou licitacao_id)
+    if (erroColuna) alert('A ligação antiga da formação com este processo NÃO foi limpa (' + erroColuna.message + '): ela pode continuar aparecendo aqui.');
+    const { error } = await supabase.from('cotacoes_precos_vinculos').delete()
+      .eq('cotacao_id', editandoId).eq('tipo', vinculo.tipo).eq('processo_id', vinculo.id);
+    if (error) { alert('Erro ao desvincular: ' + error.message); return; }
     const restantes = formacoesVinculo.filter((x) => x.id !== editandoId);
     await carregarFormacoesVinculo();
     if (restantes.length) { carregarModelo(restantes[0]); setEditandoId(restantes[0].id); }
@@ -2380,7 +2390,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
   const estrutura  = estruturaFormacao(itens.map(paramEfetivo), params, calcItem);
   const results    = estrutura.results;
   const lote       = Number(params.lote_qtd) || 1;
-  const { totVendas, totCustos, totDifal, totImposto, totMargem, lucroPct: lucroGeral } = estrutura.geral;
+  const { totVendas } = estrutura.geral;
 
   // ── Itens do edital (abas) — derivado direto de itens[].grupo_nome, sem
   // registro separado pra não correr risco de ficar dessincronizado. ──
@@ -3014,13 +3024,14 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
     if (itens.length === 0) { alert('Adicione itens antes de finalizar.'); return; }
     const semPdf = motivoQueNaoGeraPdf(plataformas, plataformaId, plataformasLidas);
     if (semPdf) { alert(semPdf); return; }
-    if (!await confirmar('Finalizar esta formação de preços e gerar o PDF?')) return;
+    if (!await confirmar('Finalizar esta formação de preços e gerar o PDF?\n\nO PDF fica nos anexos da OP, que qualquer setor abre: leva produtos, quantidades e preço de venda, sem custo, imposto, margem nem desconto máximo.')) return;
     setFinalizando(true);
     try {
       const { jsPDF } = await import('jspdf');
       const autoTable  = (await import('jspdf-autotable')).default;
 
       const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+      // Decisão do Matheus (25/12/2026, onda 6e): o anexo da OP é aberto por quem não pode ver a formação, então nada de custo, imposto, DIFAL, margem, lucro, desconto ou retenção aqui.
 
       // ── Cabeçalho ──
       doc.setFontSize(16);
@@ -3043,10 +3054,10 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
 
       // ── Tabelas de itens — uma seção por Item do edital, com subtotal ──
       const head = [
-        ['Produto / Descrição', 'Marca', 'Qt', 'Custo Unit.', 'Valor Unit.', 'Valor Total', 'DIFAL', 'Imposto', 'Lucro%']
+        ['Produto / Descrição', 'Marca', 'Qt', 'Valor Unit.', 'Valor Total']
       ];
       const columnStyles: Record<number, { cellWidth?: number; halign?: 'right' }> =
-        { 0: { cellWidth: 50 }, 3: { halign: 'right' }, 4: { halign: 'right' }, 5: { halign: 'right' }, 6: { halign: 'right' }, 7: { halign: 'right' }, 8: { halign: 'right' } };
+        { 0: { cellWidth: 90 }, 3: { halign: 'right' }, 4: { halign: 'right' } };
 
       let yCursor = y + 4;
       const variosLotes = estrutura.lotes.length > 1;
@@ -3076,7 +3087,7 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
             }
             const body = b.indices.map(i => {
               const item = itens[i], r = results[i];
-              return [item.produto || '—', item.marca || '—', item.qt, fmtR(r.custoUnitBrl), fmtR(r.valorUnit), fmtR(r.valorTotal), fmtR(r.totalDifal), fmtR(r.totalImposto), fmtPct(r.lucroPct)];
+              return [item.produto || '—', item.marca || '—', item.qt, fmtR(r.valorUnit), fmtR(r.valorTotal)];
             });
             autoTable(doc, {
               head, body, startY: yCursor, theme: 'grid',
@@ -3089,49 +3100,20 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
           });
           const t = ic.total;
           linhaPdf(
-            `Subtotal ${nomeItem}: unitário${ic.subgrupos.length ? ' médio' : ''} ${fmtR(ic.unit.totVendas)} × ${ic.qtd} = ${fmtR(t.totVendas)} · Custos ${fmtR(t.totCustos)} · DIFAL ${fmtR(t.totDifal)} · Impostos ${fmtR(t.totImposto)} · Margem ${fmtR(t.totMargem)} · Lucro ${fmtPct(t.lucroPct)}`);
+            `Subtotal ${nomeItem}: unitário${ic.subgrupos.length ? ' médio' : ''} ${fmtR(ic.unit.totVendas)} × ${ic.qtd} = ${fmtR(t.totVendas)}`);
           yCursor += 2;
         });
         if (variosLotes) {
-          linhaPdf(`TOTAL ${lc.nome}: unitário (total ÷ ${lc.qtd} un.) ${fmtR(lc.unit.totVendas)} · total ${fmtR(lc.total.totVendas)} · margem ${fmtR(lc.total.totMargem)} · lucro ${fmtPct(lc.total.lucroPct)}`, [30, 58, 95]);
+          linhaPdf(`TOTAL ${lc.nome}: unitário (total ÷ ${lc.qtd} un.) ${fmtR(lc.unit.totVendas)} · total ${fmtR(lc.total.totVendas)}`, [30, 58, 95]);
           yCursor += 3;
         }
       });
 
       const finalY = yCursor + 5;
 
-      // ── Resumo financeiro ──
       doc.setFont('helvetica', 'bold');
       doc.setFontSize(10);
-      doc.text('RESUMO FINANCEIRO', 14, finalY);
-      doc.setFont('helvetica', 'normal');
-      doc.setFontSize(9);
-      let ry = finalY + 6;
-      doc.text(`Total de Vendas: ${fmtR(totVendas)}`, 14, ry); ry += 5;
-      doc.text(`Total Impostos: ${fmtR(totImposto)}`, 14, ry); ry += 5;
-      doc.text(`Total DIFAL: ${fmtR(totDifal)}`, 14, ry); ry += 5;
-      doc.text(`Margem Real: ${fmtR(totMargem)}`, 14, ry); ry += 5;
-      doc.text(`Lucro % Geral: ${fmtPct(lucroGeral)}`, 14, ry); ry += 5;
-      if (plataformaSelecionada) {
-        doc.text(`Desconto Plataforma (${descontoPlatPct}%): ${fmtR(descontoPlat)}`, 14, ry); ry += 5;
-        doc.text(`Retenção Plataforma (${retencaoPlatPct}%): ${fmtR(retencaoPlat)}`, 14, ry); ry += 5;
-        doc.text(`Líquido c/ Plataforma: ${fmtR(totalLiquidoPlat)}`, 14, ry); ry += 5;
-      }
-
-      // ── Campo de desconto máximo ──
-      ry += 4;
-      doc.setDrawColor(220, 38, 38);
-      doc.setLineWidth(0.5);
-      doc.rect(12, ry - 4, 186, 14);
-      doc.setFont('helvetica', 'bold');
-      doc.setFontSize(10);
-      doc.setTextColor(220, 38, 38);
-      doc.text(`Desconto máximo autorizado para negociação: ${descontoMaximoPct}%`, 15, ry + 2);
-      doc.setFont('helvetica', 'italic');
-      doc.setFontSize(8);
-      doc.setTextColor(150, 60, 60);
-      doc.text('Referência para o vendedor durante a negociação. Não ultrapassar este percentual.', 15, ry + 7);
-      doc.setTextColor(0, 0, 0);
+      doc.text(`Total de Vendas: ${fmtR(totVendas)}`, 14, finalY);
 
       // ── Upload para Supabase Storage ──
       const pdfBlob = doc.output('blob');
@@ -3388,6 +3370,11 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
           {erroVinculo && (
             <Faixa tom="erro" acao={<Botao pequeno onClick={carregarFormacoesVinculo}>Tentar de novo</Botao>}>
               Não foi possível ler as formações deste processo ({erroVinculo}). Isso não quer dizer que não haja formação salva — <strong>não crie outra antes de conseguir ler</strong>, senão ela pode ficar duplicada.
+            </Faixa>
+          )}
+          {!erroVinculo && vinculoDeOutroSetor.length > 0 && (
+            <Faixa tom="atencao">
+              {TEXTO_DE_OUTRO_SETOR} Ligada a este processo: {vinculoDeOutroSetor.map(f => `${f.nome || 'sem nome'} v${f.versao || 1}${f.criado_por ? ' (por ' + f.criado_por + ')' : ''}`).join('; ')}. Fale com essa pessoa ou com um gerente antes de criar outra, senão o processo fica com duas.
             </Faixa>
           )}
           {erroPlataformas && (
