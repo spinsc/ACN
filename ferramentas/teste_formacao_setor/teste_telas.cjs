@@ -85,6 +85,8 @@ const ir = async (t, destino, sel) => { await t.page.goto(BASE + destino, { wait
     confere('A card sem formação continua "Nenhuma cotação"', /Nenhuma cotação vinculada a este card/.test(await texto(p, '.acn-cot-vazio')), await texto(p, '.acn-cot-vazio'));
     await ir(t, '#/crm/card/' + CARDS[1].id, '.acn-crm-ab-abas'); await clicar(p, 'Cotações', '.acn-crm-ab-abas');
     confere('A card com uma que vê e outra que não: mostra a dela e diz que há outra', /ZZ Formação 32/.test(await texto(p, '.acn-cot-cartao')) && /Além destas: Tem formação de preços/.test(await texto(p, '[data-teste="cotacoes-outro-setor"]')), await texto(p, '.acn-crm-ab-dir'));
+    const ruins = await require('../visual_novo/medir.cjs').medir(p, '.acn-cot-cartao'); confere('A o cartão da cotação no card: contraste, letra e alvo', !ruins.length, ruins); await foto(p, 'card_cotacoes');
+    await clicar(p, 'Gerar Proposta', '.acn-cot-cartao'); confere('A Gerar Proposta abre por cima do card', await p.evaluate(() => { const x = document.querySelector('#cot-prazo')?.getBoundingClientRect(); return !!x && document.elementFromPoint(x.left + 5, x.top + 5)?.id === 'cot-prazo'; })); await clicar(p, 'Cancelar', '.acn-cot-ov-desc');
     confere('A sem erro de página', !t.falhasDePagina.length, t.falhasDePagina);
     const u = usar(await abrir({ usuario: pessoa('Licitações', ['crm', 'licitacoes']), simular: banco((url) => (/\/rpc\/formacao_fichas/.test(url) ? { status: 500, body: { message: 'recusa inventada' } } : null)) }));
     await ir(u, '#/crm/card/' + CARDS[0].id, '.acn-crm-ab-abas'); await clicar(u.page, 'Formação de Preços', '.acn-crm-ab-abas'); await u.page.waitForSelector('.acn-fp-corpo', { timeout: 20000 }); await espera(1200);
@@ -143,7 +145,7 @@ const ir = async (t, destino, sel) => { await t.page.goto(BASE + destino, { wait
   });
   await cena('E', async (usar) => {
     const t = usar(await abrir({ usuario: pessoa('Comercial', ['formacao_precos']), simular: banco((url) => (/\/rest\/v1\/formacao_precos_tipos/.test(url) ? { body: [{ id: 7, nome: 'Pregão', ativo: true }] } : null)), escritaSimulada: (url) => (/formacao_renomear_categoria/.test(url) ? { body: 4 } : { body: [{ id: 7 }] }) })), p = t.page;
-    await ir(t, '#/formacao-precos/precos-formados', '.acn-fp-card');
+    await ir(t, '#/formacao-precos/precos-formados', '.acn-vn-item-abrir');
     await clicar(p, 'Gerenciar categorias') || await clicar(p, 'Categorias'); await p.waitForSelector('.acn-fp-cats', { timeout: 8000 });
     await p.evaluate(() => { const b = [...document.querySelectorAll('.acn-fp-cats button')].find(x => /renomear/i.test(x.innerText + x.title + (x.getAttribute('aria-label') || ''))); b.click(); }); await espera(500);
     await p.evaluate(() => { const i = [...document.querySelectorAll('.acn-dialogo input, .acn-dialogo textarea')].pop(); const s = Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), 'value').set; s.call(i, 'Pregão novo'); i.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -183,7 +185,7 @@ const ir = async (t, destino, sel) => { await t.page.goto(BASE + destino, { wait
     const F = formacao(72, { opl_id: OP.id, opl_numero: OP.opl, desconto_maximo_pct: 7, parametros_globais: { lote_qtd: 1, difal_pct: 3, imposto_pct: 11 } });
     const t = usar(await abrir({ usuario: pessoa('Admin', []), simular: banco((url, r) => (r.method() !== 'GET' ? null : /\/rest\/v1\/cotacoes_precos\?/.test(url) ? dar(r, [F]) : /\/rest\/v1\/oples\?/.test(url) ? dar(r, [OP]) : null)), escritaSimulada: (url, m) => ({ status: m === 'POST' ? 200 : 200, body: /storage/.test(url) ? { Key: 'x', path: 'x', Id: '1' } : [{ id: 1 }] }) })), p = t.page;
     await p.evaluateOnNewDocument(() => { const B = window.Blob; window.Blob = class extends B { constructor(partes, o) { super(partes, o); if (o && /pdf/.test(o.type || '')) this.arrayBuffer().then(b => { window.__pdf = Array.from(new Uint8Array(b), c => String.fromCharCode(c)).join(''); }); } }; });
-    await ir(t, '#/formacao-precos/precos-formados', '.acn-fp-card'); await clicar(p, 'Editar', '.acn-fp-card'); await espera(1200);
+    await ir(t, '#/formacao-precos/precos-formados', '.acn-vn-item-abrir'); await p.click('.acn-vn-item-abrir'); await espera(500); await clicar(p, 'Editar', '.acn-vn-detalhe'); await espera(1200);
     await clicar(p, 'Finalizar & Anexar PDF'); const pergunta = await texto(p, '.acn-dialogo');
     await p.evaluate(() => { const b = [...document.querySelectorAll('.acn-dialogo button')].filter(x => !/cancelar|voltar|não/i.test(x.innerText)).pop(); b.click(); }); await espera(4000);
     const pdf = await p.evaluate(() => window.__pdf || ''); const falas = [...pdf.matchAll(/\(((?:\\.|[^\\)])*)\)\s*Tj/g)].map(m => m[1]).join(' | ');

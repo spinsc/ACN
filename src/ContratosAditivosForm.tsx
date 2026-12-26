@@ -144,7 +144,7 @@ export function ModalDoAditivo({ instrumento, itens, empenhos, aditivos, aditivo
   const textos = editando ? edicao : form;
 
   return (
-    <div className="modal-overlay acn-lic-overlay acn-ct-ov">
+    <div className="modal-overlay acn-vn acn-lic-overlay acn-ct-ov">
       <div ref={caixaRef} className={'modal-box acn-modal-cadastro acn-lic-jan acn-ct-form' + (larga ? ' acn-ct-form-larga' : '')} role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1}>
         <div className="acn-modal-cab">
           <span className="modal-title"><Icone path={editando ? mdiFileDocumentOutline : mdiFilePlusOutline} size={18} />{titulo}</span>
@@ -325,14 +325,14 @@ export function ModalDoAditivo({ instrumento, itens, empenhos, aditivos, aditivo
         </div>
 
         <div className="acn-modal-rodape acn-ct-rodape-empenho">
-          {editando && !somenteLeitura && <Botao variante="perigo-sec" icone={mdiCancel} onClick={cancelar} disabled={salvando || !!porqueNaoCancela} title={porqueNaoCancela || 'Desfaz o efeito deste aditivo'}>Cancelar este aditivo</Botao>}
-          <span className="acn-ct-rodape-espaco" />
-          <Botao onClick={aoFechar}>{somenteLeitura ? 'Fechar' : 'Cancelar'}</Botao>
           {!somenteLeitura && (
             <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={editando ? salvarEdicao : salvarNovo} disabled={salvando || (!editando && (!!encerrado || !form.tipo))}>
               {salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Registrar aditivo'}
             </Botao>
           )}
+          <Botao onClick={aoFechar}>{somenteLeitura ? 'Fechar' : 'Cancelar'}</Botao>
+          <span className="acn-ct-rodape-espaco" />
+          {editando && !somenteLeitura && <Botao variante="perigo-sec" icone={mdiCancel} onClick={cancelar} disabled={salvando || !!porqueNaoCancela} title={porqueNaoCancela || 'Desfaz o efeito deste aditivo'}>Cancelar este aditivo</Botao>}
         </div>
       </div>
     </div>

@@ -1220,7 +1220,7 @@ export function CamposEstoqueItem({ form, set, currentUser }: { form: ItemCadast
       <label className={'acn-est-ce-chk' + (ligado ? ' ligado' : '') + (pode ? '' : ' bloq')}>
         <input type="checkbox" checked={ligado} disabled={!pode}
           onChange={e => set('controla_estoque', e.target.checked)} className={'acn-est-ce-cb' + (pode ? '' : ' bloq')} />
-        📦 Controlar o estoque deste item
+        Controlar o estoque deste item
       </label>
       <div className="acn-est-ce-ajuda">
         {ligado
@@ -1261,7 +1261,7 @@ export function CamposEstoqueItem({ form, set, currentUser }: { form: ItemCadast
       {ligado && form.estoque_minimo != null && form.estoque_ideal != null
         && num(form.estoque_ideal) > 0 && num(form.estoque_ideal) <= num(form.estoque_minimo) && (
         <div className="acn-est-ce-aviso-ideal">
-          ⚠️ O ideal precisa ser maior que o mínimo, senão a compra automática pede zero.
+          O ideal precisa ser maior que o mínimo, senão a compra automática pede zero.
         </div>
       )}
 
@@ -1272,7 +1272,7 @@ export function CamposEstoqueItem({ form, set, currentUser }: { form: ItemCadast
           <label className={'acn-est-ce-chk' + (dois ? ' dois' : '') + (pode ? '' : ' bloq')}>
             <input type="checkbox" checked={dois} disabled={!pode}
               onChange={e => set('tem_inacabado', e.target.checked)} />
-            🔧 Esta peça é guardada em dois estados (pronta e sem acabamento)
+            Esta peça é guardada em dois estados (pronta e sem acabamento)
           </label>
           <div className="acn-est-ce-ajuda">
             {dois
@@ -1399,7 +1399,6 @@ export function CamposEstruturaChicote({ item, currentUser }: { item: ItemCadast
 
   return (
     <div className="acn-est-ch-caixa">
-      <div className="acn-est-ch-titulo">🧵 Estrutura deste chicote</div>
       <div className="acn-est-ch-ajuda">
         Quanto de cada material 1 unidade deste chicote consome ao ser fabricada — fio por cor, conexão,
         terminal. Ao dar entrada no estoque desta fabricação, o sistema desconta isto sozinho, na quantidade
@@ -1409,7 +1408,7 @@ export function CamposEstruturaChicote({ item, currentUser }: { item: ItemCadast
       {erroLeitura && !carregando && (
         <div className="acn-est-erro">
           Não foi possível ler a estrutura deste chicote ({erroLeitura}).{materiais.length ? ' A lista abaixo pode estar desatualizada.' : ' Não dá para saber o que já está cadastrado.'}{' '}
-          <Botao className="acn-est-b acn-est-erro-bt" onClick={carregar}>Tentar de novo</Botao>
+          <Botao pequeno onClick={carregar}>Tentar de novo</Botao>
         </div>
       )}
       {carregando ? (
@@ -1430,9 +1429,7 @@ export function CamposEstruturaChicote({ item, currentUser }: { item: ItemCadast
                 {fmtQtd(m.quantidade)} {m.material?.unidade || 'UN'} / chicote
               </span>
               {pode && (
-                <Botao className="acn-est-b acn-est-ch-remover" onClick={() => remover(m)} title="Remover">
-                  ✕
-                </Botao>
+                <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => remover(m)} title="Remover" aria-label={`Remover ${m.material?.nome || 'o material'}`} />
               )}
             </div>
           ))}
@@ -1448,10 +1445,10 @@ export function CamposEstruturaChicote({ item, currentUser }: { item: ItemCadast
           </div>
           <div className="acn-est-ch-campo-qtd">
             <div className="acn-est-ch-rotulo">Qtd / chicote</div>
-            <input className="acn-est-ch-entrada" type="number" min={0} step="any" value={qtdNova} onChange={e => setQtdNova(e.target.value)} />
+            <input className="acn-est-ch-entrada" aria-label="Quantidade por chicote" type="number" min={0} step="any" value={qtdNova} onChange={e => setQtdNova(e.target.value)} />
           </div>
-          <Botao className="acn-est-b acn-est-ch-adicionar" onClick={adicionar} disabled={salvando}>
-            {salvando ? '...' : '+ Adicionar'}
+          <Botao onClick={adicionar} disabled={salvando}>
+            {salvando ? '...' : 'Adicionar'}
           </Botao>
         </div>
       )}

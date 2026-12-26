@@ -2,9 +2,9 @@
 
 ## Os quatro avisos
 
-![O cartão Quando o sistema avisa, no pé da lista de Contratos e Atas](img/21-cartao-avisos.jpg)
+![O cartão Quando o sistema avisa](img/21-cartao-avisos.jpg)
 
-O sistema acompanha sozinho as datas das atas e dos contratos e avisa antes que algo vença. **Quatro avisos** chegam ao painel **Avisos** (botão **Avisos** do topo), todos por uma rotina que roda **de segunda a sexta, às 8h**. O cartão **Quando o sistema avisa**, no pé da lista de **Contratos e Atas**, resume o que está valendo.
+O sistema acompanha sozinho as datas das atas e dos contratos e avisa antes que algo vença. **Quatro avisos** chegam ao painel **Avisos** (botão **Avisos** do topo), todos por uma rotina que roda **de segunda a sexta, às 8h**. O cartão **Quando o sistema avisa**, em **Contratos e Atas** (ao lado da Lista, no pé da Tabela ou em **Números e avisos**), resume o que está valendo.
 
 Os dias abaixo são **os de partida**; quem tem permissão pode ajustá-los (veja **Ajustar os dias dos avisos**).
 
@@ -55,7 +55,7 @@ Cada aviso tem dois botões:
 
 **Passo a passo**
 
-1. Na lista de **Contratos e Atas**, no cartão **Quando o sistema avisa**, clique em **Ajustar os avisos**.
+1. Em **Contratos e Atas**, no cartão **Quando o sistema avisa**, clique em **Ajustar os avisos**.
 2. Em cada bloco, **ligue ou desligue** o aviso (a caixa do alto) e mude os dias:
 
 | Bloco | Campo | O que aceita |

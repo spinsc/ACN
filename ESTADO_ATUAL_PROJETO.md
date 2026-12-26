@@ -7,6 +7,8 @@
 
 **Seis itens do financeiro e do fiscal, aplicados no banco e publicados em 25/12 com o OK do Matheus** (`2c520d54`, no ar pelo push `24d681af`): mês fechado trava também contas a pagar e a receber (a nota atrasada entra marcada); centro de custo por fornecedor (botão **Centros por fornecedor** nas Contas a pagar); conhecimento de frete ligado ao frete da Logística, só avisa a diferença; aviso na Formação quando o item está abaixo da última nota; Fiscal › **Estoque por empresa**; Financeiro › Custo por OP › **Custo e margem** (sem mão de obra, com as horas). Testes: 1.236 de regra, 15 de 15 no navegador com dado inventado, e no banco ao vivo (desfeito) 15, 10 e 8 conferências, sem falha e sem resíduo. **Ninguém usou com dado real.**
 
+**Comercial, 8.1, segunda parte, publicada em 26/12 com o OK do Matheus** (`a8119a70`) (`PLANO_COMERCIAL.md`; nada muda na tela nem no banco): a janela do card saiu do `CrmTab` para `CrmJanelaDoCard.tsx`. Falta o quadro.
+
 **Comercial, 8.1, primeira parte, publicada em 26/12 com o OK do Matheus** (`3959477c`) (`PLANO_COMERCIAL.md`; nada muda na tela nem no banco): a lista "OPs em aberto" saiu do `CrmTab` para `CrmListaDeOps.tsx`. Faltam a janela do card e o quadro. No mesmo push vai o registro do 7.5 (3 cards repetidos marcados; faltam 28).
 
 **Segurança do banco, onda 6e (formação de preços por pessoa e setor), aplicada e publicada em 25/12 com o OK do Matheus** (`7fed0edb`) (`PLANO_SEGURANCA_BANCO.md`): cada um vê as suas e as do setor, Admin e gerentes veem todas, quem não vê sabe que existe, sem preço; o PDF da OP sai sem custo nem margem. É a última onda do plano. Falta o uso real.
@@ -146,7 +148,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 4. Alertas de banco / deploy
 
-- **26/12, quatro itens do financeiro e compras (saldos por permissão, conciliação com baixa, folha no fluxo, pedido por e-mail): aprovados para aplicar e publicar; PARADOS no meio.** Aplicados: `financeiro_ver_saldos` e `compras_pedido_por_email`. **Faltam `financeiro_conciliar_titulos` e `financeiro_folha_fluxo`** (a confirmação na tela expirou duas vezes, sem o usuário no computador; não contornar por `execute_sql`). Depois dos dois: publicar, conferir no ar, `/saude-banco` e liberar a reserva `financeiro-fiscal`. Commits só neste computador.
+- **26/12, quatro itens do financeiro e compras: os quatro ajustes de banco APLICADOS** (`financeiro_ver_saldos`, `financeiro_conciliar_titulos`, `financeiro_folha_fluxo`, `compras_pedido_por_email`), antes do push. Nenhum dado mexido; ninguém marcado para ver saldos (só o Admin vê) e nenhum fornecedor marcado. Desfazer: os `_reverter.sql` (só antes de haver baixa pelo extrato).
 - **Banco (25/12, seis itens): três migrações APLICADAS antes do push** (`financeiro_fechamento_do_mes`, `financeiro_centro_do_fornecedor`, `fiscal_cte_frete`): gatilhos do mês fechado, tabelas vazias `financeiro_fornecedor_centros` e `fiscal_cte_fretes`, e o painel e o aviso de saldo dos centros passaram a contar a conta de nota com centro (`centro_aviso_saldo` por remendo de texto: nunca recriar do zero). Nenhum dado mexido. Se "não deixa mudar uma conta" (códigos FM), o mês está fechado. Desfazer: os `_reverter.sql` (o do fechamento e os dois novos).
 
 - **Dado alterado em 25/12 com o OK do Matheus:** 3 cards repetidos (ids `35f40a97`, `e23b1e49`, `64881675`) saíram da etapa de licitação para Desistência (Comercial 7.5; como desfazer no `PLANO_COMERCIAL.md`). Faltam 28 cards na etapa errada, esperando a decisão dele.

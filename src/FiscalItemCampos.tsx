@@ -10,7 +10,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
 import type { Livre } from './LivreTipos';
 
-export default function FiscalItemCampos({ itemId, ncm, ipiPct, currentUser, podeEditar }: { itemId: string; ncm?: unknown; ipiPct?: unknown; currentUser: UsuarioLogado; podeEditar?: unknown }) {
+export default function FiscalItemCampos({ itemId, ncm, ipiPct, currentUser, podeEditar }: { itemId: string | null; ncm?: unknown; ipiPct?: unknown; currentUser: UsuarioLogado; podeEditar?: unknown }) {
   const [linha, setLinha] = useState<Livre | null>(null);
   const [form, setForm] = useState({ ...FISCAL_ITEM_VAZIO });
   const [carregando, setCarregando] = useState(!!itemId);
@@ -39,7 +39,7 @@ export default function FiscalItemCampos({ itemId, ncm, ipiPct, currentUser, pod
   const travado = !podeEditar || !!erroLeitura || carregando;
 
   const salvar = async () => {
-    if (ocupado || travado) return;
+    if (ocupado || travado || !itemId) return;
     setOcupado(true); setAviso(null);
     const r = await salvarFiscalDoItem(itemId, form, currentUser, linha);
     setOcupado(false);

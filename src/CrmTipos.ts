@@ -28,4 +28,9 @@ export type PassagemDeCard = { op: CardCrm; estagioDestId: string };
 export type ItemDeConferencia = Database['public']['Tables']['crm_checklist_itens']['Row'];
 export type ProgressoDeConferencia = Database['public']['Tables']['crm_checklist_progresso']['Row'];
 
+// do CRM na tela (Onda 8.1: o CrmTab e a janela do card usam)
+export type Temperatura = ''|'frio'|'morno'|'quente';
+export type CampoDeTexto = { label: string; key: string; placeholder: string; type?: string };
+export type HistoricoCrm = Database['public']['Tables']['crm_historico']['Row'];
+export type DocumentoDeLicitacao = Database['public']['Tables']['licitacao_documentos']['Row'];
 export type { CardCrm, Cliente, Opl };

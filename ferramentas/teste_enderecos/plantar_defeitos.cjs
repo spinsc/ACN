@@ -489,10 +489,10 @@ const DEFEITOS = [
     { arquivo: 'src/FormacaoPrecosTab.tsx', de: "    fechar: () => { setAbrirRegistro(null); setPedirFechar(n => n + 1); },", para: "    fechar: () => {}," },
   ] },
   { id: 'fe', nome: 'o link colado não abre a formação (a leitura pelo código responde sempre "não encontrei")', cenarios: '^C114', trocas: [
-    { arquivo: 'src/FormacaoPrecosTab.tsx', de: "    ler: (chave) => lerPorCodigo(supabase.from('cotacoes_precos').select('*').eq('id', chave).maybeSingle()),", para: "    ler: async () => ({ registro: null, erro: '' })," },
+    { arquivo: 'src/FormacaoPrecosTab.tsx', de: "      return lerPorCodigo(supabase.from('cotacoes_precos').select('*').eq('id', chave).maybeSingle());", para: "      return { registro: null, erro: '' };" },
   ] },
   { id: 'ff', nome: 'a leitura recusada da formação vira "não encontrei" (esconde que o banco falhou)', cenarios: '^C115', trocas: [
-    { arquivo: 'src/FormacaoPrecosTab.tsx', de: "    ler: (chave) => lerPorCodigo(supabase.from('cotacoes_precos').select('*').eq('id', chave).maybeSingle()),", para: "    ler: async (chave) => { const r = await lerPorCodigo(supabase.from('cotacoes_precos').select('*').eq('id', chave).maybeSingle()); return { registro: r.registro, erro: '' }; }," },
+    { arquivo: 'src/FormacaoPrecosTab.tsx', de: "      return lerPorCodigo(supabase.from('cotacoes_precos').select('*').eq('id', chave).maybeSingle());", para: "      const r = await lerPorCodigo(supabase.from('cotacoes_precos').select('*').eq('id', chave).maybeSingle()); return { registro: r.registro, erro: '' };" },
   ] },
   { id: 'fg', nome: 'trocar de aba com o detalhe aberto deixa o endereço do detalhe na barra (o Voltar desfaz a troca de aba)', cenarios: '^C116', trocas: [
     { arquivo: 'src/FormacaoPrecosTab.tsx', de: "    if (noDetalhe) irParaEndereco(montarEnderecoDaAba('formacao_precos', [a]), { substituir: true });", para: "    void noDetalhe;" },

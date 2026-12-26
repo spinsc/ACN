@@ -10,19 +10,18 @@ import type { Livre } from './LivreTipos';
 
 const quando = (iso: string) => (iso ? new Date(iso).toLocaleString('pt-BR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '—');
 
-export default function FormacoesExcluidas({ recarregar = 0 }: { recarregar?: number }) {
+export default function FormacoesExcluidas() {
   const [estado, setEstado] = useState<{ lista: Livre[]; erro: string; carregando: boolean }>({ lista: [], erro: '', carregando: true });
   const ler = useCallback(async () => {
     setEstado(e => ({ ...e, carregando: true }));
     const r = await lerFormacoesExcluidas();
     setEstado({ lista: r.lista, erro: r.erro || '', carregando: false });
   }, []);
-  useEffect(() => { ler(); }, [ler, recarregar]);
+  useEffect(() => { ler(); }, [ler]);
 
   return (
-    <div className="acn-quadro acn-fp-excluidas" data-teste="formacoes-excluidas">
-      <div className="acn-quadro-titulo">Formações excluídas ({estado.lista.length})</div>
-      <div className="acn-ajuda">Só para consulta. A formação excluída não aparece em nenhuma tela; aqui fica quem excluiu, quando e o motivo.</div>
+    <div className="acn-fp-excluidas" data-teste="formacoes-excluidas">
+      <div className="acn-ajuda">{estado.lista.length > 0 && <strong>{estado.lista.length} {estado.lista.length === 1 ? 'formação excluída' : 'formações excluídas'}. </strong>}Só para consulta. A formação excluída não aparece em nenhuma tela; aqui fica quem excluiu, quando e o motivo.</div>
       {estado.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>Não foi possível ler as formações excluídas ({estado.erro}). Isso não quer dizer que não haja nenhuma.</Faixa>}
       {estado.carregando && <div className="acn-ajuda">Carregando...</div>}
       {!estado.carregando && !estado.erro && estado.lista.length === 0 && <div className="acn-ajuda" data-teste="nenhuma-excluida">Nenhuma formação foi excluída até agora.</div>}

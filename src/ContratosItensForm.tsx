@@ -62,7 +62,7 @@ export function ModalDoItem({ instrumento, item, empenhada, dosAditivos, verValo
 
   const titulo = editando ? `Item ${item!.numero || item!.ordem}` : 'Adicionar item';
   return (
-    <div className="modal-overlay acn-lic-overlay acn-ct-ov">
+    <div className="modal-overlay acn-vn acn-lic-overlay acn-ct-ov">
       <div ref={caixaRef} className="modal-box acn-modal-cadastro acn-lic-jan acn-ct-form" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1}>
         <div className="acn-modal-cab">
           <span className="modal-title"><Icone path={mdiPlaylistPlus} size={18} />{titulo}</span>
@@ -101,8 +101,8 @@ export function ModalDoItem({ instrumento, item, empenhada, dosAditivos, verValo
         </div>
 
         <div className="acn-modal-rodape">
-          <Botao onClick={aoFechar}>Cancelar</Botao>
           <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Adicionar item'}</Botao>
+          <Botao onClick={aoFechar}>Cancelar</Botao>
         </div>
       </div>
     </div>
@@ -157,7 +157,7 @@ export function ModalColarItens({ instrumento, existentes, verValores, inicial, 
   };
 
   return (
-    <div className="modal-overlay acn-lic-overlay acn-ct-ov">
+    <div className="modal-overlay acn-vn acn-lic-overlay acn-ct-ov">
       <div ref={caixaRef} className="modal-box acn-modal-cadastro acn-lic-jan acn-ct-form acn-ct-form-larga" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1}>
         <div className="acn-modal-cab">
           <span className="modal-title"><Icone path={inicial ? mdiArrowDown : mdiPlaylistPlus} size={18} />{titulo}</span>
@@ -214,10 +214,10 @@ export function ModalColarItens({ instrumento, existentes, verValores, inicial, 
         </div>
 
         <div className="acn-modal-rodape">
-          <Botao onClick={aoFechar}>Cancelar</Botao>
           <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando || !boas || demais}>
             {salvando ? 'Salvando...' : boas ? `Adicionar ${qtdBR(boas)} ${boas === 1 ? 'item' : 'itens'}` : 'Adicionar itens'}
           </Botao>
+          <Botao onClick={aoFechar}>Cancelar</Botao>
         </div>
       </div>
     </div>

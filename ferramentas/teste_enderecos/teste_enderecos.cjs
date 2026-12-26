@@ -4566,17 +4566,17 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     const nome = document.querySelector('.acn-fp-pf-nome');
     return {
       hash: location.hash, titulo: document.title, historico: history.length, marca: !!(history.state && history.state.acn === 1),
-      detalhe: nome ? nome.innerText : null, cartoes: document.querySelectorAll('.acn-fp-card').length,
+      detalhe: nome ? nome.innerText : null, cartoes: document.querySelectorAll('.acn-fp .acn-vn-item').length,
       abaAtiva: aba ? aba.innerText.replace(/\s+\d+$/, '').trim() : '', origem: location.origin + location.pathname,
     };
   });
   const esperarFP = (page, ms = 40000) => page.waitForSelector('.acn-fp-pf-nome', { timeout: ms });
   const esperarSemFP = (page, ms = 15000) => page.waitForFunction(() => !document.querySelector('.acn-fp-pf-nome'), { timeout: ms });
-  const esperarCartoesFP = (page) => page.waitForSelector('.acn-fp-card', { timeout: 40000 });
-  const voltarDoDetalheFP = (page) => page.evaluate(() => { const b = [...document.querySelectorAll('.acn-fp-pf-cab button')].find(x => x.innerText.trim() === 'Voltar'); if (!b) throw new Error('não achei o botão Voltar do detalhe'); b.click(); });
+  const esperarCartoesFP = (page) => page.waitForSelector('.acn-fp .acn-vn-item', { timeout: 40000 });
+  const voltarDoDetalheFP = (page) => page.evaluate(() => { const b = document.querySelector('.acn-vn-detalhe button[aria-label="Fechar a formação e voltar à lista"]'); if (!b) throw new Error('não achei o botão que volta à lista'); b.click(); });
   const abrirCartaoFP = (page, nome) => page.evaluate((n) => {
-    const c = [...document.querySelectorAll('.acn-fp-card')].find(x => x.innerText.includes(n)); if (!c) throw new Error('não achei o cartão ' + n);
-    const b = [...c.querySelectorAll('button')].find(x => x.innerText.trim() === 'Abrir'); if (!b) throw new Error('não achei o botão Abrir'); b.click();
+    const c = [...document.querySelectorAll('.acn-fp .acn-vn-item')].find(x => x.innerText.includes(n)); if (!c) throw new Error('não achei o cartão ' + n);
+    const b = c.querySelector('.acn-vn-item-abrir'); if (!b) throw new Error('não achei o que abre a formação'); b.click();
   }, nome);
   const esperarDesfechoFP = (page, ms = 25000) => page.waitForFunction(() => !/^#\/formacao-precos\/preco\//i.test(location.hash), { timeout: ms }).catch(() => {});
   const LISTA_FP = '#/formacao-precos/precos-formados';
@@ -4662,7 +4662,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     await esperarSistema(page); await esperarCartoesFP(page); await espera(900);
     await abrirCartaoFP(page, FP1.nome);
     await esperarFP(page); await espera(900);
-    const SEL = '.acn-fp-pf-cab button[aria-label="Copiar o link desta formação"]';
+    const SEL = '.acn-vn-detalhe button[aria-label="Copiar o link desta formação"]';
     const existe = await page.evaluate((s) => !!document.querySelector(s), SEL);
     confere('o detalhe tem o botão "Copiar link"', existe, SEL);
     if (existe) {

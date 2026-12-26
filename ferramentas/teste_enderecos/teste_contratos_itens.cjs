@@ -1386,7 +1386,7 @@ const semearDocumentos = (S) => {
         const dlg = document.querySelector('[role=dialog]');
         return { qtds: [...dlg.querySelectorAll('tbody input')].map(i => i.value).filter(Boolean), rodape: [...dlg.querySelectorAll('.acn-modal-rodape button')].map(b => b.innerText.trim()), historico: [...dlg.querySelectorAll('.acn-ct-historico li')].map(li => li.innerText.replace(/\s+/g, ' ')), legendas: [...dlg.querySelectorAll('legend')].map(l => l.innerText.trim()) };
       });
-      confere('o empenho abre com o que está gravado (4 do item 1 e 100,25 do item 3), o histórico dele e os cinco botões do rodapé (os das entregas e das notas ficam ao lado do de cancelar)', JSON.stringify(d.qtds) === JSON.stringify(['4', '100,25']) && d.historico.length === 1 && JSON.stringify(d.rodape) === JSON.stringify(['Cancelar este empenho', 'Entregas', 'Notas', 'Cancelar', 'Salvar alterações']), JSON.stringify(d));
+      confere('o empenho abre com o que está gravado (4 do item 1 e 100,25 do item 3), o histórico dele e os cinco botões do rodapé (os das entregas e das notas ficam ao lado do de cancelar)', JSON.stringify(d.qtds) === JSON.stringify(['4', '100,25']) && d.historico.length === 1 && JSON.stringify(d.rodape) === JSON.stringify(['Salvar alterações', 'Cancelar', 'Entregas', 'Notas', 'Cancelar este empenho']), JSON.stringify(d));
       confere('os campos vêm preenchidos: número, forma, prazo e data limite', (await valorDe(page, 'Número do empenho (NE) *')) === '2026NE000101' && (await valorDe(page, 'Forma *')) === 'gerenciador' && (await valorDe(page, 'Prazo de entrega (dias)')) === '15' && (await valorDe(page, 'Data limite de entrega')) === dia(10));
       await foto(page, 'empenho_aberto');
       await clicarBotao(page, 'Cancelar este empenho', '[role=dialog]');
@@ -1905,7 +1905,7 @@ const semearDocumentos = (S) => {
       confere('"Entregas registradas": a 1 (ativa, com quem recebeu e a observação, "Abrir") e a 2 (cancelada, apagada, só "Ver")', reg && reg.length === 2 && JSON.stringify(reg[0].celulas) === JSON.stringify(['Entrega 1', br(dia(-3)), 'Maria (almoxarifado) Primeira leva', '1: 4 un', 'Ativa', 'Abrir'])
         && JSON.stringify(reg[1].celulas) === JSON.stringify(['Entrega 2', br(dia(-2)), 'Carlos', '3: 10 m', 'Cancelada', 'Ver']) && /retirado/.test(reg[1].cls), JSON.stringify(reg));
       const rod = await botoes(page, `${J} .acn-modal-rodape`);
-      confere('o rodapé tem "Fechar" e "Registrar entrega" (liberado: o 101 ainda tem item por entregar)', JSON.stringify(rod) === JSON.stringify([{ t: 'Fechar', off: false }, { t: 'Registrar entrega', off: false }]), JSON.stringify(rod));
+      confere('o rodapé tem "Fechar" e "Registrar entrega" (liberado: o 101 ainda tem item por entregar)', JSON.stringify(rod) === JSON.stringify([{ t: 'Registrar entrega', off: false }, { t: 'Fechar', off: false }]), JSON.stringify(rod));
       await foto(page, 'entregas_lista');
       await clicarBotao(page, 'Fechar', `${J} .acn-modal-rodape`); await espera(300);
       confere('"Fechar" fecha a janela das entregas', !(await page.$(J)));
@@ -2045,7 +2045,7 @@ const semearDocumentos = (S) => {
         && f0.linhas[0].qtd === '4' && f0.linhas[0].c[4] === '0' && f0.linhas[0].c[5] === '4' && f0.linhas[0].c[7] === '0', JSON.stringify({ dados, linhas: f0.linhas }));
       const hist0 = await page.$$eval(`${F1} .acn-ct-historico li`, els => els.map(li => li.innerText.replace(/\s+/g, ' ').trim()));
       const rod0 = (await botoes(page, `${F1} .acn-modal-rodape`)).map(b => b.t);
-      confere('o histórico da entrega mostra o registro (quem e o quê) e o rodapé tem "Cancelar esta entrega", "Cancelar" e "Salvar alterações"', hist0.length === 1 && /Fulano registrou a entrega: item 1: 4/.test(hist0[0]) && JSON.stringify(rod0) === JSON.stringify(['Cancelar esta entrega', 'Cancelar', 'Salvar alterações']), JSON.stringify({ hist0, rod0 }));
+      confere('o histórico da entrega mostra o registro (quem e o quê) e o rodapé tem "Cancelar esta entrega", "Cancelar" e "Salvar alterações"', hist0.length === 1 && /Fulano registrou a entrega: item 1: 4/.test(hist0[0]) && JSON.stringify(rod0) === JSON.stringify(['Salvar alterações', 'Cancelar', 'Cancelar esta entrega']), JSON.stringify({ hist0, rod0 }));
       await foto(page, 'entrega_aberta');
       await quantidadeEntregue(page, 1, '5', F1); await espera(300);
       await clicarBotao(page, 'Salvar alterações', F1); await espera(300);
@@ -2139,7 +2139,7 @@ const semearDocumentos = (S) => {
       const NE = '2026NE000101', D = DIALOGO_DO_EMPENHO(NE);
       await abrirEmpenhoDaLista(page, NE);
       const rod = (await botoes(page, `${D} .acn-modal-rodape`)).map(b => b.t);
-      confere('o empenho com entrega ativa mostra "Entregas (1)" ao lado de "Cancelar este empenho" (e o atalho "Notas", sem número: nenhuma nota lançada)', JSON.stringify(rod) === JSON.stringify(['Cancelar este empenho', 'Entregas (1)', 'Notas', 'Cancelar', 'Salvar alterações']), JSON.stringify(rod));
+      confere('o empenho com entrega ativa mostra "Entregas (1)" ao lado de "Cancelar este empenho" (e o atalho "Notas", sem número: nenhuma nota lançada)', JSON.stringify(rod) === JSON.stringify(['Salvar alterações', 'Cancelar', 'Entregas (1)', 'Notas', 'Cancelar este empenho']), JSON.stringify(rod));
       await clicarBotao(page, 'Cancelar este empenho', D); await espera(500);
       const semPergunta = !(await page.$('.acn-dialogo'));
       const f1 = await page.evaluate((s) => { const fx = document.querySelector(s + ' .acn-faixa.tom-erro'); return { texto: fx ? fx.innerText.replace(/\s+/g, ' ') : '', botoes: fx ? [...fx.querySelectorAll('button')].map(b => b.innerText.trim()) : [] }; }, D);
@@ -2167,7 +2167,7 @@ const semearDocumentos = (S) => {
       S.entregaDeOutraPessoa(2, 1, 1, 1, 81);   // 1 dos 3 do item 1 do 102
       await abrirEmpenhoDaLista(page, NE2);
       const rod2 = (await botoes(page, `${D2} .acn-modal-rodape`)).map(b => b.t);
-      confere('a janela do 102 não sabe da entrega nova: o rodapé diz só "Entregas" (sem número)', JSON.stringify(rod2) === JSON.stringify(['Cancelar este empenho', 'Entregas', 'Notas', 'Cancelar', 'Salvar alterações']), JSON.stringify(rod2));
+      confere('a janela do 102 não sabe da entrega nova: o rodapé diz só "Entregas" (sem número)', JSON.stringify(rod2) === JSON.stringify(['Salvar alterações', 'Cancelar', 'Entregas', 'Notas', 'Cancelar este empenho']), JSON.stringify(rod2));
       await clicarBotao(page, 'Cancelar este empenho', D2);
       await esperarPergunta(page);
       await page.type('.acn-dialogo-campo', 'Pedido repetido pelo órgão');
@@ -3099,7 +3099,7 @@ const semearDocumentos = (S) => {
       confere('a janela abre com o foco nela, todo campo com rótulo, os quatro grupos e os rótulos certos (com os dois campos de dinheiro: a pessoa vê valores)', !!j0 && j0.foco && j0.semLabel === 0
         && JSON.stringify(j0.legendas) === JSON.stringify(['A nota', 'Pagamento', 'Arquivos da nota', 'Observação'])
         && JSON.stringify(j0.lab) === JSON.stringify(['Empenho *', 'Entrega que a nota cobre (opcional)', 'Número da nota *', 'Série (opcional)', 'Empresa que emitiu *', 'Dia da emissão *', 'Valor da nota (R$) *', 'Pagamento previsto até', 'Pago em', 'Valor recebido (R$)', 'Observação (opcional)']), JSON.stringify(j0));
-      confere('o rodapé: "Cancelar" e "Lançar nota" (sem "Cancelar esta nota": a nota ainda não existe), os dois ligados', JSON.stringify(j0.rodape.map(b => [b.t, b.off])) === JSON.stringify([['Cancelar', false], ['Lançar nota', false]]), JSON.stringify(j0.rodape));
+      confere('o rodapé: "Cancelar" e "Lançar nota" (sem "Cancelar esta nota": a nota ainda não existe), os dois ligados', JSON.stringify(j0.rodape.map(b => [b.t, b.off])) === JSON.stringify([['Lançar nota', false], ['Cancelar', false]]), JSON.stringify(j0.rodape));
       const ini = { empenho: await valorDe(page, 'Empenho *', NOVA_NOTA), empresa: await valorDe(page, 'Empresa que emitiu *', NOVA_NOTA), emissao: await valorDe(page, 'Dia da emissão *', NOVA_NOTA), numero: await valorDe(page, 'Número da nota *', NOVA_NOTA) };
       const entOff = await page.$eval(await campo(page, 'Entrega que a nota cobre (opcional)', NOVA_NOTA), e => e.disabled);
       const recOff = await page.$eval(await campo(page, 'Valor recebido (R$)', NOVA_NOTA), e => e.disabled);
@@ -3272,7 +3272,7 @@ const semearDocumentos = (S) => {
       await abrirNotaDaLista(page, '1002', J2);
       const j = await lerJanelaDaNota(page, J2);
       confere('a nota aberta: foco na janela, todo campo com rótulo, os cinco grupos (o Histórico por último) e os mesmos onze rótulos da nota nova', !!j && j.foco && j.semLabel === 0 && JSON.stringify(j.legendas) === JSON.stringify(['A nota', 'Pagamento', 'Arquivos da nota', 'Observação', 'Histórico da nota']) && j.lab.length === 11, JSON.stringify(j));
-      confere('o rodapé tem "Cancelar esta nota", "Cancelar" e "Salvar alterações", todos ligados', JSON.stringify(j.rodape.map(b => [b.t, b.off])) === JSON.stringify([['Cancelar esta nota', false], ['Cancelar', false], ['Salvar alterações', false]]), JSON.stringify(j.rodape));
+      confere('o rodapé tem "Cancelar esta nota", "Cancelar" e "Salvar alterações", todos ligados', JSON.stringify(j.rodape.map(b => [b.t, b.off])) === JSON.stringify([['Salvar alterações', false], ['Cancelar', false], ['Cancelar esta nota', false]]), JSON.stringify(j.rodape));
       const v = {
         empenho: await valorDe(page, 'Empenho *', J2), empresa: await valorDe(page, 'Empresa que emitiu *', J2), numero: await valorDe(page, 'Número da nota *', J2), serie: await valorDe(page, 'Série (opcional)', J2),
         emissao: await valorDe(page, 'Dia da emissão *', J2), valor: await valorDe(page, 'Valor da nota (R$) *', J2), previsto: await valorDe(page, 'Pagamento previsto até', J2), pago: await valorDe(page, 'Pago em', J2), obs: await valorDe(page, 'Observação (opcional)', J2),
@@ -3600,7 +3600,7 @@ const semearDocumentos = (S) => {
       // ── A: o empenho com nota ──
       await abrirEmpenhoDaLista(page, NE);
       const rod = (await botoes(page, `${D} .acn-modal-rodape`)).map(b => b.t);
-      confere('o empenho 101 abre com "Entregas (1)" e "Notas (2)" ao lado de "Cancelar este empenho"', JSON.stringify(rod) === JSON.stringify(['Cancelar este empenho', 'Entregas (1)', 'Notas (2)', 'Cancelar', 'Salvar alterações']), JSON.stringify(rod));
+      confere('o empenho 101 abre com "Entregas (1)" e "Notas (2)" ao lado de "Cancelar este empenho"', JSON.stringify(rod) === JSON.stringify(['Salvar alterações', 'Cancelar', 'Entregas (1)', 'Notas (2)', 'Cancelar este empenho']), JSON.stringify(rod));
       await clicarBotao(page, 'Cancelar este empenho', D); await espera(500);
       const semPergunta = !(await page.$('.acn-dialogo'));
       let f = await faixaDaJanela(page, D);
@@ -3695,7 +3695,7 @@ const semearDocumentos = (S) => {
       S.notas.push({ ...S.notas.find(n => n.id === nid(5)), id: nid(70), numero: '3002', situacao: 'ativa', motivo_cancelamento: null, cancelado_em: null, cancelado_por_nome: null });   // "outra pessoa" lançou a 3002 no 102
       await abrirEmpenhoDaLista(page, NE2);
       const rod = (await botoes(page, `${D2} .acn-modal-rodape`)).map(b => b.t);
-      confere('a janela do 102 não sabe da nota nova: o atalho diz só "Notas" (sem número)', JSON.stringify(rod) === JSON.stringify(['Cancelar este empenho', 'Entregas', 'Notas', 'Cancelar', 'Salvar alterações']), JSON.stringify(rod));
+      confere('a janela do 102 não sabe da nota nova: o atalho diz só "Notas" (sem número)', JSON.stringify(rod) === JSON.stringify(['Salvar alterações', 'Cancelar', 'Entregas', 'Notas', 'Cancelar este empenho']), JSON.stringify(rod));
       leituras = S.leituras;
       await clicarBotao(page, 'Cancelar este empenho', D2);
       await esperarPergunta(page);
@@ -3882,7 +3882,7 @@ const semearDocumentos = (S) => {
       confere(`${nome}: a lista de empenhos (com o atalho "Notas") sem rolagem lateral da página`, await semRolagemLateral(page), await page.evaluate(() => document.documentElement.scrollWidth + ' x ' + innerWidth));
       await abrirEmpenhoDaLista(page, NE);
       const rod = (await botoes(page, `${DE} .acn-modal-rodape`)).map(b => b.t);
-      confere(`${nome}: o rodapé do empenho tem os cinco botões (com "Notas (2)")`, JSON.stringify(rod) === JSON.stringify(['Cancelar este empenho', 'Entregas (1)', 'Notas (2)', 'Cancelar', 'Salvar alterações']), JSON.stringify(rod));
+      confere(`${nome}: o rodapé do empenho tem os cinco botões (com "Notas (2)")`, JSON.stringify(rod) === JSON.stringify(['Salvar alterações', 'Cancelar', 'Entregas (1)', 'Notas (2)', 'Cancelar este empenho']), JSON.stringify(rod));
       j = await dentroDaTelaDe(page, DE);
       confere(`${nome}: a janela do empenho cabe na tela com os cinco botões do rodapé à vista`, boaNaTela(j), JSON.stringify(j));
       await clicarBotao(page, 'Cancelar este empenho', DE); await espera(500);
@@ -4121,7 +4121,7 @@ const semearDocumentos = (S) => {
       const j0 = await lerJanelaDaNota(page, NOVO_DOCUMENTO);
       confere('a janela "Anexar documento" abre com o foco, todo campo com rótulo, os quatro campos, a caixa "mostra valores" e os grupos "O documento" e "Arquivo"',
         !!j0 && j0.foco && (await semRotulo(page, NOVO_DOCUMENTO)) === 0 && JSON.stringify(j0.lab) === JSON.stringify(['Tipo *', 'Título *', 'Ligado a (opcional)', 'Observação (opcional)', 'Este documento mostra valores em reais']) && JSON.stringify(j0.legendas) === JSON.stringify(['O documento', 'Arquivo']), JSON.stringify(j0));
-      confere('o rodapé tem "Cancelar" e "Anexar documento", os dois ligados', !!j0 && JSON.stringify(j0.rodape.map(b => [b.t, b.off])) === JSON.stringify([['Cancelar', false], ['Anexar documento', false]]), JSON.stringify(j0 && j0.rodape));
+      confere('o rodapé tem "Cancelar" e "Anexar documento", os dois ligados', !!j0 && JSON.stringify(j0.rodape.map(b => [b.t, b.off])) === JSON.stringify([['Anexar documento', false], ['Cancelar', false]]), JSON.stringify(j0 && j0.rodape));
       const tipos = await opcoesDoCampo(page, await campo(page, 'Tipo *', NOVO_DOCUMENTO));
       confere('o campo "Tipo" tem "Escolha o tipo…" e os sete tipos', JSON.stringify(tipos) === JSON.stringify(['Escolha o tipo…', 'Ata ou contrato assinado', 'Nota de empenho (NE)', 'Termo aditivo', 'Garantia contratual', 'Ofício ou autorização', 'Comprovante de entrega ou recebimento', 'Outro']), JSON.stringify(tipos));
       const blocoVazio = await blocoDoArquivo(page, NOVO_DOCUMENTO);
@@ -4235,7 +4235,7 @@ const semearDocumentos = (S) => {
         && JSON.stringify(await marcaDoDocumento(page, J)) === JSON.stringify({ marcada: false, desligada: false }), JSON.stringify(await marcaDoDocumento(page, J)));
       const tx = await textoDaJanela(page, J);
       confere('o arquivo aparece como link com o nome, a janela diz que ele não se troca e quem anexou e quando', /Ofício de prorrogação\.pdf/.test(tx) && /O arquivo de um documento não se troca: para trocar, anexe um documento novo e cancele este \(com o motivo\)\./.test(tx) && /Anexado por Fulano em 23\/11\/2026\./.test(tx), tx.slice(-700));
-      confere('o rodapé tem "Cancelar este documento", "Cancelar" e "Salvar alterações"', JSON.stringify(j.rodape.map(b => b.t)) === JSON.stringify(['Cancelar este documento', 'Cancelar', 'Salvar alterações']), JSON.stringify(j.rodape));
+      confere('o rodapé tem "Cancelar este documento", "Cancelar" e "Salvar alterações"', JSON.stringify(j.rodape.map(b => b.t)) === JSON.stringify(['Salvar alterações', 'Cancelar', 'Cancelar este documento']), JSON.stringify(j.rodape));
       const h0 = await historicoDaNota(page, J);
       confere('o histórico do documento tem a entrada de quando foi anexado ("Fulano anexou o documento, ligado ao aditivo 5")', h0.length === 1 && /Fulano anexou o documento, ligado ao aditivo 5$/.test(h0[0]), JSON.stringify(h0));
       await foto(page, 'documento_aberto');

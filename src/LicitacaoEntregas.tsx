@@ -27,6 +27,7 @@ import { hojeISO, Botao, Faixa, Selo } from './Interface';
 import { CampoCep } from './CampoCep';
 import { conferirCepAntesDeSalvar, cepParaGravar } from './Cep';
 import { explicarErroDoBanco } from './ErroDoBanco';
+import { mdiFactory, mdiPencilOutline, mdiPlus, mdiTrashCanOutline } from '@mdi/js';   // visual novo (etapa 16, 26/12/2026): desenho no lugar das figurinhas
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
@@ -102,7 +103,7 @@ export function EnderecosEntrega({ licitacaoId }: { licitacaoId: string }) {
     <div className="acn-ce-end">
       <div className="acn-ce-end-cab">
         <span className="acn-ce-end-titulo">Endereços de Entrega</span>
-        {editando === null && leu && <Botao pequeno onClick={() => abrir(null)}>+ Endereço</Botao>}
+        {editando === null && leu && <Botao pequeno icone={mdiPlus} onClick={() => abrir(null)}>Endereço</Botao>}
       </div>
       {erroLeitura && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>{erroLeitura}</Faixa>}
       {leu && lista.length === 0 && editando === null && (
@@ -114,8 +115,8 @@ export function EnderecosEntrega({ licitacaoId }: { licitacaoId: string }) {
             <strong>{e.identificacao || '(sem nome)'}</strong>
             <span className="acn-ce-fraco"> · {[e.endereco, e.cidade && `${e.cidade}/${e.uf || ''}`, e.cep].filter(Boolean).join(' · ')}</span>
           </div>
-          <Botao pequeno onClick={() => abrir(e)} title="Editar">✏️</Botao>
-          <Botao pequeno variante="perigo-sec" onClick={() => remover(e)} title="Remover endereço">🗑</Botao>
+          <Botao pequeno icone={mdiPencilOutline} onClick={() => abrir(e)} title="Editar" aria-label="Editar o endereço" />
+          <Botao pequeno variante="perigo-sec" icone={mdiTrashCanOutline} onClick={() => remover(e)} title="Remover endereço" aria-label="Remover endereço" />
         </div>
       ))}
       {editando !== null && (
@@ -138,7 +139,7 @@ export function EnderecosEntrega({ licitacaoId }: { licitacaoId: string }) {
                 onResultado={(r) => { if (r.status === 'ok') setForm(f => ({ ...f, cidade: r.cidade, uf: r.uf })); }} /></div>
           </div>
           <div className="acn-ce-acoes">
-            <Botao variante="primario" pequeno onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : '💾 Salvar endereço'}</Botao>
+            <Botao variante="primario" pequeno onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar endereço'}</Botao>
             <Botao pequeno onClick={() => setEditando(null)}>Cancelar</Botao>
           </div>
         </div>
@@ -350,7 +351,7 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: Livre; curren
       <div className="acn-ce-cab">
         <div className="acn-ce-cab-linha">
           <div>
-            <div className="acn-ce-titulo">📦 Contrato e Entregas</div>
+            <div className="acn-ce-titulo">Contrato e Entregas</div>
             <div className="acn-ce-sub">
               Por item do edital: contratado + aditivos − pedidos = saldo. Cada pedido gera a sua OP.
               {licit!.prazo_entrega && <> · Prazo de entrega do edital: <strong>{licit!.prazo_entrega}</strong></>}
@@ -358,13 +359,13 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: Livre; curren
           </div>
           {!falhouTudo && (
             <div className="acn-ce-acoes">
-              {itens.length === 0 && <Botao pequeno onClick={importar} disabled={importando}>{importando ? 'Importando...' : '📥 Importar itens da Formação de Preço'}</Botao>}
-              <Botao variante="primario" pequeno onClick={() => setForm({ tipo:'item', unidade:'UN', quantidade_contratada:'' })}>+ Item</Botao>
+              {itens.length === 0 && <Botao pequeno onClick={importar} disabled={importando}>{importando ? 'Importando...' : 'Importar itens da Formação de Preço'}</Botao>}
+              <Botao variante="primario" pequeno onClick={() => setForm({ tipo:'item', unidade:'UN', quantidade_contratada:'' })} icone={mdiPlus}>Item</Botao>
             </div>
           )}
         </div>
         {!falhouTudo && enderecos.length === 0 && (
-          <div className="acn-ce-alerta">⚠️ Nenhum endereço de entrega cadastrado — cadastre no formulário (lado esquerdo) para escolher em cada pedido.</div>
+          <div className="acn-ce-alerta">Nenhum endereço de entrega cadastrado — cadastre no formulário (lado esquerdo) para escolher em cada pedido.</div>
         )}
       </div>
 
@@ -406,7 +407,7 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: Livre; curren
             </div>
           )}
           <div className="acn-ce-acoes acn-ce-acoes-form">
-            <Botao variante="primario" pequeno onClick={salvarForm} disabled={salvando}>{salvando ? 'Salvando...' : '💾 Salvar'}</Botao>
+            <Botao variante="primario" pequeno onClick={salvarForm} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar'}</Botao>
             <Botao pequeno onClick={() => setForm(null)}>Cancelar</Botao>
           </div>
         </div>
@@ -435,14 +436,14 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: Livre; curren
                 </div>
               </div>
               <div className="acn-ce-saldo" data-tom={tom}>
-                <div className="acn-ce-saldo-rot">SALDO</div>
+                <div className="acn-ce-saldo-rot">Saldo</div>
                 <div className="acn-ce-saldo-val">{fmtQ(s.saldo)} <span className="acn-ce-saldo-un">{item.unidade}</span></div>
               </div>
               <div className="acn-ce-item-acoes">
-                <Botao variante="primario" pequeno onClick={() => setForm({ tipo:'pedido', itemId:item.id, data:hoje(), prazo:'', enderecoId: enderecos.length === 1 ? enderecos[0].id : '' })}>+ Pedido</Botao>
-                <Botao pequeno onClick={() => setForm({ tipo:'aditivo', itemId:item.id, data:hoje() })}>+ Aditivo</Botao>
-                <Botao pequeno onClick={() => setForm({ tipo:'item', ...item })} title="Editar item">✏️</Botao>
-                <Botao pequeno variante="perigo-sec" onClick={() => removerItem(item)} title="Remover item">🗑</Botao>
+                <Botao variante="primario" pequeno onClick={() => setForm({ tipo:'pedido', itemId:item.id, data:hoje(), prazo:'', enderecoId: enderecos.length === 1 ? enderecos[0].id : '' })} icone={mdiPlus}>Pedido</Botao>
+                <Botao pequeno onClick={() => setForm({ tipo:'aditivo', itemId:item.id, data:hoje() })} icone={mdiPlus}>Aditivo</Botao>
+                <Botao pequeno onClick={() => setForm({ tipo:'item', ...item })} title="Editar item" aria-label="Editar item" icone={mdiPencilOutline} />
+                <Botao pequeno variante="perigo-sec" onClick={() => removerItem(item)} title="Remover item" aria-label="Remover item" icone={mdiTrashCanOutline} />
               </div>
             </div>
 
@@ -450,7 +451,7 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: Livre; curren
               const end = enderecos.find(e => e.id === p.endereco_id);
               return (
                 <Linha key={p.id}>
-                  <span className="acn-ce-qtd">📋 {fmtQ(p.quantidade)} {item.unidade}</span>
+                  <span className="acn-ce-qtd">{fmtQ(p.quantidade)} {item.unidade}</span>
                   <span>pedido {fmtD(p.data_pedido)}{p.documento ? ` · ${p.documento}` : ''}</span>
                   <span className="acn-ce-fraco">→ {end ? textoEndereco(end) : <em className="acn-ce-sem-end">sem endereço</em>}</span>
                   {p.prazo_entrega && <span className="acn-ce-fraco">· entrega até {fmtD(p.prazo_entrega)}</span>}
@@ -458,8 +459,8 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: Livre; curren
                   <span className="acn-ce-fim">
                     {p.opl
                       ? <Selo familia="ok" ponto={false}>OP {p.opl}</Selo>
-                      : <Botao variante="primario" pequeno onClick={() => gerarOp(p)}>🏭 Gerar OP</Botao>}
-                    <Botao pequeno variante="perigo-sec" onClick={() => remover('licitacao_pedidos', p, 'este pedido')} title="Remover pedido">🗑</Botao>
+                      : <Botao variante="primario" pequeno icone={mdiFactory} onClick={() => gerarOp(p)}>Gerar OP</Botao>}
+                    <Botao pequeno variante="perigo-sec" onClick={() => remover('licitacao_pedidos', p, 'este pedido')} title="Remover pedido" aria-label="Remover pedido" icone={mdiTrashCanOutline} />
                   </span>
                 </Linha>
               );
@@ -470,7 +471,7 @@ export function ContratoEntregas({ licit, currentUser }: { licit?: Livre; curren
                 <span>{n(a.quantidade) > 0 ? 'aditivo' : 'supressão'} {fmtD(a.data)}{a.documento ? ` · ${a.documento}` : ''}</span>
                 {a.observacao && <span className="acn-ce-mudo">· {a.observacao}</span>}
                 <span className="acn-ce-fim">
-                  <Botao pequeno variante="perigo-sec" onClick={() => remover('licitacao_aditivos', a, 'este aditivo')} title="Remover aditivo">🗑</Botao>
+                  <Botao pequeno variante="perigo-sec" onClick={() => remover('licitacao_aditivos', a, 'este aditivo')} title="Remover aditivo" aria-label="Remover aditivo" icone={mdiTrashCanOutline} />
                 </span>
               </Linha>
             ))}

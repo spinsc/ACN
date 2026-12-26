@@ -198,12 +198,13 @@ const SAIDA = process.env.SAIDA || path.join(REPO, 'public/manuais/licitacoes/im
     // ───── lista ─────
     if (quer('lista')) {
       const S = servidorCompleto(K);
-      await abrir('FOTOS lista: Contratos e Atas, a fila A cadastrar e a janela do cadastro', S, { altura: 1100 }, async ({ page }) => {
-        await K.abrirLink(page, '#/licitacoes/contratos-atas'); await esperarLista(page);
+      await abrir('FOTOS lista: Contratos e Atas, a fila A cadastrar e a janela do cadastro', S, { altura: 1100, visaoDosContratos: 'lista' }, async ({ page }) => {
+        await K.abrirLink(page, '#/licitacoes/contratos-atas'); await page.waitForSelector('.acn-ct-aba-lista .acn-vn-item-abrir', { timeout: 40000 }); await K.espera(2500);
         await salvar(page, '01-lista');
         await K.clicarBotao(page, 'A cadastrar 3'); await K.espera(500);
-        await salvar(page, '02-a-cadastrar', { el: '.acn-ct-aba' });
-        await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-ct-aba button')].find(x => x.innerText.trim() === 'Cadastrar ata ou contrato'); if (!b) throw new Error('sem botão Cadastrar'); b.click(); });
+        await page.evaluate(() => document.querySelector('.acn-ct-aba-lista .acn-vn-item-abrir').click()); await K.espera(500);
+        await salvar(page, '02-a-cadastrar');
+        await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-ct-aba-lista button')].find(x => x.innerText.trim() === 'Cadastrar ata ou contrato'); if (!b) throw new Error('sem botão Cadastrar'); b.click(); });
         await page.waitForSelector('[role=dialog]', { timeout: 20000 }); await K.espera(600);
         await fotoDaJanela(page, '03-cadastro-da-ata');
       });
@@ -393,7 +394,7 @@ const SAIDA = process.env.SAIDA || path.join(REPO, 'public/manuais/licitacoes/im
     }
   }
 
-  module.exports = { licitacoesDeExemplo, rodar };
+  module.exports = { licitacoesDeExemplo, comLicitacoes, servidorCompleto, rodar };
 }
 
 // ── a porta de entrada: chamado direto (`node MANUAIS/licitacoes/fotos.cjs [parte]`), este arquivo liga o modo das fotos e roda o arquivo de teste, que volta aqui por `require` e

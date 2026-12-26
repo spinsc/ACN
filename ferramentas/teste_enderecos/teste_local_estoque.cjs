@@ -120,8 +120,8 @@ async function ficha() {
   const { page, gravacoes, browser } = t;
   try {
     await page.goto(BASE + '#/cadastro-itens', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
-    await page.waitForSelector('.acn-cit-b.acn-cit-ed', { timeout: 40000 });
-    await page.evaluate(() => document.querySelector('.acn-cit-b.acn-cit-ed').click());
+    await page.waitForSelector('.acn-cit-ed', { timeout: 40000 });
+    await page.evaluate(() => document.querySelector('.acn-cit-ed').click());
     await page.waitForSelector('input[aria-label="Local na prateleira"]', { timeout: 20000 });
     confere('a ficha tem o campo "Local na prateleira"', true);
     await page.click('input[aria-label="Local na prateleira"]', { clickCount: 3 }); await page.type('input[aria-label="Local na prateleira"]', 'c-1');
