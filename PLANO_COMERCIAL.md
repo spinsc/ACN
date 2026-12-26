@@ -255,7 +255,7 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 
 **8.1, primeira parte, publicada em 26/12/2026 (`3959477c`): a lista de OPs** saiu para `CrmListaDeOps.tsx` (`montarPainelDasOps`, chamada a cada desenho como o bloco que era; o estado e as leituras continuam no `CrmTab`, por isso nada se perde ao trocar de aba). O código gerado do bloco e do resto do `CrmTab` é idêntico ao de antes. **Falta o quadro.**
 
-**8.1, segunda parte feita (26/12/2026): a janela do card** saiu para `CrmJanelaDoCard.tsx` (`montarJanelaDoCard`, mesmo jeito: a tela e as gravações que só ela usa). Os trechos movidos, a tela e o resto do `CrmTab` geram o mesmo código de antes.
+**8.1, segunda parte, publicada em 26/12/2026 (`a8119a70`): a janela do card** saiu para `CrmJanelaDoCard.tsx` (`montarJanelaDoCard`, mesmo jeito: a tela e as gravações que só ela usa). Os trechos movidos, a tela e o resto do `CrmTab` geram o mesmo código de antes.
 
 ---
 
