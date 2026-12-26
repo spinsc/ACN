@@ -328,7 +328,7 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 | D46 | A conversão conta **só os cards que passaram por "Proposta enviada"** (25/12) | 7.4 |
 | D47 | Os indicadores ficam no **Relatório do CRM** (25/12) | 7.4 |
 | D48 | **Todos do Comercial** veem os números por vendedor, pelo filtro de responsável (25/12) | 7.4 |
-| D7 | Depois de a nota sair, o Comercial **vê mas não muda** o valor total nem o número da nota; gerentes e Admin corrigem (26/12; construída) | edição da OP |
+| D7 | Depois de a nota sair, o Comercial **vê mas não muda** o valor total nem o número da nota; gerentes e Admin corrigem (26/12; publicada) | edição da OP |
 
 **Ressalva:** os detalhes abaixo não foram perguntados e são propostas minhas a confirmar: "kit fechado" é o mesmo ponto da troca de fluxo (Almoxarifado fecha o kit; na venda de envio, a embalagem); o que o cancelamento desliga; a data prometida poder ser data ou "dias após o carro chegar"; o selo "Sem OP".
 

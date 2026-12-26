@@ -5,9 +5,9 @@
 
 ## 1. Concluído (com hash do commit)
 
-**Manual do Comercial, escrito em 26/12, ainda não publicado** (`MANUAIS/comercial`, 15 fotos de dados inventados; aparece na aba Manuais).
+**Manual do Comercial, publicado em 26/12 com o OK do Matheus** (`89a2737b`, `MANUAIS/comercial`, 15 fotos de dados inventados; aparece na aba Manuais).
 
-**Comercial, D7: trava depois da nota, feita em 26/12, ainda não publicada** (`PLANO_COMERCIAL.md`): com a nota emitida, o Comercial vê mas não muda o valor nem o número da nota; gerente e Admin mudam. Só tela, nada no banco. Achado junto e não corrigido: o campo NFS-e da janela do Comercial não grava.
+**Comercial, D7: trava depois da nota, publicada em 26/12 com o OK do Matheus** (`382cf427`, `PLANO_COMERCIAL.md`): com a nota emitida, o Comercial vê mas não muda o valor nem o número da nota; gerente e Admin mudam. Só tela, nada no banco. Achado junto e não corrigido: o campo NFS-e da janela do Comercial não grava.
 
 **Comercial, 8.1, terceira parte, publicada em 26/12 com o OK do Matheus** (`638eea32`) (`PLANO_COMERCIAL.md`; nada muda na tela nem no banco): o quadro saiu do `CrmTab` para `CrmQuadro.tsx`. A separação do `CrmTab` está completa; falta o 7.5.
 
