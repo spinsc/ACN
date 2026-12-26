@@ -111,7 +111,7 @@ export function ModalDaEntrega({ instrumento, itens, empenho, entrega, podeEdita
   const nenhumItemComFalta = !somenteLeitura && !editando && previa.every(p => p.faltaAntes <= 0);
 
   return (
-    <div className="modal-overlay acn-lic-overlay acn-ct-ov acn-ct-ov-topo">
+    <div className="modal-overlay acn-vn acn-lic-overlay acn-ct-ov acn-ct-ov-topo">
       <div ref={caixaRef} className="modal-box acn-modal-cadastro acn-lic-jan acn-ct-form acn-ct-form-larga" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1}>
         <div className="acn-modal-cab">
           <span className="modal-title"><Icone path={mdiTruckDeliveryOutline} size={18} />{titulo}</span>
@@ -211,10 +211,10 @@ export function ModalDaEntrega({ instrumento, itens, empenho, entrega, podeEdita
         </div>
 
         <div className="acn-modal-rodape acn-ct-rodape-empenho">
-          {editando && !somenteLeitura && <Botao variante="perigo-sec" icone={mdiCancel} onClick={cancelar} disabled={salvando}>Cancelar esta entrega</Botao>}
-          <span className="acn-ct-rodape-espaco" />
-          <Botao onClick={aoFechar}>{somenteLeitura ? 'Fechar' : 'Cancelar'}</Botao>
           {!somenteLeitura && <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando || nenhumItemComFalta}>{salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Registrar entrega'}</Botao>}
+          <Botao onClick={aoFechar}>{somenteLeitura ? 'Fechar' : 'Cancelar'}</Botao>
+          <span className="acn-ct-rodape-espaco" />
+          {editando && !somenteLeitura && <Botao variante="perigo-sec" icone={mdiCancel} onClick={cancelar} disabled={salvando}>Cancelar esta entrega</Botao>}
         </div>
       </div>
     </div>
@@ -259,7 +259,7 @@ export function ModalDasEntregas({ instrumento, itens, empenho, podeEditar, aoRe
   // a janela do formulário vem DEPOIS da lista no documento (e não dentro dela): o Esc e o Tab são da janela de cima (JanelaDialogo.ts)
   return (
     <>
-    <div className="modal-overlay acn-lic-overlay acn-ct-ov">
+    <div className="modal-overlay acn-vn acn-lic-overlay acn-ct-ov">
       <div ref={caixaRef} className="modal-box acn-modal-cadastro acn-lic-jan acn-ct-form acn-ct-form-larga" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1}>
         <div className="acn-modal-cab">
           <span className="modal-title"><Icone path={mdiTruckDeliveryOutline} size={18} />{titulo}</span>
@@ -343,10 +343,10 @@ export function ModalDasEntregas({ instrumento, itens, empenho, podeEditar, aoRe
         </div>
 
         <div className="acn-modal-rodape acn-ct-rodape-empenho">
+          {podeEditar && <Botao variante="primario" icone={mdiPlus} onClick={() => setAberta('nova')} disabled={!!porque} title={porque || 'Registrar o que o órgão recebeu'}>Registrar entrega</Botao>}
+          <Botao onClick={aoFechar}>Fechar</Botao>
           {porque && podeEditar && <span className="acn-ajuda">{porque}</span>}
           <span className="acn-ct-rodape-espaco" />
-          <Botao onClick={aoFechar}>Fechar</Botao>
-          {podeEditar && <Botao variante="primario" icone={mdiPlus} onClick={() => setAberta('nova')} disabled={!!porque} title={porque || 'Registrar o que o órgão recebeu'}>Registrar entrega</Botao>}
         </div>
       </div>
     </div>

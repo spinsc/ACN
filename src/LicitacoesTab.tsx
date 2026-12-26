@@ -8,7 +8,7 @@ import { ListaDetalhe } from './VisualNovoLista';
 import { JanelaVn } from './VisualNovoJanela';
 import type { GrupoVn } from './VisualNovoRegras';
 import { DetalheDaLicitacao, LinhaDaLicitacao, TabelaDeLicitacoes } from './LicitacoesVn';
-import { VISOES_DAS_RECENTES, VISOES_DE_PROCESSOS, filtrosLigados, lembrarVisao, tomDoStatus, visaoLembrada } from './LicitacoesLista';
+import { VISOES_DAS_RECENTES, VISOES_DE_PROCESSOS, VISOES_DOS_CONTRATOS, CHAVE_DOS_CONTRATOS, filtrosLigados, lembrarVisao, tomDoStatus, visaoLembrada } from './LicitacoesLista';
 import './visual-novo-pcp.css';
 import './visual-novo-licitacoes.css';
 import { useFiltroNoEndereco } from './FiltroNoEndereco'; // 26/11/2026 (Fase 5, parte 3): o filtro tem endereço (#/<tela>?filtro=valor)
@@ -461,7 +461,9 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
   const isAnalista = true;
 
   // visual novo (etapa 16): Lista (a licitação ao lado), Tabela ou, em Processos, a agenda com os números do pipeline
-  const [visao, setVisao] = useState(visaoLembrada);
+  const [visao, setVisao] = useState(() => visaoLembrada());
+  const [visaoDosContratos, setVisaoDosContratos] = useState(() => visaoLembrada(CHAVE_DOS_CONTRATOS));
+  const [contratoEscolhido, setContratoEscolhido] = useState<string | null>(null);
   const trocarVisao = (v: string) => { lembrarVisao(v); setVisao(v); };
   // a escolhida é da aba em que foi escolhida: Processos e Últimas visualizadas não dividem o detalhe
   const [escolha, setEscolha] = useState<{ aba: string; id: string } | null>(null);
@@ -690,6 +692,7 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
   // ── a barra: a busca, a situação e a ordem à vista; o resto em "Mais filtros", que diz quantos estão ligados ──
   const naTelaDeListas = !contratoAberto && (aba === 'processos' || modoRecentes);
   const visaoAgora = modoRecentes && visao === 'numeros' ? visaoLembrada() : visao;
+  const naAbaDosContratos = !contratoAberto && aba === 'contratos_atas';
   const naLista = naTelaDeListas && visaoAgora === 'lista';
   const ligados = filtrosLigados({ temp: filtroTemp, markup: filtroMarkup, analise: filtroAnaliseSetor, de: filtroPeriodoDe, ate: filtroPeriodoAte, agrupar: agrupamentoPeriodo });
   const [maisFiltros, setMaisFiltros] = useState(ligados > 0);
@@ -713,6 +716,7 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
   const barra = (
     <div className="acn-pcp-topo acn-licv-topo" data-aberta={naLista && escolhida ? '' : undefined}>
       <BarraVn direita={<>
+        {naAbaDosContratos && <VisaoVn ativo={visaoDosContratos} onChange={v => { lembrarVisao(v, CHAVE_DOS_CONTRATOS); setVisaoDosContratos(v); }} rotulo="Forma de ver as atas e os contratos" itens={VISOES_DOS_CONTRATOS} />}
         {naTelaDeListas && <VisaoVn ativo={visaoAgora} onChange={trocarVisao} rotulo="Forma de ver as licitações" itens={modoRecentes ? VISOES_DAS_RECENTES : VISOES_DE_PROCESSOS} />}
         {isAnalista && <Botao variante="primario" icone={mdiPlus} onClick={() => setModalNova(true)}>Nova licitação</Botao>}
       </>}>
@@ -804,7 +808,7 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
   return (
     <>
       <UndoToast onRestaurado={fetchLicit} />
-      <TelaVn className="acn-licv" rola={!naLista} abas={
+      <TelaVn className="acn-licv" rola={!naLista && !(naAbaDosContratos && visaoDosContratos === 'lista')} abas={
         // o clique na aba que já está ativa não chega ao onChange; com a página de uma ata aberta ele volta à lista
         <div className="acn-vn-marca" onClick={e => { if (contratoAberto && (e.target as HTMLElement).closest('[role=tab][aria-selected=true]')) trocarAba('contratos_atas'); }}><AbasVn ativa={abaVista} onChange={trocarAba} itens={[
           { id: 'processos', rotulo: 'Processos' },
@@ -835,6 +839,7 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
               aoAbrirInstrumento={setContratoAberto}
               aoCadastrar={(l: Licitacao) => setFormInstrumento({ licitacao: l })}
               aoAbrirLicitacao={setSelected}
+              visao={visaoDosContratos} escolhido={contratoEscolhido} onEscolher={setContratoEscolhido}
             />
           )}
         </TelaSobDemanda>

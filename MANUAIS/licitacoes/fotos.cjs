@@ -393,7 +393,7 @@ const SAIDA = process.env.SAIDA || path.join(REPO, 'public/manuais/licitacoes/im
     }
   }
 
-  module.exports = { licitacoesDeExemplo, rodar };
+  module.exports = { licitacoesDeExemplo, comLicitacoes, servidorCompleto, rodar };
 }
 
 // ── a porta de entrada: chamado direto (`node MANUAIS/licitacoes/fotos.cjs [parte]`), este arquivo liga o modo das fotos e roda o arquivo de teste, que volta aqui por `require` e

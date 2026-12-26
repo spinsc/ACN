@@ -228,3 +228,73 @@ body.dark .acn-lic-ov-card.acn-vn .acn-lic-dir { background: var(--acn-vn-fundo)
   .acn-vn .acn-lic-esq > .acn-lic-form { flex: 0 0 auto; overflow: visible; }
   .acn-vn .acn-lic-rodape { max-height: none; }
 }
+
+/* ══ fatia 3: Contratos e Atas (ContratosAtasTab.tsx, ContratoPagina.tsx e as janelas Contratos*Form.tsx) ══ */
+.acn-licv .acn-ct-aba-lista { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
+.acn-licv .acn-ct-aba-lista > .acn-ct-avisos-topo { display: grid; gap: 8px; padding: 10px 18px 0; }
+.acn-licv .acn-ct-aba-lista > .acn-ct-avisos-topo:empty { display: none; }
+.acn-licv .acn-ct-aba-lista .acn-ct-campos { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+html body .acn-licv .acn-ct-aba-lista .acn-vn-ferramentas .acn-input:not(#acn) { width: 100%; min-width: 0; }
+.acn-licv .acn-ct-inicio { display: grid; gap: 14px; max-width: 900px; margin: 0 auto; text-align: left; }
+.acn-licv :is(.acn-ct-aba, .acn-ct-pagina, .acn-ct-aba-interna) { gap: 14px; }
+html body .acn-licv .sec-card:is(.acn-ct-cartao, .acn-ct-filtros):not(#acn) { margin: 0; border: 1px solid var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); box-shadow: none; }
+.acn-licv .acn-ct-cartao { padding: 14px 16px; }
+html body .acn-licv .acn-ct-filtros .acn-filtros:not(#acn) { align-items: flex-end; gap: 8px 12px; padding: 0; border: 0; }
+html body .acn-licv .acn-ct-filtros .acn-input.acn-lic-auto:not(#acn) { width: auto; max-width: 100%; }
+.acn-licv .acn-ct-filtros .acn-label { display: block; margin: 0 0 3px; }
+.acn-licv .acn-kpi :is(.rot, .sub) { color: var(--acn-vn-apagado); }
+.acn-licv .acn-kpi .val { font-size: 22px; font-weight: 700; color: var(--acn-vn-tinta); }
+.acn-licv .acn-kpi .val.acn-txt-erro { color: var(--acn-vn-ruim); }
+.acn-licv .acn-ct-legenda { font-size: 13px; color: var(--acn-vn-apagado); }
+html body .acn-licv table.acn-tabela tr.acn-ct-retirado > td:not(#acn) { color: var(--acn-vn-apagado); }
+html body .acn-licv :is(.acn-ct-aba, .acn-ct-pagina) :is(.acn-ajuda, .acn-fraco):not(.erro, .atencao, .ok, .acn-cep-msg, .acn-txt-erro, .acn-txt-atencao, .acn-txt-ok, [data-acn-familia]):not(#acn) { font-size: 13px; color: var(--acn-vn-apagado) !important; }
+/* a página da ata ou do contrato */
+.acn-licv .acn-ct-titulo h2 { margin: 0 0 6px; font-size: 26px; font-weight: 700; letter-spacing: -.01em; color: var(--acn-vn-tinta); }
+.acn-licv .acn-ct-dados { grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); padding: 14px 18px; border-color: var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); }
+.acn-licv .acn-ct-dado dt { color: var(--acn-vn-apagado); }
+.acn-licv .acn-ct-dado dd { font-weight: 600; color: var(--acn-vn-tinta); }
+html body .acn-licv .acn-ct-pagina > .acn-abas:not(#acn) { gap: 4px; margin: 0; border-bottom: 1px solid var(--acn-vn-linha); }
+html body .acn-licv .acn-ct-pagina > .acn-abas .acn-aba:not(#acn) { min-height: 44px; padding: 6px 12px; border-bottom: 3px solid transparent; font-size: 14px; font-weight: 600; color: var(--acn-vn-texto); }
+html body .acn-licv .acn-ct-pagina > .acn-abas .acn-aba[aria-selected=true]:not(#acn) { color: var(--acn-vn-link); border-bottom-color: var(--acn-vn-link); }
+.acn-licv .acn-ct-painel { padding: 0; }
+.acn-licv .acn-ct-subtitulo { font-size: 16px; font-weight: 700; color: var(--acn-vn-tinta); }
+.acn-licv .acn-ct-historico li { padding: 8px 0; font-size: 14px; color: var(--acn-vn-tinta); border-top: 1px solid var(--acn-vn-linha-2); }
+.acn-licv .acn-ct-historico li:first-child { border-top: 0; }
+.acn-licv .acn-ct-hist-quando { color: var(--acn-vn-apagado); }
+.acn-licv .acn-ct-avisos-lista li { padding: 12px 14px; border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha-2); }
+.acn-licv .acn-ct-avisos-lista li strong { font-size: 14px; color: var(--acn-vn-tinta); }
+.acn-licv .acn-ct-aviso-off strong { color: var(--acn-vn-apagado); }
+/* as janelas: a mesma caixa das outras (JanelaVn), sem trocar a estrutura que o foco, o Tab e o Esc usam */
+html body .modal-overlay.acn-vn .modal-box.acn-ct-form:not(#acn) { display: flex; flex-direction: column; width: min(820px, calc(100vw - 40px)); max-width: none; max-height: calc(100dvh - 48px); padding: 0; border-radius: 14px; overflow: hidden; background: var(--acn-vn-fundo); color: var(--acn-vn-texto); }
+html body .modal-overlay.acn-vn .modal-box.acn-ct-form.acn-ct-form-larga:not(#acn) { width: min(1120px, calc(100vw - 40px)); }
+.acn-vn .acn-ct-form > .acn-modal-cab { flex: 0 0 auto; gap: 8px 16px; padding: 12px 22px; background: var(--acn-vn-folha); border-bottom: 1px solid var(--acn-vn-linha); }
+html body .acn-vn .acn-ct-form > .acn-modal-cab .modal-title:not(#acn) { display: inline-flex; align-items: center; gap: 8px; min-width: 0; font-size: 22px; font-weight: 700; line-height: 1.2; color: var(--acn-vn-tinta); overflow-wrap: anywhere; }
+html body .acn-vn .acn-ct-form > .acn-modal-cab .acn-b:not(#acn) { flex: 0 0 auto; width: 40px; min-height: 40px; padding: 0; border: 2px solid var(--acn-vn-borda-forte); }
+.acn-vn .acn-ct-form > .acn-modal-corpo { flex: 1 1 auto; min-height: 0; padding: 14px 22px 22px; overflow-y: auto; background: var(--acn-vn-fundo); }
+.acn-vn .acn-ct-form > .acn-modal-rodape { flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 22px; background: var(--acn-vn-folha); border-top: 1px solid var(--acn-vn-linha); }
+.acn-vn .acn-ct-form .acn-label { display: block; margin: 0 0 4px; font-size: 13px; font-weight: 700; }
+.acn-vn .acn-ct-grupo { gap: 12px; margin-top: 14px; padding: 14px 16px; border-color: var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); }
+.acn-vn .acn-ct-grupo legend { padding: 0 6px; font-size: 15px; font-weight: 700; color: var(--acn-vn-tinta); }
+.acn-vn .acn-ct-marca { min-height: 32px; font-size: 14px; color: var(--acn-vn-tinta); }
+.acn-vn .acn-ct-marca input { width: 18px; height: 18px; accent-color: var(--acn-vn-acao); }
+.acn-vn .acn-ct-arquivo-rotulo { font-size: 13px; font-weight: 700; color: var(--acn-vn-texto); }
+.acn-vn .acn-ct-arquivo-atual { font-size: 14px; color: var(--acn-vn-tinta); }
+.acn-vn .acn-ct-rolagem-linhas thead th { background: var(--acn-vn-folha-2); }
+html body .acn-vn .acn-ct-form :is(.acn-ajuda, .acn-fraco):not(.erro, .atencao, .ok, .acn-cep-msg, .acn-txt-erro, .acn-txt-atencao, .acn-txt-ok, [data-acn-familia]):not(#acn) { font-size: 13px; color: var(--acn-vn-apagado) !important; }
+body.dark .acn-licv .acn-ct-dados { background: var(--acn-vn-folha); border-color: var(--acn-vn-linha); }
+body.dark .acn-vn .acn-ct-rolagem-linhas thead th { background: var(--acn-vn-folha-2); }
+@media (max-width: 639.98px) {
+  html body .modal-overlay.acn-vn .modal-box.acn-ct-form:not(#acn), html body .modal-overlay.acn-vn .modal-box.acn-ct-form.acn-ct-form-larga:not(#acn) { width: 100%; max-height: 100dvh; border-radius: 0; }
+  .acn-vn .acn-ct-form > :is(.acn-modal-cab, .acn-modal-corpo, .acn-modal-rodape) { padding-left: 14px; padding-right: 14px; }
+}
+.acn-licv .acn-ct-aba-lista .acn-vn-ferramentas .acn-label { display: block; margin: 0 0 3px; }
+.acn-licv .acn-ct-aba-lista .acn-ct-contagem { margin: 0 0 0 auto; font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-licv .acn-vn-painel > .acn-vn-vazio:has(.acn-ct-inicio) { padding-top: 20px; }
+.acn-licv .acn-ct-inicio > p { margin: 0; text-align: center; }
+.acn-licv .acn-ct-obs { margin: 0; padding: 10px 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.acn-licv .acn-ct-inicio .acn-kpi .val { font-size: 19px; overflow-wrap: normal; }
+.acn-vn .acn-ct-form > .acn-modal-rodape { justify-content: flex-start; }
+.acn-licv [data-teste=detalhe-do-instrumento] .acn-vn-linha > span:first-child { flex: 0 0 auto; max-width: 50%; }
+html body .acn-licv .acn-ct-titulo h2:not(#acn) { font-size: 26px; font-weight: 700; }
+html body .acn-licv .acn-ct-pagina > .acn-abas .acn-aba em:not(#acn) { font-size: 12px; }
+.acn-licv .acn-ct-filtros .acn-filtros > * { min-width: 0; max-width: 100%; }

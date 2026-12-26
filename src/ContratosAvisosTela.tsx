@@ -88,7 +88,7 @@ function ModalDosAvisos({ config, aoConcluir, aoAtualizar, aoFechar }: PropsDaJa
   const nosPadroes = formEstaNosPadroes(form);
 
   return (
-    <div className="modal-overlay acn-lic-overlay acn-ct-ov">
+    <div className="modal-overlay acn-vn acn-lic-overlay acn-ct-ov">
       <div ref={caixaRef} className="modal-box acn-modal-cadastro acn-lic-jan acn-ct-form acn-ct-avisos-janela" role="dialog" aria-modal="true" aria-label="Ajustar os avisos das atas e dos contratos" tabIndex={-1}>
         <div className="acn-modal-cab">
           <span className="modal-title"><Icone path={mdiBellCogOutline} size={18} />Ajustar os avisos das atas e dos contratos</span>
@@ -138,10 +138,10 @@ function ModalDosAvisos({ config, aoConcluir, aoAtualizar, aoFechar }: PropsDaJa
         </div>
 
         <div className="acn-modal-rodape acn-ct-rodape-empenho">
+          <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar os avisos'}</Botao>
+          <Botao onClick={pedirFechar}>Cancelar</Botao>
           {!nosPadroes && <Botao data-acn-altera variante="discreto" icone={mdiRestore} onClick={() => { setForm(formDosAvisos(PADRAO_DOS_AVISOS)); setErro(''); setReleitura(''); }} disabled={salvando} title="Põe no formulário os dias de partida (60, 30 e 7 · 15 e 5 · 15 · 60 · 0); só vale depois de salvar">Voltar aos padrões</Botao>}
           <span className="acn-ct-rodape-espaco" />
-          <Botao onClick={pedirFechar}>Cancelar</Botao>
-          <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar os avisos'}</Botao>
         </div>
       </div>
     </div>
