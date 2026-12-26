@@ -28,6 +28,8 @@ import { conferirMesesAbertos, mesDe } from './CentroCustoFechamento';
 import { mdiPlus, mdiTrashCanOutline } from '@mdi/js';
 import { CampoMoeda } from './CampoMoeda';
 import type { Livre } from './LivreTipos';
+import { JanelaVn } from './VisualNovoJanela';   // visual novo (etapa 20, 26/12/2026)
+import './visual-novo-financeiro.css';
 import { codigoDaEmpresa, empresaParaGravar, erroDaEmpresaObrigatoria } from './Empresas';
 import type { CodigoDeEmpresa } from './Empresas';
 import { EscolhaDeEmpresa } from './EscolhaDeEmpresa';
@@ -162,11 +164,12 @@ export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: Li
   };
 
   return (
-    <div className="modal-overlay acn-cc-overlay">
-      <div className="modal-box acn-modal-cadastro acn-cc-desp" role="dialog" aria-label={`Lançar despesa no centro ${centro.codigo}`}>
-        <div className="acn-modal-cab"><span className="modal-title">Lançar despesa — {centro.codigo}</span></div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div className="acn-ajuda">{centro.nome}</div>
+    <JanelaVn classeFundo="acn-cc-overlay" className="acn-cc-desp" tamanho="media" nome={`Lançar despesa no centro ${centro.codigo}`} titulo={`Lançar despesa — ${centro.codigo}`} sub={centro.nome} onFechar={salvando ? undefined : onClose}
+      rodape={<>
+        <Botao data-acn-salvar variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : ehParcelado ? 'Criar contrato' : 'Lançar despesa'}</Botao>
+        <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
+      <div className="acn-fin-corpo">
           <Chips rotulo="Forma de pagamento" ativo={forma} onChange={f => trocarForma(f as 'vista' | 'parcelado')} itens={[{ id: 'vista', rotulo: 'À vista' }, { id: 'parcelado', rotulo: 'Parcelado' }]} />
 
           <div className="acn-cc-linha">
@@ -262,13 +265,8 @@ export function ModalLancarDespesa({ centro, currentUser, onClose, onSalvo }: Li
           {!ehParcelado && <div className="acn-ajuda" data-conta-fixa-aponta="1">Conta que se repete todo mês (aluguel, internet)? Cadastre em <strong>Contas a pagar › Contas fixas</strong>: o título do mês nasce sozinho e, pago, vira a despesa do centro. Aqui se lança o que já foi pago fora das contas a pagar (cartão, caixa).</div>}
 
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao data-acn-salvar variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : ehParcelado ? 'Criar contrato' : 'Lançar despesa'}</Botao>
-          <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 

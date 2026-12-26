@@ -19,7 +19,7 @@
 // mudariam de mês; se o usuário preferir, o critério é trocado só em `competenciaDaCompra`.
 // A conciliação bancária (hoje vazia) NÃO entra: quando houver dado, só vale o que não estiver ligado a compra ou despesa.
 // ─────────────────────────────────────────────────────────────────────────────
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { bancoFinanceiro as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { anexarValoresDoFaturamento } from './FreteValores';
@@ -29,12 +29,16 @@ import { lerContasAPagarDosCentros } from './ContasAPagarAvulsoDados';
 import Icone from './Icone';
 import { Botao, Selo, Faixa, diaBR, diaISO, type Familia } from './Interface';
 import type { Livre } from './LivreTipos';
+import type { UsuarioLogado } from './UsuarioLogado';
 import { idsComDescendentes, orcamentoDoCentro, foraDaVigencia, ordenarArvore } from './CentroCustoShared';
 import { abrirVinculo } from './VinculoPicker';
 import { baixarPlanilha, type FolhaPlanilha } from './ExportarPlanilha';
 import { lerFechamentos, fechamentoVigente, type Fechamento } from './CentroCustoFechamento';
 import { confirmar, mostrarAviso } from './Feedback';
 import { ehAdminOuGerente } from './utils/permissoes';
+import { AcoesVn, TituloVn } from './VisualNovo';   // visual novo (etapa 20, 26/12/2026)
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-financeiro.css';
 import { mdiOpenInNew, mdiArrowLeft, mdiSubdirectoryArrowRight, mdiFileExcelOutline, mdiArrowTopRight, mdiArrowBottomRight, mdiMinus, mdiEmailOutline } from '@mdi/js';
 
 export const MESES = ['Janeiro', 'Fevereiro', 'Março', 'Abril', 'Maio', 'Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
@@ -439,15 +443,24 @@ function Quatro({ titulo, s }: Livre) {
 }
 
 // ─── O PAINEL ─────────────────────────────────────────────────────────────────
-/**
- * `centros`: todos os centros (com os campos da ficha). `onVerLancamentos(centro)` é opcional: quando vem, aparece o
- * botão que abre a janela de compras e despesas que a tela do Financeiro já tem.
- */
-export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos, anoInicial, currentUser }: Livre) {
+type PropsDoPainel = {
+  centroId: string;
+  /** todos os centros (com os campos da ficha) */
+  centros: Livre[];
+  anoInicial?: number; mesInicial?: number;
+  currentUser?: UsuarioLogado;
+  /** a lista de centros do Financeiro lê os lançamentos uma vez e os empresta às fichas; sem ela, o painel lê os seus */
+  lerMovimentos?: (deNovo: boolean) => ReturnType<typeof carregarMovimentosCentros>;
+  /** muda quando a tela relê (gravou algo): o painel aberto acompanha */
+  versao?: number;
+};
+
+/** O painel de um centro em pedaços: a janela e a ficha ao lado da lista mostram os mesmos números, com os mesmos botões. */
+function usePainelDoCentro({ centroId, centros, anoInicial, mesInicial, currentUser, lerMovimentos, versao = 0 }: PropsDoPainel) {
   const agora = new Date();
   const [atualId, setAtualId] = useState(centroId);
   const [ano, setAno] = useState(anoInicial || agora.getFullYear());
-  const [mes, setMes] = useState(agora.getMonth() + 1);
+  const [mes, setMes] = useState(mesInicial || agora.getMonth() + 1);
   const [mov, setMov] = useState<Livre | null>(null);
   const [orc, setOrc] = useState<Livre[]>([]);
   const [erro, setErro] = useState('');
@@ -459,15 +472,17 @@ export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos
   const [fechamentos, setFechamentos] = useState<Fechamento[]>([]);
   useEffect(() => { lerFechamentos().then(setFechamentos).catch(() => setFechamentos([])); }, [tentativa]);
 
+  const tentou = useRef(0);
   useEffect(() => {
     let vivo = true;
+    const deNovo = tentou.current !== tentativa; tentou.current = tentativa;
     setCarregando(true); setErro('');
-    Promise.all([carregarMovimentosCentros(), carregarOrcamentoDoAno(ano)])
+    Promise.all([lerMovimentos ? lerMovimentos(deNovo) : carregarMovimentosCentros(), carregarOrcamentoDoAno(ano)])
       .then(([m, o]) => { if (vivo) { setMov(m); setOrc(o); } })
       .catch(e => { if (vivo) setErro(e?.message || String(e)); })
       .finally(() => { if (vivo) setCarregando(false); });
     return () => { vivo = false; };
-  }, [ano, tentativa]);
+  }, [ano, tentativa, versao]);
 
   const centro = centros.find((c: Livre) => c.id === atualId);
   const itens = useMemo(() => (mov ? normalizarMovimentos(mov) : []), [mov]);
@@ -524,7 +539,7 @@ export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos
   const [enviando, setEnviando] = useState(false);
   const podeEnviar = ehAdminOuGerente(currentUser);
   const enviarResumo = async () => {
-    if (!calc || !sMes || !sAno || enviando) return;
+    if (!centro || !calc || !sMes || !sAno || enviando) return;
     if (!podeEnviar) { mostrarAviso('Só Admin e gerentes enviam o resumo do centro.', 'atencao'); return; }
     const para = String(centro.responsavel_email || '').trim();
     if (!para) { mostrarAviso(`O centro ${centro.codigo} não tem responsável cadastrado. Cadastre na ficha do centro (Admin › Centros de Custo) para poder enviar o resumo. Nada foi enviado.`, 'atencao'); return; }
@@ -551,7 +566,7 @@ export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos
 
   // Etapa 15e: baixa a planilha do que o painel mostra (ver `folhasDoPainel`: onde a tela só mostra os maiores, a planilha traz a lista toda)
   const exportar = async () => {
-    if (!calc || !sMes || !sAno) return;
+    if (!centro || !calc || !sMes || !sAno) return;
     try {
       await baixarPlanilha(`Centro_${centro.codigo}_${ano}-${String(mes).padStart(2, '0')}`,
         folhasDoPainel({ centro, ano, mes, sMes, sAno, comp, calc, filhos, doFilho, fornecedores: fornecedoresTodos, categorias: categoriasTodas, ops: opsTodas, lancamentos: lancamentosTodos, codigoDe }));
@@ -559,23 +574,17 @@ export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos
   };
 
   if (!centro) return null;
-  return (
-    <div className="modal-overlay acn-cc-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cc-painel" role="dialog" aria-label={`Painel do centro ${centro.codigo}`}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">{centro.codigo} — {centro.nome}</span>
-        </div>
-        <div className="acn-modal-corpo">
-          <div className="acn-cc-painel-topo">
-            <div className="acn-cc-painel-selos">
-              {centro.responsavel_nome && <span className="acn-fraco">Responsável: <strong className="acn-forte">{centro.responsavel_nome}</strong></span>}
+  const selos = (<>
               {centro.empresa && <Selo familia="neutro" ponto={false}>{centro.empresa}</Selo>}
               {centro.recebe_lancamento === false && <Selo familia="neutro" ponto={false}>Só agrupa</Selo>}
               {foraDaVigencia(centro) && <Selo familia="atencao" ponto={false}>Fora da vigência</Selo>}
               {!centro.ativo && <Selo familia="neutro" ponto={false}>Inativo</Selo>}
               {centro.orcamento_modo === 'soma_filhos' && <Selo familia="info" ponto={false}>Orçamento = soma dos filhos</Selo>}
-            </div>
-            <div className="acn-cab-filtros">
+  </>);
+  const responsavel = centro.responsavel_nome ? <>Responsável: <strong className="acn-forte">{centro.responsavel_nome}</strong></> : undefined;
+  const resumo = (<>
+          <div className="acn-cc-painel-topo">
+            <div className="acn-cab-filtros" data-acn-nao-suja="">
               {pai && <Botao pequeno icone={mdiArrowLeft} onClick={() => setAtualId(pai.id)}>Voltar para {pai.codigo}</Botao>}
               <select className="acn-input acn-cc-filtro" value={ano} onChange={e => setAno(Number(e.target.value))} aria-label="Ano do painel">
                 {anos.map(a => <option key={a} value={a}>{a}</option>)}
@@ -602,7 +611,9 @@ export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos
               <Quatro titulo={`${MESES[mes - 1]} de ${ano}`} s={sMes} />
               <Quatro titulo={`Ano de ${ano}`} s={sAno} />
             </div>
-
+          </>)}
+  </>);
+  const quadros = calc && sMes && sAno && (<>
             {comp && (
               <div className="acn-quadro">
                 <div className="acn-quadro-titulo">Comparativo — {MESES[mes - 1]} de {ano}</div>
@@ -774,16 +785,41 @@ export function PainelCentroCusto({ centroId, centros, onClose, onVerLancamentos
               A compra entra no mês em que foi criada. Realizado = pago + despesas avulsas e medições; comprometido = aprovado, comprado ou recebido e ainda não pago.
               Compras descartadas não contam. O pai soma a subárvore inteira. Compras sem centro vinculado ficam de fora daqui.
             </div>
-          </>)}
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          {/* o rodapé corre da direita para a esquerda: "Fechar" (o principal) fica na ponta, como nas outras janelas */}
-          <Botao variante="primario" onClick={onClose}>Fechar</Botao>
-          {onVerLancamentos && <Botao icone={mdiOpenInNew} onClick={() => onVerLancamentos(centro)}>Ver compras e despesas</Botao>}
-          {calc && <Botao icone={mdiFileExcelOutline} onClick={exportar} title="Baixa uma planilha com o que o painel mostra (a lista toda onde a tela só mostra os maiores)">Exportar para Excel</Botao>}
-          {calc && <Botao icone={mdiEmailOutline} onClick={enviarResumo} disabled={enviando || !podeEnviar} title={podeEnviar ? 'Envia por e-mail o resumo deste mês ao responsável do centro' : 'Só Admin e gerentes enviam o resumo'}>{enviando ? 'Enviando…' : 'Enviar resumo'}</Botao>}
-        </div>
-      </div>
+  </>);
+  const acoes = calc && (<>
+    <Botao icone={mdiFileExcelOutline} onClick={exportar} title="Baixa uma planilha com o que o painel mostra (a lista toda onde a tela só mostra os maiores)">Exportar para Excel</Botao>
+    <Botao icone={mdiEmailOutline} onClick={enviarResumo} disabled={enviando || !podeEnviar} title={podeEnviar ? 'Envia por e-mail o resumo deste mês ao responsável do centro' : 'Só Admin e gerentes enviam o resumo'}>{enviando ? 'Enviando…' : 'Enviar resumo'}</Botao>
+  </>);
+  return { centro, selos, responsavel, resumo, quadros, acoes };
+}
+
+/** O painel numa janela. `onVerLancamentos(centro)` é opcional: quando vem, aparece o botão que abre as compras e despesas dele. */
+export function PainelCentroCusto({ onClose, onVerLancamentos, ...resto }: PropsDoPainel & { onClose: () => void; onVerLancamentos?: (centro: Livre) => void }) {
+  const p = usePainelDoCentro(resto);
+  if (!p) return null;
+  return (
+    <JanelaVn classeFundo="acn-cc-overlay" className="acn-cc-painel" nome={`Painel do centro ${p.centro.codigo}`} titulo={`${p.centro.codigo} — ${p.centro.nome}`} selos={p.selos} sub={p.responsavel} onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" onClick={onClose}>Fechar</Botao>
+        {onVerLancamentos && <Botao icone={mdiOpenInNew} onClick={() => onVerLancamentos(p.centro)}>Ver compras e despesas</Botao>}
+        {p.acoes}
+      </>}>
+      <div className="acn-fin-corpo">{p.resumo}{p.quadros}</div>
+    </JanelaVn>
+  );
+}
+
+/** O mesmo painel ao lado da lista de centros do Financeiro. `lancamentos(id)` desenha as compras e despesas do centro que está à vista. */
+export function DetalheDoCentro({ lancamentos, ...resto }: PropsDoPainel & { lancamentos: (centroId: string) => React.ReactNode }) {
+  const p = usePainelDoCentro(resto);
+  if (!p) return null;
+  return (
+    <div className="acn-fin-corpo" data-teste="detalhe-do-centro">
+      <TituloVn selos={p.selos} sub={<>{p.centro.nome}{p.responsavel && <> · {p.responsavel}</>}</>}>{p.centro.codigo}</TituloVn>
+      {p.resumo}
+      {p.acoes && <AcoesVn>{p.acoes}</AcoesVn>}
+      {lancamentos(p.centro.id)}
+      {p.quadros}
     </div>
   );
 }

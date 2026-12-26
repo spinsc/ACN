@@ -30,6 +30,8 @@ import { PainelCentroCusto, carregarMovimentosCentros, normalizarMovimentos, cal
 import { mdiTagOutline, mdiPlus, mdiPencilOutline, mdiCashPlus, mdiMagnify, mdiShapeOutline, mdiRefresh, mdiContentCopy, mdiChartBoxOutline } from '@mdi/js';
 import { CampoMoeda } from './CampoMoeda';
 import type { Livre } from './LivreTipos';
+import { JanelaVn } from './VisualNovoJanela';   // visual novo (etapa 20, 26/12/2026)
+import './visual-novo-financeiro.css';
 
 const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const reais = (v: unknown) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -477,12 +479,12 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
   const anosOpcoes = Array.from(new Set([anoAtual - 1, anoAtual, anoAtual + 1, anoAtual + 2, anoOrc, ...Object.keys(orcTxt).map(Number)])).sort();
 
   return (
-    <div className="modal-overlay acn-cc-overlay">
-      <div className="modal-box acn-modal-cadastro acn-cc-ficha" role="dialog" aria-label={centro ? 'Editar centro de custo' : 'Novo centro de custo'}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">{centro ? `Editar centro de custo — ${centro.codigo}` : 'Novo centro de custo'}</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn classeFundo="acn-cc-overlay" className="acn-cc-ficha" tamanho="media" nome={centro ? 'Editar centro de custo' : 'Novo centro de custo'} titulo={centro ? `Editar centro de custo — ${centro.codigo}` : 'Novo centro de custo'} onFechar={salvando ? undefined : onClose}
+      rodape={<>
+        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar'}</Botao>
+        <Botao onClick={onClose} disabled={salvando}>{gravado && !centro ? 'Fechar' : 'Cancelar'}</Botao>
+      </>}>
+      <div className="acn-fin-corpo">
           <div className="acn-quadro">
             <div className="acn-quadro-titulo">Identificação</div>
             {!gravado && !form.parent_id && (
@@ -620,13 +622,8 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
           </div>
 
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar'}</Botao>
-          <Botao onClick={onClose} disabled={salvando}>{gravado && !centro ? 'Fechar' : 'Cancelar'}</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 

@@ -12,6 +12,8 @@ import { logChange } from './AuditSystem';
 import { Botao, Faixa } from './Interface';
 import { mdiPlus, mdiArrowUp, mdiArrowDown } from '@mdi/js';
 import type { Livre } from './LivreTipos';
+import { JanelaVn } from './VisualNovoJanela';   // visual novo (etapa 20, 26/12/2026)
+import './visual-novo-financeiro.css';
 
 export type TextosLista = {
   titulo: string; ajuda: string; vazio: string;
@@ -76,10 +78,8 @@ export function ListaConfiguravelModal({ tabela, entidade, itens, usosPorId = {}
   };
 
   return (
-    <div className="modal-overlay acn-cc-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cc-tipos" role="dialog" aria-label={textos.titulo}>
-        <div className="acn-modal-cab"><span className="modal-title">{textos.titulo}</span></div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn classeFundo="acn-cc-overlay" className="acn-cc-tipos" tamanho="media" titulo={textos.titulo} nome={textos.titulo} onFechar={onClose} rodape={<Botao onClick={onClose}>Fechar</Botao>}>
+      <div className="acn-fin-corpo">
           <div className="acn-ajuda">{textos.ajuda}</div>
           {itens.length === 0 && <div className="acn-empty">{textos.vazio}</div>}
           {itens.map((t: Livre, i: number) => (
@@ -98,9 +98,7 @@ export function ListaConfiguravelModal({ tabela, entidade, itens, usosPorId = {}
             <Botao pequeno variante="primario" icone={mdiPlus} onClick={adicionar} disabled={ocupado}>Adicionar</Botao>
           </div>
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape"><Botao onClick={onClose}>Fechar</Botao></div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }

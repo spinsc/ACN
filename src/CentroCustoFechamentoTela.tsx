@@ -14,6 +14,8 @@ import { carregarMovimentosCentros, normalizarMovimentos, reais } from './Centro
 import { lerFechamentos, fechamentoVigente, podeFecharMes, podeReabrirMes, nomeDoMes, mesDaCompra } from './CentroCustoFechamento';
 import { mdiLockOutline, mdiLockOpenVariantOutline } from '@mdi/js';
 import type { Livre } from './LivreTipos';
+import { JanelaVn } from './VisualNovoJanela';   // visual novo (etapa 20, 26/12/2026)
+import './visual-novo-financeiro.css';
 import type { Fechamento } from './CentroCustoFechamento';
 
 const r2 = (v: number) => Math.round((Number(v) || 0) * 100) / 100;
@@ -95,10 +97,9 @@ export default function ModalFechamentoMes({ currentUser, onClose, onMudou }: Li
   };
 
   return (
-    <div className="modal-overlay acn-cc-overlay" onClick={e => { if (e.target === e.currentTarget && ocupado == null) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cc-fech" role="dialog" aria-label="Fechamento do mês">
-        <div className="acn-modal-cab"><span className="modal-title">Fechamento do mês</span></div>
-        <div className="acn-modal-corpo">
+    <JanelaVn classeFundo="acn-cc-overlay" className="acn-cc-fech" tamanho="media" titulo="Fechamento do mês" nome="Fechamento do mês" onFechar={ocupado == null ? onClose : undefined}
+      rodape={<Botao variante="primario" onClick={onClose} disabled={ocupado != null}>Fechar</Botao>}>
+      <div className="acn-fin-corpo">
           <div className="acn-ajuda">
             Fechar o mês <strong>trava</strong>, no Financeiro: as despesas avulsas (criar, editar, excluir, medição e recorrentes) com competência nele; a correção das compras criadas nele
             (valor, centro e data); e as <strong>contas a pagar e a receber do mês</strong> (não se lança, muda, cancela ou reabre) e toda baixa, recebimento ou estorno <strong>com data dentro dele</strong>.
@@ -106,7 +107,7 @@ export default function ModalFechamentoMes({ currentUser, onClose, onMudou }: Li
           </div>
           {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler os fechamentos: {erro}.</Faixa>}
           {!pFecha && <Faixa tom="info">Só Admin e gerentes fecham o mês; você pode olhar a situação de cada um.</Faixa>}
-          <div className="acn-cab-filtros">
+          <div className="acn-cab-filtros" data-acn-nao-suja="">
             <select className="acn-input acn-cc-filtro" value={ano} onChange={e => setAno(Number(e.target.value))} aria-label="Ano do fechamento">
               {anos.map(a => <option key={a} value={a}>{a}</option>)}
             </select>
@@ -165,9 +166,7 @@ export default function ModalFechamentoMes({ currentUser, onClose, onMudou }: Li
               </div>
             </div>
           )}
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape"><Botao variante="primario" onClick={onClose} disabled={ocupado != null}>Fechar</Botao></div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
