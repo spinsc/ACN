@@ -435,7 +435,7 @@ const DEFEITOS = [
     { arquivo: 'src/JanelaDialogo.ts', de: "      if (e.shiftKey && atual === primeiro) { e.preventDefault(); ultimo.focus(); }\n      else if (!e.shiftKey && atual === ultimo) { e.preventDefault(); primeiro.focus(); }", para: '' },
   ] },
   { id: 'lf', nome: 'o título do cartão deixa de abrir a licitação', cenarios: '^C119', trocas: [
-    { arquivo: 'src/LicitacoesTab.tsx', de: '<button type="button" className="acn-licit-titulo" onClick={onClick}>', para: '<button type="button" className="acn-licit-titulo">' },
+    { arquivo: 'src/LicitacoesVn.tsx', de: 'className="acn-licv-titulo" onClick={e => { e.stopPropagation(); aoAbrir(l); }}>', para: 'className="acn-licv-titulo" onClick={e => { e.stopPropagation(); }}>' },
   ] },
   { id: 'lg', nome: 'a janela perde o nome de diálogo (role)', cenarios: '^C119', trocas: [
     { arquivo: 'src/LicitacaoJanela.tsx', de: 'role="dialog" aria-modal="true" aria-label={\'Licitação \'', para: 'aria-label={\'Licitação \'' },
