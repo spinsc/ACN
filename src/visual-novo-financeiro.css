@@ -44,3 +44,4 @@ html body .acn-vn .acn-fin-corpo .acn-rolagem table:not(.acn-tab-cartoes):not(#a
   html body .acn-finv .acn-pcp-topo select.acn-input:not(#acn) { flex: 1 1 28%; min-width: 0; }
   .acn-fin-fim { margin-left: 0; }
 }
+.acn-vn.acn-finv .acn-pcp-topo { margin: 0; }
