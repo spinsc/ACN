@@ -3,14 +3,26 @@ import type { Database as BancoItens } from './banco/tipos.cadastros';
 type ItemNovo = BancoItens['public']['Tables']['cadastro_itens']['Insert'];
 import * as XLSX from 'xlsx';
 import { bancoCadastros as supabase } from './banco';
-import { normalizarBusca, combinaBusca } from './SearchUtils';
+import { combinaBusca } from './SearchUtils';
 import { custoComImpostos, precoUnitario } from './FormacaoCalculo';
 import { lerPlanilha, primeiraAbaComDados } from './LerPlanilha';
 import { EXT_PLANILHAS_IMPORTACAO } from './FormatosArquivo';
 import { confirmar } from './Feedback';
 import { CamposEstoqueItem, CamposEstruturaChicote } from './Estoque';
 import { normalizarLocal, TAMANHO_DO_LOCAL } from './LocalDeEstoque';   // 14/12/2026: endereço de prateleira
-import { hojeISO, Faixa, Botao, Selo } from './Interface';
+import { hojeISO, Faixa, Botao, Chips } from './Interface';
+import Icone from './Icone';
+import { AcoesVn, BarraVn, BuscaVn, DadosVn, LinhaVn, ParteVn, SeloVn, TelaVn, TituloVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
+import { useListaOuTabela } from './VisualNovoUso';
+import {
+  mdiArrowDown, mdiArrowUp, mdiBarcode, mdiCancel, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiClose, mdiDeleteOutline, mdiFileDownloadOutline, mdiPageFirst, mdiPageLast,
+  mdiPencilOutline, mdiPlus, mdiRadioHandheld, mdiTrayArrowDown, mdiTrayArrowUp, mdiUnfoldMoreHorizontal,
+} from '@mdi/js';
+import './visual-novo-pcp.css';
+import './visual-novo-cadastros.css';
+import './visual-novo-itens.css';
 import { lerPaginado } from './LerPaginado';
 import { CampoMoeda } from './CampoMoeda';
 import { anexarValoresAosItens, gravarValoresDoItem, gravarValoresPorCodigo, separarValores } from './CadastroItensValores';
@@ -21,8 +33,12 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import type { ItemCadastro } from './DominioTipos';
 import type { Livre } from './LivreTipos';
 
+// Visual novo (etapa 19 do PLANO_VISUAL_NOVO.md, 26/12/2026): Lista com o item ao lado ou Tabela. Só aparência e organização: os campos, os filtros, as consultas, as
+// gravações e a regra de que só o Admin cadastra são os de antes.
+
 // ─── Constantes ──────────────────────────────────────────────────────────────
 const MOEDAS   = ['REAL', 'USD', 'EUR'];
+const POR_PAG  = 50;
 const UNIDADES = ['UN', 'PC', 'KG', 'M', 'M²', 'M³', 'L', 'CX', 'RL', 'PR', 'JG', 'KIT', 'VB'];
 const CATEGORIAS_DEFAULT = [
   'Elétrico', 'Eletrônico', 'Mecânico', 'Hidráulico', 'Pneumático',
@@ -171,47 +187,32 @@ async function lerArquivoItens(file: File): Promise<Livre[]> {
   }).filter(it => it.nome); // ignora linhas sem nome (obrigatório)
 }
 
-// ─── Modal de criação/edição ──────────────────────────────────────────────────
-// Section/Row/Field e os estilos ficam em escopo de MODULO de proposito.
-// Enquanto estavam declarados dentro de ItemModal, cada render criava funcoes
-// novas; para o React isso e um tipo de componente diferente, entao ele
-// desmontava e remontava a arvore inteira em vez de atualizar. Como Field
-// envolve os campos do formulario, cada tecla digitada remontava o <input> e o
-// foco era perdido -- tinha que clicar de novo a cada caractere. Nao mover isto
-// de volta para dentro do componente.
-// 12e69 (22/10/2026): a aparência vive em design.css (classes acn-cit-*); aqui ficam só as regras e os textos.
-// O campo (input/select/textarea) é `acn-cit-inp`, com os modificadores `desab`, `falta`, `area` e `calc`; o rótulo é `acn-cit-lbl`.
-const Section = ({ title }: { title: string }) => (
-  <div className="acn-cit-secao">
-    {title}
-  </div>
-);
-
-const Row = ({ children }: { children: React.ReactNode }) => (
-  <div className="acn-cit-linha">{children}</div>
-);
-
-// o peso de cada campo na linha (o `flex` de antes) vira classe; 1 é o padrão e não leva nenhuma
-const PESO_DO_CAMPO: Record<number, string> = { 0.4: 'f04', 0.5: 'f05', 1.2: 'f12', 1.3: 'f13', 2: 'f2', 3: 'f3' };
-const Field = ({ label, flex = 1, children }: Livre) => (
-  <div className={'acn-cit-campo' + (PESO_DO_CAMPO[flex] ? ' ' + PESO_DO_CAMPO[flex] : '')}>
-    <span className="acn-cit-lbl">{label}</span>
-    {children}
-  </div>
-);
+// ─── A janela do item (criar e editar) ────────────────────────────────────────
+// Campo fica em escopo de MÓDULO de propósito: declarado dentro da janela, cada render criaria um componente novo, o React remontaria os campos e o foco se
+// perderia a cada tecla. Não mover isto de volta para dentro do componente.
+/** `tam`: quantas colunas o campo ocupa (2, ou 'todas'). `solto` = o conteúdo já traz o próprio rótulo clicável (caixa de marcar). */
+const Campo = ({ rotulo, tam, ajuda, solto, children }: { rotulo: string; tam?: 2 | 'todas'; ajuda?: React.ReactNode; solto?: boolean; children: React.ReactNode }) => {
+  const Caixa = solto ? 'div' : 'label';
+  return (
+    <div className="acn-cit-celula" data-tam={tam}>
+      <Caixa className="acn-cit-campo"><span className="acn-label acn-cit-lbl">{rotulo}</span>{children}</Caixa>
+      {ajuda && <div className="acn-ajuda">{ajuda}</div>}
+    </div>
+  );
+};
 
 function ItemModal({
   item, onSave, onClose, categorias, currentUser, onAplicado,
 }: {
-  item: Livre | null | undefined; onSave: (data: Livre) => void; onClose: () => void;
+  item: Partial<ItemCadastro>; onClose: () => void;
+  onSave: (data: Livre) => void;   // livre-ok: o que se grava é montado em tempo de execução
   categorias: string[]; currentUser: UsuarioLogado; onAplicado?: () => void;
 }) {
-  const [form, setForm] = useState<Livre>({ ...ITEM_VAZIO, ...item });
+  const [form, setForm] = useState<Livre>({ ...ITEM_VAZIO, ...item });   // livre-ok: formulário mexido campo a campo por chave; número vira texto enquanto se digita
   const [salvando, setSalvando] = useState(false);
   const [alterado, setAlterado] = useState(false);
   // E6 (09/12/2026): depois de aplicar uma nota ao cadastro, o bloco fiscal da ficha lê de novo (a chave muda) e o custo, o IPI, o ST e o NCM da ficha passam a ser os aplicados, sem contar como alteração por salvar
   const [versaoFiscal, setVersaoFiscal] = useState(0);
-  const fundoRef = useRef(false);
   const isEdit = !!item?.id;
 
   const set = (k: string, v: unknown) => { setAlterado(true); setForm((p: Livre) => ({ ...p, [k]: v })); };
@@ -310,301 +311,266 @@ function ItemModal({
   const custoCImp  = custoComImpostos(custoPorUnidade, form.ipi_pct, form.st_pct);
   const precoFinal = precoUnitario(custoCImp, form.markup_pct, form.difal_pct);
 
+
   return (
-    <div className="acn-cit-fundo"
-      // Só fecha quando o clique COMEÇA e TERMINA no fundo. Antes bastava soltar
-      // o botão aqui: selecionar o número de um campo arrastando para fora
-      // fechava o modal e perdia tudo o que tinha sido digitado.
-      onMouseDown={e => { fundoRef.current = e.target === e.currentTarget; }}
-      onMouseUp={e => {
-        const noFundo = fundoRef.current && e.target === e.currentTarget;
-        fundoRef.current = false;
-        if (noFundo) fechar();
-      }}>
-      <div className="acn-cit-caixa">
-        {/* Header */}
-        <div className="acn-cit-cab">
-          <div>
-            <div className="acn-cit-cab-tit">
-              {isEdit ? '✏️ Editar Item' : '➕ Novo Item'}
-            </div>
-            <div className="acn-cit-cab-sub">
-              Cadastro de Itens — base para cotações e compras
-            </div>
-          </div>
-          <Botao className="acn-cit-b acn-cit-x" onClick={fechar}>✕</Botao>
+    <JanelaVn className="acn-cit-jan" titulo={isEdit ? 'Editar item' : 'Novo item'} sub={isEdit ? [item?.codigo, item?.nome].filter(Boolean).join(' · ') : 'Cadastro de itens: a base das cotações e das compras'} onFechar={fechar}
+      rodape={<>
+        <Botao variante="primario" onClick={handleSave} disabled={salvando || !form.nome?.trim()}>{salvando ? 'Salvando...' : isEdit ? 'Salvar Alterações' : 'Cadastrar Item'}</Botao>
+        <Botao onClick={fechar}>Cancelar</Botao>
+      </>}>
+
+      <ParteVn titulo="Identificação">
+        <div className="acn-cit-form">
+          {/* Decisão do usuário em 29/09/2026: os itens deixam de vir do ERP e passam a ser criados aqui, com o código gerado pelo sistema (o banco dá o próximo
+              número ao gravar). Por isso não se digita código em item novo; item que já existe mantém o dele. */}
+          <Campo rotulo="CODITEM">
+            {isEdit
+              ? <input className="acn-input" value={form.codigo ?? ''} onChange={e => set('codigo', e.target.value)} placeholder="Ex: ELT-001" />
+              : <input className="acn-input" value="" disabled placeholder="Gerado ao salvar" title="O sistema dá o próximo código ao salvar o item" />}
+          </Campo>
+          <Campo rotulo="Nome / Produto *" tam={2}>
+            <input className={'acn-input' + (!form.nome ? ' falta' : '')} value={form.nome ?? ''} onChange={e => set('nome', e.target.value)} placeholder="Descrição do item" />
+          </Campo>
+          <Campo rotulo="Ativo" solto>
+            <label className="acn-cit-marca"><input type="checkbox" checked={!!form.ativo} onChange={e => set('ativo', e.target.checked)} />Sim</label>
+          </Campo>
+          <Campo rotulo="Descrição completa" tam="todas">
+            <textarea className="acn-input" rows={2} value={form.descricao ?? ''} onChange={e => set('descricao', e.target.value)} placeholder="Especificações, referências, observações..." />
+          </Campo>
+          <Campo rotulo="Categoria" tam={2}>
+            <select className="acn-input" value={form.categoria ?? ''} onChange={e => set('categoria', e.target.value)}>
+              <option value="">— Selecionar —</option>
+              {categorias.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+          </Campo>
+          <Campo rotulo="Unidade">
+            <select className="acn-input" value={form.unidade ?? ''} onChange={e => set('unidade', e.target.value)}>
+              {UNIDADES.map(u => <option key={u} value={u}>{u}</option>)}
+            </select>
+          </Campo>
+          <Campo rotulo="NCM"><input className="acn-input" value={form.ncm ?? ''} onChange={e => set('ncm', e.target.value)} placeholder="0000.00.00" /></Campo>
         </div>
+      </ParteVn>
 
-        {/* Body */}
-        <div className="acn-cit-corpo">
+      <ParteVn titulo="Fornecedor e fabricante">
+        <div className="acn-cit-form">
+          <Campo rotulo="Marca" tam={2}><input className="acn-input" value={form.marca ?? ''} onChange={e => set('marca', e.target.value)} placeholder="Ex: Schneider" /></Campo>
+          <Campo rotulo="Fornecedor preferencial" tam={2}><input className="acn-input" value={form.fornecedor ?? ''} onChange={e => set('fornecedor', e.target.value)} placeholder="Ex: Distribuidora ABC" /></Campo>
+        </div>
+      </ParteVn>
 
-          <Section title="📦 Identificação" />
-          <Row>
-            <Field label="CODITEM" flex={0.5}>
-              {/* Decisão do usuário em 29/09/2026: os itens deixam de vir do ERP e passam a ser criados aqui, com o
-                  código gerado pelo sistema (o banco dá o próximo número ao gravar). Por isso não se digita código
-                  em item novo; item que já existe mantém o dele. */}
-              {isEdit
-                ? <input className="acn-cit-inp" value={form.codigo} onChange={e => set('codigo', e.target.value)} placeholder="Ex: ELT-001" />
-                : <input className="acn-cit-inp desab" value="" disabled placeholder="Gerado ao salvar" title="O sistema dá o próximo código ao salvar o item" />}
-            </Field>
-            <Field label="Nome / Produto *" flex={2}>
-              <input className={'acn-cit-inp' + (!form.nome ? ' falta' : '')}
-                value={form.nome} onChange={e => set('nome', e.target.value)} placeholder="Descrição do item" />
-            </Field>
-          </Row>
-          <Row>
-            <Field label="Descrição completa" flex={3}>
-              <textarea className="acn-cit-inp area"
-                value={form.descricao} onChange={e => set('descricao', e.target.value)}
-                placeholder="Especificações, referências, observações..." />
-            </Field>
-          </Row>
-          <Row>
-            <Field label="Categoria">
-              <select className="acn-cit-inp" value={form.categoria} onChange={e => set('categoria', e.target.value)}>
-                <option value="">— Selecionar —</option>
-                {categorias.map(c => <option key={c} value={c}>{c}</option>)}
-              </select>
-            </Field>
-            <Field label="Unidade">
-              <select className="acn-cit-inp" value={form.unidade} onChange={e => set('unidade', e.target.value)}>
-                {UNIDADES.map(u => <option key={u} value={u}>{u}</option>)}
-              </select>
-            </Field>
-            <Field label="NCM">
-              <input className="acn-cit-inp" value={form.ncm} onChange={e => set('ncm', e.target.value)} placeholder="0000.00.00" />
-            </Field>
-            <Field label="Ativo" flex={0.4}>
-              <div className="acn-cit-ativo">
-                <input type="checkbox" className="acn-cit-chk" checked={form.ativo} onChange={e => set('ativo', e.target.checked)} />
-                <span className="acn-cit-ativo-rot">Sim</span>
-              </div>
-            </Field>
-          </Row>
-
-          <Section title="🏭 Fornecedor / Fabricante" />
-          <Row>
-            <Field label="Marca">
-              <input className="acn-cit-inp" value={form.marca} onChange={e => set('marca', e.target.value)} placeholder="Ex: Schneider" />
-            </Field>
-            <Field label="Fornecedor preferencial">
-              <input className="acn-cit-inp" value={form.fornecedor} onChange={e => set('fornecedor', e.target.value)} placeholder="Ex: Distribuidora ABC" />
-            </Field>
-          </Row>
-
-          <Section title="💰 Custo e Moeda" />
-          <Row>
-            <Field label="Moeda" flex={0.5}>
-              <select className="acn-cit-inp" value={form.moeda} onChange={e => set('moeda', e.target.value)}>
-                {MOEDAS.map(m => <option key={m} value={m}>{m}</option>)}
-              </select>
-            </Field>
-            <Field label={`Custo Unitário (${moedaSimbolo(form.moeda)})`} flex={1.2}>
-              <CampoMoeda className="acn-cit-inp" casas={4}
-                value={form.custo_unit} onChange={reais => set('custo_unit', reais)}
-                placeholder="0,00" disabled={emEmbalagem}
-                title={emEmbalagem ? 'Calculado a partir do custo da embalagem' : ''} />
-            </Field>
-          </Row>
-
-          {/* COMPRADO EM EMBALAGEM, VENDIDO POR UNIDADE (28/09/2026)
-              O caso do rádio: o fornecedor vende o par, a nota vem com o preço
-              do par, mas a fábrica vende a unidade. Quem digitava o preço do
-              par no custo unitário fazia a formação calcular o preço de venda
-              em cima do dobro do custo. */}
-          <div className={'acn-cit-emb' + (emEmbalagem ? ' ligado' : '')}>
-            <label className={'acn-cit-emb-rot' + (emEmbalagem ? ' ligado' : '')}>
-              <input type="checkbox" checked={emEmbalagem}
-                onChange={e => {
-                  const liga = e.target.checked;
-                  // desligando, o custo por unidade que já vale continua valendo
-                  set('compra_multiplo', liga ? 2 : 1);
-                  if (!liga) set('custo_embalagem', null);
-                  else if (!form.custo_embalagem) set('custo_embalagem', Number(form.custo_unit) * 2 || '');
-                }} />
-              📦 Este item é comprado em embalagem com mais de uma unidade
-            </label>
-            <div className="acn-cit-emb-ajuda">
-              {emEmbalagem
-                ? 'O custo unitário passa a ser calculado: é o custo da embalagem dividido pelas unidades que vêm nela. É esse valor que a Formação de Preços usa.'
-                : 'É o caso do rádio, que o fornecedor vende em par. Ligue e informe o preço da embalagem como vem na nota.'}
-            </div>
-            {emEmbalagem && (
-              <Row>
-                <Field label="Unidades por embalagem" flex={1}>
-                  <input className="acn-cit-inp" type="number" min={1} step="1" value={form.compra_multiplo ?? 2}
-                    onChange={e => set('compra_multiplo', Math.max(1, parseInt(e.target.value, 10) || 1))} />
-                </Field>
-                <Field label={`Custo da embalagem (${moedaSimbolo(form.moeda)})`} flex={1.2}>
-                  <CampoMoeda className="acn-cit-inp" casas={4} value={form.custo_embalagem ?? ''}
-                    onChange={reais => set('custo_embalagem', reais)} placeholder="como vem na nota" />
-                </Field>
-                <Field label="Custo por unidade" flex={1.2}>
-                  <div className="acn-cit-inp calc">
-                    {moedaSimbolo(form.moeda)} {custoPorUnidade.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}
-                  </div>
-                </Field>
-              </Row>
-            )}
+      <ParteVn titulo="Custo e moeda">
+        <div className="acn-cit-form">
+          <Campo rotulo="Moeda">
+            <select className="acn-input" value={form.moeda ?? ''} onChange={e => set('moeda', e.target.value)}>
+              {MOEDAS.map(m => <option key={m} value={m}>{m}</option>)}
+            </select>
+          </Campo>
+          <Campo rotulo={`Custo Unitário (${moedaSimbolo(form.moeda)})`}>
+            <CampoMoeda className="acn-input" casas={4} value={form.custo_unit} onChange={reais => set('custo_unit', reais)}
+              placeholder="0,00" disabled={emEmbalagem} title={emEmbalagem ? 'Calculado a partir do custo da embalagem' : ''} />
+          </Campo>
+        </div>
+        {/* COMPRADO EM EMBALAGEM, VENDIDO POR UNIDADE (28/09/2026): o caso do rádio. O fornecedor vende o par, a nota vem com o preço do par, mas a fábrica vende a
+            unidade. Quem digitava o preço do par no custo unitário fazia a formação calcular o preço de venda em cima do dobro do custo. */}
+        <div className="acn-pcp-caixa acn-cit-embal" data-ligado={emEmbalagem || undefined}>
+          <label className="acn-cit-marca">
+            <input type="checkbox" checked={emEmbalagem}
+              onChange={e => {
+                const liga = e.target.checked;
+                // desligando, o custo por unidade que já vale continua valendo
+                set('compra_multiplo', liga ? 2 : 1);
+                if (!liga) set('custo_embalagem', null);
+                else if (!form.custo_embalagem) set('custo_embalagem', Number(form.custo_unit) * 2 || '');
+              }} />
+            Este item é comprado em embalagem com mais de uma unidade
+          </label>
+          <div className="acn-ajuda">
+            {emEmbalagem
+              ? 'O custo unitário passa a ser calculado: é o custo da embalagem dividido pelas unidades que vêm nela. É esse valor que a Formação de Preços usa.'
+              : 'É o caso do rádio, que o fornecedor vende em par. Ligue e informe o preço da embalagem como vem na nota.'}
           </div>
-
-          <Section title="📦 Estoque" />
-          {/* endereço de prateleira (14/12/2026): vale com ou sem controle de estoque */}
-          <Row>
-            <Field label="Local na prateleira" flex={1.3}>
-              <input className="acn-cit-inp" value={form.local_estoque || ''} maxLength={TAMANHO_DO_LOCAL} placeholder="ex.: A-03-02" aria-label="Local na prateleira"
-                onChange={e => set('local_estoque', e.target.value.toUpperCase())} />
-            </Field>
-            <Field label=" " flex={2}>
-              <div className="acn-cit-origem-ajuda">Aparece na conferência do kit, e a lista de separação sai na ordem do caminho. Vazio = ninguém anotou.</div>
-            </Field>
-          </Row>
-          <CamposEstoqueItem form={form as ItemCadastro} set={set} currentUser={currentUser} />
-
-          <Section title="🏭 Origem do item" />
-          <Row>
-            <Field label="Como este item chega" flex={1.3}>
-              <select className="acn-cit-inp" value={form.origem_producao || 'externa'}
-                onChange={e => { const v = e.target.value; set('origem_producao', v); if (v !== 'interna') set('setor_fabricante', ''); }}>
-                <option value="externa">Comprado de fornecedor</option>
-                <option value="interna">Fabricado aqui dentro</option>
-              </select>
-            </Field>
-            {form.origem_producao === 'interna' && (
-              <Field label="Setor que fabrica" flex={1.3}>
-                <select className="acn-cit-inp" value={form.setor_fabricante || ''}
-                  onChange={e => set('setor_fabricante', e.target.value)}>
-                  <option value="">— escolha o setor —</option>
-                  {SETORES_FABRICANTES.map(s => <option key={s} value={s}>{s}</option>)}
-                </select>
-              </Field>
-            )}
-            <Field label=" " flex={2}>
-              <div className="acn-cit-origem-ajuda">
-                {form.origem_producao === 'interna'
-                  ? (form.setor_fabricante
-                      ? `Ao liberar o kiting de uma OP com este item, o PCP vê a sugestão de mandar fabricar em ${form.setor_fabricante} — e decide, porque pode já ter no estoque.`
-                      : 'Escolha o setor: é ele que vai receber a demanda automaticamente.')
-                  : 'Item comprado: entra no kit pelo estoque ou por pedido de compra.'}
-              </div>
-            </Field>
-          </Row>
-
-          {form.origem_producao === 'interna' && form.setor_fabricante === 'Chicotes' && (
-            <>
-              <Section title="🧵 Estrutura do chicote (Etapa 9)" />
-              <CamposEstruturaChicote item={form as ItemCadastro} currentUser={currentUser} />
-            </>
+          {emEmbalagem && (
+            <div className="acn-cit-form">
+              <Campo rotulo="Unidades por embalagem">
+                <input className="acn-input" type="number" min={1} step="1" value={form.compra_multiplo ?? 2}
+                  onChange={e => set('compra_multiplo', Math.max(1, parseInt(e.target.value, 10) || 1))} />
+              </Campo>
+              <Campo rotulo={`Custo da embalagem (${moedaSimbolo(form.moeda)})`}>
+                <CampoMoeda className="acn-input" casas={4} value={form.custo_embalagem ?? ''} onChange={reais => set('custo_embalagem', reais)} placeholder="como vem na nota" />
+              </Campo>
+              <Campo rotulo="Custo por unidade" solto>
+                <div className="acn-cit-calc">{moedaSimbolo(form.moeda)} {custoPorUnidade.toLocaleString('pt-BR', { minimumFractionDigits: 2 })}</div>
+              </Campo>
+            </div>
           )}
+        </div>
+      </ParteVn>
 
-          <Section title="📡 Quem separa numa venda de envio" />
-          <Row>
-            <Field label="Separa, serializa e embala" flex={1.3}>
-              <select className="acn-cit-inp" value={form.setor_separacao || ''} onChange={e => set('setor_separacao', e.target.value)}>
-                <option value="">Almoxarifado</option>
-                <option value="Telecom">Telecom</option>
+      <ParteVn titulo="Estoque">
+        {/* endereço de prateleira (14/12/2026): vale com ou sem controle de estoque */}
+        <div className="acn-cit-form">
+          <Campo rotulo="Local na prateleira" tam={2} ajuda="Aparece na conferência do kit, e a lista de separação sai na ordem do caminho. Vazio = ninguém anotou.">
+            <input className="acn-input" value={form.local_estoque || ''} maxLength={TAMANHO_DO_LOCAL} placeholder="ex.: A-03-02" aria-label="Local na prateleira"
+              onChange={e => set('local_estoque', e.target.value.toUpperCase())} />
+          </Campo>
+        </div>
+        <CamposEstoqueItem form={form as ItemCadastro} set={set} currentUser={currentUser} />
+      </ParteVn>
+
+      <ParteVn titulo="Origem do item">
+        <div className="acn-cit-form">
+          <Campo rotulo="Como este item chega" tam={2} ajuda={form.origem_producao === 'interna'
+            ? (form.setor_fabricante
+              ? `Ao liberar o kiting de uma OP com este item, o PCP vê a sugestão de mandar fabricar em ${form.setor_fabricante} — e decide, porque pode já ter no estoque.`
+              : 'Escolha o setor: é ele que vai receber a demanda automaticamente.')
+            : 'Item comprado: entra no kit pelo estoque ou por pedido de compra.'}>
+            <select className="acn-input" value={form.origem_producao || 'externa'}
+              onChange={e => { const v = e.target.value; set('origem_producao', v); if (v !== 'interna') set('setor_fabricante', ''); }}>
+              <option value="externa">Comprado de fornecedor</option>
+              <option value="interna">Fabricado aqui dentro</option>
+            </select>
+          </Campo>
+          {form.origem_producao === 'interna' && (
+            <Campo rotulo="Setor que fabrica" tam={2}>
+              <select className="acn-input" value={form.setor_fabricante || ''} onChange={e => set('setor_fabricante', e.target.value)}>
+                <option value="">— escolha o setor —</option>
+                {SETORES_FABRICANTES.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
-            </Field>
-            <Field label=" " flex={2}>
-              <div className="acn-cit-origem-ajuda">
-                {form.setor_separacao === 'Telecom'
-                  ? 'Numa venda de envio de material, a linha deste item é separada, serializada e embalada pelo Telecom (rádio e acessórios de rádio). O vendedor ainda pode trocar na venda.'
-                  : 'Padrão: o Almoxarifado separa e embala. Marque Telecom para rádio e acessórios de rádio.'}
-              </div>
-            </Field>
-          </Row>
-
-          <Section title="🔢 Número de série" />
-          <Row>
-            <Field label="Tem número de série" flex={1.3}>
-              <div className="acn-cit-ativo">
-                <input type="checkbox" className="acn-cit-chk" checked={!!form.tem_serial && !form.eh_conjunto_instalacao} disabled={!!form.eh_conjunto_instalacao}
-                  onChange={e => set('tem_serial', e.target.checked)} aria-label="Tem número de série" />
-                <span className="acn-cit-ativo-rot">Sim</span>
-              </div>
-            </Field>
-            <Field label=" " flex={2}>
-              <div className="acn-cit-origem-ajuda">
-                {form.eh_conjunto_instalacao
-                  ? 'O Conjunto Elétrico nunca tem número de série.'
-                  : form.tem_serial
-                    ? 'O Almoxarifado é obrigado a informar o número de série de cada peça separada deste item (ou marcar "sem número" com o motivo). Numa Venda para Envio a lista já vem pronta.'
-                    : 'Marque nos itens que recebem número de série (controlador, sirene, amplificador...): o Almoxarifado passa a ser obrigado a informá-lo. Frete e serviço não têm.'}
-              </div>
-            </Field>
-          </Row>
-
-          <Section title="📊 Impostos e Markup (sugestão de partida)" />
-          <div className="acn-cit-aviso-taxas">
-            Estes percentuais são só o ponto de partida do catálogo. O preço de cada venda é
-            fechado na <strong>Formação de Preços</strong>, onde markup, custo e DIFAL são livres —
-            global ou item a item — e mexer numa proposta não altera as outras nem este cadastro.
-          </div>
-          <Row>
-            <Field label="IPI (%)">
-              <input className="acn-cit-inp" type="number" min={0} max={100} step="0.01"
-                value={form.ipi_pct} onChange={e => set('ipi_pct', e.target.value)} />
-            </Field>
-            <Field label="ST (%)">
-              <input className="acn-cit-inp" type="number" min={0} max={100} step="0.01"
-                value={form.st_pct} onChange={e => set('st_pct', e.target.value)} />
-            </Field>
-            <Field label="DIFAL (%) — 0 dentro do estado">
-              <input className="acn-cit-inp" type="number" min={0} max={100} step="0.01"
-                value={form.difal_pct} onChange={e => set('difal_pct', e.target.value)} />
-            </Field>
-            <Field label="Impostos s/Venda (%)">
-              <input className="acn-cit-inp" type="number" min={0} max={100} step="0.01"
-                value={form.imposto_pct} onChange={e => set('imposto_pct', e.target.value)} />
-            </Field>
-          </Row>
-          <Row>
-            <Field label="Markup sugerido (%)">
-              <input className="acn-cit-inp" type="number" min={0} max={1000} step="1"
-                value={form.markup_pct} onChange={e => set('markup_pct', e.target.value)} />
-            </Field>
-            <Field label="Custo Fixo (%)">
-              <input className="acn-cit-inp" type="number" min={0} max={100} step="0.5"
-                value={form.custo_fixo_pct} onChange={e => set('custo_fixo_pct', e.target.value)} />
-            </Field>
-            <Field label="Preço de referência (a formação decide)" flex={2}>
-              <div className="acn-cit-preco">
-                {fmtMoeda(precoFinal, form.moeda)}
-              </div>
-            </Field>
-          </Row>
-          {/* Dados fiscais (26/11/2026, preparação do módulo fiscal): peça própria, grava em fiscal_itens com o botão dela; só no item já salvo. O NCM e o IPI vêm dos campos acima */}
-          <FiscalItemCampos key={versaoFiscal} itemId={isEdit ? item.id : null} ncm={form.ncm} ipiPct={form.ipi_pct} currentUser={currentUser} podeEditar={podeEditarCadastroFiscal(currentUser)} />
-          {/* Custo pelas notas de entrada (09/12/2026, E5): só consulta, lê sozinha e só aparece para quem é do Fiscal, Financeiro ou Compras e vê valores. Compara com o custo da unidade que vale para o preço */}
-          <CustoDasEntradasDoItem itemId={isEdit ? item.id : null} custoUnit={custoPorUnidade} ipiPct={form.ipi_pct} stPct={form.st_pct} moeda={form.moeda} ncm={form.ncm}
-            currentUser={currentUser} aoAplicar={aoAplicarNota}
-            bloqueio={alterado ? 'A ficha tem alteração por salvar: salve ou descarte antes de aplicar uma nota ao cadastro (o que fosse aplicado agora seria desfeito ao salvar).' : ''} />
+            </Campo>
+          )}
         </div>
+      </ParteVn>
 
-        {/* Footer */}
-        <div className="acn-cit-rodape">
-          <Botao className="acn-cit-b acn-cit-cancelar" onClick={fechar}>Cancelar</Botao>
-          <Botao className={'acn-cit-b acn-cit-salvar' + (!form.nome?.trim() ? ' sem-nome' : '') + (salvando ? ' ocupado' : '')}
-            onClick={handleSave}
-            disabled={salvando || !form.nome?.trim()}
-          >
-            {salvando ? 'Salvando...' : isEdit ? '💾 Salvar Alterações' : '✅ Cadastrar Item'}
-          </Botao>
-        </div>
+      {form.origem_producao === 'interna' && form.setor_fabricante === 'Chicotes' && (
+        <ParteVn titulo="Estrutura do chicote"><CamposEstruturaChicote item={form as ItemCadastro} currentUser={currentUser} /></ParteVn>
+      )}
+
+      <div className="acn-pcp-duas">
+        <ParteVn titulo="Quem separa numa venda de envio">
+          <Campo rotulo="Separa, serializa e embala" ajuda={form.setor_separacao === 'Telecom'
+            ? 'Numa venda de envio de material, a linha deste item é separada, serializada e embalada pelo Telecom (rádio e acessórios de rádio). O vendedor ainda pode trocar na venda.'
+            : 'Padrão: o Almoxarifado separa e embala. Marque Telecom para rádio e acessórios de rádio.'}>
+            <select className="acn-input" value={form.setor_separacao || ''} onChange={e => set('setor_separacao', e.target.value)}>
+              <option value="">Almoxarifado</option>
+              <option value="Telecom">Telecom</option>
+            </select>
+          </Campo>
+        </ParteVn>
+        <ParteVn titulo="Número de série">
+          <Campo rotulo="Tem número de série" solto ajuda={form.eh_conjunto_instalacao
+            ? 'O Conjunto Elétrico nunca tem número de série.'
+            : form.tem_serial
+              ? 'O Almoxarifado é obrigado a informar o número de série de cada peça separada deste item (ou marcar "sem número" com o motivo). Numa Venda para Envio a lista já vem pronta.'
+              : 'Marque nos itens que recebem número de série (controlador, sirene, amplificador...): o Almoxarifado passa a ser obrigado a informá-lo. Frete e serviço não têm.'}>
+            <label className="acn-cit-marca">
+              <input type="checkbox" checked={!!form.tem_serial && !form.eh_conjunto_instalacao} disabled={!!form.eh_conjunto_instalacao}
+                onChange={e => set('tem_serial', e.target.checked)} aria-label="Tem número de série" />Sim
+            </label>
+          </Campo>
+        </ParteVn>
       </div>
-    </div>
+
+      <ParteVn titulo="Impostos e markup (sugestão de partida)">
+        <p className="acn-ajuda acn-cit-taxas">
+          Estes percentuais são só o ponto de partida do catálogo. O preço de cada venda é fechado na <strong>Formação de Preços</strong>, onde markup, custo e DIFAL são
+          livres — global ou item a item — e mexer numa proposta não altera as outras nem este cadastro.
+        </p>
+        <div className="acn-cit-form">
+          {([['ipi_pct', 'IPI (%)'], ['st_pct', 'ST (%)'], ['difal_pct', 'DIFAL (%) — 0 dentro do estado'], ['imposto_pct', 'Impostos s/Venda (%)']] as const).map(([k, r]) => (
+            <Campo key={k} rotulo={r}><input className="acn-input" type="number" min={0} max={100} step="0.01" value={form[k] ?? ''} onChange={e => set(k, e.target.value)} /></Campo>
+          ))}
+          <Campo rotulo="Markup sugerido (%)"><input className="acn-input" type="number" min={0} max={1000} step="1" value={form.markup_pct ?? ''} onChange={e => set('markup_pct', e.target.value)} /></Campo>
+          <Campo rotulo="Custo Fixo (%)"><input className="acn-input" type="number" min={0} max={100} step="0.5" value={form.custo_fixo_pct ?? ''} onChange={e => set('custo_fixo_pct', e.target.value)} /></Campo>
+          <Campo rotulo="Preço de referência (a formação decide)" tam={2} solto><div className="acn-cit-calc acn-cit-ref">{fmtMoeda(precoFinal, form.moeda)}</div></Campo>
+        </div>
+      </ParteVn>
+
+      {/* Dados fiscais (26/11/2026, preparação do módulo fiscal): peça própria, grava em fiscal_itens com o botão dela; só no item já salvo. O NCM e o IPI vêm dos campos acima */}
+      <FiscalItemCampos key={versaoFiscal} itemId={item.id ?? null} ncm={form.ncm} ipiPct={form.ipi_pct} currentUser={currentUser} podeEditar={podeEditarCadastroFiscal(currentUser)} />
+      {/* Custo pelas notas de entrada (09/12/2026, E5): só consulta, lê sozinha e só aparece para quem é do Fiscal, Financeiro ou Compras e vê valores. Compara com o custo da unidade que vale para o preço */}
+      <CustoDasEntradasDoItem itemId={item.id ?? null} custoUnit={custoPorUnidade} ipiPct={form.ipi_pct} stPct={form.st_pct} moeda={form.moeda} ncm={form.ncm}
+        currentUser={currentUser} aoAplicar={aoAplicarNota}
+        bloqueio={alterado ? 'A ficha tem alteração por salvar: salve ou descarte antes de aplicar uma nota ao cadastro (o que fosse aplicado agora seria desfeito ao salvar).' : ''} />
+    </JanelaVn>
   );
 }
 
+// ─── A página da lista (50 itens por vez, na Lista e na Tabela) ───────────────
+function Paginas({ pagina, paginas, total, onIr }: { pagina: number; paginas: number; total: number; onIr: (p: number) => void }) {
+  if (paginas <= 1) return null;
+  const numeros = Array.from({ length: Math.min(paginas, 7) }, (_, i) => (paginas <= 7 ? i : Math.max(0, Math.min(paginas - 7, pagina - 3)) + i));
+  return (
+    <nav className="acn-cit-pags" aria-label="Páginas" data-acn-nao-suja="">
+      <span className="acn-ajuda">{pagina * POR_PAG + 1}–{Math.min((pagina + 1) * POR_PAG, total)} de {total}</span>
+      <Botao pequeno variante="discreto" icone={mdiPageFirst} aria-label="Primeira página" title="Primeira página" onClick={() => onIr(0)} disabled={pagina === 0} />
+      <Botao pequeno variante="discreto" icone={mdiChevronLeft} aria-label="Página anterior" title="Página anterior" onClick={() => onIr(pagina - 1)} disabled={pagina === 0} />
+      {numeros.map(p => <Botao key={p} pequeno className="acn-cit-num" variante={p === pagina ? 'primario' : 'discreto'} aria-current={p === pagina ? 'page' : undefined} aria-label={`Página ${p + 1}`} onClick={() => onIr(p)}>{p + 1}</Botao>)}
+      <Botao pequeno variante="discreto" icone={mdiChevronRight} aria-label="Próxima página" title="Próxima página" onClick={() => onIr(pagina + 1)} disabled={pagina >= paginas - 1} />
+      <Botao pequeno variante="discreto" icone={mdiPageLast} aria-label="Última página" title="Última página" onClick={() => onIr(paginas - 1)} disabled={pagina >= paginas - 1} />
+    </nav>
+  );
+}
+
+// ─── O item ao lado da Lista, só para ler ─────────────────────────────────────
+const qtd = (v: unknown) => (v == null || v === '' ? '—' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 3 }));
+const custoNaTela = (it: ItemCadastro) => (it._valoresIlegiveis ? 'não lido' : fmtMoeda(it.custo_unit, it.moeda || 'REAL'));
+const markupNaTela = (it: ItemCadastro) => (it._valoresIlegiveis ? 'não lido' : fmtPct(it.markup_pct));
+
+function SelosDoItem({ it }: { it: ItemCadastro }) {
+  return <>
+    {it.tem_serial && !it.eh_conjunto_instalacao && <SeloVn tom="info" icone={mdiBarcode} title="Numa Venda para Envio, entra sozinho na lista de seriais do Almoxarifado">Tem serial</SeloVn>}
+    {it.setor_separacao === 'Telecom' && <SeloVn tom="info" icone={mdiRadioHandheld} title="Numa venda de envio, quem separa e embala este item é o Telecom">Telecom separa</SeloVn>}
+  </>;
+}
+
+function FichaDoItem({ it }: { it: ItemCadastro }) {
+  const linhas = (l: [string, React.ReactNode][]) => <div className="acn-pcp-caixa">{l.map(([nome, valor]) => <LinhaVn key={nome} nome={nome}>{valor || '—'}</LinhaVn>)}</div>;
+  const embalagem = Number(it.compra_multiplo) > 1;
+  const interna = it.origem_producao === 'interna';
+  return (
+    <>
+      <DadosVn dados={[
+        { rotulo: 'Custo unitário', valor: custoNaTela(it) }, { rotulo: 'Markup sugerido', valor: markupNaTela(it) }, { rotulo: 'Unidade', valor: it.unidade || '—' },
+        { rotulo: 'Saldo em estoque', valor: it.controla_estoque ? `${qtd(it.estoque_atual)} ${it.unidade || 'UN'}` : 'sem controle' },
+      ]} />
+      {it.descricao && <ParteVn titulo="Descrição"><div className="acn-pcp-caixa acn-cit-texto">{it.descricao}</div></ParteVn>}
+      <div className="acn-pcp-duas">
+        <ParteVn titulo="Identificação">{linhas([['Categoria', it.categoria], ['NCM', it.ncm], ['Marca', it.marca], ['Fornecedor preferencial', it.fornecedor]])}</ParteVn>
+        <ParteVn titulo="Custo e impostos">{linhas([
+          ['Moeda', it.moeda],
+          ...(embalagem ? [['Comprado em embalagem', `${it.compra_multiplo} por embalagem${it._valoresIlegiveis ? '' : ` · ${fmtMoeda(Number(it.custo_embalagem), it.moeda || 'REAL')}`}`]] as [string, React.ReactNode][] : []),
+          ['IPI', fmtPct(it.ipi_pct)], ['ST', fmtPct(it.st_pct)], ['DIFAL', fmtPct(it.difal_pct)], ['Impostos sobre a venda', fmtPct(it.imposto_pct)], ['Custo fixo', it._valoresIlegiveis ? 'não lido' : fmtPct(it.custo_fixo_pct)],
+        ])}</ParteVn>
+        <ParteVn titulo="Origem e separação">{linhas([
+          ['Como chega', interna ? `Fabricado aqui${it.setor_fabricante ? ` · ${it.setor_fabricante}` : ''}` : 'Comprado de fornecedor'],
+          ['Quem separa numa venda de envio', it.setor_separacao === 'Telecom' ? 'Telecom' : 'Almoxarifado'],
+          ['Número de série', it.tem_serial && !it.eh_conjunto_instalacao ? 'Sim' : 'Não'],
+        ])}</ParteVn>
+        <ParteVn titulo="Estoque">{linhas([
+          ['Local na prateleira', it.local_estoque], ['Controle de estoque', it.controla_estoque ? 'Ligado' : 'Desligado'],
+          ...(it.controla_estoque ? [['Mínimo', qtd(it.estoque_minimo)], ['Ideal', qtd(it.estoque_ideal)]] as [string, React.ReactNode][] : []),
+          ...(it.controla_estoque && it.tem_inacabado ? [['Sem acabamento', `${qtd(it.estoque_inacabado)} (mínimo ${qtd(it.inacabado_minimo)}, ideal ${qtd(it.inacabado_ideal)})`]] as [string, React.ReactNode][] : []),
+        ])}</ParteVn>
+      </div>
+    </>
+  );
+}
+
+// as colunas que ordenam: na Tabela pelo título, na Lista pelo seletor
+const ORDENS = [
+  { col: 'codigo', rotulo: 'Código' }, { col: 'nome', rotulo: 'Nome / Produto' }, { col: 'categoria', rotulo: 'Categoria' }, { col: 'marca', rotulo: 'Marca' },
+  { col: 'fornecedor', rotulo: 'Fornecedor' }, { col: 'custo_unit', rotulo: 'Custo Unit.' },
+];
+
 // ─── Componente principal ─────────────────────────────────────────────────────
 export default function CadastroItensTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  const [itens, setItens]           = useState<Livre[]>([]);
+  const [itens, setItens]           = useState<ItemCadastro[]>([]);
   const [loading, setLoading]       = useState(true);
   const [busca, setBusca]           = useState('');
   const [filtCat, setFiltCat]       = useState('');
   const [filtAtivo, setFiltAtivo]   = useState<'todos' | 'ativo' | 'inativo'>('ativo');
-  const [modal, setModal]           = useState<unknown>(null); // null | {} | item
+  const [modal, setModal]           = useState<Partial<ItemCadastro> | null>(null); // null | {} (novo) | item
   const [deletando, setDeletando]   = useState<string | null>(null);
   const [categorias, setCategorias] = useState<string[]>([...CATEGORIAS_DEFAULT]);
   const [ordenar, setOrdenar]       = useState<{ col: string; dir: 'asc' | 'desc' }>({ col: 'nome', dir: 'asc' });
@@ -612,9 +578,11 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
   const [importando, setImportando] = useState(false);
   const [resultadoImport, setResultadoImport] = useState<{ novos: number; atualizados: number; ignorados: number; mantidosInativos?: number; conjuntosInativos?: number; erro?: string } | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const POR_PAG = 50;
   // 7.x do Cadastro de itens (22/10/2026): leitura recusada não pode virar "Nenhum item cadastrado" (a pessoa cadastraria de novo o que já existe): fica a faixa de erro e a última lista lida
   const [erroLeitura, setErroLeitura] = useState('');
+
+  const [ver, trocaDeVisao] = useListaOuTabela('cadastro_itens');
+  const [escolhido, setEscolhido] = useState<string | null>(null);
 
   // ── Carregar itens ──────────────────────────────────────────────────────────
   const carregar = useCallback(async () => {
@@ -622,9 +590,9 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
     // Supabase limita a 1000 linhas por requisição — pagina até esgotar (necessário desde a importação em massa que passou de 4.000 itens).
     // 7.x (22/10/2026): a ordem leva o `id` como desempate — ordenando por marca, categoria ou fornecedor (milhares de linhas iguais) um item podia aparecer em
     // dois blocos de 1.000 ou em nenhum — e a leitura recusada deixou de valer como "acabou a lista".
-    let lista: Livre[];
+    let lista: ItemCadastro[];
     try {
-      lista = await lerPaginado(() => supabase.from('cadastro_itens').select('*')
+      lista = await lerPaginado<ItemCadastro>(() => supabase.from('cadastro_itens').select('*')
         .order(ordenar.col, { ascending: ordenar.dir === 'asc' }).order('id'));
     // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
     } catch (e: any) {
@@ -641,7 +609,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
     // Extrair categorias únicas (merge com default)
     const cats = [...new Set([
       ...CATEGORIAS_DEFAULT,
-      ...lista.map((i) => i.categoria).filter(Boolean),
+      ...lista.map((i) => i.categoria).filter((c): c is string => !!c),
     ])].sort();
     setCategorias(cats);
     setLoading(false);
@@ -709,6 +677,7 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
     const { error } = await supabase.from('cadastro_itens').delete().eq('id', id);
     setDeletando(null);
     if (error) { alert('Não foi possível excluir o item: ' + error.message); return; }
+    setEscolhido(e => (e === id ? null : e));
     setItens(prev => prev.filter(i => i.id !== id));
   };
 
@@ -811,302 +780,161 @@ export default function CadastroItensTab({ currentUser }: { currentUser: Usuario
     setPagina(0);
   };
 
-  // Funcao de render (nao componente): declarado aqui dentro, viraria um tipo
-  // novo a cada render e o React remontaria o icone em vez de atualiza-lo.
-  const sortIcon = (col: string) => ordenar.col !== col
-    ? <span className="acn-cit-ord-off">⇅</span>
-    : <span>{ordenar.dir === 'asc' ? '↑' : '↓'}</span>;
-
-  // ── Estatísticas ────────────────────────────────────────────────────────────
-  const stats = {
-    total: itens.length,
-    ativos: itens.filter(i => i.ativo).length,
-    cats: new Set(itens.filter(i => i.categoria).map(i => i.categoria)).size,
+  // Função de render (não componente): declarada aqui dentro, viraria um tipo novo a cada render e o React remontaria o título em vez de atualizá-lo.
+  const cabecalho = (col: string, classe?: string) => {
+    const ativa = ordenar.col === col;
+    return (
+      <th className={classe} aria-sort={ativa ? (ordenar.dir === 'asc' ? 'ascending' : 'descending') : undefined}>
+        <button type="button" className="acn-cit-ord" onClick={() => sortBy(col)}>
+          {ORDENS.find(o => o.col === col)?.rotulo}<Icone path={ativa ? (ordenar.dir === 'asc' ? mdiArrowUp : mdiArrowDown) : mdiUnfoldMoreHorizontal} size={14} />
+        </button>
+      </th>
+    );
   };
 
+  // ── Números ─────────────────────────────────────────────────────────────────
+  const ativos = itens.filter(i => i.ativo).length;
+  const totalDeCategorias = new Set(itens.filter(i => i.categoria).map(i => i.categoria)).size;
+  const conta = (n: number) => (itens.length ? n : undefined);
+
+  // relendo: a lista de antes fica à vista, mas não se mexe nela (editar o que está na tela gravaria por cima do que mudou)
+  const vazio = visiveis.length > 0 ? null
+    : loading ? 'Carregando itens...'
+      : erroLeitura && itens.length === 0 ? 'Os itens não foram lidos.'   // 7.x: com a leitura recusada e nenhuma lista anterior, não se diz "Nenhum item cadastrado" (a faixa explica)
+        : itens.length === 0 ? 'Nenhum item cadastrado. Clique em "Novo Item" para começar.' : 'Nenhum item encontrado para os filtros aplicados.';
+
+  const detalhe = (daLista: ItemCadastro) => {
+    const it = itens.find(i => i.id === daLista.id) ?? daLista;   // o item de agora, mesmo que o filtro ou a página o esconda
+    return (
+      <div className="acn-cit-ficha" data-teste="detalhe-do-item">
+        <TituloVn selos={<>{it.ativo ? <SeloVn tom="bom">Ativo</SeloVn> : <SeloVn icone={mdiCancel}>Inativo</SeloVn>}<SelosDoItem it={it} /></>}
+          sub={[it.codigo ? `Código ${it.codigo}` : 'Sem código', it.categoria].filter(Boolean).join(' · ')}>{it.nome}</TituloVn>
+        {podeCadastrar && (
+          <AcoesVn fim={<>
+            <Botao disabled={loading} title={it.ativo ? 'Desativar item' : 'Reativar item'} onClick={() => toggleAtivo(it)}>{it.ativo ? 'Desativar' : 'Reativar'}</Botao>
+            <Botao variante="perigo-sec" icone={mdiDeleteOutline} disabled={loading || deletando === it.id} onClick={() => excluirItem(it.id)}>Excluir</Botao>
+          </>}>
+            <Botao variante="primario" icone={mdiPencilOutline} disabled={loading} onClick={() => setModal(it)}>Editar</Botao>
+          </AcoesVn>
+        )}
+        <FichaDoItem it={it} />
+      </div>
+    );
+  };
+  const paginacao = <Paginas pagina={pagina} paginas={paginas} total={total} onIr={setPagina} />;
+
   return (
-    <div className="acn-cit-tela">
-      {/* ── Cabeçalho ── */}
-      <div className="acn-quebra acn-cit-topo">
-        <div>
-          <div className="acn-cit-tit">📦 Cadastro de Itens (CODITEM)</div>
-          <div className="acn-cit-sub">
-            Base de itens para composição de preços, compras e orçamentos
-          </div>
+    <>
+      <TelaVn className="acn-cad acn-cit-vn" rola={ver === 'tabela'} barra={<>
+        <div className="acn-pcp-topo" data-aberta={ver === 'lista' && escolhido ? '' : undefined}>
+          <BarraVn direita={<div className="acn-cit-acoes">
+            {trocaDeVisao}
+            <input ref={fileInputRef} type="file" accept={EXT_PLANILHAS_IMPORTACAO} onChange={handleArquivoSelecionado} hidden />
+            <Botao variante="discreto" icone={mdiFileDownloadOutline} onClick={handleBaixarModelo} title="Baixar planilha modelo com as colunas esperadas na importação">Baixar modelo</Botao>
+            {podeCadastrar && (
+              <Botao icone={mdiTrayArrowUp} onClick={() => fileInputRef.current?.click()} disabled={importando}
+                title="Importar itens de planilha (Excel .xlsx/.xlsm/.xlsb/.xls, LibreOffice .ods, Numbers, CSV...)">{importando ? 'Importando...' : 'Importar'}</Botao>
+            )}
+            <Botao icone={mdiTrayArrowDown} onClick={handleExportar} title="Exportar itens filtrados para Excel (.xlsx)">Exportar ({filtrados.length})</Botao>
+            {podeCadastrar && <Botao variante="primario" icone={mdiPlus} onClick={() => setModal({})}>Novo Item</Botao>}
+          </div>}>
+            <BuscaVn valor={busca} onChange={v => { setBusca(v); setPagina(0); }} dica="Buscar por nome, código, marca, fornecedor, NCM..." />
+            <select className="acn-input" aria-label="Categoria" value={filtCat} onChange={e => { setFiltCat(e.target.value); setPagina(0); }}>
+              <option value="">Todas as categorias{itens.length ? ` (${totalDeCategorias})` : ''}</option>
+              {categorias.map(c => <option key={c} value={c}>{c}</option>)}
+            </select>
+            <Chips rotulo="Situação" ativo={filtAtivo} onChange={v => { setFiltAtivo(v as typeof filtAtivo); setPagina(0); }} itens={[
+              { id: 'todos', rotulo: 'Todos', contagem: conta(itens.length) }, { id: 'ativo', rotulo: 'Ativos', contagem: conta(ativos) }, { id: 'inativo', rotulo: 'Inativos', contagem: conta(itens.length - ativos) },
+            ]} />
+            {ver === 'lista' && (
+              <select className="acn-input" aria-label="Ordem da lista" value={`${ordenar.col}:${ordenar.dir}`} disabled={loading}
+                onChange={e => { const [col, dir] = e.target.value.split(':'); setOrdenar({ col, dir: dir as 'asc' | 'desc' }); setPagina(0); }}>
+                {ORDENS.flatMap(o => [<option key={o.col} value={`${o.col}:asc`}>Ordem: {o.rotulo}</option>, <option key={o.col + 'd'} value={`${o.col}:desc`}>Ordem: {o.rotulo}, ao contrário</option>])}
+              </select>
+            )}
+            {(busca || filtCat || filtAtivo !== 'ativo') && (
+              <Botao variante="discreto" icone={mdiClose} onClick={() => { setBusca(''); setFiltCat(''); setFiltAtivo('ativo'); setPagina(0); }}>Limpar</Botao>
+            )}
+            <span className="acn-ajuda" role="status">{loading && itens.length > 0 ? 'Atualizando…' : `${total} ${total !== 1 ? 'itens' : 'item'}`}</span>
+          </BarraVn>
         </div>
-        <div className="acn-cit-acoes">
-          {/* Stats */}
-          {[
-            { label: 'Total de itens', value: stats.total, tom: 'teal' },
-            { label: 'Ativos',         value: stats.ativos, tom: 'verde' },
-            { label: 'Categorias',     value: stats.cats, tom: 'roxo' },
-          ].map(s => (
-            <div key={s.label} className="acn-cit-stat">
-              <div className={'acn-cit-stat-v ' + s.tom}>{s.value}</div>
-              <div className="acn-cit-stat-r">{s.label}</div>
-            </div>
-          ))}
-          <input
-            ref={fileInputRef}
-            type="file"
-            accept={EXT_PLANILHAS_IMPORTACAO}
-            onChange={handleArquivoSelecionado}
-            hidden
-          />
-          {podeCadastrar && (
-          <Botao className={'acn-cit-b acn-cit-sec' + (importando ? ' ocupado' : '')}
-            onClick={() => fileInputRef.current?.click()}
-            disabled={importando}
-            title="Importar itens de planilha (Excel .xlsx/.xlsm/.xlsb/.xls, LibreOffice .ods, Numbers, CSV...)"
-          >
-            {importando ? '⏳ Importando...' : '📥 Importar'}
-          </Botao>
+        <div className="acn-pcp-faixas acn-cad-faixas acn-cit-faixa">
+          {/* 03/12/2026: o cadastro de item é só do Admin por enquanto (até deixarmos o Focco); os outros perfis consultam */}
+          {!podeCadastrar && <Faixa tom="info">Por enquanto só o Admin cadastra e altera itens (até deixarmos o Focco). Você pode consultar. Faltou um item? Peça o cadastro ao Admin.</Faixa>}
+          {/* leitura recusada (7.x): a lista abaixo é a última que deu certo */}
+          {erroLeitura && (
+            <Faixa tom="erro" acao={<Botao pequeno onClick={() => carregar()}>Tentar de novo</Botao>}>
+              Não foi possível ler o Cadastro de itens ({erroLeitura}). Isso não quer dizer que não haja item cadastrado{itens.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.
+            </Faixa>
           )}
-          <Botao className="acn-cit-b acn-cit-sec"
-            onClick={handleExportar}
-            title="Exportar itens filtrados para Excel (.xlsx)"
-          >
-            📤 Exportar ({filtrados.length})
-          </Botao>
-          {podeCadastrar && (
-          <Botao className="acn-cit-b acn-cit-prim"
-            onClick={() => setModal({})}
-          >
-            ➕ Novo Item
-          </Botao>
+          {resultadoImport && (
+            <Faixa tom={resultadoImport.erro ? 'erro' : 'ok'} acao={<Botao pequeno onClick={() => setResultadoImport(null)}>Fechar aviso</Botao>}>
+              {resultadoImport.erro
+                || `Importação concluída — ${resultadoImport.novos} novo(s), ${resultadoImport.atualizados} atualizado(s).`
+                  + (resultadoImport.conjuntosInativos ? ` ${resultadoImport.conjuntosInativos} "Conjunto Elétrico PV …" entraram inativos (o Conjunto Elétrico é um item só).` : '')
+                  + (resultadoImport.mantidosInativos ? ` ${resultadoImport.mantidosInativos} item(ns) já unificado(s) continuaram inativos.` : '')}
+            </Faixa>
           )}
         </div>
-      </div>
-
-      {/* 03/12/2026: o cadastro de item é só do Admin por enquanto (até deixarmos o Focco); os outros perfis consultam */}
-      {!podeCadastrar && (
-        <div className="acn-cit-faixa">
-          <Faixa tom="info">
-            Por enquanto só o Admin cadastra e altera itens (até deixarmos o Focco). Você pode consultar. Faltou um item? Peça o cadastro ao Admin.
-          </Faixa>
-        </div>
-      )}
-
-      {/* ── Leitura recusada (7.x): a lista abaixo é a última que deu certo ── */}
-      {erroLeitura && (
-        <div className="acn-cit-faixa">
-          <Faixa tom="erro" acao={<Botao pequeno onClick={() => carregar()}>Tentar de novo</Botao>}>
-            Não foi possível ler o Cadastro de itens ({erroLeitura}). Isso não quer dizer que não haja item cadastrado{itens.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.
-          </Faixa>
-        </div>
-      )}
-
-      {/* ── Resultado da importação ── */}
-      {resultadoImport && (
-        <div className={'acn-cit-import ' + (resultadoImport.erro ? 'erro' : 'ok')}>
-          <span>
-            {resultadoImport.erro
-              ? `❌ ${resultadoImport.erro}`
-              : `✅ Importação concluída — ${resultadoImport.novos} novo(s), ${resultadoImport.atualizados} atualizado(s).`
-                + (resultadoImport.conjuntosInativos ? ` ${resultadoImport.conjuntosInativos} "Conjunto Elétrico PV …" entraram inativos (o Conjunto Elétrico é um item só).` : '')
-                + (resultadoImport.mantidosInativos ? ` ${resultadoImport.mantidosInativos} item(ns) já unificado(s) continuaram inativos.` : '')}
-          </span>
-          <Botao className="acn-cit-b acn-cit-import-x" onClick={() => setResultadoImport(null)}>✕</Botao>
-        </div>
-      )}
-
-      {/* ── Filtros ── */}
-      <div className="acn-cit-filtros">
-        <input
-          placeholder="🔍 Buscar por nome, código, marca, fornecedor, NCM..."
-          value={busca}
-          onChange={e => { setBusca(e.target.value); setPagina(0); }}
-          className="acn-cit-busca"
-        />
-        <select
-          value={filtCat}
-          onChange={e => { setFiltCat(e.target.value); setPagina(0); }}
-          className="acn-cit-filtro-sel"
-        >
-          <option value="">Todas as categorias</option>
-          {categorias.map(c => <option key={c} value={c}>{c}</option>)}
-        </select>
-        {(['todos', 'ativo', 'inativo'] as const).map(v => (
-          <Botao
-            key={v}
-            className={'acn-cit-b acn-cit-chip' + (filtAtivo === v ? ' on' : '')}
-            onClick={() => { setFiltAtivo(v); setPagina(0); }}
-          >
-            {v === 'todos' ? 'Todos' : v === 'ativo' ? '✅ Ativos' : '⛔ Inativos'}
-          </Botao>
-        ))}
-        {(busca || filtCat || filtAtivo !== 'ativo') && (
-          <Botao className="acn-cit-b acn-cit-limpar"
-            onClick={() => { setBusca(''); setFiltCat(''); setFiltAtivo('ativo'); setPagina(0); }}
-          >
-            ✕ Limpar
-          </Botao>
-        )}
-        <Botao className="acn-cit-b acn-cit-modelo"
-          onClick={handleBaixarModelo}
-          title="Baixar planilha modelo com as colunas esperadas na importação"
-        >
-          📄 Baixar modelo
-        </Botao>
-        <span className="acn-cit-contagem">
-          {/* 7.x: o texto saía "111 itemns" (o 'ns' era somado ao 'item' em vez de trocá-lo) */}
-          {total} {total !== 1 ? 'itens' : 'item'}
-        </span>
-      </div>
-
-      {/* ── Tabela ── */}
-      <div className="acn-cit-card">
-        {loading ? (
-          <div className="acn-cit-vazio">
-            Carregando itens...
-          </div>
-        ) : visiveis.length === 0 && erroLeitura && itens.length === 0 ? (
-          // 7.x: com a leitura recusada e nenhuma lista anterior, não se diz "Nenhum item cadastrado" (a faixa de erro acima explica)
-          <div className="acn-cit-vazio">Os itens não foram lidos.</div>
-        ) : visiveis.length === 0 ? (
-          <div className="acn-cit-vazio it">
-            {itens.length === 0
-              ? 'Nenhum item cadastrado. Clique em "Novo Item" para começar.'
-              : 'Nenhum item encontrado para os filtros aplicados.'}
-          </div>
-        ) : (
-          <div className="acn-cit-rola">
-            <table className="acn-cit-tab">
-              <thead>
-                <tr>
-                  <th className="acn-cit-th" onClick={() => sortBy('codigo')}>Código {sortIcon('codigo')}</th>
-                  <th className="acn-cit-th" onClick={() => sortBy('nome')}>Nome / Produto {sortIcon('nome')}</th>
-                  <th className="acn-cit-th" onClick={() => sortBy('categoria')}>Categoria {sortIcon('categoria')}</th>
-                  <th className="acn-cit-th" onClick={() => sortBy('marca')}>Marca {sortIcon('marca')}</th>
-                  <th className="acn-cit-th" onClick={() => sortBy('fornecedor')}>Fornecedor {sortIcon('fornecedor')}</th>
-                  <th className="acn-cit-th centro">Un.</th>
-                  <th className="acn-cit-th centro">Moeda</th>
-                  <th className="acn-cit-th dir" onClick={() => sortBy('custo_unit')}>Custo Unit. {sortIcon('custo_unit')}</th>
-                  <th className="acn-cit-th dir">IPI%</th>
-                  <th className="acn-cit-th dir">ST%</th>
-                  <th className="acn-cit-th dir">Markup%</th>
-                  <th className="acn-cit-th centro">NCM</th>
-                  <th className="acn-cit-th centro">Ativo</th>
-                  <th className="acn-cit-th centro">Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {visiveis.map(it => (
-                  <tr key={it.id} className={'acn-cit-tr' + (it.ativo ? '' : ' inativo')}>
-                    <td className="acn-cit-td cod">
-                      {it.codigo || '—'}
-                    </td>
-                    <td className="acn-cit-td nome">
-                      <div className="acn-cit-nome-l">{it.nome}</div>
-                      {it.descricao && (
-                        <div className="acn-cit-desc">
-                          {it.descricao}
-                        </div>
-                      )}
-                    </td>
-                    <td className="acn-cit-td">
-                      {it.categoria ? (
-                        <span className="acn-cit-cat">{it.categoria}</span>
-                      ) : <span className="acn-cit-traco">—</span>}
-                      {it.tem_serial && !it.eh_conjunto_instalacao && (
-                        <div><Selo familia="info" ponto={false} title="Numa Venda para Envio, entra sozinho na lista de seriais do Almoxarifado">Tem serial</Selo></div>
-                      )}
-                      {it.setor_separacao === 'Telecom' && (
-                        <div><Selo familia="info" ponto={false} title="Numa venda de envio, quem separa e embala este item é o Telecom">Telecom separa</Selo></div>
-                      )}
-                    </td>
-                    <td className="acn-cit-td">{it.marca ||<span className="acn-cit-traco">—</span>}</td>
-                    <td className="acn-cit-td">{it.fornecedor || <span className="acn-cit-traco">—</span>}</td>
-                    <td className="acn-cit-td centro">
-                      <span className="acn-cit-un">{it.unidade}</span>
-                    </td>
-                    <td className={'acn-cit-td centro moeda' + (it.moeda !== 'REAL' ? ' estrangeira' : '')}>
-                      {it.moeda}
-                    </td>
-                    <td className="acn-cit-td dir custo">
-                      {fmtMoeda(it.custo_unit, it.moeda)}
-                    </td>
-                    <td className="acn-cit-td dir cinza">{fmtPct(it.ipi_pct)}</td>
-                    <td className="acn-cit-td dir cinza">{fmtPct(it.st_pct)}</td>
-                    <td className="acn-cit-td dir markup">{fmtPct(it.markup_pct)}</td>
-                    <td className="acn-cit-td centro ncm">
-                      {it.ncm || '—'}
-                    </td>
-                    <td className="acn-cit-td centro">
-                      {podeCadastrar ? (
-                      <Botao className={'acn-cit-b acn-cit-tog ' + (it.ativo ? 'ativo' : 'inativo')}
-                        onClick={() => toggleAtivo(it as ItemCadastro)}
-                        title={it.ativo ? 'Desativar item' : 'Reativar item'}
-                      >
-                        {it.ativo ? '✅ Ativo' : '⛔ Inativo'}
-                      </Botao>
-                      ) : (it.ativo ? '✅ Ativo' : '⛔ Inativo')}
-                    </td>
-                    <td className="acn-cit-td centro">
-                      {podeCadastrar ? (
-                      <div className="acn-cit-acoes-linha">
-                        <Botao className="acn-cit-b acn-cit-ed"
-                          onClick={() => setModal(it)}
-                          title="Editar"
-                        >✏️</Botao>
-                        <Botao className="acn-cit-b acn-cit-ex"
-                          onClick={() => excluirItem(it.id)}
-                          disabled={deletando === it.id}
-                          title="Excluir"
-                        >🗑️</Botao>
-                      </div>
-                      ) : <span className="acn-cit-traco">—</span>}
-                    </td>
+      </>}>
+        {ver === 'lista' ? (
+          <ListaDetalhe<ItemCadastro> itens={visiveis} chave={i => i.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de itens"
+            ferramentas={paginas > 1 ? paginacao : undefined} aviso={vazio ? <div className="acn-empty">{vazio}</div> : undefined} detalhe={detalhe}
+            avisoFora={loading || erroLeitura ? null : <>Este item não aparece na lista ao lado: está em outra página ou o filtro o esconde.</>}
+            semEscolha="Escolha um item da lista para ver custo, impostos, origem e estoque."
+            linha={i => <ItemVn codigo={i.codigo || 'sem código'} selo={i.ativo ? undefined : <SeloVn icone={mdiCancel}>Inativo</SeloVn>} titulo={i.nome}
+              sub={[i.categoria, i.marca, i.fornecedor, `${custoNaTela(i)} / ${i.unidade || 'UN'}`].filter(Boolean).join(' · ')} />} />
+        ) : loading || vazio ? <div className="acn-empty">{vazio ?? 'Carregando itens...'}</div> : (
+          <>
+            <div className="acn-rolagem">
+              <table className="acn-tabela acn-densa acn-cit-tabela">
+                <thead>
+                  <tr>
+                    {cabecalho('codigo')}{cabecalho('nome')}{cabecalho('categoria')}{cabecalho('marca')}{cabecalho('fornecedor')}
+                    <th>Un.</th><th>Moeda</th>{cabecalho('custo_unit', 'num')}<th className="num">IPI%</th><th className="num">ST%</th><th className="num">Markup%</th><th>NCM</th><th>Ativo</th><th>Ações</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
+                </thead>
+                <tbody>
+                  {visiveis.map(it => (
+                    <tr key={it.id} data-inativo={it.ativo ? undefined : ''}>
+                      <td className="acn-cit-cod">{it.codigo || '—'}</td>
+                      <td className="acn-cit-nome"><b>{it.nome}</b>{it.descricao && <small>{it.descricao}</small>}</td>
+                      <td>{it.categoria || '—'}<div className="acn-cit-selos"><SelosDoItem it={it} /></div></td>
+                      <td>{it.marca || '—'}</td>
+                      <td>{it.fornecedor || '—'}</td>
+                      <td>{it.unidade}</td>
+                      <td>{it.moeda !== 'REAL' ? <b>{it.moeda}</b> : it.moeda}</td>
+                      <td className="num"><b>{custoNaTela(it)}</b></td>
+                      <td className="num">{fmtPct(it.ipi_pct)}</td>
+                      <td className="num">{fmtPct(it.st_pct)}</td>
+                      <td className="num">{markupNaTela(it)}</td>
+                      <td>{it.ncm || '—'}</td>
+                      <td>
+                        {podeCadastrar
+                          ? <Botao pequeno variante="discreto" className="acn-cit-tog" icone={it.ativo ? mdiCheck : mdiCancel} onClick={() => toggleAtivo(it)} title={it.ativo ? 'Desativar item' : 'Reativar item'}>{it.ativo ? 'Ativo' : 'Inativo'}</Botao>
+                          : it.ativo ? <SeloVn tom="bom">Ativo</SeloVn> : <SeloVn icone={mdiCancel}>Inativo</SeloVn>}
+                      </td>
+                      <td>
+                        {podeCadastrar ? (
+                          <div className="acn-acoes-linha">
+                            <Botao pequeno variante="discreto" className="acn-cit-ed" icone={mdiPencilOutline} onClick={() => setModal(it)} title="Editar" aria-label={`Editar ${it.nome}`} />
+                            <Botao pequeno variante="discreto" className="acn-cit-ex" icone={mdiDeleteOutline} onClick={() => excluirItem(it.id)} disabled={deletando === it.id} title="Excluir" aria-label={`Excluir ${it.nome}`} />
+                          </div>
+                        ) : '—'}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {paginacao}
+          </>
         )}
+      </TelaVn>
 
-        {/* ── Paginação ── */}
-        {paginas > 1 && (
-          <div className="acn-cit-pag">
-            <span className="acn-cit-pag-info">
-              {pagina * POR_PAG + 1}–{Math.min((pagina + 1) * POR_PAG, total)} de {total}
-            </span>
-            <Botao className="acn-cit-b acn-cit-pg"
-              onClick={() => setPagina(0)} disabled={pagina === 0}
-            >«</Botao>
-            <Botao className="acn-cit-b acn-cit-pg"
-              onClick={() => setPagina(p => p - 1)} disabled={pagina === 0}
-            >‹</Botao>
-            {Array.from({ length: Math.min(paginas, 7) }, (_, i) => {
-              const p = paginas <= 7 ? i : Math.max(0, Math.min(paginas - 7, pagina - 3)) + i;
-              return (
-                <Botao
-                  key={p}
-                  className={'acn-cit-b acn-cit-pg num' + (pagina === p ? ' on' : '')}
-                  onClick={() => setPagina(p)}
-                >{p + 1}</Botao>
-              );
-            })}
-            <Botao className="acn-cit-b acn-cit-pg"
-              onClick={() => setPagina(p => p + 1)} disabled={pagina >= paginas - 1}
-            >›</Botao>
-            <Botao className="acn-cit-b acn-cit-pg"
-              onClick={() => setPagina(paginas - 1)} disabled={pagina >= paginas - 1}
-            >»</Botao>
-          </div>
-        )}
-      </div>
-
-      {/* ── Modal ── */}
       {modal !== null && (
-        <ItemModal
-          item={modal}
-          onSave={salvarItem}
-          onClose={() => setModal(null)}
-          categorias={categorias}
-          currentUser={currentUser}
-          onAplicado={carregar}
-        />
+        <ItemModal item={modal} onSave={salvarItem} onClose={() => setModal(null)} categorias={categorias} currentUser={currentUser} onAplicado={carregar} />
       )}
-    </div>
+    </>
   );
 }

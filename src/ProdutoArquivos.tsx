@@ -14,21 +14,23 @@ import { Botao } from './Interface';
 import Icone from './Icone';
 import { mdiPaperclip, mdiClose, mdiPencilRulerOutline, mdiLoading } from '@mdi/js';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.geral';
 
-export async function arquivosDoProduto(produtoId: string) {
-  if (!produtoId) return [];
-  const { data } = await supabase.from('cadastro_produtos_anexos').select('*')
+type ArquivoDoProduto = Database['public']['Tables']['cadastro_produtos_anexos']['Row'];
+async function lerArquivos(produtoId: string): Promise<{ lista: ArquivoDoProduto[]; erro: string }> {
+  if (!produtoId) return { lista: [], erro: '' };
+  const { data, error } = await supabase.from('cadastro_produtos_anexos').select('*')
     .eq('produto_id', produtoId).order('criado_em', { ascending: false });
-  return data || [];
+  return { lista: data || [], erro: error ? error.message || 'sem resposta' : '' };
 }
 
 export function ProdutoArquivos({ produtoId, currentUser, somenteLeitura = false, compacto = false }: {
   produtoId: string; currentUser?: UsuarioLogado; somenteLeitura?: boolean; compacto?: boolean;
 }) {
-  const [lista, setLista] = useState<Livre[]>([]);
+  const [lista, setLista] = useState<ArquivoDoProduto[]>([]);
+  const [erro, setErro] = useState('');   // leitura recusada não pode parecer "nenhum arquivo"
   const [enviando, setEnviando] = useState(false);
-  const carregar = useCallback(async () => setLista(await arquivosDoProduto(produtoId)), [produtoId]);
+  const carregar = useCallback(async () => { const r = await lerArquivos(produtoId); setErro(r.erro); if (!r.erro) setLista(r.lista); }, [produtoId]);
   useEffect(() => { carregar(); }, [carregar]);
 
   const enviar = async (files: FileList) => {
@@ -48,13 +50,14 @@ export function ProdutoArquivos({ produtoId, currentUser, somenteLeitura = false
     if (falhas.length) alert('Não foi possível enviar:\n\n' + falhas.join('\n'));
     carregar();
   };
-  const remover = async (a: Livre) => {
+  const remover = async (a: ArquivoDoProduto) => {
     if (!await confirmar(`Remover o arquivo "${a.nome}" do produto?`)) return;
-    await supabase.from('cadastro_produtos_anexos').delete().eq('id', a.id);
+    const { error } = await supabase.from('cadastro_produtos_anexos').delete().eq('id', a.id);
+    if (error) alert('Não foi possível remover o arquivo: ' + error.message);
     carregar();
   };
 
-  if (somenteLeitura && !lista.length) return null;
+  if (somenteLeitura && !lista.length && !erro) return null;
   // 12e50 (09/10/2026): só aparência — a cor roxa dos arquivos de projeto mora no design.css (--acn-par-cor), com tom mais claro no tema escuro
   return (
     <div className={'acn-par' + (compacto ? ' compacto' : '')}>
@@ -63,6 +66,7 @@ export function ProdutoArquivos({ produtoId, currentUser, somenteLeitura = false
           <Icone path={mdiPencilRulerOutline} size={13} />Arquivos de projeto ({lista.length})
         </div>
       )}
+      {erro && <div className="acn-ajuda acn-txt-erro">Não foi possível ler os arquivos de projeto ({erro}).</div>}
       {!somenteLeitura && (
         <label className={'acn-par-anexar' + (enviando ? ' ocupado' : '')}>
           <input type="file" multiple hidden disabled={enviando}
@@ -74,9 +78,8 @@ export function ProdutoArquivos({ produtoId, currentUser, somenteLeitura = false
       <div className="acn-par-lista">
         {lista.map(a => (
           <div key={a.id} className="acn-par-item">
-            <a href={a.url} target="_blank" rel="noreferrer" className="acn-par-nome">
-              <Icone path={mdiPencilRulerOutline} size={12} /> {a.nome}
-            </a>
+            {/* o endereço guardado é "privado:<caminho>" (B2, 26/11/2026): só o LinkDeArquivo sabe abri-lo */}
+            <LinkDeArquivo valor={a.url} semBaixar className="acn-par-nome"><Icone path={mdiPencilRulerOutline} size={12} /> {a.nome}</LinkDeArquivo>
             <BotaoBaixarArquivo valor={a.url} nome={a.nome} />
             {!compacto && a.criado_por && <span className="acn-par-quem">{a.criado_por}</span>}
             {!somenteLeitura && (
