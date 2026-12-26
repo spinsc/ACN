@@ -19,7 +19,7 @@ Feito sobre `origin/main` 91414c68. Testes de antes: telas do Fiscal 151, veícu
 | Regras, Levantamento e Tipos de nota: títulos soltos | blocos que se recolhem |
 | salvar os dados fiscais e fechar a janela relia a lista | na Lista, relê ao salvar; na janela, ao fechar, como era |
 
-**Consultas e gravações:** nenhuma nova.
+**Consultas e gravações:** nenhuma nova. A trava aponta `podeSairDoDetalhe` quatro vezes a mais: não é permissão, é a pergunta de "não salvo" ao trocar de visão, ao Atualizar e ao aplicar a vários itens com a ficha aberta ao lado.
 
 ## src/FiscalArquivoTela.tsx (60)
 
