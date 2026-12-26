@@ -50,7 +50,7 @@ function criar() {
     { id: 'm2', frota_id: 'f1', data: '2026-09-12', tipo: 'Pneus', descricao: 'Quatro pneus novos', km: 43000, custo: 2100, proxima_km: null, proxima_data: null, criado_em: '2026-09-12T10:00:00Z' },
     { id: 'm3', frota_id: 'f2', data: '2026-08-20', tipo: 'Revisão', descricao: 'Revisão dos 10.000 km', km: 9800, custo: 1450, proxima_km: 20000, proxima_data: emDias(200), criado_em: '2026-08-20T10:00:00Z' },
   ];
-  viagens.forEach((v) => { if (v.rota) v.rota = { ...v.rota, assinatura: assinaturaDe(v) }; });
+  viagens.forEach((v) => { v.vinculo = v.vinculos.map((l) => l.descricao.split(' — ')[0]).join(', ') || null; if (v.rota) v.rota = { ...v.rota, assinatura: assinaturaDe(v) }; });
   const T = { viagens, frota_veiculos: frota, frota_manutencoes: manut, frota_reservas: reservas, sac_ordens_servico: [] };
   const falha = {}, gravacoes = [], recusa = { status: 500, body: { message: 'recusado no teste', code: 'XX000' } };
   const cab = (r) => String((typeof r?.headers === 'function' ? r.headers() : r)?.accept || '');

@@ -21,7 +21,7 @@ function Bloco({ titulo, linhas, dias, hoje, aoAbrir, aoAbrirReserva }: Livre) {
     <CartaoVn titulo={<>{titulo}</>}>
       {!linhas.length && <div className="acn-ajuda">Ninguém aparece em viagem neste período.</div>}
       <div className="acn-vg-ag">
-        <div className="acn-vg-ag-cab" style={{ gridTemplateColumns: `150px repeat(${dias.length}, minmax(34px, 1fr))` }}>
+        <div className="acn-vg-ag-cab" style={{ gridTemplateColumns: `150px repeat(${dias.length}, minmax(44px, 1fr))` }}>
           <span />
           {dias.map((d: string) => {
             const dow = new Date(d + 'T12:00:00').getDay();
@@ -29,7 +29,7 @@ function Bloco({ titulo, linhas, dias, hoje, aoAbrir, aoAbrirReserva }: Livre) {
           })}
         </div>
         {linhas.map((l: Livre) => (
-          <div key={l.chave} className={'acn-vg-ag-linha' + (l.conflito ? ' acn-vg-ag-conflito' : '')} style={{ gridTemplateColumns: `150px repeat(${dias.length}, minmax(34px, 1fr))` }}>
+          <div key={l.chave} className={'acn-vg-ag-linha' + (l.conflito ? ' acn-vg-ag-conflito' : '')} style={{ gridTemplateColumns: `150px repeat(${dias.length}, minmax(44px, 1fr))` }}>
             <div className="acn-vg-ag-rot" style={{ gridRow: `1 / span ${l.faixas}` }} title={l.conflito ? 'Duas viagens ao mesmo tempo' : undefined}>
               <strong>{l.rotulo}</strong>{l.sub ? <span className="acn-ajuda">{l.sub}</span> : null}{l.conflito ? <span className="acn-txt-erro">conflito</span> : null}
             </div>

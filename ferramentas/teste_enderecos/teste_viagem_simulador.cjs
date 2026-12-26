@@ -89,7 +89,7 @@ const brl = (s) => String(s).replace(/ /g, ' ');
     // dias no local: 2
     await page.evaluate(() => { const el = [...document.querySelectorAll('.acn-vg-parada-dias input')][0]; el.focus(); });
     await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control'); await page.keyboard.type('2');
-    await page.evaluate(() => [...document.querySelectorAll('.acn-vg button')].find(b => b.innerText.trim() === 'Calcular rota').click());
+    await page.evaluate(() => [...document.querySelectorAll('.acn-vgn button')].find(b => b.innerText.trim() === 'Calcular rota').click());
     await page.waitForFunction(() => document.querySelector('.acn-vg-pernas'), { timeout: 15000 }); await espera(500);
     txt = await page.evaluate(() => document.querySelector('.acn-vg-sim').innerText.replace(/\s+/g, ' '));
     confere(txt.includes('Total (ida e volta)') && txt.includes('300 km') && txt.includes('5 h'), 'a rota calculada mostra 300 km e 5 h', txt.slice(0, 500));
@@ -140,9 +140,9 @@ const brl = (s) => String(s).replace(/ /g, ' ');
     await digitar(page, 'Título da simulação', 'ZZTESTE Treinamento Campinas');
     await clicarBotao(page, 'Criar a viagem a partir desta simulação'); await espera(1500);
     const janela = await page.evaluate(() => {
-      const j = document.querySelector('.acn-vg-jan');
+      const j = document.querySelector('.acn-vgn-jan');
       if (!j) return null;
-      return { titulo: j.querySelector('[role="dialog"]') ? '' : '', cab: j.querySelector('.modal-title').innerText.trim(), valores: [...j.querySelectorAll('input')].map(i => i.value), texto: j.innerText.replace(/\s+/g, ' ') };
+      return { titulo: j.querySelector('[role="dialog"]') ? '' : '', cab: j.querySelector('h1').innerText.trim(), valores: [...j.querySelectorAll('input')].map(i => i.value), texto: j.innerText.replace(/\s+/g, ' ') };
     });
     confere(!!janela && janela.cab === 'Nova viagem', 'abre a janela Nova viagem', janela && janela.cab);
     confere(janela && janela.valores.includes('ZZTESTE Treinamento Campinas'), 'a Nova viagem já vem com o título da simulação', janela && janela.valores.slice(0, 6));
@@ -150,8 +150,8 @@ const brl = (s) => String(s).replace(/ /g, ' ');
     confere(janela && janela.texto.includes('Custo total R$') && janela.texto.includes('Valor do orçamento'), 'a Nova viagem já mostra o orçamento da simulação');
     confere(gravouAlgo(gravacoes).length === 0, 'abrir a Nova viagem a partir da simulação não grava nada', gravouAlgo(gravacoes).map(x => x.metodo + ' ' + x.url));
     await page.screenshot({ path: path.join(FOTOS, 'simulador-2-nova-viagem.png') });
-    await page.evaluate(() => document.querySelector('.acn-vg-jan button[aria-label="Fechar"]').click()); await espera(500);
-    confere(await page.evaluate(() => !document.querySelector('.acn-vg-jan')), 'fechar a Nova viagem volta ao Simulador');
+    await page.evaluate(() => document.querySelector('.acn-vgn-jan button[aria-label="Fechar"]').click()); await espera(500);
+    confere(await page.evaluate(() => !document.querySelector('.acn-vgn-jan')), 'fechar a Nova viagem volta ao Simulador');
     confere(await page.evaluate(() => document.querySelector('input[aria-label="Título da simulação"]').value) === 'ZZTESTE Treinamento Campinas', 'e a simulação continua como estava');
 
     // limpar: pergunta, e os valores de partida ficam
@@ -170,7 +170,7 @@ const brl = (s) => String(s).replace(/ /g, ' ');
     // as outras visões continuam (Quadro lê as viagens)
     await clicarBotao(page, 'Quadro'); await espera(1200);
     e = await estado(page);
-    confere(e.hash === '#/viagens' && await page.evaluate(() => !!document.querySelector('.acn-vg-quadro')), 'o chip Quadro leva ao quadro (#/viagens)', e.hash);
+    confere(e.hash === '#/viagens' && await page.evaluate(() => !!document.querySelector('.acn-vgn .acn-vn-quadro')), 'o chip Quadro leva ao quadro (#/viagens)', e.hash);
     await page.evaluate(() => history.back()); await espera(900);
     confere((await estado(page)).hash === '#/viagens/simulador', 'o Voltar do navegador volta ao Simulador');
     confere(t.falhasDePagina.length === 0, 'S1: sem erro de página', t.falhasDePagina);
@@ -188,7 +188,7 @@ const brl = (s) => String(s).replace(/ /g, ' ');
     const tela = await page.evaluate(() => ({
       cab: document.querySelector('.acn-vg').innerText.replace(/\s+/g, ' ').slice(0, 200),
       chips: !!document.querySelector('[role="group"][aria-label="Forma de ver"]'),
-      botoes: [...document.querySelectorAll('.acn-vg button')].map(b => b.innerText.trim()).filter(Boolean),
+      botoes: [...document.querySelectorAll('.acn-vgn button')].map(b => b.innerText.trim()).filter(Boolean),
       menu: [...document.querySelectorAll('.sidebar-rotulo')].map(x => x.textContent.trim()),
     }));
     confere(tela.cab.includes('Simulador: estime o orçamento de uma viagem sem criar a viagem'), 'S2: o subtítulo da tela explica o Simulador', tela.cab);
@@ -198,7 +198,7 @@ const brl = (s) => String(s).replace(/ /g, ' ');
     confere(await page.evaluate(() => [...document.querySelectorAll('.acn-vg-sim button')].some(b => b.innerText.trim() === 'Criar a viagem a partir desta simulação')), 'S2: o Comercial (direção do setor) pode criar a viagem da simulação');
     await buscarECadastrar(page, 'Buscar o ponto de saída', 'Itatiba');
     await buscarECadastrar(page, 'Buscar uma parada', 'Sorocaba');
-    await page.evaluate(() => [...document.querySelectorAll('.acn-vg button')].find(b => b.innerText.trim() === 'Calcular rota').click());
+    await page.evaluate(() => [...document.querySelectorAll('.acn-vgn button')].find(b => b.innerText.trim() === 'Calcular rota').click());
     await page.waitForFunction(() => document.querySelector('.acn-vg-pernas'), { timeout: 15000 });
     confere(await page.evaluate(() => document.querySelector('.acn-vg-sim').innerText.includes('Total (ida e volta)')), 'S2: o Comercial também calcula a rota');
     await page.screenshot({ path: path.join(FOTOS, 'simulador-3-comercial.png') });
@@ -227,7 +227,7 @@ const brl = (s) => String(s).replace(/ /g, ' ');
     await page.waitForSelector('.acn-vg-sim', { timeout: 60000 }); await espera(1000);
     const m = await page.evaluate(() => {
       const cols = document.querySelector('.acn-vg-sim-cols'); const saida = document.querySelector('.acn-vg-sim-saida'); const entrada = document.querySelector('.acn-vg-sim-entrada');
-      const passou = [...document.querySelectorAll('.acn-vg-sim input, .acn-vg-sim select, .acn-vg-sim table, .acn-vg-sim .acn-quadro')].filter(el => el.getBoundingClientRect().right > window.innerWidth + 1).map(el => el.className || el.tagName);
+      const passou = [...document.querySelectorAll('.acn-vg-sim input, .acn-vg-sim select, .acn-vg-sim table, .acn-vg-sim .acn-vn-cartao')].filter(el => el.getBoundingClientRect().right > window.innerWidth + 1).map(el => el.className || el.tagName);
       return { largura: document.documentElement.scrollWidth, janela: window.innerWidth, colunas: getComputedStyle(cols).gridTemplateColumns.split(' ').length, estatico: getComputedStyle(saida).position, ordem: entrada.getBoundingClientRect().top < saida.getBoundingClientRect().top, passou };
     });
     confere(m.largura <= m.janela + 1, 'S4: no celular a página não ganha rolagem lateral', m);

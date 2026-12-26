@@ -431,7 +431,7 @@ async function cenaViagem() {
     await page.evaluate((t) => { const alvo = [...document.querySelectorAll('.acn-main *')].filter(e => e.children.length === 0 && e.innerText && e.innerText.trim() === t)[0]; if (alvo) alvo.click(); }, titulo);
     await page.waitForSelector('[data-escolha-empresa]', { timeout: 15000 });
     await espera(600);
-    await page.evaluate(() => { document.querySelectorAll('[data-area-teste]').forEach(x => x.removeAttribute('data-area-teste')); let p = document.querySelector('[data-escolha-empresa]'); while (p && !/modal-box|acn-vg-jan/.test(p.className || '')) p = p.parentElement; if (p) p.setAttribute('data-area-teste', '1'); });
+    await page.evaluate(() => { document.querySelectorAll('[data-area-teste]').forEach(x => x.removeAttribute('data-area-teste')); let p = document.querySelector('[data-escolha-empresa]'); while (p && !/modal-box|acn-vgn-jan/.test(p.className || '')) p = p.parentElement; if (p) p.setAttribute('data-area-teste', '1'); });
   };
   const avisos = () => page.evaluate(() => [...document.querySelectorAll('.acn-aviso, .acn-dialogo')].map(a => a.innerText.replace(/\s+/g, ' ')).join(' | ') + ' || ' + [...document.querySelectorAll('.modal-box')].map(m => m.innerText.replace(/\s+/g, ' ').slice(0, 200)).join(' ## '));
   try {

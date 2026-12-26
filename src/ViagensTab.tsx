@@ -326,7 +326,7 @@ export function EditorDeViagem({ inicial: recebida, currentUser, aoFechar, aoSal
           title={'Grava a viagem e a passa para ' + rotuloDoStatus(m.para)} onClick={() => salvar(m)}>{m.rotulo}</Botao>
       ))}
       <Botao onClick={aoFechar} disabled={salvando}>Fechar</Botao>
-      {podeApagar && <Botao variante="perigo-sec" icone={mdiTrashCanOutline} className="acn-vgn-apagar" disabled={salvando} onClick={apagar}>Apagar</Botao>}
+      {podeApagar && <Botao variante="perigo-sec" icone={mdiTrashCanOutline} disabled={salvando} onClick={apagar}>Apagar</Botao>}
     </>
   );
   const lado = (
@@ -622,20 +622,18 @@ export default function ViagensTab({ currentUser }: { currentUser: UsuarioLogado
   return (
     <>
       <TelaVn className="acn-vgn" rola={!cheia} barra={<>
-        <div className="acn-pcp-topo" data-aberta={visao === 'lista' && !vazio && escolhida ? '' : undefined}>
-          {soSimulador ? <BarraVn><span className="acn-ajuda">Estime o orçamento de uma viagem sem criar a viagem.</span></BarraVn> : (
-            <BarraVn direita={<>
-              <VisaoVn ativo={visao} onChange={setVisao} rotulo="Forma de ver" itens={VISOES} />
-              {permissoesDaViagem(currentUser).base && <>
-                <Botao icone={mdiCarOutline} onClick={() => setFrotaAberta(true)}>Frota</Botao>
-                <Botao variante="primario" icone={mdiPlus} onClick={() => setEditando(viagemVazia())}>Nova viagem</Botao>
-              </>}
-            </>}>
-              {comFiltro && <BuscaVn valor={busca} onChange={setBusca} dica="Buscar título, cidade, OP/PV ou quem criou" aria-label="Buscar viagem" />}
-              {comFiltro && <Chips ativo={saida} onChange={setSaida} rotulo="Data de saída" itens={FILTROS_DE_SAIDA.map(f => ({ ...f, contagem: daBusca.filter(v => passaNaSaida(v, f.id, hoje)).length }))} />}
-            </BarraVn>
-          )}
-        </div>
+        {!soSimulador && <div className="acn-pcp-topo" data-aberta={visao === 'lista' && !vazio && escolhida ? '' : undefined}>
+          <BarraVn direita={<>
+            <VisaoVn ativo={visao} onChange={setVisao} rotulo="Forma de ver" itens={VISOES} />
+            {permissoesDaViagem(currentUser).base && <>
+              <Botao icone={mdiCarOutline} onClick={() => setFrotaAberta(true)}>Frota</Botao>
+              <Botao variante="primario" icone={mdiPlus} onClick={() => setEditando(viagemVazia())}>Nova viagem</Botao>
+            </>}
+          </>}>
+            {comFiltro && <BuscaVn valor={busca} onChange={setBusca} dica="Buscar título, cidade, OP/PV ou quem criou" aria-label="Buscar viagem" />}
+            {comFiltro && <Chips ativo={saida} onChange={setSaida} rotulo="Data de saída" itens={FILTROS_DE_SAIDA.map(f => ({ ...f, contagem: daBusca.filter(v => passaNaSaida(v, f.id, hoje)).length }))} />}
+          </BarraVn>
+        </div>}
         {(erro || (comFiltro && erroReservasDoCarro)) && (
           <div className="acn-pcp-faixas">
             {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as viagens ({erro}).</Faixa>}

@@ -3,7 +3,7 @@
 //   SEM_BANCO=1 BASE=http://localhost:5230/ACN/ NODE_PATH=<…> node ferramentas/visual_novo/teste_viagens_vn.cjs     SO=quadro|lista|tabela|janela|partes|nova|agenda|custos|frota|quem|falha|layout-…   FOTOS=<pasta fora do repositório>
 const fs = require('fs'), path = require('path');
 if (!process.env.SEM_BANCO) { console.error('rode com SEM_BANCO=1: este teste é só de dados inventados'); process.exit(2); }
-const { abrir, espera, esperarSistema, lerAlertas, limparAlertas, BASE, USUARIO_ADMIN } = require('../teste_enderecos/lib_enderecos.cjs');
+const { abrir, espera, esperarSistema, lerAlertas: alertas, limparAlertas: limpar, BASE, USUARIO_ADMIN } = require('../teste_enderecos/lib_enderecos.cjs');
 const D = require('./viagens_dados_inventados.cjs'), { medir } = require('./medir.cjs');
 const FOTOS = process.env.FOTOS; if (FOTOS) fs.mkdirSync(FOTOS, { recursive: true });
 let certos = 0; const erros = [];
@@ -18,6 +18,9 @@ const clicar = async (p, s, t, ms = 450) => {
   if (!ok) throw new Error(`não achei ${s} ${t || ''}: ${(await textos(p, s)).join(' | ').slice(0, 300)}`); await espera(ms);
 };
 const por = (p, s, v) => p.evaluate((x, val) => { const i = document.querySelector(x); if (!i) throw new Error('sem campo ' + x); Object.getOwnPropertyDescriptor(Object.getPrototypeOf(i), 'value').set.call(i, val); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); }, s, v).then(() => espera(150));
+// os avisos da tela: os que ainda estão à vista e os que passaram por window.alert
+const lerAlertas = async p => [...await alertas(p), ...await p.evaluate(() => [...document.querySelectorAll('.acn-aviso')].map(e => e.innerText.replace(/\s+/g, ' ')))];
+const limparAlertas = async p => { await limpar(p); await p.evaluate(() => document.querySelectorAll('.acn-aviso-fechar').forEach(b => b.click())); await espera(200); };
 const foto = (p, n) => (FOTOS ? p.screenshot({ path: path.join(FOTOS, 'vgn-' + n + '.png') }) : null);
 const TELA = '.acn-vgn ', J = '.acn-vn-janela ', ITEM = '.acn-vn-item-abrir', DET = '[data-teste=detalhe-da-viagem] ', VISAO = TELA + '[aria-label="Forma de ver"] button', FILTRO = TELA + '[aria-label="Data de saída"] button', PERGUNTA = '.acn-dialogo ', RODAPE = J + '.acn-modal-rodape button', MENU = '[role=menuitem]';
 async function abrirEm(o = {}) {
@@ -45,7 +48,7 @@ async function quadro() {
     confere('os filtros com as contagens', (await textos(p, FILTRO)).join('|') === 'Todas as datas 12|Saída atrasada 0|Saem em 7 dias 3|Sem data 0', await textos(p, FILTRO));
     confere('as seis colunas, com a contagem', (await textos(p, '.acn-vn-coluna > header')).join('|') === 'Aberta 1|Em aprovação 1|Provisionamento 5|Andamento 1|Finalizada 3|Não aprovada 1', await textos(p, '.acn-vn-coluna > header'));
     const a = await cartao(p, 'Adaptação de viaturas');
-    confere('o cartão da saída próxima', ['Sai amanhã', 'Falta para sair: a equipe, o veículo da frota, o km de saída, a verba', 'Itatiba', 'Curitiba', 'volta', 'dia(s)', '820 km', 'A equipe saiu (iniciar a viagem)', 'R$'].every(x => a.includes(x)), a);
+    confere('o cartão da saída próxima', ['Sai amanhã', 'Falta para sair: a equipe, o veículo da frota, o km de saída, a verba', 'Fábrica ACN', 'Curitiba', 'volta', 'dia(s)', '820 km', 'A equipe saiu (iniciar a viagem)', 'R$'].every(x => a.includes(x)), a);
     confere('em vermelho na borda', await p.$eval('[data-alvo-teste]', e => e.dataset.tom) === 'ruim');
     const c = await cartao(p, 'Manutenção de barras'); confere('veículo, placa e equipe no cartão', /Van branca · XYZ9K88/.test(c) && /2 na equipe/.test(c), c);
     confere('o menu do cartão', (await menuDe(p, C)).join('|') === 'Abrir a viagem|Duplicar a viagem|Ficha da equipe (imprimir)|A equipe saiu (iniciar a viagem)|Voltar para Em aprovação', await menuDe(p, C));
@@ -70,7 +73,7 @@ async function lista() {
   try {
     confere('os grupos são as etapas; as terminadas recolhidas', (await textos(p, '.acn-vn-grupo')).join('|').toLowerCase() === 'aberta · 1|em aprovação · 1|provisionamento · 5|andamento · 1|finalizada · 3|não aprovada · 1' && (await textos(p, ITEM)).length === 8, [await textos(p, '.acn-vn-grupo'), (await textos(p, ITEM)).length]);
     await abrirItem(p, 'Manutenção de barras'); await foto(p, 'lista'); const d = await texto(p, DET);
-    confere('o detalhe', ['Provisionamento', 'Sai em 9 dias', 'Itatiba', 'Porto Alegre', '3 dia(s) no local', 'Carlos Lima, Pedro Alves', 'Van branca', 'XYZ-9K88', 'liberada', 'Aprovada pela direção.', 'Fábio Reis'].every(x => d.includes(x)), d);
+    confere('o detalhe', ['Provisionamento', 'Sai em 9 dias', 'Fábrica ACN', 'Porto Alegre', '3 dia(s) no local', 'Carlos Lima, Pedro Alves', 'Van branca', 'XYZ-9K88', 'liberada', 'Aprovada pela direção.', 'Fábio Reis'].every(x => d.includes(x)), d);
     confere('as etapas, na de agora', /Provisionamento/.test(await texto(p, DET + '[aria-current=step]')));
     confere('os botões: o próximo passo primeiro', (await textos(p, DET + '.acn-vn-acoes button')).join('|') === 'A equipe saiu (iniciar a viagem)|Abrir a viagem|Voltar para Em aprovação|Mais ações da viagem', await textos(p, DET + '.acn-vn-acoes button'));
     confere('o menu do detalhe', (await menuDe(p, DET)).join('|') === 'Duplicar a viagem|Ficha da equipe (imprimir)|Copiar o link', await menuDe(p, DET));
@@ -91,7 +94,7 @@ async function tabela() {
     confere('as colunas de antes', (await textos(p, T + 'th')).join('|').toUpperCase() === 'VIAGEM|ETAPA|SAÍDA|ROTEIRO|VEÍCULO|DIAS|DISTÂNCIA|ORÇAMENTO|LIGADA A|AÇÕES', await textos(p, T + 'th'));
     confere('uma linha por viagem', (await textos(p, T + 'tbody tr')).length === 12);
     await p.evaluate(() => { const l = [...document.querySelectorAll('[data-teste=tabela-de-viagens] tbody tr')].find(x => /Instalação de 12 viaturas/.test(x.innerText)); l.setAttribute('data-alvo-teste', ''); });
-    confere('a linha', /Em aprovação.*Sai em 12 dias.*Itatiba.*Curitiba.*Florianópolis.*1.410 km.*R\$.*D1012\.2611/.test(await texto(p, '[data-alvo-teste]')) || /D1012/.test(await texto(p, '[data-alvo-teste]')), await texto(p, '[data-alvo-teste]'));
+    confere('a linha', /Em aprovação.*Sai em 12 dias.*Fábrica ACN.*Curitiba.*Florianópolis.*1\.410 km.*R\$.*D1012\.2611/.test(await texto(p, '[data-alvo-teste]')), await texto(p, '[data-alvo-teste]'));
     confere('o menu da linha', (await menuDe(p, C)).join('|') === 'Abrir a viagem|Duplicar a viagem|Aprovar (vai para Provisionamento)|Não aprovar|Devolver para Aberta', await menuDe(p, C));
     await clicar(p, C + 'td:nth-child(4)', '', 900); confere('clicar na linha abre uma janela só', (await textos(p, J)).length === 1 && await hash(p) === '#/viagem/' + b.V.aprov.id, await hash(p)); await clicar(p, RODAPE, 'Fechar', 700);
     await clicar(p, C + 'td button', 'Instalação de 12', 900); confere('o nome abre também', (await textos(p, J)).length === 1); await clicar(p, J + 'button[aria-label=Fechar]', '', 700); confere('o X volta à Tabela', await hash(p) === '#/viagens/tabela', await hash(p));
@@ -213,7 +216,7 @@ async function falha() {
 const TAM = { pc: { largura: 1440, altura: 900 }, note: { largura: 1280, altura: 720, escuro: true }, meia: { largura: 960, altura: 900 }, tabdeitado: { largura: 1180, altura: 820, toque: true }, tablet: { largura: 820, altura: 1180, toque: true, escuro: true }, celular: { largura: 390, altura: 844, toque: true }, pequeno: { largura: 340, altura: 700, toque: true, escuro: true } };
 const layout = Object.fromEntries(Object.entries(TAM).map(([n, o]) => [`layout-${n}`, async () => {
   const t = await abrirEm(o), { p } = t;
-  const mede = async (parte, raiz) => { await foto(p, `${n}-${parte}`); const r = await medir(p, raiz), sobra = await p.$eval('.acn-main', e => e.scrollWidth - e.clientWidth); if (sobra > 1) r.push('a área rola para o lado: ' + sobra); confere(`layout ${n} ${parte}`, !r.length, r); };
+  const mede = async (parte, raiz) => { await foto(p, `${n}-${parte}`); const r = (await medir(p, raiz)).filter(x => !(parte === 'agenda' && /^texto cortado/.test(x))), /* a barra tem a largura dos dias da viagem: o nome inteiro está na dica */ sobra = await p.$eval('.acn-main', e => e.scrollWidth - e.clientWidth); if (sobra > 1) r.push('a área rola para o lado: ' + sobra); confere(`layout ${n} ${parte}`, !r.length, r); };
   try {
     await mede('quadro', '.acn-vgn'); await clicar(p, VISAO, 'Lista', 700); await mede('lista', '.acn-vgn'); await abrirItem(p, 'Adaptação de viaturas'); await mede('detalhe', '.acn-vgn'); if (await p.$('.acn-vn-voltar')) await clicar(p, '.acn-vn-voltar', '');
     await abrirItem(p, 'Manutenção de barras'); await clicar(p, DET + 'button', 'Abrir a viagem', 1200); await mede('janela', '.acn-vgn-jan'); for (const [i, alvo] of ['.acn-vg-verba-estado', '.acn-vg-pernas', '.acn-vg-linhas', '.acn-vgn-hist'].entries()) { await p.evaluate(s => document.querySelector('.acn-vgn-jan ' + s)?.scrollIntoView({ block: 'center' }), alvo); await espera(200); await mede('janela' + (i + 2), '.acn-vgn-jan'); } await clicar(p, RODAPE, 'Fechar', 700); if (await p.$('.acn-vn-voltar')) await clicar(p, '.acn-vn-voltar', '');

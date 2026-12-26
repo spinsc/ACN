@@ -380,7 +380,7 @@ const comPonto = (verTodos, ehRh = verTodos) => (url) => {
 };
 const FASE5B = [
   { id: 'cotacoes', menu: 'Cotações', alvo: { tipo: 'abas', n: 0 }, rotulos: { todas: 'Todas', avulsas: 'Avulsas' } },
-  { id: 'viagens', menu: 'Viagens', alvo: { tipo: 'chips', grupo: 'Forma de ver' }, rotulos: { quadro: 'Quadro', lista: 'Lista', agenda: 'Agenda', custos: 'Custos', simulador: 'Simulador' } },
+  { id: 'viagens', menu: 'Viagens', alvo: { tipo: 'chips', grupo: 'Forma de ver' }, rotulos: { quadro: 'Quadro', lista: 'Lista', tabela: 'Tabela', agenda: 'Agenda', custos: 'Custos', simulador: 'Simulador' } },
   { id: 'relatorios', menu: 'Relatórios', alvo: { tipo: 'chips', grupo: 'Relatório' }, opcionais: ['custohora'],
     rotulos: { servico: 'Em Serviço', opls: 'OPs Geral', finalizadas: 'Finalizadas', porsetor: 'Por Setor', atrasadas: 'Atrasadas', paradas: 'Paradas', recebenv: 'Receb./Envios', avulsas: 'Dem. Avulsas', area: 'Por Área', producao: 'Produção', centrocusto: 'Centro Custo', comissoes: 'Comissões', markup: 'Markup Vendedor', dossie: 'Dossiê da OP', devolucoes: 'Devoluções', bomcerta: 'BOM certa', cargapcp: 'Carga do PCP', custohora: 'Custo da mão de obra' } },
   // o segundo nível: a visão de dentro de uma aba da tela (`pai` = a aba de fora, `paiRotulo` = o rótulo dela na barra de abas)
@@ -1938,8 +1938,8 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     await clicarNoMenu(page, 'Viagens'); await espera(2000);
     const antes = await estadoV(page);
     confere('o menu abre a tela Viagens (#/viagens)', antes.hash === '#/viagens' && antes.titulo === 'Viagens · ACN', JSON.stringify({ h: antes.hash, t: antes.titulo }));
-    await page.waitForSelector('.acn-vg-kcard', { timeout: 30000 });
-    await page.evaluate(() => document.querySelector('.acn-vg-kcard').click());
+    await page.waitForSelector('.acn-vgn .acn-vn-kc', { timeout: 30000 });
+    await page.evaluate(() => document.querySelector('.acn-vgn .acn-vn-kc').click());
     await esperarV(page); await espera(900);
     let e = await estadoV(page);
     const id = (e.hash.match(reViagem) || [])[1];
@@ -2089,7 +2089,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     const h1 = (await estadoV(page)).historico;
     await page.evaluate(() => [...document.querySelectorAll('.acn-main button')].find(x => x.innerText.trim() === 'Nova viagem').click());
     await page.waitForSelector('[role="dialog"][aria-label="Viagem"]', { timeout: 15000 }); await espera(700);
-    const n = await page.evaluate((s) => ({ botao: !!document.querySelector(s), titulo: (document.querySelector('[role="dialog"][aria-label="Viagem"] .modal-title') || { innerText: '' }).innerText.trim(), hash: location.hash }), SEL);
+    const n = await page.evaluate((s) => ({ botao: !!document.querySelector(s), titulo: (document.querySelector('[role="dialog"][aria-label="Viagem"] h1') || { innerText: '' }).innerText.trim(), hash: location.hash }), SEL);
     confere('a "Nova viagem" não tem o botão "Copiar link" e não escreve endereço de viagem', n.botao === false && n.titulo === 'Nova viagem' && !/^#\/viagem\//.test(n.hash), JSON.stringify(n));
     confere('abrir a "Nova viagem" não criou passo no histórico', (await estadoV(page)).historico === h1);
   });
