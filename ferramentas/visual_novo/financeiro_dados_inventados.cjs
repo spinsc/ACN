@@ -59,4 +59,5 @@ function criar({ muitos = 0, fechado = false, vazio = false } = {}) {
   return b;
 }
 const SEM_ADMIN = { nome: 'Pessoa do Financeiro', perfil: 'Financeiro', abas_permitidas: ['financeiro'], ver_valores: false };
-module.exports = { criar, C, ANO, MES, dia, SEM_ADMIN };
+let unico; const simular = (url, r) => (unico ??= criar({ muitos: 12 })).ler(url, r);   // para a auditoria de layout (DADOS=este arquivo)
+module.exports = { criar, simular, C, ANO, MES, dia, SEM_ADMIN };
