@@ -5,6 +5,8 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Comercial: NFS-e e empresa da nota de serviço passam a gravar em Editar a OP, feito em 26/12, ainda não publicado.** Os dois campos apareciam na janela e o salvar os ignorava; teste novo confere que todo campo da janela é gravado. Só tela.
+
 **Manual do Comercial, publicado em 26/12 com o OK do Matheus** (`89a2737b`, `MANUAIS/comercial`, 15 fotos de dados inventados; aparece na aba Manuais).
 
 **Comercial, D7: trava depois da nota, publicada em 26/12 com o OK do Matheus** (`382cf427`, `PLANO_COMERCIAL.md`): com a nota emitida, o Comercial vê mas não muda o valor nem o número da nota; gerente e Admin mudam. Só tela, nada no banco. Achado junto e não corrigido: o campo NFS-e da janela do Comercial não grava.

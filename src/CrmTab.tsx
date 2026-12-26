@@ -1215,6 +1215,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       tipo_projeto:          txt(oplFormEdit.tipo_projeto),
       // 0.3: sem resposta continua sem resposta; nunca vira ACN sozinho
       faturamento_empresa:   txt(oplFormEdit.faturamento_empresa),
+      faturamento_empresa_servico: txt(oplFormEdit.faturamento_empresa_servico),   // 26/12/2026: como o da NFS-e, estava na janela e não era gravado; vazio = a mesma empresa da OP
       quantidade:            qtdNova,
       origem_venda:          txt(oplFormEdit.origem_venda),
       canal_venda:           txt(oplFormEdit.canal_venda),
@@ -1222,6 +1223,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       edital:                txt(oplFormEdit.edital),
       proposta:              txt(oplFormEdit.proposta),
       numero_nf:             txt(oplFormEdit.numero_nf),
+      numero_nf_servico:     txt(oplFormEdit.numero_nf_servico),   // 26/12/2026: o campo estava na janela e nunca era gravado
       // veículo / envio
       fluxo_entrega:         txt(oplFormEdit.fluxo_entrega),
       veiculo_id:            txt(oplFormEdit.veiculo_id),

@@ -6,7 +6,7 @@ const path = require('path');
 const { abrir, espera, esperarSistema, BASE, USUARIO_ADMIN } = require('./lib_enderecos.cjs');
 
 const FOTOS = process.argv[2] || os.tmpdir();
-const SO = (process.argv[3] || 'U,V,W,X,Y,Z,N1,N2,N3').split(',');
+const SO = (process.argv[3] || 'U,V,W,X,Y,Z,N1,N2,N3,N4').split(',');
 let ok = 0, falhas = 0;
 const confere = (cond, nome, extra) => { if (cond) ok++; else { falhas++; console.log('FALHA', nome, extra !== undefined ? JSON.stringify(extra).slice(0, 700) : ''); } };
 
@@ -263,6 +263,21 @@ const arrastarParaPerdido = async (page) => {
     confere(/A nota desta OP já saiu/.test(await texto(page)), 'N3: o aviso diz o motivo');
     confere(gravadas(gravacoes, 'oples', 'PATCH').length === 0, 'N3: nada é gravado', gravadas(gravacoes, 'oples', 'PATCH'));
   }, escrita, notaSaiuDepois);
+
+  // N4 — a NFS-e e a empresa da nota de serviço são gravadas (até 26/12/2026 a janela mostrava os dois e não gravava)
+  if (SO.includes('N4')) await cena('N4', { ...OP, status_geral: 'Aguardando Almox' }, VENDEDOR, async ({ page, gravacoes }) => {
+    await abrirEdicao(page);
+    confere(await escreverCampo(page, 'NFS-e', '77'), 'N4: digita a NFS-e');
+    confere(await page.evaluate(() => {
+      const f = [...document.querySelectorAll('.acn-oe-trava')].find((x) => (x.parentElement.querySelector('label')?.textContent || '').trim().startsWith('Empresa da nota de serviço'));
+      const s = f?.querySelector('select'); if (!s) return false;
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value').set.call(s, 'DETECH'); s.dispatchEvent(new Event('change', { bubbles: true })); return true;
+    }), 'N4: escolhe a empresa da nota de serviço');
+    await espera(500); gravacoes.length = 0;
+    await clicar(page, 'Salvar alterações', '.acn-oe-rodape'); await espera(3500);
+    const gravou = gravadas(gravacoes, 'oples', 'PATCH')[0];
+    confere(gravou && gravou.dados.numero_nf_servico === '77' && gravou.dados.faturamento_empresa_servico === 'DETECH', 'N4: a NFS-e e a empresa vão para o banco', gravou && gravou.dados);
+  });
 
   console.log(`${ok} conferências certas, ${falhas} falha(s)`);
   process.exit(falhas ? 1 : 0);
