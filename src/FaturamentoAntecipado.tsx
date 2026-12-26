@@ -60,7 +60,7 @@ export async function liberarFaturamentoAntecipado(ops: Livre[], motivo: string,
 const dia = (d: string) => d ? new Date(d).toLocaleDateString('pt-BR') : '—';
 
 /** Quadro do Fiscal: OPs com faturamento antecipado liberado e a adaptação ainda em andamento. `escondido` = segue lendo e guardando o que foi digitado, sem aparecer. */
-export function FiscalAntecipadas({ currentUser, escondido = false, dizerVazio = false, aoContar }: { currentUser: UsuarioLogado; escondido?: boolean; dizerVazio?: boolean; aoContar?: (quantas: number) => void }) {
+export function FiscalAntecipadas({ currentUser, escondido = false, dizerVazio = false, aoMudar }: { currentUser: UsuarioLogado; escondido?: boolean; dizerVazio?: boolean; aoMudar?: (m: { quantas: number; erro: string; digitado: boolean }) => void }) {
   const [lista, setLista] = useState<Opl[]>([]);
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [nf, setNf] = useState('');
@@ -80,7 +80,8 @@ export function FiscalAntecipadas({ currentUser, escondido = false, dizerVazio =
     setErroDeLeitura(error ? explicarErroDoBanco(error) : '');
     if (!error) setLista(data || []);   // leitura recusada mantém o que já estava e avisa; antes a lista sumia
   };
-  useEffect(() => { aoContar?.(lista.length); }, [lista.length]);
+  const digitado = !!nf.trim() || !!nfServ.trim() || !!pdfNfe || !!pdfNfse;
+  useEffect(() => { aoMudar?.({ quantas: lista.length, erro: erroDeLeitura, digitado }); }, [lista.length, erroDeLeitura, digitado]);
   useEffect(() => { carregar(); const t = intervaloVisivel(carregar, 30000); return () => clearInterval(t); }, []);
 
   const semNota = lista.filter(o => !o.data_emissao_nf);

@@ -3,14 +3,14 @@ import { baseOplDe } from './BaseDoLote';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { confirmar, mostrarAviso } from './Feedback';
 import { lerRemessasAtivasDe } from './Remessas';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { OplMovimentadas, DemandaFooter, OplDetalheModal, LinkOpl, filtrarOpls, VeiculoOuEnvio } from './AcnTabShared';
 import { AbasVn, AcoesVn, BarraVn, BuscaVn, DadosVn, FaixaVn, ParteVn, SeloVn, TelaVn, TituloVn } from './VisualNovo';   // visual novo (etapa 21, 26/12/2026)
 import { ItemVn, ListaDetalhe } from './VisualNovoLista';
 import { JanelaVn } from './VisualNovoJanela';
 import { BlocoVn } from './VisualNovoBloco';
 import { useListaOuTabela } from './VisualNovoUso';
-import { marcarDetalheGravado, podeSairDoDetalhe } from './JanelaFecharFora';
+import { marcarDetalheGravado } from './JanelaFecharFora';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { combinaBusca } from './SearchUtils';
 import './visual-novo-fiscal.css';
@@ -65,7 +65,7 @@ import { resumoDasProntidoes } from './FiscalProntidao';
 import type { UsuarioLogado } from './UsuarioLogado';
 
 /** O que a Lista mostra: um lote (uma venda, uma nota), uma OP ou uma OS. */
-type ItemDaFila = { tipo: 'lote'; base: string } | { tipo: 'op' | 'faturada'; o: Opl } | { tipo: 'os' | 'os-faturada'; o: Livre };
+type ItemDaFila = { tipo: 'lote'; base: string } | { tipo: 'op' | 'faturada'; o: Opl } | { tipo: 'os' | 'os-faturada'; o: OrdemSac };
 const chaveDoItem = (i: ItemDaFila) => i.tipo === 'lote' ? 'lote:' + i.base : (i.tipo === 'op' || i.tipo === 'faturada' ? 'op:' : 'os:') + i.o.id;
 const GRUPOS_DA_FILA = [
   { id: 'espera', rotulo: 'OPs aguardando nota' }, { id: 'os', rotulo: 'OS aguardando nota' },
@@ -78,7 +78,7 @@ const DICA_DA_DATA = 'Dia em que a nota foi emitida. Deixe em hoje para registra
 type ErroAoFaturar = { id: string; opl: string; motivo: string };
 function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: UsuarioLogado; aoIrAosCadastros?: () => void }) {
   const [opls, setOpls] = useState<Opl[]>([]);
-  const [ordensOS, setOrdensOS] = useState<Livre[]>([]);
+  const [ordensOS, setOrdensOS] = useState<OrdemSac[]>([]);
   const [loading, setLoading] = useState(false);
   const [nfs, setNfs] = useState<Record<string, string>>({});
   // Nota de serviço (NFS-e) ao lado da NF-e de material — só os faturamentos que saem com as duas preenchem (05/10/2026)
@@ -132,16 +132,23 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
   const [faturandoId, setFaturandoId] = useState<string | null>(null);
   // Todas as unidades de cada lote, em qualquer fase (base -> [{id, opl, status_geral, numero_nf}]).
   // null = ainda não carregou: o bloco do lote não acusa "faltam unidades" sem ter certeza.
-  const [unidadesDoLote, setUnidadesDoLote] = useState<Record<string, Livre[]> | null>(null);
+  const [unidadesDoLote, setUnidadesDoLote] = useState<Record<string, Opl[]> | null>(null);
   const [lotesDesmarcados, setLotesDesmarcados] = useState(() => new Set());   // unidades que o Fiscal tirou da nota
   const [lotesAbertos, setLotesAbertos] = useState<Record<string, boolean>>({});
 
   // visual novo (26/12/2026): Lista com o registro ao lado, ou Tabela; na Lista, o antecipado e as movimentações são visões à parte
   const [ver, visao] = useListaOuTabela('fiscal', 'faturamento');
   const [mostrar, setMostrar] = useFiltroNoEndereco({ tela: 'fiscal', aba: 'faturamento', chave: 'mostrar', padrao: 'fila', validar: v => ['fila', 'antecipado', 'movimentos'].includes(v) });
-  const mudarOQueMostra = (v: string) => { void podeSairDoDetalhe().then(pode => { if (pode) setMostrar(v); }); };
   const [escolhido, setEscolhido] = useState<string | null>(null);
-  const [nAntecipadas, setNAntecipadas] = useState(0);
+  const [antecipado, setAntecipado] = useState({ quantas: 0, erro: '', digitado: false });
+  // O que se digita (nota, dia, PDF) fica guardado por registro: trocar de OP ou de visão não perde nada e não pergunta. Sair da aba ou da tela perde, então pergunta (R15):
+  // este detalhe escondido, fora da lista, é o que a regra de saída enxerga.
+  const digitado = antecipado.digitado || !!nfLote.trim() || !!nfServicoLote.trim() || [nfs, nfsServico, nfsRemessa].some(m => Object.values(m).some(v => v.trim())) || Object.values(pdfs).some(Boolean);
+  const porSalvar = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (digitado) porSalvar.current?.firstElementChild?.dispatchEvent(new CustomEvent('acn:alterado', { bubbles: true, detail: { antes: '', agora: 'nota' } }));
+    else marcarDetalheGravado(porSalvar.current);
+  }, [digitado]);
 
   useEffect(() => { fetchAll(); const t = intervaloVisivel(()=>fetchAll(true),30000); return ()=>clearInterval(t); }, []);
 
@@ -222,16 +229,16 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
     if (error) mostrarAviso(`${oQueFoiFeito}, mas o histórico da OP ${linha.numero_opl} não foi gravado (${explicarErroDoBanco(error)}).`, 'atencao');
   };
 
-  const executarFaturamento = async ({ itens, nf, nfServ, notaNoHistorico = '', dataNota = { retroativa: false }, arquivos }: Livre) => {
+  const executarFaturamento = async ({ itens, nf, nfServ, notaNoHistorico = '', dataNota = { retroativa: false }, arquivos }: Livre & { itens: Opl[] }) => {
     // o PDF sobe e é ligado a todas as OPs ANTES de qualquer uma ser faturada: se falhar, nenhuma muda
     const anexo = await anexarPdfsDasNotas({ ops: itens, notas: notasInformadas(nf, nfServ), arquivos, usuario: currentUser });
     if (anexo.erro) {
       alert(`${anexo.erro}\n\nNenhuma OP foi faturada; as notas digitadas continuam na tela.`);
-      return { faturadas: [] as Livre[], comErro: itens.map((o: Livre) => ({ id: o.id, opl: o.opl, motivo: anexo.erro })) as ErroAoFaturar[] };
+      return { faturadas: [] as Opl[], comErro: itens.map((o) => ({ id: o.id, opl: o.opl, motivo: anexo.erro })) as ErroAoFaturar[] };
     }
     const agora = new Date().toISOString();
     const obsCombinado = itens.length > 1
-      ? itens.map((o: Livre) => {
+      ? itens.map((o) => {
           const partes = [];
           if (!semDado(o.chassi)) partes.push(`Chassi ${o.chassi}`);
           if (!semDado(o.placa)) partes.push(`Placa ${o.placa}`);
@@ -264,7 +271,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
       await registrarHistorico({
         opl_id: o.id, numero_opl: o.opl, setor: 'Fiscal',
         evento: (itens.length > 1
-          ? `Faturado em lote: ${descricaoNotas(nf, nfServ)} (junto com ${itens.length - 1} outra(s) unidade(s): ${itens.map((x: Livre)=>x.opl).filter((n: string)=>n!==o.opl).join(', ')}).`
+          ? `Faturado em lote: ${descricaoNotas(nf, nfServ)} (junto com ${itens.length - 1} outra(s) unidade(s): ${itens.map((x)=>x.opl).filter(n=>n!==o.opl).join(', ')}).`
           : `Faturado: ${descricaoNotas(nf, nfServ)}. Disponivel para entrega.`) + notaNoHistorico + textoDaDataNoHistorico(dataNota),
         status_anterior: 'Aguarda Emissao NF', status_novo: 'Faturado e Disponivel para Entrega',
         usuario_nome: currentUser?.nome, data_hora: agora,
@@ -315,20 +322,20 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
   // algumas unidades juntas e de cliente que só aceita tudo junto — então o
   // parcial é possível, só que DE PROPÓSITO: o botão muda de cara e a pergunta
   // de confirmação diz o que vai ficar de fora e que vai precisar de outra nota.
-  const faturarLote = async ({ base, chegaram, faltam }: Livre) => {
+  const faturarLote = async ({ base, chegaram, faltam }: { base: string; chegaram: Opl[]; faltam: Opl[] }) => {
     // 7.x (24/11/2026): sem ter lido as unidades do lote não dá para saber se faltam unidades; antes a leitura que falhava deixava o lote parecer completo ("o lote inteiro, uma venda só")
     if (unidadesDoLote === null) { alert('Não foi possível faturar o lote agora: a lista das unidades dos lotes ainda não foi lida. Atualize a lista e tente de novo.'); return; }
     const chave = `lote:${base}`;
     const nf = (nfs[chave] || '').trim();
     const nfServ = (nfsServico[chave] || '').trim();
-    const marcadas = chegaram.filter((u: Livre) => !lotesDesmarcados.has(u.id));
-    const deFora = chegaram.filter((u: Livre) => lotesDesmarcados.has(u.id));
+    const marcadas = chegaram.filter((u) => !lotesDesmarcados.has(u.id));
+    const deFora = chegaram.filter((u) => lotesDesmarcados.has(u.id));
     if (!nf && !nfServ) { alert(AVISO_SEM_NOTA); return; }
     if (marcadas.length === 0) { alert('Marque ao menos uma unidade do lote para faturar.'); return; }
     const parcial = faltam.length > 0 || deFora.length > 0;
     const notas = descricaoNotas(nf, nfServ).replace(' · ', ' e ');
-    const textoFalta = faltam.length ? `Ainda não chegaram ao Fiscal: ${faltam.map((u: Livre) => `${u.opl} (${u.status_geral})`).join(', ')}.` : '';
-    const textoFora = deFora.length ? `Você deixou de fora: ${deFora.map((u: Livre) => u.opl).join(', ')}.` : '';
+    const textoFalta = faltam.length ? `Ainda não chegaram ao Fiscal: ${faltam.map((u) => `${u.opl} (${u.status_geral})`).join(', ')}.` : '';
+    const textoFora = deFora.length ? `Você deixou de fora: ${deFora.map((u) => u.opl).join(', ')}.` : '';
     if (barradoSemPdf(nf, nfServ, pdfsDoCampo(chave))) return;
     const conf = await conferirDataDaNota(datasNota[chave]);
     if (!conf) return;
@@ -341,15 +348,14 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
     setFaturandoId(chave);
     const { comErro } = await executarFaturamento({
       itens: marcadas, nf, nfServ, dataNota: conf.dataNota, arquivos: pdfsDoCampo(chave),
-      notaNoHistorico: parcial ? ` Faturamento PARCIAL do lote ${base}${faltam.length ? `; faltavam: ${faltam.map((u: Livre) => u.opl).join(', ')}` : ''}${deFora.length ? `; deixadas de fora: ${deFora.map((u: Livre) => u.opl).join(', ')}` : ''}.` : '',
+      notaNoHistorico: parcial ? ` Faturamento PARCIAL do lote ${base}${faltam.length ? `; faltavam: ${faltam.map((u) => u.opl).join(', ')}` : ''}${deFora.length ? `; deixadas de fora: ${deFora.map((u) => u.opl).join(', ')}` : ''}.` : '',
     });
     if (comErro.length === 0) {
-      marcarDetalheGravado();
       setNfs(prev => { const n = {...prev}; delete n[chave]; return n; });
       setNfsServico(prev => { const n = {...prev}; delete n[chave]; return n; });
       limparDataNota(chave);
       limparPdfs(chave);
-      setLotesDesmarcados(prev => { const n = new Set(prev); marcadas.forEach((u: Livre) => n.delete(u.id)); return n; });
+      setLotesDesmarcados(prev => { const n = new Set(prev); marcadas.forEach((u) => n.delete(u.id)); return n; });
     }   // com recusa do banco, a nota digitada e as marcas ficam como estavam, para tentar de novo
     setFaturandoId(null);
     fetchAll();
@@ -427,7 +433,6 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
       }
       if (erros.length) mostrarAviso(`A OP foi faturada, mas a NF-e não ficou gravada nas remessas (${erros.join('; ')}).`, 'atencao');
     }
-    marcarDetalheGravado();
     setOplsNfPorRemessa(prev => { const n = new Set(prev); n.delete(opl.id); return n; });
     setNfsRemessa(prev => { const n = {...prev}; rems.forEach(r => delete n[r.id]); return n; });
     setNfs(prev => { const n={...prev}; delete n[opl.id]; return n; });
@@ -439,7 +444,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
     fetchAll();
   };
 
-  const faturarOS = async (os: Livre) => {
+  const faturarOS = async (os: OrdemSac) => {
     const nf = (nfs[os.id] || '').trim();
     const nfServ = (nfsServico[os.id] || '').trim();
     if (!nf && !nfServ) { alert(AVISO_SEM_NOTA); return; }
@@ -469,7 +474,6 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
     if (!gravada?.length) { setFaturandoId(null); alert(`A OS ${os.numero_os || ''} já não está aguardando a nota (outra pessoa pode ter faturado). A lista foi atualizada.`); fetchAll(); return; }
     logChange({ module: 'fiscal', entityType: 'sac_ordens_servico', entityId: os.id, changeType: 'UPDATE',
       oldRow: os, newRow: { ...os, ...novoRow }, user: currentUser });
-    marcarDetalheGravado();
     setNfs(prev => { const n={...prev}; delete n[os.id]; return n; });
     setNfsServico(prev => { const n={...prev}; delete n[os.id]; return n; });
     limparDataNota(os.id);
@@ -545,7 +549,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
   // Lê UMA vez quando o conjunto de OPs muda (não acompanha a atualização de 30 s); leitura recusada vira a faixa vermelha, nunca "pronta".
   const prontidao = useProntidaoDasOps(aguardando);
   const resumoProntidao = resumoDasProntidoes([...prontidao.mapa.values()]);
-  const [verProntidao, setVerProntidao] = useState<Livre | null>(null);
+  const [verProntidao, setVerProntidao] = useState<Opl | null>(null);
 
   const toggleSelecionado = (id: string) => setSelecionados(prev => {
     const n = new Set(prev);
@@ -559,12 +563,12 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
   // a chegar parecia uma OP comum, com campo de NF próprio — e era faturada
   // sozinha, depois a /02 de novo. Agora toda unidade com sufixo /NN é de lote,
   // chegue sozinha ou junto, e o lote aparece num bloco só com a nota no cabeçalho.
-  const ehDeLote = (o: Livre) => /\/\d+$/.test(o.opl || '');
+  const ehDeLote = (o: Opl) => /\/\d+$/.test(o.opl || '');
   const visiveisAguardando = filtrarOpls(aguardando, busca);
   const unicasAguardando = visiveisAguardando.filter(o => !ehDeLote(o));
   const basesDeLote = [...new Set(visiveisAguardando.filter(ehDeLote).map(o => baseOplDe(o.opl)))];
   // a busca vale para tudo o que a tela mostra (visual novo, 26/12/2026); antes só filtrava as OPs que esperam a nota
-  const osNaBusca = (lista: Livre[]) => lista.filter(o => combinaBusca([o.numero_os, o.cliente_nome, o.razao_social_faturamento, o.numero_nf, o.numero_nf_servico, equipamentoDaOsParaOFiscal(o as OrdemSac).titulo, equipamentoDaOsParaOFiscal(o as OrdemSac).detalhe], busca));
+  const osNaBusca = (lista: OrdemSac[]) => lista.filter(o => combinaBusca([o.numero_os, o.cliente_nome, o.razao_social_faturamento, o.numero_nf, o.numero_nf_servico, equipamentoDaOsParaOFiscal(o).titulo, equipamentoDaOsParaOFiscal(o).detalhe], busca));
   const faturadosNaBusca = busca ? faturados.filter(o => combinaBusca([o.opl, o.chassi, o.cliente_nome, o.tipo_projeto, o.numero_nf, o.numero_nf_servico], busca)) : faturados;
   const osAguardandoNaBusca = osNaBusca(osAguardando), osFaturadasNaBusca = osNaBusca(osFaturadas);
 
@@ -685,25 +689,25 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
       )}
     </>
   );
-  const notasDaOs = (o: Livre) => (
+  const notasDaOs = (o: OrdemSac) => (
     <div className="acn-fis-selos">
       {o.numero_nf && <Selo familia="ok" ponto={false} title="NF-e de venda de material">NF-e #{o.numero_nf}</Selo>}
       {o.numero_nf_servico && <Selo familia="ok" ponto={false} title="NFS-e de serviço">NFS-e #{o.numero_nf_servico}</Selo>}
     </div>
   );
-  const equipamentoDaOs = (o: Livre) => { const e = equipamentoDaOsParaOFiscal(o as OrdemSac); return (
+  const equipamentoDaOs = (o: OrdemSac) => { const e = equipamentoDaOsParaOFiscal(o); return (
     <div className="acn-duas">
       <span>{semDado(e.titulo) ? <Selo familia="atencao" ponto={false}>{o.is_manutencao_veicular ? 'sem modelo' : 'sem equipamento'}</Selo> : e.titulo}</span>
       <small>{semDado(e.detalhe) ? (o.is_manutencao_veicular ? <Selo familia="atencao" ponto={false}>sem chassi</Selo> : null) : e.detalhe}</small>
     </div>
   ); };
-  const faturarPara = (o: Livre) => (
+  const faturarPara = (o: OrdemSac) => (
     <div className="acn-duas" data-teste="faturar-para">
       <span>{o.razao_social_faturamento || o.cliente_nome || '—'}</span>
       <small>{semDado(o.cnpj_faturamento || o.cpf_cnpj) ? <Selo familia="atencao" ponto={false}>sem CPF/CNPJ</Selo> : (o.cnpj_faturamento || o.cpf_cnpj)}</small>
     </div>
   );
-  const valorDaOs = (o: Livre) => currentUser?.ver_valores === false ? '—' : (o.valor_total ?? o.valor_orcamento) == null ? '—' : Number(o.valor_total ?? o.valor_orcamento).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  const valorDaOs = (o: OrdemSac) => currentUser?.ver_valores === false ? '—' : (o.valor_total ?? o.valor_orcamento) == null ? '—' : Number(o.valor_total ?? o.valor_orcamento).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 
   // ── O lote: a conta de quem chegou, quem falta e quem já saiu em nota ───────
   const contaDoLote = (base: string) => {
@@ -713,11 +717,11 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
     // todas as unidades do lote, em qualquer fase — null = ainda não carregou (sem falso alarme)
     const todas = unidadesDoLote ? (unidadesDoLote[base] || []) : null;
     const idsChegaram = new Set(chegaram.map(o => o.id));
-    const ativas = todas ? todas.filter((u: Livre) => u.status_geral !== 'Cancelado') : chegaram;
-    const jaFaturadas = todas ? ativas.filter((u: Livre) => STATUS_FATURADA.includes(u.status_geral)) : [];
+    const ativas = todas ? todas.filter((u) => u.status_geral !== 'Cancelado') : chegaram;
+    const jaFaturadas = todas ? ativas.filter((u) => STATUS_FATURADA.includes(u.status_geral)) : [];
     const faltam = todas
-      ? ativas.filter((u: Livre) => !idsChegaram.has(u.id) && !STATUS_FATURADA.includes(u.status_geral))
-          .sort((a: Livre, b: Livre) => sufixoNum(a.opl) - sufixoNum(b.opl))
+      ? ativas.filter((u) => !idsChegaram.has(u.id) && !STATUS_FATURADA.includes(u.status_geral))
+          .sort((a, b) => sufixoNum(a.opl) - sufixoNum(b.opl))
       : [];
     const marcadas = chegaram.filter(u => !lotesDesmarcados.has(u.id));
     return { base, chave, chegaram, todas, ativas, jaFaturadas, faltam, marcadas, parcial: faltam.length > 0 || marcadas.length < chegaram.length,
@@ -727,14 +731,14 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
   const alternarUnidade = (id: string) => setLotesDesmarcados(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
   const resumoDoLote = ({ chegaram, jaFaturadas, faltam }: Lote) => {
-    const nfsJaEmitidas = [...new Set(jaFaturadas.map((u: Livre) => descricaoNotas(u.numero_nf, u.numero_nf_servico)).filter(Boolean))];
+    const nfsJaEmitidas = [...new Set(jaFaturadas.map((u) => descricaoNotas(u.numero_nf, u.numero_nf_servico)).filter(Boolean))];
     const r = resumoDasProntidoes(chegaram.map(u => prontidao.mapa.get(u.id)));
     return (
       <div className="acn-fraco acn-fis-lote-resumo">
         <span>{chegaram.length} aguardando nota{jaFaturadas.length > 0 && <> · {jaFaturadas.length} já faturada(s){nfsJaEmitidas.length ? ` (${nfsJaEmitidas.join('; ')})` : ''}</>}</span>
         {r.total > 0 && <Selo familia={r.faltam ? 'atencao' : 'ok'} ponto={false} title="Veja em cada unidade o que falta">{r.faltam ? `${r.faltam} de ${r.total} com dado fiscal faltando` : 'Dados fiscais completos'}</Selo>}
         {faltam.length > 0 && (
-          <Selo familia="atencao" ponto={false} title={faltam.map((u: Livre) => `${u.opl} — ${u.status_geral}`).join('\n')}>
+          <Selo familia="atencao" ponto={false} title={faltam.map((u) => `${u.opl} — ${u.status_geral}`).join('\n')}>
             Faltam {faltam.length} chegar ao Fiscal
           </Selo>
         )}
@@ -757,7 +761,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
         ? 'Faturamento parcial: nem todas as unidades do lote entram nesta nota'
         : 'Fatura o lote inteiro, como uma venda só'}
       onClick={faturarIsto}>
-      {faturando ? '...' : parcial
+      {faturando ? 'Faturando...' : parcial
         ? `Faturar ${marcadas.length} de ${ativas.length || chegaram.length}`
         : `Faturar lote inteiro (${marcadas.length})`}
     </Botao>
@@ -859,7 +863,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
             {podeEditarEquipeDaOp(currentUser) && <Botao variante="secundario" icone={mdiAccountMultipleOutline} onClick={() => setModalEquipe(o)}>Equipe (quem trabalhou)</Botao>}
             <Botao variante="perigo-sec" icone={mdiUndoVariant} onClick={() => abrirDevolucao(o)}>Devolver ao Comercial</Botao>
           </>}>
-            <Botao variante="primario" icone={mdiReceiptTextCheckOutline} disabled={faturandoId === o.id} onClick={() => faturar(o)}>{faturandoId === o.id ? '...' : 'Faturado'}</Botao>
+            <Botao variante="primario" icone={mdiReceiptTextCheckOutline} disabled={faturandoId === o.id} onClick={() => faturar(o)}>{faturandoId === o.id ? 'Faturando...' : 'Faturado'}</Botao>
           </AcoesVn>
         </div>
       </ParteVn>
@@ -886,7 +890,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
       </AcoesVn>
     </>
   );
-  const detalheDaOs = (o: Livre, faturada: boolean) => (
+  const detalheDaOs = (o: OrdemSac, faturada: boolean) => (
     <>
       <TituloVn sub={o.cliente_nome || 'Sem cliente'} selos={faturada ? <SeloVn tom="bom">Faturada</SeloVn> : <SeloVn tom="atencao">Aguardando nota</SeloVn>}>{o.numero_os}</TituloVn>
       {faturada ? (<>
@@ -901,7 +905,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
         <ParteVn titulo="Nota fiscal">
           <div className="acn-pcp-caixa">
             {camposDaNota(o.id, () => faturarOS(o), { semPdf: true })}
-            <AcoesVn><Botao variante="primario" icone={mdiReceiptTextCheckOutline} disabled={faturandoId === o.id} onClick={() => faturarOS(o)}>{faturandoId === o.id ? '...' : 'Faturado'}</Botao></AcoesVn>
+            <AcoesVn><Botao variante="primario" icone={mdiReceiptTextCheckOutline} disabled={faturandoId === o.id} onClick={() => faturarOS(o)}>{faturandoId === o.id ? 'Faturando...' : 'Faturado'}</Botao></AcoesVn>
           </div>
         </ParteVn>
       </>)}
@@ -914,21 +918,23 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
   ];
   const linhaDoItem = (i: ItemDaFila) => {
     const nova = <em>Alterada, ainda não vista</em>;
+    const temNota = (chave: string) => !!nfs[chave]?.trim() || !!nfsServico[chave]?.trim() || !!pdfs[chave + ':nfe'] || !!pdfs[chave + ':nfse'] || (remessasPorOp.get(chave) || []).some(r => !!nfsRemessa[r.id]?.trim() || !!pdfs['rem:' + r.id + ':nfe']);
+    const digitada = (chave: string) => temNota(chave) && <em>Nota digitada, falta faturar</em>;
     if (i.tipo === 'lote') {
       const l = contaDoLote(i.base);
       return <ItemVn codigo={i.base} selo={<SeloVn icone={mdiLinkVariant}>Lote · {l.ativas.length || l.chegaram.length} un.</SeloVn>} titulo={l.chegaram[0]?.cliente_nome || '—'} sub={`${l.chegaram.length} aguardando nota`}
-        extra={<span className="acn-pcp-avisos">{l.faltam.length > 0 && <em data-tom="atencao">Faltam {l.faltam.length} chegar</em>}{l.jaFaturadas.length > 0 && <em data-tom="atencao">{l.jaFaturadas.length} já em outra nota</em>}{l.naoLida && nova}</span>} />;
+        extra={<span className="acn-pcp-avisos">{l.faltam.length > 0 && <em data-tom="atencao">Faltam {l.faltam.length} chegar</em>}{l.jaFaturadas.length > 0 && <em data-tom="atencao">{l.jaFaturadas.length} já em outra nota</em>}{digitada(l.chave)}{l.naoLida && nova}</span>} />;
     }
     const o = i.o;
     if (i.tipo === 'os' || i.tipo === 'os-faturada') return <ItemVn codigo={o.numero_os} titulo={o.cliente_nome || '—'}
-      sub={i.tipo === 'os' ? equipamentoDaOsParaOFiscal(o as OrdemSac).titulo || undefined : [descricaoNotas(o.numero_nf, o.numero_nf_servico), fmtDt(o.data_emissao_nf)].filter(Boolean).join(' · ')}
-      extra={<span className="acn-pcp-avisos">{i.tipo === 'os' && semDado(o.cnpj_faturamento || o.cpf_cnpj) && <em data-tom="atencao">Sem CPF/CNPJ</em>}{osNaoLidas.has(String(o.id)) && nova}</span>} />;
+      sub={i.tipo === 'os' ? equipamentoDaOsParaOFiscal(i.o).titulo || undefined : [descricaoNotas(o.numero_nf, o.numero_nf_servico), fmtDt(o.data_emissao_nf)].filter(Boolean).join(' · ')}
+      extra={<span className="acn-pcp-avisos">{i.tipo === 'os' && semDado(o.cnpj_faturamento || o.cpf_cnpj) && <em data-tom="atencao">Sem CPF/CNPJ</em>}{i.tipo === 'os' && digitada(o.id)}{osNaoLidas.has(String(o.id)) && nova}</span>} />;
     if (i.tipo === 'faturada') return <ItemVn codigo={o.opl} titulo={o.cliente_nome || '—'} sub={[descricaoNotas(o.numero_nf, o.numero_nf_servico), fmtDt(o.data_emissao_nf)].filter(Boolean).join(' · ')}
       extra={oplsNaoLidas.has(String(o.id)) && <span className="acn-pcp-avisos">{nova}</span>} />;
     const p = prontidao.mapa.get(o.id);
     return <ItemVn codigo={o.opl} selo={p && (p.situacao === 'pronta' ? <SeloVn tom="bom">Pronta</SeloVn> : <SeloVn tom="atencao">Faltam dados ({p.totalDeFaltas})</SeloVn>)} titulo={o.cliente_nome || '—'}
       sub={[o.tipo_projeto, 'liberada em ' + fmtDt(o.data_liberacao_comercial)].filter(Boolean).join(' · ')}
-      extra={<span className="acn-pcp-avisos">{situacaoEquipe && faltaApontar(o as Opl, situacaoEquipe[o.id]).algum && <em data-tom="atencao">Equipe não apontada</em>}{(nfs[o.id] || nfsServico[o.id]) && <em>Nota digitada, falta faturar</em>}{oplsNaoLidas.has(String(o.id)) && nova}</span>} />;
+      extra={<span className="acn-pcp-avisos">{situacaoEquipe && faltaApontar(o as Opl, situacaoEquipe[o.id]).algum && <em data-tom="atencao">Equipe não apontada</em>}{digitada(o.id)}{oplsNaoLidas.has(String(o.id)) && nova}</span>} />;
   };
   // o registro ao lado mostra sempre o que a última leitura trouxe (a OP recém-faturada passa a "Faturada" sem sair do lugar)
   const detalheDoItem = (i: ItemDaFila) => {
@@ -951,7 +957,8 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
 
   // Etapa 11 do plano de UX (30/09/2026) e visual novo (26/12/2026): só aparência; os cliques, as gravações e as regras de cima são as mesmas.
   // O botão "Faturado" é o próximo passo do registro (principal); a devolução é a saída de exceção, não o caminho normal.
-  return (
+  return (<>
+    <div ref={porSalvar} hidden><div className="acn-vn-detalhe" data-teste="notas-por-salvar" /></div>
     <TelaVn className="acn-pcp acn-fis" rola={naTabela || verAqui !== 'fila'} barra={<>
       <div className="acn-pcp-topo" data-aberta={!naTabela && verAqui === 'fila' && escolhido ? '' : undefined}>
         <BarraVn direita={<>
@@ -962,12 +969,13 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
         </>}>
           {verAqui === 'fila' && <BuscaVn valor={busca} onChange={setBusca} data-busca-fila="" dica="Buscar por OP, OS, chassi, cliente ou nota" />}
           {!naTabela && (
-            <Chips rotulo="O que mostrar" ativo={mostrar} onChange={mudarOQueMostra} itens={[
+            <Chips rotulo="O que mostrar" ativo={mostrar} onChange={setMostrar} itens={[
               { id: 'fila', rotulo: 'Notas', contagem: totalPendentes + totalEmitidas, titulo: 'O que espera a nota e o que já tem nota e espera a entrega' },
-              { id: 'antecipado', rotulo: 'Antecipado', contagem: nAntecipadas, titulo: 'OPs liberadas para faturar antes de terminar a adaptação' },
+              { id: 'antecipado', rotulo: 'Antecipado', contagem: antecipado.erro && !antecipado.quantas ? null : antecipado.quantas, titulo: 'OPs liberadas para faturar antes de terminar a adaptação' },
               { id: 'movimentos', rotulo: 'Movimentações', titulo: 'O que o Fiscal movimentou' },
             ]} />
           )}
+          {!naTabela && verAqui === 'fila' && <p className="acn-fis-resumo">{totalPendentes} pendentes · {totalEmitidas} emitidas{resumoProntidao.total > 0 && ` · ${resumoProntidao.prontas} de ${resumoProntidao.total} com os dados completos`}</p>}
         </BarraVn>
       </div>
       <div className="acn-pcp-faixas">
@@ -978,6 +986,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
             {falhaEquipe && <>{(falhas.ops || falhas.os || falhas.lotes) ? ' ' : ''}Não foi possível conferir a equipe apontada em cada OP: o aviso "Equipe não apontada" pode não aparecer, e depois de faturar a equipe trava.</>}
           </Faixa>
         )}
+        {antecipado.erro && !naTabela && verAqui !== 'antecipado' && <Faixa tom="erro">Não foi possível ler o faturamento antecipado agora ({antecipado.erro}). Abra Antecipado para tentar de novo.</Faixa>}
         {prontidao.erro && (
           <Faixa tom="erro" acao={<Botao pequeno variante="secundario" onClick={prontidao.recarregar}>Tentar de novo</Botao>}>
             Não foi possível conferir os dados fiscais das OPs agora ({prontidao.erro}); o selo "Pronta para a nota" fica de fora até a leitura voltar.
@@ -987,11 +996,11 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
     </>}>
 
       {/* Faturamento antecipado (08/10/2026): OPs que o Comercial liberou para faturar antes de terminar a adaptação. Fica montado: a contagem do filtro e a nota digitada não se perdem. */}
-      <FiscalAntecipadas currentUser={currentUser} escondido={!naTabela && verAqui !== 'antecipado'} dizerVazio={!naTabela} aoContar={setNAntecipadas} />
+      <FiscalAntecipadas currentUser={currentUser} escondido={!naTabela && verAqui !== 'antecipado'} dizerVazio={!naTabela} aoMudar={setAntecipado} />
 
       {!naTabela && verAqui === 'fila' && (
         <ListaDetalhe<ItemDaFila> itens={itensDaFila} chave={chaveDoItem} escolhido={escolhido} onEscolher={setEscolhido} rotulo="fila" grupos={GRUPOS_DA_FILA} grupoDe={grupoDoItem}
-          linha={linhaDoItem} detalhe={detalheDoItem}
+          linha={linhaDoItem} detalhe={i => <div data-acn-nao-suja="">{detalheDoItem(i)}</div>}
           ladoDaLinha={i => i.tipo === 'op' && (
             <label className="acn-fis-marcar" title="Marque para faturar várias OPs numa nota só"><input type="checkbox" checked={selecionados.has(i.o.id)} onChange={() => toggleSelecionado(i.o.id)} aria-label={`Marcar a ${i.o.opl}`} /></label>
           )}
@@ -1038,7 +1047,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
                         <td>{campoData(o.id, () => faturar(o))}</td>
                         <td>
                           <div className="acn-acoes-linha">
-                            <Botao pequeno variante="primario" disabled={faturandoId===o.id} onClick={()=>faturar(o)}>{faturandoId===o.id ? '...' : 'Faturado'}</Botao>
+                            <Botao pequeno variante="primario" disabled={faturandoId===o.id} onClick={()=>faturar(o)}>{faturandoId===o.id ? 'Faturando...' : 'Faturado'}</Botao>
                             {menuDaOp(o)}
                           </div>
                         </td>
@@ -1106,7 +1115,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
                       <td>{campoNfe(o.id, () => faturarOS(o), { semPdf: true })}</td>
                       <td>{campoNfse(o.id, () => faturarOS(o), { semPdf: true })}</td>
                       <td>{campoData(o.id, () => faturarOS(o))}</td>
-                      <td><div className="acn-acoes-linha"><Botao pequeno variante="primario" icone={mdiReceiptTextCheckOutline} disabled={faturandoId===o.id} onClick={()=>faturarOS(o)}>{faturandoId===o.id ? '...' : 'Faturado'}</Botao></div></td>
+                      <td><div className="acn-acoes-linha"><Botao pequeno variante="primario" icone={mdiReceiptTextCheckOutline} disabled={faturandoId===o.id} onClick={()=>faturarOS(o)}>{faturandoId===o.id ? 'Faturando...' : 'Faturado'}</Botao></div></td>
                     </tr>
                   ))}
                 </tbody>
@@ -1221,7 +1230,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
         </JanelaVn>
       )}
     </TelaVn>
-  );
+  </>);
 }
 
 // A casca do Fiscal (26/11/2026, preparação do módulo fiscal): quatro abas. O faturamento de sempre, o arquivo das notas emitidas, os cadastros que a nota vai exigir e o conferidor de XML.
