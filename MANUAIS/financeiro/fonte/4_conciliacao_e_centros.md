@@ -8,6 +8,8 @@ A aba aparece para o Admin e para quem tem a permissão **Ver saldos e extratos 
 
 ![A tela de Conciliação bancária](img/15-conciliacao.jpg)
 
+A tela abre em **Lista**: os lançamentos do extrato à esquerda, primeiro os **Pendentes com sugestão**, e o lançamento escolhido ao lado, com tudo para conciliar. O botão **Tabela** mostra todas as colunas, e **Conciliar** abre o quadro embaixo da linha. O sistema lembra a sua escolha neste computador.
+
 **Importar o extrato**
 
 1. Clique em **Importar extrato**.
@@ -17,16 +19,18 @@ A aba aparece para o Admin e para quem tem a permissão **Ver saldos e extratos 
 
 **Conciliar**
 
-1. Em cada lançamento pendente, clique em **Conciliar**. O sinal ✨ quer dizer que o sistema achou um registro com o mesmo valor.
-2. No alto aparecem as **contas a pagar** (saída) ou as **contas a receber** (entrada) da mesma empresa da conta bancária: valor igual primeiro, depois quem o banco cita e a data mais próxima. Clique em **Conciliar** e confirme: a **baixa** (ou o **recebimento**) sai no dia do extrato, na conta do extrato, sem precisar anexar comprovante (o extrato é a prova).
+1. Clique no lançamento pendente (na Tabela, em **Conciliar**). O selo **Tem sugestão** quer dizer que o sistema achou um registro com o mesmo valor.
+2. Primeiro aparecem as **contas a pagar** (saída) ou as **contas a receber** (entrada) da mesma empresa da conta bancária: valor igual primeiro, depois quem o banco cita e a data mais próxima. Clique em **Conciliar** e confirme: a **baixa** (ou o **recebimento**) sai no dia do extrato, na conta do extrato, sem precisar anexar comprovante (o extrato é a prova).
 3. **Valor diferente:** na conta a pagar, diga o que é a diferença (**juros**, **multa** ou **desconto**). Na conta a receber, o que entrou a menos fica **em aberto**, ou diga se foi **imposto retido** ou **desconto**; o que entrou a mais é juros.
 4. Em **Outros registros do sistema** ficam as vendas faturadas, os pedidos de compra, o faturamento de compras e as despesas: ligar ali **não dá baixa**.
 5. Se não houver registro, escolha um **Centro de custo** e use **Conciliar só com o centro de custo**.
 6. Tarifa ou transferência entre as contas: **Ignorar**.
 
-![A janela de conciliar um lançamento](img/16-conciliar.jpg)
+![Um lançamento aberto, com a conta a pagar que o sistema achou](img/16-conciliar.jpg)
 
-**Desfazer** volta o lançamento a pendente. Se ele tinha dado a baixa, a baixa **continua** na conta: para desfazê-la, **estorne** nas Contas a pagar ou a receber, e o lançamento volta a pendente sozinho. Os filtros do alto separam mês, empresa, conta e situação (Pendentes, Conciliados, Ignorados, Todos). Lançamento sem empresa só aparece em **Todas as empresas**.
+Depois de conciliar, o lançamento continua à vista, já com o que foi ligado e o botão **Desfazer**; escolha o próximo na Lista.
+
+**Desfazer** volta o lançamento a pendente. Se ele tinha dado a baixa, a baixa **continua** na conta: para desfazê-la, **estorne** nas Contas a pagar ou a receber, e o lançamento volta a pendente sozinho. Os filtros do alto separam mês, empresa, conta e situação (Pendentes, Conciliados, Ignorados, Todos). Se você digitou algo no lançamento e troca de item, de mês ou de conta, o sistema pergunta antes. Lançamento sem empresa só aparece em **Todas as empresas**.
 
 > **Atenção:** conta a pagar **não aprovada** só o **Admin** ou o **gerente** baixam pelo extrato, e ela fica marcada em vermelho como **Pago sem aprovação**. Conta **travada** (nota diferente do pedido) precisa ser liberada antes, e a conta de **valor estimado** precisa ter o valor confirmado.
 
@@ -139,9 +143,9 @@ A faixa vermelha **compras sem centro**, no alto, abre em **Corrigir** a lista d
 
 ## Custo por OP
 
-A aba **Custo por OP** tem duas visões, escolhidas nos botões do alto:
+A aba **Custo por OP** abre em **Lista**, com a OP escolhida ao lado, ou em **Tabela**, com todas as colunas. Ela tem duas visões, escolhidas nos botões do alto:
 
-- **Compras ligadas:** soma as compras **ligadas** a cada OP: o realizado, o comprometido e o previsto. **Abrir OP** leva à OP; a planilha sai pelo botão de exportar. Compra sem ligação com a OP não entra.
-- **Custo e margem** (só para quem vê valores): as OPs **com nota** no período, com o faturamento, o custo e a margem. Entram no custo: compras ligadas, material do kit que saiu do estoque, serviços de terceiros realizados, frete, viagem (dividida entre as OPs dela) e contas sem nota da OP. **A mão de obra não entra**; as horas de produção vão ao lado.
+- **Compras ligadas:** soma as compras **ligadas** a cada OP: o realizado, o comprometido e o previsto. Ao lado ficam as compras da OP, uma a uma, e **Abrir OP** leva à OP; a planilha sai pelo botão de exportar. Compra sem ligação com a OP não entra.
+- **Custo e margem** (só para quem vê valores): as OPs **com nota** no período, com o faturamento, o custo e a margem. Entram no custo: compras ligadas, material do kit que saiu do estoque, serviços de terceiros realizados, frete, viagem (dividida entre as OPs dela) e contas sem nota da OP. **A mão de obra não entra**; as horas de produção vão ao lado. Com a OP aberta, o quadro **De que é feito o custo** separa cada parte.
 
 > **Atenção:** item sem custo no cadastro não entra na conta, e a margem fica maior do que a real. A tela diz quantas OPs estão assim, em vermelho.

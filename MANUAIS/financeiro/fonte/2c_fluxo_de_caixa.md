@@ -21,18 +21,20 @@ A aba **Fluxo de caixa** mostra, dia a dia, o dinheiro que entra e o que sai, e 
 
 > **Atenção:** a **conta a pagar** (e a fatura de cartão) que já venceu entra como saída de **hoje**, porque ainda precisa ser paga. Uma faixa vermelha diz quanto é, com **Ver quais**. Se já foi paga, dê a baixa.
 
-![O fluxo de caixa por semana: saldo de hoje, entradas, saídas e os dois saldos](img/31-fluxo-de-caixa.jpg)
+![O fluxo de caixa em Lista: os períodos à esquerda e a semana escolhida ao lado](img/31-fluxo-de-caixa.jpg)
 
 ## Ler a tela
 
-No alto: o **Saldo de hoje**, as **Entradas** e as **Saídas em 30 dias**, quantos lançamentos estão **Fora do saldo** e o **Custo das antecipações** (no mês e em 12 meses).
+A tela abre em **Lista**: à esquerda, as contas a pagar vencidas (que saem hoje), os períodos e o que ficou **Fora do saldo**; clique em um deles para ver os lançamentos ao lado. O botão **Tabela** mostra todos os períodos com todas as colunas numa página só. O sistema lembra a sua escolha neste computador.
 
-Embaixo, escolha como ver: **Por dia** (30 dias), **Por semana** (13 semanas) ou **Por mês** (6 meses), e a empresa. Cada linha traz o que entra e sai naquele período e **dois saldos** no fim dele:
+Os números aparecem no meio enquanto nada está escolhido, em **Números e explicação** quando há um período aberto, e no alto da Tabela: o **Saldo de hoje**, as **Entradas** e as **Saídas em 30 dias**, quantos lançamentos estão **Fora do saldo** e o **Custo das antecipações** (no mês e em 12 meses).
+
+Nos botões do alto, escolha como ver: **Por dia** (30 dias), **Por semana** (13 semanas) ou **Por mês** (6 meses), e a empresa. Cada período traz o que entra e sai nele e **dois saldos** no fim:
 
 - **Saldo só com o lançado**: o que é certo;
 - **Saldo com o previsto**: somando as estimativas.
 
-Se algum dos dois ficar negativo em algum dia, uma faixa vermelha diz **em que dia**. **Ver N** mostra os lançamentos do período, com **Abrir** para ir à conta, à OP ou ao contrato. **Baixar planilha** leva os períodos e todos os lançamentos.
+Se algum dos dois ficar negativo em algum dia, uma faixa vermelha diz **em que dia**. O período escolhido mostra os lançamentos (na Tabela, pelo botão **Ver N**), e o botão **Abrir** de cada um leva à conta, à OP ou ao contrato. **Baixar planilha** leva os períodos e todos os lançamentos.
 
 Com **Todas as empresas**, o somado **não conta** o que uma empresa do grupo deve à outra. Com **ACN** ou **DETECH**, o pedido sem empresa fica como pendência, fora do saldo.
 
@@ -64,6 +66,6 @@ Ao saldo informado o sistema soma os pagamentos, recebimentos e antecipações r
 
 ## Fora do saldo
 
-O que é **a receber** e venceu sem baixa (e a previsão de compra cuja data passou), a venda cuja **data de entrega já passou**, o que não tem data, o que não tem valor: nada disso entra no saldo, para o número não enganar. A conta **a pagar** vencida não fica aqui: ela sai hoje. Aparece embaixo, agrupado pelo motivo. Para entrar na conta: dê a **baixa** (ou registre como já pago), **corrija a data de entrega** na OP, ou informe o que falta.
+O que é **a receber** e venceu sem baixa (e a previsão de compra cuja data passou), a venda cuja **data de entrega já passou**, o que não tem data, o que não tem valor: nada disso entra no saldo, para o número não enganar. A conta **a pagar** vencida não fica aqui: ela sai hoje. Aparece no fim da Lista (na Tabela, embaixo), agrupado pelo motivo. Para entrar na conta: dê a **baixa** (ou registre como já pago), **corrija a data de entrega** na OP, ou informe o que falta.
 
-![O quadro Fora do saldo, agrupado pelo motivo](img/33-fora-do-saldo.jpg)
+![Um grupo de Fora do saldo, com os lançamentos ao lado](img/33-fora-do-saldo.jpg)

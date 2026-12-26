@@ -50,6 +50,9 @@ export async function carregarComprasDeOp() {
   return { compras, faturamentos, centros: centros || [] };
 }
 
+/** Uma compra ligada a uma OP e a OP com as compras dela, como `agruparPorOp` as devolve. */
+type CompraDaOp = { chave: string; tipo: string; data: string; numero: string; descricao: string; fornecedor: string | null; status: string; valor: number; realizado: number; comprometido: number; previsto: number; centroId: string | null };
+type OpComCompras = { opId: string; rotulo: string; compras: number; realizado: number; comprometido: number; previsto: number; total: number; centroIds: Set<string>; itens: CompraDaOp[] };
 /** O que cada visão do Custo por OP recebe da aba: os botões das visões, Lista ou Tabela e o botão que troca. */
 export type MolduraDoCusto = { visoes: React.ReactNode; naLista: boolean; troca: React.ReactNode };
 
@@ -79,7 +82,7 @@ export default function CustoPorOpTab({ visoes, naLista, troca }: MolduraDoCusto
   const filtrados = useMemo(() => itens.filter((it: Livre) =>
     (!ano || String(it.ano) === ano) && (!mes || String(it.mes) === mes)
     && (!centro || (centro === SEM_CENTRO ? !it.centroId : it.centroId === centro))), [itens, ano, mes, centro]);
-  const ops = useMemo(() => agruparPorOp(filtrados), [filtrados]);
+  const ops = useMemo(() => agruparPorOp(filtrados) as OpComCompras[], [filtrados]);
   const total = useMemo(() => {
     const s = { compras: 0, realizado: 0, comprometido: 0, previsto: 0 };
     ops.forEach((o) => { s.compras += o.compras; s.realizado += o.realizado; s.comprometido += o.comprometido; s.previsto += o.previsto; });
@@ -87,7 +90,7 @@ export default function CustoPorOpTab({ visoes, naLista, troca }: MolduraDoCusto
     return { compras: s.compras, realizado: r2(s.realizado), comprometido: r2(s.comprometido), previsto: r2(s.previsto), total: r2(s.realizado + s.comprometido) };
   }, [ops]);
   const anos = Array.from({ length: 5 }, (_, i) => String(agora.getFullYear() - i));
-  const centrosDasOps = (o: Livre) => [...o.centroIds].map(codigoDe).sort().join(', ');
+  const centrosDasOps = (o: OpComCompras) => [...o.centroIds].map(codigoDe).sort().join(', ');
   const periodoTexto = (mes ? MESES[Number(mes) - 1] + ' de ' : '') + (ano || 'todos os anos');
 
   const alternar = (id: string) => setAbertas(a => { const n = new Set(a); n.has(id) ? n.delete(id) : n.add(id); return n; });
@@ -109,7 +112,7 @@ export default function CustoPorOpTab({ visoes, naLista, troca }: MolduraDoCusto
           nome: 'Compras',
           colunas: [{ rotulo: 'OP', largura: 16 }, { rotulo: 'Data', largura: 12 }, { rotulo: 'Pedido', largura: 16 }, { rotulo: 'Descrição', largura: 40 }, { rotulo: 'Fornecedor', largura: 28 }, { rotulo: 'Situação', largura: 22 },
             { rotulo: 'Valor', formato: 'moeda' }, { rotulo: 'Realizado', formato: 'moeda' }, { rotulo: 'Comprometido', formato: 'moeda' }, { rotulo: 'Previsto', formato: 'moeda' }, { rotulo: 'Centro', largura: 14 }],
-          linhas: ops.flatMap((o: Livre) => o.itens.map((it: Livre) => [numeroDaOp(o.rotulo) || '(sem número)', diaBR(it.data), it.numero, it.descricao || 'Compra', it.fornecedor || '', situacaoDoItem(it).texto, it.valor, it.realizado, it.comprometido, it.previsto, codigoDe(it.centroId)])),
+          linhas: ops.flatMap(o => o.itens.map(it => [numeroDaOp(o.rotulo) || '(sem número)', diaBR(it.data), it.numero, it.descricao || 'Compra', it.fornecedor || '', situacaoDoItem(it).texto, it.valor, it.realizado, it.comprometido, it.previsto, codigoDe(it.centroId)])),
         },
       ]);
     // any-ok: erro capturado no catch, sem forma fixa (lido por .message)
@@ -134,11 +137,11 @@ export default function CustoPorOpTab({ visoes, naLista, troca }: MolduraDoCusto
               {itens.length === 0 && <> A ligação é feita no pedido de compra (campo "vínculo": escolher a OP); só as compras ligadas aparecem aqui.</>}
     </div>
   );
-  const comprasDa = (o: Livre) => (
+  const comprasDa = (o: OpComCompras) => (
                               <table className="acn-tabela acn-compacta">
                                 <thead><tr><th>Data</th><th>Pedido</th><th>Compra</th><th>Centro</th><th>Situação</th><th>Valor</th></tr></thead>
                                 <tbody>
-                                  {o.itens.map((it: Livre) => (
+                                  {o.itens.map(it => (
                                     <tr key={it.chave}>
                                       <td className="acn-nowrap">{diaBR(it.data)}</td>
                                       <td className="acn-nowrap">{it.numero}</td>
@@ -151,7 +154,7 @@ export default function CustoPorOpTab({ visoes, naLista, troca }: MolduraDoCusto
                                 </tbody>
                               </table>
   );
-  const abrirOp = (o: Livre) => abrirVinculo({ tipo: 'op', id: o.opId, descricao: o.rotulo });
+  const abrirOp = (o: OpComCompras) => abrirVinculo({ tipo: 'op', id: o.opId, descricao: o.rotulo });
 
   return (
     <AbaFis className="acn-cap-aba acn-cop" rola={!naLista} aberta={!!aberta} visoes={(
@@ -182,7 +185,7 @@ export default function CustoPorOpTab({ visoes, naLista, troca }: MolduraDoCusto
         {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as compras ligadas a OP: {erro}.</Faixa>}
     </>}>
       {naLista ? (
-        <ListaDetalhe<Livre> itens={ops} chave={o => o.opId} escolhido={aberta} onEscolher={setAberta} rotulo="lista de OPs"
+        <ListaDetalhe<OpComCompras> itens={ops} chave={o => o.opId} escolhido={aberta} onEscolher={setAberta} rotulo="lista de OPs"
           ferramentas={dados && <>
             <div className="acn-cap-total"><span data-total-da-lista="1">{ops.length} OP(s) · {total.compras} compra(s) · <strong className="acn-num">{reais(total.total)}</strong></span></div>
             <SobreFis><div className="acn-cap">{numeros}</div></SobreFis>

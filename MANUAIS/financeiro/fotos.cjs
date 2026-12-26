@@ -193,6 +193,7 @@ const simular = (url, req) => {
       return certo({ hoje: HOJE, inicio: '2026-12-01', titulos: RECEBER, prazos: REC_PRAZOS, medias: REC_MEDIAS, sem_xml: REC_SEM_XML });
     }
     if (/rpc\/financeiro_fluxo_ler/.test(url)) return certo(FLUXO);
+    if (/rpc\/financeiro_folha_prevista/.test(url)) return certo({ pode: false });
     if (/rpc\/financeiro_bordero_ler/.test(url)) {
       const c = corpo(req);
       if (c.p_id) return certo({ borderos: REC_BORDEROS.filter(b => b.id === c.p_id).map(b => ({ ...b, historico: REC_BO_HIST[b.id] })), itens: REC_BO_ITENS[c.p_id] || [] });
@@ -453,13 +454,15 @@ const LISTA_DOS_TITULOS = '.acn-cap-aba .acn-vn-item';
 
     if (quer('fluxo')) {
       await ir(page, '#/financeiro/fluxo-de-caixa');
-      await page.waitForSelector('[data-fluxo-de-caixa] table.acn-fx-tabela', { timeout: 30000 }); await espera(900);
-      await page.setViewport({ width: 1366, height: 1300 }); await espera(500);
-      await salvar(page, '31-fluxo-de-caixa', { altura: 1150 });
+      await page.waitForSelector('.acn-flx .acn-vn-item-abrir', { timeout: 30000 }); await espera(900);
+      // em Lista, com o primeiro período que tem lançamentos aberto ao lado
+      await page.evaluate(() => [...document.querySelectorAll('.acn-vn-item-abrir[data-id^="p:"]')].find(b => !/nada entra/.test(b.innerText)).click()); await espera(600);
+      await page.setViewport({ width: 1366, height: 1050 }); await espera(500);
+      await salvar(page, '31-fluxo-de-caixa', { altura: 980 });
       await clicarTexto(page, '.acn-main button', 'Saldo das contas e prazo'); await espera(800);
       await salvarJanela(page, '32-saldo-das-contas'); await fecharJanelas(page);
-      await page.evaluate(() => { document.querySelectorAll('[data-fora-do-saldo] details').forEach(d => { d.open = true; }); document.querySelector('[data-fora-do-saldo]').scrollIntoView({ block: 'start' }); }); await espera(700);
-      await salvar(page, '33-fora-do-saldo', { el: '[data-fora-do-saldo]' });
+      await page.evaluate(() => document.querySelector('.acn-vn-item-abrir[data-id^="f:"]').click()); await espera(700);
+      await salvar(page, '33-fora-do-saldo', { el: '.acn-vn-detalhe' });
       await page.setViewport({ width: 1366, height: 900 }); await espera(400);
     }
 
@@ -493,7 +496,7 @@ const LISTA_DOS_TITULOS = '.acn-cap-aba .acn-vn-item';
     if (quer('conciliacao')) {
       await ir(page, '#/financeiro/conciliacao'); await espera(2000);
       await salvar(page, '15-conciliacao', { altura: 760 });
-      await page.evaluate(() => { const tr = [...document.querySelectorAll('tr')].find(x => x.innerText.includes('PARAFUSOS EXEMPLO')); const b = tr && [...tr.querySelectorAll('button')].find(x => /^Conciliar/.test(x.innerText.trim())); if (b) b.click(); });
+      await abrirTitulo(page, 'PARAFUSOS EXEMPLO');
       await espera(900); await salvar(page, '16-conciliar', { altura: 820 });
       await ir(page, '#/financeiro/conciliacao'); await espera(1500);
       await clicarTexto(page, '.acn-main button', 'Contas bancárias'); await espera(900);

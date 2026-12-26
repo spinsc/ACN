@@ -6,6 +6,7 @@
   "ordem": 7,
   "atualizadoEm": "2026-12-26",
   "mudancas": [
+    { "data": "2026-12-26", "texto": "Fluxo de caixa, Custo por OP e Conciliação bancária com o visual novo: abrem em Lista, com o período, a OP ou o lançamento escolhido ao lado; o botão Tabela traz tudo como antes. Na Conciliação, o sinal ✨ virou o selo Tem sugestão, e esses lançamentos vêm primeiro. Por empresa e as Contas bancárias também mudaram de aparência. Nada mudou no que cada botão faz. Fotos refeitas." },
     { "data": "2026-12-26", "texto": "Contas a receber e borderôs com o visual novo: abre em Lista, com as contas separadas pelo que pede atenção primeiro e a conta escolhida ao lado; o botão Tabela traz todas as colunas como antes. Nada mudou no que cada botão faz. Fotos refeitas." },
     { "data": "2026-12-26", "texto": "Contas a pagar com o visual novo: abre em Lista, com os títulos separados por vencimento e o título escolhido ao lado; o botão Tabela traz todas as colunas como antes. O mesmo vale para Previsão dos pedidos e Notas de serviço. Nada mudou no que cada botão faz. Fotos refeitas." },
     { "data": "2026-12-26", "texto": "Centros de custo com o visual novo: a tela abre em Lista, com o painel e os lançamentos do centro ao lado, ou em Tabela, com tudo como era; as compras sem centro viraram uma faixa vermelha com Corrigir, e o pagamento das compras é uma visão à parte. As abas do alto também mudaram de aparência. Nada mudou no que cada botão faz. Uma foto refeita." },
