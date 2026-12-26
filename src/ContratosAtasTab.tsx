@@ -4,7 +4,7 @@
 // Visual novo (etapa 16, 26/12/2026): a Lista mostra a ata ou o contrato ao lado (ContratosVn.tsx); a Tabela é a de sempre; Números e avisos existe para o celular, onde a Lista ocupa a tela inteira.
 // L3b (30/11/2026): a coluna e o filtro "Entrega" (o que falta entregar dos empenhos e se o prazo passou) e o aviso de "com entrega atrasada" no alto; a visão, os filtros e a ordem moram no
 // endereço da aba (`#/licitacoes/contratos-atas?vence=ate30&entrega=atrasadas`): o F5, o Voltar, o Avançar e o link colado trazem a mesma lista. Só a busca por texto fica local.
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { mdiChevronUp, mdiFileDocumentPlusOutline, mdiFilterVariant, mdiOpenInNew } from '@mdi/js';
 import { Botao, Chips, Faixa, Selo, hojeISO } from './Interface';
 import { BuscaVn } from './VisualNovo';
@@ -22,6 +22,7 @@ import { FILTROS_DE_ENTREGA, passaNoFiltroDeEntrega, textoDasEntregasNaLista, ty
 import { useSaldosDosInstrumentos } from './ContratosItensDados';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { CartaoDosAvisos } from './ContratosAvisosTela';
+import { useConfigDosAvisos } from './ContratosAvisosDados';
 import './contratos.css';
 import type { Licitacao } from './DominioTipos';
 
@@ -106,12 +107,27 @@ export function ContratosAtasTab(p: Props) {
   const comValor = emVigor.filter(i => i.valor_global !== undefined && i.valor_global !== null);
   const somaEmVigor = comValor.reduce((s, i) => s + Number(i.valor_global || 0), 0);
 
+  // A escolha mora na casca (para voltar da página com a mesma ata ao lado), mas a parte e os filtros são desta aba. Só vale a que está na lista de agora ou a que se escolheu nesta visita e o filtro escondeu depois;
+  // a que sobrou de outra parte, de outro filtro ou de uma licitação já cadastrada é esquecida, em vez de abrir um quadro vazio.
+  const naFila = visaoAtual === 'a_cadastrar';
+  const [vista, setVista] = useState<string | null>(null);
+  const escolher = (id: string | null) => { setVista(id); p.onEscolher(id); };
+  const esperandoEntregas = !naFila && entrega !== 'todas' && !saldosLidos && !erroSaldos;
+  const escolhido = p.escolhido === null || esperandoEntregas ? null
+    : naFila ? (fila.some(l => l.id === p.escolhido) ? p.escolhido : null)
+    : lista.some(i => i.id === p.escolhido) || (vista === p.escolhido && instrumentos.some(i => i.id === p.escolhido)) ? p.escolhido : null;
+  const esquecer = p.escolhido !== null && escolhido === null && !esperandoEntregas && !(naFila ? carregandoLicitacoes : carregando);
+  const { onEscolher } = p;
+  useEffect(() => { if (esquecer) onEscolher(null); }, [esquecer, onEscolher]);
+  const avisos = useConfigDosAvisos(true);   // lida uma vez por abertura da aba: o cartão some e volta conforme a escolha
+  const naTabela = p.visao === 'tabela';
+
   // ── as mesmas peças nas três formas de ver ──
   const faixasDeAviso = (
     <>
-      {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={recarregar}>Tentar de novo</Botao>}>Não foi possível ler as atas e os contratos ({erro}). Isso não quer dizer que não haja nenhum{instrumentos.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.</Faixa>}
+      {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={recarregar}>Tentar de novo</Botao>}>Não foi possível ler as atas e os contratos ({erro}). Isso não quer dizer que não haja nenhum{instrumentos.length ? '; o que aparece é da última leitura que deu certo' : ''}.</Faixa>}
       {erroLicitacoes && <Faixa tom="atencao">Não foi possível ler as licitações ({erroLicitacoes}). A fila "A cadastrar" pode estar incompleta.</Faixa>}
-      {erroSaldos && <Faixa tom="atencao">Não foi possível ler o saldo e as entregas das atas e dos contratos ({erroSaldos}). As colunas Saldo e Entregas e o filtro de entrega ficam em branco, mas isso não quer dizer que não haja empenho nem entrega.</Faixa>}
+      {erroSaldos && <Faixa tom="atencao">Não foi possível ler o saldo e as entregas das atas e dos contratos ({erroSaldos}). {naTabela ? 'As colunas Saldo e Entregas e o filtro de entrega ficam em branco' : 'O saldo, as entregas e o filtro de entrega não aparecem'}, mas isso não quer dizer que não haja empenho nem entrega.</Faixa>}
       {verValores && erroValores && <Faixa tom="atencao">Não foi possível ler os valores globais ({erroValores}). Eles não aparecem, mas isso não quer dizer que sejam zero.</Faixa>}
     </>
   );
@@ -125,7 +141,7 @@ export function ContratosAtasTab(p: Props) {
     </div>
   );
   const chipsDaVisao = (
-    <Chips rotulo="Visão" ativo={visaoAtual} onChange={id => { setVisao(id); p.onEscolher(null); }}
+    <Chips rotulo="Visão" ativo={visaoAtual} onChange={id => { setVisao(id); escolher(null); }}
       itens={[{ id: 'cadastrados', rotulo: 'Cadastrados', contagem: instrumentos.length }, { id: 'a_cadastrar', rotulo: 'A cadastrar', contagem: fila.length }]} />
   );
   const campos = (
@@ -167,34 +183,33 @@ export function ContratosAtasTab(p: Props) {
   const vazioDaFila = carregandoLicitacoes && !licitacoes.length ? <div className="acn-empty">Carregando...</div>
     : fila.length ? null : <div className="acn-empty">{erroLicitacoes ? 'Não foi possível montar a fila (veja o aviso acima).' : 'Toda licitação vencida já tem ata ou contrato cadastrado.'}</div>;
 
-  if (p.visao === 'numeros') return <div className="acn-ct-aba">{faixasDeAviso}{numeros}<CartaoDosAvisos /></div>;
+  if (p.visao === 'numeros') return <div className="acn-ct-aba">{faixasDeAviso}{numeros}<CartaoDosAvisos leitura={avisos} /></div>;
 
   if (p.visao === 'lista') {
     const filtrosEscondidos = [tipo !== 'todos', empresa !== 'todas', situacao !== 'ativos', ordem !== 'vencimento'].filter(Boolean).length;
-    const naFila = visaoAtual === 'a_cadastrar';
-    const inicio = <div className="acn-ct-inicio"><p>{naFila ? 'Escolha uma licitação da lista para cadastrar a ata ou o contrato dela.' : 'Escolha uma ata ou um contrato da lista para ver os dados.'}</p>{numeros}<CartaoDosAvisos /></div>;
+    const inicio = <div className="acn-ct-inicio"><p>{naFila ? 'Escolha uma licitação da lista para cadastrar a ata ou o contrato dela.' : 'Escolha uma ata ou um contrato da lista para ver os dados.'}</p>{numeros}<CartaoDosAvisos leitura={avisos} /></div>;
     return (
       <div className="acn-ct-aba-lista">
         <div className="acn-ct-avisos-topo">{faixasDeAviso}</div>
         {naFila ? (
-          <ListaDetalhe<Licitacao> itens={fila} chave={l => l.id} escolhido={p.escolhido} onEscolher={p.onEscolher} rotulo="lista de licitações a cadastrar" aviso={vazioDaFila ?? undefined} ferramentas={chipsDaVisao} semEscolha={inicio}
+          <ListaDetalhe<Licitacao> itens={fila} chave={l => l.id} escolhido={escolhido} onEscolher={escolher} rotulo="lista de licitações a cadastrar" aviso={vazioDaFila ?? undefined} ferramentas={chipsDaVisao} semEscolha={inicio}
             linha={l => <LinhaACadastrar l={l} />}
             detalhe={l => <DetalheACadastrar l={l} podeCadastrar={podeCadastrar} aoCadastrar={() => p.aoCadastrar(l)} aoAbrirLicitacao={() => p.aoAbrirLicitacao(l)} />} />
         ) : (
-          <ListaDetalhe<Instrumento> itens={lista} chave={i => i.id} escolhido={p.escolhido} onEscolher={p.onEscolher} rotulo="lista de atas e contratos" aviso={vazioDosCadastrados ?? undefined} semEscolha={inicio}
+          <ListaDetalhe<Instrumento> itens={lista} chave={i => i.id} escolhido={escolhido} onEscolher={escolher} rotulo="lista de atas e contratos" aviso={vazioDosCadastrados ?? undefined} semEscolha={inicio}
             avisoFora={carregando || erro ? null : undefined}
             ferramentas={<>
               {chipsDaVisao}
               <BuscaVn valor={busca} onChange={setBusca} dica="Número, órgão, responsável…" />
               <div className="acn-ct-campos">
                 <CampoRotulado rotulo="Vence em">{id => (
-                  <select id={id} className="acn-input" value={faixa} onChange={e => setFaixa(e.target.value)}>
+                  <select id={id} className="acn-input" title={FAIXAS_DE_VENCIMENTO.find(f => f.id === faixa)?.ajuda} value={faixa} onChange={e => setFaixa(e.target.value)}>
                     <option value="todas">Todos</option>
                     {FAIXAS_DE_VENCIMENTO.map(f => <option key={f.id} value={f.id} title={f.ajuda}>{f.rotulo} ({faixas[f.id]})</option>)}
                   </select>
                 )}</CampoRotulado>
                 <CampoRotulado rotulo="Entrega">{id => (
-                  <select id={id} className="acn-input" value={entrega} onChange={e => setEntrega(e.target.value)}>
+                  <select id={id} className="acn-input" title={FILTROS_DE_ENTREGA.find(f => f.id === entrega)?.ajuda} value={entrega} onChange={e => setEntrega(e.target.value)}>
                     {FILTROS_DE_ENTREGA.map(f => <option key={f.id} value={f.id} title={f.ajuda}>{f.rotulo}{saldosLidos ? ` (${instrumentos.filter(i => passaNoFiltroDeEntrega(entregas[i.id], f.id)).length})` : ''}</option>)}
                   </select>
                 )}</CampoRotulado>
@@ -307,7 +322,7 @@ export function ContratosAtasTab(p: Props) {
           </div>
 
           {/* L5 (01/12/2026): os dias dos avisos de vigência, entrega, ata sem empenho e pagamento atrasado, com o botão de ajuste para quem pode */}
-          <CartaoDosAvisos />
+          <CartaoDosAvisos leitura={avisos} />
         </>
       )}
     </div>

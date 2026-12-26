@@ -44,11 +44,12 @@ async function rodar(K) {
   /** Tudo o que se aciona, se preenche e se lê num pedaço da tela, sem a aparência. */
   const retrato = (p, raiz) => p.evaluate(sel => {
     const limpa = x => (x || '').replace(/\s+/g, ' ').trim().toLowerCase(), ve = e => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0; };
+    const palavras = e => { const w = document.createTreeWalker(e, 4), t = []; while (w.nextNode()) t.push(w.currentNode.data); return t.join(' '); };
     const r = [...document.querySelectorAll(sel)].at(-1), nome = e => limpa(e.innerText) || limpa(e.getAttribute('aria-label')) || limpa(e.title);
     return { acoes: [...r.querySelectorAll('button, a[href], [role=tab]')].filter(ve).map(e => nome(e) + (e.disabled ? ' (desligado)' : '')).sort(),
       campos: [...r.querySelectorAll('input, select, textarea')].filter(e => ve(e) || e.type === 'file').map(e => [e.tagName, e.type, limpa(e.placeholder), e.type === 'checkbox' ? e.checked : e.value, e.disabled || e.readOnly ? 'travado' : '', e.tagName === 'SELECT' ? [...e.options].map(o => limpa(o.text)).join('/') : ''].join('|')).sort(),
       rotulos: [...r.querySelectorAll('label, legend, th, .rot')].filter(ve).map(e => limpa(e.textContent)).sort(),
-      texto: [...new Set(limpa(r.textContent).split(/[^\p{L}\p{N}/$.,:%-]+/u).filter(x => x.length > 2))].sort() };
+      texto: [...new Set(limpa(palavras(r)).split(/[^\p{L}\p{N}/$.,:%-]+/u).filter(x => x.length > 2))].sort() };
   }, raiz);
 
   const CENAS = {
@@ -156,6 +157,25 @@ async function rodar(K) {
     async semvalores() {
       const t = await em(LISTA, { usuario: { ver_valores: false }, servidor: { veValores: false } }), { p } = t;
       try { await clicar(p, ITEM, 'Ata', 500); const tela = async () => texto(p, '.acn-licv'); confere('sem Ver valores: a Lista não traz dinheiro', !/R\$|Valor global/i.test(await tela()), await tela()); await clicar(p, VISAO, 'Tabela', 600); confere('nem a Tabela', !/R\$|Valor global/i.test(await tela()) && (await textos(p, '.acn-ct-aba th')).length === 8); semErro(t); } finally { await t.browser.close(); }
+    },
+    async escolha() {
+      let t = await em(LISTA + '?visao=a_cadastrar'), { p } = t;
+      const vai = async a => { await clicar(p, '.acn-licv .acn-vn-abas [role=tab]', a, 900); };
+      try {
+        await clicar(p, ITEM, '', 500); await vai('Processos'); await vai('Contratos e Atas'); confere('trocar de aba com uma licitação da fila escolhida volta à lista, sem quadro vazio', !!await p.$('.acn-ct-inicio') && !/não está na lista/.test(await texto(p, '.acn-ct-aba-lista')), await texto(p, '.acn-vn-painel')); semErro(t);
+      } finally { await t.browser.close(); }
+      t = await em(LISTA + '?entrega=atrasadas', { largura: 390, altura: 844, toque: true }); p = t.p;
+      try {
+        await clicar(p, ITEM, 'Ata', 600); confere('no celular, com a ata aberta, a barra do alto sai do caminho', !(await textos(p, '.acn-licv-topo button')).length, await textos(p, '.acn-licv-topo button'));
+        await clicar(p, DET + ' button', 'Abrir a página', 1500); await clicar(p, '.acn-ct-cab button', 'Voltar', 1500); confere('voltar da página com o filtro de entrega ligado mantém a ata', !!await p.$(DET)); await clicar(p, '.acn-vn-voltar', '', 500); confere('e a barra volta com a lista', (await textos(p, '.acn-licv-topo button')).length > 2); semErro(t);
+      } finally { await t.browser.close(); }
+      t = await em(LISTA, { largura: 740, altura: 360, toque: true }); p = t.p;
+      try {
+        const alcanca = await p.evaluate(s => { const e = [...document.querySelectorAll(s)].at(-1); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(), a = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return e.contains(a) && r.bottom <= innerHeight + 1; }, ITEM); await foto(p, 'deitado'); confere('celular deitado: a última ata se alcança inteira', alcanca);
+        const r = await medir(p, '.acn-licv'); confere('celular deitado: layout', !r.length, r); await clicar(p, ITEM, 'Ata', 600); await foto(p, 'deitado-detalhe'); semErro(t);
+      } finally { await t.browser.close(); }
+      t = await em(LISTA, { largura: 1180, altura: 820, toque: true }); p = t.p;
+      try { await clicar(p, '.acn-ct-inicio button', 'Ajustar os avisos', 700); await p.setViewport({ width: 700, height: 1180, isMobile: true, hasTouch: true, deviceScaleFactor: 1 }); await K.espera(700); confere('girar o tablet não esconde a janela dos avisos', (await textos(p, JAN + ' button')).length > 2); semErro(t); } finally { await t.browser.close(); }
     },
     async teclado() {
       const t = await em(LISTA), { p } = t;

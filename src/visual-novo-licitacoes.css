@@ -298,3 +298,14 @@ body.dark .acn-vn .acn-ct-rolagem-linhas thead th { background: var(--acn-vn-fol
 html body .acn-licv .acn-ct-titulo h2:not(#acn) { font-size: 26px; font-weight: 700; }
 html body .acn-licv .acn-ct-pagina > .acn-abas .acn-aba em:not(#acn) { font-size: 12px; }
 .acn-licv .acn-ct-filtros .acn-filtros > * { min-width: 0; max-width: 100%; }
+.acn-licv .acn-ct-aba-lista > .acn-ct-avisos-topo { flex: 0 0 auto; max-height: min(40vh, 260px); overflow-y: auto; }
+/* a janela dos avisos nasce dentro do painel, que fica escondido quando a tela estreita (girar o tablet) */
+.acn-licv .acn-vn-painel .modal-overlay { visibility: visible; }
+@media (pointer: coarse) { .acn-vn .acn-ct-marca { min-height: 40px; } }
+@media (max-width: 639.98px) { .acn-licv .acn-ct-aba-lista > .acn-ct-avisos-topo { max-height: 30vh; } }
+/* celular deitado: a coluna rola inteira, senão os filtros tomariam a altura toda e as atas ficariam numa fresta */
+@media (max-height: 520px) {
+  .acn-licv .acn-ct-aba-lista .acn-vn-lista { overflow-y: auto; }
+  .acn-licv .acn-ct-aba-lista .acn-vn-itens { flex: 0 0 auto; overflow: visible; }
+}
+@media (max-width: 639.98px) { .acn-licv .acn-ct-filtros .acn-filtros > div:has(> select) { flex: 1 1 100%; } html body .acn-licv .acn-ct-filtros .acn-input.acn-lic-auto:not(#acn) { width: 100%; min-width: 0; } }

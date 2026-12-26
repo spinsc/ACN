@@ -68,11 +68,11 @@ FLUXO: Licitação vencida > Cadastrar a ata ou o contrato > Itens > Empenhos > 
 
 ## A tela Contratos e Atas
 
-![A lista de Contratos e Atas, com os cartões, os filtros e o cartão Quando o sistema avisa](img/01-lista.jpg)
+![A Lista de Contratos e Atas, com os números e o cartão Quando o sistema avisa ao lado](img/01-lista.jpg)
 
 Fica em **Comercial › Licitações**, na aba **Contratos e Atas** (as outras são **Processos**, **Relatório** e **Últimas visualizadas**). É onde você vê **tudo o que está em vigor** e o que pede atenção. A licitação vencida **continua aparecendo em Processos** (chip **Vencida**); aqui fica o controle do contrato que veio dela.
 
-**Os cartões do alto**
+**Os números**
 
 | Cartão | O que conta |
 |---|---|
@@ -82,7 +82,13 @@ Fica em **Comercial › Licitações**, na aba **Contratos e Atas** (as outras s
 | **A cadastrar** | Licitações vencidas que ainda não têm ata nem contrato |
 | **Valor global em vigor** | A soma dos valores globais (só aparece para quem tem a caixa **Ver valores**) |
 
-**As duas visões:** **Cadastrados** (a lista de atas e contratos) e **A cadastrar** (a fila de licitações vencidas sem instrumento).
+**As três formas de ver** (botões no alto, à direita; o sistema lembra a sua escolha):
+
+- **Lista**: as atas e os contratos à esquerda. Clique em um para ver os dados dele ao lado, com **Abrir a página**, **Abrir a licitação** e **Copiar o link**. Enquanto nada está escolhido, ao lado ficam os números e o cartão **Quando o sistema avisa**;
+- **Tabela**: todas as colunas de uma vez, com os números em cima e o cartão no pé;
+- **Números e avisos**: só os números e o cartão. Use no celular, onde a Lista ocupa a tela inteira.
+
+**As duas partes:** **Cadastrados** (a lista de atas e contratos) e **A cadastrar** (a fila de licitações vencidas sem instrumento).
 
 **Os filtros**
 
@@ -97,15 +103,15 @@ Fica em **Comercial › Licitações**, na aba **Contratos e Atas** (as outras s
 - **Saldo** diz quanto já foi empenhado: em porcentagem quando todos os itens têm a mesma unidade; com unidades diferentes (kg e un, por exemplo), diz quantos itens há e quantos já esgotaram.
 - **Entregas** diz quantos empenhos ainda têm item por entregar e o próximo prazo, com selo vermelho quando o prazo passou.
 
-Clique na linha para abrir a **página** do instrumento. Os filtros ficam no endereço da tela: dá para copiar o link e mandar a um colega, e o **F5**, o **Voltar** e o **Avançar** do navegador mantêm o que você estava vendo.
+Na **Lista**, **Tipo**, **Empresa**, **Situação** e **Ordenar por** ficam em **Mais filtros**, que mostra quantos estão ligados. Para abrir a **página** do instrumento, use **Abrir a página** na Lista ou clique no nome dele na Tabela. Os filtros ficam no endereço da tela: dá para copiar o link e mandar a um colega, e o **F5**, o **Voltar** e o **Avançar** do navegador mantêm o que você estava vendo.
 
-Embaixo da lista fica o cartão **Quando o sistema avisa**, que resume os quatro avisos e, para quem pode, tem o botão **Ajustar os avisos** (veja a Parte 3).
+O cartão **Quando o sistema avisa** resume os quatro avisos e, para quem pode, tem o botão **Ajustar os avisos** (veja a Parte 3).
 
 ## A fila "A cadastrar"
 
 ![A fila de licitações vencidas que ainda não têm ata nem contrato](img/02-a-cadastrar.jpg)
 
-Mostra as **licitações com status Vencida que ainda não têm nenhum instrumento**. Cada linha traz o número, o tipo, o órgão, a empresa e **Mexida em** (a última vez que alguém mexeu na licitação), com dois botões: **Cadastrar ata ou contrato** e **Abrir a licitação**. A licitação sai **desta fila** assim que o primeiro instrumento é cadastrado, mas **continua em Processos** (chip **Vencida**): a fila só diz o que ainda falta cadastrar.
+Mostra as **licitações com status Vencida que ainda não têm nenhum instrumento**. Cada linha traz o número, o tipo, o órgão, a empresa e **Mexida em** (a última vez que alguém mexeu na licitação), e os dois botões, **Cadastrar ata ou contrato** e **Abrir a licitação**, ficam ao lado (na Tabela, na própria linha). A licitação sai **desta fila** assim que o primeiro instrumento é cadastrado, mas **continua em Processos** (chip **Vencida**): a fila só diz o que ainda falta cadastrar.
 
 ## A página da ata ou do contrato
 

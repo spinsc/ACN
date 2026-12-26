@@ -714,7 +714,7 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
     : abaVista === 'recentes' ? !erroRecentes && <>{lista.length} {lista.length === 1 ? 'licitação aberta' : 'licitações abertas'} por você, da mais recente para a mais antiga</>
     : <><span className="acn-num">{licitacoes.length}</span> no total</>}</span>;
   const barra = (
-    <div className="acn-pcp-topo acn-licv-topo" data-aberta={naLista && escolhida ? '' : undefined}>
+    <div className="acn-pcp-topo acn-licv-topo" data-aberta={(naLista && escolhida) || (naAbaDosContratos && visaoDosContratos === 'lista' && contratoEscolhido) ? '' : undefined}>
       <BarraVn direita={<>
         {naAbaDosContratos && <VisaoVn ativo={visaoDosContratos} onChange={v => { lembrarVisao(v, CHAVE_DOS_CONTRATOS); setVisaoDosContratos(v); }} rotulo="Forma de ver as atas e os contratos" itens={VISOES_DOS_CONTRATOS} />}
         {naTelaDeListas && <VisaoVn ativo={visaoAgora} onChange={trocarVisao} rotulo="Forma de ver as licitações" itens={modoRecentes ? VISOES_DAS_RECENTES : VISOES_DE_PROCESSOS} />}

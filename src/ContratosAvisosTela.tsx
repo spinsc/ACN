@@ -9,7 +9,7 @@ import Icone from './Icone';
 import { CampoRotulado } from './CampoRotulado';
 import { useJanelaDialogo } from './JanelaDialogo';
 import { confirmar, mostrarAviso } from './Feedback';
-import { gravarConfigDosAvisos, useConfigDosAvisos } from './ContratosAvisosDados';
+import { gravarConfigDosAvisos, type useConfigDosAvisos } from './ContratosAvisosDados';
 import {
   PADRAO_DOS_AVISOS, QUEM_RECEBE_OS_AVISOS, erroDoFormDosAvisos, formDosAvisos, formDosAvisosMudou, formEstaNosPadroes, modoDeReleituraDosAvisos, payloadDosAvisos, resumoDosAvisos,
   type ConfigDosAvisos, type FormDosAvisos,
@@ -149,8 +149,8 @@ function ModalDosAvisos({ config, aoConcluir, aoAtualizar, aoFechar }: PropsDaJa
 }
 
 /** O cartão do fim da aba: o que cada aviso faz com os dias de agora e, para quem pode, o botão que abre a janela de ajuste. */
-export function CartaoDosAvisos() {
-  const { config, podeAjustar, carregando, erro, recarregar, substituir } = useConfigDosAvisos(true);
+export function CartaoDosAvisos({ leitura }: { leitura: ReturnType<typeof useConfigDosAvisos> }) {
+  const { config, podeAjustar, carregando, erro, recarregar, substituir } = leitura;
   const [aberto, setAberto] = useState(false);
 
   return (
