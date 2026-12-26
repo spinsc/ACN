@@ -57,7 +57,7 @@ function banco({ falha, falhaGravar, usuario } = {}) {
     if (/\/centros_custo\?/.test(url)) return { body: [{ id: uuid(650), codigo: '10', nome: 'Bancada de teste', ativo: true, pai_id: null, empresa: 'ACN' }] };
     if (/\/pcp_pedidos_compra\?/.test(url)) return umOuLista([{ id: uuid(660), numero_pedido: 'PC-90010', numero_oc: 'OC-2026-9010', status_compra: 'Comprado', valor_compra: null, fornecedor: 'Fornecedor Exemplo', data_prevista_recebimento: null, descricao_material: 'Conectores', data_criacao: ha(3) }], r);
     if (/\/oples\?/.test(url)) return umOuLista([{ id: uuid(700), opl: 'A9001.2612/01', cliente_nome: 'Prefeitura de Vale Azul', modelo: 'Carro de teste', chassi: null }, { id: uuid(702), opl: 'A9001.2612/02', cliente_nome: 'Prefeitura de Vale Azul', modelo: 'Carro de teste', chassi: null }], r);
-    if (/\/cotacoes_precos\?/.test(url)) return { body: [{ id: uuid(710), nome: 'Proposta de Vale Azul', numero_cotacao: 'C-9001', versao: 2 }] };
+    if (/\/rpc\/formacao_buscar/.test(url)) return { body: [{ id: uuid(710), nome: 'Proposta de Vale Azul', numero_cotacao: 'C-9001', versao: 2 }] };
     if (/\/frota_veiculos\?/.test(url)) return { body: [{ id: uuid(720), apelido: 'Van de teste', modelo: 'Van', placa: 'AAA0A00', km_atual: 1000, em_uso: true, ativo: true }] };
     if (/\/frota_reservas\?/.test(url)) return { body: url.includes(uuid(1)) ? [{ id: uuid(730), frota_id: uuid(720), data_inicio: emDias(1).slice(0, 10), data_fim: emDias(2).slice(0, 10), motivo: 'Buscar material', responsavel_nome: 'Rui Exemplo', status: 'ativa', demanda_id: uuid(1) }] : [] };
     return null;

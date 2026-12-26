@@ -113,6 +113,17 @@ export type UltimaAlteracao = { em: string; por: string | null };
 /** A que processo a formação está ligada quando a tela é aberta de dentro de um card do CRM ou de uma licitação. */
 export type VinculoDaFormacao = { tipo: string; id: string };
 
+/** A ficha SEM PREÇO de uma formação (função do banco `formacao_fichas`): o que qualquer setor pode saber. Quem vê a formação inteira é decidido pelo banco (Etapa 17, onda 6e). */
+export type FichaDaFormacao = Pick<Database['public']['Tables']['cotacoes_precos']['Row'],
+  'id' | 'nome' | 'versao' | 'versao_raiz_id' | 'status' | 'vencedora' | 'criado_em' | 'criado_por' | 'numero_cotacao' | 'orgao_cliente'>;
+/** Os itens SEM PREÇO da formação de um card ou de uma licitação (função `formacao_itens_da_venda`): servem para lançar a OP e montar a lista da ata. */
+export type FormacaoDaVenda = Pick<FichaDaFormacao, 'id' | 'nome' | 'versao' | 'status' | 'vencedora' | 'criado_em'> & {
+  /** achada pela tabela de vínculos; falso = só pela coluna antiga da própria formação */
+  por_vinculo: boolean;
+  itens: Partial<Pick<ItemDaFormacao, 'produto' | 'qt' | 'marca' | 'modelo' | 'lote_nome' | 'grupo_nome' | 'subgrupo_nome' | 'kit_id' | 'item_id'>>[];
+  parametros_globais: Partial<Pick<ParamsDaFormacao, 'lote_qtd' | 'lote_por_grupo' | 'qtd_subgrupo'>>;
+};
+
 /** A ligação de uma formação com um processo (`cotacoes_precos_vinculos`). */
 export type VinculoDeCotacao = Database['public']['Tables']['cotacoes_precos_vinculos']['Row'];
 

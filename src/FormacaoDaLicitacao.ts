@@ -3,29 +3,24 @@
 // da aba "Itens e saldo" da ata ou do contrato (`ContratosItensDados.ts`): quem ler a formação de uma licitação usa esta função, nunca refaz a escolha.
 // Leitura recusada devolve `erro`, nunca "a licitação não tem formação": as duas coisas são diferentes e a tela diz qual.
 import { bancoLicitacoes as supabase } from './banco';
-import type { ItemDaFormacao, ParamsDaFormacao } from './FormacaoTipos';
+import type { FormacaoDaVenda } from './FormacaoTipos';
 
 export type FormacaoDaLicitacao = {
   id: string; nome: string | null; versao: number | null; vencedora: boolean | null; status: string | null; criado_em: string | null;
   /** As linhas de produto da formação (Lote › Item › Subgrupo › Produto); `quantidadesDosItens` (FormacaoCalculo.ts) as junta nos itens do edital. */
-  itens: Partial<ItemDaFormacao>[];
-  parametros_globais: Partial<ParamsDaFormacao>;
+  itens: FormacaoDaVenda['itens'];
+  parametros_globais: FormacaoDaVenda['parametros_globais'];
 };
 
 /**
  * A formação de preço de onde sair os itens do edital: a vencedora (a oficial); senão a finalizada mais recente; senão a mais recente.
  * A ligação com a licitação vale de dois jeitos (a tabela de vínculos e a coluna `licitacao_id` da própria formação); a formação excluída o banco já esconde.
+ * Etapa 17, onda 6e: vem pela função `formacao_itens_da_venda`, SEM preço, e por isso vale também para a formação que a pessoa não pode abrir.
  */
 export async function formacaoDaLicitacao(licitacaoId: string): Promise<{ formacao: FormacaoDaLicitacao | null; erro: { message?: string } | null }> {
-  const { data: vinc, error: erroVinc } = await supabase.from('cotacoes_precos_vinculos').select('cotacao_id')
-    .eq('tipo', 'licitacao').eq('processo_id', licitacaoId);
-  if (erroVinc) return { formacao: null, erro: erroVinc };
-  const ids = (vinc || []).map(v => v.cotacao_id);
-  let q = supabase.from('cotacoes_precos').select('id,nome,versao,vencedora,status,itens,parametros_globais,criado_em');
-  q = ids.length ? q.or(`licitacao_id.eq.${licitacaoId},id.in.(${ids.join(',')})`) : q.eq('licitacao_id', licitacaoId);
-  const { data, error } = await q.order('criado_em', { ascending: false });
+  const { data, error } = await supabase.rpc('formacao_itens_da_venda', { p_licitacao: licitacaoId });
   if (error) return { formacao: null, erro: error };
-  const lista = data || [];
+  const lista = (data || []) as FormacaoDaVenda[];   // da mais nova para a mais antiga
   const c = lista.find(x => x.vencedora) || lista.find(x => x.status === 'finalizada') || lista[0] || null;
   if (!c) return { formacao: null, erro: null };
   return {

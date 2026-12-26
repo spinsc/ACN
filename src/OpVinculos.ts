@@ -26,6 +26,7 @@ import { anexarValoresDaOp } from './OpValores';
 import { anexarValoresDosFretes } from './FreteValores';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
+import type { FichaDaFormacao } from './FormacaoTipos';
 
 export type GrupoVinculo =
   | 'origem' | 'demanda' | 'compra' | 'frete' | 'engenharia'
@@ -94,7 +95,6 @@ export const COLUNAS_PEDIDO_LICITACAO = 'id,licitacao_id,item_id,quantidade,data
 // 04/11/2026: a visão básica (a tabela cheia fica vazia sem a aba Licitações/CRM, onda 3c) tem
 // `numero` e `objeto_principal`; `numero_processo` e `objeto` não existem e a consulta falhava calada
 export const COLUNAS_LICITACAO = 'id,numero,nome_projeto,orgao,objeto_principal,status,operador,analista_nome';
-export const COLUNAS_FORMACAO = 'id,nome,versao,status,vencedora,criado_em,criado_por';
 
 // ── ORIGEM DA VENDA ──────────────────────────────────────────────────────────
 // De onde a OP veio: card do CRM, empenho de licitação, ou nenhum dos dois
@@ -129,8 +129,7 @@ export async function origemDaOp(op: Opl, falhas?: string[]) {
 
   const idsFormacao = vinculosFormacao.map((v: Livre) => v.cotacao_id).filter(Boolean);
   const formacoes = idsFormacao.length
-    ? await tentar(supabase.from('cotacoes_precos')
-        .select(COLUNAS_FORMACAO).in('id', idsFormacao), falhas, 'formação de preços')
+    ? await tentar<FichaDaFormacao[]>(supabase.rpc('formacao_fichas', { p_ids: idsFormacao }), falhas, 'formação de preços')   // onda 6e: a ficha sem preço, para quem não é do setor também
     : [];
 
   return montarOrigem(oportunidade, pedido, licitacoes[0] || null, formacoes);

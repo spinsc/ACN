@@ -38,6 +38,7 @@ import { resumoDaSeparacao, estadoDaSeparacao, pedeExplicacaoJa, dicaDaObservaca
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
+import type { FormacaoDaVenda } from './FormacaoTipos';
 import { bomPreenchida, numeroDaBom as num } from './BomPreenchida';
 import { somarRepetidos, jaEstaPorCarro, itensDaVendaPorCarro, trocarItensDaFormacao } from './VendaGanha';
 
@@ -49,22 +50,18 @@ const fmtQ = (v: unknown) => num(v).toLocaleString('pt-BR', { maximumFractionDig
 
 /** Itens da formação de preços ligada à venda (card do CRM e/ou licitação) */
 export async function itensDaFormacao({ crmId, licitacaoId }: { crmId?: string | null; licitacaoId?: string | null }) {
-  const filtros = [crmId ? `and(tipo.eq.crm,processo_id.eq.${crmId})` : null, licitacaoId ? `and(tipo.eq.licitacao,processo_id.eq.${licitacaoId})` : null].filter(Boolean);
-  if (!filtros.length) return { formacao: null as Livre | null, itens: [] as ItemDemanda[] };
+  if (!crmId && !licitacaoId) return { formacao: null as FormacaoDaVenda | null, itens: [] as ItemDemanda[] };
   // Onda 1 (PLANO_COMERCIAL 1.3): leitura recusada devolve `erro`; antes virava "sem formação" e a OP nascia sem os itens sem ninguém saber
-  const { data: vinc, error: erroVinc } = await supabase.from('cotacoes_precos_vinculos').select('cotacao_id').or(filtros.join(','));
-  if (erroVinc) return { formacao: null, itens: [], erro: erroVinc.message };
-  const ids = [...new Set((vinc || []).map((v) => v.cotacao_id))];
-  if (!ids.length) return { formacao: null, itens: [] };
-  const { data, error: erroForm } = await supabase.from('cotacoes_precos').select('id,nome,versao,status,vencedora,criado_em,itens').in('id', ids);
+  // Etapa 17, onda 6e: pela função do banco, que traz os itens SEM preço: quem lança a OP recebe a lista mesmo quando a formação é de outro setor
+  const { data, error: erroForm } = await supabase.rpc('formacao_itens_da_venda', { p_crm: crmId || undefined, p_licitacao: licitacaoId || undefined });
   if (erroForm) return { formacao: null, itens: [], erro: erroForm.message };
   // a oficial (vencedora); sem ela, a finalizada mais nova; senão a versão mais alta
-  const f = [...(data || [])].sort((a: Livre, b: Livre) =>
+  const f = ((data || []) as FormacaoDaVenda[]).filter(x => x.por_vinculo).sort((a, b) =>
     Number(!!b.vencedora) - Number(!!a.vencedora)
     || Number(b.status === 'finalizada') - Number(a.status === 'finalizada') || (b.versao || 1) - (a.versao || 1)
     || String(b.criado_em).localeCompare(String(a.criado_em)))[0];
   if (!f) return { formacao: null, itens: [] };
-  const itens = (f.itens || []).filter((l: Livre) => String(l.produto || '').trim()).map((l: Livre) => ({
+  const itens: ItemDemanda[] = (f.itens || []).filter((l) => String(l.produto || '').trim()).map((l) => ({
     nome: String(l.produto).trim(),
     quantidade: num(l.qt) || 1,
     descricao: [l.marca, l.modelo, l.lote_nome && (/^lote/i.test(String(l.lote_nome).trim()) ? l.lote_nome : `Lote ${l.lote_nome}`)].filter(Boolean).join(' · '),
@@ -74,17 +71,17 @@ export async function itensDaFormacao({ crmId, licitacaoId }: { crmId?: string |
   // 27/10/2026 (OP A1741.2610): linha da formação sem o vínculo com o cadastro é procurada pelo nome, para a OP nascer com o item ligado (é o vínculo que faz o sistema reconhecer o
   // Conjunto Elétrico e montar a estrutura). Se a procura falhar a lista vem como estava e a tela avisa.
   let erroVinculo = '';
-  try { const ligadas = await completarItensPeloNome(itens); ligadas.forEach((l, i: number) => { itens[i] = l; }); } catch (e: any) { erroVinculo = e?.message || 'falha ao procurar no cadastro'; } // any-ok: erro qualquer, só se lê a mensagem
+  try { const ligadas = await completarItensPeloNome(itens); ligadas.forEach((l, i) => { itens[i] = l as ItemDemanda; }); } catch (e: any) { erroVinculo = e?.message || 'falha ao procurar no cadastro'; } // any-ok: erro qualquer, só se lê a mensagem
   // Telecom, T2 (22/10/2026): a linha que vem do cadastro traz o "Quem separa" do item (só quando o cadastro diz Telecom; vazio vale o padrão da venda).
   // Se a leitura do cadastro falhar a lista vem sem a marca e a tela avisa: a marca é uma ajuda e não impede carregar a formação.
   let erroSetor = '';
-  const idsDosItens = [...new Set(itens.map((l: Livre) => l.item_id).filter(Boolean))];
+  const idsDosItens = [...new Set(itens.map((l) => l.item_id).filter(Boolean))];
   if (idsDosItens.length) {
     const { data: cad, error: erroCad } = await supabase.from('cadastro_itens').select('id,setor_separacao').in('id', idsDosItens as string[]);
     if (erroCad) erroSetor = erroCad.message;
     else {
       const porId = new Map((cad || []).map((c) => [String(c.id), c.setor_separacao]));
-      itens.forEach((l: Livre) => { const s = l.item_id ? porId.get(String(l.item_id)) : null; if (s) l.setor = s; });
+      itens.forEach((l) => { const s = l.item_id ? porId.get(String(l.item_id)) : null; if (s) l.setor = s; });
     }
   }
   // Onda 1 (1.3): o mesmo item em duas linhas da formação (lotes) vira uma, somado: a conta do material usa uma linha só por item
