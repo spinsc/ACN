@@ -155,7 +155,7 @@ export function ModalDoDocumento({ instrumento, registros, documentos, documento
   const ajudaDoTipo = definicaoDoTipo(form.tipo)?.ajuda;
 
   return (
-    <div className="modal-overlay acn-lic-overlay acn-ct-ov">
+    <div className="modal-overlay acn-vn acn-lic-overlay acn-ct-ov">
       <div ref={caixaRef} className="modal-box acn-modal-cadastro acn-lic-jan acn-ct-form" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1}>
         <div className="acn-modal-cab">
           <span className="modal-title"><Icone path={editando ? mdiFileDocumentOutline : mdiFilePlusOutline} size={18} />{titulo}</span>
@@ -267,14 +267,14 @@ export function ModalDoDocumento({ instrumento, registros, documentos, documento
         </div>
 
         <div className="acn-modal-rodape acn-ct-rodape-empenho">
-          {editando && !somenteLeitura && <Botao variante="perigo-sec" icone={mdiCancel} onClick={cancelar} disabled={salvando || !!porqueNaoCancela} title={porqueNaoCancela || 'Cancela este documento (o arquivo continua guardado)'}>Cancelar este documento</Botao>}
-          <span className="acn-ct-rodape-espaco" />
-          <Botao onClick={aoFechar}>{somenteLeitura ? 'Fechar' : 'Cancelar'}</Botao>
           {!somenteLeitura && (
             <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando}>
               {salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Anexar documento'}
             </Botao>
           )}
+          <Botao onClick={aoFechar}>{somenteLeitura ? 'Fechar' : 'Cancelar'}</Botao>
+          <span className="acn-ct-rodape-espaco" />
+          {editando && !somenteLeitura && <Botao variante="perigo-sec" icone={mdiCancel} onClick={cancelar} disabled={salvando || !!porqueNaoCancela} title={porqueNaoCancela || 'Cancela este documento (o arquivo continua guardado)'}>Cancelar este documento</Botao>}
         </div>
       </div>
     </div>

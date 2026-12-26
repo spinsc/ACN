@@ -21,6 +21,7 @@ import {
   type FormInstrumento, type Instrumento,
 } from './ContratosAtas';
 import './contratos.css';
+import './visual-novo-licitacoes.css';
 import type { Licitacao } from './DominioTipos';
 import type { Livre } from './LivreTipos';
 
@@ -92,7 +93,7 @@ export function FormularioInstrumento({ licitacao, instrumento, verValores, aoSa
   if (form.responsavel_nome && !nomesDeUsuarios.includes(form.responsavel_nome)) nomesDeUsuarios.unshift(form.responsavel_nome);
 
   return (
-    <div className="modal-overlay acn-lic-overlay acn-ct-ov">
+    <div className="modal-overlay acn-vn acn-lic-overlay acn-ct-ov">
       <div ref={caixaRef} className="modal-box acn-modal-cadastro acn-lic-jan acn-ct-form" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1}>
         <div className="acn-modal-cab">
           <span className="modal-title"><Icone path={editando ? mdiFileDocumentEditOutline : mdiFileDocumentPlusOutline} size={18} />{titulo}</span>
@@ -202,8 +203,8 @@ export function FormularioInstrumento({ licitacao, instrumento, verValores, aoSa
         </div>
 
         <div className="acn-modal-rodape">
-          <Botao onClick={aoFechar}>Cancelar</Botao>
           <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Cadastrar'}</Botao>
+          <Botao onClick={aoFechar}>Cancelar</Botao>
         </div>
       </div>
     </div>

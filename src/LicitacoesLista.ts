@@ -8,9 +8,11 @@ export const VISOES_DE_PROCESSOS = [{ id: 'lista', rotulo: 'Lista' }, { id: 'tab
 /** Nas Últimas visualizadas não há agenda nem números: só as duas formas de ver a lista. */
 export const VISOES_DAS_RECENTES = VISOES_DE_PROCESSOS.slice(0, 2);
 const CHAVE = 'acn_licitacoes_visao';
+export const VISOES_DOS_CONTRATOS = [{ id: 'lista', rotulo: 'Lista' }, { id: 'tabela', rotulo: 'Tabela' }, { id: 'numeros', rotulo: 'Números e avisos' }];
+export const CHAVE_DOS_CONTRATOS = 'acn_contratos_visao';
 /** Lista ou Tabela, lembrada neste navegador ("Agenda e números" é passageira). */
-export const visaoLembrada = (): string => { try { return localStorage.getItem(CHAVE) === 'tabela' ? 'tabela' : 'lista'; } catch { return 'lista'; } };
-export const lembrarVisao = (v: string): void => { if (v !== 'lista' && v !== 'tabela') return; try { localStorage.setItem(CHAVE, v); } catch { /* sem armazenamento: abre na lista */ } };
+export const visaoLembrada = (chave = CHAVE): string => { try { return localStorage.getItem(chave) === 'tabela' ? 'tabela' : 'lista'; } catch { return 'lista'; } };
+export const lembrarVisao = (v: string, chave = CHAVE): void => { if (v !== 'lista' && v !== 'tabela') return; try { localStorage.setItem(chave, v); } catch { /* sem armazenamento: abre na lista */ } };
 
 /** Vermelho só para alerta (R14): a perdida já foi decidida e não pede ação. */
 const TOM_DO_STATUS: Record<string, TomVn> = { 'Aberta': 'info', 'Em Andamento': 'info', 'Vencida': 'bom', 'Finalizada': 'bom', 'Suspenso': 'atencao' };

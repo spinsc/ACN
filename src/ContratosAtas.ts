@@ -5,6 +5,7 @@
 // Datas sempre como texto AAAA-MM-DD (nunca `new Date(texto)` para o dia: devolve o dia de Londres).
 import type { Familia } from './Interface';
 import type { Livre } from './LivreTipos';
+import type { Licitacao } from './DominioTipos';
 
 export type Instrumento = {
   id: string; licitacao_id: string;
@@ -264,7 +265,7 @@ export function ordenarInstrumentos(lista: Instrumento[], ordem: OrdemDosInstrum
  * A fila "A cadastrar": as licitações Vencidas que ainda não têm nenhum instrumento (as 25 de 30/11/2026 começam aqui). Finalizada não entra na fila (já foi
  * encerrada pelo setor), mas pode ter instrumento cadastrado pela janela da licitação, e o banco aceita.
  */
-export function licitacoesACadastrar(licitacoes: Livre[], instrumentos: Pick<Instrumento, 'licitacao_id'>[]): Livre[] {
+export function licitacoesACadastrar<L extends Pick<Licitacao, 'id' | 'status' | 'atualizado_em'>>(licitacoes: L[], instrumentos: Pick<Instrumento, 'licitacao_id'>[]): L[] {
   const comInstrumento = new Set(instrumentos.map(i => i.licitacao_id));
   return licitacoes.filter(l => l.status === 'Vencida' && !comInstrumento.has(l.id))
     .sort((a, b) => String(b.atualizado_em || '').localeCompare(String(a.atualizado_em || '')));

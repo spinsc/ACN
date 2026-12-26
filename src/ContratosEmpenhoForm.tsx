@@ -159,7 +159,7 @@ export function ModalDoEmpenho({ instrumento, itens, empenhos, empenho, verValor
   const historico = (empenho && Array.isArray(empenho.historico) ? [...empenho.historico] : []).reverse();
 
   return (
-    <div className="modal-overlay acn-lic-overlay acn-ct-ov">
+    <div className="modal-overlay acn-vn acn-lic-overlay acn-ct-ov">
       <div ref={caixaRef} className="modal-box acn-modal-cadastro acn-lic-jan acn-ct-form acn-ct-form-larga" role="dialog" aria-modal="true" aria-label={titulo} tabIndex={-1}>
         <div className="acn-modal-cab">
           <span className="modal-title"><Icone path={mdiFileDocumentOutline} size={18} />{titulo}</span>
@@ -284,12 +284,12 @@ export function ModalDoEmpenho({ instrumento, itens, empenhos, empenho, verValor
         </div>
 
         <div className="acn-modal-rodape acn-ct-rodape-empenho">
-          {editando && !somenteLeitura && <Botao variante="perigo-sec" icone={mdiCancel} onClick={cancelar} disabled={salvando}>Cancelar este empenho</Botao>}
+          {!somenteLeitura && <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando || !itensDaJanela.length}>{salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Registrar empenho'}</Botao>}
+          <Botao onClick={aoFechar}>{somenteLeitura ? 'Fechar' : 'Cancelar'}</Botao>
           {editando && aoVerEntregas && !cancelado && <Botao icone={mdiTruckDeliveryOutline} onClick={verEntregas} disabled={salvando}>{nEntregas ? `Entregas (${nEntregas})` : 'Entregas'}</Botao>}
           {editando && aoVerNotas && !cancelado && <Botao icone={mdiReceiptTextOutline} onClick={verNotas} disabled={salvando}>{nNotas ? `Notas (${nNotas})` : 'Notas'}</Botao>}
           <span className="acn-ct-rodape-espaco" />
-          <Botao onClick={aoFechar}>{somenteLeitura ? 'Fechar' : 'Cancelar'}</Botao>
-          {!somenteLeitura && <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando || !itensDaJanela.length}>{salvando ? 'Salvando...' : editando ? 'Salvar alterações' : 'Registrar empenho'}</Botao>}
+          {editando && !somenteLeitura && <Botao variante="perigo-sec" icone={mdiCancel} onClick={cancelar} disabled={salvando}>Cancelar este empenho</Botao>}
         </div>
       </div>
     </div>
