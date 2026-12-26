@@ -204,7 +204,7 @@ const mover = async (page, titulo, nomeDaColuna) => {
     await abrirQuadro(page, 'ZZTESTE Venda Nova');
     await mover(page, 'ZZTESTE Venda Nova', 'Enviado'); await espera(1000);
     gravacoes.length = 0;
-    await page.evaluate(() => [...document.querySelectorAll('.acn-crm-enviado .acn-modal-rodape button')].pop()?.click()); await espera(1500);
+    await page.evaluate(() => [...document.querySelectorAll('.acn-crm-enviado .acn-modal-rodape button.acn-b-primario')].pop()?.click()); await espera(1500);
     confere(gravadas(gravacoes, 'crm_oportunidades').length === 0, 'L: sem PV não grava', gravadas(gravacoes, 'crm_oportunidades').map((x) => x.dados));
     confere(t.alertas.some((a) => /Informe o número do PV/.test(a)) || /Informe o número do PV/.test(await texto(page)), 'L: diz o porquê', t.alertas);
   });

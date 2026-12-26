@@ -4314,7 +4314,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 Para avançar para <strong>"{getEst(modalGate.estagioDestId)?.nome}"</strong>, conclua os itens obrigatórios:
               </Faixa>
 
-              <div>
+              <div data-acn-nao-suja>
                 {modalGate.itens.map((it) => {
                   const done = !!modalGate.prog?.find((p) => p.item_id === it.id && p.concluido);
                   return (
