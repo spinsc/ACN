@@ -1,7 +1,7 @@
 // Regras das contas a receber (R1 e R2, 24/12/2026). Contas feitas à mão e dados inventados.
 import { describe, expect, it } from 'vitest';
 import {
-  centavosDoCampo, combina, contaNosTotais, diasEntre, erroDaBaixa, erroDoManual, erroDoOnde, erroDoPrazo, faltaDepois, filtrarContas, formatarDoc, lerReceber, ordenarContas,
+  centavosDoCampo, combina, contaNosTotais, diasEntre, grupoDaConta, erroDaBaixa, erroDoManual, erroDoOnde, erroDoPrazo, faltaDepois, filtrarContas, formatarDoc, lerReceber, ordenarContas,
   passaNoMostrar, precisaConfirmar, resumoDoReceber, saldoEmCentavos, seloDaConta, temParcial, textoDaNota, textoDoOnde, traduzirErroDoReceber, vencida,
   DIAS_SEM_ACEITE, diasSemAceite, erroDaLiquidacao, erroDoAceite, erroDoArquivoOpcional, etapasNoOrgao, linhasDePrazos, passoNoOrgao, textoDaMedia, vencimentoPeloAceite,
   type ContaReceber, type ContaDoBanco, type BaixaDigitada, type Baixa, type MediaDoCliente, type PrazoDoCliente,
@@ -35,6 +35,20 @@ describe('saldo e selos', () => {
     expect(vencida(conta({ vencimento: '2026-12-23', onde: 'antecipado' }), HOJE)).toBe(false);
     expect(vencida(conta({ vencimento: '2026-12-23', situacao: 'recebido' }), HOJE)).toBe(false);
     expect(contaNosTotais(conta({ situacao: 'cancelado' }))).toBe(false);
+  });
+  it('o grupo da Lista (visual novo): a situação vale antes da data; 7 e 30 dias contam', () => {
+    const g = (p: Partial<ContaReceber>) => grupoDaConta(conta(p), HOJE);
+    expect(g({ situacao: 'cancelado', vencimento: '2026-12-01' })).toBe('cancelada');
+    expect(g({ situacao: 'recebido', vencimento: '2026-12-01' })).toBe('recebida');
+    expect(g({ antes_do_inicio: true, vencimento: '2026-11-20' })).toBe('antes');
+    expect(g({ onde: 'antecipado', vencimento: '2026-12-01' })).toBe('antecipada');
+    expect(g({ vencimento: null })).toBe('semdata');
+    expect(g({ vencimento: '2026-12-23' })).toBe('vencida');
+    expect(g({ vencimento: HOJE })).toBe('sete');
+    expect(g({ vencimento: '2026-12-31' })).toBe('sete');
+    expect(g({ vencimento: '2027-01-01' })).toBe('trinta');
+    expect(g({ vencimento: '2027-01-23' })).toBe('trinta');
+    expect(g({ vencimento: '2027-01-24' })).toBe('depois');
   });
   it('o selo diz o que pede alguém', () => {
     expect(seloDaConta(conta({ vencimento: '2026-12-20' }), HOJE)).toEqual({ familia: 'erro', texto: 'Vencida há 4 dia(s)' });

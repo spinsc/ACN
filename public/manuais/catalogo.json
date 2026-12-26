@@ -583,6 +583,10 @@
     "mudancas": [
       {
         "data": "2026-12-26",
+        "texto": "Contas a receber e borderôs com o visual novo: abre em Lista, com as contas separadas pelo que pede atenção primeiro e a conta escolhida ao lado; o botão Tabela traz todas as colunas como antes. Nada mudou no que cada botão faz. Fotos refeitas."
+      },
+      {
+        "data": "2026-12-26",
         "texto": "Contas a pagar com o visual novo: abre em Lista, com os títulos separados por vencimento e o título escolhido ao lado; o botão Tabela traz todas as colunas como antes. O mesmo vale para Previsão dos pedidos e Notas de serviço. Nada mudou no que cada botão faz. Fotos refeitas."
       },
       {

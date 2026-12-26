@@ -123,7 +123,7 @@ function JanelaDeMontar({ titulos, contas, hoje, currentUser, onPasso, onMudou, 
               <tr key={t.id} data-elegivel={t.numero}>
                 <td><input type="checkbox" aria-label={`Incluir ${t.numero}`} checked={marcadas.has(t.id)} onChange={() => marcar(t.id)} /></td>
                 <td className="acn-fpro-desc">{t.cliente_nome}<div className="acn-fraco">{t.numero} · {formatarDoc(t.cliente_doc)}</div>
-                  {avisosDaConta(t).map(a => <Selo key={a} familia="erro" ponto={false}>{a}</Selo>)}</td>
+                  {avisosDaConta(t).length > 0 && <div className="acn-crc-selos">{avisosDaConta(t).map(a => <Selo key={a} familia="erro" ponto={false}>{a}</Selo>)}</div>}</td>
                 <td className="acn-nowrap">{textoDaNota(t)}</td><td className="acn-nowrap">{dataBR(t.vencimento)}</td>
                 <td className="acn-dir acn-num acn-nowrap">{formatarReais(saldoEmCentavos(t))}</td>
               </tr>
@@ -179,7 +179,7 @@ function JanelaDoBordero({ id, titulos, apelidos, hoje, currentUser, onPasso, on
         {lida?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>Não foi possível ler o borderô ({lida.erro}).</Faixa>}
         {erro && <Faixa tom="erro">{erro}</Faixa>}
         {!lida ? <div className="acn-ajuda">Lendo…</div> : !lida.erro && !b ? <Faixa tom="erro">Este borderô não foi encontrado.</Faixa> : b && (
-          <>
+          <div className="acn-fin-corpo">
             {b.cancelado_motivo && <Faixa tom="info">Cancelado: {b.cancelado_motivo}</Faixa>}
             <DadosVn dados={[
               { rotulo: 'Empresa', valor: rotuloDaEmpresa(b.empresa) },
@@ -224,7 +224,7 @@ function JanelaDoBordero({ id, titulos, apelidos, hoje, currentUser, onPasso, on
               {!b.historico?.length ? <div className="acn-ajuda">Sem registros.</div>
                 : <ul className="acn-cap-historico">{[...b.historico].reverse().map((h, n) => <li key={n}><span className="acn-fraco">{new Date(h.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} · {h.por}</span><span>{h.texto}</span></li>)}</ul>}
             </ParteVn>
-          </>
+          </div>
         )}
       </Janela>
       {creditando && b && <JanelaDoCredito bordero={b} total={total} hoje={hoje} onClose={() => setCreditando(false)}

@@ -23,7 +23,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 
 type Passo = 'receber' | 'vencimento' | 'valor' | 'onde' | 'prazo' | 'aceite' | 'liquidacao' | null;
 
-export function FichaDaConta({ t, noFechado, hoje, contas, prazos, medias, apelidos, currentUser, emJanela, leitura, parada, onClose, onMudou, onAbrirBordero }: {
+export function FichaDaConta({ t, noFechado, hoje, contas, prazos, medias, apelidos, currentUser, emJanela, leitura, parada, onClose, onMudou, onRecusaDepoisDeSair, onAbrirBordero }: {
   t: ContaReceber; noFechado: NoFechamento | null; hoje: string; contas: ContasDoReceber; prazos: PrazoDoCliente[]; medias: MediaDoCliente[]; apelidos: Record<string, string>; currentUser: UsuarioLogado;
   /** dentro da janela (Tabela); sem isto, ao lado da lista */
   emJanela?: boolean;
@@ -31,13 +31,17 @@ export function FichaDaConta({ t, noFechado, hoje, contas, prazos, medias, apeli
   leitura: unknown;
   /** relendo, ou a última leitura falhou: o que está à vista pode ser o de antes, então não se grava por cima */
   parada?: boolean;
+  /** o banco recusou e a pessoa já tinha trocado de conta: a tela diz, porque a ficha não está mais à vista */
+  onRecusaDepoisDeSair: (texto: string) => void;
   onClose: () => void; onMudou: (texto: string, tom?: Tom) => void; onAbrirBordero: (id: string) => void;
 }) {
   const [detalhe, setDetalhe] = useState<{ t: ContaReceber | null; erro: string } | null>(null);
   const [passo, setPasso] = useState<Passo>(null);
   const [anexarEm, setAnexarEm] = useState<Baixa | null>(null);
   const [erro, setErro] = useState('');
-  const g = useGravacao(currentUser);
+  const naTela = useRef(true);
+  useEffect(() => { naTela.current = true; return () => { naTela.current = false; }; }, []);
+  const g = useGravacao(currentUser, recusa => { if (!naTela.current) onRecusaDepoisDeSair(`${t.numero}: ${recusa}`); });
   const limparErro = g.setErro;
   const vez = useRef(0);
   const ler = useCallback(async () => {

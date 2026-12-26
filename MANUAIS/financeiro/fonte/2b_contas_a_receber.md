@@ -13,11 +13,15 @@ Todo o dinheiro que os clientes têm de pagar, num lugar só. A aba aparece para
 
 A **nota de serviço** o arquivo não guarda: ela se **lança à mão**. No alto da tela uma faixa conta quantas notas informadas nas OPs ainda não têm o XML guardado; **Ver quais** mostra a lista.
 
-![A tela Contas a receber: os números no alto e a lista das contas](img/23-contas-a-receber.jpg)
+![A tela Contas a receber em Lista: as contas à esquerda e os números no meio](img/23-contas-a-receber.jpg)
 
 > **Dica:** o que venceu antes de 01/12/2026 fica em **Antes do início**, fora dos números (quem cobrava era o sistema antigo).
 
 ## Ler a tela
+
+A tela abre em **Lista**: as contas à esquerda, separadas pelo que pede atenção primeiro (**Sem data**, **Vencidas**, **Hoje e próximos 7 dias**…), e a conta escolhida **ao lado**. O botão **Tabela** mostra todas as colunas, como antes, e abre a conta numa janela. A sua escolha fica lembrada neste navegador. No celular aparece uma parte de cada vez: toque na conta para abrir e em **Voltar à lista** para sair.
+
+Os números aparecem no meio enquanto nenhuma conta está aberta; com uma aberta, ficam em **Números e explicação**, em cima da lista.
 
 | Número | O que é |
 |---|---|
@@ -31,9 +35,9 @@ A **nota de serviço** o arquivo não guarda: ela se **lança à mão**. No alto
 
 ## Abrir uma conta
 
-Clique em **Abrir…** na linha. A janela mostra o cliente, a nota, o vencimento, o que falta, onde a conta está, os recebimentos já registrados e o histórico. No órgão público, mostra também as etapas (ver **Órgão público**).
+Clique na conta (na **Tabela**, em **Abrir…**). Ela mostra o que falta e o vencimento em cima, os botões e, embaixo, o cliente, a nota, onde a conta está, os recebimentos já registrados e o histórico. No órgão público, mostra também as etapas (ver **Órgão público**).
 
-![A janela de uma conta recebida em parte, com o recebimento anterior](img/24-conta-a-receber.jpg)
+![Uma conta recebida em parte, aberta ao lado da lista](img/24-conta-a-receber.jpg)
 
 - **Confirmar o vencimento** (ou **Mudar o vencimento**): para a data a confirmar. Mudar uma data que já estava certa pede o motivo.
 - **Confirmar o valor** (ou **Corrigir o valor**): para a conta de nota mista ou lançada à mão.
@@ -41,7 +45,7 @@ Clique em **Abrir…** na linha. A janela mostra o cliente, a nota, o vencimento
 - **Prazo do cliente…**: define em quantos dias aquele cliente paga (ver abaixo).
 - **Cancelar a conta**: pede o motivo. Conta com dinheiro recebido ou antecipada **não se cancela**: estorne primeiro.
 
-Conta **reservada num borderô** ainda não creditado diz isso no alto da janela, com o botão para abrir o borderô: tire-a de lá antes de receber, cancelar ou mudar.
+Conta **reservada num borderô** ainda não creditado diz isso no alto, com o botão para abrir o borderô: tire-a de lá antes de receber, cancelar ou mudar.
 
 ## Registrar o recebimento
 
@@ -61,7 +65,7 @@ Conta **reservada num borderô** ainda não creditado diz isso no alto da janela
 
 Esqueceu o comprovante? Na lista de **Recebimentos** da conta, clique em **Anexar comprovante**. Depois de anexado ele não se troca.
 
-> **Atenção:** recebimento errado se **Estorna** (na janela da conta, pedindo o motivo); nada é apagado.
+> **Atenção:** recebimento errado se **Estorna** (na própria conta, pedindo o motivo); nada é apagado.
 
 ## Antecipação: o borderô
 
@@ -99,7 +103,7 @@ Um cliente é órgão quando está marcado assim no **prazo do cliente** ou no t
 
 **Passo a passo**
 
-1. Na janela da conta, clique em **Anotar o aceite** e informe o dia. Com o prazo do cliente definido, o vencimento **passa a contar do aceite** (a janela mostra a data antes de gravar).
+1. Na conta, clique em **Anotar o aceite** e informe o dia. Com o prazo do cliente definido, o vencimento **passa a contar do aceite** (a janela mostra a data antes de gravar).
 2. Quando o órgão liquidar, clique em **Anotar a liquidação**.
 3. O recebimento se registra como sempre.
 

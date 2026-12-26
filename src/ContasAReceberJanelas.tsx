@@ -22,7 +22,7 @@ export const quando = (iso: string) => { const d = new Date(iso); return Number.
 type Contas = ContasDoReceber;
 
 /** O que toda janela que grava tem: chama o banco uma vez só, mostra a recusa e oferece ler de novo quando a conta mudou. */
-export function useGravacao(currentUser: UsuarioLogado) {
+export function useGravacao(currentUser: UsuarioLogado, aoRecusar?: (erro: string) => void) {
   const [erro, setErro] = useState('');
   const [reler, setReler] = useState(false);
   const [ocupado, setOcupado] = useState(false);
@@ -31,7 +31,7 @@ export function useGravacao(currentUser: UsuarioLogado) {
     setErro(''); setReler(false); setOcupado(true);
     const r = await gravarReceber(pedido, currentUser, antes);
     setOcupado(false);
-    if (!r.ok) { setErro(r.erro); setReler(r.reler); return null; }
+    if (!r.ok) { setErro(r.erro); setReler(r.reler); aoRecusar?.(r.erro); return null; }
     return r;
   };
   return { erro, setErro, reler, ocupado, gravar };

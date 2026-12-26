@@ -90,6 +90,8 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
   const antecipadasNaLista = filtradas.filter(t => aberta(t) && t.onde === 'antecipado').length;
   const somaDaLista = filtradas.reduce((s, t) => s + (entreAsDuas && t.entre_empresas ? 0 : saldoEmCentavos(t)), 0);
   const mudou = (texto: string, tom: Tom = 'ok') => { setNaJanela(null); setJanela(null); setPrazoEmEdicao(null); setAviso(texto ? { tom, texto } : null); void carregar(); };
+  // o que se grava na ficha não fecha uma janela que a pessoa tenha aberto pela barra enquanto o banco respondia
+  const mudouNaFicha = (texto: string, tom: Tom = 'ok') => { setNaJanela(null); setAviso(texto ? { tom, texto } : null); void carregar(); };
   // no borderô as janelas ficam abertas: só a lista de contas por trás é relida
   const mudouNoBordero = (texto: string, tom: Tom = 'ok') => { setAviso(texto ? { tom, texto } : null); void carregar(); };
 
@@ -149,8 +151,8 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
   const vazio = carregando ? 'Lendo as contas a receber…' : semLeitura ? 'As contas a receber não foram lidas.' : !todos.length ? 'Nenhuma conta ainda: elas nascem do XML das notas emitidas guardadas.' : 'Nenhuma conta com esse filtro.';
   const chegouDepois = (t: ContaReceber) => t.situacao !== 'cancelado' && !!noMesFechado(mesDaContaAReceber(t), t.criado_em, fechamentos.lista)?.chegouDepois;
   const ficha = (t: ContaReceber, emJanela: boolean) => (
-    <FichaDaConta key={emJanela ? t.id + t.atualizado_em : t.id} t={t} emJanela={emJanela} leitura={lida} parada={!emJanela && (carregando || !!lida?.erro)} noFechado={noMesFechado(mesDaContaAReceber(t), t.criado_em, fechamentos.lista)}
-      hoje={hoje} contas={contas} prazos={lido?.prazos ?? []} medias={lido?.medias ?? []} apelidos={apelidos} currentUser={currentUser} onClose={() => setNaJanela(null)} onMudou={mudou}
+    <FichaDaConta key={emJanela ? t.id + t.atualizado_em : t.id} t={t} emJanela={emJanela} leitura={lida} parada={!emJanela && (carregando || conferindo || !!lida?.erro)} noFechado={noMesFechado(mesDaContaAReceber(t), t.criado_em, fechamentos.lista)}
+      hoje={hoje} contas={contas} prazos={lido?.prazos ?? []} medias={lido?.medias ?? []} apelidos={apelidos} currentUser={currentUser} onClose={() => setNaJanela(null)} onMudou={mudouNaFicha} onRecusaDepoisDeSair={texto => setAviso({ tom: 'erro', texto })}
       onAbrirBordero={id => { setNaJanela(null); setBordero({ modo: 'ver', id }); }} />
   );
   const linhaDaConta = (t: ContaReceber) => {
@@ -209,7 +211,7 @@ export default function ContasAReceberTela({ currentUser }: { currentUser: Usuar
         <ListaDetalhe<ContaReceber> itens={itensDaLista} chave={t => t.id} escolhido={aberto} onEscolher={id => { setAviso(null); setAberto(id); }} rotulo="lista de contas" avisoFora={lida?.erro ? null : undefined}
           grupos={GRUPOS_DAS_CONTAS} grupoDe={t => (t === abertaFora ? 'fora' : grupoDaConta(t, hoje))} linha={linhaDaConta}
           ferramentas={<>
-            <div className="acn-cap-total"><span data-total-da-lista="1">{totalDaLista} · <strong className="acn-num">{formatarReais(somaDaLista)}</strong></span></div>
+            {!semLeitura && <div className="acn-cap-total"><span data-total-da-lista="1">{totalDaLista} · <strong className="acn-num">{formatarReais(somaDaLista)}</strong></span></div>}
             <SobreFis><div className="acn-cap">{numeros}{porEmpresa}{explicacao}</div></SobreFis>
           </>}
           aviso={!filtradas.length && <div className="acn-empty">{vazio}</div>}
