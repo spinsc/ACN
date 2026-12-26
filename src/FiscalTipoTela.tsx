@@ -3,7 +3,9 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { mdiCheck, mdiFileUploadOutline } from '@mdi/js';
 import { Botao, Faixa, Selo } from './Interface';
-import { Janela } from './FiscalCadastrosTela';
+import { JanelaFis } from './FiscalPecasVn';
+import { ParteVn } from './VisualNovo';
+import { marcarBlocoGravado } from './JanelaFecharFora';
 import { dataCurta } from './FiscalEntradaComum';
 import { lerLinhasDaPlanilha } from './FiscalEntradaSatTela';
 import {
@@ -57,6 +59,7 @@ export function TipoDaNota({ nota, itens, classificacao, sugestao, chassis, ops,
   const [ocupado, setOcupado] = useState(false);
   const [aviso, setAviso] = useState<{ tom: 'ok' | 'erro'; texto: string } | null>(null);
   const [quem, setQuem] = useState('');
+  const bloco = useRef<HTMLDivElement>(null);
   // o que está no banco mudou (esta gravação ou a de outra pessoa): a janela volta a mostrar o de agora
   useEffect(() => { setF(inicial()); setPorItem(Object.keys(classificacao?.itens || {}).length > 0); }, [classificacao?.confirmado_em, sugestao?.tipo]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -75,6 +78,7 @@ export function TipoDaNota({ nota, itens, classificacao, sugestao, chassis, ops,
     const r = await classificarNotas([{ chave: nota.chave, tipo: f.tipo, detalhe: f.detalhe, itens: porItem ? f.itens : {}, origem: 'pessoa', antes: classificacao?.confirmado_em || null }], currentUser);
     await onGravou();
     setOcupado(false);
+    if (r.ok) marcarBlocoGravado(bloco.current);
     setAviso(r.ok ? { tom: 'ok', texto: 'Tipo guardado.' } : { tom: 'erro', texto: r.erro });
   };
   const mudarItem = (n: number, tipo: string, detalhe: string | null) => setF(a => {
@@ -84,8 +88,7 @@ export function TipoDaNota({ nota, itens, classificacao, sugestao, chassis, ops,
   });
 
   return (
-    <div className="acn-fcad-resultado">
-      <h3 className="acn-fcad-secao-tit">Tipo da nota</h3>
+    <ParteVn titulo="Tipo da nota"><div ref={bloco} className="acn-fcad-resultado acn-pcp-caixa">
       {erro ? <Faixa tom="erro">Não foi possível ler o tipo das notas ({erro}).</Faixa> : (
         <>
           {classificacao
@@ -118,7 +121,7 @@ export function TipoDaNota({ nota, itens, classificacao, sugestao, chassis, ops,
           <span>chassi {a.chassi}{a.ops.length ? '' : ': nenhuma OP tem esse chassi'}</span>
         </div>
       ))}
-    </div>
+    </div></ParteVn>
   );
 }
 
@@ -145,7 +148,7 @@ export function ConfirmarSugestoes({ linhas, ufDaEmpresa, currentUser, onClose, 
     onClose();
   };
   return (
-    <Janela titulo="Confirmar sugestões de tipo" onClose={onClose}
+    <JanelaFis titulo="Confirmar sugestões de tipo" onClose={onClose}
       rodape={<><Botao onClick={onClose}>Fechar</Botao><Botao variante="primario" icone={mdiCheck} disabled={ocupado || !marcadas.length} onClick={gravar}>{ocupado ? 'Guardando…' : `Confirmar ${marcadas.length} nota(s)`}</Botao></>}>
       <p className="acn-fcad-dica">Confira e desmarque o que não concordar. Já vêm marcadas as que saem do próprio documento ou de duas ou mais notas do mesmo fornecedor sem divergência; as de uma nota só, ou só da maioria, ficam para você marcar.</p>
       {erro && <Faixa tom="erro">{erro}</Faixa>}
@@ -170,7 +173,7 @@ export function ConfirmarSugestoes({ linhas, ufDaEmpresa, currentUser, onClose, 
           </tbody>
         </table>
       </div>
-    </Janela>
+    </JanelaFis>
   );
 }
 
@@ -213,7 +216,7 @@ export function ImportarPlanilhaDeTipos({ notas, canceladas, classificacoes, cur
   };
 
   return (
-    <Janela titulo="Trazer o tipo da planilha" onClose={onClose}
+    <JanelaFis titulo="Trazer o tipo da planilha" onClose={onClose}
       rodape={<><Botao onClick={onClose}>Fechar</Botao>{lidas && <Botao variante="primario" icone={mdiCheck} disabled={ocupado || !marcadas.length} onClick={gravar}>{ocupado ? 'Guardando…' : `Guardar o tipo de ${marcadas.length} nota(s)`}</Botao>}</>}>
       <p className="acn-fcad-dica">Solte a planilha com as colunas <strong>ChaveAcesso</strong>, <strong>CFOP</strong> e <strong>DESCRIÇÃO TIPO NF</strong>. Ela é lida neste computador; <strong>só o tipo é gravado, e só quando você confirmar.</strong> O que já está classificado no sistema não é mexido.</p>
       <div className="acn-fcad-tipo">
@@ -252,6 +255,6 @@ export function ImportarPlanilhaDeTipos({ notas, canceladas, classificacoes, cur
           {escolhiveis.length > LIMITE && <Faixa tom="atencao">Mostrando {LIMITE} de {escolhiveis.length}. Guarde estas e solte a planilha de novo para as outras.</Faixa>}
         </>
       )}
-    </Janela>
+    </JanelaFis>
   );
 }

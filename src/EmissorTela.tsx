@@ -1,6 +1,7 @@
 // O painel do emissor na aba "Notas de entrada" (fatia F1, 23/12/2026): o estado de cada empresa, o que está esperando e o botão "Trazer do emissor".
 // Nada aqui grava nota: "Trazer" só leva o XML das notas prontas para a MESMA tela de soltar arquivos (mesma leitura, mesmas conferências, e só a pessoa clica em "Guardar").
 // Ligar, desligar e trocar o ambiente é só do Admin. Enquanto nenhuma empresa está ligada, o painel só diz isso.
+// Visual novo (etapa 21, 26/12/2026): quem chama desenha o painel e os avisos onde couber (na Lista, os avisos ficam no alto, à vista com uma nota aberta ao lado).
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { mdiRefresh, mdiDownload } from '@mdi/js';
 import { Botao, Faixa, Selo, hojeISO, type Tom } from './Interface';
@@ -33,7 +34,7 @@ function textoDaEspera(e: EsperaDaEmpresa, soTeste: boolean): string {
 
 const FAMILIA: Record<string, 'ok' | 'atencao' | 'erro' | 'info' | 'neutro'> = { ok: 'ok', atencao: 'atencao', erro: 'erro', info: 'info', neutro: 'neutro' };
 
-export function PainelDoEmissor({ currentUser, podeLancar, aoTrazer, versao }: {
+export function useEmissor({ currentUser, podeLancar, aoTrazer, versao, ativo, avisosNoPainel }: {
   currentUser: UsuarioLogado;
   /** Quem pode lançar notas de entrada (precisa de "Ver valores", porque o XML traz valores). */
   podeLancar: boolean;
@@ -41,7 +42,11 @@ export function PainelDoEmissor({ currentUser, podeLancar, aoTrazer, versao }: {
   aoTrazer: (arquivos: File[], chaves: string[]) => void;
   /** Sobe quando a tela guardou notas: o painel lê de novo. */
   versao: number;
-}) {
+  /** a visão de agora mostra o painel (Notas, Fretes e Serviços); fora dela não se lê nada */
+  ativo: boolean;
+  /** Tabela: os avisos dentro do painel, como sempre foi */
+  avisosNoPainel: boolean;
+}): { ve: boolean; avisos: React.ReactNode; quantosAvisos: number; prontas: number; painel: React.ReactNode } {
   const ve = podeVerOEmissor(currentUser);
   const configura = podeConfigurarOEmissor(currentUser);
   const rodaAgora = podeLerOEmissorAgora(currentUser);
@@ -57,14 +62,14 @@ export function PainelDoEmissor({ currentUser, podeLancar, aoTrazer, versao }: {
   }, []);
   useEffect(() => {
     emTela.current = true;
-    if (!ve) return;
+    if (!ve || !ativo) return;
     carregar();
     // uma leitura por minuto, só com a aba à vista (regra do projeto para dado do banco que se atualiza sozinho)
     const t = intervaloVisivel(carregar, 60000);
     return () => { emTela.current = false; clearInterval(t); };
-  }, [ve, carregar, versao]);
+  }, [ve, ativo, carregar, versao]);
 
-  if (!ve) return null;
+  if (!ve) return { ve, avisos: null, quantosAvisos: 0, prontas: 0, painel: null };
   const agora = Date.now();
   const empresas = lida?.empresas || [];
   const docs = lida?.docs || [];
@@ -130,7 +135,23 @@ export function PainelDoEmissor({ currentUser, podeLancar, aoTrazer, versao }: {
     : prontas ? `${prontas} nota${prontas === 1 ? '' : 's'} pronta${prontas === 1 ? '' : 's'} para trazer, com o XML já recebido${textoDosTiposProntos(docs) ? `, ${textoDosTiposProntos(docs)}` : ''}.`
     : 'Nenhuma nota pronta para trazer agora.';
 
-  return (
+  const doCertificado = avisosDoCertificado(empresas, hojeISO());
+  const quantosAvisos = (lida?.erro ? 1 : 0) + doCertificado.length + (lida?.canceladasTrazidas.length ?? 0) + (lida?.erroDasCanceladas ? 1 : 0) + (empresasComProblema.length ? 1 : 0);
+  const avisos = (<>
+    {lida?.erro && <Faixa tom="erro" acao={<Botao onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler o emissor: {lida.erro}</Faixa>}
+    {doCertificado.map(f => <Faixa key={f} tom="erro">{f}</Faixa>)}
+    {lida?.canceladasTrazidas.map(c => <Faixa key={c.chave} tom="erro">{fraseDaCanceladaTrazida(c)}</Faixa>)}
+    {lida?.erroDasCanceladas && <Faixa tom="erro">Não foi possível conferir se alguma nota que você já guardou foi cancelada pelo fornecedor: {lida.erroDasCanceladas}</Faixa>}
+    {empresasComProblema.length > 0 && (
+      <Faixa tom="erro" acao={configura ? <>{empresasComProblema.map(e => <Botao key={e} pequeno disabled={!!ocupado} onClick={() => reabrir(e)}>{ocupado === `reabrir-${e}` ? 'Reabrindo…' : `Tentar de novo (${e})`}</Botao>)}</> : undefined}>
+        <strong>{problemas.length} nota(s) pararam e não andam sozinhas:</strong>
+        {problemas.slice(0, 5).map(p => <div key={p.id} data-teste="problema-do-emissor">{p.frase}</div>)}
+        {problemas.length > 5 && <div>…e mais {problemas.length - 5}.</div>}
+      </Faixa>
+    )}
+  </>);
+
+  const painel = (
     <section className="acn-fcad-emissor" aria-label="Notas do emissor" data-teste="painel-emissor">
       <div className="acn-fcad-guardar">
         <div>
@@ -142,18 +163,8 @@ export function PainelDoEmissor({ currentUser, podeLancar, aoTrazer, versao }: {
           {podeLancar && <Botao variante="primario" icone={mdiDownload} disabled={!!ocupado || !prontas} onClick={trazer}>{ocupado === 'trazer' ? 'Trazendo…' : `Trazer do emissor (${prontas})`}</Botao>}
         </div>
       </div>
-      {lida?.erro && <Faixa tom="erro" acao={<Botao onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler o emissor: {lida.erro}</Faixa>}
       {resultado && <Faixa tom={resultado.tom}>{resultado.texto}</Faixa>}
-      {avisosDoCertificado(empresas, hojeISO()).map(f => <Faixa key={f} tom="erro">{f}</Faixa>)}
-      {lida?.canceladasTrazidas.map(c => <Faixa key={c.chave} tom="erro">{fraseDaCanceladaTrazida(c)}</Faixa>)}
-      {lida?.erroDasCanceladas && <Faixa tom="erro">Não foi possível conferir se alguma nota que você já guardou foi cancelada pelo fornecedor: {lida.erroDasCanceladas}</Faixa>}
-      {empresasComProblema.length > 0 && (
-        <Faixa tom="erro" acao={configura ? <>{empresasComProblema.map(e => <Botao key={e} pequeno disabled={!!ocupado} onClick={() => reabrir(e)}>{ocupado === `reabrir-${e}` ? 'Reabrindo…' : `Tentar de novo (${e})`}</Botao>)}</> : undefined}>
-          <strong>{problemas.length} nota(s) pararam e não andam sozinhas:</strong>
-          {problemas.slice(0, 5).map(p => <div key={p.id} data-teste="problema-do-emissor">{p.frase}</div>)}
-          {problemas.length > 5 && <div>…e mais {problemas.length - 5}.</div>}
-        </Faixa>
-      )}
+      {avisosNoPainel && avisos}
       {empresas.length > 0 && (
         <div className="acn-rolagem">
           <table className="acn-tabela acn-densa">
@@ -219,4 +230,5 @@ export function PainelDoEmissor({ currentUser, podeLancar, aoTrazer, versao }: {
       )}
     </section>
   );
+  return { ve, avisos: quantosAvisos ? avisos : null, quantosAvisos, prontas, painel };
 }

@@ -1254,8 +1254,7 @@ export default function FiscalTab({ currentUser }: { currentUser: UsuarioLogado 
       {aba === 'veiculos' && <FiscalVeiculosTela currentUser={currentUser} tela="fiscal" />}
       {aba === 'conferidor' && <FiscalConferidorTela currentUser={currentUser} />}
       {aba === 'estoque_empresa' && <EstoquePorEmpresaTela />}
-      {/* Notas de entrada ainda tem o desenho de antes por dentro (próxima fatia da etapa 21) */}
-      {aba === 'entrada' && <TelaVn rola><FiscalEntradaTela currentUser={currentUser} /></TelaVn>}
+      {aba === 'entrada' && <FiscalEntradaTela currentUser={currentUser} tela="fiscal" />}
     </div>
   );
 }

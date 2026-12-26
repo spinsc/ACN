@@ -1,11 +1,14 @@
 // A visão "Produtos" da aba Notas de entrada (09/12/2026, E4 de MODULO_FISCAL/PLANO_ENTRADA_DE_NOTAS.md): a fila dos produtos que as notas trazem, por fornecedor, do que vale mais para o que vale
 // menos. Cada produto é ligado a um item do nosso cadastro com o fator de conversão (1 cento = 100 unidades), ou marcado "não é item nosso". O sistema SUGERE (regras em FiscalProduto.ts) e a
 // PESSOA liga: nada é ligado sozinho na primeira vez; nas notas seguintes a ligação vale sozinha. Nada aqui mexe no cadastro de itens, no estoque, no custo nem cria conta a pagar.
+// Visual novo (etapa 21, 26/12/2026): Lista por fornecedor, com o produto ao lado, ou Tabela.
 import React, { useEffect, useMemo, useState } from 'react';
-import { mdiMagnify, mdiRefresh, mdiDownload, mdiLinkVariant, mdiLinkVariantOff, mdiCloseCircleOutline } from '@mdi/js';
-import Icone from './Icone';
+import { mdiRefresh, mdiDownload, mdiLinkVariant, mdiLinkVariantOff, mdiCloseCircleOutline } from '@mdi/js';
 import { Botao, Chips, Faixa, Selo, SelectBusca, type Familia, type OpcaoBusca, type Tom } from './Interface';
-import { Janela } from './FiscalCadastrosTela';
+import { AcoesVn, BarraVn, BuscaVn, DadosVn, ParteVn, SeloVn, TituloVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import type { TomVn } from './VisualNovoRegras';
+import { AbaFis, JanelaFis, SobreFis, type MolduraFis } from './FiscalPecasVn';
 import { baixarPlanilha } from './ExportarPlanilha';
 import { lerValorDigitado } from './LerValor';
 import { dinheiro } from './FiscalEntradaComum';
@@ -20,6 +23,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 
 const LIMITE_NA_TELA = 150;
 const FAMILIA: Record<Situacao, Familia> = { a_ligar: 'atencao', conferir: 'erro', ligado: 'ok', nao_e_item: 'neutro' };
+const TOM: Record<Situacao, TomVn> = { a_ligar: 'atencao', conferir: 'ruim', ligado: 'bom', nao_e_item: 'neutro' };
 const quantidade = (v: number | null | undefined) => (v == null ? '—' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 4 }));
 const notasDe = (l: Linha) => `${l.numeros.slice(0, 4).join(', ')}${l.notas > 4 ? ` e mais ${l.notas - 4}` : ''}`;
 
@@ -82,7 +86,7 @@ function LigarProdutoModal({ linha, indice, cadastro, dados, usuario, onClose, o
   };
 
   return (
-    <Janela titulo={`Ligar o produto ao nosso item`} onClose={onClose}
+    <JanelaFis titulo={`Ligar o produto ao nosso item`} onClose={onClose}
       rodape={<>
         <Botao variante="primario" icone={mdiLinkVariant} disabled={!item || !fator || gravando} onClick={() => item && fator && responder({ situacao: 'ligado', item, fator })}>{gravando ? 'Gravando…' : 'Ligar'}</Botao>
         <Botao icone={mdiCloseCircleOutline} disabled={gravando} onClick={() => responder({ situacao: 'nao_e_item' })}>Não é item nosso</Botao>
@@ -123,12 +127,12 @@ function LigarProdutoModal({ linha, indice, cadastro, dados, usuario, onClose, o
           {fator && linha.ultima_quantidade != null && <p className="acn-fent-confirma"><span>Na última nota: {quantidade(linha.ultima_quantidade)} {linha.unidade} = <strong>{quantidade(linha.ultima_quantidade * fator)} {item.unidade || 'unidades'}</strong>.</span></p>}
         </div>
       )}
-    </Janela>
+    </JanelaFis>
   );
 }
 
 // ═══ A visão ═════════════════════════════════════════════════════════════════════════════════
-export function ProdutosDasNotas({ currentUser, verValores }: { currentUser: UsuarioLogado; verValores: boolean }) {
+export function ProdutosDasNotas({ moldura, currentUser, verValores }: { moldura: MolduraFis; currentUser: UsuarioLogado; verValores: boolean }) {
   const podeLigar = podeLigarProdutoDaNota(currentUser);
   const [dados, setDados] = useState<ProdutosLidos | null>(null);
   const [cadastro, setCadastro] = useState<{ itens: ItemDoCadastro[]; erro: string } | null>(null);
@@ -137,6 +141,7 @@ export function ProdutosDasNotas({ currentUser, verValores }: { currentUser: Usu
   const [aberta, setAberta] = useState<Linha | null>(null);
   const [resultado, setResultado] = useState<{ tom: Tom; texto: string } | null>(null);
   const [ocupado, setOcupado] = useState('');
+  const [escolhido, setEscolhido] = useState<string | null>(null);
   const set = (p: Partial<Filtro>) => setFiltro(f => ({ ...f, ...p }));
 
   const carregar = async () => {
@@ -182,76 +187,110 @@ export function ProdutosDasNotas({ currentUser, verValores }: { currentUser: Usu
     }]);
   };
 
+  const { ver, troca, visoes, embutida } = moldura;
+  const naLista = ver === 'lista';
+  const mostradas = useMemo(() => grupos.flatMap(g => g.mostradas), [grupos]);
+  // o produto ao lado pode ter saído do filtro (acabou de voltar para a fila): a sugestão dele se procura na hora
+  const sugestaoDaLinha = (l: Linha) => sugestaoDe.get(chaveDoProduto(l)) ?? (l.situacao === 'a_ligar' && indice && dados ? sugerir(l, indice, dados.compras, dados.ligacoes, 1)[0] : undefined);
+  const nossoItem = (l: Linha) => {
+    const sug = sugestaoDaLinha(l);
+    return l.ligacao?.situacao === 'ligado' ? (
+      <>{l.ligacao.item_codigo || '?'} — {l.ligacao.item_nome || 'item que não existe mais'}<div className="acn-fraco">{fraseDoFator(l.unidade, l.ligacao.fator, l.ligacao.item_unidade)}{l.ligacao.quem ? ` · ${l.ligacao.quem}` : ''}</div>
+        {l.motivo && <div className="acn-fcad-achado-b">{l.motivo}</div>}</>
+    ) : l.situacao === 'nao_e_item' ? <span className="acn-fraco">{l.ligacao?.quem ? `marcado por ${l.ligacao.quem}` : '—'}</span>
+      : sug ? <><span className="acn-fraco">Sugestão:</span> {sug.item.codigo} — {sug.item.nome}<div className="acn-fraco">{sug.motivos.join(' · ')}</div></>
+        : <span className="acn-fraco">{indice ? 'sem sugestão' : '—'}</span>;
+  };
+  const acoesDe = (l: Linha, pequeno: boolean) => (<>
+    {podeLigar && indice && <Botao pequeno={pequeno} variante={pequeno ? 'secundario' : 'primario'} icone={mdiLinkVariant} disabled={!!ocupado} onClick={() => { setResultado(null); setAberta(l); }}>{l.situacao === 'a_ligar' ? 'Ligar…' : l.situacao === 'conferir' ? 'Conferir…' : 'Mudar…'}</Botao>}
+    {podeLigar && l.situacao === 'a_ligar' && <Botao pequeno={pequeno} variante={pequeno ? 'discreto' : 'secundario'} disabled={!!ocupado} onClick={() => marcar(l, { situacao: 'nao_e_item' })}>Não é nosso</Botao>}
+    {podeLigar && l.situacao !== 'a_ligar' && <Botao pequeno={pequeno} variante={pequeno ? 'discreto' : 'secundario'} icone={mdiLinkVariantOff} disabled={!!ocupado} onClick={() => marcar(l, { situacao: 'desligado' })}>Desfazer</Botao>}
+  </>);
+  const vazia = carregando ? 'Lendo os produtos…' : semLeitura ? 'Os produtos não foram lidos.' : !linhas.length ? 'Nenhum produto ainda: eles aparecem depois de guardar os XMLs das notas.' : filtro.situacao === 'a_ligar' && !filtro.busca ? 'Nada a ligar neste grupo.' : 'Nenhum produto com esse filtro.';
+  const ajuda = <p className="acn-ajuda">Cada produto que as notas trazem, ligado a um <strong>item do nosso cadastro</strong>, com quantas unidades nossas vêm em cada unidade do fornecedor. {podeLigar
+    ? <>O sistema <strong>só sugere</strong>: a primeira ligação é sua, e nas notas seguintes ela vale sozinha. Isto ainda não mexe em estoque, custo nem conta a pagar.</>
+    : <>Você pode consultar. Quem liga é o Fiscal, o Financeiro ou o Compras.</>}</p>;
+  const numeros = <DadosVn dados={[
+    { rotulo: 'A ligar', tom: !semLeitura && resumo.aLigar ? 'atencao' : undefined, valor: <>{semLeitura ? '—' : resumo.aLigar}<small>{semLeitura ? 'sem leitura' : `de ${resumo.total} produto(s)`}</small></> },
+    { rotulo: 'Conferir de novo', tom: !semLeitura && resumo.conferir ? 'ruim' : undefined, valor: <>{semLeitura ? '—' : resumo.conferir}<small>item desativado ou descrição que mudou</small></> },
+    { rotulo: 'Ligados', valor: <>{semLeitura ? '—' : resumo.ligados}<small>{semLeitura ? 'sem leitura' : `${resumo.naoEItem} marcado(s) como "não é item nosso"`}</small></> },
+    ...(verValores ? [{ rotulo: 'Valor já resolvido', valor: <>{semLeitura || !resumo.valorTotal ? '—' : `${Math.floor((resumo.valorResolvido || 0) / resumo.valorTotal * 100)}%`}<small>{semLeitura || resumo.valorTotal == null ? 'valores não lidos' : `${dinheiro(resumo.valorResolvido)} de ${dinheiro(resumo.valorTotal)}`}</small></> }] : []),
+  ]} />;
+  const limite = filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando os {LIMITE_NA_TELA} primeiros de {filtradas.length} produtos (os de maior valor). Use a busca; a planilha leva todos.</Faixa>;
+
   return (
-    <div>
-      <div className="acn-ajuda">Cada produto que as notas trazem, ligado a um <strong>item do nosso cadastro</strong>, com quantas unidades nossas vêm em cada unidade do fornecedor. {podeLigar
-        ? <>O sistema <strong>só sugere</strong>: a primeira ligação é sua, e nas notas seguintes ela vale sozinha. Isto ainda não mexe em estoque, custo nem conta a pagar.</>
-        : <>Você pode consultar. Quem liga é o Fiscal, o Financeiro ou o Compras.</>}</div>
-      {dados?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler os produtos das notas ({dados.erro}).</Faixa>}
-      {cadastro?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler o cadastro de itens ({cadastro.erro}). Sem ele não há sugestão nem como ligar.</Faixa>}
-      {resultado && <Faixa tom={resultado.tom}>{resultado.texto}</Faixa>}
-
-      <div className="acn-kpis">
-        <div className="acn-kpi"><span className="rot"><i data-acn-familia="atencao" />A ligar</span><span className="val acn-num">{semLeitura ? '—' : resumo.aLigar}</span><span className="sub">{semLeitura ? 'sem leitura' : `de ${resumo.total} produto(s)`}</span></div>
-        <div className="acn-kpi"><span className="rot"><i data-acn-familia="erro" />Conferir de novo</span><span className="val acn-num">{semLeitura ? '—' : resumo.conferir}</span><span className="sub">item desativado ou descrição que mudou</span></div>
-        <div className="acn-kpi"><span className="rot">Ligados</span><span className="val acn-num">{semLeitura ? '—' : resumo.ligados}</span><span className="sub">{semLeitura ? 'sem leitura' : `${resumo.naoEItem} marcado(s) como "não é item nosso"`}</span></div>
-        {verValores && <div className="acn-kpi"><span className="rot">Valor já resolvido</span><span className="val acn-num">{semLeitura || !resumo.valorTotal ? '—' : `${Math.floor((resumo.valorResolvido || 0) / resumo.valorTotal * 100)}%`}</span><span className="sub">{semLeitura || resumo.valorTotal == null ? 'valores não lidos' : `${dinheiro(resumo.valorResolvido)} de ${dinheiro(resumo.valorTotal)}`}</span></div>}
-      </div>
-      {!semLeitura && resumo.semTipo > 0 && <Faixa tom="atencao">{resumo.semTipo} produto(s) vêm de notas ainda sem tipo: classifique essas notas na visão "Notas" para eles entrarem na fila.</Faixa>}
-
-      <div className="acn-fcad-barra">
-        <div className="acn-cmp-busca-geral"><Icone path={mdiMagnify} size={14} /><input className="acn-input" type="search" value={filtro.busca} onChange={e => set({ busca: e.target.value })} aria-label="Buscar produto" placeholder="Produto, fornecedor, código, nota…" /></div>
-        <select className="acn-input acn-select-mini" value={filtro.grupo} onChange={e => set({ grupo: e.target.value as Filtro['grupo'] })} aria-label="Grupo dos produtos">
-          <option value="material">Material (indústria e revenda)</option><option value="outros">Uso, consumo e ativo</option><option value="todos">Todos</option>
-        </select>
-        <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
-        <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtradas.length}>Baixar planilha</Botao>
-      </div>
-      <div className="acn-fcad-barra"><Chips rotulo="Situação do produto" ativo={filtro.situacao} onChange={v => set({ situacao: v as Filtro['situacao'] })} itens={[
-        { id: 'a_ligar', rotulo: 'A ligar' }, { id: 'conferir', rotulo: 'Conferir' }, { id: 'ligado', rotulo: 'Ligados' }, { id: 'nao_e_item', rotulo: 'Não é item nosso' }, { id: 'todos', rotulo: 'Todos' },
-      ]} /></div>
-      {filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando os {LIMITE_NA_TELA} primeiros de {filtradas.length} produtos (os de maior valor). Use a busca; a planilha leva todos.</Faixa>}
-
-      <div className="acn-rolagem">
-        <table className="acn-tabela acn-densa acn-fpro-tabela">
-          <thead><tr><th>Produto na nota</th><th>Quantidade</th>{verValores && <th>Valor</th>}<th>Nosso item</th><th>Situação</th><th>Ações</th></tr></thead>
-          <tbody>
-            {grupos.map(g => (
-              <React.Fragment key={g.cnpj}>
-                <tr className="acn-fpro-forn"><td colSpan={colunas}><strong>{g.nome}</strong> <span className="acn-fraco">{formatarDocumento(g.cnpj)} · {g.linhas.length} produto(s){verValores && g.valor ? ` · ${dinheiro(g.valor)}` : ''}</span></td></tr>
-                {g.mostradas.map(l => {
-                  const chave = chaveDoProduto(l), sug = sugestaoDe.get(chave);
-                  return (
-                    <tr key={chave}>
+    <AbaFis visoes={visoes} embutida={embutida} rola={!naLista} aberta={!!escolhido}
+      barra={(
+        <BarraVn direita={<>
+          <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
+          <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtradas.length}>Baixar planilha</Botao>
+          {!embutida && troca}
+        </>}>
+          <BuscaVn valor={filtro.busca} onChange={v => set({ busca: v })} aria-label="Buscar produto" dica="Produto, fornecedor, código, nota…" />
+          <select className="acn-input acn-select-mini" value={filtro.grupo} onChange={e => set({ grupo: e.target.value as Filtro['grupo'] })} aria-label="Grupo dos produtos">
+            <option value="material">Material (indústria e revenda)</option><option value="outros">Uso, consumo e ativo</option><option value="todos">Todos</option>
+          </select>
+          <Chips rotulo="Situação do produto" ativo={filtro.situacao} onChange={v => set({ situacao: v as Filtro['situacao'] })} itens={[
+            { id: 'a_ligar', rotulo: 'A ligar' }, { id: 'conferir', rotulo: 'Conferir' }, { id: 'ligado', rotulo: 'Ligados' }, { id: 'nao_e_item', rotulo: 'Não é item nosso' }, { id: 'todos', rotulo: 'Todos' },
+          ]} />
+          {naLista && !semLeitura && <p className="acn-fis-resumo">{resumo.aLigar} a ligar de {resumo.total} · {resumo.conferir} para conferir de novo · {resumo.ligados} ligados</p>}
+        </BarraVn>
+      )}
+      faixas={<>
+        {dados?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler os produtos das notas ({dados.erro}).</Faixa>}
+        {cadastro?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler o cadastro de itens ({cadastro.erro}). Sem ele não há sugestão nem como ligar.</Faixa>}
+        {resultado && <Faixa tom={resultado.tom}>{resultado.texto}</Faixa>}
+        {!semLeitura && resumo.semTipo > 0 && <Faixa tom="atencao">{resumo.semTipo} produto(s) vêm de notas ainda sem tipo: classifique essas notas na visão "Notas" para eles entrarem na fila.</Faixa>}
+      </>}>
+      {naLista ? (
+        <ListaDetalhe<Linha> itens={mostradas} chave={chaveDoProduto} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de produtos"
+          grupos={grupos.map(g => ({ id: g.cnpj, rotulo: `${g.nome}${verValores && g.valor ? ` · ${dinheiro(g.valor)}` : ''}` }))} grupoDe={l => l.cnpj}
+          linha={l => <ItemVn codigo={<>cód. {l.codigo}</>} selo={<SeloVn tom={TOM[l.situacao]}>{ROTULO_DA_SITUACAO_DO_PRODUTO[l.situacao]}</SeloVn>} titulo={l.descricao || '—'}
+            sub={[`${quantidade(l.quantidade)} ${l.unidade}`, verValores ? dinheiro(l.valor) : '', `${l.notas} nota(s)`, l.ligacao?.situacao === 'ligado' ? `item ${l.ligacao.item_codigo || '?'}` : sugestaoDe.has(chaveDoProduto(l)) ? 'tem sugestão' : ''].filter(Boolean).join(' · ')} />}
+          detalhe={visto => { const l = linhas.find(x => chaveDoProduto(x) === chaveDoProduto(visto)) ?? visto; return (<>
+            <TituloVn selos={<SeloVn tom={TOM[l.situacao]}>{ROTULO_DA_SITUACAO_DO_PRODUTO[l.situacao]}</SeloVn>} sub={`${l.fornecedor || '—'} · ${formatarDocumento(l.cnpj)}`}>{l.descricao || '—'}</TituloVn>
+            <DadosVn dados={[
+              { rotulo: 'Quantidade', valor: <>{quantidade(l.quantidade)} {l.unidade}<small>em {l.notas} nota(s)</small></> },
+              ...(verValores ? [{ rotulo: 'Valor', valor: dinheiro(l.valor) }] : []),
+              { rotulo: 'Código do fornecedor', valor: l.codigo },
+              { rotulo: 'NCM', valor: <>{l.ncm || '—'}{l.grupo === 'outros' && <small>uso, consumo ou ativo</small>}</> },
+              { rotulo: 'Notas', valor: notasDe(l) },
+            ]} />
+            <ParteVn titulo="Nosso item"><div className="acn-pcp-caixa">{nossoItem(l)}</div></ParteVn>
+            <AcoesVn>{acoesDe(l, false)}</AcoesVn>
+          </>); }}
+          aviso={!mostradas.length ? <div className="acn-empty">{vazia}</div> : limite}
+          semEscolha={<div className="acn-pcp-inicio">{ajuda}{numeros}</div>}
+          ferramentas={<SobreFis>{ajuda}{numeros}</SobreFis>} />
+      ) : (<>
+        {ajuda}{numeros}{limite}
+        <div className="acn-rolagem">
+          <table className="acn-tabela acn-densa acn-fpro-tabela">
+            <thead><tr><th>Produto na nota</th><th>Quantidade</th>{verValores && <th>Valor</th>}<th>Nosso item</th><th>Situação</th><th>Ações</th></tr></thead>
+            <tbody>
+              {grupos.map(g => (
+                <React.Fragment key={g.cnpj}>
+                  <tr className="acn-fpro-forn"><td colSpan={colunas}><strong>{g.nome}</strong> <span className="acn-fraco">{formatarDocumento(g.cnpj)} · {g.linhas.length} produto(s){verValores && g.valor ? ` · ${dinheiro(g.valor)}` : ''}</span></td></tr>
+                  {g.mostradas.map(l => (
+                    <tr key={chaveDoProduto(l)}>
                       <td className="acn-fpro-desc">{l.descricao || '—'}<div className="acn-fraco">cód. {l.codigo} · NCM {l.ncm || '—'}{l.grupo === 'outros' ? ' · uso, consumo ou ativo' : ''}</div></td>
                       <td className="acn-fcad-num">{quantidade(l.quantidade)} {l.unidade}<div className="acn-fraco">{l.notas} nota(s)</div></td>
                       {verValores && <td className="acn-fcad-num">{dinheiro(l.valor)}</td>}
-                      <td className="acn-fpro-desc">
-                        {l.ligacao?.situacao === 'ligado' ? (
-                          <>{l.ligacao.item_codigo || '?'} — {l.ligacao.item_nome || 'item que não existe mais'}<div className="acn-fraco">{fraseDoFator(l.unidade, l.ligacao.fator, l.ligacao.item_unidade)}{l.ligacao.quem ? ` · ${l.ligacao.quem}` : ''}</div>
-                            {l.motivo && <div className="acn-fcad-achado-b">{l.motivo}</div>}</>
-                        ) : l.situacao === 'nao_e_item' ? <span className="acn-fraco">{l.ligacao?.quem ? `marcado por ${l.ligacao.quem}` : '—'}</span>
-                          : sug ? <><span className="acn-fraco">Sugestão:</span> {sug.item.codigo} — {sug.item.nome}<div className="acn-fraco">{sug.motivos.join(' · ')}</div></>
-                            : <span className="acn-fraco">{indice ? 'sem sugestão' : '—'}</span>}
-                      </td>
+                      <td className="acn-fpro-desc">{nossoItem(l)}</td>
                       <td><Selo familia={FAMILIA[l.situacao]} ponto={false}>{ROTULO_DA_SITUACAO_DO_PRODUTO[l.situacao]}</Selo></td>
-                      <td><div className="acn-fcad-acoes">
-                        {podeLigar && indice && <Botao pequeno icone={mdiLinkVariant} disabled={!!ocupado} onClick={() => { setResultado(null); setAberta(l); }}>{l.situacao === 'a_ligar' ? 'Ligar…' : l.situacao === 'conferir' ? 'Conferir…' : 'Mudar…'}</Botao>}
-                        {podeLigar && l.situacao === 'a_ligar' && <Botao pequeno variante="discreto" disabled={!!ocupado} onClick={() => marcar(l, { situacao: 'nao_e_item' })}>Não é nosso</Botao>}
-                        {podeLigar && l.situacao !== 'a_ligar' && <Botao pequeno variante="discreto" icone={mdiLinkVariantOff} disabled={!!ocupado} onClick={() => marcar(l, { situacao: 'desligado' })}>Desfazer</Botao>}
-                      </div></td>
+                      <td><div className="acn-fcad-acoes">{acoesDe(l, true)}</div></td>
                     </tr>
-                  );
-                })}
-              </React.Fragment>
-            ))}
-            {!grupos.length && <tr><td colSpan={colunas} className="acn-centro acn-fraco">{carregando ? 'Lendo os produtos…' : semLeitura ? 'Os produtos não foram lidos.' : !linhas.length ? 'Nenhum produto ainda: eles aparecem depois de guardar os XMLs das notas.' : filtro.situacao === 'a_ligar' && !filtro.busca ? 'Nada a ligar neste grupo.' : 'Nenhum produto com esse filtro.'}</td></tr>}
-          </tbody>
-        </table>
-      </div>
+                  ))}
+                </React.Fragment>
+              ))}
+              {!grupos.length && <tr><td colSpan={colunas} className="acn-centro acn-fraco">{vazia}</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </>)}
 
       {aberta && indice && dados && cadastro && <LigarProdutoModal key={chaveDoProduto(aberta)} linha={aberta} indice={indice} cadastro={cadastro.itens} dados={dados} usuario={currentUser} onClose={() => setAberta(null)}
         onFeito={(texto, tom) => { setAberta(null); setResultado({ tom, texto }); void carregar(); }} onReler={() => { setAberta(null); void carregar(); }} />}
-    </div>
+    </AbaFis>
   );
 }

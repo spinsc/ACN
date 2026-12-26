@@ -1,14 +1,14 @@
 // As notas de serviço (NFS-e) dentro da aba "Notas de entrada" (08/12/2026): o que acabou de ser solto, a lista do que está guardado e a janela de cada nota.
 // Só guarda e confere: não gera conta a pagar. Só aparece para o Fiscal e o Financeiro (decisão do Matheus: há nome e valor de pessoas que prestam serviço).
-import { useMemo, useState } from 'react';
-import { mdiMagnify, mdiRefresh, mdiDownload, mdiContentCopy } from '@mdi/js';
-import Icone from './Icone';
+// Visual novo (etapa 21, 26/12/2026): Lista, com a nota ao lado, ou Tabela com a mesma ficha na janela.
+import React, { useMemo, useState } from 'react';
+import { mdiRefresh, mdiDownload } from '@mdi/js';
 import { Botao, Faixa, Selo, Chips, type Familia } from './Interface';
 import { baixarPlanilha } from './ExportarPlanilha';
-import { copiarTexto } from './CopiarTexto';
-import { mostrarAviso } from './Feedback';
 import { formatarDocumento } from './ComprasFornecedores';
-import { Janela } from './FiscalCadastrosTela';
+import { AcoesVn, BarraVn, BuscaVn, DadosVn, ParteVn, SeloVn, TituloVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { AbaFis, AchadosFis, ChaveDeAcesso, JanelaFis, RECEBER, SobreFis, type MolduraFis, type Recebimento } from './FiscalPecasVn';
 import { LinkDeArquivo } from './ArquivoPrivadoTela';
 import { dinheiro, dataCurta, baixarTexto } from './FiscalEntradaComum';
 import {
@@ -32,7 +32,7 @@ export function ServicosLidos({ linhas, verValores }: { linhas: ServicoLido[]; v
   const ordenadas = [...linhas].sort((a, b) => peso(a) - peso(b));
   return (
     <>
-      <h3 className="acn-fcad-secao-tit">Notas de serviço lidas ({linhas.length})</h3>
+      <h3 className="acn-fis-tit">Notas de serviço lidas ({linhas.length})</h3>
       <div className="acn-rolagem">
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Nota de serviço</th><th>Emissão</th><th>Quem prestou</th><th>Empresa</th>{verValores && <th>Valor</th>}<th>Situação</th><th>Conferência</th></tr></thead>
@@ -47,18 +47,7 @@ export function ServicosLidos({ linhas, verValores }: { linhas: ServicoLido[]; v
                   <td>{l.empresa || '—'}</td>
                   {verValores && <td className="acn-fcad-num">{dinheiro(n.valorServico)}{n.valorLiquido != null && n.valorServico != null && n.valorLiquido !== n.valorServico && <div className="acn-fraco">líquido {dinheiro(n.valorLiquido)}</div>}</td>}
                   <td><Selo familia={ROTULO_DO_LIDO[l.situacao][0]} ponto={false}>{ROTULO_DO_LIDO[l.situacao][1]}</Selo>{l.s.cancelada && <div><Selo familia="erro" ponto={false}>Cancelada</Selo></div>}</td>
-                  <td>
-                    {!l.achados.length ? <Selo familia="ok" ponto={false}>Nenhum achado</Selo> : (
-                      <div className="acn-fcad-resultado">
-                        {l.achados.map((a, i) => (
-                          <div key={i} className={'acn-fcad-achado ' + (a.nivel === 'bloqueia' ? 'acn-fcad-achado-b' : 'acn-fcad-achado-a')}>
-                            <Selo familia={a.nivel === 'bloqueia' ? 'erro' : 'atencao'} ponto={false}>{a.nivel === 'bloqueia' ? 'Bloqueia' : 'Alerta'}</Selo>
-                            <span><strong>{NOMES_DAS_REGRAS_DO_SERVICO[a.regra] || a.regra}.</strong> {a.texto}</span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </td>
+                  <td><AchadosFis lista={l.achados} nomes={NOMES_DAS_REGRAS_DO_SERVICO} /></td>
                 </tr>
               );
             })}
@@ -70,53 +59,67 @@ export function ServicosLidos({ linhas, verValores }: { linhas: ServicoLido[]; v
   );
 }
 
-// ═══ A janela de uma nota guardada ══════════════════════════════════════════════════════════
-function ServicoModal({ nota, valores, temXml, verValores, quadroDoPdf, onClose }: { nota: Livre; valores: ValoresGuardados | undefined; temXml: boolean; verValores: boolean; quadroDoPdf: React.ReactNode; onClose: () => void }) {
+// ═══ Uma nota guardada: a mesma ficha ao lado da lista e na janela da Tabela ═══════════════════
+type PropsDoServico = { nota: Livre; valores: ValoresGuardados | undefined; temXml: boolean; verValores: boolean; quadroDoPdf: React.ReactNode };
+
+function useServico({ nota, valores, temXml, verValores, quadroDoPdf }: PropsDoServico) {
   const [erroXml, setErroXml] = useState('');
-  const baixar = async () => {
+  const baixarXml = async () => {
     const r = await lerXmlDoServico(nota.chave);
     if (r.erro) { setErroXml(r.erro); return; }
     setErroXml(''); baixarTexto(`NFSe${nota.chave}.xml`, r.xml);
   };
-  const copiar = async () => { const ok = await copiarTexto(nota.chave); mostrarAviso(ok ? 'Chave copiada.' : 'Não foi possível copiar: selecione a chave e copie à mão.', ok ? 'ok' : 'erro'); };
   const retencoes = valores ? [['ISS', valores.ret_iss], ['IRRF', valores.ret_irrf], ['INSS', valores.ret_inss], ['PIS/COFINS/CSLL', valores.ret_sociais]].filter(([, v]) => Number(v) > 0) : [];
-  return (
-    <Janela titulo={`Nota de serviço ${nota.numero} · ${nota.empresa}`} onClose={onClose}
-      rodape={<>{verValores && temXml && <Botao icone={mdiDownload} onClick={baixar}>Baixar o XML</Botao>}<Botao onClick={onClose}>Fechar</Botao></>}>
-      <div className="acn-fcad-secao-tit">
-        <Selo familia={nota.cancelada ? 'erro' : 'ok'} ponto={false}>{nota.cancelada ? 'Cancelada' : 'Válida'}</Selo>
-        {nota.so_pdf && <Selo familia="neutro" ponto={false}>Lida do PDF, sem o XML</Selo>}
-      </div>
-      {nota.cancelada && <Faixa tom="erro">Esta nota está cancelada: não pague.</Faixa>}
-      {erroXml && <Faixa tom="erro">{erroXml}</Faixa>}
-      <dl className="acn-fcad-dados">
-        <div><dt>Emissão</dt><dd>{dataCurta(nota.emissao_dia)}</dd></div>
-        <div><dt>Competência</dt><dd>{dataCurta(nota.competencia)}</dd></div>
-        <div><dt>Quem prestou</dt><dd>{nota.prestador_nome} ({formatarDocumento(nota.prestador_doc)}{nota.prestador_municipio ? ` · ${nota.prestador_municipio}` : ''})</dd></div>
-        <div><dt>Regime</dt><dd>{nota.simples || '—'}</dd></div>
-        <div><dt>Empresa que tomou</dt><dd>{nota.empresa}</dd></div>
-        <div><dt>Onde foi prestado</dt><dd>{nota.local_prestacao || '—'}{nota.codigo_servico ? ` · código ${nota.codigo_servico}` : ''}</dd></div>
-        {verValores && <div><dt>Valor do serviço</dt><dd>{dinheiro(valores?.valor_servico)}</dd></div>}
-        {verValores && <div><dt>Impostos retidos</dt><dd>{retidoDe(valores) > 0 ? `${dinheiro(retidoDe(valores))}${retencoes.length ? ` (${retencoes.map(([r, v]) => `${r} ${dinheiro(Number(v))}`).join(', ')})` : ''}` : 'nenhum'}</dd></div>}
-        {verValores && <div><dt>Valor líquido a pagar</dt><dd>{dinheiro(valores?.valor_liquido)}</dd></div>}
-        <div><dt>Veio do arquivo</dt><dd>{nota.arquivo || '—'}</dd></div>
-      </dl>
-      <div><span className="acn-fcad-dica">Chave de acesso</span> <Botao pequeno variante="discreto" icone={mdiContentCopy} aria-label="Copiar a chave" onClick={copiar} />
-        <div className="acn-fcad-chave">{nota.chave}</div></div>
-      {quadroDoPdf}
-      {verValores && valores?.descricao && <div className="acn-fcad-resultado"><h3 className="acn-fcad-secao-tit">Descrição do serviço</h3><p className="acn-fcad-dica">{valores.descricao}</p></div>}
-      {verValores && valores?.informacoes && <div className="acn-fcad-resultado"><h3 className="acn-fcad-secao-tit">Informações complementares</h3><p className="acn-fcad-dica">{valores.informacoes}</p></div>}
-    </Janela>
-  );
+  const titulo = `Nota de serviço ${nota.numero} · ${nota.empresa}`;
+  const selos = (<>
+    <SeloVn tom={nota.cancelada ? 'ruim' : 'bom'}>{nota.cancelada ? 'Cancelada' : 'Válida'}</SeloVn>
+    {nota.so_pdf && <SeloVn>Lida do PDF, sem o XML</SeloVn>}
+  </>);
+  const baixar = verValores && temXml ? <Botao icone={mdiDownload} onClick={baixarXml}>Baixar o XML</Botao> : null;
+  const corpo = (<>
+    {nota.cancelada && <Faixa tom="erro">Esta nota está cancelada: não pague.</Faixa>}
+    {erroXml && <Faixa tom="erro">{erroXml}</Faixa>}
+    <DadosVn dados={[
+      { rotulo: 'Emissão', valor: dataCurta(nota.emissao_dia) },
+      ...(verValores ? [
+        { rotulo: 'Valor do serviço', valor: dinheiro(valores?.valor_servico) },
+        { rotulo: 'Impostos retidos', valor: retidoDe(valores) > 0 ? `${dinheiro(retidoDe(valores))}${retencoes.length ? ` (${retencoes.map(([r, v]) => `${r} ${dinheiro(Number(v))}`).join(', ')})` : ''}` : 'nenhum' },
+        { rotulo: 'Valor líquido a pagar', valor: dinheiro(valores?.valor_liquido) },
+      ] : []),
+    ]} />
+    <dl className="acn-fcad-dados acn-pcp-caixa">
+      <div><dt>Quem prestou</dt><dd>{nota.prestador_nome} ({formatarDocumento(nota.prestador_doc)}{nota.prestador_municipio ? ` · ${nota.prestador_municipio}` : ''})</dd></div>
+      <div><dt>Regime</dt><dd>{nota.simples || '—'}</dd></div>
+      <div><dt>Empresa que tomou</dt><dd>{nota.empresa}</dd></div>
+      <div><dt>Competência</dt><dd>{dataCurta(nota.competencia)}</dd></div>
+      <div><dt>Onde foi prestado</dt><dd>{nota.local_prestacao || '—'}{nota.codigo_servico ? ` · código ${nota.codigo_servico}` : ''}</dd></div>
+      <div><dt>Veio do arquivo</dt><dd>{nota.arquivo || '—'}</dd></div>
+    </dl>
+    {verValores && valores?.descricao && <ParteVn titulo="Descrição do serviço"><p className="acn-fcad-dica">{valores.descricao}</p></ParteVn>}
+    {verValores && valores?.informacoes && <ParteVn titulo="Informações complementares"><p className="acn-fcad-dica">{valores.informacoes}</p></ParteVn>}
+    {quadroDoPdf}
+    <ChaveDeAcesso chave={nota.chave} />
+  </>);
+  return { titulo, selos, baixar, corpo };
+}
+
+function ServicoAoLado(props: PropsDoServico) {
+  const { titulo, selos, baixar, corpo } = useServico(props);
+  return <><TituloVn selos={selos} sub={props.nota.prestador_nome || undefined}>{titulo}</TituloVn>{corpo}{baixar && <AcoesVn>{baixar}</AcoesVn>}</>;
+}
+function ServicoModal({ onClose, ...props }: PropsDoServico & { onClose: () => void }) {
+  const { titulo, selos, baixar, corpo } = useServico(props);
+  return <JanelaFis titulo={titulo} selos={selos} onClose={onClose} rodape={<>{baixar}<Botao onClick={onClose}>Fechar</Botao></>}>{corpo}</JanelaFis>;
 }
 
 // ═══ A lista das notas guardadas ════════════════════════════════════════════════════════════
-export function ListaDeServicos({ dados, carregando, empresasNossas, verValores, podeLancar, onAtualizar, pdfsPorChave, quadroDoPdf }: {
-  dados: ServicosGuardados | null; carregando: boolean; empresasNossas: EmpresaDoServico[]; verValores: boolean; podeLancar: boolean; onAtualizar: () => void;
+export function ListaDeServicos({ moldura, recebimento, dados, carregando, empresasNossas, verValores, podeLancar, onAtualizar, pdfsPorChave, quadroDoPdf }: {
+  moldura: MolduraFis; recebimento: Recebimento; dados: ServicosGuardados | null; carregando: boolean; empresasNossas: EmpresaDoServico[]; verValores: boolean; podeLancar: boolean; onAtualizar: () => void;
   pdfsPorChave: Map<string, ArquivoDoServico[]>; quadroDoPdf: (chave: string) => React.ReactNode;
 }) {
   const [filtro, setFiltro] = useState<FiltroDoServico>(FILTRO_VAZIO_DO_SERVICO);
-  const [aberta, setAberta] = useState<string | null>(null);
+  const [aberta, setAberta] = useState<string | null>(null);         // a janela da Tabela
+  const [escolhida, setEscolhida] = useState<string | null>(null);   // a nota ao lado da lista
   const set = (p: Partial<FiltroDoServico>) => setFiltro(f => ({ ...f, ...p }));
   const todas = useMemo(() => (dados?.notas || []) as Livre[], [dados]);
   const veValores = verValores && !dados?.erros.valores;
@@ -142,34 +145,61 @@ export function ListaDeServicos({ dados, carregando, empresasNossas, verValores,
     }]);
   };
 
+  const { ver, troca, visoes, embutida } = moldura;
+  const naLista = ver === 'lista' && !vazio;
+  const propsDe = (n: Livre): PropsDoServico => ({ nota: n, valores: dados?.valores.get(n.chave), temXml: comXml.has(n.chave), verValores: veValores, quadroDoPdf: quadroDoPdf(n.chave) });
+  const semNotas = carregando ? 'Carregando…' : dados?.erros.notas ? 'Não foi possível ler.' : 'Nenhuma nota de serviço com esse filtro.';
+  const numeros = <DadosVn dados={[
+    { rotulo: 'Notas na lista', valor: <>{carregando && !dados ? '…' : resumo.notas}<small>{resumo.canceladas} cancelada(s){resumo.entreNos ? ` · ${resumo.entreNos} entre as nossas, fora da soma` : ''}</small></> },
+    ...(verValores ? [
+      { rotulo: 'Valor dos serviços', valor: <>{resumo.servico == null ? '—' : dinheiro(resumo.servico)}<small>{resumo.servico == null ? 'valores não lidos' : `sem as canceladas${resumo.semValor ? `; ${resumo.semValor} sem valor` : ''}`}</small></> },
+      { rotulo: 'Impostos retidos', valor: <>{resumo.retido == null ? '—' : dinheiro(resumo.retido)}<small>descontados de quem prestou</small></> },
+      { rotulo: 'Líquido', valor: <>{resumo.liquido == null ? '—' : dinheiro(resumo.liquido)}<small>o que se paga a quem prestou</small></> },
+    ] : []),
+  ]} />;
+  const limite = filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando as primeiras {LIMITE_NA_TELA} de {filtradas.length} notas. Use a busca ou os filtros; a planilha leva todas.</Faixa>;
+  const barra = vazio ? undefined : (
+    <BarraVn direita={<>
+      <Botao pequeno icone={mdiRefresh} onClick={onAtualizar} disabled={carregando}>Atualizar</Botao>
+      <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtradas.length}>Baixar planilha</Botao>
+      {!embutida && troca}
+    </>}>
+      <BuscaVn valor={filtro.busca} onChange={v => set({ busca: v })} aria-label="Buscar nota de serviço" dica="Quem prestou, número, CPF/CNPJ…" />
+      <select className="acn-input acn-select-mini" value={filtro.empresa} onChange={e => set({ empresa: e.target.value })} aria-label="Empresa da nota de serviço"><option value="todas">Todas as empresas</option>{empresas.map(x => <option key={x}>{x}</option>)}</select>
+      <span className="acn-fis-datas">
+        <label>De <input className="acn-input" type="date" value={filtro.de} onChange={e => set({ de: e.target.value })} aria-label="Serviços emitidos a partir de" /></label>
+        <label>até <input className="acn-input" type="date" value={filtro.ate} onChange={e => set({ ate: e.target.value })} aria-label="Serviços emitidos até" /></label>
+      </span>
+      <Chips rotulo="Situação do serviço" ativo={filtro.situacao} onChange={v => set({ situacao: v as FiltroDoServico['situacao'] })} itens={[
+        { id: 'todas', rotulo: 'Todas' }, { id: 'validas', rotulo: 'Válidas' }, { id: 'canceladas', rotulo: 'Canceladas' }, ...(veValores ? [{ id: 'retencao', rotulo: 'Com retenção' }] : []),
+      ]} />
+      {naLista && dados && <p className="acn-fis-resumo">{resumo.notas} notas · {resumo.canceladas} cancelada(s){verValores && resumo.liquido != null && ` · líquido ${dinheiro(resumo.liquido)}`}</p>}
+    </BarraVn>
+  );
+  const erroDaLeitura = erros.length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={onAtualizar}>Tentar de novo</Botao>}>Não foi possível ler {erros.join('; ')}. {dados?.erros.notas ? 'A lista está incompleta e os números abaixo estão errados.' : 'Os números que dependem disso aparecem como "—".'}</Faixa>;
+
   return (
-    <>
-      <h3 className="acn-fcad-secao-tit">Notas de serviço guardadas</h3>
-      {erros.length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={onAtualizar}>Tentar de novo</Botao>}>Não foi possível ler {erros.join('; ')}. {dados?.erros.notas ? 'A lista está incompleta e os números abaixo estão errados.' : 'Os números que dependem disso aparecem como "—".'}</Faixa>}
-      {vazio ? (
-        <div className="acn-fcad-guardar"><div><strong>Nenhuma nota de serviço guardada ainda.</strong><p className="acn-fcad-dica">{podeLancar ? 'Solte os PDFs (ou os XMLs) das notas de serviço na área acima e clique em "Guardar": as notas aparecem aqui.' : 'Quem é do Fiscal ou do Financeiro e vê valores carrega as notas.'}</p></div></div>
-      ) : (
-        <>
-          <div className="acn-kpis">
-            <div className="acn-kpi"><span className="rot">Notas na lista</span><span className="val acn-num">{carregando && !dados ? '…' : resumo.notas}</span><span className="sub">{resumo.canceladas} cancelada(s){resumo.entreNos ? ` · ${resumo.entreNos} entre as nossas, fora da soma` : ''}</span></div>
-            {verValores && <>
-              <div className="acn-kpi"><span className="rot">Valor dos serviços</span><span className="val acn-num">{resumo.servico == null ? '—' : dinheiro(resumo.servico)}</span><span className="sub">{resumo.servico == null ? 'valores não lidos' : `sem as canceladas${resumo.semValor ? `; ${resumo.semValor} sem valor` : ''}`}</span></div>
-              <div className="acn-kpi"><span className="rot">Impostos retidos</span><span className="val acn-num">{resumo.retido == null ? '—' : dinheiro(resumo.retido)}</span><span className="sub">descontados de quem prestou</span></div>
-              <div className="acn-kpi"><span className="rot">Líquido</span><span className="val acn-num">{resumo.liquido == null ? '—' : dinheiro(resumo.liquido)}</span><span className="sub">o que se paga a quem prestou</span></div>
-            </>}
-          </div>
-          <div className="acn-fcad-barra">
-            <div className="acn-cmp-busca-geral"><Icone path={mdiMagnify} size={14} /><input className="acn-input" type="search" value={filtro.busca} onChange={e => set({ busca: e.target.value })} aria-label="Buscar nota de serviço" placeholder="Quem prestou, número, CPF/CNPJ…" /></div>
-            <select className="acn-input acn-select-mini" value={filtro.empresa} onChange={e => set({ empresa: e.target.value })} aria-label="Empresa da nota de serviço"><option value="todas">Todas as empresas</option>{empresas.map(x => <option key={x}>{x}</option>)}</select>
-            <label className="acn-fcad-dica">De <input className="acn-input acn-select-mini" type="date" value={filtro.de} onChange={e => set({ de: e.target.value })} aria-label="Serviços emitidos a partir de" /></label>
-            <label className="acn-fcad-dica">até <input className="acn-input acn-select-mini" type="date" value={filtro.ate} onChange={e => set({ ate: e.target.value })} aria-label="Serviços emitidos até" /></label>
-            <Botao pequeno icone={mdiRefresh} onClick={onAtualizar} disabled={carregando}>Atualizar</Botao>
-            <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtradas.length}>Baixar planilha</Botao>
-          </div>
-          <div className="acn-fcad-barra"><Chips rotulo="Situação do serviço" ativo={filtro.situacao} onChange={v => set({ situacao: v as FiltroDoServico['situacao'] })} itens={[
-            { id: 'todas', rotulo: 'Todas' }, { id: 'validas', rotulo: 'Válidas' }, { id: 'canceladas', rotulo: 'Canceladas' }, ...(veValores ? [{ id: 'retencao', rotulo: 'Com retenção' }] : []),
-          ]} /></div>
-          {filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando as primeiras {LIMITE_NA_TELA} de {filtradas.length} notas. Use a busca ou os filtros; a planilha leva todas.</Faixa>}
+    <AbaFis visoes={visoes} embutida={embutida} rola={!naLista} aberta={!!escolhida} barra={naLista ? barra : undefined} faixas={<>{naLista && recebimento.avisos}{naLista && erroDaLeitura}</>}>
+      {naLista ? (
+        <ListaDetalhe<Livre | typeof RECEBER> itens={[...(recebimento.tem ? [RECEBER] as const : []), ...filtradas.slice(0, LIMITE_NA_TELA)]} chave={n => (n === RECEBER ? n : n.chave)} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista de notas de serviço"
+          linha={n => { if (n === RECEBER) return recebimento.linha; const nota = n as Livre, v = dados?.valores.get(nota.chave), retido = retidoDe(v); return (
+            <ItemVn codigo={<>{nota.numero} · {nota.empresa}</>} selo={<SeloVn tom={nota.cancelada ? 'ruim' : 'bom'}>{nota.cancelada ? 'Cancelada' : 'Válida'}</SeloVn>} titulo={nota.prestador_nome}
+              sub={[dataCurta(nota.emissao_dia), verValores ? (dados?.erros.valores ? '—' : dinheiro(v?.valor_servico)) : '', verValores && retido > 0 ? `líquido ${dinheiro(v?.valor_liquido)}` : '', verValores && v?.descricao ? resumir(v.descricao) : ''].filter(Boolean).join(' · ')} />
+          ); }}
+          detalhe={visto => { if (visto === RECEBER) return recebimento.corpo; const v = visto as Livre; return <ServicoAoLado {...propsDe(todas.find(n => n.chave === v.chave) ?? v)} />; }}
+          aviso={!filtradas.length ? <div className="acn-empty">{semNotas}</div> : limite}
+          semEscolha={<div className="acn-fis-conjunto">{recebimento.corpo}{numeros}</div>}
+          ferramentas={<SobreFis>{recebimento.ajuda}{numeros}</SobreFis>} />
+      ) : (<>
+        {recebimento.corpo}
+        <h3 className="acn-fis-tit">Notas de serviço guardadas</h3>
+        {erroDaLeitura}
+        {vazio ? (
+          <div className="acn-fcad-guardar"><div><strong>Nenhuma nota de serviço guardada ainda.</strong><p className="acn-fcad-dica">{podeLancar ? 'Solte os PDFs (ou os XMLs) das notas de serviço na área acima e clique em "Guardar": as notas aparecem aqui.' : 'Quem é do Fiscal ou do Financeiro e vê valores carrega as notas.'}</p></div></div>
+        ) : (<>
+          {numeros}
+          <div className="acn-fis-barra">{barra}</div>
+          {limite}
           <div className="acn-rolagem">
             <table className="acn-tabela acn-densa">
               <thead><tr><th>Nota de serviço</th><th>Emissão</th><th>Quem prestou</th>{verValores && <th>Serviço</th>}<th>Empresa</th>{verValores && <th>Valor</th>}<th>Situação</th><th>Ações</th></tr></thead>
@@ -191,13 +221,13 @@ export function ListaDeServicos({ dados, carregando, empresasNossas, verValores,
                     </tr>
                   );
                 })}
-                {!filtradas.length && !carregando && <tr><td colSpan={verValores ? 8 : 6} className="acn-centro acn-fraco">Nenhuma nota de serviço com esse filtro.</td></tr>}
+                {!filtradas.length && !carregando && <tr><td colSpan={verValores ? 8 : 6} className="acn-centro acn-fraco">{semNotas}</td></tr>}
               </tbody>
             </table>
           </div>
-        </>
-      )}
-      {notaAberta && <ServicoModal nota={notaAberta} valores={dados?.valores.get(notaAberta.chave)} temXml={comXml.has(notaAberta.chave)} verValores={veValores} quadroDoPdf={quadroDoPdf(notaAberta.chave)} onClose={() => setAberta(null)} />}
-    </>
+        </>)}
+      </>)}
+      {notaAberta && <ServicoModal {...propsDe(notaAberta)} onClose={() => setAberta(null)} />}
+    </AbaFis>
   );
 }
