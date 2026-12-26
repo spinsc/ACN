@@ -143,7 +143,7 @@ export function ConferenciaComOSat({ moldura, notasGuardadas, erroDasGuardadas, 
           {resumo.canceladasQueValem > 0 && <Faixa tom="erro">{resumo.canceladasQueValem} nota(s) foram canceladas na Fazenda e continuam valendo no sistema. Lance o XML do cancelamento (o evento) na visão "Notas" para o sistema saber.</Faixa>}
           {fora.length > 0 && <Faixa tom="atencao">{fora.length} nota(s) guardada(s) da {dono.empresa.codigo}, emitidas no período, não estão nesta relação: {fora.slice(0, 5).map(g => `${g.numero ?? '?'} (${g.emitente_nome || formatarDocumento(g.emitente_cnpj || '')})`).join('; ')}{fora.length > 5 ? '…' : ''}. Pode ser nota de outro período de referência: confira.</Faixa>}
 
-          <div className="acn-fis-barra"><BarraVn direita={<>
+          <div className="acn-fis-junto"><BarraVn direita={<>
             <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={!filtradas.length}>Baixar planilha</Botao>
             <Botao pequeno icone={mdiContentCopy} onClick={copiarChaves} disabled={!resumo.faltam} title="Copia a chave de acesso de cada nota sem XML, uma por linha">Copiar as chaves que faltam</Botao>
           </>}>

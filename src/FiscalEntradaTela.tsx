@@ -619,7 +619,7 @@ export default function FiscalEntradaTela({ currentUser, tela = 'financeiro' }: 
         titulo={temLidos ? `${lidos.length + pdfs.length} arquivo(s) lido(s)` : podeLancar ? 'Soltar XML e PDF' : 'Notas do emissor'}
         sub={[temLidos && `${prontas} pronta(s) para guardar`, temLidos && barrados > 0 && `${barrados} barrada(s)`, progresso && 'lendo os arquivos…', emissor.prontas > 0 && `${emissor.prontas} no emissor para trazer`].filter(Boolean).join(' · ') || undefined} />
     ),
-    corpo: <div className="acn-fis-receber" data-acn-nao-suja>{ajuda}{!emLista && avisoDasEmpresas}{emissor.painel}{areaDeSoltar}{!emLista && avisoDoGuardar}{oQueFoiLido}</div>,
+    corpo: <div className="acn-fis-receber" data-acn-nao-suja>{ajuda}{!emLista && avisoDasEmpresas}{emissor.painel}{areaDeSoltar}{!emLista && avisoDoGuardar}{oQueFoiLido}{emLista && emissor.empresas}</div>,
   };
 
   const moldura: MolduraFis = {
@@ -705,7 +705,7 @@ export default function FiscalEntradaTela({ currentUser, tela = 'financeiro' }: 
           <div className="acn-fcad-guardar"><div><strong>Nenhuma nota de entrada guardada ainda.</strong><p className="acn-fcad-dica">{podeLancar ? 'Solte os XMLs acima e clique em "Guardar": as notas aparecem aqui.' : 'Quem tem a aba Fiscal, Financeiro ou Compras carrega os XMLs.'}</p></div></div>
         ) : (<>
           {numeros}
-          <div className="acn-fis-barra">{barra}</div>
+          <div className="acn-fis-junto">{barra}</div>
           {limite}
           <div className="acn-rolagem">
             <table className="acn-tabela acn-densa">

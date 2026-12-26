@@ -198,7 +198,7 @@ export function ListaDeServicos({ moldura, recebimento, dados, carregando, empre
           <div className="acn-fcad-guardar"><div><strong>Nenhuma nota de serviço guardada ainda.</strong><p className="acn-fcad-dica">{podeLancar ? 'Solte os PDFs (ou os XMLs) das notas de serviço na área acima e clique em "Guardar": as notas aparecem aqui.' : 'Quem é do Fiscal ou do Financeiro e vê valores carrega as notas.'}</p></div></div>
         ) : (<>
           {numeros}
-          <div className="acn-fis-barra">{barra}</div>
+          <div className="acn-fis-junto">{barra}</div>
           {limite}
           <div className="acn-rolagem">
             <table className="acn-tabela acn-densa">

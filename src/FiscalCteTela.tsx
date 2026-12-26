@@ -218,7 +218,7 @@ export function ListaDeFretes({ moldura, recebimento, dados, carregando, notasGu
           <div className="acn-fcad-guardar"><div><strong>Nenhum frete guardado ainda.</strong><p className="acn-fcad-dica">{podeLancar ? 'Solte os XMLs dos conhecimentos de frete (CT-e) na área acima e clique em "Guardar": os fretes aparecem aqui.' : 'Quem tem a aba Fiscal, Financeiro ou Compras carrega os XMLs.'}</p></div></div>
         ) : (<>
           {numeros}
-          <div className="acn-fis-barra">{barra}</div>
+          <div className="acn-fis-junto">{barra}</div>
           {limite}
           <div className="acn-rolagem">
             <table className="acn-tabela acn-densa">

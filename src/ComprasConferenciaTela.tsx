@@ -78,7 +78,7 @@ function NotasDaEntrega({ linha, currentUser, verValores, onMudou, onReler, rotu
   const candidatas = lidas?.candidatas?.candidatas.filter(c => !linha.notas.some(n => n.chave === c.chave)) ?? [];
   return (
     <>
-      <dl className="acn-fcad-dados">
+      <dl className="acn-fcad-dados acn-pcp-caixa">
         <div><dt>Pedido</dt><dd><strong>{linha.numero_pedido || '—'}</strong>{linha.numero_oc ? ` · ${linha.numero_oc}` : ''} · {linha.status_compra}</dd></div>
         <div><dt>Fornecedor</dt><dd>{linha.fornecedor}{linha.empresa ? ` · ${rotuloDaEmpresa(linha.empresa)}` : ''}</dd></div>
         <div><dt>Recebimento</dt><dd>{linha.data_recebimento ? dataCurta(linha.data_recebimento) : 'ainda não recebido'}{linha.nf_digitada ? ` · NF digitada: ${linha.nf_digitada}` : ''}</dd></div>

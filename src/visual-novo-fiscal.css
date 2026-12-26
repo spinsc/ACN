@@ -130,7 +130,7 @@ html body .acn-vn.acn-fis .acn-kpi.clicavel:not(#acn) { grid-template-columns: m
   html body .acn-fis .acn-pcp-topo select.acn-input:not(#acn) { flex: 1 1 90px; min-width: 0; }
 }
 @media (max-width: 639.98px) {
-  .acn-fis-moldura > .acn-vn-tela.acn-fis:not(.acn-vn-rola) { min-height: 690px; }   /* celular baixo: a área rola um pouco, e a lista não some embaixo dos filtros */
+  .acn-fis-moldura > .acn-vn-tela.acn-fis:not(.acn-vn-rola) { min-height: 730px; }   /* celular baixo: a área rola um pouco, e a lista não some embaixo dos filtros */
   html body .acn-vn.acn-fis td .acn-selo:not(#acn) { height: auto; max-width: 100%; white-space: normal; }
 }
 /* com uma nota aberta em tela estreita, a área de soltar também sai do caminho */
@@ -147,21 +147,21 @@ html body .acn-vn.acn-fis .acn-kpi.clicavel:not(#acn) { grid-template-columns: m
 @media (pointer: coarse) { .acn-fis-sobre > summary { min-height: 40px; } }
 
 /* ── Notas de entrada (terceira fatia, 26/12/2026) ── */
-.acn-fis-tit { margin: 18px 0 8px; font-size: 15px; font-weight: 700; color: var(--acn-vn-tinta); }
+html body .acn-vn h3.acn-fis-tit:not(#acn) { margin: 18px 0 8px; font-size: 15px; font-weight: 700; color: var(--acn-vn-tinta); }
 .acn-fis-datas { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; color: var(--acn-vn-apagado); }
 .acn-fis-datas > label { display: inline-flex; align-items: center; gap: 6px; }
 html body .acn-vn .acn-fis-datas .acn-input:not(#acn) { width: 142px; min-height: 40px; }
 /* a barra da Tabela fica junto da tabela, embaixo do que se recebe */
-.acn-fis-barra { container-type: inline-size; margin: 12px 0; }
-.acn-fis-barra > .acn-vn-barra { padding: 0; border: 0; }
-html body .acn-fis .acn-fis-barra select.acn-input:not(#acn) { flex: 0 1 auto; width: auto; max-width: 210px; min-height: 40px; }
-.acn-fis .acn-fis-barra .acn-vn-busca { flex: 1 1 220px; max-width: 320px; }
+.acn-fis-junto { container-type: inline-size; margin: 12px 0; }
+html body .acn-fis .acn-fis-junto > .acn-vn-barra:not(#acn) { margin: 0; padding: 0; border: 0; }
+html body .acn-fis .acn-fis-junto select.acn-input:not(#acn) { flex: 0 1 auto; width: auto; max-width: 210px; min-height: 40px; }
+.acn-fis .acn-fis-junto .acn-vn-busca { flex: 1 1 220px; max-width: 320px; }
 .acn-fis-receber { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 .acn-fis-receber > * { min-width: 0; margin: 0; }
 .acn-vn .acn-fis-receber > .acn-fcad-soltar[data-compacta] { margin: 0; }
 .acn-fis-receber .acn-rolagem, .acn-fis-receber > .acn-ajuda { margin: 0; }
 .acn-vn .acn-fcad-emissor { margin: 0; }
-.acn-vn .acn-fcad-emissor .acn-fcad-acoes { flex-wrap: wrap; justify-content: flex-start; }
+.acn-vn [data-teste='empresas-do-emissor'] .acn-fcad-acoes { flex-wrap: wrap; justify-content: flex-start; }
 .acn-fis-escolha { display: flex; flex-wrap: wrap; gap: 4px 18px; margin: 0; padding: 0; border: 0; font-size: 14px; }
 .acn-fis-escolha > legend { padding: 0 0 4px; font-size: 13px; font-weight: 700; }
 .acn-fis-escolha > label { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; }
@@ -176,9 +176,18 @@ html body .acn-fis .acn-fis-barra select.acn-input:not(#acn) { flex: 0 1 auto; w
 .acn-vn .acn-fcad-tipo select.acn-input:not(#acn) { min-height: 40px; }
 .acn-vn .acn-fpro-forn td { background: var(--acn-vn-folha-2); }
 @container (max-width: 859px) {
-  html body .acn-fis .acn-fis-barra select.acn-input:not(#acn) { flex: 1 1 90px; min-width: 0; }
+  html body .acn-fis .acn-fis-junto select.acn-input:not(#acn) { flex: 1 1 90px; min-width: 0; }
   .acn-fis-datas { flex: 1 1 100%; }
   .acn-fis-datas > label { flex: 1 1 130px; }
   html body .acn-vn .acn-fis-datas .acn-input:not(#acn) { flex: 1 1 100px; width: auto; min-width: 0; }
 }
-@media (max-width: 639.98px) { .acn-fis .acn-fis-barra .acn-vn-busca { max-width: none; flex-basis: 100%; } }
+@media (max-width: 639.98px) { .acn-fis .acn-fis-junto .acn-vn-busca { max-width: none; flex-basis: 100%; } }
+@media (max-width: 639.98px) {
+  /* celular: as datas numa linha e os botões correndo de lado, com Lista e Tabela primeiro, para a lista não sumir embaixo dos filtros */
+  .acn-fis-datas { flex-wrap: nowrap; gap: 8px; }
+  .acn-fis-datas > label { flex: 1 1 0; min-width: 0; gap: 4px; }
+  html body .acn-vn .acn-fis-datas .acn-input:not(#acn) { flex: 1 1 0; width: 0; padding-inline: 6px; font-size: 14px; }
+  .acn-fis .acn-vn-barra > .acn-vn-barra-dir { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; min-width: 0; margin: 0; padding-bottom: 4px; }
+  .acn-fis .acn-vn-barra-dir > * { flex: 0 0 auto; }
+  .acn-fis .acn-vn-barra-dir .acn-vn-visao { order: -1; flex: 0 0 auto; }
+}
