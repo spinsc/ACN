@@ -40,9 +40,11 @@ import { AbasVn, BarraVn, BuscaVn, CartaoVn, SeloVn, TelaVn, VisaoVn } from './V
 import { ItemVn, ListaDetalhe } from './VisualNovoLista';
 import { CartaoDoQuadroVn, ColunaVn, QuadroVn } from './VisualNovoQuadro';
 import { comoBotao } from './VisualNovoPaineis';
+import { JanelaVn } from './VisualNovoJanela';
 import { DetalheDaOpDoCrm, DetalheDoLoteDoCrm } from './CrmDetalhe';
 import { SeloDoPrazoVn } from './PcpDetalhe';
 import { GRUPOS_DAS_OPS, VISOES_DAS_OPS, chaveDaOp, chaveDoLote, ehVisaoDasOps, grupoDasOps, lembrarVisao, menorPrazo, passoDasOps, visaoLembrada } from './CrmLista';
+import './visual-novo-op.css';
 import './visual-novo-pcp.css';
 import './visual-novo-adaptacao.css';
 import './visual-novo-comercial.css';
@@ -3984,12 +3986,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 onLiberadas={() => { setOplsSelecionadas(new Set()); fetchOplsEmAberto(); contarVendasEsperando(); }} />
             )}
             {modalEntregaLote && (
-              <div className="modal-overlay acn-crm-overlay acn-crm-ov-entrega" onClick={e=>{if(e.target===e.currentTarget && !aplicandoLoteOpls){setModalEntregaLote(null);setNomeRecebeuLote('');}}}>
-                <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-entrega" role="dialog" aria-label="Confirmar Entrega">
-                  <div className="acn-modal-cab">
-                    <span className="modal-title"><Icone path={mdiCheckCircleOutline} size={18} />Confirmar Entrega{modalEntregaLote.length>1?` — ${modalEntregaLote.length} unidades`:` — ${modalEntregaLote[0]?.opl}`}</span>
-                  </div>
-                  <div className="acn-modal-corpo acn-form-cheio">
+              <JanelaVn nome="Confirmar Entrega" tamanho="pequena" className="acn-jop-form acn-crm-entrega" classeFundo="acn-crm-fundo-vn acn-crm-ov-entrega" onFechar={aplicandoLoteOpls ? undefined : () => { setModalEntregaLote(null); setNomeRecebeuLote(''); }}
+                titulo={<>Confirmar Entrega{modalEntregaLote.length>1?` — ${modalEntregaLote.length} unidades`:` — ${modalEntregaLote[0]?.opl}`}</>}
+                rodape={<>
+                    <Botao variante="primario" disabled={aplicandoLoteOpls} onClick={confirmarEntregaLote}>
+                      {aplicandoLoteOpls ? 'Aplicando...' : 'Confirmar'}
+                    </Botao>
+                    <Botao disabled={aplicandoLoteOpls} onClick={()=>{setModalEntregaLote(null);setNomeRecebeuLote('');}}>Cancelar</Botao>
+                </>}>
                     <div className="acn-ajuda">
                       {modalEntregaLote.length > 1
                         ? 'O nome informado será registrado como quem recebeu em todas as unidades selecionadas.'
@@ -4001,15 +4005,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                         placeholder="Nome do receptor" value={nomeRecebeuLote} onChange={e=>setNomeRecebeuLote(e.target.value)}
                         onKeyDown={e=>e.key==='Enter' && confirmarEntregaLote()} />
                     </div>
-                  </div>
-                  <div className="acn-modal-rodape acn-sac-rodape">
-                    <Botao variante="primario" disabled={aplicandoLoteOpls} onClick={confirmarEntregaLote}>
-                      {aplicandoLoteOpls ? 'Aplicando...' : 'CONFIRMAR'}
-                    </Botao>
-                    <Botao disabled={aplicandoLoteOpls} onClick={()=>{setModalEntregaLote(null);setNomeRecebeuLote('');}}>Cancelar</Botao>
-                  </div>
-                </div>
-              </div>
+              </JanelaVn>
             )}
           </>,
         };
@@ -4116,7 +4112,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       {painelDasOps?.faixas}
     </div>
   );
-  const semRolar = secaoCrm === 'funil' && ((abaInterna === 'kanban' && !celular) || !!painelDasOps?.naLista);
+  const semRolar = secaoCrm === 'contatos' || ((abaInterna === 'kanban' && !celular) || !!painelDasOps?.naLista);
 
   return (
     <>
@@ -4180,13 +4176,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
       {/* ══════ MODAL CRIAR/EDITAR OP ══════ */}
       {modalOp !== null && (
-        <div className="modal-overlay acn-crm-overlay acn-crm-ov-op">
-          <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-op" role="dialog" aria-label="Venda Direta">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={modalOp?.id ? mdiPencilOutline : formOp._copiaDe ? mdiContentCopy : mdiPlus} size={18} />{modalOp?.id ? 'Editar Venda Direta' : formOp._copiaDe ? 'Copiar card' : 'Nova Venda Direta'}</span>
-            </div>
-
-            <div className="acn-modal-corpo acn-form-cheio">
+        <JanelaVn nome="Venda Direta" tamanho="media" className="acn-jop-form acn-crm-op" classeFundo="acn-crm-fundo-vn acn-crm-ov-op" onFechar={() => setModalOp(null)}
+          titulo={<>{modalOp?.id ? 'Editar Venda Direta' : formOp._copiaDe ? 'Copiar card' : 'Nova Venda Direta'}</>}
+          rodape={<>
+              <Botao variante="primario" onClick={salvarOportunidade} disabled={salvando}>
+                {salvando ? 'Salvando...' : 'Salvar'}
+              </Botao>
+              <Botao onClick={() => setModalOp(null)}>Cancelar</Botao>
+          </>}>
               {!modalOp?.id && formOp._copiaDe && (
                 <Faixa tom="info">Cópia de <strong>{formOp._copiaDe}</strong>. Nada é gravado até salvar. Número do PV, datas, arquivos, formação de preços, histórico, OPs e vendas não vêm junto.</Faixa>
               )}
@@ -4230,7 +4227,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
               {/* ── Campos de contato ── */}
               <div className="acn-quadro tom-info">
-                <div className="acn-quadro-titulo acn-crm-tit-ic"><Icone path={mdiPhoneOutline} size={14} />CONTATO DO CLIENTE *</div>
+                <div className="acn-quadro-titulo acn-crm-tit-ic"><Icone path={mdiPhoneOutline} size={14} />Contato do cliente *</div>
                 <div className="acn-ajuda">Obrigatório: o nome e o telefone ou o e-mail.</div>
                 <div>
                   <label className="acn-label">Nome *</label>
@@ -4266,7 +4263,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
               {/* ── Empresa / Faturamento ── */}
               <div className="acn-quadro tom-atencao">
-                <div className="acn-quadro-titulo acn-crm-tit-ic"><Icone path={mdiDomain} size={14} />EMPRESA / FATURAMENTO</div>
+                <div className="acn-quadro-titulo acn-crm-tit-ic"><Icone path={mdiDomain} size={14} />Empresa e faturamento</div>
                 <div className="acn-grade-2">
                   <div>
                     <label className="acn-label">Empresa Faturante</label>
@@ -4294,26 +4291,25 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   </div>
                 )}
               </div>
-            </div>
-
-            <div className="acn-modal-rodape">
-              <Botao onClick={() => setModalOp(null)}>Cancelar</Botao>
-              <Botao variante="primario" onClick={salvarOportunidade} disabled={salvando}>
-                {salvando ? 'Salvando...' : 'Salvar'}
-              </Botao>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ══════ MODAL CHECKLIST GATE ══════ */}
       {modalGate && (
-        <div className="modal-overlay acn-crm-overlay acn-crm-ov-gate">
-          <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-gate" role="dialog" aria-label="Checklist obrigatório">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiClipboardTextOutline} size={18} />Gate Lean — Checklist Obrigatório</span>
-            </div>
-            <div className="acn-modal-corpo">
+        <JanelaVn nome="Checklist obrigatório" tamanho="pequena" className="acn-jop-form acn-crm-gate" classeFundo="acn-crm-fundo-vn acn-crm-ov-gate" onFechar={() => setModalGate(null)}
+          titulo="Gate Lean — Checklist Obrigatório"
+          rodape={(() => {
+              const ok = modalGate.itens.filter((i)=>i.obrigatorio).every((i)=>modalGate.prog?.find((p)=>p.item_id===i.id&&p.concluido));
+              return (
+                <>
+                  <Botao variante={ok ? 'primario' : 'secundario'} icone={ok ? mdiCheck : mdiLockOutline} className={ok ? undefined : 'pendente'}
+                    onClick={() => { if (ok) { const alvo = modalGate; setModalGate(null); moverCard(alvo.op, alvo.estagioDestId); } }}>
+                    {ok ? 'Avançar Estágio' : 'Itens pendentes'}
+                  </Botao>
+                  <Botao onClick={() => setModalGate(null)}>Cancelar</Botao>
+                </>
+              );
+            })()}>
               <Faixa tom="atencao">
                 Para avançar para <strong>"{getEst(modalGate.estagioDestId)?.nome}"</strong>, conclua os itens obrigatórios:
               </Faixa>
@@ -4322,40 +4318,25 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 {modalGate.itens.map((it) => {
                   const done = !!modalGate.prog?.find((p) => p.item_id === it.id && p.concluido);
                   return (
-                    <div key={it.id} onClick={() => toggleItem(modalGate.op.id, it.id, done)} className="acn-crm-gate-item">
+                    <div key={it.id} {...comoBotao(() => toggleItem(modalGate.op.id, it.id, done))} role="checkbox" aria-checked={done} className="acn-crm-gate-item">
                       <span className={'acn-crm-gate-cx' + (done ? ' ok' : '')}>{done && <Icone path={mdiCheck} size={12} />}</span>
                       <span className="acn-crm-gate-txt">{it.item_texto}</span>
-                      {it.obrigatorio && <span className="acn-crm-gate-obrig">OBRIG.</span>}
+                      {it.obrigatorio && <span className="acn-crm-gate-obrig">Obrigatório</span>}
                     </div>
                   );
                 })}
               </div>
-            </div>
-
-            {(() => {
-              const ok = modalGate.itens.filter((i)=>i.obrigatorio).every((i)=>modalGate.prog?.find((p)=>p.item_id===i.id&&p.concluido));
-              return (
-                <div className="acn-modal-rodape">
-                  <Botao onClick={() => setModalGate(null)}>Cancelar</Botao>
-                  <Botao variante={ok ? 'primario' : 'secundario'} icone={ok ? mdiCheck : mdiLockOutline} className={ok ? undefined : 'pendente'}
-                    onClick={() => { if (ok) { const alvo = modalGate; setModalGate(null); moverCard(alvo.op, alvo.estagioDestId); } }}>
-                    {ok ? 'Avançar Estágio' : 'Itens pendentes'}
-                  </Botao>
-                </div>
-              );
-            })()}
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ══════ MODAL EMPRESA VENCEDORA ══════ */}
       {modalEmpresaVenc && (
-        <div className="modal-overlay acn-crm-overlay acn-crm-ov-emp">
-          <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-emp" role="dialog" aria-label="Venda ganha">
-            <div className="acn-modal-cab">
-              <span className="modal-title acn-crm-tit-ok"><Icone path={mdiTrophyOutline} size={18} />Venda ganha</span>
-            </div>
-            <div className="acn-modal-corpo">
+        <JanelaVn nome="Venda ganha" tamanho="pequena" className="acn-jop-form acn-crm-emp" classeFundo="acn-crm-fundo-vn acn-crm-ov-emp" onFechar={() => setModalEmpresaVenc(null)}
+          titulo="Venda ganha"
+          rodape={<>
+ 
+              <Botao onClick={() => setModalEmpresaVenc(null)}>Cancelar</Botao>
+         </>}>
               <div>
                 <strong>{modalEmpresaVenc.op.titulo}</strong>
               </div>
@@ -4374,22 +4355,19 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   </Botao>
                 ))}
               </div>
-            </div>
-            <div className="acn-modal-rodape">
-              <Botao onClick={() => setModalEmpresaVenc(null)}>Cancelar</Botao>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ══════ MODAL GATE ENVIADO — PV + TEMPERATURA + CONTATO ══════ */}
       {modalEnviado && (
-        <div className="modal-overlay acn-crm-overlay acn-crm-ov-enviado">
-          <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-enviado" role="dialog" aria-label="Enviar Proposta">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiSendOutline} size={18} />Enviar Proposta</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
+        <JanelaVn nome="Enviar Proposta" tamanho="pequena" className="acn-jop-form acn-crm-enviado" classeFundo="acn-crm-fundo-vn acn-crm-ov-enviado" onFechar={salvandoEnviado ? undefined : () => setModalEnviado(null)}
+          titulo="Enviar Proposta"
+          rodape={<>
+              <Botao variante="primario" icone={mdiCheck} onClick={confirmarEnviado} disabled={salvandoEnviado}>
+                {salvandoEnviado ? 'Salvando...' : 'Confirmar Envio'}
+              </Botao>
+              <Botao onClick={() => setModalEnviado(null)} disabled={salvandoEnviado}>Cancelar</Botao>
+          </>}>
               <div><strong>{modalEnviado.op.titulo}</strong></div>
 
               <div>
@@ -4415,9 +4393,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 </div>
                 <div className="acn-crm-temp-opcoes" role="group" aria-label="Temperatura do lead">
                   {([
-                    { v:'frio',   label:'🧊 Frio' },
-                    { v:'morno',  label:'🌤️ Morno' },
-                    { v:'quente', label:'🔥 Quente' },
+                    { v:'frio',   label:'Frio' },
+                    { v:'morno',  label:'Morno' },
+                    { v:'quente', label:'Quente' },
                   ] as const).map(t => (
                     <Botao key={t.v} onClick={() => setTemperaturaSel(t.v)} data-temp={t.v} aria-pressed={temperaturaSel===t.v}
                       className={'acn-crm-temp-opc' + (temperaturaSel===t.v ? ' on' : '')}>
@@ -4436,27 +4414,19 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                     value={enviadoContatoHora} onChange={e => setEnviadoContatoHora(e.target.value)} />
                 </div>
               </div>
-            </div>
-
-            <div className="acn-modal-rodape">
-              <Botao onClick={() => setModalEnviado(null)} disabled={salvandoEnviado}>Cancelar</Botao>
-              <Botao variante="primario" icone={mdiCheck} onClick={confirmarEnviado} disabled={salvandoEnviado}>
-                {salvandoEnviado ? 'Salvando...' : 'Confirmar Envio'}
-              </Botao>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ══════ MODAL EDITAR TEMPERATURA (a qualquer momento) ══════ */}
       {modalEditarTemp && (
-        <div className="modal-overlay acn-crm-overlay acn-crm-ov-temp"
-          onClick={e => { if (e.target === e.currentTarget) setModalEditarTemp(null); }}>
-          <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-temp" role="dialog" aria-label="Temperatura do Lead">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiThermometer} size={18} />Temperatura do Lead</span>
-            </div>
-            <div className="acn-modal-corpo">
+        <JanelaVn nome="Temperatura do Lead" tamanho="pequena" className="acn-jop-form acn-crm-temp" classeFundo="acn-crm-fundo-vn acn-crm-ov-temp" onFechar={salvandoTempEdit ? undefined : () => setModalEditarTemp(null)}
+          titulo="Temperatura do Lead"
+          rodape={<>
+              <Botao variante="primario" icone={mdiCheck} onClick={confirmarEdicaoTemp} disabled={salvandoTempEdit || !tempEditSel}>
+                {salvandoTempEdit ? 'Salvando...' : 'Salvar'}
+              </Botao>
+              <Botao onClick={() => setModalEditarTemp(null)} disabled={salvandoTempEdit}>Cancelar</Botao>
+          </>}>
               <div><strong>{modalEditarTemp.titulo}</strong></div>
               <div>
                 <div className="acn-crm-termo">
@@ -4466,9 +4436,9 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 </div>
                 <div className="acn-crm-temp-opcoes" role="group" aria-label="Temperatura do lead">
                   {([
-                    { v:'frio',   label:'🧊 Frio' },
-                    { v:'morno',  label:'🌤️ Morno' },
-                    { v:'quente', label:'🔥 Quente' },
+                    { v:'frio',   label:'Frio' },
+                    { v:'morno',  label:'Morno' },
+                    { v:'quente', label:'Quente' },
                   ] as const).map(t => (
                     <Botao key={t.v} onClick={() => setTempEditSel(t.v)} data-temp={t.v} aria-pressed={tempEditSel===t.v}
                       className={'acn-crm-temp-opc' + (tempEditSel===t.v ? ' on' : '')}>
@@ -4477,31 +4447,20 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   ))}
                 </div>
               </div>
-            </div>
-            <div className="acn-modal-rodape">
-              <Botao onClick={() => setModalEditarTemp(null)} disabled={salvandoTempEdit}>Cancelar</Botao>
-              <Botao variante="primario" icone={mdiCheck} onClick={confirmarEdicaoTemp} disabled={salvandoTempEdit || !tempEditSel}>
-                {salvandoTempEdit ? 'Salvando...' : 'Salvar'}
-              </Botao>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ══════ AVISO — BLOQUEIO DO ESTÁGIO FATURADO ══════ */}
       {avisoFaturadoBloq && (
-        <div data-acn-nao-fecha className="modal-overlay acn-crm-overlay acn-crm-ov-fat"
-          onClick={() => setAvisoFaturadoBloq(null)}>
-          <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-fatbloq" role="dialog" aria-label="Ainda não pode ir para Faturado"
-            onClick={e => e.stopPropagation()}>
-            <div className="acn-modal-cab">
-              <span className="modal-title acn-crm-tit-bad"><Icone path={mdiCancel} size={18} />Ainda não pode ir para Faturado</span>
-            </div>
-            <div className="acn-modal-corpo">
+        <JanelaVn nome="Ainda não pode ir para Faturado" tamanho="pequena" className="acn-jop-form acn-crm-fatbloq" classeFundo="acn-crm-fundo-vn acn-crm-ov-fat" onFechar={() => setAvisoFaturadoBloq(null)}
+          titulo="Ainda não pode ir para Faturado"
+          rodape={<>
+              <Botao onClick={() => setAvisoFaturadoBloq(null)}>Entendido</Botao>
+          </>}>
               <div><strong>{avisoFaturadoBloq.op.titulo}</strong></div>
               {avisoFaturadoBloq.semOpl ? (
                 <div className="acn-ajuda">
-                  Nenhuma OP está vinculada a esta oportunidade ainda. Lance a OP (botão "📋 Lançar OP") antes de faturar e entregar.
+                  Nenhuma OP está vinculada a esta oportunidade ainda. Lance a OP (botão "Lançar OP") antes de faturar e entregar.
                 </div>
               ) : (
                 <div className="acn-ajuda">
@@ -4514,56 +4473,39 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   <div className="acn-crm-fatbloq-nota">Confirme a entrega na aba Fiscal (tabela "Já Faturados") antes de mover para Faturado.</div>
                 </div>
               )}
-            </div>
-            <div className="acn-modal-rodape">
-              <Botao onClick={() => setAvisoFaturadoBloq(null)}>Entendido</Botao>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ══════ MODAL MOTIVO PERDA ══════ */}
       {modalMotivo && (
-        <div className="modal-overlay acn-crm-overlay acn-crm-ov-motivo">
-          <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-motivo" role="dialog" aria-label="Registrar como Não Vencida/Perdida">
-            <div className="acn-modal-cab">
-              <span className="modal-title acn-crm-tit-bad"><Icone path={mdiCloseCircleOutline} size={18} />Registrar como Não Vencida/Perdida</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
+        <JanelaVn nome="Registrar como Não Vencida/Perdida" tamanho="pequena" className="acn-jop-form acn-crm-motivo" classeFundo="acn-crm-fundo-vn acn-crm-ov-motivo" onFechar={() => setModalMotivo(null)}
+          titulo="Registrar como Não Vencida/Perdida"
+          rodape={<>
+              <Botao variante="perigo" onClick={confirmarPerda}>Confirmar Perda</Botao>
+              <Botao onClick={() => setModalMotivo(null)}>Cancelar</Botao>
+          </>}>
               <div>
                 Por que perdemos <strong>"{modalMotivo.op.titulo}"</strong>?
               </div>
               <CamposDoMotivo id="crm-motivo-perda" valor={motivoTexto} onChange={setMotivoTexto} autoFocus />
               {saidaDoCard.aviso}
-            </div>
-            <div className="acn-modal-rodape">
-              <Botao onClick={() => setModalMotivo(null)}>Cancelar</Botao>
-              <Botao variante="perigo" onClick={confirmarPerda}>Confirmar Perda</Botao>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ══════ MODAL DESISTÊNCIA ══════ */}
       {modalDesist && (
-        <div className="modal-overlay acn-crm-overlay acn-crm-ov-motivo">
-          <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-motivo" role="dialog" aria-label="Registrar Desistência">
-            <div className="acn-modal-cab">
-              <span className="modal-title acn-crm-tit-warn"><Icone path={mdiCancel} size={18} />Registrar Desistência</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
+        <JanelaVn nome="Registrar Desistência" tamanho="pequena" className="acn-jop-form acn-crm-motivo" classeFundo="acn-crm-fundo-vn acn-crm-ov-motivo" onFechar={() => setModalDesist(null)}
+          titulo="Registrar Desistência"
+          rodape={<>
+              <Botao variante="perigo" onClick={confirmarDesistencia}>Confirmar Desistência</Botao>
+              <Botao onClick={() => setModalDesist(null)}>Cancelar</Botao>
+          </>}>
               <div>
                 Motivo da desistência em <strong>"{modalDesist.op.titulo}"</strong>:
               </div>
               <CamposDoMotivo id="crm-motivo-desist" valor={desistTexto} onChange={setDesistTexto} autoFocus />
               {saidaDoCard.aviso}
-            </div>
-            <div className="acn-modal-rodape">
-              <Botao onClick={() => setModalDesist(null)}>Cancelar</Botao>
-              <Botao variante="perigo" onClick={confirmarDesistencia}>Confirmar Desistência</Botao>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ══════ MODAL SOLICITAR ANÁLISE ══════ */}
@@ -4581,17 +4523,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
       {/* ══════ MODAL ANDAMENTO ══════ */}
       {modalAndamento && (
-        <div className="modal-overlay acn-crm-overlay acn-crm-ov-and" onClick={()=>setModalAndamento(null)}>
-          <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-and" role="dialog" aria-label="Andamento da Negociação" onClick={e=>e.stopPropagation()}>
-            {/* Header */}
-            <div className="acn-modal-cab">
-              <div>
-                <span className="modal-title"><Icone path={mdiNoteTextOutline} size={18} />Andamento da Negociação</span>
-                <div className="acn-ajuda">{modalAndamento.titulo}</div>
-              </div>
-              <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={()=>setModalAndamento(null)} />
-            </div>
-            <div className="acn-modal-corpo">
+        <JanelaVn nome="Andamento da Negociação" tamanho="media" className="acn-jop-form acn-crm-and" classeFundo="acn-crm-fundo-vn acn-crm-ov-and" onFechar={() => setModalAndamento(null)}
+          titulo="Andamento da Negociação" sub={modalAndamento.titulo}>
               {/* Nova observação */}
               <div className="acn-quadro acn-crm-and-nova">
                 <div className="acn-quadro-titulo acn-crm-tit-ic"><Icone path={mdiPencilOutline} size={14} />Nova atualização</div>
@@ -4634,20 +4567,17 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   </div>
                 ))}
               </div>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ══════ MODAL CONVERTER VENDA DIRETA → LICITAÇÃO/ATA ══════ */}
       {modalConverterLicit && (
-        <div className="modal-overlay acn-crm-overlay acn-crm-ov-conv"
-          onClick={e => { if (e.target===e.currentTarget) setModalConverterLicit(null); }}>
-          <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-conv" role="dialog" aria-label="Converter para Licitação / Adesão a ATA">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiBankOutline} size={18} />Converter para Licitação / Adesão a ATA</span>
-            </div>
-            <div className="acn-modal-corpo">
+        <JanelaVn nome="Converter para Licitação / Adesão a ATA" tamanho="pequena" className="acn-jop-form acn-crm-conv" classeFundo="acn-crm-fundo-vn acn-crm-ov-conv" onFechar={() => setModalConverterLicit(null)}
+          titulo="Converter para Licitação / Adesão a ATA"
+          rodape={<>
+ 
+              <Botao onClick={() => setModalConverterLicit(null)}>Cancelar</Botao>
+         </>}>
               <div className="acn-quadro tom-info">
                 <strong>{modalConverterLicit.titulo}</strong>
                 {modalConverterLicit.orgao && <div className="acn-ajuda">{modalConverterLicit.orgao}</div>}
@@ -4669,23 +4599,16 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   </span>
                 </Botao>
               </div>
-            </div>
-            <div className="acn-modal-rodape">
-              <Botao onClick={() => setModalConverterLicit(null)}>Cancelar</Botao>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ══════ MODAL VINCULAR A PROCESSO LICITATÓRIO ══════ */}
       {modalVincularLicit && (
-        <div className="modal-overlay acn-crm-overlay acn-crm-ov-vinc"
-          onClick={e => { if (e.target===e.currentTarget) setModalVincularLicit(null); }}>
-          <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-vinc" role="dialog" aria-label="Vincular a Processo Licitatório">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={mdiLinkVariant} size={18} />Vincular a Processo Licitatório</span>
-            </div>
-            <div className="acn-modal-corpo">
+        <JanelaVn nome="Vincular a Processo Licitatório" tamanho="pequena" className="acn-jop-form acn-crm-vinc" classeFundo="acn-crm-fundo-vn acn-crm-ov-vinc" onFechar={() => setModalVincularLicit(null)}
+          titulo="Vincular a Processo Licitatório"
+          rodape={<>
+              <Botao onClick={() => setModalVincularLicit(null)}>Fechar</Botao>
+          </>}>
               <div className="acn-quadro tom-info">
                 <div><strong>{modalVincularLicit.titulo}</strong> {modalVincularLicit.numero_pv && <span className="acn-txt-info">· PV {modalVincularLicit.numero_pv}</span>}</div>
               </div>
@@ -4700,7 +4623,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               )}
 
               <input className="acn-input"
-                placeholder="🔍 Buscar por número, nome do projeto ou órgão..."
+                placeholder="Buscar por número, nome do projeto ou órgão..." aria-label="Buscar o processo por número, nome do projeto ou órgão"
                 value={buscaVincularLicit}
                 onChange={async e => {
                   const v = e.target.value;
@@ -4719,7 +4642,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
               <div className="acn-crm-vinc-lista">
                 {resultVincularLicit.map(lic => (
-                  <div key={lic.id} onClick={() => ligarProcesso(lic.id)} className="acn-crm-vinc-item">
+                  <div key={lic.id} {...comoBotao(() => ligarProcesso(lic.id))} className="acn-crm-vinc-item">
                     <div className="acn-forte">{lic.numero} — {lic.nome_projeto}</div>
                     <div className="acn-ajuda">{lic.orgao} · {lic.status}</div>
                   </div>
@@ -4729,24 +4652,21 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   <div className="acn-empty acn-crm-vazio">Nenhum processo encontrado</div>
                 )}
               </div>
-            </div>
-            <div className="acn-modal-rodape">
-              <Botao onClick={() => setModalVincularLicit(null)}>Fechar</Botao>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ══════ MODAL CONVERTER OP/OS ══════ */}
       {modalConverter && (
-        <div className="modal-overlay acn-crm-overlay acn-crm-ov-os">
-          <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-os" role="dialog" aria-label="Negócio Ganho — Lançar no Sistema">
-            <div className="acn-modal-cab">
-              <span className="modal-title acn-crm-tit-ok"><Icone path={mdiTrophyOutline} size={18} />Negócio Ganho — Lançar no Sistema</span>
-            </div>
-            <div className="acn-modal-corpo">
+        <JanelaVn nome="Negócio Ganho — Lançar no Sistema" tamanho="pequena" className="acn-jop-form acn-crm-os" classeFundo="acn-crm-fundo-vn acn-crm-ov-os" onFechar={() => setModalConverter(null)}
+          titulo="Negócio Ganho — Lançar no Sistema"
+          rodape={<>
+              <Botao variante="primario" icone={mdiWrenchOutline} onClick={converterGanho} disabled={salvando}>
+                {salvando ? 'Criando...' : 'Criar OS'}
+              </Botao>
+              <Botao onClick={() => setModalConverter(null)}>Cancelar</Botao>
+          </>}>
               <div className="acn-quadro tom-ok">
-                <div className="acn-quadro-titulo">OPORTUNIDADE</div>
+                <div className="acn-quadro-titulo">Oportunidade</div>
                 <div className="acn-forte">{modalConverter.titulo}</div>
                 {modalConverter.orgao && <div className="acn-ajuda">{modalConverter.orgao}</div>}
                 <div className="acn-txt-ok">{fmtMoeda(modalConverter.valor_registrado)}</div>
@@ -4755,27 +4675,19 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               <div className="acn-ajuda">
                 Número da OS será gerado automaticamente.
               </div>
-            </div>
-
-            <div className="acn-modal-rodape">
-              <Botao onClick={() => setModalConverter(null)}>Cancelar</Botao>
-              <Botao variante="primario" icone={mdiWrenchOutline} onClick={converterGanho} disabled={salvando}>
-                {salvando ? 'Criando...' : 'Criar OS'}
-              </Botao>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ══════ MODAL VENDA / ADESÃO ══════ */}
       {modalVenda && (
-        <div className="modal-overlay acn-crm-overlay acn-crm-ov-venda"
-          onClick={e => { if (e.target===e.currentTarget) setModalVenda(null); }}>
-          <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-venda" role="dialog" aria-label="Venda / Adesão">
-            <div className="acn-modal-cab">
-              <span className="modal-title"><Icone path={modalVenda.venda ? mdiPencilOutline : mdiPlus} size={18} />{modalVenda.venda ? 'Editar Venda' : 'Registrar Venda / Adesão'}</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
+        <JanelaVn nome="Venda / Adesão" tamanho="media" className="acn-jop-form acn-crm-venda" classeFundo="acn-crm-fundo-vn acn-crm-ov-venda" onFechar={() => setModalVenda(null)}
+          titulo={<>{modalVenda.venda ? 'Editar Venda' : 'Registrar Venda / Adesão'}</>}
+          rodape={<>
+              <Botao variante="primario" onClick={salvarVenda} disabled={salvando}>
+                {salvando ? 'Salvando...' : 'Salvar Venda Filha'}
+              </Botao>
+              <Botao onClick={() => setModalVenda(null)}>Cancelar</Botao>
+          </>}>
               {modalVenda.op && (
                 <div className="acn-quadro tom-ok acn-crm-venda-op">
                   <strong>{modalVenda.op.titulo}</strong>
@@ -4813,8 +4725,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 <label className="acn-label">Status Faturamento</label>
                 <select className="acn-input" value={formVenda.status_faturamento} onChange={e => setFormVenda((f) => ({...f, status_faturamento: e.target.value}))}>
                   <option value="pendente">Pendente</option>
-                  <option value="faturado">✓ Faturado</option>
-                  <option value="cancelado">✕ Cancelado</option>
+                  <option value="faturado">Faturado</option>
+                  <option value="cancelado">Cancelado</option>
                 </select>
               </div>
 
@@ -4850,16 +4762,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   placeholder="Notas adicionais sobre esta venda / adesão... @Nome para mencionar"
                   onChange={v => setFormVenda((f) => ({...f, observacoes:v}))} />
               </div>
-            </div>
-
-            <div className="acn-modal-rodape">
-              <Botao onClick={() => setModalVenda(null)}>Cancelar</Botao>
-              <Botao variante="primario" onClick={salvarVenda} disabled={salvando}>
-                {salvando ? 'Salvando...' : 'Salvar Venda Filha'}
-              </Botao>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* ── Modal Compras ─────────────────────────────────────────── */}
@@ -4884,7 +4787,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       {/* ══════ MODAL ABRIR — split-screen ══════ */}
       {modalAbrir && abrirMinimized && (
         // 12e42 (09/10/2026): só a aparência — a barra no molde da das Licitações; restaurar e fechar fazem o mesmo de antes
-        <div className="acn-crm-ab-min">
+        <div className="acn-crm-ab-min acn-vn">
           <div className="acn-crm-ab-min-txt">
             <Icone path={modalAbrir.funil === 'licitacao' ? mdiGavel : mdiBriefcaseOutline} size={16} />
             <span>{modalAbrir.titulo}</span>
@@ -4902,7 +4805,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         </div>
       )}
       {modalAbrir && !abrirMinimized && (
-        <div className="acn-crm-ab-fundo">
+        <div className="acn-crm-ab-fundo acn-vn">
           <div ref={abrirContainerRef} className="acn-crm-ab-raiz">
 
             {/* ── ESQUERDO: formulário editável ── */}
@@ -4912,7 +4815,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               <div className="acn-crm-ab-cab">
                 <div>
                   <div className="acn-crm-ab-funil">
-                    {modalAbrir.funil === 'licitacao' ? 'LICITAÇÃO CRM' : 'VENDA DIRETA'}
+                    {modalAbrir.funil === 'licitacao' ? 'Licitação no CRM' : 'Venda direta'}
                   </div>
                   <div className="acn-crm-ab-titulo">{modalAbrir.titulo}</div>
                   {modalAbrir.orgao && <div className="acn-fraco">{modalAbrir.orgao}</div>}
@@ -4945,7 +4848,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   <div className="acn-crm-ab-campo">
                     <div className="acn-label">Tipo de Licitação</div>
                     <div className="acn-crm-ab-radios">
-                      {([['ordinaria','📄 Ordinária'],['ata','📋 Ata de Registro']] as const).map(([t,label]) => (
+                      {([['ordinaria','Ordinária'],['ata','Ata de Registro']] as const).map(([t,label]) => (
                         <label key={t} className="acn-crm-ab-radio">
                           <input type="radio" checked={formOp.tipo_licitacao===t} onChange={() => setFormOp((f) => ({...f, tipo_licitacao:t}))} />
                           {label}
@@ -5022,7 +4925,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                       {modalAbrir.funil === 'venda_direta' && (
                         <div className="acn-crm-ab-linha">
                           <span className="acn-forte">Temperatura:</span>
-                          <span>{opAtual.temperatura === 'quente' ? '🔥 Quente' : opAtual.temperatura === 'morno' ? '🌤️ Morno' : opAtual.temperatura === 'frio' ? '🧊 Frio' : 'não definida'}</span>
+                          <span>{opAtual.temperatura === 'quente' ? 'Quente' : opAtual.temperatura === 'morno' ? 'Morno' : opAtual.temperatura === 'frio' ? 'Frio' : 'não definida'}</span>
                           <Botao pequeno variante="discreto" icone={mdiPencilOutline} onClick={() => { setModalEditarTemp(opAtual); setTempEditSel((opAtual.temperatura || '') as Temperatura); }}>Mudar</Botao>
                         </div>
                       )}
@@ -5362,13 +5265,14 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     {/* ── Modal Lançamento em Lote (chassi/placa/CNPJ por unidade desmembrada) ── */}
     {/* 12e42 (09/10/2026): só a aparência — janela no molde do guia (acn-modal-cadastro). Os campos, o "colar do Excel", o veículo do lote e a gravação são os de antes. */}
     {modalLote && (
-      <div className="modal-overlay acn-crm-overlay acn-crm-ov-lote"
-        onClick={e => { if (e.target===e.currentTarget) setModalLote(null); }}>
-        <div className="modal-box acn-modal-cadastro acn-crm-jan acn-crm-lote" role="dialog" aria-label="Lançar chassi, placa e CNPJ do lote">
-          <div className="acn-modal-cab">
-            <span className="modal-title"><Icone path={mdiCar} size={18} />Lançar Chassi/Placa/CNPJ — Lote {baseOplDe(modalLote[0]?.opl)}</span>
-          </div>
-          <div className="acn-modal-corpo acn-form-cheio">
+      <JanelaVn nome="Lançar chassi, placa e CNPJ do lote" tamanho="media" className="acn-jop-form acn-crm-lote" classeFundo="acn-crm-fundo-vn acn-crm-ov-lote" onFechar={() => setModalLote(null)}
+        titulo={<>Lançar Chassi/Placa/CNPJ — Lote {baseOplDe(modalLote[0]?.opl)}</>}
+        rodape={<>
+            <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarLote} disabled={loteSalvando}>
+              {loteSalvando ? 'Salvando...' : `Salvar ${modalLote.length} Unidades`}
+            </Botao>
+            <Botao onClick={() => setModalLote(null)}>Cancelar</Botao>
+        </>}>
             <div className="acn-ajuda">
               {modalLote.length} unidades. Cada veículo pode ter seu próprio CNPJ de faturamento, diferente do cliente.
               {modalLoteFora > 0 && <> As {modalLoteFora} unidade(s) de envio deste lote ficam de fora: não têm chassi nem placa.</>}
@@ -5428,15 +5332,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 </div>
               ))}
             </div>
-          </div>
-          <div className="acn-modal-rodape">
-            <Botao onClick={() => setModalLote(null)}>Cancelar</Botao>
-            <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarLote} disabled={loteSalvando}>
-              {loteSalvando ? 'Salvando...' : `Salvar ${modalLote.length} Unidades`}
-            </Botao>
-          </div>
-        </div>
-      </div>
+      </JanelaVn>
     )}
 
     {/* ── Modal de edição da OP (substituiu a edição dentro da linha) ── */}

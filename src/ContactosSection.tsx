@@ -10,7 +10,15 @@ import Linkify from './Linkify';
 import { combinaBusca } from './SearchUtils';
 import RichTextInput, { htmlSeguro } from './RichTextInput';
 import { confirmar, mostrarAviso } from './Feedback';
-import { Botao, Faixa } from './Interface';
+import { Botao, Chips, Faixa } from './Interface';
+import Icone from './Icone';
+import { mdiDomain, mdiEmailOutline, mdiHandshakeOutline, mdiMessageTextOutline, mdiMicrophoneOutline, mdiNoteTextOutline, mdiPaperclip, mdiPencilOutline, mdiPhoneOutline, mdiPlus, mdiTrashCanOutline } from '@mdi/js';
+import { AcoesVn, BarraVn, BuscaVn, DadosVn, ParteVn, SeloVn, TituloVn } from './VisualNovo';   // visual novo (etapa 15, 26/12/2026): a lista com a ficha ao lado
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
+import type { TomVn } from './VisualNovoRegras';
+import './visual-novo-op.css';
+import './visual-novo-comercial.css';
 import { CampoTelefone } from './CampoTelefone';
 import { erroDeTelefone, telefoneParaGravar } from './Telefone';
 import { perfilComPoderes } from './utils/permissoes';
@@ -34,20 +42,21 @@ const fmtTel = (n: string | null) => {
 
 
 
-const initials = (nome: string) =>
-  nome.split(' ').filter(Boolean).slice(0, 2).map(p => p[0]).join('').toUpperCase();
-
-// 12e63 (14/10/2026): o tom do avatar (um de seis) sai da letra inicial e vai ao CSS pelo atributo data-tom; antes era uma lista de cores aqui dentro
-const tomDoAvatar = (ini: string) => ini.charCodeAt(0) % 6;
-
-const TIPO_ICON: Record<string, string> = {
-  ligacao:  '📞',
-  whatsapp: '💬',
-  email:    '📧',
-  reuniao:  '🤝',
-  visita:   '🏢',
-  outro:    '📝',
+/** o que cada tipo gravado mostra na tela (o valor gravado não muda) */
+const TIPOS: Record<string, { rotulo: string; icone: string }> = {
+  ligacao:  { rotulo: 'Ligação', icone: mdiPhoneOutline },
+  whatsapp: { rotulo: 'WhatsApp', icone: mdiMessageTextOutline },
+  email:    { rotulo: 'E-mail', icone: mdiEmailOutline },
+  reuniao:  { rotulo: 'Reunião', icone: mdiHandshakeOutline },
+  visita:   { rotulo: 'Visita', icone: mdiDomain },
+  outro:    { rotulo: 'Outro', icone: mdiNoteTextOutline },
 };
+const RESULTADOS: Record<string, { rotulo: string; tom: TomVn }> = {
+  positivo: { rotulo: 'Positivo', tom: 'bom' }, neutro: { rotulo: 'Neutro', tom: 'neutro' }, negativo: { rotulo: 'Negativo', tom: 'atencao' },
+};
+
+/** escolher um tipo ou resultado conta como mudança na janela (a pergunta de salvar ao clicar fora) */
+const avisarMudanca = (e: React.MouseEvent<HTMLElement>) => { if (e.target instanceof Element && e.target.closest('button')) e.currentTarget.dispatchEvent(new CustomEvent('acn:alterado', { bubbles: true, detail: { antes: '', agora: 'escolhido' } })); };
 
 const VAZIO_CONTATO: Livre = {
   nome: '', cargo: '', empresa: '', cliente_id: null, _cliente_nome: '',
@@ -93,7 +102,6 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
   const [busca, setBusca]             = useState('');
   const [filtroOp, setFiltroOp]       = useState('');
   const [contatoSel, setContatoSel]   = useState<Livre | null>(null);
-  const [abaDetalhe, setAbaDetalhe]   = useState<'info'|'historico'>('info');
 
   // modais
   const [modalContato, setModalContato]     = useState<Livre | null>(null); // null=fechado, {}=novo, obj=editar
@@ -274,325 +282,130 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
   };
 
   // ─────────────────────────────────────────────────────────────────────────
-  // RENDER CARD CONTATO
+  // A FICHA DO CONTATO (ao lado da lista)
   // ─────────────────────────────────────────────────────────────────────────
-  const renderCard = (c: Livre) => {
-    const isSel = contatoSel?.id === c.id;
-    const nInter = interacoes.filter(i => i.contato_id === c.id).length;
-    const ini    = initials(c.nome);
-
+  const registrar = (c: Livre) => { setModalInteracao({ contato: c }); setFormI(interacaoVazia()); };
+  const ficha = (c: Livre) => {
+    const interacoesC = interacoesContato(c.id);
+    const opsC = opsContato(c);
+    const dados = [
+      { rotulo: 'WhatsApp', valor: c.whatsapp ? fmtTel(c.whatsapp) : null }, { rotulo: 'E-mail', valor: c.email }, { rotulo: 'Telefone', valor: c.telefone },
+      { rotulo: 'LinkedIn', valor: c.linkedin && <a href={c.linkedin} target="_blank" rel="noreferrer">{c.linkedin}</a> }, { rotulo: 'Foco ID', valor: c.foco_id },
+    ].filter(d => d.valor);
     return (
-      <div key={c.id} onClick={() => { setContatoSel(isSel ? null : c); setAbaDetalhe('info'); }}
-        className={'acn-ctt-card' + (isSel ? ' sel' : '')}>
-        <div className="acn-ctt-card-lin">
-          {/* Avatar */}
-          <div className="acn-ctt-av" data-tom={tomDoAvatar(ini)}>
-            {ini}
-          </div>
-          {/* Info */}
-          <div className="acn-ctt-card-info">
-            <div className="acn-ctt-card-nome">{c.nome}</div>
-            {(c.cargo || c.empresa) && (
-              <div className="acn-ctt-card-cargo">
-                {[c.cargo, c.empresa].filter(Boolean).join(' · ')}
-              </div>
-            )}
-            <div className="acn-ctt-pils">
-              {c.whatsapp && (
-                <span className="acn-ctt-pil acn-ctt-pil-wa">
-                  💬 {fmtTel(c.whatsapp)}
-                </span>
-              )}
-              {c.email && (
-                <span className="acn-ctt-pil acn-ctt-pil-email">
-                  📧
-                </span>
-              )}
-              {nInter > 0 && (
-                <span className="acn-ctt-pil acn-ctt-pil-int">
-                  {nInter} {nInter !== 1 ? 'interações' : 'interação'}
-                </span>
-              )}
-            </div>
-            {veTodos && c.operador_nome && (
-              <div className="acn-ctt-card-op">👤 {c.operador_nome}</div>
-            )}
-          </div>
-        </div>
+      <div data-teste="ficha-contato">
+        <TituloVn sub={[c.cargo, c.empresa].filter(Boolean).join(' — ') || undefined}>{c.nome}</TituloVn>
+        <AcoesVn fim={(veTodos || ehEu(currentUser, c, 'operador_nome')) && <Botao variante="perigo-sec" icone={mdiTrashCanOutline} onClick={() => excluirContato(c)}>Excluir</Botao>}>
+          <Botao variante="primario" icone={mdiPlus} onClick={() => registrar(c)}>Registrar contato</Botao>
+          <Botao icone={mdiPencilOutline} onClick={() => { setFormC({ ...VAZIO_CONTATO, ...c }); setModalContato(c); }}>Editar</Botao>
+        </AcoesVn>
+        {dados.length > 0 && <DadosVn dados={dados} />}
+        {c.observacoes && <ParteVn titulo="Observações"><div className="acn-crm-ctt-caixa" dangerouslySetInnerHTML={{ __html: htmlSeguro(c.observacoes) }} /></ParteVn>}
+        {opsC.length > 0 && (
+          <ParteVn titulo={`Oportunidades (${opsC.length})`}>
+            <ul className="acn-crm-ctt-caixa acn-crm-ctt-ops">{opsC.map(op => <li key={op.id}><strong>{op.titulo}</strong> <span>{op.funil === 'licitacao' ? 'Licitação' : 'Venda direta'}</span></li>)}</ul>
+          </ParteVn>
+        )}
+        <ParteVn titulo={`Histórico (${interacoesC.length})`} extra={<Botao pequeno icone={mdiPlus} onClick={() => registrar(c)}>Nova interação</Botao>}>
+          {interacoesC.length === 0 ? <div className="acn-empty">{falhas.interacoes ? 'Não foi possível carregar o histórico.' : 'Nenhuma interação registrada ainda.'}</div>
+            : <ol className="acn-crm-ctt-hist">{interacoesC.map(i => (
+              <li key={i.id}>
+                <div className="acn-crm-ctt-hist-cab">
+                  <strong><Icone path={TIPOS[i.tipo]?.icone || mdiNoteTextOutline} size={16} />{TIPOS[i.tipo]?.rotulo || i.tipo}</strong>
+                  {i.resultado && <SeloVn tom={RESULTADOS[i.resultado]?.tom}>{RESULTADOS[i.resultado]?.rotulo || i.resultado}</SeloVn>}
+                  <span>{[fmtDT(i.data_interacao), i.operador_nome].filter(Boolean).join(' · ')}</span>
+                </div>
+                {i.descricao && <div className="acn-crm-ctt-texto"><Linkify text={i.descricao} /></div>}
+                {i.transcricao && <div className="acn-crm-ctt-transcricao"><b>Transcrição</b><div className="acn-crm-ctt-texto">{i.transcricao}</div></div>}
+                {i.audio_url && !i.transcricao && (
+                  <div className="acn-crm-ctt-audio"><a href={i.audio_url} target="_blank" rel="noreferrer">Ouvir áudio</a><BotaoBaixarArquivo valor={i.audio_url} nome="Audio" /></div>
+                )}
+              </li>
+            ))}</ol>}
+        </ParteVn>
+        <p className="acn-ajuda">Cadastrado por {c.operador_nome || '—'}</p>
       </div>
     );
   };
 
-  // ─────────────────────────────────────────────────────────────────────────
-  // RENDER PAINEL DETALHE
-  // ─────────────────────────────────────────────────────────────────────────
-  const renderDetalhe = () => {
-    if (!contatoSel) return null;
-    const c = contatoSel;
-    const ini = initials(c.nome);
-    const interacoesC = interacoesContato(c.id);
-    const opsC = opsContato(c);
-
-    return (
-      <div className="acn-ctt-det">
-        {/* Header do painel */}
-        <div className="acn-ctt-det-cab">
-          <div className="acn-ctt-det-id">
-            <div className="acn-ctt-av acn-ctt-av-g" data-tom={tomDoAvatar(ini)}>
-              {ini}
-            </div>
-            <div className="acn-ctt-det-quem">
-              <div className="acn-ctt-det-nome">{c.nome}</div>
-              {(c.cargo || c.empresa) && (
-                <div className="acn-ctt-det-cargo">{[c.cargo, c.empresa].filter(Boolean).join(' — ')}</div>
-              )}
-            </div>
-            <Botao variante="discreto" className="acn-ctt-b acn-ctt-fechar" onClick={() => setContatoSel(null)}>✕</Botao>
-          </div>
-
-          {/* Ações rápidas */}
-          <div className="acn-ctt-acoes">
-            <Botao variante="primario" pequeno
-              onClick={() => { setModalInteracao({ contato: c }); setFormI(interacaoVazia()); }}>
-              + Registrar contato
-            </Botao>
-            <Botao variante="secundario" pequeno
-              onClick={() => { setFormC({ ...VAZIO_CONTATO, ...c }); setModalContato(c); }}>
-              ✏️ Editar
-            </Botao>
-            {(veTodos || ehEu(currentUser, c, 'operador_nome')) && (
-              <Botao variante="perigo" pequeno onClick={() => excluirContato(c)}>✕</Botao>
-            )}
-          </div>
-        </div>
-
-        {/* Abas internas */}
-        <div className="acn-ctt-abas">
-          {([
-            ['info',     'ℹ️ Info'],
-            ['historico', `📋 Histórico (${interacoesC.length})`],
-          ] as const).map(([aba, label]) => {
-            return (
-              <div key={aba} onClick={() => setAbaDetalhe(aba)}
-                className={'acn-ctt-aba' + (abaDetalhe===aba ? ' ativa' : '')}>
-                <span>{label}</span>
-              </div>
-            );
-          })}
-        </div>
-
-        {/* Conteúdo aba */}
-        <div className="acn-ctt-aba-corpo">
-
-          {/* ── Info ── */}
-          {abaDetalhe === 'info' && (
-            <div>
-              {[
-                { label:'WhatsApp', val: c.whatsapp ? fmtTel(c.whatsapp) : null, icon:'💬' },
-                { label:'E-mail',   val: c.email,    icon:'📧' },
-                { label:'Telefone', val: c.telefone,  icon:'📞' },
-                { label:'LinkedIn', val: c.linkedin,  icon:'🔗', link: c.linkedin },
-              ].filter(r => r.val).map(({ label, val, icon, link }) => (
-                <div key={label} className="acn-ctt-info-lin">
-                  <span className="acn-ctt-info-ic">{icon}</span>
-                  <div>
-                    <div className="acn-ctt-info-rot">{label}</div>
-                    {link ? (
-                      <a href={link} target="_blank" rel="noreferrer" className="acn-ctt-info-lnk">{val}</a>
-                    ) : (
-                      <div className="acn-ctt-info-val">{val}</div>
-                    )}
-                  </div>
-                </div>
-              ))}
-
-              {c.foco_id && (
-                <div className="acn-ctt-foco">
-                  🔗 Foco ID: <code>{c.foco_id}</code>
-                </div>
-              )}
-
-              {c.observacoes && (
-                <div className="acn-ctt-obs"
-                  dangerouslySetInnerHTML={{ __html: htmlSeguro(c.observacoes) }} />
-              )}
-
-              {/* Oportunidades ligadas */}
-              {opsC.length > 0 && (
-                <div className="acn-ctt-ops">
-                  <div className="acn-ctt-ops-tit">Oportunidades</div>
-                  {opsC.map(op => (
-                    <div key={op.id} className="acn-ctt-op">
-                      <div className="acn-ctt-op-tit">{op.titulo}</div>
-                      <div className="acn-ctt-op-funil">{op.funil === 'licitacao' ? '🏛️ Licitação' : '💼 Venda Direta'}</div>
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {/* Quem cadastrou */}
-              <div className="acn-ctt-quem-cadastrou">
-                Cadastrado por {c.operador_nome || '—'}
-              </div>
-            </div>
-          )}
-
-          {/* ── Histórico de interações ── */}
-          {abaDetalhe === 'historico' && (
-            <div>
-              <Botao variante="primario" pequeno className="acn-ctt-nova-int"
-                onClick={() => { setModalInteracao({ contato: c }); setFormI(interacaoVazia()); }}>
-                + Nova interação
-              </Botao>
-
-              {interacoesC.length === 0 ? (
-                <div className="acn-ctt-sem">
-                  {falhas.interacoes ? 'Não foi possível carregar o histórico.' : 'Nenhuma interação registrada ainda.'}
-                </div>
-              ) : interacoesC.map(i => (
-                <div key={i.id} className="acn-ctt-int">
-                  <div className="acn-ctt-int-cab">
-                    <span className="acn-ctt-int-ic">{TIPO_ICON[i.tipo] || '📝'}</span>
-                    <div className="acn-ctt-int-meio">
-                      <span className="acn-ctt-int-tipo" data-tipo={i.tipo}>
-                        {i.tipo}
-                      </span>
-                      {i.resultado && (
-                        <span className="acn-ctt-int-res" data-res={i.resultado}>
-                          {i.resultado}
-                        </span>
-                      )}
-                    </div>
-                    <span className="acn-ctt-int-data">{fmtDT(i.data_interacao)}</span>
-                  </div>
-                  {i.descricao && (
-                    <div className="acn-ctt-int-desc"><Linkify text={i.descricao} /></div>
-                  )}
-                  {i.transcricao && (
-                    <div className="acn-ctt-int-trans">
-                      <div className="acn-ctt-int-trans-tit">🎙️ Transcrição</div>
-                      <div className="acn-ctt-int-trans-tx">
-                        {i.transcricao}
-                      </div>
-                    </div>
-                  )}
-                  {i.audio_url && !i.transcricao && (
-                    <div className="acn-ctt-int-aud">
-                      <a href={i.audio_url} target="_blank" rel="noreferrer"
-                        className="acn-ctt-int-aud-lnk">🎵 Ouvir áudio</a>
-                      <BotaoBaixarArquivo valor={i.audio_url} nome="Audio" />
-                    </div>
-                  )}
-                  <div className="acn-ctt-int-op">{i.operador_nome}</div>
-                </div>
-              ))}
-            </div>
-          )}
-
-        </div>
-      </div>
-    );
+  const linha = (c: Livre) => {
+    const n = interacoes.filter(i => i.contato_id === c.id).length;
+    return <ItemVn codigo={c.nome} selo={n > 0 && <SeloVn>{n} {n !== 1 ? 'interações' : 'interação'}</SeloVn>} titulo={[c.cargo, c.empresa].filter(Boolean).join(' · ') || undefined}
+      sub={[c.whatsapp && fmtTel(c.whatsapp), c.email, veTodos && c.operador_nome].filter(Boolean).join(' · ') || undefined} />;
   };
 
   // ─────────────────────────────────────────────────────────────────────────
   // RENDER PRINCIPAL
   // ─────────────────────────────────────────────────────────────────────────
-  if (loading) return <div className="acn-ctt-carregando">Carregando contatos...</div>;
+  if (loading) return <div className="acn-empty acn-crm-vazio">Carregando contatos...</div>;
 
   return (
-    <div className="acn-ctt-raiz">
-      {/* ── Toolbar ── */}
-      <div className="acn-ctt-barra">
-        <Botao variante="secundario" pequeno
-          onClick={() => { setFormC({ ...VAZIO_CONTATO, operador_nome: currentUser?.nome }); setModalContato({}); }}>
-          + Novo Contato
-        </Botao>
-        <input
-          placeholder="🔍 Nome, empresa, telefone..."
-          value={busca} onChange={e => setBusca(e.target.value)}
-          className="acn-ctt-busca"
-        />
+    <div className="acn-crm-ctt" data-teste="contatos">
+      <BarraVn direita={<Botao variante="primario" icone={mdiPlus} onClick={() => { setFormC({ ...VAZIO_CONTATO, operador_nome: currentUser?.nome }); setModalContato({}); }}>Novo Contato</Botao>}>
+        <BuscaVn valor={busca} onChange={setBusca} dica="Nome, empresa, telefone..." />
         {veTodos && operadoresUnicos.length > 1 && (
-          <select value={filtroOp} onChange={e => setFiltroOp(e.target.value)}
-            className="acn-ctt-filtro">
+          <select className="acn-input" value={filtroOp} onChange={e => setFiltroOp(e.target.value)} aria-label="Operador">
             <option value="">Todos os operadores</option>
             {operadoresUnicos.map(op => <option key={op} value={op}>{op}</option>)}
           </select>
         )}
-        <span className="acn-ctt-contador">
-          {contatosFiltrados.length} contato{contatosFiltrados.length !== 1 ? 's' : ''}
-        </span>
-      </div>
+        <span className="acn-crm-opl-conta">{contatosFiltrados.length} contato{contatosFiltrados.length !== 1 ? 's' : ''}</span>
+      </BarraVn>
 
       {Object.keys(falhas).length > 0 && (
-        <div className="acn-ctt-faixa">
+        <div className="acn-crm-faixas">
           <Faixa tom="erro" acao={<Botao pequeno onClick={() => load()}>Tentar de novo</Botao>}>
             Não foi possível carregar {Object.keys(falhas).map(k => ({ contatos: 'os contatos', interacoes: 'as interações', oportunidades: 'as oportunidades', clientes: 'os clientes' }[k])).join(', ')} ({[...new Set(Object.values(falhas))].join('; ')}).
           </Faixa>
         </div>
       )}
 
-      {/* ── Layout: lista + painel ── */}
-      <div className="acn-ctt-corpo">
-        {/* Lista */}
-        <div className="acn-ctt-lista">
-          {contatosFiltrados.length === 0 ? (
-            <div className="acn-ctt-vazio">
-              <div className="acn-ctt-vazio-ic">📇</div>
-              <div>
-                {busca ? 'Nenhum contato encontrado.' : falhas.contatos ? 'Não foi possível carregar os contatos.' : 'Nenhum contato cadastrado ainda.'}
-              </div>
-            </div>
-          ) : contatosFiltrados.map(c => renderCard(c))}
-        </div>
+      <ListaDetalhe<Livre> itens={contatosFiltrados} chave={c => String(c.id)} escolhido={contatoSel ? String(contatoSel.id) : null} rotulo="lista de contatos" linha={linha} detalhe={ficha}
+        onEscolher={id => setContatoSel(id === null ? null : contatos.find(c => String(c.id) === id) || null)}
+        avisoFora={falhas.contatos ? null : undefined}
+        aviso={contatosFiltrados.length ? undefined : <div className="acn-empty">{busca ? 'Nenhum contato encontrado.' : falhas.contatos ? 'Não foi possível carregar os contatos.' : 'Nenhum contato cadastrado ainda.'}</div>}
+        semEscolha={contatosFiltrados.length ? 'Escolha um contato para ver os dados e o histórico.' : ' '} />
 
-        {/* Painel detalhe */}
-        {contatoSel && renderDetalhe()}
-      </div>
-
-      {/* ══════ MODAL CRIAR/EDITAR CONTATO ══════ */}
+      {/* ══════ CRIAR/EDITAR CONTATO ══════ */}
       {modalContato !== null && (
-        <div className="acn-ctt-ov"
-          onClick={e => { if (e.target===e.currentTarget) setModalContato(null); }}>
-          <div className="acn-ctt-modal acn-ctt-modal-c">
-
-            <div className="acn-ctt-modal-tit">
-              {modalContato?.id ? '✏️ Editar Contato' : '+ Novo Contato'}
-            </div>
-
+        <JanelaVn titulo={modalContato?.id ? 'Editar Contato' : 'Novo Contato'} tamanho="media" className="acn-jop-form acn-crm-ctt-jan" onFechar={() => setModalContato(null)}
+          rodape={<>
+            <Botao variante="primario" onClick={salvarContato} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar Contato'}</Botao>
+            <Botao onClick={() => setModalContato(null)}>Cancelar</Botao>
+          </>}>
             <div className="acn-ctt-grade">
               {/* Nome */}
               <div className="acn-ctt-larga">
-                <div className="acn-ctt-rot">Nome *</div>
+                <div className="acn-label">Nome *</div>
                 <input value={formC.nome||''} placeholder="Nome completo"
                   onChange={e => setFormC((f: Livre) => ({...f, nome:e.target.value}))}
-                  className="acn-ctt-campo"
+                  className="acn-input"
                 />
               </div>
 
               {/* Cargo */}
               <div>
-                <div className="acn-ctt-rot">Cargo</div>
+                <div className="acn-label">Cargo</div>
                 <input value={formC.cargo||''} placeholder="Ex: Diretor de Compras"
                   onChange={e => setFormC((f: Livre) => ({...f, cargo:e.target.value}))}
-                  className="acn-ctt-campo"
+                  className="acn-input"
                 />
               </div>
 
               {/* Empresa */}
               <div>
-                <div className="acn-ctt-rot">Empresa / Órgão</div>
+                <div className="acn-label">Empresa / Órgão</div>
                 <input value={formC.empresa||''} placeholder="Ex: Prefeitura de SP"
                   onChange={e => setFormC((f: Livre) => ({...f, empresa:e.target.value}))}
-                  className="acn-ctt-campo"
+                  className="acn-input"
                 />
               </div>
 
               {/* Cliente vinculado */}
               <div className="acn-ctt-larga">
-                <div className="acn-ctt-rot">Vincular a Cliente Cadastrado (opcional)</div>
+                <div className="acn-label">Vincular a Cliente Cadastrado (opcional)</div>
                 <select value={formC.cliente_id||''} onChange={e => setFormC((f: Livre) => ({...f, cliente_id: e.target.value||null}))}
-                  className="acn-ctt-campo">
+                  className="acn-input">
                   <option value="">— Sem vínculo —</option>
                   {clientes.map(cl => <option key={cl.id} value={cl.id}>{cl.nome}</option>)}
                 </select>
@@ -600,44 +413,44 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
 
               {/* WhatsApp */}
               <div>
-                <div className="acn-ctt-rot">WhatsApp (DDD + número)</div>
+                <div className="acn-label">WhatsApp (DDD + número)</div>
                 <CampoTelefone whatsapp valor={formC.whatsapp||''} placeholder="(11) 98765-4321"
                   onChange={v => setFormC((f: Livre) => ({...f, whatsapp:v}))}
-                  className="acn-ctt-campo"
+                  className="acn-input"
                 />
               </div>
 
               {/* E-mail */}
               <div>
-                <div className="acn-ctt-rot">E-mail</div>
+                <div className="acn-label">E-mail</div>
                 <input type="email" value={formC.email||''} placeholder="contato@empresa.com"
                   onChange={e => setFormC((f: Livre) => ({...f, email:e.target.value}))}
-                  className="acn-ctt-campo"
+                  className="acn-input"
                 />
               </div>
 
               {/* Telefone */}
               <div>
-                <div className="acn-ctt-rot">Telefone fixo</div>
+                <div className="acn-label">Telefone fixo</div>
                 <CampoTelefone valor={formC.telefone||''} placeholder="(11) 3000-0000"
                   onChange={v => setFormC((f: Livre) => ({...f, telefone:v}))}
-                  className="acn-ctt-campo"
+                  className="acn-input"
                 />
               </div>
 
               {/* LinkedIn */}
               <div>
-                <div className="acn-ctt-rot">LinkedIn</div>
+                <div className="acn-label">LinkedIn</div>
                 <input value={formC.linkedin||''} placeholder="https://linkedin.com/in/..."
                   onChange={e => setFormC((f: Livre) => ({...f, linkedin:e.target.value}))}
-                  className="acn-ctt-campo"
+                  className="acn-input"
                 />
               </div>
 
               {/* Operador */}
               {isGerente && (
                 <div className="acn-ctt-larga">
-                  <div className="acn-ctt-rot">Operador Responsável</div>
+                  <div className="acn-label">Operador Responsável</div>
                   <ColaboradorSelect departamentos={DEPTOS.comercial}
                     value={formC.operador_nome||''}
                     onChange={v => setFormC((f: Livre) => ({...f, operador_nome:v}))}
@@ -648,7 +461,7 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
 
               {/* Observações */}
               <div className="acn-ctt-larga">
-                <div className="acn-ctt-rot">Observações</div>
+                <div className="acn-label">Observações</div>
                 <RichTextInput value={formC.observacoes||''} placeholder="Notas importantes sobre este contato... (selecione um trecho pra formatar)"
                   onChange={(html: unknown) => setFormC((f: Livre) => ({...f, observacoes:html}))}
                   minHeight={60}
@@ -657,133 +470,65 @@ export default function ContactosSection({ currentUser }: { currentUser: Usuario
 
               {/* Foco ID */}
               <div className="acn-ctt-larga">
-                <div className="acn-ctt-rot">
+                <div className="acn-label">
                   Foco ID <span className="acn-ctt-rot-dica">(integração futura)</span>
                 </div>
                 <input value={formC.foco_id||''} placeholder="ID do contato no Sistema Foco"
                   onChange={e => setFormC((f: Livre) => ({...f, foco_id:e.target.value}))}
-                  className="acn-ctt-campo"
+                  className="acn-input"
                 />
               </div>
             </div>
-
-            <div className="acn-ctt-rodape acn-ctt-rodape-c">
-              <Botao variante="secundario" pequeno className="acn-ctt-b-rod"
-                onClick={() => setModalContato(null)}>Cancelar</Botao>
-              <Botao variante="primario" pequeno className="acn-ctt-b-rod"
-                onClick={salvarContato} disabled={salvando}>
-                {salvando ? 'Salvando...' : 'Salvar Contato'}
-              </Botao>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
-      {/* ══════ MODAL REGISTRAR INTERAÇÃO ══════ */}
+      {/* ══════ REGISTRAR INTERAÇÃO ══════ */}
       {modalInteracao && (
-        <div className="acn-ctt-ov"
-          onClick={e => { if (e.target===e.currentTarget) setModalInteracao(null); }}>
-          <div className="acn-ctt-modal acn-ctt-modal-i">
-
-            <div className="acn-ctt-modal-tit acn-ctt-modal-tit-i">
-              📋 Registrar Interação
+        <JanelaVn titulo="Registrar Interação" sub={<>Contato: <strong>{modalInteracao.contato?.nome}</strong></>} tamanho="media" className="acn-jop-form acn-crm-ctt-jan" onFechar={() => setModalInteracao(null)}
+          rodape={<>
+            <Botao variante="primario" onClick={salvarInteracao} disabled={salvando || enviandoAudio}>{salvando ? 'Salvando...' : 'Salvar Interação'}</Botao>
+            <Botao onClick={() => setModalInteracao(null)}>Cancelar</Botao>
+          </>}>
+          <div onClick={avisarMudanca}>
+            <div className="acn-label">Tipo de Interação</div>
+            <Chips rotulo="Tipo de Interação" ativo={formI.tipo} onChange={t => setFormI((f: Livre) => ({ ...f, tipo: t }))} itens={Object.entries(TIPOS).map(([id, x]) => ({ id, rotulo: x.rotulo, icone: x.icone }))} />
+          </div>
+          <div onClick={avisarMudanca}>
+            <div className="acn-label">Resultado</div>
+            <Chips rotulo="Resultado" ativo={formI.resultado} onChange={r => setFormI((f: Livre) => ({ ...f, resultado: r }))} itens={Object.entries(RESULTADOS).map(([id, x]) => ({ id, rotulo: x.rotulo }))} />
+          </div>
+          <div className="acn-grade-2">
+            <div>
+              <label className="acn-label" htmlFor="ctt-quando">Data e Hora</label>
+              <input id="ctt-quando" className="acn-input" type="datetime-local" value={formI.data_interacao} onChange={e => setFormI((f: Livre) => ({ ...f, data_interacao: e.target.value }))} />
             </div>
-            <div className="acn-ctt-modal-sub">
-              Contato: <strong>{modalInteracao.contato?.nome}</strong>
-            </div>
-
-            {/* Tipo */}
-            <div className="acn-ctt-grupo">
-              <div className="acn-ctt-rot acn-ctt-rot-g">Tipo de Interação</div>
-              <div className="acn-ctt-pilulas">
-                {['ligacao','whatsapp','email','reuniao','visita','outro'].map(t => (
-                  <Botao data-acn-altera key={t} className={'acn-ctt-b acn-ctt-pilula' + (formI.tipo===t ? ' ativa' : '')} data-tipo={t}
-                    onClick={() => setFormI((f: Livre) => ({...f, tipo:t}))}>
-                    {TIPO_ICON[t]} {t.charAt(0).toUpperCase()+t.slice(1)}
-                  </Botao>
-                ))}
-              </div>
-            </div>
-
-            {/* Resultado */}
-            <div className="acn-ctt-grupo">
-              <div className="acn-ctt-rot acn-ctt-rot-g">Resultado</div>
-              <div className="acn-ctt-pilulas">
-                {[['positivo','✅'],['neutro','➖'],['negativo','❌']].map(([r, icon]) => (
-                  <Botao data-acn-altera key={r} className={'acn-ctt-b acn-ctt-pilula' + (formI.resultado===r ? ' ativa' : '')} data-res={r}
-                    onClick={() => setFormI((f: Livre) => ({...f, resultado:r}))}>
-                    {icon} {r.charAt(0).toUpperCase()+r.slice(1)}
-                  </Botao>
-                ))}
-              </div>
-            </div>
-
-            {/* Data */}
-            <div className="acn-ctt-grupo">
-              <div className="acn-ctt-rot">Data e Hora</div>
-              <input type="datetime-local" value={formI.data_interacao}
-                onChange={e => setFormI((f: Livre) => ({...f, data_interacao:e.target.value}))}
-                className="acn-ctt-campo"
-              />
-            </div>
-
-            {/* Descrição */}
-            <div className="acn-ctt-grupo">
-              <div className="acn-ctt-rot">Resumo da interação *</div>
-              <textarea value={formI.descricao} onChange={e => setFormI((f: Livre) => ({...f, descricao:e.target.value}))}
-                placeholder="O que foi conversado? Qual o próximo passo?"
-                className="acn-ctt-campo acn-ctt-campo-ta"
-              />
-            </div>
-
-            {/* Vincular oportunidade */}
-            <div className="acn-ctt-grupo">
-              <div className="acn-ctt-rot">Vincular a Oportunidade (opcional)</div>
-              <select value={formI.oportunidade_id||''} onChange={e => setFormI((f: Livre) => ({...f, oportunidade_id:e.target.value||null}))}
-                className="acn-ctt-campo">
+            <div>
+              <label className="acn-label" htmlFor="ctt-oportunidade">Vincular a Oportunidade (opcional)</label>
+              <select id="ctt-oportunidade" className="acn-input" value={formI.oportunidade_id || ''} onChange={e => setFormI((f: Livre) => ({ ...f, oportunidade_id: e.target.value || null }))}>
                 <option value="">— Sem vínculo —</option>
-                {oportunidades.map(op => <option key={op.id} value={op.id}>{op.funil==='licitacao'?'':''} {op.titulo}</option>)}
+                {oportunidades.map(op => <option key={op.id} value={op.id}>{op.titulo}</option>)}
               </select>
             </div>
-
-            {/* Upload áudio */}
-            <div className="acn-ctt-audio">
-              <div className="acn-ctt-rot acn-ctt-rot-a">🎙️ Áudio da conversa (opcional)</div>
-              <div className="acn-ctt-audio-lin">
-                <label className={'acn-ctt-anexar' + (formI.audio_url && !transcrevendo ? ' ja-enviou' : '')}>
-                  {enviandoAudio ? '⏳ Enviando áudio…' : '📎 Anexar áudio'}
-                  <input ref={audioRef} type="file" accept="audio/*" disabled={enviandoAudio}
-                    onChange={e => { if (e.target.files?.[0]) uploadAudio(e.target.files[0]); }}
-                    className="acn-ctt-arquivo" />
-                </label>
-                {formI.audio_url && (
-                  <>
-                    <span className="acn-ctt-audio-ok">✓ Áudio enviado</span>
-                    <Botao variante={transcrevendo ? 'secundario' : 'primario'} pequeno
-                      onClick={transcreverAudio} disabled={transcrevendo}>
-                      {transcrevendo ? '⏳ Transcrevendo...' : '🎙️ Transcrever (IA)'}
-                    </Botao>
-                  </>
-                )}
-              </div>
-              {formI.transcricao && (
-                <div className="acn-ctt-trans">
-                  <div className="acn-ctt-trans-tit">Transcrição</div>
-                  <div className="acn-ctt-trans-tx">{formI.transcricao}</div>
-                </div>
-              )}
-            </div>
-
-            <div className="acn-ctt-rodape">
-              <Botao variante="secundario" pequeno className="acn-ctt-b-rod"
-                onClick={() => setModalInteracao(null)}>Cancelar</Botao>
-              <Botao variante="primario" pequeno className="acn-ctt-b-rod"
-                onClick={salvarInteracao} disabled={salvando || enviandoAudio}>
-                {salvando ? 'Salvando...' : 'Salvar Interação'}
-              </Botao>
-            </div>
           </div>
-        </div>
+          <div>
+            <label className="acn-label" htmlFor="ctt-resumo">Resumo da interação *</label>
+            <textarea id="ctt-resumo" className="acn-input" rows={4} value={formI.descricao} placeholder="O que foi conversado? Qual o próximo passo?" onChange={e => setFormI((f: Livre) => ({ ...f, descricao: e.target.value }))} />
+          </div>
+          <div>
+            <div className="acn-label">Áudio da conversa (opcional)</div>
+            <div className="acn-crm-ctt-audio">
+              <label className={'acn-b acn-b-secundario acn-crm-ctt-anexar' + (enviandoAudio ? ' ocupado' : '')}>
+                <Icone path={mdiPaperclip} size={16} />{enviandoAudio ? 'Enviando áudio…' : 'Anexar áudio'}
+                <input ref={audioRef} type="file" accept="audio/*" disabled={enviandoAudio} hidden onChange={e => { if (e.target.files?.[0]) uploadAudio(e.target.files[0]); }} />
+              </label>
+              {formI.audio_url && <>
+                <SeloVn tom="bom">Áudio enviado</SeloVn>
+                <Botao icone={mdiMicrophoneOutline} onClick={transcreverAudio} disabled={transcrevendo}>{transcrevendo ? 'Transcrevendo...' : 'Transcrever (IA)'}</Botao>
+              </>}
+            </div>
+            {formI.transcricao && <div className="acn-crm-ctt-transcricao"><b>Transcrição</b><div className="acn-crm-ctt-texto">{formI.transcricao}</div></div>}
+          </div>
+        </JanelaVn>
       )}
     </div>
   );

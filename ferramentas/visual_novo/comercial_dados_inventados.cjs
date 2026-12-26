@@ -4,6 +4,14 @@ const quandoMudou = '2026-12-10T12:00:00Z';
 function criar() {
   const T = JSON.parse(JSON.stringify(BASE_CRM.TAB));
   T.oples.forEach((o, i) => { o.quantidade = 1; if (i === 2) o.fat_antecipado_em = quandoMudou; });
+  // o card aberto, os documentos e os contatos
+  const card = BASE_CRM.doEst('e3')[0].id, quem = 'ZZTESTE';
+  T.crm_historico.push({ id: 'ob1', oportunidade_id: card, tipo: 'observacao', texto: 'Cliente pediu prazo maior para a segunda leva.', usuario_nome: quem, criado_em: quandoMudou }, { id: 'ob2', oportunidade_id: card, tipo: 'observacao', texto: 'Enviado o catálogo atualizado.', usuario_nome: 'Vendedor Exemplo Segundo', criado_em: '2026-12-09T12:00:00Z', editado_em: quandoMudou, editado_por: quem });
+  T.licitacao_documentos = [{ id: 'd1', licitacao_id: card, categoria: 'processo', nome: 'Termo de referência inventado.pdf', url: 'privado:crm-docs/inventado/termo.pdf', conteudo: 'Versão assinada', criado_por_nome: quem, criado_em: quandoMudou }, { id: 'd2', licitacao_id: card, categoria: 'analise', nome: null, url: null, conteudo: 'Conferir o prazo de entrega com o PCP.', criado_por_nome: quem, criado_em: quandoMudou }];
+  T.crm_anexos = [{ id: 'an1', oportunidade_id: card, tipo: 'proposta', nome: 'Proposta comercial inventada com nome comprido.pdf', url: 'privado:crm-anexos/inventado/proposta.pdf', tamanho: 120000, mime_type: 'application/pdf', criado_por: quem, criado_em: quandoMudou }, { id: 'an2', oportunidade_id: card, tipo: 'edital', nome: 'Edital inventado.pdf', url: 'privado:crm-anexos/inventado/edital.pdf', tamanho: 90000, mime_type: 'application/pdf', criado_por: quem, criado_em: quandoMudou }];
+  T.crm_interacoes = [{ id: 'in1', contato_id: 'ct1', tipo: 'ligacao', resultado: 'positivo', descricao: 'Confirmou a visita.', operador_nome: quem, data_interacao: quandoMudou, transcricao: null, audio_url: null }, { id: 'in2', contato_id: 'ct1', tipo: 'reuniao', resultado: 'negativo', descricao: 'Pediu desconto maior.', operador_nome: quem, data_interacao: '2026-12-08T12:00:00Z', transcricao: 'Texto inventado da conversa.', audio_url: null }];
+  T.licitacoes = [{ id: '30000000-0000-4000-8000-000000000001', numero: 'PE 900/2026', nome_projeto: 'Processo inventado', orgao: 'Órgão Inventado', status: 'Aberta' }];
+  T.crm_contatos[0].observacoes = 'Prefere contato pela manhã.';
   const falha = {}, gravacoes = [], naoVistas = [], excluidas = [], erro = { status: 500, body: { message: 'leitura recusada no teste', code: 'XX000' } };
   const cab = (r) => String((typeof r?.headers === 'function' ? r.headers() : r)?.accept || '');
   const nomeDe = (url) => (/\/rest\/v1\/(?:rpc\/)?([a-z_0-9]+)/.exec(url) || [])[1];
