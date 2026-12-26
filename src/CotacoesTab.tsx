@@ -27,6 +27,10 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Formacao } from './DominioTipos';
 import type { Livre } from './CotacoesFormularios';
+import type { Database as BancoCot } from './banco/tipos.cotacoes';
+
+type Proposta = BancoCot['public']['Tables']['cotacoes_propostas']['Row'];
+type Aprovacao = BancoCot['public']['Tables']['cotacoes_aprovacoes']['Row'];
 
 // ─── Constantes ──────────────────────────────────────────────────────────────
 const SUPABASE_URL = 'https://qgemelnuqdilnggxmrdw.supabase.co';
@@ -88,7 +92,7 @@ function StatusBadge({ status }: { status?: string }) {
 
 // ─── Modal de Desconto / Proposta ────────────────────────────────────────────
 // ─── GERADOR DE HTML DA PROPOSTA FINAL ───────────────────────────────────────
-function gerarPropostaHTML(cotacao: Formacao, proposta: Livre, { orgaoCliente, validade, refPv, formato, prazoEntrega, incluirFotos = true, descricaoServico }: Livre) {
+function gerarPropostaHTML(cotacao: Formacao, proposta: Proposta, { orgaoCliente, validade, refPv, formato, prazoEntrega, incluirFotos = true, descricaoServico }: Livre) {
   // a proposta é aberta como página do próprio sistema: tudo o que foi digitado entra como texto
   cotacao = escDados(cotacao); proposta = escDados(proposta);
   [orgaoCliente, validade, refPv, prazoEntrega, descricaoServico] = escDados([orgaoCliente, validade, refPv, prazoEntrega, descricaoServico]);
@@ -286,7 +290,7 @@ ${formato === 'pdf' ? '<script>window.onload=()=>{window.print();}<\/script>' : 
 }
 
 // ─── Modal para emitir proposta final (HTML / PDF) ────────────────────────────
-function ModalEmitirProposta({ cotacao, proposta, onClose }: { cotacao: Formacao; proposta: Livre; onClose: () => void }) {
+function ModalEmitirProposta({ cotacao, proposta, onClose }: { cotacao: Formacao; proposta: Proposta; onClose: () => void }) {
   const [orgaoCliente, setOrgaoCliente] = useState(cotacao.orgao_cliente || '');
   const [validade,     setValidade]     = useState('30');
   const [refPv,        setRefPv]        = useState(cotacao.opl_numero || '');
@@ -527,9 +531,9 @@ function CotacaoAberta({ cotacao, currentUser, verCustos, verFornec, verMarkup, 
   /** a lista está sendo relida: os botões esperam a situação de agora */ relendo?: boolean; naoLida?: boolean;
   /** o campo que diz quem vê a formação, só para Admin e gerentes */ quemVe?: React.ReactNode;
   /** só na janela: fechar */ onClose?: () => void; /** só ao lado da Lista: sair dela depois de ver a novidade */ aoSairLida?: () => void;
-  onAbrirDesconto: () => unknown; onEmitir: (proposta: Livre) => void; onOpenCrm?: (opId: string) => unknown; recarregar: () => unknown }) {
-  const [propostas,   setPropostas]   = useState<Livre[]>([]);
-  const [aprovacoes,  setAprovacoes]  = useState<Livre[]>([]);
+  onAbrirDesconto: () => unknown; onEmitir: (proposta: Proposta) => void; onOpenCrm?: (opId: string) => unknown; recarregar: () => unknown }) {
+  const [propostas,   setPropostas]   = useState<Proposta[]>([]);
+  const [aprovacoes,  setAprovacoes]  = useState<Aprovacao[]>([]);
   const [opBusca,     setOpBusca]     = useState('');
   const [opOpts,      setOpOpts]      = useState<Opl[]>([]);
   const [buscandoOp,  setBuscandoOp]  = useState(false);
@@ -603,7 +607,7 @@ function CotacaoAberta({ cotacao, currentUser, verCustos, verFornec, verMarkup, 
   // Decisão do usuário em 12/10/2026 (pergunta guardada de 07/10): o "Responder" do detalhe virou dois botões, "Aprovar" e "Rejeitar", como no painel de aprovações. Antes a decisão
   // saía do TEXTO digitado: qualquer resposta com "rej" dentro virava rejeição, até "aprovado, sem rejeições". Aprovar não pergunta nada (resposta fixa, como no painel); rejeitar
   // pede o motivo e, se a pessoa cancelar a janela, NÃO rejeita (no painel, cancelar rejeitava do mesmo jeito — corrigido junto, 13/10/2026).
-  const responderSolicitacao = (aprov: Livre, status: string) => umaVezDetalhe(async () => {
+  const responderSolicitacao = (aprov: Aprovacao, status: string) => umaVezDetalhe(async () => {
     if (!podeAprovar) return;
     let resposta = 'Aprovado pelo gestor.';
     if (status === 'rejeitado') {
@@ -679,7 +683,7 @@ function CotacaoAberta({ cotacao, currentUser, verCustos, verFornec, verMarkup, 
                   <b>Desconto: {a.desconto_pct}%</b>
                   <SeloVn tom={a.status==='aprovado' ? 'bom' : a.status==='rejeitado' ? 'neutro' : 'atencao'} icone={a.status==='aprovado' ? mdiCheckCircleOutline : a.status==='rejeitado' ? mdiCloseCircleOutline : mdiTimerSand}>{a.status}</SeloVn>
                 </div>
-                <div className="acn-ajuda">Por: {a.solicitado_por} · {new Date(a.solicitado_em).toLocaleString('pt-BR')}</div>
+                <div className="acn-ajuda">Por: {a.solicitado_por} · {new Date(a.solicitado_em!).toLocaleString('pt-BR')}</div>
                 {a.motivo && <div>Motivo: {a.motivo}</div>}
                 {a.resposta && <div>Resposta: <Linkify text={a.resposta} /> (por {a.aprovado_por})</div>}
                 {podeAprovar && a.status === 'pendente' && (
@@ -702,12 +706,12 @@ function CotacaoAberta({ cotacao, currentUser, verCustos, verFornec, verMarkup, 
                 <div className="acn-cot-prop-topo">
                   <div>
                     <b className="acn-cad-valor">{fmtR(p.valor_com_desconto)}</b>
-                    {p.desconto_pct > 0 && <span className="acn-ajuda"> ({p.desconto_pct}% de desconto)</span>}
+                    {p.desconto_pct! > 0 && <span className="acn-ajuda"> ({p.desconto_pct}% de desconto)</span>}
                   </div>
                   <Botao pequeno icone={mdiFileDocumentOutline} onClick={() => onEmitir(p)}>Emitir</Botao>
                 </div>
                 <div className="acn-ajuda">
-                  Total sem desconto: {fmtR(p.valor_total)} · por {p.criado_por} · {new Date(p.criado_em).toLocaleString('pt-BR')}
+                  Total sem desconto: {fmtR(p.valor_total)} · por {p.criado_por} · {new Date(p.criado_em!).toLocaleString('pt-BR')}
                 </div>
                 {p.observacoes && <div>Obs: {p.observacoes}</div>}
               </div>
@@ -809,7 +813,7 @@ function CotacaoAberta({ cotacao, currentUser, verCustos, verFornec, verMarkup, 
 
 // ─── Painel de Aprovações Pendentes (para Admin/Gestor) ───────────────────────
 function PainelAprovacoes({ currentUser, onClose }: { currentUser: UsuarioLogado; onClose: () => void }) {
-  const [lista, setLista]   = useState<Livre[]>([]);
+  const [lista, setLista]   = useState<Aprovacao[]>([]);
   const [loading, setLoading] = useState(true);
   const [erroLeitura, setErroLeitura] = useState('');   // 7.60: leitura que falha não pode parecer "nenhuma aprovação pendente"
   const emAcaoRef = useRef(false);   // 7.60: aprovar/rejeitar uma vez só (o clique duplo gravava duas vezes)
@@ -826,7 +830,7 @@ function PainelAprovacoes({ currentUser, onClose }: { currentUser: UsuarioLogado
 
   useEffect(() => { carregar(); }, [carregar]);
 
-  const responder = async (aprov: Livre, decisao: string) => {
+  const responder = async (aprov: Aprovacao, decisao: string) => {
     if (emAcaoRef.current) return;
     emAcaoRef.current = true;
     try {
@@ -875,7 +879,7 @@ function PainelAprovacoes({ currentUser, onClose }: { currentUser: UsuarioLogado
             <div>
               Desconto solicitado: <strong>{a.desconto_pct}%</strong>
               {' '}por <strong>{a.solicitado_por}</strong>
-              {' '}· {new Date(a.solicitado_em).toLocaleString('pt-BR')}
+              {' '}· {new Date(a.solicitado_em!).toLocaleString('pt-BR')}
             </div>
             {a.motivo && <div>Motivo: {a.motivo}</div>}
             <div className="acn-cot-aprov-acoes">
@@ -896,11 +900,9 @@ function ModalCombinarPropostas({ cotacoes, currentUser, onClose, onSalvo }: { c
   const [salvando, setSalvando] = useState(false);
   const emAcao = useRef(false);   // 7.60: o clique duplo gravava a proposta combinada duas vezes
 
-  // Agrega todos os itens de todas as cotações selecionadas (apenas produtos)
-  const todosItens = cotacoes.flatMap((c: Livre) => (c.itens || []).map((it: Livre) => ({ ...it, _origem_cotacao: c.numero_cotacao || c.id })));
   // Etapa 7.60 (07/10/2026): somava o valor de cada produto SEM as quantidades do item e do subgrupo (nem o "dividir por"),
   // e o total gravado na proposta saía diferente do da Formação de Preços — a regra do projeto é uma conta só (FormacaoCalculo.ts)
-  const geraisCot = cotacoes.map((c: Livre) => estruturaFormacao(c.itens || [], c.parametros_globais || {}, calcItem).geral);
+  const geraisCot = cotacoes.map(c => estruturaFormacao(c.itens || [], c.parametros_globais || {}, calcItem).geral);
   const totalBruto = geraisCot.reduce((s, gg) => s + gg.totVendas, 0);
   const totalImpostos = geraisCot.reduce((s, gg) => s + gg.totImposto, 0);
   const descVal = totalBruto * (desconto / 100);
@@ -919,7 +921,7 @@ function ModalCombinarPropostas({ cotacoes, currentUser, onClose, onSalvo }: { c
       valor_total:         totalBruto,
       valor_com_desconto:  totalLiquido,
       criado_por:          currentUser?.email,
-      observacoes:         `Proposta combinada de ${cotacoes.length} formações: ${cotacoes.map((c: Livre)=>c.numero_cotacao||c.nome).join(', ')}`,
+      observacoes:         `Proposta combinada de ${cotacoes.length} formações: ${cotacoes.map(c=>c.numero_cotacao||c.nome).join(', ')}`,
     }]);
     setSalvando(false);
     emAcao.current = false;
@@ -952,7 +954,7 @@ function ModalCombinarPropostas({ cotacoes, currentUser, onClose, onSalvo }: { c
       </div>
       <ParteVn titulo="Formações incluídas">
         <div className="acn-pcp-caixa">
-          {cotacoes.map((c: Livre) => (
+          {cotacoes.map(c => (
             <LinhaVn key={c.id} nome={<>{c.numero_cotacao || '—'} · {c.nome}</>}><b>{fmtR(estruturaFormacao(c.itens || [], c.parametros_globais || {}, calcItem).geral.totVendas)}</b></LinhaVn>
           ))}
         </div>
@@ -1168,7 +1170,7 @@ export default function CotacoesTab({ currentUser, onAbrirCrmCard }: { currentUs
   const { naoLidoSet: cotacoesNaoLidas, marcarLidoLocal: marcarCotacaoLidaLocal } = useUnreadMap('cotacoes_precos', cotacoes.map(c => c.id), currentUser);
   const [ver, trocaDeVisao] = useListaOuTabela('cotacoes');
   const [escolhida, setEscolhida] = useState<string | null>(null);
-  const [emitindo, setEmitindo] = useState<{ cotacao: Formacao; proposta: Livre } | null>(null);
+  const [emitindo, setEmitindo] = useState<{ cotacao: Formacao; proposta: Proposta } | null>(null);
   const [leitura, setLeitura] = useState(0);   // proposta ou aprovação gravada: o detalhe ao lado relê as duas listas
   const marcarCotacaoLida = useMarkAsRead('cotacoes_precos', modalDetalhe?.id ?? escolhida, currentUser);
 
@@ -1268,7 +1270,7 @@ export default function CotacoesTab({ currentUser, onAbrirCrmCard }: { currentUs
       : erroLista ? null : <div className="acn-cot-vazio">{cotacoes.length ? 'Nenhuma cotação encontrada.' : 'Nenhuma cotação sua ou do seu setor.'}</div>;
   const comum = {
     currentUser, verCustos: cfg.verCustos, verFornec: cfg.verFornec, verMarkup: cfg.verMarkup, leitura,
-    onEmitir: (cotacao: Formacao) => (proposta: Livre) => setEmitindo({ cotacao, proposta }),
+    onEmitir: (cotacao: Formacao) => (proposta: Proposta) => setEmitindo({ cotacao, proposta }),
   };
   const abrirCrm = (opId: string) => { setModalDetalhe(null); onAbrirCrmCard && onAbrirCrmCard(opId); };
 

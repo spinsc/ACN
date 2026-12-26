@@ -237,21 +237,21 @@ function FormCliente({ initial, onSave, onCancel, onVerVinculado, currentUser }:
 }
 
 // ─── A ficha, só para ler: ao lado da Lista e na janela Ver ───────────────────
-const listaDe = (l: unknown): Livre[] => (Array.isArray(l) ? l : []);
-const cidadeDe = (c: Livre) => (c.cidade ? `${c.cidade}${c.estado ? ` / ${c.estado}` : ''}` : '');
-const nomeDaEmpresa = (c: Livre) => c.empresa_vinculada?.nome || c._empresa_nome || '';
+const listaDe = (l: unknown): (Partial<Tel & Eml> | string)[] => (Array.isArray(l) ? l : []);
+const cidadeDe = (c: Cliente) => (c.cidade ? `${c.cidade}${c.estado ? ` / ${c.estado}` : ''}` : '');
+const nomeDaEmpresa = (c: Cliente) => c.empresa_vinculada?.nome || c._empresa_nome || '';
 
 export function SeloDoTipo({ tipo }: { tipo?: string | null }) {
   return <SeloVn icone={tipo === 'PJ' ? mdiDomain : mdiAccountOutline}>{tipo === 'PJ' ? 'PJ' : 'PF'}</SeloVn>;
 }
 
-function FichaDoCliente({ c, onVerVinculado, currentUser }: { c: Livre; onVerVinculado: (id: string) => void; currentUser: UsuarioLogado }) {
+function FichaDoCliente({ c, onVerVinculado, currentUser }: { c: Cliente; onVerVinculado: (id: string) => void; currentUser: UsuarioLogado }) {
   const pj = c.tipo === 'PJ';
   const linhas: [string, React.ReactNode][] = [
     ...(pj ? [['Contato principal', c.nome_contato], ['Cargo', c.cargo_contato], ['Nome fantasia / marca', c.empresa]] as [string, React.ReactNode][]
       : [['Empresa / órgão', c.empresa]] as [string, React.ReactNode][]),
-    ...listaDe(c.telefones).map(t => [`Telefone${t.tipo ? ` · ${t.tipo}` : ''}`, t.numero || (typeof t === 'string' ? t : '')] as [string, React.ReactNode]),
-    ...listaDe(c.emails).map(e => [`E-mail${e.tipo ? ` · ${e.tipo}` : ''}`, e.email || (typeof e === 'string' ? e : '')] as [string, React.ReactNode]),
+    ...listaDe(c.telefones).map(t => (typeof t === 'string' ? ['Telefone', t] : [`Telefone${t.tipo ? ` · ${t.tipo}` : ''}`, t.numero]) as [string, React.ReactNode]),
+    ...listaDe(c.emails).map(e => (typeof e === 'string' ? ['E-mail', e] : [`E-mail${e.tipo ? ` · ${e.tipo}` : ''}`, e.email]) as [string, React.ReactNode]),
   ];
   if (!listaDe(c.telefones).length) linhas.push(['Telefone', '']);
   if (!listaDe(c.emails).length) linhas.push(['E-mail', '']);
@@ -269,7 +269,7 @@ function FichaDoCliente({ c, onVerVinculado, currentUser }: { c: Livre; onVerVin
         <ParteVn titulo="Empresa vinculada no cadastro">
           <div className="acn-pcp-caixa">
             {c.empresa_id
-              ? <div className="acn-cli-vinc"><b>{nomeDaEmpresa(c) || c.empresa}</b><Botao pequeno icone={mdiDomain} onClick={() => onVerVinculado(c.empresa_id)}>Ver empresa</Botao></div>
+              ? <div className="acn-cli-vinc"><b>{nomeDaEmpresa(c) || c.empresa}</b><Botao pequeno icone={mdiDomain} onClick={() => onVerVinculado(c.empresa_id!)}>Ver empresa</Botao></div>
               : <span className="acn-ajuda">Nenhuma empresa vinculada</span>}
           </div>
         </ParteVn>
@@ -283,7 +283,7 @@ function FichaDoCliente({ c, onVerVinculado, currentUser }: { c: Livre; onVerVin
 
 /** As pessoas físicas ligadas a esta empresa. */
 function ContatosVinculados({ empresaId, onVer }: { empresaId: string; onVer: (id: string) => void }) {
-  const [contatosVinculados, setContatosVinculados] = useState<Livre[]>([]);
+  const [contatosVinculados, setContatosVinculados] = useState<Pick<Cliente, 'id' | 'nome' | 'documento' | 'cargo_contato' | 'telefones' | 'emails'>[]>([]);
   const [loadingContatos, setLoadingContatos] = useState(true);
   // Etapa 7.40 (04/10/2026): leitura que falha não pode virar "nenhum contato vinculado".
   const [erroContatos, setErroContatos] = useState('');
@@ -367,8 +367,6 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
 
   useEffect(() => { load(); }, [busca, filtroTipo]);
 
-  const fmtTel = (t: Livre[]) => Array.isArray(t) ? t.map(x => x.numero||x).filter(Boolean).join(' / ') : '';
-  const fmtEml = (e: Livre[]) => Array.isArray(e) ? e.map(x => x.email||x).filter(Boolean).join(' / ') : '';
 
   const excluir = async (c: Cliente) => {
     if (!await confirmar(`Excluir cliente "${c.nome}"? Esta ação não pode ser desfeita.`)) return;
@@ -393,7 +391,7 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
     setModoForm('ver');
   };
 
-  const abrirModal = (c: Livre, modo: 'novo'|'editar'|'ver') => {
+  const abrirModal = (c: Cliente, modo: 'novo'|'editar'|'ver') => {
     setModalForm({ ...c, _empresa_nome: c.empresa_vinculada?.nome || c._empresa_nome || '' });
     setModoForm(modo);
   };
@@ -459,7 +457,7 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
             aviso={vazio ?? undefined} avisoFora={loading || erroLista ? null : undefined} detalhe={detalhe}
             semEscolha="Escolha um cliente da lista para ver os contatos, o endereço e os dados fiscais."
             linha={c => <ItemVn codigo={c.nome} selo={<SeloDoTipo tipo={c.tipo} />} titulo={c.nome_contato || (c.empresa && c.empresa !== c.nome ? c.empresa : undefined)}
-              sub={[c.documento, cidadeDe(c), fmtTel(c.telefones)].filter(Boolean).join(' · ') || 'sem documento nem contato'} />} />
+              sub={[c.documento, cidadeDe(c), fmtTelefones(c.telefones)].filter(Boolean).join(' · ') || 'sem documento nem contato'} />} />
         ) : vazio ?? (
           <div className="acn-rolagem">
             <table className="acn-tabela acn-densa acn-cli-tabela">
@@ -486,8 +484,8 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
                         : c.empresa_id ? <Botao pequeno variante="discreto" icone={mdiDomain} title="Ver empresa vinculada" onClick={() => abrirPorId(c.empresa_id!)}>{c.empresa_vinculada?.nome || '—'}</Botao>
                           : '—'}
                     </td>
-                    <td>{fmtTel(c.telefones) || '—'}</td>
-                    <td className="acn-cli-email">{fmtEml(c.emails) || '—'}</td>
+                    <td>{fmtTelefones(c.telefones) || '—'}</td>
+                    <td className="acn-cli-email">{fmtEmails(c.emails) || '—'}</td>
                     <td>{cidadeDe(c) || '—'}</td>
                     <td>
                       <div className="acn-acoes-linha">
@@ -513,7 +511,7 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
             <Botao onClick={() => setModalForm(null)}>Fechar</Botao>
           </>}>
           {!podeEditar && <Faixa tom="info">Acesso somente de visualização. Contate um administrador para editar.</Faixa>}
-          <FichaDoCliente key={modalForm.id} c={modalForm} onVerVinculado={abrirPorId} currentUser={currentUser} />
+          <FichaDoCliente key={modalForm.id} c={modalForm as Cliente} onVerVinculado={abrirPorId} currentUser={currentUser} />
         </JanelaVn>
       ) : (
         // a chave é o cadastro: sem ela, abrir o vinculado de dentro da edição deixava os campos do anterior e o Salvar os gravava no outro cadastro

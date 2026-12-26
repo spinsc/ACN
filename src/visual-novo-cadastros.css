@@ -96,3 +96,6 @@ html body .acn-vn .acn-cad-form .acn-cli-linha .acn-cli-in1:not(#acn) { width: a
 html body .acn-mkt-detalhe .acn-ats-apoio:not(#acn) { color: var(--acn-vn-apagado) !important; }
 @media (pointer: coarse) { html body .acn-vn .acn-b.acn-cot-link:not(#acn), html body .acn-vn input[type=range].acn-cot-range { min-height: 40px; } }
 @media (max-width: 639.98px) { .acn-cad .acn-pcp-topo .acn-vn-busca { flex: 1 1 100%; max-width: none; } }
+/* a tabela inteira cabe no computador: o seletor tomava a largura da opção mais comprida */
+html body .acn-vn .acn-cot-tabela table:not(.acn-tab-cartoes) .acn-input.acn-cot-setor:not(#acn) { width: 160px; }
+html body .acn-vn.acn-cad .acn-cot-tabela table:not(.acn-tab-cartoes):not(#acn) :is(th, td) { padding-left: 9px !important; padding-right: 9px !important; }

@@ -17,11 +17,13 @@ import { mdiCameraOutline, mdiCheck, mdiClose, mdiCircleOutline, mdiPlay, mdiPlu
 import './visual-novo-pcp.css';
 import './visual-novo-cadastros.css';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Livre } from './LivreTipos';
+import type { Database as BancoGeral } from './banco/tipos.geral';
 import type { Opl } from './OpTipo';
 
 // Visual novo (etapa 17 do PLANO_VISUAL_NOVO.md, 26/12/2026): as OPs liberadas em lista, com a OP ao lado (antes um cartão que se abria embaixo do outro), e os
 // pedidos de registro em Lista ou Tabela. Só aparência e organização: as gravações, as leituras, as regras de cada etapa e os filtros são os de antes.
+type Pedido = BancoGeral['public']['Tables']['mkt_pedidos_registro']['Row'];
+type Intervencao = BancoGeral['public']['Tables']['mkt_intervencoes']['Row'];
 const TOM_PEDIDO: Record<string, TomVn> = { Pendente: 'atencao', Realizado: 'bom', Cancelado: 'neutro' };
 const DESENHO_TIPO: Record<string, string> = { Foto: mdiCameraOutline, Video: mdiVideoOutline };
 const GRUPOS_DE_PEDIDO = [{ id: 'Pendente', rotulo: 'Pendentes', tom: 'atencao' as const }, { id: 'Realizado', rotulo: 'Realizados', fechado: true }, { id: 'Cancelado', rotulo: 'Cancelados', fechado: true }];
@@ -69,13 +71,13 @@ function PipelineStatus({ opl }: { opl: Opl }) {
   );
 }
 
-const fmtDtHr = (d: string) => d ? new Date(d).toLocaleString('pt-BR') : '—';
-const SeloDoPedido = ({ p }: { p: Livre }) => <SeloVn tom={TOM_PEDIDO[p.status] ?? 'neutro'}>{p.status}</SeloVn>;
-const TipoDoRegistro = ({ tipo }: { tipo: string }) => <SeloVn icone={DESENHO_TIPO[tipo] ?? mdiCameraOutline}>{tipo}</SeloVn>;
+const fmtDtHr = (d: string | null) => d ? new Date(d).toLocaleString('pt-BR') : '—';
+const SeloDoPedido = ({ p }: { p: Pedido }) => <SeloVn tom={TOM_PEDIDO[p.status ?? ''] ?? 'neutro'}>{p.status}</SeloVn>;
+const TipoDoRegistro = ({ tipo }: { tipo: string | null }) => <SeloVn icone={DESENHO_TIPO[tipo ?? ''] ?? mdiCameraOutline}>{tipo}</SeloVn>;
 
-type AcoesDoPedido = { gravando: boolean; mudar: (p: Livre, status: string) => Promise<void> };
+type AcoesDoPedido = { gravando: boolean; mudar: (p: Pedido, status: string) => Promise<void> };
 /** Os passos de um pedido, os mesmos na Lista e na Tabela. */
-function PassosDoPedido({ p, gravando, mudar, pequeno }: AcoesDoPedido & { p: Livre; pequeno?: boolean }) {
+function PassosDoPedido({ p, gravando, mudar, pequeno }: AcoesDoPedido & { p: Pedido; pequeno?: boolean }) {
   if (p.status !== 'Pendente') return <Botao pequeno={pequeno} icone={mdiRestore} disabled={gravando} onClick={() => mudar(p, 'Pendente')}>Reabrir</Botao>;
   return <>
     <Botao pequeno={pequeno} variante="primario" icone={mdiCheck} disabled={gravando} onClick={() => mudar(p, 'Realizado')}>Realizado</Botao>
@@ -84,7 +86,7 @@ function PassosDoPedido({ p, gravando, mudar, pequeno }: AcoesDoPedido & { p: Li
 }
 
 // Linha de um pedido na Tabela — componente próprio (não inline no .map) só pra poder chamar useMarkAsRead por linha: "visto" aqui é clicar em qualquer lugar da linha.
-function LinhaPedido({ p, naoLido, marcarLidoLocal, currentUser, ...acoes }: AcoesDoPedido & { p: Livre; naoLido?: boolean; marcarLidoLocal: (valor: string) => void; currentUser: UsuarioLogado }) {
+function LinhaPedido({ p, naoLido, marcarLidoLocal, currentUser, ...acoes }: AcoesDoPedido & { p: Pedido; naoLido?: boolean; marcarLidoLocal: (valor: string) => void; currentUser: UsuarioLogado }) {
   const marcarComoLido = useMarkAsRead('mkt_pedidos_registro', p.id, currentUser);
   const marcarVisto = () => { if (naoLido) { marcarComoLido(); marcarLidoLocal(p.id); } };
   return (
@@ -104,7 +106,7 @@ function LinhaPedido({ p, naoLido, marcarLidoLocal, currentUser, ...acoes }: Aco
 }
 
 /** O pedido ao lado da Lista. Abrir conta como visto, como o clique na linha da Tabela. */
-function DetalheDoPedido({ p, naoLido, marcarLidoLocal, currentUser, ...acoes }: AcoesDoPedido & { p: Livre; naoLido?: boolean; marcarLidoLocal: (valor: string) => void; currentUser: UsuarioLogado }) {
+function DetalheDoPedido({ p, naoLido, marcarLidoLocal, currentUser, ...acoes }: AcoesDoPedido & { p: Pedido; naoLido?: boolean; marcarLidoLocal: (valor: string) => void; currentUser: UsuarioLogado }) {
   const marcarComoLido = useMarkAsRead('mkt_pedidos_registro', p.id, currentUser);
   useEffect(() => { if (naoLido) { marcarComoLido(); marcarLidoLocal(p.id); } }, [naoLido, p.id]);
   return (
@@ -125,7 +127,7 @@ const tomDaOp = (s?: string | null): TomVn => (s && (s.includes('Faturado') || a
 const registros = (n: number) => `${n} registro${n !== 1 ? 's' : ''}`;
 
 /** A OP liberada para divulgação, ao lado da lista: em que etapa está, o carro e o que o Marketing já registrou nela. */
-function DetalheDaOpl({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervencao, aoVer }: { opl: Opl; currentUser: UsuarioLogado; intervencoes: Livre[]; leituraFalhou?: boolean; onAddIntervencao: () => void; aoVer: () => void }) {
+function DetalheDaOpl({ opl, currentUser, intervencoes, leituraFalhou, onAddIntervencao, aoVer }: { opl: Opl; currentUser: UsuarioLogado; intervencoes: Intervencao[]; leituraFalhou?: boolean; onAddIntervencao: () => void; aoVer: () => void }) {
   const raiz = useRef<HTMLDivElement>(null);
   const [novaObs, setNovaObs] = useState('');
   const [salvando, setSalvando] = useState(false);
@@ -186,8 +188,8 @@ function DetalheDaOpl({ opl, currentUser, intervencoes, leituraFalhou, onAddInte
 
 export default function MarketingTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [opls, setOpls] = useState<Opl[]>([]);
-  const [intervencoes, setIntervencoes] = useState<Livre[]>([]);
-  const [pedidos, setPedidos] = useState<Livre[]>([]);
+  const [intervencoes, setIntervencoes] = useState<Intervencao[]>([]);
+  const [pedidos, setPedidos] = useState<Pedido[]>([]);
   const [loading, setLoading] = useState(false);
   // 26/11/2026 (Fase 4 do plano de endereços): a aba tem endereço (#/marketing/pedidos); OPs liberadas é a padrão
   const [aba, setAba] = useAbaNoEndereco({ tela: 'marketing' }); // opls | pedidos
@@ -237,12 +239,12 @@ export default function MarketingTab({ currentUser }: { currentUser: UsuarioLoga
     setSalvandoPedido(false);
   };
 
-  const atualizarStatusPedido = async (p: Livre, status: string) => {
+  const atualizarStatusPedido = async (p: Pedido, status: string) => {
     if (mudandoPedido) return;
     setMudandoPedido(true);
     try { await gravarStatusDoPedido(p, status); } finally { setMudandoPedido(false); }
   };
-  const gravarStatusDoPedido = async (p: Livre, status: string) => {
+  const gravarStatusDoPedido = async (p: Pedido, status: string) => {
     const { error } = await supabase.from('mkt_pedidos_registro').update({ status }).eq('id', p.id);
     // Etapa 7.37 (04/10/2026): antes o resultado não era conferido: com a gravação recusada a tela registrava a mudança no
     // histórico de alterações e recarregava a lista como se o pedido tivesse mudado de status.
@@ -264,7 +266,7 @@ export default function MarketingTab({ currentUser }: { currentUser: UsuarioLoga
   const { naoLidoSet: oplsNaoLidas, marcarLidoLocal: marcarOplLida } = useUnreadMap('mkt_intervencoes_view', opls.map(o => o.id), currentUser);
   const quantas = (o: Opl) => intervencoes.filter(v => v.numero_opl === String(o.opl)).length;
   const pedidosEmLista = aba === 'pedidos' && ver === 'lista';
-  const doPedido = (p: Livre) => ({ p, currentUser, gravando: mudandoPedido, mudar: atualizarStatusPedido, naoLido: pedidosNaoLidos.has(String(p.id)), marcarLidoLocal: marcarPedidoLidoLocal });
+  const doPedido = (p: Pedido) => ({ p, currentUser, gravando: mudandoPedido, mudar: atualizarStatusPedido, naoLido: pedidosNaoLidos.has(String(p.id)), marcarLidoLocal: marcarPedidoLidoLocal });
   const vazioOpls = oplsFiltradas.length > 0 ? undefined
     : loading ? <div className="acn-empty">Carregando...</div>
       : falhas.opls ? undefined : <div className="acn-empty">{opls.length === 0
@@ -308,8 +310,8 @@ export default function MarketingTab({ currentUser }: { currentUser: UsuarioLoga
         )}
 
         {pedidosEmLista && (
-          <ListaDetalhe<Livre> key="pedidos" itens={pedidos} chave={p => String(p.id)} escolhido={pedidoAberto} onEscolher={setPedidoAberto} rotulo="lista de pedidos" aviso={vazioPedidos}
-            grupos={GRUPOS_DE_PEDIDO} grupoDe={p => p.status} avisoFora={falhas.pedidos ? null : undefined} semEscolha="Escolha um pedido da lista para ver o que registrar e dar a baixa."
+          <ListaDetalhe<Pedido> key="pedidos" itens={pedidos} chave={p => String(p.id)} escolhido={pedidoAberto} onEscolher={setPedidoAberto} rotulo="lista de pedidos" aviso={vazioPedidos}
+            grupos={GRUPOS_DE_PEDIDO} grupoDe={p => p.status ?? ''} avisoFora={falhas.pedidos ? null : undefined} semEscolha="Escolha um pedido da lista para ver o que registrar e dar a baixa."
             linha={p => <ItemVn codigo={p.local_registro || 'Sem local'} selo={<SeloDoPedido p={p} />} titulo={[p.tipo, p.categoria].filter(Boolean).join(' · ')}
               sub={[p.hora_turno, p.numero_opl && `OP ${p.numero_opl}`, p.criado_por_nome, fmtDtHr(p.created_at)].filter(Boolean).join(' · ')}
               extra={pedidosNaoLidos.has(String(p.id)) && <small className="acn-cad-novidade">Alterado desde a última vez que você viu</small>} />}
