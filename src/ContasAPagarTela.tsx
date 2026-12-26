@@ -10,7 +10,7 @@
 // preenchido na baixa; a observação do "já pago" é opcional.
 // Só o Financeiro com "Ver valores" e o Admin veem (o banco confere tudo de novo). Regras em ContasAPagar.ts, leitura e gravação em ContasAPagarDados.ts.
 // 26/12/2026 (visual novo, etapa 20): Lista com o título ao lado, ou Tabela com a janela. As janelas estão em ContasAPagarJanelas.tsx e a ficha do título em ContasAPagarFicha.tsx.
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mdiRefresh, mdiDownload, mdiFileDocumentCheckOutline, mdiCheckDecagram, mdiCashCheck, mdiScaleBalance, mdiPlus, mdiCalendarSync, mdiCheckAll, mdiUpload, mdiSitemapOutline } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Faixa, Selo, hojeISO, type Tom } from './Interface';
@@ -121,13 +121,15 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
   const resumo = useMemo(() => resumoDosTitulos(daEmpresa, hoje, empresa === TODAS_AS_EMPRESAS), [daEmpresa, hoje, empresa]);
   const filtro: FiltroDosTitulos = { mostrar, busca, de, ate, origem };
   const filtrados = useMemo(() => ordenarTitulos(filtrarTitulos(daEmpresa, { mostrar, busca, de, ate, origem }, hoje)), [daEmpresa, mostrar, busca, de, ate, origem, hoje]);
+  const jaAberto = useRef('');   // cada pedido do endereço se atende uma vez: reler a lista ou trocar de visão não abre o título de novo
   useEffect(() => {
-    if (tituloNoEndereco === 'nenhum' || !lida?.lidos) return;
+    if (tituloNoEndereco === 'nenhum') jaAberto.current = '';
+    if (tituloNoEndereco === 'nenhum' || tituloNoEndereco === jaAberto.current || !lida?.lidos) return;
     const achado = todos.find(x => x.numero === tituloNoEndereco);
-    if (achado) (naLista ? setAberto : setNaJanela)(achado.id);
+    if (achado) { jaAberto.current = tituloNoEndereco; (naLista ? setAberto : setNaJanela)(achado.id); }
     else setAviso({ tom: 'atencao', texto: `Não encontrei o título ${tituloNoEndereco} (ou você não tem acesso a ele).` });
   }, [tituloNoEndereco, lida, todos, naLista]);
-  const irPara = (v: string) => { setAviso(null); setAberto(null); setVisao(v); };
+  const irPara = (v: string) => { setAviso(null); setAberto(null); semTituloNoEndereco(); setVisao(v); };
   const sairPara = (v: string) => void podeSairDoDetalhe().then(pode => { if (pode) irPara(v); });
   const semTituloNoEndereco = () => { if (tituloNoEndereco !== 'nenhum') setTituloNoEndereco('nenhum'); };
   const fecharTitulo = () => { setNaJanela(null); semTituloNoEndereco(); };
@@ -271,7 +273,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
   const marcarTodos = <input type="checkbox" aria-label="Marcar todos desta lista" checked={todosNaTelaMarcados} disabled={!marcaveisNaTela.length} onChange={alternarTodos} title={!marcaveisNaTela.length ? 'Nada nesta lista para aprovar, dar baixa ou registrar' : atalhoValendo ? 'Marca os títulos desta lista que você pode aprovar, dar baixa ou registrar como já pagos' : 'Marca os títulos desta lista que você pode aprovar ou dar baixa'} />;
   const chegouDepois = (t: Titulo) => t.situacao !== 'cancelado' && !!noMesFechado(mesDoTituloAPagar(t), t.criado_em, fechamentos.lista)?.chegouDepois;
   const ficha = (t: Titulo, emJanela: boolean) => (
-    <FichaDoTitulo key={emJanela ? t.id + t.atualizado_em : t.id} titulo={t} emJanela={emJanela} parada={!emJanela && (carregando || !!lida?.erro)} hoje={hoje} eu={eu} contas={contas} currentUser={currentUser}
+    <FichaDoTitulo key={emJanela ? t.id + t.atualizado_em : t.id} titulo={t} emJanela={emJanela} leitura={lida} parada={!emJanela && (carregando || !!lida?.erro)} hoje={hoje} eu={eu} contas={contas} currentUser={currentUser}
       irmaos={ordenarTitulos(todos.filter(o => o.chave === t.chave))} repetidas={outrasContasDoServico(t, todos)}
       noFechado={noMesFechado(mesDoTituloAPagar(t), t.criado_em, fechamentos.lista)}
       onCentroMarcado={() => void carregar()}
@@ -349,7 +351,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
         {lida?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as contas a pagar ({lida.erro}).</Faixa>}
         {recado}
         {fechamentos.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível conferir os meses fechados: a marca de mês fechado não aparece (a trava continua valendo ao gravar).</Faixa>}
-        {temFila && esperando > 0 && <Faixa tom="atencao" acao={<Botao pequeno onClick={() => sairPara('servicos')}>Ver</Botao>}>{esperando} nota(s) de serviço esperando você: são de prestador já pago por outro caminho.</Faixa>}
+        {temFila && esperando > 0 && <div className="acn-cap-espera"><Faixa tom="atencao" acao={<Botao pequeno onClick={() => sairPara('servicos')}>Ver</Botao>}>{esperando} nota(s) de serviço esperando você: são de prestador já pago por outro caminho.</Faixa></div>}
         {naLista && muitos}
       </>}>
         {naLista ? (<>
@@ -363,7 +365,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
               <SobreFis><div className="acn-cap">{numeros}{porEmpresaEAlcada}{explicacao}</div></SobreFis>
             </>}
             aviso={!filtrados.length && <div className="acn-empty">{vazio}</div>}
-            detalhe={t => ficha(t, false)}
+            detalhe={t => ficha(todos.find(x => x.id === t.id) ?? t, false)}
             semEscolha={<div className="acn-pcp-inicio acn-cap-inicio"><p>Escolha um título para ver o que é, em que etapa está e o que fazer com ele.</p><div className="acn-cap">{numeros}{porEmpresaEAlcada}{explicacao}</div></div>} />
           {barraDosMarcados}
         </>) : (

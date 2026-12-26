@@ -326,7 +326,10 @@ const ultimaJanela = async (page) => page.evaluate(() => {
 const salvarJanela = async (page, nome) => { if (!(await ultimaJanela(page))) throw new Error('janela não aberta para ' + nome); await salvar(page, nome, { el: '[data-foto="1"]' }); };
 const ir = async (page, hash) => { await page.goto(BASE + hash, { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page); await espera(2500); };
 const fecharJanelas = async (page) => { for (let i = 0; i < 4; i++) { const f = await page.evaluate(() => { const l = [...document.querySelectorAll('.acn-fcad-box, .acn-fcad-box-p, .modal-box')]; const c = l[l.length - 1]; const b = c && (c.querySelector('button[aria-label="Fechar"]') || [...c.querySelectorAll('button')].find(x => /^(fechar|cancelar|voltar)$/i.test(x.innerText.trim()))); if (b) { b.click(); return true; } return false; }); if (!f) break; await espera(350); } };
-const abrirTitulo = async (page, nome) => { const ok = await page.evaluate((n) => { const tr = [...document.querySelectorAll('.acn-cap-tabela tbody tr[data-titulo]')].find(x => x.innerText.includes(n)); const b = tr && tr.querySelector('button'); if (b) b.click(); return !!b; }, nome); if (!ok) throw new Error('título não achado: ' + nome); await espera(900); };
+// 26/12/2026: as contas a pagar abrem em Lista; o título aparece ao lado
+const abrirTitulo = async (page, nome) => { const ok = await page.evaluate((n) => { const b = [...document.querySelectorAll('.acn-vn-item-abrir')].find(x => x.innerText.includes(n)); if (b) b.click(); return !!b; }, nome); if (!ok) throw new Error('título não achado: ' + nome); await espera(1200); };
+const marcarTitulos = (page, nomes) => page.evaluate((l) => l.forEach(n => { const li = [...document.querySelectorAll('.acn-vn-item')].find(x => x.innerText.includes(n)); const c = li && li.querySelector('input[type=checkbox]'); if (!c) throw new Error('sem caixa: ' + n); if (!c.checked) c.click(); }), nomes);
+const LISTA_DOS_TITULOS = '.acn-cap-aba .acn-vn-item';
 
 (async () => {
   const ctx = await abrir({ largura: 1366, altura: 900, usuario: EU, simular: simularComContagem, visaoDosCadastros: 'lista' });
@@ -334,32 +337,29 @@ const abrirTitulo = async (page, nome) => { const ok = await page.evaluate((n) =
   try {
     if (quer('contas')) {
       await ir(page, '#/financeiro/contas-a-pagar');
-      await page.waitForSelector('.acn-cap-tabela', { timeout: 30000 }); await espera(800);
-      // a lista só aparece com a janela mais alta
-      await page.setViewport({ width: 1366, height: 1500 }); await espera(600);
-      await salvar(page, '03-contas-a-pagar', { altura: 1330 });
+      await page.waitForSelector(LISTA_DOS_TITULOS, { timeout: 30000 }); await espera(800);
+      await salvar(page, '03-contas-a-pagar');
 
       // título com o quadro Pagamento
-      await abrirTitulo(page, 'PARAFUSOS EXEMPLO'); await salvarJanela(page, '04-titulo');
-      await clicarTexto(page, '.acn-fcad-box button, .acn-fcad-box-p button', 'Programar o pagamento'); await espera(800);
+      await abrirTitulo(page, 'PARAFUSOS EXEMPLO'); await salvar(page, '04-titulo');
+      await clicarTexto(page, '.acn-vn-detalhe button', 'Programar o pagamento'); await espera(800);
       await page.evaluate(() => { const i = document.querySelector('.acn-fcad-box input[type=date], .acn-fcad-box-p input[type=date]'); if (i) { const s = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set; s.call(i, '2026-12-15'); i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); } });
       await page.evaluate(() => { const s = [...document.querySelectorAll('select')].pop(); if (s && s.options.length > 1) { s.value = s.options[1].value; s.dispatchEvent(new Event('change', { bubbles: true })); } });
       await espera(400); await salvarJanela(page, '05-programar');
       await fecharJanelas(page);
 
       // aprovar em lote
-      await page.evaluate(() => { ['AÇOS MODELO', 'BORRACHAS EXEMPLO', 'LUVAS E EPI'].forEach(n => { const tr = [...document.querySelectorAll('.acn-cap-tabela tbody tr[data-titulo]')].find(x => x.innerText.includes(n)); const c = tr && tr.querySelector('td.acn-cap-marca input'); if (c && !c.checked) c.click(); }); });
-      await espera(500); await salvar(page, '06-aprovar-lote', { altura: 1400 });
-      await page.setViewport({ width: 1366, height: 900 }); await espera(400);
+      await marcarTitulos(page, ['AÇOS MODELO', 'BORRACHAS EXEMPLO', 'LUVAS E EPI']);
+      await espera(500); await salvar(page, '06-aprovar-lote');
 
       // travado
       await ir(page, '#/financeiro/contas-a-pagar');
-      await page.waitForSelector('.acn-cap-tabela', { timeout: 30000 }); await espera(600);
-      await abrirTitulo(page, 'CHICOTES MODELO'); await salvarJanela(page, '07-travado'); await fecharJanelas(page);
+      await page.waitForSelector(LISTA_DOS_TITULOS, { timeout: 30000 }); await espera(600);
+      await abrirTitulo(page, 'CHICOTES MODELO'); await salvar(page, '07-travado');
 
       // dar baixa, com o comprovante escolhido (nada é enviado: a escolha do arquivo não grava)
       await abrirTitulo(page, 'CABOS EXEMPLO');
-      await clicarTexto(page, '.acn-fcad-box button, .acn-fcad-box-p button', 'Dar baixa'); await espera(800);
+      await clicarTexto(page, '.acn-vn-detalhe button', 'Dar baixa'); await espera(800);
       const pdf = path.join(os.tmpdir(), 'comprovante-exemplo.pdf');
       fs.writeFileSync(pdf, '%PDF-1.4\n%%EOF\n');
       const arquivo = await page.$('.acn-fcad-box input[type=file], .acn-fcad-box-p input[type=file]');
@@ -368,16 +368,16 @@ const abrirTitulo = async (page, nome) => { const ok = await page.evaluate((n) =
 
       // dar baixa em vários de uma vez (só abre a janela: nada é gravado)
       await ir(page, '#/financeiro/contas-a-pagar');
-      await page.waitForSelector('.acn-cap-tabela', { timeout: 30000 }); await espera(600);
-      await page.evaluate(() => { ['CABOS EXEMPLO', 'FERRAGENS EXEMPLO'].forEach(n => { const tr = [...document.querySelectorAll('.acn-cap-tabela tbody tr[data-titulo]')].find(x => x.innerText.includes(n)); const c = tr && tr.querySelector('input[type=checkbox]'); if (c) c.click(); }); });
+      await page.waitForSelector(LISTA_DOS_TITULOS, { timeout: 30000 }); await espera(600);
+      await marcarTitulos(page, ['CABOS EXEMPLO', 'FERRAGENS EXEMPLO']);
       await espera(500); await clicarTexto(page, '.acn-main button', 'Dar baixa em 2'); await espera(1000);
       await page.evaluate(() => { const s = document.querySelector('#cap-lote-conta-ACN'); if (s && !s.value && s.options.length > 1) { s.value = s.options[1].value; s.dispatchEvent(new Event('change', { bubbles: true })); } });
       await espera(600); await salvarJanela(page, '22-baixa-varios'); await fecharJanelas(page);
 
       // registrar o que já foi pago fora do sistema (só abre a janela: nada é gravado)
       await ir(page, '#/financeiro/contas-a-pagar');
-      await page.waitForSelector('.acn-cap-tabela', { timeout: 30000 }); await espera(600);
-      await page.evaluate(() => { ['PARAFUSOS EXEMPLO', 'ELÉTRICA MODELO'].forEach(n => { const tr = [...document.querySelectorAll('.acn-cap-tabela tbody tr[data-titulo]')].find(x => x.innerText.includes(n)); const c = tr && tr.querySelector('td.acn-cap-marca input'); if (c && !c.checked) c.click(); }); });
+      await page.waitForSelector(LISTA_DOS_TITULOS, { timeout: 30000 }); await espera(600);
+      await marcarTitulos(page, ['PARAFUSOS EXEMPLO', 'ELÉTRICA MODELO']);
       await espera(500); await clicarTexto(page, '[data-barra-de-aprovacao] button', 'Registrar 2'); await espera(900);
       await page.evaluate(() => { const s = document.querySelector('#cap-ja-conta-ACN'); if (s && !s.value && s.options.length > 1) { s.value = s.options[1].value; s.dispatchEvent(new Event('change', { bubbles: true })); } });
       await escrever(page, '#cap-ja-motivo', 'Pagos pelo banco antes de o sistema entrar em uso'); await espera(500);
@@ -401,7 +401,7 @@ const abrirTitulo = async (page, nome) => { const ok = await page.evaluate((n) =
 
       // contas fixas
       await ir(page, '#/financeiro/contas-a-pagar');
-      await page.waitForSelector('.acn-cap-tabela', { timeout: 30000 }); await espera(600);
+      await page.waitForSelector(LISTA_DOS_TITULOS, { timeout: 30000 }); await espera(600);
       await clicarTexto(page, '.acn-main button', 'Contas fixas'); await espera(1200);
       await salvarJanela(page, '10-contas-fixas'); await fecharJanelas(page);
 
@@ -411,7 +411,7 @@ const abrirTitulo = async (page, nome) => { const ok = await page.evaluate((n) =
 
       // notas de serviço esperando
       await ir(page, '#/financeiro/contas-a-pagar?visao=servicos');
-      await page.waitForSelector('[data-notas-de-servico] tbody tr[data-nota-de-servico]', { timeout: 30000 }); await espera(800); await salvar(page, '35-notas-de-servico', { altura: 880 });
+      await page.waitForSelector('.acn-cap-aba .acn-vn-item', { timeout: 30000 }); await espera(800); await page.evaluate(() => document.querySelector('.acn-vn-item-abrir').click()); await espera(700); await salvar(page, '35-notas-de-servico');
     }
 
     if (quer('receber')) {

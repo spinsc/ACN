@@ -46,12 +46,14 @@ function Caminho({ t }: { t: Titulo }) {
 }
 
 type AcaoComMotivo = 'cancelar' | 'reabrir' | 'desprogramar' | 'desaprovar' | 'liberar' | 'estornar';
-export function FichaDoTitulo({ titulo, repetidas, irmaos, noFechado, hoje, eu, contas, currentUser, emJanela, parada, onClose, onMudou, onCentroMarcado, onAbrir, baixarJuntos, registrarJuntos, onVarios }: {
+export function FichaDoTitulo({ titulo, repetidas, irmaos, noFechado, hoje, eu, contas, currentUser, emJanela, leitura, parada, onClose, onMudou, onCentroMarcado, onAbrir, baixarJuntos, registrarJuntos, onVarios }: {
   titulo: Titulo; noFechado: NoFechamento | null; onCentroMarcado: () => void; repetidas: Titulo[]; irmaos: Titulo[]; hoje: string; eu: PoderNasContas | null; contas: ContasLidas | null; currentUser: UsuarioLogado;
   /** dentro da janela (Tabela, Notas de serviço); sem isto, ao lado da lista */
   emJanela?: boolean;
   /** relendo, ou a última leitura falhou: o que está à vista pode ser o de antes, então não se grava por cima */
   parada?: boolean;
+  /** a leitura da lista: a cada nova, a ficha aberta também relê (a trava da nota com o pedido muda sem mudar o carimbo do título) */
+  leitura: unknown;
   onClose: () => void; onMudou: (texto: string, tom?: Tom) => void; onAbrir: (id: string) => void;
   /** Os marcados na lista, quando este é um deles (o botão da ficha leva todos). */
   baixarJuntos: string[]; registrarJuntos: string[]; onVarios: (modo: 'pagar' | 'ja_pago', ids: string[]) => void;
@@ -76,8 +78,8 @@ export function FichaDoTitulo({ titulo, repetidas, irmaos, noFechado, hoje, eu, 
     const r = await lerTitulosDoBanco([titulo.id]);
     if (minha === vez.current) setDetalhe(r);   // só vale a última leitura pedida
   }, [titulo.id]);
-  // o carimbo muda quando alguém grava: a ficha ao lado da lista relê sem se desmontar (o que está digitado no centro do fornecedor não se perde)
-  useEffect(() => { void ler(); }, [ler, titulo.atualizado_em]);
+  // a ficha ao lado da lista acompanha cada releitura sem se desmontar (o que está escolhido no centro do fornecedor não se perde); o erro de antes já não vale
+  useEffect(() => { setErro(''); setReler(false); void ler(); }, [ler, leitura]);
   useEffect(() => {
     if (!titulo.pedidos.length) { setConferencia({ linhas: [], erro: '' }); return; }
     let vivo = true;
@@ -225,7 +227,7 @@ export function FichaDoTitulo({ titulo, repetidas, irmaos, noFechado, hoje, eu, 
         </div>
       )}
       {familia === 'cartao' && <QuadroDaFaturaNoTitulo chave={t.chave} />}
-      {daNota && <EstaNoCartao titulo={t} irmaos={irmaos.length ? irmaos : [t]} currentUser={currentUser} onFeito={texto => onMudou(texto)} />}
+      {daNota && <EstaNoCartao titulo={t} irmaos={irmaos.length ? irmaos : [t]} currentUser={currentUser} parada={parado} onFeito={texto => onMudou(texto)} />}
       {familia === 'terceiro' && (
         <div className="acn-quadro" data-origem-do-titulo="terceiro">
           <div className="acn-quadro-titulo">Pedido de pagamento de terceiro {pedidoT?.numero || ''}</div>

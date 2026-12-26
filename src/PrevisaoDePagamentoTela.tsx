@@ -103,11 +103,11 @@ export function PrevisaoDosPedidos({ moldura, lida, carregando, empresa, setEmpr
   };
   const vazio = carregando ? 'Lendo a previsão dos pedidos…' : semLeitura ? 'A previsão dos pedidos não foi lida.' : !todas.length ? 'Nenhum pedido esperando nota: todos os comprados e recebidos desde 01/12 já têm nota ligada.' : 'Nenhuma previsão com esse filtro.';
   const muitas = filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando as {LIMITE_NA_TELA} primeiras de {filtradas.length}. Use a busca; a planilha leva todas.</Faixa>;
-  /** Os dois passos de uma linha; na ficha, com o tamanho dela. Enquanto a lista é relida, a ficha espera. */
-  const botoes = (p: Previsao, pequeno: boolean) => (<>
-    {!p.dispensa && <Botao pequeno={pequeno} variante={pequeno ? 'secundario' : 'primario'} icone={mdiLinkVariant} onClick={() => { setErro(null); setLigando(p); }} disabled={!!ocupado || (!pequeno && carregando)}>Ligar a nota…</Botao>}
-    <Botao pequeno={pequeno} variante={pequeno ? 'discreto' : 'secundario'} icone={p.dispensa ? mdiUndo : mdiEyeOffOutline} onClick={() => dispensar(p)} disabled={!!ocupado || (!pequeno && carregando)}>{ocupado === chaveDaPrevisao(p) ? 'Gravando…' : p.dispensa ? 'Voltar a prever…' : 'Dispensar…'}</Botao>
-  </>);
+  /** Os dois passos de uma linha; na ficha, com o tamanho dela. Enquanto a lista é relida, ou se o pedido já não está nela, a ficha não age. */
+  const botoes = (p: Previsao, pequeno: boolean) => { const parada = !!ocupado || (!pequeno && (carregando || !todas.some(x => chaveDaPrevisao(x) === chaveDaPrevisao(p)))); return (<>
+    {!p.dispensa && <Botao pequeno={pequeno} variante={pequeno ? 'secundario' : 'primario'} icone={mdiLinkVariant} onClick={() => { setErro(null); setLigando(p); }} disabled={parada}>Ligar a nota…</Botao>}
+    <Botao pequeno={pequeno} variante={pequeno ? 'discreto' : 'secundario'} icone={p.dispensa ? mdiUndo : mdiEyeOffOutline} onClick={() => dispensar(p)} disabled={parada}>{ocupado === chaveDaPrevisao(p) ? 'Gravando…' : p.dispensa ? 'Voltar a prever…' : 'Dispensar…'}</Botao>
+  </>); };
   const parcelas = (p: Previsao) => <ul className="acn-prev-parcelas">{desenhoDaPrevisao(p).parcelas.map(x => (
     <li key={x.n} className={prazoDaParcela(x.dia, hoje) === 'atrasada' && !p.dispensa ? 'acn-txt-erro' : undefined}>{x.de > 1 ? `${x.n}/${x.de} · ` : ''}{x.dia ? dataCurta(x.dia) : 'sem data'} · {reais(x.centavos)}</li>
   ))}</ul>;

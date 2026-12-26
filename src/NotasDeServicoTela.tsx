@@ -104,7 +104,7 @@ export function NotasDeServicoAPagarTela({ moldura, lida, carregando, empresa, s
   /** A escolha da conta e os passos. Na ficha, com o tamanho dela; enquanto a lista é relida, a ficha espera. */
   const acoesDa = (n: NotaNaFila, pequeno: boolean) => {
     const a = acoesDaNota(n);
-    const parada = !!ocupado || (!pequeno && carregando);
+    const parada = !!ocupado || (!pequeno && (carregando || !todas.some(x => x.chave === n.chave)));   // relendo, ou a nota já saiu da fila
     return (<>
       {a.ligar && <>
         <select className="acn-input" aria-label={`Conta para ${nomeDaNotaDeServico(n)}`} value={contaDe(n)} onChange={e => setEscolhida(x => ({ ...x, [n.chave]: e.target.value }))} disabled={parada}>

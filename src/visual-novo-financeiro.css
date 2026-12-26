@@ -150,3 +150,12 @@ html body .acn-vn .acn-cdf-centro.acn-input:not(#acn) { min-height: 40px; }
   .acn-cap-periodo { flex: 1 1 40%; }
   html body .acn-vn .acn-cap-periodo .acn-input:not(#acn) { flex: 1 1 0; width: 0; }
 }
+/* as contas fixas têm seis colunas: a janela é mais larga */
+html body .modal-box.acn-vn-janela.acn-fcad-box:has(.acn-cap-fixas):not(#acn) { width: min(1120px, calc(100vw - 40px)); }
+/* com um título aberto em tela estreita, o aviso das notas de serviço sai do caminho */
+@media (max-width: 951.98px) { .acn-cap-aba .acn-pcp-topo[data-aberta] + .acn-pcp-faixas > .acn-cap-espera { display: none; } }
+@media (max-width: 639.98px) {
+  html body .acn-vn .modal-box.acn-vn-janela.acn-fcad-box:not(#acn) { width: 100%; }
+  .acn-vn .acn-cap-parcelas :is(td, th):last-child { width: 108px; }
+  html body .acn-vn .acn-cap-parcelas :is(td, th):first-child:not(#acn) { width: 50px; letter-spacing: 0; }
+}
