@@ -55,4 +55,5 @@ function criar({ muitas = 0 } = {}) {
 const ABAS = ['formacao_precos', 'crm'];
 const VENDEDORA = { nome: 'Vendedora Inventada', perfil: 'Compras', abas_permitidas: ABAS, ver_valores: false };
 const GERENTE = { nome: 'Gerente Inventado', perfil: 'Gerente Comercial', abas_permitidas: ABAS, ver_valores: true };
-module.exports = { criar, ID, VENDEDORA, GERENTE, formacao, item };
+const simular = criar({ muitas: 30 }).ler;   // para a auditoria de layout (DADOS=…)
+module.exports = { criar, simular, ID, VENDEDORA, GERENTE, formacao, item };

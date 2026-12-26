@@ -1,8 +1,6 @@
 /* VISUAL NOVO — Formação de preços (etapa 18, 26/12/2026). O desenho de base (`acn-fp-*`) está em design.css; aqui ele ganha a letra, os alvos e as cores do visual novo, só dentro de `.acn-vn`.
    Vale também embutida: card do Comercial, licitação e cotação do Telecom. Custo, imposto e DIFAL não têm cor: a cor fica para o que pede olhar (margem negativa, lucro baixo). */
 .acn-vn .acn-fp-corpo { padding: 0; }
-.acn-fp.embutido { container-type: inline-size; }
-.acn-vn-rola.acn-fp > .acn-vn-conteudo { container-type: inline-size; }
 .acn-vn .acn-fp-corpo > .acn-faixa { margin: 0 0 12px; }
 html body .acn-vn .acn-fp-parte:not(#acn) { margin: 18px 0 8px !important; font-size: 12px !important; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; color: var(--acn-vn-apagado) !important; }
 .acn-vn .acn-fp-vazio { padding: 24px 16px; font-size: 14px; color: var(--acn-vn-apagado); }
@@ -29,12 +27,13 @@ html body .acn-vn.embutido .acn-fp-cab .acn-vn-titulo h1:not(#acn) { font-size: 
 .acn-vn .acn-fp-rs .acn-vn-dados > div { background: var(--acn-vn-folha-2); }
 .acn-vn .acn-fp-rs-mult { border-color: var(--acn-vn-linha); border-radius: 8px; background: var(--acn-vn-escolhido); font-size: 14px; }
 .acn-vn .acn-fp-rs-sub { color: var(--acn-vn-apagado); }
-html body .acn-vn table.acn-tabela:not(.acn-tab-cartoes):not(#acn) > :is(thead, tbody) > tr > .dir:not(#acn) { text-align: right !important; font-variant-numeric: tabular-nums; }
-html body .acn-vn table.acn-tabela:not(.acn-tab-cartoes):not(#acn) > :is(thead, tbody) > tr > .centro:not(#acn) { text-align: center !important; }
+html body .acn-vn:is(.acn-fp, .acn-fp-overlay) table.acn-tabela:not(.acn-tab-cartoes):not(#acn) > :is(thead, tbody) > tr > .dir:not(#acn) { text-align: right !important; font-variant-numeric: tabular-nums; }
+html body .acn-vn:is(.acn-fp, .acn-fp-overlay) table.acn-tabela:not(.acn-tab-cartoes):not(#acn) > :is(thead, tbody) > tr > .centro:not(#acn) { text-align: center !important; }
 html body .acn-vn table.acn-tabela tr.acn-fp-rs-lote > td:not(#acn) { background: var(--acn-vn-folha-2) !important; font-weight: 700; }
 html body .acn-vn table.acn-tabela tr:is(.acn-fp-rs-item.ativo, .acn-fp-hist-atual) > td:not(#acn) { background: var(--acn-vn-escolhido) !important; }
 html body .acn-vn table.acn-tabela tr.acn-fp-rs-det-linha > td:not(#acn) { background: var(--acn-vn-folha-2) !important; }
-html body .acn-vn table.acn-tabela tr.acn-linha-total > td:not(#acn) { background: var(--acn-vn-folha-2) !important; font-weight: 700; color: var(--acn-vn-tinta); }
+html body .acn-vn .acn-fp-rs table.acn-tabela tr.acn-linha-total > td:not(#acn) { background: var(--acn-vn-folha-2) !important; font-weight: 700; }
+html body .acn-vn .acn-fp-rs table.acn-tabela tr.acn-linha-total > td:not(.acn-txt-erro, .acn-txt-ok):not(#acn) { color: var(--acn-vn-tinta); }
 .acn-vn .acn-fp-rs-nome { display: inline-block; padding: 6px 0; color: var(--acn-vn-link); text-decoration: none; }
 .acn-vn .acn-fp-rs-nome:hover { text-decoration: underline; }
 .acn-vn .acn-fp-rs-nome:focus-visible { outline: none; box-shadow: var(--acn-focus); border-radius: 4px; }
@@ -185,8 +184,8 @@ html body .acn-vn .acn-b.acn-fp-conf-btn:not(#acn) { flex-direction: row; align-
 .acn-vn .acn-fp-pf-tabela { border: 0; background: transparent; }
 
 @media (pointer: coarse) {
-  html body .acn-vn:is(.acn-fp, .modal-overlay) :is(.acn-fp-corpo, .acn-fp-jan, .acn-fp-pf-ferramentas, .acn-rolagem, .acn-fp-relac) .acn-b:not(#acn) { min-height: 40px; }
-  html body .acn-vn:is(.acn-fp, .modal-overlay) :is(.acn-fp-corpo, .acn-fp-jan) .acn-b.acn-b-icone:not(#acn) { min-width: 40px; }
+  html body .acn-vn:is(.acn-fp, .acn-fp-overlay) :is(.acn-fp-corpo, .acn-fp-jan, .acn-fp-pf-ferramentas, .acn-rolagem, .acn-fp-relac) .acn-b:not(#acn) { min-height: 40px; }
+  html body .acn-vn:is(.acn-fp, .acn-fp-overlay) :is(.acn-fp-corpo, .acn-fp-jan) .acn-b.acn-b-icone:not(#acn) { min-width: 40px; }
   html body .acn-vn .acn-fp-corpo .acn-chips > button:not(#acn) { min-height: 40px; }
   html body .acn-vn .acn-input.acn-fp-sub-qtd:not(#acn), html body .acn-vn .acn-input.acn-fp-ir-mmcaixa:not(#acn) { min-height: 40px; }
   .acn-vn .acn-fp-check { min-height: 40px; }

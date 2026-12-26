@@ -176,6 +176,7 @@ function OplAutocomplete({ value, onSelect }: { value?: OpDaBusca | null; onSele
 
   const buscar = (texto: string) => {
     setQuery(texto);
+    setErro('');
     clearTimeout(timerRef.current);
     if (!texto || texto.length < 2) { setRes([]); setAberto(false); return; }
     timerRef.current = setTimeout(async () => {
@@ -200,6 +201,7 @@ function OplAutocomplete({ value, onSelect }: { value?: OpDaBusca | null; onSele
 
   const limpar = () => {
     setQuery('');
+    setErro('');
     setRes([]);
     setAberto(false);
     onSelect(null);
@@ -1308,7 +1310,8 @@ function DetalheDaFormacao({ cotacao, currentUser, podeExcluir, onEditar, onClon
                   ? <span>(máx autorizado: <strong>{maxDesc}%</strong>)</span>
                   : <span>(sem desconto definido)</span>}
               </label>
-              <div className="acn-fp-pf-desc-campo">
+              {/* simular um desconto não é algo por salvar: só a observação escrita faz a tela perguntar ao sair */}
+              <div className="acn-fp-pf-desc-campo" data-acn-nao-suja="">
                 <input id="fp-desconto" type="number" className="acn-input acn-fp-in-80 acn-fp-num"
                   min={0} max={maxDesc > 0 ? maxDesc : 100} step="0.1" value={desconto}
                   onChange={e => {
@@ -1398,6 +1401,7 @@ function AbaPrecoFormados({ currentUser, onEditar, onClonar, abrirRegistro = nul
   useEffect(() => {
     if (!abrirRegistro) return;
     onAbriu?.();
+    setCotacoes(l => l.map(c => (c.id === abrirRegistro.id ? abrirRegistro : c)));   // a que acabou de ser lida vale sobre a da lista, que pode ser mais velha
     setAberta(abrirRegistro);
   }, [abrirRegistro]);
   const fecharVisto = useRef(pedirFechar);
