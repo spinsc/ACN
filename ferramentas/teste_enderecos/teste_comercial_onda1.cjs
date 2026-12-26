@@ -116,9 +116,9 @@ const mover = async (page, titulo, nomeDaColuna) => {
   if (!achou) return false;
   await espera(300);
   return page.evaluate((nome) => {
-    const col = [...document.querySelectorAll('.acn-crm-col')].find((c) => c.querySelector('.acn-crm-cab-l1')?.innerText.toLowerCase().includes(nome.toLowerCase()));
+    const col = [...document.querySelectorAll('.acn-crm-col')].find((c) => c.querySelector('header')?.innerText.toLowerCase().includes(nome.toLowerCase()));
     if (!col) return false;
-    const alvo = col.querySelector('.acn-crm-zona') || col;
+    const alvo = col;
     alvo.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }));
     alvo.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() })); return true;
   }, nomeDaColuna);

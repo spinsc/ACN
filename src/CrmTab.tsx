@@ -35,14 +35,23 @@ import { CotacoesCrmPanel } from './CotacoesTab';
 import { logChange, useUnreadChanges, useUnreadMap, useMarkAsRead } from './AuditSystem';
 import FormacaoPrecosTab, { calcItem } from './FormacaoPrecosTab';
 import { estruturaFormacao } from './FormacaoCalculo';
-import { useAlturaDeCards } from './KanbanColuna';
 import { useCelular, useToque, ehCelular, SeletorEtapas, etapaInicial } from './Celular';
+import { AbasVn, BarraVn, BuscaVn, CartaoVn, SeloVn, TelaVn, VisaoVn } from './VisualNovo';   // visual novo (etapa 15, 26/12/2026)
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { CartaoDoQuadroVn, ColunaVn, QuadroVn } from './VisualNovoQuadro';
+import { comoBotao } from './VisualNovoPaineis';
+import { DetalheDaOpDoCrm, DetalheDoLoteDoCrm } from './CrmDetalhe';
+import { SeloDoPrazoVn } from './PcpDetalhe';
+import { GRUPOS_DAS_OPS, VISOES_DAS_OPS, chaveDaOp, chaveDoLote, ehVisaoDasOps, grupoDasOps, lembrarVisao, menorPrazo, passoDasOps, visaoLembrada } from './CrmLista';
+import './visual-novo-pcp.css';
+import './visual-novo-adaptacao.css';
+import './visual-novo-comercial.css';
 import { useModoSplit, estilosSplit, SeletorModoSplit } from './ModoSplit';
 import AgendaWidget from './AgendaWidget';
 import { abrirVinculo, VinculoPicker } from './VinculoPicker';
 import { ModalSolicitarCompra } from './SolicitacaoCompra';
 import { useMarkupDaTela, FaixaDoMarkup, MarkupBadge, MarkupBarraDistribuicao, OPCOES_FAIXA_MARKUP, faixaDoProcesso, TIPOS_NEGOCIO_CRM, BANDA_MARKUP_PADRAO } from './MarkupTermometro';
-import { CabecalhoTela, Abas, Chips, Botao, MenuAcoes, Faixa, Selo, Tag, hojeISO, type Familia } from './Interface';
+import { Abas, Chips, Botao, MenuAcoes, Faixa, Selo, hojeISO, type Familia } from './Interface';
 import { lerEntregasDosPedidos, chegadaDoPedido, frasePorFornecedor, dataCurta } from './ComprasEntregas';
 import DemandaAvulsaPanel from './DemandaAvulsaPanel';
 import Icone from './Icone';
@@ -241,9 +250,6 @@ const formOpFromOp = (op: Partial<CardCrm> | null | undefined): FormDoCard => ({
   valor_acn:        fmtValorEdit(op?.valor_acn),
 });
 
-// Iniciais do nome ("João da Silva" → "JS") para a bolinha de responsável do card
-const iniciaisDe = (nome: unknown) => { const p = String(nome || '').trim().split(/\s+/).filter(w => w.length > 2 || /^[A-ZÀ-Ü]/.test(w)); return ((p[0]?.[0] || '') + (p.length > 1 ? p[p.length - 1][0] : '')).toUpperCase() || '?'; };
-
 // Máscara de formato XXXX.XXXX para número de OP
 function mascaraOp(valor: string): string {
   const num = valor.replace(/\D/g, '').slice(0, 8);
@@ -317,19 +323,8 @@ const fmtCompacto = (v: number) => v >= 1e6 ? 'R$ ' + (v / 1e6).toLocaleString('
   : v >= 1e3 ? 'R$ ' + (v / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 }) + ' mil'
   : 'R$ ' + Math.round(v).toLocaleString('pt-BR');
 
-/** Área de cards de uma coluna do kanban: altura de 10 cards, rola daí pra frente.
- *  Fica no escopo do MÓDULO, fora do CrmTab, porque componente declarado dentro de componente remonta a cada render. Estava dentro (corrigido em 29/10/2026): qualquer troca de estado
- *  do CRM (passar o cartão sobre uma coluna, digitar no filtro, o recarregamento do tempo real) refazia TODOS os cartões, e cada cartão refazia a sua consulta do selo "Análise" —
- *  na queda do sistema de 28/10/2026 isso virou ~180 consultas por segundo. */
-function ColunaRolavel({ children, inteira }: { children: React.ReactNode; inteira: boolean }) {
-  // 08/12/2026: fora do celular a coluna ocupa a altura do quadro (design.css) e não a medida de 10 cartões
-  const [ref, maxAltura] = useAlturaDeCards(inteira ? Number.MAX_SAFE_INTEGER : undefined);
-  return (
-    <div ref={ref} className={'acn-crm-coluna-rol' + (maxAltura ? ' rola' : '')} style={maxAltura ? { maxHeight: maxAltura } : undefined}>
-      {children}
-    </div>
-  );
-}
+/** Uma linha das "OPs em aberto": a OP, o lote ou a unidade aberta de dentro do lote. */
+type LinhaDaOp = { tipo: 'lote'; base: string; irmaos: Opl[] } | { tipo: 'single'; row: Opl; unidadeDe?: string };
 
 export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) {
   // 26/11/2026 (Fase 3): saíram as propriedades `autoOpenOpId` e `onAutoOpenConsumed` (o card a abrir quando a lista carregasse): o card abre pelo endereço, `#/crm/card/<código>`, ver `useRegistroNoEndereco` abaixo.
@@ -379,6 +374,10 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // Onda 5 (PLANO_COMERCIAL 5.1): os filtros da fila moram no endereço (#/crm/opls?fila=liberar&de=minhas), para o F5 e o link voltarem ao mesmo lugar
   const [oplsFiltro, setOplsFiltro]     = useFiltroNoEndereco({ tela: 'crm', aba: 'opls', chave: 'vinculo', padrao: 'todos', validar: v => ['todos', 'crm', 'sem_crm'].includes(v) });
   const [filtStatusOpl, setFiltStatusOpl] = useFiltroNoEndereco({ tela: 'crm', aba: 'opls', chave: 'situacao', padrao: '' });
+  // visual novo (etapa 15): Lista (com a OP ao lado) ou Tabela; a escolha fica no endereço e neste navegador. As excluídas são uma consulta à parte
+  const [visaoOps, setVisaoOpsNoEndereco] = useFiltroNoEndereco({ tela: 'crm', aba: 'opls', chave: 'ver', padrao: useRef(visaoLembrada()).current, validar: v => ehVisaoDasOps(v) || v === 'excluidas' });
+  const setVisaoOps = (v: string) => { lembrarVisao(v); setVisaoOpsNoEndereco(v); };
+  const [escolhidaOps, setEscolhidaOps] = useState<string | null>(null);
   const [filaOpls, setFilaOpls]         = useFiltroNoEndereco({ tela: 'crm', aba: 'opls', chave: 'fila', padrao: '', validar: v => v === '' || v === 'semop' || ehChaveDaFila(v) });
   const [deQuemOpls, setDeQuemOpls]     = useFiltroNoEndereco({ tela: 'crm', aba: 'opls', chave: 'de', padrao: 'auto', validar: ehEscolhaDeQuem });
   // "Onde está / desde quando" de cada OP em aberto (Etapa 6.2 do PLANO_UX_FLUXO_TRABALHO.md,
@@ -2621,6 +2620,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // ─────────────────────────────────────────────────────────────────────────
   // CARD
   // ─────────────────────────────────────────────────────────────────────────
+  /** a OP inteira, lida do banco na hora (a lista traz só as colunas da tabela) */
+  const abrirOpInteira = async (o: { id: unknown }) => {
+    const { data, error } = await supabase.from('oples').select('*').eq('id', String(o.id)).maybeSingle();
+    if (!data) { mostrarAviso(error ? `Não foi possível abrir a OP\n${explicarErroDoBanco(error)}` : 'Não foi possível abrir a OP\nEla não foi encontrada — pode ter sido excluída. Atualize a tela.', error ? 'erro' : 'atencao'); return; }
+    setOplDoCardAberta(data);
+  };
+  const abrirCard = (op: CardCrm) => { setFormOp(formOpFromOp(op)); setModalAbrir(op); setAbrirTabDir('andamento'); setAbrirNovoText(''); };
   const renderCard = (op: CardCrm, col?: (typeof SUPER_COLS)[number]) => {
     const est    = getEst(op.estagio_id);
     const ganho      = isGanho(est);
@@ -2633,7 +2639,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const tfat   = totalFaturadoOp(op.id);
     const naoLido = cardsNaoLidos.has(String(op.id));
     const isDetech = (op.faturamento_empresa || 'ACN') === 'Detech';
-    const abrir = () => { setFormOp(formOpFromOp(op)); setModalAbrir(op); setAbrirTabDir('andamento'); setAbrirNovoText(''); };
+    const abrir = () => abrirCard(op);
     // Pedido do usuário em 07/10/2026: o card abre com um clique (no título ou em qualquer ponto fora dos botões) e mostra o essencial no próprio rosto — o "expandir" saiu. Card perdido/desistido segue sem abrir, como o menu já fazia.
     const podeAbrir = !perdido && !desistiu;
     // OPs que este card já gerou. Não some com o "Lançar OP" porque há card com
@@ -2649,9 +2655,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       e.stopPropagation();
       const alvo = (oplsInfoPorCard[String(op.id)] || [])[0];
       if (!alvo) return;
-      const { data } = await supabase.from('oples').select('*').eq('id', alvo.id).maybeSingle();
-      if (!data) { mostrarAviso('Não foi possível abrir a OP\nEla não foi encontrada — pode ter sido excluída. Atualize a tela.', 'atencao'); return; }
-      setOplDoCardAberta(data);
+      await abrirOpInteira(alvo);
     };
     const lancarOp = () => lancarOpDoCard(op);
     const semOp = mostraSemOp({ ganho, lidas: cardsComOp !== null, temOpOuOs: !!cardsComOp && temOpNasChaves(cardsComOp, op) });
@@ -2681,188 +2685,122 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       { rotulo: 'Excluir', icone: mdiTrashCanOutline, onClick: () => excluirOp(op), perigo: true, oculto: !podeExcluirCardComercial(currentUser) },
     ];
 
+    const cancelando = cancelamentos.lista.some(p => String(p.crm_oportunidade_id) === String(op.id));
+    const risco = prazoEmRisco.has(String(op.id));
+    const aberto = !ganho && !perdido && !desistiu;
+    const contato = !op.prox_contato ? null : op.prox_contato === hoje ? 'hoje' : op.prox_contato < hoje ? 'atrasado' : 'marcado';
+    const TEMPERATURA: Record<string, string> = { quente: 'Quente', morno: 'Morno', frio: 'Frio' };
+    const pc = ganho ? pedidosCompra.filter(p => p.oportunidade_id === op.id) : [];
+    const comprado = pc.find(p => p.status_compra === 'Comprado' && p.data_prevista_recebimento);
+    const pendente = pc.find(p => ['Pendente','Em Andamento','Aguardando Aprovação','Aprovado'].includes(p.status_compra!));
+    // a borda diz o que pede ação; perdido, desistido e ganho sem pendência ficam neutros
+    const tom = semOp || cancelando || risco || (aberto && (contato === 'atrasado' || (dias !== null && dias < 0))) ? 'ruim'
+      : aberto && (contato === 'hoje' || (dias !== null && dias <= 3)) ? 'atencao' : 'neutro';
+
     return (
-      <div
+      <CartaoDoQuadroVn
         key={op.id}
         draggable
         onDragStart={() => handleDragStart(op.id)}
         onDragEnd={handleDragEnd}
-        className={'acn-kcard acn-crm-card' + (podeAbrir ? ' abrivel' : '') + (naoLido ? ' nova' : '') + (dragging === op.id ? ' arrastando' : '') + (dragOverItem === op.id && dragging !== op.id ? ' sobre' : '')}
-        title={naoLido ? 'Este registro tem alteração(ões) que você ainda não visualizou' : undefined}
-        onClick={podeAbrir ? (e => { if ((e.target as HTMLElement).closest('button, a, select, input, textarea, [data-nao-abrir]')) return; abrir(); }) : undefined}
-      >
-        {/* ── Título: clique no título — ou em qualquer ponto do card, fora dos botões — abre o card. O menu ⋯ fica sempre no canto de cima (08/12/2026: na linha das etiquetas ele ora subia, ora descia, conforme a linha quebrava) ── */}
-        <div className="acn-crm-cab-card">
-          <h6 className="acn-crm-titulo" title={op.titulo} role={podeAbrir ? 'button' : undefined} tabIndex={podeAbrir ? 0 : undefined}
-            onKeyDown={podeAbrir ? (e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrir(); } }) : undefined}>{op.titulo}</h6>
-          <MenuAcoes itens={acoes} rotulo="Ações do cartão" />
-        </div>
-
-        {/* ── Linha de apoio: empresa, tipo, temperatura, análise, markup e responsável ── */}
-        <div className="acn-kmeta">
-          <Tag>{isDetech ? 'DETECH' : 'ACN'}</Tag>
-          {op.funil === 'licitacao' && <Tag>Licitação</Tag>}
-          {op.tipo_licitacao === 'ata' && <Tag>Ata</Tag>}
-          {op.tipo_negocio && <Tag>{op.tipo_negocio}</Tag>}
-          {op.funil === 'venda_direta' && !perdido && !desistiu && (
-            <Botao variante="discreto" pequeno className="acn-crm-temp-emoji acn-crm-temp-btn" data-nao-abrir
-              title={op.temperatura ? `Temperatura: ${op.temperatura} — clique para mudar` : 'Definir a temperatura do lead'}
-              aria-label={op.temperatura ? `Temperatura: ${op.temperatura}. Mudar` : 'Definir a temperatura'}
+        className={'acn-crm-card' + (podeAbrir ? ' abrivel' : '') + (dragging === op.id ? ' arrastando' : '') + (dragOverItem === op.id && dragging !== op.id ? ' sobre' : '')}
+        tom={tom} codigo={op.titulo || 'Sem título'} onAbrir={podeAbrir ? abrir : undefined}
+        canto={<MenuAcoes itens={acoes} rotulo="Ações do cartão" />}
+        sub={[op.numero_edital, op.orgao].filter(Boolean).join(' · ') || undefined}
+        selo={<>
+          {/* venda ganha sem OP nem OS fica em vermelho; o clique lança */}
+          {semOp && <Selo familia="erro" title="Venda ganha sem OP: clique para lançar" onClick={e => { e.stopPropagation(); lancarOp(); }}>Sem OP</Selo>}
+          {cancelando && <Selo familia="erro" title="O cancelamento das OPs espera a resposta de um gerente">OP a cancelar</Selo>}
+          {risco && <Selo familia="erro" title="Alguma OP deste card passou da data prometida ao cliente, ou a previsão da fábrica passa dela">Prazo em risco</Selo>}
+          {/* OP já lançada — quem olha o card vê que não precisa lançar de novo. Regra de 01/10/2026 (R2): em QUALQUER coluna em que o card tenha OP */}
+          {opsDoCard.length > 0 && (
+            <Selo familia="ok" title={`OP(s) lançada(s) a partir deste card: ${opsDoCard.join(', ')}`} onClick={resumoOps ? abrirOpDoCard : undefined}>
+              {opsDoCard.length === 1 ? `OP ${opsDoCard[0]}` : `${opsDoCard.length} OPs`}
+            </Selo>
+          )}
+          {opsDoCard.length > 0 && resumoOps && <Selo familia={resumoOps.familia} ponto={false} title={resumoOps.titulo} onClick={abrirOpDoCard}>{resumoOps.texto}</Selo>}
+          {opsDoCard.length > 0 && cardsFob[String(op.id)] && (
+            <Selo familia="atencao" ponto={false} title="Frete por conta do cliente (FOB): a OP não vai para cotação de frete; depois de embalada segue para a liberação comercial e o faturamento.">Frete FOB</Selo>
+          )}
+          {op.funil === 'venda_direta' && !perdido && !desistiu ? (
+            <Selo familia={op.temperatura === 'quente' || op.temperatura === 'morno' ? 'atencao' : op.temperatura ? 'info' : 'neutro'} ponto={false}
+              title={op.temperatura ? `Temperatura: ${op.temperatura}. Clique para mudar` : 'Definir a temperatura do lead'}
               onClick={e => { e.stopPropagation(); setModalEditarTemp(op); setTempEditSel((op.temperatura || '') as Temperatura); }}>
-              {op.temperatura === 'quente' ? '🔥' : op.temperatura === 'morno' ? '🌤️' : op.temperatura === 'frio' ? '🧊' : <Icone path={mdiThermometer} size={13} />}
-            </Botao>
-          )}
-          {op.funil !== 'venda_direta' && op.temperatura && (
-            <span title={`Temperatura: ${op.temperatura}`} className="acn-crm-temp-emoji">
-              {op.temperatura === 'quente' ? '🔥' : op.temperatura === 'morno' ? '🌤️' : '🧊'}
-            </span>
-          )}
+              <Icone path={mdiThermometer} size={13} />{TEMPERATURA[op.temperatura || ''] || 'Temperatura'}
+            </Selo>
+          ) : op.funil !== 'venda_direta' && op.temperatura ? <Selo familia="neutro" ponto={false} title="Temperatura do lead"><Icone path={mdiThermometer} size={13} />{TEMPERATURA[op.temperatura] || op.temperatura}</Selo> : null}
           <AnaliseStatusBadge origemId={op.id} info={analisePorOrigem[op.id]} />
-          <span className="dir-auto acn-crm-dir">
-            {markupPorOp[op.id] !== undefined && (
-              <MarkupBadge pct={markupPorOp[op.id].pct} min={markupPorOp[op.id].min}
-                max={markupPorOp[op.id].max} outroSetor={markupPorOp[op.id].outroSetor}
-                bandaCfg={op.tipo_negocio ? bandasMarkup[op.tipo_negocio] : undefined} />
-            )}
-            {op.responsavel_nome && (
-              <span className="acn-crm-resp" title={`Responsável: ${op.responsavel_nome}`} aria-label={`Responsável: ${op.responsavel_nome}`}>{iniciaisDe(op.responsavel_nome)}</span>
-            )}
-          </span>
-        </div>
-
-        {/* ── Quem é: órgão e edital ── */}
-        {(op.orgao || op.numero_edital) && (
-          <div className="acn-fraco acn-crm-orgao" title={[op.numero_edital, op.orgao].filter(Boolean).join(' · ')}>
-            {op.numero_edital && <span className="acn-forte">{op.numero_edital}</span>}{op.numero_edital && op.orgao ? ' · ' : ''}{op.orgao}
-          </div>
-        )}
-
-        {/* ── Quanto e quando: valor, sessão e quantos dias faltam ── */}
-        <div className="acn-kmeta">
-          <span className="acn-num acn-forte">{fmtMoeda(op.valor_registrado)}</span>
-          <span className="dir-auto acn-crm-dir gap6">
+          {markupPorOp[op.id] !== undefined && (
+            <MarkupBadge pct={markupPorOp[op.id].pct} min={markupPorOp[op.id].min}
+              max={markupPorOp[op.id].max} outroSetor={markupPorOp[op.id].outroSetor}
+              bandaCfg={op.tipo_negocio ? bandasMarkup[op.tipo_negocio] : undefined} />
+          )}
+        </>}
+      >
+        <div className="acn-adp-linhas acn-crm-linhas">
+          {naoLido && <span data-tom="info">Alterado desde que você viu</span>}
+          <span className="acn-crm-valor-linha">
+            <strong className="acn-num">{fmtMoeda(op.valor_registrado)}</strong>
             {op.data_sessao && <span className="acn-num" title="Data da sessão">{fmtData(op.data_sessao)}{op.hora_sessao ? ` · ${String(op.hora_sessao).slice(0,5)}` : ''}</span>}
             {dias !== null && !ganho && !perdido && (
-              <Selo familia={dias < 0 ? 'erro' : dias <= 3 ? 'atencao' : 'ok'} ponto={false}>
+              <span data-tom={dias < 0 ? 'ruim' : dias <= 3 ? 'atencao' : undefined} title={op.data_sessao ? 'Até a sessão' : 'Até a previsão de fechamento'}>
                 {dias < 0 ? `${Math.abs(dias)} d de atraso` : dias === 0 ? 'Hoje' : `em ${dias} d`}
-              </Selo>
+              </span>
             )}
+          </span>
+          {op.prox_contato && (
+            <span className="acn-crm-prox-vn" data-tom={contato === 'atrasado' ? 'ruim' : contato === 'hoje' ? 'atencao' : undefined} title={`Próximo contato${op.nome_contato ? ' com ' + op.nome_contato : ''}`}>
+              <Icone path={mdiCalendarOutline} size={13} /> {contato === 'hoje' ? 'Contato hoje' : contato === 'atrasado' ? 'Contato atrasado · ' + fmtData(op.prox_contato) : 'Contato ' + fmtData(op.prox_contato)}
+              {op.hora_prox_contato && <> · {String(op.hora_prox_contato).slice(0, 5)}</>}
+              {op.nome_contato && <span className="acn-crm-leve"> · {op.nome_contato}</span>}
+            </span>
+          )}
+          {chk && !ganho && !perdido && (
+            <span className="acn-crm-chk" title="Checklist da etapa">
+              <span className="acn-crm-barra"><div className={chk.done===chk.total ? 'ok' : undefined} style={{ width:`${(chk.done/chk.total)*100}%` }} /></span>
+              <span className="acn-num">{chk.done}/{chk.total}</span>
+            </span>
+          )}
+          {desistiu && op.motivo_desistencia && <span title={op.motivo_desistencia}>Desistência: {op.motivo_desistencia}</span>}
+          {perdido && op.motivo_perda && <span title={op.motivo_perda}>Motivo: {op.motivo_perda}</span>}
+          {/* Empresa vencedora — coluna Empenhado (antes Vencido) */}
+          {col?.tipo === 'ganho' && <span>Vencedora: {op.empresa_vencedora ? <strong>{op.empresa_vencedora}</strong> : 'sem empresa'}</span>}
+          {ganho && op.tipo_licitacao === 'ata' && (
+            <span className="acn-crm-ata">
+              <span>Adesões: <strong>{vds.length}</strong></span>
+              <span>Vendido: <strong>{fmtMoeda(tvend)}</strong></span>
+              {podeVerTotais && <span>Faturado: <strong>{fmtMoeda(tfat)}</strong></span>}
+              {op.data_validade_ata && <span data-tom={diasAte(op.data_validade_ata)! < 30 ? 'ruim' : undefined}>Validade: {fmtData(op.data_validade_ata)}</span>}
+            </span>
+          )}
+          {col?.tipo !== 'aguardando_empenho' && op.carros_previstos !== null && op.carros_previstos !== undefined && <span>Carros previstos: <strong>{op.carros_previstos}</strong></span>}
+          <span className="acn-crm-apoio" title={op.responsavel_nome ? `Responsável: ${op.responsavel_nome}` : undefined}>
+            {[isDetech ? 'DETECH' : 'ACN', op.funil === 'licitacao' && 'Licitação', op.tipo_licitacao === 'ata' && 'Ata', op.tipo_negocio, op.responsavel_nome].filter(Boolean).join(' · ')}
           </span>
         </div>
 
-        {/* ── Próximo contato e responsável ── */}
-        {op.prox_contato && (
-          <div className="acn-kmeta">
-            {op.prox_contato && (
-              <span className={'acn-crm-prox' + (op.prox_contato === hoje ? ' hoje' : op.prox_contato < hoje ? ' atrasado' : '')}
-                title={`Próximo contato${op.nome_contato ? ' com ' + op.nome_contato : ''}`}>
-                <Icone path={mdiCalendarOutline} size={12} /> {op.prox_contato === hoje ? 'Hoje' : op.prox_contato < hoje ? 'Atrasado · ' + fmtData(op.prox_contato) : fmtData(op.prox_contato)}
-                {op.hora_prox_contato && <> · {String(op.hora_prox_contato).slice(0, 5)}</>}
-                {op.nome_contato && <span className="acn-crm-leve"> · {op.nome_contato}</span>}
-              </span>
-            )}
-          </div>
-        )}
-
-        {chk && !ganho && !perdido && (
-          <div className="acn-kmeta" title="Checklist da etapa">
-            <div className="acn-crm-barra">
-              <div className={chk.done===chk.total ? 'ok' : undefined} style={{ width:`${(chk.done/chk.total)*100}%` }} />
-            </div>
-            <span className="acn-num">{chk.done}/{chk.total}</span>
-          </div>
-        )}
-
-        {desistiu && op.motivo_desistencia && (
-          <div className="acn-kmeta acn-crm-aviso-warn" title={op.motivo_desistencia}>Desistência: {op.motivo_desistencia}</div>
-        )}
-        {perdido && op.motivo_perda && (
-          <div className="acn-kmeta acn-crm-aviso-bad" title={op.motivo_perda}>Motivo: {op.motivo_perda}</div>
-        )}
-
-        {/* Sub-etapa — colunas abertas */}
-        {col && !col.terminal && (
-          // 12e102: as três pílulas são o `Chips` do guia (o `acn-ksub` só as deixa miúdas e de largura igual); o clique num botão já não abre o card (ver o onClick do cartão)
-          <Chips className="acn-ksub" rotulo="Sub-etapa" ativo={op.sub_status || 'andamento'}
-            itens={(['andamento','suspenso','aguardando'] as const).map(s => ({ id: s, rotulo: SUB_STATUS_LABEL[s] }))}
-            onChange={s => atualizarSubStatus(op.id, s)} />
-        )}
-
-        {/* Carros previstos — coluna Aguardando empenho (campo para preencher); nas demais colunas, só aparece se já foi preenchido */}
-        {col?.tipo === 'aguardando_empenho' ? (
-          <div className="acn-kmeta" data-nao-abrir>
-            <label className="acn-crm-prev" htmlFor={`prev-${op.id}`}>Carros previstos</label>
-            <input id={`prev-${op.id}`} key={`${op.id}-${op.carros_previstos ?? ''}`} className="acn-input acn-crm-prev-in" type="text" inputMode="numeric"
+        {/* Carros previstos — coluna Aguardando empenho (campo para preencher) */}
+        {col?.tipo === 'aguardando_empenho' && (
+          <div className="acn-crm-campo-linha" data-nao-abrir>
+            <label htmlFor={`prev-${op.id}`}>Carros previstos</label>
+            <input id={`prev-${op.id}`} key={`${op.id}-${op.carros_previstos ?? ''}`} className="acn-input acn-crm-prev-in" type="text" inputMode="numeric" data-acn-nao-suja=""
               placeholder="qtd" defaultValue={op.carros_previstos ?? ''}
               onClick={e => e.stopPropagation()}
               onKeyDown={e => { if (e.key === 'Enter') (e.target as HTMLInputElement).blur(); }}
               onBlur={e => salvarCarrosPrevistos(op, e.target.value)} />
           </div>
-        ) : (op.carros_previstos !== null && op.carros_previstos !== undefined && (
-          <div className="acn-kmeta">
-            <span>Carros previstos</span><Tag>{op.carros_previstos}</Tag>
-          </div>
-        ))}
-
-        {/* Empresa vencedora — coluna Empenhado (antes Vencido) */}
-        {col?.tipo === 'ganho' && (
-          <div className="acn-kmeta">
-            <span>Vencedora</span>
-            {op.empresa_vencedora ? <Tag>{op.empresa_vencedora}</Tag> : <span className="acn-fraco">— empresa</span>}
+        )}
+        {/* Sub-etapa — colunas abertas: os mesmos três valores, numa lista (as três pílulas não cabiam na largura do cartão) */}
+        {col && !col.terminal && (
+          <div className="acn-crm-campo-linha">
+            <label htmlFor={`sub-${op.id}`}>Sub-etapa</label>
+            <select id={`sub-${op.id}`} className="acn-input acn-crm-sub" data-acn-nao-suja="" value={op.sub_status || 'andamento'} onChange={e => atualizarSubStatus(op.id, e.target.value)}>
+              {(['andamento','suspenso','aguardando'] as const).map(s => <option key={s} value={s}>{SUB_STATUS_LABEL[s]}</option>)}
+            </select>
           </div>
         )}
-
-        {/* Onda 1: venda ganha sem OP nem OS fica em vermelho; o clique lança */}
-        {cancelamentos.lista.some(p => String(p.crm_oportunidade_id) === String(op.id)) && (
-          <div className="acn-kmeta"><Selo familia="erro" title="O cancelamento das OPs espera a resposta de um gerente">OP a cancelar</Selo></div>
-        )}
-        {prazoEmRisco.has(String(op.id)) && (
-          <div className="acn-kmeta"><Selo familia="erro" title="Alguma OP deste card passou da data prometida ao cliente, ou a previsão da fábrica passa dela">Prazo em risco</Selo></div>
-        )}
-        {semOp && (
-          <div className="acn-kmeta">
-            <Selo familia="erro" title="Venda ganha sem OP: clique para lançar" onClick={e => { e.stopPropagation(); lancarOp(); }}>Sem OP</Selo>
-          </div>
-        )}
-
-        {/* OP já lançada — quem olha o card vê que não precisa lançar de novo. Regra definida com o usuário em 01/10/2026 (R2): aparece em QUALQUER coluna em que o card tenha OP */}
-        {opsDoCard.length > 0 && (
-          <div className="acn-kmeta">
-            <Selo familia="ok" title={`OP(s) lançada(s) a partir deste card: ${opsDoCard.join(', ')}`}
-              onClick={resumoOps ? abrirOpDoCard : undefined}>
-              {opsDoCard.length === 1 ? `OP ${opsDoCard[0]}` : `${opsDoCard.length} OPs`}
-            </Selo>
-            {resumoOps && (
-              <Selo familia={resumoOps.familia} ponto={false} title={resumoOps.titulo} onClick={abrirOpDoCard}>
-                {resumoOps.texto}
-              </Selo>
-            )}
-            {cardsFob[String(op.id)] && (
-              <Selo familia="atencao" ponto={false} title="Frete por conta do cliente (FOB): a OP não vai para cotação de frete; depois de embalada segue para a liberação comercial e o faturamento.">
-                🚚 FOB
-              </Selo>
-            )}
-          </div>
-        )}
-
-        {ganho && op.tipo_licitacao === 'ata' && (
-          <div className="acn-kmeta">
-            <span>Adesões: <strong>{vds.length}</strong></span>
-            <span>Vendido: <strong>{fmtMoeda(tvend)}</strong></span>
-            {podeVerTotais && <span>Faturado: <strong>{fmtMoeda(tfat)}</strong></span>}
-            {op.data_validade_ata && (
-              <span className={diasAte(op.data_validade_ata)! < 30 ? 'acn-crm-aviso-bad' : undefined}>
-                Validade: {fmtData(op.data_validade_ata)}
-              </span>
-            )}
-          </div>
-        )}
-
         {/* Previsão de entrega de compra */}
-        {ganho && (() => {
-          const pc = pedidosCompra.filter(p => p.oportunidade_id === op.id);
-          const comprado = pc.find(p => p.status_compra === 'Comprado' && p.data_prevista_recebimento);
-          const pendente = pc.find(p => ['Pendente','Em Andamento','Aguardando Aprovação','Aprovado'].includes(p.status_compra!));
+        {(comprado || pendente) && <div className="acn-adp-pe">{(() => {
           if (comprado) {
             // E4: compra com mais de um fornecedor mostra o intervalo (a próxima e a última entrega que falta) e, na dica, a data de cada um; vermelho se algum está atrasado
             const ch = chegadaDoPedido(comprado, entregasCompras.linhas, hojeISO());
@@ -2871,22 +2809,21 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               ? (!ch.abertas.length ? 'tudo recebido' : ch.proxima && ch.distante && ch.proxima !== ch.distante ? `${dataCurta(ch.proxima)} a ${dataCurta(ch.distante)}` : dataCurta(ch.distante || ch.proxima))
               : (comprado.data_prevista_recebimento ? new Date(comprado.data_prevista_recebimento.slice(0,10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—');
             return (
-              <div><Botao pequeno variante={porFornecedor && ch.atrasadas.length ? 'perigo-sec' : 'secundario'} icone={mdiPackageVariantClosed}
+              <Botao pequeno variante={porFornecedor && ch.atrasadas.length ? 'perigo-sec' : 'secundario'} icone={mdiPackageVariantClosed}
                 title={porFornecedor ? frasePorFornecedor(ch.entregas, hojeISO()) : ch.varias && entregasCompras.erro ? `Não foi possível ler a data de cada fornecedor (${entregasCompras.erro}); a data mostrada é a mais distante.` : undefined}
                 onClick={e => { e.stopPropagation(); abrirVinculo({ tipo:'compra', id: comprado.id, descricao: comprado.numero_pedido! }); }}>
                 Entrega prev.: {rotuloData}
-              </Botao></div>
+              </Botao>
             );
           }
-          if (pendente) return (
-            <div><Botao pequeno variante="secundario" icone={mdiPackageVariantClosed}
-              onClick={e => { e.stopPropagation(); abrirVinculo({ tipo:'compra', id: pendente.id, descricao: pendente.numero_pedido! }); }}>
+          return (
+            <Botao pequeno variante="secundario" icone={mdiPackageVariantClosed}
+              onClick={e => { e.stopPropagation(); abrirVinculo({ tipo:'compra', id: pendente!.id, descricao: pendente!.numero_pedido! }); }}>
               Compra em andamento
-            </Botao></div>
+            </Botao>
           );
-          return null;
-        })()}
-      </div>
+        })()}</div>}
+      </CartaoDoQuadroVn>
     );
   };
 
@@ -3065,10 +3002,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
               {/* Linhas de ops */}
               {items.map((op) => (
-                <div key={op.id}
-                  onClick={() => { setFormOp(formOpFromOp(op)); setModalAbrir(op); setAbrirTabDir('andamento'); setAbrirNovoText(''); }}
-                  className="acn-crm-rel-linha"
-                >
+                <div key={op.id} {...comoBotao(() => abrirCard(op))} className="acn-crm-rel-linha">
                   {/* Cor funil */}
                   <span className={'acn-crm-rel-funil ' + (op.funil === 'licitacao' ? 'lic' : 'vd')} />
 
@@ -3146,95 +3080,70 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       estDrop:  () => est.id,
     }));
 
-  // Cada coluna tem a altura de 10 cards e rola daí pra frente, como nos
-  // demais kanbans do sistema (ver KanbanColuna.tsx). Aqui a coluna não usa o
-  // componente porque ela carrega drag-and-drop, chips de sub-status e o
-  // "+ Adicionar" — só a medida da altura é compartilhada.
-
+  // O quadro ocupa a altura que sobra e cada coluna rola por dentro (visual novo, etapa 15); no celular, uma etapa por vez e a página rola.
   const renderKanban = () => {
     if (celular) {
       const etapas = SUPER_COLS.map(c => ({ id: c.id, titulo: c.label, cor: c.bg, total: opsDoQuadro.filter(c.match).length }));
       const ativa = etapas.find(e => e.id === etapaCel) ? etapaCel : etapaInicial(etapas);
       const col = SUPER_COLS.find(c => c.id === ativa);
       return (
-        <div>
+        <div className="acn-adp-celular">
           <SeletorEtapas etapas={etapas} ativa={ativa} onChange={setEtapaCel} />
-          {col && renderColunaKanban(col, '100%')}
+          <QuadroVn rotulo="Oportunidades por etapa" className="acn-crm-rolax">{col && renderColunaKanban(col)}</QuadroVn>
         </div>
       );
     }
-    return (
-    <div className="acn-crm-kanban">
-      {SUPER_COLS.map(col => renderColunaKanban(col, 264))}
-    </div>
-    );
+    return <QuadroVn rotulo="Oportunidades por etapa" className="acn-crm-rolax">{SUPER_COLS.map(renderColunaKanban)}</QuadroVn>;
   };
 
-  const renderColunaKanban = (col: (typeof SUPER_COLS)[number], largura: number | string) => {
+  const renderColunaKanban = (col: (typeof SUPER_COLS)[number]) => {
         const cards = opsDoQuadro.filter(col.match);
         const estId = col.estDrop();
-        const isDragOver = dragOver === col.id;
         const adicionar = () => { setFormOp({ ...VAZIO_OP, funil, estagio_id: estId }); setModalOp({}); };
+        const comFormacao = cards.filter(o => (markupPorOp[o.id]?.total || 0) > 0);
+        const total = comFormacao.reduce((s, o) => s + (markupPorOp[o.id]?.total || 0), 0);
+        const temApoio = total > 0 || col.tipo === 'ganho' || !col.terminal;
 
         return (
-          <div key={col.id} className="acn-kcol acn-crm-col" style={{ width: largura }}>
-            {/* Cabeçalho em duas linhas (08/12/2026): numa só, seis informações não cabiam nos 264 px e saíam "Estimati…", "R$ 4,7…", "ACN 2 · DTC…". A cor da etapa fica só no ponto */}
-            <div className="acn-kcab acn-crm-cab">
-              <div className="acn-crm-cab-l1">
-                <i style={{ background: col.bg }} />
-                <span title={col.label}>{col.label}</span>
-                <em>{cards.length}</em>
-                {!col.terminal && estId && (
-                  <Botao pequeno variante="discreto" className="acn-crm-cab-mais" icone={mdiPlus} onClick={adicionar}
-                    title="Adicionar nesta etapa" aria-label={`Adicionar em ${col.label}`} />
+          <ColunaVn key={col.id} data-coluna={col.label} className="acn-crm-col" titulo={col.label} contagem={cards.length} alvo={dragOver === col.id && !!dragging}
+            // soltar vindo de FORA da coluna muda de etapa; em cima de um cartão da mesma coluna, a ordem
+            onDragOver={e => { e.preventDefault(); if (dragOver !== col.id) setDragOver(col.id); }}
+            onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(null); }}
+            onDrop={() => { setDragOver(null); estId && handleDrop(estId); }}
+            extra={<>
+              {!col.terminal && estId && (
+                <Botao pequeno variante="discreto" className="acn-crm-cab-mais" icone={mdiPlus} onClick={adicionar}
+                  title="Adicionar nesta etapa" aria-label={`Adicionar em ${col.label}`} />
+              )}
+              {temApoio && <span className="acn-crm-col-apoio">
+                {total > 0 && (
+                  <strong className="acn-num" title={`Preços formados somados: ${fmtMoeda(total)} (${comFormacao.length} de ${cards.length} cards com formação de preços que você vê)`}>
+                    {fmtCompacto(total)}
+                  </strong>
                 )}
-              </div>
-              <div className="acn-crm-cab-l2">
-                {(() => {
-                  const comFormacao = cards.filter(o => (markupPorOp[o.id]?.total || 0) > 0);
-                  const total = comFormacao.reduce((s, o) => s + (markupPorOp[o.id]?.total || 0), 0);
-                  return total > 0 ? (
-                    <span className="acn-num acn-crm-col-valor" title={`Preços formados somados: ${fmtMoeda(total)} (${comFormacao.length} de ${cards.length} cards com formação de preços que você vê)`}>
-                      {fmtCompacto(total)}
-                    </span>
-                  ) : null;
-                })()}
-                <span className="acn-crm-col-acoes">
-                  {col.tipo === 'ganho' && (
-                    <Selo familia="neutro" ponto={false}>
-                      ACN {cards.filter(o=>o.empresa_vencedora==='ACN').length} · DTC {cards.filter(o=>o.empresa_vencedora==='DETECH').length}
-                    </Selo>
-                  )}
-                  {!col.terminal && (
-                    <span className="acn-num acn-crm-col-sub" title="Técnica · Documental · Orçamentária">
-                      {cards.filter(o=>(o.sub_status||'andamento')==='andamento').length} · {cards.filter(o=>o.sub_status==='suspenso').length} · {cards.filter(o=>o.sub_status==='aguardando').length}
-                    </span>
-                  )}
-                </span>
-              </div>
-            </div>
-
-            {/* Drop zone — só recebe drops de FORA da coluna (cross-col move) */}
-            <div
-              onDragOver={e => { e.preventDefault(); setDragOver(col.id); }}
-              onDragLeave={() => setDragOver(null)}
-              onDrop={() => { setDragOver(null); estId && handleDrop(estId); }}
-              className={'acn-crm-zona' + (isDragOver ? ' sobre' : '')}
-            >
-              <ColunaRolavel inteira={!celular}>
+                {col.tipo === 'ganho' && <span>ACN {cards.filter(o=>o.empresa_vencedora==='ACN').length} · DTC {cards.filter(o=>o.empresa_vencedora==='DETECH').length}</span>}
+                {!col.terminal && (
+                  <span className="acn-num" title="Quantos em cada sub-etapa: Técnica · Documental · Orçamentária">
+                    Téc. {cards.filter(o=>(o.sub_status||'andamento')==='andamento').length} · Doc. {cards.filter(o=>o.sub_status==='suspenso').length} · Orç. {cards.filter(o=>o.sub_status==='aguardando').length}
+                  </span>
+                )}
+              </span>}
+            </>}
+            pe={!col.terminal && estId ? <Botao variante="discreto" pequeno className="acn-kadd" onClick={adicionar}>+ Adicionar</Botao> : undefined}>
+              {!cards.length && <p className="acn-adp-vazio">{erroCarga && !ops.length ? 'Não lida' : 'Nenhum card'}</p>}
               {cards.map(op => (
-                <div key={op.id}
+                <div key={op.id} className="acn-crm-lugar"
                   onDragEnter={e => { e.preventDefault(); if (dragging && dragging !== op.id) setDragOverItem(op.id); }}
                   onDragOver={e => { e.preventDefault(); e.stopPropagation(); }}
                   onDragLeave={e => { const rel = e.nativeEvent.relatedTarget as Node; if (!e.currentTarget.contains(rel)) setDragOverItem(p => p === op.id ? null : p); }}
                   onDrop={e => {
-                    e.stopPropagation(); // impede o drop zone de também processar
+                    e.stopPropagation(); // impede a coluna de também processar
                     const draggingOp = ops.find(o => o.id === dragging);
                     if (draggingOp && col.match(draggingOp)) {
-                      handleReorderWithTarget(col.match, op.id); // mesmo super-col → reorder
+                      handleReorderWithTarget(col.match, op.id); // mesma etapa → nova ordem
                     } else {
                       setDragOverItem(null);
-                      estId && handleDrop(estId); // cross-col move
+                      estId && handleDrop(estId); // outra etapa
                     }
                   }}
                 >
@@ -3242,7 +3151,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
                   {/* Celular/tablet: mudar de etapa sem arrastar */}
                   {toque && (
-                    <select value="" className="acn-input acn-crm-mover" onChange={e => { const destino = e.target.value; if (destino) handleDrop(destino, op.id); }}>
+                    <select value="" className="acn-input acn-crm-mover" aria-label="Mover para outra etapa" data-acn-nao-suja="" onChange={e => { const destino = e.target.value; if (destino) handleDrop(destino, op.id); }}>
                       <option value="">Mover para…</option>
                       {SUPER_COLS.filter(c => c.id !== col.id).map(c => (
                         <option key={c.id} value={c.estDrop()}>{c.label}</option>
@@ -3251,15 +3160,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   )}
                 </div>
               ))}
-              </ColunaRolavel>
-
-              {/* Adicionar (só em etapas abertas) — fica FORA da área que rola,
-                  senão numa coluna cheia ele sumiria lá no fim da rolagem. */}
-              {!col.terminal && estId && (
-                <Botao variante="discreto" pequeno className="acn-kadd" onClick={adicionar}>+ Adicionar</Botao>
-              )}
-            </div>
-          </div>
+          </ColunaVn>
         );
   };
 
@@ -3411,191 +3312,28 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // ─────────────────────────────────────────────────────────────────────────
   // RENDER
   // ─────────────────────────────────────────────────────────────────────────
-  if (loading) return <div className="acn-crm-carregando">Carregando CRM...</div>;
+  const abas = (
+    <AbasVn
+      ativa={abaCrm}
+      onChange={id => setAbaCrm(id)}
+      itens={[
+        { id:'kanban',    rotulo:'Kanban' },
+        { id:'agenda',    rotulo:'Agenda' },
+        { id:'recentes',  rotulo:'Últimas visualizadas' },
+        { id:'relatorio', rotulo:'Relatório' },
+        { id:'opls',      rotulo:'OPs em aberto',
+          contagem: devolvidasComercial ? devolvidasComercial : null,
+          classe: devolvidasComercial ? 'acn-aba-alerta' : undefined,
+          titulo: devolvidasComercial ? `${devolvidasComercial} OP${devolvidasComercial !== 1 ? 's' : ''} devolvida${devolvidasComercial !== 1 ? 's' : ''} ao Comercial: corrija o que foi apontado e reenvie` : undefined },
+        ...(podeVerFaturamentos ? [{ id:'faturamentos', rotulo:'Faturamentos' }] : []),
+        { id:'demandas',  rotulo:'Demandas' },
+        { id:'contatos',  rotulo:'Contatos' },
+      ]}
+    />
+  );
+  if (loading) return <TelaVn rola className="acn-crm-vn" abas={abas}><div className="acn-crm-carregando">Carregando CRM...</div></TelaVn>;
 
-  return (
-    <div>
-
-      {/* ── Cabeçalho: título, criar à direita, abas logo abaixo ── */}
-      <CabecalhoTela
-        titulo={secaoCrm === 'contatos' ? 'Contatos' : funil === 'licitacao' ? 'Licitações' : 'Vendas diretas'}
-        subtitulo={secaoCrm === 'funil' ? (
-          <>
-            <span className="acn-num">{opsDoQuadro.length}</span> registros
-            {podeVerTotais && <> · Pipeline: <span className="acn-num">{fmtMoeda(opsDoQuadro.filter(o=>!isPerdido(getEst(o.estagio_id))&&!isGanho(getEst(o.estagio_id))).reduce((s,o)=>s+(o.valor_registrado||0),0))}</span></>}
-          </>
-        ) : undefined}
-        acoes={secaoCrm === 'funil' && (<>
-          {podePassarCarteira(currentUser) && <Botao variante="secundario" icone={mdiAccountSwitchOutline} onClick={() => setPassandoCarteira(true)}>Passar cards e OPs</Botao>}
-          <Botao variante="secundario" icone={mdiPlus} onClick={() => setModalNovaOpOs({})}>Nova OP / OS</Botao>
-          <Botao variante="primario" icone={mdiPlus} onClick={() => { setFormOp({ ...VAZIO_OP, funil }); setModalOp({}); }}>Nova venda direta</Botao>
-        </>)}
-        abas={
-          <Abas
-            ativa={abaCrm}
-            onChange={id => setAbaCrm(id)}
-            itens={[
-              { id:'kanban',    rotulo:'Kanban', icone: mdiViewColumnOutline },
-              { id:'agenda',    rotulo:'Agenda', icone: mdiCalendarMonthOutline },
-              { id:'recentes',  rotulo:'Últimas visualizadas', icone: mdiHistory },
-              { id:'relatorio', rotulo:'Relatório', icone: mdiChartBar },
-              { id:'opls',      rotulo:'OPs em aberto', icone: mdiWrenchOutline,
-                contagem: devolvidasComercial ? devolvidasComercial : null,
-                classe: devolvidasComercial ? 'acn-aba-alerta' : undefined,
-                titulo: devolvidasComercial ? `${devolvidasComercial} OP${devolvidasComercial !== 1 ? 's' : ''} devolvida${devolvidasComercial !== 1 ? 's' : ''} ao Comercial: corrija o que foi apontado e reenvie` : undefined },
-              ...(podeVerFaturamentos ? [{ id:'faturamentos', rotulo:'Faturamentos', icone: mdiCashMultiple }] : []),
-              { id:'demandas',  rotulo:'Demandas', icone: mdiClipboardTextOutline },
-              { id:'contatos',  rotulo:'Contatos', icone: mdiCardAccountDetailsOutline },
-            ]}
-          />
-        }
-      />
-
-      {erroCarga && (
-        <Faixa tom="erro" acao={<Botao pequeno onClick={() => load()}>Tentar de novo</Botao>}>Não foi possível ler o quadro do CRM ({erroCarga}). Isso não quer dizer que não haja oportunidade{ops.length ? '; o que aparece é da última leitura que deu certo' : ''}.</Faixa>
-      )}
-      <FaixaDoMarkup erro={erroMarkup} temSelos={Object.keys(markupPorOp).length > 0} onTentar={recarregarMarkup} />
-      {vendasEsperando?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={contarVendasEsperando}>Tentar de novo</Botao>}>Não foi possível contar as vendas esperando a liberação ao Fiscal ({vendasEsperando.erro}).</Faixa>}
-      {vendasEsperando && !!vendasEsperando.resumo.vendas && (
-        <Faixa tom="erro" acao={<Botao pequeno onClick={verLiberacoes}>Ver</Botao>}><span data-teste="vendas-esperando">{fraseDasVendas(vendasEsperando.resumo, vendasEsperando.todas)}</span></Faixa>
-      )}
-      <CancelamentosEsperando pedidos={cancelamentos} currentUser={currentUser} onRespondido={() => { lerCancelamentos(); void load(true); fetchOplsEmAberto(); }} />
-
-      {/* ── Seção Contatos ── */}
-      {secaoCrm === 'contatos' && (
-        <ContactosSection currentUser={currentUser} />
-      )}
-
-      {/* ── Seção Funis (Kanban / Faturamentos) ── */}
-      {secaoCrm === 'funil' && <>
-
-      {/* ── Contatos do Dia ── */}
-      {abaInterna === 'kanban' && contatosHoje.length > 0 && (
-        <Faixa tom="atencao" icone={mdiCalendarClockOutline}
-          acao={<Botao pequeno variante="discreto" icone={verContatosHoje ? mdiChevronUp : mdiChevronDown} aria-expanded={verContatosHoje} onClick={() => setVerContatosHoje(v => !v)}>{verContatosHoje ? 'Ocultar' : 'Ver'}</Botao>}>
-          <b>Contatos agendados para hoje ({contatosHoje.length})</b>
-          {verContatosHoje && <div className="acn-crm-hoje">
-            {contatosHoje.map(o => (
-              <div key={o.id} className="acn-contato-hoje">
-                <div className="acn-forte">{o.titulo}</div>
-                {o.nome_contato && <div>{o.nome_contato}</div>}
-                {o.contato      && <div className="acn-num">{o.contato}</div>}
-                <div className="acn-fraco">
-                  {o.funil === 'licitacao' ? 'Licitação' : 'Venda direta'}{o.responsavel_nome ? ` · por ${o.responsavel_nome}` : ''}
-                </div>
-              </div>
-            ))}
-          </div>}
-        </Faixa>
-      )}
-
-      {passandoCarteira && <PassarCarteiraTela currentUser={currentUser} onFechar={() => setPassandoCarteira(false)} onFeito={() => { void load(true); fetchOplsEmAberto(); }} />}
-
-      {/* ── Filtros (são do quadro de vendas: na aba Demandas não valem) ── */}
-      {abaInterna !== 'demandas' && <div className={'acn-kmeta acn-crm-filtros' + (celular && !verFiltrosCel ? ' recolhidos' : '')}>
-        <input className="acn-input acn-crm-busca" placeholder={abaInterna === 'opls' ? 'OP, cliente, modelo, chassi ou placa' : 'Título, órgão, edital, PV ou OP'} aria-label={abaInterna === 'opls' ? 'Buscar por OP, cliente, modelo, chassi ou placa' : 'Buscar por título, órgão ou edital'}
-          value={busca} onChange={e => setBusca(e.target.value)} />
-        {celular && (() => {
-          const ligados = (abaInterna === 'opls' ? [filtResp] : [filtResp, filtTipoNegocio, filtMarkup, filtTemp, focoAtivo]).filter(Boolean).length;
-          return (
-            <Botao icone={mdiFilterVariant} className="acn-crm-filtros-bt" variante={ligados ? 'primario' : 'secundario'} aria-expanded={verFiltrosCel} onClick={() => setVerFiltrosCel(v => !v)}>
-              Filtros{ligados ? ` (${ligados})` : ''}
-            </Botao>
-          );
-        })()}
-        {/* Filtro por responsável */}
-        <select className="acn-input acn-crm-sel170" value={filtResp} onChange={e => setFiltResp(e.target.value)} aria-label="Responsável">
-          <option value="">Todos os responsáveis</option>
-          {[...new Set([...(abaInterna === 'opls' ? respDasOpls : respUnicos), ...(filtResp ? [filtResp] : [])])].map(r => <option key={r} value={r}>{r}</option>)}
-        </select>
-        {filtResp && <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setFiltResp('')} title="Limpar responsável" aria-label="Limpar responsável" />}
-        {abaInterna !== 'opls' && <>
-        {/* Filtro por tipo de negócio (Revenda/Venda/Pós-vendas) */}
-        <select className="acn-input acn-crm-sel140" value={filtTipoNegocio} onChange={e => setFiltTipoNegocio(e.target.value)} aria-label="Tipo de negócio">
-          <option value="">Todos os tipos</option>
-          {TIPOS_NEGOCIO_CRM.map(t => <option key={t} value={t}>{t}</option>)}
-        </select>
-        {filtTipoNegocio && <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setFiltTipoNegocio('')} title="Limpar tipo" aria-label="Limpar tipo" />}
-        {/* Filtro por faixa de markup (as mesmas faixas do selo do card; o número entre parênteses é quantos cards o quadro mostraria em cada uma, com os outros filtros aplicados) */}
-        <select className="acn-input acn-crm-sel170" value={filtMarkup} onChange={e => setFiltMarkup(e.target.value)} aria-label="Faixa de markup">
-          <option value="">Todas as faixas de markup</option>
-          {OPCOES_FAIXA_MARKUP.map(f => {
-            const n = qtdPorFaixaMarkup(f.id);
-            return (n > 0 || filtMarkup === f.id) ? <option key={f.id} value={f.id}>{f.label} ({n})</option> : null;
-          })}
-        </select>
-        {filtMarkup && <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setFiltMarkup('')} title="Limpar faixa de markup" aria-label="Limpar faixa de markup" />}
-        {/* Filtro por temperatura do lead (08/12/2026: três barrinhas sem nome não pareciam filtro). Clicar no botão ligado desliga */}
-        {(() => {
-          const contTemp: Record<string, number> = { frio:0, morno:0, quente:0 };
-          opsFunil.forEach(o => { if (o.temperatura && contTemp[o.temperatura] !== undefined) contTemp[o.temperatura]++; });
-          return (
-            <Chips rotulo="Temperatura dos leads" className="acn-crm-temp-chips" ativo={filtTemp}
-              onChange={id => setFiltTemp(filtTemp === id ? '' : id as 'frio'|'morno'|'quente')}
-              itens={[
-                { id: 'frio', rotulo: '🧊 Frio', contagem: contTemp.frio },
-                { id: 'morno', rotulo: '🌤️ Morno', contagem: contTemp.morno },
-                { id: 'quente', rotulo: '🔥 Quente', contagem: contTemp.quente },
-              ]} />
-          );
-        })()}
-        {filtTemp && <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setFiltTemp('')} title="Limpar temperatura" aria-label="Limpar temperatura" />}
-        {/* Onda 7.1: o que está esquecido entre os cards em aberto. Clicar no botão ligado desliga */}
-        {abaInterna === 'kanban' && <><Chips rotulo="Acompanhar os cards em aberto" className="acn-crm-temp-chips" ativo={filtFoco}
-          onChange={id => setFiltFoco(filtFoco === id ? '' : id)}
-          itens={FOCOS_DO_QUADRO.map(f => ({ id: f.id, rotulo: f.rotulo, contagem: qtdPorFoco(f.id) }))} />
-        {filtFoco && <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setFiltFoco('')} title="Limpar acompanhamento" aria-label="Limpar acompanhamento" />}</>}
-        </>}
-      </div>}
-
-      {/* ── Conteúdo ── */}
-      {abaInterna === 'kanban' && (
-        <div>
-          <div>{renderResumoCards(true)}</div>
-          <div className={'acn-crm-rolax' + (celular ? '' : ' acn-crm-quadro')}>{renderKanban()}</div>
-        </div>
-      )}
-      {abaInterna === 'agenda' && (
-        <div className="acn-crm-agenda">
-          <AgendaWidget setor="comercial" currentUser={currentUser} />
-        </div>
-      )}
-      {abaInterna === 'recentes' && (
-        <div className="acn-crm-recentes">
-          {erroRecentes && <Faixa tom="erro" acao={<Botao pequeno onClick={carregarRecentesCrm}>Tentar de novo</Botao>}>Não foi possível ler as últimas visualizadas ({erroRecentes}). Isso não quer dizer que você não tenha aberto nenhuma.</Faixa>}
-          {recentesCrmLoading ? (
-            <div className="acn-empty acn-crm-vazio">Carregando...</div>
-          ) : recentesCrm.length === 0 ? (
-            erroRecentes ? null : <div className="acn-empty acn-crm-vazio">Nenhuma oportunidade visualizada ainda.</div>
-          ) : (
-            <div className="acn-crm-rec-lista">
-              {recentesCrm.map((r) => {
-                const op = ops.find(o => o.id === r.registro_id);
-                if (!op) return null;
-                return (
-                  <div key={r.registro_id} onClick={() => { setFormOp(formOpFromOp(op)); setModalAbrir(op); setAbrirTabDir('andamento'); setAbrirNovoText(''); }}
-                    className="acn-crm-rec-linha">
-                    <div className="acn-crm-rec-info">
-                      <div className="acn-forte acn-crm-rec-tit">{op.titulo}</div>
-                      <div className="acn-ajuda">{op.orgao || '—'} · {getEst(op.estagio_id)?.nome || '—'}</div>
-                    </div>
-                    <div className="acn-ajuda acn-crm-rec-quando">
-                      {new Date(r.visualizado_em ?? 0).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          )}
-        </div>
-      )}
-      {abaInterna === 'relatorio' && (
-        <div className="acn-crm-rel-pane">{renderRelatorio()}</div>
-      )}
-      {abaInterna === 'faturamentos' && renderFaturamentos()}
-      {/* 03/11/2026: o Comercial recebia demandas de outros setores mas não tinha onde vê-las (a menção levava a uma aba que não existe) */}
-      {abaInterna === 'demandas' && <DemandaAvulsaPanel currentUser={currentUser} setor="Comercial" />}
-      {abaInterna === 'opls' && (() => {
+  const painelDasOps = abaInterna === 'opls' ? (() => {
         // A família de cor de cada status da OP (Engenharia, PCP, produção, liberação, entrega...). O que não está aqui fica cinza.
         const FAMILIA_STATUS_OPL: Record<string, Familia> = {
           'Em Espera Engenharia':                        'marca',
@@ -3764,37 +3502,264 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           && (quemOpls !== 'minhas' || ehEu(currentUser, o, 'responsavel_nome'))
           && (!filtResp || o.responsavel_nome === filtResp)
           && combinaBusca([o.titulo, o.orgao, o.numero_pv ? `PV ${o.numero_pv}` : ''], busca));
-        return (
-          <div className="acn-crm-opls">
-            {/* Onda 5: o que pede ação (o número de cada chip é o número de linhas que ele mostra) */}
-            <div className="acn-crm-opl-fila" data-teste="fila-opls">
-              <Chips rotulo="O que pede ação" ativo={filaOpls} onChange={id => setFilaOpls(filaOpls === id ? '' : id)}
-                itens={[{ id: '', rotulo: 'Tudo', contagem: baseDaFila.length }, ...FILA.map(x => ({ id: x.id, rotulo: x.rotulo, contagem: contagemDaFila[x.id] })), { id: 'semop', rotulo: 'Sem OP', contagem: semOpDaFila?.length }]} />
-              <Chips rotulo="De quem" ativo={quemOpls} onChange={id => setDeQuemOpls(id)} itens={[{ id: 'minhas', rotulo: 'Minhas vendas' }, { id: 'todas', rotulo: 'De todos' }]} />
-            </div>
-            {/* Filtros */}
+        // o lote (mesmo número base, /01../NN) vira uma linha só; vale para a Lista e para a Tabela
+        const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
+        const semDado = (v: unknown) => !v || !String(v).trim();
+        const linhasDasOps: LinhaDaOp[] = [];
+        const porBase = new Map<string, Opl[]>();
+        for (const o of oplsFiltradas) { const base = baseOplDe(o.opl); const l = porBase.get(base); if (l) l.push(o); else porBase.set(base, [o]); }
+        for (const [base, irmaos] of porBase) {
+          linhasDasOps.push(irmaos.length > 1 ? { tipo: 'lote', base, irmaos: [...irmaos].sort((a, b) => sufixoNum(a.opl) - sufixoNum(b.opl)) } : { tipo: 'single', row: irmaos[0] });
+        }
+
+        // O que se vê e o que se faz em cada OP: as mesmas partes na Tabela e no detalhe da Lista (uma condição só para as duas)
+        const partesDaOp = (o: Opl) => {
+          const atrasada = !!o.data_prevista_entrega && o.data_prevista_entrega < hojeDaFila;
+          const crmCard = ops.find(op => op.id === o.crm_oportunidade_id);
+          const liberar = aguardaLiberacaoComercial(o.status_geral);
+          const devolvida = o.status_geral === 'Devolvida Comercial';
+          const entregar = o.status_geral === 'Faturado e Disponivel para Entrega';
+          // 08/12/2026 (PLANO_CRM_LAYOUT, decisão do usuário): à vista fica o próximo passo do Comercial (e "Responder perguntas" na devolvida); sem passo pendente, as Notas. O resto vai no menu ⋯.
+          const semPasso = !liberar && !devolvida && !entregar;
+          const notas = () => setOplAcomp(o);
+          const comprar = () => {
+            setModalCompras({ id: o.crm_oportunidade_id || null,
+              titulo: `OP ${o.opl} — ${o.cliente_nome || o.modelo || ''}`,
+              orgao: null, _oplText: o.opl, _oplId: o.id, _opsDoVendido: [String(o.id)],
+              _oplDescricao: `${o.opl} — ${o.cliente_nome || o.modelo || ''}`.replace(/ — $/, '') });
+          };
+          const dev = devolucoesOpl[o.id];
+          return {
+            atrasada,
+            status: <Selo familia={FAMILIA_STATUS_OPL[o.status_geral] || 'neutro'} ponto={false}>{o.status_geral||'—'}</Selo>,
+            devolucao: devolvida ? {
+              quem: [dev?.setor || 'Setor não registrado', dev?.usuario_nome, dev?.data_hora && new Date(dev.data_hora).toLocaleDateString('pt-BR')].filter(Boolean).join(' · '),
+              motivo: String(o.obs_devolucao || '').trim(),
+            } : null,
+            tipo: <>
+              <div className={'acn-crm-opl-fluxo' + (o.fluxo_entrega ? '' : ' sem')}><Icone path={mdiTrafficLight} size={13} />{fluxoLabel(o.fluxo_entrega)}</div>
+              <div className="acn-ajuda">{o.tipo_projeto || '—'}</div>
+              <VeiculoOuEnvio o={o} />
+              {!semDado(o.cnpj_faturamento) && <div className="acn-crm-opl-cnpj"><Icone path={mdiDomain} size={13} />{o.cnpj_faturamento}</div>}
+            </>,
+            onde: <>
+              <OndeEstaCelula op={o} desde={desdeOpls[o.id] || null} pendencias={pendenciasOpls[o.id] || []} pendenciasNaoLidas={pendNaoLidasOpls} />
+              <SeloDaEstrutura sinal={sinaisEstrutura.get(String(o.id))} />
+              {o.almox_motivo_espera && ETAPAS_DO_ALMOX.includes(String(o.status_geral)) && (
+                <div><Selo familia={o.almox_motivo_espera === 'comercial' ? 'erro' : 'atencao'} ponto={false}>Espera: {textoDoMotivo(o.almox_motivo_espera, o.almox_motivo_obs)}</Selo></div>
+              )}
+            </>,
+            prazo: <>
+              {o.data_prevista_entrega ? new Date(o.data_prevista_entrega+'T12:00').toLocaleDateString('pt-BR') : '—'}
+              {atrasada && <span className="acn-crm-opl-atrasada">atrasada</span>}
+              <div><SeloPrometida op={o} /></div>
+              {textoDoCarroDaOp(o) && <div className="acn-ajuda">{textoDoCarroDaOp(o)}</div>}
+            </>,
+            card: crmCard
+              ? <Botao pequeno icone={mdiLinkVariant} title={crmCard.titulo || undefined} onClick={() => abrirCard(crmCard)}>{crmCard.titulo?.slice(0,20)||'CRM'}</Botao>
+              : <span className="acn-fraco">—</span>,
+            acoes: <>
+              {/* Botão de liberação para Fiscal — aparece somente quando a OP aguarda a liberação comercial */}
+              {liberar && <Botao pequeno variante="primario" icone={mdiSendOutline} onClick={() => liberarFiscalCrm(o)}>Liberar Fiscal</Botao>}
+              {devolvida && (() => {
+                const d = destinoDe(o);
+                return (
+                  <Botao pequeno variante="primario" icone={mdiUndoVariant} onClick={() => reenviarDevolvida(o)} title={`Corrija o que foi apontado e reenvie para ${d.para}`}>
+                    Reenviar ao {d.setor === 'Fiscal' ? 'Fiscal' : d.setor === 'Telecom' ? 'Telecom' : 'PCP'}
+                  </Botao>
+                );
+              })()}
+              {entregar && <Botao pequeno variante="primario" icone={mdiCheckCircleOutline} onClick={() => { setModalEntregaLote([o]); setNomeRecebeuLote(''); }}>Confirmar entrega</Botao>}
+              {/* 03/12/2026: botão claro para a OP devolvida ao Comercial responder as perguntas sobre o carro; cheio quando a devolução cita as perguntas */}
+              {devolvida && (
+                <Botao pequeno icone={mdiCar} variante={/pergunta/i.test(String(o.obs_devolucao || '')) ? 'primario' : undefined}
+                  title="Responder as perguntas sobre o carro, de acordo com os itens vendidos" onClick={() => abrirPerguntasDaOpl(String(o.id))}>
+                  Responder perguntas
+                </Botao>
+              )}
+              {semPasso && <Botao pequeno icone={mdiCommentTextOutline} title="Acompanhamentos / Notas" onClick={notas}>Notas</Botao>}
+            </>,
+            extras: <>
+              {o.fat_antecipado_em && !liberar && o.status_geral !== 'Aguarda Emissao NF' && !entregar && (
+                <Selo familia="atencao" ponto={false} title={`Faturamento antecipado liberado por ${o.fat_antecipado_por || '—'}: ${o.fat_antecipado_motivo || ''}`}>
+                  Faturamento antecipado{o.data_emissao_nf ? ' · nota emitida' : ' · aguarda nota'}
+                </Selo>
+              )}
+              <OplAnexosWidget opl={o} setor="Comercial/CRM" currentUser={currentUser} compact={true} />
+            </>,
+            menu: (
+              <MenuAcoes rotulo="Mais ações desta OP" itens={[
+                { rotulo: 'Editar a OP', icone: mdiPencilOutline, titulo: 'Editar todos os dados desta OP', onClick: () => abrirEdicaoOpl(o) },
+                { rotulo: 'Notas', icone: mdiCommentTextOutline, titulo: 'Acompanhamentos / Notas', onClick: notas, oculto: semPasso },
+                { rotulo: 'Solicitar compra', icone: mdiPackageVariantClosed, onClick: comprar },
+                { rotulo: 'Faturar antes', icone: mdiSendOutline, titulo: 'Libera o Fiscal para faturar antes de terminar a adaptação (pede justificativa)', onClick: () => faturarAntes([o]), oculto: !podeFaturarAntes(o) },
+              ]} />
+            ),
+          };
+        };
+        const partesDoLote = (base: string, irmaos: Opl[]) => {
+          // fluxo misto (M2): a unidade de envio não tem chassi nem placa, então não entra na conta do que falta
+          const irmaosComVeiculo = loteTemEnvioEProducao(irmaos) ? irmaos.filter((o) => !ehUnidadeDeEnvio(o)) : irmaos;
+          const qtdSemChassi = irmaosComVeiculo.filter((o) => semDado(o.chassi)).length;
+          const qtdSemPlaca  = irmaosComVeiculo.filter((o) => semDado(o.placa)).length;
+          const qtdSemModelo = irmaosComVeiculo.filter((o) => semDado(o.modelo)).length;
+          const maisParada = irmaos.map((o) => desdeOpls[o.id]).filter(Boolean)
+            .sort((a, b) => new Date(a!.data).getTime() - new Date(b!.data).getTime())[0];
+          const r = resumoDoLote(irmaos as unknown as OpDaFila[], hojeDaFila);
+          const devolvidas = irmaos.filter((o) => o.status_geral === 'Devolvida Comercial');
+          return {
+            selos: <><Selo familia="marca" ponto={false}>LOTE — {irmaos.length} unidades</Selo><SeloFluxosDoLote unidades={irmaos} /></>,
+            faltas: (qtdSemModelo + qtdSemChassi + qtdSemPlaca) > 0 ? (
+              <div className="acn-crm-opl-faltas-col">
+                {qtdSemModelo > 0 && <span className="acn-txt-erro"><Icone path={mdiAlertOutline} size={12} />{qtdSemModelo} sem modelo</span>}
+                {qtdSemChassi > 0 && <span className="acn-txt-erro"><Icone path={mdiAlertOutline} size={12} />{qtdSemChassi} sem chassi</span>}
+                {qtdSemPlaca  > 0 && <span className="acn-txt-erro"><Icone path={mdiAlertOutline} size={12} />{qtdSemPlaca} sem placa</span>}
+              </div>
+            ) : <span className="acn-txt-ok">✓ dados completos</span>,
+            resumo: <>
+              <SeloDaEstruturaDoLote sinais={irmaos.map((o) => sinaisEstrutura.get(String(o.id)))} />
+              {irmaos.some((o) => emRisco(o, hojeDaFila)) && <Selo familia="erro" ponto={false}>{irmaos.filter((o) => emRisco(o, hojeDaFila)).length} com prazo em risco</Selo>}
+              <span data-teste="resumo-do-lote" className="acn-crm-lote-resumo">
+                {FILA.filter(x => r.contagem[x.id] > 0).map(x => <Selo key={x.id} familia={x.id === 'devolvidas' || x.id === 'prometida' || x.id === 'almox' ? 'erro' : 'atencao'} ponto={false}>{x.rotulo}: {r.contagem[x.id]}</Selo>)}
+                {r.menorPrazo && <span className="acn-ajuda">menor prazo {dataBr(r.menorPrazo)}</span>}
+              </span>
+              {maisParada && (
+                <div className="acn-crm-opl-parada" title="A unidade deste lote que está há mais tempo na etapa em que se encontra">
+                  <Icone path={mdiClockOutline} size={13} /> a mais parada: {maisParada.fonte === 'marco' ? '≈ ' : ''}{textoDias(diasDesde(maisParada.data))}
+                </div>
+              )}
+            </>,
+            acoes: <>
+              {devolvidas.length > 0 && (
+                <Botao pequeno variante="primario" icone={mdiUndoVariant} title="Reenvia as devolvidas deste lote, com uma confirmação e um aviso só" onClick={() => reenviarDevolvidasDoLote(devolvidas)}>
+                  {devolvidas.length === 1 ? 'Reenviar a devolvida' : `Reenviar as ${devolvidas.length} devolvidas`}
+                </Botao>
+              )}
+              {irmaos.some((o) => LIBERAVEIS_FISCAL.includes(o.status_geral)) && (
+                <Botao pequeno variante="primario" icone={mdiSendOutline} disabled={aplicandoLoteOpls} title="Libera para o Fiscal as unidades do lote que aguardam a liberação comercial"
+                  onClick={()=>liberarFiscalEmLote(new Set(irmaos.map((o) => o.id)))}>
+                  Fiscal
+                </Botao>
+              )}
+            </>,
+            menu: (
+              <MenuAcoes rotulo="Mais ações deste lote" itens={[
+                { rotulo: 'Chassi, placa e CNPJ do lote', icone: mdiCar, titulo: 'Lançar chassi/placa/CNPJ de todas as unidades de uma vez', onClick: () => abrirModalLote(irmaos) },
+                { rotulo: 'Resumo do lote', icone: mdiClipboardTextOutline, titulo: 'Resumo do lote como uma coisa só: etapas, valores e itens vendidos', onClick: () => setResumoLoteBase(base) },
+                { rotulo: 'Solicitar compra para o lote', icone: mdiPackageVariantClosed, titulo: 'Um pedido de compra para o lote inteiro', onClick: () => pedirCompraDoLote(base, irmaos) },
+                { rotulo: 'Faturar antes', icone: mdiSendOutline, titulo: 'Libera o Fiscal para faturar o lote antes de terminar a adaptação (pede justificativa)', onClick: () => faturarAntes(irmaos), oculto: !irmaos.some(podeFaturarAntes) },
+              ]} />
+            ),
+          };
+        };
+
+        // ── a Lista: a OP (ou o lote) ao lado; a unidade aberta de dentro do lote aparece logo abaixo dele
+        const chaveDaLinha = (l: LinhaDaOp) => l.tipo === 'lote' ? chaveDoLote(l.base) : chaveDaOp(l.row.id);
+        const opsDaLinha = (l: LinhaDaOp) => l.tipo === 'lote' ? l.irmaos : [l.row];
+        const itensDaLista: LinhaDaOp[] = linhasDasOps.flatMap((l): LinhaDaOp[] => {
+          if (l.tipo === 'single') return [l];
+          const aberta = l.irmaos.find(o => chaveDaOp(o.id) === escolhidaOps);
+          return aberta ? [l, { tipo: 'single', row: aberta, unidadeDe: l.base }] : [l];
+        });
+        const emGrupos = oplsOrdem === 'urgencia' && !filaOpls;
+        const linhaDaLista = (l: LinhaDaOp) => {
+          const lista = opsDaLinha(l), o = lista[0], prazo = l.tipo === 'lote' ? menorPrazo(lista) : o.data_prevista_entrega;
+          const passo = passoDasOps(lista as unknown as OpDaFila[], hojeDaFila), nova = lista.some(x => oplsNaoLidas.has(String(x.id)));
+          return (
+            <ItemVn codigo={l.tipo === 'lote' ? `${l.base} · lote de ${lista.length}` : l.unidadeDe ? <span className="acn-pcp-unidade">{o.opl}</span> : o.opl} titulo={o.cliente_nome || '—'}
+              selo={<SeloDoPrazoVn prazo={prazo} hoje={hojeDaFila} />}
+              sub={[l.tipo === 'lote' ? null : o.modelo || o.tipo_projeto, l.tipo === 'lote' && new Set(lista.map(x => x.status_geral)).size > 1 ? 'em etapas diferentes' : o.status_geral, o.responsavel_comercial].filter(Boolean).join(' · ')}
+              extra={(nova || (passo && !emGrupos)) && <span className="acn-pcp-avisos">{passo && !emGrupos && <em data-tom="atencao">{passo}</em>}{nova && <em>Alterada desde que você viu</em>}</span>} />
+          );
+        };
+        const detalheDaLista = (l: LinhaDaOp) => {
+          // vale sempre a última leitura; a que saiu das OPs em aberto fica à vista, sem botões
+          const agora = opsDaLinha(l).map(x => oplsEmAberto.find(o => String(o.id) === String(x.id)));
+          const ativas = agora.filter((o): o is Opl => !!o);
+          if (l.tipo === 'lote') {
+            const irmaos = ativas.length ? ativas : l.irmaos, p = partesDoLote(l.base, irmaos);
+            return <DetalheDoLoteDoCrm base={l.base} irmaos={irmaos} hoje={hojeDaFila} menorPrazo={menorPrazo(irmaos)} ativo={ativas.length > 0} relendo={oplsLoading} currentUser={currentUser}
+              selos={p.selos} faltas={p.faltas} resumo={p.resumo} acoes={p.acoes} menu={p.menu} onUnidade={(o) => setEscolhidaOps(chaveDaOp(o.id))} />;
+          }
+          const o = ativas[0] || l.row, p = partesDaOp(o), loteDela = linhasDasOps.find(x => x.tipo === 'lote' && x.irmaos.some(u => String(u.id) === String(o.id)));
+          return <DetalheDaOpDoCrm o={o} hoje={hojeDaFila} ativa={ativas.length > 0} relendo={oplsLoading} status={p.status} devolucao={p.devolucao} onde={p.onde} carro={p.tipo} prazo={p.prazo} card={p.card}
+            acoes={p.acoes} menu={p.menu} extras={p.extras} onAbrir={() => { void abrirOpInteira(o); }} aoVoltarAoLote={loteDela ? () => setEscolhidaOps(chaveDaLinha(loteDela)) : undefined} />;
+        };
+
+        const excluidas = oplsExcluidas.filter((o) => (oplsFiltro === 'crm' ? !!o.crm_oportunidade_id : oplsFiltro === 'sem_crm' ? !o.crm_oportunidade_id : true)
+          && (!filtResp || o.responsavel_comercial === filtResp) && combinaBusca([o.opl, o.cliente_nome, o.modelo], busca));
+        const quadroDasExcluidas = <QuadroOpsExcluidas lista={excluidas} erro={erroExcluidas} onTentarDeNovo={fetchOplsEmAberto} />;
+        const vazia = quemOpls === 'minhas'
+          ? <div className="acn-empty acn-crm-vazio">Nenhuma OP nas suas vendas com estes filtros. <Botao pequeno onClick={() => setDeQuemOpls('todas')}>Ver de todos</Botao></div>
+          : <div className="acn-empty acn-crm-vazio">{filaOpls ? 'Nenhuma OP nesta fila.' : 'Nenhuma OP em aberto.'}</div>;
+        const carregandoOps = <div className="acn-empty acn-crm-vazio">Carregando...</div>;
+        const semOpTela = (
+              <div data-teste="fila-sem-op">
+                {semOpDaFila === null ? (erroCardsComOp || erroCarga
+                    ? <Faixa tom="erro" acao={<Botao pequeno onClick={() => { setErroCardsComOp(''); load(true); }}>Tentar de novo</Botao>}>Não foi possível conferir quais vendas ganhas têm OP. Isso não quer dizer que todas tenham.</Faixa>
+                    : <div className="acn-empty acn-crm-vazio">Conferindo as vendas ganhas...</div>)
+                  : semOpDaFila.length === 0 ? <div className="acn-empty acn-crm-vazio">Nenhuma venda ganha sem OP.</div>
+                  : (
+                    <div className="acn-crm-rolax">
+                      <table className="acn-tabela acn-densa">
+                        <thead><tr>{['Venda', 'PV', 'Responsável', 'Ações'].map(h => <th key={h} className="esq">{h}</th>)}</tr></thead>
+                        <tbody>
+                          {semOpDaFila.map(c => (
+                            <tr key={c.id}>
+                              <td>{c.titulo || c.orgao || '—'}</td>
+                              <td className="acn-lic-nowrap">{c.numero_pv || '—'}</td>
+                              <td>{c.responsavel_nome || '—'}</td>
+                              <td className="acn-lic-nowrap">
+                                <div className="acn-crm-opl-acoes">
+                                  <Botao pequeno variante="primario" onClick={() => lancarOpDoCard(c)}>Lançar OP</Botao>
+                                  <Botao pequeno onClick={() => abrirCard(c)}>Abrir o card</Botao>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  )}
+              </div>
+        );
+        const naLista = visaoOps === 'lista' && filaOpls !== 'semop';
+        return {
+          naLista,
+          visoes: <VisaoVn ativo={visaoOps} onChange={setVisaoOps} rotulo="Forma de ver as OPs"
+            itens={[...VISOES_DAS_OPS.map(v => ({ id: v.id as string, rotulo: v.rotulo })), ...(excluidas.length || erroExcluidas || visaoOps === 'excluidas' ? [{ id: 'excluidas', rotulo: 'Excluídas', contagem: excluidas.length || undefined }] : [])]} />,
+          filtros: (
             <div className="acn-crm-opl-filtros">
-              <Chips rotulo="Vínculo com o CRM" ativo={oplsFiltro} onChange={setOplsFiltro}
-                itens={[{ id:'todos', rotulo:'Todas' }, { id:'crm', rotulo:'Vinculadas ao CRM' }, { id:'sem_crm', rotulo:'Sem vínculo CRM' }]} />
-              <select className={'acn-input acn-crm-opl-sel' + (filtStatusOpl ? ' ativo' : '')} value={filtStatusOpl} onChange={e => setFiltStatusOpl(e.target.value)}>
-                <option value="">Status: Todos</option>
+              <select className="acn-input" value={filtStatusOpl} onChange={e => setFiltStatusOpl(e.target.value)} aria-label="Status da OP">
+                <option value="">Todos os status</option>
                 {statusOplDisponiveis.map(s => <option key={s} value={s}>{s}</option>)}
               </select>
-              {filtStatusOpl && (
-                <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setFiltStatusOpl('')} title="Limpar filtro de status" aria-label="Limpar filtro de status" />
-              )}
-              <select className={'acn-input acn-crm-opl-sel' + (oplsOrdem !== 'urgencia' ? ' ativo' : '')} value={oplsOrdem} onChange={e => setOplsOrdem(e.target.value)}
+              <select className="acn-input" value={oplsFiltro} onChange={e => setOplsFiltro(e.target.value)} aria-label="Vínculo com o CRM">
+                <option value="todos">Com e sem card</option>
+                <option value="crm">Vinculadas ao CRM</option>
+                <option value="sem_crm">Sem vínculo CRM</option>
+              </select>
+              <select className="acn-input" value={oplsOrdem} onChange={e => setOplsOrdem(e.target.value)} aria-label="Ordem"
                 title="Parada há mais tempo: a OP que entrou na etapa de hoje há mais dias vem primeiro; o lote fica junto, na posição da unidade mais parada">
                 <option value="urgencia">Ordem: urgência</option>
                 <option value="entrada">Ordem: entrada (mais recentes)</option>
                 <option value="parada">Ordem: parada há mais tempo</option>
               </select>
+              <Botao icone={mdiRefresh} onClick={fetchOplsEmAberto} title="Atualizar a lista" aria-label="Atualizar a lista" />
+            </div>
+          ),
+          fila: (
+            <div className="acn-crm-opl-fila" data-teste="fila-opls">
+              {/* Onda 5: o que pede ação (o número de cada chip é o número de linhas que ele mostra) */}
+              <Chips rotulo="O que pede ação" ativo={filaOpls} onChange={id => setFilaOpls(filaOpls === id ? '' : id)}
+                itens={[{ id: '', rotulo: 'Tudo', contagem: baseDaFila.length }, ...FILA.map(x => ({ id: x.id, rotulo: x.rotulo, contagem: contagemDaFila[x.id] })), { id: 'semop', rotulo: 'Sem OP', contagem: semOpDaFila?.length }]} />
+              <Chips rotulo="De quem" ativo={quemOpls} onChange={id => setDeQuemOpls(id)} itens={[{ id: 'minhas', rotulo: 'Minhas vendas' }, { id: 'todas', rotulo: 'De todos' }]} />
               <span className="acn-ajuda acn-crm-opl-conta">
                 {filaOpls === 'semop' ? `${semOpDaFila?.length ?? '?'} venda(s) sem OP` : `${oplsFiltradas.length} OP${oplsFiltradas.length !== 1 ? 's' : ''}`}
               </span>
-              <Botao icone={mdiRefresh} onClick={fetchOplsEmAberto} title="Atualizar a lista" aria-label="Atualizar a lista" />
             </div>
-
+          ),
+          faixas: <>
             {/* R3 (13/10/2026): o contador no topo da lista — as devolvidas ao Comercial ficam à vista, com atalho para filtrar só elas */}
             {(() => {
               const nDev = contagemDaFila.devolvidas;
@@ -3815,42 +3780,18 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 {frasePendenciasNaoLidas(pendNaoLidasOpls)} Enquanto isso a coluna "Onde está" não mostra as pendências das OPs.
               </Faixa>
             )}
-            {oplsLoading ? (
-              <div className="acn-empty acn-crm-vazio">Carregando...</div>
-            ) : filaOpls === 'semop' ? (
-              <div data-teste="fila-sem-op">
-                {semOpDaFila === null ? (erroCardsComOp || erroCarga
-                    ? <Faixa tom="erro" acao={<Botao pequeno onClick={() => { setErroCardsComOp(''); load(true); }}>Tentar de novo</Botao>}>Não foi possível conferir quais vendas ganhas têm OP. Isso não quer dizer que todas tenham.</Faixa>
-                    : <div className="acn-empty acn-crm-vazio">Conferindo as vendas ganhas...</div>)
-                  : semOpDaFila.length === 0 ? <div className="acn-empty acn-crm-vazio">Nenhuma venda ganha sem OP.</div>
-                  : (
-                    <div className="acn-crm-rolax">
-                      <table className="acn-tabela acn-densa">
-                        <thead><tr>{['Venda', 'PV', 'Responsável', 'Ações'].map(h => <th key={h} className="esq">{h}</th>)}</tr></thead>
-                        <tbody>
-                          {semOpDaFila.map(c => (
-                            <tr key={c.id}>
-                              <td>{c.titulo || c.orgao || '—'}</td>
-                              <td className="acn-lic-nowrap">{c.numero_pv || '—'}</td>
-                              <td>{c.responsavel_nome || '—'}</td>
-                              <td className="acn-lic-nowrap">
-                                <div className="acn-crm-opl-acoes">
-                                  <Botao pequeno variante="primario" onClick={() => lancarOpDoCard(c)}>Lançar OP</Botao>
-                                  <Botao pequeno onClick={() => { setFormOp(formOpFromOp(c)); setModalAbrir(c); setAbrirTabDir('andamento'); setAbrirNovoText(''); }}>Abrir o card</Botao>
-                                </div>
-                              </td>
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  )}
-              </div>
-            ) : oplsFiltradas.length === 0 ? (
-              erroOpls ? null : quemOpls === 'minhas'
-                ? <div className="acn-empty acn-crm-vazio">Nenhuma OP nas suas vendas com estes filtros. <Botao pequeno onClick={() => setDeQuemOpls('todas')}>Ver de todos</Botao></div>
-                : <div className="acn-empty acn-crm-vazio">{filaOpls ? 'Nenhuma OP nesta fila.' : 'Nenhuma OP em aberto.'}</div>
+          </>,
+          corpo: visaoOps === 'excluidas' ? (excluidas.length || erroExcluidas ? quadroDasExcluidas : <div className="acn-empty acn-crm-vazio">Nenhuma OP excluída com estes filtros.</div>)
+            : filaOpls === 'semop' ? (oplsLoading ? carregandoOps : semOpTela)
+            : naLista ? (
+              <ListaDetalhe<LinhaDaOp> itens={oplsLoading ? [] : itensDaLista} chave={chaveDaLinha} escolhido={escolhidaOps} onEscolher={setEscolhidaOps} rotulo="lista de OPs" linha={linhaDaLista} detalhe={detalheDaLista}
+                grupos={emGrupos ? GRUPOS_DAS_OPS : undefined} grupoDe={emGrupos ? (l) => l.tipo === 'single' && l.unidadeDe ? grupoDasOps((porBase.get(l.unidadeDe) || [l.row]) as unknown as OpDaFila[], hojeDaFila) : grupoDasOps(opsDaLinha(l) as unknown as OpDaFila[], hojeDaFila) : undefined}
+                avisoFora={oplsLoading || erroOpls ? null : undefined}
+                aviso={oplsLoading ? carregandoOps : oplsFiltradas.length ? undefined : erroOpls ? <div className="acn-empty acn-crm-vazio">Não foi possível ler: veja o aviso no alto.</div> : vazia}
+                semEscolha={oplsFiltradas.length ? 'Escolha uma OP para ver onde ela está e o próximo passo.' : ' '} />
             ) : (
+              <div className="acn-crm-opls">
+                {oplsLoading ? carregandoOps : oplsFiltradas.length === 0 ? (erroOpls ? null : vazia) : (
               <div className="acn-crm-rolax">
                 <table className="acn-tabela acn-densa">
                   <thead>
@@ -3863,31 +3804,12 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   </thead>
                   <tbody>
                     {(() => {
-                      const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
-                      const semDado = (v: unknown) => !v || !String(v).trim();
-                      const hoje = hojeISO();
-
-                      const basesJaRenderizadas = new Set();
-                      const itens: ({ tipo: 'lote'; base: string; irmaos: Opl[] } | { tipo: 'single'; row: Opl })[] = [];
-                      for (const o of oplsFiltradas) {
-                        const base = baseOplDe(o.opl);
-                        const irmaos = oplsFiltradas.filter(x => baseOplDe(x.opl) === base);
-                        if (irmaos.length > 1) {
-                          if (basesJaRenderizadas.has(base)) continue;
-                          basesJaRenderizadas.add(base);
-                          itens.push({ tipo: 'lote', base, irmaos: [...irmaos].sort((a,b) => sufixoNum(a.opl) - sufixoNum(b.opl)) });
-                        } else {
-                          itens.push({ tipo: 'single', row: o });
-                        }
-                      }
-
                       // A linha só mostra. Editar abre o modal com todos os campos
                       // da OP (ver ModalOplComercial em OplEdicao.tsx) — antes a
                       // própria linha virava formulário e abria uma faixa extra
                       // embaixo, onde só cabia parte dos dados (24/09/2026).
                       const renderLinhaOpl = (o: Opl) => {
-                        const atrasada = o.data_prevista_entrega && o.data_prevista_entrega < hoje;
-                        const crmCard  = ops.find(op => op.id === o.crm_oportunidade_id);
+                        const p = partesDaOp(o);
                         const oplNaoLida = oplsNaoLidas.has(String(o.id));
                         const linha = (
                           <tr key={o.id} className={'acn-crm-opl-linha' + (oplNaoLida ? ' nao-lida' : '')}
@@ -3902,12 +3824,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                               {o.cliente_nome||'—'}
                             </td>
                             <td className="acn-crm-opl-tipo">
-                              <div className={'acn-crm-opl-fluxo' + (o.fluxo_entrega ? '' : ' sem')}>
-                                <Icone path={mdiTrafficLight} size={13} />{fluxoLabel(o.fluxo_entrega)}
-                              </div>
-                              <div className="acn-ajuda">{o.tipo_projeto || '—'}</div>
-                              <VeiculoOuEnvio o={o} />
-                              {!semDado(o.cnpj_faturamento) && <div className="acn-crm-opl-cnpj"><Icone path={mdiDomain} size={13} />{o.cnpj_faturamento}</div>}
+                              {p.tipo}
                             </td>
                             <td className="acn-lic-nowrap">
                               <Selo familia={o.faturamento_empresa==='Detech' ? 'atencao' : 'marca'} ponto={false}>
@@ -3915,133 +3832,45 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                               </Selo>
                             </td>
                             <td className="acn-lic-nowrap">
-                              <Selo familia={FAMILIA_STATUS_OPL[o.status_geral] || 'neutro'} ponto={false}>
-                                {o.status_geral||'—'}
-                              </Selo>
-                              {o.status_geral === 'Devolvida Comercial' && (() => {
-                                const dev = devolucoesOpl[o.id];
-                                const motivo = String(o.obs_devolucao || '').trim();
-                                return (
-                                  <div title={motivo || undefined} className="acn-crm-opl-dev">
-                                    ↩ {dev?.setor || 'Setor não registrado'}
-                                    {dev?.usuario_nome ? ` · ${dev.usuario_nome}` : ''}
-                                    {dev?.data_hora ? ` · ${new Date(dev.data_hora).toLocaleDateString('pt-BR')}` : ''}
-                                    {motivo && <div className="acn-crm-opl-dev-obs">{motivo}</div>}
-                                  </div>
-                                );
-                              })()}
+                              {p.status}
+                              {p.devolucao && (
+                                <div title={p.devolucao.motivo || undefined} className="acn-crm-opl-dev">
+                                  ↩ {p.devolucao.quem}
+                                  {p.devolucao.motivo && <div className="acn-crm-opl-dev-obs">{p.devolucao.motivo}</div>}
+                                </div>
+                              )}
                             </td>
                             <td className="acn-crm-opl-onde">
-                              <OndeEstaCelula op={o} desde={desdeOpls[o.id] || null} pendencias={pendenciasOpls[o.id] || []} pendenciasNaoLidas={pendNaoLidasOpls} />
-                              <SeloDaEstrutura sinal={sinaisEstrutura.get(String(o.id))} />
-                              {o.almox_motivo_espera && ETAPAS_DO_ALMOX.includes(String(o.status_geral)) && (
-                                <div><Selo familia={o.almox_motivo_espera === 'comercial' ? 'erro' : 'atencao'} ponto={false}>Espera: {textoDoMotivo(o.almox_motivo_espera, o.almox_motivo_obs)}</Selo></div>
-                              )}
+                              {p.onde}
                             </td>
                             <td className="acn-fraco acn-lic-nowrap">
                               {o.data_entrada ? new Date(o.data_entrada+'T12:00').toLocaleDateString('pt-BR') : '—'}
                             </td>
-                            <td className={'acn-lic-nowrap ' + (atrasada ? 'acn-txt-erro' : 'acn-fraco')}>
-                              {o.data_prevista_entrega ? new Date(o.data_prevista_entrega+'T12:00').toLocaleDateString('pt-BR') : '—'}
-                              {atrasada && ' ⚠️'}
-                              <div><SeloPrometida op={o} /></div>
-                              {textoDoCarroDaOp(o) && <div className="acn-ajuda">{textoDoCarroDaOp(o)}</div>}
+                            <td className={'acn-lic-nowrap ' + (p.atrasada ? 'acn-txt-erro' : 'acn-fraco')}>
+                              {p.prazo}
                             </td>
                             <td className="acn-crm-opl-resp">
                               {o.responsavel_comercial||'—'}
                             </td>
                             <td>
-                              {crmCard ? (
-                                <Botao pequeno icone={mdiLinkVariant} onClick={() => { setFormOp(formOpFromOp(crmCard)); setModalAbrir(crmCard); setAbrirTabDir('andamento'); setAbrirNovoText(''); }}>
-                                  {crmCard.titulo?.slice(0,20)||'CRM'}
-                                </Botao>
-                              ) : (
-                                <span className="acn-fraco">—</span>
-                              )}
+                              {p.card}
                             </td>
                             {/* 08/12/2026 (PLANO_CRM_LAYOUT, decisão do usuário): com até 7 botões por linha cabiam de 2 a 4 OPs na tela. À vista fica o próximo passo do Comercial
                                 (e "Responder perguntas" na devolvida); sem passo pendente, as Notas. O resto vai no menu ⋯. */}
                             <td className="acn-lic-nowrap">
-                              {(() => {
-                                const liberar = aguardaLiberacaoComercial(o.status_geral);
-                                const devolvida = o.status_geral === 'Devolvida Comercial';
-                                const entregar = o.status_geral === 'Faturado e Disponivel para Entrega';
-                                const semPasso = !liberar && !devolvida && !entregar;
-                                const notas = () => setOplAcomp(o);
-                                const comprar = () => {
-                                  setModalCompras({ id: o.crm_oportunidade_id || null,
-                                    titulo: `OP ${o.opl} — ${o.cliente_nome || o.modelo || ''}`,
-                                    orgao: null, _oplText: o.opl, _oplId: o.id, _opsDoVendido: [String(o.id)],
-                                    _oplDescricao: `${o.opl} — ${o.cliente_nome || o.modelo || ''}`.replace(/ — $/, '') });
-                                };
-                                return (
-                                  <div className="acn-crm-opl-acoes">
-                                    {/* Botão de liberação para Fiscal — aparece somente quando a OP aguarda a liberação comercial */}
-                                    {liberar && (
-                                      <Botao pequeno variante="primario" icone={mdiSendOutline} onClick={() => liberarFiscalCrm(o)}>
-                                        LIBERAR FISCAL
-                                      </Botao>
-                                    )}
-                                    {devolvida && (() => {
-                                      const d = destinoDe(o);
-                                      return (
-                                        <Botao pequeno icone={mdiUndoVariant} onClick={() => reenviarDevolvida(o)}
-                                          title={`Corrija o que foi apontado e reenvie para ${d.para}`}>
-                                          REENVIAR P/ {d.setor === 'Fiscal' ? 'FISCAL' : d.setor === 'Telecom' ? 'TELECOM' : 'PCP'}
-                                        </Botao>
-                                      );
-                                    })()}
-                                    {entregar && (
-                                      <Botao pequeno variante="primario" icone={mdiCheckCircleOutline} onClick={() => { setModalEntregaLote([o]); setNomeRecebeuLote(''); }}>
-                                        CONFIRMAR ENTREGA
-                                      </Botao>
-                                    )}
-                                    {/* 03/12/2026: botão claro para a OP devolvida ao Comercial responder as perguntas sobre o carro; vermelho quando a devolução cita as perguntas */}
-                                    {devolvida && (
-                                      <Botao pequeno icone={mdiCar} variante={/pergunta/i.test(String(o.obs_devolucao || '')) ? 'primario' : undefined}
-                                        title="Responder as perguntas sobre o carro, de acordo com os itens vendidos" onClick={() => abrirPerguntasDaOpl(String(o.id))}>
-                                        RESPONDER PERGUNTAS
-                                      </Botao>
-                                    )}
-                                    {semPasso && (
-                                      <Botao pequeno icone={mdiCommentTextOutline} title="Acompanhamentos / Notas" onClick={notas}>
-                                        Notas
-                                      </Botao>
-                                    )}
-                                    {o.fat_antecipado_em && !liberar && o.status_geral !== 'Aguarda Emissao NF' && !entregar && (
-                                      <Selo familia="atencao" ponto={false} title={`Faturamento antecipado liberado por ${o.fat_antecipado_por || '—'}: ${o.fat_antecipado_motivo || ''}`}>
-                                        FAT. ANTECIPADO{o.data_emissao_nf ? ' · NF emitida' : ' · aguarda nota'}
-                                      </Selo>
-                                    )}
-                                    <OplAnexosWidget opl={o} setor="Comercial/CRM" currentUser={currentUser} compact={true} />
-                                    <MenuAcoes rotulo="Mais ações desta OP" itens={[
-                                      { rotulo: 'Editar a OP', icone: mdiPencilOutline, titulo: 'Editar todos os dados desta OP', onClick: () => abrirEdicaoOpl(o) },
-                                      { rotulo: 'Notas', icone: mdiCommentTextOutline, titulo: 'Acompanhamentos / Notas', onClick: notas, oculto: semPasso },
-                                      { rotulo: 'Solicitar compra', icone: mdiPackageVariantClosed, onClick: comprar },
-                                      { rotulo: 'Faturar antes', icone: mdiSendOutline, titulo: 'Libera o Fiscal para faturar antes de terminar a adaptação (pede justificativa)', onClick: () => faturarAntes([o]), oculto: !podeFaturarAntes(o) },
-                                    ]} />
-                                  </div>
-                                );
-                              })()}
+                              <div className="acn-crm-opl-acoes">{p.acoes}{p.extras}{p.menu}</div>
                             </td>
                           </tr>
                         );
                         return linha;
                       };
 
-                      return itens.map((item) => {
-                        if (item.tipo === 'single') return renderLinhaOpl(item.row!);
+                      return linhasDasOps.map((item) => {
+                        if (item.tipo === 'single') return renderLinhaOpl(item.row);
                         const { base, irmaos } = item;
                         const expandido = !!lotesExpandidosOpls[base];
-                        const rep = irmaos[0];
-                        // fluxo misto (M2): a unidade de envio não tem chassi nem placa, então não entra na conta do que falta
-                        const irmaosComVeiculo = loteTemEnvioEProducao(irmaos) ? irmaos.filter((o) => !ehUnidadeDeEnvio(o)) : irmaos;
-                        const qtdSemChassi = irmaosComVeiculo.filter((o) => semDado(o.chassi)).length;
-                        const qtdSemPlaca  = irmaosComVeiculo.filter((o) => semDado(o.placa)).length;
-                        const qtdSemModelo = irmaosComVeiculo.filter((o) => semDado(o.modelo)).length;
+                        const rep = irmaos[0], l = partesDoLote(base, irmaos);
                         const todasLoteSelecionadas = irmaos.every((o) => oplsSelecionadas.has(o.id));
-                        const maisParada = irmaos.map((o) => desdeOpls[o.id]).filter(Boolean)
-                          .sort((a, b) => new Date(a!.data).getTime() - new Date(b!.data).getTime())[0];
                         return (
                           <React.Fragment key={base}>
                             <tr className="acn-crm-opl-lote">
@@ -4058,20 +3887,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                 <div className="acn-crm-opl-lote-cel">
                                   <LinkLote base={base} currentUser={currentUser} className="acn-crm-opl-lote-base" tag="span" tamanho={13} />
                                   <div>
-                                    <Selo familia="marca" ponto={false}>LOTE — {irmaos.length} unidades</Selo>
-                                    <SeloFluxosDoLote unidades={irmaos} />
+                                    {l.selos}
                                   </div>
                                 </div>
                               </td>
                               <td>{rep.cliente_nome||'—'}</td>
                               <td className="acn-crm-opl-faltas">
-                                {(qtdSemModelo + qtdSemChassi + qtdSemPlaca) > 0 ? (
-                                  <div className="acn-crm-opl-faltas-col">
-                                    {qtdSemModelo > 0 && <span className="acn-txt-erro"><Icone path={mdiAlertOutline} size={12} />{qtdSemModelo} sem modelo</span>}
-                                    {qtdSemChassi > 0 && <span className="acn-txt-erro"><Icone path={mdiAlertOutline} size={12} />{qtdSemChassi} sem chassi</span>}
-                                    {qtdSemPlaca  > 0 && <span className="acn-txt-erro"><Icone path={mdiAlertOutline} size={12} />{qtdSemPlaca} sem placa</span>}
-                                  </div>
-                                ) : <span className="acn-txt-ok">✓ dados completos</span>}
+                                {l.faltas}
                               </td>
                               <td>
                                 <Selo familia={rep.faturamento_empresa==='Detech' ? 'atencao' : 'marca'} ponto={false}>
@@ -4080,22 +3902,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                               </td>
                               <td colSpan={5} className="acn-ajuda">
                                 Ver unidades para detalhes individuais
-                                <SeloDaEstruturaDoLote sinais={irmaos.map((o) => sinaisEstrutura.get(String(o.id)))} />
-                                {irmaos.some((o) => emRisco(o, hojeISO())) && <Selo familia="erro" ponto={false}>{irmaos.filter((o) => emRisco(o, hojeISO())).length} com prazo em risco</Selo>}
-                                {(() => {
-                                  const r = resumoDoLote(irmaos as unknown as OpDaFila[], hojeISO());
-                                  return (
-                                    <span data-teste="resumo-do-lote">
-                                      {FILA.filter(x => r.contagem[x.id] > 0).map(x => <Selo key={x.id} familia={x.id === 'devolvidas' || x.id === 'prometida' || x.id === 'almox' ? 'erro' : 'atencao'} ponto={false}>{x.rotulo}: {r.contagem[x.id]}</Selo>)}
-                                      {r.menorPrazo && <span className="acn-ajuda"> · menor prazo {dataBr(r.menorPrazo)}</span>}
-                                    </span>
-                                  );
-                                })()}
-                                {maisParada && (
-                                  <div className="acn-crm-opl-parada" title="A unidade deste lote que está há mais tempo na etapa em que se encontra">
-                                    ⏱ a mais parada: {maisParada.fonte === 'marco' ? '≈ ' : ''}{textoDias(diasDesde(maisParada.data))}
-                                  </div>
-                                )}
+                                {l.resumo}
                               </td>
                               {/* a linha do lote usa colSpan, que a marcação automática da coluna "Ações" pula: sem a classe, os botões dela ficavam fora da vista */}
                               <td className="acn-col-fixa">
@@ -4103,26 +3910,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                                   <Botao pequeno variante="discreto" icone={expandido ? mdiChevronUp : mdiChevronDown} onClick={()=>setLotesExpandidosOpls(s=>({...s,[base]:!expandido}))}>
                                     {expandido ? 'Ocultar' : `Ver ${irmaos.length}`}
                                   </Botao>
-                                  {irmaos.some((o) => o.status_geral === 'Devolvida Comercial') && (() => {
-                                    const devolvidas = irmaos.filter((o) => o.status_geral === 'Devolvida Comercial');
-                                    return (
-                                      <Botao pequeno icone={mdiUndoVariant} title="Reenvia as devolvidas deste lote, com uma confirmação e um aviso só" onClick={() => reenviarDevolvidasDoLote(devolvidas)}>
-                                        {devolvidas.length === 1 ? 'Reenviar a devolvida' : `Reenviar as ${devolvidas.length} devolvidas`}
-                                      </Botao>
-                                    );
-                                  })()}
-                                  {irmaos.some((o) => LIBERAVEIS_FISCAL.includes(o.status_geral)) && (
-                                    <Botao pequeno variante="primario" icone={mdiSendOutline} disabled={aplicandoLoteOpls} title="Libera para o Fiscal as unidades do lote que aguardam a liberação comercial"
-                                      onClick={()=>liberarFiscalEmLote(new Set(irmaos.map((o) => o.id)))}>
-                                      Fiscal
-                                    </Botao>
-                                  )}
-                                  <MenuAcoes rotulo="Mais ações deste lote" itens={[
-                                    { rotulo: 'Chassi, placa e CNPJ do lote', icone: mdiCar, titulo: 'Lançar chassi/placa/CNPJ de todas as unidades de uma vez', onClick: () => abrirModalLote(irmaos) },
-                                    { rotulo: 'Resumo do lote', icone: mdiClipboardTextOutline, titulo: 'Resumo do lote como uma coisa só: etapas, valores e itens vendidos', onClick: () => setResumoLoteBase(base) },
-                                    { rotulo: 'Solicitar compra para o lote', icone: mdiPackageVariantClosed, titulo: 'Um pedido de compra para o lote inteiro', onClick: () => pedirCompraDoLote(base, irmaos) },
-                                    { rotulo: 'Faturar antes', icone: mdiSendOutline, titulo: 'Libera o Fiscal para faturar o lote antes de terminar a adaptação (pede justificativa)', onClick: () => faturarAntes(irmaos), oculto: !irmaos.some(podeFaturarAntes) },
-                                  ]} />
+                                  {l.acoes}{l.menu}
                                 </div>
                               </td>
                             </tr>
@@ -4134,26 +3922,11 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                   </tbody>
                 </table>
               </div>
-            )}
-
-            {(() => {
-              const exc = oplsExcluidas.filter((o) => (oplsFiltro === 'crm' ? !!o.crm_oportunidade_id : oplsFiltro === 'sem_crm' ? !o.crm_oportunidade_id : true)
-                && (!filtResp || o.responsavel_comercial === filtResp) && combinaBusca([o.opl, o.cliente_nome, o.modelo], busca));
-              return <QuadroOpsExcluidas lista={exc} erro={erroExcluidas} onTentarDeNovo={fetchOplsEmAberto} />;
-            })()}
-
-            {resumoLoteBase && (() => {
-              const irmaosDoLote = (resumoLoteCompleto && resumoLoteCompleto.length) ? resumoLoteCompleto : oplsEmAberto.filter((o) => baseOplDe(o.opl) === resumoLoteBase);
-              if (irmaosDoLote.length === 0) return null;
-              const maisParadaLote = irmaosDoLote.map((o) => desdeOpls[o.id]).filter(Boolean).sort((a, b) => new Date(a!.data).getTime() - new Date(b!.data).getTime())[0];
-              return (
-                <ResumoLoteOpl currentUser={currentUser} base={resumoLoteBase} irmaos={irmaosDoLote} desde={maisParadaLote ? textoDias(diasDesde(maisParadaLote.data)) : ''}
-                  onClose={() => setResumoLoteBase(null)}
-                  onCompra={() => { setResumoLoteBase(null); pedirCompraDoLote(resumoLoteBase, irmaosDoLote); }}
-                  onLiberarFiscal={async () => { await liberarFiscalEmLote(new Set(irmaosDoLote.map((o) => o.id))); setResumoLoteBase(null); }}
-                  onAbrirUnidade={(o: Opl) => { setResumoLoteBase(null); setOplDoCardAberta(o); }} />
-              );
-            })()}
+                )}
+                {quadroDasExcluidas}
+              </div>
+            ),
+          barraDeMarcadas: <>
             {/* ── Barra de ação em lote — seleção livre por checkbox, não precisa ser do mesmo lote/base ── */}
             {oplsSelecionadas.size > 0 && !liberandoAoFiscal && (
               <div className="acn-crm-lote-barra">
@@ -4180,6 +3953,20 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 </Botao>
               </div>
             )}
+          </>,
+          janelas: <>
+            {resumoLoteBase && (() => {
+              const irmaosDoLote = (resumoLoteCompleto && resumoLoteCompleto.length) ? resumoLoteCompleto : oplsEmAberto.filter((o) => baseOplDe(o.opl) === resumoLoteBase);
+              if (irmaosDoLote.length === 0) return null;
+              const maisParadaLote = irmaosDoLote.map((o) => desdeOpls[o.id]).filter(Boolean).sort((a, b) => new Date(a!.data).getTime() - new Date(b!.data).getTime())[0];
+              return (
+                <ResumoLoteOpl currentUser={currentUser} base={resumoLoteBase} irmaos={irmaosDoLote} desde={maisParadaLote ? textoDias(diasDesde(maisParadaLote.data)) : ''}
+                  onClose={() => setResumoLoteBase(null)}
+                  onCompra={() => { setResumoLoteBase(null); pedirCompraDoLote(resumoLoteBase, irmaosDoLote); }}
+                  onLiberarFiscal={async () => { await liberarFiscalEmLote(new Set(irmaosDoLote.map((o) => o.id))); setResumoLoteBase(null); }}
+                  onAbrirUnidade={(o: Opl) => { setResumoLoteBase(null); setOplDoCardAberta(o); }} />
+              );
+            })()}
             {editarLoteOpls && (
               <ModalEditarOplLote ops={editarLoteOpls} currentUser={currentUser} onClose={()=>setEditarLoteOpls(null)}
                 onSalvo={()=>{ setEditarLoteOpls(null); setOplsSelecionadas(new Set()); fetchOplsEmAberto(); }} />
@@ -4219,11 +4006,172 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
                 </div>
               </div>
             )}
-          </div>
-        );
-      })()}
+          </>,
+        };
+      })() : null;
 
-      </> /* fim secaoCrm === 'funil' */}
+  const temFiltros = ['kanban', 'relatorio', 'opls'].includes(abaInterna);
+  const filtrosDoQuadro = abaInterna === 'kanban' || abaInterna === 'relatorio';
+  const ligados = (abaInterna === 'opls' ? [filtResp, filtStatusOpl, oplsFiltro !== 'todos' && oplsFiltro] : [filtResp, filtTipoNegocio, filtMarkup, filtTemp, focoAtivo]).filter(Boolean).length;
+  const barra = secaoCrm === 'funil' && (
+    <div className="acn-pcp-topo acn-crm-topo" data-aberta={painelDasOps?.naLista && escolhidaOps ? '' : undefined}>
+      <BarraVn direita={<>
+        {painelDasOps?.visoes}
+        {podePassarCarteira(currentUser) && <Botao variante="discreto" icone={mdiAccountSwitchOutline} onClick={() => setPassandoCarteira(true)}>Passar cards e OPs</Botao>}
+        <Botao variante="secundario" icone={mdiPlus} onClick={() => setModalNovaOpOs({})}>Nova OP / OS</Botao>
+        <Botao variante="primario" icone={mdiPlus} onClick={() => { setFormOp({ ...VAZIO_OP, funil }); setModalOp({}); }}>Nova venda direta</Botao>
+      </>}>
+        {/* os filtros valem no quadro, no Relatório e nas OPs em aberto */}
+        {temFiltros && <div className={'acn-crm-filtros' + (celular && !verFiltrosCel ? ' recolhidos' : '')}>
+          <BuscaVn className="acn-crm-busca" valor={busca} onChange={setBusca} dica={abaInterna === 'opls' ? 'OP, cliente, modelo, chassi ou placa' : 'Título, órgão, PV ou OP'} aria-label={abaInterna === 'opls' ? 'Buscar por OP, cliente, modelo, chassi ou placa' : 'Buscar por título, órgão, edital, PV ou OP'} />
+          {celular && (
+            <Botao icone={mdiFilterVariant} className="acn-crm-filtros-bt" variante={ligados ? 'primario' : 'secundario'} aria-expanded={verFiltrosCel} onClick={() => setVerFiltrosCel(v => !v)}>
+              Filtros{ligados ? ` (${ligados})` : ''}
+            </Botao>
+          )}
+          <select className="acn-input" value={filtResp} onChange={e => setFiltResp(e.target.value)} aria-label="Responsável">
+            <option value="">Todos os responsáveis</option>
+            {[...new Set([...(abaInterna === 'opls' ? respDasOpls : respUnicos), ...(filtResp ? [filtResp] : [])])].map(r => <option key={r} value={r}>{r}</option>)}
+          </select>
+          {filtrosDoQuadro && <>
+            <select className="acn-input" value={filtTipoNegocio} onChange={e => setFiltTipoNegocio(e.target.value)} aria-label="Tipo de negócio">
+              <option value="">Todos os tipos</option>
+              {TIPOS_NEGOCIO_CRM.map(t => <option key={t} value={t}>{t}</option>)}
+            </select>
+            {/* as mesmas faixas do selo do card; o número entre parênteses é quantos cards o quadro mostraria em cada uma, com os outros filtros aplicados */}
+            <select className="acn-input" value={filtMarkup} onChange={e => setFiltMarkup(e.target.value)} aria-label="Faixa de markup">
+              <option value="">Todas as faixas de markup</option>
+              {OPCOES_FAIXA_MARKUP.map(f => {
+                const n = qtdPorFaixaMarkup(f.id);
+                return (n > 0 || filtMarkup === f.id) ? <option key={f.id} value={f.id}>{f.label} ({n})</option> : null;
+              })}
+            </select>
+            {/* temperatura do lead: clicar no botão ligado desliga */}
+            {(() => {
+              const contTemp: Record<string, number> = { frio:0, morno:0, quente:0 };
+              opsFunil.forEach(o => { if (o.temperatura && contTemp[o.temperatura] !== undefined) contTemp[o.temperatura]++; });
+              return (
+                <Chips rotulo="Temperatura dos leads" className="acn-crm-temp-chips" ativo={filtTemp}
+                  onChange={id => setFiltTemp(filtTemp === id ? '' : id as 'frio'|'morno'|'quente')}
+                  itens={[
+                    { id: 'frio', rotulo: 'Frio', contagem: contTemp.frio },
+                    { id: 'morno', rotulo: 'Morno', contagem: contTemp.morno },
+                    { id: 'quente', rotulo: 'Quente', contagem: contTemp.quente },
+                  ]} />
+              );
+            })()}
+            {/* Onda 7.1: o que está esquecido entre os cards em aberto. Clicar no botão ligado desliga */}
+            {abaInterna === 'kanban' && <Chips rotulo="Acompanhar os cards em aberto" className="acn-crm-temp-chips" ativo={filtFoco}
+              onChange={id => setFiltFoco(filtFoco === id ? '' : id)}
+              itens={FOCOS_DO_QUADRO.map(f => ({ id: f.id, rotulo: f.rotulo, contagem: qtdPorFoco(f.id) }))} />}
+          </>}
+          {ligados > 0 && <Botao variante="discreto" icone={mdiClose} title="Tira o responsável e os outros filtros ligados" onClick={() => { setFiltResp(''); if (abaInterna === 'opls') { setFiltStatusOpl(''); setOplsFiltro('todos'); } if (filtrosDoQuadro) { setFiltTipoNegocio(''); setFiltMarkup(''); setFiltTemp(''); if (focoAtivo) setFiltFoco(''); } }}>Limpar filtros</Botao>}
+        </div>}
+        {painelDasOps?.filtros}
+        {abaInterna !== 'opls' && abaInterna !== 'demandas' && (
+          <span className="acn-ajuda acn-crm-conta">
+            <span className="acn-num">{opsDoQuadro.length}</span> cards
+            {podeVerTotais && <> · Pipeline: <span className="acn-num">{fmtMoeda(opsDoQuadro.filter(o=>!isPerdido(getEst(o.estagio_id))&&!isGanho(getEst(o.estagio_id))).reduce((s,o)=>s+(o.valor_registrado||0),0))}</span></>}
+          </span>
+        )}
+        {painelDasOps?.fila}
+      </BarraVn>
+    </div>
+  );
+  const faixas = (
+    <div className="acn-pcp-faixas acn-crm-faixas">
+      {erroCarga && (
+        <Faixa tom="erro" acao={<Botao pequeno onClick={() => load()}>Tentar de novo</Botao>}>Não foi possível ler o quadro do CRM ({erroCarga}). Isso não quer dizer que não haja oportunidade{ops.length ? '; o que aparece é da última leitura que deu certo' : ''}.</Faixa>
+      )}
+      <FaixaDoMarkup erro={erroMarkup} temSelos={Object.keys(markupPorOp).length > 0} onTentar={recarregarMarkup} />
+      {vendasEsperando?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={contarVendasEsperando}>Tentar de novo</Botao>}>Não foi possível contar as vendas esperando a liberação ao Fiscal ({vendasEsperando.erro}).</Faixa>}
+      {vendasEsperando && !!vendasEsperando.resumo.vendas && (
+        <Faixa tom="erro" acao={<Botao pequeno onClick={verLiberacoes}>Ver</Botao>}><span data-teste="vendas-esperando">{fraseDasVendas(vendasEsperando.resumo, vendasEsperando.todas)}</span></Faixa>
+      )}
+      <CancelamentosEsperando pedidos={cancelamentos} currentUser={currentUser} onRespondido={() => { lerCancelamentos(); void load(true); fetchOplsEmAberto(); }} />
+      {/* ── Contatos do Dia ── */}
+      {abaInterna === 'kanban' && secaoCrm === 'funil' && contatosHoje.length > 0 && (
+        <Faixa tom="atencao" icone={mdiCalendarClockOutline}
+          acao={<Botao pequeno variante="discreto" icone={verContatosHoje ? mdiChevronUp : mdiChevronDown} aria-expanded={verContatosHoje} onClick={() => setVerContatosHoje(v => !v)}>{verContatosHoje ? 'Ocultar' : 'Ver'}</Botao>}>
+          <b>Contatos agendados para hoje ({contatosHoje.length})</b>
+          {verContatosHoje && <div className="acn-crm-hoje">
+            {contatosHoje.map(o => (
+              <div key={o.id} className="acn-contato-hoje">
+                <div className="acn-forte">{o.titulo}</div>
+                {o.nome_contato && <div>{o.nome_contato}</div>}
+                {o.contato      && <div className="acn-num">{o.contato}</div>}
+                <div className="acn-fraco">
+                  {o.funil === 'licitacao' ? 'Licitação' : 'Venda direta'}{o.responsavel_nome ? ` · por ${o.responsavel_nome}` : ''}
+                </div>
+              </div>
+            ))}
+          </div>}
+        </Faixa>
+      )}
+      {painelDasOps?.faixas}
+    </div>
+  );
+  const semRolar = secaoCrm === 'funil' && ((abaInterna === 'kanban' && !celular) || !!painelDasOps?.naLista);
+
+  return (
+    <>
+    <TelaVn className="acn-crm-vn" abas={abas} rola={!semRolar} barra={<>{faixas}{barra}</>}>
+      {/* ── Seção Contatos ── */}
+      {secaoCrm === 'contatos' && (
+        <ContactosSection currentUser={currentUser} />
+      )}
+
+      {secaoCrm === 'funil' && <>
+      {abaInterna === 'kanban' && <>
+        {renderResumoCards(true)}
+        {renderKanban()}
+      </>}
+      {abaInterna === 'agenda' && (
+        <div className="acn-crm-agenda">
+          <AgendaWidget setor="comercial" currentUser={currentUser} />
+        </div>
+      )}
+      {abaInterna === 'recentes' && (
+        <div className="acn-crm-recentes">
+          {erroRecentes && <Faixa tom="erro" acao={<Botao pequeno onClick={carregarRecentesCrm}>Tentar de novo</Botao>}>Não foi possível ler as últimas visualizadas ({erroRecentes}). Isso não quer dizer que você não tenha aberto nenhuma.</Faixa>}
+          {recentesCrmLoading ? (
+            <div className="acn-empty acn-crm-vazio">Carregando...</div>
+          ) : recentesCrm.length === 0 ? (
+            erroRecentes ? null : <div className="acn-empty acn-crm-vazio">Nenhuma oportunidade visualizada ainda.</div>
+          ) : (
+            <div className="acn-crm-rec-lista">
+              {recentesCrm.map((r) => {
+                const op = ops.find(o => o.id === r.registro_id);
+                if (!op) return null;
+                return (
+                  <div key={r.registro_id} {...comoBotao(() => abrirCard(op))} className="acn-crm-rec-linha">
+                    <div className="acn-crm-rec-info">
+                      <div className="acn-forte acn-crm-rec-tit">{op.titulo}</div>
+                      <div className="acn-ajuda">{op.orgao || '—'} · {getEst(op.estagio_id)?.nome || '—'}</div>
+                    </div>
+                    <div className="acn-ajuda acn-crm-rec-quando">
+                      {new Date(r.visualizado_em ?? 0).toLocaleString('pt-BR', { day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit' })}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </div>
+      )}
+      {abaInterna === 'relatorio' && (
+        <div className="acn-crm-rel-pane">{renderRelatorio()}</div>
+      )}
+      {abaInterna === 'faturamentos' && renderFaturamentos()}
+      {/* 03/11/2026: o Comercial recebia demandas de outros setores mas não tinha onde vê-las (a menção levava a uma aba que não existe) */}
+      {abaInterna === 'demandas' && <DemandaAvulsaPanel currentUser={currentUser} setor="Comercial" />}
+      {painelDasOps?.corpo}
+      {painelDasOps?.barraDeMarcadas}
+      </>}
+    </TelaVn>
+
+      {passandoCarteira && <PassarCarteiraTela currentUser={currentUser} onFechar={() => setPassandoCarteira(false)} onFeito={() => { void load(true); fetchOplsEmAberto(); }} />}
+      {painelDasOps?.janelas}
 
       {/* ══════ MODAL CRIAR/EDITAR OP ══════ */}
       {modalOp !== null && (
@@ -5540,6 +5488,6 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       />
     )}
 
-    </div>
+    </>
   );
 }

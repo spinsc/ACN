@@ -44,17 +44,17 @@ const escritaSimulada = (url, metodo) => {
     const { page, browser, gravacoes } = t;
     const tag = verValores ? '[com valores]' : '[sem valores]';
     try {
-      await page.goto(BASE + '#/crm/opls', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
+      await page.goto(BASE + '#/crm/opls?ver=tabela', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
       await page.waitForFunction(() => document.body.innerText.includes('A9921.2612') && document.body.innerText.includes('A9922.2612'), { timeout: 60000 });
       await espera(1500);
-      // 1. o botão LIBERAR FISCAL da OP de envio abre a conferência, sem gravar nada
+      // 1. o botão Liberar Fiscal da OP de envio abre a conferência, sem gravar nada
       gravacoes.length = 0;
       const clicou = await page.evaluate(() => {
-        const linha = [...document.querySelectorAll('tr, .acn-crm-opl-card, .acn-cartao')].find(el => el.innerText.includes('A9921.2612') && [...el.querySelectorAll('button')].some(b => b.innerText.includes('LIBERAR FISCAL')));
-        const b = linha && [...linha.querySelectorAll('button')].find(x => x.innerText.includes('LIBERAR FISCAL'));
+        const linha = [...document.querySelectorAll('tr, .acn-crm-opl-card, .acn-cartao')].find(el => el.innerText.includes('A9921.2612') && [...el.querySelectorAll('button')].some(b => b.innerText.includes('Liberar Fiscal')));
+        const b = linha && [...linha.querySelectorAll('button')].find(x => x.innerText.includes('Liberar Fiscal'));
         if (b) b.click(); return !!b;
       });
-      confere(clicou, `${tag} a OP aguardando liberação tem o botão LIBERAR FISCAL`);
+      confere(clicou, `${tag} a OP aguardando liberação tem o botão Liberar Fiscal`);
       await page.waitForSelector('[data-teste="liberar-fiscal"] [data-teste="lfi-op"]', { timeout: 30000 }); await espera(2500);
       confere(!gravacoes.some(g => g.url.includes('/rest/v1/oples') || g.url.includes('op_valores_faturamento')), `${tag} abrir a janela não grava nada`, gravacoes.map(g => g.url));
       const texto = await page.evaluate(() => document.querySelector('[data-teste="liberar-fiscal"]').innerText.replace(/\s/g, ' '));
@@ -108,7 +108,7 @@ const escritaSimulada = (url, metodo) => {
 
       // 3. o lote: as duas marcadas numa janela só
       if (verValores) {
-        await page.goto(BASE + '#/crm/opls', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page);
+        await page.goto(BASE + '#/crm/opls?ver=tabela', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page);
         await page.waitForFunction(() => document.body.innerText.includes('A9922.2612'), { timeout: 60000 }); await espera(1500);
         const marcou = await page.evaluate(() => {
           let n = 0;

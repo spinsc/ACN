@@ -39,7 +39,7 @@ const simular = (url) => {
     await page.screenshot({ path: path.join(FOTOS, 'frete-2-fiscal.png') });
 
     // 3. Nova OP: a pergunta aparece com frete (Venda para Envio) e some sem frete
-    await page.goto(BASE + '#/crm/opls', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page); await espera(1500);
+    await page.goto(BASE + '#/crm/opls?ver=tabela', { waitUntil: 'domcontentloaded' }); await page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(page); await espera(1500);
     await page.waitForFunction(() => [...document.querySelectorAll('button')].some(x => /OP \/ OS$/.test(x.innerText.replace(/\s+/g, ' ').trim())), { timeout: 60000 }).catch(() => null);
     const botoes = await page.evaluate(() => [...document.querySelectorAll('button')].map(b => b.innerText.replace(/\s+/g, ' ').trim()).filter(t => /OP/.test(t)).slice(0, 12));
     const achou = await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find(x => /OP \/ OS$/.test(x.innerText.replace(/\s+/g, ' ').trim())); if (b) b.click(); return !!b; });

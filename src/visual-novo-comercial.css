@@ -1,0 +1,148 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   VISUAL NOVO — COMERCIAL / CRM (etapa 15, 26/12/2026): CrmTab.tsx e CrmDetalhe.tsx. A barra, as faixas e o detalhe usam `acn-pcp-*` (visual-novo-pcp.css); o cartão e o celular,
+   `acn-adp-*` (visual-novo-adaptacao.css). As classes `acn-crm-*` antigas (design.css) continuam só como disposição.
+   ══════════════════════════════════════════════════════════════════════════ */
+/* a barra e as faixas ficam no alto da moldura, fora do miolo que tem margem */
+.acn-vn.acn-crm-vn > .acn-pcp-topo { margin: 0; }
+.acn-crm-vn .acn-pcp-faixas { padding-bottom: 0; }
+.acn-crm-vn .acn-pcp-faixas:empty { display: none; }
+.acn-crm-topo .acn-crm-filtros, .acn-crm-topo .acn-crm-opl-filtros { display: contents; }
+.acn-pcp-topo.acn-crm-topo .acn-vn-busca { flex: 1 1 200px; max-width: 280px; }
+html body .acn-crm-topo select.acn-input:not(#acn) { flex: 0 1 auto; width: auto; min-width: 0; max-width: 200px; }
+/* em cima a busca e as listas; embaixo as pílulas e quantos cards há */
+.acn-crm-topo .acn-crm-filtros > .acn-chips { order: 3; flex: 0 1 auto; }
+.acn-crm-topo .acn-crm-filtros > .acn-crm-filtros-bt { order: 0; }
+.acn-crm-topo .acn-crm-filtros > .acn-b:not(.acn-crm-filtros-bt) { order: 4; }
+.acn-crm-topo .acn-crm-filtros ~ .acn-crm-conta { order: 5; margin-left: auto; }
+.acn-crm-topo .acn-crm-opl-fila { order: 6; flex: 1 1 100%; display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-start; gap: 6px 14px; margin: 0; }
+.acn-crm-topo .acn-crm-opl-conta { margin-left: auto; }
+
+/* os números do funil: uma faixa baixa, para sobrar altura para o quadro */
+.acn-crm-vn .acn-crm-resumo { flex: 0 0 auto; margin: 0; padding: 10px 18px 0; }
+.acn-crm-vn.acn-vn-rola .acn-crm-resumo { padding: 0 0 12px; }
+.acn-crm-vn .acn-crm-resumo.recolhido { padding-top: 4px; }
+.acn-crm-vn .acn-kmeta.acn-crm-mes { margin: 0 0 6px; font-size: 13px; color: var(--acn-vn-apagado); }
+html body .acn-crm-vn .acn-input.acn-crm-mes-in:not(#acn) { width: auto; height: 32px; min-height: 32px; }
+.acn-crm-vn .acn-crm-recorte { color: var(--acn-vn-tinta); font-weight: 700; }
+html body .acn-crm-vn .sec-card.acn-pipe:not(#acn) { margin: 0 !important; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); box-shadow: none; }
+.acn-crm-vn .acn-pipe > div { border-right-color: var(--acn-vn-linha-2); }
+.acn-crm-vn .acn-pipe :is(.rot, .sub) { color: var(--acn-vn-apagado); }
+.acn-crm-vn .acn-pipe .val { color: var(--acn-vn-tinta); }
+
+/* o quadro */
+.acn-crm-vn .acn-vn-quadro { padding-top: 10px; grid-auto-columns: minmax(238px, 1fr); }
+.acn-crm-vn .acn-crm-rolax { overflow-x: auto; }
+.acn-crm-vn .acn-vn-coluna > header { flex-wrap: wrap; row-gap: 0; margin-bottom: 6px; }
+.acn-crm-vn .acn-vn-coluna > header em { order: 1; }
+html body .acn-crm-vn .acn-b.acn-crm-cab-mais:not(#acn) { order: 2; margin: 0; }
+.acn-crm-col-apoio { order: 3; flex: 1 1 100%; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 10px; min-height: 18px; font-size: 12px; color: var(--acn-vn-apagado); }
+.acn-crm-col-apoio strong { color: var(--acn-vn-bom); }
+.acn-crm-vn .acn-crm-card { cursor: grab; user-select: none; }
+.acn-crm-vn .acn-crm-card.abrivel { cursor: pointer; }
+.acn-crm-vn .acn-crm-card.arrastando { opacity: .5; }
+.acn-crm-vn .acn-crm-card.sobre { outline: 3px dashed var(--acn-vn-link); outline-offset: 1px; }
+html body .acn-crm-vn .acn-crm-card .acn-vn-kc-codigo:not(#acn) { color: var(--acn-vn-tinta); }
+html body .acn-crm-vn .acn-crm-card.abrivel .acn-vn-kc-codigo:not(#acn) { color: var(--acn-vn-link); }
+.acn-crm-linhas { font-size: 13px; }
+.acn-crm-valor-linha { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 10px; }
+.acn-crm-valor-linha strong { font-size: 14px; color: var(--acn-vn-tinta); }
+.acn-crm-valor-linha > [data-tom=ruim], .acn-crm-ata > [data-tom=ruim] { color: var(--acn-vn-ruim); font-weight: 700; }
+.acn-crm-valor-linha > [data-tom=atencao] { color: var(--acn-vn-atencao); font-weight: 700; }
+.acn-crm-chk { display: flex; align-items: center; gap: 8px; }
+.acn-crm-vn .acn-crm-barra { display: block; background: var(--acn-vn-linha); }
+.acn-crm-vn .acn-crm-barra > div { background: var(--acn-vn-atencao-borda); }
+.acn-crm-vn .acn-crm-barra > div.ok { background: var(--acn-vn-bom-borda); }
+.acn-crm-ata { display: flex; flex-wrap: wrap; gap: 2px 10px; }
+.acn-crm-apoio { font-size: 12px; color: var(--acn-vn-apagado); }
+.acn-crm-campo-linha { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-top: 7px; font-size: 12px; color: var(--acn-vn-apagado); }
+html body .acn-crm-vn .acn-crm-campo-linha .acn-input:not(#acn) { min-height: 32px; height: 32px; padding-block: 2px; font-size: 13px; }
+html body .acn-crm-vn .acn-crm-campo-linha .acn-input.acn-crm-prev-in:not(#acn) { width: 84px; }
+html body .acn-crm-vn .acn-crm-campo-linha .acn-input.acn-crm-sub:not(#acn) { width: auto; max-width: 150px; }
+html body .acn-crm-vn .acn-input.acn-crm-mover:not(#acn) { width: 100%; margin: 6px 0 0; }
+html body .acn-crm-vn .acn-b.acn-kadd:not(#acn) { flex: 0 0 auto; width: 100%; margin-top: 6px; }
+@media (pointer: coarse) { html body .acn-crm-vn .acn-crm-campo-linha .acn-input:not(#acn) { min-height: 40px; height: 40px; } }
+
+/* últimas visualizadas, relatório e faturamentos */
+.acn-crm-vn :is(.acn-crm-recentes, .acn-crm-agenda) { max-width: 860px; padding: 0; }
+.acn-crm-vn :is(.acn-crm-rel-pane, .acn-crm-rel) { overflow: visible; padding: 0; }
+.acn-crm-vn .acn-crm-rec-linha { min-height: 48px; padding: 8px 14px; border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-crm-vn :is(.acn-crm-rec-linha, .acn-crm-rel-linha):is(:hover, :focus-visible) { background: var(--acn-vn-escolhido); }
+.acn-crm-vn .acn-crm-rec-tit { font-size: 14px; color: var(--acn-vn-tinta); }
+html body .acn-crm-vn .sec-card:is(.acn-crm-rel-bloco, .acn-crm-fat-tabela):not(#acn) { margin: 0 0 14px; border: 1px solid var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); box-shadow: none; }
+.acn-crm-vn .acn-kcab.acn-crm-rel-cab { min-height: 44px; border-bottom-color: var(--acn-vn-linha); font-size: 15px; font-weight: 700; color: var(--acn-vn-tinta); }
+.acn-crm-vn .acn-crm-rel-cab em { padding: 0 8px; border-radius: 9px; background: var(--acn-vn-conta); color: var(--acn-vn-tinta); font-size: 13px; font-weight: 700; }
+.acn-crm-vn .acn-crm-rel-valor { font-size: 14px; }
+.acn-crm-vn .acn-crm-rel-linha { min-height: 48px; padding: 8px 14px; }
+.acn-crm-vn .acn-crm-rel-linha + .acn-crm-rel-linha { border-top-color: var(--acn-vn-linha-2); }
+.acn-crm-vn .acn-crm-rel-tit { font-size: 14px; color: var(--acn-vn-tinta); }
+.acn-crm-vn :is(.acn-crm-rel-sub, .acn-crm-rel-acn, .acn-crm-rel-acn2, .acn-crm-rel-prox) { font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-crm-vn .acn-crm-rel-v { font-size: 14px; color: var(--acn-vn-tinta); }
+.acn-crm-vn .acn-crm-rel-prox.atrasado { color: var(--acn-vn-ruim); font-weight: 600; }
+.acn-crm-vn .acn-crm-rel-ata { color: var(--acn-vn-link); }
+.acn-crm-vn .acn-crm-rel-funil.vd { background: var(--acn-vn-acao); }
+.acn-crm-vn .acn-crm-periodo { margin: 0 0 12px; }
+.acn-crm-vn .acn-crm-ind { margin-bottom: 14px; }
+html body .acn-crm-vn .acn-crm-ind > .sec-card:not(#acn) { margin: 0; }
+.acn-crm-vn .acn-crm-perdas-corpo { font-size: 14px; }
+html body .acn-crm-vn table.acn-crm-perdas:not(#acn) { border: 0; border-radius: 0; background: transparent; }
+.acn-crm-vn .acn-crm-fat-filtros { gap: 8px 12px; margin-bottom: 12px; }
+.acn-crm-vn .acn-crm-fat-rodape { padding: 10px 14px; font-size: 13px; color: var(--acn-vn-apagado); background: var(--acn-vn-folha-2); border-top-color: var(--acn-vn-linha); }
+.acn-crm-vn .acn-crm-carregando { padding: 40px; text-align: center; color: var(--acn-vn-apagado); }
+
+/* OPs em aberto */
+.acn-crm-vn .acn-crm-opls { padding: 0; }
+html body .acn-vn.acn-crm-vn .acn-crm-opls table:not(.acn-tab-cartoes):not(#acn) { overflow: visible; }   /* a coluna Ações fica presa à direita */
+.acn-crm-vn .acn-crm-opl-fluxo { font-size: 13px; color: var(--acn-vn-bom); }
+.acn-crm-vn .acn-crm-opl-fluxo.sem { color: var(--acn-vn-atencao); }
+.acn-crm-vn .acn-crm-opl-cnpj { font-size: 13px; font-weight: 600; color: var(--acn-vn-tinta); }
+.acn-crm-vn .acn-crm-opl-dev { color: var(--acn-vn-ruim); }
+.acn-crm-vn .acn-crm-opl-dev-obs { color: var(--acn-vn-texto); }
+.acn-crm-opl-atrasada { margin-left: 6px; font-weight: 700; color: var(--acn-vn-ruim); }
+.acn-crm-vn .acn-crm-opl-parada svg { display: inline-block !important; vertical-align: -2px; }
+.acn-crm-lote-resumo { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+html body .acn-crm-vn table.acn-tabela tr.acn-crm-opl-lote > td:not(#acn) { background: var(--acn-vn-folha-2) !important; }
+html body .acn-crm-vn table.acn-tabela tr.acn-crm-opl-lote > td:first-child:not(#acn) { box-shadow: inset 4px 0 0 var(--acn-vn-acao); }
+html body .acn-crm-vn table.acn-tabela tr.acn-crm-opl-linha.nao-lida > td:not(#acn) { background: var(--acn-vn-escolhido) !important; }
+html body .acn-crm-vn table.acn-tabela tr.acn-crm-opl-linha.nao-lida > td:first-child:not(#acn) { box-shadow: inset 4px 0 0 var(--acn-vn-link); }
+html body .acn-crm-vn .acn-crm-opl-lote-base:not(#acn) { color: var(--acn-vn-link); }
+.acn-crm-opl-check { width: 18px; height: 18px; accent-color: var(--acn-vn-acao); }
+.acn-crm-vn .acn-crm-opl-acoes { gap: 6px; }
+html body .acn-crm-vn :is(.acn-fraco, .acn-ajuda):not(.acn-txt-erro, .acn-txt-atencao, .acn-txt-ok, .atencao, .erro, .ok, [data-acn-familia]):not(#acn) { color: var(--acn-vn-apagado) !important; }
+.acn-crm-vn .acn-crm-excluidas { margin-top: 14px; }
+.acn-crm-det-extras { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0 0; }
+.acn-crm-det-onde { display: flex; flex-wrap: wrap; align-items: center; align-content: flex-start; gap: 8px 12px; }
+.acn-crm-vn .acn-crm-det-onde .acn-crm-opl-parada { white-space: normal; }
+
+@media (max-width: 639.98px) {
+  .acn-crm-topo .acn-crm-filtros.recolhidos > :not(.acn-crm-busca):not(.acn-crm-filtros-bt) { display: none !important; }
+  .acn-pcp-topo.acn-crm-topo .acn-vn-busca { flex: 1 1 180px; max-width: none; }
+  html body .acn-crm-topo select.acn-input:not(#acn) { flex: 1 1 40%; max-width: none; }
+  .acn-crm-topo .acn-crm-opl-fila .acn-chips { flex-wrap: nowrap; overflow-x: auto; max-width: 100%; padding-bottom: 4px; }
+  html body .acn-crm-topo .acn-crm-opl-fila .acn-chips > button:not(#acn) { flex: 0 0 auto; white-space: nowrap; }
+  .acn-crm-vn.acn-vn-rola:has(.acn-adp-celular) > .acn-vn-conteudo { padding: 0; }
+  .acn-crm-vn.acn-vn-rola:has(.acn-adp-celular) .acn-crm-resumo { padding: 10px 12px 0; }
+  .acn-crm-vn .acn-adp-celular .acn-vn-coluna-corpo { overflow: visible; }
+  .acn-crm-vn .acn-adp-celular .acn-vn-quadro { grid-auto-columns: minmax(0, 1fr); }
+}
+.acn-crm-vn .acn-crm-faixas { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; }
+/* a distribuição e o markup da carteira lado a lado: os números cabem numa faixa baixa */
+@media (min-width: 1101px) {
+  .acn-crm-vn .acn-crm-resumo .acn-pipe { grid-template-columns: 1fr 1fr 1fr 2.3fr; }
+  .acn-crm-vn .acn-crm-resumo .acn-pipe > div:last-child { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 20px; }
+  .acn-crm-vn .acn-crm-resumo .acn-pipe > div:last-child > :is(.rot, .dist, .sub) { grid-column: 1; }
+  .acn-crm-vn .acn-crm-resumo .acn-pipe > div:last-child > :not(.rot, .dist, .sub) { grid-area: 1 / 2 / span 3; margin: 0; }
+}
+.acn-crm-vn .acn-crm-col > header h4 { display: flex; align-items: center; min-height: 32px; }
+html body .acn-crm-vn .acn-adp-pe .acn-b:not(#acn) { max-width: 100%; height: auto; padding-block: 4px; white-space: normal; text-align: left; line-height: 1.25; }
+.acn-crm-vn .acn-vn-dados .acn-crm-opl-atrasada { display: block; margin: 0; font-size: 13px; }
+@media (max-width: 639.98px) {
+  .acn-crm-topo .acn-crm-filtros.recolhidos ~ .acn-crm-opl-filtros > * { display: none !important; }
+  /* uma faixa de aviso por vez, correndo de lado */
+  .acn-crm-vn .acn-crm-faixas { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 100%; max-height: none; overflow-x: auto; overflow-y: hidden; }
+  .acn-crm-vn .acn-crm-faixas:has(> :nth-child(2)) { grid-auto-columns: 92%; }
+}
+html body .acn-crm-vn table.acn-crm-perdas :is(th, td):not(:first-child):not(#acn) { text-align: right; }
+html body .acn-crm-vn .sec-card.acn-pipe.acn-crm-fat-kpis:not(#acn) { margin-bottom: 14px !important; }
+html body .acn-crm-vn .acn-crm-fat-tabela > table:not(.acn-tab-cartoes):not(#acn) { border: 0; border-radius: 0; }
+.acn-crm-vn .acn-crm-fat-tabela table:not(.acn-tab-cartoes) .acn-crm-fat-op { min-width: 200px; max-width: 320px; }
+.acn-crm-vn .acn-crm-fat-tabela td.acn-txt-ok { white-space: nowrap; }

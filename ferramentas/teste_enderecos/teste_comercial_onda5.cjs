@@ -99,7 +99,7 @@ async function cena(nome, ops, usuario, fn) {
   finally { await t.browser.close(); }
 }
 const abrirLista = async (page) => {
-  await page.goto(BASE + '#/crm/opls', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
+  await page.goto(BASE + '#/crm/opls?ver=tabela', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
   await page.waitForSelector('[data-teste="fila-opls"]', { timeout: 40000 });
   await page.waitForFunction(() => document.querySelectorAll('.acn-crm-opls table tbody tr').length > 3, { timeout: 40000 }); await espera(800);
 };
@@ -142,9 +142,9 @@ const abrirLista = async (page) => {
     confere(n('Tudo') === 9 && n('Devolvidas') === 3 && n('Pausadas') === 0 && n('Sem OP') === 1, 'B: os números são só das vendas dele', lista);
     confere(!(await texto(page, '.acn-crm-opls table')).includes('A7002.2612'), 'B: a OP de outro vendedor não aparece');
     confere(!(await hash(page)).includes('de='), 'B: o padrão não suja o endereço', await hash(page));
-    await page.type('.acn-crm-busca', 'A7002'); await espera(900);
+    await page.type('.acn-crm-busca input', 'A7002'); await espera(900);
     confere((await texto(page, '.acn-crm-opls')).includes('Nenhuma OP nas suas vendas com estes filtros'), 'B: a busca de OP de outro vendedor diz que é nas suas', (await texto(page, '.acn-crm-opls')).slice(-200));
-    await page.click('.acn-crm-busca', { clickCount: 3 }); await page.keyboard.press('Backspace'); await espera(600);
+    await page.click('.acn-crm-busca input', { clickCount: 3 }); await page.keyboard.press('Backspace'); await espera(600);
     await chip(page, 'De todos'); await espera(600);
     confere((await texto(page, '.acn-crm-opls table')).includes('A7002.2612') && (await hash(page)).includes('de=todas'), 'B: "De todos" mostra as demais e vai ao endereço', await hash(page));
     await chip(page, 'Liberar ao Fiscal'); await espera(500);
@@ -158,7 +158,7 @@ const abrirLista = async (page) => {
   // C — busca por chassi; na aba das OPs só o filtro de responsável vale
   if (SO.includes('C')) await cena('C', OPS, USUARIO_ADMIN, async ({ page }) => {
     await abrirLista(page);
-    await page.type('.acn-crm-busca', 'zzchassi999'); await espera(900);
+    await page.type('.acn-crm-busca input', 'zzchassi999'); await espera(900);
     const linhas = await linhasDaTabela(page);
     confere(linhas.length === 1 && linhas[0].includes('A7009.2612'), 'C: a busca acha pelo chassi', linhas);
     const barra = await texto(page, '.acn-crm-filtros');

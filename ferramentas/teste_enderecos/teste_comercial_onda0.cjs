@@ -144,7 +144,7 @@ const escolherEstagio = (page, etapaId) => page.evaluate((v) => {
     await page.goto(BASE + '#/crm', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
     await page.waitForFunction(() => document.body.innerText.includes('ZZTESTE Venda Onda 0'), { timeout: 30000 }); await espera(800);
     const abriu = await page.evaluate(() => {
-      const col = [...document.querySelectorAll('.acn-crm-col')].find((c) => /Enviado/i.test(c.querySelector('.acn-crm-cab-l1')?.innerText || ''));
+      const col = [...document.querySelectorAll('.acn-crm-col')].find((c) => /Enviado/i.test(c.querySelector('header')?.innerText || ''));
       const b = col && [...col.querySelectorAll('button')].find((x) => /Adicionar/.test(x.innerText));
       if (b) b.click(); return !!b;
     });
@@ -170,7 +170,7 @@ const escolherEstagio = (page, etapaId) => page.evaluate((v) => {
   // D — desmembrar: três caminhos
   if (SO.includes('D')) await cena('D', [OP_PCP], [CARD], async (t) => {
     const { page, gravacoes } = t;
-    await page.goto(BASE + '#/crm/opls', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
+    await page.goto(BASE + '#/crm/opls?ver=tabela', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
     await page.waitForFunction(() => document.body.innerText.includes('A9999.2612'), { timeout: 30000 }); await espera(800);
     const editar = async () => {
       await page.evaluate(() => [...document.querySelectorAll('tbody button[aria-haspopup="menu"]')].pop()?.click());
@@ -242,7 +242,7 @@ const escolherEstagio = (page, etapaId) => page.evaluate((v) => {
 
   // G — liberar ao Fiscal pela lista: um e-mail ao Fiscal
   if (SO.includes('G')) await cena('G', [OP_LIB], [CARD], async ({ page, gravacoes }) => {
-    await page.goto(BASE + '#/crm/opls', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
+    await page.goto(BASE + '#/crm/opls?ver=tabela', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
     await page.waitForFunction(() => document.body.innerText.includes('A9997.2612'), { timeout: 30000 }); await espera(800);
     const abriu = await page.evaluate(() => { const b = [...document.querySelectorAll('button')].find((x) => x.offsetParent && /liberar fiscal/i.test(x.innerText)); if (b) b.click(); return !!b; });
     confere(abriu, 'G: a lista tem "Liberar Fiscal"');
