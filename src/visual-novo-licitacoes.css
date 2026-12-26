@@ -206,3 +206,8 @@ html body .acn-vn .acn-input.acn-ce-campo:not(#acn) { min-height: 38px; padding:
 .acn-vn .acn-ct-na-licitacao li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .acn-vn .acn-ct-na-licitacao p { margin: 0; }
 .acn-vn .acn-ct-na-licitacao > .acn-b { justify-self: start; }
+.acn-vn :is(.acn-lic-form, .acn-licv-form) .acn-selmulti-tag { font-size: 12px; border-radius: 6px; }
+@media (max-width: 639.98px) {
+  .acn-vn .acn-lic-marcadores { flex-wrap: nowrap; overflow-x: auto; }
+  .acn-vn .acn-lic-marcadores > * { flex: 0 0 auto; }
+}
