@@ -78,3 +78,5 @@ html body .modal-box.acn-vn-janela.acn-lic-nova[data-tamanho=media]:not(#acn) { 
   .acn-licv-filtros > div:not(.acn-chips) { flex: 1 1 45%; }
   html body .acn-licv-filtros .acn-input:not(#acn) { width: 100%; max-width: none; box-sizing: border-box; }
 }
+.acn-licv .acn-pipe .acn-b { justify-self: start; margin-left: -11px; }
+.acn-licv-inicio > p { margin: 0 0 14px; }

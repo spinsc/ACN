@@ -261,16 +261,16 @@ const esperarAba = async (page) => { await page.waitForSelector('.acn-ct-aba', {
   // 01/12/2026: a L2 tinha tirado a Vencida da lista de Processos (e mandava `?status=Vencida` para a outra aba); o setor pediu de volta, para seguir vendo e trabalhando a licitação por lá,
   // com a aba Contratos e Atas controlando a etapa do contrato. Este cenário passou a conferir o contrário do que conferia.
   await cenario('S5 A Vencida continua em Processos (chip, contagem, lista e link) e o cartão "Ganhas" leva à aba Contratos e Atas', { simular: simularInstrumentos() }, async ({ page }) => {
-    await abrirLink(page, '#/licitacoes?status=todas&tipo=todos'); await page.waitForSelector('.acn-licit', { timeout: 60000 }); await espera(1500);
+    await abrirLink(page, '#/licitacoes?status=todas&tipo=todos'); await page.waitForSelector('.acn-licv-linha', { timeout: 60000 }); await espera(1500);
     const s = await chips(page, 'Status');
     confere('o chip "Vencida" existe, com a contagem das vencidas, e "Todas" conta todas as licitações', !!s && s.some(x => new RegExp(`^Vencida\\s*${V.length}$`).test(x.t)) && new RegExp(`^Todas\\s*${TODAS}$`).test(s[0].t), JSON.stringify(s));
-    const n = await page.evaluate(() => document.querySelectorAll('.acn-licit').length);
+    const n = await page.evaluate(() => document.querySelectorAll('.acn-licv-linha').length);
     confere('a lista de "Todas" tem todas as licitações, as Vencidas também', n === TODAS, `${n} x ${TODAS}`);
     confere('o pipeline mostra "Ganhas" (as Vencidas) e o botão que leva à aba Contratos e Atas', await page.evaluate(() => [...document.querySelectorAll('.acn-pipe button')].some(b => b.innerText.trim() === 'Ver em Contratos e Atas')));
-    await abrirLink(page, '#/licitacoes?status=Vencida&tipo=todos'); await page.waitForSelector('.acn-licit', { timeout: 60000 }); await espera(1000);
+    await abrirLink(page, '#/licitacoes?status=Vencida&tipo=todos'); await page.waitForSelector('.acn-licv-linha', { timeout: 60000 }); await espera(1000);
     const a = await abas(page);
     const sv = await chips(page, 'Status');
-    const nv = await page.evaluate(() => document.querySelectorAll('.acn-licit').length);
+    const nv = await page.evaluate(() => document.querySelectorAll('.acn-licv-linha').length);
     confere('o link ?status=Vencida fica em Processos, com o chip "Vencida" marcado e só as vencidas na lista', a.ativas[0] === 'Processos' && /status=Vencida/.test(await hash(page)) && !!sv && sv.some(x => /^Vencida/.test(x.t) && x.on) && nv === V.length, `${a.ativas} ${await hash(page)} ${nv}x${V.length} ${JSON.stringify(sv)}`);
     await clicarBotao(page, 'Ver em Contratos e Atas'); await esperarAba(page);
     confere('o botão leva à aba Contratos e Atas', (await abas(page)).ativas[0] === 'Contratos e Atas' && (await hash(page)).startsWith('#/licitacoes/contratos-atas'), await hash(page));
@@ -286,7 +286,7 @@ const esperarAba = async (page) => { await page.waitForSelector('.acn-ct-aba', {
     await clicarBotao(page, 'A cadastrar ' + FILA); await espera(400); await clicarBotao(page, 'Cadastrar ata ou contrato'); await page.waitForSelector('[role=dialog]', { timeout: 20000 });
     confere('o formulário não tem o campo do valor global', !(await page.evaluate(() => document.querySelector('[role=dialog]').innerText.includes('Valor global'))));
     await page.keyboard.press('Escape'); await espera(600);
-    await abrirLink(page, '#/licitacoes?status=todas&tipo=todos'); await page.waitForSelector('.acn-licit', { timeout: 60000 }); await espera(1200);
+    await abrirLink(page, '#/licitacoes?status=todas&tipo=todos'); await page.waitForSelector('.acn-licv-linha', { timeout: 60000 }); await espera(1200);
     const pipe = await page.evaluate(() => document.querySelector('.acn-pipe').innerText);
     confere('o pipeline mostra quantidades, nunca R$', !/R\$/.test(pipe), pipe);
     await clicarAba(page, 'Relatório'); await page.waitForSelector('.acn-lic-rel', { timeout: 40000 }); await espera(800);

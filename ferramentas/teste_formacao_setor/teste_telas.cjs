@@ -92,8 +92,8 @@ const ir = async (t, destino, sel) => { await t.page.goto(BASE + destino, { wait
   });
   await cena('B', async (usar) => {
     const t = usar(await abrir({ usuario: pessoa('Licitações', ['licitacoes']), simular: banco() })), p = t.page;
-    await ir(t, '#/licitacoes?status=todas&tipo=todos', '.acn-licit');
-    await foto(p, 'licitacoes'); const l = await p.evaluate(() => [...document.querySelectorAll('.acn-licit')].map(c => c.innerText.replace(/\s+/g, ' ')));
+    await ir(t, '#/licitacoes?status=todas&tipo=todos', '.acn-licv-linha');
+    await foto(p, 'licitacoes'); const l = await p.evaluate(() => [...document.querySelectorAll('.acn-licv-linha')].map(c => c.innerText.replace(/\s+/g, ' ')));
     confere('B lista: o selo na que tem, nada na que não tem', l.some(x => /PE 41/.test(x) && /Tem preço, de outro setor/.test(x)) && l.some(x => /PE 42/.test(x) && !/Tem preço/.test(x)), l);
     const o = await opcoes(p); confere('B filtro: as duas faixas separadas', o.includes('De outro setor ou reservada (1)') && o.includes('Sem cotação (1)'), o);
     await ir(t, '#/licitacoes/licitacao/' + LICS[0].id, '.acn-lic-formacao');
