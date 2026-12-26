@@ -19,7 +19,7 @@ import {
   ROTULO_DA_FONTE, ROTULO_DO_FORA, VISOES, custoDasAntecipacoes, diasEntre, erroDoPrazoPadrao, erroDoSaldo, gruposFora, horizonte, periodos, primeiroDiaNegativo, saldoDePartida,
   somarDias, tabelaDoFluxo, visaoValida, vistaDaEmpresa, type Atalho, type LinhaDoPeriodo, type Movimento, type Visao,
 } from './FluxoDeCaixa';
-import { gravarPrazoPadrao, gravarSaldo, montarFluxo, type FluxoMontado } from './FluxoDeCaixaDados';
+import { gravarFolha, gravarPrazoPadrao, gravarSaldo, montarFluxo, type FluxoMontado } from './FluxoDeCaixaDados';
 import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
 import './contasapagar.css';
@@ -66,6 +66,9 @@ function JanelaDosSaldos({ montado, currentUser, onClose, onGravou }: { montado:
   const [dia, setDia] = useState(hoje);
   const [valores, setValores] = useState<Record<string, { saldo: string; negativo: boolean }>>({});
   const [prazo, setPrazo] = useState(String(fluxo?.prazoPadrao ?? ''));
+  const folha = montado.folha?.pode ? montado.folha : null;
+  const [diaDaFolha, setDiaDaFolha] = useState(String(folha?.diaUtil ?? ''));
+  const [encargos, setEncargos] = useState(folha?.encargos == null ? '' : String(folha.encargos));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const de = (id: string) => valores[id] || { saldo: '', negativo: false };
@@ -93,6 +96,14 @@ function JanelaDosSaldos({ montado, currentUser, onClose, onGravou }: { montado:
     onGravou(`Prazo padrão: ${prazo.trim()} dias.`);
   };
   const semSaldos = fluxo?.verSaldos === false;
+  const salvarFolha = async () => {
+    if (ocupado) return;
+    setErro(''); setOcupado(true);
+    const r = await gravarFolha({ dia_util: diaDaFolha.trim(), encargos_pct: encargos.trim().replace(',', '.') }, currentUser);
+    setOcupado(false);
+    if (r.erro) { setErro(r.erro); return; }
+    onGravou('Pagamento da folha ajustado.');
+  };
   return (
     <Janela titulo={semSaldos ? 'Prazo das vendas' : 'Saldo das contas e prazo das vendas'} onClose={onClose} larga rodape={<Botao onClick={onClose}>Fechar</Botao>}>
       {!fluxo && <Faixa tom="erro">Não foi possível ler as contas. Feche e clique em Atualizar.</Faixa>}
@@ -127,6 +138,20 @@ function JanelaDosSaldos({ montado, currentUser, onClose, onGravou }: { montado:
             <Botao pequeno data-acn-parte="1" onClick={salvarPrazo} disabled={ocupado || prazo === String(fluxo.prazoPadrao)}>Salvar prazo</Botao>
           </div>
           {fluxo.prazoMudadoPor && <div className="acn-fraco">Último ajuste do prazo: {fluxo.prazoMudadoPor}.</div>}
+          {folha && (
+            <div data-folha-do-fluxo="1">
+              <hr className="acn-fx-risco" />
+              <div className="acn-ajuda">A folha (CLT) sai no dia útil abaixo de cada mês (segunda a sábado, sem feriado), somando salário, adicionais e benefícios da ficha. Sem os encargos informados, entra só a folha de salários.</div>
+              <div className="acn-fx-conta">
+                <div className="acn-fcad-campo"><label className="acn-label" htmlFor="fx-folha-dia">Dia útil do pagamento</label>
+                  <input id="fx-folha-dia" className="acn-input" inputMode="numeric" value={diaDaFolha} onChange={e => setDiaDaFolha(e.target.value.replace(/\D/g, ''))} /></div>
+                <div className="acn-fcad-campo"><label className="acn-label" htmlFor="fx-folha-enc">Encargos (%)</label>
+                  <input id="fx-folha-enc" className="acn-input" inputMode="decimal" value={encargos} onChange={e => setEncargos(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="em branco = só salários" /></div>
+                <Botao pequeno data-acn-parte="1" onClick={salvarFolha} disabled={ocupado || !diaDaFolha}>Salvar folha</Botao>
+              </div>
+              {folha.mudadoPor && <div className="acn-fraco">Último ajuste: {folha.mudadoPor}.</div>}
+            </div>
+          )}
         </>
       )}
     </Janela>
@@ -208,7 +233,7 @@ export default function FluxoDeCaixaTela({ currentUser }: { currentUser: Usuario
       </div>
       <details className="acn-cap-como">
         <summary>Como funciona</summary>
-        <div className="acn-ajuda">O saldo começa no que o banco mostra (informado por você ou o do extrato, o mais novo). Entram o <strong>lançado</strong> (contas a pagar e a receber, faturas de cartão, notas de licitação) e o <strong>previsto</strong> (pedidos de compra sem nota, contas fixas dos meses seguintes, vendas sem nota, notas sem XML e empenhos). A <strong>conta a pagar vencida</strong> (e a fatura de cartão) sai <strong>hoje</strong>. O que é a receber e venceu, ou a venda cuja entrega já passou, fica em <strong>Fora do saldo</strong>: baixe, remarque ou corrija a data para entrar na conta.</div>
+        <div className="acn-ajuda">Quem tem também a aba RH vê a <strong>folha (CLT)</strong> prevista, só o total por empresa. O saldo começa no que o banco mostra (informado por você ou o do extrato, o mais novo). Entram o <strong>lançado</strong> (contas a pagar e a receber, faturas de cartão, notas de licitação) e o <strong>previsto</strong> (pedidos de compra sem nota, contas fixas dos meses seguintes, vendas sem nota, notas sem XML e empenhos). A <strong>conta a pagar vencida</strong> (e a fatura de cartão) sai <strong>hoje</strong>. O que é a receber e venceu, ou a venda cuja entrega já passou, fica em <strong>Fora do saldo</strong>: baixe, remarque ou corrija a data para entrar na conta.</div>
       </details>
       {carregando && !montado && <div className="acn-ajuda">Montando o fluxo de caixa…</div>}
       {montado && montado.naoLidos.length > 0 && (
@@ -222,6 +247,7 @@ export default function FluxoDeCaixaTela({ currentUser }: { currentUser: Usuario
       {!semSaldos && partida && partida.faltando.length > 0 && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={() => setSaldos(true)}>Informar</Botao>}>Sem saldo de partida: {partida.faltando.map(c => c.apelido).join(', ')}. {partida.contas.length ? 'O saldo mostrado não inclui essa(s) conta(s).' : 'Sem saldo, a tela mostra só as entradas e saídas.'}</Faixa>
       )}
+      {montado?.folha?.pode && montado.folha.semSalario > 0 && <Faixa tom="erro">{montado.folha.semSalario} pessoa(s) CLT ativa(s) sem salário na ficha: a folha sai menor. Complete em RH › Colaboradores.</Faixa>}
       {velhos.length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={() => setSaldos(true)}>Atualizar saldo</Botao>}>Saldo desatualizado: {velhos.map(c => `${c.conta.apelido} (${dataBR(c.dia)}, há ${diasEntre(c.dia, hoje)} dias)`).join(', ')}.</Faixa>}
 
       {montado && (

@@ -12,7 +12,7 @@ import type { Titulo } from './ContasAPagar';
 import type { ContaReceber, PrazoDoCliente } from './ContasAReceber';
 import {
   PRAZO_PADRAO_DE_PARTIDA, horizonte, lerFluxo, movimentosDaLicitacao, movimentosDasCompras, movimentosDasContasFixas, movimentosDasVendas, movimentosDoPagar, movimentosDoReceber,
-  movimentosDosCartoes, movimentosDosEmpenhos, type FluxoLido, type Movimento,
+  movimentosDosCartoes, movimentosDosEmpenhos, lerFolha, movimentosDaFolha, type FluxoLido, type FolhaLida, type Movimento,
 } from './FluxoDeCaixa';
 import type { UsuarioLogado } from './UsuarioLogado';
 
@@ -22,6 +22,8 @@ export type FluxoMontado = {
   naoLidos: string[];
   /** Sem contas a pagar ou a receber, não há saldo que se possa mostrar. */
   semEssencial: boolean;
+  /** A folha (CLT): nula = o banco ainda não tem a leitura, ou não se leu. */
+  folha: FolhaLida | null;
 };
 
 export async function lerFluxoDoBanco(): Promise<{ fluxo: FluxoLido | null; erro: string }> {
@@ -31,9 +33,17 @@ export async function lerFluxoDoBanco(): Promise<{ fluxo: FluxoLido | null; erro
   return fluxo ? { fluxo, erro: '' } : { fluxo: null, erro: 'O banco não respondeu o que era esperado.' };
 }
 
+/** A folha é opcional: enquanto o banco não tem a função, o fluxo segue sem ela; outra falha é dita. */
+export async function lerFolhaDoBanco(): Promise<{ folha: FolhaLida | null; erro: string }> {
+  const { data, error } = await supabase.rpc('financeiro_folha_prevista', {});
+  if (error) return error.code === 'PGRST202' || error.code === '42883' ? { folha: null, erro: '' } : { folha: null, erro: explicarErroDoBanco(error) };
+  const folha = lerFolha(data);
+  return folha ? { folha, erro: '' } : { folha: null, erro: 'O banco não respondeu o que era esperado.' };
+}
+
 export async function montarFluxo(hojeDoNavegador: string): Promise<FluxoMontado> {
-  const [fl, pagar, receber, previsoes, fixas, cartoes, lancamentos, faturas] = await Promise.all([
-    lerFluxoDoBanco(), lerTitulosDoBanco(), lerReceberDoBanco(), lerPrevisoesDoBanco(), lerContasFixasDoBanco(), lerCartoes(), lerLancamentosDoCartao(), lerTitulosDasFaturas(),
+  const [fl, pagar, receber, previsoes, fixas, cartoes, lancamentos, faturas, fo] = await Promise.all([
+    lerFluxoDoBanco(), lerTitulosDoBanco(), lerReceberDoBanco(), lerPrevisoesDoBanco(), lerContasFixasDoBanco(), lerCartoes(), lerLancamentosDoCartao(), lerTitulosDasFaturas(), lerFolhaDoBanco(),
   ]);
   const naoLidos: string[] = [];
   const falhou = (o: string, erro: string) => naoLidos.push(`${o} (${erro})`);
@@ -66,7 +76,9 @@ export async function montarFluxo(hojeDoNavegador: string): Promise<FluxoMontado
     movimentos.push(...movimentosDasVendas(fluxo.ops, divisorPorBaseDeLote(fluxo.ops), prazos, prazo, hoje));
     movimentos.push(...movimentosDosEmpenhos(fluxo.empenhos, prazo, hoje));
   }
-  return { hoje, movimentos, fluxo, contasAReceber: contas || [], naoLidos, semEssencial: !titulos || !contas };
+  if (fo.erro) falhou('a folha', fo.erro);
+  movimentos.push(...movimentosDaFolha(fo.folha));
+  return { hoje, movimentos, fluxo, contasAReceber: contas || [], naoLidos, semEssencial: !titulos || !contas, folha: fo.folha };
 }
 
 export async function gravarSaldo(g: { conta_id: string; dia: string; saldo: string; observacao: string }, usuario: UsuarioLogado): Promise<{ erro: string }> {
@@ -74,6 +86,14 @@ export async function gravarSaldo(g: { conta_id: string; dia: string; saldo: str
   if (error) return { erro: explicarErroDoBanco(error) };
   if (!(data as { ok?: boolean } | null)?.ok) return { erro: 'O banco não confirmou a gravação do saldo.' };
   logChange({ module: 'financeiro', entityType: 'financeiro_fluxo_saldos', entityId: g.conta_id, changeType: 'CREATE', newRow: g, user: usuario });
+  return { erro: '' };
+}
+
+export async function gravarFolha(g: { dia_util: string; encargos_pct: string }, usuario: UsuarioLogado): Promise<{ erro: string }> {
+  const { data, error } = await supabase.rpc('financeiro_folha_gravar', { p: g });
+  if (error) return { erro: explicarErroDoBanco(error) };
+  if (!(data as { ok?: boolean } | null)?.ok) return { erro: 'O banco não confirmou a folha.' };
+  logChange({ module: 'financeiro', entityType: 'financeiro_fluxo_config', entityId: 'folha', changeType: 'UPDATE', newRow: g, user: usuario });
   return { erro: '' };
 }
 

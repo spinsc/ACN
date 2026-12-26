@@ -42,6 +42,10 @@ Com **Todas as empresas**, o somado **não conta** o que uma empresa do grupo de
 
 > **Atenção:** o **saldo dos bancos** só aparece para o Admin e para quem tem **Ver saldos e extratos dos bancos**. Sem essa permissão a tela mostra as entradas e as saídas, sem saldo, e o botão vira **Prazo das vendas**.
 
+## A folha na previsão
+
+Quem tem o Financeiro, **Ver valores** e também a aba **RH** (e o Admin) vê a **folha (CLT)** entrando como saída prevista: só o **total por empresa**, sem nome nem salário de ninguém. Ela sai no **dia útil** escolhido (segunda a sábado, sem feriado; começa no 5º) somando salário, adicionais e benefícios da ficha. Os **encargos** (INSS, FGTS) entram se você informar o percentual em **Saldo das contas e prazo**. Sem o percentual, entra só a folha de salários. Quem está como **Terceiro** não entra (já aparece pela nota de serviço), e 13º e férias não são previstos. Pessoa sem salário na ficha aparece em aviso vermelho.
+
 ## Informar o saldo das contas
 
 **Quando usar:** para o fluxo partir do saldo certo. Faça de tempos em tempos; com mais de 3 dias sem atualizar, a tela avisa em vermelho.

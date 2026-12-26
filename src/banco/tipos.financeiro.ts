@@ -3498,6 +3498,8 @@ export type Database = {
       }
       financeiro_titulo_gravar: { Args: { p: Json }; Returns: any }
       financeiro_conciliar: { Args: { p: Json }; Returns: any }
+      financeiro_folha_prevista: { Args: Record<PropertyKey, never>; Returns: any }
+      financeiro_folha_gravar: { Args: { p: Json }; Returns: any }
       financeiro_titulos_ler: { Args: { p_ids?: string[] }; Returns: any }
       financeiro_titulos_refazer: {
         Args: Record<PropertyKey, never>
