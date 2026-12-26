@@ -1,8 +1,9 @@
 // Janela "Centros por fornecedor" (aba Contas a pagar) e o quadro do mesmo assunto na janela de uma conta de nota.
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Botao, Faixa, Selo } from './Interface';
 import { formatarReais } from './ContasAPagar';
-import { Janela } from './JanelaDoReceber';
+import { JanelaFis as Janela } from './FiscalPecasVn';   // visual novo (etapa 20, 26/12/2026)
+import { marcarBlocoGravado } from './JanelaFecharFora';
 import { formatarCnpj } from './Empresas';
 import { logChange } from './AuditSystem';
 import { gravarMarcaDoFornecedor, lerFornecedoresDasNotas, type LidosDosFornecedores } from './CentroDoFornecedorDados';
@@ -23,6 +24,7 @@ function LinhaDoFornecedor({ f, centros, currentUser, onGravou, onReler }: {
   const [reler, setReler] = useState(false);
   const [ocupado, setOcupado] = useState(false);
   const situacao = situacaoDoFornecedor(f);
+  const bloco = useRef<HTMLDivElement>(null);
   const gravar = async () => {
     if (ocupado) return;
     setOcupado(true); setErro(''); setReler(false);
@@ -30,10 +32,11 @@ function LinhaDoFornecedor({ f, centros, currentUser, onGravou, onReler }: {
     setOcupado(false);
     if (!r.ok) { setErro(r.erro); setReler(r.reler); return; }
     void logChange({ module: 'financeiro', entityType: 'financeiro_fornecedor_centros', entityId: f.documento, changeType: 'UPDATE', oldRow: marcaDoFornecedor(f), newRow: m, user: currentUser });
+    marcarBlocoGravado(bloco.current);   // a marca foi gravada: a janela e a ficha ao lado da lista não perguntam mais por ela
     onGravou(fraseDaGravacao(f.nome, r));
   };
   return (
-    <div className="acn-cdf-linha" data-fornecedor={f.documento}>
+    <div ref={bloco} className="acn-cdf-linha" data-fornecedor={f.documento}>
       <div className="acn-cdf-quem">
         <strong>{f.nome}</strong>
         <div className="acn-fraco">{documento(f.documento)} · {f.contas} conta(s) · {formatarReais(Math.round(f.total * 100))}{f.com_pedido ? ` · ${f.com_pedido} já ligada(s) a pedido (não somam de novo)` : ''}</div>
@@ -66,7 +69,7 @@ export function JanelaDosCentrosPorFornecedor({ currentUser, onClose, onMudou }:
   const contagem = useMemo(() => contarPorSituacao(todos), [todos]);
   const lista = useMemo(() => filtrarFornecedores(todos, filtro, busca), [todos, filtro, busca]);
   return (
-    <Janela titulo="Centros de custo por fornecedor" onClose={onClose} larga rodape={<Botao onClick={onClose}>Fechar</Botao>}>
+    <Janela titulo="Centros de custo por fornecedor" onClose={onClose} rodape={<Botao onClick={onClose}>Fechar</Botao>}>
       <div className="acn-ajuda">
         Marque uma vez, por fornecedor, o centro de custo das notas dele. <strong>Se as compras dele passam pelo Compras, marque a caixa</strong>: elas já entram nos centros pelos pedidos e a nota
         não é somada de novo. Vale para as contas de nota dos meses abertos e para as que chegarem depois.

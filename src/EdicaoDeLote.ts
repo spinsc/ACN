@@ -18,7 +18,7 @@ import { baseOplDe } from './BaseDoLote';
 import { anexarValoresDasOps, anexarValoresDaOp } from './OpValores';
 import { logChange } from './AuditSystem';
 import { camposQueChegamNaUnidade, fluxoDaOp, resumoDosFluxosDoLote } from './FluxoMisto';
-import { kitFechado, camposTravados, rotuloDaMudanca } from './MudancaDeVenda';
+import { kitFechado, camposTravados, rotuloDaMudanca, notaEmitida, camposDaNotaMudados } from './MudancaDeVenda';
 import { depoisDaMudanca, motivoQueNaoTrocaOFluxo, type UnidadeMudada } from './MudancaDeVendaDados';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
@@ -118,6 +118,13 @@ export async function aplicarNoLote({ op, mudados, usuario, ehGerente, origem, s
       doCampos = doCampos.filter(k => !travados.includes(k));
       if (!doCampos.length) { r.puladas.push({ opl: u.opl, motivo: 'kit já fechado' }); continue; }
       if (travados.length) r.avisos.push(`${u.opl}: ${travados.map(rotuloDaMudanca).join(', ')} não mudou (kit já fechado).`);
+    }
+    // D7 do Comercial (26/12/2026): a unidade com nota emitida não recebe valor novo (quem não é gerente)
+    if (!ehGerente && notaEmitida(u)) {
+      const daNota = camposDaNotaMudados(Object.fromEntries(doCampos.map(k => [k, true])));
+      doCampos = doCampos.filter(k => !daNota.includes(k));
+      if (!doCampos.length) { r.puladas.push({ opl: u.opl, motivo: 'nota já emitida' }); continue; }
+      if (daNota.length) r.avisos.push(`${u.opl}: ${daNota.map(rotuloDaMudanca).join(', ')} não mudou (nota já emitida).`);
     }
     if (doCampos.includes('fluxo_entrega')) {
       const recusa = await motivoQueNaoTrocaOFluxo(u as Opl);

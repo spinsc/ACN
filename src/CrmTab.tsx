@@ -67,7 +67,7 @@ import { esquecerSinaisDaEstrutura } from './SinaisDaEstruturaDados';
 import { conferirCepAntesDeSalvar, cepParaGravar, soDigitosCep } from './Cep';
 import { GruposLoteMisto, grupoInicial, validarGrupos, unidadesDosGrupos, type GrupoLote } from './LoteMisto';
 import { confirmar, mostrarAviso } from './Feedback';
-import { motivoDaTrava, textoDaMudanca } from './MudancaDeVenda';
+import { motivoDaTrava, textoDaMudanca, motivoDaNota, camposDaNotaMudados } from './MudancaDeVenda';
 import { motivoDoGerente } from './MudancaDeVendaTela';
 import { depoisDaMudanca, motivoQueNaoTrocaOFluxo, registrarNoHistorico, type UnidadeMudada } from './MudancaDeVendaDados';
 import { CampoTelefone } from './CampoTelefone';
@@ -1327,6 +1327,13 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     const gerente = podeEditarOplCompleta(currentUser);
     const trava = motivoDaTrava(oplEditando, mudados, gerente);
     if (trava) { setOplSalvando(false); mostrarAviso(trava, 'erro'); return; }
+    // D7 (26/12/2026): com a nota emitida o valor e o número da nota só mudam com um gerente; a nota pode ter saído com a janela aberta, então confere o que está gravado agora
+    if (!gerente && camposDaNotaMudados(mudados).length) {
+      const { data: naOp, error: erroNota } = await supabase.from('oples').select('numero_nf,numero_nf_servico,data_emissao_nf,status_geral').eq('id', oplEditando.id).maybeSingle();
+      if (erroNota || !naOp) { setOplSalvando(false); mostrarAviso(`Não foi possível conferir se a nota já saiu${erroNota ? `: ${explicarErroDoBanco(erroNota)}` : ''}\nNada foi gravado.`, 'erro'); return; }
+      const motivoNota = motivoDaNota(naOp, mudados, gerente);
+      if (motivoNota) { setOplSalvando(false); mostrarAviso(motivoNota, 'erro'); return; }
+    }
     if ('fluxo_entrega' in mudados) {
       const recusa = await motivoQueNaoTrocaOFluxo(oplEditando);
       if (recusa) { setOplSalvando(false); mostrarAviso(recusa, 'erro'); return; }

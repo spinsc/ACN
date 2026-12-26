@@ -587,6 +587,10 @@
     "mudancas": [
       {
         "data": "2026-12-26",
+        "texto": "Contas a pagar com o visual novo: abre em Lista, com os títulos separados por vencimento e o título escolhido ao lado; o botão Tabela traz todas as colunas como antes. O mesmo vale para Previsão dos pedidos e Notas de serviço. Nada mudou no que cada botão faz. Fotos refeitas."
+      },
+      {
+        "data": "2026-12-26",
         "texto": "Centros de custo com o visual novo: a tela abre em Lista, com o painel e os lançamentos do centro ao lado, ou em Tabela, com tudo como era; as compras sem centro viraram uma faixa vermelha com Corrigir, e o pagamento das compras é uma visão à parte. As abas do alto também mudaram de aparência. Nada mudou no que cada botão faz. Uma foto refeita."
       },
       {
@@ -683,5 +687,20 @@
       }
     ],
     "caminho": "manuais/financeiro/index.html"
+  },
+  {
+    "id": "comercial",
+    "setor": "Comercial",
+    "titulo": "Manual do Comercial",
+    "descricao": "Como o Comercial trabalha no sistema, com fotos: o quadro de vendas, o card do cliente, ganhar a venda e abrir a OP, a fila das OPs em aberto (devolvidas, liberar ao Fiscal, confirmar entrega), mudar ou desistir de uma venda e o relatório.",
+    "ordem": 8,
+    "atualizadoEm": "2026-12-26",
+    "mudancas": [
+      {
+        "data": "2026-12-26",
+        "texto": "Primeira versão do manual. Inclui a regra nova: depois de a nota sair, o Comercial vê o valor e o número da nota, mas só um gerente ou o Admin muda."
+      }
+    ],
+    "caminho": "manuais/comercial/index.html"
   }
 ]

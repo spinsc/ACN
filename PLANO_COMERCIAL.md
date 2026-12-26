@@ -328,6 +328,7 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 | D46 | A conversão conta **só os cards que passaram por "Proposta enviada"** (25/12) | 7.4 |
 | D47 | Os indicadores ficam no **Relatório do CRM** (25/12) | 7.4 |
 | D48 | **Todos do Comercial** veem os números por vendedor, pelo filtro de responsável (25/12) | 7.4 |
+| D7 | Depois de a nota sair, o Comercial **vê mas não muda** o valor total nem o número da nota; gerentes e Admin corrigem (26/12; publicada) | edição da OP |
 
 **Ressalva:** os detalhes abaixo não foram perguntados e são propostas minhas a confirmar: "kit fechado" é o mesmo ponto da troca de fluxo (Almoxarifado fecha o kit; na venda de envio, a embalagem); o que o cancelamento desliga; a data prometida poder ser data ou "dias após o carro chegar"; o selo "Sem OP".
 
@@ -336,7 +337,6 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 | # | Decisão | Recomendação |
 |---|---|---|
 | D6 | A data prometida é obrigatória? | Não por ora (mantém a D9 do PCP); sem ela, selo "sem data prometida" |
-| D7 | Depois de a nota sair, o Comercial pode mudar valor e número de nota na OP? | Travar; a correção é do Fiscal |
 | D9 | O funil deve cobrar retorno (aviso, fila)? | Ouvir o pessoal antes; o filtro da 7.1 sem cobrança não precisa de decisão |
 | D10 | Motivo de perda obrigatório com lista | Sim |
 | D11 | Corrigir o que já está gravado (OPs com empresa errada, cards escondidos) | Só com o seu OK, com a lista na mão |
@@ -379,7 +379,7 @@ A lista única de obrigatórios (`OpObrigatorios.ts`) e a conferência de códig
 - **Banco:** coluna ou função nova passa pelo ensaio de custo, `/saude-banco`, `npm run tipos-banco` e `npm run conferir`.
 - **Dado real:** nada retroativo (prazos, empresas, cards) sem pedido explícito, relatando quantas linhas.
 - **Telas:** nascem no design system, sem `style` solto; alerta vermelho; medir o layout com `ferramentas/auditoria_layout/crm_medir.cjs`.
-- **Manual do Comercial:** não existe; vale criar depois das ondas 1 a 5.
+- **Manual do Comercial:** criado em 26/12/2026 (`MANUAIS/comercial`, 15 fotos de dados inventados); mudança de tela do Comercial atualiza o manual no mesmo commit.
 
 ---
 

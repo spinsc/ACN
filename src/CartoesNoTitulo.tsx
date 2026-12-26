@@ -47,7 +47,7 @@ export function QuadroDaFaturaNoTitulo({ chave }: { chave: string }) {
   );
 }
 
-export function EstaNoCartao({ titulo, irmaos, currentUser, onFeito }: { titulo: Titulo; irmaos: Titulo[]; currentUser: UsuarioLogado; onFeito: (texto: string) => void }) {
+export function EstaNoCartao({ titulo, irmaos, currentUser, parada, onFeito }: { titulo: Titulo; irmaos: Titulo[]; currentUser: UsuarioLogado; /** gravando ou relendo */ parada?: boolean; onFeito: (texto: string) => void }) {
   const [passo, setPasso] = useState<'' | 'perguntar' | 'lancar'>('');
   const [cartoes, setCartoes] = useState<Cartao[]>([]);
   const [erro, setErro] = useState('');
@@ -79,7 +79,7 @@ export function EstaNoCartao({ titulo, irmaos, currentUser, onFeito }: { titulo:
 
   return (
     <div className="acn-fcad-barra" data-esta-no-cartao="1">
-      <Botao pequeno icone={mdiCreditCardOutline} onClick={() => { setErro(''); setPasso('perguntar'); }}>Está no cartão</Botao>
+      <Botao pequeno icone={mdiCreditCardOutline} disabled={parada} onClick={() => { setErro(''); setPasso('perguntar'); }}>Está no cartão</Botao>
       {passo === 'perguntar' && (
         <JanelaDoCartao titulo="Esta nota foi paga no cartão" onClose={() => setPasso('')}
           rodape={<><Botao onClick={() => setPasso('')}>Cancelar</Botao><Botao onClick={() => void tirar()} disabled={ocupado}>Já está na fatura</Botao><Botao variante="primario" onClick={() => void abrirLancamento()} disabled={ocupado}>Lançar no cartão agora</Botao></>}>

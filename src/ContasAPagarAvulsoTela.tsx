@@ -8,7 +8,7 @@ import { mdiPlus, mdiTrashCanOutline, mdiContentSaveOutline, mdiPencil, mdiPower
 import { Botao, Faixa, Selo, Chips } from './Interface';
 import { CampoMoeda } from './CampoMoeda';
 import { confirmar, pedirTexto } from './Feedback';
-import { Janela } from './FiscalCadastrosTela';
+import { JanelaFis as Janela } from './FiscalPecasVn';   // visual novo (etapa 20, 26/12/2026)
 import { EscolhaDeEmpresa } from './EscolhaDeEmpresa';
 import { VinculoPicker, abrirVinculo } from './VinculoPicker';
 import { LinkDeArquivo } from './ArquivoPrivadoTela';
@@ -28,6 +28,8 @@ import type { ContasFixasLidas } from './ContasAPagarAvulso';
 import { lerCartoes } from './CartoesDados';
 import { nomeDoCartao, type Cartao } from './CartoesRegras';
 import type { Titulo } from './ContasAPagar';
+import './contasapagar.css';
+import './visual-novo-financeiro.css';
 import type { UsuarioLogado } from './UsuarioLogado';
 
 const dataBR = (d: string | null | undefined) => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(d ?? '')); return m ? `${m[3]}/${m[2]}/${m[1]}` : '—'; };
@@ -173,7 +175,7 @@ export function JanelaDaConta({ original, hoje, currentUser, onClose, onGravado,
   const tituloDaJanela = !original ? 'Lançar conta a pagar' : confirmando ? `Confirmar o valor — ${original.numero}` : `Editar a conta — ${original.numero}`;
   return (
     <Janela titulo={tituloDaJanela} onClose={onClose}
-      rodape={<><Botao onClick={onClose}>Voltar</Botao><Botao variante="primario" icone={mdiContentSaveOutline} onClick={gravar} disabled={ocupado || !apoio}>{ocupado ? 'Gravando…' : !original ? (parcelas.length > 1 ? `Lançar ${parcelas.length} parcelas` : 'Lançar a conta') : confirmando ? 'Confirmar o valor' : 'Gravar'}</Botao></>}>
+      rodape={<><Botao variante="primario" icone={mdiContentSaveOutline} onClick={gravar} disabled={ocupado || !apoio}>{ocupado ? 'Gravando…' : !original ? (parcelas.length > 1 ? `Lançar ${parcelas.length} parcelas` : 'Lançar a conta') : confirmando ? 'Confirmar o valor' : 'Gravar'}</Botao><Botao onClick={onClose}>Voltar</Botao></>}>
       <div className="acn-ajuda">
         {!original
           ? <>Conta a pagar <strong>sem nota de entrada</strong>: aluguel, imposto, tarifa, contador. O que vem com nota nasce sozinho da nota; o que se repete todo mês vai em <strong>Contas fixas</strong>. Paga, a conta vira sozinha a despesa do centro de custo; em aberto, conta como comprometido no centro.</>
@@ -350,7 +352,7 @@ function FormDaFixa({ original, hoje, currentUser, onVoltar, onGravado }: {
   };
   return (
     <Janela titulo={original ? `Editar a conta fixa ${original.numero}` : 'Nova conta fixa'} onClose={onVoltar}
-      rodape={<><Botao onClick={onVoltar}>Voltar à lista</Botao><Botao variante="primario" icone={mdiCalendarSync} onClick={gravar} disabled={ocupado || !apoio}>{ocupado ? 'Gravando…' : original ? 'Gravar' : 'Criar a conta fixa'}</Botao></>}>
+      rodape={<><Botao variante="primario" icone={mdiCalendarSync} onClick={gravar} disabled={ocupado || !apoio}>{ocupado ? 'Gravando…' : original ? 'Gravar' : 'Criar a conta fixa'}</Botao><Botao onClick={onVoltar}>Voltar à lista</Botao></>}>
       {original && <div className="acn-ajuda">A mudança vale para os próximos meses; o título que já nasceu se corrige nele, nas Contas a pagar.</div>}
       {apoio?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>{apoio.erro}</Faixa>}
       {erro && <Faixa tom="erro">{erro}</Faixa>}

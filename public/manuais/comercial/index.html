@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manual do Comercial</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:ital,wght@0,400;0,700;1,400&family=Bricolage+Grotesque:opsz,wght@12..96,500;12..96,700;12..96,800&display=swap">
+<style>
+:root{
+  --bg:#f6f7f4; --painel:#ffffff; --fg:#1d2a22; --suave:#56645b; --linha:#dfe4dc;
+  --verde:#1f7a43; --verde-forte:#145a30; --verde-claro:#e3f1e8;
+  --dica-bg:#e8f2fb; --dica-bd:#2f6fa8; --atencao-bg:#fdeceb; --atencao-bd:#c0352b; --nota-bg:#fbf4df; --nota-bd:#b0841a;
+  --codigo:#eef1ec; --sombra:0 1px 2px rgba(20,40,28,.08),0 6px 20px rgba(20,40,28,.06);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#101612; --painel:#17201a; --fg:#e6eee8; --suave:#9fb0a5; --linha:#2a372e;
+  --verde:#5cc283; --verde-forte:#8fdcab; --verde-claro:#183a26;
+  --dica-bg:#12273a; --dica-bd:#5aa0dc; --atencao-bg:#3a1714; --atencao-bd:#ef6a5e; --nota-bg:#33290e; --nota-bd:#d9b04a;
+  --codigo:#1f2b23; --sombra:0 1px 2px rgba(0,0,0,.4);
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#101612; --painel:#17201a; --fg:#e6eee8; --suave:#9fb0a5; --linha:#2a372e;
+  --verde:#5cc283; --verde-forte:#8fdcab; --verde-claro:#183a26;
+  --dica-bg:#12273a; --dica-bd:#5aa0dc; --atencao-bg:#3a1714; --atencao-bd:#ef6a5e; --nota-bg:#33290e; --nota-bd:#d9b04a;
+  --codigo:#1f2b23; --sombra:0 1px 2px rgba(0,0,0,.4);
+  color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{background:var(--bg);color:var(--fg);font:17px/1.65 "Atkinson Hyperlegible","Segoe UI",system-ui,sans-serif;margin:0;
+  padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.pagina{display:grid;grid-template-columns:minmax(0,1fr);gap:32px;max-width:1180px;margin:0 auto;padding-block:24px 64px}
+@media(min-width:960px){.pagina{grid-template-columns:270px minmax(0,1fr);gap:48px}}
+nav.sum{min-width:0}
+@media(min-width:960px){nav.sum{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;padding-right:8px}}
+nav.sum h2{font:700 13px/1.2 "Bricolage Grotesque","Segoe UI",sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--suave);margin:0 0 10px}
+nav.sum ul{list-style:none;margin:0;padding:0}
+nav.sum li.parte-sum{margin:0 0 8px}
+nav.sum li.parte-sum>a{display:block;font-weight:700;color:var(--fg);padding:6px 0;text-decoration:none}
+nav.sum li.parte-sum>a span{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--verde)}
+nav.sum li.parte-sum>ul{border-left:2px solid var(--linha);margin-left:2px}
+nav.sum li li a{display:block;font-size:14.5px;line-height:1.35;color:var(--suave);text-decoration:none;padding:3px 0 3px 12px}
+nav.sum li li a:hover,nav.sum a.atual{color:var(--verde)}
+nav.sum a.atual{font-weight:700}
+@media(max-width:959px){
+  nav.sum details>summary{cursor:pointer;font-weight:700;padding:10px 14px;background:var(--painel);border:1px solid var(--linha);border-radius:10px}
+  nav.sum .conteudo{padding:12px 4px 0}
+}
+@media(min-width:960px){nav.sum details>summary{display:none}}
+main{min-width:0}
+.capa{padding:28px 0 8px}
+.capa .selo{display:inline-block;font:700 12px/1 "Bricolage Grotesque",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--verde-forte);background:var(--verde-claro);padding:6px 10px;border-radius:999px}
+.capa h1.titulo{font:800 clamp(34px,6vw,54px)/1.05 "Bricolage Grotesque","Segoe UI",sans-serif;margin:14px 0 10px;text-wrap:balance;letter-spacing:-.02em}
+.capa p{color:var(--suave);max-width:60ch;margin:0}
+.embutido .imprimir{display:none}
+.tema{float:right;margin-left:8px;background:var(--painel);color:var(--fg);border:1px solid var(--linha);border-radius:999px;padding:6px 12px;font:inherit;font-size:14px;cursor:pointer}
+h1,h2,h3,h4{font-family:"Bricolage Grotesque","Segoe UI",sans-serif;line-height:1.2;text-wrap:balance}
+main h1{font-size:clamp(28px,4.4vw,40px);font-weight:800;margin:72px 0 18px;padding-top:28px;border-top:3px solid var(--verde);letter-spacing:-.015em}
+main h1 .parte{display:block;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--verde);font-weight:700;margin-bottom:6px}
+main h2{font-size:clamp(23px,3.2vw,29px);font-weight:700;margin:52px 0 12px}
+main h3{font-size:20px;font-weight:700;margin:34px 0 8px;color:var(--verde-forte)}
+main h4{font-size:17px;margin:24px 0 6px}
+p{margin:0 0 14px;max-width:72ch}
+a{color:var(--verde);text-underline-offset:2px}
+code{background:var(--codigo);padding:1px 6px;border-radius:5px;font-size:.92em}
+hr{border:0;border-top:1px solid var(--linha);margin:36px 0}
+figure{margin:18px 0 22px;max-width:100%}
+figure img,li>img,p>img{display:block;max-width:100%;height:auto;border:1px solid var(--linha);border-radius:10px;box-shadow:var(--sombra);background:#fff;cursor:zoom-in}
+li>img{margin:10px 0 6px}
+figcaption{font-size:14px;color:var(--suave);margin-top:6px}
+ol.passos,ul.lista{margin:0 0 16px;padding:0;max-width:78ch}
+ul.lista{list-style:none}
+ul.lista>li{position:relative;padding-left:22px;margin:6px 0}
+ul.lista>li::before{content:"";position:absolute;left:4px;top:.7em;width:7px;height:7px;border-radius:50%;background:var(--verde)}
+ol.passos{list-style:none;counter-reset:p}
+ol.passos>li{counter-increment:p;position:relative;padding:2px 0 10px 46px;margin:0}
+ol.passos>li::before{content:counter(p);position:absolute;left:0;top:1px;width:32px;height:32px;border-radius:50%;background:var(--verde);color:#fff;font:700 15px/32px "Bricolage Grotesque",sans-serif;text-align:center}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]) ol.passos>li::before{color:#0c1a11}}
+:root[data-theme="dark"] ol.passos>li::before{color:#0c1a11}
+ol.passos ul.lista{margin:6px 0 4px}
+ol.fluxo{list-style:none;counter-reset:f;display:flex;flex-wrap:wrap;gap:8px 0;margin:14px 0 20px;padding:0}
+ol.fluxo li{counter-increment:f;display:flex;align-items:center;background:var(--painel);border:1px solid var(--linha);border-radius:8px;padding:6px 11px;font-size:14.5px;line-height:1.3;box-shadow:var(--sombra);min-width:0}
+ol.fluxo li:not(:last-child)::after{content:"→";color:var(--verde);font-weight:700;margin:0 0 0 11px;position:absolute;transform:translateX(calc(100% + 0px));display:none}
+ol.fluxo li{margin-right:22px;position:relative}
+ol.fluxo li:not(:last-child)::before{content:"›";position:absolute;right:-17px;top:50%;transform:translateY(-52%);color:var(--verde);font-weight:800;font-size:22px}
+.caixa{margin:16px 0 20px;padding:12px 16px 12px 16px;border-left:5px solid var(--nota-bd);background:var(--nota-bg);border-radius:0 10px 10px 0;max-width:78ch}
+.caixa.dica{border-color:var(--dica-bd);background:var(--dica-bg)}
+.caixa.atencao{border-color:var(--atencao-bd);background:var(--atencao-bg)}
+.caixa strong:first-child{display:inline-block;margin-right:2px}
+.tabela{overflow-x:auto;margin:14px 0 22px;border:1px solid var(--linha);border-radius:10px;background:var(--painel)}
+table{border-collapse:collapse;width:100%;font-size:15.5px;line-height:1.45}
+th{text-align:left;background:var(--verde-claro);color:var(--verde-forte);font:700 13px/1.2 "Bricolage Grotesque",sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:10px 14px;white-space:nowrap}
+td{padding:10px 14px;border-top:1px solid var(--linha);vertical-align:top;min-width:120px}
+tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--verde-claro) 28%,transparent)}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;padding:16px;z-index:50;cursor:zoom-out}
+.zoom.on{display:flex}
+.zoom img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
+@media print{
+  :root{--bg:#fff;--painel:#fff;--fg:#111;--suave:#444;--linha:#cfd5cc;--verde:#1f7a43;--verde-forte:#145a30;--verde-claro:#e3f1e8;--sombra:none}
+  body{font-size:11.5pt;padding:0}
+  .pagina{display:block;padding:0}
+  nav.sum,.tema{display:none}
+  main h1{break-before:page;margin-top:0}
+  main h2,main h3{break-after:avoid}
+  figure,li,.caixa,tr{break-inside:avoid}
+  img{max-height:20cm;box-shadow:none!important}
+  .capa{break-after:page;padding-top:30%}
+}
+@media(max-width:600px){body{font-size:16.5px}ol.passos>li{padding-left:42px}td{min-width:96px}}
+</style></head><body>
+<div class="pagina">
+<nav class="sum"><details open><summary>Sumário</summary><div class="conteudo"><h2>Sumário</h2><ul><li class="parte-sum"><a href="#antes-de-começar"><span>Parte 1</span>Antes de começar</a><ul><li><a href="#para-quem-é-este-manual">Para quem é este manual</a></li><li><a href="#o-comercial-em-uma-página">O Comercial em uma página</a></li><li><a href="#as-abas-do-comercial">As abas do Comercial</a></li></ul></li><li class="parte-sum"><a href="#o-quadro-de-vendas"><span>Parte 2</span>O quadro de vendas</a><ul><li><a href="#como-ler-o-quadro">Como ler o quadro</a></li><li><a href="#achar-o-que-ficou-parado">Achar o que ficou parado</a></li><li><a href="#criar-um-card-e-mudar-de-etapa">Criar um card e mudar de etapa</a></li><li><a href="#o-card-por-dentro">O card por dentro</a></li></ul></li><li class="parte-sum"><a href="#ganhar-a-venda"><span>Parte 3</span>Ganhar a venda</a><ul><li><a href="#do-card-à-op">Do card à OP</a></li><li><a href="#perder-ou-desistir">Perder ou desistir</a></li><li><a href="#passar-cards-e-ops-para-outra-pessoa">Passar cards e OPs para outra pessoa</a></li></ul></li><li class="parte-sum"><a href="#ops-em-aberto"><span>Parte 4</span>OPs em aberto</a><ul><li><a href="#a-fila-do-que-pede-ação">A fila do que pede ação</a></li><li><a href="#op-devolvida-ao-comercial">OP devolvida ao Comercial</a></li><li><a href="#editar-a-op">Editar a OP</a></li><li><a href="#data-prometida-ao-cliente">Data prometida ao cliente</a></li><li><a href="#liberar-ao-fiscal">Liberar ao Fiscal</a></li><li><a href="#mudar-ou-desistir-com-a-op-na-fábrica">Mudar ou desistir com a OP na fábrica</a></li></ul></li><li class="parte-sum"><a href="#relatório-avisos-e-dúvidas"><span>Parte 5</span>Relatório, avisos e dúvidas</a><ul><li><a href="#o-relatório-do-crm">O Relatório do CRM</a></li><li><a href="#faturamentos-demandas-e-contatos">Faturamentos, Demandas e Contatos</a></li><li><a href="#o-que-o-sistema-avisa">O que o sistema avisa</a></li><li><a href="#perguntas-frequentes">Perguntas frequentes</a></li></ul></li><li class="parte-sum"><a href="#historico-do-manual"><span>Fim</span>Histórico deste manual</a></li></ul></div></details></nav>
+<main>
+<header class="capa">
+  <button class="tema" type="button">Claro / escuro</button>
+  <button class="tema imprimir" type="button">Imprimir / salvar em PDF</button>
+  <span class="selo">ACN Sinal Verde · Comercial</span>
+  <h1 class="titulo">Manual do Comercial</h1>
+  <p>Como o Comercial trabalha no sistema, com fotos: o quadro de vendas, o card do cliente, ganhar a venda e abrir a OP, a fila das OPs em aberto (devolvidas, liberar ao Fiscal, confirmar entrega), mudar ou desistir de uma venda e o relatório. Atualizado em 26/12/2026.</p>
+</header><h1 id="antes-de-começar"><span class="parte">Parte 1</span>Antes de começar</h1>
+<h2 id="para-quem-é-este-manual">Para quem é este manual</h2>
+<p>Este manual é para quem vende: acompanha o contato com o cliente no quadro, envia a proposta, fecha a venda, abre a OP e cuida dela até a entrega. Ele mostra cada tela do <strong>Comercial</strong>, o que cada botão faz e o que o sistema avisa a quem.</p>
+<p>Todas as fotos usam <strong>dados de exemplo</strong> (clientes, OPs e nomes inventados). Nenhuma venda real aparece aqui.</p>
+<aside class="caixa dica"><strong>Dica:</strong> os botões aparecem em <strong>negrito</strong>. O símbolo <strong>⋯</strong> é o menu de três pontinhos: as ações menos usadas ficam nele.</aside>
+<h2 id="o-comercial-em-uma-página">O Comercial em uma página</h2>
+<ol class="fluxo"><li>Contato</li><li>Proposta enviada</li><li>Venda ganha (Empenhado)</li><li>OP aberta</li><li>Fábrica</li><li>Liberar ao Fiscal</li><li>Nota</li><li>Entrega</li></ol>
+<div class="tabela"><table><thead><tr><th>Parte</th><th>O que acontece</th><th>Quem age</th></tr></thead><tbody><tr><td data-rotulo="Parte"><strong>Quadro</strong></td><td data-rotulo="O que acontece">Cada contato ou venda é um <strong>card</strong>, que anda pelas etapas</td><td data-rotulo="Quem age">Vendedor</td></tr><tr><td data-rotulo="Parte"><strong>Venda ganha</strong></td><td data-rotulo="O que acontece">O sistema pede o PV e abre a <strong>Nova OP já preenchida</strong></td><td data-rotulo="Quem age">Vendedor</td></tr><tr><td data-rotulo="Parte"><strong>Fábrica</strong></td><td data-rotulo="O que acontece">PCP, Almoxarifado e Adaptação fazem a sua parte; a lista <strong>OPs em aberto</strong> mostra onde está cada uma</td><td data-rotulo="Quem age">Cada setor</td></tr><tr><td data-rotulo="Parte"><strong>Liberação</strong></td><td data-rotulo="O que acontece">Pronta a OP, o Comercial confere e <strong>libera ao Fiscal</strong></td><td data-rotulo="Quem age">Vendedor</td></tr><tr><td data-rotulo="Parte"><strong>Entrega</strong></td><td data-rotulo="O que acontece">Com a nota emitida, o Comercial <strong>confirma a entrega</strong></td><td data-rotulo="Quem age">Vendedor</td></tr></tbody></table></div>
+<h2 id="as-abas-do-comercial">As abas do Comercial</h2>
+<div class="tabela"><table><thead><tr><th>Aba</th><th>Para que serve</th></tr></thead><tbody><tr><td data-rotulo="Aba"><strong>Kanban</strong></td><td data-rotulo="Para que serve">O quadro das vendas, com uma coluna por etapa</td></tr><tr><td data-rotulo="Aba"><strong>Agenda</strong></td><td data-rotulo="Para que serve">Os compromissos do Comercial</td></tr><tr><td data-rotulo="Aba"><strong>Últimas visualizadas</strong></td><td data-rotulo="Para que serve">Os cards que você abriu há pouco</td></tr><tr><td data-rotulo="Aba"><strong>Relatório</strong></td><td data-rotulo="Para que serve">Os indicadores e o motivo das perdas</td></tr><tr><td data-rotulo="Aba"><strong>OPs em aberto</strong></td><td data-rotulo="Para que serve">A fila das OPs de cada venda: o que está pedindo ação sua</td></tr><tr><td data-rotulo="Aba"><strong>Faturamentos</strong></td><td data-rotulo="Para que serve">As vendas e as notas lançadas (só para quem tem a permissão)</td></tr><tr><td data-rotulo="Aba"><strong>Demandas</strong></td><td data-rotulo="Para que serve">As demandas gerais do setor</td></tr><tr><td data-rotulo="Aba"><strong>Contatos</strong></td><td data-rotulo="Para que serve">A agenda de clientes e o histórico de conversas</td></tr></tbody></table></div>
+<p>A aba <strong>OPs em aberto</strong> mostra um número quando há OP <strong>devolvida</strong> ao Comercial.</p>
+<h1 id="o-quadro-de-vendas"><span class="parte">Parte 2</span>O quadro de vendas</h1>
+<h2 id="como-ler-o-quadro">Como ler o quadro</h2>
+<figure><img src="img/01-quadro.jpg" alt="O quadro: uma coluna por etapa, com o total de cards e o valor de cada um" loading="lazy"><figcaption>O quadro: uma coluna por etapa, com o total de cards e o valor de cada um</figcaption></figure>
+<p>Cada coluna é uma etapa do funil: <strong>Estimativa, Lead, Enviado, Aguardando Empenho, Empenhado, Faturado, Perdido</strong> e <strong>Desistência</strong>. No alto aparecem o total de cards e o valor em andamento.</p>
+<p>No card você vê o cliente ou o assunto, o edital, o valor, a data do próximo contato, o responsável e os selos:</p>
+<div class="tabela"><table><thead><tr><th>Selo ou cor</th><th>O que quer dizer</th></tr></thead><tbody><tr><td data-rotulo="Selo ou cor"><strong>Sem OP</strong> (vermelho)</td><td data-rotulo="O que quer dizer">A venda foi ganha e nenhuma OP foi aberta</td></tr><tr><td data-rotulo="Selo ou cor"><strong>Prazo em risco</strong> (vermelho)</td><td data-rotulo="O que quer dizer">Alguma OP do card passou da data prometida, ou a fábrica vai passar dela</td></tr><tr><td data-rotulo="Selo ou cor"><strong>OP a cancelar</strong> (vermelho)</td><td data-rotulo="O que quer dizer">Há um pedido de cancelamento esperando um gerente</td></tr><tr><td data-rotulo="Selo ou cor"><strong>Contato atrasado</strong> (vermelho)</td><td data-rotulo="O que quer dizer">A data do próximo contato já passou</td></tr><tr><td data-rotulo="Selo ou cor"><strong>OP A1234.2612</strong></td><td data-rotulo="O que quer dizer">A OP já foi aberta; o selo mostra onde ela está</td></tr></tbody></table></div>
+<aside class="caixa dica"><strong>Dica:</strong> o card abre com um clique no nome. As ações ficam no menu <strong>⋯</strong> do canto.</aside>
+<h2 id="achar-o-que-ficou-parado">Achar o que ficou parado</h2>
+<figure><img src="img/02-acompanhar.jpg" alt="Os três botões de Acompanhar, no alto do quadro" loading="lazy"><figcaption>Os três botões de Acompanhar, no alto do quadro</figcaption></figure>
+<div class="tabela"><table><thead><tr><th>Botão</th><th>O que mostra</th></tr></thead><tbody><tr><td data-rotulo="Botão"><strong>Retorno atrasado</strong></td><td data-rotulo="O que mostra">Cards em aberto com o próximo contato vencido</td></tr><tr><td data-rotulo="Botão"><strong>Sem próximo contato</strong></td><td data-rotulo="O que mostra">Cards em aberto sem data marcada</td></tr><tr><td data-rotulo="Botão"><strong>Parados há 30+ dias</strong></td><td data-rotulo="O que mostra">Sem ninguém mexer há 30 dias ou mais e sem retorno marcado de hoje em diante. Anotar no card já conta como mexer</td></tr></tbody></table></div>
+<p>Clicar no botão que está ligado desliga o filtro. A <strong>busca</strong> acha por título, órgão, edital, número do PV e OP ligada.</p>
+<h2 id="criar-um-card-e-mudar-de-etapa">Criar um card e mudar de etapa</h2>
+<ul class="lista"><li><strong>Criar:</strong> use <strong>Nova venda direta</strong>, ou <strong>+ Adicionar</strong> no pé da coluna.</li><li><strong>Mudar de etapa:</strong> arraste o card; no celular e no tablet, use <strong>Mover para…</strong> embaixo do card; ou troque o campo <strong>Estágio</strong> dentro do card. Os três caminhos pedem as mesmas coisas.</li><li>O <strong>contato do cliente</strong> (nome e telefone ou e-mail) é obrigatório antes de mudar de etapa. Perder ou desistir não pede.</li></ul>
+<div class="tabela"><table><thead><tr><th>Para entrar em</th><th>O sistema pede</th></tr></thead><tbody><tr><td data-rotulo="Para entrar em"><strong>Enviado</strong></td><td data-rotulo="O sistema pede">Número do PV (4 dígitos), temperatura e a data do próximo contato</td></tr><tr><td data-rotulo="Para entrar em"><strong>Empenhado</strong></td><td data-rotulo="O sistema pede">A empresa que fatura (ACN ou Detech) e o PV</td></tr><tr><td data-rotulo="Para entrar em"><strong>Faturado</strong></td><td data-rotulo="O sistema pede">Todas as OPs do card faturadas</td></tr><tr><td data-rotulo="Para entrar em"><strong>Perdido</strong> ou <strong>Desistência</strong></td><td data-rotulo="O sistema pede">O motivo, escolhido na lista</td></tr></tbody></table></div>
+<figure><img src="img/03-enviar-proposta.jpg" alt="A janela Enviar Proposta, com PV, temperatura e próximo contato" loading="lazy"><figcaption>A janela Enviar Proposta, com PV, temperatura e próximo contato</figcaption></figure>
+<h2 id="o-card-por-dentro">O card por dentro</h2>
+<figure><img src="img/04-card.jpg" alt="O card aberto: os dados à esquerda e o andamento à direita" loading="lazy"><figcaption>O card aberto: os dados à esquerda e o andamento à direita</figcaption></figure>
+<div class="tabela"><table><thead><tr><th>Parte</th><th>Para que serve</th></tr></thead><tbody><tr><td data-rotulo="Parte"><strong>Dados</strong> (à esquerda)</td><td data-rotulo="Para que serve">Título, órgão, edital, valor, contato, responsável e quem mais acompanha</td></tr><tr><td data-rotulo="Parte"><strong>Andamento</strong></td><td data-rotulo="Para que serve">O que foi conversado e decidido; é o que mantém o card &quot;vivo&quot;</td></tr><tr><td data-rotulo="Parte"><strong>Cotações</strong> e <strong>Formação de Preços</strong></td><td data-rotulo="Para que serve">Os preços feitos para esta venda</td></tr><tr><td data-rotulo="Parte"><strong>Arquivos</strong> e <strong>Custos e Docs Técnicos</strong></td><td data-rotulo="Para que serve">Propostas, editais e documentos</td></tr><tr><td data-rotulo="Parte"><strong>Análise</strong></td><td data-rotulo="Para que serve">O pedido de análise à Engenharia</td></tr></tbody></table></div>
+<aside class="caixa dica"><strong>Dica:</strong> o ícone de elo no alto copia o link do card, para mandar a um colega.</aside>
+<h1 id="ganhar-a-venda"><span class="parte">Parte 3</span>Ganhar a venda</h1>
+<h2 id="do-card-à-op">Do card à OP</h2>
+<ol class="fluxo"><li>Mover para Empenhado</li><li>Informar o PV e a empresa</li><li>Nova OP preenchida</li><li>Salvar</li></ol>
+<ol class="passos"><li>Arraste o card para <strong>Empenhado</strong> (ou use <strong>Mover para…</strong>).</li><li>A janela <strong>Venda ganha</strong> pede a empresa que fatura e o <strong>número do PV</strong> (até 4 dígitos, nunca zero).</li><li>Se o card ainda não tem OP, abre a <strong>Nova OP já preenchida</strong>: cliente, itens da formação de preços e o card ligado.</li><li>Confira, complete o que faltar e salve.</li></ol>
+<figure><img src="img/05-venda-ganha.jpg" alt="A janela Venda ganha, pedindo o PV e a empresa que fatura" loading="lazy"><figcaption>A janela Venda ganha, pedindo o PV e a empresa que fatura</figcaption></figure>
+<figure><img src="img/06-nova-op.jpg" alt="A Nova OP já preenchida a partir do card" loading="lazy"><figcaption>A Nova OP já preenchida a partir do card</figcaption></figure>
+<aside class="caixa atencao"><strong>Atenção:</strong> se você fechar a Nova OP sem salvar, o card fica com o selo vermelho <strong>Sem OP</strong> e o vendedor e o gerente são avisados na caixa de Menções. Para lançar depois, clique no selo ou use <strong>Lançar OP</strong> no menu <strong>⋯</strong>.</aside>
+<aside class="caixa dica"><strong>Dica:</strong> quando a venda é de vários carros, a quantidade da formação só é dividida por carro se a conta der um número inteiro. Senão, o sistema mantém o total e avisa em vermelho: confira antes de salvar.</aside>
+<h2 id="perder-ou-desistir">Perder ou desistir</h2>
+<figure><img src="img/07-perda.jpg" alt="A janela de perda, com a lista de motivos" loading="lazy"><figcaption>A janela de perda, com a lista de motivos</figcaption></figure>
+<p>Escolha o motivo na lista: <strong>Preço, Prazo, Fechou com outro fornecedor, Cliente desistiu ou sem verba, Sem retorno do cliente, Não atendemos o pedido, Lançado por engano ou repetido</strong> ou <strong>Outro</strong>. O detalhe é opcional, menos em <strong>Outro</strong>.</p>
+<p>O <strong>lançado por engano ou repetido</strong> fica fora das contas de venda perdida.</p>
+<p>Se o card tem OP andando, a janela mostra quais são: a OP fica <strong>pausada</strong> e o cancelamento vai ao gerente (veja adiante).</p>
+<h2 id="passar-cards-e-ops-para-outra-pessoa">Passar cards e OPs para outra pessoa</h2>
+<p>Para férias ou saída de alguém, <strong>Admin</strong> e <strong>Gerente Comercial</strong> usam <strong>Passar cards e OPs</strong>: escolhem de quem, para quem, e marcam o que vai. Vão os cards em aberto e as OPs ainda não entregues. A passagem fica no histórico e quem recebe é avisado.</p>
+<figure><img src="img/08-passar.jpg" alt="A janela de passar cards e OPs para outra pessoa" loading="lazy"><figcaption>A janela de passar cards e OPs para outra pessoa</figcaption></figure>
+<aside class="caixa atencao"><strong>Atenção:</strong> a passagem é definitiva. Para devolver, passe de novo.</aside>
+<h1 id="ops-em-aberto"><span class="parte">Parte 4</span>OPs em aberto</h1>
+<h2 id="a-fila-do-que-pede-ação">A fila do que pede ação</h2>
+<figure><img src="img/09-fila.jpg" alt="A lista OPs em aberto, com os botões da fila no alto" loading="lazy"><figcaption>A lista OPs em aberto, com os botões da fila no alto</figcaption></figure>
+<p>Cada botão no alto é uma fila do que pede ação sua. O número do botão é o número de linhas que a lista mostra.</p>
+<div class="tabela"><table><thead><tr><th>Botão</th><th>O que está na fila</th><th>O que fazer</th></tr></thead><tbody><tr><td data-rotulo="Botão"><strong>Devolvidas</strong></td><td data-rotulo="O que está na fila">OPs que o PCP, o Fiscal ou outro setor devolveu</td><td data-rotulo="O que fazer">Corrigir e <strong>Reenviar</strong></td></tr><tr><td data-rotulo="Botão"><strong>Passou da prometida</strong></td><td data-rotulo="O que está na fila">A data prometida ao cliente já passou</td><td data-rotulo="O que fazer">Falar com o cliente; se combinar data nova, mudar a data prometida</td></tr><tr><td data-rotulo="Botão"><strong>Almoxarifado esperando</strong></td><td data-rotulo="O que está na fila">A separação parou esperando o Comercial ou o cliente</td><td data-rotulo="O que fazer">Resolver e responder</td></tr><tr><td data-rotulo="Botão"><strong>Liberar ao Fiscal</strong></td><td data-rotulo="O que está na fila">A OP está pronta e espera a sua conferência</td><td data-rotulo="O que fazer"><strong>Liberar Fiscal</strong></td></tr><tr><td data-rotulo="Botão"><strong>Confirmar entrega</strong></td><td data-rotulo="O que está na fila">Nota emitida há mais de 7 dias e a entrega não confirmada</td><td data-rotulo="O que fazer"><strong>Confirmar entrega</strong></td></tr><tr><td data-rotulo="Botão"><strong>Pausadas</strong></td><td data-rotulo="O que está na fila">OPs paradas por pedido do Comercial</td><td data-rotulo="O que fazer">Retomar quando puder</td></tr><tr><td data-rotulo="Botão"><strong>Sem OP</strong></td><td data-rotulo="O que está na fila">Vendas ganhas sem OP nem OS</td><td data-rotulo="O que fazer"><strong>Lançar OP</strong></td></tr></tbody></table></div>
+<p>Use <strong>De quem</strong> para ver só as suas vendas ou as de todos. Gerentes e Admin abrem vendo todas.</p>
+<p>A lista abre em <strong>Lista</strong> (a OP escolhida ao lado), <strong>Tabela</strong> ou <strong>Excluídas</strong>.</p>
+<h2 id="op-devolvida-ao-comercial">OP devolvida ao Comercial</h2>
+<figure><img src="img/10-devolvida.jpg" alt="Editar a OP devolvida: quem devolveu, o motivo e o que falta, no alto" loading="lazy"><figcaption>Editar a OP devolvida: quem devolveu, o motivo e o que falta, no alto</figcaption></figure>
+<p>Ao abrir <strong>Editar a OP</strong> numa devolvida, o alto da janela mostra <strong>quem devolveu</strong>, o <strong>motivo</strong> e o <strong>que falta</strong>. Corrija e use <strong>Salvar e reenviar</strong>. Faltando algum dado, o sistema salva, <strong>não reenvia</strong> e diz o que falta.</p>
+<p>Se a devolução falar das perguntas sobre o carro, use <strong>Responder perguntas</strong>.</p>
+<h2 id="editar-a-op">Editar a OP</h2>
+<p><strong>Editar a OP</strong> fica no menu <strong>⋯</strong> de cada linha. Em lote, escolha no alto se a alteração vale <strong>só para esta unidade</strong> ou <strong>para o lote inteiro</strong>.</p>
+<h3 id="o-que-trava-depois-do-kit">O que trava depois do kit</h3>
+<p>Depois que o Almoxarifado fecha o kit, você não muda mais o que refaz o que já foi separado: <strong>itens, veículo e modelo, fluxo, quantidade, tipo de projeto e CIF/FOB</strong>. Para mudar, use <strong>Pedir mudança</strong> (ou peça a um gerente). Chassi, placa, datas, cliente, endereço e observações seguem livres. Quem está com a OP é avisado de toda mudança.</p>
+<h3 id="o-que-trava-depois-da-nota">O que trava depois da nota</h3>
+<figure><img src="img/11-nota-emitida.jpg" alt="Editar a OP com a nota emitida: valor e número da nota ficam travados" loading="lazy"><figcaption>Editar a OP com a nota emitida: valor e número da nota ficam travados</figcaption></figure>
+<p>Com a nota emitida, o <strong>número da nota</strong> e o <strong>valor</strong> continuam visíveis, mas só um <strong>gerente ou o Admin</strong> muda. Se a nota sair enquanto a sua janela está aberta, o salvar é recusado e nada é gravado. Na edição do lote, a unidade que já tem nota não recebe o valor novo.</p>
+<h2 id="data-prometida-ao-cliente">Data prometida ao cliente</h2>
+<p>É a data combinada com o cliente, <strong>separada da previsão da fábrica</strong>. Nasce com a OP (uma data, ou &quot;N dias depois da chegada do carro&quot;) e depois só muda com <strong>motivo</strong>, por quem é responsável pela venda, gerentes ou Admin. Quando a previsão da fábrica passa dela, aparece <strong>Prazo em risco</strong>.</p>
+<figure><img src="img/12-data-prometida.jpg" alt="Mudar a data prometida, com o motivo" loading="lazy"><figcaption>Mudar a data prometida, com o motivo</figcaption></figure>
+<h2 id="liberar-ao-fiscal">Liberar ao Fiscal</h2>
+<figure><img src="img/13-liberar-fiscal.jpg" alt="A conferência antes de liberar ao Fiscal" loading="lazy"><figcaption>A conferência antes de liberar ao Fiscal</figcaption></figure>
+<p>A janela confere, por OP, o <strong>cliente e o CPF ou CNPJ</strong>, a <strong>empresa</strong> que fatura, o <strong>frete</strong>, o <strong>endereço</strong> e o recado ao Fiscal. O que falta aparece em vermelho e se corrige ali mesmo (<strong>Salvar correções</strong>); o botão só libera as OPs completas. Use <strong>todas as OPs desta venda</strong> para levar o documento e a razão social às outras unidades.</p>
+<h2 id="mudar-ou-desistir-com-a-op-na-fábrica">Mudar ou desistir com a OP na fábrica</h2>
+<ul class="lista"><li><strong>Mudar:</strong> até o kit, você edita e quem está com a OP é avisado. Depois do kit, <strong>Pedir mudança</strong> ou o gerente.</li><li><strong>Desistir:</strong> ao levar o card a <strong>Perdido</strong> ou <strong>Desistência</strong>, a OP fica pausada e o pedido vai ao gerente, que confirma ou recusa. Só não se cancela com <strong>nota emitida</strong> ou <strong>carga que já saiu</strong>.</li></ul>
+<h1 id="relatório-avisos-e-dúvidas"><span class="parte">Parte 5</span>Relatório, avisos e dúvidas</h1>
+<h2 id="o-relatório-do-crm">O Relatório do CRM</h2>
+<figure><img src="img/14-indicadores.jpg" alt="Os indicadores do Comercial no alto do Relatório" loading="lazy"><figcaption>Os indicadores do Comercial no alto do Relatório</figcaption></figure>
+<div class="tabela"><table><thead><tr><th>Quadro</th><th>O que conta</th></tr></thead><tbody><tr><td data-rotulo="Quadro"><strong>Propostas que viraram venda</strong></td><td data-rotulo="O que conta">Vendas sobre vendas mais perdas, só dos cards que passaram por <strong>Enviado</strong>. As propostas abertas aparecem à parte</td></tr><tr><td data-rotulo="Quadro"><strong>Tempo em cada etapa</strong></td><td data-rotulo="O que conta">Em quanto tempo metade dos cards saiu da etapa</td></tr><tr><td data-rotulo="Quadro"><strong>Espera pela liberação ao Fiscal</strong></td><td data-rotulo="O que conta">Quanto a OP pronta espera o Comercial liberar</td></tr><tr><td data-rotulo="Quadro"><strong>Por que perdemos</strong></td><td data-rotulo="O que conta">Perdas, desistências e valor por motivo</td></tr></tbody></table></div>
+<p>Escolha o período: <strong>90 dias, 12 meses</strong> ou <strong>tudo</strong>. O filtro <strong>Responsável</strong> mostra os números de cada vendedor.</p>
+<figure><img src="img/15-perdas.jpg" alt="O quadro Por que perdemos" loading="lazy"><figcaption>O quadro Por que perdemos</figcaption></figure>
+<h2 id="faturamentos-demandas-e-contatos">Faturamentos, Demandas e Contatos</h2>
+<ul class="lista"><li><strong>Faturamentos:</strong> as vendas e as notas lançadas nos cards, com o filtro de situação (pendentes e faturadas).</li><li><strong>Demandas:</strong> pedidos entre setores, para o Comercial pedir ou atender.</li><li><strong>Contatos:</strong> os clientes e o histórico das conversas; serve de agenda.</li></ul>
+<h2 id="o-que-o-sistema-avisa">O que o sistema avisa</h2>
+<p>Os avisos chegam na caixa de <strong>Menções</strong> e no botão <strong>Avisos</strong>, no alto da tela.</p>
+<div class="tabela"><table><thead><tr><th>Quando</th><th>Quem é avisado</th></tr></thead><tbody><tr><td data-rotulo="Quando">Venda ganha sem OP</td><td data-rotulo="Quem é avisado">Vendedor e gerente</td></tr><tr><td data-rotulo="Quando">OP devolvida pelo PCP ou pelo Fiscal</td><td data-rotulo="Quem é avisado">Quem abriu, o responsável, o vendedor e os gerentes</td></tr><tr><td data-rotulo="Quando">OP pronta para liberar ao Fiscal</td><td data-rotulo="Quem é avisado">O vendedor</td></tr><tr><td data-rotulo="Quando">Frete que saiu e não teve entrega confirmada</td><td data-rotulo="Quem é avisado">O vendedor</td></tr><tr><td data-rotulo="Quando">Data prometida em risco</td><td data-rotulo="Quem é avisado">Vendedor e gerentes</td></tr><tr><td data-rotulo="Quando">Almoxarifado esperando o Comercial</td><td data-rotulo="Quem é avisado">O vendedor</td></tr><tr><td data-rotulo="Quando">Pedido de cancelamento</td><td data-rotulo="Quem é avisado">O gerente</td></tr></tbody></table></div>
+<h2 id="perguntas-frequentes">Perguntas frequentes</h2>
+<p><strong>Não consigo mudar o valor ou o número da nota.</strong> A nota já saiu: peça a um gerente ou ao Admin.</p>
+<p><strong>Não consigo trocar o item nem o veículo.</strong> O kit já foi fechado: use <strong>Pedir mudança</strong>.</p>
+<p><strong>O card não vai para Faturado.</strong> Alguma OP dele ainda não está faturada, ou não há OP ligada.</p>
+<p><strong>A Nova OP diz que um item não tem código.</strong> Use <strong>Pedir cadastro do item</strong>: os administradores são avisados.</p>
+<p><strong>Perdi um card do quadro.</strong> Procure pela busca (título, órgão, PV ou OP) e veja se algum filtro está ligado; <strong>Limpar filtros</strong> tira todos.</p><h1 id="historico-do-manual"><span class="parte">Fim</span>Histórico deste manual</h1><ul class="lista"><li><strong>26/12/2026</strong> — Primeira versão do manual. Inclui a regra nova: depois de a nota sair, o Comercial vê o valor e o número da nota, mas só um gerente ou o Admin muda.</li></ul></main>
+</div>
+<script>
+(function(){
+  try{
+    var z=document.createElement('div');z.className='zoom';z.innerHTML='<img alt="">';document.body.appendChild(z);
+    document.addEventListener('click',function(e){
+      var t=e.target;
+      if(t.tagName==='IMG'&&t.closest('main')){z.firstChild.src=t.src;z.classList.add('on');}
+      else if(z.classList.contains('on')){z.classList.remove('on');}
+    });
+    document.addEventListener('keydown',function(e){if(e.key==='Escape')z.classList.remove('on');});
+    var links=[].slice.call(document.querySelectorAll('nav.sum a'));
+    var alvo=links.map(function(a){return document.getElementById(a.getAttribute('href').slice(1));});
+    function marca(){
+      var atual=-1;
+      for(var i=0;i<alvo.length;i++){if(alvo[i]&&alvo[i].getBoundingClientRect().top<120)atual=i;}
+      links.forEach(function(a,i){a.classList.toggle('atual',i===atual);});
+    }
+    window.addEventListener('scroll',marca,{passive:true});marca();
+    var b=document.querySelector('.tema');
+    if(b)b.addEventListener('click',function(){
+      var r=document.documentElement;
+      var escuro=r.getAttribute('data-theme')==='dark'||(!r.getAttribute('data-theme')&&matchMedia('(prefers-color-scheme: dark)').matches);
+      r.setAttribute('data-theme',escuro?'light':'dark');
+    });
+  
+  var im=document.querySelector('.imprimir');if(im)im.addEventListener('click',function(){window.print();});
+  if(window.top!==window.self)document.documentElement.classList.add('embutido');}catch(e){}
+})();
+</script>
+</body></html>

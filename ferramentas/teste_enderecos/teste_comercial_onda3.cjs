@@ -6,7 +6,7 @@ const path = require('path');
 const { abrir, espera, esperarSistema, BASE, USUARIO_ADMIN } = require('./lib_enderecos.cjs');
 
 const FOTOS = process.argv[2] || os.tmpdir();
-const SO = (process.argv[3] || 'U,V,W,X,Y,Z').split(',');
+const SO = (process.argv[3] || 'U,V,W,X,Y,Z,N1,N2,N3').split(',');
 let ok = 0, falhas = 0;
 const confere = (cond, nome, extra) => { if (cond) ok++; else { falhas++; console.log('FALHA', nome, extra !== undefined ? JSON.stringify(extra).slice(0, 700) : ''); } };
 
@@ -27,6 +27,8 @@ const USUARIOS = [
   { id: id(203), nome: 'Gerente Inventado', email: 'gerente@zzteste.invalid', perfil: 'Gerente Comercial', ativo: true, abas_permitidas: ['crm'] },
   { id: id(204), nome: 'PCP Inventado', email: 'pcp@zzteste.invalid', perfil: 'PCP', ativo: true, abas_permitidas: ['pcp'] },
 ];
+// D7 (26/12/2026): a OP com nota emitida antes da produção (faturamento antecipado), com o kit ainda aberto
+const COM_NOTA = { ...OP, status_geral: 'Aguardando Almox', numero_nf: '4521', data_emissao_nf: '2026-12-20T12:00:00Z' };
 const VENDEDOR = { ...USUARIO_ADMIN, id: id(202), nome: 'Vendedor Inventado', perfil: 'Comercial', abas_permitidas: ['crm'] };
 const FRETE = { id: id(600), status: 'Cotação', vinculo_tipo: 'op_os', vinculo_id: OP.id };
 
@@ -82,8 +84,9 @@ const responder = async (page, valor) => { await page.waitForSelector('.acn-dial
 // o banco recusa o pedido (cena Z)
 const escritaRecusa = (url, ...resto) => url.includes('/rpc/op_pedir_cancelamento') ? { status: 400, body: { message: 'Você não pode pedir o cancelamento', code: 'CA000' } } : escrita(url, ...resto);
 
-async function cena(nome, op, usuario, fn, escritaDaCena = escrita) {
-  const t = await abrir({ largura: 1500, altura: 950, usuario, simular: simulador(op), escritaSimulada: escritaDaCena });
+async function cena(nome, op, usuario, fn, escritaDaCena = escrita, antes = null) {
+  const base = simulador(op);
+  const t = await abrir({ largura: 1500, altura: 950, usuario, simular: antes ? (url, req) => antes(url, req) || base(url, req) : base, escritaSimulada: escritaDaCena });
   try {
     await fn(t);
     confere(t.falhasDePagina.length === 0, nome + ': sem erro de página', t.falhasDePagina);
@@ -100,6 +103,18 @@ async function abrirEdicao(page) {
   if (!(await clicar(page, 'Editar a OP', '.acn-menu'))) await clicar(page, 'Editar a OP');
   await page.waitForSelector('.acn-oe-trava', { timeout: 30000 }); await espera(1500);
 }
+
+const travaDoCampo = (page, rotulo) => page.evaluate((r) => {
+  const f = [...document.querySelectorAll('.acn-oe-trava')].find((x) => (x.parentElement.querySelector('label')?.textContent || '').trim().startsWith(r));
+  return f ? f.disabled : null;
+}, rotulo);
+const escreverCampo = (page, rotulo, valor) => page.evaluate((r, v) => {
+  const f = [...document.querySelectorAll('.acn-oe-trava')].find((x) => (x.parentElement.querySelector('label')?.textContent || '').trim().startsWith(r));
+  const c = f?.querySelector('input'); if (!c) return false;
+  Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(c, v); c.dispatchEvent(new Event('input', { bubbles: true })); return true;
+}, rotulo, valor);
+// a janela abre sem nota; a leitura feita na hora de salvar já mostra a nota
+const notaSaiuDepois = (url, req) => /select=numero_nf(%2C|,)numero_nf_servico/.test(url) ? { body: /pgrst\.object/.test(String(req.headers().accept || '')) ? { numero_nf: '4521', numero_nf_servico: null, data_emissao_nf: null, status_geral: 'Aguardando Almox' } : [{ numero_nf: '4521' }] } : null;
 
 const arrastarParaPerdido = async (page) => {
   const pegou = await page.evaluate((tt) => {
@@ -217,6 +232,37 @@ const arrastarParaPerdido = async (page) => {
     confere(gravadas(gravacoes, 'crm_oportunidades', 'PATCH').length === 0, 'Z: o card não muda de etapa', gravadas(gravacoes, 'crm_oportunidades', 'PATCH'));
     confere(!!(await page.$('.acn-crm-motivo')), 'Z: a janela fica aberta');
   }, escritaRecusa);
+
+  // N1 — o vendedor, com a nota emitida: valor e número travados, o resto livre
+  if (SO.includes('N1')) await cena('N1', COM_NOTA, VENDEDOR, async ({ page }) => {
+    await abrirEdicao(page);
+    confere(/A nota desta OP já saiu/.test(await texto(page, '[data-teste="nota-emitida"]')), 'N1: faixa da nota', await texto(page, '[data-teste="nota-emitida"]'));
+    confere(await travaDoCampo(page, 'NF-e') === true, 'N1: NF-e travada');
+    confere(await travaDoCampo(page, 'NFS-e') === true, 'N1: NFS-e travada');
+    confere(await travaDoCampo(page, 'Valor total') === true, 'N1: valor travado');
+    confere(await travaDoCampo(page, 'Cliente') === false, 'N1: cliente livre');
+    confere(!(await page.$('[data-teste="kit-fechado"]')), 'N1: o kit ainda está aberto, só a nota trava');
+    await page.screenshot({ path: path.join(FOTOS, 'onda3-N1-nota.png') });
+  });
+
+  // N2 — o Admin, na mesma OP: nada travado
+  if (SO.includes('N2')) await cena('N2', COM_NOTA, USUARIO_ADMIN, async ({ page }) => {
+    await abrirEdicao(page);
+    confere(!(await page.$('[data-teste="nota-emitida"]')), 'N2: o Admin não vê a faixa');
+    confere(await travaDoCampo(page, 'NF-e') === false, 'N2: NF-e livre');
+    confere(await travaDoCampo(page, 'Valor total') === false, 'N2: valor livre');
+  });
+
+  // N3 — a nota sai com a janela aberta: o salvar recusa e nada é gravado
+  if (SO.includes('N3')) await cena('N3', { ...OP, status_geral: 'Aguardando Almox' }, VENDEDOR, async ({ page, gravacoes }) => {
+    await abrirEdicao(page);
+    confere(await travaDoCampo(page, 'NF-e') === false, 'N3: sem nota, a NF-e está livre');
+    confere(await escreverCampo(page, 'NF-e', '999'), 'N3: digita a NF-e');
+    await espera(500); gravacoes.length = 0;
+    await clicar(page, 'Salvar alterações', '.acn-oe-rodape'); await espera(3000);
+    confere(/A nota desta OP já saiu/.test(await texto(page)), 'N3: o aviso diz o motivo');
+    confere(gravadas(gravacoes, 'oples', 'PATCH').length === 0, 'N3: nada é gravado', gravadas(gravacoes, 'oples', 'PATCH'));
+  }, escrita, notaSaiuDepois);
 
   console.log(`${ok} conferências certas, ${falhas} falha(s)`);
   process.exit(falhas ? 1 : 0);
