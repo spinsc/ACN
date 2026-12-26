@@ -14,7 +14,8 @@ import { useCallback, useRef, useState } from 'react';
 import { bancoCotacoes as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { lerPaginado } from './LerPaginado';
-import { Botao, Faixa } from './Interface';
+import { Botao, Faixa, Selo } from './Interface';
+import { TEXTO_DE_OUTRO_SETOR } from './FormacaoFamilia';
 import type { Livre } from './LivreTipos';
 
 // Mesmo corte de 65% usado como markup mínimo em FormacaoPrecosTab.tsx
@@ -75,11 +76,14 @@ export const OPCOES_FAIXA_MARKUP: { id: string; label: string }[] = [
   { id: 'verde',    label: 'Na meta' },
   { id: 'dourado',  label: 'Overmarkup' },
   { id: 'neutro',   label: 'Sem cotação' },
+  { id: 'outro_setor', label: 'De outro setor ou reservada' },
   { id: 'sem_regua', label: 'Sem régua fixa' },
 ];
 export function idFaixaMarkup(pct: number | null | undefined, cfg?: BandaMarkupConfig): string {
   return corMarkup(pct, cfg).id;
 }
+/** A faixa de um card ou licitação. Onda 6e (25/12/2026): o que tem formação de outro setor nunca cai em "Sem cotação". */
+export const faixaDoProcesso = (m: MarkupProcesso | undefined, cfg?: BandaMarkupConfig): string => (m?.outroSetor ? 'outro_setor' : idFaixaMarkup(m?.pct, cfg));
 
 // Carrega os cortes configurados em Admin → Faixas de Markup
 // (configuracoes_sistema, chaves markup_regua_<tipo>_ativa/min/bom). Tipo sem
@@ -173,7 +177,8 @@ export function cotacaoAlvo(cotacoes: Livre[]): Livre | null {
 
 // ── Carrega o mapa processoId -> markup médio, para um tipo (crm|licitacao) ──
 // `total` (opcional): valor total do preço formado (total de vendas) da formação-alvo do processo, calculado por quem chama (a conta da formação mora na tela de Formação de Preços); o kanban do Comercial soma por coluna.
-export type MarkupProcesso = { pct: number; min: number; max: number; total?: number | null };
+/** `outroSetor` = tem formação ligada, mas de um setor que a pessoa não vê: não há markup a mostrar, só a existência dela. */
+export type MarkupProcesso = { pct: number | null; min?: number; max?: number; total?: number | null; outroSetor?: boolean };
 
 // 12e74 (7.x, 09/11/2026): três defeitos que passavam em silêncio.
 //  1) Nenhuma das três leituras olhava o erro: se uma falhava, o mapa saía vazio e TODO cartão aparecia "Sem cotação" (o selo sumia e o filtro por faixa dava lista errada), sem aviso.
@@ -206,13 +211,14 @@ export async function carregarMarkupPorProcesso(tipo: 'crm' | 'licitacao', total
     respostas.forEach(r => (r.data || []).forEach((c) => { cotacaoPorId[c.id] = c; }));
 
     const cotacoesPorProcesso: Record<string, Livre[]> = {};
+    const resultado: Record<string, MarkupProcesso> = {};
     vinc.forEach((v) => {
       const c = cotacaoPorId[v.cotacao_id];
-      if (!c) return;
+      if (!c) { resultado[v.processo_id] ||= { pct: null, outroSetor: true }; return; }   // ligada e não entregue pelo banco = de outro setor
       (cotacoesPorProcesso[v.processo_id] ||= []).push(c);
     });
+    Object.keys(cotacoesPorProcesso).forEach((id) => { delete resultado[id]; });   // com ao menos uma que a pessoa vê, vale a que ela vê
 
-    const resultado: Record<string, MarkupProcesso> = {};
     Object.entries(cotacoesPorProcesso).forEach(([processoId, cots]) => {
       const alvo = cotacaoAlvo(cots);
       if (!alvo) return;
@@ -289,8 +295,9 @@ export function Termometro({ pct, size = 14, bandaCfg }: { pct: number | null | 
 // ── Badge pequeno pro card individual (Kanban CRM / LicitCard) ──
 // 12e74b (10/11/2026): a versão grande do selo (a que vinha sem `discreto`) foi apagada, com a autorização do usuário: nenhuma tela a usava (o CRM e as Licitações só usam a discreta), ela não guardava
 // regra nenhuma (as cores e os nomes das faixas vêm de `corMarkup`, a mesma conta da discreta) e era o único estilo solto do arquivo que dependia do `TonsVisuais`.
-export function MarkupBadge({ pct, min, max, bandaCfg }:
-  { pct: number | null | undefined; min?: number; max?: number; bandaCfg?: BandaMarkupConfig }) {
+export function MarkupBadge({ pct, min, max, bandaCfg, outroSetor }:
+  { pct: number | null | undefined; min?: number; max?: number; bandaCfg?: BandaMarkupConfig; outroSetor?: boolean }) {
+  if (outroSetor) return <Selo familia="neutro" ponto={false} title={TEXTO_DE_OUTRO_SETOR}>Tem preço, de outro setor</Selo>;
   if (pct === null || pct === undefined || Number.isNaN(pct)) return null;
   const banda = corMarkup(pct, bandaCfg);
   // A faixa min–max só aparece quando os itens NÃO têm todos o mesmo markup:

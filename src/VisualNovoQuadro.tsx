@@ -10,11 +10,11 @@ export function QuadroVn({ rotulo, className, children, ...resto }: { rotulo: st
 }
 
 /** Uma coluna. `alvo` = há um cartão sendo arrastado em cima dela. */
-export function ColunaVn({ titulo, contagem, extra, pe, alvo, className, children, ...resto }:
-  { titulo: string; contagem: number | string; extra?: React.ReactNode; pe?: React.ReactNode; alvo?: boolean } & Omit<React.HTMLAttributes<HTMLElement>, 'title'>) {
+export function ColunaVn({ titulo, contagem, ajuda, extra, pe, alvo, className, children, ...resto }:
+  { titulo: string; /** o que aparece ao parar o mouse no nome da coluna */ ajuda?: string; contagem: number | string; extra?: React.ReactNode; pe?: React.ReactNode; alvo?: boolean } & Omit<React.HTMLAttributes<HTMLElement>, 'title'>) {
   return (
     <section {...resto} className={'acn-vn-coluna' + (className ? ' ' + className : '')} aria-label={titulo} data-alvo={alvo || undefined}>
-      <header><h4>{titulo}</h4>{extra}<em>{contagem}</em></header>
+      <header title={ajuda}><h4>{titulo}</h4>{extra}<em>{contagem}</em></header>
       <div className="acn-vn-coluna-corpo">{children}</div>
       {pe}
     </section>

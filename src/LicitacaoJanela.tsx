@@ -29,6 +29,7 @@ import { Botao, Chips, Selo, Faixa, Abas, SelectMultiplo, hojeISO } from './Inte
 import { mdiFileDocumentPlusOutline, mdiOpenInNew } from '@mdi/js';
 import { diasAteOFim, familiaDaVigencia, motivoQueTravaALicitacao, nomeDoInstrumento, textoDosDias, type Instrumento } from './ContratosAtas';   // L2 (30/11/2026): atas e contratos da licitação vencida
 import { podeEditarAtualizacao } from './utils/permissoes';
+import { idsQueNaoVieram, TEXTO_DE_OUTRO_SETOR } from './FormacaoFamilia';
 import { MarcaAtualizacaoEditada } from './AtualizacaoEditavel';
 import Icone from './Icone';
 import { ModalSolicitarCompra } from './SolicitacaoCompra';
@@ -697,6 +698,7 @@ function QuadroParceiros({ licitacaoId, parceiros, erro, aoMudar, currentUser, e
 function QuadroFormacaoLicitacao({ licitacaoId, parceiros = [] }: { licitacaoId: string; parceiros?: Livre[] }) {
   const [cots, setCots] = useState<Livre[]>([]);
   const [ligacoes, setLigacoes] = useState<Record<string, string>>({});   // raiz da formação → parceiro
+  const [deOutroSetor, setDeOutroSetor] = useState(false);   // onda 6e: há formação ligada que a pessoa não vê
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
   const raizDe = (m: Livre) => m?.versao_raiz_id || m?.id;
@@ -705,7 +707,7 @@ function QuadroFormacaoLicitacao({ licitacaoId, parceiros = [] }: { licitacaoId:
       .select('cotacao_id').eq('tipo', 'licitacao').eq('processo_id', licitacaoId);
     if (erroVinc) { setErro(erroVinc.message); setCarregando(false); return; }
     const ids = [...new Set((vinc || []).map((v) => v.cotacao_id))];
-    if (!ids.length) { setCots([]); setErro(''); setCarregando(false); return; }
+    if (!ids.length) { setCots([]); setDeOutroSetor(false); setErro(''); setCarregando(false); return; }
     const [rc, rl] = await Promise.all([
       supabase.from('cotacoes_precos').select('id,nome,versao,versao_raiz_id,criado_em,atualizado_em,itens,parametros_globais,status').in('id', ids),
       supabase.from('licitacao_formacao_parceiro').select('versao_raiz_id,parceiro_id').eq('licitacao_id', licitacaoId),
@@ -713,6 +715,7 @@ function QuadroFormacaoLicitacao({ licitacaoId, parceiros = [] }: { licitacaoId:
     if (rc.error || rl.error) { setErro((rc.error || rl.error)!.message); setCarregando(false); return; }
     setErro('');
     setCots(rc.data || []);
+    setDeOutroSetor(idsQueNaoVieram(ids, rc.data || []).length > 0);
     setLigacoes(Object.fromEntries((rl.data || []).map((l) => [l.versao_raiz_id, l.parceiro_id])));
     setCarregando(false);
   }, [licitacaoId]);
@@ -732,7 +735,9 @@ function QuadroFormacaoLicitacao({ licitacaoId, parceiros = [] }: { licitacaoId:
   };
 
   if (erro) return <div className="acn-lic-parc-erro">Não foi possível ler a formação de preços desta licitação ({erro}).</div>;
-  if (carregando || !cots.length) return null;
+  if (carregando) return null;
+  const avisoDeOutroSetor = deOutroSetor ? <div className="acn-ajuda" data-teste="formacao-outro-setor">{TEXTO_DE_OUTRO_SETOR}</div> : null;
+  if (!cots.length) return avisoDeOutroSetor && <div className="acn-quadro tom-info acn-lic-formacao"><span className="acn-quadro-titulo">Formação de preços</span>{avisoDeOutroSetor}</div>;
   const ultimaDe = (lista: Livre[]) => [...lista].sort((a, b) =>
     (b.versao || 1) - (a.versao || 1) || String(b.criado_em).localeCompare(String(a.criado_em)))[0];
   const porFamilia = new Map<string, Livre[]>();
@@ -793,7 +798,7 @@ function QuadroFormacaoLicitacao({ licitacaoId, parceiros = [] }: { licitacaoId:
       </div>
     );
   });
-  return <>{blocos}</>;
+  return <>{blocos}{avisoDeOutroSetor}</>;
 }
 
 type PropsDaLicitacaoModal = {

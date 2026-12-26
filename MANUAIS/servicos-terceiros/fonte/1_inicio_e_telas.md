@@ -35,7 +35,7 @@ FLUXO: A definir > Agendado > Realizado
 
 Voltar um serviço de coluna ou cancelar **sempre pede um motivo**, que fica no histórico. **Nada se apaga.**
 
-O **título do cartão** é o número do serviço e o da OP (ou da OS) que ele atende, por exemplo **TS-00290 - A1742.2611/01**, e ao lado vai uma **etiqueta colorida com o tipo** (Película, Plotagem, Pintura…; cada tipo tem a sua cor, também na Lista). O cartão de **vários carros** mostra, logo abaixo do título, os números dos serviços (**TS-00290 a TS-00294**), para você conferir o que está juntando antes de **marcar** os serviços e pedir o pagamento de uma nota só.
+O **título do cartão** é o número do serviço e o da OP (ou da OS) que ele atende, por exemplo **TS-00290 - A1742.2611/01**, e ao lado vai uma **etiqueta colorida com o tipo** (Película, Plotagem, Pintura…; cada tipo tem a sua cor, também na Tabela). O cartão de **vários carros** mostra, logo abaixo do título, os números dos serviços (**TS-00290 a TS-00294**), para você conferir o que está juntando antes de **marcar** os serviços e pedir o pagamento de uma nota só.
 
 As colunas **Pagamento solicitado** e **Pago** são **calculadas pelo cartão do pagamento no quadro do Financeiro** (aba **Pagamentos de terceiros**): o serviço realizado com o pagamento pedido vai para a primeira; quando o Financeiro registra o pagamento nas **Contas a pagar**, o cartão chega a **Pago** e o serviço passa **sozinho** para a segunda (a tela confere a cada minuto, ou ao clicar em **Atualizar**); se o pedido for **devolvido** ou cancelado, o serviço volta para **Realizado** (com o selo **A pagar**). Você pode **arrastar** um serviço realizado para **Pagamento solicitado** (abre a janela do pedido), mas **não** para **Pago**: só o Financeiro dá o pagamento como feito.
 
@@ -71,28 +71,33 @@ Várias coisas **não são colunas**, são **selos** que o sistema calcula sozin
 
 ## Visão geral
 
-![A tela de Serviços de terceiros: o Quadro com as três colunas](img/01-quadro.jpg)
+![A tela de Serviços de terceiros, no Quadro](img/01-quadro.jpg)
 
-No alto ficam o título e dois botões: **Atualizar** e **Solicitar serviço** (botão verde). Logo abaixo ficam as abas e, nas três visões dos serviços (Quadro, Agenda e Lista), a barra de contadores e filtros.
+No alto ficam as **abas** e, à direita delas, os botões **Fechar o mês** (só para quem vê valores), **Atualizar** (a seta em círculo) e **Solicitar serviço**, que valem em qualquer aba. Na aba **Serviços**, logo abaixo, vêm a busca, os filtros, os contadores e a escolha de **como mostrar** os serviços: **Quadro**, **Agenda**, **Lista** ou **Tabela**.
 
 | Aba | Para que serve | Quem edita |
 |---|---|---|
-| **Quadro** | Abre primeiro: os serviços em três colunas, com o número de serviços em aberto na aba | Quem pode mexer em cada serviço |
-| **Agenda** | Quem está onde em cada dia: semana ou mês, por prestador ou por tipo | (só consulta; clicar abre o serviço) |
-| **Lista** | Os mesmos serviços em tabela, para conferir e filtrar | Quem pode mexer em cada serviço |
+| **Serviços** | Abre primeiro: todos os serviços, com o número dos que estão em aberto na aba | Quem pode mexer em cada serviço |
 | **Relatório do mês** | Por prestador, no mês: quantos serviços, quanto combinado, quanto cobrado e o que falta pedir ao Financeiro | (só consulta) |
 | **Ordens de pintura** | A fila de serviços esperando ordem e as ordens em lote da pintura eletrostática | Admin, gerentes e Adaptação |
 | **Prestadores** | O cadastro de quem faz os serviços | Admin, gerentes e Adaptação |
 | **Tipos de serviço** | Os tipos, com quem marca o dia | Só o Admin |
 | **Modelo do contrato** | O texto e os dados das empresas que saem no contrato e na ordem | Só o Admin (todos leem) |
 
-O sistema **lembra a última visão** (Quadro, Agenda ou Lista) de cada pessoa neste computador.
+| Como mostrar | Para que serve |
+|---|---|
+| **Quadro** | Os serviços por etapa, em colunas; é onde se arrasta o cartão |
+| **Agenda** | Quem está onde em cada dia: semana ou mês, por prestador ou por tipo |
+| **Lista** | Um serviço por vez: a lista à esquerda e, ao lado, tudo do serviço escolhido, com os botões do próximo passo |
+| **Tabela** | Todas as colunas, um carro por linha, para conferir e ordenar (até 25/12/2026 ela se chamava Lista) |
+
+O sistema **lembra a última visão** de cada pessoa neste computador. Quem usava a Lista antiga abre na **Tabela**, que é a mesma.
 
 ### Contadores e filtros
 
 ![Os contadores e os filtros do alto](img/02-contadores-e-filtros.jpg)
 
-Os **contadores** do alto contam e também filtram (clique para ligar, clique de novo para desligar). Eles valem **nas três visões**.
+Os **contadores** do alto contam e também filtram (clique para ligar, clique de novo para desligar). Eles valem **nas quatro visões**.
 
 | Contador | O que conta |
 |---|---|
@@ -102,11 +107,13 @@ Os **contadores** do alto contam e também filtram (clique para ligar, clique de
 | **Choque de data** | Agendados em que o mesmo prestador tem outra visita no mesmo dia e período |
 | **A pagar** | Realizados, com valor final maior que zero, cujo pagamento **ainda não foi pedido** ao Financeiro (**só aparece para quem vê valores**) |
 
-A fileira dos contadores começa com **Tudo** (sem nenhum contador ligado). Embaixo vêm a **busca** (número, descrição, OP, prestador, quem pediu), as listas de **tipo**, **prestador**, **quem pediu** (com a opção **Só os que eu pedi**) e **setor** de quem pediu, o período (**dois campos de data, de … a …**, que olham o **dia do serviço**: o dia feito, o agendado ou, se ainda não foi marcado, o desejado) e os botões **Ativos**, **Cancelados** e **Todos**. Quando há filtro ligado aparece **Limpar filtros (N)**.
+A fileira dos contadores começa com **Tudo** (sem nenhum contador ligado). Acima deles ficam a **busca** (número, descrição, OP, prestador, quem pediu) e as listas de **tipo** e **prestador**. O botão **Mais filtros** abre o resto: **quem pediu** (com a opção **Só os que eu pedi**) e **setor** de quem pediu, o período (**dois campos de data, de … a …**, que olham o **dia do serviço**: o dia feito, o agendado ou, se ainda não foi marcado, o desejado) e os botões **Ativos**, **Cancelados** e **Todos**. Fechado, o botão diz quantos desses estão ligados: **Mais filtros (1)**. Quando há filtro ligado aparece **Limpar filtros (N)**.
 
 > **Dica:** por padrão a tela mostra o que está em aberto e o que terminou **nos últimos 120 dias**. Se houver serviços mais antigos de fora, uma linha avisa quantos são, com o botão **Mostrar todos**.
 
 ## O Quadro
+
+Clique no cartão para abrir o serviço. A borda **vermelha** marca o que é alerta (atrasado, choque de data, retorno atrasado) e a **âmbar**, o que é para hoje ou já passou do dia desejado. **No celular** o Quadro mostra uma etapa por vez: toque no nome da etapa, no alto, para trocar.
 
 O cartão mostra o tipo, o número (**TS-…**), a descrição, a ligação (OP, OS, demanda ou projeto), o prestador, o dia e o período, o valor combinado (só para quem vê valores) e os **selos**.
 
@@ -142,13 +149,21 @@ A Agenda mostra **a visita**, não cada carro. Uma visita é o mesmo agrupamento
 
 ## A Lista
 
-![A Lista dos serviços, em tabela](img/05-lista.jpg)
+![A Lista, com um serviço aberto ao lado](img/05-lista.jpg)
 
-A Lista tem os mesmos serviços, filtros e contadores em tabela, para conferência. A coluna **Veículo** mostra o modelo e a placa (ou o chassi) do carro, e, embaixo da descrição, aparecem as peças (ou **O que será pintado**, nos serviços de pintura). A coluna **Ações** fica fixa à direita. O menu **⋯** de cada linha é o mesmo do Quadro.
+À esquerda ficam os mesmos cartões do Quadro, separados por etapa (**Pago** e **Cancelado** começam fechados: clique no nome para abrir). Escolha um e, ao lado, aparece **tudo do serviço**: os dados, os anexos, o pagamento, a saída da vistoria, o histórico e os botões do próximo passo, **sem abrir janela**. Quando o cartão é um grupo de carros, ao lado vêm os carros, com a marcação e o **Ajustar os marcados**.
+
+O serviço que você passou de etapa **continua aberto ao lado**, já na etapa nova. Se você digitou algo e escolhe outro item antes de gravar, o sistema pergunta. No alto do serviço há dois botões pequenos: **copiar o link** e **abrir em janela**. No celular a Lista e o serviço se alternam: use **Voltar à lista de serviços**.
+
+## A Tabela
+
+![A Tabela dos serviços](img/27-tabela.jpg)
+
+A Tabela tem os mesmos serviços, filtros e contadores, uma linha por carro, para conferência. A coluna **Veículo** mostra o modelo e a placa (ou o chassi) do carro, e, embaixo da descrição, aparecem as peças (ou **O que será pintado**, nos serviços de pintura). A coluna **Ações** fica fixa à direita. O menu **⋯** de cada linha é o mesmo do Quadro.
 
 ## O Relatório do mês
 
-![O Relatório do mês: cartões, por prestador e por tipo](img/06-relatorio.jpg)
+![O Relatório do mês: totais, por prestador e por tipo](img/06-relatorio.jpg)
 
 O relatório responde: **quantos serviços cada prestador fez no mês, quanto estava combinado, quanto cobrou e o que ainda falta pedir ao Financeiro.**
 
@@ -171,6 +186,6 @@ Em **Por prestador**, clique no **nome do prestador** para abrir a lista dos ser
 
 > **Atenção:** **quem não vê valores** vê só as quantidades: sem colunas de dinheiro, sem o cartão **A pedir** (dizer que há serviço a pagar é dizer que há valor), e na planilha e na folha impressa também.
 
-> **Atenção:** se um serviço foi **agendado em mês anterior e continua sem baixa**, uma faixa **âmbar** avisa quantos são. Eles **não entram nas contas do mês**: confira na Lista, no filtro **Atrasados**.
+> **Atenção:** se um serviço foi **agendado em mês anterior e continua sem baixa**, uma faixa **âmbar** avisa quantos são. Eles **não entram nas contas do mês**: confira na aba **Serviços**, no contador **Atrasados**.
 
 > **Dica:** se a leitura do banco falhar, a faixa vermelha diz que **não foi possível ler** e oferece **Tentar de novo**. O relatório **nunca** mostra "nenhum serviço" no lugar de um erro, e não deixa os números de outro mês na tela como se fossem do mês escolhido.

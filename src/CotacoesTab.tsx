@@ -14,7 +14,8 @@ import Icone from './Icone';
 import { mdiTimerSand, mdiLinkVariant, mdiFormatListBulleted, mdiChartBar, mdiPlus, mdiRefresh, mdiFolderOutline, mdiCashMultiple,
   mdiBankOutline, mdiClose, mdiCheckCircleOutline, mdiCloseCircleOutline, mdiCheck, mdiFileDocumentOutline, mdiSendOutline, mdiContentSaveOutline,
   mdiWeb, mdiPrinterOutline, mdiCameraOutline, mdiEmailOutline, mdiPackageVariantClosed, mdiMagnify } from '@mdi/js';
-import { perfilComPoderes } from './utils/permissoes';
+import { perfilComPoderes, ehAdminOuGerente } from './utils/permissoes';
+import { raizDaCotacao, idsQueNaoVieram, TEXTO_DE_OUTRO_SETOR } from './FormacaoFamilia';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Opl } from './OpTipo';
 import type { Formacao } from './DominioTipos';
@@ -59,17 +60,10 @@ function calcItem(item: Livre, params: Livre) {
 }
 
 // ─── Visibilidade por setor (pedido do usuário em 24/09/2026) ─────────────────
-// setor da cotação: 'Comercial' | 'Licitações' | RESERVADO (só Admin/Gerente,
-// até alguém liberar pra um setor) | null (cotação de antes dessa regra —
-// vale pra todo mundo, igual sempre foi).
+// Etapa 17, onda 6e (25/12/2026): quem vê cada formação é regra do BANCO, não da tela: cada um vê as suas e as do setor, Admin e gerentes veem todas. Só eles marcam o setor.
+// Setor marcado: 'Comercial' | 'Licitações' | RESERVADO (não abre pela ligação com card ou licitação) | null (vale o setor de quem criou a primeira versão). Vale para a formação inteira.
 export const RESERVADO = 'reservado';
 export const SETORES_COTACAO = ['Comercial', 'Licitações'];
-const SETOR_POR_PERFIL: Record<string, string> = { 'Gerente Comercial': 'Comercial', 'Gerente de Licitações': 'Licitações' };
-/** Setor "dono" de quem está logado, pra saber o que ele cria e o que ele vê.
- *  null = perfil sem setor natural aqui (Admin, Gerente genérico...). */
-export function setorDoUsuario(perfil: string) {
-  return SETOR_POR_PERFIL[perfil] || (SETORES_COTACAO.includes(perfil) ? perfil : null);
-}
 
 const STATUS_CORES: Record<string, { label: string }> = {
   rascunho:          { label:'Rascunho' },
@@ -1212,10 +1206,7 @@ function ModalNovaCotacao({ currentUser, onClose, onSalvo }: { currentUser: Usua
       desconto_maximo_pct: 10,
       opl_numero:         opNumero.trim() || null,
       orgao_cliente:      nomeCliente.trim(),
-      criado_por:         currentUser?.email,
-      // Quem tem setor (Comercial/Licitações) já cria pro seu setor; Admin/
-      // Gerente sem setor cria "reservada" até liberar pra alguém.
-      setor:              setorDoUsuario(currentUser?.perfil) || RESERVADO,
+      criado_por:         currentUser?.nome || currentUser?.email,   // o nome, como as outras telas gravam; quem é a pessoa e o setor de origem é o banco que acha
     }]);
 
     setSalvando(false);
@@ -1397,30 +1388,27 @@ export default function CotacoesTab({ currentUser, onAbrirCrmCard }: { currentUs
     let q = supabase.from('cotacoes_precos').select('*').order('criado_em', { ascending: false });
     // Vendedores só veem cotações ativas ou acima de rascunho
     if (isVendedor) {
-      q = q.neq('status', 'rascunho');
-      // Visibilidade por setor (pedido do usuário em 24/09/2026): cada um só
-      // vê a cotação do seu setor + as sem setor definido (cotação antiga, de
-      // antes dessa regra — continua visível pra não sumir do dia pra noite).
-      // "Reservada" (setor === RESERVADO) só Admin/Gerente veem.
-      const meuSetor = setorDoUsuario(currentUser?.perfil);
-      q = meuSetor ? q.or(`setor.is.null,setor.eq.${meuSetor}`) : q.is('setor', null);
+      q = q.neq('status', 'rascunho');   // o setor não se filtra aqui: é regra do banco (onda 6e)
     }
     const { data, error } = await q;
     if (error) { setErroLista(error.message); setCarregando(false); return; }   // mantém a lista que já estava na tela
     setErroLista('');
     setCotacoes(data || []);
     setCarregando(false);
-  }, [isVendedor, currentUser?.perfil]);
+  }, [isVendedor]);
 
-  // Admin/Gerente decide quem vê a cotação: um setor, "reservada" (só
-  // Admin/Gerente) ou "legado" (sem setor — vale pra todo mundo, como sempre
-  // foi). Pedido do usuário em 24/09/2026.
+  // Admin/Gerente decide quem vê a cotação: um setor, "reservada" ou o setor de quem criou (pedido do usuário em 24/09/2026). A equipe do Comercial, que nesta tela vale como gerente, não marca:
+  // esconderia a de um colega, e o banco não aceitaria.
+  const podeMarcarSetor = ehAdminOuGerente(currentUser);
+  // A marca vale para a formação inteira: grava em todas as versões, porque a regra do banco lê a da primeira.
+  const setorMarcado = (c: Formacao) => { const raiz = raizDaCotacao(c); return (cotacoes.find(x => x.id === raiz) || c).setor || ''; };
   const liberarSetor = async (cotacao: Formacao, novoSetor: string | null) => {
-    const { error } = await supabase.from('cotacoes_precos').update({ setor: novoSetor }).eq('id', cotacao.id);
-    if (error) { alert('Não foi possível alterar o setor: ' + error.message); return; }
+    const raiz = raizDaCotacao(cotacao);
+    const { data: mudou, error } = await supabase.from('cotacoes_precos').update({ setor: novoSetor }).or(`id.eq.${raiz},versao_raiz_id.eq.${raiz}`).select('id');
+    if (error || !mudou?.length) { alert('Não foi possível alterar o setor: ' + (error?.message || 'nenhuma formação foi alterada. Atualize a tela e tente de novo.')); return; }
     logChange({ module: 'cotacoes', entityType: 'cotacoes_precos', entityId: cotacao.id, changeType: 'UPDATE',
-      oldRow: { setor: cotacao.setor }, newRow: { setor: novoSetor }, user: currentUser });
-    setCotacoes(prev => prev.map(c => c.id === cotacao.id ? { ...c, setor: novoSetor } : c));
+      oldRow: { setor: setorMarcado(cotacao) || null }, newRow: { setor: novoSetor }, user: currentUser });
+    setCotacoes(prev => prev.map(c => raizDaCotacao(c) === raiz ? { ...c, setor: novoSetor } : c));
   };
 
   const carregarPendentes = useCallback(async () => {
@@ -1519,7 +1507,7 @@ export default function CotacoesTab({ currentUser, onAbrirCrmCard }: { currentUs
         <div className="acn-cot-vazio">Carregando...</div>
       ) : cotacoesFiltradas.length === 0 ? (
         erroLista ? null : <div className="acn-cot-vazio">
-          Nenhuma cotação encontrada.
+          {cotacoes.length ? 'Nenhuma cotação encontrada.' : 'Nenhuma cotação sua ou do seu setor.'}
         </div>
       ) : (
         <div className="acn-cot-tabela">
@@ -1534,7 +1522,7 @@ export default function CotacoesTab({ currentUser, onAbrirCrmCard }: { currentUs
                 <th className="esq">Número</th>
                 <th className="esq">Nome</th>
                 <th className="esq">Status</th>
-                {isAdmin && <th className="esq">Setor</th>}
+                {podeMarcarSetor && <th className="esq">Setor</th>}
                 {!simplificada && <th className="esq">Tipo</th>}
                 {!simplificada && <th className="esq">Empresa</th>}
                 {!simplificada && <th className="esq">OP</th>}
@@ -1573,13 +1561,13 @@ export default function CotacoesTab({ currentUser, onAbrirCrmCard }: { currentUs
                       {!simplificada && c.criado_por && <div className="acn-ajuda">{c.criado_por}</div>}
                     </td>
                     <td><StatusBadge status={c.status!} /></td>
-                    {isAdmin && (
+                    {podeMarcarSetor && (
                       <td onClick={e => e.stopPropagation()}>
-                        <select value={c.setor || ''} onChange={e => liberarSetor(c, e.target.value || null)}
-                          title="Quem vê esta cotação"
-                          className={'acn-input acn-cot-setor' + (c.setor === RESERVADO ? ' reservado' : '')}>
-                          <option value="">— sem setor (legado, todo mundo vê) —</option>
-                          <option value={RESERVADO}>🔒 Reservada (só Admin/Gerente)</option>
+                        <select value={setorMarcado(c)} onChange={e => liberarSetor(c, e.target.value || null)}
+                          title="Quem vê esta formação (vale para todas as versões). Admin e gerentes veem sempre"
+                          className={'acn-input acn-cot-setor' + (setorMarcado(c) === RESERVADO ? ' reservado' : '')}>
+                          <option value="">— setor de quem criou —</option>
+                          <option value={RESERVADO}>🔒 Reservada (Admin, gerentes e quem criou)</option>
                           {SETORES_COTACAO.map(s => <option key={s} value={s}>{s}</option>)}
                         </select>
                       </td>
@@ -1673,17 +1661,24 @@ export function CotacoesCrmPanel({ oportunidadeId, currentUser, verCustos, verFo
   const [loading,    setLoading]    = useState(true);
   const [modalDesc,  setModalDesc]  = useState<Formacao | null>(null);
   const [erroLeitura, setErroLeitura] = useState('');   // 7.60: leitura que falha não pode parecer "nenhuma cotação vinculada"
+  const [deOutroSetor, setDeOutroSetor] = useState(0);   // onda 6e: formações ligadas ao card que a pessoa não vê (nunca viram "nenhuma")
 
   const isAdmin = ['Admin','Gerente','Gerente Comercial'].includes(perfilComPoderes(currentUser));
 
   const carregar = useCallback(async () => {
     setLoading(true);
-    const { data, error } = await supabase.from('cotacoes_precos').select('*')
-      .eq('crm_oportunidade_id', oportunidadeId!)
-      .order('criado_em', { ascending: false });
-    if (error) { setErroLeitura(error.message); setLoading(false); return; }
+    const [{ data, error }, { data: ligadas, error: erroLigadas }] = await Promise.all([
+      supabase.from('cotacoes_precos').select('*').eq('crm_oportunidade_id', oportunidadeId!).order('criado_em', { ascending: false }),
+      supabase.from('cotacoes_precos_vinculos').select('cotacao_id').eq('tipo', 'crm').eq('processo_id', oportunidadeId!),
+    ]);
+    if (error || erroLigadas) { setErroLeitura((error || erroLigadas)!.message); setLoading(false); return; }
+    // a ligada só pela tabela de vínculos (importada de outro processo) também entra na lista; a que o banco não entrega é de outro setor ou reservada
+    const faltam = idsQueNaoVieram((ligadas || []).map(l => l.cotacao_id), data || []);
+    const { data: vejo, error: erroVejo } = faltam.length ? await supabase.from('cotacoes_precos').select('*').in('id', faltam) : { data: [], error: null };
+    if (erroVejo) { setErroLeitura(erroVejo.message); setLoading(false); return; }
     setErroLeitura('');
-    setCotacoes(data || []);
+    setDeOutroSetor(idsQueNaoVieram(faltam, vejo || []).length);
+    setCotacoes([...(data || []), ...(vejo || [])]);
     setLoading(false);
   }, [oportunidadeId]);
 
@@ -1695,7 +1690,7 @@ export function CotacoesCrmPanel({ oportunidadeId, currentUser, verCustos, verFo
     erroLeitura
       ? <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as cotações deste card ({erroLeitura}). Isso não quer dizer que não haja cotação vinculada.</Faixa>
       : <div className="acn-cot-vazio">
-      Nenhuma cotação vinculada a este card.
+      {deOutroSetor ? TEXTO_DE_OUTRO_SETOR : 'Nenhuma cotação vinculada a este card.'}
     </div>
   );
 
@@ -1704,6 +1699,7 @@ export function CotacoesCrmPanel({ oportunidadeId, currentUser, verCustos, verFo
       {erroLeitura && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível reler as cotações deste card ({erroLeitura}); a lista abaixo é a da última leitura que deu certo.</Faixa>
       )}
+      {deOutroSetor > 0 && <div className="acn-ajuda" data-teste="cotacoes-outro-setor">Além destas: {TEXTO_DE_OUTRO_SETOR}</div>}
       {cotacoes.map(c => {
         const itens = c.itens || [];
         const prms  = c.parametros_globais || {};

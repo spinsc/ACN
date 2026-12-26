@@ -84,13 +84,13 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
       }
       if (lidas) setOpsPorCard(porCard);
       setOpsLidas(lidas);
-      // as formações de preço de cada card (o elo é `cotacoes_precos.crm_oportunidade_id`; cada versão é uma linha)
+      // as formações de preço de cada card (pela tabela de vínculos, que todos leem: conta também a de outro setor; cada versão é uma linha)
       const cots: Record<string, number> = {};
       let cotsLidas = true;
       for (let i = 0; i < ids.length && cotsLidas; i += 100) {
-        const { data: fp, error: errFp } = await supabase.from('cotacoes_precos').select('id,crm_oportunidade_id').in('crm_oportunidade_id', ids.slice(i, i + 100));
+        const { data: fp, error: errFp } = await supabase.from('cotacoes_precos_vinculos').select('cotacao_id,processo_id').eq('tipo', 'crm').in('processo_id', ids.slice(i, i + 100));
         if (errFp) { cotsLidas = false; break; }
-        (fp || []).forEach((x: Livre) => { cots[x.crm_oportunidade_id] = (cots[x.crm_oportunidade_id] || 0) + 1; });
+        (fp || []).forEach(x => { cots[x.processo_id] = (cots[x.processo_id] || 0) + 1; });
       }
       if (cotsLidas) setCotacoesPorCard(cots);
     } catch (e: any) { // any-ok: erro qualquer, só se lê a mensagem
@@ -310,7 +310,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
           onFechar={() => setFechar(null)}
           onGravado={async (cardAtualizado: CardCrm) => { setFechar(null); await carregar(true); setNovaOp(cardAtualizado); }} />
       )}
-      {/* a Nova OP ainda tem o visual dela (etapa 15): sai de dentro da tela nova para não misturar os dois */}
+      {/* a Nova OP abre por cima de tudo, fora da tela do Telecom */}
       {novaOp && createPortal(
         <NovaOpOsModal isOpen currentUser={currentUser} crmCard={novaOp} padroes={PADROES_DA_OP_TELECOM}
           onClose={() => { setNovaOp(null); carregar(true); }}

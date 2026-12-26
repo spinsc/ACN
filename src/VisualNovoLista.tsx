@@ -36,11 +36,13 @@ type Props<T> = {
   aviso?: React.ReactNode;
   /** nada escolhido */
   semEscolha?: React.ReactNode;
+  /** o aviso de que o registro aberto saiu da lista; `null` = a tela já diz o motivo (relendo, leitura recusada) */
+  avisoFora?: React.ReactNode | null;
   /** nome da lista para o leitor de tela e para o "Voltar" ("fila", "lista de pedidos") */
   rotulo?: string;
 };
 
-export function ListaDetalhe<T>({ itens, chave, escolhido, onEscolher, linha, ladoDaLinha, detalhe, ferramentas, grupos, grupoDe, compacta, aviso, semEscolha, rotulo = 'lista' }: Props<T>) {
+export function ListaDetalhe<T>({ itens, chave, escolhido, onEscolher, linha, ladoDaLinha, detalhe, ferramentas, grupos, grupoDe, compacta, aviso, semEscolha, avisoFora, rotulo = 'lista' }: Props<T>) {
   const raiz = useRef<HTMLDivElement>(null);
   const lista = useRef<HTMLDivElement>(null);
   const caixaDoDetalhe = useRef<HTMLDivElement>(null);
@@ -133,7 +135,7 @@ export function ListaDetalhe<T>({ itens, chave, escolhido, onEscolher, linha, la
             // a chave é o registro: trocar de item monta um detalhe novo; reler a lista, não
             <div key={escolhido} ref={caixaDoDetalhe} className="acn-vn-detalhe" tabIndex={-1}>
               {estreito && <button type="button" className="acn-vn-voltar" onClick={() => trocar(null)}><Icone path={mdiChevronLeft} size={22} />Voltar à {rotulo}</button>}
-              {item !== null && !naLista && <FaixaVn tom="info">Este registro não está mais na {rotulo} ao lado: mudou de situação ou o filtro o esconde.</FaixaVn>}
+              {item !== null && !naLista && avisoFora !== null && <FaixaVn tom="info">{avisoFora ?? <>Este registro não está mais na {rotulo} ao lado: mudou de situação ou o filtro o esconde.</>}</FaixaVn>}
               {item !== null ? detalhe(item) : <div className="acn-vn-vazio">Este registro não está na {rotulo}. Limpe a busca e os filtros ou escolha outro.</div>}
             </div>
           )}

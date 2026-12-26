@@ -6,7 +6,7 @@
 // Quantidade 0 desfaz a marca. A OC virar "Recebido" vale como chegada de todos os itens, sem precisar marcar nada aqui.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useEffect, useState } from 'react';
-import Icone from './Icone';
+import { JanelaVn } from './VisualNovoJanela';   // visual novo (etapa 12, 25/12/2026)
 import { bancoGeral as supabase } from './banco';
 import { logChange } from './AuditSystem';
 import { Botao, Faixa, Selo } from './Interface';
@@ -14,7 +14,7 @@ import { mostrarAviso } from './Feedback';
 import { lerValorDigitado } from './LerValor';
 import { itensDaOC, numeroDaOC, mesmoNome, marcarChegada, lerChegadasDe, lerDemandasQueEsperam, chegadaDoItem, entregaQueTrazOItem } from './EsperaDeMaterial';
 import { dataCurta, entregasDoPedido } from './ComprasEntregas';
-import { mdiPackageDown, mdiClose } from '@mdi/js';
+import { mdiPackageDown } from '@mdi/js';
 import type { Livre } from './LivreTipos';
 import type { ItemDaOC } from './EsperaDeMaterial';
 
@@ -78,14 +78,13 @@ export default function ModalChegadaDeItens({ pedido: pedidoRecebido, currentUse
   const esperaDe = (it: Livre) => estado.esperas.filter((x: Livre) => x.item.chave === it.chave && mesmoNome(x.item.nome, it.nome));
 
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className={`modal-box acn-modal-cadastro${varias ? ' acn-chegada-jan' : ''}`} role="dialog" aria-label="Chegada de itens da compra" data-teste="chegada-itens">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiPackageDown} size={16} /> Chegada de itens — {numeroDaOC(estado.pedido)}</span>
-          <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" onClick={onClose} disabled={salvando} />
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div className="acn-ajuda">{estado.pedido?.fornecedor || 'Fornecedor a definir'} · {estado.pedido?.descricao_material || ''}</div>
+    <JanelaVn className="acn-rec-jan" tamanho="media" teste="chegada-itens" nome="Chegada de itens da compra" titulo={`Chegada de itens — ${numeroDaOC(estado.pedido)}`} onFechar={() => { if (!salvando) onClose(); }}
+      sub={`${estado.pedido?.fornecedor || 'Fornecedor a definir'} · ${estado.pedido?.descricao_material || ''}`}
+      rodape={<>
+        <Botao variante="primario" icone={mdiPackageDown} disabled={salvando || recebida || !mudou.length || invalido || !!estado.erro} onClick={salvar}>{salvando ? 'Gravando…' : 'Registrar chegada'}</Botao>
+        <Botao onClick={onClose} disabled={salvando}>Fechar</Botao>
+      </>}>
+        <div className="acn-rec-corpo">
           <Faixa tom="info">
             Informe quantas unidades de cada item já chegaram, mesmo que o resto do pedido ainda não tenha vindo. Isso <strong>não</strong> recebe a OC (NF, conferência e estoque continuam no botão Receber);
             serve para liberar e avisar quem espera o item. Use 0 para desfazer.
@@ -121,11 +120,6 @@ export default function ModalChegadaDeItens({ pedido: pedidoRecebido, currentUse
           )}
           {erro && <Faixa tom="erro">{erro}</Faixa>}
         </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose} disabled={salvando}>Fechar</Botao>
-          <Botao variante="primario" icone={mdiPackageDown} disabled={salvando || recebida || !mudou.length || invalido || !!estado.erro} onClick={salvar}>{salvando ? 'Gravando…' : 'Registrar chegada'}</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

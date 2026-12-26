@@ -793,8 +793,6 @@ html body .sec-body.acn-sac-legenda { display: flex; flex-direction: column; ali
 .acn-mover-opcoes { display: flex; flex-direction: column; gap: 8px; }
 /* Registrar atendimento já realizado (30/10/2026): a janela de uma OS ou de várias do mesmo lote, com a lista para marcar */
 html body .modal-box.acn-modal-cadastro.acn-registro-jan { width: min(640px, 95vw); }
-/* E4 (17/11/2026): "Chegada de itens" de um pedido com vários fornecedores tem uma coluna a mais (a entrega de cada um); a janela de 500 px espremia o nome dos itens */
-html body .modal-box.acn-modal-cadastro.acn-chegada-jan { width: min(760px, 95vw); max-width: 760px; }
 .acn-registro-cab { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .acn-registro-lista { display: flex; flex-direction: column; gap: 4px; max-height: 220px; overflow: auto; border: 1px solid var(--acn-line); border-radius: 8px; padding: 6px; }
 .acn-registro-os { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; cursor: pointer; flex-wrap: wrap; }
@@ -3966,101 +3964,7 @@ body.dark .acn-rpl-dif { color: #a78bfa; }
 html body .acn-b.acn-rpl-link { height: auto; min-height: 0; padding: 0 4px; font-size: 11px; color: #7c3aed; text-decoration: underline; }
 body.dark .acn-b.acn-rpl-link { color: #a78bfa; }
 html body .acn-b.acn-rpl-salvar { flex: 1; }
-.acn-cet { margin-top: 12px; }
-.acn-cet-tit { display: inline-flex; align-items: center; gap: 6px; }
-.acn-cet-intro { margin-bottom: 8px; }
-.acn-cet-material { margin-top: 14px; padding-top: 10px; border-top: 2px solid var(--acn-line); }
-.acn-cet-aviso { margin-top: 8px; padding: 7px 10px; background: var(--acn-warn-soft); border: 1px solid color-mix(in srgb, var(--acn-warn) 35%, transparent); border-radius: 6px; }
-.acn-cet-aviso-tit { font-size: 13px; color: var(--acn-ink); }
-.acn-cet-aviso-txt { margin-top: 3px; font-size: 11px; color: var(--acn-text); }
-.acn-cet-perguntas { margin-top: 12px; }
-.acn-cet-sec { margin-bottom: 5px; font-size: 11px; font-weight: 800; color: var(--acn-info); }
-.acn-cet-sec.espaco { margin: 10px 0 4px; }
-.acn-cet-perg { margin-bottom: 7px; }
-.acn-cet-perg.filha { padding-left: 8px; border-left: 2px solid color-mix(in srgb, #4f46e5 25%, transparent); }
-.acn-cet-perg[data-nivel="1"] { margin-left: 16px; }
-.acn-cet-perg[data-nivel="2"] { margin-left: 32px; }
-.acn-cet-perg[data-nivel="3"] { margin-left: 48px; }
-.acn-cet-perg[data-nivel="4"] { margin-left: 64px; }
-.acn-cet-perg[data-nivel="5"] { margin-left: 80px; }
-.acn-cet-perg[data-nivel="6"] { margin-left: 96px; }
-.acn-cet-perg[data-nivel="7"] { margin-left: 112px; }
-.acn-cet-perg[data-nivel="8"] { margin-left: 128px; }
-.acn-cet-perg[data-nivel="9"] { margin-left: 144px; }
-.acn-cet-perg-cab { display: flex; align-items: center; gap: 6px; }
-.acn-cet-perg-txt { flex: 1; font-size: 13px; font-weight: 700; color: var(--acn-ink); }
-.acn-cet-alerta { margin-left: 14px; font-size: 11px; color: var(--acn-warn); }
-.acn-cet-opcao { display: flex; align-items: center; gap: 6px; margin: 2px 0 0 14px; }
-.acn-cet-opcao-txt { flex: 1; display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; font-size: 12px; color: var(--acn-ink); }
-html body .acn-b.acn-cet-mini { height: auto; min-height: 0; padding: 1px 7px; font-size: 11px; }
-html body .acn-b.acn-cet-x { color: var(--acn-bad); }
-.acn-cet-nova { margin-top: 3px; }
-.acn-cet-mat { margin-top: 10px; padding: 10px; background: var(--acn-surface-2); border: 1px solid color-mix(in srgb, var(--acn-info) 30%, transparent); border-radius: 7px; }
-.acn-cet-linha { display: flex; align-items: center; gap: 6px; padding: 2px 0; font-size: 12px; }
-.acn-cet-acao { min-width: 60px; font-weight: 800; color: var(--acn-ok); }
-.acn-cet-acao.remover { color: var(--acn-bad); }
-.acn-cet-mat-nome { flex: 1; display: inline-flex; align-items: center; gap: 5px; flex-wrap: wrap; color: var(--acn-ink); }
-.acn-cet-rot { margin-top: 3px; font-size: 11px; color: var(--acn-info); }
-.acn-cet-ind { margin-left: 10px; }
-.acn-cet-form { margin-top: 10px; padding: 8px 10px; background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: 6px; }
-.acn-cet-grade { display: grid; grid-template-columns: minmax(0, 2fr) 70px 110px minmax(0, 1.6fr) auto; gap: 6px; align-items: center; }
-@media (max-width: 760px) { .acn-cet-grade { grid-template-columns: 1fr 1fr; } }
-/* Regras de chicote e suporte por veículo (etapa 3, 15/10/2026): só aparência */
-.acn-cet-regra { margin: 8px 0; padding: 8px 10px; background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: 6px; }
-.acn-cet-regra-cab { display: flex; align-items: center; gap: 6px; }
-.acn-cet-regra-nome { flex: 1; font-size: 13px; color: var(--acn-ink); }
-.acn-cet-regra-se { margin: 2px 0 4px; font-size: 12px; color: var(--acn-info); }
-.acn-cet-grade-regra { display: grid; grid-template-columns: 170px minmax(0, 1fr) 80px auto; gap: 6px; align-items: center; margin-top: 4px; }
-@media (max-width: 760px) { .acn-cet-grade-regra { grid-template-columns: 1fr 1fr; } }
-.acn-cet-regra-salvar { margin-top: 10px; }
-.acn-cet-copiar { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--acn-line); }
-.acn-cet-copiar-opcoes { display: flex; flex-direction: column; gap: 5px; margin-top: 8px; font-size: 12px; color: var(--acn-ink); }
-.acn-cet-copiar-opcoes label { display: flex; align-items: center; gap: 6px; }
-.acn-pdv-cab svg, .acn-pdv-resp-item svg, .acn-cet-perg-txt svg, .acn-cet-opcao-txt svg, .acn-cet-alerta svg, .acn-cet-aviso-tit svg, .acn-rpl-aviso svg, .acn-cet-form svg { display: inline-block !important; vertical-align: -2px; }
-/* Redesenho da Estrutura de instalação (16/10/2026, pedido do usuário): perguntas recolhidas com o uso de cada resposta, itens escolhidos por busca, regra lida em uma frase,
-   cobertura das combinações e simulador. Só os tons e as medidas do guia (--acn-*); o tema escuro vem das próprias variáveis. */
-.acn-cet-itens { display: flex; flex-direction: column; gap: 6px; }
-.acn-cet-chips { display: flex; flex-wrap: wrap; gap: 4px; }
-.acn-cet-chip { display: inline-flex; align-items: center; gap: 1px; }
-.acn-cet-editor { margin: 6px 0 8px 14px; padding: 8px 10px; background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: 6px; display: flex; flex-direction: column; gap: 6px; }
-.acn-cet-editor-tit { font-size: 12px; font-weight: 800; color: var(--acn-ink); }
-.acn-cet-editor-acoes { display: flex; gap: 6px; }
-.acn-cet-frase { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 4px; }
-.acn-cet-pal { font-size: 11px; font-weight: 800; color: var(--acn-info); }
-.acn-cet-resumo { display: flex; flex-wrap: wrap; gap: 4px; margin: 3px 0 0 26px; }
-.acn-cet-todas { display: flex; gap: 6px; margin-bottom: 4px; }
-.acn-cet-perg-txt { cursor: pointer; }
-html body .acn-b.acn-cet-alterna { height: auto; min-height: 0; padding: 0 2px; }
-.acn-cet-regra.editando { border-color: var(--acn-warn); }
-.acn-cet-previa { margin-top: 6px; }
-.acn-cet-form > .acn-input { width: 100%; box-sizing: border-box; }
-.acn-cet-cob { display: flex; flex-direction: column; gap: 6px; margin-top: 6px; }
-.acn-cet-cob-resumo { margin: 2px 0; }
-.acn-cet-cob-linha { display: grid; gap: 8px; align-items: center; padding: 5px 8px; border: 1px solid var(--acn-line); border-radius: 6px; font-size: 12px; color: var(--acn-ink); }
-.acn-cet-cob-linha.cab { border: 0; padding-bottom: 0; font-size: 11px; font-weight: 800; color: var(--acn-info); }
-.acn-cet-cob-linha[data-estado="definir"] { background: var(--acn-warn-soft); }
-.acn-cet-cob-acoes { display: inline-flex; gap: 4px; justify-content: flex-end; }
-.acn-cet-cob-linha[data-colunas="1"] { grid-template-columns: repeat(1, minmax(0, 1fr)) minmax(0, 1.3fr) 200px; }
-.acn-cet-cob-linha[data-colunas="2"] { grid-template-columns: repeat(2, minmax(0, 1fr)) minmax(0, 1.3fr) 200px; }
-.acn-cet-cob-linha[data-colunas="3"] { grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.3fr) 200px; }
-.acn-cet-cob-linha[data-colunas="4"] { grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 1.3fr) 200px; }
-.acn-cet-cob-linha[data-colunas="5"] { grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 1.3fr) 200px; }
-.acn-cet-cob-linha[data-colunas="6"] { grid-template-columns: repeat(6, minmax(0, 1fr)) minmax(0, 1.3fr) 200px; }
-@media (max-width: 760px) { .acn-cet-cob-linha[data-colunas] { grid-template-columns: 1fr; } .acn-cet-cob-linha.cab { display: none; } }
-.acn-cet-sim { display: flex; flex-direction: column; gap: 4px; }
-.acn-cet-sim-linha { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1.4fr) auto; gap: 6px; align-items: center; font-size: 12px; }
-@media (max-width: 760px) { .acn-cet-sim-linha { grid-template-columns: 1fr; } }
-.acn-cet-sim-perg { color: var(--acn-ink); }
-/* celular (16/10/2026): os botões da pergunta e da resposta descem para a linha de baixo em vez de espremer o texto; os campos do formulário da regra ficam um por linha;
-   etiqueta comprida (item com nome grande) quebra em vez de vazar do cartão */
-@media (max-width: 760px) {
-  .acn-cet-perg-cab, .acn-cet-opcao { flex-wrap: wrap; }
-  .acn-cet-perg-txt, .acn-cet-opcao-txt { min-width: 0; flex: 1 1 12rem; }
-  .acn-cet-grade-regra, .acn-cet-grade { grid-template-columns: minmax(0, 1fr); }
-  .acn-cet-grade-regra > span:empty, .acn-cet-grade > span:empty { display: none; }
-  .acn-cet-form .acn-input { min-width: 0; max-width: 100%; }
-}
-html body .acn-cet-frase .acn-selo, html body .acn-cet-chip .acn-selo { white-space: normal; text-align: left; }
+.acn-pdv-cab svg, .acn-pdv-resp-item svg, .acn-rpl-aviso svg { display: inline-block !important; vertical-align: -2px; }
 
 /* Veículos (12e55, 09/10/2026): painel da Tabela FIPE, fotos do carro na abertura da OP e o cadastro/edição/seleção de veículo. Só aparência.
    O tom do painel da FIPE (catálogo velho = vermelho, em dia = verde) vem de [data-fip]; o botão de tirar foto fica redondo sobre a miniatura. */
@@ -7665,7 +7569,7 @@ html body .acn-kb-card.acn-kb-lote > .acn-b:not(#acn) { white-space: normal; hei
 .acn-quadro > * { min-width: 0; }
 .acn-quadro-titulo { min-width: 0; overflow-wrap: anywhere; }
 /* 3.7 e 3.8 Selo de texto longo (Engenharia › Estruturas, cabeçalhos do PCP, FOB/CIF das OPs): quebra em vez de passar da borda */
-html body :is(.acn-cet-perg-txt, .sec-hdr.acn-alm-hdr-atencao, .sec-hdr.acn-pcp-hdr-marca, .acn-ats-fob) .acn-selo { white-space: normal; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
+html body :is(.sec-hdr.acn-alm-hdr-atencao, .sec-hdr.acn-pcp-hdr-marca, .acn-ats-fob) .acn-selo { white-space: normal; max-width: 100%; overflow-wrap: anywhere; text-align: left; }
 .acn-ats-fob { max-width: 100%; min-width: 0; }
 
 /* ── L4 (19/11/2026): coluna "Ações" presa à direita nas tabelas que rolam para o lado (marcada por ColunaAcoesFixa.ts); tabela que cabe na tela não muda ── */
@@ -8242,10 +8146,7 @@ html body:not(.dark) .acn-empty.erro { color: var(--acn-bad); }
 body.dark .acn-empty.erro { color: #fca5a5 !important; }
 .acn-hp-mais { padding: 8px; }
 /* 24/12/2026: a janela do histórico da estrutura (ConfigEstruturaTela) */
-html body .modal-box.acn-cet-hist { max-width: 1000px; width: 96vw; }
-.acn-cet-hist .acn-filtros .acn-input { flex: 1 1 260px; min-width: 0; }
-.acn-cet-hist-q { white-space: nowrap; }
-.acn-cet-hist .acn-texto-longo, .acn-rel-hx .acn-texto-longo { max-width: none; } .acn-rel-hx .acn-ajuda { margin-bottom: 10px; }   /* a frase da mudança e as demandas da pessoa são a coluna que interessa */
+.acn-rel-hx .acn-texto-longo { max-width: none; } .acn-rel-hx .acn-ajuda { margin-bottom: 10px; }   /* a frase da mudança e as demandas da pessoa são a coluna que interessa */
 .acn-nop-rot-leve { font-weight: 400; }
 .acn-vcd-sel.acn-nop-veic-un { min-width: 0; }
 .acn-sac-agenda { padding: 12px 12px 0; }

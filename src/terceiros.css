@@ -1,7 +1,7 @@
 /* Serviços de terceiros (22/11/2026). Só as cores e medidas do design system (--acn-*), então o modo escuro vem junto. Prefixo acn-terc-. */
 
-.acn-terc { display: grid; gap: 12px; min-width: 0; }
-.acn-terc > * { min-width: 0; }
+.acn-terc:not(.acn-vn) { display: grid; gap: 12px; min-width: 0; }
+.acn-terc:not(.acn-vn) > * { min-width: 0; }
 
 /* Janelas. O peso da regra empata com `.acn-modal-cadastro` (design.css), senão a largura de 500 px da janela padrão vence e a janela perde a grade; max-width junto, como nas outras janelas largas.
    O corpo da janela é uma coluna que rola: o que tem rolagem própria (a tabela dos carros) não pode encolher até sumir, então nada dentro dele encolhe. */
@@ -35,7 +35,7 @@ html body .modal-box.acn-modal-cadastro.acn-terc-box-p { width: min(520px, 95vw)
 .acn-terc-janela { margin: 0; }
 
 /* ═══ T2: quadro (o modelo é o das Viagens: grade de colunas, cada uma com a sua rolagem) ═══ */
-.acn-terc-quadro { display: grid; grid-template-columns: repeat(3, minmax(250px, 1fr)); gap: 12px; align-items: start; overflow-x: auto; padding-bottom: 6px; }
+.acn-terc-quadro:not(.acn-vn-quadro) { display: grid; grid-template-columns: repeat(3, minmax(250px, 1fr)); gap: 12px; align-items: start; overflow-x: auto; padding-bottom: 6px; }
 .acn-terc-quadro.c4 { grid-template-columns: repeat(4, minmax(250px, 1fr)); }
 .acn-terc-quadro.c5 { grid-template-columns: repeat(5, minmax(235px, 1fr)); }   /* 01/12/2026: com "Pagamento solicitado" e "Pago" */
 .acn-terc-quadro.c6 { grid-template-columns: repeat(6, minmax(235px, 1fr)); }
@@ -47,11 +47,12 @@ html body .modal-box.acn-modal-cadastro.acn-terc-box-p { width: min(520px, 95vw)
 .acn-terc-col-corpo { padding: 8px; display: flex; flex-direction: column; gap: 8px; min-height: 64px; max-height: 72vh; overflow-y: auto; }
 .acn-terc-col-vazia { padding: 10px; text-align: center; font-size: 12px; color: var(--acn-muted); }
 
-.acn-terc-card { background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r2); padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; cursor: pointer; min-width: 0; }
-.acn-terc-card:hover { border-color: var(--acn-ink); }
+.acn-terc-card:where(:not(.acn-vn-kc)) { background: var(--acn-surface); border: 1px solid var(--acn-line); border-radius: var(--acn-r2); padding: 8px 10px; display: flex; flex-direction: column; gap: 5px; font-size: 12px; cursor: pointer; min-width: 0; }
+.acn-terc-card:where(:not(.acn-vn-kc)):hover { border-color: var(--acn-ink); }
 .acn-terc-card:focus-visible { outline: 2px solid var(--acn-brand); outline-offset: 1px; }
 .acn-terc-card.arrastavel { cursor: grab; }
-.acn-terc-grupo { border-left: 3px solid var(--acn-brand); }   /* o cartão que junta vários carros da mesma venda se distingue pela faixa na borda */
+
+.acn-terc-grupo:not(.acn-vn-kc) { border-left: 3px solid var(--acn-brand); }   /* o cartão que junta vários carros da mesma venda se distingue pela faixa na borda */
 .acn-terc-card-cab { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; }
 .acn-terc-card-id { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; min-width: 0; }
 .acn-terc-card-id strong { font-size: 13px; overflow-wrap: anywhere; color: var(--acn-ink); }
@@ -217,7 +218,7 @@ html body .acn-terc-modelo-texto:not(#acn) { width: 100%; min-width: 0; box-sizi
 
 /* ═══ Celular e tablet em pé: as três colunas do quadro viram uma pilha (A definir, depois Agendado, depois Realizado), sem rolar para o lado; a agenda vira uma lista de dias, só os que têm visita ═══ */
 @media (max-width: 760px) {
-  .acn-terc-quadro, .acn-terc-quadro.c4, .acn-terc-quadro.c5, .acn-terc-quadro.c6, .acn-terc-quadro.c1 { grid-template-columns: minmax(0, 1fr); overflow-x: visible; }
+  .acn-terc-quadro:not(.acn-vn-quadro) { grid-template-columns: minmax(0, 1fr); overflow-x: visible; }
   .acn-terc-col-corpo { max-height: none; }
   .acn-terc-hist-quando { display: block; }
 

@@ -84,6 +84,7 @@ async function preencherNovaCotacao(page, item) {
   await page.evaluate(() => { document.querySelector('.acn-cmp-largo')?.scrollIntoView(); });
   // o formulário da cotação nova é o último ComposicaoCotacao da Mesa
   const botoes = await page.$$('.modal-box .acn-cmp-comp .acn-selbusca-btn');
+  await botoes[botoes.length - 1].evaluate(b => b.scrollIntoView({ block: 'center' })); await espera(200);   // o rodapé da janela é fixo
   await botoes[botoes.length - 1].click();
   await espera(300);
   await page.keyboard.type('ZZ FORNECEDOR NOVO');

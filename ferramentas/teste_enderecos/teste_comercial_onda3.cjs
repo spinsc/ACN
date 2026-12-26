@@ -94,7 +94,7 @@ async function cena(nome, op, usuario, fn, escritaDaCena = escrita) {
 }
 
 async function abrirEdicao(page) {
-  await page.goto(BASE + '#/crm/opls', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
+  await page.goto(BASE + '#/crm/opls?ver=tabela', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
   await page.waitForFunction((n) => document.body.innerText.includes(n), { timeout: 60000 }, OP.opl); await espera(1500);
   await page.evaluate(() => document.querySelector('button[aria-label="Mais ações desta OP"]').click()); await espera(500);
   if (!(await clicar(page, 'Editar a OP', '.acn-menu'))) await clicar(page, 'Editar a OP');
@@ -110,9 +110,9 @@ const arrastarParaPerdido = async (page) => {
   if (!pegou) return false;
   await espera(300);   // a tela precisa registrar qual card está no arrasto
   return page.evaluate(() => {
-    const col = [...document.querySelectorAll('.acn-crm-col')].find((c) => c.querySelector('.acn-crm-cab-l1')?.innerText.toLowerCase().includes('perdido'));
+    const col = [...document.querySelectorAll('.acn-crm-col')].find((c) => c.querySelector('header')?.innerText.toLowerCase().includes('perdido'));
     if (!col) return false;
-    const alvo = col.querySelector('.acn-crm-zona') || col;
+    const alvo = col;
     alvo.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }));
     alvo.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() })); return true;
   });

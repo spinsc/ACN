@@ -1,0 +1,16 @@
+/* Engenharia no visual novo (etapa 9, 25/12/2026): a moldura e a aba Análise. O Quadro está em engenhariaquadro.css. */
+.acn-eng > .acn-vn { flex: 0 0 auto; }
+.acn-eng .acn-vn-conteudo > .acn-faixa { margin: 0 0 14px; }
+.acn-eng .acn-eng-dica { margin: 0 0 10px; }
+/* a lista de OS tem altura própria: a página continua embaixo */
+.acn-eng-ld { display: flex; height: clamp(320px, calc(100dvh - 420px), 460px); border-top: 1px solid var(--acn-vn-linha); }
+.acn-eng-ld[data-poucas] { height: 320px; }
+.acn-eng-ld .acn-vn-itens, .acn-eng-ld .acn-vn-ld[data-estreito] .acn-vn-itens { padding-bottom: 12px; }
+.acn-eng-ld .acn-vn-detalhe, .acn-eng-ld .acn-vn-ld[data-estreito] .acn-vn-detalhe { padding-bottom: 20px; }
+.acn-eng-notas { display: grid; gap: 6px; }
+.acn-eng-notas > div { padding: 8px 12px; border: 1px solid var(--acn-vn-linha); border-radius: 8px; background: var(--acn-vn-folha); }
+.acn-eng-notas span { font-size: 12px; color: var(--acn-vn-apagado); }
+.acn-eng-notas p { margin: 2px 0 0; font-size: 14px; color: var(--acn-vn-tinta); white-space: pre-wrap; overflow-wrap: anywhere; }
+.acn-vn .acn-eng-campo { margin: 14px 0 0; }
+html body .acn-vn .acn-eng-campo > .acn-input:not(#acn) { width: 100%; box-sizing: border-box; }
+@media print { .acn-eng-ld { height: auto; } }

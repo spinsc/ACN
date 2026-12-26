@@ -152,3 +152,5 @@ html body button.acn-fveic-op:not(#acn) { background: none; border: 0; padding: 
 .acn-emis-quebra { word-break: break-all; }
 .acn-emis-pre { max-height: 220px; overflow: auto; white-space: pre-wrap; }
 .acn-emis-erro { color: var(--acn-bad); }
+/* janelas da conferência nota × pedido (JanelaVn): o meio da janela não tem espaço entre os blocos */
+.acn-cnf-jan .acn-vn-janela-meio { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }

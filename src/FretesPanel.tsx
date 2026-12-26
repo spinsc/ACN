@@ -7,7 +7,7 @@
 // As regras do quadro (coluna, selos, filtros, ordem, números) estão em FretesQuadro.ts; as peças de tela, em FretesQuadroTela.tsx; a janela "Novo frete", em FretesNovo.tsx.
 import { escHtml } from './EscaparHtml';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { mdiAlertOutline, mdiCalendarOutline, mdiCheck, mdiClockOutline, mdiClose, mdiContentCopy, mdiContentSaveOutline, mdiLightbulbOnOutline, mdiLink, mdiLinkVariant, mdiMapMarkerOutline, mdiOpenInNew, mdiPaperclip, mdiPencilOutline, mdiPlus, mdiRefresh, mdiTrashCanOutline, mdiTrayArrowDown, mdiTrayArrowUp, mdiTruckFastOutline, mdiViewColumnOutline, mdiFormatListBulleted, mdiTruckCheckOutline } from '@mdi/js';
+import { mdiAlertOutline, mdiCalendarOutline, mdiCheck, mdiClockOutline, mdiClose, mdiContentCopy, mdiContentSaveOutline, mdiChevronDown, mdiChevronUp, mdiLightbulbOnOutline, mdiLink, mdiLinkVariant, mdiMapMarkerOutline, mdiOpenInNew, mdiPaperclip, mdiPencilOutline, mdiPlus, mdiRefresh, mdiTrashCanOutline, mdiTrayArrowDown, mdiTrayArrowUp, mdiTruckFastOutline } from '@mdi/js';
 import { bancoLogistica as supabase } from './banco';
 import { SeriaisDaCarga } from './SeriaisDaCarga';
 import type { Database } from './banco/tipos.logistica';
@@ -21,7 +21,10 @@ import { acharAproveitamentos } from './AproveitamentoFrete';
 import { logChange, useUnreadMap, useMarkAsRead } from './AuditSystem';
 import { resolverMencoesRespondidas } from './MencaoTextarea';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
-import { hojeISO, Botao, BotaoFechar, Chips, Selo, Faixa } from './Interface';
+import { hojeISO, Botao, Chips, Selo, Faixa } from './Interface';
+import { BarraVn, BuscaVn, LinhaVn, ParteVn, TelaVn, VisaoVn } from './VisualNovo';   // visual novo (etapa 12, 25/12/2026)
+import { JanelaVn } from './VisualNovoJanela';
+import { useCelular } from './Celular';
 import { freteComOutroEndereco, destinoDoFrete } from './MudancaDeVenda';
 import type { ItemMenu } from './Interface';
 import Icone from './Icone';
@@ -39,13 +42,13 @@ import { copiarTexto } from './CopiarTexto';
 import { lerPaginado } from './LerPaginado';
 import { colunasDoQuadro, COLUNA_DOS_CANCELADOS, DIRECOES, DIRECOES_VALIDAS, FILTROS_DO_QUADRO, FILTROS_VALIDOS, dataBR, diaDe, estaEmAberto, estaNaJanelaDoQuadro, freteCombinaComABusca, idDaCotacaoMaisBarata, passaNaDirecao, passaNoFiltro, passoAte, resumoDoQuadro, selosDoFrete, situacaoDoFrete, textoParaPedirCotacao, ehDeSaida } from './FretesQuadro';
 import type { ContextoDoFrete, FiltroDoQuadro, NivelPendente, SituacaoDoFrete } from './FretesQuadro';
-import { EtapasDoFrete, ListaDeFretes, QuadroDeFretes, ResumoDosFretes, TagDoSentido } from './FretesQuadroTela';
+import { EtapasDoFrete, ListaDosFretes, QuadroDeFretes, ResumoDosFretes, TabelaDeFretes, TagDoSentido } from './FretesQuadroTela';
 import { NovoFreteModal } from './FretesNovo';
 import { lerRetiradasEOps } from './RetiradasDados';   // 4.6 (15/12/2026): coleta combinada e carga retirada
 import type { RetiradasLidas } from './RetiradasDados';
 import { montarLinhas, resumoDasRetiradas, selosDaRetirada } from './Retiradas';
 import type { RetiradaLida } from './Retiradas';
-import { paraFreteDaRetirada, RetiradaDoFrete, RetiradasDaLogistica } from './RetiradasTela';
+import { paraFreteDaRetirada, RetiradaDoFrete, RetiradasDaLogistica, visaoDasRetiradas } from './RetiradasTela';
 import { previsaoPelaCotacao, rastreioParaGravar } from './FretePrazoDaCotacao';   // 4.5 (15/12/2026)
 // 11/12/2026: saída conjunta (OPs de envio que saem no mesmo dia): o frete da OP do grupo fica "Pronto para sair" e sai com o grupo
 import { membrosDoGrupo, prontidaoDaSaida, seloDoFreteNaSaida, statusAoLiberarOFrete, STATUS_PRONTO_PARA_SAIR, type SaidaConjunta } from './SaidaConjunta';
@@ -55,11 +58,14 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import { codigoDaEmpresa, rotuloDaEmpresa } from './Empresas';
 import type { Opl } from './OpTipo';
 import './terceiros.css';
-import './fretes.css';
+import './visual-novo-pcp.css';
+import './visual-novo-adaptacao.css';
+import './visual-novo-terceiros.css';
+import './visual-novo-fretes.css';
 
 type FreteAtualizacao = Database['public']['Tables']['pcp_fretes']['Update'];
 const VAZIO_COTACAO_FRETE = { transportadora_nome: '', valor: '', condicao_pagamento: '', prazo_entrega: '' };
-const VISOES_VALIDAS = ['quadro', 'lista', 'retiradas'];
+const VISOES_VALIDAS = ['quadro', 'lista', 'tabela', 'retiradas'];   // 25/12/2026: "lista" passou a ser a lista com o frete ao lado; a de antes, com todas as colunas, é "tabela"
 
 async function uploadArquivoFrete(file: File, pasta: string): Promise<{ url: string; nome: string; error?: string }> {
   const nomeLimpo = file.name.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-zA-Z0-9.\-_]/g, '_');
@@ -72,6 +78,10 @@ async function uploadArquivoFrete(file: File, pasta: string): Promise<{ url: str
 
 
 export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogado }) {
+  const celular = useCelular();
+  const [escolhido, setEscolhido] = useState<string | null>(null);   // o frete aberto ao lado, na Lista
+  const [verAproveitamento, setVerAproveitamento] = useState(false);
+  const [, redesenhar] = useState(0);   // a visão das Retiradas (Lista ou Tabela) mora no navegador; trocar redesenha a moldura
   const [fretes, setFretes] = useState<FreteLog[]>([]);
   const { naoLidoSet: fretesNaoLidos } = useUnreadMap('pcp_fretes', fretes.map((f)=>f.id), currentUser);
   const [pedidosCompra, setPedidosCompra] = useState<Livre[]>([]);
@@ -964,7 +974,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
   const possoAprovar = !!nivelAtivo && souAprovadorParaFrete(nivelAtivo);
   const maisBarata = idDaCotacaoMaisBarata(cotacoes);
   // a aprovação só existe quando o valor passa da alçada; frete que já saiu sem passar por ela mostra a etapa pulada (sem o valor, vale que passou)
-  const passouPelaAprovacao = !m || m.valor_frete == null || alcadasFrete.some(a => Number(a.valor_minimo) <= Number(m.valor_frete || 0));
+  const passouPelaAprovacaoDe = (f: FreteLog) => f.valor_frete == null || alcadasFrete.some(a => Number(a.valor_minimo) <= Number(f.valor_frete || 0));
   const cancelarEFechar = async () => { if (m && await cancelarFrete(m)) fecharModalFrete(); };
   const faltaParaConfirmar = [!vencedoraId && 'escolher a transportadora vencedora', !justificativa.trim() && 'escrever a justificativa'].filter(Boolean).join(' e ');
   // 04/12/2026 ("Uma operação, dois CNPJ"): o frete é de UM CNPJ, e ninguém o digita: o banco grava ao criar (pela OP, pela OS ou pela compra ligada). Frete anterior à regra
@@ -973,34 +983,14 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
   const temDadosDoTransporte = !!m && !!(opDoFrete || empresaDoFrete || m.cnpj_cpf_pagador || m.cep_origem || m.cep_destino || m.cnpj_cpf_remetente || m.cnpj_cpf_destinatario || m.valor_nota ||
     m.quantidade_volumes || m.peso_total || m.medida_altura || m.medida_largura || m.medida_comprimento || m.destino_endereco);
 
-  return (
-    <div className="acn-fre">
-      {/* ── a barra: busca, novo frete e atualizar ── */}
-      <div className="acn-fre-barra">
-        <input className="acn-input acn-fre-busca" type="search" placeholder="Buscar por frete, OP, destino, transportadora, CT-e, rastreio…" aria-label="Buscar fretes" value={busca} onChange={e => setBusca(e.target.value)} />
-        <Botao variante="primario" icone={mdiPlus} onClick={() => setNovoAberto(direcao === 'inbound' ? 'inbound' : 'outbound')}>Novo frete</Botao>
-        <Botao variante="secundario" icone={mdiRefresh} disabled={loading} onClick={() => { void fetchAll(); }}>{loading ? 'Atualizando…' : 'Atualizar'}</Botao>
-      </div>
-
-      {!emRetiradas && <ResumoDosFretes resumo={resumo} carregando={!lido} filtro={filtro} aoFiltrar={(x: FiltroDoQuadro) => setFiltro(x)} />}
-
-      <div className="acn-fre-filtros">
-        {!emRetiradas && <Chips rotulo="Sentido do frete" ativo={direcao} onChange={id => setDirecao(id || 'todas')}
-          itens={DIRECOES.map(d => ({ id: d.id, rotulo: d.rotulo, titulo: d.dica, contagem: contagemDaDirecao[d.id], icone: d.id === 'inbound' ? mdiTrayArrowDown : d.id === 'outbound' ? mdiTrayArrowUp : undefined }))} />}
-        <Chips rotulo="Visão" ativo={visao} onChange={id => setVisao(id || 'quadro')}
-          itens={[
-            { id: 'quadro', rotulo: 'Quadro', icone: mdiViewColumnOutline }, { id: 'lista', rotulo: 'Lista', icone: mdiFormatListBulleted },
-            { id: 'retiradas', rotulo: 'Retiradas', icone: mdiTruckCheckOutline, titulo: 'Coleta combinada e carga retirada: o FOB esperando o cliente e a coleta dos fretes. "Em trânsito" quer dizer só que a transportadora foi escolhida.', contagem: retiradasLidas.erro ? undefined : aguardandoRetirada },
-          ]} />
-      </div>
-      {!emRetiradas && (
-        <div className="acn-fre-filtros">
-          <Chips rotulo="Filtrar fretes" ativo={filtro} onChange={id => setFiltro(id || 'todos')}
-            itens={FILTROS_DO_QUADRO.map(x => ({ id: x.id, rotulo: x.rotulo, titulo: x.dica, contagem: x.id === 'todos' ? undefined : contagemDoFiltro[x.id] }))} />
-          <label className="acn-fre-tudo"><input type="checkbox" checked={mostrarAntigos} onChange={e => setMostrarAntigos(e.target.checked)} /> Mostrar entregues há mais de 30 dias</label>
-        </div>
-      )}
-
+  // ── A moldura (visual novo, etapa 12, 25/12/2026) ──
+  const temFretes = lido && fretes.length > 0;
+  const mostraLista = visao === 'lista' && temFretes;
+  // Quadro e Lista ocupam a altura da tela e rolam por dentro; a Tabela rola com a página, e o Quadro também no celular
+  const rola = !(mostraLista || (visao === 'quadro' && temFretes && !celular) || (emRetiradas && lido && visaoDasRetiradas() === 'lista'));
+  const temFaixas = !!erroDeLeitura || (lido && !emRetiradas && ((semEntregaLista.length > 0 && filtro !== 'sem-entrega') || !!saidas.erro || saidas.lista.length > 0)) || (!emRetiradas && aproveitamentos.length > 0);
+  const faixas = temFaixas && (
+    <div className="acn-pcp-faixas acn-fre-faixas">
       {erroDeLeitura && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={() => { void fetchAll(); }}>Tentar de novo</Botao>}>
           Não foi possível ler os fretes: {erroDeLeitura}. {lido ? 'O quadro mostra o que foi lido da última vez.' : ''}
@@ -1027,21 +1017,23 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
           de fora de propósito: sem data não dá pra afirmar que é o mesmo período,
           e sugerir junção errada sai mais caro que não sugerir. */}
       {!emRetiradas && aproveitamentos.length > 0 && (
-        <div className="sec-card acn-aprov">
-          <div className="sec-hdr">
-            <span className="acn-aprov-titulo-cab">
-              <Icone path={mdiLightbulbOnOutline} size={16} /> Aproveitamento de frete — {aproveitamentos.length} oportunidade(s)
-            </span>
-            <span className="acn-aprov-janela">
-              Mesma região, entrega em até{' '}
-              <select className="acn-input acn-select-mini" value={janelaDias} onChange={e => setJanelaDias(Number(e.target.value))}>
-                <option value={7}>7 dias (mesma semana)</option>
-                <option value={15}>15 dias</option>
-                <option value={30}>30 dias</option>
-              </select>
-            </span>
+        <section className="acn-vn-cartao acn-fre-aprov" data-teste="aproveitamento">
+          <div className="acn-fre-aprov-cab">
+            <button type="button" aria-expanded={verAproveitamento} onClick={() => setVerAproveitamento(v => !v)}>
+              <Icone path={mdiLightbulbOnOutline} size={18} /><span>Aproveitamento de frete: {aproveitamentos.length} oportunidade(s) de juntar envios</span><Icone path={verAproveitamento ? mdiChevronUp : mdiChevronDown} size={20} />
+            </button>
+            {verAproveitamento && (
+              <span className="acn-aprov-janela">
+                Mesma região, entrega em até{' '}
+                <select className="acn-input acn-select-mini" aria-label="Prazo entre as entregas" value={janelaDias} onChange={e => setJanelaDias(Number(e.target.value))}>
+                  <option value={7}>7 dias (mesma semana)</option>
+                  <option value={15}>15 dias</option>
+                  <option value={30}>30 dias</option>
+                </select>
+              </span>
+            )}
           </div>
-          <div className="sec-body acn-aprov-corpo">
+          {verAproveitamento && <div className="acn-aprov-corpo">
             {aproveitamentos.map(g => (
               <div key={g.chave} className="acn-aprov-grupo">
                 <div className="acn-aprov-topo">
@@ -1068,30 +1060,72 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
                 </div>
               </div>
             ))}
-          </div>
-        </div>
+          </div>}
+        </section>
       )}
 
-      {!lido && !erroDeLeitura && <div className="acn-empty">Lendo os fretes…</div>}
+    </div>
+  );
+  const barra = (
+    <div className="acn-pcp-topo acn-fre-barra acn-fre-filtros" data-aberta={mostraLista && escolhido ? '' : undefined}>
+      <BarraVn direita={<>
+        <VisaoVn ativo={visao} onChange={id => setVisao(id || 'quadro')}
+          itens={[
+            { id: 'quadro', rotulo: 'Quadro', titulo: 'Os fretes por etapa; soltar um cartão noutra etapa abre a janela do passo' },
+            { id: 'lista', rotulo: 'Lista', titulo: 'Um frete por vez, com a rota, a carga e o próximo passo ao lado' },
+            { id: 'tabela', rotulo: 'Tabela', titulo: 'Todas as colunas' },
+            { id: 'retiradas', rotulo: 'Retiradas', titulo: 'Coleta combinada e carga retirada: o FOB esperando o cliente e a coleta dos fretes. "Em trânsito" quer dizer só que a transportadora foi escolhida.', contagem: retiradasLidas.erro ? undefined : aguardandoRetirada },
+          ]} />
+        <Botao variante="secundario" icone={mdiRefresh} disabled={loading} title={loading ? 'Atualizando…' : 'Atualizar'} aria-label="Atualizar" onClick={() => { void fetchAll(); }} />
+        <Botao variante="primario" icone={mdiPlus} onClick={() => setNovoAberto(direcao === 'inbound' ? 'inbound' : 'outbound')}>Novo frete</Botao>
+      </>}>
+        <BuscaVn className="acn-fre-busca" valor={busca} onChange={setBusca} dica="Frete, OP, destino, transportadora, CT-e, rastreio…" aria-label="Buscar fretes" />
+        {!emRetiradas && <Chips rotulo="Sentido do frete" ativo={direcao} onChange={id => setDirecao(id || 'todas')}
+          itens={DIRECOES.map(d => ({ id: d.id, rotulo: d.rotulo, titulo: d.dica, contagem: contagemDaDirecao[d.id], icone: d.id === 'inbound' ? mdiTrayArrowDown : d.id === 'outbound' ? mdiTrayArrowUp : undefined }))} />}
+        {!emRetiradas && (
+          <div className="acn-fre-linha">
+            <Chips rotulo="Filtrar fretes" ativo={filtro} onChange={id => setFiltro(id || 'todos')}
+              itens={FILTROS_DO_QUADRO.map(x => ({ id: x.id, rotulo: x.rotulo, titulo: x.dica, contagem: x.id === 'todos' ? undefined : contagemDoFiltro[x.id] }))} />
+            <label className="acn-fre-tudo"><input type="checkbox" checked={mostrarAntigos} onChange={e => setMostrarAntigos(e.target.checked)} /> Mostrar entregues há mais de 30 dias</label>
+          </div>
+        )}
+      </BarraVn>
+      {!emRetiradas && <ResumoDosFretes resumo={resumo} carregando={!lido} filtro={filtro} aoFiltrar={(x: FiltroDoQuadro) => setFiltro(x)} />}
+    </div>
+  );
+  const retiradaDe = (f: FreteLog) => ehDeSaida(f) && (
+    <RetiradaDoFrete frete={f} retirada={retiradaPorFrete.get(String(f.id)) ?? null} op={retiradasLidas.ops.get(String(f.vinculo_id ?? '')) ?? null} lidas={retiradasLidas} usuario={currentUser}
+      aoMudar={() => { void fetchAll(true); }} />
+  );
+
+  return (
+    <>
+    <TelaVn className="acn-fre acn-tcv" rola={rola} barra={<>{faixas}{barra}</>}>
+      {!lido && !erroDeLeitura && <div className="acn-vn-vazio">Lendo os fretes…</div>}
       {lido && !emRetiradas && fretes.length === 0 && !erroDeLeitura && (
-        <div className="acn-empty">
+        <div className="acn-vn-vazio">
           Nenhum frete registrado ainda.
           <div><Botao variante="primario" icone={mdiPlus} onClick={() => setNovoAberto('outbound')}>Registrar o primeiro frete</Botao></div>
         </div>
       )}
       {lido && emRetiradas && (
         <RetiradasDaLogistica fretes={fretes} lidas={retiradasLidas} carregando={false} busca={busca} usuario={currentUser}
-          aoRecarregar={() => { void fetchAll(true); }} aoAbrirFrete={f => { void abrirModalFrete(f); }} />
+          aoTrocarVisao={() => redesenhar(n => n + 1)} aoRecarregar={() => { void fetchAll(true); }} aoAbrirFrete={f => { void abrirModalFrete(f); }} />
       )}
-      {lido && fretes.length > 0 && visao === 'quadro' && (
+      {temFretes && visao === 'quadro' && (
         <QuadroDeFretes colunas={colunas} fretes={visiveis} ctx={ctx} verValor={verValor} naoLidos={fretesNaoLidos as Set<string>}
           aoAbrir={f => { void abrirModalFrete(f); }} aoSoltar={levarPara} itensDoMenu={itensDoMenu} />
       )}
-      {lido && fretes.length > 0 && visao === 'lista' && (
+      {mostraLista && (
+        <ListaDosFretes fretes={visiveis} todos={fretes} ctx={ctx} verValor={verValor} naoLidos={fretesNaoLidos as Set<string>} erro={!!erroDeLeitura} buscando={!!busca.trim()} escolhido={escolhido} aoEscolher={setEscolhido}
+          aoAbrir={f => { void abrirModalFrete(f); }} itensDoMenu={itensDoMenu} passouPelaAprovacao={passouPelaAprovacaoDe} retirada={retiradaDe} />
+      )}
+      {temFretes && visao === 'tabela' && (
         visiveis.length === 0
           ? <div className="acn-empty">Nenhum frete com este filtro.</div>
-          : <ListaDeFretes fretes={visiveis} ctx={ctx} verValor={verValor} naoLidos={fretesNaoLidos as Set<string>} aoAbrir={f => { void abrirModalFrete(f); }} itensDoMenu={itensDoMenu} />
+          : <TabelaDeFretes fretes={visiveis} ctx={ctx} verValor={verValor} naoLidos={fretesNaoLidos as Set<string>} aoAbrir={f => { void abrirModalFrete(f); }} itensDoMenu={itensDoMenu} />
       )}
+    </TelaVn>
 
       {novoAberto && (
         <NovoFreteModal pedidosCompra={pedidosCompra} currentUser={currentUser} direcaoInicial={novoAberto}
@@ -1100,53 +1134,20 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
 
       <datalist id="acn-fre-transportadoras">{transportadoras.map(t => <option key={t} value={t} />)}</datalist>
 
-      {/* ── A JANELA DO FRETE ── */}
+      {/* ── A JANELA DO FRETE: ao lado, a carga e a data; no meio, o passo em que o frete está ── */}
       {m && sitModal && (
-        <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) fecharModalFrete(); }}>
-          <div className="modal-box acn-modal-cadastro acn-fre-jan" role="dialog" aria-label={`Frete ${m.descricao}`}>
-            <div className="acn-modal-cab">
-              <span className="modal-title">Frete — {m.descricao}</span>
-              <div className="acn-opl-cab-acoes">
-                <Botao variante="discreto" pequeno icone={mdiLink} title="Copiar o link deste pedido de frete para colar numa mensagem ou e-mail" aria-label="Copiar o link deste pedido de frete" onClick={() => copiarLinkDoRegistroComAviso('logistica', 'frete', String(m.id), 'do pedido de frete')} />
-                <BotaoFechar onClick={fecharModalFrete} />
-              </div>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="acn-fre-topo">
-                <TagDoSentido f={m} />
-                <Selo status={m.status} />
-                {selosModal.map(x => <Selo key={x.chave} familia={x.familia} ponto={false} title={x.dica}>{x.texto}</Selo>)}
-              </div>
-              <EtapasDoFrete situacao={sitModal} passouPelaAprovacao={passouPelaAprovacao} />
-              {ehDeSaida(m) && (
-                <RetiradaDoFrete frete={m} retirada={retiradaPorFrete.get(String(m.id)) ?? null} op={retiradasLidas.ops.get(String(m.vinculo_id ?? '')) ?? null} lidas={retiradasLidas} usuario={currentUser}
-                  aoMudar={() => { void fetchAll(true); }} />
-              )}
-              <div className="acn-fre-rota-jan"><Icone path={mdiMapMarkerOutline} size={15} /> {m.origem || '—'} → {m.destino || '—'}</div>
-
-              {dicaDoPasso && estaEmAberto(m) && <Faixa tom="info" icone={mdiLightbulbOnOutline}>{dicaDoPasso}</Faixa>}
-
-              {m.vinculo_desc && (
-                <Faixa tom="info" icone={mdiLinkVariant}>
-                  Vinculado a {m.vinculo_tipo === 'licitacao' ? 'Licitação' : 'OP/OS'}: {m.vinculo_desc}
-                </Faixa>
-              )}
-
-              {/* 16/12/2026: os seriais da OP (ou desta remessa) à vista enquanto a Logística cota o frete; só lidos com a janela aberta */}
-              {(m.vinculo_tipo === 'op_os' || m.vinculo_tipo === 'opl') && m.vinculo_id && <SeriaisDaCarga opl_id={String(m.vinculo_id)} frete_id={String(m.id)} />}
-
-              {/* OP FOB (o cliente paga o frete) não passa pela cotação: se um frete foi ligado a ela por outro caminho, a Logística precisa saber antes de cotar (15/10/2026) */}
-              {opDoFrete?.frete_responsavel === 'FOB' && (
-                <Faixa tom="atencao" icone={mdiAlertOutline}>
-                  A OP {opDoFrete.opl} está marcada como <strong>FOB — frete por conta do cliente</strong>. Em geral ela não passa por cotação: confirme com o Comercial antes de cotar.
-                </Faixa>
-              )}
-
-              {m.status === 'Cancelado' && <Faixa tom="erro" icone={mdiAlertOutline}>{m.observacoes || 'Frete cancelado.'}</Faixa>}
-
+        <JanelaVn className="acn-fre-jan" tamanho="media" nome={`Frete ${m.descricao}`} titulo={`Frete — ${m.descricao}`} onFechar={fecharModalFrete} ladoPrimeiro
+          sub={<><Icone path={mdiMapMarkerOutline} size={15} /> {m.origem || '—'} → {m.destino || '—'}</>}
+          selos={<div className="acn-fre-topo">
+            <TagDoSentido f={m} />
+            <Selo status={m.status} />
+            {selosModal.map(x => <Selo key={x.chave} familia={x.familia} ponto={false} title={x.dica}>{x.texto}</Selo>)}
+          </div>}
+          acoes={<Botao variante="discreto" icone={mdiLink} title="Copiar o link deste pedido de frete para colar numa mensagem ou e-mail" aria-label="Copiar o link deste pedido de frete" onClick={() => copiarLinkDoRegistroComAviso('logistica', 'frete', String(m.id), 'do pedido de frete')} />}
+          lado={<>
               {/* a data prevista muda: a transportadora pediu mais prazo, o cliente adiou… */}
               {estaEmAberto(m) && (
-                <div className="acn-fre-prev">
+                <div className="acn-pcp-caixa acn-fre-prev">
                   <span><Icone path={mdiCalendarOutline} size={15} /> Entrega prevista: <strong>{m.data_prevista ? dataBR(m.data_prevista) : 'sem data'}</strong></span>
                   {novaPrevista == null
                     ? <Botao pequeno icone={mdiPencilOutline} onClick={() => setNovaPrevista(diaDe(m.data_prevista) || '')}>Reprogramar</Botao>
@@ -1161,48 +1162,43 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
               )}
 
               {temDadosDoTransporte && (
-                <div className="acn-quadro acn-dados-grade">
-                  {empresaDoFrete && <div data-frete-empresa={empresaDoFrete}><strong>Empresa do frete:</strong> {rotuloDaEmpresa(empresaDoFrete)} <span className="acn-fraco">({codigoDaEmpresa(m.empresa) ? 'gravada no frete' : 'a da OP ligada'})</span></div>}
-                  {m.cnpj_cpf_pagador && <div><strong>Pagador:</strong> {m.cnpj_cpf_pagador}</div>}
-                  {(m.cep_origem || m.cep_destino) && <div><strong>CEP:</strong> {m.cep_origem || '—'} → {m.cep_destino || '—'}</div>}
+                <ParteVn titulo="Dados do transporte">
+                <div className="acn-pcp-caixa acn-fre-dados">
+                  {empresaDoFrete && <div data-frete-empresa={empresaDoFrete}><LinhaVn nome="Empresa do frete">{rotuloDaEmpresa(empresaDoFrete)} <span className="acn-fraco">({codigoDaEmpresa(m.empresa) ? 'gravada no frete' : 'a da OP ligada'})</span></LinhaVn></div>}
+                  {m.cnpj_cpf_pagador && <LinhaVn nome="Pagador">{m.cnpj_cpf_pagador}</LinhaVn>}
+                  {(m.cep_origem || m.cep_destino) && <LinhaVn nome="CEP">{m.cep_origem || '—'} → {m.cep_destino || '—'}</LinhaVn>}
                   {/* endereço completo que o vendedor informou ao gerar a OP, copiado na embalagem (15/10/2026) */}
                   {m.destino_endereco
-                    ? <div><strong>Endereço de entrega:</strong> {m.destino_endereco}{m.destino && ` — ${m.destino}`}</div>
-                    : m.vinculo_tipo === 'op_os' && <div><strong>Endereço de entrega:</strong> <span className="acn-fraco">completo não informado (só CEP, cidade e UF) — peça ao vendedor</span></div>}
+                    ? <LinhaVn nome="Endereço de entrega">{m.destino_endereco}{m.destino && ` — ${m.destino}`}</LinhaVn>
+                    : m.vinculo_tipo === 'op_os' && <LinhaVn nome="Endereço de entrega"><span className="acn-fraco">completo não informado (só CEP, cidade e UF) — peça ao vendedor</span></LinhaVn>}
                   {(m.destino_destinatario || m.destino_telefone) && (
-                    <div><strong>Quem recebe:</strong> {[m.destino_destinatario, m.destino_telefone].filter(Boolean).join(' · ')}</div>
+                    <LinhaVn nome="Quem recebe">{[m.destino_destinatario, m.destino_telefone].filter(Boolean).join(' · ')}</LinhaVn>
                   )}
-                  {m.cnpj_cpf_remetente && <div><strong>Remetente:</strong> {m.cnpj_cpf_remetente}</div>}
-                  {m.cnpj_cpf_destinatario && <div><strong>Destinatário:</strong> {m.cnpj_cpf_destinatario}</div>}
+                  {m.cnpj_cpf_remetente && <LinhaVn nome="Remetente">{m.cnpj_cpf_remetente}</LinhaVn>}
+                  {m.cnpj_cpf_destinatario && <LinhaVn nome="Destinatário">{m.cnpj_cpf_destinatario}</LinhaVn>}
                   {/* 27/11/2026: frete sem o CPF/CNPJ digitado mostra o do cliente da OP ligada (digitado na OP, do cadastro ou, por último, o de faturamento, sempre dizendo de onde veio) */}
                   {!m.cnpj_cpf_destinatario && docDaOp && (
-                    <div><strong>CPF/CNPJ do cliente:</strong> {formatarDocumento(docDaOp.documento)}{RODAPE_DA_ORIGEM[docDaOp.origem] && <span className="acn-fraco"> ({RODAPE_DA_ORIGEM[docDaOp.origem]})</span>}</div>
+                    <LinhaVn nome="CPF/CNPJ do cliente">{formatarDocumento(docDaOp.documento)}{RODAPE_DA_ORIGEM[docDaOp.origem] && <span className="acn-fraco"> ({RODAPE_DA_ORIGEM[docDaOp.origem]})</span>}</LinhaVn>
                   )}
-                  {m.valor_nota && <div><strong>Valor NF:</strong> {fmt(m.valor_nota)}</div>}
+                  {m.valor_nota && <LinhaVn nome="Valor NF">{fmt(m.valor_nota)}</LinhaVn>}
                   {!m.valor_nota && opDoFrete && verValor && (
                     valorNfDaOp != null
-                      ? <div><strong>Valor da NF-e:</strong> {fmt(valorNfDaOp)} <span className="acn-fraco">(valor total da OP)</span></div>
-                      : <div><strong>Valor da NF-e:</strong> <span className="acn-fraco">a OP não tem valor total lançado</span></div>
+                      ? <LinhaVn nome="Valor da NF-e">{fmt(valorNfDaOp)} <span className="acn-fraco">(valor total da OP)</span></LinhaVn>
+                      : <LinhaVn nome="Valor da NF-e"><span className="acn-fraco">a OP não tem valor total lançado</span></LinhaVn>
                   )}
-                  {m.quantidade_volumes && <div><strong>Volumes:</strong> {m.quantidade_volumes}</div>}
-                  {m.peso_total && <div><strong>Peso:</strong> {String(m.peso_total).replace('.', ',')} kg</div>}
+                  {m.quantidade_volumes && <LinhaVn nome="Volumes">{m.quantidade_volumes}</LinhaVn>}
+                  {m.peso_total && <LinhaVn nome="Peso">{String(m.peso_total).replace('.', ',')} kg</LinhaVn>}
                   {/* em cm: é a unidade que a embalagem do Almoxarifado grava (os fretes reais têm de 10 a 100); aqui estava escrito "m" */}
                   {(m.medida_altura || m.medida_largura || m.medida_comprimento) ? (
-                    <div><strong>Medidas (AxLxC):</strong> {m.medida_altura || '—'} x {m.medida_largura || '—'} x {m.medida_comprimento || '—'} cm</div>
+                    <LinhaVn nome="Medidas (AxLxC)">{m.medida_altura || '—'} x {m.medida_largura || '—'} x {m.medida_comprimento || '—'} cm</LinhaVn>
                   ) : (
-                    <div><strong>Medidas (AxLxC):</strong> <span className="acn-fraco">não informadas</span></div>
+                    <LinhaVn nome="Medidas (AxLxC)"><span className="acn-fraco">não informadas</span></LinhaVn>
                   )}
-                  <div><strong>Aberto por:</strong> {m.criado_por_nome || '—'} · {dataBR(m.criado_em)}</div>
+                  <LinhaVn nome="Aberto por">{m.criado_por_nome || '—'} · {dataBR(m.criado_em)}</LinhaVn>
                 </div>
+                </ParteVn>
               )}
 
-              {/* Onda 3 do Comercial (3.3): o Comercial corrigiu o endereço da OP e o frete já não estava em cotação */}
-              {opDoFrete && m.direcao !== 'inbound' && m.status !== 'Entregue' && m.status !== 'Cancelado' && freteComOutroEndereco(m, opDoFrete) && (
-                <div data-teste="endereco-diferente">
-                  <Faixa tom="erro" icone={mdiAlertOutline}>O endereço da OP {opDoFrete.opl} é diferente do deste frete: {destinoDoFrete(opDoFrete).destino_endereco || destinoDoFrete(opDoFrete).destino}, CEP {destinoDoFrete(opDoFrete).cep_destino}. Confira antes de despachar.</Faixa>
-                </div>
-              )}
-              {erroDadosDaOp && <Faixa tom="atencao" icone={mdiAlertOutline}>{erroDadosDaOp} O CPF/CNPJ e o valor da NF-e podem estar incompletos aqui; feche e abra o frete de novo.</Faixa>}
               {opDoFrete && !m.cnpj_cpf_destinatario && (!docDaOp || docDaOp.origem !== 'op') && !erroDadosDaOp && (
                 <div className="acn-quadro acn-log-doc">
                   {docDaOp
@@ -1236,6 +1232,65 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
                   </Botao>
                 )}
               </div>
+
+              {retiradaDe(m)}
+          </>}
+          rodape={<>
+              {sitModal === 'cotacao' && (
+                <>
+                  <Botao variante="primario" icone={mdiCheck} onClick={() => { void confirmarFreteComVencedora(); }} disabled={confirmando || cotacoes.length === 0 || !vencedoraId || !justificativa.trim()}>
+                    {confirmando ? 'Confirmando...' : 'Confirmar transportadora'}
+                  </Botao>
+                </>
+              )}
+              {sitModal === 'aprovacao' && nivelAtivo && (
+                <>
+                  <Botao variante="primario" icone={mdiCheck} onClick={() => { void aprovarNivelFreteAtivo(); }} disabled={respondendoAprovacao || !possoAprovar} title={possoAprovar ? undefined : `Só aprova: ${aprovadoresDoNivel.join(', ') || '—'}`}>
+                    {respondendoAprovacao ? 'Processando...' : 'Aprovar'}
+                  </Botao>
+                  <Botao variante="perigo" icone={mdiClose} onClick={() => { void rejeitarNivelFreteAtivo(); }} disabled={respondendoAprovacao || !possoAprovar} title={possoAprovar ? undefined : `Só aprova: ${aprovadoresDoNivel.join(', ') || '—'}`}>Rejeitar</Botao>
+                </>
+              )}
+              {sitModal === 'pronto' && (
+                <Botao variante="primario" icone={mdiTruckFastOutline} disabled={registrandoSaida} onClick={() => { void registrarSaidaDoFrete(); }}>
+                  {registrandoSaida ? 'Registrando…' : m.vinculo_id && saidaDaOp.get(String(m.vinculo_id)) ? 'Registrar a saída do grupo' : 'Registrar a saída'}
+                </Botao>
+              )}
+              {sitModal === 'transito' && (
+                <Botao variante="primario" icone={mdiCheck} onClick={() => { void marcarEntregue(); }} disabled={!canhotoFile || enviandoCanhoto}>
+                  {enviandoCanhoto ? 'Enviando...' : !canhotoFile ? 'Marcar como entregue (anexe o canhoto)' : 'Marcar como entregue'}
+                </Botao>
+              )}
+              <Botao onClick={fecharModalFrete}>Fechar</Botao>
+              {sitModal === 'cotacao' && faltaParaConfirmar && cotacoes.length > 0 && <span className="acn-ajuda acn-fre-rodape-dica">Falta {faltaParaConfirmar}.</span>}
+              {estaEmAberto(m) && <Botao variante="perigo-sec" icone={mdiTrashCanOutline} className="acn-fre-rodape-fim" onClick={() => { void cancelarEFechar(); }}>Cancelar frete</Botao>}
+          </>}>
+            <div className="acn-fre-corpo">
+              <EtapasDoFrete situacao={sitModal} passouPelaAprovacao={passouPelaAprovacaoDe(m)} />
+              {dicaDoPasso && estaEmAberto(m) && <Faixa tom="info" icone={mdiLightbulbOnOutline}>{dicaDoPasso}</Faixa>}
+              {m.status === 'Cancelado' && <Faixa tom="info" icone={mdiAlertOutline}>{m.observacoes || 'Frete cancelado.'}</Faixa>}
+              {/* Onda 3 do Comercial (3.3): o Comercial corrigiu o endereço da OP e o frete já não estava em cotação */}
+              {opDoFrete && m.direcao !== 'inbound' && m.status !== 'Entregue' && m.status !== 'Cancelado' && freteComOutroEndereco(m, opDoFrete) && (
+                <div data-teste="endereco-diferente">
+                  <Faixa tom="erro" icone={mdiAlertOutline}>O endereço da OP {opDoFrete.opl} é diferente do deste frete: {destinoDoFrete(opDoFrete).destino_endereco || destinoDoFrete(opDoFrete).destino}, CEP {destinoDoFrete(opDoFrete).cep_destino}. Confira antes de despachar.</Faixa>
+                </div>
+              )}
+              {erroDadosDaOp && <Faixa tom="atencao" icone={mdiAlertOutline}>{erroDadosDaOp} O CPF/CNPJ e o valor da NF-e podem estar incompletos aqui; feche e abra o frete de novo.</Faixa>}
+              {/* OP FOB (o cliente paga o frete) não passa pela cotação: se um frete foi ligado a ela por outro caminho, a Logística precisa saber antes de cotar (15/10/2026) */}
+              {opDoFrete?.frete_responsavel === 'FOB' && (
+                <Faixa tom="atencao" icone={mdiAlertOutline}>
+                  A OP {opDoFrete.opl} está marcada como <strong>FOB — frete por conta do cliente</strong>. Em geral ela não passa por cotação: confirme com o Comercial antes de cotar.
+                </Faixa>
+              )}
+
+              {m.vinculo_desc && (
+                <Faixa tom="info" icone={mdiLinkVariant}>
+                  Vinculado a {m.vinculo_tipo === 'licitacao' ? 'Licitação' : 'OP/OS'}: {m.vinculo_desc}
+                </Faixa>
+              )}
+
+              {/* 16/12/2026: os seriais da OP (ou desta remessa) à vista enquanto a Logística cota o frete; só lidos com a janela aberta */}
+              {(m.vinculo_tipo === 'op_os' || m.vinculo_tipo === 'opl') && m.vinculo_id && <SeriaisDaCarga opl_id={String(m.vinculo_id)} frete_id={String(m.id)} />}
 
               {editEmb && (
                 <div className="acn-quadro">
@@ -1284,7 +1339,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
               {/* ── COTAÇÃO ── */}
               {sitModal === 'cotacao' && (
                 <>
-                  <div className="acn-quadro-titulo acn-titulo-solto">Cotações das transportadoras{!loadingCotacoes && cotacoes.length > 0 ? ` (${cotacoes.length})` : ''}</div>
+                  <h3 className="acn-fre-parte">Cotações das transportadoras{!loadingCotacoes && cotacoes.length > 0 ? ` (${cotacoes.length})` : ''}</h3>
                   {loadingCotacoes ? (
                     <div className="acn-empty">Carregando...</div>
                   ) : (
@@ -1407,7 +1462,7 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
                     <div><strong>Valor:</strong> {fmt(m.valor_frete)}</div>
                     <div><strong>Justificativa:</strong> {m.justificativa_vencedora}</div>
                   </div>
-                  <div className="acn-quadro-titulo acn-titulo-solto">Níveis de aprovação</div>
+                  <h3 className="acn-fre-parte">Níveis de aprovação</h3>
                   {loadingCotacoes && <div className="acn-empty">Carregando...</div>}
                   <div className="acn-lista-niveis">
                     {historicoAprov.map(a => (
@@ -1502,41 +1557,8 @@ export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogad
                 </div>
               )}
             </div>
-
-            {/* ── O RODAPÉ: o que dá para fazer neste passo ── */}
-            <div className="acn-modal-rodape">
-              {estaEmAberto(m) && <Botao variante="perigo-sec" icone={mdiTrashCanOutline} className="acn-fre-rodape-esq" onClick={() => { void cancelarEFechar(); }}>Cancelar frete</Botao>}
-              <Botao onClick={fecharModalFrete}>Fechar</Botao>
-              {sitModal === 'cotacao' && (
-                <>
-                  {faltaParaConfirmar && cotacoes.length > 0 && <span className="acn-ajuda acn-fre-rodape-dica">Falta {faltaParaConfirmar}.</span>}
-                  <Botao variante="primario" icone={mdiCheck} onClick={() => { void confirmarFreteComVencedora(); }} disabled={confirmando || cotacoes.length === 0 || !vencedoraId || !justificativa.trim()}>
-                    {confirmando ? 'Confirmando...' : 'Confirmar transportadora'}
-                  </Botao>
-                </>
-              )}
-              {sitModal === 'aprovacao' && nivelAtivo && (
-                <>
-                  <Botao variante="perigo" icone={mdiClose} onClick={() => { void rejeitarNivelFreteAtivo(); }} disabled={respondendoAprovacao || !possoAprovar} title={possoAprovar ? undefined : `Só aprova: ${aprovadoresDoNivel.join(', ') || '—'}`}>Rejeitar</Botao>
-                  <Botao variante="primario" icone={mdiCheck} onClick={() => { void aprovarNivelFreteAtivo(); }} disabled={respondendoAprovacao || !possoAprovar} title={possoAprovar ? undefined : `Só aprova: ${aprovadoresDoNivel.join(', ') || '—'}`}>
-                    {respondendoAprovacao ? 'Processando...' : 'Aprovar'}
-                  </Botao>
-                </>
-              )}
-              {sitModal === 'pronto' && (
-                <Botao variante="primario" icone={mdiTruckFastOutline} disabled={registrandoSaida} onClick={() => { void registrarSaidaDoFrete(); }}>
-                  {registrandoSaida ? 'Registrando…' : m.vinculo_id && saidaDaOp.get(String(m.vinculo_id)) ? 'Registrar a saída do grupo' : 'Registrar a saída'}
-                </Botao>
-              )}
-              {sitModal === 'transito' && (
-                <Botao variante="primario" icone={mdiCheck} onClick={() => { void marcarEntregue(); }} disabled={!canhotoFile || enviandoCanhoto}>
-                  {enviandoCanhoto ? 'Enviando...' : !canhotoFile ? 'Marcar como entregue (anexe o canhoto)' : 'Marcar como entregue'}
-                </Botao>
-              )}
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
-    </div>
+    </>
   );
 }

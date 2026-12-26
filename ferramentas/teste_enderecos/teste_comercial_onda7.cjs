@@ -180,7 +180,7 @@ const abrirJanela = async (page) => {
 
   // F — anotar pelo menu do card conta como mexida: o card sai de "Parados"
   if (SO.includes('F')) await cena('F', USUARIO_ADMIN, {}, async ({ page, gravacoes }) => {
-    await page.evaluate(() => { const c = [...document.querySelectorAll('.acn-crm-rolax .acn-kcard')].find((x) => x.innerText.includes('ZZTESTE Parado')); c.querySelector('button[aria-haspopup]').click(); });
+    await page.evaluate(() => { const c = [...document.querySelectorAll('.acn-crm-rolax .acn-crm-card')].find((x) => x.innerText.includes('ZZTESTE Parado')); c.querySelector('button[aria-haspopup]').click(); });
     await espera(500);
     await page.evaluate(() => { [...document.querySelectorAll('[role="menuitem"]')].find((b) => /andamento/i.test(b.innerText)).click(); });
     const campo = '[placeholder^="Descreva o andamento"], [data-placeholder^="Descreva o andamento"]';
@@ -196,7 +196,7 @@ const abrirJanela = async (page) => {
   if (SO.includes('G')) await cena('G', USUARIO_ADMIN, {}, async ({ page, gravacoes }) => {
     await page.evaluate(() => { const c = [...document.querySelectorAll('.acn-crm-card')].find((x) => x.innerText.includes('ZZTESTE Sem contato')); c.dispatchEvent(new DragEvent('dragstart', { bubbles: true, dataTransfer: new DataTransfer() })); });
     await espera(300);
-    await page.evaluate(() => { const col = [...document.querySelectorAll('.acn-crm-col')].find((c) => c.querySelector('.acn-crm-cab-l1')?.innerText.toLowerCase().includes('perdido')); const alvo = col.querySelector('.acn-crm-zona') || col; for (const t of ['dragover', 'drop']) alvo.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() })); });
+    await page.evaluate(() => { const col = [...document.querySelectorAll('.acn-crm-col')].find((c) => c.querySelector('header')?.innerText.toLowerCase().includes('perdido')); const alvo = col; for (const t of ['dragover', 'drop']) alvo.dispatchEvent(new DragEvent(t, { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() })); });
     await page.waitForSelector('#crm-motivo-perda', { timeout: 30000 }); await espera(1500);
     const opcoes = await page.$$eval('#crm-motivo-perda option', (o) => o.map((x) => x.textContent));
     confere(opcoes.length === 9 && opcoes[1] === 'Preço' && opcoes[8] === 'Outro', 'G: a lista de motivos', opcoes);

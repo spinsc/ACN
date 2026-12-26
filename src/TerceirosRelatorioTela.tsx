@@ -5,6 +5,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { mdiChevronDown, mdiChevronLeft, mdiChevronRight, mdiChevronUp, mdiFileExcelOutline, mdiPrinterOutline, mdiRefresh } from '@mdi/js';
 import { Botao, Faixa, Selo, type Familia } from './Interface';
+import { CartaoVn } from './VisualNovo';   // visual novo (etapa 11, 25/12/2026)
 import { mostrarAviso } from './Feedback';
 import { MENSAGEM_JANELA_BLOQUEADA, dataBR } from './TerceirosImpressao';
 import {
@@ -130,8 +131,7 @@ export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, cur
                 <div className="acn-kpi"><div className="rot">Ainda a fazer</div><div className="val acn-num">{t.aFazer}</div><div className="sub">{verValor && t.aFazerCombinado > 0 ? `combinado ${reais(t.aFazerCombinado)}` : 'agendados no mês'}</div></div>
               </div>
 
-              <div className="acn-quadro">
-                <div className="acn-quadro-titulo">POR PRESTADOR ({resumo.porPrestador.length})</div>
+              <CartaoVn titulo={`Por prestador (${resumo.porPrestador.length})`}>
                 <div className="acn-rolagem">
                   <table className="acn-tabela acn-densa">
                     <thead>
@@ -189,10 +189,9 @@ export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, cur
                     </tbody>
                   </table>
                 </div>
-              </div>
+              </CartaoVn>
 
-              <div className="acn-quadro">
-                <div className="acn-quadro-titulo">POR TIPO DE SERVIÇO ({resumo.porTipo.length})</div>
+              <CartaoVn titulo={`Por tipo de serviço (${resumo.porTipo.length})`}>
                 <div className="acn-rolagem">
                   <table className="acn-tabela acn-densa">
                     <thead>
@@ -213,7 +212,7 @@ export function RelatorioDeTerceiros({ mapaTipos, mapaPrestadores, verValor, cur
                     </tbody>
                   </table>
                 </div>
-              </div>
+              </CartaoVn>
             </>
           )}
         </>

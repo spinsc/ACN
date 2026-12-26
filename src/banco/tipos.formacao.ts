@@ -1039,6 +1039,7 @@ export type Database = {
           parametros_globais: any
           plataforma_id: string | null
           setor: string | null
+          setor_origem: string | null
           status: string | null
           tipo: string | null
           vencedora: boolean | null
@@ -1078,6 +1079,7 @@ export type Database = {
           parametros_globais?: any
           plataforma_id?: string | null
           setor?: string | null
+          setor_origem?: string | null
           status?: string | null
           tipo?: string | null
           vencedora?: boolean | null
@@ -1116,6 +1118,7 @@ export type Database = {
           parametros_globais?: any
           plataforma_id?: string | null
           setor?: string | null
+          setor_origem?: string | null
           status?: string | null
           tipo?: string | null
           vencedora?: boolean | null
@@ -2146,6 +2149,14 @@ export type Database = {
           versao: number
           versao_raiz_id: string
         }[]
+      }
+      formacao_fichas: {
+        Args: { p_com_versoes?: boolean; p_ids: string[] }
+        Returns: any
+      }
+      formacao_renomear_categoria: {
+        Args: { p_de: string; p_para: string }
+        Returns: number
       }
     }
     Enums: {

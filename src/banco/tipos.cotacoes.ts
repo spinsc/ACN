@@ -180,6 +180,7 @@ export type Database = {
           parametros_globais: any
           plataforma_id: string | null
           setor: string | null
+          setor_origem: string | null
           status: string | null
           tipo: string | null
           vencedora: boolean | null
@@ -219,6 +220,7 @@ export type Database = {
           parametros_globais?: any
           plataforma_id?: string | null
           setor?: string | null
+          setor_origem?: string | null
           status?: string | null
           tipo?: string | null
           vencedora?: boolean | null
@@ -257,6 +259,7 @@ export type Database = {
           parametros_globais?: any
           plataforma_id?: string | null
           setor?: string | null
+          setor_origem?: string | null
           status?: string | null
           tipo?: string | null
           vencedora?: boolean | null
@@ -1495,6 +1498,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      formacao_que_usam_kit: { Args: { p_kit: string }; Returns: any }
     }
     Enums: {
       [_ in never]: never

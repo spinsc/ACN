@@ -85,7 +85,7 @@ const bancoDaOp = (url, r) => {
   }
   return null;
 };
-const naJanelaDoFrete = (page) => page.evaluate(() => { const j = document.querySelector('.acn-fre-jan'); return { hash: location.hash, titulo: j ? j.querySelector('.modal-title').innerText : null, op: !!document.querySelector('.acn-oea'), aba: document.querySelector('.acn-main [role="tab"][aria-selected="true"]')?.innerText.trim() || '' }; });
+const naJanelaDoFrete = (page) => page.evaluate(() => { const j = document.querySelector('.acn-fre-jan'); return { hash: location.hash, titulo: j ? j.querySelector('h1').innerText : null, op: !!document.querySelector('.acn-oea'), aba: document.querySelector('.acn-main [role="tab"][aria-selected="true"]')?.innerText.trim() || '' }; });
 const chips = (page) => page.evaluate(() => [...document.querySelectorAll('.acn-oea button, .acn-oea .acn-oea-chip')].filter(x => /^\s*Frete:/.test(x.innerText)).map(x => ({ tag: x.tagName, texto: x.innerText.trim(), dica: x.title })));
 
 // ── D: histórico da estrutura ──

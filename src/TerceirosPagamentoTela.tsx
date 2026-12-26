@@ -4,7 +4,8 @@
 // O valor NÃO é digitado aqui: o banco soma o valor final dos serviços (TerceirosPagamento.ts), então a tela e o Financeiro nunca divergem. Quem não vê valores também pede (não vê o total).
 // A caixa `CaixaDoPagamento` vale para um serviço, para os carros marcados de um grupo e para os serviços de uma ordem: mostra quantos já foram pagos, quantos estão com o Financeiro e quantos ainda podem ser pedidos.
 import React, { useState } from 'react';
-import { mdiClose, mdiCashMultiple } from '@mdi/js';
+import { mdiClose, mdiCashMultiple, mdiPaperclip } from '@mdi/js';
+import Icone from './Icone';
 import { Botao, Faixa, Chips, Selo } from './Interface';
 import { TIPOS_DE_CUSTO, FORMAS_DE_PAGAMENTO } from './PagamentoDeTerceiro';
 import { reaisDoServico, veValores, situacaoDoPagamento } from './TerceirosFluxo';
@@ -13,9 +14,9 @@ import { momentoBR } from './TerceirosPecas';
 import { anexarAoPagamento, erroDosArquivos, LIMITE_DE_ARQUIVOS, LIMITE_DO_ARQUIVO_MB } from './PagamentosTerceirosDados';
 import type { ArquivoParaSubir, TipoDeAnexo } from './PagamentosTerceirosDados';
 import { formInicialDoPagamento, erroDoPedidoDePagamento, motivoQueNaoPedePagamento, pedirPagamento, somaDosValoresFinais } from './TerceirosPagamento';
+import { JanelaVn } from './VisualNovoJanela';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { ServicoDeTerceiro } from './TerceirosFluxo';
-import type { Livre } from './LivreTipos';
 import type { PagamentoPedido } from './TerceirosPagamento';
 import type { TipoDeServico } from './TerceirosModelo';
 import type { PrestadorDeTerceiros } from './TerceirosModelo';
@@ -26,8 +27,8 @@ import type { PrestadorDeTerceiros } from './TerceirosModelo';
  * `aoGravar(resposta, servicosDeAntes)` recebe o que o banco confirmou (o cartão, o total e as linhas dos serviços).
  */
 export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, onClose, aoGravar, aoRecarregar, notaDoFechamento }: { notaDoFechamento?: { numero: string; total: number }; servicos: ServicoDeTerceiro[]; prestador: PrestadorDeTerceiros | null; tipos: TipoDeServico[]; currentUser: UsuarioLogado; onClose: () => void; aoGravar?: (p: PagamentoPedido, antes: ServicoDeTerceiro[], arquivos?: number) => void; aoRecarregar?: () => void }) {
-  const tipoDe = (s: Livre) => tipos.find((t: Livre) => t.id === s.tipo_id);
-  const ids = servicos.map((s: Livre) => s.id);
+  const tipoDe = (s: ServicoDeTerceiro) => tipos.find((t) => t.id === s.tipo_id);
+  const ids = servicos.map((s) => s.id);
   const verV = veValores(currentUser);
   const [f, setF] = useState(() => ({ ...formInicialDoPagamento(prestador), ...(notaDoFechamento ? { nota_fiscal: notaDoFechamento.numero } : {}) }));
   const [erro, setErro] = useState('');
@@ -39,7 +40,7 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
   const titulo = `Pedir pagamento${varios ? ` (${servicos.length} serviços)` : ''}`;   // o nome da janela para o leitor de tela é o mesmo título que a pessoa vê
   const set = (k: string, v: string) => setF((a) => ({ ...a, [k]: v }));
   const total = somaDosValoresFinais(servicos);
-  const ligacoes = [...new Set(servicos.map((s: Livre) => s.ligacao_rotulo ? `${String(s.ligacao_tipo || '').toUpperCase()} ${s.ligacao_rotulo}`.trim() : '').filter(Boolean))];
+  const ligacoes = [...new Set(servicos.map((s) => s.ligacao_rotulo ? `${String(s.ligacao_tipo || '').toUpperCase()} ${s.ligacao_rotulo}`.trim() : '').filter(Boolean))];
 
   const gravar = async () => {
     if (ocupado) return;
@@ -63,13 +64,12 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-terc-box-p" role="dialog" aria-label={titulo}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">{titulo}</span>
-          <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn nome={titulo} titulo={titulo} tamanho="media" className="acn-tcv" onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" icone={mdiCashMultiple} disabled={ocupado} onClick={gravar}>{ocupado ? 'Pedindo…' : 'Pedir ao Financeiro'}</Botao>
+        <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-form-cheio acn-tcv-corpo">
           <div className="acn-terc-resumo">{resumoDosServicos(servicos, tipoDe)}</div>
           {notaDoFechamento && <p className="acn-terc-dica">Fechamento do mês: a nota {notaDoFechamento.numero}{verV ? ` de ${reaisDoServico(notaDoFechamento.total)}` : ''} foi conferida com estes serviços.</p>}
           {/* 01/12/2026: o prestador emite UMA nota por período com vários serviços de várias OPs; a janela mostra o que entra no pedido, OP por OP, para conferir contra a nota */}
@@ -92,7 +92,7 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
             <label className="acn-b acn-b-secundario acn-b-p acn-flx-anexar">
               <input type="file" multiple accept=".pdf,.xml,image/*" className="acn-cmp-oculto" aria-label="Anexar a nota fiscal ao pedido"
                 onChange={e => { const novos = Array.from(e.target.files || []); if (novos.length) juntar('nota_fiscal', novos); e.target.value = ''; }} />
-              📎 Anexar a nota fiscal
+              <Icone path={mdiPaperclip} size={16} /> Anexar a nota fiscal
             </label>
             <span className="acn-ajuda acn-flx-anexar-dica">PDF, XML ou foto da nota. Vai para o Financeiro junto com o pedido.</span>
             {notas.length === 0 && <p className="acn-terc-dica acn-pgt-sem-nota" role="note">Sem a nota fiscal, o cartão chega ao Financeiro com o aviso vermelho "Sem nota fiscal" e ele pode devolver o pedido.</p>}
@@ -101,7 +101,7 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
             <label className="acn-b acn-b-secundario acn-b-p acn-flx-anexar">
               <input type="file" multiple className="acn-cmp-oculto" aria-label="Anexar outros arquivos ao pedido"
                 onChange={e => { const novos = Array.from(e.target.files || []); if (novos.length) juntar('outro', novos); e.target.value = ''; }} />
-              📎 Anexar outros arquivos
+              <Icone path={mdiPaperclip} size={16} /> Anexar outros arquivos
             </label>
             <span className="acn-ajuda acn-flx-anexar-dica">Até {LIMITE_DE_ARQUIVOS} arquivos de {LIMITE_DO_ARQUIVO_MB} MB, somando os dois campos.</span>
           </div>
@@ -109,7 +109,7 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
             <div className="acn-flx-arquivos">
               {arquivos.map((a, i) => (
                 <div key={`${a.arquivo.name}-${a.arquivo.size}-${i}`} className="acn-flx-arquivo">
-                  <span className="acn-flx-arquivo-nome" title={a.arquivo.name}>📄 {a.arquivo.name}</span>
+                  <span className="acn-flx-arquivo-nome" title={a.arquivo.name}><Icone path={mdiPaperclip} size={14} /> {a.arquivo.name}</span>
                   <span className="acn-ajuda">{a.tipo === 'nota_fiscal' ? 'nota fiscal · ' : ''}{a.arquivo.size >= 1048576 ? `${(a.arquivo.size / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(a.arquivo.size / 1024))} KB`}</span>
                   <Botao pequeno variante="discreto" icone={mdiClose} aria-label={`Tirar ${a.arquivo.name} da lista`} disabled={ocupado} onClick={() => setArquivos(l => l.filter((_, j) => j !== i))} />
                 </div>
@@ -144,13 +144,8 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
             <input id="terc-pg-obs" className="acn-input" value={f.observacao} onChange={e => set('observacao', e.target.value)} placeholder="Combinado com o prestador…" />
           </div>
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" icone={mdiCashMultiple} disabled={ocupado} onClick={gravar}>{ocupado ? 'Pedindo…' : 'Pedir ao Financeiro'}</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -160,14 +155,14 @@ export function ModalPedirPagamento({ servicos, prestador, tipos, currentUser, o
  * `aoPedir(servicos)` abre a janela acima com os serviços que podem ser pedidos agora; sem esse recado a caixa só informa.
  */
 export function CaixaDoPagamento({ servicos, currentUser, tipoDe, aoPedir }: { servicos: ServicoDeTerceiro[]; currentUser: UsuarioLogado; tipoDe?: (s: ServicoDeTerceiro) => TipoDeServico | undefined; aoPedir?: (servicos: ServicoDeTerceiro[]) => void }) {
-  const feitos = servicos.filter((s: Livre) => s.status === 'realizado');
+  const feitos = servicos.filter((s) => s.status === 'realizado');
   if (!feitos.length) return null;
   const verValor = veValores(currentUser);
   const unico = feitos.length === 1 ? feitos[0] : null;
-  const por = (sit: string) => feitos.filter((s: Livre) => situacaoDoPagamento(s) === sit);
+  const por = (sit: string) => feitos.filter((s) => situacaoDoPagamento(s) === sit);
   const pagos = por('pago'), pedidos = por('pedido'), duvida = por('desconhecido'), semPedido = por('nenhum');
-  const semValor = semPedido.filter((s: Livre) => !(Number(s.valor_final) > 0));
-  const pediveis = semPedido.filter((s: Livre) => Number(s.valor_final) > 0);
+  const semValor = semPedido.filter((s) => !(Number(s.valor_final) > 0));
+  const pediveis = semPedido.filter((s) => Number(s.valor_final) > 0);
   const motivo = pediveis.length ? motivoQueNaoPedePagamento(pediveis, currentUser, tipoDe!) : null;
   const de = (n: number) => (feitos.length > 1 ? ` (${n})` : '');
   const pedidoAntigoCancelado = !!unico && !!unico.pagamento_demanda_id && situacaoDoPagamento(unico) === 'nenhum';

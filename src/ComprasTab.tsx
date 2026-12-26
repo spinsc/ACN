@@ -10,16 +10,14 @@ import { enviarArquivoPrivado } from './ArquivoPrivado';
 import { LinkDeArquivo } from './ArquivoPrivadoTela';
 import { hidratarImagens, limparParaGravar, enviarImagemDeTexto } from './ImagensDeTexto';   // 26/11/2026 (plano do bucket privado, B4b)
 import { confirmarRemocao } from './Feedback';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useContext } from 'react';
 import MencaoTextarea, { salvarMencoes, resolverMencoesRespondidas, resolverMencoesDeTodos } from './MencaoTextarea';
 import OplAcompModal from './OplAcompModal';
 import Linkify from './Linkify';
 import { centrosParaApontar, motivoBloqueio, labelHierarquico } from './CentroCustoShared';
 import { CentrosCustoManager } from './CentroCustoFicha';
 import { logChange, useUnreadMap } from './AuditSystem';
-import { abrirVinculo, VinculoPicker, TIPO_LABEL, type VinculoValue } from './VinculoPicker';
-import KanbanColuna from './KanbanColuna';
-import { combinaBusca } from './SearchUtils';
+import { abrirVinculo } from './VinculoPicker';
 import { pedidoCombinaComBusca, ordenarPedidos, ordensDisponiveis, type OrdemDeCompras } from './ComprasBuscaOrdem';
 import { situacaoDaDivisao, renumerarVencedoras, dividirPedido, listaAlteradaDepoisDeCotar } from './DivisaoDoPedido';
 import { problemasDasPosicoes, posicoesQueNaoExistem, fraseDosProblemas, listaDeItensMudou, FRASE_MESA_VELHA } from './CotacaoNaLista';
@@ -27,21 +25,38 @@ import { valorDaFatia, trocarVencedoras, donosDosItens } from './ComparativoDeCo
 import ComparativoDeCotacoesTela from './ComparativoDeCotacoesTela';
 import { useCelular, SeletorEtapas, etapaInicial } from './Celular';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
-import { Botao, MenuAcoes, Selo, Faixa, Chips, Abas, SelectBusca, type Familia } from './Interface';
+import { Botao, MenuAcoes, Selo, Faixa, Chips, SelectBusca, hojeISO, type ItemMenu } from './Interface';
+import { AbasVn, BarraVn, BuscaVn, CartaoVn, FaixaVn, LinhaVn, TelaVn, VisaoVn } from './VisualNovo';   // visual novo (etapa 10, 25/12/2026)
+import { ListaDetalhe } from './VisualNovoLista';
+import { ColunaVn, QuadroVn } from './VisualNovoQuadro';
+import { JanelaVn } from './VisualNovoJanela';
+import { comoBotao } from './VisualNovoPaineis';
+import { useFiltroNoEndereco } from './FiltroNoEndereco';
+import { VISOES_DO_COMPRAS, FOCOS_DO_COMPRAS, ehFocoDoCompras, ehVisaoDoCompras, gruposDaLista, lembrarVisao, passaNoFoco, visaoLembrada } from './ComprasLista';
+import { CartaoDoPedido, DetalheDoPedido, Espera, LinhaDoPedido, type ContextoDoCompras, type PassoDaCompra } from './ComprasDetalhe';
+import { DescricaoCompacta, FAMILIA_COMPRA, SeloOrigemCompra, VinculoLinkCompra } from './ComprasPecas';
+import { ModalColetas, ModalRecebidos, ModalVinculoCompra } from './ComprasJanelas';
+import { DemandasDoCompras, QuadrosDoSetor } from './ComprasQuadros';
+import { ETAPAS_DA_COMPRA } from './ComprasEtapas';
+import './visual-novo-pcp.css';
+import './visual-novo-adaptacao.css';
+import './visual-novo-setores.css';
+import './visual-novo-compras.css';
 import { codigoDaEmpresa, empresaParaGravar, erroDaEmpresaObrigatoria, linhasDoPerfil, perfilDaEmpresa, rotuloDaEmpresa } from './Empresas';
 import type { CodigoDeEmpresa, PerfilDaEmpresa } from './Empresas';
 import { lerPerfisDasEmpresas } from './EmpresasDados';
 import { SeloDaEmpresa } from './EscolhaDeEmpresa';
 import { FornecedoresCompras, ModalFornecedor } from './FornecedoresCompras';
+import { AbaEstoqueComparado } from './ComprasAbas';
 import { lerFornecedores, type FornecedorCompras } from './ComprasFornecedores';
 import Icone from './Icone';
-import { mdiClose, mdiPencilOutline, mdiUndoVariant, mdiCloseCircleOutline, mdiRestore, mdiArrowRight, mdiCartOutline, mdiTableLarge, mdiViewColumnOutline,
+import { mdiClose, mdiPencilOutline, mdiUndoVariant, mdiCloseCircleOutline, mdiRestore, mdiArrowRight, mdiCartOutline,
   mdiCogOutline, mdiFactory, mdiAccountOutline, mdiClipboardTextOutline, mdiMagnify, mdiLinkVariant, mdiForumOutline, mdiCommentTextOutline,
-  mdiPrinterOutline, mdiPlay, mdiTagOutline, mdiLockOutline, mdiCartCheck, mdiPackageVariantClosed, mdiEarth, mdiAlertOutline, mdiCheck,
+  mdiPrinterOutline, mdiPlay, mdiTagOutline, mdiLockOutline, mdiCartCheck, mdiPackageVariantClosed, mdiAlertOutline, mdiCheck,
   mdiScaleBalance, mdiChevronUp, mdiChevronDown, mdiPlus, mdiContentSaveOutline, mdiOfficeBuildingOutline, mdiCalendarOutline, mdiBullseyeArrow,
   mdiTrashCanOutline, mdiPaperclip, mdiTrophyOutline, mdiClockOutline, mdiCheckCircleOutline, mdiCameraOutline, mdiLink } from '@mdi/js';
 import { ModalReceberPedido } from './LogisticaTab';
-import { type Entrega, type DataDeFornecedor, entregasDoPedido, lerEntregas, gravarEntregas, salvarDatasDasEntregas, dataMaisProxima, temEntrega, abertasDoPedido, dataBr as diaBr } from './ComprasEntregas';
+import { type Entrega, type DataDeFornecedor, entregasDoPedido, lerEntregas, gravarEntregas, salvarDatasDasEntregas, temEntrega, abertasDoPedido, dataBr as diaBr } from './ComprasEntregas';
 import { PrevisaoDoPedido, QuadroDeEntregas, ModalPrazoDeEntrega } from './ComprasEntregasView';
 import { podeVerValores } from './utils/permissoes';
 import { PagamentoDoResumo } from './CartoesPecas';   // 16/12/2026: cartões (C1)
@@ -53,7 +68,6 @@ import { telaSobDemanda, TelaSobDemanda } from './CarregarTela';
 // 03/12/2026: a aba de notas de entrada é a mesma peça do Fiscal (`FiscalEntradaTela`); só baixa o arquivo quando a aba abre.
 const FiscalEntradaTela = telaSobDemanda(() => import('./FiscalEntradaTela'));
 const MercadoLivreTela = telaSobDemanda(() => import('./MercadoLivreTela'));   // 17/12/2026: a mesma aba do Financeiro
-const EstoqueComparadoTela = telaSobDemanda(() => import('./EstoqueComparadoTela'), m => m.EstoqueComparadoTela);   // 25/12/2026: a mesma do Almoxarifado
 import { listarEsperandoAprovacao, rotuloDaAlcada } from './AprovacaoCompras';
 import { CampoMoeda } from './CampoMoeda';
 import { numeroOuNulo } from './LerValor';
@@ -634,270 +648,12 @@ function CotacaoAreaLivre({ cotacao, onSaved }: { cotacao: Pick<CotacaoDoPedido,
 
 // ─── STATUS (colunas do Kanban e ordem do fluxo) ───────────────────────────────
 // 02/12/2026: "Devolvida" é o pedido que o Compras devolveu ao solicitante para corrigir; fica fora do fluxo normal até ele devolver
-const STATUS_COMPRAS = [...ETAPAS_COMPRA, DEVOLVIDA, DESCARTADA];
+const STATUS_COMPRAS = ETAPAS_DA_COMPRA;
 // Última etapa do fluxo — o quadro trata ela diferente das demais (ver kanban)
 const RECEBIDO = ETAPAS_COMPRA[ETAPAS_COMPRA.length - 1];
-/** Cards por coluna antes de a coluna começar a rolar */
-const CARDS_POR_COLUNA = 5;
 /** Quantos recebidos ficam à vista no quadro; o resto sai no "ver todos" */
 const RECEBIDOS_NO_QUADRO = 10;
-const COR_STATUS_COMPRA: Record<string,string> = COR_ETAPA_COMPRA;
-// Etapa 12e19 (06/10/2026): a cor de cada etapa na tela (selo, bolinha do total e borda do cartão) segue a família do sistema.
-// Suposição minha: a cor viva do quadro (KanbanColuna, compartilhado) segue por hexadecimal até ele ser migrado.
-const FAMILIA_COMPRA: Record<string, Familia> = {
-  'Pendente': 'neutro', 'Em Andamento': 'info', 'Aguardando Aprovação': 'atencao', 'Aprovado': 'ok',
-  'Comprado': 'marca', 'Recebido': 'neutro', 'Descartada': 'erro', 'Devolvida': 'atencao',
-};
-
-// ─── DESCRIÇÃO COMPACTA ───────────────────────────────────────────────────────
-// A descrição da compra ocupava a linha inteira (e o card do kanban) quando o
-// pedido vinha com especificação longa. Mostra 2 linhas e "ver mais"; o texto
-// completo também está no Resumo.
-function DescricaoCompacta({ texto, linhas = 2 }: { texto: string; linhas?: number }) {
-  const [aberta, setAberta] = useState(false);
-  const t = String(texto || '').trim();
-  if (!t) return <span className="acn-fraco">—</span>;
-  const longa = t.length > 70 || t.includes('\n');
-  return (
-    <span className="acn-cmp-desc-compacta" title={longa && !aberta ? t : undefined}>
-      <span className={aberta || !longa ? 'acn-cmp-desc-aberta' : 'acn-cmp-desc-cortada'} style={aberta || !longa ? undefined : { WebkitLineClamp: linhas }}>
-        {t}
-      </span>
-      {longa && (
-        <Botao pequeno variante="discreto" className="acn-cmp-vermais" onClick={e => { e.stopPropagation(); setAberta(a => !a); }}>
-          {aberta ? 'ver menos' : 'ver mais'}
-        </Botao>
-      )}
-    </span>
-  );
-}
-
-// ─── ORIGEM: demanda de OP ou demanda geral ───────────────────────────────────
-// Com a unificação (21/09/2026) o quadro recebe TODA demanda de compra. O que
-// diferencia uma da outra é só isto — e é o que o comprador precisa ver de
-// relance no card e no detalhe.
-function SeloOrigemCompra({ p, grande = false }: { p: PedidoCompra; grande?: boolean }) {
-  const o = origemDaRequisicao(p);
-  return (
-    <span className={'acn-cmp-origem' + (grande ? ' grande' : '')} data-acn-familia={o.tipo === 'estoque' ? (o.opParada ? 'erro' : 'ok') : o.tipo === 'op' ? 'marca' : o.tipo === 'os' ? 'atencao' : 'neutro'}
-      title={o.detalhe ? `${o.label}: ${o.detalhe}` : o.label}>
-      <Icone path={o.tipo === 'op' || o.tipo === 'os' ? mdiLinkVariant : o.tipo === 'estoque' ? mdiPackageVariantClosed : mdiClipboardTextOutline} size={12} /> {o.label}{o.detalhe && grande ? ` · ${o.detalhe}` : ''}
-    </span>
-  );
-}
-
-// ─── VÍNCULO / LINK na requisição ──────────────────────────────────────────────
-function VinculoLinkCompra({ p, compacto = false }: { p: PedidoCompra; compacto?: boolean }) {
-  if (!p?.vinculo_tipo && !p?.link_url) return null;
-  return (
-    <div className={'acn-cmp-vinculo' + (compacto ? ' compacto' : '')}>
-      {p.vinculo_tipo && (
-        <Botao pequeno variante="discreto" className="acn-cmp-link" icone={mdiLinkVariant}
-          onClick={e => { e.stopPropagation(); abrirVinculo({ tipo: p.vinculo_tipo ?? '', id: p.vinculo_id ?? '', descricao: p.vinculo_descricao ?? '' }); }}
-          title="Abrir registro vinculado">
-          {TIPO_LABEL[p.vinculo_tipo] || p.vinculo_tipo}: {p.vinculo_descricao}
-        </Botao>
-      )}
-      {p.link_url && (
-        <a href={p.link_url} target="_blank" rel="noreferrer" onClick={e => e.stopPropagation()} className="acn-cmp-link-web acn-prod-ic">
-          <Icone path={mdiEarth} size={12} /> link
-        </a>
-      )}
-    </div>
-  );
-}
-
-function ModalVinculoCompra({ pedido, onClose, onSalvo }: { pedido: PedidoCompra; onClose: () => void; onSalvo?: () => void }) {
-  const [vinculo, setVinculo] = useState<VinculoValue | null>(pedido.vinculo_tipo ? { tipo: pedido.vinculo_tipo, id: pedido.vinculo_id ?? '', descricao: pedido.vinculo_descricao ?? '' } : null);
-  const [link, setLink] = useState(pedido.link_url || '');
-  const [salvando, setSalvando] = useState(false);
-  const emAcao = useRef(false);   // 7.58: clique duplo gravava duas vezes
-  const salvar = async () => {
-    if (emAcao.current) return;
-    const l = link.trim();
-    if (l && !/^https?:\/\//i.test(l)) { alert('O link precisa começar com http:// ou https://'); return; }
-    if (vinculo?.tipo === 'compra' && String(vinculo.id) === String(pedido.id)) { alert('Não dá para vincular a requisição a ela mesma.'); return; }
-    emAcao.current = true;
-    setSalvando(true);
-    const { error } = await supabase.from('pcp_pedidos_compra').update({
-      vinculo_tipo: vinculo?.tipo || null, vinculo_id: vinculo?.id || null, vinculo_descricao: vinculo?.descricao || null, link_url: l || null,
-    }).eq('id', pedido.id);
-    emAcao.current = false;
-    setSalvando(false);
-    if (error) { alert('Erro ao salvar: ' + error.message); return; }
-    onSalvo?.();
-  };
-  return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cmp-j480" role="dialog" aria-label="Vínculo e link">
-        <div className="acn-modal-cab">
-          <span className="modal-title acn-prod-ic"><Icone path={mdiLinkVariant} size={16} /> Vínculo e link — {pedido.numero_pedido}</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div className="acn-ajuda"><DescricaoCompacta texto={nomeDoPedido(pedido)} /></div>
-          <div className="form-group">
-            <label className="acn-label">Vincular a um PV, OP, OS, outra compra ou OFI</label>
-            <VinculoPicker value={vinculo} onSelect={setVinculo} onClear={() => setVinculo(null)} />
-          </div>
-          <div className="form-group">
-            <label className="acn-label">Link (opcional)</label>
-            <input className="acn-input" placeholder="https://..."
-              value={link} onChange={e => setLink(e.target.value)} />
-          </div>
-        </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" icone={mdiContentSaveOutline} disabled={salvando} onClick={salvar}>{salvando ? 'Salvando...' : 'Salvar'}</Botao>
-          <Botao onClick={onClose}>Cancelar</Botao>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 // ─── RESUMO DA SOLICITAÇÃO ─────────────────────────────────────────────────────
-// ─── TODOS OS RECEBIDOS ───────────────────────────────────────────────────────
-// A coluna do quadro mostra só os 10 mais recentes; o histórico inteiro fica
-// aqui, em lista, com busca — é consulta, não fila de trabalho.
-function ModalRecebidos({ lista, canVerValor, onAbrir, onClose }: { lista: PedidoCompra[]; canVerValor?: boolean; onAbrir: (p: PedidoCompra) => void; onClose: () => void }) {
-  const [busca, setBusca] = useState('');
-  const moedaBr = (v: unknown) => v ? new Intl.NumberFormat('pt-BR', { style:'currency', currency:'BRL' }).format(Number(v)) : '—';
-  const dataBr  = (d: unknown) => d ? new Date(String(d).slice(0,10) + 'T00:00:00').toLocaleDateString('pt-BR') : '—';
-  const filtrados = busca.trim()
-    ? lista.filter((p) => combinaBusca([p.numero_pedido, p.codigo_antigo, p.numero_oc, p.descricao_material, p.fornecedor, p.opl], busca))
-    : lista;
-  return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cmp-recebidos" role="dialog" aria-label="Recebidos">
-        <div className="acn-modal-cab acn-cmp-recebidos-cab">
-          <span className="modal-title acn-prod-ic"><Icone path={mdiClipboardTextOutline} size={16} /> Recebidos ({lista.length})</span>
-          <input className="acn-input acn-cmp-recebidos-busca" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar nos recebidos"
-            placeholder="Buscar por número, OC, descrição, fornecedor ou OP" />
-          <Botao onClick={onClose}>Fechar</Botao>
-        </div>
-        <div className="acn-modal-corpo">
-          <div className="acn-rolagem acn-cmp-recebidos-lista">
-            <table className="acn-tabela acn-densa">
-              <thead><tr>
-                <th>Pedido</th><th>Descrição</th><th>Fornecedor</th>
-                <th>Recebido em</th>{canVerValor && <th className="acn-dir">Valor</th>}
-              </tr></thead>
-              <tbody>
-                {filtrados.map((p) => (
-                  <tr key={p.id} onClick={() => onAbrir(p)} className="acn-cmp-clicavel"
-                    title="Abrir o resumo da requisição">
-                    <td>
-                      <strong>{p.numero_pedido}</strong>
-                      {p.numero_oc && <div className="acn-cmp-oc acn-prod-ic"><Icone path={mdiClipboardTextOutline} size={11} /> {p.numero_oc}</div>}
-                      <SeloOrigemCompra p={p} />
-                    </td>
-                    <td className="acn-cmp-desc"><DescricaoCompacta texto={nomeDoPedido(p)} linhas={1} /></td>
-                    <td>{p.fornecedor || '—'}</td>
-                    <td className="acn-num">{dataBr(p.data_conclusao)}</td>
-                    {canVerValor && <td className="acn-dir acn-num acn-txt-ok">{moedaBr(p.valor_compra)}</td>}
-                  </tr>
-                ))}
-                {filtrados.length === 0 && (
-                  <tr><td colSpan={canVerValor ? 5 : 4} className="acn-centro acn-fraco">Nada encontrado para "{busca}".</td></tr>
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
-// ─── COLETAS (pedido do usuário em 20/10/2026) ───────────────────────────────
-// O Compras separa um dia para buscar o que comprou de fornecedores da região. Esta lista mostra as compras com coleta marcada e ainda não feita, agrupadas por dia, para o comprador ver o que
-// buscar em cada dia e registrar a coleta (só depois disso a compra entra no recebimento da Logística, que confere a quantidade e credita o estoque).
-const diaSemana = (iso: string) => new Date(iso + 'T12:00:00').toLocaleDateString('pt-BR', { weekday: 'long', day: '2-digit', month: '2-digit' });
-function ModalColetas({ onRegistrar, onMudarDia, onAbrir, onClose }: { onRegistrar: (p: PedidoCompra, dia: string) => Promise<unknown>; onMudarDia: (p: PedidoCompra) => void; onAbrir: (p: PedidoCompra) => void; onClose: () => void }) {
-  const [lista, setLista] = useState<PedidoCompra[] | null>(null);
-  const [erro, setErro] = useState('');
-  const [tentativa, setTentativa] = useState(0);
-  const [ocupado, setOcupado] = useState(false);
-  const [dias_, setDias] = useState<Record<string, string>>({});
-  const [linhasEntregas, setLinhasEntregas] = useState<LinhaDeEntrega[]>([]);   // 17/11/2026: cada fornecedor com o seu dia de coleta (a coleta em si continua sendo registrada para o pedido todo)
-  const hoje = new Date().toLocaleDateString('sv-SE');
-  useEffect(() => {
-    supabase.from('pcp_pedidos_compra')
-      .select('id,numero_pedido,numero_oc,descricao_material,itens,fornecedor,quantidade,quantidade_comprada,data_prevista_recebimento,opl,status_compra,forma_recebimento,coletado_em,comprador_nome,vencedoras,vencedora_id,tem_divergencia,numero_nf,data_recebimento_real,quantidade_recebida,alerta_entrega_mencionado_em')
-      .eq('status_compra', 'Comprado').eq('forma_recebimento', 'coleta').is('coletado_em', null).order('data_prevista_recebimento', { ascending: true, nullsFirst: false })
-      .then(async ({ data, error }) => {
-        if (error) { setErro(error.message); setLista(prev => prev ?? []); return; }
-        const r = await lerEntregas((data || []).map((p) => p.id));
-        setErro(r.erro ? `as datas de cada fornecedor: ${r.erro}` : '');
-        if (!r.erro) setLinhasEntregas(r.linhas);
-        // a leitura traz só as colunas que esta janela usa; o resto do pedido fica ausente (como era antes de tipar)
-        setLista((data || []) as unknown as PedidoCompra[]);
-      });
-  }, [tentativa]);
-  const grupos: { dia: string; itens: PedidoCompra[] }[] = [];
-  (lista || []).forEach((p) => {
-    // o pedido entra no dia da PRIMEIRA coleta que ainda falta; as datas dos outros fornecedores aparecem na própria linha
-    const dia = dataMaisProxima(entregasDoPedido(p, linhasEntregas)) || String(p.data_prevista_recebimento || '').slice(0, 10) || 'sem-dia';
-    const g = grupos.find(x => x.dia === dia);
-    if (g) g.itens.push(p); else grupos.push({ dia, itens: [p] });
-  });
-  const resumoItens = (p: PedidoCompra) => {
-    const its = itensDoPedido(p);
-    return its.length ? its.map((i) => `${i.quantidade_comprada ?? i.quantidade ?? 1}× ${i.nome}`).join(' · ') : String(p.descricao_material || '').split('\n')[0];
-  };
-  const registrar = async (p: PedidoCompra, dia: string) => {
-    if (ocupado) return;
-    setOcupado(true);
-    try { await onRegistrar(p, dia); setTentativa(n => n + 1); } finally { setOcupado(false); }
-  };
-  const registrarTodas = async (g: { itens: PedidoCompra[] }) => {
-    if (ocupado) return;
-    if (!await confirmar(`Registrar a coleta de ${g.itens.length} compra(s) como feita hoje?`)) return;
-    setOcupado(true);
-    try { for (const p of g.itens) await onRegistrar(p, hoje); setTentativa(n => n + 1); } finally { setOcupado(false); }
-  };
-  return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cmp-recebidos" role="dialog" aria-label="Coletas">
-        <div className="acn-modal-cab"><span className="modal-title acn-prod-ic"><Icone path={mdiCartOutline} size={16} /> Coletas pelo Compras{lista ? ` (${lista.length})` : ''}</span></div>
-        <div className="acn-modal-corpo">
-          <div className="acn-ajuda">Compras com coleta marcada que ainda não foram buscadas, por dia. Ao registrar a coleta, a compra segue para a conferência do recebimento na Logística.</div>
-          {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={() => setTentativa(n => n + 1)}>Tentar de novo</Botao>}>Não foi possível ler as coletas ({erro}). Isso não quer dizer que não haja coleta marcada.</Faixa>}
-          {lista === null ? <div className="acn-fraco">Carregando…</div> : lista.length === 0 && !erro ? <div className="acn-empty">Nenhuma coleta pendente.</div> : grupos.map(g => {
-            const atras = g.dia !== 'sem-dia' && g.dia < hoje;
-            const dias = g.dia !== 'sem-dia' ? Math.floor((Date.parse(hoje + 'T12:00:00Z') - Date.parse(g.dia + 'T12:00:00Z')) / 86400000) : 0;
-            return (
-              <div key={g.dia} className="acn-quadro" data-coleta-dia={g.dia}>
-                <div className="acn-cmp-chiplinha">
-                  <strong className="acn-quadro-titulo">{g.dia === 'sem-dia' ? 'Sem dia marcado' : diaSemana(g.dia)}</strong>
-                  {g.dia === hoje && <Selo familia="info" ponto={false}>hoje</Selo>}
-                  {atras && <Selo familia="erro" ponto={false}>atrasada · {dias} d</Selo>}
-                  <span className="acn-ajuda">{g.itens.length} compra(s)</span>
-                  {g.dia <= hoje && g.itens.length > 1 && <Botao pequeno disabled={ocupado} onClick={() => registrarTodas(g)}>Todas coletadas hoje</Botao>}
-                </div>
-                {g.itens.map((p) => (
-                  <div key={p.id} className="acn-cmp-res-cot acn-cmp-col-linha">
-                    <span className="acn-forte">{p.numero_pedido}{p.numero_oc ? ` · ${p.numero_oc}` : ''}</span>
-                    {entregasDoPedido(p, linhasEntregas).length > 1
-                      ? <PrevisaoDoPedido pedido={p} linhas={linhasEntregas} comAno />
-                      : <span>{p.fornecedor || 'Fornecedor não informado'}</span>}
-                    <span className="acn-ajuda">{resumoItens(p)}</span>
-                    <input type="date" className="acn-input" aria-label={`Dia em que ${p.numero_pedido} foi coletada`} max={hoje} value={dias_[p.id] ?? hoje}
-                      onChange={e => setDias(d => ({ ...d, [p.id]: e.target.value }))} />
-                    <Botao pequeno variante="primario" disabled={ocupado} onClick={() => registrar(p, dias_[p.id] ?? hoje)}>Registrar coleta</Botao>
-                    <Botao pequeno disabled={ocupado} onClick={() => onMudarDia(p)}>Mudar o dia</Botao>
-                    <Botao pequeno variante="discreto" onClick={() => onAbrir(p)}>Abrir</Botao>
-                  </div>
-                ))}
-              </div>
-            );
-          })}
-        </div>
-        <div className="acn-modal-rodape"><Botao variante="primario" onClick={onClose}>Fechar</Botao></div>
-      </div>
-    </div>
-  );
-}
-
 // 07/12/2026 (pedido do Compras): a previsão de recebimento se altera também aqui, no resumo (antes, só pelo lápis da visão em tabela). `versao` sobe depois de salvar, para reler entregas e histórico.
 function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, currentUser, onAlterarPrazo, versao = 0 }: { pedido: PedidoCompra; canVerValor?: boolean; departamentos?: DepartamentoDeCompras[]; onClose: () => void; currentUser: UsuarioLogado; onAlterarPrazo?: (linhas: LinhaDeEntrega[]) => void; versao?: number }) {
   const [cotacoes, setCotacoes] = useState<CotacaoDoPedido[] | null>(null);
@@ -931,33 +687,14 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
     </Botao>
   );
   const Linha = ({ k, v }: { k?: React.ReactNode; v?: React.ReactNode }) => (v === null || v === undefined || v === '' ? null : (
-    <div className="acn-ficha-linha acn-cmp-ficha">
-      <span>{k}</span><span>{v}</span>
-    </div>
+    <LinhaVn nome={k}>{v}</LinhaVn>
   ));
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cmp-j680" role="dialog" aria-label="Resumo da solicitação">
-        <div className="acn-modal-cab acn-cmp-resumo-cab">
-          <div className="acn-cmp-resumo-tit">
-            <span className="modal-title acn-prod-ic"><Icone path={mdiMagnify} size={16} /> Resumo — {p.numero_pedido}{p.codigo_antigo ? <span className="acn-fraco"> (antes {p.codigo_antigo})</span> : null}</span>
-            <div className="acn-cmp-resumo-selos">
-              <Selo familia={FAMILIA_COMPRA[p.status_compra ?? ''] || 'neutro'}>{p.status_compra || '—'}</Selo>
-              {p.numero_oc && <span className="acn-cmp-oc acn-prod-ic"><Icone path={mdiClipboardTextOutline} size={11} /> {p.numero_oc}</span>}
-              <SeloOrigemCompra p={p} grande />
-            </div>
-          </div>
-          <Botao icone={mdiPrinterOutline} onClick={() => imprimirSolicitacao(p)}>Imprimir</Botao>
-          <Botao onClick={onClose}>Fechar</Botao>
-        </div>
-        <div className="acn-modal-corpo">
-          <QuadroDaSolicitacao p={p} canVerValor={canVerValor} currentUser={currentUser} mostrarSolicitante={false} podeEditarAnexos={podeEditarSolicitacao(p, currentUser)} />
-          {entregasResumo.length > 1 && <QuadroDeEntregas pedido={p} linhas={linhasEntregas} coleta={ehColeta(p)} />}
-          {entregasResumo.length > 1 && botaoDoPrazo && <div className="acn-acoes-linha quebra">{botaoDoPrazo}</div>}
-          {/* E7 (09/12/2026): a nota de entrada ligada a cada fornecedor e se o valor está dentro da tolerância (só avisa) */}
-          <ConferenciaDaNotaNoPedido pedidoId={p.id} status={p.status_compra ?? ''} currentUser={currentUser} verValores={!!canVerValor} />
-          <PagamentoDoResumo key={p.id} pedido={p} currentUser={currentUser} />
-          <div>
+    <JanelaVn nome="Resumo da solicitação" className="acn-cmp-j680" onFechar={onClose} ladoPrimeiro
+      titulo={<>Resumo — {p.numero_pedido}{p.codigo_antigo ? <span className="acn-fraco"> (antes {p.codigo_antigo})</span> : null}</>}
+      selos={<><Selo familia={FAMILIA_COMPRA[p.status_compra ?? ''] || 'neutro'}>{p.status_compra || '—'}</Selo>{p.numero_oc && <span className="acn-cmp-oc acn-prod-ic"><Icone path={mdiClipboardTextOutline} size={13} /> {p.numero_oc}</span>}<SeloOrigemCompra p={p} grande /></>}
+      rodape={<><Botao icone={mdiPrinterOutline} onClick={() => imprimirSolicitacao(p)}>Imprimir</Botao><Botao onClick={onClose}>Fechar</Botao></>}
+      lado={<CartaoVn titulo="Dados do pedido">
             <Linha k="Tipo" v={origemDaRequisicao(p).label} />
             <Linha k="Quantidade" v={p.quantidade} />
             <Linha k="OP" v={p.opl} />
@@ -976,7 +713,14 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
             <Linha k="Reprocessos" v={p.reprocessos > 0 ? `${p.reprocessos} (ver histórico)` : null} />
             <Linha k="Devolução" v={p.status_compra === DEVOLVIDA ? (p.motivo_devolucao || '—') : null} />
             <Linha k="Descarte" v={p.status_compra === 'Descartada' ? `${p.motivo_descarte || '—'}${p.descartado_por_nome ? ` — ${p.descartado_por_nome}` : ''}` : null} />
-          </div>
+      </CartaoVn>}>
+        <div className="acn-cpr-resumo">
+          <QuadroDaSolicitacao p={p} canVerValor={canVerValor} currentUser={currentUser} mostrarSolicitante={false} podeEditarAnexos={podeEditarSolicitacao(p, currentUser)} />
+          {entregasResumo.length > 1 && <QuadroDeEntregas pedido={p} linhas={linhasEntregas} coleta={ehColeta(p)} />}
+          {entregasResumo.length > 1 && botaoDoPrazo && <div className="acn-acoes-linha quebra">{botaoDoPrazo}</div>}
+          {/* E7 (09/12/2026): a nota de entrada ligada a cada fornecedor e se o valor está dentro da tolerância (só avisa) */}
+          <ConferenciaDaNotaNoPedido pedidoId={p.id} status={p.status_compra ?? ''} currentUser={currentUser} verValores={!!canVerValor} />
+          <PagamentoDoResumo key={p.id} pedido={p} currentUser={currentUser} />
           {errosLeitura.length > 0 && (
             <Faixa tom="erro" acao={<Botao pequeno onClick={() => setTentativa(n => n + 1)}>Tentar de novo</Botao>}>
               Não foi possível ler {errosLeitura.join('; ')}. Isso não quer dizer que não haja.
@@ -1021,8 +765,7 @@ function ResumoCompraModal({ pedido: p, canVerValor, departamentos, onClose, cur
             </>
           )}
         </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -1043,25 +786,20 @@ const esperaTexto = (iso: string | null | undefined) => {
 };
 
 function PainelEsperandoMinhaAprovacao({ lista, outros, canVerValor, fmt, onAbrir, erroAlcadas = '' }: { lista: PedidoCompra[]; outros: string[]; canVerValor?: boolean; fmt: (v: unknown) => string; onAbrir: (p: PedidoCompra) => void; erroAlcadas?: string }) {
+  const [aberto, setAberto] = useState(false);
   // R6: se só a leitura das alçadas pendentes falhou, o painel segue com as compras em "Aguardando Aprovação" e avisa — nunca diz "nenhuma" como se tivesse conferido tudo
   const avisoAlcadas = erroAlcadas ? (
     <Faixa tom="atencao">Não foi possível ler as alçadas pendentes ({erroAlcadas}). As compras que esperam só por uma alçada podem não aparecer aqui.</Faixa>
   ) : null;
-  if (!lista.length) {
-    return (
-      <>
-        <div className="acn-ajuda acn-prod-ic acn-cmp-vazio-aprov"><Icone path={mdiCheck} size={13} /> {erroAlcadas ? 'Nenhuma compra em "Aguardando Aprovação".' : 'Nenhuma compra esperando a sua aprovação.'}</div>
-        {avisoAlcadas}
-      </>
-    );
-  }
+  if (!lista.length) return avisoAlcadas;   // "nenhuma esperando" é dito ao lado dos filtros
   return (
-    <div className="acn-quadro tom-atencao acn-cmp-aprov">
-      <div className="acn-quadro-titulo">Esperando a sua aprovação ({lista.length})</div>
+    <div className="acn-cpr-aprov" data-teste="cmp-aprovacao">
+      <FaixaVn tom="atencao" titulo={`Esperando a sua aprovação (${lista.length})`} acao={<Botao pequeno variante="primario" aria-expanded={aberto} onClick={() => setAberto(a => !a)}>{aberto ? 'Recolher' : 'Ver e decidir'}</Botao>}>
+        {aberto ? <>Qualquer aprovador pode decidir{outros.length ? `; também recebem: ${outros.join(', ')}` : ''}. Mais antigas primeiro. Cada compra mostra a alçada que falta.</>
+          : lista.slice(0, 3).map(p => `${p.numero_pedido} ${esperaTexto(p._desde)}`).join(' · ') + (lista.length > 3 ? ` · e mais ${lista.length - 3}` : '')}
+      </FaixaVn>
       {avisoAlcadas}
-      <div className="acn-ajuda">
-        Qualquer aprovador pode decidir{outros.length ? `; também recebem: ${outros.join(', ')}` : ''}. Mais antigas primeiro. Cada compra mostra a alçada que falta.
-      </div>
+      {aberto && <>
       {lista.map((p) => (
         <div key={p.id} className="acn-cmp-aprov-item">
           <div className="acn-cmp-aprov-ped">
@@ -1092,6 +830,7 @@ function PainelEsperandoMinhaAprovacao({ lista, outros, canVerValor, fmt, onAbri
           <Botao variante="primario" pequeno onClick={() => onAbrir(p)}>Abrir e decidir</Botao>
         </div>
       ))}
+      </>}
     </div>
   );
 }
@@ -1228,11 +967,13 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   const carregarFornecedores = async () => { const r = await lerFornecedores(); setFornecedores(r.lista); setErroFornecedores(r.erro || ''); };
   useEffect(() => { carregarFornecedores(); }, []);
   const [qtdColetas, setQtdColetas]               = useState(0);
-  // Tabela x Kanban (por status) — lembra a escolha neste navegador
-  const [visao, setVisaoState] = useState<'tabela'|'kanban'>(() => {
-    try { return localStorage.getItem('acn:compras-visao') === 'kanban' ? 'kanban' : 'tabela'; } catch { return 'tabela'; }
-  });
-  const setVisao = (v: 'tabela'|'kanban') => { setVisaoState(v); try { localStorage.setItem('acn:compras-visao', v); } catch {} };
+  // Quadro, Lista, Tabela ou Demandas e histórico: a escolha mora no endereço (`#/compras?ver=lista`) e é lembrada neste navegador
+  const [visao, setVisaoNoEndereco] = useFiltroNoEndereco({ tela: 'compras', aba: 'pedidos', chave: 'ver', padrao: useRef(visaoLembrada()).current, validar: ehVisaoDoCompras });
+  const setVisao = (v: string) => { lembrarVisao(v); setVisaoNoEndereco(v); };
+  const [foco, setFoco] = useFiltroNoEndereco({ tela: 'compras', aba: 'pedidos', chave: 'mostrar', padrao: 'todas', validar: ehFocoDoCompras });
+  const [escolhido, setEscolhido] = useState<string | null>(null);   // o pedido aberto ao lado da lista
+  const [filtroLido, setFiltroLido] = useState<string | null>(null);   // de qual filtro é a lista que está na tela; null = ainda não leu
+  const nDemandas = useContext(DemandasDoCompras);
   // Celular: kanban mostra um status por vez
   const celular = useCelular();
   const [etapaCel, setEtapaCel] = useState<string | null>(null);
@@ -1263,10 +1004,6 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     if (diff === 0) return <span className="acn-txt-atencao">Hoje!</span>;
     if (diff <= 3)  return <span className="acn-txt-atencao">{str}</span>;
     return str;
-  };
-
-  const COR: Record<string,string> = {
-    ...COR_ETAPA_COMPRA, 'Pendente':'#fbbf24',
   };
 
   useEffect(() => {
@@ -1440,7 +1177,10 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       .sort((a, b) => String(a._desde).localeCompare(String(b._desde))) as unknown as PedidoCompra[]);
   };
 
+  // só a leitura pedida por último vale: a resposta atrasada do status de antes trocava a lista de quem já tinha escolhido outro
+  const ultimaLeitura = useRef(0);
   const load = async (silent=false) => {
+    const estaLeitura = ++ultimaLeitura.current, superada = () => estaLeitura !== ultimaLeitura.current;
     carregarEsperando();
     // quantas coletas esperam o comprador (o número do botão "Coletas")
     supabase.from('pcp_pedidos_compra').select('id', { count: 'exact', head: true }).eq('status_compra', 'Comprado').eq('forma_recebimento', 'coleta').is('coletado_em', null)
@@ -1450,13 +1190,15 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     let q = supabase.from('pcp_pedidos_compra').select('*').order('data_criacao', {ascending:false});
     if (filtro) q = q.eq('status_compra', filtro);
     const { data, error } = await q;
+    if (superada()) return;
     // 7.57: a releitura de 30 s que falhava esvaziava a lista (parecia "nenhuma requisição"); agora a lista fica. Numa leitura
     // pedida (troca de filtro, recarregar) segue vazia, porque a lista antiga seria de outro filtro.
-    if (error) { setQueryError(error.message); if (!silent) { setLoading(false); setPedidos([]); } return; }
+    if (error) { setQueryError(error.message); setLoading(false); if (!silent) { setPedidos([]); setFiltroLido(filtro); } return; }
     // V3b (24/11/2026): valor da compra, valor de cada vencedora e preço de cada item moram em `pcp_pedidos_compra_valores`; leitura recusada avisa e a lista de antes fica
     const comValor = await anexarValoresDosPedidos(data || [], true);
-    if (comValor.erro) { setQueryError('Não foi possível ler os valores das compras: ' + comValor.erro); if (!silent) { setLoading(false); setPedidos([]); } return; }
-    setPedidos(comValor.pedidos);
+    if (superada()) return;
+    if (comValor.erro) { setQueryError('Não foi possível ler os valores das compras: ' + comValor.erro); setLoading(false); if (!silent) { setPedidos([]); setFiltroLido(filtro); } return; }
+    setPedidos(comValor.pedidos); setFiltroLido(filtro);
     // As entregas dos comprados: a releitura silenciosa (30 s) refaz só os "Comprado" (os recebidos não mudam sozinhos). Leitura recusada mantém as de antes e AVISA:
     // sem elas o pedido de vários fornecedores cairia, calado, numa data só.
     const idsEntregas = (data || []).filter((p) => temEntrega(p) && (!silent || p.status_compra === 'Comprado')).map((p) => p.id);
@@ -1494,7 +1236,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
       });
       setInline(init);
     }
-    if (!silent) setLoading(false);
+    setLoading(false);
   };
 
   const setInlineField = (id: string, field: string, val: string) =>
@@ -2410,10 +2152,45 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     ];
   };
 
-  const total = pedidos.length;
-  const kpis = [...ETAPAS_COMPRA, DEVOLVIDA, DESCARTADA].map(s => ({
-    label: s, n: pedidos.filter(p=>p.status_compra===s).length, cor: COR[s],
-  }));
+  const abrirOpDoPedido = async (p: PedidoCompra) => {
+    const { data, error: erroOp } = await supabase.from('oples').select('id').eq('opl', p.opl ?? '').maybeSingle();
+    if (erroOp) { alert(`Não foi possível procurar a OP ${p.opl}: ${erroOp.message}`); return; }   // 7.57: dizia "não encontrada"
+    if (!data) { alert(`OP ${p.opl} não encontrada no cadastro.`); return; }
+    abrirVinculo({ tipo:'op', id: data.id, descricao: p.opl ?? '' });
+  };
+  const abrirProposta = (p: PedidoCompra) => abrirVinculo({ tipo:'pv', id:p.oportunidade_id ?? '', descricao:p.numero_pedido ?? '' });
+
+  /** o próximo passo do pedido, o mesmo botão nas três visões */
+  const passoDoPedido = (p: PedidoCompra): PassoDaCompra | null => {
+    const st = p.status_compra ?? '';
+    if (st === 'Pendente') return { rotulo: 'Iniciar', icone: mdiPlay, agir: () => avancarStatus(p) };
+    if (st === 'Em Andamento') return { rotulo: `Cotações${p.vencedora_id ? ' ✓' : ''}`, icone: mdiTagOutline, agir: () => { void abrirModalCotacoes(p); } };
+    if (st === 'Aguardando Aprovação') return { rotulo: 'Ver Aprovação', curto: 'Aprovação', icone: mdiLockOutline, agir: () => { void abrirModalCotacoes(p); } };
+    if (st === 'Aprovado') return { rotulo: 'Confirmar Compra', curto: 'Confirmar', icone: mdiCartCheck, agir: () => abrirFluxo('confirmar', p) };
+    if (aguardandoColeta(p)) return { rotulo: 'Aguardando coleta', icone: mdiPackageVariantClosed, titulo: 'Coleta marcada: abra a lista de Coletas para registrar quando a mercadoria for buscada', agir: () => setModalColetas(true) };
+    return null;
+  };
+
+  /** o menu do quadro e da lista: tudo o que a Tabela mostra em botões, e a etapa embaixo */
+  const menuDoPedido = (p: PedidoCompra): ItemMenu[] => [
+    { rotulo: 'Resumo da solicitação', icone: mdiMagnify, onClick: () => setModalResumo(p) },
+    { rotulo: 'Ver/Corrigir Cotações', icone: mdiTagOutline, onClick: () => { void abrirModalCotacoes(p); }, oculto: !['Aprovado','Comprado'].includes(p.status_compra ?? '') },
+    { rotulo: 'Acompanhamento', icone: mdiForumOutline, onClick: () => setModalAcomp(p) },
+    { rotulo: p.observacoes_compra ? 'Observações (já tem)' : 'Observações', icone: mdiCommentTextOutline, onClick: () => { setModalObs(p); setObsTexto(''); } },
+    { rotulo: p.vinculo_tipo || p.link_url ? 'Editar vínculo e link' : 'Vínculo e link', icone: mdiLinkVariant, onClick: () => setModalVinculo(p) },
+    { rotulo: 'Centro de custo', icone: mdiTagOutline, onClick: () => abrirModalCentro(p) },
+    { rotulo: 'Departamento', icone: mdiOfficeBuildingOutline, onClick: () => abrirModalDepartamento(p) },
+    { rotulo: 'Prazo prometido', icone: mdiBullseyeArrow, onClick: () => abrirModalPrazoProm(p) },
+    { rotulo: 'Alterar o prazo de entrega', icone: mdiCalendarOutline, onClick: () => setModalPrazoEntrega({ p }), oculto: !(podeGerirCompras(currentUser) && p.status_compra === 'Comprado') },
+    { rotulo: 'Imprimir a solicitação', icone: mdiPrinterOutline, onClick: () => imprimirSolicitacao(p) },
+    { rotulo: `Imprimir ${p.numero_oc}`, icone: mdiClipboardTextOutline, onClick: () => imprimirOrdemCompra(p), oculto: !p.numero_oc },
+    ...itensMenuFluxo(p).map(i => ({ ...i, grupo: 'Etapa, edição e descarte' })),
+  ];
+  const ctx: ContextoDoCompras = {
+    linhas: entregasLinhas, hoje: hojeISO(), canVerValor, gestor: podeGerirCompras(currentUser), lendo: loading, departamentos: departamentosConfig,
+    passo: passoDoPedido, menu: menuDoPedido, data: fmtData, valor: fmt, abrirOp: p => { void abrirOpDoPedido(p); }, abrirProposta, resumo: setModalResumo, cotacoes: p => { void abrirModalCotacoes(p); },
+    centro: abrirModalCentro, departamento: abrirModalDepartamento, prometido: abrirModalPrazoProm, prazoDeEntrega: p => setModalPrazoEntrega({ p }),
+  };
 
   // Recebidos ficam agrupados/colapsados no fim da lista, pendentes e em
   // andamento sempre no topo — só quando a visão é "Todos os status"; um
@@ -2421,12 +2198,15 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   // exatamente o que foi filtrado, sem o agrupamento.
   // A busca e a ordem valem para o quadro e para a tabela; os totais do topo seguem contando tudo o que foi lido (o aviso "N de M" diz quando a lista está filtrada)
   const buscando = buscaGeral.trim() !== '';
+  const filtrando = buscando || foco !== 'todas';
+  const jaLeu = filtroLido === filtro;   // a lista na tela é a do filtro escolhido
   const pedidosVista = (() => {
-    const achados = buscando ? pedidos.filter((p) => pedidoCombinaComBusca(p, buscaGeral, canVerValor, departamentosConfig, entregasLinhas)) : pedidos;
+    const lidos = !jaLeu ? [] : foco === 'todas' ? pedidos : pedidos.filter(p => passaNoFoco(foco, p, entregasLinhas, ctx.hoje));
+    const achados = buscando ? lidos.filter((p) => pedidoCombinaComBusca(p, buscaGeral, canVerValor, departamentosConfig, entregasLinhas)) : lidos;
     return ordem === 'padrao' ? achados : ordenarPedidos(achados, ordem as OrdemDeCompras, entregasLinhas);
   })();
   const agruparPorStatus  = filtro === '';
-  const pedidosAtivos     = agruparPorStatus ? pedidosVista.filter((p) => !['Recebido', DESCARTADA].includes(p.status_compra!)) : pedidos;
+  const pedidosAtivos     = agruparPorStatus ? pedidosVista.filter((p) => !['Recebido', DESCARTADA].includes(p.status_compra!)) : pedidosVista;   // 25/12/2026: com um status escolhido a Tabela ignorava a busca
   const pedidosConcluidos = agruparPorStatus ? pedidosVista.filter((p) => ['Recebido', DESCARTADA].includes(p.status_compra!)) : [];
 
   const renderPedidoRow = (p: PedidoCompra) => {
@@ -2444,19 +2224,14 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
         </td>
         <td>
           {p.opl ? (
-            <Botao pequeno variante="discreto" className="acn-cmp-link" onClick={async () => {
-              const { data, error: erroOp } = await supabase.from('oples').select('id').eq('opl', p.opl ?? '').maybeSingle();
-              if (erroOp) { alert(`Não foi possível procurar a OP ${p.opl}: ${erroOp.message}`); return; }   // 7.57: dizia "não encontrada"
-              if (!data) { alert(`OP ${p.opl} não encontrada no cadastro.`); return; }
-              abrirVinculo({ tipo:'op', id: data.id, descricao: p.opl ?? '' });
-            }}>
+            <Botao pequeno variante="discreto" className="acn-cmp-link" onClick={() => { void abrirOpDoPedido(p); }}>
               {p.opl}
             </Botao>
           ) : '—'}
           {p.oportunidade_id && (
             <div>
               <Botao pequeno variante="discreto" className="acn-cmp-link" icone={mdiLinkVariant}
-                onClick={()=>abrirVinculo({ tipo:'pv', id:p.oportunidade_id ?? '', descricao:p.numero_pedido ?? '' })}>
+                onClick={() => abrirProposta(p)}>
                 Proposta
               </Botao>
             </div>
@@ -2639,91 +2414,58 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   };
 
   const abasDoCompras = (
-    <Abas ativa={secao} onChange={(id) => setSecao(id)} itens={[{ id: 'pedidos', rotulo: 'Requisições' }, { id: 'fornecedores', rotulo: 'Fornecedores', contagem: fornecedores.filter((x) => x.ativo).length }, { id: 'entrada', rotulo: 'Notas de entrada' }, { id: 'mercado_livre', rotulo: 'Mercado Livre' }, { id: 'estoque', rotulo: 'Estoque comparado' }]} />
+    <AbasVn ativa={secao} onChange={(id) => setSecao(id)} itens={[{ id: 'pedidos', rotulo: 'Requisições' }, { id: 'fornecedores', rotulo: 'Fornecedores', contagem: fornecedores.filter((x) => x.ativo).length }, { id: 'entrada', rotulo: 'Notas de entrada' }, { id: 'mercado_livre', rotulo: 'Mercado Livre' }, { id: 'estoque', rotulo: 'Estoque comparado' }]} />
   );
-  if (secao === 'estoque') {
+  if (secao === 'estoque') return <AbaEstoqueComparado abas={abasDoCompras} />;
+  if (secao === 'fornecedores') return <FornecedoresCompras abas={abasDoCompras} fornecedores={fornecedores} erro={erroFornecedores} onMudou={carregarFornecedores} currentUser={currentUser} />;
+  if (secao !== 'pedidos') {
     return (
-      <div className="acn-cmp">
-        {abasDoCompras}
-        <TelaSobDemanda><EstoqueComparadoTela tela="compras" /></TelaSobDemanda>
-      </div>
-    );
-  }
-  if (secao === 'mercado_livre') {
-    return (
-      <div className="acn-cmp">
-        {abasDoCompras}
-        <TelaSobDemanda><MercadoLivreTela currentUser={currentUser} tela="compras" /></TelaSobDemanda>
-      </div>
-    );
-  }
-  if (secao === 'entrada') {
-    return (
-      <div className="acn-cmp">
-        {abasDoCompras}
-        <TelaSobDemanda><FiscalEntradaTela currentUser={currentUser} /></TelaSobDemanda>
-      </div>
-    );
-  }
-  if (secao === 'fornecedores') {
-    return (
-      <div className="acn-cmp">
-        {abasDoCompras}
-        <FornecedoresCompras fornecedores={fornecedores} erro={erroFornecedores} onMudou={carregarFornecedores} currentUser={currentUser} />
-      </div>
+      <TelaVn rola className="acn-cpr" abas={abasDoCompras}>
+        {secao === 'mercado_livre' && <TelaSobDemanda><MercadoLivreTela currentUser={currentUser} tela="compras" /></TelaSobDemanda>}
+        {secao === 'entrada' && <TelaSobDemanda><FiscalEntradaTela currentUser={currentUser} /></TelaSobDemanda>}
+      </TelaVn>
     );
   }
 
-  return (
-    <div className="acn-cmp">
-      {abasDoCompras}
+  const aprova = esperando !== null && podeAprovarCompra(currentUser);
+  const temFaixas = (aprova && (esperando.length > 0 || !!erroAlcadasEsperando)) || erroConfig.length > 0 || !!erroEntregas || !!queryError;
+  const contaDo = (s: string) => pedidos.filter(p => p.status_compra === s).length;
+  const semPedidos = !jaLeu ? 'Carregando...' : queryError && !pedidos.length ? 'Não foi possível ler: veja o aviso no alto.' : !pedidos.length ? 'Nenhuma requisição encontrada. (tabela vazia ou sem permissão)'
+    : buscando ? `Nada encontrado para "${buscaGeral.trim()}".` : 'Nenhuma requisição neste filtro.';
+  const limparTudo = () => { setBuscaGeral(''); setFoco('todas'); };
 
-      {/* CABEÇALHO */}
-      <div className="acn-cmp-cab">
-        <div className="acn-cmp-cab-esq">
-          <h2 className="acn-cmp-titulo"><Icone path={mdiCartOutline} size={18} /> Requisições de Compra</h2>
-          <Botao pequeno icone={mdiCogOutline} onClick={()=>setModalGerCentros(true)}>Centros de Custo</Botao>
-          <Botao pequeno icone={mdiCartOutline} variante={qtdColetas > 0 ? 'primario' : 'secundario'} onClick={()=>setModalColetas(true)}>Coletas{qtdColetas > 0 ? ` (${qtdColetas})` : ''}</Botao>
-        </div>
-        <div className="acn-cmp-filtros">
-          <div className="acn-cmp-busca-geral">
-            <Icone path={mdiMagnify} size={14} />
-            <input className="acn-input" type="search" value={buscaGeral} onChange={e => setBuscaGeral(e.target.value)} aria-label="Buscar nas requisições" data-teste="cmp-busca-geral"
-              placeholder="Buscar em qualquer informação…" title="Procura no número, OP, OC, descrição, itens, fornecedor, solicitante, comprador, centro de custo, departamento, datas e observações" />
-          </div>
-          <select className="acn-input acn-cmp-filtro-status" value={ordem} onChange={e => setOrdem(e.target.value)} aria-label="Ordenar por" data-teste="cmp-ordem">
+  const barra = (
+    <div className="acn-pcp-topo" data-aberta={visao === 'lista' && escolhido ? '' : undefined}>
+      <BarraVn direita={<>
+        <VisaoVn ativo={visao} onChange={setVisao} itens={VISOES_DO_COMPRAS.map(v => ({ id: v.id, rotulo: v.rotulo, contagem: v.id === 'demandas' ? nDemandas || undefined : undefined }))} />
+        <Botao icone={mdiCartOutline} variante={qtdColetas > 0 ? 'primario' : 'secundario'} onClick={() => setModalColetas(true)}>Coletas{qtdColetas > 0 ? ` (${qtdColetas})` : ''}</Botao>
+        <Botao variante="discreto" icone={mdiCogOutline} onClick={() => setModalGerCentros(true)}>Centros de Custo</Botao>
+      </>}>
+        {visao !== 'demandas' && <>
+          <BuscaVn valor={buscaGeral} onChange={setBuscaGeral} dica="Buscar em qualquer informação…" aria-label="Buscar nas requisições" data-teste="cmp-busca-geral"
+            title="Procura no número, OP, OC, descrição, itens, fornecedor, solicitante, comprador, centro de custo, departamento, datas e observações" />
+          <select className="acn-input" value={filtro} onChange={e => setFiltro(e.target.value)} aria-label="Status">
+            <option value="">Todos os status{filtroLido === '' ? ` (${pedidos.length})` : ''}</option>
+            {STATUS_COMPRAS.map(s => <option key={s} value={s}>{s}{filtroLido === '' || filtroLido === s ? ` (${contaDo(s)})` : ''}</option>)}
+          </select>
+          <select className="acn-input" value={ordem} onChange={e => setOrdem(e.target.value)} aria-label="Ordenar por" data-teste="cmp-ordem">
             {ordensDisponiveis(canVerValor).map(o => <option key={o.id} value={o.id}>{o.rotulo}</option>)}
           </select>
-          <Chips rotulo="Visão" ativo={visao} onChange={(v) => setVisao(v as 'tabela' | 'kanban')}
-            itens={[{ id:'tabela', rotulo:'Tabela', icone: mdiTableLarge }, { id:'kanban', rotulo:'Kanban', icone: mdiViewColumnOutline }]} />
-          <select className="acn-input acn-cmp-filtro-status" value={filtro} onChange={e=>setFiltro(e.target.value)} aria-label="Status">
-            <option value="">Todos os status</option>
-            {[...ETAPAS_COMPRA, DEVOLVIDA, DESCARTADA].map(s=><option key={s}>{s}</option>)}
-          </select>
-        </div>
-      </div>
-
+          <Chips rotulo="Mostrar" ativo={foco} onChange={setFoco} itens={FOCOS_DO_COMPRAS.map(f => ({ id: f.id, rotulo: f.rotulo, contagem: f.id === 'todas' || !jaLeu ? null : pedidos.filter(p => passaNoFoco(f.id, p, entregasLinhas, ctx.hoje)).length }))} />
+          {filtrando && jaLeu && pedidos.length > 0 && <span className="acn-ajuda" data-teste="cmp-busca-resumo">{pedidosVista.length} de {pedidos.length} requisição(ões){buscando ? ` para "${buscaGeral.trim()}"` : ''}. <Botao pequeno variante="discreto" onClick={limparTudo}>{buscando ? 'Limpar busca' : 'Ver todas'}</Botao></span>}
+          {aprova && !esperando.length && <span className="acn-ajuda acn-prod-ic"><Icone path={mdiCheck} size={13} /> {erroAlcadasEsperando ? 'Nenhuma compra em "Aguardando Aprovação".' : 'Nenhuma compra esperando a sua aprovação.'}</span>}
+        </>}
+      </BarraVn>
+    </div>
+  );
+  const faixas = temFaixas && (
+    <div className="acn-pcp-faixas">
       {/* Só para quem aprova (a permissão marcada no Admin): o que está esperando por essa pessoa, logo de cara */}
-      {esperando !== null && podeAprovarCompra(currentUser) && (
+      {aprova && (
         <PainelEsperandoMinhaAprovacao lista={esperando} canVerValor={canVerValor} fmt={fmt}
           outros={aprovadoresCompra.filter((a) => String(a.id) !== String(currentUser?.id)).map((a) => a.nome)}
           erroAlcadas={erroAlcadasEsperando} onAbrir={abrirModalCotacoes} />
       )}
-
-      {/* KPIs — resumo no topo, antes da lista */}
-      <div className="acn-kpis acn-cmp-kpis">
-        <div className="acn-kpi">
-          <span className="val acn-num">{total}</span>
-          <span className="rot"><i data-acn-familia="neutro" />Total</span>
-        </div>
-        {kpis.map(k=>(
-          <div key={k.label} className="acn-kpi">
-            <span className="val acn-num">{k.n}</span>
-            <span className="rot"><i data-acn-familia={FAMILIA_COMPRA[k.label] || 'neutro'} />{k.label}</span>
-          </div>
-        ))}
-      </div>
-
       {erroConfig.length > 0 && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={recarregarConfig}>Tentar de novo</Botao>}>
           Não foi possível ler: {erroConfig.join('; ')}. Isso não quer dizer que não haja — e <strong>sem as alçadas e os aprovadores lidos, a aprovação de compras fica travada</strong>.
@@ -2739,153 +2481,124 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
           Erro ao carregar dados: <strong>{queryError}</strong>. Isso não quer dizer que não haja requisição{pedidos.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.
         </Faixa>
       )}
+    </div>
+  );
 
-      {!loading && pedidos.length > 0 && visao === 'kanban' && (() => {
-        const colunas = STATUS_COMPRAS.filter(st => !filtro || st === filtro);
-        const etapas = colunas.map(st => ({ id: st, titulo: st, cor: COR_STATUS_COMPRA[st], total: pedidosVista.filter((p) => p.status_compra === st).length }));
-        const ativa = etapas.find(e => e.id === etapaCel) ? etapaCel : etapaInicial(etapas);
-        // Recebido é histórico e só cresce: a coluna mostra os 10 mais recentes
-        // e o resto fica no botão "ver todos" — senão ela vira um arquivo morto
-        // de centenas de cards ao lado das etapas que exigem ação.
-        const recebidosOrdenados = pedidosVista
-          .filter((p) => p.status_compra === RECEBIDO)
-          .sort(ordem !== 'padrao' ? () => 0 : (a, b) => String(b.data_conclusao || b.ultima_movimentacao_em || b.data_criacao || '')
-            .localeCompare(String(a.data_conclusao || a.ultima_movimentacao_em || a.data_criacao || '')));
-        const itensDaColuna = (st:string) => st === RECEBIDO
-          ? recebidosOrdenados.slice(0, RECEBIDOS_NO_QUADRO)
-          : pedidosVista.filter((p) => p.status_compra === st);
-        return (<>
-        {celular && <SeletorEtapas etapas={etapas} ativa={ativa} onChange={setEtapaCel} />}
-        <div className="acn-cmp-quadro">
-          {colunas.filter(st => !celular || st === ativa).map(st => (
-            <div key={st} className={'acn-cmp-coluna' + (celular ? ' celular' : '') + (colunaAlvo === st && arrastando ? ' alvo' : '')}
-              onDragOver={e => { if (!arrastando) return; e.preventDefault(); if (colunaAlvo !== st) setColunaAlvo(st); }}
-              onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setColunaAlvo(c => c === st ? null : c); }}
-              onDrop={e => { e.preventDefault(); const p = pedidos.find((x) => x.id === arrastando); setArrastando(null); setColunaAlvo(null); if (p) moverPara(p, st); }}>
-            <div className="acn-cmp-coluna-int">
-            <KanbanColuna titulo={st} cor={COR_STATUS_COMPRA[st]} fundo="#f8fafc" larguraMin={0}
-              {...(celular ? { visiveis: 100000 } : { visiveis: CARDS_POR_COLUNA })}
-              itens={itensDaColuna(st)} vazio="Nenhuma requisição"
-              renderCard={(p: PedidoCompra) => {
-                const naoLido = pedidosNaoLidos.has(String(p.id));
-                return (
-                  <div key={p.id} draggable={!celular}
-                    onDragStart={e => { setArrastando(p.id); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', p.id); } catch {} }}
-                    onDragEnd={() => { setArrastando(null); setColunaAlvo(null); }}
-                    title={celular ? undefined : 'Arraste para outra etapa'}
-                    className={'acn-cmp-card' + (naoLido ? ' nova' : '') + (celular ? '' : ' arrastavel') + (arrastando === p.id ? ' arrastando' : '')}
-                    data-acn-familia={FAMILIA_COMPRA[st] || 'neutro'}>
-                    <div className="acn-cmp-card-topo">
-                      <strong>{p.numero_pedido}</strong>
-                      {p.numero_oc && <span className="acn-cmp-oc acn-prod-ic"><Icone path={mdiClipboardTextOutline} size={11} /> {p.numero_oc}</span>}
-                    </div>
-                    <div className="acn-cmp-card-desc"><DescricaoCompacta texto={nomeDoPedido(p)} /></div>
-                    <div className="acn-ajuda">
-                      Qtd {p.quantidade || 1}{p.fornecedor ? ` · ${p.fornecedor}` : ''}{p.opl ? ` · OP ${p.opl}` : ''}
-                    </div>
-                    <SeloOrigemCompra p={p} />
-                    <VinculoLinkCompra p={p} compacto />
-                    {(p.reprocessos > 0 || p.status_compra === DESCARTADA || p.status_compra === DEVOLVIDA || temMarcaDeCorrigido(p)) && (
-                      <div className="acn-cmp-card-selos">
-                        {p.reprocessos > 0 && <Selo familia="atencao" ponto={false}>Reprocesso nº {p.reprocessos}</Selo>}
-                        {temMarcaDeCorrigido(p) && <Selo familia="ok" ponto={false} title="O solicitante corrigiu o pedido e o devolveu ao Compras">Corrigido pelo solicitante</Selo>}
-                        {p.status_compra === DEVOLVIDA && p.motivo_devolucao && <span className="acn-ajuda" title={p.motivo_devolucao}>{String(p.motivo_devolucao).slice(0,70)}</span>}
-                        {p.status_compra === DESCARTADA && p.motivo_descarte && <span className="acn-ajuda" title={p.motivo_descarte}>{String(p.motivo_descarte).slice(0,70)}</span>}
-                      </div>
-                    )}
-                    {celular && (
-                      <select className="acn-input acn-cmp-mover" value="" aria-label="Mover para outra etapa"
-                        onChange={e => { const d = e.target.value; if (d) moverPara(p, d); }}>
-                        <option value="">Mover para…</option>
-                        {STATUS_COMPRAS.filter(x => x !== p.status_compra).map(x => <option key={x} value={x}>{x}</option>)}
-                      </select>
-                    )}
-                    <div className="acn-cmp-card-rodape">
-                      <span className="acn-ajuda">
-                        {canVerValor && p.valor_compra ? <strong className="acn-txt-ok acn-cmp-card-valor">{fmt(p.valor_compra)}</strong> : null}
-                        {temEntrega(p) ? <PrevisaoDoPedido pedido={p} linhas={entregasLinhas} comAno /> : (p.data_prevista_recebimento ? fmtData(p.data_prevista_recebimento) : null)}
-                        {ehColeta(p) && <> <Selo familia={p.coletado_em ? 'ok' : 'info'} ponto={false}>{p.coletado_em ? 'Coletado' : 'Coleta'}</Selo></>}
-                      </span>
-                      <div className="acn-acoes-linha quebra">
-                        {p.status_compra==='Pendente' && <Botao pequeno variante="primario" icone={mdiPlay} onClick={()=>avancarStatus(p)}>Iniciar</Botao>}
-                        {p.status_compra==='Em Andamento' && <Botao pequeno variante="primario" icone={mdiTagOutline} onClick={()=>abrirModalCotacoes(p)}>Cotações{p.vencedora_id ? ' ✓' : ''}</Botao>}
-                        {p.status_compra==='Aguardando Aprovação' && <Botao pequeno variante="primario" icone={mdiLockOutline} onClick={()=>abrirModalCotacoes(p)}>Aprovação</Botao>}
-                        {p.status_compra==='Aprovado' && <Botao pequeno variante="primario" icone={mdiCartCheck} onClick={()=>abrirFluxo('confirmar', p)}>Confirmar</Botao>}
-                        <Botao pequeno icone={mdiMagnify} onClick={()=>setModalResumo(p)} title="Resumo" aria-label="Abrir resumo" />
-                        <Botao pequeno variante={(p.vinculo_tipo||p.link_url) ? 'secundario' : 'discreto'} icone={mdiLinkVariant} onClick={()=>setModalVinculo(p)} title="Vínculo e link" aria-label="Vínculo e link" />
-                        <Botao pequeno variante="discreto" icone={mdiForumOutline} onClick={()=>setModalAcomp(p)} title="Acompanhamento" aria-label="Acompanhamento" />
-                        <MenuAcoes itens={itensMenuFluxo(p)} rotulo="Etapa, edição e descarte" />
-                      </div>
-                    </div>
-                  </div>
-                );
-              }} />
-            {st === RECEBIDO && recebidosOrdenados.length > 0 && (
-              <Botao pequeno icone={mdiClipboardTextOutline} className="acn-cmp-recebidos-btn" onClick={() => setModalRecebidos(recebidosOrdenados)}>
-                Ver todos os recebidos ({recebidosOrdenados.length})
-              </Botao>
-            )}
-            </div>
-            </div>
-          ))}
-        </div>
-        </>);
-      })()}
-
-      {buscando && !loading && pedidos.length > 0 && (
-        <div className="acn-ajuda" data-teste="cmp-busca-resumo">{pedidosVista.length} de {pedidos.length} requisição(ões) para "{buscaGeral.trim()}". <Botao pequeno variante="discreto" onClick={() => setBuscaGeral('')}>Limpar busca</Botao></div>
-      )}
-      {loading ? <div className="acn-empty">Carregando...</div>
-        : pedidos.length===0 ? <div className="acn-empty">Nenhuma requisição encontrada. {queryError ? '' : '(tabela vazia ou sem permissão)'}</div>
-        : visao === 'kanban' ? null : pedidosVista.length === 0 ? <div className="acn-empty">Nada encontrado para "{buscaGeral.trim()}".</div> : (
-        <div className="acn-rolagem">
-          <table className="acn-tabela acn-densa">
-            <thead>
-              <tr>
-                <th>Nº Pedido</th>
-                <th>OP</th>
-                <th>Descrição</th>
-                <th>Qtd</th>
-                <th>Fornecedor</th>
-                {canVerValor && <th>Valor da Compra</th>}
-                <th>Centro de Custo</th>
-                <th>Departamento</th>
-                <th>Prev. Recebimento</th>
-                <th>Prazo Prometido</th>
-                <th>Status</th>
-                <th>Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {pedidosAtivos.map(renderPedidoRow)}
-              {agruparPorStatus && pedidosConcluidos.length > 0 && (
-                <tr>
-                  <td colSpan={canVerValor ? 12 : 11} className="acn-cmp-toggle-cel">
-                    <Botao variante="discreto" className="acn-cmp-toggle" icone={mostrarConcluidos ? mdiChevronUp : mdiChevronDown} onClick={()=>setMostrarConcluidos(v=>!v)}>
-                      {mostrarConcluidos ? 'Ocultar' : 'Mostrar'} Recebidos e descartados ({pedidosConcluidos.length})
-                    </Botao>
-                  </td>
-                </tr>
+  const quadro = () => {
+    const colunas = STATUS_COMPRAS.filter(st => !filtro || st === filtro);
+    const etapas = colunas.map(st => ({ id: st, titulo: st, cor: COR_ETAPA_COMPRA[st], total: pedidosVista.filter((p) => p.status_compra === st).length }));
+    const ativa = etapas.find(e => e.id === etapaCel) ? etapaCel : etapaInicial(etapas);
+    // Recebido é histórico e só cresce: a coluna mostra os 10 mais recentes e o resto fica no botão "ver todos" — senão ela vira um arquivo morto de centenas de cards ao lado das etapas que exigem ação.
+    const recebidosOrdenados = pedidosVista
+      .filter((p) => p.status_compra === RECEBIDO)
+      .sort(ordem !== 'padrao' ? () => 0 : (a, b) => String(b.data_conclusao || b.ultima_movimentacao_em || b.data_criacao || '')
+        .localeCompare(String(a.data_conclusao || a.ultima_movimentacao_em || a.data_criacao || '')));
+    const coluna = (st: string) => {
+      const itens = st === RECEBIDO ? recebidosOrdenados.slice(0, RECEBIDOS_NO_QUADRO) : pedidosVista.filter((p) => p.status_compra === st);
+      return (
+        <ColunaVn key={st} data-coluna={st} titulo={st} contagem={jaLeu ? st === RECEBIDO ? recebidosOrdenados.length : itens.length : '…'} alvo={colunaAlvo === st && !!arrastando}
+          onDragOver={e => { if (!arrastando) return; e.preventDefault(); if (colunaAlvo !== st) setColunaAlvo(st); }}
+          onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setColunaAlvo(c => c === st ? null : c); }}
+          onDrop={e => { e.preventDefault(); const p = pedidos.find((x) => x.id === arrastando); setArrastando(null); setColunaAlvo(null); if (p && loading) { mostrarAviso('A lista está sendo relida. Solte o cartão de novo em um instante.', 'atencao'); return; } if (p) moverPara(p, st); }}>
+          {/* no alto, e não no pé: embaixo o botão ficava atrás do chat */}
+          {st === RECEBIDO && recebidosOrdenados.length > 0 && (
+            <Botao pequeno icone={mdiClipboardTextOutline} className="acn-cmp-recebidos-btn" onClick={() => setModalRecebidos(recebidosOrdenados)}>
+              Ver todos os recebidos ({recebidosOrdenados.length})
+            </Botao>
+          )}
+          {!itens.length && <p className="acn-adp-vazio">{jaLeu ? queryError && !pedidos.length ? 'Não lida' : 'Nenhuma requisição' : 'Carregando...'}</p>}
+          {itens.map(p => (
+            <CartaoDoPedido key={p.id} p={p} ctx={ctx} naoLida={pedidosNaoLidos.has(String(p.id))} draggable={!celular} className={arrastando === p.id ? 'arrastando' : undefined}
+              onDragStart={e => { setArrastando(p.id); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', p.id); } catch {} }}
+              onDragEnd={() => { setArrastando(null); setColunaAlvo(null); }}>
+              {celular && (
+                <select className="acn-input acn-cmp-mover" value="" aria-label="Mover para outra etapa" disabled={loading}
+                  onChange={e => { const d = e.target.value; if (d) moverPara(p, d); }}>
+                  <option value="">Mover para…</option>
+                  {STATUS_COMPRAS.filter(x => x !== p.status_compra).map(x => <option key={x} value={x}>{x}</option>)}
+                </select>
               )}
-              {agruparPorStatus && mostrarConcluidos && pedidosConcluidos.map(renderPedidoRow)}
-            </tbody>
-          </table>
-        </div>
-      )}
+            </CartaoDoPedido>
+          ))}
+        </ColunaVn>
+      );
+    };
+    if (celular) return (
+      <div className="acn-adp-celular">
+        <SeletorEtapas etapas={etapas} ativa={ativa} onChange={setEtapaCel} />
+        <QuadroVn rotulo="Requisições por etapa">{colunas.filter(st => st === ativa).map(coluna)}</QuadroVn>
+      </div>
+    );
+    return <QuadroVn rotulo="Requisições por etapa">{colunas.map(coluna)}</QuadroVn>;
+  };
 
-      {/* As demandas avulsas de Compras aparecem uma vez só, no painel do setor
-          (SetorDemandaTab) que o DashboardTab desenha acima desta tela. */}
+  const tabela = () => pedidosVista.length === 0 ? <div className="acn-empty">{semPedidos}</div> : (
+    <div className="acn-rolagem acn-cpr-tabela">
+      <table className="acn-tabela acn-densa">
+        <thead>
+          <tr>
+            <th>Nº Pedido</th>
+            <th>OP</th>
+            <th>Descrição</th>
+            <th>Qtd</th>
+            <th>Fornecedor</th>
+            {canVerValor && <th>Valor da Compra</th>}
+            <th>Centro de Custo</th>
+            <th>Departamento</th>
+            <th>Prev. Recebimento</th>
+            <th>Prazo Prometido</th>
+            <th>Status</th>
+            <th>Ações</th>
+          </tr>
+        </thead>
+        <tbody>
+          {pedidosAtivos.map(renderPedidoRow)}
+          {agruparPorStatus && pedidosConcluidos.length > 0 && (
+            <tr>
+              <td colSpan={canVerValor ? 12 : 11} className="acn-cmp-toggle-cel">
+                <Botao variante="discreto" className="acn-cmp-toggle" icone={mostrarConcluidos ? mdiChevronUp : mdiChevronDown} onClick={()=>setMostrarConcluidos(v=>!v)}>
+                  {mostrarConcluidos ? 'Ocultar' : 'Mostrar'} Recebidos e descartados ({pedidosConcluidos.length})
+                </Botao>
+              </td>
+            </tr>
+          )}
+          {agruparPorStatus && mostrarConcluidos && pedidosConcluidos.map(renderPedidoRow)}
+        </tbody>
+      </table>
+    </div>
+  );
 
-      {/* MODAL CENTRO DE CUSTO */}
+  return (
+    <>
+      <TelaVn className="acn-cpr" abas={abasDoCompras} barra={<>{faixas}{barra}</>} rola={visao === 'tabela' || visao === 'demandas' || (celular && visao === 'quadro')}>
+        {visao === 'quadro' && quadro()}
+        {visao === 'lista' && (
+          <ListaDetalhe<PedidoCompra> itens={pedidosVista} chave={p => p.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de requisições"
+            grupos={gruposDaLista(filtro)} grupoDe={p => p.status_compra ?? ''} linha={p => <LinhaDoPedido p={p} ctx={ctx} naoLida={pedidosNaoLidos.has(String(p.id))} />}
+            avisoFora={jaLeu && !queryError ? undefined : null}
+            detalhe={daLista => {
+              // vale sempre a última leitura; a busca pode esconder o pedido, mas com um status escolhido a leitura vem só dele, e o que se tem é cópia antiga: fica sem botões
+              const agora = pedidos.find(x => x.id === daLista.id);
+              return <DetalheDoPedido p={agora ?? daLista} ctx={ctx} ativo={!!agora} relendo={!jaLeu} falhou={!!queryError} naoLida={pedidosNaoLidos.has(String(daLista.id))} verTodas={filtro ? () => setFiltro('') : undefined} />;
+            }}
+            aviso={pedidosVista.length ? undefined : <div className="acn-empty">{semPedidos}</div>}
+            semEscolha={pedidosVista.length ? 'Escolha uma requisição para ver o que comprar e o próximo passo.' : ' '} />
+        )}
+        {visao === 'tabela' && <Espera lendo={loading}>{tabela()}</Espera>}
+        {/* os quadros do setor ficam sempre lendo; aparecem na visão deles e, como sempre foi, embaixo da Tabela */}
+        <QuadrosDoSetor hidden={visao !== 'demandas' && visao !== 'tabela'} />
+      </TelaVn>
+
+      {/* Centro de custo */}
       {modalCentro && (
-        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setModalCentro(null);}}>
-          <div className="modal-box acn-modal-cadastro acn-cmp-j460" role="dialog" aria-label="Centro de custo">
-            <div className="acn-modal-cab">
-              <span className="modal-title acn-prod-ic"><Icone path={mdiTagOutline} size={16} /> Centro de Custo — {modalCentro.numero_pedido}</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="acn-ajuda">{modalCentro.descricao_material}</div>
-
+        <JanelaVn nome="Centro de custo" tamanho="pequena" titulo={`Centro de Custo — ${modalCentro.numero_pedido}`} sub={nomeDoPedido(modalCentro)} onFechar={() => setModalCentro(null)}
+          rodape={<>
+              <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarCentro} disabled={salvandoCentro}>
+                {salvandoCentro?'Salvando...':'Salvar Centro de Custo'}
+              </Botao>
+              <Botao onClick={()=>setModalCentro(null)}>Cancelar</Botao>
+          </>}>
+          <div className="acn-cpr-form">
               {/* Seletor de tipo */}
               <Chips rotulo="Tipo de centro de custo" ativo={centroTipo} onChange={(t) => setCentroTipo(t as 'op' | 'custom' | 'livre')}
                 itens={[{ id:'op', rotulo:'OP/OS', icone: mdiClipboardTextOutline }, { id:'custom', rotulo:'Centro', icone: mdiTagOutline }, { id:'livre', rotulo:'Livre', icone: mdiPencilOutline }]} />
@@ -2902,7 +2615,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                   {opResultados.length>0 && (
                     <div className="acn-cmp-opres">
                       {opResultados.map((o)=>(
-                        <div key={o.id} onClick={()=>{setOpSelecionada(`OP ${o.opl}`);setOpBusca(o.opl);setOpResultados([]);}}
+                        <div key={o.id} {...comoBotao(() => { setOpSelecionada(`OP ${o.opl}`); setOpBusca(o.opl); setOpResultados([]); })} data-acn-altera=""
                           className={'acn-cmp-opres-item' + (opSelecionada===`OP ${o.opl}` ? ' sel' : '')}>
                           <strong>{o.opl}</strong>
                           <span className="acn-fraco">{o.cliente_nome||''} {o.tipo_projeto?`— ${o.tipo_projeto}`:''}</span>
@@ -2920,13 +2633,13 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                   <label className="acn-label">Centro de Custo</label>
                   {centrosCusto.length===0 ? (
                     <div className="acn-txt-erro">
-                      Nenhum centro cadastrado. Use ⚙️ Centros de Custo para criar.
+                      Nenhum centro cadastrado. Use o botão Centros de Custo para criar.
                     </div>
                   ) : (
                     <div className="acn-cmp-centros">
                       {/* Etapa 15a (05/10/2026): centro que só agrupa ou está fora da vigência aparece apagado e não se escolhe */}
                       {centrosParaApontar(centrosCusto, centroCustom).map((c)=>(
-                        <div key={c.id} onClick={()=>{ if(!c.bloqueado) setCentroCustom(c.id); }} title={c.bloqueado?`Não recebe lançamento (${motivoBloqueio(c)})`:undefined}
+                        <div key={c.id} {...comoBotao(() => { if (!c.bloqueado) setCentroCustom(c.id); })} data-acn-altera="" aria-disabled={c.bloqueado || undefined} aria-pressed={centroCustom === c.id} title={c.bloqueado?`Não recebe lançamento (${motivoBloqueio(c)})`:undefined}
                           className={'acn-cmp-centro' + (centroCustom===c.id ? ' sel' : '') + (c.bloqueado ? ' bloq' : '')} style={{ marginLeft: c.nivel*16 }}>
                           {c.nivel>0 && <span className="acn-fraco">└</span>}
                           <strong className="acn-cmp-centro-cod">{c.codigo}</strong>
@@ -2949,27 +2662,22 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                     placeholder="Ex: Evento, Marketing, Infraestrutura..." />
                 </div>
               )}
-            </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarCentro} disabled={salvandoCentro}>
-                {salvandoCentro?'Salvando...':'Salvar Centro de Custo'}
-              </Botao>
-              <Botao onClick={()=>setModalCentro(null)}>Cancelar</Botao>
-            </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
-      {/* MODAL DEPARTAMENTO */}
+      {/* Departamento */}
       {modalDepartamento && (
-        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setModalDepartamento(null);}}>
-          <div className="modal-box acn-modal-cadastro acn-cmp-j420" role="dialog" aria-label="Departamento">
-            <div className="acn-modal-cab">
-              <span className="modal-title acn-prod-ic"><Icone path={mdiOfficeBuildingOutline} size={16} /> Departamento — {modalDepartamento.numero_pedido}</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
+        <JanelaVn nome="Departamento" tamanho="pequena" titulo={`Departamento — ${modalDepartamento.numero_pedido}`} sub={nomeDoPedido(modalDepartamento)} onFechar={() => setModalDepartamento(null)}
+          rodape={<>
+              <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarDepartamento} disabled={salvandoDepartamento}>
+                {salvandoDepartamento?'Salvando...':'Salvar Departamento'}
+              </Botao>
+              <Botao onClick={()=>setModalDepartamento(null)}>Cancelar</Botao>
+          </>}>
+          <div className="acn-cpr-form">
               <div className="acn-ajuda">
-                {modalDepartamento.descricao_material} · o gestor deste departamento será mencionado
+                O gestor deste departamento será mencionado
                 assim que a 1ª cotação for lançada.
               </div>
 
@@ -2985,46 +2693,35 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
               </div>
               {departamentosConfig.length === 0 && (
                 <div className="acn-txt-erro">
-                  Nenhum departamento cadastrado ainda. Cadastre em Admin → 🏢 Departamentos (Compras).
+                  Nenhum departamento cadastrado ainda. Cadastre em Admin → Departamentos (Compras).
                 </div>
               )}
-            </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarDepartamento} disabled={salvandoDepartamento}>
-                {salvandoDepartamento?'Salvando...':'Salvar Departamento'}
-              </Botao>
-              <Botao onClick={()=>setModalDepartamento(null)}>Cancelar</Botao>
-            </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
-      {/* MODAL GERENCIAR CENTROS DE CUSTO */}
+      {/* Centros de custo */}
       {modalGerCentros && (
-        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setModalGerCentros(false);}}>
-          <div className="modal-box acn-modal-cadastro acn-cmp-j560" role="dialog" aria-label="Centros de custo">
-            <div className="acn-modal-cab">
-              <span className="modal-title acn-prod-ic"><Icone path={mdiCogOutline} size={16} /> Centros de Custo</span>
-            </div>
-            <div className="acn-modal-corpo">
-              <CentrosCustoManager embutido currentUser={currentUser} />
-            </div>
-            <div className="acn-modal-rodape">
+        <JanelaVn nome="Centros de custo" tamanho="media" titulo="Centros de Custo" onFechar={() => { setModalGerCentros(false); loadCentros(); }}
+          rodape={<>
               <Botao onClick={()=>{setModalGerCentros(false);loadCentros();}}>Fechar</Botao>
-            </div>
+          </>}>
+          <div className="acn-cpr-form">
+              <CentrosCustoManager embutido currentUser={currentUser} />
           </div>
-        </div>
+        </JanelaVn>
       )}
 
-      {/* MODAL OBSERVAÇÕES */}
+      {/* Observações */}
       {modalObs && (
-        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget){setModalObs(null);setObsTexto('');}}}>
-          <div className="modal-box acn-modal-cadastro acn-cmp-j500" role="dialog" aria-label="Observações">
-            <div className="acn-modal-cab">
-              <span className="modal-title acn-prod-ic"><Icone path={mdiCommentTextOutline} size={16} /> Observações — {modalObs.numero_pedido}</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="acn-ajuda">{modalObs.descricao_material}</div>
+        <JanelaVn nome="Observações" tamanho="media" titulo={`Observações — ${modalObs.numero_pedido}`} sub={nomeDoPedido(modalObs)} onFechar={() => { setModalObs(null); setObsTexto(''); }}
+          rodape={<>
+              <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarObs} disabled={salvandoObs}>
+                {salvandoObs?'...':'Salvar'}
+              </Botao>
+              <Botao onClick={()=>{setModalObs(null);setObsTexto('');}}>Cancelar</Botao>
+          </>}>
+          <div className="acn-cpr-form">
               {modalObs.observacoes_compra ? (
                 <div className="acn-quadro acn-prod-texto acn-cmp-obs-hist">
                   <Linkify text={modalObs.observacoes_compra} />
@@ -3037,25 +2734,20 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                 <MencaoTextarea value={obsTexto} rows={4} onChange={v=>setObsTexto(v)}
                   placeholder="Ex: Fornecedor adiou entrega. Aguardando nova data... @Nome para mencionar" />
               </div>
-            </div>
-            <div className="acn-modal-rodape">
-              <Botao onClick={()=>{setModalObs(null);setObsTexto('');}}>Cancelar</Botao>
-              <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarObs} disabled={salvandoObs}>
-                {salvandoObs?'...':'Salvar'}
-              </Botao>
-            </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
+      {/* Prazo prometido de entrega */}
       {modalPrazoProm && (
-        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setModalPrazoProm(null);}}>
-          <div className="modal-box acn-modal-cadastro acn-cmp-j420" role="dialog" aria-label="Prazo prometido de entrega">
-            <div className="acn-modal-cab">
-              <span className="modal-title acn-prod-ic"><Icone path={mdiBullseyeArrow} size={16} /> Prazo Prometido de Entrega — {modalPrazoProm.numero_pedido}</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <div className="acn-ajuda">{modalPrazoProm.descricao_material}</div>
+        <JanelaVn nome="Prazo prometido de entrega" tamanho="pequena" titulo={`Prazo Prometido de Entrega — ${modalPrazoProm.numero_pedido}`} sub={nomeDoPedido(modalPrazoProm)} onFechar={() => setModalPrazoProm(null)}
+          rodape={<>
+              <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarPrazoProm} disabled={salvandoPrazoProm}>
+                {salvandoPrazoProm?'Salvando...':'Salvar'}
+              </Botao>
+              <Botao onClick={()=>setModalPrazoProm(null)}>Cancelar</Botao>
+          </>}>
+          <div className="acn-cpr-form">
               <div className="form-group">
                 <label className="acn-label">Data prometida *</label>
                 <input type="date" className="acn-input"
@@ -3066,27 +2758,18 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                 <Chips rotulo="Prometido para" ativo={prazoPromDestino} onChange={(t) => setPrazoPromDestino(t as 'producao' | 'cliente')}
                   itens={[{ id:'producao', rotulo:'Produção Interna', icone: mdiFactory }, { id:'cliente', rotulo:'Cliente Direto', icone: mdiAccountOutline }]} />
               </div>
-            </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvarPrazoProm} disabled={salvandoPrazoProm}>
-                {salvandoPrazoProm?'Salvando...':'Salvar'}
-              </Botao>
-              <Botao onClick={()=>setModalPrazoProm(null)}>Cancelar</Botao>
-            </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* MODAL MESA DE COTAÇÕES */}
       {modalCotacoes && (
-        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setModalCotacoes(null);}}>
-          <div className="modal-box acn-modal-cadastro acn-cmp-j640" role="dialog" aria-label="Mesa de cotações">
-            <div className="acn-modal-cab">
-              <span className="modal-title acn-prod-ic"><Icone path={mdiTagOutline} size={16} /> Mesa de Cotações — {modalCotacoes.numero_pedido}</span>
-              <Botao variante="discreto" pequeno icone={mdiLink} title="Copiar o link deste pedido para colar numa mensagem ou e-mail" aria-label="Copiar o link deste pedido" onClick={() => copiarLinkDoRegistroComAviso('compras', 'pedido', modalCotacoes.id, 'do pedido')} />
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
-              <QuadroDaSolicitacao p={modalCotacoes} canVerValor={canVerValor} currentUser={currentUser} />
+        <JanelaVn nome="Mesa de cotações" titulo={`Mesa de Cotações — ${modalCotacoes.numero_pedido}`} className="acn-cmp-j640" onFechar={() => setModalCotacoes(null)} ladoPrimeiro
+          selos={<Selo familia={FAMILIA_COMPRA[modalCotacoes.status_compra ?? ''] || 'neutro'}>{modalCotacoes.status_compra || '—'}</Selo>}
+          acoes={<Botao variante="discreto" pequeno icone={mdiLink} title="Copiar o link deste pedido para colar numa mensagem ou e-mail" aria-label="Copiar o link deste pedido" onClick={() => copiarLinkDoRegistroComAviso('compras', 'pedido', modalCotacoes.id, 'do pedido')} />}
+          lado={<QuadroDaSolicitacao p={modalCotacoes} canVerValor={canVerValor} currentUser={currentUser} />}
+          rodape={<Botao onClick={()=>setModalCotacoes(null)}>Fechar</Botao>}>
+            <div className="acn-cpr-mesa acn-form-cheio">
               <div className="acn-ajuda">Recomendado 3 cotações, mas pode aprovar com menos quando não houver 3 fornecedores disponíveis.</div>
               {cotacoes.length > 1 && (
                 <Botao variante="secundario" icone={mdiScaleBalance} className="acn-cmp-largo" onClick={() => setComparando(true)}>Comparar preços item a item</Botao>
@@ -3121,7 +2804,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                       souAprovador ? (
                         <div className="acn-cmp-mesa-linha">
                           <div className="acn-ajuda acn-cmp-mesa-dica">
-                            Aprove clicando em "✅ Aprovar" na cotação vencedora, abaixo.
+                            Aprove clicando em "Aprovar" na cotação vencedora, abaixo.
                           </div>
                           <Botao variante="perigo" icone={mdiUndoVariant} onClick={rejeitarNivelAtivo} disabled={respondendoAprovacao}>
                             Não aprovar (devolver para refazer)
@@ -3147,7 +2830,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
                       <div className="acn-cmp-mesa-hist">
                         {historico.map(a => (
                           <div key={a.id} className="acn-ajuda">
-                            {a.tipo==='departamento' ? `Departamento ${a.nivel_nome}` : `Nível ${a.nivel} (${a.nivel_nome})`}: {a.status==='aprovado'?'✅ Aprovado':a.status==='rejeitado'?'❌ Rejeitado':'Cancelado'}
+                            {a.tipo==='departamento' ? `Departamento ${a.nivel_nome}` : `Nível ${a.nivel} (${a.nivel_nome})`}: {a.status==='aprovado'?'Aprovado':a.status==='rejeitado'?'Rejeitado':'Cancelado'}
                             {a.respondido_por_nome ? ` por ${a.respondido_por_nome}` : ''}
                             {a.resposta ? ` — "${a.resposta}"` : ''}
                           </div>
@@ -3293,16 +2976,12 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
 
               {cotacoes.length >= 1 && (
                 <div className="acn-ajuda">
-                  Escreva na área livre de cada cotação e clique em "✅ Aprovar" na vencedora, acima.
+                  Escreva na área livre de cada cotação e clique em "Aprovar" na vencedora, acima.
                 </div>
               )}
               </>)}
             </div>
-            <div className="acn-modal-rodape">
-              <Botao onClick={()=>setModalCotacoes(null)}>Fechar</Botao>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {comparando && modalCotacoes && (
@@ -3315,12 +2994,26 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
 
       {/* MODAL CONFIRMAR SENHA — reconfirma identidade antes de aprovar uma cotação */}
       {modalConfirmarSenha && (
-        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setModalConfirmarSenha(null);}}>
-          <div className="modal-box acn-modal-cadastro acn-cmp-j380" role="dialog" aria-label="Confirmar aprovação">
-            <div className="acn-modal-cab">
-              <span className="modal-title acn-prod-ic"><Icone path={mdiLockOutline} size={16} /> Confirmar Aprovação</span>
-            </div>
-            <div className="acn-modal-corpo acn-form-cheio">
+        <JanelaVn nome="Confirmar aprovação" titulo="Confirmar Aprovação" tamanho="media" onFechar={() => setModalConfirmarSenha(null)}
+          rodape={<>
+              {situacaoDaDivisao({ pedido: modalCotacoes!, cotacoes, vencedoras, escolhidos: itensEscolhidos, cotacaoId: modalConfirmarSenha.id, vencedoraId }).pode && (
+                <Botao variante="primario" icone={mdiCheck} disabled={verificandoSenha}
+                  onClick={async () => {
+                    const sit = situacaoDaDivisao({ pedido: modalCotacoes!, cotacoes, vencedoras, escolhidos: itensEscolhidos, cotacaoId: modalConfirmarSenha.id, vencedoraId });
+                    if (!senhaConfirmacao) { setErroSenha('Digite sua senha.'); return; }
+                    if (!(await confirmar(`Aprovar o que tem cotação e abrir um pedido novo com ${sit.fora.length} item(ns) sem cotação (${sit.fora.map((i) => i.nome).join(', ')})?`))) return;
+                    separarOrestoRef.current = true;
+                    confirmarAprovacaoComSenha();
+                  }}>
+                  Aprovar e separar o resto
+                </Botao>
+              )}
+              <Botao variante={situacaoDaDivisao({ pedido: modalCotacoes!, cotacoes, vencedoras, escolhidos: itensEscolhidos, cotacaoId: modalConfirmarSenha.id, vencedoraId }).pode ? undefined : 'primario'} icone={mdiCheck} onClick={confirmarAprovacaoComSenha} disabled={verificandoSenha}>
+                {verificandoSenha?'Verificando...':'Confirmar'}
+              </Botao>
+              <Botao onClick={()=>setModalConfirmarSenha(null)}>Cancelar</Botao>
+          </>}>
+            <div className="acn-cpr-form acn-form-cheio">
               <div className="acn-ajuda">
                 Confirme sua senha para aprovar <strong>{modalConfirmarSenha.fornecedor_nome}</strong> como
                 cotação vencedora ({fmt(modalConfirmarSenha.valor)}).
@@ -3369,26 +3062,7 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
               </div>
               {erroSenha && <div className="acn-txt-erro">{erroSenha}</div>}
             </div>
-            <div className="acn-modal-rodape acn-sac-rodape">
-              {situacaoDaDivisao({ pedido: modalCotacoes!, cotacoes, vencedoras, escolhidos: itensEscolhidos, cotacaoId: modalConfirmarSenha.id, vencedoraId }).pode && (
-                <Botao variante="primario" icone={mdiCheck} disabled={verificandoSenha}
-                  onClick={async () => {
-                    const sit = situacaoDaDivisao({ pedido: modalCotacoes!, cotacoes, vencedoras, escolhidos: itensEscolhidos, cotacaoId: modalConfirmarSenha.id, vencedoraId });
-                    if (!senhaConfirmacao) { setErroSenha('Digite sua senha.'); return; }
-                    if (!(await confirmar(`Aprovar o que tem cotação e abrir um pedido novo com ${sit.fora.length} item(ns) sem cotação (${sit.fora.map((i) => i.nome).join(', ')})?`))) return;
-                    separarOrestoRef.current = true;
-                    confirmarAprovacaoComSenha();
-                  }}>
-                  Aprovar e separar o resto
-                </Botao>
-              )}
-              <Botao variante={situacaoDaDivisao({ pedido: modalCotacoes!, cotacoes, vencedoras, escolhidos: itensEscolhidos, cotacaoId: modalConfirmarSenha.id, vencedoraId }).pode ? undefined : 'primario'} icone={mdiCheck} onClick={confirmarAprovacaoComSenha} disabled={verificandoSenha}>
-                {verificandoSenha?'Verificando...':'Confirmar'}
-              </Botao>
-              <Botao onClick={()=>setModalConfirmarSenha(null)}>Cancelar</Botao>
-            </div>
-          </div>
-        </div>
+        </JanelaVn>
       )}
 
       {/* MODAL ACOMPANHAMENTO (timeline/chat) */}
@@ -3454,6 +3128,6 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
           onClose={()=>setModalAcomp(null)}
         />
       )}
-    </div>
+    </>
   );
 }

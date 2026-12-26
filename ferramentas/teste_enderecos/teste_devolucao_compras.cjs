@@ -76,7 +76,7 @@ const DEMANDA_PARTICIPANTE = { id: 'bbbbbbbb-0000-0000-0000-000000000001', titul
     // ── corrigir e devolver: o resumo é obrigatório e a gravação sai pela função do banco ──
     await clicarTexto('.acn-ms-devolvida button', 'Corrigir e devolver ao Compras');
     await page.waitForSelector('.modal-box textarea', { timeout: 15000 });
-    const jan = await page.evaluate(() => ({ titulo: document.querySelector('.modal-title')?.innerText, texto: document.querySelector('.modal-box').innerText.replace(/\s+/g, ' ') }));
+    const jan = await page.evaluate(() => ({ titulo: document.querySelector('.modal-title, .acn-vn-janela-nome h1')?.innerText, texto: document.querySelector('.modal-box').innerText.replace(/\s+/g, ' ') }));
     confere('a janela pede o que foi corrigido e mostra o motivo da devolução', /Devolver ao Compras/.test(jan.titulo) && /A quantidade do parafuso está errada/.test(jan.texto), JSON.stringify(jan).slice(0, 300));
     await page.evaluate(() => [...document.querySelectorAll('.modal-box button')].find(b => /^Devolver ao Compras$/.test(b.innerText.trim())).click());
     await espera(500);
@@ -125,7 +125,7 @@ const DEMANDA_PARTICIPANTE = { id: 'bbbbbbbb-0000-0000-0000-000000000001', titul
     await espera(400);
     await page.evaluate(() => [...document.querySelectorAll('[role="menu"] button, [role="menuitem"], .acn-menu-lista button')].find(b => b.innerText.trim() === 'Cancelar solicitação').click());
     await page.waitForSelector('.modal-box textarea', { timeout: 15000 });
-    const j3 = await page.evaluate(() => ({ t: document.querySelector('.modal-title')?.innerText, txt: document.querySelector('.modal-box').innerText.replace(/\s+/g, ' ') }));
+    const j3 = await page.evaluate(() => ({ t: document.querySelector('.modal-title, .acn-vn-janela-nome h1')?.innerText, txt: document.querySelector('.modal-box').innerText.replace(/\s+/g, ' ') }));
     confere('quem solicitou vê "Cancelar solicitação de compra" (não "Descartar")', /Cancelar solicitação de compra/.test(j3.t) && !/Descartar/.test(j3.txt), JSON.stringify(j3).slice(0, 300));
     await page.screenshot({ path: path.join(SAIDA, 'devolucao_cancelar_pedido.png') });
   } catch (e) {

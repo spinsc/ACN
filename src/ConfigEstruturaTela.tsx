@@ -36,8 +36,10 @@ import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { bancoOp as supabase } from './banco';
 import { confirmar, pedirTexto, mostrarAviso } from './Feedback';
 import { SelectBusca, Botao, Selo, Faixa } from './Interface';
+import { CartaoVn, ParteVn, VisaoVn } from './VisualNovo';   // 25/12/2026: visual novo (etapa 9)
+import './estruturas.css';
 import Icone from './Icone';
-import { mdiPuzzleOutline, mdiLockOutline, mdiHelpCircleOutline, mdiChevronRight, mdiChevronDown, mdiAlertOutline, mdiClose, mdiPlus, mdiPencilOutline, mdiContentCopy, mdiTrashCanOutline, mdiHistory } from '@mdi/js';
+import { mdiLockOutline, mdiHelpCircleOutline, mdiChevronRight, mdiChevronDown, mdiAlertOutline, mdiClose, mdiPlus, mdiPencilOutline, mdiContentCopy, mdiTrashCanOutline, mdiHistory } from '@mdi/js';
 import { SelectVeiculo } from './VeiculoCadastro';
 import { perguntasDoItem, perguntasDaOp, materiaisDoVeiculo, itensAtivosDoCatalogo, regrasDoVeiculo, todasAsPerguntas, copiarRegras, ehQuantidade, copiarEstruturaDeItem, resumoDaCopia, registrarNaEstrutura, ondeOItemEUsado, fraseDeOndeOItemEUsado, resumoDoMaterialPorItem, perguntasQueMultiplicamNoVeiculo, EVENTO_ESTRUTURA_MUDOU } from './ConfigEstrutura';
 import { coberturaDoVeiculo, perguntasSemRegra, lerUsoDasRespostas, usosDaResposta, type UsoDasRespostas, oQueApagarRespostaLeva, oQueApagarPerguntaLeva, fraseDoQueLeva } from './CoberturaDaEstrutura';
@@ -190,7 +192,9 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
       void avisarEngenharia();   // ao sair da tela o aviso que estava esperando sai na hora
     };
   }, []);
-  const abrirItem = (id: string) => { setItemId(id); setTimeout(() => document.getElementById('acn-cet-item')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); };
+  // 25/12/2026 (visual novo): os quatro quadros empilhados viraram partes; todas ficam montadas, então trocar de parte não perde o que está digitado
+  const [parte, setParte] = useState(veiculoInicial && !itemInicial ? 'regras' : 'item');   // o aviso "o PCP mudou a estrutura" traz só o veículo: abre nas regras dele
+  const abrirItem = (id: string) => { setParte('item'); setItemId(id); setTimeout(() => document.getElementById('acn-cet-item')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 80); };
   useEffect(() => { recPerguntasOp(); recPerguntasTodas(); recUso(); }, []);
   // aberta pelo atalho da Engenharia (veículo já escolhido): o seletor só sabe o id, então o nome vem de uma leitura — é ele que aparece em "Regras de …" e na cópia de regras
   useEffect(() => {
@@ -211,45 +215,58 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
   const falhaCobertura = falhaRegras || falhaPerguntas;
 
   // 64 combinações já enchem a tela: "Criar regra" leva as respostas daquela linha para o formulário
-  const criarRegraDaCombinacao = (respostas: Record<string, string>, eixos: PerguntaE[]) => setPedidoDeRegra({
-    sinal: Date.now(),
-    condicoes: eixos.filter((p: ItemE) => respostas[p.id]).map((p: ItemE) => ({ tipo: 'resposta', opcao_id: respostas[p.id] })),
-  });
+  const criarRegraDaCombinacao = (respostas: Record<string, string>, eixos: PerguntaE[]) => {
+    setParte('regras');
+    setPedidoDeRegra({
+      sinal: Date.now(),
+      condicoes: eixos.filter((p: ItemE) => respostas[p.id]).map((p: ItemE) => ({ tipo: 'resposta', opcao_id: respostas[p.id] })),
+    });
+  };
   const simularCombinacao = (respostas: ItemE) => {
     setCombinacaoSim({ respostas, sinal: Date.now() });
     setTimeout(() => document.getElementById('acn-cet-simulador')?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
   };
 
   // 12e54 (09/10/2026): só aparência — o roxo-azulado dos títulos virou o tom do guia, os botões miúdos viraram os botões do guia (pequenos) e o recuo das
-  // perguntas filhas passou para [data-nivel] no design.css (antes era uma conta de margem escrita no JSX); o que cada botão grava não mudou
+  // perguntas filhas passou para [data-nivel] no estruturas.css (antes era uma conta de margem escrita no JSX); o que cada botão grava não mudou
   return (
-    <>
+    <div className="acn-vn acn-cet">
     {verHistorico && <EstruturaHistoricoTela veiculoId={veiculoId} veiculoNome={veiculo.nome} onClose={() => setVerHistorico(false)} />}
-    <div className="sec-card acn-cet">
-      <div className="sec-hdr">
-        <span className="acn-cet-tit"><Icone path={mdiPuzzleOutline} size={16} />Estrutura de instalação</span>
-        <Botao pequeno icone={mdiHistory} onClick={() => setVerHistorico(true)} title="Quem mudou perguntas, regras e materiais da estrutura, e quando">Histórico</Botao>
-      </div>
-      <div className="sec-body">
+    <CartaoVn className="acn-cet-topo" titulo="Estrutura de instalação"
+      extra={<Botao pequeno icone={mdiHistory} onClick={() => setVerHistorico(true)} title="Quem mudou perguntas, regras e materiais da estrutura, e quando">Histórico</Botao>}>
         <div className="acn-ajuda acn-cet-intro">
           A <b>pergunta</b> fica no item e vale em qualquer carro. O <b>material</b> que cada resposta
           consome fica no carro. Assim "tem hack de teto?" é cadastrada uma vez só, e cada veículo
           diz qual suporte usa. Escolha o veículo aqui em cima: vale para o material do item, para as regras, para a cobertura e para o simulador.
         </div>
 
-        <label className="acn-label">VEÍCULO</label>
+        <label className="acn-label">Veículo</label>
         <SelectVeiculo valor={veiculoId} onChange={(id: string | null, v?: ItemE | null) => setVeiculo({ id: id || '', nome: nomeDoVeiculo(v) })} currentUser={currentUser} />
         {falhaUso && <Faixa tom="atencao">Não foi possível ler onde cada resposta é usada ({falhaUso}). Os contadores de uso ficam escondidos e apagar uma resposta não consegue avisar o que leva junto.</Faixa>}
+    </CartaoVn>
 
+    <VisaoVn className="acn-cet-partes" rotulo="Parte da estrutura" ativo={parte} onChange={id => setParte(id || 'item')} itens={[
+      { id: 'item', rotulo: 'Item vendido' },
+      { id: 'op', rotulo: 'Perguntas da OP', contagem: falhaOp ? null : perguntasOp.length },
+      { id: 'regras', rotulo: 'Regras do veículo', contagem: veiculoId && !falhaRegras ? regras.length : null },
+      { id: 'cobertura', rotulo: 'Cobertura e simulador' },
+    ]} />
+    {/* a leitura que falhou numa parte escondida é dita aqui; dentro da própria parte, a mensagem de sempre */}
+    {falhaOp && parte !== 'op' && <Faixa tom="erro" acao={<Botao pequeno onClick={() => setParte('op')}>Ver</Botao>}>Não foi possível ler as perguntas da OP ({falhaOp}).</Faixa>}
+    {veiculoId && falhaCobertura && parte !== 'regras' && parte !== 'cobertura' && <Faixa tom="erro" acao={<Botao pequeno onClick={() => setParte('regras')}>Ver</Botao>}>Não foi possível ler as regras deste veículo ({falhaCobertura}).</Faixa>}
+
+    <section className="acn-vn-cartao" hidden={parte !== 'op'} data-parte="op">
         {/* perguntas que não são de nenhum item: valem para a OP inteira (15/10/2026) */}
         {falhaOp
           ? <div className="acn-cet-alerta"><Icone path={mdiAlertOutline} size={13} /> Não foi possível ler as perguntas da OP ({falhaOp}). Recarregue a tela antes de cadastrar.</div>
           : <PerguntasDoItem itemId={null} perguntas={perguntasOp} itens={itens}
               pode={pode} currentUser={currentUser} aoMudar={aposMudarPerguntas} uso={uso}
-              titulo="PERGUNTAS DA OP"
+              titulo="Perguntas da OP"
               ajuda="Valem para a OP inteira, qualquer que seja o item vendido (ex.: caracterizada ou descaracterizada, bateria frontal ou traseira). O vendedor responde na abertura da OP; só aparecem quando a venda leva o Conjunto Elétrico." />}
+    </section>
 
-        <label className="acn-label" id="acn-cet-item">ITEM VENDIDO</label>
+    <section className="acn-vn-cartao" hidden={parte !== 'item'} data-parte="item">
+        <label className="acn-label" id="acn-cet-item">Item vendido</label>
         <SelectBusca opcoes={opcoesDeItem(itens)} valor={itemId} onChange={setItemId}
           placeholder="Procure o item (nome ou código)" />
         {itemId && usoDoItem && (usoDoItem.falha
@@ -265,14 +282,13 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
                 <PerguntasDoItem itemId={itemId} perguntas={perguntas} itens={itens}
                   pode={pode} currentUser={currentUser} aoMudar={aposMudarPerguntas} uso={uso} />
 
-                <div className="acn-cet-material">
-                  <label className="acn-label">MATERIAL DESTE ITEM NO VEÍCULO ESCOLHIDO</label>
+                <ParteVn titulo="Material deste item no veículo escolhido">
                   {veiculoId
                     ? <MaterialNoVeiculo veiculoId={veiculoId} itemId={itemId} materiais={materiais}
                         perguntas={perguntas} itens={itens} pode={pode} currentUser={currentUser}
                         aoMudar={aposMudarMaterial} />
                     : <div className="acn-ajuda">Escolha o veículo no alto da tela para ver e cadastrar o material deste item.</div>}
-                </div>
+                </ParteVn>
 
                 {/* 15/10/2026: leva perguntas, material por veículo e regras de um item para este (ex.: de uma variante de slimled para outra) */}
                 {pode && (
@@ -283,33 +299,29 @@ export default function ConfigEstruturaTela({ currentUser, itemInicial = '', vei
             )}
           </>
         )}
-      </div>
-    </div>
+    </section>
     {/* etapa 3 (15/10/2026): chicote e suporte por regra "se… então…", sempre de um veículo */}
+    <section className="acn-vn-cartao" hidden={parte !== 'regras'} data-parte="regras">
     <RegrasDoVeiculo veiculo={veiculo} regras={regras} falha={falhaCobertura} perguntas={perguntasTodas} itens={itens}
       pode={pode} currentUser={currentUser} aoMudar={aposMudarRegras} pedidoDeRegra={pedidoDeRegra} matPorItem={matPorItem} aoAbrirItem={abrirItem} />
+    </section>
 
-    <div className="sec-card acn-cet">
-      <div className="sec-hdr">
-        <span className="acn-cet-tit"><Icone path={mdiPuzzleOutline} size={16} />Cobertura e simulador do veículo</span>
-      </div>
-      <div className="sec-body">
+    <section className="acn-vn-cartao" hidden={parte !== 'cobertura'} data-parte="cobertura">
         {!veiculoId && <div className="acn-ajuda">Escolha o veículo no alto da tela.</div>}
         {veiculoId && (
           <>
-            <div className="acn-cet-sec">COBERTURA: TODA COMBINAÇÃO DE RESPOSTAS TEM REGRA?</div>
+            <h3 className="acn-cet-sec">Cobertura: toda combinação de respostas tem regra?</h3>
             <div className="acn-ajuda">Usa a mesma conta da OP: "a definir" aqui é o que a OP mostraria como "chicote/suporte a definir".</div>
             {falhaCobertura
               ? <Faixa tom="erro">Não foi possível ler as regras ou as perguntas ({falhaCobertura}): sem elas a cobertura não é confiável.</Faixa>
               : <CoberturaDasRegras cobertura={cobertura} semRegra={semRegra} totalDeRegras={regras.length} pode={pode}
                   aoSimular={simularCombinacao} aoCriarRegra={criarRegraDaCombinacao} />}
-            <div className="acn-cet-sec espaco" id="acn-cet-simulador">SIMULADOR: O QUE UMA OP RECEBE</div>
+            <h3 className="acn-cet-sec espaco" id="acn-cet-simulador">Simulador: o que uma OP recebe</h3>
             <SimuladorDaEstrutura veiculo={veiculo} itens={itens} combinacao={combinacaoSim?.respostas} sinal={combinacaoSim?.sinal} />
           </>
         )}
-      </div>
+    </section>
     </div>
-    </>
   );
 }
 
@@ -368,7 +380,7 @@ function CopiarEstruturaDeItem({ itemId, itens, veiculoId, currentUser, aoCopiar
 
   return (
     <div className="acn-cet-copiar">
-      <label className="acn-label">COPIAR PERGUNTAS, MATERIAL E REGRAS DE OUTRO ITEM PARA ESTE</label>
+      <label className="acn-label">Copiar perguntas, material e regras de outro item para este</label>
       <SelectBusca opcoes={opcoesDeItem(itens.filter((i) => i.id !== itemId))} valor={origem} onChange={setOrigem} placeholder="Item de origem (nome ou código)" />
       {falha && <div className="acn-cet-alerta"><Icone path={mdiAlertOutline} size={13} /> {falha}</div>}
       {origem && resumo && (
@@ -408,15 +420,19 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
   const [editando, setEditando] = useState<ItemE | null>(null);   // { id, ordem, nome } da regra que está sendo refeita
   const [ocupado, setOcupado] = useState(false);
   const refForm = useRef<HTMLDivElement>(null);
-  const irParaForm = () => setTimeout(() => refForm.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' }), 50);
+  const irParaForm = () => setTimeout(() => refForm.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50);
 
   useEffect(() => { setEditando(null); setErroForm(''); }, [veiculo.id]);
   // "Criar regra" da cobertura: as respostas daquela combinação já entram como condições
   useEffect(() => {
     if (!pedidoDeRegra) return;
-    setEditando(null); setNome(''); setSaidas([]); setErroForm('');
-    setCondicoes(pedidoDeRegra.condicoes || []);
-    irParaForm();
+    void (async () => {
+      // 25/12/2026: a cobertura está em outra parte da tela, então o rascunho que se perderia não está à vista: pergunta antes
+      if ((nome.trim() || condicoes.length || saidas.length) && !await confirmar('Há uma regra começada no formulário. Jogar fora e começar a desta combinação?')) { irParaForm(); return; }
+      setEditando(null); setNome(''); setSaidas([]); setErroForm('');
+      setCondicoes(pedidoDeRegra.condicoes || []);
+      irParaForm();
+    })();
   }, [pedidoDeRegra?.sinal]);
 
   const dona = (p: ItemE) => (p.item_id ? (p.cadastro_itens?.nome || 'item') : 'da OP');
@@ -543,11 +559,8 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
   };
 
   return (
-    <div className="sec-card acn-cet">
-      <div className="sec-hdr">
-        <span className="acn-cet-tit"><Icone path={mdiPuzzleOutline} size={16} />Regras de chicote e suporte por veículo</span>
-      </div>
-      <div className="sec-body">
+    <>
+        <h3 className="acn-cet-sec">Regras de chicote e suporte por veículo</h3>
         <div className="acn-ajuda acn-cet-intro">
           Uma regra diz: <b>se</b> todas as condições valerem (resposta da OP, item vendido junto, quantidade informada) <b>então</b> entra este material.
           Cada veículo tem as suas. Várias regras podem valer na mesma OP e o material delas soma; a quantidade é <b>por carro</b>.
@@ -558,8 +571,9 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
         {!veiculo.id && <div className="acn-ajuda">Escolha o veículo no alto da tela para ver e cadastrar as regras dele.</div>}
 
         {veiculo.id && (
-          <>
-            <div className="acn-cet-sec espaco">REGRAS DE {(veiculo.nome || 'ESTE VEÍCULO').toUpperCase()} ({regras.length})</div>
+          <div className={'acn-cet-duas' + (pode ? '' : ' uma')}>
+            <div>
+            <h4 className="acn-cet-sec espaco">Regras de {veiculo.nome || 'este veículo'} ({regras.length})</h4>
             {!regras.length && !falha && <div className="acn-ajuda">Nenhuma regra ainda: nenhum chicote ou suporte é escolhido por resposta neste veículo.</div>}
             {regras.map((r) => (
               <div key={r.id} className={'acn-cet-regra' + (editando?.id === r.id ? ' editando' : '')}>
@@ -568,7 +582,7 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
                   {editando?.id === r.id && <Selo familia="atencao" ponto={false}>em edição</Selo>}
                   {pode && (
                     <>
-                      <Botao variante="discreto" pequeno icone={mdiPencilOutline} aria-label={`Editar a regra ${r.nome || 'sem nome'}`} title="Editar: carrega a regra no formulário abaixo" onClick={() => carregarNoForm(r, true)} />
+                      <Botao variante="discreto" pequeno icone={mdiPencilOutline} aria-label={`Editar a regra ${r.nome || 'sem nome'}`} title="Editar: carrega a regra no formulário" onClick={() => carregarNoForm(r, true)} />
                       <Botao variante="discreto" pequeno icone={mdiContentCopy} aria-label={`Duplicar a regra ${r.nome || 'sem nome'}`} title="Duplicar: começa uma regra nova a partir desta" onClick={() => carregarNoForm(r, false)} />
                       <Botao variante="discreto" pequeno icone={mdiTrashCanOutline} className="acn-cet-x" aria-label={`Apagar a regra ${r.nome || 'sem nome'}`} onClick={() => apagar(r)} />
                     </>
@@ -578,9 +592,9 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
               </div>
             ))}
 
-            <div className="acn-cet-sec espaco">MATERIAL POR ITEM NESTE VEÍCULO{matPorItem?.lista?.length ? ` (${matPorItem.lista.reduce((n: number, m: ItemE) => n + m.fixas + m.porResposta, 0)} linha(s) em ${matPorItem.lista.length} item(ns))` : ''}</div>
+            <h4 className="acn-cet-sec espaco">Material por item neste veículo{matPorItem?.lista?.length ? ` (${matPorItem.lista.reduce((n: number, m: ItemE) => n + m.fixas + m.porResposta, 0)} linha(s) em ${matPorItem.lista.length} item(ns))` : ''}</h4>
             <div className="acn-ajuda">
-              Este material é cadastrado dentro de cada item (no quadro de cima) e <b>multiplica pela quantidade vendida</b> do item; as regras acima valem <b>por carro</b>.
+              Este material é cadastrado dentro de cada item (em "Item vendido") e <b>multiplica pela quantidade vendida</b> do item; as regras acima valem <b>por carro</b>.
               Os dois somam na lista de material da OP.
             </div>
             {matPorItem?.falha && <Faixa tom="atencao">Não foi possível ler o material por item deste veículo ({matPorItem.falha}).</Faixa>}
@@ -591,11 +605,12 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
                 <Botao variante="discreto" pequeno onClick={() => aoAbrirItem(m.item_id)}>Abrir o item</Botao>
               </div>
             ))}
+            </div>
 
             {pode && (
-              <>
+              <div>
                 <div className="acn-cet-form" ref={refForm}>
-                  <label className="acn-label"><Icone path={mdiPlus} size={13} /> {editando ? `EDITANDO A REGRA "${(editando.nome || 'SEM NOME').toUpperCase()}"` : 'NOVA REGRA NESTE VEÍCULO'}</label>
+                  <label className="acn-label"><Icone path={mdiPlus} size={13} /> {editando ? `Editando a regra "${editando.nome || 'sem nome'}"` : 'Nova regra neste veículo'}</label>
                   {editando && <div className="acn-ajuda">Ao salvar, a regra nova entra e a antiga sai de uma vez só. Se algo falhar, nada muda e a antiga continua valendo.</div>}
                   <input className="acn-input" value={nome} onChange={e => setNome(e.target.value)} placeholder="Nome (opcional). Ex.: Chicote principal — caracterizado, bateria frontal" />
 
@@ -654,7 +669,7 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
 
                   {(condicoes.length > 0 || saidas.length > 0) && (
                     <div className="acn-cet-previa">
-                      <div className="acn-cet-sec espaco">COMO A REGRA VAI FICAR</div>
+                      <div className="acn-cet-sec espaco">Como a regra vai ficar</div>
                       <FraseDaRegra condicoes={condicoes} saidas={saidas} textoCondicao={textoCondicao} rotuloMaterial={(s: ItemE) => rotuloItem(s.material_item_id)} />
                     </div>
                   )}
@@ -666,16 +681,15 @@ function RegrasDoVeiculo({ veiculo, regras, falha, perguntas, itens, pode, curre
                 </div>
 
                 <div className="acn-cet-copiar">
-                  <label className="acn-label">COPIAR AS REGRAS DE OUTRO VEÍCULO PARA ESTE</label>
+                  <label className="acn-label">Copiar as regras de outro veículo para este</label>
                   <SelectVeiculo valor="" onChange={(id: string | null, v?: ItemE | null) => { if (id) copiarDe(id, { nome: nomeDoVeiculo(v) }); }}
                     currentUser={currentUser} compacto placeholder="Veículo de origem" />
                 </div>
-              </>
+              </div>
             )}
-          </>
+          </div>
         )}
-      </div>
-    </div>
+    </>
   );
 }
 
@@ -828,7 +842,7 @@ function PerguntasDoItem({ itemId, perguntas, itens, pode, currentUser, aoMudar,
   return (
     <div className="acn-cet-perguntas">
       <div className="acn-cet-sec">
-        {titulo ? `${titulo} (${perguntas.length})` : `PERGUNTAS DESTE ITEM (${perguntas.length}) — valem em qualquer carro`}
+        {titulo ? `${titulo} (${perguntas.length})` : `Perguntas deste item (${perguntas.length}): valem em qualquer carro`}
       </div>
       {ajuda && <div className="acn-ajuda">{ajuda}</div>}
       {!perguntas.length && (
@@ -1032,7 +1046,7 @@ function MaterialNoVeiculo({ veiculoId, itemId, materiais, perguntas, itens, pod
   return (
     <div className="acn-cet-mat">
       <div className="acn-cet-sec">
-        SEMPRE, NESTE CARRO ({fixos.length})
+        Sempre, neste carro ({fixos.length})
       </div>
       {!fixos.length && <div className="acn-ajuda">Nenhum material fixo.</div>}
       {fixos.map((m) => <Linha key={m.id} m={m} />)}
@@ -1040,7 +1054,7 @@ function MaterialNoVeiculo({ veiculoId, itemId, materiais, perguntas, itens, pod
       {porResposta.length > 0 && (
         <>
           <div className="acn-cet-sec espaco">
-            CONFORME A RESPOSTA ({porResposta.length})
+            Conforme a resposta ({porResposta.length})
           </div>
           {porResposta.map((m) => (
             <div key={m.id}>
@@ -1053,7 +1067,7 @@ function MaterialNoVeiculo({ veiculoId, itemId, materiais, perguntas, itens, pod
 
       {pode && (
         <div className="acn-cet-form">
-          <label className="acn-label"><Icone path={mdiPlus} size={13} /> MATERIAL QUE ESTE ITEM CONSOME NESTE CARRO</label>
+          <label className="acn-label"><Icone path={mdiPlus} size={13} /> Material que este item consome neste carro</label>
           <div className="acn-cet-grade">
             <SelectBusca opcoes={opcoesDeItem(itens)} valor={novo.material_item_id}
               onChange={v => setNovo(f => ({ ...f, material_item_id: v }))} placeholder="Material" />
@@ -1078,7 +1092,7 @@ function MaterialNoVeiculo({ veiculoId, itemId, materiais, perguntas, itens, pod
             <Botao pequeno variante="primario" onClick={add}>Adicionar</Botao>
           </div>
           <div className="acn-ajuda">
-            "tira da lista" é para a linha que <b>desfaz</b> o que outra pôs. A quantidade é <b>por unidade vendida</b> deste item: vendeu 2, entra o dobro (nas regras de chicote e suporte, mais abaixo, a quantidade é por carro).
+            "tira da lista" é para a linha que <b>desfaz</b> o que outra pôs. A quantidade é <b>por unidade vendida</b> deste item: vendeu 2, entra o dobro (nas regras de chicote e suporte do veículo, a quantidade é por carro).
           </div>
         </div>
       )}

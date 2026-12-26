@@ -43,12 +43,12 @@ function simulador(cards) {
     if (url.includes('/rest/v1/auth_usuarios') && /(id|auth_id|email)=eq\./.test(url)) return { body: obj ? null : [] };
     if (url.includes('/rest/v1/auth_usuarios')) return resp(USUARIOS);
     if (url.includes('/rest/v1/clientes?') && url.includes(NOVA_VENDA.cliente_id)) return resp([{ id: NOVA_VENDA.cliente_id, nome: 'ZZTESTE Cliente do Cadastro', documento: '11222333000181' }]);
-    if (url.includes('/rest/v1/cotacoes_precos_vinculos') && url.includes(NOVA_VENDA.id)) return { body: [{ cotacao_id: FORMACAO.id }] };
-    if (url.includes('/rest/v1/cotacoes_precos?') && url.includes(FORMACAO.id)) return resp([FORMACAO]);
-    if (url.includes('/rest/v1/cotacoes_precos_vinculos') && url.includes(GANHA_SEM_OP.id)) return { body: [{ cotacao_id: id(501) }] };
-    if (url.includes('/rest/v1/cotacoes_precos?') && url.includes(id(501))) return resp([{ ...FORMACAO, id: id(501), itens: [{ produto: 'ZZTESTE Item', qt: 1, item_id: id(301) }] }]);
-    if (url.includes('/rest/v1/cotacoes_precos_vinculos') && url.includes(DOIS_CARROS.id)) return { body: [{ cotacao_id: id(502) }] };
-    if (url.includes('/rest/v1/cotacoes_precos?') && url.includes(id(502))) return resp([{ ...FORMACAO, id: id(502), itens: [{ produto: 'ZZTESTE Item', qt: 4, item_id: id(301) }] }]);
+    // onda 6e (25/12/2026): os itens vêm pela função sem preço; a achada só pela coluna antiga (por_vinculo falso) não entra na OP
+    if (url.includes('/rpc/formacao_itens_da_venda')) {
+      const p = JSON.parse(req.postData() || '{}'); const f = (n, qt) => ({ ...FORMACAO, id: id(n), itens: [{ produto: 'ZZTESTE Item', qt, item_id: id(301) }] });
+      const l = p.p_crm === NOVA_VENDA.id ? [FORMACAO] : p.p_crm === GANHA_SEM_OP.id ? [f(501, 1)] : p.p_crm === DOIS_CARROS.id ? [f(502, 4)] : [];
+      return { body: [...l.map(x => ({ ...x, por_vinculo: true })), ...(l.length ? [{ ...f(599, 99), versao: 9, por_vinculo: false }] : [])] };
+    }
     if (url.includes('/rest/v1/oples?')) {
       if (url.includes('opl=in.') || url.includes('opl=eq.')) return resp([]);
       if (url.includes('crm_oportunidade_id=eq.')) return resp(url.includes(GANHA_COM_OP.id) ? [OP_EXISTENTE] : []);
@@ -82,8 +82,8 @@ const preencher = (page, sel, valor) => page.evaluate((s, v) => {
   el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); return true;
 }, sel, valor);
 const novaOp = (page) => page.evaluate(() => {
-  const d = document.querySelector('.acn-nop-rodape')?.closest('[class*="acn-nop"], .modal-box, div');
-  const raiz = document.querySelector('.acn-nop-rodape')?.parentElement;
+  const d = document.querySelector('.acn-nop-vn');
+  const raiz = document.querySelector('.acn-nop-vn');
   if (!raiz) return null;
   return {
     texto: raiz.innerText.replace(/\s+/g, ' '),
@@ -116,9 +116,9 @@ const mover = async (page, titulo, nomeDaColuna) => {
   if (!achou) return false;
   await espera(300);
   return page.evaluate((nome) => {
-    const col = [...document.querySelectorAll('.acn-crm-col')].find((c) => c.querySelector('.acn-crm-cab-l1')?.innerText.toLowerCase().includes(nome.toLowerCase()));
+    const col = [...document.querySelectorAll('.acn-crm-col')].find((c) => c.querySelector('header')?.innerText.toLowerCase().includes(nome.toLowerCase()));
     if (!col) return false;
-    const alvo = col.querySelector('.acn-crm-zona') || col;
+    const alvo = col;
     alvo.dispatchEvent(new DragEvent('dragover', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() }));
     alvo.dispatchEvent(new DragEvent('drop', { bubbles: true, cancelable: true, dataTransfer: new DataTransfer() })); return true;
   }, nomeDaColuna);
@@ -149,7 +149,7 @@ const mover = async (page, titulo, nomeDaColuna) => {
     confere(jan && !/parece o total do lote/.test(jan.texto), 'H: o que foi dividido não é acusado de total do lote');
     await page.screenshot({ path: path.join(FOTOS, 'onda1-H-novaop.png') });
     gravacoes.length = 0;
-    await clicar(page, 'Cancelar', '.acn-nop-rodape'); await espera(1500);
+    await clicar(page, 'Cancelar', '.acn-nop-vn .acn-modal-rodape'); await espera(1500);
     if (await page.$('.acn-dialogo')) await clicar(page, 'Fechar sem salvar', '.acn-dialogo');
     await espera(2500);
     const menc = gravadas(gravacoes, 'mencoes', 'POST').flatMap((x) => [].concat(x.dados));
@@ -176,7 +176,7 @@ const mover = async (page, titulo, nomeDaColuna) => {
     // o item vem da formação; falta só o prazo (dias depois da chegada do carro)
     await page.evaluate(() => { const i = [...document.querySelectorAll('input')].find((x) => /dias/i.test((x.closest('div')?.innerText || '')) && x.inputMode === 'numeric'); if (i) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '30'); i.dispatchEvent(new Event('input', { bubbles: true })); } });
     await espera(500); gravacoes.length = 0;
-    await page.evaluate(() => [...document.querySelectorAll('.acn-nop-rodape button')].pop()?.click()); await espera(1500);
+    await page.evaluate(() => [...document.querySelectorAll('.acn-nop-vn .acn-modal-rodape button.acn-b-primario')].pop()?.click()); await espera(1500);
     if (await page.$('.acn-dialogo')) await clicar(page, 'Confirmar', '.acn-dialogo');
     await espera(4000);
     const ops = gravadas(gravacoes, 'oples', 'POST').flatMap((x) => [].concat(x.dados));
@@ -204,7 +204,7 @@ const mover = async (page, titulo, nomeDaColuna) => {
     await abrirQuadro(page, 'ZZTESTE Venda Nova');
     await mover(page, 'ZZTESTE Venda Nova', 'Enviado'); await espera(1000);
     gravacoes.length = 0;
-    await page.evaluate(() => [...document.querySelectorAll('.acn-crm-enviado .acn-modal-rodape button')].pop()?.click()); await espera(1500);
+    await page.evaluate(() => [...document.querySelectorAll('.acn-crm-enviado .acn-modal-rodape button.acn-b-primario')].pop()?.click()); await espera(1500);
     confere(gravadas(gravacoes, 'crm_oportunidades').length === 0, 'L: sem PV não grava', gravadas(gravacoes, 'crm_oportunidades').map((x) => x.dados));
     confere(t.alertas.some((a) => /Informe o número do PV/.test(a)) || /Informe o número do PV/.test(await texto(page)), 'L: diz o porquê', t.alertas);
   });
@@ -215,7 +215,7 @@ const mover = async (page, titulo, nomeDaColuna) => {
     await abrirQuadro(page, 'ZZTESTE Dois carros'); await espera(1500);
     await page.evaluate(() => [...document.querySelectorAll('.acn-crm-card .acn-selo')].find((s) => s.innerText.trim() === 'Sem OP')?.click()); await espera(3500);
     const linhas = () => page.evaluate(() => {
-      const raiz = document.querySelector('.acn-nop-rodape')?.parentElement;
+      const raiz = document.querySelector('.acn-nop-vn');
       return raiz ? [...raiz.querySelectorAll('.acn-opit-quadro input')].filter((i) => i.value).map((i) => i.value) : [];
     });
     const qtdCarros = (n) => page.evaluate((v) => {
@@ -235,7 +235,7 @@ const mover = async (page, titulo, nomeDaColuna) => {
     await page.evaluate(() => { const i = [...document.querySelectorAll('input')].find((x) => /dias/i.test((x.closest('div')?.innerText || '')) && x.inputMode === 'numeric'); if (i) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '30'); i.dispatchEvent(new Event('input', { bubbles: true })); } });
     await espera(500); gravacoes.length = 0;
     const perguntas = [];
-    await page.evaluate(() => [...document.querySelectorAll('.acn-nop-rodape button')].pop()?.click());
+    await page.evaluate(() => [...document.querySelectorAll('.acn-nop-vn .acn-modal-rodape button.acn-b-primario')].pop()?.click());
     for (let i = 0; i < 6; i++) {
       await espera(1500);
       if (!(await page.$('.acn-dialogo'))) continue;

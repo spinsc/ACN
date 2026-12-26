@@ -47,7 +47,9 @@
       "fiscal_emissoes_valores"
     ],
     "funcoes": [
-      "fiscal_veiculo_cancelar", "fiscal_cte_fretes_ler", "fiscal_cte_frete_gravar",
+      "fiscal_veiculo_cancelar",
+      "fiscal_cte_fretes_ler",
+      "fiscal_cte_frete_gravar",
       "fiscal_veiculo_registrar",
       "fiscal_veiculos_ler",
       "fiscal_guardar",
@@ -167,7 +169,8 @@
       "configuracoes_sistema",
       "contas_bancarias",
       "financeiro_titulos",
-      "financeiro_receber", "financeiro_cargas",
+      "financeiro_receber",
+      "financeiro_cargas",
       "financeiro_tarefa_anexos",
       "financeiro_tarefas",
       "financeiro_tipos_tarefa",
@@ -179,7 +182,11 @@
       "financeiro_alcadas_pagamento"
     ],
     "funcoes": [
-      "financeiro_carga_focco", "financeiro_centro_do_fornecedor_gravar", "financeiro_fornecedores_das_notas", "financeiro_carga_focco_desfazer", "cartao_fatura_fechar",
+      "financeiro_carga_focco",
+      "financeiro_centro_do_fornecedor_gravar",
+      "financeiro_fornecedores_das_notas",
+      "financeiro_carga_focco_desfazer",
+      "cartao_fatura_fechar",
       "cartao_estorno_gravar",
       "cartao_linha_valor",
       "ml_ler",
@@ -370,7 +377,8 @@
       "pcp_pedidos_compra",
       "visualizacoes_recentes",
       "cadastro_itens",
-      "cotacoes_precos"
+      "cotacoes_precos",
+      "cotacoes_precos_vinculos"
     ],
     "funcoes": [
       "crm_reordenar_cards"
@@ -417,7 +425,8 @@
       "licitacao_instrumentos_saldos",
       "licitacao_itens_gravar",
       "licitacao_nota_cancelar",
-      "licitacao_nota_gravar"
+      "licitacao_nota_gravar",
+      "formacao_itens_da_venda"
     ],
     "retornos": {
       "licitacao_aditivo_cancelar": "Record<string, any>",
@@ -434,7 +443,8 @@
       "licitacao_instrumento_gravar": "Record<string, any>",
       "licitacao_itens_gravar": "Record<string, any>",
       "licitacao_nota_cancelar": "Record<string, any>",
-      "licitacao_nota_gravar": "Record<string, any>"
+      "licitacao_nota_gravar": "Record<string, any>",
+      "formacao_itens_da_venda": "any"
     },
     "jsonComoAny": true
   },
@@ -578,12 +588,15 @@
       "auth_confirmar_senha",
       "formacao_excluir_conferir",
       "formacao_excluir",
-      "formacoes_excluidas"
+      "formacoes_excluidas",
+      "formacao_fichas",
+      "formacao_renomear_categoria"
     ],
     "jsonComoAny": true,
     "retornos": {
       "formacao_excluir_conferir": "any",
-      "formacao_excluir": "any"
+      "formacao_excluir": "any",
+      "formacao_fichas": "any"
     }
   },
   "cotacoes": {
@@ -597,9 +610,13 @@
       "configuracoes_sistema",
       "cotacoes_precos_vinculos"
     ],
-    "funcoes": [],
+    "funcoes": [
+      "formacao_que_usam_kit"
+    ],
     "jsonComoAny": true,
-    "retornos": {}
+    "retornos": {
+      "formacao_que_usam_kit": "any"
+    }
   },
   "chat": {
     "tabelas": [
@@ -827,13 +844,19 @@
       "estrutura_copiar_regras",
       "estrutura_copiar_item",
       "estrutura_onde_item_e_usado",
-      "op_pendencia_marcar"
+      "op_pendencia_marcar",
+      "formacao_buscar",
+      "formacao_fichas",
+      "formacao_itens_da_venda"
     ],
     "jsonComoAny": true,
     "retornos": {
       "estrutura_copiar_item": "any",
       "estrutura_onde_item_e_usado": "any",
-      "op_pendencia_marcar": "any"
+      "op_pendencia_marcar": "any",
+      "formacao_buscar": "any",
+      "formacao_fichas": "any",
+      "formacao_itens_da_venda": "any"
     }
   },
   "demandas": {
@@ -855,7 +878,10 @@
       "engenharia_horas_tarefas",
       "horas_extras"
     ],
-    "funcoes": ["pessoa_id_por_texto", "pessoa_nome"],
+    "funcoes": [
+      "pessoa_id_por_texto",
+      "pessoa_nome"
+    ],
     "jsonComoAny": true,
     "retornos": {}
   },

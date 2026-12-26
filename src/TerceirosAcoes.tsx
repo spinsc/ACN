@@ -2,9 +2,10 @@
 // Aqui estão o menu "⋯" dos cartões, a pergunta do motivo e as duas janelas que pedem dados: Agendar (prestador, dia e período, com o aviso vermelho de choque de data) e Dar como realizado
 // (dia, valor final e quem conferiu). Quem grava é o banco, pelas funções `terceiros_*` (TerceirosServicos.ts); as regras de quem pode o quê estão em TerceirosFluxo.ts.
 import React, { useMemo, useState } from 'react';
-import { mdiClose, mdiCalendarOutline, mdiCalendarClockOutline, mdiCheckBold, mdiUndo, mdiCancel, mdiOpenInNew, mdiPrinterOutline, mdiClipboardTextOutline } from '@mdi/js';
+import { mdiCalendarOutline, mdiCalendarClockOutline, mdiCheckBold, mdiUndo, mdiCancel, mdiOpenInNew, mdiPrinterOutline, mdiClipboardTextOutline } from '@mdi/js';
 import { Botao, Faixa, Chips, hojeISO } from './Interface';
 import type { ItemMenu } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
 import { pedirTexto, mostrarAviso } from './Feedback';
 import {
   movimentosDoServico, erroDoAgendamento, erroDaConclusao, conflitosDoAgendamento, motivoValido, PERIODOS, valorDigitadoOuNulo, reaisDoServico, textoDaDiferenca, veValores, totalCombinado,
@@ -86,8 +87,8 @@ export function resumoDosServicos(servicos: ServicoDeTerceiro[], tipoDe: (s: Ser
 export function ModalAgendar({ servicos, statusAtual, todos, tipos, prestadores, onClose, aoGravar, aoRecarregar }: { servicos: ServicoDeTerceiro[]; statusAtual: string; todos: ServicoDeTerceiro[]; tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; onClose: () => void; aoGravar: (linhas: ServicoDeTerceiro[], antes: ServicoDeTerceiro[]) => void; aoRecarregar?: () => void }) {
   const hoje = hojeISO();
   const base = servicos[0];
-  const tipoDe = (s: Livre) => tipos.find((t: Livre) => t.id === s.tipo_id);
-  const ids = servicos.map((s: Livre) => s.id);
+  const tipoDe = (s: ServicoDeTerceiro) => tipos.find((t) => t.id === s.tipo_id);
+  const ids = servicos.map((s) => s.id);
   const reagendando = statusAtual === 'agendado';
   const prestadorDeAgora = comum(servicos, 'prestador_id');
   const [prestadorId, setPrestadorId] = useState(prestadorDeAgora);
@@ -114,13 +115,12 @@ export function ModalAgendar({ servicos, statusAtual, todos, tipos, prestadores,
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-terc-box-p" role="dialog" aria-label={titulo}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">{titulo}</span>
-          <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn nome={titulo} titulo={titulo} tamanho="pequena" className="acn-tcv" onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" disabled={ocupado} onClick={gravar}>{ocupado ? 'Gravando…' : (reagendando ? 'Reagendar' : 'Agendar')}</Botao>
+        <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-form-cheio acn-tcv-corpo">
           <div className="acn-terc-resumo">{resumoDosServicos(servicos, tipoDe)}</div>
           <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-ag-prest">Prestador *</label>
             <select id="terc-ag-prest" className="acn-input" value={prestadorId} onChange={e => setPrestadorId(e.target.value)} autoFocus>
@@ -149,13 +149,8 @@ export function ModalAgendar({ servicos, statusAtual, todos, tipos, prestadores,
             </Faixa>
           )}
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" disabled={ocupado} onClick={gravar}>{ocupado ? 'Gravando…' : (reagendando ? 'Reagendar' : 'Agendar')}</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -167,9 +162,9 @@ export function ModalAgendar({ servicos, statusAtual, todos, tipos, prestadores,
 export function ModalRealizar({ servicos, statusAtual, tipos, prestadores, currentUser, onClose, aoGravar, aoRecarregar }: { servicos: ServicoDeTerceiro[]; statusAtual: string; tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; currentUser: UsuarioLogado; onClose: () => void; aoGravar: (linhas: ServicoDeTerceiro[], antes: ServicoDeTerceiro[]) => void; aoRecarregar?: () => void }) {
   const hoje = hojeISO();
   const base = servicos[0];
-  const tipoDe = (s: Livre) => tipos.find((t: Livre) => t.id === s.tipo_id);
-  const ids = servicos.map((s: Livre) => s.id);
-  const semPrestador = servicos.filter((s: Livre) => !s.prestador_id);
+  const tipoDe = (s: ServicoDeTerceiro) => tipos.find((t) => t.id === s.tipo_id);
+  const ids = servicos.map((s) => s.id);
+  const semPrestador = servicos.filter((s) => !s.prestador_id);
   const veV = veValores(currentUser);
   const [data, setData] = useState(hoje);
   const [valor, setValor] = useState('');
@@ -191,9 +186,9 @@ export function ModalRealizar({ servicos, statusAtual, tipos, prestadores, curre
     let atuais = servicos;
     if (semPrestador.length) {
       // primeiro o prestador, só nos que não tinham (o dos outros não se mexe); se o passo seguinte falhar, o prestador já escolhido fica, sem prejuízo
-      const p = await atualizarVarios(semPrestador.map((s: Livre) => s.id), { prestador_id: prestadorId }, statusAtual);
+      const p = await atualizarVarios(semPrestador.map((s) => s.id), { prestador_id: prestadorId }, statusAtual);
       if (!p.ok) { setOcupado(false); setErro(p.erro); if (p.reler) aoRecarregar?.(); return; }
-      atuais = servicos.map((s) => (p.dados!.find((x: Livre) => x.id === s.id) as ServicoDeTerceiro | undefined) || s);
+      atuais = servicos.map((s) => (p.dados!.find((x) => x.id === s.id) as ServicoDeTerceiro | undefined) || s);
     }
     const r = await realizarServicos(ids, data, v!, statusAtual, observacao);
     setOcupado(false);
@@ -209,13 +204,12 @@ export function ModalRealizar({ servicos, statusAtual, tipos, prestadores, curre
   })();
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-terc-box-p" role="dialog" aria-label={titulo}>
-        <div className="acn-modal-cab">
-          <span className="modal-title">{titulo}</span>
-          <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn nome={titulo} titulo={titulo} tamanho="pequena" className="acn-tcv" onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" disabled={ocupado} onClick={gravar}>{ocupado ? 'Gravando…' : 'Dar como realizado'}</Botao>
+        <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-form-cheio acn-tcv-corpo">
           <div className="acn-terc-resumo">{resumoDosServicos(servicos, tipoDe)}</div>
           {semPrestador.length > 0 && (
             <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-re-prest">Prestador que fez o serviço *</label>
@@ -241,13 +235,8 @@ export function ModalRealizar({ servicos, statusAtual, tipos, prestadores, curre
           </div>
           <p className="acn-terc-dica">Quem confere é quem está dando como realizado: o sistema guarda o seu nome e o momento.</p>
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
-          <Botao variante="primario" disabled={ocupado} onClick={gravar}>{ocupado ? 'Gravando…' : 'Dar como realizado'}</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 

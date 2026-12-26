@@ -3,8 +3,8 @@
 // Regras que a janela cuida (o banco confere de novo, ao gravar): um serviço POR CARRO (a OP escolhida abre a lista das OPs da mesma venda e cada carro marcado vira um serviço), o carro que já tem
 // serviço do mesmo tipo em aberto fica de fora (a não ser que a pessoa marque "pedir mesmo assim"), os anexos sobem ANTES do pedido e saem do armazenamento se o pedido não for gravado.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import type { AnexoDoServico } from './TerceirosFluxo';
-import { mdiClose, mdiPlus, mdiPaperclip, mdiTrashCanOutline, mdiLinkVariant } from '@mdi/js';
+import type { AnexoDoServico, FormDoPedido } from './TerceirosFluxo';
+import { mdiPlus, mdiPaperclip, mdiTrashCanOutline, mdiLinkVariant } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Faixa, hojeISO } from './Interface';
 import { mostrarAviso } from './Feedback';
@@ -15,9 +15,11 @@ import { opcoesDePrestador } from './TerceirosAcoes';
 import { podeGerirPrestadoresDeTerceiros } from './utils/permissoes';
 import { FORM_PEDIDO_VAZIO, ROTULO_DA_LIGACAO, erroDoPedido, pecasParaGravar, valorDigitadoOuNulo, veValores, rotuloDasPecas } from './TerceirosFluxo';
 import { lerTipos, lerPrestadores, LOCAIS_DO_SERVICO } from './TerceirosModelo';
-import type { PrestadorDeTerceiros } from './TerceirosModelo';
+import type { PrestadorDeTerceiros, TipoDeServico } from './TerceirosModelo';
 // a janela abre de fora da tela de Serviços de terceiros (OP, OS, Almoxarifado…): o desenho dela vem junto, senão sai estreita e com o texto cortado (08/12/2026)
 import './terceiros.css';
+import './visual-novo-terceiros.css';
+import { JanelaVn } from './VisualNovoJanela';
 import type { UsuarioLogado } from './UsuarioLogado';
 import {
   pedirServicos, enviarAnexos, retirarArquivosSoltos, novaPastaDeAnexos, lerUnidadesDaOp, lerServicosAbertosDasLigacoes, auditarPedido,
@@ -32,13 +34,13 @@ const UNIDADES_VAZIAS = { lista: [] as Livre[], base: '', erro: null as string |
  * pode vir travada (`bloquearLigacao`): quem pede dali não troca o carro, mas ainda escolhe quais carros do lote levam o serviço.
  * `aoPedido(servicosPedidos)` é chamado depois de gravar (a janela já mostrou o aviso de sucesso); `aoCadastrarPrestador(prestador)` avisa a tela de trás que a lista de prestadores mudou.
  */
-export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null, onClose, aoPedido, aoCadastrarPrestador }: { tipos: Livre; prestadores: Livre[]; currentUser: UsuarioLogado; preset?: Livre | null; onClose: () => void; aoPedido: (feito: Livre) => void; aoCadastrarPrestador?: (valor: Livre) => void }) {
+export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null, onClose, aoPedido, aoCadastrarPrestador }: { tipos: TipoDeServico[]; prestadores: PrestadorDeTerceiros[]; currentUser: UsuarioLogado; preset?: Livre | null; onClose: () => void; aoPedido: (feito: Livre) => void; aoCadastrarPrestador?: (valor: Livre) => void }) {
   const hoje = hojeISO();
   const veValor = veValores(currentUser);
-  const tiposAtivos = useMemo(() => tipos.filter((t: Livre) => t.ativo), [tipos]);
-  const tipoDoPreset = useMemo(() => (preset?.tipoNome ? tiposAtivos.find((t: Livre) => normalizarBusca(t.nome) === normalizarBusca(preset.tipoNome)) : null), [tiposAtivos, preset]);
+  const tiposAtivos = useMemo(() => tipos.filter((t) => t.ativo), [tipos]);
+  const tipoDoPreset = useMemo(() => (preset?.tipoNome ? tiposAtivos.find((t) => normalizarBusca(t.nome) === normalizarBusca(preset.tipoNome)) : null), [tiposAtivos, preset]);
 
-  const [form, setForm] = useState(() => ({ ...FORM_PEDIDO_VAZIO, tipo_id: tipoDoPreset?.id || '', onde: tipoDoPreset?.onde_padrao || '', descricao: preset?.descricao || '', observacao: preset?.observacao || '' }));
+  const [form, setForm] = useState<FormDoPedido>(() => ({ ...FORM_PEDIDO_VAZIO, tipo_id: tipoDoPreset?.id || '', onde: tipoDoPreset?.onde_padrao || '', descricao: preset?.descricao || '', observacao: preset?.observacao || '' }));
   const [ligacao, setLigacao] = useState(preset?.ligacao || null);
   // a OP que já vem do preset começa "lendo": sem isso o botão Pedir ficava livre nos primeiros instantes e o pedido saía só para a OP clicada, em vez de para a venda inteira (achado em 23/11/2026 ao testar a entrada pela OP com o banco de verdade)
   const [unidades, setUnidades] = useState(() => (preset?.ligacao?.tipo === 'op' ? { ...UNIDADES_VAZIAS, lendo: true } : UNIDADES_VAZIAS));
@@ -55,8 +57,8 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
   const refArquivo = useRef<HTMLInputElement>(null);
   const set = (k: string, v: unknown) => setForm(f => ({ ...f, [k]: v }));
 
-  const todosPrestadores = useMemo(() => [...prestadores, ...novosPrestadores.filter(n => !prestadores.some((p: Livre) => p.id === n.id))], [prestadores, novosPrestadores]);
-  const tipo = tiposAtivos.find((t: Livre) => t.id === form.tipo_id) || null;
+  const todosPrestadores = useMemo(() => [...prestadores, ...novosPrestadores.filter(n => !prestadores.some((p) => p.id === n.id))], [prestadores, novosPrestadores]);
+  const tipo = tiposAtivos.find((t) => t.id === form.tipo_id) || null;
   const adaptacao = tipo?.quem_marca_data === 'adaptacao';
   const opcoesPrest = useMemo(() => opcoesDePrestador(todosPrestadores as PrestadorDeTerceiros[], form.tipo_id), [todosPrestadores, form.tipo_id]);
 
@@ -90,7 +92,7 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
   const haDuplicada = comDuplicada.length > 0 || duplicadoPerguntado;
 
   const escolherTipo = (id: string) => {
-    const t = tiposAtivos.find((x: Livre) => x.id === id);
+    const t = tiposAtivos.find((x) => x.id === id);
     setForm(f => {
       const p = todosPrestadores.find(x => x.id === f.prestador_id);
       const continua = p && (!p.tipos_ids?.length || p.tipos_ids.includes(id));
@@ -156,18 +158,17 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
 
   return (
     <>
-      <div className="modal-overlay">
-        <div className="modal-box acn-modal-cadastro acn-terc-box" role="dialog" aria-label="Pedir serviço de terceiro">
-          <div className="acn-modal-cab">
-            <span className="modal-title">Pedir serviço de terceiro</span>
-            <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} />
-          </div>
-          <div className="acn-modal-corpo acn-form-cheio">
+      <JanelaVn nome="Pedir serviço de terceiro" titulo="Pedir serviço de terceiro" tamanho="media" className="acn-tcv" onFechar={onClose}
+        rodape={<>
+          <Botao variante="primario" disabled={ocupado || unidades.lendo} onClick={pedir}>{ocupado ? 'Pedindo…' : unidades.lendo ? 'Lendo os carros…' : (quantidade > 1 ? `Pedir ${quantidade} serviços` : 'Pedir serviço')}</Botao>
+          <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
+        </>}>
+        <div className="acn-form-cheio acn-tcv-corpo">
             <div className="acn-terc-grade">
               <div className="acn-terc-campo"><label className="acn-label" htmlFor="terc-s-tipo">Tipo de serviço *</label>
                 <select id="terc-s-tipo" className="acn-input" value={form.tipo_id} onChange={e => escolherTipo(e.target.value)} autoFocus={!preset?.descricao}>
                   <option value="">Escolha o tipo…</option>
-                  {tiposAtivos.map((t: Livre) => <option key={t.id} value={t.id}>{t.nome}</option>)}
+                  {tiposAtivos.map((t) => <option key={t.id} value={t.id}>{t.nome}</option>)}
                 </select>
                 {tiposAtivos.length === 0 && <p className="acn-terc-dica">Nenhum tipo de serviço ativo. O Admin cadastra os tipos na aba "Tipos de serviço".</p>}
               </div>
@@ -294,16 +295,11 @@ export function ModalSolicitar({ tipos, prestadores, currentUser, preset = null,
               </div>
             </div>
             {erro && <Faixa tom="erro">{erro}</Faixa>}
-          </div>
-          <div className="acn-modal-rodape">
-            <Botao variante="secundario" onClick={onClose}>Cancelar</Botao>
-            <Botao variante="primario" disabled={ocupado || unidades.lendo} onClick={pedir}>{ocupado ? 'Pedindo…' : unidades.lendo ? 'Lendo os carros…' : (quantidade > 1 ? `Pedir ${quantidade} serviços` : 'Pedir serviço')}</Botao>
-          </div>
         </div>
-      </div>
+      </JanelaVn>
       {cadastrando && (
         <ModalPrestador prestador={null} existentes={todosPrestadores as PrestadorDeTerceiros[]} tipos={tipos} currentUser={currentUser} onClose={() => setCadastrando(false)}
-          aoSalvar={(p: Livre) => {
+          aoSalvar={(p) => {
             setCadastrando(false);
             setNovosPrestadores(l => [...l, p]);
             if (!form.tipo_id || !p.tipos_ids?.length || p.tipos_ids.includes(form.tipo_id)) set('prestador_id', p.id);   // o recém-cadastrado já vem escolhido
@@ -325,16 +321,12 @@ export function SolicitarServicoDeTerceiro({ currentUser, preset = null, onClose
     Promise.all([lerTipos(), lerPrestadores()]).then(([t, p]) => { if (vivo) setDados({ tipos: t.lista, prestadores: p.lista, erro: t.erro || p.erro || '' }); });
     return () => { vivo = false; };
   }, []);
-  if (!dados) return <div className="modal-overlay" data-acn-nao-fecha><div className="modal-box acn-modal-cadastro menor" role="status"><div className="acn-modal-corpo">Carregando os tipos de serviço…</div></div></div>;
+  if (!dados) return <div className="modal-overlay acn-vn" data-acn-nao-fecha><div className="modal-box acn-vn-janela" data-tamanho="pequena" role="status"><div className="acn-modal-corpo">Carregando os tipos de serviço…</div></div></div>;
   if (dados.erro) {
     return (
-      <div className="modal-overlay">
-        <div className="modal-box acn-modal-cadastro menor" role="dialog" aria-label="Pedir serviço de terceiro">
-          <div className="acn-modal-cab"><span className="modal-title">Pedir serviço de terceiro</span><Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} /></div>
-          <div className="acn-modal-corpo"><Faixa tom="erro">Não foi possível ler os tipos de serviço e os prestadores ({dados.erro}). Feche e tente de novo; se repetir, avise a TI.</Faixa></div>
-          <div className="acn-modal-rodape"><Botao variante="secundario" onClick={onClose}>Fechar</Botao></div>
-        </div>
-      </div>
+      <JanelaVn nome="Pedir serviço de terceiro" titulo="Pedir serviço de terceiro" tamanho="pequena" className="acn-tcv" onFechar={onClose} rodape={<Botao variante="secundario" onClick={onClose}>Fechar</Botao>}>
+        <Faixa tom="erro">Não foi possível ler os tipos de serviço e os prestadores ({dados.erro}). Feche e tente de novo; se repetir, avise a TI.</Faixa>
+      </JanelaVn>
     );
   }
   return <ModalSolicitar tipos={dados.tipos} prestadores={dados.prestadores} currentUser={currentUser} preset={preset} onClose={onClose} aoPedido={aoPedido!} />;

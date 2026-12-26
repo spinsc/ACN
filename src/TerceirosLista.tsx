@@ -1,4 +1,4 @@
-// Serviços de terceiros: a LISTA (fatia T2 do PLANO_SERVICOS_TERCEIROS.md, 22/11/2026): uma linha por serviço (por carro), com os mesmos filtros e passos do Quadro, para quem prefere tabela
+// Serviços de terceiros: a TABELA (até 25/12/2026 chamava-se Lista; a Lista de hoje, com o serviço ao lado, está em TerceirosListaDetalhe.tsx) (fatia T2 do PLANO_SERVICOS_TERCEIROS.md, 22/11/2026): uma linha por serviço (por carro), com os mesmos filtros e passos do Quadro, para quem prefere tabela
 // ou precisa ordenar e somar. A tabela larga vai dentro de `acn-rolagem` e a coluna "Ações" fica fixa à direita (automática, `ColunaAcoesFixa.ts`).
 import React, { useMemo, useState } from 'react';
 import { MenuAcoes, Selo } from './Interface';
@@ -59,7 +59,7 @@ export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques
   const algumMarcado = marcaveis.some(s => marcados?.has(s.id));
 
   return (
-    <div className="acn-terc">
+    <div className="acn-tcv" data-teste="tabela-servicos">
       <div className="acn-terc-lista-cab">
         <span className="acn-ajuda">{servicos.length} serviço{servicos.length === 1 ? '' : 's'}{verValor && servicos.length > 0 ? ` · combinado ${reaisDoServico(totais.combinado)}${totais.semCombinado ? ` (${totais.semCombinado} sem valor)` : ''} · final dos realizados ${reaisDoServico(totais.final)}` : ''}</span>
         <label className="acn-terc-ordem"><span>Ordenar por</span>
@@ -68,7 +68,7 @@ export function ListaDeTerceiros({ servicos, mapaTipos, mapaPrestadores, choques
           </select>
         </label>
       </div>
-      <div className="acn-rolagem">
+      <div className="acn-rolagem acn-tcv-tabela">
         <table className="acn-tabela acn-densa">
           <thead>
             <tr>

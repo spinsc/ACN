@@ -7,7 +7,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { mdiMagnify, mdiRefresh, mdiDownload, mdiLinkVariant, mdiLinkVariantOff, mdiAutoFix, mdiCog } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Chips, Faixa, Selo, type Familia, type Tom } from './Interface';
-import { Janela } from './FiscalCadastrosTela';
+import { JanelaVn } from './VisualNovoJanela';
 import { baixarPlanilha } from './ExportarPlanilha';
 import { pedirTexto } from './Feedback';
 import { dinheiro, dataCurta } from './FiscalEntradaComum';
@@ -22,6 +22,11 @@ import {
 } from './ComprasConferenciaDados';
 import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
+
+// etapa 10 do visual novo (25/12/2026): as janelas; a visão "Pedidos" muda com o resto da aba Notas de entrada (FiscalEntradaTela)
+function Janela({ titulo, sub, onClose, pequena = false, gravando = false, children, rodape }: { titulo: string; sub?: string; onClose: () => void; pequena?: boolean; gravando?: boolean; children?: React.ReactNode; rodape?: React.ReactNode }) {
+  return <JanelaVn titulo={titulo} nome={titulo} sub={sub} tamanho={pequena ? 'pequena' : 'media'} className={`acn-cnf-jan ${pequena ? 'acn-fcad-box-p' : 'acn-fcad-box'}`} onFechar={() => { if (!gravando) onClose(); }} rodape={rodape}>{children}</JanelaVn>;
+}
 
 const LIMITE_NA_TELA = 200;
 const FAMILIA: Record<SituacaoDaConferencia, Familia> = { sem_nota: 'neutro', dentro: 'ok', fora: 'erro', atencao: 'erro', nao_conferivel: 'atencao', nota_cancelada: 'erro' };
@@ -150,7 +155,7 @@ function ToleranciaModal({ currentUser, onClose, onMudou }: { currentUser: Usuar
   };
   const quando = (iso: string | null) => (iso ? dataCurta(iso.slice(0, 10)) : '—');
   return (
-    <Janela titulo="Tolerância da conferência" onClose={onClose} pequena
+    <Janela titulo="Tolerância da conferência" onClose={onClose} pequena gravando={gravando}
       rodape={<>{pode && <Botao variante="primario" disabled={gravando || !!impedimento} onClick={gravar}>{gravando ? 'Gravando…' : 'Mudar a tolerância'}</Botao>}<Botao onClick={onClose} disabled={gravando}>Fechar</Botao></>}>
       <p className="acn-fcad-dica">A tolerância é a diferença aceita entre o valor do pedido e o valor da nota (os dois sem o frete cobrado à parte), para mais ou para menos. Dentro dela a nota fica "dentro da tolerância"; fora, aparece como aviso para o Financeiro. Ela só avisa: não trava o recebimento nem o pagamento.</p>
       {!lida && <p className="acn-fcad-dica">Lendo…</p>}

@@ -65,7 +65,7 @@ const fechar = async (page) => { await page.evaluate(() => { const b = [...docum
   const t = await abrir({ largura: 1500, altura: 950, simular });
   const { page, browser, gravacoes } = t;
   try {
-    await page.goto(BASE + '#/crm/opls', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
+    await page.goto(BASE + '#/crm/opls?ver=tabela', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
     await page.waitForFunction(() => document.body.innerText.includes('ZZ9001.2612'), { timeout: 60000 }); await espera(1500);
 
     // 1) lote com as unidades iguais: lista por veículo e a caixa "vale para o lote inteiro" marcada sozinha

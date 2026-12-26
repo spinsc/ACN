@@ -12,7 +12,7 @@
 
 | De onde | Onde fica o botão |
 |---|---|
-| Esta tela | **Solicitar serviço** (botão verde do alto) |
+| Esta tela | **Solicitar serviço** (botão do alto, em qualquer aba) |
 | OP | Menu **Mais ações da OP › Solicitar serviço de terceiro** e a caixinha **Necessita serviço de terceiro** da OP (no lote, um pedido para todos os carros da venda) |
 | OS do SAC | Menu **⋯** da OS › **Serviço de terceiro** |
 | Engenharia | No cartão do projeto do Desenvolvimento: **Solicitar serviço de terceiro** (corte e dobra com o desenho anexado) |
@@ -55,7 +55,7 @@ O **Admin** muda essa regra por tipo na aba **Tipos de serviço**, sem mexer em 
 
 **Passo a passo**
 
-1. No cartão, abra o menu **⋯** (grupo **Passar para**) e escolha **Agendar (prestador, dia e período)**; ou abra o serviço (ou o grupo de carros) e use o mesmo botão em **Passos do serviço**; ou arraste o cartão para a coluna **Agendado**.
+1. No cartão, abra o menu **⋯** (grupo **Passar para**) e escolha **Agendar (prestador, dia e período)**; ou abra o serviço (ou o grupo de carros) e use o mesmo botão no alto dele; ou arraste o cartão para a coluna **Agendado**.
 2. Escolha o **Prestador \*** (a lista traz só os ativos que fazem aquele tipo).
 3. Escolha o **Dia do serviço \*** e o **Período** (**Manhã**, **Tarde** ou **Dia todo**).
 4. Se o mesmo prestador já tem **outra visita** nesse dia e período, aparece um **aviso vermelho de choque de data** com o que já está marcado. **Ele só avisa**: você pode agendar mesmo assim.
@@ -114,7 +114,7 @@ Estes passos aparecem em dois lugares: no menu **⋯** do cartão (os de voltar 
 
 **Quando usar:** com o serviço **Realizado** e o valor final **maior que zero**. É o que faz o contador **A pagar** baixar.
 
-> **Dica (pagamento por período, uma nota só):** o prestador que recebe por semana, quinzena ou mês emite **uma nota** com vários serviços, de várias OPs. Na **Lista** (ou no cartão do **Quadro**) **marque a caixinha** de cada serviço da nota (na Lista, a caixa do cabeçalho marca todos os que estão na tela) e clique em **Pedir pagamento dos marcados**, na barra que aparece embaixo. Só se marcam serviços **realizados, com valor final e sem pedido**; o pedido é de **um prestador só** (a barra diz o que impede) e **as OPs não precisam estar concluídas nos outros setores**: basta o serviço estar realizado. A janela lista os serviços por OP, tem o campo **Nº da nota fiscal** e abre **um só cartão no Financeiro**, já ligado a cada OP.
+> **Dica (pagamento por período, uma nota só):** o prestador que recebe por semana, quinzena ou mês emite **uma nota** com vários serviços, de várias OPs. No **Quadro**, na **Lista** ou na **Tabela**, **marque a caixinha** de cada serviço da nota (na Tabela, a caixa do cabeçalho marca todos os que estão na tela) e clique em **Pedir pagamento dos marcados**, na barra que aparece embaixo. Só se marcam serviços **realizados, com valor final e sem pedido**; o pedido é de **um prestador só** (a barra diz o que impede) e **as OPs não precisam estar concluídas nos outros setores**: basta o serviço estar realizado. A janela lista os serviços por OP, tem o campo **Nº da nota fiscal** e abre **um só cartão no Financeiro**, já ligado a cada OP.
 
 **Quem faz:** quem pode mexer no serviço. (O contador **A pagar** só aparece para quem vê valores.)
 
@@ -156,7 +156,7 @@ Estes passos aparecem em dois lugares: no menu **⋯** do cartão (os de voltar 
 5. Se a soma não bater, a **Diferença** aparece em vermelho, dizendo se a nota cobra a mais ou a menos, e o botão fica desligado. **Corrija antes**: acerte o valor final do serviço que está errado (abra o serviço, **Reabrir** e dê como realizado de novo com o valor certo), marque o que faltou, ou peça outra nota ao prestador.
 6. Quando bater, clique em **Pedir pagamento da nota**: abre a janela de sempre do pedido de pagamento, já com o número da nota. Anexe o arquivo da nota e envie.
 
-> **Dica:** só entram serviços **realizados**, com valor final e sem pedido. Os de mais de 120 dias aparecem depois de **Mostrar todos**, na Lista. Um pedido leva no máximo 100 serviços.
+> **Dica:** só entram serviços **realizados**, com valor final e sem pedido. Os de mais de 120 dias aparecem depois de **Mostrar todos**, na aba Serviços. Um pedido leva no máximo 100 serviços.
 
 ## Anexar arquivo a um serviço (em qualquer etapa)
 
@@ -193,7 +193,7 @@ FLUXO: Aguardando assinatura > Peças no prestador > Fechada
 
 ![A fila de serviços esperando uma ordem](img/14-ordens-fila.jpg)
 
-1. Abra a aba **Ordens de pintura**. A fila **Serviços esperando uma ordem** lista os serviços do tipo que usa ordem em lote, em **A definir** ou **Agendado** e fora de outra ordem ativa.
+1. Abra a aba **Ordens de pintura**. O primeiro item da lista, a fila **Serviços esperando uma ordem** lista os serviços do tipo que usa ordem em lote, em **A definir** ou **Agendado** e fora de outra ordem ativa.
 2. **Marque** os serviços que vão juntos (**Marcar todos**) e clique em **Montar ordem com N**. (Também dá para montar pelo grupo de carros, em **Montar ordem de serviço**.)
 
 ![A janela Montar ordem de serviço](img/15-montar-ordem.jpg)
@@ -320,4 +320,4 @@ FLUXO: Nova OP > Aguardando serviço de terceiro > Todos os serviços realizados
 
 > **Dica:** o dia de plotagem, película e pintura continua sendo marcado **pela Adaptação** (regra do tipo), mesmo a OP não passando pela fila dela.
 
-> **Já foram para esse fluxo (25/11/2026):** as 22 OPs das vendas **A1760.2611** (12 carros), **A1797.2611** (8) e **A1806.2611** (2). Elas ganharam 24 serviços em **A definir** (TS-00204 a TS-00227: plotagem em todas e, nas 2 da A1806, um serviço **Outro** com o texto "LAVAÇÃO"), em nome de quem abriu a OP. Falta escolher prestador e dia: na Lista, use o filtro **Sem prestador**. A venda **A1799.2611** (2 quadriciclos, pintura total e plotagem) também foi passada para esse fluxo, e os serviços de **Plotagem** e **Pintura** dela (TS-00197 a TS-00200) já existiam.
+> **Já foram para esse fluxo (25/11/2026):** as 22 OPs das vendas **A1760.2611** (12 carros), **A1797.2611** (8) e **A1806.2611** (2). Elas ganharam 24 serviços em **A definir** (TS-00204 a TS-00227: plotagem em todas e, nas 2 da A1806, um serviço **Outro** com o texto "LAVAÇÃO"), em nome de quem abriu a OP. Falta escolher prestador e dia: na aba Serviços, use o contador **Sem prestador**. A venda **A1799.2611** (2 quadriciclos, pintura total e plotagem) também foi passada para esse fluxo, e os serviços de **Plotagem** e **Pintura** dela (TS-00197 a TS-00200) já existiam.

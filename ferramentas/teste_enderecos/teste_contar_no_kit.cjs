@@ -38,7 +38,7 @@ const escritaSimulada = (url, metodo, corpo, headers) => {
   return null;
 };
 
-const KIT = '.acn-alm-kiting', CONTAR = '.acn-est-pe-modal';
+const KIT = '.acn-alm-kiting', CONTAR = '[role=dialog][aria-label=Contagem]';
 const clicar = (page, dentro, texto) => page.evaluate((d, t) => {
   const b = [...document.querySelectorAll(d + ' button')].find(x => x.innerText.trim().toUpperCase().includes(t.toUpperCase()) && x.getClientRects().length);
   if (!b || b.disabled) return false;

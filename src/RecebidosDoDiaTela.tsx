@@ -3,7 +3,9 @@
 // As regras estão em RecebidosDoDia.ts; o destino da etiqueta, em RecebimentoDestino.ts.
 import { useEffect, useRef, useState } from 'react';
 import { Botao, Faixa, Selo, hojeISO, type Familia } from './Interface';
-import { mdiEyeOutline, mdiPrinterOutline, mdiTagOutline, mdiImageMultipleOutline, mdiClose } from '@mdi/js';
+import { BlocoVn } from './VisualNovoBloco';   // visual novo (etapa 12, 25/12/2026)
+import { JanelaVn } from './VisualNovoJanela';
+import { mdiEyeOutline, mdiPrinterOutline, mdiTagOutline, mdiImageMultipleOutline } from '@mdi/js';
 import { LinkDeArquivo, ImagemPrivada, GrupoDeArquivos } from './ArquivoPrivadoTela';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { ROTULO_DA_SITUACAO, resumoDoDia, diaDoFiltro, diaDoFiltroValido, diaAnterior, imprimirRecebidos, type Recebido, type SituacaoDoRecebido } from './RecebidosDoDia';
@@ -16,7 +18,9 @@ const FAMILIA_DA_SITUACAO: Record<SituacaoDoRecebido, Familia> = { confere: 'ok'
 const diaBr = (d: string) => /^\d{4}-\d{2}-\d{2}/.test(d) ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : d;
 const JANELA_BLOQUEADA = 'O navegador bloqueou a janela de impressão. Permita janelas deste site e tente de novo.';
 
-export function RecebidosDoDia({ versao, esperas, onVerPedido }: {
+export function RecebidosDoDia({ versao, esperas, onVerPedido, aoContar }: {
+  /** quantos registros há no dia, para o botão da visão (`null` = ainda não lido, ou a leitura falhou: `falhou`) */
+  aoContar: (n: number | null, hoje: boolean, falhou: boolean) => void;
   versao: number;
   /** As demandas da Engenharia que esperam item de cada pedido (a etiqueta avisa para separar o item). */
   esperas: Map<string, { demanda: { titulo?: unknown }; item: { nome?: unknown } }[]>;
@@ -45,6 +49,9 @@ export function RecebidosDoDia({ versao, esperas, onVerPedido }: {
   const lista = lido && lido.dia === dia ? lido.lista : [];
   const r = resumoDoDia(lista);
   const ehHoje = dia === hoje;
+  const contagem = lido && lido.dia === dia && !lido.erro ? lista.length : null;
+  const falhou = !!lido && lido.dia === dia && !!lido.erro;
+  useEffect(() => { aoContar(contagem, ehHoje, falhou); }, [contagem, ehHoje, falhou, aoContar]);
 
   const etiquetaDe = (x: Recebido) => {
     const p = x.pedidoId ? lido?.pedidos.get(x.pedidoId) : undefined;
@@ -62,10 +69,9 @@ export function RecebidosDoDia({ versao, esperas, onVerPedido }: {
   };
 
   return (
-    <div className="sec-card acn-rec-dia" data-recebidos-do-dia>
-      <div className="sec-hdr"><span>{ehHoje ? 'Recebidos hoje' : `Recebidos em ${diaBr(dia)}`} ({lista.length})</span></div>
-      <div className="sec-body acn-rolagem">
-        <div className="acn-rec-barra">
+    <div className="acn-rec-dia" data-recebidos-do-dia>
+      <BlocoVn titulo={`${ehHoje ? 'Recebidos hoje' : `Recebidos em ${diaBr(dia)}`} (${lista.length})`}>
+        <div className="acn-rec-dia-barra">
           <div className="acn-rec-dias" role="group" aria-label="Dia">
             <Botao pequeno variante={ehHoje ? 'primario' : undefined} onClick={() => setDiaFiltro('hoje')}>Hoje</Botao>
             <Botao pequeno variante={dia === diaAnterior(hoje) ? 'primario' : undefined} onClick={() => setDiaFiltro(diaAnterior(hoje))}>Ontem</Botao>
@@ -94,7 +100,7 @@ export function RecebidosDoDia({ versao, esperas, onVerPedido }: {
         {!lido || lido.dia !== dia ? <div className="acn-empty">Carregando…</div> : !lista.length ? (
           lido.erro ? null : <div className="acn-empty" data-dia-vazio>Nada foi registrado {ehHoje ? 'hoje' : `em ${diaBr(dia)}`}.</div>
         ) : (
-          <table className="acn-tabela">
+          <div className="acn-rolagem"><table className="acn-tabela">
             <thead><tr><th>Hora</th><th>Pedido</th><th>Fornecedor</th><th>NF</th><th>O que chegou</th><th>Situação</th><th>Quem registrou</th><th>Ação</th></tr></thead>
             <tbody>
               {lista.map((x) => (
@@ -115,18 +121,13 @@ export function RecebidosDoDia({ versao, esperas, onVerPedido }: {
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
         <div className="acn-ajuda">Esta lista é só para conferir. Recebeu o pedido errado? O Compras volta o pedido para "Comprado" e ele reaparece na fila.</div>
-      </div>
+      </BlocoVn>
 
       {fotosDe && (
-        <div className="modal-overlay" onClick={(e) => { if (e.target === e.currentTarget) setFotosDe(null); }}>
-          <div className="modal-box acn-modal-media" role="dialog" aria-label="Fotos do recebimento">
-            <div className="acn-modal-cab">
-              <span className="modal-title">Fotos — {fotosDe.numeroPedido || fotosDe.fornecedor} · {rotuloDaNf(fotosDe.nf) || 'NF —'}</span>
-              <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" onClick={() => setFotosDe(null)} />
-            </div>
+        <JanelaVn tamanho="media" nome="Fotos do recebimento" titulo={`Fotos — ${fotosDe.numeroPedido || fotosDe.fornecedor} · ${rotuloDaNf(fotosDe.nf) || 'NF —'}`} onFechar={() => setFotosDe(null)}>
             <GrupoDeArquivos zip={`Fotos do recebimento ${fotosDe.numeroPedido || ''}`}>
               <div className="acn-fotos acn-fotos-centro">
                 {fotosDe.fotos.map((url, i) => (
@@ -136,8 +137,7 @@ export function RecebidosDoDia({ versao, esperas, onVerPedido }: {
                 ))}
               </div>
             </GrupoDeArquivos>
-          </div>
-        </div>
+        </JanelaVn>
       )}
     </div>
   );

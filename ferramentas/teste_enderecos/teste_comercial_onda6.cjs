@@ -81,7 +81,7 @@ async function cena(nome, ops, usuario, fn) {
   finally { await t.browser.close(); }
 }
 const abrirLista = async (page) => {
-  await page.goto(BASE + '#/crm/opls', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
+  await page.goto(BASE + '#/crm/opls?ver=tabela', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
   await page.waitForSelector('[data-teste="fila-opls"]', { timeout: 40000 });
   await page.waitForFunction(() => document.querySelectorAll('.acn-crm-opls table tbody tr').length > 2, { timeout: 40000 }); await espera(800);
 };

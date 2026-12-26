@@ -3440,6 +3440,14 @@ export type Database = {
     }
     Functions: {
       financeiro_carga_focco: { Args: { p: Json }; Returns: Json }
+      financeiro_centro_do_fornecedor_gravar: {
+        Args: { p: Json }
+        Returns: Json
+      }
+      financeiro_fornecedores_das_notas: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       financeiro_carga_focco_desfazer: {
         Args: { p_id: string; p_motivo: string }
         Returns: Json
@@ -3529,8 +3537,6 @@ export type Database = {
       financeiro_bordero_gravar: { Args: { p: Json }; Returns: any }
       financeiro_fluxo_ler: { Args: Record<PropertyKey, never>; Returns: any }
       financeiro_fluxo_gravar: { Args: { p: Json }; Returns: any }
-      financeiro_fornecedores_das_notas: { Args: Record<PropertyKey, never>; Returns: any }
-      financeiro_centro_do_fornecedor_gravar: { Args: { p: Json }; Returns: any }
     }
     Enums: {
       [_ in never]: never

@@ -205,7 +205,7 @@ export type QuadroDeAbas = AbasDeUmNivel & { filhas?: Readonly<Record<string, Ab
 
 export const ABAS_DAS_TELAS: Readonly<Record<string, QuadroDeAbas>> = {
   // Fase 5, parte 2 (26/11/2026): as visões que eram fichas de chips ou botões. Viagens, Relatórios, Ponto e Cotações são visões da PRÓPRIA tela (nível 0); as de dentro de uma aba (o Relógio Ponto do RH, a forma de ver as Vendas do Telecom, Tarefas e Horas extras da Engenharia) são o segundo nível.
-  viagens: { padrao: 'quadro', abas: ['quadro', 'lista', 'agenda', 'custos', 'simulador'] },   // 'simulador' (09/12/2026): estima o orçamento de uma viagem sem criar a viagem
+  viagens: { padrao: 'quadro', abas: ['quadro', 'lista', 'tabela', 'agenda', 'custos', 'simulador'] },   // 'simulador' (09/12/2026): estima o orçamento de uma viagem sem criar a viagem
   // `hoje` (a equipe hoje) é a padrão e `meu` é explícito (#/ponto/meu): o endereço do gestor que está no próprio ponto precisa dizer isso, senão o F5 o levava à equipe (achado do teste C67, 26/11/2026).
   // Quem só vê o próprio ponto só tem uma parte: a tela mostra `meu` e a barra volta a #/ponto sem passo novo.
   ponto: { padrao: 'hoje', abas: ['hoje', 'mes', 'extras', 'meu'] },
@@ -234,7 +234,7 @@ export const ABAS_DAS_TELAS: Readonly<Record<string, QuadroDeAbas>> = {
   logistica: { padrao: 'historico', abas: ['recebimento', 'historico', 'relatorio', 'fretes'] },
   // Fiscal (26/11/2026, preparação do módulo fiscal): antes era uma página só; agora tem o Faturamento de sempre (`#/fiscal`), os Cadastros fiscais (com quatro visões de dentro) e o Conferidor de XML.
   fiscal: { padrao: 'faturamento', abas: ['faturamento', 'arquivo', 'entrada', 'veiculos', 'cadastros', 'conferidor', 'estoque_empresa'], filhas: { arquivo: { padrao: 'notas', abas: ['notas', 'numeracao', 'sem_xml'] }, cadastros: { padrao: 'empresas', abas: ['empresas', 'transportadoras', 'clientes', 'itens', 'ops', 'tipos', 'regras', 'emissao'] } } },
-  terceiros: { padrao: 'quadro', abas: ['quadro', 'agenda', 'lista', 'relatorio', 'ordens', 'prestadores', 'tipos', 'modelo'] },
+  terceiros: { padrao: 'quadro', abas: ['quadro', 'agenda', 'lista', 'tabela', 'relatorio', 'ordens', 'prestadores', 'tipos', 'modelo'] },
   // Licitações (L1, 30/11/2026, PLANO_LICITACOES_CONTRATOS.md): a lista de processos é a aba de sempre (`#/licitacoes`, com os filtros depois do `?` como já eram); Relatório e Últimas visualizadas, que eram botões
   // que trocavam a lista, passam a ser abas com endereço. A palavra do registro (`licitacao`) não colide com nenhuma delas. Na L2 (30/11/2026) entra a aba `contratos_atas` (`#/licitacoes/contratos-atas`) e a página de cada ata ou contrato, `#/licitacoes/contrato/<código>`.
   licitacoes: { padrao: 'processos', abas: ['processos', 'contratos_atas', 'relatorio', 'recentes'] },
