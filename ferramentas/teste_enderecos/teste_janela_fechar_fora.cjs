@@ -151,8 +151,8 @@ const rotulos = (d) => (d ? d.botoes.map(b => b.t + (b.off ? ' (desligado)' : ''
     console.log('8. Tela de verdade: Clientes');
     await page.evaluate(() => document.querySelectorAll('[id^="j"].modal-overlay').forEach(e => e.remove()));   // as inventadas não podem cobrir as de verdade
     await page.evaluate(() => { location.hash = '#/clientes'; });
-    await page.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.textContent.includes('+ Novo Cliente')), { timeout: 20000 });
-    const novoCliente = () => page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.includes('+ Novo Cliente')).click());
+    await page.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.textContent.includes('Novo Cliente')), { timeout: 20000 });
+    const novoCliente = () => page.evaluate(() => [...document.querySelectorAll('button')].find(b => b.textContent.includes('Novo Cliente')).click());
     await novoCliente(); await page.waitForSelector('.modal-overlay input', { timeout: 10000 }); await espera(600);
     await clicarFora(page, '.modal-overlay');
     confere('novo cliente sem mexer: fecha direto', !(await existe(page, '.modal-overlay')) && !(await dialogo(page)));

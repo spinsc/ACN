@@ -85,6 +85,8 @@ const ir = async (t, destino, sel) => { await t.page.goto(BASE + destino, { wait
     confere('A card sem formação continua "Nenhuma cotação"', /Nenhuma cotação vinculada a este card/.test(await texto(p, '.acn-cot-vazio')), await texto(p, '.acn-cot-vazio'));
     await ir(t, '#/crm/card/' + CARDS[1].id, '.acn-crm-ab-abas'); await clicar(p, 'Cotações', '.acn-crm-ab-abas');
     confere('A card com uma que vê e outra que não: mostra a dela e diz que há outra', /ZZ Formação 32/.test(await texto(p, '.acn-cot-cartao')) && /Além destas: Tem formação de preços/.test(await texto(p, '[data-teste="cotacoes-outro-setor"]')), await texto(p, '.acn-crm-ab-dir'));
+    const ruins = await require('../visual_novo/medir.cjs').medir(p, '.acn-cot-cartao'); confere('A o cartão da cotação no card: contraste, letra e alvo', !ruins.length, ruins); await foto(p, 'card_cotacoes');
+    await clicar(p, 'Gerar Proposta', '.acn-cot-cartao'); confere('A Gerar Proposta abre por cima do card', await p.evaluate(() => { const x = document.querySelector('#cot-prazo')?.getBoundingClientRect(); return !!x && document.elementFromPoint(x.left + 5, x.top + 5)?.id === 'cot-prazo'; })); await clicar(p, 'Cancelar', '.acn-cot-ov-desc');
     confere('A sem erro de página', !t.falhasDePagina.length, t.falhasDePagina);
     const u = usar(await abrir({ usuario: pessoa('Licitações', ['crm', 'licitacoes']), simular: banco((url) => (/\/rpc\/formacao_fichas/.test(url) ? { status: 500, body: { message: 'recusa inventada' } } : null)) }));
     await ir(u, '#/crm/card/' + CARDS[0].id, '.acn-crm-ab-abas'); await clicar(u.page, 'Formação de Preços', '.acn-crm-ab-abas'); await u.page.waitForSelector('.acn-fp-corpo', { timeout: 20000 }); await espera(1200);

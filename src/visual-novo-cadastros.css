@@ -101,3 +101,4 @@ html body .acn-vn .acn-cot-tabela table:not(.acn-tab-cartoes) .acn-input.acn-cot
 html body .acn-vn.acn-cad .acn-cot-tabela table:not(.acn-tab-cartoes):not(#acn) :is(th, td) { padding-left: 9px !important; padding-right: 9px !important; }
 /* o nome da empresa vinculada quebra em vez de ser cortado */
 html body .acn-vn .acn-cli-tabela td .acn-b-discreto:not(.acn-b-icone):not(#acn) { max-width: 100%; padding: 4px 0; white-space: normal; overflow-wrap: anywhere; text-align: left; }
+html body .acn-vn table.acn-cot-mini:not(#acn) > :is(thead, tbody) > tr > :is(th, td):not(#acn) { font-size: 13px !important; }
