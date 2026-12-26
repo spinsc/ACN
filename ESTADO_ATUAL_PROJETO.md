@@ -5,6 +5,8 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Comercial: NFS-e e empresa da nota de serviço passam a gravar em Editar a OP, publicado em 26/12 com o OK do Matheus** (`40b10efa`). Os dois campos apareciam na janela e o salvar os ignorava; teste novo confere que todo campo da janela é gravado. Só tela.
+
 **Quatro itens do financeiro e do compras, aplicados no banco e publicados em 26/12 com o OK do Matheus** (push `7ab32a87`, conferidos no ar): **Ver saldos e extratos** por pessoa (`698732fe`, começa só com o Admin); **conciliação bancária** que dá a baixa em conta a pagar e a receber (`255609e8`); **folha (CLT)** na previsão do fluxo de caixa, só para quem tem também o RH (`dfd23e53`); **pedido de compra por e-mail** ao fornecedor marcado (`868bc981`, `5700999b`). Testes: 1.367 de regra, 15 de 15 no navegador com dado inventado. **Ninguém usou com dado real.**
 
 **Manual do Comercial, publicado em 26/12 com o OK do Matheus** (`89a2737b`, `MANUAIS/comercial`, 15 fotos de dados inventados; aparece na aba Manuais).
