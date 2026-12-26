@@ -2,7 +2,7 @@
 
 Saiu do plano de UX e fluxo, encerrado em 24/12/2026. A história inteira (ondas 1 a 5b e 4e, o que cada uma fechou, os ensaios e como desfazer) está em [PLANO_UX_FLUXO_TRABALHO.md](PLANOS%20CONCLUIDOS/PLANO_UX_FLUXO_TRABALHO.md), seção "Etapa 17". As regras que valem para tabela, função e arquivo novos estão no `CLAUDE.md`, seção "Banco".
 
-**Onde estamos:** ninguém lê nem grava sem entrar (os dois portais do cliente passam por quatro funções próprias); RH, comissões, dinheiro dos centros de custo, chat, menções, cards do CRM e das Licitações, frete, configurações do sistema, plataformas de licitação e avisos do sistema já têm regra própria; apagar é só do Admin onde nenhuma tela apaga (6b); cadastros, estrutura de instalação e apontamentos só a aba dona grava (6c); e o dado de um setor só é lido e gravado só por quem tem a aba (6d). O que falta é a formação de preços (6e).
+**Onde estamos:** ninguém lê nem grava sem entrar (os dois portais do cliente passam por quatro funções próprias); RH, comissões, dinheiro dos centros de custo, chat, menções, cards do CRM e das Licitações, frete, configurações do sistema, plataformas de licitação e avisos do sistema já têm regra própria; apagar é só do Admin onde nenhuma tela apaga (6b); cadastros, estrutura de instalação e apontamentos só a aba dona grava (6c); o dado de um setor só é lido e gravado só por quem tem a aba (6d); e cada um só vê a formação de preços dele e do setor dele (6e). **As cinco ondas estão no ar: nada mais a construir, falta o uso real.**
 
 **Este arquivo é público.** O mapa tabela por tabela (quem lê, quem grava, quantas pessoas, o que quebraria) fica só na pasta local `MODULO_FISCAL/seguranca_banco/MAPA.md`, com as ferramentas que o refazem. Não copiar lista nem contagem para cá.
 
@@ -25,7 +25,7 @@ O que se aprendeu, e vale para qualquer onda:
 | **6b** | Apagar só o Admin, onde nenhuma tela apaga; histórico só recebe linha nova; troca do número da OP pelo crachá | não | **aplicada em 25/12/2026**, em duas partes (6b1 e 6b2) |
 | **6c** | Cadastros, estrutura de instalação e apontamentos: todos leem, a aba dona grava (modelo da onda 4b) | não | **aplicada em 25/12/2026**, em duas partes (6c1 e 6c2) |
 | **6d** | Dado de um setor só (NFC, tarefas do Financeiro, propostas, vendas, vouchers, histórico do CRM, documentos das licitações): ler e gravar pela aba | não | **aplicada em 25/12/2026** |
-| **6e** | Formação de preços por pessoa e setor: regra decidida pelo Matheus em 07/12/2026, preparada no ramo local `formacao-por-setor`, a refazer sobre a `main` | sim | proposta |
+| **6e** | Formação de preços por pessoa e setor: regra decidida pelo Matheus em 07/12/2026 | sim | **aplicada em 25/12/2026**, em duas partes (peças, telas publicadas, trava) |
 
 **Não entra:** separar a leitura das tabelas operacionais. OS do SAC, clientes, garantia e vistoria só com desenho próprio (visão com o básico, ou regra por pessoa), se o Matheus pedir.
 
@@ -39,6 +39,7 @@ Em 25/12/2026, em janela:
 2. **Apagar no banco: só o Admin.** O que as telas já deixam excluir continua como está.
 3. **Histórico do CRM e documentos das licitações: lê só quem tem a aba** (CRM, Licitações, Telecom). Responder a uma Menção continua valendo para todos.
 4. **Visão "só o básico" da OS do SAC e de clientes: não criar agora.** Nessas, só o apagar se fecha.
+5. **Formação de preços (6e):** cada pessoa vê as suas e as do setor; Admin e gerentes, todas; a de Admin, só eles; quem trabalha o processo ligado também vê; a "reservada" não abre pela ligação. O setor é o de quem criou a primeira versão, no dia em que criou. Quem vê também altera. Quem não vê sabe que existe, sem preço. Relatório "Markup Vendedor" só para Admin e gerentes. PDF anexado à OP sem custo nem margem.
 
 ## Andamento
 
@@ -74,3 +75,13 @@ O que tem plano próprio: arquivos antigos ainda públicos (`PLANO_BUCKET_PRIVAD
   - **Custo:** igual ao de sempre.
   - **Conferido ao vivo:** pessoa sem as abas não enxerga nada dessas tabelas e segue vendo as OPs, o Calendário e as visualizações dela; a conta de teste lê tudo o que lia; a chave pública não lê nada; o portal responde; CPU normal e nenhum tempo esgotado.
   - **Falta o uso real:** Comercial e Licitações anotarem num card e numa licitação, o Financeiro mexer numa tarefa, e alguém sem a aba responder a uma Menção.
+- **25/12/2026, onda 6e APLICADA (com o OK do Matheus, no feriado):** duas migrações, `etapa17_onda6e1_formacao_pecas` e `etapa17_onda6e2_formacao_trava`, com as telas publicadas entre uma e outra (`7fed0edb`). SQL, os dois `_reverter` e o ensaio em `supabase/sql/`. O único dado gravado foi o setor de origem de cada formação, numa coluna nova.
+  - **Quem decide é o banco:** a regra restritiva soma-se às que já havia (entrar, ter a aba, não estar excluída). Propostas, histórico e aprovações seguem a formação; ligar uma formação a um processo só quem a vê.
+  - **Lançar a OP, montar a ata, o dossiê e a busca de vínculo não leem mais a formação:** usam funções que devolvem itens, quantidades e nomes, nunca custo, markup nem preço.
+  - **Autor e setor marcado só Admin e gerentes mudam;** para os outros o valor de antes fica, senão a pessoa se daria o acesso.
+  - **Ensaio antes (tudo desfeito):** 38 pessoas (as ativas e a conta de teste em cada setor), 452 conferências, nenhuma falha, reversão igual. Escrito e provado antes num Postgres em memória: 95 conferências e 52 de 52 defeitos plantados na regra, 25 de 25 no ensaio.
+  - **Telas:** 38 conferências próprias (uma lê o PDF por dentro) e as vizinhas sem falha; revisão independente antes de publicar.
+  - **Custo:** igual ao de sempre; quem vê menos formações lê mais rápido.
+  - **Conferido ao vivo:** cada pessoa ativa vê exatamente o que a regra prevê; a conta de teste, de outro setor, abre o Comercial com os dados reais e lê "Tem preço, de outro setor"; a chave pública não chama as funções; CPU normal, nenhum tempo esgotado.
+  - **Voltar atrás:** o `_reverter` da trava devolve o acesso na hora; as telas funcionam com ou sem ela.
+  - **Falta o uso real, na volta das férias:** Comercial e Licitações abrirem uma formação do setor e lançarem a OP de um card cuja formação é de outro setor; alguém da Engenharia ou do Compras abrir uma OP ligada a uma formação que não vê.
