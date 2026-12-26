@@ -5,6 +5,8 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Comercial, 8.1, primeira parte, publicada em 26/12 com o OK do Matheus** (`3959477c`) (`PLANO_COMERCIAL.md`; nada muda na tela nem no banco): a lista "OPs em aberto" saiu do `CrmTab` para `CrmListaDeOps.tsx`. Faltam a janela do card e o quadro. No mesmo push vai o registro do 7.5 (3 cards repetidos marcados; faltam 28).
+
 **Segurança do banco, onda 6e (formação de preços por pessoa e setor), aplicada e publicada em 25/12 com o OK do Matheus** (`7fed0edb`) (`PLANO_SEGURANCA_BANCO.md`): cada um vê as suas e as do setor, Admin e gerentes veem todas, quem não vê sabe que existe, sem preço; o PDF da OP sai sem custo nem margem. É a última onda do plano. Falta o uso real.
 
 **Comercial, Onda 7.4 (indicadores), publicada em 25/12 com o OK do Matheus** (`55d5d1e0`) (`PLANO_COMERCIAL.md`, D45 a D48; nada no banco): três quadros no Relatório do CRM. Falta o uso real.
