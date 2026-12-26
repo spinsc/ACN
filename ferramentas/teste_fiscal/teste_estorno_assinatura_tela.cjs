@@ -329,7 +329,7 @@ async function abrirContas(page) {
   await page.waitForFunction(() => !!document.querySelector('[data-contas-a-pagar]') && !/Lendo as contas a pagar/.test(document.body.innerText) && !!document.querySelector('.acn-cap-tabela'), { timeout: 30000 });
   await espera(500);
 }
-const chip = (page, rotulo) => page.evaluate((r) => { const b = [...document.querySelectorAll('.acn-main .acn-fcad-barra button')].find((x) => (x.innerText || '').trim().startsWith(r)); if (b) b.click(); return !!b; }, rotulo);
+const chip = (page, rotulo) => page.evaluate((r) => { const b = [...document.querySelectorAll('.acn-main :is(.acn-pcp-topo, .acn-fcad-barra) button')].find((x) => (x.innerText || '').trim().startsWith(r)); if (b) b.click(); return !!b; }, rotulo);
 const janelaFcad = (page) => page.evaluate(() => [...document.querySelectorAll('.acn-fcad-box, .acn-fcad-box-p')].map((x) => x.innerText).join(' || ').replace(/\s+/g, ' '));
 const botaoFcad = (page, rotulo) => page.evaluate((r) => { const caixas = [...document.querySelectorAll('.acn-fcad-box, .acn-fcad-box-p')]; const c = caixas[caixas.length - 1]; const b = c && [...c.querySelectorAll('button')].find((x) => (x.innerText || '').trim().startsWith(r)); if (b && !b.disabled) b.click(); return !!b && !b.disabled; }, rotulo);
 const escrever = async (page, seletor, valor) => { await page.focus(seletor); await page.keyboard.down('Control'); await page.keyboard.press('KeyA'); await page.keyboard.up('Control'); await page.keyboard.press('Backspace'); await page.type(seletor, valor); };

@@ -38,11 +38,13 @@ FLUXO: A pagar > Programado > Aprovado > Pago
 
 ## A tela Contas a pagar
 
-![A tela Contas a pagar: os números no alto e a lista dos títulos](img/03-contas-a-pagar.jpg)
+![A tela Contas a pagar em Lista: os títulos à esquerda e os números no meio](img/03-contas-a-pagar.jpg)
+
+A tela abre em **Lista**: os títulos à esquerda, separados por vencimento (**Vencidos**, **Vencem hoje**, **Próximos 7 dias**…), e o título escolhido **ao lado**. O botão **Tabela** mostra todas as colunas, como antes, e abre o título numa janela. A sua escolha fica lembrada neste navegador. No celular aparece uma parte de cada vez: toque no título para abrir e em **Voltar à lista** para sair.
 
 No alto há duas visões: **Títulos a pagar** (o que já é dívida) e **Previsão dos pedidos** (o que ainda vem, veja adiante). O botão **Atualizar** lê tudo de novo. À direita ficam **Lançar conta a pagar**, **Contas fixas**, **Baixar planilha** e **Conferir com as notas**, e **Como funciona** abre a explicação da tela.
 
-**Os números** são sobre os títulos em aberto. **Clicar num número filtra a lista**, e clicar de novo desfaz (o **Previsto** leva à visão dos pedidos):
+**Os números** aparecem no meio da tela enquanto nenhum título está aberto; com um aberto, ficam em **Números e explicação**, em cima da lista. São sobre os títulos em aberto. **Clicar num número filtra a lista**, e clicar de novo desfaz (o **Previsto** leva à visão dos pedidos):
 
 | Número | O que mostra |
 |---|---|
@@ -61,7 +63,7 @@ Logo abaixo vem o **em aberto de cada empresa** e o **somado** (o que é de uma 
 
 **Baixar planilha** gera o que está na tela. **Conferir com as notas** refaz os títulos a partir das notas e dos conhecimentos de frete (não desfaz o que uma pessoa mudou e nunca cancela um título pago).
 
-Cada linha tem o botão **Abrir** (ou **Confirmar**, quando algo está a confirmar), e os selos dizem o que merece atenção: **Vencido há N dias**, **Vence hoje**, **Vence em N dias**, **Vencimento a confirmar**, **Travado**.
+Na Lista, clique no título. Na Tabela, cada linha tem o botão **Abrir** (ou **Confirmar**, quando algo está a confirmar). Os selos dizem o que merece atenção: **Vencido há N dias**, **Vence hoje**, **Vence em N dias**, **Vencimento a confirmar**, **Travado**.
 
 ## De onde os títulos vêm
 
@@ -102,9 +104,9 @@ Para começar com o que já está em aberto no sistema antigo. O botão **Carreg
 
 ## Abrir um título
 
-Clique em **Abrir**. A janela mostra quem recebe, a empresa que deve, o valor, o vencimento, de onde veio e o quadro **Pagamento**, com os botões que valem **agora** para aquele título.
+Clique no título (na Tabela, em **Abrir**). Ele mostra em que passo está (A pagar, Programado, Aprovado, Pago), o valor, o vencimento, a empresa que deve, o quadro **Pagamento**, com os botões que valem **agora**, e, mais abaixo, quem recebe, de onde veio e o histórico. Depois de gravar, o título continua aberto, já na situação nova; se ele saiu do filtro, a lista o mostra em **Aberto agora, fora do filtro**.
 
-![A janela de um título, com o quadro Pagamento](img/04-titulo.jpg)
+![Um título aberto ao lado da lista, com o quadro Pagamento](img/04-titulo.jpg)
 
 No fim da janela fica o **Histórico**: quem fez o quê e quando.
 
@@ -246,7 +248,7 @@ Se a nota que gerou o título está ligada a um pedido de compra e o **valor** f
 
 ## Confirmar o vencimento, dividir, cancelar
 
-Na janela do título aberto:
+No título aberto:
 
 - **Confirmar o vencimento** (quando está a confirmar) ou **Mudar o vencimento** (pede o motivo). Na conta sem nota, o vencimento se muda em **Editar a conta**.
 - **Dividir em parcelas** (só para o título de nota ou frete que veio **sem parcela**, e antes de programar): de 2 a 36 parcelas que somem **exatamente** o valor. O sistema sugere uma parcela a cada 30 dias.
@@ -343,7 +345,7 @@ A nota de serviço vira título sozinha. A exceção é a de prestador que está
 
 Quando o prestador tem um **pedido de pagamento** ainda não aceito, a linha avisa: aceite o pedido primeiro e ligue a nota ao título dele. Se a conta ligada for cancelada, a nota volta a esperar.
 
-> **Atenção:** quando há duas contas vivas do mesmo prestador, uma delas de nota de serviço, a janela do título avisa em **vermelho** para conferir antes de pagar.
+> **Atenção:** quando há duas contas vivas do mesmo prestador, uma delas de nota de serviço, o título avisa em **vermelho** para conferir antes de pagar.
 
 Os **impostos retidos** (ISS, IRRF, INSS, PIS, COFINS e CSLL) ficam escritos no título; a guia de cada um se lança à parte, em **Lançar conta a pagar**.
 
