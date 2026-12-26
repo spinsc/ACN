@@ -1076,7 +1076,7 @@ export default function FretesPanel({ currentUser, abas }: { currentUser: Usuari
             { id: 'tabela', rotulo: 'Tabela', titulo: 'Todas as colunas' },
             { id: 'retiradas', rotulo: 'Retiradas', titulo: 'Coleta combinada e carga retirada: o FOB esperando o cliente e a coleta dos fretes. "Em trânsito" quer dizer só que a transportadora foi escolhida.', contagem: retiradasLidas.erro ? undefined : aguardandoRetirada },
           ]} />
-        <Botao variante="secundario" icone={mdiRefresh} disabled={loading} onClick={() => { void fetchAll(); }}>{loading ? 'Atualizando…' : 'Atualizar'}</Botao>
+        <Botao variante="secundario" icone={mdiRefresh} disabled={loading} title={loading ? 'Atualizando…' : 'Atualizar'} aria-label="Atualizar" onClick={() => { void fetchAll(); }} />
         <Botao variante="primario" icone={mdiPlus} onClick={() => setNovoAberto(direcao === 'inbound' ? 'inbound' : 'outbound')}>Novo frete</Botao>
       </>}>
         <BuscaVn className="acn-fre-busca" valor={busca} onChange={setBusca} dica="Frete, OP, destino, transportadora, CT-e, rastreio…" aria-label="Buscar fretes" />

@@ -6,11 +6,11 @@
 /* a moldura: com muita coisa no alto ou janela baixa, a página rola em vez de esmagar o quadro */
 .acn-vn-tela.acn-fre:not(.acn-vn-rola) { min-height: 680px; }
 .acn-fre .acn-pcp-topo { margin: 0; }
-.acn-fre .acn-pcp-topo .acn-vn-busca { flex: 0 1 300px; }
+.acn-fre .acn-pcp-topo .acn-vn-busca { flex: 1 1 200px; max-width: 300px; }
 .acn-fre-linha { order: 3; flex: 1 1 100%; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; }
 .acn-fre-tudo { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; font-size: 13px; color: var(--acn-vn-texto); cursor: pointer; }
 .acn-fre-tudo input { width: 18px; height: 18px; margin: 0; accent-color: var(--acn-vn-acao); }
-.acn-fre .acn-fre-faixas { padding-bottom: 0; }
+.acn-fre .acn-fre-faixas { grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); align-items: start; padding-bottom: 0; }
 
 /* os números do alto, numa linha baixa */
 .acn-fre-kpis { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; padding: 0 18px 10px; }
@@ -68,6 +68,8 @@ html body .acn-vn.acn-fre .acn-rolagem table:not(.acn-tab-cartoes):not(#acn) { o
 /* as etapas: a pulada fica com traço */
 .acn-vn .acn-fre-etapas { margin-top: 0; }
 .acn-fre-etapas > .pulada > i { border-style: dashed; }
+
+.acn-vn :is(.acn-fre-jan, .acn-ret-jan) .acn-serial-rot { font-size: 13px; letter-spacing: 0; text-transform: none; }
 
 /* a janela do frete */
 html body .modal-box.acn-vn-janela.acn-fre-jan[data-tamanho=media]:not(#acn) { width: min(1120px, calc(100vw - 40px)); }
@@ -140,7 +142,8 @@ html body .acn-vn .acn-log-doc-campo:not(#acn) { max-width: 100%; }
   html body .acn-vn .acn-fre-kpi:not(#acn) { flex: 0 0 218px; scroll-snap-align: start; }
 }
 @media (max-width: 639.98px) {
-  .acn-fre .acn-pcp-topo .acn-vn-busca { flex: 1 1 100%; }
+  .acn-fre .acn-pcp-topo .acn-vn-busca { flex: 1 1 100%; max-width: none; }
+  .acn-vn :is(.acn-fre-jan, .acn-ret-jan) .acn-modal-rodape > .acn-b { flex: 1 1 auto; }
   /* um filtro embaixo do outro empurrava o quadro para fora da tela: cada grupo corre de lado */
   html body .acn-fre .acn-fre-barra .acn-chips:not(.acn-vn-visao):not(#acn) { flex: 0 1 100%; min-width: 0; max-width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
   .acn-fre .acn-fre-barra .acn-chips > * { flex: 0 0 auto; }
