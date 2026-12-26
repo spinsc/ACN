@@ -5,9 +5,8 @@ import type { ResultadoDoRecebimentoNaTela } from './ComprasTipos';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
 import { enviarArquivoPrivado, urlDoArquivo } from './ArquivoPrivado';
-import { LinkDeArquivo, ImagemPrivada, GrupoDeArquivos } from './ArquivoPrivadoTela';
 import { confirmarRemocao } from './Feedback';
-import React, { useState, useEffect, useRef } from 'react';
+import React, { useState, useEffect, useRef, useCallback } from 'react';
 import { DemandaFooter } from './AcnTabShared';
 import { confirmar } from './Feedback';
 import { linhasDaEntrada, resolver, erroDaEntrada, textoDaEntrada, type Escolha } from './RecebimentoEstoque';
@@ -15,11 +14,17 @@ import { lerEstoqueDoRecebimento, lerItensDoEstoque, receberNoEstoque, SEM_ESTOQ
 import { EntradaNoEstoque } from './RecebimentoEstoqueTela';
 import { nomeDoPedido } from './NomeDoPedido';
 import { lerEntregas, entregasDoPedido, abertasDoPedido, chaveDaEntrega, itensComPosicao, esperadoDaEntrega, receberEntrega, atualizarPedidoAposRecebimento, dataBr, dataCurta, diaDe, lerEntregasDosPedidos, frasePorFornecedor } from './ComprasEntregas';
+import { BlocoVn } from './VisualNovoBloco';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
+import { BarraDoHistorico, HistoricoDaLogistica, JanelaDetalhes, JanelaFotos, SeloTipo, diaDoRegistro as fmtDt, type FiltroDoHistorico } from './LogisticaHistorico';
+import { chaveNaLista, grupoDoRecebimento, GRUPOS_DO_RECEBIMENTO, guardarVisaoDoHistorico, guardarVisaoDoRecebimento, visaoDoHistorico, visaoDoRecebimento, type VisaoDoRecebimento } from './RecebimentoLista';
+import './visual-novo-pcp.css';
 import './visual-novo-fretes.css';
-import { AbasVn, TelaVn } from './VisualNovo';   // visual novo (etapa 12, 25/12/2026)
-import { hojeISO, diaISO, Botao, Chips, Selo, Faixa, MenuAcoes, type Familia } from './Interface';
-import Icone from './Icone';
-import { mdiPackageDown, mdiClipboardTextClockOutline, mdiChartBar, mdiTruckOutline, mdiTrayArrowDown, mdiCheck, mdiAlertOutline, mdiPlus, mdiEyeOutline, mdiFilePdfBox, mdiImagePlusOutline, mdiClose, mdiTruckDeliveryOutline, mdiPrinterOutline, mdiTagOutline } from '@mdi/js';
+import './visual-novo-recebimento.css';
+import { AbasVn, AcoesVn, DadosVn, LinhaVn, ParteVn, SeloVn, TelaVn, TituloVn, VisaoVn } from './VisualNovo';   // visual novo (etapa 12, 25/12/2026)
+import { hojeISO, diaISO, Botao, Chips, Selo, Faixa, MenuAcoes } from './Interface';
+import { mdiPackageDown, mdiClipboardTextClockOutline, mdiChartBar, mdiTruckOutline, mdiTrayArrowDown, mdiCheck, mdiAlertOutline, mdiPlus, mdiEyeOutline, mdiImagePlusOutline, mdiClose, mdiTruckDeliveryOutline, mdiPrinterOutline, mdiTagOutline } from '@mdi/js';
 import QuadroRetornosDePatio from './RetornosDePatio';
 import ModalChegadaDeItens from './ChegadaDeItens';
 import FretesPanel from './FretesPanel';   // 02/12/2026: o painel de fretes (agora um quadro) saiu daqui para o próprio arquivo
@@ -84,26 +89,6 @@ const FORM_VAZIO = {
   seriais: '', volume: '', nf_conferida: false,
 };
 
-// ─── Peças visuais da Logística (Etapa 12b1, 30/09/2026) ─────────────────────
-// Só aparência: o filtro, as contas e o que cada tabela mostra são os de antes. Os cartões de resumo viram `acn-kpi` e o
-// tipo do manifesto vira `Selo` (uma cor por família, igual às outras telas: recebimento verde, envio azul, transferência âmbar).
-const TOM_KPI: Record<string, string> = { neutro: 'var(--acn-neutral)', atencao: 'var(--acn-warn)', info: 'var(--acn-info)', ok: 'var(--acn-ok)', erro: 'var(--acn-bad)' };
-function Indicadores({ itens, carregando = false }: { itens?: Livre[]; carregando?: boolean }) {
-  return (
-    <div className="acn-kpis">
-      {itens!.map((k) => (
-        <div key={k.l} className="acn-kpi">
-          <span className="rot"><i style={{ background: TOM_KPI[k.tom || 'neutro'] }} />{k.l}</span>
-          <span className="val acn-num">{carregando ? '...' : k.v}</span>
-          {k.sub && <span className="sub">{k.sub}</span>}
-        </div>
-      ))}
-    </div>
-  );
-}
-const FAMILIA_TIPO: Record<string, Familia> = { Recebimento: 'ok', Envio: 'info', Transferencia: 'atencao' };
-const SeloTipo = ({ tipo }: { tipo?: string | null }) => <Selo familia={FAMILIA_TIPO[tipo!] || 'neutro'} ponto={false}>{tipo}</Selo>;
-
 // ─── Relatório de Movimentação (IN/OUT) por Período e Tipo ───────────────────
 function RelatorioLogistica() {
   const [de, setDe]     = useState(() => { const d = new Date(); d.setDate(d.getDate()-30); return diaISO(d); });
@@ -111,6 +96,7 @@ function RelatorioLogistica() {
   const [tipo, setTipo] = useState('Todos');
   const [dados, setDados] = useState<Livre[]>([]);
   const [carregando, setCarregando] = useState(false);
+  const [erro, setErro] = useState('');
 
   useEffect(() => { buscar(); }, []);
 
@@ -119,12 +105,11 @@ function RelatorioLogistica() {
     let q = supabase.from('logistica_manifestos').select('*')
       .gte('data', de).lte('data', ate).order('data', { ascending: false });
     if (tipo !== 'Todos') q = q.eq('tipo', tipo);
-    const { data } = await q;
+    const { data, error } = await q;
+    setErro(error?.message || '');   // leitura recusada nunca vale como "nada no período"
     setDados(data || []);
     setCarregando(false);
   };
-
-  const fmtDt = (d: unknown) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';   // o dia do texto AAAA-MM-DD: new Date() jogava para o dia anterior (fuso)
 
   const recebimentos   = dados.filter(m => m.tipo === 'Recebimento');
   const envios         = dados.filter(m => m.tipo === 'Envio');
@@ -144,10 +129,8 @@ function RelatorioLogistica() {
   }, {});
 
   return (
-    <div>
-      <div className="sec-card">
-        <div className="sec-hdr"><span>Filtros do Relatório</span></div>
-        <div className="sec-body">
+    <div className="acn-log-relatorio">
+          {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={buscar}>Tentar de novo</Botao>}>Não foi possível ler as movimentações ({erro}). Isso não quer dizer que não houve nenhuma.</Faixa>}
           <div className="acn-filtros acn-filtros-campos">
             <div className="form-group">
               <label className="acn-label">De</label>
@@ -166,26 +149,20 @@ function RelatorioLogistica() {
             </div>
             <Botao variante="primario" onClick={buscar}>Filtrar</Botao>
           </div>
-        </div>
-      </div>
 
-      <div className="sec-card">
-        <div className="sec-hdr"><span>Totais do Período</span></div>
-        <div className="sec-body">
-          <Indicadores carregando={carregando} itens={[
-            { l: 'Recebimentos (IN)',   v: recebimentos.length,   sub: `${somaQtd(recebimentos)} un. · ${somaPeso(recebimentos).toFixed(1)} kg`, tom: 'ok' },
-            { l: 'Envios (OUT)',        v: envios.length,         sub: `${somaQtd(envios)} un. · ${somaPeso(envios).toFixed(1)} kg`,             tom: 'info' },
-            { l: 'Transferências',      v: transferencias.length, sub: `${somaQtd(transferencias)} un.`,                                         tom: 'atencao' },
-            { l: 'Saldo (IN − OUT)',    v: `${saldoQtd>=0?'+':''}${saldoQtd}`, sub: 'unidades',                                                 tom: saldoQtd>=0 ? 'ok' : 'erro' },
-            { l: 'Total de Movimentos', v: dados.length,          sub: `${de.split('-').reverse().join('/')} a ${ate.split('-').reverse().join('/')}`, tom: 'neutro' },
+      <BlocoVn titulo="Totais do Período">
+          <DadosVn dados={[
+            { rotulo: 'Recebimentos (IN)', valor: <Total carregando={carregando} v={recebimentos.length} sub={`${somaQtd(recebimentos)} un. · ${somaPeso(recebimentos).toFixed(1)} kg`} /> },
+            { rotulo: 'Envios (OUT)', valor: <Total carregando={carregando} v={envios.length} sub={`${somaQtd(envios)} un. · ${somaPeso(envios).toFixed(1)} kg`} /> },
+            { rotulo: 'Transferências', valor: <Total carregando={carregando} v={transferencias.length} sub={`${somaQtd(transferencias)} un.`} /> },
+            { rotulo: 'Saldo (IN − OUT)', valor: <Total carregando={carregando} v={`${saldoQtd >= 0 ? '+' : ''}${saldoQtd}`} sub="unidades" />, tom: !carregando && saldoQtd < 0 ? 'ruim' : undefined },
+            { rotulo: 'Total de Movimentos', valor: <Total carregando={carregando} v={dados.length} sub={`${de.split('-').reverse().join('/')} a ${ate.split('-').reverse().join('/')}`} /> },
           ]} />
-        </div>
-      </div>
+      </BlocoVn>
 
-      <div className="sec-card">
-        <div className="sec-hdr"><span>Por Tipo de Mercadoria</span></div>
-        <div className="sec-body acn-rolagem">
-          {carregando ? <div className="acn-empty">Carregando...</div> : Object.keys(porMercadoria).length === 0 ? (
+      <BlocoVn titulo="Por Tipo de Mercadoria">
+        <div className="acn-rolagem">
+          {carregando ? <div className="acn-empty">Carregando...</div> : erro ? null : Object.keys(porMercadoria).length === 0 ? (
             <div className="acn-empty">Nenhuma movimentação no período.</div>
           ) : (
             <table className="acn-tabela">
@@ -205,12 +182,11 @@ function RelatorioLogistica() {
             </table>
           )}
         </div>
-      </div>
+      </BlocoVn>
 
-      <div className="sec-card">
-        <div className="sec-hdr"><span>Movimentos do Período ({dados.length})</span></div>
-        <div className="sec-body acn-rolagem">
-          {carregando ? <div className="acn-empty">Carregando...</div> : dados.length === 0 ? (
+      <BlocoVn titulo={`Movimentos do Período (${dados.length})`}>
+        <div className="acn-rolagem">
+          {carregando ? <div className="acn-empty">Carregando...</div> : erro ? null : dados.length === 0 ? (
             <div className="acn-empty">Nenhuma movimentação no período.</div>
           ) : (
             <table className="acn-tabela acn-densa">
@@ -230,10 +206,11 @@ function RelatorioLogistica() {
             </table>
           )}
         </div>
-      </div>
+      </BlocoVn>
     </div>
   );
 }
+const Total = ({ v, sub, carregando }: { v: number | string; sub: string; carregando: boolean }) => <>{carregando ? '...' : v}<small className="acn-log-sub">{sub}</small></>;
 
 // ─── Recebimento de Compras — pedidos com status_compra='Comprado' aguardando
 // chegada física. O comprador já preencheu fornecedor/valor/prazo lá em
@@ -640,17 +617,24 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
 
 
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-larga acn-form-cheio acn-rec-modal">
-        <div className="modal-title">Receber Pedido — {pedido.numero_pedido || pedido.numero_oc || '—'}{varias && escolhida ? ` · ${escolhida.fornecedor}` : ''}</div>
-        <p className="acn-modal-sub">
+    <JanelaVn className="acn-rec-modal" tamanho="media" onFechar={() => { if (!salvando) onClose(); }}
+      titulo={`Receber Pedido — ${pedido.numero_pedido || pedido.numero_oc || '—'}${varias && escolhida ? ` · ${escolhida.fornecedor}` : ''}`}
+      sub={<span className="acn-modal-sub">
           {(varias || usaItens ? nomeDoPedido(pedido) : pedido.descricao_material) || '—'} · Fornecedor: {varias && escolhida ? escolhida.fornecedor : (pedido.fornecedor || '—')}
           {usaItens ? <> · {lista.itens.length} {lista.itens.length === 1 ? 'item' : 'itens'}</> : <> · Qtd pedida: {pedido.quantidade ?? '—'}</>}
           {!usaItens && pedido.quantidade_comprada != null && Number(pedido.quantidade_comprada) !== Number(pedido.quantidade) && (
             <> · <strong className="acn-forte">comprada: {pedido.quantidade_comprada}</strong></>
           )}
           {paraQuemE(pedido) && <> · Para: {paraQuemE(pedido)}</>}
-        </p>
+        </span>}
+      rodape={<>
+          <Botao variante={form.confere || parcial ? 'primario' : 'perigo'} icone={parcial ? mdiTruckDeliveryOutline : form.confere ? mdiCheck : mdiAlertOutline}
+            onClick={confirmarRecebimento} disabled={salvando || !carregou || !!erroEntregas || !!erroLotes || (varias && !escolhida)}>
+            {salvando ? 'Salvando...' : parcial ? 'Registrar lote parcial' : form.confere ? 'Confirmar Recebimento' : 'Registrar Divergência'}
+          </Botao>
+          <Botao variante="secundario" onClick={() => onClose()} disabled={salvando}>Cancelar</Botao>
+        </>}>
+      <div className="acn-rec-corpo acn-form-cheio">
         {sequencia && <FaixaDaSequencia posicao={sequencia.posicao} total={sequencia.total} feitos={sequencia.feitos} />}
         {erroEntregas && (
           <Faixa tom="erro">Não foi possível ler o fornecedor de cada entrega ({erroEntregas}). Sem isso o recebimento não pode ser gravado: feche a janela e tente de novo.</Faixa>
@@ -774,20 +758,13 @@ export function ModalReceberPedido({ pedido: pedidoRecebido, entrega: entregaIni
           </div>
         )}
 
-        <div className="acn-modal-acoes">
-          <Botao className="cresce" variante={form.confere || parcial ? 'primario' : 'perigo'} icone={parcial ? mdiTruckDeliveryOutline : form.confere ? mdiCheck : mdiAlertOutline}
-            onClick={confirmarRecebimento} disabled={salvando || !carregou || !!erroEntregas || !!erroLotes || (varias && !escolhida)}>
-            {salvando ? 'Salvando...' : parcial ? 'Registrar lote parcial' : form.confere ? 'Confirmar Recebimento' : 'Registrar Divergência'}
-          </Botao>
-          <Botao variante="secundario" onClick={() => onClose()} disabled={salvando}>Cancelar</Botao>
-        </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
 // `onRegistrarSemPedido`: leva ao "+ Novo Registro" do Histórico já preenchido (a nota lida que não é de nenhum pedido aberto; item 11, 11/12/2026)
-function PainelRecebimento({ currentUser, onRegistrarSemPedido }: { currentUser: UsuarioLogado; onRegistrarSemPedido: (rascunho: Record<string, string>) => void }) {
+function PainelRecebimento({ currentUser, onRegistrarSemPedido, rodape }: { /** o texto fixo do setor, embaixo da Tabela */ rodape: React.ReactNode; currentUser: UsuarioLogado; onRegistrarSemPedido: (rascunho: Record<string, string>) => void }) {
   const [pedidos, setPedidos] = useState<PedidoCompra[]>([]);
   // as entregas de cada fornecedor (compras_entregas): a lista tem UMA LINHA POR FORNECEDOR a receber (17/11/2026, E2)
   const [linhasEntregas, setLinhasEntregas] = useState<Livre[]>([]);
@@ -821,6 +798,13 @@ function PainelRecebimento({ currentUser, onRegistrarSemPedido }: { currentUser:
   const [marcadas, setMarcadas] = useState<Set<string>>(new Set());
   const [sequencia, setSequencia] = useState<{ fila: { p: PedidoCompra; e: Entrega | null; numero: string }[]; indice: number; nf: string; dia: string; feitos: string[] } | null>(null);
   const [setoresOps, setSetoresOps] = useState<{ mapa: Map<string, string[]>; erro: string }>({ mapa: new Map(), erro: '' });
+
+  // visual novo (25/12/2026): Lista (com a entrega ao lado), Tabela (com os recebidos do dia e o pátio embaixo, como era), Recebidos do dia e Pátio
+  const [visao, setVisao] = useState<VisaoDoRecebimento>(() => visaoDoRecebimento(enderecoAtual()));
+  const [aberta, setAberta] = useState<string | null>(null);   // a entrega aberta ao lado, na Lista
+  const [noDia, setNoDia] = useState<{ n: number | null; hoje: boolean }>({ n: null, hoje: true });
+  const [noPatio, setNoPatio] = useState<{ total: number; atrasadas: number } | null>(null);
+  const contarDia = useCallback((n: number | null, hoje: boolean) => setNoDia({ n, hoje }), []);
 
   // `silencioso`: a atualização de cada minuto e a de depois de receber não trocam a tabela por "Carregando…" (a pessoa não perde o lugar na lista).
   // Uma leitura que termina depois de outra mais nova é jogada fora (a resposta velha não apaga a nova).
@@ -1003,12 +987,90 @@ function PainelRecebimento({ currentUser, onRegistrarSemPedido }: { currentUser:
     fetchAll(true);
   };
 
-  return (
+  /** Os botões de uma entrega, iguais na Lista e na Tabela: à vista "Receber" e "Ver pedido"; imprimir fica no menu ⋯. */
+  const botaoVer = (l: LinhaDaFila, pequeno: boolean) => <Botao pequeno={pequeno} icone={mdiEyeOutline} title="Ver o pedido: os itens que devem chegar nesta entrega, para quem é, observações e anexos" onClick={() => setModalVer({ pedido: l.p, entrega: l.e })}>Ver pedido</Botao>;
+  const botaoReceber = (l: LinhaDaFila, pequeno: boolean) => <Botao pequeno={pequeno} variante="primario" icone={mdiTrayArrowDown} disabled={!!erroEntregas} title={l.varias ? `Receber a entrega de ${l.e!.fornecedor}` : undefined} onClick={() => abrirReceber(l.p, l.e)}>Receber</Botao>;
+  const menuDaLinha = (l: LinhaDaFila) => (
+    <MenuAcoes rotulo={`Mais ações do pedido ${l.p.numero_pedido || l.p.numero_oc || ''}`} itens={[
+      { rotulo: 'Imprimir a lista', titulo: 'Imprimir a lista de conferência desta entrega', icone: mdiPrinterOutline, onClick: () => imprimir([l]) },
+      { rotulo: 'Imprimir etiquetas', titulo: 'Imprime as etiquetas para colar nas caixas (para onde levar), em folha A4 para recortar', icone: mdiTagOutline, onClick: () => imprimirEtiquetasDa(l) },
+    ]} />
+  );
+  const itensDaEngenhariaDe = (l: LinhaDaFila) => l.lista.itens.filter((i) => esperasDoItem(l.esperasDoPedido, i).length > 0).length;
+  // item 10 (decisão do Matheus): a "Chegada de itens" só aparece na linha do fornecedor que traz o item que um desenvolvimento da Engenharia espera; no resto, o lote parcial já avisa
+  const botaoEngenharia = (l: LinhaDaFila, pequeno: boolean) => l.esperasDoPedido.length > 0 && (itensDaEngenhariaDe(l) > 0 || !l.lista.itens.length)
+    && <Botao pequeno={pequeno} icone={mdiPackageDown} title="Diz à Engenharia que chegaram unidades do item que ela espera, sem receber a compra (o lote parcial, em Receber, também avisa)" onClick={() => setModalChegada(l.p)} data-avisar-engenharia>Avisar a Engenharia</Botao>;
+  // 14/12/2026 (pedido do Matheus): com quatro botões à vista a coluna fixa "Ação" cobria a "Previsão" no tablet
+  const acoesDaLinha = (l: LinhaDaFila, pequeno: boolean) => <>{botaoVer(l, pequeno)}{botaoReceber(l, pequeno)}{menuDaLinha(l)}{botaoEngenharia(l, pequeno)}</>;
+  const caixaDeMarcar = (l: LinhaDaFila) => <input type="checkbox" checked={marcadas.has(l.chave)} onChange={(ev) => marcar(l.chave, ev.target.checked)} data-marcar-linha
+    aria-label={`Marcar ${l.p.numero_pedido || 'o pedido'} de ${l.dados.fornecedor || 'fornecedor sem nome'} para receber em sequência com a mesma NF`} />;
+  const quantidadeDaLinha = (l: LinhaDaFila) => {
+    const itens = itensAMostrar(l), semItens = quantidadeSemItens(l);
+    return itens.length === 1 ? `${quantidadeBr(itens[0].esperado)}${itens[0].unidade ? ` ${itens[0].unidade}` : ''}` : itens.length > 1 ? `${itens.length} itens` : semItens != null ? quantidadeBr(semItens) : (l.p.quantidade ?? '—');
+  };
+  const jaRecebidosDe = (l: LinhaDaFila) => l.recebidas.map((r) => `${r.fornecedor}${r.data_recebimento_real ? ` (${dataCurta(r.data_recebimento_real)})` : ''}`).join(' · ');
+  const engenhariaEspera = (l: LinhaDaFila) => l.esperasDoPedido.map((x) => `${String(x.demanda.titulo ?? '')} — espera: ${String(x.item.nome ?? '')}`).join(' | ');
+
+  const linhaDaFila = (l: LinhaDaFila) => {
+    const atr = estaAtrasada(l.dados, hoje);
+    const selo = atr ? <SeloVn tom="ruim">Atrasada</SeloVn> : l.dados.divergencia ? <SeloVn tom="ruim">Divergência</SeloVn> : botaoEngenharia(l, false) ? <SeloVn tom="atencao" title={engenhariaEspera(l)}>Engenharia espera</SeloVn>
+      : l.lotesDela.length ? <SeloVn tom="atencao" title={resumoDosLotes(l.lotesDela)}>Parcial</SeloVn> : l.p.coletado_em ? <SeloVn tom="info">Coletada</SeloVn> : undefined;
+    return <ItemVn codigo={l.dados.numeroPedido || l.dados.numeroOc || '—'} selo={selo} titulo={l.dados.fornecedor || 'Sem fornecedor'}
+      sub={[l.dados.nome, String(quantidadeDaLinha(l)), l.p.coletado_em ? `coletado em ${fmtDt(l.p.coletado_em)}` : `prev. ${fmtDt(l.dados.previsao)}`].filter(Boolean).join(' · ')} />;
+  };
+  const detalheDaFila = (daLista: LinhaDaFila) => {
+    const agora = linhasDaLista.find((x) => chaveNaLista(x.dados) === chaveNaLista(daLista.dados));
+    const l = agora || daLista;   // já recebida: mostra o que era, sem os botões que gravariam de novo
+    const itens = itensAMostrar(l), atr = estaAtrasada(l.dados, hoje);
+    return (
+      <div data-teste="detalhe-do-recebimento" data-recebimento-pedido={l.p.numero_pedido}>
+        <TituloVn sub={[l.dados.fornecedor || 'Sem fornecedor', l.dados.nome, l.p.numero_oc].filter(Boolean).join(' · ')}
+          selos={<>{atr && <SeloVn tom="ruim">atrasado</SeloVn>}{l.dados.divergencia && <SeloVn tom="ruim">divergência</SeloVn>}{l.p.coletado_em && <SeloVn tom="info">coleta</SeloVn>}
+            {l.lotesDela.length > 0 && <SeloVn tom="atencao">Parcial: {resumoDosLotes(l.lotesDela)}</SeloVn>}{l.lista.perdidas.length > 0 && <SeloVn tom="ruim" title="A entrega aponta itens que não estão mais na lista do pedido: abra o pedido">Itens fora da lista do pedido</SeloVn>}</>}>
+          {l.p.numero_pedido || l.p.numero_oc || '—'}
+        </TituloVn>
+        <DadosVn dados={[
+          l.p.coletado_em ? { rotulo: 'Coletado em', valor: <>{fmtDt(l.p.coletado_em)}{l.p.coletado_por_nome && <small className="acn-log-sub">por {l.p.coletado_por_nome}</small>}</> } : { rotulo: 'Previsão', valor: fmtDt(l.dados.previsao), tom: atr ? 'ruim' as const : undefined },
+          { rotulo: l.lotesDela.length ? 'Falta chegar' : 'Deve chegar', valor: quantidadeDaLinha(l) },
+          ...(verValores ? [{ rotulo: 'Valor', valor: fmt(l.varias ? valorDaEntrega(l.p, l.e) : l.p.valor_compra) }] : []),
+          { rotulo: 'Levar para', valor: textoDoDestino(l.destino, itensDaEngenhariaDe(l)) },
+        ]} />
+        {agora ? <AcoesVn fim={<>{botaoVer(l, false)}{menuDaLinha(l)}</>}>{botaoReceber(l, false)}{botaoEngenharia(l, false)}</AcoesVn> : <Faixa tom="info">Esta entrega não está mais na fila: já foi recebida ou o Compras mudou o pedido.</Faixa>}
+        {l.esperasDoPedido.length > 0 && <Faixa tom="atencao"><strong>Engenharia espera item desta compra.</strong> {engenhariaEspera(l)}</Faixa>}
+        <ParteVn titulo={l.lotesDela.length ? 'Falta chegar' : 'O que deve chegar'}>
+          {itens.length === 0 ? <p className="acn-pcp-caixa">{l.dados.nome || 'O pedido não tem lista de itens.'}</p> : (
+            <div className="acn-rolagem"><table className="acn-tabela"><thead><tr><th>Código</th><th>Item</th><th>Quantidade</th></tr></thead><tbody>
+              {itens.map((i) => <tr key={i.indice}><td>{i.codigo || '—'}</td><td>{i.nome}{i.descricao && <small>{i.descricao}</small>}</td><td className="acn-num">{quantidadeBr(i.esperado)}{i.unidade ? ` ${i.unidade}` : ''}</td></tr>)}
+            </tbody></table></div>
+          )}
+        </ParteVn>
+        <ParteVn titulo="Para onde vai"><div className="acn-pcp-caixa">
+          <LinhaVn nome="Levar para">{textoDoDestino(l.destino, itensDaEngenhariaDe(l))}{!l.destino.certo && <> <Selo familia="atencao" ponto={false}>confira</Selo></>}</LinhaVn>
+          {l.destino.detalhe && <LinhaVn nome="Por quê">{l.destino.detalhe}</LinhaVn>}
+          {l.dados.para && <LinhaVn nome="Para">{l.dados.para}</LinhaVn>}
+          {l.p.criado_por_nome && <LinhaVn nome="Solicitado por">{l.p.criado_por_nome}</LinhaVn>}
+          {l.varias && l.recebidas.length > 0 && <LinhaVn nome="Já recebidos">{jaRecebidosDe(l)}</LinhaVn>}
+        </div></ParteVn>
+      </div>
+    );
+  };
+
+  const daFila = visao === 'lista' || visao === 'tabela';
+  const vazio = loading ? <div className="acn-empty">Carregando...</div> : pedidos.length === 0 ? (erroPedidos ? null : <div className="acn-empty">Nenhum pedido comprado aguardando recebimento.</div>)
+    : !visiveis.length && !chaveLida ? <div className="acn-empty" data-fila-vazia>Nenhuma entrega {busca.trim() ? 'com esta busca' : 'neste filtro'}.</div> : null;
+  const contagemDaFila = `Pedidos Aguardando Recebimento (${pedidos.length}${linhasDaLista.length > pedidos.length ? ` · ${linhasDaLista.length} entregas de fornecedores` : ''})`;
+  const atualizada = atualizadaEm && <span className="acn-fraco acn-rec-atualizada" data-fila-atualizada>atualizada às {atualizadaEm}</span>;
+  const trocaDeVisao = (
+    <VisaoVn ativo={visao} onChange={(v) => { setVisao(v as VisaoDoRecebimento); guardarVisaoDoRecebimento(v); }} itens={[
+      { id: 'lista', rotulo: 'Lista', titulo: 'Uma entrega por vez, com os itens e para onde levar ao lado' }, { id: 'tabela', rotulo: 'Tabela', titulo: 'Todas as colunas, com os recebidos do dia e as saídas do pátio embaixo' },
+      { id: 'dia', rotulo: noDia.hoje ? 'Recebidos hoje' : 'Recebidos no dia', contagem: noDia.n ?? undefined, titulo: 'O que foi registrado no dia, para conferir o maço de notas' },
+      { id: 'patio', rotulo: 'Volta do pátio', contagem: noPatio?.total, icone: noPatio?.atrasadas ? mdiAlertOutline : undefined, titulo: noPatio?.atrasadas ? `${noPatio.atrasadas} atrasada(s): o que saiu da vistoria de pátio e ainda não voltou` : 'O que saiu da vistoria de pátio e ainda não voltou' },
+    ]} />
+  );
+  const temFaixas = !!erroPedidos || !!erroEntregas || !!erroLotes || !!setoresOps.erro || (visao !== 'patio' && visao !== 'tabela' && !!noPatio?.atrasadas);
+  const barra = (
     <>
-    <div className="sec-card acn-rec-card">
-      <div className="sec-hdr"><span>Pedidos Aguardando Recebimento ({pedidos.length}{linhasDaLista.length > pedidos.length ? ` · ${linhasDaLista.length} entregas de fornecedores` : ''})</span>
-        {atualizadaEm && <span className="acn-fraco acn-rec-atualizada" data-fila-atualizada>atualizada às {atualizadaEm}</span>}</div>
-      <div className="sec-body acn-rolagem">
+      {temFaixas && <div className="acn-pcp-faixas">
         {erroPedidos && (
           <Faixa tom="erro" acao={<Botao pequeno onClick={() => fetchAll()}>Tentar de novo</Botao>}>
             Não foi possível {pedidos.length ? 'atualizar' : 'ler'} a fila ({erroPedidos}).{pedidos.length && atualizadaEm ? ` A lista abaixo é a das ${atualizadaEm}.` : ''}
@@ -1025,10 +1087,14 @@ function PainelRecebimento({ currentUser, onRegistrarSemPedido }: { currentUser:
           </Faixa>
         )}
         {setoresOps.erro && <Faixa tom="erro">Não foi possível ler as OPs dos pedidos ({setoresOps.erro}): "Levar para" das compras de OP diz "Quem separa a OP — confira".</Faixa>}
-        {!loading && pedidos.length > 0 && (
+        {visao !== 'patio' && visao !== 'tabela' && !!noPatio?.atrasadas && <Faixa tom="erro" acao={<Botao pequeno onClick={() => setVisao('patio')}>Ver quais</Botao>}><strong>{noPatio.atrasadas} saída{noPatio.atrasadas === 1 ? '' : 's'} do pátio com o retorno atrasado.</strong></Faixa>}
+      </div>}
+      <div className="acn-pcp-topo" data-aberta={visao === 'lista' && aberta ? '' : undefined}>
+        {daFila && !loading && pedidos.length > 0 ? (
           <BarraDaFila busca={busca} onBusca={setBusca} onEnter={aoEnter} filtro={filtro} onFiltro={setFiltro} contagem={contagem}
-            ordem={ordem} onOrdem={setOrdem} visiveis={visiveis.length} onImprimir={() => imprimir(visiveis)} />
-        )}
+            ordem={ordem} onOrdem={setOrdem} visiveis={visiveis.length} onImprimir={() => imprimir(visiveis)} visao={trocaDeVisao} />
+        ) : <div className="acn-vn-barra"><div className="acn-vn-barra-dir">{trocaDeVisao}</div></div>}
+        {daFila && <div className="acn-rec-avisos">
         {marcadasLinhas.length > 0 && (
           <BarraDasMarcadas quantas={marcadasLinhas.length} fornecedor={motivoDaSequencia ? '' : marcadasLinhas[0].dados.fornecedor} motivo={motivoDaSequencia}
             desligado={!!erroEntregas} onReceber={iniciarSequencia} onDesmarcar={() => setMarcadas(new Set())} />
@@ -1044,11 +1110,24 @@ function PainelRecebimento({ currentUser, onRegistrarSemPedido }: { currentUser:
             <Faixa tom="erro">Isto parece a chave da DANFE, mas ela não confere (são 44 números, e o último confere os outros). Leia o código de barras de novo ou digite a chave inteira.</Faixa>
           </div>
         )}
-        {loading ? <div className="acn-empty">Carregando...</div> : pedidos.length === 0 ? (
-          erroPedidos ? null : <div className="acn-empty">Nenhum pedido comprado aguardando recebimento.</div>
-        ) : !visiveis.length ? (
-          chaveLida ? null : <div className="acn-empty" data-fila-vazia>Nenhuma entrega {busca.trim() ? 'com esta busca' : 'neste filtro'}.</div>
-        ) : (
+        </div>}
+      </div>
+    </>
+  );
+
+  return (
+    <>
+    <TelaVn className="acn-log acn-rec" rola={visao !== 'lista'} barra={barra}>
+      {visao === 'lista' && (
+        <ListaDetalhe<LinhaDaFila> itens={visiveis} chave={(l) => chaveNaLista(l.dados)} escolhido={aberta} onEscolher={setAberta} rotulo="fila" linha={linhaDaFila} detalhe={detalheDaFila}
+          grupos={ordem === 'previsao' ? GRUPOS_DO_RECEBIMENTO : undefined} grupoDe={(l) => grupoDoRecebimento(l.dados, hoje)}
+          ladoDaLinha={(l) => <label className="acn-rec-caixa" title="Marque as entregas do mesmo fornecedor que vieram na mesma NF">{caixaDeMarcar(l)}</label>}
+          ferramentas={<span className="acn-rec-conta">{contagemDaFila} {atualizada}</span>} avisoFora={erroPedidos || loading || (aberta && !linhasDaLista.some((l) => chaveNaLista(l.dados) === aberta)) ? null : undefined /* o detalhe já diz que ela saiu da fila */} aviso={vazio ?? undefined}
+          semEscolha="Escolha uma entrega para ver o que deve chegar, para onde levar e receber." />
+      )}
+      {visao === 'tabela' && (
+        <div className="acn-rec-card"><BlocoVn titulo={contagemDaFila} extra={atualizada}>
+          {vazio ?? (visiveis.length > 0 && <div className="acn-rolagem">
           <table className="acn-tabela">
             <thead><tr><th className="acn-rec-marca" title="Marque as linhas do mesmo fornecedor que vieram na mesma NF">Mesma NF</th><th>Pedido / OC</th><th>O que deve chegar</th><th>Fornecedor</th><th>Qtd</th>{verValores && <th>Valor</th>}<th>Previsão</th><th>Ação</th></tr></thead>
             <tbody>
@@ -1078,23 +1157,24 @@ function PainelRecebimento({ currentUser, onRegistrarSemPedido }: { currentUser:
                   {verValores && <td className="acn-num">{fmt(varias ? valorDaEntrega(p, e) : p.valor_compra)}</td>}
                   <td>{p.coletado_em ? <>Coletado em {fmtDt(p.coletado_em)}{p.coletado_por_nome ? <div className="acn-fraco">por {p.coletado_por_nome}</div> : null}</> : fmtDt(e?.data_prevista ?? p.data_prevista_recebimento)}{p.coletado_em && <> <Selo familia="info" ponto={false}>coleta</Selo></>}{atr && <> <Selo familia="erro" ponto={false}>atrasado</Selo></>}{dados.divergencia && <> <Selo familia="erro" ponto={false}>divergência</Selo></>}</td>
                   <td><div className="acn-dev-acoes">
-                    <Botao pequeno icone={mdiEyeOutline} title="Ver o pedido: os itens que devem chegar nesta entrega, para quem é, observações e anexos" onClick={() => setModalVer({ pedido: p, entrega: e })}>Ver pedido</Botao>
-                    <Botao pequeno variante="primario" icone={mdiTrayArrowDown} disabled={!!erroEntregas} title={varias ? `Receber a entrega de ${e!.fornecedor}` : undefined} onClick={() => abrirReceber(p, e)}>Receber</Botao>
-                    {/* 14/12/2026 (pedido do Matheus): à vista só "Ver pedido" e "Receber"; imprimir ficou no menu ⋯ (com quatro botões a coluna fixa "Ação" cobria a "Previsão" no tablet) */}
-                    <MenuAcoes rotulo={`Mais ações do pedido ${p.numero_pedido || p.numero_oc || ''}`} itens={[
-                      { rotulo: 'Imprimir a lista', titulo: 'Imprimir a lista de conferência desta entrega', icone: mdiPrinterOutline, onClick: () => imprimir([l]) },
-                      { rotulo: 'Imprimir etiquetas', titulo: 'Imprime as etiquetas para colar nas caixas (para onde levar), em folha A4 para recortar', icone: mdiTagOutline, onClick: () => imprimirEtiquetasDa(l) },
-                    ]} />
-                    {/* item 10 (decisão do Matheus): a "Chegada de itens" só aparece na linha do fornecedor que traz o item que um desenvolvimento da Engenharia espera; no resto, o lote parcial já avisa */}
-                    {esperasDoPedido.length > 0 && (itensDaEngenharia > 0 || !lista.itens.length) && <Botao pequeno icone={mdiPackageDown} title="Diz à Engenharia que chegaram unidades do item que ela espera, sem receber a compra (o lote parcial, em Receber, também avisa)" onClick={() => setModalChegada(p)} data-avisar-engenharia>Avisar a Engenharia</Botao>}
+                    {acoesDaLinha(l, true)}
                   </div></td>
                 </tr>
                 );
               })}
             </tbody>
           </table>
-        )}
+          </div>)}
+        </BlocoVn></div>
+      )}
+      {/* sempre montados, como antes: leem uma vez e dão o número dos botões das visões */}
+      <div hidden={visao !== 'dia' && visao !== 'tabela'}>
+        <RecebidosDoDia versao={versaoDoDia} esperas={esperas as Map<string, EsperaDoPedido[]>} aoContar={contarDia}
+          onVerPedido={(id, numero) => setModalVer({ pedido: { id, numero_pedido: numero } as PedidoCompra, entrega: null, soLeitura: true })} />
       </div>
+      <div hidden={visao !== 'patio' && visao !== 'tabela'}><QuadroRetornosDePatio aoContar={setNoPatio} /></div>
+      {visao === 'tabela' && rodape}
+    </TelaVn>
 
       {modalVer && (
         <ModalVerPedido pedido={modalVer.pedido} entrega={modalVer.entrega} currentUser={currentUser} receberDesligado={!!erroEntregas}
@@ -1112,9 +1192,6 @@ function PainelRecebimento({ currentUser, onRegistrarSemPedido }: { currentUser:
           nfInicial={sequencia.nf} diaInicial={sequencia.dia || null} sequencia={{ posicao: sequencia.indice + 1, total: sequencia.fila.length, feitos: sequencia.feitos }}
           onClose={aoFecharNaSequencia} onFeito={aoFeitoNaSequencia} />
       )}
-    </div>
-    <RecebidosDoDia versao={versaoDoDia} esperas={esperas as Map<string, EsperaDoPedido[]>}
-      onVerPedido={(id, numero) => setModalVer({ pedido: { id, numero_pedido: numero } as PedidoCompra, entrega: null, soLeitura: true })} />
     </>
   );
 }
@@ -1142,6 +1219,10 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
   const [pedidosCompra, setPedidosCompra] = useState<Livre[]>([]);
   const [entregasDosPedidos, setEntregasDosPedidos] = useState<{ linhas: Livre[]; erro: string | null }>({ linhas: [], erro: null });
   const [loading, setLoading] = useState(false);
+  const [erroDoHistorico, setErroDoHistorico] = useState('');
+  const [visaoDoHist, setVisaoDoHist] = useState(visaoDoHistorico);   // Lista ou Tabela, lembrada neste navegador
+  const [filtroDoHist, setFiltroDoHist] = useState<FiltroDoHistorico>({ busca: '', tipo: '' });
+  const [registroAberto, setRegistroAberto] = useState<string | null>(null);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState(FORM_VAZIO);
   const [fotos, setFotos] = useState<File[]>([]);
@@ -1165,7 +1246,6 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
 
     const { jsPDF } = window.jspdf;
     const doc = new jsPDF({ orientation: 'portrait', unit: 'mm', format: 'a4' });
-    const fmtDt = (d: unknown) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';   // o dia do texto AAAA-MM-DD: new Date() jogava para o dia anterior (fuso)
     const fmtDtHr = (d: string | null | undefined) => d ? new Date(d).toLocaleString('pt-BR') : '—';
 
     // Cor do tipo
@@ -1301,11 +1381,12 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
 
   const fetchAll = async () => {
     setLoading(true);
-    const [{ data: mData }, { data: pcData }] = await Promise.all([
+    const [{ data: mData, error: erroM }, { data: pcData }] = await Promise.all([
       supabase.from('logistica_manifestos').select('*').order('data', { ascending: false }),
       supabase.from('pcp_pedidos_compra').select('id, numero_pedido, descricao_material, data_prevista_recebimento, status_compra, fornecedor, vencedoras, vencedora_id, tem_divergencia').eq('status_compra', 'Comprado').or('forma_recebimento.is.null,forma_recebimento.eq.envio,coletado_em.not.is.null').order('data_prevista_recebimento', { ascending: true }),
     ]);
-    setManifestos(mData || []);
+    setErroDoHistorico(erroM?.message || '');   // leitura recusada nunca vale como "nenhum registro": a lista de antes fica
+    if (!erroM) setManifestos(mData || []);
     setPedidosCompra(pcData || []);
     setEntregasDosPedidos(await lerEntregasDosPedidos(pcData || []));   // E4: pedido de vários fornecedores mostra a data de cada um
     setLoading(false);
@@ -1445,8 +1526,8 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
     setUploading(false);
   };
 
-  const fmtDt = (d: unknown) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';   // o dia do texto AAAA-MM-DD: new Date() jogava para o dia anterior (fuso)
-
+  const fecharForm = () => { setShowForm(false); setFotos([]); };
+  const rodape = <DemandaFooter setor="Logistica" />;
   const abas = (
     <AbasVn ativa={abaLog} onChange={setAbaLog} itens={[
       { id: 'recebimento', rotulo: 'Aguardando Recebimento', icone: mdiPackageDown },
@@ -1459,22 +1540,28 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
     <div className="acn-vn acn-vn-tela acn-log-moldura">
       {abas}
       {/* os Fretes têm barra e visões próprias */}
-      {abaLog === 'fretes' ? <FretesPanel currentUser={currentUser} /> : (
-      <TelaVn className="acn-log" rola>
-      {/* 26/10/2026: o que saiu da vistoria de pátio também volta pela Logística — o quadro de saídas aguardando retorno fica logo abaixo das compras a receber */}
-      {abaLog === 'recebimento' ? <><PainelRecebimento currentUser={currentUser} onRegistrarSemPedido={(rascunho) => { setForm({ ...FORM_VAZIO, data: hojeISO(), ...rascunho }); setFotos([]); setShowForm(true); setAbaLog('historico'); }} /><QuadroRetornosDePatio /></> : abaLog === 'relatorio' ? <RelatorioLogistica /> : <>
-      <div className="sec-card">
-        <div className="sec-hdr">
-          <span>Logistica — Controle de Envio e Recebimento de Mercadorias</span>
-          {!showForm && (
-            <Botao variante="primario" icone={mdiPlus} onClick={()=>{setForm(FORM_VAZIO);setFotos([]);setShowForm(true);}}>
-              Novo Registro
-            </Botao>
-          )}
-        </div>
+      {abaLog === 'fretes' ? <FretesPanel currentUser={currentUser} />
+        /* 26/10/2026: o que saiu da vistoria de pátio também volta pela Logística (visão "Volta do pátio", e embaixo da Tabela) */
+        : abaLog === 'recebimento' ? <PainelRecebimento currentUser={currentUser} rodape={rodape} onRegistrarSemPedido={(rascunho) => { setForm({ ...FORM_VAZIO, data: hojeISO(), ...rascunho }); setFotos([]); setShowForm(true); setAbaLog('historico'); }} />
+          : abaLog === 'relatorio' ? <TelaVn className="acn-log" rola><RelatorioLogistica />{rodape}</TelaVn>
+            : (
+              <TelaVn className="acn-log" rola={visaoDoHist === 'tabela'} barra={
+                <BarraDoHistorico filtro={filtroDoHist} mudar={setFiltroDoHist} registros={manifestos} visao={visaoDoHist} escondida={visaoDoHist === 'lista' && !!registroAberto}
+                  aoTrocarVisao={v => { guardarVisaoDoHistorico(v); setVisaoDoHist(v); }}
+                  novo={<Botao variante="primario" icone={mdiPlus} onClick={() => { setForm(FORM_VAZIO); setFotos([]); setShowForm(true); }}>Novo Registro</Botao>} />}>
+                <HistoricoDaLogistica registros={manifestos} filtro={filtroDoHist} lendo={loading} erro={erroDoHistorico} visao={visaoDoHist} escolhido={registroAberto} aoEscolher={setRegistroAberto}
+                  aoVer={setModalDetalhes} aoVerFotos={setModalVer} aoGerarPDF={gerarPDF} aoRecarregar={fetchAll} />
+                {visaoDoHist === 'tabela' && rodape}
+              </TelaVn>
+            )}
 
-        {showForm && (
-          <div className="sec-body acn-form-cheio">
+        {abaLog === 'historico' && showForm && (
+          <JanelaVn className="acn-log-novo" tamanho="media" titulo="Novo registro" sub="Envio, recebimento ou transferência de mercadorias" onFechar={() => { if (!uploading) fecharForm(); }}
+            rodape={<>
+              <Botao data-acn-salvar variante="primario" onClick={salvar} disabled={uploading}>{uploading ? 'Salvando...' : 'Registrar'}</Botao>
+              <Botao variante="secundario" onClick={fecharForm} disabled={uploading}>Cancelar</Botao>
+            </>}>
+          <div className="acn-rec-corpo acn-form-cheio">
             <div className="form-row">
               <div className="form-group">
                 <label className="acn-label">Tipo</label>
@@ -1603,141 +1690,12 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
               </div>
             </div>
 
-            <div className="acn-modal-acoes">
-              <Botao className="cresce" variante="primario" onClick={salvar} disabled={uploading}>
-                {uploading ? 'Salvando...' : 'Registrar'}
-              </Botao>
-              <Botao variante="secundario" onClick={()=>{setShowForm(false);setFotos([]);}}>Cancelar</Botao>
-            </div>
           </div>
+          </JanelaVn>
         )}
-      </div>
 
-      {/* HISTORICO */}
-      <div className="sec-card">
-        <div className="sec-hdr"><span>Historico de Manifestos ({manifestos.length})</span></div>
-        <div className="sec-body acn-rolagem">
-          {loading ? <div className="acn-empty">Carregando...</div> : manifestos.length === 0 ? (
-            <div className="acn-empty">Nenhum manifesto registrado.</div>
-          ) : (
-            <table className="acn-tabela acn-densa">
-              <thead><tr>
-                <th>Data</th><th>Tipo</th><th>Remetente</th><th>Destinatario</th>
-                <th>Mercadoria</th><th>Qtd</th><th>NF Ref.</th><th>Placa</th><th>Fotos</th><th>Obs.</th><th>Acao</th>
-              </tr></thead>
-              <tbody>
-                {manifestos.map(m => (
-                  <tr key={m.id}>
-                    <td className="acn-num">{fmtDt(m.data)}</td>
-                    <td><SeloTipo tipo={m.tipo} /></td>
-                    <td>{m.remetente}</td>
-                    <td>{m.destinatario || '—'}</td>
-                    <td className="acn-texto-longo acn-texto-medio">{m.tipo_mercadoria}: {m.descricao}</td>
-                    <td className="acn-num">{m.quantidade || '—'}</td>
-                    <td>{m.nf_referencia || '—'}</td>
-                    <td>{m.veiculo_placa || '—'}</td>
-                    <td>
-                      {m.fotos && m.fotos.length > 0 ? (
-                        <Botao pequeno variante="secundario" onClick={()=>setModalVer(m)}>
-                          {m.fotos.length} foto(s)
-                        </Botao>
-                      ) : '—'}
-                    </td>
-                    <td className="acn-texto-longo acn-texto-curto acn-fraco">{m.observacoes || '—'}</td>
-                    <td>
-                      <div className="acn-acoes-linha quebra">
-                        <Botao pequeno variante="secundario" icone={mdiEyeOutline} onClick={()=>setModalDetalhes(m)}>Ver</Botao>
-                        <Botao pequeno variante="secundario" icone={mdiFilePdfBox} onClick={()=>gerarPDF(m)}>PDF</Botao>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
-      </>}
-
-      <DemandaFooter setor="Logistica" />
-      </TelaVn>
-      )}
-
-      {/* MODAL DETALHES */}
-      {modalDetalhes && (() => {
-        const m = modalDetalhes;
-        const linha = (rotulo: string, val: React.ReactNode) => (
-          <div className="acn-ficha-linha">
-            <span className="acn-fraco">{rotulo}</span>
-            <span>{val || '—'}</span>
-          </div>
-        );
-        return (
-          <div className="modal-overlay">
-            <div className="modal-box acn-modal-media">
-              <div className="acn-ficha-cab">
-                <SeloTipo tipo={m.tipo} />
-                <span className="modal-title">Detalhes do Manifesto</span>
-                <span className="acn-fraco acn-ficha-id">ID: {(m.id||'').slice(0,8).toUpperCase()}</span>
-              </div>
-
-              {linha('Data', fmtDt(m.data))}
-              {linha('Remetente', m.remetente)}
-              {linha('Destinatário', m.destinatario)}
-              {linha('Tipo de Mercadoria', m.tipo_mercadoria)}
-              {linha('Descrição', m.descricao)}
-              {linha('Quantidade', m.quantidade ? `${m.quantidade} un.` : null)}
-              {linha('Peso', m.peso ? `${m.peso} kg` : null)}
-              {linha('NF Referência', m.nf_referencia)}
-              {linha('Placa do Veículo', m.veiculo_placa)}
-              {linha('Observações', m.observacoes)}
-              {linha('Registrado por', m.criado_por_nome || m.criado_por)}
-              {m.pedido_compra_id && linha('Pedido de Compra', `#${m.pedido_compra_id.slice(0,8).toUpperCase()}`)}
-
-              {m.fotos && m.fotos.length > 0 && (
-                <div className="acn-ficha-fotos">
-                  <div className="acn-quadro-titulo">Fotos ({m.fotos.length})</div>
-                  <GrupoDeArquivos zip="Fotos">
-                  <div className="acn-fotos">
-                    {m.fotos.map((url: string,i: number) => (
-                      <LinkDeArquivo key={i} valor={url} nome={`foto ${i+1}`} foto>
-                        <ImagemPrivada valor={url} alt={`foto ${i+1}`} className="acn-foto-grande" />
-                      </LinkDeArquivo>
-                    ))}
-                  </div>
-                  </GrupoDeArquivos>
-                </div>
-              )}
-
-              <div className="acn-modal-acoes">
-                <Botao className="cresce" variante="primario" icone={mdiFilePdfBox} onClick={()=>{setModalDetalhes(null);gerarPDF(m);}}>Gerar PDF</Botao>
-                <Botao variante="secundario" onClick={()=>setModalDetalhes(null)}>Fechar</Botao>
-              </div>
-            </div>
-          </div>
-        );
-      })()}
-
-      {/* MODAL FOTOS */}
-      {modalVer && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-media">
-            <div className="modal-title">Fotos — {modalVer.tipo} {fmtDt(modalVer.data)}</div>
-            <GrupoDeArquivos zip={`Fotos - ${modalVer.tipo || ''}`}>
-            <div className="acn-fotos acn-fotos-centro">
-              {(modalVer.fotos||[]).map((url: string,i: number) => (
-                <LinkDeArquivo key={i} valor={url} nome={`foto ${i+1}`} foto>
-                  <ImagemPrivada valor={url} alt={`foto ${i+1}`} className="acn-foto-grande" />
-                </LinkDeArquivo>
-              ))}
-            </div>
-            </GrupoDeArquivos>
-            <div className="acn-modal-acoes">
-              <Botao className="cresce" variante="secundario" onClick={()=>setModalVer(null)}>Fechar</Botao>
-            </div>
-          </div>
-        </div>
-      )}
+      {modalDetalhes && <JanelaDetalhes m={modalDetalhes} onFechar={() => setModalDetalhes(null)} aoGerarPDF={() => { const m = modalDetalhes; setModalDetalhes(null); gerarPDF(m); }} />}
+      {modalVer && <JanelaFotos m={modalVer} onFechar={() => setModalVer(null)} />}
     </div>
   );
 }

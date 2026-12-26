@@ -257,7 +257,7 @@ const recebidos = (page) => page.evaluate(() => [...document.querySelectorAll('[
     await page.waitForFunction(() => document.querySelectorAll('[data-recebidos-do-dia] tr[data-recebido-situacao]').length >= 2, { timeout: 20000 }).catch(() => {});
     let rec = await recebidos(page);
     confere('M5: a lista de hoje traz os três registros de hoje, o mais novo primeiro', rec.length === 3 && JSON.stringify(rec.map(r => r.situacao)) === '["avulso","parcial","confere"]', JSON.stringify(rec.map(r => [r.pedido, r.situacao])));
-    confere('M5: o título e o resumo (notas diferentes, sem NF em vermelho)', /Recebidos hoje \(3\)/.test(await textoDe(page, '[data-recebidos-do-dia] .sec-hdr')) && /3 registros · 2 notas diferentes · 1 lote parcial · 1 sem número de NF/.test(await textoDe(page, '[data-resumo-do-dia]')), await textoDe(page, '[data-resumo-do-dia]'));
+    confere('M5: o título e o resumo (notas diferentes, sem NF em vermelho)', /Recebidos hoje \(3\)/.test(await textoDe(page, '[data-recebidos-do-dia] h2')) && /3 registros · 2 notas diferentes · 1 lote parcial · 1 sem número de NF/.test(await textoDe(page, '[data-resumo-do-dia]')), await textoDe(page, '[data-resumo-do-dia]'));
     const parcial5 = rec.find(r => r.situacao === 'parcial');
     confere('M5: o lote parcial lançado hoje com a chegada de ontem diz o dia da chegada', /chegou em/.test(parcial5?.celulas[4] || '') && parcial5?.pedido === 'PC-ZZA03', JSON.stringify(parcial5));
     const conf5 = rec.find(r => r.situacao === 'confere');
@@ -285,16 +285,16 @@ const recebidos = (page) => page.evaluate(() => [...document.querySelectorAll('[
     await page.evaluate(() => { const b = [...document.querySelectorAll('.modal-box button')].find(x => /^(Fechar|×)$/.test(x.innerText.trim()) || x.getAttribute('aria-label') === 'Fechar'); b?.click(); });
     await espera(400);
     await clicarEm(page, '[data-recebidos-do-dia] .acn-rec-dias', 'Ontem');
-    await page.waitForFunction(() => /Recebidos em/.test(document.querySelector('[data-recebidos-do-dia] .sec-hdr')?.innerText || ''), { timeout: 15000 }).catch(() => {});
+    await page.waitForFunction(() => /Recebidos em/.test(document.querySelector('[data-recebidos-do-dia] h2')?.innerText || ''), { timeout: 15000 }).catch(() => {});
     await espera(800);
     rec = await recebidos(page);
     confere('M5: "Ontem" troca o dia, vai para o endereço e mostra só o de ontem', new RegExp(`dia=${ONTEM}`).test(page.url()) && rec.length === 1 && rec[0].situacao === 'divergencia' && rec[0].pedido === 'PC-ZZA04', page.url() + ' ' + JSON.stringify(rec.map(r => r.pedido)));
     await abrirFila(page, `?dia=${ONTEM}`);
     await page.waitForFunction(() => document.querySelectorAll('[data-recebidos-do-dia] tr[data-recebido-situacao]').length === 1, { timeout: 15000 }).catch(() => {});
-    confere('M5: o link com o dia abre naquele dia (F5)', (await recebidos(page)).length === 1 && /Recebidos em/.test(await textoDe(page, '[data-recebidos-do-dia] .sec-hdr')));
+    confere('M5: o link com o dia abre naquele dia (F5)', (await recebidos(page)).length === 1 && /Recebidos em/.test(await textoDe(page, '[data-recebidos-do-dia] h2')));
     await abrirFila(page, '?dia=2099-01-01');
     await espera(800);
-    confere('M5: dia no futuro no link vira hoje e sai da barra', /Recebidos hoje/.test(await textoDe(page, '[data-recebidos-do-dia] .sec-hdr')) && !/dia=/.test(page.url()), page.url());
+    confere('M5: dia no futuro no link vira hoje e sai da barra', /Recebidos hoje/.test(await textoDe(page, '[data-recebidos-do-dia] h2')) && !/dia=/.test(page.url()), page.url());
 
     // ═══ M6: leitura recusada não vira "nada" ═══
     falharDia = true;

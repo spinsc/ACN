@@ -1,0 +1,61 @@
+/* VISUAL NOVO — Logística: Aguardando Recebimento, Histórico e Relatório (etapa 12, 25/12/2026). O que é da conferência item a item segue em recebimento.css. */
+.acn-rec > .acn-pcp-faixas { border-bottom: 1px solid var(--acn-vn-linha); }
+.acn-rec-filtros { display: contents; }
+.acn-rec .acn-pcp-topo .acn-rec-busca { flex: 1 1 340px; }
+.acn-rec-filtros > .acn-chips { order: 3; flex: 1 1 100%; min-width: 0; }
+html body .acn-vn .acn-rec-filtros > .acn-rec-ordem:not(#acn) { width: auto; }
+.acn-rec-avisos:not(:empty) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 0 18px 10px; }
+.acn-rec-avisos > * { margin: 0; }
+.acn-rec-marcadas { border-color: var(--acn-vn-borda); background: var(--acn-vn-folha); }
+.acn-rec-conta { font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-rec-caixa { display: grid; place-items: center; min-width: 32px; min-height: 32px; cursor: pointer; }
+.acn-rec-caixa input { width: 18px; height: 18px; margin: 0; }
+@media (pointer: coarse) { .acn-rec-caixa { min-width: 40px; min-height: 40px; } }
+.acn-log-sub { display: block; font-size: 12px; font-weight: 500; color: var(--acn-vn-apagado); }
+.acn-log :is(.acn-tabela, .acn-rec-dia, .acn-rec-patio) small { font-size: 12px; }
+@container (max-width: 1100px) { .acn-rec-filtros > .acn-rec-ordem { flex: 1 1 220px; } }
+@media (max-width: 639.98px) {
+  .acn-rec-filtros > .acn-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; }
+  .acn-rec-filtros > .acn-chips > button { flex: 0 0 auto; white-space: nowrap; }
+  .acn-rec-avisos:not(:empty) { padding: 0 12px 10px; }
+}
+
+/* as janelas: receber, ver pedido, avisar a Engenharia e novo registro */
+html body .modal-box.acn-vn-janela.acn-rec-modal[data-tamanho=media]:not(#acn) { width: min(980px, calc(100vw - 40px)); }
+html body .modal-box.acn-vn-janela.acn-rec-jan[data-tamanho=media]:not(#acn), html body .modal-box.acn-vn-janela.acn-log-novo[data-tamanho=media]:not(#acn) { width: min(900px, calc(100vw - 40px)); }
+.acn-rec-corpo { min-width: 0; }
+html body .acn-vn .acn-rec-corpo :is(.acn-fraco, .acn-ajuda):not(#acn) { font-size: 13px; color: var(--acn-vn-apagado) !important; }
+.acn-rec-corpo .acn-quadro { padding: 14px 16px; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-rec-corpo .acn-quadro-titulo { font-size: 14px; color: var(--acn-vn-tinta); text-transform: none; letter-spacing: 0; }
+
+/* o relatório do período */
+.acn-log-relatorio > .acn-filtros { display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: flex-start; gap: 10px 14px; margin-bottom: 14px; }
+.acn-log-relatorio > .acn-filtros > .form-group { flex: 0 0 auto; }
+
+/* a barra fica fora da área que rola: sem as margens negativas de quando ela mora dentro (visual-novo-pcp.css) */
+.acn-vn-tela.acn-log > .acn-pcp-topo { margin: 0; }
+/* quatro visões não cabem numa linha do celular */
+@media (max-width: 639.98px) {
+  .acn-rec .acn-vn-barra-dir { min-width: 0; max-width: 100%; }
+  html body .acn-vn.acn-rec .acn-chips.acn-vn-visao:not(#acn) { max-width: 100%; overflow-x: auto; }
+  html body .acn-vn.acn-rec .acn-chips.acn-vn-visao > button:not(#acn) { flex: 0 0 auto; }
+  html body .acn-vn .acn-rec-filtros > .acn-rec-ordem:not(#acn) { flex: 1 1 150px; min-width: 0; text-overflow: ellipsis; }
+}
+@media (pointer: coarse) { html body .acn-vn .acn-rec-patio table td .acn-b.acn-b-p:not(#acn) { min-height: 40px; } }
+.acn-rec-corpo > .acn-faixa { margin-bottom: 10px; }
+.acn-rec-card td .acn-selo { white-space: normal; max-width: 100%; height: auto; }
+html body .acn-vn.acn-log .acn-rolagem table:not(.acn-tab-cartoes):not(#acn) { overflow: visible; }   /* a coluna de ações fica presa à direita */
+.acn-log-moldura > .acn-vn-tela.acn-log:not(.acn-vn-rola) { min-height: 680px; }   /* com muita coisa no alto, a página rola em vez de esmagar a lista */
+@media (min-width: 640px) and (max-width: 1100px) {
+  .acn-log :is(.acn-rec-card, .acn-rec-patio) .acn-pcp-bloco-corpo { padding-left: 4px; padding-right: 4px; }
+  html body .acn-vn.acn-log :is(.acn-rec-card, .acn-rec-patio) table:not(.acn-tab-cartoes):not(#acn) :is(th, td) { padding-left: 6px !important; padding-right: 6px !important; }
+}
+/* no tablet em pé a "Ação" não pode cobrir a "Previsão" (pedido do Matheus, 14/12/2026) */
+@media (min-width: 640px) and (max-width: 900px) {
+  html body .acn-vn.acn-log .acn-rec-card table:not(.acn-tab-cartoes):not(#acn) :is(th, td) { padding-left: 4px !important; padding-right: 4px !important; }
+  html body .acn-vn .acn-rec-card td [data-avisar-engenharia]:not(#acn) { max-width: 130px; height: auto; min-height: 40px; white-space: normal; text-align: left; }
+}
+@media (min-width: 640px) and (max-width: 900px) {
+  .acn-rec-modal .acn-rec-conf { padding-left: 8px; padding-right: 8px; }
+  html body .acn-vn .acn-rec-modal .acn-rec-conf table:not(.acn-tab-cartoes):not(#acn) :is(th, td) { padding-left: 5px !important; padding-right: 5px !important; }
+}
