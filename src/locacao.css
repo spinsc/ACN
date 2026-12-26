@@ -1,0 +1,25 @@
+/* Telecom › Locação (L1). A lista e o detalhe, a janela e os botões são os do visual novo; aqui só o que é desta aba. */
+.acn-loc { display: flex; flex-direction: column; flex: 1 1 auto; min-height: 0; }
+.acn-loc > .acn-vn-ld, .acn-loc > .acn-vn-lista-detalhe { flex: 1 1 auto; min-height: 0; }
+.acn-loc-faixa { padding: 8px 16px 0; }
+.acn-loc-rola { flex: 1 1 auto; min-height: 0; overflow: auto; padding: 16px 20px var(--acn-folga-flutuantes); }
+.acn-loc-vazio { padding: 16px; font-size: 14px; color: var(--acn-vn-apagado); }
+.acn-loc-obs { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.acn-loc-linha { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 4px 10px; }
+.acn-loc-acoes { white-space: nowrap; }
+.acn-loc-form { display: flex; flex-direction: column; gap: 14px; }
+.acn-loc-campo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; margin: 0; }
+.acn-loc-campo > .acn-input, .acn-loc-campo input, .acn-loc-campo textarea { width: 100%; min-width: 0; box-sizing: border-box; }
+.acn-loc-dois { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
+.acn-loc-marcar { display: flex; flex-direction: column; border: 1px solid var(--acn-vn-linha); border-radius: 10px; max-height: 320px; overflow: auto; }
+html body .acn-loc-marcar .acn-loc-opcao { display: flex; align-items: center; gap: 12px; min-height: 44px; margin: 0; padding: 4px 12px; border-bottom: 1px solid var(--acn-vn-linha-2); cursor: pointer; font-weight: 400; }
+.acn-loc-opcao:last-child { border-bottom: 0; }
+.acn-loc-opcao input { width: 20px; height: 20px; flex: 0 0 auto; }
+.acn-loc-todos { background: var(--acn-vn-folha-2); }
+@media (max-width: 700px) {
+  .acn-loc-dois { grid-template-columns: minmax(0, 1fr); }
+  .acn-loc-rola { padding-inline: 12px; }
+  .acn-loc-acoes { white-space: normal; }
+}
+/* no celular, com um contrato aberto, a barra some (volta-se pela seta da própria lista) */
+@media (max-width: 639.98px) { .acn-loc[data-aberta] > .acn-vn-barra { display: none; } }

@@ -402,10 +402,14 @@
     "id": "telecom",
     "setor": "Telecom",
     "titulo": "Manual do Telecom",
-    "descricao": "Como o Telecom trabalha no sistema, com fotos: a Visão geral do que está com o setor, a Separação e envio, a Instalação dos projetos de Rádio (iniciar, pausar, concluir, enviar ao controle de qualidade), a OP mista em que o Telecom e a Adaptação dividem a venda, o Campo (atendimentos e instalações fora da fábrica ligados às Viagens) e a marca \"o atendimento é do Telecom\" na OS do SAC.",
+    "descricao": "Como o Telecom trabalha no sistema, com fotos: a Visão geral do que está com o setor, a Separação e envio, a Instalação dos projetos de Rádio (iniciar, pausar, concluir, enviar ao controle de qualidade), a OP mista em que o Telecom e a Adaptação dividem a venda, o Campo (atendimentos e instalações fora da fábrica ligados às Viagens) a marca \"o atendimento é do Telecom\" na OS do SAC e a Locação de rádios (contratos, cada rádio pelo número de série, saída e volta).",
     "ordem": 6,
-    "atualizadoEm": "2026-12-25",
+    "atualizadoEm": "2026-12-26",
     "mudancas": [
+      {
+        "data": "2026-12-26",
+        "texto": "Nova aba Locação: os contratos de aluguel de rádios e o cadastro de cada rádio pelo número de série, com a saída, a volta e os acessórios. A cobrança mensal vem numa próxima etapa. Fotos 12 a 15 novas."
+      },
       {
         "data": "2026-12-25",
         "texto": "As janelas do kit, de embalar, do complemento de remessa e do kit em lote ganharam o visual novo: os quatro passos da embalagem em cartões, o ✕ no alto (faz o mesmo que o Cancelar) e, no celular, uma peça embaixo da outra. Os botões deixaram de ser em maiúsculas. Nada saiu. Sem foto nova."

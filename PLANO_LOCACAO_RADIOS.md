@@ -1,6 +1,6 @@
 # Plano — Locação de rádios
 
-**Situação:** proposto em 26/12/2026, a partir das respostas do Matheus. **Nada foi construído.** Só começa com o OK dele.
+**Situação:** proposto em 26/12/2026 e aprovado no mesmo dia ("Pode começar"). **Fatia L1 construída em 26/12, ainda não aplicada no banco nem publicada** (falta o OK dele). L2 a L4 não começaram.
 
 ## 1. O que é
 
@@ -79,6 +79,14 @@ Tabelas novas: rádios, contratos, movimentos de rádio, acessórios, reajustes 
 | **L4** | Reajuste, vencimento e avisos |
 
 Cada fatia sai com testes, o manual do Telecom (e o do Financeiro na L3) atualizado no mesmo commit, e só é publicada com o OK do Matheus.
+
+## 9b. L1, como ficou (26/12/2026)
+
+- **Onde:** Telecom › Locação (`LocacaoTela.tsx`, regras em `Locacao.ts`, leitura e gravação em `LocacaoDados.ts`). Banco em `supabase/sql/locacao_l1.sql` (com `_teste` e `_reverter`); **só as funções `locacao_*` gravam**.
+- **Série:** compara só letras e números ("RD-1001", "rd 1001" e "RD1001" são o mesmo rádio).
+- **Preço:** o jeito (por rádio ou fechado) e o valor mudam juntos, por quem vê valores, com motivo; a edição não troca o jeito de um contrato com preço. Cada preço fica num histórico visível só a quem vê valores; o histórico do contrato nunca leva valor.
+- **Empresa:** filtro Todas, ACN, DETECH nos contratos.
+- **Limite até a L3:** o Financeiro só chega à aba se tiver a aba Telecom.
 
 ## 10. Fora deste plano
 

@@ -153,6 +153,8 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 4. Alertas de banco / deploy
 
+- **26/12, locação de rádios (L1): código no repositório local, banco NÃO aplicado.** Antes de publicar, aplicar `supabase/sql/locacao_l1.sql` (ensaiado), rodar o `_teste` dentro de uma transação desfeita, `npm run tipos-banco` e `/saude-banco`. Só com o OK do Matheus.
+
 - **26/12, quatro itens do financeiro e compras: quatro ajustes de banco APLICADOS** (`financeiro_ver_saldos`, `financeiro_conciliar_titulos`, `financeiro_folha_fluxo`, `compras_pedido_por_email`). Nenhum dado mexido. Medido depois: igual a antes, sem timeout. Desfazer: os `_reverter.sql` (o da conciliação só antes de haver baixa pelo extrato). **Ajuste de banco com comando que apaga (`drop`) pede o clique dele na tela, e o pedido expira em 10 minutos.**
 - **Banco (25/12, seis itens): três migrações APLICADAS antes do push** (`financeiro_fechamento_do_mes`, `financeiro_centro_do_fornecedor`, `fiscal_cte_frete`): gatilhos do mês fechado, tabelas vazias `financeiro_fornecedor_centros` e `fiscal_cte_fretes`, e o painel e o aviso de saldo dos centros passaram a contar a conta de nota com centro (`centro_aviso_saldo` por remendo de texto: nunca recriar do zero). Nenhum dado mexido. Se "não deixa mudar uma conta" (códigos FM), o mês está fechado. Desfazer: os `_reverter.sql` (o do fechamento e os dois novos).
 
