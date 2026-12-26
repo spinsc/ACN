@@ -1,11 +1,16 @@
 // A aba "Veículos" do Fiscal e do Financeiro (16/12/2026, pedido do setor financeiro): cada carro que chega com nota de remessa precisa sair com a nota de retorno.
 // A baixa vem sozinha quando o XML do retorno é guardado no Conferidor de XML; enquanto isso, o número se digita aqui. Regras em FiscalVeiculos.ts.
+// Visual novo (etapa 21, 26/12/2026): no Fiscal, Lista com o carro ao lado, ou Tabela. No Financeiro, que ainda não migrou (etapa 20), só a Tabela.
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { mdiRefresh, mdiDownload } from '@mdi/js';
 import { Botao, Faixa, Selo, Chips, MenuAcoes, hojeISO, diaBR, type Familia, type ItemMenu } from './Interface';
 import { pedirTexto, mostrarAviso } from './Feedback';
 import { baixarPlanilha } from './ExportarPlanilha';
-import { Janela } from './FiscalCadastrosTela';
+import { AcoesVn, BarraVn, BuscaVn, DadosVn, SeloVn, TituloVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import type { TomVn } from './VisualNovoRegras';
+import { useListaOuTabela } from './VisualNovoUso';
+import { AbaFis, JanelaFis, VisoesFis } from './FiscalPecasVn';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { abrirOpPeloEndereco } from './OpNoEndereco';
 import { LinkDeArquivo } from './ArquivoPrivadoTela';
@@ -17,12 +22,12 @@ import {
 } from './FiscalVeiculos';
 import { lerVeiculos, registrarNoControle, cancelarRegistroDoVeiculo, procurarOps, type OpAchada } from './FiscalVeiculosDados';
 import type { UsuarioLogado } from './UsuarioLogado';
-import './fiscal.css';
 
 type Visao = 'veiculos' | 'sem_nota' | 'concessionarias';
 const VISOES: { id: Visao; rotulo: string }[] = [{ id: 'veiculos', rotulo: 'Veículos' }, { id: 'sem_nota', rotulo: 'OPs sem nota' }, { id: 'concessionarias', rotulo: 'Por concessionária' }];
 const NATUREZAS = [{ id: 'todas', rotulo: 'Todas as remessas' }, { id: 'industrializacao', rotulo: 'Industrialização' }, { id: 'demonstracao', rotulo: 'Demonstração' }, { id: 'outra', rotulo: 'Outras' }];
 const FAMILIA: Record<Situacao, Familia> = { falta_faturada: 'erro', falta_cancelada: 'erro', em_posse: 'atencao', retornado: 'ok', remessa_cancelada: 'neutro' };
+const TOM: Record<Situacao, TomVn> = { falta_faturada: 'ruim', falta_cancelada: 'ruim', em_posse: 'atencao', retornado: 'bom', remessa_cancelada: 'neutro' };
 
 export default function FiscalVeiculosTela({ currentUser, tela }: { currentUser: UsuarioLogado; tela: 'fiscal' | 'financeiro' }) {
   const [lido, setLido] = useState<LeituraDosVeiculos | null>(null);
@@ -31,7 +36,11 @@ export default function FiscalVeiculosTela({ currentUser, tela }: { currentUser:
   const [busca, setBusca] = useState('');
   const [retornoDe, setRetornoDe] = useState<LinhaDeVeiculo | null>(null);
   const [ligarDe, setLigarDe] = useState<LinhaDeVeiculo | null>(null);
+  const [escolhido, setEscolhido] = useState<string | null>(null);
+  const [ver, troca] = useListaOuTabela(tela, 'veiculos');
+  const embutida = tela !== 'fiscal';
   const [visao, setVisao] = useFiltroNoEndereco({ tela, aba: 'veiculos', chave: 'visao', padrao: 'veiculos', validar: v => VISOES.some(x => x.id === v) });
+  const mudarVisao = (v: string) => { setEscolhido(null); setVisao(v); };
   const [mostrar, setMostrar] = useFiltroNoEndereco({ tela, aba: 'veiculos', chave: 'mostrar', padrao: 'faltam', validar: mostrarValido });
   const [empresa, setEmpresa] = useFiltroNoEndereco({ tela, aba: 'veiculos', chave: 'empresa', padrao: 'todas', validar: filtroDeEmpresaValido });
   const [natureza, setNatureza] = useFiltroNoEndereco({ tela, aba: 'veiculos', chave: 'natureza', padrao: 'todas', validar: v => NATUREZAS.some(n => n.id === v) });
@@ -95,34 +104,77 @@ export default function FiscalVeiculosTela({ currentUser, tela }: { currentUser:
   };
 
   const cartao = (rot: string, val: number, sub: string, destino: Mostrar, alerta = false) => (
-    <button type="button" className={'acn-kpi clicavel acn-fveic-kpi' + (alerta && val ? ' acn-fveic-alerta' : '')} onClick={() => { setVisao('veiculos'); setMostrar(destino); }}>
+    <button type="button" className={'acn-kpi clicavel acn-fveic-kpi' + (alerta && val ? ' acn-fveic-alerta' : '')} onClick={() => { if (visao !== 'veiculos') mudarVisao('veiculos'); setMostrar(destino); }}>
       <span className="rot">{rot}</span><span className="val">{lido ? val : '—'}</span><span className="sub">{sub}</span>
     </button>
   );
   const linkOp = (opl: string) => <button type="button" className="acn-fveic-op" onClick={() => abrirOpPeloEndereco(opl)}>{opl}</button>;
 
+  const botaoSemNota = (o: OpSemRemessa, pequeno = true) => (o.semNotaId
+    ? <Botao pequeno={pequeno} onClick={() => void tirar(o.semNotaId, `Desfazer a anotação de que a OP ${o.op.opl} veio sem nota?`)}>Desfazer</Botao>
+    : <Botao pequeno={pequeno} onClick={() => void naoVeioNota(o)}>Não veio nota</Botao>);
+  const naLista = !embutida && ver === 'lista' && visao !== 'concessionarias';
+  const vazio = (nada: string) => (lendo ? 'Lendo…' : erro ? 'Sem leitura.' : nada);
+  const remessaHa = (l: LinhaDeVeiculo) => (!URGENTES.includes(l.situacao) && l.situacao !== 'em_posse' ? '' : `há ${diasDesde(l.dia, hoje) ?? '?'} dia(s)`);
+  const ajuda = <p className="acn-fcad-dica">Cada carro que chega com nota de remessa precisa sair com a nota de retorno. A baixa vem sozinha quando o XML do retorno é guardado no Conferidor de XML; antes disso, informe o número aqui.</p>;
+  const ajudaSemNota = <p className="acn-fcad-dica">OPs de adaptação na matriz com chassi e nenhuma nota de remessa no sistema. É só um aviso: às vezes a concessionária não envia. Se a nota existe, anexe-a na janela da OP ou guarde o XML em Notas de entrada.</p>;
+  const cartoes = (
+    <div className="acn-kpis">
+      {cartao('Carros com remessa', resumo.recebidos, `${resumo.comRetorno} já com retorno`, 'todas')}
+      {cartao('Falta o retorno', resumo.faltam, 'ainda sem nota de devolução', 'faltam')}
+      {cartao('Saiu sem retorno', resumo.urgentes, 'OP faturada ou cancelada', 'urgentes', true)}
+      {cartao('Remessa sem OP', resumo.semOp, 'ligue à OP', 'sem_op')}
+    </div>
+  );
+
   return (
-    <div className="acn-fveic">
-      <p className="acn-fcad-dica">Cada carro que chega com nota de remessa precisa sair com a nota de retorno. A baixa vem sozinha quando o XML do retorno é guardado no Conferidor de XML; antes disso, informe o número aqui.</p>
-      {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={() => void ler()}>Tentar de novo</Botao>}>Não foi possível ler o controle dos veículos: {erro}</Faixa>}
-      <div className="acn-kpis">
-        {cartao('Carros com remessa', resumo.recebidos, `${resumo.comRetorno} já com retorno`, 'todas')}
-        {cartao('Falta o retorno', resumo.faltam, 'ainda sem nota de devolução', 'faltam')}
-        {cartao('Saiu sem retorno', resumo.urgentes, 'OP faturada ou cancelada', 'urgentes', true)}
-        {cartao('Remessa sem OP', resumo.semOp, 'ligue à OP', 'sem_op')}
-      </div>
-      <Chips rotulo="Visão" ativo={visao} onChange={setVisao} itens={VISOES.map(v => ({ ...v, contagem: v.id === 'sem_nota' && semNotaAbertas ? semNotaAbertas : null }))} />
-      <div className="acn-fcad-barra">
-        <input className="acn-input acn-fveic-busca" placeholder="Buscar chassi, OP, cliente ou nota" value={busca} onChange={e => setBusca(e.target.value)} />
-        <Chips rotulo="Empresa" ativo={empresa} onChange={setEmpresa} itens={[...OPCOES_DO_FILTRO_DE_EMPRESA]} />
-        {visao !== 'sem_nota' && <select className="acn-input acn-fveic-sel" aria-label="Tipo de remessa" value={natureza} onChange={e => setNatureza(e.target.value)}>{NATUREZAS.map(n => <option key={n.id} value={n.id}>{n.rotulo}</option>)}</select>}
+    <AbaFis className="acn-fveic" embutida={embutida} rola={!naLista} aberta={!!escolhido}
+      visoes={<VisoesFis rotulo="Visão" ativo={visao} onChange={mudarVisao} itens={VISOES.map(v => ({ ...v, contagem: v.id === 'sem_nota' && semNotaAbertas ? semNotaAbertas : null }))} />}
+      barra={<BarraVn direita={<>
         <Botao pequeno icone={mdiRefresh} onClick={() => void ler()} disabled={lendo}>{lendo ? 'Lendo…' : 'Atualizar'}</Botao>
         <Botao pequeno icone={mdiDownload} onClick={() => void planilha()} disabled={!lido}>Planilha</Botao>
-      </div>
+        {!embutida && visao !== 'concessionarias' && troca}
+      </>}>
+        <BuscaVn valor={busca} onChange={setBusca} dica="Buscar chassi, OP, cliente ou nota" />
+        {visao !== 'sem_nota' && <select className="acn-input acn-select-mini" aria-label="Tipo de remessa" value={natureza} onChange={e => setNatureza(e.target.value)}>{NATUREZAS.map(n => <option key={n.id} value={n.id}>{n.rotulo}</option>)}</select>}
+        <Chips rotulo="Empresa" ativo={empresa} onChange={setEmpresa} itens={[...OPCOES_DO_FILTRO_DE_EMPRESA]} />
+        {visao === 'veiculos' && <Chips rotulo="Mostrar" ativo={mostrar} onChange={setMostrar} itens={MOSTRAR_VEICULOS.map(m => ({ ...m, contagem: m.id === 'urgentes' && resumo.urgentes ? resumo.urgentes : null }))} />}
+        {naLista && lido && <p className="acn-fis-resumo">{resumo.recebidos} carros com remessa, {resumo.comRetorno} já com retorno · {resumo.faltam} sem retorno · {resumo.urgentes} saíram sem retorno · {resumo.semOp} sem OP</p>}
+      </BarraVn>}
+      faixas={erro && <Faixa tom="erro" acao={<Botao pequeno onClick={() => void ler()}>Tentar de novo</Botao>}>Não foi possível ler o controle dos veículos: {erro}</Faixa>}>
 
-      {visao === 'veiculos' && (
-        <>
-          <Chips rotulo="Mostrar" ativo={mostrar} onChange={setMostrar} itens={MOSTRAR_VEICULOS.map(m => ({ ...m, contagem: m.id === 'urgentes' && resumo.urgentes ? resumo.urgentes : null }))} />
+      {naLista && visao === 'veiculos' && (
+        <ListaDetalhe<LinhaDeVeiculo> itens={visiveis} chave={l => l.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de carros"
+          linha={l => <ItemVn codigo={l.chassi} selo={<SeloVn tom={TOM[l.situacao]}>{ROTULO_DA_SITUACAO[l.situacao]}</SeloVn>} titulo={l.emitente || '—'}
+            sub={[`nota ${l.numero || '—'} de ${diaBR(l.dia) || 'sem dia'}`, remessaHa(l), l.op ? l.op.opl : 'sem OP', l.retorno ? `retorno ${l.retorno.numero}` : ''].filter(Boolean).join(' · ')} />}
+          detalhe={l => (<>
+            <TituloVn selos={<><SeloVn tom={TOM[l.situacao]}>{ROTULO_DA_SITUACAO[l.situacao]}</SeloVn>{!l.op && <SeloVn tom="atencao">Sem OP</SeloVn>}</>} sub={l.emitente || undefined}>{l.chassi}</TituloVn>
+            <DadosVn dados={[
+              { rotulo: 'Nota de remessa', valor: <>nº {l.numero || '—'}<small>{[diaBR(l.dia) || 'sem dia', l.empresa, ROTULO_DA_NATUREZA[l.natureza], remessaHa(l), l.origem === 'anexo' && 'anexada na OP'].filter(Boolean).join(' · ')}</small></> },
+              { rotulo: 'Nota de retorno', valor: l.retorno ? <>nº {l.retorno.numero}<small>{diaBR(l.retorno.dia)}{l.retorno.manual && ` · digitado por ${l.retorno.por || '—'}`}</small></> : '—' },
+              { rotulo: 'Nota de venda', valor: l.op?.numero_nf || '—' },
+              { rotulo: 'OP', valor: l.op ? <>{linkOp(l.op.opl)}<small>{l.op.cliente}{l.outrasOps > 0 && ` · +${l.outrasOps} OP(s) com este chassi`}</small></> : '—' },
+            ]} />
+            {l.arquivo && <p><LinkDeArquivo valor={l.arquivo} nome={`remessa-${l.numero || l.chassi}`}>ver arquivo</LinkDeArquivo></p>}
+            <AcoesVn>{menuDaLinha(l).filter(m => !m.oculto).map((m, n) => <Botao key={String(m.rotulo)} variante={m.perigo ? 'perigo-sec' : n === 0 ? 'primario' : 'secundario'} onClick={m.onClick}>{m.rotulo}</Botao>)}</AcoesVn>
+          </>)}
+          aviso={!visiveis.length && <div className="acn-empty">{vazio('Nenhum carro nesta lista.')}</div>}
+          semEscolha={<div className="acn-pcp-inicio">{ajuda}{cartoes}</div>} />
+      )}
+      {naLista && visao === 'sem_nota' && (
+        <ListaDetalhe<OpSemRemessa> itens={semNotaVisiveis} chave={o => o.op.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de OPs"
+          linha={o => <ItemVn codigo={o.op.opl} selo={<>{o.semNotaId && <SeloVn>Veio sem nota</SeloVn>}{o.chassiRuim && <SeloVn tom="atencao">Chassi incompleto</SeloVn>}</>} titulo={o.op.cliente || '—'} sub={[o.op.chassi, o.op.status].filter(Boolean).join(' · ')} />}
+          detalhe={o => (<>
+            <TituloVn selos={o.semNotaId ? <SeloVn>Veio sem nota</SeloVn> : <SeloVn tom="atencao">Sem nota de remessa</SeloVn>} sub={o.op.cliente || undefined}>{linkOp(o.op.opl)}</TituloVn>
+            <DadosVn dados={[{ rotulo: 'Chassi', valor: <>{o.op.chassi}{o.chassiRuim && <small>Chassi incompleto</small>}</>, tom: o.chassiRuim ? 'atencao' : undefined }, { rotulo: 'Etapa', valor: o.op.status }, { rotulo: 'Anotação', valor: o.semNotaId ? <>{o.motivo}<small>{o.por}</small></> : '—' }]} />
+            <AcoesVn>{botaoSemNota(o, false)}</AcoesVn>
+          </>)}
+          aviso={!semNotaVisiveis.length && <div className="acn-empty">{vazio('Nenhuma OP nesta lista.')}</div>}
+          semEscolha={<div className="acn-pcp-inicio">{ajudaSemNota}{cartoes}</div>} />
+      )}
+
+      {!naLista && <>{ajuda}{cartoes}</>}
+      {!naLista && visao === 'veiculos' && (
           <div className="acn-rolagem">
             <table className="acn-tabela acn-densa">
               <thead><tr><th>Situação</th><th>Chassi</th><th>Nota de remessa</th><th>Concessionária</th><th>OP</th><th>Nota de retorno</th><th>Nota de venda</th><th>Ações</th></tr></thead>
@@ -147,12 +199,11 @@ export default function FiscalVeiculosTela({ currentUser, tela }: { currentUser:
               </tbody>
             </table>
           </div>
-        </>
       )}
 
-      {visao === 'sem_nota' && (
+      {!naLista && visao === 'sem_nota' && (
         <>
-          <p className="acn-fcad-dica">OPs de adaptação na matriz com chassi e nenhuma nota de remessa no sistema. É só um aviso: às vezes a concessionária não envia. Se a nota existe, anexe-a na janela da OP ou guarde o XML em Notas de entrada.</p>
+          {ajudaSemNota}
           <div className="acn-rolagem">
             <table className="acn-tabela acn-densa">
               <thead><tr><th>OP</th><th>Cliente</th><th>Chassi</th><th>Etapa</th><th>Anotação</th><th>Ações</th></tr></thead>
@@ -163,9 +214,7 @@ export default function FiscalVeiculosTela({ currentUser, tela }: { currentUser:
                     <td className="acn-fcad-mono">{o.op.chassi}{o.chassiRuim && <div><Selo familia="atencao" ponto={false}>Chassi incompleto</Selo></div>}</td>
                     <td>{o.op.status}</td>
                     <td>{o.semNotaId ? <span>{o.motivo}<span className="acn-fraco"> ({o.por})</span></span> : '—'}</td>
-                    <td>{o.semNotaId
-                      ? <Botao pequeno onClick={() => void tirar(o.semNotaId, `Desfazer a anotação de que a OP ${o.op.opl} veio sem nota?`)}>Desfazer</Botao>
-                      : <Botao pequeno onClick={() => void naoVeioNota(o)}>Não veio nota</Botao>}</td>
+                    <td>{botaoSemNota(o)}</td>
                   </tr>
                 ))}
                 {!semNotaVisiveis.length && <tr><td colSpan={6} className="acn-centro acn-fraco">{lendo ? 'Lendo…' : erro ? 'Sem leitura.' : 'Nenhuma OP nesta lista.'}</td></tr>}
@@ -198,7 +247,7 @@ export default function FiscalVeiculosTela({ currentUser, tela }: { currentUser:
       {ligarDe && <ModalDeLigar linha={ligarDe} onClose={() => setLigarDe(null)} aoLigar={async opId => {
         if (await gravar({ tipo: 'vinculo_op', chassi: ligarDe.chassi, remessa_chave: ligarDe.chave || null, op_id: opId }, 'Carro ligado à OP.')) setLigarDe(null);
       }} />}
-    </div>
+    </AbaFis>
   );
 }
 
@@ -218,7 +267,7 @@ function ModalDoRetorno({ linha, hoje, onClose, aoSalvar }: { linha: LinhaDeVeic
     setOcupado(false);
   };
   return (
-    <Janela pequena titulo={`Nota de retorno · ${linha.chassi}`} onClose={onClose}
+    <JanelaFis pequena titulo={`Nota de retorno · ${linha.chassi}`} onClose={onClose}
       rodape={<><Botao onClick={onClose}>Cancelar</Botao><Botao variante="primario" onClick={() => void salvar()} disabled={ocupado}>{ocupado ? 'Salvando…' : 'Salvar'}</Botao></>}>
       <p className="acn-fcad-dica">Remessa nº {linha.numero || '—'} de {linha.emitente || 'concessionária'}.</p>
       {erro && <Faixa tom="erro">{erro}</Faixa>}
@@ -230,7 +279,7 @@ function ModalDoRetorno({ linha, hoje, onClose, aoSalvar }: { linha: LinhaDeVeic
           {OPCOES_DE_EMPRESA.map(o => <option key={o.valor} value={o.valor}>{o.rotulo}</option>)}
         </select>
       </label>
-    </Janela>
+    </JanelaFis>
   );
 }
 
@@ -248,10 +297,10 @@ function ModalDeLigar({ linha, onClose, aoLigar }: { linha: LinhaDeVeiculo; onCl
   const achadas = curta || procurando ? [] : achado?.ops || [];
   const escolher = async (id: string) => { if (ocupado) return; setOcupado(true); await aoLigar(id); setOcupado(false); };
   return (
-    <Janela titulo={`Ligar a uma OP · ${linha.chassi}`} onClose={onClose} rodape={<Botao onClick={onClose}>Fechar</Botao>}>
+    <JanelaFis titulo={`Ligar a uma OP · ${linha.chassi}`} onClose={onClose} rodape={<Botao onClick={onClose}>Fechar</Botao>}>
       <p className="acn-fcad-dica">Procure pelo número da OP, pelo cliente ou pelo chassi (3 letras ou mais). {!chassiValido(linha.chassi) && 'O chassi da nota está incompleto.'}</p>
       {!procurando && achado?.erro && <Faixa tom="erro">Não foi possível procurar a OP: {achado.erro}</Faixa>}
-      <input className="acn-input" placeholder="Buscar OP, cliente ou chassi" value={busca} onChange={e => setBusca(e.target.value)} data-acn-nao-suja autoFocus />
+      <input className="acn-input acn-fis-larga" placeholder="Buscar OP, cliente ou chassi" aria-label="Buscar OP, cliente ou chassi" value={busca} onChange={e => setBusca(e.target.value)} data-acn-nao-suja autoFocus />
       <ul className="acn-fveic-ops">
         {achadas.map(o => (
           <li key={o.id}>
@@ -261,6 +310,6 @@ function ModalDeLigar({ linha, onClose, aoLigar }: { linha: LinhaDeVeiculo; onCl
         ))}
         {!achadas.length && <li className="acn-fraco">{curta ? 'Digite ao menos 3 letras.' : procurando ? 'Procurando…' : achado?.erro ? 'Sem leitura.' : 'Nenhuma OP encontrada.'}</li>}
       </ul>
-    </Janela>
+    </JanelaFis>
   );
 }

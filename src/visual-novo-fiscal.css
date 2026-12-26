@@ -54,3 +54,85 @@ html body .acn-fis:not(.acn-vn-rola) .acn-barra-selecao:not(#acn) { position: st
 /* os números do alto, onde o meio da tela não aparece */
 .acn-fis .acn-fis-resumo { display: none; margin: 0; font-size: 13px; color: var(--acn-vn-apagado); }
 @container (max-width: 859px) { .acn-fis .acn-fis-resumo { display: block; flex: 1 1 100%; order: 4; } }
+
+/* ── As outras abas (segunda fatia, 26/12/2026): Notas emitidas, Veículos, Cadastros fiscais, Conferidor e Estoque por empresa. A moldura é a AbaFis (FiscalPecasVn.tsx) ── */
+.acn-fis-visoes { padding: 10px 18px 0; }
+.acn-fis-visoes .acn-chips { flex-wrap: wrap; }
+.acn-fis-visoes:last-child { padding-bottom: 10px; }
+html body .acn-fis .acn-pcp-topo select.acn-input:not(#acn) { flex: 0 1 auto; width: auto; max-width: 210px; min-height: 40px; }
+.acn-fis .acn-pcp-topo .acn-vn-busca { flex: 1 1 220px; max-width: 320px; }
+.acn-fis .acn-ajuda { margin: 0 0 12px; font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-fis .acn-fcad-dica { font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-fis .acn-pcp-inicio > p { margin: 0 0 12px; }
+.acn-fis .acn-rolagem { margin-top: 12px; }
+.acn-fis-cartoes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 12px; }
+.acn-fis .acn-vn-linha > :first-child { color: var(--acn-vn-apagado); }
+.acn-fis .acn-vn-linha > :first-child strong { color: var(--acn-vn-tinta); }
+.acn-vn .acn-fis-ficha > .acn-fcad-secao:first-child, .acn-vn .acn-fis-ficha > .acn-fcad-dica + .acn-fcad-secao { margin-top: 0; padding-top: 0; border-top: 0; }
+.acn-vn .acn-fis-ficha { margin-top: 10px; }
+html body .acn-vn .acn-input.acn-fis-larga:not(#acn) { width: 100%; box-sizing: border-box; }
+.acn-fis-embutida .acn-pcp-topo { border: 0; }
+.acn-fis-embutida :is(.acn-fis-visoes, .acn-vn-barra, .acn-pcp-faixas) { padding-inline: 0; }
+
+/* peças do Fiscal (fiscal.css) dentro da tela e da janela novas */
+.acn-vn :is(.acn-fcad-campo, .acn-freg-manda) :is(.acn-label, dt) { font-size: 13px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--acn-vn-texto); }
+html body .acn-vn .acn-fcad-campo .acn-input:not(#acn) { min-height: 40px; }
+html body .acn-vn .acn-fcad-campo select.acn-input:not(#acn) { height: auto; }
+.acn-vn .acn-fcad-marca input { width: 18px; height: 18px; accent-color: var(--acn-vn-acao); }
+.acn-vn .acn-fcad-marca { min-height: 32px; }
+.acn-vn .acn-fcad-dados dt { color: var(--acn-vn-apagado); }
+.acn-vn .acn-fcad-dados dd { font-size: 14px; }
+.acn-vn :is(.acn-fcad-guardar, .acn-fcad-barra-lote, .acn-freg-resultado) { border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-vn .acn-fcad-barra-lote { margin: 0 0 10px; }
+.acn-vn-ferramentas > .acn-fcad-barra-lote { margin: 0; padding: 0; border: 0; }
+.acn-vn-ferramentas > .acn-fcad-barra-lote select { max-width: 100%; }
+.acn-vn .acn-fcad-soltar { border-color: var(--acn-vn-borda); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-vn .acn-fcad-soltar[data-sobre='1'] { border-color: var(--acn-vn-link); background: var(--acn-vn-escolhido); }
+.acn-vn .acn-fcad-soltar[data-compacta] { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-start; gap: 6px 12px; margin: 10px 18px 0; padding: 6px 12px; text-align: left; }
+.acn-vn .acn-fcad-soltar[data-compacta] > .acn-fcad-acoes { margin-left: auto; }
+.acn-fis-conjunto { max-width: 900px; margin: 0 auto; padding: 0 0 24px; text-align: left; color: var(--acn-vn-texto); }
+.acn-vn .acn-fcad-achado { font-size: 14px; }
+.acn-vn .acn-fcad-achado > .acn-selo { flex: 0 0 auto; }
+.acn-vn .acn-fcad-chave { font-size: 13px; }
+.acn-vn .acn-emis-pre { font-size: 12px; }
+.acn-vn .acn-flev-sel { max-width: 100%; }
+
+/* os cartões dos Veículos, que filtram a lista */
+.acn-fis .acn-kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; margin: 12px 0; }
+html body .acn-vn.acn-fis .acn-kpi.clicavel:not(#acn) { display: grid; gap: 2px; padding: 9px 14px; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); box-shadow: none; text-align: left; }
+html body .acn-vn.acn-fis .acn-kpi.clicavel:hover:not(#acn) { border-color: var(--acn-vn-link); background: var(--acn-vn-escolhido); }
+.acn-vn.acn-fis .acn-kpi :is(.rot, .sub) { font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--acn-vn-apagado); }
+.acn-vn.acn-fis .acn-kpi .val { font-size: 17px; font-weight: 700; color: var(--acn-vn-tinta); }
+html body .acn-vn.acn-fis .acn-kpi.acn-fveic-alerta:not(#acn) { border-color: var(--acn-vn-ruim-borda); background: var(--acn-vn-ruim-fundo); }
+.acn-vn.acn-fis .acn-kpi.acn-fveic-alerta :is(.rot, .val, .sub) { color: var(--acn-vn-ruim); }
+html body .acn-vn button.acn-fveic-op:not(#acn) { display: inline-flex; align-items: center; min-height: 32px; font: inherit; font-weight: 700; color: var(--acn-vn-link); text-align: left; }
+.acn-vn .acn-fveic-ops li { border-color: var(--acn-vn-linha); border-radius: 8px; background: var(--acn-vn-folha); }
+@media (pointer: coarse) { html body .acn-vn button.acn-fveic-op:not(#acn) { min-height: 40px; } }
+@media (max-width: 639.98px) {
+  .acn-fis-visoes { padding: 8px 12px 0; }
+  .acn-vn .acn-fcad-soltar[data-compacta] { margin: 8px 12px 0; }
+  .acn-fis .acn-pcp-topo .acn-vn-busca { max-width: none; flex-basis: 100%; }
+  .acn-fis .acn-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+/* visões que não cabem numa linha correm para o lado, para a lista não sumir */
+@container (max-width: 859px) { .acn-fis-visoes .acn-chips { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 4px; } .acn-fis-visoes .acn-chips > button { flex: 0 0 auto; white-space: nowrap; } }
+/* a célula de botões continua célula: com `flex` a borda dela saía fora da linha */
+html body .acn-vn.acn-fis td.acn-fcad-acoes:not(#acn) { display: table-cell; white-space: nowrap; text-align: right; }
+.acn-fis .acn-pcp-bloco-corpo > .acn-fcad-dica { margin: 0 0 10px; }
+.acn-fis .acn-freg-resultado { margin-top: 14px; }
+.acn-vn .acn-fis-jan > .acn-fcad-secao-tit { margin-top: 6px; font-size: 14px; }
+@media (min-width: 860px) { .acn-fis .acn-vn-barra > .acn-chips + .acn-chips { margin-left: 4px; padding-left: 12px; border-left: 1px solid var(--acn-vn-borda); } }
+html body .acn-vn.acn-fis .acn-kpi.clicavel:not(#acn) { grid-template-columns: minmax(0, 1fr); }
+.acn-vn.acn-fis .acn-kpi.clicavel > span { min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+@container (max-width: 859px) {
+  .acn-fis-visoes .acn-chips, .acn-fis .acn-vn-barra > .acn-chips { display: flex; flex-wrap: nowrap; width: 100%; max-width: 100%; overflow-x: auto; padding-bottom: 4px !important; }
+  .acn-fis .acn-vn-barra > .acn-chips > button { flex: 0 0 auto; white-space: nowrap; }
+  html body .acn-fis .acn-pcp-topo select.acn-input:not(#acn) { flex: 1 1 90px; min-width: 0; }
+}
+@media (max-width: 639.98px) {
+  .acn-fis-moldura > .acn-vn-tela.acn-fis:not(.acn-vn-rola) { min-height: 690px; }   /* celular baixo: a área rola um pouco, e a lista não some embaixo dos filtros */
+  html body .acn-vn.acn-fis td .acn-selo:not(#acn) { height: auto; max-width: 100%; white-space: normal; }
+}
+/* com uma nota aberta em tela estreita, a área de soltar também sai do caminho */
+@container (max-width: 859px) { .acn-vn .acn-pcp-topo[data-aberta] > .acn-fcad-soltar[data-compacta] { display: none; } }
+.acn-fis .acn-fcad-guardar + .acn-faixa { margin-top: 10px; }

@@ -11,7 +11,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
 import type { Livre } from './LivreTipos';
 
-export default function FiscalClienteCampos({ clienteId, currentUser, podeEditar }: { clienteId: string; currentUser: UsuarioLogado; podeEditar?: unknown }) {
+export default function FiscalClienteCampos({ clienteId, currentUser, podeEditar, aoSalvar }: { clienteId: string; currentUser: UsuarioLogado; podeEditar?: unknown; /** gravou: quem hospeda a ficha relê a lista */ aoSalvar?: () => void }) {
   const [linha, setLinha] = useState<Livre | null>(null);          // a linha gravada (ou null = ninguém respondeu)
   const [form, setForm] = useState({ ...FISCAL_CLIENTE_VAZIO });
   const [carregando, setCarregando] = useState(!!clienteId);
@@ -46,6 +46,7 @@ export default function FiscalClienteCampos({ clienteId, currentUser, podeEditar
     setOcupado(false);
     if (!r.ok) { setAviso({ tom: 'erro', texto: r.erro }); return; }
     setLinha(r.linha); setForm(formDoFiscalCliente(r.linha)); setAlterado(false);
+    aoSalvar?.();
     setAviso({ tom: 'sucesso', texto: 'Dados fiscais salvos.' });
   };
 

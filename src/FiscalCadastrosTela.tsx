@@ -1,9 +1,9 @@
 // A aba "Cadastros fiscais" do Fiscal (preparação do módulo fiscal, 26/11/2026): as empresas que emitem a nota, as transportadoras e o relatório do que falta preencher nos clientes e nos itens.
 // As regras estão em FiscalRegras.ts, a leitura e a gravação em FiscalDados.ts e as tabelas em supabase/sql/fiscal_cadastros.sql. Nada aqui emite nota: é a preparação.
+// Visual novo (etapa 21, 26/12/2026): empresas, transportadoras, clientes, itens e OPs em Lista, com a ficha ao lado, ou em Tabela. Tipos de nota, Regras e Emissão de teste são páginas.
 import React, { useEffect, useMemo, useState } from 'react';
 import type { Opl } from './OpTipo';
-import { mdiClose, mdiPlus, mdiMagnify, mdiPencilOutline, mdiCancel, mdiRestore, mdiRefresh, mdiDownload } from '@mdi/js';
-import Icone from './Icone';
+import { mdiClose, mdiPlus, mdiPencilOutline, mdiCancel, mdiRestore, mdiRefresh, mdiDownload } from '@mdi/js';
 import { Botao, Faixa, Selo, Chips } from './Interface';
 import { confirmar } from './Feedback';
 import { combinaBusca } from './SearchUtils';
@@ -28,14 +28,29 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import {
   OPCOES_CRT, ORIGENS_FISCAIS, UFS, formDoEmitente, faltasDoEmitente, formDaTransportadora, faltasDoCliente, faltasDoItem, CAMPOS_FISCAIS_DO_CLIENTE, CAMPOS_FISCAIS_DO_ITEM, soDigitos, formatarNcm,
 } from './FiscalRegras';
+import { AcoesVn, BarraVn, BuscaVn, CartaoVn, DadosVn, LinhaVn, ParteVn, SeloVn, TituloVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { useListaOuTabela } from './VisualNovoUso';
+import { marcarDetalheGravado } from './JanelaFecharFora';
+import { AbaFis, JanelaFis, VisoesFis } from './FiscalPecasVn';
 import './fiscal.css';
 import type { Cliente } from './DominioTipos';
 import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.fiscal';
 import type { GrupoDeLigacao } from './FiscalLigacaoDaOp';
 
+type Tabelas = Database['public']['Tables'];
+type Emitente = Tabelas['fiscal_emitentes']['Row'];
+type Transportadora = Tabelas['fiscal_transportadoras']['Row'];
+/** As colunas que as listas de pendências leem do cadastro. */
+type ClienteDaLista = Pick<Tabelas['clientes']['Row'], 'id' | 'nome' | 'tipo' | 'documento' | 'cidade' | 'estado'>;
+type ItemDaLista = Pick<Tabelas['cadastro_itens']['Row'], 'id' | 'codigo' | 'nome' | 'unidade' | 'ncm' | 'ipi_pct' | 'ativo'>;
+
 /** O que cada lista de pendências desenha: a linha do cadastro e o que falta preencher nela. */
-type LinhaCli = { c: Livre; falta: string[] };
-type LinhaItem = { it: Livre; falta: string[] };
+type LinhaCli = { c: ClienteDaLista; falta: string[] };
+type LinhaItem = { it: ItemDaLista; falta: string[] };
+/** O que toda visão dos Cadastros recebe: os botões das visões e a troca Lista ou Tabela. */
+type PropsDaVisao = { currentUser: UsuarioLogado; visoes: React.ReactNode; ver: 'lista' | 'tabela'; troca: React.ReactNode };
 type Aviso = { tom: 'ok' | 'erro'; texto: string } | null;
 
 const LIMITE_NA_TELA = 200;   // linhas desenhadas por vez nas listas de pendências (a busca e os filtros afinam; o aviso diz quantas ficaram de fora)
@@ -46,7 +61,10 @@ const Campo = ({ id, rotulo, largo = false, dica = undefined, children }: { id: 
   </div>
 );
 
-/** Moldura de janela dos cadastros (a janela do sistema: cabeçalho, corpo que rola e rodapé fixo). */
+/** Os dados de um cadastro em linhas; o que está vazio aparece como "—". */
+const Linhas = ({ titulo, linhas }: { titulo: string; linhas: [string, React.ReactNode][] }) => <CartaoVn titulo={titulo}>{linhas.map(([nome, valor]) => <LinhaVn key={nome} nome={nome}>{valor || '—'}</LinhaVn>)}</CartaoVn>;
+
+/** A janela antiga: ainda serve às Notas de entrada (próxima fatia da etapa 21) e ao Financeiro (etapa 20). As abas migradas usam a JanelaFis. */
 export function Janela({ titulo, onClose, pequena = false, children, rodape = undefined }: { titulo: string; onClose: () => void; pequena?: boolean; children?: React.ReactNode; rodape?: React.ReactNode }) {
   return (
     <div className="modal-overlay">
@@ -60,7 +78,7 @@ export function Janela({ titulo, onClose, pequena = false, children, rodape = un
 }
 
 // ═══ Empresas que emitem a nota ═══════════════════════════════════════════════════════════════
-function ModalEmitente({ emitente, currentUser, onClose, aoSalvar }: { emitente: Livre; currentUser: UsuarioLogado; onClose: () => void; aoSalvar: (linha: Livre | null) => void }) {
+function ModalEmitente({ emitente, currentUser, onClose, aoSalvar }: { emitente: Emitente; currentUser: UsuarioLogado; onClose: () => void; aoSalvar: (linha: Livre | null) => void }) {
   const [form, setForm] = useState(() => formDoEmitente(emitente));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -76,8 +94,8 @@ function ModalEmitente({ emitente, currentUser, onClose, aoSalvar }: { emitente:
     aoSalvar(r.linha);
   };
   return (
-    <Janela titulo={`Empresa emitente — ${emitente.codigo}`} onClose={onClose}
-      rodape={<><Botao onClick={onClose}>Cancelar</Botao><Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : 'Salvar'}</Botao></>}>
+    <JanelaFis titulo={`Empresa emitente — ${emitente.codigo}`} onClose={onClose}
+      rodape={<><Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : 'Salvar'}</Botao><Botao onClick={onClose}>Cancelar</Botao></>}>
       <Faixa tom="info">O certificado digital (A1) e a senha dele <strong>não se cadastram aqui</strong>: vão direto ao serviço de emissão, entregues pelo responsável, nunca por e-mail e nunca neste sistema.</Faixa>
       <div className="acn-fcad-grade">
         <Campo id="em-razao" rotulo="Razão social" largo><input id="em-razao" className="acn-input" value={form.razao_social} onChange={e => set('razao_social', e.target.value)} /></Campo>
@@ -105,20 +123,41 @@ function ModalEmitente({ emitente, currentUser, onClose, aoSalvar }: { emitente:
         <Campo id="em-obs" rotulo="Observação" largo><textarea id="em-obs" className="acn-input" rows={3} value={form.observacao} onChange={e => set('observacao', e.target.value)} /></Campo>
       </div>
       {erro && <Faixa tom="erro">{erro}</Faixa>}
-    </Janela>
+    </JanelaFis>
   );
 }
 
-function EmpresasEmitentes({ currentUser, podeEditar }: { currentUser: UsuarioLogado; podeEditar?: boolean }) {
-  const [dados, setDados] = useState<{ lista: Livre[]; erro: string; lido: boolean }>({ lista: [], erro: '', lido: false });
-  const [modal, setModal] = useState<Livre | null>(null);
+function EmpresasEmitentes({ currentUser, podeEditar, visoes, ver, troca }: PropsDaVisao & { podeEditar?: boolean }) {
+  const [escolhido, setEscolhido] = useState<string | null>(null);
+  const [dados, setDados] = useState<{ lista: Emitente[]; erro: string; lido: boolean }>({ lista: [], erro: '', lido: false });
+  const [modal, setModal] = useState<Emitente | null>(null);
   const carregar = () => lerEmitentes().then(r => setDados({ ...r, lido: true }));
   useEffect(() => { carregar(); }, []);
   const crtRotulo = (c: unknown) => (OPCOES_CRT.find(o => o.valor === Number(c))?.rotulo || '—');
+  const naLista = ver === 'lista';
+  const ajuda = <p className="acn-ajuda">As empresas que vão emitir a nota. O Fiscal usa estes dados para validar cada nota (regime, série, endereço). O certificado digital não mora aqui.{!podeEditar && ' Quem preenche: Admin, gerentes e a equipe do Fiscal.'}</p>;
+  const vazia = dados.lido && !dados.lista.length && !dados.erro;
   return (
-    <div>
-      <div className="acn-ajuda">As empresas que vão emitir a nota. O Fiscal usa estes dados para validar cada nota (regime, série, endereço). O certificado digital não mora aqui.</div>
-      {dados.erro && <Faixa tom="erro">Não foi possível ler as empresas ({dados.erro}).</Faixa>}
+    <AbaFis visoes={visoes} rola={!naLista} aberta={!!escolhido} barra={<BarraVn direita={troca}><span /></BarraVn>}
+      faixas={dados.erro && <Faixa tom="erro">Não foi possível ler as empresas ({dados.erro}).</Faixa>}>
+      {naLista ? (
+        <ListaDetalhe<Emitente> itens={dados.lista} chave={e => e.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de empresas"
+          linha={e => { const falta = faltasDoEmitente(e); return <ItemVn codigo={e.codigo} selo={falta.length ? <SeloVn tom="atencao">Faltam {falta.length}</SeloVn> : <SeloVn tom="bom">Completo</SeloVn>} titulo={e.razao_social} sub={[formatarDocumento(e.cnpj), crtRotulo(e.crt)].filter(Boolean).join(' · ')} />; }}
+          detalhe={e => { const falta = faltasDoEmitente(e); return (<>
+            <TituloVn selos={falta.length ? <SeloVn tom="atencao">Faltam {falta.length}</SeloVn> : <SeloVn tom="bom">Completo</SeloVn>} sub={e.razao_social || undefined}>{e.codigo}</TituloVn>
+            {falta.length > 0 && <p className="acn-fcad-dica">Falta: {falta.join(', ')}</p>}
+            <DadosVn dados={[{ rotulo: 'CNPJ', valor: formatarDocumento(e.cnpj) || '—' }, { rotulo: 'Regime', valor: crtRotulo(e.crt) }, { rotulo: 'Série da NF-e', valor: `${e.serie_nfe ?? '—'}${e.serie_nfe_nova ? ` → ${e.serie_nfe_nova} (nova)` : ''}` }]} />
+            <div className="acn-fis-cartoes">
+              <Linhas titulo="Cadastro" linhas={[['Nome fantasia', e.nome_fantasia], ['Inscrição estadual', e.inscricao_estadual], ['Inscrição municipal', e.inscricao_municipal], ['CNAE principal', e.cnae], ['Série da NFS-e', e.serie_nfse]]} />
+              <Linhas titulo="Endereço e contato" linhas={[['Rua', [e.logradouro, e.numero, e.complemento].filter(Boolean).join(', ')], ['Bairro', e.bairro], ['Cidade', [e.cidade, e.uf].filter(Boolean).join(' / ')], ['CEP', e.cep], ['Código IBGE', e.codigo_ibge], ['Telefone', e.telefone], ['E-mail do fiscal', e.email_fiscal]]} />
+            </div>
+            {e.observacao && <ParteVn titulo="Observação"><div className="acn-pcp-caixa">{e.observacao}</div></ParteVn>}
+            {podeEditar && <AcoesVn><Botao variante="primario" icone={mdiPencilOutline} aria-label={`Editar ${e.codigo}`} onClick={() => setModal(e)}>Editar</Botao></AcoesVn>}
+          </>); }}
+          aviso={!dados.lido ? <div className="acn-empty">Carregando…</div> : vazia && <div className="acn-empty">Nenhuma empresa cadastrada.</div>}
+          semEscolha={<div className="acn-pcp-inicio"><p>Escolha uma empresa para ver o cadastro.</p>{ajuda}</div>} />
+      ) : (<>
+        {ajuda}
       <div className="acn-rolagem">
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Empresa</th><th>CNPJ</th><th>Regime</th><th>Série da NF-e</th><th>Cadastro</th>{podeEditar && <th>Ações</th>}</tr></thead>
@@ -141,14 +180,13 @@ function EmpresasEmitentes({ currentUser, podeEditar }: { currentUser: UsuarioLo
           </tbody>
         </table>
       </div>
-      {!podeEditar && <div className="acn-ajuda">Quem preenche: Admin, gerentes e a equipe do Fiscal.</div>}
+      </>)}
       {modal && <ModalEmitente emitente={modal} currentUser={currentUser} onClose={() => setModal(null)} aoSalvar={() => { setModal(null); carregar(); }} />}
-    </div>
-  );
-}
+    </AbaFis>
+  );}
 
 // ═══ Transportadoras ═════════════════════════════════════════════════════════════════════════
-function ModalTransportadora({ transportadora, currentUser, onClose, aoSalvar }: { transportadora?: Livre | null; currentUser: UsuarioLogado; onClose: () => void; aoSalvar: (linha: Livre | null) => void }) {
+function ModalTransportadora({ transportadora, currentUser, onClose, aoSalvar }: { transportadora?: Transportadora | null; currentUser: UsuarioLogado; onClose: () => void; aoSalvar: (linha: Livre | null) => void }) {
   const [form, setForm] = useState(() => formDaTransportadora(transportadora));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
@@ -164,8 +202,8 @@ function ModalTransportadora({ transportadora, currentUser, onClose, aoSalvar }:
     aoSalvar(r.linha);
   };
   return (
-    <Janela titulo={transportadora ? 'Editar transportadora' : 'Cadastrar transportadora'} onClose={onClose}
-      rodape={<><Botao onClick={onClose}>Cancelar</Botao><Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : (transportadora ? 'Salvar' : 'Cadastrar')}</Botao></>}>
+    <JanelaFis titulo={transportadora ? 'Editar transportadora' : 'Cadastrar transportadora'} onClose={onClose}
+      rodape={<><Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : (transportadora ? 'Salvar' : 'Cadastrar')}</Botao><Botao onClick={onClose}>Cancelar</Botao></>}>
       <div className="acn-fcad-grade">
         <Campo id="tr-nome" rotulo="Nome *" largo dica="Como o pessoal a conhece."><input id="tr-nome" className="acn-input" autoFocus value={form.nome} onChange={e => set('nome', e.target.value)} /></Campo>
         <Campo id="tr-razao" rotulo="Razão social"><input id="tr-razao" className="acn-input" value={form.razao_social} onChange={e => set('razao_social', e.target.value)} /></Campo>
@@ -185,15 +223,16 @@ function ModalTransportadora({ transportadora, currentUser, onClose, aoSalvar }:
         <Campo id="tr-obs" rotulo="Observação" largo><textarea id="tr-obs" className="acn-input" rows={2} value={form.observacao} onChange={e => set('observacao', e.target.value)} /></Campo>
       </div>
       {erro && <Faixa tom="erro">{erro}</Faixa>}
-    </Janela>
+    </JanelaFis>
   );
 }
 
-function TransportadorasFiscais({ currentUser, podeEditar }: { currentUser: UsuarioLogado; podeEditar?: boolean }) {
-  const [dados, setDados] = useState<{ lista: Livre[]; erro: string; lido: boolean }>({ lista: [], erro: '', lido: false });
+function TransportadorasFiscais({ currentUser, podeEditar, visoes, ver, troca }: PropsDaVisao & { podeEditar?: boolean }) {
+  const [escolhido, setEscolhido] = useState<string | null>(null);
+  const [dados, setDados] = useState<{ lista: Transportadora[]; erro: string; lido: boolean }>({ lista: [], erro: '', lido: false });
   const [busca, setBusca] = useState('');
   const [situacao, setSituacao] = useState('ativos');
-  const [modal, setModal] = useState<Livre | null>(null);
+  const [modal, setModal] = useState<{ t?: Transportadora } | null>(null);
   const [aviso, setAviso] = useState('');
   const carregar = () => lerTransportadoras().then(r => setDados({ ...r, lido: true }));
   useEffect(() => { carregar(); }, []);
@@ -202,27 +241,49 @@ function TransportadorasFiscais({ currentUser, podeEditar }: { currentUser: Usua
     if (situacao === 'inativos' && t.ativo) return false;
     return !busca.trim() || combinaBusca([t.nome, t.razao_social, t.documento, formatarDocumento(t.documento), t.cidade, t.uf].join(' '), busca);
   }), [dados.lista, busca, situacao]);
-  const mudarAtivo = async (t: Livre, ativo: boolean) => {
+  const mudarAtivo = async (t: Transportadora, ativo: boolean) => {
     if (!ativo && !await confirmar(`Desativar a transportadora "${t.nome}"?\n\nEla deixa de aparecer para escolher em notas novas. Nada é apagado.`)) return;
     const e = await mudarAtivoDaTransportadora(t, ativo, currentUser);
     setAviso(e);
     if (!e) carregar();
   };
+  const naLista = ver === 'lista';
+  const vazio = !dados.lido ? 'Carregando…' : dados.lista.length === 0 ? (dados.erro ? 'Não foi possível ler.' : 'Nenhuma transportadora cadastrada ainda.') : 'Nenhuma transportadora com esse filtro.';
+  const ajuda = <p className="acn-ajuda">A nota leva o CNPJ, a inscrição estadual e o endereço de quem transporta. Hoje o frete guarda só o nome digitado; este cadastro é o que vai servir à nota. Nada se apaga: quem parou fica inativa.{!podeEditar && ' Quem cadastra: Admin, gerentes, a equipe do Fiscal e a da Logística.'}</p>;
   return (
-    <div>
-      <div className="acn-cmp-cab">
-        <div className="acn-cmp-cab-esq">
-          <h2 className="acn-cmp-titulo">Transportadoras</h2>
-          {podeEditar && <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => setModal({})}>Cadastrar transportadora</Botao>}
-        </div>
-        <div className="acn-cmp-filtros">
-          <div className="acn-cmp-busca-geral"><Icone path={mdiMagnify} size={14} /><input className="acn-input" type="search" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar transportadora" placeholder="Nome, CNPJ, cidade…" /></div>
-          <Chips rotulo="Situação" ativo={situacao} onChange={setSituacao} itens={[{ id: 'ativos', rotulo: 'Ativas' }, { id: 'inativos', rotulo: 'Inativas' }, { id: 'todos', rotulo: 'Todas' }]} />
-        </div>
-      </div>
-      <div className="acn-ajuda">A nota leva o CNPJ, a inscrição estadual e o endereço de quem transporta. Hoje o frete guarda só o nome digitado; este cadastro é o que vai servir à nota. Nada se apaga: quem parou fica inativa.</div>
-      {dados.erro && <Faixa tom="erro">Não foi possível ler as transportadoras ({dados.erro}). A lista pode estar incompleta.</Faixa>}
-      {aviso && <Faixa tom="erro">{aviso}</Faixa>}
+    <AbaFis visoes={visoes} rola={!naLista} aberta={!!escolhido}
+      barra={<BarraVn direita={<>
+        {podeEditar && <Botao pequeno variante="primario" icone={mdiPlus} onClick={() => setModal({})}>Cadastrar transportadora</Botao>}
+        {troca}
+      </>}>
+        <BuscaVn valor={busca} onChange={setBusca} dica="Nome, CNPJ, cidade…" aria-label="Buscar transportadora" />
+        <Chips rotulo="Situação" ativo={situacao} onChange={setSituacao} itens={[{ id: 'ativos', rotulo: 'Ativas' }, { id: 'inativos', rotulo: 'Inativas' }, { id: 'todos', rotulo: 'Todas' }]} />
+      </BarraVn>}
+      faixas={<>
+        {dados.erro && <Faixa tom="erro">Não foi possível ler as transportadoras ({dados.erro}). A lista pode estar incompleta.</Faixa>}
+        {aviso && <Faixa tom="erro">{aviso}</Faixa>}
+      </>}>
+      {naLista ? (
+        <ListaDetalhe<Transportadora> itens={lista} chave={t => t.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de transportadoras"
+          linha={t => <ItemVn codigo={t.nome} selo={<>{!t.ativo && <SeloVn>Inativa</SeloVn>}{!t.documento && <SeloVn tom="atencao">Sem CNPJ</SeloVn>}</>} titulo={t.razao_social && t.razao_social !== t.nome ? t.razao_social : undefined} sub={[formatarDocumento(t.documento), [t.cidade, t.uf].filter(Boolean).join(' / ')].filter(Boolean).join(' · ')} />}
+          detalhe={t => (<>
+            <TituloVn selos={<>{!t.ativo && <SeloVn>Inativa</SeloVn>}{!t.documento && <SeloVn tom="atencao">Sem CNPJ</SeloVn>}</>} sub={t.razao_social && t.razao_social !== t.nome ? t.razao_social : undefined}>{t.nome}</TituloVn>
+            <DadosVn dados={[{ rotulo: 'CNPJ / CPF', valor: formatarDocumento(t.documento) || '—' }, { rotulo: 'Inscrição estadual', valor: t.inscricao_estadual || '—' }, { rotulo: 'RNTRC (ANTT)', valor: t.rntrc || '—' }]} />
+            <div className="acn-fis-cartoes">
+              <Linhas titulo="Endereço" linhas={[['Rua', [t.logradouro, t.numero, t.complemento].filter(Boolean).join(', ')], ['Bairro', t.bairro], ['Cidade', [t.cidade, t.uf].filter(Boolean).join(' / ')], ['CEP', t.cep]]} />
+              <Linhas titulo="Contato" linhas={[['Telefone', t.telefone], ['E-mail', t.email]]} />
+            </div>
+            {t.observacao && <ParteVn titulo="Observação"><div className="acn-pcp-caixa">{t.observacao}</div></ParteVn>}
+            {podeEditar && <AcoesVn fim={t.ativo
+              ? <Botao icone={mdiCancel} aria-label={`Desativar ${t.nome}`} onClick={() => mudarAtivo(t, false)}>Desativar</Botao>
+              : <Botao icone={mdiRestore} aria-label={`Reativar ${t.nome}`} onClick={() => mudarAtivo(t, true)}>Reativar</Botao>}>
+              <Botao variante="primario" icone={mdiPencilOutline} aria-label={`Editar ${t.nome}`} onClick={() => setModal({ t })}>Editar</Botao>
+            </AcoesVn>}
+          </>)}
+          aviso={!lista.length && <div className="acn-empty">{vazio}</div>}
+          semEscolha={<div className="acn-pcp-inicio"><p>Escolha uma transportadora para ver o cadastro.</p>{ajuda}</div>} />
+      ) : (<>
+        {ajuda}
       <div className="acn-rolagem">
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Transportadora</th><th>CNPJ / CPF</th><th>Inscrição estadual</th><th>Cidade</th><th>Contato</th>{podeEditar && <th>Ações</th>}</tr></thead>
@@ -241,27 +302,27 @@ function TransportadorasFiscais({ currentUser, podeEditar }: { currentUser: Usua
                 </div></td>}
               </tr>
             ))}
-            {!lista.length && <tr><td colSpan={podeEditar ? 6 : 5} className="acn-centro acn-fraco">{!dados.lido ? 'Carregando…' : dados.lista.length === 0 ? (dados.erro ? 'Não foi possível ler.' : 'Nenhuma transportadora cadastrada ainda.') : 'Nenhuma transportadora com esse filtro.'}</td></tr>}
+            {!lista.length && <tr><td colSpan={podeEditar ? 6 : 5} className="acn-centro acn-fraco">{vazio}</td></tr>}
           </tbody>
         </table>
       </div>
-      {!podeEditar && <div className="acn-ajuda">Quem cadastra: Admin, gerentes, a equipe do Fiscal e a da Logística.</div>}
+      </>)}
       {modal && <ModalTransportadora transportadora={modal.t || null} currentUser={currentUser} onClose={() => setModal(null)} aoSalvar={() => { setModal(null); carregar(); }} />}
-    </div>
-  );
-}
+    </AbaFis>
+  );}
 
 // ═══ Pendências: clientes ═════════════════════════════════════════════════════════════════════
-function PendenciasDosClientes({ currentUser }: { currentUser: UsuarioLogado }) {
+function PendenciasDosClientes({ currentUser, visoes, ver, troca }: PropsDaVisao) {
+  const [escolhido, setEscolhido] = useState<string | null>(null);
   const podeEditar = podeEditarCadastroFiscal(currentUser);
-  const [d, setD] = useState<{ clientes: Livre[]; fiscais: Map<string, Livre>; erro: string; lido: boolean; erroClientes?: boolean; erroFiscal?: boolean }>({ clientes: [], fiscais: new Map(), erro: '', lido: false });
+  const [d, setD] = useState<{ clientes: ClienteDaLista[]; fiscais: Map<string, Livre>; erro: string; lido: boolean; erroClientes?: boolean; erroFiscal?: boolean }>({ clientes: [], fiscais: new Map(), erro: '', lido: false });
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState('');
   const [tipo, setTipo] = useState('');
   const [campo, setCampo] = useState('');
   const [soPendentes, setSoPendentes] = useState('sim');
-  const [aberto, setAberto] = useState<Livre | null>(null);
-  const carregar = async () => { setCarregando(true); const r = await lerPendenciasDosClientes(); setD({ ...r, lido: true }); setCarregando(false); };
+  const [aberto, setAberto] = useState<ClienteDaLista | null>(null);
+  const carregar = async () => { setCarregando(true); const r = await lerPendenciasDosClientes(); setD({ ...r, clientes: r.clientes as ClienteDaLista[], lido: true }); setCarregando(false); };
   useEffect(() => { carregar(); }, []);
 
   const linhas = useMemo(() => d.clientes.map((c): LinhaCli => ({ c, falta: faltasDoCliente(d.fiscais.get(c.id)) })), [d]);
@@ -283,23 +344,44 @@ function PendenciasDosClientes({ currentUser }: { currentUser: UsuarioLogado }) 
       linhas: filtradas.map(({ c, falta }) => [c.nome, c.tipo, c.documento || '', c.cidade || '', c.estado || '', falta.map(rotulo).join(', ')]) }]);
   };
 
+  const naLista = ver === 'lista';
+  const ajuda = <p className="acn-ajuda">Para emitir a nota o cliente precisa ter: se é contribuinte do ICMS (e a inscrição estadual), se é órgão público, se retém imposto de renda e o código do município. Abra o cliente para preencher; o Fiscal pode conferir no Sintegra.</p>;
+  const numeros = <DadosVn dados={[
+    { rotulo: 'Clientes', valor: <>{resumo.total}<small>{resumo.completos} com os dados fiscais completos</small></> },
+    { rotulo: 'Faltam dados', tom: resumo.total > resumo.completos ? 'atencao' : undefined, valor: <>{resumo.total - resumo.completos}<small>{CAMPOS_FISCAIS_DO_CLIENTE.map(c => `${c.rotulo}: ${resumo.porCampo[c.chave] || 0}`).join(' · ')}</small></> },
+  ]} />;
+  const vazio = carregando ? 'Carregando…' : d.erro ? 'Não foi possível ler.' : soPendentes === 'sim' && !busca && !tipo && !campo ? 'Nenhum cliente com pendência fiscal.' : 'Nenhum cliente com esse filtro.';
+  const limite = filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando os primeiros {LIMITE_NA_TELA} de {filtradas.length} clientes. Use a busca ou os filtros; a planilha leva todos.</Faixa>;
+  const sobre = (c: ClienteDaLista) => `${[c.documento, [c.cidade, c.estado].filter(Boolean).join(' / ')].filter(Boolean).join(' · ')}. O endereço, o telefone e o resto do cadastro se corrigem em Clientes.`;
   return (
-    <div>
-      <div className="acn-ajuda">Para emitir a nota o cliente precisa ter: se é contribuinte do ICMS (e a inscrição estadual), se é órgão público, se retém imposto de renda e o código do município. Abra o cliente para preencher; o Fiscal pode conferir no Sintegra.</div>
-      {d.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler {d.erroClientes ? 'os clientes' : 'os dados fiscais'} ({d.erro}). {d.erroFiscal ? 'Os números abaixo estão errados: tudo apareceria como "faltando".' : 'A lista está incompleta.'}</Faixa>}
-      <div className="acn-kpis">
-        <div className="acn-kpi"><span className="rot">Clientes</span><span className="val acn-num">{resumo.total}</span><span className="sub">{resumo.completos} com os dados fiscais completos</span></div>
-        <div className="acn-kpi"><span className="rot"><i data-acn-familia="atencao" />Faltam dados</span><span className="val acn-num">{resumo.total - resumo.completos}</span><span className="sub">{CAMPOS_FISCAIS_DO_CLIENTE.map(c => `${c.rotulo}: ${resumo.porCampo[c.chave] || 0}`).join(' · ')}</span></div>
-      </div>
-      <div className="acn-fcad-barra">
-        <div className="acn-cmp-busca-geral"><Icone path={mdiMagnify} size={14} /><input className="acn-input" type="search" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar cliente" placeholder="Nome, CNPJ/CPF, cidade…" /></div>
+    <AbaFis visoes={visoes} rola={!naLista} aberta={!!escolhido}
+      barra={<BarraVn direita={<>
+        <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
+        <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtradas.length}>Baixar planilha</Botao>
+        {troca}
+      </>}>
+        <BuscaVn valor={busca} onChange={setBusca} dica="Nome, CNPJ/CPF, cidade…" aria-label="Buscar cliente" />
         <select className="acn-input acn-select-mini" value={campo} onChange={e => setCampo(e.target.value)} aria-label="Filtrar pelo que falta"><option value="">Qualquer pendência</option>{CAMPOS_FISCAIS_DO_CLIENTE.map(c => <option key={c.chave} value={c.chave}>Falta: {c.rotulo}</option>)}</select>
         <Chips rotulo="Tipo" ativo={tipo} onChange={setTipo} itens={[{ id: '', rotulo: 'PF e PJ' }, { id: 'PJ', rotulo: 'PJ' }, { id: 'PF', rotulo: 'PF' }]} />
         <Chips rotulo="Mostrar" ativo={soPendentes} onChange={setSoPendentes} itens={[{ id: 'sim', rotulo: 'Só com pendência' }, { id: 'nao', rotulo: 'Todos' }]} />
-        <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
-        <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtradas.length}>Baixar planilha</Botao>
-      </div>
-      {filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando os primeiros {LIMITE_NA_TELA} de {filtradas.length} clientes. Use a busca ou os filtros; a planilha leva todos.</Faixa>}
+        {naLista && d.lido && <p className="acn-fis-resumo">{resumo.total} clientes · {resumo.completos} completos · {resumo.total - resumo.completos} com dado faltando</p>}
+      </BarraVn>}
+      faixas={d.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler {d.erroClientes ? 'os clientes' : 'os dados fiscais'} ({d.erro}). {d.erroFiscal ? 'Os números abaixo estão errados: tudo apareceria como "faltando".' : 'A lista está incompleta.'}</Faixa>}>
+      {naLista ? (
+        <ListaDetalhe<LinhaCli> itens={filtradas.slice(0, LIMITE_NA_TELA)} chave={l => l.c.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de clientes"
+          linha={({ c, falta }) => <ItemVn codigo={c.nome} selo={falta.length ? <SeloVn tom="atencao">Faltam {falta.length}</SeloVn> : <SeloVn tom="bom">Completo</SeloVn>}
+            sub={[c.tipo, c.documento, [c.cidade, c.estado].filter(Boolean).join(' / ')].filter(Boolean).join(' · ')} extra={falta.length > 0 && <small>Falta: {falta.map(rotulo).join(', ')}</small>} />}
+          detalhe={({ c }) => (<>
+            <TituloVn selos={<SeloVn>{c.tipo}</SeloVn>}>{c.nome}</TituloVn>
+            <p className="acn-fcad-dica">{sobre(c)}</p>
+            <div className="acn-pcp-caixa acn-fis-ficha"><FiscalClienteCampos clienteId={c.id} currentUser={currentUser} podeEditar={podeEditar} aoSalvar={() => { marcarDetalheGravado(); void carregar(); }} /></div>
+          </>)}
+          aviso={!filtradas.length ? <div className="acn-empty">{vazio}</div> : limite}
+          semEscolha={<div className="acn-pcp-inicio"><p>Escolha um cliente para {podeEditar ? 'preencher' : 'ver'} os dados fiscais.</p>{numeros}{ajuda}</div>} />
+      ) : (<>
+        {ajuda}
+        {numeros}
+        {limite}
       <div className="acn-rolagem">
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Cliente</th><th>Tipo</th><th>Cidade</th><th>O que falta</th><th>Ações</th></tr></thead>
@@ -313,37 +395,51 @@ function PendenciasDosClientes({ currentUser }: { currentUser: UsuarioLogado }) 
                 <td><div className="acn-fcad-acoes"><Botao pequeno onClick={() => setAberto(c)}>{podeEditar ? 'Preencher' : 'Ver'}</Botao></div></td>
               </tr>
             ))}
-            {!filtradas.length && <tr><td colSpan={5} className="acn-centro acn-fraco">{carregando ? 'Carregando…' : d.erro ? 'Não foi possível ler.' : soPendentes === 'sim' && !busca && !tipo && !campo ? 'Nenhum cliente com pendência fiscal. 🎉' : 'Nenhum cliente com esse filtro.'}</td></tr>}
+            {!filtradas.length && <tr><td colSpan={5} className="acn-centro acn-fraco">{vazio}</td></tr>}
           </tbody>
         </table>
       </div>
+      </>)}
       {aberto && (
-        <Janela titulo={`Dados fiscais — ${aberto.nome}`} onClose={() => { setAberto(null); carregar(); }} pequena
+        <JanelaFis titulo={`Dados fiscais — ${aberto.nome}`} onClose={() => { setAberto(null); carregar(); }} pequena
           rodape={<Botao onClick={() => { setAberto(null); carregar(); }}>Fechar</Botao>}>
-          <p className="acn-fcad-dica">{[aberto.documento, [aberto.cidade, aberto.estado].filter(Boolean).join(' / ')].filter(Boolean).join(' · ')}. O endereço, o telefone e o resto do cadastro se corrigem em Clientes.</p>
+          <p className="acn-fcad-dica">{sobre(aberto)}</p>
           <FiscalClienteCampos clienteId={aberto.id} currentUser={currentUser} podeEditar={podeEditar} />
-        </Janela>
+        </JanelaFis>
       )}
-    </div>
-  );
-}
+    </AbaFis>
+  );}
 
 // ═══ Pendências: itens ════════════════════════════════════════════════════════════════════════
-function PendenciasDosItens({ currentUser }: { currentUser: UsuarioLogado }) {
+/** A ficha fiscal de um item: os dados fiscais e o custo pelas notas. Ao lado da lista e na janela da Tabela. */
+function FichaDoItem({ it, currentUser, podeEditar, aoMudar }: { it: ItemDaLista; currentUser: UsuarioLogado; podeEditar: boolean; aoMudar?: () => void }) {
+  // E6: depois de aplicar uma nota ao cadastro, o bloco fiscal lê de novo (a chave muda) e o NCM e o IPI passam a ser os aplicados
+  const [versaoApl, setVersaoApl] = useState(0);
+  const [aplicado, setAplicado] = useState<Partial<ItemDaLista>>({});
+  const agora = { ...it, ...aplicado };
+  return (<>
+    <p className="acn-fcad-dica">{[agora.codigo, agora.ncm ? `NCM ${formatarNcm(agora.ncm)}` : 'sem NCM'].filter(Boolean).join(' · ')}. O NCM e o IPI (%) se corrigem no Cadastro de itens.</p>
+    <FiscalItemCampos key={versaoApl} itemId={agora.id} ncm={agora.ncm} ipiPct={agora.ipi_pct} currentUser={currentUser} podeEditar={podeEditar} aoSalvar={aoMudar} />
+    {/* esta lista não traz o custo do cadastro (só NCM e IPI): a peça mostra o histórico e a conferência de NCM, CEST e origem, sem comparar o custo */}
+    <CustoDasEntradasDoItem itemId={agora.id} ncm={agora.ncm} comparar={false} currentUser={currentUser}
+      aoAplicar={depois => { setVersaoApl(v => v + 1); setAplicado(a => ({ ...a, ...(depois.ncm != null ? { ncm: depois.ncm as string } : {}), ...(depois.ipi_pct != null ? { ipi_pct: depois.ipi_pct as number } : {}) })); aoMudar?.(); }} />
+  </>);
+}
+
+function PendenciasDosItens({ currentUser, visoes, ver, troca }: PropsDaVisao) {
+  const [escolhido, setEscolhido] = useState<string | null>(null);
   const podeEditar = podeEditarCadastroFiscal(currentUser);
-  const [d, setD] = useState<{ itens: Livre[]; fiscais: Map<string, Livre>; erro: string; lido: boolean; erroItens?: boolean; erroFiscal?: boolean }>({ itens: [], fiscais: new Map(), erro: '', lido: false });
+  const [d, setD] = useState<{ itens: ItemDaLista[]; fiscais: Map<string, Livre>; erro: string; lido: boolean; erroItens?: boolean; erroFiscal?: boolean }>({ itens: [], fiscais: new Map(), erro: '', lido: false });
   const [carregando, setCarregando] = useState(true);
   const [busca, setBusca] = useState('');
   const [campo, setCampo] = useState('');
   const [soPendentes, setSoPendentes] = useState('sim');
   const [marcados, setMarcados] = useState<Set<string>>(new Set());
   const [origemLote, setOrigemLote] = useState('0');
-  const [aberto, setAberto] = useState<Livre | null>(null);
+  const [aberto, setAberto] = useState<ItemDaLista | null>(null);
   const [aviso, setAviso] = useState<Aviso>(null);
   const [aplicando, setAplicando] = useState(false);
-  // E6: depois de aplicar uma nota ao cadastro, o bloco fiscal da janela lê de novo (a chave muda) e o NCM e o IPI da janela passam a ser os aplicados
-  const [versaoApl, setVersaoApl] = useState(0);
-  const carregar = async () => { setCarregando(true); const r = await lerPendenciasDosItens(); setD({ ...r, lido: true }); setCarregando(false); };
+  const carregar = async () => { setCarregando(true); const r = await lerPendenciasDosItens(); setD({ ...r, itens: r.itens as ItemDaLista[], lido: true }); setCarregando(false); };
   useEffect(() => { carregar(); }, []);
 
   const linhas = useMemo(() => d.itens.map((it): LinhaItem => ({ it, falta: faltasDoItem(it, d.fiscais.get(it.id)) })), [d]);
@@ -379,35 +475,63 @@ function PendenciasDosItens({ currentUser }: { currentUser: UsuarioLogado }) {
       linhas: filtradas.map(({ it, falta }) => [it.codigo || '', it.nome, it.ncm || '', Number(it.ipi_pct) || 0, falta.map(rotulo).join(', ')]) }]);
   };
 
+  const naLista = ver === 'lista';
+  const ajuda = <p className="acn-ajuda">Para emitir a nota o item precisa ter NCM, origem (0 a 8), se é monofásico no PIS/COFINS e o CEST (ou "não se aplica"); item que paga IPI também precisa do enquadramento. Marque vários itens iguais e aplique a mesma resposta de uma vez.</p>;
+  const numeros = <DadosVn dados={[
+    { rotulo: 'Itens ativos', valor: <>{resumo.total}<small>{resumo.completos} com os dados fiscais completos</small></> },
+    { rotulo: 'Faltam dados', tom: resumo.total > resumo.completos ? 'atencao' : undefined, valor: <>{resumo.total - resumo.completos}<small>{CAMPOS_FISCAIS_DO_ITEM.map(c => `${c.rotulo}: ${resumo.porCampo[c.chave] || 0}`).join(' · ')}</small></> },
+  ]} />;
+  const vazio = carregando ? 'Carregando…' : d.erro ? 'Não foi possível ler.' : soPendentes === 'sim' && !busca && !campo ? 'Nenhum item com pendência fiscal.' : 'Nenhum item com esse filtro.';
+  const limite = filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando os primeiros {LIMITE_NA_TELA} de {filtradas.length} itens. "Marcar os {filtradas.length} da lista" marca todos, não só os da tela; a planilha também leva todos.</Faixa>;
+  // na Lista, sem nada marcado, a barra é uma linha só: os botões de aplicar ficariam todos desligados
+  const lote = podeEditar && (
+    <div className="acn-fcad-barra-lote" role="group" aria-label="Aplicar a vários itens">
+      <strong>{marcados.size ? `${marcados.size} marcado${marcados.size > 1 ? 's' : ''}` : 'Nenhum marcado'}</strong>
+      <Botao pequeno onClick={marcarFiltrados} disabled={!filtradas.length}>Marcar os {filtradas.length} da lista</Botao>
+      {(!naLista || marcados.size > 0) && (<>
+        <Botao pequeno variante="discreto" onClick={() => setMarcados(new Set())} disabled={!marcados.size}>Limpar</Botao>
+        <select className="acn-input acn-select-mini" value={origemLote} onChange={e => setOrigemLote(e.target.value)} aria-label="Origem a aplicar">{ORIGENS_FISCAIS.map(o => <option key={o.valor} value={String(o.valor)}>{o.rotulo}</option>)}</select>
+        <Botao pequeno disabled={!marcados.size || aplicando} onClick={() => aplicar({ origem_fiscal: Number(origemLote) }, `Origem ${ORIGENS_FISCAIS.find(o => String(o.valor) === origemLote)?.rotulo}`)}>Aplicar origem</Botao>
+        <Botao pequeno disabled={!marcados.size || aplicando} onClick={() => aplicar({ monofasico: false }, 'Não é monofásico')}>Não é monofásico</Botao>
+        <Botao pequeno disabled={!marcados.size || aplicando} onClick={() => aplicar({ monofasico: true }, 'É monofásico')}>É monofásico</Botao>
+        <Botao pequeno disabled={!marcados.size || aplicando} onClick={() => aplicar({ cest_nao_se_aplica: true }, 'CEST não se aplica')}>CEST não se aplica</Botao>
+      </>)}
+    </div>
+  );
+  const fecharJanela = () => { setAberto(null); carregar(); };
   return (
-    <div>
-      <div className="acn-ajuda">Para emitir a nota o item precisa ter NCM, origem (0 a 8), se é monofásico no PIS/COFINS e o CEST (ou "não se aplica"); item que paga IPI também precisa do enquadramento. Marque vários itens iguais e aplique a mesma resposta de uma vez.</div>
-      {d.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler {d.erroItens ? 'os itens' : 'os dados fiscais'} ({d.erro}). {d.erroFiscal ? 'Os números abaixo estão errados: tudo apareceria como "faltando".' : 'A lista está incompleta.'}</Faixa>}
-      <div className="acn-kpis">
-        <div className="acn-kpi"><span className="rot">Itens ativos</span><span className="val acn-num">{resumo.total}</span><span className="sub">{resumo.completos} com os dados fiscais completos</span></div>
-        <div className="acn-kpi"><span className="rot"><i data-acn-familia="atencao" />Faltam dados</span><span className="val acn-num">{resumo.total - resumo.completos}</span><span className="sub">{CAMPOS_FISCAIS_DO_ITEM.map(c => `${c.rotulo}: ${resumo.porCampo[c.chave] || 0}`).join(' · ')}</span></div>
-      </div>
-      <div className="acn-fcad-barra">
-        <div className="acn-cmp-busca-geral"><Icone path={mdiMagnify} size={14} /><input className="acn-input" type="search" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar item" placeholder="Nome, código, NCM…" /></div>
-        <select className="acn-input acn-select-mini" value={campo} onChange={e => setCampo(e.target.value)} aria-label="Filtrar pelo que falta"><option value="">Qualquer pendência</option>{CAMPOS_FISCAIS_DO_ITEM.map(c => <option key={c.chave} value={c.chave}>Falta: {c.rotulo}</option>)}</select>
-        <Chips rotulo="Mostrar" ativo={soPendentes} onChange={setSoPendentes} itens={[{ id: 'sim', rotulo: 'Só com pendência' }, { id: 'nao', rotulo: 'Todos' }]} />
+    <AbaFis visoes={visoes} rola={!naLista} aberta={!!escolhido}
+      barra={<BarraVn direita={<>
         <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
         <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtradas.length}>Baixar planilha</Botao>
-      </div>
-      {podeEditar && (
-        <div className="acn-fcad-barra-lote" role="group" aria-label="Aplicar a vários itens">
-          <strong>{marcados.size ? `${marcados.size} marcado${marcados.size > 1 ? 's' : ''}` : 'Nenhum marcado'}</strong>
-          <Botao pequeno onClick={marcarFiltrados} disabled={!filtradas.length}>Marcar os {filtradas.length} da lista</Botao>
-          <Botao pequeno variante="discreto" onClick={() => setMarcados(new Set())} disabled={!marcados.size}>Limpar</Botao>
-          <select className="acn-input acn-select-mini" value={origemLote} onChange={e => setOrigemLote(e.target.value)} aria-label="Origem a aplicar">{ORIGENS_FISCAIS.map(o => <option key={o.valor} value={String(o.valor)}>{o.rotulo}</option>)}</select>
-          <Botao pequeno disabled={!marcados.size || aplicando} onClick={() => aplicar({ origem_fiscal: Number(origemLote) }, `Origem ${ORIGENS_FISCAIS.find(o => String(o.valor) === origemLote)?.rotulo}`)}>Aplicar origem</Botao>
-          <Botao pequeno disabled={!marcados.size || aplicando} onClick={() => aplicar({ monofasico: false }, 'Não é monofásico')}>Não é monofásico</Botao>
-          <Botao pequeno disabled={!marcados.size || aplicando} onClick={() => aplicar({ monofasico: true }, 'É monofásico')}>É monofásico</Botao>
-          <Botao pequeno disabled={!marcados.size || aplicando} onClick={() => aplicar({ cest_nao_se_aplica: true }, 'CEST não se aplica')}>CEST não se aplica</Botao>
-        </div>
-      )}
-      {aviso && <Faixa tom={aviso.tom}>{aviso.texto}</Faixa>}
-      {filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando os primeiros {LIMITE_NA_TELA} de {filtradas.length} itens. "Marcar os {filtradas.length} da lista" marca todos, não só os da tela; a planilha também leva todos.</Faixa>}
+        {troca}
+      </>}>
+        <BuscaVn valor={busca} onChange={setBusca} dica="Nome, código, NCM…" aria-label="Buscar item" />
+        <select className="acn-input acn-select-mini" value={campo} onChange={e => setCampo(e.target.value)} aria-label="Filtrar pelo que falta"><option value="">Qualquer pendência</option>{CAMPOS_FISCAIS_DO_ITEM.map(c => <option key={c.chave} value={c.chave}>Falta: {c.rotulo}</option>)}</select>
+        <Chips rotulo="Mostrar" ativo={soPendentes} onChange={setSoPendentes} itens={[{ id: 'sim', rotulo: 'Só com pendência' }, { id: 'nao', rotulo: 'Todos' }]} />
+        {naLista && d.lido && <p className="acn-fis-resumo">{resumo.total} itens ativos · {resumo.completos} completos · {resumo.total - resumo.completos} com dado faltando</p>}
+      </BarraVn>}
+      faixas={<>
+        {d.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler {d.erroItens ? 'os itens' : 'os dados fiscais'} ({d.erro}). {d.erroFiscal ? 'Os números abaixo estão errados: tudo apareceria como "faltando".' : 'A lista está incompleta.'}</Faixa>}
+        {aviso && <Faixa tom={aviso.tom}>{aviso.texto}</Faixa>}
+      </>}>
+      {naLista ? (<>
+        <ListaDetalhe<LinhaItem> itens={filtradas.slice(0, LIMITE_NA_TELA)} chave={l => l.it.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de itens"
+          ferramentas={lote}
+          linha={({ it, falta }) => <ItemVn codigo={it.codigo || '—'} selo={falta.length ? <SeloVn tom="atencao">Faltam {falta.length}</SeloVn> : <SeloVn tom="bom">Completo</SeloVn>} titulo={it.nome}
+            sub={it.ncm ? `NCM ${formatarNcm(it.ncm)}` : 'Sem NCM'} extra={falta.length > 0 && <small>Falta: {falta.map(rotulo).join(', ')}</small>} />}
+          ladoDaLinha={podeEditar ? ({ it }) => <label className="acn-fis-marcar"><input type="checkbox" checked={marcados.has(it.id)} onChange={() => alternar(it.id)} aria-label={`Marcar ${it.nome}`} data-acn-nao-suja="" /></label> : undefined}
+          detalhe={({ it }) => (<>
+            <TituloVn>{it.nome}</TituloVn>
+            <div className="acn-pcp-caixa acn-fis-ficha"><FichaDoItem it={it} currentUser={currentUser} podeEditar={podeEditar} aoMudar={() => { marcarDetalheGravado(); void carregar(); }} /></div>
+          </>)}
+          aviso={!filtradas.length ? <div className="acn-empty">{vazio}</div> : limite}
+          semEscolha={<div className="acn-pcp-inicio"><p>Escolha um item para {podeEditar ? 'preencher' : 'ver'} os dados fiscais.</p>{numeros}{ajuda}</div>} />
+      </>) : (<>
+        {ajuda}
+        {numeros}
+        {lote}
+        {limite}
       <div className="acn-rolagem">
         <table className="acn-tabela acn-densa">
           <thead><tr>{podeEditar && <th></th>}<th>Código</th><th>Item</th><th>NCM</th><th>O que falta</th><th>Ações</th></tr></thead>
@@ -422,27 +546,23 @@ function PendenciasDosItens({ currentUser }: { currentUser: UsuarioLogado }) {
                 <td><div className="acn-fcad-acoes"><Botao pequeno onClick={() => setAberto(it)}>{podeEditar ? 'Preencher' : 'Ver'}</Botao></div></td>
               </tr>
             ))}
-            {!filtradas.length && <tr><td colSpan={podeEditar ? 6 : 5} className="acn-centro acn-fraco">{carregando ? 'Carregando…' : d.erro ? 'Não foi possível ler.' : soPendentes === 'sim' && !busca && !campo ? 'Nenhum item com pendência fiscal. 🎉' : 'Nenhum item com esse filtro.'}</td></tr>}
+            {!filtradas.length && <tr><td colSpan={podeEditar ? 6 : 5} className="acn-centro acn-fraco">{vazio}</td></tr>}
           </tbody>
         </table>
       </div>
+      </>)}
       {aberto && (
-        <Janela titulo={`Dados fiscais — ${aberto.nome}`} onClose={() => { setAberto(null); carregar(); }} pequena
-          rodape={<Botao onClick={() => { setAberto(null); carregar(); }}>Fechar</Botao>}>
-          <p className="acn-fcad-dica">{[aberto.codigo, aberto.ncm ? `NCM ${formatarNcm(aberto.ncm)}` : 'sem NCM'].filter(Boolean).join(' · ')}. O NCM e o IPI (%) se corrigem no Cadastro de itens.</p>
-          <FiscalItemCampos key={versaoApl} itemId={aberto.id} ncm={aberto.ncm} ipiPct={aberto.ipi_pct} currentUser={currentUser} podeEditar={podeEditar} />
-          {/* esta lista não traz o custo do cadastro (só NCM e IPI): a peça mostra o histórico e a conferência de NCM, CEST e origem, sem comparar o custo */}
-          <CustoDasEntradasDoItem itemId={aberto.id} ncm={aberto.ncm} comparar={false} currentUser={currentUser}
-            aoAplicar={depois => { setVersaoApl(v => v + 1); setAberto(a => (a ? { ...a, ...(depois.ncm != null ? { ncm: depois.ncm } : {}), ...(depois.ipi_pct != null ? { ipi_pct: depois.ipi_pct } : {}) } : a)); }} />
-        </Janela>
+        <JanelaFis titulo={`Dados fiscais — ${aberto.nome}`} onClose={fecharJanela} pequena rodape={<Botao onClick={fecharJanela}>Fechar</Botao>}>
+          <FichaDoItem it={aberto} currentUser={currentUser} podeEditar={podeEditar} />
+        </JanelaFis>
       )}
-    </div>
-  );
-}
+    </AbaFis>
+  );}
 
 // ═══ OPs sem cliente: ligar a OP ao cliente do cadastro (27/11/2026) ═════════════════════════
 // A OP só guardava o nome escrito do cliente; a nota precisa dos dados fiscais do cadastro. Aqui o Fiscal liga cada nome ao cadastro: uma escolha vale para todas as OPs que dizem aquele cliente.
-function OpsSemCliente({ currentUser }: { currentUser: UsuarioLogado }) {
+function OpsSemCliente({ currentUser, visoes, ver, troca }: PropsDaVisao) {
+  const [escolhido, setEscolhido] = useState<string | null>(null);
   const podeEditar = podeEditarCadastroFiscal(currentUser);
   const [d, setD] = useState<{ ops: Livre[]; clientes: Livre[]; erro: string }>({ ops: [], clientes: [], erro: '' });
   const [carregando, setCarregando] = useState(true);
@@ -508,28 +628,58 @@ function OpsSemCliente({ currentUser }: { currentUser: UsuarioLogado }) {
     : g.sugestao.situacao === 'sem_nome' ? <Selo familia="atencao" ponto={false}>OP sem nome de cliente</Selo>
     : <Selo familia="atencao" ponto={false}>Não achei no cadastro</Selo>;
 
+  const naLista = ver === 'lista';
+  const chaveDoGrupo = (g: GrupoDeLigacao) => g.chave || 'sem-nome';
+  const ajuda = <p className="acn-ajuda">A OP só guarda o nome do cliente como foi digitado, e a nota fiscal precisa dos dados do cadastro (inscrição estadual, município, tipo de órgão). Ligue cada nome ao cliente do cadastro: a escolha vale para todas as OPs com aquele nome. OP nova já nasce ligada quando o vendedor escolhe o cliente da lista.</p>;
+  const numeros = <DadosVn dados={[
+    { rotulo: 'OPs sem cliente ligado', tom: resumo.ops ? 'atencao' : undefined, valor: <>{resumo.ops}<small>{resumo.nomes} {resumo.nomes === 1 ? 'nome de cliente' : 'nomes de cliente'}; só as que ainda não têm nota</small></> },
+    { rotulo: 'O cadastro achou sozinho', valor: <>{resumo.opsComSugestao}<small>{resumo.nomesComSugestao} {resumo.nomesComSugestao === 1 ? 'nome' : 'nomes'} · {resumo.opsSemSugestao} OPs pedem a sua escolha</small></> },
+  ]} />;
+  const vazio = carregando ? 'Carregando…' : d.erro ? 'Não foi possível ler.' : !busca && mostrar === 'todos' ? 'Toda OP que ainda vai virar nota está ligada a um cliente do cadastro.' : 'Nenhum cliente com esse filtro.';
+  const limite = filtrados.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando os primeiros {LIMITE_NA_TELA} de {filtrados.length} clientes. Use a busca ou os filtros; a planilha leva todos.</Faixa>;
+  const lote = podeEditar && (
+    <div className="acn-fcad-barra-lote" role="group" aria-label="Ligar de uma vez">
+      <strong>{resumo.nomesComSugestao ? `${resumo.opsComSugestao} OPs com cadastro achado` : 'Nada para ligar sozinho'}</strong>
+      <Botao pequeno variante="primario" onClick={ligarOsAchados} disabled={!resumo.nomesComSugestao || gravando}>{gravando ? 'Ligando…' : `Ligar as ${resumo.opsComSugestao} OPs que o cadastro achou`}</Botao>
+    </div>
+  );
+  const acoes = (g: GrupoDeLigacao, pequeno: boolean) => (<>
+    {podeEditar && g.sugestao.situacao === 'achado' && <Botao pequeno={pequeno} variante="primario" disabled={gravando} onClick={() => ligar(g, g.sugestao.cliente!)}>Ligar</Botao>}
+    {podeEditar && g.chave && <Botao pequeno={pequeno} variante={pequeno || g.sugestao.situacao === 'achado' ? 'secundario' : 'primario'} disabled={gravando} onClick={() => { setBuscaCadastro(''); setEscolhendo(g); }}>{g.sugestao.situacao === 'achado' ? 'Outro cliente…' : 'Escolher o cliente…'}</Botao>}
+  </>);
   return (
-    <div>
-      <div className="acn-ajuda">A OP só guarda o nome do cliente como foi digitado, e a nota fiscal precisa dos dados do cadastro (inscrição estadual, município, tipo de órgão). Ligue cada nome ao cliente do cadastro: a escolha vale para todas as OPs com aquele nome. OP nova já nasce ligada quando o vendedor escolhe o cliente da lista.</div>
-      {d.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as OPs ou os clientes ({d.erro}). A lista abaixo está incompleta.</Faixa>}
-      <div className="acn-kpis">
-        <div className="acn-kpi"><span className="rot"><i data-acn-familia="atencao" />OPs sem cliente ligado</span><span className="val acn-num">{resumo.ops}</span><span className="sub">{resumo.nomes} {resumo.nomes === 1 ? 'nome de cliente' : 'nomes de cliente'}; só as que ainda não têm nota</span></div>
-        <div className="acn-kpi"><span className="rot">O cadastro achou sozinho</span><span className="val acn-num">{resumo.opsComSugestao}</span><span className="sub">{resumo.nomesComSugestao} {resumo.nomesComSugestao === 1 ? 'nome' : 'nomes'} · {resumo.opsSemSugestao} OPs pedem a sua escolha</span></div>
-      </div>
-      <div className="acn-fcad-barra">
-        <div className="acn-cmp-busca-geral"><Icone path={mdiMagnify} size={14} /><input className="acn-input" type="search" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar cliente ou OP" placeholder="Cliente, número da OP…" /></div>
-        <Chips rotulo="Mostrar" ativo={mostrar} onChange={setMostrar} itens={[{ id: 'todos', rotulo: 'Todos' }, { id: 'com', rotulo: 'Com cadastro achado' }, { id: 'sem', rotulo: 'Pedem escolha' }]} />
+    <AbaFis visoes={visoes} rola={!naLista} aberta={!!escolhido}
+      barra={<BarraVn direita={<>
         <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando || gravando}>Atualizar</Botao>
         <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtrados.length}>Baixar planilha</Botao>
-      </div>
-      {podeEditar && (
-        <div className="acn-fcad-barra-lote" role="group" aria-label="Ligar de uma vez">
-          <strong>{resumo.nomesComSugestao ? `${resumo.opsComSugestao} OPs com cadastro achado` : 'Nada para ligar sozinho'}</strong>
-          <Botao pequeno variante="primario" onClick={ligarOsAchados} disabled={!resumo.nomesComSugestao || gravando}>{gravando ? 'Ligando…' : `Ligar as ${resumo.opsComSugestao} OPs que o cadastro achou`}</Botao>
-        </div>
-      )}
-      {aviso && <Faixa tom={aviso.tom}>{aviso.texto}</Faixa>}
-      {filtrados.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando os primeiros {LIMITE_NA_TELA} de {filtrados.length} clientes. Use a busca ou os filtros; a planilha leva todos.</Faixa>}
+        {troca}
+      </>}>
+        <BuscaVn valor={busca} onChange={setBusca} dica="Cliente, número da OP…" aria-label="Buscar cliente ou OP" />
+        <Chips rotulo="Mostrar" ativo={mostrar} onChange={setMostrar} itens={[{ id: 'todos', rotulo: 'Todos' }, { id: 'com', rotulo: 'Com cadastro achado' }, { id: 'sem', rotulo: 'Pedem escolha' }]} />
+        {naLista && !carregando && !d.erro && <p className="acn-fis-resumo">{resumo.ops} OPs sem cliente ligado, {resumo.nomes} {resumo.nomes === 1 ? 'nome' : 'nomes'} · {resumo.opsSemSugestao} pedem a sua escolha</p>}
+      </BarraVn>}
+      faixas={<>
+        {d.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as OPs ou os clientes ({d.erro}). A lista abaixo está incompleta.</Faixa>}
+        {aviso && <Faixa tom={aviso.tom}>{aviso.texto}</Faixa>}
+      </>}>
+      {naLista ? (
+        <ListaDetalhe<GrupoDeLigacao> itens={filtrados.slice(0, LIMITE_NA_TELA)} chave={chaveDoGrupo} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de clientes"
+          ferramentas={lote}
+          linha={g => <ItemVn codigo={g.nome || '(sem nome)'} selo={g.sugestao.situacao === 'achado' ? <SeloVn tom="bom">Cadastro achado</SeloVn> : <SeloVn tom="atencao">{g.sugestao.situacao === 'ambiguo' ? 'Mais de um cadastro' : g.sugestao.situacao === 'sem_nome' ? 'Sem nome' : 'Não achei no cadastro'}</SeloVn>}
+            sub={`${g.ops.length} ${g.ops.length === 1 ? 'OP' : 'OPs'}: ${g.ops.slice(0, 4).map(o => o.opl).join(', ')}${g.ops.length > 4 ? ` e mais ${g.ops.length - 4}` : ''}`} />}
+          detalhe={g => (<>
+            <TituloVn sub={`${g.ops.length} ${g.ops.length === 1 ? 'OP' : 'OPs'} com este nome`}>{g.nome || '(sem nome)'}</TituloVn>
+            <ParteVn titulo="No cadastro"><div className="acn-pcp-caixa">{rotuloSugestao(g)}</div></ParteVn>
+            <AcoesVn>{acoes(g, false)}</AcoesVn>
+            <ParteVn titulo="As OPs"><div className="acn-pcp-caixa">{g.ops.map(o => <LinhaVn key={o.id} nome={<strong>{o.opl}</strong>}>{o.status_geral || '—'}</LinhaVn>)}</div></ParteVn>
+          </>)}
+          aviso={!filtrados.length ? <div className="acn-empty">{vazio}</div> : limite}
+          semEscolha={<div className="acn-pcp-inicio"><p>Escolha um nome para ver as OPs e ligar ao cadastro.</p>{numeros}{ajuda}</div>} />
+      ) : (<>
+        {ajuda}
+        {numeros}
+        {lote}
+        {limite}
       <div className="acn-rolagem">
         <table className="acn-tabela acn-densa">
           <thead><tr><th>Cliente escrito na OP</th><th>OPs</th><th>Cadastro</th><th>Ações</th></tr></thead>
@@ -540,20 +690,20 @@ function OpsSemCliente({ currentUser }: { currentUser: UsuarioLogado }) {
                 <td><span className="acn-num">{g.ops.length}</span><div className="acn-fraco acn-fcad-num">{g.ops.slice(0, 4).map(o => o.opl).join(', ')}{g.ops.length > 4 ? ` e mais ${g.ops.length - 4}` : ''}</div></td>
                 <td>{rotuloSugestao(g)}</td>
                 <td><div className="acn-fcad-acoes">
-                  {podeEditar && g.sugestao.situacao === 'achado' && <Botao pequeno variante="primario" disabled={gravando} onClick={() => ligar(g, g.sugestao.cliente!)}>Ligar</Botao>}
-                  {podeEditar && g.chave && <Botao pequeno disabled={gravando} onClick={() => { setBuscaCadastro(''); setEscolhendo(g); }}>{g.sugestao.situacao === 'achado' ? 'Outro cliente…' : 'Escolher o cliente…'}</Botao>}
+                  {acoes(g, true)}
                 </div></td>
               </tr>
             ))}
-            {!filtrados.length && <tr><td colSpan={4} className="acn-centro acn-fraco">{carregando ? 'Carregando…' : d.erro ? 'Não foi possível ler.' : !busca && mostrar === 'todos' ? 'Toda OP que ainda vai virar nota está ligada a um cliente do cadastro. 🎉' : 'Nenhum cliente com esse filtro.'}</td></tr>}
+            {!filtrados.length && <tr><td colSpan={4} className="acn-centro acn-fraco">{vazio}</td></tr>}
           </tbody>
         </table>
       </div>
+      </>)}
       {escolhendo && (
-        <Janela titulo={`Ligar "${escolhendo.nome}" a um cliente do cadastro`} onClose={() => setEscolhendo(null)}
+        <JanelaFis titulo={`Ligar "${escolhendo.nome}" a um cliente do cadastro`} onClose={() => setEscolhendo(null)}
           rodape={<Botao onClick={() => setEscolhendo(null)}>Cancelar</Botao>}>
           <p className="acn-fcad-dica">{escolhendo.ops.length === 1 ? 'A OP' : `As ${escolhendo.ops.length} OPs`} {escolhendo.ops.slice(0, 6).map((o) => o.opl).join(', ')}{escolhendo.ops.length > 6 ? ' e outras' : ''} passam a usar o cadastro que você escolher. Cliente que não está na lista se cadastra em Clientes.</p>
-          <div className="acn-cmp-busca-geral"><Icone path={mdiMagnify} size={14} /><input className="acn-input" type="search" autoFocus value={buscaCadastro} onChange={e => setBuscaCadastro(e.target.value)} aria-label="Buscar no cadastro de clientes" placeholder={`Buscar no cadastro (começa por "${escolhendo.nome}")`} /></div>
+          <BuscaVn autoFocus valor={buscaCadastro} onChange={setBuscaCadastro} aria-label="Buscar no cadastro de clientes" dica={`Buscar no cadastro (começa por "${escolhendo.nome}")`} data-acn-nao-suja="" />
           <div className="acn-rolagem">
             <table className="acn-tabela acn-densa">
               <thead><tr><th>Cliente</th><th>CPF/CNPJ</th><th>Cidade</th><th>Ações</th></tr></thead>
@@ -570,20 +720,18 @@ function OpsSemCliente({ currentUser }: { currentUser: UsuarioLogado }) {
               </tbody>
             </table>
           </div>
-        </Janela>
+        </JanelaFis>
       )}
-    </div>
-  );
-}
+    </AbaFis>
+  );}
 
 // ═══ A aba ════════════════════════════════════════════════════════════════════════════════════
 export default function FiscalCadastrosTela({ currentUser }: { currentUser: UsuarioLogado }) {
   const [visao, setVisao] = useAbaNoEndereco({ tela: 'fiscal', nivel: 1, pai: 'cadastros' });
   const podeEditar = podeEditarCadastroFiscal(currentUser);
   const transportadoraPode = podeEditar || (Array.isArray(currentUser?.abas_permitidas) && currentUser.abas_permitidas.includes('logistica'));
-  return (
-    <div>
-      <Chips ativo={visao} onChange={setVisao} rotulo="Cadastro" itens={[
+  const [ver, troca] = useListaOuTabela('fiscal', 'cadastros');
+  const visoes = <VisoesFis ativo={visao} onChange={setVisao} rotulo="Cadastro" itens={[
         { id: 'empresas', rotulo: 'Empresas emitentes' },
         { id: 'transportadoras', rotulo: 'Transportadoras' },
         { id: 'clientes', rotulo: 'Clientes: o que falta' },
@@ -592,15 +740,14 @@ export default function FiscalCadastrosTela({ currentUser }: { currentUser: Usua
         { id: 'tipos', rotulo: 'Tipos de nota' },
         { id: 'regras', rotulo: 'Regras' },
         { id: 'emissao', rotulo: 'Emissão de teste' },
-      ]} />
-      {visao === 'empresas' && <EmpresasEmitentes currentUser={currentUser} podeEditar={podeEditar} />}
-      {visao === 'transportadoras' && <TransportadorasFiscais currentUser={currentUser} podeEditar={transportadoraPode} />}
-      {visao === 'clientes' && <PendenciasDosClientes currentUser={currentUser} />}
-      {visao === 'itens' && <PendenciasDosItens currentUser={currentUser} />}
-      {visao === 'ops' && <OpsSemCliente currentUser={currentUser} />}
-      {visao === 'tipos' && <FiscalTiposDeNotaTela />}
-      {visao === 'regras' && <FiscalRegrasTela currentUser={currentUser} />}
-      {visao === 'emissao' && <EmissaoDeTesteTela currentUser={currentUser} />}
-    </div>
-  );
+      ]} />;
+  const comuns = { currentUser, visoes, ver, troca };
+  if (visao === 'transportadoras') return <TransportadorasFiscais {...comuns} podeEditar={transportadoraPode} />;
+  if (visao === 'clientes') return <PendenciasDosClientes {...comuns} />;
+  if (visao === 'itens') return <PendenciasDosItens {...comuns} />;
+  if (visao === 'ops') return <OpsSemCliente {...comuns} />;
+  if (visao === 'tipos') return <FiscalTiposDeNotaTela visoes={visoes} />;
+  if (visao === 'regras') return <FiscalRegrasTela currentUser={currentUser} visoes={visoes} />;
+  if (visao === 'emissao') return <EmissaoDeTesteTela currentUser={currentUser} visoes={visoes} />;
+  return <EmpresasEmitentes {...comuns} podeEditar={podeEditar} />;
 }

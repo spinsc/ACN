@@ -10,7 +10,7 @@ import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
 import type { Livre } from './LivreTipos';
 
-export default function FiscalItemCampos({ itemId, ncm, ipiPct, currentUser, podeEditar }: { itemId: string | null; ncm?: unknown; ipiPct?: unknown; currentUser: UsuarioLogado; podeEditar?: unknown }) {
+export default function FiscalItemCampos({ itemId, ncm, ipiPct, currentUser, podeEditar, aoSalvar }: { itemId: string | null; ncm?: unknown; ipiPct?: unknown; currentUser: UsuarioLogado; podeEditar?: unknown; /** gravou: quem hospeda a ficha relê a lista */ aoSalvar?: () => void }) {
   const [linha, setLinha] = useState<Livre | null>(null);
   const [form, setForm] = useState({ ...FISCAL_ITEM_VAZIO });
   const [carregando, setCarregando] = useState(!!itemId);
@@ -45,6 +45,7 @@ export default function FiscalItemCampos({ itemId, ncm, ipiPct, currentUser, pod
     setOcupado(false);
     if (!r.ok) { setAviso({ tom: 'erro', texto: r.erro }); return; }
     setLinha(r.linha); setForm(formDoFiscalItem(r.linha)); setAlterado(false);
+    aoSalvar?.();
     setAviso({ tom: 'sucesso', texto: 'Dados fiscais do item salvos.' });
   };
 

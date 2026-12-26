@@ -346,7 +346,7 @@ const confirmaDialogo = async (page) => { await page.waitForSelector('.acn-dialo
     // abrir a nota 102: o XML guardado é lido e a conferência é refeita ao vivo
     await page.evaluate(() => { const tr = [...document.querySelectorAll('.acn-main table tbody tr')].find(x => /^102 /.test(x.innerText.replace(/\s+/g, ' '))); [...tr.querySelectorAll('button')].find(b => b.innerText.trim() === 'Abrir').click(); });
     await page.waitForSelector('.acn-fcad-box', { timeout: 8000 });
-    await page.waitForFunction(() => /Conferência/.test(document.querySelector('.acn-fcad-box').innerText) && !/Lendo o XML/.test(document.querySelector('.acn-fcad-box').innerText), { timeout: 8000 });
+    await page.waitForFunction(() => /Conferência/i.test(document.querySelector('.acn-fcad-box').innerText) && !/Lendo o XML/.test(document.querySelector('.acn-fcad-box').innerText), { timeout: 8000 });
     t = await page.evaluate(() => document.querySelector('.acn-fcad-box').innerText.replace(/\s+/g, ' '));
     confere('arquivo: a janela da nota mostra a chave, o cliente e o achado do CFOP refeito sobre o XML', t.includes(chaveDe(ACN, 3, 102)) && /CLIENTE INVENTADO/.test(t) && /CFOP/i.test(t), t.slice(0, 600));
     confere('arquivo: a janela oferece baixar o XML', /Baixar o XML/.test(t));

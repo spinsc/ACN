@@ -1249,17 +1249,13 @@ export default function FiscalTab({ currentUser }: { currentUser: UsuarioLogado 
         { id: 'estoque_empresa', rotulo: 'Estoque por empresa', titulo: 'Quando uma empresa usou o material que a outra comprou, e o que cada uma comprou e usou' },
       ]} />
       {aba === 'faturamento' && <FaturamentoDoFiscal currentUser={currentUser} aoIrAosCadastros={() => setAba('cadastros')} />}
-      {/* as outras abas ainda têm o desenho de antes por dentro (próximas fatias da etapa 21) */}
-      {aba !== 'faturamento' && (
-        <TelaVn rola>
-          {aba === 'cadastros' && <FiscalCadastrosTela currentUser={currentUser} />}
-          {aba === 'arquivo' && <FiscalArquivoTela currentUser={currentUser} aoIrAoConferidor={() => setAba('conferidor')} />}
-          {aba === 'entrada' && <FiscalEntradaTela currentUser={currentUser} />}
-          {aba === 'veiculos' && <FiscalVeiculosTela currentUser={currentUser} tela="fiscal" />}
-          {aba === 'conferidor' && <FiscalConferidorTela currentUser={currentUser} />}
-          {aba === 'estoque_empresa' && <EstoquePorEmpresaTela />}
-        </TelaVn>
-      )}
+      {aba === 'cadastros' && <FiscalCadastrosTela currentUser={currentUser} />}
+      {aba === 'arquivo' && <FiscalArquivoTela currentUser={currentUser} aoIrAoConferidor={() => setAba('conferidor')} />}
+      {aba === 'veiculos' && <FiscalVeiculosTela currentUser={currentUser} tela="fiscal" />}
+      {aba === 'conferidor' && <FiscalConferidorTela currentUser={currentUser} />}
+      {aba === 'estoque_empresa' && <EstoquePorEmpresaTela />}
+      {/* Notas de entrada ainda tem o desenho de antes por dentro (próxima fatia da etapa 21) */}
+      {aba === 'entrada' && <TelaVn rola><FiscalEntradaTela currentUser={currentUser} /></TelaVn>}
     </div>
   );
 }
