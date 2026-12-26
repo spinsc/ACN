@@ -348,5 +348,5 @@ export const COLUNAS_LISTA_LICITACOES = 'id,numero,nome_projeto,objeto_principal
 // ─────────────────────────────────────────────────────────────────────────────
 // CARD DE LICITAÇÃO
 // ─────────────────────────────────────────────────────────────────────────────
-// Família de cor de cada status — o card da lista e o relatório por status usam a mesma
+// Família de cor de cada status, usada na janela da licitação (a tela usa tomDoStatus, LicitacoesLista.ts). Perdida é neutra: já foi decidida, não é alerta (visual novo, 26/12/2026)
 export const FAMILIA_STATUS_LICIT: Record<string, Familia> = { 'Aberta':'info', 'Em Andamento':'info', 'Vencida':'ok', 'Finalizada':'ok', 'Perdida':'neutro', 'Descartada':'neutro', 'Suspenso':'atencao' };

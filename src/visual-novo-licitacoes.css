@@ -98,8 +98,11 @@ html body .acn-vn button.acn-lic-temp-btn:not(#acn) { min-height: 32px; padding:
 html body .acn-vn button.acn-lic-temp-btn.on:not(#acn) { color: #fff; background: var(--acn-vn-acao); }
 .acn-vn .acn-lic-form { gap: 12px; padding: 16px 22px 22px; }
 .acn-vn .acn-lic-form .acn-label { display: block; margin: 0 0 4px; font-size: 13px; font-weight: 700; }
-.acn-vn .acn-lic-form .acn-quadro, .acn-vn .acn-lic-rodape .acn-quadro { margin: 0; padding: 14px 16px; border: 1px solid var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha-2); }
+.acn-vn .acn-lic-form .acn-label.acn-lic-tel-cab { display: flex; }
+.acn-vn :is(.acn-lic-form > .acn-quadro, .acn-lic-form-contato, .acn-lic-and-nova, .acn-lic-rodape > .acn-quadro) { margin: 0; padding: 14px 16px; border: 1px solid var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha-2); }
 html body .acn-vn :is(.acn-lic-form, .acn-lic-dir-corpo) .acn-quadro-titulo:not(#acn) { font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--acn-vn-tinta); }
+.acn-vn .acn-lic-rodape > .acn-quadro.tom-ok { border-color: var(--acn-vn-bom-borda); background: var(--acn-vn-bom-linha); }
+.acn-vn .acn-lic-rodape > .acn-quadro.tom-atencao { border-color: var(--acn-vn-atencao-borda); background: var(--acn-vn-atencao-claro); }
 .acn-vn .acn-lic-campo.nao-lido { background: var(--acn-vn-atencao-claro); border-color: var(--acn-vn-atencao-borda); }
 .acn-vn .acn-lic-campo.acn-lic-fluxo { padding: 12px 14px; border-color: var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha-2); }
 .acn-vn .acn-lic-fluxo-ajuda { font-size: 13px; color: var(--acn-vn-apagado); }
@@ -164,7 +167,10 @@ html body .acn-vn .acn-lic-abas .acn-aba.destacada:not(#acn) { color: var(--acn-
 .acn-vn .acn-lic-antiga { border-color: var(--acn-vn-borda); border-radius: 8px; background: var(--acn-vn-folha-2); }
 .acn-vn .acn-lic-antiga-corpo { font-size: 13px; color: var(--acn-vn-texto); }
 .acn-vn .acn-quadro.acn-lic-upload { padding: 14px 16px; border: 1px solid var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); }
-html body .acn-lic-ov-card.acn-vn :is(.acn-ajuda, .acn-fraco):not(#acn) { font-size: 13px; color: var(--acn-vn-apagado) !important; }
+html body .acn-lic-ov-card.acn-vn :is(.acn-lic-form, .acn-lic-dir-corpo, .acn-lic-rodape) :is(.acn-ajuda, .acn-fraco):not(.erro, .atencao, .ok, .acn-cep-msg, .acn-txt-erro, .acn-txt-atencao, .acn-txt-ok, [data-acn-familia]):not(#acn) { font-size: 13px; color: var(--acn-vn-apagado) !important; }
+/* o CEP que não existe e o telefone incompleto são aviso: não ficam cinza */
+html body .acn-lic-ov-card.acn-vn .acn-cep-msg.erro:not(#acn) { color: var(--acn-vn-ruim) !important; }
+html body .acn-lic-ov-card.acn-vn .acn-cep-msg.atencao:not(#acn) { color: var(--acn-vn-atencao) !important; }
 .acn-vn .acn-lic-cab .acn-msp { border-color: var(--acn-vn-borda); border-radius: 8px; }
 html body .acn-vn .acn-msp .acn-b.acn-msp-bt:not(#acn) { min-width: 34px; min-height: 32px; border-radius: 0; background: var(--acn-vn-folha); color: var(--acn-vn-texto); font-size: 16px; }
 html body .acn-vn .acn-msp.estreita .acn-b.acn-msp-bt:not(#acn) { padding: 4px 14px; font-size: 14px; }
@@ -210,4 +216,15 @@ html body .acn-vn .acn-input.acn-ce-campo:not(#acn) { min-height: 38px; padding:
 @media (max-width: 639.98px) {
   .acn-vn .acn-lic-marcadores { flex-wrap: nowrap; overflow-x: auto; }
   .acn-vn .acn-lic-marcadores > * { flex: 0 0 auto; }
+}
+/* no escuro as regras antigas (body.dark .acn-lic-*, .acn-ce-*) pesam mais */
+body.dark .acn-lic-ov-card.acn-vn :is(.acn-lic-marcadores, .acn-lic-area-barra, .acn-lic-doc:not(.nao-lido), .acn-lic-and.legado, .acn-ce-item-cab, .acn-ce-end) { background: var(--acn-vn-folha-2); border-color: var(--acn-vn-linha); }
+body.dark .acn-lic-ov-card.acn-vn :is(.acn-ce-form, .acn-lic-docs, .acn-lic-contato, .acn-lic-area .licit-area-livre) { background: var(--acn-vn-folha); }
+body.dark .acn-lic-ov-card.acn-vn .acn-ce-form { border-color: var(--acn-vn-link); }
+body.dark .acn-lic-ov-card.acn-vn .acn-lic-dir { background: var(--acn-vn-fundo); }
+/* tela baixa (celular deitado): a coluna rola inteira, senão o pé cobriria o formulário e o fim dele ficaria fora do alcance */
+@media (max-height: 520px) {
+  .acn-vn .acn-lic-esq { overflow-y: auto; }
+  .acn-vn .acn-lic-esq > .acn-lic-form { flex: 0 0 auto; overflow: visible; }
+  .acn-vn .acn-lic-rodape { max-height: none; }
 }

@@ -99,7 +99,7 @@ const CENAS = {
     t = await abrirEm('vencida'); ({ p, b } = t);
     try {
       confere('vencida com ata: campos herdados travados e o porquê', await p.$eval(await campo(p, 'ACN / Detech'), e => e.disabled) && /Ata 001\/2026/.test(await texto(p, J + '.acn-ct-na-licitacao')) && !(await textos(p, PE + 'button')).some(x => /Voltar Fase/.test(x)), await textos(p, PE + 'button')); await foto(p, 'vencida');
-      await clicar(p, PE + 'button', 'Lançar OP', 900); confere('avisa que já há OP', /já tem a OP A999/.test(await texto(p, PERGUNTA)), await texto(p, PERGUNTA)); await clicar(p, PERGUNTA + 'button', 'Confirmar', 2500); confere('lançar OP abre a Nova OP por cima', await p.evaluate(() => { const m = document.querySelector('.acn-nop-ov, [class*=nop]'); if (!m) return false; const e = document.elementFromPoint(innerWidth / 2, 60); return !e.closest('.acn-lic-esq, .acn-lic-dir'); })); await foto(p, 'nova-op'); semErro(t);
+      await clicar(p, PE + 'button', 'Lançar OP', 900); confere('avisa que já há OP', /já tem a OP A999/.test(await texto(p, PERGUNTA)), await texto(p, PERGUNTA)); await clicar(p, PERGUNTA + 'button', 'Confirmar', 2500); confere('lançar OP abre a Nova OP por cima', await p.evaluate(() => { return !!document.elementFromPoint(innerWidth / 2, 60).closest('.acn-nop-ov'); })); await foto(p, 'nova-op'); semErro(t);
     } finally { await t.browser.close(); }
     t = await abrirEm('passou'); ({ p, b } = t);
     try { await clicar(p, PE + 'button', 'Iniciar Andamento'); confere('iniciar pede confirmação, com observação', /Mover para:\s*Em Andamento/.test(await texto(p, PE)) && !!(await p.$(PE + '[contenteditable=true]')), await texto(p, PE)); await clicar(p, PE + 'button', 'Confirmar', 1600); confere('muda e fecha a janela', corpo(da(b, 'licitacoes')[0])?.status === 'Em Andamento' && !(await p.$('.acn-lic-cont'))); semErro(t); } finally { await t.browser.close(); }
@@ -129,7 +129,7 @@ const CENAS = {
       await p.evaluate(s => [...document.querySelectorAll(s)].at(-1).click(), ABA); await espera(900); await foto(p, 'entregas'); const x = await texto(p, J + '.acn-ce-item');
       confere('o saldo de cada item', /10 UN/.test(x) && /-1 UN/.test(x), x); confere('só o saldo negativo em vermelho', (await p.$$(CE + '.acn-ce-saldo[data-tom=neg]')).length === 1); confere('pedido com OP e sem OP', /OP A999\.2612/.test(x) && (await textos(p, CE + 'button')).filter(y => /Gerar OP/.test(y)).length === 2, await textos(p, CE + 'button'));
       await p.evaluate(j => [...document.querySelectorAll(j + '.acn-ce-item button')].find(e => /Pedido/.test(e.innerText)).click(), J); await espera(400); await foto(p, 'pedido'); await por(p, CE + '.acn-ce-form input[type=number]', '4'); await clicar(p, CE + '.acn-ce-form button', 'Salvar', 1100).catch(() => p.evaluate(j => [...document.querySelectorAll(j + '.acn-ce-form button')].find(e => /Salvar/.test(e.innerText)).click(), J).then(() => espera(1100))); const g = corpo(da(b, 'licitacao_pedidos')[0]); confere('pedido novo grava', Number(g?.quantidade) === 4 && !!g.item_id, g);
-      confere('o endereço no formulário', /Base Inventada/.test(await texto(p, J + '.acn-ce-end'))); await clicar(p, J + '.acn-ce-end button[title="Editar"]', '', 500); await foto(p, 'endereco'); await clicar(p, J + '.acn-ce-end button', 'Salvar endereço', 1000).catch(() => {}); confere('endereço editado grava', da(b, 'licitacao_enderecos').length === 1, da(b, 'licitacao_enderecos'));
+      confere('o endereço no formulário', /Base Inventada/.test(await texto(p, J + '.acn-ce-end'))); await clicar(p, J + '.acn-ce-end button[title="Editar"]', '', 500); await foto(p, 'endereco'); const cep = J + '.acn-ce-end-form input[maxlength="9"]'; await por(p, cep, '000'); await p.evaluate(q => { const i = document.querySelector(q); i.focus(); i.blur(); }, cep); await espera(500); const cor = await p.evaluate(j => { const e = document.querySelector(j + '.acn-cep-msg.erro'); return e && getComputedStyle(e).color; }, J); confere('CEP incompleto avisa em vermelho', cor === 'rgb(156, 27, 24)', cor); await por(p, cep, ''); await clicar(p, J + '.acn-ce-end button', 'Salvar endereço', 1000).catch(() => {}); confere('endereço editado grava', da(b, 'licitacao_enderecos').length === 1, da(b, 'licitacao_enderecos'));
       await clicar(p, CE + 'button[title="Remover aditivo"]', '', 500); await sim(p); confere('remover aditivo pergunta e grava', b.gravacoes.some(y => y.metodo === 'DELETE' && y.tab === 'licitacao_aditivos'), b.gravacoes.map(y => y.metodo + ' ' + y.tab)); semErro(t);
     } finally { await t.browser.close(); }
   },
@@ -150,6 +150,12 @@ const CENAS = {
     }
   };
 });
+CENAS.deitado = async () => {
+  for (const [largura, altura] of [[740, 360], [360, 740]]) {
+    const t = await abrirEm('andamento', { largura, altura, toque: true, antes: b => { for (let i = 0; i < 8; i++) b.T.licitacao_parceiros.push({ id: 'eeeeeeee-0000-4000-8000-00000000190' + i, licitacao_id: b.L.andamento.id, nome: 'Parceiro Inventado Número ' + i, vencedor: false }); } }), { p } = t;
+    try { await por(p, '.acn-lic-mudar', 'Vencida'); const ok = await p.evaluate(s => { const c = [...document.querySelectorAll(s)].find(e => /Cancelar/.test(e.innerText)); c.scrollIntoView({ block: 'center' }); const r = c.getBoundingClientRect(), e = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2); return r.bottom <= innerHeight + 1 && c.contains(e); }, PE + 'button'); await foto(p, 'deitado-' + largura); confere(`${largura}x${altura}: com muitos parceiros, Confirmar e Cancelar se alcançam`, ok); } finally { await t.browser.close(); }
+  }
+};
 (async () => {
   const so = process.env.SO ? process.env.SO.split(',') : Object.keys(CENAS).filter(c => c !== 'retrato' && c !== 'comparar');
   for (const c of so) { try { await CENAS[c](); } catch (e) { confere('a cena ' + c + ' terminou', false, String(e.stack || e).slice(0, 600)); } }
