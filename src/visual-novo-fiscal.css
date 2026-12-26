@@ -130,7 +130,8 @@ html body .acn-vn.acn-fis .acn-kpi.clicavel:not(#acn) { grid-template-columns: m
   html body .acn-fis .acn-pcp-topo select.acn-input:not(#acn) { flex: 1 1 90px; min-width: 0; }
 }
 @media (max-width: 639.98px) {
-  .acn-fis-moldura > .acn-vn-tela.acn-fis:not(.acn-vn-rola) { min-height: 730px; }   /* celular baixo: a área rola um pouco, e a lista não some embaixo dos filtros */
+  .acn-fis-moldura > .acn-vn-tela.acn-fis:not(.acn-vn-rola) { min-height: 690px; }
+  .acn-fis-moldura > .acn-vn-tela.acn-fis.acn-fis-entrada:not(.acn-vn-rola) { min-height: 730px; }   /* celular baixo: a área rola um pouco, e a lista não some embaixo dos filtros */
   html body .acn-vn.acn-fis td .acn-selo:not(#acn) { height: auto; max-width: 100%; white-space: normal; }
 }
 /* com uma nota aberta em tela estreita, a área de soltar também sai do caminho */
@@ -147,7 +148,7 @@ html body .acn-vn.acn-fis .acn-kpi.clicavel:not(#acn) { grid-template-columns: m
 @media (pointer: coarse) { .acn-fis-sobre > summary { min-height: 40px; } }
 
 /* ── Notas de entrada (terceira fatia, 26/12/2026) ── */
-html body .acn-vn h3.acn-fis-tit:not(#acn) { margin: 18px 0 8px; font-size: 15px; font-weight: 700; color: var(--acn-vn-tinta); }
+html body .acn-vn h3.acn-fis-tit:not(#acn) { margin: 0; padding: 18px 0 8px; font-size: 15px; font-weight: 700; color: var(--acn-vn-tinta); }
 .acn-fis-datas { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 13px; color: var(--acn-vn-apagado); }
 .acn-fis-datas > label { display: inline-flex; align-items: center; gap: 6px; }
 html body .acn-vn .acn-fis-datas .acn-input:not(#acn) { width: 142px; min-height: 40px; }
@@ -169,6 +170,8 @@ html body .acn-fis .acn-fis-junto select.acn-input:not(#acn) { flex: 0 1 auto; w
 .acn-vn .acn-fent-sug { border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); }
 .acn-vn button.acn-fent-sug:hover { background: var(--acn-vn-folha-2); }
 .acn-vn .acn-fent-sug[aria-pressed='true'] { border-color: var(--acn-vn-link); box-shadow: inset 0 0 0 1px var(--acn-vn-link); background: var(--acn-vn-escolhido); }
+.acn-vn .acn-fent-cadastro { justify-items: start; }
+.acn-vn .acn-fis-receber > .acn-fcad-soltar[data-compacta] > div:not(.acn-fcad-acoes) { flex: 1 1 280px; min-width: 0; }
 .acn-vn .acn-fent-sug-info { font-size: 13px; color: var(--acn-vn-apagado); }
 .acn-vn :is(.acn-fent-novo, .acn-fent-confirma) { border-color: var(--acn-vn-linha); background: var(--acn-vn-folha-2); }
 .acn-vn .acn-fent-novo { border-radius: 10px; }
@@ -187,7 +190,7 @@ html body .acn-fis .acn-fis-junto select.acn-input:not(#acn) { flex: 0 1 auto; w
   .acn-fis-datas { flex-wrap: nowrap; gap: 8px; }
   .acn-fis-datas > label { flex: 1 1 0; min-width: 0; gap: 4px; }
   html body .acn-vn .acn-fis-datas .acn-input:not(#acn) { flex: 1 1 0; width: 0; padding-inline: 6px; font-size: 14px; }
-  .acn-fis .acn-vn-barra > .acn-vn-barra-dir { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; min-width: 0; margin: 0; padding-bottom: 4px; }
-  .acn-fis .acn-vn-barra-dir > * { flex: 0 0 auto; }
-  .acn-fis .acn-vn-barra-dir .acn-vn-visao { order: -1; flex: 0 0 auto; }
+  .acn-fis-entrada .acn-vn-barra > .acn-vn-barra-dir { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; min-width: 0; margin: 0; padding-bottom: 4px; }
+  .acn-fis-entrada .acn-vn-barra-dir > * { flex: 0 0 auto; }
+  .acn-fis-entrada .acn-vn-barra-dir .acn-vn-visao { order: -1; flex: 0 0 auto; }
 }

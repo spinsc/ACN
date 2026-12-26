@@ -34,6 +34,8 @@ import type { NotaGuardada } from './FiscalEntradaSat';
 import type { FornecedorCompras } from './ComprasFornecedores';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.fiscal';
+import type { CteDoBanco } from './FiscalCteDados';
 import { conferirCte, empresaDoCte, ehChaveDeCte, type CteLido } from './FiscalCte';
 import { guardarFretes, lerFretesGuardados, type FretesGuardados } from './FiscalCteDados';
 import { FretesLidos, ListaDeFretes, type FreteLido } from './FiscalCteTela';
@@ -65,19 +67,22 @@ type Visao = 'notas' | 'ctes' | 'servicos' | 'fornecedores' | 'produtos' | 'pedi
 type Lido = Livre & { tipo: string; xml: string };
 
 // ═══ Uma nota guardada: a mesma ficha ao lado da lista e na janela da Tabela ═══════════════════
-type PropsDaNota = { nota: Livre; situacao: SituacaoDaEntrada; valor: number | null | undefined; verValores: boolean; fretes: Livre[]; quadroDoPdf: React.ReactNode; quadroDoTipo: (itens: Livre[]) => React.ReactNode };
+type NotaDoBanco = Database['public']['Tables']['fiscal_entradas']['Row'];
+/** `leitura`: muda a cada releitura das notas guardadas, para a ficha aberta ler de novo os itens, as parcelas e os eventos */
+type PropsDaNota = { leitura: unknown; nota: NotaDoBanco; situacao: SituacaoDaEntrada; valor: number | null | undefined; verValores: boolean; fretes: CteDoBanco[]; quadroDoPdf: React.ReactNode; quadroDoTipo: (itens: Livre[]) => React.ReactNode };
 
-function useNotaDeEntrada({ nota, situacao, valor, verValores, fretes, quadroDoPdf, quadroDoTipo }: PropsDaNota) {
+function useNotaDeEntrada({ leitura, nota, situacao, valor, verValores, fretes, quadroDoPdf, quadroDoTipo }: PropsDaNota) {
   const [d, setD] = useState<Awaited<ReturnType<typeof lerDetalheDaEntrada>> | null>(null);
   const [xml, setXml] = useState<{ texto: string; erro: string }>({ texto: '', erro: '' });
   // E4 (09/12/2026): a que item nosso cada produto desta nota está ligado
   const [nossos, setNossos] = useState<{ porProduto: Map<string, NossoItemDaNota>; erro: string } | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     let vivo = true;
     lerDetalheDaEntrada(nota.chave, verValores).then(r => { if (vivo) setD(r); });
     lerLigacoesDoFornecedor(nota.emitente_cnpj).then(r => { if (vivo) setNossos(r); });
     return () => { vivo = false; };
-  }, [nota.chave, nota.emitente_cnpj, verValores]);
+  }, [nota.chave, nota.emitente_cnpj, verValores, leitura, tentativa]);
   const nossoItem = (i: Livre) => {
     if (!nossos) return '…';
     if (nossos.erro) return 'não lido';
@@ -114,7 +119,7 @@ function useNotaDeEntrada({ nota, situacao, valor, verValores, fretes, quadroDoP
     </dl>
     {d && quadroDoTipo(d.itens)}
     {!d ? <p className="acn-fcad-dica">Lendo os itens e as parcelas…</p> : (<>
-      {erros.length > 0 && <Faixa tom="erro">Não foi possível ler parte desta nota ({erros.join('; ')}). O que aparece abaixo está incompleto.</Faixa>}
+      {erros.length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={() => setTentativa(t => t + 1)}>Tentar de novo</Botao>}>Não foi possível ler parte desta nota ({erros.join('; ')}). O que aparece abaixo está incompleto.</Faixa>}
       <ParteVn titulo={`Itens (${d.itens.length})`}>
         <div className="acn-rolagem">
           <table className="acn-tabela acn-densa">
@@ -213,7 +218,7 @@ export default function FiscalEntradaTela({ currentUser, tela = 'financeiro' }: 
   const cancelar = useRef(false);
 
   const [filtro, setFiltro] = useState<FiltroDaEntrada>(FILTRO_VAZIO_DA_ENTRADA);
-  const [aberta, setAberta] = useState<Livre | null>(null);
+  const [aberta, setAberta] = useState<NotaDoBanco | null>(null);
   // E2 (03/12/2026): a tela tem duas visões, as notas e os fornecedores delas (ligados ao cadastro do Compras)
   // 04/12/2026: a terceira visão cruza as notas guardadas com a planilha que o SAT gera (o que está na Fazenda e ainda não tem XML)
   // 08/12/2026: a quarta visão são os fretes (CT-e); os XMLs deles são soltos na mesma área das notas
@@ -491,7 +496,7 @@ export default function FiscalEntradaTela({ currentUser, tela = 'financeiro' }: 
   // ── A lista guardada ──
   const canceladas = useMemo(() => chavesCanceladas((guardadas?.eventos || []) as { chave: string; tp_evento: string; cstat?: string | null }[]), [guardadas]);
   const empresasDaLista = useMemo(() => [...new Set((guardadas?.notas || []).map(n => n.empresa as string).filter(Boolean))].sort(), [guardadas]);
-  const todas = (guardadas?.notas || []) as Livre[];
+  const todas = (guardadas?.notas || []) as NotaDoBanco[];
   // sem ter lido as classificações não se sugere nem se conta "a classificar"
   const tipoNaoLido = !tipos || !!tipos.erros.classificacoes;
   const sugestoes = useMemo(() => {
@@ -506,12 +511,12 @@ export default function FiscalEntradaTela({ currentUser, tela = 'financeiro' }: 
     }
     return m;
   }, [tipos, guardadas, canceladas]);
-  const filtradas = useMemo(() => (filtrarEntradas(todas as never[], filtro, canceladas) as Livre[]).filter(n => tipoNaoLido || passaNoTipo(n.chave, filtroTipo, tipos!.classificacoes, canceladas.has(n.chave))), [todas, filtro, canceladas, tipos, tipoNaoLido, filtroTipo]);
+  const filtradas = useMemo(() => (filtrarEntradas(todas as never[], filtro, canceladas) as NotaDoBanco[]).filter(n => tipoNaoLido || passaNoTipo(n.chave, filtroTipo, tipos!.classificacoes, canceladas.has(n.chave))), [todas, filtro, canceladas, tipos, tipoNaoLido, filtroTipo]);
   const aClassificar = tipoNaoLido ? [] : todas.filter(n => passaNoTipo(n.chave, 'a_classificar', tipos!.classificacoes, canceladas.has(n.chave)));
   const paraConfirmar = filtradas.filter(n => sugestoes.has(n.chave)).map(n => ({ nota: n, sugestao: sugestoes.get(n.chave)! }));
   // o aviso só aparece com a lista já relida (e a janela fecha junto)
   const depoisDoTipo = async (texto: string) => { const lido = await lerTiposDasNotas(); setTipos(lido); setAvisoDoTipo(texto); };
-  const tipoNaPlanilha = (n: Livre) => { const c = tipos?.classificacoes.get(n.chave); return c ? [rotuloDaClassificacao(c, Number(n.qtd_itens) || 0), cfopsDaClassificacao(c, Number(n.qtd_itens) || 0, n.emitente_uf, tipos!.ufDaEmpresa[n.empresa]).join(', ')] : ['', '']; };
+  const tipoNaPlanilha = (n: NotaDoBanco) => { const c = tipos?.classificacoes.get(n.chave); return c ? [rotuloDaClassificacao(c, Number(n.qtd_itens) || 0), cfopsDaClassificacao(c, Number(n.qtd_itens) || 0, n.emitente_uf, tipos!.ufDaEmpresa[n.empresa]).join(', ')] : ['', '']; };
   const resumo = useMemo(() => resumoDasEntradas(filtradas as never[], canceladas, verValores && guardadas && !guardadas.erros.valores ? guardadas.valores : null), [filtradas, canceladas, verValores, guardadas]);
   const erros = guardadas ? Object.keys(guardadas.erros).map(k => ({ notas: 'as notas', eventos: 'os cancelamentos', valores: 'os valores' } as Record<string, string>)[k] || k) : [];
   const vazio = !carregando && guardadas && !guardadas.erros.notas && todas.length === 0;
@@ -623,7 +628,7 @@ export default function FiscalEntradaTela({ currentUser, tela = 'financeiro' }: 
   };
 
   const moldura: MolduraFis = {
-    ver, troca, embutida,
+    ver, troca, embutida, avisos: !recebe && (avisoDasEmpresas || (visao === 'fornecedores' && guardadas?.erros.notas)) ? <>{avisoDasEmpresas}{visao === 'fornecedores' && guardadas?.erros.notas && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as notas guardadas ({guardadas.erros.notas}): a lista de fornecedores está incompleta.</Faixa>}</> : null,
     visoes: (
       <VisoesFis rotulo="O que ver" ativo={visao} onChange={v => { setEscolhida(null); setVisao(v as Visao); }} itens={[
         { id: 'notas', rotulo: 'Notas' },
@@ -639,13 +644,13 @@ export default function FiscalEntradaTela({ currentUser, tela = 'financeiro' }: 
 
   // ── A visão Notas ──
   const naLista = emLista && !vazio;
-  const propsDaNota = (n: Livre): PropsDaNota => ({
-    nota: n, quadroDoPdf: quadroDoPdf(n.chave), fretes: ((fretes?.ctes || []) as Livre[]).filter(f => (f.nfe_chaves || []).includes(n.chave)), situacao: situacaoDaEntrada(n as never, canceladas), valor: guardadas?.valores.get(n.chave), verValores: verValores && !guardadas?.erros.valores,
+  const propsDaNota = (n: NotaDoBanco): PropsDaNota => ({
+    leitura: guardadas, nota: n, quadroDoPdf: quadroDoPdf(n.chave), fretes: (fretes?.ctes || []).filter(f => (f.nfe_chaves || []).includes(n.chave)), situacao: situacaoDaEntrada(n as never, canceladas), valor: guardadas?.valores.get(n.chave), verValores: verValores && !guardadas?.erros.valores,
     quadroDoTipo: itens => <TipoDaNota key={n.chave} nota={n} itens={itens} classificacao={tipos?.classificacoes.get(n.chave)} sugestao={sugestoes.get(n.chave) || null} chassis={tipos?.chassis.get(n.chave) || []} ops={tipos?.ops || []}
       ufNossa={tipos?.ufDaEmpresa[n.empresa] || ''} erro={tipos?.erros.classificacoes || ''} podeClassificar={classifica && !tipoNaoLido && !canceladas.has(n.chave)} currentUser={currentUser} onGravou={async () => { setTipos(await lerTiposDasNotas()); }} />,
   });
-  const seloDoTipo = (n: Livre) => <SeloDoTipo nota={n} classificacao={tipos?.classificacoes.get(n.chave)} sugestao={sugestoes.get(n.chave) || null} cancelada={canceladas.has(n.chave)} naoLido={tipoNaoLido} ufNossa={tipos?.ufDaEmpresa[n.empresa] || ''} />;
-  const cadastroDaNota = (n: Livre) => (n.fornecedor_id ? `Cadastro: ${nomeDoCadastro.get(n.fornecedor_id) || (erroCadastros ? '—' : 'não encontrado')}` : !erroCadastros ? 'Sem cadastro ligado' : '');
+  const seloDoTipo = (n: NotaDoBanco) => <SeloDoTipo nota={n} classificacao={tipos?.classificacoes.get(n.chave)} sugestao={sugestoes.get(n.chave) || null} cancelada={canceladas.has(n.chave)} naoLido={tipoNaoLido} ufNossa={tipos?.ufDaEmpresa[n.empresa] || ''} />;
+  const cadastroDaNota = (n: NotaDoBanco) => (n.fornecedor_id ? `Cadastro: ${nomeDoCadastro.get(n.fornecedor_id) || (erroCadastros ? '—' : 'não encontrado')}` : !erroCadastros ? 'Sem cadastro ligado' : '');
   const semNotas = carregando ? 'Carregando…' : guardadas?.erros.notas ? 'Não foi possível ler.' : 'Nenhuma nota com esse filtro.';
   const numeros = <DadosVn dados={[
     { rotulo: 'Notas na lista', valor: <>{carregando && !guardadas ? '…' : resumo.notas}<small>{resumo.canceladas} cancelada(s){verValores && !pdfsGuardados.erro ? ` · ${filtradas.filter(n => pdfsPorChave.has(n.chave)).length} com PDF` : ''}</small></> },
@@ -685,18 +690,18 @@ export default function FiscalEntradaTela({ currentUser, tela = 'financeiro' }: 
   const limite = filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando as primeiras {LIMITE_NA_TELA} de {filtradas.length} notas. Use a busca ou os filtros; a planilha leva todas.</Faixa>;
 
   const asNotas = (
-    <AbaFis visoes={moldura.visoes} embutida={embutida} rola={!naLista} aberta={!!escolhida} barra={naLista ? barra : undefined} faixas={naLista ? <>{recebimento.avisos}{recadosDaLista}</> : emLista && recebimento.avisos}>
+    <AbaFis className="acn-fis-entrada" visoes={moldura.visoes} embutida={embutida} rola={!naLista} aberta={!!escolhida} barra={naLista ? barra : undefined} faixas={naLista ? <>{recebimento.avisos}{recadosDaLista}</> : emLista && recebimento.avisos}>
       {naLista ? (
-        <ListaDetalhe<Livre | typeof RECEBER> itens={[...(recebimento.tem ? [RECEBER] as const : []), ...filtradas.slice(0, LIMITE_NA_TELA)]} chave={n => (n === RECEBER ? n : n.chave)} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista de notas"
-          linha={x => { if (x === RECEBER) return recebimento.linha; const n = x as Livre, sit = situacaoDaEntrada(n as never, canceladas); return (
+        <ListaDetalhe<NotaDoBanco | typeof RECEBER> itens={[...(recebimento.tem ? [RECEBER] as const : []), ...filtradas.slice(0, LIMITE_NA_TELA)]} chave={n => (n === RECEBER ? n : n.chave)} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista de notas"
+          linha={x => { if (x === RECEBER) return recebimento.linha; const n = x, sit = situacaoDaEntrada(n as never, canceladas); return (
             <ItemVn codigo={<>{n.numero} / série {n.serie ?? '—'} · {n.empresa}</>} selo={<SeloVn tom={TOM_DA_SITUACAO[sit]}>{ROTULO_DA_SITUACAO_DE_ENTRADA[sit]}</SeloVn>} titulo={n.emitente_nome || '—'}
               sub={[dataCurta(n.emissao_dia), verValores ? (guardadas?.erros.valores ? '—' : dinheiro(guardadas?.valores.get(n.chave))) : '', cadastroDaNota(n)].filter(Boolean).join(' · ')}
               extra={<span className="acn-fis-selos">{seloDoTipo(n)}{n.bloqueios > 0 ? <Selo familia="erro" ponto={false}>{n.bloqueios} bloqueio(s)</Selo> : n.alertas > 0 && <Selo familia="atencao" ponto={false}>{n.alertas} alerta(s)</Selo>}</span>} />
           ); }}
-          detalhe={visto => { if (visto === RECEBER) return recebimento.corpo; const v = visto as Livre; return <NotaAoLado {...propsDaNota(todas.find(n => n.chave === v.chave) ?? v)} />; }}
+          detalhe={visto => { if (visto === RECEBER) return recebimento.corpo; return <NotaAoLado {...propsDaNota(todas.find(n => n.chave === visto.chave) ?? visto)} />; }}
           aviso={!filtradas.length ? <div className="acn-empty">{semNotas}</div> : limite}
           semEscolha={<div className="acn-fis-conjunto">{recebimento.corpo}{numeros}</div>}
-          ferramentas={<SobreFis>{ajuda}{numeros}</SobreFis>} />
+          ferramentas={<SobreFis>{ajuda}{numeros}</SobreFis>} avisoFora={guardadas?.erros.notas ? null : undefined} />
       ) : (<>
         {recebimento.corpo}
         <h3 className="acn-fis-tit">Notas guardadas</h3>

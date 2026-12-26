@@ -215,6 +215,8 @@ export function useEmissor({ currentUser, podeLancar, aoTrazer, versao, ativo, a
     </div>
   );
 
+  // na Lista a resposta do clique vai para o alto com os avisos: o "Tentar de novo" mora lá, e o painel pode não estar à vista
+  const doClique = resultado && <Faixa tom={resultado.tom}>{resultado.texto}</Faixa>;
   const painel = (
     <section className="acn-fcad-emissor" aria-label="Notas do emissor" data-teste="painel-emissor">
       <div className="acn-fcad-guardar">
@@ -227,10 +229,10 @@ export function useEmissor({ currentUser, podeLancar, aoTrazer, versao, ativo, a
           {podeLancar && <Botao variante="primario" icone={mdiDownload} disabled={!!ocupado || !prontas} onClick={trazer}>{ocupado === 'trazer' ? 'Trazendo…' : `Trazer do emissor (${prontas})`}</Botao>}
         </div>
       </div>
-      {resultado && <Faixa tom={resultado.tom}>{resultado.texto}</Faixa>}
+      {avisosNoPainel && doClique}
       {avisosNoPainel && avisos}
       {avisosNoPainel && tabela}
     </section>
   );
-  return { ve, avisos: quantosAvisos ? avisos : null, quantosAvisos, prontas, painel, empresas: tabela };
+  return { ve, avisos: <>{doClique}{quantosAvisos > 0 && avisos}</>, quantosAvisos, prontas, painel, empresas: tabela };
 }

@@ -216,7 +216,7 @@ export function ConferenciaDosPedidos({ moldura, currentUser, verValores }: { mo
   const [procurando, setProcurando] = useState(false);
   const set = (p: Partial<FiltroDaConferencia>) => setFiltro(f => ({ ...f, ...p }));
 
-  const carregar = useCallback(async () => { setCarregando(true); setLida(await lerConferenciaDosPedidos()); setCarregando(false); }, []);
+  const carregar = useCallback(async () => { setCarregando(true); const r = await lerConferenciaDosPedidos(); setLida(r); setCarregando(false); return !r.erro; }, []);
   useEffect(() => { carregar(); }, [carregar]);
 
   const linhas = useMemo(() => lida?.conferencia?.linhas ?? [], [lida]);
@@ -253,6 +253,7 @@ export function ConferenciaDosPedidos({ moldura, currentUser, verValores }: { mo
 
   const { ver, troca, visoes, embutida } = moldura;
   const naLista = ver === 'lista';
+  const lerDeNovo = async () => { setResultado(null); if (await carregar()) setResultado({ tom: 'info', texto: 'Lista lida de novo.' }); setVersao(v => v + 1); };
   const depoisDeMudar = async (texto: string, tom: Tom) => { setResultado({ tom, texto }); await carregar(); setVersao(v => v + 1); };
   const notasDe = (l: LinhaDaConferencia) => l.notas.map(n => <div key={n.chave}>{nomeDaNota(n)}{n.cancelada ? ' (cancelada)' : ''}{n.compartilhada ? ' (dividida)' : ''}<span className="acn-fraco"> · {n.origem === 'manual' ? 'à mão' : 'sozinho'}</span></div>);
   const vazia = carregando ? 'Lendo os pedidos…' : semLeitura ? 'Os pedidos não foram lidos.' : !linhas.length ? 'Nenhum pedido comprado ou recebido neste período.' : filtro.situacao === 'olhar' && !filtro.busca ? 'Nada fora da tolerância, com quantidade diferente ou com nota cancelada. Veja "Sem nota" para o que ainda falta ligar.' : 'Nenhum pedido com esse filtro.';
@@ -268,7 +269,7 @@ export function ConferenciaDosPedidos({ moldura, currentUser, verValores }: { mo
   const limite = filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando os {LIMITE_NA_TELA} primeiros de {filtradas.length}. Use a busca; a planilha leva todos.</Faixa>;
 
   return (
-    <AbaFis visoes={visoes} embutida={embutida} rola={!naLista} aberta={!!escolhida}
+    <AbaFis className="acn-fis-entrada" visoes={visoes} embutida={embutida} rola={!naLista} aberta={!!escolhida}
       barra={(
         <BarraVn direita={<>
           <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
@@ -290,18 +291,19 @@ export function ConferenciaDosPedidos({ moldura, currentUser, verValores }: { mo
         </BarraVn>
       )}
       faixas={<>
+        {moldura.avisos}
         {lida?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler a conferência ({lida.erro}).</Faixa>}
         {resultado && <Faixa tom={resultado.tom}>{resultado.texto}</Faixa>}
       </>}>
       {naLista ? (
-        <ListaDetalhe<LinhaDaConferencia> itens={filtradas.slice(0, LIMITE_NA_TELA)} chave={chaveDaLinha} escolhido={escolhida} onEscolher={id => { setResultado(null); setEscolhida(id); }} rotulo="lista de pedidos"
+        <ListaDetalhe<LinhaDaConferencia> itens={filtradas.slice(0, LIMITE_NA_TELA)} avisoFora={semLeitura ? null : undefined} chave={chaveDaLinha} escolhido={escolhida} onEscolher={id => { setResultado(null); setEscolhida(id); }} rotulo="lista de pedidos"
           linha={l => <ItemVn codigo={<>{l.numero_pedido || '—'}{l.empresa ? ` · ${rotuloDaEmpresa(l.empresa)}` : ''}</>} selo={<SeloVn tom={TOM[l.situacao]} title={fraseDoVeredito(l)}>{rotuloDoSelo(l)}</SeloVn>} titulo={l.fornecedor || '—'}
             sub={[l.status_compra, l.data_recebimento ? dataCurta(l.data_recebimento) : '', l.notas.length ? `nota ${l.notas.map(nomeDaNota).join(', ')}` : l.nf_digitada ? `NF digitada: ${l.nf_digitada}` : 'sem NF digitada', verValores && l.valor_pedido != null ? dinheiro(l.valor_pedido) : ''].filter(Boolean).join(' · ')}
             extra={l.qtd_situacao === 'diferente' && <span className="acn-fis-selos"><Selo familia="erro" ponto={false}>{fraseDaQuantidade(l)}</Selo></span>} />}
           detalhe={visto => { const l = linhas.find(x => chaveDaLinha(x) === chaveDaLinha(visto)) ?? visto; return (<>
             <TituloVn selos={<SeloVn tom={TOM[l.situacao]}>{rotuloDoSelo(l)}</SeloVn>} sub={`${l.descricao || '—'}${l.tem_cadastro ? '' : ' · sem cadastro de fornecedor'}`}>{l.numero_pedido || '—'} · {l.fornecedor || '—'}</TituloVn>
             {verValores && <DadosVn dados={[{ rotulo: 'Valor do pedido', valor: l.valor_pedido != null ? dinheiro(l.valor_pedido) : '—' }, { rotulo: 'Valor da nota', valor: l.valor_nota != null ? dinheiro(l.valor_nota) : '—' }]} />}
-            <div className="acn-fis-ficha acn-fis-jan"><NotasDaEntrega key={versao} linha={l} currentUser={currentUser} verValores={verValores} onMudou={(t, tom) => void depoisDeMudar(t, tom)} onReler={() => void depoisDeMudar('Lista lida de novo.', 'info')} rotuloDoReler="Ler de novo" /></div>
+            <div className="acn-fis-ficha acn-fis-jan"><NotasDaEntrega key={versao} linha={l} currentUser={currentUser} verValores={verValores} onMudou={(t, tom) => void depoisDeMudar(t, tom)} onReler={() => void lerDeNovo()} rotuloDoReler="Ler de novo" /></div>
           </>); }}
           aviso={!filtradas.length ? <div className="acn-empty">{vazia}</div> : limite}
           semEscolha={<div className="acn-pcp-inicio">{ajuda}{numeros}</div>}

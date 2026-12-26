@@ -61,7 +61,8 @@ export function TipoDaNota({ nota, itens, classificacao, sugestao, chassis, ops,
   const [quem, setQuem] = useState('');
   const bloco = useRef<HTMLDivElement>(null);
   // o que está no banco mudou (esta gravação ou a de outra pessoa): a janela volta a mostrar o de agora
-  useEffect(() => { setF(inicial()); setPorItem(Object.keys(classificacao?.itens || {}).length > 0); }, [classificacao?.confirmado_em, sugestao?.tipo]); // eslint-disable-line react-hooks/exhaustive-deps
+  const montou = useRef(false);
+  useEffect(() => { if (!montou.current) { montou.current = true; return; } marcarBlocoGravado(bloco.current); setF(inicial()); setPorItem(Object.keys(classificacao?.itens || {}).length > 0); }, [classificacao?.confirmado_em, sugestao?.tipo]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     let vivo = true; setQuem('');
     if (classificacao?.confirmado_por_id) lerNomeDaPessoa(classificacao.confirmado_por_id).then(n => { if (vivo) setQuem(n); });

@@ -198,7 +198,7 @@ export function ListaDeFretes({ moldura, recebimento, dados, carregando, notasGu
   const erroDaLeitura = erros.length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={onAtualizar}>Tentar de novo</Botao>}>Não foi possível ler {erros.join('; ')}. {dados?.erros.ctes ? 'A lista está incompleta e os números abaixo estão errados.' : 'Os números que dependem disso aparecem como "—".'}</Faixa>;
 
   return (
-    <AbaFis visoes={visoes} embutida={embutida} rola={!naLista} aberta={!!escolhido} barra={naLista ? barra : undefined} faixas={<>{naLista && recebimento.avisos}{naLista && erroDaLeitura}</>}>
+    <AbaFis className="acn-fis-entrada" visoes={visoes} embutida={embutida} rola={!naLista} aberta={!!escolhido} barra={naLista ? barra : undefined} faixas={<>{ver === 'lista' && recebimento.avisos}{naLista && erroDaLeitura}</>}>
       {naLista ? (
         <ListaDetalhe<CteDoBanco | typeof RECEBER> itens={[...(recebimento.tem ? [RECEBER] as const : []), ...filtrados.slice(0, LIMITE_NA_TELA)]} chave={c => (c === RECEBER ? c : c.chave)} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de fretes"
           linha={c => (c === RECEBER ? recebimento.linha : (
@@ -209,7 +209,7 @@ export function ListaDeFretes({ moldura, recebimento, dados, carregando, notasGu
           detalhe={visto => { if (visto === RECEBER) return recebimento.corpo; return <FreteAoLado {...propsDe(todos.find(c => c.chave === visto.chave) ?? visto)} />; }}
           aviso={!filtrados.length ? <div className="acn-empty">{semFretes}</div> : limite}
           semEscolha={<div className="acn-fis-conjunto">{recebimento.corpo}{numeros}</div>}
-          ferramentas={<SobreFis>{recebimento.ajuda}{numeros}</SobreFis>} />
+          ferramentas={<SobreFis>{recebimento.ajuda}{numeros}</SobreFis>} avisoFora={dados?.erros.ctes ? null : undefined} />
       ) : (<>
         {recebimento.corpo}
         <h3 className="acn-fis-tit">Fretes guardados</h3>

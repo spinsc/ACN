@@ -583,6 +583,10 @@
     "mudancas": [
       {
         "data": "2026-12-26",
+        "texto": "Aba Notas de entrada com o visual novo: os botões das visões, os números em cartões e a janela da nota. Nada mudou no que cada botão faz. Foto refeita."
+      },
+      {
+        "data": "2026-12-26",
         "texto": "Conciliação bancária: o extrato enxerga as contas a pagar e a receber e dá a baixa dali (título sem aprovação fica marcado em vermelho; só o Admin ou o gerente). Saldos e extratos dos bancos passam a ser só do Admin e de quem tiver a marca Ver saldos e extratos. Fluxo de caixa: a folha (CLT) entra na previsão para quem também tem a aba RH. Sem foto nova."
       },
       {

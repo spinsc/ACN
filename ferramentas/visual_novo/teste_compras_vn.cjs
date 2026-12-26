@@ -146,9 +146,9 @@ async function operador() {
   } finally { await t.browser.close(); }
 }
 async function abas() {
-  const t = await abrirEm('/compras/fornecedores'), { p } = t, ABA = '.acn-cpr .acn-vn-abas [role=tab]';
+  const t = await abrirEm('/compras/fornecedores'), { p } = t, ABA = '.acn-vn .acn-vn-abas [role=tab]';
   try {
-    confere('cinco abas, com a contagem dos fornecedores ativos', (await textos(p, ABA)).join('|') === 'Requisições|Fornecedores 2|Notas de entrada|Mercado Livre|Estoque comparado', await textos(p, ABA)); await foto(p, 'fornecedores'); for (const [a, r] of [['Notas de entrada', /entrada/], ['Mercado Livre', /mercado-livre/], ['Estoque comparado', /estoque/]]) { await clicar(p, ABA, a, 2500); confere(`aba ${a} no endereço`, r.test(await p.evaluate(() => location.hash)) && (await texto(p, '.acn-cpr .acn-vn-conteudo')).length > 40, await p.evaluate(() => location.hash)); await foto(p, 'aba-' + a.replace(/\W+/g, '-')); }
+    confere('cinco abas, com a contagem dos fornecedores ativos', (await textos(p, ABA)).join('|') === 'Requisições|Fornecedores 2|Notas de entrada|Mercado Livre|Estoque comparado', await textos(p, ABA)); await foto(p, 'fornecedores'); for (const [a, r] of [['Notas de entrada', /entrada/], ['Mercado Livre', /mercado-livre/], ['Estoque comparado', /estoque/]]) { await clicar(p, ABA, a, 2500); confere(`aba ${a} no endereço`, r.test(await p.evaluate(() => location.hash)) && (await texto(p, '.acn-vn .acn-vn-conteudo')).length > 40, await p.evaluate(() => location.hash)); await foto(p, 'aba-' + a.replace(/\W+/g, '-')); }
     await clicar(p, ABA, 'Requisições', 900); confere('volta às requisições', (await p.$$('.acn-cmp-card')).length === 21); await clicar(p, VISAO, 'Lista', 500); await p.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(p); await p.waitForSelector('.acn-vn-item', { timeout: 40000 }); confere('o F5 fica na mesma visão', /ver=lista/.test(await p.evaluate(() => location.hash)) || !!(await p.$('.acn-vn-ld'))); semErro(t);
   } finally { await t.browser.close(); }
 }

@@ -16,7 +16,7 @@ import {
   type AchadoDoServico, type EmpresaDoServico, type FiltroDoServico, type LinhaDoServico, type ServicoDoLote,
 } from './FiscalNfse';
 import { lerXmlDoServico, type ArquivoDoServico, type ServicosGuardados, type ValoresGuardados } from './FiscalNfseDados';
-import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.fiscal';
 
 const LIMITE_NA_TELA = 200;
 const resumir = (t: string, max = 90) => (t.length > max ? t.slice(0, max - 1) + '…' : t);
@@ -60,7 +60,8 @@ export function ServicosLidos({ linhas, verValores }: { linhas: ServicoLido[]; v
 }
 
 // ═══ Uma nota guardada: a mesma ficha ao lado da lista e na janela da Tabela ═══════════════════
-type PropsDoServico = { nota: Livre; valores: ValoresGuardados | undefined; temXml: boolean; verValores: boolean; quadroDoPdf: React.ReactNode };
+type NotaDoBanco = Database['public']['Tables']['fiscal_servicos']['Row'];
+type PropsDoServico = { nota: NotaDoBanco; valores: ValoresGuardados | undefined; temXml: boolean; verValores: boolean; quadroDoPdf: React.ReactNode };
 
 function useServico({ nota, valores, temXml, verValores, quadroDoPdf }: PropsDoServico) {
   const [erroXml, setErroXml] = useState('');
@@ -121,10 +122,10 @@ export function ListaDeServicos({ moldura, recebimento, dados, carregando, empre
   const [aberta, setAberta] = useState<string | null>(null);         // a janela da Tabela
   const [escolhida, setEscolhida] = useState<string | null>(null);   // a nota ao lado da lista
   const set = (p: Partial<FiltroDoServico>) => setFiltro(f => ({ ...f, ...p }));
-  const todas = useMemo(() => (dados?.notas || []) as Livre[], [dados]);
+  const todas = useMemo(() => (dados?.notas || []) as NotaDoBanco[], [dados]);
   const veValores = verValores && !dados?.erros.valores;
   const empresas = useMemo(() => [...new Set(todas.map(n => n.empresa as string).filter(Boolean))].sort(), [todas]);
-  const filtradas = useMemo(() => filtrarServicos(todas as unknown as LinhaDoServico[], filtro, dados?.valores || new Map()) as unknown as Livre[], [todas, filtro, dados]);
+  const filtradas = useMemo(() => filtrarServicos(todas, filtro, dados?.valores || new Map()), [todas, filtro, dados]);
   const resumo = useMemo(() => resumoDosServicos(filtradas as unknown as LinhaDoServico[], veValores && dados ? dados.valores : null, empresasNossas, filtro.empresa), [filtradas, veValores, dados, empresasNossas, filtro.empresa]);
   const erros = dados ? Object.keys(dados.erros).map(k => ({ notas: 'as notas de serviço', valores: 'os valores', arquivos: 'os PDFs' } as Record<string, string>)[k] || k) : [];
   const vazio = !carregando && dados && !dados.erros.notas && todas.length === 0;
@@ -147,7 +148,7 @@ export function ListaDeServicos({ moldura, recebimento, dados, carregando, empre
 
   const { ver, troca, visoes, embutida } = moldura;
   const naLista = ver === 'lista' && !vazio;
-  const propsDe = (n: Livre): PropsDoServico => ({ nota: n, valores: dados?.valores.get(n.chave), temXml: comXml.has(n.chave), verValores: veValores, quadroDoPdf: quadroDoPdf(n.chave) });
+  const propsDe = (n: NotaDoBanco): PropsDoServico => ({ nota: n, valores: dados?.valores.get(n.chave), temXml: comXml.has(n.chave), verValores: veValores, quadroDoPdf: quadroDoPdf(n.chave) });
   const semNotas = carregando ? 'Carregando…' : dados?.erros.notas ? 'Não foi possível ler.' : 'Nenhuma nota de serviço com esse filtro.';
   const numeros = <DadosVn dados={[
     { rotulo: 'Notas na lista', valor: <>{carregando && !dados ? '…' : resumo.notas}<small>{resumo.canceladas} cancelada(s){resumo.entreNos ? ` · ${resumo.entreNos} entre as nossas, fora da soma` : ''}</small></> },
@@ -179,17 +180,17 @@ export function ListaDeServicos({ moldura, recebimento, dados, carregando, empre
   const erroDaLeitura = erros.length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={onAtualizar}>Tentar de novo</Botao>}>Não foi possível ler {erros.join('; ')}. {dados?.erros.notas ? 'A lista está incompleta e os números abaixo estão errados.' : 'Os números que dependem disso aparecem como "—".'}</Faixa>;
 
   return (
-    <AbaFis visoes={visoes} embutida={embutida} rola={!naLista} aberta={!!escolhida} barra={naLista ? barra : undefined} faixas={<>{naLista && recebimento.avisos}{naLista && erroDaLeitura}</>}>
+    <AbaFis className="acn-fis-entrada" visoes={visoes} embutida={embutida} rola={!naLista} aberta={!!escolhida} barra={naLista ? barra : undefined} faixas={<>{ver === 'lista' && recebimento.avisos}{naLista && erroDaLeitura}</>}>
       {naLista ? (
-        <ListaDetalhe<Livre | typeof RECEBER> itens={[...(recebimento.tem ? [RECEBER] as const : []), ...filtradas.slice(0, LIMITE_NA_TELA)]} chave={n => (n === RECEBER ? n : n.chave)} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista de notas de serviço"
-          linha={n => { if (n === RECEBER) return recebimento.linha; const nota = n as Livre, v = dados?.valores.get(nota.chave), retido = retidoDe(v); return (
+        <ListaDetalhe<NotaDoBanco | typeof RECEBER> itens={[...(recebimento.tem ? [RECEBER] as const : []), ...filtradas.slice(0, LIMITE_NA_TELA)]} chave={n => (n === RECEBER ? n : n.chave)} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista de notas de serviço"
+          linha={n => { if (n === RECEBER) return recebimento.linha; const nota = n, v = dados?.valores.get(nota.chave), retido = retidoDe(v); return (
             <ItemVn codigo={<>{nota.numero} · {nota.empresa}</>} selo={<SeloVn tom={nota.cancelada ? 'ruim' : 'bom'}>{nota.cancelada ? 'Cancelada' : 'Válida'}</SeloVn>} titulo={nota.prestador_nome}
               sub={[dataCurta(nota.emissao_dia), verValores ? (dados?.erros.valores ? '—' : dinheiro(v?.valor_servico)) : '', verValores && retido > 0 ? `líquido ${dinheiro(v?.valor_liquido)}` : '', verValores && v?.descricao ? resumir(v.descricao) : ''].filter(Boolean).join(' · ')} />
           ); }}
-          detalhe={visto => { if (visto === RECEBER) return recebimento.corpo; const v = visto as Livre; return <ServicoAoLado {...propsDe(todas.find(n => n.chave === v.chave) ?? v)} />; }}
+          detalhe={visto => { if (visto === RECEBER) return recebimento.corpo; return <ServicoAoLado {...propsDe(todas.find(n => n.chave === visto.chave) ?? visto)} />; }}
           aviso={!filtradas.length ? <div className="acn-empty">{semNotas}</div> : limite}
           semEscolha={<div className="acn-fis-conjunto">{recebimento.corpo}{numeros}</div>}
-          ferramentas={<SobreFis>{recebimento.ajuda}{numeros}</SobreFis>} />
+          ferramentas={<SobreFis>{recebimento.ajuda}{numeros}</SobreFis>} avisoFora={dados?.erros.notas ? null : undefined} />
       ) : (<>
         {recebimento.corpo}
         <h3 className="acn-fis-tit">Notas de serviço guardadas</h3>

@@ -260,7 +260,7 @@ export function FornecedoresDasNotas({ moldura, currentUser, notas, cadastros, e
   ]} />;
 
   return (
-    <AbaFis visoes={visoes} embutida={embutida} rola={!naLista} aberta={!!escolhido}
+    <AbaFis className="acn-fis-entrada" visoes={visoes} embutida={embutida} rola={!naLista} aberta={!!escolhido}
       barra={(
         <BarraVn direita={<>
           {podeLigar && !erroCadastros && peloCnpj.length > 0 && (
@@ -276,11 +276,12 @@ export function FornecedoresDasNotas({ moldura, currentUser, notas, cadastros, e
         </BarraVn>
       )}
       faixas={<>
+        {moldura.avisos}
         {erroCadastros && <Faixa tom="erro">Não foi possível ler os cadastros de fornecedor ({erroCadastros}). Sem eles as ligações aparecem em branco e não é possível ligar agora.</Faixa>}
         {resultado && <Faixa tom={resultado.tom}>{resultado.texto}</Faixa>}
       </>}>
       {naLista ? (
-        <ListaDetalhe<EmitenteAgrupado> itens={filtrados} chave={g => g.cnpj} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de fornecedores"
+        <ListaDetalhe<EmitenteAgrupado> itens={filtrados} avisoFora={moldura.avisos ? null : undefined} chave={g => g.cnpj} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de fornecedores"
           linha={g => <ItemVn codigo={formatarCnpjOuCpf(g.cnpj)} selo={<SeloVn tom={SELO_DA_SITUACAO[g.situacao].tom}>{SELO_DA_SITUACAO[g.situacao].rotulo}</SeloVn>} titulo={g.nome || '—'}
             sub={[`${g.notas} nota(s)`, `última em ${dataCurta(g.ultimaEmissao)}`, g.fornecedorIds.map(id => nomeDe.get(id)).filter(Boolean).join(', ')].filter(Boolean).join(' · ')} />}
           detalhe={visto => { const g = grupos.find(x => x.cnpj === visto.cnpj) ?? visto; return (<>

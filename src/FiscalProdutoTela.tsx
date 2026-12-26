@@ -190,8 +190,8 @@ export function ProdutosDasNotas({ moldura, currentUser, verValores }: { moldura
   const { ver, troca, visoes, embutida } = moldura;
   const naLista = ver === 'lista';
   const mostradas = useMemo(() => grupos.flatMap(g => g.mostradas), [grupos]);
-  // o produto ao lado pode ter saído do filtro (acabou de voltar para a fila): a sugestão dele se procura na hora
-  const sugestaoDaLinha = (l: Linha) => sugestaoDe.get(chaveDoProduto(l)) ?? (l.situacao === 'a_ligar' && indice && dados ? sugerir(l, indice, dados.compras, dados.ligacoes, 1)[0] : undefined);
+  // o produto ao lado pode ter saído do filtro (acabou de voltar para a fila): a sugestão dele se procura na hora. Na Tabela vale só o mapa: procurar linha a linha a cada tecla pesaria
+  const sugestaoDaLinha = (l: Linha) => sugestaoDe.get(chaveDoProduto(l)) ?? (naLista && l.situacao === 'a_ligar' && indice && dados ? sugerir(l, indice, dados.compras, dados.ligacoes, 1)[0] : undefined);
   const nossoItem = (l: Linha) => {
     const sug = sugestaoDaLinha(l);
     return l.ligacao?.situacao === 'ligado' ? (
@@ -219,7 +219,7 @@ export function ProdutosDasNotas({ moldura, currentUser, verValores }: { moldura
   const limite = filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando os {LIMITE_NA_TELA} primeiros de {filtradas.length} produtos (os de maior valor). Use a busca; a planilha leva todos.</Faixa>;
 
   return (
-    <AbaFis visoes={visoes} embutida={embutida} rola={!naLista} aberta={!!escolhido}
+    <AbaFis className="acn-fis-entrada" visoes={visoes} embutida={embutida} rola={!naLista} aberta={!!escolhido}
       barra={(
         <BarraVn direita={<>
           <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
@@ -237,6 +237,7 @@ export function ProdutosDasNotas({ moldura, currentUser, verValores }: { moldura
         </BarraVn>
       )}
       faixas={<>
+        {moldura.avisos}
         {dados?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler os produtos das notas ({dados.erro}).</Faixa>}
         {cadastro?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler o cadastro de itens ({cadastro.erro}). Sem ele não há sugestão nem como ligar.</Faixa>}
         {resultado && <Faixa tom={resultado.tom}>{resultado.texto}</Faixa>}
@@ -244,7 +245,7 @@ export function ProdutosDasNotas({ moldura, currentUser, verValores }: { moldura
       </>}>
       {naLista ? (
         <ListaDetalhe<Linha> itens={mostradas} chave={chaveDoProduto} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de produtos"
-          grupos={grupos.map(g => ({ id: g.cnpj, rotulo: `${g.nome}${verValores && g.valor ? ` · ${dinheiro(g.valor)}` : ''}` }))} grupoDe={l => l.cnpj}
+          grupos={grupos.map(g => ({ id: g.cnpj, rotulo: `${g.nome}${verValores && g.valor ? ` · ${dinheiro(g.valor)}` : ''}${g.mostradas.length < g.linhas.length ? ` · ${g.linhas.length} produtos, nem todos na lista` : ''}` }))} avisoFora={semLeitura ? null : undefined} grupoDe={l => l.cnpj}
           linha={l => <ItemVn codigo={<>cód. {l.codigo}</>} selo={<SeloVn tom={TOM[l.situacao]}>{ROTULO_DA_SITUACAO_DO_PRODUTO[l.situacao]}</SeloVn>} titulo={l.descricao || '—'}
             sub={[`${quantidade(l.quantidade)} ${l.unidade}`, verValores ? dinheiro(l.valor) : '', `${l.notas} nota(s)`, l.ligacao?.situacao === 'ligado' ? `item ${l.ligacao.item_codigo || '?'}` : sugestaoDe.has(chaveDoProduto(l)) ? 'tem sugestão' : ''].filter(Boolean).join(' · ')} />}
           detalhe={visto => { const l = linhas.find(x => chaveDoProduto(x) === chaveDoProduto(visto)) ?? visto; return (<>

@@ -51,7 +51,9 @@ export function AbaFis({ visoes, barra, faixas, rola, aberta, embutida, classNam
 }
 
 /** O que cada visão das Notas de entrada recebe da aba: os botões das visões, Lista ou Tabela, e se está dentro de uma tela que ainda não migrou. */
-export type MolduraFis = { visoes: React.ReactNode; ver: 'lista' | 'tabela'; troca: React.ReactNode; embutida: boolean };
+export type MolduraFis = { visoes: React.ReactNode; ver: 'lista' | 'tabela'; troca: React.ReactNode; embutida: boolean;
+  /** o que a aba tem a avisar nas visões sem a área de receber (as empresas não lidas) */
+  avisos: React.ReactNode };
 
 /** A chave de acesso de um documento, com o botão de copiar. */
 export function ChaveDeAcesso({ chave }: { chave: string }) {
