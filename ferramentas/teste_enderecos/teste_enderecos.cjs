@@ -3991,8 +3991,8 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     const j = document.querySelector(jv);
     return {
       hash: location.hash, titulo: document.title, historico: history.length, marca: !!(history.state && history.state.acn === 1),
-      janelas: document.querySelectorAll(jv).length, vistoria: j ? (j.querySelector('.modal-title') || { innerText: null }).innerText : null,
-      retorno: [...document.querySelectorAll('.modal-title')].some(x => /Registrar Retorno/.test(x.innerText)), origem: location.origin + location.pathname,
+      janelas: document.querySelectorAll(jv).length, vistoria: j ? (j.querySelector('.acn-modal-cab h1') || { innerText: null }).innerText : null,
+      retorno: [...document.querySelectorAll('.acn-modal-cab h1')].some(x => /Registrar retorno/.test(x.innerText)), origem: location.origin + location.pathname,
     };
   }, JVP);
   const esperarVistoriaP = (page, ms = 40000) => page.waitForSelector(JVP, { timeout: ms });
@@ -4006,7 +4006,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     await esperarSistema(page); await page.waitForSelector('.acn-acoes-linha', { timeout: 40000 }); await espera(900);
     const antes = await estadoVP(page);
     confere('a tela abre sem janela e sem endereço de registro', antes.janelas === 0 && antes.hash === '#/vistorias', JSON.stringify({ j: antes.janelas, h: antes.hash }));
-    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-acoes-linha button')].find(x => x.innerText.trim() === 'VER'); b.click(); });
+    await page.evaluate(() => { const b = [...document.querySelectorAll('.acn-acoes-linha button')].find(x => x.innerText.trim() === 'Ver'); b.click(); });
     await esperarVistoriaP(page); await espera(900);
     let e = await estadoVP(page);
     const id = (e.hash.match(/^#\/vistorias\/vistoria\/(.+)$/) || [])[1];
@@ -4107,7 +4107,7 @@ const marcarHistoricoInicial = (page) => page.evaluateOnNewDocument(() => { if (
     await page.goto(BASE, { waitUntil: 'domcontentloaded' });
     await esperarSistema(page); await espera(2000);
     await page.evaluate((id) => { window.__acnDeepLink = { vistoriaRetorno: id }; window.dispatchEvent(new CustomEvent('acn:ir-para-aba', { detail: { aba: 'vistorias' } })); }, V_EM_CAMPOP.id);
-    await page.waitForFunction(() => [...document.querySelectorAll('.modal-title')].some(x => /Registrar Retorno/.test(x.innerText)), { timeout: 40000 });
+    await page.waitForFunction(() => [...document.querySelectorAll('.acn-modal-cab h1')].some(x => /Registrar retorno/.test(x.innerText)), { timeout: 40000 });
     await espera(600);
     const e = await estadoVP(page);
     confere('a janela de retorno abre na tela das vistorias, sem janela de ficha e sem endereço de registro', e.retorno === true && e.janelas === 0 && e.hash === '#/vistorias', JSON.stringify({ r: e.retorno, j: e.janelas, h: e.hash }));
