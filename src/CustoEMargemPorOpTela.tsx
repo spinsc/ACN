@@ -52,6 +52,7 @@ function Margem({ visoes, naLista, troca }: MolduraDoCusto) {
     }]);
   };
 
+  useEffect(() => { if (lida?.erro) setAberta(null); }, [lida]);   // sem leitura não há número nenhum na tela
   const numeros = (<>
           <div className="acn-cc-op-kpis">
             <div className="acn-cc-kpi"><span>Faturamento</span><strong>{reais(s.receita)}</strong><em>{s.comReceita} OP(s) com valor</em></div>

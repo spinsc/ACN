@@ -230,7 +230,7 @@ export default function FluxoDeCaixaTela({ currentUser }: { currentUser: Usuario
   const soma30 = (ms: Movimento[], entrada: boolean) => ms.filter(m => m.dia && m.dia >= hoje && m.dia <= em30 && (entrada ? m.centavos > 0 : m.centavos < 0)).reduce((s, m) => s + m.centavos, 0);
   const grupos = useMemo(() => gruposFora(vista.fora), [vista]);
   const vencidas = useMemo(() => vista.noSaldo.filter(m => m.vencidaEm), [vista]);
-  const totalVencidas = -vencidas.reduce((s, m) => s + m.centavos, 0);
+  const totalVencidas = -vencidas.reduce((s, m) => s + m.centavos, 0) || 0;
   const verVencidas = () => (naLista ? setEscolhido('vencidas') : setAberto({ de: hoje, ate: hoje, rotulo: 'contas a pagar vencidas', movimentos: vencidas, entradasLancadas: 0, entradasPrevistas: 0, saidasLancadas: -totalVencidas, saidasPrevistas: 0, saldoLancado: null, saldoComPrevistas: null }));
   const custo = useMemo(() => custoDasAntecipacoes(montado?.contasAReceber ?? [], hoje, empresa), [montado, hoje, empresa]);
   const porEmpresa = useMemo(() => (montado && empresa === TODAS_AS_EMPRESAS ? CODIGOS_DE_EMPRESA.map(codigo => {
@@ -257,7 +257,7 @@ export default function FluxoDeCaixaTela({ currentUser }: { currentUser: Usuario
     },
   ]);
 
-  const irParaFora = () => { if (naLista) setEscolhido(grupos.length ? `f:${grupos[0].fora}` : null); else document.querySelector('[data-fora-do-saldo]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
+  const irParaFora = () => { if (naLista) { if (grupos.length) setEscolhido(`f:${grupos[0].fora}`); } else document.querySelector('[data-fora-do-saldo]')?.scrollIntoView({ behavior: 'smooth', block: 'start' }); };
   const mudarVisao = (v: string) => { setEscolhido(e => (e?.startsWith('p:') ? null : e)); setVisao(v); };
   const abrirDaLista = (m: Movimento) => { setAberto(null); if (m.abrir) abrirAtalho(m.abrir); };
   const classeSaldo = (c: number | null) => 'acn-dir acn-num acn-nowrap' + (c != null && c < 0 ? ' acn-fx-neg' : '');
@@ -296,6 +296,9 @@ export default function FluxoDeCaixaTela({ currentUser }: { currentUser: Usuario
     ...tabela.linhas.map(l => ({ id: 'p:' + l.de, tipo: 'periodo' as const, l })),
     ...grupos.map(g => ({ id: 'f:' + g.fora, tipo: 'fora' as const, g })),
   ] : [];
+  // trocou a empresa ou releu e o grupo aberto deixou de existir: a ficha não pode ficar com os números de antes
+  const sumiu = !!montado && !!escolhido && !itens.some(i => i.id === escolhido);
+  useEffect(() => { if (sumiu) setEscolhido(null); }, [sumiu]);
   const linhaDaLista = (i: ItemDoFluxo) => {
     if (i.tipo === 'vencidas') return <ItemVn codigo="Contas a pagar vencidas" sub={`${vencidas.length} lançamento(s)`} extra={<span className="acn-cap-item"><strong className="acn-num">{formatarReais(totalVencidas)}</strong></span>} />;
     if (i.tipo === 'fora') return <ItemVn codigo={ROTULO_DO_FORA[i.g.fora]} sub={[`${i.g.movimentos.length} lançamento(s)`, i.g.entradas > 0 && `a receber ${reais(i.g.entradas)}`, i.g.saidas < 0 && `a pagar ${reais(-i.g.saidas)}`].filter(Boolean).join(' · ')} />;
@@ -363,7 +366,7 @@ export default function FluxoDeCaixaTela({ currentUser }: { currentUser: Usuario
     </>}>
       {naLista ? (
         <ListaDetalhe<ItemDoFluxo> itens={itens} chave={i => i.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de períodos" grupos={GRUPOS_DO_FLUXO} grupoDe={i => i.tipo} linha={linhaDaLista} detalhe={detalheDaLista}
-          ferramentas={montado && <SobreFis><div className="acn-cap">{numeros}{explicacao}</div></SobreFis>}
+          ferramentas={montado && <SobreFis><div className="acn-cap">{numeros}{explicacao}{depois}</div></SobreFis>}
           aviso={!montado && <div className="acn-empty">Montando o fluxo de caixa…</div>}
           semEscolha={<div className="acn-pcp-inicio acn-cap-inicio"><p>Escolha um período para ver o que entra, o que sai e como o saldo fica.</p><div className="acn-cap">{numeros}{explicacao}{depois}</div></div>} />
       ) : (

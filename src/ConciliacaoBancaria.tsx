@@ -488,6 +488,8 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
   const [escolhido, setEscolhido] = useState<string | null>(null);   // na Lista, o lançamento ao lado
   const [ver, troca] = useListaOuTabela('financeiro', 'conciliacao');
   const naLista = ver === 'lista';
+  const naFrente = useRef(escolhido);   // quem está ao lado agora: a gravação que termina depois de a pessoa passar a outro não mexe no que ela digita
+  useEffect(() => { naFrente.current = escolhido; }, [escolhido]);
   const [lidoDe, setLidoDe] = useState('');   // de que mês e conta são os lançamentos que estão na tela
   const leitura = useRef(0);
   // Etapa 7.36 (04/10/2026): o que a tela não conseguiu ler. `erroLista` é a leitura dos lançamentos do mês (sem ela a
@@ -595,7 +597,7 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
   </>);
   const painel = (l: Lancamento, fechar: () => void, naFicha = false) => (
     <PainelConciliar l={l} candidatos={candidatos} financeiro={financeiro} poder={poder} empresa={empresaDoLanc(l)} jaUsados={usados} leituraFalhou={sugestoesIncompletas} currentUser={currentUser} naFicha={naFicha}
-      onFeito={() => { marcarDetalheGravado(); if (!naFicha) fechar(); void carregar(); }} onFechar={fechar} />
+      onFeito={() => { if (!naFicha) fechar(); else if (naFrente.current === l.id) marcarDetalheGravado(); void carregar(); }} onFechar={fechar} />
   );
   const fecharFicha = () => { void podeSairDoDetalhe().then(pode => { if (pode) setEscolhido(null); }); };
   const ficha = (doItem: Lancamento) => {
@@ -643,7 +645,7 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
           </select>
       </BarraVn>
     )} faixas={<>
-          {erroLista && <Faixa tom="erro">{erroLista}</Faixa>}
+          {erroLista && <Faixa tom="erro" acao={<Botao pequeno onClick={() => void carregar()}>Tentar de novo</Botao>}>{erroLista}</Faixa>}
           {erroApoio && <Faixa tom="erro">{erroApoio}</Faixa>}
           {erroContasCad && <Faixa tom="erro">{erroContasCad}</Faixa>}
           {!erroLista && semEmpresa > 0 && <div className="acn-cap-espera"><Faixa tom="atencao">{semEmpresa} lançamento(s) deste mês não dizem de qual empresa são (importados sem conta cadastrada): só aparecem em "Todas as empresas" e não entram no total da ACN nem da DETECH.</Faixa></div>}
@@ -701,7 +703,7 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
                       </tr>
                       {aberto === l.id && (
                         <tr><td colSpan={6}>
-                          {painel(l, () => setAberto(null))}
+                          <fieldset className="acn-conc-naTabela" disabled={carregando}>{painel(l, () => setAberto(null))}</fieldset>
                         </td></tr>
                       )}
                     </React.Fragment>
@@ -715,7 +717,7 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
     </AbaFis>
       {importar && (
         <ModalImportar currentUser={currentUser} contas={contasCad} contaPadrao={contasCad.find(c => c.apelido === conta)?.id || ''} onClose={() => setImportar(false)} aoAbrirContas={() => setVerContas(true)}
-          onImportado={(c: string) => { setImportar(false); setEscolhido(null); setConta(c); setStatus('pendente'); carregar(); }} />
+          onImportado={(c: string) => { setImportar(false); trocarLeitura(() => { setConta(c); setStatus('pendente'); }); void carregar(); }} />
       )}
       {/* depois da janela de importar, de propósito: aberta por ela, fica por cima */}
       {verContas && <ModalContasBancarias currentUser={currentUser} onClose={() => setVerContas(false)} aoMudar={() => { void carregar(); }} />}

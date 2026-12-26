@@ -119,6 +119,9 @@ export default function CustoPorOpTab({ visoes, naLista, troca }: MolduraDoCusto
     } catch (e: any) { alert('Não foi possível gerar a planilha: ' + (e?.message || e)); }
   };
 
+  // os valores da ficha são os do período e do centro do filtro: a OP que saiu dele sai também do lado
+  const sumiu = !!dados && !!aberta && !ops.some(o => o.opId === aberta);
+  useEffect(() => { if (sumiu) setAberta(null); }, [sumiu]);
   const numeros = (<>
           <div className="acn-cc-op-kpis">
             <div className="acn-cc-kpi"><span>OPs com compra</span><strong>{ops.length}</strong><em>{periodoTexto}</em></div>
