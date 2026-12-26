@@ -123,10 +123,10 @@ async function visao() {
     await clicarChip(page, 'Todas'); await espera(400);
     confere('"Todas": as cinco linhas', (await linhasDaVisao(page)).length === 5);
     // a busca é a da barra de cima
-    await escrever(page, '.acn-fre-busca', 'transportes agil'); await espera(400);
+    await escrever(page, '.acn-fre-busca input', 'transportes agil'); await espera(400);
     linhas = await linhasDaVisao(page);
     confere('a busca da barra de cima vale aqui, sem acento (quem retira)', linhas.length === 1 && linhas[0].chave === 'r:' + uuid(801), linhas.map(l => l.chave));
-    await escrever(page, '.acn-fre-busca', ''); await espera(300);
+    await escrever(page, '.acn-fre-busca input', ''); await espera(300);
     await clicarChip(page, 'Aguardando retirada'); await espera(400);
 
     // A4. registrar a carga retirada (a linha já existe: vai o id)

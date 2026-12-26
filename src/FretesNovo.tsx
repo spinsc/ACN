@@ -9,7 +9,8 @@ import { bancoLogistica as supabase } from './banco';
 import type { Livre } from './LogisticaTipos';
 import type { Opl } from './OpTipo';
 import type { UsuarioLogado } from './UsuarioLogado';
-import { Botao, BotaoFechar, Chips, Faixa } from './Interface';
+import { Botao, Chips, Faixa } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';   // visual novo (etapa 12, 25/12/2026)
 import Icone from './Icone';
 import { CampoCep } from './CampoCep';
 import { CampoMoeda } from './CampoMoeda';
@@ -212,13 +213,12 @@ export function NovoFreteModal({ pedidosCompra, currentUser, direcaoInicial, onC
   };
 
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-fre-jan acn-fre-jan-novo" role="dialog" aria-label="Novo frete">
-        <div className="acn-modal-cab">
-          <span className="modal-title">Novo frete</span>
-          <BotaoFechar onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn className="acn-fre-jan acn-fre-jan-novo" tamanho="media" titulo="Novo frete" onFechar={() => { if (!salvando) onClose(); }}
+      rodape={<>
+        <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={criar} disabled={salvando}>{salvando ? 'Salvando…' : 'Registrar frete'}</Botao>
+        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
+        <div className="acn-pcp-campos">
           <div className="acn-terc-campo">
             <span className="acn-label">Sentido do frete</span>
             <Chips rotulo="Sentido do frete" ativo={form.direcao} onChange={id => set('direcao', id)} itens={[
@@ -315,11 +315,6 @@ export function NovoFreteModal({ pedidosCompra, currentUser, direcaoInicial, onC
           )}
           {erro && <Faixa tom="erro">{erro}</Faixa>}
         </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
-          <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={criar} disabled={salvando}>{salvando ? 'Salvando…' : 'Registrar frete'}</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

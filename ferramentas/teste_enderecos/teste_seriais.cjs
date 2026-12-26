@@ -91,7 +91,7 @@ function oples(url, r) {
     const j1 = (await textoDe('.acn-fre-jan ' + CHIPS))[0] || '';
     confere('a janela do frete (onde se cota) traz todos os seriais da OP', /Seriais dos equipamentos/.test(j1) && j1.includes('SN005') && j1.includes('X9'), j1);
     await page.screenshot({ path: path.join(SAIDA, 'seriais_frete_janela.png') });
-    await ir('/logistica/fretes?visao=lista');
+    await ir('/logistica/fretes?visao=tabela');
     await page.waitForSelector('.acn-fre-lista', { timeout: 40000 });
     await semChips('lista de fretes');
     await page.evaluate((id) => document.querySelector(`.acn-fre-lista tr[data-frete="${id}"] button`).click(), uuid(105));

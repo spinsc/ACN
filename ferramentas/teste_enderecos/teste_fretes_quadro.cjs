@@ -102,9 +102,9 @@ const ALCADAS = [{ id: uuid(701), nivel: 1, nome: 'Diretoria', valor_minimo: 500
     // ── 1. o quadro ──
     const q = await page.evaluate(() => ({
       hash: location.hash,
-      colunas: [...document.querySelectorAll('.acn-fre-col')].map(c => ({ id: c.getAttribute('data-coluna'), n: c.querySelectorAll('.acn-fre-card').length, cab: c.querySelector('.acn-terc-col-cab').innerText.replace(/\s+/g, ' ') })),
+      colunas: [...document.querySelectorAll('.acn-fre-col')].map(c => ({ id: c.getAttribute('data-coluna'), n: c.querySelectorAll('.acn-fre-card').length, cab: c.querySelector('header').innerText.replace(/\s+/g, ' ') })),
       kpis: [...document.querySelectorAll('.acn-fre-kpi')].map(k => ({ id: k.getAttribute('data-kpi'), v: k.querySelector('.val').innerText, sub: (k.querySelector('.sub') || {}).innerText || '' })),
-      faixas: [...document.querySelectorAll('.acn-fre-quadro ~ .acn-faixa, .acn-fre > .acn-faixa')].map(f => f.innerText.replace(/\s+/g, ' ').trim()),
+      faixas: [...document.querySelectorAll('.acn-fre .acn-faixa')].map(f => f.innerText.replace(/\s+/g, ' ').trim()),
       sentidos: [...document.querySelectorAll('.acn-fre-card')].map(c => c.classList.contains('saida') ? 's' : 'e').join(''),
     }));
     console.log(JSON.stringify(q));
@@ -137,11 +137,11 @@ const ALCADAS = [{ id: uuid(701), nivel: 1, nome: 'Diretoria', valor_minimo: 500
     confere('inbound mostra só as 2 entradas', /direcao=inbound/.test(ent.hash) && ent.saida === 0 && ent.cartoes === 2, JSON.stringify(ent));
     await clicarChip('Entrada e saída');
     await espera(300);
-    await escrever('.acn-fre-busca', 'baterias');
+    await escrever('.acn-fre-busca input', 'baterias');
     await espera(400);
     const bu = await page.evaluate(() => [...document.querySelectorAll('.acn-fre-card')].map(c => c.getAttribute('data-frete')));
     confere('a busca acha pelo texto da descrição', bu.length === 1 && bu[0] === uuid(2), JSON.stringify(bu));
-    await escrever('.acn-fre-busca', '');
+    await escrever('.acn-fre-busca input', '');
     await espera(300);
     await page.evaluate(() => [...document.querySelectorAll('.acn-fre-filtros button')].find(b => /^Pedem ação/.test(b.innerText.trim())).click());
     await espera(400);
@@ -270,14 +270,14 @@ const ALCADAS = [{ id: uuid(701), nivel: 1, nome: 'Diretoria', valor_minimo: 500
     confere('o frete novo é gravado com a descrição e a direção', !!gn && JSON.parse(gn.corpo)[0].descricao === 'Teste de frete novo' && ['inbound', 'outbound'].includes(JSON.parse(gn.corpo)[0].direcao), gn && gn.corpo);
 
     // ── 10. a lista ──
-    await page.evaluate(() => [...document.querySelectorAll('.acn-fre-filtros button')].find(b => /^Lista/.test(b.innerText.trim())).click());
+    await page.evaluate(() => [...document.querySelectorAll('.acn-fre-filtros button')].find(b => /^Tabela/.test(b.innerText.trim())).click());
     await espera(600);
     const lista = await page.evaluate(() => ({ hash: location.hash, linhas: document.querySelectorAll('.acn-fre-lista tbody tr').length, cab: [...document.querySelectorAll('.acn-fre-lista thead th')].map(t => t.innerText) }));
-    confere('a visão em lista vai para o endereço e mostra os fretes em abertos e entregues recentes (6)', /visao=lista/.test(lista.hash) && lista.linhas === 6 && lista.cab.map(x => x.toLowerCase()).includes('transportadora') && lista.cab.map(x => x.toLowerCase()).includes('valor'), JSON.stringify(lista));
+    confere('a visão em tabela vai para o endereço e mostra os fretes em abertos e entregues recentes (6)', /visao=tabela/.test(lista.hash) && lista.linhas === 6 && lista.cab.map(x => x.toLowerCase()).includes('transportadora') && lista.cab.map(x => x.toLowerCase()).includes('valor'), JSON.stringify(lista));
     await page.screenshot({ path: path.join(SAIDA, 'fretes_lista.png') });
     await page.reload({ waitUntil: 'domcontentloaded' });
     await page.waitForSelector('.acn-fre-lista', { timeout: 40000 });
-    confere('o F5 volta na mesma visão (lista)', true);
+    confere('o F5 volta na mesma visão (tabela)', true);
 
     // ── 11. escuro e celular ──
     await page.evaluate(() => [...document.querySelectorAll('.acn-fre-filtros button')].find(b => /^Quadro/.test(b.innerText.trim())).click());
