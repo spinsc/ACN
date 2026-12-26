@@ -146,6 +146,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 4. Alertas de banco / deploy
 
+- **26/12, quatro itens do financeiro e compras (saldos por permissão, conciliação com baixa, folha no fluxo, pedido por e-mail): aprovados para aplicar e publicar; PARADOS no meio.** Aplicados: `financeiro_ver_saldos` e `compras_pedido_por_email`. **Faltam `financeiro_conciliar_titulos` e `financeiro_folha_fluxo`** (a confirmação na tela expirou duas vezes, sem o usuário no computador; não contornar por `execute_sql`). Depois dos dois: publicar, conferir no ar, `/saude-banco` e liberar a reserva `financeiro-fiscal`. Commits só neste computador.
 - **Banco (25/12, seis itens): três migrações APLICADAS antes do push** (`financeiro_fechamento_do_mes`, `financeiro_centro_do_fornecedor`, `fiscal_cte_frete`): gatilhos do mês fechado, tabelas vazias `financeiro_fornecedor_centros` e `fiscal_cte_fretes`, e o painel e o aviso de saldo dos centros passaram a contar a conta de nota com centro (`centro_aviso_saldo` por remendo de texto: nunca recriar do zero). Nenhum dado mexido. Se "não deixa mudar uma conta" (códigos FM), o mês está fechado. Desfazer: os `_reverter.sql` (o do fechamento e os dois novos).
 
 - **Dado alterado em 25/12 com o OK do Matheus:** 3 cards repetidos (ids `35f40a97`, `e23b1e49`, `64881675`) saíram da etapa de licitação para Desistência (Comercial 7.5; como desfazer no `PLANO_COMERCIAL.md`). Faltam 28 cards na etapa errada, esperando a decisão dele.
