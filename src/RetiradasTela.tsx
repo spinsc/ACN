@@ -244,6 +244,9 @@ export function visaoDasRetiradas(): string { try { return localStorage.getItem(
 const guardarVisaoDasRetiradas = (v: string): void => { try { localStorage.setItem('acn_retiradas_visao', v); } catch { /* sem armazenamento: abre na lista */ } };
 const TOM_DO_SELO: Record<string, TomVn> = { erro: 'ruim', atencao: 'atencao', info: 'info', ok: 'bom' };
 
+/** A chave da carga na Lista: a de `montarLinhas` muda quando o registro nasce ou é cancelado, e o detalhe aberto ficaria com o dado velho. O frete, quando há, não muda. */
+const chaveDaCarga = (l: LinhaDaRetirada): string => { const frete = l.retirada?.frete_id ?? l.frete?.id; return frete ? `frete:${frete}` : l.chave; };
+
 type JanelaAberta = { tipo: 'combinar' | 'registrar'; linha: LinhaDaRetirada };
 
 export function RetiradasDaLogistica({ fretes, lidas, carregando, busca, usuario, aoRecarregar, aoAbrirFrete, aoTrocarVisao }: {
@@ -271,6 +274,7 @@ export function RetiradasDaLogistica({ fretes, lidas, carregando, busca, usuario
     const r = await cancelarRetirada(l.retirada.id, motivo);
     if (!r.ok) { mostrarAviso(r.erro, 'erro'); if (r.reler) aoRecarregar(); return; }
     mostrarAviso('Registro da retirada cancelado.', 'ok');
+    if (!l.retirada.frete_id) setEscolhida(null);   // o FOB cancelado sai da leitura: não há mais o que mostrar ao lado
     aoRecarregar();
   };
 
@@ -308,7 +312,7 @@ export function RetiradasDaLogistica({ fretes, lidas, carregando, busca, usuario
       sub={[l.tipo, quando, l.retirada?.retirou_nome || l.retirada?.quem_retira || l.frete?.transportadora].filter(Boolean).join(' · ')} />;
   };
   const detalhe = (daLista: LinhaDaRetirada) => {
-    const l = linhas.find(x => x.chave === daLista.chave) ?? daLista;   // a última leitura, mesmo do que o filtro passou a esconder
+    const l = linhas.find(x => chaveDaCarga(x) === chaveDaCarga(daLista)) ?? daLista;   // a última leitura, mesmo do que o filtro passou a esconder
     const r = l.retirada;
     return (
       <div data-teste="detalhe-da-retirada" data-retirada={l.chave} data-situacao={l.situacao}>
@@ -354,7 +358,7 @@ export function RetiradasDaLogistica({ fretes, lidas, carregando, busca, usuario
       </div>
       {carregando && <div className="acn-empty">Lendo as retiradas…</div>}
       {!carregando && emLista && (
-        <ListaDetalhe<LinhaDaRetirada> itens={visiveis} chave={l => l.chave} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista de retiradas" linha={linhaDaLista} detalhe={detalhe}
+        <ListaDetalhe<LinhaDaRetirada> itens={visiveis} chave={chaveDaCarga} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista de retiradas" linha={linhaDaLista} detalhe={detalhe}
           avisoFora={lidas.erro ? null : undefined} aviso={visiveis.length ? undefined : lidas.erro ? <div className="acn-empty">Não foi possível ler: veja o aviso no alto.</div> : vazio}
           semEscolha="Escolha uma carga da lista para ver a coleta combinada e registrar a retirada." />
       )}

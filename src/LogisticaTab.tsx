@@ -15,6 +15,7 @@ import { lerEstoqueDoRecebimento, lerItensDoEstoque, receberNoEstoque, SEM_ESTOQ
 import { EntradaNoEstoque } from './RecebimentoEstoqueTela';
 import { nomeDoPedido } from './NomeDoPedido';
 import { lerEntregas, entregasDoPedido, abertasDoPedido, chaveDaEntrega, itensComPosicao, esperadoDaEntrega, receberEntrega, atualizarPedidoAposRecebimento, dataBr, dataCurta, diaDe, lerEntregasDosPedidos, frasePorFornecedor } from './ComprasEntregas';
+import './visual-novo-fretes.css';
 import { AbasVn, TelaVn } from './VisualNovo';   // visual novo (etapa 12, 25/12/2026)
 import { hojeISO, diaISO, Botao, Chips, Selo, Faixa, MenuAcoes, type Familia } from './Interface';
 import Icone from './Icone';
@@ -1454,9 +1455,12 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
       { id: 'fretes',      rotulo: 'Fretes', icone: mdiTruckOutline },
     ]} />
   );
-  if (abaLog === 'fretes') return <FretesPanel currentUser={currentUser} abas={abas} />;   // os Fretes têm barra e visões próprias
   return (
-    <TelaVn className="acn-log" abas={abas} rola>
+    <div className="acn-vn acn-vn-tela acn-log-moldura">
+      {abas}
+      {/* os Fretes têm barra e visões próprias */}
+      {abaLog === 'fretes' ? <FretesPanel currentUser={currentUser} /> : (
+      <TelaVn className="acn-log" rola>
       {/* 26/10/2026: o que saiu da vistoria de pátio também volta pela Logística — o quadro de saídas aguardando retorno fica logo abaixo das compras a receber */}
       {abaLog === 'recebimento' ? <><PainelRecebimento currentUser={currentUser} onRegistrarSemPedido={(rascunho) => { setForm({ ...FORM_VAZIO, data: hojeISO(), ...rascunho }); setFotos([]); setShowForm(true); setAbaLog('historico'); }} /><QuadroRetornosDePatio /></> : abaLog === 'relatorio' ? <RelatorioLogistica /> : <>
       <div className="sec-card">
@@ -1656,6 +1660,8 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
       </>}
 
       <DemandaFooter setor="Logistica" />
+      </TelaVn>
+      )}
 
       {/* MODAL DETALHES */}
       {modalDetalhes && (() => {
@@ -1732,6 +1738,6 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
           </div>
         </div>
       )}
-    </TelaVn>
+    </div>
   );
 }

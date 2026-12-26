@@ -78,7 +78,10 @@ function criar() {
     if (t === 'pcp_cotacoes_fretes' && metodo === 'DELETE') { const i = cotacoes.findIndex(x => u.includes(x.id)); const [x] = cotacoes.splice(i, 1); return { body: [{ id: x.id }] }; }
     if (t === 'pcp_aprovacoes_fretes' && metodo === 'PATCH') { const a = aprovacoes.filter(x => (u.includes(x.id) || u.includes(x.frete_id)) && x.status === 'pendente'); for (const x of a) Object.assign(x, c); return { body: a.map(x => ({ id: x.id })) }; }
     if (/rpc\/op_retirada_registrar/.test(u)) { const x = retiradas.find(y => y.id === c.p.id); if (x) Object.assign(x, { retirada_em: c.p.retirada_em, retirou_nome: c.p.retirou_nome }); return { body: { ok: true, avisos: [] } }; }
-    if (/rpc\/op_retirada_combinar/.test(u)) return { body: { ok: true } };
+    if (/rpc\/op_retirada_combinar/.test(u)) {
+      let x = retiradas.find(y => (c.p.id && y.id === c.p.id) || (c.p.frete_id && y.frete_id === c.p.frete_id)); if (!x) retiradas.push(x = ret(20 + retiradas.length, Number(c.p.opl_id.slice(-3)), { frete_id: c.p.frete_id })); Object.assign(x, { combinada_para: c.p.combinada_para, quem_retira: c.p.quem_retira ?? null });
+      return { body: { ok: true } };
+    }
     if (/rpc\/op_retirada_cancelar/.test(u)) { const i = retiradas.findIndex(y => JSON.stringify(c).includes(y.id)); if (i >= 0) retiradas.splice(i, 1); return { body: { ok: true } }; }
     return { status: metodo === 'POST' ? 201 : 200, body: [] };
   };

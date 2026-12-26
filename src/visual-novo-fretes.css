@@ -3,8 +3,12 @@
    A barra, as faixas, o cartão e os campos usam `acn-pcp-*`, `acn-adp-*` e `acn-terc-*`; aqui só o que é do frete.
    ══════════════════════════════════════════════════════════════════════════ */
 
+/* a Logística: as abas ficam fora do miolo de cada aba, para não se refazerem ao trocar */
+.acn-log-moldura > .acn-vn-tela { flex: 1 1 auto; height: auto; min-height: 0; }
+.acn-log-moldura:has(> .acn-vn-rola) { height: auto; min-height: 100%; }
+
 /* a moldura: com muita coisa no alto ou janela baixa, a página rola em vez de esmagar o quadro */
-.acn-vn-tela.acn-fre:not(.acn-vn-rola) { min-height: 680px; }
+.acn-log-moldura > .acn-vn-tela.acn-fre:not(.acn-vn-rola) { min-height: 680px; }
 .acn-fre .acn-pcp-topo { margin: 0; }
 .acn-fre .acn-pcp-topo .acn-vn-busca { flex: 1 1 200px; max-width: 300px; }
 .acn-fre-linha { order: 3; flex: 1 1 100%; min-width: 0; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; }
@@ -75,9 +79,9 @@ html body .acn-vn.acn-fre .acn-rolagem table:not(.acn-tab-cartoes):not(#acn) { o
 html body .modal-box.acn-vn-janela.acn-fre-jan[data-tamanho=media]:not(#acn) { width: min(1120px, calc(100vw - 40px)); }
 html body .modal-box.acn-vn-janela.acn-fre-jan.acn-fre-jan-novo[data-tamanho=media]:not(#acn) { width: min(860px, calc(100vw - 40px)); }
 .acn-fre-jan > .acn-vn-janela-corpo[data-lado] { grid-template-areas: "meio lado"; }
-.acn-fre-jan .acn-vn-janela-meio { grid-area: meio; }
-.acn-fre-jan .acn-vn-janela-lado { grid-area: lado; }
-.acn-fre-jan-novo .acn-vn-janela-meio { grid-area: auto; }
+/* só os filhos diretos: a janela da retirada abre de dentro desta */
+.acn-fre-jan > .acn-vn-janela-corpo[data-lado] > .acn-vn-janela-meio { grid-area: meio; }
+.acn-fre-jan > .acn-vn-janela-corpo[data-lado] > .acn-vn-janela-lado { grid-area: lado; }
 html body .acn-fre-jan .acn-vn-janela-lado .acn-vn-parte > h3 { margin-top: 4px !important; }
 .acn-fre-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
 .acn-fre-corpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }

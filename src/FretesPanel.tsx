@@ -77,7 +77,7 @@ async function uploadArquivoFrete(file: File, pasta: string): Promise<{ url: str
 }
 
 
-export default function FretesPanel({ currentUser, abas }: { currentUser: UsuarioLogado; /** as abas da Logística, desenhadas por quem a chama */ abas?: React.ReactNode }) {
+export default function FretesPanel({ currentUser }: { currentUser: UsuarioLogado }) {
   const celular = useCelular();
   const [escolhido, setEscolhido] = useState<string | null>(null);   // o frete aberto ao lado, na Lista
   const [verAproveitamento, setVerAproveitamento] = useState(false);
@@ -1100,7 +1100,7 @@ export default function FretesPanel({ currentUser, abas }: { currentUser: Usuari
 
   return (
     <>
-    <TelaVn className="acn-fre acn-tcv" abas={abas} rola={rola} barra={<>{faixas}{barra}</>}>
+    <TelaVn className="acn-fre acn-tcv" rola={rola} barra={<>{faixas}{barra}</>}>
       {!lido && !erroDeLeitura && <div className="acn-vn-vazio">Lendo os fretes…</div>}
       {lido && !emRetiradas && fretes.length === 0 && !erroDeLeitura && (
         <div className="acn-vn-vazio">

@@ -32,3 +32,5 @@ html body .modal-box.acn-sc-jan .acn-modal-rodape { flex-wrap: wrap; }
 .acn-sc-grupo-cab { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .acn-sc-grupo-acoes { margin-left: auto; display: inline-flex; flex-wrap: wrap; gap: 6px; }
 .acn-sc-membros-linha { display: flex; flex-wrap: wrap; gap: 6px; }
+
+.acn-modal-corpo .acn-quadro-titulo.acn-titulo-solto { margin: 0; }
