@@ -22,7 +22,7 @@ Feito sobre `origin/main` 0aa9c245, em 25/12/2026.
 | cotações, aprovação, rastreio e canhoto | iguais, na janela |
 | texto fixo "Demandas Recebidas — Logistica" embaixo de todas as abas | continua nas outras três; em Fretes não aparece (não aciona nada) |
 
-**Consultas e gravações:** as mesmas; nenhuma mudou.
+**Consultas e gravações:** as mesmas; nenhuma mudou. A trava conta `ehDeSaida` uma vez a mais: a linha da Lista nova diz Saída ou Entrada (não é permissão).
 
 # Inventário
 
