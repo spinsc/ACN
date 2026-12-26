@@ -1,0 +1,11 @@
+{
+  "id": "comercial",
+  "setor": "Comercial",
+  "titulo": "Manual do Comercial",
+  "descricao": "Como o Comercial trabalha no sistema, com fotos: o quadro de vendas, o card do cliente, ganhar a venda e abrir a OP, a fila das OPs em aberto (devolvidas, liberar ao Fiscal, confirmar entrega), mudar ou desistir de uma venda e o relatório.",
+  "ordem": 8,
+  "atualizadoEm": "2026-12-26",
+  "mudancas": [
+    { "data": "2026-12-26", "texto": "Primeira versão do manual. Inclui a regra nova: depois de a nota sair, o Comercial vê o valor e o número da nota, mas só um gerente ou o Admin muda." }
+  ]
+}

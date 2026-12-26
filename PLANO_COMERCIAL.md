@@ -379,7 +379,7 @@ A lista única de obrigatórios (`OpObrigatorios.ts`) e a conferência de códig
 - **Banco:** coluna ou função nova passa pelo ensaio de custo, `/saude-banco`, `npm run tipos-banco` e `npm run conferir`.
 - **Dado real:** nada retroativo (prazos, empresas, cards) sem pedido explícito, relatando quantas linhas.
 - **Telas:** nascem no design system, sem `style` solto; alerta vermelho; medir o layout com `ferramentas/auditoria_layout/crm_medir.cjs`.
-- **Manual do Comercial:** não existe; vale criar depois das ondas 1 a 5.
+- **Manual do Comercial:** criado em 26/12/2026 (`MANUAIS/comercial`, 15 fotos de dados inventados); mudança de tela do Comercial atualiza o manual no mesmo commit.
 
 ---
 
