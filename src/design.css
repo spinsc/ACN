@@ -936,6 +936,11 @@ html body .acn-b.acn-cq-na[aria-pressed="true"] { background: var(--acn-neutral)
 /* o CentroCustoSelect é compartilhado e leva estilo próprio inline: a classe sobrepõe só aqui, sem mexer no componente (Etapa 13) */
 html body select.acn-conc-sel { width: auto; min-width: 220px; padding: 4px 8px !important; font-size: 12px !important; border: 1px solid var(--acn-line) !important; border-radius: var(--acn-r2) !important; }
 .acn-conc-obs { flex: 1; min-width: 160px; }
+.acn-conc-motivo { color: var(--acn-bad); padding: 2px 0 4px; }
+.acn-conc-ajuste { border-left: 3px solid var(--acn-line); padding: 6px 0 6px 10px; margin: 4px 0 6px; }
+.acn-conc-ajuste-campos { display: flex; align-items: flex-end; gap: 8px 16px; flex-wrap: wrap; }
+.acn-conc-ajuste-campo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; width: 140px; }
+.acn-conc-ajuste-campo .acn-input { width: 100%; min-width: 0; box-sizing: border-box; }
 .acn-conc-nota { margin-top: 6px; }
 @media (max-width: 480px) { .acn-conc-linha { flex-wrap: wrap; } .acn-conc-registro { flex-basis: 100%; } }
 /* ── Marketing (Etapa 12e4, 04/10/2026): só aparência ───────────────────────────────────────────────────── */

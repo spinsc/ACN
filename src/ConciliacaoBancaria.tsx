@@ -3,8 +3,8 @@
 //
 // Importa o extrato (OFX, o arquivo que todo banco exporta, ou CSV/planilha) e
 // cada lançamento é conciliado com o que o sistema já tem:
-//   • entradas → OPs faturadas (valor total, NF)
-//   • saídas   → faturamento de compras (NF do fornecedor), pedidos de compra
+//   • entradas → contas a receber (26/12/2026: confirmar registra o recebimento) e OPs faturadas
+//   • saídas   → contas a pagar (26/12/2026: confirmar dá a baixa), faturamento de compras (NF do fornecedor), pedidos de compra
 //                e despesas avulsas por centro de custo
 // O sistema sugere pelo valor e pela data; o que não tiver par vira
 // classificação por centro de custo, ou é ignorado (tarifa, transferência
@@ -32,6 +32,13 @@ import { contaDoArquivo, contasParaImportar, rotuloDaConta } from './ContasBanca
 import type { ContaBancaria } from './ContasBancarias';
 import { lerContasBancarias } from './ContasBancariasDados';
 import { ModalContasBancarias } from './ContasBancariasTela';
+import { lerTitulosDoBanco } from './ContasAPagarDados';
+import { lerReceberDoBanco } from './ContasAReceberDados';
+import type { PoderNasContas } from './ContasAPagar';
+import { SEM_AJUSTE, ajusteDePartida, candidatosDoReceber, candidatosDosTitulos, erroDoAjuste, motivoQueNaoBaixa, sugerirDoFinanceiro } from './ConciliacaoTitulos';
+import type { Ajuste, CandidatoDoFinanceiro, ModoDoQueFalta, Sugestao } from './ConciliacaoTitulos';
+import { explicarErroDoBanco } from './ErroDoBanco';
+import CampoMoeda from './CampoMoeda';
 
 // Etapa 12e3 (04/10/2026): a parte visual desta tela passou para as peças do design system (Botao, Selo, Faixa e as
 // classes acn-kpi / acn-filtros / acn-tabela / acn-quadro), no lugar do estilo pintado à mão em cada elemento. Só aparência:
@@ -133,6 +140,8 @@ function lerCsv(texto: string) {
 // ── Candidatos do sistema para conciliar ─────────────────────────────────────
 async function carregarCandidatos() {
   // E4 (17/11/2026): o pagamento de uma compra de vários fornecedores costuma sair POR FORNECEDOR; além do pedido inteiro, cada fornecedor vira um candidato com o valor e a data da entrega dele
+  const [titulos, receber] = await Promise.all([lerTitulosDoBanco(), lerReceberDoBanco()]);
+  const financeiro = [...candidatosDosTitulos(titulos.lidos?.titulos || []), ...candidatosDoReceber(receber.lido?.titulos || [])];
   const [ops, fats, compras, despesas] = await Promise.all([
     lerTudo(() => supabase.from('oples').select('id,opl,cliente_nome,numero_nf,numero_nf_servico,data_emissao_nf,data_nf,status_geral')
       .or('numero_nf.not.is.null,status_geral.ilike.Faturado%').order('id')),
@@ -152,7 +161,7 @@ async function carregarCandidatos() {
   // idem o pagamento da compra (V4b, 26/11/2026): o valor mora em `pcp_pedidos_faturamento_valores`, então o filtro "tem valor" também passa para cá
   const fatsComValor = await anexarValoresDoFaturamento(fats.data || [], true);
   const fatsLidas = fatsComValor.faturamentos.filter((f) => f.valor != null);
-  const falhas = ([['as OPs faturadas', ops], ['os faturamentos de compra', fats], ['os pedidos de compra', compras], ['as despesas', despesas], ['os valores das OPs', { error: opsComValor.erro ? { message: opsComValor.erro } : null }], ['os valores das compras', { error: comprasComValor.erro ? { message: comprasComValor.erro } : null }], ['os valores dos pagamentos', { error: fatsComValor.erro ? { message: fatsComValor.erro } : null }], ['as datas de cada fornecedor', { error: entregasDasCompras.erro ? { message: entregasDasCompras.erro } : null }]] as [string, Livre][])
+  const falhas = ([['as OPs faturadas', ops], ['os faturamentos de compra', fats], ['os pedidos de compra', compras], ['as despesas', despesas], ['os valores das OPs', { error: opsComValor.erro ? { message: opsComValor.erro } : null }], ['os valores das compras', { error: comprasComValor.erro ? { message: comprasComValor.erro } : null }], ['os valores dos pagamentos', { error: fatsComValor.erro ? { message: fatsComValor.erro } : null }], ['as datas de cada fornecedor', { error: entregasDasCompras.erro ? { message: entregasDasCompras.erro } : null }], ['as contas a pagar', { error: titulos.erro ? { message: titulos.erro } : null }], ['as contas a receber', { error: receber.erro ? { message: receber.erro } : null }]] as [string, Livre][])
     .filter(([, r]) => r.error).map(([nome, r]) => `${nome} (${r.error.message})`);
   const lista = [
     ...opsFaturadas.map((o) => ({ sentido: 1, tipo: 'opl', id: String(o.id), valor: Number(o.valor_total), data: diaDoRegistro(o.data_emissao_nf || o.data_nf),
@@ -174,9 +183,9 @@ async function carregarCandidatos() {
     ...(despesas.data || []).map((d) => ({ sentido: -1, tipo: 'despesa', id: String(d.id), valor: Number(d.valor), data: diaDoRegistro(d.data),
       descricao: `Despesa — ${d.descricao || ''}` })),
   ].filter(c => Number.isFinite(c.valor) && c.valor > 0);
-  return { lista, erro: falhas.length ? `Não foi possível ler ${falhas.join('; ')}. As sugestões de conciliação podem estar incompletas.` : '' };
+  return { lista, financeiro, poder: titulos.lidos?.eu ?? null, erro: falhas.length ? `Não foi possível ler ${falhas.join('; ')}. As sugestões de conciliação podem estar incompletas.` : '' };
 }
-const ROTULO_TIPO: Record<string, string> = { opl: 'OP faturada', faturamento_compra: 'Faturamento de compra', compra: 'Pedido de compra', despesa: 'Despesa', centro_custo: 'Centro de custo' };
+const ROTULO_TIPO: Record<string, string> = { titulo: 'Conta a pagar', receber: 'Conta a receber', opl: 'OP faturada', faturamento_compra: 'Faturamento de compra', compra: 'Pedido de compra', despesa: 'Despesa', centro_custo: 'Centro de custo' };
 
 function sugestoes(l: Livre, candidatos: Livre[], jaUsados: Set<string>) {
   const alvo = Math.abs(Number(l.valor));
@@ -302,14 +311,25 @@ function ModalImportar({ currentUser, contas, contaPadrao, onClose, onImportado,
 }
 
 // ── Conciliar um lançamento ─────────────────────────────────────────────────
-function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, onFeito, onFechar }: { l: Livre; candidatos: Livre[]; jaUsados: Set<string>; leituraFalhou?: unknown; currentUser: UsuarioLogado; onFeito: () => void; onFechar: () => void }) {
+type PropsDoPainel = { l: Livre; candidatos: Livre[]; financeiro: CandidatoDoFinanceiro[]; poder: PoderNasContas | null; empresa: string; jaUsados: Set<string>; leituraFalhou?: unknown; currentUser: UsuarioLogado; onFeito: () => void; onFechar: () => void };
+function PainelConciliar({ l, candidatos, financeiro, poder, empresa, jaUsados, leituraFalhou, currentUser, onFeito, onFechar }: PropsDoPainel) {
   const [busca, setBusca] = useState('');
   const [centro, setCentro] = useState<string | null>(l.centro_custo_id || null);
   const [obs, setObs] = useState(l.observacao || '');
+  const [escolhida, setEscolhida] = useState<string | null>(null);   // a conta com diferença de valor, esperando a explicação
+  const [modo, setModo] = useState<ModoDoQueFalta>('parcial');
+  const [ajuste, setAjuste] = useState<Ajuste>(SEM_AJUSTE);
+  const [ocupado, setOcupado] = useState(false);
   const sug = useMemo(() => sugestoes(l, candidatos, jaUsados), [l, candidatos, jaUsados]);
+  const lancamento = { valor: Number(l.valor), data: String(l.data), descricao: l.descricao || null, documento: l.documento || null, conta_id: l.conta_id || null };
+  const doFinanceiro = sugerirDoFinanceiro(lancamento, financeiro, empresa, jaUsados);
+  const saiu = Math.abs(Number(l.valor));
   const sentido = l.valor > 0 ? 1 : -1;
   const achados = busca.trim().length >= 2
     ? candidatos.filter((c: Livre) => c.sentido === sentido && combinaBusca(`${c.descricao} ${c.valor}`, busca)).slice(0, 8) : [];
+  const achadosDoFinanceiro = busca.trim().length >= 2
+    ? financeiro.filter(c => c.sentido === sentido && !(c.quitado && c.conta_id !== lancamento.conta_id) && !(empresa && c.empresa !== empresa) && combinaBusca(`${c.descricao} ${c.valor}`, busca))
+      .slice(0, 8).map((c): Sugestao => ({ ...c, difValor: Math.round(Math.abs(c.valor - saiu) * 100) / 100, difDias: 0, nomeOk: false })) : [];
   const gravar = async (patch: Livre) => {
     const { error } = await supabase.from('conciliacao_lancamentos').update({
       ...patch, observacao: obs.trim() || null, conciliado_por: currentUser?.nome || null, conciliado_em: new Date().toISOString(),
@@ -318,6 +338,64 @@ function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, 
     onFeito();
   };
   const vincular = (c: Livre) => gravar({ status: 'conciliado', vinculo_tipo: c.tipo, vinculo_id: c.id, vinculo_descricao: c.descricao, centro_custo_id: centro });
+  // conta a pagar ou a receber: quem grava (a baixa e o lançamento, tudo ou nada) é o banco
+  const conciliarConta = async (c: Sugestao) => {
+    if (ocupado) return;
+    if (!lancamento.conta_id) { alert('Este lançamento foi importado sem conta cadastrada. Importe o extrato de novo escolhendo a conta.'); return; }
+    const precisaExplicar = !c.quitado && c.difValor > 0.005;
+    if (precisaExplicar && escolhida !== c.tipo + c.id) { setEscolhida(c.tipo + c.id); setModo('parcial'); setAjuste(ajusteDePartida(c.tipo, c.valor, saiu, 'parcial')); return; }
+    const a = precisaExplicar ? ajuste : SEM_AJUSTE;
+    if (precisaExplicar) { const erro = erroDoAjuste(c.tipo, c.valor, saiu, a); if (erro) { alert(erro); return; } }
+    const semAprovacao = c.tipo === 'titulo' && !c.quitado && !c.aprovado;
+    const pergunta = c.quitado ? `Ligar este lançamento a ${c.descricao}, já baixado no sistema?`
+      : `${c.tipo === 'titulo' ? 'Dar a baixa' : 'Registrar o recebimento'} de ${brl(saiu)} em ${dataBr(l.data)} — ${c.descricao}?${semAprovacao ? '\n\nEste título NÃO foi aprovado: ele fica marcado em vermelho como pago sem aprovação.' : ''}`;
+    if (!await confirmar(pergunta)) return;
+    setOcupado(true);
+    const { error } = await supabase.rpc('financeiro_conciliar', { p: { lancamento_id: l.id, tipo: c.tipo, alvo_id: c.id, atualizado_em: c.atualizado_em, juros: a.juros, multa: a.multa, desconto: a.desconto, retido: a.retido, centro_custo_id: centro, observacao: obs.trim() } });
+    setOcupado(false);
+    if (error) { alert('Não foi possível conciliar: ' + explicarErroDoBanco(error)); return; }
+    onFeito();
+  };
+  const campo = (rotulo: string, chave: keyof Ajuste) => (
+    <label className="acn-conc-ajuste-campo"><span className="acn-label">{rotulo}</span>
+      <CampoMoeda className="acn-input" aria-label={rotulo} value={ajuste[chave] ? String(ajuste[chave]) : ''} onChange={v => setAjuste(x => ({ ...x, [chave]: Number(v) || 0 }))} /></label>
+  );
+  // função de desenho, não componente: um componente criado aqui dentro remontaria a cada tecla e os campos da diferença perderiam o foco
+  const linhaDaConta = (c: Sugestao, chave: string) => {
+    const motivo = motivoQueNaoBaixa(c, poder);
+    const explicando = escolhida === c.tipo + c.id;
+    return (
+      <div key={chave} data-candidato={c.tipo}>
+        <div className="acn-conc-linha">
+          <span className="acn-conc-tipo">{ROTULO_TIPO[c.tipo]}</span>
+          <span className="acn-conc-registro">{c.descricao}
+            {c.quitado && <> <Selo familia="ok">Já baixado</Selo></>}
+            {c.tipo === 'titulo' && !c.quitado && !c.aprovado && <> <Selo familia="erro">Não aprovado</Selo></>}
+            {c.difValor > 0.005 && <> <Selo familia="atencao">Diferença {brl(c.difValor)}</Selo></>}
+          </span>
+          <span className="acn-fraco acn-nowrap">{c.data ? dataBr(c.data) : ''}</span>
+          <strong className="acn-conc-valor acn-num">{brl(c.valor)}</strong>
+          <Botao pequeno variante="primario" disabled={!!motivo || ocupado} title={motivo || ''} onClick={() => conciliarConta(c)}>{c.quitado ? 'Ligar' : explicando ? 'Confirmar' : 'Conciliar'}</Botao>
+        </div>
+        {motivo && <div className="acn-ajuda acn-conc-motivo">{motivo}</div>}
+        {explicando && (
+          <div className="acn-conc-ajuste">
+            {c.tipo === 'titulo' ? (<>
+              <div className="acn-ajuda">O banco mostra {brl(saiu)} e a conta é de {brl(c.valor)}. Diga o que é a diferença:</div>
+              <div className="acn-conc-ajuste-campos">{campo('Juros', 'juros')}{campo('Multa', 'multa')}{campo('Desconto', 'desconto')}</div>
+            </>) : saiu < c.valor ? (<>
+              <div className="acn-ajuda">Faltava receber {brl(c.valor)} e entrou {brl(saiu)}. A diferença:</div>
+              <div className="acn-conc-ajuste-campos">
+                {([['parcial', 'fica em aberto (recebimento em parte)'], ['retido', 'foi imposto retido'], ['desconto', 'foi desconto']] as [ModoDoQueFalta, string][]).map(([id, rotulo]) => (
+                  <label key={id}><input type="radio" name={`modo-${c.id}`} checked={modo === id} onChange={() => { setModo(id); setAjuste(ajusteDePartida('receber', c.valor, saiu, id)); }} /> {rotulo}</label>
+                ))}
+              </div>
+            </>) : <div className="acn-ajuda">Entrou {brl(saiu)} e faltava receber {brl(c.valor)}: a diferença entra como juros.</div>}
+          </div>
+        )}
+      </div>
+    );
+  };
   const Linha = ({ c }: { c: Livre }) => (
     <div className="acn-conc-linha">
       <span className="acn-conc-tipo">{ROTULO_TIPO[c.tipo]}</span>
@@ -329,14 +407,18 @@ function PainelConciliar({ l, candidatos, jaUsados, leituraFalhou, currentUser, 
   );
   return (
     <div className="acn-quadro acn-conc-painel">
-      <div className="acn-quadro-titulo">Sugestões pelo valor e pela data</div>
+      <div className="acn-quadro-titulo">{sentido > 0 ? 'Contas a receber' : 'Contas a pagar'}</div>
+      {doFinanceiro.map(c => linhaDaConta(c, c.tipo + c.id + c.valor))}
+      {!doFinanceiro.length && <div className="acn-ajuda">Nenhuma {sentido > 0 ? 'conta a receber' : 'conta a pagar'} com este valor nesta conta bancária. Procure abaixo.</div>}
+      <div className="acn-quadro-titulo">Outros registros do sistema</div>
       {sug.length ? sug.map(c => <Linha key={c.tipo + c.id} c={c} />) : leituraFalhou ? (
         <div className="acn-ajuda">Não foi possível ler os registros do sistema para sugerir (veja o aviso no topo da tela). Tente de novo mais tarde ou classifique por centro de custo.</div>
       ) : (
         <div className="acn-ajuda">Nada no sistema com este valor. Procure abaixo ou classifique por centro de custo.</div>
       )}
       <input className="acn-input" value={busca} onChange={e => setBusca(e.target.value)}
-        placeholder={sentido > 0 ? 'Procurar OP, cliente, NF...' : 'Procurar fornecedor, OC, NF, despesa...'} aria-label="Procurar registro para conciliar" />
+        placeholder={sentido > 0 ? 'Procurar conta a receber, OP, cliente, NF...' : 'Procurar conta a pagar, fornecedor, OC, NF, despesa...'} aria-label="Procurar registro para conciliar" />
+      {achadosDoFinanceiro.map(c => linhaDaConta(c, 'bf' + c.tipo + c.id + c.valor))}
       {achados.map((c: Livre) => <Linha key={'b' + c.tipo + c.id} c={c} />)}
       <div className="acn-conc-centro">
         <span className="acn-label">Centro de custo</span>
@@ -375,6 +457,8 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
   const [busca, setBusca] = useState('');
   const [lancs, setLancs] = useState<Livre[]>([]);
   const [candidatos, setCandidatos] = useState<Livre[]>([]);
+  const [financeiro, setFinanceiro] = useState<CandidatoDoFinanceiro[]>([]);
+  const [poder, setPoder] = useState<PoderNasContas | null>(null);
   const [centros, setCentros] = useState<Livre[]>([]);
   const [usados, setUsados] = useState<Set<string>>(new Set());
   const [carregando, setCarregando] = useState(true);
@@ -406,6 +490,8 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
     setContas([...new Set((todasContas || []).map((x) => x.conta))]);
     setUsados(new Set((conciliados || []).filter((x) => x.vinculo_tipo !== 'centro_custo').map((x) => x.vinculo_tipo + ':' + x.vinculo_id)));
     setCandidatos(cand.lista);
+    setFinanceiro(cand.financeiro);
+    setPoder(cand.poder);
     setErroLista(errLanc ? 'Não foi possível ler os lançamentos do extrato: ' + errLanc.message : '');
     setErroApoio([
       errContas && 'Não foi possível ler a lista de contas: ' + errContas.message,
@@ -419,8 +505,11 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
   useEffect(() => { fetchCentrosCusto().then(setCentros); }, []);
 
   const desfazer = async (l: Livre) => {
-    if (!await confirmar('Desfazer a conciliação deste lançamento? Ele volta para pendente.')) return;
-    const { error } = await supabase.from('conciliacao_lancamentos').update({ status: 'pendente', vinculo_tipo: null, vinculo_id: null, vinculo_descricao: null, conciliado_por: null, conciliado_em: null }).eq('id', l.id);
+    const pergunta = l.gerou_baixa
+      ? 'Este lançamento deu a baixa. Desfazer aqui só desliga o lançamento: a baixa continua na conta a pagar ou a receber. Para desfazer a baixa, estorne na conta (o lançamento volta a pendente sozinho). Desligar mesmo assim?'
+      : 'Desfazer a conciliação deste lançamento? Ele volta para pendente.';
+    if (!await confirmar(pergunta)) return;
+    const { error } = await supabase.from('conciliacao_lancamentos').update({ status: 'pendente', vinculo_tipo: null, vinculo_id: null, vinculo_descricao: null, conciliado_por: null, conciliado_em: null, ...(l.gerou_baixa ? { gerou_baixa: false } : {}) }).eq('id', l.id);
     // Etapa 7.36 (04/10/2026): antes o resultado não era conferido e a lista recarregava como se tivesse desfeito.
     if (error) { alert('Não foi possível desfazer a conciliação: ' + error.message); return; }
     carregar();
@@ -439,6 +528,8 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
   const nomeCentro = (id: string) => { const c = centros.find((x) => x.id === id); return c ? `${c.codigo} — ${c.nome}` : ''; };
   const lista = lancsDaEmpresa.filter(l => (!status || l.status === status) && (!busca.trim() || combinaBusca(`${l.descricao} ${l.documento || ''} ${l.valor} ${l.vinculo_descricao || ''}`, busca)));
   const anos = Array.from({ length: 4 }, (_, i) => String(hoje.getFullYear() - i));
+  const temSugestao = (l: Livre) => sugestoes(l, candidatos, usados).length > 0
+    || sugerirDoFinanceiro({ valor: Number(l.valor), data: String(l.data), descricao: l.descricao || null, documento: l.documento || null, conta_id: l.conta_id || null }, financeiro, empresaDoLanc(l), usados).length > 0;
 
   return (
     <div>
@@ -520,7 +611,7 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
                             {l.status === 'pendente' ? (
                               <Botao pequeno variante={aberto === l.id ? 'secundario' : 'primario'}
                                 onClick={() => setAberto(a => a === l.id ? null : l.id)}>
-                                {aberto === l.id ? 'Fechar' : `Conciliar${sugestoes(l, candidatos, usados).length ? ' ✨' : ''}`}
+                                {aberto === l.id ? 'Fechar' : `Conciliar${temSugestao(l) ? ' ✨' : ''}`}
                               </Botao>
                             ) : (
                               <Botao pequeno onClick={() => desfazer(l)}>Desfazer</Botao>
@@ -530,7 +621,7 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
                       </tr>
                       {aberto === l.id && (
                         <tr><td colSpan={6}>
-                          <PainelConciliar l={l} candidatos={candidatos} jaUsados={usados} leituraFalhou={sugestoesIncompletas} currentUser={currentUser}
+                          <PainelConciliar l={l} candidatos={candidatos} financeiro={financeiro} poder={poder} empresa={empresaDoLanc(l)} jaUsados={usados} leituraFalhou={sugestoesIncompletas} currentUser={currentUser}
                             onFeito={() => { setAberto(null); carregar(); }} onFechar={() => setAberto(null)} />
                         </td></tr>
                       )}
@@ -543,7 +634,7 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
         </div>
       </div>
       <div className="acn-ajuda acn-conc-nota">
-        ✨ = o sistema achou registro com o mesmo valor. Entradas são comparadas com OPs faturadas; saídas com faturamento de compras, pedidos de compra e despesas.
+        ✨ = o sistema achou registro com o mesmo valor. Entradas são comparadas com as contas a receber e as OPs faturadas; saídas com as contas a pagar, o faturamento de compras, os pedidos e as despesas. Confirmar uma conta a pagar ou a receber dá a baixa.
       </div>
 
       {importar && (
