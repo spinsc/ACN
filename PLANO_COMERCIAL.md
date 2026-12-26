@@ -253,6 +253,8 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 - **8.1** Separar o `CrmTab` em partes (lista de OPs, janela do card, quadro), **só depois das ondas 0 e 1**, uma parte por vez, sem mudar comportamento. [G]
 - **Não** fazer: reescrever o CRM, trocar o vocabulário de etapas, criar funil ou tabela novos.
 
+**8.1, primeira parte feita (26/12/2026): a lista de OPs** saiu para `CrmListaDeOps.tsx` (`montarPainelDasOps`, chamada a cada desenho como o bloco que era; o estado e as leituras continuam no `CrmTab`, por isso nada se perde ao trocar de aba). O código gerado do bloco e do resto do `CrmTab` é idêntico ao de antes. **Faltam a janela do card e o quadro**, uma de cada vez.
+
 ---
 
 ## 6. Ordem sugerida
