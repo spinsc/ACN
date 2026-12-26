@@ -4,8 +4,9 @@
   "titulo": "Manual do Financeiro",
   "descricao": "Para quem cuida do Financeiro: contas a pagar (conta bancária, programar, aprovar, dar baixa com comprovante, conta sem nota, contas fixas e assinaturas, e previsão dos pedidos), contas a receber (prazo por cliente, borderô de antecipação e recebimento), fluxo de caixa previsto, faturamento e gastos por empresa, pendências, pagamentos de terceiros, conciliação bancária, cartões de crédito (faturas e estornos esperados), Mercado Livre, centros de custo, notas de entrada, demandas e tarefas.",
   "ordem": 7,
-  "atualizadoEm": "2026-12-25",
+  "atualizadoEm": "2026-12-26",
   "mudancas": [
+    { "data": "2026-12-26", "texto": "Conciliação bancária: o extrato enxerga as contas a pagar e a receber e dá a baixa dali (título sem aprovação fica marcado em vermelho; só o Admin ou o gerente). Saldos e extratos dos bancos passam a ser só do Admin e de quem tiver a marca Ver saldos e extratos. Fluxo de caixa: a folha (CLT) entra na previsão para quem também tem a aba RH. Sem foto nova." },
     { "data": "2026-12-25", "texto": "Fechamento do mês passa a travar também as contas a pagar e a receber (e a conta que chega atrasada é marcada em vermelho); Centros por fornecedor nas Contas a pagar; Custo por OP com a visão Custo e margem; e, nas notas de entrada, o conhecimento de frete ligado ao frete da Logística para comparar com o cotado. Sem foto nova." },
     { "data": "2026-12-25", "texto": "Aba nova Por empresa: faturamento e gastos da ACN e da DETECH, mês a mês, lado a lado, com a origem de cada valor ao abrir o mês e o que está em aberto a pagar. Uma foto nova." },
     { "data": "2026-12-25", "texto": "Aba Demandas com o visual novo: as vencidas em vermelho no alto, os filtros em uma linha e as ações da demanda no pé da janela. Nada mudou no que cada botão faz. Foto refeita." },
