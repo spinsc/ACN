@@ -382,10 +382,10 @@ ${cotacao.criado_por || 'ACN'}`
           <Icone path={mdiCameraOutline} size={16} /> Incluir fotos do produto e link do catálogo na proposta
         </label>
       </div>
-      <ParteVn titulo={<><Icone path={mdiEmailOutline} size={15} /> Enviar por e-mail</>}>
+      <ParteVn titulo="Enviar por e-mail">
         <div className="acn-pcp-caixa acn-cot-envio">
           <input className="acn-input" value={emailCliente} onChange={e=>setEmailCliente(e.target.value)} placeholder="email@cliente.com.br" aria-label="E-mail do cliente" type="email" />
-          <Botao onClick={enviarEmail}>Enviar</Botao>
+          <Botao icone={mdiEmailOutline} onClick={enviarEmail}>Enviar</Botao>
         </div>
       </ParteVn>
     </JanelaVn>

@@ -93,3 +93,6 @@ html body .acn-vn .acn-cad-form .acn-cli-linha .acn-cli-in1:not(#acn) { width: a
 .acn-vn .acn-mkt-interv { padding: 10px 14px; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); overflow-wrap: anywhere; }
 .acn-vn .acn-mkt-interv[data-nova] { border-color: var(--acn-vn-atencao-borda); background: var(--acn-vn-atencao-claro); }
 .acn-mkt-detalhe .acn-vn-titulo h1 .acn-ats-link { color: inherit; font-weight: 700; }
+html body .acn-mkt-detalhe .acn-ats-apoio:not(#acn) { color: var(--acn-vn-apagado) !important; }
+@media (pointer: coarse) { html body .acn-vn .acn-b.acn-cot-link:not(#acn), html body .acn-vn input[type=range].acn-cot-range { min-height: 40px; } }
+@media (max-width: 639.98px) { .acn-cad .acn-pcp-topo .acn-vn-busca { flex: 1 1 100%; max-width: none; } }
