@@ -27,11 +27,11 @@ html body .acn-vn table.acn-tabela tr.acn-cc-mes-atual > td:not(#acn) { backgrou
 .acn-finv .acn-pcp-inicio .acn-vn-cartao { margin-top: 14px; text-align: left; }
 
 /* o gráfico */
-.acn-vn .acn-fin-barra-nome { width: 190px; font-size: 13px; color: var(--acn-vn-texto); }
-.acn-vn .acn-fin-barra-trilho { height: 16px; background: var(--acn-vn-conta); }
-.acn-vn .acn-fin-barra-trilho > i { background: var(--acn-vn-acao); }
-.acn-vn .acn-fin-barra-valor { font-size: 13px; color: var(--acn-vn-tinta); }
-.acn-vn .acn-fin-barra-qtd { font-size: 12px; color: var(--acn-vn-apagado); }
+.acn-finv .acn-fin-barra-nome { width: 190px; font-size: 13px; color: var(--acn-vn-texto); }
+.acn-finv .acn-fin-barra-trilho { height: 16px; background: var(--acn-vn-conta); }
+.acn-finv .acn-fin-barra-trilho > i { background: var(--acn-vn-acao); }
+.acn-finv .acn-fin-barra-valor { font-size: 13px; color: var(--acn-vn-tinta); }
+.acn-finv .acn-fin-barra-qtd { font-size: 12px; color: var(--acn-vn-apagado); }
 
 /* a barra */
 html body .acn-finv .acn-pcp-topo select.acn-input:not(#acn) { flex: 0 1 auto; width: auto; max-width: 190px; min-height: 40px; }
@@ -40,7 +40,7 @@ html body .acn-vn .acn-finv .acn-pcp-bloco > h2 select.acn-input:not(#acn), html
 html body .acn-vn .acn-fin-corpo .acn-rolagem table:not(.acn-tab-cartoes):not(#acn), html body .acn-vn.acn-finv .acn-rolagem table:not(.acn-tab-cartoes):not(#acn) { overflow: visible; }
 
 @media (max-width: 639.98px) {
-  .acn-vn .acn-fin-barra-nome { width: 100%; }
+  .acn-finv .acn-fin-barra-nome { width: 100%; }
   html body .acn-finv .acn-pcp-topo select.acn-input:not(#acn) { flex: 1 1 28%; min-width: 0; }
   .acn-fin-fim { margin-left: 0; }
 }
@@ -66,4 +66,11 @@ html body .acn-finv .acn-pcp-topo select[aria-label="Etapa da compra"]:not(#acn)
   .acn-finv .acn-pcp-topo .acn-chips:not(.acn-vn-visao) > button { flex: 0 0 auto; white-space: nowrap; }
   .acn-finv .acn-pcp-faixas > .acn-vn-faixa { gap: 8px; padding: 6px 10px; }
   .acn-finv:not(.acn-vn-rola) .acn-pcp-faixas > .acn-vn-faixa .acn-vn-faixa-texto > div { display: none; }
+}
+/* dividir em parcelas (janela das Contas a pagar), no celular: os campos maiores do visual novo cabem na largura */
+@media (max-width: 639.98px) {
+  html body .acn-vn table.acn-cap-parcelas:not(#acn) { table-layout: fixed; width: 100%; min-width: 0; }
+  html body .acn-vn .acn-cap-parcelas :is(td, th):not(#acn) { padding-inline: 5px; }
+  .acn-vn .acn-cap-parcelas :is(td, th):first-child { width: 58px; }
+  html body .acn-vn .acn-cap-parcelas .acn-input:not(#acn) { padding-inline: 6px; }
 }

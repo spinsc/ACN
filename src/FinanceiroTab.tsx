@@ -146,7 +146,9 @@ function ModalCentros({ onClose, onAtualizar, currentUser }: { onClose: () => vo
 const totalDosLancamentos = (compras: Livre[]) => compras.reduce((s: number, p) => s + (Number(p.despesaAvulsa ? p.valor : p.valor_compra) || 0), 0);
 
 /** A tabela com as correções. A janela "Compras" e a ficha ao lado da lista mostram a mesma; `aoGravar` relê a tela (e a janela se fecha: o valor ou o centro podem ter mudado). */
-function LancamentosDoCentro({ compras, todasDespesas, currentUser, aoGravar }: { compras: Livre[]; todasDespesas: Livre[]; currentUser: UsuarioLogado; aoGravar: () => void }) {
+function LancamentosDoCentro({ compras, todasDespesas, currentUser, aoGravar, parada }: { compras: Livre[]; todasDespesas: Livre[]; currentUser: UsuarioLogado; aoGravar: () => void;
+  /** relendo, ou a última leitura falhou: o que está à vista pode ser o de antes, então não se corrige por cima */
+  parada?: boolean }) {
   const total = totalDosLancamentos(compras);
   const [modalMedicao, setModalMedicao] = useState<Livre | null>(null); // contrato "Parcelado" selecionado
   const [modalEditar, setModalEditar] = useState<Livre | null>(null);   // lançamento sendo corrigido
@@ -233,12 +235,12 @@ function LancamentosDoCentro({ compras, todasDespesas, currentUser, aoGravar }: 
                       <td>
                         <div className="acn-acoes-linha">
                           {p.parcelado && (
-                            <Botao pequeno variante="primario" onClick={() => setModalMedicao(p)}>+ Medição</Botao>
+                            <Botao pequeno variante="primario" disabled={parada} onClick={() => setModalMedicao(p)}>+ Medição</Botao>
                           )}
                           {/* corrigir valor, descrição, data ou centro errado —
                               só Admin e gerente, e tudo vai para a auditoria */}
                           {podeEditarLancamento(currentUser) && !p.titulo_id && (
-                            <Botao pequeno icone={mdiPencilOutline} onClick={() => setModalEditar(p)} title="Editar ou excluir este lançamento">Editar</Botao>
+                            <Botao pequeno icone={mdiPencilOutline} disabled={parada} onClick={() => setModalEditar(p)} title="Editar ou excluir este lançamento">Editar</Botao>
                           )}
                           {p.titulo_id && <span className="acn-fraco" title="Para corrigir, estorne a baixa da conta em Contas a pagar">pela conta a pagar</span>}
                         </div>
@@ -272,7 +274,7 @@ function LancamentosDoCentro({ compras, todasDespesas, currentUser, aoGravar }: 
                       <td>
                         {podeEditarLancamento(currentUser) && (
                           <div className="acn-acoes-linha">
-                            <Botao pequeno icone={mdiPencilOutline} onClick={() => setModalPedido(p)} title="Corrigir centro, valor, descrição ou data">Editar</Botao>
+                            <Botao pequeno icone={mdiPencilOutline} disabled={parada} onClick={() => setModalPedido(p)} title="Corrigir centro, valor, descrição ou data">Editar</Botao>
                           </div>
                         )}
                       </td>
@@ -483,13 +485,13 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
     }
     const [{ data: cData }, { data: pData }, { data: fData }, { data: dData }] = leituras;
     setErroCarga('');
-    setCarregouUmaVez(true);
-    setCentros(cData || []);
     const comValor = await anexarValoresDosPedidos(pData || [], true);   // V3b: o valor da compra mora em `pcp_pedidos_compra_valores`
     if (comValor.erro) { setErroCarga('Não foi possível ler os valores das compras: ' + comValor.erro); setLoading(false); return; }
     // V4b (26/11/2026): idem o valor de cada pagamento (`pcp_pedidos_faturamento_valores`)
     const fatComValor = await anexarValoresDoFaturamento<Livre>(fData || [], true);
     if (fatComValor.erro) { setErroCarga('Não foi possível ler os valores dos pagamentos: ' + fatComValor.erro); setLoading(false); return; }
+    setCarregouUmaVez(true);   // só depois dos valores: antes disso a tela mostraria zeros
+    setCentros(cData || []);
     setCompras(comValor.pedidos);
     setFaturamentos(fatComValor.faturamentos);
     setDespesas(dData || []);
@@ -652,6 +654,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
     { rotulo: 'Centros ativos', valor: String(centros.filter(c => c.ativo).length), sub: 'centros de custo' },
     { rotulo: 'Recebidas', valor: String(totalRecebidas), sub: 'compras recebidas' },
     { rotulo: 'Pendentes', valor: String(totalPendentes), sub: 'aguardando', tom: totalPendentes ? 'atencao' as const : undefined },
+    { rotulo: 'Sem centro', valor: String(totalSemCentro), sub: 'em qualquer período', tom: totalSemCentro ? 'ruim' as const : undefined },
   ].map(({ sub, valor, ...d }) => ({ ...d, valor: <>{valor}<small>{sub}</small></> }));
   const faixaSemCentro = totalSemCentro > 0 && (
     <FaixaVn tom="ruim" titulo={`${totalSemCentro} compra(s) sem centro de custo`} acao={<Botao pequeno onClick={() => setSemCentroAberto(true)}>Corrigir</Botao>}>Elas ficam fora do painel e dos totais de cada centro.</FaixaVn>
@@ -670,6 +673,10 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
       ))}
     </div>
   );
+  const resumoDosCentros = (<>
+    <DadosVn dados={numeros} />
+    {listacentros.length > 0 ? <CartaoVn titulo="Despesas por centro de custo" extra={<Botao pequeno icone={mdiFileExcelOutline} onClick={exportarConsolidado}>Exportar para Excel</Botao>}>{grafico}</CartaoVn> : <div className="acn-empty">Nenhuma compra encontrada no período.</div>}
+  </>);
   const semLeitura = !!erroCarga && !carregouUmaVez;
   const naLista = ver === 'lista';
   const centrosNaTela = naLista && mostrar === 'centros';
@@ -684,8 +691,8 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   const chaveDoCentro = (id: string) => { const c = centrosPorId[id]; return c ? labelHierarquico(c, centros) + ' — ' + c.nome : ''; };
   const periodo = [filtroMes && new Date(2000, Number(filtroMes) - 1, 1).toLocaleString('pt-BR', { month: 'long' }), filtroAno].filter(Boolean).join(' de ') || 'todo o período';
   const lancamentos = (lista: Livre[]) => (
-    <ParteVn titulo={`Compras e despesas de ${periodo}${filtroStatus ? ` · ${filtroStatus}` : ''}`} extra={<span className="acn-fraco">{lista.length} lançamento(s) · {fmtR(totalDosLancamentos(lista))}</span>}>
-      <LancamentosDoCentro compras={lista} todasDespesas={despesas} currentUser={currentUser} aoGravar={carregar} />
+    <ParteVn titulo={`Compras e despesas de ${periodo}${filtroStatus ? ` · ${filtroStatus}` : ''}`} extra={<span className="acn-fraco" role="status">{loading ? 'Atualizando… · ' : ''}{lista.length} lançamento(s) · {fmtR(totalDosLancamentos(lista))}</span>}>
+      <LancamentosDoCentro compras={lista} todasDespesas={despesas} currentUser={currentUser} aoGravar={carregar} parada={loading || !!erroCarga} />
     </ParteVn>
   );
   const semCentroNoNome = <SeloVn tom="ruim">Sem centro</SeloVn>;
@@ -696,11 +703,12 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
         <BarraVn direita={<>
           {isAdmin && <Botao pequeno icone={mdiTagOutline} onClick={() => setModalCentros(true)}>Gerenciar Centros</Botao>}
           <Botao pequeno icone={mdiLockOutline} onClick={() => setModalFechamento(true)} title="Fechar o mês (trava despesas e a correção de compras) ou ver o que já foi fechado">Fechamento do mês</Botao>
-          <Botao pequeno icone={mdiRefresh} onClick={carregar} title="Atualizar" aria-label="Atualizar" />
+          <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={loading} title={loading ? 'Atualizando…' : 'Atualizar'} aria-label="Atualizar" />
           {visao}
         </>}>
           {naLista && <Chips rotulo="O que mostrar" ativo={mostrar} onChange={setMostrar} itens={[
             { id: 'centros', rotulo: 'Centros', titulo: 'Quanto cada centro gastou no período' },
+            { id: 'numeros', rotulo: 'Números', titulo: 'O total do período, o gráfico por centro e a planilha' },
             { id: 'pagamento', rotulo: 'Pagamento das compras', titulo: 'A situação do pagamento de cada compra, só para consulta' },
           ]} />}
           {!(naLista && mostrar === 'pagamento') && (<>
@@ -740,7 +748,7 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
       </div>
     </>}>
       {centrosNaTela && (
-        <ListaDetalhe<LinhaDeCentro> itens={semLeitura ? [] : listacentros} chave={c => c.key} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de centros" avisoFora={erroCarga ? null : <>Este centro não tem mais compra nem despesa no período escolhido.</>}
+        <ListaDetalhe<LinhaDeCentro> itens={semLeitura ? [] : listacentros} chave={c => c.centroId ?? c.key} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de centros" avisoFora={erroCarga ? null : <>Este centro não tem mais compra nem despesa no período escolhido.</>}
           linha={c => { const centro = c.centroId ? centrosPorId[c.centroId] : null; const rec = recebidasDe(c), pend = pendentesDe(c); return (
             <ItemVn codigo={centro ? labelHierarquico(centro, centros) : c.nome} selo={c.centroId ? <b className="acn-num">{fmtR(c.total)}</b> : semCentroNoNome} titulo={centro ? centro.nome : fmtR(c.total)}
               sub={[`${c.count} lançamento(s)`, rec && `${rec} recebida(s)`, pend && `${pend} pendente(s)`].filter(Boolean).join(' · ')} />
@@ -751,13 +759,12 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
                 lancamentos={id => lancamentos(porCentro[chaveDoCentro(id)]?.compras || [])} />
             : <div className="acn-fin-corpo">
                 <TituloVn selos={semCentroNoNome} sub="Estas compras têm só o texto do centro, sem a ligação: não entram no painel de nenhum centro.">{c.nome}</TituloVn>
-                {lancamentos(c.compras)}
+                {lancamentos(porCentro[c.key]?.compras || [])}
               </div>}
           semEscolha={semLeitura || !carregouUmaVez ? undefined : (
             <div className="acn-pcp-inicio">
               <p>Escolha um centro para ver o orçado, o realizado, o comprometido e os lançamentos dele.</p>
-              <DadosVn dados={numeros} />
-              {listacentros.length > 0 && <CartaoVn titulo="Despesas por centro de custo" extra={<Botao pequeno icone={mdiFileExcelOutline} onClick={exportarConsolidado}>Exportar para Excel</Botao>}>{grafico}</CartaoVn>}
+              {resumoDosCentros}
             </div>
           )} />
       )}
@@ -828,7 +835,8 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
             )}
           </BlocoVn>
         </>)}
-        <SecaoFaturamentoCompras faturamentos={faturamentos} currentUser={currentUser} aoAbrirContas={podeVerContasAPagar(currentUser) ? () => setAbaFin('contas_a_pagar') : undefined} />
+        {naLista && mostrar === 'numeros' && <>{faixaSemCentro}{resumoDosCentros}</>}
+        {!(naLista && mostrar === 'numeros') && <SecaoFaturamentoCompras faturamentos={faturamentos} currentUser={currentUser} aoAbrirContas={podeVerContasAPagar(currentUser) ? () => setAbaFin('contas_a_pagar') : undefined} />}
       </>))}
 
       {/* Modais */}

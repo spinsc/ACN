@@ -20,8 +20,7 @@ import { AnexosDespesa } from './DespesaAnexos';
 import { conferirMesesAbertos, mesDe, mesDoLancamento, mesDaCompra } from './CentroCustoFechamento';
 import { CampoMoeda } from './CampoMoeda';
 import type { Livre } from './LivreTipos';
-import { JanelaVn } from './VisualNovoJanela';   // visual novo (etapa 20, 26/12/2026)
-import './visual-novo-financeiro.css';
+import { JanelaDoCentro } from './CentroCustoJanela';   // visual novo (etapa 20, 26/12/2026)
 import type { Database as BancoFin } from './banco/tipos.financeiro';
 
 export async function fetchCentrosCusto(incluirInativos = false) {
@@ -306,14 +305,13 @@ export function ModalLancarMedicao({ contrato, currentUser, onClose, onSaved }: 
 
   // Abre de dentro da janela "Compras" do centro ou da ficha dele; a camada é a mesma das janelas de correção, acima das duas.
   return (
-    <JanelaVn classeFundo="acn-fin-sobre-edicao" className="acn-cc-medicao" tamanho="pequena" nome="Lançar medição" titulo="Lançar medição" sub={contrato.descricao} onFechar={onClose}
+    <JanelaDoCentro classeFundo="acn-fin-sobre-edicao" className="acn-cc-medicao" tamanho="pequena" nome="Lançar medição" titulo="Lançar medição" sub={contrato.descricao} ocupada={salvando} onFechar={onClose}
       rodape={<>
         <Botao data-acn-salvar variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando || !!erroLeitura}>
           {salvando ? 'Salvando...' : 'Lançar Medição'}
         </Botao>
-        <Botao onClick={onClose}>Cancelar</Botao>
+        <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
       </>}>
-      <div className="acn-fin-corpo">
           <div className="acn-ajuda">
             Total negociado: <strong>R$ {totalNegociado.toLocaleString('pt-BR',{minimumFractionDigits:2})}</strong>
             {' · '}Já pago: <strong>{jaPago == null ? '...' : `R$ ${jaPago.toLocaleString('pt-BR',{minimumFractionDigits:2})}`}</strong>
@@ -348,8 +346,7 @@ export function ModalLancarMedicao({ contrato, currentUser, onClose, onSaved }: 
             <label className="acn-label" htmlFor="mm-data">Data</label>
             <input id="mm-data" type="date" className="acn-input" value={data} onChange={e => setData(e.target.value)} />
           </div>
-      </div>
-    </JanelaVn>
+    </JanelaDoCentro>
   );
 }
 
@@ -538,7 +535,7 @@ export function ModalEditarLancamento({ lancamento, jaPago = 0, medicoes = 0, cu
 
   // O z-index (2300) é o de antes, por classe: fica acima da lista de compras do centro (2100), que é de onde esta janela abre, e abaixo da ficha do centro (2600).
   return (
-    <JanelaVn classeFundo="acn-fin-sobre-edicao" className="acn-cc-edit" tamanho="media" nome="Editar lançamento" titulo={`Editar lançamento${eraContrato ? ' — contrato parcelado' : ehMedicao ? ' — medição' : ''}`} onFechar={salvando ? undefined : onClose}
+    <JanelaDoCentro classeFundo="acn-fin-sobre-edicao" className="acn-cc-edit" tamanho="media" nome="Editar lançamento" titulo={`Editar lançamento${eraContrato ? ' — contrato parcelado' : ehMedicao ? ' — medição' : ''}`} ocupada={salvando} onFechar={onClose}
       rodape={<>
         <Botao variante="primario" disabled={salvando || mesFechado} onClick={salvar}>{salvando ? 'Salvando...' : 'Salvar'}</Botao>
         <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
@@ -549,7 +546,6 @@ export function ModalEditarLancamento({ lancamento, jaPago = 0, medicoes = 0, cu
           <Botao variante="perigo-sec" disabled={salvando || mesFechado} onClick={excluir}>Excluir</Botao>
         </span>
       </>}>
-      <div className="acn-fin-corpo">
           <div className="acn-ajuda">
             Lançado por {lancamento.criado_por_nome || '—'}
             {lancamento.criado_em ? ` em ${new Date(lancamento.criado_em).toLocaleDateString('pt-BR')}` : ''}.
@@ -650,8 +646,7 @@ export function ModalEditarLancamento({ lancamento, jaPago = 0, medicoes = 0, cu
             <label className="acn-label">Comprovante</label>
             <AnexosDespesa despesaId={lancamento.id} currentUser={currentUser} podeEditar />
           </div>
-      </div>
-    </JanelaVn>
+    </JanelaDoCentro>
   );
 }
 
@@ -717,12 +712,11 @@ export function ModalEditarPedidoCompra({ pedido, currentUser, onClose, onSalvo 
   };
 
   return (
-    <JanelaVn classeFundo="acn-fin-sobre-edicao" className="acn-cc-edit" tamanho="media" nome="Editar pedido de compra" titulo={`Editar pedido de compra — ${pedido.numero_pedido || '—'}`} onFechar={salvando ? undefined : onClose}
+    <JanelaDoCentro classeFundo="acn-fin-sobre-edicao" className="acn-cc-edit" tamanho="media" nome="Editar pedido de compra" titulo={`Editar pedido de compra — ${pedido.numero_pedido || '—'}`} ocupada={salvando} onFechar={onClose}
       rodape={<>
         <Botao variante="primario" disabled={salvando || mesFechado} onClick={salvar}>{salvando ? 'Salvando...' : 'Salvar'}</Botao>
         <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
       </>}>
-      <div className="acn-fin-corpo">
           <div className="acn-ajuda">
             Fornecedor {pedido.fornecedor || '—'} · status {pedido.status_compra || '—'}
             {pedido.numero_oc ? ` · OC ${pedido.numero_oc}` : ''}.
@@ -760,7 +754,6 @@ export function ModalEditarPedidoCompra({ pedido, currentUser, onClose, onSalvo 
               onde cada um tem o seu fluxo e o seu histórico.
             </div>
           </div>
-      </div>
-    </JanelaVn>
+    </JanelaDoCentro>
   );
 }

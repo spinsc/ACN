@@ -30,8 +30,7 @@ import { PainelCentroCusto, type CentroDeCusto, carregarMovimentosCentros, norma
 import { mdiTagOutline, mdiPlus, mdiPencilOutline, mdiCashPlus, mdiMagnify, mdiShapeOutline, mdiRefresh, mdiContentCopy, mdiChartBoxOutline } from '@mdi/js';
 import { CampoMoeda } from './CampoMoeda';
 import type { Livre } from './LivreTipos';
-import { JanelaVn } from './VisualNovoJanela';   // visual novo (etapa 20, 26/12/2026)
-import './visual-novo-financeiro.css';
+import { JanelaDoCentro } from './CentroCustoJanela';   // visual novo (etapa 20, 26/12/2026)
 
 const MESES = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
 const reais = (v: unknown) => (Number(v) || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -162,7 +161,7 @@ export function CentrosCustoManager({ embutido = false, currentUser }: Livre = {
         {!carregando && !erro && centros.length > 0 && (<> Orçamento de {ano} (soma dos centros principais): <strong>{totalOrcado ? reais(totalOrcado) : 'ainda não definido'}</strong>.</>)}
       </div>
 
-      <div className="acn-ms-filtros">
+      <div className="acn-ms-filtros" data-acn-nao-suja="">
         <label className="acn-ms-busca">
           <Icone path={mdiMagnify} size={16} />
           <input className="acn-input" placeholder="Buscar por código, nome, responsável…" value={busca} onChange={e => setBusca(e.target.value)} aria-label="Buscar centro de custo" />
@@ -206,7 +205,7 @@ export function CentrosCustoManager({ embutido = false, currentUser }: Livre = {
           <div className="acn-rolagem">
             <table className="acn-tabela acn-compacta">
               <thead><tr>
-                <th>Código</th><th>Nome</th><th>Tipo</th><th>Empresa</th><th>Responsável</th><th>Vigência</th><th>Orçamento {ano}</th><th>% usado</th><th>Status</th><th />
+                <th>Código</th><th>Nome</th><th>Tipo</th><th>Empresa</th><th>Responsável</th><th>Vigência</th><th>Orçamento {ano}</th><th>% usado</th><th>Status</th><th>Ações</th>
               </tr></thead>
               <tbody>
                 {visiveis.map(c => (
@@ -479,12 +478,11 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
   const anosOpcoes = Array.from(new Set([anoAtual - 1, anoAtual, anoAtual + 1, anoAtual + 2, anoOrc, ...Object.keys(orcTxt).map(Number)])).sort();
 
   return (
-    <JanelaVn classeFundo="acn-cc-overlay" className="acn-cc-ficha" tamanho="media" nome={centro ? 'Editar centro de custo' : 'Novo centro de custo'} titulo={centro ? `Editar centro de custo — ${centro.codigo}` : 'Novo centro de custo'} onFechar={salvando ? undefined : onClose}
+    <JanelaDoCentro classeFundo="acn-cc-overlay" className="acn-cc-ficha" tamanho="media" nome={centro ? 'Editar centro de custo' : 'Novo centro de custo'} titulo={centro ? `Editar centro de custo — ${centro.codigo}` : 'Novo centro de custo'} ocupada={salvando} onFechar={onClose}
       rodape={<>
         <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando…' : 'Salvar'}</Botao>
         <Botao onClick={onClose} disabled={salvando}>{gravado && !centro ? 'Fechar' : 'Cancelar'}</Botao>
       </>}>
-      <div className="acn-fin-corpo">
           <div className="acn-quadro">
             <div className="acn-quadro-titulo">Identificação</div>
             {!gravado && !form.parent_id && (
@@ -622,8 +620,7 @@ function FichaCentro({ centro, centros, tipos, anoInicial, currentUser, onClose,
           </div>
 
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-      </div>
-    </JanelaVn>
+    </JanelaDoCentro>
   );
 }
 

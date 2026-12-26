@@ -470,10 +470,13 @@ function usePainelDoCentro({ centroId, centros, anoInicial, mesInicial, currentU
   const [carregando, setCarregando] = useState(true);
   const [tentativa, setTentativa] = useState(0);
   const [categorias, setCategorias] = useState<Livre[]>([]);
-  useEffect(() => { supabase.from('centro_custo_categorias').select('id,nome').then(({ data }) => setCategorias(data || [])); }, []);
+  useEffect(() => { supabase.from('centro_custo_categorias').select('id,nome').then(({ data }) => setCategorias(data || [])); }, [versao]);
   // Etapa 15e-2: o selo "Mês fechado" (se a leitura falhar, só não aparece o selo)
   const [fechamentos, setFechamentos] = useState<Fechamento[]>([]);
-  useEffect(() => { lerFechamentos().then(setFechamentos).catch(() => setFechamentos([])); }, [tentativa]);
+  useEffect(() => { lerFechamentos().then(setFechamentos).catch(() => setFechamentos([])); }, [tentativa, versao]);
+  // ao lado da lista, o painel acompanha o período do filtro (na janela estes dois não mudam)
+  useEffect(() => { if (anoInicial) setAno(anoInicial); }, [anoInicial]);
+  useEffect(() => { if (mesInicial) setMes(mesInicial); }, [mesInicial]);
 
   const tentou = useRef(0);
   useEffect(() => {

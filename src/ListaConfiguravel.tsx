@@ -12,8 +12,7 @@ import { logChange } from './AuditSystem';
 import { Botao, Faixa } from './Interface';
 import { mdiPlus, mdiArrowUp, mdiArrowDown } from '@mdi/js';
 import type { Livre } from './LivreTipos';
-import { JanelaVn } from './VisualNovoJanela';   // visual novo (etapa 20, 26/12/2026)
-import './visual-novo-financeiro.css';
+import { JanelaDoCentro } from './CentroCustoJanela';   // visual novo (etapa 20, 26/12/2026)
 
 export type TextosLista = {
   titulo: string; ajuda: string; vazio: string;
@@ -78,8 +77,7 @@ export function ListaConfiguravelModal({ tabela, entidade, itens, usosPorId = {}
   };
 
   return (
-    <JanelaVn classeFundo="acn-cc-overlay" className="acn-cc-tipos" tamanho="media" titulo={textos.titulo} nome={textos.titulo} onFechar={onClose} rodape={<Botao onClick={onClose}>Fechar</Botao>}>
-      <div className="acn-fin-corpo">
+    <JanelaDoCentro classeFundo="acn-cc-overlay" className="acn-cc-tipos" tamanho="media" titulo={textos.titulo} nome={textos.titulo} ocupada={ocupado} onFechar={onClose} rodape={<Botao onClick={onClose} disabled={ocupado}>Fechar</Botao>}>
           <div className="acn-ajuda">{textos.ajuda}</div>
           {itens.length === 0 && <div className="acn-empty">{textos.vazio}</div>}
           {itens.map((t: Livre, i: number) => (
@@ -98,7 +96,6 @@ export function ListaConfiguravelModal({ tabela, entidade, itens, usosPorId = {}
             <Botao pequeno variante="primario" icone={mdiPlus} onClick={adicionar} disabled={ocupado}>Adicionar</Botao>
           </div>
           {erro && <Faixa tom="erro">{erro}</Faixa>}
-      </div>
-    </JanelaVn>
+    </JanelaDoCentro>
   );
 }

@@ -11,13 +11,14 @@ Feito sobre `origin/main` 05e70c61, antes de mexer. Testes de antes: seis itens 
 | antes | agora |
 |---|---|
 | tabela de centros; a linha abria o painel numa janela e Ver, as compras em outra | Lista com o painel e os lançamentos ao lado, ou a mesma Tabela com as mesmas janelas |
-| cartão Sem Centro, que se clicava | faixa vermelha com Corrigir (some quando não há nenhuma) |
-| números, gráfico e planilha no alto | no meio da tela antes de escolher; no alto da Tabela |
+| cartão Sem Centro, que se clicava | número entre os outros e, havendo alguma, faixa vermelha com Corrigir (com zero, a janela abre por Gerenciar Centros) |
+| números, gráfico e planilha no alto | na visão Números, no meio da tela antes de escolher e no alto da Tabela |
 | Faturamento de Compras no pé da página | visão Pagamento das compras; no pé da Tabela |
 | painel aberto sempre no mês de hoje | ao lado da Lista, abre no mês e no ano do filtro; na janela, no mês de hoje |
 | cada painel aberto relia compras, pagamentos e despesas | a Lista lê uma vez e empresta às fichas; relê depois de gravar e no Atualizar |
 | rodapé de Editar lançamento com Excluir à esquerda | Salvar primeiro, Excluir no fim, à direita |
 | Fechar o mês em botão cheio nos doze meses | botão comum (são doze iguais) |
+| Cancelar era o único jeito de sair das janelas de digitar | ganharam o X, que pergunta se há algo por salvar e não fecha durante a gravação |
 | as outras catorze abas | iguais por dentro; só a moldura mudou |
 
 **Consultas e gravações:** nenhuma nova nem mudada.

@@ -98,11 +98,11 @@ A tela abre em **Lista**: os centros à esquerda, do que mais gastou para o que 
 
 | O que há na tela | Para que serve |
 |---|---|
-| **Centros** e **Pagamento das compras** | Na Lista, trocam o que aparece. Na Tabela, o pagamento fica embaixo |
+| **Centros**, **Números** e **Pagamento das compras** | Na Lista, trocam o que aparece. Na Tabela, está tudo na mesma página |
 | **Filtros** de mês, ano e etapa | Escolher o período |
 | Os números | Total gasto, centros ativos, compras recebidas e pendentes |
 | A faixa vermelha **compras sem centro** | Quantas compras ninguém ligou a um centro. **Corrigir** abre a lista delas |
-| O gráfico **Despesas por centro** | Aparece ao lado enquanto nenhum centro está escolhido |
+| O gráfico **Despesas por centro** | Em **Números**, e ao lado enquanto nenhum centro está escolhido |
 | **Exportar para Excel** | A planilha com todos os centros. Com um centro aberto, a planilha dele |
 | **Pagamento das compras** | Só consulta: quais compras esperam recebimento, estão liberadas ou foram **pagas pelos títulos**. O pagamento é nas Contas a pagar |
 
