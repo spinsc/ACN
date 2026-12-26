@@ -25,8 +25,8 @@ export const marcadoresDe = (l: Pick<Licitacao, 'marcadores'>): string[] => (Arr
 type ComDisputa = { data_disputa: string | null; status: string };
 /** A disputa passou e a licitação continua Aberta ou Em Andamento: alguém precisa atualizar. */
 export const disputaPassou = (l: ComDisputa): boolean => {
-  const dias = diasRestantes(l.data_disputa ?? '');
-  return dias !== null && dias < 0 && ['Aberta', 'Em Andamento'].includes(l.status);
+  // pelo dia: a de ontem à tarde já passou (contando 24 horas ela ainda apareceria como "em 0 dias"); a de hoje é "Disputa hoje" até o dia acabar
+  return !!l.data_disputa && !isDiaDisputa(l.data_disputa) && new Date(l.data_disputa) < new Date() && ['Aberta', 'Em Andamento'].includes(l.status);
 };
 /** O que a linha diz da disputa; nulo = sem data, ou já passou e a licitação já foi decidida (não há o que avisar). */
 export function seloDaDisputa(l: ComDisputa): { tom: TomVn; texto: string } | null {
@@ -34,7 +34,7 @@ export function seloDaDisputa(l: ComDisputa): { tom: TomVn; texto: string } | nu
   if (disputaPassou(l)) return { tom: 'ruim', texto: 'Disputa passou' };
   if (isDiaDisputa(l.data_disputa)) return { tom: 'atencao', texto: 'Disputa hoje' };
   const dias = diasRestantes(l.data_disputa);
-  return dias === null || dias < 0 ? null : { tom: 'prazo', texto: `Em ${dias} ${dias === 1 ? 'dia' : 'dias'}` };
+  return dias === null || dias <= 0 ? null : { tom: 'prazo', texto: `Em ${dias} ${dias === 1 ? 'dia' : 'dias'}` };
 }
 
 /** O portal escrito como endereço vira link; o resto é só o nome. */

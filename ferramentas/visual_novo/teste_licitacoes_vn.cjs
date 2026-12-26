@@ -51,7 +51,26 @@ const CENAS = {
       await p.goBack(); await espera(900); confere('o Voltar fecha e o detalhe continua', !(await p.$(JL)) && /PE 3\//.test(await texto(p, DET)) && await hash(p) === '#/licitacoes', await hash(p));
       await clicar(p, STATUS, 'Vencida'); await abrirItem(p, 'PE 6/'); confere('a vencida mostra a ata dela', /Ata 001\/2026/.test(await texto(p, DET)) && /Em vigor/.test(await texto(p, DET)), await texto(p, DET));
       await clicar(p, DET + 'button', 'Ata 001/2026', 1500); confere('o clique na ata abre a página dela', await hash(p) === '#/licitacoes/contrato/' + b.I.ata.id + '?status=Vencida' || (await hash(p)).startsWith('#/licitacoes/contrato/' + b.I.ata.id), await hash(p));
+      confere('com a ata aberta, Nova licitação continua à vista', (await textos(p, '.acn-licv-topo button')).includes('Nova licitação') && !(await textos(p, STATUS)).length); await clicar(p, ABA + '[aria-selected=true]', 'Contratos e Atas', 900); confere('clicar na aba ativa fecha a página da ata', !(await hash(p)).includes('/contrato/'), await hash(p));
+      await clicar(p, ABA, 'Últimas visualizadas', 900); confere('o detalhe de Processos não vai para as Últimas visualizadas', !(await textos(p, DET)).length); await clicar(p, ABA, 'Processos', 900);
       semErro(t);
+    } finally { await t.browser.close(); }
+  },
+  async agenda() {
+    const t = await abrirEm(), { p } = t;
+    try {
+      const digitar = async () => { await clicar(p, '.acn-licv-numeros button', 'Novo', 600); await p.focus('.acn-licv-numeros input[type=text], .acn-licv-numeros input:not([type]), .acn-licv-numeros textarea'); await p.keyboard.type('Compromisso inventado'); await espera(300); };
+      await digitar(); await abrirItem(p, 'PE 1/'); confere('compromisso digitado: escolher uma licitação pergunta antes', (await textos(p, PERGUNTA)).length === 1 && !(await textos(p, DET)).length, await texto(p, PERGUNTA));
+      await clicar(p, PERGUNTA + 'button', 'Fechar sem salvar', 600); confere('sem salvar, segue', (await textos(p, DET)).length === 1);
+      await clicar(p, VISAO, 'Agenda e números', 700); await digitar(); await clicar(p, VISAO, 'Lista', 600); confere('trocar de visão também pergunta', (await textos(p, PERGUNTA)).length === 1); await clicar(p, PERGUNTA + 'button', 'Continuar', 500);
+      confere('continuar mantém o digitado', await p.evaluate(() => [...document.querySelectorAll('.acn-licv-numeros input, .acn-licv-numeros textarea, .acn-licv-numeros [contenteditable]')].some(e => (e.value || e.textContent || '').includes('Compromisso inventado')))); semErro(t);
+    } finally { await t.browser.close(); }
+  },
+  async excluir() {
+    const t = await abrirEm(), { p, b } = t;
+    try {
+      await abrirItem(p, 'PE 4/'); await clicar(p, DET + 'button', 'Abrir a licitação', 1500); await clicar(p, '.acn-lic-rodape button', 'Excluir', 1200); await foto(p, 'excluir'); await clicar(p, PERGUNTA + 'button', 'Sim, continuar', 1800);
+      confere('excluída: guarda a cópia, sai da lista e do detalhe', b.gravacoes.some(g => g.tab === 'lixeira') && b.gravacoes.some(g => g.metodo === 'DELETE') && !(await textos(p, DET)).length && (await textos(p, ITEM)).length === 3, [b.gravacoes.map(g => g.metodo + ' ' + g.tab), await textos(p, ITEM), await lerAlertas(p)]); confere('oferece desfazer', /Desfazer/.test(await texto(p, '.acn-lic-undo'))); semErro(t);
     } finally { await t.browser.close(); }
   },
   async tabela() {

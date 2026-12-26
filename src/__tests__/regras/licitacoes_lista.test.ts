@@ -12,6 +12,11 @@ describe('a disputa', () => {
     for (const status of ['Vencida', 'Perdida', 'Finalizada', 'Descartada', 'Suspenso']) expect(disputaPassou({ data_disputa: em(-3), status })).toBe(false);
     expect(disputaPassou({ data_disputa: null, status: 'Aberta' })).toBe(false);
   });
+  it('conta pelo dia: a de ontem à noite já passou, nunca "em 0 dias"', () => {
+    const d = new Date(); d.setDate(d.getDate() - 1); d.setHours(23, 59, 0, 0);
+    expect(seloDaDisputa({ data_disputa: d.toISOString(), status: 'Aberta' })?.texto).toBe('Disputa passou');
+    expect(seloDaDisputa({ data_disputa: d.toISOString(), status: 'Vencida' })).toBeNull();
+  });
   it('o selo: vermelho se passou, âmbar no dia, os dias que faltam, e nada quando não há o que avisar', () => {
     expect(seloDaDisputa({ data_disputa: em(-3), status: 'Aberta' })).toEqual({ tom: 'ruim', texto: 'Disputa passou' });
     expect(seloDaDisputa({ data_disputa: hojeAoFim(), status: 'Aberta' })).toEqual({ tom: 'atencao', texto: 'Disputa hoje' });

@@ -46,7 +46,7 @@ function Portal({ orgao }: { orgao: string }) {
 export function LinhaDaLicitacao({ l, naoLida, markup, comStatus }: { l: Licitacao; naoLida: boolean; markup?: MarkupProcesso; /** a lista mistura situações: a linha diz a dela */ comStatus: boolean }) {
   return (
     <ItemVn codigo={l.numero || '—'} selo={<SeloDaDisputa l={l} />} titulo={l.nome_projeto || undefined}
-      sub={[l.data_disputa ? `Disputa ${fmtDT(l.data_disputa)}` : 'Sem data de disputa', l.classificacao].filter(Boolean).join(' · ')}
+      sub={[l.data_limite_proposta && `Proposta até ${fmtDT(l.data_limite_proposta)}`, l.data_disputa ? `Disputa ${fmtDT(l.data_disputa)}` : 'Sem data de disputa', l.classificacao].filter(Boolean).join(' · ')}
       extra={<span className="acn-pcp-avisos">
         {comStatus && <em data-tom={tomDoStatus(l.status)}>{l.status}</em>}
         {marcadoresDe(l).map(m => <em key={m} data-tom={tomDoMarcador(m)}>{m}</em>)}

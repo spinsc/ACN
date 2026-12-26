@@ -16,7 +16,7 @@ html body .acn-licv-filtros .acn-input:not(#acn) { width: auto; max-width: 220px
 .acn-licv-filtros .acn-chips { align-self: flex-end; padding-bottom: 3px; }
 
 /* os números do pipeline e a agenda */
-.acn-licv-numeros { display: grid; gap: 16px; margin-bottom: 16px; text-align: left; }
+.acn-vn .acn-licv-numeros.acn-vn-detalhe { display: grid; gap: 16px; margin-bottom: 16px; padding: 0; text-align: left; }
 .acn-licv-numeros > * { min-width: 0; }
 .acn-licv .acn-lic-pipe-bloco { margin: 0; }
 html body .acn-licv .sec-card.acn-pipe:not(#acn) { margin: 0 !important; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); box-shadow: none; }

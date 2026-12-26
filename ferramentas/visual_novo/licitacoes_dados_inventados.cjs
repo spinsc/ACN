@@ -34,7 +34,7 @@ function criar({ quantas = 0 } = {}) {
     const tab = (/\/rest\/v1\/([a-z_]+)\?/.exec(url) || [])[1];
     if (tab === 'licitacoes') { if (falha.licitacoes) return erro; const id = idDe(url), s = id ? T.licitacoes.filter((l) => l.id === id) : T.licitacoes; return { body: uma(r) ? s[0] || null : s }; }
     if (tab === 'visualizacoes_recentes') return falha.recentes ? erro : { body: T.recentes };
-    if (tab === 'licitacao_instrumentos') { if (falha.instrumentos) return erro; const id = idDe(url), s = Object.values(I).filter((i) => !id || i.id === id); return { body: uma(r) ? s[0] || null : s }; }
+    if (tab === 'licitacao_instrumentos') { if (falha.instrumentos) return erro; const id = idDe(url), s = Object.values(I).filter((i) => (!id || i.id === id) && (!/licitacao_id=eq/.test(url) || url.includes('licitacao_id=eq.' + i.licitacao_id))); return { body: uma(r) ? s[0] || null : s }; }
     if (tab === 'analise_solicitacoes') return { body: analises };
     return null;
   };
@@ -44,6 +44,8 @@ function criar({ quantas = 0 } = {}) {
     if (falha.gravar === tab) return { status: 500, body: { message: 'gravação recusada no teste', code: 'XX000' } };
     if (tab === 'licitacoes' && metodo === 'POST') { const nova = { ...licitacao(30, {}), ...(Array.isArray(corpo) ? corpo[0] : corpo), id: ID(30), status: 'Aberta' }; T.licitacoes.unshift(nova); return { status: 201, body: uma(cabecalhos) ? { id: nova.id } : [{ id: nova.id }] }; }
     if (tab === 'licitacoes' && metodo === 'PATCH') { const s = T.licitacoes.filter((l) => l.id === idDe(url)); s.forEach((l) => Object.assign(l, corpo)); return { status: 200, body: uma(cabecalhos) ? s[0] : s.map((l) => ({ id: l.id })) }; }
+    if (tab === 'lixeira') return { status: 201, body: uma(cabecalhos) ? { id: ID(95) } : [{ id: ID(95) }] };
+    if (tab === 'licitacoes' && metodo === 'DELETE') { const id = idDe(url); T.licitacoes = T.licitacoes.filter((l) => l.id !== id); return { status: 200, body: [{ id }] }; }
     return { status: 201, body: uma(cabecalhos) ? {} : [{}] };
   };
   return { L, I, T, falha, gravacoes, naoVistas, ler, gravar };

@@ -14,7 +14,7 @@ import './visual-novo-licitacoes.css';
 import { useFiltroNoEndereco } from './FiltroNoEndereco'; // 26/11/2026 (Fase 5, parte 3): o filtro tem endereço (#/<tela>?filtro=valor)
 import { bancoLicitacoes as supabase } from './banco';
 import { useLicitacoes } from './useLicitacoes';   // L0b (30/11/2026): a lista de licitações e o que depende dela
-import { FaixaDoMarkup, MarkupBarraDistribuicao, OPCOES_FAIXA_MARKUP, faixaDoProcesso } from './MarkupTermometro';
+import { FaixaDoMarkup, MarkupBarraDistribuicao, OPCOES_FAIXA_MARKUP, faixaDoProcesso, type MarkupProcesso } from './MarkupTermometro';
 import AgendaWidget from './AgendaWidget';
 import { useUnreadMap } from './AuditSystem';
 import { confirmar, mostrarAviso } from './Feedback';
@@ -34,7 +34,6 @@ import { podeVerValores } from './utils/permissoes';
 import { useInstrumentos, lerInstrumentoPorCodigo } from './ContratosAtasDados';       // L2 (30/11/2026): atas e contratos das licitações vencidas
 import { contarVencendo, instrumentosDaLicitacao, type Instrumento } from './ContratosAtas';
 import type { Licitacao } from './DominioTipos';
-import type { Livre } from './LivreTipos';
 // a aba, a página e o formulário só são baixados quando a pessoa os abre (a tela de Licitações abre na lista de processos)
 const ContratosAtasTab = telaSobDemanda(() => import('./ContratosAtasTab'), m => m.ContratosAtasTab);
 const ContratoPagina = telaSobDemanda(() => import('./ContratoPagina'), m => m.ContratoPagina);
@@ -242,7 +241,7 @@ const GRUPOS_RELATORIO = [
   { rot:'Suspensas',       key:'Suspenso',     familia:'atencao' },
 ];
 
-function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}, verValores = true }: { licitacoes: Licitacao[]; loading?: boolean; onOpenLicit: (l: Licitacao) => void; markupPorLicit?: Record<string, Livre>; verValores?: boolean }) {
+function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}, verValores = true }: { licitacoes: Licitacao[]; loading?: boolean; onOpenLicit: (l: Licitacao) => void; markupPorLicit?: Record<string, MarkupProcesso>; verValores?: boolean }) {
   const [anoFiltro, setAnoFiltro] = useState('');
 
   const anos = [...new Set<number>(
@@ -378,8 +377,7 @@ function RelatorioStatus({ licitacoes, loading, onOpenLicit, markupPorLicit = {}
 // Filtro de mês usa `atualizado_em` (data em que entrou no status atual;
 // também é tocado por edições sem troca de status).
 // ─────────────────────────────────────────────────────────────────────────────
-function PipelineCardsLicitacoes({ licitacoes, total = null, verValores = true, aoVerGanhas }: { licitacoes: Licitacao[]; total?: number | null; verValores?: boolean; aoVerGanhas?: () => void }) {
-  const [mesFiltro, setMesFiltro] = useState('');
+function PipelineCardsLicitacoes({ licitacoes, total = null, verValores = true, aoVerGanhas, mesFiltro, setMesFiltro }: { licitacoes: Licitacao[]; total?: number | null; verValores?: boolean; aoVerGanhas?: () => void; mesFiltro: string; setMesFiltro: (mes: string) => void }) {
   // quando os filtros da lista recortam o pipeline, diz em cima de quantas
   // licitações ele está contando — senão o número muda e ninguém sabe por quê
   const recortado = total != null && licitacoes.length !== total;
@@ -456,7 +454,7 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
   const modoRecentes = aba === 'recentes';
   const [busca, setBusca] = useState('');   // L1: procurar pelo nome do projeto, do órgão, portal, classificação ou situação (a lista de 224 só tinha filtro, não busca)
   const [agrupamentoPeriodo, setAgrupamentoPeriodo] = useState<''|'semana'|'mes'|'bimestre'|'trimestre'|'semestre'>('');
-  const [recentesLicit, setRecentesLicit] = useState<Livre[]>([]);
+  const [recentesLicit, setRecentesLicit] = useState<{ registro_id: string; visualizado_em: string | null }[]>([]);
   const [recentesLicitLoading, setRecentesLicitLoading] = useState(false);
 
   const isAdmin = true;
@@ -465,7 +463,11 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
   // visual novo (etapa 16): Lista (a licitação ao lado), Tabela ou, em Processos, a agenda com os números do pipeline
   const [visao, setVisao] = useState(visaoLembrada);
   const trocarVisao = (v: string) => { lembrarVisao(v); setVisao(v); };
-  const [escolhida, setEscolhida] = useState<string | null>(null);
+  // a escolhida é da aba em que foi escolhida: Processos e Últimas visualizadas não dividem o detalhe
+  const [escolha, setEscolha] = useState<{ aba: string; id: string } | null>(null);
+  const escolhida = escolha?.aba === aba ? escolha.id : null;
+  const setEscolhida = (id: string | null) => setEscolha(id === null ? null : { aba, id });
+  const [mesDoPipeline, setMesDoPipeline] = useState('');
   const [erroRecentes, setErroRecentes] = useState('');
 
   // Rastreamento de não lidos — mesmo sistema de auditoria/colaboração usado no
@@ -516,7 +518,7 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
     setContratoAberto(i);
   };
   /** Clicar na aba em que já está, com a página de um instrumento aberta, volta à lista (o mesmo que o "Voltar" da página). */
-  const trocarAba = (id: string) => { if (contratoAberto && id === 'contratos_atas') { setContratoAberto(null); return; } setAba(id); };
+  const trocarAba = (id: string) => { if (contratoAberto && (id === 'contratos_atas' || id === aba)) { setContratoAberto(null); return; } setAba(id); };
 
   // 26/11/2026 (Fase 3): o auto-abrir por `autoOpenLicitId` saiu; quem abre a licitação pelas Análises, Menções, avisos e busca geral agora escreve o endereço e o gancho de baixo a lê.
   // De quebra, a licitação passa a abrir mesmo quando o filtro da lista (status "Aberta" por padrão) não a mostra: antes ela precisava estar na lista carregada.
@@ -586,6 +588,7 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
     const ok = await excluirComUndo('licitacoes', l.id, currentUser?.nome || currentUser?.email, `Licitação "${l.numero}"`);
     if (!ok) return;
     setSelected(null);
+    setEscolha(null);   // excluída: não pode continuar no detalhe, com o botão de abrir
     fetchLicit();
   };
 
@@ -692,26 +695,28 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
   const [maisFiltros, setMaisFiltros] = useState(ligados > 0);
   const contTemp: Record<string, number> = { frio: 0, morno: 0, quente: 0 };
   licitacoes.filter(l => filtroStatus === 'todas' || l.status === filtroStatus).forEach(l => { if (contTemp[l.temperatura!] !== undefined) contTemp[l.temperatura!]++; });
+  // `acn-vn-detalhe`: com um compromisso digitado e não salvo na agenda, escolher uma licitação ou trocar de visão pergunta antes (R15)
   const numeros = (
-    <div className="acn-licv-numeros">
+    <div className="acn-licv-numeros acn-vn-detalhe">
       {/* PIPELINE: segue tipo, temperatura, setor de análise e período — só não segue o status, que é o eixo dos próprios cartões (ver baseSemStatus). */}
-      <PipelineCardsLicitacoes licitacoes={baseSemStatus} total={licitacoes.length} verValores={verValores} aoVerGanhas={() => setAba('contratos_atas')} />
+      <PipelineCardsLicitacoes licitacoes={baseSemStatus} total={licitacoes.length} verValores={verValores} aoVerGanhas={() => setAba('contratos_atas')} mesFiltro={mesDoPipeline} setMesFiltro={setMesDoPipeline} />
       {/* AGENDA — sem nenhum compromisso no período vira só a barra do cabeçalho */}
       <AgendaWidget setor="licitacoes" currentUser={currentUser} compactoSeVazio />
     </div>
   );
   // `role="status"`: o leitor de tela avisa quando o número de licitações exibidas muda (filtro, busca)
-  const contagem = <span role="status" className="acn-ajuda acn-licv-conta">{aba === 'processos'
+  const abaVista = contratoAberto ? 'contratos_atas' : aba;
+  const contagem = <span role="status" className="acn-ajuda acn-licv-conta">{abaVista === 'processos'
     ? <><span className="acn-num">{licitacoes.length}</span> no total · {lista.length} exibindo</>
-    : modoRecentes ? <>{lista.length} {lista.length === 1 ? 'licitação aberta' : 'licitações abertas'} por você, da mais recente para a mais antiga</>
+    : abaVista === 'recentes' ? !erroRecentes && <>{lista.length} {lista.length === 1 ? 'licitação aberta' : 'licitações abertas'} por você, da mais recente para a mais antiga</>
     : <><span className="acn-num">{licitacoes.length}</span> no total</>}</span>;
-  const barra = !contratoAberto && (
+  const barra = (
     <div className="acn-pcp-topo acn-licv-topo" data-aberta={naLista && escolhida ? '' : undefined}>
       <BarraVn direita={<>
         {naTelaDeListas && <VisaoVn ativo={visaoAgora} onChange={trocarVisao} rotulo="Forma de ver as licitações" itens={modoRecentes ? VISOES_DAS_RECENTES : VISOES_DE_PROCESSOS} />}
         {isAnalista && <Botao variante="primario" icone={mdiPlus} onClick={() => setModalNova(true)}>Nova licitação</Botao>}
       </>}>
-        {aba === 'processos' && <>
+        {abaVista === 'processos' && <>
           <BuscaVn valor={busca} onChange={setBusca} dica="Projeto, órgão, portal…" aria-label="Buscar licitação" autoComplete="off" />
           <select className="acn-input" aria-label="Ordenar por" value={sortBy} onChange={e => setSortBy(e.target.value)}>
             {SORT_OPTIONS.map(o => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -729,10 +734,10 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
           )}
         </>}
         {contagem}
-        {aba === 'processos' && <Chips rotulo="Status" className="acn-licv-status" ativo={filtroStatus} onChange={setFiltroStatus}
+        {abaVista === 'processos' && <Chips rotulo="Status" className="acn-licv-status" ativo={filtroStatus} onChange={setFiltroStatus}
           itens={[{ id:'todas', rotulo:'Todas', contagem: licitacoes.length }, ...STATUS_LIST.map(st => ({ id: st, rotulo: st, contagem: conts[st] || 0 }))]} />}
         {/* escondido, e não tirado: o que está ligado continua valendo e o número no botão diz quantos são */}
-        {aba === 'processos' && <div className="acn-licv-filtros" role="group" aria-label="Mais filtros da lista de licitações" hidden={!maisFiltros}>
+        {abaVista === 'processos' && <div className="acn-licv-filtros" role="group" aria-label="Mais filtros da lista de licitações" hidden={!maisFiltros}>
           {/* temperatura das propostas: clicar no botão ligado desliga */}
           <Chips rotulo="Temperatura das propostas" ativo={filtroTemp} onChange={v => setFiltroTemp(filtroTemp === v ? '' : v)}
             itens={TEMPERATURAS.map(t => ({ id: t.v, rotulo: `${t.emoji} ${t.label}`, contagem: contTemp[t.v] }))} />
@@ -793,19 +798,20 @@ export default function LicitacoesTab({ currentUser }: { currentUser: UsuarioLog
       : busca.trim() ? `Nenhuma licitação encontrada para "${busca.trim()}" com os filtros de agora.`
       : filtroStatus !== 'todas' ? `Nenhuma licitação com status "${filtroStatus}".` : 'Nenhuma licitação cadastrada.'}</div>;
   const comStatus = modoRecentes || filtroStatus === 'todas';
-  const gruposDaLista: GrupoVn[] | undefined = gruposPeriodo?.map((g, i) => ({ id: String(i), rotulo: g.label }));
-  const grupoDaLicitacao = new Map((gruposPeriodo ?? []).flatMap((g, i) => g.itens.map(l => [l.id, String(i)] as const)));
+  const gruposDaLista: GrupoVn[] | undefined = gruposPeriodo?.map(g => ({ id: g.label, rotulo: g.label }));
+  const grupoDaLicitacao = new Map((gruposPeriodo ?? []).flatMap(g => g.itens.map(l => [l.id, g.label] as const)));
 
   return (
     <>
       <UndoToast onRestaurado={fetchLicit} />
       <TelaVn className="acn-licv" rola={!naLista} abas={
-        <AbasVn ativa={contratoAberto ? 'contratos_atas' : aba} onChange={trocarAba} itens={[
+        // o clique na aba que já está ativa não chega ao onChange; com a página de uma ata aberta ele volta à lista
+        <div className="acn-vn-marca" onClick={e => { if (contratoAberto && (e.target as HTMLElement).closest('[role=tab][aria-selected=true]')) trocarAba('contratos_atas'); }}><AbasVn ativa={abaVista} onChange={trocarAba} itens={[
           { id: 'processos', rotulo: 'Processos' },
           { id: 'contratos_atas', rotulo: 'Contratos e Atas', contagem: vencendoInstr || undefined, titulo: vencendoInstr ? `${vencendoInstr} ata(s) ou contrato(s) vencido(s) ou vencendo em até 30 dias` : undefined },
           { id: 'relatorio', rotulo: 'Relatório' },
           { id: 'recentes', rotulo: 'Últimas visualizadas' },
-        ]} />} barra={<>{barra}{faixas}</>}>
+        ]} /></div>} barra={<>{barra}{faixas}</>}>
 
       {contratoAberto || aba === 'contratos_atas' ? (
         <TelaSobDemanda chave={contratoAberto?.id || 'aba'}>
