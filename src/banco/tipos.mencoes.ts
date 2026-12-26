@@ -1403,7 +1403,6 @@ export type Database = {
       }
       auth_usuarios: {
         Row: {
-          ver_saldos: boolean
           abas_permitidas: any
           ativo: boolean | null
           auth_id: string | null
@@ -1432,12 +1431,12 @@ export type Database = {
           recebe_alerta_analise: boolean | null
           ultimo_login: string | null
           ve_todas_tarefas_financeiro: boolean
+          ver_saldos: boolean
           ver_valores: boolean | null
           whatsapp: string | null
         }
         ComputedFields: never
         Insert: {
-          ver_saldos?: boolean
           abas_permitidas?: any
           ativo?: boolean | null
           auth_id?: string | null
@@ -1466,11 +1465,11 @@ export type Database = {
           recebe_alerta_analise?: boolean | null
           ultimo_login?: string | null
           ve_todas_tarefas_financeiro?: boolean
+          ver_saldos?: boolean
           ver_valores?: boolean | null
           whatsapp?: string | null
         }
         Update: {
-          ver_saldos?: boolean
           abas_permitidas?: any
           ativo?: boolean | null
           auth_id?: string | null
@@ -1499,6 +1498,7 @@ export type Database = {
           recebe_alerta_analise?: boolean | null
           ultimo_login?: string | null
           ve_todas_tarefas_financeiro?: boolean
+          ver_saldos?: boolean
           ver_valores?: boolean | null
           whatsapp?: string | null
         }

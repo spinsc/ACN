@@ -1,9 +1,11 @@
 # ESTADO ATUAL DO PROJETO — ACN Sinal Verde
 
-> **Passagem de turno da última sessão. Atualizado em 25/12/2026.** Reescrito ao fim de cada sessão pela skill `encerrar-sessao`, sempre nestas 4 seções. É uma **foto da data acima**: se ela estiver velha, confira com `git log` e `git status`. Se este arquivo e o `CLAUDE.md` se contradisserem, **vale o `CLAUDE.md`**. O texto antigo (até 26/11/2026, com trechos hoje falsos) está arquivado em `PLANOS CONCLUIDOS/ESTADO_ATUAL_PROJETO_ate_20261126.md`.
+> **Passagem de turno da última sessão. Atualizado em 26/12/2026.** Reescrito ao fim de cada sessão pela skill `encerrar-sessao`, sempre nestas 4 seções. É uma **foto da data acima**: se ela estiver velha, confira com `git log` e `git status`. Se este arquivo e o `CLAUDE.md` se contradisserem, **vale o `CLAUDE.md`**. O texto antigo (até 26/11/2026, com trechos hoje falsos) está arquivado em `PLANOS CONCLUIDOS/ESTADO_ATUAL_PROJETO_ate_20261126.md`.
 > Antes de começar: `MAPA_SISTEMA.md` (onde está cada assunto) e `ARMADILHAS_E_SOLUCOES.md` (erros que já custaram tempo).
 
 ## 1. Concluído (com hash do commit)
+
+**Quatro itens do financeiro e do compras, aplicados no banco e publicados em 26/12 com o OK do Matheus** (push `7ab32a87`, conferidos no ar): **Ver saldos e extratos** por pessoa (`698732fe`, começa só com o Admin); **conciliação bancária** que dá a baixa em conta a pagar e a receber (`255609e8`); **folha (CLT)** na previsão do fluxo de caixa, só para quem tem também o RH (`dfd23e53`); **pedido de compra por e-mail** ao fornecedor marcado (`868bc981`, `5700999b`). Testes: 1.367 de regra, 15 de 15 no navegador com dado inventado. **Ninguém usou com dado real.**
 
 **Manual do Comercial, publicado em 26/12 com o OK do Matheus** (`89a2737b`, `MANUAIS/comercial`, 15 fotos de dados inventados; aparece na aba Manuais).
 
@@ -73,6 +75,7 @@ Tudo abaixo está **publicado** (conferido em 24/12: Deploy e Verificação verd
 
 ## 2. Em aberto / Pendências
 
+- **Dos quatro itens de 26/12, do Matheus:** marcar em Admin › Usuários quem vê saldos e extratos (até lá, só o Admin abre a Conciliação); configurar o e-mail do sistema em Admin › Config. Email (vazio: nenhum e-mail do sistema sai, nem o aviso ao Fiscal); cadastrar o e-mail dos fornecedores e marcar quem recebe o pedido. Suposições a confirmar: baixa pelo extrato sem comprovante; título travado ainda pede liberação; recebimento menor fica em aberto; folha sem 13º e férias; o resumo diário continua avisando saldo negativo a quem o recebe; voltar ou cancelar compra não avisa o fornecedor.
 **Comercial, Onda 3, do Matheus:** testar no site com uma OP de teste (perder um card com OP viva, ver o pedido esperando o gerente no Comercial, confirmar ou negar; como vendedor, tentar mudar itens depois do kit). **Não testados em tela:** a perda pelas Vendas do Telecom, a trava do veículo na janela do lote, "Não cancelar" e o pedido retirado ao reativar o card. Pergunta em aberto: se o gerente nega o cancelamento, o card continua em Perdido e o aviso pede para reativar.
 
 **Construído em 24/12 à tarde e publicado com o OK do Matheus pelo push que leva este commit** (`7d909be1`, `dfe55a15`; conferir com `gh run list`). **Ninguém usou com dado real.**
@@ -154,7 +157,9 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 ## 4. Alertas de banco / deploy
 
-- **26/12, quatro itens do financeiro e compras: os quatro ajustes de banco APLICADOS** (`financeiro_ver_saldos`, `financeiro_conciliar_titulos`, `financeiro_folha_fluxo`, `compras_pedido_por_email`), antes do push. Nenhum dado mexido; ninguém marcado para ver saldos (só o Admin vê) e nenhum fornecedor marcado. Desfazer: os `_reverter.sql` (só antes de haver baixa pelo extrato).
+- **26/12, locação de rádios (L1): aplicada no banco (`supabase/sql/locacao_l1.sql`, ensaio 49 de 49) e publicada com o OK do Matheus.** Aba Telecom › Locação, tabelas vazias; falta o uso real. L2 (troca pelo SAC), L3 (cobrança) e L4 (reajuste e avisos) só quando ele mandar.
+
+- **26/12, quatro itens do financeiro e compras: quatro ajustes de banco APLICADOS** (`financeiro_ver_saldos`, `financeiro_conciliar_titulos`, `financeiro_folha_fluxo`, `compras_pedido_por_email`). Nenhum dado mexido. Medido depois: igual a antes, sem timeout. Desfazer: os `_reverter.sql` (o da conciliação só antes de haver baixa pelo extrato). **Ajuste de banco com comando que apaga (`drop`) pede o clique dele na tela, e o pedido expira em 10 minutos.**
 - **Banco (25/12, seis itens): três migrações APLICADAS antes do push** (`financeiro_fechamento_do_mes`, `financeiro_centro_do_fornecedor`, `fiscal_cte_frete`): gatilhos do mês fechado, tabelas vazias `financeiro_fornecedor_centros` e `fiscal_cte_fretes`, e o painel e o aviso de saldo dos centros passaram a contar a conta de nota com centro (`centro_aviso_saldo` por remendo de texto: nunca recriar do zero). Nenhum dado mexido. Se "não deixa mudar uma conta" (códigos FM), o mês está fechado. Desfazer: os `_reverter.sql` (o do fechamento e os dois novos).
 
 - **Dado alterado em 25/12 com o OK do Matheus:** 3 cards repetidos (ids `35f40a97`, `e23b1e49`, `64881675`) saíram da etapa de licitação para Desistência (Comercial 7.5; como desfazer no `PLANO_COMERCIAL.md`). Faltam 28 cards na etapa errada, esperando a decisão dele.

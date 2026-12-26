@@ -951,5 +951,13 @@
     "visoes": [
       "crm_oportunidades_basico"
     ]
+  },
+  "locacao": {
+    "funcoes": [
+      "locacao_ler",
+      "locacao_radio_gravar",
+      "locacao_contrato_gravar",
+      "locacao_movimento_gravar"
+    ]
   }
 }

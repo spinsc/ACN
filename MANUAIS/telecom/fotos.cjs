@@ -1,6 +1,6 @@
 // Fotos das telas do Telecom para o manual (03/12/2026). Dados INVENTADOS (OPs, clientes, viagens e OS que não existem), toda gravação bloqueada: nada chega ao banco.
 //   NODE_PATH=<node_modules do puppeteer-core> BASE=http://localhost:5199/ACN/ node MANUAIS/telecom/fotos.cjs [parte]
-//   partes: visao, vendas, separacao, instalacao, campo, nova-os, avulsa (sem argumento, todas). O servidor de desenvolvimento tem de ser o DESTA pasta.
+//   partes: visao, vendas, separacao, instalacao, campo, nova-os, avulsa, locacao (sem argumento, todas). O servidor de desenvolvimento tem de ser o DESTA pasta.
 // O que não é inventado aqui vem do banco só em leitura, com a conta de teste (ver ferramentas/teste_enderecos/lib_enderecos.cjs); os contadores do topo e os botões flutuantes são escondidos
 // para nenhum número real entrar na foto. Saída: public/manuais/telecom/img (o manual cita as fotos por "img/NN-nome.jpg").
 const fs = require('fs');
@@ -57,8 +57,30 @@ const EXTERNAS = [
   op({ opl: 'A961.2612', cliente_nome: 'Defesa Civil de Exemplo/SC', modelo: 'Hilux', fluxo_entrega: 'adaptacao_externa', status_geral: 'Aguardando Inicio Producao', status_almox: 'Kit OK' }),
 ];
 
+// Locação de rádios (26/12/2026): contratos, rádios e movimentos inventados
+const radioLoc = (n, extra) => ({ id: "rd" + n, serie: "RD-" + (1000 + n), modelo: "Rádio portátil de exemplo", item_id: null, observacao: null, ativo: true, fora_motivo: null, atualizado_em: agora,
+  contrato_id: null, contrato_numero: null, cliente_nome: null, desde: null, ultima_volta: null, ...extra });
+const comCliente = { contrato_id: "lc1", contrato_numero: "LC-0001", cliente_nome: "Shopping de Demonstração", desde: emDias(-60) };
+const RADIOS_LOC = [radioLoc(1, comCliente), radioLoc(2, comCliente), radioLoc(3, comCliente), radioLoc(4), radioLoc(5, { ultima_volta: emDias(-9) }), radioLoc(6, { ativo: false, fora_motivo: "botão de fala quebrado" })];
+const contratoLoc = (id, numero, cliente, extra) => ({ id, numero, empresa: "ACN", cliente_id: "c-" + id, cliente_nome: cliente, preco_modo: "por_radio", tem_preco: true, valor: 100, dia_vencimento: 10, inicio: emDias(-75),
+  fim_previsto: emDias(290), cobrar_desde: emDias(-26).slice(0, 7) + "-01", observacao: null, encerrado_em: null, cancelado_em: null, cancelado_motivo: null, atualizado_em: agora, radios_fora: 0, movimentos: 0, acessorios_fora: 0, ...extra });
+const CONTRATOS_LOC = [
+  contratoLoc("lc1", "LC-0001", "Shopping de Demonstração", { radios_fora: 3, movimentos: 4, acessorios_fora: 5 }),
+  contratoLoc("lc2", "LC-0002", "Condomínio de Exemplo", { fim_previsto: emDias(-12), preco_modo: "fixo", valor: 900 }),
+  contratoLoc("lc3", "LC-0003", "Eventos de Demonstração", { tem_preco: false, valor: null, empresa: "DETECH" }),
+  contratoLoc("lc4", "LC-0004", "Feira de Exemplo", { encerrado_em: emDias(-30) }),
+];
+const movLoc = (id, n, saida, volta) => ({ id, radio_id: "rd" + n, serie: "RD-" + (1000 + n), modelo: "Rádio portátil de exemplo", saida_dia: saida, volta_dia: volta, cancelado_em: null, cancelado_motivo: null });
+const DETALHE_LOC = {
+  movimentos: [movLoc("m1", 1, emDias(-60), null), movLoc("m2", 2, emDias(-60), null), movLoc("m3", 3, emDias(-60), null), movLoc("m4", 5, emDias(-60), emDias(-9))],
+  acessorios: [{ id: "a1", descricao: "Bateria reserva", tipo: "saida", quantidade: 6, dia: emDias(-60), cancelado_em: null, cancelado_motivo: null }, { id: "a2", descricao: "Bateria reserva", tipo: "volta", quantidade: 1, dia: emDias(-9), cancelado_em: null, cancelado_motivo: null }],
+  historico: [{ em: horasAtras(24 * 60), por: "Pessoa de Exemplo", texto: "Contrato criado" }, { em: horasAtras(24 * 60 - 1), por: "Pessoa de Exemplo", texto: "Saíram 4 rádios" }, { em: horasAtras(24 * 9), por: "Pessoa de Exemplo", texto: "Voltou 1 rádio" }],
+};
+const leituraLoc = (contrato) => ({ hoje: emDias(0), pode_gravar: true, ver_valores: true, radios: RADIOS_LOC, contratos: CONTRATOS_LOC, detalhe: contrato ? (contrato === "lc1" ? DETALHE_LOC : { movimentos: [], acessorios: [], historico: [] }) : null });
+
 const VENDAS = require('../../ferramentas/visual_novo/telecom_dados_inventados.cjs').simular;   // contatos inventados do teste do Telecom
 const simular = (opsParaLer) => (url, r) => {
+  if (/rpc\/locacao_ler/.test(url)) return { body: leituraLoc(JSON.parse((r && r.postData()) || "{}").p_contrato) };
   if (/\/(crm_[a-z_]+|cotacoes_precos_vinculos)\?/.test(url) || /crm_oportunidade_id=in/.test(url)) return VENDAS(url, r);
   if (/\/rest\/v1\/oples\?/.test(url) && /status_geral=in\./.test(url) && !/count/.test(url)) {
     // o banco de verdade já devolve só os status pedidos: a simulação faz o mesmo, senão a fila de cada tela mostraria OP que não é dela
@@ -149,6 +171,14 @@ const escolher = async (page, nome) => { await page.evaluate(n => [...document.q
       await page.evaluate(() => { const l = [...document.querySelectorAll('label')].find(x => /atendimento em campo é do Telecom/.test(x.innerText)); l && l.scrollIntoView({ block: 'center' }); });
       await L.espera(500);
       await foto(page, '08-nova-os-marca-do-telecom.jpg', { recorte: RECORTE_DA_JANELA });
+    }
+    if (quer("locacao")) {
+      const clicarBotao = (r) => page.evaluate(x => { const b = [...document.querySelectorAll("button")].reverse().find(y => y.offsetParent && y.innerText.trim().startsWith(x)); b && b.click(); }, r);
+      await ir(page, "#/telecom/locacao", 3000); await page.evaluate(() => [...document.querySelectorAll(".acn-vn-item-abrir")].find(b => b.innerText.includes("LC-0001"))?.click()); await L.espera(1500);
+      await foto(page, "12-locacao-contratos.jpg");
+      await clicarBotao("Registrar saída"); await L.espera(900); await foto(page, "13-locacao-saida.jpg", { recorte: RECORTE_DA_JANELA }); await clicarBotao("Cancelar"); await L.espera(600);
+      await clicarBotao("Novo contrato"); await L.espera(900); await foto(page, "14-locacao-novo-contrato.jpg", { recorte: RECORTE_DA_JANELA }); await clicarBotao("Cancelar"); await L.espera(600);
+      await clicarBotao("Rádios"); await L.espera(900); await foto(page, "15-locacao-radios.jpg");
     }
   } catch (e) { console.error('erro:', e && e.stack || e); process.exitCode = 1; }
   const escritas = gravacoes.filter(g => !/ver_como_encerrar|entidades_com_alteracao/.test(g.url));
