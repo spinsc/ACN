@@ -21,7 +21,7 @@ import { Botao } from './Interface';
 import { CartaoVn, FaixaVn } from './VisualNovo';
 import { JanelaVn } from './VisualNovoJanela';
 import './visual-novo-op.css';
-import { kitFechado, TRAVADOS_NO_KIT } from './MudancaDeVenda';
+import { kitFechado, TRAVADOS_NO_KIT, notaEmitida, TRAVADOS_NA_NOTA } from './MudancaDeVenda';
 import { FaixaDoKitFechado } from './MudancaDeVendaTela';
 import { depoisDaMudanca, motivoQueNaoTrocaOFluxo, type UnidadeMudada } from './MudancaDeVendaDados';
 import { PerguntasDaOpComercial } from './PerguntasDaOpComercial';
@@ -642,6 +642,9 @@ export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCust
   const saiEmbalado = terminaEmEnvio(form?.fluxo_entrega ?? opl?.fluxo_entrega);
   // Onda 3 do Comercial (D21/D22): depois do kit, quem não é gerente não muda o que refaz (pede a mudança); o gerente muda com motivo
   const travado = !!opl && !podeEditarOplCompleta(currentUser) && kitFechado(opl);
+  // D7 (26/12/2026): com a nota emitida, quem não é gerente vê o valor e o número da nota, mas não muda
+  const comNota = !!opl && !podeEditarOplCompleta(currentUser) && notaEmitida(opl);
+  const motivoDoCampo = (campo: string) => (travado && TRAVADOS_NO_KIT.includes(campo) ? 'Kit fechado: só muda por pedido' : comNota && TRAVADOS_NA_NOTA.includes(campo) ? 'Nota emitida: só um gerente ou o Admin muda' : undefined);
   const visivel = (c: CampoCom) => {
     if (c.financeiro && !podeVerValores) return false;
     if (c.soEnvio && !envio) return false;
@@ -690,6 +693,7 @@ export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCust
       {/* 03/12/2026 (pedido do usuário): o Comercial responde as perguntas sobre o carro aqui, antes de a OP ir ao PCP */}
       {opl && <PerguntasDaOpComercial opl={opl} veiculoDoFormulario={form?.veiculo_id ? String(form.veiculo_id) : null} currentUser={currentUser} />}
       {travado && <FaixaDoKitFechado op={opl!} currentUser={currentUser} oQue="veículo, modelo, fluxo, quantidade, tipo de projeto e CIF/FOB" />}
+      {comNota && <div data-teste="nota-emitida"><FaixaVn tom="ruim">A nota desta OP já saiu: o número da nota{podeVerValores ? ' e o valor' : ''} só {podeVerValores ? 'mudam' : 'muda'} com um gerente ou o Admin.</FaixaVn></div>}
 
       {GRUPOS_COM.map(g => {
         const campos = CAMPOS_OPL_COMERCIAL.filter(c => c.grupo === g && visivel(c));
@@ -700,7 +704,7 @@ export function ModalOplComercial({ opl, form, onCampo, currentUser, centrosCust
               {campos.map(c => (
                 <CampoDaEdicao key={c.campo} rotulo={c.rotulo} mudou={mudou(c)} cheio={c.cheio || c.tipo === 'textarea'} semRotulo={c.tipo === 'bool'}
                   dica={c.dica && c.tipo !== 'texto' && c.tipo !== 'textarea' ? c.dica : undefined}>
-                  <fieldset className="acn-oe-trava" disabled={travado && TRAVADOS_NO_KIT.includes(c.campo)} title={travado && TRAVADOS_NO_KIT.includes(c.campo) ? 'Kit fechado: só muda por pedido' : undefined}>
+                  <fieldset className="acn-oe-trava" disabled={!!motivoDoCampo(c.campo)} title={motivoDoCampo(c.campo)}>
                     <EntradaCom c={c} valor={form?.[c.campo]} centrosCusto={centrosCusto} tiposProjeto={tiposProjeto}
                       currentUser={currentUser} somenteLeitura={c.campo === 'modelo' && String(form?.tipo_projeto || opl?.tipo_projeto || '') !== 'Reboque'}
                       onVeiculo={(p) => { onCampo('veiculo_id', p.veiculo_id); if (p.modelo !== undefined) onCampo('modelo', p.modelo); }}

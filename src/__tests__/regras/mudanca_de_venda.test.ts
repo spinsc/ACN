@@ -1,6 +1,6 @@
 // Mudar a venda de uma OP que já saiu do Comercial (Onda 3 do PLANO_COMERCIAL.md, 3.1 e 3.3). Dados inventados.
 import { describe, it, expect } from 'vitest';
-import { kitFechado, motivoDaTrava, pedeMotivo, saiuDoComercial, setoresDaMudanca, textoDaMudanca, camposDaVenda, destinoDoFrete, freteComOutroEndereco, pedidosEmAberto, textoDoCorrigido } from '../../MudancaDeVenda';
+import { kitFechado, motivoDaTrava, pedeMotivo, saiuDoComercial, setoresDaMudanca, textoDaMudanca, camposDaVenda, destinoDoFrete, freteComOutroEndereco, pedidosEmAberto, textoDoCorrigido, notaEmitida, motivoDaNota } from '../../MudancaDeVenda';
 import { alvosDoSetor } from '../../PausaDaOpRegras';
 import { pedidoDeFrete } from '../../PlanoDaEmbalagem';
 import { textoDoAvisoDeEndereco } from '../../EnderecoDoComercial';
@@ -30,6 +30,24 @@ describe('a trava depois do kit', () => {
     expect(pedeMotivo(op('Em Producao'), { chassi: 'x' }, true)).toBe(false);
     expect(pedeMotivo(op('Aguardando Almox'), { quantidade: 2 }, true)).toBe(false);
     expect(pedeMotivo(op('Em Producao'), { quantidade: 2 }, false)).toBe(false);
+  });
+});
+
+describe('a trava depois da nota (D7)', () => {
+  it('a nota saiu com número, com dia de emissão ou com a OP faturada; zeros e traços não valem', () => {
+    for (const extra of [{}, { numero_nf: '' }, { numero_nf: '0000' }, { numero_nf: '-' }, { numero_nf_servico: '000' }, { data_emissao_nf: null }]) expect(notaEmitida(op('Em Producao', extra))).toBe(false);
+    for (const extra of [{ numero_nf: '4521' }, { numero_nf_servico: '77' }, { data_emissao_nf: '2026-12-20T12:00:00Z' }]) expect(notaEmitida(op('Em Producao', extra))).toBe(true);
+    for (const s of ['Faturado', 'Faturado e Disponivel para Entrega']) expect(notaEmitida(op(s))).toBe(true);
+    for (const s of ['Aguarda Emissao NF', 'Cancelado']) expect(notaEmitida(op(s))).toBe(false);
+  });
+  it('quem não é gerente não muda valor nem número da nota; o gerente muda; o resto é livre', () => {
+    const comNota = op('Em Producao', { numero_nf: '4521' });
+    for (const campo of ['valor_total', 'numero_nf', 'numero_nf_servico']) {
+      expect(motivoDaNota(comNota, { [campo]: 'x' }, false)).toContain('A nota desta OP já saiu');
+      expect(motivoDaNota(comNota, { [campo]: 'x' }, true)).toBe('');
+      expect(motivoDaNota(op('Em Producao'), { [campo]: 'x' }, false)).toBe('');
+    }
+    for (const campo of ['chassi', 'observacoes_comercial', 'valor_mao_de_obra', 'destino_cep']) expect(motivoDaNota(comNota, { [campo]: 'x' }, false)).toBe('');
   });
 });
 
