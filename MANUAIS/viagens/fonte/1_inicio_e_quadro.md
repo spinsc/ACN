@@ -65,17 +65,17 @@ Voltar uma viagem de coluna, recusar ou reabrir **sempre pede um motivo**, que f
 
 ![A tela de Viagens: o quadro com as seis colunas](img/01-tela-inicial.jpg)
 
-No alto ficam o título e dois botões: **Frota** (cadastro dos veículos) e **Nova viagem** (botão verde). Logo abaixo ficam a forma de ver, os filtros e a busca; depois, o quadro.
+No alto ficam a busca, os filtros, a forma de ver e dois botões: **Frota** (cadastro dos veículos) e **Nova viagem** (botão azul cheio). Embaixo, o quadro ocupa a tela, e cada coluna rola por dentro.
 
 ### Barra do alto
 
 ![A barra do alto: formas de ver, filtro de data e busca](img/02-barra-do-alto.jpg)
 
-- **Forma de ver:** **Quadro** (as colunas), **Lista** (uma linha por viagem), **Agenda** (quem está onde, por dia), **Custos** (relatório de custo real × orçado) e **Simulador** (estima o orçamento de uma viagem sem criar a viagem: veja [O Simulador de orçamento](#o-simulador-de-orçamento)).
-- **Filtro de data de saída:** **Todas as datas**, **Saída atrasada** (a data passou e a equipe não saiu), **Saem em 7 dias** e **Sem data**. O número entre parênteses é quantas viagens cabem em cada filtro.
+- **Forma de ver:** **Quadro** (as colunas), **Lista** (as viagens por etapa, com a escolhida ao lado), **Tabela** (uma linha por viagem, com todas as colunas), **Agenda** (quem está onde, por dia), **Custos** (relatório de custo real × orçado) e **Simulador** (estima o orçamento de uma viagem sem criar a viagem: veja [O Simulador de orçamento](#o-simulador-de-orçamento)).
+- **Filtro de data de saída:** **Todas as datas**, **Saída atrasada** (a data passou e a equipe não saiu), **Saem em 7 dias** e **Sem data**. O número ao lado é quantas viagens cabem em cada filtro.
 - **Busca:** procura no título, nas cidades, na OP ou PV ligados e em quem criou a viagem.
 
-> **Dica:** o filtro de data e a busca valem para o Quadro e a Lista. Na Agenda, em Custos e no Simulador eles ficam escondidos.
+> **Dica:** o filtro de data e a busca valem para o Quadro, a Lista e a Tabela. Na Agenda, em Custos e no Simulador eles ficam escondidos.
 
 ### O cartão da viagem
 
@@ -83,10 +83,10 @@ No alto ficam o título e dois botões: **Frota** (cadastro dos veículos) e **N
 
 Cada viagem é um cartão. De cima para baixo:
 
-- **Título** e o menu **⋯**.
+- **Título** e o menu **⋯**. A borda do cartão fica vermelha quando falta algo para sair ou a saída atrasou.
 - **O caminho:** do ponto de saída às paradas, e a palavra **volta** quando é ida e volta.
 - **Data de saída**, **dias** da viagem e **km**.
-- **Selo de saída:** "Sai amanhã", "Sai em N dias" ou, em vermelho, "Saída atrasada há N dia(s)".
+- **Selo de saída:** "Sai em N dias", em amarelo "Sai hoje" ou "Sai amanhã" ou, em vermelho, "Saída atrasada há N dia(s)".
 - **Selo vermelho "Falta para sair: …"**: aparece em Provisionamento quando a saída está a 2 dias ou menos e ainda falta alguma parte (veja [o aviso de saída próxima](#aviso-de-saída-próxima)).
 - **"há N dias nesta etapa":** há quanto tempo a viagem está na coluna.
 - **Veículo, placa e quantas pessoas na equipe** (quando já foram escolhidos).
@@ -110,9 +110,15 @@ Você também pode **arrastar o cartão** para outra coluna. É o mesmo passo do
 
 ### A Lista
 
-![A Lista: uma linha por viagem](img/05-lista.jpg)
+![A Lista, com a viagem escolhida ao lado](img/05-lista.jpg)
 
-A Lista mostra as mesmas viagens em linhas, com as mesmas ações no menu **⋯**. É a visão para procurar uma viagem específica ou ver tudo de uma vez, sem rolar o quadro. Clicar na linha abre a viagem.
+À esquerda ficam as viagens, separadas por etapa (as finalizadas e as não aprovadas começam recolhidas: clique no nome da etapa para abrir). Clique numa delas e, ao lado, aparecem a etapa, o que falta para sair, o roteiro, a equipe, o veículo, a verba, as ligações e o histórico, com os botões do **próximo passo** e **Abrir a viagem**. O menu **⋯** tem duplicar, a ficha da equipe e copiar o link. Para mudar algum dado, use **Abrir a viagem**. No celular aparece uma parte de cada vez, com **Voltar à lista de viagens**.
+
+### A Tabela
+
+![A Tabela: uma linha por viagem, com todas as colunas](img/39-tabela.jpg)
+
+A Tabela mostra as mesmas viagens em linhas, com etapa, saída, roteiro, veículo, dias, distância, orçamento e ligações, e as mesmas ações no menu **⋯**. Clicar na linha abre a viagem. É a que se chamava Lista até 25/12/2026.
 
 ## De onde a viagem vem
 

@@ -10,7 +10,7 @@
 
 ### Passo a passo
 
-1. Na tela de Viagens, clique em **Nova viagem** (botão verde, no alto à direita). A janela **Viagem** abre vazia.
+1. Na tela de Viagens, clique em **Nova viagem** (no alto à direita). A janela **Viagem** abre vazia.
    ![A janela Nova viagem, vazia](img/06-nova-viagem-vazia.jpg)
 2. **Dados da viagem.** Preencha:
    - **Título\*:** o nome que aparece no cartão (por exemplo, "Instalação de 12 viaturas — Prefeitura de Demonstração/SC").
@@ -70,7 +70,7 @@ Os campos de **Custos** alimentam a conta do orçamento:
 
 ![Quadro Orçamento: o resultado da conta](img/11-orcamento.jpg)
 
-O quadro **Orçamento** mostra o percurso (km, horas de direção, dias e noites), cada custo e o total. O mesmo valor aparece em negrito no cartão.
+O quadro **Orçamento**, à direita da janela (no celular, no fim dela), mostra o percurso (km, horas de direção, dias e noites), cada custo e o total. O mesmo valor aparece em negrito no cartão.
 
 ## Enviar para aprovação
 
@@ -339,7 +339,7 @@ Todos pedem o **motivo**, que fica no histórico da viagem. Nada se apaga.
 
 ![A nova viagem aberta pelo Duplicar](img/29-duplicar-viagem.jpg)
 
-1. No menu **⋯** do cartão (ou da linha, na Lista), clique em **Duplicar a viagem**.
+1. No menu **⋯** do cartão (ou da linha, na Tabela, e da viagem aberta ao lado, na Lista), clique em **Duplicar a viagem**.
 2. Abre uma **nova viagem** com o título "(cópia)", as pessoas, o roteiro, a rota e os custos orçados.
 3. Confira a **data de saída** (que vem vazia) e ajuste o que precisar.
 4. Clique em **Salvar viagem**.

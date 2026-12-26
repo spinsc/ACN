@@ -63,7 +63,7 @@ async function quadro() {
     confere('e grava o motivo', gravadas(b).at(-1)?.corpo.status === 'nao_aprovada' && gravadas(b).at(-1).corpo.historico.at(-1).motivo === 'Sem verba inventada', gravadas(b)); confere('o cartão recusado mostra o motivo', /Motivo: Sem verba inventada/.test(await cartao(p, 'Instalação de 12 viaturas')));
     await cartao(p, 'Manutenção de barras'); await clicar(p, C + 'button[aria-label="Mais ações da viagem"]', '', 350); await clicar(p, MENU, 'Ficha da equipe', 900); confere('a ficha da equipe sai para imprimir', (await p.evaluate(() => window.__folhas.join(''))).includes('Manutenção de barras'));
     await por(p, TELA + '.acn-vn-busca input', 'curitiba'); await espera(400); confere('a busca acha a cidade do roteiro e recalcula os filtros', (await textos(p, '.acn-vn-kc')).every(x => /Curitiba/.test(x)) && /Todas as datas 3/.test(await texto(p, FILTRO)), await textos(p, FILTRO));
-    await por(p, TELA + '.acn-vn-busca input', 'zzz'); await espera(400); confere('busca sem resultado', /Nenhuma viagem com essa busca ou filtro/.test(await texto(p, '.acn-empty'))); await por(p, TELA + '.acn-vn-busca input', ''); await espera(400);
+    await por(p, TELA + '.acn-vn-busca input', 'zzz'); await espera(400); confere('busca sem resultado: diz isso e as seis colunas ficam', /Nenhuma viagem com essa busca ou filtro/.test(await texto(p, '.acn-empty')) && (await p.$$('.acn-vn-coluna')).length === 6); await por(p, TELA + '.acn-vn-busca input', ''); await espera(400);
     await cartao(p, 'Treinamento de operadores'); await p.evaluate(() => document.querySelector('[data-alvo-teste]').click()); await espera(900); confere('clicar no cartão abre a janela, com endereço', await hash(p) === '#/viagem/' + b.V.prov4.id && (await textos(p, J)).length === 1, await hash(p));
     semErro(t);
   } finally { await t.browser.close(); }
@@ -83,7 +83,8 @@ async function lista() {
     await abrirItem(p, 'Adaptação de viaturas'); confere('o que falta para sair vem em faixa vermelha', /Falta para a equipe sair.*a equipe \(Adaptação\).*verba/i.test(await texto(p, DET + '.acn-vn-faixa[data-tom=ruim]')), await texto(p, DET + '.acn-vn-faixa'));
     await clicar(p, '.acn-vn-grupo', (await textos(p, '.acn-vn-grupo')).find(x => /não aprovada/i.test(x))); await abrirItem(p, 'Visita técnica'); confere('a recusada: faixa e só reabrir', /não aprovou esta viagem/.test(await texto(p, DET + '.acn-vn-faixa')) && (await textos(p, DET + '.acn-vn-acoes button')).join('|') === 'Abrir a viagem|Reabrir (volta para Aberta)|Mais ações da viagem', await textos(p, DET + '.acn-vn-acoes button'));
     await clicar(p, FILTRO, 'Saem em 7 dias'); confere('o filtro vai ao endereço', await hash(p) === '#/viagens/lista?saida=semana' && (await textos(p, ITEM)).length === 3, [await hash(p), await textos(p, ITEM)]); confere('o que o filtro esconde continua aberto, com aviso', /não está mais na/.test(await texto(p, '.acn-vn-detalhe')));
-    await clicar(p, FILTRO, 'Todas'); await por(p, TELA + '.acn-vn-busca input', 'Câmara'); await espera(400); confere('procurando, as terminadas aparecem abertas', (await textos(p, ITEM)).length === 1, await textos(p, ITEM));
+    await clicar(p, FILTRO, 'Todas'); await por(p, TELA + '.acn-vn-busca input', 'Câmara'); await espera(400); confere('procurando, as terminadas aparecem abertas', (await textos(p, ITEM)).length === 1, await textos(p, ITEM)); await por(p, TELA + '.acn-vn-busca input', 'zzz'); await espera(400); confere('sem resultado a viagem aberta fica', /Nenhuma viagem com essa busca/.test(await texto(p, '.acn-vn-itens')) && !!(await p.$(DET)));
+    await por(p, TELA + '.acn-vn-busca input', ''); await espera(300); await abrirItem(p, 'Treinamento de operadores'); await clicar(p, DET + 'button', 'Abrir a viagem', 1000); await clicar(p, RODAPE, 'Apagar', 500); await responder(p, null); confere('a viagem apagada não oferece mais nada', /não existe mais/.test(await texto(p, '.acn-vn-detalhe')) && !(await p.$(DET)), await texto(p, '.acn-vn-detalhe'));
     semErro(t);
   } finally { await t.browser.close(); }
 }
@@ -211,6 +212,10 @@ async function falha() {
     b.falha.frota_reservas = true; await p.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(p); await p.waitForSelector('.acn-vn-kc'); await espera(900); confere('reservas não lidas: avisa', /Não foi possível ler as reservas de veículo/.test(await texto(p, TELA + '.acn-faixa'))); await limparAlertas(p); await cartao(p, 'Manutenção de barras'); await clicar(p, C + '.acn-vgn-passo', '', 900); confere('e a equipe não sai sem conferir', (await lerAlertas(p)).some(a => /Não foi possível conferir as reservas/.test(a)), await lerAlertas(p));
     semErro(t);
   } finally { await t.browser.close(); }
+  for (const visao of ['custos', 'agenda']) {
+    const x = await abrirEm({ rota: 'viagens/' + visao, antes: b => { b.falha.viagens = true; } });
+    try { const tudo = await texto(x.p, TELA); confere(visao + ' com a leitura recusada', /Não foi possível ler as viagens/.test(tudo) && !/custo real lançado neste período/.test(tudo) && (visao === 'custos' || (await textos(x.p, TELA + 'button')).includes('Reservar veículo')), tudo); } finally { await x.browser.close(); }
+  }
   const v = await abrirEm({ antes: b => { b.T.viagens.length = 0; } }); try { confere('sem nenhuma: diz isso', /Nenhuma viagem ainda/.test(await texto(v.p, '.acn-empty'))); semErro(v); } finally { await v.browser.close(); }
 }
 const TAM = { pc: { largura: 1440, altura: 900 }, note: { largura: 1280, altura: 720, escuro: true }, meia: { largura: 960, altura: 900 }, tabdeitado: { largura: 1180, altura: 820, toque: true }, tablet: { largura: 820, altura: 1180, toque: true, escuro: true }, celular: { largura: 390, altura: 844, toque: true }, pequeno: { largura: 340, altura: 700, toque: true, escuro: true } };

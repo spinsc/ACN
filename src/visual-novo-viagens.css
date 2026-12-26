@@ -27,6 +27,8 @@ html body .acn-vn :is(.acn-vgn, .acn-vgn-corpo) table.acn-tabela th:not(.dir):no
 html body .acn-vn :is(.acn-vgn, .acn-vgn-corpo) table.acn-tabela :is(th, td).dir:not(#acn), html body .acn-vn.acn-vgn table.acn-tabela :is(th, td).dir:not(#acn) { text-align: right; }
 html body .acn-vgn .acn-link-b:not(#acn) { min-height: 32px; text-align: left; }
 
+html body .acn-vn :is(.acn-vgn, .acn-vgn-corpo) .acn-rolagem table:not(.acn-tab-cartoes):not(#acn), html body .acn-vn.acn-vgn .acn-rolagem table:not(.acn-tab-cartoes):not(#acn) { overflow: visible; }   /* a coluna Ações fica presa à direita */
+
 /* campos */
 .acn-vn .acn-vg-fs:disabled { opacity: 1; }
 html body .acn-vn .acn-vg-fs:disabled .acn-input:not(#acn) { background: var(--acn-vn-folha-2) !important; color: var(--acn-vn-texto) !important; -webkit-text-fill-color: currentColor; opacity: 1; }
@@ -77,6 +79,7 @@ html body .acn-vn .acn-vg-resumo table.acn-tabela > tbody > tr > td + td:not(#ac
 .acn-vgn-legenda { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--acn-vn-texto); }
 .acn-vgn-legenda > span { display: inline-flex; align-items: center; gap: 6px; }
 .acn-vgn-legenda i { width: 18px; height: 12px; border-radius: 3px; }
+.acn-vn :is(.acn-vg-ag-cab, .acn-vg-ag-linha) { min-width: 766px; }   /* 150 do nome + 14 dias de 44 */
 .acn-vn .acn-vg-ag-dia { font-size: 12px; color: var(--acn-vn-apagado); }
 .acn-vn .acn-vg-ag-dia em { font-size: 13px; color: var(--acn-vn-tinta); }
 .acn-vn .acn-vg-ag-dia.hoje em { color: var(--acn-vn-link); }

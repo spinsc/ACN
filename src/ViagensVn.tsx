@@ -173,19 +173,23 @@ function DetalheDaViagem({ v, relendo, a }: { v: Viagem; relendo: boolean; a: Ac
   );
 }
 
-export function ListaDeViagens({ viagens, todas, procurando, relendo, erro, escolhida, aoEscolher, ...a }: AcoesDaViagem & {
+export function ListaDeViagens({ aviso, viagens, todas, procurando, relendo, erro, escolhida, aoEscolher, ...a }: AcoesDaViagem & {
   /** as que passam na busca e no filtro (a lista) e todas as lidas: o detalhe mostra sempre a última leitura, mesmo do que o filtro esconde */
-  viagens: Viagem[]; todas: Viagem[]; procurando: boolean; relendo: boolean; erro: boolean; escolhida: string | null; aoEscolher: (id: string | null) => void;
+  viagens: Viagem[]; todas: Viagem[]; aviso: string | null; procurando: boolean; relendo: boolean; erro: boolean; escolhida: string | null; aoEscolher: (id: string | null) => void;
 }) {
   return (
     <ListaDetalhe<Viagem> itens={viagens} chave={v => v.id} escolhido={escolhida} onEscolher={aoEscolher} rotulo="lista de viagens"
-      grupos={gruposDaLista(procurando)} grupoDe={statusDaViagem} avisoFora={erro ? null : undefined}
+      grupos={gruposDaLista(procurando)} grupoDe={statusDaViagem} aviso={aviso && <div className="acn-empty">{aviso}</div>} avisoFora={erro || !todas.some(x => x.id === escolhida) ? null : undefined}
       semEscolha="Escolha uma viagem da lista para ver o roteiro, a equipe e o próximo passo."
       linha={v => (
         <ItemVn codigo={v.titulo} selo={<SelosDaSaida v={v} a={a} />}
           sub={[resumoRoteiro(v) || 'Roteiro ainda não montado', v.data_saida ? `saída em ${diaBR(v.data_saida)}` : 'sem data', v.veiculo_nome].filter(Boolean).join(' · ')} />
       )}
-      detalhe={v => <DetalheDaViagem v={todas.find(x => x.id === v.id) ?? v} relendo={relendo} a={a} />} />
+      detalhe={v => {
+        const atual = todas.find(x => x.id === v.id);
+        if (!atual && !relendo && !erro) return <FaixaVn tom="info" titulo="Esta viagem não existe mais">Ela foi apagada. Escolha outra na lista.</FaixaVn>;
+        return <DetalheDaViagem v={atual ?? v} relendo={relendo} a={a} />;
+      }} />
   );
 }
 

@@ -71,7 +71,7 @@ const brl = (s) => String(s).replace(/ /g, ' ');
     let e = await estado(page);
     confere(e.hash === '#/viagens/simulador', 'o endereço da visão é #/viagens/simulador', e.hash);
     const chips = await page.evaluate(() => { const g = [...document.querySelectorAll('[role="group"]')].find(x => x.getAttribute('aria-label') === 'Forma de ver'); return g ? [...g.querySelectorAll('button')].map(b => [b.innerText.trim(), b.getAttribute('aria-pressed')]) : null; });
-    confere(JSON.stringify(chips) === JSON.stringify([['Quadro', 'false'], ['Lista', 'false'], ['Agenda', 'false'], ['Custos', 'false'], ['Simulador', 'true']]), 'os chips: Simulador depois de Custos e marcado', chips);
+    confere(JSON.stringify(chips) === JSON.stringify([['Quadro', 'false'], ['Lista', 'false'], ['Tabela', 'false'], ['Agenda', 'false'], ['Custos', 'false'], ['Simulador', 'true']]), 'os chips: Simulador depois de Custos e marcado', chips);
     const barra = await page.evaluate(() => ({ datas: !!document.querySelector('[role="group"][aria-label="Data de saída"]'), busca: !!document.querySelector('input[aria-label="Buscar viagem"]'), nova: [...document.querySelectorAll('button')].some(b => b.innerText.trim() === 'Nova viagem') }));
     confere(!barra.datas && !barra.busca, 'o Simulador esconde o filtro de data e a busca de viagens', barra);
     confere(barra.nova, 'o Admin continua com o botão Nova viagem');
@@ -186,7 +186,7 @@ const brl = (s) => String(s).replace(/ /g, ' ');
     const e = await estado(page);
     confere(e.hash === '#/viagens/simulador', 'S2: o endereço #/viagens vira #/viagens/simulador (só existe o Simulador)', e.hash);
     const tela = await page.evaluate(() => ({
-      cab: document.querySelector('.acn-vg').innerText.replace(/\s+/g, ' ').slice(0, 200),
+      cab: document.querySelector('.acn-vgn').innerText.replace(/\s+/g, ' ').slice(0, 200),
       chips: !!document.querySelector('[role="group"][aria-label="Forma de ver"]'),
       botoes: [...document.querySelectorAll('.acn-vgn button')].map(b => b.innerText.trim()).filter(Boolean),
       menu: [...document.querySelectorAll('.sidebar-rotulo')].map(x => x.textContent.trim()),

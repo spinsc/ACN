@@ -614,15 +614,17 @@ export default function ViagensTab({ currentUser }: { currentUser: UsuarioLogado
   const imprimirFicha = async (v: Viagem) => { const aviso = await imprimirFichaDaViagem(v); if (aviso) mostrarAviso(aviso, 'atencao'); };
 
   const comFiltro = !VISOES_SEM_FILTRO.includes(visao);
-  const vazio = !comFiltro ? null : carregando && !lista.length ? 'Carregando viagens…' : erro && !lista.length ? 'Não foi possível ler: veja o aviso no alto.'
-    : !lista.length ? 'Nenhuma viagem ainda. Use "Nova viagem" para montar o roteiro e o orçamento.' : !visiveis.length ? 'Nenhuma viagem com essa busca ou filtro.' : null;
+  const naoLida = (carregando || !!erro) && !lista.length;
+  const vazio = visao === 'simulador' ? null : carregando && !lista.length ? 'Carregando viagens…' : naoLida ? visao === 'agenda' ? null : 'Não foi possível ler: veja o aviso no alto.'
+    : !comFiltro ? null : !lista.length ? 'Nenhuma viagem ainda. Use "Nova viagem" para montar o roteiro e o orçamento.' : !visiveis.length ? 'Nenhuma viagem com essa busca ou filtro.' : null;
   const acoes: AcoesDaViagem = { currentUser, hoje, reservas: reservasDoCarro, aoAbrir: setEditando, aoMover: mover, aoDuplicar: duplicar, aoImprimirFicha: imprimirFicha };
-  const cheia = !vazio && (visao === 'lista' || (visao === 'quadro' && !celular));   // a lista e as colunas rolam por dentro; o resto rola a página
+  const semLinhas = !!vazio && (naoLida || (visao === 'lista' ? !lista.length : visao !== 'quadro'));   // sem resultado, as seis colunas do quadro e a viagem aberta ao lado da Lista continuam
+  const cheia = !semLinhas && (visao === 'lista' || (visao === 'quadro' && !celular));   // a lista e as colunas rolam por dentro; o resto rola a página
 
   return (
     <>
       <TelaVn className="acn-vgn" rola={!cheia} barra={<>
-        {!soSimulador && <div className="acn-pcp-topo" data-aberta={visao === 'lista' && !vazio && escolhida ? '' : undefined}>
+        {soSimulador ? <div className="acn-pcp-topo"><BarraVn><span className="acn-ajuda">Simulador: estime o orçamento de uma viagem sem criar a viagem</span></BarraVn></div> : <div className="acn-pcp-topo" data-aberta={visao === 'lista' && !semLinhas && escolhida ? '' : undefined}>
           <BarraVn direita={<>
             <VisaoVn ativo={visao} onChange={setVisao} rotulo="Forma de ver" itens={VISOES} />
             {permissoesDaViagem(currentUser).base && <>
@@ -641,13 +643,13 @@ export default function ViagensTab({ currentUser }: { currentUser: UsuarioLogado
           </div>
         )}
       </>}>
-        {vazio && <div className="acn-empty">{vazio}</div>}
+        {vazio && (visao !== 'lista' || semLinhas) && <div className="acn-empty">{vazio}</div>}
         {visao === 'simulador' ? <SimuladorDeViagem currentUser={currentUser} aoCriarViagem={criarDaSimulacao} />
+          : semLinhas ? null
           : visao === 'custos' ? <RelatorioDeCustos viagens={lista} aoAbrir={setEditando} />
           : visao === 'agenda' ? <AgendaDasViagens viagens={lista} aoAbrir={setEditando} reservas={reservasDoCarro} erroReservas={erroReservasDoCarro} aoMudarReservas={carregarReservas} currentUser={currentUser} />
-          : vazio ? null
           : visao === 'tabela' ? <TabelaDeViagens viagens={visiveis} {...acoes} />
-          : visao === 'lista' ? <ListaDeViagens viagens={visiveis} todas={lista} procurando={!!busca.trim()} relendo={carregando} erro={!!erro} escolhida={escolhida} aoEscolher={setEscolhida} {...acoes} />
+          : visao === 'lista' ? <ListaDeViagens aviso={vazio} viagens={visiveis} todas={lista} procurando={!!busca.trim()} relendo={carregando} erro={!!erro} escolhida={escolhida} aoEscolher={setEscolhida} {...acoes} />
           : <QuadroDeViagens viagens={visiveis} aoSoltar={soltar} {...acoes} />}
       </TelaVn>
       {frotaAberta && <FrotaModal currentUser={currentUser} aoFechar={() => setFrotaAberta(false)} aoMudar={() => {}} />}
