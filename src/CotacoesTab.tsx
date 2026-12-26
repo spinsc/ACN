@@ -9,11 +9,18 @@ import { logChange, useUnreadMap, useMarkAsRead } from './AuditSystem';
 import { combinaBusca, buscarPorPalavras } from './SearchUtils';
 import { estruturaFormacao } from './FormacaoCalculo';
 import { pedirTexto } from './Feedback';
-import { Faixa, Botao, Selo, Abas, CabecalhoTela, type Familia } from './Interface';
+import { Faixa, Botao } from './Interface';
 import Icone from './Icone';
+import { AbasVn, AcoesVn, BarraVn, BuscaVn, DadosVn, LinhaVn, ParteVn, SeloVn, TelaVn, TituloVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
+import { useListaOuTabela, useVistoAoSair } from './VisualNovoUso';
+import { alternarMarcada, tomDaCotacao } from './CotacoesLista';
+import './visual-novo-pcp.css';
+import './visual-novo-cadastros.css';
 import { mdiTimerSand, mdiLinkVariant, mdiFormatListBulleted, mdiChartBar, mdiPlus, mdiRefresh, mdiFolderOutline, mdiCashMultiple,
   mdiBankOutline, mdiClose, mdiCheckCircleOutline, mdiCloseCircleOutline, mdiCheck, mdiFileDocumentOutline, mdiSendOutline, mdiContentSaveOutline,
-  mdiWeb, mdiPrinterOutline, mdiCameraOutline, mdiEmailOutline, mdiPackageVariantClosed, mdiMagnify } from '@mdi/js';
+  mdiWeb, mdiPrinterOutline, mdiCameraOutline, mdiEmailOutline } from '@mdi/js';
 import { perfilComPoderes, ehAdminOuGerente } from './utils/permissoes';
 import { raizDaCotacao, idsQueNaoVieram, TEXTO_DE_OUTRO_SETOR } from './FormacaoFamilia';
 import type { UsuarioLogado } from './UsuarioLogado';
@@ -73,12 +80,10 @@ const STATUS_CORES: Record<string, { label: string }> = {
   vinculada:         { label:'Vinculada' },
   cancelada:         { label:'Cancelada' },
 };
-// a cor de cada status vem da família do guia (Etapa 12e28, 07/10/2026)
-const FAMILIA_COTACAO: Record<string, Familia> = { rascunho:'neutro', ativa:'info', aprovada:'ok', proposta_gerada:'atencao', vinculada:'marca', cancelada:'erro' };
 
 function StatusBadge({ status }: { status?: string }) {
   const cfg = STATUS_CORES[status!] || { label: status || '—' };
-  return <Selo familia={FAMILIA_COTACAO[status!] || 'neutro'} ponto={false}>{cfg.label}</Selo>;
+  return <SeloVn tom={tomDaCotacao(status)}>{cfg.label}</SeloVn>;
 }
 
 // ─── Modal de Desconto / Proposta ────────────────────────────────────────────
@@ -334,82 +339,56 @@ ${cotacao.criado_por || 'ACN'}`
   };
 
   return (
-    <div className="modal-overlay acn-cot-overlay acn-cot-ov-emitir">
-      <div className="modal-box acn-modal-cadastro acn-cot-jan" role="dialog" aria-label="Emitir Proposta Final ao Cliente">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiFileDocumentOutline} size={18} />Emitir Proposta Final ao Cliente</span>
-          <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={onClose} />
+    <JanelaVn classeFundo="acn-cot-overlay acn-cot-ov-emitir" tamanho="media" titulo="Emitir proposta final ao cliente" nome="Emitir Proposta Final ao Cliente"
+      sub={[cotacao.numero_cotacao, cotacao.nome].filter(Boolean).join(' · ')} onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" icone={formato === 'pdf' ? mdiPrinterOutline : mdiWeb} onClick={emitir}>{formato === 'pdf' ? 'Gerar PDF' : 'Gerar HTML'}</Botao>
+        <Botao onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-cad-form">
+        <div className="acn-cad-largo">
+          <label className="acn-label" htmlFor="cot-orgao">Órgão / cliente</label>
+          <input id="cot-orgao" className="acn-input" value={orgaoCliente} onChange={e=>setOrgaoCliente(e.target.value)} placeholder="Nome do órgão ou cliente..." />
         </div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          <div>
-            <label className="acn-label">ÓRGÃO / CLIENTE</label>
-            <input className="acn-input" value={orgaoCliente} onChange={e=>setOrgaoCliente(e.target.value)}
-              placeholder="Nome do órgão ou cliente..." />
-          </div>
-          <div>
-            <label className="acn-label">
-              DESCRIÇÃO DO SERVIÇO/PRODUTO (como aparece na proposta)
-            </label>
-            <input className="acn-input" value={descricaoServico} onChange={e=>setDescricaoServico(e.target.value)}
-              placeholder="Ex: Reforma cela PCSC Palhoça" />
-          </div>
-          <div className="acn-cot-grade2">
-            <div>
-              <label className="acn-label">VALIDADE (DIAS)</label>
-              <input className="acn-input" type="number" min={1} value={validade} onChange={e=>setValidade(e.target.value)} />
-            </div>
-            <div>
-              <label className="acn-label">REF. OP/OS/PV</label>
-              <input className="acn-input" value={refPv} onChange={e=>setRefPv(e.target.value)}
-                placeholder="Número da OP, OS ou PV..." />
-            </div>
-            <div>
-              <label className="acn-label">PRAZO DE ENTREGA</label>
-              <input className="acn-input" value={prazoEntrega} onChange={e=>setPrazoEntrega(e.target.value)}
-                placeholder="Ex: 15 dias úteis" />
-            </div>
-          </div>
-
-          <div>
-            <label className="acn-label">FORMATO DE SAÍDA</label>
-            <div className="acn-cot-formatos">
-              {([['html','HTML', mdiWeb],['pdf','PDF', mdiPrinterOutline]] as const).map(([val,lbl,ic])=>(
-                <label key={val} className={'acn-cot-formato' + (formato===val ? ' on' : '')}>
-                  <input type="radio" name="formato" value={val} checked={formato===val}
-                    onChange={()=>setFormato(val)} />
-                  <Icone path={ic} size={16} /> {lbl}
-                </label>
-              ))}
-            </div>
-          </div>
-
-          <label className="acn-cot-check">
-            <input type="checkbox" checked={incluirFotos} onChange={e=>setIncluirFotos(e.target.checked)} />
-            <Icone path={mdiCameraOutline} size={16} /> Incluir fotos do produto e link do catálogo na proposta
-          </label>
-
-          {/* Envio por e-mail */}
-          <div className="acn-quadro tom-info">
-            <div className="acn-quadro-titulo"><Icone path={mdiEmailOutline} size={14} /> Enviar por E-mail</div>
-            <div className="acn-cot-envio">
-              <input className="acn-input" value={emailCliente} onChange={e=>setEmailCliente(e.target.value)}
-                placeholder="email@cliente.com.br" type="email" />
-              <Botao variante="primario" onClick={enviarEmail}>
-                Enviar
-              </Botao>
-            </div>
-          </div>
+        <div className="acn-cad-largo">
+          <label className="acn-label" htmlFor="cot-descricao">Descrição do serviço/produto (como aparece na proposta)</label>
+          <input id="cot-descricao" className="acn-input" value={descricaoServico} onChange={e=>setDescricaoServico(e.target.value)} placeholder="Ex: Reforma cela PCSC Palhoça" />
         </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose}>
-            Cancelar
-          </Botao>
-          <Botao variante="primario" icone={formato === 'pdf' ? mdiPrinterOutline : mdiWeb} onClick={emitir}>
-            {formato === 'pdf' ? 'Gerar PDF' : 'Gerar HTML'}
-          </Botao>
+        <div>
+          <label className="acn-label" htmlFor="cot-validade">Validade (dias)</label>
+          <input id="cot-validade" className="acn-input" type="number" min={1} value={validade} onChange={e=>setValidade(e.target.value)} />
         </div>
+        <div>
+          <label className="acn-label" htmlFor="cot-ref">Ref. OP/OS/PV</label>
+          <input id="cot-ref" className="acn-input" value={refPv} onChange={e=>setRefPv(e.target.value)} placeholder="Número da OP, OS ou PV..." />
+        </div>
+        <div>
+          <label className="acn-label" htmlFor="cot-prazo-final">Prazo de entrega</label>
+          <input id="cot-prazo-final" className="acn-input" value={prazoEntrega} onChange={e=>setPrazoEntrega(e.target.value)} placeholder="Ex: 15 dias úteis" />
+        </div>
+        <fieldset className="acn-cad-largo acn-cad-grupo">
+          <legend className="acn-label">Formato de saída</legend>
+          <div className="acn-cot-formatos">
+            {([['html','HTML', mdiWeb],['pdf','PDF', mdiPrinterOutline]] as const).map(([val,lbl,ic])=>(
+              <label key={val} className={'acn-cot-formato' + (formato===val ? ' on' : '')}>
+                <input type="radio" name="formato" value={val} checked={formato===val} onChange={()=>setFormato(val)} />
+                <Icone path={ic} size={16} /> {lbl}
+              </label>
+            ))}
+          </div>
+        </fieldset>
+        <label className="acn-cot-check acn-cad-largo">
+          <input type="checkbox" checked={incluirFotos} onChange={e=>setIncluirFotos(e.target.checked)} />
+          <Icone path={mdiCameraOutline} size={16} /> Incluir fotos do produto e link do catálogo na proposta
+        </label>
       </div>
-    </div>
+      <ParteVn titulo={<><Icone path={mdiEmailOutline} size={15} /> Enviar por e-mail</>}>
+        <div className="acn-pcp-caixa acn-cot-envio">
+          <input className="acn-input" value={emailCliente} onChange={e=>setEmailCliente(e.target.value)} placeholder="email@cliente.com.br" aria-label="E-mail do cliente" type="email" />
+          <Botao onClick={enviarEmail}>Enviar</Botao>
+        </div>
+      </ParteVn>
+    </JanelaVn>
   );
 }
 
@@ -482,106 +461,80 @@ function ModalDesconto({ cotacao, currentUser, onClose, onSalvo, verCustos, verM
   };
 
   return (
-    <div className="modal-overlay acn-cot-overlay acn-cot-ov-desc" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cot-jan acn-cot-pequena" role="dialog" aria-label="Gerar Proposta">
-        <div className="acn-modal-cab">
-          <div>
-            <span className="modal-title"><Icone path={mdiFileDocumentOutline} size={18} />Gerar Proposta</span>
-            <div className="acn-ajuda">{cotacao.numero_cotacao} · {cotacao.nome}</div>
-          </div>
-          <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={onClose} />
+    <JanelaVn classeFundo="acn-cot-overlay acn-cot-ov-desc" tamanho="pequena" titulo="Gerar proposta" nome="Gerar Proposta" sub={<>{cotacao.numero_cotacao} · {cotacao.nome}</>} onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" icone={precisaAprovacao ? mdiSendOutline : mdiContentSaveOutline} onClick={salvar} disabled={salvando || (precisaAprovacao && !obs.trim())}>
+          {salvando ? 'Salvando...' : precisaAprovacao ? 'Enviar para Aprovação' : 'Gerar Proposta'}
+        </Botao>
+        <Botao onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-cad-form acn-cad-uma">
+        {/* valor de venda e impostos */}
+        <div className="acn-pcp-caixa">
+          <LinhaVn nome="Valor de Venda"><b className="acn-cad-valor">{fmtR(totVendas)}</b></LinhaVn>
+          <LinhaVn nome="Impostos">{fmtR(totImposto)}</LinhaVn>
         </div>
-        <div className="acn-modal-corpo acn-form-cheio">
-          {/* Resumo de valor — valor de venda + impostos */}
-          <div className="acn-quadro tom-info">
-            <div className="acn-cot-linha-val">
-              <span className="acn-ajuda">Valor de Venda</span>
-              <span className="acn-cot-val-g">{fmtR(totVendas)}</span>
-            </div>
-            <div className="acn-cot-linha-val com-divisor">
-              <span className="acn-ajuda">Impostos</span>
-              <span className="acn-cot-val-m acn-txt-erro">{fmtR(totImposto)}</span>
-            </div>
-          </div>
 
-          {/* Slider de desconto — limitado ao maxDesc configurado */}
-          <div>
-            <div className="acn-cot-linha-val">
-              <span className="acn-label">Desconto (%)</span>
-              <span className="acn-cot-desc-v">{desconto}%</span>
-            </div>
-            <input type="range" min={0}
-              max={maxDesc > 0 ? maxDesc : 50}
-              step={maxDesc > 0 ? Math.min(0.5, maxDesc / 10) : 0.5}
-              value={desconto}
-              onChange={e => setDesconto(Number(e.target.value))}
-              className="acn-cot-range" />
-            <div className="acn-cot-escala">
-              <span>0%</span>
-              {maxDesc > 0
-                ? <><span>{(maxDesc / 2).toFixed(1)}%</span><span>{maxDesc}%</span></>
-                : <><span>25%</span><span>50%</span></>}
-            </div>
+        {/* o desconto vai até o limite configurado na formação */}
+        <div>
+          <div className="acn-cot-linha-val">
+            <label className="acn-label" htmlFor="cot-desconto">Desconto (%)</label>
+            <b className="acn-cad-valor">{desconto}%</b>
           </div>
-
-          {/* Resultado */}
-          <div className={'acn-quadro ' + (precisaAprovacao ? 'tom-erro' : 'tom-ok')}>
-            <div className="acn-cot-linha-val">
-              <span className="acn-ajuda">Desconto</span>
-              <span className="acn-cot-val-m acn-txt-erro">- {fmtR(valorDesc)}</span>
-            </div>
-            <div className="acn-cot-linha-val">
-              <span className="acn-cot-val-rot">Valor Final</span>
-              <span className={'acn-cot-val-g ' + (precisaAprovacao ? 'acn-txt-erro' : 'acn-txt-ok')}>{fmtR(valorFinal)}</span>
-            </div>
-            {precisaAprovacao && (
-              <Faixa tom="erro">
-                Desconto acima do limite. Esta proposta precisará de <strong>aprovação do gestor</strong>.
-              </Faixa>
-            )}
-          </div>
-
-          <div>
-            <label className="acn-label">
-              Prazo de Entrega
-            </label>
-            <input className="acn-input" value={prazoEntrega} onChange={e => setPrazoEntrega(e.target.value)}
-              placeholder="Ex: 15 dias úteis" />
-          </div>
-
-          <div>
-            <label className="acn-label">
-              {precisaAprovacao ? 'Justificativa (obrigatória)' : 'Observações (opcional)'}
-            </label>
-            <textarea className="acn-input acn-cot-obs" value={obs} onChange={e => setObs(e.target.value)}
-              placeholder={precisaAprovacao ? 'Explique o motivo do desconto extra...' : 'Observações para o cliente...'}
-              rows={3} />
+          <input id="cot-desconto" type="range" min={0}
+            max={maxDesc > 0 ? maxDesc : 50}
+            step={maxDesc > 0 ? Math.min(0.5, maxDesc / 10) : 0.5}
+            value={desconto}
+            onChange={e => setDesconto(Number(e.target.value))}
+            className="acn-cot-range" />
+          <div className="acn-cot-escala">
+            <span>0%</span>
+            {maxDesc > 0
+              ? <><span>{(maxDesc / 2).toFixed(1)}%</span><span>{maxDesc}%</span></>
+              : <><span>25%</span><span>50%</span></>}
           </div>
         </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose}>
-            Cancelar
-          </Botao>
-          <Botao variante={precisaAprovacao ? 'perigo' : 'primario'} icone={precisaAprovacao ? mdiSendOutline : mdiContentSaveOutline}
-            onClick={salvar} disabled={salvando || (precisaAprovacao && !obs.trim())}>
-            {salvando ? 'Salvando...' : precisaAprovacao ? 'Enviar para Aprovação' : 'Gerar Proposta'}
-          </Botao>
+
+        <div className="acn-pcp-caixa">
+          <LinhaVn nome="Desconto">- {fmtR(valorDesc)}</LinhaVn>
+          <LinhaVn nome={<b>Valor Final</b>} tom={precisaAprovacao ? 'ruim' : undefined}><b className="acn-cad-valor">{fmtR(valorFinal)}</b></LinhaVn>
+          {precisaAprovacao && (
+            <Faixa tom="erro">
+              Desconto acima do limite. Esta proposta precisará de <strong>aprovação do gestor</strong>.
+            </Faixa>
+          )}
+        </div>
+
+        <div>
+          <label className="acn-label" htmlFor="cot-prazo">Prazo de Entrega</label>
+          <input id="cot-prazo" className="acn-input" value={prazoEntrega} onChange={e => setPrazoEntrega(e.target.value)} placeholder="Ex: 15 dias úteis" />
+        </div>
+        <div>
+          <label className="acn-label" htmlFor="cot-obs">{precisaAprovacao ? 'Justificativa (obrigatória)' : 'Observações (opcional)'}</label>
+          <textarea id="cot-obs" className="acn-input acn-cot-obs" value={obs} onChange={e => setObs(e.target.value)}
+            placeholder={precisaAprovacao ? 'Explique o motivo do desconto extra...' : 'Observações para o cliente...'}
+            rows={3} />
         </div>
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
-// ─── Modal Detalhe de Cotação ─────────────────────────────────────────────────
-function ModalDetalhe({ cotacao, currentUser, verCustos, verFornec, verMarkup,
-  onClose, onAbrirDesconto, onOpenCrm, recarregar }: { cotacao: Formacao; currentUser: UsuarioLogado; verCustos: boolean; verFornec: boolean; verMarkup: boolean; onClose: () => void; onAbrirDesconto: () => unknown; onVincularOp?: unknown; onOpenCrm: (opId: string) => unknown; recarregar: () => unknown }) {
+// ─── A cotação aberta: na janela (Ver, da Tabela) ou ao lado da Lista ─────────
+function CotacaoAberta({ cotacao, currentUser, verCustos, verFornec, verMarkup, leitura, relendo = false, naoLida = false, quemVe,
+  onClose, aoSairLida, onAbrirDesconto, onEmitir, onOpenCrm, recarregar }: { cotacao: Formacao; currentUser: UsuarioLogado; verCustos: boolean; verFornec: boolean; verMarkup: boolean;
+  /** muda quando uma proposta ou uma aprovação foi gravada por outra janela: relê as duas listas */ leitura: number;
+  /** a lista está sendo relida: os botões esperam a situação de agora */ relendo?: boolean; naoLida?: boolean;
+  /** o campo que diz quem vê a formação, só para Admin e gerentes */ quemVe?: React.ReactNode;
+  /** só na janela: fechar */ onClose?: () => void; /** só ao lado da Lista: sair dela depois de ver a novidade */ aoSairLida?: () => void;
+  onAbrirDesconto: () => unknown; onEmitir: (proposta: Livre) => void; onOpenCrm?: (opId: string) => unknown; recarregar: () => unknown }) {
   const [propostas,   setPropostas]   = useState<Livre[]>([]);
   const [aprovacoes,  setAprovacoes]  = useState<Livre[]>([]);
   const [opBusca,     setOpBusca]     = useState('');
   const [opOpts,      setOpOpts]      = useState<Opl[]>([]);
   const [buscandoOp,  setBuscandoOp]  = useState(false);
   const [vinculando,  setVinculando]  = useState(false);
-  const [emitindoProposta, setEmitindoProposta] = useState<Livre | null>(null);
+  const [erroOp,      setErroOp]      = useState('');
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [erroLeitura, setErroLeitura] = useState('');   // 7.60: leitura que falha não pode parecer "sem propostas"
   const emAcaoRef = useRef(false);   // 7.60: vincular, desvincular e responder uma vez só (o clique duplo gravava duas vezes)
@@ -590,14 +543,19 @@ function ModalDetalhe({ cotacao, currentUser, verCustos, verFornec, verMarkup,
   // Aprovar cotação: só gerentes de verdade (a equipe comercial não aprova)
   const podeAprovar = ['Admin','Gerente','Gerente Comercial'].includes(currentUser?.perfil);
 
+  useVistoAoSair(naoLida && !!aoSairLida, () => aoSairLida?.());
+
   useEffect(() => {
+    let vivo = true;
+    setErroLeitura('');
     supabase.from('cotacoes_propostas').select('*')
       .eq('cotacao_id', cotacao.id).order('criado_em', { ascending: false })
-      .then(({ data, error }) => { if (error) setErroLeitura(error.message); else setPropostas(data || []); });
+      .then(({ data, error }) => { if (!vivo) return; if (error) setErroLeitura(error.message); else setPropostas(data || []); });
     supabase.from('cotacoes_aprovacoes').select('*')
       .eq('cotacao_id', cotacao.id).order('solicitado_em', { ascending: false })
-      .then(({ data, error }) => { if (error) setErroLeitura(error.message); else setAprovacoes(data || []); });
-  }, [cotacao.id]);
+      .then(({ data, error }) => { if (!vivo) return; if (error) setErroLeitura(error.message); else setAprovacoes(data || []); });
+    return () => { vivo = false; };
+  }, [cotacao.id, leitura]);
 
   const umaVezDetalhe = async (fn: () => Promise<unknown>) => {
     if (emAcaoRef.current) return;
@@ -611,9 +569,10 @@ function ModalDetalhe({ cotacao, currentUser, verCustos, verFornec, verMarkup,
     if (!texto || texto.length < 2) { setOpOpts([]); return; }
     timerRef.current = setTimeout(async () => {
       setBuscandoOp(true);
-      const { data } = await supabase.from('oples')
+      const { data, error } = await supabase.from('oples')
         .select('id, opl, cliente_nome, status_geral')
         .ilike('opl', `%${texto}%`).limit(8);
+      setErroOp(error ? error.message : '');
       setOpOpts(data || []);
       setBuscandoOp(false);
     }, 260);
@@ -631,14 +590,14 @@ function ModalDetalhe({ cotacao, currentUser, verCustos, verFornec, verMarkup,
     setOpOpts([]);
     setVinculando(false);
     recarregar && recarregar();
-    onClose();
+    onClose?.();
   });
 
   const desvincularOp = () => umaVezDetalhe(async () => {
     const { error } = await supabase.from('cotacoes_precos').update({ opl_id: null, opl_numero: null }).eq('id', cotacao.id);
     if (error) { alert('Não foi possível desvincular a OP: ' + error.message); return; }   // 7.60: o erro era ignorado
     recarregar && recarregar();
-    onClose();
+    onClose?.();
   });
 
   // Decisão do usuário em 12/10/2026 (pergunta guardada de 07/10): o "Responder" do detalhe virou dois botões, "Aprovar" e "Rejeitar", como no painel de aprovações. Antes a decisão
@@ -685,216 +644,165 @@ function ModalDetalhe({ cotacao, currentUser, verCustos, verFornec, verMarkup,
   const geralF    = estruturaFormacao(itens, prms, calcItem).geral;
   const totVendas = geralF.totVendas;
   const totCusto  = geralF.totCustos;
-  const totDifal  = geralF.totDifal;
   const margem    = geralF.totMargem;
   const margemPct = geralF.lucroPct;
 
-  return (
-    <div className="modal-overlay acn-cot-overlay acn-cot-ov-det" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cot-jan acn-cot-det" role="dialog" aria-label="Detalhe da cotação">
+  const parado = relendo || vinculando;
 
-        {/* Header */}
-        <div className="acn-modal-cab acn-cot-det-cab">
-          <div className="acn-cot-det-tit">
-            <div className="acn-ajuda">
-              COTAÇÃO · {cotacao.numero_cotacao || '—'}
-            </div>
-            <span className="modal-title">{cotacao.nome}</span>
-            <div className="acn-cot-det-meta">
-              <span>{cotacao.tipo} · {cotacao.empresa}</span>
-              {cotacao.opl_numero && <span><Icone path={mdiLinkVariant} size={13} /> OP: {cotacao.opl_numero}</span>}
-              {cotacao.crm_oportunidade_id && (
-                <Botao variante="discreto" pequeno icone={mdiBankOutline} onClick={() => onOpenCrm && onOpenCrm(cotacao.crm_oportunidade_id!)}>
-                  Ver no CRM
-                </Botao>
-              )}
-            </div>
+  const sub = (
+    <span className="acn-cot-det-meta">
+      <span>{cotacao.tipo} · {cotacao.empresa}</span>
+      {cotacao.orgao_cliente && <span>{cotacao.orgao_cliente}</span>}
+      {cotacao.opl_numero && <span><Icone path={mdiLinkVariant} size={14} /> OP: {cotacao.opl_numero}</span>}
+    </span>
+  );
+  const botaoProposta = <Botao variante="primario" icone={mdiCashMultiple} onClick={() => onAbrirDesconto && onAbrirDesconto()}>Gerar Proposta / Desconto</Botao>;
+  const botaoCrm = cotacao.crm_oportunidade_id && <Botao icone={mdiBankOutline} onClick={() => onOpenCrm && onOpenCrm(cotacao.crm_oportunidade_id!)}>Ver no CRM</Botao>;
+
+  const corpo = (
+    <>
+      <DadosVn dados={[
+        { rotulo: 'Preço de venda', valor: fmtR(totVendas) },
+        ...(verCustos ? [{ rotulo: 'Custo total', valor: fmtR(totCusto) }, { rotulo: 'Margem', valor: <>{fmtR(margem)} ({fmtPct(margemPct)})</> }] : []),
+      ]} />
+
+      {erroLeitura && (
+        <Faixa tom="erro">Não foi possível ler as propostas e as solicitações de aprovação desta cotação ({erroLeitura}). Isso não quer dizer que não existam — o que aparece abaixo pode estar incompleto.</Faixa>
+      )}
+
+      {aprovacoes.length > 0 && (
+        <ParteVn titulo="Solicitações de aprovação">
+          <div className="acn-cad-cartoes">
+            {aprovacoes.map(a => (
+              <div key={a.id} className="acn-cot-aprov" data-tom={a.status === 'pendente' ? 'atencao' : undefined}>
+                <div className="acn-cot-aprov-topo">
+                  <b>Desconto: {a.desconto_pct}%</b>
+                  <SeloVn tom={a.status==='aprovado' ? 'bom' : a.status==='rejeitado' ? 'neutro' : 'atencao'} icone={a.status==='aprovado' ? mdiCheckCircleOutline : a.status==='rejeitado' ? mdiCloseCircleOutline : mdiTimerSand}>{a.status}</SeloVn>
+                </div>
+                <div className="acn-ajuda">Por: {a.solicitado_por} · {new Date(a.solicitado_em).toLocaleString('pt-BR')}</div>
+                {a.motivo && <div>Motivo: {a.motivo}</div>}
+                {a.resposta && <div>Resposta: <Linkify text={a.resposta} /> (por {a.aprovado_por})</div>}
+                {podeAprovar && a.status === 'pendente' && (
+                  <div className="acn-cot-aprov-acoes">
+                    <Botao variante="primario" icone={mdiCheck} disabled={parado} onClick={() => responderSolicitacao(a, 'aprovado')}>Aprovar</Botao>
+                    <Botao variante="perigo-sec" icone={mdiClose} disabled={parado} onClick={() => responderSolicitacao(a, 'rejeitado')}>Rejeitar</Botao>
+                  </div>
+                )}
+              </div>
+            ))}
           </div>
-          <div className="acn-cot-det-lado">
-            <StatusBadge status={cotacao.status!} />
-            <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={onClose} />
+        </ParteVn>
+      )}
+
+      {propostas.length > 0 && (
+        <ParteVn titulo="Propostas geradas">
+          <div className="acn-cad-cartoes">
+            {propostas.map(p => (
+              <div key={p.id} className="acn-cot-prop">
+                <div className="acn-cot-prop-topo">
+                  <div>
+                    <b className="acn-cad-valor">{fmtR(p.valor_com_desconto)}</b>
+                    {p.desconto_pct > 0 && <span className="acn-ajuda"> ({p.desconto_pct}% de desconto)</span>}
+                  </div>
+                  <Botao pequeno icone={mdiFileDocumentOutline} onClick={() => onEmitir(p)}>Emitir</Botao>
+                </div>
+                <div className="acn-ajuda">
+                  Total sem desconto: {fmtR(p.valor_total)} · por {p.criado_por} · {new Date(p.criado_em).toLocaleString('pt-BR')}
+                </div>
+                {p.observacoes && <div>Obs: {p.observacoes}</div>}
+              </div>
+            ))}
           </div>
+        </ParteVn>
+      )}
+
+      <ParteVn titulo={`Itens (${itens.length})`}>
+        <div className="acn-rolagem">
+          <table className="acn-tabela acn-densa acn-cot-itens">
+            <thead>
+              <tr>
+                <th className="esq">Item</th>
+                <th className="centro">Qt</th>
+                {verFornec && <th className="esq">Fornecedor</th>}
+                {verFornec && <th className="esq">Marca</th>}
+                {verCustos && <th className="dir">Custo</th>}
+                {verMarkup && <th className="dir">Markup</th>}
+                <th className="dir">Preço Unit.</th>
+                <th className="dir">Total</th>
+              </tr>
+            </thead>
+            <tbody>
+              {itens.map((it: Livre, i: number) => {
+                const r = results[i];
+                return (
+                  <tr key={i}>
+                    <td className="acn-cot-nome">
+                      <b>{it.produto || '—'}</b>
+                      {it.unidade && <small>{it.unidade}</small>}
+                    </td>
+                    <td className="centro">{it.qt || 1}</td>
+                    {verFornec && <td>{it.fornecedor || '—'}</td>}
+                    {verFornec && <td>{it.marca || '—'}</td>}
+                    {verCustos && <td className="dir">{fmtR(r.custoTotal)}</td>}
+                    {verMarkup && <td className="dir">{fmtPct(it.markup_pct)}</td>}
+                    <td className="dir">{fmtR(r.valorUnit)}</td>
+                    <td className="dir"><b>{fmtR(r.valorTotal)}</b></td>
+                  </tr>
+                );
+              })}
+              <tr className="acn-linha-total">
+                <td colSpan={3 + (verFornec?2:0) + (verCustos?1:0) + (verMarkup?1:0)} className="dir">TOTAL</td>
+                <td className="dir"><b>{fmtR(totVendas)}</b></td>
+              </tr>
+            </tbody>
+          </table>
         </div>
+      </ParteVn>
 
-        <div className="acn-modal-corpo">
-
-          {/* KPIs */}
-          <div className={'acn-cot-kpis' + (verCustos ? ' tres' : '')}>
-            <div className="acn-kpi">
-              <span className="rot"><i data-acn-familia="ok" />PREÇO DE VENDA</span>
-              <span className="acn-num acn-cot-kpi-v" data-acn-familia="ok">{fmtR(totVendas)}</span>
-            </div>
-            {verCustos && (
-              <>
-                <div className="acn-kpi">
-                  <span className="rot"><i data-acn-familia="atencao" />CUSTO TOTAL</span>
-                  <span className="acn-num acn-cot-kpi-v" data-acn-familia="atencao">{fmtR(totCusto)}</span>
-                </div>
-                <div className="acn-kpi">
-                  <span className="rot"><i data-acn-familia="info" />MARGEM</span>
-                  <span className="acn-num acn-cot-kpi-v" data-acn-familia="info">{fmtR(margem)} ({fmtPct(margemPct)})</span>
-                </div>
-              </>
-            )}
-          </div>
-
-          {/* Tabela de itens */}
-          <div className="acn-cot-tabela">
-            <table className="acn-tabela acn-densa">
-              <thead>
-                <tr>
-                  <th className="esq">Item</th>
-                  <th className="centro">Qt</th>
-                  {verFornec && <th className="esq">Fornecedor</th>}
-                  {verFornec && <th className="esq">Marca</th>}
-                  {verCustos && <th className="dir">Custo</th>}
-                  {verMarkup && <th className="dir">Markup</th>}
-                  <th className="dir">Preço Unit.</th>
-                  <th className="dir">Total</th>
-                </tr>
-              </thead>
-              <tbody>
-                {itens.map((it: Livre, i: number) => {
-                  const r = results[i];
-                  return (
-                    <tr key={i}>
-                      <td className="acn-cot-nome">
-                        <div className="acn-cot-nome-t">{it.produto || '—'}</div>
-                        {it.unidade && <div className="acn-ajuda">{it.unidade}</div>}
-                      </td>
-                      <td className="centro">{it.qt || 1}</td>
-                      {verFornec && <td>{it.fornecedor || '—'}</td>}
-                      {verFornec && <td>{it.marca || '—'}</td>}
-                      {verCustos && <td className="dir acn-txt-atencao">{fmtR(r.custoTotal)}</td>}
-                      {verMarkup && <td className="dir">{fmtPct(it.markup_pct)}</td>}
-                      <td className="dir acn-forte">{fmtR(r.valorUnit)}</td>
-                      <td className="dir acn-forte acn-txt-ok">{fmtR(r.valorTotal)}</td>
-                    </tr>
-                  );
-                })}
-                <tr className="acn-linha-total">
-                  <td colSpan={2 + (verFornec?2:0) + (verCustos?1:0) + (verMarkup?1:0)} className="dir">
-                    TOTAL
-                  </td>
-                  <td className="dir">{fmtR(totVendas)}</td>
-                </tr>
-              </tbody>
-            </table>
-          </div>
-
-          {/* Vincular OP/OS */}
-          <div className="acn-quadro">
-            <div className="acn-quadro-titulo"><Icone path={mdiLinkVariant} size={14} /> Vincular OP/OS</div>
+      {/* vincular grava na hora: não é mudança por salvar */}
+      <div data-acn-nao-suja="" className="acn-pcp-duas">
+        <ParteVn titulo="Vincular OP/OS">
+          <div className="acn-pcp-caixa">
             {cotacao.opl_numero ? (
               <div className="acn-cot-opl-linha">
-                <span className="acn-cot-opl"><Icone path={mdiCheckCircleOutline} size={14} /> OP Vinculada: {cotacao.opl_numero}</span>
-                {isAdmin && (
-                  <Botao variante="perigo-sec" pequeno onClick={desvincularOp}>
-                    Desvincular
-                  </Botao>
-                )}
+                <SeloVn tom="bom">OP Vinculada: {cotacao.opl_numero}</SeloVn>
+                {isAdmin && <Botao variante="perigo-sec" pequeno disabled={parado} onClick={desvincularOp}>Desvincular</Botao>}
               </div>
             ) : (
               <div className="acn-cot-busca-op">
-                <input className="acn-input" value={opBusca} onChange={e => buscarOp(e.target.value)}
-                  placeholder="Buscar OP pelo número..." />
+                <input className="acn-input" value={opBusca} disabled={parado} onChange={e => buscarOp(e.target.value)} placeholder="Buscar OP pelo número..." aria-label="Buscar OP pelo número" />
                 {buscandoOp && <div className="acn-ajuda">Buscando...</div>}
+                {erroOp && <Faixa tom="erro">Não foi possível buscar as OPs ({erroOp}).</Faixa>}
                 {opOpts.length > 0 && (
                   <div className="acn-cot-sug">
                     {opOpts.map(op => (
-                      <div key={op.id} className="acn-cot-sug-item" onClick={() => vincularOp(op)}>
-                        <span className="acn-cot-sug-opl">{op.opl}</span>
-                        <span className="acn-ajuda">{op.cliente_nome}</span>
-                      </div>
+                      <button type="button" key={op.id} className="acn-cot-sug-item" disabled={parado} onClick={() => vincularOp(op)}>
+                        <b>{op.opl}</b>
+                        <span>{op.cliente_nome}</span>
+                      </button>
                     ))}
                   </div>
                 )}
               </div>
             )}
           </div>
-
-          {erroLeitura && (
-            <Faixa tom="erro">Não foi possível ler as propostas e as solicitações de aprovação desta cotação ({erroLeitura}). Isso não quer dizer que não existam — o que aparece abaixo pode estar incompleto.</Faixa>
-          )}
-
-          {/* Histórico de aprovações */}
-          {aprovacoes.length > 0 && (
-            <div className="acn-cot-bloco">
-              <div className="acn-quadro-titulo"><Icone path={mdiFormatListBulleted} size={14} /> Solicitações de Aprovação</div>
-              {aprovacoes.map(a => (
-                <div key={a.id} className="acn-cot-aprov" data-acn-familia={a.status==='aprovado' ? 'ok' : a.status==='rejeitado' ? 'erro' : 'atencao'}>
-                  <div className="acn-cot-aprov-topo">
-                    <span className="acn-cot-aprov-tit">
-                      <Icone path={a.status==='aprovado' ? mdiCheckCircleOutline : a.status==='rejeitado' ? mdiCloseCircleOutline : mdiTimerSand} size={15} /> Desconto: {a.desconto_pct}%
-                    </span>
-                    <span className="acn-ajuda">{a.status}</span>
-                  </div>
-                  <div className="acn-ajuda">Por: {a.solicitado_por} · {new Date(a.solicitado_em).toLocaleString('pt-BR')}</div>
-                  {a.motivo && <div className="acn-cot-aprov-txt">Motivo: {a.motivo}</div>}
-                  {a.resposta && <div className="acn-cot-aprov-txt">Resposta: <Linkify text={a.resposta} /> (por {a.aprovado_por})</div>}
-                  {podeAprovar && a.status === 'pendente' && (
-                    <div className="acn-cot-aprov-acoes">
-                      <Botao variante="primario" pequeno icone={mdiCheck} onClick={() => responderSolicitacao(a, 'aprovado')}>
-                        Aprovar
-                      </Botao>
-                      <Botao variante="perigo" pequeno icone={mdiClose} onClick={() => responderSolicitacao(a, 'rejeitado')}>
-                        Rejeitar
-                      </Botao>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {/* Propostas geradas */}
-          {propostas.length > 0 && (
-            <div className="acn-cot-bloco">
-              <div className="acn-quadro-titulo"><Icone path={mdiFileDocumentOutline} size={14} /> Propostas Geradas</div>
-              {propostas.map(p => (
-                <div key={p.id} className="acn-cot-prop">
-                  <div className="acn-cot-prop-topo">
-                    <div>
-                      <span className="acn-cot-prop-v">{fmtR(p.valor_com_desconto)}</span>
-                      {p.desconto_pct > 0 && (
-                        <span className="acn-cot-prop-desc">({p.desconto_pct}% de desconto)</span>
-                      )}
-                    </div>
-                    <div className="acn-cot-prop-lado">
-                      <span className="acn-ajuda">{new Date(p.criado_em).toLocaleString('pt-BR')}</span>
-                      <Botao pequeno icone={mdiFileDocumentOutline} onClick={() => setEmitindoProposta(p)}>
-                        Emitir
-                      </Botao>
-                    </div>
-                  </div>
-                  <div className="acn-ajuda">
-                    Total sem desconto: {fmtR(p.valor_total)} · por {p.criado_por}
-                  </div>
-                  {p.observacoes && <div className="acn-cot-aprov-txt">Obs: {p.observacoes}</div>}
-                </div>
-              ))}
-            </div>
-          )}
-
-          {emitindoProposta && (
-            <ModalEmitirProposta
-              cotacao={cotacao}
-              proposta={emitindoProposta}
-              onClose={() => setEmitindoProposta(null)}
-            />
-          )}
-        </div>
-
-        {/* Footer de ações */}
-        <div className="acn-modal-rodape acn-sac-rodape acn-cot-rodape">
-          <Botao variante="primario" icone={mdiCashMultiple} onClick={() => onAbrirDesconto && onAbrirDesconto()}>
-            Gerar Proposta / Desconto
-          </Botao>
-          <Botao onClick={onClose}>
-            Fechar
-          </Botao>
-        </div>
+        </ParteVn>
+        {quemVe && <ParteVn titulo="Quem vê esta formação"><div className="acn-pcp-caixa">{quemVe}<p className="acn-ajuda">Vale para todas as versões. Admin e gerentes veem sempre.</p></div></ParteVn>}
       </div>
+    </>
+  );
+
+  if (onClose) return (
+    <JanelaVn classeFundo="acn-cot-overlay acn-cot-ov-det" nome="Detalhe da cotação" titulo={cotacao.nome} selos={<StatusBadge status={cotacao.status!} />}
+      sub={<>Cotação {cotacao.numero_cotacao || '—'}{sub}</>} acoes={botaoCrm} onFechar={onClose} rodape={<>{botaoProposta}<Botao onClick={onClose}>Fechar</Botao></>}>
+      {corpo}
+    </JanelaVn>
+  );
+  return (
+    <div className="acn-cot-detalhe" data-teste="detalhe-da-cotacao">
+      <TituloVn selos={<StatusBadge status={cotacao.status!} />} sub={<>Cotação {cotacao.numero_cotacao || '—'}{cotacao.criado_por && <> · por {cotacao.criado_por}</>}{cotacao.criado_em && <> · {new Date(cotacao.criado_em).toLocaleString('pt-BR')}</>}{sub}</>}>{cotacao.nome}</TituloVn>
+      <AcoesVn fim={botaoCrm}>{botaoProposta}</AcoesVn>
+      {corpo}
     </div>
   );
 }
@@ -952,46 +860,32 @@ function PainelAprovacoes({ currentUser, onClose }: { currentUser: UsuarioLogado
   };
 
   return (
-    <div className="modal-overlay acn-cot-overlay acn-cot-ov-aprov" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cot-jan acn-cot-media" role="dialog" aria-label="Aprovações Pendentes">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiTimerSand} size={18} />Aprovações Pendentes</span>
-          <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={onClose} />
-        </div>
-        <div className="acn-modal-corpo">
-          {erroLeitura && (
-            <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as aprovações pendentes ({erroLeitura}). Isso não quer dizer que não haja nenhuma{lista.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.</Faixa>
-          )}
-          {loading && <div className="acn-cot-vazio">Carregando...</div>}
-          {!loading && lista.length === 0 && !erroLeitura && (
-            <div className="acn-cot-vazio">
-              <Icone path={mdiCheckCircleOutline} size={16} /> Nenhuma aprovação pendente.
+    <JanelaVn classeFundo="acn-cot-overlay acn-cot-ov-aprov" tamanho="media" titulo="Aprovações pendentes" nome="Aprovações Pendentes" onFechar={onClose}>
+      {erroLeitura && (
+        <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as aprovações pendentes ({erroLeitura}). Isso não quer dizer que não haja nenhuma{lista.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.</Faixa>
+      )}
+      {loading && <div className="acn-cot-vazio">Carregando...</div>}
+      {!loading && lista.length === 0 && !erroLeitura && (
+        <div className="acn-cot-vazio"><Icone path={mdiCheckCircleOutline} size={16} /> Nenhuma aprovação pendente.</div>
+      )}
+      <div className="acn-cad-cartoes">
+        {lista.map(a => (
+          <div key={a.id} className="acn-cot-aprov" data-tom="atencao">
+            <b>{a.cotacao_nome || a.numero_cotacao || a.cotacao_id}</b>
+            <div>
+              Desconto solicitado: <strong>{a.desconto_pct}%</strong>
+              {' '}por <strong>{a.solicitado_por}</strong>
+              {' '}· {new Date(a.solicitado_em).toLocaleString('pt-BR')}
             </div>
-          )}
-          {lista.map(a => (
-            <div key={a.id} className="acn-cot-aprov" data-acn-familia="atencao">
-              <div className="acn-cot-aprov-nome">
-                {a.cotacao_nome || a.numero_cotacao || a.cotacao_id}
-              </div>
-              <div className="acn-cot-aprov-txt">
-                Desconto solicitado: <strong className="acn-txt-erro">{a.desconto_pct}%</strong>
-                {' '}por <strong>{a.solicitado_por}</strong>
-                {' '}· {new Date(a.solicitado_em).toLocaleString('pt-BR')}
-              </div>
-              {a.motivo && <div className="acn-cot-aprov-txt">Motivo: {a.motivo}</div>}
-              <div className="acn-cot-aprov-acoes">
-                <Botao variante="primario" pequeno icone={mdiCheck} onClick={() => responder(a, 'aprovado')}>
-                  Aprovar
-                </Botao>
-                <Botao variante="perigo" pequeno icone={mdiClose} onClick={() => responder(a, 'rejeitado')}>
-                  Rejeitar
-                </Botao>
-              </div>
+            {a.motivo && <div>Motivo: {a.motivo}</div>}
+            <div className="acn-cot-aprov-acoes">
+              <Botao variante="primario" icone={mdiCheck} onClick={() => responder(a, 'aprovado')}>Aprovar</Botao>
+              <Botao variante="perigo-sec" icone={mdiClose} onClick={() => responder(a, 'rejeitado')}>Rejeitar</Botao>
             </div>
-          ))}
-        </div>
+          </div>
+        ))}
       </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -1036,74 +930,34 @@ function ModalCombinarPropostas({ cotacoes, currentUser, onClose, onSalvo }: { c
   };
 
   return (
-    <div className="modal-overlay acn-cot-overlay acn-cot-ov-comb">
-      <div className="modal-box acn-modal-cadastro acn-cot-jan acn-cot-larga" role="dialog" aria-label="Combinar Formações em Proposta">
-        <div className="acn-modal-cab">
-          <div>
-            <span className="modal-title"><Icone path={mdiLinkVariant} size={18} />Combinar Formações em Proposta</span>
-            <div className="acn-ajuda">{cotacoes.length} formações selecionadas (apenas produtos)</div>
-          </div>
-          <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={onClose} />
+    <JanelaVn classeFundo="acn-cot-overlay acn-cot-ov-comb" tamanho="media" titulo="Combinar formações em proposta" nome="Combinar Formações em Proposta" sub={<>{cotacoes.length} formações selecionadas (apenas produtos)</>} onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : 'Salvar Proposta Combinada'}</Botao>
+        <Botao onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <DadosVn dados={[
+        { rotulo: 'Total bruto', valor: fmtR(totalBruto) },
+        { rotulo: `Impostos (${((totalImpostos/totalBruto)*100||0).toFixed(1)}%)`, valor: fmtR(totalImpostos) },
+        { rotulo: `Líquido c/ ${desconto}% desc.`, valor: fmtR(totalLiquido) },
+      ]} />
+      <div className="acn-cad-form">
+        <div>
+          <label className="acn-label" htmlFor="cot-comb-nome">Nome da proposta combinada</label>
+          <input id="cot-comb-nome" className="acn-input" value={nome} onChange={e=>setNome(e.target.value)} />
         </div>
-
-        <div className="acn-modal-corpo acn-form-cheio">
-          {/* Resumo das formações */}
-          <div className="acn-quadro">
-            <div className="acn-quadro-titulo"><Icone path={mdiPackageVariantClosed} size={14} /> Formações incluídas</div>
-            {cotacoes.map((c: Livre) => {
-              const tot  = estruturaFormacao(c.itens || [], c.parametros_globais || {}, calcItem).geral.totVendas;
-              return (
-                <div key={c.id} className="acn-cot-linha-val com-borda">
-                  <span className="acn-cot-val-rot">{c.numero_cotacao || '—'} · {c.nome}</span>
-                  <span className="acn-cot-val-m acn-txt-ok">{fmtR(tot)}</span>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Nome da proposta */}
-          <div>
-            <label className="acn-label">
-              NOME DA PROPOSTA COMBINADA
-            </label>
-            <input className="acn-input" value={nome} onChange={e=>setNome(e.target.value)} />
-          </div>
-
-          {/* Desconto */}
-          <div>
-            <label className="acn-label">
-              DESCONTO GLOBAL %
-            </label>
-            <input className="acn-input acn-fp-in-110" type="number" min={0} max={100} step="0.5" value={desconto}
-              onChange={e=>setDesconto(parseFloat(e.target.value)||0)} />
-          </div>
-
-          {/* Resumo financeiro */}
-          <div className="acn-quadro tom-ok acn-cot-resumo3">
-            <div className="acn-cot-centro">
-              <div className="acn-ajuda">Total Bruto</div>
-              <div className="acn-cot-val-g">{fmtR(totalBruto)}</div>
-            </div>
-            <div className="acn-cot-centro">
-              <div className="acn-ajuda">Impostos ({((totalImpostos/totalBruto)*100||0).toFixed(1)}%)</div>
-              <div className="acn-cot-val-m acn-txt-erro">{fmtR(totalImpostos)}</div>
-            </div>
-            <div className="acn-cot-centro">
-              <div className="acn-ajuda">Líquido c/ {desconto}% desc.</div>
-              <div className="acn-cot-val-g acn-txt-ok">{fmtR(totalLiquido)}</div>
-            </div>
-          </div>
-        </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose}>
-            Cancelar
-          </Botao>
-          <Botao variante="primario" icone={mdiContentSaveOutline} onClick={salvar} disabled={salvando}>
-            {salvando ? 'Salvando...' : 'Salvar Proposta Combinada'}
-          </Botao>
+        <div>
+          <label className="acn-label" htmlFor="cot-comb-desc">Desconto global %</label>
+          <input id="cot-comb-desc" className="acn-input" type="number" min={0} max={100} step="0.5" value={desconto} onChange={e=>setDesconto(parseFloat(e.target.value)||0)} />
         </div>
       </div>
-    </div>
+      <ParteVn titulo="Formações incluídas">
+        <div className="acn-pcp-caixa">
+          {cotacoes.map((c: Livre) => (
+            <LinhaVn key={c.id} nome={<>{c.numero_cotacao || '—'} · {c.nome}</>}><b>{fmtR(estruturaFormacao(c.itens || [], c.parametros_globais || {}, calcItem).geral.totVendas)}</b></LinhaVn>
+          ))}
+        </div>
+      </ParteVn>
+    </JanelaVn>
   );
 }
 
@@ -1216,118 +1070,69 @@ function ModalNovaCotacao({ currentUser, onClose, onSalvo }: { currentUser: Usua
     onClose();
   };
 
-  const prms = { ptax_dolar: 5.85, ptax_euro: 6.40 };
-
   return (
-    <div className="modal-overlay acn-cot-overlay acn-cot-ov-nova" onClick={e => { if (e.target === e.currentTarget) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-cot-jan acn-cot-larga" role="dialog" aria-label="Nova Cotação — Catálogo de Produtos">
-
-        <div className="acn-modal-cab">
-          <div>
-            <span className="modal-title"><Icone path={mdiFormatListBulleted} size={18} />Nova Cotação — Catálogo de Produtos</span>
-            <div className="acn-ajuda">Selecione produtos do catálogo configurado</div>
-          </div>
-          <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={onClose} />
+    <JanelaVn classeFundo="acn-cot-overlay acn-cot-ov-nova" tamanho="media" titulo="Nova cotação" nome="Nova Cotação — Catálogo de Produtos" sub="Selecione produtos do catálogo configurado" onFechar={onClose}
+      rodape={<>
+        <Botao variante="primario" icone={mdiCheck} onClick={salvar} disabled={salvando || !nomeCliente.trim() || selecionados.length === 0}>{salvando ? 'Criando...' : 'Criar Cotação'}</Botao>
+        <Botao onClick={onClose}>Cancelar</Botao>
+      </>}>
+      <div className="acn-cad-form">
+        <div>
+          <label className="acn-label" htmlFor="cot-cliente">Cliente / órgão *</label>
+          <input id="cot-cliente" className="acn-input" value={nomeCliente} onChange={e=>setNomeCliente(e.target.value)} placeholder="Nome do cliente..." />
         </div>
-
-        <div className="acn-modal-corpo acn-form-cheio">
-          {/* Dados da cotação */}
-          <div className="acn-cot-grade2">
-            <div>
-              <label className="acn-label">CLIENTE / ÓRGÃO *</label>
-              <input className="acn-input" value={nomeCliente} onChange={e=>setNomeCliente(e.target.value)}
-                placeholder="Nome do cliente..." />
-            </div>
-            <div>
-              <label className="acn-label">OP/OS (opcional)</label>
-              <input className="acn-input" value={opNumero} onChange={e=>setOpNumero(e.target.value)}
-                placeholder="Ex: 1212.2608" />
-            </div>
-          </div>
-
-          {/* Busca de produtos */}
-          <div className="acn-cot-busca-op">
-            <label className="acn-label"><Icone path={mdiMagnify} size={13} /> BUSCAR PRODUTO DO CATÁLOGO</label>
-            <input className="acn-input" value={busca} onChange={e=>setBusca(e.target.value)}
-              placeholder="Digite o nome do produto..." />
-            {erroBusca && (
-              <div className="acn-cot-faixa-busca">
-                <Faixa tom="erro">Não foi possível buscar no catálogo ({erroBusca}). Isso não quer dizer que o produto não exista.</Faixa>
-              </div>
-            )}
-            {resultados.length > 0 && (
-              <div className="acn-cot-sug acn-cot-sug-prod">
-                {resultados.map(p => (
-                  <div key={p.id} className="acn-cot-sug-item" onClick={() => addProduto(p)}>
-                    <div>
-                      <div className="acn-cot-nome-t">{p.nome}</div>
-                      <div className="acn-ajuda">
-                        {p.codigo ? `${p.codigo} · ` : ''}{p.unidade} · Garantia: {p.garantia_meses}m
-                      </div>
-                    </div>
-                    <div className="acn-cot-sug-preco">
-                      {p.preco_venda ? `R$ ${Number(p.preco_venda).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '—'}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-
-          {/* Produtos selecionados */}
-          {selecionados.length > 0 && (
-            <div className="acn-cot-selec">
-              <div className="acn-cot-selec-tit">
-                <Icone path={mdiPackageVariantClosed} size={14} /> PRODUTOS SELECIONADOS ({selecionados.length})
-              </div>
-              {selecionados.map(({ produto, qt }) => (
-                <div key={produto.id} className="acn-cot-selec-linha">
-                  <div className="acn-cot-selec-txt">
-                    <div className="acn-cot-nome-t">{produto.nome}</div>
-                    <div className="acn-ajuda">
-                      {produto.unidade} · markup {produto.markup_pct}% · garantia {produto.garantia_meses}m
-                      {Array.isArray(produto.fotos) && produto.fotos.length > 0 && ` · ${produto.fotos.length} foto(s)`}
-                      {produto.catalogo_url && ' · catálogo'}
-                    </div>
-                  </div>
-                  <div className="acn-cot-selec-qtd">
-                    <label className="acn-ajuda">Qtd:</label>
-                    <input type="number" min={1} value={qt} onChange={e=>setQt(produto.id, e.target.value)}
-                      className="acn-input acn-cot-qtd" />
-                  </div>
-                  <div className="acn-cot-selec-total">
-                    {produto.preco_venda
-                      ? `R$ ${(Number(produto.preco_venda)*qt).toLocaleString('pt-BR',{minimumFractionDigits:2})}`
-                      : '—'}
-                  </div>
-                  <Botao variante="perigo-sec" pequeno icone={mdiClose} title="Remover produto" aria-label="Remover produto" onClick={() => removeItem(produto.id)} />
-                </div>
+        <div>
+          <label className="acn-label" htmlFor="cot-op">OP/OS (opcional)</label>
+          <input id="cot-op" className="acn-input" value={opNumero} onChange={e=>setOpNumero(e.target.value)} placeholder="Ex: 1212.2608" />
+        </div>
+        <div className="acn-cot-busca-op acn-cad-largo">
+          <label className="acn-label" htmlFor="cot-produto">Buscar produto do catálogo</label>
+          <input id="cot-produto" className="acn-input" value={busca} onChange={e=>setBusca(e.target.value)} placeholder="Digite o nome do produto..." />
+          {erroBusca && <Faixa tom="erro">Não foi possível buscar no catálogo ({erroBusca}). Isso não quer dizer que o produto não exista.</Faixa>}
+          {resultados.length > 0 && (
+            <div className="acn-cot-sug acn-cot-sug-prod">
+              {resultados.map(p => (
+                <button type="button" key={p.id} className="acn-cot-sug-item" data-acn-altera="" onClick={() => addProduto(p)}>
+                  <span>
+                    <b>{p.nome}</b>
+                    <small>{p.codigo ? `${p.codigo} · ` : ''}{p.unidade} · Garantia: {p.garantia_meses}m</small>
+                  </span>
+                  <b className="acn-cot-sug-preco">{p.preco_venda ? `R$ ${Number(p.preco_venda).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '—'}</b>
+                </button>
               ))}
-              <div className="acn-cot-selec-rodape">
-                Total estimado: R$ {selecionados.reduce((acc, {produto, qt}) => acc + (Number(produto.preco_venda)||0)*qt, 0)
-                  .toLocaleString('pt-BR',{minimumFractionDigits:2})}
-              </div>
             </div>
           )}
-
-          {selecionados.length === 0 && (
-            <div className="acn-cot-vazio tracejado">
-              Nenhum produto selecionado. Busque acima para adicionar.
-            </div>
-          )}
-        </div>
-
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose}>
-            Cancelar
-          </Botao>
-          <Botao variante="primario" icone={mdiCheck} onClick={salvar}
-            disabled={salvando || !nomeCliente.trim() || selecionados.length === 0}>
-            {salvando ? 'Criando...' : 'Criar Cotação'}
-          </Botao>
         </div>
       </div>
-    </div>
+
+      {selecionados.length > 0 ? (
+        <ParteVn titulo={`Produtos selecionados (${selecionados.length})`}>
+          <div className="acn-pcp-caixa acn-cot-selec">
+            {selecionados.map(({ produto, qt }) => (
+              <div key={produto.id} className="acn-cot-selec-linha">
+                <div className="acn-cot-selec-txt">
+                  <b>{produto.nome}</b>
+                  <div className="acn-ajuda">
+                    {produto.unidade} · markup {produto.markup_pct}% · garantia {produto.garantia_meses}m
+                    {Array.isArray(produto.fotos) && produto.fotos.length > 0 && ` · ${produto.fotos.length} foto(s)`}
+                    {produto.catalogo_url && ' · catálogo'}
+                  </div>
+                </div>
+                <label className="acn-cot-selec-qtd">Qtd: <input type="number" min={1} value={qt} onChange={e=>setQt(produto.id, e.target.value)} className="acn-input acn-cot-qtd" /></label>
+                <b className="acn-cot-selec-total">
+                  {produto.preco_venda ? `R$ ${(Number(produto.preco_venda)*qt).toLocaleString('pt-BR',{minimumFractionDigits:2})}` : '—'}
+                </b>
+                <Botao variante="perigo-sec" pequeno icone={mdiClose} title="Remover produto" aria-label="Remover produto" onClick={() => removeItem(produto.id)} />
+              </div>
+            ))}
+            <div className="acn-cot-selec-rodape">
+              Total estimado: R$ {selecionados.reduce((acc, {produto, qt}) => acc + (Number(produto.preco_venda)||0)*qt, 0)
+                .toLocaleString('pt-BR',{minimumFractionDigits:2})}
+            </div>
+          </div>
+        </ParteVn>
+      ) : <div className="acn-cot-vazio tracejado">Nenhum produto selecionado. Busque acima para adicionar.</div>}
+    </JanelaVn>
   );
 }
 
@@ -1361,7 +1166,11 @@ export default function CotacoesTab({ currentUser, onAbrirCrmCard }: { currentUs
   const isVendedor = !isAdmin;
   const podeAprovar = ['Admin','Gerente','Gerente Comercial'].includes(currentUser?.perfil);
   const { naoLidoSet: cotacoesNaoLidas, marcarLidoLocal: marcarCotacaoLidaLocal } = useUnreadMap('cotacoes_precos', cotacoes.map(c => c.id), currentUser);
-  const marcarCotacaoLida = useMarkAsRead('cotacoes_precos', modalDetalhe?.id, currentUser);
+  const [ver, trocaDeVisao] = useListaOuTabela('cotacoes');
+  const [escolhida, setEscolhida] = useState<string | null>(null);
+  const [emitindo, setEmitindo] = useState<{ cotacao: Formacao; proposta: Livre } | null>(null);
+  const [leitura, setLeitura] = useState(0);   // proposta ou aprovação gravada: o detalhe ao lado relê as duas listas
+  const marcarCotacaoLida = useMarkAsRead('cotacoes_precos', modalDetalhe?.id ?? escolhida, currentUser);
 
   // Carregar configurações de visibilidade
   const carregarConfig = useCallback(async () => {
@@ -1437,185 +1246,176 @@ export default function CotacoesTab({ currentUser, onAbrirCrmCard }: { currentUs
 
   const statusOpcoes = [...new Set(cotacoes.map(c => c.status).filter(Boolean))];
 
+  // a formação de agora, mesmo que o filtro a esconda: o detalhe nunca oferece o passo de uma situação que já mudou
+  const agora = (c: Formacao) => cotacoes.find(x => x.id === c.id) ?? c;
+  const valorDe = (c: Formacao) => {
+    const prms = c.parametros_globais || {};
+    const { totVendas, totImposto } = estruturaFormacao(c.itens || [], prms, calcItem).geral;
+    return { totVendas, impostoPct: totVendas > 0 ? (totImposto / totVendas * 100) : (prms.imposto_pct || 0) };
+  };
+  const marcar = (id: string, sim: boolean) => setSelecionadas(p => alternarMarcada(p, id, sim));
+  const campoQuemVe = (c: Formacao) => (
+    <select value={setorMarcado(c)} onChange={e => liberarSetor(c, e.target.value || null)} aria-label="Quem vê esta formação"
+      title="Quem vê esta formação (vale para todas as versões). Admin e gerentes veem sempre"
+      className={'acn-input acn-cot-setor' + (setorMarcado(c) === RESERVADO ? ' reservado' : '')}>
+      <option value="">— setor de quem criou —</option>
+      <option value={RESERVADO}>Reservada (Admin, gerentes e quem criou)</option>
+      {SETORES_COTACAO.map(s => <option key={s} value={s}>{s}</option>)}
+    </select>
+  );
+  const vazio = cotacoesFiltradas.length > 0 ? null
+    : carregando ? <div className="acn-cot-vazio">Carregando...</div>
+      : erroLista ? null : <div className="acn-cot-vazio">{cotacoes.length ? 'Nenhuma cotação encontrada.' : 'Nenhuma cotação sua ou do seu setor.'}</div>;
+  const comum = {
+    currentUser, verCustos: cfg.verCustos, verFornec: cfg.verFornec, verMarkup: cfg.verMarkup, leitura,
+    onEmitir: (cotacao: Formacao) => (proposta: Livre) => setEmitindo({ cotacao, proposta }),
+  };
+  const abrirCrm = (opId: string) => { setModalDetalhe(null); onAbrirCrmCard && onAbrirCrmCard(opId); };
+
   return (
-    <div className="acn-cot">
-      <CabecalhoTela
-        titulo="Cotações"
-        subtitulo={<>{cotacoesFiltradas.length} cotação(ões) · {cotacoes.filter(c=>c.status==='ativa').length} ativas</>}
-        acoes={<>
-          {podeAprovar && pendCount > 0 && (
-            <Botao variante="perigo" icone={mdiTimerSand} onClick={() => setModalAprovs(true)}>
-              Aprovações Pendentes
-              <span className="acn-cot-pend">{pendCount}</span>
-            </Botao>
-          )}
-          {selecionadas.length >= 2 && (
-            <Botao icone={mdiLinkVariant} onClick={() => setModalCombinar(true)}>
-              Combinar em Proposta ({selecionadas.length})
-            </Botao>
-          )}
-          <Botao icone={simplificada ? mdiFormatListBulleted : mdiChartBar} onClick={() => setSimplificada(v => !v)}>
-            {simplificada ? 'Completo' : 'Simplificado'}
-          </Botao>
-          <Botao variante="primario" icone={mdiPlus} onClick={() => setModalNovaCotacao(true)}>
-            Nova Cotação
-          </Botao>
-          <Botao icone={mdiRefresh} onClick={() => { carregarCotacoes(); carregarPendentes(); }}>
-            Atualizar
-          </Botao>
-        </>}
+    <>
+      <TelaVn className="acn-cad acn-cot-tela" rola={ver === 'tabela'}
         abas={
-          <Abas ativa={abaLista} onChange={setAbaLista} itens={[
+          <AbasVn ativa={abaLista} onChange={setAbaLista} itens={[
             { id:'todas',   rotulo:'Todas',   icone: mdiFormatListBulleted, contagem: cotacoes.length },
             { id:'avulsas', rotulo:'Avulsas', icone: mdiFolderOutline, contagem: qtdAvulsas,
               titulo:'Cotações sem vínculo com oportunidade CRM' },
           ]} />
         }
-      />
-
-      {/* Filtros */}
-      <div className="acn-cot-filtros">
-        <input className="acn-input acn-cot-busca" value={busca} onChange={e => setBusca(e.target.value)}
-          placeholder="Buscar por nome, número, OP..." />
-        <select className="acn-input" value={filtroStatus} onChange={e => setFiltroStatus(e.target.value)}>
-          <option value="">Todos os status</option>
-          {Object.entries(STATUS_CORES).map(([k, v]) => (
-            <option key={k} value={k}>{v.label}</option>
-          ))}
-        </select>
-      </div>
-
-      {erroLista && (
-        <Faixa tom="erro" acao={<Botao pequeno onClick={() => carregarCotacoes()}>Tentar de novo</Botao>}>Não foi possível ler as cotações ({erroLista}). Isso não quer dizer que não haja cotação{cotacoes.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.</Faixa>
-      )}
-      {erroPendentes && (
-        <Faixa tom="atencao">Não foi possível ler as aprovações pendentes ({erroPendentes}). O número de aprovações esperando pode estar desatualizado.</Faixa>
-      )}
-      {erroConfig && (
-        <Faixa tom="atencao">Não foi possível ler a configuração de visibilidade ({erroConfig}). Custos, fornecedores e markup ficam ocultos até a leitura dar certo.</Faixa>
-      )}
-
-      {/* Aviso de campos ocultos */}
-      {isVendedor && (!cfg.verCustos || !cfg.verFornec || !cfg.verMarkup) && (
-        <Faixa tom="info">
-          Alguns campos desta cotação estão ocultos por configuração do administrador.
-        </Faixa>
-      )}
-
-      {/* Tabela */}
-      {carregando ? (
-        <div className="acn-cot-vazio">Carregando...</div>
-      ) : cotacoesFiltradas.length === 0 ? (
-        erroLista ? null : <div className="acn-cot-vazio">
-          {cotacoes.length ? 'Nenhuma cotação encontrada.' : 'Nenhuma cotação sua ou do seu setor.'}
-        </div>
-      ) : (
-        <div className="acn-cot-tabela">
-          <table className="acn-tabela acn-densa">
-            <thead>
-              <tr>
-                <th className="acn-cot-col-sel">
-                  <input type="checkbox"
-                    checked={selecionadas.length === cotacoesFiltradas.length && cotacoesFiltradas.length > 0}
-                    onChange={e => setSelecionadas(e.target.checked ? cotacoesFiltradas.map(c=>c.id) : [])} />
-                </th>
-                <th className="esq">Número</th>
-                <th className="esq">Nome</th>
-                <th className="esq">Status</th>
-                {podeMarcarSetor && <th className="esq">Setor</th>}
-                {!simplificada && <th className="esq">Tipo</th>}
-                {!simplificada && <th className="esq">Empresa</th>}
-                {!simplificada && <th className="esq">OP</th>}
-                <th className="dir">Valor Total</th>
-                <th className="dir">% Impostos</th>
-                {!simplificada && <th className="esq">Criado em</th>}
-                <th className="centro">Ação</th>
-              </tr>
-            </thead>
-            <tbody>
-              {cotacoesFiltradas.map((c, i) => {
-                const itens   = c.itens || [];
-                const prms    = c.parametros_globais || {};
-                const { totVendas, totImposto } = estruturaFormacao(itens, prms, calcItem).geral;
-                const impostoPct = totVendas > 0 ? (totImposto / totVendas * 100) : (prms.imposto_pct || 0);
-                const sel = selecionadas.includes(c.id);
-                const naoLida = cotacoesNaoLidas.has(String(c.id));
-
-                return (
-                  <tr key={c.id} className={'acn-cot-linha' + (naoLida ? ' nao-lida' : sel ? ' sel' : '')}>
-                    <td className="centro">
-                      <input type="checkbox" checked={sel}
-                        onChange={e => setSelecionadas(p => e.target.checked ? [...p, c.id] : p.filter(x=>x!==c.id))} />
-                    </td>
-                    <td className="acn-cot-num">
-                      {c.crm_oportunidade_id && onAbrirCrmCard ? (
-                        <Botao variante="discreto" pequeno className="acn-cot-link" onClick={() => onAbrirCrmCard(c.crm_oportunidade_id!)}>
-                          {c.numero_cotacao || '—'}
-                        </Botao>
-                      ) : (
-                        <span>{c.numero_cotacao || '—'}</span>
-                      )}
-                    </td>
-                    <td className="acn-cot-nome">
-                      <div className="acn-cot-nome-t">{c.nome}</div>
-                      {!simplificada && c.criado_por && <div className="acn-ajuda">{c.criado_por}</div>}
-                    </td>
-                    <td><StatusBadge status={c.status!} /></td>
-                    {podeMarcarSetor && (
-                      <td onClick={e => e.stopPropagation()}>
-                        <select value={setorMarcado(c)} onChange={e => liberarSetor(c, e.target.value || null)}
-                          title="Quem vê esta formação (vale para todas as versões). Admin e gerentes veem sempre"
-                          className={'acn-input acn-cot-setor' + (setorMarcado(c) === RESERVADO ? ' reservado' : '')}>
-                          <option value="">— setor de quem criou —</option>
-                          <option value={RESERVADO}>🔒 Reservada (Admin, gerentes e quem criou)</option>
-                          {SETORES_COTACAO.map(s => <option key={s} value={s}>{s}</option>)}
-                        </select>
+        barra={<>
+          <div className="acn-pcp-topo" data-aberta={ver === 'lista' && escolhida ? '' : undefined}>
+            <BarraVn direita={<>
+              {podeAprovar && pendCount > 0 && (
+                <Botao icone={mdiTimerSand} onClick={() => setModalAprovs(true)}>Aprovações Pendentes<span className="acn-cot-pend">{pendCount}</span></Botao>
+              )}
+              {selecionadas.length >= 2 && (
+                <Botao icone={mdiLinkVariant} onClick={() => setModalCombinar(true)}>Combinar em Proposta ({selecionadas.length})</Botao>
+              )}
+              {ver === 'tabela' && (
+                <Botao variante="discreto" icone={simplificada ? mdiFormatListBulleted : mdiChartBar} onClick={() => setSimplificada(v => !v)}>{simplificada ? 'Completo' : 'Simplificado'}</Botao>
+              )}
+              {trocaDeVisao}
+              <Botao variante="discreto" icone={mdiRefresh} title="Atualizar" aria-label="Atualizar" onClick={() => { carregarCotacoes(); carregarPendentes(); setLeitura(n => n + 1); }} />
+              <Botao variante="primario" icone={mdiPlus} onClick={() => setModalNovaCotacao(true)}>Nova Cotação</Botao>
+            </>}>
+              <BuscaVn valor={busca} onChange={setBusca} dica="Buscar por nome, número, OP..." />
+              <select className="acn-input" value={filtroStatus} aria-label="Status" onChange={e => setFiltroStatus(e.target.value)}>
+                <option value="">Todos os status</option>
+                {Object.entries(STATUS_CORES).map(([k, v]) => (
+                  <option key={k} value={k}>{v.label}</option>
+                ))}
+              </select>
+              <span className="acn-ajuda">{cotacoesFiltradas.length} cotação(ões) · {cotacoes.filter(c=>c.status==='ativa').length} ativas</span>
+            </BarraVn>
+          </div>
+          <div className="acn-pcp-faixas acn-cad-faixas">
+            {erroLista && (
+              <Faixa tom="erro" acao={<Botao pequeno onClick={() => carregarCotacoes()}>Tentar de novo</Botao>}>Não foi possível ler as cotações ({erroLista}). Isso não quer dizer que não haja cotação{cotacoes.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.</Faixa>
+            )}
+            {erroPendentes && (
+              <Faixa tom="atencao">Não foi possível ler as aprovações pendentes ({erroPendentes}). O número de aprovações esperando pode estar desatualizado.</Faixa>
+            )}
+            {erroConfig && (
+              <Faixa tom="atencao">Não foi possível ler a configuração de visibilidade ({erroConfig}). Custos, fornecedores e markup ficam ocultos até a leitura dar certo.</Faixa>
+            )}
+            {isVendedor && (!cfg.verCustos || !cfg.verFornec || !cfg.verMarkup) && (
+              <Faixa tom="info">Alguns campos desta cotação estão ocultos por configuração do administrador.</Faixa>
+            )}
+          </div>
+        </>}>
+        {ver === 'lista' ? (
+          <ListaDetalhe<Formacao> itens={cotacoesFiltradas} chave={c => c.id} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista de cotações"
+            aviso={vazio ?? undefined} avisoFora={carregando || erroLista ? null : undefined}
+            semEscolha="Escolha uma cotação da lista para ver os itens, as propostas e as aprovações."
+            linha={c => {
+              const { totVendas } = valorDe(c);
+              return (
+                <ItemVn codigo={c.numero_cotacao || '—'} selo={<StatusBadge status={c.status!} />} titulo={c.nome}
+                  sub={[totVendas > 0 && fmtR(totVendas), c.opl_numero && `OP ${c.opl_numero}`, c.criado_por, c.criado_em && new Date(c.criado_em).toLocaleDateString('pt-BR')].filter(Boolean).join(' · ')}
+                  extra={cotacoesNaoLidas.has(String(c.id)) && <small className="acn-cad-novidade">Alterada desde a última vez que você viu</small>} />
+              );
+            }}
+            ladoDaLinha={c => <label className="acn-cad-marcar" title="Marcar para combinar em proposta"><input type="checkbox" aria-label={`Marcar ${c.numero_cotacao || c.nome} para combinar`} checked={selecionadas.includes(c.id)} onChange={e => marcar(c.id, e.target.checked)} /></label>}
+            detalhe={daLista => {
+              const c = agora(daLista);
+              return <CotacaoAberta {...comum} cotacao={c} relendo={carregando} naoLida={cotacoesNaoLidas.has(String(c.id))} aoSairLida={() => { marcarCotacaoLida(); marcarCotacaoLidaLocal(c.id); }}
+                quemVe={podeMarcarSetor ? campoQuemVe(c) : undefined} onEmitir={comum.onEmitir(c)} onAbrirDesconto={() => setModalDesc(c)} onOpenCrm={abrirCrm} recarregar={() => carregarCotacoes()} />;
+            }} />
+        ) : vazio ?? (
+          <div className="acn-rolagem acn-cot-tabela">
+            <table className="acn-tabela acn-densa">
+              <thead>
+                <tr>
+                  <th className="acn-cot-col-sel">
+                    <input type="checkbox" aria-label="Marcar todas"
+                      checked={selecionadas.length === cotacoesFiltradas.length && cotacoesFiltradas.length > 0}
+                      onChange={e => setSelecionadas(e.target.checked ? cotacoesFiltradas.map(c=>c.id) : [])} />
+                  </th>
+                  <th className="esq">Número</th>
+                  <th className="esq">Nome</th>
+                  <th className="esq">Status</th>
+                  {podeMarcarSetor && <th className="esq">Setor</th>}
+                  {!simplificada && <th className="esq">Tipo</th>}
+                  {!simplificada && <th className="esq">Empresa</th>}
+                  {!simplificada && <th className="esq">OP</th>}
+                  <th className="dir">Valor Total</th>
+                  <th className="dir">% Impostos</th>
+                  {!simplificada && <th className="esq">Criado em</th>}
+                  <th className="centro">Ação</th>
+                </tr>
+              </thead>
+              <tbody>
+                {cotacoesFiltradas.map(c => {
+                  const { totVendas, impostoPct } = valorDe(c);
+                  const sel = selecionadas.includes(c.id);
+                  const naoLida = cotacoesNaoLidas.has(String(c.id));
+                  return (
+                    <tr key={c.id} className={'acn-cot-linha' + (naoLida ? ' nao-lida' : sel ? ' sel' : '')}>
+                      <td className="centro">
+                        <input type="checkbox" aria-label={`Marcar ${c.numero_cotacao || c.nome}`} checked={sel} onChange={e => marcar(c.id, e.target.checked)} />
                       </td>
-                    )}
-                    {!simplificada && <td className="acn-fraco">{c.tipo || '—'}</td>}
-                    {!simplificada && <td className="acn-fraco">{c.empresa || '—'}</td>}
-                    {!simplificada && <td>
-                      {c.opl_numero
-                        ? <span className="acn-cot-opl"><Icone path={mdiLinkVariant} size={13} /> {c.opl_numero}</span>
-                        : <span className="acn-fraco">—</span>}
-                    </td>}
-                    <td className="dir acn-forte acn-txt-ok">
-                      {totVendas > 0 ? fmtR(totVendas) : '—'}
-                    </td>
-                    <td className="dir acn-txt-erro">
-                      {impostoPct > 0 ? `${impostoPct.toFixed(1)}%` : '—'}
-                    </td>
-                    {!simplificada && <td className="acn-fraco">
-                      {c.criado_em ? new Date(c.criado_em).toLocaleString('pt-BR') : '—'}
-                    </td>}
-                    <td className="centro">
-                      <Botao variante="primario" pequeno onClick={() => setModalDetalhe(c)}>Ver</Botao>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+                      <td className="acn-cot-num">
+                        {c.crm_oportunidade_id && onAbrirCrmCard ? (
+                          <Botao variante="discreto" pequeno className="acn-cot-link" title="Ver no CRM" onClick={() => onAbrirCrmCard(c.crm_oportunidade_id!)}>
+                            {c.numero_cotacao || '—'}
+                          </Botao>
+                        ) : (
+                          <span>{c.numero_cotacao || '—'}</span>
+                        )}
+                      </td>
+                      <td className="acn-cot-nome">
+                        <b>{c.nome}</b>
+                        {!simplificada && c.criado_por && <small>{c.criado_por}</small>}
+                      </td>
+                      <td><StatusBadge status={c.status!} /></td>
+                      {podeMarcarSetor && <td>{campoQuemVe(c)}</td>}
+                      {!simplificada && <td>{c.tipo || '—'}</td>}
+                      {!simplificada && <td>{c.empresa || '—'}</td>}
+                      {!simplificada && <td>{c.opl_numero ? <span className="acn-cot-opl"><Icone path={mdiLinkVariant} size={14} /> {c.opl_numero}</span> : '—'}</td>}
+                      <td className="dir"><b>{totVendas > 0 ? fmtR(totVendas) : '—'}</b></td>
+                      <td className="dir">{impostoPct > 0 ? `${impostoPct.toFixed(1)}%` : '—'}</td>
+                      {!simplificada && <td>{c.criado_em ? new Date(c.criado_em).toLocaleString('pt-BR') : '—'}</td>}
+                      <td className="centro"><Botao pequeno onClick={() => setModalDetalhe(c)}>Ver</Botao></td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </TelaVn>
 
-      {/* Modais */}
+      {/* janelas */}
       {modalDetalhe && (
-        <ModalDetalhe
-          cotacao={modalDetalhe}
-          currentUser={currentUser}
-          verCustos={cfg.verCustos}
-          verFornec={cfg.verFornec}
-          verMarkup={cfg.verMarkup}
+        <CotacaoAberta {...comum} cotacao={modalDetalhe} onEmitir={comum.onEmitir(modalDetalhe)}
           onClose={() => { marcarCotacaoLida(); if (modalDetalhe?.id) marcarCotacaoLidaLocal(modalDetalhe.id); setModalDetalhe(null); }}
           onAbrirDesconto={() => { setModalDesc(modalDetalhe); setModalDetalhe(null); }}
-          onOpenCrm={(opId: string) => {
-            setModalDetalhe(null);
-            onAbrirCrmCard && onAbrirCrmCard(opId);
-          }}
+          onOpenCrm={abrirCrm}
           recarregar={() => carregarCotacoes()}
         />
       )}
+
+      {emitindo && <ModalEmitirProposta cotacao={emitindo.cotacao} proposta={emitindo.proposta} onClose={() => { setEmitindo(null); }} />}
 
       {modalDesc && (
         <ModalDesconto
@@ -1624,14 +1424,14 @@ export default function CotacoesTab({ currentUser, onAbrirCrmCard }: { currentUs
           verCustos={cfg.verCustos}
           verMarkup={cfg.verMarkup}
           onClose={() => setModalDesc(null)}
-          onSalvo={() => { carregarCotacoes(); carregarPendentes(); }}
+          onSalvo={() => { carregarCotacoes(); carregarPendentes(); setLeitura(n => n + 1); }}
         />
       )}
 
       {modalAprovs && (
         <PainelAprovacoes
           currentUser={currentUser}
-          onClose={() => { setModalAprovs(false); carregarPendentes(); carregarCotacoes(); }}
+          onClose={() => { setModalAprovs(false); carregarPendentes(); carregarCotacoes(); setLeitura(n => n + 1); }}
         />
       )}
 
@@ -1640,7 +1440,7 @@ export default function CotacoesTab({ currentUser, onAbrirCrmCard }: { currentUs
           cotacoes={cotacoes.filter(c => selecionadas.includes(c.id))}
           currentUser={currentUser}
           onClose={() => setModalCombinar(false)}
-          onSalvo={() => { setSelecionadas([]); carregarCotacoes(); }}
+          onSalvo={() => { setSelecionadas([]); carregarCotacoes(); setLeitura(n => n + 1); }}
         />
       )}
 
@@ -1651,7 +1451,7 @@ export default function CotacoesTab({ currentUser, onAbrirCrmCard }: { currentUs
           onSalvo={() => { setModalNovaCotacao(false); carregarCotacoes(); }}
         />
       )}
-    </div>
+    </>
   );
 }
 
@@ -1712,11 +1512,8 @@ export function CotacoesCrmPanel({ oportunidadeId, currentUser, verCustos, verFo
           <div key={c.id} className="acn-cot-cartao">
             <div className="acn-cot-cartao-cab">
               <div>
-                <span className="acn-cot-cartao-num">
-                  {c.numero_cotacao || '—'}
-                </span>
-                <StatusBadge status={c.status!} />
-                <div className="acn-cot-cartao-nome">{c.nome}</div>
+                <div className="acn-vn-titulo-linha"><b className="acn-cot-cartao-num">{c.numero_cotacao || '—'}</b><StatusBadge status={c.status!} /></div>
+                <b className="acn-cot-cartao-nome">{c.nome}</b>
                 <div className="acn-ajuda">
                   {c.tipo} · {c.empresa}
                   {c.opl_numero ? ` · OP: ${c.opl_numero}` : ''}
@@ -1724,7 +1521,7 @@ export function CotacoesCrmPanel({ oportunidadeId, currentUser, verCustos, verFo
                 </div>
               </div>
               <div className="acn-cot-cartao-val">
-                <div className="acn-cot-cartao-total">{fmtR(totVendas)}</div>
+                <b className="acn-cad-valor">{fmtR(totVendas)}</b>
                 {verCustos && <div className="acn-ajuda">Custo: {fmtR(totCusto)}</div>}
               </div>
             </div>
@@ -1750,10 +1547,10 @@ export function CotacoesCrmPanel({ oportunidadeId, currentUser, verCustos, verFo
                         <tr key={i}>
                           <td>{it.produto || '—'}</td>
                           <td className="centro">{it.qt || 1}</td>
-                          {verFornec && <td className="acn-fraco">{it.fornecedor||'—'}</td>}
+                          {verFornec && <td>{it.fornecedor||'—'}</td>}
                           {verMarkup && <td className="dir">{fmtPct(it.markup_pct)}</td>}
-                          {verCustos && <td className="dir acn-txt-atencao">{fmtR(r.custoTotal)}</td>}
-                          <td className="dir acn-forte">{fmtR(r.valorTotal)}</td>
+                          {verCustos && <td className="dir">{fmtR(r.custoTotal)}</td>}
+                          <td className="dir"><b>{fmtR(r.valorTotal)}</b></td>
                         </tr>
                       );
                     })}

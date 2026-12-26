@@ -1,13 +1,19 @@
 import { bancoCadastros as supabase } from './banco';
 import { confirmarRemocao } from './Feedback';
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ClienteAutocomplete, fmtTelefones, fmtEmails } from './ClienteUtils';
 import RichTextInput from './RichTextInput';
 import { buscarPorPalavras } from './SearchUtils';
 import { confirmar } from './Feedback';
-import { Faixa, Botao, Selo, Chips } from './Interface';
-import Icone from './Icone';
-import { mdiAccountGroupOutline, mdiAccountOutline, mdiDomain, mdiEyeOutline, mdiLinkVariant, mdiMapMarkerOutline } from '@mdi/js';
+import { Faixa, Botao, Chips } from './Interface';
+import { AcoesVn, BarraVn, BuscaVn, DadosVn, LinhaVn, ParteVn, SeloVn, TelaVn, TituloVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
+import { useListaOuTabela } from './VisualNovoUso';
+import { podeDescartarJanela } from './JanelaFecharFora';
+import { mdiAccountOutline, mdiClose, mdiDeleteOutline, mdiDomain, mdiEyeOutline, mdiOpenInNew, mdiPencilOutline, mdiPlus, mdiRefresh } from '@mdi/js';
+import './visual-novo-pcp.css';
+import './visual-novo-cadastros.css';
 import { temPoderDeGerente, podeDeletarRegistro } from './utils/permissoes';
 import { CampoCep } from './CampoCep';
 import { CampoTelefone } from './CampoTelefone';
@@ -22,9 +28,8 @@ import type { Cliente } from './DominioTipos';
 type Tel = { numero: string; tipo: string };
 type Eml = { email: string; tipo: string };
 
-// Etapa 12e7 (04/10/2026): a parte visual desta tela passou para as peças do design system (Botao, Selo, Chips, Faixa, a janela do
-// sistema, o quadro e as classes acn-tabela / acn-cli-*), no lugar do estilo pintado à mão em cada elemento. Só aparência: os
-// campos, os textos, os filtros, as consultas, as gravações e a regra de quem pode o quê são os de antes.
+// Visual novo (etapa 17 do PLANO_VISUAL_NOVO.md, 26/12/2026): Lista com a ficha ao lado ou Tabela. Só aparência e organização: os campos, os filtros, as consultas,
+// as gravações e a regra de quem pode o quê são os de antes.
 
 // A tela lê no máximo este tanto de clientes por vez (a busca e o filtro afinam). Antes o corte era silencioso.
 const LIMITE_LISTA = 200;
@@ -40,89 +45,61 @@ const CLIENTE_VAZIO = {
 const ESTADOS_BR = ['AC','AL','AP','AM','BA','CE','DF','ES','GO','MA','MT','MS','MG','PA','PB','PR','PE','PI','RJ','RN','RS','RO','RR','SC','SP','SE','TO'];
 
 // ─── TelefoneList ─────────────────────────────────────────────────────────────
-function TelefoneList({ list, setList, readonly }: { list: Tel[]; setList: React.Dispatch<React.SetStateAction<Tel[]>>; readonly?: boolean }) {
+function TelefoneList({ list, setList }: { list: Tel[]; setList: React.Dispatch<React.SetStateAction<Tel[]>> }) {
   return (
     <div>
       {list.map((t, i) => (
         <div key={i} className="acn-cli-linha">
           <CampoTelefone className="acn-input acn-cli-in2" placeholder="Telefone / WhatsApp" semAviso
-            valor={t.numero} disabled={readonly}
+            valor={t.numero}
             onChange={v => setList((l) => l.map((x, j) => j===i ? {...x, numero:v} : x))} />
-          <select className="acn-input acn-cli-in1" value={t.tipo} disabled={readonly}
+          <select className="acn-input acn-cli-in1" aria-label="Tipo do telefone" value={t.tipo}
             onChange={e => setList((l) => l.map((x, j) => j===i ? {...x, tipo:e.target.value} : x))}>
             {['Principal','Celular','WhatsApp','Fixo','Comercial','Outro'].map(o => <option key={o}>{o}</option>)}
           </select>
-          {!readonly && list.length > 1 && (
-            <Botao pequeno variante="perigo-sec"
-              onClick={async () => { if (!await confirmarRemocao('este telefone', !t.numero)) return; setList((l) => l.filter((_, j) => j!==i)); }}>×</Botao>
+          {list.length > 1 && (
+            <Botao pequeno variante="discreto" icone={mdiClose} title="Remover telefone" aria-label="Remover telefone"
+              onClick={async () => { if (!await confirmarRemocao('este telefone', !t.numero)) return; setList((l) => l.filter((_, j) => j!==i)); }} />
           )}
         </div>
       ))}
-      {!readonly && (
-        <Botao pequeno
-          onClick={() => setList((l) => [...l, { numero:'', tipo:'Celular' }])}>
-          + Telefone
-        </Botao>
-      )}
+      <Botao pequeno icone={mdiPlus} onClick={() => setList((l) => [...l, { numero:'', tipo:'Celular' }])}>Telefone</Botao>
     </div>
   );
 }
 
 // ─── EmailList ────────────────────────────────────────────────────────────────
-function EmailList({ list, setList, readonly }: { list: Eml[]; setList: React.Dispatch<React.SetStateAction<Eml[]>>; readonly?: boolean }) {
+function EmailList({ list, setList }: { list: Eml[]; setList: React.Dispatch<React.SetStateAction<Eml[]>> }) {
   return (
     <div>
       {list.map((e, i) => (
         <div key={i} className="acn-cli-linha">
           <input type="email" className="acn-input acn-cli-in2" placeholder="email@exemplo.com"
-            value={e.email} disabled={readonly}
+            value={e.email}
             onChange={ev => setList((l) => l.map((x, j) => j===i ? {...x, email:ev.target.value} : x))} />
-          <select className="acn-input acn-cli-in1" value={e.tipo} disabled={readonly}
+          <select className="acn-input acn-cli-in1" aria-label="Tipo do e-mail" value={e.tipo}
             onChange={ev => setList((l) => l.map((x, j) => j===i ? {...x, tipo:ev.target.value} : x))}>
             {['Principal','Comercial','NFe','Contato','Outro'].map(o => <option key={o}>{o}</option>)}
           </select>
-          {!readonly && list.length > 1 && (
-            <Botao pequeno variante="perigo-sec"
-              onClick={async () => { if (!await confirmarRemocao('este e-mail', !e.email)) return; setList((l) => l.filter((_, j) => j!==i)); }}>×</Botao>
+          {list.length > 1 && (
+            <Botao pequeno variante="discreto" icone={mdiClose} title="Remover e-mail" aria-label="Remover e-mail"
+              onClick={async () => { if (!await confirmarRemocao('este e-mail', !e.email)) return; setList((l) => l.filter((_, j) => j!==i)); }} />
           )}
         </div>
       ))}
-      {!readonly && (
-        <Botao pequeno
-          onClick={() => setList((l) => [...l, { email:'', tipo:'Contato' }])}>
-          + Email
-        </Botao>
-      )}
+      <Botao pequeno icone={mdiPlus} onClick={() => setList((l) => [...l, { email:'', tipo:'Contato' }])}>E-mail</Botao>
     </div>
   );
 }
 
 // ─── FormCliente ──────────────────────────────────────────────────────────────
-function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, topo, currentUser }: { initial?: Livre; onSave?: () => void; onCancel: () => void; readonly?: boolean; onEditarVinculado?: (id: string) => void; topo?: React.ReactNode; currentUser: UsuarioLogado }) {
+/** A janela de cadastrar e de editar. Quem só olha usa a ficha (FichaDoCliente). */
+function FormCliente({ initial, onSave, onCancel, onVerVinculado, currentUser }: { initial?: Livre; onSave: () => void; onCancel: () => void; onVerVinculado: (id: string) => void; currentUser: UsuarioLogado }) {
+  const corpo = useRef<HTMLDivElement>(null);
   const [f, setF]               = useState<Livre>({ ...CLIENTE_VAZIO, ...initial });
   const [telefones, setTelefones] = useState<Tel[]>(initial?.telefones?.length ? initial.telefones : [{ numero:'', tipo:'Principal' }]);
   const [emails,    setEmails]    = useState<Eml[]>(initial?.emails?.length    ? initial.emails    : [{ email:'', tipo:'Principal' }]);
   const [salvando,  setSalvando]  = useState(false);
-
-  // Contatos PF vinculados (só para PJ com id)
-  const [contatosVinculados, setContatosVinculados] = useState<Livre[]>([]);
-  const [loadingContatos, setLoadingContatos] = useState(false);
-  // Etapa 7.40 (04/10/2026): leitura que falha não pode virar "nenhum contato vinculado".
-  const [erroContatos, setErroContatos] = useState('');
-
-  useEffect(() => {
-    if (f.tipo === 'PJ' && initial?.id) {
-      setLoadingContatos(true);
-      supabase.from('clientes').select('id,nome,documento,cargo_contato,telefones,emails')
-        .eq('empresa_id', initial.id)
-        .order('nome')
-        .then(({ data, error }) => {
-          setContatosVinculados(data || []);
-          setErroContatos(error ? error.message : '');
-          setLoadingContatos(false);
-        });
-    }
-  }, [f.tipo, initial?.id]);
 
   const set = (k: string, v: unknown) => setF((x) => ({ ...x, [k]: v }));
 
@@ -166,228 +143,187 @@ function FormCliente({ initial, onSave, onCancel, readonly, onEditarVinculado, t
     }
     setSalvando(false);
     if (error) { alert('Não foi possível salvar o cliente: ' + error.message); return; }
-    onSave!();
+    onSave();
   };
 
-  const lbl = (txt: React.ReactNode) => <label className="acn-label">{txt}</label>;
-  const inp = (k: string, placeholder?: string, type?: string) => (
-    <input type={type||'text'} className="acn-input"
-      value={f[k]||''} placeholder={placeholder||''} disabled={readonly}
-      onChange={e => set(k, e.target.value)} />
+  const campo = (k: string, rotulo: string, dica = '', largo = false) => (
+    <div className={largo ? 'acn-cad-largo' : undefined}>
+      <label className="acn-label" htmlFor={'cli-' + k}>{rotulo}</label>
+      <input id={'cli-' + k} type="text" className="acn-input" value={f[k]||''} placeholder={dica} onChange={e => set(k, e.target.value)} />
+    </div>
   );
+  const pj = f.tipo === 'PJ';
 
-  // O corpo rola e os botões ficam fixos no rodapé da janela (a janela é a do sistema); o aviso e o botão "Editar este cadastro"
-  // do modo "ver" chegam em `topo` e ficam no começo do corpo, como antes.
   return (
-    <>
-    <div className="acn-modal-corpo acn-form-cheio">
-      {topo}
-
-      {/* Tipo */}
-      <div>
-        {lbl('Tipo de Pessoa')}
-        <div className="acn-cli-tipo">
-          {['PF','PJ'].map(t => (
-            <Botao key={t} disabled={readonly} variante={f.tipo===t ? 'primario' : 'secundario'} aria-pressed={f.tipo===t}
-              icone={t === 'PF' ? mdiAccountOutline : mdiDomain}
-              onClick={() => !readonly && set('tipo', t)}>
-              {t === 'PF' ? 'Pessoa Física' : 'Pessoa Jurídica'}
-            </Botao>
-          ))}
-        </div>
-      </div>
-
-      {/* Nome */}
-      <div>
-        {lbl(f.tipo==='PJ' ? 'Razão Social / Nome Fantasia *' : 'Nome Completo *')}
-        {inp('nome', f.tipo==='PJ' ? 'Razão Social...' : 'Nome completo...')}
-      </div>
-
-      {/* PJ: nome do contato e cargo */}
-      {f.tipo === 'PJ' && (
-        <div className="acn-cli-g11">
-          <div>{lbl('Nome do Contato Principal')}{inp('nome_contato', 'Responsável...')}</div>
-          <div>{lbl('Cargo')}{inp('cargo_contato', 'Cargo...')}</div>
-        </div>
-      )}
-
-      {/* Documento */}
-      <div>
-        {lbl(f.tipo==='PJ' ? 'CNPJ' : 'CPF')}
-        {inp('documento', f.tipo==='PJ' ? '00.000.000/0000-00' : '000.000.000-00')}
-      </div>
-
-      {/* PF: empresa onde trabalha (texto livre) */}
-      {f.tipo === 'PF' && (
-        <div>
-          {lbl('Empresa / Órgão (texto livre, opcional)')}
-          {inp('empresa', 'Nome da empresa ou órgão...')}
-        </div>
-      )}
-
-      {/* PJ: nome fantasia */}
-      {f.tipo === 'PJ' && (
-        <div>
-          {lbl('Nome Fantasia / Marca (opcional)')}
-          {inp('empresa', 'Nome fantasia...')}
-        </div>
-      )}
-
-      {/* ── PF: Vínculo com empresa PJ do cadastro ── */}
-      {f.tipo === 'PF' && (
-        <div className="acn-quadro tom-info">
-          <div className="acn-quadro-titulo acn-cab-titulo">
-            <Icone path={mdiLinkVariant} size={14} /> Empresa Vinculada no Cadastro
+    <JanelaVn tamanho="media" className="acn-cli-jan-vn" titulo={initial?.id ? 'Editar cliente' : 'Novo cliente'} sub={initial?.id ? initial.nome : undefined} onFechar={onCancel}
+      rodape={<>
+        <Botao variante="primario" onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : initial?.id ? 'Salvar Alterações' : 'Cadastrar Cliente'}</Botao>
+        <Botao onClick={onCancel}>Cancelar</Botao>
+      </>}>
+      <div ref={corpo} className="acn-cad-form">
+        <div className="acn-cad-largo">
+          <span className="acn-label">Tipo de Pessoa</span>
+          <div className="acn-cli-tipo">
+            {['PF','PJ'].map(t => (
+              <Botao key={t} variante={f.tipo===t ? 'primario' : 'secundario'} aria-pressed={f.tipo===t} icone={t === 'PF' ? mdiAccountOutline : mdiDomain} onClick={() => set('tipo', t)}>
+                {t === 'PF' ? 'Pessoa Física' : 'Pessoa Jurídica'}
+              </Botao>
+            ))}
           </div>
-          {readonly ? (
-            f.empresa_id ? (
+        </div>
+
+        {campo('nome', pj ? 'Razão Social / Nome Fantasia *' : 'Nome Completo *', pj ? 'Razão Social...' : 'Nome completo...', true)}
+        {pj && campo('nome_contato', 'Nome do Contato Principal', 'Responsável...')}
+        {pj && campo('cargo_contato', 'Cargo', 'Cargo...')}
+        {campo('documento', pj ? 'CNPJ' : 'CPF', pj ? '00.000.000/0000-00' : '000.000.000-00')}
+        {pj ? campo('empresa', 'Nome Fantasia / Marca (opcional)', 'Nome fantasia...') : campo('empresa', 'Empresa / Órgão (texto livre, opcional)', 'Nome da empresa ou órgão...')}
+
+        {!pj && (
+          <div className="acn-cad-largo acn-pcp-caixa">
+            <span className="acn-label">Empresa vinculada no cadastro</span>
+            <ClienteAutocomplete
+              value={f._empresa_nome || ''}
+              onChange={v => set('_empresa_nome', v)}
+              onSelect={c => { set('empresa_id', c.id); set('_empresa_nome', c.nome); set('empresa', c.nome); }}
+              placeholder="Buscar empresa cadastrada (PJ)..."
+              tipoFilter="PJ"
+              permitirCriar={true}
+            />
+            {f.empresa_id && (
               <div className="acn-cli-vinc">
-                <span className="acn-forte"><Icone path={mdiDomain} size={14} /> {f._empresa_nome || f.empresa}</span>
-                {onEditarVinculado && (
-                  <Botao pequeno onClick={() => onEditarVinculado(f.empresa_id)}>
-                    Ver empresa →
-                  </Botao>
-                )}
+                <SeloVn tom="bom">Vinculado ao cadastro da empresa</SeloVn>
+                <Botao pequeno variante="perigo-sec" onClick={() => { set('empresa_id', null); set('_empresa_nome', ''); }}>Remover vínculo</Botao>
               </div>
-            ) : (
-              <span className="acn-ajuda">Nenhuma empresa vinculada</span>
-            )
-          ) : (
-            <>
-              <ClienteAutocomplete
-                value={f._empresa_nome || ''}
-                onChange={v => set('_empresa_nome', v)}
-                onSelect={c => { set('empresa_id', c.id); set('_empresa_nome', c.nome); set('empresa', c.nome); }}
-                placeholder="Buscar empresa cadastrada (PJ)..."
-                tipoFilter="PJ"
-                permitirCriar={true}
-              />
-              {f.empresa_id && (
-                <div className="acn-cli-vinc acn-txt-ok">
-                  ✓ Vinculado ao cadastro da empresa
-                  <Botao pequeno variante="perigo-sec"
-                    onClick={() => { set('empresa_id', null); set('_empresa_nome', ''); }}>
-                    ✕ Remover vínculo
-                  </Botao>
-                </div>
-              )}
-              <div className="acn-ajuda">
-                Opcional. Conecta este contato PF à empresa PJ correspondente no cadastro.
-              </div>
-            </>
-          )}
-        </div>
-      )}
+            )}
+            <div className="acn-ajuda">Opcional. Conecta este contato PF à empresa PJ correspondente no cadastro.</div>
+          </div>
+        )}
 
-      {/* Telefones */}
-      <div>
-        {lbl('Telefones')}
-        <TelefoneList list={telefones} setList={setTelefones} readonly={readonly} />
+        <div className="acn-cad-largo"><span className="acn-label">Telefones</span><TelefoneList list={telefones} setList={setTelefones} /></div>
+        <div className="acn-cad-largo"><span className="acn-label">E-mails</span><EmailList list={emails} setList={setEmails} /></div>
       </div>
 
-      {/* Emails */}
-      <div>
-        {lbl('E-mails')}
-        <EmailList list={emails} setList={setEmails} readonly={readonly} />
-      </div>
-
-      {/* Endereço */}
-      <div className="acn-cli-secao">
-        <div className="acn-quadro-titulo acn-cab-titulo"><Icone path={mdiMapMarkerOutline} size={14} /> Endereço</div>
-        <div className="acn-cli-g21">
-          <div>{lbl('Logradouro')}{inp('endereco', 'Rua, Av...')}</div>
-          <div>{lbl('Número')}{inp('numero', '123')}</div>
-        </div>
-        <div className="acn-cli-g11">
-          <div>{lbl('Complemento')}{inp('complemento', 'Apto, Sala...')}</div>
-          <div>{lbl('Bairro')}{inp('bairro', 'Bairro...')}</div>
-        </div>
-        <div className="acn-cli-g211">
-          <div>{lbl('Cidade')}{inp('cidade', 'Cidade...')}</div>
+      <ParteVn titulo="Endereço">
+        <div className="acn-cad-form">
+          {/* R17 (13/10/2026): o mesmo campo de CEP de todo o sistema; o CEP digitado preenche cidade e UF (e rua e bairro, só se estiverem vazios) */}
+          <div><label className="acn-label">CEP</label><CampoCep valor={f.cep || ''} onChange={v => set('cep', v)}
+            onResultado={(r) => { if (r.status === 'ok') { set('cidade', r.cidade); set('estado', r.uf); if (!f.endereco && r.logradouro) set('endereco', r.logradouro); if (!f.bairro && r.bairro) set('bairro', r.bairro); } }} /></div>
+          {campo('numero', 'Número', '123')}
+          {campo('endereco', 'Logradouro', 'Rua, Av...', true)}
+          {campo('complemento', 'Complemento', 'Apto, Sala...')}
+          {campo('bairro', 'Bairro', 'Bairro...')}
+          {campo('cidade', 'Cidade', 'Cidade...')}
           <div>
-            {lbl('Estado')}
-            <select className="acn-input" value={f.estado||''} disabled={readonly}
-              onChange={e => set('estado', e.target.value)}>
+            <label className="acn-label" htmlFor="cli-estado">Estado</label>
+            <select id="cli-estado" className="acn-input" value={f.estado||''} onChange={e => set('estado', e.target.value)}>
               <option value="">UF</option>
               {ESTADOS_BR.map(u => <option key={u}>{u}</option>)}
             </select>
           </div>
-          {/* R17 (13/10/2026): o mesmo campo de CEP de todo o sistema; o CEP digitado preenche cidade e UF (e rua e bairro, só se estiverem vazios) */}
-          <div>{lbl('CEP')}<CampoCep valor={f.cep || ''} onChange={v => set('cep', v)} desabilitado={readonly}
-            onResultado={(r) => { if (r.status === 'ok') { set('cidade', r.cidade); set('estado', r.uf); if (!f.endereco && r.logradouro) set('endereco', r.logradouro); if (!f.bairro && r.bairro) set('bairro', r.bairro); } }} /></div>
         </div>
-      </div>
+      </ParteVn>
 
       {/* Dados fiscais (26/11/2026, preparação do módulo fiscal): peça própria, grava em fiscal_clientes com o botão dela; só aparece no cadastro já salvo */}
-      <FiscalClienteCampos clienteId={initial?.id || null} currentUser={currentUser} podeEditar={podeEditarCadastroFiscal(currentUser) && !readonly} />
+      <FiscalClienteCampos clienteId={initial?.id || null} currentUser={currentUser} podeEditar={podeEditarCadastroFiscal(currentUser)} />
 
-      {/* Observações */}
-      <div>
-        {lbl('Observações')}
-        <RichTextInput value={f.observacoes||''} disabled={readonly}
-          onChange={(html: string) => set('observacoes', html)}
+      <ParteVn titulo="Observações">
+        <RichTextInput value={f.observacoes||''} onChange={(html: string) => set('observacoes', html)}
           placeholder="Informações adicionais... (selecione um trecho pra formatar)" minHeight={44} />
-      </div>
+      </ParteVn>
 
-      {/* ── PJ: Contatos vinculados (PF) ── */}
-      {f.tipo === 'PJ' && initial?.id && (
-        <div className="acn-cli-secao">
-          <div className="acn-quadro-titulo acn-cab-titulo">
-            <Icone path={mdiAccountGroupOutline} size={14} /> Contatos Pessoas Físicas Vinculados
+      {pj && initial?.id && <ContatosVinculados empresaId={initial.id} onVer={async id => { if (await podeDescartarJanela(corpo.current)) onVerVinculado(id); }} />}
+    </JanelaVn>
+  );
+}
+
+// ─── A ficha, só para ler: ao lado da Lista e na janela Ver ───────────────────
+const listaDe = (l: unknown): Livre[] => (Array.isArray(l) ? l : []);
+const cidadeDe = (c: Livre) => (c.cidade ? `${c.cidade}${c.estado ? ` / ${c.estado}` : ''}` : '');
+const nomeDaEmpresa = (c: Livre) => c.empresa_vinculada?.nome || c._empresa_nome || '';
+
+export function SeloDoTipo({ tipo }: { tipo?: string | null }) {
+  return <SeloVn icone={tipo === 'PJ' ? mdiDomain : mdiAccountOutline}>{tipo === 'PJ' ? 'PJ' : 'PF'}</SeloVn>;
+}
+
+function FichaDoCliente({ c, onVerVinculado, currentUser }: { c: Livre; onVerVinculado: (id: string) => void; currentUser: UsuarioLogado }) {
+  const pj = c.tipo === 'PJ';
+  const linhas: [string, React.ReactNode][] = [
+    ...(pj ? [['Contato principal', c.nome_contato], ['Cargo', c.cargo_contato], ['Nome fantasia / marca', c.empresa]] as [string, React.ReactNode][]
+      : [['Empresa / órgão', c.empresa]] as [string, React.ReactNode][]),
+    ...listaDe(c.telefones).map(t => [`Telefone${t.tipo ? ` · ${t.tipo}` : ''}`, t.numero || (typeof t === 'string' ? t : '')] as [string, React.ReactNode]),
+    ...listaDe(c.emails).map(e => [`E-mail${e.tipo ? ` · ${e.tipo}` : ''}`, e.email || (typeof e === 'string' ? e : '')] as [string, React.ReactNode]),
+  ];
+  if (!listaDe(c.telefones).length) linhas.push(['Telefone', '']);
+  if (!listaDe(c.emails).length) linhas.push(['E-mail', '']);
+  return (
+    <>
+      <DadosVn dados={[{ rotulo: pj ? 'CNPJ' : 'CPF', valor: c.documento || 'não informado' }, { rotulo: 'Cidade / UF', valor: cidadeDe(c) || '—' }]} />
+      <div className="acn-pcp-duas">
+        <ParteVn titulo="Contato"><div className="acn-pcp-caixa">{linhas.map(([nome, valor], i) => <LinhaVn key={i} nome={nome}>{valor || '—'}</LinhaVn>)}</div></ParteVn>
+        <ParteVn titulo="Endereço"><div className="acn-pcp-caixa">
+          {([['Logradouro', c.endereco], ['Número', c.numero], ['Complemento', c.complemento], ['Bairro', c.bairro], ['Cidade', c.cidade], ['Estado', c.estado], ['CEP', c.cep]] as [string, React.ReactNode][])
+            .map(([nome, valor]) => <LinhaVn key={nome} nome={nome}>{valor || '—'}</LinhaVn>)}
+        </div></ParteVn>
+      </div>
+      {!pj && (
+        <ParteVn titulo="Empresa vinculada no cadastro">
+          <div className="acn-pcp-caixa">
+            {c.empresa_id
+              ? <div className="acn-cli-vinc"><b>{nomeDaEmpresa(c) || c.empresa}</b><Botao pequeno icone={mdiDomain} onClick={() => onVerVinculado(c.empresa_id)}>Ver empresa</Botao></div>
+              : <span className="acn-ajuda">Nenhuma empresa vinculada</span>}
           </div>
-          {loadingContatos ? (
-            <div className="acn-ajuda">Carregando...</div>
-          ) : erroContatos ? (
-            <div className="acn-ajuda">
-              Não foi possível ler os contatos vinculados ({erroContatos}).
-            </div>
-          ) : contatosVinculados.length === 0 ? (
-            <div className="acn-ajuda">
-              Nenhum contato PF vinculado a esta empresa ainda.
-              <br />Para vincular, edite um cadastro PF e selecione esta empresa no campo "Empresa Vinculada".
-            </div>
-          ) : (
-            <div className="acn-cli-pfs">
-              {contatosVinculados.map(pf => (
-                <div key={pf.id} className="acn-cli-pf">
-                  <Icone path={mdiAccountOutline} size={18} />
-                  <div className="acn-cli-pf-corpo">
-                    <div className="acn-forte">{pf.nome}</div>
-                    <div className="acn-ajuda acn-cli-pf-dados">
-                      {pf.cargo_contato && <span>{pf.cargo_contato}</span>}
-                      {fmtTelefones(pf.telefones) && <span>📱 {fmtTelefones(pf.telefones)}</span>}
-                      {fmtEmails(pf.emails) && <span>✉️ {fmtEmails(pf.emails)}</span>}
-                      {pf.documento && <span>📄 {pf.documento}</span>}
-                    </div>
-                  </div>
-                  {onEditarVinculado && (
-                    <Botao pequeno onClick={() => onEditarVinculado(pf.id)}>
-                      Ver →
-                    </Botao>
-                  )}
-                </div>
-              ))}
-            </div>
-          )}
-        </div>
+        </ParteVn>
       )}
-    </div>
-
-    {/* Botões */}
-    {!readonly && (
-      <div className="acn-modal-rodape acn-sac-rodape">
-        <Botao variante="primario" onClick={salvar} disabled={salvando}>
-          {salvando ? 'Salvando...' : initial?.id ? '✓ Salvar Alterações' : '✓ Cadastrar Cliente'}
-        </Botao>
-        <Botao onClick={onCancel}>Cancelar</Botao>
-      </div>
-    )}
-    {readonly && (
-      <div className="acn-modal-rodape acn-sac-rodape">
-        <Botao onClick={onCancel}>Fechar</Botao>
-      </div>
-    )}
+      {pj && c.id && <ContatosVinculados empresaId={c.id} onVer={onVerVinculado} />}
+      {c.observacoes && <ParteVn titulo="Observações"><RichTextInput value={c.observacoes} disabled onChange={() => {}} minHeight={0} /></ParteVn>}
+      <FiscalClienteCampos clienteId={c.id} currentUser={currentUser} podeEditar={false} />
     </>
+  );
+}
+
+/** As pessoas físicas ligadas a esta empresa. */
+function ContatosVinculados({ empresaId, onVer }: { empresaId: string; onVer: (id: string) => void }) {
+  const [contatosVinculados, setContatosVinculados] = useState<Livre[]>([]);
+  const [loadingContatos, setLoadingContatos] = useState(true);
+  // Etapa 7.40 (04/10/2026): leitura que falha não pode virar "nenhum contato vinculado".
+  const [erroContatos, setErroContatos] = useState('');
+
+  useEffect(() => {
+    let vivo = true;
+    setLoadingContatos(true);
+    supabase.from('clientes').select('id,nome,documento,cargo_contato,telefones,emails')
+      .eq('empresa_id', empresaId)
+      .order('nome')
+      .then(({ data, error }) => {
+        if (!vivo) return;
+        setContatosVinculados(data || []);
+        setErroContatos(error ? error.message : '');
+        setLoadingContatos(false);
+      });
+    return () => { vivo = false; };
+  }, [empresaId]);
+
+  return (
+    <ParteVn titulo="Contatos pessoas físicas vinculados">
+      <div className="acn-pcp-caixa">
+        {loadingContatos ? <div className="acn-ajuda">Carregando...</div>
+          : erroContatos ? <Faixa tom="erro">Não foi possível ler os contatos vinculados ({erroContatos}).</Faixa>
+            : contatosVinculados.length === 0 ? (
+              <div className="acn-ajuda">
+                Nenhum contato PF vinculado a esta empresa ainda.
+                <br />Para vincular, edite um cadastro PF e selecione esta empresa no campo "Empresa vinculada".
+              </div>
+            ) : contatosVinculados.map(pf => (
+              <div key={pf.id} className="acn-cli-pf">
+                <div className="acn-cli-pf-corpo">
+                  <b>{pf.nome}</b>
+                  <div className="acn-ajuda">{[pf.cargo_contato, fmtTelefones(pf.telefones), fmtEmails(pf.emails), pf.documento].filter(Boolean).join(' · ')}</div>
+                </div>
+                <Botao pequeno icone={mdiEyeOutline} aria-label={`Ver ${pf.nome}`} onClick={() => onVer(pf.id)}>Ver</Botao>
+              </div>
+            ))}
+      </div>
+    </ParteVn>
   );
 }
 
@@ -407,7 +343,14 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
   const podeExcluir = podeDeletarRegistro(currentUser);
   const [erroLista, setErroLista] = useState('');
 
+  const [ver, trocaDeVisao] = useListaOuTabela('clientes');
+  const [escolhido, setEscolhido] = useState<string | null>(null);
+  // o cadastro aberto ao lado, relido depois de salvar: se a busca o esconde, a ficha (e o Editar) não pode ficar com os dados de antes. `null` = não consegui reler
+  const [relido, setRelido] = useState<Record<string, Cliente | null>>({});
+  const vez = useRef(0);   // digitar depressa: só a última leitura vale
+
   const load = async () => {
+    const minha = ++vez.current;
     setLoading(true);
     // Carrega clientes + nome da empresa vinculada (self-join via empresa_id)
     // Alias "empresa_vinculada" para não conflitar com a coluna de texto "empresa"
@@ -415,6 +358,7 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
     if (busca.length >= 2) q = buscarPorPalavras(q, ['nome_norm', 'documento_norm', 'empresa_norm', 'cidade_norm'], busca);
     if (filtroTipo) q = q.eq('tipo', filtroTipo);
     const { data, error } = await q.limit(LIMITE_LISTA);
+    if (minha !== vez.current) return;
     // Etapa 7.40: leitura que falha não pode virar "Nenhum cliente cadastrado ainda"; a faixa diz o que aconteceu.
     setClientes(error ? [] : (data || []));
     setErroLista(error ? error.message : '');
@@ -437,6 +381,7 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
         : 'Não foi possível excluir o cliente: ' + error.message);
       return;
     }
+    setEscolhido(e => (e === c.id ? null : e));
     load();
   };
 
@@ -449,170 +394,131 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
   };
 
   const abrirModal = (c: Livre, modo: 'novo'|'editar'|'ver') => {
-    setModalForm({ ...c, _empresa_nome: c.empresa_vinculada?.nome || '' });
+    setModalForm({ ...c, _empresa_nome: c.empresa_vinculada?.nome || c._empresa_nome || '' });
     setModoForm(modo);
   };
 
-  return (
-    <div>
-      <div className="sec-card">
-        <div className="sec-hdr">
-          <span className="acn-cab-titulo"><Icone path={mdiAccountGroupOutline} size={16} /> Cadastro de Clientes ({clientes.length}{clientes.length >= LIMITE_LISTA ? '+' : ''})</span>
-          <div className="acn-cab-filtros">
-            {podeEditar && (
-              <Botao variante="primario" pequeno
-                onClick={() => { setModalForm({}); setModoForm('novo'); }}>
-                + Novo Cliente
-              </Botao>
-            )}
-            <Botao pequeno onClick={load}>↻</Botao>
-          </div>
-        </div>
+  const salvou = async () => {
+    const id: string | undefined = modalForm?.id;
+    setModalForm(null);
+    load();
+    if (!id) return;
+    const { data } = await supabase.from('clientes').select('*, empresa_vinculada:empresa_id(id,nome)').eq('id', id).single();
+    setRelido(r => ({ ...r, [id]: data as Cliente | null }));
+  };
 
-        <div className="sec-body">
-          {/* Filtros */}
-          <div className="acn-cli-filtros">
-            <input className="acn-input acn-cli-busca"
-              placeholder="Buscar por nome, CNPJ/CPF, empresa, cidade..."
-              value={busca} onChange={e => setBusca(e.target.value)} />
-            {/* Filtro tipo */}
+  const vazio = clientes.length > 0 ? null
+    : loading ? <div className="acn-empty">Carregando...</div>
+      : erroLista ? null : <div className="acn-empty">{busca || filtroTipo ? 'Nenhum cliente encontrado para esta busca.' : 'Nenhum cliente cadastrado ainda.'}</div>;
+
+  const detalhe = (daLista: Cliente) => {
+    const c = clientes.find(x => x.id === daLista.id) ?? (daLista.id in relido ? relido[daLista.id] : daLista);
+    return (
+      <div className="acn-cli-ficha" data-teste="detalhe-do-cliente">
+        <TituloVn selos={<SeloDoTipo tipo={(c ?? daLista).tipo} />} sub={[(c ?? daLista).nome_contato, (c ?? daLista).cargo_contato].filter(Boolean).join(' · ') || undefined}>{(c ?? daLista).nome}</TituloVn>
+        {!c ? <Faixa tom="erro">Não foi possível reler este cadastro depois de salvar. Limpe a busca ou atualize a lista para vê-lo como está agora.</Faixa> : <>
+          <AcoesVn fim={<>
+            <Botao variante="discreto" icone={mdiOpenInNew} onClick={() => abrirModal(c, 'ver')}>Abrir numa janela</Botao>
+            {podeEditar && podeExcluir && <Botao variante="perigo-sec" icone={mdiDeleteOutline} onClick={() => excluir(c)}>Excluir</Botao>}
+          </>}>
+            {podeEditar && <Botao variante="primario" icone={mdiPencilOutline} onClick={() => abrirModal(c, 'editar')}>Editar</Botao>}
+          </AcoesVn>
+          <FichaDoCliente c={c} onVerVinculado={abrirPorId} currentUser={currentUser} />
+        </>}
+      </div>
+    );
+  };
+
+  return (
+    <>
+      <TelaVn className="acn-cad acn-cli-tela" rola={ver === 'tabela'} barra={<>
+        <div className="acn-pcp-topo" data-aberta={ver === 'lista' && escolhido ? '' : undefined}>
+          <BarraVn direita={<>
+            {trocaDeVisao}
+            <Botao variante="discreto" icone={mdiRefresh} title="Atualizar" aria-label="Atualizar" onClick={load} />
+            {podeEditar && <Botao variante="primario" icone={mdiPlus} onClick={() => { setModalForm({}); setModoForm('novo'); }}>Novo Cliente</Botao>}
+          </>}>
+            <BuscaVn valor={busca} onChange={setBusca} dica="Buscar por nome, CNPJ/CPF, empresa, cidade..." />
             <Chips rotulo="Tipo" ativo={filtroTipo} onChange={setFiltroTipo as (v: string) => void} itens={[
               { id: '', rotulo: 'Todos' },
               { id: 'PF', rotulo: 'PF', icone: mdiAccountOutline },
               { id: 'PJ', rotulo: 'PJ', icone: mdiDomain },
             ]} />
-          </div>
-
-          {erroLista && <Faixa tom="erro">Não foi possível ler os clientes ({erroLista}).</Faixa>}
+            <span className="acn-ajuda">{clientes.length}{clientes.length >= LIMITE_LISTA ? '+' : ''} cliente(s)</span>
+          </BarraVn>
+        </div>
+        <div className="acn-pcp-faixas acn-cad-faixas">
+          {erroLista && <Faixa tom="erro" acao={<Botao pequeno onClick={load}>Tentar de novo</Botao>}>Não foi possível ler os clientes ({erroLista}).</Faixa>}
           {clientes.length >= LIMITE_LISTA && (
             <Faixa tom="atencao">Mostrando só os primeiros {LIMITE_LISTA} clientes. Use a busca ou o filtro para achar os outros.</Faixa>
           )}
-          {loading ? (
-            <div className="acn-empty">Carregando...</div>
-          ) : clientes.length === 0 ? (
-            erroLista ? null : <div className="acn-empty">
-              {busca ? 'Nenhum cliente encontrado para esta busca.' : 'Nenhum cliente cadastrado ainda.'}
-            </div>
-          ) : (
-            <div className="acn-rolagem">
-              <table className="acn-tabela acn-compacta">
-                <thead>
-                  <tr>
-                    <th>Tipo</th>
-                    <th>Nome</th>
-                    <th>Empresa / CNPJ</th>
-                    <th>Vínculo PF↔PJ</th>
-                    <th>Telefone(s)</th>
-                    <th>Email(s)</th>
-                    <th>Cidade / UF</th>
-                    <th>Ações</th>
+        </div>
+      </>}>
+        {ver === 'lista' ? (
+          <ListaDetalhe<Cliente> itens={clientes} chave={c => c.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de clientes"
+            aviso={vazio ?? undefined} avisoFora={loading || erroLista ? null : undefined} detalhe={detalhe}
+            semEscolha="Escolha um cliente da lista para ver os contatos, o endereço e os dados fiscais."
+            linha={c => <ItemVn codigo={c.nome} selo={<SeloDoTipo tipo={c.tipo} />} titulo={c.nome_contato || (c.empresa && c.empresa !== c.nome ? c.empresa : undefined)}
+              sub={[c.documento, cidadeDe(c), fmtTel(c.telefones)].filter(Boolean).join(' · ') || 'sem documento nem contato'} />} />
+        ) : vazio ?? (
+          <div className="acn-rolagem">
+            <table className="acn-tabela acn-densa acn-cli-tabela">
+              <thead>
+                <tr>
+                  <th>Tipo</th>
+                  <th>Nome</th>
+                  <th>Empresa / CNPJ</th>
+                  <th>Vínculo PF↔PJ</th>
+                  <th>Telefone(s)</th>
+                  <th>Email(s)</th>
+                  <th>Cidade / UF</th>
+                  <th>Ações</th>
+                </tr>
+              </thead>
+              <tbody>
+                {clientes.map(c => (
+                  <tr key={c.id}>
+                    <td><SeloDoTipo tipo={c.tipo} /></td>
+                    <td><b>{c.nome}</b>{c.nome_contato && <small>{c.nome_contato}{c.cargo_contato && ` · ${c.cargo_contato}`}</small>}</td>
+                    <td>{c.empresa}{c.documento && <small>{c.documento}</small>}{!c.empresa && !c.documento && '—'}</td>
+                    <td>
+                      {c.tipo === 'PJ' ? <Botao pequeno variante="discreto" onClick={() => abrirModal(c, 'ver')}>ver contatos</Botao>
+                        : c.empresa_id ? <Botao pequeno variante="discreto" icone={mdiDomain} title="Ver empresa vinculada" onClick={() => abrirPorId(c.empresa_id!)}>{c.empresa_vinculada?.nome || '—'}</Botao>
+                          : '—'}
+                    </td>
+                    <td>{fmtTel(c.telefones) || '—'}</td>
+                    <td className="acn-cli-email">{fmtEml(c.emails) || '—'}</td>
+                    <td>{cidadeDe(c) || '—'}</td>
+                    <td>
+                      <div className="acn-acoes-linha">
+                        <Botao pequeno icone={mdiEyeOutline} onClick={() => abrirModal(c, 'ver')}>Ver</Botao>
+                        {podeEditar && <>
+                          <Botao pequeno variante="discreto" icone={mdiPencilOutline} title="Editar" aria-label={`Editar ${c.nome}`} onClick={() => abrirModal(c, 'editar')} />
+                          {podeExcluir && <Botao pequeno variante="discreto" icone={mdiDeleteOutline} title="Excluir" aria-label={`Excluir ${c.nome}`} onClick={() => excluir(c)} />}
+                        </>}
+                      </div>
+                    </td>
                   </tr>
-                </thead>
-                <tbody>
-                  {clientes.map(c => (
-                    <tr key={c.id}>
-                      <td>
-                        <Selo familia={c.tipo === 'PJ' ? 'info' : 'ok'} ponto={false}>
-                          <Icone path={c.tipo === 'PJ' ? mdiDomain : mdiAccountOutline} size={14} /> {c.tipo === 'PJ' ? 'PJ' : 'PF'}
-                        </Selo>
-                      </td>
-                      <td><strong className="acn-forte">{c.nome}</strong>
-                        {c.nome_contato && <div className="acn-fraco">{c.nome_contato}{c.cargo_contato && ` · ${c.cargo_contato}`}</div>}
-                      </td>
-                      <td>
-                        {c.empresa && <div className="acn-forte">{c.empresa}</div>}
-                        {c.documento && <div className="acn-fraco">{c.documento}</div>}
-                      </td>
-                      {/* Coluna vínculo */}
-                      <td>
-                        {c.tipo === 'PF' && c.empresa_id && (
-                          <Botao pequeno variante="discreto" icone={mdiDomain}
-                            onClick={() => abrirPorId(c.empresa_id!)}
-                            title="Ver empresa vinculada">
-                            {c.empresa_vinculada?.nome || '—'}
-                          </Botao>
-                        )}
-                        {c.tipo === 'PJ' && (
-                          <span className="acn-fraco acn-cab-titulo">
-                            {/* contador de PFs vinculados é carregado somente na abertura do card */}
-                            <Icone path={mdiAccountGroupOutline} size={14} /> ver contatos
-                          </span>
-                        )}
-                        {c.tipo === 'PF' && !c.empresa_id && (
-                          <span className="acn-fraco">—</span>
-                        )}
-                      </td>
-                      <td>{fmtTel(c.telefones) || '—'}</td>
-                      <td className="acn-cli-email">
-                        {fmtEml(c.emails) || '—'}
-                      </td>
-                      <td>
-                        {c.cidade ? `${c.cidade}${c.estado ? ` / ${c.estado}` : ''}` : '—'}
-                      </td>
-                      <td>
-                        <div className="acn-acoes-linha">
-                          <Botao pequeno icone={mdiEyeOutline}
-                            onClick={() => abrirModal(c, 'ver')}>
-                            Ver
-                          </Botao>
-                          {podeEditar && (
-                            <>
-                              <Botao pequeno
-                                onClick={() => abrirModal(c, 'editar')}>
-                                ✏️
-                              </Botao>
-                              {podeExcluir && (
-                                <Botao pequeno variante="perigo-sec"
-                                  onClick={() => excluir(c)}>
-                                  🗑
-                                </Botao>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-        </div>
-      </div>
-
-      {/* Modal form */}
-      {modalForm !== null && (
-        <div className="modal-overlay" onClick={e => { if (e.target===e.currentTarget) setModalForm(null); }}>
-          <div className="modal-box acn-modal-cadastro acn-cli-jan">
-            <div className="acn-modal-cab">
-              <span className="modal-title">
-                {modoForm==='novo' ? '+ Novo Cliente' : modoForm==='editar' ? '✏️ Editar Cliente' : <><Icone path={mdiEyeOutline} size={18} /> Dados do Cliente</>}
-              </span>
-            </div>
-            <FormCliente
-              initial={modoForm==='novo' ? {} : modalForm}
-              readonly={modoForm==='ver'}
-              onSave={() => { setModalForm(null); load(); }}
-              onCancel={() => setModalForm(null)}
-              onEditarVinculado={(id: string) => abrirPorId(id)}
-              currentUser={currentUser}
-              topo={<>
-                {modoForm==='ver' && !podeEditar && (
-                  <Faixa tom="atencao">Acesso somente de visualização. Contate um administrador para editar.</Faixa>
-                )}
-                {/* Botão editar no modo ver (para quem pode) */}
-                {modoForm==='ver' && podeEditar && (
-                  <div>
-                    <Botao pequeno onClick={() => setModoForm('editar')}>
-                      ✏️ Editar este cadastro
-                    </Botao>
-                  </div>
-                )}
-              </>}
-            />
+                ))}
+              </tbody>
+            </table>
           </div>
-        </div>
-      )}
-    </div>
+        )}
+      </TelaVn>
+
+      {modalForm !== null && (modoForm === 'ver' ? (
+        <JanelaVn tamanho="media" className="acn-cli-jan-vn" titulo={modalForm.nome} nome="Dados do Cliente" selos={<SeloDoTipo tipo={modalForm.tipo} />} sub="Dados do cliente" onFechar={() => setModalForm(null)}
+          rodape={<>
+            {podeEditar && <Botao variante="primario" icone={mdiPencilOutline} onClick={() => setModoForm('editar')}>Editar este cadastro</Botao>}
+            <Botao onClick={() => setModalForm(null)}>Fechar</Botao>
+          </>}>
+          {!podeEditar && <Faixa tom="info">Acesso somente de visualização. Contate um administrador para editar.</Faixa>}
+          <FichaDoCliente key={modalForm.id} c={modalForm} onVerVinculado={abrirPorId} currentUser={currentUser} />
+        </JanelaVn>
+      ) : (
+        // a chave é o cadastro: sem ela, abrir o vinculado de dentro da edição deixava os campos do anterior e o Salvar os gravava no outro cadastro
+        <FormCliente key={modalForm.id || 'novo'} initial={modoForm === 'novo' ? {} : modalForm} onSave={salvou} onCancel={() => setModalForm(null)} onVerVinculado={abrirPorId} currentUser={currentUser} />
+      ))}
+    </>
   );
 }
