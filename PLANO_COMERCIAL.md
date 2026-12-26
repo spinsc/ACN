@@ -257,6 +257,8 @@ Esforço: **P** pequeno, **M** médio, **G** grande. Cada item diz o que prova q
 
 **8.1, segunda parte, publicada em 26/12/2026 (`a8119a70`): a janela do card** saiu para `CrmJanelaDoCard.tsx` (`montarJanelaDoCard`, mesmo jeito: a tela e as gravações que só ela usa). Os trechos movidos, a tela e o resto do `CrmTab` geram o mesmo código de antes.
 
+**8.1, terceira parte, feita em 26/12/2026: o quadro** saiu para `CrmQuadro.tsx` (`montarQuadroDoCrm`, mesmo jeito: as colunas, o cartão, o arrastar e as gravações que só ele usa). As 20 declarações movidas e o resto do `CrmTab` geram o mesmo código de antes. **A separação do `CrmTab` (8.1) está completa.**
+
 ---
 
 ## 6. Ordem sugerida

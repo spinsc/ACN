@@ -5,6 +5,8 @@
 
 ## 1. Concluído (com hash do commit)
 
+**Comercial, 8.1, terceira parte, feita em 26/12, ainda não publicada** (`PLANO_COMERCIAL.md`; nada muda na tela nem no banco): o quadro saiu do `CrmTab` para `CrmQuadro.tsx`. A separação do `CrmTab` está completa; falta o 7.5.
+
 **Comercial, 8.1, segunda parte, publicada em 26/12 com o OK do Matheus** (`a8119a70`) (`PLANO_COMERCIAL.md`; nada muda na tela nem no banco): a janela do card saiu do `CrmTab` para `CrmJanelaDoCard.tsx`. Falta o quadro.
 
 **Comercial, 8.1, primeira parte, publicada em 26/12 com o OK do Matheus** (`3959477c`) (`PLANO_COMERCIAL.md`; nada muda na tela nem no banco): a lista "OPs em aberto" saiu do `CrmTab` para `CrmListaDeOps.tsx`. Faltam a janela do card e o quadro. No mesmo push vai o registro do 7.5 (3 cards repetidos marcados; faltam 28).

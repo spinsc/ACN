@@ -1,3 +1,4 @@
+import type { resumoDasOps } from './EtapasOp';
 // Tipos de domínio do CRM (PLANO_TIPAGEM.md, leva 21, 01/12/2026: a `CrmTab` tinha 201 `any` explícitos).
 // O card é o `CardCrm` e a OP é a `Opl` (ver `DominioTipos.ts` e `OpTipo.ts`); aqui ficam só as peças que a tela monta em cima delas.
 import type { Database } from './banco/tipos.crm';
@@ -33,4 +34,6 @@ export type Temperatura = ''|'frio'|'morno'|'quente';
 export type CampoDeTexto = { label: string; key: string; placeholder: string; type?: string };
 export type HistoricoCrm = Database['public']['Tables']['crm_historico']['Row'];
 export type DocumentoDeLicitacao = Database['public']['Tables']['licitacao_documentos']['Row'];
+/** as OPs de um card e o "desde quando" de cada uma (Onda 8.1: o CrmTab e o quadro usam) */
+export type OpDoCard = Parameters<typeof resumoDasOps>[0][number] & { id: string };
 export type { CardCrm, Cliente, Opl };
