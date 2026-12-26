@@ -123,7 +123,7 @@ const escolherEstagio = (page, etapaId) => page.evaluate((v) => {
     confere(!!mover && mover.url.includes('estagio_id=eq.' + LEAD.id), 'B: move só se o card ainda está em Lead', mover && mover.url);
     confere(gravadas(gravacoes, 'oples', 'POST').length === 0, 'B: nenhuma OP nasce sozinha');
     const jan = await page.evaluate(() => {
-      const raiz = document.querySelector('.acn-nop-rodape')?.parentElement;
+      const raiz = document.querySelector('.acn-nop-vn');
       if (!raiz) return null;
       return { texto: raiz.innerText, empresa: [...raiz.querySelectorAll('input[name="empresa"]')].filter((r) => r.checked).map((r) => r.value),
         naFrente: raiz.contains(document.elementFromPoint(window.innerWidth / 2, window.innerHeight / 2)) };
@@ -132,7 +132,7 @@ const escolherEstagio = (page, etapaId) => page.evaluate((v) => {
     confere(!!jan && jan.naFrente, 'B: a Nova OP fica na frente');
     await page.screenshot({ path: path.join(FOTOS, 'onda0-B-ganho.png') });
     gravacoes.length = 0;
-    await page.evaluate(() => [...document.querySelectorAll('.acn-nop-rodape button')].find((b) => /Cancelar/.test(b.innerText))?.click()); await espera(1500);
+    await page.evaluate(() => [...document.querySelectorAll('.acn-nop-vn .acn-modal-rodape button')].find((b) => /Cancelar/.test(b.innerText))?.click()); await espera(1500);
     if (await page.$('.acn-dialogo')) await clicar(page, 'Fechar sem salvar', '.acn-dialogo');
     await espera(2500);
     const menc = gravadas(gravacoes, 'mencoes', 'POST').flatMap((x) => [].concat(x.dados));
@@ -235,7 +235,7 @@ const escolherEstagio = (page, etapaId) => page.evaluate((v) => {
     confere(await clicar(page, 'Nova OP / OS'), 'F: abre a Nova OP'); await page.waitForSelector('input[name="empresa"]', { timeout: 20000 }); await espera(800);
     const marcadas = await page.evaluate(() => [...document.querySelectorAll('input[name="empresa"]')].filter((r) => r.checked).map((r) => r.value));
     confere(marcadas.length === 0, 'F: nenhuma empresa marcada', marcadas);
-    await page.evaluate(() => [...document.querySelectorAll('.acn-nop-rodape button')].pop()?.click()); await espera(1200);
+    await page.evaluate(() => [...document.querySelectorAll('.acn-nop-vn .acn-modal-rodape button.acn-b-primario')].pop()?.click()); await espera(1200);
     confere(/Escolha a empresa/.test(await texto(page)), 'F: criar sem empresa é recusado');
     await page.screenshot({ path: path.join(FOTOS, 'onda0-F-nova-op.png') });
   });

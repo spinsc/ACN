@@ -168,7 +168,7 @@ export function PerguntasDaVenda({ itensVendidos, veiculoId, unidades = 1, loteM
   return (
     <div className="acn-pdv">
       <div className="acn-pdv-cab">
-        <Icone path={mdiCarOutline} size={14} /> SOBRE O CARRO — o que muda a instalação
+        <Icone path={mdiCarOutline} size={14} /> Sobre o carro: o que muda a instalação
       </div>
       {!veiculoId && (
         <div className="acn-pdv-aviso">
@@ -177,12 +177,12 @@ export function PerguntasDaVenda({ itensVendidos, veiculoId, unidades = 1, loteM
       )}
 
       {/* chamado como função (não como <Bloco/>) de propósito: o Bloco é declarado aqui dentro e remontaria a cada tecla, tirando o foco do campo de quantidade */}
-      {Bloco({ un: 0, titulo: mostrarPorUnidade ? 'CARRO 01' : null })}
+      {Bloco({ un: 0, titulo: mostrarPorUnidade ? 'Carro 01' : null })}
 
       {mostrarPorUnidade && Array.from({ length: totalUnidades - 1 }, (_, k) => k + 1).map(un => (
         <div key={un} className="acn-pdv-unidade">
           {abertas[un] ? (
-            Bloco({ un, titulo: `CARRO ${String(un + 1).padStart(2, '0')}` })
+            Bloco({ un, titulo: `Carro ${String(un + 1).padStart(2, '0')}` })
           ) : (
             <div className="acn-pdv-igual">
               Carro {String(un + 1).padStart(2, '0')}: <b>igual ao 01</b>

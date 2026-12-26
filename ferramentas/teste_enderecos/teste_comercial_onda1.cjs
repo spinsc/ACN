@@ -82,8 +82,8 @@ const preencher = (page, sel, valor) => page.evaluate((s, v) => {
   el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); return true;
 }, sel, valor);
 const novaOp = (page) => page.evaluate(() => {
-  const d = document.querySelector('.acn-nop-rodape')?.closest('[class*="acn-nop"], .modal-box, div');
-  const raiz = document.querySelector('.acn-nop-rodape')?.parentElement;
+  const d = document.querySelector('.acn-nop-vn');
+  const raiz = document.querySelector('.acn-nop-vn');
   if (!raiz) return null;
   return {
     texto: raiz.innerText.replace(/\s+/g, ' '),
@@ -149,7 +149,7 @@ const mover = async (page, titulo, nomeDaColuna) => {
     confere(jan && !/parece o total do lote/.test(jan.texto), 'H: o que foi dividido não é acusado de total do lote');
     await page.screenshot({ path: path.join(FOTOS, 'onda1-H-novaop.png') });
     gravacoes.length = 0;
-    await clicar(page, 'Cancelar', '.acn-nop-rodape'); await espera(1500);
+    await clicar(page, 'Cancelar', '.acn-nop-vn .acn-modal-rodape'); await espera(1500);
     if (await page.$('.acn-dialogo')) await clicar(page, 'Fechar sem salvar', '.acn-dialogo');
     await espera(2500);
     const menc = gravadas(gravacoes, 'mencoes', 'POST').flatMap((x) => [].concat(x.dados));
@@ -176,7 +176,7 @@ const mover = async (page, titulo, nomeDaColuna) => {
     // o item vem da formação; falta só o prazo (dias depois da chegada do carro)
     await page.evaluate(() => { const i = [...document.querySelectorAll('input')].find((x) => /dias/i.test((x.closest('div')?.innerText || '')) && x.inputMode === 'numeric'); if (i) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '30'); i.dispatchEvent(new Event('input', { bubbles: true })); } });
     await espera(500); gravacoes.length = 0;
-    await page.evaluate(() => [...document.querySelectorAll('.acn-nop-rodape button')].pop()?.click()); await espera(1500);
+    await page.evaluate(() => [...document.querySelectorAll('.acn-nop-vn .acn-modal-rodape button.acn-b-primario')].pop()?.click()); await espera(1500);
     if (await page.$('.acn-dialogo')) await clicar(page, 'Confirmar', '.acn-dialogo');
     await espera(4000);
     const ops = gravadas(gravacoes, 'oples', 'POST').flatMap((x) => [].concat(x.dados));
@@ -215,7 +215,7 @@ const mover = async (page, titulo, nomeDaColuna) => {
     await abrirQuadro(page, 'ZZTESTE Dois carros'); await espera(1500);
     await page.evaluate(() => [...document.querySelectorAll('.acn-crm-card .acn-selo')].find((s) => s.innerText.trim() === 'Sem OP')?.click()); await espera(3500);
     const linhas = () => page.evaluate(() => {
-      const raiz = document.querySelector('.acn-nop-rodape')?.parentElement;
+      const raiz = document.querySelector('.acn-nop-vn');
       return raiz ? [...raiz.querySelectorAll('.acn-opit-quadro input')].filter((i) => i.value).map((i) => i.value) : [];
     });
     const qtdCarros = (n) => page.evaluate((v) => {
@@ -235,7 +235,7 @@ const mover = async (page, titulo, nomeDaColuna) => {
     await page.evaluate(() => { const i = [...document.querySelectorAll('input')].find((x) => /dias/i.test((x.closest('div')?.innerText || '')) && x.inputMode === 'numeric'); if (i) { Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, '30'); i.dispatchEvent(new Event('input', { bubbles: true })); } });
     await espera(500); gravacoes.length = 0;
     const perguntas = [];
-    await page.evaluate(() => [...document.querySelectorAll('.acn-nop-rodape button')].pop()?.click());
+    await page.evaluate(() => [...document.querySelectorAll('.acn-nop-vn .acn-modal-rodape button.acn-b-primario')].pop()?.click());
     for (let i = 0; i < 6; i++) {
       await espera(1500);
       if (!(await page.$('.acn-dialogo'))) continue;

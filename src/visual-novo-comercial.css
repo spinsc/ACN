@@ -309,3 +309,103 @@ html body .acn-vn .acn-msp .acn-b.acn-msp-bt[aria-pressed=true]:not(#acn) { back
   .acn-vn .acn-crm-ab-radio { min-height: 40px; }
 }
 html body .acn-vn :is(.acn-crm-ab-item.andamento, .acn-crm-and-item):not(.nao-lido, #acn) { border-left-color: var(--acn-vn-linha); }
+
+/* ══ fatia 3: a Nova OP / OS (também em Telecom › Vendas e Licitações) ══ */
+html body .modal-box.acn-vn-janela.acn-nop-vn[data-tamanho=media]:not(#acn) { width: min(940px, calc(100vw - 40px)); }
+.acn-nop-vn .acn-vn-janela-meio { gap: 16px; }
+.acn-nop-vn .acn-nop-gr { gap: 14px 12px; margin: 0; }
+.acn-nop-vn .acn-nop-gr > * { min-width: 0; }
+.acn-nop-vn :is(.acn-nop-bl, .acn-nop-itens, .acn-nop-fluxo, .acn-nop-fluxo-env, .acn-nop-frete-box, .acn-nop-lote, .acn-nop-lote-grupos, .acn-nop-env-nota, .acn-nop-lm-aviso, .acn-nop-st, .acn-nop-aviso-erro, .acn-nop-ok, .acn-nop-vinc, .acn-pdv, .acn-fv) { margin: 0; }
+.acn-vn .acn-nop-vn :is(.acn-nop-itens, .acn-nop-fluxo, .acn-nop-frete-box, .acn-nop-lote, .acn-nop-st, .acn-pdv, .acn-fv) { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px 16px; border: 1px solid var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha); }
+.acn-vn .acn-nop-vn .acn-nop-st.ativo { border: 1px solid var(--acn-vn-atencao-borda); background: var(--acn-vn-folha); }
+.acn-vn .acn-nop-vn :is(.acn-nop-rot-box, .acn-nop-fluxo-tit, .acn-nop-lote-tit, .acn-pdv-cab, .acn-fv-tit, .acn-nop-st-tit) { margin: 0; font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--acn-vn-tinta); }
+.acn-vn .acn-nop-vn :is(.acn-nop-rot-sub, .acn-nop-rot-leve, .acn-nop-st-sub) { font-weight: 500; color: var(--acn-vn-apagado); }
+.acn-vn .acn-nop-vn .acn-nop-st-rot { margin: 0 0 8px; font-size: 13px; color: var(--acn-vn-texto); }
+.acn-vn .acn-nop-vn :is(.acn-nop-fluxo-aj, .acn-nop-frete-aj, .acn-nop-lote-nota, .acn-pdv-nota) { margin: 0; font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-nop-vn .acn-nop-frete-aj.fob { color: var(--acn-vn-atencao); }
+.acn-vn .acn-nop-vn .acn-nop-togs, .acn-vn .acn-nop-vn .acn-nop-lote-bts { flex-wrap: wrap; gap: 8px; margin: 0; }
+.acn-vn .acn-nop-vn .acn-nop-tog { min-height: 38px; padding: 6px 16px; box-sizing: border-box; border: 1px solid var(--acn-vn-borda-forte); border-radius: 8px; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); font-size: 14px; font-weight: 600; }
+.acn-vn .acn-nop-vn .acn-nop-tog.sel { border-color: var(--acn-vn-acao); background: var(--acn-vn-acao); color: #fff; }
+.acn-vn .acn-nop-vn .acn-nop-tog:has(:focus-visible) { box-shadow: 0 0 0 3px var(--acn-vn-link); }
+.acn-vn .acn-nop-vn .acn-nop-tog .acn-nop-oculto { display: block; position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+html body .acn-vn .acn-nop-vn .acn-b.acn-nop-esc:not(#acn) { min-height: 38px; padding: 6px 16px; border: 1px solid var(--acn-vn-borda-forte); border-radius: 8px; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); font-size: 14px; font-weight: 600; white-space: normal; }
+html body .acn-vn .acn-nop-vn .acn-b.acn-nop-esc.sel:not(#acn) { border-color: var(--acn-vn-acao); background: var(--acn-vn-acao); color: #fff; }
+.acn-vn .acn-nop-vn :is(.acn-nop-chk, .acn-nop-lote-chk) { min-height: 32px; margin: 0; gap: 8px; font-size: 14px; font-weight: 500; color: var(--acn-vn-texto); }
+.acn-vn .acn-nop-vn .acn-nop-chk { margin-top: 6px; }
+.acn-vn .acn-nop-vn :is(.acn-nop-chk, .acn-nop-lote-chk, .acn-nop-st-lbl, .acn-nop-st-tipo) input { width: 18px; height: 18px; margin: 0; accent-color: var(--acn-vn-acao); }
+.acn-vn .acn-nop-vn .acn-nop-pv-nota { margin: 4px 0 0; font-size: 13px; color: var(--acn-vn-ruim); }
+.acn-vn .acn-nop-vn .acn-nop-pv-nota.aviso { color: var(--acn-vn-atencao); }
+.acn-vn .acn-nop-vn .acn-nop-pv-nota.ok { color: var(--acn-vn-bom); }
+.acn-vn .acn-nop-vn .acn-nop-opl { min-height: 38px; padding: 6px 12px; box-sizing: border-box; border: 1px solid var(--acn-vn-linha); border-radius: 7px; background: var(--acn-vn-folha-2); color: var(--acn-vn-apagado); font-size: 15px; font-weight: 700; flex-wrap: wrap; }
+.acn-vn .acn-nop-vn .acn-nop-opl.ok { border-color: var(--acn-vn-bom-borda); color: var(--acn-vn-tinta); }
+.acn-vn .acn-nop-vn :is(.acn-nop-opl-lote, .acn-nop-opl-un) { font-size: 13px; color: var(--acn-vn-link); }
+html body .acn-vn .acn-nop-vn .acn-b.acn-nop-lnk:not(#acn) { display: inline-flex; min-height: 32px; padding: 0 6px; font-size: 13px; color: var(--acn-vn-link); text-decoration: underline; }
+.acn-vn .acn-nop-vn .acn-nop-fluxo-env { padding: 12px 16px; border-radius: 10px; background: var(--acn-vn-escolhido); font-size: 14px; color: var(--acn-vn-tinta); }
+.acn-vn .acn-nop-vn :is(.acn-nop-env-nota, .acn-nop-lm-aviso, .acn-nop-vinc, .acn-nop-ok) { padding: 12px 16px; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); font-size: 14px; }
+.acn-vn .acn-nop-vn .acn-nop-ok { border-color: var(--acn-vn-bom-borda); }
+.acn-vn .acn-nop-vn :is(.acn-nop-aviso-erro, .acn-nop-falhas) { margin: 0; padding: 10px 14px; border: 1px solid var(--acn-vn-ruim-borda); border-radius: 8px; background: var(--acn-vn-ruim-fundo); color: var(--acn-vn-ruim); font-size: 14px; }
+.acn-vn .acn-nop-vn .acn-nop-modelos-erro { font-size: 13px; color: var(--acn-vn-ruim); }
+html body .acn-vn .acn-nop-vn .acn-nop-erro:not(#acn) { display: inline; margin: 0; padding: 0; border: 0; background: none; color: inherit; font-size: 14px; }
+.acn-vn .acn-nop-vn .acn-nop-un { gap: 8px; margin: 0; }
+.acn-vn .acn-nop-vn :is(.acn-nop-un-n, .acn-nop-un-g) { font-size: 13px; color: var(--acn-vn-texto); }
+.acn-vn .acn-nop-vn .acn-nop-un-g { padding: 0 5px; border-radius: 5px; background: var(--acn-vn-escolhido); color: var(--acn-vn-link); }
+.acn-vn .acn-nop-vn .acn-nop-mod { gap: 6px; }
+.acn-vn .acn-nop-vn .acn-nop-st-corpo { margin: 0; }
+.acn-vn .acn-nop-vn .acn-nop-st-tipos { gap: 8px; margin: 0 0 10px; }
+.acn-vn .acn-nop-vn .acn-nop-st-tipo { min-height: 34px; gap: 8px; padding: 4px 12px; box-sizing: border-box; border: 1px solid var(--acn-vn-borda); border-radius: 8px; background: var(--acn-vn-folha); color: var(--acn-vn-tinta); font-size: 14px; }
+.acn-vn .acn-nop-vn .acn-nop-st-tipo.sel { border-color: var(--acn-vn-link); background: var(--acn-vn-escolhido); color: var(--acn-vn-tinta); }
+.acn-nop-vn .acn-nop-falta { flex: 1 1 100%; padding: 0; font-size: 14px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-nop-vn .acn-nop-falta.acn-txt-erro { color: var(--acn-vn-ruim); font-weight: 600; }
+.acn-vn .acn-nop-vn .acn-nop-up { min-height: 38px; margin: 0; box-sizing: border-box; border: 1px solid var(--acn-vn-acao); border-radius: 8px; background: var(--acn-vn-acao); color: #fff; font-size: 14px; }
+.acn-vn .acn-nop-vn .acn-nop-up.enviando { border-color: var(--acn-vn-borda); background: var(--acn-vn-folha); color: var(--acn-vn-texto); }
+.acn-vn .acn-nop-vn .acn-nop-arq { padding: 8px 12px; border: 1px solid var(--acn-vn-linha); border-radius: 8px; background: var(--acn-vn-folha); color: var(--acn-vn-bom); font-size: 14px; }
+.acn-vn .acn-nop-vn .acn-nop-arq-lnk { color: var(--acn-vn-link); overflow-wrap: anywhere; }
+/* perguntas sobre o carro */
+.acn-vn .acn-pdv { --acn-pdv-cor: var(--acn-vn-link); }
+.acn-vn .acn-pdv-bloco { display: grid; gap: 12px; margin: 0; }
+.acn-vn .acn-pdv-tit { margin: 0; font-size: 14px; color: var(--acn-vn-tinta); }
+.acn-vn .acn-pdv-pergunta { margin: 0; }
+.acn-vn .acn-pdv-texto { font-size: 14px; color: var(--acn-vn-tinta); }
+.acn-vn :is(.acn-pdv-item, .acn-pdv-resp, .acn-pdv-igual, .acn-pdv-aviso) { font-size: 13px; }
+.acn-vn .acn-pdv-item { color: var(--acn-vn-apagado); }
+.acn-vn :is(.acn-pdv-resp, .acn-pdv-igual) { color: var(--acn-vn-texto); }
+.acn-vn .acn-pdv-auto { color: var(--acn-vn-bom); }
+.acn-vn .acn-pdv-aviso { margin: 0; color: var(--acn-vn-atencao); }
+.acn-vn .acn-pdv-unidade { padding-top: 12px; border-top-color: var(--acn-vn-linha); }
+html body .acn-vn .acn-b.acn-pdv-link:not(#acn) { min-height: 32px; padding: 0 8px; font-size: 13px; color: var(--acn-vn-link); }
+/* grupos do lote */
+.acn-vn .acn-lot { --acn-lot-cor: var(--acn-vn-acao); --acn-lot-cor-escura: var(--acn-vn-texto); gap: 12px; font-size: 14px; }
+.acn-vn .acn-lot-grupo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 14px 16px; border: 1px solid var(--acn-vn-linha); border-radius: 12px; background: var(--acn-vn-folha-2); }
+.acn-vn .acn-lot-cab { gap: 8px 14px; margin: 0; }
+.acn-vn .acn-lot-selo { padding: 2px 10px; border-radius: 6px; font-weight: 700; color: #fff; }
+.acn-vn :is(.acn-lot-faixa, .acn-lot-soma) { font-size: 13px; }
+html body .acn-vn .acn-lot-qtd:not(#acn) { width: 80px; }
+html body .acn-vn .acn-lot-valor:not(#acn) { width: 130px; }
+.acn-vn .acn-lot-servicos { margin: 0; }
+.acn-vn .acn-lot-soma.ok { color: var(--acn-vn-bom); }
+.acn-vn .acn-lot-soma.erro { color: var(--acn-vn-ruim); }
+/* fotos do carro */
+.acn-vn .acn-nop-vn .acn-fv-ajuda { margin: 0; font-size: 13px; }
+@media (max-width: 639.98px) {
+  html body .modal-box.acn-vn-janela.acn-nop-vn[data-tamanho=media]:not(#acn) { width: 100%; }
+  .acn-vn .acn-nop-vn .acn-nop-gr:is(.g2, .g21, .g211, .g3) { grid-template-columns: minmax(0, 1fr) !important; }
+  .acn-vn .acn-nop-vn .acn-nop-un { grid-template-columns: 34px minmax(0, 1fr) minmax(0, 1fr); padding-bottom: 12px; border-bottom: 1px solid var(--acn-vn-linha-2); }
+  .acn-vn .acn-nop-vn .acn-nop-un > :nth-child(2) { grid-column: 2 / -1; }
+  .acn-vn .acn-nop-vn .acn-nop-un > :nth-child(3) { grid-column: 1 / -1; }
+  .acn-vn .acn-nop-vn .acn-nop-un > :nth-child(4) { grid-column: 1 / 3; }
+}
+@media (hover: none) and (pointer: coarse) {
+  html body .acn-vn .acn-nop-vn :is(.acn-nop-tog, .acn-nop-st-tipo, .acn-nop-up, .acn-nop-chk, .acn-nop-lote-chk, .acn-nop-st-lbl, .acn-b.acn-nop-esc, .acn-b.acn-nop-lnk):not(#acn), html body .acn-vn .acn-b.acn-pdv-link:not(#acn) { min-height: 40px; }
+}
+/* a linha do item vendido: o nome ocupa o que sobra; quantidade e quem separa têm largura própria (a regra geral das janelas as esticava) */
+html body .acn-vn .acn-nop-vn .acn-input.acn-dmi-qtd:not(#acn) { flex: 0 0 84px; width: 84px; }
+html body .acn-vn .acn-nop-vn .acn-input.acn-dmi-setor:not(#acn) { flex: 0 0 150px; width: 150px; }
+@media (max-width: 639.98px) {
+  html body .acn-vn .acn-nop-vn .acn-input.acn-dmi-setor:not(#acn) { flex: 1 1 120px; width: auto; }
+  html body .acn-vn .acn-nop-vn .acn-vn-janela-botoes > .acn-nop-fechar:not(#acn) { position: absolute; top: 10px; right: 14px; }
+}
+/* a Nova OP abre também por cima do card aberto (1100) */
+html body .modal-overlay.acn-nop-ov { z-index: 2000; }
+html body .acn-vn .acn-nop-vn .acn-input.acn-pdv-qtd:not(#acn) { width: 130px; }
+html body .acn-vn .acn-lot { --acn-lot-cor: var(--acn-vn-acao); --acn-lot-cor-escura: var(--acn-vn-texto); }
+html body .acn-vn .acn-lot-selo { color: #fff; }

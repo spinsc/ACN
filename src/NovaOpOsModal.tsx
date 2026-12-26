@@ -27,6 +27,12 @@ import { itensDaVendaPorCarro, redividir, semDividir, semMarcaDaFormacao, avisoD
 import { resolverAvisoSemOp } from './VendaGanhaDados';
 import { itensPreenchidos, type ItemDemanda } from './DemandaItens';
 import { conferirCodigosDosItens, fraseItensSemCodigo } from './ItensComCodigo';
+import { JanelaVn } from './VisualNovoJanela';   // visual novo (etapa 15, 26/12/2026)
+import { FaixaVn, SeloVn } from './VisualNovo';
+import './visual-novo-op.css';
+import './visual-novo-comercial.css';
+import Icone from './Icone';
+import { mdiCheck, mdiClose } from '@mdi/js';
 import { hojeISO, Botao, Faixa } from './Interface';
 import { CampoTelefone } from './CampoTelefone';
 import { lerValorDigitado } from './LerValor';
@@ -92,7 +98,7 @@ function UploadAnexosInline({ oplId, oplNumero, currentUser }: { oplId: string; 
   return (
     <div>
       <label className={'acn-nop-up' + (uploading ? ' enviando' : '')}>
-        {uploading ? 'Enviando...' : '📎 Selecionar Arquivos'}
+        {uploading ? 'Enviando...' : 'Selecionar Arquivos'}
         <input ref={ref} type="file" multiple disabled={uploading}
           accept={`.pdf,.doc,.docx,${EXT_PLANILHAS},.png,.jpg,.jpeg,.txt`}
           onChange={e => { if (e.target.files?.length) upload(e.target.files); }}
@@ -100,7 +106,7 @@ function UploadAnexosInline({ oplId, oplNumero, currentUser }: { oplId: string; 
       </label>
       {falhas.length > 0 && (
         <div className="acn-nop-falhas">
-          {falhas.map((m, i) => <div key={i}>⚠️ {m}</div>)}
+          {falhas.map((m, i) => <div key={i}>{m}</div>)}
         </div>
       )}
       {arquivos.length > 0 && (
@@ -108,7 +114,7 @@ function UploadAnexosInline({ oplId, oplNumero, currentUser }: { oplId: string; 
         <div className="acn-nop-arqs">
           {arquivos.map((a,i) => (
             <div key={i} className="acn-nop-arq">
-              <span>✅</span>
+              <Icone path={mdiCheck} size={16} />
               <LinkDeArquivo nome={a.nome} valor={a.url} className="acn-nop-arq-lnk">{a.nome}</LinkDeArquivo>
             </div>
           ))}
@@ -935,33 +941,18 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
   // ── Passo 2: documentos após OP criada ──────────────────────────────────────
   if (savedOp) {
     return (
-      <div className="acn-nop-ov">
-        <div className="acn-nop-modal acn-nop-modal-2">
-          <div className="acn-nop-cab acn-nop-cab-2">
-            <div className="acn-nop-cab-ic">📎</div>
-            <div className="acn-nop-cab-meio">
-              <div className="acn-nop-cab-sup acn-nop-cab-sup-2">OP CRIADA COM SUCESSO</div>
-              <div className="acn-nop-cab-tit">Anexar Documentos — {savedOp.opl}</div>
-            </div>
-          </div>
-          <div className="acn-nop-p2-corpo">
+      <JanelaVn titulo={<>Anexar Documentos — {savedOp.opl}</>} sub="OP criada com sucesso" tamanho="media" classeFundo="acn-nop-ov" className="acn-jop-form acn-nop-vn" onFechar={onClose}
+        rodape={<>
+          <Botao variante="primario" icone={mdiCheck} onClick={onClose}>Concluir</Botao>
+          <Botao onClick={onClose}>Pular</Botao>
+        </>}>
             <div className="acn-nop-ok">
-              ✅ OP <strong>{savedOp.opl}</strong> criada! Agora você pode anexar documentos (proposta, orçamento, fotos) que acompanharão esta OP em todos os setores.
+              OP <strong>{savedOp.opl}</strong> criada! Agora você pode anexar documentos (proposta, orçamento, fotos) que acompanharão esta OP em todos os setores.
             </div>
             <UploadAnexosInline oplId={savedOp.id} oplNumero={savedOp.opl} currentUser={currentUser} />
             {/* 16/12/2026: quando a nota de remessa da concessionária já chegou, o Comercial a anexa aqui */}
             <TelaSobDemanda chave={savedOp.id}><QuadroRemessaDaOp key={savedOp.id} opl={savedOp as Opl} currentUser={currentUser} /></TelaSobDemanda>
-          </div>
-          <div className="acn-nop-rodape">
-            <Botao variante="secundario" className="acn-nop-b-rod" onClick={onClose}>
-              Pular
-            </Botao>
-            <Botao variante="primario" className="acn-nop-b-rod acn-nop-b-rod-p" onClick={onClose}>
-              ✅ Concluir
-            </Botao>
-          </div>
-        </div>
-      </div>
+      </JanelaVn>
     );
   }
 
@@ -971,40 +962,34 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
 
   return (
     <OndeDoPedido.Provider value={[form.opl ? `a OP ${form.opl}` : 'uma OP nova', form.cliente_nome].filter(Boolean).join(' — ')}>
-    <div className="acn-nop-ov">
-      <div className="acn-nop-modal acn-nop-modal-1">
-
-        {/* Header */}
-        <div className="acn-nop-cab">
-          <div className="acn-nop-cab-ic">{isOP ? '🔧' : '📋'}</div>
-          <div className="acn-nop-cab-meio">
-            <div className="acn-nop-cab-sup">
-              {crmCard ? `VINCULADO: ${crmCard.titulo}` : 'GERAÇÃO CENTRALIZADA'}
-            </div>
-            <div className="acn-nop-cab-tit">Nova {isOP ? 'Ordem de Produção (OP)' : 'Ordem de Serviço (OS)'}</div>
+    <JanelaVn titulo={<>Nova {isOP ? 'Ordem de Produção (OP)' : 'Ordem de Serviço (OS)'}</>} sub={crmCard ? `Vinculado: ${crmCard.titulo}` : 'Geração centralizada'} tamanho="media" classeFundo="acn-nop-ov" className="acn-jop-form acn-nop-vn"
+      acoes={<Botao className="acn-nop-fechar" variante="secundario" icone={mdiClose} title="Fechar" aria-label="Fechar" data-acn-fechar onClick={fecharPerguntando} disabled={salvando} />}
+      rodape={<>
+        {linhaDoQueFalta.total > 0 && (
+          <div className={'acn-nop-falta' + (tentou ? ' acn-txt-erro' : '')} data-teste="falta-nova-op" data-total={linhaDoQueFalta.total} role={tentou ? 'alert' : undefined}>
+            Falta: {linhaDoQueFalta.mostradas.join(' · ')}{linhaDoQueFalta.restantes > 0 && ` e mais ${linhaDoQueFalta.restantes}`}
           </div>
-          <Botao className="acn-nop-b acn-nop-fechar" data-acn-fechar onClick={fecharPerguntando} disabled={salvando}>✕</Botao>
-        </div>
-
-        {/* Body */}
-        <div className="acn-nop-corpo">
+        )}
+        <Botao variante="primario" icone={mdiCheck} onClick={salvar} disabled={salvando}>{salvando ? 'Salvando...' : `Criar ${isOP ? 'OP' : 'OS'}`}</Botao>
+        <Botao onClick={fecharPerguntando} disabled={salvando}>Cancelar</Botao>
+      </>}>
 
           {/* Tipo + Empresa */}
           <div className="acn-nop-gr g2 m12">
             <div>
-              <div className="acn-nop-rot r4">Tipo de Documento *</div>
+              <div className="acn-label acn-nop-rot">Tipo de Documento *</div>
               <div className="acn-nop-togs">
                 {(['OP','OS'] as const).map(t => (
                   <label key={t} className={'acn-nop-tog' + (form.tipo===t ? ' sel' : '')}>
                     <input type="radio" name="tipo" value={t} checked={form.tipo===t}
                       onChange={() => setF('tipo', t)} className="acn-nop-oculto" />
-                    {t === 'OP' ? '🔧' : '📋'} {t}
+                    {t === 'OP' ? 'OP (produção)' : 'OS (serviço)'}
                   </label>
                 ))}
               </div>
             </div>
             <div>
-              <div className="acn-nop-rot r4">Empresa *</div>
+              <div className="acn-label acn-nop-rot">Empresa *</div>
               <div className="acn-nop-togs">
                 {(['ACN','Detech'] as const).map(e => (
                   <label key={e} className={'acn-nop-tog' + (form.empresa===e ? ' sel' : '')}>
@@ -1019,7 +1004,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
 
           {/* Cliente */}
           <div className="acn-nop-bl">
-            <div className="acn-nop-rot">Cliente *</div>
+            <div className="acn-label acn-nop-rot">Cliente *</div>
             <ClienteAutocomplete
               value={form.cliente_nome}
               onChange={v => setForm(f => ({ ...f, cliente_nome: v, _cliente_id: null, ...(f._doc_auto ? { cliente_documento: '', _doc_auto: false } : {}) }))}
@@ -1028,7 +1013,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
             />
             {isOP && (
               <div className="acn-nop-doc">
-                <div className="acn-nop-rot">CPF/CNPJ do cliente{pedeDocumentoDoCliente ? ' *' : ''}</div>
+                <div className="acn-label acn-nop-rot">CPF/CNPJ do cliente{pedeDocumentoDoCliente ? ' *' : ''}</div>
                 <input className="acn-input" inputMode="numeric" value={form.cliente_documento} placeholder="CPF ou CNPJ"
                   onChange={e => setForm(f => ({ ...f, cliente_documento: formatarDocumento(e.target.value), _doc_auto: false }))} />
                 <div className="acn-ajuda">{pedeDocumentoDoCliente ? 'Obrigatório no envio de material: o Financeiro cota o frete com este número.' : 'Opcional neste fluxo.'}</div>
@@ -1047,7 +1032,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
               {!loteEhMisto && (
                 <div className="acn-nop-itens">
                   <div className="acn-nop-rot-box">
-                    1 · O QUE FOI VENDIDO
+                    O que foi vendido
                   </div>
                   {avisoFormacao && <Faixa tom={avisoFormacao.erro ? 'erro' : 'info'}>{avisoFormacao.texto}</Faixa>}
                   <ItensVendidosEditor carros={carrosDaVenda} itens={form.itens_vendidos || []} onChange={v => setF('itens_vendidos', v)}
@@ -1081,13 +1066,13 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                 <div>
                   {semPv ? (
                     <>
-                      <div className="acn-nop-rot">Número da OP * (sem pedido de venda)</div>
+                      <div className="acn-label acn-nop-rot">Número da OP * (sem pedido de venda)</div>
                       <input className="acn-input acn-nop-w" placeholder="Ex: 0000.2609 ou A1530.2608" aria-label="Número da OP"
                         value={form.opl} onChange={e => setForm(f => ({ ...f, opl: e.target.value.trimStart() }))} />
                     </>
                   ) : (
                     <>
-                      <div className="acn-nop-rot">N° Pedido de Venda * (4 dígitos)</div>
+                      <div className="acn-label acn-nop-rot">N° Pedido de Venda * (4 dígitos)</div>
                       <input className="acn-input acn-nop-w" placeholder="Ex: 1212" maxLength={4} aria-label="Pedido de venda"
                         value={form.pedido_venda} onChange={e => setF('pedido_venda', e.target.value.replace(/\D/g,''))} />
                     </>
@@ -1098,22 +1083,22 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                     OP sem pedido de venda
                   </label>
                   {!semPv && crmCard && (
-                    <div className="acn-nop-pv-nota ok">🔗 Vinculada ao card do CRM: {crmCard.titulo}</div>
+                    <div className="acn-nop-pv-nota ok">Vinculada ao card do CRM: {crmCard.titulo}</div>
                   )}
                   {!crmCard && !pvCard && cardDaLicitacao && (
-                    <div className="acn-nop-pv-nota ok">🔗 Vinculada ao card da licitação: {cardDaLicitacao.titulo}</div>
+                    <div className="acn-nop-pv-nota ok">Vinculada ao card da licitação: {cardDaLicitacao.titulo}</div>
                   )}
                   {!semPv && !crmCard && pvErro && (
                     <div className="acn-nop-pv-nota erro">
-                      ⚠️ Não foi possível conferir o PV {form.pedido_venda} no CRM ({pvErro}).{' '}
-                      <Botao className="acn-nop-b acn-nop-lnk" onClick={() => setTentativaPv(n => n + 1)}>Tentar de novo</Botao>
+                      Não foi possível conferir o PV {form.pedido_venda} no CRM ({pvErro}).{' '}
+                      <Botao className="acn-nop-lnk" variante="discreto" pequeno onClick={() => setTentativaPv(n => n + 1)}>Tentar de novo</Botao>
                     </div>
                   )}
                   {!semPv && !crmCard && pvAchados && (
                     pvAchados.length === 0 ? (
                       !cardDaLicitacao && <div className="acn-nop-pv-nota aviso">PV {form.pedido_venda} não encontrado no CRM — a OP será criada sem vínculo.</div>
                     ) : pvAchados.length === 1 ? (
-                      <div className="acn-nop-pv-nota ok">🔗 Vinculada ao PV {pvCard?.numero_pv}: {pvCard?.titulo}</div>
+                      <div className="acn-nop-pv-nota ok">Vinculada ao PV {pvCard?.numero_pv}: {pvCard?.titulo}</div>
                     ) : (
                       <div className="acn-nop-pv-varias">
                         <div className="acn-nop-pv-nota aviso sem-margem">Mais de uma oportunidade com o PV {form.pedido_venda}. Escolha:</div>
@@ -1127,7 +1112,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   )}
                 </div>
                 <div>
-                  <div className="acn-nop-rot">Número OP gerado</div>
+                  <div className="acn-label acn-nop-rot">Número OP gerado</div>
                   <div className={'acn-nop-opl' + (form.opl ? ' ok' : '')}>
                     {form.opl || 'A0000.AAMM'}
                     {form.opl && Number(form.quantidade) > 1 && !soEnvio(fluxoEf) && (
@@ -1145,25 +1130,25 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
               </div>
               {/* Origem da venda — aparece no Kanban da Adaptação e no Painel TV */}
               <div className="acn-nop-bl">
-                <div className="acn-nop-rot r4">
+                <div className="acn-label acn-nop-rot">
                   Origem da venda *{crmCard && <span className="acn-nop-rot-sub"> · definida pelo funil do CRM</span>}
                 </div>
                 <div className="acn-nop-togs">
                   {ORIGENS.map(o => (
-                    <Botao key={o.valor} className={'acn-nop-b acn-nop-origem' + (form.origem_venda === o.valor ? ' sel' : '')} data-origem={o.valor}
+                    <Botao key={o.valor} className={'acn-nop-esc' + (form.origem_venda === o.valor ? ' sel' : '')} aria-pressed={form.origem_venda === o.valor} data-origem={o.valor}
                       onClick={() => setF('origem_venda', o.valor)}>
-                      {o.emoji} {o.label}
+                      {o.label}
                     </Botao>
                   ))}
                 </div>
               </div>
               <div className="acn-nop-gr g21">
                 <div>
-                  <div className="acn-nop-rot">Tipo de Projeto *</div>
+                  <div className="acn-label acn-nop-rot">Tipo de Projeto *</div>
                   <select className="acn-input acn-nop-w" value={form.tipo_projeto}
                     onChange={e => setF('tipo_projeto', e.target.value)}>
                     {TIPOS_PROJETO.map(t => (
-                      <option key={t.label} value={t.label}>{t.emoji} {t.label}</option>
+                      <option key={t.label} value={t.label}>{t.label}</option>
                     ))}
                     {/* OP antiga com tipo que saiu da lista continua exibindo o
                         proprio valor, em vez de aparecer em branco. */}
@@ -1173,7 +1158,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   </select>
                 </div>
                 <div>
-                  <div className="acn-nop-rot">
+                  <div className="acn-label acn-nop-rot">
                     {soEnvio(fluxoEf) ? 'Quantidade' : 'Qtd. Veículos'}
                   </div>
                   <input className="acn-input acn-nop-w" type="number" min={1}
@@ -1185,11 +1170,11 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   fila da Adaptação. Sem isso preenchido a OP não é criada. */}
               {ehVendaEnvio ? (
                 <div className="acn-nop-fluxo-env">
-                  🚦 Fluxo de entrega: <strong>Envio de material</strong> (automático em Venda para Envio)
+                  Fluxo de entrega: <strong>Envio de material</strong> (automático em Venda para Envio)
                 </div>
               ) : (
               <div className="acn-nop-fluxo">
-                <div className="acn-nop-fluxo-tit">🚦 Fluxo de Entrega *</div>
+                <div className="acn-nop-fluxo-tit">Fluxo de Entrega *</div>
                 <select className="acn-input acn-nop-w" value={form.fluxo_entrega}
                   onChange={e => {
                     setF('fluxo_entrega', e.target.value);
@@ -1216,14 +1201,14 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                       : 'Define se a OP vai para a Adaptação, para a Fabricação, ou direto para separação e envio.'}
                 </div>
                 {ehFluxoMisto && !(Number(form.quantidade) > 1) && (
-                  <div className="acn-nop-aviso-erro">⚠️ O fluxo misto precisa de 2 ou mais unidades: aumente a quantidade, ou escolha o fluxo da venda direto.</div>
+                  <div className="acn-nop-aviso-erro">O fluxo misto precisa de 2 ou mais unidades: aumente a quantidade, ou escolha o fluxo da venda direto.</div>
                 )}
                 {/* 01/12/2026: Rádio sem veículo escolhido não passa pelo PCP; a faixa diz para onde a OP vai com o fluxo que está escolhido (RadioSemVeiculo.ts) */}
                 {rotaDoRadio && (
                   <div className="acn-nop-fluxo-aj" data-teste="radio-sem-veiculo" data-rota={rotaDoRadio}>
                     {rotaDoRadio === 'adaptacao'
-                      ? '📡 Rádio sem veículo: a OP não passa pelo PCP nem pela Adaptação. O Telecom separa e ela segue para a liberação do Comercial, sem frete.'
-                      : '📡 Rádio sem veículo: a OP vai direto para o Telecom, sem passar pelo PCP. O Telecom separa, embala e abre o frete.'}
+                      ? 'Rádio sem veículo: a OP não passa pelo PCP nem pela Adaptação. O Telecom separa e ela segue para a liberação do Comercial, sem frete.'
+                      : 'Rádio sem veículo: a OP vai direto para o Telecom, sem passar pelo PCP. O Telecom separa, embala e abre o frete.'}
                     {' '}Se o rádio será instalado num carro, escolha o veículo mais abaixo e a OP segue o caminho de sempre, pelo PCP.
                   </div>
                 )}
@@ -1232,8 +1217,8 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
 
               {modoErroEf && (
                 <div className="acn-nop-aviso-erro">
-                  ⚠️ Não foi possível conferir se este tipo de venda exige o veículo ({modoErroEf}).{' '}
-                  <Botao className="acn-nop-b acn-nop-lnk" onClick={() => setTentativaModo(n => n + 1)}>Tentar de novo</Botao>
+                  Não foi possível conferir se este tipo de venda exige o veículo ({modoErroEf}).{' '}
+                  <Botao className="acn-nop-lnk" variante="discreto" pequeno onClick={() => setTentativaModo(n => n + 1)}>Tentar de novo</Botao>
                 </div>
               )}
 
@@ -1243,13 +1228,13 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   qualquer fluxo que termine com a mercadoria saindo daqui. */}
               {precisaFrete && (
                 <div className="acn-nop-frete-box">
-                  <div className="acn-nop-rot">🚚 Frete *</div>
+                  <div className="acn-label acn-nop-rot">Frete *</div>
                   <div className="acn-nop-togs">
                     {[
                       { v:'CIF', label:'CIF — a empresa paga o frete' },
                       { v:'FOB', label:'FOB — o cliente paga o frete' },
                     ].map(opt => (
-                      <Botao key={opt.v} className={'acn-nop-b acn-nop-frete' + (form.frete_responsavel === opt.v ? ' sel' : '')}
+                      <Botao key={opt.v} className={'acn-nop-esc' + (form.frete_responsavel === opt.v ? ' sel' : '')} aria-pressed={form.frete_responsavel === opt.v}
                         onClick={() => setF('frete_responsavel', opt.v)}>
                         {opt.label}
                       </Botao>
@@ -1268,12 +1253,12 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   própria OPL; é o dado que o aproveitamento de frete vai usar. */}
               <div className="acn-nop-gr g211">
                 <div>
-                  <div className="acn-nop-rot">Cidade de Entrega</div>
+                  <div className="acn-label acn-nop-rot">Cidade de Entrega</div>
                   <input className="acn-input acn-nop-w" placeholder={exigeEnderecoCompleto(form.tipo_projeto, fluxoEf, form.frete_responsavel) ? 'Obrigatório (frete por conta da empresa)' : 'Opcional — pode preencher depois'}
                     value={form.destino_cidade} onChange={e => setF('destino_cidade', e.target.value)} />
                 </div>
                 <div>
-                  <div className="acn-nop-rot">UF</div>
+                  <div className="acn-label acn-nop-rot">UF</div>
                   <select className="acn-input acn-nop-w" value={form.destino_uf}
                     onChange={e => setF('destino_uf', e.target.value)}>
                     <option value="">—</option>
@@ -1281,7 +1266,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   </select>
                 </div>
                 <div>
-                  <div className="acn-nop-rot">CEP</div>
+                  <div className="acn-label acn-nop-rot">CEP</div>
                   <CampoCep valor={form.destino_cep} onChange={v => setF('destino_cep', v)} estilo={{ width:'100%' }} rotulo="CEP de entrega"
                     onResultado={(r) => { if (r.status === 'ok') { setF('destino_cidade', r.cidade); setF('destino_uf', r.uf); } }} />
                 </div>
@@ -1291,32 +1276,32 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   e é o que a Logística vê na cotação. Cidade, UF e CEP acima passam a ser obrigatórios junto. */}
               {form.tipo === 'OP' && exigeEnderecoCompleto(form.tipo_projeto, fluxoEf, form.frete_responsavel) && (
                 <div className="acn-nop-frete-box">
-                  <div className="acn-nop-rot">📍 Endereço de entrega * <span className="acn-nop-rot-leve">— a Logística cota o frete com estes dados; confira com o cliente</span></div>
+                  <div className="acn-label acn-nop-rot">Endereço de entrega * <span className="acn-nop-rot-leve">— a Logística cota o frete com estes dados; confira com o cliente</span></div>
                   <div className="acn-nop-gr g211">
                     <div>
-                      <div className="acn-nop-rot">Rua *</div>
+                      <div className="acn-label acn-nop-rot">Rua *</div>
                       <input className="acn-input acn-nop-w" value={form.destino_logradouro} onChange={e => setF('destino_logradouro', e.target.value)} />
                     </div>
                     <div>
-                      <div className="acn-nop-rot">Número *</div>
+                      <div className="acn-label acn-nop-rot">Número *</div>
                       <input className="acn-input acn-nop-w" value={form.destino_numero} onChange={e => setF('destino_numero', e.target.value)} />
                     </div>
                     <div>
-                      <div className="acn-nop-rot">Bairro *</div>
+                      <div className="acn-label acn-nop-rot">Bairro *</div>
                       <input className="acn-input acn-nop-w" value={form.destino_bairro} onChange={e => setF('destino_bairro', e.target.value)} />
                     </div>
                   </div>
                   <div className="acn-nop-gr g3">
                     <div>
-                      <div className="acn-nop-rot">Complemento *</div>
+                      <div className="acn-label acn-nop-rot">Complemento *</div>
                       <input className="acn-input acn-nop-w" placeholder="Se não houver: sem complemento" value={form.destino_complemento} onChange={e => setF('destino_complemento', e.target.value)} />
                     </div>
                     <div>
-                      <div className="acn-nop-rot">Quem recebe *</div>
+                      <div className="acn-label acn-nop-rot">Quem recebe *</div>
                       <input className="acn-input acn-nop-w" value={form.destino_destinatario} onChange={e => setF('destino_destinatario', e.target.value)} />
                     </div>
                     <div>
-                      <div className="acn-nop-rot">Telefone de quem recebe *</div>
+                      <div className="acn-label acn-nop-rot">Telefone de quem recebe *</div>
                       <CampoTelefone className="acn-input acn-nop-w" valor={form.destino_telefone} onChange={v => setF('destino_telefone', v)} />
                     </div>
                   </div>
@@ -1327,7 +1312,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   e sem dados por veículo. Avisa, para não parecer que sumiu. */}
               {Number(form.quantidade) > 1 && soEnvio(fluxoEf) && (
                 <div className="acn-nop-env-nota">
-                  📦 <strong>Envio:</strong> será criada <strong>1 OP com quantidade {form.quantidade}</strong>, sem lote —
+                  <strong>Envio:</strong> será criada <strong>1 OP com quantidade {form.quantidade}</strong>, sem lote —
                   como não passa pela produção, não há veículo para acompanhar um a um.
                 </div>
               )}
@@ -1336,7 +1321,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
               {Number(form.quantidade) > 1 && !soEnvio(fluxoEf) && (
                 <div className="acn-nop-lote">
                   <div className="acn-nop-lote-tit">
-                    🚗 Dados por Veículo (desmembramento)
+                    Dados por Veículo (desmembramento)
                   </div>
                   {/* Lote misto: grupos de veículos com serviços diferentes */}
                   {!ehFluxoMisto && (
@@ -1357,7 +1342,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   <div className="acn-nop-lote-bts">
                     {[{ misto:false, rotulo:'Lote igual', ajuda:'Todos os carros iguais — informe só a quantidade' },
                       { misto:true,  rotulo:'Lote customizável', ajuda:'Carro a carro: veículo e itens podem variar' }].map(op => (
-                      <Botao key={op.rotulo} title={op.ajuda} className={'acn-nop-b acn-nop-lote-bt' + (loteMisto === op.misto ? ' sel' : '')}
+                      <Botao key={op.rotulo} title={op.ajuda} className={'acn-nop-esc' + (loteMisto === op.misto ? ' sel' : '')} aria-pressed={loteMisto === op.misto}
                         onClick={() => {
                           setLoteMisto(op.misto);
                           if (op.misto) setGrupos(grupoInicial(Number(form.quantidade) || 1, form.resumo_servicos || '', form.itens_vendidos || []));
@@ -1449,32 +1434,32 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                   (documentos); não se recadastra item aqui. */}
               {ehVendaEnvio ? (<>
                 <div className="acn-nop-bl">
-                  <div className="acn-nop-rot">Valor Total (R$)</div>
+                  <div className="acn-label acn-nop-rot">Valor Total (R$)</div>
                   <CampoMoeda className="acn-input acn-nop-w" placeholder="Ex: 45000"
                     value={form.valor_total} onChange={reais => setF('valor_total', reais)} />
                 </div>
               </>) : (<>
               <div className="acn-nop-gr g3">
                 <div>
-                  <div className="acn-nop-rot">Placa</div>
+                  <div className="acn-label acn-nop-rot">Placa</div>
                   <input className="acn-input acn-nop-w" placeholder="Ex: ABC-1234"
                     value={form.placa} onChange={e => setF('placa', e.target.value.toUpperCase())} />
                 </div>
                 <div>
-                  <div className="acn-nop-rot">Chassi</div>
+                  <div className="acn-label acn-nop-rot">Chassi</div>
                   <input className="acn-input acn-nop-w" placeholder="Opcional"
                     value={form.chassi} onChange={e => setF('chassi', e.target.value)} />
                 </div>
                 <div>
-                  <div className="acn-nop-rot">Modelo</div>
+                  <div className="acn-label acn-nop-rot">Modelo</div>
                   {form.tipo_projeto === 'Reboque' ? (
                     mostrandoNovoModelo ? (
                       <div className="acn-nop-mod">
                         <input className="acn-input acn-nop-w" placeholder="Nome do novo modelo"
                           value={novoModeloReboque} onChange={e => setNovoModeloReboque(e.target.value)} autoFocus
                           onKeyDown={e => e.key === 'Enter' && salvarNovoModeloReboque()} />
-                        <Botao variante="primario" className="acn-nop-b acn-nop-mod-ok" onClick={salvarNovoModeloReboque}>✓</Botao>
-                        <Botao variante="secundario" className="acn-nop-b acn-nop-mod-x" onClick={() => { setMostrandoNovoModelo(false); setNovoModeloReboque(''); }}>✕</Botao>
+                        <Botao variante="primario" className="acn-nop-mod-ok" icone={mdiCheck} title="Salvar o modelo" aria-label="Salvar o modelo" onClick={salvarNovoModeloReboque} />
+                        <Botao variante="secundario" className="acn-nop-mod-x" onClick={() => { setMostrandoNovoModelo(false); setNovoModeloReboque(''); }} icone={mdiClose} title="Desistir do novo modelo" aria-label="Desistir do novo modelo" />
                       </div>
                     ) : (
                       <>
@@ -1482,9 +1467,9 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                         onChange={e => { if (e.target.value === '___NOVO___') setMostrandoNovoModelo(true); else setF('modelo', e.target.value); }}>
                         <option value="">— Selecione o modelo —</option>
                         {modelosReboque.map(m => <option key={m.id} value={m.nome}>{m.nome}</option>)}
-                        <option value="___NOVO___">➕ Novo modelo...</option>
+                        <option value="___NOVO___">Novo modelo...</option>
                       </select>
-                      {modelosErro && <div className="acn-nop-modelos-erro">⚠️ Não foi possível carregar os modelos de reboque ({modelosErro}).</div>}
+                      {modelosErro && <div className="acn-nop-modelos-erro">Não foi possível carregar os modelos de reboque ({modelosErro}).</div>}
                       </>
                     )
                   ) : (
@@ -1518,14 +1503,14 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
               </div>
               <div className="acn-nop-gr g2">
                 <div>
-                  <div className="acn-nop-rot">Valor Total (R$)</div>
+                  <div className="acn-label acn-nop-rot">Valor Total (R$)</div>
                   <CampoMoeda className="acn-input acn-nop-w" placeholder="Ex: 45000"
                     value={form.valor_total} onChange={reais => setF('valor_total', reais)} />
                 </div>
                 {/* 25/11/2026: a OP só de serviço de terceiro não tem mão de obra nem previsão de chegada do veículo */}
                 {!soServicoDeTerceiro && (
                 <div>
-                  <div className="acn-nop-rot">Valor M.O. (R$)</div>
+                  <div className="acn-label acn-nop-rot">Valor M.O. (R$)</div>
                   <CampoMoeda className="acn-input acn-nop-w" placeholder="Ex: 12000"
                     value={form.valor_mao_de_obra} onChange={reais => setF('valor_mao_de_obra', reais)} />
                 </div>
@@ -1533,13 +1518,13 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
               </div>
               {!soServicoDeTerceiro && (<>
               <div className="acn-nop-bl">
-                <div className="acn-nop-rot">Valor M.O. Serralheria (R$)</div>
+                <div className="acn-label acn-nop-rot">Valor M.O. Serralheria (R$)</div>
                 <CampoMoeda className="acn-input acn-nop-w" placeholder="Ex: 5000"
                   value={form.valor_mao_de_obra_serralheria} onChange={reais => setF('valor_mao_de_obra_serralheria', reais)} />
               </div>
 
               <div className="acn-nop-bl">
-                <div className="acn-nop-rot">Previsão de chegada do veículo</div>
+                <div className="acn-label acn-nop-rot">Previsão de chegada do veículo</div>
                 <input type="date" className="acn-input acn-nop-w"
                   value={form.data_chegada_veiculo} onChange={e => setF('data_chegada_veiculo', e.target.value)} />
               </div>
@@ -1553,10 +1538,10 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                     onChange={e => setF('servico_terceiro', e.target.checked)}
                     className="acn-nop-st-chk" />
                   <span className={'acn-nop-st-tit' + (form.servico_terceiro ? ' ativo' : '')}>
-                    {soServicoDeTerceiro ? '🛠️ Serviço de Terceiro desta OP (é a OP inteira)' : '⚠️ Necessita Serviço de Terceiro'}
+                    {soServicoDeTerceiro ? 'Serviço de Terceiro desta OP (é a OP inteira)' : 'Necessita Serviço de Terceiro'}
                   </span>
                   {form.servico_terceiro && !soServicoDeTerceiro && (
-                    <span className="acn-nop-st-chip">ATENÇÃO</span>
+                    <SeloVn tom="atencao">Atenção</SeloVn>
                   )}
                 </label>
 
@@ -1600,12 +1585,12 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           {/* Resumo dos Serviços — OP (no lote misto, cada unidade usa o do seu grupo) */}
           {isOP && loteEhMisto && (
             <div className="acn-nop-lm-aviso">
-              🧩 Lote misto: o resumo dos serviços e os itens vendidos de cada unidade vêm do seu grupo (acima, em Dados por Veículo).
+              Lote misto: o resumo dos serviços e os itens vendidos de cada unidade vêm do seu grupo (acima, em Dados por Veículo).
             </div>
           )}
           {isOP && !loteEhMisto && (
             <div className="acn-nop-bl">
-              <div className="acn-nop-rot">Resumo dos Serviços a serem executados</div>
+              <div className="acn-label acn-nop-rot">Resumo dos Serviços a serem executados</div>
               <textarea className="acn-input acn-nop-w acn-nop-ta acn-nop-ta-auto" rows={3}
                 placeholder="Descreva os serviços que serão executados nesta OP..."
                 value={form.resumo_servicos} onChange={e => setF('resumo_servicos', e.target.value)}
@@ -1618,20 +1603,20 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
             <>
               <div className="acn-nop-gr g2">
                 <div>
-                  <div className="acn-nop-rot">Tipo de Serviço *</div>
+                  <div className="acn-label acn-nop-rot">Tipo de Serviço *</div>
                   <select className="acn-input acn-nop-w" value={form.tipo_servico}
                     onChange={e => setF('tipo_servico', e.target.value)}>
                     {TIPOS_OS.map(t => <option key={t} value={t}>{t}</option>)}
                   </select>
                 </div>
                 <div>
-                  <div className="acn-nop-rot">Equipamento</div>
+                  <div className="acn-label acn-nop-rot">Equipamento</div>
                   <input className="acn-input acn-nop-w" placeholder="Ex: Rádio Motorola APX"
                     value={form.equipamento} onChange={e => setF('equipamento', e.target.value)} />
                 </div>
               </div>
               <div className="acn-nop-bl">
-                <div className="acn-nop-rot">Descrição do problema / serviço *</div>
+                <div className="acn-label acn-nop-rot">Descrição do problema / serviço *</div>
                 <textarea className="acn-input acn-nop-w acn-nop-ta" rows={3}
                   placeholder="Descreva o que precisa ser feito..."
                   value={form.descricao_problema} onChange={e => setF('descricao_problema', e.target.value)} />
@@ -1639,12 +1624,12 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
               {/* S3 (29/10/2026): a OS lançada aqui já vem vendida: sem cotação, vai direto para a execução; o valor é o da venda e é o que o Fiscal fatura */}
               <div className="acn-nop-gr g2">
                 <div>
-                  <div className="acn-nop-rot">Valor Total (R$){crmCard && form.valor_total && <span className="acn-nop-rot-sub"> · vem da venda do card</span>}</div>
+                  <div className="acn-label acn-nop-rot">Valor Total (R$){crmCard && form.valor_total && <span className="acn-nop-rot-sub"> · vem da venda do card</span>}</div>
                   <CampoMoeda className="acn-input acn-nop-w" placeholder="Ex: 450" aria-label="Valor total da OS"
                     value={form.valor_total} onChange={reais => setF('valor_total', reais)} />
                 </div>
                 <div>
-                  <div className="acn-nop-rot">Quem executa *</div>
+                  <div className="acn-label acn-nop-rot">Quem executa *</div>
                   <select className="acn-input acn-nop-w" value={form.quem_executa} aria-label="Quem executa a OS"
                     onChange={e => setF('quem_executa', e.target.value)}>
                     {Object.entries(ROTULOS_QUEM_EXECUTA).map(([v, r]) => <option key={v} value={v}>{r}</option>)}
@@ -1658,7 +1643,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
                 {crmCard?.numero_pv ? ` Pedido de venda ${numeroPvParaOS(crmCard.numero_pv)}.` : ''}
               </div>
               <div className="acn-nop-bl">
-                <div className="acn-nop-rot">Resumo dos Serviços a serem executados</div>
+                <div className="acn-label acn-nop-rot">Resumo dos Serviços a serem executados</div>
                 <textarea className="acn-input acn-nop-w acn-nop-ta acn-nop-ta-auto" rows={3}
                   placeholder="Descreva os serviços que serão executados nesta OS..."
                   value={form.resumo_servicos} onChange={e => setF('resumo_servicos', e.target.value)}
@@ -1670,13 +1655,13 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           {/* Campos comuns */}
           <div className="acn-nop-gr g2">
             <div>
-              <div className="acn-nop-rot">Data de Entrada *</div>
+              <div className="acn-label acn-nop-rot">Data de Entrada *</div>
               <input type="date" className="acn-input acn-nop-w"
                 value={form.data_entrada} onChange={e => setF('data_entrada', e.target.value)} />
             </div>
             {temUnidadeDeEnvio && (
               <div>
-                <div className="acn-nop-rot">{ehFluxoMisto ? 'Prazo de Entrega das unidades de envio *' : 'Prazo de Entrega *'}</div>
+                <div className="acn-label acn-nop-rot">{ehFluxoMisto ? 'Prazo de Entrega das unidades de envio *' : 'Prazo de Entrega *'}</div>
                 <input type="date" className="acn-input acn-nop-w"
                   value={form.prazo_entrega} onChange={e => setF('prazo_entrega', e.target.value)} />
                 {form.tipo === 'OP' && <div className="acn-ajuda">É a data prometida ao cliente: depois só muda com motivo.</div>}
@@ -1684,7 +1669,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
             )}
             {temUnidadeDeAdaptacao && (
               <div>
-                <div className="acn-nop-rot">{temUnidadeDeEnvio ? 'Prazo após a chegada do veículo (dias) — unidades da adaptação *' : 'Prazo após a chegada do veículo (dias) *'}</div>
+                <div className="acn-label acn-nop-rot">{temUnidadeDeEnvio ? 'Prazo após a chegada do veículo (dias) — unidades da adaptação *' : 'Prazo após a chegada do veículo (dias) *'}</div>
                 <input className="acn-input acn-nop-w" inputMode="numeric" autoComplete="off" maxLength={4} placeholder="Ex.: 30"
                   value={form.prazo_dias_apos_chegada} onChange={e => setF('prazo_dias_apos_chegada', somenteDigitos(e.target.value))} />
                 <div className="acn-ajuda">
@@ -1702,7 +1687,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
 
           {form.tipo === 'OP' && (
             <div className="acn-nop-bl">
-              <div className="acn-nop-rot">Prazo de Garantia</div>
+              <div className="acn-label acn-nop-rot">Prazo de Garantia</div>
               <input className="acn-input acn-nop-w" maxLength={300}
                 placeholder="Ex: 12 meses a partir da entrega · 90 dias mão de obra, 1 ano equipamento"
                 value={form.prazo_garantia} onChange={e => setF('prazo_garantia', e.target.value)} />
@@ -1710,7 +1695,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           )}
 
           <div className="acn-nop-bl">
-            <div className="acn-nop-rot">Responsável *</div>
+            <div className="acn-label acn-nop-rot">Responsável *</div>
             <ColaboradorSelect departamentos={DEPTOS.comercial}
               value={form.responsavel}
               onChange={v => setF('responsavel', v)}
@@ -1719,7 +1704,7 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           </div>
 
           <div className="acn-nop-bl">
-            <div className="acn-nop-rot">Observações</div>
+            <div className="acn-label acn-nop-rot">Observações</div>
             <textarea className="acn-input acn-nop-w acn-nop-ta" rows={2}
               placeholder="Observações adicionais..."
               value={form.observacoes} onChange={e => setF('observacoes', e.target.value)} />
@@ -1728,33 +1713,12 @@ export default function NovaOpOsModal({ isOpen, onClose, onSaved, currentUser, c
           {/* Vínculo CRM */}
           {crmCard && (
             <div className="acn-nop-vinc">
-              🔗 Esta {isOP ? 'OP' : 'OS'} será vinculada ao card CRM: <strong>{crmCard.titulo}</strong>
+              Esta {isOP ? 'OP' : 'OS'} será vinculada ao card CRM: <strong>{crmCard.titulo}</strong>
             </div>
           )}
 
-          {erro && (
-            <div className="acn-nop-erro">
-              ⚠️ {erro}
-            </div>
-          )}
-        </div>
-
-        {/* Footer */}
-        {linhaDoQueFalta.total > 0 && (
-          <div className={'acn-nop-falta' + (tentou ? ' acn-txt-erro' : '')} data-teste="falta-nova-op" data-total={linhaDoQueFalta.total} role={tentou ? 'alert' : undefined}>
-            Falta: {linhaDoQueFalta.mostradas.join(' · ')}{linhaDoQueFalta.restantes > 0 && ` e mais ${linhaDoQueFalta.restantes}`}
-          </div>
-        )}
-        <div className="acn-nop-rodape">
-          <Botao variante="secundario" className="acn-nop-b-rod" onClick={fecharPerguntando} disabled={salvando}>
-            Cancelar
-          </Botao>
-          <Botao variante="primario" className="acn-nop-b-rod acn-nop-b-rod-p" onClick={salvar} disabled={salvando}>
-            {salvando ? 'Salvando...' : `✅ Criar ${isOP ? 'OP' : 'OS'}`}
-          </Botao>
-        </div>
-      </div>
-    </div>
+          {erro && <FaixaVn tom="ruim"><span className="acn-nop-erro">{erro}</span></FaixaVn>}
+    </JanelaVn>
     </OndeDoPedido.Provider>
   );
 }

@@ -310,7 +310,7 @@ export default function VendasTelecomTab({ currentUser }: { currentUser: Usuario
           onFechar={() => setFechar(null)}
           onGravado={async (cardAtualizado: CardCrm) => { setFechar(null); await carregar(true); setNovaOp(cardAtualizado); }} />
       )}
-      {/* a Nova OP ainda tem o visual dela (etapa 15): sai de dentro da tela nova para não misturar os dois */}
+      {/* a Nova OP abre por cima de tudo, fora da tela do Telecom */}
       {novaOp && createPortal(
         <NovaOpOsModal isOpen currentUser={currentUser} crmCard={novaOp} padroes={PADROES_DA_OP_TELECOM}
           onClose={() => { setNovaOp(null); carregar(true); }}
