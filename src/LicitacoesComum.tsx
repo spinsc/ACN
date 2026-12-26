@@ -349,4 +349,4 @@ export const COLUNAS_LISTA_LICITACOES = 'id,numero,nome_projeto,objeto_principal
 // CARD DE LICITAÇÃO
 // ─────────────────────────────────────────────────────────────────────────────
 // Família de cor de cada status — o card da lista e o relatório por status usam a mesma
-export const FAMILIA_STATUS_LICIT: Record<string, Familia> = { 'Aberta':'info', 'Em Andamento':'info', 'Vencida':'ok', 'Finalizada':'ok', 'Perdida':'erro', 'Descartada':'neutro', 'Suspenso':'atencao' };
+export const FAMILIA_STATUS_LICIT: Record<string, Familia> = { 'Aberta':'info', 'Em Andamento':'info', 'Vencida':'ok', 'Finalizada':'ok', 'Perdida':'neutro', 'Descartada':'neutro', 'Suspenso':'atencao' };

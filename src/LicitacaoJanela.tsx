@@ -32,6 +32,10 @@ import { podeEditarAtualizacao } from './utils/permissoes';
 import { idsQueNaoVieram, TEXTO_DE_OUTRO_SETOR } from './FormacaoFamilia';
 import { MarcaAtualizacaoEditada } from './AtualizacaoEditavel';
 import Icone from './Icone';
+// visual novo (etapa 16, 26/12/2026): a janela continua dividida, com os três modos, arrastar a divisão e minimizar; só a aparência mudou
+import { SeloVn } from './VisualNovo';
+import { tomDoStatus } from './LicitacoesLista';
+import './visual-novo-licitacoes.css';
 import { ModalSolicitarCompra } from './SolicitacaoCompra';
 import NovaOpOsModal from './NovaOpOsModal';
 import { ViagensLigadas } from './ViagemVinculos';
@@ -160,22 +164,22 @@ function ContatosSection({ licitacaoId, currentUser }: { licitacaoId: string; cu
   const renderFormContato = () => (
     <div className="acn-quadro acn-lic-form-contato">
       <div className="acn-grade-2">
-        <CampoRotulado rotulo="NOME *">{id => (
+        <CampoRotulado rotulo="Nome *">{id => (
           <input id={id} value={form.nome} onChange={e=>setF('nome',e.target.value)} className="acn-input acn-lic-cheio" placeholder="Nome" />
         )}</CampoRotulado>
-        <CampoRotulado rotulo="TIPO DE CONTATO">{id => (
+        <CampoRotulado rotulo="Tipo de contato">{id => (
           <select id={id} value={form.tipo_contato} onChange={e=>setF('tipo_contato',e.target.value)} className="acn-input acn-lic-cheio">
             <option value="">Selecione...</option>
             {TIPO_CONTATO_OPCOES.map(t => <option key={t}>{t}</option>)}
           </select>
         )}</CampoRotulado>
       </div>
-      <CampoRotulado rotulo="E-MAIL">{id => (
+      <CampoRotulado rotulo="E-mail">{id => (
         <input id={id} type="email" value={form.email} onChange={e=>setF('email',e.target.value)} className="acn-input acn-lic-cheio" placeholder="email@exemplo.com" />
       )}</CampoRotulado>
       <div>
         <div className="acn-label acn-lic-tel-cab">
-          <span>TELEFONES</span>
+          <span>Telefones</span>
           <Botao pequeno icone={mdiPlus} onClick={addTelefone}>Adicionar</Botao>
         </div>
         {(form.telefones||[]).map((tel: Livre, i: number) => (
@@ -192,7 +196,7 @@ function ContatosSection({ licitacaoId, currentUser }: { licitacaoId: string; cu
         ))}
       </div>
       <div>
-        <label className="acn-label">OBSERVAÇÃO</label>
+        <label className="acn-label">Observação</label>
         <RichTextInput value={form.observacao} onChange={(html: string)=>setF('observacao',html)}
           className="cheio" minHeight={40} placeholder="Observações... (selecione um trecho pra formatar)" />
       </div>
@@ -211,7 +215,7 @@ function ContatosSection({ licitacaoId, currentUser }: { licitacaoId: string; cu
     <div className="acn-lic-contatos">
       <div className="acn-lic-contatos-cab">
         <Botao variante="discreto" pequeno icone={expandido ? mdiChevronDown : mdiChevronRight} aria-expanded={expandido} onClick={() => setExpandido(e => !e)}>
-          CONTATOS DO PROCESSO * {contatos.length > 0 ? `(${contatos.length})` : ''}
+          Contatos do processo * {contatos.length > 0 ? `(${contatos.length})` : ''}
         </Botao>
         {!loading && !erroLeitura && !licitacaoTemContato(contatos) && (
           <Selo familia="atencao" ponto={false} title="O contato do cliente é obrigatório: nome e telefone ou e-mail">contato obrigatório</Selo>
@@ -666,7 +670,7 @@ function QuadroParceiros({ licitacaoId, parceiros, erro, aoMudar, currentUser, e
   const vencedor = parceiros.find((p) => p.vencedor);
   return (
     <div className="acn-quadro acn-lic-parceiros">
-      <div className="acn-quadro-titulo">PARCEIROS ({parceiros.length})</div>
+      <div className="acn-quadro-titulo">Parceiros ({parceiros.length})</div>
       {erro && <div className="acn-lic-parc-erro">Não foi possível ler os parceiros ({erro}). Recarregue a licitação antes de mexer neles.</div>}
       {!erro && !parceiros.length && <div className="acn-ajuda">Nenhum parceiro. Quando houver, cada um pode ter a sua formação de preços.</div>}
       {parceiros.map((p) => (
@@ -1524,7 +1528,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
   // ── Minimizado ────────────────────────────────────────────────────────────
   if (minimized) {
     return (
-      <div className="acn-lic-min">
+      <div className="acn-lic-min acn-vn">
         <div className="acn-lic-min-txt">
           <span className="acn-lic-min-st">{s}</span>
           <span className="acn-forte">{licit.numero} — {licit.nome_projeto}</span>
@@ -1540,7 +1544,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
 
   // ── Renderização principal ────────────────────────────────────────────────
   return (
-    <div className="modal-overlay acn-lic-overlay acn-lic-ov-card">
+    <div className="modal-overlay acn-vn acn-lic-overlay acn-lic-ov-card">
       <div ref={containerRef} className={'acn-lic-cont' + (isDragging ? ' arrastando' : '')}
         role="dialog" aria-modal="true" aria-label={'Licitação ' + (licit.numero || licit.nome_projeto || '')} tabIndex={-1}>
 
@@ -1550,13 +1554,13 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
           {/* Header */}
           <div className="acn-lic-cab" data-acn-familia={FAMILIA_STATUS_LICIT[s] || 'neutro'}>
             <div className="acn-lic-cab-info">
-              <div className="acn-lic-cab-linha1">{s.toUpperCase()} · {licit.classificacao} · {formEdit.faturamento_empresa||'ACN'}</div>
+              <div className="acn-lic-cab-linha1"><SeloVn tom={tomDoStatus(s)}>{s}</SeloVn><span>{licit.classificacao} · {formEdit.faturamento_empresa||'ACN'}</span></div>
               {/* 22/10/2026 (pedido do usuário): o nome do órgão saiu do cabeçalho; ele continua no campo "Nome completo do Órgão" do formulário */}
               <div className="acn-lic-cab-titulo">{licit.numero}</div>
               <div className="acn-lic-cab-orgao">{licit.orgao}</div>
             </div>
             <div className="acn-lic-cab-acoes">
-              <SeletorModoSplit modo={modoSplit} onModo={setModoSplit} estreita={janelaEstreita} escuro />
+              <SeletorModoSplit modo={modoSplit} onModo={setModoSplit} estreita={janelaEstreita} />
               <Botao variante="discreto" pequeno icone={mdiLink} title="Copiar o link desta licitação para colar numa mensagem ou e-mail" aria-label="Copiar o link desta licitação" onClick={() => copiarLinkDoRegistroComAviso('licitacoes', 'licitacao', licit.id, 'da licitação')} />
               <Botao variante="discreto" pequeno icone={mdiWindowMinimize} title="Minimizar" aria-label="Minimizar" onClick={() => setMinimized(true)} />
               <Botao variante="discreto" pequeno icone={mdiClose} title="Fechar" aria-label="Fechar" onClick={fecharModal} />
@@ -1586,7 +1590,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
             {MARCADORES.map(m => {
               const ligado = marcadores.includes(m);
               return (
-                <Botao key={m} pequeno variante={ligado ? 'perigo-sec' : 'secundario'} icone={ligado ? mdiCheck : undefined} aria-pressed={ligado}
+                <Botao key={m} pequeno variante={ligado ? 'primario' : 'secundario'} icone={ligado ? mdiCheck : undefined} aria-pressed={ligado}
                   title={AJUDA_MARCADOR[m]} onClick={() => toggleMarcador(m)}>
                   {m}
                 </Botao>
@@ -1622,7 +1626,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
 
             {(ehVencida || s === 'Finalizada' || herdadoTravado) && (
               <div className="acn-quadro acn-ct-na-licitacao">
-                <div className="acn-quadro-titulo">ATAS E CONTRATOS</div>
+                <div className="acn-quadro-titulo">Atas e contratos</div>
                 {!instrumentosLidos ? <p className="acn-ajuda">Não foi possível ler as atas e os contratos desta licitação agora.</p>
                   : !herdadoTravado ? <p className="acn-ajuda">Nenhuma ata ou contrato cadastrado. Cadastre para o sistema acompanhar a vigência e avisar o vencimento.</p>
                   : (
@@ -1688,7 +1692,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
 
             {/* PRAZOS */}
             <div className="acn-quadro">
-              <div className="acn-quadro-titulo">PRAZOS</div>
+              <div className="acn-quadro-titulo">Prazos</div>
               <div className="acn-grade-2">
                 <div className={campoCls('data_limite_proposta')}><FInput label="Limite Proposta" value={formEdit.data_limite_proposta} onChange={v=>setF('data_limite_proposta',v)} type="datetime-local" /></div>
                 <div className={campoCls('data_disputa')}><FInput label="Data/Hora de Disputa" value={formEdit.data_disputa} onChange={v=>setF('data_disputa',v)} type="datetime-local" /></div>
@@ -1704,7 +1708,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
               <div className="acn-lic-secao">
                 <Botao variante="discreto" pequeno icone={historicoExpandido ? mdiChevronDown : mdiChevronRight} aria-expanded={historicoExpandido}
                   onClick={() => setHistoricoExpandido(e => !e)}>
-                  HISTÓRICO ({licit.historico.length})
+                  Histórico ({licit.historico.length})
                 </Botao>
                 {historicoExpandido && [...(licit.historico||[])].reverse().slice(0,5).map((h, i: number) => (
                   <div key={i} className="acn-lic-hist" data-acn-familia={FAMILIA_STATUS_LICIT[h.status] || 'neutro'}>
@@ -1876,7 +1880,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
 
             {showAcoesVencida && (
               <div className="acn-quadro tom-ok acn-lic-vencida">
-                <div className="acn-lic-vencida-tit"><Icone path={mdiTrophyOutline} size={18} />VENCIDA! Emita os documentos:</div>
+                <div className="acn-lic-vencida-tit"><Icone path={mdiTrophyOutline} size={18} />Vencida! Emita os documentos:</div>
                 {pedidoEmitido ? (
                   <div className="acn-lic-pedido-ok"><Icone path={mdiCheckCircleOutline} size={16} />Pedido {pedidoEmitido} emitido!</div>
                 ) : (
@@ -1950,7 +1954,7 @@ export function LicitacaoModal({ licit: licitProp, currentUser, onClose, onRefre
                 {/* Era 5 botões lado a lado (quebrava em 2 linhas) — virou select
                     pra ocupar uma linha só (pedido do usuário em 24/09/2026). */}
                 {s === 'Em Andamento' && isAnalista && (
-                  <select value="" onChange={e => { if (e.target.value) setConfirmStatus(e.target.value); }} className="acn-input acn-lic-cheio acn-lic-mudar">
+                  <select value="" onChange={e => { if (e.target.value) setConfirmStatus(e.target.value); }} className="acn-input acn-lic-cheio acn-lic-mudar" aria-label="Mudar status para">
                     <option value="">Mudar status para...</option>
                     {['Vencida','Finalizada','Perdida','Descartada','Suspenso'].map(ns => (
                       <option key={ns} value={ns}>
