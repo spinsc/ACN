@@ -15,7 +15,8 @@ import { lerEstoqueDoRecebimento, lerItensDoEstoque, receberNoEstoque, SEM_ESTOQ
 import { EntradaNoEstoque } from './RecebimentoEstoqueTela';
 import { nomeDoPedido } from './NomeDoPedido';
 import { lerEntregas, entregasDoPedido, abertasDoPedido, chaveDaEntrega, itensComPosicao, esperadoDaEntrega, receberEntrega, atualizarPedidoAposRecebimento, dataBr, dataCurta, diaDe, lerEntregasDosPedidos, frasePorFornecedor } from './ComprasEntregas';
-import { hojeISO, diaISO, Botao, Abas, Chips, Selo, Faixa, MenuAcoes, type Familia } from './Interface';
+import { AbasVn, TelaVn } from './VisualNovo';   // visual novo (etapa 12, 25/12/2026)
+import { hojeISO, diaISO, Botao, Chips, Selo, Faixa, MenuAcoes, type Familia } from './Interface';
 import Icone from './Icone';
 import { mdiPackageDown, mdiClipboardTextClockOutline, mdiChartBar, mdiTruckOutline, mdiTrayArrowDown, mdiCheck, mdiAlertOutline, mdiPlus, mdiEyeOutline, mdiFilePdfBox, mdiImagePlusOutline, mdiClose, mdiTruckDeliveryOutline, mdiPrinterOutline, mdiTagOutline } from '@mdi/js';
 import QuadroRetornosDePatio from './RetornosDePatio';
@@ -1445,17 +1446,19 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
 
   const fmtDt = (d: unknown) => d ? String(d).slice(0, 10).split('-').reverse().join('/') : '—';   // o dia do texto AAAA-MM-DD: new Date() jogava para o dia anterior (fuso)
 
+  const abas = (
+    <AbasVn ativa={abaLog} onChange={setAbaLog} itens={[
+      { id: 'recebimento', rotulo: 'Aguardando Recebimento', icone: mdiPackageDown },
+      { id: 'historico',   rotulo: 'Histórico / Novo Registro', icone: mdiClipboardTextClockOutline },
+      { id: 'relatorio',   rotulo: 'Relatório IN/OUT', icone: mdiChartBar },
+      { id: 'fretes',      rotulo: 'Fretes', icone: mdiTruckOutline },
+    ]} />
+  );
+  if (abaLog === 'fretes') return <FretesPanel currentUser={currentUser} abas={abas} />;   // os Fretes têm barra e visões próprias
   return (
-    <div>
-      <Abas ativa={abaLog} onChange={setAbaLog} itens={[
-        { id: 'recebimento', rotulo: 'Aguardando Recebimento', icone: mdiPackageDown },
-        { id: 'historico',   rotulo: 'Histórico / Novo Registro', icone: mdiClipboardTextClockOutline },
-        { id: 'relatorio',   rotulo: 'Relatório IN/OUT', icone: mdiChartBar },
-        { id: 'fretes',      rotulo: 'Fretes', icone: mdiTruckOutline },
-      ]} />
-
+    <TelaVn className="acn-log" abas={abas} rola>
       {/* 26/10/2026: o que saiu da vistoria de pátio também volta pela Logística — o quadro de saídas aguardando retorno fica logo abaixo das compras a receber */}
-      {abaLog === 'recebimento' ? <><PainelRecebimento currentUser={currentUser} onRegistrarSemPedido={(rascunho) => { setForm({ ...FORM_VAZIO, data: hojeISO(), ...rascunho }); setFotos([]); setShowForm(true); setAbaLog('historico'); }} /><QuadroRetornosDePatio /></> : abaLog === 'relatorio' ? <RelatorioLogistica /> : abaLog === 'fretes' ? <FretesPanel currentUser={currentUser} /> : <>
+      {abaLog === 'recebimento' ? <><PainelRecebimento currentUser={currentUser} onRegistrarSemPedido={(rascunho) => { setForm({ ...FORM_VAZIO, data: hojeISO(), ...rascunho }); setFotos([]); setShowForm(true); setAbaLog('historico'); }} /><QuadroRetornosDePatio /></> : abaLog === 'relatorio' ? <RelatorioLogistica /> : <>
       <div className="sec-card">
         <div className="sec-hdr">
           <span>Logistica — Controle de Envio e Recebimento de Mercadorias</span>
@@ -1729,6 +1732,6 @@ export default function LogisticaTab({ currentUser }: { currentUser: UsuarioLoga
           </div>
         </div>
       )}
-    </div>
+    </TelaVn>
   );
 }

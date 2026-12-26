@@ -7,7 +7,11 @@
 import React, { useMemo, useState } from 'react';
 import { mdiCalendarClock, mdiCancel, mdiOpenInNew, mdiTruckCheckOutline } from '@mdi/js';
 import Icone from './Icone';
-import { Botao, BotaoFechar, Chips, Faixa, MenuAcoes, Selo } from './Interface';
+import { Botao, Chips, Faixa, MenuAcoes, Selo } from './Interface';
+import { AcoesVn, DadosVn, ParteVn, SeloVn, TituloVn, VisaoVn } from './VisualNovo';   // visual novo (etapa 12, 25/12/2026)
+import { JanelaVn } from './VisualNovoJanela';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import type { TomVn } from './VisualNovoRegras';
 import { SeriaisDaCarga } from './SeriaisDaCarga';
 import type { ItemMenu } from './Interface';
 import { mostrarAviso, pedirTexto } from './Feedback';
@@ -52,10 +56,12 @@ export function JanelaDaCombinacao({ titulo, alvo, inicial, onClose, aoGravar }:
   };
 
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-ret-jan" role="dialog" aria-label={titulo} data-teste="janela-combinar-retirada">
-        <div className="acn-modal-cab"><span className="modal-title">{titulo}</span><BotaoFechar onClick={onClose} /></div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn className="acn-ret-jan" tamanho="pequena" nome={titulo} titulo={titulo} teste="janela-combinar-retirada" onFechar={() => { if (!salvando) onClose(); }}
+      rodape={<>
+        <Botao variante="primario" icone={mdiCalendarClock} onClick={() => { void gravar(); }} disabled={salvando}>{salvando ? 'Registrando…' : 'Combinar a coleta'}</Botao>
+        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
+        <div className="acn-pcp-campos">
           <div className="acn-terc-campo">
             <label className="acn-label" htmlFor="ret-comb-quando">Coleta combinada para</label>
             <input id="ret-comb-quando" className="acn-input" type="datetime-local" min={limites.min} max={limites.max} value={form.combinada_para} onChange={e => set('combinada_para', e.target.value)} />
@@ -71,12 +77,7 @@ export function JanelaDaCombinacao({ titulo, alvo, inicial, onClose, aoGravar }:
           </div>
           {erro && <Faixa tom="erro">{erro}</Faixa>}
         </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
-          <Botao variante="primario" icone={mdiCalendarClock} onClick={() => { void gravar(); }} disabled={salvando}>{salvando ? 'Registrando…' : 'Combinar a coleta'}</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -118,10 +119,12 @@ export function JanelaDoRegistro({ titulo, alvo, opl, inicial, usuario, onClose,
   };
 
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro acn-ret-jan" role="dialog" aria-label={titulo} data-teste="janela-registrar-retirada">
-        <div className="acn-modal-cab"><span className="modal-title">{titulo}</span><BotaoFechar onClick={onClose} /></div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn className="acn-ret-jan" tamanho="pequena" nome={titulo} titulo={titulo} teste="janela-registrar-retirada" onFechar={() => { if (!salvando) onClose(); }}
+      rodape={<>
+        <Botao variante="primario" icone={mdiTruckCheckOutline} onClick={() => { void gravar(); }} disabled={salvando}>{salvando ? 'Registrando…' : 'Registrar a carga retirada'}</Botao>
+        <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
+      </>}>
+        <div className="acn-pcp-campos">
           <SeriaisDaCarga opl_id={opl.id} frete_id={alvo.frete_id} remessa_id={alvo.remessa_id} conferir />
           <div className="acn-terc-grade">
             <div className="acn-terc-campo">
@@ -144,12 +147,7 @@ export function JanelaDoRegistro({ titulo, alvo, opl, inicial, usuario, onClose,
           <CampoFotosDoEnvio fotos={fotos} onChange={setFotos} desativado={salvando} />
           {erro && <Faixa tom="erro">{erro}</Faixa>}
         </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose} disabled={salvando}>Cancelar</Botao>
-          <Botao variante="primario" icone={mdiTruckCheckOutline} onClick={() => { void gravar(); }} disabled={salvando}>{salvando ? 'Registrando…' : 'Registrar a carga retirada'}</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
 
@@ -206,8 +204,8 @@ export function RetiradaDoFrete({ frete, retirada, op, lidas, usuario, aoMudar }
   };
 
   return (
-    <div className="acn-quadro acn-ret-frete" data-teste="retirada-do-frete">
-      <div className="acn-quadro-titulo"><Icone path={mdiTruckCheckOutline} size={14} /> Retirada da carga</div>
+    <div className="acn-ret-frete" data-teste="retirada-do-frete">
+      <ParteVn titulo="Retirada da carga"><div className="acn-pcp-caixa">
       {lidas.erro && <Faixa tom="atencao">Não foi possível ler as retiradas: {lidas.erro}. Isso não quer dizer que ninguém tenha combinado ou registrado: atualize o quadro.</Faixa>}
       {!lidas.erro && !retirada && <p className="acn-ajuda">Ninguém combinou nem registrou a retirada desta carga. "Em trânsito" quer dizer que a transportadora foi escolhida; registre aqui quando a carga sair de fato.</p>}
       {selos.length > 0 && <div className="acn-selos">{selos.map(x => <Selo key={x.chave} familia={x.familia} ponto={false} title={x.dica}>{x.texto}</Selo>)}</div>}
@@ -226,6 +224,7 @@ export function RetiradaDoFrete({ frete, retirada, op, lidas, usuario, aoMudar }
         {!retirou && podeAgir && <Botao pequeno icone={mdiCalendarClock} disabled={!!lidas.erro} onClick={() => setJanela('combinar')}>{retirada?.combinada_para ? 'Mudar a coleta combinada' : 'Combinar a coleta'}</Botao>}
         {retirada && <Botao pequeno variante="perigo-sec" icone={mdiCancel} disabled={cancelando} onClick={() => { void cancelar(); }}>Cancelar o registro</Botao>}
       </div>
+      </div></ParteVn>
       {janela === 'combinar' && (
         <JanelaDaCombinacao titulo={`Coleta do frete — ${frete.descricao}`} alvo={alvo} onClose={() => setJanela(null)} aoGravar={aoMudar}
           inicial={{ combinada_para: instanteParaCampo(retirada?.combinada_para), quem_retira: retirada?.quem_retira ?? String(frete.transportadora ?? ''), volumes_embalados: volumesSugeridos(retirada, fretePequeno) }} />
@@ -239,13 +238,21 @@ export function RetiradaDoFrete({ frete, retirada, op, lidas, usuario, aoMudar }
 }
 
 // ═══ A VISÃO "RETIRADAS" ═════════════════════════════════════════════════════════════════════════════════════════════════════════════════════════
+/** Lista (com a carga ao lado) ou Tabela, lembrada neste navegador (25/12/2026). A tela dos fretes pergunta para saber se a página rola. */
+const VISOES_DAS_RETIRADAS = [{ id: 'lista', rotulo: 'Lista' }, { id: 'tabela', rotulo: 'Tabela' }];
+export function visaoDasRetiradas(): string { try { return localStorage.getItem('acn_retiradas_visao') === 'tabela' ? 'tabela' : 'lista'; } catch { return 'lista'; } }
+const guardarVisaoDasRetiradas = (v: string): void => { try { localStorage.setItem('acn_retiradas_visao', v); } catch { /* sem armazenamento: abre na lista */ } };
+const TOM_DO_SELO: Record<string, TomVn> = { erro: 'ruim', atencao: 'atencao', info: 'info', ok: 'bom' };
+
 type JanelaAberta = { tipo: 'combinar' | 'registrar'; linha: LinhaDaRetirada };
 
-export function RetiradasDaLogistica({ fretes, lidas, carregando, busca, usuario, aoRecarregar, aoAbrirFrete }: {
-  fretes: FreteLog[]; lidas: RetiradasLidas; carregando: boolean; busca: string; usuario: UsuarioLogado | null; aoRecarregar: () => void; aoAbrirFrete: (f: FreteLog) => void;
+export function RetiradasDaLogistica({ fretes, lidas, carregando, busca, usuario, aoRecarregar, aoAbrirFrete, aoTrocarVisao }: {
+  aoTrocarVisao: () => void; fretes: FreteLog[]; lidas: RetiradasLidas; carregando: boolean; busca: string; usuario: UsuarioLogado | null; aoRecarregar: () => void; aoAbrirFrete: (f: FreteLog) => void;
 }) {
   const [filtro, setFiltro] = useFiltroNoEndereco({ tela: 'logistica', chave: 'retirada', padrao: 'aguardando', aba: 'fretes', validar: v => FILTROS_DAS_RETIRADAS_VALIDOS.includes(v) });
   const [janela, setJanela] = useState<JanelaAberta | null>(null);
+  const [escolhida, setEscolhida] = useState<string | null>(null);   // a carga aberta ao lado, na Lista
+  const emLista = visaoDasRetiradas() === 'lista';
   const agoraMs = useMemo(() => Date.now(), [lidas, fretes]);   // eslint-disable-line react-hooks/exhaustive-deps
   const linhas = useMemo(() => montarLinhas({ retiradas: lidas.retiradas, ops: lidas.ops, fretes: fretes.map(paraFreteDaRetirada), agoraMs }), [lidas, fretes, agoraMs]);
   const buscadas = useMemo(() => linhas.filter(l => combinaComABusca(l, busca)), [linhas, busca]);
@@ -274,8 +281,56 @@ export function RetiradasDaLogistica({ fretes, lidas, carregando, busca, usuario
     { rotulo: 'Cancelar o registro', icone: mdiCancel, perigo: true, oculto: !l.retirada, onClick: () => { void cancelar(l); } },
   ];
 
+  const selosDe = (l: LinhaDaRetirada) => (l.origem === 'registro' ? selosDaRetirada(l.retirada, l.op, agoraMs)
+    : [{ chave: 'sem-registro', texto: 'Em trânsito, retirada não registrada', familia: 'atencao' as const, dica: 'O frete foi fechado com a transportadora, mas ninguém registrou que a carga saiu.' }]);
+  const volumesDe = (l: LinhaDaRetirada) => {
+    const r = l.retirada;
+    return r?.retirada_em && r.volumes_conferidos != null ? `${r.volumes_conferidos}${r.volumes_embalados != null && r.volumes_embalados !== r.volumes_conferidos ? ` de ${r.volumes_embalados}` : ''}`
+      : r?.volumes_embalados ?? l.frete?.quantidade_volumes ?? '—';
+  };
+  const botaoDaRetirada = (l: LinhaDaRetirada, pequeno: boolean) => l.situacao !== 'retirada' && (
+    <Botao pequeno={pequeno} variante="primario" icone={mdiTruckCheckOutline} disabled={!podeAgirNaLinha(l)} title={podeAgirNaLinha(l) ? undefined : 'Este frete não é de uma OP: a retirada só se registra para OPs.'} onClick={() => setJanela({ tipo: 'registrar', linha: l })}>Carga retirada</Botao>
+  );
+  const seloDoTipo = (l: LinhaDaRetirada) => <Selo familia={l.tipo === 'FOB' ? 'marca' : 'info'} ponto={false} title={l.tipo === 'FOB' ? 'O cliente retira a carga (frete por conta dele).' : 'A transportadora da empresa coleta a carga.'}>{l.tipo === 'FOB' ? 'FOB · o cliente retira' : 'CIF · transportadora'}</Selo>;
+  const cidadeDe = (l: LinhaDaRetirada) => [l.op?.destino_cidade, l.op?.destino_uf].filter(Boolean).join('/');
+  const vazio = (
+    <div className="acn-empty" data-teste="retiradas-vazio">
+      {linhas.length === 0
+        ? 'Nenhuma retirada registrada ainda. A OP FOB aparece aqui assim que é embalada; o frete da transportadora, quando alguém combina a coleta ou registra a carga retirada.'
+        : 'Nenhuma carga com este filtro.'}
+    </div>
+  );
+
+  const linhaDaLista = (l: LinhaDaRetirada) => {
+    const principal = [...selosDe(l)].sort((x, y) => Number(y.familia === 'erro') - Number(x.familia === 'erro'))[0];
+    const quando = l.retirada?.retirada_em ? `retirada em ${dataHoraBR(l.retirada.retirada_em)}` : l.retirada?.combinada_para ? `coleta ${dataHoraBR(l.retirada.combinada_para)}` : 'coleta não combinada';
+    return <ItemVn codigo={l.opl || l.frete?.descricao || '—'} selo={principal && <SeloVn tom={TOM_DO_SELO[principal.familia] ?? 'neutro'} title={principal.dica}>{principal.texto}</SeloVn>} titulo={l.cliente || undefined}
+      sub={[l.tipo, quando, l.retirada?.retirou_nome || l.retirada?.quem_retira || l.frete?.transportadora].filter(Boolean).join(' · ')} />;
+  };
+  const detalhe = (daLista: LinhaDaRetirada) => {
+    const l = linhas.find(x => x.chave === daLista.chave) ?? daLista;   // a última leitura, mesmo do que o filtro passou a esconder
+    const r = l.retirada;
+    return (
+      <div data-teste="detalhe-da-retirada" data-retirada={l.chave} data-situacao={l.situacao}>
+        <TituloVn selos={seloDoTipo(l)} sub={[l.cliente, cidadeDe(l)].filter(Boolean).join(' · ') || undefined}>{l.opl || l.frete?.descricao || '—'}</TituloVn>
+        <DadosVn dados={[
+          { rotulo: 'Coleta combinada para', valor: r?.combinada_para ? dataHoraBR(r.combinada_para) : '—' },
+          { rotulo: r?.retirou_nome ? 'Retirou' : 'Quem retira', valor: r?.retirou_nome || r?.quem_retira || '—' },
+          ...(r?.retirada_em ? [{ rotulo: 'Retirada em', valor: dataHoraBR(r.retirada_em) }] : []),
+          { rotulo: 'Volumes', valor: volumesDe(l) },
+          ...(l.frete?.transportadora ? [{ rotulo: 'Transportadora', valor: l.frete.transportadora }] : []),
+        ]} />
+        <AcoesVn fim={<MenuAcoes itens={menuDe(l)} rotulo="Mais ações da retirada" />}>{botaoDaRetirada(l, false)}</AcoesVn>
+        {selosDe(l).length > 0 && <ParteVn titulo="Situação"><ul className="acn-fre-situacao">{selosDe(l).map(x => <li key={x.chave}><SeloVn tom={TOM_DO_SELO[x.familia] ?? 'neutro'}>{x.texto}</SeloVn>{x.dica && <span>{x.dica}</span>}</li>)}</ul></ParteVn>}
+        {r?.observacao && <ParteVn titulo="Observação"><p className="acn-pcp-caixa">{r.observacao}</p></ParteVn>}
+      </div>
+    );
+  };
+
+  const temFaixas = !!lidas.erro || !!lidas.erroOps || resumo.atrasadas > 0;
   return (
-    <div className="acn-ret" data-teste="retiradas">
+    <div className="acn-ret" data-teste="retiradas" data-visao={emLista ? 'lista' : 'tabela'}>
+      {temFaixas && <div className="acn-ret-faixas">
       {lidas.erro && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={aoRecarregar}>Tentar de novo</Botao>}>
           Não foi possível ler as retiradas: {lidas.erro}. Isso não quer dizer que nenhuma carga esteja aguardando retirada.
@@ -291,50 +346,48 @@ export function RetiradasDaLogistica({ fretes, lidas, carregando, busca, usuario
           <strong>{resumo.atrasadas} carga{resumo.atrasadas === 1 ? '' : 's'} com a coleta combinada já vencida.</strong> Ninguém registrou que saiu: confirme com quem ia retirar e use "Carga retirada", ou combine outro dia.
         </Faixa></div>
       )}
-      <div className="acn-fre-filtros">
+      </div>}
+      <div className="acn-fre-filtros acn-ret-barra" data-aberta={emLista && escolhida ? '' : undefined}>
         <Chips rotulo="Filtrar retiradas" ativo={filtro} onChange={id => setFiltro(id || 'aguardando')}
           itens={FILTROS_DAS_RETIRADAS.map(x => ({ id: x.id, rotulo: x.rotulo, titulo: x.dica, contagem: lidas.erro ? undefined : contagem[x.id] }))} />
+        <VisaoVn rotulo="Como mostrar as retiradas" ativo={emLista ? 'lista' : 'tabela'} onChange={v => { guardarVisaoDasRetiradas(v); aoTrocarVisao(); }} itens={VISOES_DAS_RETIRADAS} />
       </div>
       {carregando && <div className="acn-empty">Lendo as retiradas…</div>}
-      {!carregando && !lidas.erro && visiveis.length === 0 && (
-        <div className="acn-empty" data-teste="retiradas-vazio">
-          {linhas.length === 0
-            ? 'Nenhuma retirada registrada ainda. A OP FOB aparece aqui assim que é embalada; o frete da transportadora, quando alguém combina a coleta ou registra a carga retirada.'
-            : 'Nenhuma carga com este filtro.'}
-        </div>
+      {!carregando && emLista && (
+        <ListaDetalhe<LinhaDaRetirada> itens={visiveis} chave={l => l.chave} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista de retiradas" linha={linhaDaLista} detalhe={detalhe}
+          avisoFora={lidas.erro ? null : undefined} aviso={visiveis.length ? undefined : lidas.erro ? <div className="acn-empty">Não foi possível ler: veja o aviso no alto.</div> : vazio}
+          semEscolha="Escolha uma carga da lista para ver a coleta combinada e registrar a retirada." />
       )}
-      {!carregando && visiveis.length > 0 && (
+      {!carregando && !emLista && !lidas.erro && visiveis.length === 0 && vazio}
+      {!carregando && !emLista && visiveis.length > 0 && (
         <div className="acn-rolagem">
           <table className="acn-tabela acn-densa acn-ret-lista">
             <thead><tr><th>Carga</th><th>Cliente</th><th>Coleta</th><th>Quem retira</th><th>Volumes</th><th>Situação</th><th>Ações</th></tr></thead>
             <tbody>
               {visiveis.map(l => {
-                const selos = l.origem === 'registro' ? selosDaRetirada(l.retirada, l.op, agoraMs) : [{ chave: 'sem-registro', texto: 'Em trânsito, retirada não registrada', familia: 'atencao' as const, dica: 'O frete foi fechado com a transportadora, mas ninguém registrou que a carga saiu.' }];
+                const selos = selosDe(l);
                 const critico = selos.some(s => s.familia === 'erro');
                 const r = l.retirada;
                 return (
                   <tr key={l.chave} data-retirada={l.chave} data-situacao={l.situacao} className={critico ? 'acn-linha-alerta' : undefined}>
                     <td>
                       <strong>{l.opl || '—'}</strong>
-                      <div className="acn-sub-info"><Selo familia={l.tipo === 'FOB' ? 'marca' : 'info'} ponto={false} title={l.tipo === 'FOB' ? 'O cliente retira a carga (frete por conta dele).' : 'A transportadora da empresa coleta a carga.'}>{l.tipo === 'FOB' ? 'FOB · o cliente retira' : 'CIF · transportadora'}</Selo></div>
+                      <div className="acn-sub-info">{seloDoTipo(l)}</div>
                     </td>
                     <td className="acn-texto-longo">
                       {l.cliente || '—'}
-                      {(l.op?.destino_cidade || l.op?.destino_uf) && <div className="acn-sub-info">{[l.op?.destino_cidade, l.op?.destino_uf].filter(Boolean).join('/')}</div>}
+                      {cidadeDe(l) && <div className="acn-sub-info">{cidadeDe(l)}</div>}
                       {l.frete?.transportadora && <div className="acn-sub-info">{l.frete.transportadora}</div>}
                     </td>
                     <td>{r?.combinada_para ? dataHoraBR(r.combinada_para) : <span className="acn-fraco">—</span>}</td>
                     <td className="acn-texto-longo">
                       {r?.retirou_nome ? <><strong>{r.retirou_nome}</strong><div className="acn-sub-info">retirou em {dataHoraBR(r.retirada_em)}</div></> : (r?.quem_retira || <span className="acn-fraco">—</span>)}
                     </td>
-                    <td className="acn-num">
-                      {r?.retirada_em && r.volumes_conferidos != null ? `${r.volumes_conferidos}${r.volumes_embalados != null && r.volumes_embalados !== r.volumes_conferidos ? ` de ${r.volumes_embalados}` : ''}`
-                        : r?.volumes_embalados ?? l.frete?.quantidade_volumes ?? '—'}
-                    </td>
+                    <td className="acn-num">{volumesDe(l)}</td>
                     <td>{selos.length > 0 && <div className="acn-selos">{selos.map(s => <Selo key={s.chave} familia={s.familia} ponto={false} title={s.dica}>{s.texto}</Selo>)}</div>}</td>
                     <td>
                       <div className="acn-acoes-linha quebra">
-                        {l.situacao !== 'retirada' && <Botao pequeno variante="primario" icone={mdiTruckCheckOutline} disabled={!podeAgirNaLinha(l)} title={podeAgirNaLinha(l) ? undefined : 'Este frete não é de uma OP: a retirada só se registra para OPs.'} onClick={() => setJanela({ tipo: 'registrar', linha: l })}>Carga retirada</Botao>}
+                        {botaoDaRetirada(l, true)}
                         <MenuAcoes itens={menuDe(l)} rotulo="Mais ações da retirada" />
                       </div>
                     </td>
