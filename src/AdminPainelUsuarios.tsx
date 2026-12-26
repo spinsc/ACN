@@ -61,7 +61,7 @@ const formVazio = (): Record<string, unknown> => ({
   nome: '', email: '', senha: '', perfil: 'Comercial', whatsapp: '', gestor_id: null, abas_permitidas: ['dashboard'],
   pode_autorizar_rh: false, permissoes_crm: [], permissoes_rh: [], permissoes_terceiros: [], recebe_alerta_analise: false, pode_aprovar_compra: false, ve_todas_tarefas_financeiro: false,
   pode_deletar_anexos: false, pode_postar_inicio: false, pode_gerir_terceiros: false, pode_excluir_op: false, pode_alterar_numero_op: false, pode_excluir_formacao: false,
-  pode_copiar_op: false, pode_excluir_registros: false, pode_corrigir_data_nota: false, ver_valores: true,
+  pode_copiar_op: false, pode_excluir_registros: false, pode_corrigir_data_nota: false, ver_valores: true, ver_saldos: false,
 });
 
 const formDoUsuario = (u: Usuario): Record<string, unknown> => ({
@@ -75,13 +75,14 @@ const formDoUsuario = (u: Usuario): Record<string, unknown> => ({
   pode_postar_inicio: u.pode_postar_inicio === true, pode_gerir_terceiros: u.pode_gerir_terceiros === true, pode_excluir_op: u.pode_excluir_op === true,
   pode_alterar_numero_op: u.pode_alterar_numero_op === true, pode_excluir_formacao: u.pode_excluir_formacao === true, pode_copiar_op: u.pode_copiar_op === true,
   pode_excluir_registros: u.pode_excluir_registros === true, pode_corrigir_data_nota: u.pode_corrigir_data_nota === true, ver_valores: u.ver_valores !== false,
+  ver_saldos: u.ver_saldos === true,
 });
 
 // o que se grava da pessoa (menos nome, e-mail, whatsapp e gestor, que cada gravação trata do seu jeito)
 const CAMPOS_DE_PERMISSAO = [
   'perfil', 'abas_permitidas', 'pode_autorizar_rh', 'pode_aprovar_compra', 've_todas_tarefas_financeiro', 'pode_deletar_anexos', 'pode_postar_inicio', 'pode_gerir_terceiros',
   'pode_excluir_op', 'pode_alterar_numero_op', 'pode_excluir_formacao', 'pode_copiar_op', 'pode_excluir_registros', 'pode_corrigir_data_nota', 'permissoes_crm', 'permissoes_rh', 'permissoes_terceiros',
-  'recebe_alerta_analise', 'ver_valores',
+  'recebe_alerta_analise', 'ver_valores', 'ver_saldos',
 ];
 const permissoesDoForm = (f: Record<string, Livre>): Record<string, Livre> => Object.fromEntries(CAMPOS_DE_PERMISSAO.map(c => [c, f[c]]));
 
@@ -288,6 +289,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
         pode_aprovar_compra: u.pode_aprovar_compra || false,
         eh_dev: u.eh_dev || false,
         ver_valores: u.ver_valores !== false,                      // R7 (13/10/2026): como o login monta (vazio vale "vê")
+        ver_saldos: u.ver_saldos === true,
         pode_deletar_anexos: u.pode_deletar_anexos === true,
         pode_postar_inicio: u.pode_postar_inicio === true,
         pode_gerir_terceiros: u.pode_gerir_terceiros === true,

@@ -38,6 +38,8 @@ export type FluxoLido = {
   hoje: string; inicio: string; prazoPadrao: number; prazoMudadoPor: string | null;
   contas: ContaDoFluxo[]; saldos: SaldoInformado[]; extratos: SaldoDoExtrato[]; movimentos: MovimentoDaConta[];
   notas_licitacao: NotaDeLicitacao[]; empenhos: EmpenhoDoFluxo[]; ops: OpDoFluxo[];
+  /** 26/12/2026, "Ver saldos e extratos": falso = o banco não mandou saldo, extrato nem movimento de conta (ausente = o banco ainda não diz, vale como antes) */
+  verSaldos?: boolean;
 };
 
 type Bruto = Record<string, unknown>;
@@ -75,7 +77,7 @@ export function lerFluxo(b: unknown): FluxoLido | null {
         frete_cobrado: numero(o.frete_cobrado), notas: o.notas.filter(ehObjeto).map(n => ({ num: numero(n.num) ?? 0, servico: n.servico === true, coberta: n.coberta === true })) } : null));
   if (!contas || !saldos || !extratos || !movimentos || !notas || !empenhos || !ops) return null;
   return { hoje: dia(b.hoje) as string, inicio: dia(b.inicio) || INICIO_DO_FLUXO, prazoPadrao: numero(b.config.prazo_padrao_dias) as number, prazoMudadoPor: texto(b.config.atualizado_por),
-    contas, saldos, extratos, movimentos, notas_licitacao: notas, empenhos, ops };
+    contas, saldos, extratos, movimentos, notas_licitacao: notas, empenhos, ops, verSaldos: b.ver_saldos !== false };
 }
 
 // ── Datas (texto AAAA-MM-DD, nunca o fuso do computador) ──────────────────────────────────

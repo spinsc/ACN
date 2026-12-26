@@ -17,6 +17,8 @@ export type UsuarioLogado = {
   perfil: string;
   /** a caixa "Ver valores": quem não tem não recebe dinheiro (ver PLANO_VER_VALORES_NO_BANCO.md) */
   ver_valores?: boolean;
+  /** "Ver saldos e extratos" dos bancos (só Admin ou quem tem a marca) */
+  ver_saldos?: boolean;
   /** abas que a pessoa abre; lista vazia ou nula = todas (a regra mora em `utils/permissoes.ts`) */
   abas_permitidas?: string[] | null;
   primeiro_acesso?: boolean;

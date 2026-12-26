@@ -4,6 +4,8 @@
 
 **Quando usar:** para conferir o extrato do banco com o que o sistema sabe: cada entrada e saída é ligada a uma venda, a uma compra ou a um centro de custo, ou é ignorada.
 
+A aba aparece para o Admin e para quem tem a permissão **Ver saldos e extratos dos bancos** (o Admin marca em Admin › Usuários).
+
 ![A tela de Conciliação bancária](img/15-conciliacao.jpg)
 
 **Importar o extrato**

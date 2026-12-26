@@ -40,6 +40,8 @@ Com **Todas as empresas**, o somado **não conta** o que uma empresa do grupo de
 
 > **Dica:** se a nota de um pedido de compra já chegou mas ainda não foi **ligada ao pedido**, a mesma compra pode aparecer duas vezes (a conta a pagar e a previsão). Ligue a nota na **Previsão dos pedidos** das contas a pagar.
 
+> **Atenção:** o **saldo dos bancos** só aparece para o Admin e para quem tem **Ver saldos e extratos dos bancos**. Sem essa permissão a tela mostra as entradas e as saídas, sem saldo, e o botão vira **Prazo das vendas**.
+
 ## Informar o saldo das contas
 
 **Quando usar:** para o fluxo partir do saldo certo. Faça de tempos em tempos; com mais de 3 dias sem atualizar, a tela avisa em vermelho.
