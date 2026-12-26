@@ -528,7 +528,7 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
   const nomeCentro = (id: string) => { const c = centros.find((x) => x.id === id); return c ? `${c.codigo} — ${c.nome}` : ''; };
   const lista = lancsDaEmpresa.filter(l => (!status || l.status === status) && (!busca.trim() || combinaBusca(`${l.descricao} ${l.documento || ''} ${l.valor} ${l.vinculo_descricao || ''}`, busca)));
   const anos = Array.from({ length: 4 }, (_, i) => String(hoje.getFullYear() - i));
-  const temSugestao = (l: Livre) => sugestoes(l, candidatos, usados).length > 0
+  const temSugestao = (l: Parameters<typeof sugestoes>[0]) => sugestoes(l, candidatos, usados).length > 0
     || sugerirDoFinanceiro({ valor: Number(l.valor), data: String(l.data), descricao: l.descricao || null, documento: l.documento || null, conta_id: l.conta_id || null }, financeiro, empresaDoLanc(l), usados).length > 0;
 
   return (
