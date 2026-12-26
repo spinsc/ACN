@@ -136,3 +136,12 @@ html body .acn-vn.acn-fis .acn-kpi.clicavel:not(#acn) { grid-template-columns: m
 /* com uma nota aberta em tela estreita, a área de soltar também sai do caminho */
 @container (max-width: 859px) { .acn-vn .acn-pcp-topo[data-aberta] > .acn-fcad-soltar[data-compacta] { display: none; } }
 .acn-fis .acn-fcad-guardar + .acn-faixa { margin-top: 10px; }
+/* "Números e explicação" em cima da lista: some enquanto o meio da tela já os mostra */
+.acn-fis-sobre > summary { display: flex; align-items: center; min-height: 32px; font-size: 13px; font-weight: 700; color: var(--acn-vn-link); cursor: pointer; }
+.acn-fis-sobre > summary::before { content: '▸'; margin-right: 6px; }
+.acn-fis-sobre[open] > summary::before { content: '▾'; }
+.acn-fis-sobre > div { max-height: 45vh; overflow-y: auto; }
+.acn-vn-ld:not([data-estreito])[data-mostra=lista] .acn-fis-sobre { display: none; }
+.acn-vn-ferramentas:has(> .acn-fis-sobre:only-child) { padding-block: 2px; }
+.acn-vn-ld:not([data-estreito])[data-mostra=lista] .acn-vn-ferramentas:has(> .acn-fis-sobre:only-child) { display: none; }
+@media (pointer: coarse) { .acn-fis-sobre > summary { min-height: 40px; } }

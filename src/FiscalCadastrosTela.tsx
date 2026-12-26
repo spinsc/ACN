@@ -31,8 +31,8 @@ import {
 import { AcoesVn, BarraVn, BuscaVn, CartaoVn, DadosVn, LinhaVn, ParteVn, SeloVn, TituloVn } from './VisualNovo';
 import { ItemVn, ListaDetalhe } from './VisualNovoLista';
 import { useListaOuTabela } from './VisualNovoUso';
-import { marcarDetalheGravado } from './JanelaFecharFora';
-import { AbaFis, JanelaFis, VisoesFis } from './FiscalPecasVn';
+import { marcarDetalheGravado, podeSairDoDetalhe } from './JanelaFecharFora';
+import { AbaFis, JanelaFis, SobreFis, VisoesFis } from './FiscalPecasVn';
 import './fiscal.css';
 import type { Cliente } from './DominioTipos';
 import type { Livre } from './LivreTipos';
@@ -155,7 +155,8 @@ function EmpresasEmitentes({ currentUser, podeEditar, visoes, ver, troca }: Prop
             {podeEditar && <AcoesVn><Botao variante="primario" icone={mdiPencilOutline} aria-label={`Editar ${e.codigo}`} onClick={() => setModal(e)}>Editar</Botao></AcoesVn>}
           </>); }}
           aviso={!dados.lido ? <div className="acn-empty">Carregando…</div> : vazia && <div className="acn-empty">Nenhuma empresa cadastrada.</div>}
-          semEscolha={<div className="acn-pcp-inicio"><p>Escolha uma empresa para ver o cadastro.</p>{ajuda}</div>} />
+          semEscolha={<div className="acn-pcp-inicio"><p>Escolha uma empresa para ver o cadastro.</p>{ajuda}</div>}
+          ferramentas={<SobreFis>{ajuda}</SobreFis>} />
       ) : (<>
         {ajuda}
       <div className="acn-rolagem">
@@ -266,7 +267,7 @@ function TransportadorasFiscais({ currentUser, podeEditar, visoes, ver, troca }:
       {naLista ? (
         <ListaDetalhe<Transportadora> itens={lista} chave={t => t.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de transportadoras"
           linha={t => <ItemVn codigo={t.nome} selo={<>{!t.ativo && <SeloVn>Inativa</SeloVn>}{!t.documento && <SeloVn tom="atencao">Sem CNPJ</SeloVn>}</>} titulo={t.razao_social && t.razao_social !== t.nome ? t.razao_social : undefined} sub={[formatarDocumento(t.documento), [t.cidade, t.uf].filter(Boolean).join(' / ')].filter(Boolean).join(' · ')} />}
-          detalhe={t => (<>
+          detalhe={vista => { const t = dados.lista.find(x => x.id === vista.id) ?? vista; return (<>
             <TituloVn selos={<>{!t.ativo && <SeloVn>Inativa</SeloVn>}{!t.documento && <SeloVn tom="atencao">Sem CNPJ</SeloVn>}</>} sub={t.razao_social && t.razao_social !== t.nome ? t.razao_social : undefined}>{t.nome}</TituloVn>
             <DadosVn dados={[{ rotulo: 'CNPJ / CPF', valor: formatarDocumento(t.documento) || '—' }, { rotulo: 'Inscrição estadual', valor: t.inscricao_estadual || '—' }, { rotulo: 'RNTRC (ANTT)', valor: t.rntrc || '—' }]} />
             <div className="acn-fis-cartoes">
@@ -279,9 +280,10 @@ function TransportadorasFiscais({ currentUser, podeEditar, visoes, ver, troca }:
               : <Botao icone={mdiRestore} aria-label={`Reativar ${t.nome}`} onClick={() => mudarAtivo(t, true)}>Reativar</Botao>}>
               <Botao variante="primario" icone={mdiPencilOutline} aria-label={`Editar ${t.nome}`} onClick={() => setModal({ t })}>Editar</Botao>
             </AcoesVn>}
-          </>)}
+          </>); }}
           aviso={!lista.length && <div className="acn-empty">{vazio}</div>}
-          semEscolha={<div className="acn-pcp-inicio"><p>Escolha uma transportadora para ver o cadastro.</p>{ajuda}</div>} />
+          semEscolha={<div className="acn-pcp-inicio"><p>Escolha uma transportadora para ver o cadastro.</p>{ajuda}</div>}
+          ferramentas={<SobreFis>{ajuda}</SobreFis>} />
       ) : (<>
         {ajuda}
       <div className="acn-rolagem">
@@ -323,6 +325,9 @@ function PendenciasDosClientes({ currentUser, visoes, ver, troca }: PropsDaVisao
   const [soPendentes, setSoPendentes] = useState('sim');
   const [aberto, setAberto] = useState<ClienteDaLista | null>(null);
   const carregar = async () => { setCarregando(true); const r = await lerPendenciasDosClientes(); setD({ ...r, clientes: r.clientes as ClienteDaLista[], lido: true }); setCarregando(false); };
+  // a ficha ao lado também lê de novo (e pergunta antes, se há algo digitado nela): senão salvar por cima dela desfaria o que outra pessoa, ou a ação em lote, gravou
+  const [versao, setVersao] = useState(0);
+  const atualizar = async () => { if (!await podeSairDoDetalhe()) return; setVersao(v => v + 1); await carregar(); };
   useEffect(() => { carregar(); }, []);
 
   const linhas = useMemo(() => d.clientes.map((c): LinhaCli => ({ c, falta: faltasDoCliente(d.fiscais.get(c.id)) })), [d]);
@@ -356,7 +361,7 @@ function PendenciasDosClientes({ currentUser, visoes, ver, troca }: PropsDaVisao
   return (
     <AbaFis visoes={visoes} rola={!naLista} aberta={!!escolhido}
       barra={<BarraVn direita={<>
-        <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
+        <Botao pequeno icone={mdiRefresh} onClick={atualizar} disabled={carregando}>Atualizar</Botao>
         <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtradas.length}>Baixar planilha</Botao>
         {troca}
       </>}>
@@ -366,7 +371,7 @@ function PendenciasDosClientes({ currentUser, visoes, ver, troca }: PropsDaVisao
         <Chips rotulo="Mostrar" ativo={soPendentes} onChange={setSoPendentes} itens={[{ id: 'sim', rotulo: 'Só com pendência' }, { id: 'nao', rotulo: 'Todos' }]} />
         {naLista && d.lido && <p className="acn-fis-resumo">{resumo.total} clientes · {resumo.completos} completos · {resumo.total - resumo.completos} com dado faltando</p>}
       </BarraVn>}
-      faixas={d.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler {d.erroClientes ? 'os clientes' : 'os dados fiscais'} ({d.erro}). {d.erroFiscal ? 'Os números abaixo estão errados: tudo apareceria como "faltando".' : 'A lista está incompleta.'}</Faixa>}>
+      faixas={d.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler {d.erroClientes ? 'os clientes' : 'os dados fiscais'} ({d.erro}). {d.erroFiscal ? 'Os números da tela estão errados: tudo apareceria como "faltando".' : 'A lista está incompleta.'}</Faixa>}>
       {naLista ? (
         <ListaDetalhe<LinhaCli> itens={filtradas.slice(0, LIMITE_NA_TELA)} chave={l => l.c.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de clientes"
           linha={({ c, falta }) => <ItemVn codigo={c.nome} selo={falta.length ? <SeloVn tom="atencao">Faltam {falta.length}</SeloVn> : <SeloVn tom="bom">Completo</SeloVn>}
@@ -374,10 +379,11 @@ function PendenciasDosClientes({ currentUser, visoes, ver, troca }: PropsDaVisao
           detalhe={({ c }) => (<>
             <TituloVn selos={<SeloVn>{c.tipo}</SeloVn>}>{c.nome}</TituloVn>
             <p className="acn-fcad-dica">{sobre(c)}</p>
-            <div className="acn-pcp-caixa acn-fis-ficha"><FiscalClienteCampos clienteId={c.id} currentUser={currentUser} podeEditar={podeEditar} aoSalvar={() => { marcarDetalheGravado(); void carregar(); }} /></div>
+            <div className="acn-pcp-caixa acn-fis-ficha"><FiscalClienteCampos key={versao} clienteId={c.id} currentUser={currentUser} podeEditar={podeEditar} aoSalvar={() => { marcarDetalheGravado(); void carregar(); }} /></div>
           </>)}
           aviso={!filtradas.length ? <div className="acn-empty">{vazio}</div> : limite}
-          semEscolha={<div className="acn-pcp-inicio"><p>Escolha um cliente para {podeEditar ? 'preencher' : 'ver'} os dados fiscais.</p>{numeros}{ajuda}</div>} />
+          semEscolha={<div className="acn-pcp-inicio"><p>Escolha um cliente para {podeEditar ? 'preencher' : 'ver'} os dados fiscais.</p>{numeros}{ajuda}</div>}
+          ferramentas={<SobreFis>{numeros}{ajuda}</SobreFis>} />
       ) : (<>
         {ajuda}
         {numeros}
@@ -440,6 +446,9 @@ function PendenciasDosItens({ currentUser, visoes, ver, troca }: PropsDaVisao) {
   const [aviso, setAviso] = useState<Aviso>(null);
   const [aplicando, setAplicando] = useState(false);
   const carregar = async () => { setCarregando(true); const r = await lerPendenciasDosItens(); setD({ ...r, itens: r.itens as ItemDaLista[], lido: true }); setCarregando(false); };
+  // a ficha ao lado também lê de novo (e pergunta antes, se há algo digitado nela): senão salvar por cima dela desfaria o que outra pessoa, ou a ação em lote, gravou
+  const [versao, setVersao] = useState(0);
+  const atualizar = async () => { if (!await podeSairDoDetalhe()) return; setVersao(v => v + 1); await carregar(); };
   useEffect(() => { carregar(); }, []);
 
   const linhas = useMemo(() => d.itens.map((it): LinhaItem => ({ it, falta: faltasDoItem(it, d.fiscais.get(it.id)) })), [d]);
@@ -459,11 +468,12 @@ function PendenciasDosItens({ currentUser, visoes, ver, troca }: PropsDaVisao) {
   const marcarFiltrados = () => setMarcados(new Set(filtradas.map(({ it }) => it.id)));
 
   const aplicar = async (campos: Parameters<typeof aplicarFiscalEmLote>[1], descricao: string) => {
-    if (aplicando || !marcados.size) return;
+    if (aplicando || !marcados.size || !await podeSairDoDetalhe()) return;
     if (!await confirmar(`Aplicar "${descricao}" a ${marcados.size} ${marcados.size === 1 ? 'item' : 'itens'}?\n\nSó esse campo muda: o que cada item já tinha nos outros campos fiscais fica como está.`)) return;
     setAplicando(true); setAviso(null);
     const r = await aplicarFiscalEmLote([...marcados], campos, currentUser);
     setAplicando(false);
+    setVersao(v => v + 1);
     if (!r.ok) { setAviso({ tom: 'erro', texto: r.erro }); await carregar(); return; }
     setAviso({ tom: 'ok', texto: `${r.gravados} ${r.gravados === 1 ? 'item atualizado' : 'itens atualizados'}${r.pulados ? ` (${r.pulados} já tinham CEST e ficaram de fora)` : ''}.` });
     setMarcados(new Set());
@@ -502,7 +512,7 @@ function PendenciasDosItens({ currentUser, visoes, ver, troca }: PropsDaVisao) {
   return (
     <AbaFis visoes={visoes} rola={!naLista} aberta={!!escolhido}
       barra={<BarraVn direita={<>
-        <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
+        <Botao pequeno icone={mdiRefresh} onClick={atualizar} disabled={carregando}>Atualizar</Botao>
         <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtradas.length}>Baixar planilha</Botao>
         {troca}
       </>}>
@@ -512,21 +522,21 @@ function PendenciasDosItens({ currentUser, visoes, ver, troca }: PropsDaVisao) {
         {naLista && d.lido && <p className="acn-fis-resumo">{resumo.total} itens ativos · {resumo.completos} completos · {resumo.total - resumo.completos} com dado faltando</p>}
       </BarraVn>}
       faixas={<>
-        {d.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler {d.erroItens ? 'os itens' : 'os dados fiscais'} ({d.erro}). {d.erroFiscal ? 'Os números abaixo estão errados: tudo apareceria como "faltando".' : 'A lista está incompleta.'}</Faixa>}
+        {d.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler {d.erroItens ? 'os itens' : 'os dados fiscais'} ({d.erro}). {d.erroFiscal ? 'Os números da tela estão errados: tudo apareceria como "faltando".' : 'A lista está incompleta.'}</Faixa>}
         {aviso && <Faixa tom={aviso.tom}>{aviso.texto}</Faixa>}
       </>}>
       {naLista ? (<>
         <ListaDetalhe<LinhaItem> itens={filtradas.slice(0, LIMITE_NA_TELA)} chave={l => l.it.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de itens"
-          ferramentas={lote}
           linha={({ it, falta }) => <ItemVn codigo={it.codigo || '—'} selo={falta.length ? <SeloVn tom="atencao">Faltam {falta.length}</SeloVn> : <SeloVn tom="bom">Completo</SeloVn>} titulo={it.nome}
             sub={it.ncm ? `NCM ${formatarNcm(it.ncm)}` : 'Sem NCM'} extra={falta.length > 0 && <small>Falta: {falta.map(rotulo).join(', ')}</small>} />}
           ladoDaLinha={podeEditar ? ({ it }) => <label className="acn-fis-marcar"><input type="checkbox" checked={marcados.has(it.id)} onChange={() => alternar(it.id)} aria-label={`Marcar ${it.nome}`} data-acn-nao-suja="" /></label> : undefined}
           detalhe={({ it }) => (<>
             <TituloVn>{it.nome}</TituloVn>
-            <div className="acn-pcp-caixa acn-fis-ficha"><FichaDoItem it={it} currentUser={currentUser} podeEditar={podeEditar} aoMudar={() => { marcarDetalheGravado(); void carregar(); }} /></div>
+            <div className="acn-pcp-caixa acn-fis-ficha"><FichaDoItem key={versao} it={it} currentUser={currentUser} podeEditar={podeEditar} aoMudar={() => { marcarDetalheGravado(); void carregar(); }} /></div>
           </>)}
           aviso={!filtradas.length ? <div className="acn-empty">{vazio}</div> : limite}
-          semEscolha={<div className="acn-pcp-inicio"><p>Escolha um item para {podeEditar ? 'preencher' : 'ver'} os dados fiscais.</p>{numeros}{ajuda}</div>} />
+          semEscolha={<div className="acn-pcp-inicio"><p>Escolha um item para {podeEditar ? 'preencher' : 'ver'} os dados fiscais.</p>{numeros}{ajuda}</div>}
+          ferramentas={<><SobreFis>{numeros}{ajuda}</SobreFis>{lote}</>} />
       </>) : (<>
         {ajuda}
         {numeros}
@@ -664,17 +674,17 @@ function OpsSemCliente({ currentUser, visoes, ver, troca }: PropsDaVisao) {
       </>}>
       {naLista ? (
         <ListaDetalhe<GrupoDeLigacao> itens={filtrados.slice(0, LIMITE_NA_TELA)} chave={chaveDoGrupo} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de clientes"
-          ferramentas={lote}
           linha={g => <ItemVn codigo={g.nome || '(sem nome)'} selo={g.sugestao.situacao === 'achado' ? <SeloVn tom="bom">Cadastro achado</SeloVn> : <SeloVn tom="atencao">{g.sugestao.situacao === 'ambiguo' ? 'Mais de um cadastro' : g.sugestao.situacao === 'sem_nome' ? 'Sem nome' : 'Não achei no cadastro'}</SeloVn>}
             sub={`${g.ops.length} ${g.ops.length === 1 ? 'OP' : 'OPs'}: ${g.ops.slice(0, 4).map(o => o.opl).join(', ')}${g.ops.length > 4 ? ` e mais ${g.ops.length - 4}` : ''}`} />}
-          detalhe={g => (<>
+          detalhe={visto => { const g = grupos.find(x => chaveDoGrupo(x) === chaveDoGrupo(visto)); if (!g && !carregando && !d.erro) return <TituloVn sub="As OPs com este nome já estão ligadas ao cadastro.">{visto.nome || '(sem nome)'}</TituloVn>; return g && (<>
             <TituloVn sub={`${g.ops.length} ${g.ops.length === 1 ? 'OP' : 'OPs'} com este nome`}>{g.nome || '(sem nome)'}</TituloVn>
             <ParteVn titulo="No cadastro"><div className="acn-pcp-caixa">{rotuloSugestao(g)}</div></ParteVn>
             <AcoesVn>{acoes(g, false)}</AcoesVn>
             <ParteVn titulo="As OPs"><div className="acn-pcp-caixa">{g.ops.map(o => <LinhaVn key={o.id} nome={<strong>{o.opl}</strong>}>{o.status_geral || '—'}</LinhaVn>)}</div></ParteVn>
-          </>)}
+          </>); }}
           aviso={!filtrados.length ? <div className="acn-empty">{vazio}</div> : limite}
-          semEscolha={<div className="acn-pcp-inicio"><p>Escolha um nome para ver as OPs e ligar ao cadastro.</p>{numeros}{ajuda}</div>} />
+          semEscolha={<div className="acn-pcp-inicio"><p>Escolha um nome para ver as OPs e ligar ao cadastro.</p>{numeros}{ajuda}</div>}
+          ferramentas={<><SobreFis>{numeros}{ajuda}</SobreFis>{lote}</>} />
       ) : (<>
         {ajuda}
         {numeros}

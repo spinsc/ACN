@@ -86,10 +86,11 @@ export default function FiscalConferidorTela({ currentUser }: { currentUser: Usu
   const lote = useMemo(() => montarLote(arquivos), [arquivos]);
   const canceladas = useMemo(() => chavesCanceladas(lote.eventos), [lote]);
   const achadosDoLote = useMemo(() => (arquivos.length ? conferirLote(lote) : []), [lote, arquivos.length]);
-  const linhas = useMemo(() => lote.notas.map(n => {
+  const linhas = useMemo(() => { const vezes = new Map<string, number>(); return lote.notas.map(n => {
     const achados = conferirNota(n, emitentes);
-    return { n, achados, bloqueios: achados.filter(a => a.nivel === 'bloqueia').length, alertas: achados.filter(a => a.nivel === 'alerta').length, cancelada: canceladas.has(n.chave) };
-  }), [lote, emitentes, canceladas]);
+    const base = n.chave || n.arquivo, vez = vezes.get(base) ?? 0; vezes.set(base, vez + 1);   // o mesmo XML solto duas vezes são duas linhas
+    return { id: vez ? `${base}#${vez}` : base, n, achados, bloqueios: achados.filter(a => a.nivel === 'bloqueia').length, alertas: achados.filter(a => a.nivel === 'alerta').length, cancelada: canceladas.has(n.chave) };
+  }); }, [lote, emitentes, canceladas]);
 
   const resumo = useMemo(() => ({
     arquivos: arquivos.length, notas: linhas.length,
@@ -134,7 +135,7 @@ export default function FiscalConferidorTela({ currentUser }: { currentUser: Usu
   };
 
   type Linha = (typeof linhas)[number];
-  const chaveDaLinha = (l: Linha) => l.n.chave || l.n.arquivo;
+  const chaveDaLinha = (l: Linha) => l.id;
   const temArquivos = arquivos.length > 0, conferindo = temArquivos && visao === 'conferencia', naLista = conferindo && ver === 'lista';
   const situacao = (l: Linha) => (l.cancelada ? <SeloVn>Cancelada</SeloVn> : l.n.autorizada === false ? <SeloVn tom="atencao">Não autorizada</SeloVn> : <SeloVn tom="bom">Emitida</SeloVn>);
   const semNota = lote.notas.length ? 'Nenhuma nota com esse filtro.' : 'Nenhuma nota entre os arquivos lidos (só eventos ou inutilizações).';
@@ -161,6 +162,15 @@ export default function FiscalConferidorTela({ currentUser }: { currentUser: Usu
     </div>
   );
 
+  // com uma nota aberta ao lado, o resultado de Guardar e os arquivos não lidos vão para o alto
+  const recados = (<>
+    {guardou && <Faixa tom={guardou.tom}>{guardou.texto}</Faixa>}
+    {lote.outros.length > 0 && (
+      <Faixa tom="atencao">{lote.outros.length} arquivo(s) não foram lidos como nota, evento ou inutilização: {lote.outros.slice(0, 5).map(o => `${o.arquivo} (${o.motivo})`).join('; ')}{lote.outros.length > 5 ? '…' : ''}</Faixa>
+    )}
+  </>);
+  const notaAberta = naLista && !!escolhida && escolhida !== CONJUNTO;
+
   const oConjunto = (<>
     <DadosVn dados={[
       { rotulo: 'Arquivos lidos', valor: <>{resumo.arquivos}<small>{resumo.eventos} evento(s) · {resumo.ilegiveis} ilegível(is)</small></> },
@@ -178,10 +188,7 @@ export default function FiscalConferidorTela({ currentUser }: { currentUser: Usu
       </Botao>
     </div>
     {!podeGuardar && <Faixa tom="info">Só guarda quem tem a aba Fiscal e vê valores (o XML traz os valores). Você pode conferir os arquivos normalmente.</Faixa>}
-    {guardou && <Faixa tom={guardou.tom}>{guardou.texto}</Faixa>}
-    {lote.outros.length > 0 && (
-      <Faixa tom="atencao">{lote.outros.length} arquivo(s) não foram lidos como nota, evento ou inutilização: {lote.outros.slice(0, 5).map(o => `${o.arquivo} (${o.motivo})`).join('; ')}{lote.outros.length > 5 ? '…' : ''}</Faixa>
-    )}
+    {recados}
     {achadosDoLote.length > 0 && <ParteVn titulo="Achados do conjunto de notas"><Achados lista={achadosDoLote} /></ParteVn>}
   </>);
 
@@ -207,7 +214,7 @@ export default function FiscalConferidorTela({ currentUser }: { currentUser: Usu
           </BarraVn>
         )}
       </>}
-      faixas={erroEmit && <Faixa tom="atencao">Não foi possível ler as empresas emitentes ({erroEmit}). A conferência do regime (CRT) da nota fica de fora.</Faixa>}>
+      faixas={<>{notaAberta && recados}{erroEmit && <Faixa tom="atencao">Não foi possível ler as empresas emitentes ({erroEmit}). A conferência do regime (CRT) da nota fica de fora.</Faixa>}</>}>
 
       {!temArquivos && <>{ajuda}{areaDeSoltar}</>}
 

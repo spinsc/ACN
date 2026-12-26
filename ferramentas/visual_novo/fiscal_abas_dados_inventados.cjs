@@ -58,4 +58,6 @@ function criar({ muitos = 0 } = {}) {
   };
   return { ...b, veiculos };
 }
-module.exports = { ...base, criar, U, CH, chaveDe, xml, ACN };
+let auditado = null;
+const simular = (url, r) => { auditado ??= criar({ muitos: 10 }); const x = auditado.ler(url, r); return x && { status: 200, ...x }; };   // para a auditoria de layout (DADOS=este arquivo)
+module.exports = { ...base, criar, simular, U, CH, chaveDe, xml, ACN };

@@ -9,7 +9,7 @@ import { AcoesVn, BarraVn, BuscaVn, DadosVn, ParteVn, SeloVn, TituloVn } from '.
 import { ItemVn, ListaDetalhe } from './VisualNovoLista';
 import type { TomVn } from './VisualNovoRegras';
 import { useListaOuTabela } from './VisualNovoUso';
-import { AbaFis, JanelaFis, VisoesFis } from './FiscalPecasVn';
+import { AbaFis, JanelaFis, SobreFis, VisoesFis } from './FiscalPecasVn';
 import { combinaBusca } from './SearchUtils';
 import { baixarPlanilha } from './ExportarPlanilha';
 import { copiarTexto } from './CopiarTexto';
@@ -246,7 +246,8 @@ export default function FiscalArquivoTela({ currentUser, aoIrAoConferidor }: { c
             extra={(l.n.bloqueios > 0 || l.n.alertas > 0) && <span className="acn-fis-selos">{conferencia(l)}</span>} />}
           detalhe={l => <NotaAoLado linha={l} eventos={d?.eventos || []} emitentes={emitentes} verValores={verValores} />}
           aviso={!filtradas.length ? <div className="acn-empty">{semNota}</div> : limite}
-          semEscolha={<div className="acn-pcp-inicio"><p>Escolha uma nota da lista para ver os dados, os eventos e a conferência.</p>{numeros}</div>} />
+          semEscolha={<div className="acn-pcp-inicio"><p>Escolha uma nota da lista para ver os dados, os eventos e a conferência.</p>{numeros}</div>}
+          ferramentas={<SobreFis>{numeros}</SobreFis>} />
       )}
 
       {visao === 'notas' && !naLista && !vazio && (<>

@@ -36,11 +36,11 @@ Feito sobre `origin/main` 91414c68. Testes de antes: telas do Fiscal 151, veícu
 | aviso ou selo | 110111 Cancelamento 110110 Carta de correção | FiscalArquivoTela.tsx:73 | dele.length > 0 | FiscalArquivoTela.tsx:90 |
 | aviso ou selo | <Faixa tom="erro"> | FiscalArquivoTela.tsx:79 | NÃO (!verValores) E NÃO (!xml.lido) E xml.erro | FiscalArquivoTela.tsx:97 |
 | aviso ou selo | Nenhum achado | FiscalArquivoTela.tsx:80 | NÃO (!verValores) E NÃO (!xml.lido) E NÃO (xml.erro) E !achados!.length | FiscalArquivoTela.tsx:97 |
-| aviso ou selo | bloqueia Bloqueia Alerta | FiscalArquivoTela.tsx:83 | NÃO (!verValores) E NÃO (!xml.lido) E NÃO (xml.erro) E NÃO (!achados!.length) | FiscalArquivoTela.tsx:99 |
+| aviso ou selo | bloqueia Bloqueia Alerta | FiscalArquivoTela.tsx:83 | NÃO (!verValores) E NÃO (!xml.lido) E NÃO (xml.erro) E NÃO (!achados!.length) | FiscalArquivoTela.tsx:100 |
 | link e endereço | useAbaNoEndereco({ tela: 'fiscal', nivel: 1, pai: 'arquivo' }) | FiscalArquivoTela.tsx:94 | sempre | FiscalArquivoTela.tsx:125 |
 | impressão ou planilha | baixarPlanilha | FiscalArquivoTela.tsx:148 | sempre | FiscalArquivoTela.tsx:181 |
 | impressão ou planilha | baixarPlanilha | FiscalArquivoTela.tsx:150 | sempre | FiscalArquivoTela.tsx:181 |
-| impressão ou planilha | baixarPlanilha | FiscalArquivoTela.tsx:152 | sempre | FiscalArquivoTela.tsx:181 |
+| impressão ou planilha | baixarPlanilha | FiscalArquivoTela.tsx:152 | sempre | FiscalArquivoTela.tsx:183 |
 | aba ou filtro | Chips {[ { id: 'notas', rotulo: 'Notas', contagem: d ? resumo.total : null }, { id: 'numeracao', rotulo: 'Num… | FiscalArquivoTela.tsx:159 | sempre | FiscalArquivoTela.tsx:203 |
 | aviso ou selo | Não foi possível ler ; . A lista está incompleta e os números abaixo estão errados. O que depende disso apare… | FiscalArquivoTela.tsx:164 | erros.length > 0 | FiscalArquivoTela.tsx:210 |
 | botão ou clique | Botao: Tentar de novo [onClick={carregar}] | FiscalArquivoTela.tsx:164 | erros.length > 0 | FiscalArquivoTela.tsx:210 |
@@ -54,37 +54,37 @@ Feito sobre `origin/main` 91414c68. Testes de antes: telas do Fiscal 151, veícu
 | botão ou clique | Botao: Baixar planilha [onClick={exportarNotas}] | FiscalArquivoTela.tsx:188 | NÃO (vazio && visao === 'notas') E visao === 'notas' E disabled={carregando \|\| !filtradas.length} | FiscalArquivoTela.tsx:211 |
 | aba ou filtro | Chips {[ { id: 'todas', rotulo: 'Todas' }, { id: 'emitida', rotulo: 'Emitidas' }, { id: 'cancelada', rotulo: … | FiscalArquivoTela.tsx:190 | NÃO (vazio && visao === 'notas') E visao === 'notas' | FiscalArquivoTela.tsx:218 |
 | aviso ou selo | Mostrando as primeiras de notas. Use a busca ou os filtros; a planilha leva todas. | FiscalArquivoTela.tsx:193 | NÃO (vazio && visao === 'notas') E visao === 'notas' E filtradas.length > LIMITE_NA_TELA | FiscalArquivoTela.tsx:198 |
-| coluna | Nota | FiscalArquivoTela.tsx:196 | NÃO (vazio && visao === 'notas') E visao === 'notas' | FiscalArquivoTela.tsx:257 |
-| coluna | Emissão | FiscalArquivoTela.tsx:196 | NÃO (vazio && visao === 'notas') E visao === 'notas' | FiscalArquivoTela.tsx:257 |
-| coluna | Cliente | FiscalArquivoTela.tsx:196 | NÃO (vazio && visao === 'notas') E visao === 'notas' | FiscalArquivoTela.tsx:257 |
-| coluna | Valor | FiscalArquivoTela.tsx:196 | NÃO (vazio && visao === 'notas') E visao === 'notas' E verValores | FiscalArquivoTela.tsx:257 |
-| coluna | Situação | FiscalArquivoTela.tsx:196 | NÃO (vazio && visao === 'notas') E visao === 'notas' | FiscalArquivoTela.tsx:257 |
-| coluna | OP | FiscalArquivoTela.tsx:196 | NÃO (vazio && visao === 'notas') E visao === 'notas' | FiscalArquivoTela.tsx:257 |
-| coluna | Conferência | FiscalArquivoTela.tsx:196 | NÃO (vazio && visao === 'notas') E visao === 'notas' | FiscalArquivoTela.tsx:257 |
-| coluna | Ações | FiscalArquivoTela.tsx:196 | NÃO (vazio && visao === 'notas') E visao === 'notas' | FiscalArquivoTela.tsx:257 |
+| coluna | Nota | FiscalArquivoTela.tsx:196 | NÃO (vazio && visao === 'notas') E visao === 'notas' | FiscalArquivoTela.tsx:258 |
+| coluna | Emissão | FiscalArquivoTela.tsx:196 | NÃO (vazio && visao === 'notas') E visao === 'notas' | FiscalArquivoTela.tsx:258 |
+| coluna | Cliente | FiscalArquivoTela.tsx:196 | NÃO (vazio && visao === 'notas') E visao === 'notas' | FiscalArquivoTela.tsx:258 |
+| coluna | Valor | FiscalArquivoTela.tsx:196 | NÃO (vazio && visao === 'notas') E visao === 'notas' E verValores | FiscalArquivoTela.tsx:258 |
+| coluna | Situação | FiscalArquivoTela.tsx:196 | NÃO (vazio && visao === 'notas') E visao === 'notas' | FiscalArquivoTela.tsx:258 |
+| coluna | OP | FiscalArquivoTela.tsx:196 | NÃO (vazio && visao === 'notas') E visao === 'notas' | FiscalArquivoTela.tsx:258 |
+| coluna | Conferência | FiscalArquivoTela.tsx:196 | NÃO (vazio && visao === 'notas') E visao === 'notas' | FiscalArquivoTela.tsx:258 |
+| coluna | Ações | FiscalArquivoTela.tsx:196 | NÃO (vazio && visao === 'notas') E visao === 'notas' | FiscalArquivoTela.tsx:258 |
 | aviso ou selo | <Selo familia={FAMILIA_DA_SITUACAO[l.sit]} ponto={false}> | FiscalArquivoTela.tsx:204 | NÃO (vazio && visao === 'notas') E visao === 'notas' | FiscalArquivoTela.tsx:245 |
-| aviso ou selo | bloqueio(s) | FiscalArquivoTela.tsx:206 | NÃO (vazio && visao === 'notas') E visao === 'notas' E l.n.bloqueios > 0 | FiscalArquivoTela.tsx:265 |
-| aviso ou selo | alerta(s) | FiscalArquivoTela.tsx:206 | NÃO (vazio && visao === 'notas') E visao === 'notas' E l.n.alertas > 0 | FiscalArquivoTela.tsx:265 |
-| aviso ou selo | Nenhum | FiscalArquivoTela.tsx:206 | NÃO (vazio && visao === 'notas') E visao === 'notas' E !l.n.bloqueios && !l.n.alertas | FiscalArquivoTela.tsx:265 |
-| botão ou clique | Botao: Abrir [onClick={() => setAberta(l)}] | FiscalArquivoTela.tsx:207 | NÃO (vazio && visao === 'notas') E visao === 'notas' | FiscalArquivoTela.tsx:268 |
+| aviso ou selo | bloqueio(s) | FiscalArquivoTela.tsx:206 | NÃO (vazio && visao === 'notas') E visao === 'notas' E l.n.bloqueios > 0 | FiscalArquivoTela.tsx:266 |
+| aviso ou selo | alerta(s) | FiscalArquivoTela.tsx:206 | NÃO (vazio && visao === 'notas') E visao === 'notas' E l.n.alertas > 0 | FiscalArquivoTela.tsx:266 |
+| aviso ou selo | Nenhum | FiscalArquivoTela.tsx:206 | NÃO (vazio && visao === 'notas') E visao === 'notas' E !l.n.bloqueios && !l.n.alertas | FiscalArquivoTela.tsx:266 |
+| botão ou clique | Botao: Abrir [onClick={() => setAberta(l)}] | FiscalArquivoTela.tsx:207 | NÃO (vazio && visao === 'notas') E visao === 'notas' | FiscalArquivoTela.tsx:269 |
 | botão ou clique | Botao: Baixar planilha [onClick={exportarNumeracao}] | FiscalArquivoTela.tsx:220 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' E disabled={!grupos.length} | FiscalArquivoTela.tsx:225 |
-| coluna | Empresa | FiscalArquivoTela.tsx:223 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' | FiscalArquivoTela.tsx:281 |
-| coluna | Série | FiscalArquivoTela.tsx:223 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' | FiscalArquivoTela.tsx:281 |
-| coluna | Guardadas | FiscalArquivoTela.tsx:223 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' | FiscalArquivoTela.tsx:281 |
-| coluna | Primeiro → último | FiscalArquivoTela.tsx:223 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' | FiscalArquivoTela.tsx:281 |
-| coluna | Inutilizadas | FiscalArquivoTela.tsx:223 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' | FiscalArquivoTela.tsx:281 |
-| coluna | Faltam | FiscalArquivoTela.tsx:223 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' | FiscalArquivoTela.tsx:281 |
-| coluna | Repetidas | FiscalArquivoTela.tsx:223 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' | FiscalArquivoTela.tsx:281 |
-| aviso ou selo | número(s) | FiscalArquivoTela.tsx:232 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' E g.faltam.length | FiscalArquivoTela.tsx:290 |
-| aviso ou selo | Nenhum | FiscalArquivoTela.tsx:232 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' E NÃO (g.faltam.length) | FiscalArquivoTela.tsx:290 |
-| aviso ou selo | número(s) | FiscalArquivoTela.tsx:233 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' E g.repetidas.length | FiscalArquivoTela.tsx:290 |
+| coluna | Empresa | FiscalArquivoTela.tsx:223 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' | FiscalArquivoTela.tsx:282 |
+| coluna | Série | FiscalArquivoTela.tsx:223 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' | FiscalArquivoTela.tsx:282 |
+| coluna | Guardadas | FiscalArquivoTela.tsx:223 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' | FiscalArquivoTela.tsx:282 |
+| coluna | Primeiro → último | FiscalArquivoTela.tsx:223 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' | FiscalArquivoTela.tsx:282 |
+| coluna | Inutilizadas | FiscalArquivoTela.tsx:223 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' | FiscalArquivoTela.tsx:282 |
+| coluna | Faltam | FiscalArquivoTela.tsx:223 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' | FiscalArquivoTela.tsx:282 |
+| coluna | Repetidas | FiscalArquivoTela.tsx:223 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' | FiscalArquivoTela.tsx:282 |
+| aviso ou selo | número(s) | FiscalArquivoTela.tsx:232 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' E g.faltam.length | FiscalArquivoTela.tsx:291 |
+| aviso ou selo | Nenhum | FiscalArquivoTela.tsx:232 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' E NÃO (g.faltam.length) | FiscalArquivoTela.tsx:291 |
+| aviso ou selo | número(s) | FiscalArquivoTela.tsx:233 | NÃO (vazio && visao === 'notas') E visao === 'numeracao' E g.repetidas.length | FiscalArquivoTela.tsx:291 |
 | botão ou clique | Botao: Baixar planilha [onClick={exportarSemXml}] | FiscalArquivoTela.tsx:246 | NÃO (vazio && visao === 'notas') E visao === 'sem_xml' E disabled={!semXml.length} | FiscalArquivoTela.tsx:226 |
 | botão ou clique | Botao: Ir ao Conferidor de XML [onClick={aoIrAoConferidor}] | FiscalArquivoTela.tsx:246 | NÃO (vazio && visao === 'notas') E visao === 'sem_xml' E aoIrAoConferidor | FiscalArquivoTela.tsx:226 |
-| aviso ou selo | Mostrando as primeiras de . A planilha leva todas. | FiscalArquivoTela.tsx:247 | NÃO (vazio && visao === 'notas') E visao === 'sem_xml' E semXml.length > LIMITE_NA_TELA | FiscalArquivoTela.tsx:302 |
-| coluna | OP | FiscalArquivoTela.tsx:250 | NÃO (vazio && visao === 'notas') E visao === 'sem_xml' | FiscalArquivoTela.tsx:305 |
-| coluna | Empresa que faturou | FiscalArquivoTela.tsx:250 | NÃO (vazio && visao === 'notas') E visao === 'sem_xml' | FiscalArquivoTela.tsx:305 |
-| coluna | Nota digitada | FiscalArquivoTela.tsx:250 | NÃO (vazio && visao === 'notas') E visao === 'sem_xml' | FiscalArquivoTela.tsx:305 |
-| janela ou peça | NotaModal: [onClose={() => setAberta(null)}] | FiscalArquivoTela.tsx:261 | aberta | FiscalArquivoTela.tsx:313 |
+| aviso ou selo | Mostrando as primeiras de . A planilha leva todas. | FiscalArquivoTela.tsx:247 | NÃO (vazio && visao === 'notas') E visao === 'sem_xml' E semXml.length > LIMITE_NA_TELA | FiscalArquivoTela.tsx:303 |
+| coluna | OP | FiscalArquivoTela.tsx:250 | NÃO (vazio && visao === 'notas') E visao === 'sem_xml' | FiscalArquivoTela.tsx:306 |
+| coluna | Empresa que faturou | FiscalArquivoTela.tsx:250 | NÃO (vazio && visao === 'notas') E visao === 'sem_xml' | FiscalArquivoTela.tsx:306 |
+| coluna | Nota digitada | FiscalArquivoTela.tsx:250 | NÃO (vazio && visao === 'notas') E visao === 'sem_xml' | FiscalArquivoTela.tsx:306 |
+| janela ou peça | NotaModal: [onClose={() => setAberta(null)}] | FiscalArquivoTela.tsx:261 | aberta | FiscalArquivoTela.tsx:314 |
 
 ## src/FiscalVeiculosTela.tsx (71)
 
@@ -113,54 +113,54 @@ Feito sobre `origin/main` 91414c68. Testes de antes: telas do Fiscal 151, veícu
 | aviso ou selo | Não foi possível ler o controle dos veículos: | FiscalVeiculosTela.tsx:107 | erro | FiscalVeiculosTela.tsx:134 |
 | botão ou clique | Botao: Tentar de novo [onClick={() => void ler()}] | FiscalVeiculosTela.tsx:107 | erro | FiscalVeiculosTela.tsx:134 |
 | aba ou filtro | Chips {VISOES.map(v => ({ ...v, contagem: v.id === 'sem_nota' && semNotaAbertas ? semNotaAbertas : null }))} | FiscalVeiculosTela.tsx:114 | sempre | FiscalVeiculosTela.tsx:43 |
-| campo | input "Buscar chassi, OP, cliente ou nota" | FiscalVeiculosTela.tsx:116 | sempre | FiscalVeiculosTela.tsx:303 |
+| campo | input "Buscar chassi, OP, cliente ou nota" | FiscalVeiculosTela.tsx:116 | sempre | FiscalVeiculosTela.tsx:305 |
 | aba ou filtro | Chips {[...OPCOES_DO_FILTRO_DE_EMPRESA]} | FiscalVeiculosTela.tsx:117 | sempre | FiscalVeiculosTela.tsx:140 |
 | campo | select "Tipo de remessa" | FiscalVeiculosTela.tsx:118 | visao !== 'sem_nota' | FiscalVeiculosTela.tsx:139 |
 | botão ou clique | Botao: Lendo… Atualizar [onClick={() => void ler()}] | FiscalVeiculosTela.tsx:119 | disabled={lendo} | FiscalVeiculosTela.tsx:144 |
 | botão ou clique | Botao: Planilha [onClick={() => void planilha()}] | FiscalVeiculosTela.tsx:120 | disabled={!lido} | FiscalVeiculosTela.tsx:135 |
 | aba ou filtro | Chips {MOSTRAR_VEICULOS.map(m => ({ ...m, contagem: m.id === 'urgentes' && resumo.urgentes ? resumo.urgentes … | FiscalVeiculosTela.tsx:125 | visao === 'veiculos' | FiscalVeiculosTela.tsx:141 |
-| coluna | Situação | FiscalVeiculosTela.tsx:128 | visao === 'veiculos' | FiscalVeiculosTela.tsx:180 |
-| coluna | Chassi | FiscalVeiculosTela.tsx:128 | visao === 'veiculos' | FiscalVeiculosTela.tsx:180 |
-| coluna | Nota de remessa | FiscalVeiculosTela.tsx:128 | visao === 'veiculos' | FiscalVeiculosTela.tsx:180 |
-| coluna | Concessionária | FiscalVeiculosTela.tsx:128 | visao === 'veiculos' | FiscalVeiculosTela.tsx:180 |
-| coluna | OP | FiscalVeiculosTela.tsx:128 | visao === 'veiculos' | FiscalVeiculosTela.tsx:180 |
-| coluna | Nota de retorno | FiscalVeiculosTela.tsx:128 | visao === 'veiculos' | FiscalVeiculosTela.tsx:180 |
-| coluna | Nota de venda | FiscalVeiculosTela.tsx:128 | visao === 'veiculos' | FiscalVeiculosTela.tsx:180 |
-| coluna | Ações | FiscalVeiculosTela.tsx:128 | visao === 'veiculos' | FiscalVeiculosTela.tsx:180 |
+| coluna | Situação | FiscalVeiculosTela.tsx:128 | visao === 'veiculos' | FiscalVeiculosTela.tsx:182 |
+| coluna | Chassi | FiscalVeiculosTela.tsx:128 | visao === 'veiculos' | FiscalVeiculosTela.tsx:182 |
+| coluna | Nota de remessa | FiscalVeiculosTela.tsx:128 | visao === 'veiculos' | FiscalVeiculosTela.tsx:182 |
+| coluna | Concessionária | FiscalVeiculosTela.tsx:128 | visao === 'veiculos' | FiscalVeiculosTela.tsx:182 |
+| coluna | OP | FiscalVeiculosTela.tsx:128 | visao === 'veiculos' | FiscalVeiculosTela.tsx:182 |
+| coluna | Nota de retorno | FiscalVeiculosTela.tsx:128 | visao === 'veiculos' | FiscalVeiculosTela.tsx:182 |
+| coluna | Nota de venda | FiscalVeiculosTela.tsx:128 | visao === 'veiculos' | FiscalVeiculosTela.tsx:182 |
+| coluna | Ações | FiscalVeiculosTela.tsx:128 | visao === 'veiculos' | FiscalVeiculosTela.tsx:182 |
 | aviso ou selo | <Selo familia={FAMILIA[l.situacao]}> | FiscalVeiculosTela.tsx:132 | visao === 'veiculos' | FiscalVeiculosTela.tsx:153 |
 | link | ver arquivo | FiscalVeiculosTela.tsx:137 | visao === 'veiculos' E l.arquivo | FiscalVeiculosTela.tsx:158 |
-| aviso ou selo | Sem OP | FiscalVeiculosTela.tsx:140 | visao === 'veiculos' E NÃO (l.op) | FiscalVeiculosTela.tsx:166 |
-| menu | menu ⋯ | FiscalVeiculosTela.tsx:143 | visao === 'veiculos' | FiscalVeiculosTela.tsx:198 |
-| coluna | OP | FiscalVeiculosTela.tsx:158 | visao === 'sem_nota' | FiscalVeiculosTela.tsx:180 |
-| coluna | Cliente | FiscalVeiculosTela.tsx:158 | visao === 'sem_nota' | FiscalVeiculosTela.tsx:209 |
-| coluna | Chassi | FiscalVeiculosTela.tsx:158 | visao === 'sem_nota' | FiscalVeiculosTela.tsx:180 |
-| coluna | Etapa | FiscalVeiculosTela.tsx:158 | visao === 'sem_nota' | FiscalVeiculosTela.tsx:209 |
-| coluna | Anotação | FiscalVeiculosTela.tsx:158 | visao === 'sem_nota' | FiscalVeiculosTela.tsx:209 |
-| coluna | Ações | FiscalVeiculosTela.tsx:158 | visao === 'sem_nota' | FiscalVeiculosTela.tsx:180 |
-| aviso ou selo | Chassi incompleto | FiscalVeiculosTela.tsx:163 | visao === 'sem_nota' E o.chassiRuim | FiscalVeiculosTela.tsx:192 |
+| aviso ou selo | Sem OP | FiscalVeiculosTela.tsx:140 | visao === 'veiculos' E NÃO (l.op) | FiscalVeiculosTela.tsx:167 |
+| menu | menu ⋯ | FiscalVeiculosTela.tsx:143 | visao === 'veiculos' | FiscalVeiculosTela.tsx:200 |
+| coluna | OP | FiscalVeiculosTela.tsx:158 | visao === 'sem_nota' | FiscalVeiculosTela.tsx:182 |
+| coluna | Cliente | FiscalVeiculosTela.tsx:158 | visao === 'sem_nota' | FiscalVeiculosTela.tsx:211 |
+| coluna | Chassi | FiscalVeiculosTela.tsx:158 | visao === 'sem_nota' | FiscalVeiculosTela.tsx:182 |
+| coluna | Etapa | FiscalVeiculosTela.tsx:158 | visao === 'sem_nota' | FiscalVeiculosTela.tsx:211 |
+| coluna | Anotação | FiscalVeiculosTela.tsx:158 | visao === 'sem_nota' | FiscalVeiculosTela.tsx:211 |
+| coluna | Ações | FiscalVeiculosTela.tsx:158 | visao === 'sem_nota' | FiscalVeiculosTela.tsx:182 |
+| aviso ou selo | Chassi incompleto | FiscalVeiculosTela.tsx:163 | visao === 'sem_nota' E o.chassiRuim | FiscalVeiculosTela.tsx:194 |
 | botão ou clique | Botao: Desfazer [onClick={() => void tirar(o.semNotaId, `Desfazer a anotação de que …] | FiscalVeiculosTela.tsx:167 | visao === 'sem_nota' E o.semNotaId | FiscalVeiculosTela.tsx:114 |
 | botão ou clique | Botao: Não veio nota [onClick={() => void naoVeioNota(o)}] | FiscalVeiculosTela.tsx:168 | visao === 'sem_nota' E NÃO (o.semNotaId) | FiscalVeiculosTela.tsx:115 |
-| coluna | Concessionária | FiscalVeiculosTela.tsx:181 | visao === 'concessionarias' | FiscalVeiculosTela.tsx:230 |
-| coluna | Carros com remessa | FiscalVeiculosTela.tsx:181 | visao === 'concessionarias' | FiscalVeiculosTela.tsx:230 |
-| coluna | Com retorno | FiscalVeiculosTela.tsx:181 | visao === 'concessionarias' | FiscalVeiculosTela.tsx:230 |
-| coluna | Falta o retorno | FiscalVeiculosTela.tsx:181 | visao === 'concessionarias' | FiscalVeiculosTela.tsx:230 |
-| coluna | Saiu sem retorno | FiscalVeiculosTela.tsx:181 | visao === 'concessionarias' | FiscalVeiculosTela.tsx:230 |
-| aviso ou selo | <Selo familia="erro" ponto={false}> | FiscalVeiculosTela.tsx:186 | visao === 'concessionarias' E g.urgentes | FiscalVeiculosTela.tsx:214 |
-| janela ou peça | ModalDoRetorno: [onClose={() => setRetornoDe(null)}] | FiscalVeiculosTela.tsx:195 | retornoDe | FiscalVeiculosTela.tsx:230 |
-| janela ou peça | ModalDeLigar: [onClose={() => setLigarDe(null)}] | FiscalVeiculosTela.tsx:198 | ligarDe | FiscalVeiculosTela.tsx:248 |
-| janela ou peça | Janela: Remessa nº — de concessionária . Número da nota de retorno Dia da nota Empresa que emitiu Escolha… [o… | FiscalVeiculosTela.tsx:221 | sempre | FiscalVeiculosTela.tsx:270 |
-| botão ou clique | Botao: Cancelar [onClick={onClose}] | FiscalVeiculosTela.tsx:222 | sempre | FiscalVeiculosTela.tsx:271 |
-| botão ou clique | Botao: Salvando… Salvar [onClick={() => void salvar()}] | FiscalVeiculosTela.tsx:222 | disabled={ocupado} | FiscalVeiculosTela.tsx:271 |
-| aviso ou selo | <Faixa tom="erro"> | FiscalVeiculosTela.tsx:224 | erro | FiscalVeiculosTela.tsx:274 |
-| campo | input {numero} | FiscalVeiculosTela.tsx:225 | sempre | FiscalVeiculosTela.tsx:274 |
-| campo | input {dia} | FiscalVeiculosTela.tsx:226 | sempre | FiscalVeiculosTela.tsx:275 |
-| campo | select {empresa} | FiscalVeiculosTela.tsx:228 | sempre | FiscalVeiculosTela.tsx:277 |
-| janela ou peça | Janela: Procure pelo número da OP, pelo cliente ou pelo chassi (3 letras ou mais). O chassi da nota está inco… | FiscalVeiculosTela.tsx:251 | sempre | FiscalVeiculosTela.tsx:300 |
-| botão ou clique | Botao: Fechar [onClick={onClose}] | FiscalVeiculosTela.tsx:251 | sempre | FiscalVeiculosTela.tsx:300 |
-| aviso ou selo | Não foi possível procurar a OP: | FiscalVeiculosTela.tsx:253 | !procurando && achado?.erro | FiscalVeiculosTela.tsx:302 |
-| campo | input "Buscar OP, cliente ou chassi" | FiscalVeiculosTela.tsx:254 | sempre | FiscalVeiculosTela.tsx:303 |
-| botão ou clique | Botao: Ligar [onClick={() => void escolher(o.id)}] | FiscalVeiculosTela.tsx:259 | disabled={ocupado} | FiscalVeiculosTela.tsx:308 |
-| pergunta | o.id | FiscalVeiculosTela.tsx:259 | sempre | FiscalVeiculosTela.tsx:308 |
+| coluna | Concessionária | FiscalVeiculosTela.tsx:181 | visao === 'concessionarias' | FiscalVeiculosTela.tsx:232 |
+| coluna | Carros com remessa | FiscalVeiculosTela.tsx:181 | visao === 'concessionarias' | FiscalVeiculosTela.tsx:232 |
+| coluna | Com retorno | FiscalVeiculosTela.tsx:181 | visao === 'concessionarias' | FiscalVeiculosTela.tsx:232 |
+| coluna | Falta o retorno | FiscalVeiculosTela.tsx:181 | visao === 'concessionarias' | FiscalVeiculosTela.tsx:232 |
+| coluna | Saiu sem retorno | FiscalVeiculosTela.tsx:181 | visao === 'concessionarias' | FiscalVeiculosTela.tsx:232 |
+| aviso ou selo | <Selo familia="erro" ponto={false}> | FiscalVeiculosTela.tsx:186 | visao === 'concessionarias' E g.urgentes | FiscalVeiculosTela.tsx:216 |
+| janela ou peça | ModalDoRetorno: [onClose={() => setRetornoDe(null)}] | FiscalVeiculosTela.tsx:195 | retornoDe | FiscalVeiculosTela.tsx:232 |
+| janela ou peça | ModalDeLigar: [onClose={() => setLigarDe(null)}] | FiscalVeiculosTela.tsx:198 | ligarDe | FiscalVeiculosTela.tsx:250 |
+| janela ou peça | Janela: Remessa nº — de concessionária . Número da nota de retorno Dia da nota Empresa que emitiu Escolha… [o… | FiscalVeiculosTela.tsx:221 | sempre | FiscalVeiculosTela.tsx:272 |
+| botão ou clique | Botao: Cancelar [onClick={onClose}] | FiscalVeiculosTela.tsx:222 | sempre | FiscalVeiculosTela.tsx:273 |
+| botão ou clique | Botao: Salvando… Salvar [onClick={() => void salvar()}] | FiscalVeiculosTela.tsx:222 | disabled={ocupado} | FiscalVeiculosTela.tsx:273 |
+| aviso ou selo | <Faixa tom="erro"> | FiscalVeiculosTela.tsx:224 | erro | FiscalVeiculosTela.tsx:276 |
+| campo | input {numero} | FiscalVeiculosTela.tsx:225 | sempre | FiscalVeiculosTela.tsx:276 |
+| campo | input {dia} | FiscalVeiculosTela.tsx:226 | sempre | FiscalVeiculosTela.tsx:277 |
+| campo | select {empresa} | FiscalVeiculosTela.tsx:228 | sempre | FiscalVeiculosTela.tsx:279 |
+| janela ou peça | Janela: Procure pelo número da OP, pelo cliente ou pelo chassi (3 letras ou mais). O chassi da nota está inco… | FiscalVeiculosTela.tsx:251 | sempre | FiscalVeiculosTela.tsx:302 |
+| botão ou clique | Botao: Fechar [onClick={onClose}] | FiscalVeiculosTela.tsx:251 | sempre | FiscalVeiculosTela.tsx:302 |
+| aviso ou selo | Não foi possível procurar a OP: | FiscalVeiculosTela.tsx:253 | !procurando && achado?.erro | FiscalVeiculosTela.tsx:304 |
+| campo | input "Buscar OP, cliente ou chassi" | FiscalVeiculosTela.tsx:254 | sempre | FiscalVeiculosTela.tsx:305 |
+| botão ou clique | Botao: Ligar [onClick={() => void escolher(o.id)}] | FiscalVeiculosTela.tsx:259 | disabled={ocupado} | FiscalVeiculosTela.tsx:310 |
+| pergunta | o.id | FiscalVeiculosTela.tsx:259 | sempre | FiscalVeiculosTela.tsx:310 |
 
 ## src/FiscalCadastrosTela.tsx (160)
 
@@ -193,139 +193,139 @@ Feito sobre `origin/main` 91414c68. Testes de antes: telas do Fiscal 151, veícu
 | campo | input "em-serie-n" | FiscalCadastrosTela.tsx:103 | sempre | FiscalCadastrosTela.tsx:121 |
 | campo | input "em-serie-s" | FiscalCadastrosTela.tsx:104 | sempre | FiscalCadastrosTela.tsx:122 |
 | campo | textarea "em-obs" | FiscalCadastrosTela.tsx:105 | sempre | FiscalCadastrosTela.tsx:123 |
-| aviso ou selo | <Faixa tom="erro"> | FiscalCadastrosTela.tsx:107 | erro | FiscalCadastrosTela.tsx:125 |
+| aviso ou selo | <Faixa tom="erro"> | FiscalCadastrosTela.tsx:107 | erro | FiscalCadastrosTela.tsx:142 |
 | aviso ou selo | Não foi possível ler as empresas ( ). | FiscalCadastrosTela.tsx:121 | dados.erro | FiscalCadastrosTela.tsx:142 |
-| coluna | Empresa | FiscalCadastrosTela.tsx:124 | sempre | FiscalCadastrosTela.tsx:163 |
-| coluna | CNPJ | FiscalCadastrosTela.tsx:124 | sempre | FiscalCadastrosTela.tsx:163 |
-| coluna | Regime | FiscalCadastrosTela.tsx:124 | sempre | FiscalCadastrosTela.tsx:163 |
-| coluna | Série da NF-e | FiscalCadastrosTela.tsx:124 | sempre | FiscalCadastrosTela.tsx:163 |
-| coluna | Cadastro | FiscalCadastrosTela.tsx:124 | sempre | FiscalCadastrosTela.tsx:163 |
-| coluna | Ações | FiscalCadastrosTela.tsx:124 | podeEditar | FiscalCadastrosTela.tsx:163 |
-| aviso ou selo | Faltam | FiscalCadastrosTela.tsx:134 | falta.length | FiscalCadastrosTela.tsx:173 |
-| aviso ou selo | Completo | FiscalCadastrosTela.tsx:134 | NÃO (falta.length) | FiscalCadastrosTela.tsx:173 |
-| botão ou clique | Botao: {`Editar ${e.codigo}`} [onClick={() => setModal(e)}] | FiscalCadastrosTela.tsx:136 | podeEditar | FiscalCadastrosTela.tsx:175 |
-| janela ou peça | ModalEmitente: [onClose={() => setModal(null)}] | FiscalCadastrosTela.tsx:145 | modal | FiscalCadastrosTela.tsx:184 |
-| janela ou peça | Janela: UF [onClose={onClose}] | FiscalCadastrosTela.tsx:167 | sempre | FiscalCadastrosTela.tsx:205 |
-| botão ou clique | Botao: Cancelar [onClick={onClose}] | FiscalCadastrosTela.tsx:168 | sempre | FiscalCadastrosTela.tsx:206 |
-| botão ou clique | Botao: Salvando… Salvar Cadastrar [onClick={salvar}] | FiscalCadastrosTela.tsx:168 | disabled={ocupado} | FiscalCadastrosTela.tsx:206 |
-| campo | input "tr-nome" | FiscalCadastrosTela.tsx:170 | sempre | FiscalCadastrosTela.tsx:208 |
-| campo | input "tr-razao" | FiscalCadastrosTela.tsx:171 | sempre | FiscalCadastrosTela.tsx:209 |
-| campo | input "00.000.000/0000-00" | FiscalCadastrosTela.tsx:172 | sempre | FiscalCadastrosTela.tsx:210 |
-| campo | input "tr-ie" | FiscalCadastrosTela.tsx:173 | sempre | FiscalCadastrosTela.tsx:211 |
-| campo | input "tr-rntrc" | FiscalCadastrosTela.tsx:174 | sempre | FiscalCadastrosTela.tsx:212 |
-| campo | CampoCep "tr-cep" | FiscalCadastrosTela.tsx:175 | sempre | FiscalCadastrosTela.tsx:213 |
-| campo | input "tr-rua" | FiscalCadastrosTela.tsx:177 | sempre | FiscalCadastrosTela.tsx:215 |
-| campo | input "tr-num" | FiscalCadastrosTela.tsx:178 | sempre | FiscalCadastrosTela.tsx:216 |
-| campo | input "tr-comp" | FiscalCadastrosTela.tsx:179 | sempre | FiscalCadastrosTela.tsx:217 |
-| campo | input "tr-bai" | FiscalCadastrosTela.tsx:180 | sempre | FiscalCadastrosTela.tsx:218 |
-| campo | input "tr-cid" | FiscalCadastrosTela.tsx:181 | sempre | FiscalCadastrosTela.tsx:219 |
-| campo | select "tr-uf" | FiscalCadastrosTela.tsx:182 | sempre | FiscalCadastrosTela.tsx:220 |
-| campo | CampoTelefone "tr-tel" | FiscalCadastrosTela.tsx:183 | sempre | FiscalCadastrosTela.tsx:221 |
-| campo | input "tr-mail" | FiscalCadastrosTela.tsx:184 | sempre | FiscalCadastrosTela.tsx:222 |
-| campo | textarea "tr-obs" | FiscalCadastrosTela.tsx:185 | sempre | FiscalCadastrosTela.tsx:223 |
-| aviso ou selo | <Faixa tom="erro"> | FiscalCadastrosTela.tsx:187 | erro | FiscalCadastrosTela.tsx:225 |
-| pergunta | `Desativar a transportadora "${t.nome}"?\n\nEla deixa de aparecer para escolher em notas novas. Nada é apagad… | FiscalCadastrosTela.tsx:206 | !ativo | FiscalCadastrosTela.tsx:245 |
-| botão ou clique | Botao: Cadastrar transportadora [onClick={() => setModal({})}] | FiscalCadastrosTela.tsx:216 | podeEditar | FiscalCadastrosTela.tsx:280 |
-| campo | input "Nome, CNPJ, cidade…" | FiscalCadastrosTela.tsx:219 | sempre | FiscalCadastrosTela.tsx:223 |
-| aba ou filtro | Chips {[{ id: 'ativos', rotulo: 'Ativas' }, { id: 'inativos', rotulo: 'Inativas' }, { id: 'todos', rotulo: 'T… | FiscalCadastrosTela.tsx:220 | sempre | FiscalCadastrosTela.tsx:260 |
-| aviso ou selo | Não foi possível ler as transportadoras ( ). A lista pode estar incompleta. | FiscalCadastrosTela.tsx:224 | dados.erro | FiscalCadastrosTela.tsx:263 |
-| aviso ou selo | <Faixa tom="erro"> | FiscalCadastrosTela.tsx:225 | aviso | FiscalCadastrosTela.tsx:289 |
-| coluna | Transportadora | FiscalCadastrosTela.tsx:228 | sempre | FiscalCadastrosTela.tsx:289 |
-| coluna | CNPJ / CPF | FiscalCadastrosTela.tsx:228 | sempre | FiscalCadastrosTela.tsx:289 |
-| coluna | Inscrição estadual | FiscalCadastrosTela.tsx:228 | sempre | FiscalCadastrosTela.tsx:289 |
-| coluna | Cidade | FiscalCadastrosTela.tsx:228 | sempre | FiscalCadastrosTela.tsx:289 |
-| coluna | Contato | FiscalCadastrosTela.tsx:228 | sempre | FiscalCadastrosTela.tsx:289 |
-| coluna | Ações | FiscalCadastrosTela.tsx:228 | podeEditar | FiscalCadastrosTela.tsx:289 |
-| aviso ou selo | Inativa | FiscalCadastrosTela.tsx:232 | !t.ativo | FiscalCadastrosTela.tsx:293 |
-| aviso ou selo | Sem CNPJ | FiscalCadastrosTela.tsx:233 | sempre | FiscalCadastrosTela.tsx:294 |
-| botão ou clique | Botao: {`Editar ${t.nome}`} [onClick={() => setModal({ t })}] | FiscalCadastrosTela.tsx:238 | podeEditar | FiscalCadastrosTela.tsx:299 |
-| botão ou clique | Botao: {`Desativar ${t.nome}`} [onClick={() => mudarAtivo(t, false)}] | FiscalCadastrosTela.tsx:239 | podeEditar E t.ativo | FiscalCadastrosTela.tsx:300 |
-| botão ou clique | Botao: {`Reativar ${t.nome}`} [onClick={() => mudarAtivo(t, true)}] | FiscalCadastrosTela.tsx:240 | podeEditar E NÃO (t.ativo) | FiscalCadastrosTela.tsx:301 |
-| janela ou peça | ModalTransportadora: [onClose={() => setModal(null)}] | FiscalCadastrosTela.tsx:249 | modal | FiscalCadastrosTela.tsx:310 |
-| impressão ou planilha | baixarPlanilha | FiscalCadastrosTela.tsx:282 | sempre | FiscalCadastrosTela.tsx:343 |
-| aviso ou selo | Não foi possível ler os clientes os dados fiscais ( ). Os números abaixo estão errados: tudo apareceria como … | FiscalCadastrosTela.tsx:289 | d.erro | FiscalCadastrosTela.tsx:359 |
-| botão ou clique | Botao: Tentar de novo [onClick={carregar}] | FiscalCadastrosTela.tsx:289 | d.erro | FiscalCadastrosTela.tsx:359 |
-| campo | input "Nome, CNPJ/CPF, cidade…" | FiscalCadastrosTela.tsx:295 | sempre | FiscalCadastrosTela.tsx:364 |
-| campo | select "Filtrar pelo que falta" | FiscalCadastrosTela.tsx:296 | sempre | FiscalCadastrosTela.tsx:364 |
-| aba ou filtro | Chips {[{ id: '', rotulo: 'PF e PJ' }, { id: 'PJ', rotulo: 'PJ' }, { id: 'PF', rotulo: 'PF' }]} | FiscalCadastrosTela.tsx:297 | sempre | FiscalCadastrosTela.tsx:366 |
-| aba ou filtro | Chips {[{ id: 'sim', rotulo: 'Só com pendência' }, { id: 'nao', rotulo: 'Todos' }]} | FiscalCadastrosTela.tsx:298 | sempre | FiscalCadastrosTela.tsx:366 |
-| botão ou clique | Botao: Atualizar [onClick={carregar}] | FiscalCadastrosTela.tsx:299 | disabled={carregando} | FiscalCadastrosTela.tsx:369 |
-| botão ou clique | Botao: Baixar planilha [onClick={exportar}] | FiscalCadastrosTela.tsx:300 | disabled={carregando \|\| !filtradas.length} | FiscalCadastrosTela.tsx:360 |
-| aviso ou selo | Mostrando os primeiros de clientes. Use a busca ou os filtros; a planilha leva todos. | FiscalCadastrosTela.tsx:302 | filtradas.length > LIMITE_NA_TELA | FiscalCadastrosTela.tsx:354 |
-| coluna | Cliente | FiscalCadastrosTela.tsx:305 | sempre | FiscalCadastrosTela.tsx:387 |
-| coluna | Tipo | FiscalCadastrosTela.tsx:305 | sempre | FiscalCadastrosTela.tsx:387 |
-| coluna | Cidade | FiscalCadastrosTela.tsx:305 | sempre | FiscalCadastrosTela.tsx:387 |
-| coluna | O que falta | FiscalCadastrosTela.tsx:305 | sempre | FiscalCadastrosTela.tsx:387 |
-| coluna | Ações | FiscalCadastrosTela.tsx:305 | sempre | FiscalCadastrosTela.tsx:387 |
-| aviso ou selo | <Selo familia={c.tipo === 'PJ' ? 'info' : 'ok'} ponto={false}> | FiscalCadastrosTela.tsx:310 | sempre | FiscalCadastrosTela.tsx:394 |
-| aviso ou selo | <Selo key={f} familia="atencao" ponto={false}> | FiscalCadastrosTela.tsx:312 | falta.length | FiscalCadastrosTela.tsx:394 |
-| aviso ou selo | Completo | FiscalCadastrosTela.tsx:312 | NÃO (falta.length) | FiscalCadastrosTela.tsx:394 |
-| botão ou clique | Botao: Preencher Ver [onClick={() => setAberto(c)}] | FiscalCadastrosTela.tsx:313 | sempre | FiscalCadastrosTela.tsx:395 |
-| janela ou peça | Janela: / · . O endereço, o telefone e o resto do cadastro se corrigem em Clientes. [onClose={() => { setAber… | FiscalCadastrosTela.tsx:321 | aberto | FiscalCadastrosTela.tsx:404 |
-| botão ou clique | Botao: Fechar [onClick={() => { setAberto(null); carregar(); }}] | FiscalCadastrosTela.tsx:322 | aberto | FiscalCadastrosTela.tsx:404 |
-| pergunta | `Aplicar "${descricao}" a ${marcados.size} ${marcados.size === 1 ? 'item' : 'itens'}?\n\nSó esse campo muda: … | FiscalCadastrosTela.tsx:367 | sempre | FiscalCadastrosTela.tsx:463 |
-| impressão ou planilha | baixarPlanilha | FiscalCadastrosTela.tsx:378 | sempre | FiscalCadastrosTela.tsx:474 |
-| aviso ou selo | Não foi possível ler os itens os dados fiscais ( ). Os números abaixo estão errados: tudo apareceria como "fa… | FiscalCadastrosTela.tsx:385 | d.erro | FiscalCadastrosTela.tsx:470 |
-| botão ou clique | Botao: Tentar de novo [onClick={carregar}] | FiscalCadastrosTela.tsx:385 | d.erro | FiscalCadastrosTela.tsx:470 |
-| campo | input "Nome, código, NCM…" | FiscalCadastrosTela.tsx:391 | sempre | FiscalCadastrosTela.tsx:493 |
-| campo | select "Filtrar pelo que falta" | FiscalCadastrosTela.tsx:392 | sempre | FiscalCadastrosTela.tsx:510 |
-| aba ou filtro | Chips {[{ id: 'sim', rotulo: 'Só com pendência' }, { id: 'nao', rotulo: 'Todos' }]} | FiscalCadastrosTela.tsx:393 | sempre | FiscalCadastrosTela.tsx:511 |
-| botão ou clique | Botao: Atualizar [onClick={carregar}] | FiscalCadastrosTela.tsx:394 | disabled={carregando} | FiscalCadastrosTela.tsx:501 |
-| botão ou clique | Botao: Baixar planilha [onClick={exportar}] | FiscalCadastrosTela.tsx:395 | disabled={carregando \|\| !filtradas.length} | FiscalCadastrosTela.tsx:506 |
-| botão ou clique | Botao: Marcar os da lista [onClick={marcarFiltrados}] | FiscalCadastrosTela.tsx:400 | podeEditar E disabled={!filtradas.length} | FiscalCadastrosTela.tsx:490 |
-| botão ou clique | Botao: Limpar [onClick={() => setMarcados(new Set())}] | FiscalCadastrosTela.tsx:401 | podeEditar E disabled={!marcados.size} | FiscalCadastrosTela.tsx:492 |
-| campo | select "Origem a aplicar" | FiscalCadastrosTela.tsx:402 | podeEditar | FiscalCadastrosTela.tsx:493 |
-| botão ou clique | Botao: Aplicar origem [onClick={() => aplicar({ origem_fiscal: Number(origemLote) }, `Orig…] | FiscalCadastrosTela.tsx:403 | podeEditar E disabled={!marcados.size \|\| aplicando} | FiscalCadastrosTela.tsx:494 |
-| botão ou clique | Botao: Não é monofásico [onClick={() => aplicar({ monofasico: false }, 'Não é monofásico')}] | FiscalCadastrosTela.tsx:404 | podeEditar E disabled={!marcados.size \|\| aplicando} | FiscalCadastrosTela.tsx:495 |
-| botão ou clique | Botao: É monofásico [onClick={() => aplicar({ monofasico: true }, 'É monofásico')}] | FiscalCadastrosTela.tsx:405 | podeEditar E disabled={!marcados.size \|\| aplicando} | FiscalCadastrosTela.tsx:496 |
-| botão ou clique | Botao: CEST não se aplica [onClick={() => aplicar({ cest_nao_se_aplica: true }, 'CEST não se a…] | FiscalCadastrosTela.tsx:406 | podeEditar E disabled={!marcados.size \|\| aplicando} | FiscalCadastrosTela.tsx:497 |
-| aviso ou selo | <Faixa tom={aviso.tom}> | FiscalCadastrosTela.tsx:409 | aviso | FiscalCadastrosTela.tsx:485 |
-| aviso ou selo | Mostrando os primeiros de itens. "Marcar os da lista" marca todos, não só os da tela; a planilha também leva … | FiscalCadastrosTela.tsx:410 | filtradas.length > LIMITE_NA_TELA | FiscalCadastrosTela.tsx:485 |
-| coluna | (sem texto) | FiscalCadastrosTela.tsx:413 | podeEditar | FiscalCadastrosTela.tsx:537 |
-| coluna | Código | FiscalCadastrosTela.tsx:413 | sempre | FiscalCadastrosTela.tsx:537 |
-| coluna | Item | FiscalCadastrosTela.tsx:413 | sempre | FiscalCadastrosTela.tsx:537 |
-| coluna | NCM | FiscalCadastrosTela.tsx:413 | sempre | FiscalCadastrosTela.tsx:537 |
-| coluna | O que falta | FiscalCadastrosTela.tsx:413 | sempre | FiscalCadastrosTela.tsx:537 |
-| coluna | Ações | FiscalCadastrosTela.tsx:413 | sempre | FiscalCadastrosTela.tsx:537 |
-| campo | input {`Marcar ${it.nome}`} | FiscalCadastrosTela.tsx:417 | podeEditar | FiscalCadastrosTela.tsx:523 |
-| aviso ou selo | Sem NCM | FiscalCadastrosTela.tsx:420 | NÃO (it.ncm) | FiscalCadastrosTela.tsx:521 |
-| aviso ou selo | <Selo key={f} familia="atencao" ponto={false}> | FiscalCadastrosTela.tsx:421 | falta.length | FiscalCadastrosTela.tsx:521 |
-| aviso ou selo | Completo | FiscalCadastrosTela.tsx:421 | NÃO (falta.length) | FiscalCadastrosTela.tsx:521 |
-| botão ou clique | Botao: Preencher Ver [onClick={() => setAberto(it)}] | FiscalCadastrosTela.tsx:422 | sempre | FiscalCadastrosTela.tsx:546 |
-| janela ou peça | Janela: `NCM ${formatarNcm(aberto.ncm)}` sem NCM · . O NCM e o IPI (%) se corrigem no Cadastro de itens. [onC… | FiscalCadastrosTela.tsx:430 | aberto | FiscalCadastrosTela.tsx:555 |
-| botão ou clique | Botao: Fechar [onClick={() => { setAberto(null); carregar(); }}] | FiscalCadastrosTela.tsx:431 | aberto | FiscalCadastrosTela.tsx:501 |
-| pergunta | `Ligar ${n === 1 ? 'a OP' : `as ${n} OPs`} do cliente "${g.nome}" ao cadastro "${cliente.nome}"${cliente.docu… | FiscalCadastrosTela.tsx:474 | sempre | FiscalCadastrosTela.tsx:594 |
-| pergunta | `Ligar ${resumo.opsComSugestao} OPs (${lista.length} ${lista.length === 1 ? 'cliente' : 'clientes'}) ao cadas… | FiscalCadastrosTela.tsx:486 | sempre | FiscalCadastrosTela.tsx:606 |
-| impressão ou planilha | baixarPlanilha | FiscalCadastrosTela.tsx:501 | sempre | FiscalCadastrosTela.tsx:621 |
-| aviso ou selo | documento achado pelo CPF/CNPJ nome idêntico | FiscalCadastrosTela.tsx:506 | g.sugestao.situacao === 'achado' | FiscalCadastrosTela.tsx:629 |
-| aviso ou selo | Mais de um cadastro: escolha | FiscalCadastrosTela.tsx:507 | NÃO (g.sugestao.situacao === 'achado') E g.sugestao.situacao === 'ambiguo' | FiscalCadastrosTela.tsx:627 |
-| aviso ou selo | OP sem nome de cliente | FiscalCadastrosTela.tsx:508 | NÃO (g.sugestao.situacao === 'achado') E NÃO (g.sugestao.situacao === 'ambiguo') E g.sugestao.situacao === 'sem_nome' | FiscalCadastrosTela.tsx:628 |
-| aviso ou selo | Não achei no cadastro | FiscalCadastrosTela.tsx:509 | NÃO (g.sugestao.situacao === 'achado') E NÃO (g.sugestao.situacao === 'ambiguo') E NÃO (g.sugestao.situacao === 'sem_nome') | FiscalCadastrosTela.tsx:635 |
-| aviso ou selo | Não foi possível ler as OPs ou os clientes ( ). A lista abaixo está incompleta. | FiscalCadastrosTela.tsx:514 | d.erro | FiscalCadastrosTela.tsx:653 |
-| botão ou clique | Botao: Tentar de novo [onClick={carregar}] | FiscalCadastrosTela.tsx:514 | d.erro | FiscalCadastrosTela.tsx:653 |
-| campo | input "Cliente, número da OP…" | FiscalCadastrosTela.tsx:520 | sempre | FiscalCadastrosTela.tsx:510 |
-| aba ou filtro | Chips {[{ id: 'todos', rotulo: 'Todos' }, { id: 'com', rotulo: 'Com cadastro achado' }, { id: 'sem', rotulo: … | FiscalCadastrosTela.tsx:521 | sempre | FiscalCadastrosTela.tsx:658 |
-| botão ou clique | Botao: Atualizar [onClick={carregar}] | FiscalCadastrosTela.tsx:522 | disabled={carregando \|\| gravando} | FiscalCadastrosTela.tsx:653 |
-| botão ou clique | Botao: Baixar planilha [onClick={exportar}] | FiscalCadastrosTela.tsx:523 | disabled={carregando \|\| !filtrados.length} | FiscalCadastrosTela.tsx:654 |
-| botão ou clique | Botao: Ligando… `Ligar as ${resumo.opsComSugestao} OPs que o cadastro achou` [onClick={ligarOsAchados}] | FiscalCadastrosTela.tsx:528 | podeEditar E disabled={!resumo.nomesComSugestao \|\| gravando} | FiscalCadastrosTela.tsx:643 |
-| aviso ou selo | <Faixa tom={aviso.tom}> | FiscalCadastrosTela.tsx:531 | aviso | FiscalCadastrosTela.tsx:639 |
-| aviso ou selo | Mostrando os primeiros de clientes. Use a busca ou os filtros; a planilha leva todos. | FiscalCadastrosTela.tsx:532 | filtrados.length > LIMITE_NA_TELA | FiscalCadastrosTela.tsx:639 |
-| coluna | Cliente escrito na OP | FiscalCadastrosTela.tsx:535 | sempre | FiscalCadastrosTela.tsx:685 |
-| coluna | OPs | FiscalCadastrosTela.tsx:535 | sempre | FiscalCadastrosTela.tsx:685 |
-| coluna | Cadastro | FiscalCadastrosTela.tsx:535 | sempre | FiscalCadastrosTela.tsx:685 |
-| coluna | Ações | FiscalCadastrosTela.tsx:535 | sempre | FiscalCadastrosTela.tsx:685 |
-| botão ou clique | Botao: Ligar [onClick={() => ligar(g, g.sugestao.cliente!)}] | FiscalCadastrosTela.tsx:543 | podeEditar && g.sugestao.situacao === 'achado' E disabled={gravando} | FiscalCadastrosTela.tsx:647 |
-| botão ou clique | Botao: achado Outro cliente… Escolher o cliente… [onClick={() => { setBuscaCadastro(''); setEscolhendo(g); }}] | FiscalCadastrosTela.tsx:544 | podeEditar && g.chave E disabled={gravando} | FiscalCadastrosTela.tsx:648 |
-| janela ou peça | Janela: A OP `As ${escolhendo.ops.length} OPs` , e outras passam a usar o cadastro que você escolher. Cliente… | FiscalCadastrosTela.tsx:553 | escolhendo | FiscalCadastrosTela.tsx:703 |
-| botão ou clique | Botao: Cancelar [onClick={() => setEscolhendo(null)}] | FiscalCadastrosTela.tsx:554 | escolhendo | FiscalCadastrosTela.tsx:703 |
-| campo | input {`Buscar no cadastro (começa por "${escolhendo.nome}")`} | FiscalCadastrosTela.tsx:556 | escolhendo | FiscalCadastrosTela.tsx:208 |
-| coluna | Cliente | FiscalCadastrosTela.tsx:559 | escolhendo | FiscalCadastrosTela.tsx:709 |
-| coluna | CPF/CNPJ | FiscalCadastrosTela.tsx:559 | escolhendo | FiscalCadastrosTela.tsx:709 |
-| coluna | Cidade | FiscalCadastrosTela.tsx:559 | escolhendo | FiscalCadastrosTela.tsx:709 |
-| coluna | Ações | FiscalCadastrosTela.tsx:559 | escolhendo | FiscalCadastrosTela.tsx:685 |
-| botão ou clique | Botao: Ligar a este [onClick={() => ligar(escolhendo, c)}] | FiscalCadastrosTela.tsx:566 | escolhendo E disabled={gravando} | FiscalCadastrosTela.tsx:716 |
-| link e endereço | useAbaNoEndereco({ tela: 'fiscal', nivel: 1, pai: 'cadastros' }) | FiscalCadastrosTela.tsx:581 | sempre | FiscalCadastrosTela.tsx:730 |
-| aba ou filtro | Chips {[ { id: 'empresas', rotulo: 'Empresas emitentes' }, { id: 'transportadoras', rotulo: 'Transportadoras'… | FiscalCadastrosTela.tsx:586 | sempre | FiscalCadastrosTela.tsx:730 |
+| coluna | Empresa | FiscalCadastrosTela.tsx:124 | sempre | FiscalCadastrosTela.tsx:164 |
+| coluna | CNPJ | FiscalCadastrosTela.tsx:124 | sempre | FiscalCadastrosTela.tsx:164 |
+| coluna | Regime | FiscalCadastrosTela.tsx:124 | sempre | FiscalCadastrosTela.tsx:164 |
+| coluna | Série da NF-e | FiscalCadastrosTela.tsx:124 | sempre | FiscalCadastrosTela.tsx:164 |
+| coluna | Cadastro | FiscalCadastrosTela.tsx:124 | sempre | FiscalCadastrosTela.tsx:164 |
+| coluna | Ações | FiscalCadastrosTela.tsx:124 | podeEditar | FiscalCadastrosTela.tsx:164 |
+| aviso ou selo | Faltam | FiscalCadastrosTela.tsx:134 | falta.length | FiscalCadastrosTela.tsx:174 |
+| aviso ou selo | Completo | FiscalCadastrosTela.tsx:134 | NÃO (falta.length) | FiscalCadastrosTela.tsx:174 |
+| botão ou clique | Botao: {`Editar ${e.codigo}`} [onClick={() => setModal(e)}] | FiscalCadastrosTela.tsx:136 | podeEditar | FiscalCadastrosTela.tsx:176 |
+| janela ou peça | ModalEmitente: [onClose={() => setModal(null)}] | FiscalCadastrosTela.tsx:145 | modal | FiscalCadastrosTela.tsx:185 |
+| janela ou peça | Janela: UF [onClose={onClose}] | FiscalCadastrosTela.tsx:167 | sempre | FiscalCadastrosTela.tsx:206 |
+| botão ou clique | Botao: Cancelar [onClick={onClose}] | FiscalCadastrosTela.tsx:168 | sempre | FiscalCadastrosTela.tsx:207 |
+| botão ou clique | Botao: Salvando… Salvar Cadastrar [onClick={salvar}] | FiscalCadastrosTela.tsx:168 | disabled={ocupado} | FiscalCadastrosTela.tsx:207 |
+| campo | input "tr-nome" | FiscalCadastrosTela.tsx:170 | sempre | FiscalCadastrosTela.tsx:209 |
+| campo | input "tr-razao" | FiscalCadastrosTela.tsx:171 | sempre | FiscalCadastrosTela.tsx:210 |
+| campo | input "00.000.000/0000-00" | FiscalCadastrosTela.tsx:172 | sempre | FiscalCadastrosTela.tsx:211 |
+| campo | input "tr-ie" | FiscalCadastrosTela.tsx:173 | sempre | FiscalCadastrosTela.tsx:212 |
+| campo | input "tr-rntrc" | FiscalCadastrosTela.tsx:174 | sempre | FiscalCadastrosTela.tsx:213 |
+| campo | CampoCep "tr-cep" | FiscalCadastrosTela.tsx:175 | sempre | FiscalCadastrosTela.tsx:214 |
+| campo | input "tr-rua" | FiscalCadastrosTela.tsx:177 | sempre | FiscalCadastrosTela.tsx:216 |
+| campo | input "tr-num" | FiscalCadastrosTela.tsx:178 | sempre | FiscalCadastrosTela.tsx:217 |
+| campo | input "tr-comp" | FiscalCadastrosTela.tsx:179 | sempre | FiscalCadastrosTela.tsx:218 |
+| campo | input "tr-bai" | FiscalCadastrosTela.tsx:180 | sempre | FiscalCadastrosTela.tsx:219 |
+| campo | input "tr-cid" | FiscalCadastrosTela.tsx:181 | sempre | FiscalCadastrosTela.tsx:220 |
+| campo | select "tr-uf" | FiscalCadastrosTela.tsx:182 | sempre | FiscalCadastrosTela.tsx:221 |
+| campo | CampoTelefone "tr-tel" | FiscalCadastrosTela.tsx:183 | sempre | FiscalCadastrosTela.tsx:222 |
+| campo | input "tr-mail" | FiscalCadastrosTela.tsx:184 | sempre | FiscalCadastrosTela.tsx:223 |
+| campo | textarea "tr-obs" | FiscalCadastrosTela.tsx:185 | sempre | FiscalCadastrosTela.tsx:224 |
+| aviso ou selo | <Faixa tom="erro"> | FiscalCadastrosTela.tsx:187 | erro | FiscalCadastrosTela.tsx:226 |
+| pergunta | `Desativar a transportadora "${t.nome}"?\n\nEla deixa de aparecer para escolher em notas novas. Nada é apagad… | FiscalCadastrosTela.tsx:206 | !ativo | FiscalCadastrosTela.tsx:246 |
+| botão ou clique | Botao: Cadastrar transportadora [onClick={() => setModal({})}] | FiscalCadastrosTela.tsx:216 | podeEditar | FiscalCadastrosTela.tsx:281 |
+| campo | input "Nome, CNPJ, cidade…" | FiscalCadastrosTela.tsx:219 | sempre | FiscalCadastrosTela.tsx:224 |
+| aba ou filtro | Chips {[{ id: 'ativos', rotulo: 'Ativas' }, { id: 'inativos', rotulo: 'Inativas' }, { id: 'todos', rotulo: 'T… | FiscalCadastrosTela.tsx:220 | sempre | FiscalCadastrosTela.tsx:261 |
+| aviso ou selo | Não foi possível ler as transportadoras ( ). A lista pode estar incompleta. | FiscalCadastrosTela.tsx:224 | dados.erro | FiscalCadastrosTela.tsx:264 |
+| aviso ou selo | <Faixa tom="erro"> | FiscalCadastrosTela.tsx:225 | aviso | FiscalCadastrosTela.tsx:291 |
+| coluna | Transportadora | FiscalCadastrosTela.tsx:228 | sempre | FiscalCadastrosTela.tsx:291 |
+| coluna | CNPJ / CPF | FiscalCadastrosTela.tsx:228 | sempre | FiscalCadastrosTela.tsx:291 |
+| coluna | Inscrição estadual | FiscalCadastrosTela.tsx:228 | sempre | FiscalCadastrosTela.tsx:291 |
+| coluna | Cidade | FiscalCadastrosTela.tsx:228 | sempre | FiscalCadastrosTela.tsx:291 |
+| coluna | Contato | FiscalCadastrosTela.tsx:228 | sempre | FiscalCadastrosTela.tsx:291 |
+| coluna | Ações | FiscalCadastrosTela.tsx:228 | podeEditar | FiscalCadastrosTela.tsx:291 |
+| aviso ou selo | Inativa | FiscalCadastrosTela.tsx:232 | !t.ativo | FiscalCadastrosTela.tsx:295 |
+| aviso ou selo | Sem CNPJ | FiscalCadastrosTela.tsx:233 | sempre | FiscalCadastrosTela.tsx:296 |
+| botão ou clique | Botao: {`Editar ${t.nome}`} [onClick={() => setModal({ t })}] | FiscalCadastrosTela.tsx:238 | podeEditar | FiscalCadastrosTela.tsx:301 |
+| botão ou clique | Botao: {`Desativar ${t.nome}`} [onClick={() => mudarAtivo(t, false)}] | FiscalCadastrosTela.tsx:239 | podeEditar E t.ativo | FiscalCadastrosTela.tsx:302 |
+| botão ou clique | Botao: {`Reativar ${t.nome}`} [onClick={() => mudarAtivo(t, true)}] | FiscalCadastrosTela.tsx:240 | podeEditar E NÃO (t.ativo) | FiscalCadastrosTela.tsx:303 |
+| janela ou peça | ModalTransportadora: [onClose={() => setModal(null)}] | FiscalCadastrosTela.tsx:249 | modal | FiscalCadastrosTela.tsx:312 |
+| impressão ou planilha | baixarPlanilha | FiscalCadastrosTela.tsx:282 | sempre | FiscalCadastrosTela.tsx:348 |
+| aviso ou selo | Não foi possível ler os clientes os dados fiscais ( ). Os números abaixo estão errados: tudo apareceria como … | FiscalCadastrosTela.tsx:289 | d.erro | FiscalCadastrosTela.tsx:374 |
+| botão ou clique | Botao: Tentar de novo [onClick={carregar}] | FiscalCadastrosTela.tsx:289 | d.erro | FiscalCadastrosTela.tsx:374 |
+| campo | input "Nome, CNPJ/CPF, cidade…" | FiscalCadastrosTela.tsx:295 | sempre | FiscalCadastrosTela.tsx:369 |
+| campo | select "Filtrar pelo que falta" | FiscalCadastrosTela.tsx:296 | sempre | FiscalCadastrosTela.tsx:369 |
+| aba ou filtro | Chips {[{ id: '', rotulo: 'PF e PJ' }, { id: 'PJ', rotulo: 'PJ' }, { id: 'PF', rotulo: 'PF' }]} | FiscalCadastrosTela.tsx:297 | sempre | FiscalCadastrosTela.tsx:371 |
+| aba ou filtro | Chips {[{ id: 'sim', rotulo: 'Só com pendência' }, { id: 'nao', rotulo: 'Todos' }]} | FiscalCadastrosTela.tsx:298 | sempre | FiscalCadastrosTela.tsx:371 |
+| botão ou clique | Botao: Atualizar [onClick={carregar}] | FiscalCadastrosTela.tsx:299 | disabled={carregando} | FiscalCadastrosTela.tsx:374 |
+| botão ou clique | Botao: Baixar planilha [onClick={exportar}] | FiscalCadastrosTela.tsx:300 | disabled={carregando \|\| !filtradas.length} | FiscalCadastrosTela.tsx:365 |
+| aviso ou selo | Mostrando os primeiros de clientes. Use a busca ou os filtros; a planilha leva todos. | FiscalCadastrosTela.tsx:302 | filtradas.length > LIMITE_NA_TELA | FiscalCadastrosTela.tsx:359 |
+| coluna | Cliente | FiscalCadastrosTela.tsx:305 | sempre | FiscalCadastrosTela.tsx:393 |
+| coluna | Tipo | FiscalCadastrosTela.tsx:305 | sempre | FiscalCadastrosTela.tsx:393 |
+| coluna | Cidade | FiscalCadastrosTela.tsx:305 | sempre | FiscalCadastrosTela.tsx:393 |
+| coluna | O que falta | FiscalCadastrosTela.tsx:305 | sempre | FiscalCadastrosTela.tsx:393 |
+| coluna | Ações | FiscalCadastrosTela.tsx:305 | sempre | FiscalCadastrosTela.tsx:393 |
+| aviso ou selo | <Selo familia={c.tipo === 'PJ' ? 'info' : 'ok'} ponto={false}> | FiscalCadastrosTela.tsx:310 | sempre | FiscalCadastrosTela.tsx:400 |
+| aviso ou selo | <Selo key={f} familia="atencao" ponto={false}> | FiscalCadastrosTela.tsx:312 | falta.length | FiscalCadastrosTela.tsx:400 |
+| aviso ou selo | Completo | FiscalCadastrosTela.tsx:312 | NÃO (falta.length) | FiscalCadastrosTela.tsx:400 |
+| botão ou clique | Botao: Preencher Ver [onClick={() => setAberto(c)}] | FiscalCadastrosTela.tsx:313 | sempre | FiscalCadastrosTela.tsx:401 |
+| janela ou peça | Janela: / · . O endereço, o telefone e o resto do cadastro se corrigem em Clientes. [onClose={() => { setAber… | FiscalCadastrosTela.tsx:321 | aberto | FiscalCadastrosTela.tsx:410 |
+| botão ou clique | Botao: Fechar [onClick={() => { setAberto(null); carregar(); }}] | FiscalCadastrosTela.tsx:322 | aberto | FiscalCadastrosTela.tsx:410 |
+| pergunta | `Aplicar "${descricao}" a ${marcados.size} ${marcados.size === 1 ? 'item' : 'itens'}?\n\nSó esse campo muda: … | FiscalCadastrosTela.tsx:367 | sempre | FiscalCadastrosTela.tsx:472 |
+| impressão ou planilha | baixarPlanilha | FiscalCadastrosTela.tsx:378 | sempre | FiscalCadastrosTela.tsx:484 |
+| aviso ou selo | Não foi possível ler os itens os dados fiscais ( ). Os números abaixo estão errados: tudo apareceria como "fa… | FiscalCadastrosTela.tsx:385 | d.erro | FiscalCadastrosTela.tsx:480 |
+| botão ou clique | Botao: Tentar de novo [onClick={carregar}] | FiscalCadastrosTela.tsx:385 | d.erro | FiscalCadastrosTela.tsx:480 |
+| campo | input "Nome, código, NCM…" | FiscalCadastrosTela.tsx:391 | sempre | FiscalCadastrosTela.tsx:503 |
+| campo | select "Filtrar pelo que falta" | FiscalCadastrosTela.tsx:392 | sempre | FiscalCadastrosTela.tsx:520 |
+| aba ou filtro | Chips {[{ id: 'sim', rotulo: 'Só com pendência' }, { id: 'nao', rotulo: 'Todos' }]} | FiscalCadastrosTela.tsx:393 | sempre | FiscalCadastrosTela.tsx:521 |
+| botão ou clique | Botao: Atualizar [onClick={carregar}] | FiscalCadastrosTela.tsx:394 | disabled={carregando} | FiscalCadastrosTela.tsx:511 |
+| botão ou clique | Botao: Baixar planilha [onClick={exportar}] | FiscalCadastrosTela.tsx:395 | disabled={carregando \|\| !filtradas.length} | FiscalCadastrosTela.tsx:483 |
+| botão ou clique | Botao: Marcar os da lista [onClick={marcarFiltrados}] | FiscalCadastrosTela.tsx:400 | podeEditar E disabled={!filtradas.length} | FiscalCadastrosTela.tsx:500 |
+| botão ou clique | Botao: Limpar [onClick={() => setMarcados(new Set())}] | FiscalCadastrosTela.tsx:401 | podeEditar E disabled={!marcados.size} | FiscalCadastrosTela.tsx:502 |
+| campo | select "Origem a aplicar" | FiscalCadastrosTela.tsx:402 | podeEditar | FiscalCadastrosTela.tsx:503 |
+| botão ou clique | Botao: Aplicar origem [onClick={() => aplicar({ origem_fiscal: Number(origemLote) }, `Orig…] | FiscalCadastrosTela.tsx:403 | podeEditar E disabled={!marcados.size \|\| aplicando} | FiscalCadastrosTela.tsx:504 |
+| botão ou clique | Botao: Não é monofásico [onClick={() => aplicar({ monofasico: false }, 'Não é monofásico')}] | FiscalCadastrosTela.tsx:404 | podeEditar E disabled={!marcados.size \|\| aplicando} | FiscalCadastrosTela.tsx:505 |
+| botão ou clique | Botao: É monofásico [onClick={() => aplicar({ monofasico: true }, 'É monofásico')}] | FiscalCadastrosTela.tsx:405 | podeEditar E disabled={!marcados.size \|\| aplicando} | FiscalCadastrosTela.tsx:506 |
+| botão ou clique | Botao: CEST não se aplica [onClick={() => aplicar({ cest_nao_se_aplica: true }, 'CEST não se a…] | FiscalCadastrosTela.tsx:406 | podeEditar E disabled={!marcados.size \|\| aplicando} | FiscalCadastrosTela.tsx:507 |
+| aviso ou selo | <Faixa tom={aviso.tom}> | FiscalCadastrosTela.tsx:409 | aviso | FiscalCadastrosTela.tsx:495 |
+| aviso ou selo | Mostrando os primeiros de itens. "Marcar os da lista" marca todos, não só os da tela; a planilha também leva … | FiscalCadastrosTela.tsx:410 | filtradas.length > LIMITE_NA_TELA | FiscalCadastrosTela.tsx:495 |
+| coluna | (sem texto) | FiscalCadastrosTela.tsx:413 | podeEditar | FiscalCadastrosTela.tsx:547 |
+| coluna | Código | FiscalCadastrosTela.tsx:413 | sempre | FiscalCadastrosTela.tsx:547 |
+| coluna | Item | FiscalCadastrosTela.tsx:413 | sempre | FiscalCadastrosTela.tsx:547 |
+| coluna | NCM | FiscalCadastrosTela.tsx:413 | sempre | FiscalCadastrosTela.tsx:547 |
+| coluna | O que falta | FiscalCadastrosTela.tsx:413 | sempre | FiscalCadastrosTela.tsx:547 |
+| coluna | Ações | FiscalCadastrosTela.tsx:413 | sempre | FiscalCadastrosTela.tsx:547 |
+| campo | input {`Marcar ${it.nome}`} | FiscalCadastrosTela.tsx:417 | podeEditar | FiscalCadastrosTela.tsx:532 |
+| aviso ou selo | Sem NCM | FiscalCadastrosTela.tsx:420 | NÃO (it.ncm) | FiscalCadastrosTela.tsx:530 |
+| aviso ou selo | <Selo key={f} familia="atencao" ponto={false}> | FiscalCadastrosTela.tsx:421 | falta.length | FiscalCadastrosTela.tsx:530 |
+| aviso ou selo | Completo | FiscalCadastrosTela.tsx:421 | NÃO (falta.length) | FiscalCadastrosTela.tsx:530 |
+| botão ou clique | Botao: Preencher Ver [onClick={() => setAberto(it)}] | FiscalCadastrosTela.tsx:422 | sempre | FiscalCadastrosTela.tsx:556 |
+| janela ou peça | Janela: `NCM ${formatarNcm(aberto.ncm)}` sem NCM · . O NCM e o IPI (%) se corrigem no Cadastro de itens. [onC… | FiscalCadastrosTela.tsx:430 | aberto | FiscalCadastrosTela.tsx:565 |
+| botão ou clique | Botao: Fechar [onClick={() => { setAberto(null); carregar(); }}] | FiscalCadastrosTela.tsx:431 | aberto | FiscalCadastrosTela.tsx:511 |
+| pergunta | `Ligar ${n === 1 ? 'a OP' : `as ${n} OPs`} do cliente "${g.nome}" ao cadastro "${cliente.nome}"${cliente.docu… | FiscalCadastrosTela.tsx:474 | sempre | FiscalCadastrosTela.tsx:604 |
+| pergunta | `Ligar ${resumo.opsComSugestao} OPs (${lista.length} ${lista.length === 1 ? 'cliente' : 'clientes'}) ao cadas… | FiscalCadastrosTela.tsx:486 | sempre | FiscalCadastrosTela.tsx:609 |
+| impressão ou planilha | baixarPlanilha | FiscalCadastrosTela.tsx:501 | sempre | FiscalCadastrosTela.tsx:631 |
+| aviso ou selo | documento achado pelo CPF/CNPJ nome idêntico | FiscalCadastrosTela.tsx:506 | g.sugestao.situacao === 'achado' | FiscalCadastrosTela.tsx:637 |
+| aviso ou selo | Mais de um cadastro: escolha | FiscalCadastrosTela.tsx:507 | NÃO (g.sugestao.situacao === 'achado') E g.sugestao.situacao === 'ambiguo' | FiscalCadastrosTela.tsx:637 |
+| aviso ou selo | OP sem nome de cliente | FiscalCadastrosTela.tsx:508 | NÃO (g.sugestao.situacao === 'achado') E NÃO (g.sugestao.situacao === 'ambiguo') E g.sugestao.situacao === 'sem_nome' | FiscalCadastrosTela.tsx:638 |
+| aviso ou selo | Não achei no cadastro | FiscalCadastrosTela.tsx:509 | NÃO (g.sugestao.situacao === 'achado') E NÃO (g.sugestao.situacao === 'ambiguo') E NÃO (g.sugestao.situacao === 'sem_nome') | FiscalCadastrosTela.tsx:639 |
+| aviso ou selo | Não foi possível ler as OPs ou os clientes ( ). A lista abaixo está incompleta. | FiscalCadastrosTela.tsx:514 | d.erro | FiscalCadastrosTela.tsx:663 |
+| botão ou clique | Botao: Tentar de novo [onClick={carregar}] | FiscalCadastrosTela.tsx:514 | d.erro | FiscalCadastrosTela.tsx:663 |
+| campo | input "Cliente, número da OP…" | FiscalCadastrosTela.tsx:520 | sempre | FiscalCadastrosTela.tsx:520 |
+| aba ou filtro | Chips {[{ id: 'todos', rotulo: 'Todos' }, { id: 'com', rotulo: 'Com cadastro achado' }, { id: 'sem', rotulo: … | FiscalCadastrosTela.tsx:521 | sempre | FiscalCadastrosTela.tsx:668 |
+| botão ou clique | Botao: Atualizar [onClick={carregar}] | FiscalCadastrosTela.tsx:522 | disabled={carregando \|\| gravando} | FiscalCadastrosTela.tsx:663 |
+| botão ou clique | Botao: Baixar planilha [onClick={exportar}] | FiscalCadastrosTela.tsx:523 | disabled={carregando \|\| !filtrados.length} | FiscalCadastrosTela.tsx:664 |
+| botão ou clique | Botao: Ligando… `Ligar as ${resumo.opsComSugestao} OPs que o cadastro achou` [onClick={ligarOsAchados}] | FiscalCadastrosTela.tsx:528 | podeEditar E disabled={!resumo.nomesComSugestao \|\| gravando} | FiscalCadastrosTela.tsx:653 |
+| aviso ou selo | <Faixa tom={aviso.tom}> | FiscalCadastrosTela.tsx:531 | aviso | FiscalCadastrosTela.tsx:649 |
+| aviso ou selo | Mostrando os primeiros de clientes. Use a busca ou os filtros; a planilha leva todos. | FiscalCadastrosTela.tsx:532 | filtrados.length > LIMITE_NA_TELA | FiscalCadastrosTela.tsx:649 |
+| coluna | Cliente escrito na OP | FiscalCadastrosTela.tsx:535 | sempre | FiscalCadastrosTela.tsx:695 |
+| coluna | OPs | FiscalCadastrosTela.tsx:535 | sempre | FiscalCadastrosTela.tsx:695 |
+| coluna | Cadastro | FiscalCadastrosTela.tsx:535 | sempre | FiscalCadastrosTela.tsx:695 |
+| coluna | Ações | FiscalCadastrosTela.tsx:535 | sempre | FiscalCadastrosTela.tsx:695 |
+| botão ou clique | Botao: Ligar [onClick={() => ligar(g, g.sugestao.cliente!)}] | FiscalCadastrosTela.tsx:543 | podeEditar && g.sugestao.situacao === 'achado' E disabled={gravando} | FiscalCadastrosTela.tsx:657 |
+| botão ou clique | Botao: achado Outro cliente… Escolher o cliente… [onClick={() => { setBuscaCadastro(''); setEscolhendo(g); }}] | FiscalCadastrosTela.tsx:544 | podeEditar && g.chave E disabled={gravando} | FiscalCadastrosTela.tsx:658 |
+| janela ou peça | Janela: A OP `As ${escolhendo.ops.length} OPs` , e outras passam a usar o cadastro que você escolher. Cliente… | FiscalCadastrosTela.tsx:553 | escolhendo | FiscalCadastrosTela.tsx:713 |
+| botão ou clique | Botao: Cancelar [onClick={() => setEscolhendo(null)}] | FiscalCadastrosTela.tsx:554 | escolhendo | FiscalCadastrosTela.tsx:713 |
+| campo | input {`Buscar no cadastro (começa por "${escolhendo.nome}")`} | FiscalCadastrosTela.tsx:556 | escolhendo | FiscalCadastrosTela.tsx:209 |
+| coluna | Cliente | FiscalCadastrosTela.tsx:559 | escolhendo | FiscalCadastrosTela.tsx:719 |
+| coluna | CPF/CNPJ | FiscalCadastrosTela.tsx:559 | escolhendo | FiscalCadastrosTela.tsx:719 |
+| coluna | Cidade | FiscalCadastrosTela.tsx:559 | escolhendo | FiscalCadastrosTela.tsx:719 |
+| coluna | Ações | FiscalCadastrosTela.tsx:559 | escolhendo | FiscalCadastrosTela.tsx:695 |
+| botão ou clique | Botao: Ligar a este [onClick={() => ligar(escolhendo, c)}] | FiscalCadastrosTela.tsx:566 | escolhendo E disabled={gravando} | FiscalCadastrosTela.tsx:726 |
+| link e endereço | useAbaNoEndereco({ tela: 'fiscal', nivel: 1, pai: 'cadastros' }) | FiscalCadastrosTela.tsx:581 | sempre | FiscalCadastrosTela.tsx:740 |
+| aba ou filtro | Chips {[ { id: 'empresas', rotulo: 'Empresas emitentes' }, { id: 'transportadoras', rotulo: 'Transportadoras'… | FiscalCadastrosTela.tsx:586 | sempre | FiscalCadastrosTela.tsx:740 |
 
 ## src/FiscalRegrasTela.tsx (70)
 
@@ -480,33 +480,33 @@ Feito sobre `origin/main` 91414c68. Testes de antes: telas do Fiscal 151, veícu
 
 | tipo | função | arquivo:linha | condição em que aparece ou fica ligada | destino novo |
 |---|---|---|---|---|
-| impressão ou planilha | baixarPlanilha | FiscalConferidorTela.tsx:90 | sempre | FiscalConferidorTela.tsx:110 |
-| aviso ou selo | Não foi possível ler as empresas emitentes ( ). A conferência do regime (CRT) da nota fica de fora. | FiscalConferidorTela.tsx:119 | erroEmit | FiscalConferidorTela.tsx:133 |
-| arrastar | div: Solte os arquivos .xml aqui ou escolha no computador Escolher arquivos Limpar Lendo de … [onDragOver={e … | FiscalConferidorTela.tsx:121 | sempre | FiscalConferidorTela.tsx:145 |
-| campo | input "Escolher arquivos XML" | FiscalConferidorTela.tsx:125 | sempre | FiscalConferidorTela.tsx:149 |
-| botão ou clique | Botao: Escolher arquivos [onClick={() => entrada.current?.click()}] | FiscalConferidorTela.tsx:128 | disabled={!!progresso} | FiscalConferidorTela.tsx:152 |
-| botão ou clique | Botao: Limpar [onClick={limpar}] | FiscalConferidorTela.tsx:129 | (arquivos.length > 0 \|\| progresso) | FiscalConferidorTela.tsx:153 |
-| aba ou filtro | Chips {[{ id: 'conferencia', rotulo: 'Conferência das notas' }, { id: 'levantamento', rotulo: 'Levantamento d… | FiscalConferidorTela.tsx:142 | arquivos.length > 0 | FiscalConferidorTela.tsx:192 |
-| botão ou clique | Botao: `Guardando… ${guardando.feitas} de ${guardando.total}` Guardar no arquivo [onClick={guardar}] | FiscalConferidorTela.tsx:158 | arquivos.length > 0 E visao === 'conferencia' E disabled={!podeGuardar \|\| !!guardando \|\| !!progresso \|\| (!resumo.notas && !resumo.eventos && !lote.inutilizacoes.length)} | FiscalConferidorTela.tsx:176 |
-| aviso ou selo | Só guarda quem tem a aba Fiscal e vê valores (o XML traz os valores). Você pode conferir os arquivos normalme… | FiscalConferidorTela.tsx:162 | arquivos.length > 0 E visao === 'conferencia' E !podeGuardar | FiscalConferidorTela.tsx:180 |
-| aviso ou selo | <Faixa tom={guardou.tom}> | FiscalConferidorTela.tsx:163 | arquivos.length > 0 E visao === 'conferencia' E guardou | FiscalConferidorTela.tsx:182 |
-| aviso ou selo | arquivo(s) não foram lidos como nota, evento ou inutilização: `${o.arquivo} (${o.motivo})` ; … | FiscalConferidorTela.tsx:166 | arquivos.length > 0 E visao === 'conferencia' E lote.outros.length > 0 | FiscalConferidorTela.tsx:183 |
-| aviso ou selo | bloqueia Bloqueia Alerta | FiscalConferidorTela.tsx:175 | arquivos.length > 0 E visao === 'conferencia' E achadosDoLote.length > 0 | FiscalConferidorTela.tsx:222 |
-| campo | input "Número, cliente, chave, achado…" | FiscalConferidorTela.tsx:184 | arquivos.length > 0 E visao === 'conferencia' | FiscalConferidorTela.tsx:200 |
-| aba ou filtro | Chips {[ { id: 'todas', rotulo: 'Todas', contagem: resumo.notas }, { id: 'bloqueio', rotulo: 'Com bloqueio', … | FiscalConferidorTela.tsx:185 | arquivos.length > 0 E visao === 'conferencia' | FiscalConferidorTela.tsx:201 |
-| botão ou clique | Botao: Baixar planilha [onClick={exportar}] | FiscalConferidorTela.tsx:191 | arquivos.length > 0 E visao === 'conferencia' E disabled={!linhas.length} | FiscalConferidorTela.tsx:197 |
-| aviso ou selo | Mostrando as primeiras de notas. Use a busca ou os filtros; a planilha leva todas. | FiscalConferidorTela.tsx:193 | arquivos.length > 0 E visao === 'conferencia' E filtradas.length > LIMITE_NA_TELA | FiscalConferidorTela.tsx:141 |
-| coluna | Nota | FiscalConferidorTela.tsx:197 | arquivos.length > 0 E visao === 'conferencia' | FiscalConferidorTela.tsx:242 |
-| coluna | Emissão | FiscalConferidorTela.tsx:197 | arquivos.length > 0 E visao === 'conferencia' | FiscalConferidorTela.tsx:242 |
-| coluna | Destinatário | FiscalConferidorTela.tsx:197 | arquivos.length > 0 E visao === 'conferencia' | FiscalConferidorTela.tsx:242 |
-| coluna | Valor | FiscalConferidorTela.tsx:197 | arquivos.length > 0 E visao === 'conferencia' | FiscalConferidorTela.tsx:242 |
-| coluna | Situação | FiscalConferidorTela.tsx:197 | arquivos.length > 0 E visao === 'conferencia' | FiscalConferidorTela.tsx:242 |
-| coluna | Achados | FiscalConferidorTela.tsx:197 | arquivos.length > 0 E visao === 'conferencia' | FiscalConferidorTela.tsx:242 |
-| aviso ou selo | Cancelada | FiscalConferidorTela.tsx:205 | arquivos.length > 0 E visao === 'conferencia' E l.cancelada | FiscalConferidorTela.tsx:250 |
-| aviso ou selo | Não autorizada | FiscalConferidorTela.tsx:205 | arquivos.length > 0 E visao === 'conferencia' E NÃO (l.cancelada) E l.n.autorizada === false | FiscalConferidorTela.tsx:250 |
-| aviso ou selo | Emitida | FiscalConferidorTela.tsx:205 | arquivos.length > 0 E visao === 'conferencia' E NÃO (l.cancelada) E NÃO (l.n.autorizada === false) | FiscalConferidorTela.tsx:250 |
-| aviso ou selo | Nenhum | FiscalConferidorTela.tsx:207 | arquivos.length > 0 E visao === 'conferencia' E !l.achados.length | FiscalConferidorTela.tsx:228 |
-| aviso ou selo | bloqueia Bloqueia Alerta | FiscalConferidorTela.tsx:211 | arquivos.length > 0 E visao === 'conferencia' E NÃO (!l.achados.length) | FiscalConferidorTela.tsx:222 |
+| impressão ou planilha | baixarPlanilha | FiscalConferidorTela.tsx:90 | sempre | FiscalConferidorTela.tsx:111 |
+| aviso ou selo | Não foi possível ler as empresas emitentes ( ). A conferência do regime (CRT) da nota fica de fora. | FiscalConferidorTela.tsx:119 | erroEmit | FiscalConferidorTela.tsx:140 |
+| arrastar | div: Solte os arquivos .xml aqui ou escolha no computador Escolher arquivos Limpar Lendo de … [onDragOver={e … | FiscalConferidorTela.tsx:121 | sempre | FiscalConferidorTela.tsx:146 |
+| campo | input "Escolher arquivos XML" | FiscalConferidorTela.tsx:125 | sempre | FiscalConferidorTela.tsx:150 |
+| botão ou clique | Botao: Escolher arquivos [onClick={() => entrada.current?.click()}] | FiscalConferidorTela.tsx:128 | disabled={!!progresso} | FiscalConferidorTela.tsx:153 |
+| botão ou clique | Botao: Limpar [onClick={limpar}] | FiscalConferidorTela.tsx:129 | (arquivos.length > 0 \|\| progresso) | FiscalConferidorTela.tsx:154 |
+| aba ou filtro | Chips {[{ id: 'conferencia', rotulo: 'Conferência das notas' }, { id: 'levantamento', rotulo: 'Levantamento d… | FiscalConferidorTela.tsx:142 | arquivos.length > 0 | FiscalConferidorTela.tsx:199 |
+| botão ou clique | Botao: `Guardando… ${guardando.feitas} de ${guardando.total}` Guardar no arquivo [onClick={guardar}] | FiscalConferidorTela.tsx:158 | arquivos.length > 0 E visao === 'conferencia' E disabled={!podeGuardar \|\| !!guardando \|\| !!progresso \|\| (!resumo.notas && !resumo.eventos && !lote.inutilizacoes.length)} | FiscalConferidorTela.tsx:186 |
+| aviso ou selo | Só guarda quem tem a aba Fiscal e vê valores (o XML traz os valores). Você pode conferir os arquivos normalme… | FiscalConferidorTela.tsx:162 | arquivos.length > 0 E visao === 'conferencia' E !podeGuardar | FiscalConferidorTela.tsx:190 |
+| aviso ou selo | <Faixa tom={guardou.tom}> | FiscalConferidorTela.tsx:163 | arquivos.length > 0 E visao === 'conferencia' E guardou | FiscalConferidorTela.tsx:168 |
+| aviso ou selo | arquivo(s) não foram lidos como nota, evento ou inutilização: `${o.arquivo} (${o.motivo})` ; … | FiscalConferidorTela.tsx:166 | arquivos.length > 0 E visao === 'conferencia' E lote.outros.length > 0 | FiscalConferidorTela.tsx:179 |
+| aviso ou selo | bloqueia Bloqueia Alerta | FiscalConferidorTela.tsx:175 | arquivos.length > 0 E visao === 'conferencia' E achadosDoLote.length > 0 | FiscalConferidorTela.tsx:229 |
+| campo | input "Número, cliente, chave, achado…" | FiscalConferidorTela.tsx:184 | arquivos.length > 0 E visao === 'conferencia' | FiscalConferidorTela.tsx:207 |
+| aba ou filtro | Chips {[ { id: 'todas', rotulo: 'Todas', contagem: resumo.notas }, { id: 'bloqueio', rotulo: 'Com bloqueio', … | FiscalConferidorTela.tsx:185 | arquivos.length > 0 E visao === 'conferencia' | FiscalConferidorTela.tsx:208 |
+| botão ou clique | Botao: Baixar planilha [onClick={exportar}] | FiscalConferidorTela.tsx:191 | arquivos.length > 0 E visao === 'conferencia' E disabled={!linhas.length} | FiscalConferidorTela.tsx:204 |
+| aviso ou selo | Mostrando as primeiras de notas. Use a busca ou os filtros; a planilha leva todas. | FiscalConferidorTela.tsx:193 | arquivos.length > 0 E visao === 'conferencia' E filtradas.length > LIMITE_NA_TELA | FiscalConferidorTela.tsx:142 |
+| coluna | Nota | FiscalConferidorTela.tsx:197 | arquivos.length > 0 E visao === 'conferencia' | FiscalConferidorTela.tsx:249 |
+| coluna | Emissão | FiscalConferidorTela.tsx:197 | arquivos.length > 0 E visao === 'conferencia' | FiscalConferidorTela.tsx:249 |
+| coluna | Destinatário | FiscalConferidorTela.tsx:197 | arquivos.length > 0 E visao === 'conferencia' | FiscalConferidorTela.tsx:249 |
+| coluna | Valor | FiscalConferidorTela.tsx:197 | arquivos.length > 0 E visao === 'conferencia' | FiscalConferidorTela.tsx:249 |
+| coluna | Situação | FiscalConferidorTela.tsx:197 | arquivos.length > 0 E visao === 'conferencia' | FiscalConferidorTela.tsx:249 |
+| coluna | Achados | FiscalConferidorTela.tsx:197 | arquivos.length > 0 E visao === 'conferencia' | FiscalConferidorTela.tsx:249 |
+| aviso ou selo | Cancelada | FiscalConferidorTela.tsx:205 | arquivos.length > 0 E visao === 'conferencia' E l.cancelada | FiscalConferidorTela.tsx:257 |
+| aviso ou selo | Não autorizada | FiscalConferidorTela.tsx:205 | arquivos.length > 0 E visao === 'conferencia' E NÃO (l.cancelada) E l.n.autorizada === false | FiscalConferidorTela.tsx:257 |
+| aviso ou selo | Emitida | FiscalConferidorTela.tsx:205 | arquivos.length > 0 E visao === 'conferencia' E NÃO (l.cancelada) E NÃO (l.n.autorizada === false) | FiscalConferidorTela.tsx:257 |
+| aviso ou selo | Nenhum | FiscalConferidorTela.tsx:207 | arquivos.length > 0 E visao === 'conferencia' E !l.achados.length | FiscalConferidorTela.tsx:235 |
+| aviso ou selo | bloqueia Bloqueia Alerta | FiscalConferidorTela.tsx:211 | arquivos.length > 0 E visao === 'conferencia' E NÃO (!l.achados.length) | FiscalConferidorTela.tsx:229 |
 
 ## src/FiscalLevantamentoTela.tsx (35)
 
@@ -552,26 +552,26 @@ Feito sobre `origin/main` 91414c68. Testes de antes: telas do Fiscal 151, veícu
 
 | tipo | função | arquivo:linha | condição em que aparece ou fica ligada | destino novo |
 |---|---|---|---|---|
-| impressão ou planilha | baixarPlanilha | EstoquePorEmpresaTela.tsx:36 | sempre | EstoquePorEmpresaTela.tsx:51 |
-| aviso ou selo | Não foi possível ler os movimentos do estoque ( ). | EstoquePorEmpresaTela.tsx:50 | erro | EstoquePorEmpresaTela.tsx:91 |
-| botão ou clique | Botao: Tentar de novo [onClick={ler}] | EstoquePorEmpresaTela.tsx:50 | erro | EstoquePorEmpresaTela.tsx:91 |
-| campo | input "Item, código ou OP" | EstoquePorEmpresaTela.tsx:60 | r && resumo | EstoquePorEmpresaTela.tsx:88 |
-| botão ou clique | Botao: Atualizar [onClick={ler}] | EstoquePorEmpresaTela.tsx:61 | r && resumo | EstoquePorEmpresaTela.tsx:84 |
-| botão ou clique | Botao: Baixar planilha [onClick={exportar}] | EstoquePorEmpresaTela.tsx:62 | r && resumo E disabled={!emprestimos.length && !itens.length} | EstoquePorEmpresaTela.tsx:85 |
-| coluna | Dia | EstoquePorEmpresaTela.tsx:66 | r && resumo | EstoquePorEmpresaTela.tsx:121 |
-| coluna | Item | EstoquePorEmpresaTela.tsx:66 | r && resumo | EstoquePorEmpresaTela.tsx:121 |
-| coluna | Quem usou | EstoquePorEmpresaTela.tsx:66 | r && resumo | EstoquePorEmpresaTela.tsx:121 |
-| coluna | De quem era | EstoquePorEmpresaTela.tsx:66 | r && resumo | EstoquePorEmpresaTela.tsx:121 |
-| coluna | Quantidade | EstoquePorEmpresaTela.tsx:66 | r && resumo | EstoquePorEmpresaTela.tsx:121 |
-| coluna | OP | EstoquePorEmpresaTela.tsx:66 | r && resumo | EstoquePorEmpresaTela.tsx:121 |
-| aviso ou selo | <Selo familia="erro" ponto={false}> | EstoquePorEmpresaTela.tsx:72 | r && resumo | EstoquePorEmpresaTela.tsx:127 |
-| botão ou clique | Botao: Esconder o que cada uma comprou e usou `Ver o que cada uma comprou e usou (${itens.length} itens)` [on… | EstoquePorEmpresaTela.tsx:82 | r && resumo | EstoquePorEmpresaTela.tsx:91 |
-| coluna | Item | EstoquePorEmpresaTela.tsx:86 | r && resumo E verItens | EstoquePorEmpresaTela.tsx:121 |
-| coluna | ACN comprou | EstoquePorEmpresaTela.tsx:86 | r && resumo E verItens | EstoquePorEmpresaTela.tsx:138 |
-| coluna | DETECH comprou | EstoquePorEmpresaTela.tsx:86 | r && resumo E verItens | EstoquePorEmpresaTela.tsx:138 |
-| coluna | ACN usou | EstoquePorEmpresaTela.tsx:86 | r && resumo E verItens | EstoquePorEmpresaTela.tsx:138 |
-| coluna | DETECH usou | EstoquePorEmpresaTela.tsx:86 | r && resumo E verItens | EstoquePorEmpresaTela.tsx:138 |
-| coluna | Sem dono | EstoquePorEmpresaTela.tsx:86 | r && resumo E verItens | EstoquePorEmpresaTela.tsx:138 |
-| aviso ou selo | Mostrando de ; a planilha leva todos. | EstoquePorEmpresaTela.tsx:98 | r && resumo E verItens E itens.length > LIMITE | EstoquePorEmpresaTela.tsx:74 |
-| aviso ou selo | Mostrando os primeiros de ; a planilha leva todos. | EstoquePorEmpresaTela.tsx:101 | r && resumo E emprestimos.length > LIMITE | EstoquePorEmpresaTela.tsx:74 |
+| impressão ou planilha | baixarPlanilha | EstoquePorEmpresaTela.tsx:36 | sempre | EstoquePorEmpresaTela.tsx:54 |
+| aviso ou selo | Não foi possível ler os movimentos do estoque ( ). | EstoquePorEmpresaTela.tsx:50 | erro | EstoquePorEmpresaTela.tsx:94 |
+| botão ou clique | Botao: Tentar de novo [onClick={ler}] | EstoquePorEmpresaTela.tsx:50 | erro | EstoquePorEmpresaTela.tsx:94 |
+| campo | input "Item, código ou OP" | EstoquePorEmpresaTela.tsx:60 | r && resumo | EstoquePorEmpresaTela.tsx:91 |
+| botão ou clique | Botao: Atualizar [onClick={ler}] | EstoquePorEmpresaTela.tsx:61 | r && resumo | EstoquePorEmpresaTela.tsx:87 |
+| botão ou clique | Botao: Baixar planilha [onClick={exportar}] | EstoquePorEmpresaTela.tsx:62 | r && resumo E disabled={!emprestimos.length && !itens.length} | EstoquePorEmpresaTela.tsx:88 |
+| coluna | Dia | EstoquePorEmpresaTela.tsx:66 | r && resumo | EstoquePorEmpresaTela.tsx:126 |
+| coluna | Item | EstoquePorEmpresaTela.tsx:66 | r && resumo | EstoquePorEmpresaTela.tsx:126 |
+| coluna | Quem usou | EstoquePorEmpresaTela.tsx:66 | r && resumo | EstoquePorEmpresaTela.tsx:126 |
+| coluna | De quem era | EstoquePorEmpresaTela.tsx:66 | r && resumo | EstoquePorEmpresaTela.tsx:126 |
+| coluna | Quantidade | EstoquePorEmpresaTela.tsx:66 | r && resumo | EstoquePorEmpresaTela.tsx:126 |
+| coluna | OP | EstoquePorEmpresaTela.tsx:66 | r && resumo | EstoquePorEmpresaTela.tsx:126 |
+| aviso ou selo | <Selo familia="erro" ponto={false}> | EstoquePorEmpresaTela.tsx:72 | r && resumo | EstoquePorEmpresaTela.tsx:132 |
+| botão ou clique | Botao: Esconder o que cada uma comprou e usou `Ver o que cada uma comprou e usou (${itens.length} itens)` [on… | EstoquePorEmpresaTela.tsx:82 | r && resumo | EstoquePorEmpresaTela.tsx:94 |
+| coluna | Item | EstoquePorEmpresaTela.tsx:86 | r && resumo E verItens | EstoquePorEmpresaTela.tsx:126 |
+| coluna | ACN comprou | EstoquePorEmpresaTela.tsx:86 | r && resumo E verItens | EstoquePorEmpresaTela.tsx:143 |
+| coluna | DETECH comprou | EstoquePorEmpresaTela.tsx:86 | r && resumo E verItens | EstoquePorEmpresaTela.tsx:143 |
+| coluna | ACN usou | EstoquePorEmpresaTela.tsx:86 | r && resumo E verItens | EstoquePorEmpresaTela.tsx:143 |
+| coluna | DETECH usou | EstoquePorEmpresaTela.tsx:86 | r && resumo E verItens | EstoquePorEmpresaTela.tsx:143 |
+| coluna | Sem dono | EstoquePorEmpresaTela.tsx:86 | r && resumo E verItens | EstoquePorEmpresaTela.tsx:143 |
+| aviso ou selo | Mostrando de ; a planilha leva todos. | EstoquePorEmpresaTela.tsx:98 | r && resumo E verItens E itens.length > LIMITE | EstoquePorEmpresaTela.tsx:77 |
+| aviso ou selo | Mostrando os primeiros de ; a planilha leva todos. | EstoquePorEmpresaTela.tsx:101 | r && resumo E emprestimos.length > LIMITE | EstoquePorEmpresaTela.tsx:77 |
 

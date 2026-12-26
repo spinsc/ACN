@@ -10,7 +10,7 @@ import { AcoesVn, BarraVn, BuscaVn, DadosVn, SeloVn, TituloVn } from './VisualNo
 import { ItemVn, ListaDetalhe } from './VisualNovoLista';
 import type { TomVn } from './VisualNovoRegras';
 import { useListaOuTabela } from './VisualNovoUso';
-import { AbaFis, JanelaFis, VisoesFis } from './FiscalPecasVn';
+import { AbaFis, JanelaFis, SobreFis, VisoesFis } from './FiscalPecasVn';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { abrirOpPeloEndereco } from './OpNoEndereco';
 import { LinkDeArquivo } from './ArquivoPrivadoTela';
@@ -147,7 +147,7 @@ export default function FiscalVeiculosTela({ currentUser, tela }: { currentUser:
         <ListaDetalhe<LinhaDeVeiculo> itens={visiveis} chave={l => l.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de carros"
           linha={l => <ItemVn codigo={l.chassi} selo={<SeloVn tom={TOM[l.situacao]}>{ROTULO_DA_SITUACAO[l.situacao]}</SeloVn>} titulo={l.emitente || '—'}
             sub={[`nota ${l.numero || '—'} de ${diaBR(l.dia) || 'sem dia'}`, remessaHa(l), l.op ? l.op.opl : 'sem OP', l.retorno ? `retorno ${l.retorno.numero}` : ''].filter(Boolean).join(' · ')} />}
-          detalhe={l => (<>
+          detalhe={visto => { const l = linhas.find(x => x.id === visto.id) ?? visto; return (<>
             <TituloVn selos={<><SeloVn tom={TOM[l.situacao]}>{ROTULO_DA_SITUACAO[l.situacao]}</SeloVn>{!l.op && <SeloVn tom="atencao">Sem OP</SeloVn>}</>} sub={l.emitente || undefined}>{l.chassi}</TituloVn>
             <DadosVn dados={[
               { rotulo: 'Nota de remessa', valor: <>nº {l.numero || '—'}<small>{[diaBR(l.dia) || 'sem dia', l.empresa, ROTULO_DA_NATUREZA[l.natureza], remessaHa(l), l.origem === 'anexo' && 'anexada na OP'].filter(Boolean).join(' · ')}</small></> },
@@ -157,20 +157,22 @@ export default function FiscalVeiculosTela({ currentUser, tela }: { currentUser:
             ]} />
             {l.arquivo && <p><LinkDeArquivo valor={l.arquivo} nome={`remessa-${l.numero || l.chassi}`}>ver arquivo</LinkDeArquivo></p>}
             <AcoesVn>{menuDaLinha(l).filter(m => !m.oculto).map((m, n) => <Botao key={String(m.rotulo)} variante={m.perigo ? 'perigo-sec' : n === 0 ? 'primario' : 'secundario'} onClick={m.onClick}>{m.rotulo}</Botao>)}</AcoesVn>
-          </>)}
+          </>); }}
           aviso={!visiveis.length && <div className="acn-empty">{vazio('Nenhum carro nesta lista.')}</div>}
-          semEscolha={<div className="acn-pcp-inicio">{ajuda}{cartoes}</div>} />
+          semEscolha={<div className="acn-pcp-inicio">{ajuda}{cartoes}</div>}
+          ferramentas={<SobreFis>{ajuda}{cartoes}</SobreFis>} />
       )}
       {naLista && visao === 'sem_nota' && (
         <ListaDetalhe<OpSemRemessa> itens={semNotaVisiveis} chave={o => o.op.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de OPs"
           linha={o => <ItemVn codigo={o.op.opl} selo={<>{o.semNotaId && <SeloVn>Veio sem nota</SeloVn>}{o.chassiRuim && <SeloVn tom="atencao">Chassi incompleto</SeloVn>}</>} titulo={o.op.cliente || '—'} sub={[o.op.chassi, o.op.status].filter(Boolean).join(' · ')} />}
-          detalhe={o => (<>
+          detalhe={visto => { const o = semNota.find(x => x.op.id === visto.op.id) ?? visto; return (<>
             <TituloVn selos={o.semNotaId ? <SeloVn>Veio sem nota</SeloVn> : <SeloVn tom="atencao">Sem nota de remessa</SeloVn>} sub={o.op.cliente || undefined}>{linkOp(o.op.opl)}</TituloVn>
             <DadosVn dados={[{ rotulo: 'Chassi', valor: <>{o.op.chassi}{o.chassiRuim && <small>Chassi incompleto</small>}</>, tom: o.chassiRuim ? 'atencao' : undefined }, { rotulo: 'Etapa', valor: o.op.status }, { rotulo: 'Anotação', valor: o.semNotaId ? <>{o.motivo}<small>{o.por}</small></> : '—' }]} />
             <AcoesVn>{botaoSemNota(o, false)}</AcoesVn>
-          </>)}
+          </>); }}
           aviso={!semNotaVisiveis.length && <div className="acn-empty">{vazio('Nenhuma OP nesta lista.')}</div>}
-          semEscolha={<div className="acn-pcp-inicio">{ajudaSemNota}{cartoes}</div>} />
+          semEscolha={<div className="acn-pcp-inicio">{ajudaSemNota}{cartoes}</div>}
+          ferramentas={<SobreFis>{ajudaSemNota}{cartoes}</SobreFis>} />
       )}
 
       {!naLista && <>{ajuda}{cartoes}</>}

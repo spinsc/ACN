@@ -10,7 +10,7 @@ import { Botao, Faixa, Selo } from './Interface';
 import { BarraVn, BuscaVn, DadosVn, LinhaVn, ParteVn, SeloVn, TituloVn } from './VisualNovo';
 import { ItemVn, ListaDetalhe } from './VisualNovoLista';
 import { useListaOuTabela } from './VisualNovoUso';
-import { AbaFis, VisoesFis } from './FiscalPecasVn';
+import { AbaFis, SobreFis, VisoesFis } from './FiscalPecasVn';
 import { contaDoEstoquePorEmpresa, resumoDosEmprestimos, type ContaDoItem, type Emprestimo, type Movimento } from './EstoquePorEmpresa';
 
 const qtd = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
@@ -41,7 +41,10 @@ export default function EstoquePorEmpresaTela() {
   useEffect(() => { void ler(); }, [ler]);
   const r = useMemo(() => (movs ? contaDoEstoquePorEmpresa(movs) : null), [movs]);
   const resumo = useMemo(() => (r ? resumoDosEmprestimos(r.emprestimos) : null), [r]);
-  const usos = useMemo((): Uso[] => (r ? r.emprestimos.map((e, i) => ({ ...e, id: `${e.item_id}-${e.dia}-${i}` })) : []), [r]);
+  const usos = useMemo((): Uso[] => {
+    const vezes = new Map<string, number>();   // o mesmo item pode ser usado mais de uma vez no dia, na mesma OP
+    return (r?.emprestimos ?? []).map(e => { const base = `${e.item_id}|${e.dia}|${e.op ?? ''}|${e.usou}`, n = vezes.get(base) ?? 0; vezes.set(base, n + 1); return { ...e, id: `${base}|${n}` }; });
+  }, [r]);
   const q = busca.trim().toLowerCase();
   const emprestimos = useMemo(() => usos.filter(e => !q || `${e.nome} ${e.codigo} ${e.op ?? ''}`.toLowerCase().includes(q)), [usos, q]);
   const itens = useMemo(() => (r ? r.itens.filter(i => !q || `${i.nome} ${i.codigo}`.toLowerCase().includes(q)) : []), [r, q]);
@@ -98,7 +101,8 @@ export default function EstoquePorEmpresaTela() {
             {conta && <ParteVn titulo="Este item, no total"><ContaDoItemVn i={conta} /></ParteVn>}
           </>); }}
           aviso={!emprestimos.length ? <div className="acn-empty">{vazio}</div> : limite}
-          semEscolha={<div className="acn-pcp-inicio"><p>Escolha um uso da lista para ver o item.</p>{numeros}{ajuda}</div>} />
+          semEscolha={<div className="acn-pcp-inicio"><p>Escolha um uso da lista para ver o item.</p>{numeros}{ajuda}</div>}
+          ferramentas={<SobreFis>{numeros}{ajuda}</SobreFis>} />
       ) : (
         <ListaDetalhe<ContaDoItem> itens={itens.slice(0, LIMITE)} chave={i => i.item_id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista"
           linha={i => <ItemVn codigo={i.codigo || 'sem código'} titulo={i.nome} sub={`ACN: comprou ${qtd(i.comprou.ACN)}, usou ${qtd(i.usou.ACN)} · DETECH: comprou ${qtd(i.comprou.DETECH)}, usou ${qtd(i.usou.DETECH)}`} />}
@@ -110,7 +114,8 @@ export default function EstoquePorEmpresaTela() {
             </ParteVn>
           </>); }}
           aviso={!itens.length ? <div className="acn-empty">{vazio}</div> : limite}
-          semEscolha={<div className="acn-pcp-inicio"><p>Escolha um item da lista para ver as contas dele.</p>{numeros}{ajuda}</div>} />
+          semEscolha={<div className="acn-pcp-inicio"><p>Escolha um item da lista para ver as contas dele.</p>{numeros}{ajuda}</div>}
+          ferramentas={<SobreFis>{numeros}{ajuda}</SobreFis>} />
       )) : (<>
         {ajuda}
         {numeros}

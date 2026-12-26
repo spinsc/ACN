@@ -17,6 +17,9 @@ export function JanelaFis({ titulo, sub, selos, pequena = false, onClose, childr
   );
 }
 
+/** A ajuda e os números da lista, recolhidos em cima dela: aparecem quando o meio da tela (que os mostra antes de escolher) está ocupado ou não cabe. */
+export const SobreFis = ({ children }: { children: React.ReactNode }) => <details className="acn-fis-sobre"><summary>Números e explicação</summary><div>{children}</div></details>;
+
 /** As visões de dentro de uma aba. Trocar com algo por salvar no registro ao lado pergunta antes (R15). */
 export function VisoesFis({ onChange, ativo, ...resto }: React.ComponentProps<typeof Chips>) {
   const trocar = (id: string) => { if (id !== ativo) void podeSairDoDetalhe().then(pode => { if (pode) onChange(id); }); };
