@@ -100,7 +100,7 @@ const linhaDe = (page, op) => page.evaluateHandle((n) => [...document.querySelec
 
     // 5. anexar depois
     gravacoes.length = 0;
-    await page.evaluate(() => [...document.querySelectorAll('tr')].find(x => x.innerText.includes('NF-e #11217')).querySelector('.acn-pdfnf-lista [data-acn-familia], .acn-pdfnf-lista button, .acn-pdfnf-lista span:last-child').click());
+    await page.evaluate(() => [...document.querySelectorAll('tr')].find(x => x.innerText.includes('NF-e #11217')).querySelector('.acn-pdfnf-lista .acn-selo').click());
     await page.waitForSelector('[data-teste="anexar-pdf-da-nota"] [data-teste="campo-pdf-da-nota"]', { timeout: 30000 }); await espera(800);
     const campos = await page.$$('[data-teste="anexar-pdf-da-nota"] input[type=file]');
     confere(campos.length === 2, 'a janela tem um campo por nota', campos.length);

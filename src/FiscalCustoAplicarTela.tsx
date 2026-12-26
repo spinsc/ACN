@@ -4,7 +4,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { mdiCheck } from '@mdi/js';
 import { Botao, Faixa, Selo } from './Interface';
-import { Janela } from './FiscalCadastrosTela';
+import { JanelaFis } from './FiscalPecasVn';
 import { dataCurta } from './FiscalEntradaComum';
 import { rotuloDaEmpresa } from './Empresas';
 import type { CustoDaEntrada } from './FiscalCusto';
@@ -70,7 +70,7 @@ export function ModalAplicarAoCadastro({ itemId, entrada, currentUser, onClose, 
   };
 
   return (
-    <Janela titulo="Aplicar ao cadastro o que a nota traz" onClose={onClose}
+    <JanelaFis titulo="Aplicar ao cadastro o que a nota traz" onClose={onClose}
       rodape={<>
         <Botao variante="primario" icone={mdiCheck} disabled={gravando || !!impedimento} onClick={aplicar} data-testid="aplicar-confirmar">{gravando ? 'Aplicando…' : 'Aplicar ao cadastro'}</Botao>
         <Botao onClick={onClose} disabled={gravando}>Cancelar</Botao>
@@ -124,6 +124,6 @@ export function ModalAplicarAoCadastro({ itemId, entrada, currentUser, onClose, 
           </Faixa>
         )}
       </div>
-    </Janela>
+    </JanelaFis>
   );
 }

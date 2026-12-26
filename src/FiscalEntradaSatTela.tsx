@@ -1,8 +1,9 @@
 // A visão "Conferir com o SAT" da aba Notas de entrada (04/12/2026, pedido do Matheus). A pessoa solta o Excel que a consulta de documentos fiscais do SAT gera (todas as notas
 // emitidas contra a empresa no mês) e a tela cruza, pela chave de acesso, com os XMLs guardados: o que está na Fazenda e ainda não tem XML, o que foi cancelado lá e vale aqui, e o
 // que está guardado com valor diferente. A planilha é lida NESTE computador e NADA dela é gravado nem enviado (regras puras em FiscalEntradaSat.ts).
+// Visual novo (etapa 21, 26/12/2026): continua uma página com tabela, porque a linha não tem ação nem mais dados do que mostra.
 import React, { useMemo, useRef, useState } from 'react';
-import { mdiMagnify, mdiDownload, mdiContentCopy, mdiFileUploadOutline, mdiDeleteOutline } from '@mdi/js';
+import { mdiDownload, mdiContentCopy, mdiFileUploadOutline, mdiDeleteOutline } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Faixa, Selo, Chips, type Familia } from './Interface';
 import { baixarPlanilha } from './ExportarPlanilha';
@@ -13,7 +14,8 @@ import {
   lerRelacaoDoSat, empresaDaRelacao, compararComOSat, guardadasForaDaRelacao, resumoDaConferencia, faltamPorFornecedor, filtrarConferencia, fraseDeQuemFalta,
   ROTULO_DO_ESTADO, FILTRO_VAZIO_DA_CONFERENCIA, type RelacaoDoSat, type EmpresaNossa, type NotaGuardada, type EstadoNaConferencia, type FiltroDaConferencia,
 } from './FiscalEntradaSat';
-import './fiscal.css';
+import { BarraVn, BuscaVn, DadosVn } from './VisualNovo';
+import { AbaFis, type MolduraFis } from './FiscalPecasVn';
 
 const LIMITE_NA_TELA = 300;
 const dinheiro = (v: number | null | undefined) => (v == null || Number.isNaN(v) ? '—' : v.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
@@ -31,7 +33,8 @@ export async function lerLinhasDaPlanilha(arquivo: File): Promise<Record<string,
   return XLSX.utils.sheet_to_json<Record<string, unknown>>(folha, { raw: true, defval: '' });
 }
 
-export function ConferenciaComOSat({ notasGuardadas, erroDasGuardadas, carregando, canceladas, valores, empresas, verValores, onTentarDeNovo }: {
+export function ConferenciaComOSat({ moldura, notasGuardadas, erroDasGuardadas, carregando, canceladas, valores, empresas, verValores, onTentarDeNovo }: {
+  moldura: MolduraFis;
   notasGuardadas: NotaGuardada[];
   /** a leitura das notas guardadas falhou: sem ela a conferência não pode dizer o que falta */
   erroDasGuardadas: boolean;
@@ -100,19 +103,19 @@ export function ConferenciaComOSat({ notasGuardadas, erroDasGuardadas, carregand
   };
 
   return (
-    <div>
+    <AbaFis className="acn-fis-entrada" visoes={moldura.visoes} embutida={moldura.embutida} rola faixas={moldura.avisos}>
       <div className="acn-ajuda">Solte aqui a <strong>planilha que o SAT gera</strong> com as notas emitidas contra a empresa (consulta de documentos fiscais, botão do Excel, um CNPJ por vez). A tela cruza a relação com os XMLs guardados
         e mostra <strong>o que está na Fazenda e ainda não tem XML</strong>. A planilha é lida neste computador: nada dela é gravado nem enviado. Ela não substitui o XML, que é o que traz os itens e as parcelas.</div>
 
-      <div className="acn-fcad-soltar" data-sobre={sobre ? '1' : '0'} data-teste="sat-soltar"
+      <div className="acn-fcad-soltar" data-sobre={sobre ? '1' : '0'} data-compacta={relacao ? '' : undefined} data-teste="sat-soltar"
         onDragOver={e => { e.preventDefault(); setSobre(true); }} onDragLeave={() => setSobre(false)} onDrop={soltar}>
-        <Icone path={mdiFileUploadOutline} size={28} />
+        <Icone path={mdiFileUploadOutline} size={relacao ? 20 : 28} />
         <div><strong>Solte a planilha do SAT aqui</strong> ou escolha no computador</div>
         <input ref={entrada} className="acn-fcad-arquivo" type="file" accept=".xlsx,.xls,.csv" aria-label="Escolher a planilha do SAT"
           onChange={e => { ler([...(e.target.files || [])]); e.target.value = ''; }} />
         <div className="acn-fcad-acoes">
-          <Botao variante="primario" disabled={lendo} onClick={() => entrada.current?.click()}>{lendo ? 'Lendo…' : 'Escolher a planilha'}</Botao>
-          {arquivo && <Botao icone={mdiDeleteOutline} onClick={limpar}>Limpar</Botao>}
+          <Botao pequeno={!!relacao} variante={relacao ? 'secundario' : 'primario'} disabled={lendo} onClick={() => entrada.current?.click()}>{lendo ? 'Lendo…' : 'Escolher a planilha'}</Botao>
+          {arquivo && <Botao pequeno icone={mdiDeleteOutline} onClick={limpar}>Limpar</Botao>}
         </div>
       </div>
 
@@ -129,31 +132,30 @@ export function ConferenciaComOSat({ notasGuardadas, erroDasGuardadas, carregand
             <strong>{arquivo?.nome}</strong>: {relacao.notas.length} nota(s) emitida(s) contra a <strong>{dono.empresa.codigo}</strong>{relacao.periodo ? `, de ${dataCurta(relacao.periodo.de)} a ${dataCurta(relacao.periodo.ate)}` : ''}.
             {relacao.semChave > 0 && ` ${relacao.semChave} linha(s) sem chave válida ficaram de fora.`}{relacao.repetidas > 0 && ` ${relacao.repetidas} linha(s) repetida(s) foram contadas uma vez.`}
           </Faixa>
-          <div className="acn-kpis">
-            <div className="acn-kpi"><span className="rot">Na relação da Fazenda</span><span className="val acn-num">{resumo.naRelacao}</span><span className="sub">{resumo.autorizadas} autorizada(s) · {resumo.canceladas} cancelada(s){resumo.outras ? ` · ${resumo.outras} outra(s)` : ''}</span></div>
-            <div className="acn-kpi"><span className="rot">Com XML guardado</span><span className="val acn-num">{resumo.guardadas}</span><span className="sub">de {resumo.autorizadas} autorizada(s)</span></div>
-            <div className="acn-kpi" data-teste="sat-faltam"><span className="rot"><i data-acn-familia={resumo.faltam ? 'erro' : 'ok'} />Falta o XML</span><span className="val acn-num">{resumo.faltam}</span>
-              <span className="sub">{resumo.faltam ? `${resumo.fornecedoresQueFaltam} fornecedor(es)${verValores ? ` · ${dinheiro(resumo.valorQueFalta)}` : ''}` : 'todas as autorizadas têm XML'}</span></div>
-            <div className="acn-kpi"><span className="rot"><i data-acn-familia={atencao ? 'erro' : 'ok'} />Pedem atenção</span><span className="val acn-num">{atencao}</span>
-              <span className="sub">{resumo.canceladasQueValem} cancelada(s) que valem no sistema{valores ? ` · ${resumo.valoresDiferentes} com valor diferente` : ''}</span></div>
-          </div>
+          <DadosVn dados={[
+            { rotulo: 'Na relação da Fazenda', valor: <>{resumo.naRelacao}<small>{resumo.autorizadas} autorizada(s) · {resumo.canceladas} cancelada(s){resumo.outras ? ` · ${resumo.outras} outra(s)` : ''}</small></> },
+            { rotulo: 'Com XML guardado', valor: <>{resumo.guardadas}<small>de {resumo.autorizadas} autorizada(s)</small></> },
+            { rotulo: 'Falta o XML', tom: resumo.faltam ? 'ruim' : undefined, valor: <span data-teste="sat-faltam">{resumo.faltam}<small>{resumo.faltam ? `${resumo.fornecedoresQueFaltam} fornecedor(es)${verValores ? ` · ${dinheiro(resumo.valorQueFalta)}` : ''}` : 'todas as autorizadas têm XML'}</small></span> },
+            { rotulo: 'Pedem atenção', tom: atencao ? 'ruim' : undefined, valor: <>{atencao}<small>{resumo.canceladasQueValem} cancelada(s) que valem no sistema{valores ? ` · ${resumo.valoresDiferentes} com valor diferente` : ''}</small></> },
+          ]} />
           {resumo.faltam > 0 && <Faixa tom="erro"><strong>{resumo.faltam} nota(s) autorizada(s) na Fazenda ainda não têm XML guardado.</strong> Quem mais deve: {fraseDeQuemFalta(porFornecedor)}. Peça os XMLs e lance-os na visão "Notas".</Faixa>}
           {resumo.faltam === 0 && resumo.autorizadas > 0 && <Faixa tom="ok">Todas as {resumo.autorizadas} notas autorizadas desta relação têm o XML guardado.</Faixa>}
           {resumo.canceladasQueValem > 0 && <Faixa tom="erro">{resumo.canceladasQueValem} nota(s) foram canceladas na Fazenda e continuam valendo no sistema. Lance o XML do cancelamento (o evento) na visão "Notas" para o sistema saber.</Faixa>}
           {fora.length > 0 && <Faixa tom="atencao">{fora.length} nota(s) guardada(s) da {dono.empresa.codigo}, emitidas no período, não estão nesta relação: {fora.slice(0, 5).map(g => `${g.numero ?? '?'} (${g.emitente_nome || formatarDocumento(g.emitente_cnpj || '')})`).join('; ')}{fora.length > 5 ? '…' : ''}. Pode ser nota de outro período de referência: confira.</Faixa>}
 
-          <div className="acn-fcad-barra">
-            <div className="acn-cmp-busca-geral"><Icone path={mdiMagnify} size={14} /><input className="acn-input" type="search" value={filtro.busca} onChange={e => set({ busca: e.target.value })} aria-label="Buscar na relação" placeholder="Número, fornecedor, CNPJ, chave…" /></div>
+          <div className="acn-fis-junto"><BarraVn direita={<>
             <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={!filtradas.length}>Baixar planilha</Botao>
             <Botao pequeno icone={mdiContentCopy} onClick={copiarChaves} disabled={!resumo.faltam} title="Copia a chave de acesso de cada nota sem XML, uma por linha">Copiar as chaves que faltam</Botao>
-          </div>
-          <div className="acn-fcad-barra"><Chips rotulo="Mostrar" ativo={filtro.estado} onChange={v => set({ estado: v as FiltroDaConferencia['estado'] })} itens={[
-            { id: 'falta', rotulo: 'Falta o XML', contagem: resumo.faltam || null },
-            { id: 'atencao', rotulo: 'Pedem atenção', contagem: atencao || null },
-            { id: 'guardada', rotulo: 'Guardadas' },
-            { id: 'cancelada', rotulo: 'Canceladas' },
-            { id: 'todas', rotulo: 'Todas' },
-          ]} /></div>
+          </>}>
+            <BuscaVn valor={filtro.busca} onChange={v => set({ busca: v })} aria-label="Buscar na relação" dica="Número, fornecedor, CNPJ, chave…" />
+            <Chips rotulo="Mostrar" ativo={filtro.estado} onChange={v => set({ estado: v as FiltroDaConferencia['estado'] })} itens={[
+              { id: 'falta', rotulo: 'Falta o XML', contagem: resumo.faltam || null },
+              { id: 'atencao', rotulo: 'Pedem atenção', contagem: atencao || null },
+              { id: 'guardada', rotulo: 'Guardadas' },
+              { id: 'cancelada', rotulo: 'Canceladas' },
+              { id: 'todas', rotulo: 'Todas' },
+            ]} />
+          </BarraVn></div>
           {filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando as primeiras {LIMITE_NA_TELA} de {filtradas.length} notas. Use a busca; a planilha leva todas.</Faixa>}
           <div className="acn-rolagem">
             <table className="acn-tabela acn-densa" data-teste="sat-tabela">
@@ -176,6 +178,6 @@ export function ConferenciaComOSat({ notasGuardadas, erroDasGuardadas, carregand
           </div>
         </>
       )}
-    </div>
+    </AbaFis>
   );
 }

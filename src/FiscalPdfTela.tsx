@@ -3,7 +3,8 @@ import { useRef, useState } from 'react';
 import { mdiPaperclip, mdiFilePlusOutline } from '@mdi/js';
 import { Botao, Faixa, Selo, type Familia } from './Interface';
 import { LinkDeArquivo, GrupoDeArquivos } from './ArquivoPrivadoTela';
-import { Janela } from './FiscalCadastrosTela';
+import { JanelaFis } from './FiscalPecasVn';
+import { ParteVn } from './VisualNovo';
 import { CampoMoeda } from './CampoMoeda';
 import { EscolhaDeEmpresa } from './EscolhaDeEmpresa';
 import { codigoDaEmpresa } from './Empresas';
@@ -30,7 +31,7 @@ export function PdfsLidos({ linhas, semXml, podeRegistrar, onRegistrar }: { linh
   const ordenadas = [...linhas].sort((a, b) => ordem.indexOf(a.situacao) - ordem.indexOf(b.situacao));
   return (
     <>
-      <h3 className="acn-fcad-secao-tit">PDFs lidos ({linhas.length})</h3>
+      <h3 className="acn-fis-tit">PDFs lidos ({linhas.length})</h3>
       {semXml.length > 0 && (
         <div className="acn-fcad-resultado">
           <Faixa tom="atencao">{semXml.length} documento(s) só apareceu(ram) em PDF. Se o XML não vai chegar, registre pelo PDF: o número e o fornecedor saem da chave, e você confere o dia e o valor.</Faixa>
@@ -74,20 +75,19 @@ export function PdfsDoDocumento({ pdfs, erro, podeAnexar, onAnexar }: { pdfs: Pd
     setEnviando(false);
   };
   return (
-    <div className="acn-fcad-resultado">
-      <h3 className="acn-fcad-secao-tit">PDF</h3>
+    <ParteVn titulo="PDF"><div className="acn-fcad-resultado">
       {erro ? <Faixa tom="erro">Não foi possível ler os PDFs ({erro}).</Faixa> : !pdfs.length && <p className="acn-fcad-dica">Nenhum PDF anexado.</p>}
       <GrupoDeArquivos zip="pdfs-do-documento">
         {pdfs.map(p => <div key={p.hash} className="acn-fcad-achado"><LinkDeArquivo valor={p.arquivo} nome={p.nome}>{p.nome}</LinkDeArquivo><span className="acn-fraco">anexado em {dataCurta(p.anexado_em)}</span></div>)}
       </GrupoDeArquivos>
       {falha && <Faixa tom="erro">{falha}</Faixa>}
       {podeAnexar && (
-        <div>
+        <div data-acn-nao-suja>{/* sobe na hora: não é algo por salvar */}
           <input ref={campo} className="acn-fcad-arquivo" type="file" accept=".pdf,application/pdf" multiple aria-label="Escolher o PDF do documento" onChange={e => { anexar([...(e.target.files || [])]); e.target.value = ''; }} />
           <Botao pequeno icone={mdiPaperclip} disabled={enviando} onClick={() => campo.current?.click()}>{enviando ? 'Enviando…' : 'Anexar PDF'}</Botao>
         </div>
       )}
-    </div>
+    </div></ParteVn>
   );
 }
 
@@ -112,7 +112,7 @@ export function RegistrarSoPdfModal({ doc, nomeSugerido, onClose, onRegistrar }:
     if (e) setErro(e); else onClose();
   };
   return (
-    <Janela titulo={`Registrar só pelo PDF · ${frete ? 'CT-e' : 'NF'} ${doc.numero}`} onClose={onClose}
+    <JanelaFis titulo={`Registrar só pelo PDF · ${frete ? 'CT-e' : 'NF'} ${doc.numero}`} onClose={onClose}
       rodape={<><Botao variante="primario" disabled={!!falta.length || gravando} onClick={gravar}>{gravando ? 'Registrando…' : 'Registrar'}</Botao><Botao onClick={onClose}>Cancelar</Botao></>}>
       <p className="acn-fcad-dica">Sem o XML o sistema não tem itens, parcelas nem a resposta da SEFAZ. O documento fica marcado como "Só PDF" e, se o XML chegar depois, é substituído por ele.</p>
       <dl className="acn-fcad-dados">
@@ -120,19 +120,19 @@ export function RegistrarSoPdfModal({ doc, nomeSugerido, onClose, onRegistrar }:
         <div><dt>Mês (da chave)</dt><dd>{String(mes).padStart(2, '0')}/{ano}</dd></div>
         <div><dt>Arquivo</dt><dd>{doc.arquivos[0]}</dd></div>
       </dl>
-      <label className="acn-fcad-dica">Nome de quem emitiu<input className="acn-input" value={nome} onChange={e => setNome(e.target.value)} aria-label="Nome de quem emitiu" /></label>
-      <label className="acn-fcad-dica">Dia de emissão<input className="acn-input" type="date" min={`${doc.mes}-01`} max={ultimo} value={dia} onChange={e => setDia(e.target.value)} aria-label="Dia de emissão" /></label>
-      <label className="acn-fcad-dica">{frete ? 'Valor do frete' : 'Valor da nota'}<CampoMoeda value={valor} onChange={v => setValor(v)} aria-label="Valor do documento" className="acn-input" /></label>
+      <label className="acn-fcad-campo"><span>Nome de quem emitiu</span><input className="acn-input" value={nome} onChange={e => setNome(e.target.value)} aria-label="Nome de quem emitiu" /></label>
+      <label className="acn-fcad-campo"><span>Dia de emissão</span><input className="acn-input" type="date" min={`${doc.mes}-01`} max={ultimo} value={dia} onChange={e => setDia(e.target.value)} aria-label="Dia de emissão" /></label>
+      <label className="acn-fcad-campo"><span>{frete ? 'Valor do frete' : 'Valor da nota'}</span><CampoMoeda value={valor} onChange={v => setValor(v)} aria-label="Valor do documento" className="acn-input" /></label>
       <EscolhaDeEmpresa rotulo={frete ? 'Empresa do frete' : 'Empresa que recebeu a nota'} valor={empresa} onChange={setEmpresa} />
       {frete && (
-        <fieldset className="acn-fcad-dica"><legend>Quem paga o frete?</legend>
-          <label><input type="radio" name="pago" checked={pago === true} onChange={() => setPago(true)} /> Nós pagamos</label>{' '}
+        <fieldset className="acn-fis-escolha"><legend>Quem paga o frete?</legend>
+          <label><input type="radio" name="pago" checked={pago === true} onChange={() => setPago(true)} /> Nós pagamos</label>
           <label><input type="radio" name="pago" checked={pago === false} onChange={() => setPago(false)} /> O outro lado paga</label>
         </fieldset>
       )}
       {frete && doc.notasCitadas.length > 0 && <p className="acn-fcad-dica">O PDF cita a(s) nota(s) {doc.notasCitadas.map(k => Number(k.slice(25, 34))).join(', ')}, que ficam ligadas a este frete.</p>}
       {erro && <Faixa tom="erro">{erro}</Faixa>}
       {!erro && falta.length > 0 && <p className="acn-fcad-dica">Falta: {falta.join(', ')}.</p>}
-    </Janela>
+    </JanelaFis>
   );
 }

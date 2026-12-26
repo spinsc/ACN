@@ -255,10 +255,10 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     // a janela da nota
     await clicarTexto(page, 'button', 'Abrir');
     await page.waitForSelector('.acn-fcad-box', { timeout: 8000 });
-    await page.waitForFunction(() => /Itens \(2\)/.test(document.querySelector('.acn-fcad-box').innerText), { timeout: 8000 });
+    await page.waitForFunction(() => /Itens \(2\)/i.test(document.querySelector('.acn-fcad-box').innerText), { timeout: 8000 });
     t = await page.evaluate(() => document.querySelector('.acn-fcad-box').innerText.replace(/\s+/g, ' '));
     confere('S4: a janela mostra os itens com código do fornecedor, unidade, quantidade e preço', /P1/.test(t) && /UN/.test(t) && /2/.test(t) && /R\$\s*50,00/.test(t) && /R\$\s*100,00/.test(t), t.slice(0, 600));
-    confere('S4: a janela mostra a cobrança com o vencimento', /Cobrança \(1 parcela/.test(t) && /20\/12\/2026/.test(t));
+    confere('S4: a janela mostra a cobrança com o vencimento', /Cobrança \(1 parcela/i.test(t) && /20\/12\/2026/.test(t));
     confere('S4: a janela mostra o texto livre da nota (chassi) e o botão de baixar o XML', /9BWZZZ377VT004251/.test(t) && /Baixar o XML/.test(t));
     await page.evaluate(() => document.querySelector('.acn-fcad-box button[aria-label="Fechar"]').click());
 
@@ -544,7 +544,7 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     await page.evaluate(() => { const tr = [...document.querySelectorAll('.acn-main table tbody tr')].find(r => /^10 \//.test((r.innerText || '').trim())); const b = tr && [...tr.querySelectorAll('button')].find(x => (x.innerText || '').trim() === 'Abrir'); if (b) b.click(); });
     await page.waitForSelector('.acn-fcad-box', { timeout: 8000 });
     jf = await textoDaJanela();
-    confere('S12: a janela da nota 10 mostra o frete que a trouxe', /Frete desta nota/.test(jf) && /CT-e 700/.test(jf) && /TRANSPORTES INVENTADOS/.test(jf), jf.slice(0, 900));
+    confere('S12: a janela da nota 10 mostra o frete que a trouxe', /Frete desta nota/i.test(jf) && /CT-e 700/.test(jf) && /TRANSPORTES INVENTADOS/.test(jf), jf.slice(0, 900));
     await fechaJanela();
 
     modoFretes = 'erro';
@@ -791,7 +791,7 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     const mandado = (lista) => doTipo(lista).flatMap(g => JSON.parse(g.corpo || '{}').p_linhas || []);
     const k10 = chaveDe(FORNECEDOR, 10), k11 = chaveDe(FORNECEDOR, 11), k12 = chaveDe(FORNECEDOR, 12);
     const linhaDaNota = (n) => page.evaluate((num) => { const r = [...document.querySelectorAll('.acn-main table tbody tr')].find(x => (x.innerText || '').trim().startsWith(num + ' / série')); return r ? r.innerText.replace(/\s+/g, ' ') : ''; }, String(n));
-    const abrirNota = async (n) => { await page.evaluate((num) => { const r = [...document.querySelectorAll('.acn-main table tbody tr')].find(x => (x.innerText || '').trim().startsWith(num + ' / série')); [...r.querySelectorAll('button')].find(b => (b.innerText || '').trim() === 'Abrir').click(); }, String(n)); await page.waitForSelector('.acn-fcad-box select[aria-label="Tipo da nota"], .acn-fcad-box .acn-fcad-resultado', { timeout: 10000 }); await page.waitForFunction(() => /Tipo da nota/.test(document.querySelector('.acn-fcad-box')?.innerText || '') && /Itens \(/.test(document.querySelector('.acn-fcad-box')?.innerText || ''), { timeout: 15000 }); await espera(400); };
+    const abrirNota = async (n) => { await page.evaluate((num) => { const r = [...document.querySelectorAll('.acn-main table tbody tr')].find(x => (x.innerText || '').trim().startsWith(num + ' / série')); [...r.querySelectorAll('button')].find(b => (b.innerText || '').trim() === 'Abrir').click(); }, String(n)); await page.waitForSelector('.acn-fcad-box select[aria-label="Tipo da nota"], .acn-fcad-box .acn-fcad-resultado', { timeout: 10000 }); await page.waitForFunction(() => /Tipo da nota/i.test(document.querySelector('.acn-fcad-box')?.innerText || '') && /Itens \(/i.test(document.querySelector('.acn-fcad-box')?.innerText || ''), { timeout: 15000 }); await espera(400); };
     const janela = () => page.evaluate(() => (document.querySelector('.acn-fcad-box')?.innerText || '').replace(/\s+/g, ' '));
     const fecharJanela = () => page.evaluate(() => document.querySelector('.acn-fcad-box button[aria-label="Fechar"]')?.click());
     const botao = (rotulo) => page.evaluate((r) => { const b = [...document.querySelectorAll('button')].find(x => (x.innerText || '').trim() === r); return b ? { existe: true, desligado: b.disabled } : { existe: false }; }, rotulo);
@@ -1002,7 +1002,7 @@ const abrirAba = async (page) => { await page.goto(BASE + '#/fiscal/entrada', { 
     await semValores.page.waitForSelector('.acn-fcad-box', { timeout: 8000 });
     await espera(600);
     const j = await semValores.page.evaluate(() => document.querySelector('.acn-fcad-box').innerText.replace(/\s+/g, ' '));
-    confere('S7: a janela da nota sem valores não traz preço, cobrança nem o botão do XML', !/R\$/.test(j) && !/Cobrança/.test(j) && !/Baixar o XML/.test(j), j.slice(0, 300));
+    confere('S7: a janela da nota sem valores não traz preço, cobrança nem o botão do XML', !/R\$/.test(j) && !/Cobrança/i.test(j) && !/Baixar o XML/.test(j), j.slice(0, 300));
     // a conferência com o SAT, para quem não vê valores: conta o que falta, sem nenhum valor em reais
     await semValores.page.evaluate(() => { const b = document.querySelector('.acn-fcad-box button[aria-label="Fechar"]'); if (b) b.click(); });
     await semValores.page.evaluate(() => { const b = [...document.querySelectorAll('.acn-main button')].find(x => /^Conferir com o SAT/.test((x.innerText || '').trim())); if (b) b.click(); });

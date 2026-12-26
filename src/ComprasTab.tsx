@@ -2424,11 +2424,11 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
   );
   if (secao === 'estoque') return <AbaEstoqueComparado abas={abasDoCompras} />;
   if (secao === 'fornecedores') return <FornecedoresCompras abas={abasDoCompras} fornecedores={fornecedores} erro={erroFornecedores} onMudou={carregarFornecedores} currentUser={currentUser} />;
+  if (secao === 'entrada') return <div className="acn-vn acn-vn-tela acn-fis-moldura">{abasDoCompras}<TelaSobDemanda><FiscalEntradaTela currentUser={currentUser} tela="compras" /></TelaSobDemanda></div>;
   if (secao !== 'pedidos') {
     return (
       <TelaVn rola className="acn-cpr" abas={abasDoCompras}>
         {secao === 'mercado_livre' && <TelaSobDemanda><MercadoLivreTela currentUser={currentUser} tela="compras" /></TelaSobDemanda>}
-        {secao === 'entrada' && <TelaSobDemanda><FiscalEntradaTela currentUser={currentUser} /></TelaSobDemanda>}
       </TelaVn>
     );
   }

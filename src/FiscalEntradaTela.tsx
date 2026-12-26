@@ -1,12 +1,18 @@
 // A aba "Notas de entrada" do Fiscal (03/12/2026, E1 de MODULO_FISCAL/PLANO_ENTRADA_DE_NOTAS.md): a pessoa solta os XMLs das notas que os fornecedores emitiram CONTRA a ACN e a DETECH
 // e o sistema as guarda (cabeçalho, itens, parcelas e o XML). Os arquivos são lidos neste computador e NADA vai ao banco enquanto a pessoa não clicar em "Guardar". Esta fatia não cria
 // fornecedor, não mexe em item nem em estoque e não gera título: é só o arquivo das notas recebidas, com a conferência (regras puras em FiscalEntrada.ts).
+// Visual novo (etapa 21, 26/12/2026): no Fiscal e no Compras, Lista com o documento ao lado, ou Tabela; o primeiro item da Lista é "Receber documentos" (soltar, emissor e Guardar).
+// No Financeiro, que ainda não migrou (etapa 20), só a Tabela.
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { mdiMagnify, mdiRefresh, mdiDownload, mdiContentCopy, mdiFileUploadOutline, mdiDeleteOutline, mdiArchiveArrowDownOutline, mdiCheck } from '@mdi/js';
+import { mdiRefresh, mdiDownload, mdiFileUploadOutline, mdiDeleteOutline, mdiArchiveArrowDownOutline, mdiCheck } from '@mdi/js';
 import Icone from './Icone';
 import { Botao, Faixa, Selo, Chips, hojeISO, type Familia, type Tom } from './Interface';
+import { AcoesVn, BarraVn, BuscaVn, DadosVn, ParteVn, SeloVn, TituloVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import type { TomVn } from './VisualNovoRegras';
+import { useListaOuTabela } from './VisualNovoUso';
+import { AbaFis, AchadosFis, ChaveDeAcesso, JanelaFis, RECEBER, SobreFis, VisoesFis, type MolduraFis, type Recebimento } from './FiscalPecasVn';
 import { baixarPlanilha } from './ExportarPlanilha';
-import { copiarTexto } from './CopiarTexto';
 import { mostrarAviso } from './Feedback';
 import { podeLancarEntradaDeNotas, podeVerValores, podeLerNotasDeServico, podeLancarNotasDeServico, podeClassificarEntrada, podeConferirNotasDoPedido } from './utils/permissoes';
 import { ConferenciaDosPedidos } from './ComprasConferenciaTela';
@@ -20,7 +26,6 @@ import {
   FILTRO_VAZIO_DA_ENTRADA, type EmpresaNossa, type NotaDeEntrada, type SituacaoDaEntrada, type FiltroDaEntrada,
 } from './FiscalEntrada';
 import { guardarEntradas, lerEntradasGuardadas, lerDetalheDaEntrada, lerXmlDaEntrada } from './FiscalEntradaDados';
-import { Janela } from './FiscalCadastrosTela';
 import { lerCadastrosParaLigar } from './FiscalEntradaFornecedorDados';
 import { FornecedoresDasNotas } from './FiscalEntradaFornecedorTela';
 import { agruparEmitentes, type NotaDoEmitente } from './FiscalEntradaFornecedor';
@@ -29,6 +34,8 @@ import type { NotaGuardada } from './FiscalEntradaSat';
 import type { FornecedorCompras } from './ComprasFornecedores';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.fiscal';
+import type { CteDoBanco } from './FiscalCteDados';
 import { conferirCte, empresaDoCte, ehChaveDeCte, type CteLido } from './FiscalCte';
 import { guardarFretes, lerFretesGuardados, type FretesGuardados } from './FiscalCteDados';
 import { FretesLidos, ListaDeFretes, type FreteLido } from './FiscalCteTela';
@@ -44,32 +51,38 @@ import { TIPOS, montarHistorico, sugerirTipo, passaNoTipo, rotuloDaClassificacao
 import { lerTiposDasNotas, type TiposGuardados } from './FiscalTipoDados';
 import { SeloDoTipo, TipoDaNota, ConfirmarSugestoes, ImportarPlanilhaDeTipos } from './FiscalTipoTela';
 import { ProdutosDasNotas } from './FiscalProdutoTela';
-import { PainelDoEmissor } from './EmissorTela';
+import { useEmissor } from './EmissorTela';
 import { marcarTrazidas } from './EmissorDados';
 import { lerLigacoesDoFornecedor, type NossoItemDaNota } from './FiscalProdutoDados';
 import { fraseDoFator } from './FiscalProduto';
-import './fiscal.css';
 
 const LIMITE_NA_TELA = 200;
 const BLOCO = 25;           // arquivos lidos por vez, para a tela não congelar com um mês inteiro de XMLs
 
 const quantidade = (v: number | null | undefined) => (v == null ? '—' : Number(v).toLocaleString('pt-BR', { maximumFractionDigits: 4 }));
 const FAMILIA_DA_SITUACAO: Record<SituacaoDaEntrada, Familia> = { valida: 'ok', cancelada: 'neutro', sem_protocolo: 'atencao', so_pdf: 'atencao' };
+const TOM_DA_SITUACAO: Record<SituacaoDaEntrada, TomVn> = { valida: 'bom', cancelada: 'neutro', sem_protocolo: 'atencao', so_pdf: 'atencao' };
+type Visao = 'notas' | 'ctes' | 'servicos' | 'fornecedores' | 'produtos' | 'pedidos' | 'sat';
 
 type Lido = Livre & { tipo: string; xml: string };
 
-// ═══ A janela de uma nota guardada ═══════════════════════════════════════════════════════════
-function NotaDeEntradaModal({ nota, situacao, valor, verValores, fretes, quadroDoPdf, quadroDoTipo, onClose }: { nota: Livre; situacao: SituacaoDaEntrada; valor: number | null | undefined; verValores: boolean; fretes: Livre[]; quadroDoPdf: React.ReactNode; quadroDoTipo: (itens: Livre[]) => React.ReactNode; onClose: () => void }) {
+// ═══ Uma nota guardada: a mesma ficha ao lado da lista e na janela da Tabela ═══════════════════
+type NotaDoBanco = Database['public']['Tables']['fiscal_entradas']['Row'];
+/** `leitura`: muda a cada releitura das notas guardadas, para a ficha aberta ler de novo os itens, as parcelas e os eventos */
+type PropsDaNota = { leitura: unknown; nota: NotaDoBanco; situacao: SituacaoDaEntrada; valor: number | null | undefined; verValores: boolean; fretes: CteDoBanco[]; quadroDoPdf: React.ReactNode; quadroDoTipo: (itens: Livre[]) => React.ReactNode };
+
+function useNotaDeEntrada({ leitura, nota, situacao, valor, verValores, fretes, quadroDoPdf, quadroDoTipo }: PropsDaNota) {
   const [d, setD] = useState<Awaited<ReturnType<typeof lerDetalheDaEntrada>> | null>(null);
   const [xml, setXml] = useState<{ texto: string; erro: string }>({ texto: '', erro: '' });
   // E4 (09/12/2026): a que item nosso cada produto desta nota está ligado
   const [nossos, setNossos] = useState<{ porProduto: Map<string, NossoItemDaNota>; erro: string } | null>(null);
+  const [tentativa, setTentativa] = useState(0);
   useEffect(() => {
     let vivo = true;
     lerDetalheDaEntrada(nota.chave, verValores).then(r => { if (vivo) setD(r); });
     lerLigacoesDoFornecedor(nota.emitente_cnpj).then(r => { if (vivo) setNossos(r); });
     return () => { vivo = false; };
-  }, [nota.chave, nota.emitente_cnpj, verValores]);
+  }, [nota.chave, nota.emitente_cnpj, verValores, leitura, tentativa]);
   const nossoItem = (i: Livre) => {
     if (!nossos) return '…';
     if (nossos.erro) return 'não lido';
@@ -78,88 +91,97 @@ function NotaDeEntradaModal({ nota, situacao, valor, verValores, fretes, quadroD
     if (n.situacao === 'nao_e_item') return <span className="acn-fraco">não é item nosso</span>;
     return <>{n.codigo || '?'} — {n.nome || 'item que não existe mais'}<div className="acn-fraco">{fraseDoFator(String(i.unidade || '').trim().toUpperCase(), n.fator, n.unidade)}</div></>;
   };
-  const baixar = async () => {
+  const baixarXml = async () => {
     const r = xml.texto ? { xml: xml.texto, erro: '' } : await lerXmlDaEntrada(nota.chave);
     if (r.erro) { setXml({ texto: '', erro: r.erro }); return; }
     setXml({ texto: r.xml, erro: '' });
     baixarTexto(`NFe${nota.chave}.xml`, r.xml);
   };
-  const copiar = async () => { const ok = await copiarTexto(nota.chave); mostrarAviso(ok ? 'Chave copiada.' : 'Não foi possível copiar: selecione a chave e copie à mão.', ok ? 'ok' : 'erro'); };
   const erros = d ? Object.values(d.erros) : [];
-  return (
-    <Janela titulo={`Nota ${nota.numero} · série ${nota.serie ?? '—'} · ${nota.empresa}`} onClose={onClose}
-      rodape={<>{verValores && !nota.so_pdf && <Botao icone={mdiDownload} onClick={baixar}>Baixar o XML</Botao>}<Botao onClick={onClose}>Fechar</Botao></>}>
-      <div className="acn-fcad-secao-tit"><Selo familia={FAMILIA_DA_SITUACAO[situacao]} ponto={false}>{ROTULO_DA_SITUACAO_DE_ENTRADA[situacao]}</Selo>
-        {nota.bloqueios > 0 && <Selo familia="erro" ponto={false}>{nota.bloqueios} bloqueio(s) ao guardar</Selo>}
-        {nota.alertas > 0 && <Selo familia="atencao" ponto={false}>{nota.alertas} alerta(s) ao guardar</Selo>}</div>
-      {xml.erro && <Faixa tom="erro">{xml.erro}</Faixa>}
-      <dl className="acn-fcad-dados">
-        <div><dt>Emissão</dt><dd>{dataCurta(nota.emissao_dia)}</dd></div>
-        <div><dt>Fornecedor</dt><dd>{nota.emitente_nome || '—'} ({formatarDocumento(nota.emitente_cnpj)}{nota.emitente_uf ? ` · ${nota.emitente_uf}` : ''})</dd></div>
-        <div><dt>Empresa que recebeu</dt><dd>{nota.empresa}</dd></div>
-        {verValores && <div><dt>Valor da nota</dt><dd>{dinheiro(valor)}</dd></div>}
-        <div><dt>Natureza da operação</dt><dd>{nota.natureza || '—'}</dd></div>
-        <div><dt>Veio do arquivo</dt><dd>{nota.arquivo || '—'}</dd></div>
-      </dl>
-      <div><span className="acn-fcad-dica">Chave de acesso</span> <Botao pequeno variante="discreto" icone={mdiContentCopy} aria-label="Copiar a chave" onClick={copiar} />
-        <div className="acn-fcad-chave">{nota.chave}</div></div>
-      {d && quadroDoTipo(d.itens)}
-      {quadroDoPdf}
-      {fretes.length > 0 && <div className="acn-fcad-resultado"><h3 className="acn-fcad-secao-tit">Frete desta nota</h3>
-        {fretes.map(f => <div key={f.chave} className="acn-fcad-achado"><Selo familia={f.pago_por_nos ? 'ok' : 'neutro'} ponto={false}>CT-e {f.numero}</Selo><span>{f.emitente_nome || 'transportadora'} · {dataCurta(f.emissao_dia)} · {f.pago_por_nos ? 'pago por nós' : 'pago pelo outro lado'}</span></div>)}
-      </div>}
-      {nota.inf_adicional && <div className="acn-fcad-resultado"><h3 className="acn-fcad-secao-tit">Informações adicionais da nota</h3><p className="acn-fcad-dica">{nota.inf_adicional}</p></div>}
-      {Array.isArray(nota.regras) && nota.regras.length > 0 && (
-        <div className="acn-fcad-resultado"><h3 className="acn-fcad-secao-tit">O que a conferência achou ao guardar</h3>
-          {nota.regras.map((r: string) => <div key={r} className="acn-fcad-achado acn-fcad-achado-a"><Selo familia="atencao" ponto={false}>{r}</Selo><span>{NOMES_DAS_REGRAS_DE_ENTRADA[r] || r}</span></div>)}
+  const titulo = `Nota ${nota.numero} · série ${nota.serie ?? '—'} · ${nota.empresa}`;
+  const selos = (<>
+    <SeloVn tom={TOM_DA_SITUACAO[situacao]}>{ROTULO_DA_SITUACAO_DE_ENTRADA[situacao]}</SeloVn>
+    {nota.bloqueios > 0 && <SeloVn tom="ruim">{nota.bloqueios} bloqueio(s) ao guardar</SeloVn>}
+    {nota.alertas > 0 && <SeloVn tom="atencao">{nota.alertas} alerta(s) ao guardar</SeloVn>}
+  </>);
+  const baixar = verValores && !nota.so_pdf ? <Botao icone={mdiDownload} onClick={baixarXml}>Baixar o XML</Botao> : null;
+  const corpo = (<>
+    {xml.erro && <Faixa tom="erro">{xml.erro}</Faixa>}
+    <DadosVn dados={[
+      { rotulo: 'Emissão', valor: dataCurta(nota.emissao_dia) },
+      ...(verValores ? [{ rotulo: 'Valor da nota', valor: dinheiro(valor) }] : []),
+      { rotulo: 'Empresa que recebeu', valor: nota.empresa },
+      { rotulo: 'Natureza da operação', valor: nota.natureza || '—' },
+    ]} />
+    <dl className="acn-fcad-dados acn-pcp-caixa">
+      <div><dt>Fornecedor</dt><dd>{nota.emitente_nome || '—'} ({formatarDocumento(nota.emitente_cnpj)}{nota.emitente_uf ? ` · ${nota.emitente_uf}` : ''})</dd></div>
+      <div><dt>Veio do arquivo</dt><dd>{nota.arquivo || '—'}</dd></div>
+    </dl>
+    {d && quadroDoTipo(d.itens)}
+    {!d ? <p className="acn-fcad-dica">Lendo os itens e as parcelas…</p> : (<>
+      {erros.length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={() => setTentativa(t => t + 1)}>Tentar de novo</Botao>}>Não foi possível ler parte desta nota ({erros.join('; ')}). O que aparece abaixo está incompleto.</Faixa>}
+      <ParteVn titulo={`Itens (${d.itens.length})`}>
+        <div className="acn-rolagem">
+          <table className="acn-tabela acn-densa">
+            <thead><tr><th>#</th><th>Código do fornecedor</th><th>Descrição</th><th>Nosso item</th><th>NCM</th><th>Un.</th><th>Qtd.</th>{verValores && <><th>Valor unit.</th><th>Total</th></>}</tr></thead>
+            <tbody>
+              {d.itens.map((i: Livre) => {
+                const p = d.precos.get(i.n);
+                return (
+                  <tr key={i.n}>
+                    <td className="acn-fcad-num">{i.n}</td><td className="acn-fcad-num">{i.codigo || '—'}</td><td>{i.descricao || '—'}</td><td>{nossoItem(i)}</td><td className="acn-fcad-num">{i.ncm || '—'}</td>
+                    <td>{i.unidade || '—'}</td><td className="acn-fcad-num">{quantidade(i.quantidade)}</td>
+                    {verValores && <><td className="acn-fcad-num">{p ? dinheiro(Number(p.valor_unitario)) : '—'}</td><td className="acn-fcad-num">{p ? dinheiro(p.valor_total == null ? null : Number(p.valor_total)) : '—'}</td></>}
+                  </tr>
+                );
+              })}
+              {!d.itens.length && !d.erros.itens && <tr><td colSpan={verValores ? 9 : 7} className="acn-centro acn-fraco">A nota não tem itens.</td></tr>}
+            </tbody>
+          </table>
         </div>
+      </ParteVn>
+      {verValores && (
+        <ParteVn titulo={`Cobrança (${d.parcelas.length} parcela(s))`}>
+          {d.parcelas.length ? (
+            <table className="acn-tabela acn-densa">
+              <thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th></tr></thead>
+              <tbody>{d.parcelas.map((p: Livre) => <tr key={p.n}><td className="acn-fcad-num">{p.numero || p.n}</td><td className="acn-fcad-num">{dataCurta(p.vencimento)}</td><td className="acn-fcad-num">{dinheiro(p.valor == null ? null : Number(p.valor))}</td></tr>)}</tbody>
+            </table>
+          ) : (!d.erros.parcelas && <p className="acn-fcad-dica">A nota não traz duplicatas (pagamento à vista, por boleto à parte ou por outra forma).</p>)}
+        </ParteVn>
       )}
-      {!d ? <p className="acn-fcad-dica">Lendo os itens e as parcelas…</p> : (
-        <>
-          {erros.length > 0 && <Faixa tom="erro">Não foi possível ler parte desta nota ({erros.join('; ')}). O que aparece abaixo está incompleto.</Faixa>}
-          <div className="acn-fcad-resultado"><h3 className="acn-fcad-secao-tit">Itens ({d.itens.length})</h3>
-            <div className="acn-rolagem">
-              <table className="acn-tabela acn-densa">
-                <thead><tr><th>#</th><th>Código do fornecedor</th><th>Descrição</th><th>Nosso item</th><th>NCM</th><th>Un.</th><th>Qtd.</th>{verValores && <><th>Valor unit.</th><th>Total</th></>}</tr></thead>
-                <tbody>
-                  {d.itens.map((i: Livre) => {
-                    const p = d.precos.get(i.n);
-                    return (
-                      <tr key={i.n}>
-                        <td className="acn-fcad-num">{i.n}</td><td className="acn-fcad-num">{i.codigo || '—'}</td><td>{i.descricao || '—'}</td><td>{nossoItem(i)}</td><td className="acn-fcad-num">{i.ncm || '—'}</td>
-                        <td>{i.unidade || '—'}</td><td className="acn-fcad-num">{quantidade(i.quantidade)}</td>
-                        {verValores && <><td className="acn-fcad-num">{p ? dinheiro(Number(p.valor_unitario)) : '—'}</td><td className="acn-fcad-num">{p ? dinheiro(p.valor_total == null ? null : Number(p.valor_total)) : '—'}</td></>}
-                      </tr>
-                    );
-                  })}
-                  {!d.itens.length && !d.erros.itens && <tr><td colSpan={verValores ? 9 : 7} className="acn-centro acn-fraco">A nota não tem itens.</td></tr>}
-                </tbody>
-              </table>
-            </div>
-          </div>
-          {verValores && (
-            <div className="acn-fcad-resultado"><h3 className="acn-fcad-secao-tit">Cobrança ({d.parcelas.length} parcela(s))</h3>
-              {d.parcelas.length ? (
-                <table className="acn-tabela acn-densa">
-                  <thead><tr><th>Parcela</th><th>Vencimento</th><th>Valor</th></tr></thead>
-                  <tbody>{d.parcelas.map((p: Livre) => <tr key={p.n}><td className="acn-fcad-num">{p.numero || p.n}</td><td className="acn-fcad-num">{dataCurta(p.vencimento)}</td><td className="acn-fcad-num">{dinheiro(p.valor == null ? null : Number(p.valor))}</td></tr>)}</tbody>
-                </table>
-              ) : (!d.erros.parcelas && <p className="acn-fcad-dica">A nota não traz duplicatas (pagamento à vista, por boleto à parte ou por outra forma).</p>)}
-            </div>
-          )}
-          {d.eventos.length > 0 && (
-            <div className="acn-fcad-resultado"><h3 className="acn-fcad-secao-tit">Eventos</h3>
-              {d.eventos.map((e: Livre, i: number) => <div key={i} className="acn-fcad-achado"><Selo familia="neutro" ponto={false}>{e.tp_evento === '110111' ? 'Cancelamento' : e.tp_evento === '110110' ? 'Carta de correção' : e.tp_evento}</Selo><span>{dataCurta(e.data_dia)}{e.texto ? ` — ${e.texto}` : ''}</span></div>)}
-            </div>
-          )}
-        </>
-      )}
-    </Janela>
-  );
+    </>)}
+    {quadroDoPdf}
+    {fretes.length > 0 && <ParteVn titulo="Frete desta nota"><div className="acn-fcad-resultado">
+      {fretes.map(f => <div key={f.chave} className="acn-fcad-achado"><Selo familia={f.pago_por_nos ? 'ok' : 'neutro'} ponto={false}>CT-e {f.numero}</Selo><span>{f.emitente_nome || 'transportadora'} · {dataCurta(f.emissao_dia)} · {f.pago_por_nos ? 'pago por nós' : 'pago pelo outro lado'}</span></div>)}
+    </div></ParteVn>}
+    {nota.inf_adicional && <ParteVn titulo="Informações adicionais da nota"><p className="acn-fcad-dica">{nota.inf_adicional}</p></ParteVn>}
+    {Array.isArray(nota.regras) && nota.regras.length > 0 && (
+      <ParteVn titulo="O que a conferência achou ao guardar"><div className="acn-fcad-resultado">
+        {nota.regras.map((r: string) => <div key={r} className="acn-fcad-achado acn-fcad-achado-a"><Selo familia="atencao" ponto={false}>{r}</Selo><span>{NOMES_DAS_REGRAS_DE_ENTRADA[r] || r}</span></div>)}
+      </div></ParteVn>
+    )}
+    {d && d.eventos.length > 0 && (
+      <ParteVn titulo="Eventos"><div className="acn-fcad-resultado">
+        {d.eventos.map((e: Livre, i: number) => <div key={i} className="acn-fcad-achado"><Selo familia="neutro" ponto={false}>{e.tp_evento === '110111' ? 'Cancelamento' : e.tp_evento === '110110' ? 'Carta de correção' : e.tp_evento}</Selo><span>{dataCurta(e.data_dia)}{e.texto ? ` — ${e.texto}` : ''}</span></div>)}
+      </div></ParteVn>
+    )}
+    <ChaveDeAcesso chave={nota.chave} />
+  </>);
+  return { titulo, selos, baixar, corpo };
+}
+
+function NotaAoLado(props: PropsDaNota) {
+  const { titulo, selos, baixar, corpo } = useNotaDeEntrada(props);
+  return <><TituloVn selos={selos} sub={props.nota.emitente_nome || undefined}>{titulo}</TituloVn>{corpo}{baixar && <AcoesVn>{baixar}</AcoesVn>}</>;
+}
+function NotaDeEntradaModal({ onClose, ...props }: PropsDaNota & { onClose: () => void }) {
+  const { titulo, selos, baixar, corpo } = useNotaDeEntrada(props);
+  return <JanelaFis titulo={titulo} selos={selos} onClose={onClose} rodape={<>{baixar}<Botao onClick={onClose}>Fechar</Botao></>}>{corpo}</JanelaFis>;
 }
 
 // ═══ A aba ═════════════════════════════════════════════════════════════════════════════════
-export default function FiscalEntradaTela({ currentUser }: { currentUser: UsuarioLogado }) {
+export default function FiscalEntradaTela({ currentUser, tela = 'financeiro' }: { currentUser: UsuarioLogado; tela?: 'fiscal' | 'compras' | 'financeiro' }) {
   const hoje = hojeISO();
   const verValores = podeVerValores(currentUser);
   const podeLancar = podeLancarEntradaDeNotas(currentUser);
@@ -196,13 +218,17 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
   const cancelar = useRef(false);
 
   const [filtro, setFiltro] = useState<FiltroDaEntrada>(FILTRO_VAZIO_DA_ENTRADA);
-  const [aberta, setAberta] = useState<Livre | null>(null);
+  const [aberta, setAberta] = useState<NotaDoBanco | null>(null);
   // E2 (03/12/2026): a tela tem duas visões, as notas e os fornecedores delas (ligados ao cadastro do Compras)
   // 04/12/2026: a terceira visão cruza as notas guardadas com a planilha que o SAT gera (o que está na Fazenda e ainda não tem XML)
   // 08/12/2026: a quarta visão são os fretes (CT-e); os XMLs deles são soltos na mesma área das notas
   // 09/12/2026 (E4): "Produtos" liga o que as notas trazem ao nosso cadastro de itens
   // 09/12/2026 (E7): "Pedidos" cruza cada nota com o pedido de compra e o recebimento (valor dentro ou fora da tolerância)
-  const [visao, setVisao] = useState<'notas' | 'ctes' | 'servicos' | 'fornecedores' | 'produtos' | 'pedidos' | 'sat'>('notas');
+  const [visao, setVisao] = useState<Visao>('notas');
+  const embutida = tela === 'financeiro';
+  const [escolhida, setEscolhida] = useState<string | null>(null);   // o que está ao lado da lista de notas
+  const [verDaTela, troca] = useListaOuTabela(tela, 'entrada');
+  const ver = embutida ? 'tabela' : verDaTela;
   const [fretes, setFretes] = useState<FretesGuardados | null>(null);
   const [cadastros, setCadastros] = useState<FornecedorCompras[]>([]);
   const [erroCadastros, setErroCadastros] = useState<string | null>(null);
@@ -470,7 +496,7 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
   // ── A lista guardada ──
   const canceladas = useMemo(() => chavesCanceladas((guardadas?.eventos || []) as { chave: string; tp_evento: string; cstat?: string | null }[]), [guardadas]);
   const empresasDaLista = useMemo(() => [...new Set((guardadas?.notas || []).map(n => n.empresa as string).filter(Boolean))].sort(), [guardadas]);
-  const todas = (guardadas?.notas || []) as Livre[];
+  const todas = (guardadas?.notas || []) as NotaDoBanco[];
   // sem ter lido as classificações não se sugere nem se conta "a classificar"
   const tipoNaoLido = !tipos || !!tipos.erros.classificacoes;
   const sugestoes = useMemo(() => {
@@ -485,12 +511,12 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
     }
     return m;
   }, [tipos, guardadas, canceladas]);
-  const filtradas = useMemo(() => (filtrarEntradas(todas as never[], filtro, canceladas) as Livre[]).filter(n => tipoNaoLido || passaNoTipo(n.chave, filtroTipo, tipos!.classificacoes, canceladas.has(n.chave))), [todas, filtro, canceladas, tipos, tipoNaoLido, filtroTipo]);
+  const filtradas = useMemo(() => (filtrarEntradas(todas as never[], filtro, canceladas) as NotaDoBanco[]).filter(n => tipoNaoLido || passaNoTipo(n.chave, filtroTipo, tipos!.classificacoes, canceladas.has(n.chave))), [todas, filtro, canceladas, tipos, tipoNaoLido, filtroTipo]);
   const aClassificar = tipoNaoLido ? [] : todas.filter(n => passaNoTipo(n.chave, 'a_classificar', tipos!.classificacoes, canceladas.has(n.chave)));
   const paraConfirmar = filtradas.filter(n => sugestoes.has(n.chave)).map(n => ({ nota: n, sugestao: sugestoes.get(n.chave)! }));
   // o aviso só aparece com a lista já relida (e a janela fecha junto)
   const depoisDoTipo = async (texto: string) => { const lido = await lerTiposDasNotas(); setTipos(lido); setAvisoDoTipo(texto); };
-  const tipoNaPlanilha = (n: Livre) => { const c = tipos?.classificacoes.get(n.chave); return c ? [rotuloDaClassificacao(c, Number(n.qtd_itens) || 0), cfopsDaClassificacao(c, Number(n.qtd_itens) || 0, n.emitente_uf, tipos!.ufDaEmpresa[n.empresa]).join(', ')] : ['', '']; };
+  const tipoNaPlanilha = (n: NotaDoBanco) => { const c = tipos?.classificacoes.get(n.chave); return c ? [rotuloDaClassificacao(c, Number(n.qtd_itens) || 0), cfopsDaClassificacao(c, Number(n.qtd_itens) || 0, n.emitente_uf, tipos!.ufDaEmpresa[n.empresa]).join(', ')] : ['', '']; };
   const resumo = useMemo(() => resumoDasEntradas(filtradas as never[], canceladas, verValores && guardadas && !guardadas.erros.valores ? guardadas.valores : null), [filtradas, canceladas, verValores, guardadas]);
   const erros = guardadas ? Object.keys(guardadas.erros).map(k => ({ notas: 'as notas', eventos: 'os cancelamentos', valores: 'os valores' } as Record<string, string>)[k] || k) : [];
   const vazio = !carregando && guardadas && !guardadas.erros.notas && todas.length === 0;
@@ -505,196 +531,235 @@ export default function FiscalEntradaTela({ currentUser }: { currentUser: Usuari
     }]);
   };
 
-  return (
-    <div>
-      <div className="acn-ajuda">Notas que os fornecedores emitiram <strong>contra a ACN e a DETECH</strong>{verServicos ? ',' : ' e'} os fretes (CT-e) das transportadoras{verServicos ? <> e as <strong>notas de serviço</strong> (NFS-e) que a empresa tomou</> : null}. {podeLancar
-        ? <>Solte aqui os XMLs e os PDFs (um mês inteiro de uma vez serve): <strong>os arquivos são lidos neste computador e nada é gravado enquanto você não clicar em "Guardar".</strong> Esta tela só guarda e confere os documentos; ela não mexe em item nem em estoque e não gera conta a pagar. Na visão "Fornecedores" cada fornecedor é ligado ao cadastro do Compras, com a sua confirmação.</>
-        : <>Você pode consultar as notas guardadas. Carregar XML é só de quem tem a aba Fiscal, Financeiro ou Compras e vê valores (o XML traz os valores).</>}</div>
-      {erroEmpresas && <Faixa tom="erro">Não foi possível ler as empresas cadastradas ({erroEmpresas}). Sem elas a tela não sabe se a nota é nossa: não é possível guardar agora.</Faixa>}
-      <div className="acn-fcad-barra">
-        <Chips rotulo="O que ver" ativo={visao} onChange={v => setVisao(v as 'notas' | 'ctes' | 'servicos' | 'fornecedores' | 'produtos' | 'pedidos' | 'sat')} itens={[
-          { id: 'notas', rotulo: 'Notas' },
-          { id: 'ctes', rotulo: 'Fretes (CT-e)', titulo: 'Conhecimentos de frete das transportadoras guardados' },
-          ...(verServicos ? [{ id: 'servicos', rotulo: 'Serviços (NFS-e)', titulo: 'Notas de serviço que a empresa tomou. Só o Fiscal e o Financeiro veem' }] : []),
-          { id: 'fornecedores', rotulo: 'Fornecedores', contagem: guardadas && !guardadas.erros.notas && fornecedoresSemLigacao > 0 ? fornecedoresSemLigacao : null, titulo: 'Fornecedores das notas e o cadastro do Compras a que cada um está ligado' },
-          { id: 'produtos', rotulo: 'Produtos', titulo: 'Produtos das notas e o item do nosso cadastro a que cada um está ligado' },
-          ...(podeConferirNotasDoPedido(currentUser) ? [{ id: 'pedidos', rotulo: 'Pedidos', titulo: 'Cada fornecedor dos pedidos de compra, a nota ligada a ele e se o valor está dentro da tolerância' }] : []),
-          { id: 'sat', rotulo: 'Conferir com o SAT', titulo: 'Cruza a planilha de notas que o SAT gera com os XMLs guardados: mostra o que está na Fazenda e ainda não tem XML' },
-        ]} />
+  // ── A área de receber documentos: a mesma nas visões Notas, Fretes e Serviços ──
+  const recebe = visao === 'notas' || visao === 'ctes' || visao === 'servicos';
+  const emLista = ver === 'lista';
+  const temLidos = podeLancar && (lidos.length > 0 || pdfs.length > 0);
+  const emissor = useEmissor({ currentUser, podeLancar, versao: versaoDoEmissor, ativo: recebe, avisosNoPainel: !emLista,
+    aoTrazer: (arquivos, chaves) => { chaves.forEach(c => chavesDoEmissor.current.add(c)); ler(arquivos); } });
+  const prontas = resumoLote.aguardam + fretesProntos + servicosParaGuardar.length;
+  const barrados = resumoLote.barradas + fretesBarrados + servicosBarrados;
+
+  const ajuda = <div className="acn-ajuda">Notas que os fornecedores emitiram <strong>contra a ACN e a DETECH</strong>{verServicos ? ',' : ' e'} os fretes (CT-e) das transportadoras{verServicos ? <> e as <strong>notas de serviço</strong> (NFS-e) que a empresa tomou</> : null}. {podeLancar
+    ? <>Solte aqui os XMLs e os PDFs (um mês inteiro de uma vez serve): <strong>os arquivos são lidos neste computador e nada é gravado enquanto você não clicar em "Guardar".</strong> Esta tela só guarda e confere os documentos; ela não mexe em item nem em estoque e não gera conta a pagar. Na visão "Fornecedores" cada fornecedor é ligado ao cadastro do Compras, com a sua confirmação.</>
+    : <>Você pode consultar as notas guardadas. Carregar XML é só de quem tem a aba Fiscal, Financeiro ou Compras e vê valores (o XML traz os valores).</>}</div>;
+  const avisoDasEmpresas = erroEmpresas && <Faixa tom="erro">Não foi possível ler as empresas cadastradas ({erroEmpresas}). Sem elas a tela não sabe se a nota é nossa: não é possível guardar agora.</Faixa>;
+  const avisoDoGuardar = resultado && <Faixa tom={resultado.tom}>{resultado.texto}</Faixa>;
+
+  const areaDeSoltar = podeLancar && (
+    <div className="acn-fcad-soltar" data-sobre={sobre ? '1' : '0'} data-compacta={temLidos ? '' : undefined}
+      onDragOver={e => { e.preventDefault(); setSobre(true); }} onDragLeave={() => setSobre(false)} onDrop={soltar}>
+      <Icone path={mdiFileUploadOutline} size={temLidos ? 20 : 28} />
+      <div><strong>Solte {temLidos ? 'mais' : 'os'} arquivos .xml e .pdf aqui</strong> (pode ser a pasta inteira) ou escolha no computador: notas, fretes CT-e{lancaServicos ? ', notas de serviço' : ''} e cancelamentos</div>
+      <input ref={entrada} className="acn-fcad-arquivo" type="file" accept=".xml,.pdf,text/xml,application/xml,application/pdf" multiple aria-label="Escolher arquivos XML"
+        onChange={e => { ler([...(e.target.files || [])]); e.target.value = ''; }} />
+      <div className="acn-fcad-acoes">
+        <Botao pequeno={temLidos} variante={temLidos ? 'secundario' : 'primario'} disabled={!!progresso || !empresas.length} onClick={() => entrada.current?.click()}>Escolher arquivos</Botao>
+        {(lidos.length > 0 || pdfs.length > 0 || progresso) && <Botao pequeno={temLidos} icone={mdiDeleteOutline} onClick={limpar}>Limpar</Botao>}
       </div>
-      {visao === 'sat' ? (
-        <ConferenciaComOSat notasGuardadas={(guardadas?.notas || []).filter(n => !n.so_pdf) as unknown as NotaGuardada[]} erroDasGuardadas={!!guardadas?.erros.notas || !!guardadas?.erros.eventos} carregando={carregando || !guardadas}
-          canceladas={canceladas} valores={verValores && guardadas && !guardadas.erros.valores ? guardadas.valores : null} empresas={empresas} verValores={verValores} onTentarDeNovo={carregar} />
-      ) : visao === 'produtos' ? (
-        <ProdutosDasNotas currentUser={currentUser} verValores={verValores} />
-      ) : visao === 'pedidos' ? (
-        <ConferenciaDosPedidos currentUser={currentUser} verValores={verValores} />
-      ) : visao === 'fornecedores' ? (
-        <FornecedoresDasNotas currentUser={currentUser} notas={guardadas?.notas || []} cadastros={cadastros} erroCadastros={erroCadastros} carregando={carregando}
-          onMudou={async () => { await Promise.all([carregar(), carregarCadastros()]); }} />
-      ) : (
-      <>
-
-      <PainelDoEmissor currentUser={currentUser} podeLancar={podeLancar} versao={versaoDoEmissor}
-        aoTrazer={(arquivos, chaves) => { chaves.forEach(c => chavesDoEmissor.current.add(c)); ler(arquivos); }} />
-
-      {podeLancar && (
-        <div className="acn-fcad-soltar" data-sobre={sobre ? '1' : '0'}
-          onDragOver={e => { e.preventDefault(); setSobre(true); }} onDragLeave={() => setSobre(false)} onDrop={soltar}>
-          <Icone path={mdiFileUploadOutline} size={28} />
-          <div><strong>Solte os arquivos .xml e .pdf aqui</strong> (pode ser a pasta inteira) ou escolha no computador: notas, fretes CT-e{lancaServicos ? ', notas de serviço' : ''} e cancelamentos</div>
-          <input ref={entrada} className="acn-fcad-arquivo" type="file" accept=".xml,.pdf,text/xml,application/xml,application/pdf" multiple aria-label="Escolher arquivos XML"
-            onChange={e => { ler([...(e.target.files || [])]); e.target.value = ''; }} />
-          <div className="acn-fcad-acoes">
-            <Botao variante="primario" disabled={!!progresso || !empresas.length} onClick={() => entrada.current?.click()}>Escolher arquivos</Botao>
-            {(lidos.length > 0 || pdfs.length > 0 || progresso) && <Botao icone={mdiDeleteOutline} onClick={limpar}>Limpar</Botao>}
-          </div>
-          {progresso && (
-            <div role="status" className="acn-fcad-prog">
-              <div className="acn-fcad-barra-prog"><i style={{ width: `${Math.round(progresso.feitos / progresso.total * 100)}%` }} /></div>
-              <div className="acn-fcad-dica">Lendo {progresso.feitos} de {progresso.total}…</div>
-            </div>
-          )}
+      {progresso && (
+        <div role="status" className="acn-fcad-prog">
+          <div className="acn-fcad-barra-prog"><i style={{ width: `${Math.round(progresso.feitos / progresso.total * 100)}%` }} /></div>
+          <div className="acn-fcad-dica">Lendo {progresso.feitos} de {progresso.total}…</div>
         </div>
       )}
-      {resultado && <Faixa tom={resultado.tom}>{resultado.texto}</Faixa>}
+    </div>
+  );
 
-      {podeLancar && (lidos.length > 0 || pdfs.length > 0) && (
-        <>
-          <div className="acn-kpis">
-            <div className="acn-kpi"><span className="rot">Arquivos lidos</span><span className="val acn-num">{lidos.length + pdfs.length}</span><span className="sub">{pdfs.length ? `${pdfs.length} PDF(s) · ` : ''}{lote.eventos.length + lote.eventosDeFrete.length + lote.eventosDeServico.length} evento(s){lote.ctes.length ? ` · ${lote.ctes.length} frete(s)` : ''}{servicosLidos.length ? ` · ${servicosLidos.length} nota(s) de serviço` : ''} · {lote.outros.length} que não é nota{lote.ctes.length ? ' nem frete' : ''}</span></div>
-            <div className="acn-kpi"><span className="rot">Prontas para guardar</span><span className="val acn-num">{resumoLote.aguardam + fretesProntos + servicosParaGuardar.length}</span><span className="sub">{lote.ctes.length || servicosLidos.length ? `${porTipo(resumoLote.aguardam, fretesProntos, servicosParaGuardar.length)} · ` : ''}{resumoLote.comAlerta + fretesLidos.filter(l => !l.barrado && l.achados.length).length + servicosLidos.filter(l => l.situacao !== 'barrada' && l.achados.length).length} com alerta</span></div>
-            <div className="acn-kpi"><span className="rot">Já guardadas</span><span className="val acn-num">{resumoLote.jaGuardadas + fretesRepetidos + servicosJa}</span><span className="sub">{guardadas?.erros.notas || (lote.ctes.length > 0 && fretes?.erros.ctes) || (servicosLidos.length > 0 && servicos?.erros.notas) ? 'não foi possível conferir' : lote.ctes.length || servicosLidos.length ? porTipo(resumoLote.jaGuardadas, fretesRepetidos, servicosJa) : 'não serão regravadas'}</span></div>
-            <div className="acn-kpi"><span className="rot"><i data-acn-familia="erro" />Barradas</span><span className="val acn-num">{resumoLote.barradas + fretesBarrados + servicosBarrados}</span><span className="sub">{lote.ctes.length || servicosLidos.length ? porTipo(resumoLote.barradas, fretesBarrados, servicosBarrados) : 'não são guardadas'}</span></div>
-          </div>
-          <div className="acn-fcad-guardar">
-            <div>
-              <strong>{soAnexar ? 'Anexar os PDFs' : soServicos ? 'Guardar as notas de serviço' : `Guardar ${['as notas', temFreteNoLote && 'os fretes', servicosLidos.length > 0 && 'os serviços'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' e $1')}`}</strong>
-              {soAnexar ? <p className="acn-fcad-dica">Anexa {ligacoesPdf.length + ligacoesDeServico.length} PDF(s) aos documentos já guardados. O mesmo arquivo não entra duas vezes.</p>
-                : soServicos ? <p className="acn-fcad-dica">Grava {servicosNovos} nota(s) de serviço nova(s){eventosDeServico.length ? ` e ${eventosDeServico.length} cancelamento(s)` : ''}{ligacoesDeServico.length ? `, e anexa ${ligacoesDeServico.length} PDF(s)` : ''}. A nota barrada (que não é para a ACN nem para a DETECH, ou que não se conseguiu ler) não é guardada. O que já estava guardado não é regravado.</p>
-                  : <p className="acn-fcad-dica">Grava {resumoLote.aguardam} nota(s) nova(s){temFreteNoLote ? `, ${fretesProntos} frete(s) novo(s)` : ''}{servicosLidos.length ? `, ${servicosNovos} nota(s) de serviço nova(s)` : ''} e {lote.eventos.length + lote.eventosDeFrete.length + eventosDeServico.length} evento(s){ligacoesPdf.length + ligacoesDeServico.length ? `, e anexa ${ligacoesPdf.length + ligacoesDeServico.length} PDF(s)` : ''}. A nota barrada (chave errada, que não é para a ACN nem para a DETECH, ou que a SEFAZ não autorizou) não é guardada. O que já estava guardado não é regravado.</p>}
-            </div>
-            <Botao variante="primario" icone={mdiArchiveArrowDownOutline} disabled={!!guardando || !!progresso || !empresas.length || (!resumoLote.aguardam && !lote.eventos.length && !fretesProntos && !lote.eventosDeFrete.length && !ligacoesPdf.length && !servicosParaGuardar.length && !eventosDeServico.length && !ligacoesDeServico.length)} onClick={guardar}>
-              {guardando ? `Guardando… ${guardando.feitas} de ${guardando.total}` : 'Guardar'}
-            </Botao>
-          </div>
-          {!lancaServicos && temServicoNoLote && <Faixa tom="atencao">{doLoteDeServico.length || lote.eventosDeServico.length} nota(s) de serviço ficaram de fora: quem as guarda é o Fiscal ou o Financeiro.</Faixa>}
-          {lote.repetidasNoLote > 0 && <Faixa tom="info">{lote.repetidasNoLote} arquivo(s) repetido(s) neste lote (a mesma chave) foram contados uma vez só.</Faixa>}
-          {lote.outros.length > 0 && <Faixa tom="atencao">{lote.outros.length} arquivo(s) não foram lidos como nota, frete ou evento: {lote.outros.slice(0, 5).map(o => `${o.arquivo} (${o.motivo || 'inutilização: não vale para notas recebidas'})`).join('; ')}{lote.outros.length > 5 ? '…' : ''}</Faixa>}
-          {planoPdf.length > 0 && <PdfsLidos linhas={planoPdf} semXml={soEmPdf} podeRegistrar={podeLancar} onRegistrar={setRegistrando} />}
-          {fretesLidos.length > 0 && <FretesLidos linhas={fretesLidos} verValores={verValores} />}
-          {servicosLidos.length > 0 && <ServicosLidos linhas={servicosLidos} verValores={verValores} />}
-          {temNotaNoLote && (temFreteNoLote || temServicoNoLote) && <h3 className="acn-fcad-secao-tit">Notas lidas ({linhasLidas.length})</h3>}
-          {temNotaNoLote && <div className="acn-rolagem">
-            <table className="acn-tabela acn-densa">
-              <thead><tr><th>Nota</th><th>Emissão</th><th>Fornecedor</th><th>Empresa</th>{verValores && <th>Valor</th>}<th>Situação</th><th>Conferência</th></tr></thead>
-              <tbody>
-                {linhasLidas.slice(0, LIMITE_NA_TELA).map(l => (
-                  <tr key={l.n.chave || l.n.arquivo}>
-                    <td className="acn-fcad-num"><strong>{l.n.numero || '—'}</strong>{l.n.serie ? ` / série ${l.n.serie}` : ''}<div className="acn-fraco">{l.n.arquivo}</div></td>
-                    <td className="acn-fcad-num">{dataCurta(l.n.emissao)}</td>
-                    <td>{l.n.emitNome || '—'}<div className="acn-fraco acn-fcad-num">{formatarDocumento(l.n.emitCnpj)}</div></td>
-                    <td>{l.empresa || '—'}</td>
-                    {verValores && <td className="acn-fcad-num">{dinheiro(l.n.valorNF)}</td>}
-                    <td>{l.barrada ? <Selo familia="erro" ponto={false}>Barrada</Selo> : l.jaGuardada ? <Selo familia="neutro" ponto={false}>Já guardada</Selo> : <Selo familia="ok" ponto={false}>Pronta</Selo>}</td>
-                    <td>
-                      {!l.achados.length ? <Selo familia="ok" ponto={false}>Nenhum achado</Selo> : (
-                        <div className="acn-fcad-resultado">
-                          {l.achados.map((a, i) => (
-                            <div key={i} className={'acn-fcad-achado ' + (a.nivel === 'bloqueia' ? 'acn-fcad-achado-b' : 'acn-fcad-achado-a')}>
-                              <Selo familia={a.nivel === 'bloqueia' ? 'erro' : 'atencao'} ponto={false}>{a.nivel === 'bloqueia' ? 'Bloqueia' : 'Alerta'}</Selo>
-                              <span><strong>{NOMES_DAS_REGRAS_DE_ENTRADA[a.regra] || a.regra}.</strong> {a.texto}</span>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-                {!linhasLidas.length && <tr><td colSpan={verValores ? 7 : 6} className="acn-centro acn-fraco">Nenhuma nota entre os arquivos lidos (só eventos ou arquivos que não são NF-e).</td></tr>}
-              </tbody>
-            </table>
-          </div>}
-          {linhasLidas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando as primeiras {LIMITE_NA_TELA} de {linhasLidas.length} notas lidas; o botão Guardar leva todas.</Faixa>}
-        </>
-      )}
+  const oQueFoiLido = temLidos && (<>
+    <DadosVn dados={[
+      { rotulo: 'Arquivos lidos', valor: <>{lidos.length + pdfs.length}<small>{pdfs.length ? `${pdfs.length} PDF(s) · ` : ''}{lote.eventos.length + lote.eventosDeFrete.length + lote.eventosDeServico.length} evento(s){lote.ctes.length ? ` · ${lote.ctes.length} frete(s)` : ''}{servicosLidos.length ? ` · ${servicosLidos.length} nota(s) de serviço` : ''} · {lote.outros.length} que não é nota{lote.ctes.length ? ' nem frete' : ''}</small></> },
+      { rotulo: 'Prontas para guardar', valor: <>{prontas}<small>{lote.ctes.length || servicosLidos.length ? `${porTipo(resumoLote.aguardam, fretesProntos, servicosParaGuardar.length)} · ` : ''}{resumoLote.comAlerta + fretesLidos.filter(l => !l.barrado && l.achados.length).length + servicosLidos.filter(l => l.situacao !== 'barrada' && l.achados.length).length} com alerta</small></> },
+      { rotulo: 'Já guardadas', valor: <>{resumoLote.jaGuardadas + fretesRepetidos + servicosJa}<small>{guardadas?.erros.notas || (lote.ctes.length > 0 && fretes?.erros.ctes) || (servicosLidos.length > 0 && servicos?.erros.notas) ? 'não foi possível conferir' : lote.ctes.length || servicosLidos.length ? porTipo(resumoLote.jaGuardadas, fretesRepetidos, servicosJa) : 'não serão regravadas'}</small></> },
+      { rotulo: 'Barradas', tom: barrados ? 'ruim' : undefined, valor: <>{barrados}<small>{lote.ctes.length || servicosLidos.length ? porTipo(resumoLote.barradas, fretesBarrados, servicosBarrados) : 'não são guardadas'}</small></> },
+    ]} />
+    <div className="acn-fcad-guardar">
+      <div>
+        <strong>{soAnexar ? 'Anexar os PDFs' : soServicos ? 'Guardar as notas de serviço' : `Guardar ${['as notas', temFreteNoLote && 'os fretes', servicosLidos.length > 0 && 'os serviços'].filter(Boolean).join(', ').replace(/, ([^,]*)$/, ' e $1')}`}</strong>
+        {soAnexar ? <p className="acn-fcad-dica">Anexa {ligacoesPdf.length + ligacoesDeServico.length} PDF(s) aos documentos já guardados. O mesmo arquivo não entra duas vezes.</p>
+          : soServicos ? <p className="acn-fcad-dica">Grava {servicosNovos} nota(s) de serviço nova(s){eventosDeServico.length ? ` e ${eventosDeServico.length} cancelamento(s)` : ''}{ligacoesDeServico.length ? `, e anexa ${ligacoesDeServico.length} PDF(s)` : ''}. A nota barrada (que não é para a ACN nem para a DETECH, ou que não se conseguiu ler) não é guardada. O que já estava guardado não é regravado.</p>
+            : <p className="acn-fcad-dica">Grava {resumoLote.aguardam} nota(s) nova(s){temFreteNoLote ? `, ${fretesProntos} frete(s) novo(s)` : ''}{servicosLidos.length ? `, ${servicosNovos} nota(s) de serviço nova(s)` : ''} e {lote.eventos.length + lote.eventosDeFrete.length + eventosDeServico.length} evento(s){ligacoesPdf.length + ligacoesDeServico.length ? `, e anexa ${ligacoesPdf.length + ligacoesDeServico.length} PDF(s)` : ''}. A nota barrada (chave errada, que não é para a ACN nem para a DETECH, ou que a SEFAZ não autorizou) não é guardada. O que já estava guardado não é regravado.</p>}
+      </div>
+      <Botao variante="primario" icone={mdiArchiveArrowDownOutline} disabled={!!guardando || !!progresso || !empresas.length || (!resumoLote.aguardam && !lote.eventos.length && !fretesProntos && !lote.eventosDeFrete.length && !ligacoesPdf.length && !servicosParaGuardar.length && !eventosDeServico.length && !ligacoesDeServico.length)} onClick={guardar}>
+        {guardando ? `Guardando… ${guardando.feitas} de ${guardando.total}` : 'Guardar'}
+      </Botao>
+    </div>
+    {!lancaServicos && temServicoNoLote && <Faixa tom="atencao">{doLoteDeServico.length || lote.eventosDeServico.length} nota(s) de serviço ficaram de fora: quem as guarda é o Fiscal ou o Financeiro.</Faixa>}
+    {lote.repetidasNoLote > 0 && <Faixa tom="info">{lote.repetidasNoLote} arquivo(s) repetido(s) neste lote (a mesma chave) foram contados uma vez só.</Faixa>}
+    {lote.outros.length > 0 && <Faixa tom="atencao">{lote.outros.length} arquivo(s) não foram lidos como nota, frete ou evento: {lote.outros.slice(0, 5).map(o => `${o.arquivo} (${o.motivo || 'inutilização: não vale para notas recebidas'})`).join('; ')}{lote.outros.length > 5 ? '…' : ''}</Faixa>}
+    {planoPdf.length > 0 && <PdfsLidos linhas={planoPdf} semXml={soEmPdf} podeRegistrar={podeLancar} onRegistrar={setRegistrando} />}
+    {fretesLidos.length > 0 && <FretesLidos linhas={fretesLidos} verValores={verValores} />}
+    {servicosLidos.length > 0 && <ServicosLidos linhas={servicosLidos} verValores={verValores} />}
+    {temNotaNoLote && (temFreteNoLote || temServicoNoLote) && <h3 className="acn-fis-tit">Notas lidas ({linhasLidas.length})</h3>}
+    {temNotaNoLote && <div className="acn-rolagem">
+      <table className="acn-tabela acn-densa">
+        <thead><tr><th>Nota</th><th>Emissão</th><th>Fornecedor</th><th>Empresa</th>{verValores && <th>Valor</th>}<th>Situação</th><th>Conferência</th></tr></thead>
+        <tbody>
+          {linhasLidas.slice(0, LIMITE_NA_TELA).map(l => (
+            <tr key={l.n.chave || l.n.arquivo}>
+              <td className="acn-fcad-num"><strong>{l.n.numero || '—'}</strong>{l.n.serie ? ` / série ${l.n.serie}` : ''}<div className="acn-fraco">{l.n.arquivo}</div></td>
+              <td className="acn-fcad-num">{dataCurta(l.n.emissao)}</td>
+              <td>{l.n.emitNome || '—'}<div className="acn-fraco acn-fcad-num">{formatarDocumento(l.n.emitCnpj)}</div></td>
+              <td>{l.empresa || '—'}</td>
+              {verValores && <td className="acn-fcad-num">{dinheiro(l.n.valorNF)}</td>}
+              <td>{l.barrada ? <Selo familia="erro" ponto={false}>Barrada</Selo> : l.jaGuardada ? <Selo familia="neutro" ponto={false}>Já guardada</Selo> : <Selo familia="ok" ponto={false}>Pronta</Selo>}</td>
+              <td><AchadosFis lista={l.achados} nomes={NOMES_DAS_REGRAS_DE_ENTRADA} /></td>
+            </tr>
+          ))}
+          {!linhasLidas.length && <tr><td colSpan={verValores ? 7 : 6} className="acn-centro acn-fraco">Nenhuma nota entre os arquivos lidos (só eventos ou arquivos que não são NF-e).</td></tr>}
+        </tbody>
+      </table>
+    </div>}
+    {linhasLidas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando as primeiras {LIMITE_NA_TELA} de {linhasLidas.length} notas lidas; o botão Guardar leva todas.</Faixa>}
+  </>);
 
-      {visao === 'servicos' ? (
-        <ListaDeServicos dados={servicos} carregando={carregando} empresasNossas={empresas} verValores={verValores} podeLancar={lancaServicos} onAtualizar={carregar} pdfsPorChave={pdfsDeServico} quadroDoPdf={quadroDoPdfDeServico} />
-      ) : visao === 'ctes' ? (
-        <ListaDeFretes dados={fretes} carregando={carregando} notasGuardadas={todas} verValores={verValores} podeLancar={podeLancar} onAtualizar={carregar} pdfsPorChave={pdfsPorChave} quadroDoPdf={quadroDoPdf} />
-      ) : (
-      <>
-      <h3 className="acn-fcad-secao-tit">Notas guardadas</h3>
-      {erros.length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler {erros.join('; ')}. {guardadas?.erros.notas ? 'A lista está incompleta e os números abaixo estão errados.' : 'Os números que dependem disso aparecem como "—".'}</Faixa>}
-      {vazio ? (
-        <div className="acn-fcad-guardar"><div><strong>Nenhuma nota de entrada guardada ainda.</strong><p className="acn-fcad-dica">{podeLancar ? 'Solte os XMLs acima e clique em "Guardar": as notas aparecem aqui.' : 'Quem tem a aba Fiscal, Financeiro ou Compras carrega os XMLs.'}</p></div></div>
-      ) : (
-        <>
-          <div className="acn-kpis">
-            <div className="acn-kpi"><span className="rot">Notas na lista</span><span className="val acn-num">{carregando && !guardadas ? '…' : resumo.notas}</span><span className="sub">{resumo.canceladas} cancelada(s){verValores && !pdfsGuardados.erro ? ` · ${filtradas.filter(n => pdfsPorChave.has(n.chave)).length} com PDF` : ''}</span></div>
-            <div className="acn-kpi"><span className="rot"><i data-acn-familia="atencao" />A classificar</span><span className="val acn-num">{tipoNaoLido ? '—' : aClassificar.length}</span><span className="sub">{tipoNaoLido ? 'tipos não lidos' : `${aClassificar.filter(n => sugestoes.has(n.chave)).length} com sugestão`}</span></div>
-            <div className="acn-kpi"><span className="rot"><i data-acn-familia="atencao" />Sem protocolo</span><span className="val acn-num">{resumo.semProtocolo}</span><span className="sub">o XML não trouxe a resposta da SEFAZ</span></div>
-            <div className="acn-kpi"><span className="rot"><i data-acn-familia="erro" />Com bloqueio</span><span className="val acn-num">{resumo.comBloqueio}</span><span className="sub">quando foram guardadas</span></div>
-            {verValores && <div className="acn-kpi"><span className="rot">Valor da lista</span><span className="val acn-num">{resumo.total == null ? '—' : dinheiro(resumo.total)}</span><span className="sub">{resumo.total == null ? 'valores não lidos' : `sem as canceladas${resumo.semValor ? `; ${resumo.semValor} sem valor` : ''}`}</span></div>}
-          </div>
-          <div className="acn-fcad-barra">
-            <div className="acn-cmp-busca-geral"><Icone path={mdiMagnify} size={14} /><input className="acn-input" type="search" value={filtro.busca} onChange={e => set({ busca: e.target.value })} aria-label="Buscar nota" placeholder="Número, fornecedor, CNPJ, chave…" /></div>
-            <select className="acn-input acn-select-mini" value={filtro.empresa} onChange={e => set({ empresa: e.target.value })} aria-label="Empresa"><option value="todas">Todas as empresas</option>{empresasDaLista.map(x => <option key={x}>{x}</option>)}</select>
-            <select className="acn-input acn-select-mini" value={filtroTipo} onChange={e => setFiltroTipo(e.target.value)} aria-label="Tipo da nota" disabled={tipoNaoLido}><option value="todos">Todos os tipos</option><option value="a_classificar">A classificar</option>{TIPOS.map(t => <option key={t.id} value={t.id}>{t.id === 'outra' ? 'Outra' : t.rotulo}</option>)}</select>
-            <label className="acn-fcad-dica">De <input className="acn-input acn-select-mini" type="date" value={filtro.de} onChange={e => set({ de: e.target.value })} aria-label="Emitidas a partir de" /></label>
-            <label className="acn-fcad-dica">até <input className="acn-input acn-select-mini" type="date" value={filtro.ate} onChange={e => set({ ate: e.target.value })} aria-label="Emitidas até" /></label>
-            <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
-            <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtradas.length}>Baixar planilha</Botao>
-            {classifica && !tipoNaoLido && <>
-              <Botao pequeno variante="primario" icone={mdiCheck} disabled={carregando || !paraConfirmar.length} onClick={() => { setAvisoDoTipo(''); setJanelaDoTipo('sugestoes'); }}>Confirmar sugestões ({paraConfirmar.length})</Botao>
-              <Botao pequeno icone={mdiFileUploadOutline} disabled={carregando || !todas.length} onClick={() => { setAvisoDoTipo(''); setJanelaDoTipo('planilha'); }}>Trazer da planilha</Botao>
-            </>}
-          </div>
-          {tipos && Object.keys(tipos.erros).length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler tudo sobre o tipo das notas ({Object.values(tipos.erros)[0]}). {tipoNaoLido ? 'A coluna Tipo não vale agora.' : 'As sugestões ou a ligação com a OP podem estar incompletas.'}</Faixa>}
-          {avisoDoTipo && <Faixa tom="ok">{avisoDoTipo}</Faixa>}
-          <div className="acn-fcad-barra"><Chips rotulo="Situação" ativo={filtro.situacao} onChange={v => set({ situacao: v })} itens={[
-            { id: 'todas', rotulo: 'Todas' }, { id: 'valida', rotulo: 'Válidas' }, { id: 'cancelada', rotulo: 'Canceladas' }, { id: 'sem_protocolo', rotulo: 'Sem protocolo' }, { id: 'so_pdf', rotulo: 'Só PDF' },
-          ]} /></div>
-          {filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando as primeiras {LIMITE_NA_TELA} de {filtradas.length} notas. Use a busca ou os filtros; a planilha leva todas.</Faixa>}
+  const quantosAvisos = emissor.quantosAvisos;
+  const recebimento: Recebimento = {
+    tem: podeLancar || emissor.ve,
+    ajuda,
+    // na Lista estes avisos ficam no alto, à vista também com um documento aberto ao lado
+    avisos: <>{avisoDasEmpresas}{emissor.avisos}{avisoDoGuardar}</>,
+    linha: (
+      <ItemVn codigo="Receber documentos" selo={quantosAvisos > 0 ? <SeloVn tom="ruim">{quantosAvisos} aviso(s)</SeloVn> : temLidos && prontas > 0 ? <SeloVn tom="atencao">Falta guardar</SeloVn> : undefined}
+        titulo={temLidos ? `${lidos.length + pdfs.length} arquivo(s) lido(s)` : podeLancar ? 'Soltar XML e PDF' : 'Notas do emissor'}
+        sub={[temLidos && `${prontas} pronta(s) para guardar`, temLidos && barrados > 0 && `${barrados} barrada(s)`, progresso && 'lendo os arquivos…', emissor.prontas > 0 && `${emissor.prontas} no emissor para trazer`].filter(Boolean).join(' · ') || undefined} />
+    ),
+    corpo: <div className="acn-fis-receber" data-acn-nao-suja>{ajuda}{!emLista && avisoDasEmpresas}{emissor.painel}{areaDeSoltar}{!emLista && avisoDoGuardar}{oQueFoiLido}{emLista && emissor.empresas}</div>,
+  };
+
+  const moldura: MolduraFis = {
+    ver, troca, embutida, avisos: !recebe && (avisoDasEmpresas || (visao === 'fornecedores' && guardadas?.erros.notas)) ? <>{avisoDasEmpresas}{visao === 'fornecedores' && guardadas?.erros.notas && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as notas guardadas ({guardadas.erros.notas}): a lista de fornecedores está incompleta.</Faixa>}</> : null,
+    visoes: (
+      <VisoesFis rotulo="O que ver" ativo={visao} onChange={v => { setEscolhida(null); setVisao(v as Visao); }} itens={[
+        { id: 'notas', rotulo: 'Notas' },
+        { id: 'ctes', rotulo: 'Fretes (CT-e)', titulo: 'Conhecimentos de frete das transportadoras guardados' },
+        ...(verServicos ? [{ id: 'servicos', rotulo: 'Serviços (NFS-e)', titulo: 'Notas de serviço que a empresa tomou. Só o Fiscal e o Financeiro veem' }] : []),
+        { id: 'fornecedores', rotulo: 'Fornecedores', contagem: guardadas && !guardadas.erros.notas && fornecedoresSemLigacao > 0 ? fornecedoresSemLigacao : null, titulo: 'Fornecedores das notas e o cadastro do Compras a que cada um está ligado' },
+        { id: 'produtos', rotulo: 'Produtos', titulo: 'Produtos das notas e o item do nosso cadastro a que cada um está ligado' },
+        ...(podeConferirNotasDoPedido(currentUser) ? [{ id: 'pedidos', rotulo: 'Pedidos', titulo: 'Cada fornecedor dos pedidos de compra, a nota ligada a ele e se o valor está dentro da tolerância' }] : []),
+        { id: 'sat', rotulo: 'Conferir com o SAT', titulo: 'Cruza a planilha de notas que o SAT gera com os XMLs guardados: mostra o que está na Fazenda e ainda não tem XML' },
+      ]} />
+    ),
+  };
+
+  // ── A visão Notas ──
+  const naLista = emLista && !vazio;
+  const propsDaNota = (n: NotaDoBanco): PropsDaNota => ({
+    leitura: guardadas, nota: n, quadroDoPdf: quadroDoPdf(n.chave), fretes: (fretes?.ctes || []).filter(f => (f.nfe_chaves || []).includes(n.chave)), situacao: situacaoDaEntrada(n as never, canceladas), valor: guardadas?.valores.get(n.chave), verValores: verValores && !guardadas?.erros.valores,
+    quadroDoTipo: itens => <TipoDaNota key={n.chave} nota={n} itens={itens} classificacao={tipos?.classificacoes.get(n.chave)} sugestao={sugestoes.get(n.chave) || null} chassis={tipos?.chassis.get(n.chave) || []} ops={tipos?.ops || []}
+      ufNossa={tipos?.ufDaEmpresa[n.empresa] || ''} erro={tipos?.erros.classificacoes || ''} podeClassificar={classifica && !tipoNaoLido && !canceladas.has(n.chave)} currentUser={currentUser} onGravou={async () => { setTipos(await lerTiposDasNotas()); }} />,
+  });
+  const seloDoTipo = (n: NotaDoBanco) => <SeloDoTipo nota={n} classificacao={tipos?.classificacoes.get(n.chave)} sugestao={sugestoes.get(n.chave) || null} cancelada={canceladas.has(n.chave)} naoLido={tipoNaoLido} ufNossa={tipos?.ufDaEmpresa[n.empresa] || ''} />;
+  const cadastroDaNota = (n: NotaDoBanco) => (n.fornecedor_id ? `Cadastro: ${nomeDoCadastro.get(n.fornecedor_id) || (erroCadastros ? '—' : 'não encontrado')}` : !erroCadastros ? 'Sem cadastro ligado' : '');
+  const semNotas = carregando ? 'Carregando…' : guardadas?.erros.notas ? 'Não foi possível ler.' : 'Nenhuma nota com esse filtro.';
+  const numeros = <DadosVn dados={[
+    { rotulo: 'Notas na lista', valor: <>{carregando && !guardadas ? '…' : resumo.notas}<small>{resumo.canceladas} cancelada(s){verValores && !pdfsGuardados.erro ? ` · ${filtradas.filter(n => pdfsPorChave.has(n.chave)).length} com PDF` : ''}</small></> },
+    { rotulo: 'A classificar', tom: aClassificar.length ? 'atencao' : undefined, valor: <>{tipoNaoLido ? '—' : aClassificar.length}<small>{tipoNaoLido ? 'tipos não lidos' : `${aClassificar.filter(n => sugestoes.has(n.chave)).length} com sugestão`}</small></> },
+    { rotulo: 'Sem protocolo', tom: resumo.semProtocolo ? 'atencao' : undefined, valor: <>{resumo.semProtocolo}<small>o XML não trouxe a resposta da SEFAZ</small></> },
+    { rotulo: 'Com bloqueio', tom: resumo.comBloqueio ? 'ruim' : undefined, valor: <>{resumo.comBloqueio}<small>quando foram guardadas</small></> },
+    ...(verValores ? [{ rotulo: 'Valor da lista', valor: <>{resumo.total == null ? '—' : dinheiro(resumo.total)}<small>{resumo.total == null ? 'valores não lidos' : `sem as canceladas${resumo.semValor ? `; ${resumo.semValor} sem valor` : ''}`}</small></> }] : []),
+  ]} />;
+  const barra = vazio ? undefined : (
+    <BarraVn direita={<>
+      {classifica && !tipoNaoLido && <>
+        <Botao pequeno variante="primario" icone={mdiCheck} disabled={carregando || !paraConfirmar.length} onClick={() => { setAvisoDoTipo(''); setJanelaDoTipo('sugestoes'); }}>Confirmar sugestões ({paraConfirmar.length})</Botao>
+        <Botao pequeno icone={mdiFileUploadOutline} disabled={carregando || !todas.length} onClick={() => { setAvisoDoTipo(''); setJanelaDoTipo('planilha'); }}>Trazer da planilha</Botao>
+      </>}
+      <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
+      <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !filtradas.length}>Baixar planilha</Botao>
+      {!embutida && troca}
+    </>}>
+      <BuscaVn valor={filtro.busca} onChange={v => set({ busca: v })} aria-label="Buscar nota" dica="Número, fornecedor, CNPJ, chave…" />
+      <select className="acn-input acn-select-mini" value={filtro.empresa} onChange={e => set({ empresa: e.target.value })} aria-label="Empresa"><option value="todas">Todas as empresas</option>{empresasDaLista.map(x => <option key={x}>{x}</option>)}</select>
+      <select className="acn-input acn-select-mini" value={filtroTipo} onChange={e => setFiltroTipo(e.target.value)} aria-label="Tipo da nota" disabled={tipoNaoLido}><option value="todos">Todos os tipos</option><option value="a_classificar">A classificar</option>{TIPOS.map(t => <option key={t.id} value={t.id}>{t.id === 'outra' ? 'Outra' : t.rotulo}</option>)}</select>
+      <span className="acn-fis-datas">
+        <label>De <input className="acn-input" type="date" value={filtro.de} onChange={e => set({ de: e.target.value })} aria-label="Emitidas a partir de" /></label>
+        <label>até <input className="acn-input" type="date" value={filtro.ate} onChange={e => set({ ate: e.target.value })} aria-label="Emitidas até" /></label>
+      </span>
+      <Chips rotulo="Situação" ativo={filtro.situacao} onChange={v => set({ situacao: v })} itens={[
+        { id: 'todas', rotulo: 'Todas' }, { id: 'valida', rotulo: 'Válidas' }, { id: 'cancelada', rotulo: 'Canceladas' }, { id: 'sem_protocolo', rotulo: 'Sem protocolo' }, { id: 'so_pdf', rotulo: 'Só PDF' },
+      ]} />
+      {naLista && guardadas && <p className="acn-fis-resumo">{resumo.notas} notas · {tipoNaoLido ? 'tipos não lidos' : `${aClassificar.length} a classificar`} · {resumo.semProtocolo} sem protocolo · {resumo.comBloqueio} com bloqueio{verValores && resumo.total != null && ` · ${dinheiro(resumo.total)}`}</p>}
+    </BarraVn>
+  );
+  const recadosDaLista = (<>
+    {erros.length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler {erros.join('; ')}. {guardadas?.erros.notas ? 'A lista está incompleta e os números abaixo estão errados.' : 'Os números que dependem disso aparecem como "—".'}</Faixa>}
+    {!vazio && tipos && Object.keys(tipos.erros).length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler tudo sobre o tipo das notas ({Object.values(tipos.erros)[0]}). {tipoNaoLido ? 'A coluna Tipo não vale agora.' : 'As sugestões ou a ligação com a OP podem estar incompletas.'}</Faixa>}
+    {!vazio && avisoDoTipo && <Faixa tom="ok">{avisoDoTipo}</Faixa>}
+  </>);
+  const limite = filtradas.length > LIMITE_NA_TELA && <Faixa tom="atencao">Mostrando as primeiras {LIMITE_NA_TELA} de {filtradas.length} notas. Use a busca ou os filtros; a planilha leva todas.</Faixa>;
+
+  const asNotas = (
+    <AbaFis className="acn-fis-entrada" visoes={moldura.visoes} embutida={embutida} rola={!naLista} aberta={!!escolhida} barra={naLista ? barra : undefined} faixas={naLista ? <>{recebimento.avisos}{recadosDaLista}</> : emLista && recebimento.avisos}>
+      {naLista ? (
+        <ListaDetalhe<NotaDoBanco | typeof RECEBER> itens={[...(recebimento.tem ? [RECEBER] as const : []), ...filtradas.slice(0, LIMITE_NA_TELA)]} chave={n => (n === RECEBER ? n : n.chave)} escolhido={escolhida} onEscolher={setEscolhida} rotulo="lista de notas"
+          linha={x => { if (x === RECEBER) return recebimento.linha; const n = x, sit = situacaoDaEntrada(n as never, canceladas); return (
+            <ItemVn codigo={<>{n.numero} / série {n.serie ?? '—'} · {n.empresa}</>} selo={<SeloVn tom={TOM_DA_SITUACAO[sit]}>{ROTULO_DA_SITUACAO_DE_ENTRADA[sit]}</SeloVn>} titulo={n.emitente_nome || '—'}
+              sub={[dataCurta(n.emissao_dia), verValores ? (guardadas?.erros.valores ? '—' : dinheiro(guardadas?.valores.get(n.chave))) : '', cadastroDaNota(n)].filter(Boolean).join(' · ')}
+              extra={<span className="acn-fis-selos">{seloDoTipo(n)}{n.bloqueios > 0 ? <Selo familia="erro" ponto={false}>{n.bloqueios} bloqueio(s)</Selo> : n.alertas > 0 && <Selo familia="atencao" ponto={false}>{n.alertas} alerta(s)</Selo>}</span>} />
+          ); }}
+          detalhe={visto => { if (visto === RECEBER) return recebimento.corpo; return <NotaAoLado {...propsDaNota(todas.find(n => n.chave === visto.chave) ?? visto)} />; }}
+          aviso={!filtradas.length ? <div className="acn-empty">{semNotas}</div> : limite}
+          semEscolha={<div className="acn-fis-conjunto">{recebimento.corpo}{numeros}</div>}
+          ferramentas={<SobreFis>{ajuda}{numeros}</SobreFis>} avisoFora={guardadas?.erros.notas ? null : undefined} />
+      ) : (<>
+        {recebimento.corpo}
+        <h3 className="acn-fis-tit">Notas guardadas</h3>
+        {recadosDaLista}
+        {vazio ? (
+          <div className="acn-fcad-guardar"><div><strong>Nenhuma nota de entrada guardada ainda.</strong><p className="acn-fcad-dica">{podeLancar ? 'Solte os XMLs acima e clique em "Guardar": as notas aparecem aqui.' : 'Quem tem a aba Fiscal, Financeiro ou Compras carrega os XMLs.'}</p></div></div>
+        ) : (<>
+          {numeros}
+          <div className="acn-fis-junto">{barra}</div>
+          {limite}
           <div className="acn-rolagem">
             <table className="acn-tabela acn-densa">
               <thead><tr><th>Nota</th><th>Emissão</th><th>Fornecedor</th><th>Empresa</th>{verValores && <th>Valor</th>}<th>Tipo</th><th>Situação</th><th>Conferência</th><th>Ações</th></tr></thead>
               <tbody>
                 {filtradas.slice(0, LIMITE_NA_TELA).map(n => {
-                  const sit = situacaoDaEntrada(n as never, canceladas);
+                  const sit = situacaoDaEntrada(n as never, canceladas), cadastro = cadastroDaNota(n);
                   return (
                     <tr key={n.chave}>
                       <td className="acn-fcad-num"><strong>{n.numero}</strong> / série {n.serie ?? '—'}<div className="acn-fraco">{n.natureza || ''}</div></td>
                       <td className="acn-fcad-num">{dataCurta(n.emissao_dia)}</td>
-                      <td>{n.emitente_nome || '—'}<div className="acn-fraco acn-fcad-num">{formatarDocumento(n.emitente_cnpj)}</div>
-                        {n.fornecedor_id ? <div className="acn-fraco">Cadastro: {nomeDoCadastro.get(n.fornecedor_id) || (erroCadastros ? '—' : 'não encontrado')}</div> : !erroCadastros && <div className="acn-fraco">Sem cadastro ligado</div>}</td>
+                      <td>{n.emitente_nome || '—'}<div className="acn-fraco acn-fcad-num">{formatarDocumento(n.emitente_cnpj)}</div>{cadastro && <div className="acn-fraco">{cadastro}</div>}</td>
                       <td>{n.empresa}</td>
                       {verValores && <td className="acn-fcad-num">{guardadas?.erros.valores ? '—' : dinheiro(guardadas?.valores.get(n.chave))}</td>}
-                      <td><SeloDoTipo nota={n} classificacao={tipos?.classificacoes.get(n.chave)} sugestao={sugestoes.get(n.chave) || null} cancelada={canceladas.has(n.chave)} naoLido={tipoNaoLido} ufNossa={tipos?.ufDaEmpresa[n.empresa] || ''} /></td>
+                      <td>{seloDoTipo(n)}</td>
                       <td><Selo familia={FAMILIA_DA_SITUACAO[sit]} ponto={false}>{ROTULO_DA_SITUACAO_DE_ENTRADA[sit]}</Selo></td>
                       <td>{n.bloqueios > 0 ? <Selo familia="erro" ponto={false}>{n.bloqueios} bloqueio(s)</Selo> : n.alertas > 0 ? <Selo familia="atencao" ponto={false}>{n.alertas} alerta(s)</Selo> : <Selo familia="ok" ponto={false}>Nenhum achado</Selo>}</td>
                       <td><div className="acn-fcad-acoes"><Botao pequeno onClick={() => setAberta(n)}>Abrir</Botao>{pdfsPorChave.get(n.chave)?.[0] && <LinkDeArquivo valor={pdfsPorChave.get(n.chave)![0].arquivo} semBaixar>PDF</LinkDeArquivo>}</div></td>
                     </tr>
                   );
                 })}
-                {!filtradas.length && !carregando && <tr><td colSpan={verValores ? 9 : 8} className="acn-centro acn-fraco">Nenhuma nota com esse filtro.</td></tr>}
+                {!filtradas.length && !carregando && <tr><td colSpan={verValores ? 9 : 8} className="acn-centro acn-fraco">{semNotas}</td></tr>}
               </tbody>
             </table>
           </div>
-        </>
-      )}
-      </>
-      )}
-      </>
-      )}
+        </>)}
+      </>)}
+    </AbaFis>
+  );
+
+  return (<>
+      {visao === 'sat' ? (
+        <ConferenciaComOSat moldura={moldura} notasGuardadas={(guardadas?.notas || []).filter(n => !n.so_pdf) as unknown as NotaGuardada[]} erroDasGuardadas={!!guardadas?.erros.notas || !!guardadas?.erros.eventos} carregando={carregando || !guardadas}
+          canceladas={canceladas} valores={verValores && guardadas && !guardadas.erros.valores ? guardadas.valores : null} empresas={empresas} verValores={verValores} onTentarDeNovo={carregar} />
+      ) : visao === 'produtos' ? (
+        <ProdutosDasNotas moldura={moldura} currentUser={currentUser} verValores={verValores} />
+      ) : visao === 'pedidos' ? (
+        <ConferenciaDosPedidos moldura={moldura} currentUser={currentUser} verValores={verValores} />
+      ) : visao === 'fornecedores' ? (
+        <FornecedoresDasNotas moldura={moldura} currentUser={currentUser} notas={guardadas?.notas || []} cadastros={cadastros} erroCadastros={erroCadastros} carregando={carregando}
+          onMudou={async () => { await Promise.all([carregar(), carregarCadastros()]); }} />
+      ) : visao === 'servicos' ? (
+        <ListaDeServicos moldura={moldura} recebimento={recebimento} dados={servicos} carregando={carregando} empresasNossas={empresas} verValores={verValores} podeLancar={lancaServicos} onAtualizar={carregar} pdfsPorChave={pdfsDeServico} quadroDoPdf={quadroDoPdfDeServico} />
+      ) : visao === 'ctes' ? (
+        <ListaDeFretes moldura={moldura} recebimento={recebimento} dados={fretes} carregando={carregando} notasGuardadas={todas} verValores={verValores} podeLancar={podeLancar} onAtualizar={carregar} pdfsPorChave={pdfsPorChave} quadroDoPdf={quadroDoPdf} />
+      ) : asNotas}
       {registrando && <RegistrarSoPdfModal doc={registrando} nomeSugerido={nomeSugerido(registrando.cnpj)} onClose={() => setRegistrando(null)} onRegistrar={registrar} />}
       {janelaDoTipo === 'sugestoes' && tipos && <ConfirmarSugestoes linhas={paraConfirmar} ufDaEmpresa={tipos.ufDaEmpresa} currentUser={currentUser} onClose={() => setJanelaDoTipo('')} onGravou={depoisDoTipo} />}
       {janelaDoTipo === 'planilha' && tipos && <ImportarPlanilhaDeTipos notas={todas} canceladas={canceladas} classificacoes={tipos.classificacoes} currentUser={currentUser} onClose={() => setJanelaDoTipo('')} onGravou={depoisDoTipo} />}
-      {aberta && <NotaDeEntradaModal nota={aberta} quadroDoPdf={quadroDoPdf(aberta.chave)}
-        quadroDoTipo={itens => <TipoDaNota key={aberta.chave} nota={aberta} itens={itens} classificacao={tipos?.classificacoes.get(aberta.chave)} sugestao={sugestoes.get(aberta.chave) || null} chassis={tipos?.chassis.get(aberta.chave) || []} ops={tipos?.ops || []}
-          ufNossa={tipos?.ufDaEmpresa[aberta.empresa] || ''} erro={tipos?.erros.classificacoes || ''} podeClassificar={classifica && !tipoNaoLido && !canceladas.has(aberta.chave)} currentUser={currentUser} onGravou={async () => { setTipos(await lerTiposDasNotas()); }} />}
-        fretes={((fretes?.ctes || []) as Livre[]).filter(f => (f.nfe_chaves || []).includes(aberta.chave))} situacao={situacaoDaEntrada(aberta as never, canceladas)} valor={guardadas?.valores.get(aberta.chave)} verValores={verValores && !guardadas?.erros.valores} onClose={() => setAberta(null)} />}
-    </div>
-  );
+      {aberta && <NotaDeEntradaModal {...propsDaNota(aberta)} onClose={() => setAberta(null)} />}
+  </>);
 }

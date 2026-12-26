@@ -6,9 +6,9 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useMemo, useRef, useEffect } from 'react';
 import { mdiCalendarEditOutline } from '@mdi/js';
-import Icone from './Icone';
 import { bancoGeral as supabase } from './banco';
 import { Botao, Faixa, hojeISO } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
 import { confirmar, mostrarAviso } from './Feedback';
 import { dataBR, lerFechamentosAprovadosDoMes } from './DataDaNota';
 import { buscarNotasEmitidas, lerOPsDoMesmoNumero, dasMesmaNota, planejarCorrecao, avisoDaCorrecao, corrigirDataDaNota, textoDoResultadoCorrecao, correcaoComProblema, diaDaNota, descricaoDasNotas } from './CorrecaoDataDaNota';
@@ -89,13 +89,13 @@ export default function CorrigirDataDaNotaModal({ currentUser, inicial = null, o
   };
 
   const hoje = hojeISO();
+  const rodape = <>
+    {escolhida && <Botao variante="primario" icone={mdiCalendarEditOutline} disabled={!pronto} onClick={corrigir}>{salvando ? 'Corrigindo...' : itens.length > 1 ? `Corrigir a data de ${itens.length} OPs` : 'Corrigir a data'}</Botao>}
+    <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
+  </>;
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro" role="dialog" aria-label="Corrigir a data de uma nota emitida" data-teste="corrigir-data-da-nota">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiCalendarEditOutline} size={16} /> Corrigir a data de uma nota emitida</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn titulo="Corrigir a data de uma nota emitida" nome="Corrigir a data de uma nota emitida" teste="corrigir-data-da-nota" tamanho="media" onFechar={() => { if (!salvando) onClose(); }} rodape={rodape}>
+        <div className="acn-form-cheio acn-fis-jan">
           {!escolhida && (
             <>
               <div className="form-group">
@@ -169,11 +169,6 @@ export default function CorrigirDataDaNotaModal({ currentUser, inicial = null, o
             </>
           )}
         </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
-          {escolhida && <Botao variante="primario" icone={mdiCalendarEditOutline} disabled={!pronto} onClick={corrigir}>{salvando ? 'Corrigindo...' : itens.length > 1 ? `Corrigir a data de ${itens.length} OPs` : 'Corrigir a data'}</Botao>}
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }
