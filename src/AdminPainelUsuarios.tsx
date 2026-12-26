@@ -196,6 +196,12 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
       : `O e-mail ${email} já é de "${outro.nome}". Use outro e-mail.`;
   };
 
+  // se o código for ao ar antes da coluna no banco, a marca nova não é enviada: senão NENHUM usuário salvaria
+  const semMarcaNova = <T extends Record<string, unknown>>(o: T): T => {
+    if (usuarios.length && !('ver_saldos' in usuarios[0])) delete (o as Record<string, unknown>).ver_saldos;
+    return o;
+  };
+
   const salvar = () => comTrava(async () => {
     if (!modal) return false;
     const novo = modal.mode === 'novo';
@@ -222,7 +228,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
       // a senha nunca vai para a tabela de usuários (16d: a coluna deixou de existir): o usuário nasce sem senha e ela é definida pela função do servidor, que guarda só o resumo
       const { senha: _senhaDigitada, gestor_id: _semGestor, ...dadosDoUsuario } = form;
       let r: Livre;
-      try { r = await supabase.from('auth_usuarios').insert([{ ...dadosDoUsuario, nome, email, whatsapp: whatsappParaGravar(form.whatsapp) || null, ativo: true }]).select('id').single(); } catch (e: unknown) { r = { error: e }; }
+      try { r = await supabase.from('auth_usuarios').insert([semMarcaNova({ ...dadosDoUsuario, nome, email, whatsapp: whatsappParaGravar(form.whatsapp) || null, ativo: true })]).select('id').single(); } catch (e: unknown) { r = { error: e }; }
       if (r.error || !r.data?.id) { mostrarAviso(`Não foi possível criar o usuário: ${r.error ? explicarErroDoBanco(r.error) : 'o banco não devolveu o cadastro criado'}.`, 'erro'); return; }
       const semSenha = await definirSenha(r.data.id, senha);
       if (semSenha) mostrarAviso(`O usuário "${nome}" foi criado, mas ficou SEM senha definida (${semSenha}). Abra "Editar" nele e defina a senha.`, 'erro');
@@ -245,7 +251,7 @@ export function PainelUsuarios({ padroes }: { padroes: PadroesDePerfil }) {
       const m = await definirSenha(u.id, senha);
       if (m) { mostrarAviso(`Não foi possível definir a senha: ${m}`, 'erro'); return false; }   // a janela fica aberta, com o que foi digitado
     }
-    const updates = { nome, email, whatsapp: whatsappParaGravar(form.whatsapp) || null, gestor_id: form.gestor_id || null, ...permissoesDoForm(form) };
+    const updates = semMarcaNova({ nome, email, whatsapp: whatsappParaGravar(form.whatsapp) || null, gestor_id: form.gestor_id || null, ...permissoesDoForm(form) });
     const renomeou = nome !== String(u.nome || '').trim();
     let r: Livre;
     try { r = await supabase.from('auth_usuarios').update(updates).eq('id', u.id).select('id'); } catch (e: unknown) { r = { error: e }; }
