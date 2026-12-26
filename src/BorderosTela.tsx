@@ -15,6 +15,7 @@ import {
   somaDosSaldos, valorDoBordero, type Bordero, type BorderosLidos,
 } from './Borderos';
 import { gravarBordero, lerBorderosDoBanco, type PedidoDoBordero } from './BorderosDados';
+import { DadosVn, ParteVn } from './VisualNovo';
 import type { UsuarioLogado } from './UsuarioLogado';
 
 /** Que janela do borderô está aberta. */
@@ -47,7 +48,7 @@ function JanelaDosBorderos({ apelidos, onPasso }: Props) {
   const lista = lida?.lido?.borderos ?? [];
   return (
     <Janela titulo="Borderôs de antecipação" onClose={() => onPasso(null)} larga
-      rodape={<><Botao onClick={() => onPasso(null)}>Fechar</Botao><Botao variante="primario" icone={mdiPlus} onClick={() => onPasso({ modo: 'novo' })}>Novo borderô</Botao></>}>
+      rodape={<><Botao variante="primario" icone={mdiPlus} onClick={() => onPasso({ modo: 'novo' })}>Novo borderô</Botao><Botao onClick={() => onPasso(null)}>Fechar</Botao></>}>
       <div className="acn-ajuda">Monte o borderô com as contas que vão ao banco, leve a relação e, quando o dinheiro cair, <strong>confirme o crédito</strong> com o valor que entrou.</div>
       {lida?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>Não foi possível ler os borderôs ({lida.erro}).</Faixa>}
       {!lida ? <div className="acn-ajuda">Lendo…</div> : !lida.erro && !lista.length ? <div className="acn-ajuda">Nenhum borderô ainda.</div> : !lida.erro && (
@@ -105,7 +106,7 @@ function JanelaDeMontar({ titulos, contas, hoje, currentUser, onPasso, onMudou, 
 
   return (
     <Janela titulo={incluirEm ? `Incluir contas — ${incluirEm.numero}` : 'Novo borderô de antecipação'} onClose={() => onPasso(null)} larga
-      rodape={<><Botao icone={mdiArrowLeft} onClick={voltar}>Voltar</Botao><Botao variante="primario" icone={mdiBankTransfer} onClick={gravar} disabled={ocupado}>{ocupado ? 'Gravando…' : incluirEm ? 'Incluir as marcadas' : 'Montar o borderô'}</Botao></>}>
+      rodape={<><Botao variante="primario" icone={mdiBankTransfer} onClick={gravar} disabled={ocupado}>{ocupado ? 'Gravando…' : incluirEm ? 'Incluir as marcadas' : 'Montar o borderô'}</Botao><Botao icone={mdiArrowLeft} onClick={voltar}>Voltar</Botao></>}>
       {!incluirEm && <>
         <Chips rotulo="Empresa" ativo={empresa} onChange={v => { setEmpresa(v); setContaId(''); setMarcadas(new Set()); setErro(''); }} itens={OPCOES_DE_EMPRESA.map(o => ({ id: o.valor, rotulo: o.rotulo }))} />
         {empresa && <div className="acn-fcad-grade">
@@ -173,32 +174,31 @@ function JanelaDoBordero({ id, titulos, apelidos, hoje, currentUser, onPasso, on
   return (
     <>
       <Janela titulo={b ? `${b.numero} — ${apelidos[b.conta_id] || 'banco'}` : 'Borderô'} onClose={() => onPasso(null)} larga
+        selos={b && <Selo familia={familiaDaSituacao(b.situacao)} ponto={false}>{ROTULO_DA_SITUACAO[b.situacao]}</Selo>} sub={b?.observacao || undefined}
         rodape={<><Botao icone={mdiArrowLeft} onClick={() => onPasso({ modo: 'lista' })}>Todos os borderôs</Botao><Botao onClick={() => onPasso(null)}>Fechar</Botao></>}>
         {lida?.erro && <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>Não foi possível ler o borderô ({lida.erro}).</Faixa>}
         {erro && <Faixa tom="erro">{erro}</Faixa>}
         {!lida ? <div className="acn-ajuda">Lendo…</div> : !lida.erro && !b ? <Faixa tom="erro">Este borderô não foi encontrado.</Faixa> : b && (
           <>
-            <dl className="acn-fcad-dados">
-              <div><dt>Empresa</dt><dd>{rotuloDaEmpresa(b.empresa)}</dd></div>
-              <div><dt>Situação</dt><dd><Selo familia={familiaDaSituacao(b.situacao)} ponto={false}>{ROTULO_DA_SITUACAO[b.situacao]}</Selo></dd></div>
-              <div><dt>Contas</dt><dd>{b.qtd}</dd></div>
-              <div><dt>{b.situacao === 'creditado' ? 'Total das contas' : 'A creditar'}</dt><dd><strong>{b.situacao === 'cancelado' ? '—' : formatarReais(total)}</strong></dd></div>
-              {b.situacao === 'creditado' && <>
-                <div><dt>Caiu em {dataBR(b.creditado_dia)}</dt><dd><strong>{reais(b.liquido ?? 0)}</strong></dd></div>
-                <div data-custo="1"><dt>Custo da antecipação</dt><dd>{custo == null ? '—' : `${formatarReais(custo)} (${percentualEmTexto(total ? (custo / total) * 100 : 0)})`}</dd></div>
-              </>}
-              {b.observacao && <div><dt>Observação</dt><dd>{b.observacao}</dd></div>}
-              {b.cancelado_motivo && <div><dt>Cancelado</dt><dd>{b.cancelado_motivo}</dd></div>}
-            </dl>
+            {b.cancelado_motivo && <Faixa tom="info">Cancelado: {b.cancelado_motivo}</Faixa>}
+            <DadosVn dados={[
+              { rotulo: 'Empresa', valor: rotuloDaEmpresa(b.empresa) },
+              { rotulo: 'Contas', valor: b.qtd },
+              { rotulo: b.situacao === 'creditado' ? 'Total das contas' : 'A creditar', valor: b.situacao === 'cancelado' ? '—' : formatarReais(total) },
+              ...(b.situacao === 'creditado' ? [
+                { rotulo: `Caiu em ${dataBR(b.creditado_dia)}`, valor: reais(b.liquido ?? 0) },
+                { rotulo: 'Custo da antecipação', valor: <span data-custo="1">{custo == null ? '—' : `${formatarReais(custo)} (${percentualEmTexto(total ? (custo / total) * 100 : 0)})`}</span> },
+              ] : []),
+            ]} />
             {semAceite > 0 && <Faixa tom="erro">{semAceite} conta(s) de órgão público ainda sem aceite: o banco pode recusar.</Faixa>}
-            <div className="acn-fcad-barra" data-acoes-do-bordero="1">
-              <Botao pequeno icone={mdiDownload} disabled={!itens.length} onClick={() => baixarPlanilha(`Bordero_${b.numero}`, planilhaDoBordero(b, itens))}>Baixar planilha para o banco</Botao>
+            <div className="acn-vn-acoes" data-acoes-do-bordero="1">
+              {b.situacao === 'montado' && <Botao variante="primario" icone={mdiCashCheck} disabled={!itens.length || ocupado} onClick={() => { setErro(''); setCreditando(true); }}>Confirmar o crédito…</Botao>}
+              <Botao icone={mdiDownload} disabled={!itens.length} onClick={() => baixarPlanilha(`Bordero_${b.numero}`, planilhaDoBordero(b, itens))}>Baixar planilha para o banco</Botao>
               {b.situacao === 'montado' && <>
-                <Botao pequeno variante="primario" icone={mdiCashCheck} disabled={!itens.length || ocupado} onClick={() => { setErro(''); setCreditando(true); }}>Confirmar o crédito…</Botao>
-                <Botao pequeno icone={mdiPlus} disabled={ocupado} onClick={() => onPasso({ modo: 'novo', incluirEm: b })}>Incluir contas…</Botao>
-                <Botao pequeno icone={mdiCancel} disabled={ocupado} onClick={() => comMotivo('cancelar', `Por que cancelar o borderô ${b.numero}? As contas voltam a ficar livres.`, `${b.numero} cancelado.`)}>Cancelar o borderô</Botao>
+                <Botao icone={mdiPlus} disabled={ocupado} onClick={() => onPasso({ modo: 'novo', incluirEm: b })}>Incluir contas…</Botao>
+                <Botao icone={mdiCancel} disabled={ocupado} onClick={() => comMotivo('cancelar', `Por que cancelar o borderô ${b.numero}? As contas voltam a ficar livres.`, `${b.numero} cancelado.`)}>Cancelar o borderô</Botao>
               </>}
-              {b.situacao === 'creditado' && <Botao pequeno variante="discreto" icone={mdiUndo} disabled={ocupado} onClick={() => comMotivo('desfazer', `Por que desfazer o crédito do borderô ${b.numero}?`, `${b.numero}: crédito desfeito.`)}>Desfazer o crédito</Botao>}
+              {b.situacao === 'creditado' && <Botao icone={mdiUndo} disabled={ocupado} onClick={() => comMotivo('desfazer', `Por que desfazer o crédito do borderô ${b.numero}?`, `${b.numero}: crédito desfeito.`)}>Desfazer o crédito</Botao>}
             </div>
             <div className="acn-rolagem"><table className="acn-tabela acn-densa">
               <thead><tr><th>Conta</th><th>Cliente</th><th>Nota</th><th>Vencimento</th><th className="acn-dir">{b.situacao === 'creditado' ? 'Valor' : 'A receber'}</th>{b.situacao === 'creditado' && <><th className="acn-dir">Caiu</th><th className="acn-dir">Custo</th></>}{b.situacao === 'montado' && <th>Ações</th>}</tr></thead>
@@ -220,11 +220,10 @@ function JanelaDoBordero({ id, titulos, apelidos, hoje, currentUser, onPasso, on
               })}
               {!itens.length && <tr><td colSpan={8} className="acn-centro acn-fraco">Sem contas.</td></tr>}</tbody>
             </table></div>
-            <div className="acn-quadro">
-              <div className="acn-quadro-titulo">Histórico</div>
+            <ParteVn titulo="Histórico">
               {!b.historico?.length ? <div className="acn-ajuda">Sem registros.</div>
                 : <ul className="acn-cap-historico">{[...b.historico].reverse().map((h, n) => <li key={n}><span className="acn-fraco">{new Date(h.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })} · {h.por}</span><span>{h.texto}</span></li>)}</ul>}
-            </div>
+            </ParteVn>
           </>
         )}
       </Janela>
@@ -254,7 +253,7 @@ function JanelaDoCredito({ bordero, total, hoje, erro, ocupado, onClose, onGrava
   };
   return (
     <Janela titulo={`Confirmar o crédito — ${bordero.numero}`} onClose={onClose}
-      rodape={<><Botao onClick={onClose}>Voltar</Botao><Botao variante="primario" icone={mdiCashCheck} onClick={gravar} disabled={ocupado}>{ocupado ? 'Gravando…' : 'Confirmar o crédito'}</Botao></>}>
+      rodape={<><Botao variante="primario" icone={mdiCashCheck} onClick={gravar} disabled={ocupado}>{ocupado ? 'Gravando…' : 'Confirmar o crédito'}</Botao><Botao onClick={onClose}>Voltar</Botao></>}>
       <div className="acn-ajuda">Total das contas: <strong>{formatarReais(total)}</strong>. Informe o que caiu na conta, já sem a taxa e os impostos do banco: o custo é dividido entre as contas pelo valor de cada uma.</div>
       {(aviso || erro) && <Faixa tom="erro">{aviso || erro}</Faixa>}
       <div className="acn-fcad-grade">

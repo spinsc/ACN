@@ -1,23 +1,16 @@
 // As peças das janelas das contas a receber e do borderô (R3, 24/12/2026): a janela em si e o campo da conta bancária, sempre da mesma empresa.
 import React, { useEffect } from 'react';
-import { mdiClose } from '@mdi/js';
-import { Botao, Faixa } from './Interface';
+import { Faixa } from './Interface';
+import { JanelaFis } from './FiscalPecasVn';
 import { rotuloDaEmpresa } from './Empresas';
 import { contasDaEmpresa, type ContaDoBanco } from './ContasAReceber';
+import './contasapagar.css';
+import './visual-novo-financeiro.css';
 
 export type ContasDoReceber = { contas: ContaDoBanco[]; erro: string };
 
-export function Janela({ titulo, onClose, larga = false, children, rodape }: { titulo: string; onClose: () => void; larga?: boolean; children?: React.ReactNode; rodape?: React.ReactNode }) {
-  return (
-    <div className="modal-overlay">
-      <div className={'modal-box acn-modal-cadastro ' + (larga ? 'acn-fcad-box' : 'acn-fcad-box-p')} role="dialog" aria-label={titulo}>
-        <div className="acn-modal-cab"><span className="modal-title">{titulo}</span><Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} /></div>
-        <div className="acn-modal-corpo acn-form-cheio">{children}</div>
-        {rodape && <div className="acn-modal-rodape">{rodape}</div>}
-      </div>
-    </div>
-  );
-}
+/** A janela das contas a receber, do borderô e do fluxo de caixa no visual novo (26/12/2026). */
+export function Janela({ larga = false, ...resto }: Omit<React.ComponentProps<typeof JanelaFis>, 'pequena'> & { larga?: boolean }) { return <JanelaFis {...resto} pequena={!larga} />; }
 
 export function CampoContaDoBanco({ id, empresa, contas, valor, onChange }: { id: string; empresa: string; contas: ContasDoReceber; valor: string; onChange: (v: string) => void }) {
   const daEmpresa = contasDaEmpresa(contas.contas, empresa);
