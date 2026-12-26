@@ -17,7 +17,7 @@ describe('Cotações: a cor de cada situação', () => {
 });
 
 describe('Cotações: marcar para combinar', () => {
-  it('guarda a ordem em que se marcou (a primeira é a referência da proposta)', () => {
+  it('guarda as marcadas', () => {
     expect(alternarMarcada(alternarMarcada([], 'b', true), 'a', true)).toEqual(['b', 'a']);
   });
   it('marcar duas vezes não repete, e desmarcar tira só aquela', () => {

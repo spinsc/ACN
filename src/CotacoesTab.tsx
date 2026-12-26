@@ -290,7 +290,7 @@ ${formato === 'pdf' ? '<script>window.onload=()=>{window.print();}<\/script>' : 
 }
 
 // ─── Modal para emitir proposta final (HTML / PDF) ────────────────────────────
-function ModalEmitirProposta({ cotacao, proposta, onClose }: { cotacao: Formacao; proposta: Proposta; onClose: () => void }) {
+function ModalEmitirProposta({ cotacao, proposta, onClose, aoGravar }: { cotacao: Formacao; proposta: Proposta; onClose: () => void; /** o prazo novo foi gravado */ aoGravar: () => void }) {
   const [orgaoCliente, setOrgaoCliente] = useState(cotacao.orgao_cliente || '');
   const [validade,     setValidade]     = useState('30');
   const [refPv,        setRefPv]        = useState(cotacao.opl_numero || '');
@@ -314,7 +314,7 @@ function ModalEmitirProposta({ cotacao, proposta, onClose }: { cotacao: Formacao
     if (proposta?.id && prazoEntrega !== (proposta?.prazo_entrega || '')) {
       // Etapa 7.60 (07/10/2026): o erro era ignorado — a proposta saía com o prazo novo e o registro ficava com o antigo
       supabase.from('cotacoes_propostas').update({ prazo_entrega: prazoEntrega }).eq('id', proposta.id)
-        .then(({ error }) => { if (error) alert('A proposta foi aberta, mas o novo prazo de entrega NÃO foi gravado (' + error.message + ').'); });
+        .then(({ error }) => { if (error) alert('A proposta foi aberta, mas o novo prazo de entrega NÃO foi gravado (' + error.message + ').'); else aoGravar(); });
     }
     onClose();
   };
@@ -531,7 +531,8 @@ function CotacaoAberta({ cotacao, currentUser, verCustos, verFornec, verMarkup, 
   /** a lista está sendo relida: os botões esperam a situação de agora */ relendo?: boolean; naoLida?: boolean;
   /** o campo que diz quem vê a formação, só para Admin e gerentes */ quemVe?: React.ReactNode;
   /** só na janela: fechar */ onClose?: () => void; /** só ao lado da Lista: sair dela depois de ver a novidade */ aoSairLida?: () => void;
-  onAbrirDesconto: () => unknown; onEmitir: (proposta: Proposta) => void; onOpenCrm?: (opId: string) => unknown; recarregar: () => unknown }) {
+  onAbrirDesconto: () => unknown; onEmitir: (proposta: Proposta) => void; onOpenCrm?: (opId: string) => unknown;
+  /** relê a lista; `mudou` é o que acabou de ser gravado, para a ficha não depender de a releitura dar certo */ recarregar: (mudou?: Partial<Formacao>) => unknown }) {
   const [propostas,   setPropostas]   = useState<Proposta[]>([]);
   const [aprovacoes,  setAprovacoes]  = useState<Aprovacao[]>([]);
   const [opBusca,     setOpBusca]     = useState('');
@@ -567,15 +568,18 @@ function CotacaoAberta({ cotacao, currentUser, verCustos, verFornec, verMarkup, 
     try { return await fn(); } finally { emAcaoRef.current = false; }
   };
 
+  const vezDaBusca = useRef(0);   // a resposta de um texto que já mudou não vale
   const buscarOp = (texto: string) => {
+    const minha = ++vezDaBusca.current;
     setOpBusca(texto);
     clearTimeout(timerRef.current!);
-    if (!texto || texto.length < 2) { setOpOpts([]); return; }
+    if (!texto || texto.length < 2) { setOpOpts([]); setErroOp(''); setBuscandoOp(false); return; }
     timerRef.current = setTimeout(async () => {
       setBuscandoOp(true);
       const { data, error } = await supabase.from('oples')
         .select('id, opl, cliente_nome, status_geral')
         .ilike('opl', `%${texto}%`).limit(8);
+      if (minha !== vezDaBusca.current) return;
       setErroOp(error ? error.message : '');
       setOpOpts(data || []);
       setBuscandoOp(false);
@@ -593,14 +597,14 @@ function CotacaoAberta({ cotacao, currentUser, verCustos, verFornec, verMarkup, 
     setOpBusca('');
     setOpOpts([]);
     setVinculando(false);
-    recarregar && recarregar();
+    recarregar && recarregar(novoRow);
     onClose?.();
   });
 
   const desvincularOp = () => umaVezDetalhe(async () => {
     const { error } = await supabase.from('cotacoes_precos').update({ opl_id: null, opl_numero: null }).eq('id', cotacao.id);
     if (error) { alert('Não foi possível desvincular a OP: ' + error.message); return; }   // 7.60: o erro era ignorado
-    recarregar && recarregar();
+    recarregar && recarregar({ opl_id: null, opl_numero: null });
     onClose?.();
   });
 
@@ -609,6 +613,7 @@ function CotacaoAberta({ cotacao, currentUser, verCustos, verFornec, verMarkup, 
   // pede o motivo e, se a pessoa cancelar a janela, NÃO rejeita (no painel, cancelar rejeitava do mesmo jeito — corrigido junto, 13/10/2026).
   const responderSolicitacao = (aprov: Aprovacao, status: string) => umaVezDetalhe(async () => {
     if (!podeAprovar) return;
+    let mudou: Partial<Formacao> | undefined;
     let resposta = 'Aprovado pelo gestor.';
     if (status === 'rejeitado') {
       const motivo = await pedirTexto('Motivo da rejeição:');
@@ -629,6 +634,7 @@ function CotacaoAberta({ cotacao, currentUser, verCustos, verFornec, verMarkup, 
           ? '\n\nATENÇÃO: a solicitação ficou marcada como aprovada, mas a cotação não mudou de status. Avise o suporte para conferir.'
           : ' A solicitação voltou a ficar pendente.'));
       } else {
+        mudou = { status: 'aprovada' };
         logChange({ module: 'cotacoes', entityType: 'cotacoes_precos', entityId: cotacao.id, changeType: 'UPDATE',
           oldRow: cotacao, newRow: { ...cotacao, status: 'aprovada' }, user: currentUser });
       }
@@ -636,7 +642,7 @@ function CotacaoAberta({ cotacao, currentUser, verCustos, verFornec, verMarkup, 
     const { data, error: erroRelida } = await supabase.from('cotacoes_aprovacoes').select('*')
       .eq('cotacao_id', cotacao.id).order('solicitado_em', { ascending: false });
     if (erroRelida) setErroLeitura(erroRelida.message); else setAprovacoes(data || []);
-    recarregar && recarregar();
+    recarregar && recarregar(mudou);
   });
 
   const prms      = cotacao.parametros_globais || {};
@@ -651,6 +657,7 @@ function CotacaoAberta({ cotacao, currentUser, verCustos, verFornec, verMarkup, 
   const margem    = geralF.totMargem;
   const margemPct = geralF.lucroPct;
 
+  const impostoPct = totVendas > 0 ? (geralF.totImposto / totVendas * 100) : (prms.imposto_pct || 0);
   const parado = relendo || vinculando;
 
   const sub = (
@@ -666,7 +673,7 @@ function CotacaoAberta({ cotacao, currentUser, verCustos, verFornec, verMarkup, 
   const corpo = (
     <>
       <DadosVn dados={[
-        { rotulo: 'Preço de venda', valor: fmtR(totVendas) },
+        { rotulo: 'Preço de venda', valor: fmtR(totVendas) }, { rotulo: '% impostos', valor: impostoPct > 0 ? `${impostoPct.toFixed(1)}%` : '—' },
         ...(verCustos ? [{ rotulo: 'Custo total', valor: fmtR(totCusto) }, { rotulo: 'Margem', valor: <>{fmtR(margem)} ({fmtPct(margemPct)})</> }] : []),
       ]} />
 
@@ -1272,6 +1279,7 @@ export default function CotacoesTab({ currentUser, onAbrirCrmCard }: { currentUs
     currentUser, verCustos: cfg.verCustos, verFornec: cfg.verFornec, verMarkup: cfg.verMarkup, leitura,
     onEmitir: (cotacao: Formacao) => (proposta: Proposta) => setEmitindo({ cotacao, proposta }),
   };
+  const recarregar = (id: string) => (mudou?: Partial<Formacao>) => { if (mudou) setCotacoes(l => l.map(c => (c.id === id ? { ...c, ...mudou } as Formacao : c))); return carregarCotacoes(); };
   const abrirCrm = (opId: string) => { setModalDetalhe(null); onAbrirCrmCard && onAbrirCrmCard(opId); };
 
   return (
@@ -1341,7 +1349,7 @@ export default function CotacoesTab({ currentUser, onAbrirCrmCard }: { currentUs
             detalhe={daLista => {
               const c = agora(daLista);
               return <CotacaoAberta {...comum} cotacao={c} relendo={carregando} naoLida={cotacoesNaoLidas.has(String(c.id))} aoSairLida={() => { marcarCotacaoLida(); marcarCotacaoLidaLocal(c.id); }}
-                quemVe={podeMarcarSetor ? campoQuemVe(c) : undefined} onEmitir={comum.onEmitir(c)} onAbrirDesconto={() => setModalDesc(c)} onOpenCrm={abrirCrm} recarregar={() => carregarCotacoes()} />;
+                quemVe={podeMarcarSetor ? campoQuemVe(c) : undefined} onEmitir={comum.onEmitir(c)} onAbrirDesconto={() => setModalDesc(c)} onOpenCrm={abrirCrm} recarregar={recarregar(c.id)} />;
             }} />
         ) : vazio ?? (
           <div className="acn-rolagem acn-cot-tabela">
@@ -1413,11 +1421,11 @@ export default function CotacoesTab({ currentUser, onAbrirCrmCard }: { currentUs
           onClose={() => { marcarCotacaoLida(); if (modalDetalhe?.id) marcarCotacaoLidaLocal(modalDetalhe.id); setModalDetalhe(null); }}
           onAbrirDesconto={() => { setModalDesc(modalDetalhe); setModalDetalhe(null); }}
           onOpenCrm={abrirCrm}
-          recarregar={() => carregarCotacoes()}
+          recarregar={recarregar(modalDetalhe.id)}
         />
       )}
 
-      {emitindo && <ModalEmitirProposta cotacao={emitindo.cotacao} proposta={emitindo.proposta} onClose={() => { setEmitindo(null); }} />}
+      {emitindo && <ModalEmitirProposta cotacao={emitindo.cotacao} proposta={emitindo.proposta} onClose={() => setEmitindo(null)} aoGravar={() => setLeitura(n => n + 1)} />}
 
       {modalDesc && (
         <ModalDesconto

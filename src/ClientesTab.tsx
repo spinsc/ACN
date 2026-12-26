@@ -245,7 +245,9 @@ export function SeloDoTipo({ tipo }: { tipo?: string | null }) {
   return <SeloVn icone={tipo === 'PJ' ? mdiDomain : mdiAccountOutline}>{tipo === 'PJ' ? 'PJ' : 'PF'}</SeloVn>;
 }
 
-function FichaDoCliente({ c, onVerVinculado, currentUser }: { c: Cliente; onVerVinculado: (id: string) => void; currentUser: UsuarioLogado }) {
+function FichaDoCliente({ c, onVerVinculado, currentUser, leitura = 0, atras = false }: { c: Cliente; onVerVinculado: (id: string) => void; currentUser: UsuarioLogado;
+  /** muda quando uma janela fechou: os vinculados são relidos */ leitura?: number;
+  /** há uma janela por cima: os dados fiscais saem (os campos dela têm os mesmos ids) e são relidos na volta */ atras?: boolean }) {
   const pj = c.tipo === 'PJ';
   const linhas: [string, React.ReactNode][] = [
     ...(pj ? [['Contato principal', c.nome_contato], ['Cargo', c.cargo_contato], ['Nome fantasia / marca', c.empresa]] as [string, React.ReactNode][]
@@ -274,9 +276,9 @@ function FichaDoCliente({ c, onVerVinculado, currentUser }: { c: Cliente; onVerV
           </div>
         </ParteVn>
       )}
-      {pj && c.id && <ContatosVinculados empresaId={c.id} onVer={onVerVinculado} />}
+      {pj && c.id && <ContatosVinculados key={leitura} empresaId={c.id} onVer={onVerVinculado} />}
       {c.observacoes && <ParteVn titulo="Observações"><RichTextInput value={c.observacoes} disabled onChange={() => {}} minHeight={0} /></ParteVn>}
-      <FiscalClienteCampos clienteId={c.id} currentUser={currentUser} podeEditar={false} />
+      {!atras && <FiscalClienteCampos clienteId={c.id} currentUser={currentUser} podeEditar={false} />}
     </>
   );
 }
@@ -347,6 +349,8 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
   const [escolhido, setEscolhido] = useState<string | null>(null);
   // o cadastro aberto ao lado, relido depois de salvar: se a busca o esconde, a ficha (e o Editar) não pode ficar com os dados de antes. `null` = não consegui reler
   const [relido, setRelido] = useState<Record<string, Cliente | null>>({});
+  const [leitura, setLeitura] = useState(0);
+  const fecharJanela = () => { setModalForm(null); setLeitura(n => n + 1); };
   const vez = useRef(0);   // digitar depressa: só a última leitura vale
 
   const load = async () => {
@@ -362,6 +366,8 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
     // Etapa 7.40: leitura que falha não pode virar "Nenhum cliente cadastrado ainda"; a faixa diz o que aconteceu.
     setClientes(error ? [] : (data || []));
     setErroLista(error ? error.message : '');
+    // a lista trouxe o cadastro de agora: a cópia relida não vale mais
+    if (!error) setRelido(r => Object.fromEntries(Object.entries(r).filter(([id]) => !(data || []).some(c => c.id === id))));
     setLoading(false);
   };
 
@@ -398,9 +404,9 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
 
   const salvou = async () => {
     const id: string | undefined = modalForm?.id;
-    setModalForm(null);
-    load();
-    if (!id) return;
+    fecharJanela();
+    if (!id) { load(); return; }
+    await load();   // a cópia abaixo é lida depois: é a mais nova
     const { data } = await supabase.from('clientes').select('*, empresa_vinculada:empresa_id(id,nome)').eq('id', id).single();
     setRelido(r => ({ ...r, [id]: data as Cliente | null }));
   };
@@ -421,7 +427,7 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
           </>}>
             {podeEditar && <Botao variante="primario" icone={mdiPencilOutline} onClick={() => abrirModal(c, 'editar')}>Editar</Botao>}
           </AcoesVn>
-          <FichaDoCliente c={c} onVerVinculado={abrirPorId} currentUser={currentUser} />
+          <FichaDoCliente c={c} onVerVinculado={abrirPorId} currentUser={currentUser} leitura={leitura} atras={modalForm !== null} />
         </>}
       </div>
     );
@@ -505,17 +511,17 @@ export default function ClientesTab({ currentUser }: { currentUser: UsuarioLogad
       </TelaVn>
 
       {modalForm !== null && (modoForm === 'ver' ? (
-        <JanelaVn tamanho="media" className="acn-cli-jan-vn" titulo={modalForm.nome} nome="Dados do Cliente" selos={<SeloDoTipo tipo={modalForm.tipo} />} sub="Dados do cliente" onFechar={() => setModalForm(null)}
+        <JanelaVn tamanho="media" className="acn-cli-jan-vn" titulo={modalForm.nome} nome="Dados do Cliente" selos={<SeloDoTipo tipo={modalForm.tipo} />} sub="Dados do cliente" onFechar={fecharJanela}
           rodape={<>
             {podeEditar && <Botao variante="primario" icone={mdiPencilOutline} onClick={() => setModoForm('editar')}>Editar este cadastro</Botao>}
-            <Botao onClick={() => setModalForm(null)}>Fechar</Botao>
+            <Botao onClick={fecharJanela}>Fechar</Botao>
           </>}>
           {!podeEditar && <Faixa tom="info">Acesso somente de visualização. Contate um administrador para editar.</Faixa>}
           <FichaDoCliente key={modalForm.id} c={modalForm as Cliente} onVerVinculado={abrirPorId} currentUser={currentUser} />
         </JanelaVn>
       ) : (
         // a chave é o cadastro: sem ela, abrir o vinculado de dentro da edição deixava os campos do anterior e o Salvar os gravava no outro cadastro
-        <FormCliente key={modalForm.id || 'novo'} initial={modoForm === 'novo' ? {} : modalForm} onSave={salvou} onCancel={() => setModalForm(null)} onVerVinculado={abrirPorId} currentUser={currentUser} />
+        <FormCliente key={modalForm.id || 'novo'} initial={modoForm === 'novo' ? {} : modalForm} onSave={salvou} onCancel={fecharJanela} onVerVinculado={abrirPorId} currentUser={currentUser} />
       ))}
     </>
   );

@@ -5,6 +5,6 @@ import type { TomVn } from './VisualNovoRegras';
 const TOM: Record<string, TomVn> = { ativa: 'info', aprovada: 'bom', proposta_gerada: 'info', vinculada: 'bom' };
 export const tomDaCotacao = (status?: string | null): TomVn => TOM[status ?? ''] ?? 'neutro';
 
-/** Marcar ou desmarcar uma formação para combinar; a ordem em que se marca é a ordem da proposta. */
+/** Marcar ou desmarcar uma formação para combinar. */
 export const alternarMarcada = (marcadas: string[], id: string, marcar: boolean): string[] =>
   marcar ? (marcadas.includes(id) ? marcadas : [...marcadas, id]) : marcadas.filter(x => x !== id);
