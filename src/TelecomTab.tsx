@@ -10,6 +10,7 @@
 //   • "Campo": as viagens que levam OP do Telecom e as OPs de instalação externa sem viagem (TelecomCampoTela.tsx; a viagem se organiza na tela Viagens);
 // 09/12/2026 (pedido do usuário): a aba "Análises e demandas" deixou de existir; o mesmo painel (SetorDemandaTab, sem mudar nada) passou para baixo da lista da Visão geral. O endereço antigo #/telecom/demandas abre a Visão geral.
 // Quem é de quem vem de SeparacaoEnvio.ts (`estaNaFilaDe`, `instalaNoTelecom`). Uma leitura só, a cada minuto com a aba à vista, alimenta a Visão geral e os números das abas.
+// 26/12/2026: aba "Locação" (LocacaoTela.tsx): contratos de aluguel de rádios, cada rádio pela série (PLANO_LOCACAO_RADIOS.md).
 // 25/12/2026 (etapa 6 do visual novo): a tela inteira no visual novo. Só a aba Separação e envio (AlmoxarifadoTab, etapa 4) continua fora da moldura `acn-vn`, para não mudar antes da vez dela.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useRef, useCallback, useMemo } from 'react';
@@ -22,6 +23,7 @@ import VendasTelecomTab from './VendasTelecomTab';
 import ProducaoTab from './ProducaoTab';
 import TelecomVisaoGeral from './TelecomVisaoGeral';
 import TelecomCampoTela from './TelecomCampoTela';
+import LocacaoTela from './LocacaoTela';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { SETOR_TELECOM } from './SeparacaoEnvio';
 import { agruparPorEtapa, STATUS_DO_TELECOM, type OpDoTelecom } from './TelecomEtapas';
@@ -80,6 +82,7 @@ export default function TelecomTab({ currentUser }: { currentUser: UsuarioLogado
           { id: 'separacao', rotulo: 'Separação e envio', contagem: sabe ? paraSeparar : undefined, titulo: 'OPs de rádio: o Telecom separa, põe o serial, embala e abre o frete' },
           { id: 'instalacao', rotulo: 'Instalação', contagem: sabe ? paraInstalar : undefined, titulo: 'OPs de rádio em adaptação: o Telecom instala (iniciar, pausar e concluir)' },
           { id: 'campo', rotulo: 'Campo', titulo: 'Atendimentos e instalações fora da fábrica: as viagens que levam OP do Telecom (organizadas na tela Viagens)' },
+          { id: 'locacao', rotulo: 'Locação', titulo: 'Rádios alugados: contratos, o número de série de cada um e quem está com ele' },
         ]} />
       </div>
       <div className="acn-vn-conteudo">
@@ -97,7 +100,9 @@ export default function TelecomTab({ currentUser }: { currentUser: UsuarioLogado
               ? <ProducaoTab currentUser={currentUser} setor={SETOR_TELECOM} />
               : aba === 'campo'
                 ? <TelecomCampoTela ops={ops} />
-                : null}
+                : aba === 'locacao'
+                  ? <LocacaoTela />
+                  : null}
       </div>
     </div>
   );

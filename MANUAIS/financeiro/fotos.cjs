@@ -415,22 +415,21 @@ const LISTA_DOS_TITULOS = '.acn-cap-aba .acn-vn-item';
     }
 
     if (quer('receber')) {
-      const abrirConta = async (nome) => { const ok = await page.evaluate((n) => { const tr = [...document.querySelectorAll('.acn-cap-tabela tbody tr[data-conta]')].find(x => x.innerText.includes(n)); const b = tr && tr.querySelector('button'); if (b) b.click(); return !!b; }, nome); if (!ok) throw new Error('conta não achada: ' + nome); await espera(900); };
+      const abrirConta = nome => abrirTitulo(page, nome);   // 26/12/2026: a conta abre ao lado da lista
       await ir(page, '#/financeiro/contas-a-receber');
-      await page.waitForSelector('[data-contas-a-receber] .acn-cap-tabela', { timeout: 30000 }); await espera(800);
-      await page.setViewport({ width: 1366, height: 1200 }); await espera(600);
-      await salvar(page, '23-contas-a-receber', { altura: 1100 });
-      await page.setViewport({ width: 1366, height: 1600 }); await espera(400);
-      await abrirConta('24.000,00'); await salvarJanela(page, '24-conta-a-receber'); await page.setViewport({ width: 1366, height: 900 }); await espera(400);
-      await clicarTexto(page, '.acn-fcad-box button', 'Registrar recebimento'); await espera(700);
+      await page.waitForSelector(LISTA_DOS_TITULOS, { timeout: 30000 }); await espera(800);
+      await salvar(page, '23-contas-a-receber');
+      await page.setViewport({ width: 1366, height: 1050 }); await espera(400);
+      await abrirConta('24.000,00'); await salvar(page, '24-conta-a-receber'); await page.setViewport({ width: 1366, height: 900 }); await espera(400);
+      await clicarTexto(page, '.acn-vn-detalhe button', 'Registrar recebimento'); await espera(700);
       await page.evaluate(() => { const sel = document.querySelector('#crc-conta'); if (sel && !sel.value) { sel.value = sel.options[1].value; sel.dispatchEvent(new Event('change', { bubbles: true })); } });
       await escrever(page, '#crc-recebido', '9428'); await escrever(page, '#crc-retido', '1168'); await espera(500);
       await salvarJanela(page, '25-registrar-recebimento'); await fecharJanelas(page);
       await ir(page, '#/financeiro/contas-a-receber');
-      await page.waitForSelector('[data-contas-a-receber] .acn-cap-tabela', { timeout: 30000 }); await espera(600);
+      await page.waitForSelector(LISTA_DOS_TITULOS, { timeout: 30000 }); await espera(600);
       await clicarTexto(page, '.acn-main button', 'Prazos dos clientes'); await espera(800);
       await salvarJanela(page, '26-prazos-dos-clientes'); await fecharJanelas(page);
-      await abrirConta('18.500,00'); await clicarTexto(page, '.acn-fcad-box button', 'Anotar o aceite'); await espera(700);
+      await abrirConta('18.500,00'); await clicarTexto(page, '.acn-vn-detalhe button', 'Anotar o aceite'); await espera(700);
       await salvarJanela(page, '27-anotar-aceite'); await fecharJanelas(page);
 
       // borderô: montar (só abre e marca; nada é gravado)

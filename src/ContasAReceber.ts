@@ -77,6 +77,18 @@ export const precisaConfirmar = (t: ContaReceber): boolean => aberta(t) && (t.ve
 const somarDias = (dia: string, n: number): string => { const d = new Date(`${dia}T12:00:00Z`); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 export const venceAte = (t: ContaReceber, hoje: string, dias: number): boolean => contaNosTotais(t) && !!t.vencimento && t.vencimento >= hoje && t.vencimento <= somarDias(hoje, dias) && t.onde !== 'antecipado';
 
+/** Em que grupo da Lista a conta entra (visual novo, 26/12/2026): o que pede alguém primeiro. A antecipada sai do prazo porque já não se cobra do cliente. */
+export type GrupoDaConta = 'semdata' | 'vencida' | 'sete' | 'trinta' | 'depois' | 'antecipada' | 'antes' | 'recebida' | 'cancelada';
+export function grupoDaConta(t: ContaReceber, hoje: string): GrupoDaConta {
+  if (t.situacao === 'cancelado') return 'cancelada';
+  if (t.situacao === 'recebido') return 'recebida';
+  if (t.antes_do_inicio) return 'antes';
+  if (t.onde === 'antecipado') return 'antecipada';
+  if (!t.vencimento) return 'semdata';
+  if (vencida(t, hoje)) return 'vencida';
+  return venceAte(t, hoje, 7) ? 'sete' : venceAte(t, hoje, 30) ? 'trinta' : 'depois';
+}
+
 export type SeloDaConta = { familia: 'ok' | 'atencao' | 'erro' | 'info' | 'neutro'; texto: string };
 export function seloDaConta(t: ContaReceber, hoje: string): SeloDaConta {
   if (t.situacao === 'cancelado') return { familia: 'neutro', texto: 'Cancelada' };

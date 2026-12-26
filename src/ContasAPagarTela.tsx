@@ -360,7 +360,7 @@ export default function ContasAPagarTela({ currentUser }: { currentUser: Usuario
             ferramentas={<>
               <div className="acn-cap-total">
                 {temCaixas && <label className="acn-cap-todos">{marcarTodos}<span>Marcar todos</span></label>}
-                <span data-total-da-lista="1">{filtrados.length} título(s) {ROTULO_DO_MOSTRAR[filtro.mostrar].toLowerCase()} · <strong className="acn-num">{formatarReais(somaFiltrados)}</strong></span>
+                {!semLeitura && <span data-total-da-lista="1">{filtrados.length} título(s) {ROTULO_DO_MOSTRAR[filtro.mostrar].toLowerCase()} · <strong className="acn-num">{formatarReais(somaFiltrados)}</strong></span>}
               </div>
               <SobreFis><div className="acn-cap">{numeros}{porEmpresaEAlcada}{explicacao}</div></SobreFis>
             </>}

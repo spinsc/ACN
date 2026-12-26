@@ -161,3 +161,9 @@ html body .modal-box.acn-vn-janela.acn-fcad-box:has(.acn-cap-fixas):not(#acn) { 
 }
 /* fechado é fechado: sem isto o navegador ainda mede o que está dentro */
 .acn-cap-aba .acn-fis-sobre:not([open]) > div { display: none; }
+
+/* ── Contas a receber e borderôs (terceira fatia, 26/12/2026): a mesma moldura e a mesma ficha das Contas a pagar ── */
+.acn-cap-aba .acn-cap-acoes.acn-crc-acoes { margin-left: 0; }
+.acn-crc-selos { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.acn-vn .acn-crc-etapas li { border-color: var(--acn-vn-linha); border-radius: 10px; color: var(--acn-vn-apagado); background: var(--acn-vn-folha); }
+.acn-vn .acn-crc-etapas li.feita { color: var(--acn-vn-tinta); }

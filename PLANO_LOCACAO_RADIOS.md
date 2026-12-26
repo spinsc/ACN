@@ -1,0 +1,102 @@
+# Plano — Locação de rádios
+
+**Situação:** proposto em 26/12/2026 e aprovado no mesmo dia ("Pode começar"). **Fatia L1 construída, aplicada no banco e publicada em 26/12 com o OK do Matheus** (ensaio completo no banco real, 49 de 49, tudo desfeito); falta o uso real. L2 a L4 não começaram.
+
+## 1. O que é
+
+Controlar os rádios que a empresa aluga: com quem está cada um, desde quando, por quanto, e cobrar o cliente todo mês. Hoje o sistema não tem nada disso. O cadastro começa vazio e é feito à mão, em qualquer quantidade.
+
+## 2. Decisões do Matheus (26/12/2026)
+
+| Assunto | Decisão |
+|---|---|
+| Cobrança | Todo mês vira **conta a receber**; o documento fiscal se liga depois, quando a contabilidade disser qual é |
+| Quando sai | **Do mês que passou**, no começo do mês seguinte |
+| Quem cadastra | **Telecom** cria o contrato e registra a saída e a volta; o **Financeiro** cuida da cobrança; valor só para quem vê valores |
+| Identificação | **Rádio por número de série**; bateria, carregador e antena só por quantidade |
+| Preço | Cada contrato escolhe: **por rádio ao mês** ou **valor fechado por mês** |
+| Mês quebrado | **Proporcional aos dias** com o cliente; o Financeiro pode corrigir |
+| Rádio no conserto, sem substituto | **Não cobra** (contrato por rádio) |
+| Quebrou ou sumiu | **Troca pelo SAC**: o defeituoso vira OS, o substituto entra no contrato; o perdido fica marcado e uma pessoa decide se cobra |
+| Prazo vencido | **Segue cobrando** enquanto os rádios estão com o cliente, com alerta vermelho até renovar ou encerrar |
+| Reajuste | **Avisa um mês antes** do aniversário; a pessoa digita o novo valor e a data em que passa a valer |
+
+## 3. Como funciona
+
+1. **Cadastro dos rádios de locação:** número de série (não repete), modelo (do cadastro de itens) e situação: disponível, com cliente, no conserto, perdido ou fora de uso. A situação sai dos movimentos, ninguém digita.
+2. **Contrato** (número LC-0001): empresa que aluga (ACN ou DETECH, obrigatória), cliente do cadastro, jeito do preço, valor, dia do vencimento, início, fim previsto (pode não ter) e a partir de qual mês cobrar.
+3. **Saída:** escolhe os rádios disponíveis e o dia. Um rádio só está em um contrato por vez.
+4. **Troca:** informa o que voltou, o dia e o substituto (se houver); abre a OS do SAC já preenchida.
+5. **Perda:** marca o rádio como perdido, com o motivo. Ele para de ser cobrado. Reposição, se houver, é conta a receber lançada por uma pessoa.
+6. **Volta e encerramento:** o contrato só encerra quando todo rádio voltou ou foi dado como perdido.
+7. **Cobrança:** no dia 1, o sistema monta a cobrança do mês anterior de cada contrato e cria a conta a receber, com o detalhe (quais rádios, quantos dias).
+8. **Reajuste e vencimento:** aviso no painel Avisos.
+
+## 4. Regras de cobrança (viram os testes)
+
+Contam-se os dias em que o rádio esteve com o cliente: **o dia da saída conta, o dia da volta não** (assim a troca no mesmo dia não cobra duas vezes). Valor do dia = valor do mês ÷ dias daquele mês. Arredonda uma vez, no total do contrato.
+
+Exemplos (valores inventados, dezembro tem 31 dias):
+
+| Caso | Conta | Cobrança |
+|---|---|---|
+| 10 rádios a R$ 100, o mês inteiro | 10 × 100 | R$ 1.000,00 |
+| 1 rádio a R$ 100 que saiu em 16/12 | 100 × 16 ÷ 31 | R$ 51,61 |
+| 3 rádios a R$ 100 que saíram em 16/12 | 300 × 16 ÷ 31 | R$ 154,84 |
+| Troca em 15/12: o velho conta 14 dias, o substituto 17 | 100 × 31 ÷ 31 | R$ 100,00 |
+| Rádio a R$ 100 devolvido em 20/12 | 100 × 19 ÷ 31 | R$ 61,29 |
+| Valor fechado de R$ 900, contrato iniciado em 11/12 | 900 × 21 ÷ 31 | R$ 609,68 |
+
+No valor fechado, trocar ou mudar a quantidade não muda a cobrança; só o começo e o fim do contrato são proporcionais. Reajuste que começa no meio do mês vale a partir do dia informado.
+
+## 5. Telas
+
+- **Telecom › Locação** (aba nova, já no visual novo): contratos, a ficha do contrato (rádios, acessórios, histórico, cobranças) e o cadastro dos rádios, com a busca por número de série ("onde está este rádio?").
+- **SAC:** só a OS que nasce da troca, ligada ao contrato.
+- **Financeiro › Contas a receber:** a cobrança aparece com a origem "Locação" e abre o contrato.
+
+## 6. Permissões
+
+- **Ver e cadastrar contratos e movimentos:** quem tem a aba Telecom, Admin e gerentes; o Financeiro vê.
+- **Preço e valores:** só quem tem "Ver valores". Contrato sem preço aparece em vermelho e **não gera cobrança** (nunca cobra zero).
+- **Corrigir ou cancelar uma cobrança:** o Financeiro, nas Contas a receber, como qualquer outra.
+
+## 7. Dois CNPJ
+
+O contrato e a cobrança têm empresa (obrigatória, sem padrão). **Os rádios não têm empresa:** a operação é uma só.
+
+## 8. Banco
+
+Tabelas novas: rádios, contratos, movimentos de rádio, acessórios, reajustes e cobranças; o dinheiro nas tabelas de acesso restrito. **Só funções do banco gravam.** Rotina no dia 1 para as cobranças, que não repete o mês já cobrado. As Contas a receber ganham a origem "locação": isso mexe numa regra da tabela e **pede o clique do Matheus na tela** (o pedido expira em 10 minutos).
+
+## 9. Fatias
+
+| Fatia | Entrega |
+|---|---|
+| **L1** | Cadastro de rádios, contratos, saída e volta, aba no Telecom |
+| **L2** | Troca pelo SAC, perda e histórico de cada rádio |
+| **L3** | Cobrança mensal nas Contas a receber |
+| **L4** | Reajuste, vencimento e avisos |
+
+Cada fatia sai com testes, o manual do Telecom (e o do Financeiro na L3) atualizado no mesmo commit, e só é publicada com o OK do Matheus.
+
+## 9b. L1, como ficou (26/12/2026)
+
+- **Onde:** Telecom › Locação (`LocacaoTela.tsx`, regras em `Locacao.ts`, leitura e gravação em `LocacaoDados.ts`). Banco em `supabase/sql/locacao_l1.sql` (com `_teste` e `_reverter`); **só as funções `locacao_*` gravam**.
+- **Série:** compara só letras e números ("RD-1001", "rd 1001" e "RD1001" são o mesmo rádio).
+- **Preço:** o jeito (por rádio ou fechado) e o valor mudam juntos, por quem vê valores, com motivo; a edição não troca o jeito de um contrato com preço. Cada preço fica num histórico visível só a quem vê valores; o histórico do contrato nunca leva valor.
+- **Empresa:** filtro Todas, ACN, DETECH nos contratos.
+- **Limite até a L3:** o Financeiro só chega à aba se tiver a aba Telecom.
+
+## 10. Fora deste plano
+
+Nota ou fatura da locação (falta a contabilidade), boleto e banco, baixa de estoque, venda de rádio, multa por atraso.
+
+## 11. Suposições minhas a confirmar
+
+1. O dia da saída conta e o da volta não.
+2. O campo "cobrar a partir de" evita cobrança retroativa de contrato antigo cadastrado agora.
+3. O Telecom sem "Ver valores" cria o contrato e outra pessoa põe o preço.
+4. Se alguém corrigir um movimento de mês já cobrado, o sistema **não muda a cobrança sozinho**: marca "conferir" para o Financeiro.
+5. A OS de troca nasce sem cobrança ao cliente; quem decide cobrar mau uso é uma pessoa.
+6. O vencimento é o dia escolhido no contrato, no mês em que a cobrança sai.
