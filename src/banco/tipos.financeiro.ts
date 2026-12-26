@@ -357,6 +357,7 @@ export type Database = {
       }
       auth_usuarios: {
         Row: {
+          ver_saldos: boolean
           abas_permitidas: any
           ativo: boolean | null
           auth_id: string | null
@@ -390,6 +391,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          ver_saldos?: boolean
           abas_permitidas?: any
           ativo?: boolean | null
           auth_id?: string | null
@@ -422,6 +424,7 @@ export type Database = {
           whatsapp?: string | null
         }
         Update: {
+          ver_saldos?: boolean
           abas_permitidas?: any
           ativo?: boolean | null
           auth_id?: string | null
@@ -977,6 +980,7 @@ export type Database = {
       }
       conciliacao_lancamentos: {
         Row: {
+          gerou_baixa: boolean
           centro_custo_id: string | null
           chave: string
           conciliado_em: string | null
@@ -999,6 +1003,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          gerou_baixa?: boolean
           centro_custo_id?: string | null
           chave: string
           conciliado_em?: string | null
@@ -1020,6 +1025,7 @@ export type Database = {
           vinculo_tipo?: string | null
         }
         Update: {
+          gerou_baixa?: boolean
           centro_custo_id?: string | null
           chave?: string
           conciliado_em?: string | null
@@ -3491,6 +3497,9 @@ export type Database = {
         Returns: any
       }
       financeiro_titulo_gravar: { Args: { p: Json }; Returns: any }
+      financeiro_conciliar: { Args: { p: Json }; Returns: any }
+      financeiro_folha_prevista: { Args: Record<PropertyKey, never>; Returns: any }
+      financeiro_folha_gravar: { Args: { p: Json }; Returns: any }
       financeiro_titulos_ler: { Args: { p_ids?: string[] }; Returns: any }
       financeiro_titulos_refazer: {
         Args: Record<PropertyKey, never>

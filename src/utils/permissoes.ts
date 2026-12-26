@@ -275,6 +275,9 @@ export const podeJuntarNoMercadoLivre = (usuarioAtual: UsuarioParcial): boolean 
 export const podeCuidarDosCartoes = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['financeiro']);
 
 export const podeVerContasAPagar = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['financeiro']) && podeVerValores(usuarioAtual);
+/** "Ver saldos e extratos" (decisão de 03/12/2026, feita em 26/12): o Admin ou quem tem a marca em Admin › Usuários. Cobre a conciliação bancária e o saldo do Fluxo de caixa;
+ *  ter a aba Financeiro não basta. O banco confere a mesma conta (`pode_ver_saldos`). */
+export const podeVerSaldos = (usuarioAtual: UsuarioParcial): boolean => usuarioAtual?.perfil === 'Admin' || usuarioAtual?.ver_saldos === true;
 /** Saída conjunta de OPs de envio (11/12/2026, decisão do Matheus): pedir, incluir, tirar uma OP e desfazer = o Comercial, os gerentes e o Admin (a mesma turma que pausa a OP).
  *  O banco confere a mesma regra (`op_saida_conjunta_pode_pedir`). */
 export const podePedirSaidaConjunta = (usuarioAtual: UsuarioParcial): boolean => temPoderDeGerente(usuarioAtual);

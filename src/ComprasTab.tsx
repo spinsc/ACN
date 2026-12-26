@@ -61,6 +61,7 @@ import { PrevisaoDoPedido, QuadroDeEntregas, ModalPrazoDeEntrega } from './Compr
 import { podeVerValores } from './utils/permissoes';
 import { PagamentoDoResumo } from './CartoesPecas';   // 16/12/2026: cartões (C1)
 import { gravarPagamentosDaCompra, type PagamentoNaCompra } from './CartoesDados';
+import { enviarPedidoAosFornecedores } from './PedidoAoFornecedorDados';
 import { ConferenciaDaNotaNoPedido } from './ComprasConferenciaTela';
 import { useRegistroNoEndereco, lerPorCodigo, copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';   // 26/11/2026 (Fase 3 do plano de endereços): o pedido aberto na Mesa de Cotações tem endereço próprio
 import { useAbaNoEndereco } from './AbaNoEndereco';
@@ -1809,6 +1810,11 @@ export default function ComprasTab({ currentUser }: { currentUser: UsuarioLogado
     if (erroEntregas) alert('A compra foi confirmada, mas a data de cada fornecedor NÃO foi gravada (' + erroEntregas + '). O pedido ficou com a data mais distante para todos; ajuste cada fornecedor em "Alterar prazo de entrega".');
     if (erroDemanda) alert('A compra foi confirmada, mas a demanda de acompanhamento em "Compras — Demandas" NÃO foi criada: ' + erroDemanda + '\n\nAvise o Compras para abrir à mão.');   // 7.57
     await notificarCriadorPedido(pedido, `Compra confirmada — pedido ${pedido.numero_pedido}.`);
+    // 26/12/2026: o pedido segue por e-mail aos fornecedores marcados no cadastro; falha nunca desfaz a compra e nunca fica calada
+    const envio = await enviarPedidoAosFornecedores({ pedidoId: pedido.id, datas: datasPorFornecedor, quem: currentUser,
+      registrar: (texto) => registrarHistorico(pedido.id, { tipo: 'envio_fornecedor', motivo: texto }, currentUser) });
+    if (envio.falhas.length) alert('A compra foi confirmada, mas houve falha no envio do pedido ao fornecedor:\n' + envio.falhas.join('\n') + '\n\nImprima a ordem de compra e envie à mão.');
+    else if (envio.enviados.length) alert('Pedido enviado por e-mail a ' + envio.enviados.join(', ') + '.');
     setFiltro('');
     load();
     return true;

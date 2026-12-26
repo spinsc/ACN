@@ -19,7 +19,7 @@ import {
   ROTULO_DA_FONTE, ROTULO_DO_FORA, VISOES, custoDasAntecipacoes, diasEntre, erroDoPrazoPadrao, erroDoSaldo, gruposFora, horizonte, periodos, primeiroDiaNegativo, saldoDePartida,
   somarDias, tabelaDoFluxo, visaoValida, vistaDaEmpresa, type Atalho, type LinhaDoPeriodo, type Movimento, type Visao,
 } from './FluxoDeCaixa';
-import { gravarPrazoPadrao, gravarSaldo, montarFluxo, type FluxoMontado } from './FluxoDeCaixaDados';
+import { gravarFolha, gravarPrazoPadrao, gravarSaldo, montarFluxo, type FluxoMontado } from './FluxoDeCaixaDados';
 import type { UsuarioLogado } from './UsuarioLogado';
 import './fiscal.css';
 import './contasapagar.css';
@@ -66,6 +66,9 @@ function JanelaDosSaldos({ montado, currentUser, onClose, onGravou }: { montado:
   const [dia, setDia] = useState(hoje);
   const [valores, setValores] = useState<Record<string, { saldo: string; negativo: boolean }>>({});
   const [prazo, setPrazo] = useState(String(fluxo?.prazoPadrao ?? ''));
+  const folha = montado.folha?.pode ? montado.folha : null;
+  const [diaDaFolha, setDiaDaFolha] = useState(String(folha?.diaUtil ?? ''));
+  const [encargos, setEncargos] = useState(folha?.encargos == null ? '' : String(folha.encargos));
   const [erro, setErro] = useState('');
   const [ocupado, setOcupado] = useState(false);
   const de = (id: string) => valores[id] || { saldo: '', negativo: false };
@@ -92,12 +95,23 @@ function JanelaDosSaldos({ montado, currentUser, onClose, onGravou }: { montado:
     if (r.erro) { setErro(r.erro); return; }
     onGravou(`Prazo padrão: ${prazo.trim()} dias.`);
   };
+  const semSaldos = fluxo?.verSaldos === false;
+  const salvarFolha = async () => {
+    if (ocupado) return;
+    setErro(''); setOcupado(true);
+    const r = await gravarFolha({ dia_util: diaDaFolha.trim(), encargos_pct: encargos.trim().replace(',', '.') }, currentUser);
+    setOcupado(false);
+    if (r.erro) { setErro(r.erro); return; }
+    onGravou('Pagamento da folha ajustado.');
+  };
   return (
-    <Janela titulo="Saldo das contas e prazo das vendas" onClose={onClose} larga rodape={<Botao onClick={onClose}>Fechar</Botao>}>
+    <Janela titulo={semSaldos ? 'Prazo das vendas' : 'Saldo das contas e prazo das vendas'} onClose={onClose} larga rodape={<Botao onClick={onClose}>Fechar</Botao>}>
       {!fluxo && <Faixa tom="erro">Não foi possível ler as contas. Feche e clique em Atualizar.</Faixa>}
       {erro && <Faixa tom="erro">{erro}</Faixa>}
       {fluxo && (
         <>
+          {semSaldos && <div className="acn-ajuda">O saldo dos bancos é de quem tem "Ver saldos e extratos". Aqui você ajusta só o prazo das vendas.</div>}
+          {!semSaldos && <>
           <div className="acn-ajuda">Informe o saldo que o banco mostra e o dia dele. Ao saldo somam-se os pagamentos e recebimentos registrados no sistema depois desse dia. Se o extrato importado na Conciliação for mais novo, vale o do extrato.</div>
           <div className="acn-fcad-campo acn-fx-dia"><label className="acn-label" htmlFor="fx-dia">Dia do saldo</label>
             <input id="fx-dia" className="acn-input" type="date" max={hoje} value={dia} onChange={e => setDia(e.target.value)} /></div>
@@ -116,6 +130,7 @@ function JanelaDosSaldos({ montado, currentUser, onClose, onGravou }: { montado:
             );
           })}
           <hr className="acn-fx-risco" />
+          </>}
           <div className="acn-ajuda">Venda sem prazo cadastrado no cliente (Contas a receber › Prazos dos clientes): o recebimento é previsto quantos dias depois da nota ou da entrega?</div>
           <div className="acn-fx-conta">
             <div className="acn-fcad-campo"><label className="acn-label" htmlFor="fx-prazo">Prazo padrão (dias)</label>
@@ -123,6 +138,20 @@ function JanelaDosSaldos({ montado, currentUser, onClose, onGravou }: { montado:
             <Botao pequeno data-acn-parte="1" onClick={salvarPrazo} disabled={ocupado || prazo === String(fluxo.prazoPadrao)}>Salvar prazo</Botao>
           </div>
           {fluxo.prazoMudadoPor && <div className="acn-fraco">Último ajuste do prazo: {fluxo.prazoMudadoPor}.</div>}
+          {folha && (
+            <div data-folha-do-fluxo="1">
+              <hr className="acn-fx-risco" />
+              <div className="acn-ajuda">A folha (CLT) sai no dia útil abaixo de cada mês (segunda a sábado, sem feriado), somando salário, adicionais e benefícios da ficha. Sem os encargos informados, entra só a folha de salários.</div>
+              <div className="acn-fx-conta">
+                <div className="acn-fcad-campo"><label className="acn-label" htmlFor="fx-folha-dia">Dia útil do pagamento</label>
+                  <input id="fx-folha-dia" className="acn-input" inputMode="numeric" value={diaDaFolha} onChange={e => setDiaDaFolha(e.target.value.replace(/\D/g, ''))} /></div>
+                <div className="acn-fcad-campo"><label className="acn-label" htmlFor="fx-folha-enc">Encargos (%)</label>
+                  <input id="fx-folha-enc" className="acn-input" inputMode="decimal" value={encargos} onChange={e => setEncargos(e.target.value.replace(/[^\d.,]/g, ''))} placeholder="em branco = só salários" /></div>
+                <Botao pequeno data-acn-parte="1" onClick={salvarFolha} disabled={ocupado || !diaDaFolha}>Salvar folha</Botao>
+              </div>
+              {folha.mudadoPor && <div className="acn-fraco">Último ajuste: {folha.mudadoPor}.</div>}
+            </div>
+          )}
         </>
       )}
     </Janela>
@@ -171,6 +200,7 @@ export default function FluxoDeCaixaTela({ currentUser }: { currentUser: Usuario
   }) : []), [montado, fluxo, empresa, hoje]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   const velhos = partida?.contas.filter(c => c.velho) ?? [];
+  const semSaldos = fluxo?.verSaldos === false;
   const foraQtd = vista.fora.filter(m => m.fora !== 'tem_op').length;
 
   const exportar = () => baixarPlanilha('Fluxo_de_caixa', [
@@ -198,12 +228,12 @@ export default function FluxoDeCaixaTela({ currentUser }: { currentUser: Usuario
         <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>Atualizar</Botao>
         <div className="acn-cap-acoes">
           <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={carregando || !montado}>Baixar planilha</Botao>
-          <Botao pequeno variante="primario" icone={mdiBankOutline} onClick={() => { setAviso(null); setSaldos(true); }} disabled={carregando || !fluxo}>Saldo das contas e prazo</Botao>
+          <Botao pequeno variante="primario" icone={mdiBankOutline} onClick={() => { setAviso(null); setSaldos(true); }} disabled={carregando || !fluxo}>{semSaldos ? 'Prazo das vendas' : 'Saldo das contas e prazo'}</Botao>
         </div>
       </div>
       <details className="acn-cap-como">
         <summary>Como funciona</summary>
-        <div className="acn-ajuda">O saldo começa no que o banco mostra (informado por você ou o do extrato, o mais novo). Entram o <strong>lançado</strong> (contas a pagar e a receber, faturas de cartão, notas de licitação) e o <strong>previsto</strong> (pedidos de compra sem nota, contas fixas dos meses seguintes, vendas sem nota, notas sem XML e empenhos). A <strong>conta a pagar vencida</strong> (e a fatura de cartão) sai <strong>hoje</strong>. O que é a receber e venceu, ou a venda cuja entrega já passou, fica em <strong>Fora do saldo</strong>: baixe, remarque ou corrija a data para entrar na conta.</div>
+        <div className="acn-ajuda">Quem tem também a aba RH vê a <strong>folha (CLT)</strong> prevista, só o total por empresa. O saldo começa no que o banco mostra (informado por você ou o do extrato, o mais novo). Entram o <strong>lançado</strong> (contas a pagar e a receber, faturas de cartão, notas de licitação) e o <strong>previsto</strong> (pedidos de compra sem nota, contas fixas dos meses seguintes, vendas sem nota, notas sem XML e empenhos). A <strong>conta a pagar vencida</strong> (e a fatura de cartão) sai <strong>hoje</strong>. O que é a receber e venceu, ou a venda cuja entrega já passou, fica em <strong>Fora do saldo</strong>: baixe, remarque ou corrija a data para entrar na conta.</div>
       </details>
       {carregando && !montado && <div className="acn-ajuda">Montando o fluxo de caixa…</div>}
       {montado && montado.naoLidos.length > 0 && (
@@ -213,17 +243,19 @@ export default function FluxoDeCaixaTela({ currentUser }: { currentUser: Usuario
       {vencidas.length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={verVencidas}>Ver quais</Botao>}>{formatarReais(totalVencidas)} em {vencidas.length} conta(s) a pagar já vencida(s) estão saindo <strong>hoje</strong>. Dê baixa no que já foi pago.</Faixa>}
       {negativoLancado && <Faixa tom="erro">Só com o que já está lançado, o saldo fica negativo em {dataBR(negativoLancado.dia)} ({formatarReais(negativoLancado.saldo)}).</Faixa>}
       {!negativoLancado && negativoPrevisto && <Faixa tom="erro">Com o previsto, o saldo fica negativo em {dataBR(negativoPrevisto.dia)} ({formatarReais(negativoPrevisto.saldo)}).</Faixa>}
-      {partida && partida.faltando.length > 0 && (
+      {semSaldos && <Faixa tom="info">O saldo dos bancos aparece só para quem tem "Ver saldos e extratos" (o Admin marca em Admin › Usuários). Aqui aparecem as entradas e as saídas.</Faixa>}
+      {!semSaldos && partida && partida.faltando.length > 0 && (
         <Faixa tom="erro" acao={<Botao pequeno onClick={() => setSaldos(true)}>Informar</Botao>}>Sem saldo de partida: {partida.faltando.map(c => c.apelido).join(', ')}. {partida.contas.length ? 'O saldo mostrado não inclui essa(s) conta(s).' : 'Sem saldo, a tela mostra só as entradas e saídas.'}</Faixa>
       )}
+      {montado?.folha?.pode && montado.folha.semSalario > 0 && <Faixa tom="erro">{montado.folha.semSalario} pessoa(s) CLT ativa(s) sem salário na ficha: a folha sai menor. Complete em RH › Colaboradores.</Faixa>}
       {velhos.length > 0 && <Faixa tom="erro" acao={<Botao pequeno onClick={() => setSaldos(true)}>Atualizar saldo</Botao>}>Saldo desatualizado: {velhos.map(c => `${c.conta.apelido} (${dataBR(c.dia)}, há ${diasEntre(c.dia, hoje)} dias)`).join(', ')}.</Faixa>}
 
       {montado && (
         <>
           <div className="acn-cap-numeros">
-            <button type="button" className="acn-kpi clicavel" data-kpi="saldo" onClick={() => setSaldos(true)} disabled={!fluxo}>
+            <button type="button" className="acn-kpi clicavel" data-kpi="saldo" onClick={() => setSaldos(true)} disabled={!fluxo || semSaldos}>
               <span className="rot">Saldo de hoje</span><span className={'val acn-num' + (saldoInicial != null && saldoInicial < 0 ? ' acn-fx-neg' : '')}>{reais(saldoInicial)}</span>
-              <span className="sub">{partida?.contas.length ? `${partida.contas.length} conta(s)` : 'informe o saldo'}</span>
+              <span className="sub">{semSaldos ? 'sem permissão' : partida?.contas.length ? `${partida.contas.length} conta(s)` : 'informe o saldo'}</span>
             </button>
             <div className="acn-kpi" data-kpi="entradas"><span className="rot"><i data-acn-familia="ok" />Entradas em 30 dias</span><span className="val acn-num">{reais(soma30(vista.noSaldo, true))}</span><span className="sub">lançadas e previstas</span></div>
             <div className="acn-kpi" data-kpi="saidas"><span className="rot"><i data-acn-familia="atencao" />Saídas em 30 dias</span><span className="val acn-num">{reais(-soma30(vista.noSaldo, false) || 0)}</span><span className="sub">lançadas e previstas</span></div>

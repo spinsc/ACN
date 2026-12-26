@@ -627,17 +627,22 @@ export default function DashboardTab({ currentUser: currentUserProp, onLogout }:
 
   const lerSessaoDoBanco = () => {
     if (!currentUserProp?.id) return;
-    supabase.from('auth_usuarios')
-      // `pode_aprovar_compra` entra aqui (30/09/2026) para quem já estava logado: a sessão guardada antes não
-      // tem a marca, e sem ela ninguém aprovava compra. A leitura corrige a sessão na próxima abertura.
-      // R7 (13/10/2026): `ver_valores` e `pode_deletar_anexos` entram pelo mesmo motivo — a sessão guardada antes do login novo não os tem
-      // Início (09/11/2026): `pode_postar_inicio` também — a tela Início mostra os botões de editar a quem tem a marca (o login não a traz; o banco confere de novo em toda gravação)
-      .select('id,email,nome,perfil,abas_permitidas,pode_autorizar_rh,permissoes_crm,permissoes_rh,permissoes_terceiros,recebe_alerta_analise,pode_aprovar_compra,eh_dev,ver_valores,pode_deletar_anexos,pode_postar_inicio,pode_gerir_terceiros,pode_excluir_op,pode_alterar_numero_op,pode_excluir_formacao,pode_copiar_op,pode_excluir_registros,pode_corrigir_data_nota')
-      .eq('id', currentUserProp.id)
-      .single()
-      .then(({ data }) => {
+    Promise.all([
+      supabase.from('auth_usuarios')
+        // `pode_aprovar_compra` entra aqui (30/09/2026) para quem já estava logado: a sessão guardada antes não
+        // tem a marca, e sem ela ninguém aprovava compra. A leitura corrige a sessão na próxima abertura.
+        // R7 (13/10/2026): `ver_valores` e `pode_deletar_anexos` entram pelo mesmo motivo — a sessão guardada antes do login novo não os tem
+        // Início (09/11/2026): `pode_postar_inicio` também — a tela Início mostra os botões de editar a quem tem a marca (o login não a traz; o banco confere de novo em toda gravação)
+        .select('id,email,nome,perfil,abas_permitidas,pode_autorizar_rh,permissoes_crm,permissoes_rh,permissoes_terceiros,recebe_alerta_analise,pode_aprovar_compra,eh_dev,ver_valores,pode_deletar_anexos,pode_postar_inicio,pode_gerir_terceiros,pode_excluir_op,pode_alterar_numero_op,pode_excluir_formacao,pode_copiar_op,pode_excluir_registros,pode_corrigir_data_nota')
+        .eq('id', currentUserProp.id)
+        .single(),
+      // "Ver saldos e extratos" (26/12/2026) numa leitura à parte: se a marca ainda não existir no banco, só ela falha e a sessão inteira continua relida
+      supabase.from('auth_usuarios').select('ver_saldos').eq('id', currentUserProp.id).single(),
+    ])
+      .then(([{ data: lido }, saldos]) => {
         setAcessoConferido(true);   // 25/11/2026 (plano de endereços): a releitura terminou (mesmo sem dado): o link de uma tela que as permissões guardadas não liberam só vira "sem acesso" agora
-        if (!data) return;
+        if (!lido) return;
+        const data = { ...lido, ver_saldos: saldos.data?.ver_saldos === true };
         // parte do que está guardado agora (e não só do que a tela recebeu ao abrir): senão a releitura desfaria o que a sessão já mudou, como o fim do primeiro acesso depois de trocar a senha
         let guardado: Livre = {};
         try { guardado = JSON.parse(localStorage.getItem('user') || '{}') || {}; } catch (_) {}

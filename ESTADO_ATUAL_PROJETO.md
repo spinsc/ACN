@@ -7,6 +7,8 @@
 
 **Comercial, 8.1, terceira parte, feita em 26/12, ainda não publicada** (`PLANO_COMERCIAL.md`; nada muda na tela nem no banco): o quadro saiu do `CrmTab` para `CrmQuadro.tsx`. A separação do `CrmTab` está completa; falta o 7.5.
 
+**Seis itens do financeiro e do fiscal, aplicados no banco e publicados em 25/12 com o OK do Matheus** (`2c520d54`, no ar pelo push `24d681af`): mês fechado trava também contas a pagar e a receber (a nota atrasada entra marcada); centro de custo por fornecedor (botão **Centros por fornecedor** nas Contas a pagar); conhecimento de frete ligado ao frete da Logística, só avisa a diferença; aviso na Formação quando o item está abaixo da última nota; Fiscal › **Estoque por empresa**; Financeiro › Custo por OP › **Custo e margem** (sem mão de obra, com as horas). Testes: 1.236 de regra, 15 de 15 no navegador com dado inventado, e no banco ao vivo (desfeito) 15, 10 e 8 conferências, sem falha e sem resíduo. **Ninguém usou com dado real.**
+
 **Comercial, 8.1, segunda parte, publicada em 26/12 com o OK do Matheus** (`a8119a70`) (`PLANO_COMERCIAL.md`; nada muda na tela nem no banco): a janela do card saiu do `CrmTab` para `CrmJanelaDoCard.tsx`. Falta o quadro.
 
 **Comercial, 8.1, primeira parte, publicada em 26/12 com o OK do Matheus** (`3959477c`) (`PLANO_COMERCIAL.md`; nada muda na tela nem no banco): a lista "OPs em aberto" saiu do `CrmTab` para `CrmListaDeOps.tsx`. Faltam a janela do card e o quadro. No mesmo push vai o registro do 7.5 (3 cards repetidos marcados; faltam 28).
@@ -114,6 +116,7 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 
 **Do Matheus, de outras frentes (continuam valendo):**
 
+- **Seis itens (25/12), uso real:** marcar os fornecedores em "Centros por fornecedor" (enquanto ninguém marca, nenhum painel de centro muda); ligar o primeiro conhecimento de frete; fechar um mês. Confirmar as suposições: a nota atrasada entra no mês fechado só marcada; liga o frete quem é do Fiscal, Financeiro, Compras ou Logística, com tolerância de 2%; a margem não tem mão de obra; o estoque sem dono é usado antes do da outra empresa; o aviso de custo só vale para itens escolhidos do catálogo de agora em diante; nota de antes de 12/2026 marcada com centro também soma no painel.
 - **PCP já no ar:** olhar no site 2.3, 2.5, 2.6, 3.4, 3.5, 4.2 e a Onda 1 (as escolhas de cada uma estão no `PLANO_PCP.md`); decisões tomadas sem ele nas Ondas 2 a 5 e os motivos de espera da Onda 1 também estão listados lá.
 - **Cadastro de itens, carga do Focco de 18/12:** conferir no Focco o NCM do 5276 (veio com `73181500`, de parafuso) e completar o 5103.
 - **Financeiro:** cadastrar os cartões e conferir a primeira fatura (regra "no dia do fechamento ou depois cai na seguinte"); cadastrar uma assinatura no cartão e anotar um estorno de verdade; avisar a Bruna e conferir com ela a primeira baixa em vários títulos; falta o emissor (`/configurar-emissor`) e a conferência com o arquivo do banco (C3, meta 04/01).
@@ -146,6 +149,9 @@ Manuais do Financeiro e de Serviços de terceiros já atualizados; `npm run conf
 5. Limpar o worktree quando o Matheus confirmar que não há mais o que fazer nele: soltar a junção do `node_modules` com `[System.IO.Directory]::Delete('<worktree>\node_modules')` (**nunca** `Remove-Item -Recurse`), `git worktree remove` e apagar o ramo.
 
 ## 4. Alertas de banco / deploy
+
+- **26/12, quatro itens do financeiro e compras: os quatro ajustes de banco APLICADOS** (`financeiro_ver_saldos`, `financeiro_conciliar_titulos`, `financeiro_folha_fluxo`, `compras_pedido_por_email`), antes do push. Nenhum dado mexido; ninguém marcado para ver saldos (só o Admin vê) e nenhum fornecedor marcado. Desfazer: os `_reverter.sql` (só antes de haver baixa pelo extrato).
+- **Banco (25/12, seis itens): três migrações APLICADAS antes do push** (`financeiro_fechamento_do_mes`, `financeiro_centro_do_fornecedor`, `fiscal_cte_frete`): gatilhos do mês fechado, tabelas vazias `financeiro_fornecedor_centros` e `fiscal_cte_fretes`, e o painel e o aviso de saldo dos centros passaram a contar a conta de nota com centro (`centro_aviso_saldo` por remendo de texto: nunca recriar do zero). Nenhum dado mexido. Se "não deixa mudar uma conta" (códigos FM), o mês está fechado. Desfazer: os `_reverter.sql` (o do fechamento e os dois novos).
 
 - **Dado alterado em 25/12 com o OK do Matheus:** 3 cards repetidos (ids `35f40a97`, `e23b1e49`, `64881675`) saíram da etapa de licitação para Desistência (Comercial 7.5; como desfazer no `PLANO_COMERCIAL.md`). Faltam 28 cards na etapa errada, esperando a decisão dele.
 - **`crm_historico` precisa continuar com UPDATE para CRM e Telecom:** o gatilho `crm_historico_junta_etapa` (Comercial, Onda 6) faz um `update` nele com o direito de quem grava. Aba nova que mude a etapa de um card entra nessa regra (onda 6d), senão o texto da mudança vira uma segunda linha, sem erro. Não o passe a `security definer`: quem não tem a aba escreveria por ele.
