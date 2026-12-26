@@ -1,0 +1,95 @@
+# Inventário: etapa 13, Vistorias de pátio
+
+**Só desta tela:** `VistoriasPatio.tsx`.
+**Compartilhados que ela usa (não mudam):** `AcnTabShared.tsx` (o texto do setor), `AuditSystem.tsx`, `ArquivoPrivado*.ts(x)`, `RegistroNoEndereco.ts`, `TerceirosVistoria.ts`, `Interface.tsx`, `Feedback.tsx`.
+**Telas em que aparece:** só Vistorias de pátio. Chegam a ela: a Logística (Volta do pátio, recado `vistoriaRetorno`), os Serviços de terceiros (recado `vistoriaNova`), o Calendário (só troca de tela) e o link `#/vistorias/vistoria/<código>`.
+
+Feito sobre `origin/main` ceabcea4, em 25/12/2026. Testes de antes: endereços C97 a C101, 34 de 34.
+
+**O que o rascunho não pega:** linha com alteração não vista (classe `acn-linha-nova`, nas duas tabelas) e o campo alterado realçado na ficha, que conta como visto ao fechar; previsão em vermelho só quando o dia já passou; Carregando e Nenhuma vistoria registrada ainda; só os 30 retornos mais recentes na tabela, com o aviso; no máximo 6 fotos; assinatura desenhada e não salva pergunta antes de registrar; clique duplo não grava duas vezes; clicar fora fecha a ficha e a janela de retorno, e o formulário (que ficava na página) não fecha assim; a tela não relê sozinha; não imprime pela página (o PDF é gerado à parte).
+
+## src/VistoriasPatio.tsx (80)
+
+| tipo | função | arquivo:linha | condição em que aparece ou fica ligada | destino novo |
+|---|---|---|---|---|
+| botão ou clique | canvas: [onTouchStart={start}] | VistoriasPatio.tsx:90 | sempre |  |
+| botão ou clique | Botao: Limpar [onClick={clear}] | VistoriasPatio.tsx:94 | sempre |  |
+| botão ou clique | Botao: Salvar [onClick={save}] | VistoriasPatio.tsx:95 | disabled={!has} |  |
+| botão ou clique | div: Vistoria — Fotos de Saida: Assinatura Envio: Assinatura Recebimento: Assinatura Retorno: Gerar PDF Fecha… | VistoriasPatio.tsx:133 | sempre |  |
+| botão ou clique | Botao: "Copiar o link desta vistoria" [onClick={() => copiarLinkDoRegistroComAviso('vistorias', 'vistoria'…] | VistoriasPatio.tsx:137 | sempre |  |
+| link e endereço | copiarLinkDoRegistroComAviso('vistorias', 'vistoria', v.id, 'da vistoria') | VistoriasPatio.tsx:137 | sempre |  |
+| link | (sem texto) | VistoriasPatio.tsx:158 | Array.isArray(v.fotos_saida) && v.fotos_saida.length > 0 |  |
+| botão ou clique | Botao: Gerar PDF [onClick={()=>gerarPDF(v)}] | VistoriasPatio.tsx:189 | sempre |  |
+| botão ou clique | Botao: Fechar [onClick={fechar}] | VistoriasPatio.tsx:190 | sempre |  |
+| link e endereço | useRegistroNoEndereco({ tela: 'vistorias', tipo: 'vistoria', rotulo: 'a vistoria de pátio', aberto: modalVer?… | VistoriasPatio.tsx:227 | sempre |  |
+| chega de fora | pend = window.__acnDeepLink | VistoriasPatio.tsx:237 | sempre |  |
+| chega de fora | window.__acnDeepLink = null | VistoriasPatio.tsx:239 | sempre |  |
+| chega de fora | pend = window.__acnDeepLink | VistoriasPatio.tsx:256 | sempre |  |
+| chega de fora | (window).__acnDeepLink = null | VistoriasPatio.tsx:258 | sempre |  |
+| mensagem | 'Não encontrei essa saída na lista da vistoria. Atualize a tela e tente de novo.' | VistoriasPatio.tsx:261 | se !v |  |
+| mensagem | 'Preencha placa e responsavel!' | VistoriasPatio.tsx:303 | se !form.veiculo_placa \|\| !form.responsavel_envio |  |
+| mensagem | 'Informe a previsão de retorno: tudo que sai da vistoria tem que voltar, e a Logística acompanha a volta por … | VistoriasPatio.tsx:305 | se !form.previsao_retorno |  |
+| pergunta | AVISO_ASSINATURA | VistoriasPatio.tsx:308 | (rascunho.envio \|\| rascunho.receb) |  |
+| mensagem | 'Não foi possível enviar ' + e.message + '. A saída não foi registrada: tente de novo.' | VistoriasPatio.tsx:316 | sempre |  |
+| mensagem | 'Erro ao salvar: ' + error.message | VistoriasPatio.tsx:333 | se error |  |
+| mensagem | 'A saída foi registrada, mas não foi possível ligá-la ao serviço de terceiros ' + terceiroLigado.numeros + ' … | VistoriasPatio.tsx:338 | se nova?.id && terceiroLigado?.ids?.length E se !lig.ok |  |
+| mensagem | 'Preencha o responsavel pelo recebimento!' | VistoriasPatio.tsx:354 | se !retornoForm.responsavel_recebimento.trim() |  |
+| pergunta | AVISO_ASSINATURA | VistoriasPatio.tsx:355 | rascunho.ret |  |
+| mensagem | 'Não foi possível enviar ' + e.message + '. O retorno não foi registrado: tente de novo.' | VistoriasPatio.tsx:359 | sempre |  |
+| mensagem | 'Não foi possível registrar o retorno: ' + error.message | VistoriasPatio.tsx:369 | se error |  |
+| mensagem | 'Não foi possível registrar o retorno: outra pessoa já o registrou. Nada foi trocado.' | VistoriasPatio.tsx:370 | se !gravadas?.length |  |
+| mensagem | 'Erro ao carregar biblioteca PDF. Verifique sua conexao.' | VistoriasPatio.tsx:388 | sempre |  |
+| botão ou clique | Botao: + Novo Envio [onClick={()=>{setForm(formVazio(currentUser));setFotos([]);setSigEn…] | VistoriasPatio.tsx:519 | !showForm |  |
+| aviso ou selo | Esta saída será ligada ao serviço de terceiros : o retorno que você registrar aqui aparece lá sozinho. Confir… | VistoriasPatio.tsx:529 | showForm E terceiroLigado |  |
+| campo | select {form.tipo_servico} | VistoriasPatio.tsx:534 | showForm |  |
+| campo | input "ABC-1234" | VistoriasPatio.tsx:540 | showForm |  |
+| campo | input {form.veiculo_modelo} | VistoriasPatio.tsx:544 | showForm |  |
+| campo | input {form.km_saida} | VistoriasPatio.tsx:548 | showForm |  |
+| campo | select {form.tipo_documento} | VistoriasPatio.tsx:554 | showForm |  |
+| campo | input "Ex: 1230" | VistoriasPatio.tsx:563 | showForm |  |
+| campo | input "Nome do solicitante..." | VistoriasPatio.tsx:567 | showForm |  |
+| campo | input {form.destino} | VistoriasPatio.tsx:573 | showForm |  |
+| campo | input {form.responsavel_envio} | VistoriasPatio.tsx:577 | showForm |  |
+| campo | input {form.data_saida} | VistoriasPatio.tsx:581 | showForm |  |
+| campo | input {form.previsao_retorno} | VistoriasPatio.tsx:585 | showForm |  |
+| campo | input {form.observacoes} | VistoriasPatio.tsx:590 | showForm |  |
+| botão ou clique | BotaoTirarFoto: [onClick={async ()=>{ if (!await confirmarRemocao('esta foto')) retu…] | VistoriasPatio.tsx:600 | showForm |  |
+| pergunta | 'esta foto' | VistoriasPatio.tsx:600 | showForm |  |
+| botão ou clique | Botao: + Foto [onClick={()=>fileRef.current?.click()}] | VistoriasPatio.tsx:604 | showForm E fotos.length < 6 |  |
+| campo | input | VistoriasPatio.tsx:606 | showForm |  |
+| botão ou clique | Botao: Salvando... Registrar Saida [onClick={salvar}] | VistoriasPatio.tsx:617 | showForm E disabled={uploading} |  |
+| botão ou clique | Botao: Cancelar [onClick={()=>{setShowForm(false);setFotos([]);setTerceiroLigado(nul…] | VistoriasPatio.tsx:620 | showForm |  |
+| aviso ou selo | Não foi possível ler as vistorias ( ). Isso não quer dizer que não haja veículos em campo. | VistoriasPatio.tsx:627 | erroLista |  |
+| botão ou clique | Botao: Tentar de novo [onClick={fetchAll}] | VistoriasPatio.tsx:627 | erroLista |  |
+| coluna | Tipo Servico | VistoriasPatio.tsx:643 | pendentes.length > 0 |  |
+| coluna | Documento | VistoriasPatio.tsx:643 | pendentes.length > 0 |  |
+| coluna | Solicitante | VistoriasPatio.tsx:643 | pendentes.length > 0 |  |
+| coluna | Placa | VistoriasPatio.tsx:643 | pendentes.length > 0 |  |
+| coluna | Modelo | VistoriasPatio.tsx:643 | pendentes.length > 0 |  |
+| coluna | Destino | VistoriasPatio.tsx:643 | pendentes.length > 0 |  |
+| coluna | Saida | VistoriasPatio.tsx:643 | pendentes.length > 0 |  |
+| coluna | Prev. Retorno | VistoriasPatio.tsx:644 | pendentes.length > 0 |  |
+| coluna | Status | VistoriasPatio.tsx:644 | pendentes.length > 0 |  |
+| coluna | Acoes | VistoriasPatio.tsx:644 | pendentes.length > 0 |  |
+| aviso ou selo | <Selo familia={FAMILIA_STATUS[v.status] \|\| 'neutro'}> | VistoriasPatio.tsx:661 | pendentes.length > 0 |  |
+| botão ou clique | Botao: VER [onClick={()=>setModalVer(v)}] | VistoriasPatio.tsx:664 | pendentes.length > 0 |  |
+| botão ou clique | Botao: RETORNO [onClick={()=>abrirRetorno(v)}] | VistoriasPatio.tsx:665 | pendentes.length > 0 |  |
+| botão ou clique | Botao: PDF [onClick={()=>gerarPDF(v)}] | VistoriasPatio.tsx:666 | pendentes.length > 0 |  |
+| coluna | Tipo Servico | VistoriasPatio.tsx:686 | concluidas.length > 0 |  |
+| coluna | Placa | VistoriasPatio.tsx:686 | concluidas.length > 0 |  |
+| coluna | Modelo | VistoriasPatio.tsx:686 | concluidas.length > 0 |  |
+| coluna | Destino | VistoriasPatio.tsx:686 | concluidas.length > 0 |  |
+| coluna | Saida | VistoriasPatio.tsx:686 | concluidas.length > 0 |  |
+| coluna | Retorno | VistoriasPatio.tsx:686 | concluidas.length > 0 |  |
+| coluna | Resp. Retorno | VistoriasPatio.tsx:686 | concluidas.length > 0 |  |
+| coluna | Acoes | VistoriasPatio.tsx:686 | concluidas.length > 0 |  |
+| botão ou clique | Botao: VER [onClick={()=>setModalVer(v)}] | VistoriasPatio.tsx:700 | concluidas.length > 0 |  |
+| botão ou clique | Botao: PDF [onClick={()=>gerarPDF(v)}] | VistoriasPatio.tsx:701 | concluidas.length > 0 |  |
+| janela ou peça | ModalVerVistoria: [onClose={()=>setModalVer(null)}] | VistoriasPatio.tsx:718 | modalVer |  |
+| janela | "modal-overlay" | VistoriasPatio.tsx:722 | modalRetorno |  |
+| campo | input {retornoForm.km_retorno} | VistoriasPatio.tsx:734 | modalRetorno |  |
+| campo | input {retornoForm.responsavel_recebimento} | VistoriasPatio.tsx:739 | modalRetorno |  |
+| campo | textarea {retornoForm.obs_retorno} | VistoriasPatio.tsx:745 | modalRetorno |  |
+| botão ou clique | Botao: Registrando... CONFIRMAR RETORNO [onClick={registrarRetorno}] | VistoriasPatio.tsx:753 | modalRetorno E disabled={retornando} |  |
+| botão ou clique | Botao: Cancelar [onClick={()=>setModalRetorno(null)}] | VistoriasPatio.tsx:756 | modalRetorno |  |
+
