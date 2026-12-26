@@ -1,14 +1,18 @@
 // Financeiro › Por empresa (25/12/2026, decisões do Matheus Spinelli): faturamento e gastos da ACN e da DETECH, mês a mês. Só mostra; nada é gravado.
+// 26/12/2026 (visual novo, etapa 20): continua uma página com a tabela, porque comparar os meses e as empresas lado a lado é a função dela.
 import React, { useCallback, useEffect, useState } from 'react';
 import { mdiChevronDown, mdiChevronUp, mdiDownload, mdiRefresh } from '@mdi/js';
 import Icone from './Icone';
-import { Botao, Chips, Faixa, Selo } from './Interface';
+import { Botao, Faixa, Selo } from './Interface';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';
 import { OPCOES_DO_FILTRO_DE_EMPRESA, TODAS_AS_EMPRESAS, filtroDeEmpresaValido, type FiltroDeEmpresa } from './Empresas';
 import { podeVerContasAPagar } from './utils/permissoes';
 import { lerVisaoPorEmpresa, type VisaoLida } from './VisaoPorEmpresaDados';
 import { PRIMEIRO_MES_COMPLETO, ROTULO_DA_ORIGEM, nomeDoMes, temSemEmpresa, totalDaCelula, type Celula, type MesDaVisao, type Tipo } from './VisaoPorEmpresa';
 import type { UsuarioLogado } from './UsuarioLogado';
+import { AbaFis, VisoesFis } from './FiscalPecasVn';
+import './contasapagar.css';
+import './visual-novo-financeiro.css';
 import './visaoporempresa.css';
 
 const reais = (centavos: number) => (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -64,17 +68,22 @@ export default function VisaoPorEmpresaTela({ currentUser }: { currentUser?: Usu
   };
 
   return (
-    <div className="acn-vpe" data-visao-por-empresa="1">
-      <div className="acn-vpe-topo">
-        <div className="acn-ajuda">Faturamento e gastos de cada CNPJ, mês a mês, <strong>lado a lado</strong>. O faturamento conta no dia da nota; o gasto, no mês da nota ou no mês de referência da conta. <strong>Salários não estão no sistema</strong>, e antes de {nomeDoMes(PRIMEIRO_MES_COMPLETO)} os gastos estão incompletos, por isso não há conta de "sobra".</div>
-        <div className="acn-vpe-acoes">
-          <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>{carregando ? 'Lendo…' : 'Atualizar'}</Botao>
-          <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={semLeitura || !meses.length}>Baixar planilha</Botao>
+    <div className="acn-vpe acn-cap-aba" data-visao-por-empresa="1">
+      <AbaFis embutida visoes={(
+        <div className="acn-cap-visoes">
+          <VisoesFis rotulo="Empresa" ativo={empresa} onChange={v => setEmpresa(v)} itens={OPCOES_DO_FILTRO_DE_EMPRESA.map(o => ({ id: o.id, rotulo: o.rotulo }))} />
+          <div className="acn-cap-acoes acn-crc-acoes">
+            <Botao pequeno icone={mdiRefresh} onClick={carregar} disabled={carregando}>{carregando ? 'Lendo…' : 'Atualizar'}</Botao>
+            <Botao pequeno icone={mdiDownload} onClick={exportar} disabled={semLeitura || !meses.length}>Baixar planilha</Botao>
+          </div>
         </div>
-      </div>
-      {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível montar a visão ({erro}).{lida ? ' O que está abaixo é da última leitura que funcionou.' : ''}</Faixa>}
-      <Chips rotulo="Empresa" ativo={empresa} onChange={v => setEmpresa(v)} itens={OPCOES_DO_FILTRO_DE_EMPRESA.map(o => ({ id: o.id, rotulo: o.rotulo }))} />
-
+      )} faixas={<>
+        {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível montar a visão ({erro}).{lida ? ' O que está abaixo é da última leitura que funcionou.' : ''}</Faixa>}
+      {!!visao && (visao.entre.faturamento > 0 || visao.entre.gasto > 0) && <Faixa tom="atencao">Fora da soma, por ser entre a ACN e a DETECH: faturamento {reais(visao.entre.faturamento)} e gastos {reais(visao.entre.gasto)}.</Faixa>}
+      {!!visao && visao.semData > 0 && <Faixa tom="atencao">{visao.semData} lançamento(s) sem data ficaram de fora.</Faixa>}
+      </>}>
+      <div className="acn-cap acn-vpe-corpo">
+      <div className="acn-ajuda">Faturamento e gastos de cada CNPJ, mês a mês, <strong>lado a lado</strong>. O faturamento conta no dia da nota; o gasto, no mês da nota ou no mês de referência da conta. <strong>Salários não estão no sistema</strong>, e antes de {nomeDoMes(PRIMEIRO_MES_COMPLETO)} os gastos estão incompletos, por isso não há conta de "sobra".</div>
       <div className="acn-kpis">
         {([
           ['faturado', `Faturado em ${atual ? nomeDoMes(atual.mes) : 'o mês'}`, atual ? atual.fat : null],
@@ -88,9 +97,6 @@ export default function VisaoPorEmpresaTela({ currentUser }: { currentUser?: Usu
           </div>
         ))}
       </div>
-
-      {!!visao && (visao.entre.faturamento > 0 || visao.entre.gasto > 0) && <Faixa tom="atencao">Fora da soma, por ser entre a ACN e a DETECH: faturamento {reais(visao.entre.faturamento)} e gastos {reais(visao.entre.gasto)}.</Faixa>}
-      {!!visao && visao.semData > 0 && <Faixa tom="atencao">{visao.semData} lançamento(s) sem data ficaram de fora.</Faixa>}
 
       <div className="acn-rolagem">
         <table className="acn-tabela acn-densa acn-tab-livre acn-vpe-tabela">
@@ -126,6 +132,8 @@ export default function VisaoPorEmpresaTela({ currentUser }: { currentUser?: Usu
         </table>
       </div>
       {!!visao && visao.futuros > 0 && <div className="acn-fraco">{visao.futuros} conta(s) de meses que ainda não chegaram não aparecem.</div>}
+      </div>
+      </AbaFis>
     </div>
   );
 }

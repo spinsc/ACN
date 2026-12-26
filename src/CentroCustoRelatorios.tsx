@@ -6,17 +6,22 @@
 // ainda não foi aprovado é "previsto" e fica de fora do total. Descartada não conta. A compra entra no mês em que foi criada.
 // Só conta o vínculo escolhido no pedido: o texto digitado no campo `opl` não é uma ligação (medido no banco real em 05/10/2026:
 // só 1 das 54 compras tinha vínculo com OP, e a tela nasce quase vazia — ela enche conforme os pedidos novos forem ligados a OP).
+// 26/12/2026 (visual novo, etapa 20): Lista (a OP com as compras ao lado) ou Tabela, como era; a moldura e as duas visões estão em CustoEMargemPorOpTela.tsx.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useMemo, useCallback } from 'react';
 import { bancoFinanceiro as supabase } from './banco';
 import { anexarValoresDosPedidos } from './PedidoValores';
 import { anexarValoresDoFaturamento } from './FreteValores';
-import Icone from './Icone';
 import { Botao, Selo, Faixa, diaBR } from './Interface';
+import { AcoesVn, BarraVn, DadosVn, ParteVn, TituloVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { AbaFis, SobreFis } from './FiscalPecasVn';
+import './contasapagar.css';
+import './visual-novo-financeiro.css';
 import { abrirVinculo } from './VinculoPicker';
 import { baixarPlanilha } from './ExportarPlanilha';
 import { lerPaginado, normalizarComprasDeOp, agruparPorOp, numeroDaOp, restoDaOp, situacaoDoItem, textoDoLancamento, reais, MESES, TIPOS_VINCULO_DE_OP } from './CentroCustoPainel';
-import { mdiClipboardTextOutline, mdiFileExcelOutline, mdiOpenInNew, mdiChevronDown, mdiChevronRight } from '@mdi/js';
+import { mdiFileExcelOutline, mdiOpenInNew, mdiChevronDown, mdiChevronRight, mdiRefresh } from '@mdi/js';
 import type { Livre } from './LivreTipos';
 
 const COLUNAS_COMPRA = 'id,numero_pedido,descricao_material,fornecedor,status_compra,valor_compra,centro_custo_id,data_criacao,vinculo_tipo,vinculo_id,vinculo_descricao';
@@ -45,7 +50,10 @@ export async function carregarComprasDeOp() {
   return { compras, faturamentos, centros: centros || [] };
 }
 
-export default function CustoPorOpTab({ currentUser }: Livre) {
+/** O que cada visão do Custo por OP recebe da aba: os botões das visões, Lista ou Tabela e o botão que troca. */
+export type MolduraDoCusto = { visoes: React.ReactNode; naLista: boolean; troca: React.ReactNode };
+
+export default function CustoPorOpTab({ visoes, naLista, troca }: MolduraDoCusto) {
   const agora = new Date();
   const [dados, setDados] = useState<Livre | null>(null);
   const [erro, setErro] = useState('');
@@ -53,6 +61,7 @@ export default function CustoPorOpTab({ currentUser }: Livre) {
   const [ano, setAno] = useState(String(agora.getFullYear()));
   const [mes, setMes] = useState('');
   const [centro, setCentro] = useState('');
+  const [aberta, setAberta] = useState<string | null>(null);   // a OP ao lado da Lista
   const [abertas, setAbertas] = useState<Set<string>>(new Set());
 
   const carregar = useCallback(() => {
@@ -107,71 +116,25 @@ export default function CustoPorOpTab({ currentUser }: Livre) {
     } catch (e: any) { alert('Não foi possível gerar a planilha: ' + (e?.message || e)); }
   };
 
-  return (
-    <div className="sec-card">
-      <div className="sec-hdr">
-        <span className="acn-cab-titulo"><Icone path={mdiClipboardTextOutline} size={16} /> Custo por OP ({ops.length})</span>
-        <div className="acn-cab-filtros">
-          <Botao pequeno icone={mdiFileExcelOutline} onClick={exportar} disabled={!dados || ops.length === 0}>Exportar para Excel</Botao>
-          <Botao pequeno onClick={carregar} title="Ler de novo">↻</Botao>
-        </div>
-      </div>
-      <div className="sec-body">
-        <div className="acn-cc-op-filtros">
-          <select className="acn-input acn-cc-filtro" value={ano} onChange={e => setAno(e.target.value)} aria-label="Ano">
-            <option value="">Todos os anos</option>
-            {anos.map(a => <option key={a} value={a}>{a}</option>)}
-          </select>
-          <select className="acn-input acn-cc-filtro" value={mes} onChange={e => setMes(e.target.value)} aria-label="Mês">
-            <option value="">Todos os meses</option>
-            {MESES.map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}
-          </select>
-          <select className="acn-input acn-cc-filtro" value={centro} onChange={e => setCentro(e.target.value)} aria-label="Centro de custo">
-            <option value="">Todos os centros</option>
-            <option value={SEM_CENTRO}>Compras sem centro</option>
-            {(dados?.centros || []).map((c: Livre) => <option key={c.id} value={c.id}>{c.codigo} — {c.nome}</option>)}
-          </select>
-        </div>
-
-        {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as compras ligadas a OP: {erro}.</Faixa>}
-        {carregando && !dados && <div className="acn-empty">Carregando…</div>}
-
-        {dados && (<>
+  const numeros = (<>
           <div className="acn-cc-op-kpis">
             <div className="acn-cc-kpi"><span>OPs com compra</span><strong>{ops.length}</strong><em>{periodoTexto}</em></div>
             <div className="acn-cc-kpi"><span>Total gasto</span><strong>{reais(total.total)}</strong><em>realizado + comprometido</em></div>
             <div className="acn-cc-kpi"><span>Realizado</span><strong>{reais(total.realizado)}</strong><em>pago</em></div>
             <div className="acn-cc-kpi"><span>Comprometido</span><strong>{reais(total.comprometido)}</strong><em>aprovado, ainda não pago</em></div>
           </div>
-
-          {ops.length === 0 ? (
-            <div className="acn-empty">
+          <div className="acn-ajuda">
+            Custo da OP = realizado + comprometido das compras ligadas a ela, em qualquer centro (ou sem centro). Compras ainda sem aprovação ficam como previsto e não entram no total; descartadas não contam.
+            A compra entra no mês em que foi criada. Só vale a ligação escolhida no pedido de compra.
+          </div>
+  </>);
+  const vazio = (
+    <div className="acn-empty">
               Nenhuma compra ligada a uma OP em {periodoTexto}{centro ? ' neste centro' : ''}.
               {itens.length === 0 && <> A ligação é feita no pedido de compra (campo "vínculo": escolher a OP); só as compras ligadas aparecem aqui.</>}
-            </div>
-          ) : (
-            <div className="acn-rolagem">
-              <table className="acn-tabela acn-compacta">
-                <thead><tr><th /><th>OP</th><th>Compras</th><th>Realizado</th><th>Comprometido</th><th>Total gasto</th><th>Centros</th><th /></tr></thead>
-                <tbody>
-                  {ops.map((o) => {
-                    const aberta = abertas.has(o.opId);
-                    return (
-                      <React.Fragment key={o.opId}>
-                        <tr>
-                          <td><Botao pequeno icone={aberta ? mdiChevronDown : mdiChevronRight} onClick={() => alternar(o.opId)} aria-expanded={aberta} aria-label={`${aberta ? 'Esconder' : 'Mostrar'} as compras da OP ${numeroDaOp(o.rotulo)}`} title="Compras desta OP" /></td>
-                          <td className="acn-texto-longo"><strong className="acn-forte">{numeroDaOp(o.rotulo) || '(sem número)'}</strong>{restoDaOp(o.rotulo) && <div className="acn-fraco">{restoDaOp(o.rotulo)}</div>}</td>
-                          <td className="acn-nowrap">{o.compras}</td>
-                          <td className="acn-nowrap">{reais(o.realizado)}</td>
-                          <td className="acn-nowrap">{reais(o.comprometido)}</td>
-                          <td className="acn-nowrap"><strong className="acn-forte">{reais(o.total)}</strong>{o.previsto > 0 && <div className="acn-fraco">+ {reais(o.previsto)} previsto</div>}</td>
-                          <td className="acn-texto-longo">{centrosDasOps(o)}</td>
-                          <td><div className="acn-acoes-linha"><Botao pequeno icone={mdiOpenInNew} onClick={() => abrirVinculo({ tipo: 'op', id: o.opId, descricao: o.rotulo })}>Abrir OP</Botao></div></td>
-                        </tr>
-                        {aberta && (
-                          <tr className="acn-cc-op-detalhe">
-                            <td />
-                            <td colSpan={7}>
+    </div>
+  );
+  const comprasDa = (o: Livre) => (
                               <table className="acn-tabela acn-compacta">
                                 <thead><tr><th>Data</th><th>Pedido</th><th>Compra</th><th>Centro</th><th>Situação</th><th>Valor</th></tr></thead>
                                 <tbody>
@@ -187,6 +150,84 @@ export default function CustoPorOpTab({ currentUser }: Livre) {
                                   ))}
                                 </tbody>
                               </table>
+  );
+  const abrirOp = (o: Livre) => abrirVinculo({ tipo: 'op', id: o.opId, descricao: o.rotulo });
+
+  return (
+    <AbaFis className="acn-cap-aba acn-cop" rola={!naLista} aberta={!!aberta} visoes={(
+      <div className="acn-cap-visoes">
+        {visoes}
+        <div className="acn-cap-acoes acn-crc-acoes">
+          <Botao pequeno icone={mdiRefresh} onClick={carregar} title="Ler de novo">Atualizar</Botao>
+          <Botao pequeno icone={mdiFileExcelOutline} onClick={exportar} disabled={!dados || ops.length === 0}>Exportar para Excel</Botao>
+        </div>
+      </div>
+    )} barra={(
+      <BarraVn direita={troca}>
+          <select className="acn-input" value={ano} onChange={e => setAno(e.target.value)} aria-label="Ano">
+            <option value="">Todos os anos</option>
+            {anos.map(a => <option key={a} value={a}>{a}</option>)}
+          </select>
+          <select className="acn-input" value={mes} onChange={e => setMes(e.target.value)} aria-label="Mês">
+            <option value="">Todos os meses</option>
+            {MESES.map((m, i) => <option key={m} value={String(i + 1)}>{m}</option>)}
+          </select>
+          <select className="acn-input" value={centro} onChange={e => setCentro(e.target.value)} aria-label="Centro de custo">
+            <option value="">Todos os centros</option>
+            <option value={SEM_CENTRO}>Compras sem centro</option>
+            {(dados?.centros || []).map((c: Livre) => <option key={c.id} value={c.id}>{c.codigo} — {c.nome}</option>)}
+          </select>
+      </BarraVn>
+    )} faixas={<>
+        {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as compras ligadas a OP: {erro}.</Faixa>}
+    </>}>
+      {naLista ? (
+        <ListaDetalhe<Livre> itens={ops} chave={o => o.opId} escolhido={aberta} onEscolher={setAberta} rotulo="lista de OPs"
+          ferramentas={dados && <>
+            <div className="acn-cap-total"><span data-total-da-lista="1">{ops.length} OP(s) · {total.compras} compra(s) · <strong className="acn-num">{reais(total.total)}</strong></span></div>
+            <SobreFis><div className="acn-cap">{numeros}</div></SobreFis>
+          </>}
+          linha={o => <ItemVn codigo={numeroDaOp(o.rotulo) || '(sem número)'} titulo={restoDaOp(o.rotulo) || undefined} sub={`${o.compras} compra(s) · ${centrosDasOps(o)}`}
+            extra={<span className="acn-cap-item"><strong className="acn-num">{reais(o.total)}</strong>{o.previsto > 0 && <span>+ {reais(o.previsto)} previsto</span>}</span>} />}
+          aviso={!dados ? (carregando && <div className="acn-empty">Carregando…</div>) : ops.length === 0 && vazio}
+          detalhe={o => (
+            <div className="acn-cap-ficha acn-fin-corpo">
+              <TituloVn sub={restoDaOp(o.rotulo) || undefined}>{numeroDaOp(o.rotulo) || '(sem número)'}</TituloVn>
+              <DadosVn dados={[{ rotulo: 'Total gasto', valor: reais(o.total) }, { rotulo: 'Realizado (pago)', valor: reais(o.realizado) }, { rotulo: 'Comprometido', valor: reais(o.comprometido) },
+                { rotulo: 'Previsto, sem aprovação', valor: reais(o.previsto) }, { rotulo: 'Centros', valor: centrosDasOps(o) }]} />
+              <AcoesVn><Botao icone={mdiOpenInNew} onClick={() => abrirOp(o)}>Abrir OP</Botao></AcoesVn>
+              <ParteVn titulo={`Compras desta OP · ${o.compras}`}><div className="acn-rolagem">{comprasDa(o)}</div></ParteVn>
+            </div>
+          )}
+          semEscolha={<div className="acn-pcp-inicio acn-cap-inicio"><p>Escolha uma OP para ver as compras ligadas a ela.</p>{dados && <div className="acn-cap">{numeros}</div>}</div>} />
+      ) : (
+        <div className="acn-cap">
+          {carregando && !dados && <div className="acn-empty">Carregando…</div>}
+          {dados && numeros}
+          {dados && (ops.length === 0 ? vazio : (
+            <div className="acn-rolagem">
+              <table className="acn-tabela acn-compacta">
+                <thead><tr><th /><th>OP</th><th>Compras</th><th>Realizado</th><th>Comprometido</th><th>Total gasto</th><th>Centros</th><th /></tr></thead>
+                <tbody>
+                  {ops.map((o) => {
+                    const mostra = abertas.has(o.opId);
+                    return (
+                      <React.Fragment key={o.opId}>
+                        <tr>
+                          <td><Botao pequeno icone={mostra ? mdiChevronDown : mdiChevronRight} onClick={() => alternar(o.opId)} aria-expanded={mostra} aria-label={`${mostra ? 'Esconder' : 'Mostrar'} as compras da OP ${numeroDaOp(o.rotulo)}`} title="Compras desta OP" /></td>
+                          <td className="acn-texto-longo"><strong className="acn-forte">{numeroDaOp(o.rotulo) || '(sem número)'}</strong>{restoDaOp(o.rotulo) && <div className="acn-fraco">{restoDaOp(o.rotulo)}</div>}</td>
+                          <td className="acn-nowrap">{o.compras}</td>
+                          <td className="acn-nowrap">{reais(o.realizado)}</td>
+                          <td className="acn-nowrap">{reais(o.comprometido)}</td>
+                          <td className="acn-nowrap"><strong className="acn-forte">{reais(o.total)}</strong>{o.previsto > 0 && <div className="acn-fraco">+ {reais(o.previsto)} previsto</div>}</td>
+                          <td className="acn-texto-longo">{centrosDasOps(o)}</td>
+                          <td><div className="acn-acoes-linha"><Botao pequeno icone={mdiOpenInNew} onClick={() => abrirOp(o)}>Abrir OP</Botao></div></td>
+                        </tr>
+                        {mostra && (
+                          <tr className="acn-cc-op-detalhe">
+                            <td />
+                            <td colSpan={7}>
+                              {comprasDa(o)}
                             </td>
                           </tr>
                         )}
@@ -200,13 +241,9 @@ export default function CustoPorOpTab({ currentUser }: Livre) {
                 </tbody>
               </table>
             </div>
-          )}
-          <div className="acn-ajuda">
-            Custo da OP = realizado + comprometido das compras ligadas a ela, em qualquer centro (ou sem centro). Compras ainda sem aprovação ficam como previsto e não entram no total; descartadas não contam.
-            A compra entra no mês em que foi criada. Só vale a ligação escolhida no pedido de compra.
-          </div>
-        </>)}
-      </div>
-    </div>
+          ))}
+        </div>
+      )}
+    </AbaFis>
   );
 }

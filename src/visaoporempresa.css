@@ -1,8 +1,5 @@
 /* Financeiro › Por empresa (25/12/2026) */
 .acn-vpe { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.acn-vpe-topo { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: flex-start; justify-content: space-between; }
-.acn-vpe-topo .acn-ajuda { flex: 1 1 320px; margin: 0; }
-.acn-vpe-acoes { display: flex; gap: 8px; flex-wrap: wrap; }
 /* a primeira coluna fica presa: no celular a tabela rola para o lado sem perder o mês */
 html body .acn-main table.acn-vpe-tabela th:first-child,
 html body .acn-main table.acn-vpe-tabela td:first-child { position: sticky; left: 0; z-index: 1; background: var(--acn-surface); white-space: nowrap; }
@@ -12,3 +9,11 @@ html body .acn-main table.acn-vpe-tabela tr.acn-vpe-origem > td { background: va
 html body .acn-main table.acn-vpe-tabela tr.acn-vpe-origem > td:first-child { padding-left: 28px; white-space: normal; min-width: 150px; }
 html body button.acn-vpe-abrir:not(#acn) { display: inline-flex; align-items: center; gap: 4px; background: none; border: 0; padding: 0; margin-right: 8px; cursor: pointer; color: inherit; font: inherit; min-height: 32px; height: auto; }
 html body button.acn-vpe-abrir:not(#acn):disabled { cursor: default; opacity: .7; }
+/* visual novo (etapa 20, 26/12/2026) */
+.acn-vpe-corpo .acn-kpis { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; }
+@media (max-width: 639.98px) { .acn-vpe-corpo .acn-kpis { grid-template-columns: minmax(0, 1fr) !important; } }
+html body .acn-vn table.acn-vpe-tabela :is(th, td):first-child:not(#acn) { background: var(--acn-vn-folha); }
+html body .acn-vn table.acn-vpe-tabela th.acn-vpe-grupo:not(#acn) { border-left-color: var(--acn-vn-linha); text-align: center; }
+html body .acn-vn table.acn-vpe-tabela tr.acn-vpe-origem > td:not(#acn) { background: var(--acn-vn-folha-2) !important; font-size: 13px; }
+html body .acn-vn button.acn-vpe-abrir:not(#acn) { min-height: 40px; color: var(--acn-vn-link); }
+html body .acn-vn button.acn-vpe-abrir:not(#acn):disabled { color: var(--acn-vn-tinta); opacity: 1; }

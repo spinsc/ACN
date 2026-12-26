@@ -7,10 +7,10 @@ const VISOES = [{ id: 'lista', rotulo: 'Lista' }, { id: 'tabela', rotulo: 'Tabel
 const ehVisao = (v: string) => VISOES.some(x => x.id === v);
 const lembrada = (chave: string) => { try { return localStorage.getItem(chave) === 'tabela' ? 'tabela' : 'lista'; } catch { return 'lista'; } };
 
-/** Lista ou Tabela (R4): a escolha fica no endereço (`?ver=tabela`) e é lembrada neste navegador. Devolve a visão de agora e os botões que a trocam. */
-export function useListaOuTabela(tela: string, aba?: string): ['lista' | 'tabela', React.ReactNode] {
+/** Lista ou Tabela (R4): a escolha fica no endereço (`?ver=tabela`; na aba que já usa `ver` para outra coisa, passe outra `noEndereco`) e é lembrada neste navegador. Devolve a visão de agora e os botões que a trocam. */
+export function useListaOuTabela(tela: string, aba?: string, noEndereco = 'ver'): ['lista' | 'tabela', React.ReactNode] {
   const chave = `acn:${tela}${aba ? '-' + aba : ''}-visao`;
-  const [ver, setVer] = useFiltroNoEndereco({ tela, aba, chave: 'ver', padrao: useRef(lembrada(chave)).current, validar: ehVisao });
+  const [ver, setVer] = useFiltroNoEndereco({ tela, aba, chave: noEndereco, padrao: useRef(lembrada(chave)).current, validar: ehVisao });
   const mudar = (v: string) => { try { localStorage.setItem(chave, v); } catch { /* sem armazenamento: vale só agora */ } setVer(v); };
   return [ver === 'tabela' ? 'tabela' : 'lista', <VisaoVn key="visao" ativo={ver} onChange={mudar} itens={VISOES} />];
 }

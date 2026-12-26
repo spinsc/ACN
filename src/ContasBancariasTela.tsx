@@ -1,7 +1,7 @@
 // Janela "Contas bancárias" do Financeiro (04/12/2026, regra "Uma operação, dois CNPJ"): o cadastro das contas da ACN e da DETECH. Abre pela Conciliação bancária.
 // Cada conta é de UM CNPJ: o extrato importado numa conta já é daquela empresa, sem ninguém digitar. Nada se apaga: a conta se desativa.
 import React, { useCallback, useEffect, useState } from 'react';
-import { mdiClose, mdiPlus, mdiPencilOutline, mdiCancel, mdiRestore } from '@mdi/js';
+import { mdiPlus, mdiPencilOutline, mdiCancel, mdiRestore } from '@mdi/js';
 import { Botao, Faixa, Selo } from './Interface';
 import { confirmar, mostrarAviso } from './Feedback';
 import { CODIGOS_DE_EMPRESA, codigoDaEmpresa } from './Empresas';
@@ -10,6 +10,8 @@ import { TIPOS_DE_CONTA, erroDaConta, formDaConta, formVazioDaConta, ordenarCont
 import type { ContaBancaria, FormDaConta } from './ContasBancarias';
 import { lerContasBancarias, mudarAtivoDaConta, salvarContaBancaria } from './ContasBancariasDados';
 import type { UsuarioLogado } from './UsuarioLogado';
+import { JanelaFis } from './FiscalPecasVn';
+import './visual-novo-financeiro.css';
 
 export function ModalContasBancarias({ currentUser, onClose, aoMudar }: { currentUser: UsuarioLogado; onClose: () => void; aoMudar?: () => void }) {
   const [contas, setContas] = useState<ContaBancaria[]>([]);
@@ -57,13 +59,8 @@ export function ModalContasBancarias({ currentUser, onClose, aoMudar }: { curren
 
   const f = editando?.form;
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-cb-jan" role="dialog" aria-label="Contas bancárias">
-        <div className="acn-modal-cab">
-          <span className="modal-title">Contas bancárias</span>
-          <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" onClick={onClose} disabled={ocupado} />
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaFis titulo="Contas bancárias" onClose={() => { if (!ocupado) onClose(); }} rodape={<Botao onClick={onClose} disabled={ocupado}>Fechar</Botao>}>
+        <div className="acn-fin-corpo acn-cb-corpo">
           <p className="acn-ajuda">Cada conta é de uma empresa (ACN ou DETECH). O extrato importado numa conta já fica daquela empresa, sem ninguém digitar.</p>
           {erroLeitura && <Faixa tom="erro" acao={<Botao pequeno onClick={() => void ler()}>Tentar de novo</Botao>}>Não foi possível ler as contas: {erroLeitura}</Faixa>}
           {!lido && !erroLeitura && <p className="acn-ajuda">Lendo as contas…</p>}
@@ -122,10 +119,6 @@ export function ModalContasBancarias({ currentUser, onClose, aoMudar }: { curren
             </div>
           )}
         </div>
-        <div className="acn-modal-rodape">
-          <Botao variante="secundario" onClick={onClose} disabled={ocupado}>Fechar</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaFis>
   );
 }

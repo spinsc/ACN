@@ -270,7 +270,7 @@ async function cenaConciliacao() {
     await page.waitForFunction(() => [...document.querySelectorAll('button')].some(b => b.innerText.trim() === 'Importar extrato'), { timeout: 40000 });
     await espera(1200);
   };
-  const marcarJanela = (titulo) => page.evaluate((t) => { const m = [...document.querySelectorAll('.modal-box')].find(x => (x.querySelector('.modal-title') || {}).innerText && x.querySelector('.modal-title').innerText.includes(t)); document.querySelectorAll('[data-area-teste]').forEach(x => x.removeAttribute('data-area-teste')); if (m) m.setAttribute('data-area-teste', '1'); return !!m; }, titulo);
+  const marcarJanela = (titulo) => page.evaluate((t) => { const m = [...document.querySelectorAll('.modal-box')].find(x => (x.querySelector('.modal-title, .acn-modal-cab h1') || {}).innerText && x.querySelector('.modal-title, .acn-modal-cab h1').innerText.includes(t)); document.querySelectorAll('[data-area-teste]').forEach(x => x.removeAttribute('data-area-teste')); if (m) m.setAttribute('data-area-teste', '1'); return !!m; }, titulo);
   try {
     // ── sem conta cadastrada: não se importa extrato ──
     await abrirTela();

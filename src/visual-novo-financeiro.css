@@ -167,3 +167,59 @@ html body .modal-box.acn-vn-janela.acn-fcad-box:has(.acn-cap-fixas):not(#acn) { 
 .acn-crc-selos { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
 .acn-vn .acn-crc-etapas li { border-color: var(--acn-vn-linha); border-radius: 10px; color: var(--acn-vn-apagado); background: var(--acn-vn-folha); }
 .acn-vn .acn-crc-etapas li.feita { color: var(--acn-vn-tinta); }
+
+/* ── Fluxo de caixa, Por empresa, Custo por OP e Conciliação (quarta fatia, 26/12/2026) ── */
+.acn-vn :is(.acn-fx-neg, .acn-fx-motivo) { color: var(--acn-vn-ruim) !important; }
+.acn-vn .acn-cap .acn-fx-pos, .acn-vn :is(.acn-flx-lista, .acn-cap-item) strong[data-entra] { color: var(--acn-vn-bom); }
+.acn-vn .acn-cap .acn-kpi .val.acn-fx-neg { color: var(--acn-vn-ruim); }
+.acn-flx-avisos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(420px, 100%), 1fr)); gap: 8px; }
+.acn-flx-avisos:empty { display: none; }
+.acn-flx-lista { list-style: none; margin: 0; padding: 0; }
+.acn-flx-lista > li { display: grid; grid-template-columns: minmax(0, 1fr) auto 40px; align-items: center; gap: 4px 12px; padding: 9px 0; border-bottom: 1px solid var(--acn-vn-linha-2); font-size: 14px; color: var(--acn-vn-texto); }
+.acn-flx-quem { display: grid; gap: 2px; min-width: 0; overflow-wrap: anywhere; }
+.acn-flx-quem > b { color: var(--acn-vn-tinta); }
+.acn-flx-sub { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 5px; font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-flx-sub em { font-style: normal; font-weight: 600; color: var(--acn-vn-ruim); }
+.acn-flx-lista strong { color: var(--acn-vn-tinta); }
+.acn-vn .acn-fx-grupo { border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-vn .acn-fx-grupo > summary { min-height: 32px; font-size: 14px; }
+.acn-vn .acn-fx-titulo { font-size: 16px; color: var(--acn-vn-tinta); }
+.acn-vn .acn-fx-conta { border-color: var(--acn-vn-linha-2); }
+.acn-vn .acn-fx-neg-caixa { min-height: 40px; }
+.acn-cap-aba .acn-cap-rodape { font-size: 13px; }
+.acn-cap-aba .acn-cc-op-kpis { margin: 0; }
+.acn-fis-sobre .acn-cc-op-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+html body .acn-vn table.acn-tabela tr.acn-cc-op-detalhe > td:not(#acn) { background: var(--acn-vn-folha-2) !important; }
+
+/* conciliar um lançamento */
+.acn-conc-ficha { border: 0; padding: 0; margin: 12px 0 0; min-width: 0; }
+.acn-vn .acn-conc-painel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+.acn-conc-naficha { margin: 0; }
+.acn-vn .acn-conc-painel .acn-quadro-titulo { margin: 8px 0 0; font-size: 15px; font-weight: 700; letter-spacing: 0; text-transform: none; color: var(--acn-vn-tinta); }
+.acn-vn .acn-conc-linha { flex-wrap: wrap; gap: 4px 10px; padding: 8px 0; border-color: var(--acn-vn-linha-2); font-size: 14px; }
+.acn-vn .acn-conc-tipo { flex: 1 1 100%; font-size: 12px; font-weight: 400; color: var(--acn-vn-apagado); }
+.acn-vn .acn-conc-registro { flex: 1 1 200px; color: var(--acn-vn-tinta); }
+.acn-vn .acn-conc-valor { color: var(--acn-vn-tinta); }
+.acn-vn .acn-conc-motivo:not(#acn) { color: var(--acn-vn-ruim) !important; }
+.acn-vn .acn-conc-ajuste { border-color: var(--acn-vn-link); }
+html body .acn-vn select.acn-conc-sel:not(#acn) { min-height: 40px; min-width: 0; flex: 1 1 220px; max-width: 100%; font-size: 14px !important; border-color: var(--acn-vn-linha) !important; }
+.acn-vn .acn-conc-ajuste-campos label:has(input[type=radio]) { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.acn-vn .acn-conc-centro-nome { color: var(--acn-vn-link); }
+.acn-conc-ligado { display: grid; gap: 4px; font-size: 14px; color: var(--acn-vn-texto); overflow-wrap: anywhere; }
+.acn-vn .acn-conc-vinculo { font-size: 13px; }
+
+/* contas bancárias */
+.acn-cb-corpo .acn-cb-lista { margin: 0; }
+.acn-vn .acn-cb-item { border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-vn .acn-cb-item.inativa { opacity: 1; background: var(--acn-vn-folha-2); }
+.acn-cb-corpo > .acn-b { justify-self: start; }
+
+@media (max-width: 639.98px) {
+  /* muitos avisos de uma vez: rolam por dentro, para a lista não sumir */
+  .acn-flx:not(.acn-vn-rola) .acn-pcp-faixas { max-height: 210px; overflow-y: auto; }
+}
+.acn-cap-aba .acn-cap > * { min-width: 0; }
+html body .acn-vn .acn-fin-corpo button.acn-link-b:not(#acn) { display: inline-flex; align-items: center; min-height: 32px; color: var(--acn-vn-link); }
+@media (pointer: coarse) { html body .acn-vn .acn-fin-corpo button.acn-link-b:not(#acn) { min-height: 40px; } }
+/* na Tabela a página rola inteira: os avisos aparecem todos, sem rolagem própria */
+.acn-cap-aba.acn-vn-rola .acn-pcp-faixas { max-height: none; overflow: visible; }

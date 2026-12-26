@@ -12,7 +12,7 @@
 // lançamento tem uma chave (FITID do OFX, ou data+valor+descrição no CSV).
 // ─────────────────────────────────────────────────────────────────────────────
 import { lerTudo } from './LerPaginado';
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { bancoFinanceiro as supabase } from './banco';
 import { anexarValoresDasOps } from './OpValores';
 import { anexarValoresDosPedidos } from './PedidoValores';
@@ -21,9 +21,18 @@ import { CentroCustoSelect, fetchCentrosCusto } from './CentroCustoShared';
 import { combinaBusca } from './SearchUtils';
 import { confirmar } from './Feedback';
 import { diaISO, Faixa, Botao, Selo } from './Interface';
+import { marcarDetalheGravado, podeSairDoDetalhe } from './JanelaFecharFora';
+import { AcoesVn, BarraVn, BuscaVn, DadosVn, ParteVn, TituloVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import type { GrupoVn } from './VisualNovoRegras';
+import { useListaOuTabela } from './VisualNovoUso';
+import { AbaFis, JanelaFis, SobreFis } from './FiscalPecasVn';
+import './contasapagar.css';
+import './visual-novo-financeiro.css';
 import { lerEntregasDosPedidos, entregasDoPedido } from './ComprasEntregas';
 import Icone from './Icone';
-import { mdiTrayArrowDown, mdiTagOutline } from '@mdi/js';
+import { mdiBankOutline, mdiTrayArrowDown, mdiTagOutline } from '@mdi/js';
+import type { Database } from './banco/tipos.financeiro';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
 import { OPCOES_DO_FILTRO_DE_EMPRESA, TODAS_AS_EMPRESAS, filtroDeEmpresaValido, passaNoFiltroDeEmpresa } from './Empresas';
@@ -43,6 +52,11 @@ import CampoMoeda from './CampoMoeda';
 // Etapa 12e3 (04/10/2026): a parte visual desta tela passou para as peças do design system (Botao, Selo, Faixa e as
 // classes acn-kpi / acn-filtros / acn-tabela / acn-quadro), no lugar do estilo pintado à mão em cada elemento. Só aparência:
 // os cliques, as gravações, as leituras, os textos e as regras são os de antes.
+
+// 26/12/2026 (visual novo, etapa 20): Lista (o lançamento com o que conciliar ao lado) ou Tabela, como era. As leituras, as gravações e as regras são as de antes.
+
+/** Um lançamento do extrato, como está no banco. */
+type Lancamento = Database['public']['Tables']['conciliacao_lancamentos']['Row'];
 
 const brl = (v: number) => Number(v || 0).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const dataBr = (d: string) => d ? new Date(String(d).slice(0, 10) + 'T12:00:00').toLocaleDateString('pt-BR') : '—';
@@ -187,7 +201,7 @@ async function carregarCandidatos() {
 }
 const ROTULO_TIPO: Record<string, string> = { titulo: 'Conta a pagar', receber: 'Conta a receber', opl: 'OP faturada', faturamento_compra: 'Faturamento de compra', compra: 'Pedido de compra', despesa: 'Despesa', centro_custo: 'Centro de custo' };
 
-function sugestoes(l: Livre, candidatos: Livre[], jaUsados: Set<string>) {
+function sugestoes(l: Lancamento, candidatos: Livre[], jaUsados: Set<string>) {
   const alvo = Math.abs(Number(l.valor));
   const sentido = l.valor > 0 ? 1 : -1;
   return candidatos
@@ -260,12 +274,13 @@ function ModalImportar({ currentUser, contas, contaPadrao, onClose, onImportado,
   const entradas = lido ? lido.lancamentos.filter((l: Livre) => l.valor > 0).reduce((s: number, l: Livre) => s + l.valor, 0) : 0;
   const saidas = lido ? lido.lancamentos.filter((l: Livre) => l.valor < 0).reduce((s: number, l: Livre) => s + l.valor, 0) : 0;
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-sac-jan">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiTrayArrowDown} size={18} /> Importar extrato bancário</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaFis pequena titulo="Importar extrato bancário" onClose={() => { if (!salvando) onClose(); }} rodape={<>
+          <Botao variante="primario" disabled={salvando || !lido?.lancamentos?.length || !escolhida} onClick={importar}>
+            {salvando ? 'Importando...' : 'Importar'}
+          </Botao>
+          <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
+    </>}>
+        <div className="acn-fin-corpo">
           <div className="acn-ajuda">
             OFX (no internet banking: "exportar extrato" → OFX/Money) ou planilha CSV com colunas de data, histórico e valor
             (ou crédito e débito). Lançamentos já importados não se repetem.
@@ -299,20 +314,15 @@ function ModalImportar({ currentUser, contas, contaPadrao, onClose, onImportado,
             </div>
           )}
         </div>
-        <div className="acn-modal-rodape acn-sac-rodape">
-          <Botao variante="primario" disabled={salvando || !lido?.lancamentos?.length || !escolhida} onClick={importar}>
-            {salvando ? 'Importando...' : 'Importar'}
-          </Botao>
-          <Botao disabled={salvando} onClick={onClose}>Cancelar</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaFis>
   );
 }
 
 // ── Conciliar um lançamento ─────────────────────────────────────────────────
-type PropsDoPainel = { l: Livre; candidatos: Livre[]; financeiro: CandidatoDoFinanceiro[]; poder: PoderNasContas | null; empresa: string; jaUsados: Set<string>; leituraFalhou?: unknown; currentUser: UsuarioLogado; onFeito: () => void; onFechar: () => void };
-function PainelConciliar({ l, candidatos, financeiro, poder, empresa, jaUsados, leituraFalhou, currentUser, onFeito, onFechar }: PropsDoPainel) {
+type PropsDoPainel = { l: Lancamento; candidatos: Livre[]; financeiro: CandidatoDoFinanceiro[]; poder: PoderNasContas | null; empresa: string; jaUsados: Set<string>; leituraFalhou?: unknown; currentUser: UsuarioLogado; onFeito: () => void; onFechar: () => void;
+  /** ao lado da Lista: os assuntos são partes da ficha, sem o quadro em volta */
+  naFicha?: boolean };
+function PainelConciliar({ l, candidatos, financeiro, poder, empresa, jaUsados, leituraFalhou, currentUser, onFeito, onFechar, naFicha }: PropsDoPainel) {
   const [busca, setBusca] = useState('');
   const [centro, setCentro] = useState<string | null>(l.centro_custo_id || null);
   const [obs, setObs] = useState(l.observacao || '');
@@ -331,9 +341,12 @@ function PainelConciliar({ l, candidatos, financeiro, poder, empresa, jaUsados, 
     ? financeiro.filter(c => c.sentido === sentido && !(c.quitado && c.conta_id !== lancamento.conta_id) && !(empresa && c.empresa !== empresa) && combinaBusca(`${c.descricao} ${c.valor}`, busca))
       .slice(0, 8).map((c): Sugestao => ({ ...c, difValor: Math.round(Math.abs(c.valor - saiu) * 100) / 100, difDias: 0, nomeOk: false })) : [];
   const gravar = async (patch: Livre) => {
+    if (ocupado) return;
+    setOcupado(true);
     const { error } = await supabase.from('conciliacao_lancamentos').update({
       ...patch, observacao: obs.trim() || null, conciliado_por: currentUser?.nome || null, conciliado_em: new Date().toISOString(),
     }).eq('id', l.id);
+    setOcupado(false);
     if (error) { alert('Não foi possível salvar: ' + error.message); return; }
     onFeito();
   };
@@ -402,11 +415,11 @@ function PainelConciliar({ l, candidatos, financeiro, poder, empresa, jaUsados, 
       <span className="acn-conc-registro">{c.descricao}</span>
       <span className="acn-fraco acn-nowrap">{c.data ? dataBr(c.data) : ''}</span>
       <strong className="acn-conc-valor acn-num">{brl(c.valor)}</strong>
-      <Botao pequeno variante="primario" onClick={() => vincular(c)}>Conciliar</Botao>
+      <Botao pequeno variante="primario" disabled={ocupado} onClick={() => vincular(c)}>Conciliar</Botao>
     </div>
   );
   return (
-    <div className="acn-quadro acn-conc-painel">
+    <div className={naFicha ? 'acn-conc-painel acn-conc-naficha' : 'acn-quadro acn-conc-painel'}>
       <div className="acn-quadro-titulo">{sentido > 0 ? 'Contas a receber' : 'Contas a pagar'}</div>
       {doFinanceiro.map(c => linhaDaConta(c, c.tipo + c.id + c.valor))}
       {!doFinanceiro.length && <div className="acn-ajuda">Nenhuma {sentido > 0 ? 'conta a receber' : 'conta a pagar'} com este valor nesta conta bancária. Procure abaixo.</div>}
@@ -426,12 +439,12 @@ function PainelConciliar({ l, candidatos, financeiro, poder, empresa, jaUsados, 
         <input className="acn-input acn-conc-obs" value={obs} onChange={e => setObs(e.target.value)} placeholder="Observação (opcional)" aria-label="Observação" />
       </div>
       <div className="acn-acoes-linha quebra">
-        <Botao pequeno variante="primario" disabled={!centro}
+        <Botao pequeno variante="primario" disabled={!centro || ocupado}
           title={centro ? '' : 'Escolha o centro de custo'}
           onClick={() => gravar({ status: 'conciliado', vinculo_tipo: 'centro_custo', vinculo_id: centro, vinculo_descricao: null, centro_custo_id: centro })}>
           Conciliar só com o centro de custo
         </Botao>
-        <Botao pequeno
+        <Botao pequeno disabled={ocupado}
           onClick={() => gravar({ status: 'ignorado', vinculo_tipo: null, vinculo_id: null, vinculo_descricao: null, centro_custo_id: centro })}>
           Ignorar (tarifa, transferência entre contas...)
         </Botao>
@@ -440,6 +453,14 @@ function PainelConciliar({ l, candidatos, financeiro, poder, empresa, jaUsados, 
     </div>
   );
 }
+
+/** Os grupos da Lista: primeiro o que o sistema já achou com quem ligar. */
+const GRUPOS_DO_EXTRATO: GrupoVn[] = [{ id: 'fora', rotulo: 'Aberto agora, fora do filtro' }, { id: 'sugestao', rotulo: 'Pendentes com sugestão', tom: 'atencao' }, { id: 'pendente', rotulo: 'Pendentes' }, { id: 'conciliado', rotulo: 'Conciliados' }, { id: 'ignorado', rotulo: 'Ignorados' }];
+const seloDoLancamento = (l: Lancamento) => (
+  <Selo familia={l.status === 'conciliado' ? 'ok' : l.status === 'ignorado' ? 'neutro' : 'atencao'}>
+    {l.status === 'conciliado' ? 'Conciliado' : l.status === 'ignorado' ? 'Ignorado' : 'Pendente'}
+  </Selo>
+);
 
 // ── Tela ─────────────────────────────────────────────────────────────────────
 export default function ConciliacaoBancaria({ currentUser }: { currentUser: UsuarioLogado }) {
@@ -455,7 +476,7 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
   const [empresa, setEmpresa] = useState<FiltroDeEmpresa>(TODAS_AS_EMPRESAS);
   const [status, setStatus] = useState('pendente');
   const [busca, setBusca] = useState('');
-  const [lancs, setLancs] = useState<Livre[]>([]);
+  const [lancs, setLancs] = useState<Lancamento[]>([]);
   const [candidatos, setCandidatos] = useState<Livre[]>([]);
   const [financeiro, setFinanceiro] = useState<CandidatoDoFinanceiro[]>([]);
   const [poder, setPoder] = useState<PoderNasContas | null>(null);
@@ -463,7 +484,12 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
   const [usados, setUsados] = useState<Set<string>>(new Set());
   const [carregando, setCarregando] = useState(true);
   const [importar, setImportar] = useState(false);
-  const [aberto, setAberto] = useState<string | null>(null);
+  const [aberto, setAberto] = useState<string | null>(null);   // na Tabela, a linha com o painel aberto embaixo
+  const [escolhido, setEscolhido] = useState<string | null>(null);   // na Lista, o lançamento ao lado
+  const [ver, troca] = useListaOuTabela('financeiro', 'conciliacao');
+  const naLista = ver === 'lista';
+  const [lidoDe, setLidoDe] = useState('');   // de que mês e conta são os lançamentos que estão na tela
+  const leitura = useRef(0);
   // Etapa 7.36 (04/10/2026): o que a tela não conseguiu ler. `erroLista` é a leitura dos lançamentos do mês (sem ela a
   // tela não pode dizer "nenhum lançamento"); `erroApoio` são as leituras de apoio (contas, o que já foi conciliado e os
   // registros do sistema para sugerir), que deixam as sugestões incompletas.
@@ -472,6 +498,7 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
   const [sugestoesIncompletas, setSugestoesIncompletas] = useState(false);
 
   const carregar = useCallback(async () => {
+    const esta = ++leitura.current;
     setCarregando(true);
     const ini = `${ano}-${mes}-01`;
     const fim = diaISO(new Date(Number(ano), Number(mes), 0));
@@ -484,9 +511,11 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
       carregarCandidatos(),
       lerContasBancarias(),
     ]);
+    if (esta !== leitura.current) return;   // já se pediu outro mês ou outra conta: a resposta velha não entra na tela
     if (!cadastradas.erro) setContasCad(cadastradas.contas);
     setErroContasCad(cadastradas.erro ? 'Não foi possível ler as contas bancárias cadastradas (o filtro por empresa fica incompleto): ' + cadastradas.erro : '');
     setLancs(data || []);
+    setLidoDe(`${ano}-${mes}-${conta}`);
     setContas([...new Set((todasContas || []).map((x) => x.conta))]);
     setUsados(new Set((conciliados || []).filter((x) => x.vinculo_tipo !== 'centro_custo').map((x) => x.vinculo_tipo + ':' + x.vinculo_id)));
     setCandidatos(cand.lista);
@@ -504,7 +533,7 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
   useEffect(() => { carregar(); }, [carregar]);
   useEffect(() => { fetchCentrosCusto().then(setCentros); }, []);
 
-  const desfazer = async (l: Livre) => {
+  const desfazer = async (l: Lancamento) => {
     const pergunta = l.gerou_baixa
       ? 'Este lançamento deu a baixa. Desfazer aqui só desliga o lançamento: a baixa continua na conta a pagar ou a receber. Para desfazer a baixa, estorne na conta (o lançamento volta a pendente sozinho). Desligar mesmo assim?'
       : 'Desfazer a conciliação deste lançamento? Ele volta para pendente.';
@@ -517,8 +546,9 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
 
   // a empresa de cada lançamento vem da conta cadastrada dele; os números do topo e a lista seguem o filtro de empresa
   const empresaDaConta = useMemo(() => new Map(contasCad.map(c => [c.id, c.empresa])), [contasCad]);
-  const empresaDoLanc = (l: Livre): string => (l.conta_id ? empresaDaConta.get(l.conta_id) || '' : '');
-  const lancsDoMes = lancs;
+  const empresaDoLanc = (l: Lancamento): string => (l.conta_id ? empresaDaConta.get(l.conta_id) || '' : '');
+  const doPedido = lidoDe === `${ano}-${mes}-${conta}`;   // falso enquanto o mês ou a conta que se escolheu ainda não chegou
+  const lancsDoMes = doPedido ? lancs : [];
   const semEmpresa = lancsDoMes.filter(l => !empresaDoLanc(l)).length;
   const lancsDaEmpresa = lancsDoMes.filter(l => passaNoFiltroDeEmpresa(empresaDoLanc(l), empresa));
   const entradas = lancsDaEmpresa.filter(l => l.valor > 0).reduce((s, l) => s + Number(l.valor), 0);
@@ -528,58 +558,113 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
   const nomeCentro = (id: string) => { const c = centros.find((x) => x.id === id); return c ? `${c.codigo} — ${c.nome}` : ''; };
   const lista = lancsDaEmpresa.filter(l => (!status || l.status === status) && (!busca.trim() || combinaBusca(`${l.descricao} ${l.documento || ''} ${l.valor} ${l.vinculo_descricao || ''}`, busca)));
   const anos = Array.from({ length: 4 }, (_, i) => String(hoje.getFullYear() - i));
-  const temSugestao = (l: Parameters<typeof sugestoes>[0]) => sugestoes(l, candidatos, usados).length > 0
+  const temSugestao = (l: Lancamento) => sugestoes(l, candidatos, usados).length > 0
     || sugerirDoFinanceiro({ valor: Number(l.valor), data: String(l.data), descricao: l.descricao || null, documento: l.documento || null, conta_id: l.conta_id || null }, financeiro, empresaDoLanc(l), usados).length > 0;
 
-  return (
-    <div>
-      {/* Resumo no topo */}
-      <div className="acn-kpis">
-        <Kpi rotulo="Entradas" valor={brl(entradas)} tom="ok" />
-        <Kpi rotulo="Saídas" valor={brl(Math.abs(saidas))} tom="erro" />
-        <Kpi rotulo="Resultado do mês" valor={brl(entradas + saidas)} tom={entradas + saidas >= 0 ? 'marca' : 'erro'} />
-        <Kpi rotulo="Pendentes" valor={String(pendentes.length)} tom="atencao" sub={erroLista ? 'leitura falhou' : pendentes.length ? brl(pendentes.reduce((s, l) => s + Math.abs(Number(l.valor)), 0)) + ' a conciliar' : 'tudo conciliado'} />
-        <Kpi rotulo="Conciliados" valor={lancsDaEmpresa.length ? `${Math.round(resolvidos / lancsDaEmpresa.length * 100)}%` : '—'} tom="info" sub={`${resolvidos} de ${lancsDaEmpresa.length}`} />
-      </div>
+  const semNumeros = !doPedido || !!erroLista;
+  const comSugestao = useMemo(() => new Set(pendentes.filter(temSugestao).map(l => l.id)), [lancs, doPedido, empresa, candidatos, financeiro, usados, empresaDaConta]);   // eslint-disable-line react-hooks/exhaustive-deps
+  // o lançamento aberto que o filtro não traz (ou que acabou de ser conciliado) continua na Lista, num grupo à parte
+  const abertoFora = escolhido && !lista.some(l => l.id === escolhido) ? lancsDoMes.find(l => l.id === escolhido) : undefined;
+  const itensDaLista = abertoFora ? [abertoFora, ...lista] : lista;
+  // trocar o mês ou a conta tira o lançamento da tela: com algo digitado nele, pergunta antes (R15)
+  const trocarLeitura = (mudar: () => void) => { void podeSairDoDetalhe().then(pode => { if (pode) { setEscolhido(null); setAberto(null); mudar(); } }); };
 
-      <div className="sec-card">
-        <div className="acn-filtros">
-          <select className="acn-input acn-select-mini" value={mes} onChange={e => setMes(e.target.value)} aria-label="Mês">
+  // ── o que a Lista e a Tabela mostram igual
+  const numeros = (<>
+    <div className="acn-cap-numeros">
+        <Kpi rotulo="Entradas" valor={semNumeros ? '—' : brl(entradas)} tom="ok" />
+        <Kpi rotulo="Saídas" valor={semNumeros ? '—' : brl(Math.abs(saidas))} tom="erro" />
+        <Kpi rotulo="Resultado do mês" valor={semNumeros ? '—' : brl(entradas + saidas)} tom={entradas + saidas >= 0 ? 'marca' : 'erro'} />
+        <Kpi rotulo="Pendentes" valor={semNumeros ? '—' : String(pendentes.length)} tom="atencao" sub={erroLista ? 'leitura falhou' : semNumeros ? 'lendo' : pendentes.length ? brl(pendentes.reduce((s, l) => s + Math.abs(Number(l.valor)), 0)) + ' a conciliar' : 'tudo conciliado'} />
+        <Kpi rotulo="Conciliados" valor={!semNumeros && lancsDaEmpresa.length ? `${Math.round(resolvidos / lancsDaEmpresa.length * 100)}%` : '—'} tom="info" sub={semNumeros ? '' : `${resolvidos} de ${lancsDaEmpresa.length}`} />
+    </div>
+    <div className="acn-ajuda acn-conc-nota">
+      <strong>Tem sugestão</strong> = o sistema achou registro com o mesmo valor. Entradas são comparadas com as contas a receber e as OPs faturadas; saídas com as contas a pagar, o faturamento de compras, os pedidos e as despesas. Confirmar uma conta a pagar ou a receber dá a baixa.
+    </div>
+  </>);
+  const vazio = !doPedido || (carregando && !lancs.length) ? <div className="acn-empty">Carregando...</div> : erroLista ? null : (
+    <div className="acn-empty">
+      {lancs.length === 0 ? 'Nenhum lançamento neste mês. Importe o extrato do banco (OFX ou CSV).' : 'Nada nesta situação.'}
+    </div>
+  );
+  const ligadoA = (l: Lancamento) => (<>
+                          {l.vinculo_tipo && l.vinculo_tipo !== 'centro_custo' && <div><strong className="acn-forte">{ROTULO_TIPO[l.vinculo_tipo]}:</strong> {l.vinculo_descricao}</div>}
+                          {l.centro_custo_id && <div className="acn-conc-centro-nome"><Icone path={mdiTagOutline} size={14} /> {nomeCentro(l.centro_custo_id)}</div>}
+                          {l.observacao && <div className="acn-fraco">{l.observacao}</div>}
+                          {l.conciliado_por && <div className="acn-fraco">{l.conciliado_por}</div>}
+  </>);
+  const painel = (l: Lancamento, fechar: () => void, naFicha = false) => (
+    <PainelConciliar l={l} candidatos={candidatos} financeiro={financeiro} poder={poder} empresa={empresaDoLanc(l)} jaUsados={usados} leituraFalhou={sugestoesIncompletas} currentUser={currentUser} naFicha={naFicha}
+      onFeito={() => { marcarDetalheGravado(); if (!naFicha) fechar(); void carregar(); }} onFechar={fechar} />
+  );
+  const fecharFicha = () => { void podeSairDoDetalhe().then(pode => { if (pode) setEscolhido(null); }); };
+  const ficha = (doItem: Lancamento) => {
+    const l = lancsDoMes.find(x => x.id === doItem.id) ?? doItem;
+    return (
+      <fieldset className="acn-cap-ficha acn-fin-corpo acn-conc-ficha" disabled={carregando || !!erroLista} data-lancamento={l.id}>
+        <TituloVn selos={seloDoLancamento(l)} sub={[l.conta, empresaDoLanc(l), l.documento && `doc ${l.documento}`].filter(Boolean).join(' · ')}>{l.descricao || '—'}</TituloVn>
+        <DadosVn dados={[{ rotulo: l.valor >= 0 ? 'Entrou' : 'Saiu', valor: brl(Math.abs(l.valor)) }, { rotulo: 'Data', valor: dataBr(l.data) }, { rotulo: 'Empresa', valor: empresaDoLanc(l) || 'não informada', titulo: 'A empresa vem da conta bancária do lançamento' }]} />
+        {l.status === 'pendente' ? painel(l, fecharFicha, true) : (<>
+          <ParteVn titulo={l.status === 'ignorado' ? 'Ignorado' : 'Conciliado com'}><div className="acn-conc-ligado">{ligadoA(l)}</div></ParteVn>
+          <AcoesVn><Botao onClick={() => desfazer(l)}>Desfazer</Botao></AcoesVn>
+        </>)}
+      </fieldset>
+    );
+  };
+
+  return (<>
+    <AbaFis className="acn-cap-aba acn-conc" rola={!naLista} aberta={!!escolhido} barra={(
+      <BarraVn direita={<>
+        <Botao pequeno icone={mdiBankOutline} onClick={() => setVerContas(true)}>Contas bancárias</Botao>
+        <Botao pequeno variante="primario" icone={mdiTrayArrowDown} onClick={() => setImportar(true)}>Importar extrato</Botao>
+        {troca}
+      </>}>
+        <BuscaVn valor={busca} onChange={setBusca} aria-label="Buscar no extrato" dica="Buscar no extrato" />
+          <select className="acn-input" value={mes} onChange={e => { const m = e.target.value; trocarLeitura(() => setMes(m)); }} aria-label="Mês">
             {Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, '0')).map(m => (
               <option key={m} value={m}>{new Date(2000, Number(m) - 1, 1).toLocaleDateString('pt-BR', { month: 'long' })}</option>
             ))}
           </select>
-          <select className="acn-input acn-select-mini" value={ano} onChange={e => setAno(e.target.value)} aria-label="Ano">
+          <select className="acn-input" value={ano} onChange={e => { const a = e.target.value; trocarLeitura(() => setAno(a)); }} aria-label="Ano">
             {anos.map(a => <option key={a} value={a}>{a}</option>)}
           </select>
-          <select className="acn-input acn-select-mini" value={empresa} onChange={e => setEmpresa(filtroDeEmpresaValido(e.target.value) ? e.target.value : TODAS_AS_EMPRESAS)} aria-label="Empresa">
+          <select className="acn-input" value={empresa} onChange={e => setEmpresa(filtroDeEmpresaValido(e.target.value) ? e.target.value : TODAS_AS_EMPRESAS)} aria-label="Empresa">
             {OPCOES_DO_FILTRO_DE_EMPRESA.map(o => <option key={o.id} value={o.id}>{o.id === TODAS_AS_EMPRESAS ? 'Todas as empresas' : o.rotulo}</option>)}
           </select>
-          <select className="acn-input acn-select-mini" value={conta} onChange={e => setConta(e.target.value)} aria-label="Conta">
+          <select className="acn-input" value={conta} onChange={e => { const c = e.target.value; trocarLeitura(() => setConta(c)); }} aria-label="Conta">
             <option value="">Todas as contas</option>
             {[...new Set([...contasCad.map(c => c.apelido), ...contas])].map(c => <option key={c} value={c}>{c}</option>)}
           </select>
-          <Botao onClick={() => setVerContas(true)}>Contas bancárias</Botao>
-          <select className="acn-input acn-select-mini" value={status} onChange={e => setStatus(e.target.value)} aria-label="Situação">
+          <select className="acn-input" value={status} onChange={e => setStatus(e.target.value)} aria-label="Situação">
             <option value="pendente">Pendentes</option>
             <option value="conciliado">Conciliados</option>
             <option value="ignorado">Ignorados</option>
             <option value="">Todos</option>
           </select>
-          <input className="acn-input acn-input-filtro" value={busca} onChange={e => setBusca(e.target.value)} placeholder="🔍 Buscar no extrato..." aria-label="Buscar no extrato" />
-          <Botao variante="primario" icone={mdiTrayArrowDown} className="acn-filtros-dir" onClick={() => setImportar(true)}>Importar extrato</Botao>
-        </div>
-
-        <div className="sec-body">
+      </BarraVn>
+    )} faixas={<>
           {erroLista && <Faixa tom="erro">{erroLista}</Faixa>}
           {erroApoio && <Faixa tom="erro">{erroApoio}</Faixa>}
           {erroContasCad && <Faixa tom="erro">{erroContasCad}</Faixa>}
-          {!erroLista && semEmpresa > 0 && <Faixa tom="atencao">{semEmpresa} lançamento(s) deste mês não dizem de qual empresa são (importados sem conta cadastrada): só aparecem em "Todas as empresas" e não entram no total da ACN nem da DETECH.</Faixa>}
-          {carregando ? <div className="acn-empty">Carregando...</div> : lista.length === 0 ? (
-            erroLista ? null : <div className="acn-empty">
-              {lancs.length === 0 ? 'Nenhum lançamento neste mês. Importe o extrato do banco (OFX ou CSV).' : 'Nada nesta situação.'}
-            </div>
-          ) : (
+          {!erroLista && semEmpresa > 0 && <div className="acn-cap-espera"><Faixa tom="atencao">{semEmpresa} lançamento(s) deste mês não dizem de qual empresa são (importados sem conta cadastrada): só aparecem em "Todas as empresas" e não entram no total da ACN nem da DETECH.</Faixa></div>}
+    </>}>
+      {naLista ? (
+        <ListaDetalhe<Lancamento> itens={itensDaLista} chave={l => l.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista do extrato" avisoFora={null}
+          grupos={GRUPOS_DO_EXTRATO} grupoDe={l => (l === abertoFora ? 'fora' : l.status === 'pendente' && comSugestao.has(l.id) ? 'sugestao' : l.status)}
+          ferramentas={<>
+            {!semNumeros && <div className="acn-cap-total"><span data-total-da-lista="1">{lista.length} lançamento(s) · <strong className="acn-num">{brl(lista.reduce((s, l) => s + Number(l.valor), 0))}</strong></span></div>}
+            <SobreFis><div className="acn-cap">{numeros}</div></SobreFis>
+          </>}
+          linha={l => <ItemVn codigo={dataBr(l.data)} selo={l.status === 'pendente' && comSugestao.has(l.id) ? <Selo familia="info" ponto={false}>Tem sugestão</Selo> : l.status === 'pendente' ? undefined : seloDoLancamento(l)} titulo={l.descricao || '—'}
+            sub={[l.conta, empresaDoLanc(l), l.documento && `doc ${l.documento}`].filter(Boolean).join(' · ')}
+            extra={<span className="acn-cap-item"><strong className="acn-num" data-entra={l.valor >= 0 ? '' : undefined}>{brl(l.valor)}</strong>{l.status !== 'pendente' && l.vinculo_descricao && <span>{l.vinculo_descricao}</span>}</span>} />}
+          aviso={!lista.length && vazio}
+          detalhe={ficha}
+          semEscolha={<div className="acn-pcp-inicio acn-cap-inicio"><p>Escolha um lançamento do extrato para ligá-lo a uma conta, a uma venda ou a um centro de custo.</p><div className="acn-cap">{numeros}</div></div>} />
+      ) : (
+        <div className="acn-cap">
+          {numeros}
+          {!lista.length ? vazio : (
             <div className="acn-rolagem">
               <table className="acn-tabela acn-compacta">
                 <thead><tr><th>Data</th><th>Descrição</th><th className="acn-dir">Valor</th><th>Situação</th><th>Conciliado com</th><th></th></tr></thead>
@@ -596,33 +681,27 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
                         </td>
                         <td className="acn-dir acn-nowrap acn-num"><span className={l.valor >= 0 ? 'acn-txt-ok' : 'acn-txt-erro'}>{brl(l.valor)}</span></td>
                         <td>
-                          <Selo familia={l.status === 'conciliado' ? 'ok' : l.status === 'ignorado' ? 'neutro' : 'atencao'}>
-                            {l.status === 'conciliado' ? 'Conciliado' : l.status === 'ignorado' ? 'Ignorado' : 'Pendente'}
-                          </Selo>
+                          {seloDoLancamento(l)}{comSugestao.has(l.id) && <div><Selo familia="info" ponto={false}>Tem sugestão</Selo></div>}
                         </td>
                         <td className="acn-conc-vinculo">
-                          {l.vinculo_tipo && l.vinculo_tipo !== 'centro_custo' && <div><strong className="acn-forte">{ROTULO_TIPO[l.vinculo_tipo]}:</strong> {l.vinculo_descricao}</div>}
-                          {l.centro_custo_id && <div className="acn-conc-centro-nome"><Icone path={mdiTagOutline} size={14} /> {nomeCentro(l.centro_custo_id)}</div>}
-                          {l.observacao && <div className="acn-fraco">{l.observacao}</div>}
-                          {l.conciliado_por && <div className="acn-fraco">{l.conciliado_por}</div>}
+                          {ligadoA(l)}
                         </td>
                         <td>
                           <div className="acn-acoes-linha">
                             {l.status === 'pendente' ? (
-                              <Botao pequeno variante={aberto === l.id ? 'secundario' : 'primario'}
+                              <Botao pequeno disabled={carregando} variante={aberto === l.id ? 'secundario' : 'primario'}
                                 onClick={() => setAberto(a => a === l.id ? null : l.id)}>
-                                {aberto === l.id ? 'Fechar' : `Conciliar${temSugestao(l) ? ' ✨' : ''}`}
+                                {aberto === l.id ? 'Fechar' : 'Conciliar'}
                               </Botao>
                             ) : (
-                              <Botao pequeno onClick={() => desfazer(l)}>Desfazer</Botao>
+                              <Botao pequeno disabled={carregando} onClick={() => desfazer(l)}>Desfazer</Botao>
                             )}
                           </div>
                         </td>
                       </tr>
                       {aberto === l.id && (
                         <tr><td colSpan={6}>
-                          <PainelConciliar l={l} candidatos={candidatos} financeiro={financeiro} poder={poder} empresa={empresaDoLanc(l)} jaUsados={usados} leituraFalhou={sugestoesIncompletas} currentUser={currentUser}
-                            onFeito={() => { setAberto(null); carregar(); }} onFechar={() => setAberto(null)} />
+                          {painel(l, () => setAberto(null))}
                         </td></tr>
                       )}
                     </React.Fragment>
@@ -632,17 +711,13 @@ export default function ConciliacaoBancaria({ currentUser }: { currentUser: Usua
             </div>
           )}
         </div>
-      </div>
-      <div className="acn-ajuda acn-conc-nota">
-        ✨ = o sistema achou registro com o mesmo valor. Entradas são comparadas com as contas a receber e as OPs faturadas; saídas com as contas a pagar, o faturamento de compras, os pedidos e as despesas. Confirmar uma conta a pagar ou a receber dá a baixa.
-      </div>
-
+      )}
+    </AbaFis>
       {importar && (
         <ModalImportar currentUser={currentUser} contas={contasCad} contaPadrao={contasCad.find(c => c.apelido === conta)?.id || ''} onClose={() => setImportar(false)} aoAbrirContas={() => setVerContas(true)}
-          onImportado={(c: string) => { setImportar(false); setConta(c); setStatus('pendente'); carregar(); }} />
+          onImportado={(c: string) => { setImportar(false); setEscolhido(null); setConta(c); setStatus('pendente'); carregar(); }} />
       )}
       {/* depois da janela de importar, de propósito: aberta por ela, fica por cima */}
       {verContas && <ModalContasBancarias currentUser={currentUser} onClose={() => setVerContas(false)} aoMudar={() => { void carregar(); }} />}
-    </div>
-  );
+  </>);
 }

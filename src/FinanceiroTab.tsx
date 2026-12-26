@@ -611,18 +611,19 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
   // Contas a pagar já tem a tela inteira dela: a lista com o título ao lado ocupa a altura toda.
   if (abaFin === 'contas_a_pagar') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><TelaSobDemanda><ContasAPagarTela currentUser={currentUser} /></TelaSobDemanda></TelaVn>;
   if (abaFin === 'contas_a_receber') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><TelaSobDemanda><ContasAReceberTela currentUser={currentUser} /></TelaSobDemanda></TelaVn>;
+  if (abaFin === 'fluxo_de_caixa') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><TelaSobDemanda><FluxoDeCaixaTela currentUser={currentUser} /></TelaSobDemanda></TelaVn>;
+  if (abaFin === 'conciliacao') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><ConciliacaoBancaria currentUser={currentUser} /></TelaVn>;
+  if (abaFin === 'custoop') return <TelaVn className="acn-fin acn-finv acn-fin-moldura" abas={abas}><CustoPorOp currentUser={currentUser} /></TelaVn>;
   if (abaFin !== 'centros') {
     return (
       <TelaVn rola className="acn-fin acn-finv" abas={abas}>
         {abaFin === 'pendencias' && <PendenciasDoFinanceiro currentUser={currentUser} />}
         {abaFin === 'por_empresa' && <TelaSobDemanda><VisaoPorEmpresaTela currentUser={currentUser} /></TelaSobDemanda>}
-        {abaFin === 'fluxo_de_caixa' && <TelaSobDemanda><FluxoDeCaixaTela currentUser={currentUser} /></TelaSobDemanda>}
         {abaFin === 'pagamentos' && <PagamentosTerceirosTab currentUser={currentUser} />}
         {abaFin === 'entrada' && <TelaSobDemanda><FiscalEntradaTela currentUser={currentUser} /></TelaSobDemanda>}
         {abaFin === 'cartoes' && <TelaSobDemanda><CartoesTela currentUser={currentUser} /></TelaSobDemanda>}
         {abaFin === 'mercado_livre' && <TelaSobDemanda><MercadoLivreTela currentUser={currentUser} tela="financeiro" /></TelaSobDemanda>}
         {abaFin === 'veiculos' && <TelaSobDemanda><FiscalVeiculosTela currentUser={currentUser} tela="financeiro" /></TelaSobDemanda>}
-        {abaFin === 'conciliacao' && <ConciliacaoBancaria currentUser={currentUser} />}
         {abaFin === 'kanban' && <FinanceiroKanban currentUser={currentUser} />}
         {abaFin === 'demandas' && (<>
           <Faixa tom="info" acao={<Botao pequeno onClick={() => setAbaFin('pagamentos')}>Abrir Pagamentos de terceiros</Botao>}>
@@ -630,7 +631,6 @@ export default function FinanceiroTab({ currentUser }: { currentUser: UsuarioLog
           </Faixa>
           <DemandaAvulsaPanel currentUser={currentUser} setor="Financeiro" />
         </>)}
-        {abaFin === 'custoop' && <CustoPorOp currentUser={currentUser} />}
       </TelaVn>
     );
   }
