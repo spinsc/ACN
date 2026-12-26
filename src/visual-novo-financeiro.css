@@ -144,7 +144,7 @@ html body .acn-vn .acn-cdf-centro.acn-input:not(#acn) { min-height: 40px; }
 @media (max-width: 639.98px) {
   .acn-fin-moldura > .acn-vn-conteudo > .acn-vn-tela:not(.acn-vn-rola) { min-height: 690px; }
   .acn-cap-visoes { flex-wrap: nowrap; overflow-x: auto; gap: 8px; padding-bottom: 4px; }
-  .acn-cap-visoes .acn-chips { width: auto !important; flex: 0 0 auto; overflow: visible !important; }
+  .acn-cap-visoes .acn-chips { width: auto !important; max-width: none !important; flex: 0 0 auto; overflow: visible !important; }
   .acn-cap-aba .acn-cap-acoes { flex: 0 0 auto; flex-wrap: nowrap; margin: 0; }
   html body .acn-finv .acn-cap-aba .acn-vn-barra > .acn-vn-barra-dir:not(#acn) { flex: 0 0 auto; margin-left: auto; padding: 0; }
   .acn-cap-periodo { flex: 1 1 40%; }
@@ -159,3 +159,5 @@ html body .modal-box.acn-vn-janela.acn-fcad-box:has(.acn-cap-fixas):not(#acn) { 
   .acn-vn .acn-cap-parcelas :is(td, th):last-child { width: 108px; }
   html body .acn-vn .acn-cap-parcelas :is(td, th):first-child:not(#acn) { width: 50px; letter-spacing: 0; }
 }
+/* fechado é fechado: sem isto o navegador ainda mede o que está dentro */
+.acn-cap-aba .acn-fis-sobre:not([open]) > div { display: none; }
