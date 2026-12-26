@@ -4,16 +4,25 @@ import { intervaloVisivel } from './IntervaloVisivel';
 import { confirmar, mostrarAviso } from './Feedback';
 import { lerRemessasAtivasDe } from './Remessas';
 import React, { useState, useEffect } from 'react';
-import { OplMovimentadas, DemandaFooter, OplDetalheModal, LinkOpl, BuscaOplInput, filtrarOpls, VeiculoOuEnvio } from './AcnTabShared';
+import { OplMovimentadas, DemandaFooter, OplDetalheModal, LinkOpl, filtrarOpls, VeiculoOuEnvio } from './AcnTabShared';
+import { AbasVn, AcoesVn, BarraVn, BuscaVn, DadosVn, FaixaVn, ParteVn, SeloVn, TelaVn, TituloVn } from './VisualNovo';   // visual novo (etapa 21, 26/12/2026)
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
+import { BlocoVn } from './VisualNovoBloco';
+import { useListaOuTabela } from './VisualNovoUso';
+import { marcarDetalheGravado, podeSairDoDetalhe } from './JanelaFecharFora';
+import { useFiltroNoEndereco } from './FiltroNoEndereco';
+import { combinaBusca } from './SearchUtils';
+import './visual-novo-fiscal.css';
 import Linkify from './Linkify';
 import { horasUteis } from './utils/horasUteis';
 import { logChange, useUnreadMap } from './AuditSystem';
-import { Botao, Selo, Tag, MenuAcoes, Faixa } from './Interface';
+import { Botao, Chips, Selo, Tag, MenuAcoes, Faixa } from './Interface';
 import { SeriaisDaOp } from './SeriaisDaOp';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { devolverOp } from './DevolverOp';
 import { CATEGORIAS_DO_FISCAL, erroDaDevolucao } from './Devolucao';
-import { mdiReceiptTextCheckOutline, mdiTruckCheckOutline, mdiEyeOutline, mdiUndoVariant, mdiClose, mdiAccountMultipleOutline, mdiCalendarEditOutline, mdiChevronDown, mdiChevronRight, mdiPaperclip } from '@mdi/js';
+import { mdiReceiptTextCheckOutline, mdiTruckCheckOutline, mdiEyeOutline, mdiUndoVariant, mdiClose, mdiAccountMultipleOutline, mdiCalendarEditOutline, mdiChevronDown, mdiChevronRight, mdiPaperclip, mdiLinkVariant } from '@mdi/js';
 import { EquipeDaOpModal, lerSituacaoDaEquipe, faltaApontar } from './EquipeDaOp';
 import { podeEditarEquipeDaOp } from './utils/permissoes';
 import { FiscalAntecipadas } from './FaturamentoAntecipado';
@@ -44,7 +53,6 @@ const AVISO_SEM_NOTA = 'Informe ao menos uma nota: a NF-e (material) ou a NFS-e 
 const sufixoNum = (opl: string | null | undefined) => { const m = (opl || '').match(/\/(\d+)$/); return m ? parseInt(m[1], 10) : 0; };
 
 import { podeCorrigirDataDaNota } from './utils/permissoes';
-import { Abas } from './Interface';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import EstoquePorEmpresaTela from './EstoquePorEmpresaTela';
 import FiscalCadastrosTela from './FiscalCadastrosTela';
@@ -52,12 +60,21 @@ import FiscalConferidorTela from './FiscalConferidorTela';
 import FiscalArquivoTela from './FiscalArquivoTela';
 import FiscalEntradaTela from './FiscalEntradaTela';
 import FiscalVeiculosTela from './FiscalVeiculosTela';
-import { Janela } from './FiscalCadastrosTela';
 import { useProntidaoDasOps, SeloDaProntidao, DetalheDaProntidao, SeloDoTipoDeNota } from './FiscalProntidaoTela';
 import { resumoDasProntidoes } from './FiscalProntidao';
 import type { UsuarioLogado } from './UsuarioLogado';
 
-// O que era a tela inteira do Fiscal virou a aba "Faturamento" (26/11/2026, preparação do módulo fiscal): nada dentro dela mudou.
+/** O que a Lista mostra: um lote (uma venda, uma nota), uma OP ou uma OS. */
+type ItemDaFila = { tipo: 'lote'; base: string } | { tipo: 'op' | 'faturada'; o: Opl } | { tipo: 'os' | 'os-faturada'; o: Livre };
+const chaveDoItem = (i: ItemDaFila) => i.tipo === 'lote' ? 'lote:' + i.base : (i.tipo === 'op' || i.tipo === 'faturada' ? 'op:' : 'os:') + i.o.id;
+const GRUPOS_DA_FILA = [
+  { id: 'espera', rotulo: 'OPs aguardando nota' }, { id: 'os', rotulo: 'OS aguardando nota' },
+  { id: 'faturada', rotulo: 'Faturadas, aguardando entrega' }, { id: 'os-faturada', rotulo: 'OS faturadas, aguardando entrega' },
+];
+const grupoDoItem = (i: ItemDaFila) => i.tipo === 'lote' || i.tipo === 'op' ? 'espera' : i.tipo;
+const DICA_DA_DATA = 'Dia em que a nota foi emitida. Deixe em hoje para registrar agora; escolha um dia anterior para lançar uma nota de mês passado.';
+
+// O que era a tela inteira do Fiscal virou a aba "Faturamento" (26/11/2026, preparação do módulo fiscal).
 type ErroAoFaturar = { id: string; opl: string; motivo: string };
 function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: UsuarioLogado; aoIrAosCadastros?: () => void }) {
   const [opls, setOpls] = useState<Opl[]>([]);
@@ -118,6 +135,13 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
   const [unidadesDoLote, setUnidadesDoLote] = useState<Record<string, Livre[]> | null>(null);
   const [lotesDesmarcados, setLotesDesmarcados] = useState(() => new Set());   // unidades que o Fiscal tirou da nota
   const [lotesAbertos, setLotesAbertos] = useState<Record<string, boolean>>({});
+
+  // visual novo (26/12/2026): Lista com o registro ao lado, ou Tabela; na Lista, o antecipado e as movimentações são visões à parte
+  const [ver, visao] = useListaOuTabela('fiscal', 'faturamento');
+  const [mostrar, setMostrar] = useFiltroNoEndereco({ tela: 'fiscal', aba: 'faturamento', chave: 'mostrar', padrao: 'fila', validar: v => ['fila', 'antecipado', 'movimentos'].includes(v) });
+  const mudarOQueMostra = (v: string) => { void podeSairDoDetalhe().then(pode => { if (pode) setMostrar(v); }); };
+  const [escolhido, setEscolhido] = useState<string | null>(null);
+  const [nAntecipadas, setNAntecipadas] = useState(0);
 
   useEffect(() => { fetchAll(); const t = intervaloVisivel(()=>fetchAll(true),30000); return ()=>clearInterval(t); }, []);
 
@@ -320,6 +344,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
       notaNoHistorico: parcial ? ` Faturamento PARCIAL do lote ${base}${faltam.length ? `; faltavam: ${faltam.map((u: Livre) => u.opl).join(', ')}` : ''}${deFora.length ? `; deixadas de fora: ${deFora.map((u: Livre) => u.opl).join(', ')}` : ''}.` : '',
     });
     if (comErro.length === 0) {
+      marcarDetalheGravado();
       setNfs(prev => { const n = {...prev}; delete n[chave]; return n; });
       setNfsServico(prev => { const n = {...prev}; delete n[chave]; return n; });
       limparDataNota(chave);
@@ -402,6 +427,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
       }
       if (erros.length) mostrarAviso(`A OP foi faturada, mas a NF-e não ficou gravada nas remessas (${erros.join('; ')}).`, 'atencao');
     }
+    marcarDetalheGravado();
     setOplsNfPorRemessa(prev => { const n = new Set(prev); n.delete(opl.id); return n; });
     setNfsRemessa(prev => { const n = {...prev}; rems.forEach(r => delete n[r.id]); return n; });
     setNfs(prev => { const n={...prev}; delete n[opl.id]; return n; });
@@ -443,6 +469,7 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
     if (!gravada?.length) { setFaturandoId(null); alert(`A OS ${os.numero_os || ''} já não está aguardando a nota (outra pessoa pode ter faturado). A lista foi atualizada.`); fetchAll(); return; }
     logChange({ module: 'fiscal', entityType: 'sac_ordens_servico', entityId: os.id, changeType: 'UPDATE',
       oldRow: os, newRow: { ...os, ...novoRow }, user: currentUser });
+    marcarDetalheGravado();
     setNfs(prev => { const n={...prev}; delete n[os.id]; return n; });
     setNfsServico(prev => { const n={...prev}; delete n[os.id]; return n; });
     limparDataNota(os.id);
@@ -520,9 +547,6 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
   const resumoProntidao = resumoDasProntidoes([...prontidao.mapa.values()]);
   const [verProntidao, setVerProntidao] = useState<Livre | null>(null);
 
-  const contagemPorBase: Record<string, number> = {};
-  aguardando.forEach(o => { const b = baseOplDe(o.opl); contagemPorBase[b] = (contagemPorBase[b]||0) + 1; });
-  const ehLote = (o: Livre) => /\/\d+$/.test(o.opl || '');
   const toggleSelecionado = (id: string) => setSelecionados(prev => {
     const n = new Set(prev);
     n.has(id) ? n.delete(id) : n.add(id);
@@ -539,8 +563,150 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
   const visiveisAguardando = filtrarOpls(aguardando, busca);
   const unicasAguardando = visiveisAguardando.filter(o => !ehDeLote(o));
   const basesDeLote = [...new Set(visiveisAguardando.filter(ehDeLote).map(o => baseOplDe(o.opl)))];
+  // a busca vale para tudo o que a tela mostra (visual novo, 26/12/2026); antes só filtrava as OPs que esperam a nota
+  const osNaBusca = (lista: Livre[]) => lista.filter(o => combinaBusca([o.numero_os, o.cliente_nome, o.razao_social_faturamento, o.numero_nf, o.numero_nf_servico, equipamentoDaOsParaOFiscal(o as OrdemSac).titulo, equipamentoDaOsParaOFiscal(o as OrdemSac).detalhe], busca));
+  const faturadosNaBusca = busca ? faturados.filter(o => combinaBusca([o.opl, o.chassi, o.cliente_nome, o.tipo_projeto, o.numero_nf, o.numero_nf_servico], busca)) : faturados;
+  const osAguardandoNaBusca = osNaBusca(osAguardando), osFaturadasNaBusca = osNaBusca(osFaturadas);
 
-  const renderLote = (base: string) => {
+  // ── As peças de cada registro: as mesmas na Lista (ao lado) e na Tabela ─────
+  const seloDaEquipe = (o: Opl) => situacaoEquipe && faltaApontar(o, situacaoEquipe[o.id]).algum && (
+    <Selo familia="atencao" ponto={false}
+      title="Tem mão de obra lançada e ninguém apontado para recebê-la: sem isso não sai comissão. Depois de faturar, a equipe trava. Use Equipe (quem trabalhou).">
+      Equipe não apontada
+    </Selo>
+  );
+  const selosDaOp = (o: Opl) => {
+    const p = prontidao.mapa.get(o.id);
+    return (<>
+      {seloDaEquipe(o)}
+      {p && <SeloDaProntidao p={p} onClick={() => setVerProntidao(o)} />}
+      {p && <SeloDoTipoDeNota op={o} catalogo={prontidao.catalogo} />}
+      {/* 04/12/2026 ("Uma operação, dois CNPJ"): a nota de serviço desta OP sai por outro CNPJ (escolha da venda, na edição da OP) */}
+      {codigoDaEmpresa(o.faturamento_empresa_servico) && !mesmaEmpresa(o.faturamento_empresa_servico, o.faturamento_empresa) && (
+        <Selo familia="atencao" ponto={false} title="A nota de serviço (NFS-e) desta OP é emitida por outra empresa, não pela que fatura o material">NFS-e pela {rotuloDaEmpresa(o.faturamento_empresa_servico)}</Selo>
+      )}
+    </>);
+  };
+  const daOpNaCelula = (o: Opl) => (
+    <>
+      <LinkOpl opl={o} currentUser={currentUser} />
+      <div className="acn-fis-selos">{selosDaOp(o)}</div>
+      <ValorAFaturar c={composicoes.get(o.id)} />
+      <RecadoAoFiscal texto={o.obs_fiscal} />
+    </>
+  );
+  const seriaisDaOp = (o: Opl) => o.seriais_equipamentos
+    ? <div className="acn-nota-mono"><Linkify text={o.seriais_equipamentos} /></div>
+    : <Selo familia="atencao" ponto={false} title="Não informado pelo Almoxarifado no kiting: os seriais / nº dos equipamentos não foram preenchidos">Sem serial</Selo>;
+  const abrirDevolucao = (o: Opl) => { setModalDevolver(o); setObsDevolver(''); setCategoriaDevolver(''); };
+  const abrirEntrega = (o: Opl) => { setModalEntregue(o); setNomeRecebeu(''); };
+  const menuDaOp = (o: Opl) => (
+    <MenuAcoes rotulo="Mais ações da OP" itens={[
+      { rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) },
+      { rotulo: 'Equipe (quem trabalhou)', icone: mdiAccountMultipleOutline, onClick: () => setModalEquipe(o), oculto: !podeEditarEquipeDaOp(currentUser) },
+      { rotulo: 'Devolver ao Comercial', icone: mdiUndoVariant, perigo: true, onClick: () => abrirDevolucao(o) },
+    ]} />
+  );
+
+  // Os campos da nota de um registro (OP, lote ou OS); a OS não leva PDF (07/12/2026)
+  const campoNfe = (chave: string, faturarIsto: () => void, { semPdf = false, porRemessa = false } = {}) => (
+    <>
+      <input className={'acn-input ' + (semPdf ? 'acn-fis-nf-os' : 'acn-fis-nf')} placeholder="NF-e (material)" aria-label="NF-e (material)"
+        value={porRemessa ? 'uma por remessa ↓' : (nfs[chave] || '')} disabled={porRemessa}
+        onChange={e => setNfs(prev => ({ ...prev, [chave]: e.target.value }))}
+        onKeyDown={e => e.key === 'Enter' && faturarIsto()} />
+      {!semPdf && !porRemessa && <CampoPdfDaNota tipo="nfe" numero={nfs[chave]} arquivo={pdfs[`${chave}:nfe`]} onChange={definirPdf(`${chave}:nfe`)} desativado={faturandoId === chave} />}
+    </>
+  );
+  const campoNfse = (chave: string, faturarIsto: () => void, { semPdf = false } = {}) => (
+    <>
+      <input className={'acn-input ' + (semPdf ? 'acn-fis-nf-os' : 'acn-fis-nf')} placeholder="NFS-e (serviço)" aria-label="NFS-e (serviço)"
+        value={nfsServico[chave] || ''}
+        onChange={e => setNfsServico(prev => ({ ...prev, [chave]: e.target.value }))}
+        onKeyDown={e => e.key === 'Enter' && faturarIsto()} />
+      {!semPdf && <CampoPdfDaNota tipo="nfse" numero={nfsServico[chave]} arquivo={pdfs[`${chave}:nfse`]} onChange={definirPdf(`${chave}:nfse`)} desativado={faturandoId === chave} />}
+    </>
+  );
+  const campoData = (chave: string, faturarIsto: () => void) => (
+    <CampoDataDaNota valor={datasNota[chave]} onChange={(v: string) => setDatasNota(prev => ({ ...prev, [chave]: v }))} onEnter={faturarIsto} />
+  );
+  /** Ao lado da Lista: os três campos com nome em cima. */
+  const camposDaNota = (chave: string, faturarIsto: () => void, opcoes: { semPdf?: boolean; porRemessa?: boolean } = {}) => (
+    <div className="acn-fis-campos">
+      <div title="NF-e de venda de material: informe esta, a de serviço ou as duas"><span className="acn-label">NF-e (material)</span>{campoNfe(chave, faturarIsto, opcoes)}</div>
+      <div title="NFS-e de serviço: informe esta, a de material ou as duas"><span className="acn-label">NFS-e (serviço)</span>{campoNfse(chave, faturarIsto, opcoes)}</div>
+      <div title={DICA_DA_DATA}><span className="acn-label">Data da nota</span>{campoData(chave, faturarIsto)}</div>
+    </div>
+  );
+
+  // Remessas (fatia 5, entrega 2): a OP saiu em partes — uma NF-e para todas (o campo acima) ou uma por remessa
+  const remessasDaOp = (o: Opl) => {
+    const rems = remessasPorOp.get(o.id) || [];
+    if (rems.length < 2) return null;
+    const porRem = oplsNfPorRemessa.has(o.id);
+    return (
+      <div className="acn-fis-remessas" data-teste="linha-remessas">
+        <span className="acn-forte">Esta OP saiu em {rems.length} remessas</span>
+        <label className="acn-fis-remessas-opcao">
+          <input type="checkbox" checked={porRem}
+            onChange={e => setOplsNfPorRemessa(prev => { const n = new Set(prev); e.target.checked ? n.add(o.id) : n.delete(o.id); return n; })} />
+          {' '}Uma NF-e para cada remessa
+        </label>
+        {porRem ? rems.map(r => (
+          <label key={r.id} className="acn-fis-remessa-nf">
+            <span>Remessa {r.numero} ({r.unidades} un.)</span>
+            <input className="acn-input acn-fis-nf" placeholder="NF-e da remessa" aria-label={`NF-e da remessa ${r.numero}`}
+              value={nfsRemessa[r.id] || ''}
+              onChange={e => setNfsRemessa(prev => ({...prev,[r.id]:e.target.value}))}
+              onKeyDown={e => e.key === 'Enter' && faturar(o)} />
+            <CampoPdfDaNota tipo="nfe" numero={nfsRemessa[r.id]} arquivo={pdfs[`rem:${r.id}:nfe`]} onChange={definirPdf(`rem:${r.id}:nfe`)} rotulo={`PDF da NF-e da remessa ${r.numero}`} />
+          </label>
+        )) : (
+          <span className="acn-ajuda">Todas as remessas saem na NF-e informada acima.</span>
+        )}
+      </div>
+    );
+  };
+  const emRemessasSeparadas = (o: Opl) => (remessasPorOp.get(o.id) || []).length >= 2 && oplsNfPorRemessa.has(o.id);
+
+  const notasDaOp = (o: Opl) => (
+    <>
+      <div className="acn-fis-selos">
+        {o.numero_nf && <Selo familia="ok" ponto={false} title="NF-e de venda de material">NF-e #{o.numero_nf}</Selo>}
+        {o.numero_nf_servico && <Selo familia="ok" ponto={false} title="NFS-e de serviço">NFS-e #{o.numero_nf_servico}</Selo>}
+      </div>
+      {/* OP que saiu em remessas com NF-e diferentes: qual nota levou cada remessa */}
+      {(() => { const rs = remessasPorOp.get(o.id) || [];
+        return rs.length >= 2 && new Set(rs.map(r => r.nf_numero).filter(Boolean)).size > 1
+          ? <div className="acn-nota-mono" data-teste="nf-por-remessa">{rs.map(r => `Remessa ${r.numero}: NF-e ${r.nf_numero || '—'}`).join('\n')}</div> : null; })()}
+      {!pdfsDosFaturados.erro && <PdfsDaOpFaturada op={o} linhas={pdfsDosFaturados.linhas} currentUser={currentUser} onAnexar={() => setAnexandoPdf({ op: o })} />}
+      {o.observacoes_faturamento && (
+        <div className="acn-nota-mono"><b>NF em lote:</b>{'\n'}{o.observacoes_faturamento}</div>
+      )}
+    </>
+  );
+  const notasDaOs = (o: Livre) => (
+    <div className="acn-fis-selos">
+      {o.numero_nf && <Selo familia="ok" ponto={false} title="NF-e de venda de material">NF-e #{o.numero_nf}</Selo>}
+      {o.numero_nf_servico && <Selo familia="ok" ponto={false} title="NFS-e de serviço">NFS-e #{o.numero_nf_servico}</Selo>}
+    </div>
+  );
+  const equipamentoDaOs = (o: Livre) => { const e = equipamentoDaOsParaOFiscal(o as OrdemSac); return (
+    <div className="acn-duas">
+      <span>{semDado(e.titulo) ? <Selo familia="atencao" ponto={false}>{o.is_manutencao_veicular ? 'sem modelo' : 'sem equipamento'}</Selo> : e.titulo}</span>
+      <small>{semDado(e.detalhe) ? (o.is_manutencao_veicular ? <Selo familia="atencao" ponto={false}>sem chassi</Selo> : null) : e.detalhe}</small>
+    </div>
+  ); };
+  const faturarPara = (o: Livre) => (
+    <div className="acn-duas" data-teste="faturar-para">
+      <span>{o.razao_social_faturamento || o.cliente_nome || '—'}</span>
+      <small>{semDado(o.cnpj_faturamento || o.cpf_cnpj) ? <Selo familia="atencao" ponto={false}>sem CPF/CNPJ</Selo> : (o.cnpj_faturamento || o.cpf_cnpj)}</small>
+    </div>
+  );
+  const valorDaOs = (o: Livre) => currentUser?.ver_valores === false ? '—' : (o.valor_total ?? o.valor_orcamento) == null ? '—' : Number(o.valor_total ?? o.valor_orcamento).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+
+  // ── O lote: a conta de quem chegou, quem falta e quem já saiu em nota ───────
+  const contaDoLote = (base: string) => {
     const chave = `lote:${base}`;
     const chegaram = aguardando.filter(o => ehDeLote(o) && baseOplDe(o.opl) === base)
       .sort((a, b) => sufixoNum(a.opl) - sufixoNum(b.opl));
@@ -554,464 +720,437 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
           .sort((a: Livre, b: Livre) => sufixoNum(a.opl) - sufixoNum(b.opl))
       : [];
     const marcadas = chegaram.filter(u => !lotesDesmarcados.has(u.id));
-    const parcial = faltam.length > 0 || marcadas.length < chegaram.length;
-    const aberto = lotesAbertos[base] ?? (chegaram.length <= 6);
-    const faturando = faturandoId === chave;
-    const nfsJaEmitidas = [...new Set(jaFaturadas.map((u: Livre) => descricaoNotas(u.numero_nf, u.numero_nf_servico)).filter(Boolean))];
-    const totalVenda = ativas.length;
-    const naoLida = chegaram.some(o => oplsNaoLidas.has(String(o.id)));
-    const alternar = (id: string) => setLotesDesmarcados(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
+    return { base, chave, chegaram, todas, ativas, jaFaturadas, faltam, marcadas, parcial: faltam.length > 0 || marcadas.length < chegaram.length,
+      faturando: faturandoId === chave, naoLida: chegaram.some(o => oplsNaoLidas.has(String(o.id))), faturarIsto: () => faturarLote({ base, chegaram, faltam }) };
+  };
+  type Lote = ReturnType<typeof contaDoLote>;
+  const alternarUnidade = (id: string) => setLotesDesmarcados(prev => { const n = new Set(prev); n.has(id) ? n.delete(id) : n.add(id); return n; });
 
+  const resumoDoLote = ({ chegaram, jaFaturadas, faltam }: Lote) => {
+    const nfsJaEmitidas = [...new Set(jaFaturadas.map((u: Livre) => descricaoNotas(u.numero_nf, u.numero_nf_servico)).filter(Boolean))];
+    const r = resumoDasProntidoes(chegaram.map(u => prontidao.mapa.get(u.id)));
     return (
-      <React.Fragment key={chave}>
-        <tr className={naoLida ? 'acn-linha-nova' : 'acn-linha-marca'}>
+      <div className="acn-fraco acn-fis-lote-resumo">
+        <span>{chegaram.length} aguardando nota{jaFaturadas.length > 0 && <> · {jaFaturadas.length} já faturada(s){nfsJaEmitidas.length ? ` (${nfsJaEmitidas.join('; ')})` : ''}</>}</span>
+        {r.total > 0 && <Selo familia={r.faltam ? 'atencao' : 'ok'} ponto={false} title="Veja em cada unidade o que falta">{r.faltam ? `${r.faltam} de ${r.total} com dado fiscal faltando` : 'Dados fiscais completos'}</Selo>}
+        {faltam.length > 0 && (
+          <Selo familia="atencao" ponto={false} title={faltam.map((u: Livre) => `${u.opl} — ${u.status_geral}`).join('\n')}>
+            Faltam {faltam.length} chegar ao Fiscal
+          </Selo>
+        )}
+        {jaFaturadas.length > 0 && (
+          <Selo familia="atencao" ponto={false} title="Parte deste lote já saiu em outra nota. Conferir se o cliente aceita notas separadas.">
+            Lote já faturado em parte
+          </Selo>
+        )}
+      </div>
+    );
+  };
+  // fluxo misto (M2): as unidades de envio chegam ao Fiscal em outro ritmo que as adaptadas; faturar só parte do lote é a saída deliberada, já prevista abaixo
+  const etiquetasDoLote = ({ todas, ativas, chegaram }: Lote) => (<>
+    <Tag title="O lote é da produção; a nota é de uma venda só">Lote · {ativas.length || chegaram.length} unidades</Tag>
+    <SeloFluxosDoLote unidades={todas ? ativas : chegaram} />
+  </>);
+  const botaoDoLote = ({ parcial, faturando, marcadas, ativas, chegaram, faturarIsto }: Lote, pequeno: boolean) => (
+    <Botao pequeno={pequeno} variante={parcial ? 'secundario' : 'primario'} disabled={faturando || marcadas.length === 0}
+      title={parcial
+        ? 'Faturamento parcial: nem todas as unidades do lote entram nesta nota'
+        : 'Fatura o lote inteiro, como uma venda só'}
+      onClick={faturarIsto}>
+      {faturando ? '...' : parcial
+        ? `Faturar ${marcadas.length} de ${ativas.length || chegaram.length}`
+        : `Faturar lote inteiro (${marcadas.length})`}
+    </Botao>
+  );
+  const caixaDaUnidade = (o: Opl) => (
+    <input type="checkbox" checked={!lotesDesmarcados.has(o.id)} onChange={() => alternarUnidade(o.id)} aria-label={`Incluir a ${o.opl} nesta nota`}
+      title="Desmarque para deixar esta unidade fora da nota (vira faturamento parcial)" />
+  );
+  const quantidade = (o: Opl) => <span className={'acn-num ' + ((o.quantidade||1)>1 ? 'acn-forte' : 'acn-fraco')}>{o.quantidade||1}</span>;
+
+  const loteNaTabela = (base: string) => {
+    const l = contaDoLote(base);
+    const aberto = lotesAbertos[base] ?? (l.chegaram.length <= 6);
+    return (
+      <React.Fragment key={l.chave}>
+        <tr className={l.naoLida ? 'acn-linha-nova' : 'acn-linha-marca'}>
           <td colSpan={8}>
             <div className="acn-fis-lote-topo">
               <Botao pequeno variante="discreto" icone={aberto ? mdiChevronDown : mdiChevronRight} aria-expanded={aberto}
                 aria-label={aberto ? 'Esconder as unidades' : 'Ver as unidades'}
                 title={aberto ? 'Esconder as unidades' : 'Ver as unidades'}
                 onClick={() => setLotesAbertos(p => ({ ...p, [base]: !aberto }))} />
-              <strong className="acn-forte">🔗 {base}</strong>
-              <Tag title="O lote é da produção; a nota é de uma venda só">Lote · {totalVenda || chegaram.length} unidades</Tag>
-              {/* fluxo misto (M2): as unidades de envio chegam ao Fiscal em outro ritmo que as adaptadas; faturar só parte do lote é a saída deliberada, já prevista abaixo */}
-              <SeloFluxosDoLote unidades={todas ? ativas : chegaram} />
-              <span className="acn-fraco">{chegaram[0]?.cliente_nome || ''}</span>
+              <strong className="acn-forte">{base}</strong>
+              {etiquetasDoLote(l)}
+              <span className="acn-fraco">{l.chegaram[0]?.cliente_nome || ''}</span>
             </div>
-            <div className="acn-fraco acn-fis-lote-resumo">
-              {chegaram.length} aguardando nota
-              {jaFaturadas.length > 0 && <> · {jaFaturadas.length} já faturada(s){nfsJaEmitidas.length ? ` (${nfsJaEmitidas.join('; ')})` : ''}</>}
-              {(() => { const r = resumoDasProntidoes(chegaram.map(u => prontidao.mapa.get(u.id)));
-                return r.total > 0 ? <span className="acn-fis-lote-selo"><Selo familia={r.faltam ? 'atencao' : 'ok'} ponto={false} title="Abra a unidade para ver o que falta em cada uma">{r.faltam ? `${r.faltam} de ${r.total} com dado fiscal faltando` : 'Dados fiscais completos'}</Selo></span> : null; })()}
-              {faltam.length > 0 && (
-                <span className="acn-fis-lote-selo">
-                  <Selo familia="atencao" ponto={false}
-                    title={faltam.map((u: Livre) => `${u.opl} — ${u.status_geral}`).join('\n')}>
-                    Faltam {faltam.length} chegar ao Fiscal
-                  </Selo>
-                </span>
-              )}
-              {jaFaturadas.length > 0 && (
-                <span className="acn-fis-lote-selo">
-                  <Selo familia="atencao" ponto={false}
-                    title="Parte deste lote já saiu em outra nota. Conferir se o cliente aceita notas separadas.">
-                    Lote já faturado em parte
-                  </Selo>
-                </span>
-              )}
-            </div>
+            {resumoDoLote(l)}
           </td>
-          <td>
-            <input className="acn-input acn-fis-nf" placeholder="NF-e (material)"
-              value={nfs[chave] || ''}
-              onChange={e => setNfs(prev => ({ ...prev, [chave]: e.target.value }))}
-              onKeyDown={e => e.key === 'Enter' && faturarLote({ base, chegaram, faltam })} />
-            <CampoPdfDaNota tipo="nfe" numero={nfs[chave]} arquivo={pdfs[`${chave}:nfe`]} onChange={definirPdf(`${chave}:nfe`)} desativado={faturando} />
-          </td>
-          <td>
-            <input className="acn-input acn-fis-nf" placeholder="NFS-e (serviço)"
-              value={nfsServico[chave] || ''}
-              onChange={e => setNfsServico(prev => ({ ...prev, [chave]: e.target.value }))}
-              onKeyDown={e => e.key === 'Enter' && faturarLote({ base, chegaram, faltam })} />
-            <CampoPdfDaNota tipo="nfse" numero={nfsServico[chave]} arquivo={pdfs[`${chave}:nfse`]} onChange={definirPdf(`${chave}:nfse`)} desativado={faturando} />
-          </td>
-          <td>
-            <CampoDataDaNota valor={datasNota[chave]} onChange={(v: string) => setDatasNota(prev => ({ ...prev, [chave]: v }))}
-              onEnter={() => faturarLote({ base, chegaram, faltam })} />
-          </td>
-          <td>
-            <div className="acn-acoes-linha">
-              <Botao pequeno variante={parcial ? 'secundario' : 'primario'} disabled={faturando || marcadas.length === 0}
-                title={parcial
-                  ? 'Faturamento parcial: nem todas as unidades do lote entram nesta nota'
-                  : 'Fatura o lote inteiro, como uma venda só'}
-                onClick={() => faturarLote({ base, chegaram, faltam })}>
-                {faturando ? '...' : parcial
-                  ? `Faturar ${marcadas.length} de ${totalVenda || chegaram.length}`
-                  : `Faturar lote inteiro (${marcadas.length})`}
-              </Botao>
-            </div>
-          </td>
+          <td>{campoNfe(l.chave, l.faturarIsto)}</td>
+          <td>{campoNfse(l.chave, l.faturarIsto)}</td>
+          <td>{campoData(l.chave, l.faturarIsto)}</td>
+          <td><div className="acn-acoes-linha">{botaoDoLote(l, true)}</div></td>
         </tr>
-        {aberto && chegaram.map(o => (
+        {aberto && l.chegaram.map(o => (
           <tr key={o.id} className={oplsNaoLidas.has(String(o.id)) ? 'acn-linha-nova' : undefined}>
-            <td>
-              <input type="checkbox" checked={!lotesDesmarcados.has(o.id)} onChange={() => alternar(o.id)}
-                title="Desmarque para deixar esta unidade fora da nota (vira faturamento parcial)" />
-            </td>
-            <td className="acn-fis-unidade">
-              <LinkOpl opl={o} currentUser={currentUser} />
-              {situacaoEquipe && faltaApontar(o, situacaoEquipe[o.id]).algum && (
-                <div>
-                  <Selo familia="atencao" ponto={false}
-                    title="Tem mão de obra lançada e ninguém apontado para recebê-la: sem isso não sai comissão. Depois de faturar, a equipe trava. Use ⋯ › Equipe.">
-                    Equipe não apontada
-                  </Selo>
-                </div>
-              )}
-              {prontidao.mapa.get(o.id) && <div><SeloDaProntidao p={prontidao.mapa.get(o.id)} onClick={() => setVerProntidao(o)} /></div>}
-              {prontidao.mapa.get(o.id) && <div><SeloDoTipoDeNota op={o} catalogo={prontidao.catalogo} /></div>}
-              {/* 04/12/2026 ("Uma operação, dois CNPJ"): a nota de serviço desta OP sai por outro CNPJ (escolha da venda, na edição da OP) */}
-              {codigoDaEmpresa(o.faturamento_empresa_servico) && !mesmaEmpresa(o.faturamento_empresa_servico, o.faturamento_empresa) && (
-                <div><Selo familia="atencao" ponto={false} title="A nota de serviço (NFS-e) desta OP é emitida por outra empresa, não pela que fatura o material">NFS-e pela {rotuloDaEmpresa(o.faturamento_empresa_servico)}</Selo></div>
-              )}
-              <ValorAFaturar c={composicoes.get(o.id)} />
-              <RecadoAoFiscal texto={o.obs_fiscal} />
-            </td>
+            <td>{caixaDaUnidade(o)}</td>
+            <td className="acn-fis-unidade">{daOpNaCelula(o)}</td>
             <td><VeiculoOuEnvio o={o} /></td>
-            <td><span className={'acn-num ' + ((o.quantidade||1)>1 ? 'acn-forte' : 'acn-fraco')}>{o.quantidade||1}</span></td>
+            <td>{quantidade(o)}</td>
             <td>{o.tipo_projeto}</td>
             <td>{o.cliente_nome || '—'}</td>
             <td className="acn-num">{fmtDt(o.data_liberacao_comercial)}</td>
-            <td>
-              {o.seriais_equipamentos ? (
-                <div className="acn-nota-mono"><Linkify text={o.seriais_equipamentos} /></div>
-              ) : (
-                <Selo familia="atencao" ponto={false} title="Não informado pelo Almoxarifado no kiting: os seriais / nº dos equipamentos não foram preenchidos">Sem serial</Selo>
-              )}
-            </td>
+            <td>{seriaisDaOp(o)}</td>
             <td colSpan={3} />
-            <td>
-              <div className="acn-acoes-linha">
-                <MenuAcoes rotulo="Mais ações da OP" itens={[
-                  { rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) },
-                  { rotulo: 'Equipe (quem trabalhou)', icone: mdiAccountMultipleOutline, onClick: () => setModalEquipe(o), oculto: !podeEditarEquipeDaOp(currentUser) },
-                  { rotulo: 'Devolver ao Comercial', icone: mdiUndoVariant, perigo: true, onClick: () => { setModalDevolver(o); setObsDevolver(''); setCategoriaDevolver(''); } },
-                ]} />
-              </div>
-            </td>
+            <td><div className="acn-acoes-linha">{menuDaOp(o)}</div></td>
           </tr>
         ))}
       </React.Fragment>
     );
   };
 
-  // Etapa 11 do plano de UX (30/09/2026): a parte visual desta tela passou para as peças do design system
-  // (Botao, Selo, Tag, MenuAcoes e as classes acn-kpi / acn-tabela / acn-barra-selecao / acn-linha-*), no lugar
-  // do estilo pintado à mão em cada elemento. Só aparência: os cliques, as gravações e as regras de cima são as mesmas.
-  // O botão "Faturado" é o próximo passo da linha (principal); "Ver detalhes" e "Devolver ao Comercial" ficam no menu ⋯,
-  // como no PCP — a devolução é a saída de exceção, não o caminho normal.
-  return (
-    <div>
-      {/* Faturamento antecipado (08/10/2026): OPs que o Comercial liberou para faturar antes de terminar a adaptação */}
-      <FiscalAntecipadas currentUser={currentUser} />
-      {/* 7.x (24/11/2026): leitura que falha avisa em vermelho; a tela mantém o que já tinha e nunca mostra "nenhuma" no lugar de "não consegui ler" */}
-      {(falhas.ops || falhas.os || falhas.lotes || falhaEquipe) && (
-        <Faixa tom="erro" acao={<Botao pequeno variante="secundario" onClick={() => fetchAll()}>Tentar de novo</Botao>}>
-          {(falhas.ops || falhas.os || falhas.lotes) && <>Não foi possível ler {[falhas.ops && 'as OPs', falhas.os && 'as OS do SAC', falhas.lotes && 'as unidades dos lotes'].filter(Boolean).join(', ')} agora; o que está na tela pode estar desatualizado{falhas.lotes && unidadesDoLote === null ? ' e o faturamento de lote fica barrado até a leitura voltar' : ''}.</>}
-          {falhaEquipe && <>{(falhas.ops || falhas.os || falhas.lotes) ? ' ' : ''}Não foi possível conferir a equipe apontada em cada OP: o aviso "Equipe não apontada" pode não aparecer, e depois de faturar a equipe trava.</>}
-        </Faixa>
-      )}
-      {prontidao.erro && (
-        <Faixa tom="erro" acao={<Botao pequeno variante="secundario" onClick={prontidao.recarregar}>Tentar de novo</Botao>}>
-          Não foi possível conferir os dados fiscais das OPs agora ({prontidao.erro}); o selo "Pronta para a nota" fica de fora até a leitura voltar.
-        </Faixa>
-      )}
-      {/* RESUMO — notas pendentes / emitidas (OPs + OS veiculares, tudo que está na fila agora) */}
-      <div className="acn-kpis">
-        <div className="acn-kpi">
-          <span className="rot"><i data-acn-familia="atencao" />Notas pendentes</span>
-          <span className="val acn-num">{totalPendentes}</span>
-          <span className="sub">{aguardando.length} OP{aguardando.length!==1?'s':''} · {osAguardando.length} OS</span>
+  // ── LISTA: o registro ao lado ───────────────────────────────────────────────
+  const detalheDoLote = (base: string) => {
+    const l = contaDoLote(base);
+    return (
+      <>
+        <TituloVn selos={etiquetasDoLote(l)} sub={l.chegaram[0]?.cliente_nome || undefined}>{base}</TituloVn>
+        {resumoDoLote(l)}
+        {l.chegaram.length === 0 ? <FaixaVn tom="info">Nenhuma unidade deste lote está aguardando nota agora.</FaixaVn> : (<>
+          <ParteVn titulo="Nota da venda">
+            <div className="acn-pcp-caixa">
+              {camposDaNota(l.chave, l.faturarIsto)}
+              <AcoesVn>{botaoDoLote(l, false)}</AcoesVn>
+            </div>
+          </ParteVn>
+          <ParteVn titulo={`Unidades que saem nesta nota: ${l.marcadas.length} de ${l.chegaram.length}`}>
+            <ul className="acn-fis-unidades">
+              {l.chegaram.map(o => (
+                <li key={o.id} data-nova={oplsNaoLidas.has(String(o.id)) || undefined}>
+                  <div className="acn-fis-unidade-cab">{caixaDaUnidade(o)}<div>{daOpNaCelula(o)}</div>{menuDaOp(o)}</div>
+                  <div className="acn-fis-unidade-dados">
+                    <div><VeiculoOuEnvio o={o} /></div>
+                    <div><small>Quantidade</small> {quantidade(o)}</div>
+                    <div><small>Tipo de projeto</small> {o.tipo_projeto || '—'}</div>
+                    <div><small>Lib. comercial</small> {fmtDt(o.data_liberacao_comercial)}</div>
+                    <div><small>Seriais</small> {seriaisDaOp(o)}</div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </ParteVn>
+        </>)}
+      </>
+    );
+  };
+  const detalheDaOp = (o: Opl) => (
+    <>
+      <TituloVn sub={o.cliente_nome || 'Sem cliente'} selos={<SeloVn tom="atencao">Aguardando nota</SeloVn>}><LinkOpl opl={o} currentUser={currentUser} /></TituloVn>
+      <div className="acn-fis-selos">{selosDaOp(o)}</div>
+      <ValorAFaturar c={composicoes.get(o.id)} />
+      <RecadoAoFiscal texto={o.obs_fiscal} />
+      <DadosVn dados={[{ rotulo: 'Tipo de projeto', valor: o.tipo_projeto || '—' }, { rotulo: 'Quantidade', valor: o.quantidade || 1 }, { rotulo: 'Lib. comercial', valor: fmtDt(o.data_liberacao_comercial) }]} />
+      <ParteVn titulo="Nota fiscal">
+        <div className="acn-pcp-caixa">
+          {camposDaNota(o.id, () => faturar(o), { porRemessa: emRemessasSeparadas(o) })}
+          {remessasDaOp(o)}
+          <AcoesVn fim={<>
+            <Botao variante="secundario" icone={mdiEyeOutline} onClick={() => setModalVer(o)}>Ver detalhes</Botao>
+            {podeEditarEquipeDaOp(currentUser) && <Botao variante="secundario" icone={mdiAccountMultipleOutline} onClick={() => setModalEquipe(o)}>Equipe (quem trabalhou)</Botao>}
+            <Botao variante="perigo-sec" icone={mdiUndoVariant} onClick={() => abrirDevolucao(o)}>Devolver ao Comercial</Botao>
+          </>}>
+            <Botao variante="primario" icone={mdiReceiptTextCheckOutline} disabled={faturandoId === o.id} onClick={() => faturar(o)}>{faturandoId === o.id ? '...' : 'Faturado'}</Botao>
+          </AcoesVn>
         </div>
-        <div className="acn-kpi">
-          <span className="rot"><i data-acn-familia="ok" />Notas emitidas</span>
-          <span className="val acn-num">{totalEmitidas}</span>
-          <span className="sub">{faturados.length} OP{faturados.length!==1?'s':''} · {osFaturadas.length} OS — aguardando entrega</span>
+      </ParteVn>
+      <div className="acn-pcp-duas">
+        <ParteVn titulo="Veículo"><div className="acn-pcp-caixa acn-pcp-veiculo"><VeiculoOuEnvio o={o} /></div></ParteVn>
+        <ParteVn titulo="Seriais"><div className="acn-pcp-caixa">{seriaisDaOp(o)}</div></ParteVn>
+      </div>
+    </>
+  );
+  const detalheDaFaturada = (o: Opl) => (
+    <>
+      <TituloVn sub={o.cliente_nome || 'Sem cliente'} selos={<SeloVn tom="bom">Faturada</SeloVn>}><LinkOpl opl={o} currentUser={currentUser} /></TituloVn>
+      <DadosVn dados={[{ rotulo: 'Data de emissão', valor: fmtDt(o.data_emissao_nf) }, { rotulo: 'Resp. fiscal', valor: o.responsavel_fiscal || '—' }]} />
+      <div className="acn-pcp-duas">
+        <ParteVn titulo="Notas"><div className="acn-pcp-caixa">{notasDaOp(o)}</div></ParteVn>
+        <ParteVn titulo="Veículo"><div className="acn-pcp-caixa acn-pcp-veiculo"><VeiculoOuEnvio o={o} /></div></ParteVn>
+      </div>
+      <AcoesVn fim={<>
+        <Botao variante="secundario" icone={mdiEyeOutline} onClick={() => setModalVer(o)}>Ver detalhes</Botao>
+        {podeCorrigirDataDaNota(currentUser) && <Botao variante="secundario" icone={mdiCalendarEditOutline} onClick={() => setCorrigindoData({ op: o })}>Corrigir a data da nota</Botao>}
+        {podeVerValores(currentUser) && <Botao variante="secundario" icone={mdiPaperclip} onClick={() => setAnexandoPdf({ op: o })}>Anexar PDF da nota</Botao>}
+      </>}>
+        <Botao variante="primario" icone={mdiTruckCheckOutline} onClick={() => abrirEntrega(o)}>Confirmar entrega</Botao>
+      </AcoesVn>
+    </>
+  );
+  const detalheDaOs = (o: Livre, faturada: boolean) => (
+    <>
+      <TituloVn sub={o.cliente_nome || 'Sem cliente'} selos={faturada ? <SeloVn tom="bom">Faturada</SeloVn> : <SeloVn tom="atencao">Aguardando nota</SeloVn>}>{o.numero_os}</TituloVn>
+      {faturada ? (<>
+        <DadosVn dados={[{ rotulo: 'Data de emissão', valor: fmtDt(o.data_emissao_nf) }, { rotulo: 'Resp. fiscal', valor: o.responsavel_fiscal || '—' }]} />
+        <ParteVn titulo="Notas"><div className="acn-pcp-caixa">{notasDaOs(o)}</div></ParteVn>
+      </>) : (<>
+        <DadosVn dados={[{ rotulo: 'Valor', valor: <span data-teste="valor-da-os">{valorDaOs(o)}</span> }]} />
+        <div className="acn-pcp-duas">
+          <ParteVn titulo="Veículo / equipamento"><div className="acn-pcp-caixa">{equipamentoDaOs(o)}</div></ParteVn>
+          <ParteVn titulo="Faturar para"><div className="acn-pcp-caixa">{faturarPara(o)}</div></ParteVn>
         </div>
-        {resumoProntidao.total > 0 && (
-          <div className="acn-kpi">
-            <span className="rot"><i data-acn-familia={resumoProntidao.faltam ? 'atencao' : 'ok'} />Dados fiscais completos</span>
-            <span className="val acn-num">{resumoProntidao.prontas}</span>
-            <span className="sub">de {resumoProntidao.total} OP{resumoProntidao.total!==1?'s':''} aguardando nota{resumoProntidao.faltam ? ` · ${resumoProntidao.faltam} com dado faltando` : ''}</span>
+        <ParteVn titulo="Nota fiscal">
+          <div className="acn-pcp-caixa">
+            {camposDaNota(o.id, () => faturarOS(o), { semPdf: true })}
+            <AcoesVn><Botao variante="primario" icone={mdiReceiptTextCheckOutline} disabled={faturandoId === o.id} onClick={() => faturarOS(o)}>{faturandoId === o.id ? '...' : 'Faturado'}</Botao></AcoesVn>
           </div>
+        </ParteVn>
+      </>)}
+    </>
+  );
+
+  const itensDaFila: ItemDaFila[] = [
+    ...basesDeLote.map(base => ({ tipo: 'lote' as const, base })), ...unicasAguardando.map(o => ({ tipo: 'op' as const, o })),
+    ...osAguardandoNaBusca.map(o => ({ tipo: 'os' as const, o })), ...faturadosNaBusca.map(o => ({ tipo: 'faturada' as const, o })), ...osFaturadasNaBusca.map(o => ({ tipo: 'os-faturada' as const, o })),
+  ];
+  const linhaDoItem = (i: ItemDaFila) => {
+    const nova = <em>Alterada, ainda não vista</em>;
+    if (i.tipo === 'lote') {
+      const l = contaDoLote(i.base);
+      return <ItemVn codigo={i.base} selo={<SeloVn icone={mdiLinkVariant}>Lote · {l.ativas.length || l.chegaram.length} un.</SeloVn>} titulo={l.chegaram[0]?.cliente_nome || '—'} sub={`${l.chegaram.length} aguardando nota`}
+        extra={<span className="acn-pcp-avisos">{l.faltam.length > 0 && <em data-tom="atencao">Faltam {l.faltam.length} chegar</em>}{l.jaFaturadas.length > 0 && <em data-tom="atencao">{l.jaFaturadas.length} já em outra nota</em>}{l.naoLida && nova}</span>} />;
+    }
+    const o = i.o;
+    if (i.tipo === 'os' || i.tipo === 'os-faturada') return <ItemVn codigo={o.numero_os} titulo={o.cliente_nome || '—'}
+      sub={i.tipo === 'os' ? equipamentoDaOsParaOFiscal(o as OrdemSac).titulo || undefined : [descricaoNotas(o.numero_nf, o.numero_nf_servico), fmtDt(o.data_emissao_nf)].filter(Boolean).join(' · ')}
+      extra={<span className="acn-pcp-avisos">{i.tipo === 'os' && semDado(o.cnpj_faturamento || o.cpf_cnpj) && <em data-tom="atencao">Sem CPF/CNPJ</em>}{osNaoLidas.has(String(o.id)) && nova}</span>} />;
+    if (i.tipo === 'faturada') return <ItemVn codigo={o.opl} titulo={o.cliente_nome || '—'} sub={[descricaoNotas(o.numero_nf, o.numero_nf_servico), fmtDt(o.data_emissao_nf)].filter(Boolean).join(' · ')}
+      extra={oplsNaoLidas.has(String(o.id)) && <span className="acn-pcp-avisos">{nova}</span>} />;
+    const p = prontidao.mapa.get(o.id);
+    return <ItemVn codigo={o.opl} selo={p && (p.situacao === 'pronta' ? <SeloVn tom="bom">Pronta</SeloVn> : <SeloVn tom="atencao">Faltam dados ({p.totalDeFaltas})</SeloVn>)} titulo={o.cliente_nome || '—'}
+      sub={[o.tipo_projeto, 'liberada em ' + fmtDt(o.data_liberacao_comercial)].filter(Boolean).join(' · ')}
+      extra={<span className="acn-pcp-avisos">{situacaoEquipe && faltaApontar(o as Opl, situacaoEquipe[o.id]).algum && <em data-tom="atencao">Equipe não apontada</em>}{(nfs[o.id] || nfsServico[o.id]) && <em>Nota digitada, falta faturar</em>}{oplsNaoLidas.has(String(o.id)) && nova}</span>} />;
+  };
+  // o registro ao lado mostra sempre o que a última leitura trouxe (a OP recém-faturada passa a "Faturada" sem sair do lugar)
+  const detalheDoItem = (i: ItemDaFila) => {
+    if (i.tipo === 'lote') return detalheDoLote(i.base);
+    if (i.tipo === 'os' || i.tipo === 'os-faturada') { const o = ordensOS.find(x => x.id === i.o.id); return o ? detalheDaOs(o, o.status === STATUS_OS_FATURADA) : <TituloVn sub="Já não está com o Fiscal.">{i.o.numero_os}</TituloVn>; }
+    const o = opls.find(x => x.id === i.o.id);
+    if (!o) return <TituloVn sub="Já não está com o Fiscal."><LinkOpl opl={i.o as Opl} currentUser={currentUser} /></TituloVn>;
+    return o.status_geral === 'Aguarda Emissao NF' ? detalheDaOp(o) : detalheDaFaturada(o);
+  };
+
+  const naTabela = ver === 'tabela';
+  const verAqui = naTabela ? 'fila' : mostrar;
+  const semItens = falhas.ops ? 'Não foi possível ler as OPs agora.' : busca ? 'Nada encontrado com essa busca.' : 'Nenhuma OP aguardando emissão de nota fiscal.';
+  const numeros = [
+    { rotulo: 'Notas pendentes', valor: totalPendentes, sub: `${aguardando.length} OP${aguardando.length!==1?'s':''} · ${osAguardando.length} OS` },
+    { rotulo: 'Notas emitidas', valor: totalEmitidas, sub: `${faturados.length} OP${faturados.length!==1?'s':''} · ${osFaturadas.length} OS, aguardando entrega` },
+    ...(resumoProntidao.total > 0 ? [{ rotulo: 'Dados fiscais completos', valor: resumoProntidao.prontas, tom: resumoProntidao.faltam ? 'atencao' as const : undefined,
+      sub: `de ${resumoProntidao.total} OP${resumoProntidao.total!==1?'s':''} aguardando nota${resumoProntidao.faltam ? ` · ${resumoProntidao.faltam} com dado faltando` : ''}` }] : []),
+  ].map(({ sub, valor, ...d }) => ({ ...d, valor: <>{valor}<small>{sub}</small></> }));
+
+  // Etapa 11 do plano de UX (30/09/2026) e visual novo (26/12/2026): só aparência; os cliques, as gravações e as regras de cima são as mesmas.
+  // O botão "Faturado" é o próximo passo do registro (principal); a devolução é a saída de exceção, não o caminho normal.
+  return (
+    <TelaVn className="acn-pcp acn-fis" rola={naTabela || verAqui !== 'fila'} barra={<>
+      <div className="acn-pcp-topo" data-aberta={!naTabela && verAqui === 'fila' && escolhido ? '' : undefined}>
+        <BarraVn direita={<>
+          {podeVerValores(currentUser) && <Botao pequeno icone={mdiPaperclip} onClick={() => setAnexandoPdf({})} aria-label="Anexar PDF de nota emitida" title="Para notas já emitidas: anexar o PDF que o Comercial abre pela OP">PDF de nota emitida</Botao>}
+          {podeCorrigirDataDaNota(currentUser) && <Botao pequeno icone={mdiCalendarEditOutline} onClick={() => setCorrigindoData({})} aria-label="Corrigir a data de uma nota emitida"
+            title="Procura uma nota já emitida (também as de OP já entregue) e corrige o dia em que ela foi emitida">Corrigir data de nota</Botao>}
+          {visao}
+        </>}>
+          {verAqui === 'fila' && <BuscaVn valor={busca} onChange={setBusca} data-busca-fila="" dica="Buscar por OP, OS, chassi, cliente ou nota" />}
+          {!naTabela && (
+            <Chips rotulo="O que mostrar" ativo={mostrar} onChange={mudarOQueMostra} itens={[
+              { id: 'fila', rotulo: 'Notas', contagem: totalPendentes + totalEmitidas, titulo: 'O que espera a nota e o que já tem nota e espera a entrega' },
+              { id: 'antecipado', rotulo: 'Antecipado', contagem: nAntecipadas, titulo: 'OPs liberadas para faturar antes de terminar a adaptação' },
+              { id: 'movimentos', rotulo: 'Movimentações', titulo: 'O que o Fiscal movimentou' },
+            ]} />
+          )}
+        </BarraVn>
+      </div>
+      <div className="acn-pcp-faixas">
+        {/* 7.x (24/11/2026): leitura que falha avisa em vermelho; a tela mantém o que já tinha e nunca mostra "nenhuma" no lugar de "não consegui ler" */}
+        {(falhas.ops || falhas.os || falhas.lotes || falhaEquipe) && (
+          <Faixa tom="erro" acao={<Botao pequeno variante="secundario" onClick={() => fetchAll()}>Tentar de novo</Botao>}>
+            {(falhas.ops || falhas.os || falhas.lotes) && <>Não foi possível ler {[falhas.ops && 'as OPs', falhas.os && 'as OS do SAC', falhas.lotes && 'as unidades dos lotes'].filter(Boolean).join(', ')} agora; o que está na tela pode estar desatualizado{falhas.lotes && unidadesDoLote === null ? ' e o faturamento de lote fica barrado até a leitura voltar' : ''}.</>}
+            {falhaEquipe && <>{(falhas.ops || falhas.os || falhas.lotes) ? ' ' : ''}Não foi possível conferir a equipe apontada em cada OP: o aviso "Equipe não apontada" pode não aparecer, e depois de faturar a equipe trava.</>}
+          </Faixa>
+        )}
+        {prontidao.erro && (
+          <Faixa tom="erro" acao={<Botao pequeno variante="secundario" onClick={prontidao.recarregar}>Tentar de novo</Botao>}>
+            Não foi possível conferir os dados fiscais das OPs agora ({prontidao.erro}); o selo "Pronta para a nota" fica de fora até a leitura voltar.
+          </Faixa>
         )}
       </div>
-      <div className="acn-fis-barra">
-        {podeVerValores(currentUser) && <Botao pequeno icone={mdiPaperclip} onClick={() => setAnexandoPdf({})} title="Para notas já emitidas: anexar o PDF que o Comercial abre pela OP">Anexar PDF de nota emitida</Botao>}
-        {podeCorrigirDataDaNota(currentUser) && <Botao pequeno icone={mdiCalendarEditOutline} onClick={() => setCorrigindoData({})}
-          title="Procura uma nota já emitida (também as de OP já entregue) e corrige o dia em que ela foi emitida">Corrigir a data de uma nota emitida</Botao>}
-      </div>
+    </>}>
 
-      {/* AGUARDANDO EMISSÃO */}
-      <div className="sec-card">
-        <div className="sec-hdr">
-          <span>OPs aguardando emissão de nota fiscal <Selo familia="atencao" ponto={false}>{filtrarOpls(aguardando, busca).length}</Selo></span>
-        </div>
-        <BuscaOplInput busca={busca} setBusca={setBusca} />
+      {/* Faturamento antecipado (08/10/2026): OPs que o Comercial liberou para faturar antes de terminar a adaptação. Fica montado: a contagem do filtro e a nota digitada não se perdem. */}
+      <FiscalAntecipadas currentUser={currentUser} escondido={!naTabela && verAqui !== 'antecipado'} dizerVazio={!naTabela} aoContar={setNAntecipadas} />
 
-        <div className="sec-body acn-rolagem">
-          {loading ? <div className="acn-empty">Carregando...</div> : aguardando.length === 0 ? (
-            <div className="acn-empty">{falhas.ops ? 'Não foi possível ler as OPs agora.' : 'Nenhuma OP aguardando emissão de nota fiscal.'}</div>
-          ) : (
-            <table className="acn-tabela">
-              <thead><tr>
-                <th></th><th>OP</th><th>Veículo</th><th>Qtd</th><th>Tipo de projeto</th><th>Cliente</th><th>Lib. comercial</th>
-                <th title="Seriais / nº de equipamentos, informados pelo Almoxarifado no kiting">Seriais</th><th title="NF-e de venda de material — informe esta, a de serviço ou as duas">NF-e (material)</th><th title="NFS-e de serviço — informe esta, a de material ou as duas">NFS-e (serviço)</th><th title="Dia em que a nota foi emitida. Deixe em hoje para registrar agora; escolha um dia anterior para lançar uma nota de mês passado.">Data da nota</th><th>Ação</th>
-              </tr></thead>
-              <tbody>
-                {basesDeLote.map(renderLote)}
-                {unicasAguardando.map(o => { const rems = remessasPorOp.get(o.id) || []; const porRem = rems.length >= 2 && oplsNfPorRemessa.has(o.id); return (
-                  <React.Fragment key={o.id}>
-                  <tr className={oplsNaoLidas.has(String(o.id)) ? 'acn-linha-nova' : ehLote(o) ? 'acn-linha-marca' : undefined}>
-                    <td>
-                      <input type="checkbox" checked={selecionados.has(o.id)} onChange={()=>toggleSelecionado(o.id)} />
-                    </td>
-                    <td>
-                      <LinkOpl opl={o} currentUser={currentUser} />
-                      {ehLote(o) && <div><Tag title="Faturada junto com as outras unidades do lote, numa NF-e só">Lote</Tag></div>}
-                      {situacaoEquipe && faltaApontar(o, situacaoEquipe[o.id]).algum && (
-                        <div>
-                          <Selo familia="atencao" ponto={false}
-                            title="Tem mão de obra lançada e ninguém apontado para recebê-la: sem isso não sai comissão. Depois de faturar, a equipe trava. Use ⋯ › Equipe.">
-                            Equipe não apontada
-                          </Selo>
-                        </div>
-                      )}
-                      {prontidao.mapa.get(o.id) && <div><SeloDaProntidao p={prontidao.mapa.get(o.id)} onClick={() => setVerProntidao(o)} /></div>}
-              {prontidao.mapa.get(o.id) && <div><SeloDoTipoDeNota op={o} catalogo={prontidao.catalogo} /></div>}
-              {/* 04/12/2026 ("Uma operação, dois CNPJ"): a nota de serviço desta OP sai por outro CNPJ (escolha da venda, na edição da OP) */}
-              {codigoDaEmpresa(o.faturamento_empresa_servico) && !mesmaEmpresa(o.faturamento_empresa_servico, o.faturamento_empresa) && (
-                <div><Selo familia="atencao" ponto={false} title="A nota de serviço (NFS-e) desta OP é emitida por outra empresa, não pela que fatura o material">NFS-e pela {rotuloDaEmpresa(o.faturamento_empresa_servico)}</Selo></div>
-              )}
-              <ValorAFaturar c={composicoes.get(o.id)} />
-              <RecadoAoFiscal texto={o.obs_fiscal} />
-                    </td>
-                    <td>
-                      <VeiculoOuEnvio o={o} />
-                    </td>
-                    <td><span className={'acn-num ' + ((o.quantidade||1)>1 ? 'acn-forte' : 'acn-fraco')}>{o.quantidade||1}</span></td>
-                    <td>{o.tipo_projeto}</td>
-                    <td>{o.cliente_nome || '—'}</td>
-                    <td className="acn-num">{fmtDt(o.data_liberacao_comercial)}</td>
-                    <td>
-                      {o.seriais_equipamentos ? (
-                        <div className="acn-nota-mono"><Linkify text={o.seriais_equipamentos} /></div>
-                      ) : (
-                        <Selo familia="atencao" ponto={false} title="Não informado pelo Almoxarifado no kiting: os seriais / nº dos equipamentos não foram preenchidos">Sem serial</Selo>
-                      )}
-                    </td>
-                    <td>
-                      <input className="acn-input acn-fis-nf"
-                        placeholder="NF-e (material)"
-                        value={porRem ? 'uma por remessa ↓' : (nfs[o.id] || '')}
-                        disabled={porRem}
-                        onChange={e => setNfs(prev => ({...prev,[o.id]:e.target.value}))}
-                        onKeyDown={e => e.key === 'Enter' && faturar(o)}
-                      />
-                      {!porRem && <CampoPdfDaNota tipo="nfe" numero={nfs[o.id]} arquivo={pdfs[`${o.id}:nfe`]} onChange={definirPdf(`${o.id}:nfe`)} desativado={faturandoId === o.id} />}
-                    </td>
-                    <td>
-                      <input className="acn-input acn-fis-nf"
-                        placeholder="NFS-e (serviço)"
-                        value={nfsServico[o.id] || ''}
-                        onChange={e => setNfsServico(prev => ({...prev,[o.id]:e.target.value}))}
-                        onKeyDown={e => e.key === 'Enter' && faturar(o)}
-                      />
-                      <CampoPdfDaNota tipo="nfse" numero={nfsServico[o.id]} arquivo={pdfs[`${o.id}:nfse`]} onChange={definirPdf(`${o.id}:nfse`)} desativado={faturandoId === o.id} />
-                    </td>
-                    <td>
-                      <CampoDataDaNota valor={datasNota[o.id]} onChange={(v: string) => setDatasNota(prev => ({ ...prev, [o.id]: v }))} onEnter={() => faturar(o)} />
-                    </td>
-                    <td>
-                      <div className="acn-acoes-linha">
-                        <Botao pequeno variante="primario" disabled={faturandoId===o.id} onClick={()=>faturar(o)}>
-                          {faturandoId===o.id ? '...' : 'Faturado'}
-                        </Botao>
-                        <MenuAcoes rotulo="Mais ações da OP" itens={[
-                          { rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) },
-                          { rotulo: 'Equipe (quem trabalhou)', icone: mdiAccountMultipleOutline, onClick: () => setModalEquipe(o), oculto: !podeEditarEquipeDaOp(currentUser) },
-                          { rotulo: 'Devolver ao Comercial', icone: mdiUndoVariant, perigo: true, onClick: () => { setModalDevolver(o); setObsDevolver(''); setCategoriaDevolver(''); } },
-                        ]} />
-                      </div>
-                    </td>
-                  </tr>
-                  {/* Remessas (fatia 5, entrega 2): a OP saiu em partes — uma NF-e para todas (o campo acima) ou uma por remessa */}
-                  {rems.length >= 2 && (
-                    <tr className="acn-linha-remessas" data-teste="linha-remessas">
-                      <td></td>
-                      <td colSpan={11}>
-                        <div className="acn-fis-remessas">
-                          <span className="acn-forte">Esta OP saiu em {rems.length} remessas</span>
-                          <label className="acn-fis-remessas-opcao">
-                            <input type="checkbox" checked={porRem}
-                              onChange={e => setOplsNfPorRemessa(prev => { const n = new Set(prev); e.target.checked ? n.add(o.id) : n.delete(o.id); return n; })} />
-                            {' '}Uma NF-e para cada remessa
-                          </label>
-                          {porRem ? rems.map(r => (
-                            <label key={r.id} className="acn-fis-remessa-nf">
-                              <span>Remessa {r.numero} ({r.unidades} un.)</span>
-                              <input className="acn-input acn-fis-nf" placeholder="NF-e da remessa" aria-label={`NF-e da remessa ${r.numero}`}
-                                value={nfsRemessa[r.id] || ''}
-                                onChange={e => setNfsRemessa(prev => ({...prev,[r.id]:e.target.value}))}
-                                onKeyDown={e => e.key === 'Enter' && faturar(o)} />
-                              <CampoPdfDaNota tipo="nfe" numero={nfsRemessa[r.id]} arquivo={pdfs[`rem:${r.id}:nfe`]} onChange={definirPdf(`rem:${r.id}:nfe`)} rotulo={`PDF da NF-e da remessa ${r.numero}`} />
-                            </label>
-                          )) : (
-                            <span className="acn-ajuda">Todas as remessas saem na NF-e informada acima.</span>
-                          )}
+      {!naTabela && verAqui === 'fila' && (
+        <ListaDetalhe<ItemDaFila> itens={itensDaFila} chave={chaveDoItem} escolhido={escolhido} onEscolher={setEscolhido} rotulo="fila" grupos={GRUPOS_DA_FILA} grupoDe={grupoDoItem}
+          linha={linhaDoItem} detalhe={detalheDoItem}
+          ladoDaLinha={i => i.tipo === 'op' && (
+            <label className="acn-fis-marcar" title="Marque para faturar várias OPs numa nota só"><input type="checkbox" checked={selecionados.has(i.o.id)} onChange={() => toggleSelecionado(i.o.id)} aria-label={`Marcar a ${i.o.opl}`} /></label>
+          )}
+          aviso={loading && !opls.length ? <div className="acn-empty">Carregando...</div> : !itensDaFila.length && <div className="acn-empty">{semItens}</div>}
+          semEscolha={
+            <div className="acn-pcp-inicio">
+              <p>Escolha uma OP, um lote ou uma OS da fila para informar a nota.</p>
+              <DadosVn dados={numeros} />
+            </div>
+          } />
+      )}
+      {!naTabela && verAqui === 'movimentos' && <><OplMovimentadas setor="Fiscal" aberto /><DemandaFooter setor="Fiscal" /></>}
+
+      {naTabela && (<>
+        {/* RESUMO — notas pendentes / emitidas (OPs + OS veiculares, tudo que está na fila agora) */}
+        <DadosVn dados={numeros} />
+
+        {/* AGUARDANDO EMISSÃO */}
+        <BlocoVn titulo={<>OPs aguardando emissão de nota fiscal ({visiveisAguardando.length})</>}>
+          <div className="acn-rolagem">
+            {loading ? <div className="acn-empty">Carregando...</div> : !visiveisAguardando.length ? (
+              <div className="acn-empty">{semItens}</div>
+            ) : (
+              <table className="acn-tabela acn-densa acn-fis-tabela">
+                <thead><tr>
+                  <th aria-label="Marcar"></th><th>OP</th><th>Veículo</th><th>Qtd</th><th>Tipo de projeto</th><th>Cliente</th><th>Lib. comercial</th>
+                  <th title="Seriais / nº de equipamentos, informados pelo Almoxarifado no kiting">Seriais</th><th title="NF-e de venda de material — informe esta, a de serviço ou as duas">NF-e (material)</th><th title="NFS-e de serviço — informe esta, a de material ou as duas">NFS-e (serviço)</th><th title={DICA_DA_DATA}>Data da nota</th><th>Ação</th>
+                </tr></thead>
+                <tbody>
+                  {basesDeLote.map(loteNaTabela)}
+                  {unicasAguardando.map(o => { const remessas = remessasDaOp(o); return (
+                    <React.Fragment key={o.id}>
+                      <tr className={oplsNaoLidas.has(String(o.id)) ? 'acn-linha-nova' : undefined}>
+                        <td><input type="checkbox" checked={selecionados.has(o.id)} onChange={()=>toggleSelecionado(o.id)} aria-label={`Marcar a ${o.opl}`} /></td>
+                        <td>{daOpNaCelula(o)}</td>
+                        <td><VeiculoOuEnvio o={o} /></td>
+                        <td>{quantidade(o)}</td>
+                        <td>{o.tipo_projeto}</td>
+                        <td>{o.cliente_nome || '—'}</td>
+                        <td className="acn-num">{fmtDt(o.data_liberacao_comercial)}</td>
+                        <td>{seriaisDaOp(o)}</td>
+                        <td>{campoNfe(o.id, () => faturar(o), { porRemessa: emRemessasSeparadas(o) })}</td>
+                        <td>{campoNfse(o.id, () => faturar(o))}</td>
+                        <td>{campoData(o.id, () => faturar(o))}</td>
+                        <td>
+                          <div className="acn-acoes-linha">
+                            <Botao pequeno variante="primario" disabled={faturandoId===o.id} onClick={()=>faturar(o)}>{faturandoId===o.id ? '...' : 'Faturado'}</Botao>
+                            {menuDaOp(o)}
+                          </div>
+                        </td>
+                      </tr>
+                      {remessas && <tr className="acn-linha-remessas"><td></td><td colSpan={11}>{remessas}</td></tr>}
+                    </React.Fragment>
+                  ); })}
+                </tbody>
+              </table>
+            )}
+          </div>
+        </BlocoVn>
+
+        {/* JÁ FATURADOS */}
+        {faturados.length > 0 && (
+          <BlocoVn titulo={<>Faturados, aguardando retirada/entrega ({faturadosNaBusca.length})</>}>
+            <div className="acn-rolagem">
+              <table className="acn-tabela acn-densa">
+                <thead><tr>
+                  <th>OP</th><th>Veículo</th><th>Cliente</th><th>Notas</th><th>Data de emissão</th><th>Resp. fiscal</th><th>Ação</th>
+                </tr></thead>
+                <tbody>
+                  {!faturadosNaBusca.length && <tr><td colSpan={7} className="acn-centro acn-fraco">Nada encontrado com essa busca.</td></tr>}
+                  {faturadosNaBusca.map(o => (
+                    <tr key={o.id} className={oplsNaoLidas.has(String(o.id)) ? 'acn-linha-nova' : undefined}>
+                      <td><LinkOpl opl={o} currentUser={currentUser} /></td>
+                      <td><VeiculoOuEnvio o={o} /></td>
+                      <td>{o.cliente_nome || '—'}</td>
+                      <td>{notasDaOp(o)}</td>
+                      <td className="acn-num">{fmtDt(o.data_emissao_nf)}</td>
+                      <td>{o.responsavel_fiscal || '—'}</td>
+                      <td>
+                        <div className="acn-acoes-linha">
+                          <Botao pequeno variante="primario" icone={mdiTruckCheckOutline} onClick={() => abrirEntrega(o)}>Confirmar entrega</Botao>
+                          <MenuAcoes rotulo="Mais ações da OP" itens={[
+                            { rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) },
+                            { rotulo: 'Corrigir a data da nota', icone: mdiCalendarEditOutline, onClick: () => setCorrigindoData({ op: o }), oculto: !podeCorrigirDataDaNota(currentUser) },
+                            { rotulo: 'Anexar PDF da nota', icone: mdiPaperclip, onClick: () => setAnexandoPdf({ op: o }), oculto: !podeVerValores(currentUser) },
+                          ]} />
                         </div>
                       </td>
                     </tr>
-                  )}
-                  </React.Fragment>
-                ); })}
-              </tbody>
-            </table>
-          )}
-        </div>
-      </div>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </BlocoVn>
+        )}
 
-      {/* JÁ FATURADOS */}
-      {faturados.length > 0 && (
-        <div className="sec-card">
-          <div className="sec-hdr">
-            <span>Faturados — aguardando retirada/entrega <Selo familia="ok" ponto={false}>{faturados.length}</Selo></span>
-          </div>
-          <div className="sec-body acn-rolagem">
-            <table className="acn-tabela">
-              <thead><tr>
-                <th>OP</th><th>Veículo</th><th>Cliente</th><th>Notas</th><th>Data de emissão</th><th>Resp. fiscal</th><th>Ação</th>
-              </tr></thead>
-              <tbody>
-                {faturados.map(o => (
-                  <tr key={o.id} className={oplsNaoLidas.has(String(o.id)) ? 'acn-linha-nova' : undefined}>
-                    <td><LinkOpl opl={o} currentUser={currentUser} /></td>
-                    <td>
-                      <VeiculoOuEnvio o={o} />
-                    </td>
-                    <td>{o.cliente_nome || '—'}</td>
-                    <td>
-                      {o.numero_nf && <Selo familia="ok" ponto={false} title="NF-e de venda de material">NF-e #{o.numero_nf}</Selo>}
-                      {o.numero_nf_servico && (
-                        <div className="acn-fis-selo-sub"><Selo familia="ok" ponto={false} title="NFS-e de serviço">NFS-e #{o.numero_nf_servico}</Selo></div>
-                      )}
-                      {/* OP que saiu em remessas com NF-e diferentes: qual nota levou cada remessa */}
-                      {(() => { const rs = remessasPorOp.get(o.id) || [];
-                        return rs.length >= 2 && new Set(rs.map(r => r.nf_numero).filter(Boolean)).size > 1
-                          ? <div className="acn-nota-mono" data-teste="nf-por-remessa">{rs.map(r => `Remessa ${r.numero}: NF-e ${r.nf_numero || '—'}`).join('\n')}</div> : null; })()}
-                      {!pdfsDosFaturados.erro && <PdfsDaOpFaturada op={o} linhas={pdfsDosFaturados.linhas} currentUser={currentUser} onAnexar={() => setAnexandoPdf({ op: o })} />}
-                      {o.observacoes_faturamento && (
-                        <div className="acn-nota-mono"><b>NF em lote:</b>{'\n'}{o.observacoes_faturamento}</div>
-                      )}
-                    </td>
-                    <td className="acn-num">{fmtDt(o.data_emissao_nf)}</td>
-                    <td>{o.responsavel_fiscal || '—'}</td>
-                    <td>
-                      <div className="acn-acoes-linha">
-                        <Botao pequeno variante="primario" icone={mdiTruckCheckOutline} onClick={()=>{setModalEntregue(o);setNomeRecebeu('');}}>Confirmar entrega</Botao>
-                        <MenuAcoes rotulo="Mais ações da OP" itens={[
-                          { rotulo: 'Ver detalhes', icone: mdiEyeOutline, onClick: () => setModalVer(o) },
-                          { rotulo: 'Corrigir a data da nota', icone: mdiCalendarEditOutline, onClick: () => setCorrigindoData({ op: o }), oculto: !podeCorrigirDataDaNota(currentUser) },
-                          { rotulo: 'Anexar PDF da nota', icone: mdiPaperclip, onClick: () => setAnexandoPdf({ op: o }), oculto: !podeVerValores(currentUser) },
-                        ]} />
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+        {/* OS DE MANUTENÇÃO VEICULAR — AGUARDANDO EMISSÃO */}
+        {osAguardando.length > 0 && (
+          <BlocoVn titulo={<>OS aguardando emissão de nota fiscal ({osAguardandoNaBusca.length})</>}>
+            <div className="acn-rolagem">
+              <table className="acn-tabela acn-densa">
+                <thead><tr><th>Nº OS</th><th>Cliente</th><th>Veículo / equipamento</th><th>Faturar para</th><th>Valor</th><th>NF-e (material)</th><th>NFS-e (serviço)</th><th title={DICA_DA_DATA}>Data da nota</th><th>Ação</th></tr></thead>
+                <tbody>
+                  {!osAguardandoNaBusca.length && <tr><td colSpan={9} className="acn-centro acn-fraco">Nada encontrado com essa busca.</td></tr>}
+                  {osAguardandoNaBusca.map(o => (
+                    <tr key={o.id} className={osNaoLidas.has(String(o.id)) ? 'acn-linha-nova' : undefined}>
+                      <td><strong className="acn-forte">{o.numero_os}</strong></td>
+                      <td>{o.cliente_nome || '—'}</td>
+                      <td>{equipamentoDaOs(o)}</td>
+                      <td>{faturarPara(o)}</td>
+                      <td className="acn-num" data-teste="valor-da-os">{valorDaOs(o)}</td>
+                      <td>{campoNfe(o.id, () => faturarOS(o), { semPdf: true })}</td>
+                      <td>{campoNfse(o.id, () => faturarOS(o), { semPdf: true })}</td>
+                      <td>{campoData(o.id, () => faturarOS(o))}</td>
+                      <td><div className="acn-acoes-linha"><Botao pequeno variante="primario" icone={mdiReceiptTextCheckOutline} disabled={faturandoId===o.id} onClick={()=>faturarOS(o)}>{faturandoId===o.id ? '...' : 'Faturado'}</Botao></div></td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </BlocoVn>
+        )}
 
-      {/* OS DE MANUTENÇÃO VEICULAR — AGUARDANDO EMISSÃO */}
-      {osAguardando.length > 0 && (
-        <div className="sec-card">
-          <div className="sec-hdr">
-            <span>OS aguardando emissão de nota fiscal <Selo familia="atencao" ponto={false}>{osAguardando.length}</Selo></span>
-          </div>
-          <div className="sec-body acn-rolagem">
-            <table className="acn-tabela">
-              <thead><tr><th>Nº OS</th><th>Cliente</th><th>Veículo / equipamento</th><th>Faturar para</th><th>Valor</th><th>NF-e (material)</th><th>NFS-e (serviço)</th><th title="Dia em que a nota foi emitida. Deixe em hoje para registrar agora; escolha um dia anterior para lançar uma nota de mês passado.">Data da nota</th><th>Ação</th></tr></thead>
-              <tbody>
-                {osAguardando.map(o => (
-                  <tr key={o.id} className={osNaoLidas.has(String(o.id)) ? 'acn-linha-nova' : undefined}>
-                    <td><strong className="acn-forte">{o.numero_os}</strong></td>
-                    <td>{o.cliente_nome || '—'}</td>
-                    <td>
-                      {(() => { const e = equipamentoDaOsParaOFiscal(o as OrdemSac); return (
-                        <div className="acn-duas">
-                          <span>{semDado(e.titulo) ? <Selo familia="atencao" ponto={false}>{o.is_manutencao_veicular ? 'sem modelo' : 'sem equipamento'}</Selo> : e.titulo}</span>
-                          <small>{semDado(e.detalhe) ? (o.is_manutencao_veicular ? <Selo familia="atencao" ponto={false}>sem chassi</Selo> : null) : e.detalhe}</small>
-                        </div>); })()}
-                    </td>
-                    <td>
-                      <div className="acn-duas" data-teste="faturar-para">
-                        <span>{o.razao_social_faturamento || o.cliente_nome || '—'}</span>
-                        <small>{semDado(o.cnpj_faturamento || o.cpf_cnpj) ? <Selo familia="atencao" ponto={false}>sem CPF/CNPJ</Selo> : (o.cnpj_faturamento || o.cpf_cnpj)}</small>
-                      </div>
-                    </td>
-                    <td className="acn-num" data-teste="valor-da-os">{currentUser?.ver_valores === false ? '—' : (o.valor_total ?? o.valor_orcamento) == null ? '—' : Number(o.valor_total ?? o.valor_orcamento).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}</td>
-                    <td>
-                      <input className="acn-input acn-fis-nf-os" placeholder="NF-e (material)"
-                        value={nfs[o.id] || ''}
-                        onChange={e => setNfs(prev => ({...prev,[o.id]:e.target.value}))}
-                        onKeyDown={e => e.key === 'Enter' && faturarOS(o)} />
-                    </td>
-                    <td>
-                      <input className="acn-input acn-fis-nf-os" placeholder="NFS-e (serviço)"
-                        value={nfsServico[o.id] || ''}
-                        onChange={e => setNfsServico(prev => ({...prev,[o.id]:e.target.value}))}
-                        onKeyDown={e => e.key === 'Enter' && faturarOS(o)} />
-                    </td>
-                    <td>
-                      <CampoDataDaNota valor={datasNota[o.id]} onChange={(v: string) => setDatasNota(prev => ({ ...prev, [o.id]: v }))} onEnter={() => faturarOS(o)} />
-                    </td>
-                    <td>
-                      <div className="acn-acoes-linha">
-                        <Botao pequeno variante="primario" icone={mdiReceiptTextCheckOutline} disabled={faturandoId===o.id} onClick={()=>faturarOS(o)}>{faturandoId===o.id ? '...' : 'Faturado'}</Botao>
-                      </div>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
+        {/* OS DE MANUTENÇÃO VEICULAR — JÁ FATURADAS */}
+        {osFaturadas.length > 0 && (
+          <BlocoVn titulo={<>OS faturadas, aguardando entrega ({osFaturadasNaBusca.length})</>}>
+            <div className="acn-rolagem">
+              <table className="acn-tabela acn-densa">
+                <thead><tr><th>Nº OS</th><th>Cliente</th><th>Notas</th><th>Data de emissão</th><th>Resp. fiscal</th></tr></thead>
+                <tbody>
+                  {!osFaturadasNaBusca.length && <tr><td colSpan={5} className="acn-centro acn-fraco">Nada encontrado com essa busca.</td></tr>}
+                  {osFaturadasNaBusca.map(o => (
+                    <tr key={o.id} className={osNaoLidas.has(String(o.id)) ? 'acn-linha-nova' : undefined}>
+                      <td><strong className="acn-forte">{o.numero_os}</strong></td>
+                      <td>{o.cliente_nome || '—'}</td>
+                      <td>{notasDaOs(o)}</td>
+                      <td className="acn-num">{fmtDt(o.data_emissao_nf)}</td>
+                      <td>{o.responsavel_fiscal || '—'}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </BlocoVn>
+        )}
 
-      {/* OS DE MANUTENÇÃO VEICULAR — JÁ FATURADAS */}
-      {osFaturadas.length > 0 && (
-        <div className="sec-card">
-          <div className="sec-hdr">
-            <span>OS faturadas — aguardando entrega <Selo familia="ok" ponto={false}>{osFaturadas.length}</Selo></span>
-          </div>
-          <div className="sec-body acn-rolagem">
-            <table className="acn-tabela">
-              <thead><tr><th>Nº OS</th><th>Cliente</th><th>Notas</th><th>Data de emissão</th><th>Resp. fiscal</th></tr></thead>
-              <tbody>
-                {osFaturadas.map(o => (
-                  <tr key={o.id} className={osNaoLidas.has(String(o.id)) ? 'acn-linha-nova' : undefined}>
-                    <td><strong className="acn-forte">{o.numero_os}</strong></td>
-                    <td>{o.cliente_nome || '—'}</td>
-                    <td>
-                      {o.numero_nf && <Selo familia="ok" ponto={false} title="NF-e de venda de material">NF-e #{o.numero_nf}</Selo>}
-                      {o.numero_nf_servico && (
-                        <div className="acn-fis-selo-sub"><Selo familia="ok" ponto={false} title="NFS-e de serviço">NFS-e #{o.numero_nf_servico}</Selo></div>
-                      )}
-                    </td>
-                    <td className="acn-num">{fmtDt(o.data_emissao_nf)}</td>
-                    <td>{o.responsavel_fiscal || '—'}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      <OplMovimentadas setor="Fiscal" />
-      <DemandaFooter setor="Fiscal" />
+        <OplMovimentadas setor="Fiscal" />
+        <DemandaFooter setor="Fiscal" />
+      </>)}
 
       {/* BARRA DE OPs AVULSAS — uma NF-e para várias vendas marcadas à mão. O lote tem o bloco próprio, com a nota no cabeçalho. */}
       {selecionados.size > 0 && (
         <div className="acn-barra-selecao">
           <strong className="acn-num">{selecionados.size} selecionada{selecionados.size!==1?'s':''}</strong>
-          <input className="acn-input acn-fis-nf-barra" placeholder="NF-e (material)"
+          <input className="acn-input acn-fis-nf-barra" placeholder="NF-e (material)" aria-label="NF-e (material) das marcadas"
             value={nfLote} onChange={e=>setNfLote(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && faturarSelecionados()} />
           <CampoPdfDaNota tipo="nfe" numero={nfLote} arquivo={pdfs['barra:nfe']} onChange={definirPdf('barra:nfe')} desativado={faturandoLote} />
-          <input className="acn-input acn-fis-nf-barra" placeholder="NFS-e (serviço)"
+          <input className="acn-input acn-fis-nf-barra" placeholder="NFS-e (serviço)" aria-label="NFS-e (serviço) das marcadas"
             title="Nota de serviço — informe uma das duas notas, ou as duas"
             value={nfServicoLote} onChange={e=>setNfServicoLote(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && faturarSelecionados()} />
@@ -1025,10 +1164,10 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
       )}
 
       {verProntidao && (
-        <Janela titulo={`Dados fiscais — ${verProntidao.opl}`} pequena onClose={() => setVerProntidao(null)}
+        <JanelaVn titulo={`Dados fiscais — ${verProntidao.opl}`} tamanho="pequena" onFechar={() => setVerProntidao(null)}
           rodape={<Botao onClick={() => setVerProntidao(null)}>Fechar</Botao>}>
           <DetalheDaProntidao p={prontidao.mapa.get(verProntidao.id)} aoIrAosCadastros={aoIrAosCadastros ? () => { setVerProntidao(null); aoIrAosCadastros(); } : undefined} />
-        </Janela>
+        </JanelaVn>
       )}
       {modalVer && <OplDetalheModal opl={modalVer} onClose={()=>setModalVer(null)} currentUser={currentUser} />}
       {corrigindoData && <CorrigirDataDaNotaModal currentUser={currentUser} inicial={corrigindoData.op || null} onClose={() => setCorrigindoData(null)} onCorrigida={() => fetchAll(true)} />}
@@ -1038,50 +1177,50 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
           aoFechar={()=>{ setModalEquipe(null); fetchAll(true); }} />
       )}
 
-      {/* MODAL DEVOLVER AO COMERCIAL */}
       {modalDevolver && (
-        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setModalDevolver(null);}}>
-          <div className="modal-box">
-            <div className="modal-title">Devolver ao Comercial — {modalDevolver.opl}</div>
-            <label className="acn-label" htmlFor="fis-dev-categoria">Categoria *</label>
-            <select id="fis-dev-categoria" className="acn-input acn-fis-dev-cat" value={categoriaDevolver} onChange={e => setCategoriaDevolver(e.target.value)}>
-              <option value="">Escolha…</option>
-              {CATEGORIAS_DO_FISCAL.map(c => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
-            </select>
-            <label className="acn-label">Inconsistência encontrada *</label>
-            <textarea className="acn-input acn-fis-modal-texto" rows={3}
-              placeholder="Descreva o que precisa ser corrigido pelo Comercial..."
-              value={obsDevolver} onChange={e=>setObsDevolver(e.target.value)} autoFocus />
-            <div className="acn-fis-modal-rodape">
-              <Botao variante="secundario" onClick={()=>setModalDevolver(null)}>Cancelar</Botao>
-              <Botao variante="perigo" className="acn-fis-confirma" disabled={gravandoModal} onClick={devolverComercial}>{gravandoModal ? 'Devolvendo...' : 'Confirmar devolução'}</Botao>
+        <JanelaVn titulo={`Devolver ao Comercial — ${modalDevolver.opl}`} tamanho="pequena" onFechar={() => setModalDevolver(null)} rodape={<>
+          <Botao variante="perigo" disabled={gravandoModal} onClick={devolverComercial}>{gravandoModal ? 'Devolvendo...' : 'Confirmar devolução'}</Botao>
+          <Botao variante="secundario" onClick={()=>setModalDevolver(null)}>Cancelar</Botao>
+        </>}>
+          <div className="acn-pcp-campos">
+            <div>
+              <label className="acn-label" htmlFor="fis-dev-categoria">Categoria *</label>
+              <select id="fis-dev-categoria" className="acn-input" value={categoriaDevolver} onChange={e => setCategoriaDevolver(e.target.value)}>
+                <option value="">Escolha…</option>
+                {CATEGORIAS_DO_FISCAL.map(c => <option key={c.id} value={c.id}>{c.rotulo}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="acn-label" htmlFor="fis-dev-motivo">Inconsistência encontrada *</label>
+              <textarea id="fis-dev-motivo" className="acn-input" rows={4}
+                placeholder="Descreva o que precisa ser corrigido pelo Comercial..."
+                value={obsDevolver} onChange={e=>setObsDevolver(e.target.value)} autoFocus />
             </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
 
-      {/* MODAL CONFIRMAR ENTREGA */}
       {modalEntregue && (
-        <div className="modal-overlay" onClick={e=>{if(e.target===e.currentTarget)setModalEntregue(null);}}>
-          <div className="modal-box">
-            <div className="modal-title">Confirmar entrega — {modalEntregue.opl}</div>
-            <div className="acn-fraco acn-fis-modal-notas">
+        <JanelaVn titulo={`Confirmar entrega — ${modalEntregue.opl}`} tamanho="pequena" onFechar={() => setModalEntregue(null)} rodape={<>
+          <Botao variante="primario" disabled={gravandoModal} onClick={confirmarEntrega}>{gravandoModal ? 'Gravando...' : 'Confirmar entrega'}</Botao>
+          <Botao variante="secundario" onClick={()=>setModalEntregue(null)}>Cancelar</Botao>
+        </>}>
+          <div className="acn-pcp-campos">
+            <div className="acn-fraco">
               {modalEntregue.numero_nf && <>NF-e: <strong className="acn-forte">#{modalEntregue.numero_nf}</strong></>}
               {modalEntregue.numero_nf && modalEntregue.numero_nf_servico && ' · '}
               {modalEntregue.numero_nf_servico && <>NFS-e: <strong className="acn-forte">#{modalEntregue.numero_nf_servico}</strong></>}
             </div>
             <SeriaisDaOp texto={modalEntregue.seriais_equipamentos} />
-            <label className="acn-label">Nome completo de quem recebeu o equipamento</label>
-            <input className="acn-input acn-fis-modal-nome"
-              autoFocus placeholder="Nome do receptor" value={nomeRecebeu} onChange={e=>setNomeRecebeu(e.target.value)} onKeyDown={e=>e.key==='Enter'&&confirmarEntrega()} />
-            <div className="acn-fis-modal-rodape">
-              <Botao variante="secundario" onClick={()=>setModalEntregue(null)}>Cancelar</Botao>
-              <Botao variante="primario" className="acn-fis-confirma" disabled={gravandoModal} onClick={confirmarEntrega}>{gravandoModal ? 'Gravando...' : 'Confirmar entrega'}</Botao>
+            <div>
+              <label className="acn-label" htmlFor="fis-recebeu">Nome completo de quem recebeu o equipamento</label>
+              <input id="fis-recebeu" className="acn-input"
+                autoFocus placeholder="Nome do receptor" value={nomeRecebeu} onChange={e=>setNomeRecebeu(e.target.value)} onKeyDown={e=>e.key==='Enter'&&confirmarEntrega()} />
             </div>
           </div>
-        </div>
+        </JanelaVn>
       )}
-    </div>
+    </TelaVn>
   );
 }
 
@@ -1090,8 +1229,8 @@ function FaturamentoDoFiscal({ currentUser, aoIrAosCadastros }: { currentUser: U
 export default function FiscalTab({ currentUser }: { currentUser: UsuarioLogado }) {
   const [aba, setAba] = useAbaNoEndereco({ tela: 'fiscal' });
   return (
-    <div>
-      <Abas ativa={aba} onChange={setAba} itens={[
+    <div className="acn-vn acn-vn-tela acn-fis-moldura">
+      <AbasVn ativa={aba} onChange={setAba} itens={[
         { id: 'faturamento', rotulo: 'Faturamento', titulo: 'As OPs e OS que esperam a nota, a emissão e a entrega' },
         { id: 'arquivo', rotulo: 'Notas emitidas', titulo: 'As notas guardadas: busca, situação, ligação com a OP e vigia da numeração' },
         { id: 'entrada', rotulo: 'Notas de entrada', titulo: 'As notas que os fornecedores emitiram contra a ACN e a DETECH: solte os XMLs, confira e guarde' },
@@ -1101,12 +1240,17 @@ export default function FiscalTab({ currentUser }: { currentUser: UsuarioLogado 
         { id: 'estoque_empresa', rotulo: 'Estoque por empresa', titulo: 'Quando uma empresa usou o material que a outra comprou, e o que cada uma comprou e usou' },
       ]} />
       {aba === 'faturamento' && <FaturamentoDoFiscal currentUser={currentUser} aoIrAosCadastros={() => setAba('cadastros')} />}
-      {aba === 'cadastros' && <FiscalCadastrosTela currentUser={currentUser} />}
-      {aba === 'arquivo' && <FiscalArquivoTela currentUser={currentUser} aoIrAoConferidor={() => setAba('conferidor')} />}
-      {aba === 'entrada' && <FiscalEntradaTela currentUser={currentUser} />}
-      {aba === 'veiculos' && <FiscalVeiculosTela currentUser={currentUser} tela="fiscal" />}
-      {aba === 'conferidor' && <FiscalConferidorTela currentUser={currentUser} />}
-      {aba === 'estoque_empresa' && <EstoquePorEmpresaTela />}
+      {/* as outras abas ainda têm o desenho de antes por dentro (próximas fatias da etapa 21) */}
+      {aba !== 'faturamento' && (
+        <TelaVn rola>
+          {aba === 'cadastros' && <FiscalCadastrosTela currentUser={currentUser} />}
+          {aba === 'arquivo' && <FiscalArquivoTela currentUser={currentUser} aoIrAoConferidor={() => setAba('conferidor')} />}
+          {aba === 'entrada' && <FiscalEntradaTela currentUser={currentUser} />}
+          {aba === 'veiculos' && <FiscalVeiculosTela currentUser={currentUser} tela="fiscal" />}
+          {aba === 'conferidor' && <FiscalConferidorTela currentUser={currentUser} />}
+          {aba === 'estoque_empresa' && <EstoquePorEmpresaTela />}
+        </TelaVn>
+      )}
     </div>
   );
 }

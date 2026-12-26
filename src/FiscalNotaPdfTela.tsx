@@ -5,6 +5,8 @@ import { mdiClose, mdiFilePdfBox, mdiPaperclip } from '@mdi/js';
 import Icone from './Icone';
 import { LinkDeArquivo } from './ArquivoPrivadoTela';
 import { Botao, Faixa, Selo } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-fiscal.css';
 import { confirmar, mostrarAviso } from './Feedback';
 import { logChange } from './AuditSystem';
 import { podeVerValores } from './utils/permissoes';
@@ -170,13 +172,13 @@ export function ModalAnexarPdfDaNota({ currentUser, inicial = null, onClose, onA
     } finally { trava.current = false; setSalvando(false); }
   };
 
+  const rodape = <>
+    {escolhida && <Botao variante="primario" icone={mdiPaperclip} disabled={!pronto} onClick={anexar}>{salvando ? 'Anexando...' : 'Anexar PDF'}</Botao>}
+    <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
+  </>;
   return (
-    <div className="modal-overlay" onClick={e => { if (e.target === e.currentTarget && !salvando && !escolhidos.length) onClose(); }}>
-      <div className="modal-box acn-modal-cadastro" role="dialog" aria-label="Anexar PDF de nota emitida" data-teste="anexar-pdf-da-nota">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiFilePdfBox} size={16} /> Anexar PDF de nota emitida</span>
-        </div>
-        <div className="acn-modal-corpo acn-form-cheio">
+    <JanelaVn titulo="Anexar PDF de nota emitida" nome="Anexar PDF de nota emitida" teste="anexar-pdf-da-nota" tamanho="media" onFechar={() => { if (!salvando) onClose(); }} rodape={rodape}>
+        <div className="acn-form-cheio acn-fis-jan">
           {!escolhida && (
             <>
               <div className="form-group">
@@ -253,11 +255,6 @@ export function ModalAnexarPdfDaNota({ currentUser, inicial = null, onClose, onA
             </>
           )}
         </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onClose} disabled={salvando}>Cancelar</Botao>
-          {escolhida && <Botao variante="primario" icone={mdiPaperclip} disabled={!pronto} onClick={anexar}>{salvando ? 'Anexando...' : 'Anexar PDF'}</Botao>}
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

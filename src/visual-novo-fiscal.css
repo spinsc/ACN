@@ -1,0 +1,49 @@
+/* VISUAL NOVO: Fiscal (etapa 21 do PLANO_VISUAL_NOVO.md, 26/12/2026). A barra, as faixas e as caixas são as do PCP (visual-novo-pcp.css). */
+.acn-fis-moldura > .acn-vn-tela { flex: 1 1 auto; height: auto; min-height: 0; }
+.acn-fis-moldura:has(> .acn-vn-rola) { height: auto; min-height: 100%; }
+.acn-fis-moldura > .acn-vn-tela.acn-fis:not(.acn-vn-rola) { min-height: 560px; }
+.acn-fis .acn-pcp-faixas:empty { display: none; }
+.acn-vn-rola.acn-fis > .acn-pcp-topo { margin: 0; }
+.acn-fis .acn-vn-dados dd > small { display: block; font-size: 12px; font-weight: 400; color: var(--acn-vn-apagado); }
+
+.acn-fis-selos { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; margin: 4px 0; min-width: 0; }
+.acn-fis-selos:empty { display: none; }
+.acn-vn .acn-fis-lote-resumo { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; font-size: 13px; }
+.acn-vn .acn-fis-marcar { display: grid; place-items: center; width: 40px; height: 40px; cursor: pointer; }
+.acn-fis input[type=checkbox] { width: 18px; height: 18px; accent-color: var(--acn-vn-acao); }
+
+/* os campos da nota, ao lado da fila */
+.acn-fis-campos { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px 16px; }
+.acn-fis-campos > div { min-width: 0; }
+.acn-fis-campos .acn-label { display: block; margin: 0 0 4px; font-weight: 700; }
+html body .acn-vn .acn-fis-campos .acn-input:not(#acn) { width: 100%; min-height: 42px; box-sizing: border-box; font-size: 15px; }
+.acn-vn .acn-pdfnf { max-width: 100%; }
+.acn-vn .acn-pdfnf-nome { min-width: 0; max-width: 220px; font-size: 13px; }
+.acn-vn .acn-pdfnf-link { color: var(--acn-vn-link); }
+.acn-vn .acn-pcp-caixa .acn-fis-remessas { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--acn-vn-linha-2); font-size: 13px; }
+.acn-vn .acn-fis-remessa-nf { flex-wrap: wrap; }
+
+/* as unidades do lote */
+.acn-fis-unidades { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.acn-fis-unidades > li { min-width: 0; padding: 10px 14px; border: 1px solid var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha); }
+.acn-fis-unidades > li[data-nova] { border-left: 5px solid var(--acn-vn-link); }
+.acn-fis-unidade-cab { display: grid; grid-template-columns: 24px minmax(0, 1fr) auto; gap: 8px; align-items: start; }
+.acn-fis-unidade-cab > input { margin: 7px 0 0; }
+.acn-fis-unidade-dados { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr)); gap: 6px 14px; margin-top: 6px; padding: 6px 0 0 32px; border-top: 1px solid var(--acn-vn-linha-2); font-size: 13px; overflow-wrap: anywhere; }
+.acn-fis-unidade-dados > div { min-width: 0; }
+.acn-fis-unidade-dados small { display: block; font-size: 12px; color: var(--acn-vn-apagado); }
+
+.acn-fis-jan { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-content: start; }
+.acn-fis-jan .form-group { margin: 0; }
+.acn-fis-jan > * { min-width: 0; }
+@media (max-width: 639.98px) { .acn-fis-unidade-dados { padding-left: 0; } }
+
+/* o que se clica com altura de clique, letra de 12 px e contraste (R14) */
+.acn-vn .acn-fis-selos .acn-selo.clicavel, .acn-vn .acn-pdfnf-lista .acn-selo.clicavel { min-height: 32px; }
+.acn-fis .acn-tag { font-size: 12px !important; height: auto; min-height: 22px; }
+.acn-fis .acn-fis-unidade-cab .acn-ats-link { display: inline-flex; align-items: center; min-height: 32px; }
+body.dark .acn-fis :is(td, small) .acn-selo[data-acn-familia=atencao]:not(#acn) { background: var(--acn-vn-atencao-fundo) !important; color: var(--acn-vn-atencao) !important; }
+@media (pointer: coarse) {
+  .acn-vn .acn-fis-selos .acn-selo.clicavel, .acn-vn .acn-pdfnf-lista .acn-selo.clicavel, .acn-fis .acn-fis-unidade-cab .acn-ats-link { min-height: 40px; }
+}
+html body .acn-vn.acn-fis .acn-rolagem table:not(.acn-tab-cartoes):not(#acn) { overflow: visible; }   /* a coluna de ações fica presa à direita, e no celular a tabela das OS rola */
