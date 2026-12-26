@@ -4,9 +4,10 @@
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useState, useEffect, useMemo } from 'react';
 import { Botao, Faixa } from './Interface';
+import { CartaoVn } from './VisualNovo';   // visual novo (etapa 14, 25/12/2026)
 import { confirmar, mostrarAviso } from './Feedback';
 import Icone from './Icone';
-import { calcularRota, nomeCurto } from './ViagemRota';
+import { calcularRota, nomeCurto, type PernaDaRota } from './ViagemRota';
 import { calcularViagem, fmtKm, fmtHoras, fmtReais } from './ViagemCalculo';
 import { CampoNumero } from './ViagemCampos';
 import { BuscaDeEndereco, ColarEnderecos, ListaDeLinhas, abrirImpressao } from './ViagemEntradas';
@@ -17,6 +18,7 @@ import {
 } from './ViagemSimulador';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { Parada, VeiculoDaFrota } from './ViagemTipos';
 import { mdiClose, mdiArrowUp, mdiArrowDown, mdiRefresh, mdiContentCopy, mdiPrinterOutline, mdiMapMarker, mdiPlus, mdiEraser } from '@mdi/js';
 
 const lerLembrados = () => { try { return lerValoresLembrados(localStorage.getItem(CHAVE_DOS_VALORES_LEMBRADOS)); } catch { return {}; } };
@@ -25,7 +27,7 @@ export default function SimuladorDeViagem({ currentUser, aoCriarViagem }: { curr
   const [v, setV] = useState<Livre>(() => simulacaoVazia(lerLembrados()));
   const [calculando, setCalculando] = useState(false);
   const [erroRota, setErroRota] = useState('');
-  const [frota, setFrota] = useState<Livre[]>([]);
+  const [frota, setFrota] = useState<VeiculoDaFrota[]>([]);
   const [erroFrota, setErroFrota] = useState('');
   const [veiculoId, setVeiculoId] = useState('');
   const mexeu = React.useRef(false);   // só guarda os valores lembrados depois de a pessoa mexer (abrir a tela não regrava o que já estava guardado)
@@ -50,7 +52,7 @@ export default function SimuladorDeViagem({ currentUser, aoCriarViagem }: { curr
     [l[i], l[j]] = [l[j], l[i]];
     return { ...x, paradas: l };
   });
-  const mudarParada = (id: string, campo: string, valor: unknown) => set('paradas', v.paradas.map((p: Livre) => (p.id === id ? { ...p, [campo]: valor } : p)));
+  const mudarParada = (id: string, campo: string, valor: unknown) => set('paradas', v.paradas.map((p: Parada) => (p.id === id ? { ...p, [campo]: valor } : p)));
 
   const calcular = async () => {
     setErroRota(''); setCalculando(true);
@@ -79,12 +81,11 @@ export default function SimuladorDeViagem({ currentUser, aoCriarViagem }: { curr
   const podeCriar = !!aoCriarViagem && permissoesDaViagem(currentUser).base;
 
   return (
-    <div className="acn-vg-corpo acn-vg-sim">
+    <div className="acn-vgn-corpo acn-vg-sim">
       <Faixa tom="info">Simulador de orçamento: use para estimar o custo de uma viagem <strong>sem criar a viagem</strong>. Nada que você preenche aqui é gravado no sistema; o combustível, o consumo, a diária e os demais valores que você digitar ficam lembrados neste computador para a próxima simulação.</Faixa>
       <div className="acn-vg-sim-cols">
         <div className="acn-vg-sim-entrada">
-          <div className="acn-quadro">
-            <div className="acn-quadro-titulo">DADOS DA SIMULAÇÃO</div>
+          <CartaoVn titulo="Dados da simulação">
             <div className="acn-vg-grade">
               <div className="acn-vg-campo acn-vg-largo"><label className="acn-label">Título (opcional)</label>
                 <input className="acn-input" aria-label="Título da simulação" placeholder="Ex.: Entrega e treinamento — Prefeitura de Sorocaba" value={v.titulo} onChange={e => set('titulo', e.target.value)} /></div>
@@ -102,29 +103,28 @@ export default function SimuladorDeViagem({ currentUser, aoCriarViagem }: { curr
                 <div className="acn-ajuda">A frota não guarda o consumo: digite o do carro em "Consumo do veículo".</div>
                 {erroFrota && <div className="acn-vg-erro">Não foi possível ler a frota ({erroFrota}).</div>}</div>
             </div>
-          </div>
+          </CartaoVn>
 
-          <div className="acn-quadro">
-            <div className="acn-quadro-titulo">ROTEIRO</div>
+          <CartaoVn titulo="Roteiro">
             <div className="acn-vg-campo"><label className="acn-label">Saída (origem) *</label>
               {v.origem
                 ? <div className="acn-vg-ponto"><Icone path={mdiMapMarker} size={15} /> <span title={v.origem.texto}>{nomeCurto(v.origem.texto)}</span>
                     <Botao variante="discreto" pequeno onClick={() => set('origem', null)}>trocar</Botao></div>
-                : <BuscaDeEndereco rotulo="Buscar o ponto de saída" placeholder="Endereço ou cidade de saída, ex.: Itatiba, SP" onEscolher={(p: Livre) => set('origem', p)} />}
+                : <BuscaDeEndereco rotulo="Buscar o ponto de saída" placeholder="Endereço ou cidade de saída, ex.: Itatiba, SP" onEscolher={(p) => set('origem', p)} />}
             </div>
             <div className="acn-vg-campo"><label className="acn-label">Paradas ({v.paradas.length})</label>
-              {v.paradas.map((p: Livre, i: number) => (
+              {v.paradas.map((p: Parada, i: number) => (
                 <div key={p.id} className="acn-vg-parada">
                   <span className="acn-vg-n">{i + 1}</span>
                   <span className="acn-vg-parada-nome" title={p.texto}>{nomeCurto(p.texto)}</span>
                   <div className="acn-vg-parada-dias"><CampoNumero rotulo="" valor={p.dias || 0} inteiro sufixo="dia(s) no local" onChange={(n: number) => mudarParada(p.id, 'dias', Math.max(0, n))} /></div>
                   <Botao variante="discreto" pequeno icone={mdiArrowUp} aria-label={`Subir a parada ${i + 1}`} title="Subir" disabled={i === 0} onClick={() => mover(i, -1)} />
                   <Botao variante="discreto" pequeno icone={mdiArrowDown} aria-label={`Descer a parada ${i + 1}`} title="Descer" disabled={i === v.paradas.length - 1} onClick={() => mover(i, 1)} />
-                  <Botao variante="discreto" pequeno icone={mdiClose} aria-label={`Tirar a parada ${i + 1}`} title="Tirar" onClick={() => set('paradas', v.paradas.filter((x: Livre) => x.id !== p.id))} />
+                  <Botao variante="discreto" pequeno icone={mdiClose} aria-label={`Tirar a parada ${i + 1}`} title="Tirar" onClick={() => set('paradas', v.paradas.filter((x: Parada) => x.id !== p.id))} />
                 </div>
               ))}
-              <BuscaDeEndereco rotulo="Buscar uma parada" placeholder="Cidade ou endereço da parada, ex.: Campinas, SP" onEscolher={(p: Livre) => set('paradas', [...v.paradas, { ...p, dias: 0 }])} />
-              <ColarEnderecos onAdicionar={(lista: Livre[]) => { mexeu.current = true; setV((x: Livre) => ({ ...x, paradas: [...x.paradas, ...lista] })); }} />
+              <BuscaDeEndereco rotulo="Buscar uma parada" placeholder="Cidade ou endereço da parada, ex.: Campinas, SP" onEscolher={(p) => set('paradas', [...v.paradas, { ...p, dias: 0 }])} />
+              <ColarEnderecos onAdicionar={(lista) => { mexeu.current = true; setV((x: Livre) => ({ ...x, paradas: [...x.paradas, ...lista] })); }} />
               <div className="acn-ajuda">"Dias no local" contam o dia da chegada como o dia 1: com 3 dias a equipe chega e trabalha no dia 1, dorme lá duas noites e sai no fim do dia 3.</div>
             </div>
             <div className="acn-vg-opcoes">
@@ -141,17 +141,16 @@ export default function SimuladorDeViagem({ currentUser, aoCriarViagem }: { curr
               <table className="acn-tabela acn-vg-pernas">
                 <thead><tr><th>De</th><th>Para</th><th className="dir">Distância</th><th className="dir">Tempo</th></tr></thead>
                 <tbody>
-                  {v.rota.pernas.map((p: Livre, i: number) => (
+                  {v.rota.pernas.map((p: PernaDaRota, i: number) => (
                     <tr key={i}><td>{nomeCurto(p.de)}</td><td>{nomeCurto(p.para)}</td><td className="dir acn-num">{fmtKm(p.km)}</td><td className="dir acn-num">{fmtHoras(p.horas)}</td></tr>
                   ))}
                   <tr className="total"><td colSpan={2}><strong>Total{v.ida_e_volta ? ' (ida e volta)' : ''}</strong></td><td className="dir acn-num"><strong>{fmtKm(v.rota.km)}</strong></td><td className="dir acn-num"><strong>{fmtHoras(v.rota.horas)}</strong></td></tr>
                 </tbody>
               </table>
             )}
-          </div>
+          </CartaoVn>
 
-          <div className="acn-quadro">
-            <div className="acn-quadro-titulo">CUSTOS</div>
+          <CartaoVn titulo="Custos">
             <div className="acn-vg-grade">
               <CampoNumero rotulo="Consumo do veículo" valor={c.consumo_km_l} sufixo="km/l" onChange={(n: number) => setCusto('consumo_km_l', n)} />
               <CampoNumero rotulo="Combustível" valor={c.preco_combustivel} sufixo="R$/l" onChange={(n: number) => setCusto('preco_combustivel', n)} />
@@ -164,14 +163,13 @@ export default function SimuladorDeViagem({ currentUser, aoCriarViagem }: { curr
               <CampoNumero rotulo="Valor do km rodado" valor={c.valor_km_rodado} vazioNulo sufixo="R$/km" placeholder={`custo real (${fmtReais(r.custoPorKm)})`} ajuda="O que se cobra ou reembolsa por km. Em branco = o custo real por km." onChange={(n: number | null) => setCusto('valor_km_rodado', n)} />
               <CampoNumero rotulo="Margem sobre o custo" valor={c.margem_pct} sufixo="%" onChange={(n: number) => setCusto('margem_pct', n)} />
             </div>
-            <ListaDeLinhas titulo="Pedágios" linhas={c.pedagios} placeholder="Ex.: Rodovia dos Bandeirantes (ida e volta)" ajuda="Lançados à mão: as fontes gratuitas de mapa não informam pedágio." onChange={(l: Livre[]) => setCusto('pedagios', l)} />
-            <ListaDeLinhas titulo="Outros custos" linhas={c.outros} placeholder="Ex.: estacionamento, balsa, aluguel de carro" onChange={(l: Livre[]) => setCusto('outros', l)} />
-          </div>
+            <ListaDeLinhas titulo="Pedágios" linhas={c.pedagios} placeholder="Ex.: Rodovia dos Bandeirantes (ida e volta)" ajuda="Lançados à mão: as fontes gratuitas de mapa não informam pedágio." onChange={(l) => setCusto('pedagios', l)} />
+            <ListaDeLinhas titulo="Outros custos" linhas={c.outros} placeholder="Ex.: estacionamento, balsa, aluguel de carro" onChange={(l) => setCusto('outros', l)} />
+          </CartaoVn>
         </div>
 
         <div className="acn-vg-sim-saida">
-          <div className="acn-quadro tom-info acn-vg-resumo">
-            <div className="acn-quadro-titulo">ORÇAMENTO SIMULADO</div>
+          <CartaoVn titulo="Orçamento simulado" className="acn-vg-resumo">
             {falta.length > 0 && !velha && <Faixa tom="atencao">Para o orçamento ter km, tempo, combustível, noites e alimentação falta: {falta.join(', ')}. Os custos lançados à mão já entram no total.</Faixa>}
             <table className="acn-tabela">
               <tbody>
@@ -199,7 +197,7 @@ export default function SimuladorDeViagem({ currentUser, aoCriarViagem }: { curr
                 <Botao variante="primario" icone={mdiPlus} title="Abre a Nova viagem já com o roteiro, a rota e os custos desta simulação; nada é gravado até você salvar" onClick={criar}>Criar a viagem a partir desta simulação</Botao>
               </div>
             )}
-          </div>
+          </CartaoVn>
         </div>
       </div>
     </div>

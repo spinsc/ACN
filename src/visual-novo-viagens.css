@@ -1,0 +1,99 @@
+/* ══════════════════════════════════════════════════════════════════════════
+   VISUAL NOVO — VIAGENS (etapa 14, 25/12/2026): a tela, a janela da viagem, a frota, a reserva do carro, a agenda, os custos e o simulador.
+   As classes `acn-vg-*` (a disposição dos campos, no design.css) continuam; aqui só o que muda dentro de `.acn-vn`.
+   ══════════════════════════════════════════════════════════════════════════ */
+.acn-vgn-corpo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.acn-vgn-corpo > * { min-width: 0; }
+.acn-vgn-corpo > .acn-faixa, .acn-vgn-corpo .acn-vn-passos { margin-block: 0; }
+.acn-vgn-corpo .acn-vn-passos { margin-bottom: 8px; }
+html body .modal-box.acn-vn-janela.acn-vgn-frota[data-tamanho=media]:not(#acn) { width: min(920px, calc(100vw - 40px)); }
+html body .acn-vn .acn-vgn-apagar { margin-left: auto; }
+
+/* o quadro */
+.acn-vgn .acn-vn-coluna { min-width: 210px; }
+.acn-vgn-valor { font-size: 14px; font-variant-numeric: tabular-nums; }
+html body .acn-vn .acn-b.acn-vgn-passo:not(#acn) { max-width: 100%; height: auto; padding-block: 4px; white-space: normal; overflow-wrap: anywhere; line-height: 1.25; text-align: left; }
+.acn-vgn-linha { cursor: pointer; }
+.acn-vn .acn-vgn-linha:hover > td { background: var(--acn-vn-escolhido); }
+
+/* campos */
+.acn-vn .acn-vg-fs:disabled { opacity: 1; }
+html body .acn-vn .acn-vg-fs:disabled .acn-input:not(#acn) { background: var(--acn-vn-folha-2) !important; color: var(--acn-vn-texto) !important; -webkit-text-fill-color: currentColor; opacity: 1; }
+.acn-vn :is(.acn-vg-quem, .acn-vg-suf) { font-size: 12px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-vg-quem { margin: 0; }
+.acn-vn .acn-vg-erro { font-size: 13px; color: var(--acn-vn-ruim); }
+.acn-vn .acn-vg-check { font-size: 14px; color: var(--acn-vn-tinta); }
+.acn-vn .acn-vg-check input { flex: 0 0 auto; width: 18px; height: 18px; accent-color: var(--acn-vn-acao); }
+.acn-vn :is(.acn-vg-ponto, .acn-vg-parada-nome, .acn-vg-colar-linha) { font-size: 14px; color: var(--acn-vn-tinta); }
+.acn-vn :is(.acn-vg-parada, .acn-vg-colar-it) { border-bottom-color: var(--acn-vn-linha-2); }
+.acn-vn .acn-vg-n { width: 26px; height: 26px; font-size: 13px; background: var(--acn-vn-escolhido); color: var(--acn-vn-link); }
+.acn-vn .acn-vg-cands { border-color: var(--acn-vn-borda); border-radius: 8px; background: var(--acn-vn-folha); }
+.acn-vn .acn-vg-colar { border-color: var(--acn-vn-borda-forte); border-radius: 10px; }
+.acn-vn .acn-vg-linhas { margin-top: 16px; }
+.acn-vn .acn-vg-linhas > .acn-ajuda { margin-bottom: 6px; }
+.acn-vn .acn-vg-subtitulo { font-size: 12px; letter-spacing: .07em; color: var(--acn-vn-apagado); }
+.acn-vn .acn-vg-anexos li, .acn-vn .acn-vg-comprov-item { font-size: 14px; }
+.acn-vn :is(.acn-vg-anexos, .acn-vg-comprov-item) a { color: var(--acn-vn-link); }
+.acn-vn .acn-vg-vinc { flex-wrap: wrap; padding: 4px 0; }
+.acn-vn .acn-vg-valor { font-size: 17px; color: var(--acn-vn-tinta); }
+
+/* o orçamento (coluna da direita da janela e do simulador) */
+html body .acn-vn .acn-vg-resumo table.acn-tabela:not(#acn) { border: 0; border-radius: 0; background: transparent; }
+html body .acn-vn .acn-vg-resumo table.acn-tabela > tbody > tr > td:not(#acn) { padding: 6px 0 !important; background: transparent !important; }
+html body .acn-vn .acn-vg-resumo table.acn-tabela > tbody > tr > td + td:not(#acn) { padding-left: 10px !important; text-align: right; color: var(--acn-vn-tinta); }
+
+/* roteiro dia a dia */
+.acn-vn .acn-vg-dia { border-color: var(--acn-vn-linha); border-radius: 10px; }
+.acn-vn .acn-vg-dia-cab { background: var(--acn-vn-folha-2); border-bottom-color: var(--acn-vn-linha); font-size: 14px; }
+.acn-vn .acn-vg-dia-cab span { font-size: 13px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-vg-ev { font-size: 14px; }
+.acn-vn :is(.acn-vg-ev-hora, .acn-vg-ev-pernoite) { color: var(--acn-vn-apagado); }
+
+/* histórico */
+.acn-vgn-hist { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.acn-vgn-hist li { padding-bottom: 8px; border-bottom: 1px solid var(--acn-vn-linha-2); overflow-wrap: anywhere; }
+.acn-vgn-hist li:last-child { padding-bottom: 0; border-bottom: 0; }
+.acn-vgn-hist small { display: block; font-size: 12px; color: var(--acn-vn-apagado); }
+
+/* agenda e custos */
+.acn-vgn-linha-de-botoes { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+.acn-vn .acn-vg-ag-periodo { font-size: 16px; color: var(--acn-vn-tinta); }
+.acn-vn :is(.acn-vg-agenda, .acn-vg-relatorio) { display: flex; flex-direction: column; gap: 14px; }
+.acn-vn :is(.acn-vg-agenda, .acn-vg-relatorio) > * { margin-block: 0; }
+.acn-vgn-legenda { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; color: var(--acn-vn-texto); }
+.acn-vgn-legenda > span { display: inline-flex; align-items: center; gap: 6px; }
+.acn-vgn-legenda i { width: 18px; height: 12px; border-radius: 3px; }
+.acn-vn .acn-vg-ag-dia { font-size: 12px; color: var(--acn-vn-apagado); }
+.acn-vn .acn-vg-ag-dia em { font-size: 13px; color: var(--acn-vn-tinta); }
+.acn-vn .acn-vg-ag-dia.hoje em { color: var(--acn-vn-link); }
+.acn-vn :is(.acn-vg-ag-dia, .acn-vg-ag-cel).fds { background: var(--acn-vn-folha-2); }
+.acn-vn .acn-vg-ag-cel { border-left-color: var(--acn-vn-linha-2); min-height: 38px; }
+.acn-vn .acn-vg-ag-cel.hoje { background: var(--acn-vn-escolhido); }
+.acn-vn .acn-vg-ag-linha { border-top-color: var(--acn-vn-linha); }
+.acn-vn .acn-vg-ag-conflito { background: var(--acn-vn-ruim-linha); }
+.acn-vn .acn-vg-ag-rot { font-size: 14px; color: var(--acn-vn-tinta); }
+.acn-vn .acn-vg-ag-rot :is(.acn-ajuda, .acn-txt-erro) { font-size: 12px; }
+html body .acn-vn button.acn-vg-barra-ag:not(#acn) { height: 32px; min-height: 32px; font-size: 13px; }
+/* cor com letra branca em 4,5:1 ou mais, a mesma no claro e no escuro; a legenda diz o nome de cada uma */
+.acn-vn .st-aberta, html body .acn-vn button.acn-vg-barra-ag.st-aberta:not(#acn) { background: #56657a; }
+.acn-vn .st-em_aprovacao, html body .acn-vn button.acn-vg-barra-ag.st-em_aprovacao:not(#acn) { background: #8a5a12; }
+.acn-vn .st-provisionamento, html body .acn-vn button.acn-vg-barra-ag.st-provisionamento:not(#acn) { background: #2b6cb0; }
+.acn-vn .st-andamento, html body .acn-vn button.acn-vg-barra-ag.st-andamento:not(#acn) { background: #1d6b45; }
+.acn-vgn-legenda i.reserva { background: repeating-linear-gradient(135deg, #64748b 0 4px, #475569 4px 8px); }
+.acn-vn .acn-vg-duas { gap: 14px; }
+
+/* simulador */
+.acn-vn .acn-vg-sim-cols, .acn-vn .acn-vg-sim-entrada { gap: 14px; }
+
+@media (pointer: coarse) {
+  html body .acn-vn button.acn-vg-barra-ag:not(#acn) { height: 40px; min-height: 40px; }
+  .acn-vn .acn-vg-check { min-height: 40px; }
+}
+@media (max-width: 899.98px) { html body .acn-vn.acn-vgn .acn-chips.acn-vn-visao:not(#acn) { max-width: 100%; overflow-x: auto; } .acn-vgn .acn-vn-barra-dir { min-width: 0; max-width: 100%; } }
+@media (max-width: 639.98px) {
+  html body .acn-vgn .acn-pcp-topo .acn-chips:not(#acn) { flex: 0 1 100%; min-width: 0; max-width: 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .acn-vgn .acn-pcp-topo .acn-chips > * { flex: 0 0 auto; }
+  .acn-vgn .acn-vn-coluna { min-width: 0; }
+  .acn-vgn.acn-vn-rola:has(.acn-adp-celular) > .acn-vn-conteudo { padding: 0; }
+  .acn-vgn.acn-vn-rola .acn-adp-celular .acn-vn-coluna-corpo { overflow: visible; }
+}

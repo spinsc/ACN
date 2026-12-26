@@ -15,6 +15,7 @@ import { TIPOS_DE_MANUTENCAO, situacaoDaRevisao, erroDaManutencao, linhaDaManute
 import { conflitosDaViagem, frasesDosConflitos } from './ViagemConflitos';
 import { frasesDeReserva } from './ViagemReservas';
 import Icone from './Icone';
+import { CartaoVn } from './VisualNovo';   // visual novo (etapa 14, 25/12/2026)
 import { useColaboradores } from './ColaboradorSelect';
 import { nomeSeguroDeArquivo } from './FormatosArquivo';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
@@ -26,31 +27,33 @@ import { situacaoDaVerba, textoDaVerba } from './ViagemVerba';
 import { TituloDaVerba } from './ViagemTituloDaVerba';
 import { codigoDaEmpresa, empresaParaGravar } from './Empresas';
 import { EscolhaDeEmpresa } from './EscolhaDeEmpresa';
-import { mdiPlus, mdiClose, mdiPaperclip, mdiContentSaveOutline, mdiPencilOutline, mdiCarOutline, mdiHistory, mdiCashCheck } from '@mdi/js';
+import { mdiClose, mdiPaperclip, mdiContentSaveOutline, mdiPencilOutline, mdiHistory, mdiCashCheck } from '@mdi/js';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-viagens.css';
 import type { UsuarioLogado } from './UsuarioLogado';
 import type { Livre } from './LivreTipos';
+import type { ArquivoDaViagem, Manutencao, VeiculoDaFrota, Viagem } from './ViagemTipos';
 
 const LIMITE_ANEXO = 20 * 1024 * 1024;   // contrato escaneado cabe; vídeo não
 
 /** Placa sem hífen e em maiúsculas: é assim que o banco compara (duas placas iguais não entram na frota). */
-export const placaNormalizada = (p: Livre) => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+export const placaNormalizada = (p: string | null | undefined) => String(p || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
 /** "ABC1D23" → "ABC-1D23" só para mostrar */
-export const placaParaMostrar = (p: Livre) => { const n = placaNormalizada(p); return n.length === 7 ? `${n.slice(0, 3)}-${n.slice(3)}` : String(p || ''); };
+export const placaParaMostrar = (p: string | null | undefined) => { const n = placaNormalizada(p); return n.length === 7 ? `${n.slice(0, 3)}-${n.slice(3)}` : String(p || ''); };
 
 /** Os veículos da frota (todos, ativos primeiro). Leitura recusada devolve o erro, nunca "lista vazia" calada. */
-export async function lerFrota(): Promise<{ lista: Livre[]; erro: string }> {
+export async function lerFrota(): Promise<{ lista: VeiculoDaFrota[]; erro: string }> {
   const { data, error } = await supabase.from('frota_veiculos').select('*').order('ativo', { ascending: false }).order('apelido');
   if (error) return { lista: [], erro: error.message };
   return { lista: data || [], erro: '' };
 }
 
 // ── a parte de cada setor ────────────────────────────────────────────────────
-export function Parte({ titulo, quem, pode, children }: Livre) {
+export function Parte({ titulo, quem, pode, children }: { titulo: string; quem: string; pode: boolean; children: React.ReactNode }) {
   return (
-    <div className="acn-quadro">
-      <div className="acn-quadro-titulo">{titulo} <span className="acn-vg-quem">{quem}{pode ? '' : ' · só leitura para você'}</span></div>
+    <CartaoVn titulo={titulo} extra={<span className="acn-vg-quem">{quem}{pode ? '' : ' · só leitura para você'}</span>}>
       <fieldset className="acn-vg-fs" disabled={!pode}>{children}</fieldset>
-    </div>
+    </CartaoVn>
   );
 }
 
@@ -63,9 +66,9 @@ export function BlocoProvisionamento({ v, set, pode, frota, erroFrota, orcamento
   // quem já está na equipe e saiu da lista de colaboradores (desligado depois) continua aparecendo
   const extras = (v.equipe || []).filter((m: Livre) => !opcoes.some((o: Livre) => o.valor === String(m.id))).map((m: Livre) => ({ valor: String(m.id), rotulo: m.nome }));
   const escolherEquipe = (ids: string[]) => set('equipe', ids.map(id => { const o = [...opcoes, ...extras].find((x) => x.valor === id); return { id, nome: o?.rotulo || '—' }; }));
-  const veiculos = frota.filter((f: Livre) => f.ativo || f.id === v.frota_id);
+  const veiculos = frota.filter((f: VeiculoDaFrota) => f.ativo || f.id === v.frota_id);
   const escolherVeiculo = (id: string) => {
-    const f = frota.find((x: Livre) => x.id === id);
+    const f = frota.find((x: VeiculoDaFrota) => x.id === id);
     if (!f) { set('frota_id', null); set('veiculo_nome', null); set('veiculo_placa', null); return; }
     set('frota_id', f.id); set('veiculo_nome', f.apelido); set('veiculo_placa', f.placa);
     // o km que o cadastro guarda vem como sugestão, só se a pessoa ainda não digitou o da saída
@@ -90,7 +93,7 @@ export function BlocoProvisionamento({ v, set, pode, frota, erroFrota, orcamento
           <div className="acn-vg-campo"><label className="acn-label">Veículo da frota *</label>
             <select className="acn-input" aria-label="Veículo da frota" value={v.frota_id || ''} onChange={e => escolherVeiculo(e.target.value)}>
               <option value="">Escolha o veículo…</option>
-              {veiculos.map((f: Livre) => <option key={f.id} value={f.id}>{f.apelido} — {placaParaMostrar(f.placa)}{f.ativo ? '' : ' (inativo)'}</option>)}
+              {veiculos.map((f: VeiculoDaFrota) => <option key={f.id} value={f.id}>{f.apelido} — {placaParaMostrar(f.placa)}{f.ativo ? '' : ' (inativo)'}</option>)}
             </select>
             {erroFrota ? <div className="acn-vg-erro">Não foi possível ler a frota ({erroFrota}).</div>
               : !frota.length ? <div className="acn-ajuda">Nenhum veículo cadastrado ainda: use o botão "Frota" no alto da tela.</div> : null}
@@ -118,7 +121,7 @@ export function BlocoProvisionamento({ v, set, pode, frota, erroFrota, orcamento
           <label className="acn-label">Arquivos do contrato {(v.contrato_anexos || []).length > 0 && `(${v.contrato_anexos.length})`}</label>
           <GrupoDeArquivos zip="Contrato da viagem">
           <ul className="acn-vg-anexos">
-            {(v.contrato_anexos || []).map((a: Livre, i: number) => (
+            {(v.contrato_anexos || []).map((a: ArquivoDaViagem, i: number) => (
               <li key={a.path || i}>
                 <LinkDeArquivo nome={a.nome} valor={a.url}><Icone path={mdiPaperclip} size={14} /> {a.nome}</LinkDeArquivo>
                 {pode.comercial && <Botao variante="discreto" pequeno icone={mdiClose} aria-label={`Tirar ${a.nome}`} title="Tirar o arquivo" onClick={() => aoTirarContrato(i)} />}
@@ -236,15 +239,15 @@ export async function tirarContrato(viagem: Livre, indice: number, currentUser: 
 const FORM_FROTA: Record<string, unknown> = { id: null, apelido: '', modelo: '', placa: '', km_atual: null, ativo: true };
 
 export function FrotaModal({ currentUser, aoFechar, aoMudar }: Livre) {
-  const [lista, setLista] = useState<Livre[]>([]);
+  const [lista, setLista] = useState<VeiculoDaFrota[]>([]);
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(true);
   const [form, setForm] = useState<Livre>({ ...FORM_FROTA });
   const [salvando, setSalvando] = useState(false);
   const set = (k: string, val: unknown) => setForm((f: Livre) => ({ ...f, [k]: val }));
   // manutenção e histórico de km (04/11/2026): lidos junto da lista; a leitura que falha não vira "sem manutenção", vira aviso
-  const [manutencoes, setManutencoes] = useState<Livre[]>([]);
-  const [viagensFrota, setViagensFrota] = useState<Livre[]>([]);
+  const [manutencoes, setManutencoes] = useState<Manutencao[]>([]);
+  const [viagensFrota, setViagensFrota] = useState<Pick<Viagem, 'id' | 'titulo' | 'status' | 'data_saida' | 'frota_id' | 'km_saida' | 'km_volta'>[]>([]);
   const [erroHistorico, setErroHistorico] = useState('');
   const [detalhe, setDetalhe] = useState<string | null>(null);
   const hoje = hojeISO();
@@ -290,15 +293,9 @@ export function FrotaModal({ currentUser, aoFechar, aoMudar }: Livre) {
   };
 
   return createPortal(
-    <div className="modal-overlay acn-vg-ov">
-      <div className="modal-box acn-modal-cadastro acn-vg-frota" role="dialog" aria-label="Frota">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiCarOutline} size={18} />Frota de viagens</span>
-          <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar" title="Fechar" onClick={aoFechar} />
-        </div>
-        <div className="acn-modal-corpo acn-vg-corpo">
-          <div className="acn-quadro">
-            <div className="acn-quadro-titulo">{form.id ? 'EDITAR VEÍCULO' : 'NOVO VEÍCULO'}</div>
+    <JanelaVn className="acn-vgn-frota" tamanho="media" nome="Frota" titulo="Frota de viagens" onFechar={aoFechar} rodape={<Botao onClick={aoFechar}>Fechar</Botao>}>
+        <div className="acn-vgn-corpo">
+          <CartaoVn titulo={<>{form.id ? 'EDITAR VEÍCULO' : 'NOVO VEÍCULO'}</>}>
             <div className="acn-vg-grade">
               <div className="acn-vg-campo"><label className="acn-label">Nome *</label>
                 <input className="acn-input" aria-label="Nome do veículo" placeholder="Ex.: Strada branca" value={form.apelido} onChange={e => set('apelido', e.target.value)} /></div>
@@ -313,14 +310,14 @@ export function FrotaModal({ currentUser, aoFechar, aoMudar }: Livre) {
               <Botao variante="primario" icone={mdiContentSaveOutline} disabled={salvando} onClick={salvar}>{salvando ? 'Salvando…' : form.id ? 'Salvar veículo' : 'Cadastrar veículo'}</Botao>
               {form.id && <Botao onClick={() => setForm({ ...FORM_FROTA })}>Cancelar a edição</Botao>}
             </div>
-          </div>
-          <div className="acn-quadro">
-            <div className="acn-quadro-titulo">VEÍCULOS ({lista.length})</div>
+          </CartaoVn>
+          <CartaoVn titulo={<>VEÍCULOS ({lista.length})</>}>
             {erro && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler a frota ({erro}).</Faixa>}
             {carregando && <div className="acn-ajuda">Carregando…</div>}
             {!carregando && !erro && !lista.length && <div className="acn-ajuda">Nenhum veículo cadastrado ainda.</div>}
             {erroHistorico && <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>Não foi possível ler as manutenções e o histórico de km ({erroHistorico}). O aviso de revisão não vale agora.</Faixa>}
-            <table className="acn-tabela">
+            <div className="acn-rolagem"><table className="acn-tabela">
+              <thead><tr><th>Veículo</th><th>Placa</th><th className="dir">Km atual</th><th>Situação</th><th>Revisão</th><th>Ações</th></tr></thead>
               <tbody>
                 {lista.map(f => {
                   const rev = erroHistorico ? null : situacaoDaRevisao(f, manutencoes.filter((m) => m.frota_id === f.id), hoje);
@@ -341,16 +338,14 @@ export function FrotaModal({ currentUser, aoFechar, aoMudar }: Livre) {
                   );
                 })}
               </tbody>
-            </table>
-          </div>
+            </table></div>
+          </CartaoVn>
           {detalhe && lista.find(f => f.id === detalhe) && (
-            <HistoricoDoVeiculo veiculo={lista.find(f => f.id === detalhe)} manutencoes={manutencoes.filter((m: Livre) => m.frota_id === detalhe)} viagens={viagensFrota} currentUser={currentUser}
+            <HistoricoDoVeiculo veiculo={lista.find(f => f.id === detalhe)} manutencoes={manutencoes.filter(m => m.frota_id === detalhe)} viagens={viagensFrota} currentUser={currentUser}
               aoMudar={carregar} aoFechar={() => setDetalhe(null)} />
           )}
         </div>
-        <div className="acn-modal-rodape"><Botao onClick={aoFechar}>Fechar</Botao></div>
-      </div>
-    </div>,
+    </JanelaVn>,
     document.body,
   );
 }
@@ -365,7 +360,7 @@ function HistoricoDoVeiculo({ veiculo, manutencoes, viagens, currentUser, aoMuda
   const set = (k: string, val: unknown) => setForm((f: Livre) => ({ ...f, [k]: val }));
   const h = historicoDeKm(viagens, veiculo.id);
   const rev = situacaoDaRevisao(veiculo, manutencoes, hoje);
-  const gastoTotal = manutencoes.reduce((s: number, m: Livre) => s + (Number(m.custo) || 0), 0);
+  const gastoTotal = manutencoes.reduce((s: number, m: Manutencao) => s + (Number(m.custo) || 0), 0);
 
   const registrar = async () => {
     if (salvando) return;
@@ -391,9 +386,8 @@ function HistoricoDoVeiculo({ veiculo, manutencoes, viagens, currentUser, aoMuda
   };
 
   return (
-    <div className="acn-quadro" data-historico-veiculo={veiculo.id}>
-      <div className="acn-quadro-titulo">HISTÓRICO · {veiculo.apelido} {placaParaMostrar(veiculo.placa)}
-        <Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar o histórico" title="Fechar o histórico" onClick={aoFechar} /></div>
+    <div data-historico-veiculo={veiculo.id}><CartaoVn titulo={<>Histórico · {veiculo.apelido} {placaParaMostrar(veiculo.placa)}</>}
+      extra={<Botao variante="discreto" pequeno icone={mdiClose} aria-label="Fechar o histórico" title="Fechar o histórico" onClick={aoFechar} />}>
       {(rev.estado === 'vencida' || rev.estado === 'perto')
         ? <Faixa tom="erro">{rev.texto}.</Faixa>
         : <div className="acn-ajuda">{rev.texto}.</div>}
@@ -401,22 +395,22 @@ function HistoricoDoVeiculo({ veiculo, manutencoes, viagens, currentUser, aoMuda
       <div className="acn-vg-subtitulo">Km rodado em viagens {h.viagens.length > 0 && <span className="acn-num">· {h.totalRodado.toLocaleString('pt-BR')} km em {h.viagens.length} viagem(ns)</span>}</div>
       {!h.viagens.length && <div className="acn-ajuda">Nenhuma viagem finalizada com este veículo ainda.</div>}
       {h.viagens.length > 0 && (
-        <table className="acn-tabela">
+        <div className="acn-rolagem"><table className="acn-tabela">
           <thead><tr><th>Viagem</th><th>Saída</th><th className="dir">Km saída</th><th className="dir">Km volta</th><th className="dir">Rodado</th></tr></thead>
           <tbody>{h.viagens.map(x => (
             <tr key={x.id}><td>{x.titulo}</td><td>{x.data ? new Date(x.data + 'T12:00:00').toLocaleDateString('pt-BR') : '—'}</td>
               <td className="dir acn-num">{x.saida != null ? x.saida.toLocaleString('pt-BR') : '—'}</td><td className="dir acn-num">{x.volta != null ? x.volta.toLocaleString('pt-BR') : '—'}</td>
               <td className="dir acn-num">{x.rodado != null ? `${x.rodado.toLocaleString('pt-BR')} km` : '—'}</td></tr>
           ))}</tbody>
-        </table>
+        </table></div>
       )}
 
       <div className="acn-vg-subtitulo">Manutenções {manutencoes.length > 0 && <span className="acn-num">· {fmtReais(gastoTotal)} gastos em {manutencoes.length} registro(s)</span>}</div>
       {!manutencoes.length && <div className="acn-ajuda">Nenhuma manutenção registrada.</div>}
       {manutencoes.length > 0 && (
-        <table className="acn-tabela">
-          <thead><tr><th>Data</th><th>Tipo</th><th className="dir">Km</th><th className="dir">Custo</th><th>Próxima</th><th /></tr></thead>
-          <tbody>{manutencoes.map((m: Livre) => (
+        <div className="acn-rolagem"><table className="acn-tabela">
+          <thead><tr><th>Data</th><th>Tipo</th><th className="dir">Km</th><th className="dir">Custo</th><th>Próxima</th><th>Ações</th></tr></thead>
+          <tbody>{manutencoes.map((m: Manutencao) => (
             <tr key={m.id}>
               <td>{new Date(m.data + 'T12:00:00').toLocaleDateString('pt-BR')}</td>
               <td>{m.tipo}{m.descricao ? <div className="acn-ajuda">{m.descricao}</div> : null}</td>
@@ -426,7 +420,7 @@ function HistoricoDoVeiculo({ veiculo, manutencoes, viagens, currentUser, aoMuda
               <td className="dir"><Botao variante="discreto" pequeno icone={mdiClose} aria-label={`Apagar o registro ${m.tipo}`} title="Apagar o registro (lançado por engano)" onClick={() => apagar(m)} /></td>
             </tr>
           ))}</tbody>
-        </table>
+        </table></div>
       )}
 
       <div className="acn-vg-subtitulo">Registrar manutenção</div>
@@ -445,6 +439,6 @@ function HistoricoDoVeiculo({ veiculo, manutencoes, viagens, currentUser, aoMuda
           <input className="acn-input" aria-label="O que foi feito na manutenção" placeholder="Ex.: óleo e filtros, pastilha dianteira" value={form.descricao} onChange={e => set('descricao', e.target.value)} /></div>
       </div>
       <div className="acn-vg-acoes"><Botao variante="primario" icone={mdiContentSaveOutline} disabled={salvando} onClick={registrar}>{salvando ? 'Salvando…' : 'Registrar manutenção'}</Botao></div>
-    </div>
+    </CartaoVn></div>
   );
 }
