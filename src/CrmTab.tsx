@@ -378,6 +378,8 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   const [visaoOps, setVisaoOpsNoEndereco] = useFiltroNoEndereco({ tela: 'crm', aba: 'opls', chave: 'ver', padrao: useRef(visaoLembrada()).current, validar: v => ehVisaoDasOps(v) || v === 'excluidas' });
   const setVisaoOps = (v: string) => { lembrarVisao(v); setVisaoOpsNoEndereco(v); };
   const [escolhidaOps, setEscolhidaOps] = useState<string | null>(null);
+  /** a fila é das OPs em aberto: quem filtra por ela estando em "Excluídas" volta à visão de antes */
+  const filtrarFila = (id: string) => { if (visaoOps === 'excluidas') setVisaoOpsNoEndereco(visaoLembrada()); setFilaOpls(id); };
   const [filaOpls, setFilaOpls]         = useFiltroNoEndereco({ tela: 'crm', aba: 'opls', chave: 'fila', padrao: '', validar: v => v === '' || v === 'semop' || ehChaveDaFila(v) });
   const [deQuemOpls, setDeQuemOpls]     = useFiltroNoEndereco({ tela: 'crm', aba: 'opls', chave: 'de', padrao: 'auto', validar: ehEscolhaDeQuem });
   // "Onde está / desde quando" de cada OP em aberto (Etapa 6.2 do PLANO_UX_FLUXO_TRABALHO.md,
@@ -575,6 +577,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   // OPs excluídas por Admin/gerente (11/11/2026): só aparecem aqui, marcadas, em quadro à parte abaixo da lista (a função do banco confere a aba CRM/Comercial)
   const [oplsExcluidas, setOplsExcluidas]    = useState<Awaited<ReturnType<typeof lerOpsExcluidas>>['lista']>([]);
   const [erroExcluidas, setErroExcluidas]    = useState('');
+  const [excluidasLidas, setExcluidasLidas]  = useState(false);   // sem a leitura não se diz "nenhuma excluída"
   const [erroAbrir, setErroAbrir]           = useState('');   // andamento/documentos do card aberto
   const [erroNota, setErroNota]             = useState('');   // a nota livre do card aberto — sem lê-la, salvar apagaria a que existe
   const [erroAndamentoModal, setErroAndamentoModal] = useState('');   // a janela "Atualizar andamento"
@@ -1745,7 +1748,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
   });
 
   // "Ver" da faixa (e o atalho do Início): a lista "OPs em aberto" só com as que esperam a liberação
-  const verLiberacoes = () => { setAbaCrm('opls'); setFiltStatusOpl(''); setOplsFiltro('todos'); setFiltResp(''); setBusca(''); setDeQuemOpls('auto'); setFilaOpls('liberar'); };
+  const verLiberacoes = () => { setAbaCrm('opls'); setFiltStatusOpl(''); setOplsFiltro('todos'); setFiltResp(''); setBusca(''); setDeQuemOpls('auto'); filtrarFila('liberar'); };
 
   const fetchOplsEmAberto = async () => {
     const minha = ++leituraDeOpls.current;
@@ -1758,7 +1761,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
     // 7.62: a leitura que falhava virava "Nenhuma OP em aberto" — e sumia com a lista que já estava na tela
     if (minha !== leituraDeOpls.current) return;
     if (errLista) { setErroOpls(explicarErroDoBanco(errLista)); setOplsLoading(false); return; }
-    lerOpsExcluidas().then(r => { setOplsExcluidas(r.lista); setErroExcluidas(r.erro || ''); });   // a leitura das excluídas falhar não esconde a lista de abertas
+    lerOpsExcluidas().then(r => { setOplsExcluidas(r.lista); setErroExcluidas(r.erro || ''); if (!r.erro) setExcluidasLidas(true); });   // a leitura das excluídas falhar não esconde a lista de abertas
     const lista = (data || []) as unknown as Opl[];   // o select é longo demais para o tipo do banco o ler: vira `GenericStringError`
     // Onde está / desde quando (Etapa 6.2). O histórico tem mais de 1.000 linhas e o servidor
     // corta em 1.000 por leitura, então a data do evento vem de uma função do banco; onde ela
@@ -2687,7 +2690,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
     const cancelando = cancelamentos.lista.some(p => String(p.crm_oportunidade_id) === String(op.id));
     const risco = prazoEmRisco.has(String(op.id));
-    const aberto = !ganho && !perdido && !desistiu;
+    const aberto = !ganho && !perdido && !desistiu && !isFaturado(est) && !isFinalizada(est);
     const contato = !op.prox_contato ? null : op.prox_contato === hoje ? 'hoje' : op.prox_contato < hoje ? 'atrasado' : 'marcado';
     const TEMPERATURA: Record<string, string> = { quente: 'Quente', morno: 'Morno', frio: 'Frio' };
     const pc = ganho ? pedidosCompra.filter(p => p.oportunidade_id === op.id) : [];
@@ -2781,7 +2784,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
 
         {/* Carros previstos — coluna Aguardando empenho (campo para preencher) */}
         {col?.tipo === 'aguardando_empenho' && (
-          <div className="acn-crm-campo-linha" data-nao-abrir>
+          <div className="acn-crm-campo-linha" onClick={e => e.stopPropagation()}>
             <label htmlFor={`prev-${op.id}`}>Carros previstos</label>
             <input id={`prev-${op.id}`} key={`${op.id}-${op.carros_previstos ?? ''}`} className="acn-input acn-crm-prev-in" type="text" inputMode="numeric" data-acn-nao-suja=""
               placeholder="qtd" defaultValue={op.carros_previstos ?? ''}
@@ -2792,7 +2795,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         )}
         {/* Sub-etapa — colunas abertas: os mesmos três valores, numa lista (as três pílulas não cabiam na largura do cartão) */}
         {col && !col.terminal && (
-          <div className="acn-crm-campo-linha">
+          <div className="acn-crm-campo-linha" onClick={e => e.stopPropagation()}>
             <label htmlFor={`sub-${op.id}`}>Sub-etapa</label>
             <select id={`sub-${op.id}`} className="acn-input acn-crm-sub" data-acn-nao-suja="" value={op.sub_status || 'andamento'} onChange={e => atualizarSubStatus(op.id, e.target.value)}>
               {(['andamento','suspenso','aguardando'] as const).map(s => <option key={s} value={s}>{SUB_STATUS_LABEL[s]}</option>)}
@@ -3105,7 +3108,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
         const temApoio = total > 0 || col.tipo === 'ganho' || !col.terminal;
 
         return (
-          <ColunaVn key={col.id} data-coluna={col.label} className="acn-crm-col" titulo={col.label} contagem={cards.length} alvo={dragOver === col.id && !!dragging}
+          <ColunaVn key={col.id} data-coluna={col.label} className="acn-crm-col" style={{ ['--acn-crm-cor' as string]: col.bg }} titulo={col.label} contagem={cards.length} alvo={dragOver === col.id && !!dragging}
             // soltar vindo de FORA da coluna muda de etapa; em cima de um cartão da mesma coluna, a ordem
             onDragOver={e => { e.preventDefault(); if (dragOver !== col.id) setDragOver(col.id); }}
             onDragLeave={e => { if (!e.currentTarget.contains(e.relatedTarget as Node)) setDragOver(null); }}
@@ -3621,7 +3624,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               {irmaos.some((o) => emRisco(o, hojeDaFila)) && <Selo familia="erro" ponto={false}>{irmaos.filter((o) => emRisco(o, hojeDaFila)).length} com prazo em risco</Selo>}
               <span data-teste="resumo-do-lote" className="acn-crm-lote-resumo">
                 {FILA.filter(x => r.contagem[x.id] > 0).map(x => <Selo key={x.id} familia={x.id === 'devolvidas' || x.id === 'prometida' || x.id === 'almox' ? 'erro' : 'atencao'} ponto={false}>{x.rotulo}: {r.contagem[x.id]}</Selo>)}
-                {r.menorPrazo && <span className="acn-ajuda">menor prazo {dataBr(r.menorPrazo)}</span>}
+                {r.menorPrazo && <span className="acn-ajuda" title="A data prometida ao cliente; sem ela, a previsão de entrega">menor prazo {dataBr(r.menorPrazo)}</span>}
               </span>
               {maisParada && (
                 <div className="acn-crm-opl-parada" title="A unidade deste lote que está há mais tempo na etapa em que se encontra">
@@ -3661,6 +3664,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           const aberta = l.irmaos.find(o => chaveDaOp(o.id) === escolhidaOps);
           return aberta ? [l, { tipo: 'single', row: aberta, unidadeDe: l.base }] : [l];
         });
+        const escolhidaSaiu = escolhidaOps !== null && !oplsEmAberto.some(o => chaveDaOp(o.id) === escolhidaOps || chaveDoLote(baseOplDe(o.opl)) === escolhidaOps);
         const emGrupos = oplsOrdem === 'urgencia' && !filaOpls;
         const linhaDaLista = (l: LinhaDaOp) => {
           const lista = opsDaLinha(l), o = lista[0], prazo = l.tipo === 'lote' ? menorPrazo(lista) : o.data_prevista_entrega;
@@ -3679,7 +3683,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           if (l.tipo === 'lote') {
             const irmaos = ativas.length ? ativas : l.irmaos, p = partesDoLote(l.base, irmaos);
             return <DetalheDoLoteDoCrm base={l.base} irmaos={irmaos} hoje={hojeDaFila} menorPrazo={menorPrazo(irmaos)} ativo={ativas.length > 0} relendo={oplsLoading} currentUser={currentUser}
-              selos={p.selos} faltas={p.faltas} resumo={p.resumo} acoes={p.acoes} menu={p.menu} onUnidade={(o) => setEscolhidaOps(chaveDaOp(o.id))} />;
+              selos={p.selos} faltas={p.faltas} resumo={p.resumo} acoes={p.acoes} menu={p.menu} onUnidade={(o) => { if (linhasDasOps.some(x => x.tipo === 'lote' && x.irmaos.some(u => String(u.id) === String(o.id)))) setEscolhidaOps(chaveDaOp(o.id)); else void abrirOpInteira(o); }} />;
           }
           const o = ativas[0] || l.row, p = partesDaOp(o), loteDela = linhasDasOps.find(x => x.tipo === 'lote' && x.irmaos.some(u => String(u.id) === String(o.id)));
           return <DetalheDaOpDoCrm o={o} hoje={hojeDaFila} ativa={ativas.length > 0} relendo={oplsLoading} status={p.status} devolucao={p.devolucao} onde={p.onde} carro={p.tipo} prazo={p.prazo} card={p.card}
@@ -3748,7 +3752,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               <Botao icone={mdiRefresh} onClick={fetchOplsEmAberto} title="Atualizar a lista" aria-label="Atualizar a lista" />
             </div>
           ),
-          fila: (
+          fila: visaoOps !== 'excluidas' && (
             <div className="acn-crm-opl-fila" data-teste="fila-opls">
               {/* Onda 5: o que pede ação (o número de cada chip é o número de linhas que ele mostra) */}
               <Chips rotulo="O que pede ação" ativo={filaOpls} onChange={id => setFilaOpls(filaOpls === id ? '' : id)}
@@ -3767,26 +3771,27 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
               return (
                 <Faixa tom="atencao" icone={mdiUndoVariant}
                   acao={filaOpls === 'devolvidas'
-                    ? <Botao pequeno onClick={() => setFilaOpls('')}>Ver todas</Botao>
-                    : <Botao pequeno onClick={() => setFilaOpls('devolvidas')}>Ver só as devolvidas</Botao>}>
+                    ? <Botao pequeno onClick={() => filtrarFila('')}>Ver todas</Botao>
+                    : <Botao pequeno onClick={() => filtrarFila('devolvidas')}>Ver só as devolvidas</Botao>}>
                   <b>{nDev} OP{nDev !== 1 ? 's' : ''} devolvida{nDev !== 1 ? 's' : ''} ao Comercial</b> — corrija o que foi apontado e reenvie.
                 </Faixa>
               );
             })()}
             {erroOpls && <Faixa tom="erro" acao={<Botao pequeno onClick={fetchOplsEmAberto}>Tentar de novo</Botao>}>Não foi possível ler as OPs em aberto ({erroOpls}). Isso não quer dizer que não haja OP{oplsEmAberto.length ? '; a lista abaixo é a da última leitura que deu certo' : ''}.</Faixa>}
+            {erroExcluidas && visaoOps === 'lista' && <Faixa tom="erro" acao={<Botao pequeno onClick={fetchOplsEmAberto}>Tentar de novo</Botao>}>Não foi possível ler as OPs excluídas ({erroExcluidas}).</Faixa>}
             {erroSinais && <Faixa tom="erro">Não foi possível conferir a estrutura do carro ({erroSinais}). Sem o aviso nas linhas isso não quer dizer que esteja tudo certo.</Faixa>}
             {pendNaoLidasOpls.length > 0 && !erroOpls && (
               <Faixa tom="erro" acao={<Botao pequeno onClick={fetchOplsEmAberto}>Tentar de novo</Botao>}>
-                {frasePendenciasNaoLidas(pendNaoLidasOpls)} Enquanto isso a coluna "Onde está" não mostra as pendências das OPs.
+                {frasePendenciasNaoLidas(pendNaoLidasOpls)} Enquanto isso o "Onde está" de cada OP não mostra as pendências dela.
               </Faixa>
             )}
           </>,
-          corpo: visaoOps === 'excluidas' ? (excluidas.length || erroExcluidas ? quadroDasExcluidas : <div className="acn-empty acn-crm-vazio">Nenhuma OP excluída com estes filtros.</div>)
+          corpo: visaoOps === 'excluidas' ? (excluidas.length || erroExcluidas ? quadroDasExcluidas : <div className="acn-empty acn-crm-vazio">{excluidasLidas ? 'Nenhuma OP excluída com estes filtros.' : erroOpls ? 'Não foi possível ler as OPs excluídas: veja o aviso no alto.' : 'Carregando...'}</div>)
             : filaOpls === 'semop' ? (oplsLoading ? carregandoOps : semOpTela)
             : naLista ? (
               <ListaDetalhe<LinhaDaOp> itens={oplsLoading ? [] : itensDaLista} chave={chaveDaLinha} escolhido={escolhidaOps} onEscolher={setEscolhidaOps} rotulo="lista de OPs" linha={linhaDaLista} detalhe={detalheDaLista}
                 grupos={emGrupos ? GRUPOS_DAS_OPS : undefined} grupoDe={emGrupos ? (l) => l.tipo === 'single' && l.unidadeDe ? grupoDasOps((porBase.get(l.unidadeDe) || [l.row]) as unknown as OpDaFila[], hojeDaFila) : grupoDasOps(opsDaLinha(l) as unknown as OpDaFila[], hojeDaFila) : undefined}
-                avisoFora={oplsLoading || erroOpls ? null : undefined}
+                avisoFora={oplsLoading || erroOpls || escolhidaSaiu ? null : undefined /* a que saiu das OPs em aberto já traz o aviso no detalhe */}
                 aviso={oplsLoading ? carregandoOps : oplsFiltradas.length ? undefined : erroOpls ? <div className="acn-empty acn-crm-vazio">Não foi possível ler: veja o aviso no alto.</div> : vazia}
                 semEscolha={oplsFiltradas.length ? 'Escolha uma OP para ver onde ela está e o próximo passo.' : ' '} />
             ) : (
@@ -4023,7 +4028,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       </>}>
         {/* os filtros valem no quadro, no Relatório e nas OPs em aberto */}
         {temFiltros && <div className={'acn-crm-filtros' + (celular && !verFiltrosCel ? ' recolhidos' : '')}>
-          <BuscaVn className="acn-crm-busca" valor={busca} onChange={setBusca} dica={abaInterna === 'opls' ? 'OP, cliente, modelo, chassi ou placa' : 'Título, órgão, PV ou OP'} aria-label={abaInterna === 'opls' ? 'Buscar por OP, cliente, modelo, chassi ou placa' : 'Buscar por título, órgão, edital, PV ou OP'} />
+          <BuscaVn className="acn-crm-busca" valor={busca} onChange={setBusca} dica={abaInterna === 'opls' ? 'OP, cliente, modelo, chassi ou placa' : 'Título, órgão, edital, PV ou OP'} aria-label={abaInterna === 'opls' ? 'Buscar por OP, cliente, modelo, chassi ou placa' : 'Buscar por título, órgão, edital, PV ou OP'} />
           {celular && (
             <Botao icone={mdiFilterVariant} className="acn-crm-filtros-bt" variante={ligados ? 'primario' : 'secundario'} aria-expanded={verFiltrosCel} onClick={() => setVerFiltrosCel(v => !v)}>
               Filtros{ligados ? ` (${ligados})` : ''}
@@ -4068,7 +4073,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
           {ligados > 0 && <Botao variante="discreto" icone={mdiClose} title="Tira o responsável e os outros filtros ligados" onClick={() => { setFiltResp(''); if (abaInterna === 'opls') { setFiltStatusOpl(''); setOplsFiltro('todos'); } if (filtrosDoQuadro) { setFiltTipoNegocio(''); setFiltMarkup(''); setFiltTemp(''); if (focoAtivo) setFiltFoco(''); } }}>Limpar filtros</Botao>}
         </div>}
         {painelDasOps?.filtros}
-        {abaInterna !== 'opls' && abaInterna !== 'demandas' && (
+        {filtrosDoQuadro && (
           <span className="acn-ajuda acn-crm-conta">
             <span className="acn-num">{opsDoQuadro.length}</span> cards
             {podeVerTotais && <> · Pipeline: <span className="acn-num">{fmtMoeda(opsDoQuadro.filter(o=>!isPerdido(getEst(o.estagio_id))&&!isGanho(getEst(o.estagio_id))).reduce((s,o)=>s+(o.valor_registrado||0),0))}</span></>}
@@ -4893,7 +4898,7 @@ export default function CrmTab({ currentUser }: { currentUser: UsuarioLogado }) 
       {oplDoCardAberta && (
         // acima do card aberto (zIndex 1100) — o modal da OP sozinho fica em 1000
         <div className="acn-crm-opl-sobre">
-          <OplDetalheModal opl={oplDoCardAberta} onClose={() => { setOplDoCardAberta(null); load(true); }} currentUser={currentUser} />
+          <OplDetalheModal opl={oplDoCardAberta} onClose={() => { setOplDoCardAberta(null); if (abaInterna === 'opls' && !modalAbrir) fetchOplsEmAberto(); else load(true); }} currentUser={currentUser} />
         </div>
       )}
       {modalAbrir && !abrirMinimized && (

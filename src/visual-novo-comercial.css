@@ -14,7 +14,7 @@ html body .acn-crm-topo select.acn-input:not(#acn) { flex: 0 1 auto; width: auto
 .acn-crm-topo .acn-crm-filtros > .acn-crm-filtros-bt { order: 0; }
 .acn-crm-topo .acn-crm-filtros > .acn-b:not(.acn-crm-filtros-bt) { order: 4; }
 .acn-crm-topo .acn-crm-filtros ~ .acn-crm-conta { order: 5; margin-left: auto; }
-.acn-crm-topo .acn-crm-opl-fila { order: 6; flex: 1 1 100%; display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-start; gap: 6px 14px; margin: 0; }
+.acn-crm-topo .acn-crm-opl-fila { order: 6; flex: 1 1 100%; min-width: 0; max-width: 100%; display: flex; align-items: center; flex-wrap: wrap; justify-content: flex-start; gap: 6px 14px; margin: 0; }
 .acn-crm-topo .acn-crm-opl-conta { margin-left: auto; }
 
 /* os números do funil: uma faixa baixa, para sobrar altura para o quadro */
@@ -146,3 +146,29 @@ html body .acn-crm-vn .sec-card.acn-pipe.acn-crm-fat-kpis:not(#acn) { margin-bot
 html body .acn-crm-vn .acn-crm-fat-tabela > table:not(.acn-tab-cartoes):not(#acn) { border: 0; border-radius: 0; }
 .acn-crm-vn .acn-crm-fat-tabela table:not(.acn-tab-cartoes) .acn-crm-fat-op { min-width: 200px; max-width: 320px; }
 .acn-crm-vn .acn-crm-fat-tabela td.acn-txt-ok { white-space: nowrap; }
+
+/* peças de sempre dentro do Comercial: letra de 12 px ou mais, cinza legível e alvo de clique */
+.acn-crm-vn .acn-oea-cel { font-size: 13px; }
+.acn-crm-vn .acn-oea-fraco { color: inherit; }
+.acn-crm-vn .acn-ats-alerta { color: var(--acn-vn-ruim); }
+html body .acn-crm-vn .acn-ats-apoio:not(#acn) { color: var(--acn-vn-apagado) !important; }
+html body .acn-crm-vn :is(.acn-mk-barra-tit, .acn-mk-legenda, .acn-mk-leg-item, .acn-mk-leg-n):not(#acn) { font-size: 12px !important; }
+html body .acn-crm-vn .acn-mk-barra-n:not(#acn) { color: var(--acn-vn-apagado); }
+html body .acn-crm-vn table.acn-crm-perdas th:not(#acn) { font-size: 12px !important; }
+html body .acn-crm-vn .acn-crm-card .acn-selo.clicavel:not(#acn) { min-width: 32px; min-height: 32px; }
+html body .acn-crm-vn button.acn-vn-kc-codigo:not(#acn) { min-height: 32px; margin: -6px 0; padding: 6px 0; }
+.acn-crm-vn td .acn-ats-link { display: inline-flex; align-items: center; min-height: 32px; }
+.acn-crm-vn .acn-set-bt.acn-b-primario .acn-set-n { background: #0b4c61; color: #fff; }
+html body .acn-crm-vn .acn-crm-opls td .acn-selo:not(#acn) { max-width: 100%; height: auto; white-space: normal; line-height: 1.35; }
+.acn-crm-vn > .acn-crm-faixas { width: 100%; min-width: 0; box-sizing: border-box; }
+@media (pointer: coarse) {
+  html body .acn-crm-vn .acn-crm-card .acn-selo.clicavel:not(#acn) { min-width: 40px; min-height: 40px; }
+  html body .acn-crm-vn button.acn-vn-kc-codigo:not(#acn) { min-height: 40px; margin: -9px 0 0; padding: 9px 0 4px; }
+  html body .acn-crm-vn .acn-input.acn-crm-mes-in:not(#acn) { height: 40px; min-height: 40px; }
+  .acn-crm-vn td .acn-ats-link { min-height: 40px; }
+}
+.acn-crm-campo-linha > label { flex: 0 0 auto; white-space: nowrap; }
+html body .acn-crm-vn .acn-crm-campo-linha .acn-input.acn-crm-sub:not(#acn) { flex: 0 1 auto; min-width: 0; }
+/* a cor que o Admin deu à etapa do funil */
+.acn-crm-vn .acn-crm-col > header h4::before { content: ''; display: inline-block; width: 9px; height: 9px; margin-right: 6px; border-radius: 50%; background: var(--acn-crm-cor); }
+@media (min-width: 900px) { .acn-crm-vn .acn-crm-busca { min-width: 256px; } }

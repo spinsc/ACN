@@ -288,7 +288,7 @@ async function abrirPelaLista(page, F) {
     await page.evaluate((re) => [...document.querySelectorAll('.acn-main button')].find(x => new RegExp(re).test(x.innerText.trim())).click(), BOTAO);
     return;
   }
-  const CARTAO = { licitacao: '.acn-licit .acn-licit-titulo', card: '.acn-crm-card.abrivel', os: '.acn-kb-card.abrivel' }[F.tipo];
+  const CARTAO = { licitacao: '.acn-licit .acn-licit-titulo', card: '.acn-crm-card .acn-vn-kc-codigo', os: '.acn-kb-card.abrivel' }[F.tipo];
   await page.waitForSelector(CARTAO, { timeout: 30000 });
   await page.evaluate((s) => document.querySelector(s).click(), CARTAO);
 }
