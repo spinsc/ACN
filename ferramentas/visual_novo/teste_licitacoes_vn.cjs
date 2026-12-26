@@ -41,7 +41,8 @@ const CENAS = {
       confere('a que mudou desde a última vez diz isso', /Alterada desde/.test(itens[1]) && !/Alterada desde/.test(itens[0]), itens);
       confere('sem nada escolhido, os números e a agenda aparecem ao lado', /Em negociação/i.test(await texto(p, '.acn-vn-painel')) && /agenda/i.test(await texto(p, '.acn-vn-painel')), await texto(p, '.acn-vn-painel')); await foto(p, 'inicio');
       await abrirItem(p, 'PE 1/'); const d = await texto(p, DET);
-      confere('o detalhe traz os dados', ['Prefeitura Inventada 1', 'A disputa já passou', 'Em Recurso', 'EPP', 'Direta', 'Analista Inventado', 'ACN', 'R$ 1.000,00', 'Licitação aberta.', 'Contrato', 'Item'].every(x => d.includes(x)), d); await foto(p, 'detalhe');
+      confere('o detalhe traz os dados', ['Prefeitura Inventada 1', 'A disputa já passou', 'Em Recurso', 'EPP', 'Direta', '30 dias após o empenho', 'ACN', 'R$ 1.000,00', 'Licitação aberta.', 'Contrato', 'Item'].every(x => d.includes(x)), d); await foto(p, 'detalhe');
+      confere('a observação formatada não mostra as marcas', /Lance dado/.test(d) && !/<b>/.test(d) && !/Analista|Coordenador|esclarecimentos/i.test(d), d);
       confere('o portal é link', await p.$eval(DET + 'a.acn-licv-portal', a => a.href.startsWith('https://portal.inventado') && a.target === '_blank'));
       confere('escolher ao lado não muda o endereço nem conta como aberta', await hash(p) === '#/licitacoes' && !b.gravacoes.some(g => g.tab === 'visualizacoes_recentes'), await hash(p));
       await abrirItem(p, 'PE 3/'); confere('as análises esperando resposta', /Engenharia/.test(await texto(p, DET)) && !/Telecom/.test(await texto(p, DET)), await texto(p, DET));

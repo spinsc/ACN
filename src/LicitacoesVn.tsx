@@ -10,6 +10,7 @@ import { copiarLinkDoRegistroComAviso } from './RegistroNoEndereco';
 import { fmtDT, fmtMoedaBR, infoTemp } from './LicitacoesComum';
 import { nomeDoInstrumento, rotuloDaSituacao, type Instrumento } from './ContratosAtas';
 import { disputaPassou, marcadoresDe, portalEhLink, seloDaDisputa, tomDoMarcador, tomDoStatus } from './LicitacoesLista';
+import { htmlSeguro } from './RichTextInput';
 import type { Licitacao } from './DominioTipos';
 
 const NOVIDADE = 'Alterada desde a última vez que você abriu';
@@ -85,9 +86,8 @@ export function DetalheDaLicitacao({ l, naoLida, markup, analises, instrumentos,
           ['Portal', <Portal orgao={l.orgao} />], ['Tipo', l.tipo_objeto], ['Julgamento', (l.julgamento ?? []).join(', ')], ['Forma de disputa', l.forma_disputa],
           ['Markup da cotação', markup?.pct != null || markup?.outroSetor ? <MarkupBadge pct={markup.pct} min={markup.min} max={markup.max} outroSetor={markup.outroSetor} /> : null],
         ])}</div></ParteVn>
-        <ParteVn titulo="Pessoas e prazos"><div className="acn-pcp-caixa">{linhas([
-          ['Analista', l.analista_nome], ['Coordenador', l.coordenador_nome], ['Limite de esclarecimentos', l.data_limite_esclarecimentos && fmtDT(l.data_limite_esclarecimentos)],
-          ['Limite da análise técnica', l.data_limite_analise_tecnica && fmtDT(l.data_limite_analise_tecnica)],
+        <ParteVn titulo="Entrega e análises"><div className="acn-pcp-caixa">{linhas([
+          ['Prazo de entrega', l.prazo_entrega], ['Classificação', l.classificacao],
           ['Análises esperando resposta', analises.map(s => SETOR_DA_ANALISE[s] ?? s).join(', ')],
         ])}</div></ParteVn>
       </div>
@@ -102,7 +102,7 @@ export function DetalheDaLicitacao({ l, naoLida, markup, analises, instrumentos,
       {passagens.length > 0 && (
         <ParteVn titulo="Por onde passou">
           <div className="acn-pcp-caixa">{[...passagens].reverse().map((p, i) => (
-            <LinhaVn key={i} nome={<><b>{p.status || '—'}</b>{p.obs && <small className="acn-licv-obs">{p.obs}</small>}</>}>{[p.usuario, p.data && fmtDT(p.data)].filter(Boolean).join(' · ')}</LinhaVn>
+            <LinhaVn key={i} nome={<><b>{p.status || '—'}</b>{p.obs && <small className="acn-licv-obs" dangerouslySetInnerHTML={{ __html: htmlSeguro(p.obs) }} />}</>}>{[p.usuario, p.data && fmtDT(p.data)].filter(Boolean).join(' · ')}</LinhaVn>
           ))}</div>
         </ParteVn>
       )}

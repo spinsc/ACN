@@ -5,114 +5,128 @@
 
 Feito sobre `origin/main` 79a4d297.
 
+**Mudou de forma (mesma condição, nada saiu):**
+
+| antes | agora |
+|---|---|
+| lista de cartões | Lista, com a licitação ao lado (só para ler; o botão abre a janela), e Tabela; a escolha é lembrada neste navegador |
+| agenda e pipeline sempre em cima da lista | ao lado da Lista enquanto nada foi escolhido, em cima da Tabela e na visão Agenda e números |
+| markup, análise, datas, agrupar e temperatura sempre à vista | em "Mais filtros", que diz quantos estão ligados e já abre quando o link traz algum |
+| temperatura em barrinhas, com um botão próprio para limpar | três botões com a contagem; clicar de novo desliga, e "Limpar filtros" também |
+| Perdida, Em Recurso, Impugnado e outros marcadores em vermelho | cinza ou âmbar: vermelho ficou para a disputa que passou com a licitação ainda aberta |
+| a lista sumia enquanto relia | fica na tela; "Carregando" só quando não há nada para mostrar |
+| leitura recusada das últimas visualizadas aparecia como nenhuma | faixa vermelha com "Tentar de novo" |
+
+**Travas (contagem que mudou, sem mudar regra):** a leitura de `visualizacoes_recentes` é a mesma; só passou a olhar o erro.
+
 ## src/LicitacoesTab.tsx (93)
 
 | tipo | função | arquivo:linha | condição em que aparece ou fica ligada | destino novo |
 |---|---|---|---|---|
-| campo | input "0,00" | LicitacoesTab.tsx:47 | se type === 'money' |  |
-| campo | CampoTelefone {id} | LicitacoesTab.tsx:56 | se type === 'tel' |  |
-| campo | input {id} | LicitacoesTab.tsx:63 | sempre |  |
-| mensagem | 'Número da licitação obrigatório!' | LicitacoesTab.tsx:78 | se !form.numero.trim() |  |
-| mensagem | 'Nome do projeto obrigatório!' | LicitacoesTab.tsx:79 | se !form.nome_projeto.trim() |  |
-| mensagem | 'Órgão obrigatório!' | LicitacoesTab.tsx:80 | se !form.orgao.trim() |  |
-| mensagem | mensagemContatoDaLicitacao(conferenciaContato) | LicitacoesTab.tsx:83 | se !conferenciaContato.ok |  |
-| mensagem | 'Erro ao salvar: ' + error.message | LicitacoesTab.tsx:105 | se error |  |
-| mensagem | `A licitação foi criada, mas o contato do cliente não foi gravado (${erroContato.message}). Abra a licitação … | LicitacoesTab.tsx:112 | se erroContato |  |
-| pergunta | 'Esta licitação ainda não foi criada e o que foi digitado se perde.\nFechar mesmo assim?' | LicitacoesTab.tsx:122 | digitouAlgo() |  |
-| janela | "modal-overlay acn-lic-overlay acn-lic-ov-nova" | LicitacoesTab.tsx:127 | sempre |  |
-| botão ou clique | Botao: "Fechar" [onClick={onClose}] | LicitacoesTab.tsx:131 | sempre |  |
-| botão ou clique | Botao: [onClick={() => set('faturamento_empresa', opt)}] | LicitacoesTab.tsx:141 | sempre |  |
-| campo | ModalNovaInput {form.numero} | LicitacoesTab.tsx:150 | sempre |  |
-| campo | CampoRotulado | LicitacoesTab.tsx:151 | sempre |  |
-| campo | select {id} | LicitacoesTab.tsx:152 | sempre |  |
-| campo | ModalNovaInput {form.nome_projeto} | LicitacoesTab.tsx:160 | sempre |  |
-| campo | ModalNovaInput {form.orgao} | LicitacoesTab.tsx:161 | sempre |  |
-| botão ou clique | Botao: [onClick={() => set('tipo_objeto', opt)}] | LicitacoesTab.tsx:167 | sempre |  |
-| campo | ModalNovaInput {form.valor_estimado} | LicitacoesTab.tsx:176 | sempre |  |
-| campo | SelectMultiplo "—" | LicitacoesTab.tsx:179 | sempre |  |
-| botão ou clique | Botao: [onClick={() => set('forma_disputa', opt)}] | LicitacoesTab.tsx:188 | sempre |  |
-| campo | ModalNovaInput {contato.nome} | LicitacoesTab.tsx:199 | sempre |  |
-| campo | ModalNovaInput {contato.telefone} | LicitacoesTab.tsx:201 | sempre |  |
-| campo | ModalNovaInput {contato.email} | LicitacoesTab.tsx:202 | sempre |  |
-| campo | ModalNovaInput {form.data_limite_proposta} | LicitacoesTab.tsx:209 | sempre |  |
-| campo | ModalNovaInput {form.data_disputa} | LicitacoesTab.tsx:210 | sempre |  |
-| botão ou clique | Botao: Cancelar [onClick={onClose}] | LicitacoesTab.tsx:216 | sempre |  |
-| botão ou clique | Botao: Salvando... Criar Licitação [onClick={salvar}] | LicitacoesTab.tsx:217 | disabled={salvando} |  |
-| aviso ou selo | <Selo key={m} familia={FAMILIA_MARCADOR[m] \|\| 'erro'} ponto={false}> | LicitacoesTab.tsx:247 | sempre |  |
-| aviso ou selo | EPP | LicitacoesTab.tsx:249 | l.epp |  |
-| aviso ou selo | <Selo familia="neutro" ponto={false}> | LicitacoesTab.tsx:250 | l.classificacao |  |
-| botão ou clique | button: — [onClick={onClick}] | LicitacoesTab.tsx:254 | sempre |  |
-| aviso ou selo | <Selo familia={familia}> | LicitacoesTab.tsx:258 | sempre |  |
-| link | {l.orgao} | LicitacoesTab.tsx:267 | l.orgao E orgaoEhLink |  |
-| botão ou clique | Botao: Atualizar [onClick={onClick}] | LicitacoesTab.tsx:276 | sempre |  |
-| campo | select {anoFiltro} | LicitacoesTab.tsx:324 | sempre |  |
-| coluna | Nº | LicitacoesTab.tsx:370 | sempre |  |
-| coluna | Projeto / Órgão | LicitacoesTab.tsx:371 | sempre |  |
-| coluna | Tipo | LicitacoesTab.tsx:372 | sempre |  |
-| coluna | Valor | LicitacoesTab.tsx:373 | verValores |  |
-| coluna | Disputa | LicitacoesTab.tsx:374 | sempre |  |
-| coluna | Status | LicitacoesTab.tsx:375 | sempre |  |
-| coluna | Abrir | LicitacoesTab.tsx:376 | sempre |  |
-| botão ou clique | tr: — — — Ver [onClick={() => onOpenLicit(l)}] | LicitacoesTab.tsx:381 | sempre |  |
-| aviso ou selo | <Selo familia={FAMILIA_STATUS_LICIT[l.status] \|\| 'neutro'}> | LicitacoesTab.tsx:392 | sempre |  |
-| botão ou clique | Botao: Ver [onClick={e => { e.stopPropagation(); onOpenLicit(l); }}] | LicitacoesTab.tsx:394 | sempre |  |
-| botão ou clique | Botao: Ver em Contratos e Atas [onClick={aoVerGanhas}] | LicitacoesTab.tsx:472 | c.rot === 'Ganhas' && aoVerGanhas |  |
-| campo | input "licit-mes-pipeline" | LicitacoesTab.tsx:478 | sempre |  |
-| botão ou clique | Botao: Limpar [onClick={() => setMesFiltro('')}] | LicitacoesTab.tsx:479 | mesFiltro |  |
-| link e endereço | useFiltroNoEndereco({ tela: 'licitacoes', chave: 'status', padrao: 'Aberta', validar: v => v === 'todas' \|\|… | LicitacoesTab.tsx:497 | sempre |  |
-| link e endereço | useFiltroNoEndereco({ tela: 'licitacoes', chave: 'tipo', padrao: 'Direta', validar: v => ['todos', 'Direta', … | LicitacoesTab.tsx:498 | sempre |  |
-| link e endereço | useFiltroNoEndereco({ tela: 'licitacoes', chave: 'de', padrao: '', validar: v => /^\d{4}-\d{2}-\d{2}$/.test(v… | LicitacoesTab.tsx:502 | sempre |  |
-| link e endereço | useFiltroNoEndereco({ tela: 'licitacoes', chave: 'ate', padrao: '', validar: v => /^\d{4}-\d{2}-\d{2}$/.test(… | LicitacoesTab.tsx:503 | sempre |  |
-| link e endereço | useAbaNoEndereco({ tela: 'licitacoes' }) | LicitacoesTab.tsx:509 | sempre |  |
-| link e endereço | useRegistroNoEndereco({ tela: 'licitacoes', tipo: 'contrato', rotulo: 'a ata ou o contrato', aberto: contrato… | LicitacoesTab.tsx:535 | sempre |  |
-| chega de fora | pend = (window as any).__acnDeepLink | LicitacoesTab.tsx:578 | sempre |  |
-| chega de fora | (window as any).__acnDeepLink = null | LicitacoesTab.tsx:580 | sempre |  |
-| chega de fora | 'acn:abrir-registro' | LicitacoesTab.tsx:585 | sempre |  |
-| link e endereço | useRegistroNoEndereco({ tela: 'licitacoes', tipo: 'licitacao', rotulo: 'a licitação', aberto: selected?.id ? … | LicitacoesTab.tsx:593 | sempre |  |
-| mensagem | 'Só o Admin e o Gerente de Licitações podem excluir uma licitação.' | LicitacoesTab.tsx:628 | se !podeExcluirLicitacao(currentUser) |  |
-| mensagem | `Não foi possível conferir o que está ligado a "${l.numero}" (${bloq.erro}). Por segurança, nada foi excluído… | LicitacoesTab.tsx:630 | se bloq.erro |  |
-| mensagem | `"${l.numero}" não pode ser excluída porque tem:\n• ${bloq.motivos.join('\n• ')}\nDesfaça esses vínculos ante… | LicitacoesTab.tsx:631 | se bloq.motivos.length |  |
-| pergunta | `Excluir "${l.numero} — ${l.nome_projeto}"?` | LicitacoesTab.tsx:632 | sempre |  |
-| botão ou clique | Botao: Nova licitação [onClick={() => setModalNova(true)}] | LicitacoesTab.tsx:746 | isAnalista |  |
-| aba ou filtro | Abas {[ { id: 'processos', rotulo: 'Processos' }, { id: 'contratos_atas', rotulo: 'Contratos e Atas', contage… | LicitacoesTab.tsx:747 | sempre |  |
-| aba ou filtro | Chips {[{ id:'todas', rotulo:'Todas', contagem: licitacoes.length }, ...STATUS_LIST.map(st => ({ id: st, rotu… | LicitacoesTab.tsx:771 | aba === 'processos' && !contratoAberto |  |
-| botão ou clique | div: {`${t.label}: ${n}`} [onClick={() => setFiltroTemp(ativo ? '' : t.v)} onKeyDown={e => { if (e.key === 'E… | LicitacoesTab.tsx:785 | aba === 'processos' && !contratoAberto |  |
-| botão ou clique | Botao: ✕ [onClick={() => setFiltroTemp('')}] | LicitacoesTab.tsx:797 | aba === 'processos' && !contratoAberto E filtroTemp |  |
-| campo | CampoRotulado | LicitacoesTab.tsx:805 | aba === 'processos' && !contratoAberto |  |
-| campo | input "Projeto, órgão, portal…" | LicitacoesTab.tsx:806 | aba === 'processos' && !contratoAberto |  |
-| campo | CampoRotulado | LicitacoesTab.tsx:809 | aba === 'processos' && !contratoAberto |  |
-| campo | select {id} | LicitacoesTab.tsx:810 | aba === 'processos' && !contratoAberto |  |
-| campo | CampoRotulado | LicitacoesTab.tsx:814 | aba === 'processos' && !contratoAberto |  |
-| campo | select {id} | LicitacoesTab.tsx:815 | aba === 'processos' && !contratoAberto |  |
-| campo | CampoRotulado | LicitacoesTab.tsx:820 | aba === 'processos' && !contratoAberto |  |
-| campo | select {id} | LicitacoesTab.tsx:821 | aba === 'processos' && !contratoAberto |  |
-| campo | CampoRotulado | LicitacoesTab.tsx:829 | aba === 'processos' && !contratoAberto |  |
-| campo | select {id} | LicitacoesTab.tsx:830 | aba === 'processos' && !contratoAberto |  |
-| campo | CampoRotulado | LicitacoesTab.tsx:838 | aba === 'processos' && !contratoAberto |  |
-| campo | input {id} | LicitacoesTab.tsx:839 | aba === 'processos' && !contratoAberto |  |
-| campo | CampoRotulado | LicitacoesTab.tsx:841 | aba === 'processos' && !contratoAberto |  |
-| campo | input {id} | LicitacoesTab.tsx:842 | aba === 'processos' && !contratoAberto |  |
-| campo | CampoRotulado | LicitacoesTab.tsx:844 | aba === 'processos' && !contratoAberto |  |
-| campo | select {id} | LicitacoesTab.tsx:845 | aba === 'processos' && !contratoAberto |  |
-| botão ou clique | Botao: Limpar filtros [onClick={() => { setFiltroTipo('Direta'); setFiltroAnaliseSetor('to…] | LicitacoesTab.tsx:855 | aba === 'processos' && !contratoAberto E (filtroTipo!=='Direta'\|\|filtroAnaliseSetor!=='todas'\|\|filtroMarkup\|\|filtroPeriodoDe\|\|filtroPeriodoAte\|\|agrupamentoPeriodo\|\|busca) |  |
-| aviso ou selo | Não foi possível ler as licitações ( ). Isso não quer dizer que não haja licitação ; a lista abaixo é a da úl… | LicitacoesTab.tsx:865 | erroLista |  |
-| botão ou clique | Botao: Tentar de novo [onClick={fetchLicit}] | LicitacoesTab.tsx:865 | erroLista |  |
-| aviso ou selo | <FaixaDoMarkup erro={erroMarkup} temSelos={Object.keys(markupPorLicit).length > 0} onTentar={recarregarMarkup… | LicitacoesTab.tsx:867 | sempre |  |
-| botão ou clique | LicitCard: [onClick={() => setSelected(l)}] | LicitacoesTab.tsx:914 | NÃO (contratoAberto \|\| aba === 'contratos_atas') E NÃO (vistaRelatorio) E NÃO (loading \|\| (modoRecentes && recentesLicitLoading)) E NÃO (!lista.length) E gruposPeriodo |  |
-| botão ou clique | LicitCard: [onClick={() => setSelected(l)}] | LicitacoesTab.tsx:920 | NÃO (contratoAberto \|\| aba === 'contratos_atas') E NÃO (vistaRelatorio) E NÃO (loading \|\| (modoRecentes && recentesLicitLoading)) E NÃO (!lista.length) E NÃO (gruposPeriodo) |  |
-| janela ou peça | ModalNova: [onClose={() => setModalNova(false)}] | LicitacoesTab.tsx:928 | modalNova |  |
-| janela ou peça | LicitacaoModal: [onClose={() => setSelected(null)}] | LicitacoesTab.tsx:937 | selected |  |
+| campo | input "0,00" | LicitacoesTab.tsx:47 | se type === 'money' | LicitacoesTab.tsx:54 |
+| campo | CampoTelefone {id} | LicitacoesTab.tsx:56 | se type === 'tel' | LicitacoesTab.tsx:63 |
+| campo | input {id} | LicitacoesTab.tsx:63 | sempre | LicitacoesTab.tsx:70 |
+| mensagem | 'Número da licitação obrigatório!' | LicitacoesTab.tsx:78 | se !form.numero.trim() | LicitacoesTab.tsx:85 |
+| mensagem | 'Nome do projeto obrigatório!' | LicitacoesTab.tsx:79 | se !form.nome_projeto.trim() | LicitacoesTab.tsx:86 |
+| mensagem | 'Órgão obrigatório!' | LicitacoesTab.tsx:80 | se !form.orgao.trim() | LicitacoesTab.tsx:87 |
+| mensagem | mensagemContatoDaLicitacao(conferenciaContato) | LicitacoesTab.tsx:83 | se !conferenciaContato.ok | LicitacoesTab.tsx:90 |
+| mensagem | 'Erro ao salvar: ' + error.message | LicitacoesTab.tsx:105 | se error | LicitacoesTab.tsx:112 |
+| mensagem | `A licitação foi criada, mas o contato do cliente não foi gravado (${erroContato.message}). Abra a licitação … | LicitacoesTab.tsx:112 | se erroContato | LicitacoesTab.tsx:119 |
+| pergunta | 'Esta licitação ainda não foi criada e o que foi digitado se perde.\nFechar mesmo assim?' | LicitacoesTab.tsx:122 | digitouAlgo() | LicitacoesTab.tsx:129 |
+| janela | "modal-overlay acn-lic-overlay acn-lic-ov-nova" | LicitacoesTab.tsx:127 | sempre | LicitacoesTab.tsx:134 |
+| botão ou clique | Botao: "Fechar" [onClick={onClose}] | LicitacoesTab.tsx:131 | sempre | LicitacoesTab.tsx:134 |
+| botão ou clique | Botao: [onClick={() => set('faturamento_empresa', opt)}] | LicitacoesTab.tsx:141 | sempre | LicitacoesTab.tsx:136 |
+| campo | ModalNovaInput {form.numero} | LicitacoesTab.tsx:150 | sempre | LicitacoesTab.tsx:158 |
+| campo | CampoRotulado | LicitacoesTab.tsx:151 | sempre | LicitacoesTab.tsx:159 |
+| campo | select {id} | LicitacoesTab.tsx:152 | sempre | LicitacoesTab.tsx:160 |
+| campo | ModalNovaInput {form.nome_projeto} | LicitacoesTab.tsx:160 | sempre | LicitacoesTab.tsx:168 |
+| campo | ModalNovaInput {form.orgao} | LicitacoesTab.tsx:161 | sempre | LicitacoesTab.tsx:169 |
+| botão ou clique | Botao: [onClick={() => set('tipo_objeto', opt)}] | LicitacoesTab.tsx:167 | sempre | LicitacoesTab.tsx:149 |
+| campo | ModalNovaInput {form.valor_estimado} | LicitacoesTab.tsx:176 | sempre | LicitacoesTab.tsx:184 |
+| campo | SelectMultiplo "—" | LicitacoesTab.tsx:179 | sempre | LicitacoesTab.tsx:186 |
+| botão ou clique | Botao: [onClick={() => set('forma_disputa', opt)}] | LicitacoesTab.tsx:188 | sempre | LicitacoesTab.tsx:175 |
+| campo | ModalNovaInput {contato.nome} | LicitacoesTab.tsx:199 | sempre | LicitacoesTab.tsx:207 |
+| campo | ModalNovaInput {contato.telefone} | LicitacoesTab.tsx:201 | sempre | LicitacoesTab.tsx:209 |
+| campo | ModalNovaInput {contato.email} | LicitacoesTab.tsx:202 | sempre | LicitacoesTab.tsx:210 |
+| campo | ModalNovaInput {form.data_limite_proposta} | LicitacoesTab.tsx:209 | sempre | LicitacoesTab.tsx:217 |
+| campo | ModalNovaInput {form.data_disputa} | LicitacoesTab.tsx:210 | sempre | LicitacoesTab.tsx:218 |
+| botão ou clique | Botao: Cancelar [onClick={onClose}] | LicitacoesTab.tsx:216 | sempre | LicitacoesTab.tsx:139 |
+| botão ou clique | Botao: Salvando... Criar Licitação [onClick={salvar}] | LicitacoesTab.tsx:217 | disabled={salvando} | LicitacoesTab.tsx:196 |
+| aviso ou selo | <Selo key={m} familia={FAMILIA_MARCADOR[m] \|\| 'erro'} ponto={false}> | LicitacoesTab.tsx:247 | sempre | LicitacoesVn.tsx:32 |
+| aviso ou selo | EPP | LicitacoesTab.tsx:249 | l.epp | LicitacoesVn.tsx:33 |
+| aviso ou selo | <Selo familia="neutro" ponto={false}> | LicitacoesTab.tsx:250 | l.classificacao | LicitacoesVn.tsx:34 |
+| botão ou clique | button: — [onClick={onClick}] | LicitacoesTab.tsx:254 | sempre | LicitacoesVn.tsx:125 |
+| aviso ou selo | <Selo familia={familia}> | LicitacoesTab.tsx:258 | sempre | LicitacoesVn.tsx:130 |
+| link | {l.orgao} | LicitacoesTab.tsx:267 | l.orgao E orgaoEhLink | LicitacoesVn.tsx:41 |
+| botão ou clique | Botao: Atualizar [onClick={onClick}] | LicitacoesTab.tsx:276 | sempre | LicitacoesVn.tsx:134 |
+| campo | select {anoFiltro} | LicitacoesTab.tsx:324 | sempre | LicitacoesTab.tsx:269 |
+| coluna | Nº | LicitacoesTab.tsx:370 | sempre | LicitacoesTab.tsx:315 |
+| coluna | Projeto / Órgão | LicitacoesTab.tsx:371 | sempre | LicitacoesTab.tsx:316 |
+| coluna | Tipo | LicitacoesTab.tsx:372 | sempre | LicitacoesTab.tsx:317 |
+| coluna | Valor | LicitacoesTab.tsx:373 | verValores | LicitacoesTab.tsx:318 |
+| coluna | Disputa | LicitacoesTab.tsx:374 | sempre | LicitacoesTab.tsx:319 |
+| coluna | Status | LicitacoesTab.tsx:375 | sempre | LicitacoesTab.tsx:320 |
+| coluna | Abrir | LicitacoesTab.tsx:376 | sempre | LicitacoesTab.tsx:321 |
+| botão ou clique | tr: — — — Ver [onClick={() => onOpenLicit(l)}] | LicitacoesTab.tsx:381 | sempre | LicitacoesTab.tsx:326 |
+| aviso ou selo | <Selo familia={FAMILIA_STATUS_LICIT[l.status] \|\| 'neutro'}> | LicitacoesTab.tsx:392 | sempre | LicitacoesTab.tsx:337 |
+| botão ou clique | Botao: Ver [onClick={e => { e.stopPropagation(); onOpenLicit(l); }}] | LicitacoesTab.tsx:394 | sempre | LicitacoesTab.tsx:339 |
+| botão ou clique | Botao: Ver em Contratos e Atas [onClick={aoVerGanhas}] | LicitacoesTab.tsx:472 | c.rot === 'Ganhas' && aoVerGanhas | LicitacoesTab.tsx:417 |
+| campo | input "licit-mes-pipeline" | LicitacoesTab.tsx:478 | sempre | LicitacoesTab.tsx:423 |
+| botão ou clique | Botao: Limpar [onClick={() => setMesFiltro('')}] | LicitacoesTab.tsx:479 | mesFiltro | LicitacoesTab.tsx:424 |
+| link e endereço | useFiltroNoEndereco({ tela: 'licitacoes', chave: 'status', padrao: 'Aberta', validar: v => v === 'todas' \|\|… | LicitacoesTab.tsx:497 | sempre | LicitacoesTab.tsx:454 |
+| link e endereço | useFiltroNoEndereco({ tela: 'licitacoes', chave: 'tipo', padrao: 'Direta', validar: v => ['todos', 'Direta', … | LicitacoesTab.tsx:498 | sempre | LicitacoesTab.tsx:454 |
+| link e endereço | useFiltroNoEndereco({ tela: 'licitacoes', chave: 'de', padrao: '', validar: v => /^\d{4}-\d{2}-\d{2}$/.test(v… | LicitacoesTab.tsx:502 | sempre | LicitacoesTab.tsx:475 |
+| link e endereço | useFiltroNoEndereco({ tela: 'licitacoes', chave: 'ate', padrao: '', validar: v => /^\d{4}-\d{2}-\d{2}$/.test(… | LicitacoesTab.tsx:503 | sempre | LicitacoesTab.tsx:475 |
+| link e endereço | useAbaNoEndereco({ tela: 'licitacoes' }) | LicitacoesTab.tsx:509 | sempre | LicitacoesTab.tsx:475 |
+| link e endereço | useRegistroNoEndereco({ tela: 'licitacoes', tipo: 'contrato', rotulo: 'a ata ou o contrato', aberto: contrato… | LicitacoesTab.tsx:535 | sempre | LicitacoesTab.tsx:487 |
+| chega de fora | pend = (window as any).__acnDeepLink | LicitacoesTab.tsx:578 | sempre | LicitacoesTab.tsx:540 |
+| chega de fora | (window as any).__acnDeepLink = null | LicitacoesTab.tsx:580 | sempre | LicitacoesTab.tsx:540 |
+| chega de fora | 'acn:abrir-registro' | LicitacoesTab.tsx:585 | sempre | LicitacoesTab.tsx:537 |
+| link e endereço | useRegistroNoEndereco({ tela: 'licitacoes', tipo: 'licitacao', rotulo: 'a licitação', aberto: selected?.id ? … | LicitacoesTab.tsx:593 | sempre | LicitacoesTab.tsx:547 |
+| mensagem | 'Só o Admin e o Gerente de Licitações podem excluir uma licitação.' | LicitacoesTab.tsx:628 | se !podeExcluirLicitacao(currentUser) | LicitacoesTab.tsx:583 |
+| mensagem | `Não foi possível conferir o que está ligado a "${l.numero}" (${bloq.erro}). Por segurança, nada foi excluído… | LicitacoesTab.tsx:630 | se bloq.erro | LicitacoesTab.tsx:582 |
+| mensagem | `"${l.numero}" não pode ser excluída porque tem:\n• ${bloq.motivos.join('\n• ')}\nDesfaça esses vínculos ante… | LicitacoesTab.tsx:631 | se bloq.motivos.length | LicitacoesTab.tsx:583 |
+| pergunta | `Excluir "${l.numero} — ${l.nome_projeto}"?` | LicitacoesTab.tsx:632 | sempre | LicitacoesTab.tsx:584 |
+| botão ou clique | Botao: Nova licitação [onClick={() => setModalNova(true)}] | LicitacoesTab.tsx:746 | isAnalista | LicitacoesTab.tsx:712 |
+| aba ou filtro | Abas {[ { id: 'processos', rotulo: 'Processos' }, { id: 'contratos_atas', rotulo: 'Contratos e Atas', contage… | LicitacoesTab.tsx:747 | sempre | LicitacoesTab.tsx:803 |
+| aba ou filtro | Chips {[{ id:'todas', rotulo:'Todas', contagem: licitacoes.length }, ...STATUS_LIST.map(st => ({ id: st, rotu… | LicitacoesTab.tsx:771 | aba === 'processos' && !contratoAberto | LicitacoesTab.tsx:732 |
+| botão ou clique | div: {`${t.label}: ${n}`} [onClick={() => setFiltroTemp(ativo ? '' : t.v)} onKeyDown={e => { if (e.key === 'E… | LicitacoesTab.tsx:785 | aba === 'processos' && !contratoAberto | LicitacoesTab.tsx:737 |
+| botão ou clique | Botao: ✕ [onClick={() => setFiltroTemp('')}] | LicitacoesTab.tsx:797 | aba === 'processos' && !contratoAberto E filtroTemp | LicitacoesTab.tsx:737 |
+| campo | CampoRotulado | LicitacoesTab.tsx:805 | aba === 'processos' && !contratoAberto | LicitacoesTab.tsx:715 |
+| campo | input "Projeto, órgão, portal…" | LicitacoesTab.tsx:806 | aba === 'processos' && !contratoAberto | LicitacoesTab.tsx:715 |
+| campo | CampoRotulado | LicitacoesTab.tsx:809 | aba === 'processos' && !contratoAberto | LicitacoesTab.tsx:716 |
+| campo | select {id} | LicitacoesTab.tsx:810 | aba === 'processos' && !contratoAberto | LicitacoesTab.tsx:716 |
+| campo | CampoRotulado | LicitacoesTab.tsx:814 | aba === 'processos' && !contratoAberto | LicitacoesTab.tsx:719 |
+| campo | select {id} | LicitacoesTab.tsx:815 | aba === 'processos' && !contratoAberto | LicitacoesTab.tsx:719 |
+| campo | CampoRotulado | LicitacoesTab.tsx:820 | aba === 'processos' && !contratoAberto | LicitacoesTab.tsx:739 |
+| campo | select {id} | LicitacoesTab.tsx:821 | aba === 'processos' && !contratoAberto | LicitacoesTab.tsx:740 |
+| campo | CampoRotulado | LicitacoesTab.tsx:829 | aba === 'processos' && !contratoAberto | LicitacoesTab.tsx:748 |
+| campo | select {id} | LicitacoesTab.tsx:830 | aba === 'processos' && !contratoAberto | LicitacoesTab.tsx:749 |
+| campo | CampoRotulado | LicitacoesTab.tsx:838 | aba === 'processos' && !contratoAberto | LicitacoesTab.tsx:757 |
+| campo | input {id} | LicitacoesTab.tsx:839 | aba === 'processos' && !contratoAberto | LicitacoesTab.tsx:758 |
+| campo | CampoRotulado | LicitacoesTab.tsx:841 | aba === 'processos' && !contratoAberto | LicitacoesTab.tsx:760 |
+| campo | input {id} | LicitacoesTab.tsx:842 | aba === 'processos' && !contratoAberto | LicitacoesTab.tsx:761 |
+| campo | CampoRotulado | LicitacoesTab.tsx:844 | aba === 'processos' && !contratoAberto | LicitacoesTab.tsx:763 |
+| campo | select {id} | LicitacoesTab.tsx:845 | aba === 'processos' && !contratoAberto | LicitacoesTab.tsx:764 |
+| botão ou clique | Botao: Limpar filtros [onClick={() => { setFiltroTipo('Direta'); setFiltroAnaliseSetor('to…] | LicitacoesTab.tsx:855 | aba === 'processos' && !contratoAberto E (filtroTipo!=='Direta'\|\|filtroAnaliseSetor!=='todas'\|\|filtroMarkup\|\|filtroPeriodoDe\|\|filtroPeriodoAte\|\|agrupamentoPeriodo\|\|busca) | LicitacoesTab.tsx:725 |
+| aviso ou selo | Não foi possível ler as licitações ( ). Isso não quer dizer que não haja licitação ; a lista abaixo é a da úl… | LicitacoesTab.tsx:865 | erroLista | LicitacoesTab.tsx:801 |
+| botão ou clique | Botao: Tentar de novo [onClick={fetchLicit}] | LicitacoesTab.tsx:865 | erroLista | LicitacoesTab.tsx:801 |
+| aviso ou selo | <FaixaDoMarkup erro={erroMarkup} temSelos={Object.keys(markupPorLicit).length > 0} onTentar={recarregarMarkup… | LicitacoesTab.tsx:867 | sempre | LicitacoesTab.tsx:805 |
+| botão ou clique | LicitCard: [onClick={() => setSelected(l)}] | LicitacoesTab.tsx:914 | NÃO (contratoAberto \|\| aba === 'contratos_atas') E NÃO (vistaRelatorio) E NÃO (loading \|\| (modoRecentes && recentesLicitLoading)) E NÃO (!lista.length) E gruposPeriodo | LicitacoesTab.tsx:853 |
+| botão ou clique | LicitCard: [onClick={() => setSelected(l)}] | LicitacoesTab.tsx:920 | NÃO (contratoAberto \|\| aba === 'contratos_atas') E NÃO (vistaRelatorio) E NÃO (loading \|\| (modoRecentes && recentesLicitLoading)) E NÃO (!lista.length) E NÃO (gruposPeriodo) | LicitacoesTab.tsx:855 |
+| janela ou peça | ModalNova: [onClose={() => setModalNova(false)}] | LicitacoesTab.tsx:928 | modalNova | LicitacoesTab.tsx:44 |
+| janela ou peça | LicitacaoModal: [onClose={() => setSelected(null)}] | LicitacoesTab.tsx:937 | selected | LicitacoesTab.tsx:881 |
 
 ## src/LicitacoesComum.tsx (8)
 
 | tipo | função | arquivo:linha | condição em que aparece ou fica ligada | destino novo |
 |---|---|---|---|---|
-| mensagem | 'Não foi possível ler o registro antes de excluir (' + (erroLeitura?.message \|\| 'não encontrado') + '). Nad… | LicitacoesComum.tsx:80 | se erroLeitura \|\| !reg |  |
-| mensagem | 'Não foi possível guardar a cópia de segurança (' + (erroLixeira?.message \|\| 'sem resposta') + '). Nada foi… | LicitacoesComum.tsx:84 | se erroLixeira \|\| !lix?.id |  |
-| mensagem | 'Não foi possível excluir (' + (erroExclusao?.message \|\| 'o banco não apagou nada') + ').' | LicitacoesComum.tsx:88 | se erroExclusao \|\| !apagados?.length |  |
-| chega de fora | 'acn:undo-disponivel' | LicitacoesComum.tsx:105 | sempre |  |
-| mensagem | 'Não foi possível desfazer: ' + error.message | LicitacoesComum.tsx:114 | se error |  |
-| chega de fora | 'keydown' | LicitacoesComum.tsx:130 | sempre |  |
-| botão ou clique | Botao: Desfazer (Ctrl+Z) [onClick={desfazer}] | LicitacoesComum.tsx:138 | sempre |  |
-| aviso ou selo | : ⚠️ ` (${dias}d)` | LicitacoesComum.tsx:333 | sempre |  |
+| mensagem | 'Não foi possível ler o registro antes de excluir (' + (erroLeitura?.message \|\| 'não encontrado') + '). Nad… | LicitacoesComum.tsx:80 | se erroLeitura \|\| !reg | LicitacoesComum.tsx:80 |
+| mensagem | 'Não foi possível guardar a cópia de segurança (' + (erroLixeira?.message \|\| 'sem resposta') + '). Nada foi… | LicitacoesComum.tsx:84 | se erroLixeira \|\| !lix?.id | LicitacoesComum.tsx:84 |
+| mensagem | 'Não foi possível excluir (' + (erroExclusao?.message \|\| 'o banco não apagou nada') + ').' | LicitacoesComum.tsx:88 | se erroExclusao \|\| !apagados?.length | LicitacoesComum.tsx:88 |
+| chega de fora | 'acn:undo-disponivel' | LicitacoesComum.tsx:105 | sempre | LicitacoesComum.tsx:105 |
+| mensagem | 'Não foi possível desfazer: ' + error.message | LicitacoesComum.tsx:114 | se error | LicitacoesComum.tsx:114 |
+| chega de fora | 'keydown' | LicitacoesComum.tsx:130 | sempre | LicitacoesComum.tsx:130 |
+| botão ou clique | Botao: Desfazer (Ctrl+Z) [onClick={desfazer}] | LicitacoesComum.tsx:138 | sempre | LicitacoesComum.tsx:138 |
+| aviso ou selo | : ⚠️ ` (${dias}d)` | LicitacoesComum.tsx:333 | sempre | LicitacoesComum.tsx:333 |
 

@@ -10,7 +10,7 @@ const licitacao = (n, mais) => ({
 });
 function criar({ quantas = 0 } = {}) {
   const L = {
-    passou: licitacao(1, { data_disputa: diaMais(-4) + 'T17:00:00Z', marcadores: ['Em Recurso', 'Cadastrado'], epp: true, temperatura: 'quente', orgao: 'https://portal.inventado.invalid/compras' }),
+    passou: licitacao(1, { prazo_entrega: '30 dias após o empenho', historico: [{ status: 'Aberta', usuario: 'Pessoa Inventada', data: diaMais(-20) + 'T12:00:00Z', obs: 'Licitação aberta.' }, { status: 'Em Andamento', usuario: 'Pessoa Inventada', data: diaMais(-9) + 'T12:00:00Z', obs: '<b>Lance dado</b>' }], data_disputa: diaMais(-4) + 'T17:00:00Z', marcadores: ['Em Recurso', 'Cadastrado'], epp: true, temperatura: 'quente', orgao: 'https://portal.inventado.invalid/compras' }),
     hoje: licitacao(2, { data_disputa: diaMais(0) + 'T23:30:00-03:00', temperatura: 'morno' }),
     longe: licitacao(3, { data_disputa: diaMais(40) + 'T17:00:00Z', nome_projeto: 'Câmara Inventada', temperatura: 'frio' }),
     semdata: licitacao(4, { data_disputa: null, data_limite_proposta: null }),
