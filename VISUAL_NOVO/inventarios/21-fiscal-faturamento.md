@@ -21,7 +21,7 @@ Feito sobre `origin/main` f6840856. Testes de antes: telas do Fiscal 151, PDF da
 
 **O que o rascunho não pega:** Enter nos campos da nota fatura; a nota digitada fica guardada por registro ao trocar de OP, de visão e na atualização de 30 s; sem as unidades do lote lidas o lote não se fatura; a etiqueta "Lote" da OP avulsa nunca aparecia (toda OP com /NN já é lote).
 
-**Consultas e gravações que a trava aponta:** nenhuma nova. A leitura do antecipado passou a olhar o erro: recusada, mantém a lista e avisa (antes ela sumia).
+**Consultas e gravações que a trava aponta:** nenhuma nova. A leitura do antecipado passou a olhar o erro: recusada, mantém a lista e avisa (antes ela sumia). `podeVerValores` e `podeCorrigirDataDaNota` aparecem uma vez a mais porque os botões da faturada estão na Lista e na Tabela, com a mesma condição; `ehLote` saiu por estar sem uso (`ehDeLote` faz a mesma conta); `temNota` é só o aviso "Nota digitada, falta faturar".
 
 ## src/FiscalTab.tsx (158)
 
