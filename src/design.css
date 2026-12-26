@@ -7528,6 +7528,7 @@ html body button.acn-vg-barra-ag.corta-dir { border-top-right-radius: 0; border-
 .acn-forn-campo { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; align-content: start; min-width: 0; }
 .acn-forn-campo .acn-input { width: 100%; min-width: 0; box-sizing: border-box; }
 .acn-forn-largo { grid-column: 1 / -1; }
+.acn-forn-marca { display: flex; align-items: center; gap: 8px; min-height: 32px; cursor: pointer; }
 .acn-forn-ajuda { margin: 4px 0 8px; }
 .acn-forn-inativo td { opacity: .6; }
 .acn-forn-cats { max-width: 240px; }

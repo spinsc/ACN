@@ -345,6 +345,7 @@ export type Database = {
       }
       compras_fornecedores: {
         Row: {
+          recebe_pedido_automatico: boolean
           ativo: boolean
           atualizado_em: string | null
           atualizado_por: string | null
@@ -373,6 +374,7 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          recebe_pedido_automatico?: boolean
           ativo?: boolean
           atualizado_em?: string | null
           atualizado_por?: string | null
@@ -400,6 +402,7 @@ export type Database = {
           uf?: string | null
         }
         Update: {
+          recebe_pedido_automatico?: boolean
           ativo?: boolean
           atualizado_em?: string | null
           atualizado_por?: string | null

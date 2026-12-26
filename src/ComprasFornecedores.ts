@@ -12,6 +12,8 @@ export type FornecedorCompras = {
   id: string; nome: string; nome_norm: string; razao_social: string | null; cnpj_cpf: string | null; contato_nome: string | null; telefone: string | null; email: string | null;
   cep: string | null; logradouro: string | null; numero: string | null; complemento: string | null; bairro: string | null; cidade: string | null; uf: string | null;
   condicao_pagamento: string | null; categorias: string[]; observacao: string | null; ativo: boolean;
+  /** Recebe o pedido de compra por e-mail, sozinho, quando a compra é confirmada. */
+  recebe_pedido_automatico?: boolean;
 };
 
 /** As categorias de material que o comprador pode marcar (lista fechada para o filtro de "quem fornece o quê" funcionar; "Outros" cobre o resto). */
@@ -32,7 +34,7 @@ export function formatarDocumento(v: unknown): string {
 
 export const FORM_VAZIO_FORNECEDOR = {
   nome: '', razao_social: '', cnpj_cpf: '', contato_nome: '', telefone: '', email: '', cep: '', logradouro: '', numero: '', complemento: '', bairro: '', cidade: '', uf: '',
-  condicao_pagamento: '', categorias: [] as string[], observacao: '',
+  condicao_pagamento: '', categorias: [] as string[], observacao: '', recebe_pedido_automatico: false,
 };
 
 export const formDoFornecedor = (f: Partial<FornecedorCompras> | null): typeof FORM_VAZIO_FORNECEDOR => ({
@@ -40,7 +42,7 @@ export const formDoFornecedor = (f: Partial<FornecedorCompras> | null): typeof F
   ...(f ? {
     nome: f.nome || '', razao_social: f.razao_social || '', cnpj_cpf: formatarDocumento(f.cnpj_cpf), contato_nome: f.contato_nome || '', telefone: f.telefone || '', email: f.email || '',
     cep: f.cep || '', logradouro: f.logradouro || '', numero: f.numero || '', complemento: f.complemento || '', bairro: f.bairro || '', cidade: f.cidade || '', uf: f.uf || '',
-    condicao_pagamento: f.condicao_pagamento || '', categorias: f.categorias || [], observacao: f.observacao || '',
+    condicao_pagamento: f.condicao_pagamento || '', categorias: f.categorias || [], observacao: f.observacao || '', recebe_pedido_automatico: !!f.recebe_pedido_automatico,
   } : {}),
 });
 
@@ -58,6 +60,7 @@ export function erroDoFornecedor(form: typeof FORM_VAZIO_FORNECEDOR, existentes:
   }
   const email = form.email.trim();
   if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return 'O e-mail não parece válido (exemplo: compras@empresa.com.br).';
+  if (form.recebe_pedido_automatico && !email) return 'Para enviar o pedido por e-mail, informe o e-mail do fornecedor.';
   const tel = erroDeTelefone(form.telefone, 'telefone');
   if (tel) return tel;
   if (form.uf.trim() && !/^[A-Za-z]{2}$/.test(form.uf.trim())) return 'A UF tem 2 letras (ex.: SC).';
@@ -80,15 +83,22 @@ export const fornecedorParaGravar = (form: typeof FORM_VAZIO_FORNECEDOR) => ({
   condicao_pagamento: vazioNulo(form.condicao_pagamento),
   categorias: form.categorias,
   observacao: vazioNulo(form.observacao),
+  recebe_pedido_automatico: form.recebe_pedido_automatico,
 });
 
-const COLUNAS = 'id,nome,nome_norm,razao_social,cnpj_cpf,contato_nome,telefone,email,cep,logradouro,numero,complemento,bairro,cidade,uf,condicao_pagamento,categorias,observacao,ativo';
+const COLUNAS_BASE = 'id,nome,nome_norm,razao_social,cnpj_cpf,contato_nome,telefone,email,cep,logradouro,numero,complemento,bairro,cidade,uf,condicao_pagamento,categorias,observacao,ativo';
+// enquanto o banco não tiver a marca do pedido automático, o cadastro segue funcionando sem ela
+let temMarca = true;
+const colunas = () => (temMarca ? `${COLUNAS_BASE},recebe_pedido_automatico` : COLUNAS_BASE);
+const semMarca = <T extends { recebe_pedido_automatico?: boolean }>(campos: T) => { if (temMarca) return campos; const { recebe_pedido_automatico: _, ...resto } = campos; return resto; };
 
 /** Lê todos os fornecedores. Leitura recusada devolve o erro (a tela avisa em vez de mostrar "nenhum fornecedor"). */
 export async function lerFornecedores(): Promise<{ lista: FornecedorCompras[]; erro: string | null }> {
-  const { data, error } = await supabase.from('compras_fornecedores').select(COLUNAS).order('nome').range(0, 4999);
+  const ler = () => supabase.from('compras_fornecedores').select(colunas()).order('nome').range(0, 4999);
+  let { data, error } = await ler();
+  if (error?.code === '42703' && temMarca) { temMarca = false; ({ data, error } = await ler()); }
   if (error || !data) return { lista: [], erro: error?.message || 'sem resposta' };
-  return { lista: data as FornecedorCompras[], erro: null };
+  return { lista: data as unknown as FornecedorCompras[], erro: null };
 }
 
 /** Cadastra (sem id) ou corrige (com id) um fornecedor. Devolve o registro gravado ou a frase do erro. */
@@ -96,16 +106,16 @@ export async function salvarFornecedor(form: typeof FORM_VAZIO_FORNECEDOR, exist
   : Promise<{ fornecedor?: FornecedorCompras; antes?: FornecedorCompras | null; erro?: string }> {
   const e = erroDoFornecedor(form, existentes, id);
   if (e) return { erro: e };
-  const campos = fornecedorParaGravar(form);
+  const campos = semMarca(fornecedorParaGravar(form));
   const agora = new Date().toISOString();
   if (id) {
     const antes = existentes.find(f => f.id === id) || null;
-    const { data, error } = await supabase.from('compras_fornecedores').update({ ...campos, atualizado_em: agora, atualizado_por: quem?.nome || null }).eq('id', id).select(COLUNAS);
+    const { data, error } = await supabase.from('compras_fornecedores').update({ ...campos, atualizado_em: agora, atualizado_por: quem?.nome || null }).eq('id', id).select(colunas());
     if (error) return { erro: `Não foi possível gravar o fornecedor: ${error.message}` };
     if (!data?.length) return { erro: 'Não foi possível gravar o fornecedor (o cadastro não foi atualizado).' };
-    return { fornecedor: data[0] as FornecedorCompras, antes };
+    return { fornecedor: data[0] as unknown as FornecedorCompras, antes };
   }
-  const { data, error } = await supabase.from('compras_fornecedores').insert([{ ...campos, criado_por: quem?.nome || quem?.email || null }]).select(COLUNAS);
+  const { data, error } = await supabase.from('compras_fornecedores').insert([{ ...campos, criado_por: quem?.nome || quem?.email || null }]).select(colunas());
   if (error) {
     // o banco também barra nome e documento repetidos (duas pessoas cadastrando ao mesmo tempo)
     if (/compras_fornecedores_nome_norm_uk/.test(error.message)) return { erro: 'Já existe um fornecedor com esse nome (cadastrado agora há pouco). Atualize a lista.' };
@@ -113,7 +123,7 @@ export async function salvarFornecedor(form: typeof FORM_VAZIO_FORNECEDOR, exist
     return { erro: `Não foi possível cadastrar o fornecedor: ${error.message}` };
   }
   if (!data?.length) return { erro: 'Não foi possível cadastrar o fornecedor (nada foi gravado).' };
-  return { fornecedor: data[0] as FornecedorCompras, antes: null };
+  return { fornecedor: data[0] as unknown as FornecedorCompras, antes: null };
 }
 
 /** Ativa ou desativa (nada se apaga: as cotações já feitas apontam para o fornecedor). */
