@@ -208,6 +208,10 @@ html body .acn-vn table:is(.acn-tabela, .acn-vn-tabela) > :is(thead, tbody, tfoo
 html body .acn-vn table:is(.acn-tabela, .acn-vn-tabela) > :is(thead, tbody, tfoot) > tr[data-tom=ruim] > td:not(#acn) { background: var(--acn-vn-ruim-linha) !important; }
 html body .acn-vn table:is(.acn-tabela, .acn-vn-tabela) > :is(thead, tbody, tfoot) > tr[data-tom=bom] > td:not(#acn) { background: var(--acn-vn-bom-linha) !important; }
 
+/* a tabela que vira cartões no celular (TabelaCartoes.ts): o rótulo legível e a borda da tela, também no escuro */
+html body .acn-vn table.acn-tab-cartoes > tbody > tr:not(.acn-linha-inteira) { border-color: var(--acn-vn-linha); }
+html body .acn-vn table.acn-tab-cartoes > tbody > tr > td::before { font-size: 12px; color: var(--acn-vn-apagado); }
+
 /* ── Quadro (kanban) ─────────────────────────────────────────────────────────────────────────────────────────── */
 .acn-vn-quadro { flex: 1 1 auto; min-height: 0; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(210px, 1fr); grid-template-rows: minmax(0, 1fr); gap: 10px; padding: 0 18px 6px; overflow-x: auto; }
 .acn-vn-coluna { min-width: 0; min-height: 0; display: flex; flex-direction: column; padding: 8px; border-radius: 10px; background: var(--acn-vn-coluna); }

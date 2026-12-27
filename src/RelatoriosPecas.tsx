@@ -57,7 +57,7 @@ export function Numeros({ itens, carregando = false, naoLido = false, teste }: {
         const dentro = <><span className="rot">{k.l}</span><span className="val acn-num" data-teste={k.teste}>{carregando ? '...' : naoLido ? '—' : k.v}</span>{k.sub && <span className="sub">{k.sub}</span>}</>;
         const tom = carregando || naoLido ? undefined : k.tom;
         return k.onClick
-          ? <button key={k.l} type="button" className="acn-kpi clicavel" data-tom={tom} aria-pressed={!!k.ligado} onClick={k.onClick}>{dentro}</button>
+          ? <button key={k.l} type="button" className="acn-kpi clicavel" data-tom={tom} aria-pressed={!!k.ligado} data-zero={k.v === 0 && !naoLido ? '' : undefined} onClick={k.onClick}>{dentro}</button>
           : <div key={k.l} className="acn-kpi" data-tom={tom}>{dentro}</div>;
       })}
     </div>

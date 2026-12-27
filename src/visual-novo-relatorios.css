@@ -37,6 +37,7 @@ html body .acn-vn.acn-relv button.acn-kpi[aria-pressed=true]:not(#acn) { border-
 .acn-vn.acn-relv .acn-kpi :is(.rot, .sub) { font-size: 12px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--acn-vn-apagado); }
 .acn-vn.acn-relv .acn-kpi .val { font-size: 19px; font-weight: 700; color: var(--acn-vn-tinta); }
 html body .acn-vn.acn-relv .acn-relv-numeros > .acn-kpi[data-tom=ruim]:not(#acn) { border-color: var(--acn-vn-ruim-borda); }
+.acn-vn.acn-relv .acn-kpi[data-zero] .val { color: var(--acn-vn-apagado); font-weight: 500; }
 .acn-vn.acn-relv .acn-kpi[data-tom=ruim] .val { color: var(--acn-vn-ruim); }
 html body .acn-vn.acn-relv .acn-relv-numeros > .acn-kpi[data-tom=atencao]:not(#acn) { border-color: var(--acn-vn-atencao-borda); }
 .acn-vn.acn-relv .acn-kpi[data-tom=atencao] .val { color: var(--acn-vn-atencao); }
@@ -50,7 +51,7 @@ html body .acn-vn.acn-relv :is(.acn-ats-apoio, .acn-fraco):not(#acn) { color: va
 .acn-relv .acn-rel-elo svg { display: inline-block !important; vertical-align: -2px; }
 .acn-relv-soma { font-size: 14px; }
 html body .acn-vn.acn-relv .acn-tag:not(#acn) { font-size: 12px !important; }
-.acn-vn.acn-relv td .acn-selo { max-width: 100%; height: auto; white-space: normal; }
+.acn-vn.acn-relv td .acn-selo { max-width: 100%; height: auto; min-height: 22px; padding-block: 3px; line-height: 1.25; white-space: normal; }
 .acn-relv-pessoas { justify-content: space-between; }
 html body .acn-vn.acn-relv .acn-pcp-bloco > h2.acn-relv-pessoas:not(#acn) { padding-left: 14px; color: var(--acn-vn-tinta); }
 .acn-relv .acn-pipe-card { border-color: var(--acn-vn-linha); border-radius: 10px; background: var(--acn-vn-folha-2); }
@@ -77,7 +78,7 @@ html body .acn-vn.acn-relv .acn-pcp-bloco > h2.acn-relv-pessoas:not(#acn) { padd
 }
 @media (max-width: 639.98px) {
   .acn-vn.acn-relv .acn-relv-numeros { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .acn-vn.acn-relv .acn-relv-filtros .form-group { flex: 1 1 130px; }
+  .acn-vn.acn-relv .acn-relv-filtros .form-group { flex: 1 1 42%; }
   html body .acn-vn.acn-relv .acn-relv-filtros .form-group .acn-input:not(#acn) { width: 100%; }
 }
 

@@ -108,12 +108,12 @@ const ir = async (t, destino, sel) => { await t.page.goto(BASE + destino, { wait
   });
   await cena('C', async (usar) => {
     const t = usar(await abrir({ usuario: pessoa('Comercial', ['relatorios']), simular: banco() })), p = t.page;
-    await ir(t, '#/relatorios/markup', '.acn-rel-chips');
-    confere('C Comercial: sem o relatório na lista', !/Markup Vendedor/.test(await texto(p, '.acn-rel-chips')) && /Comissões/.test(await texto(p, '.acn-rel-chips')));
+    await ir(t, '#/relatorios/markup', '.acn-relv-lista');
+    confere('C Comercial: sem o relatório na lista', !/Markup Vendedor/.test(await texto(p, '.acn-relv-lista')) && /Comissões/.test(await texto(p, '.acn-relv-lista')));
     confere('C Comercial: o endereço dele não abre', !/\/markup/.test(await p.evaluate(() => location.hash)), await p.evaluate(() => location.hash));
     const g = usar(await abrir({ usuario: pessoa('Gerente Comercial', ['relatorios']), simular: banco() }));
-    await ir(g, '#/relatorios/markup', '.acn-rel-chips');
-    confere('C gerente: o relatório continua', /Markup Vendedor/.test(await texto(g.page, '.acn-rel-chips')) && /\/markup/.test(await g.page.evaluate(() => location.hash)));
+    await ir(g, '#/relatorios/markup', '.acn-relv-lista');
+    confere('C gerente: o relatório continua', /Markup Vendedor/.test(await texto(g.page, '.acn-relv-lista')) && /\/markup/.test(await g.page.evaluate(() => location.hash)));
   });
   await cena('D', async (usar) => {
     const RAIZ = formacao(51, { nome: 'ZZ Família v1', setor: 'reservado' }), V2 = formacao(52, { nome: 'ZZ Família v2', versao: 2, versao_raiz_id: RAIZ.id }), OUTRA = formacao(53, { nome: 'ZZ Outra' });

@@ -92,7 +92,7 @@ describe('a formação da licitação vem pela função sem preço', () => {
 describe('quem lê a formação inteira', () => {
   // Quem só precisa do nome, dos itens ou de saber que existe usa as funções sem preço (`formacao_fichas`, `formacao_itens_da_venda`, `formacao_buscar`, `formacao_que_usam_kit`):
   // a tabela devolve vazio, sem erro, a quem não é do setor. Tela nova que leia a tabela tem de tratar isso ("de outro setor") antes de entrar aqui.
-  const PODEM = ['AdminPainelPlataformas.tsx', 'CotacoesTab.tsx', 'ExclusaoDeCard.ts', 'ExclusaoDeFormacao.ts', 'FormacaoOrdensCompra.tsx', 'FormacaoPrecosTab.tsx', 'LicitacaoJanela.tsx', 'MarkupTermometro.tsx', 'RelatoriosTab.tsx'];
+  const PODEM = ['AdminPainelPlataformas.tsx', 'CotacoesTab.tsx', 'ExclusaoDeCard.ts', 'ExclusaoDeFormacao.ts', 'FormacaoOrdensCompra.tsx', 'FormacaoPrecosTab.tsx', 'LicitacaoJanela.tsx', 'MarkupTermometro.tsx', 'RelatoriosDeSetores.tsx'];
   it('só as telas conhecidas leem a tabela', () => {
     const fontes = import.meta.glob('../../**/*.{ts,tsx}', { query: '?raw', import: 'default', eager: true }) as Record<string, string>;
     // rascunho (`__Nome.tsx`, fora do git) não é tela do sistema: não derruba a conferência de ninguém

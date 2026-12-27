@@ -148,7 +148,7 @@ export function RelComissoes() {
       </CabecaDoRelatorio>
 
       {visao === 'producao' ? (
-        <RelComissoesProducao mes={mes} labelMes={labelMes} periodo={`${mesesLongos[Number(mesNumLabel)-1].replace(/^./, s => s.toUpperCase())}/${anoLabel}`} />
+        <RelComissoesProducao mes={mes} labelMes={labelMes} periodo={`${(mesesLongos[Number(mesNumLabel)-1] || '').replace(/^./, s => s.toUpperCase())}/${anoLabel}`} />
       ) : loading ? (
         <div className="acn-empty">Carregando...</div>
       ) : erro ? (

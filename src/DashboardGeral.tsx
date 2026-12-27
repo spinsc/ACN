@@ -37,13 +37,19 @@ const h = (v: number) => v.toLocaleString('pt-BR', { maximumFractionDigits: 1 })
 type Grafico = { destroy: () => void };
 let ultimos: Record<string, number | null> = {};   // ao voltar à tela, os números de antes ficam à vista enquanto os novos chegam
 
+type ResumoDoTelecom = { pendentes: number; vencidas: number; proximas: number; concluidas30: number };
+let ultimoTelecom: ResumoDoTelecom | null = null;
+
 export default function DashboardGeral() {
   const [realizados, setRealizados] = useState(ultimos);
   const [falhas, setFalhas] = useState<string[]>([]);
-  const [telecom, setTelecom] = useState<{ pendentes: number; vencidas: number; proximas: number; concluidas30: number } | null>(null);
+  const [telecom, setTelecom] = useState(ultimoTelecom);
   const [erroTelecom, setErroTelecom] = useState('');
   const [versaoBomCerta, setVersaoBomCerta] = useState(0);   // 3.5: o botão Atualizar manda o cartão da BOM certa ler de novo
   const chartRef  = useRef<Grafico | null>(null);   // 26/11/2026 (lentidão): a biblioteca de gráficos (~500 KB) só é baixada quando o Dashboard abre, não no pacote de abertura
+  // o gráfico é pintado com as cores do tema: trocar entre claro e escuro redesenha
+  const [escuro, setEscuro] = useState(() => document.body.classList.contains('dark'));
+  useEffect(() => { const o = new MutationObserver(() => setEscuro(document.body.classList.contains('dark'))); o.observe(document.body, { attributes: true, attributeFilter: ['class'] }); return () => o.disconnect(); }, []);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
 
   const buscarTelecom = async () => {
@@ -69,7 +75,8 @@ export default function DashboardGeral() {
     (rc.data || []).forEach((c) => { if (c.data_sessao) quando[c.id!] = new Date(String(c.data_sessao).slice(0, 10) + 'T23:59:59').getTime(); });
     let vencidas = 0, proximas = 0;
     pend.forEach((i) => { const q = quando[i.analise_solicitacoes?.origem_id || '']; if (q == null) return; if (q < agora) vencidas++; else if (q <= em7) proximas++; });
-    setTelecom({ pendentes: pend.length, vencidas, proximas, concluidas30 });
+    ultimoTelecom = { pendentes: pend.length, vencidas, proximas, concluidas30 };
+    setTelecom(ultimoTelecom);
   };
   const buscarRealizados = async () => {
     try {
@@ -167,7 +174,7 @@ export default function DashboardGeral() {
     });
     }).catch((e) => { if (!tratarFalhaDeArquivoNovo(e)) console.error('Falha ao abrir o gráfico:', e); });
     return () => { cancelado = true; if (chartRef.current) { chartRef.current.destroy(); chartRef.current = null; } };
-  }, [realizados]);
+  }, [realizados, escuro]);
 
 
   const conta = (s: Situacao) => METRICAS_CONFIG.filter(m => situacaoDe(realizados[m.key] ?? null, m.meta, m.tol) === s).length;

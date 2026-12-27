@@ -439,13 +439,15 @@ export function RelMarkupVendedor() {
   const [tentativa, setTentativa] = useState(0);
 
   useEffect(() => {
+    let vivo = true;   // a resposta de um mês ou funil anterior não toma o lugar da de agora
     const carregar = async () => {
       setLoading(true); setErro('');
-      const recusou = (e: { message: string }) => { setErro(e.message); setLinhas([]); setLoading(false); };
+      const recusou = (e: { message: string }) => { if (!vivo) return; setErro(e.message); setLinhas([]); setLoading(false); };
       const tipos = funil === 'todos' ? ['crm', 'licitacao'] : [funil];
       const { data: vinc, error: erroVinc } = await supabase.from('cotacoes_precos_vinculos')
         .select('cotacao_id, processo_id, tipo').in('tipo', tipos);
       if (erroVinc) return recusou(erroVinc);
+      if (!vivo) return;
       if (!vinc || !vinc.length) { setLinhas([]); setLoading(false); return; }
 
       const cotacaoIds = [...new Set(vinc.map((v) => v.cotacao_id))];
@@ -503,10 +505,12 @@ export function RelMarkupVendedor() {
       const resultado = Object.values(porVendedor)
         .map((v): Livre => ({ ...v, mediaMarkup: v.soma / v.qtd }))
         .sort((a, b) => b.qtd - a.qtd);
+      if (!vivo) return;
       setLinhas(resultado);
       setLoading(false);
     };
     carregar();
+    return () => { vivo = false; };
   }, [mes, funil, tentativa]);
 
   const [anoLabel, mesNumLabel] = mes ? mes.split('-') : [null, null];

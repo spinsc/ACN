@@ -69,6 +69,7 @@ const navegar = () => cena('relatorios', {}, async p => {
 const comissoes = () => cena('relatorios/comissoes', {}, async (p, b) => {
   await clicar(p, PAINEL + 'button', 'Produção, Serralheria', 1200); confere('a produção mostra quem aprovou', /Aprovado por Rita do RH/.test(await texto(p, PAINEL)));
   await clicar(p, PAINEL + 'button', 'A Faturar', 1200); confere('a faturar: só o que não tem nota', /ainda sem NF|valores estimados/.test(await texto(p, PAINEL))); await p.select(PAINEL + 'select', 'adaptacao'); await espera(900); confere('a origem filtra', /só OPs \(transformação/.test(await texto(p, PAINEL)));
+  await p.evaluate(() => { const i = document.querySelector('[data-teste=relatorio] input[type=month]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, ''); i.dispatchEvent(new Event('input', { bubbles: true })); }); await espera(700); confere('apagar o mês não derruba a tela', /Comissões/.test(await texto(p, PAINEL + 'h1')));
   await ir(p, 'markup'); await clicar(p, PAINEL + 'button', 'Licitações', 900); confere('markup: o funil filtra', /Olga Operadora/.test(await texto(p, PAINEL)) && !/Vera/.test(await texto(p, PAINEL)), await texto(p, PAINEL)); await clicar(p, PAINEL + 'button', 'Todos', 900); confere('markup: Todos os meses', /mes=todos/.test(await p.evaluate(() => location.hash)));
 });
 const permissao = () => cena('relatorios', { usuario: { perfil: 'Produção', abas_permitidas: ['relatorios'], pode_ver_valores: false, permissoes_rh: [] } }, async p => {
@@ -86,6 +87,7 @@ const falhas = () => cena('relatorios/dossie', { usuario: {} }, async (p, b) => 
 const dashboard = () => cena('dashboard', {}, async (p, b) => {
   await espera(1200); confere('o gráfico foi desenhado', await p.evaluate(() => { const c = document.querySelector('canvas'); return c.height > 100 && [...c.getContext('2d').getImageData(0, 0, c.width, c.height).data].some(Boolean); }));
   confere('Telecom conta a disputa vencida', /Disputa vencida 1/.test(await texto(p, '.acn-kpi')), await texto(p, '.acn-kpi'));
+  const cor = () => p.evaluate(() => { const c = document.querySelector('canvas'); return c.toDataURL().length + c.toDataURL().slice(-200); }), claro = await cor(); await p.evaluate(() => document.body.classList.add('dark')); await espera(1500); confere('trocar para o escuro redesenha o gráfico', await cor() !== claro); await p.evaluate(() => document.body.classList.remove('dark')); await espera(500);
   const n = b.pedidos.length; await clicar(p, 'button', 'Atualizar', 1500); confere('Atualizar relê tudo', b.pedidos.length >= n + 8, b.pedidos.length - n);
   b.falha.demandas_setoriais = true; await clicar(p, 'button', 'Atualizar', 1500); confere('a leitura recusada é dita', /Não foi possível ler: Compras, Chicotes/.test(await texto(p, '.acn-faixa')), await texto(p, '.acn-faixa'));
   await clicar(p, 'button', 'Ver o relatório', 1500); confere('leva à BOM certa', (await p.evaluate(() => location.hash)) === '#/relatorios/bomcerta');
