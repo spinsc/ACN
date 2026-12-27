@@ -3,20 +3,33 @@ import { bancoCalendario as supabase } from './banco';
 import { confirmar } from './Feedback';
 import { abrirRegistroDoAviso } from './CalendarioAviso';
 import { useFiltroNoEndereco } from './FiltroNoEndereco';   // 26/11/2026 (Fase 5, parte 3): o filtro tem endereço (#/<tela>?filtro=valor)
-import { Faixa, Botao, Chips, Selo } from './Interface';
+import { Faixa, Botao, BotaoFechar, Chips, Selo } from './Interface';
 import Icone from './Icone';
-import { mdiCalendarMonthOutline, mdiAccountGroupOutline, mdiAccountOutline } from '@mdi/js';
+import { mdiAccountGroupOutline, mdiAccountOutline, mdiAlertOutline, mdiCheck, mdiChevronLeft, mdiChevronRight, mdiOpenInNew, mdiPencilOutline, mdiTrashCanOutline } from '@mdi/js';
 import { ehAdminOuGerente } from './utils/permissoes';
 import MencaoTextarea, { salvarMencoes } from './MencaoTextarea';
 import { ParticipantesPicker, ListaParticipantes, participantesDe, ehDonoDoItem, filtroDonoOuParticipante, novosParticipantes, notificarParticipantes, type Participante } from './Participantes';
 import type { UsuarioLogado } from './UsuarioLogado';
-import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.calendario';
+import { TelaVn, BarraVn, VisaoVn } from './VisualNovo';
+import { comoBotao } from './VisualNovoPaineis';
+import { podeSairDoDetalhe } from './JanelaFecharFora';
+import { HORAS_GRID, cabeNaGrade, ladoALado } from './CalendarioRegras';
+import './visual-novo-calendario.css';
 import { CampoDeAnexos, AnexosDoCompromisso, enviarAnexosDaAgenda } from './AgendaAnexos';
 import { lerAnexos, type AnexoDaAgenda } from './AgendaAnexosRegras';
 
-// Etapa 12e5 (04/10/2026): a parte visual desta tela passou para as peças do design system (Chips, Botao, Faixa, a janela do sistema
-// e as classes acn-cal-*), no lugar do estilo pintado à mão em cada elemento. Só aparência: os cliques, as gravações, as leituras,
-// os textos, os filtros e a conta de onde cada evento cai (mês, semana, hora) são os de antes.
+// Etapa 25 do visual novo (27/12/2026): o mês ou a semana ocupa a tela e o dia escolhido abre ao lado (por cima, em tela estreita). As leituras, as gravações, os filtros e a conta de onde
+// cada evento cai são os de antes. Visual: visual-novo-calendario.css.
+
+type LinhaDoCalendario = Database['public']['Functions']['calendario_eventos']['Returns'][number];
+/** O que a função do banco manda em `extra` quando a data é um compromisso digitado na agenda. */
+type Compromisso = { titulo: string; descricao?: string | null; setor?: string | null; usuario_email?: string | null; usuario_nome?: string | null; participantes?: unknown; anexos?: unknown; concluido: boolean };
+type Evento = {
+  tipo: string; id: string; dia: string; titulo: string; hora: string | null; horaOrdem: number; familia: string; /** pede ação: vermelho, com o desenho de alerta */ alerta: boolean;
+  feito: boolean; compromisso: Compromisso | null; detalhe: string; responsavel: string; situacao: ReturnType<typeof situacaoDoPrazo>; criador: string; dica: string;
+};
+type EventosPorDia = Record<string, Evento[]>;
 
 // ─────────────────────────────────────────────────────────────────────────────
 // CONFIG
@@ -80,14 +93,12 @@ function situacaoDoPrazo(dia: string, hoje: string, alerta: boolean, concluido: 
 
 const DIAS_SEMANA = ['Dom', 'Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb'];
 const MESES = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
-const HORAS_GRID = Array.from({ length: 15 }, (_, i) => i + 6); // 06h–20h
 
 // ─────────────────────────────────────────────────────────────────────────────
 // HELPERS
 // ─────────────────────────────────────────────────────────────────────────────
 const pad2 = (n: number) => String(n).padStart(2, '0');
 const isoDate = (d: Date) => `${d.getFullYear()}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-const isSameDay = (a: Date, b: Date) => isoDate(a) === isoDate(b);
 const hojeStr = () => isoDate(new Date());
 
 function getMonthGrid(ref: Date) {
@@ -103,18 +114,21 @@ function getWeekDays(ref: Date) {
 }
 
 // 10/11/2026 (pedido do usuário): o calendário diz quem criou cada compromisso — quem recebe um compromisso criado por outra pessoa não tinha como saber de quem veio.
-const nomeDoCriador = (c: Livre, usuario: UsuarioLogado) =>
+const nomeDoCriador = (c: Compromisso, usuario: UsuarioLogado) =>
   (c.usuario_email && usuario?.email && c.usuario_email === usuario.email) ? 'você' : (c.usuario_nome || c.usuario_email || '—');
-const dicaDoEvento = (ev: Livre, usuario: UsuarioLogado) => ev.tipo === 'compromisso' ? ev.titulo + ' — criado por ' + nomeDoCriador(ev.raw, usuario) : ev.titulo;
 
 const fmtDiaLongo = (d: Date) => d.toLocaleDateString('pt-BR', {
   weekday: 'long', day: '2-digit', month: 'long', year: 'numeric',
 });
 
 // ─────────────────────────────────────────────────────────────────────────────
-// MODAL: DETALHE DO DIA + NOVO COMPROMISSO
+// O DIA ESCOLHIDO, AO LADO: a lista, e o formulário de compromisso
 // ─────────────────────────────────────────────────────────────────────────────
-function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onClose, onChanged }: Livre) {
+function PainelDoDia({ data, horaInicial, eventos, leituraFalhou, foraDoPeriodo, currentUser, onClose, onChanged }: {
+  data: Date; horaInicial?: string; eventos: Evento[]; leituraFalhou: boolean; /** o dia aberto não está no mês ou na semana que se vê: os eventos dele não foram lidos */ foraDoPeriodo: boolean;
+  currentUser: UsuarioLogado; onClose: () => void; onChanged: () => void;
+}) {
+  const painel = useRef<HTMLDivElement>(null);
   // na lateral, dia vazio mostra "Nenhum evento" e o botão de novo compromisso; o formulário só abre direto quando se clica numa hora da semana (08/10/2026)
   const [criando, setCriando] = useState(!!horaInicial && eventos.length === 0);
   const [editandoId, setEditandoId] = useState<string | null>(null);
@@ -131,6 +145,10 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
   const [anexos, setAnexos] = useState<AnexoDaAgenda[]>([]);
   const [novos, setNovos] = useState<File[]>([]);
   const emAndamento = useRef(false);   // com o envio dos arquivos a gravação demora: um segundo clique não grava outra vez
+
+  // o formulário abre embaixo da lista: num dia cheio, fora da vista
+  const formulario = useRef<HTMLDivElement>(null);
+  useEffect(() => { if (criando) formulario.current?.scrollIntoView({ block: 'nearest' }); }, [criando, editandoId]);
 
   const limparForm = () => { setTitulo(''); setDescricao(''); setSetor('geral'); setHora('09:00'); setDia(''); setEditandoId(null); setParticipantes([]); setParticipantesAntes([]); setAnexos([]); setNovos([]); };
 
@@ -181,15 +199,17 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
     onChanged();
   };
 
-  const iniciarEdicao = (ev: Livre) => {
+  const iniciarEdicao = async (ev: Evento) => {
+    const c = ev.compromisso;
+    if (!c || !await podeSairDoDetalhe(painel.current)) return;   // havia outro compromisso digitado e não salvo
     setEditandoId(ev.id);
-    setTitulo(ev.raw.titulo);
-    setDescricao(ev.raw.descricao || '');
-    setSetor(ev.raw.setor || 'geral');
+    setTitulo(c.titulo);
+    setDescricao(c.descricao || '');
+    setSetor(c.setor || 'geral');
     setHora(ev.hora || '09:00');
     setDia(ev.dia || isoDate(data));
-    setParticipantes(participantesDe(ev.raw)); setParticipantesAntes(participantesDe(ev.raw));
-    setAnexos(lerAnexos(ev.raw.anexos)); setNovos([]);
+    setParticipantes(participantesDe(c)); setParticipantesAntes(participantesDe(c));
+    setAnexos(lerAnexos(c.anexos)); setNovos([]);
     setCriando(true);
   };
 
@@ -209,43 +229,30 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
     onChanged();
   };
 
+  const vazio = foraDoPeriodo ? 'Este dia não está no período que o calendário mostra agora.' : leituraFalhou ? 'Não foi possível ler os eventos deste período (veja o aviso na tela).' : 'Nenhum evento neste dia.';
   return (
     // 08/10/2026 (pedido do usuário): clicar no dia mostra a lista dos compromissos NA LATERAL da tela, sem janela no meio e sem tampar o calendário — dá para clicar em outro dia com a lista aberta.
-    <div className="acn-cal-lateral" role="complementary" aria-label={'Compromissos de ' + fmtDiaLongo(data)}>
+    <div ref={painel} className="acn-cal-lateral" role="complementary" aria-label={'Compromissos de ' + fmtDiaLongo(data)}>
       <div className="acn-cal-lateral-caixa">
-        <div className="acn-modal-cab">
-          <span className="modal-title"><Icone path={mdiCalendarMonthOutline} size={18} /> {fmtDiaLongo(data)}</span>
-          <Botao variante="discreto" pequeno onClick={onClose}>✕</Botao>
-        </div>
+        <div className="acn-cal-lateral-cab"><h2>{fmtDiaLongo(data)}</h2><BotaoFechar onClick={onClose} /></div>
+        <div className="acn-cal-lateral-corpo">
+          {eventos.length === 0 && !criando && <div className="acn-ajuda acn-centro">{vazio}</div>}
 
-        <div className="acn-modal-corpo acn-form-cheio">
-          {eventos.length === 0 && !criando && (
-            <div className="acn-ajuda acn-centro">
-              {leituraFalhou ? 'Não foi possível ler os eventos deste período (veja o aviso na tela).' : 'Nenhum evento neste dia.'}
-            </div>
-          )}
-
-          {eventos.map((ev: Livre) => (
-            <div key={ev.tipo + ev.id} className="acn-cal-item" data-acn-familia={ev.familia}>
-              <div className="acn-cal-item-corpo">
-                <div className={'acn-cal-item-titulo' + (ev.raw?.concluido ? ' feito' : '')}>
-                  {ev.hora && <span className="acn-cal-item-hora">{ev.hora}</span>}
-                  {ev.titulo}
-                </div>
-                {ev.tipo === 'compromisso' && ev.raw.descricao && (
-                  <div className="acn-ajuda">{ev.raw.descricao}</div>
-                )}
-                {ev.tipo === 'compromisso' && <AnexosDoCompromisso valor={ev.raw.anexos} />}
-                <div className="acn-ajuda">
-                  {ev.tipo === 'compromisso'
-                    ? <>🏷️ {SETORES.find(s => s.id === ev.raw.setor)?.label || ev.raw.setor} · 👤 <strong>Criado por {nomeDoCriador(ev.raw, currentUser)}</strong>{participantesDe(ev.raw).length > 0 && <> · <ListaParticipantes item={ev.raw} usuario={currentUser} /></>}</>
-                    : <>🗓️ {ROTULO_FONTE[ev.tipo] || ev.tipo}{ev.detalhe ? ' · ' + ev.detalhe : ''}{ev.responsavel ? ' · 👤 ' + ev.responsavel : ''}</>}
-                </div>
-                {ev.situacao && <div><Selo familia="erro" title={ev.situacao.rotulo}>{ev.situacao.rotulo}</Selo></div>}
+          {eventos.map(ev => { const c = ev.compromisso; return (
+            <div key={ev.tipo + ev.id} className="acn-cal-item" data-acn-familia={ev.familia} data-alerta={ev.alerta || undefined}>
+              <div className={'acn-cal-item-titulo' + (ev.feito ? ' feito' : '')}>{ev.hora && <><span className="acn-cal-item-hora">{ev.hora}</span>{' '}</>}{ev.titulo}</div>
+              {ev.situacao && <div><Selo familia="erro" title={ev.situacao.rotulo}>{ev.situacao.rotulo}</Selo></div>}
+              {ev.feito && <div><Selo familia="ok">Concluído</Selo></div>}
+              {c?.descricao && <div className="acn-cal-item-texto">{c.descricao}</div>}
+              {c && <AnexosDoCompromisso vn valor={c.anexos} />}
+              <div className="acn-ajuda">
+                {c
+                  ? <>{SETORES.find(s => s.id === c.setor)?.label || c.setor} · <strong>Criado por {nomeDoCriador(c, currentUser)}</strong>{participantesDe(c).length > 0 && <> · <ListaParticipantes item={c} usuario={currentUser} /></>}</>
+                  : <>{ROTULO_FONTE[ev.tipo] || ev.tipo}{ev.detalhe ? ' · ' + ev.detalhe : ''}{ev.responsavel ? ' · ' + ev.responsavel : ''}</>}
               </div>
-              {ev.tipo !== 'compromisso' && ABA_POR_FONTE[ev.tipo] && (
-                <div className="acn-acoes-linha">
-                  <Botao pequeno onClick={() => {
+              {!c && ABA_POR_FONTE[ev.tipo] && (
+                <div className="acn-cal-item-bts">
+                  <Botao pequeno icone={mdiOpenInNew} onClick={() => {
                     if (ev.tipo === 'ponto_dia') (window).__acnDeepLink = { rhAba: 'ponto', pontoVisao: 'tratar' };   // P3: leva à parte "A tratar" do Relógio Ponto
                     // Fase 5, parte 4 (26/11/2026): as fontes com registro (licitação, card do CRM, compra, demanda, OS e serviço de terceiro) abrem o REGISTRO, como o aviso do
                     // painel Avisos faz (mesma chave `fonte:ref:dia`); as outras só trocam de aba, como sempre foi
@@ -254,50 +261,47 @@ function ModalDia({ data, horaInicial, eventos, leituraFalhou, currentUser, onCl
                   }} title="Abrir a tela de origem desta data">Abrir</Botao>
                 </div>
               )}
-              {ev.tipo === 'compromisso' && (ehDonoDoItem(ev.raw, currentUser) || ehAdminOuGerente(currentUser)) && (
-                <div className="acn-acoes-linha">
-                  <Botao pequeno onClick={() => iniciarEdicao(ev)} title="Editar">✎</Botao>
-                  {!ev.raw.concluido && (
-                    <Botao pequeno variante="primario" onClick={() => concluir(ev.id)} title="Concluir">✓</Botao>
-                  )}
-                  <Botao pequeno variante="perigo-sec" onClick={() => excluir(ev.id)} title="Excluir">✕</Botao>
+              {c && (ehDonoDoItem(c, currentUser) || ehAdminOuGerente(currentUser)) && (
+                <div className="acn-cal-item-bts">
+                  {!ev.feito && <Botao pequeno variante="primario" icone={mdiCheck} onClick={() => concluir(ev.id)}>Concluir</Botao>}
+                  <Botao pequeno icone={mdiPencilOutline} onClick={() => iniciarEdicao(ev)}>Editar</Botao>
+                  <Botao pequeno variante="perigo-sec" icone={mdiTrashCanOutline} onClick={() => excluir(ev.id)}>Excluir</Botao>
                 </div>
               )}
             </div>
-          ))}
+          ); })}
 
           {criando ? (
-            <div className="acn-quadro">
-              <div className="acn-quadro-titulo">
-                {editandoId ? '✎ Editar Compromisso' : '📅 Novo Compromisso'}
-              </div>
-              <input className="acn-input" value={titulo} onChange={e => setTitulo(e.target.value)} placeholder="Título *" />
-              <MencaoTextarea value={descricao} onChange={v => setDescricao(v)} placeholder="Descrição (opcional) — @Nome para mencionar alguém" rows={2} />
-              <CampoDeAnexos anexos={anexos} novos={novos} onAnexos={setAnexos} onNovos={setNovos} desativado={salvando} />
-              <ParticipantesPicker value={participantes} onChange={setParticipantes} donoEmail={currentUser?.email} />
+            // `acn-vn-detalhe`: com algo digitado e não salvo, trocar de dia, de visão ou de tela pergunta antes (R15)
+            <div ref={formulario} className="acn-quadro acn-cal-form acn-vn-detalhe">
+              <div className="acn-quadro-titulo">{editandoId ? 'Editar compromisso' : 'Novo compromisso'}</div>
+              <label className="acn-cal-campo"><span className="acn-label">Título *</span>
+                <input className="acn-input" value={titulo} onChange={e => setTitulo(e.target.value)} /></label>
               {editandoId && (
-                <label className="acn-ajuda">
-                  Data do compromisso
-                  <input className="acn-input" type="date" value={dia} onChange={e => setDia(e.target.value)} aria-label="Data do compromisso" />
-                </label>
+                <label className="acn-cal-campo"><span className="acn-label">Data do compromisso</span>
+                  <input className="acn-input" type="date" value={dia} onChange={e => setDia(e.target.value)} aria-label="Data do compromisso" /></label>
               )}
-              <div className="acn-cal-linha-form">
-                <select className="acn-input" value={setor} onChange={e => setSetor(e.target.value)}>
-                  {SETORES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
-                </select>
-                <input className="acn-input acn-cal-hora-campo" type="time" value={hora} onChange={e => setHora(e.target.value)} />
+              <div className="acn-cal-duas">
+                <label className="acn-cal-campo"><span className="acn-label">Hora *</span>
+                  <input className="acn-input" type="time" value={hora} onChange={e => setHora(e.target.value)} /></label>
+                <label className="acn-cal-campo"><span className="acn-label">Setor</span>
+                  <select className="acn-input" value={setor} onChange={e => setSetor(e.target.value)}>
+                    {SETORES.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
+                  </select></label>
               </div>
-              <div className="acn-acoes-linha">
-                <Botao onClick={() => { limparForm(); setCriando(false); }} disabled={salvando}>Cancelar</Botao>
-                <Botao variante="primario" onClick={salvar} disabled={salvando || !titulo.trim() || !hora}>
-                  {salvando ? (novos.length ? 'Enviando arquivos...' : 'Salvando...') : '✅ Salvar'}
+              <div className="acn-cal-campo"><span className="acn-label">Descrição</span>
+                <MencaoTextarea value={descricao} onChange={v => setDescricao(v)} placeholder="Opcional — @Nome para mencionar alguém" rows={2} /></div>
+              <CampoDeAnexos vn anexos={anexos} novos={novos} onAnexos={setAnexos} onNovos={setNovos} desativado={salvando} />
+              <ParticipantesPicker value={participantes} onChange={setParticipantes} donoEmail={currentUser?.email} />
+              <div className="acn-cal-item-bts">
+                <Botao variante="primario" data-acn-salvar="" onClick={salvar} disabled={salvando || !titulo.trim() || !hora}>
+                  {salvando ? (novos.length ? 'Enviando arquivos...' : 'Salvando...') : 'Salvar'}
                 </Botao>
+                <Botao onClick={() => { limparForm(); setCriando(false); }} disabled={salvando}>Cancelar</Botao>
               </div>
             </div>
           ) : (
-            <Botao className="acn-cal-novo" onClick={() => setCriando(true)}>
-              + Novo compromisso
-            </Botao>
+            <Botao className="acn-cal-novo" onClick={() => setCriando(true)}>+ Novo compromisso</Botao>
           )}
         </div>
       </div>
@@ -313,9 +317,12 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
   const [cursor, setCursor]       = useState(new Date());
   const [setorFiltro, setSetorFiltro] = useFiltroNoEndereco({ tela: 'calendario', chave: 'setor', padrao: 'todos', validar: v => SETORES.some(s => s.id === v) });   // `#/calendario?setor=sac`
   const [verTodos, setVerTodos]   = useState(false);
-  const [linhas, setLinhas] = useState<Livre[]>([]);   // as datas do período, vindas da função do banco `calendario_eventos` (12/11/2026)
+  const [linhas, setLinhas] = useState<LinhaDoCalendario[]>([]);   // as datas do período, vindas da função do banco `calendario_eventos` (12/11/2026)
   const [loading, setLoading]     = useState(true);
   const [diaAberto, setDiaAberto] = useState<{ data: Date; hora?: string } | null>(null);
+  const area = useRef<HTMLDivElement>(null);
+  // abrir outro dia (ou fechar) com um compromisso digitado e não salvo pergunta antes; antes perdia calado
+  const abrirDia = async (d: { data: Date; hora?: string } | null) => { if (await podeSairDoDetalhe(area.current)) setDiaAberto(d); };
 
   // O que a tela não conseguiu ler (Etapa 7.39, 04/10/2026): mensagem do banco; vazio = leu.
   const [falha, setFalha] = useState('');
@@ -347,28 +354,26 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
 
   // ── Monta mapa dia → eventos unificados ──────────────────────────────────
   const eventosPorDia = useMemo(() => {
-    const map: Record<string, Livre[]> = {};
+    const map: EventosPorDia = {};
     const hoje = hojeStr();
     linhas.forEach((r) => {
-      const tipo = r.fonte;
-      const setorDoEvento = tipo === 'compromisso' ? (r.extra?.setor || 'geral') : (SETOR_POR_FONTE[tipo] || setorDaDemanda(tipo, r.detalhe) || 'geral');
+      const tipo = r.fonte, feito = !!r.concluido;
+      const compromisso = tipo === 'compromisso' ? { ...(r.extra as unknown as Compromisso | null), concluido: feito } as Compromisso : null;
+      const setorDoEvento = compromisso ? (compromisso.setor || 'geral') : (SETOR_POR_FONTE[tipo] || setorDaDemanda(tipo, r.detalhe) || 'geral');
       if (setorFiltro !== 'todos' && setorDoEvento !== setorFiltro) return;
       const hora = r.hora ? String(r.hora).slice(0, 5) : null;
-      const sit = situacaoDoPrazo(r.dia, hoje, !!r.alerta, !!r.concluido);
-      const raw = tipo === 'compromisso' ? { ...(r.extra || {}), concluido: !!r.concluido } : r;
-      const ev: Livre = {
+      const sit = situacaoDoPrazo(r.dia, hoje, !!r.alerta, feito);
+      const criador = compromisso ? nomeDoCriador(compromisso, currentUser) : '';
+      const ev: Evento = {
         tipo, id: r.ref_id, dia: r.dia, titulo: r.titulo, hora,
         horaOrdem: hora ? parseInt(hora.slice(0, 2)) * 60 + parseInt(hora.slice(3, 5)) : -1,
-        familia: sit ? 'erro' : (tipo === 'compromisso' ? (SETOR_FAMILIA[raw.setor] || SETOR_FAMILIA.geral) : (FAMILIA_POR_FONTE[tipo] || 'neutro')),
-        raw, detalhe: r.detalhe, responsavel: r.responsavel, situacao: sit,
-      };
-      if (tipo === 'compromisso') {
+        familia: sit ? 'erro' : (compromisso ? (SETOR_FAMILIA[compromisso.setor || ''] || SETOR_FAMILIA.geral) : (FAMILIA_POR_FONTE[tipo] || 'neutro')),
+        alerta: !!sit || tipo === 'certificado_vencimento',   // o vermelho é só dele (R14): a cor do SAC, que também é a família 'erro', sai em roxo
+        feito, compromisso, detalhe: r.detalhe, responsavel: r.responsavel, situacao: sit,
         // na grade, o compromisso de OUTRA pessoa leva o primeiro nome de quem criou (o seu próprio não precisa); o texto inteiro vai na dica
-        ev.criador = nomeDoCriador(raw, currentUser) === 'você' ? '' : String(nomeDoCriador(raw, currentUser)).split(' ')[0];
-        ev.dica = dicaDoEvento({ tipo: 'compromisso', titulo: raw.titulo, raw }, currentUser);
-      } else {
-        ev.dica = r.titulo + (sit ? ' — ' + sit.rotulo : '') + (r.detalhe ? ' — ' + r.detalhe : '');
-      }
+        criador: criador === 'você' ? '' : criador.split(' ')[0],
+        dica: compromisso ? compromisso.titulo + ' — criado por ' + criador : r.titulo + (sit ? ' — ' + sit.rotulo : '') + (r.detalhe ? ' — ' + r.detalhe : ''),
+      };
       (map[r.dia] ||= []).push(ev);
     });
     Object.values(map).forEach(list => list.sort((a, b) => a.horaOrdem - b.horaOrdem));
@@ -390,177 +395,135 @@ export default function CalendarioTab({ currentUser }: { currentUser: UsuarioLog
     ? `${MESES[cursor.getMonth()]} de ${cursor.getFullYear()}`
     : `${dias[0].getDate()} ${MESES[dias[0].getMonth()].slice(0,3)} – ${dias[6].getDate()} ${MESES[dias[6].getMonth()].slice(0,3)} de ${dias[6].getFullYear()}`;
 
+  const conta = loading ? 'carregando…' : totalEventos > 0 ? `${totalEventos} evento${totalEventos !== 1 ? 's' : ''}` : '';
   return (
-    <div className={'sec-card' + (diaAberto ? ' acn-cal-com-lateral' : '')}>
-      <div className="sec-hdr no-collapse">
-        <span className="acn-cab-titulo"><Icone path={mdiCalendarMonthOutline} size={16} /> Calendário {loading ? '· carregando…' : totalEventos > 0 ? `· ${totalEventos} evento${totalEventos !== 1 ? 's' : ''}` : ''}</span>
-        <div className="acn-cab-filtros">
-          {isGerente && (
-            <Botao pequeno variante={verTodos ? 'primario' : 'secundario'} icone={verTodos ? mdiAccountGroupOutline : mdiAccountOutline}
-              onClick={() => setVerTodos(v => !v)}>
-              {verTodos ? 'Todos os usuários' : 'Meus compromissos'}
-            </Botao>
-          )}
-          <Chips rotulo="Visão" ativo={modo} onChange={setModo as (v: string) => void}
-            itens={[{ id: 'mes', rotulo: 'Mês' }, { id: 'semana', rotulo: 'Semana' }]} />
-        </div>
-      </div>
-
-      <div className="sec-body">
-        {falha && (
-          <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>
-            Não foi possível ler as datas do calendário ({falha}). O calendário abaixo está incompleto.
-          </Faixa>
-        )}
-        {/* Filtro de setor */}
-        {/* Mesmo desenho do `Chips` do sistema, com um ponto na cor de cada setor (a legenda das cores dos eventos). */}
-        <Chips className="acn-cal-setores" rotulo="Setor" ativo={setorFiltro} onChange={setSetorFiltro}
-          itens={[{ id: 'todos', rotulo: 'Todos' }, ...SETORES.map(s => ({ id: s.id, rotulo: s.label, marca: <i className="acn-cal-ponto" data-acn-familia={s.familia} /> }))]} />
-
-        {/* Navegação */}
-        <div className="acn-cal-nav">
-          <div className="acn-cal-nav-esq">
-            <Botao pequeno onClick={irAnterior}>‹</Botao>
-            <Botao pequeno onClick={irHoje}>Hoje</Botao>
-            <Botao pequeno onClick={irProximo}>›</Botao>
-            <span className="acn-cal-titulo">{tituloTopo}</span>
-          </div>
-          <Botao variante="primario" onClick={() => setDiaAberto({ data: new Date() })}>
-            + Novo Compromisso
+    <TelaVn className="acn-calv" barra={
+      <BarraVn direita={<>
+        {isGerente && (
+          <Botao icone={verTodos ? mdiAccountGroupOutline : mdiAccountOutline} aria-pressed={verTodos} title={verTodos ? 'Mostrando os compromissos de todos. Clique para ver só os seus.' : 'Mostrando só os seus. Clique para ver os de todos.'}
+            onClick={() => setVerTodos(v => !v)}>
+            {verTodos ? 'Todos os usuários' : 'Meus compromissos'}
           </Botao>
+        )}
+        <VisaoVn rotulo="Visão" ativo={modo} onChange={setModo as (v: string) => void}
+          itens={[{ id: 'mes', rotulo: 'Mês' }, { id: 'semana', rotulo: 'Semana' }]} />
+        <Botao variante="primario" onClick={() => abrirDia({ data: new Date() })}>+ Novo Compromisso</Botao>
+      </>}>
+        <div className="acn-cal-nav">
+          <Botao icone={mdiChevronLeft} aria-label={modo === 'mes' ? 'Mês anterior' : 'Semana anterior'} title={modo === 'mes' ? 'Mês anterior' : 'Semana anterior'} onClick={irAnterior} />
+          <Botao onClick={irHoje}>Hoje</Botao>
+          <Botao icone={mdiChevronRight} aria-label={modo === 'mes' ? 'Próximo mês' : 'Próxima semana'} title={modo === 'mes' ? 'Próximo mês' : 'Próxima semana'} onClick={irProximo} />
         </div>
-
+        <h1 className="acn-cal-titulo">{tituloTopo}</h1>
+        <span className="acn-cal-conta" role="status">{conta}</span>
+      </BarraVn>
+    }>
+      {falha && (
+        <Faixa tom="erro" acao={<Botao pequeno onClick={carregar}>Tentar de novo</Botao>}>
+          Não foi possível ler as datas do calendário ({falha}). O calendário abaixo está incompleto.
+        </Faixa>
+      )}
+      {/* o ponto na cor de cada setor é a legenda das cores dos eventos */}
+      <Chips className="acn-cal-setores" rotulo="Setor" ativo={setorFiltro} onChange={setSetorFiltro}
+        itens={[{ id: 'todos', rotulo: 'Todos' }, ...SETORES.map(s => ({ id: s.id, rotulo: s.label, marca: <i className="acn-cal-ponto" data-acn-familia={s.familia} /> }))]} />
+      <div className="acn-cal-corpo" ref={area}>
         {modo === 'mes' ? (
-          <MesGrid dias={dias} cursor={cursor} eventosPorDia={eventosPorDia} onDiaClick={(d: Date) => setDiaAberto({ data: d })} />
+          <MesGrid dias={dias} cursor={cursor} eventosPorDia={eventosPorDia} aberto={diaAberto ? isoDate(diaAberto.data) : ''} onDiaClick={d => abrirDia({ data: d })} />
         ) : (
-          <SemanaGrid dias={dias} eventosPorDia={eventosPorDia}
-            onSlotClick={(d: Date, h: string) => setDiaAberto({ data: d, hora: h })} />
+          <SemanaGrid dias={dias} eventosPorDia={eventosPorDia} onSlotClick={(d, h) => abrirDia({ data: d, hora: h })} />
+        )}
+        {diaAberto && (
+          <PainelDoDia
+            key={isoDate(diaAberto.data) + '|' + (diaAberto.hora || '')}
+            data={diaAberto.data}
+            horaInicial={diaAberto.hora}
+            eventos={eventosPorDia[isoDate(diaAberto.data)] || []}
+            leituraFalhou={!!falha}
+            foraDoPeriodo={!dias.some(d => isoDate(d) === isoDate(diaAberto.data))}
+            currentUser={currentUser}
+            onClose={() => abrirDia(null)}
+            onChanged={() => { carregar(); }}
+          />
         )}
       </div>
-
-      {diaAberto && (
-        <ModalDia
-          key={isoDate(diaAberto.data) + '|' + (diaAberto.hora || '')}
-          data={diaAberto.data}
-          horaInicial={diaAberto.hora}
-          eventos={eventosPorDia[isoDate(diaAberto.data)] || []}
-          leituraFalhou={!!falha}
-          currentUser={currentUser}
-          onClose={() => setDiaAberto(null)}
-          onChanged={() => { carregar(); }}
-        />
-      )}
-    </div>
+    </TelaVn>
   );
 }
 
 // ─────────────────────────────────────────────────────────────────────────────
-// GRADE MENSAL
+// AS GRADES
 // ─────────────────────────────────────────────────────────────────────────────
-function MesGrid({ dias, cursor, eventosPorDia, onDiaClick }: Livre) {
-  const hoje = hojeStr();
+const quantos = (n: number) => n === 0 ? 'nenhum evento' : n === 1 ? '1 evento' : n + ' eventos';
+
+/** Um evento desenhado na grade: a cor do setor; o que venceu, em vermelho e com o desenho de alerta; o concluído, riscado e com o certo. No celular, no mês, só a cor (os textos estão no dia). */
+function EventoNaGrade({ ev, comHora = true }: { ev: Evento; comHora?: boolean }) {
   return (
-    <div>
-      <div className="acn-cal-mes acn-cal-mes-cab">
-        {DIAS_SEMANA.map(d => (
-          <div key={d} className="acn-cal-cab">{d}</div>
-        ))}
-      </div>
-      <div className="acn-cal-mes">
-        {dias.map((d: Date, i: number) => {
-          const key = isoDate(d);
-          const eventos = eventosPorDia[key] || [];
-          const foraDoMes = d.getMonth() !== cursor.getMonth();
-          const isHoje = key === hoje;
-          return (
-            <div key={i} onClick={() => onDiaClick(d)}
-              className={'acn-cal-dia' + (isHoje ? ' hoje' : '') + (foraDoMes ? ' fora' : '')}>
-              <div className="acn-cal-num">{d.getDate()}</div>
-              {eventos.slice(0, 3).map((ev: Livre) => (
-                <div key={ev.tipo + ev.id} className={'acn-cal-ev' + (ev.raw?.concluido ? ' feito' : '')} data-acn-familia={ev.familia} title={ev.dica || ev.titulo}>
-                  {ev.hora ? `${ev.hora} ` : ''}{ev.titulo}{ev.criador ? ` · ${ev.criador}` : ''}
-                </div>
-              ))}
-              {eventos.length > 3 && (
-                <div className="acn-cal-mais">+{eventos.length - 3} mais</div>
-              )}
-            </div>
-          );
-        })}
-      </div>
+    <div className={'acn-cal-ev' + (ev.feito ? ' feito' : '')} data-acn-familia={ev.familia} data-alerta={ev.alerta || undefined} title={ev.dica || ev.titulo}>
+      {(ev.alerta || ev.feito) && <Icone path={ev.alerta ? mdiAlertOutline : mdiCheck} size={13} />}
+      <span>{comHora && ev.hora ? ev.hora + ' ' : ''}{ev.titulo}{ev.criador ? ` · ${ev.criador}` : ''}</span>
     </div>
   );
 }
 
-// ─────────────────────────────────────────────────────────────────────────────
-// GRADE SEMANAL (estilo agenda por hora)
-// ─────────────────────────────────────────────────────────────────────────────
-function SemanaGrid({ dias, eventosPorDia, onSlotClick }: Livre) {
+function MesGrid({ dias, cursor, eventosPorDia, aberto, onDiaClick }: { dias: Date[]; cursor: Date; eventosPorDia: EventosPorDia; aberto: string; onDiaClick: (d: Date) => void }) {
   const hoje = hojeStr();
-  const ROW_H = 32;
-
-  // A altura de cada hora (ROW_H) tem de ser a mesma de .acn-cal-hora e .acn-cal-slot no design.css: é com ela que a posição do
-  // evento na coluna é calculada (o único estilo escrito aqui é essa posição, que depende da hora do evento).
   return (
-    <div className="acn-cal-sem">
-      {/* Cabeçalho dos dias */}
+    <div className="acn-cal-area acn-cal-mes">
+      {DIAS_SEMANA.map(d => <div key={d} className="acn-cal-cab">{d}</div>)}
+      {dias.map(d => {
+        const key = isoDate(d), eventos = eventosPorDia[key] || [];
+        return (
+          <div key={key} {...comoBotao(() => onDiaClick(d))} aria-label={`${fmtDiaLongo(d)}, ${quantos(eventos.length)}`} aria-current={key === hoje ? 'date' : undefined} data-aberto={key === aberto ? '' : undefined}
+            className={'acn-cal-dia' + (key === hoje ? ' hoje' : '') + (d.getMonth() !== cursor.getMonth() ? ' fora' : '')}>
+            <div className="acn-cal-num">{d.getDate()}</div>
+            {eventos.slice(0, 3).map(ev => <EventoNaGrade key={ev.tipo + ev.id} ev={ev} />)}
+            {eventos.length > 3 && <div className="acn-cal-mais">+{eventos.length - 3}<span> mais</span></div>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function SemanaGrid({ dias, eventosPorDia, onSlotClick }: { dias: Date[]; eventosPorDia: EventosPorDia; onSlotClick: (d: Date, hora: string) => void }) {
+  const hoje = hojeStr();
+  // A altura de cada hora tem de ser a mesma de .acn-cal-hora e .acn-cal-slot no visual-novo-calendario.css: é com ela que a posição do evento na coluna é calculada.
+  const ROW_H = 36;
+  return (
+    <div className="acn-cal-area acn-cal-sem">
       <div className="acn-cal-sem-linha acn-cal-sem-cab">
         <div />
-        {dias.map((d: Date, i: number) => {
-          const isHoje = isoDate(d) === hoje;
-          return (
-            <div key={i} className={'acn-cal-sem-dia' + (isHoje ? ' hoje' : '')}>
-              <div className="acn-cal-sem-nome">{DIAS_SEMANA[d.getDay()]}</div>
-              <div className="acn-cal-sem-num">{d.getDate()}</div>
-            </div>
-          );
-        })}
+        {dias.map((d, i) => (
+          <div key={i} className={'acn-cal-sem-dia' + (isoDate(d) === hoje ? ' hoje' : '')}><span>{DIAS_SEMANA[d.getDay()]}</span> <b>{d.getDate()}</b></div>
+        ))}
       </div>
 
-      {/* Linha "dia inteiro" — eventos sem horário (contatos CRM sem hora) */}
+      {/* o que não tem hora, e o que é antes das 6h ou das 21h em diante */}
       <div className="acn-cal-sem-linha acn-cal-sem-diainteiro">
         <div className="acn-cal-sem-rotulo">dia</div>
-        {dias.map((d: Date, i: number) => {
-          const eventos = (eventosPorDia[isoDate(d)] || []).filter((e: Livre) => !e.hora);
+        {dias.map((d, i) => {
+          const doDia = eventosPorDia[isoDate(d)] || [];
           return (
-            <div key={i} onClick={() => onSlotClick(d, '09:00')} className="acn-cal-sem-celula">
-              {eventos.map((ev: Livre) => (
-                <div key={ev.tipo + ev.id} className="acn-cal-ev" data-acn-familia={ev.familia} title={ev.dica || ev.titulo}>{ev.titulo}{ev.criador ? ` · ${ev.criador}` : ''}</div>
-              ))}
+            <div key={i} {...comoBotao(() => onSlotClick(d, '09:00'))} aria-label={`${fmtDiaLongo(d)}, ${quantos(doDia.length)}`} className="acn-cal-sem-celula">
+              {doDia.filter(e => !e.hora || !cabeNaGrade(e.horaOrdem)).map(ev => <EventoNaGrade key={ev.tipo + ev.id} ev={ev} />)}
             </div>
           );
         })}
       </div>
 
-      {/* Grade horária */}
       <div className="acn-cal-sem-linha acn-cal-sem-grade">
-        <div>
-          {HORAS_GRID.map(h => (
-            <div key={h} className="acn-cal-hora">
-              {pad2(h)}h
-            </div>
-          ))}
-        </div>
-        {dias.map((d: Date, i: number) => {
-          const eventos = (eventosPorDia[isoDate(d)] || []).filter((e: Livre) => e.hora);
-          return (
-            <div key={i} className="acn-cal-col">
-              {HORAS_GRID.map(h => (
-                <div key={h} onClick={() => onSlotClick(d, `${pad2(h)}:00`)} className="acn-cal-slot" />
-              ))}
-              {eventos.map((ev: Livre) => {
-                const top = (ev.horaOrdem / 60 - HORAS_GRID[0]) * ROW_H;
-                if (top < 0 || top > HORAS_GRID.length * ROW_H) return null;
-                return (
-                  <div key={ev.tipo + ev.id} onClick={(e) => { e.stopPropagation(); onSlotClick(d, ev.hora); }}
-                    className={'acn-cal-evsem' + (ev.raw?.concluido ? ' feito' : '')} data-acn-familia={ev.familia} style={{ top }} title={ev.dica || ev.titulo}>
-                    {ev.hora} {ev.titulo}{ev.criador ? ` · ${ev.criador}` : ''}
-                  </div>
-                );
-              })}
-            </div>
-          );
-        })}
+        <div className="acn-cal-sem-horas">{HORAS_GRID.map(h => <div key={h} className="acn-cal-hora">{pad2(h)}h</div>)}</div>
+        {dias.map((d, i) => (
+          <div key={i} className="acn-cal-col">
+            {HORAS_GRID.map(h => <div key={h} onClick={() => onSlotClick(d, `${pad2(h)}:00`)} className="acn-cal-slot" />)}
+            {ladoALado((eventosPorDia[isoDate(d)] || []).filter(e => e.hora && cabeNaGrade(e.horaOrdem))).map(({ ev, faixa, faixas }) => (
+              <div key={ev.tipo + ev.id} className="acn-cal-evsem" onClick={e => { e.stopPropagation(); onSlotClick(d, ev.hora!); }}
+                style={{ top: (ev.horaOrdem / 60 - HORAS_GRID[0]) * ROW_H, left: `${(faixa / faixas) * 100}%`, width: `${100 / faixas}%` }}>
+                <EventoNaGrade ev={ev} />
+              </div>
+            ))}
+          </div>
+        ))}
       </div>
     </div>
   );

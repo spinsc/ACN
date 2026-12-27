@@ -96,7 +96,7 @@ async function calendario(largura, toque) {
     confere('o compromisso é gravado uma vez, com os dois anexos na pasta privada', g.length === 1 && lista && lista.length === 2 && lista.every(a => a.arquivo.startsWith('privado:agenda/')) && lista[0].nome === 'Foto do carro.png', g.length ? g[0].corpo : 'sem gravação');
 
     // editar: tirar um anexo
-    await clicar(page, '.acn-cal-lateral .acn-cal-item', '✎'); await espera(800);
+    await clicar(page, '.acn-cal-lateral .acn-cal-item', 'Editar'); await espera(800);
     confere('na edição aparecem os anexos já guardados', await page.evaluate(() => document.querySelectorAll('.acn-agan-escolhidos li').length === 2));
     await page.click('.acn-cal-lateral [aria-label="Tirar passeio.mp4"]'); await espera(300);
     const n = gravados(gravacoes).length;
@@ -115,6 +115,7 @@ async function widget() {
   const { page, gravacoes, browser } = t;
   try {
     await page.goto(BASE + '#/sac', { waitUntil: 'domcontentloaded' }); await esperarSistema(page);
+    await espera(1500); if (!await page.evaluate(() => document.querySelector('.acn-vag-card')?.getBoundingClientRect().height)) await clicar(page, '.acn-main', 'Agenda');   // no Quadro do SAC a agenda fica atrás do botão (visual novo, etapa 23)
     await page.waitForSelector('.acn-vag-card', { timeout: 30000 }); await espera(1500);
     confere('o cartão da agenda mostra a foto e o vídeo', await page.evaluate(() => !!document.querySelector('.acn-vag-card .acn-agan-mini img') && !!document.querySelector('.acn-vag-card .acn-agan-ficha')));
     await clicar(page, '.acn-vag', 'Novo'); await espera(600);
