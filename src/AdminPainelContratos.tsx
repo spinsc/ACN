@@ -22,7 +22,7 @@
 //  • duas leituras seguidas podiam terminar na ordem errada: só vale a última pedida.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { mdiClose, mdiPaperclip, mdiPencilOutline, mdiPlus } from '@mdi/js';
+import { mdiPaperclip, mdiPencilOutline, mdiPlus } from '@mdi/js';
 import { bancoAdmin as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { explicarErroDeEnvio } from './ErroDeArquivo';
@@ -32,8 +32,13 @@ import { BotaoBaixarArquivo } from './ArquivoPrivadoTela';
 import { normalizarBusca } from './SearchUtils';
 import { mostrarAviso } from './Feedback';
 import { Botao, Faixa, Selo, Chips } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';   // visual novo (etapa 27, 27/12/2026)
+import { FaixaNaoLido, PainelDoAdmin } from './AdminPecas';
 import Icone from './Icone';
 import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.admin';
+
+type Contrato = Database['public']['Tables']['contratos_padrao']['Row'];
 
 const TABELA = 'contratos_padrao';
 const LIMITE_MB = 10;
@@ -52,11 +57,11 @@ export const motivoDoArquivo = (f: { name: string; size: number }): string => {
 };
 
 export function PainelContratosPadrao() {
-  const [contratos, setContratos] = useState<Livre[]>([]);
+  const [contratos, setContratos] = useState<Contrato[]>([]);
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
   const [filtroTipo, setFiltroTipo] = useState(TODOS);
-  const [modal, setModal] = useState<Livre | null>(null);   // { mode: 'novo' | 'editar', c? }
+  const [modal, setModal] = useState<{ mode: 'novo'; c?: undefined } | { mode: 'editar'; c: Contrato } | null>(null);
   const [form, setForm] = useState<Livre>(formVazio());
   const [arquivo, setArquivo] = useState<File | null>(null);
   const [ocupado, setOcupado] = useState(false);
@@ -73,7 +78,7 @@ export function PainelContratosPadrao() {
     else {
       const lista = r.data || [];
       setErro(''); setContratos(lista);
-      setFiltroTipo(f => f === TODOS || lista.some((c: Livre) => c.tipo === f) ? f : TODOS);   // o tipo escolhido pode ter deixado de existir
+      setFiltroTipo(f => f === TODOS || lista.some((c: Contrato) => c.tipo === f) ? f : TODOS);   // o tipo escolhido pode ter deixado de existir
     }
     setLido(true);
   }, []);
@@ -81,10 +86,10 @@ export function PainelContratosPadrao() {
 
   const travado = !!erro || !lido || ocupado;
   const tipos: string[] = [...new Set<string>(contratos.map((c) => c.tipo))].sort();
-  const listados = contratos.filter((c: Livre) => filtroTipo === TODOS || c.tipo === filtroTipo);
+  const listados = contratos.filter((c: Contrato) => filtroTipo === TODOS || c.tipo === filtroTipo);
   const set = (patch: Livre) => setForm((f: Livre) => ({ ...f, ...patch }));
   const abrirNovo = () => { setForm(formVazio()); setArquivo(null); setModal({ mode: 'novo' }); };
-  const abrirEditar = (c: Livre) => { setForm({ tipo: c.tipo || '', nome: c.nome || '', descricao: c.descricao || '' }); setArquivo(null); setModal({ mode: 'editar', c }); };
+  const abrirEditar = (c: Contrato) => { setForm({ tipo: c.tipo || '', nome: c.nome || '', descricao: c.descricao || '' }); setArquivo(null); setModal({ mode: 'editar', c }); };
   const fechar = () => { setModal(null); setForm(formVazio()); setArquivo(null); };
 
   // roda uma gravação com a trava ligada desde o primeiro clique e relê a lista no fim, aconteça o que acontecer
@@ -143,7 +148,7 @@ export function PainelContratosPadrao() {
     fechar();
   });
 
-  const alternarAtivo = (c: Livre) => comTrava(async () => {
+  const alternarAtivo = (c: Contrato) => comTrava(async () => {
     const desativando = c.ativo !== false;
     const { error, data } = await supabase.from(TABELA).update({ ativo: !desativando }).eq('id', c.id).select('id');
     if (error || (data || []).length === 0) { mostrarAviso(`Não foi possível ${desativando ? 'desativar' : 'ativar'} o contrato "${c.nome}": ${error ? explicarErroDoBanco(error) : 'o banco não aplicou a mudança (você não tem permissão ou ele já não existe)'}.`, 'erro'); return; }
@@ -151,17 +156,15 @@ export function PainelContratosPadrao() {
   });
 
   return (
-    <div className="sec-card acn-ctr">
-      <div className="sec-hdr no-collapse"><span>📄 Contratos Padrão para Terceiros{lido && !erro ? ` (${contratos.length})` : ''}</span></div>
-      <div className="sec-body">
-        <Faixa tom="info">Modelos de contrato para usar conforme a demanda (prestação de serviço, comodato, confidencialidade, etc). O campo Tipo é livre: crie quantas categorias precisar. Só entram arquivos PDF, DOC, DOCX ou ODT, de até {LIMITE_MB} MB.</Faixa>
+    <PainelDoAdmin className="acn-ctr" titulo="Contratos Padrão para Terceiros" contagem={lido && !erro ? contratos.length : null}
+      acoes={<Botao variante="primario" icone={mdiPlus} disabled={travado} onClick={abrirNovo}>Novo Contrato Padrão</Botao>}
+      sub={<>Modelos de contrato para usar conforme a demanda (prestação de serviço, comodato, confidencialidade, etc). O campo Tipo é livre: crie quantas categorias precisar. Só entram arquivos PDF, DOC, DOCX ou ODT, de até {LIMITE_MB} MB.</>}>
         {erro && (
-          <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>
+          <FaixaNaoLido onTentar={ler}>
             Não foi possível ler os contratos ({erro}). Isso não quer dizer que não haja nenhum cadastrado. Enquanto não forem lidos, não dá para criar, editar nem ativar ou desativar.
-          </Faixa>
+          </FaixaNaoLido>
         )}
         <div className="acn-ctr-barra">
-          <Botao variante="primario" pequeno icone={mdiPlus} disabled={travado} onClick={abrirNovo}>Novo Contrato Padrão</Botao>
           {tipos.length > 0 && (
             <div className="acn-ctr-filtro">
               <span className="acn-label">Filtrar por tipo</span>
@@ -207,50 +210,41 @@ export function PainelContratosPadrao() {
             </table>
           </div>
         )}
-      </div>
 
       {modal && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-ctr-jan" role="dialog" aria-modal="true" aria-label={modal.mode === 'novo' ? 'Novo contrato padrão' : `Editar o contrato ${modal.c.nome}`}>
-            <div className="acn-modal-cab">
-              <span className="modal-title">{modal.mode === 'novo' ? 'Novo contrato padrão' : `Editar contrato — ${modal.c.nome}`}</span>
-              <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" disabled={ocupado} onClick={fechar} />
+        <JanelaVn tamanho="media" className="acn-ctr-jan" nome={modal.mode === 'novo' ? 'Novo contrato padrão' : `Editar o contrato ${modal.c.nome}`} titulo={modal.mode === 'novo' ? 'Novo contrato padrão' : `Editar contrato — ${modal.c.nome}`} onFechar={() => { if (!ocupado) fechar(); }}
+          rodape={<>
+            <Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : 'Salvar contrato'}</Botao>
+            <Botao variante="secundario" disabled={ocupado} onClick={fechar}>Cancelar</Botao>
+          </>}>
+          <div className="acn-form-cheio acn-ctr-campos">
+            <div className="form-group">
+              <label className="acn-label" htmlFor="acn-ctr-tipo">Tipo *</label>
+              <input id="acn-ctr-tipo" className="acn-input" list="acn-ctr-tipos" placeholder="Ex: Prestação de Serviço" value={form.tipo} autoFocus onChange={e => set({ tipo: e.target.value })} />
+              <datalist id="acn-ctr-tipos">{tipos.map(t => <option key={t} value={t} />)}</datalist>
             </div>
-            <div className="acn-modal-corpo">
-              <div className="acn-form-cheio acn-ctr-campos">
-                <div className="form-group">
-                  <label className="acn-label" htmlFor="acn-ctr-tipo">Tipo *</label>
-                  <input id="acn-ctr-tipo" className="acn-input" list="acn-ctr-tipos" placeholder="Ex: Prestação de Serviço" value={form.tipo} autoFocus onChange={e => set({ tipo: e.target.value })} />
-                  <datalist id="acn-ctr-tipos">{tipos.map(t => <option key={t} value={t} />)}</datalist>
-                </div>
-                <div className="form-group">
-                  <label className="acn-label" htmlFor="acn-ctr-nome">Nome *</label>
-                  <input id="acn-ctr-nome" className="acn-input" placeholder="Nome/título do modelo" value={form.nome} onChange={e => set({ nome: e.target.value })} />
-                </div>
-              </div>
-              <div className="acn-ctr-bloco">
-                <label className="acn-label" htmlFor="acn-ctr-desc">Descrição</label>
-                <textarea id="acn-ctr-desc" className="acn-input" rows={2} placeholder="Quando usar este modelo (opcional)" value={form.descricao} onChange={e => set({ descricao: e.target.value })} />
-              </div>
-              <div className="acn-ctr-bloco">
-                <span className="acn-label">Arquivo {modal.mode === 'editar' ? '(deixe em branco para manter o atual)' : '*'}</span>
-                <div className="acn-ctr-arquivo">
-                  <input ref={refArquivo} type="file" hidden accept=".pdf,.doc,.docx,.odt" onChange={e => escolherArquivo(e.target.files)} />
-                  <Botao pequeno icone={mdiPaperclip} disabled={ocupado} onClick={() => refArquivo.current?.click()}>{arquivo ? 'Trocar o arquivo' : 'Escolher o arquivo'}</Botao>
-                  {arquivo
-                    ? <span className="acn-ctr-nomearq" title={arquivo.name}>{arquivo.name} <span className="acn-fraco">({tamanho(arquivo.size)})</span></span>
-                    : modal.mode === 'editar' && modal.c.arquivo_nome ? <span className="acn-ctr-nomearq acn-fraco" title={modal.c.arquivo_nome}>Atual: {modal.c.arquivo_nome}</span> : null}
-                </div>
-                <p className="acn-ctr-dica">PDF, DOC, DOCX ou ODT, até {LIMITE_MB} MB. Ao trocar o arquivo, o anterior deixa de aparecer aqui (continua guardado no armazenamento).</p>
-              </div>
-            </div>
-            <div className="acn-modal-rodape">
-              <Botao variante="secundario" disabled={ocupado} onClick={fechar}>Cancelar</Botao>
-              <Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : 'Salvar contrato'}</Botao>
+            <div className="form-group">
+              <label className="acn-label" htmlFor="acn-ctr-nome">Nome *</label>
+              <input id="acn-ctr-nome" className="acn-input" placeholder="Nome/título do modelo" value={form.nome} onChange={e => set({ nome: e.target.value })} />
             </div>
           </div>
-        </div>
+          <div className="acn-ctr-bloco">
+            <label className="acn-label" htmlFor="acn-ctr-desc">Descrição</label>
+            <textarea id="acn-ctr-desc" className="acn-input" rows={2} placeholder="Quando usar este modelo (opcional)" value={form.descricao} onChange={e => set({ descricao: e.target.value })} />
+          </div>
+          <div className="acn-ctr-bloco">
+            <span className="acn-label">Arquivo {modal.mode === 'editar' ? '(deixe em branco para manter o atual)' : '*'}</span>
+            <div className="acn-ctr-arquivo">
+              <input ref={refArquivo} type="file" hidden accept=".pdf,.doc,.docx,.odt" onChange={e => escolherArquivo(e.target.files)} />
+              <Botao pequeno icone={mdiPaperclip} disabled={ocupado} onClick={() => refArquivo.current?.click()}>{arquivo ? 'Trocar o arquivo' : 'Escolher o arquivo'}</Botao>
+              {arquivo
+                ? <span className="acn-ctr-nomearq" title={arquivo.name}>{arquivo.name} <span className="acn-fraco">({tamanho(arquivo.size)})</span></span>
+                : modal.mode === 'editar' && modal.c.arquivo_nome ? <span className="acn-ctr-nomearq acn-fraco" title={modal.c.arquivo_nome}>Atual: {modal.c.arquivo_nome}</span> : null}
+            </div>
+            <p className="acn-ctr-dica">PDF, DOC, DOCX ou ODT, até {LIMITE_MB} MB. Ao trocar o arquivo, o anterior deixa de aparecer aqui (continua guardado no armazenamento).</p>
+          </div>
+        </JanelaVn>
       )}
-    </div>
+    </PainelDoAdmin>
   );
 }

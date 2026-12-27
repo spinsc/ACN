@@ -17,6 +17,7 @@ import React, { useEffect, useState } from 'react';
 import { bancoAdmin as supabase } from './banco';
 import { mostrarAviso } from './Feedback';
 import { Botao } from './Interface';
+import { PainelDoAdmin } from './AdminPecas';   // visual novo (etapa 27, 27/12/2026)
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { TIPOS_NEGOCIO_CRM, BANDA_MARKUP_PADRAO, SLUG_TIPO_NEGOCIO } from './MarkupTermometro';
 import { useConfiguracoes, FaixaDeLeituraRecusada, motivoDaFuncao } from './AdminConfig';
@@ -103,14 +104,12 @@ export function PainelEmailCfg() {
   const desligado = !leitura.dados;
 
   return (
-    <div className="sec-card acn-adm-cfg">
-      <div className="sec-hdr no-collapse">📧 Configurações de Email (SMTP)</div>
-      <div className="sec-body">
-        {leitura.erro && <FaixaDeLeituraRecusada oQue="a configuração do e-mail" erro={leitura.erro} onTentar={leitura.reler} />}
-        <p className="acn-adm-cfg-ajuda">
+    <PainelDoAdmin className="acn-adm-cfg" guarda titulo="Configurações de Email (SMTP)"
+      sub={<>
           Usado para o email automático ao Fiscal quando uma OP/OS é liberada para emissão de NF, e para futuros envios automáticos (contratos, etc).
-          {smtpConfigurado && <b className="acn-adm-cfg-ok"> ✅ SMTP já configurado.</b>}
-        </p>
+          {smtpConfigurado && <> <b className="acn-adm-cfg-ok">SMTP já configurado.</b></>}
+      </>}>
+        {leitura.erro && <FaixaDeLeituraRecusada oQue="a configuração do e-mail" erro={leitura.erro} onTentar={leitura.reler} />}
 
         <div className="acn-adm-cfg-grade dois-um">
           <div className="acn-adm-cfg-campo"><label className="acn-label">Servidor SMTP (host)</label>
@@ -136,17 +135,16 @@ export function PainelEmailCfg() {
         </div>
 
         <div className="acn-adm-cfg-rodape">
-          <Botao variante="primario" onClick={salvar} disabled={salvando || desligado}>{salvando ? 'Salvando…' : '💾 Salvar'}</Botao>
+          <Botao variante="primario" onClick={salvar} disabled={salvando || desligado}>{salvando ? 'Salvando…' : 'Salvar'}</Botao>
         </div>
 
         {smtpConfigurado && (
-          <div className="acn-adm-cfg-teste">
+          <div className="acn-adm-cfg-teste" data-acn-nao-suja="">
             <input className="acn-input acn-adm-cfg-teste-campo" placeholder="seuemail@teste.com" value={testeEmail} onChange={e => setTesteEmail(e.target.value)} aria-label="E-mail para o teste" />
-            <Botao onClick={enviarTeste} disabled={testando}>{testando ? 'Enviando…' : '✉️ Enviar Teste'}</Botao>
+            <Botao onClick={enviarTeste} disabled={testando}>{testando ? 'Enviando…' : 'Enviar Teste'}</Botao>
           </div>
         )}
-      </div>
-    </div>
+    </PainelDoAdmin>
   );
 }
 
@@ -201,13 +199,11 @@ export function PainelCotacoesCfg() {
   const desligado = !leitura.dados;
 
   return (
-    <div className="sec-card acn-adm-cfg">
-      <div className="sec-hdr no-collapse">📋 Visibilidade de Dados nas Cotações (para Vendedores)</div>
-      <div className="sec-body">
-        {leitura.erro && <FaixaDeLeituraRecusada oQue="a configuração das cotações" erro={leitura.erro} onTentar={leitura.reler} />}
-        <p className="acn-adm-cfg-ajuda">
+    <PainelDoAdmin className="acn-adm-cfg" guarda titulo="Visibilidade de Dados nas Cotações (para Vendedores)"
+      sub={<>
           Controle quais campos sensíveis ficam visíveis para usuários com perfil de vendedor ao visualizarem cotações na aba de Cotações.
-        </p>
+      </>}>
+        {leitura.erro && <FaixaDeLeituraRecusada oQue="a configuração das cotações" erro={leitura.erro} onTentar={leitura.reler} />}
 
         {COTACOES_CFG_KEYS.map(k => {
           const ativo = config[k.chave] === 'true';
@@ -241,10 +237,9 @@ export function PainelCotacoesCfg() {
         </div>
 
         <div className="acn-adm-cfg-rodape">
-          <Botao variante="primario" onClick={salvar} disabled={salvando || desligado}>{salvando ? 'Salvando…' : '💾 Salvar Configurações'}</Botao>
+          <Botao variante="primario" onClick={salvar} disabled={salvando || desligado}>{salvando ? 'Salvando…' : 'Salvar Configurações'}</Botao>
         </div>
-      </div>
-    </div>
+    </PainelDoAdmin>
   );
 }
 
@@ -320,17 +315,15 @@ export function PainelMarkupCfg() {
   const desligado = !leitura.dados;
 
   return (
-    <div className="sec-card acn-adm-cfg">
-      <div className="sec-hdr no-collapse">📈 Faixas de Markup por Tipo de Negócio (CRM)</div>
-      <div className="sec-body">
-        {leitura.erro && <FaixaDeLeituraRecusada oQue="as faixas de markup" erro={leitura.erro} onTentar={leitura.reler} />}
-        <p className="acn-adm-cfg-ajuda">
+    <PainelDoAdmin className="acn-adm-cfg" guarda titulo="Faixas de Markup por Tipo de Negócio (CRM)"
+      sub={<>
           Cada tipo de negócio da oportunidade (Comercial → CRM) pode ter sua própria régua de alerta no
           termômetro de markup. Abaixo de "mínimo aceitável" o markup acende vermelho; entre "mínimo" e "bom" fica
           laranja (apertado); a partir de "bom" fica amarelo, até chegar em 100% (meta, verde) — acima disso é sempre
           dourado (overmarkup), fixo pra todos os tipos. Sem "régua ativa", o markup aparece sem cor de alerta —
           use isso para o tipo que "varia bastante" e não tem um número certo.
-        </p>
+      </>}>
+        {leitura.erro && <FaixaDeLeituraRecusada oQue="as faixas de markup" erro={leitura.erro} onTentar={leitura.reler} />}
         {TIPOS_NEGOCIO_CRM.map(tipo => {
           const c = cfg[tipo] || { ativa: true, min: BANDA_MARKUP_PADRAO.min, bom: BANDA_MARKUP_PADRAO.bom };
           return (
@@ -358,10 +351,9 @@ export function PainelMarkupCfg() {
           );
         })}
         <div className="acn-adm-cfg-rodape">
-          <Botao variante="primario" onClick={salvar} disabled={salvando || desligado}>{salvando ? 'Salvando…' : '💾 Salvar Faixas de Markup'}</Botao>
+          <Botao variante="primario" onClick={salvar} disabled={salvando || desligado}>{salvando ? 'Salvando…' : 'Salvar Faixas de Markup'}</Botao>
         </div>
-      </div>
-    </div>
+    </PainelDoAdmin>
   );
 }
 
@@ -408,13 +400,11 @@ export function PainelNfcCfg() {
   const desligado = !leitura.dados;
 
   return (
-    <div className="sec-card acn-adm-cfg">
-      <div className="sec-hdr no-collapse">📱 Configurações do Módulo NFC</div>
-      <div className="sec-body">
-        {leitura.erro && <FaixaDeLeituraRecusada oQue="as configurações do NFC" erro={leitura.erro} onTentar={leitura.reler} />}
-        <p className="acn-adm-cfg-ajuda">
+    <PainelDoAdmin className="acn-adm-cfg" guarda titulo="Configurações do Módulo NFC"
+      sub={<>
           Parametrize os dados que aparecem na página pública do veículo (acessada via etiqueta NFC).
-        </p>
+      </>}>
+        {leitura.erro && <FaixaDeLeituraRecusada oQue="as configurações do NFC" erro={leitura.erro} onTentar={leitura.reler} />}
         {NFC_KEYS.map(k => (
           <div key={k.chave} className="acn-adm-cfg-campo">
             <label className="acn-label" htmlFor={'nfc-' + k.chave}>{k.label}</label>
@@ -424,10 +414,9 @@ export function PainelNfcCfg() {
           </div>
         ))}
         <div className="acn-adm-cfg-rodape">
-          <Botao variante="primario" onClick={salvar} disabled={salvando || desligado}>{salvando ? 'Salvando…' : '💾 Salvar Configurações NFC'}</Botao>
+          <Botao variante="primario" onClick={salvar} disabled={salvando || desligado}>{salvando ? 'Salvando…' : 'Salvar Configurações NFC'}</Botao>
         </div>
-      </div>
-    </div>
+    </PainelDoAdmin>
   );
 }
 
@@ -466,23 +455,20 @@ export function PainelFreteCobradoCfg() {
 
   const desligado = !leitura.dados;
   return (
-    <div className="sec-card acn-adm-cfg" data-teste="cfg-frete-cobrado">
-      <div className="sec-hdr no-collapse">🚚 Frete cobrado do cliente</div>
-      <div className="sec-body">
-        {leitura.erro && <FaixaDeLeituraRecusada oQue="o percentual do frete" erro={leitura.erro} onTentar={leitura.reler} />}
-        <p className="acn-adm-cfg-ajuda">
+    <PainelDoAdmin className="acn-adm-cfg" guarda teste="cfg-frete-cobrado" titulo="Frete cobrado do cliente"
+      sub={<>
           Quando o Comercial responde, na abertura da OP, que o frete soma ao valor cobrado do cliente, o sistema soma ao valor total da OP a cotação
           escolhida pela Logística mais este percentual. Cada OP guarda o percentual da primeira soma: mudar aqui vale para as OPs cujo frete ainda não foi somado.
-        </p>
+      </>}>
+        {leitura.erro && <FaixaDeLeituraRecusada oQue="o percentual do frete" erro={leitura.erro} onTentar={leitura.reler} />}
         <div className="acn-adm-cot-desconto-campo">
           <input type="text" inputMode="decimal" className="acn-input acn-adm-cot-desconto-input" value={pct} disabled={desligado}
             onChange={e => setPct(e.target.value.replace(/[^\d.,]/g, '').slice(0, 6))} aria-label="Percentual somado sobre o frete cotado" />
           <span className="acn-fraco">% sobre o frete cotado</span>
         </div>
         <div className="acn-adm-cfg-rodape">
-          <Botao variante="primario" onClick={salvar} disabled={salvando || desligado}>{salvando ? 'Salvando…' : '💾 Salvar percentual do frete'}</Botao>
+          <Botao variante="primario" onClick={salvar} disabled={salvando || desligado}>{salvando ? 'Salvando…' : 'Salvar percentual do frete'}</Botao>
         </div>
-      </div>
-    </div>
+    </PainelDoAdmin>
   );
 }

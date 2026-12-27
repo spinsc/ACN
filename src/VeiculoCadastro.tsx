@@ -14,6 +14,7 @@ import Icone from './Icone';
 import { bancoCadastros as supabase } from './banco';
 import { normalizarBusca, combinaBusca } from './SearchUtils';
 import { SelectBusca, Botao, Faixa, Selo, Chips } from './Interface';
+import { BuscaVn, TituloVn } from './VisualNovo';   // a lista de fichas no Admin (etapa 27, 27/12/2026)
 import { confirmar } from './Feedback';
 import { logChange } from './AuditSystem';
 import { temPoderDeGerente } from './utils/permissoes';
@@ -560,22 +561,16 @@ export function PainelFichasVeiculos({ currentUser }: { currentUser: UsuarioLoga
   const rotuloTipo = (t: string) => (TIPOS_VEICULO.find(x => x.chave === t) || {}).rotulo || t;
 
   return (
-    <div className="sec-card acn-vcd-fichas">
-      <div className="sec-hdr">
-        <span><Icone path={mdiCarOutline} size={16} /> Veículos cadastrados na casa <Selo familia="info" ponto={false}>{fichas ? visiveis.length : '…'}</Selo></span>
-      </div>
-      <div className="sec-body acn-vcd-fichas-corpo">
-        <div className="acn-filtros">
-          <input className="acn-input acn-vcd-busca" placeholder="Marca, modelo, ano ou quem cadastrou"
-            value={busca} onChange={e => setBusca(e.target.value)} />
-        </div>
+    <section className="acn-adm-pag acn-vcd-fichas">
+      <header className="acn-relv-cabeca"><TituloVn selos={<Selo familia="neutro" ponto={false}>{fichas ? visiveis.length : '…'}</Selo>}>Veículos cadastrados na casa</TituloVn></header>
+      <div className="acn-adm-barra"><BuscaVn valor={busca} onChange={setBusca} dica="Marca, modelo, ano ou quem cadastrou" className="acn-vcd-busca" /></div>
         {fichas === null ? <div className="acn-empty">Carregando...</div>
           : visiveis.length === 0 ? <div className="acn-empty">Nenhum veículo encontrado.</div> : (
-          <table className="acn-tabela">
+          <div className="acn-rolagem"><table className="acn-tabela">
             <thead><tr>
               <th>Veículo</th><th>Tipo</th><th>Anos</th>
               <th title="Quantas OPs estão ligadas a esta ficha">OPs</th>
-              <th>Cadastrado por</th><th>Observações</th>{pode && <th></th>}
+              <th>Cadastrado por</th><th>Observações</th>{pode && <th>Ações</th>}
             </tr></thead>
             <tbody>
               {visiveis.map((v: Livre) => (
@@ -597,14 +592,13 @@ export function PainelFichasVeiculos({ currentUser }: { currentUser: UsuarioLoga
                 </tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         )}
-      </div>
       {editando && (
         <ModalCadastrarVeiculo currentUser={currentUser} veiculo={editando}
           aoFechar={() => setEditando(null)}
           aoSalvar={() => { setEditando(null); recarregar(); }} />
       )}
-    </div>
+    </section>
   );
 }

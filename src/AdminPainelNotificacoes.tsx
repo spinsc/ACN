@@ -19,15 +19,19 @@ import { mdiClose } from '@mdi/js';
 import { bancoAdmin as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { confirmar, mostrarAviso } from './Feedback';
-import { Botao, Faixa, Selo } from './Interface';
-import type { Livre } from './LivreTipos';
+import { Botao, Selo } from './Interface';
+import { FaixaNaoLido, PainelDoAdmin } from './AdminPecas';   // visual novo (etapa 27, 27/12/2026)
+import type { Database } from './banco/tipos.admin';
+
+type LinhaDeResponsavel = Database['public']['Tables']['notificacoes_responsaveis']['Row'];
+type Responsavel = Pick<LinhaDeResponsavel, 'id' | 'perfil' | 'usuario_id'> & { usuario: { nome: string; ativo: boolean | null } | null };
 
 const TABELA = 'notificacoes_responsaveis';
 
 // `perfis` = os perfis padrão do sistema (a lista do AdminTab, a mesma das outras telas do Admin)
 export function PainelNotificacoes({ perfis = [] }: { perfis?: string[] }) {
-  const [responsaveis, setResponsaveis] = useState<Livre[]>([]);
-  const [usuariosAtivos, setUsuariosAtivos] = useState<Livre[]>([]);
+  const [responsaveis, setResponsaveis] = useState<Responsavel[]>([]);
+  const [usuariosAtivos, setUsuariosAtivos] = useState<{ id: string; nome: string; perfil: string | null }[]>([]);
   const [novo, setNovo] = useState({ perfil: '', usuario_id: '' });
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
@@ -72,7 +76,7 @@ export function PainelNotificacoes({ perfis = [] }: { perfis?: string[] }) {
     }
   };
 
-  const remover = async (r: Livre) => {
+  const remover = async (r: Responsavel) => {
     if (trava.current || erro || !lido) return;
     const nome = r.usuario?.nome || 'Esta pessoa';
     if (!await confirmar(`Tirar ${nome} da lista de quem responde por "${r.perfil}"?\nEla deixa de receber os avisos (Menções) desse perfil. As permissões dela não mudam.`)) return;
@@ -93,16 +97,12 @@ export function PainelNotificacoes({ perfis = [] }: { perfis?: string[] }) {
   const travado = !!erro || !lido || ocupado;
 
   return (
-    <div className="sec-card acn-resp">
-      <div className="sec-hdr no-collapse"><span>Quem responde por cada perfil{lido && !erro ? ` (${responsaveis.length})` : ''}</span></div>
-      <div className="sec-body">
-        <Faixa tom="info">
-          Recebe os avisos (Menções) de um perfil sem ter esse perfil (ex.: PCP → quem cuida do PCP). As permissões da pessoa não mudam.
-        </Faixa>
+    <PainelDoAdmin className="acn-resp" guarda titulo="Quem responde por cada perfil" contagem={lido && !erro ? responsaveis.length : null}
+      sub={<>Recebe os avisos (Menções) de um perfil sem ter esse perfil (ex.: PCP → quem cuida do PCP). As permissões da pessoa não mudam.</>}>
         {erro && (
-          <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>
+          <FaixaNaoLido onTentar={ler}>
             Não foi possível ler a lista de responsáveis ({erro}). Isso não quer dizer que ninguém esteja definido. Enquanto não for lida, não dá para adicionar nem remover.
-          </Faixa>
+          </FaixaNaoLido>
         )}
         {!lido ? <div className="acn-empty">Carregando…</div> : erro ? null : responsaveis.length === 0 ? (
           <div className="acn-empty">Nenhum responsável definido.</div>
@@ -118,7 +118,7 @@ export function PainelNotificacoes({ perfis = [] }: { perfis?: string[] }) {
             ))}
           </ul>
         )}
-        <form className="acn-filtros acn-filtros-campos" onSubmit={e => { e.preventDefault(); adicionar(); }}>
+        <form className="acn-filtros acn-filtros-campos acn-relv-filtros" onSubmit={e => { e.preventDefault(); adicionar(); }}>
           <div className="form-group">
             <label className="acn-label" htmlFor="acn-resp-perfil">Perfil</label>
             <select id="acn-resp-perfil" className="acn-input" aria-label="Perfil" value={novo.perfil} disabled={!!erro || !lido} onChange={e => setNovo(f => ({ ...f, perfil: e.target.value }))}>
@@ -135,7 +135,6 @@ export function PainelNotificacoes({ perfis = [] }: { perfis?: string[] }) {
           </div>
           <Botao type="submit" variante="primario" disabled={travado}>Adicionar</Botao>
         </form>
-      </div>
-    </div>
+    </PainelDoAdmin>
   );
 }

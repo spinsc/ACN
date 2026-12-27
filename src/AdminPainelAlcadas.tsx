@@ -32,14 +32,19 @@
 //  • duas leituras seguidas podiam terminar na ordem errada: só vale a última pedida.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { mdiClose, mdiPencilOutline, mdiPlus } from '@mdi/js';
+import { mdiPencilOutline, mdiPlus } from '@mdi/js';
 import { bancoAdmin as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Faixa, Selo, ChipsMultiplos } from './Interface';
+import { JanelaVn } from './VisualNovoJanela';   // visual novo (etapa 27, 27/12/2026)
+import { FaixaNaoLido, PainelDoAdmin } from './AdminPecas';
 import { CampoMoeda } from './CampoMoeda';
 import { lerValorDigitado } from './LerValor';
 import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.compras';
+
+type Alcada = Database['public']['Tables']['compras_alcadas_aprovacao']['Row'];
 
 const formVazio = () => ({ nivel: '', nome: '', valor_minimo: '', perfis_aprovadores: [] as string[] });
 const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
@@ -51,7 +56,7 @@ const MODELOS: Record<string, Livre> = {
   compras: {
     tabela: 'compras_alcadas_aprovacao',
     pendentes: (q: Livre) => q.from('pcp_aprovacoes').select('id').eq('tipo', 'alcada').eq('status', 'pendente'),
-    titulo: '✅ Alçadas de Aprovação de Compras',
+    titulo: 'Alçadas de Aprovação de Compras',
     coisa: 'compra', coisas: 'compras', coisaDe: 'da compra', esta: 'esta compra', placeholderValor: 'Ex: 5000,00',
     colunaPerfis: 'Perfis (anotação)',
     ajuda: 'Compras com valor igual ou acima do "valor mínimo" de um nível precisam de aprovação antes de virar "Comprado". Os níveis são decididos em ordem, do menor número para o maior. Sem nenhum nível ativo aqui, o fluxo de Compras segue sem aprovação por valor. Quem aprova é só quem está marcado "Pode aprovar compras" em Admin › Usuários: os perfis de cada nível ficam aqui como anotação e não decidem nem avisam ninguém.',
@@ -62,7 +67,7 @@ const MODELOS: Record<string, Livre> = {
   fretes: {
     tabela: 'fretes_alcadas_aprovacao',
     pendentes: (q: Livre) => q.from('pcp_aprovacoes_fretes').select('id').eq('status', 'pendente'),
-    titulo: '🚚 Alçadas de Aprovação de Fretes',
+    titulo: 'Alçadas de Aprovação de Fretes',
     coisa: 'frete', coisas: 'fretes', coisaDe: 'do frete', esta: 'este frete', placeholderValor: 'Ex: 1500,00',
     colunaPerfis: 'Aprovadores',
     ajuda: 'Fretes com a cotação vencedora igual ou acima do "valor mínimo" de um nível precisam da aprovação de alguém com um dos perfis selecionados (e do Admin, que sempre pode) antes de virar "Em Trânsito". Os níveis são decididos em ordem, do menor número para o maior. Sem nenhum nível ativo aqui, o fluxo de Fretes segue sem aprovação.',
@@ -82,11 +87,11 @@ async function pendentesDoNivel(m: Livre, nivel: number) {
 
 function PainelAlcadas({ modelo, perfis }: { modelo: string; perfis: string[] }) {
   const M = MODELOS[modelo];
-  const [alcadas, setAlcadas] = useState<Livre[]>([]);
+  const [alcadas, setAlcadas] = useState<Alcada[]>([]);
   const [extras, setExtras] = useState<string[] | null>([]);   // perfis criados no Admin; null = a leitura foi recusada
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
-  const [modal, setModal] = useState<Livre | null>(null);   // { mode: 'nova' | 'editar', a? }
+  const [modal, setModal] = useState<{ mode: 'nova'; a?: undefined } | { mode: 'editar'; a: Alcada } | null>(null);
   const [form, setForm] = useState<Livre>(formVazio());
   const [ocupado, setOcupado] = useState(false);
   const trava = useRef(false);   // vale desde o primeiro clique (o estado só chega no desenho seguinte)
@@ -106,7 +111,7 @@ function PainelAlcadas({ modelo, perfis }: { modelo: string; perfis: string[] })
 
   const travado = !!erro || !lido || ocupado;
   const abrirNova = () => { setForm(formVazio()); setModal({ mode: 'nova' }); };
-  const abrirEditar = (a: Livre) => { setForm({ nivel: String(a.nivel), nome: a.nome || '', valor_minimo: a.valor_minimo == null ? '' : String(Number(a.valor_minimo)), perfis_aprovadores: a.perfis_aprovadores || [] }); setModal({ mode: 'editar', a }); };
+  const abrirEditar = (a: Alcada) => { setForm({ nivel: String(a.nivel), nome: a.nome || '', valor_minimo: a.valor_minimo == null ? '' : String(Number(a.valor_minimo)), perfis_aprovadores: a.perfis_aprovadores || [] }); setModal({ mode: 'editar', a }); };
   const fechar = () => { setModal(null); setForm(formVazio()); };
   const set = (patch: Livre) => setForm((f: Livre) => ({ ...f, ...patch }));
 
@@ -127,7 +132,7 @@ function PainelAlcadas({ modelo, perfis }: { modelo: string; perfis: string[] })
   };
 
   // o que a mudança provoca e a pessoa precisa saber antes de confirmar (lista vazia = nada a perguntar)
-  const consequencias = async (antes: Livre, depois: Livre, desativando = false) => {
+  const consequencias = async (antes: Alcada, depois: Pick<Alcada, 'nivel' | 'valor_minimo'>, desativando = false) => {
     const linhas: string[] = [];
     const n = await pendentesDoNivel(M, Number(antes.nivel));
     const pend = (acao: string) => n === null
@@ -175,7 +180,7 @@ function PainelAlcadas({ modelo, perfis }: { modelo: string; perfis: string[] })
     fechar();
   });
 
-  const alternarAtivo = (a: Livre) => comTrava(async () => {
+  const alternarAtivo = (a: Alcada) => comTrava(async () => {
     const desativando = a.ativo !== false;
     if (desativando) {
       const linhas = await consequencias(a, a, true);
@@ -198,14 +203,13 @@ function PainelAlcadas({ modelo, perfis }: { modelo: string; perfis: string[] })
   })();
 
   return (
-    <div className="sec-card acn-alc">
-      <div className="sec-hdr no-collapse"><span>{M.titulo}{lido && !erro ? ` (${alcadas.length})` : ''}</span></div>
-      <div className="sec-body">
-        <Faixa tom="info">{M.ajuda}</Faixa>
+    <PainelDoAdmin className="acn-alc" titulo={M.titulo} contagem={lido && !erro ? alcadas.length : null}
+      acoes={<Botao variante="primario" icone={mdiPlus} disabled={travado} onClick={abrirNova}>Novo Nível</Botao>}
+      sub={<>{M.ajuda}</>}>
         {erro && (
-          <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>
+          <FaixaNaoLido onTentar={ler}>
             Não foi possível ler as alçadas ({erro}). Isso não quer dizer que não haja nenhuma cadastrada. Enquanto não forem lidas, não dá para criar, editar nem ativar ou desativar.
-          </Faixa>
+          </FaixaNaoLido>
         )}
         {lido && !erro && extras === null && (
           <Faixa tom="atencao">Não foi possível ler os perfis criados no Admin. A lista de perfis aprovadores traz só os perfis fixos e os que já estão gravados nos níveis.</Faixa>
@@ -213,9 +217,6 @@ function PainelAlcadas({ modelo, perfis }: { modelo: string; perfis: string[] })
         {lido && !erro && foraDeOrdem.length > 0 && (
           <Faixa tom="atencao">Níveis fora de ordem: {foraDeOrdem.join('; ')}.</Faixa>
         )}
-        <div className="acn-alc-barra">
-          <Botao variante="primario" pequeno icone={mdiPlus} disabled={travado} onClick={abrirNova}>Novo Nível</Botao>
-        </div>
 
         {!lido ? <div className="acn-empty">Carregando…</div> : erro ? null : alcadas.length === 0 ? (
           <div className="acn-empty">Nenhum nível de alçada cadastrado: {M.semAlcada}. Clique em <strong>Novo Nível</strong> para começar.</div>
@@ -253,43 +254,34 @@ function PainelAlcadas({ modelo, perfis }: { modelo: string; perfis: string[] })
             </table>
           </div>
         )}
-      </div>
 
       {modal && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-alc-jan" role="dialog" aria-modal="true" aria-label={modal.mode === 'nova' ? 'Novo nível de aprovação' : `Editar o nível ${modal.a.nivel}`}>
-            <div className="acn-modal-cab">
-              <span className="modal-title">{modal.mode === 'nova' ? 'Novo nível de aprovação' : `Editar nível ${modal.a.nivel} — ${modal.a.nome}`}</span>
-              <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" disabled={ocupado} onClick={fechar} />
+        <JanelaVn tamanho="media" className="acn-alc-jan" nome={modal.mode === 'nova' ? 'Novo nível de aprovação' : `Editar o nível ${modal.a.nivel}`} titulo={modal.mode === 'nova' ? 'Novo nível de aprovação' : `Editar nível ${modal.a.nivel} — ${modal.a.nome}`} onFechar={() => { if (!ocupado) fechar(); }}
+          rodape={<>
+            <Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : 'Salvar nível'}</Botao>
+            <Botao variante="secundario" disabled={ocupado} onClick={fechar}>Cancelar</Botao>
+          </>}>
+          <div className="acn-form-cheio acn-alc-campos">
+            <div className="form-group">
+              <label className="acn-label" htmlFor="acn-alc-nivel">Nível *</label>
+              <input id="acn-alc-nivel" className="acn-input" type="number" min={1} step={1} placeholder="1, 2, 3..." value={form.nivel} autoFocus onChange={e => set({ nivel: e.target.value })} />
             </div>
-            <div className="acn-modal-corpo">
-              <div className="acn-form-cheio acn-alc-campos">
-                <div className="form-group">
-                  <label className="acn-label" htmlFor="acn-alc-nivel">Nível *</label>
-                  <input id="acn-alc-nivel" className="acn-input" type="number" min={1} step={1} placeholder="1, 2, 3..." value={form.nivel} autoFocus onChange={e => set({ nivel: e.target.value })} />
-                </div>
-                <div className="form-group">
-                  <label className="acn-label" htmlFor="acn-alc-nome">Nome *</label>
-                  <input id="acn-alc-nome" className="acn-input" placeholder="Ex: Gerência, Diretoria" value={form.nome} onChange={e => set({ nome: e.target.value })} />
-                </div>
-                <div className="form-group">
-                  <label className="acn-label" htmlFor="acn-alc-valor">Valor mínimo (R$) *</label>
-                  <CampoMoeda id="acn-alc-valor" className="acn-input" placeholder={M.placeholderValor} value={form.valor_minimo} onChange={(reais: string) => set({ valor_minimo: reais })} />
-                </div>
-              </div>
-              <div className="acn-alc-perfis-campo">
-                <span className="acn-label">Perfis aprovadores *</span>
-                <ChipsMultiplos rotulo="Perfis aprovadores" itens={opcoesDePerfil} ativos={form.perfis_aprovadores} onChange={(ids: string[]) => set({ perfis_aprovadores: ids })} />
-              </div>
+            <div className="form-group">
+              <label className="acn-label" htmlFor="acn-alc-nome">Nome *</label>
+              <input id="acn-alc-nome" className="acn-input" placeholder="Ex: Gerência, Diretoria" value={form.nome} onChange={e => set({ nome: e.target.value })} />
             </div>
-            <div className="acn-modal-rodape">
-              <Botao variante="secundario" disabled={ocupado} onClick={fechar}>Cancelar</Botao>
-              <Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : 'Salvar nível'}</Botao>
+            <div className="form-group">
+              <label className="acn-label" htmlFor="acn-alc-valor">Valor mínimo (R$) *</label>
+              <CampoMoeda id="acn-alc-valor" className="acn-input" placeholder={M.placeholderValor} value={form.valor_minimo} onChange={(reais: string) => set({ valor_minimo: reais })} />
             </div>
           </div>
-        </div>
+          <div className="acn-alc-perfis-campo">
+            <span className="acn-label">Perfis aprovadores *</span>
+            <ChipsMultiplos rotulo="Perfis aprovadores" itens={opcoesDePerfil} ativos={form.perfis_aprovadores} onChange={(ids: string[]) => set({ perfis_aprovadores: ids })} />
+          </div>
+        </JanelaVn>
       )}
-    </div>
+    </PainelDoAdmin>
   );
 }
 

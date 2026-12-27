@@ -20,7 +20,11 @@ import { explicarErroDoBanco } from './ErroDoBanco';
 import { intervaloVisivel } from './IntervaloVisivel';
 import { confirmar, mostrarAviso } from './Feedback';
 import { Botao, Chips, Faixa, Selo, Tag } from './Interface';
+import { FaixaNaoLido, PainelDoAdmin } from './AdminPecas';   // visual novo (etapa 27, 27/12/2026)
 import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.admin';
+
+type ItemDaLixeira = Database['public']['Tables']['lixeira']['Row'];
 
 const HORAS = 24;
 const LIMITE = 300;
@@ -55,7 +59,7 @@ const tempoRestante = (deletadoEm: string, agora: number) => {
   return { texto: `${h}h ${m}m`, expirado: false, menosDeUmaHora: h === 0 };
 };
 
-const resumoDoRegistro = (item: Livre) => {
+const resumoDoRegistro = (item: ItemDaLixeira) => {
   const d = item.dados || {};
   switch (item.tabela) {
     case 'oples': return `OP ${d.opl || '?'} — ${d.cliente_nome || '?'} — ${d.status_geral || '?'}`;
@@ -82,7 +86,7 @@ const resumoDoRegistro = (item: Livre) => {
 };
 
 export function PainelLixeira() {
-  const [itens, setItens] = useState<Livre[]>([]);
+  const [itens, setItens] = useState<ItemDaLixeira[]>([]);
   const [carregando, setCarregando] = useState(true);
   const [erro, setErro] = useState('');
   const [filtro, setFiltro] = useState('todos');
@@ -110,7 +114,7 @@ export function PainelLixeira() {
   // o "expira em" é conta de relógio: a cada minuto, sem ir ao banco
   useEffect(() => { const t = intervaloVisivel(() => setAgora(Date.now()), 60000); return () => clearInterval(t); }, []);
 
-  const restaurar = async (item: Livre) => {
+  const restaurar = async (item: ItemDaLixeira) => {
     if (trava.current) return;
     trava.current = true;
     try {
@@ -139,7 +143,7 @@ export function PainelLixeira() {
     }
   };
 
-  const removerDaLixeira = async (item: Livre) => {
+  const removerDaLixeira = async (item: ItemDaLixeira) => {
     if (trava.current) return;
     trava.current = true;
     try {
@@ -160,25 +164,17 @@ export function PainelLixeira() {
   const visiveis = filtroValido === 'todos' ? itens : itens.filter(i => i.tabela === filtroValido);
 
   return (
-    <div className="sec-card acn-lix">
-      <div className="sec-hdr no-collapse">
-        <span>Lixeira — registros deletados nas últimas {HORAS} horas {erro ? '(não lida)' : `(${itens.length})`}{!erro && itens.length >= LIMITE && <span className="acn-fraco"> · {LIMITE} mais recentes</span>}</span>
-        <Botao pequeno onClick={ler}>Atualizar</Botao>
-      </div>
-      <div className="sec-body">
-        <Faixa tom="info">
-          Os registros deletados ficam disponíveis para restauração por <strong>{HORAS} horas</strong>. Depois disso deixam de aparecer aqui e não podem mais ser restaurados por esta tela (a cópia continua guardada no banco). Restaurar nunca sobrescreve: se o registro já existir de novo, a restauração é recusada.
-        </Faixa>
+    <PainelDoAdmin className="acn-lix" titulo="Lixeira" contagem={erro ? null : itens.length} acoes={<Botao onClick={ler}>Atualizar</Botao>}
+      sub={<>Registros deletados nas últimas {HORAS} horas{erro ? ' (não lida)' : ''}{!erro && itens.length >= LIMITE ? ` · ${LIMITE} mais recentes` : ''}. Os registros deletados ficam disponíveis para restauração por <strong>{HORAS} horas</strong>. Depois disso deixam de aparecer aqui e não podem mais ser restaurados por esta tela (a cópia continua guardada no banco). Restaurar nunca sobrescreve: se o registro já existir de novo, a restauração é recusada.</>}>
         {erro && (
-          <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>
+          <FaixaNaoLido onTentar={ler}>
             Não foi possível ler a lixeira ({erro}). Isso não quer dizer que ela esteja vazia.
-          </Faixa>
+          </FaixaNaoLido>
         )}
         {!erro && tabelas.length > 1 && (
           <Chips rotulo="Filtrar por tabela" className="acn-lix-filtro" ativo={filtroValido} onChange={setFiltro}
             itens={[{ id: 'todos', rotulo: 'Todos', contagem: itens.length }, ...tabelas.map(t => ({ id: t, rotulo: rotuloDaTabela(t), contagem: itens.filter(i => i.tabela === t).length }))]} />
         )}
-      </div>
       {carregando && itens.length === 0 ? <div className="acn-empty">Carregando a lixeira…</div> : erro ? null : visiveis.length === 0 ? (
         <div className="acn-empty">Lixeira vazia — nenhum registro deletado nas últimas {HORAS} horas.</div>
       ) : (
@@ -210,6 +206,6 @@ export function PainelLixeira() {
           </table>
         </div>
       )}
-    </div>
+    </PainelDoAdmin>
   );
 }

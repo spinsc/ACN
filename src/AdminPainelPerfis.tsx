@@ -20,21 +20,29 @@
 //  • duas leituras seguidas podiam terminar na ordem errada: só vale a última pedida.
 // ─────────────────────────────────────────────────────────────────────────────
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { mdiClose, mdiLightningBolt, mdiPencilOutline, mdiPlus, mdiTrashCanOutline } from '@mdi/js';
+import { mdiLightningBolt, mdiPencilOutline, mdiPlus, mdiTrashCanOutline } from '@mdi/js';
 import { bancoAdmin as supabase } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
-import { normalizarBusca } from './SearchUtils';
+import { combinaBusca, normalizarBusca } from './SearchUtils';
 import { confirmar, mostrarAviso } from './Feedback';
-import { Botao, Faixa, Selo } from './Interface';
+import { Botao, Selo, Tag } from './Interface';
 import PermissoesDoUsuario from './PermissoesDoUsuario';
-import { IDS_DAS_ABAS, contarExtrasDoModelo, extrasMarcadosDoForm, formDosExtras } from './PermissoesCatalogo';
+import { GRUPOS_DE_ABAS, IDS_DAS_ABAS, contarExtrasDoModelo, extrasMarcadosDoForm, formDosExtras, resumoDosExtras } from './PermissoesCatalogo';
 import type { Livre } from './LivreTipos';
+import type { Database } from './banco/tipos.admin';
+// visual novo (etapa 27, 27/12/2026)
+import { AcoesVn, BuscaVn, DadosVn, LinhaVn, ParteVn, SeloVn, TituloVn } from './VisualNovo';
+import { ItemVn, ListaDetalhe } from './VisualNovoLista';
+import { JanelaVn } from './VisualNovoJanela';
+import { useListaOuTabela } from './VisualNovoUso';
+import { FaixaNaoLido, plural } from './AdminPecas';
+
+type Perfil = Database['public']['Tables']['admin_perfis_sistema']['Row'];
 
 const TABELA = 'admin_perfis_sistema';
 // só conta as telas que a tela de permissões mostra: ids guardados fora do catálogo, como comissoes_tecnicos, não entram na conta (mesma regra da lista de Usuários)
 const contarAbas = (abas: string[]) => IDS_DAS_ABAS.filter(id => abas.includes(id)).length;
 const formVazio = () => ({ nome: '', descricao: '', abas_permitidas: ['dashboard'], pode_autorizar_rh: false, ...formDosExtras({}) });
-const plural = (n: number, um: string, varios: string) => `${n} ${n === 1 ? um : varios}`;
 
 // quem tem este perfil hoje (o perfil da pessoa é o NOME escrito em auth_usuarios.perfil): null = a leitura foi recusada, e isso nunca vale como "ninguém"
 async function pessoasDoPerfil(nome: string) {
@@ -43,7 +51,7 @@ async function pessoasDoPerfil(nome: string) {
     return error ? null : (data || []);
   } catch { return null; }
 }
-function frasePessoas(pessoas: Livre[] | null) {
+function frasePessoas(pessoas: { ativo: boolean | null }[] | null) {
   if (pessoas === null) return 'Não foi possível conferir quantas pessoas têm este perfil.';
   if (pessoas.length === 0) return 'Nenhuma pessoa tem este perfil.';
   const ativas = pessoas.filter((p) => p.ativo !== false).length;
@@ -52,10 +60,13 @@ function frasePessoas(pessoas: Livre[] | null) {
 
 // `padroes` = { abas, rh, fixos }: os perfis padrão do sistema (telas de cada um e quem autoriza RH) e a lista fixa de nomes da escolha de perfil, que moram no AdminTab
 export function PainelPerfis({ padroes }: { padroes: { abas: Record<string, string[]>; rh: Record<string, boolean>; fixos: string[] } }) {
-  const [perfis, setPerfis] = useState<Livre[]>([]);
+  const [perfis, setPerfis] = useState<Perfil[]>([]);
   const [erro, setErro] = useState('');
   const [lido, setLido] = useState(false);
-  const [modal, setModal] = useState<Livre | null>(null);   // { mode: 'novo' | 'editar', id?, nome? }
+  const [modal, setModal] = useState<{ mode: 'novo' } & { id?: undefined; nome?: undefined } | { mode: 'editar'; id: string; nome: string } | null>(null);
+  const [busca, setBusca] = useState('');
+  const [escolhido, setEscolhido] = useState<string | null>(null);
+  const [ver, botoesDeVer] = useListaOuTabela('admin', 'perfis');   // R4: Lista com a ficha ao lado, ou Tabela
   const [form, setForm] = useState<Livre>(formVazio());
   const [ocupado, setOcupado] = useState(false);
   const trava = useRef(false);   // vale desde o primeiro clique (o estado só chega no desenho seguinte)
@@ -75,7 +86,7 @@ export function PainelPerfis({ padroes }: { padroes: { abas: Record<string, stri
   const travado = !!erro || !lido || ocupado;
 
   const abrirNovo = () => { setForm(formVazio()); setModal({ mode: 'novo' }); };
-  const abrirEditar = (p: Livre) => {
+  const abrirEditar = (p: Perfil) => {
     setForm({
       nome: p.nome, descricao: p.descricao || '',
       abas_permitidas: Array.isArray(p.abas_permitidas) ? p.abas_permitidas : ['dashboard'],
@@ -123,7 +134,7 @@ export function PainelPerfis({ padroes }: { padroes: { abas: Record<string, stri
     }
   };
 
-  const excluir = async (p: Livre) => {
+  const excluir = async (p: Perfil) => {
     if (trava.current || erro || !lido) return;
     trava.current = true; setOcupado(true);   // vale já para a pergunta: dois cliques seguidos não abrem duas perguntas
     try {
@@ -167,28 +178,60 @@ export function PainelPerfis({ padroes }: { padroes: { abas: Record<string, stri
     }
   };
 
-  return (
-    <div className="sec-card acn-perf">
-      <div className="sec-hdr no-collapse"><span>🔐 Perfis de Acesso{lido && !erro ? ` (${perfis.length})` : ''}</span></div>
-      <div className="sec-body">
-        <Faixa tom="info">
-          Configure as permissões padrão de cada perfil. Ao clicar em <strong>⚡ Aplicar permissões do perfil</strong> na tela de usuário, as abas serão preenchidas automaticamente. Mudar ou excluir um perfil aqui não altera as pessoas que já o receberam.
-        </Faixa>
-        {erro && (
-          <Faixa tom="erro" acao={<Botao pequeno onClick={ler}>Tentar de novo</Botao>}>
-            Não foi possível ler os perfis ({erro}). Isso não quer dizer que não haja nenhum cadastrado. Enquanto não forem lidos, não dá para criar, editar, excluir nem importar.
-          </Faixa>
-        )}
-        <div className="acn-perf-barra">
-          <Botao pequeno icone={mdiLightningBolt} disabled={travado} onClick={importarPadroes}>Importar Perfis Padrão</Botao>
-          <Botao variante="primario" pequeno icone={mdiPlus} disabled={travado} onClick={abrirNovo}>Novo Perfil</Botao>
-        </div>
+  const extrasDe = (p: Perfil) => Math.max(0, contarExtrasDoModelo(p.extras) - (p.extras?.pode_autorizar_rh === true ? 1 : 0));
+  const nAbas = (p: Perfil) => contarAbas(p.abas_permitidas || []);
+  const seloDasAbas = (p: Perfil) => nAbas(p) >= IDS_DAS_ABAS.length ? <SeloVn tom="bom">Todas as abas</SeloVn> : <SeloVn>{plural(nAbas(p), 'aba', 'abas')}</SeloVn>;
+  const visiveis = perfis.filter(p => combinaBusca([p.nome, p.descricao], busca));
 
-        {!lido ? <div className="acn-empty">Carregando…</div> : erro ? null : perfis.length === 0 ? (
-          <div className="acn-empty">
-            Nenhum perfil cadastrado. Clique em <strong>Importar Perfis Padrão</strong> para criar os perfis do sistema, ou em <strong>Novo Perfil</strong>.
-          </div>
-        ) : (
+  const ficha = (p: Perfil) => {
+    const abas: string[] = p.abas_permitidas || [];
+    const extras = resumoDosExtras(formDosExtras({ ...(p.extras || {}), pode_autorizar_rh: p.pode_autorizar_rh === true || p.extras?.pode_autorizar_rh === true }));
+    return (<>
+      <TituloVn selos={seloDasAbas(p)} sub={p.descricao || undefined}>{p.nome}</TituloVn>
+      <AcoesVn fim={<Botao variante="perigo-sec" icone={mdiTrashCanOutline} disabled={travado} aria-label={`Excluir ${p.nome}`} onClick={() => excluir(p)}>Excluir</Botao>}>
+        <Botao variante="primario" icone={mdiPencilOutline} disabled={travado} aria-label={`Editar ${p.nome}`} onClick={() => abrirEditar(p)}>Editar</Botao>
+      </AcoesVn>
+      <DadosVn dados={[{ rotulo: 'Abas liberadas', valor: `${nAbas(p)} de ${IDS_DAS_ABAS.length}` }, { rotulo: 'Autoriza RH', valor: p.pode_autorizar_rh ? 'Autoriza' : 'Não' }, { rotulo: 'Outras extras', valor: extrasDe(p) || 'nenhuma' }]} />
+      <ParteVn titulo="Telas que o perfil libera">
+        <div className="acn-pcp-caixa">
+          {GRUPOS_DE_ABAS.map(g => {
+            const tem = g.abas.filter(a => abas.includes(a.id));
+            return <LinhaVn key={g.titulo} nome={g.titulo}>{tem.length === 0 ? <span className="acn-adm-nada">nenhuma</span> : tem.map(a => a.rotulo).join(', ')}</LinhaVn>;
+          })}
+        </div>
+      </ParteVn>
+      <ParteVn titulo="Permissões que ele liga">
+        {extras.length ? <div className="acn-perm-lista">{extras.map(x => <Tag key={x}>{x}</Tag>)}</div> : <p className="acn-ajuda">Nenhuma além das telas.</p>}
+      </ParteVn>
+    </>);
+  };
+  const vazio = perfis.length === 0
+    ? <div className="acn-empty">Nenhum perfil cadastrado. Clique em <strong>Importar Perfis Padrão</strong> para criar os perfis do sistema, ou em <strong>Novo Perfil</strong>.</div>
+    : visiveis.length === 0 ? <div className="acn-empty">Nenhum perfil com esta busca.</div> : null;
+
+  return (
+    <section className="acn-adm-cheio acn-perf">
+      <header className="acn-adm-topo">
+        <TituloVn selos={lido && !erro ? <Selo familia="neutro" ponto={false}>{perfis.length}</Selo> : undefined}
+          sub={<>As telas e permissões padrão de cada perfil. Em <strong>Usuários</strong>, "Aplicar permissões do perfil" copia o que está aqui para a pessoa. Mudar ou excluir um perfil não altera quem já o recebeu.</>}
+          acoes={<>
+            <Botao icone={mdiLightningBolt} disabled={travado} onClick={importarPadroes}>Importar Perfis Padrão</Botao>
+            <Botao variante="primario" icone={mdiPlus} disabled={travado} onClick={abrirNovo}>Novo Perfil</Botao>
+          </>}>Perfis de Acesso</TituloVn>
+        <div className="acn-adm-barra"><BuscaVn valor={busca} onChange={setBusca} dica="Nome ou descrição" /><div className="acn-adm-barra-dir">{botoesDeVer}</div></div>
+        {erro && (
+          <FaixaNaoLido onTentar={ler}>
+            Não foi possível ler os perfis ({erro}). Isso não quer dizer que não haja nenhum cadastrado. Enquanto não forem lidos, não dá para criar, editar, excluir nem importar.
+          </FaixaNaoLido>
+        )}
+      </header>
+
+      {!lido ? <div className="acn-empty">Carregando…</div> : erro ? null : ver === 'lista' ? (
+        <ListaDetalhe<Perfil> itens={visiveis} chave={p => p.id} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de perfis" aviso={vazio ?? undefined} detalhe={ficha}
+          semEscolha="Escolha um perfil da lista para ver as telas e as permissões dele."
+          linha={p => <ItemVn codigo={p.nome} selo={seloDasAbas(p)} sub={p.descricao || undefined} />} />
+      ) : (
+        <div className="acn-adm-rola">{vazio ?? (
           <div className="acn-rolagem">
             <table className="acn-tabela">
               <thead><tr>
@@ -200,63 +243,48 @@ export function PainelPerfis({ padroes }: { padroes: { abas: Record<string, stri
                 <th>Ações</th>
               </tr></thead>
               <tbody>
-                {perfis.map((p) => {
-                  const n = contarAbas(p.abas_permitidas || []);
-                  const extras = Math.max(0, contarExtrasDoModelo(p.extras) - (p.extras?.pode_autorizar_rh === true ? 1 : 0));
-                  return (
-                    <tr key={p.id}>
-                      <td className="acn-forte">{p.nome}</td>
-                      <td className="acn-perf-desc">{p.descricao || '—'}</td>
-                      <td className="acn-perf-c">
-                        {n >= IDS_DAS_ABAS.length
-                          ? <Selo familia="ok" ponto={false}>Todas as abas</Selo>
-                          : <Selo familia="info" ponto={false}>{plural(n, 'aba', 'abas')}</Selo>}
-                      </td>
-                      <td className="acn-perf-c">{p.pode_autorizar_rh ? <Selo familia="marca" ponto={false}>Autoriza</Selo> : '—'}</td>
-                      <td className="acn-perf-c">{extras || '—'}</td>
-                      <td>
-                        <div className="acn-perf-linha-acoes">
-                          <Botao pequeno variante="discreto" icone={mdiPencilOutline} disabled={travado} aria-label={`Editar ${p.nome}`} title="Editar" onClick={() => abrirEditar(p)} />
-                          <Botao pequeno variante="perigo-sec" icone={mdiTrashCanOutline} disabled={travado} aria-label={`Excluir ${p.nome}`} title="Excluir" onClick={() => excluir(p)} />
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
+                {visiveis.map(p => (
+                  <tr key={p.id}>
+                    <td className="acn-forte">{p.nome}</td>
+                    <td className="acn-perf-desc">{p.descricao || '—'}</td>
+                    <td className="acn-perf-c">{seloDasAbas(p)}</td>
+                    <td className="acn-perf-c">{p.pode_autorizar_rh ? <SeloVn tom="info">Autoriza</SeloVn> : '—'}</td>
+                    <td className="acn-perf-c">{extrasDe(p) || '—'}</td>
+                    <td>
+                      <div className="acn-perf-linha-acoes">
+                        <Botao pequeno variante="discreto" icone={mdiPencilOutline} disabled={travado} aria-label={`Editar ${p.nome}`} title="Editar" onClick={() => abrirEditar(p)} />
+                        <Botao pequeno variante="perigo-sec" icone={mdiTrashCanOutline} disabled={travado} aria-label={`Excluir ${p.nome}`} title="Excluir" onClick={() => excluir(p)} />
+                      </div>
+                    </td>
+                  </tr>
+                ))}
               </tbody>
             </table>
           </div>
-        )}
-      </div>
+        )}</div>
+      )}
 
       {modal && (
-        <div className="modal-overlay">
-          <div className="modal-box acn-modal-cadastro acn-perf-jan" role="dialog" aria-modal="true" aria-label={modal.mode === 'novo' ? 'Novo perfil de acesso' : `Editar perfil ${modal.nome}`}>
-            <div className="acn-modal-cab">
-              <span className="modal-title">{modal.mode === 'novo' ? 'Novo perfil de acesso' : `Editar perfil — ${modal.nome}`}</span>
-              <Botao pequeno variante="discreto" icone={mdiClose} aria-label="Fechar" disabled={ocupado} onClick={fechar} />
+        <JanelaVn className="acn-perf-jan" titulo={modal.mode === 'novo' ? 'Novo perfil de acesso' : 'Editar perfil'} sub={modal.nome} nome={modal.mode === 'novo' ? 'Novo perfil de acesso' : `Editar perfil ${modal.nome}`}
+          onFechar={() => { if (!ocupado) fechar(); }}
+          rodape={<>
+            <Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : 'Salvar perfil'}</Botao>
+            <Botao disabled={ocupado} onClick={fechar}>Cancelar</Botao>
+          </>}>
+          <div className="acn-perf-campos">
+            <div className="form-group">
+              <label className="acn-label" htmlFor="acn-perf-nome">Nome do perfil *</label>
+              <input id="acn-perf-nome" className="acn-input" value={form.nome} onChange={e => setForm((f: Livre) => ({ ...f, nome: e.target.value }))} />
             </div>
-            <div className="acn-modal-corpo">
-              <div className="acn-form-cheio acn-perf-campos">
-                <div className="form-group">
-                  <label className="acn-label" htmlFor="acn-perf-nome">Nome do perfil *</label>
-                  <input id="acn-perf-nome" className="acn-input" value={form.nome} onChange={e => setForm((f: Livre) => ({ ...f, nome: e.target.value }))} />
-                </div>
-                <div className="form-group">
-                  <label className="acn-label" htmlFor="acn-perf-desc">Descrição (opcional)</label>
-                  <input id="acn-perf-desc" className="acn-input" placeholder="Ex: Acesso ao módulo de Engenharia e Demandas Avulsas" value={form.descricao} onChange={e => setForm((f: Livre) => ({ ...f, descricao: e.target.value }))} />
-                </div>
-              </div>
-              {/* 24/11/2026: o modelo usa o mesmo bloco do cadastro de usuário (telas + permissões extras) */}
-              <PermissoesDoUsuario modelo valor={form} onChange={patch => setForm((f: Livre) => ({ ...f, ...patch }))} />
-            </div>
-            <div className="acn-modal-rodape">
-              <Botao variante="secundario" disabled={ocupado} onClick={fechar}>Cancelar</Botao>
-              <Botao variante="primario" disabled={ocupado} onClick={salvar}>{ocupado ? 'Salvando…' : 'Salvar perfil'}</Botao>
+            <div className="form-group">
+              <label className="acn-label" htmlFor="acn-perf-desc">Descrição (opcional)</label>
+              <input id="acn-perf-desc" className="acn-input" placeholder="Ex: Acesso ao módulo de Engenharia e Demandas Avulsas" value={form.descricao} onChange={e => setForm((f: Livre) => ({ ...f, descricao: e.target.value }))} />
             </div>
           </div>
-        </div>
+          {/* 24/11/2026: o modelo usa o mesmo bloco do cadastro de usuário (telas + permissões extras) */}
+          <PermissoesDoUsuario modelo valor={form} onChange={patch => setForm((f: Livre) => ({ ...f, ...patch }))} />
+        </JanelaVn>
       )}
-    </div>
+    </section>
   );
 }
