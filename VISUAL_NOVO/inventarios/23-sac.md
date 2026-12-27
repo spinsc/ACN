@@ -22,7 +22,7 @@ Feito sobre `origin/main` a5664a77, em 27/12/2026. Terceira fatia: as três abas
 | botões da OS logo depois de gravar | esperam a releitura |
 | leitura recusada parecia lista vazia | diz que não foi possível ler, com Tentar de novo |
 
-**Consultas, gravações e permissões:** as mesmas.
+**Consultas, gravações e permissões:** as mesmas. Contagens que mudaram, sem mudar a regra: `podeRegistrarAtendimentoRealizado` (o botão do lote procurava duas vezes a mesma OS, agora uma), `ehVeicular` (só o rótulo e os blocos do resumo) e `podeSairDoDetalhe` (nova pergunta antes de perder as notas digitadas no chamado).
 
 ## src/SacTab.tsx (472)
 
