@@ -66,7 +66,7 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
       osQuery,
       fechamento && modoFatura === 'faturada'
         ? supabase.from('rh_comissoes_fechamento').select('*').eq('mes', fechamento.mes).eq('ano', fechamento.ano)
-        : Promise.resolve({ data: [] as FechamentoComissao[] }),
+        : Promise.resolve({ data: [] as FechamentoComissao[], error: null }),
     ]);
 
     // o valor e a mão de obra da OP moram em `oples_valores` (V2b do "ver valores no banco", 24/11/2026); leitura recusada para a conta: comissão com valor zero seria pagar a menos sem avisar
@@ -81,7 +81,10 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
     // OP "mãe" com vários veículos (ex.: OPL A1419.2607/01..90, 90 carros): o valor lançado em cada veículo é o do LOTE inteiro, então divide
     // pelo nº de veículos antes de usar como base de comissão. Desde a Etapa 7.25 (01/10/2026) a regra mora em OpLotes.ts, que o relatório de
     // Comissão Comercial também usa (a conta é a mesma que estava aqui, sem mudança).
-    const divisorPorBase = await lerDivisorPorBaseDeLote();
+    // 27/12/2026: sem o divisor a comissão sairia pelo valor do lote inteiro em cada carro; a falha volta como erro, e não como exceção que prendia a tela em "Calculando..."
+    let divisorPorBase: Record<string, number>;
+    try { divisorPorBase = await lerDivisorPorBaseDeLote(); }
+    catch (e) { return { dados: [], grupos: [], semTecnico: [], fechamentos: [], erro: (e as Error).message }; }
 
     // Mapa auxiliar id -> dados do item (OP ou OS), pra resolver cada linha de
     // responsaveis_producao de volta pro item de onde ela veio.
@@ -247,7 +250,8 @@ export async function calcularComissaoTecnicos({ funcionarios, inicio, fim, modo
       b.qtdTotal - a.qtdTotal || String(a.label).localeCompare(String(b.label), 'pt-BR'))) as GrupoDaComissao[];
 
     // 06/10/2026: o erro do banco vai junto — o Relatório de Comissões avisa em vez de mostrar uma tela vazia (mesma regra da Etapa 7.19). O RH ignora, como antes.
-    const erro = opRes.error?.message || osRes.error?.message || respErro?.message || null;
+    // 27/12/2026: os fechamentos também. Sem eles quem já foi aprovado apareceria como pendente, com o Aprovar ligado
+    const erro = opRes.error?.message || osRes.error?.message || respErro?.message || (fechRes.error ? 'as comissões já aprovadas não puderam ser lidas (' + fechRes.error.message + ')' : null);
     return { dados, grupos, semTecnico, fechamentos, erro };
 }
 

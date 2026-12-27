@@ -139,6 +139,37 @@ const comissaoMes = () => cena('comissão do mês', 'rh/comissoes', {}, async (p
   await clicar(p, ACOES, 'Aprovar', 1200); const g = de(b, 'rh_comissoes_fechamento')[0]?.p[0]; confere('aprovar: grava o mês calculado, não o do filtro', g?.mes === mes && g.ano === ano && g.tecnico_id === D.id(1), g); confere('aprovar: a ficha do mês calculado diz aprovada', /Aprovado por/.test(await texto(p, DET)) && !(await textos(p, ACOES)).length, await texto(p, DET));
   await clicar(p, TOPO + 'button', 'A Faturar', 300); await clicar(p, TOPO + 'button', 'Calcular', 1300); confere('comissões: a faturar, calculado, não se aprova', (await linhas(p)).length > 0 && await (async () => { for (const l of await linhas(p)) { await item(p, l.split(' ').slice(0, 2).join(' '), 300); if ((await textos(p, ACOES)).length) return false; } return true; })(), await linhas(p));
 });
+// 27/12/2026: outra pessoa aprovou enquanto a tela estava aberta: não grava por cima e diz quem aprovou
+const comissaoJaAprovada = () => cena('comissão já aprovada', 'rh/comissoes', {}, async (p, b) => {
+  const [ano, mes] = D.HOJE.split('-').map(Number); await clicar(p, TOPO + 'button', 'Calcular', 1300); await item(p, 'Ana Inventada');
+  b.fechamentos.push({ id: 'deOutra', mes, ano, tecnico_id: D.id(1), tecnico_nome: 'Ana Inventada', status: 'aprovado', total_comissao: 77.5, aprovado_por: 'Gerente Inventada', aprovado_em: '2026-12-20T15:00:00Z' });
+  await clicar(p, ACOES, 'Aprovar', 1300); const a = nb(await avisos(p)); confere('já aprovada: diz quem, quando e o valor', /já tinha sido aprovada por Gerente Inventada em 20\/12\/2026, no valor de R\$ 77,50\. Nada foi gravado/.test(a), a);
+  confere('já aprovada: o aviso é vermelho e fica', await p.evaluate(() => [...document.querySelectorAll('.acn-aviso')].some(e => /já tinha sido aprovada/.test(e.innerText) && /erro/.test(e.className + ' ' + (e.dataset.tom || '')))), await p.evaluate(() => [...document.querySelectorAll('.acn-aviso')].map(e => e.outerHTML.slice(0, 200))));
+  confere('já aprovada: a de antes continua', b.fechamentos.length === 1 && b.fechamentos[0].total_comissao === 77.5 && !(await textos(p, ACOES)).length && /Gerente Inventada/.test(await texto(p, DET)), [b.fechamentos, await texto(p, DET)]);
+  confere('aprovada com outro valor: a ficha diz os dois', /Aprovada no valor de R\$ 77,50, e a conta de hoje dá R\$ 20,00/.test(nb(await texto(p, DET))) && /Aprovado com outro valor/.test((await linhas(p))[0]), [nb(await texto(p, DET)), await linhas(p)]);
+  b.fechamentos[0].total_comissao = 20; await clicar(p, TOPO + 'button', 'Calcular', 1300); await item(p, 'Ana Inventada'); confere('aprovada com o mesmo valor: sem alerta', !/conta de hoje/.test(await texto(p, DET)) && /Aprovado/.test((await linhas(p))[0]) && !/outro valor/.test((await linhas(p))[0]), await linhas(p));
+});
+// 27/12/2026: leitura que falha no Calcular: nem valor errado, nem "ninguém aprovado", nem tela presa
+const comissaoFalha = () => cena('comissão sem leitura', 'rh/comissoes', { antes: b => { const ler = b.ler; b.sem = ''; b.ler = u => (b.sem && decodeURIComponent(u).includes(b.sem) ? { status: 500, body: { code: 'XX000', message: 'falhou de propósito' } } : ler(u)); } }, async (p, b) => {
+  const travado = t => p.evaluate((s, x) => { const e = [...document.querySelectorAll(s)].find(y => y.innerText.trim().startsWith(x)); return e ? e.disabled : 'não há'; }, '.acn-vn-tela button', t);
+  b.sem = 'fluxo_entrega,tipo_projeto'; await clicar(p, TOPO + 'button', 'Calcular', 1500); confere('sem as OPs do lote: avisa e não mostra valor', /dividir o valor dos lotes/.test(await texto(p, FAIXAS)) && !(await linhas(p)).length && await travado('Calcular') === false && await travado('Emitir') === true, [await texto(p, FAIXAS), await linhas(p)]);
+  b.sem = 'rh_comissoes_fechamento'; await clicar(p, TOPO + 'button', 'Calcular', 1500); await item(p, 'Ana Inventada'); confere('sem as aprovadas: avisa e trava o Aprovar e o PDF', /já aprovadas não puderam ser lidas/.test(await texto(p, FAIXAS)) && await travado('Aprovar') === true && await travado('Emitir') === true, [await texto(p, FAIXAS), await travado('Aprovar')]);
+  b.sem = ''; await clicar(p, TOPO + 'button', 'Calcular', 1500); await item(p, 'Ana Inventada'); const gravar = b.gravacoes.length; b.sem = 'rh_comissoes_fechamento?select=*'; await clicar(p, ACOES, 'Aprovar', 1500); confere('aprovou e não releu: trava o PDF até calcular de novo', b.gravacoes.length > gravar && await travado('Emitir') === true && /já aprovadas não puderam ser lidas/.test(await texto(p, FAIXAS)), await texto(p, FAIXAS)); b.fechamentos.length = 0;
+  b.sem = ''; await clicar(p, TOPO + 'button', 'Calcular', 1500); confere('lido tudo: volta ao normal', !/falhou/.test(await texto(p, FAIXAS)) && await travado('Aprovar') === false && await travado('Emitir') === false);
+});
+// 27/12/2026: sem os colaboradores quem não veio sairia como "—" e R$ 0,00, e daria para aprovar
+const comissaoSemPessoas = () => cena('comissão sem as pessoas', 'rh/comissoes', { antes: b => { b.falha.rh_funcionarios = true; } }, async p => {
+  const b = await p.evaluate(s => { const e = [...document.querySelectorAll(s)].find(x => x.innerText.trim() === 'Calcular'); return e && { travado: e.disabled, dica: e.title }; }, TOPO + 'button'); confere('sem os colaboradores não se calcula, e diz por quê', b?.travado === true && /colaboradores não foram lidos/.test(b.dica), b);
+});
+// 27/12/2026: as outras duas formas de aprovar R$ 0,00 sem querer: quem não vê valores (as OPs vêm vazias, sem erro) e a pessoa que não está no cadastro
+const comissaoZerada = async () => {
+  await cena('comissão sem ver valores', 'rh/comissoes', { usuario: { ver_valores: false } }, async p => {
+    const b = await p.evaluate(s => { const e = [...document.querySelectorAll(s)].find(x => x.innerText.trim() === 'Calcular'); return e && e.disabled; }, TOPO + 'button'); confere('sem ver valores não se calcula, e diz por quê', b === true && /não tem "Ver valores"/.test(await texto(p, FAIXAS)), [b, await texto(p, FAIXAS)]);
+  });
+  await cena('comissão de quem saiu do cadastro', 'rh/comissoes', { antes: b => { b.pessoas = b.pessoas.filter(x => x.id !== D.id(1)); } }, async p => {
+    await clicar(p, TOPO + 'button', 'Calcular', 1300); await item(p, 'R$ 0,00'); const b = await p.evaluate(s => { const e = document.querySelector(s); return e && { travado: e.disabled, dica: e.title }; }, ACOES); confere('quem não está no cadastro não se aprova com R$ 0,00', b?.travado === true && /não está entre os colaboradores/.test(b.dica), b);
+  });
+};
 // 27/12/2026: a aba Técnicos lia todas as OPs de novo a cada minuto; agora lê ao abrir e no botão Atualizar, e uma falha não apaga o que já estava na tela
 const tecnicosLeitura = () => cena('leitura dos técnicos', 'rh/comissoes', { apressar: true, antes: b => { const ler = b.ler; b.urls = []; b.ler = u => { b.urls.push(decodeURIComponent(u)); return ler(u); }; } }, async (p, b) => {
   const lidas = () => b.urls.filter(u => /\/sac_ordens_servico\?.*tecnico_responsavel=not\.is\.null|\/oples\?.*responsavel_comercial,data_entrada/.test(u)).length;
@@ -151,8 +182,8 @@ const tecnicosLeitura = () => cena('leitura dos técnicos', 'rh/comissoes', { ap
 const tecnicosFalha = () => cena('técnicos sem leitura', 'rh/comissoes', { antes: b => { b.falha.oples = b.falha.sac_ordens_servico = true; } }, async (p, b) => {
   const tela = () => texto(p, '.acn-vn-tela'); await clicar(p, PARTE('Parte das comissões'), 'Técnicos', 1500);
   confere('técnicos: nada lido não é "nenhum técnico"', /A lista não foi lida/.test(await tela()) && !/Nenhum técnico|OPs sem responsável/i.test(await tela()) && /as OS e as OPs.*Clique em Atualizar para tentar de novo/.test(await texto(p, FAIXAS)) && await p.evaluate(s => [...document.querySelectorAll(s)].find(x => x.innerText.trim() === 'Imprimir').disabled, TOPO + 'button'), await texto(p, FAIXAS));
-  b.falha.sac_ordens_servico = false; for (const vez of ['primeira', 'segunda']) { await clicar(p, TOPO + 'button', 'Atualizar', 1500); confere('técnicos: só as OS lidas, na ' + vez + ' falha das OPs', /ler as OPs .*Só as OS aparecem no relatório/.test(await texto(p, FAIXAS)) && /OPs sem responsável não lidas/i.test(await tela()) && (await linhas(p)).length > 0, await texto(p, FAIXAS)); }
-  b.falha.oples = false; await clicar(p, TOPO + 'button', 'Atualizar', 1500); confere('técnicos: lidas as duas, a faixa sai', !/Não foi possível/.test(await texto(p, FAIXAS)) && (await linhas(p)).some(x => /Sem responsável/.test(x)), await linhas(p));
+  b.falha.sac_ordens_servico = false; for (const vez of ['primeira', 'segunda']) { await clicar(p, TOPO + 'button', 'Atualizar', 1500); confere('técnicos: só as OS lidas, na ' + vez + ' falha das OPs', /ler as OPs .*Só as OS aparecem no relatório/.test(await texto(p, FAIXAS)) && /OPs sem responsável não lidas/i.test(await tela()) && await (async () => { await papel(p); await clicar(p, TOPO + 'button', 'Imprimir', 300); return /FOLHA INCOMPLETA: as OPs não puderam ser lidas/.test((await papeis(p))[0]); })() && (await linhas(p)).length > 0, await texto(p, FAIXAS)); }
+  b.falha.oples = false; await clicar(p, TOPO + 'button', 'Atualizar', 1500); confere('técnicos: lidas as duas, a faixa sai', !/Não foi possível/.test(await texto(p, FAIXAS)) && (await linhas(p)).some(x => /Sem responsável/.test(x)), await linhas(p)); await papel(p); await clicar(p, TOPO + 'button', 'Imprimir', 300); confere('técnicos: folha completa não leva o aviso, e diz quando os dados foram lidos', !/INCOMPLETA/.test((await papeis(p))[0]) && /dados lidos em \d\d\/\d\d\/\d{4}/.test((await papeis(p))[0]));
   b.falha.oples = true; await clicar(p, TOPO + 'button', 'Atualizar', 1500); confere('técnicos: aí sim são da leitura anterior', /ler as OPs .*da leitura anterior/.test(await texto(p, FAIXAS)), await texto(p, FAIXAS));
 });
 // 27/12/2026: o banco devolve no máximo 1.000 linhas por pedido; as horas e as autorizações mais antigas ficavam de fora dos totais e da busca
@@ -206,7 +237,7 @@ const layout = Object.fromEntries(Object.entries(TAMANHOS).flatMap(([n, [largura
 }));
 
 (async () => {
-  const cenas = { geral, pessoas, tabela, ficha, listas, ponto: pontoLista, vinculos, pontoTabela, horas, comissoes, comissaoMes, tecnicosLeitura, tecnicosFalha, maisDeMil, restrita, relatorios, autorizacoes, semAutorizar, falhas, depois, equipe, meu: meuPonto, ...layout };
+  const cenas = { geral, pessoas, tabela, ficha, listas, ponto: pontoLista, vinculos, pontoTabela, horas, comissoes, comissaoMes, comissaoJaAprovada, comissaoFalha, comissaoSemPessoas, comissaoZerada, tecnicosLeitura, tecnicosFalha, maisDeMil, restrita, relatorios, autorizacoes, semAutorizar, falhas, depois, equipe, meu: meuPonto, ...layout };
   const fila = Object.entries(cenas).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || (s === 'layout' && n.startsWith('layout')) || (s === 'funcao' && !n.startsWith('layout'))));
   const um = async () => { for (let x; (x = fila.shift());) { try { await x[1](); } catch (e) { erros.push(`${x[0]}: parou: ${String(e.message || e).slice(0, 400)}`); } } };
   await Promise.all(Array.from({ length: 5 }, um));

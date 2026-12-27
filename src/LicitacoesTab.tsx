@@ -416,7 +416,7 @@ function PipelineCardsLicitacoes({ licitacoes, total = null, verValores = true, 
           </div>
         ))}
       </div>
-      <div className="acn-kmeta acn-lic-pipe-mes">
+      <div className="acn-kmeta acn-lic-pipe-mes" data-acn-nao-suja="">
         <label htmlFor="licit-mes-pipeline">Mês do pipeline</label>
         <input id="licit-mes-pipeline" type="month" className="acn-input acn-lic-mes" value={mesFiltro} onChange={e => setMesFiltro(e.target.value)} />
         {mesFiltro && <Botao pequeno variante="discreto" icone={mdiClose} onClick={() => setMesFiltro('')}>Limpar</Botao>}

@@ -533,7 +533,7 @@ export default function RHTab({ currentUser }: { currentUser: UsuarioLogado }) {
           )}
         />
       ) : aba === 'comissoes' ? (
-        <ComissoesRH funcionarios={comDesligados} ativos={funcionarios} currentUser={currentUser} />
+        <ComissoesRH funcionarios={comDesligados} ativos={funcionarios} currentUser={currentUser} semPessoas={erros.pessoas} />
       ) : aba === 'relatorios' ? (
         <RelatoriosDoRh funcionarios={funcionarios} desligados={desligados} lancamentos={lancamentos} departamentos={departamentos} />
       ) : (

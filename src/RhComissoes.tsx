@@ -20,7 +20,9 @@ import { ItemVn, ListaDetalhe } from './VisualNovoLista';
 import { useListaOuTabela } from './VisualNovoUso';
 import { AbaFis, VisoesFis } from './FiscalPecasVn';
 import { InicioRh, SelectMesAno, SobreRh } from './RhPecasVn';
-import { mesNome, mesQueSeAprova, reais, type CalculoDaComissao } from './RhComum';
+import { aprovadoComOutroValor, porQueOValorMudou, mesNome, mesQueSeAprova, reais, type CalculoDaComissao } from './RhComum';
+import { mostrarAviso } from './Feedback';
+import { podeVerValores } from './utils/permissoes';
 import type { UsuarioLogado } from './UsuarioLogado';
 
 // O relatório por técnico (OS e OPs de cada um) e o resultado do cálculo da comissão
@@ -104,7 +106,7 @@ function useTecnicos(funcionarios: Funcionario[], ligado: boolean) {
     if (opsSemResponsavel.length) result.unshift({ nome: 'Sem responsável', semResp: true, os: [], op: opsSemResponsavel, func: null, totalOS: 0, totalOP: opsSemResponsavel.length });
     return result;
   }, [lido, funcionarios]);
-  return { dados, loading, erro, lidoEm: lido?.em ?? null, opsLidas: !!lido?.op, atualizar };
+  return { dados, loading, erro, lidoEm: lido?.em ?? null, opsLidas: !!lido?.op, faltou: !lido || (lido.os && lido.op) ? '' : lido.os ? 'as OPs' : 'as OS', atualizar };
 }
 
 // Etapa 7.15 (01/10/2026): oples.data_entrada é do tipo DATE ("2026-09-30"). new Date("2026-09-30") é meia-noite de Londres, que no Brasil
@@ -115,7 +117,8 @@ const fmtDt = (d: string | null | undefined) => !d ? '—' : /^\d{4}-\d{2}-\d{2}
 const FAMILIA_STATUS_OS: Record<string, Familia> = { 'Em Execucao':'info', 'Manutencao Concluida':'ok', 'Aguardando Inicio':'atencao' };
 const familiaStatusOS = (s: string | null | undefined) => { for (const k of Object.keys(FAMILIA_STATUS_OS)) if (s && s.includes(k.split(' ')[0])) return FAMILIA_STATUS_OS[k]; return 'neutro'; };
 
-const imprimirTecnicos = (filtrado: Tecnico[]) => {
+/** `faltou` = o que não pôde ser lido ("as OS", "as OPs"): a folha diz, porque no papel ninguém vê a faixa da tela. */
+const imprimirTecnicos = (filtrado: Tecnico[], faltou: string, lidoEm: Date | null) => {
   const rows = escDados(filtrado).map(tec =>
     `<tr style="background:#e7f2f5"><td colspan="5" style="padding:8px 10px;font-weight:700;font-size:12px;border-top:2px solid #0f5f78">` +
     `${tec.semResp ? 'SEM RESPONSÁVEL — informar o responsável nestas OPs' : tec.nome + ' ' + (tec.func ? '— ' + (tec.func.cargo||'') : '(nao cadastrado)')}` +
@@ -133,7 +136,8 @@ const imprimirTecnicos = (filtrado: Tecnico[]) => {
     `<style>${CSS_DO_PAPEL}body{font-size:11px;margin:25px}h2{font-size:16px}.sub{font-size:10px;color:#52606b;margin-bottom:18px}` +
     `th{font-size:10px}td{padding:3px 8px;font-size:10px}@media print{body{margin:12mm}}</style></head><body>` +
     `<h2>ACN SINAL VERDE — RELATORIO DE TECNICOS</h2>` +
-    `<div class="sub">Emitido em ${new Date().toLocaleString('pt-BR')}</div>` +
+    `<div class="sub">Emitido em ${new Date().toLocaleString('pt-BR')}${lidoEm ? ` · dados lidos em ${lidoEm.toLocaleString('pt-BR')}` : ''}</div>` +
+    (faltou ? `<p style="color:#b3261e;font-weight:700">FOLHA INCOMPLETA: ${faltou} não puderam ser lidas e não estão aqui.</p>` : '') +
     `<table><thead><tr><th>Nr</th><th>Tipo</th><th>Cliente</th><th>Status</th><th>Periodo</th></tr></thead>` +
     `<tbody>${rows}</tbody></table>` +
     `<scr` + `ipt>window.onload=function(){window.print()}<\/scr` + `ipt></body></html>`;
@@ -209,7 +213,9 @@ function FichaDoTecnico({ tec }: { tec: Tecnico }) {
   );
 }
 
-export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: { funcionarios: Funcionario[]; currentUser: UsuarioLogado;
+export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh', semPessoas = false }: { funcionarios: Funcionario[]; currentUser: UsuarioLogado;
+  /** a leitura dos colaboradores falhou: quem não veio sairia sem nome e com R$ 0,00, e daria para aprovar */
+  semPessoas?: boolean;
   /** as pessoas ativas: com elas aparece a parte Técnicos (no RH; na tela restrita, não) */
   ativos?: Funcionario[]; tela?: 'rh' | 'comissoes_tecnicos' }) {
   const hoje = new Date();
@@ -269,7 +275,9 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
       fim    = diaISO(new Date(ano, mes, 0));
     }
 
-    const r = await calcularComissaoTecnicos({ funcionarios, inicio, fim, modoFatura, filtroOrigem, fechamento: modoPeriodo === 'mes' ? { mes, ano } : null });
+    let r: ResultadoComissao;
+    try { r = await calcularComissaoTecnicos({ funcionarios, inicio, fim, modoFatura, filtroOrigem, fechamento: modoPeriodo === 'mes' ? { mes, ano } : null }); }
+    catch (e) { setErroCalculo((e as Error | undefined)?.message || String(e)); setLoading(false); return; }   // o que já estava na tela fica, sem poder aprovar
     const feito: CalculoDaComissao = { mes, ano, dataDe, dataAte, modoPeriodo, modoFatura, filtroOrigem };
     calculoDaTela.current = feito;
     setCalculo(feito);
@@ -306,13 +314,21 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
       aprovado_por: currentUser?.nome,
       aprovado_em: new Date().toISOString(),
     };
-    const { error } = await supabase.from('rh_comissoes_fechamento').upsert([payload], { onConflict: 'mes,ano,tecnico_id' });
-    if (error) { alert('Erro: ' + error.message); setAprovando(null); return; }
+    // 27/12/2026: não grava por cima. Se outra pessoa já aprovou este técnico no mês, o banco não devolve linha nenhuma e a tela diz quem aprovou (antes trocava os valores e o nome sem avisar)
+    const { data: gravou, error } = await supabase.from('rh_comissoes_fechamento').upsert([payload], { onConflict: 'mes,ano,tecnico_id', ignoreDuplicates: true }).select('id');
+    if (error) { alert('Não foi possível aprovar a comissão: ' + explicarErroDoBanco(error)); setAprovando(null); return; }
+    const jaTinha = !gravou?.length;
     const { data: newFech, error: erroFech } = await supabase.from('rh_comissoes_fechamento').select('*').eq('mes', periodo.mes).eq('ano', periodo.ano);
+    if (jaTinha) {
+      const f = newFech?.find(x => x.tecnico_id === tec.tecnicoId);
+      mostrarAviso(`A comissão de ${tec.tecnicoNome} em ${mesNome(periodo.mes)}/${periodo.ano} já tinha sido aprovada${f ? ` por ${f.aprovado_por || 'outra pessoa'} em ${fmtDt(f.aprovado_em)}, no valor de ${fmtMoeda(f.total_comissao)}` : ''}. Nada foi gravado agora.`, 'erro');   // pelo texto ("aprovada") o aviso sairia verde, como se tivesse dado certo
+    }
     // calculou outro período enquanto gravava: os fechamentos lidos agora não são os da tela
     if (calculoDaTela.current === calculo) {
-      if (erroFech) alert('A comissão foi aprovada, mas não foi possível reler os fechamentos (' + explicarErroDoBanco(erroFech) + '). Clique em Calcular para atualizar a tela.');
-      else setFechamentos(newFech || []);
+      // sem reler as aprovadas, o PDF diria "Em cálculo" para quem acabou de ser aprovado: trava até calcular de novo
+      if (erroFech) setErroCalculo('as comissões já aprovadas não puderam ser lidas (' + explicarErroDoBanco(erroFech) + ')');
+      if (erroFech && !jaTinha) alert('A comissão foi aprovada, mas não foi possível reler os fechamentos (' + explicarErroDoBanco(erroFech) + '). Clique em Calcular para atualizar a tela.');
+      if (!erroFech) setFechamentos(newFech || []);
     }
     setAprovando(null);
   };
@@ -341,10 +357,14 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
   const mostrado: CalculoDaComissao = calculo ?? { mes, ano, dataDe, dataAte, modoPeriodo, modoFatura, filtroOrigem };
 
   const botaoAprovar = (tec: Calculado, pequeno: boolean) => daParaAprovar(jaAprovado(tec.tecnicoId)) && (
-    <Botao variante="primario" pequeno={pequeno} icone={mdiCheck} onClick={()=>aprovar(tec)} disabled={aprovando !== null || loading || !!erroCalculo}>
+    <Botao variante="primario" pequeno={pequeno} icone={mdiCheck} onClick={()=>aprovar(tec)} disabled={aprovando !== null || loading || !!erroCalculo || !tec.func}
+      title={tec.func ? undefined : 'Esta pessoa não está entre os colaboradores do RH: sem o cadastro a comissão sai R$ 0,00'}>
       {aprovando===tec.tecnicoId ? 'Aprovando…' : mudouDepois ? `Aprovar ${mesNome(periodoQueSeAprova!.mes)}/${periodoQueSeAprova!.ano}` : 'Aprovar'}
     </Botao>
   );
+  const outroValor = (tec: Calculado) => aprovadoComOutroValor(jaAprovado(tec.tecnicoId), tec.totalComissao);
+  const faixaDoAprovado = (tec: Calculado) => { const aprovado = outroValor(tec); return aprovado !== null && (
+    <Faixa tom="erro">Aprovada no valor de <strong>{fmtMoeda(aprovado)}</strong>, e a conta de hoje dá {fmtMoeda(tec.totalComissao)}: {porQueOValorMudou(jaAprovado(tec.tecnicoId)!, tec)}. O valor aprovado não muda sozinho.</Faixa>); };
   const quantidade = (tec: Calculado) => [tec.ops.length > 0 && `${tec.ops.length} OP`, tec.oss.length > 0 && `${tec.oss.length} OS`].filter(Boolean).join(' · ');
   const tabelaDosItens = (tec: Calculado) => {
     const allItems = [...tec.ops, ...tec.oss];
@@ -453,7 +473,7 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
       <AbaFis className="acn-rh" visoes={visoes} aberta={!!escolhido} faixas={tecnicos.erro && <Faixa tom="erro">{tecnicos.erro}</Faixa>}
         barra={<BarraVn direita={<>
           <Botao icone={mdiRefresh} disabled={tecnicos.loading} onClick={tecnicos.atualizar} title={tecnicos.lidoEm ? `Lido às ${tecnicos.lidoEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}` : undefined}>{tecnicos.loading ? 'Lendo…' : 'Atualizar'}</Botao>
-          <Botao icone={mdiPrinterOutline} disabled={tecnicos.loading || !tecnicos.lidoEm} onClick={() => imprimirTecnicos(filtrado)}>Imprimir</Botao>
+          <Botao icone={mdiPrinterOutline} disabled={tecnicos.loading || !tecnicos.lidoEm} onClick={() => imprimirTecnicos(filtrado, tecnicos.faltou, tecnicos.lidoEm)}>Imprimir</Botao>
         </>}>
           <BuscaVn valor={filtroNome} onChange={setFiltroNome} dica="Filtrar por nome..." aria-label="Filtrar técnicos por nome" />
         </BarraVn>}>
@@ -466,11 +486,14 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
     );
   }
 
+  // sem isto a conta sairia com zero no lugar do que não veio, e daria para aprovar
+  const semCalculo = semPessoas ? 'Os colaboradores não foram lidos: o cálculo sairia incompleto' : !podeVerValores(currentUser) ? 'Seu acesso não tem "Ver valores": as OPs entrariam como R$ 0,00. Peça o cálculo a quem vê valores.' : '';
   const naLista = ver === 'lista';
   const vazio = dados.length === 0 && !loading && <div className="acn-pcp-aviso">{erroCalculo ? 'Sem a leitura completa não dá para dizer quem tem comissão.' : rotuloCalculo ? 'Ninguém tem comissão no período calculado.' : 'Clique em Calcular para carregar as comissões do período.'}</div>;
   return (
     <AbaFis className="acn-rh" visoes={visoes} rola={!naLista} aberta={!!escolhido}
       faixas={<>
+        {semCalculo && !semPessoas && <Faixa tom="erro">{semCalculo}</Faixa>}
         {erroCalculo && <Faixa tom="erro">A leitura falhou e o cálculo pode estar incompleto: {erroCalculo}. Clique em Calcular para tentar de novo.</Faixa>}
         {mudouDepois && <Faixa tom="atencao">Os valores na tela são de <strong>{rotuloCalculo!.periodo}</strong>, calculados com os filtros de antes. Clique em Calcular para trazer os de agora.</Faixa>}
         {faixaSemTecnico}
@@ -478,11 +501,11 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
       barra={
         <BarraVn direita={<>
           {troca}
-          <Botao icone={mdiFilePdfBox} onClick={emitirDocumentoPdf} disabled={emitindo || loading || !rotuloCalculo || (dados.length === 0 && semTecnico.length === 0)}
+          <Botao icone={mdiFilePdfBox} onClick={emitirDocumentoPdf} disabled={emitindo || loading || !!erroCalculo || !rotuloCalculo || (dados.length === 0 && semTecnico.length === 0)}
             title="PDF com cada OP/OS, as datas, a base e a comissão de cada técnico do período calculado">
             {emitindo ? 'Gerando…' : 'Emitir documento (PDF)'}
           </Botao>
-          <Botao variante="primario" icone={mdiMagnify} onClick={calcular} disabled={loading || aprovando !== null}>
+          <Botao variante="primario" icone={mdiMagnify} onClick={calcular} disabled={loading || aprovando !== null || !!semCalculo} title={semCalculo || undefined}>
             {loading ? 'Calculando...' : 'Calcular'}
           </Botao>
         </>}>
@@ -511,7 +534,7 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
         <ListaDetalhe<Calculado> itens={dados} chave={t => t.tecnicoId} escolhido={escolhido} onEscolher={setEscolhido} rotulo="lista de técnicos"
           aviso={vazio || undefined}
           ferramentas={<SobreRh>{resumo}{pipeline}</SobreRh>}
-          linha={t => { const aprov = jaAprovado(t.tecnicoId); return <ItemVn codigo={t.tecnicoNome} selo={aprov && <Selo familia="ok" ponto={false}>Aprovado</Selo>} titulo={fmtMoeda(t.totalComissao)} sub={`${t.percentual}% · ${t.incideEm} · ${quantidade(t)}`} />; }}
+          linha={t => { const aprov = jaAprovado(t.tecnicoId); return <ItemVn codigo={t.tecnicoNome} selo={aprov && (outroValor(t) !== null ? <Selo familia="erro" ponto={false}>Aprovado com outro valor</Selo> : <Selo familia="ok" ponto={false}>Aprovado</Selo>)} titulo={fmtMoeda(t.totalComissao)} sub={`${t.percentual}% · ${t.incideEm} · ${quantidade(t)}`} />; }}
           semEscolha={<InicioRh dica={dados.length ? 'Escolha um técnico para ver cada OP e OS e aprovar.' : 'Escolha o período e clique em Calcular.'}>{resumo}{pipeline}</InicioRh>}
           detalhe={visto => {
             const t = dados.find(x => x.tecnicoId === visto.tecnicoId) || visto, aprov = jaAprovado(t.tecnicoId);
@@ -519,6 +542,7 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
               <div className="acn-rh-ficha" data-comissao={t.tecnicoId}>
                 <TituloVn selos={aprov && <Selo familia="ok" ponto={false}>Aprovado por {aprov.aprovado_por}</Selo>} sub={`Incide em ${t.incideEm} · ${quantidade(t)}`}>{t.tecnicoNome}</TituloVn>
                 <DadosVn dados={[{ rotulo: 'Comissão', valor: fmtMoeda(t.totalComissao) }, { rotulo: 'Base', valor: fmtMoeda(t.totalBase) }, { rotulo: 'Percentual', valor: `${t.percentual}%` }]} />
+                {faixaDoAprovado(t)}
                 {daParaAprovar(aprov) && <AcoesVn>{botaoAprovar(t, false)}</AcoesVn>}
                 <ParteVn titulo="OPs e OSs do período">{tabelaDosItens(t)}</ParteVn>
               </div>
@@ -544,6 +568,7 @@ export function ComissoesRH({ funcionarios, ativos, currentUser, tela = 'rh' }: 
                 </div>
                 {botaoAprovar(tec, true)}
               </div>
+              {faixaDoAprovado(tec)}
               {tabelaDosItens(tec)}
             </CartaoVn>
           );

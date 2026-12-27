@@ -81,6 +81,13 @@ const edObservacoes = () => cena(PF, {}, async (p, b) => {
   await clicar(p, ACOES, 'Nova Cotação', 500); if (await p.$(PERG)) await sim(p, 700); confere('obs: a formação nova nasce sem ela', await valor(p, OBS) === '', await valor(p, OBS));
   await clicar(p, '.acn-vn-abas button', 'Preços Formados', 1000); await editar(p, 'Viatura da Prefeitura'); await espera(500); confere('obs: ao abrir de novo ela está lá, sem "não salvas"', await valor(p, OBS) === 'Validade de 30 dias inventada' && !await naoSalvas(), await valor(p, OBS));
 });
+/** 27/12/2026: a cópia guardava o carimbo, a situação e a família da original: o primeiro Atualizar acusava conflito sem ninguém ter salvo. */
+const pfClonar = () => cena(PF, {}, async (p, b) => {
+  await p.evaluate(s => [...document.querySelectorAll(s)].find(i => /v2/.test(i.innerText)).click(), ITEM); await espera(600); const original = b.T.cotacoes_precos.length; await clicar(p, DET + 'button', 'Clonar', 1400); const c = b.T.cotacoes_precos.find(x => /^Cópia de/.test(x.nome));
+  confere('clonar: a cópia nasce como formação nova, sem a situação nem a versão da original', !!c && !/v2|Finalizada|já foi registrada como final/.test(await texto(p, ED)) && (await textos(p, ACOES)).includes('Atualizar Cotação'), [original, await textos(p, ACOES), (await texto(p, ED + '.acn-fp-cab'))]);
+  await por(p, '#fp-par-imposto_pct', '20'); await clicar(p, ACOES, 'Atualizar'); await clicar(p, RODAPE, 'Atualizar', 1300); const g = de(b, 'cotacoes_precos', 'PATCH').pop();
+  confere('clonar: o primeiro Atualizar grava, sem acusar outra pessoa', um(g)?.parametros_globais.imposto_pct === 20 && g.url.includes(c.id) && !/Nada foi perdido/.test(await texto(p, J)) && c.parametros_globais.imposto_pct === 20, [g?.url, await texto(p, J)]);
+});
 const edHistorico = () => cena(PF, {}, async (p, b) => {
   await p.evaluate(s => [...document.querySelectorAll(s)].find(i => /v2/.test(i.innerText)).click(), ITEM); await espera(600); await clicar(p, DET + 'button', 'Editar', 900); confere('ed: finalizada avisa que registra as mudanças', /já foi registrada como final/.test(await texto(p, ED)) && (await textos(p, ACOES)).includes('Registrar Nova Versão Final') && (await textos(p, ACOES)).includes('Finalizar & Anexar PDF'), await textos(p, ACOES));
   await clicar(p, ACOES, 'Histórico', 900); await foto(p, 'ed-historico'); const h = await texto(p, J); confere('ed: o histórico', /v2 \(atual\)/.test(h) && /registrada como final/.test(h) && /Gerente Inventado/.test(h), h); await clicar(p, J + 'td button', 'Abrir', 900); confere('ed: abre a outra versão', /Finalizada v1/.test(await texto(p, ED + '.acn-fp-cab')) && !(await p.$(J)));
@@ -140,7 +147,7 @@ for (const [n, o] of Object.entries(TAM)) {
   layout[`layout-${n}-card`] = async () => { const t = await abrirNoCard(o), p = t.p; try { const m = mede(p); await m('card'); await clicar(p, '.acn-fp-sel button', 'Versões', 600); await m('card-versoes', '.acn-fp-jan'); await clicar(p, '.acn-fp-jan .acn-modal-rodape button', 'Fechar'); await clicar(p, '.acn-fp-sel button', 'Importar', 800); await m('card-importar', '.acn-fp-jan'); semErro(t); } finally { await t.browser.close(); } };
 }
 (async () => {
-  const partes = { 'ed-nova': edNova, 'ed-abas': edAbas, 'ed-salvar': edSalvar, 'ed-obs': edObservacoes, 'ed-historico': edHistorico, 'pf-lista': pfLista, 'pf-acoes': pfAcoes, 'pf-falha': pfFalha, 'pf-vendedora': pfVendedora, card, ...layout }, fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
+  const partes = { 'ed-nova': edNova, 'ed-abas': edAbas, 'ed-salvar': edSalvar, 'ed-obs': edObservacoes, 'ed-historico': edHistorico, 'pf-lista': pfLista, 'pf-acoes': pfAcoes, 'pf-clonar': pfClonar, 'pf-falha': pfFalha, 'pf-vendedora': pfVendedora, card, ...layout }, fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
   const roda = async () => { for (let x; (x = fila.shift());) { try { await x[1](); } catch (e) { erros.push(`${x[0]} parou: ${String(e.stack || e).slice(0, 500)}`); } } };
   await Promise.all([roda(), roda(), roda(), roda(), roda()]);
   for (const e of erros) console.log('FALHA ' + e);

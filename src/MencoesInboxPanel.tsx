@@ -276,8 +276,10 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
   // marcar resolvida também marca como lida (resolver implica ter visto).
   // Nunca apaga nada — só muda o status, sempre reversível via "Reabrir".
   // 27/12/2026: o cartão resolvido sai da lista com a resposta que estava escrita, e o painel seguia dizendo que havia algo por salvar sem nada à vista. Agora pergunta ali e descarta.
+  const rascunhos = useRef<Record<string, Mencao>>({});   // as menções em que se escreveu algo, mesmo que o filtro de setor as tenha tirado da lista
+  const comResposta = (lista: Mencao[]) => lista.filter(m => (textosResposta[m.id] || '').trim()).length;
   const descartarRespostas = async (lista: Mencao[]) => {
-    const n = lista.filter(m => (textosResposta[m.id] || '').trim()).length;
+    const n = comResposta(lista);
     return !n || await confirmar(n === 1 ? 'Há uma resposta escrita e não enviada. Marcar como resolvida e descartar a resposta?' : `Há ${n} respostas escritas e não enviadas. Marcar como resolvidas e descartar as respostas?`);
   };
   const semResposta = (lista: Mencao[]) => setTextosResposta(prev => ({ ...prev, ...Object.fromEntries(lista.map(m => [m.id, ''])) }));
@@ -330,11 +332,14 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
   const enviarResposta = async (m: Mencao) => {
     const texto = (textosResposta[m.id] || '').trim();
     if (!texto) return;
+    // 27/12/2026: responder resolve TODAS as menções da pessoa neste registro; a resposta escrita em outra delas sumia sem aviso
+    const irmas = Object.values(rascunhos.current).filter(x => x.id !== m.id && x.contexto === m.contexto && x.contexto_id === m.contexto_id), n = comResposta(irmas);
+    if (n && !await confirmar(`Enviar esta resposta resolve também as outras menções deste mesmo registro, e ${n === 1 ? 'uma delas tem' : n + ' delas têm'} resposta escrita e não enviada. Enviar e descartar ${n === 1 ? 'a outra' : 'as outras'}?`)) return;
     setEnviando(prev => ({ ...prev, [m.id]: true }));
     const ok = await responderMencao(m, texto, currentUser);
     setEnviando(prev => ({ ...prev, [m.id]: false }));
     if (!ok) { alert('Não foi possível enviar a resposta por aqui — use o botão "Marcar como resolvida" ou responda direto na tela de origem.'); return; }
-    setTextosResposta(prev => ({ ...prev, [m.id]: '' }));
+    semResposta([m, ...irmas]);
     setRespondendoId(null);
     await load();
     await refreshBadgeCount();
@@ -486,7 +491,7 @@ export default function MencoesInboxPanel({ currentUser, onClose, onCountChange,
                     <textarea className="acn-input"
                       autoFocus
                       value={textosResposta[m.id] || ''}
-                      onChange={e => setTextosResposta(prev => ({ ...prev, [m.id]: e.target.value }))}
+                      onChange={e => { rascunhos.current[m.id] = m; setTextosResposta(prev => ({ ...prev, [m.id]: e.target.value })); }}
                       placeholder="Escreva sua resposta... ela vai aparecer direto na tela de origem" aria-label="Resposta"
                       rows={2}
                     />

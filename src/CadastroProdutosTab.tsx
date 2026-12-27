@@ -195,7 +195,7 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
   const [resultados, setResultados] = useState<ItemCadastro[]>([]);
   const [buscando, setBuscando] = useState(false);
   // 27/12/2026: guarda o item inteiro. Antes só a quantidade, e adicionar levava apenas os marcados que estavam na busca atual (os das buscas anteriores se perdiam)
-  const [marcados, setMarcados] = useState<Record<string, { item: ItemCadastro; quantidade: number }>>({});
+  const [marcados, setMarcados] = useState<Record<string, { item: ItemCadastro; quantidade: number | string }>>({});   // a quantidade como foi digitada; vira número ao adicionar
   const topo = useRef<HTMLDivElement>(null);
   /** O que foi adicionado já está na estrutura do kit: fechar esta janela não tem mais o que perder. Menos se ficou algo marcado ou colado em OUTRO modo, que ainda não entrou. */
   const jaEstaNoKit = () => {
@@ -254,8 +254,10 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
   };
 
   const adicionarMarcados = () => {
+    const semQuantidade = Object.values(marcados).filter(m => !(Number(m.quantidade) > 0)).map(m => m.item.nome);
+    if (semQuantidade.length) { alert('Informe uma quantidade maior que zero, ou desmarque: ' + semQuantidade.join(', ') + '.'); return; }
     // o item como veio na busca mais nova, se ela trouxe o custo; senão, como estava quando foi marcado
-    const itens = Object.values(marcados).map(m => { const atual = resultados.find(r => r.id === m.item.id); return { ...m, item: atual?.custo_unit != null ? atual : m.item }; });
+    const itens = Object.values(marcados).map(m => { const atual = resultados.find(r => r.id === m.item.id); return { item: atual?.custo_unit != null ? atual : m.item, quantidade: Number(m.quantidade) }; });
     if (!itens.length) { alert('Marque pelo menos um item.'); return; }
     setMarcados({});
     concluir(itens);
@@ -357,7 +359,7 @@ function ModalAdicionarItens({ produtoId, onAdicionar, onVincularKit, onClose }:
           <span>{it.nome}<small>{[it.codigo, it.marca, it.unidade].filter(Boolean).join(' · ')}</small></span>
         </label>
         {marcado && <input type="number" min={0.001} step="0.001" value={marcado.quantidade} aria-label={`Quantidade de ${it.nome}`} className="acn-input acn-pdt-qtd"
-          onChange={e => { const quantidade = Number(e.target.value) || 1; setMarcados(m => ({ ...m, [it.id]: { item: it, quantidade } })); }} />}
+          onChange={e => { const quantidade = e.target.value; setMarcados(m => ({ ...m, [it.id]: { item: it, quantidade } })); }} />}
         <b className="acn-cot-sug-preco">{fmtR(it.custo_unit)}</b>
       </div>
     );

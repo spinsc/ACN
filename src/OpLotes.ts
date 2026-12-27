@@ -17,6 +17,7 @@
 import { bancoOp as supabase } from './banco';
 import { baseOplDe } from './BaseDoLote';
 import { loteNasceuDoFluxoMisto } from './FluxoMisto';
+import { lerTudo } from './LerPaginado';
 import { anexarValoresDasOps, valorSemFrete } from './OpValores';
 import type { Opl } from './OpTipo';
 import type { Livre } from './LivreTipos';
@@ -42,10 +43,14 @@ export function divisorPorBaseDeLote(todasOps: Livre[]): Record<string, number> 
   return divisorPorBase;
 }
 
-/** Lê a tabela inteira de OPs (só id/opl/valores, ~poucas centenas de linhas) e devolve o divisor de cada lote. */
+/**
+ * Lê a tabela inteira de OPs (só id/opl/valores) e devolve o divisor de cada lote. Leitura recusada LANÇA o erro: sem as OPs nenhum lote seria dividido, e cada carro
+ * entraria na comissão com o valor do lote inteiro. Em blocos até o fim: passando de 1.000 OPs o banco cortaria, e o lote pela metade teria o divisor errado (27/12/2026).
+ */
 export async function lerDivisorPorBaseDeLote(): Promise<Record<string, number>> {
-  const { data } = await supabase.from('oples')
-    .select('id,opl,fluxo_entrega,tipo_projeto');   // fluxo e tipo: para reconhecer o lote do fluxo misto
+  const { data, error } = await lerTudo<{ id: string; opl: string | null; fluxo_entrega: string | null; tipo_projeto: string | null }>(() => supabase.from('oples')
+    .select('id,opl,fluxo_entrega,tipo_projeto').order('id'));   // fluxo e tipo: para reconhecer o lote do fluxo misto
+  if (error) throw new Error('Não foi possível ler as OPs para dividir o valor dos lotes: ' + error.message);
   // os valores moram em `oples_valores` (V2b, 24/11/2026); sem eles o divisor sairia errado, então a leitura recusada vira erro
   const r = await anexarValoresDasOps(data || []);
   if (r.erro) throw new Error('Não foi possível ler os valores das OPs: ' + r.erro);

@@ -66,6 +66,18 @@ const navegar = () => cena('relatorios', {}, async p => {
   await ir(p, 'devolucoes'); await clicar(p, PAINEL + 'td button', 'Ver 2'); confere('as últimas devoluções do veículo', /motivo inventado 1/.test(await texto(p, PAINEL)), await texto(p, PAINEL));
   await ir(p, 'atrasadas'); await clicar(p, PAINEL + '.acn-relv-op', 'D0912', 2500); confere('o número abre a janela da OP', /op\/D0912\.2612/i.test(await p.evaluate(() => location.hash)) && /D0912/.test(await texto(p, '.acn-vn-janela h1, .acn-vn-janela')), await p.evaluate(() => location.hash));
 });
+/** 27/12/2026: sem as OPs para dividir o lote, a comissão do vendedor sairia pelo valor do lote inteiro; e a exceção deixava a tela em "Carregando". */
+const comissoesLote = () => cena('relatorios/comissoes', { antes: b => { const ler = b.ler; b.ler = (u, ...r) => (/\/oples\?/.test(u) && /fluxo_entrega/.test(u) ? { status: 500, body: { message: 'falhou de propósito' } } : ler(u, ...r)); } }, async p => {
+  const t = await texto(p, PAINEL); confere('vendedores sem o divisor do lote: avisa, sem valor e sem ficar carregando', /dividir o valor dos lotes.*falhou de propósito/.test(t) && !/Carregando|R\$/.test(t), t.slice(0, 400));
+});
+/** 27/12/2026: o tipo de negócio não lido usava o percentual geral sem avisar; e o mês que chegava atrasado aparecia com o nome do outro. */
+const comissoesTipo = () => cena('relatorios/comissoes', { antes: b => { b.falha.crm_oportunidades_basico = true; b.T?.oples?.forEach(o => { o.crm_oportunidade_id ||= o.id; }); } }, async p => {
+  const t = await texto(p, PAINEL); confere('vendedores sem o tipo de negócio: avisa e não mostra valor', /tipo de negócio dos cards/.test(t) && !/R\$/.test(t), t.slice(0, 400));
+});
+const comissoesMes = () => cena('relatorios/comissoes', { antes: b => { const ler = b.ler; b.ler = (u, ...r) => { const x = ler(u, ...r); return /\/oples\?/.test(u) && /data_emissao_nf=gte\.2026-01/.test(decodeURIComponent(u)) ? new Promise(ok => setTimeout(() => ok({ ...x, body: [{ id: 'velha', opl: 'A1111.2601', cliente_nome: 'CLIENTE DO MÊS ERRADO', data_emissao_nf: '2026-01-10T12:00:00Z' }] }), 2500)) : x; }; } }, async p => {
+  const mes = v => p.evaluate(y => { const i = document.querySelector('[data-teste=relatorio] input[type=month]'); Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(i, y); i.dispatchEvent(new Event('input', { bubbles: true })); }, v), atual = await p.$eval('[data-teste=relatorio] input[type=month]', i => i.value), certo = await texto(p, PAINEL);
+  await mes('2026-01'); await espera(300); await mes(atual); await espera(4000); const t = await texto(p, PAINEL); confere('trocar de mês depressa: o mês atrasado não entra', !/MÊS ERRADO|A1111/.test(t) && t === certo, t.slice(0, 400));
+});
 const comissoes = () => cena('relatorios/comissoes', {}, async (p, b) => {
   await clicar(p, PAINEL + 'button', 'Produção, Serralheria', 1200); confere('a produção mostra quem aprovou', /Aprovado por Rita do RH/.test(await texto(p, PAINEL)));
   await clicar(p, PAINEL + 'button', 'A Faturar', 1200); confere('a faturar: só o que não tem nota', /ainda sem NF|valores estimados/.test(await texto(p, PAINEL))); await p.select(PAINEL + 'select', 'adaptacao'); await espera(900); confere('a origem filtra', /só OPs \(transformação/.test(await texto(p, PAINEL)));
@@ -103,7 +115,7 @@ for (const [n, o] of Object.entries(TAM)) layout['layout-' + n] = () => cena('re
 });
 (async () => {
   if (RETRATO) { fs.writeFileSync(ARQ, JSON.stringify({ dia: D.HOJE, ...(await retratos()) }, null, 1)); console.log('retrato gravado', erros); return; }
-  const partes = { retrato, navegar, comissoes, permissao, falhas, dashboard, ...layout }, fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
+  const partes = { retrato, navegar, comissoes, 'comissoes-lote': comissoesLote, 'comissoes-tipo': comissoesTipo, 'comissoes-mes': comissoesMes, permissao, falhas, dashboard, ...layout }, fila = Object.entries(partes).filter(([n]) => !process.env.SO || process.env.SO.split(',').some(s => n === s || n.startsWith(s + '-')));
   await Promise.all(Array.from({ length: +process.env.JUNTOS || 4 }, async () => { for (let x; (x = fila.shift());) try { await x[1](); } catch (e) { erros.push(x[0] + ' parou: ' + e.message); } }));
   for (const e of erros) console.log('FALHA', e); console.log(certos + ' conferências certas, ' + erros.length + ' falha(s)'); process.exit(erros.length ? 1 : 0);
 })().catch(e => { console.error(e); process.exit(1); });

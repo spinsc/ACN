@@ -12,6 +12,7 @@ let vez = Promise.resolve();   // uma entrada da conta de teste por vez
 const entrar = o => { const minha = vez.then(() => abrir(o)); vez = minha.catch(() => {}); return minha; };
 async function sistema(o = {}, tela = 'marketing') {
   const t = await entrar({ largura: 1440, altura: 900, escritaSimulada: (url, metodo) => (metodo === 'PATCH' || metodo === 'DELETE' ? { body: [{ id: 'ok' }] } : null), ...o, simular: o.simular || banco(o.dados) });
+  if (o.apressar) await t.page.evaluateOnNewDocument(() => { const real = window.setInterval; window.setInterval = (f, ms, ...a) => real(f, ms >= 30000 ? 1200 : ms, ...a); });
   if (o.lidoAte) await t.page.evaluateOnNewDocument((eu, salas) => { for (const [sala, quando] of Object.entries(salas)) if (!localStorage.getItem('acn_lr_' + eu + '_' + sala)) localStorage.setItem('acn_lr_' + eu + '_' + sala, quando); }, EU, o.lidoAte);
   await t.page.goto(BASE + '#/' + tela, { waitUntil: 'domcontentloaded' }); await esperarSistema(t.page); await espera(2500);
   return t;
@@ -187,6 +188,36 @@ async function mencoesResolvida() {
   } finally { await t.browser.close(); }
 }
 
+/** 27/12/2026: responder resolve todas as menções do mesmo registro; a resposta escrita em outra delas sumia sem aviso e o painel seguia perguntando. */
+async function mencoesIrmas() {
+  let escondida = false; const base = banco(), t = await sistema({ ...ACEITA_RESPOSTA, simular: (u, r) => { const x = base(u, r); return /\/mencoes\?/.test(u) && Array.isArray(x?.body) ? { ...x, body: [...x.body, { ...x.body.find(m => m.id === uuid(1)), id: uuid(95), contexto_descricao: 'Segunda do mesmo card', aba_destino: 'compras' }].filter(m => m.contexto && !(escondida && m.id === uuid(95))) } : x; } }), p = t.page;
+  try {
+    await abrirPainel(p, 'Menções'); await cartao(p, 'Segunda do mesmo'); await clicar(p, '[data-prova] button', 'Responder'); await p.type('.acn-men-resposta textarea', 'Rascunho esquecido');
+    escondida = true; await p.select('.acn-gav-sel select, select.acn-gav-sel', 'crm'); await espera(900); confere('Menções do mesmo registro: o filtro esconde a outra', !(await textos(p, '.acn-men-card')).some(x => /Segunda do mesmo/.test(x)), await textos(p, '.acn-men-card'));
+    await cartao(p, 'Vale Azul'); await clicar(p, '[data-prova] button', 'Responder'); await p.type('.acn-men-resposta textarea', 'Resposta certa'); await clicar(p, '.acn-men-resposta button', 'Enviar resposta');
+    confere('Menções do mesmo registro: pergunta antes de descartar a outra', /resolve também as outras menções deste mesmo registro, e uma delas tem resposta escrita/.test((await textos(p, '.acn-dialogo')).join()) && !gravou(t, '/crm_historico', /Resposta certa/), await textos(p, '.acn-dialogo'));
+    await p.evaluate(() => [...document.querySelectorAll('.acn-dialogo button')].pop().click()); await espera(1000); confere('Menções do mesmo registro: envia', gravou(t, '/crm_historico', /Resposta certa/) && !gravou(t, '/crm_historico', /Rascunho/));
+    await fora(p); confere('Menções do mesmo registro: depois não há mais o que perder', !await ver(p, '.acn-dialogo-saida') && !await ver(p, '.acn-gav-lista'));
+  } finally { await t.browser.close(); }
+}
+
+/** 27/12/2026: a conversa que chegou com a pessoa fora conta como não lida; no primeiro uso do chat neste navegador, o histórico não. */
+async function chatNovas() {
+  const numero = p => p.$eval('.acn-chat-fab', e => e.getAttribute('aria-label'));
+  let t = await sistema({ lidoAte: { [SALAS[0].id]: new Date().toISOString() } });
+  try { confere('Chat: conversa nova conta ao entrar', /\(1 não lidas\)/.test(await numero(t.page)), await numero(t.page)); await t.page.reload({ waitUntil: 'domcontentloaded' }); await esperarSistema(t.page); await espera(2500); confere('Chat: e continua contando depois de atualizar a página', /\(1 não lidas\)/.test(await numero(t.page)), await numero(t.page)); } finally { await t.browser.close(); }
+  // lida e respondida em outro computador: a marca é de cada navegador, mas quem respondeu já leu
+  const comResposta = banco(); t = await sistema({ lidoAte: { [SALAS[0].id]: new Date().toISOString() }, simular: (u, r) => { const x = comResposta(u, r); return /\/chat_mensagens\?/.test(u) && !/sala_id=eq/.test(u) ? { ...x, body: [{ ...x.body[0], id: uuid(96), sala_id: SALAS[1].id, remetente_id: EU, remetente_nome: 'ZZTESTE', texto: 'Respondi do outro', criado_em: new Date().toISOString() }, ...x.body] } : x; } });
+  try { confere('Chat: conversa respondida em outro computador não conta', !/não lidas/.test(await numero(t.page)), await numero(t.page)); } finally { await t.browser.close(); }
+  // primeiro uso do chat com a primeira leitura recusada: o histórico continua não virando "não lida"
+  let fim = 0; const outro = banco(); t = await sistema({ apressar: true, simular: (u, r) => (/\/chat_salas\?/.test(u) && Date.now() < (fim ||= Date.now() + 1000) ? { status: 500, body: { message: 'falhou' } } : outro(u, r)) });
+  try { await espera(3000); confere('Chat: primeiro uso com a primeira leitura recusada', !/não lidas/.test(await numero(t.page)), await numero(t.page)); } finally { await t.browser.close(); }
+  t = await sistema(); try { confere('Chat: no primeiro uso o histórico não vira não lida', !/não lidas/.test(await numero(t.page)), await numero(t.page)); } finally { await t.browser.close(); }
+  // a primeira leitura das conversas falha e volta depois: conta, sem o aviso de "mensagem nova"
+  let ate = 0; const base = banco(); t = await sistema({ apressar: true, lidoAte: { [SALAS[0].id]: ONTEM, [SALAS[1].id]: ONTEM }, simular: (u, r) => (/\/chat_salas\?/.test(u) && Date.now() < (ate ||= Date.now() + 1000) ? { status: 500, body: { message: 'falhou' } } : base(u, r)) });
+  try { await espera(4500); confere('Chat: volta da falha com o número certo e sem alarme', /\(\d+ não lidas\)/.test(await numero(t.page)) && !(await textos(t.page, '.acn-chat-toast, [class*="chat-toast"], [class*="chat-aviso"]')).length, [await numero(t.page), await textos(t.page, '[class*="chat"]')]); } finally { await t.browser.close(); }
+}
+
 /** 27/12/2026: o selo de não lidas e a prévia saem na primeira leitura, e não só na de 30 segundos depois. */
 const ONTEM = new Date(Date.now() - 864e5).toISOString();
 async function chatAoEntrar() {
@@ -359,7 +390,7 @@ async function janelas(nome, largura, altura, toque, usuario) {
 }
 
 (async () => {
-  const partes = { mencoes, 'mencoes-enviada': mencoesEnviada, 'mencoes-resolvida': mencoesResolvida, avisos, analises, compras, chat, 'chat-ao-entrar': chatAoEntrar, recados, contatos, falhas };
+  const partes = { mencoes, 'mencoes-enviada': mencoesEnviada, 'mencoes-resolvida': mencoesResolvida, avisos, analises, compras, chat, 'chat-ao-entrar': chatAoEntrar, 'chat-novas': chatNovas, 'mencoes-irmas': mencoesIrmas, recados, contatos, falhas };
   for (const n of Object.keys(PERFIS)) for (const x of ['gavetas', 'chat', 'janelas']) partes[`layout-${n}-${x}`] = () => layout(n, x);
   const so = (process.env.SO || '').split(',').filter(Boolean);
   const quais = Object.keys(partes).filter(k => !so.length || so.includes(k) || so.includes(k.split('-')[0]));

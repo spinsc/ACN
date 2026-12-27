@@ -291,7 +291,7 @@ export default function AgendaWidget({ setor, currentUser, compactoSeVazio = fal
           {compromissos.length > 0 && alertas.length === 0 && <SeloVn tom="info" icone={mdiCalendarOutline}>{compromissos.length} compromisso{compromissos.length !== 1 ? 's' : ''}</SeloVn>}
           {vazioCompacto && <span className="acn-ajuda">Nada agendado {periodo !== 'todos' ? 'neste período' : ''}</span>}
         </div>
-        <div className="acn-vag-filtros">
+        <div className="acn-vag-filtros" data-acn-nao-suja="">
           <Chips rotulo="Período" ativo={periodo} onChange={v => setPeriodo(v as typeof periodo)}
             itens={[{ id: 'hoje', rotulo: 'Hoje' }, { id: 'semana', rotulo: 'Semana' }, { id: 'mes', rotulo: 'Mês' }, { id: 'todos', rotulo: 'Todos' }]} />
           {!agendaPublica && isGerente && (

@@ -137,6 +137,26 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
       : new Date(Date.now() + 2000).toISOString();
     localStorage.setItem(lrKey(salaId), ts);
   };
+  /**
+   * Só no PRIMEIRO uso do chat neste navegador tudo nasce como lido (senão o histórico inteiro viraria "não lida"). Depois disso, conversa sem marca é conversa que a pessoa ainda
+   * não abriu: conta. Antes toda conversa sem marca era marcada ao entrar, e a que chegou com a pessoa fora nunca aparecia no número (27/12/2026).
+   */
+  const jaUsavaRef = useRef<boolean | null>(null);   // decidido ao montar, antes de qualquer marca desta vez
+  if (jaUsavaRef.current === null) jaUsavaRef.current = Object.keys(localStorage).some(k => k.startsWith(lrKey('')));
+  const prepararLidas = (lista: Sala[]) => {
+    const marca = `acn_chat_usado_${uid}`;
+    if (localStorage.getItem(marca)) return;
+    if (!jaUsavaRef.current) for (const s of lista) markRead(s.id);
+    localStorage.setItem(marca, '1');
+  };
+  /** As mensagens dos outros que a pessoa ainda não leu (a lista vem da mais nova para a mais velha). Quem respondeu já leu o que veio antes: a marca de lido é de cada navegador, e a conversa respondida em outro computador contava aqui. */
+  const naoLidasDe = (todas: MensagemLida[]) => {
+    const respondi = new Set<string>();
+    return todas.filter(m => {
+      if (String(m.remetente_id) === uid) { respondi.add(m.sala_id); return false; }
+      return !respondi.has(m.sala_id) && m.criado_em > getLastRead(m.sala_id);
+    });
+  };
 
   const nomeDireto = (sala: Sala) => {
     const membros = sala?.membros || [];
@@ -294,7 +314,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
   // lida" e o bullet nunca zerava de verdade).
   const atualizarContadorEPreview = useCallback(async (lista?: Mensagem[]) => {
     const idsMinhasSalas = salasRef.current.map((s) => s.id);
-    if (idsMinhasSalas.length === 0) { setNaoLidas(0); setNaoLidasPorSala({}); setUltimasMsg({}); return 0; }
+    if (idsMinhasSalas.length === 0) { setNaoLidas(0); setNaoLidasPorSala({}); setUltimasMsg({}); return erroSalasRef.current ? -1 : 0; }   // sem ter lido as conversas não há referência
     let data = lista;
     if (!data) {
       const res = await supabase.from('chat_mensagens')
@@ -309,14 +329,8 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
     const porSala: Record<string, number> = {};
     const previews: Record<string, Mensagem> = {};
     let total = 0;
-    for (const m of data as MensagemLida[]) {
-      if (!previews[m.sala_id]) previews[m.sala_id] = m; // primeira ocorrência = mais recente (desc)
-      if (String(m.remetente_id) === uid) continue;
-      if (m.criado_em > getLastRead(m.sala_id)) {
-        porSala[m.sala_id!] = (porSala[m.sala_id!] || 0) + 1;
-        total++;
-      }
-    }
+    for (const m of data as MensagemLida[]) if (!previews[m.sala_id]) previews[m.sala_id] = m; // primeira ocorrência = mais recente (desc)
+    for (const m of naoLidasDe(data as MensagemLida[])) { porSala[m.sala_id] = (porSala[m.sala_id] || 0) + 1; total++; }
     setNaoLidas(total);
     setNaoLidasPorSala(porSala);
     setUltimasMsg(prev => ({ ...prev, ...previews }));
@@ -326,7 +340,8 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
   // ── Polling badge ─────────────────────────────────────────────────────────
   const verificarNovas = useCallback(async () => {
     // 7.x (13/10/2026): se a lista de conversas ou de pessoas falhou ao carregar, tenta de novo a cada volta (antes ficava vazia até recarregar a página).
-    if (erroSalasRef.current) fetchSalas();
+    // 27/12/2026: espera a lista voltar. Sem isto a volta seguinte contava zero e, na outra, mensagem antiga tocava o aviso de mensagem nova.
+    if (erroSalasRef.current) { await fetchSalas(); if (erroSalasRef.current) return; }
     if (erroUsuariosRef.current) fetchUsuarios();
     const idsMinhasSalas = salasRef.current.map(s => s.id);
     if (idsMinhasSalas.length === 0) { setNaoLidas(0); setNaoLidasPorSala({}); prevCountRef.current = 0; return; }
@@ -342,10 +357,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
     for (const m of todas) if (!previews[m.sala_id!]) previews[m.sala_id!] = m;
     setUltimasMsg(prev => ({ ...prev, ...previews }));
 
-    const naoLidasList = todas.filter(m =>
-      String(m.remetente_id) !== uid &&
-      m.criado_em > getLastRead(m.sala_id)
-    );
+    const naoLidasList = naoLidasDe(todas);
     const count = naoLidasList.length;
 
     const porSala: Record<string, number> = {};
@@ -371,12 +383,9 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
     if (!currentUser) return;
 
     const init = async () => {
-      const todasSalas = await fetchSalas();
+      await fetchSalas();
       fetchUsuarios();
       fetchAusentes();
-      for (const s of todasSalas) {
-        if (!localStorage.getItem(lrKey(s.id))) markRead(s.id);
-      }
       const n = await atualizarContadorEPreview();
       prevCountRef.current = n;
     };
@@ -410,7 +419,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
 
         setToast({ sala, remetente_nome: msg.remetente_nome, texto: msg.texto || msg.anexo_nome || msg.ref_desc || '' });
         playAlerta();
-        setNaoLidas(prev => { const n = prev + 1; prevCountRef.current = n; return n; });
+        setNaoLidas(prev => { const n = prev + 1; if (prevCountRef.current >= 0) prevCountRef.current = n; return n; });   // sem referência ainda (-1): a próxima contagem é que vira referência
         setNaoLidasPorSala(prev => ({ ...prev, [msg.sala_id!]: (prev[msg.sala_id!] || 0) + 1 }));
       })
       .subscribe();
@@ -470,6 +479,7 @@ export default function ChatWidget({ currentUser, onNavigate }: { currentUser: U
     const finalList = [...seen.values(), ...grupos];
     // 27/12/2026: quem lê logo depois (a contagem de não lidas ao entrar) precisa da lista já; pelo efeito ela só valia no desenho seguinte, e o selo e a prévia esperavam até 30 s
     salasRef.current = finalList;
+    prepararLidas(finalList);
     setSalas(finalList);
     if (salaAtivaRef.current) {
       const atualizada = finalList.find(s => s.id === salaAtivaRef.current!.id);

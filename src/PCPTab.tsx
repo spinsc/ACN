@@ -376,8 +376,8 @@ export default function PCPTab({ currentUser }: { currentUser: UsuarioLogado }) 
   };
 
   // Libera a solicitação de reposição do Almoxarifado — roteia sozinho pra
-  // uma OFI (se o item é fabricado internamente) ou pra Compras (senão),
-  // reaproveitando o vínculo opcional que veio junto do pedido.
+  // uma OFI (se o item é fabricado internamente) ou pra Compras (senão). A OFI leva o vínculo que veio no pedido; a compra não leva, de propósito: compra ligada à OP
+  // seguraria a conclusão dela. Quem sabe da OP é a solicitação (`pedido_compra_id`), e é por ela que a pausa avisa o Compras (avisarCompras).
   const liberarSolicitacaoAlmox = async (sol: Reposicao) => {
     // 27/12/2026: a OP da solicitação é o vínculo que o Almoxarifado escolheu (antes lia `opl_id`, coluna que a tabela não tem, e a pausa do Comercial nunca barrava)
     const opDaSolicitacao = opDaReposicao(sol);

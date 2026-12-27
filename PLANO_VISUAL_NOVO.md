@@ -163,20 +163,27 @@ O quadro traz os arquivos principais; a lista inteira de cada tela sai do `arqui
 - Menções: depois de enviar a resposta, clicar fora fecha sem perguntar (com outra resposta ainda escrita, pergunta).
 - Participantes: incluir ou tirar alguém conta como mudança em toda tela que usa a peça.
 
-**Defeitos antigos achados pela revisão desses consertos (27/12/2026), ainda NÃO corrigidos: esperam a decisão do Matheus.** Nenhum nasceu dos consertos.
+**Defeitos antigos achados pela revisão desses consertos, corrigidos em 27/12/2026 a pedido do Matheus** (cada um tem conferência que falha no código de antes):
 
-- RH, Comissões: se a leitura dos meses já aprovados falha ao calcular, a tela mostra todos como não aprovados e deixa aprovar por cima (`ComissaoCalculo.ts`, `fechRes.error`).
-- RH, Comissões: se a leitura das OPs do lote falha, cada carro entra com o valor do lote inteiro e a comissão sai maior, sem aviso (`OpLotes.ts`, `lerDivisorPorBaseDeLote`; a mesma leitura também para em 1.000 OPs).
-- RH, Comissões: aprovar não confere se outra pessoa já aprovou o mesmo técnico no mês; a segunda aprovação troca a primeira sem perguntar.
-- RH, Comissões: se a leitura dos valores do lote falha, a tela fica presa em "Calculando..." até recarregar.
-- Formação de preços: a cópia feita pelo Clonar guarda o carimbo da original, então o primeiro Atualizar acusa "outra pessoa salvou" sem ninguém ter salvo, e a versão nova pode ir para a formação errada (`clonarCotacao`).
-- Produtos, Adicionar vários itens: a quantidade do item marcado não aceita ser apagada nem começar com zero (0,5 não entra digitando).
-- PCP, reposição: o pedido de compra que nasce da liberação não leva a OP da solicitação; se a OP for pausada depois, o Compras não é avisado. Gravar a ligação faria a compra segurar a conclusão da OP: é decisão de regra.
-- Chat: a conversa nova que chegou enquanto a pessoa estava fora já nasce como lida e não entra no número.
-- Chat: se a primeira leitura das conversas falha, as mensagens antigas tocam o aviso de mensagem nova um minuto depois.
-- Agenda do SAC e das Licitações: trocar o período ou o "De quem" conta como algo por salvar e faz a pergunta ao trocar de item.
-- Menções: responder uma menção resolve as outras do mesmo registro; se havia texto escrito em outra delas, ele some e o painel ainda pergunta.
-- RH, Técnicos: com a leitura parcial, a folha impressa não diz que faltam as OPs.
+- RH, Comissões: leitura que falha não vira valor errado nem "ninguém aprovado": avisa e trava o Aprovar e o PDF. Vale para os já aprovados, as OPs e os valores do lote, e os colaboradores.
+- RH, Comissões: aprovar não grava por cima de quem já foi aprovado; a tela diz quem aprovou, quando e o valor.
+- RH, Comissões: não calcula sem os colaboradores lidos nem para quem não tem "Ver valores", e não aprova quem não está no cadastro (sairia R$ 0,00).
+- RH, Comissões, relatório e PDF: mês aprovado com um valor e recalculado com outro (nota lançada depois, equipe corrigida) mostra os dois, em vermelho. O aprovado não muda sozinho.
+- Relatórios, Comissões dos vendedores: trocar de mês depressa não mistura os meses; sem o tipo de negócio ou sem dividir o lote, avisa em vez de mostrar valor.
+- Formação de preços: a cópia do Clonar abre como formação nova; o primeiro Atualizar não acusa mais "outra pessoa salvou".
+- Produtos, Adicionar vários itens: 0,5 entra digitando; quantidade vazia, zero ou negativa é recusada.
+- PCP: a pausa, a retomada e o cancelamento da OP avisam o Compras também do pedido que nasceu de uma reposição pedida para a OP (o pedido continua sem a ligação, de propósito: ligado, ele seguraria a conclusão da OP).
+- Chat: a conversa nova que chegou com a pessoa fora conta como não lida; a primeira leitura que falha não toca o aviso por mensagem antiga; quem respondeu em outro computador já leu.
+- Agenda do SAC e das Licitações e Mês do pipeline: filtrar não é "algo por salvar".
+- Menções: responder pergunta antes de descartar a resposta escrita em outra menção do mesmo registro.
+- RH, Técnicos: a folha impressa diz quando os dados foram lidos e o que faltou.
+
+**Ficaram da última conferência, ainda NÃO corrigidos (27/12/2026), para o Matheus decidir:**
+
+- RH, Comissões: técnico aprovado que depois sai da equipe da OP (ou a nota muda de mês) some da tela, e a mesma OP pode ser aprovada para outra pessoa ou em outro mês. Precisa avisar quando a OP já está numa comissão aprovada.
+- Relatórios, Comissões da produção: quem tem Relatórios sem acesso às comissões do RH vê "Em cálculo" para quem já foi aprovado; e quem não tem "Ver valores" vê as OPs como R$ 0,00.
+- RH, Técnicos: sem os colaboradores lidos, a folha sai com todos como "não cadastrado".
+- Menções: o ✕ e o botão que leva ao registro fecham o painel e perdem a resposta escrita, sem perguntar.
 
 ## 7. Decisões tomadas sozinho (para o usuário rever)
 

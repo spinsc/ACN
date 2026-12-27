@@ -5,6 +5,7 @@ import { bancoOp as supabase } from './banco';
 import { baseOplDe, lerDivisorPorBaseDeLote } from './OpLotes';
 import { anexarValoresDasOps, valorSemFrete } from './OpValores';
 import { diaISO, Botao, Chips, Selo, Faixa } from './Interface';
+import { aprovadoComOutroValor } from './RhComum';
 import { montarModeloVendedores, montarModeloTecnicos, emitirDocumento, dataBR } from './ComissaoDocumento';
 import { calcularComissaoTecnicos, rotuloComissaoTecnicos, percentualDoVendedor, regraDoVendedor } from './ComissaoCalculo';
 import { tratarFalhaDeArquivoNovo } from './VersaoNova';
@@ -31,9 +32,10 @@ export function RelComissoes() {
   const fmtR = (v: unknown) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';
 
   useEffect(() => {
+    let vivo = true;   // 27/12/2026: trocou de mês antes de a leitura acabar: a que chega atrasada não escreve na tela (mostrava as OPs de um mês com o nome de outro, também no PDF)
     const carregar = async () => {
       setErro('');
-      if (!/^\d{4}-\d{2}$/.test(mes)) { setFuncionarios([]); setOps([]); return; }   // campo de mês apagado: nada a consultar
+      if (!/^\d{4}-\d{2}$/.test(mes)) { setFuncionarios([]); setOps([]); setLoading(false); return; }   // campo de mês apagado: nada a consultar
       setLoading(true);
       // Etapa 7.19 (01/10/2026, R15): (1) o fim do mês era pedido como "AAAA-MM-31": em mês de 30 dias (e fevereiro) o banco RECUSAVA o pedido (data que não existe) e o relatório aparecia vazio,
       // sem aviso; em mês de 31 dias, data_emissao_nf é data-e-hora e "até o dia 31" vira meia-noite UTC — o dia 31 depois das 21h de Brasília ficava de fora. Agora o período é
@@ -48,29 +50,37 @@ export function RelComissoes() {
         supabase.from('oples').select('id,opl,crm_oportunidade_id,responsavel_comercial,cliente_nome,status_geral,data_emissao_nf,numero_nf,nfe,numero_nf_servico,data_conclusao_producao,data_entrega')
           .gte('data_emissao_nf', `${mes}-01T00:00:00-03:00`)
           .lt('data_emissao_nf', `${proximoMes}-01T00:00:00-03:00`),
-        lerDivisorPorBaseDeLote(),
+        lerDivisorPorBaseDeLote().then(mapa => ({ mapa, erro: '' }), (e: Error) => ({ mapa: {}, erro: e.message })),
         lerDepartamentos(),
       ]);
+      if (!vivo) return;
+      // 27/12/2026: sem o divisor cada carro entraria com o valor do lote inteiro (e a exceção prendia a tela em "Carregando")
+      if (divisores.erro) { setErro(divisores.erro); setFuncionarios([]); setOps([]); setLoading(false); return; }
       const falha = resFuncs.error || resOps.error;
       if (falha) setErro(falha.message);
       // 14/10/2026: os departamentos vêm da lista do RH (se a leitura falhar, vale o texto antigo, que continua no cadastro) — "é do Comercial?" decide quem aparece sem ter vendido
       setFuncionarios(resFuncs.data ? (dep.erro ? resFuncs.data : anexarDepartamentos(resFuncs.data as { id: string }[], dep.departamentos, dep.vinculos)) : []);
       // o valor da OP mora em `oples_valores` (V2b, 24/11/2026); leitura recusada é avisada, nunca vira comissão zerada
       const opsComValor = await anexarValoresDasOps(resOps.data || []);
+      if (!vivo) return;
       if (opsComValor.erro) setErro('Não foi possível ler os valores das OPs: ' + opsComValor.erro);
       setOps(opsComValor.ops);
       // 08/10/2026: tipo de negócio (Revenda/Venda/Pós-vendas) de cada OP = o do card do CRM a que ela está ligada; decide qual percentual do vendedor vale
       const idsCrm = [...new Set((resOps.data || []).map((x) => x.crm_oportunidade_id).filter(Boolean))];
       const tiposCrm: Record<string, string> = {};
       if (idsCrm.length) {
-        const { data: cards } = await supabase.from('crm_oportunidades_basico').select('id,tipo_negocio').in('id', idsCrm);
+        const { data: cards, error: erroCards } = await supabase.from('crm_oportunidades_basico').select('id,tipo_negocio').in('id', idsCrm);
+        if (!vivo) return;
+        // sem o tipo do card valeria o percentual geral do vendedor, sem ninguém saber
+        if (erroCards) setErro('Não foi possível ler o tipo de negócio dos cards: ' + erroCards.message);
         (cards || []).forEach((c: Livre) => { if (c.tipo_negocio) tiposCrm[c.id] = c.tipo_negocio; });
       }
       setTipoPorOp(Object.fromEntries((resOps.data || []).map((x: Livre) => [x.id, tiposCrm[x.crm_oportunidade_id] || null])));
-      setDivisorLote(divisores);
+      setDivisorLote(divisores.mapa);
       setLoading(false);
     };
     carregar();
+    return () => { vivo = false; };
   }, [mes]);
 
   // Etapa 7.25 (01/10/2026, pedido do usuário): OP de lote (vários veículos) guarda em cada veículo o valor do LOTE inteiro — a base da comissão é o valor de UM veículo, como na
@@ -419,7 +429,7 @@ function RelComissoesProducao({ mes, labelMes, periodo }: { mes: string; labelMe
                   <BlocoVn key={d} titulo={`${d} (${doDepto.length} técnico(s))`} extra={
                     <span className="acn-relv-soma"><span className="acn-fraco">Base: <strong>{fmtR(doDepto.reduce((s, t) => s + t.totalBase, 0))}</strong></span> <strong className="acn-forte">Comissão: {fmtR(doDepto.reduce((s, t) => s + t.totalComissao, 0))}</strong></span>}>
                       {doDepto.map(tec => {
-                        const aprov = aprovados[tec.tecnicoId];
+                        const aprov = aprovados[tec.tecnicoId], outro = aprovadoComOutroValor(aprov, tec.totalComissao);
                         const itens = [...tec.ops, ...tec.oss];
                         return (
                           <div key={tec.tecnicoId} className={'acn-com-tec' + (aprov ? ' aprovado' : '')}>
@@ -436,6 +446,7 @@ function RelComissoesProducao({ mes, labelMes, periodo }: { mes: string; labelMe
                                 <div>Base: <strong>{fmtR(tec.totalBase)}</strong></div>
                                 <div className={'acn-com-total' + (aprov ? ' ok' : '')}>Comissão: {fmtR(tec.totalComissao)}</div>
                                 {aprov && <div className="acn-aprovado">Aprovado por {aprov.aprovado_por}</div>}
+                                {outro !== null && <div className="acn-txt-erro">Aprovada no valor de {fmtR(outro)}: a conta de hoje dá outro</div>}
                               </div>
                             </div>
                             <div className="acn-rolagem">

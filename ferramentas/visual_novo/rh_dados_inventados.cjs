@@ -87,7 +87,7 @@ function criar({ verTodos = true, ehRh = true, meu = false } = {}) {
     if (/^rh_funcionario_/.test(nome)) { const l = nome === 'rh_funcionario_cargos' ? 'carVinc' : 'depVinc'; if (metodo === 'POST') b[l].push(...(Array.isArray(p) ? p : [p])); else { const f = eq(url, 'funcionario_id'); b[l] = b[l].filter(x => x.funcionario_id !== f || !decodeURIComponent(url).includes(x.cargo_id || x.departamento_id)); } return { status: 201, body: [] }; }
     if (nome === 'rh_lancamentos') { b.lancs.unshift({ ...um, id: id(190), criado_em: agora() }); return { status: 201, body: [] }; }
     if (nome === 'rh_autorizacoes') { const n = aut(0, 1, { ...um, id: id(290) }); b.auts.unshift(n); return { status: 201, body: n }; }
-    if (nome === 'rh_comissoes_fechamento') { b.fechamentos.push({ ...um, id: 'f' + b.gravacoes.length }); return { status: 201, body: [] }; }
+    if (nome === 'rh_comissoes_fechamento') { if (b.fechamentos.some(f => f.mes === um.mes && f.ano === um.ano && f.tecnico_id === um.tecnico_id)) return { status: 201, body: [] }; const n = { ...um, id: 'f' + b.gravacoes.length }; b.fechamentos.push(n); return { status: 201, body: [{ id: n.id }] }; }
     return { status: metodo === 'POST' ? 201 : 200, body: [] };
   };
   return b;

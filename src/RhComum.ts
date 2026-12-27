@@ -47,6 +47,21 @@ export const MESES = Array.from({ length: 12 }, (_, i) => i + 1);
 
 /** Com que filtros a comissão que está na tela foi calculada. Mexer nos filtros depois não muda os valores, então quem manda no Aprovar é isto (27/12/2026). */
 export type CalculoDaComissao = { mes: number; ano: number; dataDe: string; dataAte: string; modoPeriodo: 'mes' | 'intervalo'; modoFatura: 'faturada' | 'a_faturar'; filtroOrigem: 'todos' | 'adaptacao' };
+/**
+ * O valor que foi APROVADO, quando a conta de hoje dá outro (nota lançada depois, equipe corrigida). Nulo = não há aprovação ou o valor é o mesmo. O aprovado não se recalcula, então
+ * quem mostra "Aprovado por Fulano" ao lado do valor de hoje tem de dizer os dois (27/12/2026).
+ */
+export const aprovadoComOutroValor = (aprovado: { total_comissao?: number | null } | null | undefined, hoje: number): number | null => {
+  if (!aprovado || aprovado.total_comissao == null) return null;
+  const valor = Number(aprovado.total_comissao);
+  return Math.abs(valor - hoje) > 0.005 ? valor : null;
+};
+/** Por que a conta de hoje dá outro valor: o cadastro mudou de regra (o fechamento guarda a que valeu na aprovação) ou foi o que entrou no mês. */
+export function porQueOValorMudou(aprovado: { percentual?: number | null; incide_em?: string | null }, hoje: { percentual: number; incideEm: string }): string {
+  const regra = (percentual: unknown, incide: unknown) => `${Number(percentual) || 0}% sobre ${incide || 'Faturamento'}`;
+  const antes = regra(aprovado.percentual, aprovado.incide_em), agora = regra(hoje.percentual, hoje.incideEm);
+  return aprovado.percentual != null && antes !== agora ? `a regra no cadastro era ${antes} na aprovação e hoje é ${agora}` : 'alguma nota, OP, OS ou equipe mudou depois';
+}
 /** O mês em que o Aprovar grava: o do CÁLCULO, nunca o do filtro. Nulo = esse cálculo não se aprova (nada calculado, intervalo de datas ou valores estimados de "A Faturar"). */
 export const mesQueSeAprova = (c: CalculoDaComissao | null): { mes: number; ano: number } | null => (c && c.modoPeriodo === 'mes' && c.modoFatura === 'faturada' ? { mes: c.mes, ano: c.ano } : null);
 export const reais = (v: number | null | undefined) => v != null ? `R$ ${Number(v).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})}` : '—';

@@ -2983,8 +2983,9 @@ export default function FormacaoPrecosTab({ currentUser, vinculo, embutido, rotu
       // Sem opl_id / opl_numero — para vincular na nova OP após editar
     }]).select().single();
     if (error) { alert('Erro ao clonar: ' + error.message); return; }
-    // Carrega o clone no formulário para edição imediata
-    carregarModelo({ ...m, nome: novoNome, id: data.id });
+    // Carrega o clone no formulário para edição imediata. É a linha que o banco gravou, e não a original com outro nome (27/12/2026): com o carimbo da original o primeiro
+    // Atualizar acusava "outra pessoa salvou"; com a família e a situação dela, a versão nova da cópia ia parar na formação de origem
+    carregarModelo(data);
     setEditandoId(data.id);
     trocarDeAba('formacao');   // o detalhe aberto tem endereço próprio: troca a aba e o endereço juntos
     carregarModelos();

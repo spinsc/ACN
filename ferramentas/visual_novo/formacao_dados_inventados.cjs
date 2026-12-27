@@ -48,7 +48,10 @@ function criar({ muitas = 0 } = {}) {
     if (['formacao_excluir_conferir', 'formacoes_excluidas', 'formacao_fichas', 'fiscal_custo_das_entradas'].includes(f)) return ler(url, { postData: () => dados });
     if (f === 'formacao_excluir') { b.gravacoes.push({ tab: f, metodo, corpo, url }); const so = corpo.p_escopo === 'versao'; const eu = b.T.cotacoes_precos.find((x) => x.id === corpo.p_id), raiz = eu.versao_raiz_id || eu.id; const saem = b.T.cotacoes_precos.filter((x) => (so ? x.id === eu.id : x.id === raiz || x.versao_raiz_id === raiz)); b.T.cotacoes_precos = b.T.cotacoes_precos.filter((x) => !saem.includes(x)); return { status: 200, body: { escopo: corpo.p_escopo, ids: saem.map((x) => x.id), versoes: 'v1', desligados: [], nome: eu.nome } }; }
     if (/\/rest\/v1\/cotacoes_precos\?/.test(url) && metodo === 'PATCH' && !b.falha['gravar:cotacoes_precos']) { const fam = daFamilia(url); if (fam) { b.gravacoes.push({ tab: 'cotacoes_precos', metodo, corpo, url: abrirUrl(url) }); fam.forEach((x) => Object.assign(x, corpo)); return { status: 200, body: fam }; } }
-    return base.gravar(url, metodo, dados, cab);
+    const r = base.gravar(url, metodo, dados, cab), nova = [r?.body].flat()[0];
+    // o que o banco preenche sozinho na formação nova (sem isto a trava de "outra pessoa salvou" não tinha com o que comparar)
+    if (metodo === 'POST' && r.status === 201 && /\/rest\/v1\/cotacoes_precos\?/.test(url) && nova && !nova.atualizado_em) Object.assign(nova, { atualizado_em: new Date().toISOString(), versao: nova.versao ?? 1, status: nova.status ?? 'rascunho' });
+    return r;
   };
   return Object.assign(b, { ler, gravar });
 }

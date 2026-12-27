@@ -1,5 +1,5 @@
 // Pausar e retomar a OP, a trava das telas e o aviso ao setor que está com ela (07/12/2026). Regras em PausaDaOpRegras.ts; quem grava é o banco (op_pausar / op_retomar).
-import { bancoLogistica as supabase } from './banco';
+import { bancoLogistica as supabase, bancoPcp } from './banco';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { setoresDaSeparacao } from './SeparacaoEnvio';
 import { COMPRA_ENCERRADA } from './PedidoDaFaltaDaOp';
@@ -78,16 +78,21 @@ async function avisarSetor(ops: Livre[], texto: string, usuario: UsuarioLogado):
 /**
  * 3.4 do PLANO_COMERCIAL (24/12/2026): a pausa e a retomada chegam ao Compras quando a OP tem pedido aberto. Recebe o responsável do perfil Compras e, sem ele, quem é do
  * perfil (nunca só quem tem a aba, escolha do Matheus em 15/12/2026).
+ * 27/12/2026: também o pedido que nasceu de uma reposição do Almoxarifado pedida para a OP. Ele não leva a ligação de propósito (compra ligada segura a conclusão da OP);
+ * quem sabe da OP é a solicitação.
  */
 export async function avisarCompras(ops: { id?: unknown; opl?: unknown }[], texto: string, usuario: UsuarioLogado): Promise<string> {
   const ids = ops.map(o => String(o.id)), numeros = ops.map(o => String(o.opl));
-  const [ligados, doNumero] = await Promise.all([
+  const [ligados, doNumero, reposicoes] = await Promise.all([
     supabase.from('pcp_pedidos_compra').select('numero_pedido,status_compra,opl').eq('vinculo_tipo', 'op').in('vinculo_id', ids),
     supabase.from('pcp_pedidos_compra').select('numero_pedido,status_compra,opl').in('opl', numeros),
+    bancoPcp.from('almoxarifado_solicitacoes_reposicao').select('pedido_compra_id').eq('vinculo_tipo', 'op').in('vinculo_id', ids).not('pedido_compra_id', 'is', null),
   ]);
-  const erro = ligados.error || doNumero.error;
+  const daReposicao = (reposicoes.data || []).map(r => String(r.pedido_compra_id));
+  const porReposicao = daReposicao.length ? await supabase.from('pcp_pedidos_compra').select('numero_pedido,status_compra,opl').in('id', daReposicao) : { data: [], error: null };
+  const erro = ligados.error || doNumero.error || reposicoes.error || porReposicao.error;
   if (erro) return `Não foi possível conferir se há compra aberta (${erro.message}). Avise o Compras.`;
-  const abertos = [...new Set([...(ligados.data || []), ...(doNumero.data || [])].filter(p => !COMPRA_ENCERRADA.includes(String(p.status_compra))).map(p => String(p.numero_pedido)))];
+  const abertos = [...new Set([...(ligados.data || []), ...(doNumero.data || []), ...(porReposicao.data || [])].filter(p => !COMPRA_ENCERRADA.includes(String(p.status_compra))).map(p => String(p.numero_pedido)))];
   if (!abertos.length) return '';
   try {
     const { usuarios, responsaveis } = await lerQuemRecebeAvisos(false);

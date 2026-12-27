@@ -1,4 +1,5 @@
 import { departamentoPrincipal } from './RhDepartamentos';
+import { aprovadoComOutroValor } from './RhComum';
 import { CABECA_DO_PDF, COR_DO_PDF } from './VisualNovoImpresso';
 
 // o modelo do documento (seções, tabelas, avisos) e as linhas que o compõem são objetos montados aqui e lidos por nome na emissão: chave aberta de propósito
@@ -158,12 +159,12 @@ export function montarModeloTecnicos({ periodo, situacao, origem, tecnicos, grup
 
   const lista = tecnicos.map((t: Solto) => {
     const itens = [...t.ops, ...t.oss];
-    const apr = aprovados[t.tecnicoId];
+    const apr = aprovados[t.tecnicoId], outro = aprovadoComOutroValor(apr, t.totalComissao);
     return {
       id: t.tecnicoId, nome: t.tecnicoNome, cargo: t.func?.cargo || '', depto: depto(t),
       regra: `${pct(t.percentual)} sobre ${t.incideEm}`, semPercentual: semPercentual(t.percentual),
       qtdOp: t.ops.length, qtdOs: t.oss.length, base: r2(t.totalBase), comissao: r2(t.totalComissao),
-      situacao: apr ? `Aprovado por ${apr.aprovado_por}${apr.aprovado_em ? ` em ${dataBR(apr.aprovado_em)}` : ''}` : (semPercentual(t.percentual) && !itens.some((i: Solto) => i.papel === 'apoio') ? 'Sem percentual cadastrado' : 'Em cálculo'),
+      situacao: apr ? `Aprovado por ${apr.aprovado_por}${apr.aprovado_em ? ` em ${dataBR(apr.aprovado_em)}` : ''}${outro !== null ? ` no valor de ${reais(outro)} (a conta de hoje dá ${reais(r2(t.totalComissao))})` : ''}` : (semPercentual(t.percentual) && !itens.some((i: Solto) => i.papel === 'apoio') ? 'Sem percentual cadastrado' : 'Em cálculo'),
       head: HEAD, body: itens.map((i: Solto) => linhaDe(i, t)),
       subtotal: ['', '', '', '', '', '', '', `Subtotal (${itens.length})`, '', '', reais(t.totalBase), reais(t.totalComissao)],
     };
