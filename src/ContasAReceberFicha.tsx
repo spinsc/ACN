@@ -14,6 +14,10 @@ import {
   type Baixa, type ContaReceber, type MediaDoCliente, type PrazoDoCliente,
 } from './ContasAReceber';
 import { lerReceberDoBanco, type PedidoDoReceber } from './ContasAReceberDados';
+import { contaDoPreco, mesBR } from './Locacao';
+import { conferirCobranca } from './LocacaoDados';
+import { abrirComoLink } from './EnderecoDoNavegador';
+import { podeAbrirLocacao } from './utils/permissoes';
 import {
   JanelaDaEtapa, JanelaDoComprovante, JanelaDoOnde, JanelaDoPrazo, JanelaDoRecebimento, JanelaDoValor, JanelaDoVencimento, quando, reais, useGravacao, type PropsDaAcao,
 } from './ContasAReceberJanelas';
@@ -70,7 +74,18 @@ export function FichaDaConta({ t, noFechado, hoje, contas, prazos, medias, apeli
   const prazoDoCliente = prazos.find(p => p.documento === t.cliente_doc) ?? null;
   const media = medias.find(m => m.documento === t.cliente_doc) ?? null;
   const abrirPasso = (p: Passo) => { setErro(''); setPasso(p); };
-  const parado = g.ocupado || !!parada;
+  const [conferindo, setConferindo] = useState(false);
+  const parado = g.ocupado || conferindo || !!parada;
+  const cobranca = t.locacao ?? null;
+  // o registro mudou depois da cobrança e a conta está certa assim
+  const deixarAssim = async () => {
+    if (!cobranca) return;
+    setErro(''); setConferindo(true);
+    const r = await conferirCobranca(cobranca.id, cobranca.valor_de_hoje);
+    setConferindo(false);
+    if (r.erro) { setErro(r.erro); return; }
+    onMudou(`${t.numero}: conferida.`);
+  };
   const selo = seloDaConta(t, hoje);
   const selos = <><Selo familia={selo.familia} ponto={false}>{selo.texto}</Selo>{t.orgao ? <Selo familia="info" ponto={false}>Órgão público</Selo> : null}{t.valor_a_confirmar ? <Selo familia="atencao" ponto={false}>Valor a confirmar</Selo> : null}</>;
   const sub = `${t.cliente_nome}${t.cliente_doc ? ` · ${formatarDoc(t.cliente_doc)}` : ''}`;
@@ -82,6 +97,7 @@ export function FichaDaConta({ t, noFechado, hoje, contas, prazos, medias, apeli
       {reservada && <Faixa tom="atencao" acao={<Botao pequeno onClick={() => onAbrirBordero(t.bordero_id!)}>Abrir o {t.bordero}</Botao>}>Esta conta está no borderô <strong>{t.bordero}</strong>, ainda não creditado: para receber, cancelar, mudar o valor ou o lugar, tire-a do borderô antes.</Faixa>}
       {(erro || g.erro) && <Faixa tom="erro" acao={g.reler ? <Botao pequeno onClick={() => onMudou('', 'info')}>Ler de novo</Botao> : undefined}>{erro || g.erro}</Faixa>}
       {t.cancelado_motivo && <Faixa tom="info">Cancelada: {t.cancelado_motivo}</Faixa>}
+      {cobranca?.conferir && <Faixa tom="erro" acao={<Botao pequeno disabled={parado} onClick={deixarAssim}>Está certa, deixar assim</Botao>}>O registro da locação mudou depois desta cobrança: hoje daria {reais(cobranca.valor_de_hoje || 0)} (a conta está em {reais(t.valor)}). Corrija o valor, cancele a conta ou marque que está certa.</Faixa>}
       <DadosVn dados={[
         { rotulo: 'Falta receber', valor: formatarReais(saldoEmCentavos(t)) },
         { rotulo: 'Vencimento', valor: t.vencimento ? dataBR(t.vencimento) : 'sem data', tom: aberta(t) && !t.antes_do_inicio && t.onde !== 'antecipado' && (!t.vencimento || t.vencimento <= hoje) ? 'ruim' : undefined },
@@ -91,7 +107,7 @@ export function FichaDaConta({ t, noFechado, hoje, contas, prazos, medias, apeli
       {aberta(t) && <div className="acn-vn-acoes" data-acoes-da-conta="1">
         <Botao variante="primario" icone={mdiCashCheck} disabled={reservada || parado} onClick={() => abrirPasso('receber')}>Registrar recebimento</Botao>
         <Botao variante={t.vencimento_a_confirmar ? 'primario' : 'secundario'} icone={mdiCalendarCheck} disabled={parado} onClick={() => abrirPasso('vencimento')}>{t.vencimento_a_confirmar ? 'Confirmar o vencimento' : 'Mudar o vencimento'}</Botao>
-        {(t.valor_a_confirmar || t.origem === 'manual') && <Botao variante={t.valor_a_confirmar ? 'primario' : 'secundario'} icone={mdiPencil} disabled={reservada || parado} onClick={() => abrirPasso('valor')}>{t.valor_a_confirmar ? 'Confirmar o valor' : 'Corrigir o valor'}</Botao>}
+        {(t.valor_a_confirmar || t.origem === 'manual' || t.origem === 'locacao') && <Botao variante={t.valor_a_confirmar ? 'primario' : 'secundario'} icone={mdiPencil} disabled={reservada || parado} onClick={() => abrirPasso('valor')}>{t.valor_a_confirmar ? 'Confirmar o valor' : 'Corrigir o valor'}</Botao>}
         <Botao icone={mdiBankOutline} disabled={reservada || parado} onClick={() => abrirPasso('onde')}>Onde está…</Botao>
         {t.cliente_doc && <Botao icone={mdiClockOutline} disabled={parado} onClick={() => abrirPasso('prazo')}>Prazo do cliente…</Botao>}
         <Botao icone={mdiCancel} disabled={parado || temDinheiro || reservada} title={temDinheiro ? 'Com dinheiro recebido ou antecipado não se cancela' : undefined}
@@ -121,13 +137,22 @@ export function FichaDaConta({ t, noFechado, hoje, contas, prazos, medias, apeli
       <ParteVn titulo="O que se recebe">
         <dl className="acn-fcad-dados acn-pcp-caixa">
           <div><dt>Cliente</dt><dd><strong>{t.cliente_nome}</strong>{t.cliente_doc ? ` · ${formatarDoc(t.cliente_doc)}` : ''}{t.entre_empresas ? ' · entre as empresas do grupo' : ''}</dd></div>
-          <div><dt>Nota</dt><dd>{textoDaNota(t)}{t.emissao_dia ? ` · emitida em ${dataBR(t.emissao_dia)}` : ''}</dd></div>
+          <div><dt>{t.origem === 'locacao' ? 'Origem' : 'Nota'}</dt><dd>{textoDaNota(t)}{t.emissao_dia ? ` · ${t.origem === 'locacao' ? 'lançada' : 'emitida'} em ${dataBR(t.emissao_dia)}` : ''}</dd></div>
           <div><dt>Valor</dt><dd>{reais(t.valor)}</dd></div>
           <div><dt>Onde está</dt><dd>{textoDoOnde(t, apelidos)}{t.onde === 'antecipado' ? ` · ${dataBR(t.antecipado_em)}: caiu ${reais(t.antecipacao_liquido || 0)}, taxa ${reais(t.antecipacao_taxa || 0)}` : ''}</dd></div>
           {t.bordero && !reservada && t.onde === 'antecipado' && <div><dt>Borderô</dt><dd><button type="button" className="acn-cap-link" onClick={() => onAbrirBordero(t.bordero_id!)}>{t.bordero}</button></dd></div>}
-          {t.descricao && <div><dt>Descrição</dt><dd>{t.descricao}</dd></div>}
+          {t.descricao && t.origem !== 'locacao' && <div><dt>Descrição</dt><dd>{t.descricao}</dd></div>}
         </dl>
       </ParteVn>
+
+      {t.origem === 'locacao' && <ParteVn titulo="Cobrança da locação">
+        {!cobranca ? <div className="acn-ajuda">O detalhe da cobrança não foi lido. Atualize a tela.</div>
+          : <dl className="acn-fcad-dados acn-pcp-caixa" data-teste="cobranca-da-locacao">
+            <div><dt>Contrato</dt><dd><strong>{cobranca.contrato}</strong> · {mesBR(cobranca.competencia)}{podeAbrirLocacao(currentUser) && <> · <button type="button" className="acn-cap-link" onClick={() => abrirComoLink(`#/telecom/locacao?contrato=${cobranca.contrato_id}`)}>Abrir o contrato</button></>}</dd></div>
+            <div><dt>Conta feita</dt><dd>{cobranca.detalhe.precos.map((p, i) => <div key={i}>{contaDoPreco(p, cobranca.detalhe.dias_no_mes)}{cobranca.detalhe.precos.length > 1 ? ` (${dataBR(p.de)} a ${dataBR(p.ate)})` : ''}</div>)}</dd></div>
+            <div><dt>Rádios</dt><dd>{cobranca.detalhe.radios.length ? cobranca.detalhe.radios.map(r => <div key={r.serie}>{r.serie} · {r.modelo} · {r.dias} dia(s), {dataBR(r.de)} a {dataBR(r.ate)}</div>) : 'nenhum com o cliente no mês'}</dd></div>
+          </dl>}
+      </ParteVn>}
 
       <ParteVn titulo="Recebimentos">
         {!detalhe ? <div className="acn-ajuda">Lendo…</div>

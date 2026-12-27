@@ -2,7 +2,8 @@
 // Telecom › Locação (PLANO_LOCACAO_RADIOS.md, fatias L1 e L2, 26/12/2026): contratos de aluguel de rádios e o cadastro dos rádios pela série.
 // Contratos em lista e detalhe (quem pede ação primeiro); Rádios em tabela ("onde está este rádio?"). Só grava pelas funções locacao_* (LocacaoDados.ts);
 // quem pode gravar e quem vê o preço vêm do banco (`pode_gravar`, `ver_valores`). Leitura que falha é faixa vermelha, nunca "nenhum rádio".
-// L2: troca e conserto abrem sozinhos a OS do Laboratório (sem cobrança), perda, achado e o histórico de cada rádio. A cobrança (L3) e o reajuste (L4) vêm depois.
+// L2: troca e conserto abrem sozinhos a OS do Laboratório (sem cobrança), perda, achado e o histórico de cada rádio.
+// L3: o preço novo vale a partir de uma data, e o contrato mostra as cobranças que foram para as contas a receber. O reajuste (L4) vem depois.
 // ─────────────────────────────────────────────────────────────────────────────
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Botao, Chips, Faixa, MenuAcoes, Selo, diaBR, type Familia, type ItemMenu } from './Interface';
@@ -19,13 +20,14 @@ import { OPCOES_DO_FILTRO_DE_EMPRESA, codigoDaEmpresa, filtroDeEmpresaValido, pa
 import {
   ROTULO_DO_CONTRATO, ROTULO_DO_PRECO, ROTULO_DO_RADIO, alertasDoContrato, dinheiroBR, erroDoContrato, erroDoDia, formDoContrato, formVazio, jaCadastradas, lerSeries,
   mesSugerido, normalizarSerie, payloadDoContrato, radiosQuePodemSair, saldoDeAcessorios, situacaoDoContrato, situacaoDoRadio,
-  consertoCancelavel, consertoPronto, defeitosPreenchidos, erroDoDefeito,
+  consertoCancelavel, consertoPronto, defeitosPreenchidos, erroDoDefeito, erroDoValeDesde, mesBR,
   type ContratoLocacao, type FormContrato, type HistoricoDoRadio, type LeituraDaLocacao, type MovimentoLocacao, type RadioLocacao, type SituacaoDoContrato, type SituacaoDoRadio,
 } from './Locacao';
 import { gravarConserto, gravarContrato, gravarMovimento, gravarRadio, lerHistoricoDoRadio, lerLocacao, type ResultadoDaGravacao } from './LocacaoDados';
 import './locacao.css';
 
 const FAMILIA_DO_CONTRATO: Record<SituacaoDoContrato, Familia> = { vigente: 'ok', vencido: 'erro', encerrado: 'neutro', cancelado: 'neutro' };
+const ROTULO_DA_COBRANCA = { aberto: 'a receber', recebido: 'recebida', cancelado: 'cancelada' } as const;
 const FAMILIA_DO_RADIO: Record<SituacaoDoRadio, Familia> = { disponivel: 'ok', com_cliente: 'info', no_conserto: 'atencao', perdido: 'erro', fora: 'neutro' };
 
 type Janela =
@@ -46,7 +48,10 @@ export default function LocacaoTela() {
   const [ver, setVer] = useFiltroNoEndereco({ tela: 'telecom', aba: 'locacao', chave: 'ver', padrao: 'contratos', validar: v => v === 'contratos' || v === 'radios' });
   // dinheiro tem dono: o filtro de empresa dos contratos (os rádios não têm empresa)
   const [empresa, setEmpresa] = useFiltroNoEndereco({ tela: 'telecom', aba: 'locacao', chave: 'empresa', padrao: 'todas', validar: filtroDeEmpresaValido });
-  const [escolhido, setEscolhido] = useState<string | null>(null);
+  // o contrato aberto vai no endereço: é por ele que as contas a receber abrem o contrato de uma cobrança
+  const [noEndereco, setNoEndereco] = useFiltroNoEndereco({ tela: 'telecom', aba: 'locacao', chave: 'contrato', padrao: '', validar: v => /^[0-9a-f-]{36}$/i.test(v) });
+  const escolhido = noEndereco || null;
+  const setEscolhido = useCallback((id: string | null) => setNoEndereco(id || ''), [setNoEndereco]);
   const [busca, setBusca] = useState('');
   const [filtroRadio, setFiltroRadio] = useState('todos');
   const [janela, setJanela] = useState<Janela>(null);
@@ -58,9 +63,10 @@ export default function LocacaoTela() {
     const meu = ++pedido.current;
     const r = await lerLocacao(contrato);
     if (meu !== pedido.current) return;
+    if (contrato && r.erro === 'Contrato não encontrado.') { setEscolhido(null); return; }   // endereço antigo: abre a lista
     if (r.erro || !r.dados) { setErro(r.erro || 'sem resposta'); return; }
     setDados(r.dados); setDoContrato(contrato); setErro('');
-  }, []);
+  }, [setEscolhido]);
 
   useEffect(() => { void ler(escolhido); }, [ler, escolhido]);
 
@@ -138,6 +144,7 @@ export default function LocacaoTela() {
           { rotulo: 'Rádios com o cliente', valor: c.radios_fora },
           { rotulo: 'Acessórios com o cliente', valor: c.acessorios_fora },
           { rotulo: 'Preço', valor: precoTexto(c), tom: c.tem_preco ? undefined : 'ruim' },
+          ...(c.proximo_preco ? [{ rotulo: `A partir de ${diaBR(c.proximo_preco.vale_desde)}`, valor: `${dinheiroBR(c.proximo_preco.valor)}${c.proximo_preco.preco_modo === 'por_radio' ? ' por rádio' : ''}/mês` }] : []),
           { rotulo: 'Cobrança', valor: ROTULO_DO_PRECO[c.preco_modo] },
           { rotulo: 'Vencimento', valor: `dia ${c.dia_vencimento}` },
           { rotulo: 'Início', valor: diaBR(c.inicio) },
@@ -173,8 +180,16 @@ export default function LocacaoTela() {
           </ParteVn>}
           {cancelados.length > 0 && <ParteVn titulo="Saídas canceladas">{cancelados.map(m => linhaDoRadio(m, null))}</ParteVn>}
           {!!det.precos?.length && <ParteVn titulo="Preço">
-            {det.precos.map(p => <LinhaVn key={p.id} nome={diaBR(p.em.slice(0, 10))}>{dinheiroBR(p.valor)} · {ROTULO_DO_PRECO[p.preco_modo]}{p.motivo ? ` · ${p.motivo}` : ''}{p.por ? ` · ${p.por}` : ''}</LinhaVn>)}
+            {det.precos.map(p => <LinhaVn key={p.id} nome={`desde ${diaBR(p.vale_desde || p.em.slice(0, 10))}`}>{dinheiroBR(p.valor)} · {ROTULO_DO_PRECO[p.preco_modo]}{p.motivo ? ` · ${p.motivo}` : ''}{p.por ? ` · ${p.por}` : ''}</LinhaVn>)}
           </ParteVn>}
+          <ParteVn titulo="Cobranças">
+            {!det.cobrancas?.length && <p className="acn-loc-vazio">Nenhuma ainda. A cobrança de um mês nasce no dia 1 do mês seguinte, nas contas a receber do Financeiro.</p>}
+            {det.cobrancas?.map(k => (
+              <LinhaVn key={k.id} nome={mesBR(k.competencia)}>
+                <span className="acn-loc-linha">{k.numero}{k.valor != null ? ` · ${dinheiroBR(k.valor)}` : ''} · {ROTULO_DA_COBRANCA[k.situacao]}{k.conferir && <Selo familia="erro" ponto={false}>Conferir</Selo>}</span>
+              </LinhaVn>
+            ))}
+          </ParteVn>
           <ParteVn titulo="Histórico">
             {det.historico.slice().reverse().map((h, i) => <LinhaVn key={i} nome={new Date(h.em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}>{h.texto} · {h.por}</LinhaVn>)}
           </ParteVn>
@@ -294,7 +309,7 @@ export default function LocacaoTela() {
       {janela?.tipo === 'radio' && <JanelaDoRadio radio={janela.radio} radios={radios} gravando={gravando} gravar={gravar} fechar={() => setJanela(null)} />}
       {janela?.tipo === 'contrato' && <JanelaDoContrato contrato={janela.contrato} hoje={hoje} verValores={!!dados?.ver_valores} gravando={gravando} gravar={gravar}
         aoCriar={id => { setVer('contratos'); setEscolhido(id); }} fechar={() => setJanela(null)} />}
-      {janela?.tipo === 'preco' && <JanelaDoPreco contrato={janela.contrato} gravando={gravando} gravar={gravar} fechar={() => setJanela(null)} />}
+      {janela?.tipo === 'preco' && <JanelaDoPreco contrato={janela.contrato} hoje={hoje} gravando={gravando} gravar={gravar} fechar={() => setJanela(null)} />}
       {janela?.tipo === 'saida' && <JanelaDaSaida contrato={janela.contrato} radios={radios} hoje={hoje} gravando={gravando} gravar={gravar} fechar={() => setJanela(null)} />}
       {janela?.tipo === 'volta' && <JanelaDaVolta contrato={janela.contrato} movimentos={(doContrato === janela.contrato.id && dados?.detalhe?.movimentos) || []} hoje={hoje} gravando={gravando} gravar={gravar} fechar={() => setJanela(null)} />}
       {janela?.tipo === 'acessorio' && <JanelaDoAcessorio contrato={janela.contrato} nomes={((doContrato === janela.contrato.id && dados?.detalhe?.acessorios) || []).map(a => a.descricao)} hoje={hoje} gravando={gravando} gravar={gravar} fechar={() => setJanela(null)} />}
@@ -424,14 +439,17 @@ function JanelaDoContrato({ contrato, hoje, verValores, gravando, gravar, aoCria
   );
 }
 
-function JanelaDoPreco({ contrato, gravando, gravar, fechar }: { contrato: ContratoLocacao } & DaJanela) {
+function JanelaDoPreco({ contrato, hoje, gravando, gravar, fechar }: { contrato: ContratoLocacao; hoje: string } & DaJanela) {
   const [valor, setValor] = useState(contrato.valor == null ? '' : String(contrato.valor));
   const [motivo, setMotivo] = useState('');
   const [modo, setModo] = useState(contrato.preco_modo);
+  const [desde, setDesde] = useState(hoje < contrato.inicio ? contrato.inicio : hoje);
   const salvar = async () => {
     if (!(Number(valor) > 0)) { mostrarAviso('Informe o valor (maior que zero).', 'atencao'); return; }
     if (contrato.tem_preco && motivo.trim().length < 5) { mostrarAviso('Escreva o motivo da mudança (5 letras ou mais).', 'atencao'); return; }
-    if (await gravar(() => gravarContrato({ acao: 'preco', id: contrato.id, valor, preco_modo: modo, motivo: motivo.trim() }), 'Preço salvo.')) fechar();
+    const erroDaData = contrato.tem_preco ? erroDoValeDesde(desde, contrato.inicio, hoje) : '';
+    if (erroDaData) { mostrarAviso(erroDaData, 'atencao'); return; }
+    if (await gravar(() => gravarContrato({ acao: 'preco', id: contrato.id, valor, preco_modo: modo, motivo: motivo.trim(), vale_desde: contrato.tem_preco ? desde : '' }), 'Preço salvo.')) fechar();
   };
   return (
     <JanelaVn titulo={`Preço do ${contrato.numero}`} sub={contrato.cliente_nome} tamanho="pequena" onFechar={fechar}
@@ -439,7 +457,10 @@ function JanelaDoPreco({ contrato, gravando, gravar, fechar }: { contrato: Contr
       <div className="acn-loc-form">
         <Chips rotulo="Jeito do preço" ativo={modo} onChange={v => setModo(v as typeof modo)} itens={[{ id: 'por_radio', rotulo: ROTULO_DO_PRECO.por_radio }, { id: 'fixo', rotulo: ROTULO_DO_PRECO.fixo }]} />
         <Campo rotulo={modo === 'por_radio' ? 'Valor por rádio ao mês (R$)' : 'Valor do mês (R$)'}><CampoMoeda value={valor} onChange={v => setValor(v)} /></Campo>
+        {contrato.tem_preco && <Campo rotulo="Vale a partir de" ajuda="Os dias antes desta data seguem no preço anterior. O que já foi cobrado não muda sozinho: a cobrança fica marcada para o Financeiro conferir.">
+          <input className="acn-input" type="date" min={contrato.inicio} value={desde} onChange={e => setDesde(e.target.value)} /></Campo>}
         {contrato.tem_preco && <Campo rotulo="Motivo da mudança"><input className="acn-input" value={motivo} onChange={e => setMotivo(e.target.value)} /></Campo>}
+        {!contrato.tem_preco && <p className="acn-ajuda">O primeiro preço vale desde o início do contrato. Os meses que ficaram sem cobrar saem na próxima rodada do dia 1.</p>}
       </div>
     </JanelaVn>
   );

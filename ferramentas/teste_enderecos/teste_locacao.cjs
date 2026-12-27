@@ -1,4 +1,4 @@
-// Teste de NAVEGADOR da aba Telecom › Locação (PLANO_LOCACAO_RADIOS.md, L1 e L2, 26/12/2026). Dados INVENTADOS; a leitura e toda gravação são respondidas pelo próprio teste
+// Teste de NAVEGADOR da aba Telecom › Locação e da cobrança nas contas a receber (PLANO_LOCACAO_RADIOS.md, L1 a L3, 26/12/2026). Dados INVENTADOS; a leitura e toda gravação são respondidas pelo próprio teste
 // (só se confere o que SERIA gravado). Rode com SEM_BANCO=1, BASE e NODE_PATH com puppeteer-core. FOTOS=<pasta> guarda as fotos da tela.
 const path = require('path');
 const { abrir, espera, esperarSistema, BASE, ID_ZZTESTE } = require('./lib_enderecos.cjs');
@@ -7,6 +7,7 @@ let ok = 0, falhas = 0;
 const confere = (nome, cond, extra) => { if (cond) { ok++; console.log('OK     ' + nome); } else { falhas++; console.log('FALHOU ' + nome + (extra ? '  → ' + String(extra).slice(0, 400) : '')); } };
 const certo = body => ({ status: 200, body });
 const HOJE = '2026-12-26';
+const [C1, C2, C3, C4, C9] = [1, 2, 3, 4, 9].map(n => `00000000-0000-4000-8000-00000000000${n}`);
 
 const radio = (id, serie, extra = {}) => ({ id, serie, modelo: 'Radio Inventado 500', item_id: null, observacao: null, ativo: true, fora_motivo: null, atualizado_em: '2026-12-20T10:00:00+00:00',
   contrato_id: null, contrato_numero: null, cliente_nome: null, desde: null, ultima_volta: null, ...extra });
@@ -15,20 +16,22 @@ const contrato = (id, numero, cliente, extra = {}) => ({ id, numero, empresa: 'A
   atualizado_em: '2026-12-20T10:00:00+00:00', radios_fora: 0, movimentos: 0, acessorios_fora: 0, ...extra });
 
 const RADIOS = [
-  radio('r1', 'ZZ-001', { contrato_id: 'c1', contrato_numero: 'LC-0001', cliente_nome: 'SHOPPING INVENTADO', desde: '2026-10-02' }),
-  radio('r2', 'ZZ-002', { contrato_id: 'c1', contrato_numero: 'LC-0001', cliente_nome: 'SHOPPING INVENTADO', desde: '2026-10-02' }),
+  radio('r1', 'ZZ-001', { contrato_id: C1, contrato_numero: 'LC-0001', cliente_nome: 'SHOPPING INVENTADO', desde: '2026-10-02' }),
+  radio('r2', 'ZZ-002', { contrato_id: C1, contrato_numero: 'LC-0001', cliente_nome: 'SHOPPING INVENTADO', desde: '2026-10-02' }),
   radio('r3', 'ZZ-003'), radio('r4', 'ZZ-004', { ultima_volta: '2026-12-10' }), radio('r5', 'ZZ-005', { ativo: false, fora_motivo: 'tela quebrada' }),
   radio('r6', 'ZZ-006', { conserto: { id: 'k6', os_numero: 'OS-0090/2026', os_status: 'Aprovado', desde: '2026-12-15', defeito: 'chiado' } }),
   radio('r7', 'ZZ-007', { conserto: { id: 'k7', os_numero: 'OS-0091/2026', os_status: 'Concluído', desde: '2026-12-15', defeito: 'nao liga' } }),
   radio('r8', 'ZZ-008', { perdido_em: '2026-12-01', perdido_motivo: 'cliente perdeu' }),
 ];
 const CONTRATOS = [
-  contrato('c1', 'LC-0001', 'SHOPPING INVENTADO', { radios_fora: 2, movimentos: 3, acessorios_fora: 4 }),
-  contrato('c2', 'LC-0002', 'CONDOMINIO INVENTADO', { fim_previsto: '2026-11-30', preco_modo: 'fixo', valor: 900 }),
-  contrato('c3', 'LC-0003', 'EMPRESA SEM PRECO INVENTADA', { tem_preco: false, valor: null, empresa: 'DETECH' }),
-  contrato('c4', 'LC-0004', 'CLIENTE ENCERRADO INVENTADO', { encerrado_em: '2026-11-15' }),
+  contrato(C1, 'LC-0001', 'SHOPPING INVENTADO', { radios_fora: 2, movimentos: 3, acessorios_fora: 4, proximo_preco: { valor: 120, preco_modo: 'por_radio', vale_desde: '2027-01-01' } }),
+  contrato(C2, 'LC-0002', 'CONDOMINIO INVENTADO', { fim_previsto: '2026-11-30', preco_modo: 'fixo', valor: 900 }),
+  contrato(C3, 'LC-0003', 'EMPRESA SEM PRECO INVENTADA', { tem_preco: false, valor: null, empresa: 'DETECH' }),
+  contrato(C4, 'LC-0004', 'CLIENTE ENCERRADO INVENTADO', { encerrado_em: '2026-11-15' }),
 ];
 const DETALHE = {
+  precos: [{ id: 'p1', preco_modo: 'por_radio', valor: 100, motivo: null, em: '2026-10-01T12:00:00+00:00', por: 'Pessoa Inventada', vale_desde: '2026-10-01' }],
+  cobrancas: [{ id: 'k1', competencia: '2026-11-01', numero: 'TR-00001', situacao: 'aberto', valor: 200, conferir: true }],
   historico: [{ em: '2026-10-01T12:00:00+00:00', por: 'Pessoa Inventada', texto: 'Contrato criado' }, { em: '2026-10-02T12:00:00+00:00', por: 'Pessoa Inventada', texto: 'Saíram em 02/10/2026: ZZ-001, ZZ-002' }],
   movimentos: [
     { id: 'm1', radio_id: 'r1', serie: 'ZZ-001', modelo: 'Radio Inventado 500', saida_dia: '2026-10-02', volta_dia: null, cancelado_em: null, cancelado_motivo: null },
@@ -39,25 +42,45 @@ const DETALHE = {
     { id: 'a2', descricao: 'Bateria', tipo: 'volta', quantidade: 2, dia: '2026-12-10', cancelado_em: null, cancelado_motivo: null }],
 };
 
+// a cobrança de novembro nas contas a receber (L3)
+const CONTA = { id: 'rec1', numero: 'TR-00001', empresa: 'ACN', origem: 'locacao', chave: null, parcela_n: 1, parcela_numero: null, parcelas_total: null, cliente_id: 'cli-x', cliente_nome: 'SHOPPING INVENTADO',
+  cliente_doc: '11222333000181', entre_empresas: false, nota_numero: null, nota_serie: null, nota_de_servico: false, emissao_dia: '2026-12-01', descricao: 'Locação de rádios LC-0001 · 11/2026', vencimento: '2027-01-10',
+  vencimento_a_confirmar: false, valor: 200, valor_a_confirmar: false, situacao: 'aberto', antes_do_inicio: false, onde: 'carteira', conta_id: null, antecipado_em: null, antecipacao_taxa: null, antecipacao_liquido: null,
+  nota_cancelada_com_recebimento: false, cancelado_motivo: null, cancelado_origem: null, recebido: 0, retido: 0, desconto: 0, juros: 0, atualizado_em: '2026-12-01T09:00:00+00:00', orgao: false, aceite_dia: null, liquidacao_dia: null,
+  bordero_id: null, bordero: null, bordero_situacao: null };
+const COBRANCA = { id: 'k1', receber_id: 'rec1', contrato_id: C1, contrato: 'LC-0001', competencia: '2026-11-01', valor: 200, valor_de_hoje: 193.33, conferir: true,
+  detalhe: { dias_no_mes: 30, radios: [{ serie: 'ZZ-001', modelo: 'Radio Inventado 500', dias: 30, de: '2026-11-01', ate: '2026-11-30' }], precos: [{ valor: 100, modo: 'por_radio', de: '2026-11-01', ate: '2026-11-30', unidades: 60 }] } };
+const PENDENCIAS = [
+  { contrato_id: C3, contrato: 'LC-0003', cliente_nome: 'EMPRESA SEM PRECO INVENTADA', empresa: 'DETECH', preco_modo: 'por_radio', inicio: '2026-10-01', sem_preco: ['11/2026'], a_gerar: [] },
+  { contrato_id: C2, contrato: 'LC-0002', cliente_nome: 'CONDOMINIO INVENTADO', empresa: 'ACN', preco_modo: 'fixo', inicio: '2026-10-01', sem_preco: [], a_gerar: ['11/2026'] },
+];
+
 let estado = { verValores: true, podeGravar: true, falhaLeitura: false, recusa: null };
 const leituraPedida = [];
 const simular = (url, r) => {
+  if (/rpc\/locacao_financeiro_ler/.test(url)) return estado.falhaCobranca ? { status: 500, body: { message: 'boom', code: 'XX000' } } : certo({ cobrancas: [COBRANCA], pendencias: PENDENCIAS });
+  if (/rpc\/financeiro_receber_ler/.test(url)) {
+    const p = JSON.parse((r && r.postData()) || '{}');
+    return certo({ hoje: HOJE, inicio: '2026-12-01', prazos: [], medias: [], sem_xml: { total: 0, linhas: [] }, titulos: [p.p_ids ? { ...CONTA, historico: [{ em: '2026-12-01T09:00:00Z', por: 'Sistema', texto: 'Cobrança da locação LC-0001, competência 11/2026.' }], baixas: [] } : CONTA] });
+  }
   if (/rpc\/locacao_radio_historico/.test(url)) return certo([{ dia: '2026-12-15', texto: 'Foi para o conserto (OS-0090/2026): chiado', por: 'Pessoa Inventada' }, { dia: '2026-10-01', texto: 'Cadastrado', por: 'Pessoa Inventada' }]);
   if (/rpc\/locacao_ler/.test(url)) {
     if (estado.falhaLeitura) return { status: 500, body: { message: 'connection reset', code: 'XX000' } };
     const p = JSON.parse((r && r.postData()) || '{}');
     leituraPedida.push(p.p_contrato || null);
     return certo({ hoje: HOJE, pode_gravar: estado.podeGravar, ver_valores: estado.verValores, radios: RADIOS,
-      contratos: CONTRATOS.map(c => ({ ...c, valor: estado.verValores ? c.valor : null })), detalhe: p.p_contrato ? (p.p_contrato === 'c1' ? DETALHE : { historico: [], movimentos: [], acessorios: [] }) : null });
+      contratos: CONTRATOS.map(c => ({ ...c, valor: estado.verValores ? c.valor : null, proximo_preco: estado.verValores ? c.proximo_preco || null : null })),
+      detalhe: p.p_contrato ? (p.p_contrato === C1 ? { ...DETALHE, precos: estado.verValores ? DETALHE.precos : null, cobrancas: DETALHE.cobrancas.map(k => ({ ...k, valor: estado.verValores ? k.valor : null })) } : { historico: [], movimentos: [], acessorios: [], cobrancas: [] }) : null });
   }
   if (/\/rest\/v1\/clientes\?/.test(url)) return certo([{ id: 'cli-novo', nome: 'CLIENTE NOVO INVENTADO', tipo: 'PJ', documento: null, empresa: null, empresa_id: null, telefones: [], emails: [], cidade: 'Cidade Inventada' }]);
   return null;
 };
 const gravar = (url) => {
   if (/\/rest\/v1\/audit_log/.test(url)) return { status: 201, body: [] };
+  if (/rpc\/locacao_cobranca_conferir/.test(url)) return certo({ ok: true });
   if (/rpc\/locacao_(radio|contrato|movimento|conserto)_gravar/.test(url)) {
     if (estado.recusa) { const r = estado.recusa; estado.recusa = null; return { status: 400, body: r }; }
-    return certo({ ok: true, id: 'c9', numero: 'LC-0009', criados: 2, os: ['OS-0099/2026'] });
+    return certo({ ok: true, id: C9, numero: 'LC-0009', criados: 2, os: ['OS-0099/2026'] });
   }
   return null;
 };
@@ -116,7 +139,10 @@ const foto = async (page, nome) => { if (process.env.FOTOS) await page.screensho
     confere('B1: o detalhe mostra os rádios com o cliente, os que voltaram, os acessórios e o histórico',
       /Rádios com o cliente \(2\)/i.test(t) && /Já voltaram \(1\)/i.test(t) && /4 com o cliente/.test(t) && /Contrato criado/.test(t), t);
     confere('B2: quem vê valores vê o preço por rádio', /R\$ 100,00 por rádio\/mês/.test(t), t);
-    confere('B3: pediu o detalhe só do contrato aberto', leituraPedida.includes('c1'));
+    confere('B3: pediu o detalhe só do contrato aberto', leituraPedida.includes(C1));
+    confere('B4: o próximo preço marcado aparece', /A partir de 01\/01\/2027/i.test(t) && /R\$ 120,00 por rádio\/mês/.test(t), t);
+    confere('B5: as cobranças do contrato aparecem, com a de "conferir" marcada', /11\/2026[\s\S]*TR-00001 · R\$ 200,00 · a receber/i.test(t) && /Conferir/i.test(t), t);
+    confere('B6: o contrato aberto vai no endereço', page.url().includes('contrato=' + C1), page.url());
     await foto(page, 'locacao_contrato');
 
     // C) registrar saída: só os disponíveis
@@ -130,7 +156,7 @@ const foto = async (page, nome) => { if (process.env.FOTOS) await page.screensho
     await page.evaluate(() => { [...document.querySelectorAll('.modal-overlay .acn-loc-opcao input')].forEach(i => { if (/ZZ-00[34]/.test(i.parentElement.innerText)) i.click(); }); }); await espera(300);
     await clicar(page, 'Registrar saída de 2', '.modal-overlay'); await espera(1500);
     const sai = corpos(gravacoes, /movimento_gravar/)[0];
-    confere('C3: manda ao banco a saída dos dois rádios', sai && sai.p.acao === 'saida' && sai.p.contrato_id === 'c1' && [...sai.p.radio_ids].sort().join() === 'r3,r4' && sai.p.dia === HOJE, JSON.stringify(sai));
+    confere('C3: manda ao banco a saída dos dois rádios', sai && sai.p.acao === 'saida' && sai.p.contrato_id === C1 && [...sai.p.radio_ids].sort().join() === 'r3,r4' && sai.p.dia === HOJE, JSON.stringify(sai));
     confere('C4: a janela fecha depois do sim do banco', await page.evaluate(() => !document.querySelector('.modal-overlay')));
 
     // D) volta e recusa do banco
@@ -151,10 +177,16 @@ const foto = async (page, nome) => { if (process.env.FOTOS) await page.screensho
     await clicar(page, 'Cancelar', '.modal-overlay'); await espera(500);
     await clicar(page, 'Mudar o preço', '[data-teste="locacao-detalhe"]'); await espera(700);
     await clicar(page, 'Valor fechado por mês', '.modal-overlay');
-    await page.type('.modal-overlay .acn-loc-form input.acn-input:not([inputmode])', 'passou a valor fechado');
+    confere('D4a: a mudança de preço pergunta a partir de quando vale, começando em hoje', await page.evaluate(h => document.querySelector('.modal-overlay input[type="date"]').value === h, HOJE));
+    await page.type('.modal-overlay .acn-loc-form input.acn-input:not([inputmode]):not([type="date"])', 'passou a valor fechado');
+    await preencher(page, '.modal-overlay input[type="date"]', '2026-09-30'); await espera(300);
+    await clicar(page, 'Salvar', '.modal-overlay'); await espera(800);
+    confere('D4b: data antes do início do contrato não grava', !corpos(gravacoes, /contrato_gravar/).length && /antes do início/.test(await tudo(page)));
+    await preencher(page, '.modal-overlay input[type="date"]', '2027-01-01'); await espera(300);
+    await foto(page, 'locacao_preco');
     await clicar(page, 'Salvar', '.modal-overlay'); await espera(1500);
     const preco = corpos(gravacoes, /contrato_gravar/)[0];
-    confere('D4: a mudança de preço leva o jeito, o valor e o motivo', preco && preco.p.acao === 'preco' && preco.p.preco_modo === 'fixo' && Number(preco.p.valor) === 100 && preco.p.motivo === 'passou a valor fechado', JSON.stringify(preco));
+    confere('D4: a mudança de preço leva o jeito, o valor e o motivo', preco && preco.p.acao === 'preco' && preco.p.preco_modo === 'fixo' && Number(preco.p.valor) === 100 && preco.p.motivo === 'passou a valor fechado' && preco.p.vale_desde === '2027-01-01', JSON.stringify(preco));
 
     // E) novo contrato
     await clicar(page, 'Novo contrato'); await espera(700);
@@ -218,7 +250,7 @@ const foto = async (page, nome) => { if (process.env.FOTOS) await page.screensho
     await foto(page, 'locacao_troca');
     await clicar(page, 'Registrar troca', '.modal-overlay'); await espera(1500);
     const troca = movs()[0];
-    confere('J4: manda o defeituoso, o substituto e o defeito', troca && troca.p.movimento_id === troca.p.movimento_id && troca.p.substituto_id === 'r3' && troca.p.defeito === 'nao liga mais' && troca.p.dia === HOJE && troca.p.contrato_id === 'c1', JSON.stringify(troca));
+    confere('J4: manda o defeituoso, o substituto e o defeito', troca && troca.p.movimento_id === troca.p.movimento_id && troca.p.substituto_id === 'r3' && troca.p.defeito === 'nao liga mais' && troca.p.dia === HOJE && troca.p.contrato_id === C1, JSON.stringify(troca));
     confere('J5: o aviso diz o número da OS aberta', /OS-0099\/2026/.test(await tudo(page)));
 
     await clicar(page, 'Registrar volta', '[data-teste="locacao-detalhe"]'); await espera(700);
@@ -271,6 +303,34 @@ const foto = async (page, nome) => { if (process.env.FOTOS) await page.screensho
     confere('J20: o histórico lista do mais novo ao mais antigo', /Foi para o conserto[\s\S]*Cadastrado/.test(hist), hist);
     await foto(page, 'locacao_historico');
     await clicar(page, 'Fechar', '.modal-overlay'); await espera(400);
+
+    // K) a cobrança do lado do Financeiro (L3)
+    await ir(page, '#/financeiro/contas-a-receber'); await esperarTexto(page, 'TR-00001');
+    t = await texto(page);
+    confere('K1: o que ficou sem preço é vermelho e o que falta gerar é dito', /Locação sem preço, não cobrada: LC-0003 EMPRESA SEM PRECO INVENTADA \(11\/2026\)/.test(t) && /próxima rodada do dia 1: LC-0002/.test(t), t);
+    confere('K2: a conta diz o contrato e o mês, e pede conferir', /Locação de rádios LC-0001 · 11\/2026/.test(t) && /Conferir a locação/i.test(t) && await page.evaluate(() => !!document.querySelector('[data-teste="locacao-conferir"] button')), t);
+    await page.evaluate(() => document.querySelector('[data-teste="locacao-conferir"] button').click()); await espera(1200);
+    await page.waitForSelector('[data-teste="cobranca-da-locacao"]', { timeout: 20000 });
+    const cob = await page.evaluate(() => document.querySelector('[data-teste="cobranca-da-locacao"]').innerText.replace(/\s+/g, ' '));
+    confere('K3: a ficha mostra o contrato, a conta feita e os rádios', /LC-0001 · 11\/2026/.test(cob) && /R\$ 100,00 por rádio × 60 dia\(s\) de rádio ÷ 30/.test(cob) && /ZZ-001 · Radio Inventado 500 · 30 dia\(s\)/.test(cob) && /Abrir o contrato/.test(cob), cob);
+    t = await texto(page);
+    confere('K4: diz o que daria hoje e deixa corrigir o valor', /hoje daria R\$ 193,33/.test(t) && /Corrigir o valor/.test(t), t);
+    await foto(page, 'locacao_financeiro');
+    await clicar(page, 'Está certa, deixar assim'); await espera(1500);
+    const conf = corpos(gravacoes, /cobranca_conferir/)[0];
+    confere('K5: "está certa" manda a cobrança e o valor que foi visto', conf && conf.p.cobranca_id === 'k1' && conf.p.valor_de_hoje === 193.33, JSON.stringify(conf));
+    // na Tabela a janela fecha depois de gravar; abre de novo pela faixa
+    await espera(800);
+    await page.evaluate(() => { const b = document.querySelector('[data-teste="locacao-conferir"] button'); if (b && !document.querySelector('[data-teste="cobranca-da-locacao"]')) b.click(); });
+    await page.waitForSelector('[data-teste="cobranca-da-locacao"]', { timeout: 20000 });
+    await page.evaluate(() => [...document.querySelectorAll('[data-teste="cobranca-da-locacao"] button')].find(b => /Abrir o contrato/.test(b.innerText)).click());
+    await esperarTexto(page, 'Rádios com o cliente'); await espera(800);
+    confere('K6: abre o contrato na aba Locação do Telecom', /telecom\/locacao/.test(page.url()) && page.url().includes('contrato=' + C1) && /LC-0001/.test(await page.evaluate(() => (document.querySelector('[data-teste="locacao-detalhe"]') || {}).innerText || '')), page.url());
+    estado.falhaCobranca = true;
+    await ir(page, '#/financeiro/contas-a-receber'); await esperarTexto(page, 'TR-00001');
+    t = await texto(page);
+    confere('K7: se as cobranças não são lidas, a tela diz e não finge que está tudo certo', /Não foi possível ler as cobranças da locação/.test(t) && !/sem preço, não cobrada/.test(t), t);
+    estado.falhaCobranca = false;
 
     // H) leitura que falha
     estado.falhaLeitura = true;

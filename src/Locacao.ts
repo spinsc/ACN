@@ -18,13 +18,17 @@ export type ContratoLocacao = {
   dia_vencimento: number; inicio: string; fim_previsto: string | null; cobrar_desde: string; observacao: string | null;
   encerrado_em: string | null; cancelado_em: string | null; cancelado_motivo: string | null; atualizado_em: string;
   radios_fora: number; movimentos: number; acessorios_fora: number;
+  /** o preço já marcado para uma data à frente (só para quem tem "Ver valores") */
+  proximo_preco?: { valor: number; preco_modo: PrecoModo; vale_desde: string } | null;
 };
 export type MovimentoLocacao = { id: string; radio_id: string; serie: string; modelo: string; saida_dia: string; volta_dia: string | null; cancelado_em: string | null; cancelado_motivo: string | null; perdido?: boolean; os_numero?: string | null };
 export type AcessorioLocacao = { id: string; descricao: string; tipo: 'saida' | 'volta'; quantidade: number; dia: string; cancelado_em: string | null; cancelado_motivo: string | null };
 export type HistoricoLocacao = { em: string; por: string; texto: string };
-export type PrecoDoHistorico = { id: string; preco_modo: PrecoModo; valor: number; motivo: string | null; em: string; por: string | null };
+export type PrecoDoHistorico = { id: string; preco_modo: PrecoModo; valor: number; motivo: string | null; em: string; por: string | null; vale_desde?: string };
+/** a cobrança de um mês, vista no contrato (L3); `conferir` = o registro mudou depois de ela nascer */
+export type CobrancaDoContrato = { id: string; competencia: string; numero: string; situacao: 'aberto' | 'recebido' | 'cancelado'; valor: number | null; conferir: boolean };
 /** `precos` só vem para quem tem "Ver valores" */
-export type DetalheLocacao = { historico: HistoricoLocacao[]; movimentos: MovimentoLocacao[]; acessorios: AcessorioLocacao[]; precos?: PrecoDoHistorico[] | null };
+export type DetalheLocacao = { historico: HistoricoLocacao[]; movimentos: MovimentoLocacao[]; acessorios: AcessorioLocacao[]; precos?: PrecoDoHistorico[] | null; cobrancas?: CobrancaDoContrato[] };
 export type LeituraDaLocacao = { hoje: string; pode_gravar: boolean; ver_valores: boolean; radios: RadioLocacao[]; contratos: ContratoLocacao[]; detalhe: DetalheLocacao | null };
 
 /** resposta do banco fora do formato é erro, nunca "nenhum rádio" */
@@ -169,3 +173,37 @@ export function erroDaLocacao(erro: unknown): { mensagem: string; reler: boolean
   if (/^LR\d{3}$/.test(codigo) && msg) return { mensagem: msg, reler: PEDEM_RELER.has(codigo) };
   return { mensagem: explicarErroDoBanco(erro), reler: false };
 }
+
+// ── Cobrança mensal (L3): o que o banco calculou, para mostrar ────────────────
+/** o preço novo precisa da data a partir de que vale: nem antes do contrato, nem mais de um ano à frente */
+export function erroDoValeDesde(dia: string, inicio: string, hoje: string): string {
+  if (!DIA.test(dia)) return 'Informe a partir de quando o preço vale.';
+  if (dia < inicio) return 'O preço não pode valer antes do início do contrato.';
+  const limite = new Date(`${hoje}T12:00:00Z`);
+  limite.setUTCDate(limite.getUTCDate() + 366);
+  if (dia > limite.toISOString().slice(0, 10)) return 'A data é longe demais (no máximo um ano à frente).';
+  return '';
+}
+
+export type RadioDaCobranca = { serie: string; modelo: string; dias: number; de: string; ate: string };
+export type PrecoDaCobranca = { valor: number; modo: PrecoModo; de: string; ate: string; unidades: number };
+export type CobrancaDaLocacao = {
+  id: string; receber_id: string; contrato_id: string; contrato: string; competencia: string; valor: number; valor_de_hoje: number | null; conferir: boolean;
+  detalhe: { dias_no_mes: number; radios: RadioDaCobranca[]; precos: PrecoDaCobranca[] };
+};
+/** meses passados que não viraram cobrança: sem preço (pede ação) ou que a rotina ainda vai gerar */
+export type PendenciaDaLocacao = { contrato_id: string; contrato: string; cliente_nome: string; empresa: string; preco_modo: PrecoModo; inicio: string; sem_preco: string[]; a_gerar: string[] };
+
+export function lerCobrancas(bruto: unknown): { cobrancas: CobrancaDaLocacao[]; pendencias: PendenciaDaLocacao[] } | null {
+  const d = bruto as { cobrancas?: unknown; pendencias?: unknown } | null;
+  if (!d || typeof d !== 'object' || !Array.isArray(d.cobrancas) || !Array.isArray(d.pendencias)) return null;
+  const cobrancas = d.cobrancas as CobrancaDaLocacao[];
+  if (cobrancas.some(c => !c || typeof c.receber_id !== 'string' || !c.detalhe || !Array.isArray(c.detalhe.radios) || !Array.isArray(c.detalhe.precos))) return null;
+  return { cobrancas, pendencias: d.pendencias as PendenciaDaLocacao[] };
+}
+
+export const mesBR = (dia: string): string => `${dia.slice(5, 7)}/${dia.slice(0, 4)}`;
+/** a conta de um trecho de preço, como se faz à mão (o arredondamento é um só, no total do mês) */
+export const contaDoPreco = (p: PrecoDaCobranca, diasNoMes: number): string => (p.modo === 'por_radio'
+  ? `${dinheiroBR(p.valor)} por rádio × ${p.unidades} dia(s) de rádio ÷ ${diasNoMes}`
+  : `${dinheiroBR(p.valor)} fechado × ${p.unidades} de ${diasNoMes} dias`);

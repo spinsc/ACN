@@ -1,8 +1,8 @@
 # Locação de rádios
 
-A aba **Locação** controla os rádios que a empresa aluga: **com quem está cada um**, desde quando, e o contrato de cada cliente. Quem cadastra é o **Telecom** (e a direção). A cobrança mensal ainda não está no sistema: vem numa próxima etapa.
+A aba **Locação** controla os rádios que a empresa aluga: **com quem está cada um**, desde quando, e o contrato de cada cliente. Quem cadastra é o **Telecom** (e a direção). A **cobrança de cada mês** vai sozinha para as Contas a receber do Financeiro.
 
-FLUXO: Cadastrar os rádios > Criar o contrato > Registrar a saída > Trocar ou registrar a volta > Encerrar
+FLUXO: Cadastrar os rádios > Criar o contrato > Registrar a saída > Cobrança no dia 1 > Trocar ou registrar a volta > Encerrar
 
 ## Contratos
 
@@ -30,7 +30,23 @@ Em **Contratos**, clique em **Novo contrato** e informe:
 
 ![A janela do novo contrato](img/14-locacao-novo-contrato.jpg)
 
-> **Atenção:** o **preço** só é informado por quem tem a permissão **Ver valores**. Sem preço o contrato aparece em vermelho e **não será cobrado**. Para mudar um preço já informado, use **Mudar o preço**: o jeito (por rádio ou fechado) e o valor mudam juntos, com o motivo, e cada preço fica no histórico (visível só a quem vê valores).
+> **Atenção:** o **preço** só é informado por quem tem a permissão **Ver valores**. Sem preço o contrato aparece em vermelho e **não será cobrado**. Para mudar um preço já informado, use **Mudar o preço**: o jeito (por rádio ou fechado) e o valor mudam juntos, com o motivo e a data **a partir de quando vale**. Os dias antes dessa data continuam no preço anterior. Cada preço fica no histórico (visível só a quem vê valores), e o contrato mostra o preço já marcado para depois.
+
+![A mudança de preço, com a data a partir de que vale](img/17-locacao-preco.jpg)
+
+## A cobrança do mês
+
+Todo **dia 1**, o sistema faz a conta do mês que passou de cada contrato e lança nas **Contas a receber** do Financeiro, sem ninguém clicar. Nada é enviado ao cliente. A conta é assim:
+
+- **por rádio:** o valor × os dias que cada rádio ficou com o cliente ÷ os dias do mês (o dia da saída conta, o da volta não);
+- **valor fechado:** o valor do mês; só é proporcional no primeiro e no último mês. Depois do fim previsto, cobra enquanto houver rádio com o cliente;
+- o arredondamento é **um só**, no total do contrato.
+
+Exemplo: 3 rádios a R$ 100,00 que saíram no dia 16 de um mês de 31 dias: 300 × 16 ÷ 31 = **R$ 154,84**.
+
+**Contrato sem preço não é cobrado.** Quando o preço for informado, os meses que ficaram para trás saem no próximo dia 1.
+
+No contrato, a parte **Cobranças** mostra cada mês, o número da conta e se já foi recebida. Se alguém registrar uma saída ou volta com data de um mês **já cobrado**, ou mudar o preço para trás, a conta **não muda sozinha**: ela aparece com o selo vermelho **Conferir** para o Financeiro decidir.
 
 ## Saída e volta dos rádios
 

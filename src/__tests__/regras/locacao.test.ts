@@ -3,7 +3,10 @@ import { describe, expect, it } from 'vitest';
 import {
   alertasDoContrato, erroDaLocacao, erroDoContrato, erroDoDia, formVazio, jaCadastradas, lerLeitura, lerSeries, mesSugerido, normalizarSerie,
   payloadDoContrato, radiosQuePodemSair, consertoCancelavel, consertoPronto, defeitosPreenchidos, erroDoDefeito, saldoDeAcessorios, situacaoDoContrato, situacaoDoRadio, type AcessorioLocacao,
+  contaDoPreco, erroDoValeDesde, lerCobrancas, mesBR,
 } from '../../Locacao';
+import { textoDaNota } from '../../ContasAReceber';
+import { podeAbrirLocacao } from '../../utils/permissoes';
 
 const HOJE = '2026-12-26';
 
@@ -135,5 +138,38 @@ describe('troca, conserto e perda (L2)', () => {
   it('recusas que mudaram o dado pedem reler; as de preenchimento não', () => {
     for (const code of ['LR071', 'LR072', 'LR074', 'LR075', 'LR079']) expect(erroDaLocacao({ code, message: 'x' }).reler).toBe(true);
     for (const code of ['LR070', 'LR076', 'LR077']) expect(erroDaLocacao({ code, message: 'x' }).reler).toBe(false);
+  });
+});
+
+describe('cobrança mensal (L3)', () => {
+  it('o preço novo pede a data, dentro do contrato e até um ano à frente', () => {
+    expect(erroDoValeDesde('', '2026-12-01', HOJE)).toBeTruthy();
+    expect(erroDoValeDesde('2026-11-30', '2026-12-01', HOJE)).toContain('antes do início');
+    expect(erroDoValeDesde('2026-12-01', '2026-12-01', HOJE)).toBe('');
+    expect(erroDoValeDesde('2027-12-27', '2026-12-01', HOJE)).toBe('');   // 366 dias depois de hoje
+    expect(erroDoValeDesde('2027-12-28', '2026-12-01', HOJE)).toContain('longe');
+  });
+  it('a leitura do Financeiro fora do formato é erro, nunca "nada a conferir"', () => {
+    expect(lerCobrancas(null)).toBeNull();
+    expect(lerCobrancas({ cobrancas: [] })).toBeNull();
+    expect(lerCobrancas({ cobrancas: [{ receber_id: 'r' }], pendencias: [] })).toBeNull();
+    expect(lerCobrancas({ cobrancas: [], pendencias: [] })).toEqual({ cobrancas: [], pendencias: [] });
+  });
+  it('a conta escrita como se faz à mão', () => {
+    const porRadio = contaDoPreco({ valor: 100, modo: 'por_radio', de: '2026-12-16', ate: '2026-12-31', unidades: 48 }, 31);
+    expect(porRadio.replace(/\u00a0/g, ' ')).toBe('R$ 100,00 por rádio × 48 dia(s) de rádio ÷ 31');
+    const fechado = contaDoPreco({ valor: 900, modo: 'fixo', de: '2026-12-11', ate: '2026-12-31', unidades: 21 }, 31);
+    expect(fechado.replace(/\u00a0/g, ' ')).toBe('R$ 900,00 fechado × 21 de 31 dias');
+    expect(mesBR('2026-12-01')).toBe('12/2026');
+  });
+  it('a conta de locação diz o contrato e o mês no lugar da nota', () => {
+    const base = { nota_numero: null, nota_de_servico: false, parcelas_total: null, parcela_n: 1 };
+    expect(textoDaNota({ ...base, origem: 'locacao', descricao: 'Locação de rádios LC-0001 · 12/2026' })).toBe('Locação de rádios LC-0001 · 12/2026');
+    expect(textoDaNota({ ...base, origem: 'locacao' })).toBe('Locação de rádios');
+    expect(textoDaNota({ ...base, origem: 'manual' })).toBe('Sem nota · lançada à mão');
+  });
+  it('quem abre o contrato é quem tem o Telecom', () => {
+    expect(podeAbrirLocacao({ perfil: 'Compras', abas_permitidas: ['financeiro'] })).toBe(false);
+    expect(podeAbrirLocacao({ perfil: 'Compras', abas_permitidas: ['financeiro', 'telecom'] })).toBe(true);
   });
 });

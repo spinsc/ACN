@@ -1,6 +1,6 @@
 // Leitura e gravação da locação de rádios: a tela só fala com as funções locacao_* do banco (nenhuma gravação direta nas tabelas).
 import { bancoLocacao } from './banco';
-import { erroDaLocacao, lerLeitura, type HistoricoDoRadio, type LeituraDaLocacao } from './Locacao';
+import { erroDaLocacao, lerCobrancas, lerLeitura, type CobrancaDaLocacao, type HistoricoDoRadio, type LeituraDaLocacao, type PendenciaDaLocacao } from './Locacao';
 
 export async function lerLocacao(contratoId?: string | null): Promise<{ dados?: LeituraDaLocacao; erro?: string }> {
   const { data, error } = await bancoLocacao.rpc('locacao_ler', contratoId ? { p_contrato: contratoId } : {});
@@ -32,4 +32,23 @@ export async function lerHistoricoDoRadio(radioId: string): Promise<{ linhas?: H
   const { data, error } = await bancoLocacao.rpc('locacao_radio_historico', { p_radio: radioId });
   if (error) return { erro: erroDaLocacao(error).mensagem };
   return Array.isArray(data) ? { linhas: data as unknown as HistoricoDoRadio[] } : { erro: 'O banco não respondeu o que era esperado.' };
+}
+
+// ── Do lado do Financeiro (L3) ───────────────────────────────────────────────
+export type CobrancasLidas = { cobrancas: CobrancaDaLocacao[]; pendencias: PendenciaDaLocacao[]; erro: string };
+/** as cobranças da locação e o que ficou sem cobrar; leitura que falha vira erro, nunca "nada a conferir" */
+export async function lerCobrancasDaLocacao(): Promise<CobrancasLidas> {
+  const vazio = { cobrancas: [], pendencias: [] };
+  const { data, error } = await bancoLocacao.rpc('locacao_financeiro_ler');
+  if (error?.code === 'PGRST202') return { ...vazio, erro: '' };   // o site saiu antes do banco: ainda não há cobrança
+  if (error) return { ...vazio, erro: erroDaLocacao(error).mensagem };
+  const lido = lerCobrancas(data);
+  return lido ? { ...lido, erro: '' } : { ...vazio, erro: 'O banco não respondeu o que era esperado.' };
+}
+
+/** o Financeiro viu que o registro mudou e deixa a conta como está */
+export async function conferirCobranca(cobranca_id: string, valor_de_hoje: number | null): Promise<{ erro: string }> {
+  const { data, error } = await bancoLocacao.rpc('locacao_cobranca_conferir', { p: { cobranca_id, valor_de_hoje } as never });
+  if (error) return { erro: erroDaLocacao(error).mensagem };
+  return (data as { ok?: boolean } | null)?.ok === true ? { erro: '' } : { erro: 'O banco não confirmou a gravação. Leia de novo antes de repetir.' };
 }

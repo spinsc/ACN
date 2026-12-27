@@ -67,13 +67,16 @@ const RADIOS_LOC = [radioLoc(1, comCliente), radioLoc(2, comCliente), radioLoc(3
 const contratoLoc = (id, numero, cliente, extra) => ({ id, numero, empresa: "ACN", cliente_id: "c-" + id, cliente_nome: cliente, preco_modo: "por_radio", tem_preco: true, valor: 100, dia_vencimento: 10, inicio: emDias(-75),
   fim_previsto: emDias(290), cobrar_desde: emDias(-26).slice(0, 7) + "-01", observacao: null, encerrado_em: null, cancelado_em: null, cancelado_motivo: null, atualizado_em: agora, radios_fora: 0, movimentos: 0, acessorios_fora: 0, ...extra });
 const CONTRATOS_LOC = [
-  contratoLoc("lc1", "LC-0001", "Shopping de Demonstração", { radios_fora: 3, movimentos: 4, acessorios_fora: 5 }),
+  contratoLoc("lc1", "LC-0001", "Shopping de Demonstração", { radios_fora: 3, movimentos: 4, acessorios_fora: 5, proximo_preco: { valor: 110, preco_modo: "por_radio", vale_desde: emDias(20) } }),
   contratoLoc("lc2", "LC-0002", "Condomínio de Exemplo", { fim_previsto: emDias(-12), preco_modo: "fixo", valor: 900 }),
   contratoLoc("lc3", "LC-0003", "Eventos de Demonstração", { tem_preco: false, valor: null, empresa: "DETECH" }),
   contratoLoc("lc4", "LC-0004", "Feira de Exemplo", { encerrado_em: emDias(-30) }),
 ];
 const movLoc = (id, n, saida, volta) => ({ id, radio_id: "rd" + n, serie: "RD-" + (1000 + n), modelo: "Rádio portátil de exemplo", saida_dia: saida, volta_dia: volta, cancelado_em: null, cancelado_motivo: null });
+const mesPassadoLoc = (() => { const [a, m] = emDias(0).split("-").map(Number); return m === 1 ? `${a - 1}-12-01` : `${a}-${String(m - 1).padStart(2, "0")}-01`; })();
 const DETALHE_LOC = {
+  precos: [{ id: "p1", preco_modo: "por_radio", valor: 100, motivo: null, em: horasAtras(24 * 70), por: "Pessoa de Exemplo", vale_desde: emDias(-75) }],
+  cobrancas: [{ id: "k1", competencia: mesPassadoLoc, numero: "TR-00012", situacao: "aberto", valor: 400, conferir: false }],
   movimentos: [movLoc("m1", 1, emDias(-60), null), movLoc("m2", 2, emDias(-60), null), movLoc("m3", 3, emDias(-60), null), movLoc("m4", 5, emDias(-60), emDias(-9))],
   acessorios: [{ id: "a1", descricao: "Bateria reserva", tipo: "saida", quantidade: 6, dia: emDias(-60), cancelado_em: null, cancelado_motivo: null }, { id: "a2", descricao: "Bateria reserva", tipo: "volta", quantidade: 1, dia: emDias(-9), cancelado_em: null, cancelado_motivo: null }],
   historico: [{ em: horasAtras(24 * 60), por: "Pessoa de Exemplo", texto: "Contrato criado" }, { em: horasAtras(24 * 60 - 1), por: "Pessoa de Exemplo", texto: "Saíram 4 rádios" }, { em: horasAtras(24 * 9), por: "Pessoa de Exemplo", texto: "Voltou 1 rádio" }],
@@ -180,6 +183,7 @@ const escolher = async (page, nome) => { await page.evaluate(n => [...document.q
       await foto(page, "12-locacao-contratos.jpg");
       await clicarBotao("Registrar saída"); await L.espera(900); await foto(page, "13-locacao-saida.jpg", { recorte: RECORTE_DA_JANELA }); await clicarBotao("Cancelar"); await L.espera(600);
       await clicarBotao("Trocar"); await L.espera(900); await foto(page, "16-locacao-troca.jpg", { recorte: RECORTE_DA_JANELA }); await clicarBotao("Cancelar"); await L.espera(600);
+      await clicarBotao("Mudar o preço"); await L.espera(900); await foto(page, "17-locacao-preco.jpg", { recorte: RECORTE_DA_JANELA }); await clicarBotao("Cancelar"); await L.espera(600);
       await clicarBotao("Novo contrato"); await L.espera(900); await foto(page, "14-locacao-novo-contrato.jpg", { recorte: RECORTE_DA_JANELA }); await clicarBotao("Cancelar"); await L.espera(600);
       await clicarBotao("Rádios"); await L.espera(900); await foto(page, "15-locacao-radios.jpg");
     }

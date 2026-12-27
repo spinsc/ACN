@@ -244,6 +244,8 @@ const temAlgumaAba = (usuarioAtual: UsuarioParcial, ids: string[]): boolean => {
 };
 /** Abrir um pedido de frete pela janela da OP (24/12/2026): só quem tem a aba Logística; para os outros a faixa mostra a situação sem virar atalho. */
 export const podeAbrirFrete = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['logistica']);
+/** L3 (26/12/2026): quem abre o contrato a partir da cobrança (a locação é uma aba do Telecom). */
+export const podeAbrirLocacao = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['telecom']);
 export const podeLerEntradaDeNotas = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras', 'logistica']);
 export const podeLancarEntradaDeNotas = (usuarioAtual: UsuarioParcial): boolean => temAlgumaAba(usuarioAtual, ['fiscal', 'financeiro', 'compras']) && podeVerValores(usuarioAtual);
 /** E2 (03/12/2026): ligar o fornecedor de uma nota ao cadastro do Compras (e gravar o CNPJ nele). Não mexe em valores, então não pede "Ver valores"; o banco confere a mesma regra (`fiscal_entrada_fornecedor_ligar`). */
