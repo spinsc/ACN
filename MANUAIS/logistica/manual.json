@@ -1,0 +1,11 @@
+{
+  "id": "logistica",
+  "setor": "Logística",
+  "titulo": "Manual da Logística",
+  "descricao": "Passo a passo da tela Logística, com fotos: a fila de recebimento, conferir a nota item a item, lote parcial, recebidos do dia, o histórico e o relatório, os fretes em quadro, as retiradas e as saídas conjuntas.",
+  "ordem": 11,
+  "atualizadoEm": "2026-12-27",
+  "mudancas": [
+    { "data": "2026-12-27", "texto": "Manual criado, com 18 fotos de dados inventados: o recebimento, o histórico, o relatório, os fretes e as retiradas." }
+  ]
+}

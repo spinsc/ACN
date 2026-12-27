@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manual da Logística</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:ital,wght@0,400;0,600;0,700;1,400&display=swap">
+<style>
+:root{
+  --bg:#f3f4f6; --painel:#ffffff; --fg:#14222b; --suave:#52606b; --linha:#d8e0e5;
+  --cor:#0f5f78; --cor-forte:#0b4c61; --cor-clara:#e7f2f5; --na-cor:#ffffff;
+  --dica-bg:#e7f2f5; --dica-bd:#0f5f78; --atencao-bg:#fbe3e2; --atencao-bd:#b3221f; --nota-bg:#fff4d6; --nota-bd:#c98a0c;
+  --codigo:#e8edf0; --sombra:0 1px 2px rgba(10,24,30,.08);
+}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
+  --bg:#0c1121; --painel:#1e293b; --fg:#f1f5f9; --suave:#9fb0c3; --linha:#334155;
+  --cor:#7ecbe2; --cor-forte:#a9deee; --cor-clara:#17364a; --na-cor:#0c1121;
+  --dica-bg:#17364a; --dica-bd:#7ecbe2; --atencao-bg:#4a1c1f; --atencao-bd:#d9544d; --nota-bg:#3a2d12; --nota-bd:#c98a0c;
+  --codigo:#334155; --sombra:none;
+  color-scheme:dark}}
+:root[data-theme="dark"]{
+  --bg:#0c1121; --painel:#1e293b; --fg:#f1f5f9; --suave:#9fb0c3; --linha:#334155;
+  --cor:#7ecbe2; --cor-forte:#a9deee; --cor-clara:#17364a; --na-cor:#0c1121;
+  --dica-bg:#17364a; --dica-bd:#7ecbe2; --atencao-bg:#4a1c1f; --atencao-bd:#d9544d; --nota-bg:#3a2d12; --nota-bd:#c98a0c;
+  --codigo:#334155; --sombra:none;
+  color-scheme:dark}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth;scroll-padding-top:16px}
+body{background:var(--bg);color:var(--fg);font:16px/1.6 "IBM Plex Sans","Segoe UI",system-ui,sans-serif;margin:0;
+  padding-block:0;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.pagina{display:grid;grid-template-columns:minmax(0,1fr);gap:32px;max-width:1180px;margin:0 auto;padding-block:24px 64px}
+@media(min-width:960px){.pagina{grid-template-columns:270px minmax(0,1fr);gap:48px}}
+nav.sum{min-width:0}
+@media(min-width:960px){nav.sum{position:sticky;top:16px;align-self:start;max-height:calc(100vh - 32px);overflow:auto;padding-right:8px}}
+nav.sum h2{font:700 13px/1.2 "IBM Plex Sans","Segoe UI",sans-serif;letter-spacing:.09em;text-transform:uppercase;color:var(--suave);margin:0 0 10px}
+nav.sum ul{list-style:none;margin:0;padding:0}
+nav.sum li.parte-sum{margin:0 0 8px}
+nav.sum li.parte-sum>a{display:block;font-weight:700;color:var(--fg);padding:6px 0;text-decoration:none}
+nav.sum li.parte-sum>a span{display:block;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--cor)}
+nav.sum li.parte-sum>ul{border-left:2px solid var(--linha);margin-left:2px}
+nav.sum li li a{display:block;font-size:14px;line-height:1.35;color:var(--suave);text-decoration:none;padding:5px 0 5px 12px}
+@media(pointer:coarse){nav.sum li li a{padding-block:10px}}
+nav.sum li li a:hover,nav.sum a.atual{color:var(--cor)}
+nav.sum a.atual{font-weight:700}
+@media(max-width:959px){
+  nav.sum details>summary{cursor:pointer;font-weight:700;padding:10px 14px;background:var(--painel);border:1px solid var(--linha);border-radius:10px}
+  nav.sum .conteudo{padding:12px 4px 0}
+}
+@media(min-width:960px){nav.sum details>summary{display:none}}
+main{min-width:0}
+.capa{padding:28px 0 8px}
+.capa .selo{display:inline-block;font:700 12px/1 "IBM Plex Sans","Segoe UI",sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--cor-forte);background:var(--cor-clara);padding:6px 10px;border-radius:6px}
+.capa h1.titulo{font:700 clamp(28px,4.6vw,40px)/1.15 "IBM Plex Sans","Segoe UI",sans-serif;margin:14px 0 10px;padding:0;border:0;text-wrap:balance;letter-spacing:-.02em}
+.capa p{color:var(--suave);max-width:60ch;margin:0}
+.embutido .imprimir{display:none}
+.tema{float:right;margin-left:8px;min-height:40px;background:var(--painel);color:var(--cor);border:2px solid var(--cor);border-radius:8px;padding:0 14px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+h1,h2,h3,h4{font-family:"IBM Plex Sans","Segoe UI",sans-serif;line-height:1.2;text-wrap:balance}
+main h1{font-size:clamp(24px,3.6vw,32px);font-weight:700;margin:60px 0 18px;padding-top:24px;border-top:4px solid var(--cor);letter-spacing:-.015em}
+main h1 .parte{display:block;font-size:13px;letter-spacing:.14em;text-transform:uppercase;color:var(--cor);font-weight:700;margin-bottom:6px}
+main h2{font-size:clamp(20px,2.8vw,25px);font-weight:700;margin:52px 0 12px}
+main h3{font-size:20px;font-weight:700;margin:34px 0 8px;color:var(--cor-forte)}
+main h4{font-size:17px;margin:24px 0 6px}
+p{margin:0 0 14px;max-width:72ch}
+a{color:var(--cor);text-underline-offset:2px}
+code{background:var(--codigo);padding:1px 6px;border-radius:5px;font-size:.92em}
+hr{border:0;border-top:1px solid var(--linha);margin:36px 0}
+figure{margin:18px 0 22px;max-width:100%}
+figure img,li>img,p>img{display:block;max-width:100%;height:auto;border:1px solid var(--linha);border-radius:10px;box-shadow:var(--sombra);background:#fff;cursor:zoom-in}
+li>img{margin:10px 0 6px}
+figcaption{font-size:14px;color:var(--suave);margin-top:6px}
+ol.passos,ul.lista{margin:0 0 16px;padding:0;max-width:78ch}
+ul.lista{list-style:none}
+ul.lista>li{position:relative;padding-left:22px;margin:6px 0}
+ul.lista>li::before{content:"";position:absolute;left:4px;top:.7em;width:7px;height:7px;border-radius:50%;background:var(--cor)}
+ol.passos{list-style:none;counter-reset:p}
+ol.passos>li{counter-increment:p;position:relative;padding:2px 0 10px 46px;margin:0}
+ol.passos>li::before{content:counter(p);position:absolute;left:0;top:1px;width:32px;height:32px;border-radius:50%;background:var(--cor);color:var(--na-cor);font:700 15px/32px "IBM Plex Sans","Segoe UI",sans-serif;text-align:center}
+ol.passos ul.lista{margin:6px 0 4px}
+ol.fluxo{list-style:none;counter-reset:f;display:flex;flex-wrap:wrap;gap:8px 0;margin:14px 0 20px;padding:0}
+ol.fluxo li{counter-increment:f;display:flex;align-items:center;background:var(--painel);border:1px solid var(--linha);border-radius:8px;padding:6px 11px;font-size:14.5px;line-height:1.3;box-shadow:var(--sombra);min-width:0}
+ol.fluxo li:not(:last-child)::after{content:"→";color:var(--cor);font-weight:700;margin:0 0 0 11px;position:absolute;transform:translateX(calc(100% + 0px));display:none}
+ol.fluxo li{margin-right:22px;position:relative}
+ol.fluxo li:not(:last-child)::before{content:"›";position:absolute;right:-17px;top:50%;transform:translateY(-52%);color:var(--cor);font-weight:800;font-size:22px}
+.caixa{margin:16px 0 20px;padding:12px 16px 12px 16px;border-left:5px solid var(--nota-bd);background:var(--nota-bg);border-radius:0 10px 10px 0;max-width:78ch}
+.caixa.dica{border-color:var(--dica-bd);background:var(--dica-bg)}
+.caixa.atencao{border-color:var(--atencao-bd);background:var(--atencao-bg)}
+.caixa strong:first-child{display:inline-block;margin-right:2px}
+.tabela{overflow-x:auto;margin:14px 0 22px;border:1px solid var(--linha);border-radius:10px;background:var(--painel)}
+table{border-collapse:collapse;width:100%;font-size:15.5px;line-height:1.45}
+th{text-align:left;background:var(--cor-clara);color:var(--cor-forte);font:700 13px/1.2 "IBM Plex Sans","Segoe UI",sans-serif;letter-spacing:.06em;text-transform:uppercase;padding:10px 14px;white-space:nowrap}
+td{padding:10px 14px;border-top:1px solid var(--linha);vertical-align:top;min-width:120px}
+tbody tr:nth-child(even) td{background:color-mix(in srgb,var(--cor-clara) 28%,transparent)}
+.zoom{position:fixed;inset:0;background:rgba(0,0,0,.82);display:none;align-items:center;justify-content:center;padding:16px;z-index:50;cursor:zoom-out}
+.zoom.on{display:flex}
+.zoom img{max-width:100%;max-height:100%;border-radius:8px;background:#fff}
+@media print{
+  :root,:root:not([data-theme="light"]),:root[data-theme="dark"]{--bg:#fff; --painel:#ffffff; --fg:#14222b; --suave:#52606b; --linha:#d8e0e5;--cor:#0f5f78; --cor-forte:#0b4c61; --cor-clara:#e7f2f5; --na-cor:#ffffff;--dica-bg:#e7f2f5; --dica-bd:#0f5f78; --atencao-bg:#fbe3e2; --atencao-bd:#b3221f; --nota-bg:#fff4d6; --nota-bd:#c98a0c;--codigo:#e8edf0; --sombra:none;color-scheme:light}
+  body{font-size:11.5pt;padding:0}
+  .pagina{display:block;padding:0}
+  nav.sum,.tema{display:none}
+  main h1{break-before:page;margin-top:0}
+  main h2,main h3{break-after:avoid}
+  figure,li,.caixa,tr{break-inside:avoid}
+  img{max-height:20cm;box-shadow:none!important}
+  .capa{break-after:page;padding-top:30%}
+}
+@media(max-width:600px){body{font-size:16px}ol.passos>li{padding-left:42px}td{min-width:96px}}
+</style></head><body>
+<div class="pagina">
+<nav class="sum"><details open><summary>Sumário</summary><div class="conteudo"><h2>Sumário</h2><ul><li class="parte-sum"><a href="#receber-material"><span>Parte 1</span>Receber material</a><ul><li><a href="#a-fila">A fila</a></li><li><a href="#ler-a-chave-da-nota-danfe">Ler a chave da nota (DANFE)</a></li><li><a href="#receber-passo-a-passo">Receber, passo a passo</a></li><li><a href="#lote-parcial">Lote parcial</a></li><li><a href="#várias-entregas-na-mesma-nota">Várias entregas na mesma nota</a></li><li><a href="#imprimir">Imprimir</a></li><li><a href="#avisar-a-engenharia">Avisar a Engenharia</a></li></ul></li><li class="parte-sum"><a href="#conferir-o-dia-o-pátio-e-o-histórico"><span>Parte 2</span>Conferir o dia, o pátio e o histórico</a><ul><li><a href="#recebidos-hoje">Recebidos hoje</a></li><li><a href="#volta-do-pátio">Volta do pátio</a></li><li><a href="#histórico-e-novo-registro">Histórico e novo registro</a></li><li><a href="#relatório-inout">Relatório IN/OUT</a></li></ul></li><li class="parte-sum"><a href="#fretes"><span>Parte 3</span>Fretes</a><ul><li><a href="#o-quadro">O quadro</a></li><li><a href="#cotar-e-escolher">Cotar e escolher</a></li><li><a href="#novo-frete">Novo frete</a></li><li><a href="#em-trânsito-e-entrega">Em trânsito e entrega</a></li><li><a href="#retiradas">Retiradas</a></li><li><a href="#saídas-conjuntas-e-aproveitamento">Saídas conjuntas e aproveitamento</a></li></ul></li><li class="parte-sum"><a href="#regras-e-dúvidas"><span>Parte 4</span>Regras e dúvidas</a><ul><li><a href="#dúvidas">Dúvidas</a></li></ul></li><li class="parte-sum"><a href="#historico-do-manual"><span>Fim</span>Histórico deste manual</a></li></ul></div></details></nav>
+<main>
+<header class="capa">
+  <button class="tema" type="button">Claro / escuro</button>
+  <button class="tema imprimir" type="button">Imprimir / salvar em PDF</button>
+  <span class="selo">ACN Sinal Verde · Logística</span>
+  <h1 class="titulo">Manual da Logística</h1>
+  <p>Passo a passo da tela Logística, com fotos: a fila de recebimento, conferir a nota item a item, lote parcial, recebidos do dia, o histórico e o relatório, os fretes em quadro, as retiradas e as saídas conjuntas. Atualizado em 27/12/2026.</p>
+</header><h1 id="receber-material"><span class="parte">Parte 1</span>Receber material</h1>
+<h2 id="a-fila">A fila</h2>
+<p>A aba <strong>Aguardando Recebimento</strong> mostra o que foi comprado e ainda não chegou, uma linha por <strong>fornecedor</strong>. A lista vem pela previsão, a mais antiga primeiro, com os grupos <strong>Atrasadas</strong>, <strong>Coletadas, a conferir</strong>, <strong>Previstas para hoje</strong> e os próximos dias.</p>
+<ol class="fluxo"><li>O Compras compra</li><li>Chega na Logística</li><li>Confere e recebe</li><li>Leva para quem precisa</li></ol>
+<figure><img src="img/01-fila.jpg" alt="A fila de recebimento, com um pedido aberto" loading="lazy"><figcaption>A fila de recebimento, com um pedido aberto</figcaption></figure>
+<p>Os botões filtram (atrasadas, de hoje, 7 dias, coletadas, parciais, com divergência). A busca acha por pedido, OC, fornecedor, item ou para quem é. Três jeitos de ver a fila: <strong>Lista</strong>, <strong>Tabela</strong> e, à parte, os <strong>Recebidos hoje</strong> e a <strong>Volta do pátio</strong>.</p>
+<figure><img src="img/02-tabela.jpg" alt="A fila em Tabela" loading="lazy"><figcaption>A fila em Tabela</figcaption></figure>
+<p><strong>Levar para</strong> diz o destino: Almoxarifado, Telecom, SAC, Comercial, a pessoa que pediu ou a Engenharia.</p>
+<p><strong>Ver pedido</strong> mostra tudo sem receber: itens, para quem é, centro de custo e anexos.</p>
+<figure><img src="img/06-ver-pedido.jpg" alt="Ver o pedido" loading="lazy"><figcaption>Ver o pedido</figcaption></figure>
+<h2 id="ler-a-chave-da-nota-danfe">Ler a chave da nota (DANFE)</h2>
+<p>Na busca, leia o código de barras da nota: havendo <strong>uma</strong> entrega aberta daquele fornecedor, a janela de receber já abre com o número da NF. Se não houver, a faixa vermelha diz o motivo (já recebida, fornecedor sem CNPJ no cadastro, sem entrega aberta) e oferece <strong>Registrar sem pedido</strong>.</p>
+<aside class="caixa atencao"><strong>Atenção:</strong> nota registrada sem pedido <strong>não</strong> baixa pedido, não entra no estoque e não libera pagamento.</aside>
+<h2 id="receber-passo-a-passo">Receber, passo a passo</h2>
+<ol class="passos"><li>Clique em <strong>Receber</strong>.</li><li>Digite o <strong>número da NF</strong> (zeros não valem). Sem número, marque <strong>&quot;Chegou sem o número da nota&quot;</strong>.</li><li>Confira <strong>item a item</strong>: a quantidade comprada vem preenchida; corrija só o que veio diferente (0 se não chegou).</li><li>Em <strong>Entrada no estoque</strong>, diga qual é o item do cadastro em cada linha, ou marque <strong>Não é de estoque</strong>.</li><li>Escolha a situação: <strong>Confere com o pedido</strong>, <strong>Chegou parte, o resto vem depois</strong> ou <strong>Tem divergência</strong>.</li><li><strong>Confirmar Recebimento</strong>.</li></ol>
+<figure><img src="img/04-receber.jpg" alt="A janela de receber" loading="lazy"><figcaption>A janela de receber</figcaption></figure>
+<ul class="lista"><li><strong>Menos, mais ou que não chegou</strong> é <strong>divergência</strong> para o Compras (a janela já marca).</li><li><strong>Fotos</strong> são opcionais, e <strong>obrigatórias</strong> quando há divergência sem diferença de quantidade (avaria, item trocado).</li></ul>
+<h2 id="lote-parcial">Lote parcial</h2>
+<p><strong>Chegou parte, o resto vem depois</strong> dá entrada no que veio, sem abrir divergência. A compra segue aberta, a linha fica <strong>Parcial</strong> e mostra o que ainda falta. O último recebimento junta as notas.</p>
+<figure><img src="img/03-lote-parcial.jpg" alt="Um pedido parcial" loading="lazy"><figcaption>Um pedido parcial</figcaption></figure>
+<h2 id="várias-entregas-na-mesma-nota">Várias entregas na mesma nota</h2>
+<p>Marque as linhas do <strong>mesmo fornecedor</strong> e clique em <strong>Receber em sequência (mesma NF)</strong>. Cada pedido confere os seus itens, um de cada vez, com a nota e o dia já preenchidos.</p>
+<figure><img src="img/05-mesma-nota.jpg" alt="Duas linhas marcadas para a mesma nota" loading="lazy"><figcaption>Duas linhas marcadas para a mesma nota</figcaption></figure>
+<h2 id="imprimir">Imprimir</h2>
+<p><strong>Imprimir as N listas</strong> (uma folha por entrega, sem valor) e, no <strong>⋯</strong> de cada linha, <strong>Imprimir a lista</strong> e <strong>Imprimir etiquetas</strong> (para onde levar).</p>
+<h2 id="avisar-a-engenharia">Avisar a Engenharia</h2>
+<p>Aparece só na linha que traz um item que um desenvolvimento está esperando. Informe o que chegou: a Engenharia é avisada.</p>
+<h1 id="conferir-o-dia-o-pátio-e-o-histórico"><span class="parte">Parte 2</span>Conferir o dia, o pátio e o histórico</h1>
+<h2 id="recebidos-hoje">Recebidos hoje</h2>
+<p>Serve <strong>só para conferir</strong> o maço de notas do dia: cada registro, com a nota, quem registrou, etiqueta e fotos. <strong>Imprimir a lista do dia</strong> sai com uma coluna para marcar à mão.</p>
+<figure><img src="img/07-recebidos-hoje.jpg" alt="Os recebidos do dia" loading="lazy"><figcaption>Os recebidos do dia</figcaption></figure>
+<aside class="caixa dica"><strong>Dica:</strong> recebeu o pedido errado? O <strong>Compras</strong> volta o pedido para &quot;Comprado&quot; e ele reaparece na fila.</aside>
+<h2 id="volta-do-pátio">Volta do pátio</h2>
+<p>As saídas da vistoria de pátio que ainda não voltaram, com a previsão e o selo <strong>atrasado</strong>. <strong>Registrar retorno</strong> leva à Vistoria, já na janela certa.</p>
+<figure><img src="img/08-volta-do-patio.jpg" alt="As saídas do pátio esperando retorno" loading="lazy"><figcaption>As saídas do pátio esperando retorno</figcaption></figure>
+<h2 id="histórico-e-novo-registro">Histórico e novo registro</h2>
+<p>Tudo que entrou, saiu ou foi transferido, com busca e <strong>Gerar PDF</strong>.</p>
+<figure><img src="img/09-historico.jpg" alt="O histórico" loading="lazy"><figcaption>O histórico</figcaption></figure>
+<p><strong>Novo Registro</strong> é para o que não passa por um pedido de compra: recebimento avulso, envio ou transferência.</p>
+<figure><img src="img/10-novo-registro.jpg" alt="O novo registro" loading="lazy"><figcaption>O novo registro</figcaption></figure>
+<h2 id="relatório-inout">Relatório IN/OUT</h2>
+<p>Escolha o período e <strong>Filtrar</strong>: totais, por tipo de mercadoria e a lista dos movimentos.</p>
+<figure><img src="img/11-relatorio.jpg" alt="O relatório de entradas e saídas" loading="lazy"><figcaption>O relatório de entradas e saídas</figcaption></figure>
+<h1 id="fretes"><span class="parte">Parte 3</span>Fretes</h1>
+<h2 id="o-quadro">O quadro</h2>
+<ol class="fluxo"><li>Em cotação</li><li>Aguardando aprovação</li><li>Em trânsito</li><li>Entregue</li></ol>
+<p>Cada frete é um cartão. <strong>Vermelho</strong> é o que pede ação. <strong>Entrada</strong> (chegando) e <strong>Saída</strong> (saindo) se filtram no alto. Os números contam o que está em cada etapa e o mais antigo em cotação.</p>
+<figure><img src="img/12-quadro-de-fretes.jpg" alt="O quadro de fretes" loading="lazy"><figcaption>O quadro de fretes</figcaption></figure>
+<p>Há também <strong>Lista</strong> (um frete por vez, com o próximo passo) e <strong>Tabela</strong>.</p>
+<figure><img src="img/16-lista-de-fretes.jpg" alt="Os fretes em lista" loading="lazy"><figcaption>Os fretes em lista</figcaption></figure>
+<aside class="caixa atencao"><strong>Atenção:</strong> soltar um cartão noutra coluna <strong>não grava</strong> nada: abre a janela do passo, que pede o dado que falta.</aside>
+<h2 id="cotar-e-escolher">Cotar e escolher</h2>
+<ol class="passos"><li>Abra o frete (<strong>Cotar</strong>).</li><li><strong>Adicionar cotação</strong> de cada transportadora (valor, condição, prazo, anexo). <strong>Copiar pedido de cotação</strong> leva os dados para o e-mail ou o WhatsApp.</li><li>Marque a vencedora e escreva a <strong>justificativa</strong>.</li><li><strong>Confirmar transportadora</strong>. Acima da alçada, o frete espera o aceite de cada nível.</li></ol>
+<figure><img src="img/13-janela-do-frete.jpg" alt="A janela do frete em cotação" loading="lazy"><figcaption>A janela do frete em cotação</figcaption></figure>
+<h2 id="novo-frete">Novo frete</h2>
+<p>Só a <strong>descrição</strong> é obrigatória; o que faltar (peso, medidas) fica marcado no cartão para completar depois.</p>
+<figure><img src="img/15-novo-frete.jpg" alt="O novo frete" loading="lazy"><figcaption>O novo frete</figcaption></figure>
+<h2 id="em-trânsito-e-entrega">Em trânsito e entrega</h2>
+<p>Anote o <strong>CT-e</strong> e o <strong>rastreio</strong>. Para marcar <strong>entregue</strong>, anexe o <strong>canhoto</strong>. Se faltar o CPF/CNPJ do cliente, digite-o ou use <strong>Pedir ao vendedor</strong>.</p>
+<figure><img src="img/14-em-transito.jpg" alt="Um frete em trânsito" loading="lazy"><figcaption>Um frete em trânsito</figcaption></figure>
+<aside class="caixa atencao"><strong>Atenção:</strong> frete de saída sem entrega confirmada em <strong>5 dias</strong> (ou com a data prevista vencida) vira alerta vermelho, e o vendedor da OP é avisado. A OP já segue para o Comercial quando o frete <strong>sai</strong>, sem esperar o canhoto.</aside>
+<h2 id="retiradas">Retiradas</h2>
+<p>&quot;Em trânsito&quot; quer dizer que a transportadora foi escolhida, <strong>não</strong> que a carga saiu. A visão <strong>Retiradas</strong> mostra o que espera o cliente (FOB) ou a coleta.</p>
+<figure><img src="img/17-retiradas.jpg" alt="As retiradas" loading="lazy"><figcaption>As retiradas</figcaption></figure>
+<p><strong>Carga retirada</strong> registra quando saiu, quem retirou, os volumes conferidos e fotos. Confira os <strong>seriais</strong> antes de entregar.</p>
+<figure><img src="img/18-registrar-retirada.jpg" alt="Registrar a carga retirada" loading="lazy"><figcaption>Registrar a carga retirada</figcaption></figure>
+<h2 id="saídas-conjuntas-e-aproveitamento">Saídas conjuntas e aproveitamento</h2>
+<p>No alto do quadro: o grupo de OPs que <strong>saem no mesmo dia</strong> (quando todas estiverem prontas, <strong>Registrar a saída</strong>) e o <strong>aproveitamento de frete</strong>, para juntar envios do mesmo destino numa carga.</p>
+<h1 id="regras-e-dúvidas"><span class="parte">Parte 4</span>Regras e dúvidas</h1>
+<h2 id="dúvidas">Dúvidas</h2>
+<div class="tabela"><table><thead><tr><th>Dúvida</th><th>Resposta</th></tr></thead><tbody><tr><td data-rotulo="Dúvida">A nota não aparece na fila.</td><td data-rotulo="Resposta">Leia a chave na busca: a faixa vermelha diz o motivo.</td></tr><tr><td data-rotulo="Dúvida">Chegou só metade.</td><td data-rotulo="Resposta"><strong>Chegou parte, o resto vem depois</strong>. Divergência é só quando não vem o resto ou vem errado.</td></tr><tr><td data-rotulo="Dúvida">Recebi o pedido errado.</td><td data-rotulo="Resposta">O Compras volta o pedido para &quot;Comprado&quot;; o recebimento volta à fila.</td></tr><tr><td data-rotulo="Dúvida">A janela não deixa confirmar.</td><td data-rotulo="Resposta">Falta o número da NF (ou a caixa &quot;sem número&quot;) ou o item do cadastro em alguma linha do estoque.</td></tr><tr><td data-rotulo="Dúvida">Não vejo o valor das compras.</td><td data-rotulo="Resposta">Valor só aparece para quem tem permissão; o recebimento funciona igual.</td></tr><tr><td data-rotulo="Dúvida">&quot;Não foi possível ler&quot; no alto.</td><td data-rotulo="Resposta">É falha de leitura, <strong>não</strong> quer dizer que está vazio. Tente de novo.</td></tr></tbody></table></div><h1 id="historico-do-manual"><span class="parte">Fim</span>Histórico deste manual</h1><ul class="lista"><li><strong>27/12/2026</strong> — Manual criado, com 18 fotos de dados inventados: o recebimento, o histórico, o relatório, os fretes e as retiradas.</li></ul></main>
+</div>
+<script>
+(function(){
+  try{
+    var z=document.createElement('div');z.className='zoom';z.innerHTML='<img alt="">';document.body.appendChild(z);
+    document.addEventListener('click',function(e){
+      var t=e.target;
+      if(t.tagName==='IMG'&&t.closest('main')){z.firstChild.src=t.src;z.classList.add('on');}
+      else if(z.classList.contains('on')){z.classList.remove('on');}
+    });
+    document.addEventListener('keydown',function(e){if(e.key==='Escape')z.classList.remove('on');});
+    var links=[].slice.call(document.querySelectorAll('nav.sum a'));
+    var alvo=links.map(function(a){return document.getElementById(a.getAttribute('href').slice(1));});
+    function marca(){
+      var atual=-1;
+      for(var i=0;i<alvo.length;i++){if(alvo[i]&&alvo[i].getBoundingClientRect().top<120)atual=i;}
+      links.forEach(function(a,i){a.classList.toggle('atual',i===atual);});
+    }
+    window.addEventListener('scroll',marca,{passive:true});marca();
+    var b=document.querySelector('.tema');
+    if(b)b.addEventListener('click',function(){
+      var r=document.documentElement;
+      var escuro=r.getAttribute('data-theme')==='dark'||(!r.getAttribute('data-theme')&&matchMedia('(prefers-color-scheme: dark)').matches);
+      r.setAttribute('data-theme',escuro?'light':'dark');
+    });
+  
+  var im=document.querySelector('.imprimir');if(im)im.addEventListener('click',function(){window.print();});
+  if(window.top!==window.self){document.documentElement.classList.add('embutido');var sm=document.querySelector('nav.sum details');if(sm){if(innerWidth<960)sm.open=false;window.addEventListener('resize',function(){if(innerWidth>=960)sm.open=true;});}}}catch(e){}
+})();
+</script>
+</body></html>
