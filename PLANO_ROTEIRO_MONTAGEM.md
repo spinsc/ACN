@@ -1,6 +1,6 @@
 # Plano — Roteiro de montagem por veículo
 
-**Situação:** proposto em 27/12/2026 ("Siga para a próxima etapa"; o roteiro era o último item grande da lista de funções do Matheus, de 03/12, que não depende de ninguém de fora). **R1 construída e testada em 27/12** (seção 7); falta o OK para aplicar no banco e publicar. R2 a R4 não começaram.
+**Situação:** proposto em 27/12/2026 ("Siga para a próxima etapa"; o roteiro era o último item grande da lista de funções do Matheus, de 03/12, que não depende de ninguém de fora). **R1 no ar desde 27/12/2026** (seção 7; SQL aplicado e publicada com o OK do Matheus); falta o uso real. R2 a R4 não começaram.
 
 ## 1. Para que serve
 
