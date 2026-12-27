@@ -15,6 +15,7 @@ import {
   salvarCustos, lancarCustoDoTerceiro, registrarAlinhamento, pedirAutorizacao, decidirAutorizacao, cancelarAutorizacao, podeConduzirGarantia,
 } from './GarantiaModelo';
 import { mdiPlus } from '@mdi/js';
+import { Secao } from './GarantiaVn';
 import { CampoMoeda } from './CampoMoeda';
 import type { Livre } from './LivreTipos';
 
@@ -22,15 +23,6 @@ const fmtDtHr = (d: string) => (d ? new Date(d).toLocaleString('pt-BR') : '—')
 const brl = (v: unknown) => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
 const texto = (n: unknown) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
 const novoId = () => 'n' + Math.random().toString(36).slice(2, 8);
-
-function Secao({ id, titulo, selo, children }: Livre) {
-  return (
-    <div className="acn-gar-secao" data-secao={id}>
-      <div className="acn-gar-secao-cab"><div className="acn-pdp-rotulo">{titulo}</div>{selo}</div>
-      {children}
-    </div>
-  );
-}
 
 // ─── Quadro de custos ─────────────────────────────────────────────────────────────────────────────────────────────
 export function SecaoCustos({ g, conduz, executar, ocupado, currentUser }: Livre) {

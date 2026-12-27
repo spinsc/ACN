@@ -1,0 +1,36 @@
+/* VISUAL NOVO — Dossiê NFC (etapa 23, 26/12/2026). A barra, as faixas, as caixas e o formulário usam `acn-pcp-*` e `acn-cad-*`. */
+.acn-nfcv-ficha .acn-faixa, .acn-nfcv-janela .acn-faixa { margin: 8px 0; }
+.acn-nfcv-etiqueta { display: flex; gap: 16px; align-items: flex-start; }
+.acn-nfcv-etiqueta > img { flex: 0 0 auto; padding: 6px; border-radius: 8px; background: #fff; }   /* o QR precisa de fundo branco também no escuro */
+.acn-nfcv-etiqueta > div { flex: 1 1 auto; min-width: 0; }
+.acn-vn .acn-nfcv-url { display: block; padding: 8px 10px; border: 1px solid var(--acn-vn-linha); border-radius: 8px; background: var(--acn-vn-folha-2); color: var(--acn-vn-tinta); font-size: 12px; overflow-wrap: anywhere; user-select: all; }
+.acn-nfcv-botoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
+.acn-vn a.acn-nfcv-link { text-decoration: none; }
+.acn-nfcv-novo { margin-bottom: 10px; }
+
+.acn-vn .acn-nfcv-lista { margin: 0; padding: 0 14px; list-style: none; }
+.acn-nfcv-lista > li { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; padding: 10px 0; border-bottom: 1px solid var(--acn-vn-linha); }
+.acn-nfcv-lista > li:last-child { border-bottom: 0; }
+.acn-nfcv-lista > li > div { min-width: 0; flex: 1 1 auto; }
+.acn-nfcv-lista .acn-vn-selo, .acn-nfcv-lista div > span.acn-ajuda { margin-left: 8px; }
+.acn-vn .acn-nfcv-lista p { margin: 4px 0; font-size: 14px; }
+
+.acn-nfcv-busca { position: relative; }
+.acn-nfcv-busca-linha { display: flex; gap: 6px; }
+.acn-nfcv-busca-linha > .acn-input { flex: 1 1 auto; min-width: 0; }
+html body .acn-vn .acn-nfcv-busca > .acn-input:not(#acn) { width: 100%; box-sizing: border-box; }
+.acn-nfcv-busca > .acn-vn-selo { margin-top: 6px; }
+.acn-nfcv-achados { position: absolute; z-index: 20; top: 100%; left: 0; right: 0; max-height: 280px; margin-top: 4px; overflow-y: auto; border: 1px solid var(--acn-vn-borda); border-radius: 8px; background: var(--acn-vn-folha); box-shadow: 0 8px 24px rgba(0, 0, 0, .18); }
+.acn-nfcv-achados > p { margin: 0; padding: 12px; }
+html body .acn-vn .acn-nfcv-achados > button:not(#acn) { display: flex; gap: 10px; align-items: center; justify-content: space-between; width: 100%; min-height: 40px; padding: 8px 12px; color: var(--acn-vn-tinta); text-align: left; white-space: normal; }
+html body .acn-vn .acn-nfcv-achados > button:not(#acn):hover { background: var(--acn-vn-folha-2); }
+.acn-vn .acn-nfcv-achados small { display: block; font-size: 12px; color: var(--acn-vn-apagado); }
+.acn-nfcv-produtos { margin-top: 10px; }
+html body .acn-vn .acn-nfcv-produtos select.acn-input:not(#acn) { width: auto; }
+
+.acn-nfcv-passos { margin: 8px 0; padding-left: 22px; display: grid; gap: 6px; }
+.acn-nfcv-passos .acn-nfcv-url { margin-top: 4px; }
+.acn-nfcv-primeiro { margin-top: 12px; }
+.acn-nfcv-linha { cursor: pointer; }
+@media (max-width: 639.98px) { .acn-nfcv-etiqueta { flex-direction: column; } }
+@media (pointer: coarse) { html body .acn-vn .acn-nfcv-produtos .acn-dev-anexo-x:not(#acn) { min-width: 40px; } }

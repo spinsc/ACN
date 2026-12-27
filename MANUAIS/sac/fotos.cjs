@@ -328,41 +328,40 @@ const modalFoto = async (page, nome, altura = 1300, seletor = '.modal-box') => {
 
   if (quer('garantia')) {
     await clicaTexto(page, 'button, [role=tab]', '^Garantia$'); await espera(1800);
-    await page.evaluate(() => { const a = document.querySelector('.acn-sac-abas'); if (a) a.scrollIntoView({ block: 'start' }); });
-    await (async (page, nome) => recorte(page, nome, () => { const a = document.querySelector('.acn-sac-abas'); if (!a) return null; const ra = a.getBoundingClientRect(); let fim = ra.bottom; for (let n = a.nextElementSibling; n; n = n.nextElementSibling) fim = Math.max(fim, n.getBoundingClientRect().bottom); return { x: 0, y: Math.max(0, ra.top - 8), width: 1500, height: Math.min(window.innerHeight - Math.max(0, ra.top - 8) - 4, fim - ra.top + 16) }; }))(page, '50-garantia-lista');
+    // visual novo (etapa 23, 27/12/2026): a Garantia abre na Lista, com a ficha ao lado
+    const abre = async (numero) => { await page.evaluate((numero) => { const l = [...document.querySelectorAll('.acn-vn-item-abrir')].find(x => x.innerText.includes(numero)); if (l) l.click(); }, numero); await espera(900); };
+    const FICHA = '.acn-vn-detalhe';
+    await abre('GAR-0001'); await foto(page, '50-garantia-lista', { el: '.acn-garv' });
     // nova ficha
     await clicaTexto(page, 'button', 'Novo atendimento'); await espera(800);
     await modalFoto(page, '51-garantia-nova-ficha', 1500);
     await clicaTexto(page, '.modal-box button', '^Cancelar$'); await espera(400);
     // detalhe GAR-0002 (sem avaliação) com o formulário da avaliação aberto
-    const abre = async (numero) => { await page.evaluate((numero) => { const l = [...document.querySelectorAll('.acn-gar-linha')].find(x => x.innerText.includes(numero)); if (l) l.click(); }, numero); await espera(900); };
     await abre('GAR-0002');
     await alturaTotal(page, 1700);
-    await foto(page, '52-garantia-ficha-sem-avaliacao', { el: '.modal-box' });
-    await recorte(page, '52b-garantia-ficha-topo', () => { const m = [...document.querySelectorAll('.modal-box')].pop(); const s = m && m.querySelector('.acn-gar-secao'); if (!m || !s) return null; const a = m.getBoundingClientRect(), b = s.getBoundingClientRect(); return { x: a.left, y: a.top, width: a.width, height: b.top - a.top }; });
+    await foto(page, '52-garantia-ficha-sem-avaliacao', { el: FICHA });
+    await recorte(page, '52b-garantia-ficha-topo', () => { const m = document.querySelector('.acn-vn-detalhe'); const s = m && m.querySelector('.acn-garv-secao'); if (!m || !s) return null; const a = m.getBoundingClientRect(), b = s.getBoundingClientRect(); return { x: a.left, y: a.top, width: a.width, height: b.top - a.top }; });
     await clicaTexto(page, '[data-secao=avaliacao] button', 'Registrar avaliação'); await espera(700);
     await foto(page, '53-garantia-registrar-avaliacao', { el: '[data-secao=avaliacao]' });
+    await clicaTexto(page, '[data-secao=avaliacao] button', '^Cancelar$'); await espera(300);
     await alturaTotal(page, 950);
-    await fecha(page); await page.evaluate(() => { const b = [...document.querySelectorAll('.modal-box button')].find(x => /^Fechar$/.test(x.innerText.trim())); if (b) b.click(); }); await espera(500);
     // detalhe GAR-0001 completo
     await abre('GAR-0001');
     await alturaTotal(page, 4200);
-    await foto(page, '54-garantia-ficha-completa', { el: '.modal-box' });
+    await foto(page, '54-garantia-ficha-completa', { el: FICHA });
     for (const [sec, nome] of [['projeto', '55-garantia-projeto-de-origem'], ['avaliacao', '56-garantia-avaliacao'], ['fornecedor', '57-garantia-fornecedor'], ['custos', '58-garantia-custos'], ['cliente', '59-garantia-alinhamento'], ['direcao', '60-garantia-direcao'], ['execucao', '61-garantia-quem-executa'], ['ordens', '62-garantia-ordens'], ['pecas', '63-garantia-pecas-compras'], ['pecasgar', '64-garantia-pecas-envio-retorno'], ['apontamentos', '65-garantia-apontamentos']]) {
       await foto(page, nome, { el: `[data-secao=${sec}]` });
     }
-    await foto(page, '66-garantia-historico', { el: '.modal-box .acn-modal-corpo > details.acn-dev-historico' });
-    await foto(page, '67-garantia-rodape', { el: '.modal-box .acn-modal-rodape' });
+    await foto(page, '66-garantia-historico', { el: '.acn-garv-historico' });
+    await foto(page, '67-garantia-rodape', { el: '.acn-vn-detalhe .acn-vn-acoes' });
     await alturaTotal(page, 950);
-    await page.evaluate(() => { const b = [...document.querySelectorAll('.modal-box button')].find(x => /^Fechar$/.test(x.innerText.trim())); if (b) b.click(); }); await espera(500);
     // GAR-0004: fora da garantia, autorização esperando a direção
     await abre('GAR-0004');
     await alturaTotal(page, 2600);
-    await foto(page, '68-garantia-fora-da-garantia', { el: '.modal-box' });
+    await foto(page, '68-garantia-fora-da-garantia', { el: FICHA });
     await alturaTotal(page, 950);
-    await page.evaluate(() => { const b = [...document.querySelectorAll('.modal-box button')].find(x => /^Fechar$/.test(x.innerText.trim())); if (b) b.click(); }); await espera(500);
     // filtros e busca
-    await foto(page, '69-garantia-filtros', { el: '.acn-filtros' });
+    await foto(page, '69-garantia-filtros', { el: '.acn-garv .acn-pcp-topo' });
     // relatório semanal
     await clicaTexto(page, 'button', 'Relatório semanal'); await espera(1000);
     await modalFoto(page, '70-garantia-relatorio-semanal', 1500); await fecha(page);

@@ -8,6 +8,11 @@ import { useEffect, useRef, useState } from 'react';
 import { bancoGarantia as supabase, bancoOp } from './banco';
 import type { Database as BancoG } from './banco/tipos.garantia';
 import { Botao, Faixa, hojeISO } from './Interface';
+import { podeDescartarJanela } from './JanelaFecharFora';
+import { FaixaVn, ParteVn } from './VisualNovo';
+import { JanelaVn } from './VisualNovoJanela';
+import './visual-novo-cadastros.css';
+import './visual-novo-garantia.css';
 import { confirmar, mostrarAviso } from './Feedback';
 import { explicarErroDoBanco } from './ErroDoBanco';
 import { logChange } from './AuditSystem';
@@ -71,6 +76,7 @@ export function ModalEnviarMaterial({ g, currentUser, executar, onFechar, onGera
   const [salvando, setSalvando] = useState(false);
   const travado = useRef(false);   // o clique duplo não grava duas OPs
   const [tentativa, setTentativa] = useState(0);
+  const corpo = useRef<HTMLDivElement>(null);
 
   // a OP de origem (para a empresa e o número sugerido) e os números que já existem com o mesmo começo (segunda remessa da mesma ficha ganha "-2")
   useEffect(() => {
@@ -139,17 +145,18 @@ export function ModalEnviarMaterial({ g, currentUser, executar, onFechar, onGera
   };
 
   return (
-    <div className="modal-overlay">
-      <div className="modal-box acn-modal-cadastro acn-gar-jan" role="dialog" aria-label={`Enviar material ao cliente — ${g.numero}`} data-teste="janela-material-garantia">
-        <div className="acn-modal-cab">
-          <span className="modal-title">Enviar material ao cliente — {g.numero}</span>
-        </div>
-        <div className="acn-modal-corpo">
-          <Faixa tom="info">
-            Esta janela gera uma <strong>OP de garantia</strong> (valor zero, sem cobrança). Ela nasce na fila do <strong>Almoxarifado</strong>, sem passar pelo PCP, já com a lista abaixo:
+    <JanelaVn className="acn-garv-janela" titulo="Enviar material ao cliente" nome={`Enviar material ao cliente — ${g.numero}`} sub={[g.numero, g.cliente_nome].filter(Boolean).join(' · ')} teste="janela-material-garantia"
+      onFechar={async () => { if (!salvando && await podeDescartarJanela(corpo.current)) onFechar(); }}
+      rodape={<>
+        <Botao variante="primario" onClick={gerar} disabled={!form || salvando}>{salvando ? 'Gerando…' : 'Gerar OP de garantia'}</Botao>
+        <Botao onClick={onFechar} disabled={salvando}>Cancelar</Botao>
+      </>}>
+        <div ref={corpo} className="acn-garv-pilha">
+          <FaixaVn tom="info" titulo="Esta janela gera uma OP de garantia (valor zero, sem cobrança)">
+            Ela nasce na fila do <strong>Almoxarifado</strong>, sem passar pelo PCP, já com a lista abaixo:
             o Almoxarifado separa (o estoque baixa) e embala, o pedido de frete vai à <strong>Logística</strong> e, quando o frete sai, a OP vai ao <strong>Fiscal</strong> para a nota de
             remessa em garantia. Todos os setores veem o selo <strong>GARANTIA</strong>.
-          </Faixa>
+          </FaixaVn>
           {erroLeitura && <Faixa tom="erro" acao={<Botao pequeno onClick={() => setTentativa(t => t + 1)}>Tentar de novo</Botao>}>{erroLeitura}</Faixa>}
           {!form && !erroLeitura && <div className="acn-ajuda">Lendo a OP de origem…</div>}
           {form && <>
@@ -161,11 +168,12 @@ export function ModalEnviarMaterial({ g, currentUser, executar, onFechar, onGera
                 sugerida={sugerida} ajuda={sugerida ? `A OP de origem é da ${sugerida}.` : 'Sem OP de origem: escolha.'} />
             </div>
 
-            <div className="acn-label">Material a enviar *</div>
+            <ParteVn titulo="Material a enviar *">
             {pecasDaFicha.length > 0 && <div className="acn-ajuda" data-teste="pecas-da-ficha">Peças cadastradas na ficha, para lembrar: {pecasDaFicha.join('; ')}. Escolha cada item do cadastro (com código) e a quantidade.</div>}
             <BomEditor linhas={form.itens} onChange={v => mudar('itens', v)} currentUser={currentUser} />
+            </ParteVn>
 
-            <div className="acn-label">Entrega (frete por nossa conta)</div>
+            <ParteVn titulo="Entrega (frete por nossa conta)">
             <div className="acn-gar-grade">
               <div><label className="acn-label" htmlFor="gm-dest">Quem recebe *</label>
                 <input id="gm-dest" className="acn-input" value={form.destinatario} onChange={e => mudar('destinatario', e.target.value)} /></div>
@@ -196,17 +204,13 @@ export function ModalEnviarMaterial({ g, currentUser, executar, onFechar, onGera
               <div><label className="acn-label" htmlFor="gm-prazo">Chegar ao cliente até *</label>
                 <input id="gm-prazo" type="date" className="acn-input" min={hojeISO()} value={form.prazo} onChange={e => mudar('prazo', e.target.value)} /></div>
             </div>
+            </ParteVn>
             <div><label className="acn-label" htmlFor="gm-obs">Recado ao Almoxarifado</label>
               <textarea id="gm-obs" className="acn-input" rows={2} value={form.observacao} onChange={e => mudar('observacao', e.target.value)}
                 placeholder="Ex.: as peças que a Flash mandou estão na prateleira da garantia" /></div>
             {erro && <Faixa tom="erro">{erro}</Faixa>}
           </>}
         </div>
-        <div className="acn-modal-rodape">
-          <Botao onClick={onFechar} disabled={salvando}>Cancelar</Botao>
-          <Botao variante="primario" onClick={gerar} disabled={!form || salvando}>{salvando ? 'Gerando…' : 'Gerar OP de garantia'}</Botao>
-        </div>
-      </div>
-    </div>
+    </JanelaVn>
   );
 }

@@ -14,21 +14,13 @@ import {
   SITUACOES_PECA, seguintesDaPeca, situacaoDaPeca, ultimoMovimento, pecasPendentes, adicionarPeca, moverPeca, desfazerMovimentoDaPeca, tirarPeca,
   salvarApontamentos, totaisDeApontamentos,
 } from './GarantiaModelo';
+import { Secao } from './GarantiaVn';
 import { mdiPlus } from '@mdi/js';
 import type { Livre } from './LivreTipos';
 import type { FichaG } from './GarantiaDominio';
 
 const FAMILIA_PECA: Record<string, Familia> = { a_enviar: 'neutro', enviada: 'info', em_analise: 'atencao', retornou: 'ok', reposta: 'ok', descartada: 'neutro' };
 const texto = (n: unknown) => (n === null || n === undefined ? '' : String(n).replace('.', ','));
-
-function Secao({ id, titulo, selo, children }: Livre) {
-  return (
-    <div className="acn-gar-secao" data-secao={id}>
-      <div className="acn-gar-secao-cab"><div className="acn-pdp-rotulo">{titulo}</div>{selo}</div>
-      {children}
-    </div>
-  );
-}
 
 // ─── Peças em garantia: envio e retorno ──────────────────────────────────────────────────────────────────────
 export function SecaoPecasGarantia({ g, conduz, executar, ocupado, currentUser }: Livre) {

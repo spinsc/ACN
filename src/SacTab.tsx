@@ -40,7 +40,8 @@ import SacResumoOS from './SacResumoOS';
 import { useAbaNoEndereco } from './AbaNoEndereco';
 import { useRegistroNoEndereco, lerPorCodigo, consumirDicaDeAbertura } from './RegistroNoEndereco';   // 26/11/2026 (Fase 3 do plano de endereços): a OS aberta tem endereço próprio
 import { aoMudarEndereco, enderecoAtual, irParaEndereco } from './EnderecoDoNavegador';   // 26/11/2026 (Fase 6): a ficha da Garantia tem endereço; a aba Garantia abre sozinha quando o endereço pede uma ficha
-import { montarEnderecoDoRegistroDaTela, registroDaTelaNoEndereco } from './Rotas';
+import { montarEnderecoDaAba, montarEnderecoDoRegistroDaTela, registroDaTelaNoEndereco } from './Rotas';
+import { AbasVn, TelaVn } from './VisualNovo';
 import { ModalComprasDaOS } from './ComprasLigadas';
 import { semAcessoAoSac } from './utils/permissoes';
 // Serviços de terceiros (T2, 23/11/2026): a janela de pedir o serviço, ligada a esta OS (importação preguiçosa que não divide o pacote: ver o comentário do AcnTabShared)
@@ -294,10 +295,17 @@ function EtiquetaEmpresaOS({ os, onTrocar }: { os: OrdemSac; onTrocar: (os: Orde
   );
 }
 
+const ABAS_DO_SAC = [
+  { id: 'os',           rotulo: 'Ordens de Serviço', icone: mdiClipboardTextOutline },
+  { id: 'chamados_nfc', rotulo: 'Chamados NFC',      icone: mdiCellphoneNfc },
+  { id: 'garantia',     rotulo: 'Garantia',          icone: mdiShieldCheckOutline },   // G1 do PLANO_GARANTIA.md (19/10/2026)
+  { id: 'cadastros',    rotulo: 'Cadastros',         icone: mdiCogOutline },
+];
+
 // G5 (20/10/2026): quem é copiado numa garantia recebe o aviso mesmo sem ter a aba SAC liberada. Para essa pessoa o link do aviso abre só a Garantia — as outras abas do SAC
 // (ordens de serviço, chamados, cadastros) continuam fechadas, como estão para ela no menu. A regra (`semAcessoAoSac`) mora em `utils/permissoes.ts`, porque a casca também a usa (26/11/2026).
 export default function SacTab({ currentUser }: { currentUser: UsuarioLogado }) {
-  if (semAcessoAoSac(currentUser)) return <div className="acn-sac-so-garantia"><GarantiaTab currentUser={currentUser} /></div>;
+  if (semAcessoAoSac(currentUser)) return <TelaVn className="acn-cad acn-garv"><GarantiaTab currentUser={currentUser} /></TelaVn>;
   return <SacTabCompleto currentUser={currentUser} />;
 }
 
@@ -1789,7 +1797,7 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
     setForm({ ...FORM_VAZIO, ...c.form });
     setEquipLista(c.equipLista); setCriarEmLote(false);
     setFotosEntradaFiles([]); setArquivosEntradaFiles([]); setAcessInput('');
-    setAbaAtiva('os'); setModalNova(true);
+    trocarDeAba('os'); setModalNova(true);
   };
 
   // Entregar sem nota (S2, 27/10/2026): uma OS cobrada concluída que, por decisão de quem atende, não será faturada (cortesia). Motivo obrigatório; só pega se ainda estiver "Concluído".
@@ -1958,24 +1966,30 @@ Não leva: ${NAO_LEVA_DA_OS.join('; ')}.`, '1');
     setAbaAtiva('os'); setModalNova(true);
   };
 
+  // com uma ficha da Garantia aberta, trocar de aba troca o endereço do passo; a aba muda ANTES de o endereço ser reescrito (o mesmo caso da Formação de Preços)
+  const trocarDeAba = (id: string) => {
+    const naFicha = registroDaTelaNoEndereco(enderecoAtual(), 'sac')?.tipo === 'ficha';
+    setAbaAtiva(id as typeof abaAtiva);
+    if (naFicha) irParaEndereco(montarEnderecoDaAba('sac', [id]), { substituir: true });
+    if (id === 'chamados_nfc') carregarChamadosNfc();
+  };
+
   // ════════════════════════════════════════════════════════════════════════════
   return (
-    <div>
+    <div className={abaAtiva === 'garantia' ? 'acn-garv-moldura' : undefined}>
+      {abaAtiva === 'garantia' ? (   // visual novo (etapa 23): a Garantia já é a tela inteira; as outras abas seguem como eram até a fatia delas
+        <TelaVn className="acn-cad acn-garv" abas={<AbasVn ativa={abaAtiva} onChange={trocarDeAba} itens={ABAS_DO_SAC} />}>
+          <GarantiaTab currentUser={currentUser} onGerarOS={abrirNovaOsDaGarantia} agenda={<AgendaWidget setor="sac" currentUser={currentUser} compactoSeVazio />} />
+        </TelaVn>
+      ) : <>
       {/* AGENDA */}
       <div className="acn-sac-agenda">
         <AgendaWidget setor="sac" currentUser={currentUser} compactoSeVazio />
       </div>
       {/* ── SELETOR DE ABA ── */}
       {/* Etapa 12d1 (01/10/2026): só aparência — as abas viram as do sistema; quem carrega os chamados continua sendo o clique em "Chamados NFC" */}
-      <Abas className="acn-sac-abas" ativa={abaAtiva} onChange={id => { setAbaAtiva(id as typeof abaAtiva); if (id === 'chamados_nfc') carregarChamadosNfc(); }} itens={[
-        { id:'os',           rotulo:'Ordens de Serviço', icone:mdiClipboardTextOutline },
-        { id:'chamados_nfc', rotulo:'Chamados NFC',      icone:mdiCellphoneNfc },
-        { id:'garantia',     rotulo:'Garantia',          icone:mdiShieldCheckOutline },   // G1 do PLANO_GARANTIA.md (19/10/2026)
-        { id:'cadastros',    rotulo:'Cadastros',         icone:mdiCogOutline },
-      ]} />
-
-      {/* ── ABA GARANTIA (G1, 19/10/2026) ── */}
-      {abaAtiva === 'garantia' && <GarantiaTab currentUser={currentUser} onGerarOS={abrirNovaOsDaGarantia} />}
+      <Abas className="acn-sac-abas" ativa={abaAtiva} onChange={trocarDeAba} itens={ABAS_DO_SAC} />
+      </>}
 
       {/* ── ABA CHAMADOS NFC ── */}
       {abaAtiva === 'chamados_nfc' && (
